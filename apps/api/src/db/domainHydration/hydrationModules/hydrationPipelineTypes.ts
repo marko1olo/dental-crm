@@ -5,6 +5,7 @@ import {
 	type Visit,
 } from "@dental/shared";
 import { z } from "zod";
+import { toPlainRecord } from "../../../lib/safeHttpJson.js";
 import {
 	inMemoryDomainState,
 	validScheduleTimeZone,
@@ -110,8 +111,7 @@ export function buildClinicProfile(
 	const clinicProfile: DomainState["clinicProfile"] = buildBaseClinicProfile(
 		organization.id,
 	);
-	const orgFlags =
-		(organization.workspaceFeatureFlags as Record<string, unknown> | null) ?? {};
+	const orgFlags = toPlainRecord(organization.workspaceFeatureFlags);
 	clinicProfile.organizationId = organization.id;
 	clinicProfile.clinicName = clinic?.name || organization.name;
 	clinicProfile.legalName = organization.name;

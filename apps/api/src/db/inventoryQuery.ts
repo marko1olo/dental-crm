@@ -181,13 +181,14 @@ export const inventoryQuery = {
 					eq(stockBatches.inventoryItemId, inventoryItems.id),
 				)
 				.where(and(...conditions))
-				.orderBy(asc(stockBatches.expirationDate), asc(stockBatches.createdAt));
+				.orderBy(asc(stockBatches.expirationDate), asc(stockBatches.createdAt))
+				.$dynamic();
 
 			if (options.limit && options.limit > 0) {
-				query = query.limit(options.limit) as typeof query;
+				query = query.limit(options.limit);
 			}
 			if (options.offset && options.offset > 0) {
-				query = query.offset(options.offset) as typeof query;
+				query = query.offset(options.offset);
 			}
 
 			return query;
@@ -538,13 +539,14 @@ export const inventoryQuery = {
 				.select()
 				.from(inventoryTransactions)
 				.where(and(...conditions))
-				.orderBy(desc(inventoryTransactions.createdAt));
+				.orderBy(desc(inventoryTransactions.createdAt))
+				.$dynamic();
 
 			if (options.limit && options.limit > 0) {
-				query = query.limit(options.limit) as typeof query;
+				query = query.limit(options.limit);
 			}
 			if (options.offset && options.offset > 0) {
-				query = query.offset(options.offset) as typeof query;
+				query = query.offset(options.offset);
 			}
 
 			return query;

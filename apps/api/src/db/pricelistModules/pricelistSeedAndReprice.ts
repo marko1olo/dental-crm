@@ -5,6 +5,7 @@ import {
 	rublesToKopecks,
 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { BASELINE_804N_PRICELIST_SERVICES } from "../../services/clinical/statutoryCatalogs.js";
 import { withSavepoint, withTenantCtx } from "../rls.js";
@@ -98,11 +99,13 @@ export async function seedBaseline804nServicesInDb(
 				existingCodes.add(normCode);
 				existingTitles.add(normTitle);
 			} catch (err) {
-				const errObj =
-					typeof err === "object" && err !== null
-						? (err as { code?: string; cause?: { code?: string } })
-						: null;
-				const pgCode = errObj?.code ?? errObj?.cause?.code;
+				const pgCode = isPlainRecord(err)
+					? typeof err.code === "string"
+						? err.code
+						: isPlainRecord(err.cause) && typeof err.cause.code === "string"
+							? err.cause.code
+							: undefined
+					: undefined;
 				if (pgCode !== "23505") {
 					throw err;
 				}

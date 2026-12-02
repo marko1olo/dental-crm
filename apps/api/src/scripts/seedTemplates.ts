@@ -454,17 +454,14 @@ const BUILT_IN_TEMPLATES: Array<{
 ];
 
 function normalizeSpecialty(val: string): (typeof dentalSpecialty.enumValues)[number] {
-	const validSpecialties = dentalSpecialty.enumValues as readonly string[];
-	if (validSpecialties.includes(val)) {
-		return val as (typeof dentalSpecialty.enumValues)[number];
-	}
-	return "therapist";
+	return dentalSpecialty.enumValues.find((s) => s === val) ?? "therapist";
 }
 
 export function getBuiltInProtocolTemplatesReadOnly(organizationId: string) {
 	const nowIso = new Date().toISOString();
 	return BUILT_IN_TEMPLATES.map((template, idx) => {
 		const suffix = String(idx + 1).padStart(12, "0");
+		const suggestedProcedureIds: string[] = [];
 		return {
 			id: `00000000-0000-4000-8000-${suffix}`,
 			organizationId,
@@ -476,7 +473,7 @@ export function getBuiltInProtocolTemplatesReadOnly(organizationId: string) {
 			prefilledTreatment: template.prefilledTreatment,
 			defaultIcd10: template.defaultIcd10,
 			defaultIcd10Label: template.defaultIcd10Label,
-			suggestedProcedureIds: [] as string[],
+			suggestedProcedureIds,
 			isBuiltIn: true,
 			createdAt: nowIso,
 			updatedAt: nowIso,
@@ -558,7 +555,10 @@ if (nodePath) {
 				process.exit(1);
 			});
 		}
-	} catch (_e) {
-		// Ignore URL conversion errors if run from custom environment
+	} catch (err) {
+		templatesLogger.warn(
+			{ err: safeLogError(err) },
+			"Failed to resolve seedTemplates script URL",
+		);
 	}
 }

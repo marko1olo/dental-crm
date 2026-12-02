@@ -21,17 +21,36 @@
 
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { z } from "zod";
 import type { TenantDb } from "./client.js";
 
-interface HttpError extends Error {
-	statusCode?: number;
+class PriceFreezeHttpError extends Error {
+	readonly statusCode: number;
+
+	constructor(message: string, statusCode: number) {
+		super(message);
+		this.name = "PriceFreezeHttpError";
+		this.statusCode = statusCode;
+	}
 }
 
-function createHttpError(message: string, statusCode: number): HttpError {
-	const err = new Error(message) as HttpError;
-	err.statusCode = statusCode;
-	return err;
+function createHttpError(message: string, statusCode: number): PriceFreezeHttpError {
+	return new PriceFreezeHttpError(message, statusCode);
 }
+
+const frozenPriceItemSchema = z.object({
+	priceId: z.string(),
+	serviceId: z.string().nullable().optional(),
+	code804n: z.string().nullable().optional(),
+	title: z.string(),
+	toothNumber: z.number().nullable().optional(),
+	quantity: z.number(),
+	lockedUnitPriceRub: z.number(),
+	lockedUnitPriceKopecks: z.number(),
+	lockedDiscountRub: z.number(),
+	phase: z.number().optional(),
+});
+const frozenPricesArraySchema = z.array(frozenPriceItemSchema);
 import {
 	patients,
 	serviceCatalogItems,
@@ -318,6 +337,7 @@ export async function getActivePriceFreezeToken(
 			);
 	}
 
+	const parsedFrozenPrices = frozenPricesArraySchema.safeParse(tokenRow.frozenPricesJson);
 	return {
 		id: tokenRow.id,
 		token: tokenRow.token,
@@ -328,7 +348,7 @@ export async function getActivePriceFreezeToken(
 		isPriceLocked: !isExpired && tokenRow.status === "active",
 		daysRemaining,
 		inflationThresholdPercent: tokenRow.inflationThresholdPercent,
-		frozenPrices: tokenRow.frozenPricesJson as FrozenPriceItem[],
+		frozenPrices: parsedFrozenPrices.success ? parsedFrozenPrices.data : [],
 		status: isExpired ? "expired" : tokenRow.status,
 	};
 }

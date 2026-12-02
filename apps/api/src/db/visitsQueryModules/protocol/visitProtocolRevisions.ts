@@ -206,7 +206,7 @@ export async function acceptVisitDraftInDb(
 				draftAutosave: updatedDraftAutosave,
 				hygieneIndices:
 					input.hygieneIndices ??
-					(input.draft as { hygieneIndices?: unknown })?.hygieneIndices ??
+					Reflect.get(input.draft, "hygieneIndices") ??
 					visit.hygieneIndices ??
 					null,
 				signedAt: visit.signedAt ?? savedAt,

@@ -1,7 +1,8 @@
-import type {
-	Appointment,
-	AppointmentStatus,
-	CreateAppointmentInput,
+import {
+	type Appointment,
+	type AppointmentStatus,
+	appointmentStatusSchema,
+	type CreateAppointmentInput,
 } from "@dental/shared";
 import { and, eq, gt, gte, lt, or, sql, type SQL } from "drizzle-orm";
 import {
@@ -476,6 +477,7 @@ export async function createAppointmentInDb(
 		if (!created)
 			throw new Error("Не удалось создать запись на приём в базе данных");
 
+		const parsedStatus = appointmentStatusSchema.safeParse(created.status);
 		const result: Appointment = {
 			id: created.id,
 			organizationId: created.organizationId,
@@ -483,7 +485,7 @@ export async function createAppointmentInDb(
 			doctorUserId: created.doctorUserId,
 			assistantUserId: created.assistantUserId,
 			chairId: created.chairId,
-			status: created.status as AppointmentStatus,
+			status: parsedStatus.success ? parsedStatus.data : "planned",
 			startsAt: created.startsAt.toISOString(),
 			endsAt: created.endsAt.toISOString(),
 			reason: created.reason,

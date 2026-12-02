@@ -24,6 +24,7 @@ import path from "node:path";
 import readline from "node:readline";
 import pg from "pg";
 import { requireDatabaseUrl } from "../db/client.js";
+import { isPlainRecord } from "../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../observability/index.js";
 import { resolveEncryptionKey } from "../services/backup/backupCryptoUtils.js";
 import {
@@ -253,14 +254,23 @@ async function readFirstNdjsonLineHeader(
 	try {
 		for await (const line of rl) {
 			if (!line.trim()) continue;
-			const parsed = JSON.parse(line) as unknown;
-			if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-				return parsed as { format?: string; organizationId?: string };
+			const parsed: unknown = JSON.parse(line);
+			if (isPlainRecord(parsed)) {
+				return {
+					...(typeof parsed.format === "string" ? { format: parsed.format } : {}),
+					...(typeof parsed.organizationId === "string"
+						? { organizationId: parsed.organizationId }
+						: {}),
+				};
 			}
 			return null;
 		}
 		return null;
-	} catch {
+	} catch (err) {
+		logger.warn(
+			{ err: safeLogError(err), filePath },
+			"Не удалось прочитать заголовок NDJSON-снимка",
+		);
 		return null;
 	} finally {
 		rl.close();
@@ -385,7 +395,7 @@ export async function restoreVerifiedDumpToPostgres(params: {
 	} catch {
 		return executeSqlFileViaPool(dumpFilePath, databaseUrl);
 	}
-	if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+	if (!isPlainRecord(parsed)) {
 		throw new Error("Неверный формат JSON-снимка резервной копии");
 	}
 	log("✓ Распознан устаревший JSON-слепок DENTE_TENANT_BACKUP_V1; батчевый импорт.");
@@ -393,7 +403,7 @@ export async function restoreVerifiedDumpToPostgres(params: {
 	await client.connect();
 	try {
 		const res = await restoreLegacySnapshotObjectToPg({
-			snapshot: parsed as Record<string, unknown>,
+			snapshot: parsed,
 			expectedOrganizationId,
 			pgClient: client,
 			tempDir: params.tempDir,

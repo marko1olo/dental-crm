@@ -3,21 +3,127 @@
  * Eliminates duplicate legacy payment pipelines (Mandate 8bf, Mandate 8e).
  */
 
-import crypto from "node:crypto";
-import { and, eq } from "drizzle-orm";
 import {
 	type CreatePaymentInput,
-	type Payment,
-	rublesToKopecks,
+	type FiscalReceiptDetails,
+	fiscalReceiptDetailsSchema,
 	formatKopecksRu,
+	normalizePaymentMethod,
+	type Payment,
+	paymentMethodSchema,
+	paymentStatusSchema,
+	rublesToKopecks,
 } from "@dental/shared";
-import { db } from "../client.js";
-import { payments } from "../schema.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { toKopecks } from "../../money/patientDebt.js";
 import { processCashboxPayment } from "../../routes/cashbox/cashboxPaymentProcessor.js";
 import { narrowTaxDeductionCode } from "./types.js";
 
 export type PaymentWithReplay = Payment & { isReplay?: boolean | undefined };
+
+export class IdempotencyKeyRequiredError extends Error {
+	readonly code = "IdempotencyKeyRequired";
+	readonly statusCode = 400;
+
+	constructor(
+		message = "IdempotencyKeyRequired: Для проведения оплаты требуется идентификатор clientMutationId.",
+	) {
+		super(message);
+		this.name = "IdempotencyKeyRequiredError";
+	}
+}
+
+const ADAPTER_PASSTHROUGH_KEYS = [
+	"patientId",
+	"visitId",
+	"documentId",
+	"serviceId",
+	"catalogItemId",
+	"orderId",
+	"isRetailSale",
+	"amountKopecks",
+	"amountRub",
+	"discountPercent",
+	"discountRub",
+	"discountKopecks",
+	"isWarranty",
+	"familyGroupId",
+	"payerFullName",
+	"payerInn",
+	"payerBirthDate",
+	"payerIdentityDocument",
+	"payerRelationship",
+	"guaranteeLetterId",
+	"allowOverdraft",
+	"isUrgentCare",
+	"isEmergency",
+	"hasAcutePain",
+	"dmsAmountKopecks",
+	"dmsAmountRub",
+	"certificateNumber",
+	"certificateAmountKopecks",
+	"certificateAmountRub",
+	"cashAmountKopecks",
+	"electronicAmountKopecks",
+	"sbpAmountKopecks",
+	"depositAmountKopecks",
+	"familyDepositAmountKopecks",
+	"bonusAmountKopecks",
+	"cashAmountRub",
+	"electronicAmountRub",
+	"sbpAmountRub",
+	"depositAmountRub",
+	"familyDepositAmountRub",
+	"bonusAmountRub",
+	"carpulesCount",
+	"drugName",
+	"splitTenders",
+	"taxCategory",
+	"taxDeductionCode",
+	"cashierFullName",
+	"cashierUserId",
+	"operatorId",
+	"note",
+	"isElectronicReceiptOnly",
+	"customerContact",
+	"isAdvanceDeposit",
+	"advanceDepositTarget",
+	"clientType",
+	"buyerInn",
+	"fiscalReceiptNumber",
+	"fiscalReceiptIssuedAt",
+	"printFormat",
+] as const;
+
+function readStringOrNull(value: unknown): string | null {
+	return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+function readNullableStringField(value: unknown, fallback: string | null): string | null {
+	if (typeof value === "string") return value;
+	return fallback;
+}
+
+function resolvePaymentMethodFromOutcome(
+	inputMethod: CreatePaymentInput["method"],
+	outcomeMethod: unknown,
+): Payment["method"] {
+	if (inputMethod === "split" || outcomeMethod === "split") return "split";
+	const parsed = paymentMethodSchema.safeParse(outcomeMethod);
+	if (parsed.success) return parsed.data;
+	return normalizePaymentMethod(typeof outcomeMethod === "string" ? outcomeMethod : inputMethod);
+}
+
+function resolvePaymentStatusFromOutcome(outcomeStatus: unknown): Payment["status"] {
+	const parsed = paymentStatusSchema.safeParse(outcomeStatus);
+	return parsed.success ? parsed.data : "paid";
+}
+
+function resolveFiscalReceiptFromOutcome(value: unknown): FiscalReceiptDetails | null {
+	if (!isPlainRecord(value)) return null;
+	const parsed = fiscalReceiptDetailsSchema.safeParse(value);
+	return parsed.success ? parsed.data : null;
+}
 
 export async function createPaymentInDb(
 	organizationId: string,
@@ -26,123 +132,24 @@ export async function createPaymentInDb(
 	validateAndResolvePaymentSplit(input);
 	const effectiveMutationId = input.clientMutationId?.trim();
 	if (!effectiveMutationId) {
-		const err = new Error(
-			"IdempotencyKeyRequired: Для проведения оплаты требуется clientMutationId (Мандат 8bo / RFC 9562).",
-		);
-		(err as { code?: string; statusCode?: number }).code = "IdempotencyKeyRequired";
-		(err as { code?: string; statusCode?: number }).statusCode = 400;
-		throw err;
+		throw new IdempotencyKeyRequiredError();
 	}
-	const inputWithExtra = input as CreatePaymentInput & {
-		invoiceId?: string | null;
-		orderId?: string;
-		isRetailSale?: boolean;
-		discountKopecks?: number | null;
-		isWarranty?: boolean;
-		familyGroupId?: string | null;
-		allowOverdraft?: boolean;
-		isUrgentCare?: boolean;
-		isEmergency?: boolean;
-		hasAcutePain?: boolean;
-		dmsAmountKopecks?: number;
-		dmsAmountRub?: number;
-		certificateNumber?: string;
-		certificateAmountKopecks?: number;
-		certificateAmountRub?: number;
-		cashAmountKopecks?: number;
-		electronicAmountKopecks?: number;
-		sbpAmountKopecks?: number;
-		depositAmountKopecks?: number;
-		familyDepositAmountKopecks?: number;
-		bonusAmountKopecks?: number;
-		cashAmountRub?: number;
-		electronicAmountRub?: number;
-		sbpAmountRub?: number;
-		depositAmountRub?: number;
-		familyDepositAmountRub?: number;
-		bonusAmountRub?: number;
-		carpulesCount?: number;
-		drugName?: string;
-		cashierFullName?: string;
-		cashierUserId?: string;
-		operatorId?: string;
-		isElectronicReceiptOnly?: boolean;
-		customerContact?: string;
-		isAdvanceDeposit?: boolean;
-		advanceDepositTarget?: "family" | "patient";
-		clientType?: string | null;
-		buyerInn?: string | null;
-		printFormat?: string;
-		splitTenders?: unknown;
-		taxCategory?: string | null;
-	};
+
 	const mappedPayload: Record<string, unknown> = {
 		clientMutationId: effectiveMutationId,
 		method: input.method,
 	};
-	const assignIfDefined = (key: string, value: unknown) => {
-		if (value !== undefined) mappedPayload[key] = value;
-	};
-	assignIfDefined("patientId", input.patientId);
-	assignIfDefined("visitId", input.visitId);
-	assignIfDefined("invoiceId", input.documentId ?? inputWithExtra.invoiceId);
-	assignIfDefined("documentId", input.documentId);
-	assignIfDefined("serviceId", input.serviceId);
-	assignIfDefined("catalogItemId", input.catalogItemId);
-	assignIfDefined("orderId", inputWithExtra.orderId);
-	assignIfDefined("isRetailSale", inputWithExtra.isRetailSale);
-	assignIfDefined("amountKopecks", input.amountKopecks);
-	assignIfDefined("amountRub", input.amountRub);
-	assignIfDefined("discountPercent", input.discountPercent);
-	assignIfDefined("discountRub", input.discountRub);
-	assignIfDefined("discountKopecks", inputWithExtra.discountKopecks);
-	assignIfDefined("isWarranty", inputWithExtra.isWarranty);
-	assignIfDefined("familyGroupId", inputWithExtra.familyGroupId);
-	assignIfDefined("payerFullName", input.payerFullName);
-	assignIfDefined("payerInn", input.payerInn);
-	assignIfDefined("payerBirthDate", input.payerBirthDate);
-	assignIfDefined("payerIdentityDocument", input.payerIdentityDocument);
-	assignIfDefined("payerRelationship", input.payerRelationship);
-	assignIfDefined("guaranteeLetterId", input.guaranteeLetterId);
-	assignIfDefined("allowOverdraft", inputWithExtra.allowOverdraft);
-	assignIfDefined("isUrgentCare", inputWithExtra.isUrgentCare);
-	assignIfDefined("isEmergency", inputWithExtra.isEmergency);
-	assignIfDefined("hasAcutePain", inputWithExtra.hasAcutePain);
-	assignIfDefined("dmsAmountKopecks", inputWithExtra.dmsAmountKopecks);
-	assignIfDefined("dmsAmountRub", inputWithExtra.dmsAmountRub);
-	assignIfDefined("certificateNumber", inputWithExtra.certificateNumber);
-	assignIfDefined("certificateAmountKopecks", inputWithExtra.certificateAmountKopecks);
-	assignIfDefined("certificateAmountRub", inputWithExtra.certificateAmountRub);
-	assignIfDefined("cashAmountKopecks", inputWithExtra.cashAmountKopecks);
-	assignIfDefined("electronicAmountKopecks", inputWithExtra.electronicAmountKopecks);
-	assignIfDefined("sbpAmountKopecks", inputWithExtra.sbpAmountKopecks);
-	assignIfDefined("depositAmountKopecks", inputWithExtra.depositAmountKopecks);
-	assignIfDefined("familyDepositAmountKopecks", inputWithExtra.familyDepositAmountKopecks);
-	assignIfDefined("bonusAmountKopecks", inputWithExtra.bonusAmountKopecks);
-	assignIfDefined("cashAmountRub", inputWithExtra.cashAmountRub);
-	assignIfDefined("electronicAmountRub", inputWithExtra.electronicAmountRub);
-	assignIfDefined("sbpAmountRub", inputWithExtra.sbpAmountRub);
-	assignIfDefined("depositAmountRub", inputWithExtra.depositAmountRub);
-	assignIfDefined("familyDepositAmountRub", inputWithExtra.familyDepositAmountRub);
-	assignIfDefined("bonusAmountRub", inputWithExtra.bonusAmountRub);
-	assignIfDefined("carpulesCount", inputWithExtra.carpulesCount);
-	assignIfDefined("drugName", inputWithExtra.drugName);
-	assignIfDefined("splitTenders", inputWithExtra.splitTenders);
-	assignIfDefined("taxCategory", inputWithExtra.taxCategory);
-	assignIfDefined("taxDeductionCode", input.taxDeductionCode);
-	assignIfDefined("cashierFullName", inputWithExtra.cashierFullName);
-	assignIfDefined("cashierUserId", inputWithExtra.cashierUserId);
-	assignIfDefined("operatorId", inputWithExtra.operatorId);
-	assignIfDefined("note", input.note);
-	assignIfDefined("isElectronicReceiptOnly", inputWithExtra.isElectronicReceiptOnly);
-	assignIfDefined("customerContact", inputWithExtra.customerContact);
-	assignIfDefined("isAdvanceDeposit", inputWithExtra.isAdvanceDeposit);
-	assignIfDefined("advanceDepositTarget", inputWithExtra.advanceDepositTarget);
-	assignIfDefined("clientType", inputWithExtra.clientType);
-	assignIfDefined("buyerInn", inputWithExtra.buyerInn);
-	assignIfDefined("fiscalReceiptNumber", input.fiscalReceiptNumber);
-	assignIfDefined("fiscalReceiptIssuedAt", input.fiscalReceiptIssuedAt);
-	assignIfDefined("printFormat", inputWithExtra.printFormat);
+	for (const key of ADAPTER_PASSTHROUGH_KEYS) {
+		const val: unknown = Reflect.get(input, key);
+		if (val !== undefined) {
+			mappedPayload[key] = val;
+		}
+	}
+	const inputInvoiceId: unknown = Reflect.get(input, "invoiceId");
+	const resolvedInvoiceId = input.documentId ?? inputInvoiceId;
+	if (resolvedInvoiceId !== undefined) {
+		mappedPayload.invoiceId = resolvedInvoiceId;
+	}
 
 	const outcome = await processCashboxPayment(
 		organizationId,
@@ -151,37 +158,61 @@ export async function createPaymentInDb(
 	);
 
 	if (outcome.statusCode !== 200) {
-		const errBody = (outcome.body || {}) as { message?: string; error?: string };
-		throw new Error(errBody.message || errBody.error || "Ошибка проведения платежа в кассе");
+		throw new Error(
+			outcome.body.message || outcome.body.error || "Ошибка проведения платежа в кассе",
+		);
 	}
 
-	const responseData = outcome.body.data as Record<string, unknown>;
+	const responseData = outcome.body.data;
+	if (!isPlainRecord(responseData)) {
+		throw new Error("Некорректный ответ кассового процессора: отсутствует тело платежа");
+	}
 	const paymentId = typeof responseData.id === "string" ? responseData.id : "";
 	const isReplay = typeof responseData.isReplay === "boolean" ? responseData.isReplay : undefined;
+	const rawAmountRub = responseData.amountRub;
+	const parsedAmountRub =
+		typeof rawAmountRub === "number" && Number.isFinite(rawAmountRub)
+			? rawAmountRub
+			: rawAmountRub !== undefined && rawAmountRub !== null && Number.isFinite(Number(rawAmountRub))
+				? Number(rawAmountRub)
+				: (input.amountRub ?? 0);
+
+	const fallbackInvoiceId = typeof inputInvoiceId === "string" ? inputInvoiceId : null;
 
 	return {
 		id: paymentId,
-		organizationId: (responseData.organizationId as string) || organizationId,
-		patientId: (responseData.patientId as string) || (input.patientId ?? ""),
-		visitId: (responseData.visitId as string) ?? input.visitId ?? null,
-		documentId: (responseData.documentId as string) ?? input.documentId ?? inputWithExtra.invoiceId ?? null,
-		amountRub: Number(responseData.amountRub ?? (input.amountRub ?? 0)),
-		method: (input.method === "split" || responseData.method === "split" ? "split" : responseData.method) as Payment["method"],
-		clientMutationId: (responseData.clientMutationId as string) || effectiveMutationId || null,
-		fiscalReceiptNumber: (responseData.fiscalReceiptNumber as string) || null,
-		fiscalReceiptIssuedAt: (responseData.fiscalReceiptIssuedAt as string) || null,
-		fiscalReceiptUrl: (responseData.fiscalReceiptUrl as string) || null,
-		fiscalReceipt: (responseData.fiscalReceipt as Payment["fiscalReceipt"]) || null,
-		payerFullName: (responseData.payerFullName as string) || input.payerFullName || null,
-		payerInn: (responseData.payerInn as string) || input.payerInn || null,
-		payerBirthDate: (responseData.payerBirthDate as string) || input.payerBirthDate || null,
-		payerIdentityDocument: (responseData.payerIdentityDocument as string) || input.payerIdentityDocument || null,
-		payerRelationship: (responseData.payerRelationship as string) || input.payerRelationship || null,
-		taxDeductionCode: narrowTaxDeductionCode(typeof responseData.taxDeductionCode === "string" ? responseData.taxDeductionCode : null) ?? narrowTaxDeductionCode(typeof input.taxDeductionCode === "string" ? input.taxDeductionCode : null),
-		note: (responseData.note as string) || input.note || null,
-		createdAt: (responseData.createdAt as string) || new Date().toISOString(),
-		paidAt: (responseData.paidAt as string) || new Date().toISOString(),
-		status: (responseData.status as Payment["status"]) || "paid",
+		organizationId: readStringOrNull(responseData.organizationId) ?? organizationId,
+		patientId: readStringOrNull(responseData.patientId) ?? (input.patientId ?? ""),
+		visitId: readNullableStringField(responseData.visitId, input.visitId ?? null),
+		documentId: readNullableStringField(
+			responseData.documentId,
+			input.documentId ?? fallbackInvoiceId,
+		),
+		amountRub: parsedAmountRub,
+		method: resolvePaymentMethodFromOutcome(input.method, responseData.method),
+		clientMutationId: readStringOrNull(responseData.clientMutationId) ?? (effectiveMutationId || null),
+		fiscalReceiptNumber: readStringOrNull(responseData.fiscalReceiptNumber),
+		fiscalReceiptIssuedAt: readStringOrNull(responseData.fiscalReceiptIssuedAt),
+		fiscalReceiptUrl: readStringOrNull(responseData.fiscalReceiptUrl),
+		fiscalReceipt: resolveFiscalReceiptFromOutcome(responseData.fiscalReceipt),
+		payerFullName: readStringOrNull(responseData.payerFullName) ?? input.payerFullName ?? null,
+		payerInn: readStringOrNull(responseData.payerInn) ?? input.payerInn ?? null,
+		payerBirthDate: readStringOrNull(responseData.payerBirthDate) ?? input.payerBirthDate ?? null,
+		payerIdentityDocument:
+			readStringOrNull(responseData.payerIdentityDocument) ?? input.payerIdentityDocument ?? null,
+		payerRelationship:
+			readStringOrNull(responseData.payerRelationship) ?? input.payerRelationship ?? null,
+		taxDeductionCode:
+			narrowTaxDeductionCode(
+				typeof responseData.taxDeductionCode === "string" ? responseData.taxDeductionCode : null,
+			) ??
+			narrowTaxDeductionCode(
+				typeof input.taxDeductionCode === "string" ? input.taxDeductionCode : null,
+			),
+		note: readStringOrNull(responseData.note) ?? input.note ?? null,
+		createdAt: readStringOrNull(responseData.createdAt) ?? new Date().toISOString(),
+		paidAt: readStringOrNull(responseData.paidAt) ?? new Date().toISOString(),
+		status: resolvePaymentStatusFromOutcome(responseData.status),
 		isReplay,
 	};
 }

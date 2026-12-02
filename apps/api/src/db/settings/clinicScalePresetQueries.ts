@@ -1,5 +1,6 @@
 import type { ClinicMode, ClinicSettings, SovereignScalePresetId } from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
+import { toPlainRecord } from "../../lib/safeHttpJson.js";
 import { applyClinicScalePreset as applyClinicScalePresetInMemory } from "../../sampleData.js";
 import { type TenantDb, withTenantCtx } from "../rls.js";
 import * as schema from "../schema.js";
@@ -181,8 +182,7 @@ export async function applyClinicScalePresetInDb(
 			.where(eq(schema.clinics.organizationId, organizationId))
 			.limit(1);
 
-		const existingFlags =
-			(org.workspaceFeatureFlags as Record<string, unknown> | null) ?? {};
+		const existingFlags = toPlainRecord(org.workspaceFeatureFlags);
 		const targetFlags = { ...existingFlags, ...spec.flags };
 
 		await tx

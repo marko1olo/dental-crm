@@ -1,14 +1,24 @@
-import type {
-	IntercomAck,
-	IntercomPresetKey,
-	PatientCardAttachment,
-	StaffChatChannel,
-	StaffChatMessage,
-	StaffChatUrgency,
+import {
+	type IntercomAck,
+	intercomAckSchema,
+	type IntercomPresetKey,
+	intercomPresetKeySchema,
+	type PatientCardAttachment,
+	patientCardAttachmentSchema,
+	type StaffChatChannel,
+	staffChatChannelTypeSchema,
+	type StaffChatMessage,
+	staffChatMessageTypeSchema,
+	type StaffChatUrgency,
+	staffChatUrgencySchema,
 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
+import { z } from "zod";
+import { toPlainRecordOrNull } from "../../lib/safeHttpJson.js";
 import type { TenantDb } from "../rls.js";
 import { staffChatChannels, type staffChatMessages } from "../schema.js";
+
+const intercomAcksArraySchema = z.array(intercomAckSchema);
 
 export class StaffChatChannelNotFoundError extends Error {
 	readonly statusCode = 404;
@@ -83,6 +93,21 @@ export async function assertChannelAccessInDb(
 export function mapStaffChatMessageRow(
 	m: typeof staffChatMessages.$inferSelect,
 ): StaffChatMessage {
+	const parsedMessageType = staffChatMessageTypeSchema.safeParse(m.messageType);
+	const parsedUrgency = staffChatUrgencySchema.safeParse(m.urgency);
+	const parsedAttachment = m.patientAttachment
+		? patientCardAttachmentSchema.safeParse(m.patientAttachment)
+		: null;
+	const parsedPreset = m.intercomPreset
+		? intercomPresetKeySchema.safeParse(m.intercomPreset)
+		: null;
+	const parsedAcks = Array.isArray(m.intercomAcks)
+		? intercomAcksArraySchema.safeParse(m.intercomAcks)
+		: null;
+	const readByStaffIds = Array.isArray(m.readByStaffIds)
+		? m.readByStaffIds.filter((id): id is string => typeof id === "string")
+		: [];
+
 	return {
 		id: m.id,
 		organizationId: m.organizationId,
@@ -90,16 +115,16 @@ export function mapStaffChatMessageRow(
 		senderUserId: m.senderUserId,
 		senderName: m.senderName,
 		senderRole: m.senderRole,
-		messageType: m.messageType as "text" | "intercom_ping" | "patient_card",
+		messageType: parsedMessageType.success ? parsedMessageType.data : "text",
 		content: m.content,
-		urgency: m.urgency as StaffChatUrgency,
+		urgency: parsedUrgency.success ? parsedUrgency.data : "normal",
 		pinned: m.pinned,
-		patientAttachment: m.patientAttachment as PatientCardAttachment | null,
-		intercomPreset: m.intercomPreset as IntercomPresetKey | null,
+		patientAttachment: parsedAttachment?.success ? parsedAttachment.data : null,
+		intercomPreset: parsedPreset?.success ? parsedPreset.data : null,
 		targetAudience: m.targetAudience ?? null,
-		intercomAcks: (m.intercomAcks as IntercomAck[]) || [],
-		metadata: m.metadata as Record<string, unknown> | null,
-		readByStaffIds: (m.readByStaffIds as string[]) || [],
+		intercomAcks: parsedAcks?.success ? parsedAcks.data : [],
+		metadata: toPlainRecordOrNull(m.metadata),
+		readByStaffIds,
 		createdAt: m.createdAt.toISOString(),
 	};
 }
@@ -113,10 +138,11 @@ export function mapStaffChatChannelRow(
 		lastMessage?: StaffChatMessage | null;
 	},
 ): StaffChatChannel {
+	const parsedChannelType = staffChatChannelTypeSchema.safeParse(ch.type);
 	return {
 		id: ch.id,
 		organizationId: ch.organizationId,
-		type: ch.type as "channel" | "direct",
+		type: parsedChannelType.success ? parsedChannelType.data : "channel",
 		slug: ch.slug,
 		name: overrides?.name ?? ch.name,
 		description:

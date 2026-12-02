@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { isPlainRecord } from "../lib/safeHttpJson.js";
 import { db } from "./client.js";
 import { type TenantDb, withTenantCtx } from "./rls.js";
 
@@ -112,28 +113,46 @@ function timestampToIso(value: unknown): string | null {
 	return String(value);
 }
 
-function mapClinicalTaskRow(row: Record<string, unknown>): ClinicalTaskRecord {
+function parseClinicalTaskStatus(value: unknown): ClinicalTaskStatus {
+	switch (String(value)) {
+		case "pending":
+			return "pending";
+		case "in_progress":
+			return "in_progress";
+		case "completed":
+			return "completed";
+		case "cancelled":
+			return "cancelled";
+		default:
+			throw new Error(`Неизвестный статус клинической задачи: ${String(value)}`);
+	}
+}
+
+function mapClinicalTaskRow(rawRow: unknown): ClinicalTaskRecord {
+	if (!isPlainRecord(rawRow)) {
+		throw new Error("Некорректный формат строки clinical_tasks из БД.");
+	}
 	return {
-		id: String(row.id),
-		organizationId: String(row.organization_id),
-		patientId: String(row.patient_id),
+		id: String(rawRow.id),
+		organizationId: String(rawRow.organization_id),
+		patientId: String(rawRow.patient_id),
 		treatmentPlanId:
-			row.treatment_plan_id === null || row.treatment_plan_id === undefined
+			rawRow.treatment_plan_id === null || rawRow.treatment_plan_id === undefined
 				? null
-				: String(row.treatment_plan_id),
+				: String(rawRow.treatment_plan_id),
 		assignedDoctorId:
-			row.assigned_doctor_id === null || row.assigned_doctor_id === undefined
+			rawRow.assigned_doctor_id === null || rawRow.assigned_doctor_id === undefined
 				? null
-				: String(row.assigned_doctor_id),
-		taskType: String(row.task_type),
-		status: String(row.status) as ClinicalTaskStatus,
-		title: String(row.title),
+				: String(rawRow.assigned_doctor_id),
+		taskType: String(rawRow.task_type),
+		status: parseClinicalTaskStatus(rawRow.status),
+		title: String(rawRow.title),
 		description:
-			row.description === null || row.description === undefined
+			rawRow.description === null || rawRow.description === undefined
 				? null
-				: String(row.description),
-		dueAt: timestampToIso(row.due_at),
-		createdAt: timestampToIso(row.created_at) ?? "",
+				: String(rawRow.description),
+		dueAt: timestampToIso(rawRow.due_at),
+		createdAt: timestampToIso(rawRow.created_at) ?? "",
 	};
 }
 
@@ -241,8 +260,7 @@ export async function insertClinicalTaskInDb(
   `);
 
 		const insertedRow = (inserted.rows ?? [])[0];
-		if (insertedRow)
-			return mapClinicalTaskRow(insertedRow as Record<string, unknown>);
+		if (insertedRow !== undefined) return mapClinicalTaskRow(insertedRow);
 
 		const existing = await tx.execute(sql`
     SELECT * FROM clinical_tasks
@@ -256,12 +274,12 @@ export async function insertClinicalTaskInDb(
     LIMIT 1
   `);
 		const existingRow = (existing.rows ?? [])[0];
-		if (!existingRow) {
+		if (existingRow === undefined) {
 			throw new Error(
 				"Клиническая задача не записана и не найдена повторно — вставка была отменена условием защиты от дублей, но открытой задачи в базе нет.",
 			);
 		}
-		return mapClinicalTaskRow(existingRow as Record<string, unknown>);
+		return mapClinicalTaskRow(existingRow);
 	});
 }
 
@@ -276,16 +294,24 @@ export async function getClinicalTasksFromDb(
 			: sql`SELECT * FROM clinical_tasks WHERE organization_id = ${organizationId}::uuid ORDER BY created_at DESC`;
 		return tx.execute(query);
 	});
-	// `row: unknown`, а не выведенный any: у сырого SQL через db.execute тип строки
-	// неизвестен, и приведение к Record<string, unknown> уже стоит внутри вызова.
-	// Аннотация делает это явным для noImplicitAny и не меняет поведения.
-	return (res.rows ?? []).map((row: unknown) =>
-		mapClinicalTaskRow(row as Record<string, unknown>),
+	return (res.rows ?? []).map((row: unknown) => mapClinicalTaskRow(row));
+}
+
+async function getClinicalTaskColumns(tx: TenantDb): Promise<Set<string>> {
+	const colsRes = await tx.execute(
+		sql`SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'clinical_tasks'`,
 	);
+	const names = new Set<string>();
+	for (const r of colsRes.rows ?? []) {
+		if (isPlainRecord(r) && typeof r.column_name === "string") {
+			names.add(r.column_name);
+		}
+	}
+	return names;
 }
 
 /**
- * Смена состояния клинической задачи (Мандаты 8e, 8k — завершение в 1 клик без бюрократии).
+ * Смена состояния клинической задачи (Мандаты 8e, 8k — завершение без бюрократии).
  */
 export async function setClinicalTaskStatusInDb(
 	organizationId: string,
@@ -293,12 +319,19 @@ export async function setClinicalTaskStatusInDb(
 	status: ClinicalTaskStatus,
 ): Promise<ClinicalTaskRecord | null> {
 	const res = await withTenantCtx(organizationId, async (tx) => {
+		const cols = await getClinicalTaskColumns(tx);
+		const setClauses = [sql`status = ${status}::clinical_task_status`];
+		if (cols.has("updated_at")) {
+			setClauses.push(sql`updated_at = NOW()`);
+		}
+		if (cols.has("completed_at")) {
+			setClauses.push(
+				sql`completed_at = CASE WHEN ${status} = 'completed'::clinical_task_status THEN NOW() ELSE completed_at END`,
+			);
+		}
 		const query = sql`
 		UPDATE clinical_tasks
-		SET
-			status = ${status}::clinical_task_status,
-			updated_at = NOW(),
-			completed_at = CASE WHEN ${status} = 'completed'::clinical_task_status THEN NOW() ELSE completed_at END
+		SET ${sql.join(setClauses, sql`, `)}
 		WHERE organization_id = ${organizationId}::uuid
 		  AND id = ${taskId}::uuid
 		RETURNING *
@@ -306,6 +339,6 @@ export async function setClinicalTaskStatusInDb(
 		return tx.execute(query);
 	});
 	const row = (res.rows ?? [])[0];
-	return row ? mapClinicalTaskRow(row as Record<string, unknown>) : null;
+	return row !== undefined ? mapClinicalTaskRow(row) : null;
 }
 

@@ -5,6 +5,7 @@
  */
 
 import { and, asc, eq } from "drizzle-orm";
+import { toPlainRecord } from "../../lib/safeHttpJson.js";
 import { withTenantCtx } from "../rls.js";
 import * as schema from "../schema.js";
 import { ensureOrganizationCashBoxes } from "../seeds/seed_cash_and_reasons.js";
@@ -148,8 +149,7 @@ export async function getClinicFiscalSettingsFromDb(
 		const mainBox =
 			boxes.find((b) => b.isMain || b.type === "main") ?? boxes[0] ?? null;
 
-		const flags =
-			(org.workspaceFeatureFlags as Record<string, unknown> | null) ?? {};
+		const flags = toPlainRecord(org.workspaceFeatureFlags);
 
 		const taxationSystem = normalizeTaxationSystem(flags.taxationSystem);
 		const ofdProvider = normalizeOfdProvider(flags.ofdProvider);
@@ -274,8 +274,7 @@ export async function updateClinicFiscalSettingsInDb(
 
 		await ensureOrganizationCashBoxes(tx, organizationId);
 
-		const existingFlags =
-			(org.workspaceFeatureFlags as Record<string, unknown> | null) ?? {};
+		const existingFlags = toPlainRecord(org.workspaceFeatureFlags);
 		const nextFlags: Record<string, unknown> = { ...existingFlags };
 
 		if (input.taxationSystem !== undefined) {

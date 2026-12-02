@@ -1,5 +1,6 @@
 import type { CreatePatientInput, PatientAdministrativeProfile } from "@dental/shared";
 import { and, eq, ilike, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { toPlainRecordOrNull } from "../../lib/safeHttpJson.js";
 import type { PatientDuplicateCandidate } from "../../services/patients/duplicateDetection.js";
 import {
 	canonicalizeHomoglyphs,
@@ -160,10 +161,7 @@ export async function queryPatientDuplicateCandidates(
 		email: row.email,
 		status: row.status,
 		mergedIntoPatientId: row.mergedIntoPatientId,
-		administrativeProfile:
-			row.administrativeProfile && typeof row.administrativeProfile === "object"
-				? (row.administrativeProfile as Record<string, unknown>)
-				: null,
+		administrativeProfile: toPlainRecordOrNull(row.administrativeProfile),
 	}));
 }
 
@@ -198,11 +196,8 @@ export async function createPatientSafeInDb<TDup = unknown>(
 			.sort()
 			.join(" ");
 
-		const directSnils =
-			"snils" in input &&
-			typeof (input as CreatePatientInput & { snils?: string | null }).snils === "string"
-				? (input as CreatePatientInput & { snils?: string | null }).snils
-				: null;
+		const rawSnils: unknown = Reflect.get(input, "snils");
+		const directSnils = typeof rawSnils === "string" ? rawSnils : null;
 		const snilsDigits = (
 			directSnils ??
 			input.administrativeProfile?.snils ??

@@ -77,14 +77,16 @@ export async function runSmokeSchema(connectionString?: string): Promise<boolean
 		}
 
 		const declaredEnums = new Set<string>();
-		for (const [key, val] of Object.entries(schema)) {
+		for (const [, val] of Object.entries(schema)) {
 			if (
 				val &&
 				(typeof val === "function" || typeof val === "object") &&
-				"enumName" in val &&
-				typeof (val as { enumName: unknown }).enumName === "string"
+				"enumName" in val
 			) {
-				declaredEnums.add((val as { enumName: string }).enumName);
+				const enumName: unknown = Reflect.get(val, "enumName");
+				if (typeof enumName === "string") {
+					declaredEnums.add(enumName);
+				}
 			}
 		}
 

@@ -7,6 +7,7 @@ import {
 	type UpdatePatientInput,
 } from "@dental/shared";
 import { and, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
+import { isPlainRecord, toPlainRecord, toPlainRecordOrNull } from "../../lib/safeHttpJson.js";
 import {
 	convertQwertyMistype,
 	phoneKey,
@@ -79,13 +80,26 @@ export function rowTimestampToIso(
  *  (`moneyRubSchema.default(0)`). Раньше здесь стояла явная константа
  *  `balanceRub: 0` — она выглядела измеренным нулём и была им ноль раз из семи
  *  на живых данных. Все четыре боевых пути этого файла передают сальдо явно. */
-function asPlainRecordOrNull(value: unknown): Record<string, unknown> | null {
-	if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-	const out: Record<string, unknown> = {};
-	for (const [k, v] of Object.entries(value)) {
-		out[k] = v;
+function isNonArrayObject<T extends object>(value: T | null | undefined): value is T {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function mergePartialAdminProfile(
+	base: Partial<PatientAdministrativeProfile>,
+	patch: Record<string, unknown>,
+): Partial<PatientAdministrativeProfile> {
+	const out: Partial<PatientAdministrativeProfile> = { ...base };
+	for (const [key, val] of Object.entries(patch)) {
+		if (val !== undefined) {
+			Reflect.set(out, key, val);
+		}
 	}
 	return out;
+}
+
+function readLegacyStringProp(target: object, key: string): string {
+	const val: unknown = Reflect.get(target, key);
+	return typeof val === "string" ? val : "";
 }
 
 function readAllergiesField(record: Record<string, unknown> | null): string | string[] | undefined {
@@ -108,8 +122,8 @@ export function rowToPatient(
 	p: typeof schema.patients.$inferSelect,
 	balanceRub: number | null = null,
 ): Patient {
-	const adminProfile = asPlainRecordOrNull(p.administrativeProfile);
-	const safetyProfile = asPlainRecordOrNull(adminProfile?.clinicalSafetyProfile);
+	const adminProfile = toPlainRecordOrNull(p.administrativeProfile);
+	const safetyProfile = toPlainRecordOrNull(adminProfile?.clinicalSafetyProfile);
 	const extractedAllergies =
 		readAllergiesField(adminProfile) ??
 		readAllergiesField(safetyProfile) ??
@@ -118,6 +132,15 @@ export function rowToPatient(
 		readStringField(adminProfile, "somaticNotes") ??
 		readStringField(safetyProfile, "somaticNotes") ??
 		null;
+
+	const sanitizedAdminProfile = adminProfile
+		? {
+				...adminProfile,
+				...(adminProfile.clinicalSafetyProfile !== undefined
+					? { clinicalSafetyProfile: safetyProfile }
+					: {}),
+			}
+		: null;
 
 	return patientSchema.parse({
 		id: p.id,
@@ -133,7 +156,7 @@ export function rowToPatient(
 		weightKg: p.weightKg !== null && p.weightKg !== undefined && p.weightKg !== "" ? Number(p.weightKg) : null,
 		isAnonymous: typeof adminProfile?.isAnonymous === "boolean" ? adminProfile.isAnonymous : false,
 		anonymousCode: typeof adminProfile?.anonymousCode === "string" ? adminProfile.anonymousCode : null,
-		administrativeProfile: p.administrativeProfile ?? null,
+		administrativeProfile: sanitizedAdminProfile,
 		familyGroupId: p.familyGroupId ?? null,
 		mergedIntoPatientId: p.mergedIntoPatientId ?? null,
 		...(balanceRub === null ? {} : { balanceRub }),
@@ -179,14 +202,6 @@ export async function getPatientByIdFromDb(
 	}
 }
 
-interface PatientWithLegacyProps extends Patient {
-	snils?: string;
-	omsPolicyNumber?: string;
-	insurancePolicyNumber?: string;
-	cardNumber?: string;
-	medicalCardNumber?: string;
-}
-
 export async function getPatientsFromDb(
 	organizationId: string,
 	options: GetPatientsOptions = {},
@@ -229,25 +244,32 @@ export async function getPatientsFromDb(
 					(pBirth.toLowerCase().includes(qLower) ||
 						(searchDigits.length >= 4 && pBirth.replace(/\D/g, "").includes(searchDigits)));
 
-				const legacyProps = p as PatientWithLegacyProps;
-				const adminProf = p.administrativeProfile && typeof p.administrativeProfile === "object"
-					? (p.administrativeProfile as Record<string, unknown>)
-					: null;
-				const pSnils = String(adminProf?.snils || legacyProps.snils || "");
+				const adminProf = toPlainRecordOrNull(p.administrativeProfile);
+				const pSnils = String(adminProf?.snils || readLegacyStringProp(p, "snils"));
 				const snilsDigits = pSnils.replace(/\D/g, "");
 				const snilsMatch =
 					pSnils.length > 0 &&
 					(pSnils.toLowerCase().includes(qLower) ||
 						(searchDigits.length >= 4 && snilsDigits.includes(searchDigits)));
 
-				const pOms = String(adminProf?.insurancePolicyNumber || legacyProps.omsPolicyNumber || legacyProps.insurancePolicyNumber || "");
+				const pOms = String(
+					adminProf?.insurancePolicyNumber ||
+						readLegacyStringProp(p, "omsPolicyNumber") ||
+						readLegacyStringProp(p, "insurancePolicyNumber"),
+				);
 				const omsDigits = pOms.replace(/\D/g, "");
 				const omsMatch =
 					pOms.length > 0 &&
 					(pOms.toLowerCase().includes(qLower) ||
 						(searchDigits.length >= 4 && omsDigits.includes(searchDigits)));
 
-				const pCard = String(adminProf?.cardNumber || legacyProps.cardNumber || legacyProps.medicalCardNumber || p.id || "");
+				const pCard = String(
+					adminProf?.cardNumber ||
+						readLegacyStringProp(p, "cardNumber") ||
+						readLegacyStringProp(p, "medicalCardNumber") ||
+						p.id ||
+						"",
+				);
 				const cardMatch = pCard.length > 0 && pCard.toLowerCase().includes(qLower);
 
 				return Boolean(nameMatch || phoneMatch || emailMatch || birthMatch || snilsMatch || omsMatch || cardMatch);
@@ -354,13 +376,15 @@ export async function createPatientInDb(
 	}
 	try {
 		const executor = tx || db;
-		const inputAdmin = (input.administrativeProfile ?? {}) as Record<string, unknown>;
+		const inputAdmin: Partial<PatientAdministrativeProfile> = isNonArrayObject(input.administrativeProfile)
+			? input.administrativeProfile
+			: {};
 		const inputClinicalSafety =
 			input.clinicalSafetyProfile !== undefined
-				? (input.clinicalSafetyProfile as Record<string, unknown>)
-				: (inputAdmin.clinicalSafetyProfile as Record<string, unknown> | undefined);
+				? toPlainRecordOrNull(input.clinicalSafetyProfile)
+				: toPlainRecordOrNull(inputAdmin.clinicalSafetyProfile);
 
-		const mergedClinicalSafety =
+		const mergedClinicalSafety: Record<string, unknown> | undefined =
 			inputClinicalSafety || input.allergies !== undefined || input.somaticNotes !== undefined
 				? {
 						...(inputClinicalSafety ?? {}),
@@ -369,7 +393,14 @@ export async function createPatientInDb(
 					}
 				: undefined;
 
-		const mergedAdminProfile =
+		const normalizedAdminAllergies =
+			input.allergies === undefined
+				? undefined
+				: Array.isArray(input.allergies)
+					? input.allergies.join(", ")
+					: input.allergies;
+
+		const mergedAdminProfile: Partial<PatientAdministrativeProfile> | null =
 			input.administrativeProfile ||
 			input.isAnonymous !== undefined ||
 			input.anonymousCode !== undefined ||
@@ -380,9 +411,12 @@ export async function createPatientInDb(
 						...inputAdmin,
 						...(input.isAnonymous !== undefined ? { isAnonymous: input.isAnonymous } : {}),
 						...(input.anonymousCode !== undefined ? { anonymousCode: input.anonymousCode } : {}),
-						...(input.allergies !== undefined ? { allergies: input.allergies } : {}),
-						...(input.somaticNotes !== undefined ? { somaticNotes: input.somaticNotes } : {}),
-						...(mergedClinicalSafety !== undefined ? { clinicalSafetyProfile: mergedClinicalSafety } : {}),
+						...(normalizedAdminAllergies !== undefined
+							? { allergies: normalizedAdminAllergies }
+							: {}),
+						...(mergedClinicalSafety !== undefined
+							? { clinicalSafetyProfile: mergedClinicalSafety }
+							: {}),
 					}
 				: null;
 		const [created] = await executor
@@ -395,7 +429,7 @@ export async function createPatientInDb(
 				email: input.email ?? null,
 				notes: input.notes ?? null,
 				weightKg: input.weightKg !== undefined && input.weightKg !== null ? String(input.weightKg) : null,
-				administrativeProfile: (mergedAdminProfile as Partial<PatientAdministrativeProfile>) ?? null,
+				administrativeProfile: mergedAdminProfile,
 			})
 			.returning();
 
@@ -607,30 +641,39 @@ export async function updatePatientInDb(
 		}
 
 		if (hasAdminUpdates) {
-			const existingAdmin = asPlainRecordOrNull(current.administrativeProfile) ?? {};
-			const existingSafety = asPlainRecordOrNull(existingAdmin.clinicalSafetyProfile) ?? {};
-			const inputAdminObj = asPlainRecordOrNull(input.administrativeProfile);
-			const adminNestedSafety = asPlainRecordOrNull(inputAdminObj?.clinicalSafetyProfile) ?? {};
-			const inputSafety = asPlainRecordOrNull(input.clinicalSafetyProfile) ?? {};
+			const existingAdmin: Partial<PatientAdministrativeProfile> = isNonArrayObject(
+				current.administrativeProfile,
+			)
+				? current.administrativeProfile
+				: {};
+			const existingSafety = toPlainRecord(existingAdmin.clinicalSafetyProfile);
+			const inputAdminRecord = toPlainRecord(input.administrativeProfile);
+			const adminNestedSafety = toPlainRecord(inputAdminRecord.clinicalSafetyProfile);
+			const inputSafety = toPlainRecord(input.clinicalSafetyProfile);
 
-			const mergedSafety = {
+			const mergedSafety: Record<string, unknown> = {
 				...existingSafety,
 				...adminNestedSafety,
 				...inputSafety,
 				...(input.allergies !== undefined ? { allergies: input.allergies } : {}),
 				...(input.somaticNotes !== undefined ? { somaticNotes: input.somaticNotes } : {}),
 			};
+			const normalizedAdminAllergies =
+				input.allergies === undefined
+					? undefined
+					: Array.isArray(input.allergies)
+						? input.allergies.join(", ")
+						: input.allergies;
 
-			const mergedAdmin = {
-				...existingAdmin,
-				...(inputAdminObj ?? {}),
-				...(input.allergies !== undefined ? { allergies: input.allergies } : {}),
-				...(input.somaticNotes !== undefined ? { somaticNotes: input.somaticNotes } : {}),
+			const mergedAdmin = mergePartialAdminProfile(existingAdmin, {
+				...inputAdminRecord,
+				...(normalizedAdminAllergies !== undefined
+					? { allergies: normalizedAdminAllergies }
+					: {}),
 				clinicalSafetyProfile: mergedSafety,
-			};
+			});
 
-			updateData.administrativeProfile =
-				mergedAdmin as typeof schema.patients.$inferSelect["administrativeProfile"];
+			updateData.administrativeProfile = mergedAdmin;
 		}
 	}
 
@@ -709,18 +752,20 @@ export async function updatePatientAdministrativeProfileInDb(
 
 		if (!current) return null;
 
-		const existingProfile = asPlainRecordOrNull(current.administrativeProfile) ?? {};
-		const inputProfile = asPlainRecordOrNull(input) ?? {};
-		const mergedProfile = {
-			...existingProfile,
-			...inputProfile,
-		};
+		const existingProfile: Partial<PatientAdministrativeProfile> = isNonArrayObject(
+			current.administrativeProfile,
+		)
+			? current.administrativeProfile
+			: {};
+		const mergedProfile = mergePartialAdminProfile(
+			existingProfile,
+			toPlainRecord(input),
+		);
 
 		const [updated] = await client
 			.update(schema.patients)
 			.set({
-				administrativeProfile:
-					mergedProfile as (typeof schema.patients.$inferSelect)["administrativeProfile"],
+				administrativeProfile: mergedProfile,
 				updatedAt: new Date(),
 			})
 			/* Тот же пропуск, что и в updatePatientInDb. Здесь маршрут сейчас

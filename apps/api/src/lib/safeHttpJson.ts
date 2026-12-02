@@ -25,6 +25,21 @@ export function isPlainRecord(value: unknown): value is Record<string, unknown> 
 }
 
 /**
+ * Returns `value` as a plain string-keyed record when it is a non-null, non-array object,
+ * or `null` otherwise.
+ */
+export function toPlainRecordOrNull(value: unknown): Record<string, unknown> | null {
+	return isPlainRecord(value) ? value : null;
+}
+
+/**
+ * Returns `value` as a plain string-keyed record, or an empty `{}` if absent/non-object.
+ */
+export function toPlainRecord(value: unknown): Record<string, unknown> {
+	return isPlainRecord(value) ? value : {};
+}
+
+/**
  * Safely reads and parses an HTTP Response body as JSON without swallowing
  * stream or parse errors. Logs failures via Pino (`logger.warn`) with
  * sanitized previews and preserves compatibility with minimal test Response mocks.

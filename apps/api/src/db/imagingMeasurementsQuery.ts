@@ -1,8 +1,28 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, ne } from "drizzle-orm";
+import { toPlainRecord, toPlainRecordOrNull } from "../lib/safeHttpJson.js";
 import { db, type TenantDb } from "./client.js";
 import * as schema from "./schema.js";
 import { withTenantCtx } from "./rls.js";
+
+function mapImagingAnnotationRow(
+	r: typeof schema.imagingAnnotations.$inferSelect,
+): ImagingMeasurementRecord {
+	return {
+		id: r.id,
+		organizationId: r.organizationId,
+		studyId: r.studyId,
+		patientId: r.patientId,
+		toothCode: r.toothCode,
+		toothNumber: r.toothCode,
+		annotationType: r.annotationType,
+		coordinates: toPlainRecord(r.coordinates),
+		measurements: toPlainRecordOrNull(r.measurements),
+		notes: r.notes,
+		createdAt: r.createdAt.toISOString(),
+		updatedAt: r.updatedAt.toISOString(),
+	};
+}
 
 export interface ImagingMeasurementRecord {
 	id: string;
@@ -35,20 +55,7 @@ export async function getImagingAnnotationsForStudy(
 			)
 			.orderBy(schema.imagingAnnotations.createdAt);
 
-		return records.map((r) => ({
-			id: r.id,
-			organizationId: r.organizationId,
-			studyId: r.studyId,
-			patientId: r.patientId,
-			toothCode: r.toothCode,
-			toothNumber: r.toothCode,
-			annotationType: r.annotationType,
-			coordinates: r.coordinates as Record<string, unknown>,
-			measurements: r.measurements as Record<string, unknown> | null,
-			notes: r.notes,
-			createdAt: r.createdAt.toISOString(),
-			updatedAt: r.updatedAt.toISOString(),
-		}));
+		return records.map(mapImagingAnnotationRow);
 	});
 }
 
@@ -101,20 +108,7 @@ export async function saveImagingMeasurementsForStudy(
 			)
 			.returning();
 
-		return inserted.map((r) => ({
-			id: r.id,
-			organizationId: r.organizationId,
-			studyId: r.studyId,
-			patientId: r.patientId,
-			toothCode: r.toothCode,
-			toothNumber: r.toothCode,
-			annotationType: r.annotationType,
-			coordinates: r.coordinates as Record<string, unknown>,
-			measurements: r.measurements as Record<string, unknown> | null,
-			notes: r.notes,
-			createdAt: r.createdAt.toISOString(),
-			updatedAt: r.updatedAt.toISOString(),
-		}));
+		return inserted.map(mapImagingAnnotationRow);
 	};
 
 	if (targetDb !== db) {
@@ -170,19 +164,6 @@ export async function saveImagingAiAnnotationsForStudy(
 			)
 			.returning();
 
-		return inserted.map((r) => ({
-			id: r.id,
-			organizationId: r.organizationId,
-			studyId: r.studyId,
-			patientId: r.patientId,
-			toothCode: r.toothCode,
-			toothNumber: r.toothCode,
-			annotationType: r.annotationType,
-			coordinates: r.coordinates as Record<string, unknown>,
-			measurements: r.measurements as Record<string, unknown> | null,
-			notes: r.notes,
-			createdAt: r.createdAt.toISOString(),
-			updatedAt: r.updatedAt.toISOString(),
-		}));
+		return inserted.map(mapImagingAnnotationRow);
 	});
 }

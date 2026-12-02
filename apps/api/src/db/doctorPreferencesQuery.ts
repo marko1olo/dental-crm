@@ -1,4 +1,5 @@
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { isPlainRecord, toPlainRecord } from "../lib/safeHttpJson.js";
 import { db, type TenantDb } from "./client.js";
 import { withSavepoint } from "./rls.js";
 import { doctorPreferences } from "./schema.js";
@@ -11,6 +12,20 @@ export interface DoctorPreferencesRecord {
 	preferences: Record<string, unknown>;
 	createdAt: Date;
 	updatedAt: Date;
+}
+
+function mapDoctorPreferencesRow(
+	row: typeof doctorPreferences.$inferSelect,
+): DoctorPreferencesRecord {
+	return {
+		id: row.id,
+		organizationId: row.organizationId,
+		doctorId: row.doctorId,
+		specialty: row.specialty,
+		preferences: toPlainRecord(row.preferences),
+		createdAt: row.createdAt,
+		updatedAt: row.updatedAt,
+	};
 }
 
 /**
@@ -37,7 +52,7 @@ export async function getDoctorPreferencesFromDb(
 			.limit(1);
 
 		if (specific) {
-			return specific as DoctorPreferencesRecord;
+			return mapDoctorPreferencesRow(specific);
 		}
 	}
 
@@ -54,7 +69,7 @@ export async function getDoctorPreferencesFromDb(
 		.limit(1);
 
 	if (clinicDefault) {
-		return clinicDefault as DoctorPreferencesRecord;
+		return mapDoctorPreferencesRow(clinicDefault);
 	}
 
 	// Исключен фоллбек на чужого врача клиники (DEF-DOCPREF-01).
@@ -121,7 +136,10 @@ export async function saveDoctorPreferencesInDb(
 				),
 			)
 			.returning();
-		return updated as DoctorPreferencesRecord;
+		if (!updated) {
+			throw new Error("Настройки врача не обновлены: строка не найдена.");
+		}
+		return mapDoctorPreferencesRow(updated);
 	}
 
 	try {
@@ -138,14 +156,13 @@ export async function saveDoctorPreferencesInDb(
 				})
 				.returning(),
 		);
-		return inserted as DoctorPreferencesRecord;
+		if (!inserted) {
+			throw new Error("Настройки врача не сохранены: строка не создана.");
+		}
+		return mapDoctorPreferencesRow(inserted);
 	} catch (err: unknown) {
 		// Concurrent insert race condition: fallback to update
-		const isConflict =
-			err &&
-			typeof err === "object" &&
-			"code" in err &&
-			(err as { code: string }).code === "23505";
+		const isConflict = isPlainRecord(err) && err.code === "23505";
 		if (isConflict) {
 			const fallbackWhere = cleanDoctorId
 				? and(
@@ -167,7 +184,7 @@ export async function saveDoctorPreferencesInDb(
 				.where(fallbackWhere)
 				.returning();
 			if (updated) {
-				return updated as DoctorPreferencesRecord;
+				return mapDoctorPreferencesRow(updated);
 			}
 		}
 		throw err;

@@ -83,7 +83,7 @@ export async function patientAccountBalancesRub(
 	const patientIdFilter =
 		patientIds.length === 1 && firstPatientId !== undefined
 			? eq(schema.treatmentItems.patientId, firstPatientId)
-			: inArray(schema.treatmentItems.patientId, patientIds as string[]);
+			: inArray(schema.treatmentItems.patientId, [...patientIds]);
 	const chargeScope = and(
 		eq(schema.treatmentItems.organizationId, organizationId),
 		patientIdFilter,
@@ -92,7 +92,7 @@ export async function patientAccountBalancesRub(
 	const paymentPatientFilter =
 		patientIds.length === 1 && firstPatientId !== undefined
 			? eq(schema.payments.patientId, firstPatientId)
-			: inArray(schema.payments.patientId, patientIds as string[]);
+			: inArray(schema.payments.patientId, [...patientIds]);
 	const paymentScope = and(
 		eq(schema.payments.organizationId, organizationId),
 		paymentPatientFilter,

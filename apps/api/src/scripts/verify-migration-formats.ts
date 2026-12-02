@@ -763,35 +763,41 @@ try {
 	);
 } finally {
 	cliOut("\n--- Уборка");
-	await withTenantCtx(ORG, async (tx) => {
-		await tx
-			.delete(patients)
-			.where(eq(patients.organizationId, ORG))
-			.catch(() => undefined);
-		const runs = await tx
-			.select({ id: migrationRuns.id })
-			.from(migrationRuns)
-			.where(eq(migrationRuns.organizationId, ORG));
-		for (const run of runs) {
+	try {
+		await withTenantCtx(ORG, async (tx) => {
 			await tx
-				.delete(migrationQuarantineRecords)
-				.where(eq(migrationQuarantineRecords.runId, run.id));
+				.delete(migrationEntityLinks)
+				.where(eq(migrationEntityLinks.organizationId, ORG));
 			await tx
-				.delete(migrationStagingRecords)
-				.where(eq(migrationStagingRecords.runId, run.id));
-			await tx
-				.delete(migrationReconciliations)
-				.where(eq(migrationReconciliations.runId, run.id));
-		}
-		await tx
-			.delete(migrationEntityLinks)
-			.where(eq(migrationEntityLinks.organizationId, ORG));
-		await tx.execute(
-			sql`delete from audit_events where organization_id = ${ORG}`,
+				.delete(patients)
+				.where(eq(patients.organizationId, ORG));
+			const runs = await tx
+				.select({ id: migrationRuns.id })
+				.from(migrationRuns)
+				.where(eq(migrationRuns.organizationId, ORG));
+			for (const run of runs) {
+				await tx
+					.delete(migrationQuarantineRecords)
+					.where(eq(migrationQuarantineRecords.runId, run.id));
+				await tx
+					.delete(migrationStagingRecords)
+					.where(eq(migrationStagingRecords.runId, run.id));
+				await tx
+					.delete(migrationReconciliations)
+					.where(eq(migrationReconciliations.runId, run.id));
+			}
+			await tx.execute(
+				sql`delete from audit_events where organization_id = ${ORG}`,
+			);
+			await tx.delete(migrationRuns).where(eq(migrationRuns.organizationId, ORG));
+			await tx.delete(organizations).where(eq(organizations.id, ORG));
+		});
+	} catch (cleanupErr) {
+		cliErr(
+			"Предупреждение при уборке тестовой организации:",
+			cleanupErr instanceof Error ? cleanupErr.message : String(cleanupErr),
 		);
-		await tx.delete(migrationRuns).where(eq(migrationRuns.organizationId, ORG));
-		await tx.delete(organizations).where(eq(organizations.id, ORG));
-	}).catch(() => undefined);
+	}
 	await rm(workDir, { recursive: true, force: true });
 	cliOut("Убрано.");
 

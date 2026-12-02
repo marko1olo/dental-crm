@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
-import type {
-	VisitDraftAutosave,
-	VisitDraftAutosaveRequest,
+import {
+	type VisitDraftAutosave,
+	type VisitDraftAutosaveRequest,
+	visitDraftAutosaveSchema,
 } from "@dental/shared";
 import { and, asc, eq, isNull } from "drizzle-orm";
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { computeDiaryHash } from "../../../services/clinical/signingModules/diaryHashCalculator.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../rls.js";
 import * as schema from "../../schema.js";
@@ -46,20 +48,19 @@ export async function getVisitDraftAutosaveFromDb(
 			};
 		}
 
-		if (visit.draftAutosave) {
-			const rawDraft = visit.draftAutosave as VisitDraftAutosave & {
-				lastAcceptedMutationId?: unknown;
-				lastAcceptedAt?: unknown;
-			};
+		if (isPlainRecord(visit.draftAutosave)) {
 			const {
 				lastAcceptedMutationId: _ignoredMutationId,
 				lastAcceptedAt: _ignoredAcceptedAt,
 				...cleanDraft
-			} = rawDraft;
-			return {
-				outcome: "draft",
-				serverDraft: cleanDraft as VisitDraftAutosave,
-			};
+			} = visit.draftAutosave;
+			const parsed = visitDraftAutosaveSchema.strip().safeParse(cleanDraft);
+			if (parsed.success) {
+				return {
+					outcome: "draft",
+					serverDraft: parsed.data,
+				};
+			}
 		}
 
 		const [existingDiary] = await tx
@@ -224,7 +225,7 @@ export async function upsertVisitDraftAutosaveInDb(
 				treatmentPlan: nextTreatmentPlan,
 				hygieneIndices:
 					input.hygieneIndices ??
-					(input.draft as { hygieneIndices?: unknown })?.hygieneIndices ??
+					Reflect.get(input.draft, "hygieneIndices") ??
 					visit.hygieneIndices ??
 					null,
 				updatedAt: now,

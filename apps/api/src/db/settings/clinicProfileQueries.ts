@@ -17,6 +17,7 @@ import {
 	staffWorkingHoursSchema,
 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
+import { toPlainRecord } from "../../lib/safeHttpJson.js";
 import {
 	buildClinicSettings as getClinicSettingsInMemory,
 	updateClinicMode as updateClinicModeInMemory,
@@ -146,8 +147,8 @@ export async function getClinicSettingsFromDb(
 			.from(schema.chairs)
 			.where(eq(schema.chairs.organizationId, organizationId));
 
-		const orgFlags = (org.workspaceFeatureFlags as Record<string, unknown> | null) ?? {};
-		const rawSchedule = (org.clinicSchedule as Record<string, unknown> | null) ?? {};
+		const orgFlags = toPlainRecord(org.workspaceFeatureFlags);
+		const rawSchedule = toPlainRecord(org.clinicSchedule);
 		const logoUrl = typeof orgFlags.logoUrl === "string" ? orgFlags.logoUrl : null;
 		const stampUrl = typeof orgFlags.stampUrl === "string" ? orgFlags.stampUrl : null;
 		const savedDefaultVisitMinutes =
@@ -319,8 +320,7 @@ export async function updateClinicProfileInDb(
 				.from(schema.organizations)
 				.where(eq(schema.organizations.id, organizationId))
 				.limit(1);
-			const existingFlags =
-				(currentOrg?.flags as Record<string, unknown> | null) ?? {};
+			const existingFlags = toPlainRecord(currentOrg?.flags);
 			const updatedFlags = { ...existingFlags };
 			if (input.logoUrl !== undefined) updatedFlags.logoUrl = input.logoUrl;
 			if (input.stampUrl !== undefined) updatedFlags.stampUrl = input.stampUrl;

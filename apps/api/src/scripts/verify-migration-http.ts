@@ -15,6 +15,7 @@
 import { format } from "node:util";
 import { and, eq, sql } from "drizzle-orm";
 import { db, pool } from "../db/client.js";
+import { isPlainRecord, toPlainRecord } from "../lib/safeHttpJson.js";
 import {
 	migrationEntityLinks,
 	migrationQuarantineRecords,
@@ -189,11 +190,17 @@ async function api(
 	const text = await response.text();
 	let parsed: Record<string, unknown> = {};
 	try {
-		parsed = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+		const rawParsed: unknown = text ? JSON.parse(text) : {};
+		parsed = toPlainRecord(rawParsed);
 	} catch {
 		parsed = { raw: text.slice(0, 400) };
 	}
 	return { status: response.status, body: parsed };
+}
+
+function readNum(rec: Record<string, unknown>, key: string): number | undefined {
+	const v = rec[key];
+	return typeof v === "number" ? v : undefined;
 }
 
 try {
@@ -272,18 +279,19 @@ try {
 		},
 		body: new Uint8Array(dbf),
 	});
-	const uploadBody = (await uploadResponse.json()) as Record<string, unknown>;
+	const uploadRaw: unknown = await uploadResponse.json();
+	const uploadBody = toPlainRecord(uploadRaw);
 	const uploadMs = Date.now() - uploadStarted;
 	same("upload вернул 201", uploadResponse.status, 201);
 	const runId = String(uploadBody.runId ?? "");
 	check("получен runId", /^[0-9a-f-]{36}$/.test(runId), runId);
-	const source = uploadBody.source as Record<string, unknown> | undefined;
+	const source = isPlainRecord(uploadBody.source) ? uploadBody.source : undefined;
 	same("формат опознан как dbf", source?.kind, "dbf");
 	same("кодировка из заголовка DBF", source?.detectedEncoding, "ibm866");
 	same("источник читается потоком", source?.streamable, true);
 	same(
 		"колонки прочитаны",
-		(source?.columns as string[] | undefined)?.length,
+		Array.isArray(source?.columns) ? source.columns.length : undefined,
 		6,
 	);
 	cliOut(
@@ -297,11 +305,13 @@ try {
 		entityKind: "patient",
 	});
 	same("map вернул 200", mapResult.status, 200);
-	const mapping = mapResult.body.mapping as Record<string, unknown> | undefined;
-	const mappedColumns = (mapping?.columns ?? []) as Array<{
-		sourceColumn: string;
-		targetField: string;
-	}>;
+	const mapping = isPlainRecord(mapResult.body.mapping) ? mapResult.body.mapping : undefined;
+	const mappedColumns = (Array.isArray(mapping?.columns) ? mapping.columns : [])
+		.filter(isPlainRecord)
+		.map((c) => ({
+			sourceColumn: String(c.sourceColumn ?? ""),
+			targetField: String(c.targetField ?? ""),
+		}));
 	cliOut(
 		`       карта: ${mappedColumns.map((c) => `${c.sourceColumn}→${c.targetField}`).join(", ")}`,
 	);
@@ -344,9 +354,9 @@ try {
 		dryRun: false,
 	});
 	same("повторный execute отклонён 409", doubleExecute.status, 409);
-	const doubleError = doubleExecute.body.error as
-		| Record<string, unknown>
-		| undefined;
+	const doubleError = isPlainRecord(doubleExecute.body.error)
+		? doubleExecute.body.error
+		: undefined;
 	same(
 		"код ошибки повторной постановки",
 		doubleError?.code,
@@ -396,9 +406,9 @@ try {
 	cliOut("--- 6. GET /:runId — состояние прогона");
 	const statusResult = await api("GET", `/api/migration/${runId}`);
 	same("status вернул 200", statusResult.status, 200);
-	const run = statusResult.body.run as Record<string, unknown>;
-	const counters = run.counters as Record<string, number>;
-	const progress = run.progress as Record<string, number>;
+	const run = toPlainRecord(statusResult.body.run);
+	const counters = toPlainRecord(run.counters);
+	const progress = toPlainRecord(run.progress);
 	cliOut(
 		`       статус ${String(run.status)}, фаза «${String(run.phase)}»`,
 	);
@@ -418,7 +428,7 @@ try {
 	same("прочитано 10 000 строк источника", counters.sourceRows, ROWS);
 	same("уложено 10 000 строк", counters.stagedRows, ROWS);
 	same("прогресс доведён до 100%", progress.percent, 100);
-	same("владелец освобождён", (run.worker as Record<string, unknown>).id, null);
+	same("владелец освобождён", toPlainRecord(run.worker).id, null);
 
 	// =====================================================================
 	cliOut("--- 7. Пациенты в боевой таблице");
@@ -480,12 +490,14 @@ try {
 		`/api/migration/${runId}/reconciliation`,
 	);
 	same("reconciliation вернул 200", reconResult.status, 200);
-	const checks = reconResult.body.checks as Array<{
-		title: string;
-		expected: number;
-		actual: number;
-		passed: boolean;
-	}>;
+	const checks = (Array.isArray(reconResult.body.checks) ? reconResult.body.checks : [])
+		.filter(isPlainRecord)
+		.map((item) => ({
+			title: String(item.title ?? ""),
+			expected: readNum(item, "expected") ?? 0,
+			actual: readNum(item, "actual") ?? 0,
+			passed: Boolean(item.passed),
+		}));
 	for (const item of checks) {
 		cliOut(
 			`       ${item.passed ? "[+]" : "[-]"} ${item.title}: ожидалось ${item.expected}, получено ${item.actual}`,
@@ -537,7 +549,8 @@ try {
 		},
 		body: new Uint8Array(dbf),
 	});
-	const secondBody = (await secondUpload.json()) as Record<string, unknown>;
+	const secondRaw: unknown = await secondUpload.json();
+	const secondBody = toPlainRecord(secondRaw);
 	const secondRunId = String(secondBody.runId ?? "");
 	check(
 		"повторная заливка предупреждает о том же файле",
@@ -566,14 +579,15 @@ try {
 	);
 
 	const secondStatus = await api("GET", `/api/migration/${secondRunId}`);
-	const secondCounters = (secondStatus.body.run as Record<string, unknown>)
-		.counters as Record<string, number>;
+	const secondRun = toPlainRecord(secondStatus.body.run);
+	const secondCounters = toPlainRecord(secondRun.counters);
 	cliOut(
 		`       второй прогон: создано ${secondCounters.loadedRows}, обновлено ${secondCounters.updatedRows}, дублей ${secondCounters.duplicateRows}`,
 	);
 	same("второй прогон ничего не создал", secondCounters.loadedRows, 0);
 	const recognised =
-		(secondCounters.updatedRows ?? 0) + (secondCounters.duplicateRows ?? 0);
+		(readNum(secondCounters, "updatedRows") ?? 0) +
+		(readNum(secondCounters, "duplicateRows") ?? 0);
 	check(
 		"второй прогон узнал уже перенесённых",
 		recognised === ROWS,
@@ -612,9 +626,8 @@ try {
 			),
 		),
 	});
-	const thirdRunId = String(
-		((await thirdUpload.json()) as Record<string, unknown>).runId ?? "",
-	);
+	const thirdRaw: unknown = await thirdUpload.json();
+	const thirdRunId = String(toPlainRecord(thirdRaw).runId ?? "");
 	await api("POST", `/api/migration/${thirdRunId}/map`, {
 		allowLlm: false,
 		entityKind: "patient",
@@ -626,7 +639,7 @@ try {
 		{},
 	);
 	same("stage вернул 200", stageResult.status, 200);
-	const stagingCounts = stageResult.body.staging as Record<string, number>;
+	const stagingCounts = toPlainRecord(stageResult.body.staging);
 	same("уложено 200 строк", stagingCounts.total, 200);
 
 	// Изображаем умершего владельца: прогон в работе, отметка жизни в прошлом.
@@ -649,9 +662,9 @@ try {
 	);
 
 	const resumeStatus = await api("GET", `/api/migration/${thirdRunId}`);
-	const resumeRun = resumeStatus.body.run as Record<string, unknown>;
-	const resumeWorker = resumeRun.worker as Record<string, unknown>;
-	const resumeCounters = resumeRun.counters as Record<string, number>;
+	const resumeRun = toPlainRecord(resumeStatus.body.run);
+	const resumeWorker = toPlainRecord(resumeRun.worker);
+	const resumeCounters = toPlainRecord(resumeRun.counters);
 	cliOut(
 		`       статус после возобновления: ${String(resumeRun.status)}, подборов ${String(resumeWorker.resumeCount)}`,
 	);
@@ -676,9 +689,9 @@ try {
 		"/api/migration/00000000-0000-4000-8000-000000000000",
 	);
 	same("несуществующий прогон — 404", missing.status, 404);
-	const missingError = missing.body.error as
-		| Record<string, unknown>
-		| undefined;
+	const missingError = isPlainRecord(missing.body.error)
+		? missing.body.error
+		: undefined;
 	same("код ошибки", missingError?.code, "RunNotFound");
 	check(
 		"сообщение на русском",
@@ -698,12 +711,28 @@ try {
 	);
 } finally {
 	cliOut("\n--- Уборка");
-	await app.close().catch(() => undefined);
+	try {
+		await app.close();
+	} catch (closeErr) {
+		cliErr(
+			"Предупреждение при закрытии HTTP-сервера:",
+			closeErr instanceof Error ? closeErr.message : String(closeErr),
+		);
+	}
 
 	await db
-		.delete(patients)
-		.where(eq(patients.organizationId, ORG))
-		.catch(() => undefined);
+		.delete(migrationEntityLinks)
+		.where(eq(migrationEntityLinks.organizationId, ORG));
+	try {
+		await db.delete(patients).where(eq(patients.organizationId, ORG));
+	} catch (patientCleanupErr) {
+		cliErr(
+			"Предупреждение при удалении тестовых пациентов:",
+			patientCleanupErr instanceof Error
+				? patientCleanupErr.message
+				: String(patientCleanupErr),
+		);
+	}
 	const runs = await db
 		.select({ id: migrationRuns.id })
 		.from(migrationRuns)
@@ -719,9 +748,6 @@ try {
 			.delete(migrationReconciliations)
 			.where(eq(migrationReconciliations.runId, run.id));
 	}
-	await db
-		.delete(migrationEntityLinks)
-		.where(eq(migrationEntityLinks.organizationId, ORG));
 	await pool.query("delete from audit_events where organization_id = $1", [
 		ORG,
 	]);

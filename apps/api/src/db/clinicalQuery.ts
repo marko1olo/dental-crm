@@ -7,6 +7,7 @@ import type {
 	UpdateClinicalRuleInput,
 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
 import {
 	createClinicalRule as createClinicalRuleInMemory,
 	clinicalRules as inMemoryClinicalRules,
@@ -16,6 +17,8 @@ import {
 import { db, dbRaw, type TenantDb, transactionStorage } from "./client.js";
 import { withTenantCtx } from "./rls.js";
 import * as schema from "./schema.js";
+
+const logger = createApiLogger("clinicalQuery");
 
 function useInMemory() {
 	return process.env.DENTAL_STATE_PERSISTENCE === "off";
@@ -45,9 +48,15 @@ async function withClinicalTenantExecutor<T>(
 function parseJsonArray(jsonString: string | null | undefined): string[] {
 	if (!jsonString) return [];
 	try {
-		const parsed = JSON.parse(jsonString);
-		return Array.isArray(parsed) ? parsed : [];
-	} catch {
+		const parsed: unknown = JSON.parse(jsonString);
+		return Array.isArray(parsed)
+			? parsed.filter((item): item is string => typeof item === "string")
+			: [];
+	} catch (err) {
+		logger.warn(
+			{ err: safeLogError(err) },
+			"Некорректный JSON массива в clinical_rules; возвращён пустой список",
+		);
 		return [];
 	}
 }

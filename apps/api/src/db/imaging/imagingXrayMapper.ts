@@ -11,13 +11,14 @@ export function mapXrayScanToImagingStudy(
 	patientFullName?: string | null,
 	clinicTimeZone?: string | null,
 ): ImagingStudy {
-	const kind = (record.kind === "bitewing"
-		? "bitewing"
-		: record.kind === "opg"
-			? "opg"
-			: record.kind === "other"
-				? "other"
-				: "periapical") as "periapical" | "bitewing" | "opg" | "other";
+	const kind: "periapical" | "bitewing" | "opg" | "other" =
+		record.kind === "bitewing"
+			? "bitewing"
+			: record.kind === "opg"
+				? "opg"
+				: record.kind === "other"
+					? "other"
+					: "periapical";
 
 	const title = record.originalFilename
 		? record.originalFilename

@@ -5,9 +5,11 @@ import type {
 } from "@dental/shared";
 import {
 	checkStaffDuplicates,
+	staffWorkingHoursSchema,
 	validateStaffSnils,
 } from "@dental/shared";
 import { and, desc, eq, or } from "drizzle-orm";
+import { toPlainRecord } from "../../lib/safeHttpJson.js";
 import {
 	createStaffMember as createStaffMemberInMemory,
 	deactivateStaffMember as deactivateStaffMemberInMemory,
@@ -87,6 +89,9 @@ export async function createStaffMemberInDb(
 		throw new Error("Не удалось добавить сотрудника в базу данных.");
 	}
 
+	const parsedWorkingHours = inserted.workingHours
+		? staffWorkingHoursSchema.safeParse(inserted.workingHours)
+		: null;
 	const nowIso = new Date().toISOString();
 	return {
 		id: inserted.id,
@@ -99,8 +104,8 @@ export async function createStaffMemberInDb(
 		active: inserted.isActive,
 		...staffAuthorityFlags(inserted.role),
 		color: "#000000",
-		...(inserted.workingHours
-			? { workingHours: inserted.workingHours as StaffMember["workingHours"] }
+		...(parsedWorkingHours?.success
+			? { workingHours: parsedWorkingHours.data }
 			: {}),
 		createdAt: nowIso,
 		updatedAt: nowIso,
@@ -269,8 +274,8 @@ export async function updateStaffCredentialsInDb(
 				throw new Error("Сотрудник не найден.");
 			}
 
-			const existingUi = (user.uiPreferences as Record<string, unknown>) || {};
-			const existingHr = (existingUi.hrProfile as Record<string, unknown>) || {};
+			const existingUi = toPlainRecord(user.uiPreferences);
+			const existingHr = toPlainRecord(existingUi.hrProfile);
 			userUpdates.uiPreferences = {
 				...existingUi,
 				hrProfile: {

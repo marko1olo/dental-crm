@@ -19,7 +19,8 @@ runMigrations({ dryRun, baseline, strict, mode })
 			process.exit(1);
 		}
 	})
-	.catch((err) => {
-		process.stderr.write(`[migrate] FATAL: ${(err as Error).message}\n`);
+	.catch((err: unknown) => {
+		const msg = err instanceof Error ? err.message : String(err);
+		process.stderr.write(`[migrate] FATAL: ${msg}\n`);
 		process.exit(1);
 	});

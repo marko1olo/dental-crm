@@ -42,6 +42,18 @@ export type PatientTaskTicket = {
  * Date после JSON.stringify всё равно стал бы строкой — но тогда тип ответа
  * зависел бы от способа сериализации, а не от контракта.
  */
+function parseTicketStatus(value: string): PatientTaskTicketStatus {
+	switch (value) {
+		case "pending":
+		case "in_progress":
+		case "completed":
+		case "cancelled":
+			return value;
+		default:
+			return "pending";
+	}
+}
+
 function toTicket(
 	row: typeof schema.patientTaskTickets.$inferSelect,
 ): PatientTaskTicket {
@@ -57,9 +69,7 @@ function toTicket(
 		 * если ограничение однажды снимут, третье значение выглядело бы на экране
 		 * ВЫПОЛНЕННОЙ задачей — то есть поручение молча исчезло бы из работы.
 		 */
-		status: (["pending", "in_progress", "completed", "cancelled"].includes(row.status)
-			? (row.status as PatientTaskTicketStatus)
-			: "pending"),
+		status: parseTicketStatus(row.status),
 		priority: row.priority,
 		createdAt: row.createdAt.toISOString(),
 	};

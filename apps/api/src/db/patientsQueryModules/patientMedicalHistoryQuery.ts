@@ -1,5 +1,6 @@
 import type { PatientAdministrativeProfile } from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
+import { toPlainRecord } from "../../lib/safeHttpJson.js";
 import { patients as inMemoryPatients } from "../../sampleData.js";
 import { normalizePatientAdministrativeProfile } from "../../utils/patientAdministrativeProfile.js";
 import { withTenantWriteCtx } from "../rls.js";
@@ -7,15 +8,8 @@ import * as schema from "../schema.js";
 import { useInMemory } from "./patientSearchCore.js";
 import type { PatientConsentRecordInput } from "./types.js";
 
-function toPlainObject(value: unknown): Record<string, unknown> {
-	if (!value || typeof value !== "object" || Array.isArray(value)) {
-		return {};
-	}
-	const out: Record<string, unknown> = {};
-	for (const [k, v] of Object.entries(value)) {
-		out[k] = v;
-	}
-	return out;
+function isNonArrayObject<T extends object>(value: T | null | undefined): value is T {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 export async function recordPatientConsentInDb(
@@ -33,8 +27,7 @@ export async function recordPatientConsentInDb(
 		if (!patient) return null;
 
 		const currentProfile = patient.administrativeProfile;
-		const currentConsentAudit =
-			(currentProfile?.consentSignatures as Record<string, unknown> | undefined) ?? {};
+		const currentConsentAudit = toPlainRecord(currentProfile?.consentSignatures);
 		const updatedAudit = {
 			...currentConsentAudit,
 			[consentKind]: {
@@ -73,11 +66,13 @@ export async function recordPatientConsentInDb(
 
 		if (!patientRow) return false;
 
-		const currentProfile = toPlainObject(patientRow.administrativeProfile);
-		const currentConsentAudit = toPlainObject(
-			Reflect.get(currentProfile, "consentSignatures"),
-		);
-		const updatedAudit = {
+		const currentProfile: Partial<PatientAdministrativeProfile> = isNonArrayObject(
+			patientRow.administrativeProfile,
+		)
+			? patientRow.administrativeProfile
+			: {};
+		const currentConsentAudit = toPlainRecord(currentProfile.consentSignatures);
+		const updatedAudit: Record<string, unknown> = {
 			...currentConsentAudit,
 			[consentKind]: {
 				consentId: consentKind,
@@ -101,7 +96,7 @@ export async function recordPatientConsentInDb(
 				administrativeProfile: {
 					...currentProfile,
 					consentSignatures: updatedAudit,
-				} as Partial<PatientAdministrativeProfile>,
+				},
 				updatedAt: now,
 			})
 			.where(

@@ -6,6 +6,7 @@ import {
 	serviceCategorySchema,
 } from "@dental/shared";
 import { and, asc, eq, gt } from "drizzle-orm";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { schemaIssueWords } from "../../utils/schemaRefusalWords.js";
 import { db } from "../client.js";
@@ -95,6 +96,17 @@ function firstIssueMessage(
 	return `${words.cause} — ${words.action}`;
 }
 
+function parseTierPrices(raw: unknown): Record<string, number> {
+	if (!isPlainRecord(raw)) return {};
+	const out: Record<string, number> = {};
+	for (const [key, val] of Object.entries(raw)) {
+		if (typeof val === "number" && Number.isFinite(val)) {
+			out[key] = val;
+		}
+	}
+	return out;
+}
+
 /**
  * Единая проекция строк прайса. Вызывается и путём экранов
  * (db/domainStateHydration.ts), и путём документов (db/documentQuery.ts через
@@ -161,10 +173,7 @@ export function projectServiceCatalogRows(
 				row.salaryPriceKopecks !== null && row.salaryPriceKopecks !== undefined
 					? Number(row.salaryPriceKopecks)
 					: null,
-			tierPrices:
-				row.tierPrices && typeof row.tierPrices === "object"
-					? (row.tierPrices as Record<string, unknown>)
-					: {},
+			tierPrices: parseTierPrices(row.tierPrices),
 			priceKopecks: resolvedPriceKopecks,
 		});
 

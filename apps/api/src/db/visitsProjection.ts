@@ -13,7 +13,7 @@
  * должен.
  */
 
-import type { Visit } from "@dental/shared";
+import { hygieneIndicesSchema, type Visit } from "@dental/shared";
 import type * as schema from "./schema.js";
 
 type VisitRow = typeof schema.visits.$inferSelect;
@@ -38,6 +38,10 @@ function visitTimestamp(value: Date | string | null | undefined): string {
 
 /** Строка `visits` -> приём контракта. Поля, которых в контракте нет, отбрасываются. */
 export function projectVisitRow(row: VisitRow): Visit {
+	const parsedHygiene =
+		row.hygieneIndices !== null && row.hygieneIndices !== undefined
+			? hygieneIndicesSchema.safeParse(row.hygieneIndices)
+			: null;
 	return {
 		id: row.id,
 		organizationId: row.organizationId,
@@ -51,7 +55,7 @@ export function projectVisitRow(row: VisitRow): Visit {
 		diagnosis: row.diagnosis ?? null,
 		treatmentPlan: row.treatmentPlan ?? null,
 		doctorSummary: row.doctorSummary ?? null,
-		hygieneIndices: (row.hygieneIndices as Visit["hygieneIndices"]) ?? null,
+		hygieneIndices: parsedHygiene?.success ? parsedHygiene.data : null,
 		createdAt: visitTimestamp(row.createdAt),
 		updatedAt: visitTimestamp(row.updatedAt),
 	};

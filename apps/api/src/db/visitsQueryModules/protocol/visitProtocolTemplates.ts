@@ -82,6 +82,20 @@ export const CORE_CLINICAL_PROTOCOL_TEMPLATES: ClinicalProtocolTemplate[] = [
 	},
 ];
 
+function parseTemplateSpecialty(raw: unknown): ClinicalProtocolTemplate["specialty"] {
+	switch (raw) {
+		case "therapist":
+		case "surgeon":
+		case "orthopedist":
+		case "orthodontist":
+		case "pediatric":
+		case "hygienist":
+			return raw;
+		default:
+			return "therapist";
+	}
+}
+
 /**
  * Получение шаблонов протоколов для клиники из базы (честный пустой список, если записей нет).
  */
@@ -99,17 +113,17 @@ export async function getClinicalProtocolTemplatesFromDb(
 	const mapped: ClinicalProtocolTemplate[] = dbTemplates.map((t) => ({
 		id: t.id,
 		organizationId: t.organizationId,
-		specialty: t.specialty as ClinicalProtocolTemplate["specialty"],
+		specialty: parseTemplateSpecialty(t.specialty),
 		title: t.title,
 		visitReason: t.visitReason,
 		complaintPrompt: t.complaintPrompt,
 		objectiveTemplate: t.objectiveTemplate,
 		treatmentPlanTemplate: t.treatmentPlanTemplate,
 		diagnosisHints: Array.isArray(t.diagnosisHints)
-			? (t.diagnosisHints as string[])
+			? t.diagnosisHints.filter((item): item is string => typeof item === "string")
 			: [],
 		safetyWarnings: Array.isArray(t.safetyWarnings)
-			? (t.safetyWarnings as string[])
+			? t.safetyWarnings.filter((item): item is string => typeof item === "string")
 			: [],
 	}));
 

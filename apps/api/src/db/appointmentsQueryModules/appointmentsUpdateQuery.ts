@@ -1,7 +1,8 @@
-import type {
-	Appointment,
-	AppointmentStatus,
-	UpdateAppointmentInput,
+import {
+	type Appointment,
+	type AppointmentStatus,
+	appointmentStatusSchema,
+	type UpdateAppointmentInput,
 } from "@dental/shared";
 import { and, asc, eq, gt, lt, or, type SQL } from "drizzle-orm";
 import {
@@ -25,6 +26,11 @@ import {
 	acquireCanonicalScheduleAdvisoryLocks,
 	assertNoTimeReservationOverlap,
 } from "./scheduleReservationLockHelpers.js";
+
+function parseAppointmentStatus(raw: string): AppointmentStatus {
+	const parsed = appointmentStatusSchema.safeParse(raw);
+	return parsed.success ? parsed.data : "planned";
+}
 
 export async function updateAppointmentInDb(
 	organizationId: string,
@@ -61,7 +67,7 @@ export async function updateAppointmentInDb(
 		if (
 			input.expectedCurrentStatus &&
 			input.expectedCurrentStatus.length > 0 &&
-			!input.expectedCurrentStatus.includes(existing.status as AppointmentStatus)
+			!input.expectedCurrentStatus.includes(parseAppointmentStatus(existing.status))
 		) {
 			throw new Error(
 				`Слот уже занят другим администратором или приём больше не свободен (текущий статус: ${existing.status}).`,
@@ -166,7 +172,7 @@ export async function updateAppointmentInDb(
 			if (
 				input.expectedCurrentStatus &&
 				input.expectedCurrentStatus.length > 0 &&
-				!input.expectedCurrentStatus.includes(locked.status as AppointmentStatus)
+				!input.expectedCurrentStatus.includes(parseAppointmentStatus(locked.status))
 			) {
 				throw new Error(
 					`Слот уже занят другим администратором или приём больше не свободен (текущий статус: ${locked.status}).`,
@@ -318,7 +324,7 @@ export async function updateAppointmentInDb(
 		doctorUserId: updated.doctorUserId,
 		assistantUserId: updated.assistantUserId,
 		chairId: updated.chairId,
-		status: updated.status as AppointmentStatus,
+		status: parseAppointmentStatus(updated.status),
 		startsAt: updated.startsAt.toISOString(),
 		endsAt: updated.endsAt.toISOString(),
 		reason: updated.reason,

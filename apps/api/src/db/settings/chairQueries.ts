@@ -1,4 +1,8 @@
-import type { CreateChairInput, DentalSpecialty } from "@dental/shared";
+import {
+	type CreateChairInput,
+	type DentalSpecialty,
+	updateStaffWorkingHoursSchema,
+} from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import {
 	createChair as createChairInMemory,
@@ -85,18 +89,13 @@ export async function updateChairWorkingHoursInDb(
 	chairId: string,
 	workingHours: unknown,
 ) {
-	if (useInMemory())
-		return updateChairWorkingHoursInMemory(
-			chairId,
-			workingHours as {
-				workingHours: {
-					enabled: boolean;
-					weekday: number;
-					start: string;
-					end: string;
-				}[];
-			},
-		);
+	if (useInMemory()) {
+		const parsed = updateStaffWorkingHoursSchema.safeParse(workingHours);
+		if (!parsed.success) {
+			throw new Error("Некорректное расписание работы кресла.");
+		}
+		return updateChairWorkingHoursInMemory(chairId, parsed.data);
+	}
 	await withTenantCtx(organizationId, async (tx) => {
 		await tx
 			.update(schema.chairs)

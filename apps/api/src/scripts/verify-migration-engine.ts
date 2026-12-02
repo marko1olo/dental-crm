@@ -59,11 +59,12 @@ if (!org) throw new Error("Failed to create test organization");
 const ORG = org.id;
 cliOut(`\nОрганизация ${ORG}\n`);
 
+const emptyMappingOverrides: Array<never> = [];
 const base = {
 	organizationId: ORG,
 	allowLlm: false,
 	sourceSystem: "e2e_legacy",
-	mappingOverrides: [] as Array<never>,
+	mappingOverrides: emptyMappingOverrides,
 };
 
 try {

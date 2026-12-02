@@ -1,4 +1,8 @@
-import type { ImagingStudy, ImagingStudyBindingStatus } from "@dental/shared";
+import {
+	type ImagingStudy,
+	type ImagingStudyBindingStatus,
+	imagingStudyBindingStatusSchema,
+} from "@dental/shared";
 import { browserRenderableImageMimeType } from "../../imaging/previewFormats.js";
 import * as schema from "../schema.js";
 
@@ -25,13 +29,18 @@ export function mapImagingStudy(
 			? patientFullNameOrOptions
 			: options?.patientFullName ?? null;
 
-	const rawRecord = record as {
-		doseMsv?: number | null | undefined;
-		effectiveDoseMsv?: number | null | undefined;
-	};
-	const doseMsv = options?.doseMsv ?? rawRecord.doseMsv ?? null;
+	const rawDose: unknown = Reflect.get(record, "doseMsv");
+	const rawEffectiveDose: unknown = Reflect.get(record, "effectiveDoseMsv");
+	const doseMsv = options?.doseMsv ?? (typeof rawDose === "number" ? rawDose : null);
 	const effectiveDoseMsv =
-		options?.effectiveDoseMsv ?? rawRecord.effectiveDoseMsv ?? doseMsv ?? null;
+		options?.effectiveDoseMsv ??
+		(typeof rawEffectiveDose === "number" ? rawEffectiveDose : null) ??
+		doseMsv ??
+		null;
+	const parsedBinding = imagingStudyBindingStatusSchema.safeParse(record.bindingStatus);
+	const bindingStatus: ImagingStudyBindingStatus = parsedBinding.success
+		? parsedBinding.data
+		: "unassigned";
 
 	return {
 		id: record.id,
@@ -57,7 +66,7 @@ export function mapImagingStudy(
 		dimensions: record.dimensions,
 		voxelSpacing: record.voxelSpacing,
 		fileSizeBytes: record.fileSizeBytes,
-		bindingStatus: (record.bindingStatus as ImagingStudyBindingStatus) || "unassigned",
+		bindingStatus,
 		bindingConfidence: record.bindingConfidence ?? 0,
 		dicomPatientName: record.dicomPatientName,
 		dicomPatientId: record.dicomPatientId,
