@@ -12,6 +12,7 @@ import {
 	Send,
 	Truck,
 } from "lucide-react";
+import { DenteButton } from "../ui/index.js";
 import {
 	ORTHOPEDIC_WORK_TYPES,
 	type DentalLabWorkflowOrder,
@@ -138,9 +139,17 @@ export function KanbanCardBody({ order, fittingUrgency, onRescheduleAppointment 
 						<span className="truncate">{order.delayAlert?.alertMessageRu || "Задерживается лабораторией"}</span>
 					</div>
 					{onRescheduleAppointment && (
-						<button type="button" onClick={(e) => { e.stopPropagation(); onRescheduleAppointment(order); }} className="secondary-button ztl-delay-reschedule-btn" style={{ marginTop: "4px", backgroundColor: "#d97706", color: "#fff", border: "none", fontWeight: 700, fontSize: "10.5px", padding: "3px 8px", borderRadius: "5px", cursor: "pointer" }} data-testid={`ztl-delay-reschedule-btn-${order.id}`}>
-							<Calendar size={11} /><span>Перенести запись</span>
-						</button>
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={(e) => { e.stopPropagation(); onRescheduleAppointment(order); }}
+							className="ztl-delay-reschedule-btn mt-1 bg-amber-600 hover:bg-amber-700 text-white border-0 text-[10.5px] font-bold h-7 px-2"
+							data-testid={`ztl-delay-reschedule-btn-${order.id}`}
+							leftIcon={<Calendar className="w-3 h-3" />}
+						>
+							Перенести запись
+						</DenteButton>
 					)}
 				</div>
 			)}
@@ -225,25 +234,46 @@ export function KanbanCardActions({
 	}
 
 	return (
-		<div className="ztl-card-actions-row" style={{ display: "flex", alignItems: "center", gap: "6px" }} onClick={(e) => e.stopPropagation()}>
-			<button type="button" className="secondary-button ztl-btn-card-action ztl-btn-open min-h-[44px] sm:min-h-0" onClick={(e) => { e.stopPropagation(); onInspectOrder(order); }} title="Открыть спецификацию наряда" data-testid={`ztl-card-open-${order.id}`}>
-				<Eye size={13} className="shrink-0" /><span>Открыть</span>
-			</button>
-
-			<button
+		<div className="ztl-card-actions-row flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+			<DenteButton
 				type="button"
-				className={`secondary-button dente-btn-secondary ztl-btn-card-action flex-1 px-1.5 text-[11px] font-semibold min-h-[44px] sm:min-h-[30px] border border-[var(--line)] hover:border-[var(--primary)]/40 bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink-secondary)] hover:text-[var(--primary)] transition-colors inline-flex items-center justify-center gap-1.5 rounded-lg ${columnId === "installed_completed" ? "font-bold text-emerald-600 dark:text-emerald-400" : ""}`}
+				variant="secondary"
+				size="sm"
+				className="ztl-btn-card-action ztl-btn-open min-h-[44px] sm:min-h-[30px]"
+				onClick={(e) => { e.stopPropagation(); onInspectOrder(order); }}
+				title="Открыть спецификацию наряда"
+				data-testid={`ztl-card-open-${order.id}`}
+				leftIcon={<Eye className="w-3.5 h-3.5" />}
+			>
+				Открыть
+			</DenteButton>
+
+			<DenteButton
+				type="button"
+				variant="secondary"
+				size="sm"
+				className={`ztl-btn-card-action flex-1 px-1.5 text-[11px] font-semibold min-h-[44px] sm:min-h-[30px] ${columnId === "installed_completed" ? "font-bold text-emerald-600 dark:text-emerald-400" : ""}`}
 				onClick={(e) => { e.stopPropagation(); columnId === "installed_completed" ? onInspectOrder(order) : onAdvanceStage(order); }}
 				title={advanceTitle}
 				data-testid={`ztl-card-status-${order.id}`}
+				leftIcon={<AdvanceIcon className="w-3.5 h-3.5 text-[var(--primary)]" />}
 			>
-				<AdvanceIcon size={13} className="shrink-0 text-[var(--primary)]" /><span>{advanceLabel}</span>
-			</button>
+				{advanceLabel}
+			</DenteButton>
 
-			<div style={{ position: "relative", flexShrink: 0 }}>
-				<button type="button" className="icon-button ztl-btn-card-action min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-2 flex items-center justify-center" onClick={(e) => { e.stopPropagation(); onToggleMenu(e); }} title="Действия" aria-expanded={isMenuOpen} data-testid={`ztl-card-menu-btn-${order.id}`}>
-					<MoreHorizontal size={13} />
-				</button>
+			<div className="relative shrink-0">
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="sm"
+					className="icon-button ztl-btn-card-action min-h-[44px] min-w-[44px] sm:min-h-[30px] sm:min-w-[30px] px-2"
+					onClick={(e) => { e.stopPropagation(); onToggleMenu(e); }}
+					title="Действия"
+					aria-label="Действия"
+					aria-expanded={isMenuOpen}
+					data-testid={`ztl-card-menu-btn-${order.id}`}
+					leftIcon={<MoreHorizontal className="w-3.5 h-3.5" />}
+				/>
 				{isMenuOpen && (
 					<DentalLabKanbanCardMenu
 						order={order} columnId={columnId} onCloseMenu={onCloseMenu}

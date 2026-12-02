@@ -1,5 +1,6 @@
 import React from "react";
 import { FileSignature, Printer, RefreshCw, ShieldCheck } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 
 interface UkepPluginFallbackBannerProps {
 	onDetectAgain: () => void;
@@ -14,50 +15,53 @@ export function UkepPluginFallbackBanner({
 }: UkepPluginFallbackBannerProps) {
 	return (
 		<div
-			className="p-3.5 border border-teal-500/30 bg-teal-500/5 dark:bg-teal-950/20 rounded-xl text-sm"
+			className="p-3.5 border border-[var(--primary)]/30 bg-[var(--primary-soft)]/50 rounded-xl text-sm"
 			data-testid="ukep-plugin-fallback-banner"
 		>
-			<div className="flex items-start text-[var(--ink,#0f172a)] mb-1.5">
-				<ShieldCheck className="mr-2 shrink-0 mt-0.5 text-teal-600 dark:text-teal-400" size={17} />
+			<div className="flex items-start text-[var(--ink)] mb-1.5">
+				<ShieldCheck className="mr-2 shrink-0 mt-0.5 text-[var(--primary)] w-4 h-4" />
 				<span className="font-semibold text-[13px]">
-					Штатный режим работы (без СКЗИ КриптоПро)
+					Штатный режим работы (без плагина КриптоПро)
 				</span>
 			</div>
-			<p className="text-xs text-[var(--muted,#64748b)] mb-3 leading-relaxed">
+			<p className="text-xs text-[var(--ink-muted)] mb-3 leading-relaxed">
 				ЭЦП-плагин не подключен. В соответствии с регламентом документ заверяется простой электронной подписью (ПЭП) врача либо выводится на печать для живой подписи пациента.
 			</p>
 			<div className="flex flex-wrap items-center gap-2">
 				{onFallbackPepSign && (
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="sm"
 						onClick={onFallbackPepSign}
-						className="primary-button h-9 min-h-[36px] px-3.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 bg-[var(--primary,#0d9488)] text-white"
 						data-testid="btn-ukep-fallback-pep"
+						leftIcon={<FileSignature className="w-3.5 h-3.5" />}
 					>
-						<FileSignature size={14} />
-						<span>Подписать ПЭП</span>
-					</button>
+						Подписать ПЭП
+					</DenteButton>
 				)}
 				{onPrintPaperFallback && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onPrintPaperFallback}
-						className="secondary-button h-9 min-h-[36px] px-3.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
 						data-testid="btn-ukep-fallback-print"
+						leftIcon={<Printer className="w-3.5 h-3.5" />}
 					>
-						<Printer size={14} />
-						<span>Печать на бумагу</span>
-					</button>
+						Печать на бумагу
+					</DenteButton>
 				)}
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onDetectAgain}
-					className="secondary-button h-9 min-h-[36px] px-3 rounded-xl text-xs font-medium inline-flex items-center gap-1 text-[var(--muted)] hover:text-[var(--ink)]"
 					title="Проверить подключение Рутокен или КриптоПро"
+					leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
 				>
-					<RefreshCw size={13} />
-					<span>Проверить токен</span>
-				</button>
+					Проверить токен
+				</DenteButton>
 			</div>
 		</div>
 	);

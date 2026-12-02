@@ -4,6 +4,7 @@
  */
 
 import React from "react";
+import { DenteButton } from "../../../ui/index.js";
 import { useUiSurfaceStore } from "../../../../store/uiSurfaceStore";
 import { OrthodonticPatientCardForm, OrthodonticCard043_1uForm } from "../../forms/OrthodonticPatientCardForm";
 import { PostVisitRecommendationsForm } from "../../forms/PostVisitRecommendationsForm";
@@ -30,14 +31,16 @@ export const ClinicalDocumentForms: React.FC<DocumentFormSwitchProps> = React.me
 							<div className="text-xs text-[var(--ink-muted)]">
 								Ведение дневников приёма, осмотры, эпикризы и печать титульного листа и вкладышей ЭМК осуществляются в единой студии медицинской карты.
 							</div>
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								data-testid="open-medical-record-studio-from-docs-btn"
 								onClick={() => useUiSurfaceStore.getState().openPrimaryModal("medical_record", { patientId: props.activePatient?.id, doctorFullName: props.activeDoctor?.fullName })}
-								className="dente-btn dente-btn-secondary px-3.5 py-2 text-xs font-semibold whitespace-nowrap shrink-0"
+								className="whitespace-nowrap shrink-0"
 							>
 								Открыть медицинскую карту
-							</button>
+							</DenteButton>
 						</div>
 					</article>
 				)}
@@ -51,14 +54,16 @@ export const ClinicalDocumentForms: React.FC<DocumentFormSwitchProps> = React.me
 							<div className="text-xs text-[var(--ink-muted)]">
 								Формирование выписки, экспорт и печать осуществляются в единой студии медицинской карты.
 							</div>
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								data-testid="open-medical-record-studio-for-extract-btn"
 								onClick={() => useUiSurfaceStore.getState().openPrimaryModal("medical_record", { patientId: props.activePatient?.id, doctorFullName: props.activeDoctor?.fullName })}
-								className="dente-btn dente-btn-secondary px-3.5 py-2 text-xs font-semibold whitespace-nowrap shrink-0"
+								className="whitespace-nowrap shrink-0"
 							>
 								Открыть медицинскую карту
-							</button>
+							</DenteButton>
 						</div>
 					</article>
 				)}
@@ -85,14 +90,16 @@ export const ClinicalDocumentForms: React.FC<DocumentFormSwitchProps> = React.me
 							<div className="text-xs text-[var(--ink-muted)]">
 								Ведение нарядов, выбор зубов FDI, оттенков VITA Classic/Bleach, расчет себестоимости и печать бланка № ЗТЛ-1 осуществляются в единой студии ЗТЛ.
 							</div>
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								data-testid="open-lab-studio-from-docs-btn"
 								onClick={() => useUiSurfaceStore.getState().openPrimaryModal("lab_order", { initialTab: "print_blank" })}
-								className="dente-btn dente-btn-secondary px-3.5 py-2 text-xs font-semibold whitespace-nowrap shrink-0"
+								className="whitespace-nowrap shrink-0"
 							>
 								Открыть студию ЗТЛ
-							</button>
+							</DenteButton>
 						</div>
 					</article>
 				)}

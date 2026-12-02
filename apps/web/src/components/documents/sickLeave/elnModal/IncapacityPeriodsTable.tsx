@@ -1,6 +1,7 @@
 import React from "react";
 import { Calendar, Plus, Clock } from "lucide-react";
-import type { SickLeaveFormState, IncapacityPeriod } from "../sickLeaveElnEngine";
+import { DenteButton } from "../../../ui/index.js";
+import type { SickLeaveFormState } from "../sickLeaveElnEngine";
 import { IncapacityPeriodCard } from "./IncapacityPeriodCard";
 
 interface Props {
@@ -45,25 +46,32 @@ export function IncapacityPeriodsTable({
 				</h4>
 				<div className="flex items-center gap-1.5 flex-wrap">
 					{onQuickSetDays && (
-						<div className="flex items-center gap-1 text-xs text-[var(--muted)] mr-2">
+						<div className="flex items-center gap-1 text-xs text-[var(--ink-muted)] mr-2">
 							<Clock size={13} />
 							<span>Быстрый срок:</span>
 							{[3, 5, 10, 14].map((d) => (
-								<button
+								<DenteButton
 									key={d}
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() => onQuickSetDays(d)}
-									className="px-2 py-0.5 text-xs font-semibold rounded border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--teal)] cursor-pointer"
 								>
 									{d} дн.
-								</button>
+								</DenteButton>
 							))}
 						</div>
 					)}
-					<button type="button" className="sick-leave-add-period-btn" onClick={handleAddPeriod}>
-						<Plus size={14} />
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						className="sick-leave-add-period-btn"
+						onClick={handleAddPeriod}
+						leftIcon={<Plus className="w-3.5 h-3.5" />}
+					>
 						Добавить продление
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 

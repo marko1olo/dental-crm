@@ -1,5 +1,6 @@
 import { Search, X } from "lucide-react";
 import type React from "react";
+import { DenteButton, DenteInput, DenteSegmented } from "../../ui/index.js";
 import type { BatchFilter } from "./batchTrackingTypes.js";
 
 export interface BatchTrackingFilterBarProps {
@@ -27,76 +28,38 @@ export const BatchTrackingFilterBar: React.FC<BatchTrackingFilterBarProps> = ({
 	onResetTargetItem,
 }) => (
 	<div className="p-3 border-b border-[var(--line)] bg-[var(--paper)] flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
-		<div className="dente-search-wrap relative flex-1 min-w-[200px] max-w-xs">
-			<Search size={14} className="dente-search-icon" />
-			<input
-				type="text"
-				className="dente-search-input"
+		<div className="flex-1 min-w-[200px] max-w-xs">
+			<DenteInput
+				leftIcon={<Search strokeWidth={1.75} />}
 				placeholder="Поиск по партии, серии или названию..."
 				value={searchQuery}
 				onChange={(e) => onSearchChange(e.target.value)}
+				onClear={() => onSearchChange("")}
 				data-testid="batch-search-input"
 			/>
-			{searchQuery && (
-				<button
-					type="button"
-					className="dente-search-clear"
-					onClick={() => onSearchChange("")}
-					aria-label="Очистить поиск"
-				>
-					<X size={12} />
-				</button>
-			)}
 		</div>
-		<div className="dente-segmented-bar inline-flex items-center gap-1 p-0.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]">
-			<button
-				type="button"
-				onClick={() => onFilterChange("all")}
-				className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-					activeFilter === "all"
-						? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
-						: "text-[var(--muted)] hover:text-[var(--ink)]"
-				}`}
-				data-testid="batch-filter-all"
-			>
-				Все ({stats.total})
-			</button>
-			<button
-				type="button"
-				onClick={() => onFilterChange("warning_soon")}
-				className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-					activeFilter === "warning_soon"
-						? "bg-amber-500/20 text-amber-900 dark:text-amber-200 shadow-xs"
-						: "text-[var(--muted)] hover:text-amber-700"
-				}`}
-				data-testid="batch-filter-warning"
-			>
-				Скоро истекает ({stats.warning})
-			</button>
-			<button
-				type="button"
-				onClick={() => onFilterChange("expired")}
-				className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-					activeFilter === "expired"
-						? "bg-rose-500/20 text-rose-900 dark:text-rose-200 shadow-xs"
-						: "text-[var(--muted)] hover:text-rose-700"
-				}`}
-				data-testid="batch-filter-expired"
-			>
-				Просрочено ({stats.expired})
-			</button>
-		</div>
+		<DenteSegmented
+			size="sm"
+			ariaLabel="Фильтр партий FEFO"
+			value={activeFilter}
+			onChange={onFilterChange}
+			options={[
+				{ value: "all", label: "Все", count: stats.total },
+				{ value: "warning_soon", label: "Скоро истекает", count: stats.warning },
+				{ value: "expired", label: "Просрочено", count: stats.expired },
+			]}
+		/>
 		{hasTargetItem && (
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="sm"
+				leftIcon={<X strokeWidth={1.75} />}
 				onClick={onResetTargetItem}
-				className="h-8 px-2.5 rounded-lg border border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] transition-colors text-xs flex items-center gap-1 cursor-pointer"
 				title="Показать партии всех материалов"
 				data-testid="batch-reset-item-filter"
 			>
-				<X size={13} />
-				<span>Все материалы</span>
-			</button>
+				Все материалы
+			</DenteButton>
 		)}
 	</div>
 );

@@ -1,6 +1,7 @@
 import React from "react";
 import { Edit3 } from "lucide-react";
 import type { Payment } from "@dental/shared";
+import { DenteButton } from "../../ui/index.js";
 import { useDocumentStore } from "../../../store/documentStore";
 import { EmptyState } from "../../EmptyState";
 import { useShallow } from "zustand/react/shallow";
@@ -146,9 +147,10 @@ export const PaymentReceiptForm: React.FC<PaymentReceiptFormProps> = React.memo(
 									</span>
 								</div>
 								<div className="flex items-center gap-1.5">
-									<button
+									<DenteButton
 										type="button"
-										className="secondary-button button-sm text-xs h-7 px-2.5 rounded-lg"
+										variant="secondary"
+										size="sm"
 										onClick={() =>
 											setSelectedPaymentReceiptIds(
 												typedEligiblePaymentReceiptPayments.map(
@@ -158,14 +160,15 @@ export const PaymentReceiptForm: React.FC<PaymentReceiptFormProps> = React.memo(
 										}
 									>
 										Все
-									</button>
-									<button
+									</DenteButton>
+									<DenteButton
 										type="button"
-										className="secondary-button button-sm text-xs h-7 px-2.5 rounded-lg"
+										variant="secondary"
+										size="sm"
 										onClick={() => setSelectedPaymentReceiptIds([])}
 									>
 										Снять
-									</button>
+									</DenteButton>
 								</div>
 							</div>
 							{typedEligiblePaymentReceiptPayments.length ? (

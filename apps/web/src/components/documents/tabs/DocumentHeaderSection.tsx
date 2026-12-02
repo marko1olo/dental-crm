@@ -1,5 +1,6 @@
 import React from "react";
 import { FileText, PenTool, Printer } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 import type { DocumentHeaderSectionProps } from "./header/documentHeaderTypes";
 import { DocumentHeadingBar } from "./header/DocumentHeadingBar";
 import { DocumentPatientBanner } from "./header/DocumentPatientBanner";
@@ -43,55 +44,64 @@ export const DocumentHeaderSection: React.FC<DocumentHeaderSectionProps> = React
 						</div>
 					</div>
 					<div className="document-primary-intake-btn-group document-intake-quick-action-bar" data-testid="document-intake-quick-action-bar">
-						<button
+						<DenteButton
 							type="button"
-							className="primary-button document-intake-quick-print-btn h-9 min-h-[36px] rounded-xl bg-[var(--primary)] text-white px-3.5 font-semibold text-[13px] flex items-center gap-1.5 cursor-pointer"
+							variant="primary"
+							size="md"
+							className="document-intake-quick-print-btn"
 							data-tour="print-contract-btn"
 							onClick={handleDirectPrintPrimaryIntake}
 							data-testid="btn-quick-print-primary-intake-package"
+							leftIcon={<Printer className="w-4 h-4" aria-hidden="true" />}
 						>
-							<Printer size={15} aria-hidden="true" />
-							<span>Печать первичного пакета</span>
-						</button>
-						<button
+							Печать первичного пакета
+						</DenteButton>
+						<DenteButton
 							type="button"
-							className="secondary-button document-intake-blank-contract-btn h-9 min-h-[36px] rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] px-3 text-[12.5px] font-medium flex items-center gap-1.5 cursor-pointer"
+							variant="secondary"
+							size="md"
+							className="document-intake-blank-contract-btn"
 							data-tour="print-blank-contract-btn"
 							onClick={() => handlePrintBlankContract(activePatient, activeDoctor, clinicProfileDraft)}
 							data-testid="btn-documents-print-blank-contract"
+							leftIcon={<FileText className="w-4 h-4" aria-hidden="true" />}
 						>
-							<FileText size={15} aria-hidden="true" />
-							<span>Пустой бланк</span>
-						</button>
-						<button
+							Пустой бланк
+						</DenteButton>
+						<DenteButton
 							type="button"
-							className="secondary-button document-intake-open-modal-btn h-9 min-h-[36px] rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] px-3 text-[12.5px] font-medium flex items-center gap-1.5 cursor-pointer"
+							variant="secondary"
+							size="md"
+							className="document-intake-open-modal-btn"
 							onClick={() => setIsPrimaryIntakeOpen(true)}
 							data-testid="scenario-primary-intake-btn"
 						>
-							<span>Состав пакета (4 док.)</span>
-						</button>
+							Состав пакета (4 док.)
+						</DenteButton>
 						{setIsPatientConsentSignDrawerOpen && (
-							<button
+							<DenteButton
 								type="button"
-								className="secondary-button h-9 min-h-[36px] rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] px-3 text-[12.5px] font-semibold flex items-center gap-1.5 cursor-pointer"
+								variant="secondary"
+								size="md"
 								onClick={() => setIsPatientConsentSignDrawerOpen(true)}
 								data-testid="btn-open-patient-consent-drawer"
+								leftIcon={<PenTool className="w-4 h-4" aria-hidden="true" />}
 							>
-								<PenTool size={14} aria-hidden="true" />
-								<span>Подпись на планшете</span>
-							</button>
+								Подпись на планшете
+							</DenteButton>
 						)}
 						{setIsA4PrintPreviewOpen && (
-							<button
+							<DenteButton
 								type="button"
-								className="secondary-button document-intake-a4-preview-btn h-9 min-h-[36px] rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] px-3 text-[12.5px] font-medium flex items-center gap-1.5 cursor-pointer"
+								variant="secondary"
+								size="md"
+								className="document-intake-a4-preview-btn"
 								onClick={() => setIsA4PrintPreviewOpen(true)}
 								data-testid="btn-open-pro-a4-modal"
+								leftIcon={<Printer className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />}
 							>
-								<Printer size={14} className="text-[var(--primary)]" aria-hidden="true" />
-								<span>Бланки А4 (Договор / Акт / Карта)</span>
-							</button>
+								Бланки А4 (Договор и Акт)
+							</DenteButton>
 						)}
 					</div>
 				</div>

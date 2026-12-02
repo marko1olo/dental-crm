@@ -1,5 +1,6 @@
 import React from "react";
 import { AlertCircle, Check, CheckCircle2 } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 import type { DentalLabFinancialGateResult } from "./dentalLabFinancialGateTypes";
 
 export interface DentalLabFinancialGateBannerProps {
@@ -52,8 +53,8 @@ export function DentalLabFinancialGateBanner({
 						{hasOverride ? "Отправлено с отсрочкой оплаты" : label}
 					</span>
 					{gateResult.isPlanExpiredNotice && (
-						<span className="text-[11px] text-[var(--muted)]">
-							· План &gt; 30 дней (не блокирует наряд)
+						<span className="text-[11px] text-[var(--ink-muted)]">
+							· План более 30 дней (не блокирует наряд)
 						</span>
 					)}
 				</div>
@@ -69,8 +70,10 @@ export function DentalLabFinancialGateBanner({
 				</span>
 			) : (
 				!isPaid && onConfirmOverride && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() =>
 							onConfirmOverride({
 								authorized: true,
@@ -79,13 +82,13 @@ export function DentalLabFinancialGateBanner({
 								reason: "Клиническое решение лечащего врача",
 							})
 						}
-						className="h-8 px-2.5 rounded-md border border-[var(--primary)]/40 bg-[var(--primary)]/15 hover:bg-[var(--primary)]/25 text-[var(--primary)] text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs active:scale-[0.98]"
+						className="border-[var(--primary)]/40 bg-[var(--primary)]/15 hover:bg-[var(--primary)]/25 text-[var(--primary)]"
 						data-testid="btn-lab-override-financial-gate"
 						title="Отправить наряд в лабораторию — клиническое решение лечащего врача"
+						leftIcon={<Check className="w-3.5 h-3.5" />}
 					>
-						<Check size={14} className="shrink-0" />
-						<span>Отправить в лабораторию</span>
-					</button>
+						Отправить в лабораторию
+					</DenteButton>
 				)
 			)}
 		</div>

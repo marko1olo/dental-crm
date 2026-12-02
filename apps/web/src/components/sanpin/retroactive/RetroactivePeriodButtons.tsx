@@ -1,5 +1,6 @@
 import React from "react";
 import { Calendar } from "lucide-react";
+import { DenteButton, DenteCard, DenteInput } from "../../ui/index.js";
 import type { PeriodPreset } from "../retroactiveSanpinEngine";
 
 export interface RetroactivePeriodButtonsProps {
@@ -11,6 +12,14 @@ export interface RetroactivePeriodButtonsProps {
 	readonly setCustomEndDate: (d: string) => void;
 }
 
+const PERIOD_PRESETS: readonly { readonly id: PeriodPreset; readonly label: string; readonly testId: string }[] = [
+	{ id: "last_week", label: "За последнюю неделю", testId: "period-last-week-btn" },
+	{ id: "current_month", label: "За текущий месяц", testId: "period-current-month-btn" },
+	{ id: "previous_month", label: "За прошлый месяц", testId: "period-previous-month-btn" },
+	{ id: "current_quarter", label: "За квартал", testId: "period-current-quarter-btn" },
+	{ id: "custom", label: "Выбрать даты", testId: "period-custom-dates-btn" },
+];
+
 export function RetroactivePeriodButtons({
 	periodPreset,
 	setPeriodPreset,
@@ -20,94 +29,46 @@ export function RetroactivePeriodButtons({
 	setCustomEndDate,
 }: RetroactivePeriodButtonsProps) {
 	return (
-		<div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
-			<span style={{ fontSize: "0.85rem", fontWeight: 700, color: "var(--muted, #475569)" }}>
-				1. Выберите период отчета:
+		<div className="flex flex-col gap-2">
+			<span className="text-sm font-semibold text-[var(--ink-muted)]">
+				1. Выберите период отчёта:
 			</span>
-			<div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", alignItems: "center" }}>
-				<button
-					type="button"
-					onClick={() => setPeriodPreset("last_week")}
-					className={`sanpin-btn ${periodPreset === "last_week" ? "sanpin-btn-primary" : "sanpin-btn-secondary"}`}
-					style={{ minHeight: "46px", padding: "0.6rem 1.1rem", fontSize: "0.9rem", fontWeight: 700 }}
-					data-testid="period-last-week-btn"
-				>
-					<Calendar size={18} /> За последнюю неделю
-				</button>
-
-				<button
-					type="button"
-					onClick={() => setPeriodPreset("current_month")}
-					className={`sanpin-btn ${periodPreset === "current_month" ? "sanpin-btn-primary" : "sanpin-btn-secondary"}`}
-					style={{ minHeight: "46px", padding: "0.6rem 1.1rem", fontSize: "0.9rem", fontWeight: 700 }}
-					data-testid="period-current-month-btn"
-				>
-					<Calendar size={18} /> За текущий месяц
-				</button>
-
-				<button
-					type="button"
-					onClick={() => setPeriodPreset("previous_month")}
-					className={`sanpin-btn ${periodPreset === "previous_month" ? "sanpin-btn-primary" : "sanpin-btn-secondary"}`}
-					style={{ minHeight: "46px", padding: "0.6rem 1.1rem", fontSize: "0.9rem", fontWeight: 700 }}
-					data-testid="period-previous-month-btn"
-				>
-					<Calendar size={18} /> За прошлый месяц
-				</button>
-
-				<button
-					type="button"
-					onClick={() => setPeriodPreset("current_quarter")}
-					className={`sanpin-btn ${periodPreset === "current_quarter" ? "sanpin-btn-primary" : "sanpin-btn-secondary"}`}
-					style={{ minHeight: "46px", padding: "0.6rem 1.1rem", fontSize: "0.9rem", fontWeight: 700 }}
-					data-testid="period-current-quarter-btn"
-				>
-					<Calendar size={18} /> За квартал
-				</button>
-
-				<button
-					type="button"
-					onClick={() => setPeriodPreset("custom")}
-					className={`sanpin-btn ${periodPreset === "custom" ? "sanpin-btn-primary" : "sanpin-btn-secondary"}`}
-					style={{ minHeight: "46px", padding: "0.6rem 1.1rem", fontSize: "0.9rem", fontWeight: 700 }}
-					data-testid="period-custom-dates-btn"
-				>
-					<Calendar size={18} /> Выбрать даты
-				</button>
+			<div className="flex flex-wrap gap-2 items-center">
+				{PERIOD_PRESETS.map((preset) => (
+					<DenteButton
+						key={preset.id}
+						type="button"
+						variant={periodPreset === preset.id ? "primary" : "secondary"}
+						size="md"
+						onClick={() => setPeriodPreset(preset.id)}
+						data-testid={preset.testId}
+						leftIcon={<Calendar className="w-4 h-4" />}
+					>
+						{preset.label}
+					</DenteButton>
+				))}
 			</div>
 
 			{periodPreset === "custom" && (
-				<div
-					style={{
-						display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0.75rem",
-						marginTop: "0.5rem", padding: "0.75rem 1rem", background: "var(--paper, #ffffff)",
-						borderRadius: "0.5rem", border: "1px solid var(--line, #cbd5e1)",
-					}}
-				>
-					<div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
-						<span style={{ fontSize: "0.85rem", fontWeight: 600 }}>C:</span>
-						<input
-							type="date"
-							value={customStartDate}
-							onChange={(e) => setCustomStartDate(e.target.value)}
-							className="sanpin-input"
-							style={{ minHeight: "40px", padding: "0.35rem 0.65rem" }}
-						/>
-					</div>
-					<div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
-						<span style={{ fontSize: "0.85rem", fontWeight: 600 }}>По:</span>
-						<input
-							type="date"
-							value={customEndDate}
-							onChange={(e) => setCustomEndDate(e.target.value)}
-							className="sanpin-input"
-							style={{ minHeight: "40px", padding: "0.35rem 0.65rem" }}
-						/>
-					</div>
-					<span style={{ fontSize: "0.82rem", color: "var(--muted, #64748b)" }}>
+				<DenteCard padding="sm" className="mt-1 flex flex-wrap items-end gap-3">
+					<DenteInput
+						type="date"
+						label="С"
+						value={customStartDate}
+						onChange={(e) => setCustomStartDate(e.target.value)}
+						containerClassName="w-44"
+					/>
+					<DenteInput
+						type="date"
+						label="По"
+						value={customEndDate}
+						onChange={(e) => setCustomEndDate(e.target.value)}
+						containerClassName="w-44"
+					/>
+					<span className="text-xs text-[var(--ink-muted)] pb-2">
 						Активный диапазон: <strong>{customStartDate}</strong> — <strong>{customEndDate}</strong>
 					</span>
-				</div>
+				</DenteCard>
 			)}
 		</div>
 	);

@@ -1,15 +1,14 @@
 import React from "react";
 import {
-	Award,
 	Download,
 	FileBadge,
 	FileSpreadsheet,
 	Gauge,
-	Printer,
 	QrCode,
 	RotateCcw,
 	Sparkles,
 } from "lucide-react";
+import { DenteButton, DenteSegmented } from "../../ui/index.js";
 import {
 	printConsolidatedBinderAction,
 	exportConsolidatedCsvAction,
@@ -51,58 +50,120 @@ export const SanpinHeaderOptionsMenu: React.FC<SanpinHeaderOptionsMenuProps> = (
 }) => {
 	const handleOpenLogModal = onOpenSterilizationJournalModal || onOpenAutoclaveJournalModal || onOpenAutoclaveLogModal || onOpenSterilizationLogModal || (() => {});
 	return (
-		<div className="sanpin-options-dropdown" role="menu">
-			<button type="button" role="menuitem" onClick={() => { onClose(); onRefreshSummary(); }} className="sanpin-dropdown-item">
-				<RotateCcw size={15} color="var(--teal)" className="shrink-0" />
-				<span>Обновить сводку смены</span>
-			</button>
+		<div className="flex flex-col gap-1" role="menu">
+			<DenteButton
+				type="button"
+				variant="ghost"
+				size="sm"
+				fullWidth
+				role="menuitem"
+				className="justify-start"
+				leftIcon={<RotateCcw className="text-[var(--primary)]" strokeWidth={1.75} />}
+				onClick={() => { onClose(); onRefreshSummary(); }}
+			>
+				Обновить сводку смены
+			</DenteButton>
 
-			<div className="sanpin-dropdown-divider" />
-			<div className="sanpin-dropdown-section-label">Период автопилота:</div>
-			<div className="sanpin-dropdown-period-group">
-				{(["day", "week", "month"] as const).map((p) => (
-					<button
-						key={p}
-						type="button"
-						onClick={() => { setAutofillPeriod(p); onAutofillByPeriod(p); onClose(); }}
-						className={`sanpin-btn-secondary sanpin-dropdown-period-btn ${autofillPeriod === p ? "active" : ""}`}
-						data-testid={`sanpin-period-${p}-btn`}
-					>
-						{p === "day" ? "День" : p === "week" ? "Неделя" : "Месяц"}
-					</button>
-				))}
+			<div className="border-t border-[var(--line)] my-1" />
+			<div className="px-2 py-0.5 text-xs font-medium text-[var(--ink-muted)]">Период автопилота</div>
+			<div className="px-1 pb-1">
+				<DenteSegmented<"day" | "week" | "month">
+					value={autofillPeriod}
+					fullWidth
+					onChange={(p) => { setAutofillPeriod(p); onAutofillByPeriod(p); onClose(); }}
+					options={[
+						{ value: "day", label: "День" },
+						{ value: "week", label: "Неделя" },
+						{ value: "month", label: "Месяц" },
+					]}
+					ariaLabel="Период автопилота"
+				/>
 			</div>
 
-			<div className="sanpin-dropdown-divider" />
-			<button type="button" role="menuitem" onClick={() => { onClose(); onAutofillShift(); }} aria-busy={autoFilling} className="sanpin-dropdown-item">
-				<Sparkles size={15} color="var(--teal)" className="shrink-0" />
-				<span>{autoFilling ? "Оформление..." : "Завершить и закрыть смену"}</span>
-			</button>
+			<div className="border-t border-[var(--line)] my-1" />
+			<DenteButton
+				type="button"
+				variant="ghost"
+				size="sm"
+				fullWidth
+				role="menuitem"
+				loading={autoFilling}
+				className="justify-start"
+				leftIcon={<Sparkles className="text-[var(--primary)]" strokeWidth={1.75} />}
+				onClick={() => { onClose(); onAutofillShift(); }}
+			>
+				{autoFilling ? "Оформление..." : "Завершить и закрыть смену"}
+			</DenteButton>
 
-			<button type="button" role="menuitem" onClick={() => { onClose(); onOpenRetroactiveBatchModal(); }} className="sanpin-dropdown-item" data-testid="open-retroactive-batch-header-btn">
-				<Gauge size={15} color="var(--teal)" className="shrink-0" />
-				<span>Пакетное закрытие (за период)</span>
-			</button>
+			<DenteButton
+				type="button"
+				variant="ghost"
+				size="sm"
+				fullWidth
+				role="menuitem"
+				className="justify-start"
+				leftIcon={<Gauge className="text-[var(--primary)]" strokeWidth={1.75} />}
+				onClick={() => { onClose(); onOpenRetroactiveBatchModal(); }}
+				data-testid="open-retroactive-batch-header-btn"
+			>
+				Пакетное закрытие (за период)
+			</DenteButton>
 
-			<button type="button" role="menuitem" onClick={() => { onClose(); printConsolidatedBinderAction(exportContext); }} className="sanpin-dropdown-item" data-testid="print-consolidated-binder-btn">
-				<FileBadge size={15} color="var(--teal)" className="shrink-0" />
-				<span>Журнал автоклавирования</span>
-			</button>
+			<DenteButton
+				type="button"
+				variant="ghost"
+				size="sm"
+				fullWidth
+				role="menuitem"
+				className="justify-start"
+				leftIcon={<FileBadge className="text-[var(--primary)]" strokeWidth={1.75} />}
+				onClick={() => { onClose(); printConsolidatedBinderAction(exportContext); }}
+				data-testid="print-consolidated-binder-btn"
+			>
+				Журнал автоклавирования
+			</DenteButton>
 
-			<button type="button" role="menuitem" onClick={() => { onClose(); exportConsolidatedCsvAction(exportContext); }} className="sanpin-dropdown-item" data-testid="export-consolidated-csv-btn">
-				<Download size={15} color="var(--ok-fg)" className="shrink-0" />
-				<span>Сводный архив (CSV)</span>
-			</button>
+			<DenteButton
+				type="button"
+				variant="ghost"
+				size="sm"
+				fullWidth
+				role="menuitem"
+				className="justify-start"
+				leftIcon={<Download className="text-[var(--ok-fg)]" strokeWidth={1.75} />}
+				onClick={() => { onClose(); exportConsolidatedCsvAction(exportContext); }}
+				data-testid="export-consolidated-csv-btn"
+			>
+				Сводный архив (CSV)
+			</DenteButton>
 
-			<button type="button" role="menuitem" onClick={() => { onClose(); onOpenKraftModal(); }} className="sanpin-dropdown-item" data-testid="open-kraft-studio-header-btn">
-				<QrCode size={15} color="var(--teal)" className="shrink-0" />
-				<span>Маркировочный лист партии</span>
-			</button>
+			<DenteButton
+				type="button"
+				variant="ghost"
+				size="sm"
+				fullWidth
+				role="menuitem"
+				className="justify-start"
+				leftIcon={<QrCode className="text-[var(--primary)]" strokeWidth={1.75} />}
+				onClick={() => { onClose(); onOpenKraftModal(); }}
+				data-testid="open-kraft-studio-header-btn"
+			>
+				Маркировочный лист партии
+			</DenteButton>
 
-			<button type="button" role="menuitem" onClick={() => { onClose(); handleOpenLogModal(); }} className="sanpin-dropdown-item" data-testid="open-autoclave-log-header-btn">
-				<FileSpreadsheet size={15} color="var(--teal)" className="shrink-0" />
-				<span>Журнал работы автоклава</span>
-			</button>
+			<DenteButton
+				type="button"
+				variant="ghost"
+				size="sm"
+				fullWidth
+				role="menuitem"
+				className="justify-start"
+				leftIcon={<FileSpreadsheet className="text-[var(--primary)]" strokeWidth={1.75} />}
+				onClick={() => { onClose(); handleOpenLogModal(); }}
+				data-testid="open-autoclave-log-header-btn"
+			>
+				Журнал работы автоклава
+			</DenteButton>
 		</div>
 	);
 };

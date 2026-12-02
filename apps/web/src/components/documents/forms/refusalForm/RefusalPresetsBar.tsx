@@ -1,6 +1,7 @@
 import React from "react";
 import { MEDICAL_REFUSAL_COMPLICATIONS_PRESET } from "@dental/shared";
 import { Activity, Zap } from "lucide-react";
+import { DenteButton } from "../../../ui/index.js";
 
 interface RefusalPresetItem {
 	readonly refusedIntervention: string;
@@ -15,53 +16,53 @@ interface RefusalPresetsBarProps {
 }
 
 export const RefusalPresetsBar: React.FC<RefusalPresetsBarProps> = ({ onSelectPreset }) => (
-	<div style={{ marginBottom: "8px" }}>
-		<span style={{ fontSize: "12px", color: "var(--muted, #64748b)", display: "flex", alignItems: "center", gap: "4px", marginBottom: "6px" }}>
+	<div className="mb-2">
+		<span className="text-xs text-[var(--ink-muted)] flex items-center gap-1 mb-1.5">
 			<Zap size={13} className="text-amber-500 shrink-0" aria-hidden="true" />
 			<span>Клинические осложнения при отказе:</span>
 		</span>
-		<div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
-			<button
+		<div className="flex flex-wrap gap-1.5">
+			<DenteButton
 				type="button"
-				className="secondary-button inline-flex items-center gap-1"
-				style={{ fontSize: "11.5px", padding: "3px 8px" }}
+				variant="secondary"
+				size="sm"
+				leftIcon={<Activity className="w-3.5 h-3.5 text-[var(--primary)]" />}
 				onClick={() => onSelectPreset(MEDICAL_REFUSAL_COMPLICATIONS_PRESET.caries_endo_refusal)}
 			>
-				<Activity size={12} className="text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />
-				<span>Отказ от терапии/эндодонтии</span>
-			</button>
-			<button
+				Отказ от терапии и эндодонтии
+			</DenteButton>
+			<DenteButton
 				type="button"
-				className="secondary-button"
-				style={{ fontSize: "11.5px", padding: "3px 8px" }}
+				variant="secondary"
+				size="sm"
 				onClick={() => onSelectPreset(MEDICAL_REFUSAL_COMPLICATIONS_PRESET.surgery_extraction_refusal)}
 			>
-				Отказ от удаления/хирургии
-			</button>
-			<button
+				Отказ от удаления и хирургии
+			</DenteButton>
+			<DenteButton
 				type="button"
-				className="secondary-button"
-				style={{ fontSize: "11.5px", padding: "3px 8px" }}
+				variant="secondary"
+				size="sm"
 				onClick={() => onSelectPreset(MEDICAL_REFUSAL_COMPLICATIONS_PRESET.prosthetics_implant_refusal)}
 			>
-				Отказ от протезирования/имплантации
-			</button>
-			<button
+				Отказ от протезирования и имплантации
+			</DenteButton>
+			<DenteButton
 				type="button"
-				className="secondary-button"
-				style={{ fontSize: "11.5px", padding: "3px 8px" }}
+				variant="secondary"
+				size="sm"
 				onClick={() => onSelectPreset(MEDICAL_REFUSAL_COMPLICATIONS_PRESET.anesthesia_refusal)}
 			>
 				Отказ от анестезии
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
-				className="secondary-button"
-				style={{ fontSize: "11.5px", padding: "3px 8px" }}
+				variant="secondary"
+				size="sm"
 				onClick={() => onSelectPreset(MEDICAL_REFUSAL_COMPLICATIONS_PRESET.orthodontics_refusal)}
 			>
 				Отказ от ортодонтии
-			</button>
+			</DenteButton>
 		</div>
 	</div>
 );

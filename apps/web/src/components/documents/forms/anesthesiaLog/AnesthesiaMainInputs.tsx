@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../../ui/index.js";
 import { useDocumentStore } from "../../../../store/documentStore";
 import { useShallow } from "zustand/react/shallow";
 
@@ -45,13 +46,15 @@ export const AnesthesiaMainInputs: React.FC<{ zoneOfferedFromVisit?: string }> =
 						placeholder="например: 46 или нижняя челюсть справа"
 					/>
 					{zoneOfferedFromVisit ? (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							className="document-anamnesis-quick"
 							onClick={() => setAnesthesiaZone(zoneOfferedFromVisit)}
 						>
 							Подставить зону приёма: {zoneOfferedFromVisit}
-						</button>
+						</DenteButton>
 					) : null}
 				</label>
 			</>

@@ -63,8 +63,8 @@ describe("Warehouse Suite: Anti-Jargon & Zero Emojis (Runtime Render Verificatio
 		);
 		assertCleanClinicalOutput("ClinicalWriteoffQuickStrip", quickStripHtml);
 		assert.ok(
-			quickStripHtml.includes("md:h-9"),
-			"Quick strip buttons must scale to compact desktop height h-9",
+			quickStripHtml.includes("h-9") && quickStripHtml.includes("max-md:min-h-[44px]"),
+			"Quick strip buttons must use desktop height h-9 and mobile touch target >=44px",
 		);
 
 		const opsHtml = renderToString(

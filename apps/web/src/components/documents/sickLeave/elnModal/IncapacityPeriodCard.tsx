@@ -1,5 +1,6 @@
 import React from "react";
 import { Trash2 } from "lucide-react";
+import { DenteButton } from "../../../ui/index.js";
 import { IncapacityPeriod, calculateDaysBetween, formatDateRu } from "../sickLeaveElnEngine";
 
 interface Props {
@@ -28,9 +29,16 @@ export function IncapacityPeriodCard({
 			<div className="sick-leave-period-header">
 				<span>Период №{index + 1}: с {formatDateRu(period.dateFrom)} по {formatDateRu(period.dateTo)} ({pDays} кал. дн.)</span>
 				{totalPeriods > 1 && (
-					<button type="button" onClick={() => onRemove(index)} className="sick-leave-delete-period-btn" title="Удалить период" aria-label="Удалить период">
-						<Trash2 size={16} />
-					</button>
+					<DenteButton
+						type="button"
+						variant="destructive-ghost"
+						size="sm"
+						onClick={() => onRemove(index)}
+						className="sick-leave-delete-period-btn"
+						title="Удалить период"
+						aria-label="Удалить период"
+						leftIcon={<Trash2 className="w-4 h-4" />}
+					/>
 				)}
 			</div>
 			<div className="sick-leave-grid-4">

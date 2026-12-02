@@ -1,10 +1,24 @@
 import React from "react";
 import { FileCheck, FileText, Receipt, UserCheck } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 
 export interface FilterDocumentKindChipsProps {
 	readonly kindFilter: string;
 	readonly onKindFilterChange: (kind: string) => void;
 }
+
+const KIND_CHIPS: readonly {
+	readonly id: string;
+	readonly label: string;
+	readonly testId: string;
+	readonly icon: React.ReactNode;
+}[] = [
+	{ id: "all", label: "Все типы", testId: "filter-kind-all", icon: <FileText className="w-3.5 h-3.5" /> },
+	{ id: "paid_medical_services_contract", label: "Договоры", testId: "filter-kind-contracts", icon: <FileText className="w-3.5 h-3.5" /> },
+	{ id: "informed_consent", label: "Согласия (ИДС)", testId: "filter-kind-consents", icon: <UserCheck className="w-3.5 h-3.5" /> },
+	{ id: "completed_works_act", label: "Акты выполненных работ", testId: "filter-kind-acts", icon: <FileCheck className="w-3.5 h-3.5" /> },
+	{ id: "tax_deduction_certificate", label: "Справки для ФНС", testId: "filter-kind-fns", icon: <Receipt className="w-3.5 h-3.5" /> },
+];
 
 export function FilterDocumentKindChips({
 	kindFilter,
@@ -12,53 +26,25 @@ export function FilterDocumentKindChips({
 }: FilterDocumentKindChipsProps): React.JSX.Element {
 	return (
 		<div className="document-filters-row document-filters-row--kinds">
-			<div className="document-filter-group" role="group" aria-label="Быстрый фильтр по типам документов">
+			<div className="document-filter-group flex items-center gap-1.5 flex-wrap" role="group" aria-label="Быстрый фильтр по типам документов">
 				<span className="document-filter-label">Документы:</span>
-				<button
-					type="button"
-					className={`document-filter-chip ${kindFilter === "all" ? "active" : ""}`}
-					onClick={() => onKindFilterChange("all")}
-					data-testid="filter-kind-all"
-				>
-					<FileText size={13} className="shrink-0" aria-hidden="true" />
-					<span>Все типы</span>
-				</button>
-				<button
-					type="button"
-					className={`document-filter-chip ${kindFilter === "paid_medical_services_contract" ? "active" : ""}`}
-					onClick={() => onKindFilterChange("paid_medical_services_contract")}
-					data-testid="filter-kind-contracts"
-				>
-					<FileText size={13} className="shrink-0" aria-hidden="true" />
-					<span>Договоры</span>
-				</button>
-				<button
-					type="button"
-					className={`document-filter-chip ${kindFilter === "informed_consent" ? "active" : ""}`}
-					onClick={() => onKindFilterChange("informed_consent")}
-					data-testid="filter-kind-consents"
-				>
-					<UserCheck size={13} className="shrink-0" aria-hidden="true" />
-					<span>Согласия (ИДС)</span>
-				</button>
-				<button
-					type="button"
-					className={`document-filter-chip ${kindFilter === "completed_works_act" ? "active" : ""}`}
-					onClick={() => onKindFilterChange("completed_works_act")}
-					data-testid="filter-kind-acts"
-				>
-					<FileCheck size={13} className="shrink-0" aria-hidden="true" />
-					<span>Акты выполненных работ</span>
-				</button>
-				<button
-					type="button"
-					className={`document-filter-chip ${kindFilter === "tax_deduction_certificate" ? "active" : ""}`}
-					onClick={() => onKindFilterChange("tax_deduction_certificate")}
-					data-testid="filter-kind-fns"
-				>
-					<Receipt size={13} className="shrink-0" aria-hidden="true" />
-					<span>Справки для ФНС</span>
-				</button>
+				{KIND_CHIPS.map((chip) => {
+					const active = kindFilter === chip.id;
+					return (
+						<DenteButton
+							key={chip.id}
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={() => onKindFilterChange(chip.id)}
+							leftIcon={chip.icon}
+							data-testid={chip.testId}
+							className={active ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-semibold" : ""}
+						>
+							{chip.label}
+						</DenteButton>
+					);
+				})}
 			</div>
 		</div>
 	);

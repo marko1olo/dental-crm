@@ -2,7 +2,6 @@ import React from "react";
 import { formatAmountInWordsRu, formatRubles } from "@dental/shared";
 import type { A4DocumentTreatmentPlanData } from "@dental/shared";
 import { TreatmentPlanSignGrid } from "./TreatmentPlanSignGrid";
-import { TreatmentPlanStagesTable } from "./TreatmentPlanStagesTable";
 import type { A4ClinicRequisites } from "./a4ClinicPatientDefaults";
 
 export function TreatmentPlanSheetPage2({
@@ -13,7 +12,7 @@ export function TreatmentPlanSheetPage2({
 	cl: A4ClinicRequisites;
 }): React.JSX.Element {
 	return (
-		<section className="pro-a4-page-sheet">
+		<section className="pro-a4-page-sheet print-paper-sheet">
 			<div className="a4-sheet-body">
 				<div className="a4-running-header">
 					<span>{cl.legalName || cl.name} · План лечения</span>
@@ -21,8 +20,6 @@ export function TreatmentPlanSheetPage2({
 						Пациент: {treatmentPlanData.patient.fullName} · Лист 2 из 2
 					</span>
 				</div>
-
-				<TreatmentPlanStagesTable stages={treatmentPlanData.stages.slice(2)} />
 
 				<div
 					style={{

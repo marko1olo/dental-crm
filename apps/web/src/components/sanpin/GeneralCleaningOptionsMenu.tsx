@@ -1,7 +1,8 @@
 import type { GeneralCleaningLog } from "@dental/shared";
 import { Download, MoreHorizontal, Printer, Sparkles } from "lucide-react";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
+import { DenteButton, DentePopover } from "../ui/index.js";
 import { exportGeneralCleaningLogsCsv, printGeneralCleaningJournal } from "./generalCleaningPrintHelpers";
 
 export interface GeneralCleaningOptionsMenuProps {
@@ -23,80 +24,81 @@ export const GeneralCleaningOptionsMenu: React.FC<GeneralCleaningOptionsMenuProp
 }) => {
 	const appLogic = useOptionalAppLogicContext();
 	const [isOpen, setIsOpen] = useState(false);
-	const menuRef = useRef<HTMLDivElement>(null);
-
-	useEffect(() => {
-		const handleClickOutside = (e: MouseEvent) => {
-			if (menuRef.current && !menuRef.current.contains(e.target as Node)) setIsOpen(false);
-		};
-		if (isOpen) document.addEventListener("mousedown", handleClickOutside);
-		return () => document.removeEventListener("mousedown", handleClickOutside);
-	}, [isOpen]);
 
 	return (
-		<div style={{ position: "relative" }} ref={menuRef}>
-			<button
-				type="button"
-				onClick={() => setIsOpen(!isOpen)}
-				className="sanpin-btn sanpin-btn-secondary"
-				style={{ height: "36px", minHeight: "36px", padding: "0 0.65rem", display: "inline-flex", alignItems: "center", gap: "0.35rem", fontSize: "0.825rem" }}
-				title="Дополнительные опции"
-				aria-label="Опции журнала"
-			>
-				<MoreHorizontal size={16} />
-				<span>Опции</span>
-			</button>
-
-			{isOpen && (
-				<div
-					style={{
-						position: "absolute", right: 0, top: "100%", marginTop: "4px", zIndex: 40, width: "280px",
-						background: "var(--paper, #ffffff)", border: "1px solid var(--line, #e2e8f0)", borderRadius: "8px",
-						boxShadow: "0 4px 16px rgba(0, 0, 0, 0.12)", padding: "0.35rem", display: "flex", flexDirection: "column", gap: "0.25rem",
-					}}
+		<DentePopover
+			open={isOpen}
+			onOpenChange={setIsOpen}
+			side="bottom"
+			align="end"
+			widthPx={280}
+			trigger={
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="md"
+					leftIcon={<MoreHorizontal strokeWidth={1.75} />}
+					title="Дополнительные опции"
+					aria-label="Опции журнала"
 				>
-					<button
-						type="button"
-						onClick={() => { setIsOpen(false); onAutopilotMonth(); }}
-						aria-busy={isAutopilotLoading}
-						className="flex items-center gap-2 p-2 text-xs text-left bg-transparent border-0 rounded cursor-pointer font-bold text-teal hover:bg-paper-soft"
-						data-testid="nurse-cleaning-monthly-autopilot-btn"
-					>
-						<Sparkles size={14} />
-						<span>{isAutopilotLoading ? "Формирование графика..." : "Заполнить график уборок на месяц (7 дн.)"}</span>
-					</button>
+					Опции
+				</DenteButton>
+			}
+		>
+			<div className="flex flex-col gap-1" role="menu">
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="sm"
+					fullWidth
+					loading={isAutopilotLoading}
+					className="justify-start font-semibold text-[var(--primary)]"
+					leftIcon={<Sparkles strokeWidth={1.75} />}
+					onClick={() => { setIsOpen(false); onAutopilotMonth(); }}
+					data-testid="nurse-cleaning-monthly-autopilot-btn"
+				>
+					{isAutopilotLoading ? "Формирование графика..." : "Заполнить график уборок на месяц (7 дн.)"}
+				</DenteButton>
 
-					<button
-						type="button"
-						onClick={() => { setIsOpen(false); onQuickRecordNormCleaning(); }}
-						aria-busy={submitting}
-						className="flex items-center gap-2 p-2 text-xs text-left bg-transparent border-0 rounded cursor-pointer text-ink hover:bg-paper-soft"
-						data-testid="nurse-1click-norm-cleaning-btn"
-					>
-						<Sparkles size={14} className="text-teal" />
-						<span>Провести уборку (Аламинол 5%)</span>
-					</button>
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="sm"
+					fullWidth
+					loading={submitting}
+					className="justify-start"
+					leftIcon={<Sparkles className="text-[var(--primary)]" strokeWidth={1.75} />}
+					onClick={() => { setIsOpen(false); onQuickRecordNormCleaning(); }}
+					data-testid="nurse-1click-norm-cleaning-btn"
+				>
+					Провести уборку (Аламинол 5%)
+				</DenteButton>
 
-					<button
-						type="button"
-						onClick={() => { setIsOpen(false); exportGeneralCleaningLogsCsv([...filteredLogs]); }}
-						className="flex items-center gap-2 p-2 text-xs text-left bg-transparent border-0 rounded cursor-pointer text-ink hover:bg-paper-soft"
-					>
-						<Download size={14} />
-						<span>Экспорт журнала в CSV</span>
-					</button>
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="sm"
+					fullWidth
+					className="justify-start"
+					leftIcon={<Download strokeWidth={1.75} />}
+					onClick={() => { setIsOpen(false); exportGeneralCleaningLogsCsv([...filteredLogs]); }}
+				>
+					Экспорт журнала в CSV
+				</DenteButton>
 
-					<button
-						type="button"
-						onClick={() => { setIsOpen(false); printGeneralCleaningJournal([...logs], appLogic); }}
-						className="flex items-center gap-2 p-2 text-xs text-left bg-transparent border-0 rounded cursor-pointer text-ink hover:bg-paper-soft"
-						data-testid="print-general-cleaning-journal-btn"
-					>
-						<Printer size={14} />
-						<span>Печать журнала / PDF</span>
-					</button>
-				</div>
-			)}
-		</div>
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="sm"
+					fullWidth
+					className="justify-start"
+					leftIcon={<Printer strokeWidth={1.75} />}
+					onClick={() => { setIsOpen(false); printGeneralCleaningJournal([...logs], appLogic); }}
+					data-testid="print-general-cleaning-journal-btn"
+				>
+					Печать журнала / PDF
+				</DenteButton>
+			</div>
+		</DentePopover>
 	);
 };

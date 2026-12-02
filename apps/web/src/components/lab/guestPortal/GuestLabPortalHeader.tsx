@@ -16,8 +16,8 @@ export function GuestLabPortalHeader({ order }: GuestLabPortalHeaderProps): Reac
 			<div
 				className="guest-portal-icon-wrapper"
 				style={{
-					background: "var(--teal-soft)",
-					color: "var(--teal)",
+					background: "var(--primary-soft)",
+					color: "var(--primary)",
 					borderColor: "transparent",
 				}}
 			>

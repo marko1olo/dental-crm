@@ -24,6 +24,7 @@ import {
 	type DocumentPackageKey,
 } from "../consents/consentCatalogData";
 import { DenteQueryClientProvider } from "../../lib/queryClient";
+import { DenteSegmented } from "../ui/index.js";
 import {
 	DocumentsStudioHeader,
 	DocumentsStudioFooter,
@@ -92,6 +93,7 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 	const [taxYear, setTaxYear] = useState<number>(selectedYear || initialYear || new Date().getFullYear());
 	const [isSignPadOpen, setIsSignPadOpen] = useState<boolean>(false);
 	const [hasSigned, setHasSigned] = useState<boolean>(false);
+	const [mobileTab, setMobileTab] = useState<"controls" | "preview">("controls");
 	const [toastNotice, setToastNotice] = useState<string | null>(null);
 	const [toastType, setToastType] = useState<"success" | "error" | "info">("info");
 
@@ -264,10 +266,25 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 					stampBadge={activePackage === "tax_certificate" ? stampBadgeElement : undefined}
 				/>
 
+				{/* Мобильный переключатель разделов (Apple HIG — ноль наложения А4 на подвал) */}
+				<div className="dente-docs-mobile-tabs">
+					<DenteSegmented
+						value={mobileTab}
+						onChange={setMobileTab}
+						fullWidth
+						size="sm"
+						ariaLabel="Раздел студии документов"
+						options={[
+							{ value: "controls", label: "Пакет и подпись" },
+							{ value: "preview", label: "Бланк А4" },
+						]}
+					/>
+				</div>
+
 				{/* Рабочее пространство: Пакеты слева, Лист А4 справа */}
 				<div className="dente-docs-studio-body">
 					{/* Боковая панель выбора пакета */}
-					<aside className="dente-docs-studio-sidebar">
+					<aside className={`dente-docs-studio-sidebar ${mobileTab !== "controls" ? "dente-docs-mobile-hidden" : ""}`}>
 						<DocumentsPackageSelector
 							activePackage={activePackage}
 							onSelectPackage={setActivePackage}
@@ -298,6 +315,7 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 
 					{/* Правая зона: Предпросмотр листа формата А4 */}
 					<DocumentsA4Preview
+						className={mobileTab !== "preview" ? "dente-docs-mobile-hidden" : ""}
 						clinic={clinicRequisites}
 						patient={patient}
 						effectiveDoctorName={effectiveDoctorName}

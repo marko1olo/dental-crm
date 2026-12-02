@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { RefreshCw, CheckCircle2 } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 import { DocumentPayloadCard } from "../DocumentPayloadCard";
 import {
 	calculateTonnIndex,
@@ -32,11 +33,15 @@ export interface OrthodonticPatientCardFormProps {
 	patient?: Patient | OrthodonticPatientCandidate | null | undefined;
 }
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 export function extractCephAngles(source: unknown): { sna?: number | undefined; snb?: number | undefined; anb?: number | undefined; fma?: number | undefined; savedAt?: string | undefined } | null {
-	if (!source || typeof source !== "object") return null;
-	const src = source as Record<string, unknown>;
-	const analysis = (src.analysis && typeof src.analysis === "object" ? src.analysis : src) as Record<string, unknown>;
-	const trgValues = (analysis.trgValues && typeof analysis.trgValues === "object" ? analysis.trgValues : {}) as Record<string, unknown>;
+	if (!isPlainRecord(source)) return null;
+	const src = source;
+	const analysis = isPlainRecord(src.analysis) ? src.analysis : src;
+	const trgValues = isPlainRecord(analysis.trgValues) ? analysis.trgValues : {};
 
 	let sna = typeof trgValues.sna === "number" ? trgValues.sna : undefined;
 	let snb = typeof trgValues.snb === "number" ? trgValues.snb : undefined;
@@ -268,35 +273,43 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 					title="Ортодонтическая карта приёма"
 					description="Антропометрия лица, цефалометрия ТРГ, расчет индексов Тона, Пона, Болтона и план аппаратурного лечения"
 				>
-					<div className="document-form-nav-tabs" style={{ display: "flex", gap: "8px", marginBottom: "16px", flexWrap: "wrap" }}>
-						<button
+					<div className="document-form-nav-tabs flex flex-wrap gap-2 mb-4">
+						<DenteButton
 							type="button"
-							className={`btn btn-secondary ${activeSection === "indices" ? "active" : ""}`}
+							variant="secondary"
+							size="sm"
+							className={activeSection === "indices" ? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)] font-semibold" : ""}
 							onClick={() => setActiveSection("indices")}
 						>
 							Биометрические индексы (Тон, Пон)
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
-							className={`btn btn-secondary ${activeSection === "cephalometry" ? "active" : ""}`}
+							variant="secondary"
+							size="sm"
+							className={activeSection === "cephalometry" ? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)] font-semibold" : ""}
 							onClick={() => setActiveSection("cephalometry")}
 						>
 							Цефалометрия ТРГ
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
-							className={`btn btn-secondary ${activeSection === "anthropometry" ? "active" : ""}`}
+							variant="secondary"
+							size="sm"
+							className={activeSection === "anthropometry" ? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)] font-semibold" : ""}
 							onClick={() => setActiveSection("anthropometry")}
 						>
 							Антропометрия лица
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
-							className={`btn btn-secondary ${activeSection === "plan" ? "active" : ""}`}
+							variant="secondary"
+							size="sm"
+							className={activeSection === "plan" ? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)] font-semibold" : ""}
 							onClick={() => setActiveSection("plan")}
 						>
 							Аппаратурный план
-						</button>
+						</DenteButton>
 					</div>
 
 					{activeSection === "indices" && (
@@ -386,15 +399,16 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 											<CheckCircle2 size={13} />
 											Синхронизировано с ТРГ {syncedCephStudy.date ? `(${new Intl.DateTimeFormat("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(syncedCephStudy.date))})` : ""}
 										</span>
-										<button
+										<DenteButton
 											type="button"
+											variant="secondary"
+											size="sm"
 											onClick={syncFromCephStudy}
 											title="Обновить углы из последнего сохраненного ТРГ исследования"
-											style={{ fontSize: "11px", padding: "3px 8px", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "4px", background: "var(--paper)", border: "1px solid var(--line)", borderRadius: "6px", color: "var(--ink)" }}
+											leftIcon={<RefreshCw className="w-3 h-3" />}
 										>
-											<RefreshCw size={12} />
 											Обновить
-										</button>
+										</DenteButton>
 									</div>
 								)}
 							</div>

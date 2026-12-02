@@ -1,5 +1,6 @@
 import { WARRANTY_POLICY_PRESETS } from "@dental/shared";
 import React from "react";
+import { DenteButton } from "../../ui/index.js";
 import { useDocumentStore } from "../../../store/documentStore";
 import { DocumentPayloadCard } from "../DocumentPayloadCard";
 import type { DocumentVisitHints } from "./documentFormTypes";
@@ -136,47 +137,47 @@ export const WarrantyServiceMemoForm = React.memo(
 					<span style={{ fontSize: "12px", color: "var(--muted, #64748b)", display: "block", marginBottom: "6px" }}>
 						Гарантийные сроки по видам работ:
 					</span>
-					<div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginBottom: "12px" }}>
-						<button
+					<div className="flex flex-wrap gap-1.5 mb-3">
+						<DenteButton
 							type="button"
-							className="secondary-button"
-							style={{ fontSize: "12px", minHeight: "44px", padding: "8px 12px", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+							variant="secondary"
+							size="md"
 							onClick={() => applyWarrantyPreset("light_cured_fillings")}
 						>
 							Композитные пломбы (12&nbsp;мес)
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
-							className="secondary-button"
-							style={{ fontSize: "12px", minHeight: "44px", padding: "8px 12px", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+							variant="secondary"
+							size="md"
 							onClick={() => applyWarrantyPreset("zirconia_emax_crowns")}
 						>
-							Цирконий / E-max (24–36&nbsp;мес)
-						</button>
-						<button
+							Цирконий и E-max (24–36&nbsp;мес)
+						</DenteButton>
+						<DenteButton
 							type="button"
-							className="secondary-button"
-							style={{ fontSize: "12px", minHeight: "44px", padding: "8px 12px", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+							variant="secondary"
+							size="md"
 							onClick={() => applyWarrantyPreset("metal_ceramic_crowns")}
 						>
 							Металлокерамика (12&nbsp;мес)
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
-							className="secondary-button"
-							style={{ fontSize: "12px", minHeight: "44px", padding: "8px 12px", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+							variant="secondary"
+							size="md"
 							onClick={() => applyWarrantyPreset("dental_implants")}
 						>
-							Имплантаты (24&nbsp;мес / пожизненно)
-						</button>
-						<button
+							Имплантаты (24&nbsp;мес или пожизненно)
+						</DenteButton>
+						<DenteButton
 							type="button"
-							className="secondary-button"
-							style={{ fontSize: "12px", minHeight: "44px", padding: "8px 12px", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+							variant="secondary"
+							size="md"
 							onClick={() => applyWarrantyPreset("clasp_dentures")}
 						>
 							Бюгельные протезы (12&nbsp;мес)
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 

@@ -1,5 +1,6 @@
 import React from "react";
 import { Columns3, LayoutGrid, LayoutList } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 import type { LabOrdersSegmentedNavProps } from "./types";
 
 export function LabOrdersSegmentedNav({
@@ -20,9 +21,11 @@ export function LabOrdersSegmentedNav({
 					const isActive = statusFilter === f.id;
 					const count = stageCounts[f.id] ?? 0;
 					return (
-						<button
+						<DenteButton
 							key={f.id}
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => onStatusFilterChange(f.id)}
 							data-active={isActive ? "true" : "false"}
 							className={`dente-segmented-item ${isActive ? "active" : ""}`}
@@ -38,42 +41,48 @@ export function LabOrdersSegmentedNav({
 							>
 								{count}
 							</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</nav>
 
 			<div className="dente-segmented-bar shrink-0 select-none">
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => onViewModeChange("table")}
 					data-active={viewMode === "table" ? "true" : "false"}
 					className={`dente-segmented-item ${viewMode === "table" ? "active" : ""}`}
 					data-testid="lab-orders-view-table-btn"
+					leftIcon={<LayoutList className="w-3.5 h-3.5" />}
 				>
-					<LayoutList className="w-3.5 h-3.5" />
-					<span>Таблица</span>
-				</button>
-				<button
+					Таблица
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => onViewModeChange("cards")}
 					data-active={viewMode === "cards" ? "true" : "false"}
 					className={`dente-segmented-item ${viewMode === "cards" ? "active" : ""}`}
 					data-testid="lab-orders-view-cards-btn"
+					leftIcon={<LayoutGrid className="w-3.5 h-3.5" />}
 				>
-					<LayoutGrid className="w-3.5 h-3.5" />
-					<span>Карточки</span>
-				</button>
-				<button
+					Карточки
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => onViewModeChange("kanban")}
 					data-active={viewMode === "kanban" ? "true" : "false"}
 					className={`dente-segmented-item ${viewMode === "kanban" ? "active" : ""}`}
 					data-testid="lab-orders-view-kanban-btn"
+					leftIcon={<Columns3 className="w-3.5 h-3.5" />}
 				>
-					<Columns3 className="w-3.5 h-3.5" />
-					<span>Канбан</span>
-				</button>
+					Канбан
+				</DenteButton>
 			</div>
 		</div>
 	);

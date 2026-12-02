@@ -1,13 +1,13 @@
 /**
  * MaterialBomsRuleModal.tsx — Модальное окно создания и редактирования нормы списания BOM.
- * (Мандаты 8b <= 120 строк, 8d 0 эмодзи, 8e Doctor Autonomy).
+ * (Мандаты 8b <= 120 строк, 8d 0 эмодзи, 8e Doctor Autonomy, Max Modal Depth = 1).
  */
 
 import { type ClinicalMarketMaterialItem } from "@dental/shared";
-import { X } from "lucide-react";
 import React, { useState } from "react";
 import { showToast } from "../GlobalToast";
-import { MaterialBomsQuickCatalogModal } from "./MaterialBomsQuickCatalogModal.js";
+import { ResponsiveModalSurface } from "../ui/index.js";
+import { MaterialBomsQuickCatalogContent } from "./MaterialBomsQuickCatalogModal.js";
 import { MaterialBomsRuleForm } from "./bomModules/MaterialBomsRuleForm.js";
 import type { InventoryItem } from "./useInventoryLogic.js";
 
@@ -61,47 +61,47 @@ export function MaterialBomsRuleModal({
 		} else {
 			showToast(`Установлена норма: 1 ${material.defaultUnit} (${material.nameRu})`, "info");
 		}
+		setIsCatalogOpen(false);
+	};
+
+	const handleCloseModal = () => {
+		setIsCatalogOpen(false);
+		onClose();
 	};
 
 	return (
-		<>
-			<div className="material-boms-modal-backdrop" role="dialog" aria-modal="true">
-				<div className="material-boms-modal">
-					<div className="material-boms-modal-header">
-						<div>
-							<h3 className="material-boms-modal-title">
-								{modalState.ruleId ? "Изменить норму списания" : "Привязать материал к услуге"}
-							</h3>
-						</div>
-						<button
-							type="button"
-							style={{ background: "none", border: "none", cursor: "pointer", color: "var(--muted)" }}
-							onClick={onClose}
-							aria-label="Закрыть"
-						>
-							<X size={20} />
-						</button>
-					</div>
-
-					<MaterialBomsRuleForm
-						modalState={modalState}
-						availableServices={availableServices}
-						warehouseItems={warehouseItems}
-						isSaving={isSaving}
-						onSave={onSave}
-						onClose={onClose}
-						onChangeModalState={onChangeModalState}
-						onOpenCatalog={() => setIsCatalogOpen(true)}
-					/>
-				</div>
-			</div>
-
-			<MaterialBomsQuickCatalogModal
-				isOpen={isCatalogOpen}
-				onClose={() => setIsCatalogOpen(false)}
-				onSelectMaterial={handleSelectFromMarketCatalog}
-			/>
-		</>
+		<ResponsiveModalSurface
+			open={modalState.isOpen}
+			onClose={handleCloseModal}
+			title={
+				isCatalogOpen
+					? "Каталог клинических материалов"
+					: modalState.ruleId
+						? "Изменить норму списания"
+						: "Привязать материал к услуге"
+			}
+			size={isCatalogOpen ? "lg" : "md"}
+			testId="material-boms-rule-modal"
+		>
+			{isCatalogOpen ? (
+				<MaterialBomsQuickCatalogContent
+					onClose={() => setIsCatalogOpen(false)}
+					onBack={() => setIsCatalogOpen(false)}
+					onSelectMaterial={handleSelectFromMarketCatalog}
+				/>
+			) : (
+				<MaterialBomsRuleForm
+					modalState={modalState}
+					availableServices={availableServices}
+					warehouseItems={warehouseItems}
+					isSaving={isSaving}
+					onSave={onSave}
+					onClose={handleCloseModal}
+					onChangeModalState={onChangeModalState}
+					onOpenCatalog={() => setIsCatalogOpen(true)}
+				/>
+			)}
+		</ResponsiveModalSurface>
 	);
 }
 

@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui/index.js";
 import { SHADE_SWATCH_MAP } from "../labShadesData";
 
 interface DentalLabBleachGridProps {
@@ -13,7 +14,7 @@ export function DentalLabBleachGrid({
 	return (
 		<div className="space-y-2">
 			<div className="flex flex-col sm:flex-row sm:items-center gap-1.5">
-				<span className="text-[11px] font-semibold text-[var(--muted,#64748b)] w-28 shrink-0">
+				<span className="text-[11px] font-semibold text-[var(--ink-muted)] w-28 shrink-0">
 					3D Bleach:
 				</span>
 				<div className="flex flex-wrap items-center gap-1.5 flex-1 max-w-full overflow-x-auto scrollbar-none overscroll-contain py-0.5">
@@ -22,9 +23,11 @@ export function DentalLabBleachGrid({
 						const swatch = SHADE_SWATCH_MAP[shade];
 
 						return (
-							<button
+							<DenteButton
 								key={shade}
 								type="button"
+								variant="secondary"
+								size="lg"
 								onClick={() => onSelectShade(shade)}
 								aria-label={`Оттенок 3D Bleach ${shade}`}
 								title={
@@ -32,10 +35,10 @@ export function DentalLabBleachGrid({
 										? `${shade}: ${swatch.desc}`
 										: `Выбрать оттенок ${shade}`
 								}
-								className={`min-h-[44px] sm:min-h-[48px] min-w-[56px] sm:min-w-[64px] px-2.5 rounded-lg text-xs font-bold font-mono transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-[0.98] ${
+								className={`min-h-[44px] min-w-[56px] sm:min-w-[64px] px-2.5 text-xs font-bold font-mono ${
 									isSelected
-										? "bg-[var(--primary)] text-white ring-2 ring-[var(--primary)] ring-offset-1 shadow-2xs font-extrabold"
-										: "bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] border border-[var(--line,#cbd5e1)] hover:border-[var(--line-strong)] hover:bg-[var(--paper-soft,#f8fafc)] shadow-2xs"
+										? "bg-[var(--primary)] text-white border-[var(--primary)] ring-2 ring-[var(--primary)] ring-offset-1 font-extrabold"
+										: ""
 								}`}
 								data-testid={`vita-shade-${shade}`}
 							>
@@ -48,14 +51,14 @@ export function DentalLabBleachGrid({
 									aria-hidden="true"
 								/>
 								<span>{shade}</span>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
 			</div>
 
 			<div className="flex flex-col sm:flex-row sm:items-center gap-1.5">
-				<span className="text-[11px] font-semibold text-[var(--muted,#64748b)] w-28 shrink-0">
+				<span className="text-[11px] font-semibold text-[var(--ink-muted)] w-28 shrink-0">
 					Ivoclar Bleach:
 				</span>
 				<div className="flex flex-wrap items-center gap-1.5 flex-1 max-w-full overflow-x-auto scrollbar-none overscroll-contain py-0.5">
@@ -64,9 +67,11 @@ export function DentalLabBleachGrid({
 						const swatch = SHADE_SWATCH_MAP[shade];
 
 						return (
-							<button
+							<DenteButton
 								key={shade}
 								type="button"
+								variant="secondary"
+								size="lg"
 								onClick={() => onSelectShade(shade)}
 								aria-label={`Оттенок Ivoclar Bleach ${shade}`}
 								title={
@@ -74,10 +79,10 @@ export function DentalLabBleachGrid({
 										? `${shade}: ${swatch.desc}`
 										: `Выбрать оттенок ${shade}`
 								}
-								className={`min-h-[44px] sm:min-h-[48px] min-w-[56px] sm:min-w-[64px] px-2.5 rounded-lg text-xs font-bold font-mono transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-[0.98] ${
+								className={`min-h-[44px] min-w-[56px] sm:min-w-[64px] px-2.5 text-xs font-bold font-mono ${
 									isSelected
-										? "bg-[var(--primary)] text-white ring-2 ring-[var(--primary)] ring-offset-1 shadow-2xs font-extrabold"
-										: "bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] border border-[var(--line,#cbd5e1)] hover:border-[var(--line-strong)] hover:bg-[var(--paper-soft,#f8fafc)] shadow-2xs"
+										? "bg-[var(--primary)] text-white border-[var(--primary)] ring-2 ring-[var(--primary)] ring-offset-1 font-extrabold"
+										: ""
 								}`}
 								data-testid={`vita-shade-${shade}`}
 							>
@@ -90,7 +95,7 @@ export function DentalLabBleachGrid({
 									aria-hidden="true"
 								/>
 								<span>{shade}</span>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

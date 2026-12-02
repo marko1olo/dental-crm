@@ -8,6 +8,7 @@ export function MedicalCardPassportTable({
 	medicalCardData: A4DocumentMedicalCardData;
 }): React.JSX.Element {
 	return (
+		<div className="print-paper-sheet" style={{ boxShadow: "none", margin: 0, padding: 0 }}>
 		<table className="a4-table">
 			<tbody>
 				<tr>
@@ -95,5 +96,6 @@ export function MedicalCardPassportTable({
 				</tr>
 			</tbody>
 		</table>
+		</div>
 	);
 }

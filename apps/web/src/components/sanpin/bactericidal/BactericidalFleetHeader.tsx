@@ -1,5 +1,6 @@
 import React from "react";
 import { Clock, Plus, Wind } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 
 interface BactericidalFleetHeaderProps {
 	equipmentCount: number;
@@ -15,30 +16,32 @@ export function BactericidalFleetHeader({
 	onOpenLogModal,
 }: BactericidalFleetHeaderProps) {
 	return (
-		<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "0.5rem", flexWrap: "wrap", gap: "0.5rem" }}>
-			<h3 style={{ margin: 0, fontSize: "1.05rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
-				<Wind size={18} color="var(--brand-primary)" />
-				Обеззараживание воздуха (УФ-рециркуляторы) ({equipmentCount} шт.)
+		<div className="flex justify-between items-center mt-2 flex-wrap gap-2">
+			<h3 className="m-0 text-base font-semibold text-[var(--ink)] flex items-center gap-2">
+				<Wind className="w-4 h-4 text-[var(--primary)]" />
+				<span>Обеззараживание воздуха (УФ-рециркуляторы) ({equipmentCount} шт.)</span>
 			</h3>
-			<div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-				<button
+			<div className="flex items-center gap-2 flex-wrap">
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={onOpenAddEquipModal}
-					className="sanpin-btn sanpin-btn-secondary touch-manipulation"
-					style={{ minHeight: "44px" }}
+					leftIcon={<Plus className="w-4 h-4" />}
 				>
-					<Plus size={15} /> Добавить аппарат в реестр
-				</button>
-				<button
+					Добавить аппарат в реестр
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={onOpenLogModal}
-					aria-busy={submitting}
-					className="sanpin-btn sanpin-btn-primary touch-manipulation"
-					style={{ minHeight: "44px", opacity: submitting ? 0.7 : 1 }}
+					loading={submitting}
+					leftIcon={<Clock className="w-4 h-4" />}
 					data-testid="bactericidal-manual-session-btn"
 				>
-					<Clock size={15} /> Внести сеанс облучения
-				</button>
+					Внести сеанс облучения
+				</DenteButton>
 			</div>
 		</div>
 	);

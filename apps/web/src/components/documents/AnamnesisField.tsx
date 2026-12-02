@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../ui/index.js";
 
 /**
  * Поле анамнеза: пустое по умолчанию, с быстрой вставкой отрицательного ответа.
@@ -51,13 +52,15 @@ export function AnamnesisField({
 				rows={rows}
 			/>
 			{empty ? (
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					className="document-anamnesis-quick"
 					onClick={() => onChange(denialText)}
 				>
 					{denialLabel}
-				</button>
+				</DenteButton>
 			) : null}
 		</label>
 	);

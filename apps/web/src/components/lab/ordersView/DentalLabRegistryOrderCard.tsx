@@ -5,6 +5,7 @@
  */
 
 import React from "react";
+import { DenteButton } from "../../ui/index.js";
 import {
 	CANONICAL_LAB_STAGES,
 	formatKopecksToRubles,
@@ -73,11 +74,25 @@ export const DentalLabRegistryOrderCard: React.FC<DentalLabRegistryOrderCardProp
 					<span className="text-[var(--ink-muted)] hidden sm:inline text-[11px]">Себестоимость: <strong className="text-[var(--ink)]">{formatKopecksToRubles(ord.labCostKopecks)}</strong></span>
 				</div>
 				<div className="dental-lab-quick-actions">
-					{ord.stage !== "in_clinic" && ord.stage !== "seated" && (<button type="button" data-testid={`mark-ready-btn-${ord.id}`} onClick={() => onMarkInClinic(ord.id)} className="dental-lab-action-btn" title="Отметить прибытие из лаборатории"><span>В клинике</span></button>)}
-					<button type="button" data-testid={`call-patient-btn-${ord.id}`} onClick={() => onCallPatient(ord)} className="dental-lab-action-btn" title="Связаться с пациентом / примерка"><span>Примерка</span></button>
-					<button type="button" data-testid={`view-3d-scan-btn-${ord.id}`} onClick={() => onView3DScan?.(ord)} className="dental-lab-action-btn" title="Просмотр 3D оптического скана (STL/PLY)"><span>3D скан</span></button>
-					<button type="button" data-testid={`print-order-btn-${ord.id}`} onClick={() => onPrintOrder(ord)} className="dental-lab-action-btn" title="Распечатать бланк заказ-наряда"><span>Бланк</span></button>
-					{ord.stage !== "seated" && (<button type="button" data-testid={`advance-stage-btn-${ord.id}`} onClick={() => onAdvanceStage(ord.id)} className="dental-lab-action-btn font-bold text-[var(--primary)] border-[var(--primary)]/40"><span>Этап →</span></button>)}
+					{ord.stage !== "in_clinic" && ord.stage !== "seated" && (
+						<DenteButton type="button" variant="secondary" size="sm" data-testid={`mark-ready-btn-${ord.id}`} onClick={() => onMarkInClinic(ord.id)} className="dental-lab-action-btn" title="Отметить прибытие из лаборатории">
+							В клинике
+						</DenteButton>
+					)}
+					<DenteButton type="button" variant="secondary" size="sm" data-testid={`call-patient-btn-${ord.id}`} onClick={() => onCallPatient(ord)} className="dental-lab-action-btn" title="Связаться с пациентом и назначить примерку">
+						Примерка
+					</DenteButton>
+					<DenteButton type="button" variant="secondary" size="sm" data-testid={`view-3d-scan-btn-${ord.id}`} onClick={() => onView3DScan?.(ord)} className="dental-lab-action-btn" title="Просмотр 3D оптического скана">
+						3D скан
+					</DenteButton>
+					<DenteButton type="button" variant="secondary" size="sm" data-testid={`print-order-btn-${ord.id}`} onClick={() => onPrintOrder(ord)} className="dental-lab-action-btn" title="Распечатать бланк заказ-наряда">
+						Бланк
+					</DenteButton>
+					{ord.stage !== "seated" && (
+						<DenteButton type="button" variant="secondary" size="sm" data-testid={`advance-stage-btn-${ord.id}`} onClick={() => onAdvanceStage(ord.id)} className="dental-lab-action-btn font-bold text-[var(--primary)] border-[var(--primary)]/40">
+							Следующий этап
+						</DenteButton>
+					)}
 				</div>
 			</div>
 		</article>

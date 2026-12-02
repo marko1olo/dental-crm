@@ -5,6 +5,7 @@
  */
 
 import React from "react";
+import { DenteButton } from "../../ui/index.js";
 import type { DentalLabOrderEntry, OrthopedicMaterialMeta } from "../dentalLabCatalogData.js";
 
 export interface DentalLabStudioPrintTabProps {
@@ -23,11 +24,11 @@ export const DentalLabStudioPrintTab: React.FC<DentalLabStudioPrintTabProps> = (
 			<div className="flex items-center justify-between border-b border-[var(--line)] pb-3 flex-wrap gap-2">
 				<div>
 					<h3 className="text-base font-bold text-[var(--ink)]">Клинический заказ-наряд в лабораторию {currentPrintOrder.orderNumber}</h3>
-					<p className="text-xs text-[var(--ink-muted)]">Бланк наряда А4/А5 для передачи в зуботехническую лабораторию и курьеру</p>
+					<p className="text-xs text-[var(--ink-muted)]">Бланк наряда А4 и А5 для передачи в зуботехническую лабораторию и курьеру</p>
 				</div>
 				<div className="flex items-center gap-2">
-					<button type="button" onClick={onBackToRegistry} className="h-9 px-3.5 rounded-lg text-sm font-medium gap-2 inline-flex items-center justify-center border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer">К реестру нарядов</button>
-					<button type="button" data-testid="print-blank-submit-btn" onClick={() => window.print?.()} className="h-9 px-3.5 rounded-lg text-sm font-medium gap-2 inline-flex items-center justify-center bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] shadow-sm cursor-pointer">Печать бланка</button>
+					<DenteButton type="button" variant="secondary" size="md" onClick={onBackToRegistry}>К реестру нарядов</DenteButton>
+					<DenteButton type="button" variant="primary" size="md" data-testid="print-blank-submit-btn" onClick={() => window.print?.()}>Печать бланка</DenteButton>
 				</div>
 			</div>
 			<div className="bg-[var(--paper-strong)] border border-[var(--line)] rounded-2xl p-4 sm:p-6 space-y-4 text-xs">

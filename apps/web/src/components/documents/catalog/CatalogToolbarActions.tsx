@@ -1,5 +1,6 @@
 import React from "react";
 import { Award, FileCheck, Printer } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 
 export interface CatalogToolbarActionsProps {
 	onOpenAutoclaveLog?: (() => void) | undefined;
@@ -15,38 +16,42 @@ export function CatalogToolbarActions({
 	return (
 		<div className="flex items-center gap-1.5 shrink-0">
 			{onOpenAutoclaveLog && (
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onOpenAutoclaveLog}
-					className="secondary-button documents-open-autoclave-log-btn documents-open-autoclave-log-257-btn min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-2.5 rounded-xl border border-[var(--line,#cbd5e1)] bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] hover:border-[var(--teal,#0d9488)] font-semibold text-xs flex items-center gap-1.5 cursor-pointer transition shrink-0"
+					leftIcon={<FileCheck className="w-3.5 h-3.5 text-[var(--primary)]" />}
+					className="documents-open-autoclave-log-btn documents-open-autoclave-log-257-btn"
 					data-testid="documents-open-autoclave-log-btn"
 					data-legacy-testid="documents-open-autoclave-log-257-btn"
 					title="Журнал автоклавирования"
 				>
-					<FileCheck className="w-3.5 h-3.5 text-[var(--teal,#0d9488)]" />
-					<span className="whitespace-nowrap">Журнал автоклавирования</span>
-				</button>
+					Журнал автоклавирования
+				</DenteButton>
 			)}
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={handleOpenIntake}
-				className="secondary-button min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-2.5 rounded-xl border border-[var(--line,#cbd5e1)] bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] hover:border-[var(--teal,#0d9488)] font-semibold text-xs flex items-center gap-1.5 cursor-pointer transition shrink-0"
+				leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--primary)]" />}
 				data-testid="btn-catalog-primary-intake"
-				title="Открыть пакет приёма (Договор + Анкета здоровья + Согласие на лечение + Персданные)"
+				title="Открыть пакет приёма (Договор, анкета здоровья, согласие на лечение и персданные)"
 			>
-				<Printer className="w-3.5 h-3.5 text-[var(--teal,#0d9488)]" />
-				<span className="whitespace-nowrap">Пакет приёма</span>
-			</button>
-			<button
+				Пакет приёма
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={() => setIsDiplomaModalOpen(true)}
-				className="secondary-button min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-2.5 rounded-xl border border-[var(--line,#cbd5e1)] bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] hover:border-[var(--teal,#0d9488)] font-semibold text-xs flex items-center gap-1.5 cursor-pointer transition shrink-0"
+				leftIcon={<Award className="w-3.5 h-3.5 text-[var(--primary)]" />}
 				data-testid="btn-catalog-print-diploma"
 				title="Печать памятного диплома маленькому пациенту за смелость"
 			>
-				<Award className="w-3.5 h-3.5 text-[var(--teal,#0d9488)]" />
-				<span className="hidden xl:inline whitespace-nowrap">Грамота</span>
-			</button>
+				<span className="hidden xl:inline">Грамота</span>
+			</DenteButton>
 		</div>
 	);
 }

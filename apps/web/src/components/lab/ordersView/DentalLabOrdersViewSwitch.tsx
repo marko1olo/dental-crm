@@ -1,5 +1,6 @@
 import React from "react";
 import { AlertCircle, FlaskConical, Loader2, Plus } from "lucide-react";
+import { DenteButton, DenteEmptyState } from "../../ui/index.js";
 import { LabOrdersTable } from "./LabOrdersTable";
 import { LabOrderCardsGrid } from "./LabOrderCardsGrid";
 import { getStatusBadge } from "./constants";
@@ -22,7 +23,7 @@ export function DentalLabOrdersViewSwitch({ logic }: DentalLabOrdersViewSwitchPr
 
 	if (isLoading) {
 		return (
-			<div className="p-12 text-center text-[var(--muted)] flex items-center justify-center gap-2">
+			<div className="p-12 text-center text-[var(--ink-muted)] flex items-center justify-center gap-2">
 				<Loader2 className="w-5 h-5 animate-spin text-[var(--primary)]" />
 				<span>Загрузка нарядов лаборатории...</span>
 			</div>
@@ -47,23 +48,22 @@ export function DentalLabOrdersViewSwitch({ logic }: DentalLabOrdersViewSwitchPr
 
 	if (filteredOrders.length === 0) {
 		return (
-			<div className="p-12 text-center bg-[var(--paper)] rounded-2xl border border-dashed border-[var(--line)] text-[var(--muted)] text-xs space-y-3">
-				<FlaskConical className="w-10 h-10 mx-auto text-[var(--primary)]" />
-				<p className="font-bold text-sm text-[var(--ink)]" data-testid="lab-orders-empty-state-title">
-					Нет активных заказов в лабораторию
-				</p>
-				<p className="max-w-md mx-auto text-[var(--muted)]">
-					Оформите новый заказ-наряд на коронки, элайнеры, бюгели или виниры с расцветкой VITA и расчетом удержания с врача.
-				</p>
-				<button
-					type="button" onClick={handleOpenNewOrder}
-					className="secondary-button min-h-[44px] sm:min-h-[36px] sm:h-9 px-4 py-2 rounded-xl sm:rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] font-medium inline-flex items-center gap-2 shadow-2xs cursor-pointer transition-all active:scale-95 text-sm"
+			<DenteEmptyState
+				icon={<FlaskConical className="w-10 h-10 text-[var(--primary)]" />}
+				title="Нет активных заказов в лабораторию"
+				description="Оформите новый заказ-наряд на коронки, элайнеры, бюгели или виниры с расцветкой VITA и расчетом удержания с врача."
+			>
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="md"
+					onClick={handleOpenNewOrder}
 					data-testid="empty-state-add-first-lab-order-btn"
+					leftIcon={<Plus className="w-4 h-4" />}
 				>
-					<Plus className="w-4 h-4" />
-					<span>Заказ в лабораторию</span>
-				</button>
-			</div>
+					Новый наряд
+				</DenteButton>
+			</DenteEmptyState>
 		);
 	}
 

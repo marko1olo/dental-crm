@@ -1,6 +1,7 @@
 import type { SterilizerEquipmentStatus } from "@dental/shared";
 import { CheckCircle2, RotateCcw, Wrench } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui/index.js";
 import { SterilizerDecommissionConfirmBox } from "./SterilizerDecommissionConfirmBox.js";
 
 export interface SterilizerQuickStatusActionsProps {
@@ -27,43 +28,35 @@ export function SterilizerQuickStatusActions({
 	setShowDecommissionConfirm,
 }: SterilizerQuickStatusActionsProps) {
 	return (
-		<div
-			style={{
-				padding: "0.75rem",
-				borderRadius: "8px",
-				background: "var(--paper-soft, #f8fafc)",
-				border: "1px solid var(--line, #e2e8f0)",
-				display: "flex",
-				flexDirection: "column",
-				gap: "0.5rem",
-			}}
-		>
-			<span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--muted, #64748b)" }}>
+		<div className="p-3 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col gap-2">
+			<span className="text-xs font-semibold text-[var(--ink-muted)]">
 				Быстрые действия технического статуса:
 			</span>
-			<div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+			<div className="flex flex-wrap gap-2">
 				{status === "active" && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
+						loading={submitting}
 						onClick={onQuickMaintenance}
-						aria-busy={submitting}
-						className="sanpin-btn sanpin-btn-secondary touch-manipulation"
-						style={{ minHeight: "36px", padding: "0.3rem 0.75rem", fontSize: "0.8rem", fontWeight: 600, color: "#d97706" }}
+						leftIcon={<Wrench className="text-[var(--warn-fg)]" strokeWidth={1.75} />}
 					>
-						<Wrench size={14} /> Вывести на техобслуживание (ТО)
-					</button>
+						Вывести на техобслуживание (ТО)
+					</DenteButton>
 				)}
 
 				{status === "in_maintenance" && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
+						loading={submitting}
 						onClick={onQuickReturnToService}
-						aria-busy={submitting}
-						className="sanpin-btn sanpin-btn-secondary touch-manipulation"
-						style={{ minHeight: "36px", padding: "0.3rem 0.75rem", fontSize: "0.8rem", fontWeight: 600, color: "#059669" }}
+						leftIcon={<CheckCircle2 className="text-[var(--ok-fg)]" strokeWidth={1.75} />}
 					>
-						<CheckCircle2 size={14} /> Вернуть в строй (ТО завершено)
-					</button>
+						Вернуть в строй (ТО завершено)
+					</DenteButton>
 				)}
 
 				{status !== "decommissioned" && (
@@ -78,15 +71,16 @@ export function SterilizerQuickStatusActions({
 				)}
 
 				{status === "decommissioned" && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
+						loading={submitting}
 						onClick={onQuickReturnToService}
-						aria-busy={submitting}
-						className="sanpin-btn sanpin-btn-secondary touch-manipulation"
-						style={{ minHeight: "36px", padding: "0.3rem 0.75rem", fontSize: "0.8rem", fontWeight: 600, color: "#2563eb" }}
+						leftIcon={<RotateCcw className="text-[var(--primary)]" strokeWidth={1.75} />}
 					>
-						<RotateCcw size={14} /> Восстановить аппарат в строй
-					</button>
+						Восстановить аппарат в строй
+					</DenteButton>
 				)}
 			</div>
 		</div>

@@ -69,7 +69,7 @@ export function GuestLabPortalTechnicalDetails({ order }: GuestLabPortalTechnica
 					<span
 						className="guest-portal-field-value"
 						data-testid="guest-portal-due-date"
-						style={{ color: "var(--teal)", fontWeight: 700 }}
+						style={{ color: "var(--primary)", fontWeight: 700 }}
 					>
 						{dueDateDisplay}
 					</span>

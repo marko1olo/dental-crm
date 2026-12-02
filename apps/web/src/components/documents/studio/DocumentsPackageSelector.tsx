@@ -6,6 +6,7 @@
  */
 
 import React from "react";
+import { DenteButton } from "../../ui/index.js";
 import {
 	CANONICAL_CLINIC_PACKAGES,
 	type ConsentSubKind,
@@ -67,17 +68,19 @@ export const DocumentsPackageSelector: React.FC<DocumentsPackageSelectorProps> =
 							{pkg.id === "informed_consent" && isActive && (
 								<div className="dente-docs-subkind-chips">
 									{CONSENT_SUB_KINDS.map((sub) => (
-										<button
+										<DenteButton
 											key={sub.id}
 											type="button"
+											variant="ghost"
+											size="sm"
 											onClick={(e) => {
 												e.stopPropagation();
 												onSelectConsentSubKind(sub.id);
 											}}
-											className={`dente-subkind-chip ${activeConsentSubKind === sub.id ? "is-active" : ""}`}
+											className={`dente-subkind-chip h-auto ${activeConsentSubKind === sub.id ? "is-active" : ""}`}
 										>
 											{sub.label}
-										</button>
+										</DenteButton>
 									))}
 								</div>
 							)}
@@ -86,18 +89,20 @@ export const DocumentsPackageSelector: React.FC<DocumentsPackageSelectorProps> =
 							{pkg.id === "tax_certificate" && isActive && (
 								<div className="dente-docs-subkind-chips" data-testid="tax-year-chips">
 									{[2025, 2026].map((yr) => (
-										<button
+										<DenteButton
 											key={yr}
 											type="button"
+											variant="ghost"
+											size="sm"
 											onClick={(e) => {
 												e.stopPropagation();
 												onSelectTaxYear?.(yr);
 											}}
-											className={`dente-subkind-chip ${taxYear === yr ? "is-active" : ""}`}
+											className={`dente-subkind-chip h-auto ${taxYear === yr ? "is-active" : ""}`}
 											title={`Сформировать справку ФНС за ${yr} год`}
 										>
 											{yr} год
-										</button>
+										</DenteButton>
 									))}
 								</div>
 							)}

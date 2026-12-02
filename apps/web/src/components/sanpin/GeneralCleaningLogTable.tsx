@@ -1,6 +1,13 @@
 import type { GeneralCleaningLog } from "@dental/shared";
 import { CheckCircle2, UserCheck } from "lucide-react";
-import React from "react";
+import React, { useMemo } from "react";
+import {
+	DenteBadge,
+	DenteButton,
+	DenteEmptyState,
+	DenteVirtualTable,
+	type DenteVirtualColumn,
+} from "../ui/index.js";
 import { GeneralCleaningMobileCards } from "./GeneralCleaningMobileCards.js";
 
 export interface GeneralCleaningLogTableProps {
@@ -14,98 +21,134 @@ export function GeneralCleaningLogTable({
 	loading,
 	onVerify,
 }: GeneralCleaningLogTableProps) {
+	const columns = useMemo<readonly DenteVirtualColumn<GeneralCleaningLog>[]>(
+		() => [
+			{
+				key: "dates",
+				header: "План / Факт дата",
+				render: (log) => (
+					<div>
+						<div className="font-semibold text-[var(--ink)]">{log.scheduledDate}</div>
+						<div className="text-xs text-[var(--ink-muted)]">
+							Факт: {new Date(log.actualDateTime).toLocaleDateString("ru-RU")}
+						</div>
+					</div>
+				),
+			},
+			{
+				key: "room",
+				header: "Помещение",
+				render: (log) => (
+					<div className="space-y-1">
+						<div className="font-semibold text-[var(--ink)]">{log.roomName}</div>
+						<DenteBadge tone="neutral">
+							{log.cleaningType === "general" ? "Генеральная" : "Текущая"}
+						</DenteBadge>
+					</div>
+				),
+			},
+			{
+				key: "area",
+				header: "Площадь (м²)",
+				align: "right",
+				render: (log) => <span className="tabular-nums">{log.treatedAreaM2} м²</span>,
+			},
+			{
+				key: "disinfectant",
+				header: "Дезсредство / Концентрация",
+				render: (log) => (
+					<div>
+						<div className="font-medium text-[var(--ink)]">{log.disinfectantName}</div>
+						<div className="text-xs text-[var(--ink-muted)]">
+							Концентрация: {log.solutionConcentrationPercent}%
+						</div>
+					</div>
+				),
+			},
+			{
+				key: "exposure",
+				header: "Экспозиция",
+				align: "right",
+				render: (log) => <span className="tabular-nums">{log.exposureTimeMinutes} мин</span>,
+			},
+			{
+				key: "uv",
+				header: "УФ-обеззараживание",
+				align: "right",
+				render: (log) => (
+					<span className="font-semibold text-[var(--primary)] tabular-nums">
+						{log.uvIrradiationMinutes} мин
+					</span>
+				),
+			},
+			{
+				key: "vent",
+				header: "Проветривание",
+				align: "right",
+				render: (log) => <span className="tabular-nums">{log.ventilationMinutes} мин</span>,
+			},
+			{
+				key: "operator",
+				header: "Исполнитель",
+				render: (log) => (
+					<span className="text-xs text-[var(--ink-2)]">
+						{log.operatorName || "Санитарка / Медсестра"}
+					</span>
+				),
+			},
+			{
+				key: "status",
+				header: "Контроль / Подпись",
+				align: "center",
+				render: (log) =>
+					log.status === "verified_by_inspector" ? (
+						<DenteBadge
+							tone="success"
+							icon={<CheckCircle2 className="w-3 h-3 shrink-0" strokeWidth={1.75} />}
+						>
+							Проверено
+						</DenteBadge>
+					) : (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							leftIcon={<UserCheck className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />}
+							onClick={() => onVerify(log.id)}
+						>
+							Заверить
+						</DenteButton>
+					),
+			},
+		],
+		[onVerify],
+	);
+
 	return (
 		<div className="sanpin-table-wrapper">
 			<GeneralCleaningMobileCards logs={logs} loading={loading} onVerify={onVerify} />
 
 			<div className="hidden md:block">
-				<table className="sanpin-table">
-					<thead>
-						<tr>
-							<th>План / Факт дата</th>
-							<th>Помещение</th>
-							<th>Площадь (м²)</th>
-							<th>Дезсредство / Концентрация</th>
-							<th>Экспозиция (мин)</th>
-							<th>УФ-обеззараживание</th>
-							<th>Проветривание</th>
-							<th>Исполнитель</th>
-							<th>Контроль / Подпись</th>
-						</tr>
-					</thead>
-					<tbody>
-						{loading ? (
-							<tr>
-								<td colSpan={9} style={{ textAlign: "center", padding: "2rem" }}>
-									Загрузка журнала генеральных уборок...
-								</td>
-							</tr>
-						) : logs.length === 0 ? (
-							<tr>
-								<td colSpan={9} style={{ textAlign: "center", padding: "2rem", color: "var(--muted)" }}>
-									Записи генеральных уборок не найдены.
-								</td>
-							</tr>
-						) : (
-							logs.map((log) => (
-								<tr
-									key={log.id}
-									className="sanpin-log-row"
-									style={{
-										minHeight: "44px",
-										contentVisibility: "auto",
-										containIntrinsicSize: "1px 44px",
-										contain: "content",
-									}}
-								>
-									<td>
-										<div style={{ fontWeight: 600 }}>{log.scheduledDate}</div>
-										<div style={{ fontSize: "0.75rem", color: "var(--muted)" }}>
-											Факт: {new Date(log.actualDateTime).toLocaleDateString("ru-RU")}
-										</div>
-									</td>
-									<td>
-										<div style={{ fontWeight: 600 }}>{log.roomName}</div>
-										<span className="sanpin-tag sanpin-tag-neutral">
-											{log.cleaningType === "general" ? "Генеральная" : "Текущая"}
-										</span>
-									</td>
-									<td>{log.treatedAreaM2} м²</td>
-									<td>
-										<div style={{ fontWeight: 500 }}>{log.disinfectantName}</div>
-										<div style={{ fontSize: "0.725rem", color: "var(--muted)" }}>
-											Концентрация: {log.solutionConcentrationPercent}%
-										</div>
-									</td>
-									<td>{log.exposureTimeMinutes} мин</td>
-									<td>
-										<span style={{ fontWeight: 600, color: "var(--brand-primary)" }}>
-											{log.uvIrradiationMinutes} мин
-										</span>
-									</td>
-									<td>{log.ventilationMinutes} мин</td>
-									<td style={{ fontSize: "0.8rem" }}>{log.operatorName || "Санитарка / Медсестра"}</td>
-									<td>
-										{log.status === "verified_by_inspector" ? (
-											<span className="sanpin-tag sanpin-tag-success">
-												<CheckCircle2 size={12} /> Проверено
-											</span>
-										) : (
-											<button
-												type="button"
-												onClick={() => onVerify(log.id)}
-												style={{ fontSize: "0.75rem", padding: "0.25rem 0.5rem" }}
-												className="sanpin-btn sanpin-btn-secondary"
-											>
-												<UserCheck size={12} /> Заверить
-											</button>
-										)}
-									</td>
-								</tr>
-							))
-						)}
-					</tbody>
-				</table>
+				{loading ? (
+					<div className="py-8 text-center text-sm text-[var(--ink-muted)]">
+						Загрузка журнала генеральных уборок...
+					</div>
+				) : (
+					<DenteVirtualTable
+						rows={logs}
+						columns={columns}
+						getRowKey={(log) => log.id}
+						rowHeightPx={56}
+						containerHeightPx={420}
+						ariaLabel="Журнал генеральных уборок"
+						emptyState={
+							<DenteEmptyState
+								title="Записи генеральных уборок не найдены"
+								description="Зафиксируйте уборку или сформируйте график с помощью кнопок на панели выше."
+							/>
+						}
+					/>
+				)}
 			</div>
 		</div>
 	);

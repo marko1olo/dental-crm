@@ -42,6 +42,9 @@ export interface InventoryTopToolbarProps {
 	handleQuickWriteoffShiftBundle: (bundle: "therapy" | "orthopedics" | "surgery") => void;
 	setIsInboundInvoiceModalOpen: (open: boolean) => void;
 	openAddModal: () => void;
+	selectedCategory?: string | undefined;
+	onSelectCategory?: ((catId: string) => void) | undefined;
+	categoryOptions?: readonly { id: string; label: string }[] | undefined;
 }
 
 /**

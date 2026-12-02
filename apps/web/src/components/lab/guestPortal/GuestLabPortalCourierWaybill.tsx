@@ -1,5 +1,6 @@
 import React from "react";
 import { FileText, Printer, Truck } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 import type { LabOrderData } from "./guestPortalTypes.js";
 import { getLabPortalStatusLabel } from "./guestPortalTypes.js";
 import { formatGostOrderNumber, generateBarcodeSvg, generateQrCodeSvg } from "../labMath.js";
@@ -25,30 +26,29 @@ export function GuestLabPortalCourierWaybill({
 	return (
 		<>
 			<div className="mb-4 flex justify-between items-center flex-wrap gap-2">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="lg"
 					data-testid="toggle-courier-waybill-btn"
 					onClick={onToggleWaybill}
-					className={`min-h-[44px] h-11 px-4 text-xs font-semibold rounded-xl border inline-flex items-center gap-2 cursor-pointer transition-colors shrink-0 ${
-						showWaybill
-							? "border-[var(--primary)] text-[var(--primary)] bg-[var(--paper-soft)]"
-							: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
-					}`}
+					className={showWaybill ? "border-[var(--primary)] text-[var(--primary)] bg-[var(--paper-soft)]" : ""}
+					leftIcon={<FileText className="w-4 h-4" />}
 				>
-					<FileText size={16} />
-					<span>{showWaybill ? "Скрыть накладную курьера" : "Накладная курьеру (QR + Штрихкод)"}</span>
-				</button>
+					{showWaybill ? "Скрыть накладную курьера" : "Накладная курьеру (QR и штрихкод)"}
+				</DenteButton>
 
 				{showWaybill && (
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="lg"
 						data-testid="courier-waybill-print-btn"
 						onClick={() => window.print()}
-						className="min-h-[44px] h-11 px-4 text-xs font-semibold rounded-xl bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] inline-flex items-center gap-2 shadow-sm cursor-pointer transition-colors shrink-0"
+						leftIcon={<Printer className="w-4 h-4" />}
 					>
-						<Printer size={16} />
-						<span>Распечатать накладную</span>
-					</button>
+						Распечатать накладную
+					</DenteButton>
 				)}
 			</div>
 

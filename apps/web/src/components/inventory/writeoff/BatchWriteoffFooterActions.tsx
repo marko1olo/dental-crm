@@ -1,12 +1,12 @@
 /**
  * apps/web/src/components/inventory/writeoff/BatchWriteoffFooterActions.tsx
  *
- * Нижняя панель подтверждения с ровно 1 Primary CTA кнопкой и печатью акта
- * (Мандаты 8e, 8am, 8ze).
+ * Нижняя панель подтверждения с ровно 1 Primary CTA кнопкой и печатью акта.
  */
 
 import React from "react";
-import { Loader2, Printer, Zap } from "lucide-react";
+import { Printer, Zap } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 
 export interface BatchWriteoffFooterActionsProps {
 	readonly isSubmitting: boolean;
@@ -26,52 +26,40 @@ export const BatchWriteoffFooterActions: React.FC<BatchWriteoffFooterActionsProp
 	confirmLabel,
 }) => {
 	return (
-		<div className="p-3 sm:p-4 border-t border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 shrink-0">
+		<div className="p-3 sm:p-4 border-t border-[var(--line)] bg-[var(--paper-soft)] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 shrink-0">
 			<div className="flex items-center gap-2">
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
+					leftIcon={<Printer strokeWidth={1.75} />}
 					onClick={onPrintAct}
-					className="secondary-button w-full sm:w-auto px-3.5 py-2 h-11 sm:h-9 min-h-[44px] sm:min-h-[36px] text-xs font-medium text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] rounded-xl flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
 					title="Печать акта списания материалов"
+					className="w-full sm:w-auto"
 				>
-					<Printer size={15} />
-					<span>Печать: Акт списания материалов</span>
-				</button>
+					Печать: Акт списания материалов
+				</DenteButton>
 			</div>
 
 			<div className="flex items-center gap-2.5 justify-end shrink-0 w-full sm:w-auto">
-				<button
-					type="button"
-					onClick={onCancel}
-					className="secondary-button px-4 py-2 h-11 sm:h-9 min-h-[44px] sm:min-h-[36px] text-xs sm:text-sm text-[var(--ink,#0f172a)] border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] rounded-xl hover:bg-[var(--paper-soft,#f8fafc)] transition-colors shrink-0"
-				>
+				<DenteButton variant="secondary" size="md" onClick={onCancel}>
 					Отмена
-				</button>
-				<button
-					type="button"
+				</DenteButton>
+				<DenteButton
+					variant="primary"
+					size="md"
+					loading={isSubmitting}
+					leftIcon={<Zap strokeWidth={1.75} />}
 					onClick={() => {
 						if (!isSubmitting) {
 							onConfirm();
 						}
 					}}
-					aria-busy={isSubmitting}
-					className="primary-button btn-confirm-shift-batch-deduction btn-confirm-deduction batch-writeoff-submit-button px-5 h-11 sm:h-9 min-h-[44px] sm:min-h-[36px] text-sm font-semibold rounded-xl flex-1 sm:flex-none flex items-center justify-center gap-2 shadow-xs whitespace-nowrap cursor-pointer transition-opacity hover:opacity-95 text-white"
-					style={{ background: "var(--teal, #0d9488)", color: "#ffffff" }}
+					className="btn-confirm-shift-batch-deduction btn-confirm-deduction batch-writeoff-submit-button flex-1 sm:flex-none"
 					data-testid={confirmTestId || "batch-writeoff-submit-button"}
 					data-cy="btn-confirm-deduction"
 				>
-					{isSubmitting ? (
-						<>
-							<Loader2 className="animate-spin shrink-0" size={16} />
-							<span>Списание расходников...</span>
-						</>
-					) : (
-						<>
-							<Zap size={16} className="shrink-0" />
-							<span className="whitespace-nowrap">{confirmLabel || "✓ Списать расходники смены"}</span>
-						</>
-					)}
-				</button>
+					{isSubmitting ? "Списание расходников..." : confirmLabel || "Списать расходники смены"}
+				</DenteButton>
 			</div>
 		</div>
 	);

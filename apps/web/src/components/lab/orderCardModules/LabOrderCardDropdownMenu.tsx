@@ -1,5 +1,6 @@
 import React from "react";
 import { Box, CalendarCheck, CheckCircle2, DollarSign, Layers, Link, MessageSquare, RotateCcw } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 import { DentalLabOrder } from "../../icons/DentalIcons";
 import type { DentalLabOrderData } from "../DentalLabStudioModal";
 import { is3DScanUrl } from "../LabAttachScanModal";
@@ -31,52 +32,52 @@ export function LabOrderCardDropdownMenu({
 	const isPaid = Boolean(order.paidFromCashOperationId);
 
 	return (
-		<div className="absolute right-0 bottom-full mb-1 z-50 w-56 p-1.5 bg-[var(--paper-strong)] border border-[var(--line)] rounded-xl shadow-lg flex flex-col gap-1 text-xs">
+		<div className="flex flex-col gap-0.5 text-xs">
 			{handleOpenReadyInClinicPrompt && (
-				<button type="button" onClick={() => { onCloseMenu(); handleOpenReadyInClinicPrompt(order); }} className="w-full text-left px-2.5 py-1.5 min-h-[36px] rounded-lg hover:bg-[var(--paper-soft)] font-semibold text-[var(--ink)] inline-flex items-center gap-2 cursor-pointer" data-testid={`lab-order-menu-ready-schedule-btn-${order.id}`}>
-					<CalendarCheck className="w-3.5 h-3.5 text-[var(--teal)] shrink-0" /><span>Запись на примерку / SMS</span>
-				</button>
+				<DenteButton type="button" variant="ghost" size="sm" fullWidth onClick={() => { onCloseMenu(); handleOpenReadyInClinicPrompt(order); }} className="justify-start px-2.5 text-xs font-semibold" data-testid={`lab-order-menu-ready-schedule-btn-${order.id}`} leftIcon={<CalendarCheck className="w-3.5 h-3.5 text-[var(--primary)]" />}>
+					Запись на примерку и СМС
+				</DenteButton>
 			)}
 			{handlePayFromCashbox && !isPaid && (
-				<button type="button" onClick={() => { onCloseMenu(); handlePayFromCashbox(order); }} className="w-full text-left px-2.5 py-1.5 min-h-[36px] rounded-lg hover:bg-[var(--paper-soft)] font-semibold text-[var(--ink)] inline-flex items-center gap-2 cursor-pointer" data-testid={`lab-order-card-pay-cashbox-btn-${order.id}`}>
-					<DollarSign className="w-3.5 h-3.5 text-[var(--teal)] shrink-0" /><span>Оплатить из кассы</span>
-				</button>
+				<DenteButton type="button" variant="ghost" size="sm" fullWidth onClick={() => { onCloseMenu(); handlePayFromCashbox(order); }} className="justify-start px-2.5 text-xs font-semibold" data-testid={`lab-order-card-pay-cashbox-btn-${order.id}`} leftIcon={<DollarSign className="w-3.5 h-3.5 text-[var(--primary)]" />}>
+					Оплатить из кассы
+				</DenteButton>
 			)}
 			{handleMarkInstalled && order.status !== "completed" && (
-				<button type="button" onClick={() => { onCloseMenu(); handleMarkInstalled(order); }} className="w-full text-left px-2.5 py-1.5 min-h-[36px] rounded-lg hover:bg-[var(--paper-soft)] font-semibold text-[var(--ink)] inline-flex items-center gap-2 cursor-pointer" data-testid={`lab-order-card-mark-installed-btn-${order.id}`}>
-					<CheckCircle2 className="w-3.5 h-3.5 text-[var(--teal)] shrink-0" /><span>Сдать работу пациенту</span>
-				</button>
+				<DenteButton type="button" variant="ghost" size="sm" fullWidth onClick={() => { onCloseMenu(); handleMarkInstalled(order); }} className="justify-start px-2.5 text-xs font-semibold" data-testid={`lab-order-card-mark-installed-btn-${order.id}`} leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary)]" />}>
+					Сдать работу пациенту
+				</DenteButton>
 			)}
-			<button type="button" onClick={() => { onCloseMenu(); handleOpenTracking(order); }} className="w-full text-left px-2.5 py-1.5 min-h-[36px] rounded-lg hover:bg-[var(--paper-soft)] font-medium text-[var(--ink)] inline-flex items-center gap-2 cursor-pointer">
-				<Layers className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" /><span>Сменить этап/статус</span>
-			</button>
+			<DenteButton type="button" variant="ghost" size="sm" fullWidth onClick={() => { onCloseMenu(); handleOpenTracking(order); }} className="justify-start px-2.5 text-xs font-normal" leftIcon={<Layers className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}>
+				Сменить этап или статус
+			</DenteButton>
 			{is3D && (
-				<button type="button" onClick={() => { onCloseMenu(); (handleView3DScan || handleAttach3DScan)(order); }} className="w-full text-left px-2.5 py-1.5 min-h-[36px] rounded-lg hover:bg-[var(--paper-soft)] font-semibold text-[var(--ink)] inline-flex items-center gap-2 cursor-pointer" data-testid={`lab-order-menu-view-scan-btn-${order.id}`}>
-					<Box className="w-3.5 h-3.5 text-[var(--teal)] shrink-0" /><span>Открыть 3D-скан (STL/PLY)</span>
-				</button>
+				<DenteButton type="button" variant="ghost" size="sm" fullWidth onClick={() => { onCloseMenu(); (handleView3DScan || handleAttach3DScan)(order); }} className="justify-start px-2.5 text-xs font-semibold" data-testid={`lab-order-menu-view-scan-btn-${order.id}`} leftIcon={<Box className="w-3.5 h-3.5 text-[var(--primary)]" />}>
+					Открыть 3D-скан
+				</DenteButton>
 			)}
-			<button type="button" onClick={() => { onCloseMenu(); handleAttach3DScan(order); }} className="w-full text-left px-2.5 py-1.5 min-h-[36px] rounded-lg hover:bg-[var(--paper-soft)] font-medium text-[var(--ink)] inline-flex items-center gap-2 cursor-pointer" data-testid={`lab-order-attach-scan-btn-${order.id}`}>
-				<Box className="w-3.5 h-3.5 text-[var(--teal)] shrink-0" /><span>Прикрепить 3D-скан</span>
-			</button>
-			<button type="button" onClick={() => { onCloseMenu(); handleAttachBitePhoto(order); }} className="w-full text-left px-2.5 py-1.5 min-h-[36px] rounded-lg hover:bg-[var(--paper-soft)] font-medium text-[var(--ink)] inline-flex items-center gap-2 cursor-pointer" data-testid={`lab-order-attach-photo-btn-${order.id}`}>
-				<span>Фото прикуса</span>
-			</button>
-			<button type="button" onClick={() => { onCloseMenu(); handleTechnicianComment(order); }} className="w-full text-left px-2.5 py-1.5 min-h-[36px] rounded-lg hover:bg-[var(--paper-soft)] font-medium text-[var(--ink)] inline-flex items-center gap-2 cursor-pointer" data-testid={`lab-order-tech-comment-btn-${order.id}`}>
-				<MessageSquare className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" /><span>Указание технику</span>
-			</button>
-			<button type="button" onClick={() => { onCloseMenu(); handleRepeatFitting(order); }} className="w-full text-left px-2.5 py-1.5 min-h-[36px] rounded-lg hover:bg-[var(--paper-soft)] font-semibold text-[var(--ink)] inline-flex items-center gap-2 cursor-pointer" data-testid={`lab-order-repeat-fitting-btn-${order.id}`}>
-				<RotateCcw className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" /><span>Повторная примерка</span>
-			</button>
-			<button type="button" onClick={() => { onCloseMenu(); handleReclamation(order); }} className="w-full text-left px-2.5 py-1.5 min-h-[36px] rounded-lg hover:bg-rose-500/10 font-semibold text-rose-600 dark:text-rose-400 inline-flex items-center gap-2 cursor-pointer" data-testid={`lab-order-reclamation-btn-${order.id}`}>
-				<span>Отправить на переделку (0 ₽)</span>
-			</button>
-			<button type="button" onClick={() => { onCloseMenu(); handleOpenEditOrder(order); }} className="w-full text-left px-2.5 py-1.5 min-h-[36px] rounded-lg hover:bg-[var(--paper-soft)] font-medium text-[var(--ink)] inline-flex items-center gap-2 cursor-pointer">
-				<DentalLabOrder className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" /><span>Подробные параметры</span>
-			</button>
+			<DenteButton type="button" variant="ghost" size="sm" fullWidth onClick={() => { onCloseMenu(); handleAttach3DScan(order); }} className="justify-start px-2.5 text-xs font-normal" data-testid={`lab-order-attach-scan-btn-${order.id}`} leftIcon={<Box className="w-3.5 h-3.5 text-[var(--primary)]" />}>
+				Прикрепить 3D-скан
+			</DenteButton>
+			<DenteButton type="button" variant="ghost" size="sm" fullWidth onClick={() => { onCloseMenu(); handleAttachBitePhoto(order); }} className="justify-start px-2.5 text-xs font-normal" data-testid={`lab-order-attach-photo-btn-${order.id}`}>
+				Фото прикуса
+			</DenteButton>
+			<DenteButton type="button" variant="ghost" size="sm" fullWidth onClick={() => { onCloseMenu(); handleTechnicianComment(order); }} className="justify-start px-2.5 text-xs font-normal" data-testid={`lab-order-tech-comment-btn-${order.id}`} leftIcon={<MessageSquare className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}>
+				Указание технику
+			</DenteButton>
+			<DenteButton type="button" variant="ghost" size="sm" fullWidth onClick={() => { onCloseMenu(); handleRepeatFitting(order); }} className="justify-start px-2.5 text-xs font-semibold" data-testid={`lab-order-repeat-fitting-btn-${order.id}`} leftIcon={<RotateCcw className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}>
+				Повторная примерка
+			</DenteButton>
+			<DenteButton type="button" variant="destructive-ghost" size="sm" fullWidth onClick={() => { onCloseMenu(); handleReclamation(order); }} className="justify-start px-2.5 text-xs font-semibold" data-testid={`lab-order-reclamation-btn-${order.id}`}>
+				Отправить на переделку (0 ₽)
+			</DenteButton>
+			<DenteButton type="button" variant="ghost" size="sm" fullWidth onClick={() => { onCloseMenu(); handleOpenEditOrder(order); }} className="justify-start px-2.5 text-xs font-normal" leftIcon={<DentalLabOrder className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}>
+				Подробные параметры
+			</DenteButton>
 			{order.secureToken && (
-				<button type="button" onClick={() => { onCloseMenu(); if (order.secureToken) copyPortalLink(order.secureToken); }} className="w-full text-left px-2.5 py-1.5 min-h-[36px] rounded-lg hover:bg-[var(--paper-soft)] font-medium text-[var(--ink)] inline-flex items-center gap-2 cursor-pointer">
-					<Link className="w-3.5 h-3.5 text-emerald-500" /><span>Копировать ссылку</span>
-				</button>
+				<DenteButton type="button" variant="ghost" size="sm" fullWidth onClick={() => { onCloseMenu(); if (order.secureToken) copyPortalLink(order.secureToken); }} className="justify-start px-2.5 text-xs font-normal" leftIcon={<Link className="w-3.5 h-3.5 text-emerald-500" />}>
+					Копировать ссылку
+				</DenteButton>
 			)}
 		</div>
 	);

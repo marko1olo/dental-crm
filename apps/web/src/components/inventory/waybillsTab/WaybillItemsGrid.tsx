@@ -1,7 +1,13 @@
 import { Trash2 } from "lucide-react";
-import type React from "react";
-import { money } from "../../../AppHelpers.js";
-import { kopecksToRubles } from "../acceptanceWaybillsEngine.js";
+import React, { useMemo } from "react";
+import {
+	DenteButton,
+	DenteEmptyState,
+	DenteMoney,
+	DenteVirtualTable,
+	type DenteVirtualColumn,
+} from "../../ui/index.js";
+import type { AcceptanceWaybillItem } from "../acceptanceWaybillsEngine.js";
 import type { WaybillItemsGridProps } from "./types.js";
 
 export const WaybillItemsGrid: React.FC<WaybillItemsGridProps> = ({
@@ -9,98 +15,133 @@ export const WaybillItemsGrid: React.FC<WaybillItemsGridProps> = ({
 	mode,
 	onRemoveItem,
 }) => {
-	if (mode === "draft") {
-		return (
-			<table className="w-full text-left text-xs border-collapse">
-				<thead className="bg-[var(--paper-soft,#f8fafc)] text-[var(--muted,#64748b)] border-b border-[var(--line,#e2e8f0)]">
-					<tr>
-						<th className="py-1.5 px-2">Товар</th>
-						<th className="py-1.5 px-2">Серия</th>
-						<th className="py-1.5 px-2">Срок годности</th>
-						<th className="py-1.5 px-2">Кол-во</th>
-						<th className="py-1.5 px-2">Цена без НДС</th>
-						<th className="py-1.5 px-2 text-center">Ставка НДС</th>
-						<th className="py-1.5 px-2">Сумма с НДС</th>
-						<th className="py-1.5 px-2 w-8"></th>
-					</tr>
-				</thead>
-				<tbody className="divide-y divide-[var(--line,#e2e8f0)]">
-					{items.map((it) => (
-						<tr key={it.id}>
-							<td className="py-1.5 px-2 font-medium">{it.name}</td>
-							<td className="py-1.5 px-2 font-mono text-[11px]">
-								{it.batchNumber}
-							</td>
-							<td className="py-1.5 px-2">{it.expirationDate}</td>
-							<td className="py-1.5 px-2 font-semibold">
-								{it.quantity} {it.unit}
-							</td>
-							<td className="py-1.5 px-2">
-								{money(kopecksToRubles(it.unitPriceKopecks))}
-							</td>
-							<td className="py-1.5 px-2 text-center text-[11px] font-semibold text-[var(--muted,#64748b)]">
-								{it.vatRate === 0 ? "Без НДС" : `${it.vatRate}%`}
-							</td>
-							<td className="py-1.5 px-2 font-bold text-teal-700 dark:text-teal-300">
-								{money(kopecksToRubles(it.lineTotalKopecks))}
-							</td>
-							<td className="py-1.5 px-2">
-								{onRemoveItem && (
-									<button
-										type="button"
-										onClick={() => onRemoveItem(it.id)}
-										className="text-rose-500 hover:text-rose-700"
-										title="Удалить строку"
-									>
-										<Trash2 size={13} />
-									</button>
-								)}
-							</td>
-						</tr>
-					))}
-				</tbody>
-			</table>
-		);
-	}
+	const isDraft = mode === "draft";
+
+	const columns = useMemo<readonly DenteVirtualColumn<AcceptanceWaybillItem>[]>(() => {
+		const base: DenteVirtualColumn<AcceptanceWaybillItem>[] = [
+			{
+				key: "name",
+				header: isDraft ? "Товар" : "Наименование ТМЦ",
+				render: (it) => <span className="font-medium text-[var(--ink)]">{it.name}</span>,
+			},
+			{
+				key: "batch",
+				header: isDraft ? "Серия" : "Серия / Партия",
+				render: (it) => (
+					<span className="font-mono text-xs text-[var(--ink-muted)]">{it.batchNumber}</span>
+				),
+			},
+			{
+				key: "expiry",
+				header: "Срок годности",
+				render: (it) => (
+					<span className="text-xs text-[var(--ink-muted)] tabular-nums">{it.expirationDate}</span>
+				),
+			},
+			{
+				key: "qty",
+				header: "Кол-во",
+				render: (it) => (
+					<span className="font-semibold tabular-nums">
+						{it.quantity} {it.unit}
+					</span>
+				),
+			},
+			{
+				key: "unitPrice",
+				header: "Цена без НДС",
+				align: "right",
+				render: (it) => <DenteMoney kopecks={it.unitPriceKopecks} size="xs" />,
+			},
+			{
+				key: "vat",
+				header: "Ставка НДС",
+				align: "center",
+				render: (it) => (
+					<span className="text-xs font-semibold text-[var(--ink-muted)]">
+						{it.vatRate === 0 ? "Без НДС" : `${it.vatRate}%`}
+					</span>
+				),
+			},
+			{
+				key: "total",
+				header: "Сумма с НДС",
+				align: "right",
+				render: (it) => (
+					<DenteMoney kopecks={it.lineTotalKopecks} size="sm" emphasize="positive" />
+				),
+			},
+		];
+
+		if (isDraft && onRemoveItem) {
+			base.push({
+				key: "actions",
+				header: "",
+				widthClass: "w-11",
+				align: "center",
+				render: (it) => (
+					<DenteButton
+						variant="destructive-ghost"
+						size="sm"
+						leftIcon={<Trash2 strokeWidth={1.75} />}
+						onClick={(e) => {
+							e.stopPropagation();
+							onRemoveItem(it.id);
+						}}
+						title="Удалить строку"
+						aria-label={`Удалить ${it.name}`}
+					/>
+				),
+			});
+		}
+
+		return base;
+	}, [isDraft, onRemoveItem]);
 
 	return (
-		<table className="w-full text-left text-xs border-collapse">
-			<thead className="bg-[var(--paper-soft,#f8fafc)] text-[var(--muted,#64748b)] border-b border-[var(--line,#e2e8f0)] font-semibold">
-				<tr>
-					<th className="py-2 px-2.5">Наименование ТМЦ</th>
-					<th className="py-2 px-2.5">Серия / Партия</th>
-					<th className="py-2 px-2.5">Срок годности</th>
-					<th className="py-2 px-2.5">Кол-во</th>
-					<th className="py-2 px-2.5">Цена без НДС</th>
-					<th className="py-2 px-2.5 text-center">Ставка НДС</th>
-					<th className="py-2 px-2.5 text-right">Сумма с НДС</th>
-				</tr>
-			</thead>
-			<tbody className="divide-y divide-[var(--line,#e2e8f0)]">
-				{items.map((it) => (
-					<tr key={it.id} className="hover:bg-[var(--paper-soft,#f8fafc)]">
-						<td className="py-2 px-2.5 font-medium">{it.name}</td>
-						<td className="py-2 px-2.5 font-mono text-[11px] text-[var(--muted,#64748b)]">
-							{it.batchNumber}
-						</td>
-						<td className="py-2 px-2.5 text-[var(--muted,#64748b)]">
-							{it.expirationDate}
-						</td>
-						<td className="py-2 px-2.5 font-semibold">
-							{it.quantity} {it.unit}
-						</td>
-						<td className="py-2 px-2.5 text-[var(--muted,#64748b)]">
-							{money(kopecksToRubles(it.unitPriceKopecks))}
-						</td>
-						<td className="py-2 px-2.5 text-center text-[11px] font-semibold text-[var(--muted,#64748b)]">
-							{it.vatRate === 0 ? "Без НДС" : `${it.vatRate}%`}
-						</td>
-						<td className="py-2 px-2.5 text-right font-bold text-teal-700 dark:text-teal-300">
-							{money(kopecksToRubles(it.lineTotalKopecks))}
-						</td>
-					</tr>
-				))}
-			</tbody>
-		</table>
+		<DenteVirtualTable
+			rows={items}
+			columns={columns}
+			getRowKey={(it) => it.id}
+			rowHeightPx={46}
+			containerHeightPx={380}
+			ariaLabel="Позиции приходной накладной"
+			emptyState={
+				<DenteEmptyState
+					title="В накладной пока нет позиций"
+					description="Добавьте материалы из каталога или выберите готовый шаблон."
+				/>
+			}
+			renderMobileCard={(it) => (
+				<div className="flex flex-col gap-2 min-w-0 w-full">
+					<div className="flex items-start justify-between gap-2">
+						<div className="min-w-0 flex-1">
+							<div className="font-semibold text-sm text-[var(--ink)] break-words">
+								{it.name}
+							</div>
+							<div className="text-xs text-[var(--ink-muted)] font-mono mt-0.5">
+								Серия {it.batchNumber} · до {it.expirationDate}
+							</div>
+						</div>
+						{isDraft && onRemoveItem ? (
+							<DenteButton
+								variant="destructive-ghost"
+								size="sm"
+								leftIcon={<Trash2 strokeWidth={1.75} />}
+								onClick={() => onRemoveItem(it.id)}
+								title="Удалить строку"
+								aria-label={`Удалить ${it.name}`}
+							/>
+						) : null}
+					</div>
+					<div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--line)] text-xs">
+						<span className="font-semibold tabular-nums">
+							{it.quantity} {it.unit} · {it.vatRate === 0 ? "Без НДС" : `НДС ${it.vatRate}%`}
+						</span>
+						<DenteMoney kopecks={it.lineTotalKopecks} size="sm" emphasize="positive" />
+					</div>
+				</div>
+			)}
+		/>
 	);
 };

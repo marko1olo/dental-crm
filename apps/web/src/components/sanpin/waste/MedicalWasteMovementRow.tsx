@@ -1,6 +1,7 @@
 import type { MedicalWasteLog } from "@dental/shared";
 import { Printer } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui/index.js";
 import { printWasteStickerForLog } from "./wasteStickerHelper";
 
 export function MedicalWasteMovementRow({ log }: { log: MedicalWasteLog }) {
@@ -75,16 +76,17 @@ export function MedicalWasteMovementRow({ log }: { log: MedicalWasteLog }) {
 			</td>
 			<td style={{ fontSize: "0.8rem" }}>{log.responsibleStaffName || "Медсестра ЦСО"}</td>
 			<td style={{ textAlign: "center" }}>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => printWasteStickerForLog(log)}
-					className="sanpin-btn sanpin-btn-secondary touch-manipulation"
-					style={{ minHeight: "32px", height: "32px", padding: "0 0.75rem", fontSize: "0.8rem", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
+					leftIcon={<Printer strokeWidth={1.75} />}
 					title="Печать термоэтикетки со штрихкодом"
 					data-testid={`print-waste-sticker-${log.id}`}
 				>
-					<Printer size={15} /> 58x40 мм
-				</button>
+					58x40 мм
+				</DenteButton>
 			</td>
 		</tr>
 	);

@@ -8,7 +8,7 @@ export function TreatmentPlanStagesTable({
 	stages: A4DocumentTreatmentPlanData["stages"];
 }): React.JSX.Element {
 	return (
-		<>
+		<div className="print-paper-sheet" style={{ boxShadow: "none", margin: 0, padding: 0 }}>
 			{stages.map((st) => (
 				<div key={st.stageNumber} style={{ marginTop: "4px" }}>
 					<div
@@ -69,6 +69,6 @@ export function TreatmentPlanStagesTable({
 					</table>
 				</div>
 			))}
-		</>
+		</div>
 	);
 }

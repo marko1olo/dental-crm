@@ -1,5 +1,6 @@
 import { FileText, Plus } from "lucide-react";
 import type React from "react";
+import { DenteButton, DenteEmptyState } from "../../ui/index.js";
 
 export interface WaybillDetailsEmptyProps {
 	readonly totalWaybillsCount: number;
@@ -13,32 +14,33 @@ export const WaybillDetailsEmpty: React.FC<WaybillDetailsEmptyProps> = ({
 	const isEmpty = totalWaybillsCount === 0;
 
 	return (
-		<div
-			className="flex-1 flex flex-col items-center justify-center text-[var(--muted)] text-xs gap-2 p-6 text-center"
-			data-testid="waybill-details-empty"
-		>
-			<FileText size={36} className="opacity-40 text-teal-600" />
-			<p className="font-semibold text-sm text-[var(--ink)]">
-				{isEmpty
-					? "Склад пуст — проведите первую приходную накладную"
-					: "Выберите накладную из списка или создайте новую"}
-			</p>
-			<p className="text-[11px] max-w-sm text-[var(--muted)]">
-				{isEmpty
-					? "После оприходования накладной партии расходников поступят на склад, а мягкий овердрафт процедур автоматически погасится."
-					: "Нажмите на накладную слева для просмотра спецификации, печати накладной прихода или выгрузки в CSV."}
-			</p>
-			{isEmpty && (
-				<button
-					type="button"
-					onClick={onStartCreateNew}
-					className="primary-button mt-2 h-8 px-4 text-xs font-semibold gap-1.5"
-					data-testid="btn-details-empty-create-wb"
-				>
-					<Plus size={13} />
-					<span>Оприходовать накладную</span>
-				</button>
-			)}
+		<div className="flex-1 flex items-center justify-center" data-testid="waybill-details-empty">
+			<DenteEmptyState
+				icon={<FileText className="w-10 h-10 text-[var(--primary)] opacity-50" strokeWidth={1.5} />}
+				title={
+					isEmpty
+						? "Склад пуст — проведите первую приходную накладную"
+						: "Выберите накладную из списка или создайте новую"
+				}
+				description={
+					isEmpty
+						? "После оприходования накладной партии расходников поступят на склад, а мягкий овердрафт процедур автоматически погасится."
+						: "Нажмите на накладную слева для просмотра спецификации, печати накладной прихода или выгрузки в CSV."
+				}
+			>
+				{isEmpty ? (
+					<DenteButton
+						type="button"
+						variant="primary"
+						size="sm"
+						leftIcon={<Plus className="w-4 h-4 shrink-0" strokeWidth={1.75} />}
+						onClick={onStartCreateNew}
+						data-testid="btn-details-empty-create-wb"
+					>
+						Оприходовать накладную
+					</DenteButton>
+				) : null}
+			</DenteEmptyState>
 		</div>
 	);
 };

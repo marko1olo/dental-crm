@@ -1,5 +1,6 @@
 import React from "react";
 import { Download, Printer, Save, Search } from "lucide-react";
+import { DenteButton, DenteInput } from "../../ui/index.js";
 
 export interface RetroactiveBatchControlBarProps {
 	readonly searchQuery: string;
@@ -23,86 +24,86 @@ export function RetroactiveBatchControlBar({
 }: RetroactiveBatchControlBarProps) {
 	return (
 		<div className="sanpin-control-bar">
-			<div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
-				<div style={{ position: "relative", minWidth: "220px" }}>
-					<input
-						type="text"
-						value={searchQuery}
-						onChange={(e) => setSearchQuery(e.target.value)}
-						placeholder="Поиск по дате, кабинету..."
-						className="sanpin-input"
-						style={{ width: "100%", paddingLeft: "2.2rem" }}
-					/>
-					<Search size={16} style={{ position: "absolute", left: "0.75rem", top: "50%", transform: "translateY(-50%)", color: "var(--muted)" }} />
-				</div>
+			<div className="flex items-center gap-2.5 flex-wrap">
+				<DenteInput
+					type="text"
+					value={searchQuery}
+					onChange={(e) => setSearchQuery(e.target.value)}
+					placeholder="Поиск по дате, кабинету..."
+					leftIcon={<Search className="w-4 h-4 shrink-0" strokeWidth={1.75} />}
+					containerClassName="min-w-[220px]"
+				/>
 
-				<label style={{ display: "flex", alignItems: "center", gap: "0.4rem", fontSize: "0.85rem", cursor: "pointer", userSelect: "none", fontWeight: 600 }}>
+				<label className="flex items-center gap-1.5 text-sm cursor-pointer select-none font-medium text-[var(--ink)]">
 					<input
 						type="checkbox"
 						checked={filterOnlyWorkdays}
 						onChange={(e) => setFilterOnlyWorkdays(e.target.checked)}
-						style={{ width: "16px", height: "16px", cursor: "pointer" }}
+						className="w-4 h-4 cursor-pointer accent-[var(--primary)]"
 					/>
 					Только рабочие смены
 				</label>
 			</div>
 
-			<div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-				<button
+			<div className="flex items-center gap-2 flex-wrap">
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
+					loading={isLoggingDayCycle}
 					onClick={onRecordDayAutoclaveCycle}
-					aria-busy={isLoggingDayCycle}
-					className="sanpin-btn sanpin-btn-secondary"
-					style={{ minHeight: "44px", padding: "0.6rem 1.15rem", fontSize: "0.875rem", fontWeight: 600, background: "var(--paper, #ffffff)", color: "var(--ink, #1e293b)", border: "1px solid var(--line, #cbd5e1)", borderRadius: "10px", cursor: "pointer" }}
+					leftIcon={<Save strokeWidth={1.75} />}
 					data-testid={isModal ? "modal-record-day-autoclave-cycle-btn" : "record-day-autoclave-cycle-btn"}
 					title="Фиксация дневного цикла: Автоклав B-класс, 134°C, 2.1 бар, 5 мин, индикаторы 5 класса норма, списание крафт-пакетов со склада"
 				>
-					<Save size={16} />
-					<span>{isLoggingDayCycle ? "Фиксация..." : "Зафиксировать дневной цикл"}</span>
-				</button>
+					{isLoggingDayCycle ? "Фиксация..." : "Зафиксировать дневной цикл"}
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="md"
+					loading={isSaving}
 					onClick={onSaveToRegisters}
-					aria-busy={isSaving}
-					className="sanpin-btn sanpin-btn-primary"
-					style={{ minHeight: "44px", padding: "0.6rem 1.25rem", fontSize: "0.875rem", fontWeight: 700, background: "var(--teal, #0d9488)", color: "#ffffff", border: "none", borderRadius: "10px", cursor: "pointer", boxShadow: "0 2px 8px rgba(13, 148, 136, 0.3)" }}
+					leftIcon={<Save strokeWidth={1.75} />}
 					data-testid={isModal ? "modal-save-batch-to-registers-btn" : "save-batch-to-registers-btn"}
 				>
-					<Save size={16} />
-					<span>{isSaving ? "Сохранение..." : "Сохранить в реестры клиники"}</span>
-				</button>
+					{isSaving ? "Сохранение..." : "Сохранить в реестры клиники"}
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={onPrintDossier}
-					className="sanpin-btn sanpin-btn-secondary"
-					style={{ minHeight: "44px", padding: "0.6rem 1.1rem", fontSize: "0.875rem", fontWeight: 600, background: "var(--paper, #ffffff)", color: "var(--ink, #1e293b)", border: "1px solid var(--line, #cbd5e1)", borderRadius: "10px", cursor: "pointer" }}
+					leftIcon={<Printer strokeWidth={1.75} />}
 					data-testid={isModal ? "modal-print-batch-dossier-btn" : "print-batch-dossier-btn"}
 				>
-					<Printer size={16} /> <span>Печать сшивов</span>
-				</button>
+					Печать сшивов
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={onExportCsv}
-					className="sanpin-btn sanpin-btn-secondary"
-					style={{ minHeight: "44px", padding: "0.6rem 0.9rem", fontSize: "0.85rem", background: "var(--paper, #ffffff)", color: "var(--ink, #1e293b)", border: "1px solid var(--line, #cbd5e1)", borderRadius: "10px", cursor: "pointer" }}
+					leftIcon={<Download strokeWidth={1.75} />}
 					title="Экспорт в CSV"
 				>
-					<Download size={15} /> CSV
-				</button>
+					CSV
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={onExportScheduleSyncCsv}
-					className="sanpin-btn sanpin-btn-secondary"
-					style={{ minHeight: "44px", padding: "0.6rem 0.9rem", fontSize: "0.85rem", background: "var(--paper, #ffffff)", color: "var(--ink, #1e293b)", border: "1px solid var(--line, #cbd5e1)", borderRadius: "10px", cursor: "pointer" }}
+					leftIcon={<Download strokeWidth={1.75} />}
 					title="Сводная ведомость стерилизационной нагрузки расписания (CSV)"
 					data-testid="export-schedule-sanpin-sync-csv-btn"
 				>
-					<Download size={15} /> CSV расписания
-				</button>
+					CSV расписания
+				</DenteButton>
 			</div>
 		</div>
 	);

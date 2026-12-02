@@ -1,5 +1,6 @@
 import React from "react";
 import { Check } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 import { SHADE_SWATCH_MAP, STUMP_NATURAL_DIE_SHADES } from "../labShadesData";
 
 interface DentalLabStumpGridProps {
@@ -20,24 +21,26 @@ export function DentalLabStumpGrid({
 			className={
 				isTab
 					? "space-y-2.5"
-					: "pt-2 border-t border-[var(--line,#cbd5e1)] space-y-2"
+					: "pt-2 border-t border-[var(--line)] space-y-2"
 			}
 			data-testid={isTab ? "stump-tab-content" : "stump-shade-container"}
 		>
 			<div className="flex items-center justify-between flex-wrap gap-1">
-				<span className="text-xs font-bold text-[var(--ink,#0f172a)]">
+				<span className="text-xs font-bold text-[var(--ink)]">
 					{isTab
 						? "Эталон цвета культи препарированного зуба (IPS Natural Die ND1–ND9):"
 						: "Цвет культи препарированного зуба (IPS Natural Die ND1–ND9):"}
 				</span>
 				{selectedStumpShade && onSelectStumpShade && (
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => onSelectStumpShade("")}
-						className="text-[11px] text-[var(--muted,#64748b)] hover:text-rose-600 underline cursor-pointer"
+						className="text-[11px] text-[var(--ink-muted)] hover:text-rose-600 underline h-auto px-1"
 					>
 						Сбросить культю
-					</button>
+					</DenteButton>
 				)}
 			</div>
 			<div
@@ -52,17 +55,19 @@ export function DentalLabStumpGrid({
 					const swatch = SHADE_SWATCH_MAP[nd.id];
 
 					return (
-						<button
+						<DenteButton
 							key={nd.id}
 							type="button"
+							variant="secondary"
+							size="lg"
 							onClick={() => onSelectStumpShade?.(isSelected ? "" : nd.id)}
 							data-testid={
 								isTab ? `stump-tab-shade-${nd.id}` : `stump-shade-${nd.id}`
 							}
-							className={`min-h-[48px] p-2 text-left rounded-lg border text-xs transition-all flex items-center justify-between gap-2 cursor-pointer ${
+							className={`min-h-[48px] p-2 text-left justify-between gap-2 ${
 								isSelected
-									? "bg-[var(--primary-soft,rgba(13,148,136,0.15))] border-[var(--primary)] font-bold text-[var(--primary)] ring-2 ring-[var(--primary)]/30 shadow-xs"
-									: "bg-[var(--paper,#ffffff)] border-[var(--line,#cbd5e1)] text-[var(--ink,#0f172a)] hover:bg-[var(--paper-soft,#f8fafc)]"
+									? "bg-[var(--primary-soft)] border-[var(--primary)] font-bold text-[var(--primary)] ring-2 ring-[var(--primary)]/30"
+									: ""
 							}`}
 						>
 							<div className="flex items-center gap-2 min-w-0">
@@ -74,7 +79,7 @@ export function DentalLabStumpGrid({
 								<div className="min-w-0 truncate">
 									<div className="font-bold font-mono text-xs">{nd.id}</div>
 									{isTab && (
-										<div className="text-[10px] text-[var(--muted,#64748b)] truncate">
+										<div className="text-[10px] text-[var(--ink-muted)] truncate">
 											{nd.name.replace(/^ND\d+\s*—\s*/, "")}
 										</div>
 									)}
@@ -83,7 +88,7 @@ export function DentalLabStumpGrid({
 							{isSelected && (
 								<Check size={14} className="text-[var(--primary)] shrink-0" />
 							)}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

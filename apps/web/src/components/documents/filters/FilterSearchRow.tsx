@@ -1,5 +1,6 @@
 import React from "react";
 import { Search, X } from "lucide-react";
+import { DenteButton, DenteSelect } from "../../ui/index.js";
 
 export interface FilterSearchRowProps {
 	readonly searchQuery: string;
@@ -40,41 +41,41 @@ export function FilterSearchRow({
 					aria-label="Поиск по документам"
 				/>
 				{safeQuery.length > 0 && (
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						className="document-search-clear-btn dente-search-clear"
 						onClick={() => onSearchChange("")}
 						aria-label="Очистить поисковый запрос"
-					>
-						<X size={14} aria-hidden="true" />
-					</button>
+						leftIcon={<X className="w-3.5 h-3.5" aria-hidden="true" />}
+					/>
 				)}
 			</div>
 
 			{availableKinds.length > 0 && (
-				<select
+				<DenteSelect
 					value={kindFilter}
-					onChange={(e) => onKindFilterChange(e.target.value)}
+					onChange={onKindFilterChange}
 					className="document-registry-kind-select"
-					aria-label="Фильтр по виду документа"
-				>
-					<option value="all">Все виды документов</option>
-					{availableKinds.map((k) => (
-						<option key={k.kind} value={k.kind}>
-							{k.label}
-						</option>
-					))}
-				</select>
+					ariaLabel="Фильтр по виду документа"
+					options={[
+						{ value: "all", label: "Все виды документов" },
+						...availableKinds.map((k) => ({ value: k.kind, label: k.label })),
+					]}
+				/>
 			)}
 
 			{hasActiveFilters && (
-				<button
+				<DenteButton
 					type="button"
-					className="secondary-button button-sm document-reset-filters-btn"
+					variant="secondary"
+					size="sm"
+					className="document-reset-filters-btn"
 					onClick={onResetFilters}
 				>
 					Сбросить фильтры
-				</button>
+				</DenteButton>
 			)}
 
 			<div className="document-results-count" role="status" aria-live="polite">

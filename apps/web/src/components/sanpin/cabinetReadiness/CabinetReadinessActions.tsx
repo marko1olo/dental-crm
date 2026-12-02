@@ -5,6 +5,7 @@
 
 import { Award, Check } from "lucide-react";
 import React from "react";
+import { DenteButton, DenteCard } from "../../ui/index.js";
 import { CabinetReadinessSignInputs } from "./CabinetReadinessSignInputs";
 import { CabinetReadinessVerdictCard } from "./CabinetReadinessVerdictCard";
 import type { CabinetReadinessActionsProps } from "./types";
@@ -22,30 +23,10 @@ export function CabinetReadinessActions({
 	onQuickFillAllReady,
 }: CabinetReadinessActionsProps) {
 	return (
-		<div className="cabinet-readiness-actions-wrap" style={{ marginTop: "0.75rem" }}>
-			<div
-				style={{
-					background: "var(--paper, #ffffff)",
-					border: "1px solid var(--paper-border, #e2e8f0)",
-					borderRadius: "0.75rem",
-					padding: "1rem 1.15rem",
-					display: "flex",
-					flexDirection: "column",
-					justifyContent: "space-between",
-				}}
-			>
+		<div className="cabinet-readiness-actions-wrap mt-3">
+			<DenteCard padding="md" className="flex flex-col justify-between">
 				<div>
-					<h3
-						style={{
-							fontSize: "0.95rem",
-							fontWeight: 700,
-							display: "flex",
-							alignItems: "center",
-							gap: "0.5rem",
-							marginBottom: "0.75rem",
-							color: "var(--brand-primary, #2563eb)",
-						}}
-					>
+					<h3 className="text-sm font-semibold flex items-center gap-2 mb-3 text-[var(--primary)]">
 						<Award size={18} /> Шаг 3: Статус готовности и фиксация
 					</h3>
 
@@ -57,7 +38,7 @@ export function CabinetReadinessActions({
 						onQuickFillAllReady={onQuickFillAllReady}
 					/>
 
-					<div style={{ display: "flex", flexWrap: "wrap", gap: "0.75rem", alignItems: "flex-end" }}>
+					<div className="flex flex-wrap gap-3 items-end">
 						<CabinetReadinessSignInputs
 							nurseName={nurseName}
 							setNurseName={setNurseName}
@@ -65,35 +46,19 @@ export function CabinetReadinessActions({
 							setNotes={setNotes}
 						/>
 
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
+							size="md"
 							onClick={onSaveChecklist}
-							className="sanpin-btn sanpin-btn-primary"
-							style={{
-								flex: "0 0 auto",
-								minHeight: "44px",
-								padding: "0.55rem 1.35rem",
-								fontSize: "0.9rem",
-								fontWeight: 800,
-								background: "var(--teal, #0d9488)",
-								color: "var(--on-teal, #ffffff)",
-								cursor: "pointer",
-								boxShadow: "0 2px 8px rgba(13, 148, 136, 0.35)",
-								display: "inline-flex",
-								alignItems: "center",
-								justifyContent: "center",
-								gap: "0.45rem",
-								borderRadius: "0.5rem",
-								whiteSpace: "nowrap",
-							}}
+							leftIcon={<Check className="w-4 h-4" />}
 							data-testid="submit-cabinet-readiness-btn"
 						>
-							<Check size={18} style={{ flexShrink: 0 }} />
-							<span>{isFullyReady ? "Кабинет готов к приёму — зафиксировать" : "Сохранить статус проверки"}</span>
-						</button>
+							{isFullyReady ? "Кабинет готов к приёму — зафиксировать" : "Сохранить статус проверки"}
+						</DenteButton>
 					</div>
 				</div>
-			</div>
+			</DenteCard>
 		</div>
 	);
 }

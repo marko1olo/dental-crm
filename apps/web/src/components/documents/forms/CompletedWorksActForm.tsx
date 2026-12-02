@@ -2,6 +2,7 @@ import React from "react";
 import { Edit3 } from "lucide-react";
 import type { GeneratedDocument } from "@dental/shared";
 import { kopecksToWordsRu, parseKopecks } from "@dental/shared";
+import { DenteButton } from "../../ui/index.js";
 import { useDocumentStore } from "../../../store/documentStore";
 import type { DocumentFormSwitchDashboardHints } from "../tabs/formSwitch/documentFormSwitchTypes";
 import { useShallow } from "zustand/react/shallow";
@@ -281,14 +282,16 @@ export const CompletedWorksActForm: React.FC<CompletedWorksActFormProps> = React
 									"Претензий не имею",
 									"Услуги оказаны в полном объеме",
 								].map((chip) => (
-									<button
+									<DenteButton
 										key={chip}
 										type="button"
+										variant="secondary"
+										size="sm"
 										className="quick-chip quick-chip--sm"
 										onClick={() => setCompletedActPatientClaims(chip)}
 									>
 										{chip}
-									</button>
+									</DenteButton>
 								))}
 							</div>
 						</label>

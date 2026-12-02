@@ -5,8 +5,8 @@ import type {
 	MedicalWasteOperationType,
 	MedicalWastePackageType,
 } from "@dental/shared";
-import { X } from "lucide-react";
 import React, { useState } from "react";
+import { DenteButton, ResponsiveModalSurface } from "../../ui/index.js";
 import { MedicalWasteClassFields } from "./MedicalWasteClassFields";
 import { MedicalWastePackagingFields } from "./MedicalWastePackagingFields";
 import { submitMedicalWasteEntry } from "./wasteSubmitHelper";
@@ -69,23 +69,31 @@ export function MedicalWasteAddEntryModal({ isOpen, onClose, onSuccess }: Medica
 	};
 
 	return (
-		<div className="sanpin-modal-overlay">
-			<div className="sanpin-modal">
-				<div className="sanpin-modal-header">
-					<h3>Регистрация медицинских отходов</h3>
-					<button type="button" onClick={onClose} aria-label="Закрыть" style={{ background: "none", border: "none", cursor: "pointer", color: "var(--muted)" }}><X size={18} /></button>
+		<ResponsiveModalSurface
+			open
+			onClose={onClose}
+			title="Регистрация медицинских отходов"
+			size="md"
+			footer={
+				<div className="flex items-center justify-end gap-3 w-full">
+					<DenteButton type="button" variant="secondary" onClick={onClose}>
+						Отмена
+					</DenteButton>
+					<DenteButton
+						type="submit"
+						form="medical-waste-add-entry-form"
+						variant="primary"
+						loading={submitting}
+					>
+						Зафиксировать в журнале
+					</DenteButton>
 				</div>
-				<form onSubmit={handleSubmit}>
-					<div className="sanpin-modal-body">
-						<MedicalWasteClassFields formOpType={opType} setFormOpType={setOpType} formWasteClass={wasteClass} onWasteClassChange={handleWasteClassChange} formDescription={desc} setFormDescription={setDesc} />
-						<MedicalWastePackagingFields formOpType={opType} formPackageType={pkgType} setFormPackageType={setPkgType} formPackageCount={pkgCount} setFormPackageCount={setPkgCount} formWeightKg={weightKg} setFormWeightKg={setWeightKg} formDisinfection={disinfection} setFormDisinfection={setDisinfection} formDisposalCompany={disposalCompany} setFormDisposalCompany={setDisposalCompany} formActNo={actNo} setFormActNo={setActNo} />
-					</div>
-					<div className="sanpin-modal-footer">
-						<button type="button" onClick={onClose} className="sanpin-btn sanpin-btn-secondary">Отмена</button>
-						<button type="submit" aria-busy={submitting} className="sanpin-btn sanpin-btn-primary">Зафиксировать в журнале</button>
-					</div>
-				</form>
-			</div>
-		</div>
+			}
+		>
+			<form id="medical-waste-add-entry-form" onSubmit={handleSubmit} className="space-y-4">
+				<MedicalWasteClassFields formOpType={opType} setFormOpType={setOpType} formWasteClass={wasteClass} onWasteClassChange={handleWasteClassChange} formDescription={desc} setFormDescription={setDesc} />
+				<MedicalWastePackagingFields formOpType={opType} formPackageType={pkgType} setFormPackageType={setPkgType} formPackageCount={pkgCount} setFormPackageCount={setPkgCount} formWeightKg={weightKg} setFormWeightKg={setWeightKg} formDisinfection={disinfection} setFormDisinfection={setDisinfection} formDisposalCompany={disposalCompany} setFormDisposalCompany={setDisposalCompany} formActNo={actNo} setFormActNo={setActNo} />
+			</form>
+		</ResponsiveModalSurface>
 	);
 }

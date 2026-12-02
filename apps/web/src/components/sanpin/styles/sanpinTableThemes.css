@@ -58,25 +58,25 @@
 /* Dark mode for desktop table card in journalModules */
 [data-theme="dark"] .sanpin-desktop-table,
 .dark .sanpin-desktop-table {
-	background: var(--paper, #0f172a) !important;
-	border-color: var(--line) !important;
+	background: var(--paper, #0f172a);
+	border-color: var(--line);
 }
 
 [data-theme="dark"] .sanpin-desktop-table th,
 .dark .sanpin-desktop-table th {
-	background: var(--paper-soft, #1e293b) !important;
-	border-color: var(--line) !important;
-	color: var(--muted, #94a3b8) !important;
+	background: var(--paper-soft, #1e293b);
+	border-color: var(--line);
+	color: var(--muted, #94a3b8);
 }
 
 [data-theme="dark"] .sanpin-desktop-table td,
 .dark .sanpin-desktop-table td {
-	border-color: var(--line-subtle, #1e293b) !important;
-	color: var(--ink, #f8fafc) !important;
+	border-color: var(--line-subtle, #1e293b);
+	color: var(--ink, #f8fafc);
 }
 
 [data-theme="dark"] .sanpin-journal-toolbar,
 .dark .sanpin-journal-toolbar {
-	background: var(--paper-soft, #1e293b) !important;
-	border-color: var(--line) !important;
+	background: var(--paper-soft, #1e293b);
+	border-color: var(--line);
 }

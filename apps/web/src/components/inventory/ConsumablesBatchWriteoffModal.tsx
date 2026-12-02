@@ -14,6 +14,7 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { PackageCheck, X } from "lucide-react";
+import { DenteButton } from "../ui/index.js";
 import { ClinicalWriteoffQuickStrip } from "./writeoff/ClinicalWriteoffQuickStrip.js";
 import {
 	type ShiftConsumableItem,
@@ -186,14 +187,14 @@ export const ConsumablesBatchWriteoffModal: React.FC<ConsumablesBatchWriteoffMod
 							</p>
 						</div>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
+						leftIcon={<X className="w-4 h-4 shrink-0" strokeWidth={1.75} />}
 						onClick={onClose}
-						className="secondary-button p-2 min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] rounded-lg"
 						aria-label="Закрыть"
-					>
-						<X size={18} />
-					</button>
+					/>
 				</div>
 
 				{/* Тело модалки */}

@@ -1,5 +1,6 @@
 import React from "react";
 import { Plus } from "lucide-react";
+import { DenteButton, DenteSelect } from "../../ui/index.js";
 import { AUTOCLAVE_REGIME_PRESETS } from "../retroactiveSanpinEngine";
 
 type AutoclaveRegimeId = "steam_134_5min" | "steam_134_20min" | "steam_121_20min" | "dry_heat_180_60min";
@@ -36,75 +37,57 @@ export function RetroactiveParametersSelectors({
 }: RetroactiveParametersSelectorsProps) {
 	return (
 		<>
-			<div className="sanpin-form-group">
-				<label className="sanpin-form-label" style={{ fontWeight: 700 }}>
-					Дежурная медсестра ЦСО (ФИО):
-				</label>
-				<select
-					value={nurseFullName}
-					onChange={(e) => setNurseFullName(e.target.value)}
-					className="sanpin-select"
-					style={{ minHeight: "44px" }}
-				>
-					<option value="Медсестра ЦСО">Медсестра ЦСО</option>
-					<option value="Главная медсестра">Главная медсестра</option>
-					<option value="Оператор стерилизационной">Оператор стерилизационной</option>
-					<option value="Ассистент стоматолога">Ассистент стоматолога</option>
-				</select>
-			</div>
+			<DenteSelect
+				label="Дежурная медсестра ЦСО (ФИО)"
+				value={nurseFullName}
+				onChange={setNurseFullName}
+				options={[
+					{ value: "Медсестра ЦСО", label: "Медсестра ЦСО" },
+					{ value: "Главная медсестра", label: "Главная медсестра" },
+					{ value: "Оператор стерилизационной", label: "Оператор стерилизационной" },
+					{ value: "Ассистент стоматолога", label: "Ассистент стоматолога" },
+				]}
+			/>
 
 			<div className="sanpin-form-group">
-				<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-					<label className="sanpin-form-label" style={{ fontWeight: 700 }}>
+				<div className="flex justify-between items-center mb-1">
+					<label className="sanpin-form-label font-semibold m-0">
 						Аппарат стерилизатора клиники:
 					</label>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onOpenEquipmentModal}
-						style={{
-							background: "none", border: "none", color: "var(--brand-primary, #2563eb)",
-							fontSize: "0.75rem", cursor: "pointer", padding: 0, textDecoration: "underline",
-							display: "inline-flex", alignItems: "center", gap: "0.2rem",
-						}}
+						leftIcon={<Plus className="w-3.5 h-3.5" />}
+						className="text-[var(--primary)]"
 					>
-						<Plus size={12} /> Добавить аппарат
-					</button>
+						Добавить аппарат
+					</DenteButton>
 				</div>
-				<select
+				<DenteSelect
 					value={sterilizerModel}
-					onChange={(e) => setSterilizerModel(e.target.value)}
-					className="sanpin-select"
-					style={{ minHeight: "44px" }}
-				>
-					{availableSterilizers.map((s) => (
-						<option key={s.id} value={s.modelName}>
-							{s.label}
-						</option>
-					))}
-				</select>
+					onChange={setSterilizerModel}
+					options={availableSterilizers.map((s) => ({
+						value: s.modelName,
+						label: s.label,
+					}))}
+				/>
 			</div>
 
-			<div className="sanpin-form-group">
-				<label className="sanpin-form-label" style={{ fontWeight: 700 }}>
-					Режим автоклавирования:
-				</label>
-				<select
-					value={autoclaveRegimeId}
-					onChange={(e) => {
-						if (isAutoclaveRegimeId(e.target.value)) {
-							setAutoclaveRegimeId(e.target.value);
-						}
-					}}
-					className="sanpin-select"
-					style={{ minHeight: "44px" }}
-				>
-					{AUTOCLAVE_REGIME_PRESETS.map((r) => (
-						<option key={r.id} value={r.id}>
-							{r.nameRu}
-						</option>
-					))}
-				</select>
-			</div>
+			<DenteSelect
+				label="Режим автоклавирования"
+				value={autoclaveRegimeId}
+				onChange={(val) => {
+					if (isAutoclaveRegimeId(val)) {
+						setAutoclaveRegimeId(val);
+					}
+				}}
+				options={AUTOCLAVE_REGIME_PRESETS.map((r) => ({
+					value: r.id,
+					label: r.nameRu,
+				}))}
+			/>
 		</>
 	);
 }

@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import { Sparkles } from "lucide-react";
+import { DenteButton } from "../../../ui/index.js";
 import { useDocumentStore } from "../../../../store/documentStore";
 import {
 	DENTAL_STATUTORY_MNN_CATALOG,
@@ -49,29 +50,19 @@ export const PrescriptionQuickDrugsBar: React.FC = React.memo(function Prescript
 	};
 
 	return (
-		<div style={{ display: "flex", flexWrap: "wrap", gap: "6px", margin: "8px 0" }}>
+		<div className="flex flex-wrap gap-1.5 my-2">
 			{quickDrugs.map((drug) => (
-				<button
+				<DenteButton
 					key={drug.id}
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => applyQuickDrug(drug)}
-					style={{
-						display: "inline-flex",
-						alignItems: "center",
-						gap: "4px",
-						fontSize: "0.75rem",
-						padding: "4px 8px",
-						borderRadius: "var(--radius-sm, 4px)",
-						border: "1px solid var(--border-subtle, #cbd5e1)",
-						background: "var(--surface-subtle, #f8fafc)",
-						color: "var(--text-main, #0f172a)",
-						cursor: "pointer",
-					}}
 					title={`Выбрать шаблон: ${drug.mnnRu} (${drug.categoryLabelRu})`}
+					leftIcon={<Sparkles className="w-3 h-3" aria-hidden="true" />}
 				>
-					<Sparkles size={11} aria-hidden="true" />
 					{drug.mnnRu}
-				</button>
+				</DenteButton>
 			))}
 		</div>
 	);

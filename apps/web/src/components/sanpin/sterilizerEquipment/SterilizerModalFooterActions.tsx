@@ -1,5 +1,6 @@
 import { FileText, Plus, Save } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui/index.js";
 
 export interface SterilizerModalFooterActionsProps {
 	isEditing: boolean;
@@ -17,82 +18,57 @@ export function SterilizerModalFooterActions({
 	onExportSanpinJournal,
 }: SterilizerModalFooterActionsProps) {
 	return (
-		<div
-			style={{
-				marginTop: "auto",
-				paddingTop: "0.75rem",
-				borderTop: "1px solid var(--line, #e2e8f0)",
-				display: "flex",
-				alignItems: "center",
-				justifyContent: "space-between",
-				gap: "0.5rem",
-				flexWrap: "wrap",
-			}}
-		>
-			{/* Auxiliary SanPiN Actions */}
-			<div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
+		<div className="mt-auto pt-3 border-t border-[var(--line)] flex items-center justify-between gap-2 flex-wrap">
+			<div className="flex items-center gap-1.5 flex-wrap">
 				{onQuickCycle && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
+						loading={submitting}
 						onClick={onQuickCycle}
-						aria-busy={submitting}
-						className="sanpin-btn sanpin-btn-secondary touch-manipulation"
-						style={{ minHeight: "36px", padding: "0.35rem 0.75rem", fontSize: "0.78rem", fontWeight: 600 }}
+						leftIcon={<Plus className="text-[var(--primary)]" strokeWidth={1.75} />}
 						title="Внести запись в журнал автоклавирования"
 					>
-						<Plus size={14} color="#0d9488" />
-						<span>Внести запись в журнал автоклавирования</span>
-					</button>
+						Внести запись в журнал автоклавирования
+					</DenteButton>
 				)}
 
 				{onExportSanpinJournal && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
+						loading={submitting}
 						onClick={onExportSanpinJournal}
-						aria-busy={submitting}
-						className="sanpin-btn sanpin-btn-secondary touch-manipulation"
-						style={{ minHeight: "36px", padding: "0.35rem 0.75rem", fontSize: "0.78rem" }}
+						leftIcon={<FileText strokeWidth={1.75} />}
 						title="Сформировать печатный журнал автоклавирования"
 					>
-						<FileText size={14} />
-						<span>Журнал стерилизации</span>
-					</button>
+						Журнал стерилизации
+					</DenteButton>
 				)}
 			</div>
 
-			{/* Main Actions */}
-			<div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-				<button
+			<div className="flex items-center gap-2">
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
+					loading={submitting}
 					onClick={onClose}
-					aria-busy={submitting}
-					className="sanpin-btn sanpin-btn-secondary touch-manipulation"
-					style={{ minHeight: "38px", padding: "0.4rem 1rem", fontSize: "0.85rem" }}
 				>
 					Закрыть
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="submit"
-					aria-busy={submitting}
-					className="sanpin-btn sanpin-btn-primary touch-manipulation"
-					style={{
-						minHeight: "38px",
-						padding: "0.4rem 1.25rem",
-						fontSize: "0.85rem",
-						fontWeight: 700,
-						background: "var(--teal-600, #0d9488)",
-						color: "#ffffff",
-						border: "none",
-						display: "inline-flex",
-						alignItems: "center",
-						gap: "0.35rem",
-						cursor: "pointer",
-					}}
+					variant="primary"
+					size="md"
+					loading={submitting}
+					leftIcon={<Save strokeWidth={1.75} />}
 				>
-					<Save size={15} />
-					<span>{isEditing ? "Сохранить изменения" : "Поставить аппарат на учет"}</span>
-				</button>
+					{isEditing ? "Сохранить изменения" : "Поставить аппарат на учет"}
+				</DenteButton>
 			</div>
 		</div>
 	);

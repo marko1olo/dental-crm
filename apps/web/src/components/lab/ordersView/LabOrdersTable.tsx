@@ -1,10 +1,13 @@
 import React, { useState, useMemo, useCallback } from "react";
-import { Truck, Printer, X, CheckSquare, Loader2 } from "lucide-react";
-import { escapeHtml } from "@dental/shared";
+import { Truck, Printer, X, CheckSquare, Loader2, CheckCircle2, FlaskConical } from "lucide-react";
+import { escapeHtml, rublesToKopecks } from "@dental/shared";
+import { DenteButton, DenteCard, DenteEmptyState, DenteMoney, DenteVirtualTable, type DenteVirtualColumn } from "../../ui/index.js";
+import { formatLabConstructionTitle, formatLabMaterial } from "../../../pages/LabOrdersPage";
+import { SHADE_SWATCH_MAP, type DentalLabOrderData } from "../labMath";
+import { formatLabOrderDisplayNumber } from "./constants";
+import { renderLabDueBadge } from "./labDueBadges";
+import { LabOrdersTableRowButtons } from "./LabOrdersTableRowButtons";
 import type { LabOrdersTableProps } from "./types";
-import { LabOrdersTableHeader } from "./LabOrdersTableHeader";
-import { LabOrdersTableRow } from "./LabOrdersTableRow";
-import type { DentalLabOrderData } from "../labMath";
 
 export function generateBatchRegistryPrintHtml(orders: readonly DentalLabOrderData[]): string {
 	const rows = orders.map((o, idx) => {
@@ -123,36 +126,283 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 		}
 	}, [orders, selectedIds]);
 
-	return (
-		<div className="relative w-full">
-			<div
-				className="w-full max-w-full overflow-x-auto rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-2xs"
-				data-testid="lab-orders-table-container"
-			>
-				<table
-					className="w-full min-w-[970px] text-left border-collapse table-fixed"
-					data-testid="lab-orders-dense-table"
-				>
-					<LabOrdersTableHeader
-						isAllSelected={isAllSelected}
-						isSomeSelected={isSomeSelected}
-						onToggleSelectAll={handleToggleSelectAll}
-					/>
-					<tbody className="divide-y divide-[var(--line)]">
-						{orders.map((order) => (
-							<LabOrdersTableRow
-								key={order.id}
-								order={order}
-								isSelected={order.id ? selectedIds.has(order.id) : false}
-								onToggleSelect={handleToggleSelect}
-								{...rowProps}
+	const checkboxRef = React.useRef<HTMLInputElement>(null);
+	React.useEffect(() => {
+		if (checkboxRef.current) {
+			checkboxRef.current.indeterminate = isSomeSelected && !isAllSelected;
+		}
+	}, [isSomeSelected, isAllSelected]);
+
+	const columns = useMemo<DenteVirtualColumn<DentalLabOrderData>[]>(
+		() => [
+			{
+				key: "select",
+				header: "",
+				widthClass: "w-[36px]",
+				align: "center",
+				render: (order) =>
+					order.id ? (
+						<div onClick={(e) => e.stopPropagation()}>
+							<input
+								type="checkbox"
+								checked={selectedIds.has(order.id)}
+								onChange={() => handleToggleSelect(order.id ?? "")}
+								aria-label={`Выбрать наряд ${formatLabOrderDisplayNumber(order)}`}
+								className="rounded border-[var(--line)] accent-[var(--primary)] cursor-pointer w-3.5 h-3.5"
 							/>
-						))}
-					</tbody>
-				</table>
+						</div>
+					) : null,
+			},
+			{
+				key: "orderNumber",
+				header: "№ Наряда",
+				widthClass: "w-[84px]",
+				render: (order) => (
+					<span className="font-mono font-bold text-[11px] text-[var(--primary)]">
+						{formatLabOrderDisplayNumber(order)}
+					</span>
+				),
+			},
+			{
+				key: "patient",
+				header: "Пациент",
+				widthClass: "w-[140px]",
+				render: (order) => (
+					<div className="flex items-center gap-1 flex-nowrap min-w-0">
+						<span className="font-bold text-xs text-[var(--ink)] truncate max-w-[112px]" title={order.patientName}>
+							{order.patientName || "Пациент"}
+						</span>
+						{order.stageNumber ? (
+							<span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 shrink-0">
+								Этап {order.stageNumber}
+							</span>
+						) : null}
+					</div>
+				),
+			},
+			{
+				key: "tooth",
+				header: "Зуб",
+				widthClass: "w-[88px]",
+				align: "center",
+				render: (order) => (
+					<span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] font-mono">
+						{order.toothFdi ? `№ ${order.toothFdi}` : "Челюсть"}
+					</span>
+				),
+			},
+			{
+				key: "construction",
+				header: "Конструкция и материал",
+				render: (order) => {
+					const title = formatLabConstructionTitle(order.constructionType, order.material ?? undefined);
+					const displayMaterial = formatLabMaterial(order.material);
+					const showMaterial = Boolean(displayMaterial) && displayMaterial.trim().toLowerCase() !== title.trim().toLowerCase();
+					return (
+						<div className="flex flex-col min-w-0 max-w-full">
+							<span className="font-semibold text-xs text-[var(--ink)] leading-snug truncate" title={`${order.constructionType || ""} ${displayMaterial}`}>
+								{title}
+							</span>
+							{showMaterial && (
+								<span className="text-[10px] text-[var(--ink-muted)] leading-tight truncate" title={displayMaterial}>
+									{displayMaterial}
+								</span>
+							)}
+						</div>
+					);
+				},
+			},
+			{
+				key: "vita",
+				header: "VITA",
+				widthClass: "w-[56px]",
+				render: (order) => {
+					const swatchBg = SHADE_SWATCH_MAP[order.colorVita?.toUpperCase() ?? ""]?.bg || "#f4eedb";
+					return order.colorVita ? (
+						<span className="inline-flex items-center gap-1 font-bold text-[11px]">
+							<span className="w-2.5 h-2.5 rounded-full border border-black/20 shrink-0" style={{ backgroundColor: swatchBg }} />
+							<span>{order.colorVita}</span>
+						</span>
+					) : (
+						<span className="text-[var(--ink-muted)] text-[11px]">—</span>
+					);
+				},
+			},
+			{
+				key: "status",
+				header: "Статус ЗТЛ",
+				widthClass: "w-[128px]",
+				render: (order) => rowProps.getStatusBadge(order.status),
+			},
+			{
+				key: "dueDate",
+				header: "Срок",
+				widthClass: "w-[134px]",
+				render: (order) => renderLabDueBadge(order),
+			},
+			{
+				key: "price",
+				header: "Стоимость",
+				widthClass: "w-[96px]",
+				align: "right",
+				render: (order) => {
+					const isWarranty =
+						Boolean(order.isWarrantyRework || order.isWarranty || order.isWarrantyRemake) ||
+						order.status === "refitting" ||
+						order.priceRub === 0;
+					if (isWarranty) {
+						return (
+							<span className="text-emerald-600 dark:text-emerald-400 font-bold text-xs" title="Гарантийная рекламация: 0 ₽ для пациента">
+								0 ₽ (Гарантия)
+							</span>
+						);
+					}
+					if (order.priceRub == null) return <span className="text-[var(--ink-muted)]">—</span>;
+					return (
+						<div className="inline-flex items-center gap-1.5 justify-end">
+							<DenteMoney kopecks={rublesToKopecks(order.priceRub)} size="xs" />
+							{Boolean(order.paidFromCashOperationId) && (
+								<span className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700">
+									<CheckCircle2 className="w-2.5 h-2.5" />Оплачен
+								</span>
+							)}
+						</div>
+					);
+				},
+			},
+			{
+				key: "actions",
+				header: "Действия",
+				widthClass: "w-[268px]",
+				render: (order) => (
+					<div onClick={(e) => e.stopPropagation()}>
+						<LabOrdersTableRowButtons
+							order={order}
+							openMenuOrderId={rowProps.openMenuOrderId}
+							setOpenMenuOrderId={rowProps.setOpenMenuOrderId}
+							onOpenReadyInClinicPrompt={rowProps.onOpenReadyInClinicPrompt}
+							onOpenPrintOrder={rowProps.onOpenPrintOrder}
+							onOpenTracking={rowProps.onOpenTracking}
+							onView3DScan={rowProps.onView3DScan}
+							onPayFromCashbox={rowProps.onPayFromCashbox}
+							onMarkInstalled={rowProps.onMarkInstalled}
+							onAttach3DScan={rowProps.onAttach3DScan}
+							onAttachBitePhoto={rowProps.onAttachBitePhoto}
+							onTechnicianComment={rowProps.onTechnicianComment}
+							onRepeatFitting={rowProps.onRepeatFitting}
+							onReclamation={rowProps.onReclamation}
+							onOpenEditOrder={rowProps.onOpenEditOrder}
+							copyPortalLink={rowProps.copyPortalLink}
+						/>
+					</div>
+				),
+			},
+		],
+		[selectedIds, handleToggleSelect, rowProps],
+	);
+
+	return (
+		<div className="relative w-full space-y-2" data-testid="lab-orders-table-container">
+			{validOrderIds.length > 0 && (
+				<div className="flex items-center justify-between px-3 py-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-xs">
+					<label className="inline-flex items-center gap-2 cursor-pointer font-medium text-[var(--ink)]">
+						<input
+							ref={checkboxRef}
+							type="checkbox"
+							checked={isAllSelected}
+							onChange={handleToggleSelectAll}
+							aria-label="Выбрать все наряды"
+							className="rounded border-[var(--line)] accent-[var(--primary)] cursor-pointer w-3.5 h-3.5"
+						/>
+						<span>Выбрать все наряды ({validOrderIds.length})</span>
+					</label>
+					{selectedIds.size > 0 && (
+						<span className="text-[var(--primary)] font-semibold">Выбрано: {selectedIds.size}</span>
+					)}
+				</div>
+			)}
+
+			<div data-testid="lab-orders-dense-table">
+				<DenteVirtualTable
+					rows={orders}
+					columns={columns}
+					getRowKey={(order, idx) => order.id || `lab-ord-${idx}`}
+					rowHeightPx={46}
+					containerHeightPx={560}
+					ariaLabel="Реестр заказ-нарядов в зуботехническую лабораторию"
+					onRowClick={(order) => {
+						if (order.id) rowProps.onSelectTimelineOrder(order.id);
+					}}
+					emptyState={
+						<DenteEmptyState
+							icon={<FlaskConical className="w-10 h-10" />}
+							title="Нарядов в лабораторию не найдено"
+							description="Измените фильтры или создайте новый заказ-наряд"
+						/>
+					}
+					renderMobileCard={(order) => {
+						const num = formatLabOrderDisplayNumber(order);
+						const title = formatLabConstructionTitle(order.constructionType, order.material ?? undefined);
+						return (
+							<DenteCard
+								padding="sm"
+								interactive
+								className={order.id && selectedIds.has(order.id) ? "border-[var(--primary)] bg-[var(--primary)]/5" : ""}
+								onClick={() => {
+									if (order.id) rowProps.onSelectTimelineOrder(order.id);
+								}}
+							>
+								<div className="space-y-2">
+									<div className="flex items-center justify-between gap-2">
+										<div className="flex items-center gap-2 min-w-0">
+											{order.id && (
+												<div onClick={(e) => e.stopPropagation()}>
+													<input
+														type="checkbox"
+														checked={selectedIds.has(order.id)}
+														onChange={() => handleToggleSelect(order.id ?? "")}
+														aria-label={`Выбрать наряд ${num}`}
+														className="rounded border-[var(--line)] accent-[var(--primary)] cursor-pointer w-4 h-4"
+													/>
+												</div>
+											)}
+											<span className="font-mono font-bold text-xs text-[var(--primary)]">{num}</span>
+											<span className="font-semibold text-sm text-[var(--ink)] truncate">{order.patientName || "Пациент"}</span>
+										</div>
+										{rowProps.getStatusBadge(order.status)}
+									</div>
+									<div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
+										<span className="truncate">{title} · {order.toothFdi ? `№ ${order.toothFdi}` : "Челюсть"}</span>
+										{order.priceRub != null && <DenteMoney kopecks={rublesToKopecks(order.priceRub)} size="sm" />}
+									</div>
+									<div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--line)]" onClick={(e) => e.stopPropagation()}>
+										{renderLabDueBadge(order)}
+										<LabOrdersTableRowButtons
+											order={order}
+											openMenuOrderId={rowProps.openMenuOrderId}
+											setOpenMenuOrderId={rowProps.setOpenMenuOrderId}
+											onOpenReadyInClinicPrompt={rowProps.onOpenReadyInClinicPrompt}
+											onOpenPrintOrder={rowProps.onOpenPrintOrder}
+											onOpenTracking={rowProps.onOpenTracking}
+											onView3DScan={rowProps.onView3DScan}
+											onPayFromCashbox={rowProps.onPayFromCashbox}
+											onMarkInstalled={rowProps.onMarkInstalled}
+											onAttach3DScan={rowProps.onAttach3DScan}
+											onAttachBitePhoto={rowProps.onAttachBitePhoto}
+											onTechnicianComment={rowProps.onTechnicianComment}
+											onRepeatFitting={rowProps.onRepeatFitting}
+											onReclamation={rowProps.onReclamation}
+											onOpenEditOrder={rowProps.onOpenEditOrder}
+											copyPortalLink={rowProps.copyPortalLink}
+										/>
+									</div>
+								</div>
+							</DenteCard>
+						);
+					}}
+				/>
 			</div>
 
-			{/* Floating Batch Action Bar for Macro-workflow (1-Click Courier Handover) */}
 			{selectedIds.size > 0 ? (
 				<div
 					className="sticky bottom-3 z-30 mt-3 mx-auto max-w-2xl px-4 py-2.5 rounded-2xl bg-[var(--paper-strong)] text-[var(--ink)] shadow-xl border border-[var(--line-strong)] flex items-center justify-between gap-3 animate-in fade-in slide-in-from-bottom-2 duration-200"
@@ -165,40 +415,45 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 
 					<div className="flex items-center gap-2">
 						{onBatchStatusChange ? (
-							<button
+							<DenteButton
 								type="button"
+								variant="primary"
+								size="md"
 								onClick={handleBatchCourierHandover}
 								data-testid="batch-courier-handover-btn"
-								className="min-h-[36px] h-9 px-3.5 py-1.5 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-medium text-xs flex items-center gap-2 cursor-pointer shadow-xs active:scale-95 transition-all"
+								leftIcon={
+									isSubmittingBatch ? (
+										<Loader2 className="w-4 h-4 animate-spin" />
+									) : (
+										<Truck className="w-4 h-4" />
+									)
+								}
 							>
-								{isSubmittingBatch ? (
-									<Loader2 className="w-4 h-4 animate-spin shrink-0" />
-								) : (
-									<Truck className="w-4 h-4 shrink-0" />
-								)}
-								<span>Сдать курьеру ({selectedIds.size})</span>
-							</button>
+								Сдать курьеру ({selectedIds.size})
+							</DenteButton>
 						) : null}
 
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="md"
 							onClick={handlePrintRegistry}
 							data-testid="batch-print-registry-btn"
-							className="min-h-[36px] h-9 px-3 py-1.5 rounded-lg bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] font-medium text-xs flex items-center gap-1.5 cursor-pointer border border-[var(--line)] active:scale-95 transition-all"
+							leftIcon={<Printer className="w-4 h-4" />}
 						>
-							<Printer className="w-4 h-4 shrink-0" />
-							<span>Печать реестра</span>
-						</button>
+							Печать реестра
+						</DenteButton>
 
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="md"
 							onClick={() => setSelectedIds(new Set())}
 							title="Снять выбор"
 							aria-label="Снять выбор"
-							className="h-9 w-9 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] flex items-center justify-center cursor-pointer transition-colors"
-						>
-							<X className="w-4 h-4 shrink-0" />
-						</button>
+							className="w-9 px-0"
+							leftIcon={<X className="w-4 h-4" />}
+						/>
 					</div>
 				</div>
 			) : null}

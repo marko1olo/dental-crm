@@ -33,7 +33,7 @@
 }
 
 .sanpin-mobile-only {
-	display: none !important;
+	display: none;
 }
 
 .sanpin-title-block {
@@ -56,7 +56,7 @@
 }
 
 .sanpin-kpi-summary-chip {
-	white-space: nowrap !important;
+	white-space: nowrap;
 	height: 36px;
 	min-height: 36px;
 	padding: 0 0.75rem;

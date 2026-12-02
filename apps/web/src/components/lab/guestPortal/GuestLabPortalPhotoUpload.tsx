@@ -36,7 +36,7 @@ export function GuestLabPortalPhotoUpload({
 			data-testid="guest-portal-photo-upload-panel"
 		>
 			<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-				<Camera size={18} style={{ color: "var(--teal)" }} />
+				<Camera size={18} style={{ color: "var(--primary)" }} />
 				<div>
 					<div style={{ fontSize: "13px", fontWeight: 700, color: "var(--ink)" }}>
 						Фотография готового изделия
@@ -58,9 +58,9 @@ export function GuestLabPortalPhotoUpload({
 					fontWeight: 700,
 					fontSize: "12px",
 					cursor: isUploading ? "wait" : "pointer",
-					background: "var(--teal-soft)",
-					color: "var(--teal)",
-					borderColor: "var(--teal)",
+					background: "var(--primary-soft)",
+					color: "var(--primary)",
+					borderColor: "var(--primary)",
 					borderRadius: "8px",
 				}}
 				data-testid="guest-portal-upload-photo-label"

@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui/index.js";
 
 export interface CabinetLampDurationSelectorProps {
 	readonly selectedDurationMinutes: number;
@@ -11,30 +12,25 @@ export function CabinetLampDurationSelector({
 }: CabinetLampDurationSelectorProps) {
 	return (
 		<div>
-			<label style={{ fontSize: "0.78rem", fontWeight: 600, color: "var(--muted, #64748b)", display: "block", marginBottom: "0.35rem" }}>
+			<label className="text-xs font-semibold text-[var(--ink-muted)] block mb-1.5">
 				Режим экспозиции:
 			</label>
-			<div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }}>
+			<div className="flex gap-1.5 flex-wrap">
 				{[15, 30, 60].map((mins) => (
-					<button
+					<DenteButton
 						key={mins}
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={() => setSelectedDurationMinutes(mins)}
-						className="secondary-button"
-						style={{
-							minHeight: "40px",
-							padding: "0.35rem 0.75rem",
-							borderRadius: "0.5rem",
-							fontSize: "0.82rem",
-							fontWeight: selectedDurationMinutes === mins ? 800 : 600,
-							border: selectedDurationMinutes === mins ? "2px solid var(--teal, #0d9488)" : "1px solid var(--paper-border, #cbd5e1)",
-							background: selectedDurationMinutes === mins ? "rgba(13, 148, 136, 0.1)" : "var(--paper-subtle, #f8fafc)",
-							color: selectedDurationMinutes === mins ? "var(--teal, #0d9488)" : "inherit",
-							cursor: "pointer",
-						}}
+						className={
+							selectedDurationMinutes === mins
+								? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-semibold"
+								: ""
+						}
 					>
 						{mins} минут
-					</button>
+					</DenteButton>
 				))}
 			</div>
 		</div>

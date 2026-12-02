@@ -6,6 +6,7 @@
 
 import React from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 
 export interface SanPinJournalBatchButtonsProps {
 	readonly isAutofilling: boolean;
@@ -24,31 +25,28 @@ export function SanPinJournalBatchButtons({
 	return (
 		<div className="flex items-center gap-2 flex-wrap shrink-0">
 			{onQuickBatchNorm && (
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={() => {
 						if (isAutofilling) return;
 						onQuickBatchNorm(27, "134", `Автоклав №1 — ${defaultCycle} (134°C)`);
 						if (onQuickPsoNorm) onQuickPsoNorm();
 					}}
-					aria-busy={isAutofilling}
-					className="secondary-button shrink-0 h-9 min-h-[36px] rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] px-3 text-[13px] font-medium inline-flex items-center gap-1.5 cursor-pointer touch-manipulation transition-all whitespace-nowrap"
+					loading={isAutofilling}
+					leftIcon={
+						isAutofilling
+							? <Loader2 className="w-4 h-4 animate-spin text-[var(--primary)]" />
+							: <CheckCircle2 className="w-4 h-4 text-[var(--primary)]" />
+					}
+					className="shrink-0"
 					title="Пакетное автоклавирование смены: 134°C, 2.1 бар, 5 мин, азопирам норма, автоматическое списание расходников со склада"
 					aria-label="Зафиксировать цикл автоклавирования смены (134°C)"
 					data-testid="quick-shift-batch-btn"
 				>
-					{isAutofilling ? (
-						<>
-							<Loader2 size={15} className="animate-spin text-[var(--teal,#0d9488)]" />
-							<span>Фиксация смены...</span>
-						</>
-					) : (
-						<>
-							<CheckCircle2 size={15} color="var(--teal,#0d9488)" />
-							<span>Зафиксировать автоклавирование смены</span>
-						</>
-					)}
-				</button>
+					{isAutofilling ? "Фиксация смены..." : "Зафиксировать автоклавирование смены"}
+				</DenteButton>
 			)}
 		</div>
 	);

@@ -5,6 +5,7 @@
 
 import React from "react";
 import { FileSignature, Loader2, MoreHorizontal, Shield } from "lucide-react";
+import { DenteButton, DentePopover } from "../../../ui/index.js";
 import type { DocumentRowProps } from "./documentRegistryTypes";
 import { DocumentRowExportActions } from "./DocumentRowExportActions";
 
@@ -24,52 +25,82 @@ export const DocumentRowActionMenu: React.FC<DocumentRowProps & { actionContext:
 		const closeMenu = () => setOpenDocActionMenuId(null);
 
 		return (
-			<div className="relative inline-block">
-				<button
-					className="tactile-doc-btn tactile-doc-btn--icon doc-link document-row-actions-btn min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] sm:h-8 sm:w-8 inline-flex items-center justify-center px-1.5"
-					type="button"
-					onClick={() => setOpenDocActionMenuId(isOpen ? null : document.id)}
-					aria-label={`Дополнительные действия с документом: ${actionContext}`}
-					title="Дополнительные действия"
-					aria-expanded={isOpen}
-				>
-					<MoreHorizontal size={15} aria-hidden="true" />
-				</button>
-
-				{isOpen && (
-					<div className="document-row-actions-dropdown absolute right-0 top-[calc(100%+4px)] z-50 min-w-[220px] shadow-lg bg-[var(--paper)] border border-[var(--line)] rounded-xl p-1 flex flex-col gap-0.5">
-						<button
-							className="doc-dropdown-item w-full flex items-center gap-2 px-2.5 py-1.5 text-xs text-[var(--ink)] hover:bg-[var(--paper-soft)] rounded-lg transition-colors cursor-pointer text-left border-0 bg-transparent min-h-[44px] sm:min-h-[36px]"
+			<DentePopover
+				open={isOpen}
+				onOpenChange={(next) => setOpenDocActionMenuId(next ? document.id : null)}
+				side="bottom"
+				align="end"
+				widthPx={236}
+				ariaLabel={`Дополнительные действия с документом: ${actionContext}`}
+				trigger={
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						className="tactile-doc-btn tactile-doc-btn--icon doc-link document-row-actions-btn min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] sm:h-8 sm:w-8 px-1.5"
+						type="button"
+						aria-label={`Дополнительные действия с документом: ${actionContext}`}
+						title="Дополнительные действия"
+						leftIcon={<MoreHorizontal className="w-4 h-4" aria-hidden="true" />}
+					/>
+				}
+			>
+				{(close) => (
+					<div className="document-row-actions-dropdown flex flex-col gap-0.5">
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							fullWidth
+							className="doc-dropdown-item justify-start px-2.5 text-xs font-normal min-h-[44px] sm:min-h-[36px]"
 							type="button"
 							onClick={() => {
 								if (isAuditLoading) return;
+								close();
 								closeMenu();
 								void loadDocumentAuditFacts(document.id);
 							}}
 							aria-busy={isAuditLoading || undefined}
 							aria-label={`Журнал проверки: ${actionContext}`}
 							data-testid={`btn-audit-doc-${document.id}`}
+							leftIcon={
+								isAuditLoading ? (
+									<Loader2 className="w-3.5 h-3.5 text-[var(--primary)] animate-spin" aria-hidden="true" />
+								) : (
+									<Shield className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
+								)
+							}
 						>
-							{isAuditLoading ? <Loader2 size={14} className="text-[var(--primary,#0d9488)] shrink-0 animate-spin" aria-hidden="true" /> : <Shield size={14} className="text-[var(--primary,#0d9488)] shrink-0" aria-hidden="true" />}
-							<span>{isAuditLoading ? "Загрузка журнала..." : "Журнал проверки документа"}</span>
-						</button>
+							{isAuditLoading ? "Загрузка журнала..." : "Журнал проверки документа"}
+						</DenteButton>
 
 						{document.status === "issued" && !document.cryptoSignaturePkcs7 && !document.doctorSignedAt && (
-							<button
-								className="doc-dropdown-item w-full flex items-center gap-2 px-2.5 py-1.5 text-xs text-[var(--primary,#0d9488)] font-semibold hover:bg-[var(--paper-soft)] rounded-lg transition-colors cursor-pointer text-left border-0 bg-transparent min-h-[44px] sm:min-h-[36px]"
+							<DenteButton
+								variant="ghost"
+								size="sm"
+								fullWidth
+								className="doc-dropdown-item justify-start px-2.5 text-xs text-[var(--primary)] font-semibold min-h-[44px] sm:min-h-[36px]"
 								type="button"
-								onClick={() => { closeMenu(); void loadDocumentAuditFacts(document.id); }}
+								onClick={() => {
+									close();
+									closeMenu();
+									void loadDocumentAuditFacts(document.id);
+								}}
 								aria-label={`Подписать ЭЦП: ${actionContext}`}
+								leftIcon={<FileSignature className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />}
 							>
-								<FileSignature size={14} className="text-[var(--primary,#0d9488)] shrink-0" aria-hidden="true" />
-								<span>Подписать ЭЦП</span>
-							</button>
+								Подписать ЭЦП
+							</DenteButton>
 						)}
 
-						<DocumentRowExportActions {...props} onClose={closeMenu} />
+						<DocumentRowExportActions
+							{...props}
+							onClose={() => {
+								close();
+								closeMenu();
+							}}
+						/>
 					</div>
 				)}
-			</div>
+			</DentePopover>
 		);
 	},
 );

@@ -1,5 +1,6 @@
 import React from "react";
 import { CheckCircle2, ShieldCheck } from "lucide-react";
+import { DenteButton } from "../../../ui/index.js";
 
 export interface DocumentIssueChecklistSectionProps {
 	identityChecked: boolean;
@@ -40,13 +41,14 @@ export const DocumentIssueChecklistSection: React.FC<DocumentIssueChecklistSecti
 						<ShieldCheck className="w-4 h-4 text-[var(--teal)]" />
 						<span className="text-xs font-bold text-[var(--ink)]">Аттестация выдачи (по умолчанию подтверждено)</span>
 					</div>
-					<button
+					<DenteButton
 						type="button"
-						className="px-2 py-0.5 text-[11px] font-semibold rounded-md border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--teal)] cursor-pointer"
+						variant="secondary"
+						size="sm"
 						onClick={toggleAll}
 					>
 						{allChecked ? "Снять отметки" : "Выбрать все пункты"}
-					</button>
+					</DenteButton>
 				</div>
 				<div className="document-issue-checkboxes flex flex-col gap-1.5">
 					<label className="flex items-center gap-2 text-xs text-[var(--ink)] cursor-pointer">

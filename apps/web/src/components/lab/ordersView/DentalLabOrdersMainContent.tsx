@@ -1,5 +1,6 @@
 import React from "react";
 import { X } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 import { DentalLabStageTrackingTimeline } from "../DentalLabStageTrackingTimeline";
 import { LabOrdersFilterBar } from "./LabOrdersFilterBar";
 import { LabOrdersSegmentedNav } from "./LabOrdersSegmentedNav";
@@ -48,14 +49,16 @@ export function DentalLabOrdersMainContent({
 							await handleStatusChange(id, nextStage);
 						}}
 					/>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => setSelectedTimelineOrderId(null)}
-						className="absolute top-2 right-2 p-1.5 text-[var(--ink-muted)] hover:text-[var(--ink)] rounded-lg hover:bg-[var(--paper-soft)] cursor-pointer transition-colors"
+						className="absolute top-2 right-2 px-1.5"
 						title="Закрыть таймлайн"
-					>
-						<X className="w-4 h-4" />
-					</button>
+						aria-label="Закрыть таймлайн"
+						leftIcon={<X className="w-4 h-4" />}
+					/>
 				</div>
 			)}
 

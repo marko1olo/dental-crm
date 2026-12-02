@@ -1,5 +1,6 @@
 import React from "react";
 import { CheckCircle2, Clock, RefreshCcw, Truck } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 
 export interface GuestLabPortalStatusActionsProps {
 	readonly currentStatus: string;
@@ -12,83 +13,67 @@ export function GuestLabPortalStatusActions({
 	isUpdating,
 	onUpdateStatus,
 }: GuestLabPortalStatusActionsProps): React.JSX.Element {
-	const btnStyle: React.CSSProperties = {
-		flex: "1 1 140px",
-		minHeight: "44px",
-		padding: "10px 14px",
-		fontWeight: 600,
-		display: "flex",
-		alignItems: "center",
-		justifyContent: "center",
-		gap: "6px",
-		borderRadius: "8px",
-	};
-
 	return (
 		<div className="guest-portal-actions">
-			<h3
-				style={{
-					fontSize: "14px",
-					fontWeight: "600",
-					color: "var(--text-secondary)",
-					marginBottom: "8px",
-					textAlign: "left",
-				}}
-			>
+			<h3 className="text-sm font-semibold text-[var(--ink-muted)] mb-2 text-left">
 				Управление статусом заказа
 			</h3>
 
-			<div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginBottom: "16px" }}>
-				<button
+			<div className="flex gap-2.5 flex-wrap mb-4">
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					data-testid="btn-status-in-progress"
 					onClick={() => { if (!isUpdating) onUpdateStatus("in_progress"); }}
 					aria-busy={isUpdating}
 					aria-pressed={currentStatus === "in_progress"}
-					className={`secondary-button ${currentStatus === "in_progress" ? "active" : ""}`}
-					style={btnStyle}
+					className={`flex-1 min-w-[140px] min-h-[44px] ${currentStatus === "in_progress" ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]" : ""}`}
+					leftIcon={<Clock className="w-4 h-4" />}
 				>
-					<Clock size={16} />
-					<span>Взять в работу</span>
-				</button>
+					Взять в работу
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					data-testid="btn-status-ready"
 					onClick={() => { if (!isUpdating) onUpdateStatus("shipped", "Работа готова"); }}
 					aria-busy={isUpdating}
-					className="secondary-button"
-					style={btnStyle}
+					className="flex-1 min-w-[140px] min-h-[44px]"
+					leftIcon={<CheckCircle2 className="w-4 h-4" />}
 				>
-					<CheckCircle2 size={16} />
-					<span>Работа готова</span>
-				</button>
+					Работа готова
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					data-testid="btn-status-shipped"
 					onClick={() => { if (!isUpdating) onUpdateStatus("shipped", "Отправлено курьером в клинику"); }}
 					aria-busy={isUpdating}
 					aria-pressed={currentStatus === "shipped"}
-					className={`secondary-button ${currentStatus === "shipped" ? "active" : ""}`}
-					style={btnStyle}
+					className={`flex-1 min-w-[140px] min-h-[44px] ${currentStatus === "shipped" ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]" : ""}`}
+					leftIcon={<Truck className="w-4 h-4" />}
 				>
-					<Truck size={16} />
-					<span>Отправлено курьером</span>
-				</button>
+					Отправлено курьером
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					data-testid="btn-status-refitting"
 					onClick={() => { if (!isUpdating) onUpdateStatus("refitting", "На переделке"); }}
 					aria-busy={isUpdating}
 					aria-pressed={currentStatus === "refitting"}
-					className={`secondary-button ${currentStatus === "refitting" ? "active" : ""}`}
-					style={btnStyle}
+					className={`flex-1 min-w-[140px] min-h-[44px] ${currentStatus === "refitting" ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)]" : ""}`}
+					leftIcon={<RefreshCcw className="w-4 h-4" />}
 				>
-					<RefreshCcw size={16} />
-					<span>На переделке</span>
-				</button>
+					На переделке
+				</DenteButton>
 			</div>
 		</div>
 	);

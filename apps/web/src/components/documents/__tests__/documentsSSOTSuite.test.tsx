@@ -208,7 +208,7 @@ describe("🏛️ Documents Studio Modal & UI Architecture (Mandates 8am, 8e, Ap
 		assert.ok(html.includes("Распечатать пакет приёма"), "Primary CTA должна называться 'Распечатать пакет приёма'");
 
 		// Мандат 8e: Кнопки не должны быть disabled
-		assert.ok(!html.includes("disabled"), "Кнопки сохранения/печати не должны быть disabled");
+		assert.equal(/<button\b[^>]*\sdisabled(?:\s*=|\s|>)/i.test(html), false, "Кнопки сохранения/печати не должны быть disabled");
 
 		// Apple HIG: Drag handle для сенсорных экранов
 		assert.ok(html.includes("dente-mobile-drag-handle"), "Должен присутствовать drag handle для мобильного Bottom Sheet");

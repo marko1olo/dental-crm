@@ -1,6 +1,7 @@
 import React from "react";
 import type { GeneratedDocument } from "@dental/shared";
 import { X } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 import { MobileDocumentItemIcon } from "./MobileDocumentItemIcon";
 
 interface MobileDocumentPreviewHeaderProps {
@@ -38,21 +39,22 @@ export function MobileDocumentPreviewHeader({
 						>
 							{docLabel}
 						</h3>
-						<p className="text-[12px] text-[var(--muted)] truncate">
+						<p className="text-[12px] text-[var(--ink-muted)] truncate">
 							{document.issuedAt ? `Выдан: ${formatDate(document.issuedAt)}` : "Черновик документа"}
 						</p>
 					</div>
 				</div>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="lg"
 					onClick={onClose}
-					className="min-h-[44px] min-w-[44px] w-11 h-11 rounded-full flex items-center justify-center bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] active:scale-95 transition-transform"
+					className="min-h-[44px] min-w-[44px] w-11 h-11 rounded-full bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
 					aria-label="Закрыть окно просмотра"
 					data-testid="mobile-doc-preview-close"
-				>
-					<X size={18} aria-hidden="true" />
-				</button>
+					leftIcon={<X className="w-4 h-4" aria-hidden="true" />}
+				/>
 			</div>
 		</>
 	);

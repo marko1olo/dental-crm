@@ -8,6 +8,7 @@ import {
 	applyOrthopedicProtocolToVisit,
 } from "../../orthopedics/orthopedicProtocols.js";
 import { ChairsideBillingItemRow } from "../../visit/ChairsideBillingItemRow.js";
+import { onClinicEvent } from "../../../lib/clinicEventBus.js";
 
 describe("labToChairProtocolsFitting — Protocols & Chairside Fitting", () => {
 	it("1. Авто-привязка заказа к протоколу приёма ортопеда (услуга A16.07.004)", () => {
@@ -15,16 +16,13 @@ describe("labToChairProtocolsFitting — Protocols & Chairside Fitting", () => {
 			(p) => p.id === "ortho_permanent_cementation",
 		)!;
 		const dispatched: Array<{ type: string; detail: any }> = [];
-		const prevWindow = globalThis.window;
+		const prevWindow = (globalThis as { window?: unknown }).window;
+		(globalThis as { window: unknown }).window = {};
+		const unsubscribe = onClinicEvent("billing:add-services-to-invoice", (detail) => {
+			dispatched.push({ type: "billing:add-services-to-invoice", detail });
+		});
 
 		try {
-			(globalThis as any).window = {
-				dispatchEvent: (ev: { type: string; detail: any }) => {
-					dispatched.push({ type: ev.type, detail: ev.detail });
-					return true;
-				},
-			};
-
 			const res = applyOrthopedicProtocolToVisit({
 				protocol: cementProto,
 				options: {
@@ -43,7 +41,7 @@ describe("labToChairProtocolsFitting — Protocols & Chairside Fitting", () => {
 			assert.ok(res.formatted.treatment.includes("Наряд ЗТЛ: ЗТЛ-402"));
 			assert.ok(res.formatted.treatment.includes("Техник: Смирнов А.В."));
 
-			const invEvent = dispatched.find((d) => d.type === "dente-add-services-to-invoice");
+			const invEvent = dispatched.find((d) => d.type === "billing:add-services-to-invoice");
 			assert.ok(invEvent);
 			const crownService = invEvent.detail.services.find(
 				(s: any) => s.code === "A16.07.004",
@@ -52,7 +50,8 @@ describe("labToChairProtocolsFitting — Protocols & Chairside Fitting", () => {
 			assert.equal(crownService.toothNumber, 46);
 			assert.equal(crownService.labOrderNumber, "ЗТЛ-402");
 		} finally {
-			(globalThis as any).window = prevWindow;
+			unsubscribe();
+			(globalThis as { window?: unknown }).window = prevWindow;
 		}
 	});
 

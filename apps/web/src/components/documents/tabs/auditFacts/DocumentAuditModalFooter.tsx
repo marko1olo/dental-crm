@@ -1,5 +1,6 @@
 import React from "react";
 import { Download, FileText, Printer } from "lucide-react";
+import { DenteButton } from "../../../ui/index.js";
 
 export interface DocumentAuditModalFooterProps {
 	documentId?: string;
@@ -9,8 +10,6 @@ export interface DocumentAuditModalFooterProps {
 	onDownloadHtml: (id: string) => Promise<void> | void;
 	onDownloadPdf: (id: string) => Promise<void> | void;
 }
-
-const btnBaseClass = "inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3.5 text-sm font-medium rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer shrink-0";
 
 export const DocumentAuditModalFooter: React.FC<DocumentAuditModalFooterProps> = React.memo(
 	function DocumentAuditModalFooter({
@@ -22,32 +21,43 @@ export const DocumentAuditModalFooter: React.FC<DocumentAuditModalFooterProps> =
 		onDownloadPdf,
 	}) {
 		return (
-			<div className="flex items-center justify-between p-3 px-4 border-t border-[var(--line)] bg-[var(--paper-soft)]">
-				<button type="button" onClick={onClose} className={btnBaseClass}>
+			<div className="flex items-center justify-between p-3 px-4 border-t border-[var(--line)] bg-[var(--paper-soft)] flex-wrap gap-2">
+				<DenteButton type="button" variant="secondary" size="md" onClick={onClose}>
 					Закрыть
-				</button>
-				<div className="flex items-center gap-2">
+				</DenteButton>
+				<div className="flex items-center gap-2 flex-wrap">
 					{documentId && (
-						<button type="button" onClick={() => void onOpenHtml(documentId)} className={btnBaseClass}>
-							<FileText className="w-4 h-4 shrink-0" />
-							<span>Открыть бланк</span>
-						</button>
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="md"
+							onClick={() => void onOpenHtml(documentId)}
+							leftIcon={<FileText className="w-4 h-4" />}
+						>
+							Открыть бланк
+						</DenteButton>
 					)}
 					{hasHtmlDownloadUrl && documentId && (
-						<button type="button" onClick={() => void onDownloadHtml(documentId)} className={btnBaseClass}>
-							<Download className="w-4 h-4 shrink-0" />
-							<span>Скачать копию</span>
-						</button>
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="md"
+							onClick={() => void onDownloadHtml(documentId)}
+							leftIcon={<Download className="w-4 h-4" />}
+						>
+							Скачать копию
+						</DenteButton>
 					)}
 					{documentId && (
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
+							size="md"
 							onClick={() => void onDownloadPdf(documentId)}
-							className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-4 text-sm font-medium rounded-lg bg-[var(--primary)] text-white shadow-xs hover:bg-[var(--primary-hover)] transition-colors cursor-pointer shrink-0 border-none"
+							leftIcon={<Printer className="w-4 h-4" />}
 						>
-							<Printer className="w-4 h-4 shrink-0" />
-							<span>Печать / PDF</span>
-						</button>
+							Печать и PDF
+						</DenteButton>
 					)}
 				</div>
 			</div>

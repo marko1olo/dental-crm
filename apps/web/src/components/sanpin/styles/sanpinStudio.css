@@ -14,7 +14,7 @@
 	position: fixed;
 	inset: 0;
 	z-index: 1000;
-	background-color: rgba(15, 23, 42, 0.65);
+	background-color: rgba(9, 13, 12, 0.65);
 	backdrop-filter: blur(8px);
 	-webkit-backdrop-filter: blur(8px);
 	display: flex;
@@ -43,7 +43,7 @@
 	flex-direction: column;
 	box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
 	overflow: hidden;
-	animation: sanpinModalFadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+	animation: sanpinModalFadeIn 0.15s ease-out;
 }
 
 @media (max-width: 768px) {
@@ -60,8 +60,8 @@
 }
 
 @keyframes sanpinModalFadeIn {
-	from { opacity: 0; transform: scale(0.98) translateY(8px); }
-	to { opacity: 1; transform: scale(1) translateY(0); }
+	from { opacity: 0; transform: translateY(8px); }
+	to { opacity: 1; transform: translateY(0); }
 }
 
 .sanpin-drag-handle {
@@ -121,7 +121,7 @@
 	align-items: center;
 	justify-content: center;
 	gap: 8px;
-	background-color: #0d9488;
+	background-color: var(--primary, #0f766e);
 	color: #ffffff;
 	font-size: 13px;
 	font-weight: 600;
@@ -212,8 +212,8 @@
 }
 .dark .sanpin-chip-btn.active {
 	background-color: rgba(13, 148, 136, 0.25);
-	border-color: #14b8a6;
-	color: #2dd4bf;
+	border-color: var(--primary, #0d9488);
+	color: var(--primary, #0d9488);
 }
 
 .sanpin-table-wrapper {

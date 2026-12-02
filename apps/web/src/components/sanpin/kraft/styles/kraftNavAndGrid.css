@@ -57,8 +57,8 @@
 [data-theme="dark"] .kraft-tab-btn.active,
 .dark .kraft-tab-btn.active {
 	background: var(--paper-strong, #0f172a);
-	color: #2dd4bf;
-	border-bottom-color: #2dd4bf;
+	color: var(--primary, #0d9488);
+	border-bottom-color: var(--primary, #0d9488);
 }
 
 .kraft-studio-body {

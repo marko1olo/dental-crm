@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../ui/index.js";
 
 /**
  * Ряд кнопок-подсказок под текстовым полем документа.
@@ -18,14 +19,16 @@ export function QuickChipsRow({ chips, onPick }: QuickChipsRowProps) {
 	return (
 		<div className="quick-chips-row flex-wrap">
 			{chips.map((chip) => (
-				<button
+				<DenteButton
 					key={chip}
 					type="button"
-					className="quick-chip quick-chip--sm focus:ring-2 focus:ring-[var(--focus-ring,rgba(20,184,166,0.5))] focus:outline-none transition-all hover:scale-[1.02]"
+					variant="secondary"
+					size="sm"
+					className="quick-chip quick-chip--sm"
 					onClick={() => onPick(chip)}
 				>
 					+ {chip}
-				</button>
+				</DenteButton>
 			))}
 		</div>
 	);

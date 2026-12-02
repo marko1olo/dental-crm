@@ -4,9 +4,10 @@
  * Мандат 8e (автономия), Мандат 8n (пакетная норма смены), Мандат 8b (<= 120 строк).
  */
 
-import { CheckCircle2, Loader2 } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import React from "react";
 import { createPortal } from "react-dom";
+import { DenteButton } from "../../ui/index.js";
 
 export interface PsoMobileFloatingBarProps {
 	readonly isSubmitting: boolean;
@@ -22,29 +23,23 @@ export function PsoMobileFloatingBar({
 			className="sanpin-mobile-floating-bar"
 			data-testid="pso-mobile-floating-bottom-bar"
 		>
-			<button
+			<DenteButton
 				type="button"
+				variant="primary"
+				size="lg"
+				fullWidth
 				onClick={() => {
 					if (isSubmitting) return;
 					onQuickMarkNorm();
 				}}
-				aria-busy={isSubmitting}
-				className="sanpin-mobile-floating-cta touch-manipulation cursor-pointer"
+				loading={isSubmitting}
+				leftIcon={<CheckCircle2 className="w-4 h-4" />}
+				className="sanpin-mobile-floating-cta"
 				data-testid="pso-mobile-floating-norm-btn"
 				title="Зафиксировать результаты предстерилизационной очистки смены (пробы отрицательные)"
 			>
-				{isSubmitting ? (
-					<>
-						<Loader2 size={18} className="animate-spin shrink-0 text-white" />
-						<span>Фиксация очистки...</span>
-					</>
-				) : (
-					<>
-						<CheckCircle2 size={18} className="shrink-0 text-white" />
-						<span>Контроль предстерилизационной очистки — норма</span>
-					</>
-				)}
-			</button>
+				{isSubmitting ? "Фиксация очистки..." : "Контроль предстерилизационной очистки — норма"}
+			</DenteButton>
 		</div>
 	);
 

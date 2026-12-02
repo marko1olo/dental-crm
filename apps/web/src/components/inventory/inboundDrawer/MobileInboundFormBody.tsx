@@ -1,5 +1,6 @@
 import { CheckCircle2 } from "lucide-react";
 import React from "react";
+import { DenteButton, DenteInput, DenteSelect } from "../../ui/index.js";
 import type { InventoryItem } from "../inventoryDataMappers.js";
 import { MobileInboundQuantitySection } from "./MobileInboundQuantitySection.js";
 
@@ -28,26 +29,22 @@ export const MobileInboundFormBody: React.FC<MobileInboundFormBodyProps> = ({
 	return (
 		<form onSubmit={onSubmitInbound} className="mobile-inventory-drawer-body">
 			{!drawerTargetItem && (
-				<div className="mobile-inventory-field-group">
-					<label className="mobile-inventory-field-label">Материал со склада</label>
-					<select
-						className="mobile-inventory-field-input"
-						value={drawerTargetItem ? (drawerTargetItem as InventoryItem).id : ""}
-						onChange={(e) => {
-							const found = items.find((it) => it.id === e.target.value);
+				<div className="mobile-inventory-field-group" data-testid="drawer-material-select">
+					<DenteSelect
+						label="Материал со склада"
+						placeholder="Выберите материал для пополнения"
+						value=""
+						onChange={(val) => {
+							const found = items.find((it) => it.id === val);
 							if (found) {
 								onSelectTargetItem(found);
 							}
 						}}
-						data-testid="drawer-material-select"
-					>
-						<option value="">-- Выберите материал для пополнения --</option>
-						{items.map((it) => (
-							<option key={it.id} value={it.id}>
-								{it.name} (остаток: {it.stockQuantity} {it.unit || "шт."})
-							</option>
-						))}
-					</select>
+						options={items.map((it) => ({
+							value: it.id,
+							label: `${it.name} (остаток: ${it.stockQuantity} ${it.unit || "шт."})`,
+						}))}
+					/>
 				</div>
 			)}
 
@@ -58,49 +55,43 @@ export const MobileInboundFormBody: React.FC<MobileInboundFormBodyProps> = ({
 			/>
 
 			<div className="grid grid-cols-2 gap-3">
-				<div className="mobile-inventory-field-group">
-					<label className="mobile-inventory-field-label">Партия / Серия</label>
-					<input
-						type="text"
-						className="mobile-inventory-field-input"
-						value={drawerLotNumber}
-						onChange={(e) => setDrawerLotNumber(e.target.value)}
-						placeholder="LOT-2026..."
-						data-testid="drawer-input-lot"
-					>
-					</input>
-				</div>
-
-				<div className="mobile-inventory-field-group">
-					<label className="mobile-inventory-field-label">Срок годности (FEFO)</label>
-					<input
-						type="date"
-						className="mobile-inventory-field-input"
-						value={drawerExpDate}
-						onChange={(e) => setDrawerExpDate(e.target.value)}
-						data-testid="drawer-input-expdate"
-					/>
-				</div>
+				<DenteInput
+					label="Партия / Серия"
+					value={drawerLotNumber}
+					onChange={(e) => setDrawerLotNumber(e.target.value)}
+					placeholder="LOT-2026..."
+					data-testid="drawer-input-lot"
+				/>
+				<DenteInput
+					label="Срок годности (FEFO)"
+					type="date"
+					value={drawerExpDate}
+					onChange={(e) => setDrawerExpDate(e.target.value)}
+					data-testid="drawer-input-expdate"
+				/>
 			</div>
 
-			<div className="mobile-inventory-drawer-footer">
-				<button
+			<div className="mobile-inventory-drawer-footer flex flex-col gap-2">
+				<DenteButton
 					type="submit"
-					aria-busy={isSubmittingInbound}
+					variant="primary"
+					size="lg"
+					fullWidth
+					loading={isSubmittingInbound}
+					leftIcon={<CheckCircle2 strokeWidth={1.75} />}
 					className="mobile-inventory-drawer-submit"
 					data-testid="drawer-btn-submit"
 				>
-					<CheckCircle2 size={20} aria-hidden="true" />
-					<span>
-						{isSubmittingInbound
-							? "Приём на склад..."
-							: `Принять на склад • +${drawerQuantity} шт`}
-					</span>
-				</button>
+					{isSubmittingInbound
+						? "Приём на склад..."
+						: `Принять на склад · +${drawerQuantity} шт`}
+				</DenteButton>
 
 				{onOpenInboundInvoice && (
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="md"
+						fullWidth
 						className="mobile-inventory-drawer-secondary-link"
 						onClick={() => {
 							onClose();
@@ -108,7 +99,7 @@ export const MobileInboundFormBody: React.FC<MobileInboundFormBodyProps> = ({
 						}}
 					>
 						Оформить приходную накладную поставщика
-					</button>
+					</DenteButton>
 				)}
 			</div>
 		</form>

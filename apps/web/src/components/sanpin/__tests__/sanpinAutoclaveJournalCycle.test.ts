@@ -16,6 +16,10 @@ import {
 	createForm257Record,
 	exportForm257ToCsv,
 	generateForm257PrintHtml,
+	processConsumablesStockDeduction,
+	createChairsidePouchRecord,
+	formatSterilizationDiarySnippet,
+	DEFAULT_CHAIRSIDE_STERILITY_SNIPPET,
 } from "@dental/shared";
 import { detectMissingSterilizationDays } from "../sanpinCatalogData";
 
@@ -95,16 +99,41 @@ describe("Журнал автоклавирования — 1-клик паке�
 	});
 
 	it("гарантирует списание крафт-пакетов пакетом на смену по Soft Negative Stock (Мандат 8n)", () => {
-		const remainingStock = 10 - 27; // 10 в наличии, списано 27
-		assert.equal(remainingStock, -17);
+		const deduction = processConsumablesStockDeduction(
+			[
+				{
+					serviceCode: "SANPIN-KRAFT",
+					serviceTitle: "Крафт-пакеты стерилизационные смены",
+					inventoryItemId: "kraft-pouch-100x200",
+					itemName: "Крафт-пакет самоклеящийся 100х200 мм",
+					category: "ppe",
+					unit: "шт.",
+					requiredQuantity: 27,
+					unitCostPriceKopecks: 500,
+					totalCostPriceKopecks: 13500,
+					isMandatory: true,
+				},
+			],
+			{ "kraft-pouch-100x200": 10 },
+			{ allowOverdraft: true },
+		);
+		assert.equal(deduction.hasOverdraft, true);
+		assert.equal(deduction.runningStocks["kraft-pouch-100x200"], -17);
 	});
 
 	it("гарантирует автономию врача у кресла: лоток подается стерильным без поштучного пикания (Мандат 8e)", () => {
-		const doctorVisitProtocol = {
-			visitId: "visit-101", sterilizationStatus: "tray_sterile_ready", isBlockedByBarcodeScan: false,
-			defaultNoteRu: "✓ Стерильный лоток подан",
-		};
-		assert.equal(doctorVisitProtocol.isBlockedByBarcodeScan, false);
-		assert.equal(doctorVisitProtocol.defaultNoteRu, "✓ Стерильный лоток подан");
+		const pouch = createChairsidePouchRecord({
+			trayKind: "therapy_basic",
+		});
+		const snippet = formatSterilizationDiarySnippet({
+			pouchCode: pouch.pouchCode,
+			indicatorClass: pouch.indicator.indicatorClass,
+		});
+		assert.equal(pouch.isExpired, false);
+		assert.equal(pouch.indicator.isPassed, true);
+		assert.equal(pouch.form257Link.isLinked, true);
+		assert.equal(pouch.form257Link.recordId.startsWith("F257-"), true);
+		assert.equal(snippet.includes("сработал"), true);
+		assert.equal(formatSterilizationDiarySnippet(), DEFAULT_CHAIRSIDE_STERILITY_SNIPPET);
 	});
 });

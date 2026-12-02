@@ -10,6 +10,7 @@ import {
 } from "../../visit/visitPlanStageHandoff";
 import { dispatchOpenLabOrderForStage } from "../../visit/visitPlanStageHandoffEvents";
 import { DentalLabCreateOrderSection } from "../DentalLabCreateOrderSection";
+import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 
 describe("visitDentalLabOrder — Stage Extraction, Kopecks & Clinical Language", () => {
 	it("Извлекает этап и план из прямых свойств активного визита", () => {
@@ -74,14 +75,8 @@ describe("visitDentalLabOrder — Stage Extraction, Kopecks & Clinical Language"
 		assert.equal(grouped.stages[1]?.totalPriceKopecks, 3200000);
 
 		const originalWindow = (globalThis as { window?: unknown }).window;
-		const capturedEvents: Array<{ type: string; detail: Record<string, unknown> }> = [];
-		(globalThis as { window: unknown }).window = {
-			dispatchEvent: (evt: Event) => {
-				const custom = evt as CustomEvent<Record<string, unknown>>;
-				capturedEvents.push({ type: custom.type, detail: custom.detail });
-				return true;
-			},
-		};
+		(globalThis as { window: unknown }).window = {};
+		useModalOrchestratorStore.getState().closeAll();
 		try {
 			dispatchOpenLabOrderForStage(
 				{ title: grouped.stages[1]!.title, stageNumber: 2, items: grouped.stages[1]!.items },
@@ -89,12 +84,14 @@ describe("visitDentalLabOrder — Stage Extraction, Kopecks & Clinical Language"
 				loadedPlan.id,
 				{ id: "pat-1", fullName: "Тестовый Пациент" },
 			);
-			const modalEvent = capturedEvents.find((e) => e.type === "dente-open-lab-order-modal");
-			assert.ok(modalEvent, "Must dispatch dente-open-lab-order-modal");
-			assert.equal(modalEvent.detail.treatmentPlanId, "plan-auto-888");
-			assert.equal(modalEvent.detail.priceKopecks, 3200000);
-			assert.equal(modalEvent.detail.toothNumber, 26);
+			const activeModal = useModalOrchestratorStore.getState().active;
+			assert.ok(activeModal && activeModal.kind === "lab_order", "Must open lab_order in ModalOrchestrator");
+			const payload = activeModal.payload as Record<string, unknown>;
+			assert.equal(payload.treatmentPlanId, "plan-auto-888");
+			assert.equal(payload.priceKopecks, 3200000);
+			assert.equal(payload.toothNumber, 26);
 		} finally {
+			useModalOrchestratorStore.getState().closeAll();
 			(globalThis as { window?: unknown }).window = originalWindow;
 		}
 	});

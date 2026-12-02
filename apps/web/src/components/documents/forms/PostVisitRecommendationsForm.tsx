@@ -1,6 +1,7 @@
 import React from "react";
 import { Edit3 } from "lucide-react";
 import type { PostVisitCareTopic } from "@dental/shared";
+import { DenteButton } from "../../ui/index.js";
 import { useDocumentStore } from "../../../store/documentStore";
 import type { DocumentFormSwitchDashboardHints } from "../tabs/formSwitch/documentFormSwitchTypes";
 import { useShallow } from "zustand/react/shallow";
@@ -121,21 +122,18 @@ export const PostVisitRecommendationsForm: React.FC<
 					{ topic: "hygiene" as PostVisitCareTopic, label: "Гигиена" },
 					{ topic: "orthodontics" as PostVisitCareTopic, label: "Ортодонтия и элайнеры" },
 				].map((btn) => (
-					<button
+					<DenteButton
 						key={btn.topic}
 						type="button"
-						className={`secondary-button ${postVisitCareTopic === btn.topic ? "active font-medium" : ""}`}
-						style={{
-							fontSize: "12px",
-							padding: "4px 8px",
-							height: "28px",
-						}}
+						variant="secondary"
+						size="sm"
+						className={postVisitCareTopic === btn.topic ? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)] font-semibold" : ""}
 						onClick={() => {
 							handleTopicChange(btn.topic);
 						}}
 					>
 						{btn.label}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 			<details className="document-manual-override">
@@ -198,15 +196,16 @@ export const PostVisitRecommendationsForm: React.FC<
 						</label>
 					</div>
 					<div className="document-payload-actions">
-						<button
-							className="secondary-button"
+						<DenteButton
+							variant="secondary"
+							size="md"
 							type="button"
 							onClick={() =>
 								applyPostVisitCarePreset?.(postVisitCareTopic, { force: true })
 							}
 						>
 							Подставить памятку для темы
-						</button>
+						</DenteButton>
 						<small
 							className={
 								postVisitPresetFeedback

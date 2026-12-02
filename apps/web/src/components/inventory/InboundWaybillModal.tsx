@@ -1,17 +1,17 @@
-/**
- * apps/web/src/components/inventory/InboundWaybillModal.tsx
- *
- * Каноническая SSOT-модалка оприходования накладной поставщика DENTE CRM.
- * Номер накладной, поставщик, выбор товаров из каталога, количество, цена закупки в копейках.
- * Мандаты 8b (Sweet Spot 250–350L), 8e (Автономия), 8n (Оприходование), 8am (1 Primary CTA var(--teal)), 8x (Живой язык).
- */
-
+import { Box, CheckCircle2, FileDown, Printer, Zap } from "lucide-react";
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { AlertTriangle, CheckCircle2, Loader2, PackagePlus, X, Zap, Box } from "lucide-react";
 import { generateUuidV7, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
+import {
+	DenteBadge,
+	DenteButton,
+	DenteCard,
+	DenteInput,
+	DenteMoney,
+	DenteStatusBanner,
+	ResponsiveModalSurface,
+} from "../ui/index.js";
 import { InboundWaybillItemsTable } from "./InboundWaybillItemsTable.js";
 import { CANONICAL_DENTAL_SUPPLIERS } from "./acceptanceWaybills/acceptanceCanonicalSuppliers.js";
 import { generateAcceptanceWaybillHtml } from "./acceptanceWaybills/acceptanceWaybillPrintDocument.js";
@@ -202,7 +202,17 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 		setNewItemCost("1000");
 	}, [isOpen, initialWaybill]);
 
-	if (!isOpen) return null;
+	const totalKopecks = useMemo(
+		() =>
+			Math.round(
+				lines.reduce(
+					(acc, l) => acc + Math.round((Number(l.quantity) || 0) * (Number(l.priceKopecks) || 0)),
+					0,
+				),
+			),
+		[lines],
+	);
+	const totalRub = kopecksToRubles(totalKopecks);
 
 	const handleAddLine = () => {
 		setLines((prev) => [...prev, { id: `line-${Date.now()}`, name: "", quantity: 1, priceRub: 0, priceKopecks: 0, unit: "шт." }]);
@@ -272,18 +282,6 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 		setNewItemName("");
 		setIsAddingNewItem(false);
 	};
-
-	const totalKopecks = useMemo(
-		() =>
-			Math.round(
-				lines.reduce(
-					(acc, l) => acc + Math.round((Number(l.quantity) || 0) * (Number(l.priceKopecks) || 0)),
-					0,
-				),
-			),
-		[lines],
-	);
-	const totalRub = kopecksToRubles(totalKopecks);
 
 	const handlePrintWaybill = () => {
 		const supplierObj = CANONICAL_DENTAL_SUPPLIERS.find(
@@ -359,7 +357,6 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 		URL.revokeObjectURL(url);
 	};
 
-	// Мягкий овердрафт индикация (Мандат 8n)
 	const negativeItem = inventoryItems.find((it) => Number(it.stockQuantity ?? 0) < 0);
 
 	const handlePostInvoice = async () => {
@@ -397,8 +394,15 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 			if (!res.ok) {
 				let errorMessage = "Ошибка проведения накладной";
 				try {
-					const errorJson = await res.json();
-					errorMessage = errorJson.error || errorJson.message || `Ошибка сервера (${res.status})`;
+					const errorJson: unknown = await res.json();
+					if (errorJson && typeof errorJson === "object") {
+						const errObj = "error" in errorJson && typeof errorJson.error === "string"
+							? errorJson.error
+							: "message" in errorJson && typeof errorJson.message === "string"
+								? errorJson.message
+								: null;
+						if (errObj) errorMessage = errObj;
+					}
 				} catch (parseErr) {
 					clientLogger.warn("[InboundWaybillModal] Failed to parse error JSON", parseErr, { module: "Inventory" });
 					errorMessage = `Ошибка сервера (${res.status} ${res.statusText})`;
@@ -424,189 +428,170 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 		}
 	};
 
-	const modal = (
-		<div
-			className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs overflow-y-auto overflow-x-clip max-w-full animate-in fade-in duration-150"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="inbound-invoice-title"
-			data-testid="warehouse-inbound-invoice-modal"
-			data-cy="inbound-waybill-modal"
-			onClick={(e) => { if (e.target === e.currentTarget && !isPosting) onClose(); }}
-		>
-			<div
-				className="relative sm:my-auto w-full sm:w-[95%] sm:max-w-[880px] rounded-t-[24px] sm:rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-2xl flex flex-col max-h-[90vh] sm:max-h-[85vh] overflow-hidden text-[var(--ink)]"
-				data-testid="inbound-waybill-modal"
-			>
-				<div className="w-9 h-1.5 rounded-full bg-[var(--line)] mx-auto my-3 sm:hidden pointer-events-none shrink-0" aria-hidden="true" />
-
-				{/* Шапка модалки */}
-				<div className="h-14 px-6 border-b border-[var(--line)] flex items-center justify-between shrink-0 bg-[var(--paper-soft)]">
-					<div className="flex items-center gap-3 min-w-0">
-						<div className="w-9 h-9 rounded-xl bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center shrink-0">
-							<PackagePlus className="w-4 h-4 shrink-0" />
-						</div>
-						<div className="min-w-0">
-							<div className="flex items-center gap-2">
-								<h3 id="inbound-invoice-title" className="text-base font-semibold text-[var(--ink)] truncate">Приходная накладная поставщика</h3>
-								<span className="h-6 px-2 text-xs font-medium rounded-full inline-flex items-center gap-1 shrink-0 bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/30">
-									FEFO контроль
-								</span>
-							</div>
-							<p className="text-xs text-[var(--ink-muted)] truncate">Поступление материалов на склад и погашение овердрафта</p>
-						</div>
-					</div>
-					<button
-						type="button"
-						onClick={onClose}
-						className="h-11 w-11 sm:h-9 sm:w-9 inline-flex items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer shrink-0"
-						aria-label="Закрыть"
-					>
-						<X className="w-4 h-4 shrink-0" />
-					</button>
-				</div>
-
-				{/* Тело модалки */}
-				<div className="flex-1 overflow-y-auto p-6 space-y-4">
-					{errorBanner && (
-						<div className="p-3 rounded-xl bg-[var(--danger-soft)] border border-[var(--danger-soft)] text-[var(--danger)] text-xs flex items-center gap-2">
-							<AlertTriangle className="w-4 h-4 shrink-0" /><span>{errorBanner}</span>
-						</div>
-					)}
-
-					{negativeItem && (
-						<div className="p-3 rounded-xl bg-[var(--warning-soft)] border border-[var(--warning-soft)] text-[var(--warning)] text-xs flex items-center gap-2">
-							<AlertTriangle className="w-4 h-4 shrink-0" />
-							<span>Зафиксирован дефицит у кресла (мягкий овердрафт: {negativeItem.stockQuantity} ед.): оприходование накладной покроет дефицит.</span>
-						</div>
-					)}
-
-					{/* Реквизиты накладной */}
-					<div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 bg-[var(--paper-soft)] rounded-xl border border-[var(--line-subtle)]">
-						<div>
-							<label className="block text-xs font-medium text-[var(--ink-muted)] mb-1">Номер приходной накладной</label>
-							<input type="text" value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)} className="w-full h-11 sm:h-9 px-3 text-base sm:text-sm bg-[var(--paper)] text-[var(--ink)] rounded-xl sm:rounded-lg border border-[var(--line)] focus:outline-none" data-testid="inbound-invoice-number-input" />
-						</div>
-						<div>
-							<label className="block text-xs font-medium text-[var(--ink-muted)] mb-1">Поставщик</label>
-							<input type="text" value={supplierName} onChange={(e) => setSupplierName(e.target.value)} list={`sup-list-${defaultId}`} className="w-full h-11 sm:h-9 px-3 text-base sm:text-sm bg-[var(--paper)] text-[var(--ink)] rounded-xl sm:rounded-lg border border-[var(--line)] focus:outline-none" data-testid="inbound-invoice-supplier-input" />
-							<datalist id={`sup-list-${defaultId}`}>
-								{DEFAULT_SUPPLIERS.map((s) => <option key={s} value={s}>{s}</option>)}
-							</datalist>
-						</div>
-						<div>
-							<label className="block text-xs font-medium text-[var(--ink-muted)] mb-1">Дата поступления</label>
-							<input type="date" value={receiptDate} onChange={(e) => setReceiptDate(e.target.value)} className="w-full h-11 sm:h-9 px-3 text-base sm:text-sm bg-[var(--paper)] text-[var(--ink)] rounded-xl sm:rounded-lg border border-[var(--line)] focus:outline-none" data-testid="inbound-invoice-date-input" />
-						</div>
-					</div>
-
-					{/* Быстрые шаблоны и создание карточки */}
-					<div className="flex flex-wrap items-center justify-between gap-2">
-						<div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-							<span className="text-xs font-medium text-[var(--ink-muted)] shrink-0">Шаблон:</span>
-							{PRESETS.map((p) => (
-								<button key={p.label} type="button" onClick={() => handleApplyPreset(p)} className="h-11 sm:h-8 px-2.5 rounded-xl sm:rounded-lg text-xs font-medium inline-flex items-center gap-1.5 border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] shrink-0 cursor-pointer">
-									<Zap className="w-3.5 h-3.5 shrink-0" /><span>{p.label}</span>
-								</button>
-							))}
-						</div>
-						<button
-							type="button"
-							onClick={() => setIsAddingNewItem(!isAddingNewItem)}
-							className="h-11 sm:h-8 px-2.5 rounded-xl sm:rounded-lg text-xs font-medium inline-flex items-center gap-1.5 border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] ml-auto cursor-pointer shrink-0"
-						>
-							<Box className="w-3.5 h-3.5 shrink-0" />
-							<span>{isAddingNewItem ? "Скрыть форму карточки" : "+ Новый материал в каталог"}</span>
-						</button>
-					</div>
-
-					{/* Секция быстрого добавления новой карточки номенклатуры */}
-					{isAddingNewItem && (
-						<div className="p-3.5 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] space-y-2.5 animate-in fade-in">
-							<div className="text-xs font-semibold text-[var(--ink)]">Быстрая карточка нового материала</div>
-							<div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs">
-								<input
-									type="text"
-									placeholder="Наименование материала"
-									value={newItemName}
-									onChange={(e) => setNewItemName(e.target.value)}
-									className="sm:col-span-2 h-11 sm:h-9 px-3 bg-[var(--paper)] text-[var(--ink)] rounded-xl sm:rounded-lg border border-[var(--line)] focus:outline-none"
-								/>
-								<input
-									type="text"
-									placeholder="Ед. (шт, уп)"
-									value={newItemUnit}
-									onChange={(e) => setNewItemUnit(e.target.value)}
-									className="h-11 sm:h-9 px-3 bg-[var(--paper)] text-[var(--ink)] rounded-xl sm:rounded-lg border border-[var(--line)] focus:outline-none"
-								/>
-								<div className="flex items-center gap-2">
-									<input
-										type="number"
-										placeholder="Цена ₽"
-										value={newItemCost}
-										onChange={(e) => setNewItemCost(e.target.value)}
-										className="w-full h-11 sm:h-9 px-3 bg-[var(--paper)] text-[var(--ink)] rounded-xl sm:rounded-lg border border-[var(--line)] focus:outline-none"
-									/>
-									<button
-										type="button"
-										onClick={handleCreateNewCatalogItem}
-										className="h-11 sm:h-9 px-3.5 text-xs font-medium shrink-0 border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] rounded-xl sm:rounded-lg transition-colors cursor-pointer"
-									>
-										Добавить
-									</button>
-								</div>
-							</div>
-						</div>
-					)}
-
-					{/* Таблица позиций из каталога склада (InboundWaybillItemsTable Мандат 8b/8aq) */}
-					<InboundWaybillItemsTable
-						lines={lines}
-						inventoryItems={inventoryItems}
-						onAddLine={handleAddLine}
-						onRemoveLine={handleRemoveLine}
-						onUpdateLine={handleUpdateLine}
-						datalistId={`cat-items-${defaultId}`}
-					/>
-				</div>
-
-				{/* Футер: ровно 1 Primary CTA кнопка var(--primary), остальные вторичные */}
-				<div className="min-h-[64px] px-6 py-3 border-t border-[var(--line)] bg-[var(--paper-soft)]/50 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 shrink-0">
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Приходная накладная поставщика"
+			subtitle="Поступление материалов на склад и погашение овердрафта"
+			size="xl"
+			testId="inbound-waybill-modal"
+			headerActions={<DenteBadge tone="accent">FEFO контроль</DenteBadge>}
+			footer={
+				<div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 w-full">
 					<div className="flex items-center gap-2 flex-wrap shrink-0">
 						<span className="text-sm font-medium text-[var(--ink-muted)]">Итого по накладной:</span>
-						<strong className="text-base font-medium text-[var(--ink)] font-mono tracking-tight text-right tabular-nums">{totalRub.toLocaleString("ru-RU")} ₽</strong>
-						<button type="button" onClick={handlePrintWaybill} className="h-11 sm:h-9 px-3.5 rounded-xl sm:rounded-lg text-sm font-medium inline-flex items-center justify-center border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer shrink-0" title="Печать приходной накладной" data-testid="print-waybill">
+						<DenteMoney kopecks={totalKopecks} size="md" />
+						<DenteButton
+							variant="secondary"
+							size="md"
+							leftIcon={<Printer strokeWidth={1.75} />}
+							onClick={handlePrintWaybill}
+							title="Печать приходной накладной"
+							data-testid="print-waybill"
+						>
 							Печать накладной
-						</button>
-						<button type="button" onClick={handleExportCsv} className="h-11 sm:h-9 px-3.5 rounded-xl sm:rounded-lg text-sm font-medium inline-flex items-center justify-center cursor-pointer border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] shrink-0" title="Экспорт накладной в CSV" data-testid="btn-export-invoice-csv">CSV</button>
+						</DenteButton>
+						<DenteButton
+							variant="secondary"
+							size="md"
+							leftIcon={<FileDown strokeWidth={1.75} />}
+							onClick={handleExportCsv}
+							title="Экспорт накладной в CSV"
+							data-testid="btn-export-invoice-csv"
+						>
+							CSV
+						</DenteButton>
 					</div>
-					<div className="flex items-center gap-3 shrink-0 ml-auto w-full sm:w-auto justify-end">
-						<button type="button" onClick={onClose} className="h-11 sm:h-9 px-3.5 rounded-xl sm:rounded-lg text-sm font-medium inline-flex items-center justify-center border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer shrink-0">
+					<div className="flex items-center gap-3 shrink-0 ml-auto">
+						<DenteButton variant="secondary" size="md" onClick={onClose}>
 							Отмена
-						</button>
-						<button
-							type="button"
+						</DenteButton>
+						<DenteButton
+							variant="primary"
+							size="md"
+							loading={isPosting}
+							leftIcon={<CheckCircle2 strokeWidth={1.75} />}
 							onClick={handlePostInvoice}
-							className="h-11 sm:h-9 px-3.5 rounded-xl sm:rounded-lg text-sm font-medium inline-flex items-center justify-center gap-2 shadow-sm whitespace-nowrap shrink-0 text-white bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-colors cursor-pointer"
 							data-testid="btn-post-acceptance-waybill"
 							data-cy="btn-post-inbound-invoice"
 						>
-							{isPosting ? (
-								<><Loader2 className="w-4 h-4 shrink-0 animate-spin" /><span className="whitespace-nowrap">Проведение...</span></>
-							) : (
-								<><CheckCircle2 className="w-4 h-4 shrink-0" /><span className="whitespace-nowrap">Оприходовать накладную</span></>
-							)}
-						</button>
+							{isPosting ? "Проведение..." : "Оприходовать накладную"}
+						</DenteButton>
 					</div>
 				</div>
-			</div>
-		</div>
-	);
+			}
+		>
+			<div data-testid="warehouse-inbound-invoice-modal" className="space-y-4">
+				<DenteStatusBanner visible={Boolean(errorBanner)} tone="warning" message={errorBanner} />
+				<DenteStatusBanner
+					visible={Boolean(negativeItem)}
+					tone="warning"
+					message={
+						negativeItem
+							? `Зафиксирован дефицит у кресла (мягкий овердрафт: ${negativeItem.stockQuantity} ед.)`
+							: null
+					}
+					detail="Оприходование накладной покроет дефицит"
+				/>
 
-	return typeof document === "undefined" ? modal : createPortal(modal, document.body);
+				<div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)]">
+					<DenteInput
+						label="Номер приходной накладной"
+						value={invoiceNumber}
+						onChange={(e) => setInvoiceNumber(e.target.value)}
+						data-testid="inbound-invoice-number-input"
+					/>
+					<div>
+						<DenteInput
+							label="Поставщик"
+							value={supplierName}
+							onChange={(e) => setSupplierName(e.target.value)}
+							list={`sup-list-${defaultId}`}
+							data-testid="inbound-invoice-supplier-input"
+						/>
+						<datalist id={`sup-list-${defaultId}`}>
+							{DEFAULT_SUPPLIERS.map((s) => (
+								<option key={s} value={s}>{s}</option>
+							))}
+						</datalist>
+					</div>
+					<DenteInput
+						label="Дата поступления"
+						type="date"
+						value={receiptDate}
+						onChange={(e) => setReceiptDate(e.target.value)}
+						data-testid="inbound-invoice-date-input"
+					/>
+				</div>
+
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
+						<span className="text-xs font-medium text-[var(--ink-muted)] shrink-0">Шаблон:</span>
+						{PRESETS.map((p) => (
+							<DenteButton
+								key={p.label}
+								variant="secondary"
+								size="sm"
+								leftIcon={<Zap strokeWidth={1.75} />}
+								onClick={() => handleApplyPreset(p)}
+							>
+								{p.label}
+							</DenteButton>
+						))}
+					</div>
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						leftIcon={<Box strokeWidth={1.75} />}
+						onClick={() => setIsAddingNewItem(!isAddingNewItem)}
+					>
+						{isAddingNewItem ? "Скрыть форму карточки" : "+ Новый материал в каталог"}
+					</DenteButton>
+				</div>
+
+				{isAddingNewItem && (
+					<DenteCard title="Быстрая карточка нового материала" padding="sm">
+						<div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs items-end">
+							<DenteInput
+								containerClassName="sm:col-span-2"
+								placeholder="Наименование материала"
+								value={newItemName}
+								onChange={(e) => setNewItemName(e.target.value)}
+							/>
+							<DenteInput
+								placeholder="Ед. (шт, уп)"
+								value={newItemUnit}
+								onChange={(e) => setNewItemUnit(e.target.value)}
+							/>
+							<div className="flex items-center gap-2">
+								<DenteInput
+									type="number"
+									placeholder="Цена ₽"
+									value={newItemCost}
+									onChange={(e) => setNewItemCost(e.target.value)}
+								/>
+								<DenteButton variant="secondary" size="md" onClick={handleCreateNewCatalogItem}>
+									Добавить
+								</DenteButton>
+							</div>
+						</div>
+					</DenteCard>
+				)}
+
+				<InboundWaybillItemsTable
+					lines={lines}
+					inventoryItems={inventoryItems}
+					onAddLine={handleAddLine}
+					onRemoveLine={handleRemoveLine}
+					onUpdateLine={handleUpdateLine}
+					datalistId={`cat-items-${defaultId}`}
+				/>
+			</div>
+		</ResponsiveModalSurface>
+	);
 };
 
-// Канонические SSOT алиасы (Мандаты 8b, 8e, 8n, 8s: ликвидация дублирующих накладных)
 export { InboundWaybillModal as default };
 export { InboundWaybillModal as WarehouseInboundInvoiceModal };
 export { InboundWaybillModal as AcceptanceWaybillsModal };

@@ -4,10 +4,9 @@
  */
 
 import React from "react";
-import type { DocumentKind } from "@dental/shared";
 import { FileText } from "lucide-react";
+import { DenteButton, DenteEmptyState } from "../../ui/index.js";
 import { DocumentRegistryFilterBar } from "../DocumentRegistryFilterBar";
-import { EmptyState } from "../../EmptyState";
 import type { DocumentRegistryTabProps } from "./registry/documentRegistryTypes";
 import { DocumentRegistryRow } from "./registry/DocumentRegistryRow";
 
@@ -73,25 +72,27 @@ export const DocumentRegistryTab: React.FC<DocumentRegistryTabProps> = React.mem
 
 					{documentsSlice.hasMore && (
 						<div className="py-4 text-center bg-[var(--paper-soft)] rounded-xl my-2">
-							<button
+							<DenteButton
 								type="button"
-								className="btn-documents-show-more h-9 px-4 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] font-semibold text-xs inline-flex items-center gap-1.5 hover:bg-[var(--paper-soft)] cursor-pointer transition-colors"
+								variant="secondary"
+								size="md"
+								className="btn-documents-show-more"
 								data-testid="btn-documents-show-more"
 								onClick={() => setDisplayLimit((prev) => prev + 40)}
 							>
-								<span>Показать ещё 40 документов (осталось {documentsSlice.remainingCount})</span>
-							</button>
+								Показать ещё 40 документов (осталось {documentsSlice.remainingCount})
+							</DenteButton>
 						</div>
 					)}
 
 					{(filteredActiveDocuments ?? []).length === 0 && (
-						<EmptyState
+						<DenteEmptyState
 							title={(typedActiveDocuments ?? []).length === 0 ? "Нет документов" : "Документы не найдены"}
 							description={(typedActiveDocuments ?? []).length === 0
 								? "Для этого пациента еще не сформировано ни одного документа. Выберите шаблон выше и нажмите «Создать»."
 								: "По заданным фильтрам и поисковому запросу ничего не найдено. Попробуйте сбросить фильтры поиска."}
-							icon={<FileText size={24} aria-hidden="true" />}
-							className="my-4 py-6"
+							icon={<FileText className="w-10 h-10" aria-hidden="true" />}
+							className="my-4"
 						/>
 					)}
 				</div>

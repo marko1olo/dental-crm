@@ -1,5 +1,11 @@
-import { Check, CheckCircle2, PackageX, Printer, Search, X } from "lucide-react";
+import { Check, CheckCircle2, PackageX, Printer, Search } from "lucide-react";
 import React from "react";
+import {
+	DenteButton,
+	DenteInput,
+	DenteSegmented,
+	DenteSelect,
+} from "../../ui/index.js";
 import type { InventoryAuditTotals } from "../warehouseInventoryEngine.js";
 
 export interface WarehouseInventoryToolbarProps {
@@ -23,104 +29,100 @@ export interface WarehouseInventoryToolbarProps {
 export const WarehouseInventoryToolbar: React.FC<WarehouseInventoryToolbarProps> = (props) => {
 	const {
 		searchQuery, onSearchChange, discrepancyOnly, onToggleDiscrepancy, totals,
-		onReconcileAllMatch, onConfirmShiftActuals, onApplyAuditDoc, isApplying,
+		onConfirmShiftActuals, onApplyAuditDoc, isApplying,
 	} = props;
 	const printStockCount = props.onPrintStockCountSheet ?? props.onPrintInv3;
 	const printDiscrepancy = props.onPrintDiscrepancySheet ?? props.onPrintInv19;
 	const printWriteoff = props.onPrintWriteoffAct ?? props.onPrintTorg16;
 	return (
-		<div className="h-9 min-h-[36px] px-3 bg-[var(--paper)] border border-[var(--line)] rounded-xl flex items-center justify-between gap-2 shrink-0">
-			<div className="flex items-center gap-2 flex-1 min-w-0">
-				<div className="dente-search-wrap relative w-64 max-w-xs shrink-0">
-					<Search size={14} className="dente-search-icon" />
-					<input
-						type="text"
-						className="dente-search-input"
+		<div className="min-h-[44px] py-1.5 px-3 bg-[var(--paper)] border border-[var(--line)] rounded-xl flex flex-wrap items-center justify-between gap-2 shrink-0">
+			<div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+				<div className="w-64 max-w-xs shrink-0">
+					<DenteInput
+						leftIcon={<Search strokeWidth={1.75} />}
 						placeholder="Поиск по названию или SKU..."
 						value={searchQuery}
 						onChange={(e) => onSearchChange(e.target.value)}
+						onClear={() => onSearchChange("")}
 						data-testid="audit-search-input"
 					/>
-					{searchQuery && (
-						<button type="button" className="dente-search-clear" onClick={() => onSearchChange("")} aria-label="Очистить поиск">
-							<X size={12} />
-						</button>
-					)}
 				</div>
 
-				<button
-					type="button"
+				<DenteButton
+					variant={discrepancyOnly ? "secondary" : "ghost"}
+					size="sm"
 					onClick={onToggleDiscrepancy}
-					className={`secondary-button h-8 min-h-[32px] px-2.5 rounded-xl border text-xs font-semibold transition-all cursor-pointer shrink-0 inline-flex items-center gap-1 ${
-						discrepancyOnly
-							? "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--teal,#0d9488)] font-bold shadow-xs"
-							: "border-[var(--line)] bg-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
-					}`}
+					aria-pressed={discrepancyOnly}
 					data-testid="btn-filter-discrepancies"
 				>
 					<span>Только расхождения</span>
-					<span className="text-[11px] opacity-75 font-mono">({totals.shortageItemsCount + totals.surplusItemsCount})</span>
-				</button>
+					<span className="text-xs opacity-75 font-mono ml-1">
+						({totals.shortageItemsCount + totals.surplusItemsCount})
+					</span>
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					leftIcon={<CheckCircle2 strokeWidth={1.75} />}
 					onClick={onConfirmShiftActuals}
-					className="secondary-button h-8 min-h-[32px] px-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--line)]/10 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 shadow-xs transition-colors"
 					title="Инвентаризация: подтвердить фактические остатки на смену без бюрократии"
 					data-testid="btn-reconcile-match-all"
 				>
-					<CheckCircle2 size={13} className="text-[var(--teal,#0d9488)] shrink-0" />
-					<span>✓ Подтвердить остатки на смену</span>
-				</button>
+					Подтвердить остатки на смену
+				</DenteButton>
 			</div>
 
-			<div className="flex items-center gap-1.5 shrink-0">
-				<button
-					type="button"
+			<div className="flex flex-wrap items-center gap-1.5 shrink-0">
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					leftIcon={<Printer strokeWidth={1.75} />}
 					onClick={printStockCount}
-					className="secondary-button h-8 min-h-[32px] px-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap transition-colors"
 					data-testid="btn-print-stock-count"
 					title="Печать описи фактических остатков"
 				>
-					<Printer size={13} className="text-[var(--muted)] shrink-0" /><span>Опись остатков</span>
-				</button>
+					Опись остатков
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					leftIcon={<Printer strokeWidth={1.75} />}
 					onClick={printDiscrepancy}
-					className="secondary-button h-8 min-h-[32px] px-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap transition-colors"
 					data-testid="btn-print-discrepancy"
 					title="Печать сличительной ведомости расхождений"
 				>
-					<Printer size={13} className="text-[var(--muted)] shrink-0" /><span>Сличительная ведомость</span>
-				</button>
+					Сличительная ведомость
+				</DenteButton>
 
 				{totals.shortageItemsCount > 0 && (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						leftIcon={<PackageX strokeWidth={1.75} />}
 						onClick={printWriteoff}
-						className="secondary-button h-8 min-h-[32px] px-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap transition-colors"
 						data-testid="btn-print-writeoff"
 						title="Сформировать акт списания недостач и боя"
 					>
-						<PackageX size={13} className="text-[var(--muted)] shrink-0" /><span>Акт списания</span>
-					</button>
+						Акт списания
+					</DenteButton>
 				)}
 
-				<button
-					type="button"
+				<DenteButton
+					variant="primary"
+					size="sm"
+					loading={isApplying}
+					leftIcon={<Check strokeWidth={1.75} />}
 					onClick={() => {
 						if (!isApplying) {
 							onApplyAuditDoc();
 						}
 					}}
-					aria-busy={isApplying}
-					className="primary-button h-8 min-h-[32px] px-3 rounded-xl bg-[var(--primary)] text-white font-semibold text-xs hover:brightness-110 active:scale-95 transition-all flex items-center gap-1.5 shadow-xs cursor-pointer shrink-0 whitespace-nowrap"
 					data-testid="btn-apply-audit"
 				>
-					<Check size={14} />
-					<span>{isApplying ? "Сохранение..." : "Утвердить опись"}</span>
-				</button>
+					{isApplying ? "Сохранение..." : "Утвердить опись"}
+				</DenteButton>
 			</div>
 		</div>
 	);
@@ -148,107 +150,74 @@ export const WarehouseAuditToolbar: React.FC<WarehouseAuditToolbarProps> = ({
 	const handleWriteoff = onCreateWriteoffAct ?? onCreateAuditWriteoffAct ?? onCreateTorg16;
 
 	return (
-		<div className="h-9 min-h-[36px] px-3 bg-[var(--paper)] border border-[var(--line)] rounded-xl flex items-center justify-between gap-2 shrink-0 flex-wrap">
+		<div className="min-h-[44px] py-1.5 px-3 bg-[var(--paper)] border border-[var(--line)] rounded-xl flex items-center justify-between gap-2 shrink-0 flex-wrap">
 			<div className="flex items-center gap-2.5 flex-wrap flex-1 min-w-0">
-				<div className="dente-search-wrap relative w-64 max-w-xs shrink-0">
-					<Search size={14} className="dente-search-icon" />
-					<input
-						type="text"
-						className="dente-search-input"
+				<div className="w-64 max-w-xs shrink-0">
+					<DenteInput
+						leftIcon={<Search strokeWidth={1.75} />}
 						placeholder="Поиск по названию, артикулу, LOT..."
 						value={searchQuery}
 						onChange={(e) => onSearchChange(e.target.value)}
+						onClear={() => onSearchChange("")}
 						data-testid="audit-modal-search-input"
 					/>
-					{searchQuery && (
-						<button
-							type="button"
-							className="dente-search-clear"
-							onClick={() => onSearchChange("")}
-							aria-label="Очистить поиск"
-						>
-							<X size={12} />
-						</button>
-					)}
 				</div>
 
-				<div className="p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] flex items-center gap-1" role="tablist">
-					<button
-						type="button"
-						role="tab"
-						aria-selected={filterTab === "all"}
-						className={`h-7 px-2.5 rounded-lg text-xs font-medium transition-all ${filterTab === "all" ? "bg-[var(--paper)] text-[var(--ink)] shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)]"}`}
-						onClick={() => onFilterTabChange("all")}
-					>
-						Все ({totalItemsCount})
-					</button>
-					<button
-						type="button"
-						role="tab"
-						aria-selected={filterTab === "discrepancies"}
-						className={`h-7 px-2.5 rounded-lg text-xs font-medium transition-all ${filterTab === "discrepancies" ? "bg-[var(--paper)] text-[var(--ink)] shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)]"}`}
-						onClick={() => onFilterTabChange("discrepancies")}
-					>
-						Расхождения ({totals.surplusItemsCount + totals.shortageItemsCount})
-					</button>
-					<button
-						type="button"
-						role="tab"
-						aria-selected={filterTab === "expired"}
-						className={`h-7 px-2.5 rounded-lg text-xs font-medium transition-all ${filterTab === "expired" ? "bg-[var(--paper)] text-[var(--ink)] shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)]"}`}
-						onClick={() => onFilterTabChange("expired")}
-					>
-						Просрочено ({totals.expiredItemsCount})
-					</button>
-					<button
-						type="button"
-						role="tab"
-						aria-selected={filterTab === "risk"}
-						className={`h-7 px-2.5 rounded-lg text-xs font-medium transition-all ${filterTab === "risk" ? "bg-[var(--paper)] text-[var(--ink)] shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)]"}`}
-						onClick={() => onFilterTabChange("risk")}
-					>
-						Риск &lt;60д ({totals.warningItemsCount})
-					</button>
-				</div>
+				<DenteSegmented
+					size="sm"
+					ariaLabel="Фильтр позиций инвентаризации"
+					value={filterTab}
+					onChange={onFilterTabChange}
+					options={[
+						{ value: "all", label: "Все", count: totalItemsCount },
+						{ value: "discrepancies", label: "Расхождения", count: totals.surplusItemsCount + totals.shortageItemsCount },
+						{ value: "expired", label: "Просрочено", count: totals.expiredItemsCount },
+						{ value: "risk", label: "Риск <60д", count: totals.warningItemsCount },
+					]}
+				/>
 
-				<div className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)] font-medium">
-					<span>Сортировка:</span>
-					<select
+				<div className="w-48 shrink-0">
+					<DenteSelect
 						value={sortOrder}
-						onChange={(e) => onSortOrderChange(e.target.value as "default" | "fefo" | "discrepancy" | "name")}
-						className="h-7 px-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs"
-					>
-						<option value="default">По умолчанию</option>
-						<option value="fefo">Сначала истекающие (FEFO)</option>
-						<option value="discrepancy">По сумме расхождения</option>
-						<option value="name">По наименованию</option>
-					</select>
+						onChange={(val) => {
+							if (val === "default" || val === "fefo" || val === "discrepancy" || val === "name") {
+								onSortOrderChange(val);
+							}
+						}}
+						ariaLabel="Сортировка позиций"
+						options={[
+							{ value: "default", label: "По умолчанию" },
+							{ value: "fefo", label: "Сначала истекающие (FEFO)" },
+							{ value: "discrepancy", label: "По сумме расхождения" },
+							{ value: "name", label: "По наименованию" },
+						]}
+					/>
 				</div>
 			</div>
 
 			<div className="flex items-center gap-2 shrink-0">
-				<button
-					type="button"
-					className="secondary-button h-8 min-h-[32px] px-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--line)]/10 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 shadow-xs transition-colors"
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					leftIcon={<CheckCircle2 strokeWidth={1.75} />}
 					onClick={onAutofillFactByBook}
 					title="Приравнять фактическое количество к учетному (все совпадают с учётом)"
 					data-testid="btn-match-all-book-quantities"
 				>
-					<CheckCircle2 size={13} className="text-[var(--teal,#0d9488)] shrink-0" />
-					<span>✓ Все совпадают с учётом</span>
-				</button>
+					Все совпадают с учётом
+				</DenteButton>
 
 				{totals.expiredItemsCount > 0 && (
-					<button
-						type="button"
-						className="h-8 min-h-[32px] px-2.5 rounded-xl text-[var(--danger)] hover:bg-[var(--danger-soft)] border border-[var(--danger-soft)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 shadow-xs transition-colors"
+					<DenteButton
+						variant="destructive"
+						size="sm"
+						leftIcon={<PackageX strokeWidth={1.75} />}
 						onClick={handleWriteoff}
 						title="Сформировать акт списания просроченных материалов"
 						data-testid="btn-create-audit-writeoff"
 					>
-						<PackageX size={13} />
-						<span>Акт списания просрочки ({totals.expiredItemsCount})</span>
-					</button>
+						Акт списания просрочки ({totals.expiredItemsCount})
+					</DenteButton>
 				)}
 			</div>
 		</div>

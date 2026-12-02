@@ -1,5 +1,6 @@
 import React from "react";
 import { CheckCircle2, Layers, MoreHorizontal, Printer } from "lucide-react";
+import { DenteButton, DentePopover } from "../../ui/index.js";
 import type { DentalLabOrderData } from "../DentalLabStudioModal";
 import { LabOrderCardDropdownMenu } from "./LabOrderCardDropdownMenu";
 
@@ -36,53 +37,65 @@ export function LabOrderCardActions({
 	return (
 		<div className="flex items-center gap-2 pt-2 border-t border-[var(--line-subtle)]">
 			{isReadyInClinicCandidate ? (
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => handleOpenReadyInClinicPrompt(order)}
-					className="secondary-button dente-btn-secondary flex-1 min-h-[44px] sm:min-h-[32px] h-11 sm:h-8 px-3 rounded-xl bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-teal-700 dark:text-teal-300 font-semibold text-xs border border-teal-600/30 hover:border-teal-600/50 shadow-2xs transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98]"
+					className="flex-1 min-h-[44px] sm:min-h-[32px] h-11 sm:h-8 text-[var(--primary)] border-[var(--primary)]/30"
 					title="Конструкция доставлена курьером в клинику"
 					data-testid={`lab-order-ready-in-clinic-btn-${order.id}`}
+					leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-[var(--primary)]" />}
 				>
-					<CheckCircle2 className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-					<span>Готов в клинике</span>
-				</button>
+					Готов в клинике
+				</DenteButton>
 			) : order.status === "ready" || order.status === "ready_in_clinic" ? (
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => handleOpenPrintOrder(order)}
-					className="secondary-button flex-1 min-h-[44px] sm:min-h-[32px] h-11 sm:h-8 px-3 rounded-xl bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink-secondary)] hover:text-[var(--ink)] font-semibold text-xs border border-[var(--line)] hover:border-[var(--line-strong)] transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs active:scale-[0.98]"
+					className="flex-1 min-h-[44px] sm:min-h-[32px] h-11 sm:h-8"
 					title="Распечатать наряд в лабораторию"
 					data-testid={`lab-order-print-ztl1-btn-${order.id}`}
+					leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}
 				>
-					<Printer className="w-3.5 h-3.5 text-[var(--muted)]" />
-					<span>Печать наряда</span>
-				</button>
+					Печать наряда
+				</DenteButton>
 			) : (
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => handleOpenTracking(order)}
-					className="secondary-button flex-1 min-h-[44px] sm:min-h-[32px] h-11 sm:h-8 px-3 rounded-xl bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink-secondary)] hover:text-[var(--ink)] font-semibold text-xs border border-[var(--line)] hover:border-[var(--line-strong)] transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs active:scale-[0.98]"
+					className="flex-1 min-h-[44px] sm:min-h-[32px] h-11 sm:h-8"
 					title="Сменить этап или статус изготовления"
 					data-testid={`lab-order-stage-status-btn-${order.id}`}
+					leftIcon={<Layers className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}
 				>
-					<Layers className="w-3.5 h-3.5 text-[var(--muted)]" />
-					<span>Этап/статус</span>
-				</button>
+					Этап и статус
+				</DenteButton>
 			)}
 
-			{/* Вторичные действия: Меню "..." */}
-			<div className="relative">
-				<button
-					type="button"
-					onClick={() => setOpenMenuOrderId(isMenuOpen ? null : (order.id || null))}
-					className="icon-button w-11 sm:w-8 h-11 sm:h-8 min-w-[44px] sm:min-w-[32px] min-h-[44px] sm:min-h-[32px] rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] flex items-center justify-center transition-colors cursor-pointer"
-					aria-label="Вторичные действия с нарядом ЗТЛ"
-					aria-expanded={isMenuOpen}
-				>
-					<MoreHorizontal className="w-4 h-4" />
-				</button>
-
-				{isMenuOpen && (
+			<DentePopover
+				open={isMenuOpen}
+				onOpenChange={(next) => setOpenMenuOrderId(next ? (order.id || null) : null)}
+				side="top"
+				align="end"
+				widthPx={232}
+				ariaLabel="Вторичные действия с нарядом ЗТЛ"
+				trigger={
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						className="icon-button w-11 sm:w-8 h-11 sm:h-8 min-w-[44px] sm:min-w-[32px] min-h-[44px] sm:min-h-[32px] px-0"
+						aria-label="Вторичные действия с нарядом ЗТЛ"
+						leftIcon={<MoreHorizontal className="w-4 h-4" />}
+					/>
+				}
+			>
+				{(close) => (
 					<LabOrderCardDropdownMenu
 						order={order} handleOpenReadyInClinicPrompt={handleOpenReadyInClinicPrompt}
 						handlePayFromCashbox={handlePayFromCashbox} handleMarkInstalled={handleMarkInstalled}
@@ -90,10 +103,14 @@ export function LabOrderCardActions({
 						handleAttach3DScan={handleAttach3DScan} handleAttachBitePhoto={handleAttachBitePhoto}
 						handleTechnicianComment={handleTechnicianComment} handleRepeatFitting={handleRepeatFitting}
 						handleReclamation={handleReclamation} handleOpenEditOrder={handleOpenEditOrder}
-						copyPortalLink={copyPortalLink} onCloseMenu={() => setOpenMenuOrderId(null)}
+						copyPortalLink={copyPortalLink}
+						onCloseMenu={() => {
+							close();
+							setOpenMenuOrderId(null);
+						}}
 					/>
 				)}
-			</div>
+			</DentePopover>
 		</div>
 	);
 }

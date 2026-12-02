@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton, DenteInput, DenteStatusBanner } from "../ui/index.js";
 import type { InventoryItem } from "./useInventoryLogic.js";
 
 export interface InventoryStockAdjustFormProps {
@@ -26,26 +27,22 @@ export const InventoryStockAdjustForm: React.FC<InventoryStockAdjustFormProps> =
 }) => {
 	return (
 		<form onSubmit={onAdjustSubmit} className="flex flex-col gap-3">
-			<div className="flex flex-col gap-1">
-				<label htmlFor="inv-adjust-amount" className="text-xs font-semibold text-[var(--muted)]">
-					Количество ({adjustingItem.unit || "шт."})
-				</label>
-				<input
-					id="inv-adjust-amount"
-					type="number"
-					min="1"
-					required
-					value={adjustAmount}
-					onChange={(e) => setAdjustAmount(e.target.value)}
-					className="p-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-xl text-center font-bold text-[var(--ink)] outline-none focus:border-teal-500 font-mono"
-				/>
-			</div>
+			<DenteInput
+				id="inv-adjust-amount"
+				type="number"
+				min="1"
+				required
+				label={`Количество (${adjustingItem.unit || "шт."})`}
+				value={adjustAmount}
+				onChange={(e) => setAdjustAmount(e.target.value)}
+				className="text-center font-bold font-mono tabular-nums"
+			/>
 
 			{adjustHasAmount && (
-				<p className="text-xs text-center text-[var(--muted)]">
+				<p className="text-xs text-center text-[var(--ink-muted)]">
 					Будет:{" "}
 					<strong
-						className={`font-mono ${
+						className={`font-mono tabular-nums ${
 							adjustExceedsStock ? "text-[var(--danger)]" : "text-[var(--ink)]"
 						}`}
 					>
@@ -56,29 +53,28 @@ export const InventoryStockAdjustForm: React.FC<InventoryStockAdjustFormProps> =
 			)}
 
 			{adjustExceedsStock && (
-				<div
-					className="p-2.5 rounded-lg bg-[var(--danger-soft)] border border-[var(--danger)]/30 text-[var(--danger)] text-xs leading-relaxed"
-					data-testid="adjust-stock-overdraft-warning"
-				>
-					Внимание: остаток отрицательный (списание с дефицитом). Задержка оприходования накладной поставщика не блокирует оказание помощи.
+				<div data-testid="adjust-stock-overdraft-warning">
+					<DenteStatusBanner
+						tone="warning"
+						message="Списание с дефицитом"
+						detail="Задержка оприходования накладной поставщика не блокирует оказание помощи."
+					/>
 				</div>
 			)}
 
-			<button
+			<DenteButton
 				type="submit"
-				aria-busy={isAdjusting}
-				className={`h-9 rounded-lg text-xs font-bold text-white cursor-pointer transition-all ${
-					adjustType === "in" ? "bg-[var(--teal)] hover:opacity-90" : "bg-[var(--danger)] hover:opacity-90"
-				}`}
+				variant={adjustType === "in" ? "primary" : "destructive"}
+				size="md"
+				fullWidth
+				loading={isAdjusting}
 			>
-				{isAdjusting
-					? "Сохраняем..."
-					: adjustType === "in"
-						? "Оприходовать"
-						: adjustExceedsStock
-							? "Списать (с дефицитом)"
-							: "Списать"}
-			</button>
+				{adjustType === "in"
+					? "Оприходовать"
+					: adjustExceedsStock
+						? "Списать (с дефицитом)"
+						: "Списать"}
+			</DenteButton>
 		</form>
 	);
 };

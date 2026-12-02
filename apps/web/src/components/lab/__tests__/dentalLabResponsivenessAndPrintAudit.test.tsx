@@ -49,7 +49,7 @@ describe("Dental Lab Responsiveness, 32px Dense Registry, XSS Escaping & Print A
 		assert.ok(html.includes('data-testid="lab-orders-view-table-btn"'));
 		assert.ok(html.includes('data-testid="lab-orders-view-cards-btn"'));
 		assert.ok(html.includes('data-testid="lab-orders-dense-table"'));
-		assert.ok(html.includes("h-8 min-h-[32px] max-h-[32px]"));
+		assert.ok(html.includes("h-8 min-h-[32px]"));
 	});
 
 	it("2. P1-2.1: LabOrdersTable escapes untrusted HTML in batch registry export and uses semantic tokens", () => {

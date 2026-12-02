@@ -1,5 +1,6 @@
 import React from "react";
 import { Search, Plus, Settings, Download, Printer, Sparkles } from "lucide-react";
+import { DenteButton, DenteInput, DenteSegmented, DenteSelect } from "../../ui/index.js";
 import type { SanPinJournalPeriod } from "./sanpinJournalTypes";
 
 export interface SanPinJournalToolbarProps {
@@ -19,81 +20,109 @@ export interface SanPinJournalToolbarProps {
 	readonly onQuickPsoNorm?: (() => void) | undefined;
 }
 
-const BTN_SEC = "secondary-button sanpin-desktop-only-btn h-8 min-h-[32px] rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] px-2.5 text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer touch-manipulation transition-all";
-
 export const SanPinJournalToolbar: React.FC<SanPinJournalToolbarProps> = ({
 	selectedAutoclave, onSelectAutoclave, searchQuery, onSearchChange, onExportCsv,
 	onOpenEquipmentModal, onOpenNewCycleModal, period = "day", onPeriodChange,
 	onPrintSterilizationLog, onQuickBatchNorm,
 }) => (
-	<div className="sanpin-journal-toolbar flex items-center justify-between gap-2.5 flex-wrap p-2 rounded-xl border border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] max-w-full overflow-x-clip">
+	<div className="sanpin-journal-toolbar flex items-center justify-between gap-2.5 flex-wrap p-2 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] max-w-full overflow-x-clip">
 		<div className="flex items-center gap-2 flex-wrap">
 			{onPeriodChange && (
-				<div className="inline-flex bg-[var(--paper,#fff)] border border-[var(--line,#cbd5e1)] rounded-lg p-0.5 gap-0.5">
-					{(["day", "week", "month"] as const).map((p) => {
-						const label = p === "day" ? "Сегодня" : p === "week" ? "Неделя" : "Месяц";
-						const active = period === p;
-						return (
-							<button
-								key={p} type="button" onClick={() => onPeriodChange(p)} className="secondary-button"
-								style={{ height: 28, padding: "0 10px", borderRadius: 6, border: "none", background: active ? "var(--teal, #0d9488)" : "transparent", color: active ? "#ffffff" : "var(--muted, #64748b)", fontSize: "0.75rem", fontWeight: active ? 600 : 500, cursor: "pointer" }}
-							>
-								{label}
-							</button>
-						);
-					})}
-				</div>
+				<DenteSegmented<SanPinJournalPeriod>
+					value={period}
+					onChange={onPeriodChange}
+					ariaLabel="Период журнала"
+					options={[
+						{ value: "day", label: "Сегодня" },
+						{ value: "week", label: "Неделя" },
+						{ value: "month", label: "Месяц" },
+					]}
+				/>
 			)}
-			<select
-				value={selectedAutoclave} onChange={(e) => onSelectAutoclave(e.target.value)}
-				className="secondary-button h-8 min-h-[32px] px-2.5 rounded-lg border border-[var(--line,#cbd5e1)] bg-[var(--paper,#fff)] text-xs text-[var(--ink,#1e293b)] cursor-pointer"
-			>
-				<option value="all">Все автоклавы</option>
-				<option value="АК-01">АК-01 (Melag Vacuklav 23B+)</option>
-				<option value="АК-02">АК-02 (W&H Lina 17)</option>
-			</select>
+			<DenteSelect
+				value={selectedAutoclave}
+				onChange={onSelectAutoclave}
+				ariaLabel="Фильтр автоклава"
+				options={[
+					{ value: "all", label: "Все автоклавы" },
+					{ value: "АК-01", label: "АК-01 (основной)" },
+					{ value: "АК-02", label: "АК-02 (17 л)" },
+				]}
+			/>
 		</div>
 
 		<div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
-			<div className="relative inline-flex items-center w-full sm:w-auto">
-				<Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted,#64748b)] pointer-events-none" />
-				<input
-					type="text"
-					placeholder="Поиск по набору..."
-					value={searchQuery}
-					onChange={(e) => onSearchChange(e.target.value)}
-					className="h-9 rounded-lg border border-[var(--line,#cbd5e1)] bg-[var(--paper,#fff)] text-xs text-[var(--ink,#1e293b)] w-full sm:w-60 focus:outline-none"
-					style={{ paddingLeft: 38, paddingRight: 10 }}
-				/>
-			</div>
+			<DenteInput
+				type="text"
+				placeholder="Поиск по набору..."
+				value={searchQuery}
+				onChange={(e) => onSearchChange(e.target.value)}
+				leftIcon={<Search className="w-4 h-4 shrink-0" strokeWidth={1.75} />}
+				containerClassName="w-full sm:w-60"
+			/>
 			{onQuickBatchNorm && (
-				<button type="button" onClick={() => onQuickBatchNorm(27, "134")} className={BTN_SEC} data-testid="toolbar-batch-btn" title="Пакетная стерилизация смены">
-					<Sparkles size={13} />
-					<span>Пакетная стерилизация смены</span>
-				</button>
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="sm"
+					onClick={() => onQuickBatchNorm(27, "134")}
+					leftIcon={<Sparkles strokeWidth={1.75} />}
+					data-testid="toolbar-batch-btn"
+					title="Пакетная стерилизация смены"
+				>
+					Пакетная стерилизация смены
+				</DenteButton>
 			)}
 			{onOpenNewCycleModal && (
-				<button type="button" onClick={onOpenNewCycleModal} className={BTN_SEC} data-testid="start-cycle-btn" title="Зафиксировать цикл автоклава вручную">
-					<Plus size={13} />
-					<span>Новый цикл</span>
-				</button>
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="sm"
+					onClick={onOpenNewCycleModal}
+					leftIcon={<Plus strokeWidth={1.75} />}
+					data-testid="start-cycle-btn"
+					title="Зафиксировать цикл автоклава вручную"
+				>
+					Новый цикл
+				</DenteButton>
 			)}
 			{onOpenEquipmentModal && (
-				<button type="button" onClick={onOpenEquipmentModal} className={BTN_SEC} data-testid="equipment-modal-btn" title="Оборудование ЦСО">
-					<Settings size={13} />
-					<span>Оборудование</span>
-				</button>
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="sm"
+					onClick={onOpenEquipmentModal}
+					leftIcon={<Settings strokeWidth={1.75} />}
+					data-testid="equipment-modal-btn"
+					title="Оборудование ЦСО"
+				>
+					Оборудование
+				</DenteButton>
 			)}
 			{onPrintSterilizationLog && (
-				<button type="button" onClick={onPrintSterilizationLog} className={BTN_SEC} data-testid="print-sterilization-log-btn" title="Печать журнала">
-					<Printer size={13} />
-					<span>Печать журнала</span>
-				</button>
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="sm"
+					onClick={onPrintSterilizationLog}
+					leftIcon={<Printer strokeWidth={1.75} />}
+					data-testid="print-sterilization-log-btn"
+					title="Печать журнала"
+				>
+					Печать журнала
+				</DenteButton>
 			)}
-			<button type="button" onClick={onExportCsv} className={BTN_SEC} data-testid="export-csv-btn" title="Экспорт в CSV">
-				<Download size={13} />
-				<span>CSV</span>
-			</button>
+			<DenteButton
+				type="button"
+				variant="secondary"
+				size="sm"
+				onClick={onExportCsv}
+				leftIcon={<Download strokeWidth={1.75} />}
+				data-testid="export-csv-btn"
+				title="Экспорт в CSV"
+			>
+				CSV
+			</DenteButton>
 		</div>
 	</div>
 );

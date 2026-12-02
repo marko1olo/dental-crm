@@ -1,6 +1,5 @@
 import type React from "react";
-import { money } from "../../../AppHelpers.js";
-import { kopecksToRubles } from "../acceptanceWaybillsEngine.js";
+import { DenteButton, DenteMoney } from "../../ui/index.js";
 import type { WaybillEditorModalProps } from "./types.js";
 import { WaybillEditorSupplierFields } from "./WaybillEditorSupplierFields.js";
 import { WaybillItemsGrid } from "./WaybillItemsGrid.js";
@@ -27,17 +26,13 @@ export const WaybillEditorModal: React.FC<WaybillEditorModalProps> = ({
 					<h4 className="text-xs font-bold text-[var(--ink)]">
 						Новая приходная накладная
 					</h4>
-					<p className="text-[11px] text-[var(--muted)]">
+					<p className="text-xs text-[var(--ink-muted)]">
 						Пополнение склада и погашение отрицательных остатков
 					</p>
 				</div>
-				<button
-					type="button"
-					onClick={onCancel}
-					className="secondary-button h-8 px-2.5 text-xs font-medium"
-				>
+				<DenteButton variant="secondary" size="sm" onClick={onCancel}>
 					Отмена
-				</button>
+				</DenteButton>
 			</div>
 
 			<WaybillEditorSupplierFields
@@ -59,31 +54,25 @@ export const WaybillEditorModal: React.FC<WaybillEditorModalProps> = ({
 			</div>
 
 			<div className="p-3 border-t border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between shrink-0 text-xs">
-				<div>
-					<span>Итого с НДС: </span>
-					<strong className="text-sm font-bold text-[var(--primary)]">
-						{money(kopecksToRubles(draftWaybill.totals.totalCostKopecks))}
-					</strong>
-					<span className="text-[11px] text-[var(--muted)] ml-2">
+				<div className="flex items-center gap-1.5">
+					<span>Итого с НДС:</span>
+					<DenteMoney kopecks={draftWaybill.totals.totalCostKopecks} size="sm" />
+					<span className="text-xs text-[var(--ink-muted)] ml-1">
 						({draftWaybill.items.length} поз.)
 					</span>
 				</div>
 				<div className="flex items-center gap-2">
-					<button
-						type="button"
-						onClick={onCancel}
-						className="secondary-button h-8 px-3 text-xs"
-					>
+					<DenteButton variant="secondary" size="sm" onClick={onCancel}>
 						Отмена
-					</button>
-					<button
-						type="button"
+					</DenteButton>
+					<DenteButton
+						variant="primary"
+						size="sm"
 						onClick={() => onSubmit(draftWaybill)}
-						className="primary-button h-8 px-4 text-xs font-semibold shadow-xs"
 						data-testid="btn-confirm-post-waybill"
 					>
 						Провести накладную
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

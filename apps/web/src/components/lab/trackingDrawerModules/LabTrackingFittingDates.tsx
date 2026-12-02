@@ -1,5 +1,6 @@
 import React from "react";
 import { Calendar, Check, Loader2 } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 
 export interface LabTrackingFittingDatesProps {
 	frameworkTrialDate: string;
@@ -72,17 +73,18 @@ export function LabTrackingFittingDates({
 			</div>
 
 			<div className="flex justify-end">
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="md"
 					onClick={() => {
 						if (!isUpdating) void handleSaveFittingDates();
 					}}
 					aria-busy={isUpdating}
-					className="min-h-[36px] h-9 px-4 py-1.5 text-xs font-bold rounded-xl bg-[var(--primary)] hover:opacity-90 text-white shadow-sm transition-all inline-flex items-center gap-2 cursor-pointer"
+					leftIcon={isUpdating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
 				>
-					{isUpdating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
 					Сохранить даты примерок
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

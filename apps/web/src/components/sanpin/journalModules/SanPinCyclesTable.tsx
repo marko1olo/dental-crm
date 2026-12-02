@@ -1,7 +1,12 @@
-import React from "react";
+import React, { useMemo } from "react";
+import { ArrowRight, CheckCircle2, Layers, ShieldCheck } from "lucide-react";
+import {
+	DenteBadge,
+	DenteVirtualTable,
+	type DenteVirtualColumn,
+} from "../../ui/index.js";
 import type { SanPinCycleEntry } from "./sanpinJournalTypes";
 import { SanPinMobileCyclesCards } from "./SanPinMobileCyclesCards";
-import { SanPinDesktopCycleRow } from "./SanPinDesktopCycleRow";
 import { SanPinTableEmptyState } from "./SanPinTableEmptyState";
 
 export interface SanPinCyclesTableProps {
@@ -19,54 +24,156 @@ export const SanPinCyclesTable: React.FC<SanPinCyclesTableProps> = ({
 	onQuickBatchNorm,
 	onQuickPsoNorm,
 }) => {
-	return (
-		<div className="sanpin-cycles-container" style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: "100%", overflowX: "clip" }}>
-			<style>{`
-				.sanpin-desktop-table { display: block; }
-				.sanpin-mobile-cards-wrap { display: none; }
-				@media (max-width: 768px) {
-					.sanpin-desktop-table { display: none !important; }
-					.sanpin-mobile-cards-wrap { display: block !important; }
-				}
-			`}</style>
+	const columns = useMemo<readonly DenteVirtualColumn<SanPinCycleEntry>[]>(
+		() => [
+			{
+				key: "date",
+				header: "Дата / Цикл",
+				widthClass: "w-[115px]",
+				render: (cyc) => (
+					<div>
+						<div className="font-semibold text-[var(--ink)]">{cyc.date}</div>
+						<div className="text-xs text-[var(--ink-muted)] tabular-nums">
+							{cyc.time} • Цикл №{cyc.cycleNumber}
+						</div>
+					</div>
+				),
+			},
+			{
+				key: "autoclave",
+				header: "Автоклав",
+				widthClass: "w-[140px]",
+				render: (cyc) => (
+					<div>
+						<div className="font-semibold text-[var(--ink)]">{cyc.autoclaveCode}</div>
+						<div className="text-xs text-[var(--ink-muted)]">{cyc.autoclaveModel}</div>
+					</div>
+				),
+			},
+			{
+				key: "batch",
+				header: "Партия / Очистка",
+				widthClass: "w-[150px]",
+				render: (cyc) => {
+					const batchCount = cyc.batchSize || cyc.kraftPouchesCount || 25;
+					return (
+						<div className="flex flex-col gap-1 items-start">
+							<DenteBadge tone="accent" icon={<Layers strokeWidth={1.75} />}>
+								{batchCount} наборов
+							</DenteBadge>
+							<span className="inline-flex items-center gap-1 text-[11px] font-medium text-[var(--ok-fg)]">
+								<ShieldCheck className="w-3 h-3 shrink-0" strokeWidth={1.75} />
+								Очистка: норма
+							</span>
+						</div>
+					);
+				},
+			},
+			{
+				key: "params",
+				header: "Параметры цикла",
+				widthClass: "w-[175px]",
+				render: (cyc) => (
+					<div>
+						<div className="font-semibold text-[var(--ink)] tabular-nums">
+							{cyc.temperatureC}°C • {cyc.pressureBar} бар
+						</div>
+						<div className="text-xs text-[var(--ink-muted)]">
+							{cyc.durationMin} мин • {cyc.regimeName}
+						</div>
+					</div>
+				),
+			},
+			{
+				key: "indicator",
+				header: "Химический индикатор",
+				widthClass: "w-[180px]",
+				render: (cyc) => (
+					<div>
+						<div className="flex items-center gap-1.5">
+							<span
+								className="w-3.5 h-3.5 rounded-sm border border-black/15"
+								style={{ background: cyc.colorBeforeHex }}
+								title={`До цикла: ${cyc.colorBefore}`}
+							/>
+							<ArrowRight className="w-3 h-3 text-[var(--ink-muted)] shrink-0" strokeWidth={1.75} />
+							<span
+								className="w-3.5 h-3.5 rounded-sm border border-black/15"
+								style={{ background: cyc.colorAfterHex }}
+								title={`После цикла: ${cyc.colorAfter}`}
+							/>
+							<span className="text-xs font-semibold text-[var(--ink)]">
+								{cyc.indicatorClass} класс
+							</span>
+						</div>
+						<div className="text-[11px] text-[var(--ok-fg)] font-medium">
+							Норма (100% сработка)
+						</div>
+					</div>
+				),
+			},
+			{
+				key: "pouches",
+				header: "Крафт-пакеты / Наборы",
+				render: (cyc) => (
+					<div>
+						<div className="text-[var(--ink)] font-medium leading-snug">{cyc.itemsSummary}</div>
+						{cyc.pouchCodes.length > 0 ? (
+							<div className="text-[11px] text-[var(--ink-muted)]">
+								Код: {cyc.pouchCodes.join(", ")}
+							</div>
+						) : null}
+					</div>
+				),
+			},
+			{
+				key: "operator",
+				header: "Ответственный",
+				widthClass: "w-[130px]",
+				render: (cyc) => <span className="font-medium text-[var(--ink)]">{cyc.operatorName}</span>,
+			},
+			{
+				key: "status",
+				header: "Статус",
+				align: "center",
+				widthClass: "w-[110px]",
+				render: (cyc) => {
+					const isPassed = cyc.status === "passed";
+					return (
+						<DenteBadge
+							tone={isPassed ? "success" : "danger"}
+							icon={<CheckCircle2 strokeWidth={1.75} />}
+						>
+							{isPassed ? "Стерильно" : "Брак"}
+						</DenteBadge>
+					);
+				},
+			},
+		],
+		[],
+	);
 
-			{/* DESKTOP TABLE VIEW (1440x900) */}
-			<div className="sanpin-desktop-table" style={{ borderRadius: 8, border: "1px solid var(--line)", overflowX: "auto", background: "var(--paper)" }}>
-				<table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.8125rem", tableLayout: "fixed", fontVariantNumeric: "tabular-nums" }}>
-					<colgroup>
-						<col style={{ width: "110px" }} />
-						<col style={{ width: "140px" }} />
-						<col style={{ width: "130px" }} />
-						<col style={{ width: "180px" }} />
-						<col style={{ width: "180px" }} />
-						<col style={{ width: "auto" }} />
-						<col style={{ width: "130px" }} />
-						<col style={{ width: "105px" }} />
-					</colgroup>
-					<thead>
-						<tr style={{ background: "var(--paper-soft)", borderBottom: "1px solid var(--line)" }}>
-							<th style={{ padding: "8px 12px", textAlign: "left", fontWeight: 600 }}>Дата / Цикл</th>
-							<th style={{ padding: "8px 12px", textAlign: "left", fontWeight: 600 }}>Автоклав</th>
-							<th style={{ padding: "8px 12px", textAlign: "left", fontWeight: 600 }}>Партия / Очистка</th>
-							<th style={{ padding: "8px 12px", textAlign: "left", fontWeight: 600 }}>Параметры цикла</th>
-							<th style={{ padding: "8px 12px", textAlign: "left", fontWeight: 600 }}>Химический индикатор</th>
-							<th style={{ padding: "8px 12px", textAlign: "left", fontWeight: 600 }}>Крафт-пакеты / Наборы</th>
-							<th style={{ padding: "8px 12px", textAlign: "left", fontWeight: 600 }}>Ответственный</th>
-							<th style={{ padding: "8px 12px", textAlign: "center", fontWeight: 600 }}>Статус</th>
-						</tr>
-					</thead>
-					<tbody>
-						{cycles.length === 0 ? (
-							<SanPinTableEmptyState onAutofillShift={onAutofillShift} isAutofilling={isAutofilling} onQuickBatchNorm={onQuickBatchNorm} />
-						) : (
-							cycles.map((cyc) => <SanPinDesktopCycleRow key={cyc.id} cyc={cyc} />)
-						)}
-					</tbody>
-				</table>
+	return (
+		<div className="sanpin-cycles-container flex flex-col gap-3 max-w-full overflow-x-clip">
+			<div className="hidden md:block">
+				<DenteVirtualTable
+					rows={cycles}
+					columns={columns}
+					getRowKey={(cyc) => cyc.id}
+					rowHeightPx={64}
+					containerHeightPx={460}
+					ariaLabel="Журнал циклов стерилизации"
+					emptyState={
+						<SanPinTableEmptyState
+							onAutofillShift={onAutofillShift}
+							isAutofilling={isAutofilling}
+							onQuickBatchNorm={onQuickBatchNorm}
+						/>
+					}
+				/>
 			</div>
 
-			{/* MOBILE CARDS VIEW (390x844 Apple HIG) */}
-			<div className="sanpin-mobile-cards-wrap">
+			<div className="md:hidden">
 				<SanPinMobileCyclesCards
 					cycles={cycles}
 					onAutofillShift={onAutofillShift}

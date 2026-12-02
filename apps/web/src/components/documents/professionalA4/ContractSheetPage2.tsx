@@ -12,7 +12,7 @@ export function ContractSheetPage2({
 	cl: A4ClinicRequisites;
 }): React.JSX.Element {
 	return (
-		<section className="pro-a4-page-sheet">
+		<section className="pro-a4-page-sheet print-paper-sheet">
 			<div className="a4-sheet-body">
 				<div className="a4-running-header">
 					<span>

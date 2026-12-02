@@ -7,6 +7,7 @@
 
 import React from "react";
 import { Building2, PenTool, User } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 
 export interface ConsentSignersRowProps {
 	readonly isSignPadOpen: boolean;
@@ -48,21 +49,23 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 			{/* Интерактивная подпись пальцем/стилусом на Canvas */}
 			<div className="dente-signature-pad-box" data-testid="consent-signature-pad">
 				<div className="flex items-center justify-between">
-					<span className="text-xs font-semibold text-[var(--ink,#0f172a)] flex items-center gap-1.5">
-						<PenTool size={14} className="text-[var(--teal,#0d9488)]" />
-						Подпись на экране (Canvas)
+					<span className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5">
+						<PenTool size={14} className="text-[var(--primary)]" />
+						Подпись на экране
 					</span>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onToggleSignPad}
-						className="text-xs text-[var(--teal,#0d9488)] hover:underline font-medium cursor-pointer"
+						className="text-xs text-[var(--primary)] hover:underline"
 					>
 						{isSignPadOpen ? "Скрыть" : "Открыть холст"}
-					</button>
+					</DenteButton>
 				</div>
 
 				{!isSignPadOpen && (
-					<div className="text-[11px] text-emerald-600 font-medium mt-1">
+					<div className="text-xs text-[var(--ok-fg)] font-medium mt-1">
 						{currentStatusLabel}
 					</div>
 				)}
@@ -83,14 +86,16 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 							onTouchEnd={onStopDrawing}
 						/>
 						<div className="flex justify-between items-center mt-2">
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={onClearCanvas}
-								className="text-[11px] text-[var(--ink-muted,#64748b)] hover:text-red-500 cursor-pointer"
+								className="text-xs text-[var(--ink-muted)] hover:text-[var(--danger)]"
 							>
 								Очистить роспись
-							</button>
-							<span className="text-[11px] text-emerald-600 font-medium">
+							</DenteButton>
+							<span className="text-xs text-[var(--ok-fg)] font-medium">
 								{currentStatusLabel}
 							</span>
 						</div>
@@ -101,7 +106,7 @@ export const ConsentSignersRow: React.FC<ConsentSignersRowProps> = ({
 			{/* Реквизиты и статус врача */}
 			<div className="text-xs text-[var(--ink-muted,#64748b)] space-y-1.5 pt-2 border-t border-[var(--line,#e2e8f0)]">
 				<div className="font-semibold text-[var(--ink,#0f172a)] flex items-center gap-1.5">
-					<Building2 size={13} className="text-[var(--teal,#0d9488)]" />
+					<Building2 size={13} className="text-[var(--primary)]" />
 					{clinicName}
 				</div>
 				<div>Лицензия: {clinicLicense}</div>

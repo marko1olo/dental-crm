@@ -1,6 +1,5 @@
 import React from "react";
-import { createPortal } from "react-dom";
-import { ShieldCheck, X } from "lucide-react";
+import { DenteButton, ResponsiveModalSurface } from "../ui/index.js";
 import {
 	BactericidalAddEquipmentFormFields,
 	type BactericidalAddEquipmentFormFieldsProps,
@@ -22,76 +21,38 @@ export function BactericidalAddEquipmentModal({
 }: BactericidalAddEquipmentModalProps) {
 	if (!isOpen) return null;
 
-	const modalContent = (
-		<div
-			className="sanpin-modal-overlay"
-			role="dialog"
-			aria-modal="true"
-			aria-label="Регистрация бактерицидного облучателя"
-			onClick={onClose}
-		>
-			<div className="sanpin-modal" onClick={(e) => e.stopPropagation()}>
-				<div className="sanpin-modal-header">
-					<div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-						<ShieldCheck size={20} color="var(--teal, #0d9488)" />
-						<div>
-							<h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700 }}>
-								Регистрация бактерицидного облучателя
-							</h3>
-							<div style={{ fontSize: "0.75rem", color: "var(--muted, #64748b)" }}>
-								Санитарный режим • Паспорт установки и учет наработки часов
-							</div>
-						</div>
-					</div>
-					<button
-						type="button"
-						onClick={onClose}
-						style={{
-							background: "none",
-							border: "none",
-							cursor: "pointer",
-							display: "flex",
-							alignItems: "center",
-							justifyContent: "center",
-							color: "var(--muted)",
-							minHeight: "44px",
-							minWidth: "44px",
-						}}
-						aria-label="Закрыть"
-					>
-						<X size={20} />
-					</button>
-				</div>
-				<form onSubmit={onSubmit}>
-					<BactericidalAddEquipmentFormFields {...fieldProps} />
-					<div className="sanpin-modal-footer">
-						<button
-							type="button"
-							onClick={onClose}
-							className="sanpin-btn sanpin-btn-secondary"
-							style={{ minHeight: "44px" }}
-						>
-							Отмена
-						</button>
-						<button
-							type="submit"
-							aria-busy={submitting}
-							style={{ opacity: submitting ? 0.7 : 1, minHeight: "44px" }}
-							className="sanpin-btn sanpin-btn-primary"
-						>
-							Поставить на учет в журнале
-						</button>
-					</div>
-				</form>
-			</div>
-		</div>
-	);
+	const formId = "bactericidal-add-equipment-form";
 
-	const portalRoot = typeof document !== "undefined" ? document.getElementById("portal-root") : null;
-	if (portalRoot) {
-		return createPortal(modalContent, portalRoot);
-	}
-	return modalContent;
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Регистрация бактерицидного облучателя"
+			subtitle="Санитарный режим • Паспорт установки и учет наработки часов"
+			size="md"
+			testId="bactericidal-add-equipment-modal"
+			footer={
+				<div className="flex items-center justify-end gap-3 w-full">
+					<DenteButton type="button" variant="secondary" size="md" onClick={onClose}>
+						Отмена
+					</DenteButton>
+					<DenteButton
+						type="submit"
+						form={formId}
+						variant="primary"
+						size="md"
+						loading={submitting}
+					>
+						Поставить на учет в журнале
+					</DenteButton>
+				</div>
+			}
+		>
+			<form id={formId} onSubmit={onSubmit}>
+				<BactericidalAddEquipmentFormFields {...fieldProps} />
+			</form>
+		</ResponsiveModalSurface>
+	);
 }
 
 export { BactericidalAddEquipmentFormFields } from "./bactericidal/BactericidalAddEquipmentFormFields";

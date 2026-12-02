@@ -32,7 +32,7 @@ export function ConsentSheetPage1({
 		new Date().toLocaleDateString("ru-RU");
 
 	return (
-		<section className="pro-a4-page-sheet" data-testid="pro-a4-physical-sheet">
+		<section className="pro-a4-page-sheet print-paper-sheet" data-testid="pro-a4-physical-sheet">
 			<div className="a4-sheet-body">
 				<ConsentSheetHeader cl={cl} contractDate={contractDate} />
 

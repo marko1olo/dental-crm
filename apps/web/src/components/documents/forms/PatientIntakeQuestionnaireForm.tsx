@@ -1,6 +1,7 @@
 import React from "react";
 import type { PatientIntakePregnancyStatus } from "@dental/shared";
 import { FileEdit, Zap } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 import { AnamnesisField } from "../AnamnesisField";
 import { useDocumentStore } from "../../../store/documentStore";
 import { showToast } from "../../GlobalToast";
@@ -104,16 +105,17 @@ export const PatientIntakeQuestionnaireForm: React.FC<
 						фармакотерапия и специфические риски перед вмешательством.
 					</p>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={handleFillNormInOneClick}
-					className="min-h-[44px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] shadow-xs flex items-center gap-2 cursor-pointer transition-all active:scale-98"
 					data-testid="btn-intake-fill-norm"
 					title="Заполнить все поля анкеты физиологической нормой (соматически здоров)"
+					leftIcon={<Zap className="w-4 h-4 text-[var(--ink-muted)]" aria-hidden="true" />}
 				>
-					<Zap size={16} className="text-[var(--ink-muted)] shrink-0" aria-hidden="true" />
-					<span>Пациент соматически здоров / Противопоказаний нет</span>
-				</button>
+					Пациент соматически здоров — противопоказаний нет
+				</DenteButton>
 			</div>
 			<details
 				className="document-manual-override"

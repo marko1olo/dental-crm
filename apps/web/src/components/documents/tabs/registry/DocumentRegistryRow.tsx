@@ -5,6 +5,7 @@
 
 import React from "react";
 import { CheckCircle2, FileSignature, FileText, Loader2, Printer } from "lucide-react";
+import { DenteButton } from "../../../ui/index.js";
 import { CANONICAL_DOCUMENT_STATUS_LABELS, documentRowLifecycleGuidance } from "../../documentAutonomy";
 import type { DocumentRowProps } from "./documentRegistryTypes";
 import { DocumentRowActionMenu } from "./DocumentRowActionMenu";
@@ -49,7 +50,7 @@ export const DocumentRegistryRow: React.FC<DocumentRowProps> = React.memo(
 						{document.taxYear ? ` · ${document.taxYear}` : ""}
 						{(document.doctorSignedAt || document.cryptoSignaturePkcs7) && (
 							<span
-								className="document-source-badge official-form border border-[var(--primary,#0d9488)] text-[var(--primary,#0d9488)] bg-[var(--primary,#0d9488)]/10 font-semibold rounded px-1.5 py-0.5 text-[11px]"
+								className="document-source-badge official-form border border-[var(--primary)] text-[var(--primary)] bg-[var(--primary)]/10 font-semibold rounded px-1.5 py-0.5 text-[11px]"
 								title={`Подписано электронной подписью: ${document.doctorCertSubject || ""}${document.doctorCertSerial ? ` (${document.doctorCertSerial})` : ""}`}
 							>
 								Подписан ЭЦП
@@ -64,8 +65,10 @@ export const DocumentRegistryRow: React.FC<DocumentRowProps> = React.memo(
 					<legend className="sr-only">{`Действия с документом: ${actionContext}`}</legend>
 
 					{document.status === "draft" ? (
-						<button
-							className="tactile-doc-btn tactile-doc-btn--primary doc-link min-h-[44px] sm:min-h-[36px] sm:h-8 cursor-pointer"
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							className="tactile-doc-btn doc-link min-h-[44px] sm:min-h-[32px] sm:h-8"
 							type="button"
 							aria-busy={isSaving || undefined}
 							onClick={() => {
@@ -75,35 +78,45 @@ export const DocumentRegistryRow: React.FC<DocumentRowProps> = React.memo(
 							aria-describedby={guidanceId}
 							aria-label={`Выдать на бумаге: ${actionContext}`}
 							data-testid={`btn-issue-doc-${document.id}`}
+							leftIcon={
+								isSaving ? (
+									<Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+								) : (
+									<FileSignature className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />
+								)
+							}
 						>
-							{isSaving ? <Loader2 size={14} className="shrink-0 animate-spin" aria-hidden="true" /> : <FileSignature size={14} className="shrink-0" aria-hidden="true" />}
-							<span>{isSaving ? "Выдача..." : "Выдать на бумаге"}</span>
-						</button>
+							{isSaving ? "Выдача..." : "Выдать на бумаге"}
+						</DenteButton>
 					) : (
-						<button
-							className="tactile-doc-btn tactile-doc-btn--secondary doc-link min-h-[44px] sm:min-h-[36px] sm:h-8"
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							className="tactile-doc-btn doc-link min-h-[44px] sm:min-h-[32px] sm:h-8"
 							type="button"
 							onClick={() => void downloadIssuedDocumentPdf(document.id)}
 							aria-describedby={guidanceId}
-							aria-label={`Печать / Скачать PDF: ${actionContext}`}
+							aria-label={`Печать или скачать PDF: ${actionContext}`}
 							data-testid={`btn-pdf-doc-${document.id}`}
+							leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />}
 						>
-							<Printer size={14} className="text-[var(--primary,#0d9488)] shrink-0" aria-hidden="true" />
-							<span>Печать / PDF</span>
-						</button>
+							Печать и PDF
+						</DenteButton>
 					)}
 
-					<button
-						className="tactile-doc-btn tactile-doc-btn--ghost doc-link min-h-[44px] sm:min-h-[36px] sm:h-8"
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						className="tactile-doc-btn doc-link min-h-[44px] sm:min-h-[32px] sm:h-8"
 						type="button"
 						onClick={() => void openIssuedDocumentHtml(document.id)}
 						aria-describedby={guidanceId}
 						aria-label={`Открыть HTML документа: ${actionContext}`}
 						data-testid={`btn-open-doc-${document.id}`}
+						leftIcon={<FileText className="w-3.5 h-3.5 text-[var(--ink-muted)]" aria-hidden="true" />}
 					>
-						<FileText size={14} className="text-[var(--muted)] shrink-0" aria-hidden="true" />
-						<span>Открыть</span>
-					</button>
+						Открыть
+					</DenteButton>
 
 					<DocumentRowActionMenu {...props} actionContext={actionContext} />
 				</fieldset>

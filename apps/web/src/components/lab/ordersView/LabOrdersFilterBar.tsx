@@ -7,6 +7,7 @@ import {
 	RefreshCw,
 	Search,
 } from "lucide-react";
+import { DenteButton, DenteSelect } from "../../ui/index.js";
 import type { LabOrdersFilterBarProps } from "./types";
 
 export function LabOrdersFilterBar({
@@ -37,7 +38,7 @@ export function LabOrdersFilterBar({
 					{metrics.overdue > 0 && (
 						<>
 							<span>•</span>
-							<span className="text-[var(--danger,#ef4444)] font-bold">Просрочено: {metrics.overdue}</span>
+							<span className="text-[var(--danger)] font-bold">Просрочено: {metrics.overdue}</span>
 						</>
 					)}
 				</div>
@@ -55,65 +56,70 @@ export function LabOrdersFilterBar({
 						className="w-full h-9 min-h-[36px] pl-[38px] pr-2 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[13px] text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:ring-1 focus:ring-[var(--primary)] focus:outline-none transition-colors"
 					/>
 				</div>
-				<select
-					value={doctorFilter}
-					onChange={(e) => onDoctorFilterChange(e.target.value)}
-					className="hidden lg:block h-9 min-h-[36px] px-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-xs text-[var(--ink)] focus:ring-1 focus:ring-[var(--primary)] focus:outline-none cursor-pointer min-w-[96px] max-w-[140px] shrink"
-					aria-label="Фильтр по врачу"
-				>
-					<option value="all">Все врачи</option>
-					{doctorsList.map((doc: string) => (
-						<option key={doc} value={doc}>{doc}</option>
-					))}
-				</select>
+				<div className="hidden lg:block min-w-[116px] max-w-[160px] shrink">
+					<DenteSelect
+						value={doctorFilter}
+						onChange={onDoctorFilterChange}
+						ariaLabel="Фильтр по врачу"
+						options={[
+							{ value: "all", label: "Все врачи" },
+							...doctorsList.map((doc: string) => ({ value: doc, label: doc })),
+						]}
+					/>
+				</div>
 			</div>
 
 			{/* Right: Actions (Прейскурант, Обновить, Новый наряд) */}
 			<div className="flex items-center gap-1.5 shrink-0">
 				{onOpenHubModal && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={onOpenHubModal}
-						className="h-9 min-h-[36px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] font-medium text-xs shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer"
 						data-testid="btn-open-lab-hub"
 						title="Канбан-хаб лаборатории"
+						leftIcon={<Layers className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}
 					>
-						<Layers className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
 						<span className="hidden sm:inline">Канбан-хаб</span>
-					</button>
+					</DenteButton>
 				)}
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={onOpenPriceMatrix}
-					className="h-9 min-h-[36px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] font-medium text-xs shadow-2xs transition-colors flex items-center gap-1.5 cursor-pointer"
 					data-testid="btn-open-price-matrix"
 					title="Прейскурант и себестоимость лаборатории"
+					leftIcon={<DollarSign className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}
 				>
-					<DollarSign className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
 					<span className="hidden sm:inline">Прейскурант</span>
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={onRefresh}
-					className="h-9 w-9 min-h-[36px] min-w-[36px] rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] shadow-2xs transition-colors flex items-center justify-center cursor-pointer"
+					className="w-9 px-0"
 					title="Обновить список"
+					aria-label="Обновить список"
 					data-testid="lab-orders-refresh-btn"
-				>
-					<RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin text-[var(--primary)]" : ""}`} />
-				</button>
+					leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin text-[var(--primary)]" : ""}`} />}
+				/>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="md"
 					onClick={onOpenNewOrder}
-					className="h-9 min-h-[36px] px-3.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-medium text-xs shadow-2xs transition-all inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 active:scale-95"
 					data-testid="lab-orders-new-order-btn"
-					title="Новый наряд в лабораторию"
+					title="Создать новый наряд в лабораторию"
+					leftIcon={<Plus className="w-3.5 h-3.5" />}
 				>
-					<Plus className="w-3.5 h-3.5" />
-					<span>Новый наряд в лабораторию</span>
-				</button>
+					Новый наряд
+				</DenteButton>
 			</div>
 		</header>
 	);

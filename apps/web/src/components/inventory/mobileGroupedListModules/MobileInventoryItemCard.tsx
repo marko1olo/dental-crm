@@ -2,6 +2,7 @@ import {
 	AlertTriangle, CheckCircle2, Clock, Layers, Minus, Package, ShieldCheck, Sparkles, Syringe, Target,
 } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui/index.js";
 import { getExpiryTrafficLight } from "../WarehouseStockTable.js";
 import { getCategoryBadge } from "../inventoryCategoryBadges.js";
 import type { InventoryItem } from "../inventoryDataMappers.js";
@@ -94,10 +95,13 @@ export const MobileInventoryItemCard: React.FC<MobileInventoryItemCardProps> = (
 				</div>
 			</div>
 
-			<button
+			<DenteButton
 				type="button"
-				className="mobile-inventory-quick-deduct-btn"
-				aria-busy={isDeducting}
+				variant="secondary"
+				size="sm"
+				className="mobile-inventory-quick-deduct-btn shrink-0"
+				loading={isDeducting}
+				leftIcon={<Minus className="w-3.5 h-3.5 shrink-0 text-[var(--danger)]" strokeWidth={1.75} aria-hidden="true" />}
 				onClick={(e) => {
 					e.stopPropagation();
 					if (!isDeducting) {
@@ -108,9 +112,8 @@ export const MobileInventoryItemCard: React.FC<MobileInventoryItemCardProps> = (
 				title={`Быстро списать 1 ${item.unit || "шт."} прямо у кресла`}
 				data-testid={`btn-quick-deduct-${item.id}`}
 			>
-				<Minus size={13} aria-hidden="true" className="shrink-0 text-rose-500" />
-				<span className="font-bold text-xs whitespace-nowrap">−1 {item.unit || "шт."}</span>
-			</button>
+				−1 {item.unit || "шт."}
+			</DenteButton>
 		</div>
 	);
 };

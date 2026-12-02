@@ -7,6 +7,7 @@
 
 import React from "react";
 import { AlertTriangle, Calendar, ShoppingCart } from "lucide-react";
+import { DenteButton, DenteStatusBanner } from "../../ui/index.js";
 import { showToast } from "../../GlobalToast.js";
 
 export interface BatchWriteoffShiftStatsProps {
@@ -87,15 +88,16 @@ export const BatchWriteoffShiftStats: React.FC<BatchWriteoffShiftStatsProps> = (
 							</p>
 						</div>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						data-testid="btn-generate-supplier-order"
 						onClick={handleOrderClick}
-						className="self-start min-h-[44px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-[var(--ink)] bg-[var(--warning-soft,#fef3c7)] hover:opacity-90 border border-[var(--warning,#f59e0b)]/30 transition-colors cursor-pointer"
+						leftIcon={<ShoppingCart className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />}
 					>
-						<ShoppingCart size={14} className="shrink-0" />
-						<span>+ Сформировать заказ поставщику при наличии дефицита</span>
-					</button>
+						Сформировать заказ поставщику при дефиците
+					</DenteButton>
 				</div>
 			)}
 		</div>

@@ -6,6 +6,7 @@
 import { calculateLampOperatingHours } from "@dental/shared";
 import { CheckCircle2, Sparkles } from "lucide-react";
 import React, { useMemo, useState } from "react";
+import { DenteButton, DenteCard } from "../../ui/index.js";
 import { showToast } from "../../GlobalToast.js";
 import { CabinetLampDurationSelector } from "./CabinetLampDurationSelector.js";
 import { CabinetLampStatusBadge } from "./CabinetLampStatusBadge.js";
@@ -48,49 +49,39 @@ export function CabinetBactericidalTimer({
 	};
 
 	return (
-		<div
-			className="cabinet-bactericidal-timer-card"
-			style={{
-				marginTop: "0.75rem", background: "var(--paper, #ffffff)",
-				border: "1px solid var(--paper-border, #e2e8f0)", borderRadius: "0.75rem", padding: "0.85rem 1.1rem",
-			}}
-		>
+		<DenteCard padding="sm" className="cabinet-bactericidal-timer-card mt-3">
 			<CabinetLampStatusBadge
 				lampModel={lampModel} selectedCabinet={selectedCabinet} operatingHours={operatingHours}
 				maxLampHours={maxLampHours} lampStatus={lampCalc.lampStatus} remainingPercent={lampCalc.remainingPercent}
 			/>
 
-			<div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1rem", alignItems: "center" }}>
+			<div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
 				<CabinetLampDurationSelector
 					selectedDurationMinutes={selectedDurationMinutes}
 					setSelectedDurationMinutes={setSelectedDurationMinutes}
 				/>
 
-				<div style={{ display: "flex", alignItems: "center", gap: "0.75rem", justifyContent: "flex-end", flexWrap: "wrap" }}>
+				<div className="flex items-center gap-3 justify-end flex-wrap">
 					{lastLoggedAt && (
-						<div style={{ fontSize: "0.78rem", color: "var(--ok-fg, #059669)", fontWeight: 600, display: "flex", alignItems: "center", gap: "0.25rem" }}>
+						<div className="text-xs text-[var(--success)] font-semibold flex items-center gap-1">
 							<CheckCircle2 size={13} />
 							<span>Зафиксировано в {lastLoggedAt}</span>
 						</div>
 					)}
 
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="md"
 						onClick={handleLogExposureToSanpin}
-						className="primary-button sanpin-btn-primary"
-						style={{
-							minHeight: "44px", padding: "0.5rem 1.15rem", fontSize: "0.85rem", fontWeight: 700,
-							cursor: "pointer", background: "var(--teal, #0d9488)", color: "#ffffff", borderRadius: "0.5rem",
-							display: "inline-flex", alignItems: "center", gap: "0.4rem", boxShadow: "0 1px 3px rgba(13, 148, 136, 0.2)",
-						}}
+						leftIcon={<Sparkles className="w-4 h-4" />}
 						data-testid="bactericidal-log-cycle-btn"
 						title="Зафиксировать цикл работы рециркулятора в журнале"
 					>
-						<Sparkles size={16} />
-						<span>Зафиксировать цикл ({selectedDurationMinutes} мин)</span>
-					</button>
+						Зафиксировать цикл ({selectedDurationMinutes} мин)
+					</DenteButton>
 				</div>
 			</div>
-		</div>
+		</DenteCard>
 	);
 }

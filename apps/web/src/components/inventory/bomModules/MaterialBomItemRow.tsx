@@ -1,17 +1,12 @@
 /**
  * MaterialBomItemRow.tsx — Строка материала в технологической карте расхода (BOM).
- *
- * Отображает:
- * 1. Название расходника с гарантированным клиренсом текста.
- * 2. Норму списания и каноническую единицу измерения (г, мл, шт, карпулы).
- * 3. Цену за единицу и себестоимость нормы.
- * 4. Тактильный бейдж наличия на складе с предупреждением о дефиците.
- * 5. Кнопки быстрого редактирования и удаления.
+ * Адаптирован под UI Kit примитивы (DenteBadge, DenteButton, DenteMoney).
  */
 
+import { formatInventoryUnitRu, rublesToKopecks } from "@dental/shared";
 import { AlertTriangle, CheckCircle2, Edit3, Trash2 } from "lucide-react";
 import React from "react";
-import { formatInventoryUnitRu } from "@dental/shared";
+import { DenteBadge, DenteButton, DenteMoney } from "../../ui/index.js";
 import type { ProcedureMaterialRuleViewItem } from "./materialBomTypes.js";
 
 export interface MaterialBomItemRowProps {
@@ -27,7 +22,8 @@ export function MaterialBomItemRow({
 }: MaterialBomItemRowProps) {
 	const qty = Number(rule.quantityToDeduct ?? 0);
 	const unitPrice = Number(rule.unitCostRub ?? 0);
-	const lineCost = qty * unitPrice;
+	const unitKopecks = unitPrice > 0 ? rublesToKopecks(unitPrice) : null;
+	const lineKopecks = qty > 0 && unitPrice > 0 ? Math.round(qty * rublesToKopecks(unitPrice)) : null;
 	const stock = Number(rule.stockQuantity ?? 0);
 	const isDeficit = stock < qty;
 	const isLow = stock <= (Number(rule.criticalThreshold ?? 0) || 5);
@@ -36,60 +32,52 @@ export function MaterialBomItemRow({
 	return (
 		<tr key={rule.id}>
 			<td>
-				<strong style={{ color: "var(--ink)", paddingLeft: 4 }}>{rule.itemName}</strong>
+				<strong className="text-[var(--ink)] pl-1">{rule.itemName}</strong>
 			</td>
 			<td>
-				<span style={{ fontWeight: 700, color: "var(--teal-dark, #0f766e)" }}>
+				<span className="font-bold text-[var(--primary)] font-mono tabular-nums">
 					{qty.toLocaleString("ru-RU", { maximumFractionDigits: 4 })}
 				</span>
 			</td>
 			<td>{unitLabel}</td>
 			<td>
-				{unitPrice > 0
-					? `${unitPrice.toLocaleString("ru-RU", { maximumFractionDigits: 2 })} ₽`
-					: "—"}
+				<DenteMoney kopecks={unitKopecks} showKopecks size="xs" />
 			</td>
 			<td>
-				{lineCost > 0
-					? `${lineCost.toLocaleString("ru-RU", { maximumFractionDigits: 2 })} ₽`
-					: "—"}
+				<DenteMoney kopecks={lineKopecks} showKopecks size="sm" />
 			</td>
 			<td>
-				<span
-					className={`material-boms-stock-badge ${
-						isDeficit
-							? "material-boms-stock-crit"
-							: isLow
-								? "material-boms-stock-warn"
-								: "material-boms-stock-ok"
-					}`}
+				<DenteBadge
+					tone={isDeficit ? "danger" : isLow ? "warning" : "success"}
+					icon={
+						isDeficit ? (
+							<AlertTriangle strokeWidth={1.75} />
+						) : (
+							<CheckCircle2 strokeWidth={1.75} />
+						)
+					}
 				>
-					{isDeficit ? (
-						<AlertTriangle size={12} />
-					) : (
-						<CheckCircle2 size={12} />
-					)}
 					{stock.toLocaleString("ru-RU", { maximumFractionDigits: 3 })} {unitLabel}
-				</span>
+				</DenteBadge>
 			</td>
-			<td style={{ textAlign: "right" }}>
-				<div style={{ display: "inline-flex", gap: 6 }}>
-					<button
-						type="button"
-						className="material-boms-icon-btn"
+			<td className="text-right">
+				<div className="inline-flex gap-1.5">
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						leftIcon={<Edit3 strokeWidth={1.75} />}
 						title="Изменить норму расхода"
+						aria-label={`Изменить ${rule.itemName}`}
 						onClick={() => onEdit(rule)}
-					>
-						<Edit3 size={15} />
-					</button>
-					<button
-						type="button"
-						className="material-boms-icon-btn material-boms-icon-btn-danger"
+					/>
+					<DenteButton
+						variant="destructive-ghost"
+						size="sm"
+						leftIcon={<Trash2 strokeWidth={1.75} />}
 						title="Удалить материал из нормы расхода"
+						aria-label={`Удалить ${rule.itemName}`}
 						onClick={() => onDelete(rule.id)}
-					>
-						<Trash2 size={15} />
-					</button>
+					/>
 				</div>
 			</td>
 		</tr>

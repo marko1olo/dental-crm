@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { CalendarCheck, Copy, Send, X } from "lucide-react";
+import { CalendarCheck, Copy, Send } from "lucide-react";
+import { DenteButton, ResponsiveModalSurface } from "../ui/index.js";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import { openWhatsAppChat, generateOrthopedicReadyMessage } from "../../store/telephonyClinical";
@@ -134,42 +135,76 @@ export function DentalLabReadyInClinicModal({
 	};
 
 	return (
-		<div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 max-sm:p-0 max-sm:items-end bg-black/75 backdrop-blur-sm" role="dialog" aria-modal="true" data-testid="dental-lab-ready-in-clinic-modal">
-			<div className="relative w-full max-w-lg bg-[var(--paper)] border border-[var(--line)] rounded-2xl max-sm:rounded-t-[24px] max-sm:rounded-b-none p-4 sm:p-5 shadow-2xl space-y-4 max-sm:max-h-[92vh] overflow-y-auto">
-				<div className="sm:hidden w-9 h-1.5 bg-[var(--line)] rounded-full mx-auto mb-1 shrink-0 pointer-events-none" aria-hidden="true" />
-				<div className="flex items-center justify-between pb-3 border-b border-[var(--line)]">
-					<div>
-						<h3 className="text-base font-semibold text-[var(--ink)]">Работа доставлена в клинику</h3>
-						<p className="text-xs text-[var(--ink-muted)]">Наряд #{order.orderNumber} · {order.patientName}</p>
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Работа доставлена в клинику"
+			subtitle={`Наряд #${order.orderNumber} · ${order.patientName}`}
+			size="md"
+			testId="dental-lab-ready-in-clinic-modal"
+			footer={
+				<div className="flex flex-wrap items-center justify-between gap-2 w-full">
+					<div className="flex items-center gap-2">
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="md"
+							onClick={handleCopy}
+							leftIcon={<Copy className="w-4 h-4" />}
+						>
+							Копировать
+						</DenteButton>
+						{channel === "whatsapp" && (
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="md"
+								onClick={handleSendWhatsApp}
+								leftIcon={<Send className="w-4 h-4" />}
+							>
+								Открыть чат
+							</DenteButton>
+						)}
 					</div>
-					<button type="button" onClick={onClose} className="w-11 h-11 sm:w-9 sm:h-9 rounded-lg border border-[var(--line)] bg-[var(--paper)] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer shrink-0" aria-label="Закрыть">
-						<X className="w-4 h-4 shrink-0" />
-					</button>
+					<DenteButton
+						type="button"
+						variant="primary"
+						size="md"
+						onClick={handleSchedule}
+						data-testid="btn-lab-schedule-appointment"
+						leftIcon={<CalendarCheck className="w-4 h-4" />}
+					>
+						Записать на примерку
+					</DenteButton>
 				</div>
+			}
+		>
+			<div className="space-y-4">
 				<div className="flex gap-2 border-b border-[var(--line)] pb-2">
-					<button type="button" onClick={() => setChannel("whatsapp")} className={`dente-btn-pill ${channel === "whatsapp" ? "active" : ""}`}>WhatsApp</button>
-					<button type="button" onClick={() => setChannel("sms")} className={`dente-btn-pill ${channel === "sms" ? "active" : ""}`}>SMS</button>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={() => setChannel("whatsapp")}
+						className={channel === "whatsapp" ? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)] font-semibold" : ""}
+					>
+						WhatsApp
+					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={() => setChannel("sms")}
+						className={channel === "sms" ? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)] font-semibold" : ""}
+					>
+						СМС
+					</DenteButton>
 				</div>
 				<div className="p-3 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] text-xs text-[var(--ink)] whitespace-pre-wrap font-sans max-h-40 overflow-y-auto">
 					{msgText}
 				</div>
-				<div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--line)]">
-					<div className="flex items-center gap-2">
-						<button type="button" onClick={handleCopy} className="h-11 sm:h-9 px-3.5 rounded-xl sm:rounded-lg text-sm font-medium inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer shrink-0">
-							<Copy className="w-4 h-4 shrink-0" /><span>Копировать</span>
-						</button>
-						{channel === "whatsapp" && (
-							<button type="button" onClick={handleSendWhatsApp} className="h-11 sm:h-9 px-3.5 rounded-xl sm:rounded-lg text-sm font-medium inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer shrink-0">
-								<Send className="w-4 h-4 shrink-0" /><span>Открыть чат</span>
-							</button>
-						)}
-					</div>
-					<button type="button" onClick={handleSchedule} className="h-11 sm:h-9 px-3.5 rounded-xl sm:rounded-lg text-sm font-medium inline-flex items-center justify-center gap-2 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-sm cursor-pointer shrink-0" data-testid="btn-lab-schedule-appointment">
-						<CalendarCheck className="w-4 h-4 shrink-0" /><span>Записать на примерку</span>
-					</button>
-				</div>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
 }
 

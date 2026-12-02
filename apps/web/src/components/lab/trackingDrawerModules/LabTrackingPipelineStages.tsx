@@ -1,5 +1,6 @@
 import React from "react";
 import { Check } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 import { type LabOrderStageKey, LAB_ORDER_STAGES, CANONICAL_5_CLINICAL_LAB_STATUSES, mapTo5StageLabStatus } from "../labMath";
 
 export interface LabTrackingPipelineStagesProps {
@@ -15,16 +16,15 @@ export function LabTrackingPipelineStages({
 		<div className="space-y-3">
 			<div className="flex items-center justify-between">
 				<label className="text-sm font-bold text-[var(--ink)]">Клинические статусы наряда ЗТЛ</label>
-				<span className="text-xs text-[var(--muted)]">
+				<span className="text-xs text-[var(--ink-muted)]">
 					{currentStageIndex >= 0 ? `Этап ${currentStageIndex + 1} из ${LAB_ORDER_STAGES.length}` : "Выберите статус"}
 				</span>
 			</div>
 
-			{/* 5-Stage Stepper Bar */}
 			<div className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2" data-testid="lab-drawer-5stage-stepper">
-				<div className="text-[11px] font-bold text-[var(--muted)] flex justify-between">
+				<div className="text-[11px] font-bold text-[var(--ink-muted)] flex justify-between">
 					<span>5 этапов клинического трекинга</span>
-					<span className="text-[10px] text-[var(--muted)] font-medium">Стандарт лаборатории</span>
+					<span className="text-[10px] text-[var(--ink-muted)] font-medium">Стандарт лаборатории</span>
 				</div>
 				<div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 text-center">
 					{CANONICAL_5_CLINICAL_LAB_STATUSES.map((item) => {
@@ -34,48 +34,56 @@ export function LabTrackingPipelineStages({
 						const isPassed = currentStep >= item.step;
 
 						return (
-							<button
-								key={item.id} type="button"
+							<DenteButton
+								key={item.id}
+								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => {
 									handleAdvanceStage(item.id);
 								}}
-								className={`p-2 sm:p-1.5 rounded-lg border text-center transition-all cursor-pointer min-h-[44px] sm:min-h-[38px] flex flex-col justify-center touch-manipulation ${
+								className={`p-2 sm:p-1.5 min-h-[44px] sm:min-h-[38px] h-auto flex-col justify-center ${
 									item.step === 5 ? "col-span-2 sm:col-span-1" : ""
-								} ${isCurrent ? "bg-[var(--teal)] text-white border-[var(--teal)] font-bold shadow-xs ring-1 ring-[var(--teal)]" : isPassed ? "bg-[var(--teal-surface)] border-[var(--teal-soft)] text-[var(--teal)] font-semibold" : "bg-[var(--paper)] border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)]"}`}
-								data-testid={`drawer-5stage-step-${item.id}`} title={item.descRu}
+								} ${isCurrent ? "bg-[var(--primary)] text-white border-[var(--primary)] font-bold ring-1 ring-[var(--primary)]" : isPassed ? "bg-[var(--primary-soft)] border-[var(--primary)]/30 text-[var(--primary)] font-semibold" : ""}`}
+								data-testid={`drawer-5stage-step-${item.id}`}
+								title={item.descRu}
 							>
 								<div className="text-[9px] font-bold">Эт. {item.step}</div>
 								<div className="text-[11px] font-bold truncate">{item.shortLabelRu}</div>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
 			</div>
 
-			{/* Technological Stages List */}
 			<div className="space-y-2">
 				{LAB_ORDER_STAGES.map((stage, idx) => {
 					const isCurrent = activeStage === stage.id;
 					const isPassed = currentStageIndex > idx;
 
 					return (
-						<button
-							key={stage.id} type="button" onClick={() => handleAdvanceStage(stage.id)}
-							className={`w-full min-h-[48px] p-3 rounded-xl border text-left transition-all flex items-center justify-between gap-3 ${
-								isCurrent ? `${stage.color} ring-2 ring-[var(--teal-soft)] shadow-md font-bold` : isPassed ? "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--ink-2)]" : "bg-[var(--paper)] border-[var(--line)] text-[var(--muted)] opacity-60 hover:opacity-100"
+						<DenteButton
+							key={stage.id}
+							type="button"
+							variant="secondary"
+							size="lg"
+							fullWidth
+							onClick={() => handleAdvanceStage(stage.id)}
+							className={`min-h-[48px] h-auto p-3 text-left justify-between gap-3 ${
+								isCurrent ? `${stage.color} ring-2 ring-[var(--primary)]/30 shadow-md font-bold` : isPassed ? "bg-[var(--paper-soft)]" : "opacity-60 hover:opacity-100"
 							}`}
 						>
 							<div className="flex items-center gap-3">
-								<div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${isPassed || isCurrent ? "bg-[var(--teal)] text-white" : "bg-[var(--line)] text-[var(--muted)]"}`}>
+								<div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold ${isPassed || isCurrent ? "bg-[var(--primary)] text-white" : "bg-[var(--line)] text-[var(--ink-muted)]"}`}>
 									{isPassed ? <Check className="w-4 h-4" /> : stage.step}
 								</div>
 								<div>
 									<div className="text-xs sm:text-sm font-bold text-[var(--ink)]">{stage.name}</div>
-									<div className="text-[11px] text-[var(--muted)]">{stage.desc}</div>
+									<div className="text-[11px] text-[var(--ink-muted)]">{stage.desc}</div>
 								</div>
 							</div>
-							{isCurrent && <span className="px-2.5 py-1 text-xs font-bold rounded-lg bg-[var(--teal)] text-white shadow-sm flex-shrink-0">Текущий</span>}
-						</button>
+							{isCurrent && <span className="px-2.5 py-1 text-xs font-bold rounded-lg bg-[var(--primary)] text-white shadow-sm flex-shrink-0">Текущий</span>}
+						</DenteButton>
 					);
 				})}
 			</div>

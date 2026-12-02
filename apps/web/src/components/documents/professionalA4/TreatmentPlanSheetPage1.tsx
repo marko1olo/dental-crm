@@ -8,7 +8,7 @@ export function TreatmentPlanSheetPage1({
 	treatmentPlanData: A4DocumentTreatmentPlanData;
 }): React.JSX.Element {
 	return (
-		<section className="pro-a4-page-sheet" data-testid="pro-a4-physical-sheet">
+		<section className="pro-a4-page-sheet print-paper-sheet" data-testid="pro-a4-physical-sheet">
 			<div className="a4-sheet-body">
 				<header className="a4-header">
 					<div className="a4-clinic-name">
@@ -95,7 +95,7 @@ export function TreatmentPlanSheetPage1({
 					Этапы и калькуляция лечебных мероприятий
 				</h2>
 				<TreatmentPlanStagesTable
-					stages={treatmentPlanData.stages.slice(0, 2)}
+					stages={treatmentPlanData.stages}
 				/>
 			</div>
 

@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui/index.js";
 import type { DocumentCategoryTab } from "../DocumentNavTabs";
 
 export interface FilterCategoryTabsProps {
@@ -7,49 +8,38 @@ export interface FilterCategoryTabsProps {
 	readonly categoryCounts?: Record<DocumentCategoryTab, number> | undefined;
 }
 
+const CATEGORY_OPTIONS: readonly { readonly id: DocumentCategoryTab; readonly label: string }[] = [
+	{ id: "all", label: "Все" },
+	{ id: "intake", label: "Первичные" },
+	{ id: "clinical", label: "Клинические" },
+	{ id: "finance_tax", label: "Финансы и ФНС" },
+	{ id: "certificates_sanpin", label: "Стерилизация" },
+];
+
 export function FilterCategoryTabs({
 	activeCategoryTab,
 	onSelectCategoryTab,
 	categoryCounts,
 }: FilterCategoryTabsProps): React.JSX.Element {
 	return (
-		<div className="document-filter-group" role="group" aria-label="Фильтр по разделу документов">
+		<div className="document-filter-group flex items-center gap-1.5 flex-wrap" role="group" aria-label="Фильтр по разделу документов">
 			<span className="document-filter-label">Раздел:</span>
-			<button
-				type="button"
-				className={`document-filter-chip ${activeCategoryTab === "all" ? "active" : ""}`}
-				onClick={() => onSelectCategoryTab("all")}
-			>
-				Все{categoryCounts?.all !== undefined ? ` (${categoryCounts.all})` : ""}
-			</button>
-			<button
-				type="button"
-				className={`document-filter-chip ${activeCategoryTab === "intake" ? "active" : ""}`}
-				onClick={() => onSelectCategoryTab("intake")}
-			>
-				Первичные{categoryCounts?.intake !== undefined ? ` (${categoryCounts.intake})` : ""}
-			</button>
-			<button
-				type="button"
-				className={`document-filter-chip ${activeCategoryTab === "clinical" ? "active" : ""}`}
-				onClick={() => onSelectCategoryTab("clinical")}
-			>
-				Клинические{categoryCounts?.clinical !== undefined ? ` (${categoryCounts.clinical})` : ""}
-			</button>
-			<button
-				type="button"
-				className={`document-filter-chip ${activeCategoryTab === "finance_tax" ? "active" : ""}`}
-				onClick={() => onSelectCategoryTab("finance_tax")}
-			>
-				Финансы/ФНС{categoryCounts?.finance_tax !== undefined ? ` (${categoryCounts.finance_tax})` : ""}
-			</button>
-			<button
-				type="button"
-				className={`document-filter-chip ${activeCategoryTab === "certificates_sanpin" ? "active" : ""}`}
-				onClick={() => onSelectCategoryTab("certificates_sanpin")}
-			>
-				Стерилизация{categoryCounts?.certificates_sanpin !== undefined ? ` (${categoryCounts.certificates_sanpin})` : ""}
-			</button>
+			{CATEGORY_OPTIONS.map((opt) => {
+				const count = categoryCounts?.[opt.id];
+				const active = activeCategoryTab === opt.id;
+				return (
+					<DenteButton
+						key={opt.id}
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={() => onSelectCategoryTab(opt.id)}
+						className={active ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-semibold" : ""}
+					>
+						{opt.label}{count !== undefined ? ` (${count})` : ""}
+					</DenteButton>
+				);
+			})}
 		</div>
 	);
 }

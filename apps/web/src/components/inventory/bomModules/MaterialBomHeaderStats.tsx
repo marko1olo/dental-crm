@@ -1,5 +1,6 @@
 import { Database, Plus, RefreshCw, Sparkles } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui/index.js";
 import { MaterialBomFilterBar } from "./MaterialBomFilterBar.js";
 import { MaterialBomStatsCards } from "./MaterialBomStatsCards.js";
 import type { MaterialBomStats } from "./materialBomTypes.js";
@@ -34,7 +35,7 @@ export function MaterialBomHeaderStats({
 			<div className="material-boms-header">
 				<div className="material-boms-header-info">
 					<div className="material-boms-header-icon">
-						<Database size={24} />
+						<Database size={24} strokeWidth={1.75} />
 					</div>
 					<div>
 						<h2 className="material-boms-title">
@@ -46,45 +47,45 @@ export function MaterialBomHeaderStats({
 					</div>
 				</div>
 
-				<div className="material-boms-header-actions">
-					<button
-						type="button"
-						className="material-boms-btn material-boms-btn-secondary"
+				<div className="material-boms-header-actions flex flex-wrap items-center gap-2">
+					<DenteButton
+						variant="secondary"
+						size="md"
+						loading={isLoading}
+						leftIcon={<RefreshCw strokeWidth={1.75} />}
 						onClick={() => {
 							if (!isLoading) {
 								onRefresh();
 							}
 						}}
-						aria-busy={isLoading}
 						title="Обновить данные"
 					>
-						<RefreshCw size={16} className={isLoading ? "animate-spin" : ""} />
 						Обновить
-					</button>
+					</DenteButton>
 
-					<button
-						type="button"
-						className="material-boms-btn material-boms-btn-secondary"
+					<DenteButton
+						variant="secondary"
+						size="md"
+						loading={isSeeding}
+						leftIcon={<Sparkles strokeWidth={1.75} />}
 						onClick={() => {
 							if (!isSeeding) {
 								onSeedDefaults();
 							}
 						}}
-						aria-busy={isSeeding}
 						title="Загрузить типовые клинические нормы расхода"
 					>
-						<Sparkles size={16} />
 						{isSeeding ? "Загружаем..." : "Загрузить типовые нормы"}
-					</button>
+					</DenteButton>
 
-					<button
-						type="button"
-						className="material-boms-btn material-boms-btn-primary"
+					<DenteButton
+						variant="primary"
+						size="md"
+						leftIcon={<Plus strokeWidth={1.75} />}
 						onClick={onOpenAddModal}
 					>
-						<Plus size={16} />
 						Добавить норму
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 

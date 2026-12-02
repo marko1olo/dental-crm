@@ -1,17 +1,18 @@
 import { Search } from "lucide-react";
 import React from "react";
+import { DenteButton, DenteInput } from "../../ui/index.js";
 import type { MacroMaterialGroup } from "../MaterialBomsQuickCatalogModal.js";
 
 export const DOMAIN_TABS: readonly { readonly id: MacroMaterialGroup; readonly label: string }[] = [
 	{ id: "all", label: "Все направления" },
-	{ id: "implant", label: "Имплантаты (16 систем)" },
-	{ id: "bone_graft", label: "Костная пластика (НКР)" },
-	{ id: "surg", label: "Хирургия (швы/гемостаз)" },
-	{ id: "endo", label: "Эндодонтия (файлы/силеры)" },
-	{ id: "ortho", label: "Ортодонтия (брекеты/дуги/TAD)" },
-	{ id: "prostho", label: "Ортопедия (слепки/цементы)" },
-	{ id: "therapy", label: "Терапия (композиты/бонды)" },
-	{ id: "lab", label: "ЗТЛ / CAD/CAM (диоксид/e.max)" },
+	{ id: "implant", label: "Имплантация" },
+	{ id: "bone_graft", label: "Костная пластика" },
+	{ id: "surg", label: "Хирургия" },
+	{ id: "endo", label: "Эндодонтия" },
+	{ id: "ortho", label: "Ортодонтия" },
+	{ id: "prostho", label: "Ортопедия" },
+	{ id: "therapy", label: "Терапия" },
+	{ id: "lab", label: "ЗТЛ и CAD/CAM" },
 ];
 
 export interface MaterialBomsCatalogSearchHeaderProps {
@@ -28,43 +29,29 @@ export const MaterialBomsCatalogSearchHeader: React.FC<MaterialBomsCatalogSearch
 	onSelectGroup,
 }) => {
 	return (
-		<div style={{ padding: "12px 20px", borderBottom: "1px solid var(--border, #e2e8f0)", display: "flex", flexDirection: "column", gap: "10px" }}>
-			<div style={{ position: "relative" }}>
-				<Search
-					size={16}
-					style={{ position: "absolute", left: "10px", top: "50%", transform: "translateY(-50%)", color: "var(--muted)" }}
-				/>
-				<input
-					type="text"
-					className="material-boms-form-input"
-					style={{ paddingLeft: "32px", width: "100%", boxSizing: "border-box" }}
-					placeholder="Поиск по названию, бренду, производителю (например: Osstem, Bio-Oss, ProTaper, Damon, RelyX)..."
-					value={searchQuery}
-					onChange={(e) => onSearchChange(e.target.value)}
-				/>
-			</div>
+		<div className="pb-3 border-b border-[var(--line)] flex flex-col gap-2.5">
+			<DenteInput
+				type="text"
+				placeholder="Поиск по названию, категории или производителю..."
+				value={searchQuery}
+				onChange={(e) => onSearchChange(e.target.value)}
+				leftIcon={<Search className="w-4 h-4 shrink-0" strokeWidth={1.75} />}
+			/>
 
-			<div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+			<div className="flex flex-wrap gap-1.5">
 				{DOMAIN_TABS.map((tab) => {
 					const isActive = activeGroup === tab.id;
 					return (
-						<button
+						<DenteButton
 							key={tab.id}
 							type="button"
+							variant={isActive ? "secondary" : "ghost"}
+							size="sm"
+							aria-pressed={isActive}
 							onClick={() => onSelectGroup(tab.id)}
-							style={{
-								padding: "6px 12px",
-								borderRadius: "6px",
-								fontSize: "12px",
-								fontWeight: isActive ? 600 : 400,
-								border: isActive ? "1px solid var(--primary, #0d9488)" : "1px solid var(--border, #e2e8f0)",
-								backgroundColor: isActive ? "var(--primary-subtle, rgba(13,148,136,0.1))" : "var(--paper, #fff)",
-								color: isActive ? "var(--primary, #0d9488)" : "var(--ink, #1e293b)",
-								cursor: "pointer",
-							}}
 						>
 							{tab.label}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

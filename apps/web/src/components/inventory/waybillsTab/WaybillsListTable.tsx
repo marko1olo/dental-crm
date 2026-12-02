@@ -1,7 +1,6 @@
 import { Plus, Truck } from "lucide-react";
 import type React from "react";
-import { money } from "../../../AppHelpers.js";
-import { kopecksToRubles } from "../acceptanceWaybillsEngine.js";
+import { DenteBadge, DenteButton, DenteCard, DenteEmptyState, DenteMoney } from "../../ui/index.js";
 import type { WaybillsListTableProps } from "./types.js";
 
 export const WaybillsListTable: React.FC<WaybillsListTableProps> = ({
@@ -13,82 +12,87 @@ export const WaybillsListTable: React.FC<WaybillsListTableProps> = ({
 	onStartCreateNew,
 }) => {
 	return (
-		<div className="border border-[var(--line,#e2e8f0)] rounded-xl bg-[var(--paper,#ffffff)] flex flex-col overflow-hidden">
-			<div className="p-2.5 border-b border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] font-semibold text-xs text-[var(--muted,#64748b)] flex items-center justify-between">
+		<div className="border border-[var(--line)] rounded-xl bg-[var(--paper)] flex flex-col overflow-hidden">
+			<div className="p-2.5 border-b border-[var(--line)] bg-[var(--paper-soft)] font-semibold text-xs text-[var(--ink-muted)] flex items-center justify-between">
 				<span>Накладные ({waybills.length})</span>
 				<span className="text-[11px] font-normal">Сортировка: новые</span>
 			</div>
 
-			<div className="flex-1 overflow-y-auto divide-y divide-[var(--line,#e2e8f0)] p-1 flex flex-col">
+			<div className="flex-1 overflow-y-auto p-1.5 flex flex-col gap-1.5">
 				{waybills.length === 0 ? (
-					<div
-						className="flex-1 flex flex-col items-center justify-center p-6 text-center text-xs text-[var(--muted,#64748b)] gap-2 my-auto"
-						data-testid="waybills-empty-state"
-					>
-						<Truck size={32} className="opacity-40 text-teal-600" />
-						<div className="font-semibold text-sm text-[var(--ink,#0f172a)]">
-							{totalWaybillsCount === 0
-								? "Склад пуст — проведите первую приходную накладную"
-								: "Накладные по запросу не найдены"}
-						</div>
-						<p className="text-[11px] max-w-xs text-[var(--muted,#64748b)]">
-							{totalWaybillsCount === 0
-								? "В боевом режиме остатки ТМЦ и серии FEFO формируются на основании приходных накладных."
-								: "Попробуйте изменить поисковый запрос."}
-						</p>
-						{totalWaybillsCount === 0 && (
-							<button
-								type="button"
-								onClick={onStartCreateNew}
-								className="mt-2 h-8 px-3.5 rounded-lg bg-teal-600 text-white font-semibold text-xs hover:bg-teal-700 active:scale-98 transition-all cursor-pointer shadow-xs inline-flex items-center gap-1.5"
-								data-testid="btn-empty-create-waybill"
+					<div className="flex-1 flex items-center justify-center" data-testid="waybills-empty-state">
+							<DenteEmptyState
+								icon={<Truck className="w-10 h-10 text-[var(--primary)] opacity-50" strokeWidth={1.5} />}
+								title={
+									totalWaybillsCount === 0
+										? "Склад пуст — проведите первую приходную накладную"
+										: "Накладные по запросу не найдены"
+								}
+								description={
+									totalWaybillsCount === 0
+										? "В боевом режиме остатки и серии формируются на основании приходных накладных."
+										: "Попробуйте изменить поисковый запрос."
+								}
 							>
-								<Plus size={13} />
-								<span>Оприходовать накладную</span>
-							</button>
-						)}
-					</div>
-				) : (
-					waybills.map((wb) => {
-						const isSelected = selectedWaybillId === wb.id && !isCreatingNew;
-						const isPosted = wb.status === "posted";
-
-						return (
-							<button
-								type="button"
-								key={wb.id}
-								onClick={() => onSelectWaybill(wb)}
-								className={`w-full text-left p-2.5 rounded-lg transition-colors cursor-pointer text-xs ${
-									isSelected
-										? "bg-teal-500/10 border border-teal-500/30 text-teal-900 dark:text-teal-200"
-										: "hover:bg-[var(--paper-soft,#f8fafc)] text-[var(--ink,#0f172a)]"
-								}`}
-								data-testid={`waybill-item-${wb.id}`}
-							>
-								<div className="flex items-center justify-between gap-1 mb-1">
-									<span className="font-bold truncate">
-										№ {wb.waybillNumber}
-									</span>
-									<span
-										className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
-											isPosted
-												? "bg-emerald-500/20 text-emerald-800 dark:text-emerald-200"
-												: "bg-amber-500/20 text-amber-800 dark:text-amber-200"
-										}`}
+								{totalWaybillsCount === 0 ? (
+									<DenteButton
+										type="button"
+										variant="primary"
+										size="sm"
+										leftIcon={<Plus className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />}
+										onClick={onStartCreateNew}
+										data-testid="btn-empty-create-waybill"
 									>
-										{isPosted ? "Проведена" : "Черновик"}
-									</span>
-								</div>
-								<div className="text-[var(--muted,#64748b)] truncate">
+										Оприходовать накладную
+									</DenteButton>
+								) : null}
+							</DenteEmptyState>
+						</div>
+					) : (
+						waybills.map((wb) => {
+							const isSelected = selectedWaybillId === wb.id && !isCreatingNew;
+							const isPosted = wb.status === "posted";
+
+							return (
+								<DenteCard
+									key={wb.id}
+									interactive
+									padding="sm"
+									role="button"
+									tabIndex={0}
+									onClick={() => onSelectWaybill(wb)}
+									onKeyDown={(e) => {
+										if (e.key === "Enter" || e.key === " ") {
+											e.preventDefault();
+											onSelectWaybill(wb);
+										}
+									}}
+									className={`cursor-pointer text-xs ${
+										isSelected
+											? "border-[var(--primary)] bg-[var(--primary-soft)]/30"
+											: ""
+									}`}
+									data-testid={`waybill-item-${wb.id}`}
+								>
+									<div className="flex items-center justify-between gap-1 mb-1">
+										<span className="font-semibold truncate text-[var(--ink)]">
+											№ {wb.waybillNumber}
+										</span>
+										<DenteBadge tone={isPosted ? "success" : "warning"}>
+											{isPosted ? "Проведена" : "Черновик"}
+										</DenteBadge>
+									</div>
+								<div className="text-[var(--ink-muted)] truncate">
 									{wb.supplier.name}
 								</div>
-								<div className="flex items-center justify-between text-[11px] text-[var(--muted,#64748b)] mt-1">
+								<div className="flex items-center justify-between text-[11px] text-[var(--ink-muted)] mt-1">
 									<span>{wb.receiptDate}</span>
-									<span className="font-semibold text-[var(--ink,#0f172a)]">
-										{money(kopecksToRubles(wb.totals.totalCostKopecks))}
-									</span>
+									<DenteMoney
+										kopecks={wb.totals.totalCostKopecks}
+										className="font-semibold text-[var(--ink)]"
+									/>
 								</div>
-							</button>
+							</DenteCard>
 						);
 					})
 				)}

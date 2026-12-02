@@ -1,5 +1,6 @@
 import React from "react";
-import { Box, Camera, CheckCircle2, Loader2, Upload, X } from "lucide-react";
+import { Box, Camera, CheckCircle2, Loader2, Upload } from "lucide-react";
+import { DenteButton, ResponsiveModalSurface } from "../ui/index.js";
 import { is3DScanUrl } from "./attachScanModules/labScanUrlUtils";
 import { useLabAttachScanState } from "./attachScanModules/useLabAttachScanState";
 import type { DentalLabOrderData } from "./labMath";
@@ -13,35 +14,18 @@ export interface LabAttachHeaderProps {
 
 export function LabAttachHeader({
 	order,
-	onClose,
 }: LabAttachHeaderProps) {
 	return (
-		<div className="flex items-center justify-between px-4 py-3 border-b border-[var(--line,#cbd5e1)] bg-[var(--paper-soft,#f8fafc)]">
-			<div className="flex items-center gap-2.5 min-w-0">
-				<div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border bg-[var(--primary)]/10 border-[var(--primary)]/25 text-[var(--primary)]">
-					<Box className="w-4 h-4" />
-				</div>
-				<div className="min-w-0">
-					<h3
-						id="lab-attach-modal-title"
-						className="text-sm sm:text-base font-bold text-[var(--ink,#0f172a)] m-0 truncate"
-					>
-						Прикрепление 3D-скана / фото (ЗТЛ)
-					</h3>
-					<p className="text-[11px] text-[var(--muted,#64748b)] m-0 truncate">
-						Наряд #{order.id ? order.id.slice(0, 8) : ""} ·{" "}
-						{order.patientName || "Пациент"} (зуб {order.toothFdi || "—"})
-					</p>
-				</div>
+		<div className="flex items-center gap-2.5 min-w-0 mb-3">
+			<div className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border bg-[var(--primary)]/10 border-[var(--primary)]/25 text-[var(--primary)]">
+				<Box className="w-4 h-4" />
 			</div>
-			<button
-				type="button"
-				onClick={onClose}
-				className="min-h-[32px] min-w-[32px] rounded-lg text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] hover:bg-[var(--line,#e2e8f0)] flex items-center justify-center transition-colors cursor-pointer"
-				aria-label="Закрыть"
-			>
-				<X className="w-4 h-4" />
-			</button>
+			<div className="min-w-0">
+				<p className="text-[11px] text-[var(--ink-muted)] m-0 truncate">
+					Наряд #{order.id ? order.id.slice(0, 8) : ""} ·{" "}
+					{order.patientName || "Пациент"} (зуб {order.toothFdi || "—"})
+				</p>
+			</div>
 		</div>
 	);
 }
@@ -55,31 +39,34 @@ export interface LabAttachFooterProps {
 export function LabAttachFooter({
 	onClose,
 	isSubmitting,
-	canSubmit,
 }: LabAttachFooterProps) {
 	return (
-		<div className="flex items-center justify-end gap-2 px-4 py-3 border-t border-[var(--line,#cbd5e1)] bg-[var(--paper-soft,#f8fafc)]">
-			<button
+		<div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--line)]">
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="md"
 				onClick={onClose}
 				aria-busy={isSubmitting}
-				className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-3 rounded-lg border border-[var(--line,#cbd5e1)] bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] hover:bg-[var(--line,#e2e8f0)] font-medium text-xs transition-colors cursor-pointer"
 			>
 				Отмена
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="submit"
+				variant="primary"
+				size="md"
 				aria-busy={isSubmitting}
-				className="min-h-[44px] sm:min-h-[36px] sm:h-9 px-3.5 rounded-lg font-medium text-xs text-white bg-[var(--primary)] hover:bg-[var(--primary-hover)] shadow-xs transition-colors cursor-pointer inline-flex items-center gap-1.5"
 				data-testid="lab-attach-scan-submit-btn"
+				leftIcon={
+					isSubmitting ? (
+						<Loader2 className="w-3.5 h-3.5 animate-spin" />
+					) : (
+						<CheckCircle2 className="w-3.5 h-3.5" />
+					)
+				}
 			>
-				{isSubmitting ? (
-					<Loader2 className="w-3.5 h-3.5 animate-spin" />
-				) : (
-					<CheckCircle2 className="w-3.5 h-3.5" />
-				)}
-				<span>Сохранить файл</span>
-			</button>
+				Сохранить файл
+			</DenteButton>
 		</div>
 	);
 }
@@ -105,7 +92,7 @@ export function LabAttachPathInput({
 		<div className="space-y-1.5">
 			<label
 				htmlFor="lab-attach-path-input"
-				className="text-xs font-semibold text-[var(--ink,#0f172a)] flex items-center justify-between"
+				className="text-xs font-semibold text-[var(--ink)] flex items-center justify-between"
 			>
 				<span>Путь к файлу скана или URL:</span>
 				{fileSizeInfo && (
@@ -122,18 +109,19 @@ export function LabAttachPathInput({
 					value={filePath}
 					onChange={(e) => setFilePath(e.target.value)}
 					placeholder="https://... или выберите файл через «Обзор...»"
-					className="flex-1 h-9 min-h-[36px] max-sm:min-h-[44px] px-3 rounded-xl border border-[var(--line,#cbd5e1)] bg-[var(--paper,#ffffff)] text-xs text-[var(--ink,#0f172a)] focus:ring-2 focus:ring-[var(--primary)] focus:outline-none font-mono"
+					className="flex-1 h-9 min-h-[36px] max-sm:min-h-[44px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)] focus:ring-2 focus:ring-[var(--primary)] focus:outline-none font-mono"
 					data-testid="lab-attach-scan-path-input"
 				/>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={() => fileInputRef.current?.click()}
-					className="h-9 min-h-[36px] px-3 rounded-xl border border-[var(--line,#cbd5e1)] bg-[var(--paper-soft,#f1f5f9)] hover:bg-[var(--line,#e2e8f0)] text-[var(--ink,#0f172a)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
 					title="Выбрать файл"
+					leftIcon={<Upload className="w-3.5 h-3.5" />}
 				>
-					<Upload className="w-3.5 h-3.5" />
-					<span>Обзор...</span>
-				</button>
+					Обзор...
+				</DenteButton>
 				<input
 					ref={fileInputRef}
 					type="file"
@@ -162,43 +150,49 @@ export function LabAttachScanPresets({
 }: LabAttachScanPresetsProps) {
 	return (
 		<div className="space-y-3.5">
-			<div className="flex items-center gap-1.5 p-1 rounded-xl bg-[var(--paper-soft,#f1f5f9)] border border-[var(--line,#cbd5e1)]">
-				<button
+			<div className="flex items-center gap-1.5 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]">
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => setAttachType("stl")}
-					className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+					className={`flex-1 ${
 						attachType === "stl"
-							? "bg-[var(--paper,#ffffff)] text-teal-700 dark:text-teal-300 shadow-2xs border border-[var(--line,#cbd5e1)]"
-							: "text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)]"
+							? "bg-[var(--paper)] text-[var(--primary)] shadow-2xs border border-[var(--line)] font-bold"
+							: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 					}`}
+					leftIcon={<Box className="w-3.5 h-3.5 text-[var(--primary)]" />}
 				>
-					<Box className="w-3.5 h-3.5 text-teal-500" />
-					<span>STL 3D-скан</span>
-				</button>
-				<button
+					STL 3D-скан
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => setAttachType("ply")}
-					className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+					className={`flex-1 ${
 						attachType === "ply"
-							? "bg-[var(--paper,#ffffff)] text-purple-700 dark:text-purple-300 shadow-2xs border border-[var(--line,#cbd5e1)]"
-							: "text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)]"
+							? "bg-[var(--paper)] text-[var(--primary)] shadow-2xs border border-[var(--line)] font-bold"
+							: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 					}`}
+					leftIcon={<Box className="w-3.5 h-3.5 text-purple-500" />}
 				>
-					<Box className="w-3.5 h-3.5 text-purple-500" />
-					<span>PLY (Цветной 3D)</span>
-				</button>
-				<button
+					PLY (Цветной 3D)
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => setAttachType("photo")}
-					className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+					className={`flex-1 ${
 						attachType === "photo"
-							? "bg-[var(--paper,#ffffff)] text-sky-700 dark:text-sky-300 shadow-2xs border border-[var(--line,#cbd5e1)]"
-							: "text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)]"
+							? "bg-[var(--paper)] text-[var(--primary)] shadow-2xs border border-[var(--line)] font-bold"
+							: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 					}`}
+					leftIcon={<Camera className="w-3.5 h-3.5 text-sky-500" />}
 				>
-					<Camera className="w-3.5 h-3.5 text-sky-500" />
-					<span>Фото прикуса</span>
-				</button>
+					Фото прикуса
+				</DenteButton>
 			</div>
 		</div>
 	);
@@ -229,48 +223,38 @@ export function LabAttachScanModal({
 	const toothTag = order.toothFdi || "arch";
 
 	return (
-		<div
-			className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/60 backdrop-blur-xs animate-in fade-in duration-150"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="lab-attach-modal-title"
-			tabIndex={-1}
-			onClick={(e) => {
-				if (e.target === e.currentTarget) onClose();
-			}}
-			onKeyDown={(e) => {
-				if (e.key === "Escape") onClose();
-			}}
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Прикрепление 3D-скана и фото (ЗТЛ)"
+			subtitle={`Наряд #${order.id ? order.id.slice(0, 8) : ""} · ${order.patientName || "Пациент"} (зуб ${order.toothFdi || "—"})`}
+			size="md"
+			testId="lab-attach-scan-modal"
 		>
-			<div className="w-full max-w-lg bg-[var(--paper-strong,var(--paper,#ffffff))] border border-[var(--line,#cbd5e1)] rounded-2xl shadow-2xl overflow-hidden flex flex-col animate-in zoom-in-95 duration-150">
-				<LabAttachHeader order={order} onClose={onClose} />
-				<form onSubmit={state.handleSubmit} className="flex flex-col m-0">
-					<div className="p-4 space-y-3.5">
-						<LabAttachScanPresets
-							attachType={state.attachType}
-							setAttachType={state.setAttachType}
-							filePath={state.filePath}
-							setFilePath={state.setFilePath}
-							patientTag={patientTag}
-							toothTag={toothTag}
-							onPresetSelect={() => state.inputRef.current?.focus()}
-						/>
-						<LabAttachPathInput
-							inputRef={state.inputRef}
-							fileInputRef={state.fileInputRef}
-							filePath={state.filePath}
-							setFilePath={state.setFilePath}
-							fileSizeInfo={state.fileSizeInfo}
-							onFileSelect={state.handleFileSelect}
-						/>
-					</div>
-					<LabAttachFooter
-						onClose={onClose}
-						isSubmitting={state.isSubmitting}
-						canSubmit={Boolean(state.filePath.trim())}
-					/>
-				</form>
-			</div>
-		</div>
+			<form onSubmit={state.handleSubmit} className="flex flex-col gap-3.5 m-0">
+				<LabAttachScanPresets
+					attachType={state.attachType}
+					setAttachType={state.setAttachType}
+					filePath={state.filePath}
+					setFilePath={state.setFilePath}
+					patientTag={patientTag}
+					toothTag={toothTag}
+					onPresetSelect={() => state.inputRef.current?.focus()}
+				/>
+				<LabAttachPathInput
+					inputRef={state.inputRef}
+					fileInputRef={state.fileInputRef}
+					filePath={state.filePath}
+					setFilePath={state.setFilePath}
+					fileSizeInfo={state.fileSizeInfo}
+					onFileSelect={state.handleFileSelect}
+				/>
+				<LabAttachFooter
+					onClose={onClose}
+					isSubmitting={state.isSubmitting}
+					canSubmit={Boolean(state.filePath.trim())}
+				/>
+			</form>
+		</ResponsiveModalSurface>
 	);
 }

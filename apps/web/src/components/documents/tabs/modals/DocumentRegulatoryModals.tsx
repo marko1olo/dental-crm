@@ -45,12 +45,18 @@ export const DocumentRegulatoryModals: React.FC<DocumentModalsContainerProps> = 
 				? activePatient.gender
 				: undefined;
 
-		const docRec = activeDoctor as Record<string, unknown> | null | undefined;
-		const docSpecialties = Array.isArray(docRec?.specialties) ? docRec.specialties : undefined;
+		const docSpecialties =
+			activeDoctor && "specialties" in activeDoctor && Array.isArray(activeDoctor.specialties)
+				? activeDoctor.specialties
+				: undefined;
 		const doctorSpecialty =
-			(typeof docRec?.role === "string" ? docRec.role : undefined) ||
+			(activeDoctor && "role" in activeDoctor && typeof activeDoctor.role === "string"
+				? activeDoctor.role
+				: undefined) ||
 			(docSpecialties?.[0] ? String(docSpecialties[0]) : undefined) ||
-			(typeof docRec?.specialty === "string" ? docRec.specialty : undefined) ||
+			(activeDoctor && "specialty" in activeDoctor && typeof activeDoctor.specialty === "string"
+				? activeDoctor.specialty
+				: undefined) ||
 			undefined;
 
 		return (

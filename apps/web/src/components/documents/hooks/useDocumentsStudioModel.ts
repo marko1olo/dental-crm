@@ -80,6 +80,17 @@ export interface UseDocumentsStudioModelOptions {
 	readonly effectivePatientId?: string | undefined;
 }
 
+function asPlainObject(value: unknown): Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value)
+		? (value as Record<string, unknown>)
+		: {};
+}
+
+function readStrField(obj: Record<string, unknown>, key: string): string | undefined {
+	const val = Reflect.get(obj, key);
+	return typeof val === "string" ? val : undefined;
+}
+
 export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions) {
 	const {
 		patientContext,
@@ -125,16 +136,16 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 			};
 		}
 		if (directPatient) {
-			const dp = directPatient as Record<string, unknown>;
-			const dpInn = (typeof dp["inn"] === "string" ? (dp["inn"] as string) : undefined) || directPatientInn || taxpayer?.inn;
-			const dpPassport = taxpayer?.passport || (typeof dp["passport"] === "string" ? (dp["passport"] as string) : "") || "";
-			const dpAddress = typeof dp["address"] === "string" ? (dp["address"] as string) : "";
+			const dp = asPlainObject(directPatient);
+			const dpInn = readStrField(dp, "inn") || directPatientInn || taxpayer?.inn;
+			const dpPassport = taxpayer?.passport || readStrField(dp, "passport") || "";
+			const dpAddress = readStrField(dp, "address") || "";
 			return {
-				fullName: (typeof dp["fullName"] === "string" ? (dp["fullName"] as string) : "") || directPatientName || "",
-				birthDate: (typeof dp["birthDate"] === "string" ? (dp["birthDate"] as string) : "") || directPatientBirthDate || "",
+				fullName: readStrField(dp, "fullName") || directPatientName || "",
+				birthDate: readStrField(dp, "birthDate") || directPatientBirthDate || "",
 				passport: dpPassport,
 				address: dpAddress,
-				phone: (typeof dp["phone"] === "string" ? (dp["phone"] as string) : "") || "",
+				phone: readStrField(dp, "phone") || "",
 				...(dpInn ? { inn: dpInn } : {}),
 			};
 		}
@@ -178,14 +189,15 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 					pmt: unknown,
 					idx: number,
 				) => {
-					const p = (pmt && typeof pmt === "object") ? (pmt as Record<string, unknown>) : {};
+					const p = asPlainObject(pmt);
+					const rawAmtKopecks = Reflect.get(p, "amountKopecks");
 					const amtKopecks =
-						typeof p["amountKopecks"] === "number"
-							? (p["amountKopecks"] as number)
-							: rublesToKopecks(Number(p["amountRub"] || p["amount"] || 0) || 0);
-					const code804n = typeof p["code804n"] === "string" ? (p["code804n"] as string) : undefined;
-					const srvName = typeof p["serviceName"] === "string" ? (p["serviceName"] as string) : typeof p["description"] === "string" ? (p["description"] as string) : undefined;
-					const rcptNo = typeof p["receiptNumber"] === "string" ? (p["receiptNumber"] as string) : undefined;
+						typeof rawAmtKopecks === "number"
+							? rawAmtKopecks
+							: rublesToKopecks(Number(Reflect.get(p, "amountRub") || Reflect.get(p, "amount") || 0) || 0);
+					const code804n = readStrField(p, "code804n");
+					const srvName = readStrField(p, "serviceName") ?? readStrField(p, "description");
+					const rcptNo = readStrField(p, "receiptNumber");
 					return {
 						id: `payment-srv-${idx + 1}`,
 						code: code804n || `PAY-${idx + 1}`,
@@ -214,20 +226,21 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 		if (backendTaxReceipts.length > 0) return backendTaxReceipts;
 		if (Array.isArray(payments) && payments.length > 0) {
 			return payments.map((pmt: unknown, idx: number) => {
-				const p = (pmt && typeof pmt === "object") ? (pmt as Record<string, unknown>) : {};
+				const p = asPlainObject(pmt);
+				const rawAmtKop = Reflect.get(p, "amountKopecks");
 				const amtKop =
-					typeof p["amountKopecks"] === "number"
-						? (p["amountKopecks"] as number)
-						: rublesToKopecks(Number(p["amountRub"] || p["amount"] || 0) || 0);
-				const code804n = typeof p["code804n"] === "string" ? (p["code804n"] as string) : undefined;
-				const serviceName = typeof p["serviceName"] === "string" ? (p["serviceName"] as string) : typeof p["description"] === "string" ? (p["description"] as string) : "Оплата медицинских услуг";
-				const rawTaxCode = typeof p["taxCode"] === "string" ? (p["taxCode"] as string) : resolveTaxDeductionCategory(code804n || "", serviceName);
-				const receiptNumber = typeof p["receiptNumber"] === "string" ? (p["receiptNumber"] as string) : undefined;
-				const fiscalDocumentNumber = typeof p["fiscalDocumentNumber"] === "string" ? (p["fiscalDocumentNumber"] as string) : undefined;
-				const fiscalSign = typeof p["fiscalSign"] === "string" ? (p["fiscalSign"] as string) : undefined;
-				const dateIso = typeof p["dateIso"] === "string" ? (p["dateIso"] as string) : typeof p["paidAt"] === "string" ? (p["paidAt"] as string) : new Date().toISOString();
+					typeof rawAmtKop === "number"
+						? rawAmtKop
+						: rublesToKopecks(Number(Reflect.get(p, "amountRub") || Reflect.get(p, "amount") || 0) || 0);
+				const code804n = readStrField(p, "code804n");
+				const serviceName = readStrField(p, "serviceName") ?? readStrField(p, "description") ?? "Оплата медицинских услуг";
+				const rawTaxCode = readStrField(p, "taxCode") ?? resolveTaxDeductionCategory(code804n || "", serviceName);
+				const receiptNumber = readStrField(p, "receiptNumber");
+				const fiscalDocumentNumber = readStrField(p, "fiscalDocumentNumber");
+				const fiscalSign = readStrField(p, "fiscalSign");
+				const dateIso = readStrField(p, "dateIso") ?? readStrField(p, "paidAt") ?? new Date().toISOString();
 				return {
-					id: typeof p["id"] === "string" ? (p["id"] as string) : `pmt-${idx + 1}`,
+					id: readStrField(p, "id") ?? `pmt-${idx + 1}`,
 					dateIso,
 					receiptNumber: receiptNumber || String(idx + 1),
 					fiscalDocumentNumber: fiscalDocumentNumber || "0",
@@ -236,7 +249,7 @@ export function useDocumentsStudioModel(options: UseDocumentsStudioModelOptions)
 					...(code804n ? { code804n } : {}),
 					amountRub: kopecksToRubles(amtKop),
 					amountKopecks: amtKop,
-					taxCode: (rawTaxCode === "2" ? "2" : "1") as "1" | "2",
+					taxCode: rawTaxCode === "2" ? "2" : "1",
 				};
 			});
 		}

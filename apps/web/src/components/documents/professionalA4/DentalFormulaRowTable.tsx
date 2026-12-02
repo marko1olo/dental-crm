@@ -13,6 +13,7 @@ export function DentalFormulaRowTable({
 	defaultState?: string;
 }): React.JSX.Element {
 	return (
+		<div className="print-paper-sheet" style={{ boxShadow: "none", margin: 0, padding: 0 }}>
 		<table
 			className="a4-table"
 			style={{ fontSize: "7.5pt", textAlign: "center", margin: "2px 0 6px" }}
@@ -67,5 +68,6 @@ export function DentalFormulaRowTable({
 				</tr>
 			</tbody>
 		</table>
+		</div>
 	);
 }

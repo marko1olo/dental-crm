@@ -1,5 +1,6 @@
 import React from "react";
 import { ShieldCheck, Printer, FileText, Tablet, Copy } from "lucide-react";
+import { DenteButton, DenteCard } from "../../../ui/index.js";
 
 interface RefusalHeaderBannerProps {
 	onPrintRefusal: () => void;
@@ -22,56 +23,60 @@ export const RefusalHeaderBanner: React.FC<RefusalHeaderBannerProps> = ({
 			</p>
 		</div>
 
-		<div className="flex flex-wrap items-center justify-between gap-3 my-3 p-3 bg-[var(--surface-subtle,#f1f5f9)] border border-[var(--border,#cbd5e1)] rounded-lg">
+		<DenteCard padding="sm" className="flex flex-wrap items-center justify-between gap-3 my-3 bg-[var(--paper-soft)]">
 			<div className="flex items-center gap-2">
 				<ShieldCheck size={18} className="text-amber-600 dark:text-amber-400 shrink-0" />
 				<div>
-					<div className="text-xs font-bold text-[var(--ink)]">
+					<div className="text-xs font-semibold text-[var(--ink)]">
 						Бланк отказа от медицинского вмешательства (ИДС)
 					</div>
-					<div className="text-xs text-[var(--muted,#64748b)]">
+					<div className="text-xs text-[var(--ink-muted)]">
 						Официальный бланк отказа от вмешательства • Защита врача и клиники
 					</div>
 				</div>
 			</div>
 			<div className="flex items-center gap-2 flex-wrap">
-				<button
+				<DenteButton
 					type="button"
-					className="secondary-button inline-flex items-center gap-1.5"
+					variant="secondary"
+					size="sm"
+					leftIcon={<Printer className="w-3.5 h-3.5" />}
 					onClick={onPrintRefusal}
 					title="Быстрая печать официального бланка Отказа А4"
 				>
-					<Printer size={13} />
-					<span>Печать А4 (Отказ)</span>
-				</button>
-				<button
+					Печать А4 (Отказ)
+				</DenteButton>
+				<DenteButton
 					type="button"
-					className="secondary-button inline-flex items-center gap-1.5"
+					variant="secondary"
+					size="sm"
+					leftIcon={<FileText className="w-3.5 h-3.5" />}
 					onClick={onPrintBlankRefusal}
 					title="Печать чистого бланка для заполнения шариковой ручкой"
 				>
-					<FileText size={13} />
-					<span>Чистый бланк</span>
-				</button>
-				<button
+					Чистый бланк
+				</DenteButton>
+				<DenteButton
 					type="button"
-					className="secondary-button inline-flex items-center gap-1.5 text-teal-700 dark:text-teal-400 font-medium"
+					variant="secondary"
+					size="sm"
+					leftIcon={<Tablet className="w-3.5 h-3.5 text-[var(--primary)]" />}
 					onClick={onOpenTablet}
-					title="Открыть в планшете для подписания стилусом / пальцем"
+					title="Открыть в планшете для подписания стилусом или пальцем"
 				>
-					<Tablet size={13} />
-					<span>Планшет / стилус</span>
-				</button>
-				<button
+					Планшет и стилус
+				</DenteButton>
+				<DenteButton
 					type="button"
-					className="secondary-button inline-flex items-center gap-1.5"
+					variant="secondary"
+					size="sm"
+					leftIcon={<Copy className="w-3.5 h-3.5" />}
 					onClick={onCopySummary}
 					title="Копировать выжимку для медкарты или передачи пациенту"
 				>
-					<Copy size={13} />
-					<span>Выжимка</span>
-				</button>
+					Выжимка
+				</DenteButton>
 			</div>
-		</div>
+		</DenteCard>
 	</>
 );

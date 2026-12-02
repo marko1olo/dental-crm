@@ -5,6 +5,7 @@
 
 import React from "react";
 import { FileCheck, FileCode2, FileText, Loader2, Printer, X } from "lucide-react";
+import { DenteButton } from "../../../ui/index.js";
 import type { DocumentRowProps } from "./documentRegistryTypes";
 
 export const DocumentRowExportActions: React.FC<DocumentRowProps & { onClose: () => void }> = React.memo(
@@ -30,53 +31,98 @@ export const DocumentRowExportActions: React.FC<DocumentRowProps & { onClose: ()
 		return (
 			<>
 				{hasArchive && (
-					<button className="doc-dropdown-item w-full flex items-center gap-2 px-2.5 py-1.5 text-xs text-[var(--ink)] hover:bg-[var(--paper-soft)] rounded-lg transition-colors cursor-pointer text-left border-0 bg-transparent min-h-[44px] sm:min-h-[36px]" type="button" onClick={() => { onClose(); void downloadIssuedDocumentHtml?.(document.id); }}>
-						<FileCode2 size={14} className="text-slate-500 shrink-0" aria-hidden="true" />
-						<span>Скачать HTML</span>
-					</button>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						fullWidth
+						className="justify-start"
+						leftIcon={<FileCode2 className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}
+						onClick={() => { onClose(); void downloadIssuedDocumentHtml?.(document.id); }}
+					>
+						Скачать HTML
+					</DenteButton>
 				)}
 				{document.status === "draft" && (
-					<button className="doc-dropdown-item w-full flex items-center gap-2 px-2.5 py-1.5 text-xs text-[var(--ink)] hover:bg-[var(--paper-soft)] rounded-lg transition-colors cursor-pointer text-left border-0 bg-transparent min-h-[44px] sm:min-h-[36px]" type="button" onClick={() => { onClose(); void downloadIssuedDocumentPdf(document.id); }}>
-						<Printer size={14} className="text-slate-500 shrink-0" aria-hidden="true" />
-						<span>Печать PDF (Черновик)</span>
-					</button>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						fullWidth
+						className="justify-start"
+						leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}
+						onClick={() => { onClose(); void downloadIssuedDocumentPdf(document.id); }}
+					>
+						Печать PDF (Черновик)
+					</DenteButton>
 				)}
-				<button className="doc-dropdown-item w-full flex items-center gap-2 px-2.5 py-1.5 text-xs text-[var(--ink)] hover:bg-[var(--paper-soft)] rounded-lg transition-colors cursor-pointer text-left border-0 bg-transparent min-h-[44px] sm:min-h-[36px]" type="button" onClick={() => { onClose(); if (handleDirectPrintDocumentA4) void handleDirectPrintDocumentA4(document.id, document.title); else void openIssuedDocumentHtml(document.id); }}>
-					<Printer size={14} className="text-[var(--primary,#0d9488)] shrink-0" aria-hidden="true" />
-					<span>Прямая печать (A4)</span>
-				</button>
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="sm"
+					fullWidth
+					className="justify-start"
+					leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--primary)]" />}
+					onClick={() => { onClose(); if (handleDirectPrintDocumentA4) void handleDirectPrintDocumentA4(document.id, document.title); else void openIssuedDocumentHtml(document.id); }}
+				>
+					Прямая печать (A4)
+				</DenteButton>
 				{document.kind === "tax_deduction_certificate" && document.status === "issued" && (
 					<>
-						<button className="doc-dropdown-item w-full flex items-center gap-2 px-2.5 py-1.5 text-xs text-[var(--ink)] hover:bg-[var(--paper-soft)] rounded-lg transition-colors cursor-pointer text-left border-0 bg-transparent min-h-[44px] sm:min-h-[36px]" type="button" onClick={() => { onClose(); void downloadTaxDocumentXml?.(document.id); }}>
-							<FileText size={14} className="text-[var(--primary,#0d9488)] shrink-0" aria-hidden="true" />
-							<span>Файл для налоговой</span>
-						</button>
-						<button className="doc-dropdown-item w-full flex items-center gap-2 px-2.5 py-1.5 text-xs text-[var(--ink)] hover:bg-[var(--paper-soft)] rounded-lg transition-colors cursor-pointer text-left border-0 bg-transparent min-h-[44px] sm:min-h-[36px]" type="button" onClick={() => { onClose(); setIsFnsNdflXmlOpen?.(true); }}>
-							<FileText size={14} className="text-[var(--primary,#0d9488)] shrink-0" aria-hidden="true" />
-							<span>Справка для вычета</span>
-						</button>
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							fullWidth
+							className="justify-start"
+							leftIcon={<FileText className="w-3.5 h-3.5 text-[var(--primary)]" />}
+							onClick={() => { onClose(); void downloadTaxDocumentXml?.(document.id); }}
+						>
+							Файл для налоговой
+						</DenteButton>
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							fullWidth
+							className="justify-start"
+							leftIcon={<FileText className="w-3.5 h-3.5 text-[var(--primary)]" />}
+							onClick={() => { onClose(); setIsFnsNdflXmlOpen?.(true); }}
+						>
+							Справка для вычета
+						</DenteButton>
 					</>
 				)}
 				{(document.kind === "dental_medical_card_043u" || document.kind === "orthodontic_medical_card_043_1u" || document.kind === "medical_record_extract") && (
-					<button className="doc-dropdown-item w-full flex items-center gap-2 px-2.5 py-1.5 text-xs text-[var(--ink)] hover:bg-[var(--paper-soft)] rounded-lg transition-colors cursor-pointer text-left border-0 bg-transparent min-h-[44px] sm:min-h-[36px]" type="button" onClick={() => { onClose(); setIsEgiszRemdOpen?.(true); }}>
-						<FileCheck size={14} className="text-[var(--primary,#0d9488)] shrink-0" aria-hidden="true" />
-						<span>Отправка в ЕГИСЗ</span>
-					</button>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						fullWidth
+						className="justify-start"
+						leftIcon={<FileCheck className="w-3.5 h-3.5 text-[var(--primary)]" />}
+						onClick={() => { onClose(); setIsEgiszRemdOpen?.(true); }}
+					>
+						Отправка в ЕГИСЗ
+					</DenteButton>
 				)}
 				{document.status !== "voided" && (
-					<button
-						className="doc-dropdown-item w-full flex items-center gap-2 px-2.5 py-1.5 text-xs text-[var(--bad-fg,#ef4444)] hover:bg-[var(--bad-fg,#ef4444)]/10 rounded-lg transition-colors cursor-pointer text-left border-0 bg-transparent min-h-[44px] sm:min-h-[36px]"
+					<DenteButton
 						type="button"
-						aria-busy={isSaving || undefined}
+						variant="destructive-ghost"
+						size="sm"
+						fullWidth
+						className="justify-start"
+						loading={isSaving}
+						leftIcon={isSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <X className="w-3.5 h-3.5" />}
 						onClick={() => {
 							if (isSaving) return;
 							onClose();
 							requestDocumentVoid(document);
 						}}
 					>
-						{isSaving ? <Loader2 size={14} className="shrink-0 animate-spin" aria-hidden="true" /> : <X size={14} className="shrink-0" aria-hidden="true" />}
-						<span>{isSaving ? "Аннулирование..." : "Аннулировать"}</span>
-					</button>
+						{isSaving ? "Аннулирование..." : "Аннулировать"}
+					</DenteButton>
 				)}
 			</>
 		);

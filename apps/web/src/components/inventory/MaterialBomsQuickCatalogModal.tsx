@@ -1,15 +1,16 @@
 /**
- * MaterialBomsQuickCatalogModal.tsx — Модальное окно быстрого выбора клинических материалов
- * из канонического каталога 90% рынка РФ/СНГ (Мандаты 8d, 8e, 8n).
- * Декомпозирован до <= 120 строк.
+ * MaterialBomsQuickCatalogModal.tsx — Панель/окно быстрого выбора клинических материалов
+ * из канонического каталога (Мандаты 8d, 8e, 8n).
+ * Поддерживает встроенный режим внутри другой модалки (inlinePanel) без нарушения Max Modal Depth = 1.
  */
 
 import {
 	type ClinicalMarketMaterialItem,
 	searchClinicalMaterials,
 } from "@dental/shared";
-import { Layers, X } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import React, { useMemo, useState } from "react";
+import { DenteButton, DenteEmptyState, ResponsiveModalSurface } from "../ui/index.js";
 import { MaterialBomsCatalogRow } from "./quickCatalog/MaterialBomsCatalogRow.js";
 import {
 	DOMAIN_TABS,
@@ -23,15 +24,20 @@ export interface MaterialBomsQuickCatalogModalProps {
 	readonly isOpen: boolean;
 	readonly onClose: () => void;
 	readonly onSelectMaterial: (material: ClinicalMarketMaterialItem) => void;
+	readonly inlinePanel?: boolean;
 }
 
 export { DOMAIN_TABS };
 
-export function MaterialBomsQuickCatalogModal({
-	isOpen,
+export function MaterialBomsQuickCatalogContent({
 	onClose,
 	onSelectMaterial,
-}: MaterialBomsQuickCatalogModalProps) {
+	onBack,
+}: {
+	readonly onClose: () => void;
+	readonly onSelectMaterial: (material: ClinicalMarketMaterialItem) => void;
+	readonly onBack?: () => void;
+}) {
 	const [activeGroup, setActiveGroup] = useState<MacroMaterialGroup>("all");
 	const [searchQuery, setSearchQuery] = useState("");
 
@@ -45,71 +51,90 @@ export function MaterialBomsQuickCatalogModal({
 		else if (activeGroup === "ortho") list = list.filter((m) => m.domain.startsWith("ortho_"));
 		else if (activeGroup === "prostho") list = list.filter((m) => m.domain.startsWith("prostho_"));
 		else if (activeGroup === "therapy") list = list.filter((m) => m.domain.startsWith("therapy_"));
-		else if (activeGroup === "lab") list = list.filter((m) => m.domain === "lab_cad_material");
+		else if (activeGroup === "lab") list = list.filter((m) => m.domain.startsWith("lab_") || m.domain === "lab_cad_material");
 
 		return list;
 	}, [searchQuery, activeGroup]);
 
-	if (!isOpen) return null;
-
 	return (
-		<div className="material-boms-modal-backdrop" role="dialog" aria-modal="true">
-			<div
-				className="material-boms-modal"
-				style={{ maxWidth: "880px", width: "95%", maxHeight: "90vh", display: "flex", flexDirection: "column" }}
-			>
-				<div className="material-boms-modal-header" style={{ padding: "16px 20px" }}>
-					<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-						<Layers size={20} style={{ color: "var(--primary, #0d9488)" }} />
-						<div>
-							<h3 className="material-boms-modal-title" style={{ margin: 0, fontSize: "16px" }}>
-								Каталог клинических материалов РФ/СНГ (90% рынка)
-							</h3>
-						</div>
-					</div>
-					<button
+		<div className="space-y-3">
+			{onBack ? (
+				<div className="flex items-center justify-between gap-2">
+					<DenteButton
 						type="button"
-						style={{ background: "none", border: "none", cursor: "pointer", color: "var(--muted)" }}
-						onClick={onClose}
-						aria-label="Закрыть"
+						variant="ghost"
+						size="sm"
+						leftIcon={<ArrowLeft className="w-4 h-4 shrink-0" strokeWidth={1.75} />}
+						onClick={onBack}
 					>
-						<X size={20} />
-					</button>
+						Назад к норме списания
+					</DenteButton>
 				</div>
+			) : null}
 
-				<MaterialBomsCatalogSearchHeader
-					searchQuery={searchQuery}
-					onSearchChange={setSearchQuery}
-					activeGroup={activeGroup}
-					onSelectGroup={setActiveGroup}
+			<MaterialBomsCatalogSearchHeader
+				searchQuery={searchQuery}
+				onSearchChange={setSearchQuery}
+				activeGroup={activeGroup}
+				onSelectGroup={setActiveGroup}
+			/>
+
+			{filteredMaterials.length === 0 ? (
+				<DenteEmptyState
+					title="В каталоге ничего не найдено"
+					description="Попробуйте изменить поисковый запрос или направление."
 				/>
-
-				<div style={{ flex: 1, overflowY: "auto", padding: "12px 20px" }}>
-					{filteredMaterials.length === 0 ? (
-						<div style={{ padding: "40px 20px", textAlign: "center", color: "var(--muted)" }}>
-							По запросу ничего не найдено в каталоге
-						</div>
-					) : (
-						<div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-							{filteredMaterials.map((mat) => (
-								<MaterialBomsCatalogRow
-									key={mat.id}
-									mat={mat}
-									onSelectMaterial={onSelectMaterial}
-									onClose={onClose}
-								/>
-							))}
-						</div>
-					)}
+			) : (
+				<div className="flex flex-col gap-2 max-h-[55vh] overflow-y-auto pr-1">
+					{filteredMaterials.map((mat) => (
+						<MaterialBomsCatalogRow
+							key={mat.id}
+							mat={mat}
+							onSelectMaterial={onSelectMaterial}
+							onClose={onClose}
+						/>
+					))}
 				</div>
+			)}
 
-				<div className="material-boms-modal-footer" style={{ padding: "12px 20px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-					<span style={{ fontSize: "12px", color: "var(--muted)" }}>
-						Найдено позиций: {filteredMaterials.length}
-					</span>
-				</div>
+			<div className="pt-2 border-t border-[var(--line)] text-xs text-[var(--ink-muted)]">
+				Найдено позиций: {filteredMaterials.length}
 			</div>
 		</div>
+	);
+}
+
+export function MaterialBomsQuickCatalogModal({
+	isOpen,
+	onClose,
+	onSelectMaterial,
+	inlinePanel = false,
+}: MaterialBomsQuickCatalogModalProps) {
+	if (!isOpen) return null;
+
+	if (inlinePanel) {
+		return (
+			<MaterialBomsQuickCatalogContent
+				onClose={onClose}
+				onSelectMaterial={onSelectMaterial}
+				onBack={onClose}
+			/>
+		);
+	}
+
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Каталог клинических материалов"
+			size="lg"
+			testId="material-boms-quick-catalog-modal"
+		>
+			<MaterialBomsQuickCatalogContent
+				onClose={onClose}
+				onSelectMaterial={onSelectMaterial}
+			/>
+		</ResponsiveModalSurface>
 	);
 }
 

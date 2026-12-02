@@ -1,5 +1,6 @@
 import { CheckCircle2 } from "lucide-react";
 import React from "react";
+import { DenteButton, ResponsiveModalSurface } from "../../ui/index.js";
 import type { DisinfectionJournalRecord } from "./disinfectionTypes.js";
 import { GeneralCleaningExposureFields } from "./GeneralCleaningExposureFields.js";
 import { GeneralCleaningHeader } from "./GeneralCleaningHeader.js";
@@ -20,14 +21,34 @@ export const GeneralCleaningModal: React.FC<GeneralCleaningModalProps> = ({
 }) => {
 	const form = useGeneralCleaningForm(onClose, onSuccess);
 
-	if (!isOpen) return null;
-
 	return (
-		<div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm" role="dialog" aria-modal="true">
-			<div className="relative w-full max-w-3xl max-h-[90vh] overflow-y-auto bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] rounded-2xl border border-[var(--line,#e2e8f0)] shadow-2xl p-6 flex flex-col gap-5">
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Генеральная уборка и расчёт дезраствора"
+			subtitle="Нормативный расчёт концентрации, расхода средства и график каждые 7 дней"
+			size="lg"
+			footer={
+				<div className="flex items-center justify-end gap-3 w-full">
+					<DenteButton type="button" variant="secondary" onClick={onClose}>
+						Отмена
+					</DenteButton>
+					<DenteButton
+						type="submit"
+						form="general-cleaning-form"
+						variant="primary"
+						loading={form.isSubmitting}
+						leftIcon={<CheckCircle2 className="w-4 h-4" />}
+					>
+						{form.isSubmitting ? "Сохранение..." : "Зафиксировать генеральную уборку"}
+					</DenteButton>
+				</div>
+			}
+		>
+			<div className="flex flex-col gap-4">
 				<GeneralCleaningHeader onClose={onClose} onApplyNormPreset={form.handleApplyNormPreset} />
 
-				<form onSubmit={form.handleSubmit} className="flex flex-col gap-4">
+				<form id="general-cleaning-form" onSubmit={form.handleSubmit} className="flex flex-col gap-4">
 					<GeneralCleaningRoomFields
 						roomType={form.roomType}
 						onRoomChange={form.handleRoomChange}
@@ -61,26 +82,8 @@ export const GeneralCleaningModal: React.FC<GeneralCleaningModalProps> = ({
 						setOperatorStaffName={form.setOperatorStaffName}
 						nextPlannedDate={form.nextPlannedDate}
 					/>
-
-					<div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--line,#e2e8f0)]">
-						<button
-							type="button"
-							onClick={onClose}
-							className="min-h-[44px] px-4 py-2 rounded-xl border border-[var(--line,#e2e8f0)] text-sm font-bold text-[var(--ink,#0f172a)] hover:bg-[var(--paper-soft,#f1f5f9)] transition-colors cursor-pointer"
-						>
-							Отмена
-						</button>
-						<button
-							type="submit"
-							aria-busy={form.isSubmitting}
-							className="min-h-[44px] px-6 py-2 rounded-xl bg-[var(--teal,#0d9488)] text-white text-sm font-extrabold hover:bg-teal-700 transition-colors shadow-md flex items-center gap-2 cursor-pointer"
-						>
-							<CheckCircle2 size={18} />
-							<span>{form.isSubmitting ? "Сохранение..." : "Зафиксировать генеральную уборку"}</span>
-						</button>
-					</div>
 				</form>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
 };

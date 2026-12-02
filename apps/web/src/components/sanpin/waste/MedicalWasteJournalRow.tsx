@@ -1,5 +1,6 @@
 import { AlertTriangle, Clock, Printer } from "lucide-react";
 import React from "react";
+import { DenteBadge, DenteButton } from "../../ui/index.js";
 import {
 	type MedicalWasteJournalRecord,
 	validateStorageDuration,
@@ -63,26 +64,23 @@ export function MedicalWasteJournalRow({
 			</td>
 			<td>
 				{r.status === "accumulating" ? (
-					<span className="text-xs font-bold text-amber bg-amber-soft px-2 py-0.5 rounded-full">
-						Накопление
-					</span>
+					<DenteBadge tone="warning">Накопление</DenteBadge>
 				) : (
-					<span className="text-xs font-bold text-ok-fg bg-ok-bg px-2 py-0.5 rounded-full">
-						Вывезено ({r.transferActNumber})
-					</span>
+					<DenteBadge tone="success">Вывезено ({r.transferActNumber})</DenteBadge>
 				)}
 			</td>
 			<td className="text-center">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => onPrintThermalSticker(r)}
-					className="waste-btn waste-btn-secondary min-h-[38px] px-2.5 py-1 text-xs font-bold whitespace-nowrap cursor-pointer hover:border-[var(--teal,#0d9488)]"
+					leftIcon={<Printer className="text-[var(--primary)]" strokeWidth={1.75} />}
 					title="Печать термоэтикетки со штрихкодом 58x40 мм для бака/пакета"
 					data-testid={`print-sticker-${r.id}`}
 				>
-					<Printer size={13} className="text-[var(--teal,#0d9488)]" />
-					<span>58×40 мм</span>
-				</button>
+					58×40 мм
+				</DenteButton>
 			</td>
 		</tr>
 	);

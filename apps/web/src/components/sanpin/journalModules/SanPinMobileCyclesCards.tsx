@@ -8,6 +8,7 @@
 
 import React from "react";
 import { CheckCircle2, Layers } from "lucide-react";
+import { DenteButton, DenteEmptyState } from "../../ui/index.js";
 import type { SanPinCycleEntry } from "./sanpinJournalTypes";
 import { SanPinMobileCycleCard } from "./SanPinMobileCycleCard";
 
@@ -28,24 +29,21 @@ export const SanPinMobileCyclesCards: React.FC<SanPinMobileCyclesCardsProps> = (
 	return (
 		<div className="flex flex-col gap-3 pb-20">
 			{cycles.length === 0 ? (
-				<div className="p-6 text-center bg-[var(--paper)] rounded-2xl border border-[var(--line)]">
-					<p className="font-semibold text-[var(--ink)] mb-3 text-sm">Нет циклов за период</p>
-					{onAutofillShift && (
-						<button
-							type="button"
-							onClick={() => {
-								if (isAutofilling) return;
-								onAutofillShift();
-							}}
-							aria-busy={isAutofilling}
-							className="h-11 min-h-[44px] w-full font-semibold text-white px-4 text-sm flex items-center justify-center gap-2 cursor-pointer touch-manipulation transition-all"
-							style={{ border: "none", boxShadow: "0 2px 8px rgba(13, 148, 136, 0.25)", background: "var(--teal, #0d9488)", color: "#ffffff", borderRadius: 12 }}
-						>
-							<CheckCircle2 size={16} />
-							<span>{isAutofilling ? "Заполнение..." : "Заполнить смену по нормам"}</span>
-						</button>
-					)}
-				</div>
+				<DenteEmptyState
+					icon={<Layers className="w-10 h-10" />}
+					title="Нет циклов за период"
+					description="Заполните журнал стерилизации смены по стандартным режимам."
+					actionLabel={onAutofillShift ? (isAutofilling ? "Заполнение..." : "Заполнить смену по нормам") : undefined}
+					onAction={
+						onAutofillShift
+							? () => {
+									if (isAutofilling) return;
+									onAutofillShift();
+								}
+							: undefined
+					}
+					actionIcon={<CheckCircle2 className="w-4 h-4" />}
+				/>
 			) : (
 				cycles.map((cyc) => <SanPinMobileCycleCard key={`mob-${cyc.id}`} cyc={cyc} />)
 			)}
@@ -53,19 +51,21 @@ export const SanPinMobileCyclesCards: React.FC<SanPinMobileCyclesCardsProps> = (
 			{/* Floating Bottom Bar (Apple HIG Natural Thumb Zone, Mandate 8am: 1 Primary CTA) */}
 			{onQuickBatchNorm && (
 				<div className="fixed bottom-0 left-0 right-0 z-40 p-3 bg-[var(--paper)]/95 backdrop-blur-md border-t border-[var(--line)] shadow-lg flex items-center pb-[max(12px,env(safe-area-inset-bottom))]">
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="lg"
+						fullWidth
 						onClick={() => {
 							if (isAutofilling) return;
 							onQuickBatchNorm(27, "134");
 						}}
-						aria-busy={isAutofilling}
-						className="w-full h-11 min-h-[44px] rounded-xl font-semibold bg-[var(--teal,#0d9488)] hover:bg-[var(--teal-600,#0f766e)] text-white shadow-xs px-3 text-[13px] flex items-center justify-center gap-1.5 cursor-pointer touch-manipulation"
+						loading={isAutofilling}
+						leftIcon={<CheckCircle2 className="w-4 h-4" />}
 						data-testid="sanpin-mobile-quick-batch-cta"
 					>
-						<CheckCircle2 size={16} className="shrink-0 text-white" />
-						<span>{isAutofilling ? "Фиксация смены..." : "Зафиксировать автоклавирование смены"}</span>
-					</button>
+						{isAutofilling ? "Фиксация смены..." : "Зафиксировать автоклавирование смены"}
+					</DenteButton>
 				</div>
 			)}
 		</div>

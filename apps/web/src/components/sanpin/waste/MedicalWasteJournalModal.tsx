@@ -1,10 +1,9 @@
 import type React from "react";
-import { createPortal } from "react-dom";
+import { DenteButton, ResponsiveModalSurface } from "../../ui/index.js";
 import type { MedicalWasteJournalRecord, MedicalWasteTransferAct } from "./medicalWasteEngine.js";
 import { MedicalWasteAccumulateTab } from "./MedicalWasteAccumulateTab";
 import { MedicalWasteJournalTableTab } from "./MedicalWasteJournalTableTab";
 import { MedicalWasteTransferActTab } from "./MedicalWasteTransferActTab";
-import { MedicalWasteModalHeader } from "./MedicalWasteModalHeader";
 import { MedicalWasteModalNav } from "./MedicalWasteModalNav";
 import { useMedicalWasteJournalModalState } from "./useMedicalWasteJournalModalState";
 
@@ -25,12 +24,22 @@ export const MedicalWasteJournalModal: React.FC<MedicalWasteJournalModalProps> =
 }) => {
 	const state = useMedicalWasteJournalModalState(initialRecords, onRecordAdded, onActCreated);
 
-	if (!isOpen) return null;
-
-	const modalContent = (
-		<div className="waste-modal-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-labelledby="waste-modal-title">
-			<div className="waste-modal-container" onClick={(e) => e.stopPropagation()}>
-				<MedicalWasteModalHeader onClose={onClose} />
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Учёт и передача медицинских отходов"
+			subtitle="Утилизация отходов • Весовой контроль • Акты передачи"
+			size="xl"
+			footer={
+				<div className="flex justify-end w-full">
+					<DenteButton type="button" variant="secondary" onClick={onClose}>
+						Закрыть
+					</DenteButton>
+				</div>
+			}
+		>
+			<div className="flex flex-col gap-4">
 				<MedicalWasteModalNav
 					activeTab={state.activeTab}
 					setActiveTab={state.setActiveTab}
@@ -84,20 +93,9 @@ export const MedicalWasteJournalModal: React.FC<MedicalWasteJournalModalProps> =
 						/>
 					)}
 				</div>
-				<footer className="waste-modal-footer">
-					<button type="button" className="waste-btn waste-btn-secondary" onClick={onClose}>
-						Закрыть
-					</button>
-				</footer>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
-
-	if (typeof document === "undefined" || !document.body) {
-		return modalContent;
-	}
-
-	return createPortal(modalContent, document.body);
 };
 
 export * from "./MedicalWasteAccumulateTab";

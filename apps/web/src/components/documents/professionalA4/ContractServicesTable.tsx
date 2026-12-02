@@ -8,6 +8,7 @@ export function ContractServicesTable({
 	contractData: A4DocumentContractData;
 }): React.JSX.Element {
 	return (
+		<div className="print-paper-sheet" style={{ boxShadow: "none", margin: 0, padding: 0 }}>
 		<table className="a4-table">
 			<thead>
 				<tr>
@@ -78,5 +79,6 @@ export function ContractServicesTable({
 				</tr>
 			</tfoot>
 		</table>
+		</div>
 	);
 }

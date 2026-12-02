@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui/index.js";
 import type { DocumentCatalogCategory } from "./types";
 
 export interface CatalogCategoryTabsProps {
@@ -54,26 +55,28 @@ export function CatalogCategoryTabs({
 
 	return (
 		<div
-			className="dente-segmented-bar inline-flex p-0.5 rounded-xl bg-[var(--paper-soft,#f1f5f9)] border border-[var(--line,#cbd5e1)] gap-0.5 overflow-x-auto max-w-full min-h-[32px] items-center shrink-0 select-none"
+			className="dente-segmented-bar inline-flex p-0.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] gap-0.5 overflow-x-auto max-w-full min-h-[32px] items-center shrink-0 select-none"
 			role="tablist"
 			aria-label="Категории документов"
 		>
 			{tabs.map((tab) => {
 				const isActive = activeCategory === tab.id;
 				return (
-					<button
+					<DenteButton
 						key={tab.id}
 						type="button"
+						variant="ghost"
+						size="sm"
 						role="tab"
 						aria-selected={isActive}
 						onClick={() => {
 							setActiveCategory(tab.id);
 							if (tab.id === "registry") onSelectRegistryTab?.();
 						}}
-						className={`dente-segmented-item h-7 px-2 rounded-lg text-xs transition-all cursor-pointer whitespace-nowrap flex items-center gap-1 border ${
+						className={`dente-segmented-item h-7 px-2 rounded-lg text-xs whitespace-nowrap border ${
 							isActive
-								? "active bg-[var(--paper,#ffffff)] text-[var(--teal,#0d9488)] border-[var(--teal,#0d9488)]/40 shadow-2xs font-bold"
-								: "bg-transparent border-transparent text-[var(--ink,#334155)] hover:text-[var(--ink,#0f172a)] hover:bg-[var(--paper,#ffffff)]/70 font-semibold"
+								? "active bg-[var(--paper)] text-[var(--primary)] border-[var(--primary)]/40 shadow-2xs font-bold"
+								: "bg-transparent border-transparent text-[var(--ink)] hover:bg-[var(--paper)]/70 font-semibold"
 						}`}
 						data-testid={tab.testId}
 					>
@@ -82,14 +85,14 @@ export function CatalogCategoryTabs({
 							<span
 								className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
 									isActive
-										? "bg-[var(--teal,#0d9488)]/15 text-[var(--teal,#0d9488)]"
-										: "bg-[var(--line,#e2e8f0)] text-[var(--muted,#64748b)]"
+										? "bg-[var(--primary)]/15 text-[var(--primary)]"
+										: "bg-[var(--line)] text-[var(--ink-muted)]"
 								}`}
 							>
 								{tab.count}
 							</span>
 						)}
-					</button>
+					</DenteButton>
 				);
 			})}
 		</div>

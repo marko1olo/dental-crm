@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui/index.js";
 import type { DentalLabWorkflowOrder } from "../dentalLabWorkflowEngine";
 import { sliceDomList } from "../../../utils/domVirtualizationHelper";
 import { DentalLabKanbanCard, type CanonicalKanbanStageId } from "../DentalLabKanbanCard";
@@ -67,9 +68,9 @@ export function KanbanColumn(props: KanbanColumnProps) {
 
 				{slice.hasMore && (
 					<div style={{ padding: "8px 4px", textAlign: "center" }}>
-						<button type="button" className="ztl-chip" onClick={onIncreaseLimit} style={{ width: "100%", justifyContent: "center", padding: "6px 10px", fontSize: "11px", fontWeight: 600 }}>
+						<DenteButton type="button" variant="secondary" size="sm" fullWidth className="ztl-chip text-[11px] font-semibold" onClick={onIncreaseLimit}>
 							Показать ещё 40 нарядов ({slice.displayedCount} из {slice.totalCount})
-						</button>
+						</DenteButton>
 					</div>
 				)}
 

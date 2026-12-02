@@ -1,5 +1,6 @@
 import React from "react";
 import { Edit3 } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 import { useDocumentStore } from "../../../store/documentStore";
 import { appendChipToText } from "../documentChipText";
 import type { DocumentPlannedServiceLine } from "../tabs/formSwitch/documentFormSwitchTypes";
@@ -167,9 +168,11 @@ export const TreatmentCostEstimateForm: React.FC<TreatmentCostEstimateFormProps>
 									"Хронический периодонтит",
 									"Осмотр и профгигиена",
 								].map((chip) => (
-									<button
+									<DenteButton
 										key={chip}
 										type="button"
+										variant="secondary"
+										size="sm"
 										className="quick-chip quick-chip--sm"
 										onClick={() =>
 											setTreatmentEstimateTreatmentBasis(
@@ -181,7 +184,7 @@ export const TreatmentCostEstimateForm: React.FC<TreatmentCostEstimateFormProps>
 										}
 									>
 										+ {chip}
-									</button>
+									</DenteButton>
 								))}
 							</div>
 						</label>
@@ -242,9 +245,11 @@ export const TreatmentCostEstimateForm: React.FC<TreatmentCostEstimateFormProps>
 									"Консультации смежных специалистов",
 									"Удаление зубов",
 								].map((chip) => (
-									<button
+									<DenteButton
 										key={chip}
 										type="button"
+										variant="secondary"
+										size="sm"
 										className="quick-chip quick-chip--sm"
 										onClick={() =>
 											setTreatmentEstimateExcludedItems(
@@ -256,7 +261,7 @@ export const TreatmentCostEstimateForm: React.FC<TreatmentCostEstimateFormProps>
 										}
 									>
 										+ {chip}
-									</button>
+									</DenteButton>
 								))}
 							</div>
 						</label>
@@ -282,9 +287,11 @@ export const TreatmentCostEstimateForm: React.FC<TreatmentCostEstimateFormProps>
 									"Оплата поэтапно",
 									"В рассрочку",
 								].map((chip) => (
-									<button
+									<DenteButton
 										key={chip}
 										type="button"
+										variant="secondary"
+										size="sm"
 										className="quick-chip quick-chip--sm"
 										onClick={() =>
 											setTreatmentEstimatePaymentMilestoneNotes(
@@ -296,7 +303,7 @@ export const TreatmentCostEstimateForm: React.FC<TreatmentCostEstimateFormProps>
 										}
 									>
 										+ {chip}
-									</button>
+									</DenteButton>
 								))}
 							</div>
 						</label>

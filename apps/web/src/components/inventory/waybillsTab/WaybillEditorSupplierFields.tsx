@@ -1,4 +1,5 @@
 import type React from "react";
+import { DenteButton, DenteInput } from "../../ui/index.js";
 import {
 	type AcceptanceSupplier,
 	CANONICAL_DENTAL_MATERIAL_TEMPLATES,
@@ -33,11 +34,12 @@ export const WaybillEditorSupplierFields: React.FC<
 						Поставщик и ИНН:
 					</span>
 					<div className="flex gap-1.5">
-						<input
+						<DenteInput
 							type="text"
 							aria-label="Название поставщика"
 							placeholder="Название поставщика"
-							className="flex-1 h-8 px-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)]"
+							className="h-8 text-xs"
+							containerClassName="flex-1"
 							value={supplier.name}
 							onChange={(e) =>
 								onChangeSupplier({
@@ -47,12 +49,13 @@ export const WaybillEditorSupplierFields: React.FC<
 								})
 							}
 						/>
-						<input
+						<DenteInput
 							type="text"
 							aria-label="ИНН поставщика"
 							placeholder="ИНН"
 							maxLength={12}
-							className="w-28 h-8 px-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)]"
+							className="h-8 text-xs"
+							containerClassName="w-28"
 							value={supplier.inn || ""}
 							onChange={(e) =>
 								onChangeSupplier({
@@ -64,25 +67,25 @@ export const WaybillEditorSupplierFields: React.FC<
 					</div>
 				</div>
 				<div>
-					<span className="block text-[11px] font-semibold text-[var(--muted)] mb-1">
+					<span className="block text-[11px] font-semibold text-[var(--ink-muted)] mb-1">
 						Номер накладной:
 					</span>
-					<input
+					<DenteInput
 						type="text"
 						aria-label="Номер накладной"
-						className="w-full h-8 px-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs"
+						className="h-8 text-xs"
 						value={waybillNumber}
 						onChange={(e) => onChangeWaybillNumber(e.target.value)}
 					/>
 				</div>
 				<div>
-					<span className="block text-[11px] font-semibold text-[var(--muted)] mb-1">
+					<span className="block text-[11px] font-semibold text-[var(--ink-muted)] mb-1">
 						Дата накладной:
 					</span>
-					<input
+					<DenteInput
 						type="date"
 						aria-label="Дата накладной"
-						className="w-full h-8 px-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs"
+						className="h-8 text-xs"
 						value={receiptDate}
 						onChange={(e) => onChangeReceiptDate(e.target.value)}
 					/>
@@ -90,19 +93,20 @@ export const WaybillEditorSupplierFields: React.FC<
 			</div>
 
 			<div className="p-2 border-b border-[var(--line)] bg-[var(--paper-soft)] flex items-center gap-1.5 overflow-x-auto no-scrollbar scrollbar-none shrink-0 text-xs">
-				<span className="text-[11px] font-semibold text-[var(--muted)] shrink-0">
+				<span className="text-[11px] font-semibold text-[var(--ink-muted)] shrink-0">
 					Быстрое добавление:
 				</span>
 				{CANONICAL_DENTAL_MATERIAL_TEMPLATES.slice(0, 5).map((t) => (
-					<button
+					<DenteButton
 						key={t.sku}
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => onAddTemplateItem(t.sku)}
-						className="h-6 px-2 rounded-md bg-[var(--paper)] border border-[var(--line)] hover:border-teal-500 text-[11px] font-medium whitespace-nowrap cursor-pointer transition-colors"
 						title={`Добавить ${t.name} (10 ${t.unit})`}
 					>
 						+ {t.name.split(" ")[0]} ({t.unit})
-					</button>
+					</DenteButton>
 				))}
 			</div>
 		</>

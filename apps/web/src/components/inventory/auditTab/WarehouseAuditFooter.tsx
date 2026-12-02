@@ -1,5 +1,6 @@
 import { Check, Download, FileCode, FileSpreadsheet, PackageCheck } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../../ui/index.js";
 import type { WarehouseInventoryCommissionMember, WarehouseInventoryStatus } from "../warehouseInventoryEngine.js";
 
 export interface WarehouseAuditFooterProps {
@@ -33,67 +34,67 @@ export const WarehouseAuditFooter: React.FC<WarehouseAuditFooterProps> = ({
 		<footer className="warehouse-inventory-footer">
 			<div className="warehouse-inventory-footer-left">
 				{toastMessage ? (
-					<div style={{ color: "var(--info-fg, #2563eb)", fontWeight: 600, display: "flex", alignItems: "center", gap: 6 }}>
-						<Check size={16} />
+					<div className="text-[var(--info-fg)] font-semibold flex items-center gap-1.5">
+						<Check className="w-4 h-4 shrink-0" strokeWidth={1.75} />
 						<span>{toastMessage}</span>
 					</div>
 				) : (
 					<span>
-						Ответственный сотрудник: <b>{molFullName}</b> ({molPosition}) • {commission.length === 1 ? "Комиссия: Единолично (Соло-врач)" : `Комиссия: ${commission.length} чел.`} • Статус: <b>{status}</b>
+						Ответственный сотрудник: <b>{molFullName}</b> ({molPosition}) · {commission.length === 1 ? "Комиссия: Единолично (Соло-врач)" : `Комиссия: ${commission.length} чел.`} · Статус: <b>{status}</b>
 					</span>
 				)}
 			</div>
 
-			<div className="warehouse-inventory-footer-right">
-				<button
-					type="button"
-					className="warehouse-btn warehouse-btn-secondary"
+			<div className="warehouse-inventory-footer-right flex flex-wrap items-center gap-2">
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					leftIcon={<Download strokeWidth={1.75} />}
 					onClick={onExportCsv}
 					title="Выгрузить полную опись в CSV (UTF-8 BOM)"
 				>
-					<Download size={14} />
-					<span>CSV (Опись)</span>
-				</button>
+					CSV (Опись)
+				</DenteButton>
 
-				<button
-					type="button"
-					className="warehouse-btn warehouse-btn-secondary"
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					leftIcon={<FileSpreadsheet strokeWidth={1.75} />}
 					onClick={onExportDiscrepanciesCsv ?? onExportInv19Csv}
 					title="Выгрузить сличительную ведомость расхождений в CSV"
 				>
-					<FileSpreadsheet size={14} />
-					<span>CSV (Расхождения)</span>
-				</button>
+					CSV (Расхождения)
+				</DenteButton>
 
-				<button
-					type="button"
-					className="warehouse-btn warehouse-btn-secondary"
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					leftIcon={<FileCode strokeWidth={1.75} />}
 					onClick={onExport1C}
 					title="Выгрузить документ инвентаризации в формате CommerceML XML"
 				>
-					<FileCode size={14} />
-					<span>CommerceML XML</span>
-				</button>
+					CommerceML XML
+				</DenteButton>
 
-				<button
-					type="button"
-					className="warehouse-btn warehouse-btn-secondary"
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					leftIcon={<Check strokeWidth={1.75} />}
 					onClick={onSave}
 					title="Сохранить черновик описи"
 				>
-					<Check size={14} />
-					<span>Сохранить</span>
-				</button>
+					Сохранить
+				</DenteButton>
 
-				<button
-					type="button"
-					className="warehouse-btn warehouse-btn-primary"
+				<DenteButton
+					variant="primary"
+					size="sm"
+					leftIcon={<PackageCheck strokeWidth={1.75} />}
 					onClick={onApply}
 					title="Утвердить результаты и провести инвентаризацию"
 				>
-					<PackageCheck size={14} />
-					<span>Провести инвентаризацию</span>
-				</button>
+					Провести инвентаризацию
+				</DenteButton>
 			</div>
 		</footer>
 	);

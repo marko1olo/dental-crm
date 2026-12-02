@@ -1,5 +1,6 @@
 import React from "react";
 import { Printer } from "lucide-react";
+import { DenteButton } from "../../../ui/index.js";
 import { generateSickLeavePatientMemoHtml } from "../sickLeaveElnEngine";
 import type { ElnPrintPreviewDrawerProps } from "./types";
 
@@ -13,12 +14,17 @@ export function ElnPrintPreviewDrawer({
 			<div className="flex items-center justify-between pb-2">
 				<h4 className="sick-leave-section-title">
 					<Printer size={16} />
-					Печатная справка / памятка пациенту (А5 / А4)
+					Печатная справка и памятка пациенту (А5 и А4)
 				</h4>
-				<button type="button" className="sick-leave-btn primary" onClick={onPrintMemo}>
-					<Printer size={16} />
+				<DenteButton
+					type="button"
+					variant="primary"
+					size="md"
+					onClick={onPrintMemo}
+					leftIcon={<Printer className="w-4 h-4" />}
+				>
 					Печать справки
-				</button>
+				</DenteButton>
 			</div>
 			<div
 				className="sick-leave-memo-preview-wrap"

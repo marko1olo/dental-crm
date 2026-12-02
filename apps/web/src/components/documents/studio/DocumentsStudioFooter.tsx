@@ -9,6 +9,7 @@
 
 import React from "react";
 import { Download, Printer, Send, Zap, FileText, CheckCircle2 } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 import type { DocumentPackageKey } from "../../consents/consentCatalogData";
 
 export interface DocumentsStudioFooterProps {
@@ -41,105 +42,112 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 		<footer className="dente-docs-footer-bar" data-testid="documents-studio-footer">
 			<div className="dente-docs-footer-secondary-actions flex items-center gap-2 sm:flex-wrap">
 				{onDownloadTxt && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={onDownloadTxt}
-						className="dente-btn-secondary min-h-[44px]"
+						leftIcon={<Download className="w-4 h-4" />}
 						title="Экспорт текста документа"
 					>
-						<Download size={15} />
-						<span>Экспорт</span>
-					</button>
+						Экспорт
+					</DenteButton>
 				)}
 
 				{onSendMessenger && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={onSendMessenger}
-						className="dente-btn-secondary min-h-[44px]"
+						leftIcon={<Send className="w-4 h-4" />}
 						title="Отправить в мессенджер"
 					>
-						<Send size={14} />
-						<span>Мессенджер</span>
-					</button>
+						Мессенджер
+					</DenteButton>
 				)}
 
-				{/* Специфические вторичные действия для справок ФНС */}
 				{isTax && onPrintBlank && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						data-testid="btn-tax-print-blank"
 						onClick={onPrintBlank}
-						className="dente-btn-secondary min-h-[44px]"
+						leftIcon={<FileText className="w-4 h-4" />}
 						title="Распечатать чистый бланк справки для заполнения от руки"
 					>
-						<FileText size={15} />
-						<span>Чистый бланк («________»)</span>
-					</button>
+						Чистый бланк («________»)
+					</DenteButton>
 				)}
 
 				{isTax && onDownloadXml && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={onDownloadXml}
-						className="dente-btn-secondary min-h-[44px]"
+						leftIcon={<Download className="w-4 h-4" />}
 						title="Выгрузить XML для отправки через оператора ТКС"
 					>
-						<Download size={15} />
-						<span>Выгрузить XML (ТКС)</span>
-					</button>
+						Выгрузить XML (ТКС)
+					</DenteButton>
 				)}
 
 				{isTax && onDownloadNoMedopl && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={onDownloadNoMedopl}
-						className="dente-btn-secondary min-h-[44px]"
+						leftIcon={<Download className="w-4 h-4" />}
 						title="Скачать файл электронного реестра NO_MEDOPL (5.01)"
 					>
-						<Download size={15} />
-						<span>NO_MEDOPL (5.01)</span>
-					</button>
+						NO_MEDOPL (5.01)
+					</DenteButton>
 				)}
 
-				{/* Вторичные действия для ИДС: чистый бланк и подтверждение бумажного оригинала */}
 				{isConsent && onPrintBlank && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						data-testid="btn-print-blank-consent"
 						onClick={onPrintBlank}
-						className="dente-btn-secondary min-h-[44px]"
+						leftIcon={<FileText className="w-4 h-4" />}
 						title="Распечатать чистый бланк согласия"
 					>
-						<FileText size={15} />
-						<span>Печать бланка А4 (Чистый бланк)</span>
-					</button>
+						<span className="hidden sm:inline">Печать бланка А4 (Чистый бланк)</span>
+						<span className="sm:hidden">Чистый бланк А4</span>
+					</DenteButton>
 				)}
 
 				{isConsent && onConfirmPaper && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						data-testid="btn-confirm-paper-signed"
 						onClick={onConfirmPaper}
-						className="dente-btn-secondary min-h-[44px]"
+						leftIcon={<CheckCircle2 className="w-4 h-4 text-[var(--primary)]" />}
 						title="Подтвердить наличие физического бумажного оригинала с подписью"
 					>
-						<CheckCircle2 size={15} className="text-[var(--teal,#0d9488)]" />
-						<span>Подтвердить подписание на бумаге</span>
-					</button>
+						Подпись на бумаге
+					</DenteButton>
 				)}
 			</div>
 
 			<div className="dente-docs-footer-cta-container">
-				{/* РОВНО ОДНА PRIMARY CTA КНОПКА #0d9488 — МАНДАТ 8am & 8e */}
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="md"
+					className="dente-btn-primary-cta"
 					onClick={onPrimarySignAndPrint}
-					className="dente-btn-primary-cta min-h-[44px] bg-[var(--teal,#0d9488)] text-white"
+					leftIcon={isTax ? <Zap className="w-4 h-4" /> : <Printer className="w-4 h-4" />}
 					data-testid={isTax ? "tax-cert-print-btn" : isConsent ? "btn-batch-sign-consents" : "primary-batch-print-cta"}
 					title={isTax ? "Печать справки для налогового вычета (А4)" : isConsent ? "Подписать пакет согласий" : "Распечатать комплект документов и утвердить"}
 				>
-					{isTax ? <Zap size={16} /> : <Printer size={16} />}
 					<span className="hidden sm:inline">
 						{isTax
 							? "Печать справки для налогового вычета (А4)"
@@ -152,7 +160,7 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 					<span className="sm:hidden">
 						{isTax ? "Печать справки (А4)" : isConsent ? "Подписать пакет" : "Распечатать"}
 					</span>
-				</button>
+				</DenteButton>
 			</div>
 		</footer>
 	);

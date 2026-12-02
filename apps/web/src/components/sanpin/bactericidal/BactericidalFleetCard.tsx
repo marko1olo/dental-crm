@@ -1,6 +1,7 @@
 import React from "react";
 import { RefreshCw, Zap } from "lucide-react";
 import type { BactericidalEquipment } from "@dental/shared";
+import { DenteBadge, DenteButton, DenteCard } from "../../ui/index.js";
 
 export interface BactericidalEquipmentCardItem extends BactericidalEquipment {
 	readonly lampWarningMessage?: string | null | undefined;
@@ -22,92 +23,72 @@ export function BactericidalFleetCard({
 }: BactericidalFleetCardProps) {
 	const fillClass = eq.lampStatus === "expired_replace_now"
 		? "expired" : eq.lampStatus === "warning_replace_soon" ? "warning" : "normal";
+	const statusTone = fillClass === "expired" ? "danger" : fillClass === "warning" ? "warning" : "success";
+	const statusLabel = fillClass === "expired" ? "Ресурс исчерпан" : fillClass === "warning" ? "Скоро замена" : "Норма";
 
 	return (
-		<div
-			style={{
-				padding: "1rem",
-				borderRadius: "0.5rem",
-				border: `1px solid ${eq.lampStatus === "expired_replace_now" ? "rgba(239,68,68,0.5)" : "var(--glass-border)"}`,
-				background: "var(--paper-subtle)",
-				display: "flex",
-				flexDirection: "column",
-				gap: "0.5rem",
-			}}
+		<DenteCard
+			padding="md"
+			className={`flex flex-col gap-2 bg-[var(--paper-soft)] ${
+				eq.lampStatus === "expired_replace_now" ? "border-red-500/50" : ""
+			}`}
 		>
-			<div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+			<div className="flex justify-between items-start gap-2">
 				<div>
-					<div style={{ fontWeight: 700, fontSize: "0.95rem" }}>{eq.deviceBrand}</div>
-					<div style={{ fontSize: "0.75rem", color: "var(--muted)" }}>{eq.roomName} (V = {eq.roomVolumeM3} м³)</div>
+					<div className="font-semibold text-sm text-[var(--ink)]">{eq.deviceBrand}</div>
+					<div className="text-xs text-[var(--ink-muted)]">{eq.roomName} (V = {eq.roomVolumeM3} м³)</div>
 				</div>
-				<span className={`sanpin-tag sanpin-tag-${fillClass === "expired" ? "danger" : fillClass === "warning" ? "warning" : "success"}`}>
-					{fillClass === "expired" ? "РЕСУРС ИСЧЕРПАН" : fillClass === "warning" ? "СКОРО ЗАМЕНА" : "НОРМА"}
-				</span>
+				<DenteBadge tone={statusTone}>{statusLabel}</DenteBadge>
 			</div>
 
-			<div style={{ fontSize: "0.75rem", color: "var(--muted)" }}>
-				Зав. №: <strong style={{ color: "var(--ink)" }}>{eq.serialNumber}</strong> | Лампы: {eq.lampType} ({eq.lampCount} шт.)
+			<div className="text-xs text-[var(--ink-muted)]">
+				Зав. №: <strong className="text-[var(--ink)]">{eq.serialNumber}</strong> | Лампы: {eq.lampType} ({eq.lampCount} шт.)
 			</div>
 
 			<div>
-				<div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.75rem" }}>
+				<div className="flex justify-between text-xs text-[var(--ink)]">
 					<span>Наработка: <strong>{eq.totalOperatingHours} ч</strong></span>
 					<span>Лимит: <strong>{eq.maxLampHours} ч</strong></span>
 				</div>
 				<div className="sanpin-progress-track">
 					<div className={`sanpin-progress-fill ${fillClass}`} style={{ width: `${Math.min(100, (eq.totalOperatingHours / eq.maxLampHours) * 100)}%` }} />
 				</div>
-				<div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.725rem", marginTop: "0.25rem", color: "var(--muted)" }}>
+				<div className="flex justify-between text-[11px] mt-1 text-[var(--ink-muted)]">
 					<span>Остаток ресурса: <strong>{eq.remainingLampHours} ч</strong> ({eq.remainingLampPercent}%)</span>
 					{eq.lastLampReplacementDate && <span>Замена: {eq.lastLampReplacementDate}</span>}
 				</div>
 			</div>
 
 			{eq.lampWarningMessage && (
-				<div style={{ fontSize: "0.75rem", color: eq.isLampCritical ? "#ef4444" : "#f59e0b", fontWeight: 600 }}>
+				<div className={`text-xs font-semibold ${eq.isLampCritical ? "text-[var(--danger)]" : "text-amber-600 dark:text-amber-400"}`}>
 					{eq.lampWarningMessage}
 				</div>
 			)}
 
-			<div style={{ marginTop: "auto", paddingTop: "0.5rem", display: "flex", justifyContent: "flex-end", gap: "0.4rem", flexWrap: "wrap" }}>
-				<button
+			<div className="mt-auto pt-2 flex justify-end gap-2 flex-wrap">
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={() => onPreShift30Min(eq.id)}
-					aria-busy={submitting}
-					style={{
-						minHeight: "44px",
-						fontSize: "0.85rem",
-						padding: "0.45rem 0.85rem",
-						display: "inline-flex",
-						alignItems: "center",
-						gap: "0.35rem",
-						color: "var(--teal, #0d9488)",
-						borderColor: "var(--teal, #0d9488)",
-						fontWeight: 600,
-						opacity: submitting ? 0.7 : 1,
-					}}
-					className="sanpin-btn sanpin-btn-secondary touch-manipulation"
+					loading={submitting}
+					leftIcon={<Zap className="w-4 h-4 text-[var(--primary)]" />}
+					className="text-[var(--primary)] border-[var(--primary)]/40"
 					title="Включить этот аппарат на 30 мин перед сменой (предоперационная подготовка кабинета)"
 					data-testid={`bactericidal-card-quick-30min-${eq.id}`}
 				>
-					<Zap size={15} /> 30 мин перед сменой
-				</button>
-				<button
+					30 мин перед сменой
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={() => onReplaceLamps(eq.id, eq.deviceBrand)}
-					style={{
-						minHeight: "44px",
-						fontSize: "0.85rem",
-						padding: "0.45rem 0.85rem",
-						display: "inline-flex",
-						alignItems: "center",
-						gap: "0.35rem",
-					}}
-					className="sanpin-btn sanpin-btn-secondary touch-manipulation"
+					leftIcon={<RefreshCw className="w-4 h-4" />}
 				>
-					<RefreshCw size={15} /> Замена ламп (сброс)
-				</button>
+					Замена ламп (сброс)
+				</DenteButton>
 			</div>
-		</div>
+		</DenteCard>
 	);
 }

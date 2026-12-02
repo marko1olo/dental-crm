@@ -1,6 +1,7 @@
 import React from "react";
 import type { DocumentKind } from "@dental/shared";
 import { FilePlus, Printer } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 
 interface MobileDocumentsFloatingBarProps {
 	onDirectPrintPrimaryIntake?: (() => void) | undefined;
@@ -17,11 +18,13 @@ export function MobileDocumentsFloatingBar({
 }: MobileDocumentsFloatingBarProps) {
 	return (
 		<div
-			className="fixed bottom-[calc(56px+env(safe-area-inset-bottom,0px))] left-0 right-0 z-40 pl-3 pr-[70px] py-2 bg-[var(--paper,#ffffff)]/90 backdrop-blur-md border-t border-[var(--line,#e2e8f0)] flex items-center gap-2 shadow-lg"
+			className="fixed bottom-[calc(56px+env(safe-area-inset-bottom,0px))] left-0 right-0 z-40 pl-3 pr-[70px] py-2 bg-[var(--paper)]/90 backdrop-blur-md border-t border-[var(--line)] flex items-center gap-2 shadow-lg"
 			data-testid="mobile-documents-floating-bar"
 		>
-			<button
+			<DenteButton
 				type="button"
+				variant="primary"
+				size="lg"
 				onClick={() => {
 					triggerTactile();
 					if (onDirectPrintPrimaryIntake) {
@@ -30,27 +33,28 @@ export function MobileDocumentsFloatingBar({
 						onOpenPrimaryIntakeModal();
 					}
 				}}
-				className="primary-button flex-1 h-12 rounded-xl flex items-center justify-center gap-2 text-sm font-bold shadow-md cursor-pointer transition active:scale-[0.98]"
+				className="flex-1 shadow-md"
 				data-testid="btn-mobile-primary-intake"
+				leftIcon={<Printer className="w-4 h-4" aria-hidden="true" />}
 			>
-				<Printer size={18} aria-hidden="true" />
-				<span>Пакет приёма</span>
-			</button>
+				Пакет приёма
+			</DenteButton>
 
 			{onOpenCreateDocumentModal && (
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="lg"
 					onClick={() => {
 						triggerTactile();
 						onOpenCreateDocumentModal("paid_medical_services_contract");
 					}}
-					className="secondary-button h-12 px-4 rounded-xl flex items-center justify-center gap-1.5 text-sm font-semibold border border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] cursor-pointer transition active:scale-[0.98]"
 					data-testid="btn-mobile-create-doc"
 					title="Создать новый бланк"
+					leftIcon={<FilePlus className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />}
 				>
-					<FilePlus size={18} aria-hidden="true" className="text-[var(--teal,#0d9488)]" />
-					<span>+ Бланк</span>
-				</button>
+					+ Бланк
+				</DenteButton>
 			)}
 		</div>
 	);

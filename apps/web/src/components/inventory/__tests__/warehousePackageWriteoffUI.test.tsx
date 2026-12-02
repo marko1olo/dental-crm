@@ -55,7 +55,7 @@ describe("Wave 64 (Feature 253): UI Components, Touch Targets & Zero Emojis", ()
 				allowSoftOverdraft: true,
 			}),
 		);
-		assert.ok(!html.includes("disabled"), "Кнопки не должны быть заблокированы из-за нулевого остатка");
+		assert.ok(!/\sdisabled(?:=""|\s|>)/.test(html), "Кнопки не должны быть заблокированы из-за нулевого остатка");
 	});
 
 	it("14. 0 мультяшных эмодзи в разметке панели списания (Мандат 8d Sin 7)", () => {

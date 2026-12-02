@@ -7,6 +7,7 @@
 
 import React from "react";
 import { CheckCircle2, Download, Send, ShieldCheck, X } from "lucide-react";
+import { DenteBadge, DenteButton } from "../../ui/index.js";
 import type { DocumentPackageKey } from "../../consents/consentCatalogData";
 
 export interface DocumentsStudioHeaderProps {
@@ -50,41 +51,44 @@ export const DocumentsStudioHeader: React.FC<DocumentsStudioHeaderProps> = ({
 
 				{stampBadge}
 
-				<span className="dente-docs-header-badge hidden md:inline-flex">
-					<CheckCircle2 size={13} />
+				<DenteBadge tone="success" icon={<CheckCircle2 className="w-3 h-3" />} className="hidden md:inline-flex">
 					{patientFullName}
-				</span>
+				</DenteBadge>
 			</div>
 
 			<div className="dente-docs-header-actions">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={onDownloadTxt}
-					className="dente-btn-secondary hidden md:inline-flex min-h-[44px]"
+					leftIcon={<Download className="w-4 h-4" />}
+					className="hidden md:inline-flex"
 					title="Экспорт текста документа"
 				>
-					<Download size={15} />
-					<span>Экспорт</span>
-				</button>
+					Экспорт
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={onSendMessenger}
-					className="dente-btn-secondary hidden md:inline-flex min-h-[44px]"
-					title="Отправить пациенту в WhatsApp/SMS"
+					leftIcon={<Send className="w-4 h-4" />}
+					className="hidden md:inline-flex"
+					title="Отправить пациенту в мессенджер"
 				>
-					<Send size={14} />
-					<span>В мессенджер</span>
-				</button>
+					В мессенджер
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="md"
 					onClick={onClose}
-					className="dente-btn-close min-h-[44px]"
+					leftIcon={<X className="w-4 h-4" />}
 					aria-label="Закрыть"
-				>
-					<X size={18} />
-				</button>
+				/>
 			</div>
 		</header>
 	);

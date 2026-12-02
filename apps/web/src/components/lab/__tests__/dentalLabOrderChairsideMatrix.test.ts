@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
 import test, { describe } from "node:test";
 import {
+	CANONICAL_5_CLINICAL_LAB_STATUSES,
 	CONSTRUCTION_TYPES,
+	CONTACT_TIGHTNESS_OPTIONS,
 	LAB_MATERIALS,
+	OCCLUSAL_SCHEMES,
 	SHADE_SWATCH_MAP,
+	SURFACE_TEXTURE_OPTIONS,
 } from "../labMath";
 import {
 	checkDentalLabFinancialGate,
@@ -12,27 +16,27 @@ import {
 import { rublesToKopecks } from "@dental/shared";
 
 describe("DentalLabOrderModal — Chairside Clinical Order Architecture (Mandates 8e, 8i, 8k, 8n)", () => {
-	test("Клинический наряд у кресла состоит ровно из 4 клинических шагов без себестоимости", () => {
-		const expectedSteps = [
-			{ id: "main", label: "1. Зубы и Конструкция" },
-			{ id: "shades", label: "2. Расцветка VITA" },
-			{ id: "stages", label: "3. Этапы и Сроки" },
-			{ id: "print", label: "4. Бланк ГОСТ" },
-		];
-		assert.equal(expectedSteps.length, 4);
-		assert.ok(
-			!expectedSteps.some((s) => s.id === "pricing"),
-			"Вкладка Себестоимость исключена из наряда врача у кресла",
+	test("Клинический наряд у кресла использует 5 клинических этапов CANONICAL_5_CLINICAL_LAB_STATUSES без себестоимости", () => {
+		assert.equal(CANONICAL_5_CLINICAL_LAB_STATUSES.length, 5);
+		assert.deepEqual(
+			CANONICAL_5_CLINICAL_LAB_STATUSES.map((s) => s.step),
+			[1, 2, 3, 4, 5],
+		);
+		assert.equal(
+			CANONICAL_5_CLINICAL_LAB_STATUSES.some((s) => (s.id as string) === "pricing"),
+			false,
+			"Этап Себестоимость исключён из клинического наряда",
 		);
 	});
 
-	test("Наряд у кресла свободен от Exocad-микропараметров (зазор в микронах, схемы Доусона) в пользу привычной окклюзии", () => {
-		const clinicalSpec = {
-			occlusion: "В привычной окклюзии (по силиконовому регистрату / шаблону)",
-			anatomy: "Естественная анатомическая форма зуба",
-		};
-		assert.ok(clinicalSpec.occlusion.includes("В привычной окклюзии"));
-		assert.ok(clinicalSpec.anatomy.includes("Естественная анатомическая форма"));
+	test("Наряд у кресла содержит клинические опции окклюзии и естественной анатомии в labMath", () => {
+		const anatomy = SURFACE_TEXTURE_OPTIONS.find((opt) => opt.id === "natural_anatomy");
+		const occlusion = OCCLUSAL_SCHEMES.find((opt) => opt.id === "mutually_protected");
+		const contact = CONTACT_TIGHTNESS_OPTIONS.find((opt) => opt.id === "normal");
+
+		assert.equal(anatomy?.name, "Естественная анатомическая микротекстура");
+		assert.equal(occlusion?.name, "Взаимно-защищенная окклюзия");
+		assert.equal(contact?.name, "Нормальный (50 мкм)");
 	});
 });
 
@@ -48,12 +52,12 @@ describe("DentalLabOrderModal — 6 Core Constructions & Full VITA Matrix (Manda
 			{ id: "pmma", name: "Временная PMMA CAD/CAM", constructionId: "single_crown", materialId: "pmma_temporary" },
 		];
 
-		const materials = LAB_MATERIALS.map((m) => m.id);
-		const types = CONSTRUCTION_TYPES.map((c) => c.id);
+		const materials: readonly string[] = LAB_MATERIALS.map((m) => m.id);
+		const types: readonly string[] = CONSTRUCTION_TYPES.map((c) => c.id);
 
 		for (const item of coreConstructions) {
-			assert.ok(materials.includes(item.materialId as any), `Материал ${item.materialId} должен присутствовать в LAB_MATERIALS`);
-			assert.ok(types.includes(item.constructionId as any), `Тип конструкции ${item.constructionId} должен присутствовать в CONSTRUCTION_TYPES`);
+			assert.equal(materials.includes(item.materialId), true, `Материал ${item.materialId} должен присутствовать в LAB_MATERIALS`);
+			assert.equal(types.includes(item.constructionId), true, `Тип конструкции ${item.constructionId} должен присутствовать в CONSTRUCTION_TYPES`);
 		}
 	});
 

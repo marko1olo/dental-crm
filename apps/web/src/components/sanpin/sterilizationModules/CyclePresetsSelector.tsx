@@ -1,5 +1,6 @@
 import React from "react";
 import { CheckCircle2, Clock, Flame, Zap } from "lucide-react";
+import { DenteCard } from "../../ui/index.js";
 import { CLINICAL_AUTOCLAVE_1CLICK_PRESETS } from "./sterilizationCycleTypes";
 
 export interface CyclePresetsSelectorProps {
@@ -9,37 +10,45 @@ export interface CyclePresetsSelectorProps {
 
 export function CyclePresetsSelector({ selectedRegimeId, onSelectPreset }: CyclePresetsSelectorProps) {
 	return (
-		<div className="sanpin-form-group" style={{ margin: 0 }}>
-			<label className="sanpin-form-label" style={{ margin: "0 0 0.35rem 0", fontWeight: 700 }}>
+		<div className="sanpin-form-group m-0">
+			<label className="sanpin-form-label mb-1.5 font-semibold">
 				Клинические пресеты цикла
 			</label>
-			<div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "0.5rem" }}>
+			<div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
 				{CLINICAL_AUTOCLAVE_1CLICK_PRESETS.map((p, idx) => {
 					const isSelected = selectedRegimeId === p.regimeOptionId;
 					const IconComponent = idx === 0 ? Flame : idx === 1 ? Clock : Zap;
 					return (
-						<button
+						<DenteCard
 							key={p.id}
-							type="button"
+							as="div"
+							interactive
+							padding="sm"
+							role="button"
+							tabIndex={0}
 							onClick={() => onSelectPreset(p)}
-							className={`touch-manipulation ${isSelected ? "border-[var(--teal,#0d9488)] ring-2 ring-[var(--teal,#0d9488)]/20" : "border-[var(--line,#e2e8f0)]"}`}
-							style={{
-								display: "flex", flexDirection: "column", gap: "0.25rem", padding: "0.55rem 0.7rem",
-								borderRadius: "10px", border: isSelected ? "2px solid var(--teal, #0d9488)" : "1px solid var(--line, #e2e8f0)",
-								background: isSelected ? "color-mix(in srgb, var(--teal,#0d9488) 8%, var(--paper,#ffffff))" : "var(--paper-soft, #f8fafc)",
-								cursor: "pointer", textAlign: "left", transition: "all 0.15s ease",
+							onKeyDown={(e) => {
+								if (e.key === "Enter" || e.key === " ") {
+									e.preventDefault();
+									onSelectPreset(p);
+								}
 							}}
+							className={`flex flex-col gap-1 ${
+								isSelected
+									? "border-[var(--primary)] bg-[var(--primary)]/10 ring-1 ring-[var(--primary)]/20"
+									: "bg-[var(--paper-soft)]"
+							}`}
 							data-testid={`preset-click-${p.id}`}
 						>
-							<div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.35rem" }}>
-								<span style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--ink, #0f172a)", display: "flex", alignItems: "center", gap: "0.3rem" }}>
-									<IconComponent size={13} color="var(--teal, #0d9488)" />
+							<div className="flex items-center justify-between gap-1.5">
+								<span className="text-xs font-semibold text-[var(--ink)] flex items-center gap-1.5">
+									<IconComponent size={13} className="text-[var(--primary)] shrink-0" />
 									<span>{p.title}</span>
 								</span>
-								{isSelected && <CheckCircle2 size={13} color="var(--teal, #0d9488)" style={{ flexShrink: 0 }} />}
+								{isSelected && <CheckCircle2 size={13} className="text-[var(--primary)] shrink-0" />}
 							</div>
-							<span style={{ fontSize: "0.7rem", color: "var(--muted, #64748b)" }}>{p.subtitle}</span>
-						</button>
+							<span className="text-[11px] text-[var(--ink-muted)]">{p.subtitle}</span>
+						</DenteCard>
 					);
 				})}
 			</div>

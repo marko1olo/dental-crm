@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui/index.js";
 
 export function DentalLabTranslucencyPicker({
 	translucency,
@@ -9,7 +10,7 @@ export function DentalLabTranslucencyPicker({
 }) {
 	return (
 		<div className="space-y-1">
-			<span className="text-[11px] font-semibold text-[var(--ink,#0f172a)] block">
+			<span className="text-[11px] font-semibold text-[var(--ink)] block">
 				Степень прозрачности:
 			</span>
 			<div className="grid grid-cols-5 gap-1.5">
@@ -20,19 +21,21 @@ export function DentalLabTranslucencyPicker({
 					{ id: "MT", label: "MT" },
 					{ id: "LT", label: "LT" },
 				].map((t) => (
-					<button
+					<DenteButton
 						key={t.id}
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => setTranslucency(t.id)}
 						data-testid={`translucency-${t.id}`}
-						className={`min-h-[30px] max-sm:min-h-[44px] max-sm:min-w-[44px] rounded-lg border text-[11px] font-bold shadow-2xs transition ${
+						className={`min-h-[30px] max-sm:min-h-[44px] max-sm:min-w-[44px] text-[11px] font-bold ${
 							translucency === t.id
 								? "border-[var(--primary)] bg-[var(--primary)] text-white"
-								: "border-[var(--line,#cbd5e1)] bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] hover:border-[var(--primary)]"
+								: ""
 						}`}
 					>
 						{t.label}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 		</div>

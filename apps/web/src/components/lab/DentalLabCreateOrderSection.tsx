@@ -5,6 +5,7 @@
  */
 
 import React, { useState } from "react";
+import { DenteButton } from "../ui/index.js";
 import {
 	CANONICAL_LAB_MATERIALS,
 	VITA_SHADES_SSOT,
@@ -124,15 +125,17 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 						{ id: "pfm_duceram_express", label: "Металлокерамика", mat: "metal_ceramic_cocr", shade: "A3" },
 						{ id: "pmma_temporary_express", label: "PMMA временная", mat: "pmma_temp", shade: "A2" },
 					].map((p) => (
-						<button
+						<DenteButton
 							key={p.id}
 							type="button"
+							variant="secondary"
+							size="sm"
 							data-testid={`lab-preset-btn-${p.id}`}
 							onClick={() => { setSelectedMaterialId(p.mat); setSelectedShade(p.shade); }}
-							className={`dente-btn-pill px-2.5 py-1 text-[11px] font-semibold rounded-full border transition-all cursor-pointer ${selectedMaterialId === p.mat ? "is-active bg-[var(--primary)]/10 text-[var(--primary)] border-[var(--primary)]" : "bg-[var(--paper-strong)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--primary)]"}`}
+							className={`dente-btn-pill rounded-full text-[11px] font-semibold ${selectedMaterialId === p.mat ? "is-active bg-[var(--primary)]/10 text-[var(--primary)] border-[var(--primary)]" : ""}`}
 						>
 							{p.label}
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			</div>
@@ -140,12 +143,12 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 			<div className="space-y-1">
 				<div className="flex items-center justify-between text-xs font-semibold">
 					<span className="text-[var(--ink)]">Зубы FDI: {selectedTeeth.join(", ")}</span>
-					<button type="button" onClick={() => setSelectedTeeth([16])} className="text-[11px] text-[var(--primary)] hover:underline cursor-pointer bg-transparent border-0">Сбросить</button>
+					<DenteButton type="button" variant="ghost" size="sm" onClick={() => setSelectedTeeth([16])} className="text-[11px] text-[var(--primary)] hover:underline h-auto px-1">Сбросить</DenteButton>
 				</div>
 				<div className="text-[10px] text-[var(--ink-muted)]">Верхняя челюсть</div>
-				<div className="dental-lab-teeth-grid">{UPPER_JAW_TEETH.map((tooth) => (<button key={tooth} type="button" data-testid={`tooth-chip-${tooth}`} onClick={() => toggleTooth(tooth)} className={`dental-lab-tooth-chip ${selectedTeeth.includes(tooth) ? "selected" : ""}`}>{tooth}</button>))}</div>
+				<div className="dental-lab-teeth-grid">{UPPER_JAW_TEETH.map((tooth) => (<DenteButton key={tooth} type="button" variant="ghost" size="sm" data-testid={`tooth-chip-${tooth}`} onClick={() => toggleTooth(tooth)} className={`dental-lab-tooth-chip ${selectedTeeth.includes(tooth) ? "selected" : ""}`}>{tooth}</DenteButton>))}</div>
 				<div className="text-[10px] text-[var(--ink-muted)] pt-1">Нижняя челюсть</div>
-				<div className="dental-lab-teeth-grid">{LOWER_JAW_TEETH.map((tooth) => (<button key={tooth} type="button" data-testid={`tooth-chip-${tooth}`} onClick={() => toggleTooth(tooth)} className={`dental-lab-tooth-chip ${selectedTeeth.includes(tooth) ? "selected" : ""}`}>{tooth}</button>))}</div>
+				<div className="dental-lab-teeth-grid">{LOWER_JAW_TEETH.map((tooth) => (<DenteButton key={tooth} type="button" variant="ghost" size="sm" data-testid={`tooth-chip-${tooth}`} onClick={() => toggleTooth(tooth)} className={`dental-lab-tooth-chip ${selectedTeeth.includes(tooth) ? "selected" : ""}`}>{tooth}</DenteButton>))}</div>
 			</div>
 			{/* Конструкция, Оттенок VITA, Лаборатория */}
 			<div className="space-y-0.5">
@@ -157,16 +160,18 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 			<div className="space-y-1">
 				<div className="flex items-center justify-between text-xs font-semibold">
 					<span className="text-[var(--ink)]">
-						Оттенок VITA / Chromascop: <strong className="text-[var(--primary)]">{selectedShade}</strong>
+						Оттенок VITA и Chromascop: <strong className="text-[var(--primary)]">{selectedShade}</strong>
 					</span>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						data-testid="toggle-full-shade-palette-btn"
 						onClick={() => setShowFullPalette((prev) => !prev)}
-						className="text-[11px] text-[var(--primary)] hover:underline cursor-pointer bg-transparent border-0 font-medium"
+						className="text-[11px] text-[var(--primary)] hover:underline font-medium h-auto px-1"
 					>
 						{showFullPalette ? "Свернуть шкалу" : "Все шкалы (VITA, Chromascop)..."}
-					</button>
+					</DenteButton>
 				</div>
 				{showFullPalette ? (
 					<div className="p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]" data-testid="extended-shade-picker-wrapper">
@@ -182,9 +187,11 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 				) : (
 					<div className="dental-lab-shades-scroll">
 						{VITA_SHADES_SSOT.map((v) => (
-							<button
+							<DenteButton
 								key={v.code}
 								type="button"
+								variant="ghost"
+								size="sm"
 								data-testid={`shade-chip-${v.code}`}
 								onClick={() => setSelectedShade(v.code)}
 								className={`dental-lab-shade-chip ${selectedShade === v.code ? "selected" : ""}`}
@@ -192,18 +199,18 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 							>
 								<span className="dental-lab-shade-color-dot" style={{ backgroundColor: v.approxHex }} />
 								<span>{v.code}</span>
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				)}
 			</div>
 			<div className="space-y-1">
 				<div className="flex items-center justify-between">
-					<label htmlFor="lab-partner-select" className="text-xs font-semibold text-[var(--ink)] block">Лаборатория / Зубной техник</label>
+					<label htmlFor="lab-partner-select" className="text-xs font-semibold text-[var(--ink)] block">Лаборатория и зубной техник</label>
 					{!isAddingCustomLab && (
-						<button type="button" onClick={() => setIsAddingCustomLab(true)} className="text-[10px] text-[var(--primary)] hover:underline cursor-pointer bg-transparent border-0">
-							+ Своя лаборатория / Техник
-						</button>
+						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setIsAddingCustomLab(true)} className="text-[10px] text-[var(--primary)] hover:underline h-auto px-1">
+							+ Своя лаборатория или техник
+						</DenteButton>
 					)}
 				</div>
 				{isAddingCustomLab ? (
@@ -216,8 +223,10 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 							placeholder="Название лаборатории или ФИО техника..."
 							className="flex-1 text-xs font-semibold p-1.5 rounded-xl border border-[var(--primary)] bg-[var(--paper-strong)] text-[var(--ink)]"
 						/>
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => {
 								const trimmed = customLabInput.trim();
 								if (trimmed) {
@@ -230,17 +239,17 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 									setIsAddingCustomLab(false);
 								}
 							}}
-							className="px-2.5 py-1.5 bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] text-[11px] font-bold rounded-xl cursor-pointer"
 						>
 							ОК
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => setIsAddingCustomLab(false)}
-							className="px-2 py-1.5 text-xs text-[var(--ink-muted)] hover:text-[var(--ink)] cursor-pointer"
 						>
 							Отмена
-						</button>
+						</DenteButton>
 					</div>
 				) : (
 					<select
@@ -289,14 +298,17 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 			</div>
 			{onOpen3DScan && (
 				<div>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
+						fullWidth
 						data-testid="btn-open-order-3d-scan"
 						onClick={onOpen3DScan}
-						className="w-full min-h-[36px] max-sm:min-h-[44px] py-1.5 px-3 rounded-xl text-xs font-semibold border border-[var(--line)] bg-[var(--teal-surface)] text-[var(--primary)] hover:bg-[var(--paper-soft)] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+						className="bg-[var(--primary-soft)] text-[var(--primary)]"
 					>
-						<span>3D интраоральный скан (STL/PLY)</span>
-					</button>
+						3D интраоральный скан (STL, PLY)
+					</DenteButton>
 				</div>
 			)}
 			<div className="space-y-1">
@@ -310,13 +322,21 @@ export const DentalLabCreateOrderSection: React.FC<DentalLabCreateOrderSectionPr
 			</div>
 			{/* Ровно ОДНА Primary CTA кнопка (Мандат 8am & 8e: НИКОГДА НЕ DISABLED) */}
 			<div className="pt-2 space-y-1.5 pb-2">
-				<button type="button" data-testid="submit-lab-order-button" id="submit-lab-order-button" onClick={handleCreateOrder}
-					className="dental-lab-primary-cta bg-[var(--primary)] text-white shadow-sm submit-lab-order-btn">
-					<span>✓ Создать заказ-наряд</span>
-				</button>
+				<DenteButton
+					type="button"
+					variant="primary"
+					size="md"
+					fullWidth
+					data-testid="submit-lab-order-button"
+					id="submit-lab-order-button"
+					onClick={handleCreateOrder}
+					className="dental-lab-primary-cta submit-lab-order-btn"
+				>
+					✓ Создать заказ-наряд
+				</DenteButton>
 				<div className="grid grid-cols-2 gap-2">
-					<button type="button" data-testid="print-lab-order-a5-btn" onClick={handlePrintA5Blank} className="min-h-[36px] max-sm:min-h-[44px] py-1.5 px-2 rounded-xl text-xs font-semibold border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer text-center">Печать наряда А5</button>
-					<button type="button" data-testid="courier-blank-btn" onClick={handleCourierBlank} className="min-h-[36px] max-sm:min-h-[44px] py-1.5 px-2 rounded-xl text-xs font-semibold border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer text-center">Бланк курьеру</button>
+					<DenteButton type="button" variant="secondary" size="md" data-testid="print-lab-order-a5-btn" onClick={handlePrintA5Blank}>Печать наряда А5</DenteButton>
+					<DenteButton type="button" variant="secondary" size="md" data-testid="courier-blank-btn" onClick={handleCourierBlank}>Бланк курьеру</DenteButton>
 				</div>
 			</div>
 		</aside>

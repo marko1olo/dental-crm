@@ -1,8 +1,7 @@
 import { Package, ShieldAlert } from "lucide-react";
 import React from "react";
-import { createPortal } from "react-dom";
+import { DenteEmptyState, ResponsiveModalSurface } from "../ui/index.js";
 import { BatchTrackingFilterBar } from "./batchTrackingModules/BatchTrackingFilterBar.js";
-import { BatchTrackingHeader } from "./batchTrackingModules/BatchTrackingHeader.js";
 import { BatchTrackingItemCard } from "./batchTrackingModules/BatchTrackingItemCard.js";
 import type { WarehouseBatchTrackingModalProps } from "./batchTrackingModules/batchTrackingTypes.js";
 import { useWarehouseBatchData } from "./batchTrackingModules/useWarehouseBatchData.js";
@@ -38,17 +37,24 @@ export const WarehouseBatchTrackingModal: React.FC<
 
 	if (!isOpen) return null;
 
-	const modalContent = (
-		<div
-			className="fixed inset-0 z-[100] flex items-center justify-center backdrop-blur-xs p-3 sm:p-5 overflow-y-auto"
-			style={{ backgroundColor: "rgba(15, 23, 42, 0.65)" }}
-			data-testid="warehouse-batch-tracking-modal"
-			role="dialog"
-			aria-modal="true"
-			aria-label="Партионный учёт и контроль сроков годности FEFO"
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Партионный учёт и контроль сроков"
+			subtitle="Приоритетный отпуск серий с минимальным остаточным сроком"
+			size="lg"
+			testId="warehouse-batch-tracking-modal"
+			footer={
+				<div className="flex items-center gap-2 text-xs text-[var(--ink-muted)] w-full">
+					<ShieldAlert className="w-4 h-4 text-[var(--primary)] shrink-0" strokeWidth={1.75} />
+					<span>
+						Правило FEFO: при отпуске материалов система предлагает партию с ближайшим сроком.
+					</span>
+				</div>
+			}
 		>
-			<div className="bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] rounded-2xl w-full max-w-4xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
-				<BatchTrackingHeader onClose={onClose} />
+			<div className="flex flex-col gap-3">
 				<BatchTrackingFilterBar
 					searchQuery={searchQuery}
 					onSearchChange={setSearchQuery}
@@ -58,14 +64,13 @@ export const WarehouseBatchTrackingModal: React.FC<
 					hasTargetItem={Boolean(selectedTargetItem)}
 					onResetTargetItem={() => setSelectedTargetItem(null)}
 				/>
-				<div className="flex-1 overflow-y-auto p-4 flex flex-col gap-2.5 min-h-[240px]">
+				<div className="flex flex-col gap-2 min-h-[240px]">
 					{filteredBatches.length === 0 ? (
-						<div className="flex flex-col items-center justify-center h-48 text-[var(--muted)] text-xs gap-2">
-							<Package size={28} className="stroke-[1.5]" />
-							<p className="font-medium">
-								Партии по выбранным критериям не найдены
-							</p>
-						</div>
+						<DenteEmptyState
+							icon={<Package className="w-10 h-10 opacity-40" strokeWidth={1.5} />}
+							title="Партии по выбранным критериям не найдены"
+							description="Измените фильтр или поисковый запрос."
+						/>
 					) : (
 						<div className="flex flex-col gap-2">
 							{filteredBatches.map((batch) => (
@@ -80,30 +85,9 @@ export const WarehouseBatchTrackingModal: React.FC<
 						</div>
 					)}
 				</div>
-				<footer className="px-5 py-3 border-t border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between text-xs text-[var(--muted)] shrink-0">
-					<div className="flex items-center gap-2">
-						<ShieldAlert size={14} className="text-[var(--primary)] shrink-0" />
-						<span>
-							Правило FEFO: при отпуске материалов в процедурный кабинет система
-							предлагает партию с ближайшим сроком.
-						</span>
-					</div>
-					<button
-						type="button"
-						onClick={onClose}
-						className="h-8 min-h-[32px] sm:h-8 px-4 rounded-lg text-xs font-semibold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer"
-						data-testid="btn-batch-footer-close"
-					>
-						Закрыть
-					</button>
-				</footer>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
-
-	return typeof document !== "undefined"
-		? createPortal(modalContent, document.body)
-		: modalContent;
 };
 
 export default WarehouseBatchTrackingModal;

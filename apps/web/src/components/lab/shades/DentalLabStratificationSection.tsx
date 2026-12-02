@@ -1,5 +1,6 @@
 import { Layers, Sliders, Sparkles } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui/index.js";
 import { getStratificationPreset } from "../labMath";
 import { DentalLabStratificationDropdowns } from "./DentalLabStratificationDropdowns";
 import { DentalLabStratificationStump } from "./DentalLabStratificationStump";
@@ -62,15 +63,17 @@ export const DentalLabStratificationSection: React.FC<
 							icon: Sliders,
 						},
 					].map((b) => (
-						<button
+						<DenteButton
 							key={b.mode}
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => applyPreset(b.mode)}
-							className="min-h-[28px] max-sm:min-h-[44px] max-sm:min-w-[44px] px-2 py-0.5 rounded-lg border border-[var(--line,#cbd5e1)] bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] hover:border-[var(--primary)] font-bold text-[11px] inline-flex items-center gap-1 shadow-2xs transition"
+							className="min-h-[28px] max-sm:min-h-[44px] max-sm:min-w-[44px] text-[11px] font-bold"
+							leftIcon={<b.icon className="w-3 h-3 text-[var(--primary)]" />}
 						>
-							<b.icon size={11} className="text-[var(--primary)]" />
-							<span>{b.label}</span>
-						</button>
+							{b.label}
+						</DenteButton>
 					))}
 				</div>
 			</div>

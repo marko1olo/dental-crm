@@ -371,7 +371,7 @@ describe("Professional A4 Document Sheet & Preview Modal (SSR Safe Tests)", () =
 		assert.ok(html.includes("zoom-100"));
 		assert.ok(html.includes("zoom-fit"));
 		assert.ok(html.includes("btn-print-a4-document"));
-		assert.ok(html.includes("Формат A4 · 210 × 297 мм · ГОСТ"));
+		assert.ok(html.includes("Формат A4 · 210 × 297 мм"));
 	});
 
 	it("renders DocumentsStudioModal without crashing when open and supports canonical A4 studio preview", () => {

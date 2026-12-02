@@ -1,6 +1,7 @@
+import { generateUuidV7 } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
-import { clientLogger } from "../../../services/logging/clientLogger";
-import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
+import { readApiErrorMessage } from "../../../lib/apiResponseHandler";
+import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import type { RetroactiveDayRecord } from "../retroactiveSanpinEngine";
 
 export async function saveRetroactiveBatchAction({
@@ -24,8 +25,8 @@ export async function saveRetroactiveBatchAction({
 	}
 	try {
 		const headers = {
-			...denteAdminSecretRequestHeaders({ "Content-Type": "application/json" }),
-			"Idempotency-Key": crypto.randomUUID(),
+			...denteClinicalMutationHeaders({ "Content-Type": "application/json" }),
+			"Idempotency-Key": generateUuidV7(),
 		};
 		const res = await fetch("/api/registers/autofill-shift", {
 			method: "POST",
@@ -38,14 +39,7 @@ export async function saveRetroactiveBatchAction({
 		});
 
 		if (!res.ok) {
-			let payload: { message?: string; data?: { message?: string } } | null = null;
-			try {
-				const json = (await res.json()) as { message?: string; data?: { message?: string } } | null;
-				payload = json?.data ?? json;
-			} catch (parseErr) {
-				clientLogger.warn("[retroactiveSaveAction] Failed to parse error JSON:", parseErr);
-			}
-			throw new Error(payload?.message || `Ошибка сервера (${res.status})`);
+			throw new Error(await readApiErrorMessage(res, "Ошибка сохранения реестров СанПиН"));
 		}
 
 		onDaysUpdated((prev) => prev.map((d) => ({ ...d, isSavedToDb: true })));

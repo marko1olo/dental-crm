@@ -1,5 +1,6 @@
 import React from "react";
-import { Search, X } from "lucide-react";
+import { Search } from "lucide-react";
+import { DenteInput, DenteSelect } from "../../ui/index.js";
 
 export interface PsoTableToolbarProps {
 	readonly searchQuery: string;
@@ -15,51 +16,27 @@ export const PsoTableToolbar: React.FC<PsoTableToolbarProps> = ({
 	setTestFilter,
 }) => {
 	return (
-		<div
-			className="sanpin-table-toolbar min-w-0 flex-nowrap"
-			style={{
-				display: "flex",
-				alignItems: "center",
-				justifyContent: "space-between",
-				gap: "0.5rem",
-				padding: "0.4rem 0.75rem",
-				background: "var(--paper-soft, #f8fafc)",
-				borderBottom: "1px solid var(--line, #e2e8f0)",
-			}}
-		>
-			<div className="dente-search-wrap min-w-0 shrink" style={{ flex: "1 1 200px", maxWidth: 360 }}>
-				<Search size={14} className="dente-search-icon" />
-				<input
-					type="text"
-					placeholder="Поиск по инструментарию, моющему средству, сотруднику..."
-					value={searchQuery}
-					onChange={(e) => setSearchQuery(e.target.value)}
-					className="dente-search-input !h-9"
-				/>
-				{searchQuery && (
-					<button
-						type="button"
-						className="dente-search-clear"
-						onClick={() => setSearchQuery("")}
-						aria-label="Очистить поиск"
-					>
-						<X size={12} />
-					</button>
-				)}
-			</div>
+		<div className="sanpin-table-toolbar min-w-0 flex items-center justify-between gap-2 px-3 py-2 bg-[var(--paper-soft)] border-b border-[var(--line)] flex-wrap">
+			<DenteInput
+				type="text"
+				placeholder="Поиск по инструментарию, моющему средству, сотруднику..."
+				value={searchQuery}
+				onChange={(e) => setSearchQuery(e.target.value)}
+				onClear={searchQuery ? () => setSearchQuery("") : undefined}
+				leftIcon={<Search className="w-3.5 h-3.5" />}
+				containerClassName="min-w-[200px] max-w-sm flex-1"
+			/>
 
-			<div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexShrink: 0 }}>
-				<select
-					value={testFilter}
-					onChange={(e) => setTestFilter(e.target.value)}
-					className="sanpin-select shrink-0"
-					style={{ minHeight: "36px", height: "36px", fontSize: "0.825rem", padding: "0.35rem 0.75rem", borderRadius: "8px" }}
-				>
-					<option value="all">Все пробы партии</option>
-					<option value="approved">Партия допущена (Проба отрицательная)</option>
-					<option value="rejected">Брак / Повторная очистка</option>
-				</select>
-			</div>
+			<DenteSelect
+				value={testFilter}
+				onChange={setTestFilter}
+				className="shrink-0 min-w-[220px]"
+				options={[
+					{ value: "all", label: "Все пробы партии" },
+					{ value: "approved", label: "Партия допущена (проба отрицательная)" },
+					{ value: "rejected", label: "Брак и повторная очистка" },
+				]}
+			/>
 		</div>
 	);
 };

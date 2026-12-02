@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { performAutoVisitBomDeduction } from "../autoBomDeductionEngine.js";
+import {
+	calculateAutoVisitConsumables,
+	performAutoVisitBomDeduction,
+} from "../autoBomDeductionEngine.js";
 
 describe("CLINICAL WAREHOUSE: Overdraft Alert & Transfers", () => {
 	it("фоновый движок performAutoVisitBomDeduction отправляет alert на /overdraft-alert", async () => {
@@ -46,44 +49,63 @@ describe("CLINICAL WAREHOUSE: Overdraft Alert & Transfers", () => {
 		assert.equal(alertCall.body.items[0].deficitQty, 2);
 	});
 
-	it("корректно формирует пакет списания при перемещении между филиалами с allowOverdraft: true", () => {
-		const transferLines = [
+	it("фоновый движок performAutoVisitBomDeduction без флагов перерасхода при наличии остатков пишет списание без alert", async () => {
+		const renderedServices = [
 			{
-				itemId: "item-anes-01",
-				nameRu: "Ультракаин Д-С Форте",
-				dispatchedQuantity: 10,
-				requestedQuantity: 10,
-				batchNumber: "LOT-TRANS-01",
-				expiryDate: "2027-10-31",
-			},
-			{
-				itemId: "item-implant-02",
-				nameRu: "Имплантат Dentium SuperLine Ø4.0 x 10 мм",
-				dispatchedQuantity: 2,
-				requestedQuantity: 2,
-				batchNumber: "LOT-DENT-88",
-				expiryDate: "2029-05-31",
+				code: "A11.07.012",
+				name: "Анестезия",
+				quantity: 2,
 			},
 		];
-
-		const deductPayload = {
-			items: transferLines.map((line) => ({
-				inventoryItemId: line.itemId,
-				name: line.nameRu,
-				quantity: line.dispatchedQuantity,
-				allowOverdraft: true,
-				reason: "Перемещение ТОРГ-13 №ТОРГ-13-2026/10-001 (central_hub → branch_center)",
-				lotNumber: line.batchNumber,
-				expirationDate: line.expiryDate,
+		const expectedBom = calculateAutoVisitConsumables(
+			renderedServices.map((s) => ({
+				serviceCode: s.code,
+				serviceTitle: s.name,
+				quantity: s.quantity,
 			})),
-			allowOverdraft: true,
-			reason: "Перемещение ТОРГ-13 №ТОРГ-13-2026/10-001",
+			{
+				includeStandardPpe: false,
+				fallbackToDefaults: true,
+			},
+		);
+		const sufficientStockMap: Record<string, number> = {};
+		for (const item of expectedBom) {
+			sufficientStockMap[item.inventoryItemId] = item.requiredQuantity + 10;
+		}
+
+		const capturedCalls: Array<{ url: string; body: { items?: Array<{ name?: string; quantity?: number }> } | null }> = [];
+		const overdraftEvents: number[] = [];
+		const mockFetch = async (url: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+			capturedCalls.push({
+				url: String(url),
+				body: init?.body
+					? (JSON.parse(String(init.body)) as { items?: Array<{ name?: string; quantity?: number }> })
+					: null,
+			});
+			return new Response(JSON.stringify({ success: true, recordedCount: 1 }), { status: 200 });
 		};
 
-		assert.equal(deductPayload.items.length, 2);
-		assert.equal(deductPayload.allowOverdraft, true);
-		assert.equal(deductPayload.items[0]?.quantity, 10);
-		assert.equal(deductPayload.items[1]?.quantity, 2);
-		assert.equal(deductPayload.items[0]?.lotNumber, "LOT-TRANS-01");
+		const result = await performAutoVisitBomDeduction({
+			visitId: "VIS-INQ-002",
+			visitNumber: "№145",
+			cabinetId: "Кабинет 1 (Терапия)",
+			chairId: "Кресло 1 (A-dec)",
+			patientId: "PAT-INQ-02",
+			doctorId: "DOC-INQ-01",
+			organizationId: "org-inquisitor-test",
+			renderedServices,
+			currentStockMap: sufficientStockMap,
+			allowOverdraft: false,
+			includeStandardPpe: false,
+			onOverdraftAlert: () => {
+				overdraftEvents.push(1);
+			},
+			fetchFn: mockFetch as unknown as typeof fetch,
+		});
+
+		assert.equal(result.hasOverdraft, false);
+		assert.equal(overdraftEvents.length, 0);
+		assert.equal(capturedCalls.some((c) => c.url.endsWith("/overdraft-alert")), false);
+		assert.equal(result.items.length > 0, true);
 	});
 });

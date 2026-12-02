@@ -1,5 +1,6 @@
 import React from "react";
 import { Check, Edit3, Trash2 } from "lucide-react";
+import { DenteBadge, DenteButton } from "../../ui/index.js";
 import type { RetroactiveDayRecord } from "../retroactiveSanpinEngine";
 
 export interface RetroactiveDisplayRowProps {
@@ -92,23 +93,45 @@ export function RetroactiveDisplayRow({
 			</td>
 			<td style={{ textAlign: "center" }}>
 				{pendingDeleteDayId === day.id ? (
-					<div style={{ display: "flex", alignItems: "center", gap: "0.3rem", justifyContent: "center" }}>
-						<span style={{ fontSize: "0.75rem", color: "var(--bad-fg)", fontWeight: 700 }}>Удалить?</span>
-						<button type="button" onClick={() => onConfirmDeleteDay(day.id)} className="sanpin-btn sanpin-btn-primary" style={{ minHeight: "28px", padding: "0.15rem 0.45rem", fontSize: "0.75rem", background: "var(--bad-fg)", fontWeight: 700 }}>
+					<div className="flex items-center justify-center gap-1.5">
+						<DenteBadge tone="danger">Удалить?</DenteBadge>
+						<DenteButton
+							type="button"
+							size="sm"
+							variant="destructive"
+							onClick={() => onConfirmDeleteDay(day.id)}
+						>
 							Да
-						</button>
-						<button type="button" onClick={onCancelDeleteDay} className="sanpin-btn sanpin-btn-secondary" style={{ minHeight: "28px", padding: "0.15rem 0.45rem", fontSize: "0.75rem" }}>
+						</DenteButton>
+						<DenteButton
+							type="button"
+							size="sm"
+							variant="secondary"
+							onClick={onCancelDeleteDay}
+						>
 							Нет
-						</button>
+						</DenteButton>
 					</div>
 				) : (
-					<div style={{ display: "flex", gap: "0.3rem", justifyContent: "center" }}>
-						<button type="button" onClick={() => onStartEditing(day)} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--teal)", padding: "0.25rem" }} title="Редактировать смену">
-							<Edit3 size={15} />
-						</button>
-						<button type="button" onClick={() => onRequestDeleteDay(day.id)} style={{ background: "none", border: "none", cursor: "pointer", color: "var(--bad-fg)", padding: "0.25rem" }} title="Удалить смену (с подтверждением)">
-							<Trash2 size={15} />
-						</button>
+					<div className="flex items-center justify-center gap-1">
+						<DenteButton
+							type="button"
+							size="sm"
+							variant="ghost"
+							onClick={() => onStartEditing(day)}
+							title="Редактировать смену"
+							aria-label="Редактировать смену"
+							leftIcon={<Edit3 className="w-3.5 h-3.5" />}
+						/>
+						<DenteButton
+							type="button"
+							size="sm"
+							variant="destructive-ghost"
+							onClick={() => onRequestDeleteDay(day.id)}
+							title="Удалить смену (с подтверждением)"
+							aria-label="Удалить смену (с подтверждением)"
+							leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+						/>
 					</div>
 				)}
 			</td>

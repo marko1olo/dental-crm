@@ -25,7 +25,7 @@ describe("CabinetReadinessTab Monolith Decomposition & SanPiN Autonomy (Mandates
 		const html = renderToStaticMarkup(React.createElement(CabinetReadinessTab));
 		assert.ok(html.includes("sanpin-tab-pane"), "Must render root SanPiN tab container");
 		assert.ok(html.includes("<button"), "Must render readiness action controls");
-		assert.equal(/<button[^>]*\bdisabled\b[^>]*>/i.test(html), false, "Readiness buttons must never be disabled");
+		assert.equal(/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html), false, "Readiness buttons must never be disabled");
 	});
 
 	it("2. Domain Logic: Cabinet readiness evaluation, quick record creation and lamp hours math", () => {

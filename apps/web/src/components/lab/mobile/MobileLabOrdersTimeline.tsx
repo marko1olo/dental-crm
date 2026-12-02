@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { FlaskConical, Plus, RefreshCw } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 import type { DentalLabOrderData } from "../labMath";
 import { MobileLabOrderStatusSheet } from "./MobileLabOrderStatusSheet";
 import { MobileLabTimelineHeader } from "./MobileLabTimelineHeader";
@@ -91,10 +92,18 @@ export const MobileLabOrdersTimeline: React.FC<MobileLabOrdersTimelineProps> = R
 				</div>
 
 				<div className="mobile-lab-thumb-bar">
-					<button type="button" onClick={onOpenNewOrder} className="mobile-lab-primary-cta" data-testid="mobile-lab-add-order-btn">
-						<Plus size={19} />
-						<span>Заказ в лабораторию</span>
-					</button>
+					<DenteButton
+						type="button"
+						variant="primary"
+						size="lg"
+						fullWidth
+						onClick={onOpenNewOrder}
+						className="mobile-lab-primary-cta"
+						data-testid="mobile-lab-add-order-btn"
+						leftIcon={<Plus className="w-4 h-4" />}
+					>
+						Новый наряд
+					</DenteButton>
 				</div>
 
 				<MobileLabOrderStatusSheet

@@ -1,5 +1,6 @@
 import React from "react";
 import { CheckCircle2 } from "lucide-react";
+import { DenteButton, DenteCard, DenteInput, DenteSelect } from "../../ui/index.js";
 import type { ClinicAutoclaveDevice } from "./sterilizationCycleTypes";
 import type { SterilizationRegimeOption } from "./sterilizationCycleTypes";
 import { STATUTORY_REGIMES_OPTIONS } from "./sterilizationCycleTypes";
@@ -34,21 +35,44 @@ export function CycleParametersForm({
 	actualTemp, onActualTempChange, actualPressure, onActualPressureChange,
 	actualDuration, onActualDurationChange, onFillNormIn1Click,
 }: CycleParametersFormProps) {
+	const deviceOptions = clinicDevices.length > 0
+		? clinicDevices.map((d) => ({
+			value: d.id,
+			label: `${d.brandModelRu}${d.serialNumber ? ` (№${d.serialNumber})` : ""}`,
+		}))
+		: [
+			{ value: "melag_vacuklav_23b", label: "Основной автоклав B-класса (22 л)" },
+			{ value: "euronda_e9", label: "Автоклав B-класса (24 л)" },
+			{ value: "gp20_spu", label: "Сухожаровой шкаф 180°C (20 л)" },
+		];
+
 	return (
-		<div style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
+		<div className="flex flex-col gap-3.5">
 			<div className="sanpin-form-row">
-				<div className="sanpin-form-group">
-					<label className="sanpin-form-label">Дата проведения</label>
-					<input type="date" required value={cycleDate} onChange={(e) => onCycleDateChange(e.target.value)} className="sanpin-input" style={{ minHeight: "36px", fontSize: "0.85rem" }} />
-				</div>
-				<div className="sanpin-form-group">
-					<label className="sanpin-form-label">Время цикла</label>
-					<input type="time" required value={cycleTime} onChange={(e) => onCycleTimeChange(e.target.value)} className="sanpin-input" style={{ minHeight: "36px", fontSize: "0.85rem" }} />
-				</div>
-				<div className="sanpin-form-group">
-					<label className="sanpin-form-label">№ цикла за смену</label>
-					<input type="number" min={1} max={30} required value={cycleNumber} onChange={(e) => onCycleNumberChange(parseInt(e.target.value, 10) || 1)} className="sanpin-input" style={{ minHeight: "36px", fontSize: "0.85rem", fontWeight: 700 }} />
-				</div>
+				<DenteInput
+					label="Дата проведения"
+					type="date"
+					required
+					value={cycleDate}
+					onChange={(e) => onCycleDateChange(e.target.value)}
+				/>
+				<DenteInput
+					label="Время цикла"
+					type="time"
+					required
+					value={cycleTime}
+					onChange={(e) => onCycleTimeChange(e.target.value)}
+				/>
+				<DenteInput
+					label="№ цикла за смену"
+					type="number"
+					min={1}
+					max={30}
+					required
+					value={cycleNumber}
+					onChange={(e) => onCycleNumberChange(parseInt(e.target.value, 10) || 1)}
+					className="font-semibold"
+				/>
 			</div>
 
 			<CyclePresetsSelector
@@ -62,50 +86,65 @@ export function CycleParametersForm({
 			/>
 
 			<div className="sanpin-form-group">
-				<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.25rem" }}>
-					<label className="sanpin-form-label" style={{ margin: 0, fontWeight: 700 }}>Стерилизационный аппарат клиники</label>
-					<button type="button" onClick={onFillNormIn1Click} className="sanpin-btn sanpin-btn-secondary" style={{ fontSize: "0.75rem", padding: "0.2rem 0.5rem", display: "inline-flex", alignItems: "center", gap: "0.3rem" }}>
-						<CheckCircle2 size={13} color="#16a34a" /> <span>Заполнить нормой</span>
-					</button>
+				<div className="flex justify-between items-center mb-1.5">
+					<label className="sanpin-form-label m-0 font-semibold">Стерилизационный аппарат клиники</label>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={onFillNormIn1Click}
+						leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-[var(--success)]" />}
+					>
+						Заполнить нормой
+					</DenteButton>
 				</div>
-				<div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem", marginBottom: "0.5rem" }}>
-					<select value={selectedDeviceId} onChange={(e) => onDeviceChange(e.target.value)} className="sanpin-select" style={{ minHeight: "36px", fontSize: "0.85rem" }}>
-						{clinicDevices.length > 0 ? clinicDevices.map((d) => (
-							<option key={d.id} value={d.id}>{d.brandModelRu} {d.serialNumber ? `(№${d.serialNumber})` : ""}</option>
-						)) : (
-							<>
-								<option value="melag_vacuklav_23b">Melag Vacuklav 23 B+ (Автоклав B-класса, 22 л)</option>
-								<option value="euronda_e9">Euronda E9 Next Med (Автоклав B-класса, 24 л)</option>
-								<option value="gp20_spu">ГП-20 СПУ (Сухожаровой шкаф 180°C, 20 л)</option>
-							</>
-						)}
-					</select>
-					<select value={selectedRegimeId} onChange={(e) => onRegimeChange(e.target.value)} className="sanpin-select" style={{ minHeight: "36px", fontSize: "0.85rem" }}>
-						{STATUTORY_REGIMES_OPTIONS.map((reg) => (
-							<option key={reg.id} value={reg.id}>{reg.nameRu}</option>
-						))}
-					</select>
+				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-1.5">
+					<DenteSelect
+						value={selectedDeviceId}
+						onChange={onDeviceChange}
+						options={deviceOptions}
+					/>
+					<DenteSelect
+						value={selectedRegimeId}
+						onChange={onRegimeChange}
+						options={STATUTORY_REGIMES_OPTIONS.map((reg) => ({ value: reg.id, label: reg.nameRu }))}
+					/>
 				</div>
-				<div style={{ fontSize: "0.75rem", color: "var(--muted, #64748b)" }}>{selectedRegime.descriptionRu}</div>
+				<div className="text-xs text-[var(--ink-muted)]">{selectedRegime.descriptionRu}</div>
 			</div>
 
-			<div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "0.6rem", padding: "0.75rem", borderRadius: "8px", background: "var(--paper-soft, #f8fafc)", border: "1px solid var(--line, #e2e8f0)" }}>
-				<div className="sanpin-form-group" style={{ margin: 0 }}>
-					<label className="sanpin-form-label" style={{ fontSize: "0.75rem" }}>Температура (°C)</label>
-					<input type="number" step={0.1} required value={actualTemp} onChange={(e) => onActualTempChange(parseFloat(e.target.value) || 0)} className="sanpin-input" style={{ minHeight: "34px", fontWeight: 700 }} />
-					<span style={{ fontSize: "0.7rem", color: "var(--muted)" }}>Норма: {selectedRegime.targetTemperature}°C</span>
-				</div>
-				<div className="sanpin-form-group" style={{ margin: 0 }}>
-					<label className="sanpin-form-label" style={{ fontSize: "0.75rem" }}>Давление (бар)</label>
-					<input type="number" step={0.05} required value={actualPressure} onChange={(e) => onActualPressureChange(parseFloat(e.target.value) || 0)} className="sanpin-input" style={{ minHeight: "34px", fontWeight: 700 }} />
-					<span style={{ fontSize: "0.7rem", color: "var(--muted)" }}>Норма: {selectedRegime.targetPressure} бар</span>
-				</div>
-				<div className="sanpin-form-group" style={{ margin: 0 }}>
-					<label className="sanpin-form-label" style={{ fontSize: "0.75rem" }}>Выдержка (мин)</label>
-					<input type="number" step={0.5} required value={actualDuration} onChange={(e) => onActualDurationChange(parseFloat(e.target.value) || 0)} className="sanpin-input" style={{ minHeight: "34px", fontWeight: 700 }} />
-					<span style={{ fontSize: "0.7rem", color: "var(--muted)" }}>Норма: {selectedRegime.exposureMinutes} мин</span>
-				</div>
-			</div>
+			<DenteCard padding="sm" className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-[var(--paper-soft)]">
+				<DenteInput
+					label="Температура (°C)"
+					type="number"
+					step={0.1}
+					required
+					value={actualTemp}
+					onChange={(e) => onActualTempChange(parseFloat(e.target.value) || 0)}
+					hint={`Норма: ${selectedRegime.targetTemperature}°C`}
+					className="font-semibold"
+				/>
+				<DenteInput
+					label="Давление (бар)"
+					type="number"
+					step={0.05}
+					required
+					value={actualPressure}
+					onChange={(e) => onActualPressureChange(parseFloat(e.target.value) || 0)}
+					hint={`Норма: ${selectedRegime.targetPressure} бар`}
+					className="font-semibold"
+				/>
+				<DenteInput
+					label="Выдержка (мин)"
+					type="number"
+					step={0.5}
+					required
+					value={actualDuration}
+					onChange={(e) => onActualDurationChange(parseFloat(e.target.value) || 0)}
+					hint={`Норма: ${selectedRegime.exposureMinutes} мин`}
+					className="font-semibold"
+				/>
+			</DenteCard>
 		</div>
 	);
 }

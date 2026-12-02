@@ -1,5 +1,6 @@
 import React from "react";
 import { X } from "lucide-react";
+import { DenteButton } from "../../../ui/index.js";
 import type { DentalLabOrderData } from "../../labMath";
 
 export interface MobileSheetHeaderProps {
@@ -24,22 +25,23 @@ export function MobileSheetHeader({ order, onClose }: MobileSheetHeaderProps): R
 						{order.patientName || "Пациент"}
 					</div>
 					<div className="mobile-lab-sheet-subtitle flex items-center gap-2">
-						<span className="font-mono font-bold text-[var(--teal,#0d9488)]">
+						<span className="font-mono font-bold text-[var(--primary)]">
 							{orderNumDisplay}
 						</span>
 						<span>•</span>
 						<span>{toothDisplay}</span>
 					</div>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="md"
 					onClick={onClose}
-					className="mobile-lab-sheet-close-btn mobile-lab-sheet-close"
+					className="mobile-lab-sheet-close-btn mobile-lab-sheet-close px-0"
 					aria-label="Закрыть"
 					data-testid="mobile-lab-sheet-close-btn"
-				>
-					<X size={18} />
-				</button>
+					leftIcon={<X className="w-4 h-4" />}
+				/>
 			</div>
 		</>
 	);

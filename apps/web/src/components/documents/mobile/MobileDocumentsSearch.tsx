@@ -1,5 +1,6 @@
 import React from "react";
 import { Search, X } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 
 interface MobileDocumentsSearchProps {
 	searchQuery: string;
@@ -17,7 +18,7 @@ export function MobileDocumentsSearch({
 			<div className="relative flex items-center w-full">
 				<Search
 					size={16}
-					className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none"
+					className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--ink-muted)] pointer-events-none"
 					aria-hidden="true"
 				/>
 				<input
@@ -30,14 +31,15 @@ export function MobileDocumentsSearch({
 					data-testid="mobile-documents-search-input"
 				/>
 				{searchQuery ? (
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="md"
 						onClick={onClear}
-						className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[40px] min-w-[40px] flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+						className="absolute right-1.5 top-1/2 -translate-y-1/2 min-h-[40px] min-w-[40px] px-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 						aria-label="Очистить поиск"
-					>
-						<X size={16} aria-hidden="true" />
-					</button>
+						leftIcon={<X className="w-4 h-4" aria-hidden="true" />}
+					/>
 				) : null}
 			</div>
 		</div>

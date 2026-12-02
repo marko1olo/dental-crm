@@ -7,6 +7,7 @@
 
 import { X } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../ui/index.js";
 import type { InventoryItem } from "./inventoryDataMappers.js";
 import { MobileInboundFormBody } from "./inboundDrawer/MobileInboundFormBody.js";
 
@@ -81,14 +82,15 @@ export const MobileInventoryInboundDrawer: React.FC<
 						</p>
 					</div>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						className="mobile-inventory-drawer-close"
+						leftIcon={<X className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />}
 						onClick={onClose}
 						aria-label="Закрыть шторку"
-					>
-						<X size={18} aria-hidden="true" />
-					</button>
+					/>
 				</div>
 
 				<MobileInboundFormBody

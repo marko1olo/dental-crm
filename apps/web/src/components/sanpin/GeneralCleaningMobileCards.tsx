@@ -1,6 +1,7 @@
 import type { GeneralCleaningLog } from "@dental/shared";
-import { CheckCircle2, UserCheck } from "lucide-react";
+import { CheckCircle2, Sparkles, UserCheck } from "lucide-react";
 import React from "react";
+import { DenteBadge, DenteButton, DenteCard, DenteEmptyState } from "../ui/index.js";
 
 export interface GeneralCleaningMobileCardsProps {
 	readonly logs: readonly GeneralCleaningLog[];
@@ -16,72 +17,77 @@ export function GeneralCleaningMobileCards({
 	return (
 		<div className="md:hidden flex flex-col gap-3 p-1.5" data-testid="cleaning-mobile-cards-container">
 			{loading ? (
-				<div className="sanpin-mobile-card p-6 text-center text-sm text-[var(--muted)]">
+				<DenteCard padding="md" className="text-center text-sm text-[var(--ink-muted)]">
 					Загрузка журнала генеральных уборок...
-				</div>
+				</DenteCard>
 			) : logs.length === 0 ? (
-				<div className="sanpin-mobile-card p-6 text-center text-sm text-[var(--muted)]">
-					Записи генеральных уборок не найдены.
-				</div>
+				<DenteEmptyState
+					icon={<Sparkles className="w-10 h-10" />}
+					title="Записи генеральных уборок не найдены"
+					description="Добавьте запись или сформируйте график генеральных уборок на месяц."
+				/>
 			) : (
 				logs.map((log) => (
-					<div
+					<DenteCard
 						key={log.id}
+						padding="sm"
 						className="sanpin-mobile-card touch-manipulation"
 						data-testid={`cleaning-log-card-${log.id}`}
 					>
 						<div className="sanpin-mobile-card-header">
 							<div className="flex items-baseline gap-2">
-								<span className="text-sm font-extrabold text-[var(--ink)] tracking-tight">
+								<span className="text-sm font-semibold text-[var(--ink)] tracking-tight">
 									{log.scheduledDate}
 								</span>
-								<span className="sanpin-tag sanpin-tag-neutral text-xs">
+								<DenteBadge tone="neutral">
 									{log.cleaningType === "general" ? "Генеральная" : "Текущая"}
-								</span>
+								</DenteBadge>
 							</div>
 							{log.status === "verified_by_inspector" ? (
-								<span className="sanpin-tag sanpin-tag-success shrink-0 text-xs font-bold py-1 px-2.5 rounded-lg inline-flex items-center gap-1.5">
-									<CheckCircle2 size={12} /> Проверено
-								</span>
+								<DenteBadge tone="success" icon={<CheckCircle2 className="w-3 h-3" />}>
+									Проверено
+								</DenteBadge>
 							) : (
-								<button
+								<DenteButton
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() => onVerify(log.id)}
-									className="sanpin-btn sanpin-btn-secondary min-h-[44px] h-11 px-3 text-xs font-bold inline-flex items-center gap-1.5 rounded-lg touch-manipulation cursor-pointer"
+									leftIcon={<UserCheck className="w-3.5 h-3.5" />}
 									data-testid={`cleaning-verify-btn-${log.id}`}
 								>
-									<UserCheck size={14} /> <span>Заверить</span>
-								</button>
+									Заверить
+								</DenteButton>
 							)}
 						</div>
 
 						<div className="sanpin-mobile-card-body">
 							<div className="font-semibold text-sm text-[var(--ink)]">
-								{log.roomName} <span className="text-xs text-[var(--muted)] font-normal">({log.treatedAreaM2} м²)</span>
+								{log.roomName} <span className="text-xs text-[var(--ink-muted)] font-normal">({log.treatedAreaM2} м²)</span>
 							</div>
 
 							<div className="mt-1.5 text-xs text-[var(--ink)]">
-								<span className="text-[var(--muted)]">Дезсредство: </span>
+								<span className="text-[var(--ink-muted)]">Дезсредство: </span>
 								<strong>{log.disinfectantName}</strong> ({log.solutionConcentrationPercent}%, {log.exposureTimeMinutes} мин)
 							</div>
 
-							<div className="flex items-center justify-between mt-2 pt-2 border-t border-[var(--line-subtle,#e2e8f0)] text-xs">
+							<div className="flex items-center justify-between mt-2 pt-2 border-t border-[var(--line)] text-xs">
 								<div>
-									<span className="text-[var(--muted)]">УФ: </span>
-									<strong className="text-[var(--brand-primary)]">{log.uvIrradiationMinutes} мин</strong>
-									<span className="text-[var(--muted)] ml-2">Проветривание: </span>
+									<span className="text-[var(--ink-muted)]">УФ: </span>
+									<strong className="text-[var(--primary)]">{log.uvIrradiationMinutes} мин</strong>
+									<span className="text-[var(--ink-muted)] ml-2">Проветривание: </span>
 									<strong>{log.ventilationMinutes} мин</strong>
 								</div>
-								<div className="text-[var(--muted)]">
+								<div className="text-[var(--ink-muted)]">
 									Факт: {new Date(log.actualDateTime).toLocaleDateString("ru-RU")}
 								</div>
 							</div>
 
-							<div className="text-xs text-[var(--muted)] mt-1.5">
+							<div className="text-xs text-[var(--ink-muted)] mt-1.5">
 								Исполнитель: <span className="text-[var(--ink)] font-medium">{log.operatorName || "Санитарка / Медсестра"}</span>
 							</div>
 						</div>
-					</div>
+					</DenteCard>
 				))
 			)}
 		</div>

@@ -4,6 +4,7 @@ import type {
 	TaxDeductionApplicationRelationship,
 } from "@dental/shared";
 import React, { useMemo, useState } from "react";
+import { DenteButton } from "../../ui/index.js";
 import { useDocumentStore } from "../../../store/documentStore";
 import { DocumentPayloadCard } from "../DocumentPayloadCard";
 import { TaxDeductionCertificateModal } from "../DocumentsStudioModal";
@@ -288,14 +289,16 @@ export function TaxDeductionApplicationForm({
 					/>
 					Перед выдачей будет проверен дубль по тем же расходам
 				</label>
-				<div style={{ marginTop: "16px" }}>
-					<button
+				<div className="mt-4">
+					<DenteButton
 						type="button"
-						className="btn-tax-deduction-calc secondary-button inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-[var(--line,#cbd5e1)] bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] font-medium text-xs cursor-pointer hover:border-[var(--teal,#0d9488)] transition-colors min-h-[44px] sm:min-h-[36px]"
+						variant="secondary"
+						size="md"
+						className="btn-tax-deduction-calc"
 						onClick={() => setIsCalculatorOpen(true)}
 					>
 						Рассчитать сумму вычета (НДФЛ)
-					</button>
+					</DenteButton>
 				</div>
 				{isCalculatorOpen && (
 					<TaxDeductionCertificateModal

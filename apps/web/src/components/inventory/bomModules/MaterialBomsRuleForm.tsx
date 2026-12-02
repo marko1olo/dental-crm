@@ -1,5 +1,6 @@
 import { Sparkles } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui/index.js";
 import type { ProcedureRuleModalState } from "../MaterialBomsRuleModal.js";
 import type { InventoryItem } from "../useInventoryLogic.js";
 import { MaterialBomsFormSelects } from "./MaterialBomsFormSelects.js";
@@ -29,23 +30,16 @@ export const MaterialBomsRuleForm: React.FC<MaterialBomsRuleFormProps> = ({
 	return (
 		<form onSubmit={onSave}>
 			<div className="material-boms-modal-body">
-				<div style={{ marginBottom: "12px" }}>
-					<button
-						type="button"
-						className="material-boms-btn material-boms-btn-secondary"
-						style={{
-							width: "100%",
-							display: "flex",
-							alignItems: "center",
-							justifyContent: "center",
-							gap: "8px",
-							padding: "9px 14px",
-						}}
+				<div className="mb-3">
+					<DenteButton
+						variant="secondary"
+						size="md"
+						fullWidth
+						leftIcon={<Sparkles strokeWidth={1.75} />}
 						onClick={onOpenCatalog}
 					>
-						<Sparkles size={15} className="text-teal-600" />
-						<span>Каталог 90% рынка РФ (Osstem, Bio-Oss, ProTaper, RelyX)</span>
-					</button>
+						Каталог типовых материалов (имплантация, эндодонтия, реставрация)
+					</DenteButton>
 				</div>
 
 				<MaterialBomsFormSelects
@@ -61,21 +55,18 @@ export const MaterialBomsRuleForm: React.FC<MaterialBomsRuleFormProps> = ({
 				/>
 			</div>
 
-			<div className="material-boms-modal-footer">
-				<button
-					type="button"
-					className="material-boms-btn material-boms-btn-secondary"
-					onClick={onClose}
-				>
+			<div className="material-boms-modal-footer flex items-center justify-end gap-2">
+				<DenteButton variant="secondary" size="md" onClick={onClose}>
 					Отмена
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="submit"
-					className="material-boms-btn material-boms-btn-primary"
-					aria-busy={isSaving}
+					variant="primary"
+					size="md"
+					loading={isSaving}
 				>
 					{isSaving ? "Сохраняем..." : "Сохранить норму"}
-				</button>
+				</DenteButton>
 			</div>
 		</form>
 	);

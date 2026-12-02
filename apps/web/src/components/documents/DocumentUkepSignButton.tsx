@@ -1,5 +1,6 @@
 import React from "react";
 import { FileSignature, Loader2, RefreshCw } from "lucide-react";
+import { DenteButton, DenteCard, DenteStatusBanner } from "../ui/index.js";
 import type { DocumentUkepSignButtonProps } from "./ukepSignButton/types";
 import { CERTIFICATE_STORE_ADVICE } from "./ukepSignButton/types";
 import { useUkepSignLogic } from "./ukepSignButton/useUkepSignLogic";
@@ -18,8 +19,8 @@ export function DocumentUkepSignButton({
 
 	if (logic.hasPlugin === null) {
 		return (
-			<div className="flex items-center justify-center p-3 text-sm text-[var(--muted,#64748b)] bg-[var(--paper-subtle,#f8fafc)] dark:bg-[var(--paper-strong,#0f172a)] rounded-lg border border-[var(--glass-border,#e2e8f0)]">
-				<Loader2 className="dente-icon-spin mr-2" size={16} />
+			<div className="flex items-center justify-center p-3 text-sm text-[var(--ink-muted)] bg-[var(--paper-soft)] rounded-lg border border-[var(--line)]">
+				<Loader2 className="dente-icon-spin mr-2 w-4 h-4" />
 				<span>Проверка плагина КриптоПро...</span>
 			</div>
 		);
@@ -38,34 +39,44 @@ export function DocumentUkepSignButton({
 	}
 
 	return (
-		<div className="p-3.5 border border-[var(--line,#e2e8f0)] rounded-lg bg-[var(--paper-soft,#f8fafc)]">
-			<label htmlFor="ukep-cert-select" className="block text-xs font-semibold text-[var(--ink,#0f172a)] mb-1.5">
-				Сертификат электронной подписи врача (63-ФЗ):
+		<DenteCard className="p-3.5 bg-[var(--paper-soft)]">
+			<label htmlFor="ukep-cert-select" className="block text-xs font-semibold text-[var(--ink)] mb-1.5">
+				Сертификат электронной подписи врача:
 			</label>
 
 			{logic.certificatesState === "loading" ? (
-				<div className="flex items-center text-xs text-[var(--muted,#64748b)] p-3">
-					<Loader2 className="dente-icon-spin mr-2" size={14} />
+				<div className="flex items-center text-xs text-[var(--ink-muted)] p-3">
+					<Loader2 className="dente-icon-spin mr-2 w-3.5 h-3.5" />
 					Чтение личного хранилища сертификатов КриптоПро...
 				</div>
 			) : logic.certificatesState === "failed" ? (
 				<div className="text-xs p-3 border border-amber-200 dark:border-amber-900/30 rounded mb-3 text-amber-800 dark:text-amber-300 bg-amber-50/50 dark:bg-amber-950/20" role="status">
 					<strong className="block mb-1 font-semibold">Хранилище сертификатов не прочитано:</strong>
 					{logic.certificatesFailureDetail && <p className="mb-1 leading-relaxed">{logic.certificatesFailureDetail}</p>}
-					<p className="mb-2 text-slate-600 dark:text-slate-400">{CERTIFICATE_STORE_ADVICE}</p>
-					<button type="button" onClick={() => void logic.loadCertificates()} className="inline-flex items-center justify-center gap-1.5 h-8 px-2.5 text-xs font-medium rounded-md border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer">
-						<RefreshCw size={13} />
-						<span>Проверить снова</span>
-					</button>
+					<p className="mb-2 text-[var(--ink-muted)]">{CERTIFICATE_STORE_ADVICE}</p>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={() => void logic.loadCertificates()}
+						leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+					>
+						Проверить снова
+					</DenteButton>
 				</div>
 			) : logic.certificates.length === 0 ? (
 				<div className="text-xs p-3 border border-dashed border-[var(--line)] rounded mb-3 text-[var(--ink-muted)] bg-[var(--paper-soft)]" role="status">
 					<strong className="block mb-1 font-semibold text-[var(--ink)]">Личных сертификатов в хранилище не найдено.</strong>
 					<p className="mb-2 text-[var(--ink-muted)]">{CERTIFICATE_STORE_ADVICE}</p>
-					<button type="button" onClick={() => void logic.loadCertificates()} className="inline-flex items-center justify-center gap-1.5 h-8 px-2.5 text-xs font-medium rounded-md border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer">
-						<RefreshCw size={13} />
-						<span>Проверить снова</span>
-					</button>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={() => void logic.loadCertificates()}
+						leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+					>
+						Проверить снова
+					</DenteButton>
 				</div>
 			) : (
 				<UkepCertificateSelector
@@ -80,32 +91,29 @@ export function DocumentUkepSignButton({
 			)}
 
 			{logic.signFailure && (
-				<p className="text-xs p-2.5 border border-[var(--danger)]/30 rounded mb-3 text-[var(--danger)] bg-[var(--danger-soft)] leading-relaxed" role="status">
-					{logic.signFailure}
-				</p>
+				<DenteStatusBanner tone="warning" message={logic.signFailure} className="mb-3" />
 			)}
 
-			<button
+			<DenteButton
 				type="button"
+				variant="primary"
+				size="md"
+				fullWidth
 				onClick={() => {
 					if (logic.isSigning) return;
 					logic.handleSign();
 				}}
 				aria-busy={logic.isSigning || undefined}
-				className="inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 w-full px-4 text-sm font-medium rounded-lg bg-[var(--primary)] text-white shadow-xs hover:bg-[var(--primary-hover)] transition-colors cursor-pointer border-none"
+				leftIcon={
+					logic.isSigning ? (
+						<Loader2 className="dente-icon-spin w-4 h-4" />
+					) : (
+						<FileSignature className="w-4 h-4" />
+					)
+				}
 			>
-				{logic.isSigning ? (
-					<>
-						<Loader2 className="dente-icon-spin w-4 h-4 shrink-0" />
-						<span>Идет подписание... Введите PIN на токене</span>
-					</>
-				) : (
-					<>
-						<FileSignature className="w-4 h-4 shrink-0" />
-						<span>Подписать УКЭП (КриптоПро)</span>
-					</>
-				)}
-			</button>
-		</div>
+				{logic.isSigning ? "Идет подписание... Введите PIN на токене" : "Подписать УКЭП (КриптоПро)"}
+			</DenteButton>
+		</DenteCard>
 	);
 }

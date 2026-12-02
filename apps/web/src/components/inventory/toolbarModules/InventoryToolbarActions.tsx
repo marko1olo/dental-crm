@@ -1,5 +1,6 @@
-import { PackageCheck, Plus, Search, Truck, X, Zap } from "lucide-react";
+import { Search, Truck, Zap } from "lucide-react";
 import React from "react";
+import { DenteButton, DenteInput, DenteSelect } from "../../ui/index.js";
 import { InventoryOperationsMenu } from "../InventoryOperationsMenu.js";
 
 export interface InventoryToolbarActionsProps {
@@ -27,83 +28,86 @@ export interface InventoryToolbarActionsProps {
 	readonly setIsInboundInvoiceModalOpen: (open: boolean) => void;
 	readonly openAddModal: () => void;
 	readonly setIsQuickPackagesOpen: React.Dispatch<React.SetStateAction<boolean>>;
+	readonly selectedCategory?: string | undefined;
+	readonly onSelectCategory?: ((catId: string) => void) | undefined;
+	readonly categoryOptions?: readonly { id: string; label: string }[] | undefined;
 }
 
 export const InventoryToolbarActions: React.FC<InventoryToolbarActionsProps> = (props) => {
 	const {
 		searchQuery, setSearchQuery, isOpsMenuOpen, setIsOpsMenuOpen,
 		setIsAcceptanceWaybillsOpen, onOpenShiftDeductionModal, onOpenProtocolDeduction,
-		openAddModal, setIsQuickPackagesOpen,
+		openAddModal, setIsQuickPackagesOpen, selectedCategory, onSelectCategory, categoryOptions,
 	} = props;
 
 	return (
 		<div className="flex items-center gap-1.5 shrink-0 flex-wrap sm:flex-nowrap">
-			<div className="dente-search-wrap inventory-search-wrap relative flex items-center shrink-0 w-28 sm:w-36 md:w-40 lg:w-44">
-				<Search className="dente-search-icon absolute left-3 w-4 h-4 text-[var(--ink-muted)] pointer-events-none" />
-				<input
-					type="text" placeholder="Поиск..." value={searchQuery}
+			<div className="shrink-0 min-w-[240px] w-60 lg:w-64">
+				<DenteInput
+					value={searchQuery}
 					onChange={(e) => setSearchQuery(e.target.value)}
-					className="dente-search-input w-full h-9 min-h-[36px] pl-9 pr-8 text-xs sm:text-sm rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] placeholder:text-[var(--muted)]"
+					onClear={() => setSearchQuery("")}
+					leftIcon={<Search strokeWidth={1.75} />}
+					placeholder="Поиск материала или кода..."
 					data-testid="inventory-search-input"
 				/>
-				{searchQuery && (
-					<button type="button" className="dente-search-clear absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)]" onClick={() => setSearchQuery("")} aria-label="Очистить поиск">
-						<X className="w-3.5 h-3.5" />
-					</button>
-				)}
 			</div>
 
-			{/* Primary CTA: ровно 1 Primary кнопка в шапке склада (Мандаты 8e, 8n, 8am) */}
-			<button
-				type="button"
-				className="dente-btn dente-btn-primary btn-primary h-9 min-h-[36px] px-3 font-semibold text-xs sm:text-sm gap-1.5 rounded-xl shrink-0 shadow-xs whitespace-nowrap inline-flex items-center transition"
+			{categoryOptions && categoryOptions.length > 0 && onSelectCategory && (
+				<div className="w-44 shrink-0" data-testid="inventory-category-select">
+					<DenteSelect
+						value={selectedCategory ?? "all"}
+						onChange={onSelectCategory}
+						ariaLabel="Категория материалов"
+						options={categoryOptions.map((cat) => ({ value: cat.id, label: cat.label }))}
+					/>
+				</div>
+			)}
+
+			<DenteButton
+				variant="primary"
+				size="md"
+				leftIcon={<Truck strokeWidth={1.75} />}
 				onClick={() => setIsAcceptanceWaybillsOpen(true)}
 				data-testid="btn-acceptance-waybills"
 			>
-				<Truck className="w-4 h-4 shrink-0 text-white" />
-				<span>+ Оприходовать накладную</span>
-			</button>
+				+ Оприходовать накладную
+			</DenteButton>
 
-			{/* Вторичное действие: Пакетное списание расходников смены */}
 			{onOpenShiftDeductionModal && (
-				<button
-					type="button"
-					className="dente-btn dente-btn-secondary secondary-button inline-flex h-9 min-h-[36px] px-3 font-medium text-xs sm:text-sm gap-1.5 rounded-xl shrink-0 whitespace-nowrap items-center bg-[var(--paper)] border border-[var(--line)] hover:bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs transition"
+				<DenteButton
+					variant="secondary"
+					size="md"
+					leftIcon={<Zap strokeWidth={1.75} />}
 					onClick={onOpenShiftDeductionModal}
 					title="Автоматическое списание расходных материалов за смену по закрытым визитам"
 					data-testid="btn-open-shift-batch-deduction"
 				>
-					<Zap className="w-4 h-4 shrink-0 text-[var(--ink-muted)]" />
-					<span className="hidden sm:inline">Списать смену</span>
-					<span className="sm:hidden">Смена</span>
-				</button>
+					Списать смену
+				</DenteButton>
 			)}
 
 			<InventoryOperationsMenu
 				isOpen={isOpsMenuOpen} onToggle={() => setIsOpsMenuOpen((prev) => !prev)} onClose={() => setIsOpsMenuOpen(false)}
 				onOpenAcceptanceWaybills={() => props.setIsAcceptanceWaybillsOpen(true)} onOpenWarehouseManager={() => props.setIsWarehouseManagerOpen(true)}
 				onOpenMdlpScanning={() => props.setIsMdlpScanningOpen(true)} onOpenClinicalWriteoff={() => props.setIsClinicalWriteoffOpen(true)}
-				onOpenProcedureDeduction={() => props.setIsProcedureDeductionOpen(true)}
+				onOpenProcedureDeduction={onOpenProtocolDeduction ?? (() => props.setIsProcedureDeductionOpen(true))}
 				onOpenInventoryAudit={() => props.setIsInventoryAuditOpen(true)} onOpenMdlpDisposal={() => props.setIsMdlpDisposalOpen(true)}
 				onOpenShiftDeductionModal={props.onOpenShiftDeductionModal} onOpenSterilizationCycleModal={props.onOpenSterilizationCycleModal}
+				onOpenAddModal={openAddModal}
 				onQuickWriteoffStandardKit={props.handleQuickWriteoffStandardKit} onQuickWriteoffAnestheticCarpule={props.handleQuickWriteoffAnestheticCarpule}
 				onQuickWriteoffSterilizationKit={props.handleQuickWriteoffSterilizationKit} onQuickWriteoffCarpules={() => { props.handleQuickWriteoffCarpules?.(); }}
 				onQuickWriteoffVisitBundle={props.handleQuickWriteoffVisitBundle} onQuickWriteoffShiftBundle={props.handleQuickWriteoffShiftBundle}
 			/>
 
-			<button type="button" className="dente-btn dente-btn-secondary secondary-button h-9 min-h-[36px] px-3 font-medium text-xs sm:text-sm gap-1.5 rounded-xl shrink-0 whitespace-nowrap inline-flex items-center border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs transition" onClick={openAddModal} data-testid="btn-add-inventory-item">
-				<Plus className="w-4 h-4 shrink-0 text-[var(--ink-muted)]" />
-				<span>Позиция</span>
-			</button>
-
-			{onOpenProtocolDeduction && (
-				<button type="button" className="dente-btn dente-btn-secondary secondary-button hidden xl:inline-flex h-9 min-h-[36px] px-3 font-medium text-xs sm:text-sm gap-1.5 rounded-xl shrink-0 whitespace-nowrap items-center border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs transition" onClick={onOpenProtocolDeduction} title="Нормы списания по процедурам" data-testid="btn-open-protocol-deduction">
-					<PackageCheck className="w-4 h-4 shrink-0 text-[var(--ink-muted)]" />
-					<span>Нормы расхода</span>
-				</button>
-			)}
-
-			<button type="button" className="hidden" data-testid="btn-toggle-quick-packages" onClick={() => setIsQuickPackagesOpen((prev) => !prev)} aria-hidden="true" />
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				className="hidden"
+				data-testid="btn-toggle-quick-packages"
+				onClick={() => setIsQuickPackagesOpen((prev) => !prev)}
+				aria-hidden="true"
+			/>
 		</div>
 	);
 };

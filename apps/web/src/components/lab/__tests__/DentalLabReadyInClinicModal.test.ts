@@ -86,34 +86,35 @@ describe("DentalLabReadyInClinicModal — Связка ЗТЛ с расписа�
 		assert.ok(smsEmpty.includes("зуб 16"), "Fallback зуб 16 применен");
 	});
 
-	it("4. Модальный компонент экспортируется и является валидным React-компонентом", () => {
-		assert.strictEqual(typeof DentalLabReadyInClinicModal, "function", "DentalLabReadyInClinicModal должен быть функцией-компонентом");
+	it("4. Модальный компонент рендерится с карточкой пациента и разблокированными кнопками", async () => {
+		const React = await import("react");
+		const { renderToString } = await import("react-dom/server");
+		const html = renderToString(
+			React.createElement(DentalLabReadyInClinicModal, {
+				isOpen: true,
+				onClose: () => {},
+				order: sampleOrder,
+			}),
+		);
+		assert.ok(html.includes(sampleOrder.patientName), "Должно отображаться имя пациента");
+		assert.ok(html.includes(sampleOrder.orderNumber), "Должен отображаться номер наряда");
+		assert.ok(html.includes("Записать на примерку"), "Должна отображаться кнопка записи на примерку");
+		const disabledBtns = html.match(/<button\b[^>]*\sdisabled(?:\s*=|\s|>)/gi) ?? [];
+		assert.equal(disabledBtns.length, 0, "Кнопки не должны быть disabled (Мандат 8e)");
+		const closedHtml = renderToString(
+			React.createElement(DentalLabReadyInClinicModal, { isOpen: false, onClose: () => {}, order: sampleOrder }),
+		);
+		assert.equal(closedHtml, "", "Закрытая модалка не должна рендерить разметку");
 	});
 
-	it("5. Формирование черновика записи в расписание соответствует прейскуранту ортопедии (Этап 3)", () => {
-		const order = sampleOrder;
-		const teethStr = Array.isArray(order.toothFdi) ? order.toothFdi.join(", ") : String(order.toothFdi || "16");
-		const mat = order.material || "Ортопедическая конструкция";
-		const shade = order.colorVita || "A2";
-
-		const draft = {
-			patientId: order.patientId || "",
-			patientName: order.patientName,
-			patientPhone: order.patientPhone || "",
-			doctorId: order.doctorId || "",
-			doctorName: order.doctorName || "Врач-ортопед",
-			serviceTitle: "Примерка и фиксация ортопедической конструкции",
-			serviceCode: "A16.07.004", // Прейскурант ортопедии
-			durationMinutes: 45,
-			stageKind: "stage_3_orthopedics",
-			orderNumber: order.orderNumber,
-			notes: `Готовая работа ЗТЛ № ${order.orderNumber} (${mat}, зуб ${teethStr}, оттенок ${shade}). Поступила в клинику.`,
-		};
-
-		assert.strictEqual(draft.serviceCode, "A16.07.004", "Код услуги соответствует прейскуранту ортопедии");
-		assert.strictEqual(draft.durationMinutes, 45, "Стандартное время приема под фиксацию — 45 минут");
-		assert.strictEqual(draft.stageKind, "stage_3_orthopedics", "Привязка к Этапу 3 комплексного плана лечения");
-		assert.strictEqual(draft.orderNumber, "ЗТЛ-2026-88", "Привязан номер наряда ЗТЛ");
-		assert.ok(draft.notes.includes("A2"), "В примечании указан оттенок VITA");
+	it("5. Формирование сообщений WhatsApp и SMS из реального модуля соответствует заказу ортопедии", () => {
+		const waMsg = generateReadyInClinicWhatsAppTemplate(sampleOrder, "DENTE", "+74950001122");
+		const smsMsg = generateReadyInClinicSmsTemplate(sampleOrder, "DENTE", "+74950001122");
+		assert.ok(waMsg.includes("Иван"), "WhatsApp шаблон включает обращение к пациенту по имени");
+		assert.ok(waMsg.includes(sampleOrder.orderNumber), "WhatsApp шаблон включает номер наряда");
+		assert.ok(waMsg.includes("Диоксид циркония Katana"), "WhatsApp шаблон включает материал работы");
+		assert.ok(smsMsg.includes("Диоксид циркония Katana"), "SMS шаблон включает материал работы");
+		assert.ok(smsMsg.includes("+74950001122"), "SMS шаблон включает телефон клиники");
+		assert.notEqual(waMsg, smsMsg, "Каналы WhatsApp и SMS формируют разные форматы уведомлений");
 	});
 });

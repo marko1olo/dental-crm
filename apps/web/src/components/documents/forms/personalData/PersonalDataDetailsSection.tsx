@@ -1,6 +1,7 @@
 import React from "react";
 import { Lock } from "lucide-react";
 import { PERSONAL_DATA_EGISZ_CONSENT_PRESET } from "@dental/shared";
+import { DenteButton } from "../../../ui/index.js";
 
 interface PersonalDataDetailsSectionProps {
 	personalDataPurposes: string;
@@ -38,16 +39,16 @@ export const PersonalDataDetailsSection: React.FC<PersonalDataDetailsSectionProp
 
 	return (
 		<>
-			<div style={{ marginBottom: "14px" }}>
-				<button
+			<div className="mb-3.5">
+				<DenteButton
 					type="button"
-					className="secondary-button inline-flex items-center gap-1.5"
-					style={{ minHeight: "44px", fontSize: "12px", padding: "8px 14px", borderRadius: "12px" }}
+					variant="secondary"
+					size="md"
 					onClick={handleApplyPreset}
+					leftIcon={<Lock className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />}
 				>
-					<Lock size={14} className="text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />
-					<span>Заполнить стандартные формулировки (Защита персональных данных)</span>
-				</button>
+					Заполнить стандартные формулировки (Защита персональных данных)
+				</DenteButton>
 			</div>
 			<label>
 				Цели обработки

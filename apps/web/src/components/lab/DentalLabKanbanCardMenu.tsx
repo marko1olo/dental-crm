@@ -92,7 +92,7 @@ export const DentalLabKanbanCardMenu: React.FC<
 					}}
 					title="Оформить частичную приемку и гарантийную переделку дефектной единицы (0 ₽)"
 					testId={`ztl-card-partial-delivery-${order.id}`}
-					textColor="var(--teal, #0d9488)"
+					textColor="var(--primary)"
 				/>
 			)}
 			<DentalLabKanbanCardMenuItem

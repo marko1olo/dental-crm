@@ -112,7 +112,7 @@ describe("DocumentsStudioModal & documentsCatalogData Red Team Audit", () => {
 
 		// Primary CTA button must NOT be disabled
 		assert.ok(html.includes("Распечатать пакет приёма") || html.includes("Печать бланка А4"), "Must contain primary CTA title");
-		assert.ok(!html.includes('disabled'), "Primary CTA must not be disabled");
+		assert.equal(/<button\b[^>]*\sdisabled(?:\s*=|\s|>)/i.test(html), false, "Primary CTA must not be disabled");
 
 		// Patient information rendered cleanly
 		assert.ok(html.includes("Иванов Иван Иванович"), "Must render patient name");

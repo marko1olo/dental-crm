@@ -1,11 +1,12 @@
 import React from "react";
-import type { DocumentNavTabsProps, DocumentCategoryTab } from "./types";
+import { DenteButton } from "../../ui/index.js";
+import type { DocumentNavTabsProps } from "./types";
 import { DOCUMENT_NAV_TABS_CONFIG } from "./constants";
 
 export function DocumentNavTabs({
 	activeTab,
 	onSelectTab,
-	counts = {} as Record<DocumentCategoryTab, number>,
+	counts = {},
 }: DocumentNavTabsProps): React.JSX.Element {
 	return (
 		<nav
@@ -22,9 +23,11 @@ export function DocumentNavTabs({
 				const isActive = activeTab === tab.id;
 				const count = counts?.[tab.id] ?? 0;
 				return (
-					<button
+					<DenteButton
 						key={tab.id}
 						type="button"
+						variant="ghost"
+						size="sm"
 						role="tab"
 						aria-selected={isActive}
 						data-active={isActive}
@@ -43,7 +46,7 @@ export function DocumentNavTabs({
 						>
 							{count}
 						</span>
-					</button>
+					</DenteButton>
 				);
 			})}
 		</nav>

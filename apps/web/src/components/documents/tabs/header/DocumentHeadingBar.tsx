@@ -1,6 +1,7 @@
 import React from "react";
 import { Stethoscope } from "lucide-react";
 import type { GeneratedDocument } from "@dental/shared";
+import { DenteButton } from "../../../ui/index.js";
 
 export interface DocumentHeadingBarProps {
 	setIsSickLeaveElnOpen?: ((open: boolean) => void) | undefined;
@@ -31,24 +32,28 @@ export const DocumentHeadingBar: React.FC<DocumentHeadingBarProps> = React.memo(
 				<div className="panel-heading">
 					<h2>Документы и Реестр</h2>
 					<div className="flex items-center gap-2 flex-wrap">
-						<button
-							className="secondary-button text-xs py-1.5 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] min-h-[44px] sm:min-h-[36px] flex items-center gap-1.5 cursor-pointer"
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							className="min-h-[44px] sm:min-h-[36px]"
 							type="button"
 							data-testid="open-sick-leave-eln-modal-btn"
 							onClick={() => setIsSickLeaveElnOpen?.(true)}
+							leftIcon={<Stethoscope className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />}
 						>
-							<Stethoscope size={14} className="text-teal-600 dark:text-teal-400" aria-hidden="true" />
-							<span>Больничный (ЭЛН)</span>
-						</button>
-						<button
-							className="secondary-button text-xs py-1.5 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] min-h-[44px] sm:min-h-[36px] flex items-center gap-1.5 cursor-pointer"
+							Больничный (ЭЛН)
+						</DenteButton>
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							className="min-h-[44px] sm:min-h-[36px]"
 							type="button"
 							data-testid="btn-open-latest-document"
 							aria-describedby={!activeUsableDocuments?.[0] ? latestDocumentOpenGuidanceId : undefined}
 							onClick={handleOpenLatestDocument}
 						>
 							Открыть последний
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 			</>

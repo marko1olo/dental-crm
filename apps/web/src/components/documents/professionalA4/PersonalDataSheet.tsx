@@ -22,7 +22,7 @@ export const PersonalDataSheet: React.FC<PersonalDataSheetProps> = ({
 	return (
 		<div className="pro-a4-sheet-stack" data-testid="a4-personal-data-content">
 			<section
-				className="pro-a4-page-sheet"
+				className="pro-a4-page-sheet print-paper-sheet"
 				data-testid="pro-a4-physical-sheet"
 			>
 				<div className="a4-sheet-body">

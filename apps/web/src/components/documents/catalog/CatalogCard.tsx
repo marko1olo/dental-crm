@@ -1,6 +1,7 @@
 import type { DocumentKind, GeneratedDocument } from "@dental/shared";
 import { Eye, Printer } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui/index.js";
 import { CatalogCardStatusBadge } from "./CatalogCardStatusBadge";
 import type { DocumentCatalogItem } from "./types";
 
@@ -68,33 +69,36 @@ export function CatalogCard({
 				</div>
 
 				<div className="flex items-center justify-end gap-1.5">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={() => {
 							if (item.kind && onOpenFocusEditor) onOpenFocusEditor(item.kind);
 							else if (item.onQuickAction) item.onQuickAction();
 						}}
-						className="secondary-button min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 rounded-xl border border-[var(--line,#cbd5e1)] bg-[var(--paper,#ffffff)] hover:bg-[var(--paper-soft,#f8fafc)] text-xs font-semibold text-[var(--ink,#0f172a)] transition flex items-center gap-1.5 cursor-pointer flex-1 justify-center"
+						className="flex-1"
 						title={
 							patientDoc ? "Открыть документ пациента" : "Оформить документ"
 						}
 						data-testid={`btn-open-${item.id}`}
+						leftIcon={<Eye className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}
 					>
-						<Eye className="w-3.5 h-3.5 text-[var(--muted)]" />
-						<span>{patientDoc ? "Открыть" : "Оформить"}</span>
-					</button>
+						{patientDoc ? "Открыть" : "Оформить"}
+					</DenteButton>
 
 					{item.printSupported && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="md"
 							onClick={item.onQuickAction}
-							className="secondary-button min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 rounded-xl border border-[var(--line,#cbd5e1)] bg-[var(--paper-soft,#f8fafc)] hover:border-[var(--teal,#0d9488)] text-xs font-semibold text-[var(--ink,#0f172a)] transition flex items-center gap-1.5 cursor-pointer"
 							title="Печать бланка"
 							data-testid={`btn-print-${item.id}`}
+							leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--primary)]" />}
 						>
-							<Printer className="w-3.5 h-3.5 text-[var(--teal,#0d9488)]" />
-							<span>Печать</span>
-						</button>
+							Печать
+						</DenteButton>
 					)}
 				</div>
 			</div>

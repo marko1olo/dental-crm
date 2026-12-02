@@ -5,7 +5,21 @@
  */
 
 import { useState, useEffect, useCallback } from "react";
-import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
+import { isPlainRecord, parseJsonEnvelope } from "../../../lib/apiResponseHandler";
+import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { clientLogger } from "../../../services/logging/clientLogger";
+
+interface PatientConsentsResponse {
+	consents?: Array<{ kind?: string; grantedAt?: string }>;
+}
+
+function isPatientConsentsResponse(value: unknown): value is PatientConsentsResponse {
+	if (!isPlainRecord(value)) return false;
+	if ("consents" in value && value.consents !== undefined && !Array.isArray(value.consents)) {
+		return false;
+	}
+	return true;
+}
 
 export function usePatientConsents(isOpen: boolean, patientId?: string) {
 	const [patientConsentsMap, setPatientConsentsMap] = useState<Record<string, { grantedAt: string }>>({});
@@ -13,27 +27,38 @@ export function usePatientConsents(isOpen: boolean, patientId?: string) {
 	useEffect(() => {
 		if (!isOpen || !patientId) return;
 		let isMounted = true;
+		const controller = new AbortController();
 
-		void fetch(`/api/patients/${encodeURIComponent(patientId)}/consents`, {
-			headers: denteAdminSecretRequestHeaders(),
-		})
-			.then((res) => (res.ok ? res.json() : null))
-			.then((data: { consents?: Array<{ kind?: string; grantedAt?: string }> } | null) => {
-				if (!isMounted || !data?.consents) return;
+		void (async () => {
+			try {
+				const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}/consents`, {
+					headers: denteClinicalReadHeaders(),
+					signal: controller.signal,
+				});
+				const data = await parseJsonEnvelope(
+					res,
+					isPatientConsentsResponse,
+					"Не удалось загрузить согласия пациента",
+				);
+				if (!isMounted || !data.consents) return;
 				const map: Record<string, { grantedAt: string }> = {};
 				for (const item of data.consents) {
-					if (item.kind && item.grantedAt) {
+					if (isPlainRecord(item) && typeof item.kind === "string" && typeof item.grantedAt === "string") {
 						map[item.kind] = { grantedAt: item.grantedAt };
 					}
 				}
 				setPatientConsentsMap(map);
-			})
-			.catch(() => {
-				/* offline fallback */
-			});
+			} catch (err: unknown) {
+				if (err instanceof Error && err.name === "AbortError") return;
+				clientLogger.warn("[usePatientConsents] Failed to load patient consents", err, {
+					module: "Documents",
+				});
+			}
+		})();
 
 		return () => {
 			isMounted = false;
+			controller.abort();
 		};
 	}, [isOpen, patientId]);
 

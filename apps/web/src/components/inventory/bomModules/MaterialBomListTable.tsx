@@ -1,5 +1,6 @@
 import { Package, RefreshCw, Sparkles } from "lucide-react";
 import React from "react";
+import { DenteEmptyState } from "../../ui/index.js";
 import type { InventoryItem } from "../inventoryDataMappers.js";
 import { MaterialBomServiceCard } from "./MaterialBomServiceCard.js";
 import type {
@@ -31,58 +32,37 @@ export function MaterialBomListTable({
 }: MaterialBomListTableProps) {
 	if (isLoading) {
 		return (
-			<div style={{ padding: 40, textAlign: "center", color: "var(--muted)" }}>
-				<RefreshCw size={24} className="animate-spin" style={{ margin: "0 auto 12px auto" }} />
-				Загрузка технологических карт расхода материалов...
+			<div className="p-10 text-center text-[var(--ink-muted)] flex flex-col items-center gap-3">
+				<RefreshCw size={24} strokeWidth={1.75} className="animate-spin" />
+				<span>Загрузка технологических карт расхода материалов...</span>
 			</div>
 		);
 	}
 
 	if (groupedServices.length === 0) {
 		return (
-			<div
-				style={{
-					padding: 48,
-					textAlign: "center",
-					background: "var(--paper)",
-					border: "1px solid var(--line)",
-					borderRadius: 16,
-				}}
-			>
-				<Package size={48} color="var(--muted)" style={{ margin: "0 auto 16px auto", opacity: 0.5 }} />
-				<h3 style={{ margin: "0 0 8px 0", fontSize: 17, color: "var(--ink)" }}>
-					{searchQuery ? "По вашему запросу ничего не найдено" : "Технологические карты расхода ещё не настроены"}
-				</h3>
-				<p
-					style={{
-						margin: "0 0 20px 0",
-						color: "var(--muted)",
-						fontSize: 14,
-						maxWidth: 500,
-						marginLeft: "auto",
-						marginRight: "auto",
-					}}
-				>
-					{searchQuery
+			<DenteEmptyState
+				icon={<Package className="w-10 h-10" strokeWidth={1.5} />}
+				title={
+					searchQuery
+						? "По вашему запросу ничего не найдено"
+						: "Технологические карты расхода ещё не настроены"
+				}
+				description={
+					searchQuery
 						? "Попробуйте изменить поисковый запрос или сбросить фильтры."
-						: "Нажмите «Загрузить типовые нормы», чтобы быстро подключить готовые стандарты по терапии, эндодонтии, хирургии и гигиене."}
-				</p>
-				{!searchQuery && (
-					<button
-						type="button"
-						className="material-boms-btn material-boms-btn-primary"
-						onClick={() => {
-							if (!isSeeding) {
-								onSeedDefaults();
+						: "Нажмите «Загрузить типовые нормы», чтобы подключить стандарты по терапии, эндодонтии, хирургии и гигиене."
+				}
+				actionLabel={!searchQuery ? "Загрузить типовые нормы расхода" : undefined}
+				actionIcon={!searchQuery ? <Sparkles strokeWidth={1.75} /> : undefined}
+				onAction={
+					!searchQuery
+						? () => {
+								if (!isSeeding) onSeedDefaults();
 							}
-						}}
-						aria-busy={isSeeding}
-					>
-						<Sparkles size={16} />
-						Загрузить типовые нормы расхода
-					</button>
-				)}
-			</div>
+						: undefined
+				}
+			/>
 		);
 	}
 

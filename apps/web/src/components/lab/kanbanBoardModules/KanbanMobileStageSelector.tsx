@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui/index.js";
 import type { CanonicalKanbanColumnDef } from "../DentalLabOrdersKanbanBoard";
 import type { CanonicalKanbanStageId } from "../DentalLabKanbanCard";
 
@@ -22,7 +23,7 @@ export function KanbanMobileStageSelector({
 }: KanbanMobileStageSelectorProps) {
 	return (
 		<nav
-			className="flex items-center gap-2 p-1.5 bg-[var(--paper-soft,#f1f5f9)] dark:bg-[var(--paper-soft,#1e293b)] border border-[var(--line)] rounded-2xl shadow-2xs overflow-x-auto flex-nowrap shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+			className="flex items-center gap-2 p-1.5 bg-[var(--paper-soft)] border border-[var(--line)] rounded-2xl shadow-2xs overflow-x-auto flex-nowrap shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
 			aria-label="Выбор статуса нарядов ЗТЛ"
 			data-testid="kanban-mobile-stage-selector"
 		>
@@ -30,14 +31,16 @@ export function KanbanMobileStageSelector({
 				const isActive = activeStageId === col.id;
 				const count = counts[col.id] ?? 0;
 				return (
-					<button
+					<DenteButton
 						key={col.id}
 						type="button"
+						variant="secondary"
+						size="lg"
 						onClick={() => onSelectStage(col.id)}
-						className={`shrink-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-2 transition-all cursor-pointer select-none whitespace-nowrap active:scale-[0.98] ${
+						className={`shrink-0 min-h-[44px] px-3.5 py-2 text-xs font-semibold whitespace-nowrap ${
 							isActive
-								? "bg-[var(--teal,#0d9488)] text-white shadow-xs"
-								: "bg-[var(--paper)] text-[var(--ink-secondary)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] border border-[var(--line)]"
+								? "bg-[var(--primary)] text-white border-transparent shadow-xs"
+								: ""
 						}`}
 						data-testid={`mobile-stage-chip-${col.id}`}
 						aria-pressed={isActive}
@@ -48,12 +51,12 @@ export function KanbanMobileStageSelector({
 							className={`min-w-[20px] h-5 px-1.5 rounded-full inline-flex items-center justify-center text-[11px] font-bold ${
 								isActive
 									? "bg-white/25 text-white"
-									: "bg-[var(--paper-soft)] text-[var(--muted)]"
+									: "bg-[var(--paper-soft)] text-[var(--ink-muted)]"
 							}`}
 						>
 							{count}
 						</span>
-					</button>
+					</DenteButton>
 				);
 			})}
 		</nav>

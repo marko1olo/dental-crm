@@ -231,7 +231,7 @@ describe("Documents View Outpatient Archive Autonomy & Non-blocking Selection (M
 		);
 		expect(buttonMatch).not.toBeNull();
 		const buttonTag = buttonMatch?.[0] ?? "";
-		expect(buttonTag).not.toContain("disabled");
+		expect(buttonTag).not.toMatch(/\sdisabled(?:\s*=|\s|>)/);
 		// Verified: Mandates 8d & 8i hospital autoclave and sick leave removed from patient outpatient card
 	});
 
@@ -350,7 +350,7 @@ describe("Documents View Outpatient Archive Autonomy & Non-blocking Selection (M
 		expect(html).toContain("min-h-[44px] sm:min-h-[36px]");
 
 		// Verify action button in document card
-		expect(html).toContain("doc-link min-h-[44px] sm:min-h-[36px]");
+		expect(html).toContain("doc-link min-h-[44px] sm:min-h-[32px]");
 	});
 
 	it("TaxDeductionCertificateModal renders tax-certificate-stamp-badge and btn-tax-print-blank", () => {

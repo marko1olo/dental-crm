@@ -1,5 +1,6 @@
 import { CheckCircle2, ShieldCheck, Sparkles } from "lucide-react";
 import React from "react";
+import { DenteButton, DenteCard } from "../../ui/index.js";
 
 interface CabinetUnitBreakdownChecksProps {
 	turbineSterile: boolean;
@@ -86,55 +87,77 @@ export function CabinetUnitBreakdownChecks(p: CabinetUnitBreakdownChecksProps) {
 			</div>
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-				<button
-					type="button"
+				<DenteCard
+					as="div"
+					interactive
+					padding="sm"
+					role="button"
+					tabIndex={0}
 					onClick={handleToggleTrays}
-					className={`p-3 rounded-xl border text-left flex flex-col gap-1 transition-all cursor-pointer min-h-[52px] ${
+					onKeyDown={(e) => {
+						if (e.key === "Enter" || e.key === " ") {
+							e.preventDefault();
+							handleToggleTrays();
+						}
+					}}
+					className={`text-left flex flex-col gap-1 min-h-[52px] ${
 						areTraysReady
 							? "border-emerald-500/30 bg-emerald-500/5 text-emerald-800 dark:text-emerald-300"
-							: "border-[var(--line,#cbd5e1)] bg-[var(--paper,#ffffff)] text-[var(--muted,#64748b)] hover:bg-[var(--line,#e2e8f0)]/30"
+							: "text-[var(--ink-muted)]"
 					}`}
 					title="Стерильные инструментальные лотки"
 				>
 					<div className="flex items-center justify-between">
-						<span className="font-bold text-xs text-[var(--ink,#1e293b)]">Стерильные инструментальные лотки</span>
-						<CheckCircle2 className={`w-4 h-4 shrink-0 ${areTraysReady ? "text-emerald-600 dark:text-emerald-400" : "text-[var(--muted,#64748b)]"}`} />
+						<span className="font-bold text-xs text-[var(--ink)]">Стерильные инструментальные лотки</span>
+						<CheckCircle2 className={`w-4 h-4 shrink-0 ${areTraysReady ? "text-emerald-600 dark:text-emerald-400" : "text-[var(--ink-muted)]"}`} />
 					</div>
-					<span className="text-[11px] text-[var(--muted,#64748b)]">
-						{areTraysReady ? "В наличии и укомплектованы (Готово)" : "Требуется пополнение лотков"}
+					<span className="text-[11px] text-[var(--ink-muted)]">
+						{areTraysReady ? "В наличии и укомплектованы (готово)" : "Требуется пополнение лотков"}
 					</span>
-				</button>
+				</DenteCard>
 
-				<button
-					type="button"
+				<DenteCard
+					as="div"
+					interactive
+					padding="sm"
+					role="button"
+					tabIndex={0}
 					onClick={handleToggleAspiration}
-					className={`p-3 rounded-xl border text-left flex flex-col gap-1 transition-all cursor-pointer min-h-[52px] ${
+					onKeyDown={(e) => {
+						if (e.key === "Enter" || e.key === " ") {
+							e.preventDefault();
+							handleToggleAspiration();
+						}
+					}}
+					className={`text-left flex flex-col gap-1 min-h-[52px] ${
 						areHandpiecesAndAspirationReady
 							? "border-emerald-500/30 bg-emerald-500/5 text-emerald-800 dark:text-emerald-300"
-							: "border-[var(--line,#cbd5e1)] bg-[var(--paper,#ffffff)] text-[var(--muted,#64748b)] hover:bg-[var(--line,#e2e8f0)]/30"
+							: "text-[var(--ink-muted)]"
 					}`}
 					title="Аспирационная система и наконечники"
 				>
 					<div className="flex items-center justify-between">
-						<span className="font-bold text-xs text-[var(--ink,#1e293b)]">Аспирационная система и наконечники</span>
-						<CheckCircle2 className={`w-4 h-4 shrink-0 ${areHandpiecesAndAspirationReady ? "text-emerald-600 dark:text-emerald-400" : "text-[var(--muted,#64748b)]"}`} />
+						<span className="font-bold text-xs text-[var(--ink)]">Аспирационная система и наконечники</span>
+						<CheckCircle2 className={`w-4 h-4 shrink-0 ${areHandpiecesAndAspirationReady ? "text-emerald-600 dark:text-emerald-400" : "text-[var(--ink-muted)]"}`} />
 					</div>
-					<span className="text-[11px] text-[var(--muted,#64748b)]">
-						{areHandpiecesAndAspirationReady ? "Продезинфицированы и готовы (Готово)" : "Требуется проверка аспирации"}
+					<span className="text-[11px] text-[var(--ink-muted)]">
+						{areHandpiecesAndAspirationReady ? "Продезинфицированы и готовы (готово)" : "Требуется проверка аспирации"}
 					</span>
-				</button>
+				</DenteCard>
 			</div>
 
 			<div className="pt-1 flex items-center justify-end">
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="md"
 					onClick={handleConfirmAllReady}
-					className="w-full sm:w-auto h-9 min-h-[36px] px-4 rounded-xl font-bold text-xs text-white bg-[var(--teal,#0d9488)] hover:bg-[var(--teal-600,#0f766e)] shadow-xs inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all active:scale-[0.98]"
 					title="Подтвердить готовность кабинета к смене"
+					leftIcon={<Sparkles className="w-4 h-4" />}
+					className="w-full sm:w-auto"
 				>
-					<Sparkles size={14} className="text-white shrink-0" />
-					<span>Подтвердить готовность кабинета к смене</span>
-				</button>
+					Подтвердить готовность кабинета к смене
+				</DenteButton>
 			</div>
 		</div>
 	);

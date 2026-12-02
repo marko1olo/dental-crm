@@ -12,7 +12,7 @@ export function MedicalCardSheetPage1({
 	const isDraft = medicalCardData.isDraft ?? !isClosed;
 
 	return (
-		<section className="pro-a4-page-sheet" data-testid="pro-a4-physical-sheet">
+		<section className="pro-a4-page-sheet print-paper-sheet" data-testid="pro-a4-physical-sheet">
 			{isDraft ? (
 				<div
 					style={{

@@ -1,5 +1,6 @@
-import { Plus, Printer, Search, Sparkles, Tag, X } from "lucide-react";
+import { Plus, Printer, Search, Sparkles, Tag } from "lucide-react";
 import React from "react";
+import { DenteButton, DenteInput, DenteSelect } from "../../ui/index.js";
 
 interface MedicalWasteControlBarProps {
 	searchQuery: string;
@@ -25,73 +26,74 @@ export function MedicalWasteControlBar({
 	return (
 		<div className="sanpin-control-bar">
 			<div className="sanpin-filter-group">
-				<div className="dente-search-wrap" style={{ minWidth: "260px" }}>
-					<Search size={14} className="dente-search-icon" />
-					<input
-						type="text"
-						placeholder="Поиск по описанию, компании утилизатору..."
-						value={searchQuery}
-						onChange={(e) => setSearchQuery(e.target.value)}
-						className="dente-search-input"
-					/>
-					{searchQuery && (
-						<button
-							type="button"
-							className="dente-search-clear"
-							onClick={() => setSearchQuery("")}
-							aria-label="Очистить поиск"
-						>
-							<X size={12} />
-						</button>
-					)}
-				</div>
-				<select
+				<DenteInput
+					type="text"
+					placeholder="Поиск по описанию, компании утилизатору..."
+					value={searchQuery}
+					onChange={(e) => setSearchQuery(e.target.value)}
+					onClear={searchQuery ? () => setSearchQuery("") : undefined}
+					leftIcon={<Search className="w-4 h-4 shrink-0" strokeWidth={1.75} />}
+					containerClassName="min-w-[260px]"
+				/>
+				<DenteSelect
 					value={classFilter}
-					onChange={(e) => setClassFilter(e.target.value)}
-					className="sanpin-select"
-				>
-					<option value="all">Все классы отходов</option>
-					<option value="class_B">Класс Б (Эпидемически опасные)</option>
-					<option value="class_A">Класс А (Эпидемически безопасные)</option>
-					<option value="class_G">Класс Г (Токсикологически опасные)</option>
-					<option value="class_V">Класс В (Чрезвычайно опасные)</option>
-				</select>
+					onChange={setClassFilter}
+					ariaLabel="Фильтр класса отходов"
+					options={[
+						{ value: "all", label: "Все классы отходов" },
+						{ value: "class_B", label: "Класс Б (Эпидемически опасные)" },
+						{ value: "class_A", label: "Класс А (Эпидемически безопасные)" },
+						{ value: "class_G", label: "Класс Г (Токсикологически опасные)" },
+						{ value: "class_V", label: "Класс В (Чрезвычайно опасные)" },
+					]}
+				/>
 			</div>
 
-			<div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", alignItems: "center" }}>
-				<button
+			<div className="flex flex-wrap gap-2 items-center">
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="md"
+					loading={isQuickShiftLoading}
 					onClick={handleQuickShiftWaste}
-					aria-busy={isQuickShiftLoading}
-					className="h-9 min-h-[36px] px-3.5 rounded-lg text-sm font-medium gap-2 inline-flex items-center justify-center shrink-0 bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] shadow-xs transition-colors cursor-pointer"
+					leftIcon={<Sparkles strokeWidth={1.75} />}
 					title="Сдать отходы смены (пакет 2.5 кг + контейнер игл 0.8 кг)"
 					data-testid="nurse-waste-quick-shift-tab-btn"
 				>
-					<Sparkles size={16} />
-					<span>{isQuickShiftLoading ? "Списание отходов..." : "Сдать отходы смены"}</span>
-				</button>
+					{isQuickShiftLoading ? "Списание отходов..." : "Сдать отходы смены"}
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={onOpenWasteJournalModal}
-					className="sanpin-btn sanpin-btn-secondary"
-					style={{ minHeight: "34px", height: "34px", padding: "0 1.1rem", fontSize: "0.875rem", fontWeight: 700 }}
+					leftIcon={<Tag strokeWidth={1.75} />}
 					title="Интерактивный технологический журнал учета отходов и печать термоэтикеток"
 					data-testid="open-waste-journal-modal-btn"
 				>
-					<Tag size={16} /> <span>Наклейки на пакеты / Журнал отходов</span>
-				</button>
-				<button type="button" onClick={() => window.print()} className="sanpin-btn sanpin-btn-secondary">
-					<Printer size={15} /> Печать журнала отходов
-				</button>
-				<button
+					Наклейки и журнал отходов
+				</DenteButton>
+
+				<DenteButton
 					type="button"
-					onClick={onOpenAddEntryModal}
-					className="sanpin-btn sanpin-btn-secondary"
-					style={{ fontWeight: 700 }}
+					variant="secondary"
+					size="md"
+					onClick={() => window.print()}
+					leftIcon={<Printer strokeWidth={1.75} />}
 				>
-					<Plus size={15} /> Зафиксировать отходы
-				</button>
+					Печать журнала отходов
+				</DenteButton>
+
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="md"
+					onClick={onOpenAddEntryModal}
+					leftIcon={<Plus strokeWidth={1.75} />}
+				>
+					Зафиксировать отходы
+				</DenteButton>
 			</div>
 		</div>
 	);

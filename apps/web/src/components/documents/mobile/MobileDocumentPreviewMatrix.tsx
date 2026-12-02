@@ -1,6 +1,7 @@
 import React from "react";
 import type { GeneratedDocument } from "@dental/shared";
 import { AlertCircle, CheckCircle2, Clock, ExternalLink, Shield } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 import { MobileDocumentMiniBlankCard } from "./MobileDocumentMiniBlankCard";
 
 interface MobileDocumentPreviewMatrixProps {
@@ -47,7 +48,7 @@ export function MobileDocumentPreviewMatrix({
 					)}
 					<div className="text-[13px] font-semibold text-[var(--ink)]">
 						{isEds
-							? "Подписан ПЭП / УКЭП (ФЗ-63)"
+							? "Подписан электронной подписью"
 							: isDraft
 								? "Требует подписи и выдачи"
 								: isVoided
@@ -80,26 +81,28 @@ export function MobileDocumentPreviewMatrix({
 
 			<div className="grid grid-cols-2 gap-2 pt-1">
 				{onOpenHtml && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="lg"
 						onClick={() => onOpenHtml(document)}
-						className="min-h-[44px] px-3 py-2 rounded-[12px] bg-[var(--paper-soft)] hover:bg-[var(--line-subtle)] text-[var(--ink)] text-[13px] font-medium flex items-center justify-center gap-1.5 transition-colors"
 						data-testid="mobile-btn-open-html"
+						leftIcon={<ExternalLink className="w-4 h-4" aria-hidden="true" />}
 					>
-						<ExternalLink size={14} aria-hidden="true" />
-						<span>Открыть HTML</span>
-					</button>
+						Открыть HTML
+					</DenteButton>
 				)}
 				{onViewAuditFacts && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="lg"
 						onClick={() => onViewAuditFacts(document)}
-						className="min-h-[44px] px-3 py-2 rounded-[12px] bg-[var(--paper-soft)] hover:bg-[var(--line-subtle)] text-[var(--ink)] text-[13px] font-medium flex items-center justify-center gap-1.5 transition-colors"
 						data-testid="mobile-btn-view-audit"
+						leftIcon={<Shield className="w-4 h-4" aria-hidden="true" />}
 					>
-						<Shield size={14} aria-hidden="true" />
-						<span>Паспорт выдачи</span>
-					</button>
+						Паспорт выдачи
+					</DenteButton>
 				)}
 			</div>
 		</div>

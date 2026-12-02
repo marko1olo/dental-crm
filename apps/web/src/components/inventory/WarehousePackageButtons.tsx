@@ -1,5 +1,6 @@
 import { PackageCheck, ShieldCheck, Sparkles, Syringe } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../ui/index.js";
 import type { ClinicalPackageId } from "./warehousePackageWriteOffEngine.js";
 
 export interface WarehousePackageButtonsProps {
@@ -7,123 +8,90 @@ export interface WarehousePackageButtonsProps {
 	readonly onPackageClick: (id: ClinicalPackageId) => void;
 }
 
+const PACKAGE_ITEMS: ReadonlyArray<{
+	id: ClinicalPackageId;
+	label: string;
+	title: string;
+	className: string;
+	testId: string;
+	icon: React.ReactNode;
+}> = [
+	{
+		id: "carpule_quick",
+		label: "Списать анестетик",
+		title: "Списание использованных карпул анестетика",
+		className: "btn-writeoff-anesthetic-carpule",
+		testId: "btn-writeoff-anesthetic-carpule",
+		icon: <Syringe strokeWidth={1.75} />,
+	},
+	{
+		id: "sterilization_kit",
+		label: "Набор стерилизации",
+		title: "Списание набора стерилизации: 1 лоток + перчатки",
+		className: "btn-writeoff-sterilization-kit",
+		testId: "btn-writeoff-sterilization-kit",
+		icon: <PackageCheck strokeWidth={1.75} />,
+	},
+	{
+		id: "anesthesia",
+		label: "Стандартная анестезия",
+		title: "Списание пакета: анестетик + карпульная игла + расходники",
+		className: "btn-writeoff-anesthesia-packet",
+		testId: "btn-writeoff-anesthesia-packet",
+		icon: <Syringe strokeWidth={1.75} />,
+	},
+	{
+		id: "hygiene",
+		label: "Профгигиена",
+		title: "Списание пакета: СИЗ + порошок + паста + щетка",
+		className: "btn-writeoff-hygiene-packet",
+		testId: "btn-writeoff-hygiene-packet",
+		icon: <PackageCheck strokeWidth={1.75} />,
+	},
+	{
+		id: "filling",
+		label: "Пломба световая",
+		title: "Списание пакета: СИЗ + анестетик + нанокомпозит + адгезив + матрица",
+		className: "btn-writeoff-filling-packet",
+		testId: "btn-writeoff-filling-packet",
+		icon: <Sparkles strokeWidth={1.75} />,
+	},
+	{
+		id: "surgery",
+		label: "Хирургический пакет",
+		title: "Списание пакета: анестетик + игла + скальпель + шовник + губка",
+		className: "btn-writeoff-surgery-packet",
+		testId: "btn-writeoff-surgery-packet",
+		icon: <ShieldCheck strokeWidth={1.75} />,
+	},
+];
+
 export const WarehousePackageButtons: React.FC<WarehousePackageButtonsProps> = ({
 	submittingPackageId,
 	onPackageClick,
 }) => (
 	<div className="flex items-center gap-2 flex-wrap">
-		{/* 1. КАРПУЛА АНЕСТЕТИКА */}
-		<button
-			type="button"
-			onClick={() => {
-				if (!submittingPackageId) {
-					onPackageClick("carpule_quick");
-				}
-			}}
-			aria-busy={submittingPackageId === "carpule_quick"}
-			className="btn-writeoff-anesthetic-carpule min-h-[44px] h-11 sm:h-9 px-3.5 rounded-lg text-sm font-medium bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)] active:scale-98 transition inline-flex items-center gap-2 shadow-xs cursor-pointer shrink-0"
-			data-testid="btn-writeoff-anesthetic-carpule"
-			title="Списание использованных карпул анестетика"
-		>
-			<Syringe className="w-4 h-4 text-[var(--primary)] shrink-0" />
-			<span className="truncate min-w-0">
-				{submittingPackageId === "carpule_quick" ? "Списание..." : "Списать анестетик"}
-			</span>
-		</button>
-
-		{/* 2. НАБОР СТЕРИЛИЗАЦИИ */}
-		<button
-			type="button"
-			onClick={() => {
-				if (!submittingPackageId) {
-					onPackageClick("sterilization_kit");
-				}
-			}}
-			aria-busy={submittingPackageId === "sterilization_kit"}
-			className="btn-writeoff-sterilization-kit min-h-[44px] h-11 sm:h-9 px-3.5 rounded-lg text-sm font-medium bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)] active:scale-98 transition inline-flex items-center gap-2 shadow-xs cursor-pointer shrink-0"
-			data-testid="btn-writeoff-sterilization-kit"
-			title="Списание набора стерилизации: 1 лоток + перчатки"
-		>
-			<PackageCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />
-			<span className="truncate min-w-0">
-				{submittingPackageId === "sterilization_kit" ? "Списание..." : "Набор стерилизации"}
-			</span>
-		</button>
-
-		{/* 3. АНЕСТЕЗИЯ */}
-		<button
-			type="button"
-			onClick={() => {
-				if (!submittingPackageId) {
-					onPackageClick("anesthesia");
-				}
-			}}
-			aria-busy={submittingPackageId === "anesthesia"}
-			className="btn-writeoff-anesthesia-packet min-h-[44px] h-11 sm:h-9 px-3.5 rounded-lg text-sm font-medium bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)] active:scale-98 transition inline-flex items-center gap-2 shadow-xs cursor-pointer shrink-0"
-			data-testid="btn-writeoff-anesthesia-packet"
-			title="Списание пакета: Артикаин 1.7 мл + карпульная игла 30G + расходники"
-		>
-			<Syringe className="w-4 h-4 text-[var(--primary)] shrink-0" />
-			<span className="truncate min-w-0">
-				{submittingPackageId === "anesthesia" ? "Списание..." : "Стандартная анестезия"}
-			</span>
-		</button>
-
-		{/* 4. ПРОФГИГИЕНА */}
-		<button
-			type="button"
-			onClick={() => {
-				if (!submittingPackageId) {
-					onPackageClick("hygiene");
-				}
-			}}
-			aria-busy={submittingPackageId === "hygiene"}
-			className="btn-writeoff-hygiene-packet min-h-[44px] h-11 sm:h-9 px-3.5 rounded-lg text-sm font-medium bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)] active:scale-98 transition inline-flex items-center gap-2 shadow-xs cursor-pointer shrink-0"
-			data-testid="btn-writeoff-hygiene-packet"
-			title="Списание пакета: СИЗ + Оптрагейт + порошок Air-Flow + паста + щетка"
-		>
-			<PackageCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />
-			<span className="truncate min-w-0">
-				{submittingPackageId === "hygiene" ? "Списание..." : "Профгигиена"}
-			</span>
-		</button>
-
-		{/* 5. ПЛОМБА СВЕТОВАЯ */}
-		<button
-			type="button"
-			onClick={() => {
-				if (!submittingPackageId) {
-					onPackageClick("filling");
-				}
-			}}
-			aria-busy={submittingPackageId === "filling"}
-			className="btn-writeoff-filling-packet min-h-[44px] h-11 sm:h-9 px-3.5 rounded-lg text-sm font-medium bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)] active:scale-98 transition inline-flex items-center gap-2 shadow-xs cursor-pointer shrink-0"
-			data-testid="btn-writeoff-filling-packet"
-			title="Списание пакета: СИЗ + анестетик + нанокомпозит + адгезив + матрица"
-		>
-			<Sparkles className="w-4 h-4 text-[var(--primary)] shrink-0" />
-			<span className="truncate min-w-0">
-				{submittingPackageId === "filling" ? "Списание..." : "Пломба световая"}
-			</span>
-		</button>
-
-		{/* 6. ХИРУРГИЯ */}
-		<button
-			type="button"
-			onClick={() => {
-				if (!submittingPackageId) {
-					onPackageClick("surgery");
-				}
-			}}
-			aria-busy={submittingPackageId === "surgery"}
-			className="btn-writeoff-surgery-packet min-h-[44px] h-11 sm:h-9 px-3.5 rounded-lg text-sm font-medium bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)] active:scale-98 transition inline-flex items-center gap-2 shadow-xs cursor-pointer shrink-0"
-			data-testid="btn-writeoff-surgery-packet"
-			title="Списание пакета: Анестетик + игла 27G + скальпель + шовник + губка"
-		>
-			<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />
-			<span className="truncate min-w-0">
-				{submittingPackageId === "surgery" ? "Списание..." : "Хирургический пакет"}
-			</span>
-		</button>
+		{PACKAGE_ITEMS.map((pkg) => {
+			const isBusy = submittingPackageId === pkg.id;
+			return (
+				<DenteButton
+					key={pkg.id}
+					variant="secondary"
+					size="md"
+					loading={isBusy}
+					leftIcon={pkg.icon}
+					onClick={() => {
+						if (!submittingPackageId) {
+							onPackageClick(pkg.id);
+						}
+					}}
+					className={pkg.className}
+					data-testid={pkg.testId}
+					title={pkg.title}
+				>
+					{isBusy ? "Списание..." : pkg.label}
+				</DenteButton>
+			);
+		})}
 	</div>
 );

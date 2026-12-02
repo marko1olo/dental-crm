@@ -1,5 +1,6 @@
 import { Minus, Plus } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui/index.js";
 
 export interface MobileInboundQuantitySectionProps {
 	readonly drawerQuantity: number;
@@ -14,14 +15,15 @@ export const MobileInboundQuantitySection: React.FC<MobileInboundQuantitySection
 }) => {
 	return (
 		<>
-			{/* Large Quantity Stepper */}
 			<div className="text-center">
-				<span className="text-xs font-medium text-[var(--muted)]">
+				<span className="text-xs font-medium text-[var(--ink-muted)]">
 					Количество к поступлению
 				</span>
 				<div className="mobile-inventory-stepper-wrap">
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="lg"
+						leftIcon={<Minus strokeWidth={1.75} />}
 						className="mobile-inventory-stepper-btn"
 						onClick={() => {
 							triggerHaptic();
@@ -29,9 +31,7 @@ export const MobileInboundQuantitySection: React.FC<MobileInboundQuantitySection
 						}}
 						aria-label="Уменьшить количество на 1"
 						data-testid="drawer-stepper-minus"
-					>
-						<Minus size={20} aria-hidden="true" />
-					</button>
+					/>
 
 					<span
 						className="mobile-inventory-stepper-val"
@@ -40,8 +40,10 @@ export const MobileInboundQuantitySection: React.FC<MobileInboundQuantitySection
 						{drawerQuantity}
 					</span>
 
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="lg"
+						leftIcon={<Plus strokeWidth={1.75} />}
 						className="mobile-inventory-stepper-btn"
 						onClick={() => {
 							triggerHaptic();
@@ -49,21 +51,19 @@ export const MobileInboundQuantitySection: React.FC<MobileInboundQuantitySection
 						}}
 						aria-label="Увеличить количество на 1"
 						data-testid="drawer-stepper-plus"
-					>
-						<Plus size={20} aria-hidden="true" />
-					</button>
+					/>
 				</div>
 			</div>
 
-			{/* Quick Increment Chips: +1, +5, +10, +50, +100 */}
 			<div
 				className="mobile-inventory-quick-chips-grid"
 				data-testid="drawer-quick-chips"
 			>
 				{[1, 5, 10, 50, 100].map((inc) => (
-					<button
+					<DenteButton
 						key={inc}
-						type="button"
+						variant="secondary"
+						size="md"
 						className="mobile-inventory-quick-chip"
 						onClick={() => {
 							triggerHaptic();
@@ -72,7 +72,7 @@ export const MobileInboundQuantitySection: React.FC<MobileInboundQuantitySection
 						data-testid={`drawer-chip-plus-${inc}`}
 					>
 						+{inc}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 		</>

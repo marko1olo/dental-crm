@@ -35,11 +35,14 @@ describe("Wave 239 — Canonical Lab Orders Toolbar Filters (SSOT)", () => {
 			);
 		});
 
-		const selects = findAllNodesByCondition(container, (n) => n.tagName === "SELECT");
-		assert.ok(selects.length >= 1);
-
-		const doctorSelect = selects.find((s) => s.getAttribute("aria-label") === "Фильтр по врачу");
-		assert.ok(doctorSelect);
+		const doctorSelects = findAllNodesByCondition(
+			container,
+			(n) =>
+				typeof n.getAttribute === "function" &&
+				(n.tagName === "SELECT" || n.getAttribute("aria-haspopup") === "listbox") &&
+				n.getAttribute("aria-label") === "Фильтр по врачу",
+		);
+		assert.ok(doctorSelects.length >= 1);
 
 		const searchInput = findAllNodesByCondition(container, (n) => n.tagName === "INPUT");
 		assert.ok(searchInput.length >= 1);

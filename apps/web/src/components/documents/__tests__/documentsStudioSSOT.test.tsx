@@ -161,7 +161,7 @@ describe("🏛️ DocumentsStudioModal: Mandates 8e, 8am & Apple HIG", () => {
 		assert.ok(html.includes("Распечатать пакет приёма и подписать"), "Текст кнопки должен отражать действие без дев-жаргона и эмодзи");
 
 		// Мандат 8e: ZERO disabled кнопок
-		assert.ok(!html.includes("disabled"), "Кнопки сохранения и печати НИКОГДА не должны быть disabled");
+		assert.equal(/<button\b[^>]*\sdisabled(?:\s*=|\s|>)/i.test(html), false, "Кнопки сохранения и печати НИКОГДА не должны быть disabled");
 
 		// Apple HIG: Drag handle для мобильных экранов
 		assert.ok(html.includes("dente-mobile-drag-handle"), "Должен присутствовать drag handle для мобильного Bottom Sheet");

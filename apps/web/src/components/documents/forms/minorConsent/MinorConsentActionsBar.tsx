@@ -1,5 +1,6 @@
 import React from "react";
 import { Baby, FileText, Printer } from "lucide-react";
+import { DenteButton } from "../../../ui/index.js";
 
 interface MinorConsentActionsBarProps {
 	onApplyPreset: () => void;
@@ -12,62 +13,39 @@ export const MinorConsentActionsBar: React.FC<MinorConsentActionsBarProps> = ({
 	onPrintConsent,
 	onPrintBlank,
 }) => (
-	<div
-		style={{
-			marginBottom: "14px",
-			display: "flex",
-			gap: "8px",
-			flexWrap: "wrap",
-			alignItems: "center",
-		}}
-	>
-		<button
+	<div className="mb-3.5 flex flex-wrap items-center gap-2">
+		<DenteButton
 			type="button"
-			className="secondary-button inline-flex items-center gap-1.5 font-semibold"
-			style={{
-				minHeight: "44px",
-				fontSize: "12px",
-				padding: "8px 14px",
-				borderRadius: "12px",
-			}}
+			variant="secondary"
+			size="md"
 			onClick={onApplyPreset}
+			leftIcon={<Baby className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />}
 		>
-			<Baby size={14} className="text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />
-			<span>Заполнить стандартный протокол детского приёма</span>
-		</button>
+			Заполнить стандартный протокол детского приёма
+		</DenteButton>
 
-		<button
+		<DenteButton
 			type="button"
-			className="secondary-button inline-flex items-center gap-1.5 font-semibold"
-			style={{
-				minHeight: "44px",
-				fontSize: "12px",
-				padding: "8px 14px",
-				borderRadius: "12px",
-			}}
+			variant="secondary"
+			size="md"
 			data-testid="btn-print-minor-consent"
 			onClick={onPrintConsent}
 			title="Печать текущего заполненного согласия законного представителя на принтер (А4)"
+			leftIcon={<Printer className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />}
 		>
-			<Printer size={14} className="text-purple-600 dark:text-purple-400 shrink-0" aria-hidden="true" />
-			<span>Печать согласия представителя</span>
-		</button>
+			Печать согласия представителя
+		</DenteButton>
 
-		<button
+		<DenteButton
 			type="button"
-			className="secondary-button inline-flex items-center gap-1.5 font-semibold"
-			style={{
-				minHeight: "44px",
-				fontSize: "12px",
-				padding: "8px 14px",
-				borderRadius: "12px",
-			}}
+			variant="secondary"
+			size="md"
 			data-testid="btn-print-blank-minor-consent"
 			onClick={onPrintBlank}
 			title="Печать чистого бланка согласия представителя со строками «________» для ручного заполнения"
+			leftIcon={<FileText className="w-4 h-4 text-[var(--primary)]" aria-hidden="true" />}
 		>
-			<FileText size={14} className="text-teal-600 dark:text-teal-400 shrink-0" aria-hidden="true" />
-			<span>Печать чистого бланка («________»)</span>
-		</button>
+			Печать чистого бланка («________»)
+		</DenteButton>
 	</div>
 );

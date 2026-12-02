@@ -1,5 +1,6 @@
 import React from "react";
 import { Printer } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 import type { DocumentQuickRoleScenariosProps } from "./types";
 import { SCENARIO_ITEMS } from "./scenarioData";
 
@@ -15,10 +16,12 @@ export function DocumentQuickRoleScenarios(
 			aria-label="Быстрые ролевые сценарии и подсказки для администратора"
 		>
 			{SCENARIO_ITEMS.map((item) => (
-				<button
+				<DenteButton
 					key={item.id}
 					type="button"
-					className="document-scenario-card"
+					variant="secondary"
+					size="md"
+					className="document-scenario-card justify-between h-auto text-left"
 					onClick={item.getOnClick(props)}
 					data-testid={item.testId}
 					title={item.tooltipTitle}
@@ -28,27 +31,31 @@ export function DocumentQuickRoleScenarios(
 						<span className="document-scenario-title">{item.title}</span>
 					</div>
 					<span className="document-scenario-badge">{item.badge}</span>
-				</button>
+				</DenteButton>
 			))}
 
 			{/* Скрытый резервный хэндлер первичного приема для обратной совместимости тестов */}
 			<div style={{ display: "none" }}>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onOpenPrimaryIntake}
 					data-testid="scenario-primary-intake-btn"
 				>
 					Первичный приём
-				</button>
+				</DenteButton>
 				{onPrintPrimaryIntake && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onPrintPrimaryIntake}
 						data-testid="scenario-primary-intake-print-btn"
+						leftIcon={<Printer className="w-3.5 h-3.5" />}
 					>
-						<Printer size={13} />
-						<span>Печать</span>
-					</button>
+						Печать
+					</DenteButton>
 				)}
 			</div>
 		</div>

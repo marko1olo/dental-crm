@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui/index.js";
 import type { DocumentCategoryTab } from "../DocumentNavTabs";
 import type { DocumentEdsFilter, DocumentStatusFilter } from "./filterBarTypes";
 import { FilterCategoryTabs } from "./FilterCategoryTabs";
@@ -12,6 +13,20 @@ export interface FilterStatusAndSignatureChipsProps {
 	readonly edsFilter: DocumentEdsFilter;
 	readonly onEdsFilterChange: (eds: DocumentEdsFilter) => void;
 }
+
+const STATUS_OPTIONS: readonly { readonly id: DocumentStatusFilter; readonly label: string }[] = [
+	{ id: "all", label: "Все" },
+	{ id: "issued", label: "Выдано" },
+	{ id: "draft", label: "Черновики" },
+	{ id: "voided", label: "Аннулировано" },
+];
+
+const EDS_OPTIONS: readonly { readonly id: DocumentEdsFilter; readonly label: string; readonly title?: string }[] = [
+	{ id: "all", label: "Любая" },
+	{ id: "signed_eds", label: "ЭЦП / УКЭП", title: "Подписано квалифицированной электронной подписью" },
+	{ id: "signed_paper", label: "Бумага", title: "Бумажная собственноручная подпись" },
+	{ id: "unsigned", label: "Без подписи", title: "Без подтверждённой подписи" },
+];
 
 export function FilterStatusAndSignatureChips({
 	activeCategoryTab,
@@ -32,71 +47,37 @@ export function FilterStatusAndSignatureChips({
 				/>
 			)}
 
-			<div className="document-filter-group" role="group" aria-label="Фильтр по статусу документа">
+			<div className="document-filter-group flex items-center gap-1.5 flex-wrap" role="group" aria-label="Фильтр по статусу документа">
 				<span className="document-filter-label">Статус:</span>
-				<button
-					type="button"
-					className={`document-filter-chip ${statusFilter === "all" ? "active" : ""}`}
-					onClick={() => onStatusFilterChange("all")}
-				>
-					Все
-				</button>
-				<button
-					type="button"
-					className={`document-filter-chip ${statusFilter === "issued" ? "active" : ""}`}
-					onClick={() => onStatusFilterChange("issued")}
-				>
-					Выдано
-				</button>
-				<button
-					type="button"
-					className={`document-filter-chip ${statusFilter === "draft" ? "active" : ""}`}
-					onClick={() => onStatusFilterChange("draft")}
-				>
-					Черновики
-				</button>
-				<button
-					type="button"
-					className={`document-filter-chip ${statusFilter === "voided" ? "active" : ""}`}
-					onClick={() => onStatusFilterChange("voided")}
-				>
-					Аннулировано
-				</button>
+				{STATUS_OPTIONS.map((opt) => (
+					<DenteButton
+						key={opt.id}
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={() => onStatusFilterChange(opt.id)}
+						className={statusFilter === opt.id ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-semibold" : ""}
+					>
+						{opt.label}
+					</DenteButton>
+				))}
 			</div>
 
-			<div className="document-filter-group" role="group" aria-label="Фильтр по статусу подписи">
+			<div className="document-filter-group flex items-center gap-1.5 flex-wrap" role="group" aria-label="Фильтр по статусу подписи">
 				<span className="document-filter-label document-filter-label--eds">Подпись:</span>
-				<button
-					type="button"
-					className={`document-filter-chip ${edsFilter === "all" ? "active" : ""}`}
-					onClick={() => onEdsFilterChange("all")}
-				>
-					Любая
-				</button>
-				<button
-					type="button"
-					className={`document-filter-chip ${edsFilter === "signed_eds" ? "active" : ""}`}
-					onClick={() => onEdsFilterChange("signed_eds")}
-					title="Подписано квалифицированной электронной подписью (УКЭП / КриптоПро)"
-				>
-					ЭЦП / УКЭП
-				</button>
-				<button
-					type="button"
-					className={`document-filter-chip ${edsFilter === "signed_paper" ? "active" : ""}`}
-					onClick={() => onEdsFilterChange("signed_paper")}
-					title="Бумажная собственноручная подпись"
-				>
-					Бумага
-				</button>
-				<button
-					type="button"
-					className={`document-filter-chip ${edsFilter === "unsigned" ? "active" : ""}`}
-					onClick={() => onEdsFilterChange("unsigned")}
-					title="Без подтвержденной подписи"
-				>
-					Без подписи
-				</button>
+				{EDS_OPTIONS.map((opt) => (
+					<DenteButton
+						key={opt.id}
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={() => onEdsFilterChange(opt.id)}
+						title={opt.title}
+						className={edsFilter === opt.id ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-semibold" : ""}
+					>
+						{opt.label}
+					</DenteButton>
+				))}
 			</div>
 		</div>
 	);

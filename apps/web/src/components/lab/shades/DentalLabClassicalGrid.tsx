@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { DenteButton } from "../../ui/index.js";
 import { SHADE_SWATCH_MAP, VITA_CLASSICAL_GROUPS } from "../labShadesData";
 
 interface DentalLabClassicalGridProps {
@@ -18,42 +19,45 @@ export function DentalLabClassicalGrid({
 
 	return (
 		<div className="space-y-2">
-			{/* TASK-PROSTH-02: Быстрые кнопки выбора групп оттенков VITA [A | B | C | D] (Apple HIG Touch Target min-h-[44px] sm:min-h-[32px]) */}
-			<div className="flex flex-wrap items-center gap-1.5 pb-1 border-b border-[var(--line,#cbd5e1)]" data-testid="vita-classical-groups-bar">
-				<span className="text-[11px] font-semibold text-[var(--muted,#64748b)] shrink-0">
+			<div className="flex flex-wrap items-center gap-1.5 pb-1 border-b border-[var(--line)]" data-testid="vita-classical-groups-bar">
+				<span className="text-[11px] font-semibold text-[var(--ink-muted)] shrink-0">
 					Группы VITA:
 				</span>
 				<div className="flex flex-wrap items-center gap-1">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => setSelectedGroupFilter(null)}
 						data-testid="vita-group-btn-all"
-						className={`min-h-[44px] sm:min-h-[32px] px-2.5 rounded-lg text-xs font-medium transition-all cursor-pointer inline-flex items-center justify-center border ${
+						className={`min-h-[44px] sm:min-h-[32px] ${
 							selectedGroupFilter === null
-								? "bg-[var(--primary-soft,rgba(13,148,136,0.12))] border-[var(--primary)] text-[var(--primary)] font-bold shadow-2xs"
-								: "bg-[var(--paper,#ffffff)] border-[var(--line,#cbd5e1)] text-[var(--ink,#0f172a)] hover:bg-[var(--paper-soft,#f8fafc)]"
+								? "bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)] font-bold"
+								: ""
 						}`}
 					>
 						Все
-					</button>
+					</DenteButton>
 					{VITA_CLASSICAL_GROUPS.map((grp) => {
 						const isSelectedGroup = selectedGroupFilter === grp.id;
 						return (
-							<button
+							<DenteButton
 								key={grp.id}
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => setSelectedGroupFilter(isSelectedGroup ? null : grp.id)}
 								data-testid={`vita-group-btn-${grp.id}`}
 								aria-label={`Группа ${grp.id}`}
 								title={`Группа ${grp.id}: ${grp.shades.join(", ")}`}
-								className={`min-h-[44px] sm:min-h-[32px] min-w-[40px] max-sm:min-w-[44px] px-2.5 rounded-lg text-xs font-bold font-mono transition-all cursor-pointer inline-flex items-center justify-center border ${
+								className={`min-h-[44px] sm:min-h-[32px] min-w-[40px] max-sm:min-w-[44px] font-mono font-bold ${
 									isSelectedGroup
-										? "bg-[var(--primary-soft,rgba(13,148,136,0.12))] border-[var(--primary)] text-[var(--primary)] font-extrabold ring-1 ring-[var(--primary)] shadow-2xs"
-										: "bg-[var(--paper,#ffffff)] border-[var(--line,#cbd5e1)] text-[var(--ink,#0f172a)] hover:border-[var(--line-strong)] hover:bg-[var(--paper-soft,#f8fafc)] shadow-2xs"
+										? "bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)] font-extrabold ring-1 ring-[var(--primary)]"
+										: ""
 								}`}
 							>
 								{grp.id}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -65,24 +69,28 @@ export function DentalLabClassicalGrid({
 					className="flex flex-wrap items-center gap-1.5"
 					data-testid={`vita-classical-group-${grp.id}`}
 				>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => setSelectedGroupFilter(selectedGroupFilter === grp.id ? null : grp.id)}
 						data-testid={`vita-group-header-btn-${grp.id}`}
-						className="text-[11px] font-semibold text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] w-16 shrink-0 min-h-[44px] sm:min-h-[32px] inline-flex items-center text-left cursor-pointer transition-colors"
+						className="text-[11px] font-semibold text-[var(--ink-muted)] hover:text-[var(--ink)] w-16 justify-start px-1 min-h-[44px] sm:min-h-[32px]"
 						title={`Фильтр по группе ${grp.id}`}
 					>
 						Гр. {grp.id}:
-					</button>
+					</DenteButton>
 					<div className="flex flex-wrap items-center gap-1.5 flex-1">
 						{grp.shades.map((shade) => {
 							const isSelected = selectedShade === shade;
 							const swatch = SHADE_SWATCH_MAP[shade];
 
 							return (
-								<button
+								<DenteButton
 									key={shade}
 									type="button"
+									variant="secondary"
+									size="lg"
 									onClick={() => onSelectShade(shade)}
 									aria-label={`Оттенок ${shade}`}
 									title={
@@ -90,10 +98,10 @@ export function DentalLabClassicalGrid({
 											? `${shade}: ${swatch.desc}`
 											: `Выбрать оттенок ${shade}`
 									}
-									className={`min-h-[48px] min-w-[56px] px-2.5 rounded-lg text-xs font-bold font-mono transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-[0.98] ${
+									className={`min-h-[44px] min-w-[56px] px-2.5 text-xs font-bold font-mono ${
 										isSelected
-											? "bg-[var(--primary)] text-white ring-2 ring-[var(--primary)] ring-offset-1 shadow-2xs font-extrabold"
-											: "bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] border border-[var(--line,#cbd5e1)] hover:border-[var(--line-strong)] hover:bg-[var(--paper-soft,#f8fafc)] shadow-2xs"
+											? "bg-[var(--primary)] text-white border-[var(--primary)] ring-2 ring-[var(--primary)] ring-offset-1 font-extrabold"
+											: ""
 									}`}
 									data-testid={`vita-shade-${shade}`}
 								>
@@ -106,16 +114,15 @@ export function DentalLabClassicalGrid({
 										aria-hidden="true"
 									/>
 									<span>{shade}</span>
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>
 				</div>
 			))}
 
-			{/* Дополнительная строка Bleach (BL1..BL4) прямо в Classical для быстрой доступности */}
-			<div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--line,#cbd5e1)]">
-				<span className="text-[11px] font-semibold text-[var(--muted,#64748b)] w-16 shrink-0">
+			<div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--line)]">
+				<span className="text-[11px] font-semibold text-[var(--ink-muted)] w-16 shrink-0">
 					Bleach:
 				</span>
 				<div className="flex flex-wrap items-center gap-1.5 flex-1">
@@ -124,9 +131,11 @@ export function DentalLabClassicalGrid({
 						const swatch = SHADE_SWATCH_MAP[shade];
 
 						return (
-							<button
+							<DenteButton
 								key={shade}
 								type="button"
+								variant="secondary"
+								size="lg"
 								onClick={() => onSelectShade(shade)}
 								aria-label={`Оттенок Bleach ${shade}`}
 								title={
@@ -134,10 +143,10 @@ export function DentalLabClassicalGrid({
 										? `${shade}: ${swatch.desc}`
 										: `Выбрать оттенок ${shade}`
 								}
-								className={`min-h-[48px] min-w-[56px] px-2.5 rounded-lg text-xs font-bold font-mono transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-[0.98] ${
+								className={`min-h-[44px] min-w-[56px] px-2.5 text-xs font-bold font-mono ${
 									isSelected
-										? "bg-[var(--primary)] text-white ring-2 ring-[var(--primary)] ring-offset-1 shadow-2xs font-extrabold"
-										: "bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] border border-[var(--line,#cbd5e1)] hover:border-[var(--line-strong)] hover:bg-[var(--paper-soft,#f8fafc)] shadow-2xs"
+										? "bg-[var(--primary)] text-white border-[var(--primary)] ring-2 ring-[var(--primary)] ring-offset-1 font-extrabold"
+										: ""
 								}`}
 								data-testid={`vita-shade-${shade}`}
 							>
@@ -150,7 +159,7 @@ export function DentalLabClassicalGrid({
 									aria-hidden="true"
 								/>
 								<span>{shade}</span>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

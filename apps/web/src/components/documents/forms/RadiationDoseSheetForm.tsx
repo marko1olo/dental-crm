@@ -1,4 +1,6 @@
 import React, { useState, useMemo } from "react";
+import { generateUuidV7 } from "@dental/shared";
+import { DenteButton } from "../../ui/index.js";
 import { DocumentPayloadCard } from "../DocumentPayloadCard";
 import {
 	calculateAnnualRadiationDose,
@@ -63,7 +65,7 @@ export const RadiationDoseSheetForm: React.FC<RadiationDoseSheetFormProps> = Rea
 		const addStudyRow = (studyType: DentalRadiologyStudyType) => {
 			const standardDose = DEFAULT_EFFECTIVE_DOSES_MSV[studyType] ?? 0.003;
 			const newEntry: PatientRadiationExposureRecord = {
-				id: crypto.randomUUID(),
+				id: generateUuidV7(),
 				studyDate: new Date().toISOString().slice(0, 10),
 				studyType,
 				anatomicalArea: "Зона обследования",
@@ -98,18 +100,18 @@ export const RadiationDoseSheetForm: React.FC<RadiationDoseSheetFormProps> = Rea
 					<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px", flexWrap: "wrap", gap: "8px" }}>
 						<h4 style={{ margin: 0 }}>История рентгенологических исследований ({records.length})</h4>
 						<div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-							<button type="button" className="dente-btn-secondary px-2.5 py-1 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer" onClick={() => addStudyRow("intraoral_radiovisiography")}>
+							<DenteButton type="button" variant="secondary" size="sm" onClick={() => addStudyRow("intraoral_radiovisiography")}>
 								+ Визиография
-							</button>
-							<button type="button" className="dente-btn-secondary px-2.5 py-1 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer" onClick={() => addStudyRow("optg_digital_panoramic")}>
+							</DenteButton>
+							<DenteButton type="button" variant="secondary" size="sm" onClick={() => addStudyRow("optg_digital_panoramic")}>
 								+ ОПТГ
-							</button>
-							<button type="button" className="dente-btn-secondary px-2.5 py-1 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer" onClick={() => addStudyRow("cbct_segment_5x5")}>
+							</DenteButton>
+							<DenteButton type="button" variant="secondary" size="sm" onClick={() => addStudyRow("cbct_segment_5x5")}>
 								+ КЛКТ 5x5
-							</button>
-							<button type="button" className="dente-btn-secondary px-2.5 py-1 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer" onClick={() => addStudyRow("cbct_jaw_8x8")}>
+							</DenteButton>
+							<DenteButton type="button" variant="secondary" size="sm" onClick={() => addStudyRow("cbct_jaw_8x8")}>
 								+ КЛКТ 8x8
-							</button>
+							</DenteButton>
 						</div>
 					</div>
 

@@ -1,6 +1,7 @@
 import type { GeneralCleaningLog } from "@dental/shared";
-import { Calculator, Plus, Search, X } from "lucide-react";
+import { Calculator, Plus, Search } from "lucide-react";
 import type React from "react";
+import { DenteButton, DenteInput, DenteSegmented, DenteSelect } from "../ui/index.js";
 import { GeneralCleaningOptionsMenu } from "./GeneralCleaningOptionsMenu";
 
 export interface GeneralCleaningControlBarProps {
@@ -27,58 +28,58 @@ export const GeneralCleaningControlBar: React.FC<GeneralCleaningControlBarProps>
 	return (
 		<div className="sanpin-control-bar">
 			<div className="sanpin-filter-group">
-				<div className="dente-search-wrap" style={{ minWidth: "240px" }}>
-					<Search size={14} className="dente-search-icon" />
-					<input
-						type="text"
-						placeholder="Поиск по кабинету, дезсредству..."
-						value={searchQuery}
-						onChange={(e) => setSearchQuery(e.target.value)}
-						className="dente-search-input !h-9"
-					/>
-					{searchQuery && (
-						<button type="button" className="dente-search-clear" onClick={() => setSearchQuery("")} aria-label="Очистить поиск">
-							<X size={12} />
-						</button>
-					)}
-				</div>
-				<select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="sanpin-select" style={{ height: "36px" }}>
-					<option value="all">Все виды уборок</option>
-					<option value="general">Генеральные уборки</option>
-					<option value="current_routine">Текущая дезинфекция</option>
-				</select>
+				<DenteInput
+					type="text"
+					placeholder="Поиск по кабинету, дезсредству..."
+					value={searchQuery}
+					onChange={(e) => setSearchQuery(e.target.value)}
+					onClear={searchQuery ? () => setSearchQuery("") : undefined}
+					leftIcon={<Search className="w-4 h-4 shrink-0" strokeWidth={1.75} />}
+					containerClassName="min-w-[240px]"
+				/>
+				<DenteSelect
+					value={typeFilter}
+					onChange={setTypeFilter}
+					ariaLabel="Фильтр вида уборки"
+					options={[
+						{ value: "all", label: "Все виды уборок" },
+						{ value: "general", label: "Генеральные уборки" },
+						{ value: "current_routine", label: "Текущая дезинфекция" },
+					]}
+				/>
 			</div>
 
-			<div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
-				<div className="dente-segmented-bar" role="tablist">
-					<button
-						type="button" role="tab" aria-selected={viewMode === "table"} onClick={() => setViewMode("table")}
-						className={`dente-segmented-item ${viewMode === "table" ? "active" : ""}`}
-					>
-						Таблица
-					</button>
-					<button
-						type="button" role="tab" aria-selected={viewMode === "schedule"} onClick={() => setViewMode("schedule")}
-						className={`dente-segmented-item ${viewMode === "schedule" ? "active" : ""}`}
-					>
-						График (7 дн.)
-					</button>
-				</div>
+			<div className="flex gap-2 items-center flex-wrap">
+				<DenteSegmented<"table" | "schedule">
+					value={viewMode}
+					onChange={setViewMode}
+					options={[
+						{ value: "table", label: "Таблица" },
+						{ value: "schedule", label: "График (7 дн.)" },
+					]}
+					ariaLabel="Вид журнала уборок"
+				/>
 
-				<button
-					type="button" onClick={onOpenDisinfectionModal} className="sanpin-btn sanpin-btn-secondary"
-					style={{ height: "36px", minHeight: "36px", padding: "0 0.85rem", fontSize: "0.825rem", display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="md"
+					leftIcon={<Calculator className="text-[var(--primary)]" strokeWidth={1.75} />}
+					onClick={onOpenDisinfectionModal}
 					title="Расчет концентрации, расхода дезраствора и график генеральной уборки"
 				>
-					<Calculator size={15} className="text-teal" /> Расчет дезсредства
-				</button>
+					Расчет дезсредства
+				</DenteButton>
 
-				<button
-					type="button" onClick={onQuickRecordNormCleaning} className="sanpin-btn sanpin-btn-primary"
-					style={{ height: "36px", minHeight: "36px", padding: "0 0.85rem", fontSize: "0.825rem", display: "inline-flex", alignItems: "center", gap: "0.35rem" }}
+				<DenteButton
+					type="button"
+					variant="primary"
+					size="md"
+					leftIcon={<Plus strokeWidth={1.75} />}
+					onClick={onQuickRecordNormCleaning}
 				>
-					<Plus size={15} /> Зафиксировать уборку
-				</button>
+					Зафиксировать уборку
+				</DenteButton>
 
 				<GeneralCleaningOptionsMenu
 					logs={logs}

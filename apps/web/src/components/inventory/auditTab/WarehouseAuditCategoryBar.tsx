@@ -1,4 +1,5 @@
 import type React from "react";
+import { DenteButton } from "../../ui/index.js";
 import type { InventoryCategoryFilter } from "./useWarehouseAuditState.js";
 
 export interface WarehouseAuditCategoryBarProps {
@@ -13,6 +14,17 @@ export interface WarehouseAuditCategoryBarProps {
 	};
 }
 
+const AUDIT_CATEGORY_OPTIONS: ReadonlyArray<{
+	id: InventoryCategoryFilter;
+	label: string;
+}> = [
+	{ id: "all", label: "Все категории" },
+	{ id: "anesthetics", label: "Анестетики" },
+	{ id: "filling", label: "Пломбировочные" },
+	{ id: "sterilization", label: "Стерилизация" },
+	{ id: "disposables", label: "Одноразовые" },
+];
+
 export const WarehouseAuditCategoryBar: React.FC<WarehouseAuditCategoryBarProps> = ({
 	categoryFilter,
 	onSelectCategory,
@@ -21,52 +33,27 @@ export const WarehouseAuditCategoryBar: React.FC<WarehouseAuditCategoryBarProps>
 	return (
 		<div className="warehouse-inventory-category-bar">
 			<span className="warehouse-inventory-category-label">Категории ТМЦ:</span>
-			<div className="warehouse-category-pills" role="radiogroup" aria-label="Фильтр по категориям ТМЦ">
-				<button
-					type="button"
-					className={`warehouse-category-pill ${categoryFilter === "all" ? "active" : ""}`}
-					onClick={() => onSelectCategory("all")}
-					data-testid="filter-category-all"
-				>
-					<span>Все категории</span>
-					<span className="warehouse-category-badge">{categoryCounts.all}</span>
-				</button>
-				<button
-					type="button"
-					className={`warehouse-category-pill ${categoryFilter === "anesthetics" ? "active" : ""}`}
-					onClick={() => onSelectCategory("anesthetics")}
-					data-testid="filter-category-anesthetics"
-				>
-					<span>Анестетики</span>
-					<span className="warehouse-category-badge">{categoryCounts.anesthetics}</span>
-				</button>
-				<button
-					type="button"
-					className={`warehouse-category-pill ${categoryFilter === "filling" ? "active" : ""}`}
-					onClick={() => onSelectCategory("filling")}
-					data-testid="filter-category-filling"
-				>
-					<span>Пломбировочные</span>
-					<span className="warehouse-category-badge">{categoryCounts.filling}</span>
-				</button>
-				<button
-					type="button"
-					className={`warehouse-category-pill ${categoryFilter === "sterilization" ? "active" : ""}`}
-					onClick={() => onSelectCategory("sterilization")}
-					data-testid="filter-category-sterilization"
-				>
-					<span>Стерилизация</span>
-					<span className="warehouse-category-badge">{categoryCounts.sterilization}</span>
-				</button>
-				<button
-					type="button"
-					className={`warehouse-category-pill ${categoryFilter === "disposables" ? "active" : ""}`}
-					onClick={() => onSelectCategory("disposables")}
-					data-testid="filter-category-disposables"
-				>
-					<span>Одноразовые</span>
-					<span className="warehouse-category-badge">{categoryCounts.disposables}</span>
-				</button>
+			<div className="warehouse-category-pills flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Фильтр по категориям ТМЦ">
+				{AUDIT_CATEGORY_OPTIONS.map((opt) => {
+					const isActive = categoryFilter === opt.id;
+					return (
+						<DenteButton
+							key={opt.id}
+							variant={isActive ? "secondary" : "ghost"}
+							size="sm"
+							role="radio"
+							aria-checked={isActive}
+							className={isActive ? "border-[var(--primary)] bg-[var(--paper)] text-[var(--ink)] font-semibold" : ""}
+							onClick={() => onSelectCategory(opt.id)}
+							data-testid={`filter-category-${opt.id}`}
+						>
+							<span>{opt.label}</span>
+							<span className="ml-1 font-mono text-xs opacity-75">
+								({categoryCounts[opt.id]})
+							</span>
+						</DenteButton>
+					);
+				})}
 			</div>
 		</div>
 	);

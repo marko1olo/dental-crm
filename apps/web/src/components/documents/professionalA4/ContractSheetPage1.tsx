@@ -11,7 +11,7 @@ export function ContractSheetPage1({
 	cl: A4ClinicRequisites;
 }): React.JSX.Element {
 	return (
-		<section className="pro-a4-page-sheet" data-testid="pro-a4-physical-sheet">
+		<section className="pro-a4-page-sheet print-paper-sheet" data-testid="pro-a4-physical-sheet">
 			<div className="a4-sheet-body">
 				<header className="a4-header">
 					<div className="a4-clinic-name">{cl.legalName || cl.name}</div>

@@ -22,6 +22,18 @@ export interface DocumentsA4PreviewProps {
 	readonly renderedDocumentText: string;
 	readonly effectiveHasSigned: boolean;
 	readonly signedAtTimeStr?: string | null | undefined;
+	readonly className?: string | undefined;
+}
+
+function formatPreviewLine(line: string): string {
+	const trimmed = line.trim();
+	if (!trimmed) return line;
+	const letters = trimmed.replace(/[^A-Za-zА-ЯЁа-яё]/g, "");
+	if (letters.length >= 6 && letters === letters.toUpperCase()) {
+		const lower = trimmed.toLowerCase();
+		return lower.replace(/[a-zа-яё]/i, (ch) => ch.toUpperCase());
+	}
+	return line;
 }
 
 export const DocumentsA4Preview: React.FC<DocumentsA4PreviewProps> = ({
@@ -33,9 +45,15 @@ export const DocumentsA4Preview: React.FC<DocumentsA4PreviewProps> = ({
 	renderedDocumentText,
 	effectiveHasSigned,
 	signedAtTimeStr,
+	className = "",
 }) => {
+	const documentLines = React.useMemo(
+		() => renderedDocumentText.split("\n").map(formatPreviewLine),
+		[renderedDocumentText],
+	);
+
 	return (
-		<main className="dente-docs-preview-area">
+		<main className={`dente-docs-preview-area ${className}`.trim()}>
 			<div
 				className="dente-a4-paper-sheet print-paper-sheet"
 				data-paper-sheet
@@ -57,7 +75,7 @@ export const DocumentsA4Preview: React.FC<DocumentsA4PreviewProps> = ({
 					</div>
 					<div className="dente-a4-date-badge">
 						<div>Дата: {currentDate}</div>
-						<div className="text-teal-700 font-medium mt-1 whitespace-nowrap">
+						<div className="text-teal-900 font-semibold mt-1 whitespace-nowrap">
 							Сумма: {formatKopecksToRubles(totalDisplayAmountKopecks)}
 						</div>
 					</div>
@@ -65,7 +83,11 @@ export const DocumentsA4Preview: React.FC<DocumentsA4PreviewProps> = ({
 
 				{/* Содержимое бланка */}
 				<div className="dente-a4-text-body">
-					{renderedDocumentText}
+					{documentLines.map((line, index) => (
+						<p key={index} className="m-0 min-h-[1em]">
+							{line}
+						</p>
+					))}
 				</div>
 
 				{/* Подвал с подписями сторон */}

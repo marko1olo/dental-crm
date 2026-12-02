@@ -7,6 +7,7 @@ import {
 	Zap,
 } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui/index.js";
 
 export interface ClinicalWriteoffQuickStripProps {
 	readonly onQuickCarpuleWriteoff: () => void;
@@ -27,81 +28,79 @@ export const ClinicalWriteoffQuickStrip: React.FC<
 }) => {
 	return (
 		<>
-			{/* Режим списания: утверждение врачом или медсестрой */}
 			<div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs">
 				<div className="flex items-center gap-2 text-[var(--ink)]">
-					<ShieldCheck size={18} className="text-[var(--teal)] shrink-0" />
+					<ShieldCheck size={18} strokeWidth={1.75} className="text-[var(--primary)] shrink-0" />
 					<span className="font-bold">
 						Списание материалов лечащим врачом или ассистентом
 					</span>
 				</div>
-				<span className="text-[11px] font-semibold text-[var(--teal)] inline-flex items-center gap-1">
-					<Check size={12} className="text-[var(--teal)]" aria-hidden="true" />
+				<span className="text-xs font-semibold text-[var(--primary)] inline-flex items-center gap-1">
+					<Check size={12} strokeWidth={1.75} aria-hidden="true" />
 					<span>Электронный акт списания</span>
 				</span>
 			</div>
 
-			{/* Экспресс-списание */}
 			<div
-				className="flex flex-wrap items-center gap-2 p-3 rounded-xl border border-[var(--teal)]/30 bg-[var(--teal)]/5 text-xs"
+				className="flex flex-wrap items-center gap-2 p-3 rounded-xl border border-[var(--primary)]/30 bg-[var(--primary)]/5 text-xs"
 				data-testid="quick-writeoff-strip"
 			>
-				<span className="font-bold text-[var(--teal)] flex items-center gap-1">
-					<Zap size={14} className="text-[var(--teal)]" />
+				<span className="font-bold text-[var(--primary)] flex items-center gap-1">
+					<Zap size={14} strokeWidth={1.75} />
 					<span>Экспресс-списание:</span>
 				</span>
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
+					leftIcon={<PackageCheck strokeWidth={1.75} />}
 					onClick={onQuickCarpuleWriteoff}
-					className="min-h-[44px] h-11 md:min-h-[36px] md:h-9 px-3.5 rounded-xl text-xs font-bold bg-[var(--paper)] border border-[var(--teal)]/40 text-[var(--teal)] hover:bg-[var(--teal-soft)] transition-all cursor-pointer flex items-center gap-2 shadow-2xs active:scale-95"
 					data-testid="btn-quick-carpule-writeoff"
 					title="Пакетное списание анестезии на приём (карпула + игла) без поштучного подсчета у кресла"
 				>
-					<PackageCheck size={16} className="text-[var(--teal)] shrink-0" />
-					<span>Пакет анестезии на приём</span>
-				</button>
-				<button
-					type="button"
+					Пакет анестезии на приём
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="md"
+					leftIcon={<PackageCheck strokeWidth={1.75} />}
 					onClick={onQuickAnesthesiaPackageWriteoff}
-					className="min-h-[44px] h-11 md:min-h-[36px] md:h-9 px-3.5 rounded-xl text-xs font-bold bg-[var(--paper)] border border-[var(--teal)]/60 text-[var(--teal)] hover:bg-[var(--teal-soft)] transition-all cursor-pointer flex items-center gap-2 shadow-2xs active:scale-95"
 					data-testid="btn-quick-anesthesia-package-writeoff"
-					title="Списать полный пакет анестезии (карпула 1.7 мл + игла 30G + антисептик)"
+					title="Списать полный пакет анестезии (карпула + игла + антисептик)"
 				>
-					<PackageCheck size={16} className="text-[var(--teal)] shrink-0" />
-					<span>Полный пакет анестезии</span>
-				</button>
-				<button
-					type="button"
+					Полный пакет анестезии
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="md"
+					leftIcon={<Layers strokeWidth={1.75} />}
 					onClick={onQuickTherapyWriteoff}
-					className="min-h-[44px] h-11 md:min-h-[36px] md:h-9 px-3.5 rounded-xl text-xs font-bold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] hover:border-[var(--teal)] hover:bg-[var(--teal-soft)] transition-all cursor-pointer flex items-center gap-2 shadow-2xs active:scale-95"
 					data-testid="btn-quick-therapy-writeoff"
 					data-cy="btn-quick-therapy-writeoff"
-					title="Пакетное списание расходников терапии (стандартный набор: анестезия + композит + расходники)"
+					title="Пакетное списание расходников терапии (стандартный набор)"
 				>
-					<Layers size={16} className="text-[var(--teal)] shrink-0" />
-					<span>✓ Списать стандартный набор терапевта</span>
-				</button>
-				<button
-					type="button"
+					Списать стандартный набор терапевта
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="md"
+					leftIcon={<Sparkles strokeWidth={1.75} />}
 					onClick={onQuickSurgeryWriteoff}
-					className="min-h-[44px] h-11 md:min-h-[36px] md:h-9 px-3.5 rounded-xl text-xs font-bold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] hover:border-[var(--primary)] hover:bg-[var(--primary-soft)] transition-all cursor-pointer flex items-center gap-2 shadow-2xs active:scale-95"
 					data-testid="btn-quick-surgery-writeoff"
 					title="Пакетное списание расходников хирургии (анестезия + скальпель + шовный материал)"
 				>
-					<Sparkles size={16} className="text-[var(--primary)] shrink-0" />
-					<span>Пакет «Хирургия»</span>
-				</button>
+					Пакет «Хирургия»
+				</DenteButton>
 				{onQuickHygieneWriteoff && (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="md"
+						leftIcon={<Sparkles strokeWidth={1.75} />}
 						onClick={onQuickHygieneWriteoff}
-						className="min-h-[44px] h-11 md:min-h-[36px] md:h-9 px-3.5 rounded-xl text-xs font-bold bg-[var(--paper)] border border-[var(--teal)]/40 text-[var(--teal)] hover:bg-[var(--teal)]/10 transition-all cursor-pointer flex items-center gap-2 shadow-2xs active:scale-95"
 						data-testid="btn-quick-hygiene-writeoff"
-						title="Пакетное списание расходников профгигиены (порошок Air-Flow, паста, щетки)"
+						title="Пакетное списание расходников профгигиены (порошок, паста, щетки)"
 					>
-						<Sparkles size={16} className="text-[var(--teal)] shrink-0" />
-						<span>Пакет «Гигиена»</span>
-					</button>
+						Пакет «Гигиена»
+					</DenteButton>
 				)}
 			</div>
 		</>

@@ -1,5 +1,6 @@
 import { CheckCircle2, PackageCheck, Scale, Sparkles } from "lucide-react";
 import type React from "react";
+import { DenteBadge, DenteButton, DenteCard, DenteInput, DenteSelect } from "../../ui/index.js";
 import {
 	SANPIN_WASTE_PACKAGING_TYPES,
 	type MedicalWasteClassId,
@@ -27,7 +28,6 @@ export const MedicalWastePackagingAndScaleForm: React.FC<MedicalWastePackagingAn
 	setPackageCount,
 	grossWeightInput,
 	setGrossWeightInput,
-	currentWeights,
 	onApplyShiftDefault,
 	onSelectClass,
 }) => {
@@ -49,153 +49,156 @@ export const MedicalWastePackagingAndScaleForm: React.FC<MedicalWastePackagingAn
 		setGrossWeightInput(defaultKg);
 	};
 
+	const packagingOptions = SANPIN_WASTE_PACKAGING_TYPES
+		.filter((p) => p.wasteClass === selectedClass)
+		.map((pkg) => ({ value: pkg.id, label: `${pkg.nameRu} (${pkg.maxCapacityLiters} л)` }));
+
 	return (
 		<div className="flex flex-col gap-3">
-			{/* 1-кликовый дефолт смены СанПиН (Мандаты 8e, 8n) */}
-			<div className="p-3 rounded-xl border border-[var(--teal,#0d9488)] bg-teal-500/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
+			{/* Стандартный пресет смены (Мандаты 8e, 8n) */}
+			<div className="p-3 rounded-xl border border-[var(--primary)] bg-[var(--primary)]/5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
 				<div>
-					<div className="font-bold text-xs sm:text-sm text-[var(--ink,#0f172a)] flex items-center gap-1.5">
-						<Sparkles size={16} className="text-[var(--teal,#0d9488)] shrink-0" />
-						<span>Стандарт смены СанПиН 2.1.3684-21</span>
+					<div className="font-semibold text-xs sm:text-sm text-[var(--ink)] flex items-center gap-1.5">
+						<Sparkles size={16} className="text-[var(--primary)] shrink-0" />
+						<span>Стандарт смены (учёт медотходов)</span>
 					</div>
-					<div className="text-[11px] text-[var(--muted,#64748b)] mt-0.5">
-						Стандартная нормативная масса без процедурного взвешивания ваты по 1 грамму
+					<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
+						Стандартная нормативная масса смены без поштучного взвешивания мелких расходников
 					</div>
 				</div>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="md"
 					onClick={handleShiftDefaultClick}
 					data-testid="waste-shift-default-btn"
-					className="min-h-[40px] px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-[var(--primary)] hover:opacity-95 shadow-xs flex items-center gap-1.5 cursor-pointer touch-manipulation transition-all shrink-0"
+					leftIcon={<CheckCircle2 className="w-4 h-4" />}
 					title="Зарегистрировать отходы смены (Класс Б, 1 желтый пакет 10 л / 1.5 кг)"
+					className="shrink-0"
 				>
-					<CheckCircle2 size={15} />
-					<span>Зарегистрировать отходы смены (Класс Б, 1 желтый пакет 10 л / 1.5 кг)</span>
-				</button>
+					Зарегистрировать отходы смены
+				</DenteButton>
 			</div>
 
 			{/* Быстрые пресеты классов отходов */}
 			<div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-				<button
-					type="button"
+				<DenteCard
+					as="div"
+					interactive
+					padding="sm"
+					role="button"
+					tabIndex={0}
 					onClick={() => handleClassQuickSelect("class_B", 1.5, "yellow_bag")}
-					className={`p-2.5 rounded-xl border text-left flex flex-col gap-0.5 cursor-pointer touch-manipulation transition-all ${
-						selectedClass === "class_B"
-							? "border-[var(--primary)] bg-[var(--teal-surface)] shadow-2xs"
-							: "border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] hover:bg-[var(--line,#e2e8f0)]/30"
-					}`}
+					onKeyDown={(e) => {
+						if (e.key === "Enter" || e.key === " ") {
+							e.preventDefault();
+							handleClassQuickSelect("class_B", 1.5, "yellow_bag");
+						}
+					}}
+					className={`flex flex-col gap-0.5 ${selectedClass === "class_B" ? "border-[var(--primary)] bg-[var(--primary)]/5" : ""}`}
 				>
-					<div className="flex items-center justify-between">
-						<span className="font-bold text-xs text-[var(--ink,#0f172a)]">Класс Б (1.5 кг)</span>
-						<span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-300">Опасные</span>
+					<div className="flex items-center justify-between gap-2">
+						<span className="font-semibold text-xs text-[var(--ink)]">Класс Б (1.5 кг)</span>
+						<DenteBadge tone="warning">Опасные</DenteBadge>
 					</div>
-					<span className="text-[11px] text-[var(--muted,#64748b)]">1 желтый пакет 10 л • Вата, салфетки, перчатки</span>
-				</button>
+					<span className="text-[11px] text-[var(--ink-muted)]">1 жёлтый пакет 10 л • Вата, салфетки, перчатки</span>
+				</DenteCard>
 
-				<button
-					type="button"
+				<DenteCard
+					as="div"
+					interactive
+					padding="sm"
+					role="button"
+					tabIndex={0}
 					onClick={() => handleClassQuickSelect("class_A", 2.0, "white_bag")}
-					className={`p-2.5 rounded-xl border text-left flex flex-col gap-0.5 cursor-pointer touch-manipulation transition-all ${
-						selectedClass === "class_A"
-							? "border-[var(--primary)] bg-[var(--teal-surface)] shadow-2xs"
-							: "border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] hover:bg-[var(--line,#e2e8f0)]/30"
-					}`}
+					onKeyDown={(e) => {
+						if (e.key === "Enter" || e.key === " ") {
+							e.preventDefault();
+							handleClassQuickSelect("class_A", 2.0, "white_bag");
+						}
+					}}
+					className={`flex flex-col gap-0.5 ${selectedClass === "class_A" ? "border-[var(--primary)] bg-[var(--primary)]/5" : ""}`}
 				>
-					<div className="flex items-center justify-between">
-						<span className="font-bold text-xs text-[var(--ink,#0f172a)]">Класс А (2.0 кг)</span>
-						<span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[var(--paper)] text-[var(--ink-muted)] border border-[var(--line)]">Неопасные</span>
+					<div className="flex items-center justify-between gap-2">
+						<span className="font-semibold text-xs text-[var(--ink)]">Класс А (2.0 кг)</span>
+						<DenteBadge tone="neutral">Неопасные</DenteBadge>
 					</div>
-					<span className="text-[11px] text-[var(--muted,#64748b)]">1 белый пакет 10 л • Бумага, картон, бытовые</span>
-				</button>
+					<span className="text-[11px] text-[var(--ink-muted)]">1 белый пакет 10 л • Бумага, картон, бытовые</span>
+				</DenteCard>
 
-				<button
-					type="button"
+				<DenteCard
+					as="div"
+					interactive
+					padding="sm"
+					role="button"
+					tabIndex={0}
 					onClick={() => handleClassQuickSelect("class_G", 0.5, "marked_container_class_g")}
-					className={`p-2.5 rounded-xl border text-left flex flex-col gap-0.5 cursor-pointer touch-manipulation transition-all ${
-						selectedClass === "class_G"
-							? "border-[var(--teal,#0d9488)] bg-teal-500/10 shadow-2xs"
-							: "border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] hover:bg-[var(--line,#e2e8f0)]/30"
-					}`}
+					onKeyDown={(e) => {
+						if (e.key === "Enter" || e.key === " ") {
+							e.preventDefault();
+							handleClassQuickSelect("class_G", 0.5, "marked_container_class_g");
+						}
+					}}
+					className={`flex flex-col gap-0.5 ${selectedClass === "class_G" ? "border-[var(--primary)] bg-[var(--primary)]/5" : ""}`}
 				>
-					<div className="flex items-center justify-between">
-						<span className="font-bold text-xs text-[var(--ink,#0f172a)]">Класс Г (0.5 кг)</span>
-						<span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-500/10 text-rose-700">Токсичные</span>
+					<div className="flex items-center justify-between gap-2">
+						<span className="font-semibold text-xs text-[var(--ink)]">Класс Г (0.5 кг)</span>
+						<DenteBadge tone="danger">Токсичные</DenteBadge>
 					</div>
-					<span className="text-[11px] text-[var(--muted,#64748b)]">1 контейнер • Лампы, просроченные препараты</span>
-				</button>
+					<span className="text-[11px] text-[var(--ink-muted)]">1 контейнер • Лампы, просроченные препараты</span>
+				</DenteCard>
 			</div>
 
-			{/* Параметры тары и веса без граммового микро-симулятора */}
-			<div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-3.5 rounded-xl border border-[var(--line,#e2e8f0)] bg-[var(--paper-soft,#f8fafc)] dark:bg-[var(--paper-strong,#0f172a)]">
-				<div>
-					<label htmlFor="waste-packaging-select" className="text-xs font-semibold text-[var(--muted,#64748b)] block mb-1">
-						Тип тары / Упаковки
-					</label>
-					<select
-						id="waste-packaging-select"
-						value={selectedPackaging}
-						onChange={(e) => setSelectedPackaging(e.target.value as MedicalWastePackagingTypeId)}
-						className="w-full h-10 px-3 rounded-lg border border-[var(--line,#cbd5e1)] bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] text-xs sm:text-sm font-medium focus:outline-none focus:ring-1 focus:ring-[var(--teal,#0d9488)]"
-					>
-						{SANPIN_WASTE_PACKAGING_TYPES.filter((p) => p.wasteClass === selectedClass).map((pkg) => (
-							<option key={pkg.id} value={pkg.id}>
-								{pkg.nameRu} ({pkg.maxCapacityLiters} л)
-							</option>
-						))}
-					</select>
-				</div>
+			{/* Параметры тары и веса */}
+			<DenteCard padding="sm" className="grid grid-cols-1 md:grid-cols-3 gap-3 bg-[var(--paper-soft)]">
+				<DenteSelect
+					id="waste-packaging-select"
+					label="Тип тары и упаковки"
+					value={selectedPackaging}
+					onChange={(val) => {
+						if (SANPIN_WASTE_PACKAGING_TYPES.some((p) => p.id === val)) {
+							setSelectedPackaging(val as MedicalWastePackagingTypeId);
+						}
+					}}
+					options={packagingOptions}
+				/>
 
-				<div>
-					<label htmlFor="waste-package-count" className="text-xs font-semibold text-[var(--muted,#64748b)] block mb-1">
-						Количество мест (пакетов/баков)
-					</label>
-					<input
-						id="waste-package-count"
-						type="number"
-						min={1}
-						max={50}
-						value={packageCount}
-						onChange={(e) => setPackageCount(Math.max(1, Number(e.target.value) || 1))}
-						className="w-full h-10 px-3 rounded-lg border border-[var(--line,#cbd5e1)] bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] text-xs sm:text-sm font-bold text-center focus:outline-none focus:ring-1 focus:ring-[var(--teal,#0d9488)]"
-					/>
-				</div>
+				<DenteInput
+					id="waste-package-count"
+					type="number"
+					label="Количество мест (пакетов или баков)"
+					min={1}
+					max={50}
+					value={packageCount}
+					onChange={(e) => setPackageCount(Math.max(1, Number(e.target.value) || 1))}
+					className="text-center font-semibold"
+				/>
 
-				<div>
-					<label htmlFor="waste-gross-weight" className="text-xs font-semibold text-[var(--muted,#64748b)] block mb-1">
-						Масса партии (кг)
-					</label>
-					<div className="flex items-center gap-2">
-						<Scale size={18} className="text-[var(--teal,#0d9488)] shrink-0" />
-						<input
-							id="waste-gross-weight"
-							type="number"
-							step="0.1"
-							min="0.1"
-							value={grossWeightInput}
-							onChange={(e) => setGrossWeightInput(parseFloat(e.target.value) || 0)}
-							placeholder="Вес в кг"
-							className="flex-1 h-10 px-3 rounded-lg border border-[var(--line,#cbd5e1)] bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] text-sm font-bold focus:outline-none focus:ring-1 focus:ring-[var(--teal,#0d9488)]"
-						/>
-						<span className="text-xs font-bold text-[var(--muted,#64748b)] px-2.5 py-1.5 bg-[var(--paper,#ffffff)] rounded-lg border border-[var(--line,#cbd5e1)]">
-							кг
-						</span>
-					</div>
-				</div>
-			</div>
+				<DenteInput
+					id="waste-gross-weight"
+					type="number"
+					label="Масса партии (кг)"
+					step="0.1"
+					min="0.1"
+					value={grossWeightInput}
+					onChange={(e) => setGrossWeightInput(parseFloat(e.target.value) || 0)}
+					placeholder="Вес в кг"
+					leftIcon={<Scale className="w-4 h-4 text-[var(--primary)]" />}
+					rightSlot={<span className="text-xs font-semibold text-[var(--ink-muted)]">кг</span>}
+				/>
+			</DenteCard>
 
-			{/* Чистая сводка партии без вычитания граммов тары */}
-			<div className="p-3 rounded-xl border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] dark:bg-[var(--paper-strong,#1e293b)] flex items-center justify-between text-xs text-[var(--muted,#64748b)]">
+			{/* Чистая сводка партии */}
+			<DenteCard padding="sm" className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
 				<div className="flex items-center gap-2">
-					<PackageCheck size={16} className="text-[var(--teal,#0d9488)] shrink-0" />
+					<PackageCheck size={16} className="text-[var(--primary)] shrink-0" />
 					<span>
-						Итого к сдаче: <strong className="text-[var(--ink,#0f172a)]">{grossWeightInput} кг</strong> ({packageCount} мест)
+						Итого к сдаче: <strong className="text-[var(--ink)]">{grossWeightInput} кг</strong> ({packageCount} мест)
 					</span>
 				</div>
-				<span className="font-semibold text-emerald-700 dark:text-emerald-400">
-					Соответствует СанПиН 2.1.3684-21
-				</span>
-			</div>
+				<DenteBadge tone="success">Соответствует регламенту</DenteBadge>
+			</DenteCard>
 		</div>
 	);
 };

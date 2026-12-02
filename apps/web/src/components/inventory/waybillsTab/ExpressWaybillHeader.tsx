@@ -1,5 +1,6 @@
 import { X, Zap } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../../ui/index.js";
 
 export interface ExpressWaybillHeaderProps {
 	readonly onClose: () => void;
@@ -9,24 +10,24 @@ export const ExpressWaybillHeader: React.FC<ExpressWaybillHeaderProps> = ({ onCl
 	<div className="px-4 py-3 border-b border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between">
 		<div className="flex items-center gap-2">
 			<div className="w-7 h-7 rounded-lg bg-[var(--primary)] text-white flex items-center justify-center">
-				<Zap size={14} />
+				<Zap className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
 			</div>
 			<div>
-				<h3 className="text-sm font-bold text-[var(--ink)]">
+				<h3 className="text-sm font-semibold text-[var(--ink)]">
 					Экспресс-приход накладной
 				</h3>
-				<p className="text-xs text-[var(--muted)]">
+				<p className="text-xs text-[var(--ink-muted)]">
 					Пополнение склада и погашение овердрафта
 				</p>
 			</div>
 		</div>
-		<button
+		<DenteButton
 			type="button"
+			variant="ghost"
+			size="sm"
+			leftIcon={<X className="w-4 h-4 shrink-0" strokeWidth={1.75} />}
 			onClick={onClose}
-			className="p-1 rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] transition"
 			aria-label="Закрыть"
-		>
-			<X size={16} />
-		</button>
+		/>
 	</div>
 );

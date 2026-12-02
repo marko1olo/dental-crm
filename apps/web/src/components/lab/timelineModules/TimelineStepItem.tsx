@@ -1,5 +1,6 @@
 import React from "react";
 import { Check } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 
 export function getStagePartyRu(stageId: string): string {
 	switch (stageId) {
@@ -37,27 +38,29 @@ export function TimelineStepItem({
 	step, idx, isPassed, isCurrent, onClick,
 }: TimelineStepItemProps): React.JSX.Element {
 	return (
-		<button
+		<DenteButton
 			type="button"
+			variant="secondary"
+			size="lg"
 			onClick={onClick}
-			className={`min-h-[44px] sm:min-h-[48px] p-2 rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer relative touch-manipulation select-none ${
+			className={`min-h-[44px] sm:min-h-[48px] h-auto p-2 text-left flex-col items-stretch justify-between touch-manipulation select-none ${
 				isCurrent
-					? "bg-teal-500/15 border-teal-600 ring-2 ring-teal-500/30 text-teal-900 dark:text-teal-100 shadow-2xs font-bold"
+					? "bg-[var(--primary)]/15 border-[var(--primary)] ring-2 ring-[var(--primary)]/30 text-[var(--ink)] font-bold"
 					: isPassed
-					? "bg-[var(--paper-soft)] border-teal-500/30 text-[var(--ink)] hover:bg-[var(--line)]"
-					: "bg-[var(--paper)] border-[var(--line)] text-[var(--muted)] hover:border-slate-400 opacity-75"
+					? "bg-[var(--paper-soft)] border-[var(--primary)]/30"
+					: "opacity-75"
 			}`}
 			data-testid={`timeline-step-${step.id}`}
 			data-active={isCurrent ? "true" : "false"}
 		>
 			<div className="flex items-center justify-between gap-1 w-full mb-1">
-				<span className="text-[10px] font-mono font-bold text-[var(--muted)]">
+				<span className="text-[10px] font-mono font-bold text-[var(--ink-muted)]">
 					Этап {idx + 1}
 				</span>
 				{isCurrent ? (
-					<span className="w-2 h-2 rounded-full bg-teal-500 animate-pulse" />
+					<span className="w-2 h-2 rounded-full bg-[var(--primary)] animate-pulse" />
 				) : isPassed ? (
-					<Check className="w-3 h-3 text-teal-600 dark:text-teal-400" />
+					<Check className="w-3 h-3 text-[var(--primary)]" />
 				) : null}
 			</div>
 
@@ -65,9 +68,9 @@ export function TimelineStepItem({
 				{step.shortLabelRu}
 			</div>
 
-			<div className="text-[9.5px] text-[var(--muted)] mt-1 truncate">
+			<div className="text-[9.5px] text-[var(--ink-muted)] mt-1 truncate">
 				{getStagePartyRu(step.id)}
 			</div>
-		</button>
+		</DenteButton>
 	);
 }

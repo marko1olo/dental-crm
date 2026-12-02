@@ -55,18 +55,22 @@ describe("Wave 239 — Kanban Card Miller's Law", () => {
 		});
 
 		const openBtn = findNodeByTestId(container, `ztl-card-open-${sampleOrder.id}`);
-		assert.ok(openBtn);
+		assert.notEqual(openBtn, null);
+		assert.equal(openBtn?.tagName, "BUTTON");
 
 		const statusBtn = findNodeByTestId(container, `ztl-card-status-${sampleOrder.id}`);
-		assert.ok(statusBtn);
+		assert.notEqual(statusBtn, null);
+		assert.equal(statusBtn?.tagName, "BUTTON");
 
 		const menuBtn = findNodeByTestId(container, `ztl-card-menu-btn-${sampleOrder.id}`);
-		assert.ok(menuBtn);
+		assert.notEqual(menuBtn, null);
+		assert.equal(menuBtn?.tagName, "BUTTON");
 
 		await clickNode(menuBtn);
 
 		const printA4Btn = findNodeByTestId(container, `ztl-card-print-a4-${sampleOrder.id}`);
-		assert.ok(printA4Btn);
+		assert.notEqual(printA4Btn, null);
+		assert.equal(printA4Btn?.tagName, "BUTTON");
 
 		if (root) {
 			await act(async () => {

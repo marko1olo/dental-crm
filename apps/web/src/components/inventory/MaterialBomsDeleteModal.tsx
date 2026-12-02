@@ -1,5 +1,5 @@
-import { X } from "lucide-react";
 import type React from "react";
+import { DenteButton, ResponsiveModalSurface } from "../ui/index.js";
 
 export interface MaterialBomsDeleteModalProps {
 	readonly confirmDeleteId: string | null;
@@ -7,56 +7,38 @@ export interface MaterialBomsDeleteModalProps {
 	readonly onConfirm: (id: string) => void;
 }
 
-export const MaterialBomsDeleteModal: React.FC<
-	MaterialBomsDeleteModalProps
-> = ({ confirmDeleteId, onClose, onConfirm }) => {
-	if (!confirmDeleteId) return null;
-
+export const MaterialBomsDeleteModal: React.FC<MaterialBomsDeleteModalProps> = ({
+	confirmDeleteId,
+	onClose,
+	onConfirm,
+}) => {
 	return (
-		<div className="material-boms-modal-backdrop">
-			<div className="material-boms-modal" style={{ maxWidth: 420 }}>
-				<div className="material-boms-modal-header">
-					<h3 className="material-boms-modal-title">
-						Удалить норму расхода?
-					</h3>
-					<button
-						type="button"
-						style={{
-							background: "none",
-							border: "none",
-							cursor: "pointer",
-							color: "var(--muted)",
-						}}
-						onClick={onClose}
-					>
-						<X size={20} />
-					</button>
-				</div>
-				<div className="material-boms-modal-body">
-					<p style={{ margin: 0, fontSize: 14, color: "var(--ink)" }}>
-						Вы уверены, что хотите удалить эту норму списания? При
-						закрытии приёма данный материал больше не будет
-						автоматически списываться со склада.
-					</p>
-				</div>
-				<div className="material-boms-modal-footer">
-					<button
-						type="button"
-						className="material-boms-btn material-boms-btn-secondary"
-						onClick={onClose}
-					>
+		<ResponsiveModalSurface
+			open={Boolean(confirmDeleteId)}
+			onClose={onClose}
+			title="Удалить норму расхода?"
+			size="sm"
+			testId="material-boms-delete-modal"
+			footer={
+				<div className="flex items-center justify-end gap-2 w-full">
+					<DenteButton variant="secondary" size="md" onClick={onClose}>
 						Отмена
-					</button>
-					<button
-						type="button"
-						className="material-boms-btn material-boms-btn-primary"
-						style={{ background: "var(--bad-fg, #dc2626)" }}
-						onClick={() => onConfirm(confirmDeleteId)}
+					</DenteButton>
+					<DenteButton
+						variant="destructive"
+						size="md"
+						onClick={() => {
+							if (confirmDeleteId) onConfirm(confirmDeleteId);
+						}}
 					>
 						Удалить
-					</button>
+					</DenteButton>
 				</div>
-			</div>
-		</div>
+			}
+		>
+			<p className="m-0 text-sm leading-relaxed text-[var(--ink-2)]">
+				Вы уверены, что хотите удалить эту норму списания? При закрытии приёма данный материал больше не будет автоматически списываться со склада.
+			</p>
+		</ResponsiveModalSurface>
 	);
 };

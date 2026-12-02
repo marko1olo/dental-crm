@@ -1,5 +1,6 @@
 import React from "react";
 import { Award } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 
 export interface LabTrackingDrawerFooterProps {
 	readonly onClose: () => void;
@@ -15,25 +16,28 @@ export function LabTrackingDrawerFooter({
 	return (
 		<div className="px-6 py-3.5 border-t border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between gap-3">
 			{isInstalled && onOpenPassport ? (
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					onClick={onOpenPassport}
-					className="min-h-[36px] h-9 px-3.5 text-xs font-semibold rounded-lg border border-teal-500/40 bg-[var(--paper)] text-teal-700 dark:text-teal-300 hover:bg-[var(--paper-soft)] inline-flex items-center gap-2 transition-colors cursor-pointer"
+					className="border-[var(--primary)]/40 text-[var(--primary)]"
 					data-testid="lab-order-warranty-passport-btn"
+					leftIcon={<Award className="w-4 h-4 text-[var(--primary)]" />}
 				>
-					<Award className="w-4 h-4 shrink-0 text-teal-600 dark:text-teal-400" />
-					<span>Гарантийный паспорт</span>
-				</button>
+					Гарантийный паспорт
+				</DenteButton>
 			) : (
 				<div />
 			)}
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="md"
 				onClick={onClose}
-				className="min-h-[36px] h-9 px-5 py-1.5 text-xs font-medium rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer"
 			>
 				Закрыть
-			</button>
+			</DenteButton>
 		</div>
 	);
 }

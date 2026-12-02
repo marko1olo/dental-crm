@@ -8,11 +8,14 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { CheckCircle2, ShieldCheck, AlertTriangle, Plus, Pencil, Archive, RefreshCw } from "lucide-react";
-import type { SterilizerEquipment } from "@dental/shared";
+import { generateUuidV7, type SterilizerEquipment } from "@dental/shared";
+import { DenteBadge, DenteButton, DenteCard, DenteEmptyState } from "../ui/index.js";
 import { SterilizerEquipmentModal } from "./SterilizerEquipmentModal";
 import { SterilizerDecommissionModal } from "./SterilizerDecommissionModal";
-import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
+import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
+import { readApiErrorMessage, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
+import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 
 export { SterilizerDecommissionModal } from "./SterilizerDecommissionModal";
@@ -84,16 +87,24 @@ export function SterilizerFleetManager({
 		setIsLoading(true);
 		try {
 			const res = await fetch("/api/sanpin/sterilization/equipments", {
-				headers: { ...getDenteAuthHeaders() },
+				headers: { ...denteClinicalReadHeaders() },
 			});
 			if (res.ok) {
-				const json = await res.json();
-				const list: SterilizerEquipment[] = Array.isArray(json) ? json : json?.data || [];
+				const raw: unknown = await res.json();
+				const dtoPayload =
+					typeof raw === "object" && raw !== null && "data" in raw ? raw.data : raw;
+				const unwrapped = unwrapApiEnvelope(dtoPayload);
+				const list = Array.isArray(unwrapped)
+					? unwrapped.filter((item): item is SterilizerEquipment => typeof item === "object" && item !== null)
+					: [];
 				if (list.length > 0) {
 					setEquipments(list);
 					onEquipmentsChange?.(list);
 					return;
 				}
+			} else {
+				const errMsg = await readApiErrorMessage(res, "Ошибка загрузки оборудования ЦСО");
+				clientLogger.warn("[SterilizerFleetManager] Failed to load equipment:", errMsg);
 			}
 			if (isDemoShowcaseMode()) {
 				setEquipments(DEMO_FALLBACK_EQUIPMENT);
@@ -102,7 +113,8 @@ export function SterilizerFleetManager({
 				setEquipments([]);
 				onEquipmentsChange?.([]);
 			}
-		} catch {
+		} catch (err) {
+			clientLogger.warn("[SterilizerFleetManager] Fetch error:", err);
 			if (isDemoShowcaseMode()) {
 				setEquipments(DEMO_FALLBACK_EQUIPMENT);
 				onEquipmentsChange?.(DEMO_FALLBACK_EQUIPMENT);
@@ -141,19 +153,17 @@ export function SterilizerFleetManager({
 			const res = await fetch(`/api/sanpin/sterilization/equipments/${decommissionTarget.id}`, {
 				method: "DELETE",
 				headers: {
-					...getDenteAuthHeaders(),
-					"Content-Type": "application/json",
-					"Idempotency-Key": crypto.randomUUID(),
+					...denteClinicalMutationHeaders({ "Content-Type": "application/json" }),
+					"Idempotency-Key": generateUuidV7(),
 				},
 				body: JSON.stringify({ reason: decommissionReason || "Вывод из эксплуатации" }),
 			});
 			if (!res.ok) {
-				await fetch(`/api/sanpin/sterilization/equipments/${decommissionTarget.id}`, {
+				const putRes = await fetch(`/api/sanpin/sterilization/equipments/${decommissionTarget.id}`, {
 					method: "PUT",
 					headers: {
-						...getDenteAuthHeaders(),
-						"Content-Type": "application/json",
-						"Idempotency-Key": crypto.randomUUID(),
+						...denteClinicalMutationHeaders({ "Content-Type": "application/json" }),
+						"Idempotency-Key": generateUuidV7(),
 					},
 					body: JSON.stringify({
 						status: "decommissioned",
@@ -162,12 +172,16 @@ export function SterilizerFleetManager({
 						notes: `${decommissionTarget.notes || ""} [Списан: ${decommissionReason || "по регламенту"}]`.trim(),
 					}),
 				});
+				if (!putRes.ok) {
+					throw new Error(await readApiErrorMessage(putRes, "Не удалось списать аппарат"));
+				}
 			}
 			showToast(`Аппарат «${decommissionTarget.name}» списан`, "success");
 			setDecommissionTarget(null);
 			await fetchEquipments();
-		} catch {
-			showToast("Не удалось списать аппарат", "error");
+		} catch (err) {
+			clientLogger.warn("[SterilizerFleetManager] Decommission failed:", err);
+			showToast(err instanceof Error ? err.message : "Не удалось списать аппарат", "error");
 		} finally {
 			setIsDecommissioning(false);
 		}
@@ -178,38 +192,36 @@ export function SterilizerFleetManager({
 			<div className="flex items-center justify-between flex-wrap gap-2">
 				<div className="flex items-center gap-2">
 					<span className="font-semibold text-sm text-[var(--ink)]">Парк стерилизаторов клиники</span>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={fetchEquipments}
-						className="h-7 w-7 rounded-md inline-flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer"
+						leftIcon={<RefreshCw className={isLoading ? "animate-spin" : ""} strokeWidth={1.75} />}
 						title="Обновить список оборудования"
-					>
-						<RefreshCw size={13} className={isLoading ? "animate-spin" : ""} />
-					</button>
+						aria-label="Обновить список оборудования"
+					/>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={handleOpenAdd}
+					leftIcon={<Plus strokeWidth={1.75} />}
 					data-testid="add-sterilizer-btn"
-					className="h-8 px-2.5 rounded-md text-xs font-medium gap-1.5 inline-flex items-center justify-center shrink-0 bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] cursor-pointer transition-colors shadow-2xs"
 				>
-					<Plus size={14} />
-					<span>Добавить аппарат</span>
-				</button>
+					Добавить аппарат
+				</DenteButton>
 			</div>
 
 			{equipments.length === 0 && !isLoading && (
-				<div className="py-8 flex flex-col items-center text-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink-muted)]">
-					<ShieldCheck size={32} className="opacity-40" />
-					<p className="m-0 text-xs">Нет зарегистрированных автоклавов в клинике</p>
-					<button
-						type="button"
-						onClick={handleOpenAdd}
-						className="mt-1 h-8 px-3 rounded-md text-xs font-medium bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] cursor-pointer"
-					>
-						Зарегистрировать первый автоклав
-					</button>
-				</div>
+				<DenteEmptyState
+					icon={<ShieldCheck className="w-10 h-10 opacity-40" strokeWidth={1.5} />}
+					title="Нет зарегистрированных автоклавов в клинике"
+					description="Добавьте стерилизационное оборудование для ведения журналов ЦСО."
+					actionLabel="Зарегистрировать первый автоклав"
+					onAction={handleOpenAdd}
+				/>
 			)}
 
 			<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -217,37 +229,26 @@ export function SterilizerFleetManager({
 					const isActive = eq.status === "active";
 					const isExp = eq.isVerificationExpired;
 					return (
-						<div
-							key={eq.id}
-							className="rounded-xl border border-[var(--line)] bg-[var(--paper)] p-4 flex flex-col gap-2.5 shadow-2xs transition-shadow"
-						>
+						<DenteCard key={eq.id} className="flex flex-col gap-2.5">
 							<div className="flex items-start justify-between gap-2">
 								<div className="flex items-center gap-2.5 min-w-0">
 									<div className="w-8 h-8 rounded-lg bg-[var(--paper-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
-										<ShieldCheck size={18} />
+										<ShieldCheck className="w-4 h-4" strokeWidth={1.75} />
 									</div>
 									<div className="min-w-0">
-										<h4 className="text-sm font-bold m-0 text-[var(--ink)] truncate">{eq.name}</h4>
+										<h4 className="text-sm font-semibold m-0 text-[var(--ink)] truncate">{eq.name}</h4>
 										<p className="text-xs text-[var(--ink-muted)] m-0 truncate">
 											{eq.brandModel} • {eq.locationRoom || "ЦСО"}
 										</p>
 									</div>
 								</div>
 
-								<div className="flex items-center gap-1.5 shrink-0">
-									<span
-										className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
-											isActive && !isExp
-												? "bg-[var(--success-soft)] text-[var(--success)] border-[var(--success)]/20"
-												: isExp
-												? "bg-[var(--danger-soft)] text-[var(--danger)] border-[var(--danger)]/20"
-												: "bg-[var(--paper-soft)] text-[var(--ink-muted)] border-[var(--line)]"
-										}`}
-									>
-										{isActive && !isExp ? <CheckCircle2 size={11} /> : <AlertTriangle size={11} />}
-										<span>{isActive ? (isExp ? "Поверка истекла" : "Годен к работе") : "Выведен из эксплуатации"}</span>
-									</span>
-								</div>
+								<DenteBadge
+									tone={isActive && !isExp ? "success" : isExp ? "danger" : "neutral"}
+									icon={isActive && !isExp ? <CheckCircle2 strokeWidth={1.75} /> : <AlertTriangle strokeWidth={1.75} />}
+								>
+									{isActive ? (isExp ? "Поверка истекла" : "Годен к работе") : "Выведен из эксплуатации"}
+								</DenteBadge>
 							</div>
 
 							<div className="p-2.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-xs space-y-1">
@@ -268,7 +269,7 @@ export function SterilizerFleetManager({
 								{eq.verificationExpiryDate && (
 									<div className="flex justify-between">
 										<span className="text-[var(--ink-muted)]">Поверка действительна:</span>
-										<strong className={isExp ? "text-[var(--danger)]" : "text-[var(--success)]"}>
+										<strong className={isExp ? "text-[var(--bad-fg)]" : "text-[var(--ok-fg)]"}>
 											{eq.verificationExpiryDate}
 										</strong>
 									</div>
@@ -282,26 +283,28 @@ export function SterilizerFleetManager({
 							</div>
 
 							<div className="flex items-center justify-end gap-1.5 pt-1 border-t border-[var(--line)]">
-								<button
+								<DenteButton
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() => handleOpenEdit(eq)}
-									className="h-7 px-2.5 rounded-md text-[11px] font-medium inline-flex items-center gap-1 text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer"
+									leftIcon={<Pencil strokeWidth={1.75} />}
 								>
-									<Pencil size={12} />
-									<span>Паспорт / Изменить</span>
-								</button>
+									Паспорт / Изменить
+								</DenteButton>
 								{isActive && (
-									<button
+									<DenteButton
 										type="button"
+										variant="destructive-ghost"
+										size="sm"
 										onClick={() => handleOpenDecommission(eq)}
-										className="h-7 px-2 rounded-md text-[11px] font-medium inline-flex items-center gap-1 text-[var(--danger)] hover:bg-[var(--danger-soft)] cursor-pointer"
+										leftIcon={<Archive strokeWidth={1.75} />}
 									>
-										<Archive size={12} />
-										<span>Списать</span>
-									</button>
+										Списать
+									</DenteButton>
 								)}
 							</div>
-						</div>
+						</DenteCard>
 					);
 				})}
 			</div>

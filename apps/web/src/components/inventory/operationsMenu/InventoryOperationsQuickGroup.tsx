@@ -1,5 +1,6 @@
 import { Flame, PackageCheck } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui/index.js";
 import { InventoryOperationsBundleGroup } from "./InventoryOperationsBundleGroup.js";
 
 export interface InventoryOperationsQuickGroupProps {
@@ -24,9 +25,12 @@ export const InventoryOperationsQuickGroup: React.FC<InventoryOperationsQuickGro
 	return (
 		<>
 			{onOpenShiftDeductionModal && (
-				<button
-					type="button"
-					className="flex items-center gap-2 px-3 py-2 rounded-lg text-left w-full hover:bg-[var(--paper-soft)] text-xs font-medium text-[var(--ink)] cursor-pointer transition-colors"
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					fullWidth
+					leftIcon={<PackageCheck strokeWidth={1.75} />}
+					className="justify-start font-medium text-[var(--ink)]"
 					data-testid="nurse-menu-shift-batch-deduction-btn"
 					onClick={() => {
 						onOpenShiftDeductionModal();
@@ -35,15 +39,17 @@ export const InventoryOperationsQuickGroup: React.FC<InventoryOperationsQuickGro
 					role="menuitem"
 					title="Списание расходников смены по оказанным услугам"
 				>
-					<PackageCheck size={15} className="text-[var(--ink-muted)] shrink-0" />
-					<span>Списать расходники смены</span>
-				</button>
+					Списать расходники смены
+				</DenteButton>
 			)}
 
 			{onOpenSterilizationCycleModal && (
-				<button
-					type="button"
-					className="flex items-center gap-2 px-3 py-2 rounded-lg text-left w-full hover:bg-[var(--paper-soft)] text-xs font-medium text-[var(--ink)] cursor-pointer transition-colors"
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					fullWidth
+					leftIcon={<Flame strokeWidth={1.75} />}
+					className="justify-start font-medium text-[var(--ink)]"
 					data-testid="nurse-menu-sterilization-batch-cycle-btn"
 					onClick={() => {
 						onOpenSterilizationCycleModal();
@@ -52,14 +58,16 @@ export const InventoryOperationsQuickGroup: React.FC<InventoryOperationsQuickGro
 					role="menuitem"
 					title="Цикл автоклавирования: списание крафт-пакетов и индикаторов со склада"
 				>
-					<Flame size={15} className="text-[var(--ink-muted)] shrink-0" />
-					<span>Стерилизация в автоклаве</span>
-				</button>
+					Стерилизация в автоклаве
+				</DenteButton>
 			)}
 
-			<button
-				type="button"
-				className="flex items-center gap-2 px-3 py-2 rounded-lg text-left w-full hover:bg-[var(--paper-soft)] text-xs font-medium text-[var(--ink)] cursor-pointer transition-colors"
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				fullWidth
+				leftIcon={<PackageCheck strokeWidth={1.75} />}
+				className="justify-start font-medium text-[var(--ink)]"
 				data-testid="nurse-menu-quick-standard-kit-btn"
 				onClick={() => {
 					onQuickWriteoffStandardKit();
@@ -68,13 +76,15 @@ export const InventoryOperationsQuickGroup: React.FC<InventoryOperationsQuickGro
 				role="menuitem"
 				title="Быстрое списание базового набора приёма (перчатки, маска, слюноотсос, нагрудник, валики)"
 			>
-				<PackageCheck size={15} className="text-[var(--ink-muted)] shrink-0" />
-				<span>Списать базовый набор</span>
-			</button>
+				Списать базовый набор
+			</DenteButton>
 
-			<button
-				type="button"
-				className="flex items-center gap-2 px-3 py-2 rounded-lg text-left w-full hover:bg-[var(--paper-soft)] text-xs font-medium text-[var(--ink)] cursor-pointer transition-colors"
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				fullWidth
+				leftIcon={<PackageCheck strokeWidth={1.75} />}
+				className="justify-start font-medium text-[var(--ink)]"
 				data-testid="nurse-menu-quick-sterilization-kit-btn"
 				onClick={() => {
 					onQuickWriteoffSterilizationKit();
@@ -83,9 +93,8 @@ export const InventoryOperationsQuickGroup: React.FC<InventoryOperationsQuickGro
 				role="menuitem"
 				title="Быстрое списание набора стерилизации: 1 лоток в крафт-пакете + перчатки"
 			>
-				<PackageCheck size={15} className="text-[var(--ink-muted)] shrink-0" />
-				<span>Набор стерилизации (1 лоток + перчатки)</span>
-			</button>
+				Набор стерилизации (1 лоток + перчатки)
+			</DenteButton>
 
 			<InventoryOperationsBundleGroup
 				onClose={onClose}

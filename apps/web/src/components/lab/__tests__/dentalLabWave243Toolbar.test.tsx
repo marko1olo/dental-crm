@@ -19,7 +19,7 @@ describe("Wave 243 — Hub Toolbar Segmented Filters (SSOT)", () => {
 		);
 
 		assert.equal(html.includes('data-testid="lab-status-filter-all"'), true);
-		assert.equal(html.includes('data-active="true" class="dente-segmented-item active" data-testid="lab-status-filter-all"'), true);
+		assert.match(html, /class="[^"]*dente-segmented-item active[^"]*"[^>]*data-active="true"[^>]*data-testid="lab-status-filter-all"/);
 		assert.equal(html.includes("Все заказы"), true);
 		assert.equal(html.includes("В работе"), true);
 		assert.equal(html.includes("Примерка"), true);
@@ -32,8 +32,8 @@ describe("Wave 243 — Hub Toolbar Segmented Filters (SSOT)", () => {
 		assert.equal(html.includes('data-testid="lab-orders-view-table-btn"'), true);
 		assert.equal(html.includes('data-testid="lab-orders-view-cards-btn"'), true);
 		assert.equal(html.includes('data-testid="lab-orders-view-kanban-btn"'), true);
-		assert.equal(html.includes('data-active="true" class="dente-segmented-item active" data-testid="lab-orders-view-table-btn"'), true);
-		assert.equal(html.includes('data-active="false" class="dente-segmented-item " data-testid="lab-orders-view-kanban-btn"'), true);
+		assert.match(html, /class="[^"]*dente-segmented-item active[^"]*"[^>]*data-active="true"[^>]*data-testid="lab-orders-view-table-btn"/);
+		assert.match(html, /class="[^"]*dente-segmented-item[^"]*"[^>]*data-active="false"[^>]*data-testid="lab-orders-view-kanban-btn"/);
 
 		const kanbanFittingHtml = renderToStaticMarkup(
 			<LabOrdersSegmentedNav
@@ -45,8 +45,8 @@ describe("Wave 243 — Hub Toolbar Segmented Filters (SSOT)", () => {
 				onViewModeChange={() => {}}
 			/>,
 		);
-		assert.equal(kanbanFittingHtml.includes('data-active="true" class="dente-segmented-item active" data-testid="lab-status-filter-fitting"'), true);
-		assert.equal(kanbanFittingHtml.includes('data-active="true" class="dente-segmented-item active" data-testid="lab-orders-view-kanban-btn"'), true);
-		assert.equal(kanbanFittingHtml.includes('data-active="false" class="dente-segmented-item " data-testid="lab-orders-view-table-btn"'), true);
+		assert.match(kanbanFittingHtml, /class="[^"]*dente-segmented-item active[^"]*"[^>]*data-active="true"[^>]*data-testid="lab-status-filter-fitting"/);
+		assert.match(kanbanFittingHtml, /class="[^"]*dente-segmented-item active[^"]*"[^>]*data-active="true"[^>]*data-testid="lab-orders-view-kanban-btn"/);
+		assert.match(kanbanFittingHtml, /class="[^"]*dente-segmented-item[^"]*"[^>]*data-active="false"[^>]*data-testid="lab-orders-view-table-btn"/);
 	});
 });

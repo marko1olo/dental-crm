@@ -34,7 +34,7 @@ export function LabTrackingRestorationSummary({
 					<span className="text-xs font-semibold text-[var(--muted)]">
 						Параметры реставрации
 					</span>
-					<span className="text-xs px-2.5 py-1 rounded-lg bg-[var(--teal-surface)] text-[var(--teal)] border border-[var(--teal-soft)] font-bold">
+					<span className="text-xs px-2.5 py-1 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/25 font-bold">
 						{formatLabOrderTeethOrJaw(order)}
 					</span>
 				</div>
@@ -53,7 +53,7 @@ export function LabTrackingRestorationSummary({
 					</div>
 					<div>
 						<span className="text-[var(--muted)] block">Стоимость ЗТЛ:</span>
-						<strong className="text-sm font-bold text-[var(--teal)] font-mono">{formatKopecksToRub(financialSplit.totalKopecks)}</strong>
+						<strong className="text-sm font-bold text-[var(--primary)] font-mono">{formatKopecksToRub(financialSplit.totalKopecks)}</strong>
 					</div>
 				</div>
 			</div>
@@ -83,8 +83,8 @@ export function LabTrackingRestorationSummary({
 							{formatKopecksToRub(financialSplit.totalKopecks)}
 						</span>
 					</div>
-					<div className="p-3 bg-[var(--teal-surface)] rounded-xl border border-[var(--teal-soft)]">
-						<span className="text-[11px] text-[var(--teal)] block">Клиника ({order.clinicSharePct ?? 50}%):</span>
+					<div className="p-3 bg-[var(--primary-soft)] rounded-xl border border-[var(--primary)]/25">
+						<span className="text-[11px] text-[var(--primary)] block">Клиника ({order.clinicSharePct ?? 50}%):</span>
 						<span className="text-base font-extrabold text-[var(--ink)] font-mono">
 							{money(financialSplit.clinicAmountRub)}
 						</span>

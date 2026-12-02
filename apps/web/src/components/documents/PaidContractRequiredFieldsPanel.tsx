@@ -1,5 +1,6 @@
 import React from "react";
 import { Printer } from "lucide-react";
+import { DenteButton } from "../ui/index.js";
 import type { PaidContractRequiredFieldsReview } from "./paidContractRequiredFields";
 import { printBlankMedicalContract, type BlankContractPatientInfo } from "../patients/blankContractPrint";
 
@@ -51,20 +52,22 @@ export function PaidContractRequiredFieldsPanel({
 				)}
 			</ul>
 			<div className="mt-2.5 flex items-center gap-2 flex-wrap">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					data-testid="btn-missing-fields-print-blank-contract"
-					className="btn-missing-fields-print-blank-contract secondary-button inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 rounded-xl border border-[var(--line,#cbd5e1)] bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] font-medium text-xs cursor-pointer hover:border-[var(--teal,#0d9488)] transition-colors"
+					className="btn-missing-fields-print-blank-contract"
 					onClick={() => {
 						if (onPrintBlankContract) onPrintBlankContract();
 						else void printBlankMedicalContract(patient, { doctorName: doctorName ?? undefined });
 					}}
 					title="Распечатать пустой бланк договора со строками _______ для ручного заполнения"
+					leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--ink-muted)]" aria-hidden="true" />}
 				>
-					<Printer size={14} aria-hidden="true" className="text-[var(--muted,#64748b)]" />
-					<span>Бланк со строками _______</span>
-				</button>
-				<span className="text-[11px] text-[var(--muted,#64748b)]">Ручная подпись на бумаге до приёма</span>
+					Бланк со строками _______
+				</DenteButton>
+				<span className="text-[11px] text-[var(--ink-muted)]">Ручная подпись на бумаге до приёма</span>
 			</div>
 		</div>
 	);

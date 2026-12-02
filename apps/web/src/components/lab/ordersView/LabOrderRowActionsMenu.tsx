@@ -3,6 +3,7 @@ import {
 	AlertOctagon, Box, Camera, CheckCircle2, DollarSign,
 	ExternalLink, Link, MessageSquare, MoreVertical, Printer, RotateCcw,
 } from "lucide-react";
+import { DenteButton, DentePopover } from "../../ui/index.js";
 import type { DentalLabOrderData } from "../labMath";
 import { is3DScanUrl } from "../LabAttachScanModal";
 
@@ -35,87 +36,168 @@ export function LabOrderRowActionsMenu(props: LabOrderRowActionsMenuProps): Reac
 	const canInstall = order.status !== "installed" && order.status !== "completed";
 
 	return (
-		<div className="relative">
-			<button
-				type="button"
-				onClick={onToggle}
-				className="icon-button h-7 min-h-[28px] w-7 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] flex items-center justify-center transition-colors cursor-pointer"
-				aria-label="Вторичные действия"
-				data-testid={`lab-order-table-menu-btn-${order.id}`}
-			>
-				<MoreVertical className="w-3.5 h-3.5" />
-			</button>
-
-			{isOpen && (
+		<DentePopover
+			open={isOpen}
+			onOpenChange={(next) => {
+				if (next && !isOpen) onToggle();
+				else if (!next && isOpen) onClose();
+			}}
+			side="bottom"
+			align="end"
+			widthPx={224}
+			ariaLabel="Вторичные действия с нарядом"
+			trigger={
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="sm"
+					className="icon-button h-7 min-h-[28px] w-7 px-0 bg-[var(--paper-soft)]"
+					aria-label="Вторичные действия"
+					data-testid={`lab-order-table-menu-btn-${order.id}`}
+					leftIcon={<MoreVertical className="w-3.5 h-3.5" />}
+				/>
+			}
+		>
+			{(close) => (
 				<div
-					className="absolute right-0 top-full mt-1 w-52 bg-[var(--paper)] border border-[var(--line)] rounded-xl shadow-xl z-30 py-1 text-xs text-[var(--ink)] animate-in fade-in-50 duration-100 text-left"
+					className="flex flex-col gap-0.5 text-xs text-[var(--ink)] text-left"
 					onClick={(e) => e.stopPropagation()}
 				>
 					{isScan && (
-						<button
+						<DenteButton
 							type="button"
-							onClick={() => { onClose(); onView3DScan(order); }}
-							className="w-full px-3 py-1.5 hover:bg-teal-500/10 flex items-center gap-2 cursor-pointer text-[11px] text-teal-700 dark:text-teal-300 font-bold"
+							variant="ghost"
+							size="sm"
+							fullWidth
+							onClick={() => { close(); onClose(); onView3DScan(order); }}
+							className="justify-start px-2.5 h-8 text-[11px] text-[var(--primary)] font-bold"
 							data-testid={`lab-order-table-menu-view-scan-btn-${order.id}`}
+							leftIcon={<Box className="w-3.5 h-3.5 text-[var(--primary)]" />}
 						>
-							<Box className="w-3.5 h-3.5 text-teal-500" />
-							<span>Открыть 3D-скан</span>
-						</button>
+							Открыть 3D-скан
+						</DenteButton>
 					)}
 					{!isPaid && (
-						<button type="button" onClick={() => onPayFromCashbox(order)} className="w-full px-3 py-1.5 hover:bg-[var(--paper-soft)] flex items-center gap-2 cursor-pointer text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
-							<DollarSign className="w-3.5 h-3.5" />
-							<span>Оплатить из кассы</span>
-						</button>
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							fullWidth
+							onClick={() => { close(); onClose(); onPayFromCashbox(order); }}
+							className="justify-start px-2.5 h-8 text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold"
+							leftIcon={<DollarSign className="w-3.5 h-3.5" />}
+						>
+							Оплатить из кассы
+						</DenteButton>
 					)}
 					{canInstall && (
-						<button type="button" onClick={() => onMarkInstalled(order)} className="w-full px-3 py-1.5 hover:bg-[var(--paper-soft)] flex items-center gap-2 cursor-pointer text-[11px] text-teal-700 dark:text-teal-400 font-semibold">
-							<CheckCircle2 className="w-3.5 h-3.5" />
-							<span>Сдать работу пациенту</span>
-						</button>
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							fullWidth
+							onClick={() => { close(); onClose(); onMarkInstalled(order); }}
+							className="justify-start px-2.5 h-8 text-[11px] text-[var(--primary)] font-semibold"
+							leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
+						>
+							Сдать работу пациенту
+						</DenteButton>
 					)}
-					<button type="button" onClick={() => onAttach3DScan(order)} className="w-full px-3 py-1.5 hover:bg-[var(--paper-soft)] flex items-center gap-2 cursor-pointer text-[11px]">
-						<Box className="w-3.5 h-3.5 text-teal-500" />
-						<span>Прикрепить 3D-скан (STL/PLY)</span>
-					</button>
-					<button type="button" onClick={() => onAttachBitePhoto(order)} className="w-full px-3 py-1.5 hover:bg-[var(--paper-soft)] flex items-center gap-2 cursor-pointer text-[11px]">
-						<Camera className="w-3.5 h-3.5 text-sky-500" />
-						<span>Прикрепить фото прикуса</span>
-					</button>
-					<button type="button" onClick={() => onTechnicianComment(order)} className="w-full px-3 py-1.5 hover:bg-[var(--paper-soft)] flex items-center gap-2 cursor-pointer text-[11px]">
-						<MessageSquare className="w-3.5 h-3.5 text-amber-500" />
-						<span>Комментарий технику</span>
-					</button>
-					<button type="button" onClick={() => onOpenPrintOrder(order)} className="w-full px-3 py-1.5 hover:bg-[var(--paper-soft)] flex items-center gap-2 cursor-pointer text-[11px]">
-						<Printer className="w-3.5 h-3.5 text-teal-600" />
-						<span>Печать наряда в ЗТЛ</span>
-					</button>
-					<button type="button" onClick={() => onRepeatFitting(order)} className="w-full px-3 py-1.5 hover:bg-[var(--paper-soft)] flex items-center gap-2 cursor-pointer text-[11px] text-purple-600 dark:text-purple-400">
-						<RotateCcw className="w-3.5 h-3.5" />
-						<span>Повторная примерка</span>
-					</button>
-					<button type="button" onClick={() => onReclamation(order)} className="w-full px-3 py-1.5 hover:bg-[var(--paper-soft)] flex items-center gap-2 cursor-pointer text-[11px] text-rose-600 dark:text-rose-400">
-						<AlertOctagon className="w-3.5 h-3.5" />
-						<span>Отправить на переделку (0 ₽)</span>
-					</button>
-					<button type="button" onClick={() => onOpenEditOrder(order)} className="w-full px-3 py-1.5 hover:bg-[var(--paper-soft)] flex items-center gap-2 cursor-pointer text-[11px]">
-						<ExternalLink className="w-3.5 h-3.5" />
-						<span>Редактировать параметры</span>
-					</button>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
+						fullWidth
+						onClick={() => { close(); onClose(); onAttach3DScan(order); }}
+						className="justify-start px-2.5 h-8 text-[11px] font-normal"
+						leftIcon={<Box className="w-3.5 h-3.5 text-[var(--primary)]" />}
+					>
+						Прикрепить 3D-скан
+					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						fullWidth
+						onClick={() => { close(); onClose(); onAttachBitePhoto(order); }}
+						className="justify-start px-2.5 h-8 text-[11px] font-normal"
+						leftIcon={<Camera className="w-3.5 h-3.5 text-sky-500" />}
+					>
+						Прикрепить фото прикуса
+					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						fullWidth
+						onClick={() => { close(); onClose(); onTechnicianComment(order); }}
+						className="justify-start px-2.5 h-8 text-[11px] font-normal"
+						leftIcon={<MessageSquare className="w-3.5 h-3.5 text-amber-500" />}
+					>
+						Комментарий технику
+					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						fullWidth
+						onClick={() => { close(); onClose(); onOpenPrintOrder(order); }}
+						className="justify-start px-2.5 h-8 text-[11px] font-normal"
+						leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--primary)]" />}
+					>
+						Печать наряда в ЗТЛ
+					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						fullWidth
+						onClick={() => { close(); onClose(); onRepeatFitting(order); }}
+						className="justify-start px-2.5 h-8 text-[11px] font-normal"
+						leftIcon={<RotateCcw className="w-3.5 h-3.5" />}
+					>
+						Повторная примерка
+					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="destructive-ghost"
+						size="sm"
+						fullWidth
+						onClick={() => { close(); onClose(); onReclamation(order); }}
+						className="justify-start px-2.5 h-8 text-[11px]"
+						leftIcon={<AlertOctagon className="w-3.5 h-3.5" />}
+					>
+						Отправить на переделку (0 ₽)
+					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						fullWidth
+						onClick={() => { close(); onClose(); onOpenEditOrder(order); }}
+						className="justify-start px-2.5 h-8 text-[11px] font-normal"
+						leftIcon={<ExternalLink className="w-3.5 h-3.5" />}
+					>
+						Редактировать параметры
+					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						fullWidth
 						onClick={() => {
+							close();
 							onClose();
 							const token = order.secureToken || order.portalToken || undefined;
 							copyPortalLink(token);
 						}}
-						className="w-full px-3 py-1.5 hover:bg-[var(--paper-soft)] flex items-center gap-2 cursor-pointer text-[11px]"
+						className="justify-start px-2.5 h-8 text-[11px] font-normal"
+						leftIcon={<Link className="w-3.5 h-3.5" />}
 					>
-						<Link className="w-3.5 h-3.5" />
-						<span>Ссылка для техника</span>
-					</button>
+						Ссылка для техника
+					</DenteButton>
 				</div>
 			)}
-		</div>
+		</DentePopover>
 	);
 }

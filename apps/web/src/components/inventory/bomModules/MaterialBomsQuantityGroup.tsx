@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton, DenteInput } from "../../ui/index.js";
 import type { ProcedureRuleModalState } from "../MaterialBomsRuleModal.js";
 
 const QUICK_CHIPS: readonly { readonly label: string; readonly val: string }[] = [
@@ -21,15 +22,18 @@ export const MaterialBomsQuantityGroup: React.FC<MaterialBomsQuantityGroupProps>
 	onChangeModalState,
 }) => {
 	return (
-		<div className="material-boms-form-group">
-			<label className="material-boms-form-label">
+		<div className="material-boms-form-group space-y-2">
+			<label
+				htmlFor="material-bom-quantity-input"
+				className="material-boms-form-label"
+			>
 				Норма расхода на 1 услугу (в граммах, мл или штуках) *
 			</label>
-			<input
+			<DenteInput
+				id="material-bom-quantity-input"
 				type="number"
 				step="0.0001"
 				min="0.0001"
-				className="material-boms-form-input"
 				value={modalState.quantityToDeduct}
 				onChange={(e) =>
 					onChangeModalState({
@@ -38,15 +42,17 @@ export const MaterialBomsQuantityGroup: React.FC<MaterialBomsQuantityGroupProps>
 					})
 				}
 				placeholder="например: 0.35"
+				className="font-mono"
 				required
 			/>
 
-			<div className="material-boms-chips-row">
+			<div className="material-boms-chips-row flex flex-wrap gap-1.5">
 				{QUICK_CHIPS.map((chip) => (
-					<button
+					<DenteButton
 						key={chip.label}
 						type="button"
-						className="material-boms-chip"
+						variant="secondary"
+						size="sm"
 						onClick={() =>
 							onChangeModalState({
 								...modalState,
@@ -55,7 +61,7 @@ export const MaterialBomsQuantityGroup: React.FC<MaterialBomsQuantityGroupProps>
 						}
 					>
 						+{chip.label}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 		</div>

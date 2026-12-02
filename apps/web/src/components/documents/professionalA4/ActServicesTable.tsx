@@ -8,6 +8,7 @@ export function ActServicesTable({
 	actData: A4DocumentActData;
 }): React.JSX.Element {
 	return (
+		<div className="print-paper-sheet" style={{ boxShadow: "none", margin: 0, padding: 0 }}>
 		<table className="a4-table">
 			<thead>
 				<tr>
@@ -63,5 +64,6 @@ export function ActServicesTable({
 				</tr>
 			</tfoot>
 		</table>
+		</div>
 	);
 }

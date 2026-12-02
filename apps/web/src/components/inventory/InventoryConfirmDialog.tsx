@@ -1,28 +1,17 @@
 /**
  * Окно подтверждения удаления на складе.
- *
- * Обработчики handleDeleteItem и handleDeleteRule давно складывали в состояние
- * `confirmDialog` заголовок, текст и действие — а рисовать это состояние было
- * нечем: в разметке экрана оно только доставалось из хука и нигде не
- * использовалось, компонента подтверждения в проекте не существовало вовсе.
- *
- * Наружу это выглядело так: кладовщик жмёт корзину у материала или у правила
- * списания — и не происходит ничего. Ни окна, ни удаления, ни ошибки, ни даже
- * подсветки. Самый неприятный вид поломки: человек нажимает второй раз,
- * третий, потом решает, что программа зависла.
- *
- * Спрашивать здесь обязательно. Материал со склада и правило списания удаляются
- * насовсем, а правило ещё и молча перестаёт списывать расходники с приёмов.
+ * Построено на едином ResponsiveModalSurface (Depth=1, Escape, Focus-Trap,
+ * Mobile BottomSheet) без вложенных <button> внутри <button>.
  */
 import React from "react";
-import { createPortal } from "react-dom";
+import { DenteButton, ResponsiveModalSurface } from "../ui/index.js";
 
 type InventoryConfirmDialogProps = {
-	title: string;
-	message: string;
-	confirmLabel?: string;
-	onConfirm: () => void;
-	onCancel: () => void;
+	readonly title: string;
+	readonly message: string;
+	readonly confirmLabel?: string | undefined;
+	readonly onConfirm: () => void;
+	readonly onCancel: () => void;
 };
 
 export function InventoryConfirmDialog({
@@ -32,53 +21,39 @@ export function InventoryConfirmDialog({
 	onConfirm,
 	onCancel,
 }: InventoryConfirmDialogProps) {
-	const dialogContent = (
-		<button
-			type="button"
-			className="inventory-confirm-backdrop"
-			onClick={(event) => event.target === event.currentTarget && onCancel()}
-			onKeyDown={(event) => {
-				if (
-					event.target === event.currentTarget &&
-					(event.key === "Enter" || event.key === " ")
-				) {
-					onCancel();
-				}
-			}}
-		>
-			<div
-				className="inventory-confirm-window"
-				role="alertdialog"
-				aria-modal="true"
-				aria-label={title}
-			>
-				<h3>{title}</h3>
-				<p>{message}</p>
-				<div className="inventory-confirm-actions">
+	return (
+		<ResponsiveModalSurface
+			open={true}
+			onClose={onCancel}
+			title={title}
+			size="sm"
+			testId="inventory-confirm-dialog"
+			footer={
+				<div className="flex items-center justify-end gap-2 w-full">
 					{/*
-					  Отмена стоит первой и получает автофокус: случайный Enter или
+					  Отмена стоит первой и получает фокус: случайный Enter или
 					  пробел сразу после нажатия на корзину не должен удалять материал.
 					*/}
-					<button
-						type="button"
-						className="inventory-confirm-cancel"
+					<DenteButton
+						variant="secondary"
+						size="md"
 						onClick={onCancel}
+						data-testid="inventory-confirm-cancel"
 					>
 						Отмена
-					</button>
-					<button
-						type="button"
-						className="inventory-confirm-danger"
+					</DenteButton>
+					<DenteButton
+						variant="destructive"
+						size="md"
 						onClick={onConfirm}
+						data-testid="inventory-confirm-danger"
 					>
 						{confirmLabel}
-					</button>
+					</DenteButton>
 				</div>
-			</div>
-		</button>
+			}
+		>
+			<p className="m-0 text-sm leading-relaxed text-[var(--ink-2)]">{message}</p>
+		</ResponsiveModalSurface>
 	);
-
-	return typeof document !== "undefined"
-		? createPortal(dialogContent, document.body)
-		: dialogContent;
 }

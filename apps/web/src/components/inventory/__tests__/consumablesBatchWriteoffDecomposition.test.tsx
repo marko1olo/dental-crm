@@ -83,10 +83,10 @@ describe("Consumables Batch Writeoff Decomposed Modules Suite (Mandates 8e, 8n, 
 		);
 
 		assert.ok(html.includes("btn-confirm-shift-batch-deduction"), "Primary CTA кнопка наличествует");
-		assert.ok(html.includes("✓ Списать расходники смены"), "Текст кнопки списания");
-		assert.ok(!html.includes("disabled"), "Кнопка НЕ заблокирована (Мандат 8e)");
-		assert.ok(html.includes("var(--teal, #0d9488)"), "Цвет кнопки var(--teal)");
-		assert.ok(html.includes("Печать акта"), "Кнопка печати акта наличествует");
+		assert.ok(html.includes("Списать расходники смены"), "Текст кнопки списания");
+		assert.ok(!/\sdisabled(?:=""|\s|>)/.test(html), "Кнопка НЕ заблокирована (Мандат 8e)");
+		assert.ok(html.includes("bg-[var(--primary)]"), "Цвет кнопки var(--primary)");
+		assert.ok(html.includes("Печать: Акт списания материалов"), "Кнопка печати акта наличествует");
 		assert.ok(html.includes("Отмена"), "Кнопка отмены наличествует");
 	});
 
@@ -100,7 +100,7 @@ describe("Consumables Batch Writeoff Decomposed Modules Suite (Mandates 8e, 8n, 
 			/>,
 		);
 
-		assert.ok(!html.includes("disabled"), "Кнопка НЕ должна иметь атрибут disabled даже при отправке (Мандат 8e)");
+		assert.ok(!/\sdisabled(?:=""|\s|>)/.test(html), "Кнопка НЕ должна иметь атрибут disabled даже при отправке (Мандат 8e)");
 		assert.ok(html.includes("aria-busy=\"true\""), "При отправке кнопка имеет статус aria-busy");
 		assert.ok(html.includes("Списание расходников..."), "Текст состояния отправки");
 	});

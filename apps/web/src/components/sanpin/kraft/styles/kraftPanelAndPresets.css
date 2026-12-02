@@ -74,7 +74,7 @@
 [data-theme="dark"] .kraft-preset-item.selected,
 .dark .kraft-preset-item.selected {
 	background: rgba(13, 148, 136, 0.2);
-	border-color: #2dd4bf;
+	border-color: var(--primary, #0d9488);
 }
 
 .kraft-preset-title {
@@ -111,6 +111,6 @@
 
 [data-theme="dark"] .kraft-preset-badge,
 .dark .kraft-preset-badge {
-	background: rgba(45, 212, 191, 0.2);
-	color: #2dd4bf;
+	background: rgba(13, 148, 136, 0.2);
+	color: var(--primary, #0d9488);
 }

@@ -261,6 +261,6 @@ describe("Wave 65 (Feature 254): Blank Contract 1-Click Print & Non-blocking Pat
 		);
 		assert.ok(html.includes('data-testid="btn-missing-fields-print-blank-contract"'));
 		assert.ok(html.includes("min-h-[44px]"));
-		assert.ok(!html.includes("disabled"));
+		assert.equal(/<button\b[^>]*\sdisabled(?:\s*=|\s|>)/i.test(html), false);
 	});
 });

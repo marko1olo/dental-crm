@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui/index.js";
 import { SHADE_SWATCH_MAP, CHROMASCOP_GROUPS } from "../labShadesData";
 
 export interface DentalLabChromascopGridProps {
@@ -19,7 +20,7 @@ export function DentalLabChromascopGrid({
 					data-testid={`chromascop-group-${grp.id}`}
 				>
 					<span
-						className="text-[11px] font-semibold text-[var(--muted,#64748b)] w-20 shrink-0"
+						className="text-[11px] font-semibold text-[var(--ink-muted)] w-20 shrink-0"
 						title={`${grp.toneRu}: ${grp.descRu}`}
 					>
 						Гр. {grp.id}:
@@ -30,9 +31,11 @@ export function DentalLabChromascopGrid({
 							const swatch = SHADE_SWATCH_MAP[shade];
 
 							return (
-								<button
+								<DenteButton
 									key={shade}
 									type="button"
+									variant="secondary"
+									size="lg"
 									onClick={() => onSelectShade(shade)}
 									aria-label={`Оттенок Chromascop ${shade}`}
 									title={
@@ -40,10 +43,10 @@ export function DentalLabChromascopGrid({
 											? `${shade}: ${swatch.desc}`
 											: `Выбрать оттенок ${shade}`
 									}
-									className={`min-h-[48px] min-w-[56px] px-2.5 rounded-lg text-xs font-bold font-mono transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-[0.98] ${
+									className={`min-h-[44px] min-w-[56px] px-2.5 text-xs font-bold font-mono ${
 										isSelected
-											? "bg-[var(--primary)] text-white ring-2 ring-[var(--primary)] ring-offset-1 shadow-2xs font-extrabold"
-											: "bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] border border-[var(--line,#cbd5e1)] hover:border-[var(--line-strong)] hover:bg-[var(--paper-soft,#f8fafc)] shadow-2xs"
+											? "bg-[var(--primary)] text-white border-[var(--primary)] ring-2 ring-[var(--primary)] ring-offset-1 font-extrabold"
+											: ""
 									}`}
 									data-testid={`chromascop-shade-${shade}`}
 								>
@@ -56,7 +59,7 @@ export function DentalLabChromascopGrid({
 										aria-hidden="true"
 									/>
 									<span>{shade}</span>
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>

@@ -1,5 +1,6 @@
 import React from "react";
 import { Check } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 import { STATUTORY_CLINIC_CABINETS } from "../retroactiveSanpinEngine";
 
 export interface RetroactiveCabinetsSelectorProps {
@@ -15,52 +16,39 @@ export function RetroactiveCabinetsSelector({
 }: RetroactiveCabinetsSelectorProps) {
 	return (
 		<div className="sanpin-form-group">
-			<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-				<label className="sanpin-form-label" style={{ fontWeight: 700 }}>
+			<div className="flex justify-between items-center">
+				<label className="sanpin-form-label font-semibold">
 					Кабинеты клиники ({selectedCabinetIds.length}/{STATUTORY_CLINIC_CABINETS.length}):
 				</label>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={selectAllCabinets}
-					style={{
-						background: "none",
-						border: "none",
-						color: "var(--brand-primary, #2563eb)",
-						fontSize: "0.75rem",
-						cursor: "pointer",
-						padding: 0,
-						textDecoration: "underline",
-					}}
+					className="text-[var(--primary)]"
 				>
 					Выбрать все
-				</button>
+				</DenteButton>
 			</div>
-			<div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem" }}>
+			<div className="flex flex-wrap gap-1.5">
 				{STATUTORY_CLINIC_CABINETS.map((cab) => {
 					const isSelected = selectedCabinetIds.includes(cab.id);
 					return (
-						<button
+						<DenteButton
 							key={cab.id}
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => toggleCabinet(cab.id)}
-							style={{
-								padding: "0.4rem 0.7rem",
-								borderRadius: "0.375rem",
-								fontSize: "0.82rem",
-								fontWeight: isSelected ? 700 : 500,
-								border: isSelected ? "1px solid var(--teal)" : "1px solid var(--line, #cbd5e1)",
-								background: isSelected ? "var(--teal-surface, rgba(13, 148, 136, 0.12))" : "var(--paper, #ffffff)",
-								color: isSelected ? "var(--teal)" : "var(--ink, #334155)",
-								cursor: "pointer",
-								display: "flex",
-								alignItems: "center",
-								gap: "0.35rem",
-								transition: "all 0.15s ease",
-							}}
+							leftIcon={isSelected ? <Check className="w-3.5 h-3.5 text-[var(--primary)]" /> : undefined}
+							className={
+								isSelected
+									? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-semibold"
+									: ""
+							}
 						>
-							{isSelected && <Check size={14} color="var(--teal)" />}
 							{cab.shortName}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

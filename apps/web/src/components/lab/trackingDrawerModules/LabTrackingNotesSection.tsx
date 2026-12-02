@@ -1,5 +1,6 @@
 import React from "react";
 import { ExternalLink, Loader2, Send } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 
 export interface LabTrackingNotesSectionProps {
 	readonly stageNote: string;
@@ -37,17 +38,18 @@ export function LabTrackingNotesSection({
 						onChange={(e) => setStageNote(e.target.value)}
 						className="flex-1 h-10 px-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)] focus:ring-2 focus:ring-[var(--primary)] outline-none"
 					/>
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="md"
 						onClick={() => {
 							if (!isUpdating) void handleAdvanceStage();
 						}}
 						aria-busy={isUpdating}
-						className="min-h-[44px] sm:min-h-[36px] h-10 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-strong)] text-white font-bold text-xs inline-flex items-center gap-2 shadow-xs transition-all cursor-pointer"
+						leftIcon={isUpdating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
 					>
-						{isUpdating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-						<span>Следующий этап</span>
-					</button>
+						Следующий этап
+					</DenteButton>
 				</div>
 			</div>
 

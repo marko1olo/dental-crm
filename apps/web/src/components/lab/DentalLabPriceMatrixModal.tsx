@@ -1,6 +1,7 @@
 import { Check, Clock } from "lucide-react";
 import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
+import { DenteButton } from "../ui/index.js";
 import { DentalLabPriceMatrixHeader } from "./priceMatrixModules/DentalLabPriceMatrixHeader";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
@@ -94,14 +95,17 @@ export function DentalLabPriceMatrixModal({
 				/>
 				<div className="flex-1 overflow-y-auto py-2 space-y-2">
 					{filteredItems.map((item) => (
-						<button
+						<DenteButton
 							key={item.id}
 							type="button"
+							variant="secondary"
+							size="lg"
+							fullWidth
 							onClick={() => {
 								onSelectWorkType?.(item);
 								onClose();
 							}}
-							className="w-full text-left p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] transition cursor-pointer flex items-center justify-between gap-3"
+							className="h-auto p-3 text-left bg-[var(--paper-soft)] hover:bg-[var(--paper)] justify-between gap-3"
 						>
 							<div className="min-w-0">
 								<div className="font-semibold text-xs text-[var(--ink)] truncate">
@@ -127,7 +131,7 @@ export function DentalLabPriceMatrixModal({
 									<span>Выбрать</span>
 								</span>
 							</div>
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			</div>

@@ -81,8 +81,8 @@ describe("DocumentAuditFactsModal Mount and Render Compliance", () => {
 		const modalDialog = findNodeByTestId(dom.body, "modal-document-audit-facts");
 		assert.ok(modalDialog, "Must mount into document.body via createPortal");
 		const allText = collectAllText(modalDialog);
-		assert.ok(allText.includes("Аудит юридической чистоты"));
-		assert.ok(allText.includes("63-ФЗ"));
+		assert.ok(allText.includes("Журнал электронной подписи и проверки"));
+		assert.ok(allText.includes("Простая ЭЦП (СМС код)"));
 		assert.ok(allText.includes("Смирнова Екатерина Павловна"));
 		assert.ok(allText.includes("visit-uu"));
 		assert.ok(allText.includes("plan-uui"));

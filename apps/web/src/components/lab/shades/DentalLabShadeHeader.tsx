@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui/index.js";
 import { ToothShadeGuide } from "../../icons/DentalIcons";
 import { SHADE_SWATCH_MAP } from "../labShadesData";
 import type { ShadeSystemKey } from "./dentalLabShadePickerTypes";
@@ -29,57 +30,67 @@ export function DentalLabShadeHeader({
 					size={16}
 					className="text-[var(--primary)] shrink-0"
 				/>
-				<span className="text-xs font-bold text-[var(--ink,#0f172a)] shrink-0">
+				<span className="text-xs font-bold text-[var(--ink)] shrink-0">
 					Шкала VITA:
 				</span>
 				<div className="dente-segmented-bar inline-flex items-center shrink-0 overflow-x-auto max-w-full scrollbar-none">
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => onSystemChange("classical")}
 						data-active={currentSystem === "classical" ? "true" : "false"}
 						className={`dente-segmented-item min-h-[44px] sm:min-h-[36px] ${currentSystem === "classical" ? "active" : ""}`}
 						data-testid="shade-system-classical-btn"
 					>
 						<span data-testid="vita-classical-tab">VITA Classical</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => onSystemChange("3d_master")}
 						data-active={currentSystem === "3d_master" ? "true" : "false"}
 						className={`dente-segmented-item min-h-[44px] sm:min-h-[36px] ${currentSystem === "3d_master" ? "active" : ""}`}
 						data-testid="shade-system-3dmaster-btn"
 					>
 						<span data-testid="vita-3d-master-tab">VITA 3D-Master</span>
-					</button>
+					</DenteButton>
 					{showBleachTab && (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => onSystemChange("bleach")}
 							data-active={currentSystem === "bleach" ? "true" : "false"}
 							className={`dente-segmented-item min-h-[44px] sm:min-h-[36px] ${currentSystem === "bleach" ? "active" : ""}`}
 							data-testid="shade-system-bleach-btn"
 						>
 							<span data-testid="vita-bleach-tab">Bleach</span>
-						</button>
+						</DenteButton>
 					)}
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => onSystemChange("stump")}
 						data-active={currentSystem === "stump" ? "true" : "false"}
 						className={`dente-segmented-item min-h-[44px] sm:min-h-[36px] ${currentSystem === "stump" ? "active" : ""}`}
 						data-testid="vita-stump-tab"
 					>
 						Культя (ND)
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => onSystemChange("chromascop")}
 						data-active={currentSystem === "chromascop" ? "true" : "false"}
 						className={`dente-segmented-item min-h-[44px] sm:min-h-[36px] ${currentSystem === "chromascop" ? "active" : ""}`}
 						data-testid="shade-system-chromascop-btn"
 					>
 						<span data-testid="chromascop-tab">Chromascop</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 

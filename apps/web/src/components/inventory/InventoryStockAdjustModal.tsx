@@ -1,5 +1,5 @@
-import { X } from "lucide-react";
 import React, { useMemo } from "react";
+import { ResponsiveModalSurface } from "../ui/index.js";
 import type { InventoryItem } from "./useInventoryLogic.js";
 import { InventoryStockAdjustForm } from "./InventoryStockAdjustForm.js";
 import { InventoryStockAdjustTypeToggle } from "./InventoryStockAdjustTypeToggle.js";
@@ -51,37 +51,18 @@ export const InventoryStockAdjustModal: React.FC<InventoryStockAdjustModalProps>
 	if (!adjustingItem) return null;
 
 	return (
-		<div
-			className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
-			role="dialog"
-			aria-modal="true"
-			onClick={(e) => e.target === e.currentTarget && onClose()}
+		<ResponsiveModalSurface
+			open={Boolean(adjustingItem)}
+			onClose={onClose}
+			title={adjustType === "in" ? "Приход на склад" : "Списание со склада"}
+			subtitle={adjustingItem.name}
+			size="sm"
+			testId="inventory-stock-adjust-modal"
 		>
-			<div
-				className="bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] rounded-2xl w-full max-w-sm p-6 shadow-2xl"
-				onClick={(e) => e.stopPropagation()}
-			>
-				<div className="flex justify-between items-center mb-3">
-					<h2 className="text-base font-bold text-[var(--ink)]">
-						{adjustType === "in" ? "Приход на склад" : "Списание со склада"}
-					</h2>
-					<button
-						type="button"
-						onClick={onClose}
-						className="text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
-						aria-label="Закрыть"
-					>
-						<X size={18} />
-					</button>
-				</div>
-
-				<p className="text-xs text-[var(--muted)] mb-0.5">Материал</p>
-				<p className="text-sm font-bold text-teal-600 dark:text-teal-400 mb-3">
-					{adjustingItem.name}
-				</p>
-				<p className="text-xs text-[var(--muted)] mb-3">
+			<div className="space-y-4">
+				<p className="text-xs text-[var(--ink-muted)]">
 					Текущий остаток:{" "}
-					<strong className="text-[var(--ink)] font-mono">
+					<strong className="text-[var(--ink)] font-mono tabular-nums">
 						{adjustingItem.stockQuantity} {adjustingItem.unit || "шт."}
 					</strong>
 				</p>
@@ -100,7 +81,7 @@ export const InventoryStockAdjustModal: React.FC<InventoryStockAdjustModalProps>
 					adjustExceedsStock={adjustExceedsStock}
 				/>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
 };
 
