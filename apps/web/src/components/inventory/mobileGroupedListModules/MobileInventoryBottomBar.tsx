@@ -1,6 +1,6 @@
 import { ArrowDownToLine, PackageCheck, Plus, QrCode } from "lucide-react";
 import React from "react";
-import { createPortal } from "react-dom";
+import { DenteButton } from "../../ui/index.js";
 
 export interface MobileInventoryBottomBarProps {
 	readonly onOpenInboundDrawer: () => void;
@@ -17,64 +17,64 @@ export const MobileInventoryBottomBar: React.FC<MobileInventoryBottomBarProps> =
 }) => {
 	const barElement = (
 		<div className="mobile-inventory-bottom-bar" data-testid="mobile-inventory-bottom-bar">
-			<button
-				type="button"
-				className="mobile-inventory-primary-fab cursor-pointer"
+			<DenteButton
+				variant="primary"
+				size="md"
+				leftIcon={<Plus strokeWidth={1.75} />}
+				className="mobile-inventory-primary-fab w-full h-11"
 				onClick={onOpenInboundDrawer}
 				data-testid="mobile-btn-inbound-batch"
 				aria-label="Оприходовать партию материалов"
 			>
-				<Plus size={18} aria-hidden="true" />
-				<span>Приход</span>
-			</button>
+				Приход
+			</DenteButton>
 
 			{onOpenMdlpScanning && (
-				<button
-					type="button"
-					className="mobile-inventory-secondary-btn cursor-pointer"
+				<DenteButton
+					variant="secondary"
+					size="md"
+					leftIcon={<QrCode strokeWidth={1.75} />}
+					className="mobile-inventory-secondary-btn w-full h-11"
 					onClick={onOpenMdlpScanning}
 					title="Маркированные медикаменты и Честный Знак"
 					aria-label="Маркировка и Честный Знак"
 					data-testid="mobile-btn-mdlp-trigger"
 				>
-					<QrCode size={16} aria-hidden="true" />
-					<span>Скан</span>
-				</button>
+					Скан
+				</DenteButton>
 			)}
 
 			{onOpenShiftDeduction && (
-				<button
-					type="button"
-					className="mobile-inventory-secondary-btn cursor-pointer"
+				<DenteButton
+					variant="secondary"
+					size="md"
+					leftIcon={<PackageCheck strokeWidth={1.75} />}
+					className="mobile-inventory-secondary-btn w-full h-11"
 					onClick={onOpenShiftDeduction}
 					title="Пакетное списание расходников за смену"
 					aria-label="Списать смену"
 					data-testid="mobile-btn-shift-deduction"
 				>
-					<PackageCheck size={16} aria-hidden="true" />
-					<span>Смена</span>
-				</button>
+					Смена
+				</DenteButton>
 			)}
 
 			{onOpenInboundInvoice && (
-				<button
-					type="button"
-					className="mobile-inventory-secondary-btn cursor-pointer"
+				<DenteButton
+					variant="secondary"
+					size="md"
+					leftIcon={<ArrowDownToLine strokeWidth={1.75} />}
+					className="mobile-inventory-secondary-btn w-full h-11"
 					onClick={onOpenInboundInvoice}
 					title="Приходные накладные поставщиков"
 					aria-label="Открыть накладные"
 					data-testid="mobile-btn-waybills"
 				>
-					<ArrowDownToLine size={16} aria-hidden="true" />
-					<span>Накладные</span>
-				</button>
+					Накладные
+				</DenteButton>
 			)}
 		</div>
 	);
-
-	if (typeof document !== "undefined" && document.body) {
-		return createPortal(barElement, document.body);
-	}
 
 	return barElement;
 };

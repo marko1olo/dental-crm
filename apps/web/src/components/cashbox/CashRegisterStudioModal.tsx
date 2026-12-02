@@ -9,6 +9,7 @@
 import React, { useId } from "react";
 import { createPortal } from "react-dom";
 import { X, AlertTriangle } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton.js";
 import type { CashboxTenderType, CashRegisterStudioTab } from "./cashRegisterCatalogData.js";
 import {
 	useCashRegisterStudioState,
@@ -144,14 +145,16 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 								<span className="font-bold shrink-0">Ошибка кассы:</span>
 								<span className="truncate">{state.errorMessage}</span>
 							</div>
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => state.setErrorMessage(null)}
-								className="p-1 rounded-lg hover:opacity-80 transition-opacity shrink-0 cursor-pointer text-[var(--danger,#ef4444)]"
+								className="p-1 rounded-lg hover:opacity-80 transition-opacity shrink-0 text-[var(--danger,#ef4444)]"
 								aria-label="Закрыть ошибку"
 							>
 								<X className="w-4 h-4" />
-							</button>
+							</DenteButton>
 						</div>
 					)}
 

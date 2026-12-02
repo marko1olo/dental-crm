@@ -7,6 +7,7 @@
 
 import React from "react";
 import { Check, Copy } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton.js";
 
 export interface CashRegisterTapeSectionProps {
 	readonly tapeText: string;
@@ -25,14 +26,15 @@ export const CashRegisterTapeSection: React.FC<CashRegisterTapeSectionProps> = (
 				<span className="text-xs font-semibold text-[var(--muted)]">
 					Контрольная лента операций
 				</span>
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={onCopyTape}
-					className="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] flex items-center gap-1.5 min-h-[36px] cursor-pointer transition-colors"
+					leftIcon={isCopied ? <Check className="w-3.5 h-3.5 text-[var(--success-ink)]" /> : <Copy className="w-3.5 h-3.5" />}
+					className="text-xs font-medium"
 				>
-					{isCopied ? <Check className="w-3.5 h-3.5 text-[var(--success-ink)]" /> : <Copy className="w-3.5 h-3.5" />}
-					<span>{isCopied ? "Скопировано" : "Копировать"}</span>
-				</button>
+					{isCopied ? "Скопировано" : "Копировать"}
+				</DenteButton>
 			</div>
 			<pre className="p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] font-mono text-xs text-[var(--ink)] overflow-x-auto max-h-64 whitespace-pre leading-relaxed">
 				{tapeText}

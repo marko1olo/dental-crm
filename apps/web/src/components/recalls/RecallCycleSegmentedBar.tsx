@@ -1,4 +1,5 @@
 import type React from "react";
+import { DenteButton } from "../ui/DenteButton";
 import type { RecallCycleType } from "./patientRecallEngine";
 import { RECALL_CYCLE_PRESETS } from "./recallsCatalogData";
 
@@ -32,22 +33,22 @@ export const RecallCycleSegmentedBar: React.FC<RecallCycleSegmentedBarProps> = (
 				const count = p.getCountKey(countsByCycle);
 				const isActive = selectedCycle === p.id;
 				return (
-					<button
+					<DenteButton
 						key={p.id}
-						type="button"
+						variant="secondary"
+						size="lg"
 						data-testid={p.testId}
+						leftIcon={Icon ? <Icon size={16} /> : undefined}
 						className={`recall-preset-btn ${isActive ? "active" : ""}`}
 						onClick={() => handleClick(p.id)}
 						title={p.title}
-						style={{ minHeight: "44px" }}
 					>
-						{Icon && <Icon size={16} />}
 						<span className="recall-preset-label-full">{p.labelFull}</span>
-						<span className="recall-preset-label-short">{p.labelShort}</span>
+						<span className="recall-preset-label-short">{p.labelShort}</span>{" "}
 						{typeof count === "number" && (
 							<span className="recall-chip-badge">{count}</span>
 						)}
-					</button>
+					</DenteButton>
 				);
 			})}
 		</div>

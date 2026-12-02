@@ -83,7 +83,7 @@ export function CatalogCategoryTabs({
 						<span>{tab.label}</span>
 						{tab.count !== undefined && (
 							<span
-								className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
+								className={`text-xs px-1.5 py-0.5 rounded-full font-bold ${
 									isActive
 										? "bg-[var(--primary)]/15 text-[var(--primary)]"
 										: "bg-[var(--line)] text-[var(--ink-muted)]"

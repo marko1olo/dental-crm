@@ -42,7 +42,7 @@ export const DocumentsCatalogView: React.FC<DocumentsCatalogViewProps> = (
 
 	return (
 		<div
-			className={`flex flex-col gap-3 p-3 sm:p-4 bg-[var(--paper,#ffffff)] text-[var(--ink,#0f172a)] rounded-xl border border-[var(--line,#e2e8f0)] shadow-xs ${className}`}
+			className={`flex flex-col gap-3 text-[var(--ink,#0f172a)] ${className}`}
 			data-testid="documents-catalog-view"
 		>
 			<CatalogToolbar

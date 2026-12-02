@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useState } from "react";
 import type { DocumentKind } from "@dental/shared";
-import { Zap } from "lucide-react";
+import { ChevronDown, Zap } from "lucide-react";
+import { DenteButton } from "../../../ui/index.js";
 import { DocumentQuickRoleScenarios } from "../../roleScenarios";
 
 export interface DocumentScenariosAccordionProps {
@@ -25,33 +26,50 @@ export const DocumentScenariosAccordion: React.FC<DocumentScenariosAccordionProp
 		setIsSickLeaveElnOpen,
 		onSelectDocumentKind,
 	}) {
+		const [isOpen, setIsOpen] = useState(false);
+
 		return (
-			<details className="document-scenarios-accordion group" data-testid="document-scenarios-accordion">
-				<summary className="document-scenarios-summary">
-					<div className="flex items-center gap-2">
+			<div className="document-scenarios-accordion group" data-testid="document-scenarios-accordion">
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="md"
+					onClick={() => setIsOpen((prev) => !prev)}
+					aria-expanded={isOpen}
+					className="document-scenarios-summary w-full justify-between"
+				>
+					<span className="flex items-center gap-2">
 						<Zap size={14} className="text-[var(--primary)] shrink-0" aria-hidden="true" />
 						<span className="font-bold text-xs text-[var(--ink)]">
 							Быстрые сценарии оформления документов
 						</span>
-					</div>
-					<span className="document-scenarios-summary-badge">
-						7 сценариев
 					</span>
-				</summary>
-				<div className="document-scenarios-accordion-content">
-					<DocumentQuickRoleScenarios
-						onOpenPrimaryIntake={() => setIsPrimaryIntakeOpen(true)}
-						onPrintPrimaryIntake={handleDirectPrintPrimaryIntake}
-						onOpenSurgicalPackage={() => setIsSurgicalPackageOpen(true)}
-						onOpenClinicalVisit={() => setIsClinicalVisitOpen(true)}
-						onOpenTaxAccounting={() => setIsTaxAccountingOpen(true)}
-						onOpenSanpinRegistry={() => setIsSanpinRegistryOpen(true)}
-						onOpenSickLeaveEln={() => setIsSickLeaveElnOpen?.(true)}
-						onSelectCompletedAct={() => onSelectDocumentKind?.("completed_works_act")}
-						onSelectAttendanceCert={() => onSelectDocumentKind?.("visit_attendance_certificate")}
-					/>
-				</div>
-			</details>
+					<span className="flex items-center gap-2">
+						<span className="document-scenarios-summary-badge">
+							7 сценариев
+						</span>
+						<ChevronDown
+							className={`w-4 h-4 text-[var(--ink-muted)] transition-transform ${isOpen ? "rotate-180" : ""}`}
+							aria-hidden="true"
+						/>
+					</span>
+				</DenteButton>
+				{isOpen && (
+					<div className="document-scenarios-accordion-content">
+						<DocumentQuickRoleScenarios
+							onOpenPrimaryIntake={() => setIsPrimaryIntakeOpen(true)}
+							onPrintPrimaryIntake={handleDirectPrintPrimaryIntake}
+							onOpenSurgicalPackage={() => setIsSurgicalPackageOpen(true)}
+							onOpenClinicalVisit={() => setIsClinicalVisitOpen(true)}
+							onOpenTaxAccounting={() => setIsTaxAccountingOpen(true)}
+							onOpenSanpinRegistry={() => setIsSanpinRegistryOpen(true)}
+							onOpenSickLeaveEln={() => setIsSickLeaveElnOpen?.(true)}
+							onSelectCompletedAct={() => onSelectDocumentKind?.("completed_works_act")}
+							onSelectAttendanceCert={() => onSelectDocumentKind?.("visit_attendance_certificate")}
+						/>
+					</div>
+				)}
+			</div>
 		);
 	},
 );

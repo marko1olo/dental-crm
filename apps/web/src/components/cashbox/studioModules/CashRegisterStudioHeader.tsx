@@ -7,6 +7,7 @@
 
 import React from "react";
 import { ShieldCheck, X } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton.js";
 import type { CashRegisterStudioTab } from "../cashRegisterCatalogData.js";
 
 export interface CashRegisterStudioHeaderProps {
@@ -64,46 +65,49 @@ export const CashRegisterStudioHeader: React.FC<CashRegisterStudioHeaderProps> =
 						{/* Desktop Segmented Control */}
 						<div className="hidden sm:flex items-center gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)]">
 							{TABS.map((t) => (
-								<button
+								<DenteButton
 									key={t.id}
-									type="button"
+									variant="ghost"
+									size="sm"
 									onClick={() => onTabChange(t.id)}
-									className={`px-3 py-1.5 rounded-lg text-xs font-semibold min-h-[32px] cursor-pointer transition-all border-0 ${
+									className={`px-3 rounded-lg text-xs font-semibold border-0 ${
 										activeTab === t.id
 											? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
 											: "bg-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 									}`}
 								>
 									{t.label}
-								</button>
+								</DenteButton>
 							))}
 						</div>
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="md"
 							onClick={onClose}
-							className="w-8 h-8 rounded-full flex items-center justify-center bg-transparent hover:bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] min-h-[44px] min-w-[44px] cursor-pointer transition-colors border-0"
+							className="w-8 h-8 rounded-full bg-transparent hover:bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] min-h-[44px] min-w-[44px] px-0 border-0"
 							aria-label="Закрыть"
 						>
 							<X className="w-5 h-5" />
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 
 				{/* Mobile Segmented Control */}
 				<div className="flex sm:hidden items-center gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] w-full">
 					{TABS.map((t) => (
-						<button
+						<DenteButton
 							key={t.id}
-							type="button"
+							variant="ghost"
+							size="lg"
 							onClick={() => onTabChange(t.id)}
-							className={`flex-1 px-3 py-1.5 rounded-lg text-xs font-semibold min-h-[44px] cursor-pointer transition-all text-center border-0 ${
+							className={`flex-1 px-3 rounded-lg text-xs font-semibold text-center border-0 ${
 								activeTab === t.id
 									? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
 									: "bg-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 							}`}
 						>
 							{t.label}
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			</div>

@@ -7,6 +7,7 @@
 
 import React from "react";
 import { ShieldCheck } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton.js";
 import {
 	OFD_UNCONFIGURED_LABEL,
 	KKT_UNCONFIGURED_LABEL,
@@ -146,14 +147,15 @@ export const CashRegisterShiftSection: React.FC<CashRegisterShiftSectionProps> =
 								className="w-36 px-3 py-2 rounded-xl border border-[var(--line)] bg-[var(--paper)] font-mono tabular-nums text-sm font-bold min-h-[44px]"
 								placeholder="Факт в ящике"
 							/>
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="lg"
 								data-testid="btn-match-drawer-cash"
 								onClick={() => setCountedCashInput(String(kopecksToRubles(Number(initialCashDrawerKopecks))))}
-								className="dente-btn dente-btn-secondary px-3 py-2 rounded-xl text-xs font-semibold border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] min-h-[44px] cursor-pointer"
+								className="dente-btn dente-btn-secondary px-3 rounded-xl text-xs font-semibold"
 							>
 								Совпадает с кассой
-							</button>
+							</DenteButton>
 							{drawerDiffKopecks === 0n ? (
 								<span className="text-[var(--success-ink)] text-xs font-bold">Сходится ✓</span>
 							) : (

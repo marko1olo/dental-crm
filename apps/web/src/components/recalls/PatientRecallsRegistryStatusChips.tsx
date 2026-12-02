@@ -1,5 +1,6 @@
 import type React from "react";
 import { Calendar, CheckCircle2, Clock, Send } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 import type { RecallContactStatus } from "./patientRecallEngine";
 
 export interface PatientRecallsRegistryStatusChipsProps {
@@ -25,69 +26,74 @@ export const PatientRecallsRegistryStatusChips: React.FC<PatientRecallsRegistryS
 			role="radiogroup"
 			aria-label="Фильтр по статусу вызова"
 		>
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="sm"
 				className={`recall-chip ${selectedStatus === "all" ? "active" : ""}`}
 				onClick={() => onStatusChangeFilter?.("all")}
 				data-testid="status-filter-all"
 			>
-				<span>Все</span>
+				<span>Все</span>{" "}
 				{typeof statusCounts?.all === "number" && (
 					<span className="recall-chip-badge">{statusCounts.all}</span>
 				)}
-			</button>
+			</DenteButton>
 
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="sm"
+				leftIcon={<Clock size={14} />}
 				className={`recall-chip ${selectedStatus === "due_now" ? "active" : ""}`}
 				onClick={() => onStatusChangeFilter?.("due_now")}
 				data-testid="status-filter-due-now"
 			>
-				<Clock size={14} />
-				<span>Пора пригласить</span>
+				<span>Пора пригласить</span>{" "}
 				{typeof statusCounts?.due_now === "number" && (
 					<span className="recall-chip-badge">{statusCounts.due_now}</span>
 				)}
-			</button>
+			</DenteButton>
 
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="sm"
+				leftIcon={<Send size={14} />}
 				className={`recall-chip ${selectedStatus === "invited" ? "active" : ""}`}
 				onClick={() => onStatusChangeFilter?.("invited")}
 				data-testid="status-filter-invited"
 			>
-				<Send size={14} />
-				<span>Приглашение отправлено</span>
+				<span>Приглашение отправлено</span>{" "}
 				{typeof statusCounts?.invited === "number" && (
 					<span className="recall-chip-badge">{statusCounts.invited}</span>
 				)}
-			</button>
+			</DenteButton>
 
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="sm"
+				leftIcon={<Calendar size={14} />}
 				className={`recall-chip ${selectedStatus === "scheduled" ? "active" : ""}`}
 				onClick={() => onStatusChangeFilter?.("scheduled")}
 				data-testid="status-filter-scheduled"
 			>
-				<Calendar size={14} />
-				<span>Записан на приём</span>
+				<span>Записан на приём</span>{" "}
 				{typeof statusCounts?.scheduled === "number" && (
 					<span className="recall-chip-badge">{statusCounts.scheduled}</span>
 				)}
-			</button>
+			</DenteButton>
 
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="sm"
+				leftIcon={<CheckCircle2 size={14} />}
 				className={`recall-chip ${selectedStatus === "completed" ? "active" : ""}`}
 				onClick={() => onStatusChangeFilter?.("completed")}
 				data-testid="status-filter-completed"
 			>
-				<CheckCircle2 size={14} />
-				<span>Пришёл на осмотр</span>
+				<span>Пришёл на осмотр</span>{" "}
 				{typeof statusCounts?.completed === "number" && (
 					<span className="recall-chip-badge">{statusCounts.completed}</span>
 				)}
-			</button>
+			</DenteButton>
 		</div>
 	);
 };

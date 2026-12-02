@@ -1,5 +1,6 @@
 import type React from "react";
 import { BarChart3, Lightbulb, Phone, PhoneCall, ShieldCheck, Users, X } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 
 export type RecallHubActiveTab = "task_calls" | "registry";
 
@@ -42,57 +43,61 @@ export const RecallHubHeader: React.FC<RecallHubHeaderProps> = ({
 				</div>
 
 				{onClose ? (
-					<button
-						type="button"
-						className="recall-close-btn recall-close-btn--mobile"
+					<DenteButton
+						variant="ghost"
+						size="md"
+						className="recall-close-btn recall-close-btn--mobile p-0"
 						onClick={onClose}
 						aria-label="Закрыть модальное окно"
 					>
 						<X size={20} />
-					</button>
+					</DenteButton>
 				) : null}
 			</div>
 
 			<div className="recall-header-controls">
 				<div className="recall-view-mode-tabs dente-segmented-bar" role="tablist">
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						role="tab"
 						data-testid="tab-task-calls"
 						aria-selected={activeTab === "task_calls"}
+						leftIcon={<PhoneCall size={16} />}
 						className={`recall-tab-btn ${activeTab === "task_calls" ? "active" : ""}`}
 						onClick={() => onTabChange("task_calls")}
 						title="Очередь задач сервисных звонков куратора и администратора"
 					>
-						<PhoneCall size={16} />
 						<span className="recall-tab-label-full">1. Очередь на сегодня (Задачи звонков)</span>
 						<span className="recall-tab-label-short">Очередь звонков</span>
-					</button>
+					</DenteButton>
 
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						role="tab"
 						data-testid="tab-registry"
 						aria-selected={activeTab === "registry"}
+						leftIcon={<Users size={16} />}
 						className={`recall-tab-btn ${activeTab === "registry" ? "active" : ""}`}
 						onClick={() => onTabChange("registry")}
 						title="Реестр планового наблюдения и профилактических осмотров"
 					>
-						<Users size={16} />
 						<span className="recall-tab-label-full">2. Реестр плановых визитов (Список на обзвон)</span>
 						<span className="recall-tab-label-short">Реестр обзвона</span>
-					</button>
+					</DenteButton>
 				</div>
 
 				{onClose ? (
-					<button
-						type="button"
-						className="recall-close-btn recall-close-btn--desktop"
+					<DenteButton
+						variant="ghost"
+						size="md"
+						className="recall-close-btn recall-close-btn--desktop p-0"
 						onClick={onClose}
 						aria-label="Закрыть модальное окно"
 					>
 						<X size={20} />
-					</button>
+					</DenteButton>
 				) : null}
 			</div>
 		</header>

@@ -1,5 +1,6 @@
 import type React from "react";
 import { LayoutGrid, List, Search, X } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 import type { RecallPeriodFilter } from "./patientRecallEngine";
 
 export interface PatientRecallsRegistryFiltersProps {
@@ -37,9 +38,9 @@ export const PatientRecallsRegistryFilters: React.FC<PatientRecallsRegistryFilte
 					onChange={(e) => onSearchChange(e.target.value)}
 				/>
 				{searchQuery && (
-					<button type="button" onClick={() => onSearchChange("")} className="dente-search-clear">
+					<DenteButton variant="ghost" size="sm" onClick={() => onSearchChange("")} className="dente-search-clear h-auto min-h-0 p-1" aria-label="Очистить поиск">
 						<X size={13} />
-					</button>
+					</DenteButton>
 				)}
 			</div>
 
@@ -70,30 +71,32 @@ export const PatientRecallsRegistryFilters: React.FC<PatientRecallsRegistryFilte
 				</select>
 
 				<div className="recall-view-mode-toggle dente-segmented-bar" role="tablist" aria-label="Режим отображения">
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						role="tab"
 						aria-selected={viewMode === "list"}
+						leftIcon={<List size={15} />}
 						className={`recall-tab-btn ${viewMode === "list" ? "active" : ""}`}
 						data-testid="view-mode-table"
 						onClick={() => onViewModeChange?.("list")}
 						title="Список пациентов"
 					>
-						<List size={15} />
-						<span>Список</span>
-					</button>
-					<button
-						type="button"
+						Список
+					</DenteButton>
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						role="tab"
 						aria-selected={viewMode === "kanban"}
+						leftIcon={<LayoutGrid size={15} />}
 						className={`recall-tab-btn ${viewMode === "kanban" ? "active" : ""}`}
 						data-testid="view-mode-kanban"
 						onClick={() => onViewModeChange?.("kanban")}
 						title="Канбан-доска"
 					>
-						<LayoutGrid size={15} />
-						<span>Канбан</span>
-					</button>
+						Канбан
+					</DenteButton>
 				</div>
 			</div>
 		</div>

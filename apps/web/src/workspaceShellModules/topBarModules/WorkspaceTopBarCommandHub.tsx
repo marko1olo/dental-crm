@@ -7,6 +7,7 @@
 
 import React, { useCallback } from "react";
 import { Mic, Search } from "lucide-react";
+import { DenteButton } from "../../components/ui/index.js";
 import { workspaceTopbarLabels } from "../../workspaceUiLabels";
 import { useUnifiedDictation } from "../../hooks/useUnifiedDictation";
 import { useAppStore } from "../../store/appStore";
@@ -101,33 +102,39 @@ export function WorkspaceTopBarCommandHub() {
 	};
 
 	return (
-		<div className="topbar-command-hub flex-1 min-w-0 sm:min-w-[220px] max-w-[380px] mx-auto flex items-center gap-1.5 z-10">
-			<button
+		<div className="topbar-command-hub flex-1 min-w-0 sm:min-w-[260px] max-w-[400px] mx-auto flex items-center gap-1.5 z-10">
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="md"
 				id="topbar-command-hud-btn"
 				data-testid="topbar-command-hud-btn"
 				onClick={() => handleOpenCommandHud()}
-				className="flex-1 min-w-0 h-9 min-h-[36px] px-2.5 sm:px-3 rounded-lg bg-[var(--paper-soft)] hover:bg-[var(--paper)] border border-[var(--line)] hover:border-[var(--teal)] text-[var(--muted)] hover:text-[var(--text)] transition-all flex items-center justify-between gap-1.5 sm:gap-2 shadow-xs group cursor-pointer"
+				className="flex-1 min-w-0 justify-between px-2.5 sm:px-3 bg-[var(--paper-soft)] hover:bg-[var(--paper)] hover:border-[var(--primary)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
 				title={workspaceTopbarLabels.commandHud.title}
 				aria-label={workspaceTopbarLabels.commandHud.label}
+				rightIcon={
+					<kbd className="topbar-kbd-shortcut hidden sm:inline-flex items-center text-xs font-mono font-medium px-1.5 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)] text-[var(--ink-muted)] shrink-0">
+						Ctrl+K
+					</kbd>
+				}
 			>
-				<span className="flex items-center gap-2 min-w-0 text-xs text-[var(--muted-darker)] group-hover:text-[var(--text)] font-medium">
-					<Search size={14} className="text-[var(--teal)] shrink-0 opacity-80 group-hover:opacity-100" aria-hidden="true" />
-					<span className="truncate hidden sm:inline">Поиск пациента или команды</span>
-					<span className="truncate sm:hidden">Поиск</span>
+				<span className="flex items-center gap-2 min-w-0 text-xs text-[var(--ink-muted)] font-medium">
+					<Search size={14} className="text-[var(--primary)] shrink-0 opacity-80" aria-hidden="true" />
+					<span className="hidden sm:inline whitespace-nowrap">Поиск или команда</span>
+					<span className="sm:hidden whitespace-nowrap">Поиск</span>
 				</span>
-				<kbd className="topbar-kbd-shortcut hidden sm:inline-flex items-center text-[10px] font-mono font-medium px-1.5 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)] text-[var(--muted)] shrink-0">
-					Ctrl+K
-				</kbd>
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
+				variant={isRecording ? "destructive" : "secondary"}
+				size="md"
 				onClick={handleMicClick}
-				className={`btn-header-voice-search h-9 w-9 min-w-[36px] flex items-center justify-center rounded-lg border transition-all cursor-pointer ${
+				className={`btn-header-voice-search ${
 					isRecording
-						? "bg-[var(--danger-soft)] border-[var(--danger)] text-[var(--danger)] animate-pulse"
-						: "bg-[var(--paper-soft)] hover:bg-[var(--paper)] border-[var(--line)] hover:border-[var(--teal)] text-[var(--teal)]"
+						? "animate-pulse"
+						: "bg-[var(--paper-soft)] hover:bg-[var(--paper)] hover:border-[var(--primary)] text-[var(--primary)]"
 				}`}
 				data-testid="btn-header-voice-search"
 				title={isRecording ? "Остановить голосовой ввод" : "Голосовой поиск и команды"}
@@ -137,9 +144,8 @@ export function WorkspaceTopBarCommandHub() {
 						? { transform: `scale(${1 + Math.min(audioLevel * 0.25, 0.2)})` }
 						: undefined
 				}
-			>
-				<Mic size={15} />
-			</button>
+				leftIcon={<Mic size={15} />}
+			/>
 		</div>
 	);
 }

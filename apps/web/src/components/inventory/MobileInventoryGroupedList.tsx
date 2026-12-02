@@ -1,4 +1,5 @@
 import React from "react";
+import { clientLogger } from "../../services/logging/clientLogger.js";
 import { showToast } from "../GlobalToast.js";
 import { MobileInventoryInboundDrawer } from "./MobileInventoryInboundDrawer.js";
 import {
@@ -60,7 +61,11 @@ export const MobileInventoryGroupedList: React.FC<MobileInventoryGroupedListProp
 				}
 			}
 			logic.setIsInboundDrawerOpen(false);
-		} catch {
+		} catch (err) {
+			clientLogger.warn("Сбой сети при оприходовании партии на склад", err, {
+				module: "MobileInventoryGroupedList",
+				organizationId,
+			});
 			showToast("Сбой сети при оприходовании партии", "error");
 		} finally {
 			logic.setIsSubmittingInbound(false);
@@ -78,6 +83,12 @@ export const MobileInventoryGroupedList: React.FC<MobileInventoryGroupedListProp
 			<MobileInventoryCategoryChips
 				selectedCategory={selectedCategory} categoryCounts={logic.categoryCounts}
 				onSelectCategory={onSelectCategory} triggerHaptic={logic.triggerHaptic}
+			/>
+			<MobileInventoryBottomBar
+				onOpenInboundDrawer={() => logic.handleOpenInboundDrawer()}
+				onOpenInboundInvoice={onOpenInboundInvoice}
+				onOpenShiftDeduction={onOpenShiftDeduction}
+				onOpenMdlpScanning={props.onOpenMdlpScanning}
 			/>
 
 			{logic.displayItems.length > 0 ? (
@@ -98,13 +109,6 @@ export const MobileInventoryGroupedList: React.FC<MobileInventoryGroupedListProp
 			) : (
 				<MobileInventoryEmptyState searchQuery={searchQuery} onClearSearch={onClearSearch} />
 			)}
-
-			<MobileInventoryBottomBar
-				onOpenInboundDrawer={() => logic.handleOpenInboundDrawer()}
-				onOpenInboundInvoice={onOpenInboundInvoice}
-				onOpenShiftDeduction={onOpenShiftDeduction}
-				onOpenMdlpScanning={props.onOpenMdlpScanning}
-			/>
 
 			<MobileInventoryInboundDrawer
 				isOpen={logic.isInboundDrawerOpen} onClose={() => logic.setIsInboundDrawerOpen(false)}

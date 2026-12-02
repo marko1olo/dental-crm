@@ -6,6 +6,8 @@
  */
 
 import React from "react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
+import { DenteButton } from "../../../ui/DenteButton.js";
 import {
 	type CashboxTenderType,
 	type ClientPayerType,
@@ -70,9 +72,10 @@ export const CheckoutDiscountAndPayerControls: React.FC<CheckoutDiscountAndPayer
 				</div>
 				<div className="flex flex-wrap gap-1.5">
 					{DOCTOR_DISCOUNT_PRESETS.map((d) => (
-						<button
+						<DenteButton
 							key={d.label}
-							type="button"
+							variant="secondary"
+							size="md"
 							data-testid={d.isWarranty ? "preset-warranty-100" : `preset-discount-${d.percent}`}
 							onClick={() => {
 								setIsWarranty(Boolean(d.isWarranty));
@@ -87,17 +90,17 @@ export const CheckoutDiscountAndPayerControls: React.FC<CheckoutDiscountAndPayer
 									setMethod("warranty");
 								}
 							}}
-							className={`px-3 py-1.5 rounded-xl text-xs font-semibold border min-h-[44px] sm:min-h-[36px] cursor-pointer transition-colors ${
+							className={`px-3 rounded-xl text-xs font-semibold ${
 								discountPercent === d.percent
-									? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold shadow-xs"
-									: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:bg-[var(--paper-soft)]"
+									? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
+									: ""
 							}`}
 						>
 							<span className="hidden sm:inline">{d.label}</span>
 							<span className="sm:hidden">
 								{d.percent === 0 ? "0%" : d.isWarranty ? "100% Гарантия" : `${d.percent}%`}
 							</span>
-						</button>
+						</DenteButton>
 					))}
 				</div>
 				<input
@@ -124,51 +127,57 @@ export const CheckoutDiscountAndPayerControls: React.FC<CheckoutDiscountAndPayer
 					</div>
 
 					{payerType === "physical_person" ? (
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={() => setPayerType("legal_entity")}
-							className="min-h-[44px] sm:min-h-[32px] px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--primary)] bg-[var(--primary-soft)] hover:opacity-90 border border-[var(--primary)]/25 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+							rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
+							className="text-xs font-medium text-[var(--primary)] bg-[var(--primary-soft)] hover:opacity-90 border-[var(--primary)]/25 shrink-0"
 							data-testid="toggle-corporate-payer"
 						>
-							Организация / ИП &rarr;
-						</button>
+							Организация / ИП
+						</DenteButton>
 					) : (
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={() => setPayerType("physical_person")}
-							className="min-h-[44px] sm:min-h-[32px] px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] bg-[var(--paper-soft)] border border-[var(--line)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+							leftIcon={<ArrowLeft className="w-3.5 h-3.5" />}
+							className="text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink)] bg-[var(--paper-soft)] shrink-0"
 							data-testid="toggle-physical-payer"
 						>
-							&larr; Пациент (физлицо)
-						</button>
+							Пациент (физлицо)
+						</DenteButton>
 					)}
 				</div>
 
 				{payerType !== "physical_person" ? (
 					<div className="p-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-2 animate-in fade-in slide-in-from-top-1 duration-150">
 						<div className="p-0.5 rounded-lg bg-[var(--paper)] border border-[var(--line-subtle)] grid grid-cols-2 gap-1 max-w-xs">
-							<button
-								type="button"
+							<DenteButton
+								variant="ghost"
+								size="sm"
 								onClick={() => setPayerType("legal_entity")}
-								className={`min-h-[44px] sm:min-h-[32px] px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer border-0 ${
+								className={`px-3 rounded-md text-xs font-semibold border-0 ${
 									payerType === "legal_entity"
 										? "bg-[var(--primary-soft)] text-[var(--primary)] shadow-xs font-semibold"
 										: "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
 								}`}
 							>
 								Юрлицо (10 цифр)
-							</button>
-							<button
-								type="button"
+							</DenteButton>
+							<DenteButton
+								variant="ghost"
+								size="sm"
 								onClick={() => setPayerType("sole_proprietor")}
-								className={`min-h-[44px] sm:min-h-[32px] px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer border-0 ${
+								className={`px-3 rounded-md text-xs font-semibold border-0 ${
 									payerType === "sole_proprietor"
 										? "bg-[var(--primary-soft)] text-[var(--primary)] shadow-xs font-semibold"
 										: "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
 								}`}
 							>
 								ИП (12 цифр)
-							</button>
+							</DenteButton>
 						</div>
 
 						<div>

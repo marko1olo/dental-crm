@@ -11,6 +11,7 @@
 
 import React, { useState } from "react";
 import { Printer, Send, Smartphone, Mail, Ban } from "lucide-react";
+import { DenteButton } from "../../../ui/DenteButton.js";
 import { RECEIPT_PRINT_FORMATS } from "../../cashRegisterCatalogData.js";
 
 export type ReceiptDeliveryOption = "paper" | "electronic" | "none";
@@ -112,47 +113,50 @@ export const CheckoutFiscalReceiptOptions: React.FC<CheckoutFiscalReceiptOptions
 						role="group"
 						aria-label="Способ выдачи чека"
 					>
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							data-testid="btn-delivery-paper"
 							onClick={() => handleModeSelect("paper")}
-							className={`h-8 px-3 rounded-lg font-medium transition-all inline-flex items-center gap-1.5 cursor-pointer ${
+							leftIcon={<Printer className="w-3.5 h-3.5 shrink-0" />}
+							className={`px-3 font-medium ${
 								mode === "paper"
-									? "bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs border border-[var(--line-subtle)]"
+									? "bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs border-[var(--line-subtle)]"
 									: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 							}`}
 						>
-							<Printer className="w-3.5 h-3.5 shrink-0" />
-							<span>Бумажный чек</span>
-						</button>
+							Бумажный чек
+						</DenteButton>
 
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							data-testid="btn-delivery-electronic"
 							onClick={() => handleModeSelect("electronic")}
-							className={`h-8 px-3 rounded-lg font-medium transition-all inline-flex items-center gap-1.5 cursor-pointer ${
+							leftIcon={<Send className="w-3.5 h-3.5 shrink-0" />}
+							className={`px-3 font-medium ${
 								mode === "electronic"
-									? "bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs border border-[var(--line-subtle)]"
+									? "bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs border-[var(--line-subtle)]"
 									: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 							}`}
 						>
-							<Send className="w-3.5 h-3.5 shrink-0" />
-							<span>Электронный чек</span>
-						</button>
+							Электронный чек
+						</DenteButton>
 
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							data-testid="btn-delivery-none"
 							onClick={() => handleModeSelect("none")}
-							className={`h-8 px-3 rounded-lg font-medium transition-all inline-flex items-center gap-1.5 cursor-pointer ${
+							leftIcon={<Ban className="w-3.5 h-3.5 shrink-0" />}
+							className={`px-3 font-medium ${
 								mode === "none"
-									? "bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs border border-[var(--line-subtle)]"
+									? "bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs border-[var(--line-subtle)]"
 									: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 							}`}
 						>
-							<Ban className="w-3.5 h-3.5 shrink-0" />
-							<span>Не печатать</span>
-						</button>
+							Не печатать
+						</DenteButton>
 					</div>
 				</div>
 
@@ -160,34 +164,36 @@ export const CheckoutFiscalReceiptOptions: React.FC<CheckoutFiscalReceiptOptions
 				<div className="flex items-center gap-1.5">
 					<span className="text-[var(--ink-muted)]">Электронный канал:</span>
 					<div className="p-0.5 bg-[var(--paper)] rounded-lg border border-[var(--line)] inline-flex gap-0.5">
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							data-testid="btn-delivery-sms"
 							onClick={() => handleChannelSelect("sms")}
-							className={`h-7 px-2.5 rounded-md text-xs font-medium transition-all inline-flex items-center gap-1 cursor-pointer ${
+							leftIcon={<Smartphone className="w-3 h-3 shrink-0" />}
+							className={`h-7 min-h-[28px] px-2.5 rounded-md text-xs font-medium ${
 								mode === "electronic" && channel === "sms"
-									? "bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs border border-[var(--line-subtle)]"
+									? "bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs border-[var(--line-subtle)]"
 									: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 							}`}
 							title="Отправить чек по SMS"
 						>
-							<Smartphone className="w-3 h-3 shrink-0" />
-							<span>SMS</span>
-						</button>
-						<button
-							type="button"
+							SMS
+						</DenteButton>
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							data-testid="btn-delivery-email"
 							onClick={() => handleChannelSelect("email")}
-							className={`h-7 px-2.5 rounded-md text-xs font-medium transition-all inline-flex items-center gap-1 cursor-pointer ${
+							leftIcon={<Mail className="w-3 h-3 shrink-0" />}
+							className={`h-7 min-h-[28px] px-2.5 rounded-md text-xs font-medium ${
 								mode === "electronic" && channel === "email"
-									? "bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs border border-[var(--line-subtle)]"
+									? "bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs border-[var(--line-subtle)]"
 									: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 							}`}
 							title="Отправить чек на Email"
 						>
-							<Mail className="w-3 h-3 shrink-0" />
-							<span>Email</span>
-						</button>
+							Email
+						</DenteButton>
 					</div>
 				</div>
 			</div>

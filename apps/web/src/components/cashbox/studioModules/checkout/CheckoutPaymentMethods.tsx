@@ -8,6 +8,7 @@
 import React from "react";
 import { CreditCard, Gift, ShieldCheck, Wallet } from "lucide-react";
 import { formatKopecksToRub, kopecksToRubles } from "@dental/shared";
+import { DenteButton } from "../../../ui/DenteButton.js";
 import {
 	type CashboxTenderType,
 	type CashChangeResult,
@@ -85,21 +86,23 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 						Способ оплаты:
 					</span>
 					{onOpenSplitPayment && (
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							data-testid="link-open-split-payment"
 							onClick={onOpenSplitPayment}
-							className="text-xs text-[var(--primary)] hover:underline font-semibold cursor-pointer"
+							className="text-xs text-[var(--primary)] hover:underline font-semibold h-auto min-h-0 px-1 py-0.5"
 						>
 							Разделить платёж
-						</button>
+						</DenteButton>
 					)}
 				</div>
 				<div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
 					{CASHBOX_TENDER_PRESETS.slice(0, 5).map((t) => (
-						<button
+						<DenteButton
 							key={t.id}
-							type="button"
+							variant="secondary"
+							size="lg"
 							data-testid={`btn-tender-${t.id}`}
 							onClick={() => {
 								setMethod(t.id);
@@ -117,23 +120,24 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 									}
 								}
 							}}
-							className={`p-2.5 rounded-xl border flex flex-col items-center justify-center text-center gap-1 min-h-[52px] cursor-pointer transition-all ${
+							className={`!h-auto p-2.5 rounded-xl flex-col items-center justify-center text-center gap-1 min-h-[52px] whitespace-normal [&>span]:flex [&>span]:flex-col [&>span]:items-center [&>span]:gap-1 ${
 								method === t.id
-									? "bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)] font-semibold shadow-xs"
-									: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+									? "bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)] font-semibold"
+									: ""
 							}`}
 						>
 							<span className="text-sm font-semibold">{t.label}</span>
 							<span className="text-xs text-[var(--ink-muted)]">{t.shortLabel}</span>
-						</button>
+						</DenteButton>
 					))}
 				</div>
 
 				<div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
 					{CASHBOX_TENDER_PRESETS.slice(5).map((t) => (
-						<button
+						<DenteButton
 							key={t.id}
-							type="button"
+							variant="secondary"
+							size="lg"
 							data-testid={`btn-tender-${t.id}`}
 							onClick={() => {
 								setMethod(t.id);
@@ -149,15 +153,15 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 									onOpenSplitPayment?.();
 								}
 							}}
-							className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-2 min-h-[44px] cursor-pointer transition-all ${
+							className={`px-3 py-2 rounded-xl justify-between gap-2 [&>span]:w-full [&>span]:flex [&>span]:items-center [&>span]:justify-between [&>span]:gap-2 ${
 								method === t.id
-									? "bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)] font-semibold shadow-xs"
-									: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+									? "bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)] font-semibold"
+									: ""
 							}`}
 						>
 							<span className="text-xs font-semibold">{t.label}</span>
 							<span className="text-xs text-[var(--ink-muted)]">{t.shortLabel || t.description}</span>
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			</div>
@@ -207,21 +211,22 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 						{([3, 6, 12] as const).map((m) => {
 							const monthlyKop = effectiveTotalKopecks / BigInt(m);
 							return (
-								<button
+								<DenteButton
 									key={m}
-									type="button"
+									variant="secondary"
+									size="lg"
 									onClick={() => setInstallmentMonths(m)}
-									className={`p-2.5 min-h-[44px] rounded-xl border flex flex-col items-center justify-center text-center cursor-pointer transition-all ${
+									className={`!h-auto p-2.5 rounded-xl flex-col items-center justify-center text-center whitespace-normal [&>span]:flex [&>span]:flex-col [&>span]:items-center ${
 										installmentMonths === m
-											? "bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)] font-semibold shadow-xs"
-											: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+											? "bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)] font-semibold"
+											: ""
 									}`}
 								>
 									<span className="text-xs font-semibold">{m} месяцев</span>
 									<span className="text-sm font-bold font-mono tabular-nums mt-0.5">
 										{formatKopecksToRub(monthlyKop)}/мес
 									</span>
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>
@@ -296,24 +301,26 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 						<span className="text-xs font-bold text-[var(--ink)]">Быстрые суммы:</span>
 						<div className="flex flex-wrap gap-1.5">
 							{CASH_STUDIO_QUICK_BILLS.map((nom) => (
-								<button
+								<DenteButton
 									key={nom}
-									type="button"
+									variant="secondary"
+									size="md"
 									data-testid={`btn-cash-${nom}`}
 									onClick={() => setCashReceivedKopecks(rubToKopecks(nom))}
-									className="dente-btn dente-btn-secondary px-2.5 py-1 rounded-lg text-xs font-semibold font-mono tabular-nums border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] min-h-[44px] sm:min-h-[36px] cursor-pointer hover:bg-[var(--paper-soft)]"
+									className="dente-btn dente-btn-secondary px-2.5 text-xs font-semibold font-mono tabular-nums"
 								>
 									+{nom} ₽
-								</button>
+								</DenteButton>
 							))}
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="md"
 								data-testid="btn-cash-exact"
 								onClick={() => setCashReceivedKopecks(effectiveTotalKopecks)}
-								className="dente-btn dente-btn-secondary px-2.5 py-1 rounded-lg text-xs font-semibold border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] min-h-[44px] sm:min-h-[36px] cursor-pointer hover:bg-[var(--paper-soft)]"
+								className="dente-btn dente-btn-secondary px-2.5 text-xs font-semibold"
 							>
 								Без сдачи
-							</button>
+							</DenteButton>
 						</div>
 					</div>
 					<div className="flex items-center gap-3">

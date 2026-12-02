@@ -8,6 +8,7 @@
 import React from "react";
 import { CreditCard, QrCode, Split, Banknote, Wallet, Gift, Sparkles } from "lucide-react";
 import { formatKopecksToRub, kopecksToRubles } from "@dental/shared";
+import { DenteButton } from "../../../ui/DenteButton.js";
 import {
 	type CashChangeResult,
 	rubToKopecks,
@@ -100,8 +101,9 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 			</div>
 
 			<div className="flex flex-wrap gap-1.5" data-testid="quick-presets-section">
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					data-testid="btn-checkout-split-50-50"
 					onClick={() => {
 						const halfKop = effectiveTotalKopecks / 2n;
@@ -114,12 +116,13 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 						setSplitBonusKopecks?.(0n);
 						setSplitCertificateKopecks?.(0n);
 					}}
-					className="dente-btn dente-btn-secondary px-2.5 py-1 min-h-[44px] sm:min-h-[36px] flex items-center justify-center rounded-lg text-xs font-semibold border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer"
+					className="dente-btn dente-btn-secondary px-2.5 text-xs font-semibold"
 				>
 					50% карта / 50% нал
-				</button>
-				<button
-					type="button"
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="md"
 					data-testid="btn-checkout-100-card"
 					onClick={() => {
 						setSplitCardKopecks(effectiveTotalKopecks);
@@ -129,12 +132,13 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 						setSplitBonusKopecks?.(0n);
 						setSplitCertificateKopecks?.(0n);
 					}}
-					className="dente-btn dente-btn-secondary px-2.5 py-1 min-h-[44px] sm:min-h-[36px] flex items-center justify-center rounded-lg text-xs font-semibold border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer"
+					className="dente-btn dente-btn-secondary px-2.5 text-xs font-semibold"
 				>
 					100% карта
-				</button>
-				<button
-					type="button"
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="md"
 					data-testid="btn-checkout-100-cash"
 					onClick={() => {
 						setSplitCashKopecks(effectiveTotalKopecks);
@@ -145,12 +149,13 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 						setSplitBonusKopecks?.(0n);
 						setSplitCertificateKopecks?.(0n);
 					}}
-					className="dente-btn dente-btn-secondary px-2.5 py-1 min-h-[44px] sm:min-h-[36px] flex items-center justify-center rounded-lg text-xs font-semibold border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer"
+					className="dente-btn dente-btn-secondary px-2.5 text-xs font-semibold"
 				>
 					100% нал
-				</button>
-				<button
-					type="button"
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="md"
 					data-testid="btn-checkout-100-sbp"
 					onClick={() => {
 						setSplitSbpKopecks(effectiveTotalKopecks);
@@ -160,10 +165,10 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 						setSplitBonusKopecks?.(0n);
 						setSplitCertificateKopecks?.(0n);
 					}}
-					className="dente-btn dente-btn-secondary px-2.5 py-1 min-h-[44px] sm:min-h-[36px] flex items-center justify-center rounded-lg text-xs font-semibold border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer"
+					className="dente-btn dente-btn-secondary px-2.5 text-xs font-semibold"
 				>
 					100% СБП
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -173,13 +178,14 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 							<CreditCard className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 							<span>Карта (POS)</span>
 						</span>
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={() => handleBalanceSplit("card")}
-							className="dente-btn dente-btn-secondary px-2 py-0.5 rounded text-xs font-medium border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--ink)] cursor-pointer"
+							className="dente-btn dente-btn-secondary h-auto min-h-0 px-2 py-0.5 rounded text-xs font-medium bg-[var(--paper-soft)] hover:bg-[var(--line)]"
 						>
 							Остаток
-						</button>
+						</DenteButton>
 					</div>
 					<input
 						type="number"
@@ -197,13 +203,14 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 							<Banknote className="w-3.5 h-3.5 text-[var(--success-ink)] shrink-0" />
 							<span>Наличные</span>
 						</span>
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={() => handleBalanceSplit("cash")}
-							className="dente-btn dente-btn-secondary px-2 py-0.5 rounded text-xs font-medium border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--ink)] cursor-pointer"
+							className="dente-btn dente-btn-secondary h-auto min-h-0 px-2 py-0.5 rounded text-xs font-medium bg-[var(--paper-soft)] hover:bg-[var(--line)]"
 						>
 							Остаток
-						</button>
+						</DenteButton>
 					</div>
 					<input
 						type="number"
@@ -225,13 +232,14 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 							<QrCode className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 							<span>СБП QR</span>
 						</span>
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={() => handleBalanceSplit("sbp")}
-							className="dente-btn dente-btn-secondary px-2 py-0.5 rounded text-xs font-medium border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--ink)] cursor-pointer"
+							className="dente-btn dente-btn-secondary h-auto min-h-0 px-2 py-0.5 rounded text-xs font-medium bg-[var(--paper-soft)] hover:bg-[var(--line)]"
 						>
 							Остаток
-						</button>
+						</DenteButton>
 					</div>
 					<input
 						type="number"
@@ -249,17 +257,18 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 							<Wallet className="w-3.5 h-3.5 text-[var(--warning-ink)] shrink-0" />
 							<span>Аванс / Семья ({formatKopecksToRub(totalAvailableDepositKopecks)})</span>
 						</span>
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={() => {
 								const maxTargetKop = splitDepositKopecks + splitDiffKopecks;
 								const cappedKop = totalAvailableDepositKopecks < maxTargetKop ? totalAvailableDepositKopecks : maxTargetKop;
 								setSplitDepositKopecks(cappedKop > 0n ? cappedKop : 0n);
 							}}
-							className="dente-btn dente-btn-secondary px-2 py-0.5 rounded text-xs font-medium border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--ink)] cursor-pointer"
+							className="dente-btn dente-btn-secondary h-auto min-h-0 px-2 py-0.5 rounded text-xs font-medium bg-[var(--paper-soft)] hover:bg-[var(--line)]"
 						>
 							Макс
-						</button>
+						</DenteButton>
 					</div>
 					<input
 						type="number"
@@ -277,14 +286,15 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 							<Gift className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 							<span>Сертификат</span>
 						</span>
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							data-testid="btn-split-balance-cert"
 							onClick={() => handleBalanceSplit("certificate")}
-							className="dente-btn dente-btn-secondary px-2 py-0.5 rounded text-xs font-medium border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--ink)] cursor-pointer"
+							className="dente-btn dente-btn-secondary h-auto min-h-0 px-2 py-0.5 rounded text-xs font-medium bg-[var(--paper-soft)] hover:bg-[var(--line)]"
 						>
 							Остаток
-						</button>
+						</DenteButton>
 					</div>
 					<div className="space-y-1.5">
 						{setCertificateNumber && (
@@ -314,8 +324,9 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 							<Sparkles className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 							<span>Бонусы {patientBonusPoints > 0 ? `(${patientBonusPoints} б.)` : ""}</span>
 						</span>
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							data-testid="btn-split-balance-bonus"
 							onClick={() => {
 								if (patientBonusPoints > 0) {
@@ -327,10 +338,10 @@ export const CheckoutSplitPaymentPanel: React.FC<CheckoutSplitPaymentPanelProps>
 									handleBalanceSplit("bonus");
 								}
 							}}
-							className="dente-btn dente-btn-secondary px-2 py-0.5 rounded text-xs font-medium border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--ink)] cursor-pointer"
+							className="dente-btn dente-btn-secondary h-auto min-h-0 px-2 py-0.5 rounded text-xs font-medium bg-[var(--paper-soft)] hover:bg-[var(--line)]"
 						>
 							{patientBonusPoints > 0 ? "Макс" : "Остаток"}
-						</button>
+						</DenteButton>
 					</div>
 					<input
 						type="number"

@@ -8,6 +8,7 @@
 
 import React from "react";
 import { Receipt, ShieldCheck, Printer } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton.js";
 import { formatKopecksToRub, type CashRegisterStudioTab } from "../cashRegisterCatalogData.js";
 
 export interface CashRegisterStudioFooterProps {
@@ -51,27 +52,30 @@ export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> =
 
 			<div className="flex items-center gap-2 w-full sm:w-auto">
 				{activeTab === "shift" && isShiftActive && (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="lg"
 						data-testid="btn-print-x-report-footer"
 						onClick={onPrintXReport}
-						className="dente-btn dente-btn-secondary secondary-button px-3 sm:px-4 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] font-semibold text-xs min-h-[44px] cursor-pointer shrink-0"
+						className="dente-btn dente-btn-secondary secondary-button px-3 sm:px-4 rounded-xl font-semibold text-xs shrink-0"
 					>
 						X-отчёт
-					</button>
+					</DenteButton>
 				)}
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="lg"
 					onClick={onClose}
-					className="dente-btn dente-btn-secondary secondary-button px-4 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] font-semibold text-xs min-h-[44px] cursor-pointer shrink-0"
+					className="dente-btn dente-btn-secondary secondary-button px-4 rounded-xl font-semibold text-xs shrink-0"
 				>
 					Отмена
-				</button>
+				</DenteButton>
 
 				{(activeTab === "checkout" || activeTab === "shift") && (
-					<button
-						type="button"
+					<DenteButton
+						variant="primary"
+						size="lg"
 						data-testid={
 							activeTab === "checkout"
 								? submitButtonTestId
@@ -80,13 +84,19 @@ export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> =
 									: "btn-open-shift"
 						}
 						onClick={activeTab === "checkout" ? onExecutePayment : onToggleShift}
-						aria-busy={isSubmitting}
+						loading={isSubmitting}
+						leftIcon={
+							activeTab === "checkout" ? (
+								<Receipt className="w-4 h-4 shrink-0" />
+							) : (
+								<ShieldCheck className="w-4 h-4 shrink-0" />
+							)
+						}
 						style={{ backgroundColor: "var(--primary)", color: "#ffffff" }}
-						className="primary-button cashier-primary-cta flex-1 sm:flex-none px-4 sm:px-6 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-semibold text-xs sm:text-sm min-h-[44px] flex items-center justify-center gap-2 cursor-pointer shadow-md active:scale-[0.99] transition-all dente-btn-primary"
+						className="primary-button cashier-primary-cta flex-1 sm:flex-none px-4 sm:px-6 rounded-xl font-semibold text-xs sm:text-sm shadow-md dente-btn-primary"
 					>
 						{activeTab === "checkout" ? (
 							<>
-								<Receipt className="w-4 h-4 shrink-0" />
 								<span className="whitespace-nowrap font-mono tabular-nums">
 									{isWarranty
 										? "Оформить по гарантии (0 ₽)"
@@ -99,7 +109,6 @@ export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> =
 							</>
 						) : (
 							<>
-								<ShieldCheck className="w-4 h-4 shrink-0" />
 								<span data-testid="btn-close-shift-z-report-label" className="truncate">
 									{isShiftActive ? (
 										<>
@@ -113,18 +122,19 @@ export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> =
 								<span data-testid="btn-confirm-close-shift-z-report" className="sr-only" aria-hidden="true" />
 							</>
 						)}
-					</button>
+					</DenteButton>
 				)}
 
 				{activeTab === "tape" && (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="lg"
 						onClick={onCopyTape}
-						className="dente-btn dente-btn-secondary secondary-button flex-1 sm:flex-none px-4 sm:px-6 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] font-semibold text-xs sm:text-sm min-h-[44px] flex items-center justify-center gap-2 cursor-pointer transition-all"
+						leftIcon={<Printer className="w-4 h-4 shrink-0" />}
+						className="dente-btn dente-btn-secondary secondary-button flex-1 sm:flex-none px-4 sm:px-6 rounded-xl font-semibold text-xs sm:text-sm"
 					>
-						<Printer className="w-4 h-4 shrink-0" />
-						<span>Распечатать контрольную ленту</span>
-					</button>
+						Распечатать контрольную ленту
+					</DenteButton>
 				)}
 			</div>
 		</div>

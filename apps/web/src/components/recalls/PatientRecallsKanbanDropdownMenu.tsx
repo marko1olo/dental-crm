@@ -1,5 +1,6 @@
 import type React from "react";
 import { Check, Clock, Send } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 import {
 	fromCanonicalRecallStatus,
 	toCanonicalRecallStatus,
@@ -31,38 +32,46 @@ export const PatientRecallsKanbanDropdownMenu: React.FC<PatientRecallsKanbanDrop
 		<div
 			className="recall-kanban-dropdown-menu absolute right-0 bottom-full mb-1 z-[60] bg-[var(--paper)] border border-[var(--line)] rounded-lg shadow-lg p-1 min-w-[185px] flex flex-col gap-0.5 text-[var(--ink)]"
 		>
-			<button
-				type="button"
-				className="recall-dropdown-item flex items-center gap-1.5 px-2 py-1.5 text-xs bg-transparent border-0 cursor-pointer text-left w-full hover:bg-[var(--paper-soft)] rounded text-[var(--ink)]"
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				leftIcon={<Send size={12} />}
+				className="recall-dropdown-item justify-start px-2 py-1.5 text-xs border-0 text-left w-full hover:bg-[var(--paper-soft)] rounded text-[var(--ink)]"
 				onClick={() => { onCopySms(candidate); onClose(); }}
 				data-testid={`recall-sms-btn-${candidate.id}`}
 			>
-				<Send size={12} /> <span>Копировать SMS</span>
-			</button>
-			<button
-				type="button"
-				className="recall-dropdown-item flex items-center gap-1.5 px-2 py-1.5 text-xs bg-transparent border-0 cursor-pointer text-left w-full hover:bg-[var(--paper-soft)] rounded text-[var(--ink)]"
+				Копировать SMS
+			</DenteButton>
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				leftIcon={<Clock size={12} />}
+				className="recall-dropdown-item justify-start px-2 py-1.5 text-xs border-0 text-left w-full hover:bg-[var(--paper-soft)] rounded text-[var(--ink)]"
 				onClick={() => { onPostpone ? onPostpone(candidate, "2_weeks") : onStatusUpdate(candidate.id, "declined"); onClose(); }}
 				data-testid={`kanban-postpone-2w-btn-${candidate.id}`}
 			>
-				<Clock size={12} /> <span>Отложить на 2 недели</span>
-			</button>
-			<button
-				type="button"
-				className="recall-dropdown-item flex items-center gap-1.5 px-2 py-1.5 text-xs bg-transparent border-0 cursor-pointer text-left w-full hover:bg-[var(--paper-soft)] rounded text-[var(--ink)]"
+				Отложить на 2 недели
+			</DenteButton>
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				leftIcon={<Clock size={12} />}
+				className="recall-dropdown-item justify-start px-2 py-1.5 text-xs border-0 text-left w-full hover:bg-[var(--paper-soft)] rounded text-[var(--ink)]"
 				onClick={() => { onPostpone ? onPostpone(candidate, "1_month") : onStatusUpdate(candidate.id, "declined"); onClose(); }}
 				data-testid={`kanban-postpone-1m-btn-${candidate.id}`}
 			>
-				<Clock size={12} /> <span>Отложить на 1 месяц</span>
-			</button>
-			<button
-				type="button"
-				className="recall-dropdown-item flex items-center gap-1.5 px-2 py-1.5 text-xs bg-transparent border-0 cursor-pointer text-left w-full hover:bg-[var(--paper-soft)] rounded text-[var(--success)]"
+				Отложить на 1 месяц
+			</DenteButton>
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				leftIcon={<Check size={12} />}
+				className="recall-dropdown-item justify-start px-2 py-1.5 text-xs border-0 text-left w-full hover:bg-[var(--paper-soft)] rounded text-[var(--success)]"
 				onClick={() => { onStatusUpdate(candidate.id, "scheduled"); onClose(); }}
 				data-testid={`kanban-fast-scheduled-btn-${candidate.id}`}
 			>
-				<Check size={12} /> <span>Пометить: Записан</span>
-			</button>
+				Пометить: Записан
+			</DenteButton>
 			<div className="h-px bg-[var(--line)] my-0.5" />
 			<div className="px-2 py-1">
 				<div className="text-[11px] text-[var(--ink-muted)] mb-1">Статус канбана:</div>

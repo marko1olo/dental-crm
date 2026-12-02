@@ -1,6 +1,7 @@
 import type React from "react";
 import { Search, X } from "lucide-react";
 import { CLINICAL_TASK_CALLS_CATALOG, type ClinicalTaskCallType } from "@dental/shared";
+import { DenteButton } from "../ui/DenteButton";
 import type { TaskCallCandidateItem } from "./PatientRecallsTaskCallsTab";
 
 export interface PatientRecallsTaskCallsToolbarProps {
@@ -39,43 +40,45 @@ export const PatientRecallsTaskCallsToolbar: React.FC<PatientRecallsTaskCallsToo
 						onChange={(e) => onSearchQueryChange(e.target.value)}
 					/>
 					{searchQuery && (
-						<button type="button" onClick={() => onSearchQueryChange("")} className="dente-search-clear" aria-label="Очистить поиск">
+						<DenteButton variant="ghost" size="sm" onClick={() => onSearchQueryChange("")} className="dente-search-clear h-auto min-h-0 p-1" aria-label="Очистить поиск">
 							<X size={13} />
-						</button>
+						</DenteButton>
 					)}
 				</div>
 
 				{activeTaskCallScriptType && (
-					<button type="button" onClick={() => onToggleTaskCallScriptType(null)} className={btnCls} style={{ minHeight: "44px" }}>
-						<span>Скрыть речевой скрипт</span>
-					</button>
+					<DenteButton variant="secondary" size="lg" onClick={() => onToggleTaskCallScriptType(null)} className={btnCls}>
+						Скрыть речевой скрипт
+					</DenteButton>
 				)}
 			</div>
 
 			<div className="recall-status-chips" role="radiogroup" aria-label="Фильтр по типам сервисных звонков">
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					data-testid="chip-task-call-all"
-					className={`recall-chip border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-semibold rounded-lg px-2.5 py-1.5 shadow-2xs hover:border-[var(--primary)] transition-colors ${selectedTaskCallType === "all" ? "active" : ""}`}
+					className={`recall-chip font-semibold rounded-lg px-2.5 hover:border-[var(--primary)] ${selectedTaskCallType === "all" ? "active" : ""}`}
 					onClick={() => onSelectTaskCallType("all")}
 				>
-					Все задачи
+					<span>Все задачи</span>{" "}
 					<span className="recall-chip-badge">{taskCallCandidates.length}</span>
-				</button>
+				</DenteButton>
 
 				{CLINICAL_TASK_CALLS_CATALOG.map((cat) => {
 					const count = taskCallCandidates.filter((item) => item.taskType === cat.type).length;
 					return (
-						<button
+						<DenteButton
 							key={cat.type}
-							type="button"
+							variant="secondary"
+							size="sm"
 							data-testid={`chip-task-call-${cat.type}`}
-							className={`recall-chip border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-semibold rounded-lg px-2.5 py-1.5 shadow-2xs hover:border-[var(--primary)] transition-colors ${selectedTaskCallType === cat.type ? "active" : ""}`}
+							className={`recall-chip font-semibold rounded-lg px-2.5 hover:border-[var(--primary)] ${selectedTaskCallType === cat.type ? "active" : ""}`}
 							onClick={() => onSelectTaskCallType(cat.type)}
 						>
-							{cat.shortLabelRu}
+							<span>{cat.shortLabelRu}</span>{" "}
 							{count > 0 && <span className="recall-chip-badge">{count}</span>}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

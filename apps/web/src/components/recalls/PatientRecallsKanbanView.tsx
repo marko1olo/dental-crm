@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { DenteButton } from "../ui/DenteButton";
 import {
 	CANONICAL_RECALL_STATUS_CONFIG,
 	type CanonicalRecallWorkflowStatus,
@@ -46,18 +47,19 @@ export const PatientRecallsKanbanView: React.FC<PatientRecallsKanbanViewProps> =
 					const count = kanbanGroups[colKey]?.length ?? 0;
 					const isActive = activeMobileColumn === colKey;
 					return (
-						<button
+						<DenteButton
 							key={colKey}
-							type="button"
+							variant="ghost"
+							size="sm"
 							role="tab"
 							aria-selected={isActive}
 							className={`recall-kanban-mobile-tab ${isActive ? "active" : ""}`}
 							data-testid={`kanban-mobile-tab-${colKey}`}
 							onClick={() => setActiveMobileColumn(colKey)}
 						>
-							<span className="recall-kanban-mobile-tab-text">{MOBILE_STATUS_LABELS[colKey]}</span>
+							<span className="recall-kanban-mobile-tab-text">{MOBILE_STATUS_LABELS[colKey]}</span>{" "}
 							<span className="recall-kanban-mobile-tab-count">{count}</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>
