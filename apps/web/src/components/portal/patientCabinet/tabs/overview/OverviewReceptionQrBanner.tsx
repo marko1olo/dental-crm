@@ -1,5 +1,6 @@
 import React from "react";
 import { QrCode } from "lucide-react";
+import { DenteButton } from "../../../../ui/DenteButton";
 
 export interface OverviewReceptionQrBannerProps {
 	readonly onOpenReceptionQr: () => void;
@@ -20,15 +21,16 @@ export const OverviewReceptionQrBanner: React.FC<OverviewReceptionQrBannerProps>
 						Покажите экран администратору или поднесите к 2D-сканеру для моментальной отметки о прибытии
 					</p>
 				</div>
-				<button
-					type="button"
-					className="pc-btn-secondary pc-reception-open-btn"
+				<DenteButton
+					variant="secondary"
+					size="md"
+					className="pc-reception-open-btn"
+					leftIcon={<QrCode className="w-4 h-4 shrink-0" />}
 					onClick={onOpenReceptionQr}
 					data-testid="btn-show-reception-qr"
 				>
-					<QrCode size={16} />
-					<span>Показать администратору</span>
-				</button>
+					Показать администратору
+				</DenteButton>
 			</div>
 		</div>
 	);

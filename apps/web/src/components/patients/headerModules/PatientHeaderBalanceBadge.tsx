@@ -3,6 +3,7 @@ import React from "react";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 
 export interface PatientHeaderBalanceBadgeProps {
 	readonly patientId?: string | undefined;
@@ -46,15 +47,16 @@ export const PatientHeaderBalanceBadge: React.FC<
 				: "bg-[var(--paper-soft)] text-[var(--muted)] border-[var(--line)] hover:bg-[var(--paper)]";
 
 	return (
-		<button
+		<DenteButton
 			type="button"
+			variant="secondary"
 			onClick={handleQuickFinanceNav}
-			className={`min-h-[36px] h-9 px-3 rounded-xl text-xs font-mono font-bold shrink-0 whitespace-nowrap border cursor-pointer inline-flex items-center gap-1.5 transition-colors shadow-2xs ${badgeColorClasses}`}
+			className={`px-3 rounded-xl text-xs font-mono font-bold shrink-0 whitespace-nowrap gap-1.5 shadow-2xs ${badgeColorClasses}`}
 			title={tooltip}
 			data-testid="header-balance-badge"
 		>
 			<Wallet size={14} className="shrink-0 opacity-80" />
 			<span>{balanceText}</span>
-		</button>
+		</DenteButton>
 	);
 };

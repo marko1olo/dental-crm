@@ -1,5 +1,6 @@
 import React from "react";
 import { Scan, UploadCloud } from "lucide-react";
+import { DenteButton } from "../../../ui";
 
 interface PatientRadiologyEmptyStateProps {
 	onUpload: () => void;
@@ -21,14 +22,16 @@ export const PatientRadiologyEmptyState: React.FC<PatientRadiologyEmptyStateProp
 					принять снимок из папки аппарата или загрузить DICOM файл.
 				</p>
 			</div>
-			<button
+			<DenteButton
 				type="button"
+				variant="primary"
+				size="sm"
 				onClick={onUpload}
-				className="inline-flex items-center gap-1.5 h-8 px-3.5 text-xs font-bold rounded-lg bg-teal-600 hover:bg-teal-500 text-white shadow-xs transition-all active:scale-95 cursor-pointer mt-1"
+				className="mt-1"
 			>
-				<UploadCloud className="w-4 h-4" />
+				<UploadCloud className="w-4 h-4 shrink-0" />
 				<span>Загрузить исследование</span>
-			</button>
+			</DenteButton>
 		</div>
 	);
 };

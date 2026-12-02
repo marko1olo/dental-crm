@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui";
 
 interface PatientMasterPaginationProps {
 	readonly displayedCount: number;
@@ -20,20 +21,24 @@ export const PatientMasterPagination: React.FC<PatientMasterPaginationProps> = (
 		<div className="patient-list-pagination flex items-center justify-between p-2.5 my-1.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--muted)]">
 			<span>Показано {displayedCount} из {totalCount} пациентов</span>
 			<div className="flex items-center gap-2">
-				<button
+				<DenteButton
 					type="button"
-					className="secondary-button min-h-[32px] px-2.5 text-xs font-semibold rounded-lg"
+					variant="secondary"
+					size="sm"
+					className="px-2.5 text-xs font-semibold"
 					onClick={() => onLoadMore(50)}
 				>
 					Загрузить ещё 50
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
-					className="secondary-button min-h-[32px] px-2.5 text-xs font-semibold rounded-lg"
+					variant="secondary"
+					size="sm"
+					className="px-2.5 text-xs font-semibold"
 					onClick={onLoadAll}
 				>
 					Все ({totalCount})
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

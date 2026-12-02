@@ -106,7 +106,7 @@ export const FamilyDepositTopupSection: React.FC<FamilyDepositTopupSectionProps>
 					type="button"
 					data-testid="family-topup-submit-btn"
 					onClick={onSubmitTopup}
-					className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 w-full px-4 bg-[var(--teal)] text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs hover:opacity-95 transition-all cursor-pointer inline-flex items-center justify-center gap-2 active:scale-98"
+					className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 w-full px-4 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition-all cursor-pointer inline-flex items-center justify-center gap-2 active:scale-98"
 				>
 					<CheckCircle2 className="w-4 h-4" />
 					<span>

@@ -11,6 +11,7 @@
 
 import React, { memo } from "react";
 import { XCircle } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface SelfCheckinPhoneInputProps {
 	readonly phoneDigits: string;
@@ -79,17 +80,17 @@ export const SelfCheckinPhoneInput: React.FC<SelfCheckinPhoneInputProps> = memo(
 								width: "56px",
 								height: "58px",
 								borderRadius: "12px",
-								border: digit ? "2px solid var(--teal)" : "2px dashed var(--line)",
+								border: digit ? "2px solid var(--primary)" : "2px dashed var(--line)",
 								backgroundColor: digit
-									? "var(--teal-soft, rgba(13, 148, 136, 0.1))"
-									: "var(--paper-card, var(--paper))",
+									? "var(--primary-soft)"
+									: "var(--paper)",
 								display: "flex",
 								alignItems: "center",
 								justifyContent: "center",
 								fontSize: "26px",
 								fontWeight: 800,
 								color: "var(--ink)",
-								boxShadow: digit ? "0 0 0 2px var(--teal-soft)" : "none",
+								boxShadow: digit ? "0 0 0 2px var(--primary-soft)" : "none",
 								transition: "all 0.15s ease",
 							}}
 						>
@@ -100,28 +101,15 @@ export const SelfCheckinPhoneInput: React.FC<SelfCheckinPhoneInputProps> = memo(
 
 				{/* Quick Clear Button when digits exist */}
 				{phoneDigits.length > 0 && !disabled && (
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={handleClear}
 						title="Очистить номер"
-						style={{
-							position: "absolute",
-							right: "8px",
-							top: "50%",
-							transform: "translateY(-50%)",
-							background: "none",
-							border: "none",
-							padding: "6px",
-							color: "var(--muted)",
-							cursor: "pointer",
-							display: "flex",
-							alignItems: "center",
-							justifyContent: "center",
-							touchAction: "manipulation",
-						}}
+						className="absolute right-2 top-1/2 -translate-y-1/2"
 					>
 						<XCircle size={18} />
-					</button>
+					</DenteButton>
 				)}
 			</div>
 

@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui";
 import type { PatientCategoryFilter, PatientsFilterCounts } from "./types";
 
 export interface PatientsCategorySegmentedBarProps {
@@ -13,7 +14,7 @@ export const PatientsCategorySegmentedBar: React.FC<PatientsCategorySegmentedBar
 	counts,
 }) => {
 	const getItemClass = (isSelected: boolean) =>
-		`dente-segmented-item h-8 min-h-[32px] px-3 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer border select-none ${
+		`dente-segmented-item h-8 min-h-[32px] px-3 rounded-lg text-xs font-semibold whitespace-nowrap ${
 			isSelected
 				? "active bg-[var(--paper)] text-[var(--primary)] border-[var(--primary)]/30 shadow-xs font-bold"
 				: "bg-transparent border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/60 font-semibold"
@@ -26,8 +27,10 @@ export const PatientsCategorySegmentedBar: React.FC<PatientsCategorySegmentedBar
 			aria-label="Фильтры картотеки пациентов"
 			data-testid="patients-category-segmented-bar"
 		>
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				role="tab"
 				aria-selected={categoryFilter === "all"}
 				data-active={categoryFilter === "all"}
@@ -36,11 +39,13 @@ export const PatientsCategorySegmentedBar: React.FC<PatientsCategorySegmentedBar
 				data-testid="patient-filter-all"
 			>
 				Все {counts.countAll > 0 ? `(${counts.countAll})` : ""}
-			</button>
+			</DenteButton>
 
 			{counts.countTreatment !== undefined ? (
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					role="tab"
 					aria-selected={categoryFilter === "treatment"}
 					data-active={categoryFilter === "treatment"}
@@ -49,11 +54,13 @@ export const PatientsCategorySegmentedBar: React.FC<PatientsCategorySegmentedBar
 					data-testid="patient-filter-treatment"
 				>
 					На лечении {counts.countTreatment > 0 ? `(${counts.countTreatment})` : ""}
-				</button>
+				</DenteButton>
 			) : null}
 
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				role="tab"
 				aria-selected={categoryFilter === "primary"}
 				data-active={categoryFilter === "primary"}
@@ -62,10 +69,12 @@ export const PatientsCategorySegmentedBar: React.FC<PatientsCategorySegmentedBar
 				data-testid="patient-filter-primary"
 			>
 				Первичные {counts.countPrimary > 0 ? `(${counts.countPrimary})` : ""}
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				role="tab"
 				aria-selected={categoryFilter === "debt"}
 				data-active={categoryFilter === "debt"}
@@ -74,10 +83,12 @@ export const PatientsCategorySegmentedBar: React.FC<PatientsCategorySegmentedBar
 				data-testid="patient-filter-debt"
 			>
 				Должники {counts.countDebt > 0 ? `(${counts.countDebt})` : ""}
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				role="tab"
 				aria-selected={categoryFilter === "archive"}
 				data-active={categoryFilter === "archive"}
@@ -86,7 +97,7 @@ export const PatientsCategorySegmentedBar: React.FC<PatientsCategorySegmentedBar
 				data-testid="patient-filter-archive"
 			>
 				Архив {counts.countArchive > 0 ? `(${counts.countArchive})` : ""}
-			</button>
+			</DenteButton>
 		</div>
 	);
 };

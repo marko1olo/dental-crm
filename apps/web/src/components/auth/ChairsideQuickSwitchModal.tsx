@@ -8,6 +8,7 @@
 
 import React, { useEffect, useState } from "react";
 import { AlertCircle, Check, Loader2, Lock, UserCheck, X } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 import { generateUuidV7, staffRoleSchema, type StaffRole } from "@dental/shared";
 import { setCachedAuthTokens } from "../../lib/apiAuthFetch";
 import {
@@ -293,14 +294,16 @@ export function ChairsideQuickSwitchModal({
 							</p>
 						</div>
 					</div>
-					<button
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						type="button"
-						className="w-8 h-8 rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer"
+						className="w-8 h-8 min-h-0 px-0 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 						onClick={onClose}
 						aria-label="Закрыть"
 					>
 						<X className="w-4 h-4" aria-hidden="true" />
-					</button>
+					</DenteButton>
 				</div>
 
 				{/* Тело модалки */}
@@ -334,10 +337,12 @@ export function ChairsideQuickSwitchModal({
 								staffList.map((member) => {
 									const isSelected = selectedStaff?.id === member.id;
 									return (
-										<button
+										<DenteButton
 											key={member.id}
+											variant="secondary"
+											size="lg"
 											type="button"
-											className={`min-h-[44px] h-12 px-3 rounded-xl border text-left flex items-center justify-between transition-all cursor-pointer ${
+											className={`w-full min-h-[44px] h-12 px-3 rounded-xl border text-left justify-between ${
 												isSelected
 													? "border-[var(--primary)] bg-[var(--primary)]/5 text-[var(--ink)]"
 													: "border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)]"
@@ -372,7 +377,7 @@ export function ChairsideQuickSwitchModal({
 													aria-hidden="true"
 												/>
 											) : null}
-										</button>
+										</DenteButton>
 									);
 								})
 							) : (
@@ -394,13 +399,15 @@ export function ChairsideQuickSwitchModal({
 									<Lock className="w-3.5 h-3.5" aria-hidden="true" />
 									<span>Персональный PIN-код сотрудника (4 цифры):</span>
 								</label>
-								<button
+								<DenteButton
+									variant="ghost"
+									size="sm"
 									type="button"
-									className="text-xs text-[var(--primary)] hover:underline cursor-pointer"
+									className="h-auto min-h-0 px-1.5 py-0.5 text-xs text-[var(--primary)] hover:underline"
 									onClick={handlePinClear}
 								>
 									Сбросить
-								</button>
+								</DenteButton>
 							</div>
 
 							<div className="flex justify-center gap-2">
@@ -444,10 +451,12 @@ export function ChairsideQuickSwitchModal({
 									(key) => {
 										const isAction = key === "C" || key === "←";
 										return (
-											<button
+											<DenteButton
 												key={key}
+												variant={isAction ? "ghost" : "secondary"}
+												size="lg"
 												type="button"
-												className={`min-h-[44px] h-11 rounded-xl text-sm font-semibold flex items-center justify-center transition-colors cursor-pointer ${
+												className={`min-h-[44px] h-11 rounded-xl text-sm font-semibold ${
 													isAction
 														? "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:bg-[var(--line)]"
 														: "bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)] active:scale-95"
@@ -459,7 +468,7 @@ export function ChairsideQuickSwitchModal({
 												}}
 											>
 												{key}
-											</button>
+											</DenteButton>
 										);
 									},
 								)}
@@ -470,17 +479,21 @@ export function ChairsideQuickSwitchModal({
 
 				{/* Футер по Мандату 8d: h-16 px-6 border-t, кнопка «Отмена» слева от Primary CTA */}
 				<div className="h-16 px-6 border-t border-[var(--line)] bg-[var(--paper-soft)]/50 flex items-center justify-end gap-3 shrink-0">
-					<button
+					<DenteButton
+						variant="secondary"
+						size="lg"
 						type="button"
-						className="secondary-button min-h-[44px] h-11 px-4 rounded-xl text-base font-medium cursor-pointer"
+						className="secondary-button min-h-[44px] h-11 px-4 rounded-xl text-base font-medium"
 						onClick={onClose}
 						disabled={isLoading}
 					>
 						Отмена
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
+						variant="primary"
+						size="lg"
 						type="button"
-						className="primary-button min-h-[44px] h-11 px-5 rounded-xl text-base font-semibold shadow-sm flex items-center justify-center gap-2 cursor-pointer bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] disabled:opacity-50"
+						className="primary-button min-h-[44px] h-11 px-5 rounded-xl text-base font-semibold shadow-sm"
 						onClick={() => void handleSubmitSwitch()}
 						disabled={!selectedStaff || isLoading}
 					>
@@ -492,7 +505,7 @@ export function ChairsideQuickSwitchModal({
 						) : (
 							<span>Переключить смену</span>
 						)}
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

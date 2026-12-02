@@ -7,6 +7,7 @@
 import React from "react";
 import { CheckCircle2 } from "lucide-react";
 import type { ToothState } from "../../odontogram/ToothChart";
+import { DenteButton } from "../../ui";
 import { STAMP_OPTIONS } from "./formulaConstants";
 
 interface FormulaStampBarProps {
@@ -34,11 +35,13 @@ export const FormulaStampBar: React.FC<FormulaStampBarProps> = React.memo(
 					{STAMP_OPTIONS.map((opt) => {
 						const isSelected = activeStamp === opt.state;
 						return (
-							<button
+							<DenteButton
 								key={opt.state}
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => onSelectStamp(opt.state)}
-								className={`min-h-[28px] h-7 px-2.5 text-[11px] font-bold rounded-lg transition-all cursor-pointer inline-flex items-center gap-1 ${
+								className={`min-h-[28px] h-7 px-2.5 text-[11px] font-bold rounded-lg gap-1 ${
 									isSelected
 										? `${opt.colorClass} shadow-xs ring-1 ring-white/50`
 										: "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:border-[var(--teal)] hover:bg-[var(--paper-soft)]"
@@ -46,18 +49,20 @@ export const FormulaStampBar: React.FC<FormulaStampBarProps> = React.memo(
 								title={`Установить статус: ${opt.label}`}
 							>
 								<span>{opt.label}</span>
-							</button>
+							</DenteButton>
 						);
 					})}
 
 					{activeStamp && (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={onResetStamp}
-							className="text-[11px] text-[var(--muted)] hover:text-[var(--ink)] font-bold px-1.5 underline cursor-pointer"
+							className="text-[11px] text-[var(--muted)] hover:text-[var(--ink)] font-bold px-1.5 h-7 underline"
 						>
 							Сброс штампа
-						</button>
+						</DenteButton>
 					)}
 				</div>
 

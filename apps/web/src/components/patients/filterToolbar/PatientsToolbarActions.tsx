@@ -1,5 +1,6 @@
-import React from "react";
-import { Filter, Plus, RotateCcw } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Check, ChevronDown, Filter, Plus, RotateCcw, SlidersHorizontal, UserX } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface PatientsToolbarActionsProps {
 	readonly onOpenRecallsHub: () => void;
@@ -18,61 +19,123 @@ export const PatientsToolbarActions: React.FC<PatientsToolbarActionsProps> = ({
 	isLoadingLost,
 	onOpenCreatePatient,
 }) => {
+	const [isFiltersOpen, setIsFiltersOpen] = useState(false);
+	const menuRef = useRef<HTMLDivElement | null>(null);
+
+	useEffect(() => {
+		if (!isFiltersOpen) return;
+		const handlePointerDown = (event: MouseEvent) => {
+			if (menuRef.current && event.target instanceof Node && !menuRef.current.contains(event.target)) {
+				setIsFiltersOpen(false);
+			}
+		};
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (event.key === "Escape") {
+				setIsFiltersOpen(false);
+			}
+		};
+		document.addEventListener("mousedown", handlePointerDown);
+		document.addEventListener("keydown", handleKeyDown);
+		return () => {
+			document.removeEventListener("mousedown", handlePointerDown);
+			document.removeEventListener("keydown", handleKeyDown);
+		};
+	}, [isFiltersOpen]);
+
 	return (
 		<div className="patients-header-actions shrink-0 flex items-center gap-1.5">
-			<button
+			<DenteButton
 				type="button"
-				className="secondary-button shrink-0 min-w-0 text-xs sm:text-[13px] h-9 min-h-[36px] px-2.5 rounded-xl font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all select-none border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs"
-				onClick={onOpenRecallsHub}
-				title="Профосмотры и периодический контроль (гигиена, импланты, осмотры)"
-				data-testid="btn-recalls-hub"
-				data-legacy-testid="btn-patients-recalls-hub"
-			>
-				<RotateCcw size={14} aria-hidden="true" className="shrink-0 text-[var(--ink-muted)]" />
-				<span className="whitespace-nowrap">Профосмотры</span>
-			</button>
-
-			<button
-				type="button"
-				className="secondary-button shrink-0 min-w-0 text-xs sm:text-[13px] h-9 min-h-[36px] px-2.5 rounded-xl font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all select-none border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs"
+				variant="secondary"
+				className="shrink-0 min-w-0 text-xs sm:text-[13px] px-3 gap-1.5"
 				onClick={onOpenTactileSearch}
-				title="Тактильная матрица поиска исследований по аппаратам и датам"
+				title="Поиск исследований по аппаратам и датам"
 				data-testid="btn-patients-tactile-search"
 			>
 				<Filter size={14} aria-hidden="true" className="shrink-0 text-[var(--ink-muted)]" />
 				<span className="whitespace-nowrap">Снимки</span>
-			</button>
+			</DenteButton>
 
-			<button
-				type="button"
-				className={`secondary-button ${
-					showLostPatientsOnly
-						? "active font-semibold border-[var(--teal)] text-[var(--teal)] bg-[var(--teal-surface)]"
-						: "border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] font-medium"
-				} shrink-0 min-w-0 text-xs sm:text-[13px] h-9 min-h-[36px] px-3 rounded-xl inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all select-none shadow-xs`}
-				onClick={onToggleLostPatients}
-				title="Показать пациентов без будущих приемов, открытых задач и записей в листе ожидания"
-			>
-				<span className="whitespace-nowrap">
-					{isLoadingLost
-						? "Загрузка..."
-						: showLostPatientsOnly
-							? "Потерянные ✓"
-							: "Потерянные"}
-				</span>
-			</button>
+			<div ref={menuRef} className="relative shrink-0">
+				<DenteButton
+					type="button"
+					variant="secondary"
+					onClick={() => setIsFiltersOpen((prev) => !prev)}
+					aria-expanded={isFiltersOpen}
+					aria-haspopup="menu"
+					data-testid="patients-extra-filters-btn"
+					className={`shrink-0 min-w-0 text-xs sm:text-[13px] px-3 gap-1.5 ${
+						showLostPatientsOnly
+							? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+							: ""
+					}`}
+				>
+					<SlidersHorizontal size={14} aria-hidden="true" className="shrink-0" />
+					<span className="whitespace-nowrap">
+						{showLostPatientsOnly ? "Фильтры (1)" : "Фильтры"}
+					</span>
+					<ChevronDown size={14} aria-hidden="true" className="shrink-0 text-[var(--muted)]" />
+				</DenteButton>
 
-			{/* Ровно 1 Primary CTA teal var(--teal, #0d9488) на видимый контекст (Мандат 8am) */}
-			<button
+				{isFiltersOpen && (
+					<div
+						role="menu"
+						aria-label="Дополнительные фильтры картотеки"
+						className="absolute right-0 top-full mt-1.5 z-40 w-60 rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-lg p-1.5 flex flex-col gap-1"
+					>
+						<DenteButton
+							type="button"
+							variant="ghost"
+							role="menuitem"
+							data-testid="btn-recalls-hub"
+							data-legacy-testid="btn-patients-recalls-hub"
+							onClick={() => {
+								setIsFiltersOpen(false);
+								onOpenRecallsHub();
+							}}
+							className="w-full justify-start px-2.5 text-xs font-medium gap-2 text-left"
+						>
+							<RotateCcw size={14} aria-hidden="true" className="shrink-0 text-[var(--muted)]" />
+							<span>Профосмотры и контроль</span>
+						</DenteButton>
+
+						<DenteButton
+							type="button"
+							variant="ghost"
+							role="menuitemcheckbox"
+							aria-checked={showLostPatientsOnly}
+							onClick={() => {
+								setIsFiltersOpen(false);
+								onToggleLostPatients();
+							}}
+							className={`w-full px-2.5 text-xs font-medium justify-between gap-2 text-left ${
+								showLostPatientsOnly
+									? "bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
+									: ""
+							}`}
+						>
+							<span className="flex items-center gap-2 min-w-0">
+								<UserX size={14} aria-hidden="true" className="shrink-0" />
+								<span>{isLoadingLost ? "Загрузка..." : "Потерянные пациенты"}</span>
+							</span>
+							{showLostPatientsOnly && <Check size={14} aria-hidden="true" className="shrink-0" />}
+						</DenteButton>
+					</div>
+				)}
+			</div>
+
+			{/* Ровно 1 залитая основная кнопка акцента --primary (#0d9488) с белым текстом */}
+			<DenteButton
 				type="button"
-				className="primary-button patients-new-patient-btn shrink-0 min-w-0 text-xs sm:text-[13px] h-9 min-h-[36px] px-3.5 rounded-xl font-semibold inline-flex items-center justify-center gap-1.5 bg-[var(--teal-fill,var(--teal))] hover:bg-[var(--teal-dark,var(--teal))] text-white shadow-xs whitespace-nowrap cursor-pointer transition-all select-none"
+				variant="primary"
+				className="patients-new-patient-btn shrink-0 min-w-0 text-xs sm:text-[13px] px-3.5 gap-1.5 whitespace-nowrap"
 				onClick={onOpenCreatePatient}
 				title="Зарегистрировать нового пациента"
 				data-testid="open-create-patient-modal-btn"
 			>
 				<Plus size={15} aria-hidden="true" className="shrink-0" />
 				<span className="whitespace-nowrap">Новый пациент</span>
-			</button>
+			</DenteButton>
 		</div>
 	);
 };

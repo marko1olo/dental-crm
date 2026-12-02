@@ -5,6 +5,7 @@
  */
 
 import React, { memo } from "react";
+import { DenteButton } from "../../ui/DenteButton";
 import { PublicBookingWidget } from "../../booking/PublicBookingWidget";
 import type { ToothComplaint } from "./TelegramInteractiveToothPicker";
 
@@ -88,14 +89,15 @@ export const TelegramMiniAppBooking: React.FC<TelegramMiniAppBookingProps> = mem
 							Выбрано для осмотра: {complaintsCount} {toothWord}
 						</span>
 						{onBackToTeeth && (
-							<button
-								type="button"
+							<DenteButton
+								variant="ghost"
+								size="sm"
 								onClick={onBackToTeeth}
 								data-testid="booking-back-to-teeth-btn"
-								className="text-xs font-medium text-[var(--primary)] hover:underline inline-flex items-center gap-1"
+								className="text-[var(--primary)]"
 							>
-								<span>К зубной формуле</span>
-							</button>
+								К зубной формуле
+							</DenteButton>
 						)}
 					</div>
 					<div className="mt-2 flex flex-wrap gap-1.5">

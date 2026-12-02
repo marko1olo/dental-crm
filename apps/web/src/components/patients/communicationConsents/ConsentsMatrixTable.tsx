@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton, DenteVirtualTable, type DenteVirtualColumn } from "../../ui";
 import {
 	CHANNELS,
 	SCOPES,
@@ -14,57 +15,87 @@ interface ConsentsMatrixTableProps {
 	readonly onToggle: (channel: Channel, scope: Scope) => void;
 }
 
+type ChannelOption = (typeof CHANNELS)[number];
+
 export function ConsentsMatrixTable({
 	matrix,
 	saving,
 	onToggle,
 }: ConsentsMatrixTableProps) {
+	const columns: readonly DenteVirtualColumn<ChannelOption>[] = [
+		{
+			key: "channel",
+			header: "Канал",
+			widthClass: "min-w-[140px]",
+			render: (ch) => <span className="text-[var(--ink)] font-medium">{ch.label}</span>,
+		},
+		...SCOPES.map<DenteVirtualColumn<ChannelOption>>((sc) => ({
+			key: sc.value,
+			header: sc.label,
+			align: "center",
+			widthClass: "min-w-[120px]",
+			render: (ch) => {
+				const k = cellKey(ch.value, sc.value);
+				const state = matrix[k] ?? "revoked";
+				const on = state === "granted";
+				return (
+					<DenteButton
+						type="button"
+						variant={on ? "secondary" : "ghost"}
+						size="sm"
+						data-testid={`patient-comm-consent-${ch.value}-${sc.value}`}
+						aria-pressed={on}
+						onClick={() => onToggle(ch.value, sc.value)}
+						disabled={saving}
+						className={
+							on
+								? "!bg-[var(--teal-surface)] !text-[var(--primary-text,var(--accent-text))] !border-[var(--primary)] font-semibold min-w-[96px]"
+								: "min-w-[96px] border border-[var(--line)] text-[var(--muted)]"
+						}
+					>
+						{on ? "Разрешено" : "Запрещено"}
+					</DenteButton>
+				);
+			},
+		})),
+	];
+
 	return (
-		<div className="overflow-x-auto" data-testid="patient-comm-consents-matrix">
-			<table className="w-full text-left text-xs border-collapse min-w-[420px]">
-				<thead>
-					<tr className="text-[var(--muted)] border-b border-[var(--line)]">
-						<th className="py-2 pr-3 font-medium">Канал</th>
-						{SCOPES.map((sc) => (
-							<th key={sc.value} className="py-2 px-2 font-medium text-center">
-								{sc.label}
-							</th>
-						))}
-					</tr>
-				</thead>
-				<tbody>
-					{CHANNELS.map((ch) => (
-						<tr key={ch.value} className="border-b border-[var(--line)]">
-							<td className="py-2 pr-3 text-[var(--ink)] font-medium">
-								{ch.label}
-							</td>
+		<div className="space-y-2" data-testid="patient-comm-consents-matrix">
+			<DenteVirtualTable
+				rows={CHANNELS}
+				columns={columns}
+				getRowKey={(ch) => ch.value}
+				rowHeightPx={52}
+				containerHeightPx={220}
+				ariaLabel="Матрица согласий на коммуникации"
+				renderMobileCard={(ch) => (
+					<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] space-y-2">
+						<div className="text-sm font-semibold text-[var(--ink)]">{ch.label}</div>
+						<div className="flex flex-wrap gap-2">
 							{SCOPES.map((sc) => {
 								const k = cellKey(ch.value, sc.value);
-								const state = matrix[k] ?? "revoked";
-								const on = state === "granted";
+								const on = (matrix[k] ?? "revoked") === "granted";
 								return (
-									<td key={sc.value} className="py-2 px-2 text-center">
-										<button
-											type="button"
-											data-testid={`patient-comm-consent-${ch.value}-${sc.value}`}
-											aria-pressed={on}
-											onClick={() => onToggle(ch.value, sc.value)}
-											disabled={saving}
-											className={
-												on
-													? "min-w-[88px] min-h-[44px] sm:min-h-[32px] px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/20 dark:bg-emerald-600/25 text-emerald-800 dark:text-emerald-200 border border-emerald-600/30 dark:border-emerald-400/35 inline-flex items-center justify-center cursor-pointer transition-colors"
-													: "min-w-[88px] min-h-[44px] sm:min-h-[32px] px-3 py-1.5 rounded-xl text-xs font-medium bg-[var(--paper-strong)] text-[var(--muted)] border border-[var(--glass-border)] hover:bg-[var(--paper-soft)] inline-flex items-center justify-center cursor-pointer transition-colors"
-											}
-										>
-											{on ? "Разрешено" : "Запрещено"}
-										</button>
-									</td>
+									<DenteButton
+										key={sc.value}
+										type="button"
+										variant={on ? "secondary" : "ghost"}
+										size="sm"
+										data-testid={`patient-comm-consent-mobile-${ch.value}-${sc.value}`}
+										aria-pressed={on}
+										onClick={() => onToggle(ch.value, sc.value)}
+										disabled={saving}
+										className={on ? "!bg-[var(--teal-surface)] !text-[var(--primary-text,var(--accent-text))] !border-[var(--primary)] font-semibold" : "border border-[var(--line)]"}
+									>
+										{`${sc.label}: ${on ? "Разрешено" : "Запрещено"}`}
+									</DenteButton>
 								);
 							})}
-						</tr>
-					))}
-				</tbody>
-			</table>
+						</div>
+					</div>
+				)}
+			/>
 			<p className="mt-2 text-xs text-[var(--muted)] leading-relaxed">
 				По умолчанию служебные — разрешены, реклама — запрещена, пока администратор не зафиксирует иное.
 			</p>

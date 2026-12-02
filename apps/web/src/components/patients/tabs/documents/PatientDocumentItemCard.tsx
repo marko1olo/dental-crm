@@ -2,6 +2,7 @@ import React from "react";
 import type { GeneratedDocument, DocumentKind, DocumentStatus } from "@dental/shared";
 import { CheckCircle2, FileSignature, FileText, Printer, ShieldCheck } from "lucide-react";
 import { CANONICAL_DOCUMENT_STATUS_LABELS } from "../../../documents/documentAutonomy";
+import { DenteButton } from "../../../ui";
 
 export interface PatientDocumentItemCardProps {
 	doc: GeneratedDocument;
@@ -87,28 +88,28 @@ export const PatientDocumentItemCard: React.FC<PatientDocumentItemCardProps> = (
 			</div>
 
 			<div className="flex items-center gap-2 flex-wrap shrink-0">
-				<button type="button" onClick={() => onAuditDoc(doc.id)} className="h-8 px-2.5 rounded-lg bg-[var(--paper)] hover:bg-[var(--paper-soft)] border border-[var(--line)] hover:border-[var(--teal)] text-[var(--ink)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs" data-testid={`btn-patient-audit-doc-${doc.id}`}>
+				<DenteButton type="button" variant="secondary" size="sm" onClick={() => onAuditDoc(doc.id)} className="px-2.5 hover:border-[var(--teal)] text-xs font-semibold gap-1.5 shadow-2xs" data-testid={`btn-patient-audit-doc-${doc.id}`}>
 					<ShieldCheck size={13} className="text-teal-600 dark:text-teal-400" />
 					<span>Аудит</span>
-				</button>
-				<button type="button" onClick={() => onOpenDocHtml(doc.id)} className="h-8 px-2.5 rounded-lg bg-[var(--paper)] hover:bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors" data-testid={`btn-patient-open-doc-${doc.id}`}>
+				</DenteButton>
+				<DenteButton type="button" variant="secondary" size="sm" onClick={() => onOpenDocHtml(doc.id)} className="px-2.5 text-[var(--muted)] hover:text-[var(--ink)] text-xs font-semibold gap-1.5" data-testid={`btn-patient-open-doc-${doc.id}`}>
 					<FileText size={13} />
 					<span>Открыть</span>
-				</button>
-				<button type="button" onClick={() => onDownloadPdf(doc.id)} className="h-8 px-2.5 rounded-lg bg-[var(--paper)] hover:bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors" data-testid={`btn-patient-pdf-doc-${doc.id}`}>
+				</DenteButton>
+				<DenteButton type="button" variant="secondary" size="sm" onClick={() => onDownloadPdf(doc.id)} className="px-2.5 text-xs font-semibold gap-1.5" data-testid={`btn-patient-pdf-doc-${doc.id}`}>
 					<Printer size={13} className="text-teal-600 dark:text-teal-400" />
 					<span>Печать / PDF</span>
-				</button>
+				</DenteButton>
 				{isDraft && (
 					<>
-						<button type="button" onClick={() => onTabletSign?.(doc)} className="h-8 px-2.5 rounded-lg bg-[var(--paper)] hover:bg-[var(--paper-soft)] border border-[var(--teal,#0d9488)] text-[var(--teal,#0d9488)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs" data-testid={`btn-patient-tablet-sign-${doc.id}`}>
+						<DenteButton type="button" variant="secondary" size="sm" onClick={() => onTabletSign?.(doc)} className="px-2.5 border-[var(--teal,#0d9488)] text-[var(--teal,#0d9488)] text-xs font-semibold gap-1.5 shadow-2xs" data-testid={`btn-patient-tablet-sign-${doc.id}`}>
 							<FileSignature size={13} />
 							<span>Подписать (ПЭП)</span>
-						</button>
-						<button type="button" onClick={() => onRequestIssue?.(doc)} className="h-8 px-3 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs" data-testid={`btn-patient-issue-doc-${doc.id}`}>
+						</DenteButton>
+						<DenteButton type="button" variant="primary" size="sm" onClick={() => onRequestIssue?.(doc)} className="px-3 text-xs font-semibold gap-1.5 shadow-2xs" data-testid={`btn-patient-issue-doc-${doc.id}`}>
 							<FileSignature size={13} />
 							<span>Выдать</span>
-						</button>
+						</DenteButton>
 					</>
 				)}
 			</div>

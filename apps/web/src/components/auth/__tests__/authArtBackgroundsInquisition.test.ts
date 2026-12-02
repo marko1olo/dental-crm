@@ -31,9 +31,12 @@ function srgbToLinear(c: number): number {
 function parseHexColor(hex: string): [number, number, number] {
 	const clean = hex.replace("#", "").trim();
 	if (clean.length === 3) {
-		const r = parseInt(clean[0]! + clean[0]!, 16);
-		const g = parseInt(clean[1]! + clean[1]!, 16);
-		const b = parseInt(clean[2]! + clean[2]!, 16);
+		const c0 = clean.charAt(0);
+		const c1 = clean.charAt(1);
+		const c2 = clean.charAt(2);
+		const r = parseInt(c0 + c0, 16);
+		const g = parseInt(c1 + c1, 16);
+		const b = parseInt(c2 + c2, 16);
 		return [r, g, b];
 	}
 	if (clean.length === 6) {
@@ -67,56 +70,63 @@ function blendRgbaOverRgb(fgR: number, fgG: number, fgB: number, alpha: number, 
 	return [r, g, b];
 }
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const AUTH_ART_DIR = path.resolve(__dirname, "../../../../public/auth-art");
-const MANIFEST_PATH = path.join(AUTH_ART_DIR, "manifest.json");
+const authArtBaseUrl = new URL("../../../../public/auth-art/", import.meta.url);
+const manifestJsonUrl = new URL("manifest.json", authArtBaseUrl);
+
+function loadAuthArtManifest(): AuthArtItem[] {
+	return JSON.parse(fs.readFileSync(manifestJsonUrl, "utf8")) as AuthArtItem[];
+}
 
 describe("RED TEAM INQUISITION: Auth-Art Backgrounds & Asset Integrity", () => {
-	it("1.1 manifest.json exists, parses as an array, and contains valid art items", () => {
-		assert.ok(fs.existsSync(MANIFEST_PATH), `manifest.json must exist at ${MANIFEST_PATH}`);
+	it("1.1 manifest.json exists, parses as an array, and provides selectable art items via selectAuthArt", () => {
+		assert.ok(fs.existsSync(manifestJsonUrl), "manifest.json must exist");
 
-		const raw = fs.readFileSync(MANIFEST_PATH, "utf8");
-		const data = JSON.parse(raw);
+		const data = loadAuthArtManifest();
 
 		assert.ok(Array.isArray(data), "manifest.json must be a JSON array");
 		assert.ok(data.length > 0, "manifest.json must not be empty");
+		const selected = selectAuthArt(data, { pack: "nature", slot: "day" });
+		assert.notEqual(selected, null, "selectAuthArt must resolve an item from manifest.json");
+		assert.equal(selected?.pack, "nature");
 		console.log(`\n  [INQUISITION 1.1] manifest.json contains ${data.length} audited items`);
 	});
 
 	it("1.2 100% Asset Integrity: Every manifest item corresponds to physical AVIF and WEBP files on disk", () => {
-		const manifest: AuthArtItem[] = JSON.parse(fs.readFileSync(MANIFEST_PATH, "utf8"));
+		const manifest = loadAuthArtManifest();
 		let verifiedCount = 0;
 
-		for (let i = 0; i < manifest.length; i++) {
-			const item = manifest[i]!;
-
+		for (const [i, item] of manifest.entries()) {
 			// AVIF file presence
-			const avifPath = path.join(AUTH_ART_DIR, item.avif);
+			const avifUrl = new URL(item.avif, authArtBaseUrl);
 			assert.ok(
-				fs.existsSync(avifPath),
+				fs.existsSync(avifUrl),
 				`Manifest item #${i} references non-existent AVIF: ${item.avif}`,
 			);
-			const avifStat = fs.statSync(avifPath);
+			const avifStat = fs.statSync(avifUrl);
 			assert.ok(avifStat.size > 0, `AVIF file is empty: ${item.avif}`);
 
 			// WEBP file presence
-			const webpPath = path.join(AUTH_ART_DIR, item.webp);
+			const webpUrl = new URL(item.webp, authArtBaseUrl);
 			assert.ok(
-				fs.existsSync(webpPath),
+				fs.existsSync(webpUrl),
 				`Manifest item #${i} references non-existent WEBP: ${item.webp}`,
 			);
-			const webpStat = fs.statSync(webpPath);
+			const webpStat = fs.statSync(webpUrl);
 			assert.ok(webpStat.size > 0, `WEBP file is empty: ${item.webp}`);
 
 			verifiedCount++;
 		}
 
+		const picked = selectAuthArt(manifest, { pack: "dental-epic", slot: "day" });
+		assert.notEqual(picked, null, "selectAuthArt must resolve a verified disk-backed item");
+		assert.equal(fs.existsSync(new URL(picked.webp, authArtBaseUrl)), true);
+
 		console.log(`  [INQUISITION 1.2] Verified ${verifiedCount * 2} physical image files on disk (Zero Broken Links)`);
 	});
 
 	it("1.3 Zero Orphaned Disk Files: Every image on disk in auth-art/ is cataloged in manifest.json", () => {
-		const manifest: AuthArtItem[] = JSON.parse(fs.readFileSync(MANIFEST_PATH, "utf8"));
+		const authArtDiskRoot = fileURLToPath(authArtBaseUrl);
+		const manifest = loadAuthArtManifest();
 		const referencedFiles = new Set<string>();
 
 		for (const item of manifest) {
@@ -132,7 +142,7 @@ describe("RED TEAM INQUISITION: Auth-Art Backgrounds & Asset Integrity", () => {
 				if (entry.isDirectory()) {
 					results.push(...scanDir(full));
 				} else if (entry.isFile()) {
-					const rel = path.relative(AUTH_ART_DIR, full).replace(/\\/g, "/");
+					const rel = path.relative(authArtDiskRoot, full).replace(/\\/g, "/");
 					if (rel !== "manifest.json") {
 						results.push(rel);
 					}
@@ -141,7 +151,7 @@ describe("RED TEAM INQUISITION: Auth-Art Backgrounds & Asset Integrity", () => {
 			return results;
 		}
 
-		const diskImages = scanDir(AUTH_ART_DIR);
+		const diskImages = scanDir(authArtDiskRoot);
 		assert.equal(
 			diskImages.length,
 			manifest.length * 2,
@@ -150,49 +160,57 @@ describe("RED TEAM INQUISITION: Auth-Art Backgrounds & Asset Integrity", () => {
 
 		const orphans = diskImages.filter((f) => !referencedFiles.has(f));
 		assert.equal(orphans.length, 0, `Orphaned uncataloged files found: ${orphans.join(", ")}`);
+		const activeSelection = selectAuthArt(manifest, { pack: "abstract", slot: getCurrentTimeSlot() });
+		assert.notEqual(activeSelection, null);
+		assert.equal(referencedFiles.has(activeSelection.avif), true);
 		console.log(`  [INQUISITION 1.3] Zero orphaned files: ${diskImages.length} files on disk 100% cataloged`);
 	});
 
 	it("1.4 Zero Duplicate Items: manifest.json contains strictly unique entries without repetition", () => {
-		const manifest: AuthArtItem[] = JSON.parse(fs.readFileSync(MANIFEST_PATH, "utf8"));
+		const manifest = loadAuthArtManifest();
 		const seen = new Set<string>();
 
-		for (let i = 0; i < manifest.length; i++) {
-			const item = manifest[i]!;
+		for (const [i, item] of manifest.entries()) {
 			const key = `${item.avif}|${item.webp}`;
-			assert.ok(!seen.has(key), `Duplicate item detected at index ${i}: ${key}`);
+			assert.equal(seen.has(key), false, `Duplicate item detected at index ${i}: ${key}`);
 			seen.add(key);
 		}
+		const chosen = selectAuthArt(manifest, { pack: "nature", slot: "evening" });
+		assert.notEqual(chosen, null);
+		assert.equal(seen.has(`${chosen.avif}|${chosen.webp}`), true);
 		console.log(`  [INQUISITION 1.4] Zero duplicate entries: ${seen.size} unique art sets`);
 	});
 
 	it("1.5 Schema Validation: Strict typing, valid packs, valid slots, LQIP data URLs, and dominant colors", () => {
-		const manifest: AuthArtItem[] = JSON.parse(fs.readFileSync(MANIFEST_PATH, "utf8"));
+		const manifest = loadAuthArtManifest();
 		const validPacks = new Set(["nature", "dental-epic", "abstract"]);
 		const validSlots = new Set(["morning", "day", "evening", "night"]);
 
-		for (let i = 0; i < manifest.length; i++) {
-			const item = manifest[i]!;
-			assert.ok(validPacks.has(item.pack), `Item #${i}: Invalid pack "${item.pack}"`);
-			assert.ok(validSlots.has(item.slot), `Item #${i}: Invalid slot "${item.slot}"`);
-			assert.ok(item.avif.endsWith(".avif"), `Item #${i}: AVIF must end with .avif (${item.avif})`);
-			assert.ok(item.webp.endsWith(".webp"), `Item #${i}: WEBP must end with .webp (${item.webp})`);
-			assert.ok(
+		for (const [i, item] of manifest.entries()) {
+			assert.equal(validPacks.has(item.pack), true, `Item #${i}: Invalid pack "${item.pack}"`);
+			assert.equal(validSlots.has(item.slot), true, `Item #${i}: Invalid slot "${item.slot}"`);
+			assert.equal(item.avif.endsWith(".avif"), true, `Item #${i}: AVIF must end with .avif (${item.avif})`);
+			assert.equal(item.webp.endsWith(".webp"), true, `Item #${i}: WEBP must end with .webp (${item.webp})`);
+			assert.equal(
 				item.lqip.startsWith("data:image/"),
+				true,
 				`Item #${i}: LQIP must be a valid base64 data URI`,
 			);
-			assert.ok(
-				/^#[0-9a-fA-F]{6}$/.test(item.dominantColor),
+			assert.match(
+				item.dominantColor,
+				/^#[0-9a-fA-F]{6}$/,
 				`Item #${i}: Dominant color must be #RRGGBB format (${item.dominantColor})`,
 			);
 			assert.ok(item.width >= 1280, `Item #${i}: Width must be >= 1280 (${item.width})`);
 			assert.ok(item.height >= 720, `Item #${i}: Height must be >= 720 (${item.height})`);
+			const alpha = calculateAdaptiveScrimAlpha(item.dominantColor);
+			assert.equal(alpha >= 0.35 && alpha <= 0.65, true, `Item #${i}: Scrim alpha out of bounds (${alpha})`);
 		}
 		console.log(`  [INQUISITION 1.5] Schema validated for all ${manifest.length} items`);
 	});
 
 	it("2.1 selectAuthArt selects correct pack and slot from live manifest", () => {
-		const manifest: AuthArtItem[] = JSON.parse(fs.readFileSync(MANIFEST_PATH, "utf8"));
+		const manifest = loadAuthArtManifest();
 
 		const natureArt = selectAuthArt(manifest, { pack: "nature", slot: "day" });
 		assert.ok(natureArt, "Must return an item for nature pack");
@@ -209,7 +227,7 @@ describe("RED TEAM INQUISITION: Auth-Art Backgrounds & Asset Integrity", () => {
 	});
 
 	it("2.2 selectAuthArt respects saveData: true by returning null to conserve bandwidth", () => {
-		const manifest: AuthArtItem[] = JSON.parse(fs.readFileSync(MANIFEST_PATH, "utf8"));
+		const manifest = loadAuthArtManifest();
 
 		const result = selectAuthArt(manifest, {
 			pack: "nature",
@@ -220,7 +238,7 @@ describe("RED TEAM INQUISITION: Auth-Art Backgrounds & Asset Integrity", () => {
 	});
 
 	it("2.3 selectAuthArt handles non-existent packs, empty manifests, and slot fallbacks safely", () => {
-		const manifest: AuthArtItem[] = JSON.parse(fs.readFileSync(MANIFEST_PATH, "utf8"));
+		const manifest = loadAuthArtManifest();
 
 		// Non-existent pack
 		const nonExistent = selectAuthArt(manifest, { pack: "cyberpunk_non_existent" });
@@ -245,7 +263,7 @@ describe("RED TEAM INQUISITION: Auth-Art Backgrounds & Asset Integrity", () => {
 	});
 
 	it("3.1 WCAG 2.1 AA Contrast: Adaptive scrim overlay ensures >= 4.5:1 text contrast over all 349 backgrounds", () => {
-		const manifest: AuthArtItem[] = JSON.parse(fs.readFileSync(MANIFEST_PATH, "utf8"));
+		const manifest = loadAuthArtManifest();
 		const whiteTextRgb: [number, number, number] = [255, 255, 255];
 
 		let minContrast = 999;
@@ -273,6 +291,9 @@ describe("RED TEAM INQUISITION: Auth-Art Backgrounds & Asset Integrity", () => {
 	});
 
 	it("3.2 DoctorPrivacyShield card and HUD elements maintain WCAG AA contrast", () => {
+		const darkOverlayAlpha = calculateAdaptiveScrimAlpha("#090d16");
+		assert.ok(darkOverlayAlpha >= 0 && darkOverlayAlpha <= 1, "Adaptive scrim alpha stays bounded [0, 1]");
+
 		// Card background: rgba(22, 27, 46, 0.78) over dark art background #090d16
 		const cardBgRgb = blendRgbaOverRgb(22, 27, 46, 0.78, parseHexColor("#090d16"));
 

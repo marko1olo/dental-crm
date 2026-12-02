@@ -7,6 +7,7 @@ import { LabOrderCardItem } from "./LabOrderCardItem";
 import type { LabOrderFilterKey } from "./labOrdersTypes";
 import { useWorkspaceProfile } from "../../hooks/useWorkspaceProfile";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
+import { DenteButton } from "../ui";
 import "./LabOrdersPanel.css";
 
 export type { LabOrder } from "./labOrdersTypes";
@@ -70,27 +71,30 @@ function LabOrdersPanelContent({ patientId }: { readonly patientId: string }): R
 				</div>
 
 				<div className="flex items-center gap-2 shrink-0">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => void logic.fetchOrders()}
 						disabled={logic.loading}
-						className="secondary-button min-h-[38px] px-2.5 py-1.5 text-xs font-medium rounded-xl border border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer inline-flex items-center gap-1 transition-colors"
+						className="px-2.5 text-xs font-medium rounded-xl text-[var(--muted)] hover:text-[var(--ink)] gap-1"
 						title="Обновить список нарядов ЗТЛ"
 					>
 						<RefreshCw className={`w-3.5 h-3.5 ${logic.loading ? "animate-spin" : ""}`} />
 						<span className="hidden sm:inline">Обновить</span>
-					</button>
+					</DenteButton>
 
 					{/* Мандат 8am: Ровно 1 Primary CTA кнопка в Teal */}
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
 						onClick={logic.handleOpenCreateOrder}
-						className="primary-button h-9 px-3.5 rounded-lg text-xs font-medium shadow-xs cursor-pointer inline-flex items-center gap-1.5 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white active:scale-95 transition-transform shrink-0"
+						className="px-3.5 text-xs font-medium shadow-xs gap-1.5 shrink-0"
 						data-testid="lab-order-panel-create-btn"
 					>
 						<Plus className="w-4 h-4 shrink-0" />
 						<span>+ Новый наряд в ЗТЛ</span>
-					</button>
+					</DenteButton>
 				</div>
 			</header>
 
@@ -104,15 +108,17 @@ function LabOrdersPanelContent({ patientId }: { readonly patientId: string }): R
 						const count = logic.filterCounts[key];
 						const isActive = logic.filter === key;
 						return (
-							<button
+							<DenteButton
 								key={key}
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => logic.setFilter(key)}
 								data-testid={`lab-filter-${key}`}
-								className={`min-h-[32px] px-3 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer shrink-0 ${
+								className={`px-3 text-xs font-semibold gap-1.5 whitespace-nowrap shrink-0 ${
 									isActive
 										? "bg-[var(--paper)] text-[var(--ink)] shadow-xs font-bold border border-[var(--line)]"
-										: "text-[var(--muted)] hover:text-[var(--ink)] bg-transparent border border-transparent"
+										: "text-[var(--muted)] hover:text-[var(--ink)]"
 								}`}
 							>
 								<span>{label}</span>
@@ -125,7 +131,7 @@ function LabOrdersPanelContent({ patientId }: { readonly patientId: string }): R
 								>
 									{count}
 								</span>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</nav>
@@ -141,13 +147,15 @@ function LabOrdersPanelContent({ patientId }: { readonly patientId: string }): R
 						<AlertCircle className="w-4 h-4 text-[var(--danger)] shrink-0" />
 						<span>{logic.error}</span>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => void logic.fetchOrders()}
-						className="px-2.5 py-1 rounded-lg bg-[var(--paper)] text-[var(--danger-ink)] border border-[var(--danger-line)] font-medium hover:bg-[var(--danger-soft)] transition-colors cursor-pointer shrink-0"
+						className="px-2.5 text-[var(--danger-ink)] border-[var(--danger-line)] font-medium hover:bg-[var(--danger-soft)] shrink-0"
 					>
 						Повторить
-					</button>
+					</DenteButton>
 				</div>
 			)}
 
@@ -170,15 +178,16 @@ function LabOrdersPanelContent({ patientId }: { readonly patientId: string }): R
 							Оформите заказ на изготовление коронок, мостовидных протезов или вкладок для этого пациента.
 						</p>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
 						onClick={logic.handleOpenCreateOrder}
-						className="primary-button h-9 px-4 inline-flex items-center gap-1.5 text-xs font-medium rounded-lg shadow-xs cursor-pointer bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white"
+						className="px-4 gap-1.5 text-xs font-medium shadow-xs"
 						data-testid="lab-order-panel-create-empty-btn"
 					>
 						<Plus className="w-4 h-4" />
 						<span>+ Заказ в лабораторию</span>
-					</button>
+					</DenteButton>
 				</div>
 			) : logic.filteredOrders.length === 0 ? (
 				<div className="p-6 text-center bg-[var(--paper-soft)] rounded-2xl border border-[var(--line)] text-xs text-[var(--muted)]">

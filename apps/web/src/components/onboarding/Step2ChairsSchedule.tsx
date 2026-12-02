@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { DentalChairUnit } from "../icons/DentalIcons";
 import { useOnboardingStore } from "../../store/onboardingStore";
+import { DenteButton } from "../ui/DenteButton";
 import { useShallow } from "zustand/react/shallow";
 
 export function Step2ChairsSchedule() {
@@ -93,7 +94,9 @@ export function Step2ChairsSchedule() {
 									Основное
 								</span>
 							) : (
-								<button
+								<DenteButton
+									variant="secondary"
+									size="sm"
 									type="button"
 									className="chair-set-default-btn"
 									onClick={() => {
@@ -104,9 +107,11 @@ export function Step2ChairsSchedule() {
 									title="Сделать основным креслом"
 								>
 									Сделать основным
-								</button>
+								</DenteButton>
 							)}
-							<button
+							<DenteButton
+								variant="destructive-ghost"
+								size="sm"
 								type="button"
 								className="chair-delete-btn"
 								onClick={() => removeChair(chair.id)}
@@ -115,7 +120,7 @@ export function Step2ChairsSchedule() {
 								aria-label={`Удалить ${chair.name}`}
 							>
 								<Trash2 size={15} aria-hidden="true" />
-							</button>
+							</DenteButton>
 						</div>
 					))}
 
@@ -128,10 +133,10 @@ export function Step2ChairsSchedule() {
 							onChange={(e) => setNewChairInput(e.target.value)}
 							className="add-chair-input"
 						/>
-						<button type="submit" className="add-chair-btn">
+						<DenteButton variant="secondary" size="md" type="submit" className="add-chair-btn">
 							<Plus size={16} aria-hidden="true" />
 							Добавить установку
-						</button>
+						</DenteButton>
 					</form>
 				</div>
 			</div>
@@ -205,7 +210,9 @@ export function Step2ChairsSchedule() {
 						{WEEKDAY_LABELS.map((day) => {
 							const isActive = schedule.workingDays.includes(day.value);
 							return (
-								<button
+								<DenteButton
+									variant={isActive ? "primary" : "secondary"}
+									size="sm"
 									key={day.value}
 									type="button"
 									className={`weekday-pill ${isActive ? "active" : ""}`}
@@ -215,7 +222,7 @@ export function Step2ChairsSchedule() {
 								>
 									<span className="day-name-short">{day.shortLabel}</span>
 									<span className="day-status-dot" aria-hidden="true" />
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>

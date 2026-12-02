@@ -11,6 +11,7 @@
 
 import React, { memo } from "react";
 import { Delete } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import { triggerHaptic } from "../../../native/mobileBridge";
 
 export interface SelfCheckinNumericKeypadProps {
@@ -48,120 +49,57 @@ export const SelfCheckinNumericKeypad: React.FC<SelfCheckinNumericKeypadProps> =
 
 	return (
 		<div
-			className="kiosk-keypad-grid"
-			style={{
-				display: "grid",
-				gridTemplateColumns: "repeat(3, 1fr)",
-				gap: "8px",
-				maxWidth: "320px",
-				margin: "0 auto 10px auto",
-			}}
+			className="kiosk-keypad-grid grid grid-cols-3 gap-2 max-w-[320px] mx-auto mb-2.5"
 			data-testid="kiosk-keypad"
 		>
 			{DIGIT_KEYS.map((num) => (
-				<button
+				<DenteButton
 					key={num}
-					type="button"
-					className="kiosk-keypad-btn"
+					variant="secondary"
+					size="lg"
+					className="kiosk-keypad-btn min-w-[64px] min-h-[56px] rounded-[14px] text-[22px] font-bold"
 					disabled={disabled}
 					onClick={() => handleDigit(String(num))}
 					data-testid={`keypad-digit-${num}`}
-					style={{
-						minWidth: "64px",
-						minHeight: "56px",
-						borderRadius: "14px",
-						fontSize: "22px",
-						fontWeight: 700,
-						backgroundColor: "var(--paper-card, var(--paper))",
-						border: "1.5px solid var(--line)",
-						color: "var(--ink)",
-						display: "flex",
-						alignItems: "center",
-						justifyContent: "center",
-						cursor: disabled ? "not-allowed" : "pointer",
-						touchAction: "manipulation",
-						boxShadow: "0 2px 4px rgba(0,0,0,0.03)",
-						opacity: disabled ? 0.6 : 1,
-					}}
 				>
 					{num}
-				</button>
+				</DenteButton>
 			))}
 
-			{/* Clear Button */}
-			<button
-				type="button"
-				className="kiosk-keypad-btn"
+			<DenteButton
+				variant="secondary"
+				size="lg"
+				className="kiosk-keypad-btn min-w-[64px] min-h-[56px] rounded-[14px] text-[15px] font-bold text-[var(--ink-muted)] bg-[var(--paper-soft)]"
 				disabled={disabled}
 				onClick={handleClearClick}
 				title="Очистить ввод"
 				data-testid="keypad-clear"
-				style={{
-					minWidth: "64px",
-					minHeight: "56px",
-					borderRadius: "14px",
-					fontSize: "15px",
-					fontWeight: 700,
-					backgroundColor: "var(--paper-soft, var(--paper))",
-					border: "1.5px solid var(--line)",
-					color: "var(--muted)",
-					cursor: disabled ? "not-allowed" : "pointer",
-					touchAction: "manipulation",
-					opacity: disabled ? 0.6 : 1,
-				}}
 			>
 				C
-			</button>
+			</DenteButton>
 
-			{/* Zero Button */}
-			<button
-				type="button"
-				className="kiosk-keypad-btn"
+			<DenteButton
+				variant="secondary"
+				size="lg"
+				className="kiosk-keypad-btn min-w-[64px] min-h-[56px] rounded-[14px] text-[22px] font-bold"
 				disabled={disabled}
 				onClick={() => handleDigit("0")}
 				data-testid="keypad-digit-0"
-				style={{
-					minWidth: "64px",
-					minHeight: "56px",
-					borderRadius: "14px",
-					fontSize: "22px",
-					fontWeight: 700,
-					backgroundColor: "var(--paper-card, var(--paper))",
-					border: "1.5px solid var(--line)",
-					color: "var(--ink)",
-					cursor: disabled ? "not-allowed" : "pointer",
-					touchAction: "manipulation",
-					opacity: disabled ? 0.6 : 1,
-				}}
 			>
 				0
-			</button>
+			</DenteButton>
 
-			{/* Backspace Button */}
-			<button
-				type="button"
-				className="kiosk-keypad-btn"
+			<DenteButton
+				variant="secondary"
+				size="lg"
+				className="kiosk-keypad-btn min-w-[64px] min-h-[56px] rounded-[14px] text-[var(--ink-muted)] bg-[var(--paper-soft)]"
 				disabled={disabled}
 				onClick={handleBackspaceClick}
 				title="Стереть последнюю цифру"
 				data-testid="keypad-backspace"
-				style={{
-					minWidth: "64px",
-					minHeight: "56px",
-					borderRadius: "14px",
-					backgroundColor: "var(--paper-soft, var(--paper))",
-					border: "1.5px solid var(--line)",
-					color: "var(--muted)",
-					display: "flex",
-					alignItems: "center",
-					justifyContent: "center",
-					cursor: disabled ? "not-allowed" : "pointer",
-					touchAction: "manipulation",
-					opacity: disabled ? 0.6 : 1,
-				}}
 			>
 				<Delete size={22} />
-			</button>
+			</DenteButton>
 		</div>
 	);
 });

@@ -9,6 +9,7 @@ import {
 	Stethoscope,
 } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../ui/DenteButton";
 import type { BookingCategoryOption } from "./contracts/bookingContracts";
 
 export interface BookingCategoryCardProps {
@@ -41,14 +42,16 @@ export const BookingCategoryCard: React.FC<BookingCategoryCardProps> = ({
 	const isEmergency = category.id === "emergency";
 
 	return (
-		<button
+		<DenteButton
+			variant="secondary"
+			size="md"
 			type="button"
 			onClick={() => onSelect(category)}
 			aria-pressed={isSelected}
-			className={`dbw-category-card group relative w-full text-left rounded-2xl p-3.5 sm:p-4 border transition-all duration-200 flex items-center justify-between gap-3 min-h-[64px] active:scale-[0.99] ${
+			className={`dbw-category-card group relative w-full h-auto text-left rounded-2xl p-3.5 sm:p-4 border justify-between gap-3 min-h-[64px] active:scale-[0.99] ${
 				isSelected
-					? "dbw-category-selected bg-teal-50/90 dark:bg-teal-950/40 border-teal-500 shadow-sm ring-1 ring-teal-500/30"
-					: "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-slate-50/50 dark:hover:bg-slate-800/50"
+					? "dbw-category-selected bg-[var(--primary-soft)] border-[var(--primary)] shadow-sm ring-1 ring-[var(--primary)]/30"
+					: "bg-[var(--paper)] border-[var(--line)] hover:bg-[var(--paper-soft)]"
 			}`}
 		>
 			<div className="flex items-center gap-3.5 min-w-0 flex-1">
@@ -57,8 +60,8 @@ export const BookingCategoryCard: React.FC<BookingCategoryCardProps> = ({
 						isEmergency
 							? "bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400"
 							: isSelected
-								? "bg-teal-600 text-white shadow-sm"
-								: "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 group-hover:text-teal-600 dark:group-hover:text-teal-400"
+								? "bg-[var(--primary)] text-white shadow-sm"
+								: "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 group-hover:text-[var(--primary)]"
 					}`}
 				>
 					{renderIcon(category.iconName)}
@@ -74,7 +77,7 @@ export const BookingCategoryCard: React.FC<BookingCategoryCardProps> = ({
 								className={`text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
 									isEmergency
 										? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300"
-										: "bg-teal-100 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300"
+										: "bg-[var(--primary-soft)] text-[var(--primary)]"
 								}`}
 							>
 								{category.badge}
@@ -99,7 +102,7 @@ export const BookingCategoryCard: React.FC<BookingCategoryCardProps> = ({
 
 			<div className="shrink-0 pl-1">
 				{isSelected ? (
-					<div className="w-6 h-6 rounded-full bg-teal-600 text-white flex items-center justify-center shadow-sm">
+					<div className="w-6 h-6 rounded-full bg-[var(--primary)] text-white flex items-center justify-center shadow-sm">
 						<Check size={14} strokeWidth={3} />
 					</div>
 				) : (
@@ -109,6 +112,6 @@ export const BookingCategoryCard: React.FC<BookingCategoryCardProps> = ({
 					/>
 				)}
 			</div>
-		</button>
+		</DenteButton>
 	);
 };

@@ -20,6 +20,7 @@ import {
 	type Canonical5LabStatus,
 } from "@dental/shared";
 import { mapDbStatusToStage, getStageMeta } from "../lab/dentalLabCatalogData";
+import { DenteButton } from "../ui";
 import type { LabOrder } from "./labOrdersTypes";
 
 export interface LabOrderCardItemProps {
@@ -209,23 +210,24 @@ export const LabOrderCardItem: React.FC<LabOrderCardItemProps> = ({
 					)}
 				</div>
 
-				{/* 1-Click быстрый перевод статуса у кресла (Мандат 8e) */}
+				{/* Быстрый перевод статуса у кресла (Мандат 8e) */}
 				{statusMeta.nextStatus && onStatusTransition && (
 					<div className="shrink-0 pt-1 sm:pt-0">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={() => {
 								if (statusMeta.nextStatus) {
 									onStatusTransition(order.id, statusMeta.nextStatus);
 								}
 							}}
-							className="w-full sm:w-auto min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--line)] hover:border-[var(--primary)] transition-all cursor-pointer inline-flex items-center justify-center gap-1.5 active:scale-95 shadow-2xs"
+							className="w-full sm:w-auto px-3 text-xs font-semibold rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--primary-soft)] text-[var(--primary)] hover:border-[var(--primary)] gap-1.5 shadow-2xs"
 							title={`Перевести статус наряд-заказа: ${statusMeta.nextActionLabel}`}
 						>
 							<CheckCircle2 className="w-3.5 h-3.5" />
 							<span>{statusMeta.nextActionLabel}</span>
 							<ChevronRight className="w-3 h-3 opacity-60" />
-						</button>
+						</DenteButton>
 					</div>
 				)}
 			</div>
@@ -234,54 +236,62 @@ export const LabOrderCardItem: React.FC<LabOrderCardItemProps> = ({
 			<div className="flex flex-wrap items-center justify-between gap-1.5 pt-2 border-t border-[var(--line-subtle,rgba(0,0,0,0.06))]">
 				<div className="flex items-center gap-1.5 flex-wrap">
 					{onOpenPrintOrder && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onOpenPrintOrder(order)}
-							className="secondary-button min-h-[34px] px-2.5 py-1 text-xs font-medium rounded-lg inline-flex items-center gap-1 text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer"
+							className="px-2.5 text-xs font-medium gap-1"
 							title="Печать заказа (Бланк ЗТЛ-1)"
 							aria-label="Печать заказа (Бланк ЗТЛ-1)"
 						>
 							<Printer className="w-3.5 h-3.5 text-[var(--muted)]" />
 							<span>Печать заказа</span>
-						</button>
+						</DenteButton>
 					)}
 
 					{onCopyPortalLink && order.secureToken && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onCopyPortalLink(order.secureToken)}
-							className="secondary-button min-h-[34px] px-2.5 py-1 text-xs font-medium rounded-lg inline-flex items-center gap-1 text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer"
+							className="px-2.5 text-xs font-medium gap-1"
 							title="Скопировать ссылку для лаборатории"
 						>
 							<ExternalLink className="w-3.5 h-3.5 text-[var(--muted)]" />
 							<span className="hidden sm:inline">Ссылка технику</span>
 							<span className="sm:hidden">Технику</span>
-						</button>
+						</DenteButton>
 					)}
 
 					{onOpenTracking && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onOpenTracking(order)}
-							className="secondary-button min-h-[34px] px-2.5 py-1 text-xs font-medium rounded-lg inline-flex items-center gap-1 text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer"
+							className="px-2.5 text-xs font-medium gap-1"
 							title="Открыть этапы и таймлайн заказа"
 						>
 							<Eye className="w-3.5 h-3.5 text-[var(--muted)]" />
 							<span>Этапы</span>
-						</button>
+						</DenteButton>
 					)}
 				</div>
 
 				{onOpenEditOrder && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => onOpenEditOrder(order)}
-						className="secondary-button min-h-[34px] px-2.5 py-1 text-xs font-medium rounded-lg inline-flex items-center gap-1 text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer ml-auto"
+						className="px-2.5 text-xs font-medium gap-1 ml-auto"
 						title="Редактировать заказ в лабораторию"
 					>
 						<Edit2 className="w-3 h-3 text-[var(--muted)]" />
 						<span>Изменить</span>
-					</button>
+					</DenteButton>
 				)}
 			</div>
 		</article>

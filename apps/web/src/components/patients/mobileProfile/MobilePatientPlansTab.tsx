@@ -9,6 +9,7 @@ import type { Dashboard, Patient } from "@dental/shared";
 import { Activity, CheckCircle2, ChevronRight, Clock, Plus } from "lucide-react";
 import React, { useMemo } from "react";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 
 export interface MobileTreatmentPlanItem {
 	id: string;
@@ -48,18 +49,19 @@ export const MobilePatientPlansTab: React.FC<MobilePatientPlansTabProps> = ({
 				<h3 className="text-xs font-bold text-[var(--muted)] m-0">
 					Планы лечения ({patientPlans.length})
 				</h3>
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
 					onClick={() => {
 						if (onCreatePlan) onCreatePlan();
 						else showToast("Создание плана лечения доступно в приёме врача", "info");
 					}}
-					className="min-h-[44px] h-11 px-4 rounded-xl bg-[var(--primary)] text-white text-base font-bold inline-flex items-center gap-2 shadow-xs active:scale-95 cursor-pointer"
+					className="min-h-[44px] h-11 px-4 rounded-xl text-base font-bold gap-2 shadow-xs"
 					data-testid="mobile-btn-create-plan"
 				>
 					<Plus size={13} />
 					<span>Новый план</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			{patientPlans.length === 0 ? (
@@ -101,17 +103,19 @@ export const MobilePatientPlansTab: React.FC<MobilePatientPlansTabProps> = ({
 									<div className="font-mono font-bold text-teal-700 dark:text-teal-400">
 										{money(Number(plan.totalCostRub ?? plan.totalRub ?? 0))}
 									</div>
-									<button
+									<DenteButton
 										type="button"
+										variant="ghost"
+										size="sm"
 										onClick={() => {
 											if (onOpenPlan) onOpenPlan(plan.id);
 											else showToast(`Открыт план: ${plan.title || "План"}`, "info");
 										}}
-										className="text-xs font-bold text-[var(--teal)] inline-flex items-center gap-0.5 cursor-pointer hover:underline"
+										className="text-[var(--teal)] hover:underline font-bold gap-0.5"
 									>
 										<span>Подробнее</span>
-										<ChevronRight size={13} />
-									</button>
+										<ChevronRight className="w-3.5 h-3.5 shrink-0" />
+									</DenteButton>
 								</div>
 							</div>
 						);

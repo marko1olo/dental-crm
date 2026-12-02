@@ -1,5 +1,6 @@
 import React from "react";
 import { Stethoscope } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import { DOCTOR_CLINICAL_TAGS } from "./constants";
 import type { PatientGeneralInfo, PatientGeneralInfoUpdateFn } from "./types";
 
@@ -25,13 +26,13 @@ export const DoctorClinicalNotesCard: React.FC<DoctorClinicalNotesCardProps> = (
 
 			<div className="flex items-center gap-1.5 flex-wrap">
 				{DOCTOR_CLINICAL_TAGS.map((tag) => (
-					<button
-						key={tag} type="button"
-						className="min-h-[44px] sm:min-h-[28px] text-[11px] px-2 py-0.5 rounded-lg font-semibold bg-[var(--paper-strong)] text-[var(--ink)] border border-[var(--glass-border)] hover:bg-[var(--paper-soft)] hover:border-[var(--teal)] transition-all cursor-pointer"
+					<DenteButton
+						key={tag} type="button" variant="secondary" size="sm"
+						className="min-h-[44px] sm:min-h-[28px] h-7 text-[11px] px-2 font-semibold hover:border-[var(--teal)]"
 						onClick={() => onAppendDoctorTag(tag)} disabled={disabled}
 					>
 						<span>+ {tag}</span>
-					</button>
+					</DenteButton>
 				))}
 			</div>
 

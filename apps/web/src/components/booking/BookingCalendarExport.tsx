@@ -1,6 +1,7 @@
 import { CalendarPlus, Download, ExternalLink, MapPin, MessageSquare } from "lucide-react";
 import type React from "react";
 import { useCallback } from "react";
+import { DenteButton } from "../ui/DenteButton";
 import {
 	generateGoogleCalendarUrl,
 	generateIcsCalendarContent,
@@ -75,10 +76,10 @@ export const BookingCalendarExport: React.FC<BookingCalendarExportProps> = ({
 					Добавить напоминание в календарь:
 				</div>
 				<div className="dbw-export-actions-grid">
-					<button type="button" className="dbw-export-btn primary-button primary" onClick={handleDownloadIcs}>
+					<DenteButton variant="primary" size="md" type="button" className="dbw-export-btn primary-button primary" onClick={handleDownloadIcs}>
 						<Download size={16} />
 						<span>Скачать .ICS файл</span>
-					</button>
+					</DenteButton>
 					<a href={googleUrl} target="_blank" rel="noreferrer" className="dbw-export-btn secondary-button">
 						<CalendarPlus size={16} />
 						<span>Google Календарь</span>

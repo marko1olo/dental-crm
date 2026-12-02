@@ -5,8 +5,8 @@ import React, { createElement } from "react";
 globalThis.React = React;
 import { renderToStaticMarkup } from "react-dom/server";
 
-const { MobileSelfCheckinModal } = await import("../MobileSelfCheckinModal");
-const { SelfCheckinTicketSection } = await import("../SelfCheckinTicketSection");
+import { MobileSelfCheckinModal } from "../MobileSelfCheckinModal";
+import { SelfCheckinTicketSection } from "../SelfCheckinTicketSection";
 import {
 	createPhysiologicalNormSomaticQuestionnaire,
 	evaluateSomaticRisks,

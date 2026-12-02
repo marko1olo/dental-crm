@@ -1,5 +1,6 @@
-import { Search, X } from "lucide-react";
+import { Plus, Search, X } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 import { triggerHaptic } from "../../../native/mobileBridge";
 import { MobilePatientsFilterChips } from "./MobilePatientsFilterChips";
 import type { MobilePatientFilter } from "./types";
@@ -17,6 +18,7 @@ export interface MobilePatientsHeaderBarProps {
 	readonly onToggleLostPatients?: (() => void) | undefined;
 	readonly isLoadingLost?: boolean | undefined;
 	readonly onOpenTactileSearch: () => void;
+	readonly onCreatePatient: () => void;
 }
 
 export function MobilePatientsHeaderBar({
@@ -32,6 +34,7 @@ export function MobilePatientsHeaderBar({
 	onToggleLostPatients,
 	isLoadingLost = false,
 	onOpenTactileSearch,
+	onCreatePatient,
 }: MobilePatientsHeaderBarProps) {
 	return (
 		<div className="mobile-patients-header-bar">
@@ -43,14 +46,16 @@ export function MobilePatientsHeaderBar({
 						className="mobile-patients-search-input"
 						value={query}
 						onChange={(e) => onQueryChange(e.target.value)}
-						placeholder="ФИО или телефон пациента..."
+						placeholder="ФИО или телефон..."
 						aria-label="Поиск пациента"
 						data-testid="mobile-patients-search-input"
 					/>
 					{query ? (
-						<button
+						<DenteButton
 							type="button"
-							className="mobile-patients-search-clear"
+							variant="ghost"
+							size="sm"
+							className="mobile-patients-search-clear !w-8 !h-8 !min-w-[32px] !min-h-[32px] !p-0 !rounded-full"
 							onClick={() => {
 								triggerHaptic("light");
 								onClearQuery();
@@ -58,10 +63,25 @@ export function MobilePatientsHeaderBar({
 							aria-label="Очистить поиск"
 							data-testid="mobile-patients-search-clear"
 						>
-							<X size={15} aria-hidden="true" />
-						</button>
+							<X className="w-4 h-4 shrink-0" aria-hidden="true" />
+						</DenteButton>
 					) : null}
 				</div>
+
+				<DenteButton
+					type="button"
+					variant="primary"
+					className="mobile-patients-fab"
+					onClick={() => {
+						triggerHaptic("medium");
+						onCreatePatient();
+					}}
+					leftIcon={<Plus className="w-4 h-4 shrink-0" aria-hidden="true" />}
+					aria-label="Зарегистрировать нового пациента"
+					data-testid="mobile-fab-create-patient"
+				>
+					<span>Новый пациент</span>
+				</DenteButton>
 			</div>
 
 			<MobilePatientsFilterChips

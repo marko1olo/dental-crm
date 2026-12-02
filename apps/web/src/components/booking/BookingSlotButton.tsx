@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../ui/DenteButton";
 import type { BookingSlotItem } from "./contracts/bookingContracts";
 
 export interface BookingSlotButtonProps {
@@ -14,7 +15,9 @@ export const BookingSlotButton: React.FC<BookingSlotButtonProps> = ({
 	onSelectSlot,
 }) => {
 	return (
-		<button
+		<DenteButton
+			variant={isSelected ? "primary" : "secondary"}
+			size="md"
 			type="button"
 			key={slot.time}
 			className={`dbw-slot-btn ${isSelected ? "selected" : ""}`}
@@ -25,6 +28,6 @@ export const BookingSlotButton: React.FC<BookingSlotButtonProps> = ({
 			{isSelected && (
 				<Check size={14} className="dbw-slot-check" aria-hidden="true" />
 			)}
-		</button>
+		</DenteButton>
 	);
 };

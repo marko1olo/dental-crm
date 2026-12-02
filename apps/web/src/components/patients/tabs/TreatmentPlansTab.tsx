@@ -46,6 +46,7 @@ import { TreatmentPlansDoctorDiscountModal } from "./treatmentPlans/TreatmentPla
 import { TreatmentPlansSavedListSelector } from "./treatmentPlans/TreatmentPlansSavedListSelector";
 import { useTreatmentPlansHydration } from "./treatmentPlans/useTreatmentPlansHydration";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { DenteButton } from "../../ui";
 
 // Re-export constants and types for complete backward compatibility
 export {
@@ -193,14 +194,16 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 					<p className="text-xs text-[var(--muted)] max-w-sm mb-4">
 						{fetchError}
 					</p>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={() => setReloadTrigger((n) => n + 1)}
-						className="min-h-[44px] px-4 py-2 text-xs font-bold rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] inline-flex items-center gap-2 cursor-pointer shadow-xs"
+						className="max-sm:min-h-[44px] rounded-xl shadow-xs"
 					>
-						<RefreshCw className="w-3.5 h-3.5" />
+						<RefreshCw className="w-3.5 h-3.5 shrink-0" />
 						<span>Повторить попытку</span>
-					</button>
+					</DenteButton>
 				</div>
 			);
 		}
@@ -221,15 +224,17 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 					<p className="text-xs sm:text-sm text-[var(--muted)] max-w-md mb-6">
 						Составьте комплексный план терапии, хирургии или ортопедии с 3 альтернативными сметами для пациента
 					</p>
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="md"
 						onClick={() => handleOpenPresenter(undefined, "optimum")}
-						className="primary-button min-h-[44px] px-6 py-2.5 text-xs sm:text-sm font-bold rounded-xl inline-flex items-center gap-2 shadow-sm transition-transform active:scale-95 cursor-pointer"
+						className="max-sm:min-h-[44px] px-6 rounded-xl shadow-sm"
 						data-testid="btn-create-treatment-plan"
 					>
-						<Plus className="w-4 h-4" />
+						<Plus className="w-4 h-4 shrink-0" />
 						<span>+ Составить план лечения</span>
-					</button>
+					</DenteButton>
 				</div>
 			);
 		}
@@ -271,29 +276,33 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 
 							{/* Вспомогательные действия: скидки и копирование */}
 							<div className="flex items-center gap-2">
-								<button
+								<DenteButton
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() => setIsDiscountsModalOpen(true)}
-									className="min-h-[44px] px-3 py-1.5 text-xs font-semibold rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--line-subtle)] inline-flex items-center gap-1.5 transition-all cursor-pointer"
+									className="max-sm:min-h-[44px] rounded-xl bg-[var(--paper-soft)]"
 									data-testid="btn-open-doctor-discounts"
 									title="Скидка врача от 0% до 100%"
 								>
-									<Percent className="w-3.5 h-3.5 text-[var(--success)]" />
+									<Percent className="w-3.5 h-3.5 shrink-0 text-[var(--success)]" />
 									<span>
 										{doctorDiscountPercent > 0 ? `Скидка ${doctorDiscountPercent}%` : "Скидка врача"}
 									</span>
-								</button>
+								</DenteButton>
 
-								<button
+								<DenteButton
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={handleCopyTierSummary}
-									className="min-h-[44px] px-3 py-1.5 text-xs font-semibold rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--line-subtle)] inline-flex items-center gap-1.5 transition-all cursor-pointer"
+									className="max-sm:min-h-[44px] rounded-xl bg-[var(--paper-soft)]"
 									data-testid="btn-copy-plan-summary"
 									title="Скопировать смету для мессенджера"
 								>
-									<Copy className="w-3.5 h-3.5 text-[var(--muted)]" />
+									<Copy className="w-3.5 h-3.5 shrink-0 text-[var(--muted)]" />
 									<span>{copiedFeedback ? "Скопировано!" : "В мессенджер"}</span>
-								</button>
+								</DenteButton>
 							</div>
 						</div>
 
@@ -332,62 +341,72 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 
 							{/* Кнопки действий: ровно 1 Primary CTA */}
 							<div className="flex items-center gap-2 flex-wrap">
-								<button
+								<DenteButton
 									type="button"
+									variant="secondary"
+									size="md"
 									onClick={() => handlePrint(false)}
-									className="min-h-[44px] px-3.5 py-2 text-xs font-semibold rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--line-subtle)] inline-flex items-center gap-1.5 transition-all cursor-pointer"
+									className="max-sm:min-h-[44px] rounded-xl bg-[var(--paper-soft)]"
 									data-testid="btn-print-treatment-plan"
 									title="Печать плана лечения и сметы"
 								>
-									<Printer className="w-4 h-4 text-[var(--muted)]" />
+									<Printer className="w-4 h-4 shrink-0 text-[var(--muted)]" />
 									<span>Печать сметы</span>
-								</button>
+								</DenteButton>
 
-								<button
+								<DenteButton
 									type="button"
+									variant="secondary"
+									size="md"
 									onClick={() => handlePrint(true)}
-									className="min-h-[44px] px-3 py-2 text-xs font-semibold rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] inline-flex items-center gap-1 transition-all cursor-pointer"
+									className="max-sm:min-h-[44px] rounded-xl bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)]"
 									data-testid="btn-print-draft-plan"
 									title="Печать со штампом ЧЕРНОВИК"
 								>
 									<span>Черновик</span>
-								</button>
+								</DenteButton>
 
-								<button
+								<DenteButton
 									type="button"
+									variant="secondary"
+									size="md"
 									onClick={() => setIsActPrintOpen(true)}
-									className="min-h-[44px] px-3.5 py-2 text-xs font-semibold rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--line-subtle)] inline-flex items-center gap-1.5 transition-all cursor-pointer"
+									className="max-sm:min-h-[44px] rounded-xl bg-[var(--paper-soft)]"
 									data-testid="btn-print-act"
 									title="Печать акта сдачи-приемки выполненных работ и списания материалов"
 								>
-									<ClipboardList className="w-4 h-4 text-[var(--muted)]" />
+									<ClipboardList className="w-4 h-4 shrink-0 text-[var(--muted)]" />
 									<span>Акт работ</span>
-								</button>
+								</DenteButton>
 
 								{onSendToCheckout && (
-									<button
+									<DenteButton
 										type="button"
+										variant="secondary"
+										size="md"
 										onClick={() => onSendToCheckout(selectedTier, discountedTotalRub, rublesToKopecks(discountedTotalRub))}
-										className="min-h-[44px] px-3.5 py-2 text-xs font-semibold rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--line-subtle)] inline-flex items-center gap-1.5 transition-all cursor-pointer"
+										className="max-sm:min-h-[44px] rounded-xl bg-[var(--paper-soft)]"
 										data-testid="btn-send-to-checkout"
 										title="Передать смету в кассу для формирования чека"
 									>
-										<CreditCard className="w-4 h-4 text-[var(--muted)]" />
+										<CreditCard className="w-4 h-4 shrink-0 text-[var(--muted)]" />
 										<span>В кассу</span>
-									</button>
+									</DenteButton>
 								)}
 
 								{/* ЕДИНСТВЕННЫЙ PRIMARY CTA НА ВИДИМЫЙ КОНТЕКСТ */}
-								<button
+								<DenteButton
 									type="button"
+									variant="primary"
+									size="md"
 									onClick={() => handleOpenPresenter(activePlan?.id, selectedTier)}
-									className="primary-button min-h-[44px] px-5 py-2 text-xs font-bold rounded-xl inline-flex items-center gap-2 shadow-sm transition-transform active:scale-95 cursor-pointer"
+									className="max-sm:min-h-[44px] px-5 rounded-xl shadow-sm"
 									data-testid="btn-primary-plan-action"
 								>
-									<Calendar className="w-4 h-4" />
+									<Calendar className="w-4 h-4 shrink-0" />
 									<span>Открыть презентацию</span>
-									<ChevronRight className="w-3.5 h-3.5 opacity-80" />
-								</button>
+									<ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-80" />
+								</DenteButton>
 							</div>
 						</div>
 					</div>
@@ -399,15 +418,17 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 						<h4 className="text-xs font-semibold text-[var(--muted)] m-0">
 							Позиции процедур ({effectiveItems.length})
 						</h4>
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => handleOpenPresenter(activePlan?.id, selectedTier)}
-							className="min-h-[36px] px-3 py-1.5 text-xs font-semibold rounded-lg bg-[var(--teal)]/10 text-[var(--teal,var(--brand-primary))] hover:bg-[var(--teal)]/20 inline-flex items-center gap-1.5 border-0 cursor-pointer"
+							className="bg-[var(--teal)]/10 text-[var(--teal,var(--brand-primary))] hover:bg-[var(--teal)]/20"
 							data-testid="btn-open-interactive-presenter"
 						>
-							<Calendar className="w-3.5 h-3.5" />
+							<Calendar className="w-3.5 h-3.5 shrink-0" />
 							<span>Интерактивная студия планов</span>
-						</button>
+						</DenteButton>
 					</div>
 
 					<TreatmentPlansList

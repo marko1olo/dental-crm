@@ -8,6 +8,8 @@ import {
 	Phone,
 	ShieldCheck,
 } from "lucide-react";
+import { DenteButton } from "../../../ui/DenteButton";
+import { DenteSegmented } from "../../../ui/DenteSegmented";
 import type { PatientAppointment } from "./types";
 
 export interface CabinetAppointmentsTabProps {
@@ -35,31 +37,28 @@ export const CabinetAppointmentsTab: React.FC<CabinetAppointmentsTabProps> = mem
 
 	return (
 		<main className="tg-tab-content">
-			{/* Переключатель «Предстоящие» / «Прошедшие» в стиле Apple Segmented Bar */}
-			<div className="tg-segmented-control">
-				<button
-					type="button"
-					className={`tg-segment-btn ${appointmentFilter === "upcoming" ? "active" : ""}`}
-					onClick={() => {
-						onChangeAppointmentFilter("upcoming");
-						onTriggerHaptic?.("light");
-					}}
-				>
-					<Clock size={14} />
-					<span>Предстоящие ({appointments.filter((a) => !a.isPast).length})</span>
-				</button>
-				<button
-					type="button"
-					className={`tg-segment-btn ${appointmentFilter === "past" ? "active" : ""}`}
-					onClick={() => {
-						onChangeAppointmentFilter("past");
-						onTriggerHaptic?.("light");
-					}}
-				>
-					<CheckCircle2 size={14} />
-					<span>Прошедшие ({appointments.filter((a) => a.isPast).length})</span>
-				</button>
-			</div>
+			{/* Переключатель «Предстоящие» / «Прошедшие» */}
+			<DenteSegmented
+				ariaLabel="Фильтр записей"
+				fullWidth
+				value={appointmentFilter}
+				onChange={(val) => {
+					onChangeAppointmentFilter(val);
+					onTriggerHaptic?.("light");
+				}}
+				options={[
+					{
+						value: "upcoming",
+						label: `Предстоящие (${appointments.filter((a) => !a.isPast).length})`,
+						icon: <Clock className="w-3.5 h-3.5 shrink-0" />,
+					},
+					{
+						value: "past",
+						label: `Прошедшие (${appointments.filter((a) => a.isPast).length})`,
+						icon: <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />,
+					},
+				]}
+			/>
 
 			{/* Список визитов (Grouped Card List) */}
 			<div className="tg-card-list">
@@ -126,14 +125,16 @@ export const CabinetAppointmentsTab: React.FC<CabinetAppointmentsTabProps> = mem
 							{!app.isPast ? (
 								<div className="tg-appointment-actions">
 									{!app.isConfirmed ? (
-										<button
-											type="button"
-											className="tg-cta-button tg-confirm-btn"
+										<DenteButton
+											variant="secondary"
+											size="md"
+											fullWidth
+											className="tg-confirm-btn"
+											leftIcon={<CheckCircle2 className="w-4 h-4 shrink-0" />}
 											onClick={() => onConfirmAppointment(app.id)}
 										>
-											<CheckCircle2 size={16} />
-											<span>Подтвердить визит</span>
-										</button>
+											Подтвердить визит
+										</DenteButton>
 									) : (
 										<div className="tg-confirmed-note">
 											<ShieldCheck size={14} className="text-[var(--primary)]" />
@@ -190,13 +191,14 @@ export const CabinetAppointmentsTab: React.FC<CabinetAppointmentsTabProps> = mem
 					<div className="tg-quick-book-title">Нужен осмотр или чистка?</div>
 					<div className="tg-quick-book-subtitle">Выберите свободное время к вашему доктору</div>
 				</div>
-				<button
-					type="button"
-					className="tg-book-accent-btn"
+				<DenteButton
+					variant="primary"
+					size="md"
 					onClick={onBookNew}
+					leftIcon={<Calendar className="w-4 h-4 shrink-0" />}
 				>
-					<span>+ Записаться</span>
-				</button>
+					Записаться
+				</DenteButton>
 			</div>
 		</main>
 	);

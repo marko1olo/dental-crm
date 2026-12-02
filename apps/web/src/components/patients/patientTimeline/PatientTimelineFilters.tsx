@@ -1,5 +1,6 @@
 import React from "react";
 import { Filter, Scan } from "lucide-react";
+import { DenteButton } from "../../ui";
 import {
 	TIMELINE_DATE_PRESETS,
 	type TimelineDatePreset,
@@ -46,14 +47,16 @@ export const PatientTimelineFilters: React.FC<PatientTimelineFiltersProps> = ({
 
 				<div className="flex items-center gap-0.5 p-0.5 bg-[#080d18] rounded-lg border border-[#1e2d47]" data-testid="timeline-date-presets-bar">
 					{TIMELINE_DATE_PRESETS.map((preset) => (
-						<button
+						<DenteButton
 							key={preset.id}
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => {
 								onSelectDatePreset(preset.id);
 								if (preset.id !== "all") onSelectDateFilter("all");
 							}}
-							className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-all cursor-pointer ${
+							className={`px-2 py-1 h-7 min-h-0 text-[11px] font-semibold rounded-md ${
 								selectedDatePreset === preset.id
 									? "bg-[#00C853] text-[#012812] font-black shadow-xs"
 									: "text-slate-400 hover:text-white hover:bg-[#131f33]"
@@ -61,7 +64,7 @@ export const PatientTimelineFilters: React.FC<PatientTimelineFiltersProps> = ({
 							data-testid={`timeline-date-preset-${preset.id}`}
 						>
 							{preset.label}
-						</button>
+						</DenteButton>
 					))}
 				</div>
 
@@ -80,16 +83,18 @@ export const PatientTimelineFilters: React.FC<PatientTimelineFiltersProps> = ({
 			</div>
 
 			{onOpenTactileSearch && (
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onOpenTactileSearch}
-					className="inline-flex items-center gap-1.5 h-7 px-3 text-xs font-bold rounded-lg bg-[#2E8B57] hover:bg-[#237A4B] text-white shadow-xs active:scale-95 transition-all cursor-pointer"
+					className="gap-1.5 h-7 min-h-0 px-3 text-xs font-bold rounded-lg bg-[#2E8B57] hover:bg-[#237A4B] border-[#2E8B57] text-white shadow-xs"
 					data-testid="btn-timeline-open-tactile-search"
 					title="Открыть тактильную матрицу поиска исследований (Аппарат + Период)"
 				>
 					<Filter className="w-3.5 h-3.5" />
 					<span>Матрица поиска</span>
-				</button>
+				</DenteButton>
 			)}
 		</div>
 	);

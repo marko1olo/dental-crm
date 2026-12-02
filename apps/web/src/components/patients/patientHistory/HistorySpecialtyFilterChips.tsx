@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui";
 import { type ClinicalSpecialty, SPECIALTY_FILTERS } from "./types";
 
 interface HistorySpecialtyFilterChipsProps {
@@ -18,14 +19,18 @@ export const HistorySpecialtyFilterChips: React.FC<HistorySpecialtyFilterChipsPr
 				const isActive = selectedSpecialty === filter.id;
 
 				return (
-					<button
-						key={filter.id} type="button" onClick={() => onSelectSpecialty(filter.id)}
+					<DenteButton
+						key={filter.id}
+						type="button"
+						variant="ghost"
+						size="sm"
+						onClick={() => onSelectSpecialty(filter.id)}
 						className={`clinical-filter-chip ${isActive ? "active" : ""}`}
 						data-testid={`filter-specialty-${filter.id}`}
 					>
 						<span>{filter.label}</span>
 						<span className="opacity-75 text-[11px] font-mono">({count})</span>
-					</button>
+					</DenteButton>
 				);
 			})}
 		</div>

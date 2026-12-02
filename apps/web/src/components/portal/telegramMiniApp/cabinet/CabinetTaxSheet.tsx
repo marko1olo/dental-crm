@@ -8,6 +8,8 @@ import {
 	X,
 } from "lucide-react";
 import { generateQrCodeSvg } from "@dental/shared";
+import { DenteButton } from "../../../ui/DenteButton";
+import { DenteSegmented } from "../../../ui/DenteSegmented";
 
 export type PayerType = "self" | "child" | "spouse";
 
@@ -124,17 +126,18 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 							Для оформления социального вычета на лечение (13%)
 						</div>
 					</div>
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						aria-label="Закрыть"
-						className="w-9 h-9 max-sm:h-11 max-sm:w-11 min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] rounded-full bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)] border border-[var(--line)] flex items-center justify-center shrink-0"
+						className="rounded-full shrink-0"
 						onClick={() => {
 							onClose();
 							onTriggerHaptic?.("light");
 						}}
 					>
-						<X size={16} />
-					</button>
+						<X className="w-4 h-4 shrink-0" />
+					</DenteButton>
 				</div>
 
 				{/* Тело шторки */}
@@ -146,21 +149,20 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 								<label className="tg-field-label">
 									Налоговый период (год оплаты):
 								</label>
-								<div className="flex gap-2">
-									{availableTaxYears.map((y) => (
-										<button
-											key={y}
-											type="button"
-											className={`tg-chip-selector-btn ${taxYear === y ? "active" : ""}`}
-											onClick={() => {
-												onChangeTaxYear(y);
-												onTriggerHaptic?.("light");
-											}}
-										>
-											{y} год
-										</button>
-									))}
-								</div>
+								<DenteSegmented
+									ariaLabel="Налоговый период"
+									fullWidth
+									size="sm"
+									value={String(taxYear)}
+									onChange={(val) => {
+										onChangeTaxYear(Number(val));
+										onTriggerHaptic?.("light");
+									}}
+									options={availableTaxYears.map((y) => ({
+										value: String(y),
+										label: `${y} год`,
+									}))}
+								/>
 							</div>
 
 							{/* Кто выступает налогоплательщиком */}
@@ -168,21 +170,20 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 								<label className="tg-field-label">
 									Кто выступает налогоплательщиком:
 								</label>
-								<div className="flex gap-2">
-									{PAYER_TYPE_OPTIONS.map((opt) => (
-										<button
-											key={opt.id}
-											type="button"
-											className={`tg-chip-selector-btn ${payerType === opt.id ? "active" : ""}`}
-											onClick={() => {
-												onChangePayerType(opt.id);
-												onTriggerHaptic?.("light");
-											}}
-										>
-											{opt.label}
-										</button>
-									))}
-								</div>
+								<DenteSegmented
+									ariaLabel="Налогоплательщик"
+									fullWidth
+									size="sm"
+									value={payerType}
+									onChange={(val) => {
+										onChangePayerType(val);
+										onTriggerHaptic?.("light");
+									}}
+									options={PAYER_TYPE_OPTIONS.map((opt) => ({
+										value: opt.id,
+										label: opt.label,
+									}))}
+								/>
 							</div>
 
 							{/* Поля реквизитов налогоплательщика */}
@@ -272,7 +273,7 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 
 							{/* Сводка и итоговая кнопка */}
 							{totalYearExpense === 0 ? (
-								<div className="p-3 rounded-xl bg-[var(--warning-soft,rgba(245,158,11,0.12))] border border-[var(--warning,#f59e0b)]/30 text-[var(--ink)] text-xs">
+								<div className="p-3 rounded-xl bg-[var(--warning-soft)] border border-[var(--warning)]/30 text-[var(--ink)] text-xs">
 									За {taxYear} год оплат не зарегистрировано. Справка для налогового вычета формируется строго на основании фактических фискальных чеков.
 								</div>
 							) : null}
@@ -286,17 +287,18 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 								</span>
 							</div>
 
-							<button
-								type="button"
-								className="tg-cta-button"
+							<DenteButton
+								variant="primary"
+								size="md"
+								fullWidth
+								leftIcon={<CheckCircle2 className="w-4 h-4 shrink-0" />}
 								onClick={() => {
 									onGenerateCert();
 									onTriggerHaptic?.("heavy");
 								}}
 							>
-								<CheckCircle2 size={18} />
-								<span>Сформировать справку для налогового вычета (13% НДФЛ)</span>
-							</button>
+								Сформировать справку для налогового вычета (13% НДФЛ)
+							</DenteButton>
 						</>
 					) : (
 						/* Состояние готовой справки с печатью и QR-кодом */
@@ -367,29 +369,31 @@ export const CabinetTaxSheet: React.FC<CabinetTaxSheetProps> = memo(({
 
 							{/* Кнопки скачивания и отправки */}
 							<div className="space-y-2">
-								<button
-									type="button"
-									className="tg-cta-button"
+								<DenteButton
+									variant="primary"
+									size="md"
+									fullWidth
+									leftIcon={<Download className="w-4 h-4 shrink-0" />}
 									onClick={() => {
 										onDownloadTaxCert();
 										onTriggerHaptic?.("medium");
 									}}
 								>
-									<Download size={18} />
-									<span>Скачать справку (PDF с печатью)</span>
-								</button>
+									Скачать справку (PDF с печатью)
+								</DenteButton>
 
-								<button
-									type="button"
-									className="w-full min-h-[44px] py-2.5 rounded-xl bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] font-bold text-xs flex items-center justify-center gap-2 border border-[var(--line)]"
+								<DenteButton
+									variant="secondary"
+									size="md"
+									fullWidth
+									leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0" />}
 									onClick={() => {
 										onResetCert();
 										onTriggerHaptic?.("light");
 									}}
 								>
-									<RefreshCw size={14} />
-									<span>Изменить реквизиты или год</span>
-								</button>
+									Изменить реквизиты или год
+								</DenteButton>
 							</div>
 
 							{taxCopiedNotice && (

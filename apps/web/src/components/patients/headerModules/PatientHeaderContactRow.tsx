@@ -1,7 +1,9 @@
 import { Calendar, Copy, Phone } from "lucide-react";
 import React from "react";
+import { formatPhoneNumber } from "../../../utils/inputSanitation";
 import { showToast } from "../../GlobalToast";
 import { initiateOutboundCall } from "../../telephony/initiateOutboundCall";
+import { DenteButton } from "../../ui";
 import { PatientSentimentBadge } from "../PatientSentimentBadge";
 import type { PatientHeaderRecord } from "./patientHeaderTypes";
 
@@ -18,9 +20,11 @@ export const PatientHeaderContactRow: React.FC<PatientHeaderContactRowProps> = (
 	birthDateStr,
 	phone,
 }) => {
+	const formattedPhone = phone ? formatPhoneNumber(phone) : "";
+
 	const handleCopyPhone = () => {
 		if (typeof navigator !== "undefined" && navigator.clipboard) {
-			void navigator.clipboard.writeText(phone);
+			void navigator.clipboard.writeText(formattedPhone || phone);
 			showToast("Телефон скопирован в буфер", "success");
 		}
 	};
@@ -33,28 +37,32 @@ export const PatientHeaderContactRow: React.FC<PatientHeaderContactRowProps> = (
 					<span>{birthDateStr}</span>
 				</span>
 			)}
-			{phone ? (
+			{formattedPhone ? (
 				<span className="inline-flex items-center gap-1 font-mono font-semibold text-[var(--ink)] shrink-0">
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => initiateOutboundCall({ phone, patientId: resolvedPatient?.id, patientName: fullName })}
-						className="inline-flex items-center gap-1 text-[var(--teal,#0d9488)] hover:underline cursor-pointer group"
+						className="min-h-[28px] h-7 px-1 gap-1 text-[var(--primary)] hover:underline group"
 						title="Позвонить пациенту (IP-телефония АТС)"
-						aria-label={`Позвонить пациенту ${phone}`}
+						aria-label={`Позвонить пациенту ${formattedPhone}`}
 						data-testid="patient-header-phone-call-btn"
 					>
-						<Phone size={11} className="shrink-0 transition-transform group-hover:scale-110" />
-						<span className="font-mono text-[var(--ink)] group-hover:text-[var(--teal)] transition-colors">{phone}</span>
-					</button>
-					<button
+						<Phone size={12} className="shrink-0 transition-transform group-hover:scale-110" />
+						<span className="font-mono text-[var(--ink)] group-hover:text-[var(--primary)] transition-colors">{formattedPhone}</span>
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={handleCopyPhone}
-						className="p-0.5 rounded hover:bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer transition-colors"
+						className="w-7 h-7 min-w-[28px] min-h-[28px] p-0 text-[var(--muted)] hover:text-[var(--ink)] shrink-0"
 						title="Скопировать телефон"
 						aria-label="Скопировать телефон"
 					>
-						<Copy size={11} />
-					</button>
+						<Copy size={12} aria-hidden="true" />
+					</DenteButton>
 				</span>
 			) : (
 				<span className="italic shrink-0">Телефон не указан</span>

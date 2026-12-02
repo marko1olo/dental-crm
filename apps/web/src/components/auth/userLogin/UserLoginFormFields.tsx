@@ -1,5 +1,6 @@
 import React from "react";
 import { ArrowRight, Building2, Compass, Eye, EyeOff, KeyRound, Mail, Phone } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { IdentityType } from "../authSmartIdentity";
 
 interface UserLoginFormFieldsProps {
@@ -84,7 +85,9 @@ export function UserLoginFormFields({
 						disabled={loading}
 						autoComplete="current-password"
 					/>
-					<button
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						type="button"
 						className="auth-input-icon-btn"
 						onClick={() => setShowPassword((v) => !v)}
@@ -92,22 +95,30 @@ export function UserLoginFormFields({
 						aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
 					>
 						{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
-			<button type="submit" disabled={loading} className="auth-submit-btn auth-submit-btn--glow">
+			<DenteButton
+				variant="primary"
+				size="lg"
+				type="submit"
+				disabled={loading}
+				className="auth-submit-btn auth-submit-btn--glow"
+			>
 				{loading ? <div className="auth-spinner" /> : <>Войти в систему <ArrowRight size={18} /></>}
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
+				variant="secondary"
+				size="md"
 				type="button"
 				onClick={onSwitchToDemoTour}
 				disabled={loading}
 				className="auth-demo-btn"
 			>
 				<Compass size={16} /> Быстрый вход в Демо-тур (Без пароля)
-			</button>
+			</DenteButton>
 		</form>
 	);
 }

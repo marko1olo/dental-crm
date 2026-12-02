@@ -21,26 +21,12 @@ export function DoctorPrivacyShield({
 
 	if (!isOpen) return null;
 
-	const dominantBg = selectedArt?.dominantColor || "#0a0f1d";
+	const dominantColor = selectedArt?.dominantColor;
 
 	return (
 		<div
-			className={`dnt-doctor-privacy-shield ${className}`}
-			style={{
-				position: "fixed",
-				top: 0,
-				left: 0,
-				right: 0,
-				bottom: 0,
-				zIndex: 9999,
-				display: "flex",
-				alignItems: "center",
-				justifyContent: "center",
-				backgroundColor: dominantBg,
-				backdropFilter: "blur(24px)",
-				WebkitBackdropFilter: "blur(24px)",
-				transition: "opacity 0.25s ease-out",
-			}}
+			className={`dnt-doctor-privacy-shield fixed inset-0 z-[200] flex items-center justify-center bg-slate-950 backdrop-blur-2xl transition-opacity duration-200 ${className}`}
+			style={dominantColor ? { backgroundColor: dominantColor } : undefined}
 		>
 			{/* Фоновый арт */}
 			{selectedArt && !artError && (

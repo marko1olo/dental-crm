@@ -1,5 +1,6 @@
 import type React from "react";
 import { ArrowRight, Flame, Trash2 } from "lucide-react";
+import { DenteButton } from "../../../ui/DenteButton";
 import type { ToothComplaint } from "./toothPickerTypes.js";
 import { getToothAnatomicalTitle, TOOTH_COMPLAINT_CATALOG } from "./toothPickerTypes.js";
 
@@ -55,24 +56,32 @@ export function ToothPickerComplaintsSummary({
 								</div>
 							</div>
 
-							<button
-								type="button"
-								className="p-1.5 text-[var(--tg-text-muted)] hover:text-red-500 transition-colors ml-2 flex-shrink-0"
+							<DenteButton
+								variant="ghost"
+								size="sm"
+								className="text-[var(--ink-muted)] hover:text-[var(--danger)] ml-2 shrink-0"
 								onClick={() => onRemoveComplaint(c.toothNumber)}
 								title="Удалить жалобу"
+								aria-label="Удалить жалобу"
 							>
 								<Trash2 size={14} />
-							</button>
+							</DenteButton>
 						</div>
 					);
 				})}
 			</div>
 
 			{onProceedToBooking && (
-				<button type="button" className="tg-cta-button mt-3" onClick={onProceedToBooking}>
-					<span>Записаться к врачу с жалобами на зубы</span>
-					<ArrowRight size={16} />
-				</button>
+				<DenteButton
+					variant="primary"
+					size="md"
+					fullWidth
+					className="mt-3"
+					onClick={onProceedToBooking}
+					rightIcon={<ArrowRight className="w-4 h-4 shrink-0" />}
+				>
+					Записаться к врачу с жалобами на зубы
+				</DenteButton>
 			)}
 		</div>
 	);

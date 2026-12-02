@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui";
 import type { AttachmentFile } from "./attachmentTypes";
 
 interface PatientAttachmentsListProps {
@@ -37,15 +38,17 @@ export const PatientAttachmentsList: React.FC<PatientAttachmentsListProps> = ({
 						</p>
 						<p className="text-xs text-[var(--muted)] truncate">{att.type}</p>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						data-testid={`patient-attachment-download-${att.id}`}
 						disabled={downloadingId === att.id}
 						onClick={() => onDownload(att)}
-						className="min-h-[44px] sm:min-h-[32px] px-3.5 py-1.5 text-xs font-bold rounded-lg bg-[var(--paper)] hover:bg-[var(--teal-surface)] text-[var(--ink)] border border-[var(--line-strong)] disabled:opacity-50 transition-colors"
+						className="min-h-[44px] sm:min-h-[32px] px-3.5 text-xs font-bold"
 					>
 						{downloadingId === att.id ? "…" : "Скачать"}
-					</button>
+					</DenteButton>
 				</li>
 			))}
 		</ul>

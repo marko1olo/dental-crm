@@ -1,5 +1,6 @@
 import React from "react";
 import { AlertCircle, QrCode, ShieldAlert, ShieldCheck, Smartphone } from "lucide-react";
+import { DenteButton } from "../../../../ui/DenteButton";
 import type { DentalHealthIndexResult, PatientCabinetSummary, PatientInvoiceItem } from "../../patientCabinetEngine";
 import { formatRubles } from "../../patientCabinetEngine";
 import type { PatientCabinetTab } from "../../modal/types.js";
@@ -35,17 +36,17 @@ export const OverviewAlertsAndHealth: React.FC<OverviewAlertsAndHealthProps> = (
 							<p className="pc-alert-subtext">Оплатите счет моментально без комиссии через Систему Быстрых Платежей (СБП).</p>
 						</div>
 					</div>
-					<button
-						type="button"
-						className="pc-btn-secondary"
+					<DenteButton
+						variant="secondary"
+						size="md"
+						leftIcon={<QrCode className="w-4 h-4 shrink-0" />}
 						onClick={() => {
 							if (firstUnpaid) onOpenSbpForInvoice(firstUnpaid);
 							else onOpenTab("invoices");
 						}}
 					>
-						<QrCode size={16} />
-						<span>Оплатить через СБП</span>
-					</button>
+						Оплатить через СБП
+					</DenteButton>
 				</div>
 			)}
 
@@ -58,10 +59,14 @@ export const OverviewAlertsAndHealth: React.FC<OverviewAlertsAndHealthProps> = (
 							<p className="pc-alert-subtext">Подтвердите согласие на медицинское вмешательство по SMS прямо сейчас.</p>
 						</div>
 					</div>
-					<button type="button" className="pc-btn-secondary" onClick={() => onOpenTab("documents")}>
-						<Smartphone size={16} />
-						<span>Подписать по SMS</span>
-					</button>
+					<DenteButton
+						variant="secondary"
+						size="md"
+						leftIcon={<Smartphone className="w-4 h-4 shrink-0" />}
+						onClick={() => onOpenTab("documents")}
+					>
+						Подписать по SMS
+					</DenteButton>
 				</div>
 			)}
 
@@ -89,9 +94,9 @@ export const OverviewAlertsAndHealth: React.FC<OverviewAlertsAndHealthProps> = (
 				</div>
 				<div className="pc-health-index-footer">
 					<span>{healthIndex.formattedIndexRu}</span>
-					<button type="button" className="pc-btn-secondary pc-btn-compact" onClick={() => onOpenTab("plans")}>
+					<DenteButton variant="secondary" size="sm" onClick={() => onOpenTab("plans")}>
 						Смотреть формулу
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</>

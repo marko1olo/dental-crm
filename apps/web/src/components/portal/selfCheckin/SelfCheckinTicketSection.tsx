@@ -9,6 +9,7 @@
 
 import React, { memo } from "react";
 import { CheckCircle2, HeartPulse, Ticket } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface SelfCheckinTicketSectionProps {
 	readonly displayQueueTicket: string;
@@ -115,14 +116,15 @@ export const SelfCheckinTicketSection: React.FC<SelfCheckinTicketSectionProps> =
 				</div>
 			</div>
 
-			<button
-				type="button"
-				className="selfcheckin-btn-primary w-full py-3.5 text-base font-bold flex items-center justify-center gap-2 cursor-pointer"
+			<DenteButton
+				variant="primary"
+				size="lg"
+				fullWidth
 				onClick={onClose}
 				data-testid="selfcheckin-final-close-btn"
 			>
-				<span>Готово / Закрыть талон</span>
-			</button>
+				Готово / Закрыть талон
+			</DenteButton>
 		</div>
 	);
 });

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
@@ -26,7 +27,7 @@ export function usePatientFamilyLoader(
 			return;
 		}
 		const requestedPatientId = selectedPatientId;
-		const headers = appLogic?.auth ? appLogic.auth.denteClinicalReadHeaders() : {};
+		const headers = appLogic?.auth ? appLogic.auth.denteClinicalReadHeaders() : denteClinicalReadHeaders();
 		fetch(`/api/finance/family/patient/${requestedPatientId}`, { headers })
 			.then(async (res) => {
 				if (selectedPatientIdRef.current !== requestedPatientId) return;
@@ -40,10 +41,15 @@ export function usePatientFamilyLoader(
 							? (err as { status: number }).status
 							: null;
 						showToast(actionFailureToast("Ошибка чтения ответа", status), "error");
+						setFamilyData(null);
+						setFamilyLoadFailure({ status: res.status });
+						return;
 					}
-					const data = raw && typeof raw === "object" && "data" in raw ? raw.data : raw;
-					setFamilyData((data as FamilyGroupData) ?? null);
-					setFamilyLoadFailure(data ? null : { status: res.status });
+					const data = raw && typeof raw === "object" && "data" in raw ? (raw as { data?: unknown }).data : raw;
+					const family =
+						data && typeof data === "object" && "id" in data ? (data as FamilyGroupData) : null;
+					setFamilyData(family);
+					setFamilyLoadFailure(null);
 					return;
 				}
 				setFamilyData(null);

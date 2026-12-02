@@ -5,6 +5,22 @@ import { showToast } from "../../GlobalToast";
 import { type Canonical5LabStatus, buildLabAppointmentDraft } from "../../lab/labMath";
 import type { LabOrder } from "../LabOrdersPanel";
 
+async function readErrorMessage(res: Response): Promise<string | undefined> {
+	try {
+		const raw: unknown = await res.json();
+		if (typeof raw === "object" && raw !== null) {
+			if ("error" in raw && typeof raw.error === "string" && raw.error) return raw.error;
+			if ("message" in raw && typeof raw.message === "string" && raw.message) return raw.message;
+		}
+	} catch (parseErr) {
+		clientLogger.warn("[labOrderActions] error JSON parse failed", {
+			status: res.status,
+			error: String(parseErr),
+		});
+	}
+	return undefined;
+}
+
 export async function transitionLabOrderStatus(orderId: string, targetStatus: Canonical5LabStatus | string, onDone: () => void) {
 	try {
 		const res = await fetch(`/api/lab/orders/${orderId}/status`, {
@@ -35,17 +51,7 @@ export async function transitionLabOrderStatus(orderId: string, targetStatus: Ca
 			return;
 		}
 
-		let errData: { error?: string; message?: string } | null = null;
-		try {
-			errData = (await res.json()) as { error?: string; message?: string } | null;
-		} catch (parseErr) {
-			clientLogger.warn("[labOrderActions] transitionLabOrderStatus error JSON parse failed", {
-				orderId,
-				status: res.status,
-				error: String(parseErr),
-			});
-		}
-		const errorMessage = errData?.error || errData?.message;
+		const errorMessage = await readErrorMessage(res);
 		if (res.status === 409) {
 			showToast(errorMessage || "Наряд уже зафиксирован (сдан) и заблокирован от изменений", "error");
 		} else if (res.status === 403) {
@@ -55,7 +61,11 @@ export async function transitionLabOrderStatus(orderId: string, targetStatus: Ca
 		} else {
 			showToast(errorMessage || `Ошибка изменения статуса (${res.status})`, "error");
 		}
-	} catch {
+	} catch (err) {
+		clientLogger.warn("[labOrderActions] transitionLabOrderStatus network failure", {
+			orderId,
+			error: String(err),
+		});
 		showToast("Ошибка сети при смене статуса", "error");
 	}
 }
@@ -111,17 +121,7 @@ export async function deleteLabOrder(id: string, onDone: () => void) {
 			onDone();
 			return;
 		}
-		let errData: { error?: string; message?: string } | null = null;
-		try {
-			errData = (await res.json()) as { error?: string; message?: string } | null;
-		} catch (parseErr) {
-			clientLogger.warn("[labOrderActions] transitionLabOrderStatus error JSON parse failed", {
-				orderId,
-				status: res.status,
-				error: String(parseErr),
-			});
-		}
-		const errorMessage = errData?.error || errData?.message;
+		const errorMessage = await readErrorMessage(res);
 		if (res.status === 409) {
 			showToast(errorMessage || "Невозможно удалить завершенный или заблокированный наряд", "error");
 		} else if (res.status === 403) {
@@ -129,7 +129,11 @@ export async function deleteLabOrder(id: string, onDone: () => void) {
 		} else {
 			showToast(errorMessage || `Ошибка удаления (${res.status})`, "error");
 		}
-	} catch {
+	} catch (err) {
+		clientLogger.warn("[labOrderActions] deleteLabOrder network failure", {
+			orderId: id,
+			error: String(err),
+		});
 		showToast("Ошибка сети при удалении наряда", "error");
 	}
 }

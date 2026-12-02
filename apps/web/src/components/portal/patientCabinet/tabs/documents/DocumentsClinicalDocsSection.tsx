@@ -9,6 +9,7 @@ import {
 	openPrintWindow,
 } from "../../patientCabinetEngine";
 import { getDocumentKindLabel } from "./documentsKindHelper";
+import { DenteButton } from "../../../../ui/DenteButton";
 
 export interface DocumentsClinicalDocsSectionProps {
 	readonly documents: PatientPersonalCabinetData["documents"];
@@ -85,25 +86,27 @@ export const DocumentsClinicalDocsSection: React.FC<DocumentsClinicalDocsSection
 								)}
 								<div className="pc-consent-actions-row">
 									{isExtract && (
-										<button
-											type="button"
-											className="pc-btn-primary pc-btn-compact pc-extract-print-btn"
+										<DenteButton
+											variant="secondary"
+											size="sm"
+											className="pc-btn-secondary pc-btn-compact pc-extract-print-btn !border-[var(--primary)]/40 !text-[var(--primary)]"
+											leftIcon={<Printer className="w-3.5 h-3.5" />}
 											data-testid="print-extract-043-btn"
 											onClick={() => handlePrintExtract(doc)}
 										>
-											<Printer size={14} />
-											<span>Печать выписки из медкарты</span>
-										</button>
+											Печать выписки из медкарты
+										</DenteButton>
 									)}
-									<button
-										type="button"
+									<DenteButton
+										variant="secondary"
+										size="sm"
 										className="pc-btn-secondary pc-btn-compact"
+										leftIcon={<Eye className="w-3.5 h-3.5" />}
 										data-testid={`view-doc-btn-${doc.id}`}
 										onClick={() => handleViewDoc(doc)}
 									>
-										<Eye size={14} />
-										<span>Печать / Просмотр</span>
-									</button>
+										Печать и просмотр
+									</DenteButton>
 								</div>
 							</div>
 						);

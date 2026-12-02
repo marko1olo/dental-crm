@@ -1,5 +1,6 @@
 import React from "react";
 import { ChevronDown, ChevronUp, ShieldCheck } from "lucide-react";
+import { DenteButton } from "../../../../ui/DenteButton";
 import type { PatientDentalPassport } from "../../patientCabinetEngine.js";
 
 interface TreatmentPlanPassportAccordionProps {
@@ -26,18 +27,18 @@ export const TreatmentPlanPassportAccordion: React.FC<TreatmentPlanPassportAccor
 						</div>
 					</div>
 				</div>
-				<button
-					type="button"
-					className="pc-btn-secondary pc-btn-compact"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					aria-label={isPassportExpanded ? "Свернуть" : "Развернуть"}
+					leftIcon={isPassportExpanded ? <ChevronUp className="w-4 h-4 shrink-0" /> : <ChevronDown className="w-4 h-4 shrink-0" />}
 					onClick={(e) => {
 						e.stopPropagation();
 						onTogglePassport();
 					}}
 				>
-					{isPassportExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-					<span>{isPassportExpanded ? "Скрыть" : "Показать карточки"}</span>
-				</button>
+					{isPassportExpanded ? "Скрыть" : "Показать карточки"}
+				</DenteButton>
 			</div>
 
 			{isPassportExpanded && (

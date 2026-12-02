@@ -1,6 +1,7 @@
 import { ArrowRight, KeyRound, Shield, User } from "lucide-react";
 import type React from "react";
 import { useEffect, useState } from "react";
+import { DenteButton } from "../ui/DenteButton";
 import {
 	DENTE_CLINIC_TOKEN_KEY,
 	DENTE_STAFF_TOKEN_KEY,
@@ -136,21 +137,15 @@ export function AcceptInvite({
 						/>
 					</div>
 
-					<button type="submit" disabled={loading} className="auth-submit-btn">
-						{loading ? (
-							<div className="auth-spinner"></div>
-						) : (
-							<>
-								Активировать аккаунт <ArrowRight size={16} />
-							</>
-						)}
-					</button>
+					<DenteButton type="submit" variant="primary" size="lg" fullWidth loading={loading} className="auth-submit-btn" rightIcon={!loading ? <ArrowRight size={16} /> : undefined}>
+						Активировать аккаунт
+					</DenteButton>
 				</form>
 
 				<div className="auth-footer-hints auth-footer-hints--border">
-					<button type="button" onClick={onCancel} className="auth-link-btn">
+					<DenteButton variant="ghost" size="sm" onClick={onCancel} className="auth-link-btn">
 						Вернуться ко входу
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

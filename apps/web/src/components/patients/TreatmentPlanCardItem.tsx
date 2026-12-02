@@ -1,7 +1,8 @@
 import React, { useMemo } from "react";
 import type { AnyTreatmentPlanItem } from "./plansList/treatmentPlansListTypes";
-import { Shield, Stethoscope } from "lucide-react";
+import { ArrowRight, Shield, Stethoscope } from "lucide-react";
 import { money } from "../../utils/financeUtils";
+import { DenteButton } from "../ui";
 
 export interface TreatmentPlanCardItemProps {
 	readonly item: AnyTreatmentPlanItem;
@@ -89,16 +90,19 @@ export const TreatmentPlanCardItem: React.FC<TreatmentPlanCardItemProps> = React
 						</span>
 					</div>
 					{onOpenPlan ? (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => {
 								const planId = "planId" in item && typeof item.planId === "string" ? item.planId : item.id;
 								onOpenPlan(planId);
 							}}
-							className="min-h-[32px] px-1.5 text-[var(--teal)] hover:underline font-bold bg-transparent border-0 cursor-pointer text-xs inline-flex items-center"
+							className="text-[var(--teal)] hover:underline font-bold"
 						>
-							Открыть план &rarr;
-						</button>
+							<span>Открыть план</span>
+							<ArrowRight className="w-3.5 h-3.5 shrink-0" />
+						</DenteButton>
 					) : null}
 				</div>
 			</div>

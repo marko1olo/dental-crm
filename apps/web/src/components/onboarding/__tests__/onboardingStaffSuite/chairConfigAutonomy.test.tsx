@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { SettingsClinicTab } from "../../../settings/SettingsClinicTab";
 import { AppLogicProvider } from "../../../../contexts/AppLogicContext";
 import { OnboardingWizardModal, renderOnboardingWizardTree } from "../../OnboardingWizardModal";
+import { DenteButton } from "../../../ui/DenteButton";
 import {
 	createTestOnboardingProps,
 	createTestSettingsProps,
@@ -24,14 +25,14 @@ describe("Onboarding & Settings Chair Configuration Autonomy (Mandates 8e, 8n)",
 		const onboardingChairBtn = findElement(
 			onboardingTree,
 			(n) =>
-				n?.type === "button" &&
+				(n?.type === "button" || n?.type === DenteButton) &&
 				Array.isArray(n?.props?.children) &&
 				n.props.children.some(
 					(c: any) => typeof c === "string" && c.includes("Добавить кресло"),
 				),
 		);
 		expect(onboardingChairBtn).not.toBeNull();
-		expect(onboardingChairBtn.props.disabled).toBe(false);
+		expect(Boolean(onboardingChairBtn.props.disabled)).toBe(false);
 
 		// Settings check via SSR markup
 		const settingsProps = createTestSettingsProps({
@@ -71,7 +72,7 @@ describe("Onboarding & Settings Chair Configuration Autonomy (Mandates 8e, 8n)",
 		const btn1 = findElement(
 			tree1,
 			(n) =>
-				n?.type === "button" &&
+				(n?.type === "button" || n?.type === DenteButton) &&
 				Array.isArray(n?.props?.children) &&
 				n.props.children.some(
 					(c: any) => typeof c === "string" && c.includes("Добавить кресло"),
@@ -102,7 +103,7 @@ describe("Onboarding & Settings Chair Configuration Autonomy (Mandates 8e, 8n)",
 		const btn2 = findElement(
 			tree2,
 			(n) =>
-				n?.type === "button" &&
+				(n?.type === "button" || n?.type === DenteButton) &&
 				Array.isArray(n?.props?.children) &&
 				n.props.children.some(
 					(c: any) => typeof c === "string" && c.includes("Добавить кресло"),
@@ -144,7 +145,7 @@ describe("Onboarding & Settings Chair Configuration Autonomy (Mandates 8e, 8n)",
 		const onboardingChairBtn = findElement(
 			onboardingTree,
 			(n) =>
-				n?.type === "button" &&
+				(n?.type === "button" || n?.type === DenteButton) &&
 				Array.isArray(n?.props?.children) &&
 				n.props.children.some(
 					(c: any) => typeof c === "string" && c.includes("Добавить кресло"),
@@ -152,9 +153,13 @@ describe("Onboarding & Settings Chair Configuration Autonomy (Mandates 8e, 8n)",
 		);
 
 		expect(onboardingChairBtn).not.toBeNull();
-		expect(
-			parseInt(onboardingChairBtn.props.style?.minHeight, 10),
-		).toBeGreaterThanOrEqual(44);
+		const minHeight = parseInt(onboardingChairBtn.props.style?.minHeight, 10);
+		assert.ok(
+			(Number.isFinite(minHeight) && minHeight >= 44) ||
+				String(onboardingChairBtn.props.className ?? "").includes("min-h-[44px]") ||
+				String(onboardingChairBtn.props.className ?? "").includes("h-11"),
+			"Touch target must enforce >= 44px",
+		);
 
 		// Settings buttons via SSR markup
 		const settingsProps = createTestSettingsProps({

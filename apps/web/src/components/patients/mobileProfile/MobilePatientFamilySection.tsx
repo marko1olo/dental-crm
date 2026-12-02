@@ -1,8 +1,10 @@
 import type { Patient } from "@dental/shared";
 import { User, Users, Settings } from "lucide-react";
 import React, { useCallback, useEffect, useState } from "react";
-import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
+import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { DenteButton } from "../../ui";
 import { FamilyWalletModal } from "../family/FamilyWalletModal";
 import type { FamilyGroupData } from "../familyWidget/familyWidgetTypes";
 
@@ -12,6 +14,34 @@ export interface MobilePatientFamilySectionProps {
 	readonly money: (amountRub: number) => string;
 	readonly onSelectPatient: (patientId: string) => void;
 	readonly onOpenCardTab?: (() => void) | undefined;
+}
+
+function parseFamilyGroupData(val: unknown): FamilyGroupData | null {
+	if (!isPlainRecord(val) || typeof val.id !== "string" || typeof val.name !== "string") {
+		return null;
+	}
+	const membersRaw = Array.isArray(val.members) ? val.members : [];
+	const members: FamilyGroupData["members"] = [];
+	for (const m of membersRaw) {
+		if (!isPlainRecord(m)) continue;
+		members.push({
+			...(typeof m.id === "string" ? { id: m.id } : {}),
+			...(typeof m.patientId === "string" ? { patientId: m.patientId } : {}),
+			...(typeof m.fullName === "string" ? { fullName: m.fullName } : {}),
+			...(typeof m.patientName === "string" ? { patientName: m.patientName } : {}),
+			...(typeof m.phone === "string" || m.phone === null ? { phone: m.phone } : {}),
+			...(typeof m.role === "string" ? { role: m.role } : {}),
+			...(typeof m.individualBalanceRub === "number" ? { individualBalanceRub: m.individualBalanceRub } : {}),
+		});
+	}
+	return {
+		id: val.id,
+		name: val.name,
+		...(typeof val.balance === "number" || typeof val.balance === "string" ? { balance: val.balance } : {}),
+		...(typeof val.sharedBalanceRub === "number" ? { sharedBalanceRub: val.sharedBalanceRub } : {}),
+		...(typeof val.headPatientId === "string" || val.headPatientId === null ? { headPatientId: val.headPatientId } : {}),
+		members,
+	};
 }
 
 export function MobilePatientFamilySection({
@@ -31,7 +61,7 @@ export function MobilePatientFamilySection({
 		}
 		try {
 			const res = await fetch(`/api/finance/family/patient/${patient.id}`, {
-				headers: denteAdminSecretRequestHeaders(),
+				headers: denteClinicalReadHeaders(),
 			});
 			if (res.ok) {
 				let raw: unknown = null;
@@ -40,8 +70,8 @@ export function MobilePatientFamilySection({
 				} catch (parseErr) {
 					clientLogger.warn("[MobilePatientFamilySection] Failed to parse family JSON", parseErr);
 				}
-				const data = raw && typeof raw === "object" && "data" in raw ? (raw as { data?: unknown }).data : raw;
-				setFamilyData((data as FamilyGroupData | null) ?? null);
+				const data = unwrapApiEnvelope(raw);
+				setFamilyData(parseFamilyGroupData(data));
 			} else {
 				setFamilyData(null);
 			}
@@ -62,18 +92,20 @@ export function MobilePatientFamilySection({
 		<section className="mobile-family-box" data-testid="mobile-family-box">
 			<div className="flex items-center justify-between gap-2">
 				<div className="flex items-center gap-2">
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => setIsWalletModalOpen(true)}
-						className="flex items-center gap-1.5 text-left group cursor-pointer"
+						className="px-1 text-left group justify-start gap-1.5"
 						title="Открыть семейный кошелек"
 						data-testid="btn-open-mobile-family-wallet"
 					>
-						<Users size={16} className="text-[var(--teal,#0d9488)] shrink-0" />
+						<Users size={16} className="text-[var(--primary)] shrink-0" />
 						<span className="text-xs font-bold text-[var(--ink)] group-hover:text-[var(--primary)] transition-colors">
 							{familyData?.name || "Семейный счёт"}
 						</span>
-					</button>
+					</DenteButton>
 				</div>
 
 				<div className="flex items-center gap-2">
@@ -88,15 +120,18 @@ export function MobilePatientFamilySection({
 						</span>
 					</div>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => setIsWalletModalOpen(true)}
-						className="w-7 h-7 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--muted)] hover:text-[var(--ink)] flex items-center justify-center cursor-pointer transition-colors"
+						className="w-8 h-8 min-h-0 p-0 text-[var(--muted)] hover:text-[var(--ink)]"
 						title="Настройка семейного кошелька"
+						aria-label="Настройка семейного кошелька"
 						data-testid="btn-mobile-family-settings"
 					>
 						<Settings size={13} />
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -112,9 +147,11 @@ export function MobilePatientFamilySection({
 							const isHead = memberId === familyData.headPatientId;
 							const memberName = m.fullName || m.patientName || "Член семьи";
 							return (
-								<button
+								<DenteButton
 									key={memberId || memberName}
 									type="button"
+									variant="ghost"
+									size="sm"
 									onClick={() => onSelectPatient(memberId)}
 									className={`mobile-family-member-chip ${isCurrent ? "active" : ""}`}
 									data-testid={`mobile-family-member-${memberId}`}
@@ -125,7 +162,7 @@ export function MobilePatientFamilySection({
 									<span className="text-[10px] px-1.5 py-0.2 rounded bg-[var(--paper)] text-[var(--muted)] border border-[var(--line)]">
 										{isHead ? "Родитель / Глава" : "Ребёнок / Член"}
 									</span>
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>
@@ -133,14 +170,16 @@ export function MobilePatientFamilySection({
 			) : (
 				<div className="text-xs text-[var(--muted)] flex items-center justify-between gap-2 pt-1 border-t border-[var(--line-subtle,#e2e8f0)]">
 					<span>Пациент не состоит в семейной группе</span>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => setIsWalletModalOpen(true)}
-						className="secondary-button text-xs font-semibold px-2.5 py-1 min-h-[32px] rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:text-[var(--teal,#0d9488)] transition-all cursor-pointer"
+						className="text-xs font-semibold px-2.5 bg-[var(--paper-soft)] hover:text-[var(--primary)]"
 						data-testid="btn-mobile-create-family"
 					>
 						Создать семью
-					</button>
+					</DenteButton>
 				</div>
 			)}
 

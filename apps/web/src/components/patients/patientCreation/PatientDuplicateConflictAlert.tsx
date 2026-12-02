@@ -1,5 +1,6 @@
 import { AlertTriangle, Users } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 
 export interface PatientDuplicateConflictAlertProps {
 	readonly duplicateConflict?: {
@@ -17,6 +18,7 @@ export function PatientDuplicateConflictAlert({
 	onSelectExistingPatient,
 }: PatientDuplicateConflictAlertProps) {
 	if (!duplicateConflict) return null;
+	const existingPatientId = duplicateConflict.existingPatientId;
 
 	return (
 		<div
@@ -40,25 +42,29 @@ export function PatientDuplicateConflictAlert({
 			</div>
 			<div className="flex items-center gap-2 pl-6 pt-1 flex-wrap">
 				{onCreateAsNewDuplicate && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onCreateAsNewDuplicate}
-						className="px-3 py-1.5 rounded-lg text-xs font-bold !bg-amber-600 !text-white hover:!bg-amber-700 transition-all cursor-pointer shadow-sm min-h-[32px] flex items-center gap-1.5"
+						className="px-3 text-xs font-bold border-amber-600/40 bg-amber-500/15 text-amber-900 dark:text-amber-100 hover:bg-amber-500/25 shadow-sm gap-1.5"
 						data-testid="allow-duplicate-create-btn"
 					>
 						<Users size={14} />
 						<span>Это другой человек (однофамилец) — Создать новую карту</span>
-					</button>
+					</DenteButton>
 				)}
-				{duplicateConflict.existingPatientId && (
-					<button
+				{existingPatientId && (
+					<DenteButton
 						type="button"
-						onClick={() => onSelectExistingPatient(duplicateConflict.existingPatientId!)}
-						className="px-3 py-1.5 rounded-lg text-xs font-semibold !bg-[var(--teal)] !text-white hover:brightness-110 transition-all cursor-pointer shadow-sm min-h-[32px]"
+						variant="primary"
+						size="sm"
+						onClick={() => onSelectExistingPatient(existingPatientId)}
+						className="px-3 text-xs font-semibold shadow-sm"
 						data-testid="open-conflict-existing-patient-btn"
 					>
 						Открыть найденную карту
-					</button>
+					</DenteButton>
 				)}
 			</div>
 		</div>

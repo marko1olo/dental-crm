@@ -6,6 +6,7 @@ import type {
 	PricelistSourceKind,
 	SmartImportMode,
 } from "@dental/shared";
+import { DenteButton } from "../../ui/DenteButton";
 import type { WizardSourcesStepProps } from "./types";
 
 export function WizardSourcesStep({
@@ -77,7 +78,9 @@ export function WizardSourcesStep({
 								pricelistSourceKindLabels,
 							) as PricelistSourceKind[]
 						).map((kind) => (
-							<button
+							<DenteButton
+								variant={pricelistSourceKind === kind ? "primary" : "secondary"}
+								size="sm"
 								className={pricelistSourceKind === kind ? "active" : ""}
 								key={kind}
 								type="button"
@@ -89,7 +92,7 @@ export function WizardSourcesStep({
 								}}
 							>
 								{pricelistSourceKindLabels[kind]}
-							</button>
+							</DenteButton>
 						))}
 					</fieldset>
 				</section>
@@ -106,7 +109,9 @@ export function WizardSourcesStep({
 						<legend className="sr-only">Источник переноса пациентов</legend>
 						{(Object.keys(importSourceLabels) as ImportSourceKind[]).map(
 							(kind) => (
-								<button
+								<DenteButton
+									variant={importSourceKind === kind ? "primary" : "secondary"}
+									size="sm"
 									className={importSourceKind === kind ? "active" : ""}
 									key={kind}
 									type="button"
@@ -118,7 +123,7 @@ export function WizardSourcesStep({
 									}}
 								>
 									{importSourceLabels[kind].title}
-								</button>
+								</DenteButton>
 							),
 						)}
 					</fieldset>
@@ -139,7 +144,9 @@ export function WizardSourcesStep({
 						<legend className="sr-only">Режим смешанного импорта</legend>
 						{(Object.keys(smartImportModeLabels) as SmartImportMode[]).map(
 							(mode) => (
-								<button
+								<DenteButton
+									variant={smartImportMode === mode ? "primary" : "secondary"}
+									size="sm"
 									className={smartImportMode === mode ? "active" : ""}
 									key={mode}
 									type="button"
@@ -151,7 +158,7 @@ export function WizardSourcesStep({
 									}}
 								>
 									{smartImportModeLabels[mode].title}
-								</button>
+								</DenteButton>
 							),
 						)}
 					</fieldset>
@@ -177,7 +184,9 @@ export function WizardSourcesStep({
 								ingestionTargetLabels,
 							) as DocumentIngestionTarget[]
 						).map((target) => (
-							<button
+							<DenteButton
+								variant={documentIngestionTarget === target ? "primary" : "secondary"}
+								size="sm"
 								className={
 									documentIngestionTarget === target ? "active" : ""
 								}
@@ -187,7 +196,7 @@ export function WizardSourcesStep({
 								onClick={() => setDocumentIngestionTarget(target)}
 							>
 								{ingestionTargetLabels[target]}
-							</button>
+							</DenteButton>
 						))}
 					</fieldset>
 				</section>
@@ -206,7 +215,9 @@ export function WizardSourcesStep({
 					>
 						<legend className="sr-only">Источник снимков</legend>
 						{imagingSourceChoices.map((kind) => (
-							<button
+							<DenteButton
+								variant={imagingImportSourceKind === kind ? "primary" : "secondary"}
+								size="sm"
 								className={imagingImportSourceKind === kind ? "active" : ""}
 								key={kind}
 								type="button"
@@ -219,7 +230,7 @@ export function WizardSourcesStep({
 								}}
 							>
 								{imagingSourceLabels[kind]}
-							</button>
+							</DenteButton>
 						))}
 					</fieldset>
 				</section>
@@ -266,7 +277,9 @@ export function WizardSourcesStep({
 					Автосохранено: прайс, импорт, документы, снимки, архив и внешний
 					просмотр
 				</span>
-				<button
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					type="button"
 					onClick={() => {
 						setSettingsTab("prices");
@@ -274,8 +287,10 @@ export function WizardSourcesStep({
 					}}
 				>
 					Открыть прайс
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					type="button"
 					onClick={() => {
 						setSettingsTab("imports");
@@ -283,8 +298,10 @@ export function WizardSourcesStep({
 					}}
 				>
 					Открыть перенос
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					type="button"
 					onClick={() => {
 						setSettingsTab("sources");
@@ -292,7 +309,7 @@ export function WizardSourcesStep({
 					}}
 				>
 					Открыть снимки
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

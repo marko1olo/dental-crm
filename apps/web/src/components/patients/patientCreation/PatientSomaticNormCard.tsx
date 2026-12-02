@@ -1,5 +1,6 @@
 import { Check, ShieldCheck } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 
 export interface PatientSomaticNormCardProps {
 	readonly isSomaticNorm: boolean;
@@ -32,20 +33,21 @@ export function PatientSomaticNormCard({
 							: "Требуется ручное заполнение анкеты"}
 					</div>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={onToggleSomaticNorm}
 					data-testid="btn-somatic-healthy-norm"
-					className={`min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 py-1.5 text-xs font-medium rounded-lg transition-all inline-flex items-center gap-1.5 cursor-pointer shrink-0 ${
+					className={`min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 text-xs font-medium gap-1.5 shrink-0 ${
 						isSomaticNorm
-							? "bg-[var(--success)] hover:bg-[var(--success)]/90 text-white shadow-xs"
-							: "bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] shadow-2xs"
+							? "bg-[var(--success)] hover:bg-[var(--success)]/90 border-[var(--success)] text-white shadow-xs"
+							: "shadow-2xs"
 					}`}
 					title="Соматически здоров / Аллергий нет"
 				>
 					<Check size={14} className="shrink-0" />
 					<span>Соматически здоров / Аллергий нет</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

@@ -4,6 +4,7 @@
 
 import React from "react";
 import { Activity, ShieldCheck, Sparkles, User, Users } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface FamilyMember {
 	id: string;
@@ -36,7 +37,7 @@ export const TelegramMiniAppTopHeader: React.FC<TelegramMiniAppTopHeaderProps> =
 				<div>
 					<div className="tg-app-title">DENTE Pocket Clinic</div>
 					<div className="tg-app-subtitle">
-						<ShieldCheck size={12} className="text-teal-400" />
+						<ShieldCheck size={12} className="text-[var(--primary)]" />
 						<span>Здравствуйте{patientName ? `, ${patientName}` : ""}!</span>
 					</div>
 				</div>
@@ -51,15 +52,16 @@ export const TelegramMiniAppTopHeader: React.FC<TelegramMiniAppTopHeaderProps> =
 		<div className="tg-family-strip">
 			<Users size={14} className="text-slate-400 ml-1 flex-shrink-0" />
 			{familyMembers.map((m) => (
-				<button
+				<DenteButton
 					key={m.id}
-					type="button"
+					variant={activeFamilyMemberId === m.id ? "primary" : "secondary"}
+					size="sm"
 					className={`tg-family-pill ${activeFamilyMemberId === m.id ? "active" : ""}`}
 					onClick={() => onSelectFamilyMember(m.id)}
+					leftIcon={<User className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<User size={13} />
-					<span>{m.name}</span>
-				</button>
+					{m.name}
+				</DenteButton>
 			))}
 		</div>
 	</>

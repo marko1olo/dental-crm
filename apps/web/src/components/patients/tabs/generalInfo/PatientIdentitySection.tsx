@@ -1,5 +1,6 @@
 import React from "react";
 import { ChevronDown, CreditCard } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import type { PatientIdentitySectionProps } from "./types";
 import { IdentityDocumentFields } from "./IdentityDocumentFields";
 import { IdentityAddressFields } from "./IdentityAddressFields";
@@ -23,10 +24,11 @@ export const PatientIdentitySection: React.FC<PatientIdentitySectionProps> = Rea
 						: "border-[var(--glass-border)] hover:border-[var(--teal)]/40 hover:bg-[var(--paper-soft)]/40 shadow-2xs"
 				}`}
 			>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
 					onClick={onToggle}
-					className="w-full flex items-center justify-between p-3 sm:p-3.5 text-left cursor-pointer select-none transition-colors bg-transparent min-h-[44px]"
+					className="w-full h-auto justify-between p-3 sm:p-3.5 text-left rounded-none min-h-[44px]"
 					data-testid="accordion-toggle-passport"
 					aria-expanded={isOpen}
 				>
@@ -59,7 +61,7 @@ export const PatientIdentitySection: React.FC<PatientIdentitySectionProps> = Rea
 							}`}
 						/>
 					</div>
-				</button>
+				</DenteButton>
 
 				<div
 					className={

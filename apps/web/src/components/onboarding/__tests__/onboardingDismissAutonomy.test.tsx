@@ -22,6 +22,7 @@ import {
 	renderOnboardingWizardTree,
 	type OnboardingWizardModalProps,
 } from "../OnboardingWizardModal";
+import { DenteButton } from "../../ui/DenteButton";
 
 function expect(actual: any) {
 	return {
@@ -70,7 +71,7 @@ function findDismissButton(tree: any) {
 	return findElement(
 		tree,
 		(node) =>
-			node?.type === "button" &&
+			(node?.type === "button" || node?.type === DenteButton) &&
 			(node?.props?.children === "Скрыть" ||
 				(Array.isArray(node?.props?.children) &&
 					node.props.children.includes("Скрыть"))),
@@ -302,15 +303,15 @@ describe("Onboarding Wizard Dismissal Freedom & Autonomy (Mandates 8e, 8n)", () 
 
 		// Verify markup rendered to string has an enabled button without disabled attribute
 		const html = renderToString(<OnboardingWizardModal {...props} />);
-		expect(html).toContain(">Скрыть</button>");
-		// Match exact button markup: <button class="secondary-button" type="button">Скрыть</button>
+		expect(html).toMatch(/>(?:<span[^>]*>)?Скрыть(?:<\/span>)?<\/button>/);
+		// Match exact button markup: secondary-button with Скрыть
 		expect(html).toMatch(
-			/<button[^>]*class="secondary-button"[^>]*>Скрыть<\/button>/,
+			/<button[^>]*class="[^"]*secondary-button[^"]*"[^>]*>(?:<span[^>]*>)?Скрыть(?:<\/span>)?<\/button>/,
 		);
 		// Verify no disabled attribute on the Скрыть button
-		const dismissButtonMatch = html.match(/<button[^>]*>Скрыть<\/button>/);
+		const dismissButtonMatch = html.match(/<button[^>]*>(?:<span[^>]*>)?Скрыть(?:<\/span>)?<\/button>/);
 		expect(dismissButtonMatch).not.toBeNull();
-		expect(dismissButtonMatch![0]).not.toContain("disabled");
+		expect(/\sdisabled(?:=""|=|\s|>)/.test(dismissButtonMatch![0])).toBeFalsy();
 		expect(dismissButtonMatch![0]).not.toContain("aria-describedby");
 	});
 

@@ -1,5 +1,6 @@
 import React from "react";
 import { Stethoscope, X } from "lucide-react";
+import { DenteButton } from "../../ui";
 import type { ClinicalVisitItem } from "./types";
 
 interface DrawerHeaderProps {
@@ -27,15 +28,18 @@ export const DrawerHeader: React.FC<DrawerHeaderProps> = ({ visit, formattedDate
 				</div>
 			</div>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={onClose}
-				className="w-8 h-8 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-strong)] flex items-center justify-center transition-colors"
+				className="w-8 h-8 p-0 text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-strong)]"
 				data-testid="history-detail-drawer-close"
 				title="Закрыть шторку"
+				aria-label="Закрыть шторку"
 			>
 				<X className="w-4 h-4" />
-			</button>
+			</DenteButton>
 		</div>
 	);
 };

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Loader2, AlertCircle, CheckCircle2, Save } from "lucide-react";
+import { DenteButton } from "../../ui";
 import type { PatientSectionSaveState } from "./patientCardSavePillDescriptor";
 
 export interface PatientCardFloatingSaveBarProps {
@@ -77,15 +78,16 @@ export const PatientCardFloatingSaveBar: React.FC<PatientCardFloatingSaveBarProp
 			</div>
 
 			<div className="flex items-center gap-2 shrink-0">
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
 					onClick={handleSaveClick}
-					className="primary-button min-h-[44px] sm:min-h-[36px] h-9 px-4 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition-all bg-[var(--teal,#0d9488)] text-white hover:opacity-95 active:scale-95 cursor-pointer"
+					className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-4 rounded-xl text-xs font-bold gap-1.5 shadow-sm"
 					data-testid="patient-card-save-floating-btn"
 				>
 					<Save size={14} className="shrink-0" />
 					<span>Сохранить изменения</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

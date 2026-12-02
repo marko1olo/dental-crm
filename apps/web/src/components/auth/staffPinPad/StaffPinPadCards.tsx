@@ -1,5 +1,6 @@
 import React from "react";
 import { UserCheck } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import { formatDoctorRole } from "../doctorPrivacyShieldHelpers";
 import type { StaffUser } from "./staffPinPadTypes";
 
@@ -19,14 +20,16 @@ export function StaffPinPadCard({ staff, isSelected, pinHint, onSelect }: StaffP
 	const roleAndPin = pinHint ? `${roleText} · ${pinHint}` : roleText;
 
 	return (
-		<button
-			type="button"
-			className={`auth-staff-card ${isSelected ? "active" : ""}`}
+		<DenteButton
+			variant="secondary"
+			size="md"
+			fullWidth
+			className={`auth-staff-card h-auto justify-start text-left ${isSelected ? "active border-[var(--primary)] bg-[var(--primary-soft)]" : ""}`}
 			onClick={() => onSelect(staff)}
 		>
 			<div
 				className="auth-staff-avatar"
-				style={{ backgroundColor: (staff.color as string) || "var(--teal,#0d9488)" }}
+				style={{ backgroundColor: (staff.color as string) || "var(--primary)" }}
 			>
 				{initials}
 			</div>
@@ -39,6 +42,6 @@ export function StaffPinPadCard({ staff, isSelected, pinHint, onSelect }: StaffP
 					<UserCheck size={18} />
 				</div>
 			)}
-		</button>
+		</DenteButton>
 	);
 }

@@ -2,6 +2,7 @@ import React from "react";
 import { Plus, Search, Upload, Users } from "lucide-react";
 import { EmptyState } from "../../EmptyState";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 
 interface PatientMasterEmptyStateProps {
 	readonly query: string;
@@ -28,18 +29,20 @@ export const PatientMasterEmptyState: React.FC<PatientMasterEmptyStateProps> = (
 			action={
 				!isSearching ? (
 					<div className="patient-empty-actions flex flex-col sm:flex-row flex-wrap gap-2 justify-center mt-2 w-full">
-						<button
+						<DenteButton
 							type="button"
-							className="primary-button min-h-[44px] sm:min-h-[36px] h-9 px-4 flex items-center justify-center gap-1.5 font-bold rounded-xl shadow-sm"
+							variant="primary"
+							className="min-h-[44px] sm:min-h-[36px] px-4 font-bold gap-1.5 shadow-sm"
 							onClick={onOpenCreatePatient}
 							data-testid="empty-state-create-patient-btn"
 						>
 							<Plus size={16} aria-hidden="true" />
 							<span>Создать карту</span>
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
-							className="secondary-button min-h-[44px] sm:min-h-[36px] h-9 px-4 flex items-center justify-center gap-1.5 font-semibold rounded-xl"
+							variant="secondary"
+							className="min-h-[44px] sm:min-h-[36px] px-4 font-semibold gap-1.5"
 							onClick={() => {
 								window.location.hash = "#settings";
 								showToast("Переход в настройки клиники: раздел «Импорт баз данных из Excel / 1C»", "info", 4000);
@@ -48,22 +51,28 @@ export const PatientMasterEmptyState: React.FC<PatientMasterEmptyStateProps> = (
 						>
 							<Upload size={16} aria-hidden="true" />
 							<span>Импорт базы из Excel / 1С</span>
-						</button>
+						</DenteButton>
 					</div>
 				) : (
 					<div className="patient-empty-actions flex flex-wrap gap-2 justify-center mt-2">
-						<button
+						<DenteButton
 							type="button"
-							className="primary-button min-h-[44px] px-4 flex items-center justify-center gap-1.5 font-bold"
+							variant="primary"
+							className="min-h-[44px] sm:min-h-[36px] px-4 font-bold gap-1.5"
 							onClick={onOpenCreatePatient}
 							data-testid="empty-state-create-patient-btn"
 						>
 							<Plus size={16} aria-hidden="true" />
 							<span>Создать карту</span>
-						</button>
-						<button type="button" className="secondary-button min-h-[44px] px-3.5 font-semibold" onClick={onClearSearch}>
+						</DenteButton>
+						<DenteButton
+							type="button"
+							variant="secondary"
+							className="min-h-[44px] sm:min-h-[36px] px-3.5 font-semibold"
+							onClick={onClearSearch}
+						>
 							Сбросить поиск
-						</button>
+						</DenteButton>
 					</div>
 				)
 			}

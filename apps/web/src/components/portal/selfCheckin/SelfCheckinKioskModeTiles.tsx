@@ -10,6 +10,7 @@
 
 import React, { memo } from "react";
 import { AlertCircle, Calendar, UserPlus } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import { triggerHaptic } from "../../../native/mobileBridge";
 
 export type KioskSelectionMode = "scheduled" | "first_time" | "emergency";
@@ -30,92 +31,52 @@ export const SelfCheckinKioskModeTiles: React.FC<SelfCheckinKioskModeTilesProps>
 
 	return (
 		<div
-			className="kiosk-mode-tiles-grid"
-			style={{
-				display: "grid",
-				gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))",
-				gap: "10px",
-				marginTop: "12px",
-				marginBottom: "12px",
-			}}
+			className="kiosk-mode-tiles-grid grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2.5 my-3"
 		>
-			{/* Tile 1: Я по записи */}
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="lg"
 				onClick={() => handleSelect("scheduled")}
 				data-testid="kiosk-tile-scheduled"
-				style={{
-					padding: "12px 8px",
-					minHeight: "72px",
-					borderRadius: "14px",
-					border: `2px solid ${activeMode === "scheduled" ? "var(--teal)" : "var(--line)"}`,
-					backgroundColor: activeMode === "scheduled" ? "var(--teal-soft, rgba(13, 148, 136, 0.12))" : "var(--paper-card, var(--paper))",
-					color: activeMode === "scheduled" ? "var(--teal)" : "var(--ink)",
-					display: "flex",
-					flexDirection: "column",
-					alignItems: "center",
-					justifyContent: "center",
-					gap: "6px",
-					cursor: "pointer",
-					touchAction: "manipulation",
-					transition: "all 0.15s ease",
-				}}
+				className={`min-h-[72px] h-auto py-3 px-2 rounded-[14px] flex-col gap-1.5 border-2 ${
+					activeMode === "scheduled"
+						? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]"
+						: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
+				}`}
 			>
 				<Calendar size={22} />
-				<span style={{ fontSize: "14px", fontWeight: 700 }}>Я по записи</span>
-			</button>
+				<span className="text-sm font-bold">Я по записи</span>
+			</DenteButton>
 
-			{/* Tile 2: Первичный визит */}
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="lg"
 				onClick={() => handleSelect("first_time")}
 				data-testid="kiosk-tile-first-time"
-				style={{
-					padding: "12px 8px",
-					minHeight: "72px",
-					borderRadius: "14px",
-					border: `2px solid ${activeMode === "first_time" ? "var(--teal)" : "var(--line)"}`,
-					backgroundColor: activeMode === "first_time" ? "var(--teal-soft, rgba(13, 148, 136, 0.12))" : "var(--paper-card, var(--paper))",
-					color: activeMode === "first_time" ? "var(--teal)" : "var(--ink)",
-					display: "flex",
-					flexDirection: "column",
-					alignItems: "center",
-					justifyContent: "center",
-					gap: "6px",
-					cursor: "pointer",
-					touchAction: "manipulation",
-					transition: "all 0.15s ease",
-				}}
+				className={`min-h-[72px] h-auto py-3 px-2 rounded-[14px] flex-col gap-1.5 border-2 ${
+					activeMode === "first_time"
+						? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]"
+						: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
+				}`}
 			>
 				<UserPlus size={22} />
-				<span style={{ fontSize: "14px", fontWeight: 700 }}>Первичный</span>
-			</button>
+				<span className="text-sm font-bold">Первичный</span>
+			</DenteButton>
 
-			{/* Tile 3: Острая боль / Экстренно */}
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="lg"
 				onClick={() => handleSelect("emergency")}
 				data-testid="kiosk-tile-emergency"
-				style={{
-					padding: "12px 8px",
-					minHeight: "72px",
-					borderRadius: "14px",
-					border: `2px solid ${activeMode === "emergency" ? "var(--amber, #f59e0b)" : "var(--line)"}`,
-					backgroundColor: activeMode === "emergency" ? "var(--amber-soft, rgba(245, 158, 11, 0.15))" : "var(--paper-card, var(--paper))",
-					color: activeMode === "emergency" ? "var(--amber, #d97706)" : "var(--ink)",
-					display: "flex",
-					flexDirection: "column",
-					alignItems: "center",
-					justifyContent: "center",
-					gap: "6px",
-					cursor: "pointer",
-					touchAction: "manipulation",
-					transition: "all 0.15s ease",
-				}}
+				className={`min-h-[72px] h-auto py-3 px-2 rounded-[14px] flex-col gap-1.5 border-2 ${
+					activeMode === "emergency"
+						? "border-[var(--warning)] bg-[var(--warning-soft)] text-[var(--warning)]"
+						: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
+				}`}
 			>
 				<AlertCircle size={22} />
-				<span style={{ fontSize: "14px", fontWeight: 700 }}>Острая боль</span>
-			</button>
+				<span className="text-sm font-bold">Острая боль</span>
+			</DenteButton>
 		</div>
 	);
 });

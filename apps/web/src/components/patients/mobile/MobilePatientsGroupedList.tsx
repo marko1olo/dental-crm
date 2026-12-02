@@ -2,8 +2,9 @@
  * Dental CRM — Dedicated Mobile Patient Registry & Grouped Inset Cards
  * Compliant with Apple Health / iOS Settings HIG (§2.3 in MOBILE_DESIGN_APPLE_HIG.md)
  */
-import { Plus, Search, Users } from "lucide-react";
+import { Search, Users } from "lucide-react";
 import React, { useMemo, useState } from "react";
+import { DenteButton } from "../../ui";
 import { triggerHaptic } from "../../../native/mobileBridge";
 import { EmptyState } from "../../EmptyState";
 import { MobilePatientCardItem } from "./MobilePatientCardItem";
@@ -65,6 +66,7 @@ export function MobilePatientsGroupedList({
 				onToggleLostPatients={onToggleLostPatients}
 				isLoadingLost={isLoadingLost}
 				onOpenTactileSearch={onOpenTactileSearch}
+				onCreatePatient={onCreatePatient}
 			/>
 
 			{displayItems.length > 0 ? (
@@ -85,26 +87,15 @@ export function MobilePatientsGroupedList({
 					<EmptyState
 						icon={!query.trim() ? <Users size={32} /> : <Search size={28} />}
 						title={!query.trim() ? "В картотеке пока нет пациентов" : "Пациент не найден"}
-						description={!query.trim() ? "Зарегистрируйте первого пациента кнопкой ниже." : `По запросу «${query.trim()}» ничего не найдено.`}
+						description={!query.trim() ? "Зарегистрируйте первого пациента кнопкой сверху." : `По запросу «${query.trim()}» ничего не найдено.`}
 						action={query.trim() ? (
-							<button type="button" className="secondary-button min-h-[44px] px-4 font-semibold" onClick={() => { triggerHaptic("light"); onClearQuery(); }}>
+							<DenteButton type="button" variant="secondary" onClick={() => { triggerHaptic("light"); onClearQuery(); }}>
 								Сбросить поиск
-							</button>
+							</DenteButton>
 						) : undefined}
 					/>
 				</div>
 			)}
-
-			<button
-				type="button"
-				className="mobile-patients-fab"
-				onClick={() => { triggerHaptic("medium"); onCreatePatient(); }}
-				aria-label="Зарегистрировать нового пациента"
-				data-testid="mobile-fab-create-patient"
-			>
-				<Plus size={20} className="shrink-0" aria-hidden="true" />
-				<span>Новый пациент</span>
-			</button>
 		</div>
 	);
 }

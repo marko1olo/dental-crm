@@ -68,24 +68,24 @@ export const PatientTimelineStudyCard: React.FC<PatientTimelineStudyCardProps> =
 				isSelected={isSelected}
 			/>
 
-			<div className="flex flex-col p-2 bg-[#090f1d] border-t border-[#1a273e] text-[11px] leading-tight flex-1 justify-between gap-1.5">
+			<div className="flex flex-col p-2 bg-[var(--paper-soft)] border-t border-[var(--line)] text-[11px] leading-tight flex-1 justify-between gap-1.5">
 				<div>
 					<div className="flex items-center justify-between">
 						<span
 							className={`font-mono text-[10px] px-1.5 py-0.5 rounded ${
-								isSelected ? "bg-[#00C853] text-[#012812] font-black" : "bg-[#142036] text-slate-300 font-semibold"
+								isSelected ? "bg-[#00C853] text-[#012812] font-black" : "bg-[var(--paper)] border border-[var(--line)] text-[var(--ink-muted)] font-semibold"
 							}`}
 							data-testid={`timeline-time-${study.id}`}
 						>
 							{timeStr || formattedDate}
 						</span>
 						{isSelected && (
-							<span className="text-[#00C853] font-black text-[9px] uppercase flex items-center gap-0.5">
+							<span className="text-[#00C853] font-black text-[9px] flex items-center gap-0.5">
 								<Check className="w-3 h-3 stroke-[3]" /> Активен
 							</span>
 						)}
 					</div>
-					<h5 className="text-xs font-bold text-white truncate mt-1" title={study.title || badge.label}>
+					<h5 className="text-xs font-bold text-[var(--ink)] truncate mt-1" title={study.title || badge.label}>
 						{study.title || badge.label}
 					</h5>
 				</div>

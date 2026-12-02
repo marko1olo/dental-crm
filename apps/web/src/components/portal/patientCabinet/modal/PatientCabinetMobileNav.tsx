@@ -6,6 +6,7 @@
 import React from "react";
 import { Activity, Calendar, CreditCard, FileText, Layers, User } from "lucide-react";
 import type { PatientCabinetTab } from "./types.js";
+import { DenteButton } from "../../../ui/DenteButton";
 
 export interface PatientCabinetMobileNavProps {
 	readonly activeTab: PatientCabinetTab;
@@ -41,15 +42,16 @@ export const PatientCabinetMobileNav: React.FC<PatientCabinetMobileNavProps> = (
 				const Icon = item.icon;
 				const active = item.isMatch ? item.isMatch(activeTab) : activeTab === item.tab;
 				return (
-					<button
+					<DenteButton
 						key={item.tab}
-						type="button"
-						className={`pc-mobile-tab-btn ${active ? "active" : ""}`}
+						variant="ghost"
+						size="sm"
+						className={`pc-mobile-tab-btn !h-auto !min-h-[44px] flex-col !gap-0.5 !px-1 !py-1.5 ${active ? "active !text-[var(--primary)] font-semibold" : ""}`}
 						onClick={() => onSelectTab(item.tab)}
 					>
-						<Icon size={18} />
+						<Icon className="w-4 h-4 shrink-0" />
 						<span>{item.label}</span>
-					</button>
+					</DenteButton>
 				);
 			})}
 		</nav>

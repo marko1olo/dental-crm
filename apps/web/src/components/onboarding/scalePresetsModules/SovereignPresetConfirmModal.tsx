@@ -1,5 +1,6 @@
 import React from "react";
 import { Check, CheckCircle2, Clock } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { SovereignPresetDefinition } from "./scalePresetsTypesAndConstants";
 
 export interface SovereignPresetConfirmModalProps {
@@ -30,7 +31,7 @@ export const SovereignPresetConfirmModal: React.FC<SovereignPresetConfirmModalPr
 				aria-labelledby="confirm-scale-preset-title"
 			>
 				<div className="flex items-start gap-3">
-					<div className="w-10 h-10 rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
+					<div className="w-10 h-10 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
 						<Icon size={22} aria-hidden="true" />
 					</div>
 					<div className="flex-1">
@@ -49,14 +50,14 @@ export const SovereignPresetConfirmModal: React.FC<SovereignPresetConfirmModalPr
 				<div className="p-3 rounded-xl bg-[var(--line)]/30 border border-[var(--line)] space-y-2">
 					<div className="text-xs font-semibold text-[var(--ink)] flex items-center justify-between">
 						<span>Оптимизация кресел:</span>
-						<span className="text-teal-600 dark:text-teal-400 font-bold">
+						<span className="text-[var(--primary)] font-bold">
 							{confirmingPreset.chairsCountText}
 						</span>
 					</div>
 					<ul className="text-xs text-[var(--muted)] space-y-1.5 pl-0 list-none m-0">
 						{confirmingPreset.features.slice(0, 3).map((f, i) => (
 							<li key={i} className="flex items-center gap-2">
-								<CheckCircle2 size={13} className="text-teal-600 shrink-0" aria-hidden="true" />
+								<CheckCircle2 size={13} className="text-[var(--primary)] shrink-0" aria-hidden="true" />
 								<span>{f}</span>
 							</li>
 						))}
@@ -64,20 +65,22 @@ export const SovereignPresetConfirmModal: React.FC<SovereignPresetConfirmModalPr
 				</div>
 
 				<div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--line)]">
-					<button
+					<DenteButton
+						variant="secondary"
+						size="md"
 						type="button"
 						onClick={onClose}
 						disabled={isApplying}
-						className="px-4 py-2 rounded-xl text-xs font-semibold border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--line)]/50 transition-colors cursor-pointer"
 						data-testid="cancel-preset-modal-btn"
 					>
 						Отмена
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
+						variant="primary"
+						size="md"
 						type="button"
 						onClick={() => onConfirm(confirmingPreset)}
-						disabled={isApplying}
-						className="px-4 py-2 rounded-xl text-xs font-semibold bg-teal-600 text-white hover:bg-teal-700 transition-colors shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+						loading={isApplying}
 						data-testid="confirm-preset-modal-btn"
 					>
 						{isApplying ? (
@@ -91,7 +94,7 @@ export const SovereignPresetConfirmModal: React.FC<SovereignPresetConfirmModalPr
 								Применить пресет
 							</>
 						)}
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

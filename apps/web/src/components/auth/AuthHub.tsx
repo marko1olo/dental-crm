@@ -4,6 +4,7 @@ import {
 	UserPlus,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { DenteSegmented } from "../ui/DenteSegmented";
 import { AcceptInvite } from "./AcceptInvite";
 import { AuthArtBackground } from "./AuthArtBackground";
 import { ClinicLogin } from "./ClinicLogin";
@@ -89,35 +90,34 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 				>
 					{/* Unified Segmented Navigation Tab Bar */}
 					<div className="auth-segmented-nav">
-						<button
-							type="button"
-							onClick={() => setView("user_login")}
-							className={`auth-segmented-btn ${activeTab === "login" ? "active" : ""}`}
-							title="Вход по Email, телефону или ID клиники"
-						>
-							<KeyRound size={14} className="auth-nav-icon" />
-							<span>Вход</span>
-						</button>
-
-						<button
-							type="button"
-							onClick={() => setView("register")}
-							className={`auth-segmented-btn ${activeTab === "register" ? "active" : ""}`}
-							title="Создать рабочий кабинет за 30 секунд без пейволла"
-						>
-							<UserPlus size={14} className="auth-nav-icon" />
-							<span>Регистрация</span>
-						</button>
-
-						<button
-							type="button"
-							onClick={() => setView("demo_tour")}
-							className={`auth-segmented-btn auth-segmented-btn--highlight ${activeTab === "demo" ? "active" : ""}`}
-							title="Ознакомительный тур по 5 клиническим ролям"
-						>
-							<Compass size={14} className="auth-nav-icon" />
-							<span>Демо-тур</span>
-						</button>
+						<DenteSegmented
+							ariaLabel="Способ авторизации"
+							fullWidth
+							size="md"
+							value={activeTab}
+							onChange={(tab) => {
+								if (tab === "register") setView("register");
+								else if (tab === "demo") setView("demo_tour");
+								else setView("user_login");
+							}}
+							options={[
+								{
+									value: "login",
+									label: "Вход",
+									icon: <KeyRound size={14} className="auth-nav-icon" />,
+								},
+								{
+									value: "register",
+									label: "Регистрация",
+									icon: <UserPlus size={14} className="auth-nav-icon" />,
+								},
+								{
+									value: "demo",
+									label: "Демо-тур",
+									icon: <Compass size={14} className="auth-nav-icon" />,
+								},
+							]}
+						/>
 					</div>
 
 					{/* Active View Container */}

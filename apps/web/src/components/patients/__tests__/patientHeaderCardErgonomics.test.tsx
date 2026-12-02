@@ -93,7 +93,7 @@ describe("PatientHeaderQuickActions & Identity — Wave 97 Action Toolbar Compac
 			</AppLogicProvider>,
 		);
 
-		assert.ok(html.includes("+7 999 111-22-33"), "Must display patient phone number");
+		assert.ok(html.includes("+7 (999) 111-22-33"), "Must display formatted patient phone number");
 		assert.ok(html.includes('aria-label="Скопировать телефон"'), "Must provide accessible copy phone button");
 	});
 });

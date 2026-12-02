@@ -1,5 +1,6 @@
 import { AlertTriangle, Filter, Search, Zap } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 import { triggerHaptic } from "../../../native/mobileBridge";
 import type { MobilePatientFilter } from "./types";
 
@@ -27,83 +28,84 @@ export function MobilePatientsFilterChips({
 	onOpenTactileSearch,
 }: MobilePatientsFilterChipsProps) {
 	return (
-		<div className="mobile-patients-chips-scroller" role="tablist">
-			<button
+		<div className="mobile-patients-chips-scroller" role="group" aria-label="Фильтры пациентов">
+			<DenteButton
 				type="button"
-				className={`mobile-filter-chip ${activeFilter === "all" && !showLostPatientsOnly ? "active" : ""}`}
+				variant="secondary"
+				className={`mobile-filter-chip !rounded-full ${activeFilter === "all" && !showLostPatientsOnly ? "active" : ""}`}
 				onClick={() => {
 					triggerHaptic("light");
 					onSelectFilter("all");
 					if (showLostPatientsOnly && onToggleLostPatients) onToggleLostPatients();
 				}}
-				role="tab"
-				aria-selected={activeFilter === "all" && !showLostPatientsOnly}
+				aria-pressed={activeFilter === "all" && !showLostPatientsOnly}
 				data-testid="mobile-chip-all"
 			>
 				<span>Все</span>
 				<span className="mobile-filter-chip-count">{countAll}</span>
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
-				className={`mobile-filter-chip ${activeFilter === "allergy" ? "active" : ""}`}
+				variant="secondary"
+				className={`mobile-filter-chip !rounded-full ${activeFilter === "allergy" ? "active" : ""}`}
 				onClick={() => {
 					triggerHaptic("light");
 					onSelectFilter(activeFilter === "allergy" ? "all" : "allergy");
 				}}
-				role="tab"
-				aria-selected={activeFilter === "allergy"}
+				leftIcon={<AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+				aria-pressed={activeFilter === "allergy"}
 				data-testid="mobile-chip-allergy"
 			>
-				<AlertTriangle size={13} className="text-rose-500 shrink-0" aria-hidden="true" />
 				<span>С аллергией</span>
 				{countAllergy > 0 && <span className="mobile-filter-chip-count">{countAllergy}</span>}
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
-				className={`mobile-filter-chip ${activeFilter === "debt" ? "active" : ""}`}
+				variant="secondary"
+				className={`mobile-filter-chip !rounded-full ${activeFilter === "debt" ? "active" : ""}`}
 				onClick={() => {
 					triggerHaptic("light");
 					onSelectFilter(activeFilter === "debt" ? "all" : "debt");
 				}}
-				role="tab"
-				aria-selected={activeFilter === "debt"}
+				leftIcon={<Zap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+				aria-pressed={activeFilter === "debt"}
 				data-testid="mobile-chip-debt"
 			>
-				<Zap size={13} className="text-amber-500 shrink-0" aria-hidden="true" />
 				<span>С долгом</span>
 				{countDebt > 0 && <span className="mobile-filter-chip-count">{countDebt}</span>}
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
-				className={`mobile-filter-chip ${showLostPatientsOnly ? "active" : ""}`}
+				variant="secondary"
+				className={`mobile-filter-chip !rounded-full ${showLostPatientsOnly ? "active" : ""}`}
 				onClick={() => {
 					triggerHaptic("light");
 					if (onToggleLostPatients) onToggleLostPatients();
 				}}
-				role="tab"
-				aria-selected={showLostPatientsOnly}
+				leftIcon={<Search className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+				aria-pressed={showLostPatientsOnly}
 				data-testid="mobile-chip-lost"
 			>
-				<Search size={13} className="shrink-0" aria-hidden="true" />
 				<span>{isLoadingLost ? "Загрузка..." : "Потерянные"}</span>
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
-				className="mobile-filter-chip mobile-filter-chip-matrix"
+				variant="secondary"
+				className="mobile-filter-chip mobile-filter-chip-matrix !rounded-full"
 				onClick={() => {
 					triggerHaptic("light");
 					onOpenTactileSearch();
 				}}
-				title="Тактильная матрица исследований"
+				leftIcon={<Filter className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+				title="Поиск исследований по аппаратам и датам"
 				data-testid="mobile-chip-matrix"
 			>
-				<Filter size={13} className="shrink-0" aria-hidden="true" />
-				<span>Матрица</span>
-			</button>
+				<span>Поиск снимков</span>
+			</DenteButton>
 		</div>
 	);
 }

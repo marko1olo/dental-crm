@@ -2,6 +2,7 @@ import React from "react";
 import { CheckCircle2, Pill, Printer } from "lucide-react";
 import type { PatientPersonalCabinetData } from "../../patientCabinetEngine";
 import { generatePrescription107PrintHtml, openPrintWindow } from "../../patientCabinetEngine";
+import { DenteButton } from "../../../../ui/DenteButton";
 
 export interface DocumentsPrescriptionsSectionProps {
 	readonly prescriptions: PatientPersonalCabinetData["prescriptions"];
@@ -52,15 +53,16 @@ export const DocumentsPrescriptionsSection: React.FC<DocumentsPrescriptionsSecti
 									{rx.instructionRu} &bull; Курс: {rx.durationRu}
 								</p>
 							</div>
-							<button
-								type="button"
-								className="pc-btn-primary pc-rx-download-btn"
+							<DenteButton
+								variant="secondary"
+								size="sm"
+								className="pc-btn-secondary pc-rx-download-btn !border-[var(--primary)]/40 !text-[var(--primary)]"
+								leftIcon={<Printer className="w-3.5 h-3.5" />}
 								data-testid={`print-prescription-btn-${rx.id}`}
 								onClick={() => handlePrint(rx)}
 							>
-								<Printer size={15} />
-								<span>Печать рецептурного бланка</span>
-							</button>
+								Печать рецептурного бланка
+							</DenteButton>
 						</div>
 					))}
 				</div>

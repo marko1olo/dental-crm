@@ -1,5 +1,6 @@
 import React from "react";
 import { Check } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface RegisterFooterProps {
 	onSwitchToLogin: () => void;
@@ -14,15 +15,15 @@ export function RegisterFooter({ onSwitchToLogin, onSwitchToDemoTour }: Register
 			</div>
 			<div className="auth-footer-links-row" style={{ marginTop: "10px" }}>
 				<span>Уже есть аккаунт?</span>
-				<button type="button" onClick={onSwitchToLogin} className="auth-link-btn">
+				<DenteButton variant="ghost" size="sm" onClick={onSwitchToLogin} className="auth-link-btn">
 					Войти в систему
-				</button>
+				</DenteButton>
 				{onSwitchToDemoTour && (
 					<>
 						<span className="auth-footer-dot">·</span>
-						<button type="button" onClick={onSwitchToDemoTour} className="auth-link-btn">
+						<DenteButton variant="ghost" size="sm" onClick={onSwitchToDemoTour} className="auth-link-btn">
 							Попробовать демо-тур
-						</button>
+						</DenteButton>
 					</>
 				)}
 			</div>

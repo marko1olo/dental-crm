@@ -1,5 +1,6 @@
 import React from "react";
 import { FileText, ShieldCheck } from "lucide-react";
+import { DenteButton } from "../../ui";
 import {
 	PatientAdministrativeForm,
 	type PatientAdministrativeProfileDraft,
@@ -63,8 +64,8 @@ export function PatientPassportCollapsible({
 				/>
 
 				<div className="patient-admin-actions mt-3 flex justify-start">
-					<button
-						className="primary-button min-h-[36px] h-9 px-3.5 rounded-xl font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+					<DenteButton
+						variant="primary"
 						type="button"
 						onClick={savePatientAdministrativeProfile}
 						disabled={patientAdministrativeProfileSaveState === "saving"}
@@ -72,7 +73,7 @@ export function PatientPassportCollapsible({
 					>
 						<ShieldCheck size={16} aria-hidden="true" />
 						<span>Сохранить реквизиты</span>
-					</button>
+					</DenteButton>
 				</div>
 				{patientAdministrativeSaveGuidance && (
 					<p className="patient-save-guidance" id={patientAdministrativeSaveGuidanceId} role="status">

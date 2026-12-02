@@ -1,6 +1,7 @@
 import React from "react";
 import type { Patient } from "@dental/shared";
 import { FileText, Printer, Receipt, ShieldCheck, Users } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import { printBlankMedicalConsent, printBlankMedicalContract } from "../../blankContractPrint";
 import type { FastPrintDocType } from "../../../documents/FastClinicalPrintEngine";
 
@@ -15,78 +16,92 @@ interface PatientDocumentsBlanksMenuProps {
 export const PatientDocumentsBlanksMenu: React.FC<PatientDocumentsBlanksMenuProps> = ({
 	patient, onClose, onPrintOutpatientCard, onOpenFastPrint, onOpenTaxCert,
 }) => {
+	const menuBtnCls = "w-full px-2.5 justify-start text-left text-xs font-medium hover:text-[var(--primary)] gap-2";
+
 	return (
 		<div
 			className="absolute right-0 top-full mt-1.5 z-50 min-w-[230px] p-1.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-xl animate-in fade-in zoom-in-95"
 			data-testid="menu-print-blanks-dropdown"
 		>
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={() => { onClose(); void printBlankMedicalContract(patient); }}
-				className="w-full h-8 px-2.5 rounded-lg text-left text-xs font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] hover:text-[var(--primary)] flex items-center gap-2 cursor-pointer transition-colors"
+				className={menuBtnCls}
 				data-testid="btn-print-blank-contract"
 			>
 				<FileText size={13} className="text-[var(--primary)] shrink-0" />
 				<span className="truncate">Бланк договора</span>
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={() => { onClose(); void printBlankMedicalConsent(patient); }}
-				className="w-full h-8 px-2.5 rounded-lg text-left text-xs font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] hover:text-[var(--primary)] flex items-center gap-2 cursor-pointer transition-colors"
+				className={menuBtnCls}
 				data-testid="btn-print-blank-consent"
 			>
 				<ShieldCheck size={13} className="text-[var(--primary)] shrink-0" />
 				<span className="truncate">Бланк согласия на лечение</span>
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={() => { onClose(); onOpenFastPrint("clinical_protocol_entry"); }}
-				className="w-full h-8 px-2.5 rounded-lg text-left text-xs font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] hover:text-[var(--primary)] flex items-center gap-2 cursor-pointer transition-colors"
+				className={menuBtnCls}
 				data-testid="btn-patient-print-insert"
 			>
 				<Printer size={13} className="text-[var(--primary)] shrink-0" />
 				<span className="truncate">Вкладыш в амбулаторную карту</span>
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={() => {
 					onClose();
 					if (onPrintOutpatientCard) onPrintOutpatientCard();
 					else onOpenFastPrint("medical_card");
 				}}
-				className="w-full h-8 px-2.5 rounded-lg text-left text-xs font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] hover:text-[var(--primary)] flex items-center gap-2 cursor-pointer transition-colors"
+				className={menuBtnCls}
 				data-testid="btn-print-outpatient-card"
 			>
 				<FileText size={13} className="text-[var(--primary)] shrink-0" />
 				<span className="truncate">Выписка из карты</span>
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={() => {
 					onClose();
 					if (onOpenTaxCert) onOpenTaxCert("form");
 					else onOpenFastPrint("act_and_receipt");
 				}}
-				className="w-full h-8 px-2.5 rounded-lg text-left text-xs font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] hover:text-[var(--primary)] flex items-center gap-2 cursor-pointer transition-colors"
+				className={menuBtnCls}
 				data-testid="btn-print-tax-certificate"
 			>
 				<Receipt size={13} className="text-[var(--primary)] shrink-0" />
 				<span className="truncate">Справка для налогового вычета (13% НДФЛ)</span>
-			</button>
+			</DenteButton>
 			{Boolean(patient.familyGroupId) && (
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => {
 						onClose();
 						if (onOpenTaxCert) onOpenTaxCert("family");
 						else onOpenFastPrint("act_and_receipt");
 					}}
-					className="w-full h-8 px-2.5 rounded-lg text-left text-xs font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] hover:text-[var(--primary)] flex items-center gap-2 cursor-pointer transition-colors"
+					className={menuBtnCls}
 					data-testid="btn-print-family-tax-certificates"
 				>
 					<Users size={13} className="text-[var(--primary)] shrink-0" />
 					<span className="truncate">Семейный пакет вычетов (13% НДФЛ)</span>
-				</button>
+				</DenteButton>
 			)}
 		</div>
 	);

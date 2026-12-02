@@ -1,6 +1,7 @@
 import React, { memo } from "react";
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { CheckCircle2, Clock, FileText, Sparkles } from "lucide-react";
+import { DenteButton } from "../../../ui/DenteButton";
 
 export interface TreatmentStage {
 	readonly id: string;
@@ -94,17 +95,19 @@ export const CabinetTreatmentPlansTab: React.FC<CabinetTreatmentPlansTabProps> =
 							</div>
 
 							{plan.status === "pending_approval" && onApprovePlan && (
-								<button
-									type="button"
-									className="tg-cta-button mt-2"
+								<DenteButton
+									variant="secondary"
+									size="md"
+									fullWidth
+									className="mt-2"
+									leftIcon={<Sparkles className="w-4 h-4 shrink-0" />}
 									onClick={() => {
 										onApprovePlan(plan.id);
 										onTriggerHaptic?.("medium");
 									}}
 								>
-									<Sparkles className="w-4 h-4 shrink-0" />
-									<span>Согласовать план лечения</span>
-								</button>
+									Согласовать план лечения
+								</DenteButton>
 							)}
 						</div>
 					);

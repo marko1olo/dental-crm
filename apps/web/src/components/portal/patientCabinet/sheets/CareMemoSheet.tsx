@@ -1,6 +1,7 @@
 import React from "react";
 import { Heart, Printer, Send, X } from "lucide-react";
 import type { PatientCareMemo } from "../patientCareInstructionsEngine";
+import { DenteButton } from "../../../ui/DenteButton";
 
 export interface CareMemoSheetProps {
 	readonly isOpen: boolean;
@@ -49,24 +50,25 @@ export const CareMemoSheet: React.FC<CareMemoSheetProps> = ({
 							</h3>
 						</div>
 						<div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-							<button
-								type="button"
+							<DenteButton
+								variant="primary"
+								size="sm"
 								className="pc-btn-primary"
 								onClick={onPrint}
-								style={{ padding: "6px 14px", fontSize: "0.8125rem", fontWeight: 800 }}
+								leftIcon={<Printer className="w-3.5 h-3.5" />}
 								data-testid="btn-print-from-preview"
 							>
-								<Printer size={14} />
-								<span>Распечатать</span>
-							</button>
-							<button
-								type="button"
-								className="pc-close-btn"
+								Распечатать
+							</DenteButton>
+							<DenteButton
+								variant="ghost"
+								size="sm"
+								className="pc-close-btn !w-9 !h-9 !px-0"
 								onClick={onClose}
 								aria-label="Закрыть"
 							>
-								<X size={18} />
-							</button>
+								<X className="w-4 h-4" />
+							</DenteButton>
 						</div>
 					</div>
 
@@ -80,7 +82,7 @@ export const CareMemoSheet: React.FC<CareMemoSheetProps> = ({
 								padding: "24px",
 								boxShadow: "0 4px 20px rgba(0,0,0,0.08)",
 								borderRadius: "8px",
-								color: "var(--pc-text-main, #0f172a)",
+								color: "var(--pc-text-main, var(--ink))",
 							}}
 							dangerouslySetInnerHTML={{ __html: careMemo.printHtml }}
 						/>
@@ -110,18 +112,19 @@ export const CareMemoSheet: React.FC<CareMemoSheetProps> = ({
 				</div>
 
 				<div style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-					<div style={{ display: "flex", alignItems: "center", gap: "6px", color: "var(--pc-teal, #0d9488)", fontWeight: 800, fontSize: "0.875rem" }}>
+					<div style={{ display: "flex", alignItems: "center", gap: "6px", color: "var(--primary)", fontWeight: 800, fontSize: "0.875rem" }}>
 						<Heart size={18} />
-						<span>ПАМЯТКА НА СМАРТФОНЕ</span>
+						<span>Памятка на смартфоне</span>
 					</div>
-					<button
-						type="button"
-						className="pc-close-btn"
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						className="pc-close-btn !w-9 !h-9 !px-0"
 						onClick={onClose}
 						aria-label="Закрыть"
 					>
-						<X size={18} />
-					</button>
+						<X className="w-4 h-4" />
+					</DenteButton>
 				</div>
 
 				<div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
@@ -156,41 +159,23 @@ export const CareMemoSheet: React.FC<CareMemoSheetProps> = ({
 				</p>
 
 				<div style={{ width: "100%", display: "flex", gap: "8px", marginTop: "8px" }}>
-					<button
-						type="button"
+					<DenteButton
+						variant="primary"
+						size="lg"
 						onClick={onSendWhatsApp}
-						className="pc-btn-primary"
-						style={{
-							flex: 1,
-							backgroundColor: "var(--success, #16a34a)",
-							color: "var(--paper-strong, #ffffff)",
-							border: "none",
-							fontSize: "0.9375rem",
-							fontWeight: 800,
-							cursor: "pointer",
-							display: "flex",
-							alignItems: "center",
-							justifyContent: "center",
-							gap: "6px",
-							boxShadow: "0 4px 14px rgba(22, 163, 74, 0.3)",
-							touchAction: "manipulation",
-						}}
+						leftIcon={<Send className="w-4 h-4" />}
+						className="pc-btn-primary flex-1 !bg-[var(--ok-fg)]"
 					>
-						<Send size={16} />
-						<span>WhatsApp</span>
-					</button>
-					<button
-						type="button"
+						WhatsApp
+					</DenteButton>
+					<DenteButton
+						variant="secondary"
+						size="lg"
 						onClick={onClose}
-						className="pc-btn-secondary"
-						style={{
-							flex: 1,
-							fontSize: "0.9375rem",
-							fontWeight: 800,
-						}}
+						className="pc-btn-secondary flex-1"
 					>
 						Готово
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

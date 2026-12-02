@@ -15,6 +15,7 @@ import type {
 	PatientTreatmentPlan,
 	TreatmentPlanStage,
 } from "../patientCabinetEngine.js";
+import { DenteButton } from "../../../ui/DenteButton";
 
 export interface PatientCabinetTreatmentPlansTabProps {
 	readonly data: PatientPersonalCabinetData;
@@ -74,14 +75,15 @@ export const PatientCabinetTreatmentPlansTab: React.FC<PatientCabinetTreatmentPl
 						<strong style={{ fontSize: "0.9375rem" }}>
 							Клиническая карта и рентген-снимки
 						</strong>
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							className="pc-btn-secondary"
 							data-testid="hide-clinical-scans-btn"
 							onClick={onCloseClinicalScans}
 						>
 							Скрыть подробности
-						</button>
+						</DenteButton>
 					</div>
 					{data.scans && data.scans.length > 0 ? (
 						<div
@@ -98,8 +100,8 @@ export const PatientCabinetTreatmentPlansTab: React.FC<PatientCabinetTreatmentPl
 									style={{
 										padding: "12px",
 										borderRadius: "12px",
-										border: "1px solid var(--pc-border, #334155)",
-										backgroundColor: "var(--pc-surface, #1e293b)",
+										border: "1px solid var(--pc-border, var(--line))",
+										backgroundColor: "var(--pc-surface, var(--paper))",
 										display: "flex",
 										flexDirection: "column",
 										gap: "8px",

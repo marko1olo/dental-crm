@@ -1,5 +1,6 @@
 import React from "react";
 import { Lock, Unlock } from "lucide-react";
+import { DenteButton } from "../../../../ui/DenteButton";
 import type { PatientCabinetFamilyMember } from "../../patientCabinetEngine";
 
 export interface FamilyMemberBalanceRowProps {
@@ -25,19 +26,24 @@ export const FamilyMemberBalanceRow: React.FC<FamilyMemberBalanceRowProps> = ({
 				fontSize: "0.8125rem",
 			}}
 		>
-			<div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-				{isAllowed ? <Unlock size={14} style={{ color: "#059669" }} /> : <Lock size={14} style={{ color: "#dc2626" }} />}
-				<span style={{ color: isAllowed ? "var(--pc-text-main, #1e293b)" : "var(--pc-text-muted, #64748b)" }}>
+			<div className="flex items-center gap-1.5">
+				{isAllowed ? (
+					<Unlock size={14} className="text-[var(--success)] shrink-0" />
+				) : (
+					<Lock size={14} className="text-[var(--danger)] shrink-0" />
+				)}
+				<span className={isAllowed ? "text-[var(--ink)]" : "text-[var(--ink-muted)]"}>
 					Оплата с общего счета
 				</span>
 			</div>
-			<button
-				type="button"
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				onClick={() => onToggleBalancePermission(member.id)}
-				style={{ border: "none", background: "none", color: isAllowed ? "#059669" : "#dc2626", fontWeight: 600, fontSize: "0.75rem", cursor: "pointer", textDecoration: "underline" }}
+				className={isAllowed ? "text-[var(--success)] underline" : "text-[var(--danger)] underline"}
 			>
 				{isAllowed ? "Разрешено" : "Запрещено"}
-			</button>
+			</DenteButton>
 		</div>
 	);
 };

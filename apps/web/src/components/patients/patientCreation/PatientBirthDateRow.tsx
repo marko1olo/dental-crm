@@ -1,5 +1,6 @@
 import { Baby } from "lucide-react";
 import React, { type ChangeEvent, type KeyboardEvent } from "react";
+import { DenteButton } from "../../ui";
 import type { PatientFieldRequirements } from "../patientFieldRequirementsConfig";
 
 export interface PatientBirthDateRowProps {
@@ -32,20 +33,18 @@ export function PatientBirthDateRow({
 						<span className="text-xs text-[var(--muted)] font-normal">(опция)</span>
 					)}
 				</label>
-				<button
+				<DenteButton
 					type="button"
+					variant={isChild ? "primary" : "secondary"}
+					size="sm"
 					onClick={onToggleChild}
 					data-testid="patient-create-child-toggle"
-					className={`text-[11px] font-bold px-2 py-0.5 rounded-full border transition cursor-pointer flex items-center gap-1 ${
-						isChild
-							? "bg-[var(--teal)] text-white border-[var(--teal)] shadow-2xs"
-							: "bg-[var(--paper-strong)] text-[var(--muted)] border-[var(--glass-border)] hover:text-[var(--ink)]"
-					}`}
+					className="text-[11px] font-bold px-2 py-0.5 h-7 min-h-0 rounded-full gap-1"
 					title="Переключить режим ребенка (<18 лет) для привязки родителя"
 				>
 					<Baby size={12} className="shrink-0" />
 					<span>{isChild ? "Ребёнок (<18)" : "+ Ребёнок"}</span>
-				</button>
+				</DenteButton>
 			</div>
 			<input
 				id="patient-create-birth-date"

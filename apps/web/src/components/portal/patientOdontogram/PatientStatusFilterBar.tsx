@@ -4,6 +4,7 @@
  */
 
 import React, { memo } from "react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { DentalHealthIndexResult, PatientToothStatus } from "../patientCabinet/patientDentalFormulaEngine.js";
 
 export interface PatientStatusFilterBarProps {
@@ -11,22 +12,6 @@ export interface PatientStatusFilterBarProps {
 	readonly onStatusFilterChange: (status: "all" | PatientToothStatus) => void;
 	readonly healthIndex: DentalHealthIndexResult;
 }
-
-const filterBtnStyle = (active: boolean, color: string, bg: string): React.CSSProperties => ({
-	padding: "6px 12px",
-	minHeight: "36px",
-	borderRadius: "8px",
-	border: active ? `1.5px solid ${color}` : "1px solid var(--pc-border, #334155)",
-	backgroundColor: active ? bg : "transparent",
-	color: active ? color : "var(--pc-text-main, var(--ink, #0f172a))",
-	fontSize: "12px",
-	fontWeight: active ? 700 : 500,
-	cursor: "pointer",
-	touchAction: "manipulation",
-	display: "flex",
-	alignItems: "center",
-	gap: "4px",
-});
 
 const dotStyle = (color: string): React.CSSProperties => ({
 	width: "8px",
@@ -41,62 +26,55 @@ export const PatientStatusFilterBar: React.FC<PatientStatusFilterBarProps> = mem
 	onStatusFilterChange,
 	healthIndex,
 }) => (
-	<div
-		style={{
-			display: "flex",
-			flexWrap: "wrap",
-			gap: "6px",
-			justifyContent: "center",
-			padding: "8px",
-			backgroundColor: "var(--pc-surface, #1e293b)",
-			borderRadius: "10px",
-			border: "1px solid var(--pc-border, #334155)",
-		}}
-	>
-		<button
-			type="button"
+	<div className="flex flex-wrap gap-1.5 justify-center p-2 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)]">
+		<DenteButton
+			variant={statusFilter === "all" ? "primary" : "secondary"}
+			size="sm"
 			onClick={() => onStatusFilterChange("all")}
 			data-testid="filter-teeth-all"
-			style={filterBtnStyle(statusFilter === "all", "var(--pc-primary, #0d9488)", "var(--pc-primary-light, rgba(13, 148, 136, 0.15))")}
 		>
 			Все зубы ({healthIndex.totalTeeth})
-		</button>
-		<button
-			type="button"
+		</DenteButton>
+		<DenteButton
+			variant="secondary"
+			size="sm"
 			onClick={() => onStatusFilterChange("healthy")}
 			data-testid="filter-teeth-healthy"
-			style={filterBtnStyle(statusFilter === "healthy", "#10b981", "rgba(16, 185, 129, 0.15)")}
+			className={statusFilter === "healthy" ? "border-[var(--success)] text-[var(--success)]" : ""}
 		>
-			<span style={dotStyle("#10b981")} />
+			<span style={dotStyle("var(--success)")} />
 			<span>Здоровы / Вылечены ({healthIndex.healthyCount})</span>
-		</button>
-		<button
-			type="button"
+		</DenteButton>
+		<DenteButton
+			variant="secondary"
+			size="sm"
 			onClick={() => onStatusFilterChange("in_treatment")}
 			data-testid="filter-teeth-in_treatment"
-			style={filterBtnStyle(statusFilter === "in_treatment", "#f59e0b", "rgba(245, 158, 11, 0.15)")}
+			className={statusFilter === "in_treatment" ? "border-[var(--warning)] text-[var(--warning)]" : ""}
 		>
-			<span style={dotStyle("#f59e0b")} />
+			<span style={dotStyle("var(--warning)")} />
 			<span>В процессе ({healthIndex.inTreatmentCount})</span>
-		</button>
-		<button
-			type="button"
+		</DenteButton>
+		<DenteButton
+			variant="secondary"
+			size="sm"
 			onClick={() => onStatusFilterChange("needs_treatment")}
 			data-testid="filter-teeth-needs_treatment"
-			style={filterBtnStyle(statusFilter === "needs_treatment", "#ef4444", "rgba(239, 68, 68, 0.15)")}
+			className={statusFilter === "needs_treatment" ? "border-[var(--danger)] text-[var(--danger)]" : ""}
 		>
-			<span style={dotStyle("#ef4444")} />
+			<span style={dotStyle("var(--danger)")} />
 			<span>Требуют внимания ({healthIndex.needsTreatmentCount})</span>
-		</button>
-		<button
-			type="button"
+		</DenteButton>
+		<DenteButton
+			variant="secondary"
+			size="sm"
 			onClick={() => onStatusFilterChange("missing_or_implant")}
 			data-testid="filter-teeth-missing_or_implant"
-			style={filterBtnStyle(statusFilter === "missing_or_implant", "#64748b", "rgba(100, 116, 139, 0.15)")}
+			className={statusFilter === "missing_or_implant" ? "border-[var(--primary)] text-[var(--primary)]" : ""}
 		>
-			<span style={dotStyle("#64748b")} />
+			<span style={dotStyle("var(--ink-muted)")} />
 			<span>Имплантат / Замещен ({healthIndex.missingOrImplantCount})</span>
-		</button>
+		</DenteButton>
 	</div>
 ));
 

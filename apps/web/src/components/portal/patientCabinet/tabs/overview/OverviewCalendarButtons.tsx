@@ -1,5 +1,6 @@
 import React from "react";
 import { CalendarPlus, ExternalLink } from "lucide-react";
+import { DenteButton } from "../../../../ui/DenteButton";
 import type { PatientAppointment } from "../../patientCabinetEngine";
 import { getAppointmentCalendarDates } from "./overviewDates";
 
@@ -40,18 +41,33 @@ export const OverviewCalendarButtons: React.FC<OverviewCalendarButtonsProps> = (
 		<div className="pc-calendar-export-strip">
 			<span className="pc-cal-label">Добавить в календарь:</span>
 			<div className="pc-cal-buttons">
-				<button type="button" className="pc-cal-btn" onClick={handleAppleCal} data-testid="next-appt-apple-cal-btn">
-					<CalendarPlus size={14} />
-					<span>Apple iCal</span>
-				</button>
-				<button type="button" className="pc-cal-btn" onClick={handleGoogleCal} data-testid="next-appt-google-cal-btn">
-					<ExternalLink size={14} />
-					<span>Google</span>
-				</button>
-				<button type="button" className="pc-cal-btn" onClick={handleYandexCal} data-testid="next-appt-yandex-cal-btn">
-					<ExternalLink size={14} />
-					<span>Яндекс</span>
-				</button>
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					leftIcon={<CalendarPlus className="w-3.5 h-3.5 shrink-0" />}
+					onClick={handleAppleCal}
+					data-testid="next-appt-apple-cal-btn"
+				>
+					Apple iCal
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					leftIcon={<ExternalLink className="w-3.5 h-3.5 shrink-0" />}
+					onClick={handleGoogleCal}
+					data-testid="next-appt-google-cal-btn"
+				>
+					Google
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					leftIcon={<ExternalLink className="w-3.5 h-3.5 shrink-0" />}
+					onClick={handleYandexCal}
+					data-testid="next-appt-yandex-cal-btn"
+				>
+					Яндекс
+				</DenteButton>
 			</div>
 		</div>
 	);

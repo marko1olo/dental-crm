@@ -1,6 +1,7 @@
 import React from "react";
 import { ChevronDown, FileCheck } from "lucide-react";
 import { useWorkspaceProfile } from "../../../../hooks/useWorkspaceProfile.js";
+import { DenteButton } from "../../../ui";
 import type { PatientInsuranceSectionProps } from "./types";
 import { SnilsOmsFields } from "./SnilsOmsFields";
 import { DmsPolicyCard } from "./DmsPolicyCard";
@@ -32,10 +33,11 @@ export const PatientInsuranceSection: React.FC<PatientInsuranceSectionProps> = R
 						: "border-[var(--glass-border)] hover:border-[var(--teal)]/40 hover:bg-[var(--paper-soft)]/40 shadow-2xs"
 				}`}
 			>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
 					onClick={onToggle}
-					className="w-full flex items-center justify-between p-3 sm:p-3.5 text-left cursor-pointer select-none transition-colors bg-transparent min-h-[44px]"
+					className="w-full h-auto justify-between p-3 sm:p-3.5 text-left rounded-none min-h-[44px]"
 					data-testid="accordion-toggle-insurance"
 					aria-expanded={isOpen}
 				>
@@ -68,7 +70,7 @@ export const PatientInsuranceSection: React.FC<PatientInsuranceSectionProps> = R
 							}`}
 						/>
 					</div>
-				</button>
+				</DenteButton>
 
 				<div
 					className={

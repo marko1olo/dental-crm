@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useOnboardingStore } from "../../store/onboardingStore";
 import { getCachedActiveStaffUser } from "../../lib/offlineStorage";
+import { DenteButton } from "../ui/DenteButton";
 import { useShallow } from "zustand/react/shallow";
 
 /**
@@ -104,12 +105,14 @@ export function Step1ClinicProfile() {
 					{CLINIC_OPERATIONAL_MODES.map((modeMeta) => {
 						const isSelected = profile.mode === modeMeta.id;
 						return (
-							<button
+							<DenteButton
+								variant={isSelected ? "primary" : "secondary"}
+								size="md"
 								key={modeMeta.id}
 								type="button"
 								role="radio"
 								aria-checked={isSelected}
-								className={`mode-select-card ${isSelected ? "selected" : ""}`}
+								className={`mode-select-card h-auto flex-col items-stretch text-left ${isSelected ? "selected" : ""}`}
 								onClick={() => handleModeChange(modeMeta.id)}
 							>
 								<div className="mode-card-header">
@@ -134,7 +137,7 @@ export function Step1ClinicProfile() {
 										Рекомендация: {modeMeta.recommendedChairs} {modeMeta.recommendedChairs === 1 ? "кресло" : "кресла"}
 									</span>
 								</div>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

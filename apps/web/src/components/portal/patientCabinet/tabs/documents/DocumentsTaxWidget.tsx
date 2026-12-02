@@ -1,5 +1,6 @@
 import React from "react";
 import { ReceiptText } from "lucide-react";
+import { DenteSegmented } from "../../../../ui/DenteSegmented";
 import type { PatientPersonalCabinetData, PatientTaxDeductionCalculation } from "../../patientCabinetEngine";
 import { generatePatientTaxCertificate1151156, openPrintWindow } from "../../patientCabinetEngine";
 import { DocumentsTaxSteps } from "./DocumentsTaxSteps";
@@ -43,18 +44,16 @@ export const DocumentsTaxWidget: React.FC<DocumentsTaxWidgetProps> = ({
 						Включает все фискальные чеки клиники для представления в налоговые органы
 					</p>
 				</div>
-				<div className="pc-tax-year-selector" role="group" aria-label="Выбор года">
-					{availableTaxYears.map((year) => (
-						<button
-							key={year}
-							type="button"
-							className={`pc-year-btn ${selectedTaxYear === year ? "active" : ""}`}
-							onClick={() => onSelectTaxYear(year)}
-						>
-							{year}
-						</button>
-					))}
-				</div>
+				<DenteSegmented
+					ariaLabel="Выбор года"
+					size="sm"
+					value={String(selectedTaxYear)}
+					onChange={(val) => onSelectTaxYear(Number(val))}
+					options={availableTaxYears.map((year) => ({
+						value: String(year),
+						label: String(year),
+					}))}
+				/>
 			</div>
 			<div className="pc-tax-banner-pill" data-testid="tax-refund-header-banner">
 				<ReceiptText size={18} />

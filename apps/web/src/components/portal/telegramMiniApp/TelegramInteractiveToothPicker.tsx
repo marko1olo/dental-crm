@@ -1,4 +1,5 @@
 import React, { memo, useCallback, useMemo, useState } from "react";
+import { DenteSegmented } from "../../ui/DenteSegmented";
 import type { TelegramInteractiveToothPickerProps, ToothComplaint, ToothComplaintType } from "./toothPicker/toothPickerTypes.js";
 import { ADULT_Q1, ADULT_Q2, ADULT_Q3, ADULT_Q4, PEDIATRIC_Q5, PEDIATRIC_Q6, PEDIATRIC_Q7, PEDIATRIC_Q8, TOOTH_COMPLAINT_CATALOG } from "./toothPicker/toothPickerTypes.js";
 import { ToothPickerQuadrantView } from "./toothPicker/ToothPickerQuadrantView.js";
@@ -50,16 +51,37 @@ export const TelegramInteractiveToothPicker: React.FC<TelegramInteractiveToothPi
 	}, [activeQuadrant, dentitionMode]);
 	return (
 		<div className="tg-tooth-picker-container">
-			<div className="tg-dentition-toggle">
-				<button type="button" className={`tg-toggle-chip ${dentitionMode === "adult" ? "active" : ""}`} onClick={() => { setDentitionMode("adult"); triggerHaptic("light"); }}><span>Взрослый прикус (32 зуба)</span></button>
-				<button type="button" className={`tg-toggle-chip ${dentitionMode === "pediatric" ? "active" : ""}`} onClick={() => { setDentitionMode("pediatric"); triggerHaptic("light"); }}><span>Молочные зубы (20 зубов)</span></button>
+			<div className="mb-2">
+				<DenteSegmented
+					ariaLabel="Выбор прикуса"
+					fullWidth
+					size="sm"
+					value={dentitionMode}
+					onChange={(val) => {
+						setDentitionMode(val);
+						triggerHaptic("light");
+					}}
+					options={[
+						{ value: "adult", label: "Взрослый прикус (32 зуба)" },
+						{ value: "pediatric", label: "Молочные зубы (20 зубов)" },
+					]}
+				/>
 			</div>
-			<div className="flex items-center justify-between px-1 py-1">
+			<div className="flex items-center justify-between gap-2 px-1 py-1 flex-wrap">
 				<span className="text-xs font-semibold text-[var(--tg-text)]">{dentitionMode === "adult" ? "Формула постоянных зубов (FDI)" : "Формула молочных зубов (FDI)"}</span>
-				<div className="flex bg-[var(--tg-card-inner)] p-0.5 rounded-lg border border-[var(--tg-border)] text-[11px]">
-					<button type="button" className={`px-2.5 py-1 rounded-md transition-all font-medium ${viewMode === "quadrants" ? "bg-[var(--tg-accent)] text-white font-bold shadow-sm" : "text-[var(--tg-text-muted)] hover:text-[var(--tg-text)]"}`} onClick={() => { setViewMode("quadrants"); triggerHaptic("light"); }}>По квадрантам</button>
-					<button type="button" className={`px-2.5 py-1 rounded-md transition-all font-medium ${viewMode === "arch" ? "bg-[var(--tg-accent)] text-white font-bold shadow-sm" : "text-[var(--tg-text-muted)] hover:text-[var(--tg-text)]"}`} onClick={() => { setViewMode("arch"); triggerHaptic("light"); }}>Вся дуга</button>
-				</div>
+				<DenteSegmented
+					ariaLabel="Режим отображения"
+					size="sm"
+					value={viewMode}
+					onChange={(val) => {
+						setViewMode(val);
+						triggerHaptic("light");
+					}}
+					options={[
+						{ value: "quadrants", label: "По квадрантам" },
+						{ value: "arch", label: "Вся дуга" },
+					]}
+				/>
 			</div>
 			{viewMode === "quadrants" ? (
 				<ToothPickerQuadrantView dentitionMode={dentitionMode} activeQuadrant={activeQuadrant} onSelectQuadrant={(q) => { setActiveQuadrant(q); triggerHaptic("light"); }} currentQuadrantTeeth={currentQuadrantTeeth} selectedComplaints={selectedComplaints} activeSheetTooth={sheetTooth} onOpenTooth={handleOpenToothSheet} />

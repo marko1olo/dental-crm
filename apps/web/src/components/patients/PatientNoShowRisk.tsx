@@ -3,15 +3,18 @@
  * Монолитный модуль в Sweet Spot (200-300 строк), консолидирующий типы, статистику и хуки загрузки.
  */
 
+import type { Appointment } from "@dental/shared";
 import {
 	AlertTriangle,
-	CalendarCheck,
 	CalendarClock,
 	CheckCircle,
 	ShieldAlert,
 } from "lucide-react";
-import React, { useEffect, useState } from "react";
-import { denteAdminSecretRequestHeaders } from "../../AppHelpers";
+import React, { useEffect, useMemo, useState } from "react";
+import { DenteButton } from "../ui";
+import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
+import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import type { PanelSubject } from "../../lib/panelStateText";
 import { logger } from "../../utils/logger";
 import { PanelLoadFailure } from "../PanelLoadFailure";
@@ -40,7 +43,8 @@ export function getRiskClass(level: string): string {
 	}
 }
 
-export function getRiskLabel(level: string, noShows = 0): string {
+export function getRiskLabel(level: string, noShows = 0, considered = 1): string {
+	if (considered <= 0) return "Новый пациент: нет истории визитов";
 	if (noShows === 0) return "Надёжный пациент: визиты без пропусков";
 	switch (level) {
 		case "high":
@@ -54,25 +58,82 @@ export function getRiskLabel(level: string, noShows = 0): string {
 	}
 }
 
-export function getRiskIcon(level: string, noShows = 0): React.ReactElement {
-	if (noShows === 0) return React.createElement(CheckCircle, { size: 16, className: "text-emerald-500" });
+export function getRiskIcon(level: string, noShows = 0, considered = 1): React.ReactElement {
+	if (considered <= 0) {
+		return React.createElement(CalendarClock, { size: 16, className: "text-[var(--muted)] shrink-0" });
+	}
+	if (noShows === 0) return React.createElement(CheckCircle, { size: 16, className: "text-[var(--primary)] shrink-0" });
 	switch (level) {
 		case "high":
-			return React.createElement(ShieldAlert, { size: 16, className: "text-red-500" });
+			return React.createElement(ShieldAlert, { size: 16, className: "text-red-500 shrink-0" });
 		case "medium":
-			return React.createElement(AlertTriangle, { size: 16, className: "text-amber-500" });
+			return React.createElement(AlertTriangle, { size: 16, className: "text-amber-500 shrink-0" });
 		case "low":
-			return React.createElement(CheckCircle, { size: 16, className: "text-emerald-500" });
+			return React.createElement(CheckCircle, { size: 16, className: "text-[var(--primary)] shrink-0" });
 		default:
-			return React.createElement(CalendarClock, { size: 16, className: "text-slate-400" });
+			return React.createElement(CalendarClock, { size: 16, className: "text-[var(--muted)] shrink-0" });
 	}
 }
 
 export type PatientNoShowRiskProps = {
 	readonly patientId: string | null;
+	readonly appointments?: readonly Appointment[] | undefined;
 };
 
-export function createNewPatientFallbackRisk(considered = 0) {
+const DECIDED_PAST_STATUSES = new Set([
+	"completed",
+	"arrived",
+	"in_treatment",
+	"no_show",
+	"cancelled",
+]);
+
+function countLocalDecidedPastAppointments(
+	appointments: readonly Appointment[],
+	patientId: string,
+): number {
+	const nowMs = Date.now();
+	let count = 0;
+	for (const appt of appointments) {
+		if (appt.patientId !== patientId) continue;
+		if (!DECIDED_PAST_STATUSES.has(appt.status)) continue;
+		const startsMs = Date.parse(appt.startsAt);
+		if (Number.isFinite(startsMs) && startsMs < nowMs) {
+			count += 1;
+		}
+	}
+	return count;
+}
+
+function parsePatientNoShowRiskData(raw: unknown): PatientNoShowRiskData | null {
+	const unwrapped = unwrapApiEnvelope(raw);
+	if (!isPlainRecord(unwrapped)) return null;
+	const historyRaw = unwrapped.history;
+	let history: PatientNoShowRiskData["history"];
+	if (isPlainRecord(historyRaw)) {
+		history = {
+			attended: typeof historyRaw.attended === "number" ? historyRaw.attended : 0,
+			noShows: typeof historyRaw.noShows === "number" ? historyRaw.noShows : 0,
+			cancellations: typeof historyRaw.cancellations === "number" ? historyRaw.cancellations : 0,
+			consideredAppointments:
+				typeof historyRaw.consideredAppointments === "number"
+					? historyRaw.consideredAppointments
+					: 0,
+		};
+	}
+	return {
+		score: typeof unwrapped.score === "number" ? unwrapped.score : undefined,
+		riskLevel: typeof unwrapped.riskLevel === "string" ? unwrapped.riskLevel : undefined,
+		recommendedAction:
+			typeof unwrapped.recommendedAction === "string" ? unwrapped.recommendedAction : undefined,
+		isNewPatient: typeof unwrapped.isNewPatient === "boolean" ? unwrapped.isNewPatient : undefined,
+		history,
+		factors: Array.isArray(unwrapped.factors) ? unwrapped.factors : undefined,
+		explanation: typeof unwrapped.explanation === "string" ? unwrapped.explanation : undefined,
+	};
+}
+
+export function createNewPatientFallbackRisk(considered = 0): PatientNoShowRiskData {
 	return {
 		history: {
 			consideredAppointments: considered,
@@ -80,7 +141,8 @@ export function createNewPatientFallbackRisk(considered = 0) {
 			noShows: 0,
 			cancellations: 0,
 		},
-		riskLevel: "low",
+		riskLevel: "new",
+		isNewPatient: true,
 		factors: ["Новый пациент: формируется история посещений"],
 		recommendedAction: "Подтвердить запись за 24 часа телефонным звонком или сообщением",
 	};
@@ -116,48 +178,54 @@ export interface PatientNoShowRiskStatsProps {
 export function PatientNoShowRiskStats({ riskData }: PatientNoShowRiskStatsProps) {
 	if (!riskData) return null;
 	const { history, riskLevel, factors, recommendedAction } = riskData;
+	const considered = history?.consideredAppointments ?? 0;
+	const hasHistory = considered > 0;
 
 	return (
 		<div>
 			{history && (
 				<div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
-					<div className="p-2.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]">
-						<div className="text-[10px] font-bold text-[var(--muted)]">Визитов</div>
-						<div className="text-base font-black text-emerald-600 dark:text-emerald-400">{history.attended}</div>
+					<div className="p-2.5 rounded-lg bg-[var(--paper-soft)]">
+						<div className="text-xs font-medium text-[var(--muted)]">Визитов</div>
+						<div className={`text-[15px] font-bold font-mono tabular-nums ${hasHistory ? "text-[var(--primary-text,var(--accent-text))]" : "text-[var(--ink)]"}`}>
+							{history.attended}
+						</div>
 					</div>
-					<div className="p-2.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]">
-						<div className="text-[10px] font-bold text-[var(--muted)]">Неявок</div>
+					<div className="p-2.5 rounded-lg bg-[var(--paper-soft)]">
+						<div className="text-xs font-medium text-[var(--muted)]">Неявок</div>
 						<div
-							className={`text-base font-black ${
-								history.noShows > 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"
+							className={`text-[15px] font-bold font-mono tabular-nums ${
+								history.noShows > 0 ? "text-rose-600 dark:text-rose-400" : "text-[var(--ink)]"
 							}`}
 						>
 							{history.noShows}
 						</div>
 					</div>
-					<div className="p-2.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]">
-						<div className="text-[10px] font-bold text-[var(--muted)]">Отмен</div>
-						<div className="text-base font-black text-[var(--ink)]">{history.cancellations}</div>
+					<div className="p-2.5 rounded-lg bg-[var(--paper-soft)]">
+						<div className="text-xs font-medium text-[var(--muted)]">Отмен</div>
+						<div className="text-[15px] font-bold font-mono tabular-nums text-[var(--ink)]">{history.cancellations}</div>
 					</div>
-					<div className="p-2.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]">
-						<div className="text-[10px] font-bold text-[var(--muted)]">Дисциплина</div>
-						<div className="text-base font-black text-[var(--primary)]">
-							{history.consideredAppointments > 0
-								? `${Math.round((history.attended / history.consideredAppointments) * 100)}%`
-								: "100%"}
-						</div>
+					<div className="p-2.5 rounded-lg bg-[var(--paper-soft)]">
+						<div className="text-xs font-medium text-[var(--muted)]">Дисциплина</div>
+						{hasHistory ? (
+							<div className="text-[15px] font-bold font-mono tabular-nums text-[var(--primary-text,var(--accent-text))]">
+								{`${Math.round((history.attended / considered) * 100)}%`}
+							</div>
+						) : (
+							<div className="text-[13px] font-semibold text-[var(--muted)]">Нет истории</div>
+						)}
 					</div>
 				</div>
 			)}
 
-			<div className="flex justify-between items-center mb-3 p-3 rounded-lg border bg-[var(--paper-soft)] border-[var(--line)]">
-				<div className="flex items-center gap-2">
-					{getRiskIcon(riskLevel ?? "", history?.noShows ?? 0)}
-					<span className={`text-sm font-semibold ${getRiskClass(riskLevel ?? "")}`}>
-						{getRiskLabel(riskLevel ?? "", history?.noShows ?? 0)}
+			<div className="flex flex-wrap justify-between items-center gap-2 mb-3 p-3 rounded-lg bg-[var(--paper-soft)]">
+				<div className="flex items-center gap-2 min-w-0">
+					{getRiskIcon(riskLevel ?? "", history?.noShows ?? 0, considered)}
+					<span className={`text-[13px] font-semibold ${hasHistory ? getRiskClass(riskLevel ?? "") : "text-[var(--ink)]"}`}>
+						{getRiskLabel(riskLevel ?? "", history?.noShows ?? 0, considered)}
 					</span>
 				</div>
-				<div className="px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--paper-strong)] text-[var(--ink)] border border-[var(--line)]">
+				<div className="px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--paper-strong)] text-[var(--ink)]">
 					{`Визитов: ${history?.attended ?? 0}, неявок: ${history?.noShows ?? 0}, отмен: ${history?.cancellations ?? 0}`}
 				</div>
 			</div>
@@ -186,7 +254,14 @@ export function PatientNoShowRiskStats({ riskData }: PatientNoShowRiskStatsProps
 
 // ─── 3. ОСНОВНОЙ ВИДЖЕТ ПАНЕЛИ ────────────────────────────────────────────────
 
-export const PatientNoShowRisk: React.FC<PatientNoShowRiskProps> = ({ patientId }) => {
+export const PatientNoShowRisk: React.FC<PatientNoShowRiskProps> = ({ patientId, appointments }) => {
+	const appLogic = useOptionalAppLogicContext();
+	const sourceAppointments = appointments ?? appLogic?.dashboard?.appointments;
+	const localDecidedCount = useMemo(() => {
+		if (!patientId || !sourceAppointments) return null;
+		return countLocalDecidedPastAppointments(sourceAppointments, patientId);
+	}, [patientId, sourceAppointments]);
+
 	const [loading, setLoading] = useState(false);
 	const [riskData, setRiskData] = useState<PatientNoShowRiskData | null>(null);
 	const [reloadToken, setReloadToken] = useState(0);
@@ -195,6 +270,12 @@ export const PatientNoShowRisk: React.FC<PatientNoShowRiskProps> = ({ patientId 
 	useEffect(() => {
 		if (!patientId) {
 			setRiskData(null);
+			setFailure(null);
+			setLoading(false);
+			return;
+		}
+		if (localDecidedCount !== null && localDecidedCount < 2) {
+			setRiskData(createNewPatientFallbackRisk(localDecidedCount));
 			setFailure(null);
 			setLoading(false);
 			return;
@@ -210,7 +291,7 @@ export const PatientNoShowRisk: React.FC<PatientNoShowRiskProps> = ({ patientId 
 			try {
 				const res = await fetch("/api/ai/predict-no-show", {
 					method: "POST",
-					headers: { "Content-Type": "application/json", ...denteAdminSecretRequestHeaders() },
+					headers: { "Content-Type": "application/json", ...denteClinicalReadHeaders() },
 					body: JSON.stringify({ patientId }),
 					signal: controller.signal,
 				});
@@ -218,7 +299,8 @@ export const PatientNoShowRisk: React.FC<PatientNoShowRiskProps> = ({ patientId 
 				if (res.ok) {
 					let data: PatientNoShowRiskData | null = null;
 					try {
-						data = (await res.json()) as PatientNoShowRiskData | null;
+						const raw: unknown = await res.json();
+						data = parsePatientNoShowRiskData(raw);
 					} catch (err: unknown) {
 						logger.error(err);
 					}
@@ -228,8 +310,11 @@ export const PatientNoShowRisk: React.FC<PatientNoShowRiskProps> = ({ patientId 
 				} else if (res.status === 422) {
 					let considered = 0;
 					try {
-						const data = (await res.json()) as { consideredAppointments?: number } | null;
-						considered = data?.consideredAppointments ?? 0;
+						const raw: unknown = await res.json();
+						const unwrapped = unwrapApiEnvelope(raw);
+						if (isPlainRecord(unwrapped) && typeof unwrapped.consideredAppointments === "number") {
+							considered = unwrapped.consideredAppointments;
+						}
 					} catch (err: unknown) {
 						logger.warn("[PatientNoShowRisk] Non-JSON 422 response", err);
 					}
@@ -238,8 +323,8 @@ export const PatientNoShowRisk: React.FC<PatientNoShowRiskProps> = ({ patientId 
 				} else {
 					setFailure({ status: res.status });
 				}
-			} catch (e) {
-				if (cancelled || (e as Error)?.name === "AbortError") return;
+			} catch (e: unknown) {
+				if (cancelled || (e instanceof Error && e.name === "AbortError")) return;
 				logger.error("Failed to fetch no-show discipline statistics", e);
 				setFailure({ status: null });
 			} finally {
@@ -251,14 +336,14 @@ export const PatientNoShowRisk: React.FC<PatientNoShowRiskProps> = ({ patientId 
 			cancelled = true;
 			controller.abort();
 		};
-	}, [patientId, reloadToken]);
+	}, [patientId, localDecidedCount, reloadToken]);
 
 	if (!patientId) return null;
 
 	return (
 		<div data-testid="patient-no-show-risk" className="panel p-3.5 rounded-xl border bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] shadow-2xs">
 			<h3 className="panel-heading compact-heading flex items-center gap-2 mb-3 pb-2 border-b border-[var(--line)]" title="Дисциплина визитов и статистика неявок пациента">
-				<CalendarClock size={16} className="text-emerald-600 dark:text-emerald-400" />
+				<CalendarClock size={16} className="text-[var(--primary-text,var(--accent-text))] shrink-0" />
 				<span className="text-sm font-semibold">Дисциплина визитов и статистика неявок</span>
 			</h3>
 
@@ -271,13 +356,14 @@ export const PatientNoShowRisk: React.FC<PatientNoShowRiskProps> = ({ patientId 
 			) : (
 				<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 py-2">
 					<span className="text-xs text-[var(--muted)]">Статистика посещаемости по журналу приёмов</span>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => setReloadToken((t) => t + 1)}
-						className="h-9 px-3.5 text-xs font-medium rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] hover:border-[var(--line-strong)] transition-colors shadow-2xs cursor-pointer inline-flex items-center justify-center"
 					>
 						{loading ? "Загрузка…" : "Обновить статистику"}
-					</button>
+					</DenteButton>
 				</div>
 			)}
 		</div>

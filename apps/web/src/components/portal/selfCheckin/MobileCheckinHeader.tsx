@@ -10,6 +10,7 @@
 
 import React, { memo } from "react";
 import { X } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { CheckinStep } from "./MobileSelfCheckinModal";
 
 export interface MobileCheckinHeaderProps {
@@ -49,14 +50,15 @@ export const MobileCheckinHeader: React.FC<MobileCheckinHeaderProps> = memo(({
 					</div>
 					<h2 className="selfcheckin-title">{getStepTitle()}</h2>
 				</div>
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="md"
 					className="selfcheckin-close-btn"
 					onClick={onClose}
 					aria-label="Закрыть окно самочекина"
 				>
-					<X size={20} />
-				</button>
+					<X className="w-5 h-5 shrink-0" />
+				</DenteButton>
 			</header>
 
 			{/* Steps Progress Indicator */}

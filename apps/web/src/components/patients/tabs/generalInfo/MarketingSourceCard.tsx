@@ -1,6 +1,7 @@
 import React from "react";
 import { Megaphone } from "lucide-react";
 import { MARKETING_SOURCES_CATALOG } from "@dental/shared";
+import { DenteButton } from "../../../ui";
 import type { PatientGeneralInfo, PatientGeneralInfoUpdateFn } from "./types";
 
 interface MarketingSourceCardProps {
@@ -30,10 +31,10 @@ export const MarketingSourceCard: React.FC<MarketingSourceCardProps> = ({
 				{MARKETING_SOURCES_CATALOG.slice(0, 9).map((src) => {
 					const isSelected = patient?.acquisitionSource === src.nameRu;
 					return (
-						<button
-							key={src.channel} type="button" data-testid={`chip-marketing-${src.channel}`}
-							className={`min-h-[44px] sm:min-h-[28px] h-7 px-2.5 text-xs rounded-lg font-semibold border transition-colors inline-flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap select-none ${
-								isSelected ? "bg-[var(--teal)] text-white border-[var(--teal)] shadow-2xs font-bold" : "border border-[var(--glass-border)] bg-[var(--paper-strong)] text-[var(--ink)] hover:bg-[var(--paper-soft)] hover:border-[var(--teal)]"
+						<DenteButton
+							key={src.channel} type="button" variant={isSelected ? "primary" : "secondary"} size="sm" data-testid={`chip-marketing-${src.channel}`}
+							className={`min-h-[44px] sm:min-h-[28px] h-7 px-2.5 text-xs font-semibold gap-1.5 shrink-0 whitespace-nowrap ${
+								isSelected ? "shadow-2xs font-bold" : "hover:border-[var(--teal)]"
 							}`}
 							onClick={() => {
 								if (disabled) return;
@@ -42,7 +43,7 @@ export const MarketingSourceCard: React.FC<MarketingSourceCardProps> = ({
 							disabled={disabled}
 						>
 							<span>{src.nameRu}</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

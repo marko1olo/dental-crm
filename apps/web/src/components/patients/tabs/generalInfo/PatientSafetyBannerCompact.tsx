@@ -1,5 +1,6 @@
 import React from "react";
 import { HeartPulse, ShieldCheck } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import type { PatientClinicalSafetyProfile, PatientSafetyEvaluationResult } from "../../safetyMath";
 import { SafetyStatusBadge } from "./SafetyStatusBadge";
 import { AllergyChipsGrid } from "./AllergyChipsGrid";
@@ -27,17 +28,19 @@ export const PatientSafetyBannerCompact: React.FC<PatientSafetyBannerCompactProp
 				<div className="flex items-center gap-2">
 					<SafetyStatusBadge evaluation={safetyEvaluation} />
 					{(safetyEvaluation.hasCriticalStopFlags || safetyEvaluation.hasHighRiskFlags) && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							data-testid="btn-somatic-healthy-norm"
 							onClick={handleApplyNormAction}
 							disabled={disabled}
-							className="min-h-[44px] sm:min-h-[28px] h-7 px-2.5 text-xs rounded-lg font-medium border border-[var(--line)] bg-[var(--paper)] dark:bg-white/5 hover:bg-[var(--paper-soft)] text-[var(--ink)] shadow-2xs inline-flex items-center gap-1.5 cursor-pointer transition-colors active:scale-98 shrink-0 select-none"
+							className="min-h-[44px] sm:min-h-[28px] h-7 px-2.5 text-xs font-medium shadow-2xs gap-1.5 shrink-0"
 							title="Зафиксировать физиологическую норму: соматически здоров"
 						>
 							<ShieldCheck className="w-3.5 h-3.5 shrink-0" />
 							<span>Норма</span>
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			</div>

@@ -2,7 +2,9 @@ import React, { useEffect, useState } from "react";
 import { Shield } from "lucide-react";
 import { rublesToKopecks } from "@dental/shared";
 import { denteClinicalReadHeaders } from "../../../../lib/denteRequestHeaders.js";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import { DenteButton } from "../../../ui";
 import { POPULAR_DMS_COMPANIES } from "./constants";
 import type { PatientGeneralInfo, PatientGeneralInfoUpdateFn } from "./types";
 import { useModalOrchestratorStore } from "../../../../store/modalOrchestratorStore";
@@ -21,33 +23,35 @@ export const DmsPolicyCard: React.FC<DmsPolicyCardProps> = ({
 
 	useEffect(() => {
 		let isMounted = true;
-		fetch("/api/insurance/contracts", {
-			headers: denteClinicalReadHeaders(),
-		})
-			.then((res) => (res.ok ? res.json() : []))
-			.then((raw: unknown) => {
-				const data =
-					raw && typeof raw === "object" && "data" in raw
-						? (raw as { data: unknown }).data
-						: raw;
+		void (async () => {
+			try {
+				const res = await fetch("/api/insurance/contracts", {
+					headers: denteClinicalReadHeaders(),
+				});
+				if (!res.ok) {
+					clientLogger.warn("[DmsPolicyCard] Insurance contracts fetch failed", { status: res.status });
+					return;
+				}
+				const raw: unknown = await res.json();
+				const data = unwrapApiEnvelope(raw);
 				if (!isMounted || !Array.isArray(data)) return;
 				const list: Array<{ id: string; companyName: string; insurerKey?: string | undefined }> = [];
 				for (const item of data) {
-					if (typeof item === "object" && item !== null && "id" in item && "companyName" in item) {
+					if (isPlainRecord(item) && "id" in item && "companyName" in item) {
 						list.push({
-							id: String((item as { id: unknown }).id),
-							companyName: String((item as { companyName: unknown }).companyName),
-							insurerKey: (item as { insurerKey?: unknown }).insurerKey ? String((item as { insurerKey?: unknown }).insurerKey) : undefined,
+							id: String(item.id),
+							companyName: String(item.companyName),
+							insurerKey: item.insurerKey ? String(item.insurerKey) : undefined,
 						});
 					}
 				}
 				setContracts(list);
-			})
-			.catch((err) => {
+			} catch (err) {
 				clientLogger.warn("[DmsPolicyCard] Не удалось загрузить список договоров ДМС", err, {
 					module: "DmsPolicyCard",
 				});
-			});
+			}
+		})();
 		return () => {
 			isMounted = false;
 		};
@@ -87,18 +91,20 @@ export const DmsPolicyCard: React.FC<DmsPolicyCardProps> = ({
 						</span>
 					)}
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => {
 						if (onOpenDmsLetters) onOpenDmsLetters();
 						else useModalOrchestratorStore.getState().openStudio({ kind: "dms" });
 					}}
-					className="min-h-[44px] sm:min-h-[28px] h-7 px-2.5 rounded-lg text-xs font-bold hover:opacity-90 cursor-pointer flex items-center gap-1.5 transition-colors shadow-2xs text-[var(--primary)] border border-[var(--primary)] bg-[var(--paper)]"
+					className="min-h-[44px] sm:min-h-[28px] h-7 px-2.5 text-xs font-bold hover:opacity-90 gap-1.5 shadow-2xs text-[var(--primary)] border-[var(--primary)]"
 					title="Открыть гарантийные письма и согласованные услуги по ДМС" data-testid="btn-open-dms-letters-tab"
 				>
 					<Shield className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 					<span>Гарантийные письма</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="flex flex-col gap-1.5">
@@ -117,20 +123,16 @@ export const DmsPolicyCard: React.FC<DmsPolicyCardProps> = ({
 								? patient?.insuranceContractId === chip.id || patient?.dmsInsuranceCompany === chip.name
 								: patient?.dmsInsuranceCompany === chip.name;
 							return (
-								<button
+								<DenteButton
 									key={chip.id || chip.name}
 									type="button"
+									variant={isSelected ? "primary" : "secondary"}
+									size="sm"
 									onClick={() => handleSelectCompany(chip.name, chip.id)}
-									className="min-h-[44px] sm:min-h-[28px] h-7 text-xs px-2.5 rounded-lg font-semibold transition-colors cursor-pointer inline-flex items-center justify-center select-none"
-									style={{
-										border: isSelected ? "1px solid var(--primary)" : "1px solid var(--line)",
-										background: isSelected ? "var(--primary)" : "var(--paper-soft)",
-										color: isSelected ? "#ffffff" : "var(--ink)",
-										boxShadow: isSelected ? "0 1px 2px rgba(0, 0, 0, 0.1)" : "none",
-									}}
+									className="min-h-[44px] sm:min-h-[28px] h-7 text-xs px-2.5 font-semibold"
 								>
 									{chip.name}
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>

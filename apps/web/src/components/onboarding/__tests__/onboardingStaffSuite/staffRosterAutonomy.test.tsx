@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { SettingsClinicTab } from "../../../settings/SettingsClinicTab";
 import { AppLogicProvider } from "../../../../contexts/AppLogicContext";
 import { OnboardingWizardModal, renderOnboardingWizardTree } from "../../OnboardingWizardModal";
+import { DenteButton } from "../../../ui/DenteButton";
 import {
 	createTestOnboardingProps,
 	createTestSettingsProps,
@@ -24,7 +25,7 @@ describe("Onboarding & Settings Staff Roster Autonomy (Mandate 8e)", () => {
 		const onboardingStaffBtn = findElement(
 			onboardingTree,
 			(n) =>
-				n?.type === "button" &&
+				(n?.type === "button" || n?.type === DenteButton) &&
 				Array.isArray(n?.props?.children) &&
 				n.props.children.some(
 					(c: any) =>
@@ -32,7 +33,7 @@ describe("Onboarding & Settings Staff Roster Autonomy (Mandate 8e)", () => {
 				),
 		);
 		expect(onboardingStaffBtn).not.toBeNull();
-		expect(onboardingStaffBtn.props.disabled).toBe(false);
+		expect(Boolean(onboardingStaffBtn.props.disabled)).toBe(false);
 
 		// Settings check via SSR markup
 		const settingsProps = createTestSettingsProps({
@@ -68,7 +69,7 @@ describe("Onboarding & Settings Staff Roster Autonomy (Mandate 8e)", () => {
 		const onboardingStaffBtn = findElement(
 			onboardingTree,
 			(n) =>
-				n?.type === "button" &&
+				(n?.type === "button" || n?.type === DenteButton) &&
 				Array.isArray(n?.props?.children) &&
 				n.props.children.some(
 					(c: any) =>
@@ -86,7 +87,7 @@ describe("Onboarding & Settings Staff Roster Autonomy (Mandate 8e)", () => {
 		const onboardingStaffBtn = findElement(
 			onboardingTree,
 			(n) =>
-				n?.type === "button" &&
+				(n?.type === "button" || n?.type === DenteButton) &&
 				Array.isArray(n?.props?.children) &&
 				n.props.children.some(
 					(c: any) =>
@@ -95,9 +96,13 @@ describe("Onboarding & Settings Staff Roster Autonomy (Mandate 8e)", () => {
 		);
 
 		expect(onboardingStaffBtn).not.toBeNull();
-		expect(
-			parseInt(onboardingStaffBtn.props.style?.minHeight, 10),
-		).toBeGreaterThanOrEqual(44);
+		const minHeight = parseInt(onboardingStaffBtn.props.style?.minHeight, 10);
+		assert.ok(
+			(Number.isFinite(minHeight) && minHeight >= 44) ||
+				String(onboardingStaffBtn.props.className ?? "").includes("min-h-[44px]") ||
+				String(onboardingStaffBtn.props.className ?? "").includes("h-11"),
+			"Touch target must enforce >= 44px",
+		);
 
 		// Settings buttons via SSR markup
 		const settingsProps = createTestSettingsProps({
@@ -130,7 +135,7 @@ describe("Onboarding & Settings Staff Roster Autonomy (Mandate 8e)", () => {
 		const onboardingStaffBtn = findElement(
 			onboardingTree,
 			(n) =>
-				n?.type === "button" &&
+				(n?.type === "button" || n?.type === DenteButton) &&
 				Array.isArray(n?.props?.children) &&
 				n.props.children.some(
 					(c: any) =>

@@ -9,6 +9,7 @@ import {
 	ZoomOut,
 } from "lucide-react";
 import { isValidUuid } from "@dental/shared";
+import { DenteButton } from "../../../ui/DenteButton";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { showToast } from "../../../GlobalToast";
 import type { PatientImagingScan } from "./types";
@@ -199,10 +200,11 @@ export const CabinetImagingTab: React.FC<CabinetImagingTabProps> = memo(({
 					{imagingList.map((scan) => {
 						const isSel = scan.id === selectedScanId;
 						return (
-							<button
+							<DenteButton
 								key={scan.id}
-								type="button"
-								className={`tg-scan-card-thumb ${isSel ? "active" : ""}`}
+								variant="ghost"
+								size="sm"
+								className={`tg-scan-card-thumb h-auto justify-start text-left ${isSel ? "active" : ""}`}
 								onClick={() => {
 									onSelectScanId(scan.id);
 									onZoomChange(1);
@@ -217,7 +219,7 @@ export const CabinetImagingTab: React.FC<CabinetImagingTabProps> = memo(({
 									<div className="tg-thumb-date">{scan.dateStr}</div>
 								</div>
 								{isSel && <div className="tg-thumb-active-dot" />}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -236,43 +238,47 @@ export const CabinetImagingTab: React.FC<CabinetImagingTabProps> = memo(({
 						</div>
 
 						<div className="flex items-center gap-1 shrink-0 ml-auto">
-							<button
-								type="button"
-								className={`tg-viewer-tool-btn ${isInverted ? "active" : ""}`}
+							<DenteButton
+								variant={isInverted ? "primary" : "secondary"}
+								size="sm"
+								className="tg-viewer-tool-btn"
 								onClick={() => {
 									onToggleInvert();
 									onTriggerHaptic?.("light");
 								}}
 								title="Инверсия негатив/позитив"
+								leftIcon={<RotateCcw className="w-3.5 h-3.5 shrink-0" />}
 							>
-								<RotateCcw size={15} />
-								<span className="text-[10px] font-bold">Инв.</span>
-							</button>
+								Инв.
+							</DenteButton>
 
-							<button
-								type="button"
-								className={`tg-viewer-tool-btn ${zoomLevel > 1 ? "active" : ""}`}
+							<DenteButton
+								variant={zoomLevel > 1 ? "primary" : "secondary"}
+								size="sm"
+								className="tg-viewer-tool-btn"
 								onClick={() => {
 									onZoomChange(zoomLevel >= 2 ? 1 : zoomLevel + 0.5);
 									onTriggerHaptic?.("light");
 								}}
 								title="Масштабирование"
+								leftIcon={zoomLevel === 1 ? <ZoomIn className="w-3.5 h-3.5 shrink-0" /> : <ZoomOut className="w-3.5 h-3.5 shrink-0" />}
 							>
-								{zoomLevel === 1 ? <ZoomIn size={15} /> : <ZoomOut size={15} />}
-								<span className="text-[10px] font-bold">{zoomLevel}x</span>
-							</button>
+								{zoomLevel}x
+							</DenteButton>
 
-							<button
-								type="button"
-								className={`tg-viewer-tool-btn ${showDoctorNotes ? "active" : ""}`}
+							<DenteButton
+								variant={showDoctorNotes ? "primary" : "secondary"}
+								size="sm"
+								className="tg-viewer-tool-btn"
 								onClick={() => {
 									onToggleDoctorNotes();
 									onTriggerHaptic?.("light");
 								}}
 								title="Показать пометки врача"
+								aria-label="Показать пометки врача"
 							>
-								<Eye size={15} />
-							</button>
+								<Eye className="w-3.5 h-3.5 shrink-0" />
+							</DenteButton>
 						</div>
 					</div>
 
@@ -321,7 +327,7 @@ export const CabinetImagingTab: React.FC<CabinetImagingTabProps> = memo(({
 								{activeScan.scanType === "cbct_3d" ? (
 									/* Срез 3D имплантата */
 									<g transform="translate(140, 50)">
-										{/* Имплантат Straumann */}
+										{/* Имплантат */}
 										<rect x="25" y="40" width="30" height="85" rx="4" fill="#f1f5f9" stroke="#94a3b8" strokeWidth="1.5" />
 										{/* Резьба имплантата */}
 										<line x1="20" y1="55" x2="60" y2="55" stroke="#94a3b8" strokeWidth="2" />
@@ -331,7 +337,7 @@ export const CabinetImagingTab: React.FC<CabinetImagingTabProps> = memo(({
 										{/* Абатмент и формирователь десны */}
 										<path d="M 28 40 L 32 15 L 48 15 L 52 40 Z" fill="#e2e8f0" stroke="#64748b" strokeWidth="1" />
 										<text x="40" y="145" textAnchor="middle" fill="#38bdf8" fontSize="10" fontWeight="bold">
-											Straumann 4.1×10mm
+											Имплантат 4.1×10 мм
 										</text>
 									</g>
 								) : (
@@ -408,25 +414,26 @@ export const CabinetImagingTab: React.FC<CabinetImagingTabProps> = memo(({
 						</p>
 
 						<div className="mt-3 flex gap-2">
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="md"
 								data-testid="tg-imaging-download-btn"
 								aria-busy={isDownloading}
-								className="flex-1 min-h-[44px] py-2.5 px-3 rounded-xl bg-[var(--primary)]/15 border border-[var(--primary)]/30 text-[var(--primary)] text-xs font-bold flex items-center justify-center gap-1.5 transition-all"
+								className="flex-1"
+								leftIcon={<Download className="w-4 h-4 shrink-0" />}
 								onClick={() => void handleDownloadClick()}
 							>
-								<Download size={14} />
-								<span>{isDownloading ? "Сохранение…" : "Скачать снимок (DICOM/PNG)"}</span>
-							</button>
-							<button
-								type="button"
-								className="min-h-[44px] min-w-[44px] py-2.5 px-3 rounded-xl bg-[var(--primary)]/15 border border-[var(--primary)]/30 text-[var(--primary)] text-xs font-bold flex items-center justify-center transition-all"
+								{isDownloading ? "Сохранение…" : "Скачать снимок (DICOM/PNG)"}
+							</DenteButton>
+							<DenteButton
+								variant="secondary"
+								size="md"
 								onClick={onShare}
 								title="Поделиться"
 								aria-label="Поделиться снимком"
 							>
-								<Share2 size={14} />
-							</button>
+								<Share2 className="w-4 h-4 shrink-0" />
+							</DenteButton>
 						</div>
 					</div>
 				</div>

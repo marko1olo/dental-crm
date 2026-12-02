@@ -92,8 +92,18 @@ function createMiniDom() {
 				delete node.attrs[k];
 			},
 			dispatchEvent(evt: unknown) {
-				const e = evt as { type: string; bubbles?: boolean; target?: unknown };
-				e.target = node;
+				const e = evt as {
+					type: string;
+					bubbles?: boolean;
+					target?: unknown;
+					currentTarget?: unknown;
+					stopPropagation?: () => void;
+					preventDefault?: () => void;
+				};
+				if (!e.target) e.target = node;
+				e.currentTarget = node;
+				if (!e.stopPropagation) e.stopPropagation = () => {};
+				if (!e.preventDefault) e.preventDefault = () => {};
 				for (const fn of node.listeners[e.type] ?? []) fn(e);
 				if (e.bubbles && node.parentNode) node.parentNode.dispatchEvent(e);
 				return true;
@@ -101,7 +111,23 @@ function createMiniDom() {
 		};
 		return node;
 	};
+	const docListeners: Record<string, Array<(evt: unknown) => void>> = {};
 	const doc = {
+		nodeType: 9,
+		addEventListener: (type: string, fn: (evt: unknown) => void) => {
+			if (!docListeners[type]) docListeners[type] = [];
+			docListeners[type].push(fn);
+		},
+		removeEventListener: (type: string, fn: (evt: unknown) => void) => {
+			if (docListeners[type]) {
+				docListeners[type] = docListeners[type].filter((x) => x !== fn);
+			}
+		},
+		dispatchEvent: (evt: unknown) => {
+			const e = evt as { type: string };
+			for (const fn of docListeners[e.type] ?? []) fn(e);
+			return true;
+		},
 		createElement: (tag: string) => makeEl(tag, doc),
 		createElementNS: (_ns: string, tag: string) => makeEl(tag, doc),
 		createTextNode: (t: string): MiniNode => ({
@@ -115,7 +141,9 @@ function createMiniDom() {
 			textContent: t,
 		}),
 	};
-	return { doc, container: makeEl("div", doc) };
+	const container = makeEl("div", doc);
+	container.parentNode = doc as unknown as MiniNode;
+	return { doc, container };
 }
 
 function findByTestId(root: MiniNode, id: string): MiniNode | null {
@@ -147,8 +175,15 @@ describe("Somatic Anamnesis Physiological Norm (Mandates 8e, 8k, 8n — 6G Live 
 
 	it("3.3. clicking btn-somatic-healthy-norm invokes onApplySomaticNorm and updates profile to DEFAULT_SOMATIC_HEALTHY_NORM", async () => {
 		const prevDoc = globalThis.document;
+		const prevWin = (globalThis as { window?: unknown }).window;
 		const { doc, container } = createMiniDom();
+		class DummyIframe {}
 		(globalThis as { document?: unknown }).document = doc;
+		(globalThis as { window?: unknown }).window = {
+			document: doc,
+			event: undefined,
+			HTMLIFrameElement: DummyIframe,
+		};
 
 		let normCalls = 0;
 		let updatedProfile: PatientClinicalSafetyProfile | null = null;
@@ -206,6 +241,11 @@ describe("Somatic Anamnesis Physiological Norm (Mandates 8e, 8k, 8n — 6G Live 
 				root?.unmount();
 			});
 			(globalThis as { document?: unknown }).document = prevDoc;
+			if (prevWin === undefined) {
+				Reflect.deleteProperty(globalThis, "window");
+			} else {
+				(globalThis as { window?: unknown }).window = prevWin;
+			}
 		}
 	});
 

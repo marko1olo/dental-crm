@@ -11,6 +11,8 @@
 
 import React, { memo } from "react";
 import { ArrowRight, Check, CheckCircle2, FileSignature, ShieldCheck } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
+import { DenteSegmented } from "../../ui/DenteSegmented";
 import { SelfCheckinSignatureCanvas } from "./SelfCheckinSignatureCanvas";
 
 export interface StatutoryConsentItem {
@@ -97,32 +99,33 @@ export const SelfCheckinConsentsSection: React.FC<SelfCheckinConsentsSectionProp
 	return (
 		<div className="selfcheckin-step-box">
 			<div className="selfcheckin-consents-quick-bar">
-				<button
-					type="button"
-					className="w-full py-2.5 px-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
+				<DenteButton
+					variant="primary"
+					size="md"
+					fullWidth
+					clinicalAutonomy
 					onClick={onSignAllConsentsWithPep}
 					title="Подписать все согласия онлайн"
 					data-testid="sign-all-consents-pep-btn"
+					leftIcon={<ShieldCheck className="w-4 h-4 shrink-0" />}
 				>
-					<ShieldCheck size={16} />
-					<span>Подписать все согласия онлайн</span>
-				</button>
+					Подписать все согласия онлайн
+				</DenteButton>
 			</div>
 
 			<div className="selfcheckin-consent-nav">
-				{consents.map((item, idx) => (
-					<button
-						key={item.id}
-						type="button"
-						className={`selfcheckin-consent-tab ${
-							idx === activeConsentIndex ? "active" : ""
-						} ${item.isSigned ? "signed" : ""}`}
-						onClick={() => onSelectConsentIndex(idx)}
-					>
-						{item.isSigned && <Check size={12} className="inline mr-1" />}
-						{item.code}
-					</button>
-				))}
+				<DenteSegmented
+					ariaLabel="Документы согласий"
+					fullWidth
+					size="sm"
+					value={String(activeConsentIndex)}
+					onChange={(val) => onSelectConsentIndex(Number(val))}
+					options={consents.map((item, idx) => ({
+						value: String(idx),
+						label: item.code,
+						...(item.isSigned ? { icon: <Check className="w-3 h-3 shrink-0" /> } : {}),
+					}))}
+				/>
 			</div>
 
 			<div className="selfcheckin-consent-card">
@@ -169,69 +172,28 @@ export const SelfCheckinConsentsSection: React.FC<SelfCheckinConsentsSectionProp
 					</div>
 				) : (
 					<div className="selfcheckin-signature-block">
-						{/* Mode Switcher: Finger Drawing on Screen vs 1-Click PEP vs Reception Paper */}
-						<div
-							style={{
-								display: "flex",
-								gap: "6px",
-								padding: "3px",
-								borderRadius: "10px",
-								backgroundColor: "var(--paper-soft, var(--paper))",
-								border: "1px solid var(--line)",
-								marginBottom: "8px",
-							}}
-						>
-							<button
-								type="button"
-								onClick={() => setSignMode("canvas")}
-								data-testid="consent-mode-canvas-btn"
-								style={{
-									flex: 1,
-									minHeight: "48px",
-									padding: "8px 12px",
-									borderRadius: "10px",
-									fontSize: "13px",
-									fontWeight: signMode === "canvas" ? 700 : 500,
-									border: "none",
-									backgroundColor: signMode === "canvas" ? "var(--teal)" : "transparent",
-									color: signMode === "canvas" ? "var(--on-teal, #ffffff)" : "var(--muted)",
-									cursor: "pointer",
-									display: "flex",
-									alignItems: "center",
-									justifyContent: "center",
-									gap: "6px",
-									transition: "all 0.15s ease",
-								}}
-							>
-								<FileSignature size={16} />
-								<span>Роспись пальцем</span>
-							</button>
-
-							<button
-								type="button"
-								onClick={() => setSignMode("pep")}
-								data-testid="consent-mode-pep-btn"
-								style={{
-									flex: 1,
-									minHeight: "48px",
-									padding: "8px 12px",
-									borderRadius: "10px",
-									fontSize: "13px",
-									fontWeight: signMode === "pep" ? 700 : 500,
-									border: "none",
-									backgroundColor: signMode === "pep" ? "var(--teal)" : "transparent",
-									color: signMode === "pep" ? "var(--on-teal, #ffffff)" : "var(--muted)",
-									cursor: "pointer",
-									display: "flex",
-									alignItems: "center",
-									justifyContent: "center",
-									gap: "6px",
-									transition: "all 0.15s ease",
-								}}
-							>
-								<ShieldCheck size={16} />
-								<span>ПЭП онлайн</span>
-							</button>
+						{/* Mode Switcher: Finger Drawing on Screen vs PEP vs Reception Paper */}
+						<div className="mb-2">
+							<DenteSegmented
+								ariaLabel="Способ подписания"
+								fullWidth
+								value={signMode}
+								onChange={setSignMode}
+								options={[
+									{
+										value: "canvas",
+										label: "Роспись пальцем",
+										icon: <FileSignature className="w-4 h-4 shrink-0" />,
+										testId: "consent-mode-canvas-btn",
+									},
+									{
+										value: "pep",
+										label: "ПЭП онлайн",
+										icon: <ShieldCheck className="w-4 h-4 shrink-0" />,
+										testId: "consent-mode-pep-btn",
+									},
+								]}
+							/>
 						</div>
 
 						{signMode === "canvas" ? (
@@ -246,26 +208,30 @@ export const SelfCheckinConsentsSection: React.FC<SelfCheckinConsentsSectionProp
 									<ShieldCheck size={16} />
 									<span>Простая электронная подпись (ПЭП)</span>
 								</div>
-								<button
-									type="button"
-									className="selfcheckin-btn-primary w-full py-3 text-sm font-bold flex items-center justify-center gap-2"
+								<DenteButton
+									variant="secondary"
+									size="md"
+									fullWidth
+									clinicalAutonomy
 									onClick={() => onSignCurrentConsent()}
 									data-testid="consent-sign-pep-single-btn"
+									leftIcon={<ShieldCheck className="w-4 h-4 shrink-0" />}
 								>
-									<ShieldCheck size={18} />
-									<span>Подтвердить согласие (ПЭП)</span>
-								</button>
+									Подтвердить согласие (ПЭП)
+								</DenteButton>
 							</div>
 						)}
 
-						<button
-							type="button"
-							className="w-full py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:underline flex items-center justify-center gap-1.5 cursor-pointer mt-2"
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							fullWidth
+							className="mt-2"
 							onClick={onSignCurrentConsentWithPaper}
 							data-testid="consent-sign-paper-desk-btn"
 						>
-							<span>Оформить на бумаге на стойке регистрации</span>
-						</button>
+							Оформить на бумаге на стойке регистрации
+						</DenteButton>
 
 						{consentNotice && (
 							<div className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs font-medium mt-2">
@@ -277,16 +243,16 @@ export const SelfCheckinConsentsSection: React.FC<SelfCheckinConsentsSectionProp
 			</div>
 
 			{allConsentsSigned && (
-				<button
-					type="button"
-					className="selfcheckin-btn-accent"
+				<DenteButton
+					variant="primary"
+					size="md"
+					fullWidth
+					clinicalAutonomy
 					onClick={onProceedToSomatic}
+					rightIcon={<ArrowRight className="w-4 h-4 shrink-0" />}
 				>
-					<span className="flex items-center justify-center gap-1.5">
-						<span>Перейти к анкете здоровья</span>
-						<ArrowRight size={16} />
-					</span>
-				</button>
+					Перейти к анкете здоровья
+				</DenteButton>
 			)}
 		</div>
 	);

@@ -47,6 +47,11 @@ import {
 	openPrintWindow,
 } from "../patientCabinetEngine.js";
 import { groupServicesIntoFriendlyBlocks } from "../patientCareInstructionsEngine.js";
+import { rublesToKopecks } from "@dental/shared";
+import { DenteButton } from "../../../ui/DenteButton";
+import { DenteMoney } from "../../../ui/DenteMoney";
+import { DenteSegmented } from "../../../ui/DenteSegmented";
+import { DenteVirtualTable, type DenteVirtualColumn } from "../../../ui/DenteVirtualTable";
 
 export interface InvoicesTabProps {
 	readonly data: PatientPersonalCabinetData;
@@ -98,39 +103,40 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
 		<div className="pc-tab-content-container" data-testid="pc-invoices-tab">
 			{/* 1. ПАНЕЛЬ ФИЛЬТРОВ И ПЕРЕКЛЮЧАТЕЛЬ РЕЖИМА */}
 			<div className="pc-invoices-toolbar">
-				<div className="pc-filter-chips-row" role="group" aria-label="Фильтры счетов">
-					<button
-						type="button"
-						className={`pc-filter-chip ${filter === "all" ? "active" : ""}`}
-						onClick={() => setFilter("all")}
-						data-testid="filter-invoices-all"
-					>
-						<span>Все счета ({data.invoices.length})</span>
-					</button>
-
-					<button
-						type="button"
-						className={`pc-filter-chip warning ${filter === "unpaid" ? "active" : ""}`}
-						onClick={() => setFilter("unpaid")}
-						data-testid="filter-invoices-unpaid"
-					>
-						<span>К оплате ({unpaidCount})</span>
-					</button>
-
-					<button
-						type="button"
-						className={`pc-filter-chip success ${filter === "paid" ? "active" : ""}`}
-						onClick={() => setFilter("paid")}
-						data-testid="filter-invoices-paid"
-					>
-						<span>Оплаченные ({paidCount})</span>
-					</button>
-				</div>
+				<DenteSegmented
+					size="sm"
+					ariaLabel="Фильтры счетов"
+					value={filter}
+					onChange={setFilter}
+					className="pc-filter-chips-row"
+					options={[
+						{
+							value: "all",
+							label: "Все счета",
+							count: data.invoices.length,
+							testId: "filter-invoices-all",
+						},
+						{
+							value: "unpaid",
+							label: "К оплате",
+							count: unpaidCount,
+							testId: "filter-invoices-unpaid",
+						},
+						{
+							value: "paid",
+							label: "Оплаченные",
+							count: paidCount,
+							testId: "filter-invoices-paid",
+						},
+					]}
+				/>
 
 				<div className="pc-view-mode-wrapper">
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						className="pc-btn-secondary pc-tax-knd-shortcut-btn"
+						leftIcon={<FileText className="w-3.5 h-3.5" />}
 						onClick={() => {
 							openPrintWindow(generatePatientTaxCertificate1151156(data, new Date().getFullYear()));
 							onShowToast(
@@ -139,25 +145,23 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
 						}}
 						data-testid="print-tax-deduction-btn"
 					>
-						<FileText size={15} />
-						<span>Справка для вычета (ФНС)</span>
-					</button>
+						Справка для вычета (ФНС)
+					</DenteButton>
 
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						className="pc-btn-secondary pc-mode-toggle-btn"
+						leftIcon={<Sparkles className="w-3.5 h-3.5" />}
 						onClick={() =>
 							setViewMode(viewMode === "friendly" ? "standard" : "friendly")
 						}
 						data-testid="toggle-friendly-invoices"
 					>
-						<Sparkles size={15} />
-						<span>
-							{viewMode === "friendly"
-								? "Понятные блоки (без латыни)"
-								: "Классическая таблица"}
-						</span>
-					</button>
+						{viewMode === "friendly"
+							? "Понятные блоки (без латыни)"
+							: "Классическая таблица"}
+					</DenteButton>
 				</div>
 			</div>
 
@@ -267,50 +271,77 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
 									</div>
 								) : (
 									<div className="pc-table-wrapper">
-										<table className="pc-invoice-items-table">
-											<thead>
-												<tr>
-													<th>Наименование услуги</th>
-													<th>Зуб</th>
-													<th>Кол-во</th>
-													<th>Цена</th>
-													<th style={{ textAlign: "right" }}>Сумма</th>
-												</tr>
-											</thead>
-											<tbody>
-												{inv.items.map((item, idx) => (
-													<tr key={idx}>
-														<td>{item.titleRu}</td>
-														<td>{item.toothFdi || "—"}</td>
-														<td>{item.quantity}</td>
-														<td>{formatRubles(item.priceRub)}</td>
-														<td style={{ textAlign: "right", fontWeight: 700 }}>
-															{formatRubles(item.totalRub)}
-														</td>
-													</tr>
-												))}
-											</tbody>
-										</table>
+										<DenteVirtualTable
+											ariaLabel={`Детализация счёта № ${inv.invoiceNumber}`}
+											rows={inv.items}
+											getRowKey={(item, idx) => `${inv.id}-${idx}-${item.titleRu}`}
+											containerHeightPx={260}
+											rowHeightPx={42}
+											columns={[
+												{
+													key: "title",
+													header: "Наименование услуги",
+													render: (item) => <span className="text-xs text-[var(--ink)]">{item.titleRu}</span>,
+												},
+												{
+													key: "tooth",
+													header: "Зуб",
+													render: (item) => <span className="text-xs font-mono text-[var(--muted)]">{item.toothFdi || "—"}</span>,
+												},
+												{
+													key: "qty",
+													header: "Кол-во",
+													align: "right",
+													render: (item) => <span className="text-xs font-mono">{item.quantity}</span>,
+												},
+												{
+													key: "price",
+													header: "Цена",
+													align: "right",
+													render: (item) => <DenteMoney kopecks={rublesToKopecks(item.priceRub)} size="xs" />,
+												},
+												{
+													key: "total",
+													header: "Сумма",
+													align: "right",
+													render: (item) => <DenteMoney kopecks={rublesToKopecks(item.totalRub)} size="xs" className="font-bold" />,
+												},
+											] satisfies DenteVirtualColumn<(typeof inv.items)[number]>[]}
+											renderMobileCard={(item) => (
+												<div className="p-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between gap-2 text-xs">
+													<div className="min-w-0">
+														<div className="font-medium text-[var(--ink)] truncate">{item.titleRu}</div>
+														<div className="text-[11px] text-[var(--muted)]">
+															{item.toothFdi ? `Зуб ${item.toothFdi} · ` : ""}Кол-во: {item.quantity}
+														</div>
+													</div>
+													<DenteMoney kopecks={rublesToKopecks(item.totalRub)} size="sm" className="font-bold shrink-0" />
+												</div>
+											)}
+										/>
 									</div>
 								)}
 
-								{/* Кнопки действий: СБП, Карта, Счет А4 или Чек 54-ФЗ, Акт */}
+								{/* Кнопки действий: СБП, Карта, Счет А4 или Чек, Акт */}
 								<div className="pc-invoice-actions">
 									{isUnpaid ? (
 										<div className="pc-unpaid-actions-row">
-											<button
-												type="button"
-												className="pc-btn-primary pc-sbp-pay-btn"
+											<DenteButton
+												variant="secondary"
+												size="md"
+												className="pc-btn-secondary pc-sbp-pay-btn !border-[var(--primary)]/50 !text-[var(--primary)] font-semibold"
+												leftIcon={<QrCode className="w-4 h-4" />}
 												onClick={() => onOpenSbpForInvoice(inv)}
 												data-testid={`pay-sbp-btn-${inv.id}`}
 											>
-												<QrCode size={18} />
-												<span>Оплатить через СБП (0% комиссии)</span>
-											</button>
+												Оплатить через СБП (0% комиссии)
+											</DenteButton>
 
-											<button
-												type="button"
+											<DenteButton
+												variant="secondary"
+												size="md"
 												className="pc-btn-secondary pc-card-pay-btn"
+												leftIcon={<CreditCard className="w-4 h-4" />}
 												onClick={() => {
 													if (onOpenCardPayment) {
 														onOpenCardPayment(inv);
@@ -321,25 +352,27 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
 												}}
 												data-testid={`pay-card-btn-${inv.id}`}
 											>
-												<CreditCard size={18} />
-												<span>Банковской картой</span>
-											</button>
+												Банковской картой
+											</DenteButton>
 
-											<button
-												type="button"
+											<DenteButton
+												variant="secondary"
+												size="sm"
 												className="pc-btn-secondary pc-invoice-print-btn"
+												leftIcon={<Printer className="w-3.5 h-3.5" />}
 												data-testid={`print-invoice-btn-${inv.id}`}
 												onClick={() => {
 													openPrintWindow(generatePaymentInvoiceHtml(inv, data));
 												}}
 											>
-												<Printer size={15} />
-												<span>Счет на оплату А4</span>
-											</button>
+												Счет на оплату А4
+											</DenteButton>
 
-											<button
-												type="button"
+											<DenteButton
+												variant="secondary"
+												size="sm"
 												className="pc-btn-secondary pc-invoice-download-btn"
+												leftIcon={<Download className="w-3.5 h-3.5" />}
 												data-testid={`download-invoice-btn-${inv.id}`}
 												onClick={() => {
 													downloadPaymentInvoice(inv, data);
@@ -348,9 +381,8 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
 													);
 												}}
 											>
-												<Download size={15} />
-												<span>Скачать счет А4</span>
-											</button>
+												Скачать счет А4
+											</DenteButton>
 										</div>
 									) : (
 										<div className="pc-paid-actions-row">
@@ -360,9 +392,11 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
 												</span>
 											)}
 
-											<button
-												type="button"
-												className="pc-btn-primary pc-receipt-download-btn"
+											<DenteButton
+												variant="secondary"
+												size="sm"
+												className="pc-btn-secondary pc-receipt-download-btn !border-[var(--primary)]/50 !text-[var(--primary)] font-semibold"
+												leftIcon={<Download className="w-3.5 h-3.5" />}
 												data-testid={`download-receipt-btn-${inv.id}`}
 												onClick={() => {
 													downloadDetailedReceipt(inv, data);
@@ -371,25 +405,27 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
 													);
 												}}
 											>
-												<Download size={15} />
-												<span>Кассовый чек</span>
-											</button>
+												Кассовый чек
+											</DenteButton>
 
-											<button
-												type="button"
+											<DenteButton
+												variant="secondary"
+												size="sm"
 												className="pc-btn-secondary pc-receipt-print-btn"
+												leftIcon={<Printer className="w-3.5 h-3.5" />}
 												data-testid={`print-receipt-btn-${inv.id}`}
 												onClick={() => {
 													openPrintWindow(generateDetailedReceiptHtml(inv, data));
 												}}
 											>
-												<Printer size={15} />
-												<span>Печать чека с QR</span>
-											</button>
+												Печать чека с QR
+											</DenteButton>
 
-											<button
-												type="button"
+											<DenteButton
+												variant="secondary"
+												size="sm"
 												className="pc-btn-secondary pc-act-print-btn"
+												leftIcon={<FileCheck className="w-3.5 h-3.5" />}
 												data-testid={`print-act-btn-${inv.id}`}
 												onClick={() => {
 													openPrintWindow(generateCompletedWorksActHtml(inv, data));
@@ -398,9 +434,8 @@ export const InvoicesTab: React.FC<InvoicesTabProps> = ({
 													);
 												}}
 											>
-												<FileCheck size={15} />
-												<span>Акт выполненных работ</span>
-											</button>
+												Акт выполненных работ
+											</DenteButton>
 
 											<a
 												href={inv.fiscalReceiptUrl || generateFnsReceiptCheckUrl(inv)}

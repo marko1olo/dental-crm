@@ -9,6 +9,7 @@
 import React from "react";
 import { Activity, Calendar, CreditCard, FileText, Layers, User } from "lucide-react";
 import type { PatientCabinetTab } from "./types.js";
+import { DenteButton } from "../../../ui/DenteButton";
 
 export interface PatientCabinetNavTabsProps {
 	readonly activeTab: PatientCabinetTab;
@@ -57,20 +58,21 @@ export const PatientCabinetNavTabs: React.FC<PatientCabinetNavTabsProps> = ({
 				const Icon = item.icon;
 				const active = item.isMatch ? item.isMatch(activeTab) : activeTab === item.tab;
 				return (
-					<button
+					<DenteButton
 						key={item.tab}
-						type="button"
-						className={`pc-tab-btn ${active ? "active" : ""}`}
+						variant="ghost"
+						size="sm"
+						className={`pc-tab-btn ${active ? "active !bg-[var(--paper)] !text-[var(--ink)] font-semibold shadow-xs" : ""}`}
 						onClick={() => onSelectTab(item.tab)}
 					>
-						<Icon size={16} />
+						<Icon className="w-4 h-4 shrink-0" />
 						<span>{item.label}</span>
 						{typeof item.count === "number" && item.count > 0 && (
 							<span className="pc-tab-counter">
 								{item.count}
 							</span>
 						)}
-					</button>
+					</DenteButton>
 				);
 			})}
 		</nav>

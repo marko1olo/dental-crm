@@ -1,5 +1,6 @@
 import { Users } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 import { CHILD_REPRESENTATIVE_ROLES } from "./constants";
 
 export interface PatientChildRepresentativeSectionProps {
@@ -38,19 +39,17 @@ export function PatientChildRepresentativeSection({
 
 			<div className="flex items-center gap-1.5 flex-wrap">
 				{CHILD_REPRESENTATIVE_ROLES.map((item) => (
-					<button
+					<DenteButton
 						key={item.role}
 						type="button"
+						variant={parentRole === item.role ? "primary" : "secondary"}
+						size="sm"
 						data-testid={item.testId}
 						onClick={() => onParentRoleChange(item.role)}
-						className={`min-h-[30px] px-2.5 py-1 text-xs rounded-lg font-bold border transition cursor-pointer ${
-							parentRole === item.role
-								? "bg-[var(--teal)] text-white border-[var(--teal)] shadow-2xs"
-								: "bg-[var(--paper-strong)] text-[var(--ink)] border-[var(--glass-border)] hover:bg-[var(--paper-soft)]"
-						}`}
+						className="min-h-[30px] h-7.5 px-2.5 text-xs rounded-lg font-bold"
 					>
 						{item.label}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 
@@ -76,15 +75,17 @@ export function PatientChildRepresentativeSection({
 							Телефон родителя
 						</label>
 						{hasEffectivePhone && (
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={onCopyChildPhone}
-								className="text-[10px] text-[var(--teal)] hover:underline font-semibold bg-transparent border-0 cursor-pointer p-0"
+								className="text-[10px] text-[var(--teal)] hover:underline font-semibold h-auto min-h-0 p-0"
 								title="Скопировать телефон ребенка родителю"
 								data-testid="btn-copy-child-phone"
 							>
 								Взять телефон ребёнка
-							</button>
+							</DenteButton>
 						)}
 					</div>
 					<input

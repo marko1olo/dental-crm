@@ -42,7 +42,7 @@ export const FamilyPooledBalanceCard: React.FC<FamilyPooledBalanceCardProps> =
 					<button
 						type="button"
 						onClick={() => onNavigateTab("topup")}
-						className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-[36px] h-9 px-3.5 bg-[var(--teal)] text-white text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs hover:opacity-95 transition-opacity whitespace-nowrap"
+						className="flex-1 sm:flex-initial min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3.5 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition-colors whitespace-nowrap"
 					>
 						<Plus className="w-4 h-4 shrink-0" />
 						<span>Пополнить</span>

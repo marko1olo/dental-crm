@@ -5,10 +5,12 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { AlertCircle, AlertTriangle, CheckCircle2, FileText, Plus, RefreshCw, ShieldAlert, ShieldCheck, Sparkles, X } from "lucide-react";
-import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
+import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { DenteButton } from "../../ui";
 
 export interface PatientReclamationRecord {
 	readonly id: string;
@@ -22,6 +24,33 @@ export interface PatientReclamationRecord {
 	readonly status: "under_review" | "resolved" | string;
 	readonly resolvedAt: string | null;
 	readonly createdAt: string;
+}
+
+function parseReclamationRecord(raw: unknown): PatientReclamationRecord | null {
+	if (!isPlainRecord(raw)) return null;
+	if (typeof raw.id !== "string" || typeof raw.patientId !== "string" || typeof raw.complicationDetails !== "string") {
+		return null;
+	}
+	return {
+		id: raw.id,
+		patientId: raw.patientId,
+		doctorId: typeof raw.doctorId === "string" ? raw.doctorId : null,
+		toothNumber: typeof raw.toothNumber === "number" ? raw.toothNumber : null,
+		warrantyCertificateId: typeof raw.warrantyCertificateId === "string" ? raw.warrantyCertificateId : null,
+		defectType: typeof raw.defectType === "string" ? raw.defectType : null,
+		complicationDetails: raw.complicationDetails,
+		proposedAction: typeof raw.proposedAction === "string" ? raw.proposedAction : null,
+		status: typeof raw.status === "string" ? raw.status : "under_review",
+		resolvedAt: typeof raw.resolvedAt === "string" ? raw.resolvedAt : null,
+		createdAt: typeof raw.createdAt === "string" ? raw.createdAt : "",
+	};
+}
+
+function extractApiErrorMessage(raw: unknown): string | null {
+	if (!isPlainRecord(raw)) return null;
+	if (typeof raw.message === "string" && raw.message.trim().length > 0) return raw.message;
+	if (typeof raw.error === "string" && raw.error.trim().length > 0) return raw.error;
+	return null;
 }
 
 export const RECLAMATION_DEFECT_TYPES = [
@@ -72,20 +101,26 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 			try {
 				const response = await fetch(`/api/patients/${encodeURIComponent(patientId)}/reclamations`, {
 					method: "GET",
-					headers: denteAdminSecretRequestHeaders(),
+					headers: denteClinicalReadHeaders(),
 				});
 				if (!response.ok) {
 					let msg = `Сервер ответил статусом ${response.status}`;
 					try {
-						const errorData = (await response.json()) as { message?: string } | null;
-						if (errorData?.message) msg = errorData.message;
+						const errorJson: unknown = await response.json();
+						const parsedMsg = extractApiErrorMessage(errorJson);
+						if (parsedMsg) msg = parsedMsg;
 					} catch (parseErr) {
 						clientLogger.warn("[PatientReclamationsHistoryTab] Non-JSON error on load:", parseErr);
 					}
 					throw new Error(msg);
 				}
-				const data = (await response.json()) as PatientReclamationRecord[];
-				setReclamations(Array.isArray(data) ? data : []);
+				const jsonPayload: unknown = await response.json();
+				const unwrapped = unwrapApiEnvelope(jsonPayload);
+				const listRaw = Array.isArray(unwrapped) ? unwrapped : [];
+				const parsedList = listRaw
+					.map(parseReclamationRecord)
+					.filter((item): item is PatientReclamationRecord => item !== null);
+				setReclamations(parsedList);
 			} catch (err: unknown) {
 				const message = err instanceof Error ? err.message : "Не удалось загрузить рекламации пациента";
 				setLoadError(message);
@@ -131,7 +166,7 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 			try {
 				const res = await fetch(`/api/patients/${encodeURIComponent(patientId)}/reclamations`, {
 					method: "POST",
-					headers: denteAdminSecretRequestHeaders({
+					headers: denteClinicalMutationHeaders({
 						"Content-Type": "application/json",
 						"Idempotency-Key": idempotencyKey,
 					}),
@@ -147,15 +182,20 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 				if (!res.ok) {
 					let msg = `Ошибка сохранения (${res.status})`;
 					try {
-						const errorJson = (await res.json()) as { message?: string } | null;
-						if (errorJson?.message) msg = errorJson.message;
+						const errorJson: unknown = await res.json();
+						const parsedMsg = extractApiErrorMessage(errorJson);
+						if (parsedMsg) msg = parsedMsg;
 					} catch (parseErr) {
 						clientLogger.warn("[PatientReclamationsHistoryTab] Non-JSON error on create:", parseErr);
 					}
 					throw new Error(msg);
 				}
 
-				const created = (await res.json()) as PatientReclamationRecord;
+				const createdPayload: unknown = await res.json();
+				const created = parseReclamationRecord(unwrapApiEnvelope(createdPayload));
+				if (!created) {
+					throw new Error("Сервер вернул некорректные данные созданной рекламации");
+				}
 				setReclamations((prev) => [created, ...prev]);
 				setComplicationDetails("");
 				setToothNumber("");
@@ -211,38 +251,44 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 					</div>
 
 					<div className="flex items-center gap-2 shrink-0 flex-wrap">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={handleOpenWarranty}
-							className="h-8 px-2.5 sm:px-3 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:border-[var(--teal)] text-[var(--ink)] flex items-center gap-1.5 transition-colors cursor-pointer min-h-[44px] sm:min-h-0 shadow-2xs"
+							className="max-sm:min-h-[44px] hover:border-[var(--teal)] shadow-2xs"
 							title="Открыть студию Гарантийного паспорта и актов переделки"
 						>
-							<Sparkles size={14} className="text-teal-600 dark:text-teal-400 shrink-0" />
+							<Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
 							<span>Гарантийный паспорт</span>
-						</button>
+						</DenteButton>
 
 						{!isCreateFormOpen && (
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => setIsCreateFormOpen(true)}
-								className="h-8 px-2.5 sm:px-3 text-xs font-semibold rounded-lg border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center gap-1.5 transition-colors cursor-pointer min-h-[44px] sm:min-h-0"
+								className="max-sm:min-h-[44px] border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300"
 								title="Зафиксировать новое клиническое осложнение или жалобу пациента"
 							>
-								<Plus size={14} className="shrink-0" />
+								<Plus className="w-3.5 h-3.5 shrink-0" />
 								<span>Зафиксировать претензию</span>
-							</button>
+							</DenteButton>
 						)}
 
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => void fetchReclamations()}
 							disabled={isLoading}
-							className="w-8 h-8 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] flex items-center justify-center transition-colors cursor-pointer min-h-[44px] sm:min-h-0"
+							className="w-8 px-0 max-sm:w-11 max-sm:h-11 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 							title="Обновить список рекламаций"
 							aria-label="Обновить"
 						>
-							<RefreshCw size={14} className={`shrink-0 ${isLoading ? "animate-spin text-teal-600" : ""}`} />
-						</button>
+							<RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isLoading ? "animate-spin text-teal-600" : ""}`} />
+						</DenteButton>
 					</div>
 				</div>
 
@@ -285,14 +331,16 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 									Новая запись в реестр рекламаций и осложнений
 								</h4>
 							</div>
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => setIsCreateFormOpen(false)}
-								className="text-[var(--muted)] hover:text-[var(--ink)] p-1 rounded-md transition-colors"
+								className="w-7 h-7 px-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 								aria-label="Закрыть форму"
 							>
-								<X size={16} />
-							</button>
+								<X className="w-4 h-4 shrink-0" />
+							</DenteButton>
 						</div>
 
 						<div className="flex flex-col gap-1.5">
@@ -360,30 +408,33 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 						</div>
 
 						<div className="flex items-center justify-end gap-2 pt-1">
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="md"
 								onClick={() => setIsCreateFormOpen(false)}
-								className="h-9 px-3 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] min-h-[36px] cursor-pointer"
 							>
 								Отмена
-							</button>
-							<button
+							</DenteButton>
+							<DenteButton
 								type="submit"
+								variant="primary"
+								size="md"
 								disabled={isSubmitting}
-								className="h-9 px-4 text-xs font-bold rounded-lg bg-[var(--primary)] hover:opacity-95 text-white shadow-xs min-h-[36px] flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+								className="shadow-xs"
 							>
 								{isSubmitting ? (
 									<>
-										<RefreshCw size={13} className="animate-spin shrink-0" />
+										<RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
 										<span>Сохранение...</span>
 									</>
 								) : (
 									<>
-										<CheckCircle2 size={14} className="shrink-0" />
+										<CheckCircle2 className="w-4 h-4 shrink-0" />
 										<span>Зафиксировать в карту</span>
 									</>
 								)}
-							</button>
+							</DenteButton>
 						</div>
 					</form>
 				)}
@@ -395,13 +446,15 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 							<AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
 							<span className="text-xs font-medium">{loadError}</span>
 						</div>
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => void fetchReclamations()}
-							className="px-2.5 py-1 text-xs font-bold rounded-lg border border-rose-500/40 bg-[var(--paper)] text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0 cursor-pointer"
+							className="border-rose-500/40 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 shrink-0"
 						>
 							Повторить
-						</button>
+						</DenteButton>
 					</div>
 				)}
 
@@ -425,14 +478,16 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 						<p className="text-xs text-[var(--muted)] max-w-md m-0 leading-relaxed">
 							Все выполненные клинические работы находятся на штатной гарантии клиники (ст. 29 ЗоЗПП). Пациент {patientName} не предъявлял претензий по качеству лечения.
 						</p>
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => setIsCreateFormOpen(true)}
-							className="mt-1 h-8 px-3 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:border-[var(--teal)] text-[var(--ink)] inline-flex items-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+							className="mt-1 hover:border-[var(--teal)] shadow-2xs"
 						>
-							<Plus size={14} className="shrink-0 text-amber-600" />
+							<Plus className="w-3.5 h-3.5 shrink-0 text-amber-600" />
 							<span>Зафиксировать обращение по гарантии</span>
-						</button>
+						</DenteButton>
 					</div>
 				)}
 
@@ -509,15 +564,17 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 										</div>
 
 										<div className="flex items-center gap-1.5 shrink-0 self-end sm:self-auto">
-											<button
+											<DenteButton
 												type="button"
+												variant="secondary"
+												size="sm"
 												onClick={handleOpenWarranty}
-												className="h-7 px-2.5 text-[11px] font-semibold rounded-md border border-[var(--line)] bg-[var(--paper)] hover:border-[var(--teal)] text-[var(--ink)] flex items-center gap-1 cursor-pointer transition-colors"
+												className="h-7 px-2.5 text-[11px] hover:border-[var(--teal)]"
 												title="Открыть акт гарантийной переделки 0 ₽"
 											>
-												<Sparkles size={12} className="text-teal-600" />
+												<Sparkles className="w-3 h-3 shrink-0 text-teal-600" />
 												<span>Акт (0 ₽)</span>
-											</button>
+											</DenteButton>
 										</div>
 									</div>
 								</div>

@@ -25,6 +25,7 @@ import {
 	BookingSheet,
 } from "../sheets/index.js";
 import { AuthArtBackground } from "../../../auth/AuthArtBackground";
+import { DenteButton } from "../../../ui/DenteButton";
 import "../patientCabinet.css";
 
 import { usePatientCabinetModal } from "./usePatientCabinetModal.js";
@@ -208,35 +209,31 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 								</span>
 							)}
 							{queuedBookingsCount > 0 && (
-								<button
-									type="button"
-									className="pc-badge-bonus"
-									style={{
-										backgroundColor: "var(--sky-bg, #e0f2fe)",
-										color: "var(--sky-text, #0369a1)",
-										cursor: "pointer",
-										border: "none",
-									}}
+								<DenteButton
+									variant="secondary"
+									size="sm"
+									className="pc-badge-bonus !bg-[var(--info-bg)] !text-[var(--info-fg)] !border-transparent"
 									onClick={() => void flushNow()}
+									leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`} />}
 									title="В очереди на синхронизацию"
 								>
-									<RefreshCw size={12} className={isSyncing ? "animate-spin" : ""} />
-									<span>В очереди: {queuedBookingsCount}</span>
-								</button>
+									В очереди: {queuedBookingsCount}
+								</DenteButton>
 							)}
 							<span className="pc-badge-bonus">
 								<span>{formatRubles(data.loyaltyBonusBalance)} бонусов</span>
 							</span>
 						</div>
 
-						<button
-							type="button"
-							className="pc-close-btn"
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							className="pc-close-btn !w-9 !h-9 !px-0"
 							onClick={onClose}
 							aria-label="Закрыть кабинет"
 						>
-							<X size={20} />
-						</button>
+							<X className="w-5 h-5" />
+						</DenteButton>
 					</div>
 				</header>
 

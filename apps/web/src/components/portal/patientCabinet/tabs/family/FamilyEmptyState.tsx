@@ -1,5 +1,6 @@
 import React from "react";
 import { UserPlus, Users } from "lucide-react";
+import { DenteButton } from "../../../../ui/DenteButton";
 
 export interface FamilyEmptyStateProps {
 	readonly isAddingMember: boolean;
@@ -18,9 +19,16 @@ export const FamilyEmptyState: React.FC<FamilyEmptyStateProps> = ({
 				<span style={{ fontSize: "0.8125rem", color: "var(--pc-text-muted, #64748b)" }}>Добавьте членов семьи для совместной записи к врачу и единого баланса</span>
 			</div>
 			{!isAddingMember && (
-				<button type="button" onClick={onStartAddMember} className="pc-btn-primary" data-testid="btn-add-family-member-empty" style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "8px 16px", fontSize: "0.8125rem", fontWeight: 600, borderRadius: "8px", cursor: "pointer", marginTop: "4px" }}>
-					<UserPlus size={16} /><span>+ Добавить члена семьи</span>
-				</button>
+				<DenteButton
+					variant="primary"
+					size="md"
+					onClick={onStartAddMember}
+					data-testid="btn-add-family-member-empty"
+					leftIcon={<UserPlus className="w-4 h-4 shrink-0" />}
+					className="mt-1"
+				>
+					Добавить члена семьи
+				</DenteButton>
 			)}
 		</div>
 	);

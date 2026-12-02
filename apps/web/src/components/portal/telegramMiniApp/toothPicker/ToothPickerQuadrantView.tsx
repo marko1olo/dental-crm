@@ -1,4 +1,6 @@
 import type React from "react";
+import { DenteButton } from "../../../ui/DenteButton";
+import { DenteSegmented } from "../../../ui/DenteSegmented";
 import type { ToothComplaint } from "./toothPickerTypes.js";
 import { TOOTH_COMPLAINT_CATALOG } from "./toothPickerTypes.js";
 
@@ -30,17 +32,18 @@ export function ToothPickerQuadrantView({
 
 	return (
 		<div className="tg-quadrant-card">
-			<div className="grid grid-cols-4 gap-1.5 mb-3">
-				{quadrantTabs.map((q) => (
-					<button
-						key={q.id}
-						type="button"
-						className={`tg-quadrant-tab ${activeQuadrant === q.id ? "active" : ""}`}
-						onClick={() => onSelectQuadrant(q.id)}
-					>
-						<span className="text-[11px] font-bold">{q.label}</span>
-					</button>
-				))}
+			<div className="mb-3">
+				<DenteSegmented
+					ariaLabel="Выбор квадранта"
+					fullWidth
+					size="sm"
+					value={String(activeQuadrant)}
+					onChange={(val) => onSelectQuadrant(Number(val))}
+					options={quadrantTabs.map((q) => ({
+						value: String(q.id),
+						label: q.label,
+					}))}
+				/>
 			</div>
 
 			<div className="text-center text-xs text-[var(--tg-text-muted)] mb-2">
@@ -54,10 +57,11 @@ export function ToothPickerQuadrantView({
 					const catalogItem = complaint ? TOOTH_COMPLAINT_CATALOG.find((c) => c.id === complaint.complaintType) : null;
 
 					return (
-						<button
+						<DenteButton
 							key={toothNum}
-							type="button"
-							className={`tg-tooth-cell ${complaint ? "has-complaint" : ""} ${isSheetOpen ? "is-active" : ""} ${catalogItem?.badgeClass || ""}`}
+							variant="ghost"
+							size="sm"
+							className={`tg-tooth-cell flex-col ${complaint ? "has-complaint" : ""} ${isSheetOpen ? "is-active" : ""} ${catalogItem?.badgeClass || ""}`}
 							onClick={() => onOpenTooth(toothNum)}
 							aria-label={`Зуб ${toothNum}${complaint ? `, жалоба: ${complaint.symptomLabel}` : ""}`}
 						>
@@ -71,7 +75,7 @@ export function ToothPickerQuadrantView({
 									{complaint.complaintType === "crown_implant" && "👑"}
 								</span>
 							)}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

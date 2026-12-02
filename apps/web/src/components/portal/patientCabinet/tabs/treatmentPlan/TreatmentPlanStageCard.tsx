@@ -1,5 +1,6 @@
 import React from "react";
 import { Calendar, CheckCircle2, ChevronDown, ChevronUp, QrCode, Sparkles } from "lucide-react";
+import { DenteButton } from "../../../../ui/DenteButton";
 import type { TreatmentPlanStage } from "../../patientCabinetEngine.js";
 import { formatRubles } from "../../patientCabinetEngine.js";
 
@@ -39,9 +40,18 @@ export const TreatmentPlanStageCard: React.FC<TreatmentPlanStageCardProps> = ({
 				</div>
 				<div className="pc-stage-price-col">
 					<span className="pc-stage-cost">{formatRubles(stage.costRub)}</span>
-					<button type="button" className="pc-stage-chevron-btn" aria-label={isExpanded ? "Свернуть" : "Развернуть"} onClick={(e) => { e.stopPropagation(); onToggle(); }}>
-						{isExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-					</button>
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						className="pc-stage-chevron-btn"
+						aria-label={isExpanded ? "Свернуть" : "Развернуть"}
+						onClick={(e) => {
+							e.stopPropagation();
+							onToggle();
+						}}
+					>
+						{isExpanded ? <ChevronUp className="w-4 h-4 shrink-0" /> : <ChevronDown className="w-4 h-4 shrink-0" />}
+					</DenteButton>
 				</div>
 			</div>
 
@@ -59,13 +69,26 @@ export const TreatmentPlanStageCard: React.FC<TreatmentPlanStageCardProps> = ({
 					</div>
 					<div className="pc-stage-actions">
 						{!isCompleted && (
-							<button type="button" className="pc-btn-primary pc-stage-pay-btn" onClick={() => onPayStageWithSbp(stage)} data-testid={`pay-stage-btn-${stageKey}`}>
-								<QrCode size={16} /><span>Оплатить этап через СБП ({formatRubles(stage.costRub)})</span>
-							</button>
+							<DenteButton
+								variant="secondary"
+								size="md"
+								className="pc-stage-pay-btn"
+								onClick={() => onPayStageWithSbp(stage)}
+								data-testid={`pay-stage-btn-${stageKey}`}
+								leftIcon={<QrCode className="w-4 h-4 shrink-0" />}
+							>
+								Оплатить этап через СБП ({formatRubles(stage.costRub)})
+							</DenteButton>
 						)}
-						<button type="button" className="pc-btn-secondary pc-stage-book-btn" onClick={onBookAppointment}>
-							<Calendar size={16} /><span>Записаться на этот этап</span>
-						</button>
+						<DenteButton
+							variant="secondary"
+							size="md"
+							className="pc-stage-book-btn"
+							onClick={onBookAppointment}
+							leftIcon={<Calendar className="w-4 h-4 shrink-0" />}
+						>
+							Записаться на этот этап
+						</DenteButton>
 					</div>
 				</div>
 			)}

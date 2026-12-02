@@ -11,6 +11,7 @@ import React, { useMemo } from "react";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 import { FamilyBalanceCard } from "../tabs/finance/FamilyBalanceCard";
 
 export interface MobilePatientFinancePatient extends Patient {
@@ -107,15 +108,16 @@ export const MobilePatientFinanceTab: React.FC<MobilePatientFinanceTabProps> = (
 				</div>
 
 				<div className="pt-2 flex gap-2">
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
 						onClick={handleOpenCashier}
-						className="flex-1 min-h-[44px] h-11 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white font-medium text-sm inline-flex items-center justify-center gap-2 shadow-xs cursor-pointer active:scale-98 transition-colors"
+						className="flex-1 min-h-[44px] h-11 px-4 rounded-xl font-medium text-sm gap-2 shadow-xs"
 						data-testid="mobile-btn-open-cashier"
 					>
 						<Receipt size={16} className="shrink-0" />
 						<span>Касса и оплата</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 

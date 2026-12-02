@@ -1,6 +1,7 @@
 import { Calendar } from "lucide-react";
 import type React from "react";
 import { useMemo } from "react";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface BookingDaysRibbonProps {
 	readonly selectedDate: string;
@@ -76,7 +77,9 @@ export const BookingDaysRibbon: React.FC<BookingDaysRibbonProps> = ({
 				<div className="text-xs font-semibold normal-case text-[var(--ink-muted)]">
 					Ближайшие дни:
 				</div>
-				<button
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					type="button"
 					onClick={onToggleMonthCalendar}
 					className="dbw-ribbon-toggle-btn secondary-button"
@@ -84,7 +87,7 @@ export const BookingDaysRibbon: React.FC<BookingDaysRibbonProps> = ({
 				>
 					<Calendar size={14} />
 					<span>{showFullMonthCalendar ? "Скрыть календарь" : "Календарь на месяц"}</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			<div
@@ -93,7 +96,9 @@ export const BookingDaysRibbon: React.FC<BookingDaysRibbonProps> = ({
 				aria-label="Быстрый выбор дня для записи"
 			>
 				{ribbonDays.map((item) => (
-					<button
+					<DenteButton
+						variant={item.isSelected ? "primary" : "secondary"}
+						size="md"
 						type="button"
 						key={item.dateStr}
 						role="tab"
@@ -108,7 +113,7 @@ export const BookingDaysRibbon: React.FC<BookingDaysRibbonProps> = ({
 						{item.isSelected && (
 							<span className="dbw-ribbon-active-pill" aria-hidden="true" />
 						)}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 		</div>

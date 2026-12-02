@@ -2,6 +2,7 @@ import React from "react";
 import { useState } from "react";
 import { Calendar, Send, X } from "lucide-react";
 import type { PatientAppointment } from "../patientCabinetEngine";
+import { DenteButton } from "../../../ui/DenteButton";
 
 export interface RescheduleSheetProps {
 	readonly isOpen: boolean;
@@ -63,14 +64,15 @@ export const RescheduleSheet: React.FC<RescheduleSheetProps> = ({
 							Запрос на перенос записи
 						</h3>
 					</div>
-					<button
-						type="button"
-						className="pc-close-btn"
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						className="pc-close-btn !w-9 !h-9 !px-0"
 						onClick={onClose}
 						aria-label="Закрыть"
 					>
-						<X size={18} />
-					</button>
+						<X className="w-4 h-4" />
+					</DenteButton>
 				</div>
 
 				<div style={{ backgroundColor: "var(--pc-surface)", padding: "12px", borderRadius: "8px", border: "1px solid var(--pc-border)" }}>
@@ -155,22 +157,23 @@ export const RescheduleSheet: React.FC<RescheduleSheetProps> = ({
 					</div>
 
 					<div style={{ display: "flex", gap: "8px", marginTop: "4px" }}>
-						<button
-							type="button"
-							className="pc-btn-secondary"
+						<DenteButton
+							variant="secondary"
+							size="lg"
+							className="pc-btn-secondary flex-1"
 							onClick={onClose}
-							style={{ flex: 1 }}
 						>
 							Отмена
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="submit"
-							className="pc-btn-primary"
-							style={{ flex: 2 }}
+							variant="primary"
+							size="lg"
+							className="pc-btn-primary flex-[2]"
+							leftIcon={<Send className="w-4 h-4" />}
 						>
-							<Send size={15} />
-							<span>Отправить администратору</span>
-						</button>
+							Отправить администратору
+						</DenteButton>
 					</div>
 				</form>
 			</div>

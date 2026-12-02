@@ -1,6 +1,7 @@
 import React, { useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Crown, UserCheck, Clock, ShieldAlert, X } from "lucide-react";
+import { DenteButton } from "../ui";
 import {
 	computePatientSentiment,
 	type PatientSentimentType,
@@ -47,15 +48,17 @@ export const PatientSentimentBadge: React.FC<PatientSentimentBadgeProps> = ({
 
 	return (
 		<div className={`inline-flex items-center shrink-0 ${className}`} data-testid="patient-sentiment-badge-root">
-			<button
+			<DenteButton
 				ref={btnRef}
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={(e) => {
 					if (onClick) { onClick(); return; }
 					e.stopPropagation();
 					setIsOpen((v) => !v);
 				}}
-				className="border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-bold rounded-lg px-2.5 py-1.5 shadow-2xs hover:border-[var(--teal)] transition-colors inline-flex items-center gap-1.5 text-xs select-none"
+				className="font-bold px-2.5 shadow-2xs hover:border-[var(--teal)] gap-1.5 text-xs"
 				data-testid={`sentiment-badge-${info.type}`}
 				title={`${info.label} • ${info.shortLabel}`}
 			>
@@ -65,7 +68,7 @@ export const PatientSentimentBadge: React.FC<PatientSentimentBadgeProps> = ({
 				{info.type === "standard" && <UserCheck className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />}
 				<span>{info.shortLabel}</span>
 				{showLtv && formattedLtv && <span className="font-mono text-[10px] opacity-75">{formattedLtv}</span>}
-			</button>
+			</DenteButton>
 
 			{isOpen && typeof document !== "undefined" && createPortal(
 				<>
@@ -79,9 +82,9 @@ export const PatientSentimentBadge: React.FC<PatientSentimentBadgeProps> = ({
 					>
 						<div className="flex items-center justify-between pb-2 border-b border-[var(--line-subtle)]">
 							<div className="font-bold text-sm">{info.label}</div>
-							<button type="button" onClick={() => setIsOpen(false)} className="p-1 rounded hover:bg-[var(--paper-soft)] text-[var(--muted)]" aria-label="Закрыть">
+							<DenteButton type="button" variant="ghost" size="sm" onClick={() => setIsOpen(false)} className="w-7 h-7 min-h-0 p-0 text-[var(--muted)]" aria-label="Закрыть">
 								<X size={16} />
-							</button>
+							</DenteButton>
 						</div>
 						<p className="text-xs text-[var(--muted)] leading-relaxed m-0">{info.description}</p>
 						<div className="text-xs font-medium text-[var(--teal)] bg-[var(--paper-soft)] p-2 rounded-lg">{info.clinicalDirective}</div>

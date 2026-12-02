@@ -1,5 +1,6 @@
 import { Phone, Send } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface BookingTelegram1TapProps {
 	readonly patientName: string;
@@ -20,7 +21,7 @@ export const BookingTelegram1Tap: React.FC<BookingTelegram1TapProps> = ({
 					<div className="min-w-0">
 						<div className="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
 							<span>Telegram 1-тап запись</span>
-							<span className="text-[10px] bg-teal-500/10 text-teal-600 dark:text-teal-400 px-1.5 py-0.5 rounded font-semibold">
+							<span className="text-[10px] bg-[var(--primary-soft)] text-[var(--primary)] px-1.5 py-0.5 rounded font-semibold">
 								Без ввода
 							</span>
 						</div>
@@ -30,15 +31,17 @@ export const BookingTelegram1Tap: React.FC<BookingTelegram1TapProps> = ({
 					</div>
 				</div>
 
-				<button
+				<DenteButton
+					variant="secondary"
+					size="md"
 					type="button"
 					onClick={onShareContact}
-					className="dbw-tg-share-btn secondary-button text-xs font-bold px-3 py-2 rounded-lg bg-[#229ED9] hover:bg-[#1c8ec4] text-white flex items-center gap-1.5 transition-all active:scale-[0.98] min-h-[44px] shadow-sm"
+					className="dbw-tg-share-btn secondary-button text-xs font-bold px-3 py-2 rounded-lg bg-[#229ED9] hover:bg-[#1c8ec4] text-white min-h-[44px] shadow-sm"
 					aria-label="Поделиться номером в Telegram"
 				>
 					<Phone size={13} />
 					<span>Поделиться номером в Telegram</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

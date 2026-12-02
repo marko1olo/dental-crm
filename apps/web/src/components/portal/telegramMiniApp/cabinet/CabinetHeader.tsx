@@ -1,5 +1,6 @@
 import React, { memo } from "react";
 import { Activity, ShieldCheck, Sparkles, User, Users } from "lucide-react";
+import { DenteButton } from "../../../ui/DenteButton";
 import type { FamilyMember } from "./types";
 
 export interface CabinetHeaderProps {
@@ -28,37 +29,39 @@ export const CabinetHeader: React.FC<CabinetHeaderProps> = memo(({
 					<div>
 						<div className="tg-app-title">DENTE Pocket Clinic</div>
 						<div className="tg-app-subtitle">
-							<ShieldCheck size={12} className="text-teal-400" />
+							<ShieldCheck size={12} className="text-[var(--primary)]" />
 							<span>Кабинет пациента</span>
 						</div>
 					</div>
 				</div>
 
 				{/* Бонусный чип с переходом во вкладку финансов */}
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					className="tg-bonus-chip"
 					onClick={onOpenFinance}
 					title="Ваш бонусный баланс DENTE"
+					leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<Sparkles size={13} />
-					<span>{bonusBalance.toLocaleString("ru-RU")} ₽</span>
-				</button>
+					{bonusBalance.toLocaleString("ru-RU")} ₽
+				</DenteButton>
 			</header>
 
 			{/* Семейный стрип переключения профилей */}
 			<div className="tg-family-strip">
 				<Users size={14} className="text-slate-400 ml-1 flex-shrink-0" />
 				{familyMembers.map((m) => (
-					<button
+					<DenteButton
 						key={m.id}
-						type="button"
+						variant={activeFamilyMemberId === m.id ? "primary" : "secondary"}
+						size="sm"
 						className={`tg-family-pill ${activeFamilyMemberId === m.id ? "active" : ""}`}
 						onClick={() => onSelectFamilyMember(m.id)}
+						leftIcon={<User className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<User size={13} />
-						<span>{m.name}</span>
-					</button>
+						{m.name}
+					</DenteButton>
 				))}
 			</div>
 		</>

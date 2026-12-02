@@ -6,6 +6,7 @@
 
 import React from "react";
 import { AlertTriangle } from "lucide-react";
+import { DenteButton } from "../../ui";
 import type { PatientSafetyEvaluationResult } from "../safetyMath";
 import type { PatientCardTab } from "./patientCardModalTypes";
 
@@ -64,13 +65,15 @@ export const PatientCardSomaticAlert: React.FC<PatientCardSomaticAlertProps> = R
 						</div>
 					</div>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => onOpenAnamnesis("anamnesis")}
-					className="h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] dark:bg-white/5 hover:bg-[var(--paper-soft)] text-xs font-semibold text-[var(--primary)] cursor-pointer shrink-0 transition-colors"
+					className="px-2.5 text-xs font-semibold text-[var(--primary)] shrink-0"
 				>
 					Открыть статус
-				</button>
+				</DenteButton>
 			</div>
 		);
 	},

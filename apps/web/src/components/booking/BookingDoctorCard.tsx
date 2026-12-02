@@ -1,5 +1,6 @@
 import { Check, ChevronRight, Star } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../ui/DenteButton";
 import {
 	BookingAnyDoctorCard,
 	type BookingAnyDoctorCardProps,
@@ -26,9 +27,11 @@ export const BookingDoctorCard: React.FC<BookingDoctorCardProps> = ({
 	const nextSlot = doctor.nextAvailableSlot;
 
 	return (
-		<button
+		<DenteButton
+			variant="secondary"
+			size="md"
 			type="button"
-			className={`dbw-doctor-card ${isSelected ? "selected" : ""} ${className}`}
+			className={`dbw-doctor-card ${isSelected ? "selected" : ""} h-auto w-full justify-between ${className}`}
 			onClick={() => onSelect(doctor)}
 			aria-pressed={isSelected}
 		>
@@ -46,11 +49,11 @@ export const BookingDoctorCard: React.FC<BookingDoctorCardProps> = ({
 					)}
 					<span className="dbw-doctor-status-dot" />
 				</div>
-				<div className="dbw-doctor-meta min-w-0 flex-1">
+				<div className="dbw-doctor-meta min-w-0 flex-1 text-left">
 					<div className="dbw-doctor-name min-w-0 break-words text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
 						<span>{doctor.fullName}</span>
 						{isSelected && (
-							<span className="dbw-doctor-selected-badge inline-flex items-center gap-0.5 text-xs text-teal-600 dark:text-teal-400 font-semibold">
+							<span className="dbw-doctor-selected-badge inline-flex items-center gap-0.5 text-xs text-[var(--primary)] font-semibold">
 								<Check size={14} />
 							</span>
 						)}
@@ -71,7 +74,7 @@ export const BookingDoctorCard: React.FC<BookingDoctorCardProps> = ({
 							</span>
 						)}
 						{nextSlot && (
-							<span className="dbw-badge-slot text-[11px] font-semibold text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/60 px-1.5 py-0.5 rounded border border-teal-500/20">
+							<span className="dbw-badge-slot text-[11px] font-semibold text-[var(--primary)] bg-[var(--primary-soft)] px-1.5 py-0.5 rounded border border-[var(--primary)]/20">
 								{nextSlot}
 							</span>
 						)}
@@ -93,6 +96,6 @@ export const BookingDoctorCard: React.FC<BookingDoctorCardProps> = ({
 				className="dbw-doctor-chevron text-slate-400 flex-shrink-0"
 				aria-hidden="true"
 			/>
-		</button>
+		</DenteButton>
 	);
 };

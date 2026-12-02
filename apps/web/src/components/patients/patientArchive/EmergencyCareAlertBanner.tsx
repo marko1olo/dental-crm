@@ -1,6 +1,7 @@
 import React from "react";
 import { AlertTriangle, Zap } from "lucide-react";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 
 export const EmergencyCareAlertBanner: React.FC = () => {
 	return (
@@ -14,20 +15,22 @@ export const EmergencyCareAlertBanner: React.FC = () => {
 				Блокировка записи в ЧС не отменяет права пациента на неотложный приём у дежурного врача.
 			</span>
 			<div className="flex items-center gap-2 pt-1">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => {
 						showToast(
 							"Режим экстренной записи активирован (острая боль). Блокировка ЧС обойдена для неотложного слота.",
 							"info",
 						);
 					}}
-					className="min-h-[44px] sm:min-h-[32px] px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs cursor-pointer active:scale-95 transition-all inline-flex items-center gap-1.5 shadow-xs"
+					className="min-h-[44px] sm:min-h-[32px] px-3 bg-amber-600 hover:bg-amber-700 border-amber-600 text-white font-bold text-xs gap-1.5 shadow-xs"
 					title="Разрешить запись пациента с острой болью"
 				>
 					<Zap size={14} className="text-white shrink-0" aria-hidden="true" />
 					<span>Экстренная запись (Острая боль / Неотложный приём)</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

@@ -6,6 +6,7 @@
 import React from "react";
 import { Plus } from "lucide-react";
 import type { PatientTreatmentPlanDto } from "./treatmentPlansTabConstants";
+import { DenteButton } from "../../../ui";
 
 export interface TreatmentPlansSavedListSelectorProps {
 	readonly loadedPlans: readonly PatientTreatmentPlanDto[];
@@ -45,15 +46,17 @@ export const TreatmentPlansSavedListSelector: React.FC<TreatmentPlansSavedListSe
 		<div className="bg-[var(--paper)] rounded-2xl border border-[var(--line)] p-3 shadow-xs space-y-2">
 			<div className="flex items-center justify-between text-xs text-[var(--muted)] font-medium px-1">
 				<span>Сохраненные планы пациента ({loadedPlans.length}):</span>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onNewPlan}
-					className="text-[var(--teal)] hover:underline inline-flex items-center gap-1 font-semibold cursor-pointer border-0 bg-transparent text-xs"
+					className="text-[var(--teal)] hover:underline font-semibold"
 					data-testid="btn-new-plan-selector"
 				>
-					<Plus className="w-3.5 h-3.5" />
+					<Plus className="w-3.5 h-3.5 shrink-0" />
 					<span>Новый план</span>
-				</button>
+				</DenteButton>
 			</div>
 			<div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
 				{loadedPlans.map((pl) => {
@@ -63,14 +66,16 @@ export const TreatmentPlansSavedListSelector: React.FC<TreatmentPlansSavedListSe
 						badgeClass: "bg-[var(--paper-soft)] text-[var(--muted)] border border-[var(--line)]",
 					};
 					return (
-						<button
+						<DenteButton
 							key={pl.id}
 							type="button"
+							variant="secondary"
+							size="md"
 							onClick={() => onSelectPlan(pl.id)}
-							className={`min-h-[44px] px-3.5 py-2 text-xs font-semibold rounded-xl border text-left shrink-0 transition-all cursor-pointer flex items-center gap-2.5 ${
+							className={`min-h-[44px] h-auto px-3.5 py-2 text-xs font-semibold rounded-xl text-left shrink-0 justify-start gap-2.5 ${
 								isCurrent
 									? "border-[var(--teal,var(--brand-primary))] bg-[var(--teal)]/10 text-[var(--ink)] ring-1 ring-[var(--teal)]/40 shadow-xs"
-									: "border-[var(--line)] bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)]"
+									: "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)]"
 							}`}
 						>
 							<div className="flex flex-col">
@@ -84,7 +89,7 @@ export const TreatmentPlansSavedListSelector: React.FC<TreatmentPlansSavedListSe
 							<span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${currentStatus.badgeClass}`}>
 								{currentStatus.label}
 							</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

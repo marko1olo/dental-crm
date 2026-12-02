@@ -1,5 +1,6 @@
 import React from "react";
 import { CheckCircle2, Download, Eye, Printer } from "lucide-react";
+import { DenteButton } from "../../../../ui/DenteButton";
 import type { PatientTaxDeductionCalculation } from "../../patientCabinetEngine";
 import { formatRubles } from "../../patientCabinetEngine";
 
@@ -43,36 +44,39 @@ export const DocumentsTaxStatBoxes: React.FC<DocumentsTaxStatBoxesProps> = ({
 				</span>
 			</div>
 			<div className="pc-tax-stat-box highlight">
-				<span className="pc-tax-stat-label">ИТОГО ВЫПЛАТА НА КАРТУ</span>
+				<span className="pc-tax-stat-label">Итого выплата на карту</span>
 				<span className="pc-tax-stat-value grand-total">{formatRubles(taxDeductionCalc.totalRefundRub)}</span>
 				<div className="pc-tax-cta-row">
-					<button
-						type="button"
-						className="pc-btn-primary pc-tax-download-btn"
+					<DenteButton
+						variant="primary"
+						size="sm"
+						className="pc-tax-download-btn"
 						data-testid="order-tax-certificate-doc-btn"
+						leftIcon={<Download className="w-4 h-4 shrink-0" />}
 						onClick={onDownloadTaxCertificateDirect}
 					>
-						<Download size={15} />
-						<span>Скачать справку для вычета</span>
-					</button>
-					<button
-						type="button"
-						className="pc-btn-secondary pc-tax-print-btn"
+						Скачать справку для вычета
+					</DenteButton>
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						className="pc-tax-print-btn"
 						data-testid="print-tax-deduction-btn"
+						leftIcon={<Printer className="w-4 h-4 shrink-0" />}
 						onClick={onPrint}
 					>
-						<Printer size={15} />
-						<span>Справка для налогового вычета (ФНС)</span>
-					</button>
-					<button
-						type="button"
-						className="pc-btn-secondary pc-tax-view-btn"
+						Справка для налогового вычета (ФНС)
+					</DenteButton>
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						className="pc-tax-view-btn"
 						data-testid="print-tax-knd-btn"
+						leftIcon={<Eye className="w-4 h-4 shrink-0" />}
 						onClick={onOpenTaxCertificateSheet}
 					>
-						<Eye size={15} />
-						<span>Предпросмотр с печатью</span>
-					</button>
+						Предпросмотр с печатью
+					</DenteButton>
 				</div>
 			</div>
 		</div>

@@ -1,5 +1,6 @@
 import React from "react";
 import type { DentalSpecialty } from "@dental/shared";
+import { DenteButton } from "../../ui/DenteButton";
 import type { WizardRoleStepProps } from "./types";
 
 export function WizardRoleStep({
@@ -28,7 +29,9 @@ export function WizardRoleStep({
 				>
 					<legend className="sr-only">Роль нового сотрудника</legend>
 					{onboardingRoleChoices.map((role) => (
-						<button
+						<DenteButton
+							variant={selectedWorkspaceRole === role ? "primary" : "secondary"}
+							size="sm"
 							className={selectedWorkspaceRole === role ? "active" : ""}
 							key={role}
 							type="button"
@@ -36,7 +39,7 @@ export function WizardRoleStep({
 							onClick={() => setSelectedWorkspaceRole(role)}
 						>
 							{staffRoleLabels[role]}
-						</button>
+						</DenteButton>
 					))}
 				</fieldset>
 				<fieldset
@@ -47,7 +50,9 @@ export function WizardRoleStep({
 					<legend className="sr-only">Специализация врача</legend>
 					{(Object.keys(specialtyLabels) as DentalSpecialty[]).map(
 						(specialty) => (
-							<button
+							<DenteButton
+								variant={selectedSpecialty === specialty ? "primary" : "secondary"}
+								size="sm"
 								className={selectedSpecialty === specialty ? "active" : ""}
 								key={specialty}
 								type="button"
@@ -55,7 +60,7 @@ export function WizardRoleStep({
 								onClick={() => setSelectedSpecialty(specialty)}
 							>
 								{specialtyLabels[specialty]}
-							</button>
+							</DenteButton>
 						),
 					)}
 				</fieldset>

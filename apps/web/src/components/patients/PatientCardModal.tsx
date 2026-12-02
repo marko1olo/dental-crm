@@ -27,6 +27,7 @@ import { deleteOfflineDraft } from "../../services/offline/storage/idbDraftOps";
 import { ToothMolar } from "../icons/DentalIcons";
 import { SomaticAnamnesisCard } from "../clinical/SomaticAnamnesisCard";
 import { PerioStudioModal } from "../perio/PerioStudioModal";
+import { DenteButton } from "../ui";
 import { PatientGeneralInfoTab } from "./tabs/PatientGeneralInfoTab";
 import { PatientFinanceTab } from "./tabs/PatientFinanceTab";
 import { PatientRadiologyTab } from "./tabs/PatientRadiologyTab";
@@ -303,13 +304,15 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 									const isActive = activeTab === tab.id;
 									const Icon = tab.Icon;
 									return (
-										<button
+										<DenteButton
 											key={tab.id}
 											type="button"
+											variant="ghost"
+											size="sm"
 											role="tab"
 											aria-selected={isActive}
 											data-testid={tab.testId}
-											className={`min-h-[44px] sm:min-h-[32px] h-8 px-2.5 text-xs rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap select-none border ${
+											className={`min-h-[44px] sm:min-h-[32px] h-8 px-2.5 text-xs rounded-lg gap-1.5 shrink-0 whitespace-nowrap border ${
 												isActive
 													? "border-[var(--primary)]/40 bg-[var(--paper)] text-[var(--primary)] shadow-2xs font-semibold"
 													: "border-transparent bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/70 font-medium"
@@ -321,34 +324,38 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 										>
 											<Icon className="w-3.5 h-3.5 shrink-0" />
 											<span>{tab.label}</span>
-										</button>
+										</DenteButton>
 									);
 								})}
 							</div>
 
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => {
 									tabsScrollRef.current?.scrollBy({ left: 220, behavior: "smooth" });
 								}}
-								className="hidden sm:inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer"
+								className="hidden sm:inline-flex h-8 w-8 p-0 shrink-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 								title="Прокрутить вкладки"
 								aria-label="Прокрутить вкладки вправо"
 							>
 								<ChevronRight className="w-4 h-4 shrink-0" />
-							</button>
+							</DenteButton>
 
 							{/* Физиологическая норма */}
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								data-testid="btn-somatic-healthy-norm"
-								className="border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-medium rounded-lg px-2.5 shadow-2xs hover:bg-[var(--paper-soft)] transition-colors min-h-[44px] sm:min-h-[32px] h-8 text-xs inline-flex items-center gap-1.5 cursor-pointer active:scale-98 shrink-0 whitespace-nowrap select-none"
+								className="px-2.5 shadow-2xs min-h-[44px] sm:min-h-[32px] h-8 text-xs gap-1.5 shrink-0 whitespace-nowrap"
 								onClick={handleApplyNorm}
 								title="Зафиксировать физиологическую норму: соматически здоров / интактные зубы"
 							>
 								<ShieldCheck className="w-4 h-4 text-current shrink-0" />
 								<span className="shrink-0 whitespace-nowrap">Норма</span>
-							</button>
+							</DenteButton>
 						</div>
 					)}
 

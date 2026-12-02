@@ -1,5 +1,6 @@
 import React from "react";
 import { CalendarPlus, CheckCircle2, CreditCard, Heart } from "lucide-react";
+import { DenteButton } from "../../../../ui/DenteButton";
 import type { PatientCabinetSummary, PatientInvoiceItem } from "../../patientCabinetEngine";
 import type { PatientCabinetTab } from "../../modal/types.js";
 
@@ -24,19 +25,22 @@ export const OverviewQuickActions: React.FC<OverviewQuickActionsProps> = ({
 }) => {
 	return (
 		<div className="pc-quick-actions-bar" aria-label="Быстрые действия">
-			<button
-				type="button"
-				className="pc-quick-action-btn primary"
+			<DenteButton
+				variant="primary"
+				size="md"
+				className="pc-quick-action-btn"
 				onClick={onOpenBooking}
 				data-testid="quick-action-book"
+				leftIcon={<CalendarPlus className="w-4 h-4 shrink-0" />}
 			>
-				<CalendarPlus size={18} />
-				<span>Записаться онлайн</span>
-			</button>
+				Записаться онлайн
+			</DenteButton>
 
-			<button
-				type="button"
-				className="pc-quick-action-btn secondary"
+			<DenteButton
+				variant="secondary"
+				size="md"
+				className="pc-quick-action-btn"
+				leftIcon={<CreditCard className="w-4 h-4 shrink-0" />}
 				onClick={() => {
 					if (firstUnpaid) {
 						onOpenSbpForInvoice(firstUnpaid);
@@ -46,32 +50,33 @@ export const OverviewQuickActions: React.FC<OverviewQuickActionsProps> = ({
 				}}
 				data-testid="quick-action-pay"
 			>
-				<CreditCard size={18} />
 				<span>Оплатить счет</span>
 				{(summary.unpaidInvoicesCount ?? 0) > 0 && (
 					<span className="pc-tab-counter">{summary.unpaidInvoicesCount}</span>
 				)}
-			</button>
+			</DenteButton>
 
-			<button
-				type="button"
-				className="pc-quick-action-btn secondary"
+			<DenteButton
+				variant="secondary"
+				size="md"
+				className="pc-quick-action-btn"
+				leftIcon={<CheckCircle2 className="w-4 h-4 shrink-0" />}
 				onClick={() => onOpenTab("plans")}
 				data-testid="quick-action-plan"
 			>
-				<CheckCircle2 size={18} />
-				<span>Мой план лечения</span>
-			</button>
+				Мой план лечения
+			</DenteButton>
 
-			<button
-				type="button"
-				className="pc-quick-action-btn secondary"
+			<DenteButton
+				variant="secondary"
+				size="md"
+				className="pc-quick-action-btn"
+				leftIcon={<Heart className="w-4 h-4 shrink-0" />}
 				onClick={onOpenCareMemo}
 				data-testid="quick-action-care"
 			>
-				<Heart size={18} />
-				<span>Памятка после приема</span>
-			</button>
+				Памятка после приема
+			</DenteButton>
 		</div>
 	);
 };

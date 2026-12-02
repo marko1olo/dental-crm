@@ -8,6 +8,7 @@ import type { Patient } from "@dental/shared";
 import type { PatientHeaderRecord } from "./patientHeaderTypes";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { useUiSurfaceStore } from "../../../store/uiSurfaceStore";
+import { DenteButton } from "../../ui";
 
 export interface PatientHeaderActionsMenuProps {
 	readonly resolvedPatient: PatientHeaderRecord | Patient | null | undefined;
@@ -47,10 +48,10 @@ export const PatientHeaderActionsMenu: React.FC<PatientHeaderActionsMenuProps> =
 	return (
 		<div className="absolute right-0 top-full mt-1.5 w-64 p-1.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-xl z-50 flex flex-col gap-0.5 text-xs animate-in fade-in zoom-95 duration-100" data-testid="header-actions-menu-popover">
 			{items.map((it) => (
-				<button key={it.testId} type="button" onClick={it.action} data-testid={it.testId} className="w-full h-8 px-2.5 rounded-lg hover:bg-[var(--paper-soft)] text-[var(--ink)] font-medium inline-flex items-center gap-2 cursor-pointer transition-colors text-left">
+				<DenteButton key={it.testId} type="button" variant="ghost" size="sm" onClick={it.action} data-testid={it.testId} className="w-full px-2.5 font-medium justify-start gap-2 text-left">
 					<it.Icon size={14} className={`${it.cls} shrink-0`} />
 					<span className="truncate">{it.label}</span>
-				</button>
+				</DenteButton>
 			))}
 		</div>
 	);

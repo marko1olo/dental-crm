@@ -1,5 +1,6 @@
 import { CheckCircle2, Clock } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface BookingSubmitButtonProps {
 	readonly isSubmitting: boolean;
@@ -10,7 +11,9 @@ export const BookingSubmitButton: React.FC<BookingSubmitButtonProps> = ({
 }) => {
 	return (
 		<div className="dbw-submit-row pt-2">
-			<button
+			<DenteButton
+				variant="primary"
+				size="lg"
 				type="submit"
 				disabled={isSubmitting}
 				className="dbw-btn-confirm primary-button w-full min-h-[48px]"
@@ -28,7 +31,7 @@ export const BookingSubmitButton: React.FC<BookingSubmitButtonProps> = ({
 						<span>Записаться на приём</span>
 					</>
 				)}
-			</button>
+			</DenteButton>
 		</div>
 	);
 };

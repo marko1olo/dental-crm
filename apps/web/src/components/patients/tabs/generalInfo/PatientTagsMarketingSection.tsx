@@ -1,5 +1,6 @@
 import React from "react";
 import { ChevronDown, Tag } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import type { PatientTagsMarketingSectionProps } from "./types";
 import { RegistryNotesCard } from "./RegistryNotesCard";
 import { DoctorClinicalNotesCard } from "./DoctorClinicalNotesCard";
@@ -24,10 +25,11 @@ export const PatientTagsMarketingSection: React.FC<PatientTagsMarketingSectionPr
 						: "border-[var(--glass-border)] hover:border-[var(--teal)]/40 hover:bg-[var(--paper-soft)]/40 shadow-2xs"
 				}`}
 			>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
 					onClick={onToggle}
-					className="w-full flex items-center justify-between p-3 sm:p-3.5 text-left cursor-pointer select-none transition-colors bg-transparent min-h-[44px]"
+					className="w-full h-auto justify-between p-3 sm:p-3.5 text-left rounded-none min-h-[44px]"
 					data-testid="accordion-toggle-notes"
 					aria-expanded={isOpen}
 				>
@@ -60,7 +62,7 @@ export const PatientTagsMarketingSection: React.FC<PatientTagsMarketingSectionPr
 							}`}
 						/>
 					</div>
-				</button>
+				</DenteButton>
 
 				<div
 					className={

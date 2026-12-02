@@ -1,5 +1,6 @@
 import React from "react";
 import { CheckCircle2, Sparkles } from "lucide-react";
+import { DenteSegmented } from "../../../../ui/DenteSegmented";
 import type { PatientPersonalCabinetData, TreatmentPlanTier } from "../../patientCabinetEngine.js";
 import { formatRubles } from "../../patientCabinetEngine.js";
 
@@ -39,37 +40,26 @@ export const TreatmentPlanTierSelector: React.FC<TreatmentPlanTierSelectorProps>
 				</span>
 			</div>
 
-			<div className="pc-tier-segmented-control" role="tablist">
-				{(["basic", "standard", "premium"] as const).map((tierKey) => {
+			<DenteSegmented
+				ariaLabel="Сравнение тарифов лечения"
+				fullWidth
+				className="pc-tier-segmented-control"
+				value={selectedTier}
+				onChange={onSelectTier}
+				options={(["basic", "standard", "premium"] as const).map((tierKey) => {
 					const tierObj = getTier(tierKey);
-					const isSelected = selectedTier === tierKey;
 					const fallbackName = tierKey === "basic" ? "Эконом" : tierKey === "premium" ? "Премиум" : "Оптимум";
 					const displayName = tierObj?.titleRu || tierObj?.nameRu || tierObj?.tierNameRu || fallbackName;
 					const priceText = tierObj?.totalCostRub != null ? formatRubles(tierObj.totalCostRub) : "—";
-
-					return (
-						<button
-							key={tierKey}
-							type="button"
-							role="tab"
-							aria-selected={isSelected}
-							className={`pc-tier-tab-btn ${isSelected ? "active" : ""}`}
-							onClick={() => onSelectTier(tierKey)}
-							data-testid={`btn-tier-${tierKey}`}
-						>
-							<span className="pc-tier-name">
-								{tierKey === "standard" && (
-									<Sparkles size={14} className="pc-icon-primary inline-block mr-1" />
-								)}
-								{displayName}
-							</span>
-							<span className="pc-tier-price">
-								{priceText}
-							</span>
-						</button>
-					);
+					return {
+						value: tierKey,
+						label: `${displayName} (${priceText})`,
+						shortLabel: displayName,
+						testId: `btn-tier-${tierKey}`,
+						...(tierKey === "standard" ? { icon: <Sparkles className="w-3.5 h-3.5 shrink-0" /> } : {}),
+					};
 				})}
-			</div>
+			/>
 
 			{currentTierObj && (
 				<div className="pc-tier-details-box">

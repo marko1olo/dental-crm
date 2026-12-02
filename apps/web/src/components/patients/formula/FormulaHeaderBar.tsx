@@ -7,6 +7,7 @@
 import React from "react";
 import { ShieldCheck } from "lucide-react";
 import { ToothMolar, ToothDeciduous } from "../../icons/DentalIcons";
+import { DenteButton } from "../../ui";
 import type { DentitionMode, KpuStats } from "./formulaTypes";
 
 interface FormulaHeaderBarProps {
@@ -44,11 +45,13 @@ export const FormulaHeaderBar: React.FC<FormulaHeaderBarProps> = React.memo(
 
 					<div className="flex items-center p-0.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line-subtle,var(--glass-border))] ml-1 sm:ml-2">
 						{(["adult", "mixed", "pediatric"] as const).map((mode) => (
-							<button
+							<DenteButton
 								key={mode}
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => onDentitionModeChange(mode)}
-								className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-all cursor-pointer inline-flex items-center gap-1 ${
+								className={`px-2.5 py-1 h-7 text-xs font-semibold rounded-md gap-1 ${
 									dentitionMode === mode
 										? "bg-[var(--paper-strong)] text-[var(--ink)] shadow-2xs font-bold"
 										: "text-[var(--muted)] hover:text-[var(--ink)]"
@@ -62,7 +65,7 @@ export const FormulaHeaderBar: React.FC<FormulaHeaderBarProps> = React.memo(
 											? "Сменная"
 											: "Детская (51–85)"}
 								</span>
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</div>
@@ -101,26 +104,30 @@ export const FormulaHeaderBar: React.FC<FormulaHeaderBarProps> = React.memo(
 						)}
 					</div>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						data-testid="btn-formula-mark-intact"
 						onClick={onMarkIntact}
-						className="min-h-[30px] sm:min-h-[32px] h-8 px-3 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition-all cursor-pointer inline-flex items-center gap-1.5 shadow-xs whitespace-nowrap"
+						className="border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 gap-1.5 whitespace-nowrap"
 						title="Физиологическая норма: отметить всю зубную формулу санированной (интактной)"
 					>
 						<ShieldCheck className="w-3.5 h-3.5 shrink-0" />
 						<span>✓ Все интактны / норма</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						data-testid="btn-formula-mark-wisdom-missing"
 						onClick={onMarkWisdomMissing}
-						className="min-h-[30px] sm:min-h-[32px] h-8 px-2.5 text-xs font-medium rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] transition-all cursor-pointer inline-flex items-center gap-1 shadow-2xs whitespace-nowrap"
+						className="whitespace-nowrap"
 						title="Отметить третьи моляры (18, 28, 38, 48) как отсутствующие"
 					>
 						<span>Без 8-рок</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		);

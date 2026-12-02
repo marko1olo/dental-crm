@@ -1,5 +1,6 @@
 import { EyeOff } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 
 export interface PatientAnonymousIntakeCardProps {
 	readonly isAnonymous: boolean;
@@ -61,24 +62,15 @@ export function PatientAnonymousIntakeCard({
 					</div>
 				</div>
 			</div>
-			<button
+			<DenteButton
 				type="button"
-				style={{
-					padding: "6px 12px",
-					fontSize: "12px",
-					fontWeight: 600,
-					borderRadius: "6px",
-					cursor: "pointer",
-					flexShrink: 0,
-					backgroundColor: isAnonymous ? "var(--warning-fg, #b45309)" : "var(--paper-strong)",
-					color: isAnonymous ? "var(--paper-strong, #ffffff)" : "var(--ink)",
-					border: "1px solid var(--glass-border)",
-					minHeight: "36px",
-				}}
+				variant={isAnonymous ? "primary" : "secondary"}
+				size="sm"
+				className={`shrink-0 ${isAnonymous ? "bg-amber-700 hover:bg-amber-800 border-amber-700 text-white" : ""}`}
 				onClick={onToggleAnonymous}
 			>
 				{isAnonymous ? "Отключить" : "Включить"}
-			</button>
+			</DenteButton>
 		</div>
 	);
 }

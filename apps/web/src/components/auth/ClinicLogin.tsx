@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import type React from "react";
 import { useState } from "react";
+import { DenteButton } from "../ui/DenteButton";
 import {
 	DEMO_SHOWCASE_ORG_ID,
 	enableDemoShowcaseMode,
@@ -147,59 +148,60 @@ export function ClinicLogin({
 							disabled={loading}
 							autoComplete="current-password"
 						/>
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							className="auth-input-icon-btn"
 							onClick={() => setShowPassword((v) => !v)}
 							tabIndex={-1}
 							aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
 						>
 							{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 
-				<button type="submit" disabled={loading} className="auth-submit-btn auth-submit-btn--glow">
-					{loading ? (
-						<div className="auth-spinner" />
-					) : (
-						<>
-							Войти в систему клиники <ArrowRight size={18} />
-						</>
-					)}
-				</button>
+				<DenteButton type="submit" variant="primary" size="lg" fullWidth loading={loading} className="auth-submit-btn auth-submit-btn--glow" rightIcon={!loading ? <ArrowRight size={18} /> : undefined}>
+					Войти в систему клиники
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
+					fullWidth
 					onClick={handleDemoLogin}
 					disabled={loading}
 					className="auth-demo-btn"
+					leftIcon={<Zap size={18} />}
 				>
-					<Zap size={18} /> Быстрый вход в Демо-режим клиники (Без пароля)
-				</button>
+					Быстрый вход в Демо-режим клиники (Без пароля)
+				</DenteButton>
 			</form>
 
 			<div className="auth-footer-hints auth-footer-hints--border">
 				{onSwitchToUserLogin && (
 					<div style={{ marginBottom: "8px" }}>
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							onClick={onSwitchToUserLogin}
 							className="auth-link-btn"
 						>
-							← Персональный вход для врачей и сотрудников
-						</button>
+							Персональный вход для врачей и сотрудников
+						</DenteButton>
 					</div>
 				)}
 				{onSwitchToDemoTour && (
 					<div>
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							onClick={onSwitchToDemoTour}
 							className="auth-link-btn"
+							leftIcon={<Sparkles size={13} />}
 						>
-							<Sparkles size={13} style={{ display: "inline", verticalAlign: "middle" }} /> Выбрать клиническую роль для ознакомления
-						</button>
+							Выбрать клиническую роль для ознакомления
+						</DenteButton>
 					</div>
 				)}
 			</div>

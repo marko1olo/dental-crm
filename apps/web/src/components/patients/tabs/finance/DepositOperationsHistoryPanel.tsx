@@ -1,6 +1,7 @@
 import React from "react";
 import { AlertCircle, ArrowDownRight, ArrowUpRight, FileCheck, History, Plus } from "lucide-react";
 import { VirtualizedTimeline } from "../../../common/VirtualizedTimeline";
+import { DenteButton } from "../../../ui";
 import type { DepositOperationRecord } from "./types";
 
 export interface DepositOperationsHistoryPanelProps {
@@ -29,15 +30,15 @@ export const DepositOperationsHistoryPanel: React.FC<DepositOperationsHistoryPan
 				</div>
 				<div className="flex items-center gap-2">
 					{onOpenTaxCertificate && (
-						<button type="button" onClick={onOpenTaxCertificate} data-testid="btn-finance-tax-certificate" className="min-h-[34px] h-8 px-3 rounded-lg border border-teal-500/30 bg-teal-500/10 text-teal-800 dark:text-teal-200 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-teal-500/20 transition-all" title="Оформить справку об оплате медицинских услуг (13% НДФЛ)">
+						<DenteButton type="button" variant="secondary" size="sm" onClick={onOpenTaxCertificate} data-testid="btn-finance-tax-certificate" className="px-3 border-teal-500/30 bg-teal-500/10 text-teal-800 dark:text-teal-200 text-xs font-semibold gap-1.5 hover:bg-teal-500/20" title="Оформить справку об оплате медицинских услуг (13% НДФЛ)">
 							<FileCheck className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
 							<span className="hidden sm:inline">Справка для вычета (13%)</span><span className="sm:hidden">Вычет</span>
-						</button>
+						</DenteButton>
 					)}
 					{onNewAppointment && (
-						<button type="button" onClick={() => onNewAppointment(patientId || undefined)} className="min-h-[34px] h-8 px-3 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all shadow-2xs">
+						<DenteButton type="button" variant="primary" size="sm" onClick={() => onNewAppointment(patientId || undefined)} className="px-3 text-xs font-bold gap-1.5 shadow-2xs">
 							<Plus className="w-3.5 h-3.5 shrink-0" /><span>Новый визит</span>
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			</div>
@@ -49,13 +50,15 @@ export const DepositOperationsHistoryPanel: React.FC<DepositOperationsHistoryPan
 						<span>{historyError}</span>
 					</div>
 					{onRetryHistory && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={onRetryHistory}
-							className="h-8 px-2.5 rounded-md text-xs font-medium bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] cursor-pointer shrink-0"
+							className="px-2.5 text-xs font-medium shrink-0"
 						>
 							Повторить
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			)}

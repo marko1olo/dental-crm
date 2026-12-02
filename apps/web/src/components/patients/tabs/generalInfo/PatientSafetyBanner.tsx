@@ -7,6 +7,7 @@ import {
 	type PatientSafetyEvaluationResult,
 } from "../../safetyMath";
 import { SomaticAnamnesisCard } from "../../../clinical/SomaticAnamnesisCard";
+import { DenteButton } from "../../../ui";
 import { SafetyStatusBadge } from "./SafetyStatusBadge";
 import { AllergyChipsGrid } from "./AllergyChipsGrid";
 import type { PatientSafetyBannerProps } from "./types";
@@ -45,14 +46,19 @@ export const PatientSafetyBannerFull: React.FC<PatientSafetyBannerFullProps> = (
 					</div>
 				</div>
 
-				<button
-					type="button" data-testid="btn-somatic-healthy-norm" onClick={handleApplyNormAction} disabled={disabled}
-					className="min-h-[44px] sm:min-h-[32px] px-3.5 py-1.5 text-xs rounded-xl font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs inline-flex items-center gap-2 cursor-pointer transition-all active:scale-98 shrink-0 select-none"
+				<DenteButton
+					type="button"
+					variant="primary"
+					size="sm"
+					data-testid="btn-somatic-healthy-norm"
+					onClick={handleApplyNormAction}
+					disabled={disabled}
+					className="max-sm:min-h-[44px] shadow-xs shrink-0 select-none"
 					title="Зафиксировать физиологическую норму: соматически здоров"
 				>
 					<ShieldCheck className="w-4 h-4 shrink-0" />
 					<span>Норма</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="p-4 bg-[var(--paper-soft)] rounded-xl border border-[var(--glass-border)] flex flex-col gap-3">

@@ -1,6 +1,7 @@
 import { Bot, MessageSquare, Send } from "lucide-react";
 import React from "react";
 import type { PatientChatChannel } from "./types";
+import { DenteButton } from "../../ui";
 
 interface WhatsappStatusHeaderProps {
 	readonly phoneHint: string;
@@ -36,51 +37,57 @@ export function WhatsappStatusHeader({
 							role="radiogroup"
 							aria-label="Канал связи с пациентом"
 						>
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => onChannelChange("whatsapp")}
-								className={`min-h-[44px] sm:min-h-[32px] px-3 py-1 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1 whitespace-nowrap border-0 cursor-pointer ${
+								className={`max-sm:min-h-[44px] rounded-lg whitespace-nowrap ${
 									channel === "whatsapp"
-										? "bg-[var(--primary)] text-white shadow-xs"
-										: "bg-transparent text-[var(--muted)] hover:text-[var(--ink)]"
+										? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
+										: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 								}`}
 								role="radio"
 								aria-checked={channel === "whatsapp"}
 								title="Отправить через WhatsApp"
 							>
-								<MessageSquare size={12} className="shrink-0" />
+								<MessageSquare className="w-3.5 h-3.5 shrink-0" />
 								<span>WA</span>
-							</button>
-							<button
+							</DenteButton>
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => onChannelChange("telegram")}
-								className={`min-h-[44px] sm:min-h-[32px] px-3 py-1 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1 whitespace-nowrap border-0 cursor-pointer ${
+								className={`max-sm:min-h-[44px] rounded-lg whitespace-nowrap ${
 									channel === "telegram"
-										? "bg-[var(--primary)] text-white shadow-xs"
-										: "bg-transparent text-[var(--muted)] hover:text-[var(--ink)]"
+										? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
+										: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 								}`}
 								role="radio"
 								aria-checked={channel === "telegram"}
 								title="Отправить через Telegram"
 							>
-								<Send size={12} className="shrink-0" />
+								<Send className="w-3.5 h-3.5 shrink-0" />
 								<span>TG</span>
-							</button>
-							<button
+							</DenteButton>
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => onChannelChange("max")}
-								className={`min-h-[44px] sm:min-h-[32px] px-3 py-1 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1 whitespace-nowrap border-0 cursor-pointer ${
+								className={`max-sm:min-h-[44px] rounded-lg whitespace-nowrap ${
 									channel === "max"
-										? "bg-[var(--primary)] text-white shadow-xs"
-										: "bg-transparent text-[var(--muted)] hover:text-[var(--ink)]"
+										? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
+										: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
 								}`}
 								role="radio"
 								aria-checked={channel === "max"}
 								title="Отправить через MAX (VK Max)"
 							>
-								<Bot size={12} className="shrink-0" />
+								<Bot className="w-3.5 h-3.5 shrink-0" />
 								<span>MAX</span>
-							</button>
+							</DenteButton>
 						</div>
 
 						{phoneHint && (

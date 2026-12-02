@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import type React from "react";
 import { useState } from "react";
+import { DenteButton } from "../ui/DenteButton";
 import { generateUuidV7, type StaffRole } from "@dental/shared";
 import type { AppView } from "../../utils/routeUtils";
 import {
@@ -338,12 +339,13 @@ export function DemoTourSelector({
 					const isSelected = selectedRole === r.id;
 
 					return (
-						<button
+						<DenteButton
 							key={r.id}
-							type="button"
+							variant="secondary"
+							size="md"
 							onClick={() => setSelectedRole(r.id)}
 							onDoubleClick={() => handleLaunchRole(r)}
-							className={`auth-demo-role-card ${isSelected ? "selected" : ""} auth-demo-role-card--${r.colorTheme}`}
+							className={`auth-demo-role-card h-auto flex-col items-stretch text-left ${isSelected ? "selected border-[var(--primary)] bg-[var(--primary-soft)]" : ""} auth-demo-role-card--${r.colorTheme}`}
 						>
 							<div className="auth-demo-role-top">
 								<div className="auth-demo-role-avatar">
@@ -371,15 +373,17 @@ export function DemoTourSelector({
 								</span>
 								<ArrowRight size={14} />
 							</div>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>
 
 			<div className="auth-demo-tour-actions">
-				<button
-					type="button"
-					aria-busy={loading}
+				<DenteButton
+					variant="primary"
+					size="lg"
+					fullWidth
+					loading={loading}
 					onClick={() => {
 						if (loading) return;
 						const activeRole =
@@ -387,26 +391,20 @@ export function DemoTourSelector({
 						if (activeRole) handleLaunchRole(activeRole);
 					}}
 					className="auth-submit-btn auth-submit-btn--glow"
+					leftIcon={!loading ? <Zap size={18} /> : undefined}
+					rightIcon={!loading ? <ArrowRight size={18} /> : undefined}
 				>
-					{loading ? (
-						<div className="auth-spinner" />
-					) : (
-						<>
-							<Zap size={18} /> Войти в демо-тур как{" "}
-							{DEMO_ROLES.find((r) => r.id === selectedRole)?.title ||
-								"Врач"}{" "}
-							<ArrowRight size={18} />
-						</>
-					)}
-				</button>
+					{`Войти в демо-тур как ${DEMO_ROLES.find((r) => r.id === selectedRole)?.title || "Врач"}`}
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={onBackToLogin}
 					className="auth-link-btn auth-link-btn--muted"
 				>
-					← Вернуться к стандартному входу
-				</button>
+					Вернуться к стандартному входу
+				</DenteButton>
 			</div>
 		</div>
 	);

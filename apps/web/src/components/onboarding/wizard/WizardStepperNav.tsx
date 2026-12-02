@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { WizardStepperNavProps } from "./types";
 
 export function WizardStepperNav({
@@ -15,14 +16,16 @@ export function WizardStepperNav({
 		>
 			<legend className="sr-only">Шаги знакомства</legend>
 			{onboardingSteps.map((step, index) => (
-				<button
-					className={
+				<DenteButton
+					variant={step.id === onboardingStep ? "primary" : "secondary"}
+					size="md"
+					className={`h-auto justify-start text-left ${
 						step.id === onboardingStep
 							? "active"
 							: index < currentOnboardingIndex
 								? "done"
 								: ""
-					}
+					}`}
 					key={step.id}
 					type="button"
 					aria-current={step.id === onboardingStep ? "step" : undefined}
@@ -32,7 +35,7 @@ export function WizardStepperNav({
 					<span>{index + 1}</span>
 					<strong>{step.title}</strong>
 					<small>{step.detail}</small>
-				</button>
+				</DenteButton>
 			))}
 		</fieldset>
 	);

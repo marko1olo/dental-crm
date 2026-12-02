@@ -6,6 +6,7 @@
 import type { Patient } from "@dental/shared";
 import { ChevronRight, FileCheck, FileText, Printer, Shield } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 import { printBlankMedicalConsent, printBlankMedicalContract } from "../blankContractPrint";
 
 export interface MobilePatientDocumentsTabProps {
@@ -59,11 +60,12 @@ export const MobilePatientDocumentsTab: React.FC<MobilePatientDocumentsTabProps>
 				{docItems.map((item) => {
 					const Icon = item.icon;
 					return (
-						<button
+						<DenteButton
 							key={item.testId}
 							type="button"
+							variant="secondary"
 							onClick={item.onClick}
-							className="p-3.5 rounded-2xl bg-[var(--paper)] border border-[var(--line)] hover:border-[var(--teal)] flex items-center justify-between text-left cursor-pointer active:scale-95 transition-all shadow-2xs"
+							className="w-full h-auto p-3.5 rounded-2xl hover:border-[var(--teal)] justify-between text-left shadow-2xs"
 							data-testid={item.testId}
 						>
 							<div className="flex items-center gap-3">
@@ -76,7 +78,7 @@ export const MobilePatientDocumentsTab: React.FC<MobilePatientDocumentsTabProps>
 								</div>
 							</div>
 							<ChevronRight size={16} className="text-[var(--muted)]" />
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

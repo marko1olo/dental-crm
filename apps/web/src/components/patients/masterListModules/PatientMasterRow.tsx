@@ -2,6 +2,7 @@ import React from "react";
 import type { Dashboard, Patient } from "@dental/shared";
 import { ChevronRight, MoreHorizontal } from "lucide-react";
 import { formatPhoneNumber } from "../../../utils/inputSanitation";
+import { DenteButton } from "../../ui";
 import { PatientRowContextMenu } from "./PatientRowContextMenu";
 
 interface PatientMasterRowProps {
@@ -68,9 +69,11 @@ export const PatientMasterRow: React.FC<PatientMasterRowProps> = ({
 		</div>
 		<div className="patient-row-actions flex items-center gap-1.5 shrink-0 pl-1" onClick={(e) => e.stopPropagation()}>
 			<div className="relative inline-flex items-center" ref={isRowMenuOpen ? rowMenuRef : null}>
-				<button
+				<DenteButton
 					type="button"
-					className="patient-row-more-btn w-8 h-8 min-w-[32px] min-h-[32px] p-0 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] hover:border-[var(--teal)] text-[var(--ink)] inline-flex items-center justify-center cursor-pointer transition-colors shrink-0"
+					variant="secondary"
+					size="sm"
+					className="patient-row-more-btn w-8 h-8 min-w-[32px] min-h-[32px] p-0 bg-[var(--paper-soft)] hover:border-[var(--teal)] shrink-0"
 					title="Действия с пациентом (В карту, Запись, Карточка, Касса)"
 					aria-label={`Меню действий для ${patient.fullName}`}
 					aria-expanded={isRowMenuOpen}
@@ -78,7 +81,7 @@ export const PatientMasterRow: React.FC<PatientMasterRowProps> = ({
 					onClick={(e) => { e.stopPropagation(); onSelectPatient(patient.id); onToggleRowMenu(); }}
 				>
 					<MoreHorizontal size={14} className="text-[var(--ink)]" />
-				</button>
+				</DenteButton>
 				{isRowMenuOpen && (
 					<PatientRowContextMenu
 						patient={patient}
@@ -90,16 +93,18 @@ export const PatientMasterRow: React.FC<PatientMasterRowProps> = ({
 					/>
 				)}
 			</div>
-			<button
+			<DenteButton
 				type="button"
-				className="patient-row-chevron-btn w-8 h-8 min-w-[32px] min-h-[32px] p-0 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--teal-soft)] hover:border-[var(--teal)] text-[var(--muted)] hover:text-[var(--teal-dark)] inline-flex items-center justify-center cursor-pointer transition-colors shrink-0"
+				variant="secondary"
+				size="sm"
+				className="patient-row-chevron-btn w-8 h-8 min-w-[32px] min-h-[32px] p-0 bg-[var(--paper-soft)] hover:bg-[var(--teal-soft)] hover:border-[var(--teal)] text-[var(--muted)] hover:text-[var(--teal-dark)] shrink-0"
 				title={`Открыть карточку: ${patient.fullName}`}
 				aria-label={`Открыть карточку: ${patient.fullName}`}
 				data-testid={`patient-row-open-btn-${patient.id}`}
 				onClick={(e) => { e.stopPropagation(); onSelectPatient(patient.id); }}
 			>
 				<ChevronRight size={15} className="shrink-0" aria-hidden="true" />
-			</button>
+			</DenteButton>
 		</div>
 	</article>
 );

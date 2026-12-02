@@ -1,4 +1,5 @@
 import type React from "react";
+import { DenteButton } from "../../../ui/DenteButton";
 import type { ToothComplaint } from "./toothPickerTypes.js";
 import {
 	ADULT_Q1,
@@ -31,10 +32,11 @@ export function ToothPickerArchView({
 		const catalogItem = complaint ? TOOTH_COMPLAINT_CATALOG.find((c) => c.id === complaint.complaintType) : null;
 
 		return (
-			<button
+			<DenteButton
 				key={toothNum}
-				type="button"
-				className={`tg-tooth-cell ${complaint ? "has-complaint" : ""} ${isSheetOpen ? "is-active" : ""} ${catalogItem?.badgeClass || ""}`}
+				variant="ghost"
+				size="sm"
+				className={`tg-tooth-cell flex-col ${complaint ? "has-complaint" : ""} ${isSheetOpen ? "is-active" : ""} ${catalogItem?.badgeClass || ""}`}
 				onClick={() => onOpenTooth(toothNum)}
 				aria-label={`Зуб ${toothNum}${complaint ? `, жалоба: ${complaint.symptomLabel}` : ""}`}
 			>
@@ -48,7 +50,7 @@ export function ToothPickerArchView({
 						{complaint.complaintType === "crown_implant" && "👑"}
 					</span>
 				)}
-			</button>
+			</DenteButton>
 		);
 	};
 

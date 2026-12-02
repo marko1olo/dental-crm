@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Download, Layers, ReceiptText, ShieldCheck } from "lucide-react";
+import { DenteButton } from "../../../ui/DenteButton";
 import {
 	calculatePercentDiscountKopecks,
 	generateUuidV7,
@@ -217,19 +218,18 @@ export const TreatmentPlanTab: React.FC<TreatmentPlanTabProps> = ({
 						</p>
 					</div>
 				</div>
-				<button
-					type="button"
-					className="pc-btn-secondary"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					data-testid="pc-plan-tax-1click-btn"
+					leftIcon={<Download className="w-4 h-4 shrink-0" />}
 					onClick={() => {
 						downloadPatientTaxCertificate1151156(data, new Date().getFullYear());
 						if (onShowToast) onShowToast("Справка для налогового вычета (13% НДФЛ) сформирована!");
 					}}
-					style={{ minHeight: "44px", touchAction: "manipulation", display: "inline-flex", alignItems: "center", gap: "6px" }}
 				>
-					<Download size={15} />
-					<span>Скачать справку 13% НДФЛ</span>
-				</button>
+					Скачать справку 13% НДФЛ
+				</DenteButton>
 			</div>
 			<div className="pc-card pc-formula-card" data-testid="pc-treatment-formula-section" style={{ borderRadius: "12px", padding: "16px", backgroundColor: "var(--paper, var(--pc-surface))", border: "1px solid var(--line, var(--pc-border))" }}>
 				<PatientPlanDentalFormula teeth={patientTeeth} showHealthIndex={true} />

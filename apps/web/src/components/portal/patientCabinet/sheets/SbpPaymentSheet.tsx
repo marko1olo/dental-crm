@@ -6,6 +6,7 @@ import {
 	type SbpBankMember,
 	type SbpQrPayload,
 } from "../patientCabinetEngine";
+import { DenteButton } from "../../../ui/DenteButton";
 
 export interface SbpPaymentSheetProps {
 	readonly isOpen: boolean;
@@ -53,14 +54,15 @@ export const SbpPaymentSheet: React.FC<SbpPaymentSheetProps> = ({
 						<QrCode size={22} style={{ color: "var(--pc-primary)" }} />
 						<strong style={{ fontSize: "1.0625rem" }}>Оплата через СБП без комиссии</strong>
 					</div>
-					<button
-						type="button"
-						className="pc-close-btn"
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						className="pc-close-btn !w-9 !h-9 !px-0"
 						onClick={onClose}
 						aria-label="Закрыть"
 					>
-						<X size={18} />
-					</button>
+						<X className="w-4 h-4" />
+					</DenteButton>
 				</div>
 
 				<div style={{ textAlign: "center", margin: "8px 0" }}>
@@ -91,15 +93,16 @@ export const SbpPaymentSheet: React.FC<SbpPaymentSheetProps> = ({
 				{/* Bank Apps Quick Buttons */}
 				<div className="pc-bank-buttons-grid">
 					{sbpPayload.availableBanks.map((bank) => (
-						<button
+						<DenteButton
 							key={bank.id}
-							type="button"
+							variant="secondary"
+							size="sm"
 							className="pc-bank-btn"
 							onClick={() => onOpenBankApp(bank)}
 						>
 							<span style={{ width: "10px", height: "10px", borderRadius: "50%", background: bank.brandColorHex }} />
 							<span>{bank.nameRu}</span>
-						</button>
+						</DenteButton>
 					))}
 				</div>
 
@@ -125,11 +128,19 @@ export const SbpPaymentSheet: React.FC<SbpPaymentSheetProps> = ({
 				)}
 
 				<div style={{ display: "flex", gap: "10px", marginTop: "8px" }}>
-					<button
-						type="button"
+					<DenteButton
+						variant="primary"
+						size="lg"
+						fullWidth
 						className="pc-btn-primary"
-						style={{ flex: 1 }}
 						onClick={onCheckStatus}
+						leftIcon={
+							isCheckingStatus ? (
+								<RefreshCw className="w-4 h-4 animate-spin" />
+							) : (
+								<CheckCircle2 className="w-4 h-4" />
+							)
+						}
 						title={
 							isCheckingStatus
 								? "Запрос подтверждения транзакции в шлюзе НСПК..."
@@ -137,15 +148,8 @@ export const SbpPaymentSheet: React.FC<SbpPaymentSheetProps> = ({
 						}
 						data-testid="confirm-sbp-payment-btn"
 					>
-						{isCheckingStatus ? (
-							<RefreshCw size={16} className="animate-spin" />
-						) : (
-							<CheckCircle2 size={16} />
-						)}
-						<span>
-							{isCheckingStatus ? "Проверка статуса..." : "Я оплатил (Проверить статус)"}
-						</span>
-					</button>
+						{isCheckingStatus ? "Проверка статуса..." : "Я оплатил (Проверить статус)"}
+					</DenteButton>
 				</div>
 			</div>
 		</div>

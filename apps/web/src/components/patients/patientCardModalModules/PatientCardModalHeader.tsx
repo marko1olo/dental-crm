@@ -13,6 +13,7 @@ import { formatKopecksToRub, rublesToKopecks } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
+import { DenteButton } from "../../ui";
 import type { PatientGeneralInfo } from "../tabs/PatientGeneralInfoTab";
 import type { PatientModalMode } from "./patientCardModalTypes";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
@@ -158,138 +159,148 @@ export const PatientCardModalHeader: React.FC<PatientCardModalHeaderProps> = Rea
 				</div>
 
 				{/* Единая кнопка закрытия в DOM: на mobile справа в 1-й строке (order-2), на desktop в правом краю (sm:order-3) */}
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					data-testid="btn-close-patient-card-modal"
 					onClick={onClose}
-					className="order-2 sm:order-3 border border-[var(--line)] bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] h-11 w-11 sm:h-9 sm:w-9 rounded-xl sm:rounded-lg inline-flex items-center justify-center transition-colors cursor-pointer shrink-0"
+					className="order-2 sm:order-3 text-[var(--ink-muted)] hover:text-[var(--ink)] h-11 w-11 sm:h-9 sm:w-9 p-0 rounded-xl sm:rounded-lg shrink-0"
 					aria-label="Закрыть окно"
 				>
 					<span data-testid="patient-studio-close-btn" className="sr-only">Закрыть</span>
 					<X className="w-4 h-4 shrink-0" />
-				</button>
+				</DenteButton>
 
 				{/* Шапка действий: Secondary переходы + меню «... Ещё» (единственная Primary CTA — «Сохранить» в футере) */}
 				<div className="order-3 sm:order-2 flex items-center gap-2 shrink-0 w-full sm:w-auto">
 					{!isCreateMode ? (
 						<>
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
 								data-testid="btn-patient-open-emr-studio"
 								onClick={onOpenMedicalRecordStudio}
-								className="bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] h-11 sm:h-9 min-h-[44px] sm:min-h-0 px-3.5 rounded-xl sm:rounded-lg text-sm font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer max-sm:flex-1 sm:flex-none shrink-0 shadow-xs transition-colors"
+								className="h-11 sm:h-9 min-h-[44px] sm:min-h-0 px-3.5 rounded-xl sm:rounded-lg text-sm font-medium gap-2 whitespace-nowrap max-sm:flex-1 sm:flex-none shrink-0 shadow-xs"
 								title="Открыть электронную карту (ЭМК)"
 							>
 								<ClipboardList className="w-4 h-4 shrink-0" />
 								<span>ЭМК</span>
-							</button>
+							</DenteButton>
 
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
 								data-testid="patient-studio-new-btn"
 								onClick={() => onSetActiveMode("create")}
-								className="bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] h-11 sm:h-9 min-h-[44px] sm:min-h-0 px-3.5 rounded-xl sm:rounded-lg text-sm font-medium inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer max-sm:flex-1 sm:flex-none shrink-0 transition-colors"
+								className="h-11 sm:h-9 min-h-[44px] sm:min-h-0 px-3.5 rounded-xl sm:rounded-lg text-sm font-medium gap-2 whitespace-nowrap max-sm:flex-1 sm:flex-none shrink-0"
 								title="Регистрация нового пациента"
 							>
 								<Plus className="w-4 h-4 shrink-0" />
 								<span className="sm:hidden">Новый</span>
 								<span className="hidden sm:inline">Новый пациент</span>
-							</button>
+							</DenteButton>
 
 							<div className="relative shrink-0" ref={moreRef}>
-								<button
+								<DenteButton
 									type="button"
+									variant="secondary"
 									data-testid="btn-patient-header-more"
 									onClick={() => setIsMoreOpen((prev) => !prev)}
 									aria-expanded={isMoreOpen}
 									aria-haspopup="menu"
-									className="bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] h-11 sm:h-9 min-h-[44px] min-w-[44px] sm:min-h-0 px-3 rounded-xl sm:rounded-lg text-sm font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0 transition-colors"
+									className="h-11 sm:h-9 min-h-[44px] min-w-[44px] sm:min-h-0 px-3 rounded-xl sm:rounded-lg text-sm font-medium gap-1.5 whitespace-nowrap shrink-0"
 									title="Дополнительные действия с картой пациента"
 								>
 									<MoreHorizontal className="w-4 h-4 shrink-0" />
 									<span className="hidden md:inline">Ещё</span>
-								</button>
+								</DenteButton>
 
 								{isMoreOpen && (
 									<div
 										role="menu"
 										className="absolute right-0 top-full mt-1.5 w-60 rounded-xl border border-[var(--line)] bg-[var(--paper)] shadow-xl z-50 py-1.5 text-sm text-[var(--ink)]"
 									>
-										<button
+										<DenteButton
 											type="button"
+											variant="ghost"
 											role="menuitem"
 											data-testid="btn-print-patient-card"
 											onClick={() => {
 												setIsMoreOpen(false);
 												onPrintPatientCard();
 											}}
-											className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 text-left hover:bg-[var(--paper-soft)] flex items-center gap-2.5 cursor-pointer"
+											className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
 										>
 											<Printer className="w-4 h-4 shrink-0" />
 											<span>Печать карты</span>
-										</button>
+										</DenteButton>
 
-										<button
+										<DenteButton
 											type="button"
+											variant="ghost"
 											role="menuitem"
 											data-testid="btn-patient-recalls-hub"
 											onClick={() => {
 												setIsMoreOpen(false);
 												emitClinicEvent("patient:open-recalls-hub", { patientId: patientData.id });
 											}}
-											className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 text-left hover:bg-[var(--paper-soft)] flex items-center gap-2.5 cursor-pointer"
+											className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
 										>
 											<CalendarCheck className="w-4 h-4 shrink-0" />
 											<span>Профосмотры</span>
-										</button>
+										</DenteButton>
 
-										<button
+										<DenteButton
 											type="button"
+											variant="ghost"
 											role="menuitem"
 											data-testid="btn-patient-photo-protocol"
 											onClick={() => {
 												setIsMoreOpen(false);
 												onOpenPhotoModal();
 											}}
-											className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 text-left hover:bg-[var(--paper-soft)] flex items-center gap-2.5 cursor-pointer"
+											className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
 										>
 											<Camera className="w-4 h-4 shrink-0" />
 											<span>Фотопротокол</span>
-										</button>
+										</DenteButton>
 
-										<button
+										<DenteButton
 											type="button"
+											variant="ghost"
 											role="menuitem"
 											data-testid="btn-patient-tax-deduction"
 											onClick={() => {
 												setIsMoreOpen(false);
 												handleOpenTax();
 											}}
-											className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 text-left hover:bg-[var(--paper-soft)] flex items-center gap-2.5 cursor-pointer"
+											className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
 										>
 											<FileCheck className="w-4 h-4 shrink-0" />
 											<span>Справка для вычета (13%)</span>
-										</button>
+										</DenteButton>
 
 										{isChildPatient && (
-											<button
+											<DenteButton
 												type="button"
+												variant="ghost"
 												role="menuitem"
 												data-testid="btn-patient-card-diploma"
 												onClick={() => {
 													setIsMoreOpen(false);
 													onOpenDiplomaModal();
 												}}
-												className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 text-left hover:bg-[var(--paper-soft)] flex items-center gap-2.5 cursor-pointer"
+												className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none"
 											>
 												<Award className="w-4 h-4 shrink-0" />
 												<span>Диплом за храбрость</span>
-											</button>
+											</DenteButton>
 										)}
 
 										{patientData.id && (
-											<button
+											<DenteButton
 												type="button"
+												variant="ghost"
 												role="menuitem"
 												data-testid="btn-open-patient-workspace"
 												onClick={() => {
@@ -298,11 +309,11 @@ export const PatientCardModalHeader: React.FC<PatientCardModalHeaderProps> = Rea
 													useAppStore.getState().setCurrentView("patients");
 													onClose();
 												}}
-												className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 text-left hover:bg-[var(--paper-soft)] flex items-center gap-2.5 cursor-pointer border-t border-[var(--line-subtle)] mt-1 pt-1"
+												className="w-full min-h-[44px] sm:min-h-[36px] px-3.5 justify-start text-left gap-2.5 rounded-none border-t border-[var(--line-subtle)] mt-1 pt-1"
 											>
 												<ExternalLink className="w-4 h-4 shrink-0" />
 												<span>Открыть в «Пациентах»</span>
-											</button>
+											</DenteButton>
 										)}
 									</div>
 								)}
@@ -310,24 +321,26 @@ export const PatientCardModalHeader: React.FC<PatientCardModalHeaderProps> = Rea
 						</>
 					) : (
 						<>
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
 								data-testid="patient-creation-print-blank-contract-btn"
 								onClick={onPrintBlankContract}
-								className="hidden sm:inline-flex bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] h-9 px-3.5 rounded-lg text-sm font-medium items-center justify-center gap-2 cursor-pointer shrink-0 transition-colors"
+								className="hidden sm:inline-flex h-9 px-3.5 rounded-lg text-sm font-medium gap-2 shrink-0"
 								title="Распечатать чистый бланк договора"
 							>
 								<Printer className="w-4 h-4 shrink-0" />
 								<span>Бланк договора</span>
-							</button>
+							</DenteButton>
 
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
 								onClick={() => onSetActiveMode("view")}
-								className="bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--paper-soft)] h-11 sm:h-9 min-h-[44px] sm:min-h-0 px-3.5 rounded-xl sm:rounded-lg text-sm font-medium inline-flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+								className="h-11 sm:h-9 min-h-[44px] sm:min-h-0 px-3.5 rounded-xl sm:rounded-lg text-sm font-medium shrink-0"
 							>
 								Отмена
-							</button>
+							</DenteButton>
 						</>
 					)}
 				</div>

@@ -5,6 +5,7 @@ import { showToast } from "../../GlobalToast";
 import { useAppStore } from "../../../store/appStore";
 import { printBlankMedicalConsent, printBlankMedicalContract } from "../blankContractPrint";
 import { initiateOutboundCall } from "../../telephony/initiateOutboundCall";
+import { DenteButton } from "../../ui";
 
 interface PatientRowContextMenuProps {
 	readonly patient: Patient;
@@ -29,9 +30,11 @@ export const PatientRowContextMenu: React.FC<PatientRowContextMenuProps> = ({
 		data-testid="patient-row-actions-dropdown"
 		onClick={(e) => e.stopPropagation()}
 	>
-		<button
+		<DenteButton
 			type="button"
-			className="patient-row-action-btn patient-row-chart-btn w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-[var(--ink)] hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] transition-colors flex items-center gap-2 cursor-pointer"
+			variant="ghost"
+			size="sm"
+			className="patient-row-action-btn patient-row-chart-btn w-full justify-start text-left px-2.5 text-xs font-medium hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] gap-2"
 			role="menuitem"
 			title={`Открыть приём и карту: ${patient.fullName}`}
 			data-testid={`patient-row-chart-btn-${patient.id}`}
@@ -39,11 +42,13 @@ export const PatientRowContextMenu: React.FC<PatientRowContextMenuProps> = ({
 		>
 			<FileText size={14} className="text-[var(--teal,var(--brand-primary))] shrink-0" />
 			<span>В карту (Приём)</span>
-		</button>
+		</DenteButton>
 
-		<button
+		<DenteButton
 			type="button"
-			className="patient-row-action-btn patient-row-book-btn w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-[var(--ink)] hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] transition-colors flex items-center gap-2 cursor-pointer"
+			variant="ghost"
+			size="sm"
+			className="patient-row-action-btn patient-row-book-btn w-full justify-start text-left px-2.5 text-xs font-medium hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] gap-2"
 			role="menuitem"
 			title={`Записать на приём в расписание: ${patient.fullName}`}
 			data-testid={`patient-row-book-btn-${patient.id}`}
@@ -51,21 +56,25 @@ export const PatientRowContextMenu: React.FC<PatientRowContextMenuProps> = ({
 		>
 			<Calendar size={14} className="text-teal-600 dark:text-teal-400 shrink-0" />
 			<span>Записать на приём</span>
-		</button>
+		</DenteButton>
 
-		<button
+		<DenteButton
 			type="button"
-			className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-[var(--ink)] hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] transition-colors flex items-center gap-2 cursor-pointer"
+			variant="ghost"
+			size="sm"
+			className="w-full justify-start text-left px-2.5 text-xs font-medium hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] gap-2"
 			role="menuitem"
 			onClick={() => { onClose(); onSelectPatient(patient.id); onOpenPatientCard(patient); }}
 		>
 			<UserCheck size={14} className="text-[var(--teal)] shrink-0" />
 			<span>Паспортная карточка</span>
-		</button>
+		</DenteButton>
 
-		<button
+		<DenteButton
 			type="button"
-			className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-[var(--ink)] hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] transition-colors flex items-center gap-2 cursor-pointer"
+			variant="ghost"
+			size="sm"
+			className="w-full justify-start text-left px-2.5 text-xs font-medium hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] gap-2"
 			role="menuitem"
 			onClick={() => {
 				onClose();
@@ -76,33 +85,39 @@ export const PatientRowContextMenu: React.FC<PatientRowContextMenuProps> = ({
 		>
 			<Receipt size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
 			<span>Касса / Оплата</span>
-		</button>
+		</DenteButton>
 
-		<button
+		<DenteButton
 			type="button"
-			className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-[var(--ink)] hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] transition-colors flex items-center gap-2 cursor-pointer"
+			variant="ghost"
+			size="sm"
+			className="w-full justify-start text-left px-2.5 text-xs font-medium hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] gap-2"
 			role="menuitem"
 			onClick={() => { onClose(); void printBlankMedicalContract(patient); }}
 		>
 			<FileText size={14} className="text-blue-600 dark:text-blue-400 shrink-0" />
 			<span>Печать договора на лечение</span>
-		</button>
+		</DenteButton>
 
-		<button
+		<DenteButton
 			type="button"
-			className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-[var(--ink)] hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] transition-colors flex items-center gap-2 cursor-pointer"
+			variant="ghost"
+			size="sm"
+			className="w-full justify-start text-left px-2.5 text-xs font-medium hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] gap-2"
 			role="menuitem"
 			onClick={() => { onClose(); void printBlankMedicalConsent(patient); }}
 			data-testid="row-print-blank-consent"
 		>
 			<ShieldCheck size={14} className="text-teal-600 dark:text-teal-400 shrink-0" />
 			<span>Печать согласия на лечение</span>
-		</button>
+		</DenteButton>
 
 		{patient.phone ? (
-			<button
+			<DenteButton
 				type="button"
-				className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-[var(--ink)] hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] transition-colors flex items-center gap-2 cursor-pointer"
+				variant="ghost"
+				size="sm"
+				className="w-full justify-start text-left px-2.5 text-xs font-medium hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] gap-2"
 				role="menuitem"
 				onClick={() => {
 					onClose();
@@ -115,7 +130,7 @@ export const PatientRowContextMenu: React.FC<PatientRowContextMenuProps> = ({
 			>
 				<Phone size={14} className="text-teal-600 dark:text-teal-400 shrink-0" />
 				<span>Позвонить ({patient.phone})</span>
-			</button>
+			</DenteButton>
 		) : null}
 	</div>
 );

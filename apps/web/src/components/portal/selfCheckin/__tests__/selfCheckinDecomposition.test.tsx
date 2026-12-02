@@ -42,7 +42,10 @@ describe("Red Team Decomposition & Phone Auth SSOT Test Suite", () => {
 		}
 		assert.ok(html.includes('data-testid="keypad-clear"'), "Contains keypad clear button");
 		assert.ok(html.includes('data-testid="keypad-backspace"'), "Contains keypad backspace button");
-		assert.ok(html.includes("min-width:64px") || html.includes("min-height:56px"), "Meets touch target size >= 48px");
+		assert.ok(
+			html.includes("min-width:64px") || html.includes("min-height:56px") || html.includes("min-w-[64px]") || html.includes("min-h-[56px]"),
+			"Meets touch target size >= 48px",
+		);
 	});
 
 	it("renders SelfCheckinPhoneInput with 4-digit display and hidden hardware input", () => {

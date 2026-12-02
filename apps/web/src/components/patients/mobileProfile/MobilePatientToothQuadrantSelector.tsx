@@ -3,6 +3,7 @@ import type { ToothData } from "../../odontogram/ToothChart";
 import { TOOTH_STATE_LABELS } from "../../odontogram/chart/types/toothStateLabels";
 import { loadStoredTeethData } from "../../odontogram/odontogramStorage";
 import { emitClinicEvent, onClinicEvent } from "../../../lib/clinicEventBus";
+import { DenteButton } from "../../ui";
 
 export interface MobilePatientToothQuadrantSelectorProps {
 	readonly patientId?: string | undefined;
@@ -91,19 +92,20 @@ export const MobilePatientToothQuadrantSelector: React.FC<MobilePatientToothQuad
 
 			<div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]">
 				{([1, 2, 3, 4] as const).map((q) => (
-					<button
+					<DenteButton
 						key={q}
 						type="button"
+						variant={activeQuadrant === q ? "primary" : "ghost"}
 						onClick={() => setActiveQuadrant(q)}
-						className={`min-h-[44px] py-1 text-xs font-bold rounded-lg cursor-pointer transition-all ${
+						className={`min-h-[44px] py-1 px-1 text-xs font-bold rounded-lg ${
 							activeQuadrant === q
-								? "bg-[var(--primary)] text-white shadow-xs"
+								? "shadow-xs"
 								: "text-[var(--muted)] hover:text-[var(--ink)]"
 						}`}
 						data-testid={`btn-quadrant-${q}`}
 					>
 						Q{q} {q === 1 ? "18-11" : q === 2 ? "21-28" : q === 3 ? "31-38" : "48-41"}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 
@@ -117,11 +119,12 @@ export const MobilePatientToothQuadrantSelector: React.FC<MobilePatientToothQuad
 						(isHealthy ? "Норма" : rawState);
 
 					return (
-						<button
+						<DenteButton
 							key={tooth}
 							type="button"
+							variant="secondary"
 							onClick={() => handleToothClick(tooth)}
-							className="min-h-[48px] h-12 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] hover:border-[var(--primary)] flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-all text-xs font-bold text-[var(--ink)]"
+							className="min-h-[48px] h-12 rounded-xl bg-[var(--paper-soft)] hover:border-[var(--primary)] flex-col gap-0 text-xs font-bold"
 							data-testid={`btn-quadrant-tooth-${tooth}`}
 						>
 							<span className={`text-sm font-black ${isHealthy ? "text-[var(--primary)]" : "text-[var(--danger,#ef4444)]"}`}>
@@ -130,7 +133,7 @@ export const MobilePatientToothQuadrantSelector: React.FC<MobilePatientToothQuad
 							<span className="text-[10px] text-[var(--muted)] font-normal capitalize truncate max-w-[64px]">
 								{statusLabel}
 							</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

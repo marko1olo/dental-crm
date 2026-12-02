@@ -7,6 +7,7 @@ import type { Patient } from "@dental/shared";
 import React from "react";
 import type { PatientCoreDraft } from "../../../AppConstants";
 import { formatPhoneNumber } from "../../../utils/inputSanitation";
+import { DenteButton } from "../../ui";
 import { MobilePatientToothQuadrantSelector } from "./MobilePatientToothQuadrantSelector";
 
 export interface MobilePatientInfoTabProps {
@@ -61,9 +62,9 @@ export const MobilePatientInfoTab: React.FC<MobilePatientInfoTabProps> = ({
 			<div className="p-3.5 rounded-2xl bg-[var(--paper)] border border-[var(--line)] shadow-2xs flex flex-col gap-2.5">
 				<div className="flex items-center justify-between">
 					<h3 className="text-xs font-bold text-[var(--muted)] m-0">Клинические заметки и анамнез</h3>
-					<button type="button" onClick={onApplySomaticNorm} className="text-xs font-bold text-[var(--primary)] underline cursor-pointer">
+					<DenteButton type="button" variant="ghost" size="sm" onClick={onApplySomaticNorm} className="text-xs font-bold text-[var(--primary)] underline px-2">
 						+ Норма
-					</button>
+					</DenteButton>
 				</div>
 				<textarea
 					rows={3}
@@ -75,19 +76,21 @@ export const MobilePatientInfoTab: React.FC<MobilePatientInfoTabProps> = ({
 				/>
 				<div className="flex items-center gap-1.5 flex-wrap">
 					{["Дентофобия", "Тошнотный рефлекс", "VIP", "Высокий чек"].map((chip) => (
-						<button
+						<DenteButton
 							key={chip}
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => {
 								const current = patientCoreDraft?.notes ?? patient.notes ?? "";
 								if (!current.toLowerCase().includes(chip.toLowerCase())) {
 									updatePatientCoreDraft?.("notes", current ? `${current}, ${chip}` : chip);
 								}
 							}}
-							className="h-8 px-2.5 rounded-lg bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--ink)] text-[11px] font-semibold border border-[var(--line)] cursor-pointer active:scale-95 transition-all"
+							className="h-8 px-2.5 rounded-lg bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[11px] font-semibold"
 						>
 							+ {chip}
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			</div>

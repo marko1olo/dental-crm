@@ -4,6 +4,7 @@
  */
 
 import React from "react";
+import { DenteButton } from "../ui";
 import type { PatientCommunicationConsentsPanelProps } from "./communicationConsents/types";
 import { useCommunicationConsents } from "./communicationConsents/useCommunicationConsents";
 import { ConsentsMatrixTable } from "./communicationConsents/ConsentsMatrixTable";
@@ -20,16 +21,16 @@ export const PatientCommunicationConsentsPanel: React.FC<
 
 	return (
 		<section
-			className="rounded-2xl border border-[var(--teal,var(--brand-primary))]/25 bg-[var(--paper,#ffffff)] dark:bg-zinc-950/80 p-4 shadow-sm"
+			className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-4 shadow-sm"
 			data-testid="patient-comm-consents-panel"
 			aria-label="Согласия на каналы связи"
 		>
 			<div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2 mb-3">
 				<div>
-					<h3 className="text-sm font-bold text-[var(--ink,#0f172a)] tracking-wide">
+					<h3 className="text-sm font-bold text-[var(--ink)] tracking-wide">
 						Согласия на связь
 					</h3>
-					<p className="text-xs text-[var(--muted,#64748b)] mt-0.5">
+					<p className="text-xs text-[var(--ink-muted)] mt-0.5">
 						Служебные (запись, напоминания) и реклама по каналам. Без явного
 						«разрешено» реклама не уходит.
 					</p>
@@ -40,30 +41,34 @@ export const PatientCommunicationConsentsPanel: React.FC<
 							Есть изменения
 						</span>
 					)}
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						data-testid="patient-comm-consents-reload"
 						disabled={false}
 						aria-busy={loading || saving}
 						onClick={() => {
 							if (!loading && !saving) void state.load();
 						}}
-						className="px-3.5 py-2 min-h-[44px] sm:min-h-[32px] text-xs rounded-xl border border-[var(--glass-border)] bg-[var(--paper-strong)] text-[var(--ink)] hover:bg-[var(--paper-soft)] inline-flex items-center justify-center font-medium cursor-pointer"
+						className="px-3.5 min-h-[44px] sm:min-h-[32px] text-xs rounded-xl font-medium"
 					>
 						Обновить
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="sm"
 						data-testid="patient-comm-consents-save"
 						disabled={false}
 						aria-busy={loading || saving}
 						onClick={() => {
 							if (!loading && !saving) void state.save();
 						}}
-						className="px-4 py-2 min-h-[44px] sm:min-h-[32px] text-xs font-bold rounded-xl bg-[var(--teal,var(--brand-primary))] hover:brightness-110 text-white border border-[var(--teal,var(--brand-primary))]/40 inline-flex items-center justify-center cursor-pointer"
+						className="px-4 min-h-[44px] sm:min-h-[32px] text-xs font-bold rounded-xl"
 					>
 						{state.saving ? "Сохраняю…" : "Сохранить"}
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 

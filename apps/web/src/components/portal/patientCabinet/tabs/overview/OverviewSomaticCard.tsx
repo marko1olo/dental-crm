@@ -1,5 +1,6 @@
 import React from "react";
 import { AlertTriangle, Heart, Smartphone } from "lucide-react";
+import { DenteButton } from "../../../../ui/DenteButton";
 import type { PatientPersonalCabinetData } from "../../patientCabinetEngine";
 
 export interface OverviewSomaticCardProps {
@@ -20,15 +21,15 @@ export const OverviewSomaticCard: React.FC<OverviewSomaticCardProps> = ({
 					<Heart size={18} className="pc-icon-primary" />
 					<span>Анкета соматического здоровья и факторов риска</span>
 				</div>
-				<button
-					type="button"
-					className="pc-btn-primary pc-btn-compact"
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					leftIcon={<Smartphone className="w-3.5 h-3.5 shrink-0" />}
 					onClick={onOpenSelfCheckin}
 					data-testid="open-self-checkin-btn"
 				>
-					<Smartphone size={14} />
-					<span>Мобильный самочекин</span>
-				</button>
+					Мобильный самочекин
+				</DenteButton>
 			</div>
 
 			{hasAlerts ? (

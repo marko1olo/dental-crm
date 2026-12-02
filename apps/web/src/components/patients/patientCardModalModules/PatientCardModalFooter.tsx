@@ -7,6 +7,7 @@
 
 import React from "react";
 import { Calendar, Plus, Stethoscope } from "lucide-react";
+import { DenteButton } from "../../ui";
 import type { PatientSectionSaveState } from "../patientCardSavePill";
 import type { UsePatientCreationFormResult } from "../patientCreation/usePatientCreationTypes";
 
@@ -62,16 +63,18 @@ export const PatientCardModalFooter: React.FC<PatientCardModalFooterProps> = Rea
 
 				{isCreateMode ? (
 					<div className="flex items-center gap-2 w-full sm:w-auto flex-wrap sm:flex-nowrap justify-end">
-						<button
+						<DenteButton
 							type="button"
-							className="border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-medium rounded-xl sm:rounded-lg px-4 min-h-[44px] h-11 sm:min-h-[36px] sm:h-9 text-xs sm:text-sm cursor-pointer select-none transition-all hover:bg-[var(--paper-soft)]"
+							variant="secondary"
+							className="rounded-xl sm:rounded-lg px-4 min-h-[44px] h-11 sm:min-h-[36px] sm:h-9 text-xs sm:text-sm"
 							onClick={onClose}
 						>
 							Отмена
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
-							className="border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-medium rounded-xl sm:rounded-lg px-4 min-h-[44px] h-11 sm:min-h-[36px] sm:h-9 text-xs sm:text-sm cursor-pointer select-none transition-all hover:bg-[var(--paper-soft)] hover:border-[var(--line-strong)] inline-flex items-center gap-1.5"
+							variant="secondary"
+							className="rounded-xl sm:rounded-lg px-4 min-h-[44px] h-11 sm:min-h-[36px] sm:h-9 text-xs sm:text-sm gap-1.5"
 							onClick={() => void creationForm.handleCreateAndBook()}
 							disabled={false}
 							data-testid="patient-creation-submit-and-book-btn"
@@ -79,10 +82,11 @@ export const PatientCardModalFooter: React.FC<PatientCardModalFooterProps> = Rea
 						>
 							<Calendar size={15} aria-hidden="true" />
 							<span>Создать и записать</span>
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
-							className="border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-medium rounded-xl sm:rounded-lg px-4 min-h-[44px] h-11 sm:min-h-[36px] sm:h-9 text-xs sm:text-sm cursor-pointer select-none transition-all hover:bg-[var(--paper-soft)] hover:border-[var(--line-strong)] inline-flex items-center gap-1.5"
+							variant="secondary"
+							className="rounded-xl sm:rounded-lg px-4 min-h-[44px] h-11 sm:min-h-[36px] sm:h-9 text-xs sm:text-sm gap-1.5"
 							onClick={() => void creationForm.handleCreateAndOpenVisit()}
 							disabled={false}
 							data-testid="patient-creation-submit-and-visit-btn"
@@ -90,11 +94,12 @@ export const PatientCardModalFooter: React.FC<PatientCardModalFooterProps> = Rea
 						>
 							<Stethoscope size={15} aria-hidden="true" />
 							<span>Создать и начать приём</span>
-						</button>
+						</DenteButton>
 						{/* Ровно ОДНА Primary CTA кнопка var(--primary) */}
-						<button
+						<DenteButton
 							type="button"
-							className="border-0 bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] min-h-[44px] h-11 sm:min-h-[36px] sm:h-9 px-5 text-sm font-medium rounded-xl sm:rounded-lg shadow-sm cursor-pointer select-none transition-all active:scale-95 inline-flex items-center gap-1.5 whitespace-nowrap"
+							variant="primary"
+							className="min-h-[44px] h-11 sm:min-h-[36px] sm:h-9 px-5 text-sm rounded-xl sm:rounded-lg shadow-sm gap-1.5 whitespace-nowrap"
 							onClick={() => void creationForm.handleCreate()}
 							disabled={false}
 							data-testid="patient-creation-submit-btn"
@@ -104,29 +109,31 @@ export const PatientCardModalFooter: React.FC<PatientCardModalFooterProps> = Rea
 							<span data-testid="patient-studio-primary-cta">
 								{creationForm.isPatientCreating ? "Создание..." : "Создать пациента"}
 							</span>
-						</button>
+						</DenteButton>
 					</div>
 				) : (
 					<div className="flex items-center gap-2.5 w-full sm:w-auto">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={onClose}
-							className="flex-1 sm:flex-none border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-medium rounded-xl sm:rounded-lg px-5 shadow-xs hover:bg-[var(--paper-soft)] hover:border-[var(--line-strong)] min-h-[44px] h-11 sm:min-h-[36px] sm:h-9 text-xs sm:text-sm cursor-pointer select-none transition-all active:scale-95 whitespace-nowrap min-w-[100px]"
+							className="flex-1 sm:flex-none rounded-xl sm:rounded-lg px-5 shadow-xs min-h-[44px] h-11 sm:min-h-[36px] sm:h-9 text-xs sm:text-sm whitespace-nowrap min-w-[100px]"
 						>
 							{isDirty ? "Отмена" : "Закрыть"}
-						</button>
+						</DenteButton>
 						{/* Ровно ОДНА Primary CTA кнопка var(--primary) (Мандат 8e, Мандат 8am) */}
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
 							data-testid="btn-save-patient-card"
 							onClick={onSave}
 							disabled={false}
-							className="flex-1 sm:flex-none border-0 bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] min-h-[44px] h-11 sm:min-h-[36px] sm:h-9 px-6 text-xs sm:text-sm font-medium rounded-xl sm:rounded-lg shadow-sm cursor-pointer select-none transition-all active:scale-95 whitespace-nowrap min-w-[130px]"
+							className="flex-1 sm:flex-none min-h-[44px] h-11 sm:min-h-[36px] sm:h-9 px-6 text-xs sm:text-sm rounded-xl sm:rounded-lg shadow-sm whitespace-nowrap min-w-[130px]"
 						>
 							<span data-testid="patient-studio-primary-cta">
 								{saveState === "saving" ? "Сохранение..." : "Сохранить"}
 							</span>
-						</button>
+						</DenteButton>
 					</div>
 				)}
 			</div>

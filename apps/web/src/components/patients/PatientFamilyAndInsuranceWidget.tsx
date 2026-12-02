@@ -1,5 +1,6 @@
 import { CreditCard, Receipt } from "lucide-react";
 import React, { useState } from "react";
+import { DenteButton } from "../ui";
 import { useAppStore } from "../../store/appStore";
 import { showToast } from "../GlobalToast";
 import { FamilyWalletModal } from "./family/FamilyWalletModal";
@@ -26,25 +27,26 @@ export function PatientFamilyAndInsuranceWidget({
 
 	return (
 		<div
-			className="patient-family-insurance-widget flex flex-col gap-2 p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs text-[var(--ink)] my-2"
+			className="patient-family-insurance-widget flex flex-col gap-2 p-3 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-xs text-[var(--ink)] my-2"
 			data-testid="patient-family-and-insurance-widget"
 		>
 			<div className="flex items-center justify-between gap-2 border-b border-[var(--line)] pb-2 flex-wrap">
 				<div className="flex items-center gap-2">
-					<CreditCard size={15} className="text-[var(--primary)] shrink-0" />
+					<CreditCard className="w-4 h-4 text-[var(--primary-text,var(--accent-text))] shrink-0" aria-hidden="true" />
 					<span className="font-semibold text-xs text-[var(--ink)]">
 						Финансы, семейный счёт и страхование ДМС/ОМС
 					</span>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={handleOpenFinance}
-					className="secondary-button text-xs h-7 px-2.5 py-1 rounded-lg inline-flex items-center gap-1.5 cursor-pointer font-medium"
+					leftIcon={<Receipt className="w-3.5 h-3.5 text-[var(--success-ink)] shrink-0" aria-hidden="true" />}
 					data-testid="patient-card-finance-btn"
 					title="Перейти к счетам и кассе"
 				>
-					<Receipt size={13} className="text-[var(--success-ink)] shrink-0" />
-					<span>Касса / Оплата</span>
+					<span>Касса и оплата</span>
 					<span
 						data-testid="patient-quick-balance-btn"
 						className={`font-mono font-bold px-1.5 py-0.2 rounded ${
@@ -61,7 +63,7 @@ export function PatientFamilyAndInsuranceWidget({
 								? `-${Math.abs(patientBalance).toLocaleString("ru-RU")} ₽`
 								: "0 ₽"}
 					</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">

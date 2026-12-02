@@ -5,6 +5,7 @@ import {
 	type PatientAppointment,
 	type PatientPersonalCabinetData,
 } from "../patientCabinetEngine";
+import { DenteButton } from "../../../ui/DenteButton";
 
 export interface ReceptionQrSheetProps {
 	readonly isOpen: boolean;
@@ -45,18 +46,19 @@ export const ReceptionQrSheet: React.FC<ReceptionQrSheetProps> = ({
 				</div>
 
 				<div style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-					<div style={{ display: "flex", alignItems: "center", gap: "6px", color: "var(--pc-teal, #0d9488)", fontWeight: 800, fontSize: "0.875rem" }}>
+					<div style={{ display: "flex", alignItems: "center", gap: "6px", color: "var(--primary)", fontWeight: 800, fontSize: "0.875rem" }}>
 						<Sparkles size={18} />
 						<span>Максимальная яркость</span>
 					</div>
-					<button
-						type="button"
-						className="pc-close-btn"
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						className="pc-close-btn !w-9 !h-9 !px-0"
 						onClick={onClose}
 						aria-label="Закрыть"
 					>
-						<X size={18} />
-					</button>
+						<X className="w-4 h-4" />
+					</DenteButton>
 				</div>
 
 				<div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
@@ -126,19 +128,15 @@ export const ReceptionQrSheet: React.FC<ReceptionQrSheetProps> = ({
 					Поднесите экран к сканеру на стойке ресепшена или покажите администратору для мгновенной отметки о прибытии.
 				</p>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="primary"
+					size="lg"
+					fullWidth
 					onClick={onClose}
-					className="pc-btn-primary"
-					style={{
-						width: "100%",
-						fontSize: "0.9375rem",
-						fontWeight: 800,
-						marginTop: "4px",
-					}}
+					className="pc-btn-primary mt-1"
 				>
 					Готово
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

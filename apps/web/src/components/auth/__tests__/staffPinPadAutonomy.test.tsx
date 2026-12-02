@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { StaffPinPad } from "../StaffPinPad";
 import { resolveStaffUnlockListState, resolveStaffUnlockPhase } from "../staffUnlockState";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 const CARTOON_EMOJI_RE = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
 
@@ -143,6 +144,9 @@ describe("Staff PIN Pad Autonomy & Solo Doctor Sovereignty (Live 6G SUT)", () =>
 		}
 
 		const toasts: Array<{ text?: string; type?: string }> = [];
+		const unsubscribeToast = onClinicEvent("toast:show", (detail) => {
+			if (detail) toasts.push(detail);
+		});
 		const doc: Record<string, unknown> = {
 			nodeType: 9,
 			activeElement: null,
@@ -184,6 +188,7 @@ describe("Staff PIN Pad Autonomy & Solo Doctor Sovereignty (Live 6G SUT)", () =>
 			const children: DomNodeStub[] = [];
 			const attrs: Record<string, string> = {};
 			const listeners: Record<string, Array<(evt: unknown) => void>> = {};
+			let ownText = "";
 			const el: DomNodeStub = {
 				nodeType: 1,
 				tagName: tag.toUpperCase(),
@@ -196,7 +201,13 @@ describe("Staff PIN Pad Autonomy & Solo Doctor Sovereignty (Live 6G SUT)", () =>
 				listeners,
 				ownerDocument: doc,
 				parentNode: null,
-				textContent: "",
+				get textContent() {
+					return children.length > 0 ? children.map((c) => c.textContent).join("") : ownText;
+				},
+				set textContent(v: string) {
+					ownText = String(v ?? "");
+					children.length = 0;
+				},
 				appendChild: (c) => { children.push(c); c.parentNode = el; return c; },
 				insertBefore: (c, b) => {
 					const idx = b ? children.indexOf(b) : -1;
@@ -308,6 +319,7 @@ describe("Staff PIN Pad Autonomy & Solo Doctor Sovereignty (Live 6G SUT)", () =>
 			const alertNode = findNodes(container, (n) => n.getAttribute("role") === "alert")[0];
 			assert.ok(alertNode && alertNode.textContent.includes("Сначала выберите сотрудника"));
 		} finally {
+			unsubscribeToast();
 			if (root) {
 				act(() => {
 					root?.unmount();

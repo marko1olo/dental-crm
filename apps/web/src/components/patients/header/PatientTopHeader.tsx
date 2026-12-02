@@ -34,6 +34,14 @@ export function PatientTopHeader({
 	onExecuteSomaticNorm,
 	savePillNode,
 }: PatientTopHeaderProps) {
+	const allergyText = useMemo(() => {
+		if (!selectedPatient) return null;
+		const anamnesisAllergies = "anamnesis" in selectedPatient && selectedPatient.anamnesis ? selectedPatient.anamnesis.allergies : undefined;
+		const raw = selectedPatient.allergies || anamnesisAllergies || "";
+		const str = Array.isArray(raw) ? raw.join(", ") : String(raw || "");
+		return str.trim() && !str.toLowerCase().includes("нет") ? str.trim() : null;
+	}, [selectedPatient]);
+
 	if (!selectedPatient) return null;
 
 	const fullName = patientCoreDraft?.fullName || selectedPatient.fullName || "Пациент без имени";
@@ -57,18 +65,7 @@ export function PatientTopHeader({
 		? `Карта № ${cNum}`
 		: mNum
 			? `Карта № ${mNum}`
-			: selectedPatient.id
-				? (selectedPatient.id.includes("-")
-					? `Карта № ${selectedPatient.id.slice(0, 8).toUpperCase()}`
-					: `Карта № ${selectedPatient.id}`)
-				: "Карта";
-
-	const allergyText = useMemo(() => {
-		const anamnesisAllergies = "anamnesis" in selectedPatient && selectedPatient.anamnesis ? selectedPatient.anamnesis.allergies : undefined;
-		const raw = selectedPatient.allergies || anamnesisAllergies || "";
-		const str = Array.isArray(raw) ? raw.join(", ") : String(raw || "");
-		return str.trim() && !str.toLowerCase().includes("нет") ? str.trim() : null;
-	}, [selectedPatient]);
+			: "";
 
 	return (
 		<div

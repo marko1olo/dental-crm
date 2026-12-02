@@ -1,5 +1,6 @@
 import React from "react";
 import { Calendar, Percent } from "lucide-react";
+import { DenteButton } from "../../../../ui/DenteButton";
 
 interface TreatmentPlanEmptyStateProps {
 	readonly curatingDoctor?: string;
@@ -18,14 +19,14 @@ export const TreatmentPlanEmptyState: React.FC<TreatmentPlanEmptyStateProps> = (
 				Индивидуальный план комплексного лечения ещё не составлен лечащим врачом.
 				Запишитесь на первичную консультацию и диагностику к врачу клиники.
 			</p>
-			<button
-				type="button"
-				className="pc-btn-primary"
+			<DenteButton
+				variant="primary"
+				size="md"
+				leftIcon={<Calendar className="w-4 h-4 shrink-0" />}
 				onClick={onBookAppointment}
 			>
-				<Calendar size={16} />
-				<span>Записаться на консультацию</span>
-			</button>
+				Записаться на консультацию
+			</DenteButton>
 		</div>
 	);
 };

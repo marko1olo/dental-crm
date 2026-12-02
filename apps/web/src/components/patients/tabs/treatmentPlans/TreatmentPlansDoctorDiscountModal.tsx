@@ -6,6 +6,7 @@
 
 import React, { useState, useEffect } from "react";
 import { Percent, X, CheckCircle2 } from "lucide-react";
+import { DenteButton } from "../../../ui";
 
 export interface TreatmentPlansDoctorDiscountModalProps {
 	readonly isOpen: boolean;
@@ -63,14 +64,16 @@ export const TreatmentPlansDoctorDiscountModal: React.FC<TreatmentPlansDoctorDis
 							</p>
 						</div>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onClose}
-						className="p-1.5 rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] border-0 bg-transparent cursor-pointer"
+						className="w-8 px-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 						aria-label="Закрыть"
 					>
-						<X className="w-4 h-4" />
-					</button>
+						<X className="w-4 h-4 shrink-0" />
+					</DenteButton>
 				</div>
 
 				<div className="space-y-3">
@@ -79,19 +82,21 @@ export const TreatmentPlansDoctorDiscountModal: React.FC<TreatmentPlansDoctorDis
 					</div>
 					<div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
 						{DISCOUNT_PRESETS.map((preset) => (
-							<button
+							<DenteButton
 								key={preset.percent}
 								type="button"
+								variant="secondary"
+								size="md"
 								onClick={() => setTempDiscountPercent(preset.percent)}
 								data-testid={`discount-preset-${preset.percent}`}
-								className={`min-h-[40px] px-3 py-2 text-xs font-bold rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-center ${
+								className={`min-h-[40px] h-auto px-3 py-2 text-xs font-bold rounded-xl text-left justify-start ${
 									tempDiscountPercent === preset.percent
 										? "border-[var(--teal,var(--brand-primary))] bg-[var(--teal)]/10 text-[var(--ink)] ring-1 ring-[var(--teal)]/40"
-										: "border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--line-subtle)]"
+										: "bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--line-subtle)]"
 								}`}
 							>
 								<span>{preset.label}</span>
-							</button>
+							</DenteButton>
 						))}
 					</div>
 
@@ -123,29 +128,33 @@ export const TreatmentPlansDoctorDiscountModal: React.FC<TreatmentPlansDoctorDis
 				</div>
 
 				<div className="flex items-center justify-end gap-2 pt-3 border-t border-[var(--line)]">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={() => {
 							onApplyDiscount(0);
 							onClose();
 						}}
-						className="min-h-[40px] px-4 py-2 text-xs font-semibold rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--line-subtle)] cursor-pointer"
+						className="rounded-xl bg-[var(--paper-soft)]"
 						data-testid="btn-reset-discount"
 					>
 						Сбросить
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="md"
 						onClick={() => {
 							onApplyDiscount(tempDiscountPercent);
 							onClose();
 						}}
-						className="primary-button min-h-[40px] px-5 py-2 text-xs font-bold rounded-xl inline-flex items-center gap-1.5 cursor-pointer shadow-sm"
+						className="rounded-xl shadow-sm"
 						data-testid="btn-apply-discount"
 					>
-						<CheckCircle2 className="w-3.5 h-3.5" />
+						<CheckCircle2 className="w-4 h-4 shrink-0" />
 						<span>Применить ({tempDiscountPercent}%)</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

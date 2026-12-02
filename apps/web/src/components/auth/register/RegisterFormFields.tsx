@@ -1,5 +1,6 @@
 import React from "react";
 import { ArrowRight, Building, Eye, EyeOff, KeyRound, Mail, User, Zap } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { PracticeScale } from "./registerHelpers";
 
 interface RegisterFormFieldsProps {
@@ -75,15 +76,16 @@ export function RegisterFormFields({
 						disabled={loading}
 						autoComplete="new-password"
 					/>
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						className="auth-input-icon-btn"
 						onClick={() => setShowPassword((v) => !v)}
 						tabIndex={-1}
 						aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
 					>
 						{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -99,9 +101,9 @@ export function RegisterFormFields({
 				</span>
 			</label>
 
-			<button type="submit" disabled={loading} className="auth-submit-btn auth-submit-btn--glow">
-				{loading ? <div className="auth-spinner" /> : <><Zap size={18} /> Создать кабинет бесплатно <ArrowRight size={18} /></>}
-			</button>
+			<DenteButton type="submit" variant="primary" size="lg" fullWidth loading={loading} className="auth-submit-btn auth-submit-btn--glow" leftIcon={!loading ? <Zap size={18} /> : undefined} rightIcon={!loading ? <ArrowRight size={18} /> : undefined}>
+				Создать кабинет бесплатно
+			</DenteButton>
 		</form>
 	);
 }

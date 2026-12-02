@@ -1,5 +1,6 @@
 import { AlertCircle, CheckCircle2, Phone, ShieldCheck } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../ui/DenteButton";
 import { BookingSmsCodeInput } from "./BookingSmsCodeInput";
 import { BookingSmsFallbackNotice } from "./BookingSmsFallbackNotice";
 
@@ -43,7 +44,7 @@ export const BookingSmsBlock: React.FC<BookingSmsBlockProps> = ({
 					</span>
 				)}
 				{isSmsFallbackActive && !isSmsVerified && (
-					<span className="text-xs text-teal-600 dark:text-teal-400 font-bold flex items-center gap-1">
+					<span className="text-xs text-[var(--primary)] font-bold flex items-center gap-1">
 						<Phone size={14} /> Звонок администратора
 					</span>
 				)}
@@ -63,13 +64,15 @@ export const BookingSmsBlock: React.FC<BookingSmsBlockProps> = ({
 						Отправим бесплатное СМС с проверочным кодом
 					</span>
 					<div className="flex items-center gap-2 flex-wrap">
-						<button
+						<DenteButton
+							variant="secondary"
+							size="md"
 							type="button"
 							className="dbw-sms-verify-btn min-h-[44px]"
 							onClick={onSendSmsCode}
 						>
 							Получить СМС-код
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 			) : !isSmsFallbackActive && !isSmsVerified ? (

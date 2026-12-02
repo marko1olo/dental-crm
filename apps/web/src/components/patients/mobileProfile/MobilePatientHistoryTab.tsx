@@ -6,6 +6,7 @@
 import type { Appointment } from "@dental/shared";
 import { Calendar, ChevronRight, Clock, Plus } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 
 export interface MobileHistoryAppointment extends Appointment {
 	doctorFullName?: string | null | undefined;
@@ -28,29 +29,32 @@ export const MobilePatientHistoryTab: React.FC<MobilePatientHistoryTabProps> = (
 		<div className="flex flex-col gap-3" data-testid="mobile-panel-visits">
 			<div className="flex items-center justify-between">
 				<h3 className="text-xs font-bold text-[var(--muted)] m-0">История визитов ({patientAppointments.length})</h3>
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="sm"
 					onClick={onBookAppointment}
-					className="h-8 px-2.5 rounded-lg bg-[var(--teal,#0d9488)] text-white text-xs font-bold inline-flex items-center gap-1 shadow-xs active:scale-95 cursor-pointer"
+					className="min-h-[44px] h-11 sm:min-h-[32px] sm:h-8 px-3 rounded-xl sm:rounded-lg text-xs font-bold gap-1 shadow-xs"
 					data-testid="mobile-btn-book-visit"
 				>
 					<Plus size={13} />
 					<span>Записать</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			{patientAppointments.length === 0 ? (
 				<div className="p-8 text-center rounded-2xl bg-[var(--paper)] border border-[var(--line)] flex flex-col items-center gap-2">
 					<Calendar size={32} className="text-[var(--muted)] opacity-50" />
 					<p className="text-xs text-[var(--muted)] m-0">История визитов пуста. Запишите пациента на приём.</p>
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
 						onClick={onBookAppointment}
-						className="mt-2 min-h-[44px] px-4 rounded-xl bg-teal-600 text-white font-bold text-xs inline-flex items-center gap-1.5 shadow-xs"
+						className="mt-2 min-h-[44px] h-11 px-4 rounded-xl font-bold text-xs gap-1.5 shadow-xs"
 					>
 						<Plus size={14} />
 						<span>Создать запись</span>
-					</button>
+					</DenteButton>
 				</div>
 			) : (
 				<div className="flex flex-col gap-2">
@@ -76,14 +80,16 @@ export const MobilePatientHistoryTab: React.FC<MobilePatientHistoryTabProps> = (
 
 								<div className="flex items-center justify-between pt-1 border-t border-[var(--line-subtle,#f1f5f9)] text-xs">
 									<span className="text-[var(--muted)] text-[11px]">Врач: {appt.doctorFullName || "Врач клиники"}</span>
-									<button
+									<DenteButton
 										type="button"
+										variant="ghost"
+										size="sm"
 										onClick={() => { if (onOpenVisit) onOpenVisit(appt.id); else onStartVisit(); }}
-										className="text-xs font-bold text-[var(--teal)] inline-flex items-center gap-0.5 cursor-pointer hover:underline"
+										className="text-xs font-bold text-[var(--teal)] gap-0.5 px-2 hover:underline"
 									>
 										<span>К приёму</span>
 										<ChevronRight size={13} />
-									</button>
+									</DenteButton>
 								</div>
 							</div>
 						);

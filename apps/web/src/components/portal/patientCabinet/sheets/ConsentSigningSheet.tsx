@@ -1,6 +1,8 @@
 import React from "react";
 import { CheckCircle2, FileCheck, Lock, RefreshCw, Smartphone, X } from "lucide-react";
 import type { PatientStatutoryConsent } from "../patientCabinetEngine";
+import { DenteButton } from "../../../ui/DenteButton";
+import { DenteSegmented } from "../../../ui/DenteSegmented";
 
 export interface ConsentSigningSheetProps {
 	readonly isOpen: boolean;
@@ -60,14 +62,15 @@ export const ConsentSigningSheet: React.FC<ConsentSigningSheetProps> = ({
 						<Smartphone size={22} style={{ color: "var(--pc-primary)" }} />
 						<strong style={{ fontSize: "1.0625rem" }}>Подписание согласия онлайн</strong>
 					</div>
-					<button
-						type="button"
-						className="pc-close-btn"
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						className="pc-close-btn !w-9 !h-9 !px-0"
 						onClick={onClose}
 						aria-label="Закрыть"
 					>
-						<X size={18} />
-					</button>
+						<X className="w-4 h-4" />
+					</DenteButton>
 				</div>
 
 				<div>
@@ -78,26 +81,25 @@ export const ConsentSigningSheet: React.FC<ConsentSigningSheetProps> = ({
 				</div>
 
 				{/* Mode Switcher */}
-				<div style={{ display: "flex", gap: "8px", background: "var(--pc-surface)", padding: "4px", borderRadius: "8px" }}>
-					<button
-						type="button"
-						className={`pc-btn-secondary ${consentSignMode === "sms_otp" ? "active" : ""}`}
-						style={{ flex: 1, fontWeight: consentSignMode === "sms_otp" ? 700 : 500 }}
-						onClick={() => onSetConsentSignMode("sms_otp")}
-					>
-						<Smartphone size={14} />
-						<span>SMS-код</span>
-					</button>
-					<button
-						type="button"
-						className={`pc-btn-secondary ${consentSignMode === "cabinet_pep" ? "active" : ""}`}
-						style={{ flex: 1, fontWeight: consentSignMode === "cabinet_pep" ? 700 : 500 }}
-						onClick={() => onSetConsentSignMode("cabinet_pep")}
-					>
-						<FileCheck size={14} />
-						<span>Подтверждение в кабинете</span>
-					</button>
-				</div>
+				<DenteSegmented
+					size="sm"
+					fullWidth
+					ariaLabel="Способ подписания согласия"
+					value={consentSignMode}
+					onChange={onSetConsentSignMode}
+					options={[
+						{
+							value: "sms_otp",
+							label: "SMS-код",
+							icon: <Smartphone className="w-3.5 h-3.5" />,
+						},
+						{
+							value: "cabinet_pep",
+							label: "Подтверждение в кабинете",
+							icon: <FileCheck className="w-3.5 h-3.5" />,
+						},
+					]}
+				/>
 
 				{consentSignMode === "sms_otp" ? (
 					<>
@@ -130,36 +132,36 @@ export const ConsentSigningSheet: React.FC<ConsentSigningSheetProps> = ({
 						)}
 
 						<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								className="pc-btn-secondary"
 								onClick={onResendOtp}
+								leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${otpCountdown > 0 ? "animate-spin" : ""}`} />}
 								title={
 									otpCountdown > 0
 										? `Код отправлен на ${phone}. Вы можете запросить повторный код или подождать ${otpCountdown} сек.`
 										: "Отправить SMS-код повторно"
 								}
 							>
-								<RefreshCw size={14} className={otpCountdown > 0 ? "animate-spin" : ""} />
-								<span>
-									{otpCountdown > 0
-										? `Отправить повторно (${otpCountdown} сек.)`
-										: "Отправить код повторно"}
-								</span>
-							</button>
+								{otpCountdown > 0
+									? `Отправить повторно (${otpCountdown} сек.)`
+									: "Отправить код повторно"}
+							</DenteButton>
 						</div>
 
 						<div style={{ display: "flex", gap: "10px", marginTop: "10px" }}>
-							<button
-								type="button"
+							<DenteButton
+								variant="primary"
+								size="lg"
+								fullWidth
 								className="pc-btn-primary"
-								style={{ flex: 1 }}
 								onClick={onConfirmOtp}
+								leftIcon={<Lock className="w-4 h-4" />}
 								data-testid="verify-otp-btn"
 							>
-								<Lock size={16} />
-								<span>Подписать документ онлайн</span>
-							</button>
+								Подписать документ онлайн
+							</DenteButton>
 						</div>
 					</>
 				) : (
@@ -175,15 +177,17 @@ export const ConsentSigningSheet: React.FC<ConsentSigningSheetProps> = ({
 								Подтверждая согласие в личном кабинете, вы принимаете условия плана лечения и подписываете документ электронной подписью.
 							</div>
 						</div>
-						<button
-							type="button"
+						<DenteButton
+							variant="primary"
+							size="lg"
+							fullWidth
 							className="pc-btn-primary"
 							onClick={onSignCabinetPep}
+							leftIcon={<CheckCircle2 className="w-4 h-4" />}
 							data-testid="confirm-touch-signature-btn"
 						>
-							<CheckCircle2 size={16} />
-							<span>Подтвердить согласие в личном кабинете</span>
-						</button>
+							Подтвердить согласие в личном кабинете
+						</DenteButton>
 					</div>
 				)}
 			</div>

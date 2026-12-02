@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface UserLoginFooterProps {
 	onSwitchToRegister: () => void;
@@ -14,19 +15,19 @@ export function UserLoginFooter({
 	return (
 		<div className="auth-footer-hints auth-footer-hints--border">
 			<div className="auth-footer-links-row">
-				<button type="button" onClick={onSwitchToRegister} className="auth-link-btn">
+				<DenteButton variant="ghost" size="sm" onClick={onSwitchToRegister} className="auth-link-btn">
 					Регистрация клиники
-				</button>
+				</DenteButton>
 				<span className="auth-footer-dot">·</span>
-				<button type="button" onClick={onSwitchToDemoTour} className="auth-link-btn">
+				<DenteButton variant="ghost" size="sm" onClick={onSwitchToDemoTour} className="auth-link-btn">
 					Выбрать демо-роль
-				</button>
+				</DenteButton>
 				{onSwitchToClinicMode && (
 					<>
 						<span className="auth-footer-dot">·</span>
-						<button type="button" onClick={onSwitchToClinicMode} className="auth-link-btn">
+						<DenteButton variant="ghost" size="sm" onClick={onSwitchToClinicMode} className="auth-link-btn">
 							Режим клиники
-						</button>
+						</DenteButton>
 					</>
 				)}
 			</div>

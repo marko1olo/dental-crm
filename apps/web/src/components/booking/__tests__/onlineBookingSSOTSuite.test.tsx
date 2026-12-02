@@ -101,8 +101,14 @@ describe("Public Booking SSOT, Trust Badge & Zero Fake Requisites Suite (6Г)", 
 
 		const submitBtnIdx = preBookingHtml.indexOf('type="submit"');
 		assert.ok(submitBtnIdx > -1, "Submit button must be rendered");
-		const submitChunk = preBookingHtml.slice(Math.max(0, submitBtnIdx - 120), submitBtnIdx + 200);
-		assert.equal(submitChunk.includes("disabled"), false, "Primary booking CTA must NEVER be disabled");
+		const submitOpenIdx = preBookingHtml.lastIndexOf("<button", submitBtnIdx);
+		const submitCloseIdx = preBookingHtml.indexOf(">", submitBtnIdx);
+		const submitOpenTag = preBookingHtml.slice(submitOpenIdx, submitCloseIdx + 1);
+		assert.equal(
+			/\sdisabled(?:=""|=|\s|>)/.test(submitOpenTag),
+			false,
+			"Primary booking CTA must NEVER be disabled",
+		);
 
 		const verifiedHtml = renderToString(
 			React.createElement(BookingPatientFormStep, {

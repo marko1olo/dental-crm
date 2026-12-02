@@ -5,6 +5,7 @@
 
 import React from "react";
 import { Check, Clock, Share2, Star } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface TelegramEmrTabProps {
 	npsScore: number | null;
@@ -23,10 +24,10 @@ export const TelegramEmrTab: React.FC<TelegramEmrTabProps> = ({
 		<div className="bg-[var(--tg-card-bg)] border border-[var(--tg-border)] rounded-2xl p-4 shadow-sm">
 			<div className="flex items-center justify-between mb-2">
 				<div className="text-xs font-medium text-[var(--tg-text-muted)]">План лечения</div>
-				<span className="text-xs font-bold text-[var(--primary,#0d9488)]">75% выполнено</span>
+				<span className="text-xs font-bold text-[var(--primary)]">75% выполнено</span>
 			</div>
 			<div className="w-full bg-[var(--tg-card-inner)] h-2.5 rounded-full overflow-hidden mb-3">
-				<div className="bg-[var(--primary,#0d9488)] h-full rounded-full w-3/4 transition-all duration-500" />
+				<div className="bg-[var(--primary)] h-full rounded-full w-3/4 transition-all duration-500" />
 			</div>
 			<div className="text-xs text-[var(--tg-text-muted)] space-y-1">
 				<div className="flex items-center gap-1.5 text-emerald-500 dark:text-emerald-400">
@@ -46,8 +47,8 @@ export const TelegramEmrTab: React.FC<TelegramEmrTabProps> = ({
 
 		<div className="bg-[var(--tg-card-bg)] border border-[var(--tg-border)] rounded-2xl p-4 shadow-sm">
 			<div className="flex items-center justify-between mb-2">
-				<span className="text-xs font-medium text-[var(--primary,#0d9488)]">Ближайший визит</span>
-				<span className="text-xs font-bold px-2 py-0.5 rounded-full bg-[var(--primary,#0d9488)]/15 text-[var(--primary,#0d9488)] border border-[var(--primary,#0d9488)]/30">
+				<span className="text-xs font-medium text-[var(--primary)]">Ближайший визит</span>
+				<span className="text-xs font-bold px-2 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/30">
 					Подтвержден
 				</span>
 			</div>
@@ -57,7 +58,7 @@ export const TelegramEmrTab: React.FC<TelegramEmrTabProps> = ({
 
 		<div className="bg-[var(--tg-card-bg)] border border-[var(--tg-border)] rounded-2xl p-4 shadow-sm">
 			<div className="flex items-center gap-2 mb-2">
-				<div className="w-8 h-8 rounded-lg bg-[var(--primary,#0d9488)]/15 text-[var(--primary,#0d9488)] flex items-center justify-center font-bold">🎁</div>
+				<div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center font-bold">🎁</div>
 				<div>
 					<div className="text-sm font-bold text-[var(--tg-text)]">Подари другу 1 000 ₽</div>
 					<div className="text-xs text-[var(--tg-text-muted)]">И получи +500 бонусов на свой счет</div>
@@ -66,14 +67,15 @@ export const TelegramEmrTab: React.FC<TelegramEmrTabProps> = ({
 			<p className="text-xs text-[var(--tg-text-muted)] leading-relaxed mb-3">
 				Сертификат на 1 000 ₽ другу, а вам — 500 бонусов DENTE сразу после его записи.
 			</p>
-			<button
-				type="button"
-				className="w-full min-h-[44px] py-2.5 px-4 border-0 rounded-xl bg-[var(--primary,#0d9488)] hover:bg-[var(--primary-hover,#0f766e)] text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-sm transition-all active:scale-95"
+			<DenteButton
+				variant="primary"
+				size="md"
+				fullWidth
 				onClick={onShareReferral}
+				leftIcon={<Share2 className="w-4 h-4 shrink-0" />}
 			>
-				<Share2 size={15} />
-				<span>Отправить приглашение другу в Telegram</span>
-			</button>
+				Отправить приглашение другу в Telegram
+			</DenteButton>
 		</div>
 
 		<div className="bg-[var(--tg-card-bg)] border border-[var(--tg-border)] rounded-2xl p-4 shadow-sm">
@@ -82,7 +84,7 @@ export const TelegramEmrTab: React.FC<TelegramEmrTabProps> = ({
 
 			{npsSubmitted ? (
 				<div className="p-3 bg-[var(--tg-card-inner)] rounded-xl text-center space-y-2">
-					<div className="text-xs text-[var(--primary,#0d9488)] font-bold">
+					<div className="text-xs text-[var(--primary)] font-bold">
 						{npsScore === 5 ? "Спасибо за высшую оценку 5/5!" : "Спасибо за ваш отзыв!"}
 					</div>
 					<p className="text-[11px] text-[var(--tg-text-muted)]">
@@ -92,15 +94,16 @@ export const TelegramEmrTab: React.FC<TelegramEmrTabProps> = ({
 			) : (
 				<div className="flex justify-between gap-1.5">
 					{[1, 2, 3, 4, 5].map((star) => (
-						<button
+						<DenteButton
 							key={star}
-							type="button"
-							className="flex-1 py-2.5 bg-[var(--tg-card-inner)] hover:bg-[var(--tg-border)] border border-[var(--tg-border)] rounded-xl flex flex-col items-center justify-center gap-1 text-[var(--tg-text)] transition-all active:scale-95"
+							variant="secondary"
+							size="sm"
+							className="flex-1 h-auto py-2.5 flex-col gap-1"
 							onClick={() => onRateNps(star)}
 						>
 							<Star size={18} className={star === 5 ? "text-amber-400 fill-amber-400" : "text-[var(--tg-text-muted)]"} />
 							<span className="text-xs font-bold">{star}</span>
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			)}

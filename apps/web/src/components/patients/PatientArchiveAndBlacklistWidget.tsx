@@ -1,6 +1,7 @@
 import React from "react";
 import { ShieldAlert } from "lucide-react";
 import { PanelLoadFailure } from "../PanelLoadFailure";
+import { DenteButton } from "../ui";
 import { panelStateText } from "../../lib/panelStateText";
 import { BLACKLIST_SUBJECT, type ArchiveReasonItem } from "./patientArchive/archiveTypes";
 import { usePatientArchiveAndBlacklistLogic } from "./patientArchive/usePatientArchiveAndBlacklistLogic";
@@ -49,8 +50,9 @@ export const PatientArchiveAndBlacklistWidget: React.FC<{
 								: panelStateText(BLACKLIST_SUBJECT, { phase: "empty" }).hint}
 						</p>
 						<div className="flex items-center space-x-2">
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
 								onClick={() => {
 									if (logic.isBlacklisted) {
 										void logic.handleApplyStatus();
@@ -65,10 +67,10 @@ export const PatientArchiveAndBlacklistWidget: React.FC<{
 										? "Снять блокировку записи"
 										: "Заблокировать запись и добавить в ЧС"
 								}
-								className={`px-4 py-2 min-h-[44px] sm:min-h-[32px] rounded-xl text-xs font-bold transition-colors disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center justify-center cursor-pointer border ${
+								className={`px-4 min-h-[44px] sm:min-h-[32px] rounded-xl text-xs font-bold ${
 									logic.isBlacklisted
-										? "border-[var(--line)] bg-[var(--paper)] hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 hover:border-emerald-500 shadow-2xs"
-										: "border-[var(--line)] bg-[var(--paper)] hover:bg-rose-50 dark:hover:bg-rose-950/30 text-[var(--ink)] hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-400 shadow-2xs"
+										? "hover:bg-emerald-50 dark:hover:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 hover:border-emerald-500 shadow-2xs"
+										: "hover:bg-rose-50 dark:hover:bg-rose-950/30 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-400 shadow-2xs"
 								}`}
 							>
 								{logic.loading
@@ -76,7 +78,7 @@ export const PatientArchiveAndBlacklistWidget: React.FC<{
 									: logic.isBlacklisted
 										? "Восстановить из черного списка"
 										: "Добавить в черный список"}
-							</button>
+							</DenteButton>
 						</div>
 
 						{logic.isBlacklisted && <EmergencyCareAlertBanner />}

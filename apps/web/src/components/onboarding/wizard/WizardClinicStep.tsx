@@ -1,5 +1,6 @@
 import React from "react";
 import type { ClinicMode } from "@dental/shared";
+import { DenteButton } from "../../ui/DenteButton";
 import { SovereignScalePresetsCard } from "../SovereignScalePresetsCard";
 import type { WizardClinicStepProps } from "./types";
 
@@ -143,7 +144,9 @@ export function WizardClinicStep({
 					<legend className="sr-only">Рабочие дни клиники</legend>
 					<span>Рабочие дни</span>
 					{weekdayOptions.map((day) => (
-						<button
+						<DenteButton
+							variant={clinicProfileDraft.workingDays?.includes(day.value) ? "primary" : "secondary"}
+							size="sm"
 							className={
 								clinicProfileDraft.workingDays?.includes(day.value)
 									? "active"
@@ -157,7 +160,7 @@ export function WizardClinicStep({
 							onClick={() => toggleClinicWorkingDay(day.value)}
 						>
 							{day.label}
-						</button>
+						</DenteButton>
 					))}
 				</fieldset>
 			</div>

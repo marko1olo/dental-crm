@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { Camera, RefreshCw, Sparkles, ExternalLink, Image as ImageIcon } from "lucide-react";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { DenteButton } from "../../ui";
 
 export interface PatientPhotoItem {
 	id: string;
@@ -135,24 +136,28 @@ export const PatientPhotosTab: React.FC<PatientPhotosTabProps> = ({
 				</div>
 
 				<div className="flex items-center gap-2">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={loadPhotos}
-						className="p-2 text-[var(--muted)] hover:text-[var(--ink)] rounded-lg border border-[var(--line)] bg-[var(--paper)] transition-colors inline-flex items-center justify-center cursor-pointer"
+						className="w-8 px-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 						title="Обновить снимки"
 						aria-label="Обновить снимки"
 					>
-						<RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin text-[var(--teal,#0d9488)]" : ""}`} />
-					</button>
-					<button
+						<RefreshCw className={`w-4 h-4 shrink-0 ${isLoading ? "animate-spin text-[var(--teal,#0d9488)]" : ""}`} />
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="md"
 						onClick={onOpenPhotoStudio}
-						className="px-4 py-2 bg-[var(--primary,#0d9488)] text-white font-bold rounded-xl text-xs hover:opacity-95 transition-opacity inline-flex items-center gap-2 shadow-xs cursor-pointer min-h-[38px]"
+						className="rounded-xl shadow-xs"
 						data-testid="open-photo-protocol-modal-btn"
 					>
-						<Camera className="w-4 h-4" />
+						<Camera className="w-4 h-4 shrink-0" />
 						<span>Открыть студию фотопротокола</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -174,14 +179,16 @@ export const PatientPhotosTab: React.FC<PatientPhotosTabProps> = ({
 						<p className="text-xs text-[var(--muted)] mt-1.5 mb-4 leading-relaxed">
 							В карте пациента пока нет сохраненных дентальных снимков. Запустите студию фотопротокола для пакетной загрузки, разметки FDI или съёмки с мобильного моста.
 						</p>
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
+							size="md"
 							onClick={onOpenPhotoStudio}
-							className="px-4 py-2.5 bg-[var(--primary,#0d9488)] text-white font-bold rounded-xl text-xs hover:opacity-95 transition-opacity inline-flex items-center gap-2 shadow-xs cursor-pointer"
+							className="rounded-xl shadow-xs"
 						>
-							<Sparkles className="w-4 h-4" />
+							<Sparkles className="w-4 h-4 shrink-0" />
 							<span>Загрузить первые снимки</span>
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 			) : (

@@ -1,5 +1,6 @@
 import React from "react";
 import { Users } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import { REPRESENTATIVE_RELATIONSHIP_CATALOG } from "./constants";
 import type { PatientGeneralInfo, PatientGeneralInfoUpdateFn } from "./types";
 
@@ -36,25 +37,15 @@ export const RepresentativeRelationshipChips: React.FC<RepresentativeRelationshi
 						patient?.representativeType === rep.nameRu ||
 						patient?.representativeType === rep.code;
 					return (
-						<button
+						<DenteButton
 							key={rep.code}
 							type="button"
+							variant={isSelected ? "primary" : "secondary"}
+							size="sm"
 							data-testid={`chip-representative-${rep.code}`}
-							className={`min-h-[44px] sm:min-h-[28px] h-7 px-2.5 text-xs rounded-lg font-semibold border transition-colors inline-flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap select-none ${
-								isSelected
-									? "bg-[var(--teal)] text-white border-[var(--teal)] shadow-2xs font-bold"
-									: "border border-[var(--glass-border)] bg-[var(--paper-strong)] text-[var(--ink)] hover:bg-[var(--paper-soft)] hover:border-[var(--teal)]"
+							className={`min-h-[44px] sm:min-h-[28px] h-7 px-2.5 text-xs font-semibold gap-1.5 shrink-0 whitespace-nowrap ${
+								isSelected ? "shadow-2xs font-bold" : "hover:border-[var(--teal)]"
 							}`}
-							style={{
-								height: "28px",
-								padding: "0 10px",
-								borderRadius: "8px",
-								border: isSelected
-									? "1px solid var(--teal)"
-									: "1px solid var(--line-strong, var(--line))",
-								background: isSelected ? "var(--teal)" : "var(--paper-soft)",
-								color: isSelected ? "var(--on-teal, #ffffff)" : "var(--ink)",
-							}}
 							onClick={() => {
 								if (disabled) return;
 								onUpdatePatient?.("representativeType", isSelected ? "" : rep.nameRu);
@@ -78,7 +69,7 @@ export const RepresentativeRelationshipChips: React.FC<RepresentativeRelationshi
 									согласие
 								</span>
 							)}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

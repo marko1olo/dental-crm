@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, FileSignature, RotateCcw } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import { triggerHaptic } from "../../../native/mobileBridge";
 
 export interface SelfCheckinSignatureCanvasProps {
@@ -207,34 +208,21 @@ export const SelfCheckinSignatureCanvas: React.FC<SelfCheckinSignatureCanvasProp
 						gap: "6px",
 					}}
 				>
-					<FileSignature size={16} className="text-teal-600" />
+					<FileSignature size={16} className="text-[var(--primary)]" />
 					<span>Распишитесь пальцем на экране:</span>
 				</span>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={clearCanvas}
 					className="signature-pad-btn signature-pad-btn-outline"
-					style={{
-						minHeight: "48px",
-						padding: "6px 12px",
-						fontSize: "13px",
-						fontWeight: 600,
-						display: "flex",
-						alignItems: "center",
-						gap: "6px",
-						borderRadius: "10px",
-						border: "1px solid var(--line)",
-						backgroundColor: "var(--paper-card, var(--paper))",
-						color: "var(--muted)",
-						cursor: "pointer",
-					}}
 					title="Очистить роспись и повторить ввод"
 					data-testid="signature-clear-btn"
+					leftIcon={<RotateCcw className="w-4 h-4 shrink-0" />}
 				>
-					<RotateCcw size={16} />
-					<span>Очистить</span>
-				</button>
+					Очистить
+				</DenteButton>
 			</div>
 
 			{/* Interactive Retina Canvas */}
@@ -245,8 +233,8 @@ export const SelfCheckinSignatureCanvas: React.FC<SelfCheckinSignatureCanvasProp
 					width: "100%",
 					height: "140px",
 					borderRadius: "10px",
-					border: hasStrokes ? "2px solid var(--teal)" : "2px dashed var(--line)",
-					backgroundColor: "var(--paper-card, var(--paper))",
+					border: hasStrokes ? "2px solid var(--primary)" : "2px dashed var(--line)",
+					backgroundColor: "var(--paper)",
 					overflow: "hidden",
 					touchAction: "none",
 					cursor: "crosshair",
@@ -305,59 +293,28 @@ export const SelfCheckinSignatureCanvas: React.FC<SelfCheckinSignatureCanvasProp
 			)}
 
 			{/* Action confirmation row */}
-			<div
-				style={{
-					display: "flex",
-					gap: "8px",
-					marginTop: "10px",
-					alignItems: "center",
-				}}
-			>
-				<button
-					type="button"
-					className="selfcheckin-btn-primary"
+			<div className="flex gap-2 mt-2.5 items-center">
+				<DenteButton
+					variant={hasStrokes ? "primary" : "secondary"}
+					size="lg"
+					fullWidth
+					clinicalAutonomy
 					onClick={handleConfirm}
-					style={{
-						flex: 1,
-						minHeight: "52px",
-						fontSize: "15px",
-						fontWeight: 700,
-						display: "flex",
-						alignItems: "center",
-						justifyContent: "center",
-						gap: "8px",
-						borderRadius: "12px",
-						backgroundColor: hasStrokes ? "var(--teal)" : "var(--paper-soft)",
-						color: hasStrokes ? "var(--on-teal, #ffffff)" : "var(--muted)",
-						border: "1px solid var(--line)",
-						cursor: hasStrokes ? "pointer" : "default",
-						transition: "all 0.15s ease",
-					}}
+					leftIcon={<CheckCircle2 className="w-4 h-4 shrink-0" />}
 					title={isSubmitting ? "Сохранение подписи..." : "Подтвердить роспись на сенсорном экране"}
 					data-testid="confirm-touch-signature-btn"
 				>
-					<CheckCircle2 size={16} />
-					<span>Подтвердить подпись пальцем</span>
-				</button>
+					Подтвердить подпись пальцем
+				</DenteButton>
 
 				{onCancel && (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="md"
 						onClick={onCancel}
-						style={{
-							minHeight: "44px",
-							padding: "0 14px",
-							fontSize: "13px",
-							fontWeight: 600,
-							borderRadius: "10px",
-							border: "1px solid var(--line)",
-							backgroundColor: "transparent",
-							color: "var(--muted)",
-							cursor: "pointer",
-						}}
 					>
 						Отмена
-					</button>
+					</DenteButton>
 				)}
 			</div>
 		</div>

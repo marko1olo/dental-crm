@@ -1,5 +1,6 @@
 import { Plus, Search, X } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 import type { AnyTreatmentPlanItem, TreatmentPlanStatusFilter } from "./treatmentPlansListTypes";
 
 export interface TreatmentPlansToolbarProps {
@@ -22,8 +23,10 @@ export const TreatmentPlansToolbar: React.FC<TreatmentPlansToolbarProps> = React
 	return (
 		<div className="flex flex-wrap items-center justify-between gap-2.5 p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-xs">
 			<div className="dente-segmented-bar overflow-x-auto max-w-full" role="tablist" data-testid="plans-status-filters">
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					role="tab"
 					aria-selected={statusFilter === "all"}
 					data-active={statusFilter === "all"}
@@ -32,9 +35,11 @@ export const TreatmentPlansToolbar: React.FC<TreatmentPlansToolbarProps> = React
 					data-testid="filter-plans-all"
 				>
 					Все ({items.length})
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					role="tab"
 					aria-selected={statusFilter === "proposed"}
 					data-active={statusFilter === "proposed"}
@@ -43,9 +48,11 @@ export const TreatmentPlansToolbar: React.FC<TreatmentPlansToolbarProps> = React
 					data-testid="filter-plans-proposed"
 				>
 					Черновик ({items.filter((i) => i.status === "proposed" || (i.status as string) === "draft").length})
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					role="tab"
 					aria-selected={statusFilter === "approved"}
 					data-active={statusFilter === "approved"}
@@ -54,9 +61,11 @@ export const TreatmentPlansToolbar: React.FC<TreatmentPlansToolbarProps> = React
 					data-testid="filter-plans-approved"
 				>
 					На согласовании ({items.filter((i) => i.status === "approved" || (i.status as string) === "agreed").length})
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					role="tab"
 					aria-selected={statusFilter === "in_progress"}
 					data-active={statusFilter === "in_progress"}
@@ -65,9 +74,11 @@ export const TreatmentPlansToolbar: React.FC<TreatmentPlansToolbarProps> = React
 					data-testid="filter-plans-in-progress"
 				>
 					В работе ({items.filter((i) => i.status === "in_progress").length})
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					role="tab"
 					aria-selected={statusFilter === "completed"}
 					data-active={statusFilter === "completed"}
@@ -76,7 +87,7 @@ export const TreatmentPlansToolbar: React.FC<TreatmentPlansToolbarProps> = React
 					data-testid="filter-plans-completed"
 				>
 					Завершен ({items.filter((i) => i.status === "completed").length})
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="flex items-center gap-2 flex-1 max-w-sm min-w-[200px] justify-end">
@@ -91,21 +102,23 @@ export const TreatmentPlansToolbar: React.FC<TreatmentPlansToolbarProps> = React
 						data-testid="plans-search-input"
 					/>
 					{searchQuery && (
-						<button type="button" onClick={() => onSearchQueryChange("")} className="dente-search-clear" title="Очистить">
+						<DenteButton type="button" variant="ghost" size="sm" onClick={() => onSearchQueryChange("")} className="dente-search-clear min-h-0 h-6 w-6 p-0" title="Очистить">
 							<X size={13} />
-						</button>
+						</DenteButton>
 					)}
 				</div>
 				{onNewPlanItem && (
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="sm"
 						onClick={onNewPlanItem}
-						className="primary-button h-8 min-h-[32px] px-3 text-xs font-semibold rounded-lg inline-flex items-center gap-1 shrink-0"
+						className="px-3 text-xs font-semibold gap-1 shrink-0"
 						data-testid="btn-add-plan-position"
 					>
 						<Plus size={14} />
 						<span>Добавить</span>
-					</button>
+					</DenteButton>
 				)}
 			</div>
 		</div>

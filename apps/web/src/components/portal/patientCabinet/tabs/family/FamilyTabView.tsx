@@ -1,5 +1,6 @@
 import React from "react";
 import { UserPlus } from "lucide-react";
+import { DenteButton } from "../../../../ui/DenteButton";
 import type { PatientCabinetFamilyMember, PatientPersonalCabinetData } from "../../patientCabinetEngine";
 import { FamilySummaryBanner } from "./FamilySummaryBanner";
 import { FamilyAddMemberForm } from "./FamilyAddMemberForm";
@@ -25,18 +26,17 @@ export const FamilyTab: React.FC<FamilyTabProps> = ({
 	return (
 		<div className="pc-family-tab" data-testid="pc-family-tab" style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
 			<FamilySummaryBanner membersCount={state.members.length} familyBalance={state.familyBalance} familyBonusPool={state.familyBonusPool} />
-			<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
-				<h3 style={{ margin: 0, fontSize: "1rem", color: "var(--pc-text-main, #0f172a)" }}>Состав семейного аккаунта</h3>
-				<button
-					type="button"
-					className="pc-btn-primary"
+			<div className="flex justify-between items-center flex-wrap gap-2">
+				<h3 className="m-0 text-base font-semibold text-[var(--ink)]">Состав семейного аккаунта</h3>
+				<DenteButton
+					variant="primary"
+					size="md"
 					onClick={() => state.setIsAddingMember((prev) => !prev)}
 					data-testid="btn-toggle-add-family-member"
-					style={{ display: "inline-flex", alignItems: "center", gap: "6px", minHeight: "44px", padding: "8px 16px", borderRadius: "8px", fontSize: "0.8125rem", fontWeight: 600, cursor: "pointer" }}
+					leftIcon={<UserPlus className="w-4 h-4 shrink-0" />}
 				>
-					<UserPlus size={15} />
-					<span>{state.isAddingMember ? "Скрыть форму" : "Добавить члена семьи"}</span>
-				</button>
+					{state.isAddingMember ? "Скрыть форму" : "Добавить члена семьи"}
+				</DenteButton>
 			</div>
 			{state.isAddingMember && (
 				<FamilyAddMemberForm

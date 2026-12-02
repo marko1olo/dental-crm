@@ -36,6 +36,8 @@ import type {
 } from "../patientCabinetEngine";
 import { formatRubles } from "../patientCabinetEngine";
 import { getAppointmentCalendarDates } from "./OverviewTab";
+import { DenteButton } from "../../../ui/DenteButton";
+import { DenteSegmented } from "../../../ui/DenteSegmented";
 
 export type AppointmentFilterType = "upcoming" | "past" | "all";
 
@@ -174,63 +176,52 @@ export const AppointmentsTab: React.FC<AppointmentsTabProps> = ({
 
 	return (
 		<div className="pc-appointments-tab" data-testid="pc-appointments-tab" style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-			<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", paddingBottom: "12px", borderBottom: "1px solid var(--pc-border, #e2e8f0)" }}>
-				<div className="pc-seg-controls" role="tablist" aria-label="Фильтр записей" style={{ display: "inline-flex", background: "var(--pc-bg-subtle, #f1f5f9)", padding: "3px", borderRadius: "8px", gap: "2px" }}>
-					{filterTabs.map((t) => {
-						const isActive = filter === t.id;
-						return (
-							<button
-								key={t.id}
-								type="button"
-								role="tab"
-								aria-selected={isActive}
-								className={`pc-seg-btn ${isActive ? "active" : ""}`}
-								onClick={() => setFilter(t.id)}
-								style={{
-									padding: "6px 14px",
-									fontSize: "0.875rem",
-									fontWeight: isActive ? 600 : 500,
-									border: "none",
-									borderRadius: "6px",
-									cursor: "pointer",
-									background: isActive ? "var(--pc-surface, #ffffff)" : "transparent",
-									color: isActive ? "var(--pc-primary, #0284c7)" : "var(--pc-text-muted, #64748b)",
-									boxShadow: isActive ? "0 1px 3px rgba(0,0,0,0.1)" : "none",
-								}}
-							>
-								{t.label} ({t.count})
-							</button>
-						);
-					})}
-				</div>
+			<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", paddingBottom: "12px", borderBottom: "1px solid var(--pc-border, var(--line))" }}>
+				<DenteSegmented
+					size="sm"
+					ariaLabel="Фильтр записей"
+					value={filter}
+					onChange={setFilter}
+					className="pc-seg-controls"
+					options={filterTabs.map((t) => ({
+						value: t.id,
+						label: t.label,
+						count: t.count,
+					}))}
+				/>
 
 				{onOpenBooking && (
-					<button
-						type="button"
+					<DenteButton
+						variant="primary"
+						size="md"
 						className="pc-btn-primary"
 						onClick={onOpenBooking}
+						leftIcon={<Plus className="w-4 h-4" />}
 						data-testid="btn-book-new-appointment"
-						style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "8px 16px", borderRadius: "8px", fontSize: "0.875rem", fontWeight: 600, cursor: "pointer" }}
 					>
-						<Plus size={16} />
-						<span>Записаться на приём</span>
-					</button>
+						Записаться на приём
+					</DenteButton>
 				)}
 			</div>
 
 			{displayedAppointments.length === 0 ? (
-				<div className="pc-empty-state" style={{ padding: "48px 24px", textAlign: "center", background: "var(--pc-surface, #ffffff)", borderRadius: "12px", border: "1px dashed var(--pc-border, #cbd5e1)" }}>
-					<Calendar size={40} style={{ color: "var(--pc-text-muted, #94a3b8)", marginBottom: "12px" }} />
-					<h3 style={{ margin: "0 0 6px 0", fontSize: "1.125rem", color: "var(--pc-text-main, #0f172a)" }}>
+				<div className="pc-empty-state" style={{ padding: "48px 24px", textAlign: "center", background: "var(--pc-surface, var(--paper))", borderRadius: "12px", border: "1px dashed var(--pc-border, var(--line))" }}>
+					<Calendar size={40} style={{ color: "var(--pc-text-muted, var(--ink-muted))", marginBottom: "12px" }} />
+					<h3 style={{ margin: "0 0 6px 0", fontSize: "1.125rem", color: "var(--pc-text-main, var(--ink))" }}>
 						{filter === "upcoming" ? "Нет запланированных приёмов" : "История приёмов пуста"}
 					</h3>
-					<p style={{ margin: "0 0 18px 0", fontSize: "0.875rem", color: "var(--pc-text-muted, #64748b)" }}>
-						{filter === "upcoming" ? "Запишитесь на плановый профилактический осмотр или консультацию" : "Здесь будут отображаться ваши завершенные визиты и протоколы приемов"}
+					<p style={{ margin: "0 0 18px 0", fontSize: "0.875rem", color: "var(--pc-text-muted, var(--ink-muted))" }}>
+						{filter === "upcoming" ? "Запишитесь на плановый профилактический осмотр или консультацию" : "Здесь будут отображаться ваши завершённые визиты и протоколы приёмов"}
 					</p>
 					{onOpenBooking && (
-						<button type="button" className="pc-btn-primary" onClick={onOpenBooking} style={{ padding: "8px 20px", borderRadius: "8px", fontWeight: 600 }}>
+						<DenteButton
+							variant="primary"
+							size="md"
+							className="pc-btn-primary"
+							onClick={onOpenBooking}
+						>
 							Выбрать удобное время
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			) : (
@@ -296,20 +287,22 @@ export const AppointmentsTab: React.FC<AppointmentsTabProps> = ({
 								</div>
 
 								{apt.preparationInstructionsRu && apt.preparationInstructionsRu.length > 0 && (
-									<div style={{ background: "var(--pc-bg-subtle, #f8fafc)", border: "1px solid var(--pc-border, #e2e8f0)", borderRadius: "8px", overflow: "hidden" }}>
-										<button
-											type="button"
+									<div style={{ background: "var(--pc-bg-subtle, var(--paper-soft))", border: "1px solid var(--pc-border, var(--line))", borderRadius: "8px", overflow: "hidden" }}>
+										<DenteButton
+											variant="ghost"
+											size="sm"
+											fullWidth
 											onClick={() => setExpandedPrepAptId(isPrepExpanded ? null : apt.id)}
-											style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 12px", background: "none", border: "none", cursor: "pointer", fontSize: "0.8125rem", fontWeight: 600, color: "var(--pc-primary, #0284c7)", textAlign: "left" }}
+											rightIcon={isPrepExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+											className="!justify-between !text-[var(--primary)] font-semibold"
 										>
-											<span style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-												<AlertCircle size={14} />
+											<span className="flex items-center gap-1.5">
+												<AlertCircle className="w-3.5 h-3.5" />
 												Рекомендации по подготовке к приёму ({apt.preparationInstructionsRu.length})
 											</span>
-											{isPrepExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-										</button>
+										</DenteButton>
 										{isPrepExpanded && (
-											<ul style={{ margin: 0, padding: "0 16px 10px 32px", fontSize: "0.8125rem", color: "var(--pc-text-main, #334155)", lineHeight: 1.5 }}>
+											<ul style={{ margin: 0, padding: "0 16px 10px 32px", fontSize: "0.8125rem", color: "var(--pc-text-main, var(--ink))", lineHeight: 1.5 }}>
 												{apt.preparationInstructionsRu.map((item, idx) => (
 													<li key={idx} style={{ marginBottom: "4px" }}>{item}</li>
 												))}
@@ -319,45 +312,31 @@ export const AppointmentsTab: React.FC<AppointmentsTabProps> = ({
 								)}
 
 								{!isPast && (
-									<div style={{ display: "flex", flexWrap: "wrap", gap: "8px", paddingTop: "6px", borderTop: "1px solid var(--pc-border, #f1f5f9)" }}>
+									<div style={{ display: "flex", flexWrap: "wrap", gap: "8px", paddingTop: "6px", borderTop: "1px solid var(--pc-border, var(--line))" }}>
 										{onOpenSelfCheckin && (
-											<button
-												type="button"
-												className="pc-btn-primary"
+											<DenteButton
+												variant="secondary"
+												size="md"
+												className="pc-btn-secondary !bg-[var(--primary-soft)] !border-[var(--primary)]/40 !text-[var(--primary)] font-bold"
 												onClick={() => onOpenSelfCheckin(apt)}
+												leftIcon={<CheckCircle2 className="w-4 h-4" />}
 												data-testid={`btn-checkin-${apt.id}`}
 												title="Подтвердить прибытие в клинику и получить талон"
-												style={{
-													display: "inline-flex",
-													alignItems: "center",
-													gap: "6px",
-													padding: "8px 14px",
-													minHeight: "44px",
-													borderRadius: "8px",
-													fontSize: "0.8125rem",
-													fontWeight: 700,
-													backgroundColor: "var(--teal)",
-													color: "var(--on-teal, #ffffff)",
-													border: "none",
-													cursor: "pointer",
-													touchAction: "manipulation",
-												}}
 											>
-												<CheckCircle2 size={15} />
-												<span>Я на месте / Чекин</span>
-											</button>
+												Я на месте (чекин)
+											</DenteButton>
 										)}
 										{onOpenReceptionQr && (
-											<button
-												type="button"
+											<DenteButton
+												variant="secondary"
+												size="md"
 												className="pc-btn-secondary"
 												onClick={() => onOpenReceptionQr(apt)}
+												leftIcon={<QrCode className="w-4 h-4" />}
 												data-testid={`btn-reception-qr-${apt.id}`}
-												style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "6px 12px", minHeight: "44px", borderRadius: "8px", fontSize: "0.8125rem", fontWeight: 600, cursor: "pointer", touchAction: "manipulation" }}
 											>
-												<QrCode size={14} />
-												<span>QR для входа</span>
-											</button>
+												QR для входа
+											</DenteButton>
 										)}
 										<a
 											href={yandexMapsUrl}
@@ -368,60 +347,60 @@ export const AppointmentsTab: React.FC<AppointmentsTabProps> = ({
 											style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "6px 12px", minHeight: "44px", borderRadius: "8px", fontSize: "0.8125rem", fontWeight: 500, textDecoration: "none", touchAction: "manipulation" }}
 										>
 											<MapPin size={14} className="pc-icon-warning" />
-											<span>Как добраться / Маршрут</span>
+											<span>Маршрут</span>
 										</a>
 										{onOpenReschedule && (
-											<button
-												type="button"
+											<DenteButton
+												variant="secondary"
+												size="md"
 												className="pc-btn-secondary"
 												onClick={() => onOpenReschedule(apt)}
+												leftIcon={<Clock className="w-4 h-4" />}
 												data-testid={`btn-reschedule-${apt.id}`}
-												style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "6px 12px", minHeight: "44px", borderRadius: "8px", fontSize: "0.8125rem", fontWeight: 500, cursor: "pointer", touchAction: "manipulation" }}
 											>
-												<Clock size={14} />
-												<span>Перенести приём</span>
-											</button>
+												Перенести приём
+											</DenteButton>
 										)}
-										<button
-											type="button"
+										<DenteButton
+											variant="secondary"
+											size="sm"
 											className="pc-btn-secondary"
 											onClick={() => handleExportIcs(apt)}
+											leftIcon={<CalendarPlus className="w-3.5 h-3.5" />}
 											title="Скачать событие Apple iCal (.ics)"
-											style={{ display: "inline-flex", alignItems: "center", gap: "4px", padding: "6px 10px", borderRadius: "6px", fontSize: "0.8125rem", cursor: "pointer" }}
 										>
-											<CalendarPlus size={14} />
-											<span>iCal</span>
-										</button>
-										<button
-											type="button"
+											iCal
+										</DenteButton>
+										<DenteButton
+											variant="secondary"
+											size="sm"
 											className="pc-btn-secondary"
 											onClick={() => handleExportGoogle(apt)}
+											leftIcon={<ExternalLink className="w-3.5 h-3.5" />}
 											title="Добавить в Google Календарь"
-											style={{ display: "inline-flex", alignItems: "center", gap: "4px", padding: "6px 10px", borderRadius: "6px", fontSize: "0.8125rem", cursor: "pointer" }}
 										>
-											<ExternalLink size={14} />
-											<span>Google</span>
-										</button>
-										<button
-											type="button"
+											Google
+										</DenteButton>
+										<DenteButton
+											variant="secondary"
+											size="sm"
 											className="pc-btn-secondary"
 											onClick={() => handleExportYandex(apt)}
+											leftIcon={<ExternalLink className="w-3.5 h-3.5" />}
 											title="Добавить в Яндекс Календарь"
-											style={{ display: "inline-flex", alignItems: "center", gap: "4px", padding: "6px 10px", borderRadius: "6px", fontSize: "0.8125rem", cursor: "pointer" }}
 										>
-											<ExternalLink size={14} />
-											<span>Яндекс</span>
-										</button>
-										<button
-											type="button"
-											className="pc-btn-secondary"
+											Яндекс
+										</DenteButton>
+										<DenteButton
+											variant="destructive-ghost"
+											size="sm"
+											className="pc-btn-secondary ml-auto"
 											onClick={() => setCancellingAptId(isCancelling ? null : apt.id)}
+											leftIcon={<Ban className="w-3.5 h-3.5" />}
 											data-testid={`btn-cancel-trigger-${apt.id}`}
-											style={{ display: "inline-flex", alignItems: "center", gap: "4px", padding: "6px 10px", borderRadius: "6px", fontSize: "0.8125rem", cursor: "pointer", marginLeft: "auto", color: "var(--pc-danger, #ef4444)", borderColor: "rgba(239, 68, 68, 0.3)" }}
 										>
-											<Ban size={14} />
-											<span>Отменить</span>
-										</button>
+											Отменить
+										</DenteButton>
 									</div>
 								)}
 
@@ -432,55 +411,55 @@ export const AppointmentsTab: React.FC<AppointmentsTabProps> = ({
 										style={{ marginTop: "8px", padding: "14px 16px", background: "rgba(239, 68, 68, 0.04)", border: "1px solid rgba(239, 68, 68, 0.25)", borderRadius: "8px", display: "flex", flexDirection: "column", gap: "10px" }}
 									>
 										<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-											<AlertTriangle size={18} style={{ color: "#dc2626", flexShrink: 0 }} />
-											<strong style={{ fontSize: "0.875rem", color: "#b91c1c" }}>Отмена записи на приём</strong>
+											<AlertTriangle size={18} style={{ color: "var(--bad-fg)", flexShrink: 0 }} />
+											<strong style={{ fontSize: "0.875rem", color: "var(--bad-fg)" }}>Отмена записи на приём</strong>
 										</div>
-										<p style={{ margin: 0, fontSize: "0.8125rem", color: "var(--pc-text-muted, #64748b)", lineHeight: 1.4 }}>
+										<p style={{ margin: 0, fontSize: "0.8125rem", color: "var(--pc-text-muted, var(--ink-muted))", lineHeight: 1.4 }}>
 											Отмена освободит время в расписании врача. Если вам требуется другое время, рекомендуем нажать «Перенести приём».
 										</p>
 										<div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-											<label style={{ fontSize: "0.75rem", fontWeight: 600, color: "var(--pc-text-main, #334155)" }}>Укажите причину отмены:</label>
+											<label style={{ fontSize: "0.75rem", fontWeight: 600, color: "var(--pc-text-main, var(--ink))" }}>Укажите причину отмены:</label>
 											<select
 												value={selectedReason}
 												onChange={(e) => setSelectedReason(e.target.value)}
-												style={{ padding: "7px 10px", fontSize: "0.8125rem", borderRadius: "6px", border: "1px solid var(--pc-border, #cbd5e1)", background: "var(--pc-surface, #ffffff)", color: "var(--pc-text-main, #0f172a)" }}
+												style={{ padding: "7px 10px", fontSize: "0.8125rem", borderRadius: "6px", border: "1px solid var(--pc-border, var(--line))", background: "var(--pc-surface, var(--paper))", color: "var(--pc-text-main, var(--ink))" }}
 											>
 												{CANCELLATION_REASONS.map((r) => (<option key={r} value={r}>{r}</option>))}
 											</select>
 										</div>
 										<div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-											<label style={{ fontSize: "0.75rem", fontWeight: 600, color: "var(--pc-text-muted, #64748b)" }}>Комментарий (необязательно):</label>
+											<label style={{ fontSize: "0.75rem", fontWeight: 600, color: "var(--pc-text-muted, var(--ink-muted))" }}>Комментарий (необязательно):</label>
 											<input
 												type="text"
 												value={cancellationNote}
 												onChange={(e) => setCancellationNote(e.target.value)}
 												placeholder="Дополнительные детали..."
 												maxLength={150}
-												style={{ padding: "6px 10px", fontSize: "0.8125rem", borderRadius: "6px", border: "1px solid var(--pc-border, #cbd5e1)", background: "var(--pc-surface, #ffffff)", color: "var(--pc-text-main, #0f172a)" }}
+												style={{ padding: "6px 10px", fontSize: "0.8125rem", borderRadius: "6px", border: "1px solid var(--pc-border, var(--line))", background: "var(--pc-surface, var(--paper))", color: "var(--pc-text-main, var(--ink))" }}
 											/>
 										</div>
-										<div style={{ display: "flex", gap: "8px", justifyContent: "flex-end", marginTop: "4px" }}>
-											<button type="button" className="pc-btn-secondary" onClick={() => setCancellingAptId(null)} style={{ padding: "6px 14px", fontSize: "0.8125rem" }}>
-												Сохранить запись (назад)
-											</button>
+										<div style={{ display: "flex", gap: "8px", justifyContent: "flex-end", flexWrap: "wrap", marginTop: "4px" }}>
+											<DenteButton variant="secondary" size="sm" className="pc-btn-secondary" onClick={() => setCancellingAptId(null)}>
+												Сохранить запись
+											</DenteButton>
 											{onOpenReschedule && (
-												<button
-													type="button"
-													className="pc-btn-secondary"
+												<DenteButton
+													variant="secondary"
+													size="sm"
+													className="pc-btn-secondary !text-[var(--primary)]"
 													onClick={() => { setCancellingAptId(null); onOpenReschedule(apt); }}
-													style={{ padding: "6px 14px", fontSize: "0.8125rem", color: "var(--pc-primary, #0284c7)" }}
 												>
 													Перенести вместо отмены
-												</button>
+												</DenteButton>
 											)}
-											<button
-												type="button"
+											<DenteButton
+												variant="destructive"
+												size="sm"
 												onClick={() => handleConfirmCancellation(apt.id)}
 												data-testid={`btn-confirm-cancel-${apt.id}`}
-												style={{ padding: "6px 14px", fontSize: "0.8125rem", fontWeight: 600, borderRadius: "6px", border: "none", background: "#dc2626", color: "#ffffff", cursor: "pointer" }}
 											>
 												Подтвердить отмену
-											</button>
+											</DenteButton>
 										</div>
 									</div>
 								)}

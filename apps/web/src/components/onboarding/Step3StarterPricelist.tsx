@@ -18,6 +18,7 @@ import {
 	Zap,
 } from "lucide-react";
 import { useOnboardingStore } from "../../store/onboardingStore";
+import { DenteButton } from "../ui/DenteButton";
 import { useShallow } from "zustand/react/shallow";
 
 export function Step3StarterPricelist() {
@@ -78,7 +79,9 @@ export function Step3StarterPricelist() {
 						пломбирование композитом, удаление зуба, профгигиена Air-Flow.
 					</p>
 				</div>
-				<button
+				<DenteButton
+					variant="primary"
+					size="md"
 					type="button"
 					className={`hero-seed-action-btn ${seedStatus === "seeded" ? "seeded" : ""}`}
 					onClick={() => void seedStarterPricelist()}
@@ -100,13 +103,15 @@ export function Step3StarterPricelist() {
 							Загрузить 15 базовых услуг
 						</>
 					)}
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* Controls & Summary */}
 			<div className="pricelist-toolbar-summary">
 				<div className="pricelist-selection-actions">
-					<button
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						type="button"
 						className="link-style-btn"
 						onClick={selectAllServices}
@@ -114,9 +119,11 @@ export function Step3StarterPricelist() {
 					>
 						<CheckSquare size={14} aria-hidden="true" />
 						Выбрать все (15)
-					</button>
+					</DenteButton>
 					<span className="toolbar-separator" aria-hidden="true">•</span>
-					<button
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						type="button"
 						className="link-style-btn"
 						onClick={deselectAllServices}
@@ -124,7 +131,7 @@ export function Step3StarterPricelist() {
 					>
 						<Square size={14} aria-hidden="true" />
 						Снять выбор
-					</button>
+					</DenteButton>
 				</div>
 
 				<div className="pricelist-sum-badge">

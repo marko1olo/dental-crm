@@ -1,5 +1,6 @@
 import React from "react";
 import { CheckCircle2, Clock, MapPin, Phone, QrCode } from "lucide-react";
+import { DenteButton } from "../../../../ui/DenteButton";
 import type { PatientAppointment } from "../../patientCabinetEngine";
 
 export interface OverviewNextAppointmentActionsProps {
@@ -20,28 +21,28 @@ export const OverviewNextAppointmentActions: React.FC<OverviewNextAppointmentAct
 
 	return (
 		<div className="pc-appt-actions-row">
-			<button
-				type="button"
-				className="pc-btn-secondary pc-appt-action-btn pc-btn-i-am-here"
+			<DenteButton
+				variant="secondary"
+				size="md"
+				className="pc-appt-action-btn pc-btn-i-am-here"
 				onClick={onOpenSelfCheckin}
 				data-testid="btn-i-am-here-checkin"
 				title="Отметить прибытие в клинику и получить талон электронной очереди"
-				style={{ minHeight: "44px", touchAction: "manipulation" }}
+				leftIcon={<CheckCircle2 className="w-4 h-4 shrink-0" />}
 			>
-				<CheckCircle2 size={16} />
-				<span>Я на месте / Чекин</span>
-			</button>
+				Я на месте / Чекин
+			</DenteButton>
 
-			<button
-				type="button"
-				className="pc-btn-secondary pc-appt-action-btn"
+			<DenteButton
+				variant="secondary"
+				size="md"
+				className="pc-appt-action-btn"
 				onClick={onOpenReceptionQr}
 				data-testid="next-appt-qr-btn"
-				style={{ minHeight: "44px", touchAction: "manipulation" }}
+				leftIcon={<QrCode className="w-4 h-4 shrink-0" />}
 			>
-				<QrCode size={16} />
-				<span>QR для входа</span>
-			</button>
+				QR для входа
+			</DenteButton>
 
 			<a
 				href={yandexMapsUrl}
@@ -56,16 +57,16 @@ export const OverviewNextAppointmentActions: React.FC<OverviewNextAppointmentAct
 				<span>Как добраться / Маршрут</span>
 			</a>
 
-			<button
-				type="button"
-				className="pc-btn-secondary pc-appt-action-btn"
+			<DenteButton
+				variant="secondary"
+				size="md"
+				className="pc-appt-action-btn"
 				onClick={onOpenReschedule}
 				data-testid="btn-reschedule-appointment"
-				style={{ minHeight: "44px", touchAction: "manipulation" }}
+				leftIcon={<Clock className="w-4 h-4 shrink-0 pc-icon-warning" />}
 			>
-				<Clock size={16} className="pc-icon-warning" />
-				<span>Перенести приём</span>
-			</button>
+				Перенести приём
+			</DenteButton>
 
 			<a
 				href={`tel:${doctorPhone.replace(/\D/g, "")}`}

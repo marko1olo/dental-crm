@@ -5,6 +5,7 @@ import { DictationHints } from "../../../DictationHints";
 import { parsePatientDictationLocal } from "../../../lib/smartPatientParser";
 import { type SmartParsedPayload, SmartParsePreview } from "../../../SmartParsePreview";
 import { SmartMicrophoneButton } from "../../SmartMicrophoneButton";
+import { DenteButton } from "../../ui";
 
 export interface PatientNameInputRowProps {
 	readonly newPatientName: string;
@@ -39,20 +40,23 @@ export function PatientNameInputRow({
 				<label htmlFor="patient-create-full-name" className="create-patient-label">
 					ФИО пациента <span className="text-rose-500 font-bold">*</span>
 				</label>
-				<div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-					<button
+				<div className="flex items-center gap-1.5">
+					<DenteButton
 						type="button"
-						className="create-patient-smart-parse-btn"
+						variant="ghost"
+						size="sm"
+						className="create-patient-smart-parse-btn text-xs h-8 px-2"
 						onClick={() => setShowHints(!showHints)}
 						title="Показать примеры голосового ввода"
-						style={{ fontSize: "12px", minHeight: "32px", padding: "4px 8px" }}
 					>
 						{showHints ? "Скрыть подсказку" : "? Подсказка"}
-					</button>
+					</DenteButton>
 					{(newPatientName ?? "").trim().length > 0 && (
-						<button
+						<DenteButton
 							type="button"
-							className="create-patient-smart-parse-btn"
+							variant="secondary"
+							size="sm"
+							className="create-patient-smart-parse-btn text-xs h-8 px-2.5"
 							onClick={() => {
 								setSmartParsedData(parsePatientDictationLocal(newPatientName));
 								setShowSmartPreview(true);
@@ -61,7 +65,7 @@ export function PatientNameInputRow({
 							title="Разобрать строку на ФИО, телефон и дату рождения"
 						>
 							Разобрать строку
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			</div>

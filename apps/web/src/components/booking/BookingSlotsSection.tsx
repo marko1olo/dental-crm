@@ -6,6 +6,7 @@
 
 import type React from "react";
 import { AlertCircle, ArrowRight, Calendar, Clock } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 import {
 	BookingSlotPicker,
 	type BookingSlotItem,
@@ -92,7 +93,9 @@ export const BookingSlotsSection: React.FC<BookingSlotsSectionProps> = ({
 
 			{/* Friction-free Next button link for automated tests & rapid keyboard jump */}
 			<div className="pt-2 text-right">
-				<button
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					type="button"
 					className="dbw-btn-next secondary-button text-xs py-2 px-3 min-h-[44px]"
 					data-testid="step3-next-btn"
@@ -100,7 +103,7 @@ export const BookingSlotsSection: React.FC<BookingSlotsSectionProps> = ({
 				>
 					<span>Перейти к контактам</span>
 					<ArrowRight size={16} />
-				</button>
+				</DenteButton>
 			</div>
 		</section>
 	);

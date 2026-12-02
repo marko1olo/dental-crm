@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../ui/DenteButton";
 import type { CalendarDayItem } from "./contracts/bookingContracts";
 
 export interface BookingMonthCalendarProps {
@@ -25,25 +26,29 @@ export const BookingMonthCalendar: React.FC<BookingMonthCalendarProps> = ({
 			aria-label="Интерактивный календарь"
 		>
 			<div className="dbw-calendar-header">
-				<button
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					type="button"
 					className="dbw-calendar-nav-btn"
 					onClick={onPrevMonth}
 					aria-label="Предыдущий месяц"
 				>
 					<ChevronLeft size={20} />
-				</button>
+				</DenteButton>
 				<div className="dbw-calendar-month-label text-base font-bold">
 					{monthLabel}
 				</div>
-				<button
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					type="button"
 					className="dbw-calendar-nav-btn"
 					onClick={onNextMonth}
 					aria-label="Следующий месяц"
 				>
 					<ChevronRight size={20} />
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="dbw-calendar-weekdays" role="row">
@@ -58,7 +63,9 @@ export const BookingMonthCalendar: React.FC<BookingMonthCalendarProps> = ({
 
 			<div className="dbw-calendar-days-grid" role="grid">
 				{calendarDays.map((dayObj) => (
-					<button
+					<DenteButton
+						variant={dayObj.isSelected ? "primary" : "ghost"}
+						size="sm"
 						type="button"
 						key={dayObj.dateStr}
 						className={`dbw-calendar-day-btn ${dayObj.isSelected ? "selected" : ""} ${dayObj.isToday ? "today" : ""}`}
@@ -71,7 +78,7 @@ export const BookingMonthCalendar: React.FC<BookingMonthCalendarProps> = ({
 						{!dayObj.isPast && dayObj.isCurrentMonth && (
 							<span className="dbw-day-slot-dot" aria-hidden="true" />
 						)}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 		</div>

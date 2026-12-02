@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import type { Patient } from "@dental/shared";
 import { ChevronDown, FileText, Printer } from "lucide-react";
 import type { FastPrintDocType } from "../../../documents/FastClinicalPrintEngine";
+import { DenteButton } from "../../../ui";
 import { PatientDocumentsBlanksMenu } from "./PatientDocumentsBlanksMenu";
 
 interface PatientDocumentsHeaderProps {
@@ -48,23 +49,27 @@ export const PatientDocumentsHeader: React.FC<PatientDocumentsHeaderProps> = ({
 			</div>
 
 			<div className="flex items-center gap-2 shrink-0">
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="sm"
 					onClick={() => onOpenFastPrint("medical_card")}
-					className="h-8 min-h-[32px] px-3 rounded-lg bg-[var(--teal,#0d9488)] hover:bg-[var(--teal-dark,#0f766e)] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs shrink-0 active:scale-95"
+					className="px-3 text-xs font-semibold gap-1.5 shadow-2xs shrink-0"
 					data-testid="btn-fast-vector-print-hub"
 					title="Мгновенная печать карты, акта и сметы"
 				>
 					<Printer size={13} className="shrink-0" />
 					<span>Печать карты и смет</span>
-				</button>
+				</DenteButton>
 
 				<div className="relative" ref={blanksMenuRef}>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => setIsBlanksMenuOpen((prev) => !prev)}
 						aria-expanded={isBlanksMenuOpen}
-						className={`h-8 min-h-[32px] px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs hover:border-[var(--teal,#0d9488)] shrink-0 active:scale-95 ${
+						className={`px-2.5 text-xs font-semibold gap-1.5 shadow-2xs hover:border-[var(--teal,#0d9488)] shrink-0 ${
 							isBlanksMenuOpen ? "border-[var(--teal,#0d9488)] bg-[var(--paper-soft)]" : ""
 						}`}
 						data-testid="btn-print-blanks-menu"
@@ -73,7 +78,7 @@ export const PatientDocumentsHeader: React.FC<PatientDocumentsHeaderProps> = ({
 						<FileText size={13} className="text-[var(--teal,#0d9488)] shrink-0" />
 						<span>Печать бланков</span>
 						<ChevronDown size={12} className={`text-[var(--muted)] transition-transform duration-150 ${isBlanksMenuOpen ? "rotate-180" : ""}`} />
-					</button>
+					</DenteButton>
 
 					{isBlanksMenuOpen && (
 						<PatientDocumentsBlanksMenu

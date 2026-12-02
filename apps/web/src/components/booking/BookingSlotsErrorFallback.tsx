@@ -1,5 +1,6 @@
 import { AlertCircle, Phone, RotateCw, WifiOff } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface BookingSlotsErrorFallbackProps {
 	readonly slotError: string;
@@ -47,15 +48,17 @@ export const BookingSlotsErrorFallback: React.FC<BookingSlotsErrorFallbackProps>
 						<span>Позвонить в клинику</span>
 					</a>
 					{onRetry && (
-						<button
+						<DenteButton
+							variant="secondary"
+							size="md"
 							type="button"
-							className="secondary-button inline-flex items-center gap-2 py-2.5 px-4 rounded-lg font-semibold text-sm min-h-[44px]"
+							className="secondary-button min-h-[44px]"
 							onClick={onRetry}
 							data-testid="retry-slots-btn"
 						>
 							<RotateCw size={16} />
 							<span>Повторить попытку</span>
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			</div>

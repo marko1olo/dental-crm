@@ -23,7 +23,7 @@ export const FamilyDepositPresetTiles: React.FC<FamilyDepositPresetTilesProps> =
 							key={amt}
 							type="button"
 							onClick={() => onSelectAmount(String(amt))}
-							className="min-h-[44px] sm:min-h-[36px] h-9 p-2 text-xs font-bold rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--teal)] hover:text-white text-[var(--ink)] transition-colors cursor-pointer text-center shadow-2xs"
+							className="min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 p-2 text-xs font-bold rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:border-[var(--primary)] hover:bg-[var(--primary)]/10 hover:text-[var(--primary)] text-[var(--ink)] transition-colors cursor-pointer text-center shadow-2xs"
 						>
 							+{amt.toLocaleString("ru-RU")} ₽
 						</button>

@@ -10,6 +10,7 @@
 
 import React, { memo } from "react";
 import { CheckCircle2, Ticket } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { KioskSelectionMode } from "./SelfCheckinKioskModeTiles";
 import { SelfCheckinNumericKeypad } from "./SelfCheckinNumericKeypad";
 import { SelfCheckinPhoneInput } from "./SelfCheckinPhoneInput";
@@ -79,40 +80,26 @@ export const SelfCheckinExpressCard: React.FC<SelfCheckinExpressCardProps> = mem
 			}}
 		>
 			{/* 1-Touch Express Norm Button */}
-			<button
-				type="button"
-				className="selfcheckin-btn-kiosk-express"
-				style={{
-					width: "100%",
-					padding: "14px 16px",
-					minHeight: "54px",
-					fontSize: "15px",
-					fontWeight: 700,
-					display: "flex",
-					alignItems: "center",
-					justifyContent: "center",
-					gap: "12px",
-					borderRadius: "12px",
-					border: "1.5px solid var(--primary)",
-					backgroundColor: "var(--primary-soft, rgba(13, 148, 136, 0.1))",
-					color: "var(--primary)",
-					cursor: "pointer",
-					marginBottom: "10px",
-				}}
+			<DenteButton
+				variant="secondary"
+				size="lg"
+				fullWidth
+				clinicalAutonomy
+				className="selfcheckin-btn-kiosk-express min-h-[54px] h-auto py-3 px-4 mb-2.5 justify-start text-left border-[1.5px] border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]"
 				onClick={handleExpressNormClick}
 				data-testid="kiosk-express-norm-btn"
 				title="Мгновенный самочекин: соматическая норма + получение талона очереди"
+				leftIcon={<CheckCircle2 size={24} className="shrink-0" />}
 			>
-				<CheckCircle2 size={24} style={{ flexShrink: 0 }} />
-				<div style={{ textAlign: "left" }}>
-					<span style={{ display: "block", fontWeight: 800, fontSize: "15px" }}>
+				<div className="text-left">
+					<span className="block font-extrabold text-[15px]">
 						✓ Чувствую себя хорошо / Соматическая норма
 					</span>
-					<span style={{ display: "block", fontSize: "12px", opacity: 0.85, fontWeight: 500 }}>
+					<span className="block text-xs opacity-85 font-medium">
 						Экспресс-чекин и получение талона очереди
 					</span>
 				</div>
-			</button>
+			</DenteButton>
 
 			{/* First-time patient name input */}
 			{activeMode === "first_time" && (
@@ -176,25 +163,13 @@ export const SelfCheckinExpressCard: React.FC<SelfCheckinExpressCardProps> = mem
 			/>
 
 			{/* Primary Confirmation CTA Button */}
-			<button
-				type="button"
-				className="selfcheckin-btn-primary"
-				style={{
-					width: "100%",
-					minHeight: "52px",
-					fontSize: "15px",
-					fontWeight: 800,
-					display: "flex",
-					alignItems: "center",
-					justifyContent: "center",
-					gap: "10px",
-					borderRadius: "12px",
-					backgroundColor: "var(--primary)",
-					color: "var(--on-primary, #ffffff)",
-					border: "none",
-					cursor: "pointer",
-				}}
+			<DenteButton
+				variant="primary"
+				size="lg"
+				fullWidth
+				clinicalAutonomy
 				onClick={handleConfirmArrival}
+				leftIcon={<CheckCircle2 className="w-5 h-5 shrink-0" />}
 				title={
 					isSubmitting
 						? "Регистрация прибытия в клинику..."
@@ -204,30 +179,16 @@ export const SelfCheckinExpressCard: React.FC<SelfCheckinExpressCardProps> = mem
 				}
 				data-testid="one-touch-checkin-btn"
 			>
-				<CheckCircle2 size={20} />
-				<span>
-					{isSubmitting ? "Регистрация прибытия..." : "Я в клинике — Получить талон"}
-				</span>
-			</button>
+				{isSubmitting ? "Регистрация прибытия..." : "Я в клинике — Получить талон"}
+			</DenteButton>
 
 			{/* QR-code check-in button */}
-			<button
-				type="button"
-				style={{
-					width: "100%",
-					padding: "10px",
-					marginTop: "8px",
-					fontSize: "13px",
-					fontWeight: 600,
-					color: "var(--primary)",
-					backgroundColor: "transparent",
-					border: "none",
-					display: "flex",
-					alignItems: "center",
-					justifyContent: "center",
-					gap: "6px",
-					cursor: "pointer",
-				}}
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				fullWidth
+				className="mt-2 text-[var(--primary)]"
+				leftIcon={<Ticket className="w-4 h-4 shrink-0" />}
 				onClick={() => {
 					if (phoneDigits.length < 4 && !patientName) {
 						setAuthError("Пожалуйста, поднесите QR-код из SMS/мессенджера к оптическому сканеру терминала или введите 4 цифры телефона.");
@@ -238,9 +199,8 @@ export const SelfCheckinExpressCard: React.FC<SelfCheckinExpressCardProps> = mem
 				title="Быстрый чекин по персональному QR-коду"
 				data-testid="qr-checkin-btn"
 			>
-				<Ticket size={16} />
-				<span>Быстрый чекин по QR-коду из приглашения</span>
-			</button>
+				Быстрый чекин по QR-коду из приглашения
+			</DenteButton>
 		</div>
 	);
 });

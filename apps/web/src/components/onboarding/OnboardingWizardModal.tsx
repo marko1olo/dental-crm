@@ -1,5 +1,6 @@
 import React from "react";
 import { ArrowRight, CalendarDays, ClipboardCheck, ShieldCheck, Sparkles, X, Zap } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 import { RapidLaunchWizard } from "./RapidLaunchWizard";
 import { AuthArtBackground } from "../auth/AuthArtBackground";
 import { showToast } from "../GlobalToast";
@@ -153,9 +154,17 @@ export function renderOnboardingWizardTree(
 							</strong>
 							<small>готовность документов</small>
 						</div>
-						<button className="onboarding-head-close-btn" type="button" onClick={dismissOnboarding} title="Скрыть мастер настройки" aria-label="Скрыть мастер настройки">
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							className="onboarding-head-close-btn"
+							type="button"
+							onClick={dismissOnboarding}
+							title="Скрыть мастер настройки"
+							aria-label="Скрыть мастер настройки"
+						>
 							<X size={18} aria-hidden="true" />
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 				<section className="onboarding-fast-start" aria-label="Быстрый старт работы">
@@ -166,7 +175,9 @@ export function renderOnboardingWizardTree(
 							покажут, каких реквизитов не хватает.
 						</span>
 					</div>
-					<button
+					<DenteButton
+						variant="secondary"
+						size="md"
 						className="secondary-button onboarding-fast-oneclick-btn"
 						type="button"
 						onClick={() => {
@@ -179,24 +190,26 @@ export function renderOnboardingWizardTree(
 						title="Мгновенный запуск клиники с базовыми настройками (соло-врач, 1 кресло)"
 					>
 						<Zap aria-hidden="true" /> Быстрый старт (соло-врач)
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
+						variant="secondary"
+						size="md"
 						className="secondary-button onboarding-rapid-wizard-btn"
 						type="button"
 						onClick={() => setShowRapidWizard(true)}
 						title="3-шаговый экспресс-мастер быстрого запуска клиники за 60 секунд"
 					>
 						<Sparkles aria-hidden="true" /> Экспресс-мастер (3 шага / 60 сек)
-					</button>
-					<button className="secondary-button" type="button" onClick={() => void continueOnboardingInDraftMode("visit")}>
+					</DenteButton>
+					<DenteButton variant="secondary" size="md" className="secondary-button" type="button" onClick={() => void continueOnboardingInDraftMode("visit")}>
 						<ClipboardCheck aria-hidden="true" /> Открыть прием
-					</button>
-					<button className="secondary-button" type="button" onClick={() => void continueOnboardingInDraftMode("schedule")}>
+					</DenteButton>
+					<DenteButton variant="secondary" size="md" className="secondary-button" type="button" onClick={() => void continueOnboardingInDraftMode("schedule")}>
 						<CalendarDays aria-hidden="true" /> Расписание
-					</button>
-					<button className="secondary-button" type="button" onClick={() => void moveOnboardingTo("legal")}>
+					</DenteButton>
+					<DenteButton variant="secondary" size="md" className="secondary-button" type="button" onClick={() => void moveOnboardingTo("legal")}>
 						<ShieldCheck aria-hidden="true" /> Реквизиты
-					</button>
+					</DenteButton>
 				</section>
 
 				<WizardStepperNav {...props} />
@@ -210,30 +223,30 @@ export function renderOnboardingWizardTree(
 					</p>
 				) : null}
 				<div className="onboarding-actions">
-					<button className="secondary-button" type="button" onClick={dismissOnboarding}>
+					<DenteButton variant="secondary" size="md" className="secondary-button" type="button" onClick={dismissOnboarding}>
 						Скрыть
-					</button>
+					</DenteButton>
 					{!onboardingReadyToFinish ? (
-						<button className="secondary-button" type="button" onClick={() => void continueOnboardingInDraftMode()}>
+						<DenteButton variant="secondary" size="md" className="secondary-button" type="button" onClick={() => void continueOnboardingInDraftMode()}>
 							Продолжить в черновике
-						</button>
+						</DenteButton>
 					) : null}
-					<button className="secondary-button" type="button" onClick={() => void saveClinicProfileFromDraft()} disabled={false}>
+					<DenteButton variant="secondary" size="md" className="secondary-button" type="button" onClick={() => void saveClinicProfileFromDraft()} disabled={false}>
 						<ShieldCheck aria-hidden="true" /> {clinicProfileSaveState === "saving" ? "Сохраняю" : "Сохранить профиль"}
-					</button>
+					</DenteButton>
 					{previousOnboardingStep ? (
-						<button className="secondary-button" type="button" onClick={() => void moveOnboardingTo(previousOnboardingStep.id)}>
+						<DenteButton variant="secondary" size="md" className="secondary-button" type="button" onClick={() => void moveOnboardingTo(previousOnboardingStep.id)}>
 							Назад
-						</button>
+						</DenteButton>
 					) : null}
 					{nextOnboardingStep ? (
-						<button className="primary-button" type="button" onClick={() => void moveOnboardingTo(nextOnboardingStep.id)}>
+						<DenteButton variant="primary" size="md" className="primary-button" type="button" onClick={() => void moveOnboardingTo(nextOnboardingStep.id)}>
 							Дальше <ArrowRight aria-hidden="true" />
-						</button>
+						</DenteButton>
 					) : (
-						<button className="primary-button" type="button" onClick={dismissOnboarding} aria-describedby={!onboardingReadyToFinish ? onboardingFinishGuidanceId : undefined}>
+						<DenteButton variant="primary" size="md" className="primary-button" type="button" onClick={dismissOnboarding} aria-describedby={!onboardingReadyToFinish ? onboardingFinishGuidanceId : undefined}>
 							Завершить настройку
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			</section>

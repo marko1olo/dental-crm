@@ -1,5 +1,6 @@
 import { AlertTriangle, ExternalLink, Phone } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 import type { PotentialDuplicateItem } from "../../schedule/patientSearchEngine";
 
 export interface PatientPotentialDuplicatesListProps {
@@ -88,26 +89,30 @@ export function PatientPotentialDuplicatesList({
 								</div>
 							</div>
 							<div className="flex items-center gap-1.5 shrink-0">
-								<button
+								<DenteButton
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() => onSelectExistingPatient(p.id)}
-									className="px-2.5 py-1 rounded-md text-xs font-semibold !bg-[var(--teal)] !text-white hover:brightness-110 transition-all cursor-pointer shadow-sm min-h-[30px]"
+									className="px-2.5 h-7.5 min-h-[30px] rounded-md text-xs font-semibold text-[var(--primary)] shadow-sm"
 									data-testid="select-existing-patient-btn"
 									title="Выбрать эту карту и закрыть форму создания"
 								>
 									Выбрать эту карту
-								</button>
-								<button
+								</DenteButton>
+								<DenteButton
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() => {
 										window.open(`/patients?id=${p.id}`, "_blank", "noopener,noreferrer");
 									}}
-									className="p-1.5 rounded-md text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] border border-[var(--glass-border)] transition-colors cursor-pointer min-h-[30px] min-w-[30px] flex items-center justify-center"
+									className="p-0 rounded-md text-[var(--muted)] hover:text-[var(--ink)] min-h-[30px] min-w-[30px] h-7.5 w-7.5"
 									title="Открыть карту в новом окне"
 									aria-label="Открыть карту в новом окне"
 								>
 									<ExternalLink size={13} />
-								</button>
+								</DenteButton>
 							</div>
 						</div>
 					);

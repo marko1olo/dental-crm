@@ -6,6 +6,7 @@ import {
 	Wallet,
 	Zap,
 } from "lucide-react";
+import { DenteButton } from "../../../ui/DenteButton";
 import type { TelegramCabinetTab } from "./types";
 
 export interface CabinetBottomNavProps {
@@ -23,9 +24,9 @@ export const CabinetBottomNav: React.FC<CabinetBottomNavProps> = memo(({
 }) => {
 	return (
 		<nav className="tg-bottom-nav">
-			{/* ТАБ 1: 🦷 Зубы */}
-			<button
-				type="button"
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				className={`tg-nav-btn ${activeTab === "teeth" ? "active" : ""}`}
 				onClick={() => {
 					onSelectTab("teeth");
@@ -37,11 +38,11 @@ export const CabinetBottomNav: React.FC<CabinetBottomNavProps> = memo(({
 				{toothComplaintsCount > 0 && (
 					<span className="tg-nav-badge">{toothComplaintsCount}</span>
 				)}
-			</button>
+			</DenteButton>
 
-			{/* ТАБ 2: 📅 Записи */}
-			<button
-				type="button"
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				className={`tg-nav-btn ${activeTab === "appointments" || activeTab === "booking" ? "active" : ""}`}
 				onClick={() => {
 					onSelectTab("appointments");
@@ -50,11 +51,11 @@ export const CabinetBottomNav: React.FC<CabinetBottomNavProps> = memo(({
 			>
 				<Calendar size={18} />
 				<span>Записи</span>
-			</button>
+			</DenteButton>
 
-			{/* ТАБ 3: 🖼️ Снимки и КТ */}
-			<button
-				type="button"
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				className={`tg-nav-btn ${activeTab === "imaging" ? "active" : ""}`}
 				onClick={() => {
 					onSelectTab("imaging");
@@ -63,11 +64,11 @@ export const CabinetBottomNav: React.FC<CabinetBottomNavProps> = memo(({
 			>
 				<Eye size={18} />
 				<span>Снимки</span>
-			</button>
+			</DenteButton>
 
-			{/* ТАБ 4: 🧾 Налог 13% */}
-			<button
-				type="button"
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				className={`tg-nav-btn ${activeTab === "tax" ? "active" : ""}`}
 				onClick={() => {
 					onSelectTab("tax");
@@ -76,11 +77,11 @@ export const CabinetBottomNav: React.FC<CabinetBottomNavProps> = memo(({
 			>
 				<FileText size={18} />
 				<span>Налог 13%</span>
-			</button>
+			</DenteButton>
 
-			{/* ТАБ 5: 💳 Финансы */}
-			<button
-				type="button"
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				className={`tg-nav-btn ${activeTab === "finance" ? "active" : ""}`}
 				onClick={() => {
 					onSelectTab("finance");
@@ -89,7 +90,7 @@ export const CabinetBottomNav: React.FC<CabinetBottomNavProps> = memo(({
 			>
 				<Wallet size={18} />
 				<span>Финансы</span>
-			</button>
+			</DenteButton>
 		</nav>
 	);
 });

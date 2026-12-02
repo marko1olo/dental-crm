@@ -1,6 +1,7 @@
 import React from "react";
 import type { DentalSpecialty, StaffRole } from "@dental/shared";
 import { CalendarDays, Plus } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { WizardTeamStepProps } from "./types";
 
 function isDirtyIdSelected(
@@ -82,7 +83,9 @@ export function WizardTeamStep({
 							"manager",
 						] as StaffRole[]
 					).map((role) => (
-						<button
+						<DenteButton
+							variant={newStaffRole === role ? "primary" : "secondary"}
+							size="sm"
 							className={newStaffRole === role ? "active" : ""}
 							key={role}
 							type="button"
@@ -90,7 +93,7 @@ export function WizardTeamStep({
 							onClick={() => setNewStaffRole(role)}
 						>
 							{staffRoleLabels[role]}
-						</button>
+						</DenteButton>
 					))}
 				</fieldset>
 				{newStaffRole === "doctor" || newStaffRole === "assistant" ? (
@@ -104,7 +107,9 @@ export function WizardTeamStep({
 						</legend>
 						{(Object.keys(specialtyLabels) as DentalSpecialty[]).map(
 							(specialty) => (
-								<button
+								<DenteButton
+									variant={newStaffSpecialty === specialty ? "primary" : "secondary"}
+									size="sm"
 									className={
 										newStaffSpecialty === specialty ? "active" : ""
 									}
@@ -114,17 +119,18 @@ export function WizardTeamStep({
 									onClick={() => setNewStaffSpecialty(specialty)}
 								>
 									{specialtyLabels[specialty]}
-								</button>
+								</DenteButton>
 							),
 						)}
 					</fieldset>
 				) : null}
-				<button
-					className="secondary-button"
+				<DenteButton
+					variant="secondary"
+					size="md"
+					className="secondary-button min-h-[44px]"
 					type="button"
 					onClick={handleAddStaff}
 					disabled={false}
-					style={{ minHeight: "44px" }}
 					aria-describedby={
 						!newStaffReadyToCreate
 							? onboardingStaffCreateGuidanceId
@@ -132,7 +138,7 @@ export function WizardTeamStep({
 					}
 				>
 					<Plus aria-hidden="true" /> Добавить сотрудника
-				</button>
+				</DenteButton>
 				{!newStaffReadyToCreate ? (
 					<p
 						className="quick-create-guidance form-span-2"
@@ -150,12 +156,13 @@ export function WizardTeamStep({
 						onChange={(event) => setNewChairName(event.target.value)}
 					/>
 				</label>
-				<button
-					className="secondary-button"
+				<DenteButton
+					variant="secondary"
+					size="md"
+					className="secondary-button min-h-[44px]"
 					type="button"
 					onClick={handleAddChair}
 					disabled={false}
-					style={{ minHeight: "44px" }}
 					aria-describedby={
 						!newChairReadyToCreate
 							? onboardingChairCreateGuidanceId
@@ -163,7 +170,7 @@ export function WizardTeamStep({
 					}
 				>
 					<Plus aria-hidden="true" /> Добавить кресло
-				</button>
+				</DenteButton>
 				{!newChairReadyToCreate ? (
 					<p
 						className="quick-create-guidance form-span-2"
@@ -266,7 +273,9 @@ export function WizardTeamStep({
 												<legend className="sr-only">{`Рабочие дни сотрудника: ${member.fullName}`}</legend>
 
 												{weekdayOptions.map((day) => (
-													<button
+													<DenteButton
+														variant={scheduleDraft.workingDays.includes(day.value) ? "primary" : "secondary"}
+														size="sm"
 														className={
 															scheduleDraft.workingDays.includes(day.value)
 																? "active"
@@ -282,7 +291,7 @@ export function WizardTeamStep({
 														}
 													>
 														{day.label}
-													</button>
+													</DenteButton>
 												))}
 											</fieldset>
 											<div className="staff-schedule-actions">
@@ -291,14 +300,16 @@ export function WizardTeamStep({
 												>
 													{scheduleSaveLabel}
 												</span>
-												<button
+												<DenteButton
+													variant="secondary"
+													size="sm"
 													className="secondary-button compact-button"
 													type="button"
 													onClick={() => void saveStaffSchedule(member.id)}
 													disabled={false}
 												>
 													{scheduleSaving ? "Сохраняю" : "Сохранить сейчас"}
-												</button>
+												</DenteButton>
 											</div>
 										</div>
 									</div>
@@ -392,7 +403,9 @@ export function WizardTeamStep({
 												<legend className="sr-only">{`Рабочие дни кресла: ${chair.name}`}</legend>
 
 												{weekdayOptions.map((day) => (
-													<button
+													<DenteButton
+														variant={scheduleDraft.workingDays.includes(day.value) ? "primary" : "secondary"}
+														size="sm"
 														className={
 															scheduleDraft.workingDays.includes(day.value)
 																? "active"
@@ -408,7 +421,7 @@ export function WizardTeamStep({
 														}
 													>
 														{day.label}
-													</button>
+													</DenteButton>
 												))}
 											</fieldset>
 											<div className="staff-schedule-actions">
@@ -417,14 +430,16 @@ export function WizardTeamStep({
 												>
 													{scheduleSaveLabel}
 												</span>
-												<button
+												<DenteButton
+													variant="secondary"
+													size="sm"
 													className="secondary-button compact-button"
 													type="button"
 													onClick={() => void saveChairSchedule(chair.id)}
 													disabled={false}
 												>
 													{scheduleSaving ? "Сохраняю" : "Сохранить сейчас"}
-												</button>
+												</DenteButton>
 											</div>
 										</div>
 									</div>

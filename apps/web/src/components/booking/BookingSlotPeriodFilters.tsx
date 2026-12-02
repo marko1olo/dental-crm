@@ -1,6 +1,6 @@
 import { Clock, Sun, Sunrise, Sunset } from "lucide-react";
 import type React from "react";
-import type { BookingSlotItem } from "./contracts/bookingContracts";
+import { DenteButton } from "../ui/DenteButton";
 
 export type SlotPeriod = "all" | "morning" | "afternoon" | "evening";
 
@@ -27,7 +27,9 @@ export const BookingSlotPeriodFilters: React.FC<BookingSlotPeriodFiltersProps> =
 			role="tablist"
 			aria-label="Фильтр времени суток"
 		>
-			<button
+			<DenteButton
+				variant={activePeriodFilter === "all" ? "primary" : "secondary"}
+				size="sm"
 				type="button"
 				role="tab"
 				aria-selected={activePeriodFilter === "all"}
@@ -36,9 +38,11 @@ export const BookingSlotPeriodFilters: React.FC<BookingSlotPeriodFiltersProps> =
 			>
 				<Clock size={16} />
 				<span>Все ({totalSlotsCount})</span>
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
+				variant={activePeriodFilter === "morning" ? "primary" : "secondary"}
+				size="sm"
 				type="button"
 				role="tab"
 				aria-selected={activePeriodFilter === "morning"}
@@ -48,9 +52,11 @@ export const BookingSlotPeriodFilters: React.FC<BookingSlotPeriodFiltersProps> =
 			>
 				<Sunrise size={16} />
 				<span>Утро ({morningCount})</span>
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
+				variant={activePeriodFilter === "afternoon" ? "primary" : "secondary"}
+				size="sm"
 				type="button"
 				role="tab"
 				aria-selected={activePeriodFilter === "afternoon"}
@@ -60,9 +66,11 @@ export const BookingSlotPeriodFilters: React.FC<BookingSlotPeriodFiltersProps> =
 			>
 				<Sun size={16} />
 				<span>День ({afternoonCount})</span>
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
+				variant={activePeriodFilter === "evening" ? "primary" : "secondary"}
+				size="sm"
 				type="button"
 				role="tab"
 				aria-selected={activePeriodFilter === "evening"}
@@ -72,7 +80,7 @@ export const BookingSlotPeriodFilters: React.FC<BookingSlotPeriodFiltersProps> =
 			>
 				<Sunset size={16} />
 				<span>Вечер ({eveningCount})</span>
-			</button>
+			</DenteButton>
 		</div>
 	);
 };

@@ -1,5 +1,6 @@
 import React from "react";
 import { Delete, Lock, UserCheck, Zap } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { DEMO_CHIEF_DOCTOR } from "../staffUnlockState";
 import type { StaffUser } from "./staffPinPadTypes";
@@ -71,45 +72,56 @@ export function StaffPinPadInput({
 
 			<div className="auth-pin-grid">
 				{["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((num) => (
-					<button
+					<DenteButton
 						key={num}
+						variant="secondary"
+						size="lg"
 						type="button"
 						className="auth-pin-btn"
 						disabled={loading}
 						onClick={() => onKeyPress(num)}
 					>
 						{num}
-					</button>
+					</DenteButton>
 				))}
-				<button
+				<DenteButton
+					variant="ghost"
+					size="lg"
 					type="button"
 					className="auth-pin-btn auth-pin-btn--secondary"
 					disabled={loading}
 					onClick={onReset}
 				>
 					Сброс
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					key="0"
+					variant="secondary"
+					size="lg"
 					type="button"
 					className="auth-pin-btn"
 					disabled={loading}
 					onClick={() => onKeyPress("0")}
 				>
 					0
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
+					variant="destructive-ghost"
+					size="lg"
 					type="button"
 					className="auth-pin-btn auth-pin-btn--danger"
 					disabled={loading}
 					onClick={onBackspace}
+					aria-label="Удалить цифру"
 				>
 					<Delete size={20} />
-				</button>
+				</DenteButton>
 			</div>
 
 			{isDemoShowcaseMode() && (selectedUser?.id === DEMO_CHIEF_DOCTOR.id || listPhase !== "ready") && (
-				<button
+				<DenteButton
+					variant="secondary"
+					size="md"
 					type="button"
 					className="auth-demo-btn"
 					disabled={loading}
@@ -117,7 +129,7 @@ export function StaffPinPadInput({
 				>
 					<Zap size={16} className="auth-demo-btn-icon" />
 					<span>Демо-вход (Главврач)</span>
-				</button>
+				</DenteButton>
 			)}
 		</div>
 	);

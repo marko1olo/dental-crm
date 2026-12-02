@@ -2,6 +2,7 @@ import React, { useState, useRef } from "react";
 import { MessageSquare, MoreHorizontal, Plus, Stethoscope } from "lucide-react";
 import { openWhatsAppChat } from "../../../store/telephonyStore";
 import type { Patient } from "@dental/shared";
+import { DenteButton } from "../../ui";
 import { PatientTopHeaderMenu } from "./PatientTopHeaderMenu";
 import type { PatientHeaderRecord } from "../headerModules/patientHeaderTypes";
 
@@ -45,51 +46,59 @@ export function PatientTopHeaderActions({
 
 	return (
 		<div className="flex items-center gap-1.5 shrink-0 flex-wrap sm:flex-nowrap">
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={onBookAppointment}
-				className="min-h-[44px] sm:min-h-[34px] sm:h-8.5 px-3.5 rounded-lg border border-[var(--teal)] bg-[var(--teal)] text-[var(--on-teal,#ffffff)] font-bold text-xs inline-flex items-center gap-1.5 shadow-xs hover:opacity-95 transition-all cursor-pointer shrink-0"
+				className="min-h-[44px] sm:min-h-[34px] sm:h-8.5 px-3.5 text-xs font-semibold gap-1.5 shrink-0"
 				title="Записать пациента в расписание приёма"
 				data-testid="patient-card-book-appointment-btn"
 			>
-				<Plus size={13} className="shrink-0" />
+				<Plus size={13} className="text-[var(--primary)] shrink-0" />
 				<span>Записать на приём</span>
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={onOpenVisit}
-				className="min-h-[44px] sm:min-h-[34px] sm:h-8.5 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-bold text-xs inline-flex items-center gap-1.5 shadow-2xs hover:bg-[var(--paper-soft)] hover:border-[var(--line-strong)] transition-colors cursor-pointer shrink-0"
+				className="min-h-[44px] sm:min-h-[34px] sm:h-8.5 px-3 font-bold text-xs gap-1.5 shrink-0"
 				title="Начать амбулаторный приём пациента"
 				data-testid="patient-card-open-visit-btn"
 			>
 				<Stethoscope size={13} className="text-[var(--teal)] shrink-0" />
 				<span>Начать приём</span>
-			</button>
+			</DenteButton>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={handleWhatsApp}
-				className="min-h-[44px] sm:min-h-[34px] sm:h-8.5 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-bold text-xs inline-flex items-center gap-1.5 shadow-2xs hover:border-[var(--teal)] transition-colors cursor-pointer shrink-0"
+				className="min-h-[44px] sm:min-h-[34px] sm:h-8.5 px-2.5 font-bold text-xs gap-1.5 hover:border-[var(--teal)] shrink-0"
 				title="Открыть чат WhatsApp с пациентом"
 				data-testid="patient-card-whatsapp-btn"
 			>
 				<MessageSquare size={13} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
 				<span>WhatsApp</span>
-			</button>
+			</DenteButton>
 
 			<div className="relative inline-block" ref={menuRef}>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => setIsMenuOpen((v) => !v)}
-					className="min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-0 sm:h-8.5 sm:w-8.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-bold inline-flex items-center justify-center shadow-2xs hover:border-[var(--teal)] transition-colors cursor-pointer shrink-0"
+					className="min-h-[44px] min-w-[44px] sm:min-h-[34px] sm:min-w-0 sm:h-8.5 sm:w-8.5 p-0 hover:border-[var(--teal)] shrink-0"
 					title="Дополнительные действия"
 					aria-label="Дополнительные действия"
 					aria-expanded={isMenuOpen}
 					data-testid="header-actions-menu-btn"
 				>
 					<MoreHorizontal size={15} />
-				</button>
+				</DenteButton>
 
 				{isMenuOpen && (
 					<PatientTopHeaderMenu

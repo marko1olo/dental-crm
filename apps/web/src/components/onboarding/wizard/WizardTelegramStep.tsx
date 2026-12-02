@@ -1,5 +1,6 @@
 import React from "react";
 import { Bot, ShieldCheck } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { WizardTelegramStepProps } from "./types";
 
 export function WizardTelegramStep({
@@ -245,13 +246,15 @@ export function WizardTelegramStep({
 							: "Секрет не сохраняется в браузере."}
 					</small>
 				</label>
-				<button
+				<DenteButton
+					variant="secondary"
+					size="md"
 					className="secondary-button"
 					type="button"
 					onClick={() => unlockTelegramAdminSession("telegram")}
 				>
 					<ShieldCheck aria-hidden="true" /> Разблокировать
-				</button>
+				</DenteButton>
 				<label>
 					Приватность
 					<select
@@ -346,7 +349,9 @@ export function WizardTelegramStep({
 					))}
 			</fieldset>
 			<div className="onboarding-inline-actions">
-				<button
+				<DenteButton
+					variant="secondary"
+					size="md"
 					className="secondary-button"
 					type="button"
 					onClick={() => void saveTelegramSettings()}
@@ -354,8 +359,10 @@ export function WizardTelegramStep({
 				>
 					<ShieldCheck aria-hidden="true" />{" "}
 					{isTelegramSettingsSaving ? "Сохраняю" : "Сохранить Telegram"}
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="md"
 					className="secondary-button"
 					type="button"
 					onClick={() => {
@@ -364,7 +371,7 @@ export function WizardTelegramStep({
 					}}
 				>
 					<Bot aria-hidden="true" /> Открыть полную панель
-				</button>
+				</DenteButton>
 				<span
 					className={`telegram-save-state save-${telegramSettingsSaveState}`}
 				>

@@ -1,5 +1,6 @@
 import React, { memo } from "react";
 import { FileCheck2 } from "lucide-react";
+import { DenteButton } from "../../../ui/DenteButton";
 
 export interface CabinetTaxTabProps {
 	readonly taxYear: number;
@@ -47,14 +48,16 @@ export const CabinetTaxTab: React.FC<CabinetTaxTabProps> = memo(({
 					</div>
 				</div>
 
-				<button
-					type="button"
-					className="tg-cta-button mt-4"
+				<DenteButton
+					variant="primary"
+					size="md"
+					fullWidth
+					className="mt-4"
 					onClick={onOpenTaxSheet}
+					leftIcon={<FileCheck2 className="w-4 h-4 shrink-0" />}
 				>
-					<FileCheck2 size={18} />
-					<span>Оформить справку для налоговой</span>
-				</button>
+					Оформить справку для налоговой
+				</DenteButton>
 			</div>
 
 			{/* Информационный гид в 3 шага */}
@@ -65,7 +68,7 @@ export const CabinetTaxTab: React.FC<CabinetTaxTabProps> = memo(({
 
 				<div className="space-y-3">
 					<div className="flex items-start gap-3">
-						<div className="w-6 h-6 rounded-full bg-teal-500/20 text-teal-400 flex items-center justify-center text-xs font-bold flex-shrink-0">
+						<div className="w-6 h-6 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center text-xs font-bold flex-shrink-0">
 							1
 						</div>
 						<div>
@@ -77,7 +80,7 @@ export const CabinetTaxTab: React.FC<CabinetTaxTabProps> = memo(({
 					</div>
 
 					<div className="flex items-start gap-3">
-						<div className="w-6 h-6 rounded-full bg-teal-500/20 text-teal-400 flex items-center justify-center text-xs font-bold flex-shrink-0">
+						<div className="w-6 h-6 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center text-xs font-bold flex-shrink-0">
 							2
 						</div>
 						<div>
@@ -89,7 +92,7 @@ export const CabinetTaxTab: React.FC<CabinetTaxTabProps> = memo(({
 					</div>
 
 					<div className="flex items-start gap-3">
-						<div className="w-6 h-6 rounded-full bg-teal-500/20 text-teal-400 flex items-center justify-center text-xs font-bold flex-shrink-0">
+						<div className="w-6 h-6 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center text-xs font-bold flex-shrink-0">
 							3
 						</div>
 						<div>

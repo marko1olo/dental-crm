@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 import { Camera } from "lucide-react";
 import { DocumentCameraScannerModal } from "../scanner/DocumentCameraScannerModal";
+import { DenteButton } from "../ui";
 import { usePatientAttachmentsLogic } from "./attachments/usePatientAttachmentsLogic";
 import { PatientAttachmentsList } from "./attachments/PatientAttachmentsList";
 
@@ -49,15 +50,17 @@ export const PatientAttachmentsPanel: React.FC<PatientAttachmentsPanelProps> = (
 					</p>
 				</div>
 				<div className="flex items-center gap-2">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						data-testid="patient-camera-scan-button"
 						onClick={() => setScannerModalOpen(true)}
-						className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[32px] min-w-[44px] px-3.5 py-2 text-xs font-bold rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--teal-surface)] text-[var(--ink)] border border-[var(--line-strong)] transition-colors shadow-xs cursor-pointer"
+						className="gap-1.5 min-h-[44px] sm:min-h-[32px] min-w-[44px] px-3.5 text-xs font-bold rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--teal-surface)] shadow-xs"
 					>
 						<Camera className="w-4 h-4 text-[var(--teal)]" aria-hidden="true" />
 						<span>Скан камерой</span>
-					</button>
+					</DenteButton>
 					<label className="cursor-pointer inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[32px] min-w-[44px] px-3.5 py-2 text-xs font-bold rounded-xl bg-[var(--teal)] hover:bg-[var(--teal-dark)] text-white border border-[var(--teal)] transition-colors shadow-sm disabled:opacity-50">
 						{uploading ? "Загружаю…" : "Прикрепить файл"}
 						<input

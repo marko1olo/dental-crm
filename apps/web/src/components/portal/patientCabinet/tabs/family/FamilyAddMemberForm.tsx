@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../../../ui/DenteButton";
 import { FamilyAddMemberFields } from "./FamilyAddMemberFields";
 
 export interface FamilyAddMemberFormProps {
@@ -45,17 +46,16 @@ export const FamilyAddMemberForm: React.FC<FamilyAddMemberFormProps> = ({
 			onSubmit={onSubmit}
 			data-testid="form-add-family-member"
 			style={{
-				background: "var(--pc-surface, #ffffff)",
-				border: "1px solid var(--pc-primary, #0284c7)",
+				background: "var(--paper)",
+				border: "1px solid var(--primary)",
 				borderRadius: "10px",
 				padding: "16px",
 				display: "flex",
 				flexDirection: "column",
 				gap: "12px",
-				boxShadow: "0 2px 10px rgba(2, 132, 199, 0.08)",
 			}}
 		>
-			<strong style={{ fontSize: "0.9375rem", color: "var(--pc-text-main, #0f172a)" }}>
+			<strong style={{ fontSize: "0.9375rem", color: "var(--ink)" }}>
 				Новый член семьи
 			</strong>
 
@@ -84,13 +84,13 @@ export const FamilyAddMemberForm: React.FC<FamilyAddMemberFormProps> = ({
 				</label>
 			</div>
 
-			<div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "6px" }}>
-				<button type="button" className="pc-btn-secondary" onClick={onCancel} style={{ minHeight: "44px", padding: "8px 16px", fontSize: "0.8125rem" }}>
+			<div className="flex justify-end gap-2 mt-1.5">
+				<DenteButton variant="secondary" size="md" onClick={onCancel}>
 					Отмена
-				</button>
-				<button type="submit" className="pc-btn-primary" style={{ minHeight: "44px", padding: "8px 18px", fontSize: "0.8125rem", fontWeight: 600 }}>
+				</DenteButton>
+				<DenteButton type="submit" variant="primary" size="md">
 					Добавить в семью
-				</button>
+				</DenteButton>
 			</div>
 		</form>
 	);

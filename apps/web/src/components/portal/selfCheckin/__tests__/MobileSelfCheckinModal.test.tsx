@@ -4,8 +4,13 @@ import { describe, it } from "node:test";
 import React, { createElement } from "react";
 globalThis.React = React;
 import { renderToStaticMarkup } from "react-dom/server";
-const { MobileSelfCheckinModal } = await import("../MobileSelfCheckinModal");
-const { SelfCheckinConsentsSection, DEFAULT_CONSENTS } = await import("../SelfCheckinConsentsSection");
+import { MobileSelfCheckinModal } from "../MobileSelfCheckinModal";
+import { SelfCheckinConsentsSection, DEFAULT_CONSENTS } from "../SelfCheckinConsentsSection";
+import {
+	PHYSIOLOGICAL_NORM_SOMATIC_QUESTIONNAIRE,
+	createPhysiologicalNormSomaticQuestionnaire,
+	evaluateSomaticRisks,
+} from "../SomaticQuestionnaireEngine";
 
 describe("MobileSelfCheckinModal Component & 1-Touch Checkin Flow", () => {
 	it("renders 1-Touch Checkin screen with 4 digits input and instant ticket button without mandatory 3-signature maze", () => {

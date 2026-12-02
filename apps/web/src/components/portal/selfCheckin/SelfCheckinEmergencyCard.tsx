@@ -9,6 +9,7 @@
 
 import React, { memo } from "react";
 import { AlertCircle } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import { triggerHaptic } from "../../../native/mobileBridge";
 
 export interface SelfCheckinEmergencyCardProps {
@@ -34,57 +35,28 @@ export const SelfCheckinEmergencyCard: React.FC<SelfCheckinEmergencyCardProps> =
 
 	return (
 		<div
-			style={{
-				padding: "16px",
-				borderRadius: "14px",
-				border: "2px solid var(--amber, #f59e0b)",
-				backgroundColor: "var(--amber-soft, rgba(245, 158, 11, 0.08))",
-				marginBottom: "14px",
-				textAlign: "center",
-			}}
+			className="p-4 rounded-[14px] border-2 border-[var(--warning)] bg-[var(--warning-soft)] mb-3.5 text-center"
 		>
 			<div
-				style={{
-					display: "flex",
-					alignItems: "center",
-					justifyContent: "center",
-					gap: "8px",
-					marginBottom: "8px",
-					color: "var(--amber, #d97706)",
-					fontWeight: 800,
-					fontSize: "16px",
-				}}
+				className="flex items-center justify-center gap-2 mb-2 text-[var(--warning)] font-extrabold text-base"
 			>
 				<AlertCircle size={24} />
 				<span>Экстренный приём при острой боли</span>
 			</div>
-			<p style={{ fontSize: "14px", color: "var(--ink)", margin: "0 0 14px 0", lineHeight: "1.4" }}>
+			<p className="text-sm text-[var(--ink)] m-0 mb-3.5 leading-snug">
 				Дежурный врач примет вас вне очереди. Нажмите кнопку ниже для вызова врача и получения экстренного талона.
 			</p>
-			<button
-				type="button"
-				className="selfcheckin-btn-primary"
-				style={{
-					width: "100%",
-					minHeight: "56px",
-					backgroundColor: "var(--amber, #f59e0b)",
-					borderColor: "var(--amber, #f59e0b)",
-					color: "#ffffff",
-					fontSize: "16px",
-					fontWeight: 800,
-					display: "flex",
-					alignItems: "center",
-					justifyContent: "center",
-					gap: "10px",
-					cursor: "pointer",
-					borderRadius: "12px",
-				}}
+			<DenteButton
+				variant="primary"
+				size="lg"
+				fullWidth
+				clinicalAutonomy
 				onClick={handleEmergency}
 				data-testid="kiosk-emergency-action-btn"
+				leftIcon={<AlertCircle className="w-5 h-5 shrink-0" />}
 			>
-				<AlertCircle size={22} />
-				<span>Вызвать дежурного врача — Экстренный талон</span>
-			</button>
+				Вызвать дежурного врача — Экстренный талон
+			</DenteButton>
 		</div>
 	);
 });

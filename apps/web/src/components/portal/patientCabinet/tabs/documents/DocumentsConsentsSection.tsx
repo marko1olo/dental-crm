@@ -2,6 +2,7 @@ import React from "react";
 import { AlertTriangle, Eye, FileCheck, ShieldCheck, Smartphone } from "lucide-react";
 import type { PatientPersonalCabinetData, PatientStatutoryConsent } from "../../patientCabinetEngine";
 import { generateConsentPrintHtml, openPrintWindow } from "../../patientCabinetEngine";
+import { DenteButton } from "../../../../ui/DenteButton";
 
 export interface DocumentsConsentsSectionProps {
 	readonly consents: PatientPersonalCabinetData["consents"];
@@ -59,39 +60,42 @@ export const DocumentsConsentsSection: React.FC<DocumentsConsentsSectionProps> =
 									<span className="pc-hash-text">
 										Криптографический хеш ПЭП (SHA-256): <code>{consent.signatureAudit.integrityHash}</code>
 									</span>
-									<button
-										type="button"
+									<DenteButton
+										variant="secondary"
+										size="sm"
 										className="pc-btn-secondary pc-btn-compact"
+										leftIcon={<Eye className="w-3.5 h-3.5" />}
 										data-testid={`print-signed-consent-btn-${consent.id}`}
 										data-legacy-testid={`view-consent-btn-${consent.id}`}
 										onClick={() => handlePrintSigned(consent)}
 									>
-										<Eye size={13} />
-										<span>Бланк со штампом подписи</span>
-									</button>
+										Бланк со штампом подписи
+									</DenteButton>
 								</div>
 							)}
 							{!isSigned && (
 								<div className="pc-consent-actions-row">
-									<button
-										type="button"
-										className="pc-btn-primary pc-sign-btn"
+									<DenteButton
+										variant="secondary"
+										size="sm"
+										className="pc-btn-secondary pc-sign-btn !border-[var(--primary)]/40 !text-[var(--primary)] font-semibold"
+										leftIcon={<Smartphone className="w-3.5 h-3.5" />}
 										onClick={() => onStartConsentSigning(consent)}
 										data-testid={`sign-consent-btn-${consent.id}`}
 										data-legacy-testid={`sign-sms-btn-${consent.id}`}
 									>
-										<Smartphone size={16} />
-										<span>Подписать по SMS</span>
-									</button>
-									<button
-										type="button"
+										Подписать по SMS
+									</DenteButton>
+									<DenteButton
+										variant="secondary"
+										size="sm"
 										className="pc-btn-secondary pc-btn-compact"
+										leftIcon={<Eye className="w-3.5 h-3.5" />}
 										data-testid={`preview-consent-btn-${consent.id}`}
 										onClick={() => openPrintWindow(generateConsentPrintHtml(consent, data))}
 									>
-										<Eye size={13} />
-										<span>Печатный бланк</span>
-									</button>
+										Печатный бланк
+									</DenteButton>
 								</div>
 							)}
 						</div>

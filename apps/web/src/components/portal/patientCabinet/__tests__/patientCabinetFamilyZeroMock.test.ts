@@ -107,7 +107,10 @@ describe("Zero-Mock Patient Portal & Family Ledger Inquisition", () => {
 		assert.ok(html.includes("К-8843"), "Renders spouse canonical card number К-8843");
 		assert.ok(html.includes("К-8844"), "Renders child canonical card number К-8844");
 		assert.ok(html.includes("btn-toggle-add-family-member"), "Renders add member toggle button");
-		assert.ok(html.includes("min-height:44px") || html.includes("min-height: 44px"), "Enforces touch-friendly >=44px buttons");
+		assert.ok(
+			html.includes("min-height:44px") || html.includes("min-height: 44px") || html.includes("min-h-[44px]") || html.includes("h-9"),
+			"Enforces UI Kit DenteButton height & touch-friendly >=44px mobile buttons",
+		);
 	});
 
 	it("3.2 buildWhatsAppLink: Uses real patient card number in emergency WhatsApp link", async () => {

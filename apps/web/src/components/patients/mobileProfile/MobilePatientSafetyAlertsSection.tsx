@@ -2,6 +2,7 @@ import { AlertOctagon, HeartPulse, ShieldCheck } from "lucide-react";
 import React, { useCallback } from "react";
 import type { PatientCoreDraft } from "../../../AppConstants";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 
 export interface SomaticRiskFlagItem {
 	id: string;
@@ -91,13 +92,14 @@ export function MobilePatientSafetyAlertsSection({
 							Соматически здоров / физиологическая норма
 						</span>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
 						onClick={onOpenCardTab || handleApplySomaticNorm}
-						className="min-h-[44px] px-2.5 py-1 text-xs font-semibold text-[var(--primary)] hover:underline inline-flex items-center cursor-pointer"
+						className="min-h-[44px] px-2.5 py-1 text-xs font-semibold text-[var(--primary)] hover:underline"
 					>
 						Изменить
-					</button>
+					</DenteButton>
 				</div>
 			) : null}
 		</div>

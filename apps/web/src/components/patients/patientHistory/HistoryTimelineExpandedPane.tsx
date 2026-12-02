@@ -1,6 +1,7 @@
 import React from "react";
 import { ClipboardList, ExternalLink, PanelRight, Printer, ShieldCheck } from "lucide-react";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 import type { ClinicalVisitItem } from "./types";
 import { TimelineSoapGrid } from "./TimelineSoapGrid";
 import { TimelineAttachmentsSection } from "./TimelineAttachmentsSection";
@@ -33,23 +34,23 @@ export const HistoryTimelineExpandedPane: React.FC<HistoryTimelineExpandedPanePr
 
 				<div className="clinical-actions-btn-group">
 					{onOpenDetailDrawer && (
-						<button type="button" onClick={() => onOpenDetailDrawer(visit)} className="clinical-btn-print" data-testid={`btn-detail-drawer-${visit.id}`} title="Открыть подробный протокол в боковой панели">
+						<DenteButton type="button" variant="secondary" size="sm" onClick={() => onOpenDetailDrawer(visit)} className="clinical-btn-print" data-testid={`btn-detail-drawer-${visit.id}`} title="Открыть подробный протокол в боковой панели">
 							<PanelRight className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
 							<span>Шторка протокола</span>
-						</button>
+						</DenteButton>
 					)}
-					<button type="button" onClick={() => handleExtract?.(visit)} className="clinical-btn-print" data-testid={`btn-extract-record-${visit.id}`} title="Сформировать медицинскую выписку из карты">
+					<DenteButton type="button" variant="secondary" size="sm" onClick={() => handleExtract?.(visit)} className="clinical-btn-print" data-testid={`btn-extract-record-${visit.id}`} title="Сформировать медицинскую выписку из карты">
 						<Printer className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
 						<span>Выписка из карты</span>
-					</button>
-					<button type="button" onClick={() => onAddToTreatmentPlan(visit)} className="clinical-btn-plan" data-testid={`btn-add-to-plan-${visit.id}`} title="Включить клинический диагноз и манипуляцию в план лечения">
+					</DenteButton>
+					<DenteButton type="button" variant="secondary" size="sm" onClick={() => onAddToTreatmentPlan(visit)} className="clinical-btn-plan" data-testid={`btn-add-to-plan-${visit.id}`} title="Включить клинический диагноз и манипуляцию в план лечения">
 						<ClipboardList className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
 						<span>В план лечения</span>
-					</button>
-					<button type="button" onClick={() => { if (onNavigateToVisit) onNavigateToVisit(visit.id); else showToast(`Переход к протоколу визита ${visit.id}`, "info"); }} className="clinical-btn-goto" data-testid={`btn-goto-visit-${visit.id}`} title="Перейти к полной карте приёма">
+					</DenteButton>
+					<DenteButton type="button" variant="secondary" size="sm" onClick={() => { if (onNavigateToVisit) onNavigateToVisit(visit.id); else showToast(`Переход к протоколу визита ${visit.id}`, "info"); }} className="clinical-btn-goto" data-testid={`btn-goto-visit-${visit.id}`} title="Перейти к полной карте приёма">
 						<span>К визиту</span>
 						<ExternalLink className="w-3.5 h-3.5 shrink-0" />
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

@@ -1,4 +1,5 @@
 import type React from "react";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface BookingSmsCodeInputProps {
 	readonly patientPhone: string;
@@ -19,7 +20,7 @@ export const BookingSmsCodeInput: React.FC<BookingSmsCodeInputProps> = ({
 }) => {
 	return (
 		<div className="flex flex-col gap-3">
-			<div className="p-2.5 rounded-lg bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 text-xs text-teal-800 dark:text-teal-300">
+			<div className="p-2.5 rounded-lg bg-[var(--primary-soft)] border border-[var(--primary)]/25 text-xs text-[var(--ink)]">
 				Код подтверждения отправлен в СМС на {patientPhone || "указанный номер"}
 			</div>
 
@@ -34,13 +35,15 @@ export const BookingSmsCodeInput: React.FC<BookingSmsCodeInputProps> = ({
 					aria-label="Код из СМС"
 				/>
 
-				<button
+				<DenteButton
+					variant="primary"
+					size="md"
 					type="button"
 					className="dbw-sms-verify-btn min-h-[44px]"
 					onClick={onVerifySmsCode}
 				>
 					Проверить
-				</button>
+				</DenteButton>
 			</div>
 
 			{smsResendCountdown > 0 ? (
@@ -48,13 +51,15 @@ export const BookingSmsCodeInput: React.FC<BookingSmsCodeInputProps> = ({
 					Повторный код можно запросить через {smsResendCountdown} сек.
 				</div>
 			) : (
-				<button
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					type="button"
-					className="text-xs text-slate-500 dark:text-slate-400 underline text-left font-medium"
+					className="text-xs text-[var(--ink-muted)] underline text-left font-medium justify-start px-0"
 					onClick={onSendSmsCode}
 				>
 					Отправить код ещё раз
-				</button>
+				</DenteButton>
 			)}
 		</div>
 	);

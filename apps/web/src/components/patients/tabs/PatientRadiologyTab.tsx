@@ -3,6 +3,7 @@ import { AlertCircle, RefreshCw } from "lucide-react";
 import type { ImagingStudy } from "@dental/shared";
 import { DEMO_SHOWCASE_ORG_ID } from "@dental/shared";
 import { PatientRadiologyGallery } from "../PatientRadiologyGallery";
+import { DenteButton } from "../../ui";
 import { usePatientRadiologyLogic } from "./radiology/usePatientRadiologyLogic";
 import { PatientRadiologyToolbar } from "./radiology/PatientRadiologyToolbar";
 import { PatientRadiologyEmptyState } from "./radiology/PatientRadiologyEmptyState";
@@ -57,13 +58,15 @@ export const PatientRadiologyTab: React.FC<PatientRadiologyTabProps> = ({
 						<AlertCircle className="w-4 h-4 shrink-0" />
 						<span>{logic.error}</span>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={logic.loadPatientStudies}
-						className="h-7 px-2.5 rounded-md bg-[var(--paper)] border border-rose-500/30 font-semibold hover:bg-rose-500/20 text-xs"
+						className="border-rose-500/30 hover:bg-rose-500/20"
 					>
 						Повторить
-					</button>
+					</DenteButton>
 				</div>
 			) : logic.sortedStudies.length === 0 ? (
 				<PatientRadiologyEmptyState onUpload={() => logic.setShowHotFolder(true)} />

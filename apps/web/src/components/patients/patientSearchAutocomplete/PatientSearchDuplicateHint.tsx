@@ -1,6 +1,7 @@
 import type { Patient } from "@dental/shared";
 import { AlertTriangle } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 import type { PotentialDuplicateItem } from "../patientSearchFuzzy";
 
 export interface PatientSearchDuplicateHintProps {
@@ -32,22 +33,26 @@ export const PatientSearchDuplicateHint: React.FC<PatientSearchDuplicateHintProp
 				</div>
 			</div>
 			<div className="flex items-center gap-2 pt-0.5 flex-wrap">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					data-testid="continue-quick-create-btn"
 					onClick={onTriggerQuickCreate}
-					className="h-8 max-md:min-h-[44px] max-md:h-11 px-3 rounded-lg text-xs font-medium bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer transition-colors"
+					className="px-3 text-xs font-medium"
 				>
 					Продолжить создание
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="sm"
 					data-testid="open-existing-patient-btn"
 					onClick={() => onSelect(potentialDuplicate.patient)}
-					className="h-8 max-md:min-h-[44px] max-md:h-11 px-3 rounded-lg text-xs font-medium bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] cursor-pointer transition-colors shadow-xs"
+					className="px-3 text-xs font-medium shadow-xs"
 				>
 					Открыть существующего
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

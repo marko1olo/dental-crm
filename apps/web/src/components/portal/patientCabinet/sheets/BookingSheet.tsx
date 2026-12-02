@@ -2,6 +2,7 @@ import React from "react";
 import { Calendar, X } from "lucide-react";
 import { PublicBookingWidget } from "../../../booking/PublicBookingWidget";
 import type { PatientPersonalCabinetData } from "../engine/patientCabinetProfileTypes";
+import { DenteButton } from "../../../ui/DenteButton";
 
 export interface BookingSheetProps {
 	readonly isOpen: boolean;
@@ -72,14 +73,15 @@ export const BookingSheet: React.FC<BookingSheetProps> = ({
 							Онлайн-запись на приём
 						</h3>
 					</div>
-					<button
-						type="button"
-						className="pc-close-btn"
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						className="pc-close-btn !w-9 !h-9 !px-0"
 						onClick={onClose}
 						aria-label="Закрыть"
 					>
-						<X size={18} />
-					</button>
+						<X className="w-4 h-4" />
+					</DenteButton>
 				</div>
 
 				{/* Canonical Booking Widget with real live backend slots */}

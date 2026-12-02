@@ -1,5 +1,6 @@
 import React from "react";
 import { Tag } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import { REGISTRY_SERVICE_TAGS } from "./constants";
 import type { PatientGeneralInfo, PatientGeneralInfoUpdateFn } from "./types";
 
@@ -27,15 +28,15 @@ export const RegistryNotesCard: React.FC<RegistryNotesCardProps> = ({
 				{REGISTRY_SERVICE_TAGS.map((tag) => {
 					const active = Array.isArray(patient?.serviceAlertTags) && patient.serviceAlertTags.includes(tag);
 					return (
-						<button
-							key={tag} type="button"
-							className={`min-h-[44px] sm:min-h-[28px] text-[11px] px-2 py-0.5 rounded-lg font-semibold transition-all border cursor-pointer inline-flex items-center gap-1 ${
-								active ? "bg-amber-500 text-white border-amber-600 shadow-2xs font-bold" : "border border-[var(--glass-border)] bg-[var(--paper-strong)] text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+						<DenteButton
+							key={tag} type="button" variant="secondary" size="sm"
+							className={`min-h-[44px] sm:min-h-[28px] h-7 text-[11px] px-2 font-semibold gap-1 ${
+								active ? "bg-amber-500 hover:bg-amber-600 text-white border-amber-600 shadow-2xs font-bold" : ""
 							}`}
 							onClick={() => onToggleServiceTag(tag)} data-testid={`chip-service-tag-${tag}`} disabled={disabled}
 						>
 							<span>{tag}</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

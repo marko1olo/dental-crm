@@ -1,5 +1,6 @@
 import React, { type ChangeEvent } from "react";
 import type { PatientAdministrativeProfile } from "@dental/shared";
+import { DenteButton } from "../ui";
 import type {
 	PatientAdministrativeProfileDraft,
 	WeekdayOption,
@@ -38,8 +39,10 @@ export const PatientSchedulePreferencesFields: React.FC<PatientSchedulePreferenc
 				{weekdayOptions.map((day) => {
 					const weekdaySelected = (draft.preferredAppointmentWeekdays ?? []).includes(day.value);
 					return (
-						<button
+						<DenteButton
 							aria-pressed={weekdaySelected}
+							variant={weekdaySelected ? "primary" : "secondary"}
+							size="sm"
 							className={weekdaySelected ? "active" : ""}
 							key={`patient-weekday-${day.value}`}
 							type="button"
@@ -52,7 +55,7 @@ export const PatientSchedulePreferencesFields: React.FC<PatientSchedulePreferenc
 							}}
 						>
 							{day.label}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</fieldset>

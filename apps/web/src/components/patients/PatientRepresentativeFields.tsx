@@ -1,5 +1,6 @@
 import React, { type ChangeEvent } from "react";
 import { formatPhoneNumber, formatRussianPassport } from "../../utils/inputSanitation";
+import { DenteButton } from "../ui";
 import type { PatientAdministrativeProfileDraft } from "./patientsViewModules";
 
 type TextFieldChangeEvent = ChangeEvent<HTMLInputElement | HTMLTextAreaElement>;
@@ -47,19 +48,21 @@ export const PatientRepresentativeFields: React.FC<PatientRepresentativeFieldsPr
 							draft.legalRepresentativeRelationship === opt.value ||
 							draft.legalRepresentativeRelationship?.toLowerCase() === opt.value.toLowerCase();
 						return (
-							<button
+							<DenteButton
 								key={opt.value}
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={(e) => { e.preventDefault(); handleSelectRelationship(opt.value, opt.recipient); }}
-								className={`min-h-[44px] sm:min-h-[32px] px-3.5 py-1.5 text-xs font-semibold rounded-lg border transition-all cursor-pointer inline-flex items-center justify-center ${
+								className={`min-h-[44px] sm:min-h-[32px] px-3.5 text-xs font-semibold ${
 									isSelected
 										? "bg-teal-500/15 text-[var(--teal)] border-[var(--teal)] shadow-xs font-bold"
-										: "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--line-strong)] hover:bg-[var(--paper-hover)]"
+										: "bg-[var(--paper-soft)]"
 								}`}
 								data-testid={`admin-rep-chip-${opt.value.toLowerCase()}`}
 							>
 								{opt.label}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

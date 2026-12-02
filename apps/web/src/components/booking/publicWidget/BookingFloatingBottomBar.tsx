@@ -1,5 +1,6 @@
 import type React from "react";
 import { ArrowRight } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import { formatRussianDate } from "../bookingUtils";
 import type { BookingFloatingBottomBarProps } from "./types";
 
@@ -56,7 +57,9 @@ export const BookingFloatingBottomBar: React.FC<BookingFloatingBottomBarProps> =
 					</div>
 				</div>
 
-				<button
+				<DenteButton
+					variant="primary"
+					size="md"
 					type="button"
 					onClick={handleClick}
 					disabled={isSubmitting}
@@ -72,7 +75,7 @@ export const BookingFloatingBottomBar: React.FC<BookingFloatingBottomBarProps> =
 							<ArrowRight size={16} />
 						</>
 					)}
-				</button>
+				</DenteButton>
 			</div>
 		</aside>
 	);

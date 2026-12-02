@@ -1,5 +1,6 @@
 import React from "react";
 import { Delete } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 import { PIN_KEYS } from "./doctorPrivacyShieldHelpers";
 
 export interface DoctorPrivacyShieldPinPadProps {
@@ -18,103 +19,54 @@ export const DoctorPrivacyShieldPinPad: React.FC<DoctorPrivacyShieldPinPadProps>
 	onBackspace,
 }) => {
 	return (
-		<div
-			style={{
-				display: "grid",
-				gridTemplateColumns: "repeat(3, 1fr)",
-				gap: "10px",
-				width: "100%",
-				maxWidth: "230px",
-				marginBottom: "16px",
-			}}
-		>
+		<div className="grid grid-cols-3 gap-2.5 w-full max-w-[230px] mb-4">
 			{PIN_KEYS.flat().map((key) => {
 				if (key === "C") {
 					return (
-						<button
+						<DenteButton
 							key="clear"
-							type="button"
+							variant="ghost"
+							size="lg"
 							onClick={onClear}
 							disabled={loading || pin.length === 0}
-							style={{
-								width: "56px",
-								height: "56px",
-								borderRadius: "50%",
-								border: "1px solid rgba(255, 255, 255, 0.08)",
-								backgroundColor: "rgba(255, 255, 255, 0.04)",
-								color: "rgba(255, 255, 255, 0.65)",
-								fontSize: "14px",
-								fontWeight: 600,
-								display: "flex",
-								alignItems: "center",
-								justifyContent: "center",
-								cursor: loading || pin.length === 0 ? "default" : "pointer",
-								opacity: loading || pin.length === 0 ? 0.4 : 1,
-								transition: "all 0.15s ease",
-							}}
+							className="w-14 h-14 rounded-full border border-white/10 bg-white/5 text-white/70 hover:text-white text-sm font-semibold mx-auto"
 							title="Очистить PIN-код (Esc)"
 							aria-label="Очистить ввод"
 						>
 							C
-						</button>
+						</DenteButton>
 					);
 				}
 
 				if (key === "BACKSPACE") {
 					return (
-						<button
+						<DenteButton
 							key="backspace"
-							type="button"
+							variant="ghost"
+							size="lg"
 							onClick={onBackspace}
 							disabled={loading || pin.length === 0}
-							style={{
-								width: "56px",
-								height: "56px",
-								borderRadius: "50%",
-								border: "1px solid rgba(255, 255, 255, 0.08)",
-								backgroundColor: "rgba(255, 255, 255, 0.04)",
-								color: "rgba(255, 255, 255, 0.75)",
-								display: "flex",
-								alignItems: "center",
-								justifyContent: "center",
-								cursor: loading || pin.length === 0 ? "default" : "pointer",
-								opacity: loading || pin.length === 0 ? 0.4 : 1,
-								transition: "all 0.15s ease",
-							}}
+							className="w-14 h-14 rounded-full border border-white/10 bg-white/5 text-white/75 hover:text-white mx-auto"
 							title="Стереть последнюю цифру (Backspace)"
 							aria-label="Стереть последнюю цифру"
 						>
 							<Delete size={18} />
-						</button>
+						</DenteButton>
 					);
 				}
 
 				return (
-					<button
+					<DenteButton
 						key={key}
-						type="button"
+						variant="ghost"
+						size="lg"
 						onClick={() => onKeyPress(key)}
 						disabled={loading || pin.length >= 4}
-						style={{
-							width: "56px",
-							height: "56px",
-							borderRadius: "50%",
-							border: "1px solid rgba(255, 255, 255, 0.09)",
-							backgroundColor: "rgba(255, 255, 255, 0.06)",
-							color: "#ffffff",
-							fontSize: "20px",
-							fontWeight: 600,
-							display: "flex",
-							alignItems: "center",
-							justifyContent: "center",
-							cursor: loading || pin.length >= 4 ? "default" : "pointer",
-							opacity: loading || pin.length >= 4 ? 0.5 : 1,
-							transition: "all 0.15s ease",
-						}}
+						className="w-14 h-14 rounded-full border border-white/10 bg-white/10 text-white text-xl font-semibold mx-auto"
 						aria-label={`Цифра ${key}`}
 					>
 						{key}
-					</button>
+					</DenteButton>
 				);
 			})}
 		</div>

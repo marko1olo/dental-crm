@@ -1,5 +1,6 @@
 import React from "react";
 import { AlertTriangle } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 interface ArchiveConfirmModalProps {
 	isBlacklisted: boolean;
@@ -84,23 +85,25 @@ export const ArchiveConfirmModal: React.FC<ArchiveConfirmModalProps> = ({
 				</div>
 			)}
 			<div className="flex space-x-2 pt-2">
-				<button
+				<DenteButton
 					type="button"
+					variant="destructive"
 					onClick={onConfirm}
 					disabled={isApplying}
 					title="Подтвердить действие"
-					className="flex-1 min-h-[44px] sm:min-h-[32px] px-4 py-2.5 rounded-xl bg-[var(--bad-fg)] hover:opacity-90 text-white text-xs font-bold transition-all disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center justify-center"
+					className="flex-1 min-h-[44px] sm:min-h-[32px] px-4 rounded-xl text-xs font-bold"
 				>
 					{isApplying ? "Применяем…" : "Подтвердить"}
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={onCancel}
 					title="Отмена действия"
-					className="flex-1 min-h-[44px] sm:min-h-[32px] px-4 py-2.5 rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--ink)] border border-[var(--line)] text-xs font-semibold transition-colors inline-flex items-center justify-center"
+					className="flex-1 min-h-[44px] sm:min-h-[32px] px-4 rounded-xl text-xs font-semibold"
 				>
 					Отмена
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

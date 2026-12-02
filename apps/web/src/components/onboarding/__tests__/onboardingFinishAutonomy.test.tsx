@@ -23,6 +23,7 @@ import {
 	renderOnboardingWizardTree,
 	type OnboardingWizardModalProps,
 } from "../OnboardingWizardModal";
+import { DenteButton } from "../../ui/DenteButton";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 function expect(actual: any) {
@@ -72,7 +73,7 @@ function findFinishButton(tree: any) {
 	return findElement(
 		tree,
 		(node) =>
-			node?.type === "button" &&
+			(node?.type === "button" || node?.type === DenteButton) &&
 			(node?.props?.children === "Завершить настройку" ||
 				(Array.isArray(node?.props?.children) &&
 					node.props.children.includes("Завершить настройку"))),
@@ -83,7 +84,7 @@ function findNextButton(tree: any) {
 	return findElement(
 		tree,
 		(node) =>
-			node?.type === "button" &&
+			(node?.type === "button" || node?.type === DenteButton) &&
 			(node?.props?.children === "Дальше" ||
 				(Array.isArray(node?.props?.children) &&
 					node.props.children.some(
@@ -311,13 +312,13 @@ describe("Onboarding Wizard Finish Autonomy (Mandates 8e, 8n)", () => {
 
 		// Verify markup rendered to string has an enabled button without disabled attribute
 		const html = renderToString(<OnboardingWizardModal {...props} />);
-		expect(html).toContain(">Завершить настройку</button>");
+		expect(html).toMatch(/>(?:<span[^>]*>)?Завершить настройку(?:<\/span>)?<\/button>/);
 
 		const finishButtonMatch = html.match(
-			/<button[^>]*>Завершить настройку<\/button>/,
+			/<button[^>]*>(?:<span[^>]*>)?Завершить настройку(?:<\/span>)?<\/button>/,
 		);
 		expect(finishButtonMatch).not.toBeNull();
-		expect(finishButtonMatch![0]).not.toContain("disabled");
+		expect(/\sdisabled(?:=""|=|\s|>)/.test(finishButtonMatch![0])).toBeFalsy();
 
 		// aria-describedby points to guidance explaining draft completion
 		expect(finishButton.props["aria-describedby"]).toBe(
@@ -416,10 +417,10 @@ describe("Onboarding Wizard Finish Autonomy (Mandates 8e, 8n)", () => {
 		expect(html).toContain("Дальше");
 
 		const nextButtonMatch = html.match(
-			/<button[^>]*class="primary-button"[^>]*>Дальше/,
+			/<button[^>]*class="[^"]*primary-button[^"]*"[^>]*>(?:<span[^>]*>)?Дальше/,
 		);
 		expect(nextButtonMatch).not.toBeNull();
-		expect(nextButtonMatch![0]).not.toContain("disabled");
+		expect(/\sdisabled(?:=""|=|\s|>)/.test(nextButtonMatch![0])).toBeFalsy();
 
 		// Clicking 'Дальше' successfully navigates forward to 'done'
 		expect(typeof nextButton.props.onClick).toBe("function");

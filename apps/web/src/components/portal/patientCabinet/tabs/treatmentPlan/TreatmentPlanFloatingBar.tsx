@@ -1,5 +1,6 @@
 import React from "react";
 import { Calendar } from "lucide-react";
+import { DenteButton } from "../../../../ui/DenteButton";
 
 interface TreatmentPlanFloatingBarProps {
 	readonly nextStageTitle?: string | undefined;
@@ -44,31 +45,15 @@ export const TreatmentPlanFloatingBar: React.FC<TreatmentPlanFloatingBarProps> =
 				</strong>
 			</div>
 
-			<button
-				type="button"
+			<DenteButton
+				variant="primary"
+				size="lg"
 				onClick={onBookAppointment}
 				data-testid="book-next-stage-btn"
-				style={{
-					minHeight: "48px",
-					padding: "10px 18px",
-					borderRadius: "12px",
-					backgroundColor: "var(--primary, #0d9488)",
-					color: "#ffffff",
-					fontWeight: 600,
-					fontSize: "14px",
-					border: "none",
-					display: "flex",
-					alignItems: "center",
-					gap: "8px",
-					cursor: "pointer",
-					touchAction: "manipulation",
-					boxShadow: "0 4px 12px rgba(13, 148, 136, 0.22)",
-					flexShrink: 0,
-				}}
+				leftIcon={<Calendar className="w-4 h-4 shrink-0" />}
 			>
-				<Calendar size={18} />
-				<span>Записаться на этап</span>
-			</button>
+				Записаться на этап
+			</DenteButton>
 		</div>
 	);
 };

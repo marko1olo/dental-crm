@@ -4,6 +4,7 @@ import { TreatmentPlanCardItem } from "./TreatmentPlanCardItem";
 import type { TreatmentPlanStatusFilter, TreatmentPlansListProps } from "./plansList/treatmentPlansListTypes";
 import { TreatmentPlansToolbar } from "./plansList/TreatmentPlansToolbar";
 import { TreatmentPlansSummaryBar } from "./plansList/TreatmentPlansSummaryBar";
+import { DenteButton } from "../ui";
 
 export type { TreatmentPlanStatusFilter, TreatmentPlansListProps } from "./plansList/treatmentPlansListTypes";
 
@@ -76,15 +77,17 @@ export const TreatmentPlansList: React.FC<TreatmentPlansListProps> = React.memo(
 								: "План лечения пациента пока пуст. Вы можете составить комплексный план из каталога услуг."}
 						</p>
 						{!searchQuery && onNewPlanItem && (
-							<button
+							<DenteButton
 								type="button"
+								variant="primary"
+								size="md"
 								onClick={onNewPlanItem}
-								className="dente-btn dente-btn-primary h-9 px-4 text-xs font-semibold rounded-xl bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] inline-flex items-center gap-1.5 mt-2 transition-colors cursor-pointer"
+								className="rounded-xl mt-2"
 								data-testid="btn-add-first-plan-position"
 							>
-								<Plus size={15} />
+								<Plus className="w-4 h-4 shrink-0" />
 								<span>Добавить первую услугу в план</span>
-							</button>
+							</DenteButton>
 						)}
 					</div>
 				) : (

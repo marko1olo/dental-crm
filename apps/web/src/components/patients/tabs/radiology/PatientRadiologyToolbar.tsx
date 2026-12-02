@@ -1,5 +1,6 @@
 import React from "react";
 import { Filter, Plus, RefreshCw, Scan } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import { DicomAutoDetectStatusBadge } from "../../../imaging/DicomAutoDetectStatusBadge";
 
 interface PatientRadiologyToolbarProps {
@@ -38,49 +39,55 @@ export const PatientRadiologyToolbar: React.FC<PatientRadiologyToolbarProps> = (
 			<div className="flex items-center gap-2 flex-wrap">
 				<DicomAutoDetectStatusBadge onStudyBound={onStudyBound} />
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onOpenTactileSearch}
-					className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] shadow-2xs transition-all active:scale-95 cursor-pointer"
 					data-testid="btn-patient-tactile-search"
 					title="Тактильная матрица поиска исследований по датам и аппаратам"
 				>
-					<Filter className="w-3.5 h-3.5" />
+					<Filter className="w-3.5 h-3.5 shrink-0" />
 					<span>Матрица поиска</span>
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onOpenCtSelector}
-					className="inline-flex items-center gap-1.5 h-8 px-3 text-xs font-medium rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] shadow-2xs transition-all active:scale-95 cursor-pointer"
 					data-testid="btn-patient-open-ct-selector"
 					title="Клинический КТ-селектор"
 				>
-					<Scan className="w-3.5 h-3.5" />
+					<Scan className="w-3.5 h-3.5 shrink-0" />
 					<span>КТ-селектор</span>
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="sm"
 					onClick={onOpenHotFolder}
-					className="inline-flex items-center gap-1.5 h-8 px-3.5 text-xs font-medium rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-xs transition-all active:scale-95 cursor-pointer"
 					data-testid="btn-patient-upload-ct"
 					title="Импорт снимка из горячей папки томографа или загрузка файла"
 				>
-					<Plus className="w-3.5 h-3.5" />
+					<Plus className="w-3.5 h-3.5 shrink-0" />
 					<span>Загрузить КТ</span>
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onRefresh}
 					disabled={isLoading}
-					className="h-8 w-8 flex items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--muted)] hover:text-[var(--ink)] transition-colors cursor-pointer"
+					className="w-8 px-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 					title="Обновить список исследований"
+					aria-label="Обновить список исследований"
 					data-testid="btn-refresh-patient-radiology"
 				>
-					<RefreshCw className={`w-3.5 h-3.5 ${isLoading ? "animate-spin" : ""}`} />
-				</button>
+					<RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isLoading ? "animate-spin" : ""}`} />
+				</DenteButton>
 			</div>
 		</div>
 	);

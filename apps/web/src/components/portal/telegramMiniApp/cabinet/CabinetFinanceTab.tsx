@@ -1,5 +1,6 @@
 import React, { memo } from "react";
 import { Share2 } from "lucide-react";
+import { DenteButton } from "../../../ui/DenteButton";
 
 export interface CabinetFinanceTabProps {
 	readonly bonusBalance: number;
@@ -29,7 +30,7 @@ export const CabinetFinanceTab: React.FC<CabinetFinanceTabProps> = memo(({
 			<div className="tg-finance-balance-card">
 				<div className="flex justify-between items-center mb-2">
 					<span className="text-xs text-slate-400">Бонусный счет DENTE</span>
-					<span className="text-xs font-bold text-teal-400">1 бонус = 1 рубль</span>
+					<span className="text-xs font-bold text-[var(--primary)]">1 бонус = 1 рубль</span>
 				</div>
 				<div className="text-3xl font-black text-slate-100">
 					{bonusBalance.toLocaleString("ru-RU")} ₽
@@ -44,7 +45,7 @@ export const CabinetFinanceTab: React.FC<CabinetFinanceTabProps> = memo(({
 			{/* Карточка акции «Подари другу 1 000 ₽» */}
 			<div className="tg-referral-card">
 				<div className="flex items-center gap-2 mb-2">
-					<div className="w-8 h-8 rounded-lg bg-[var(--primary,#0d9488)]/15 text-[var(--primary,#0d9488)] flex items-center justify-center font-bold">
+					<div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center font-bold">
 						🎁
 					</div>
 					<div>
@@ -55,14 +56,15 @@ export const CabinetFinanceTab: React.FC<CabinetFinanceTabProps> = memo(({
 				<p className="text-xs text-[var(--tg-text-muted)] leading-relaxed mb-3">
 					Ваш друг получит персональный сертификат на 1 000 ₽ на первый визит или комплексную чистку, а вы — 500 бонусов DENTE сразу после его записи.
 				</p>
-				<button
-					type="button"
-					className="tg-cta-button"
+				<DenteButton
+					variant="primary"
+					size="md"
+					fullWidth
 					onClick={onShareReferral}
+					leftIcon={<Share2 className="w-4 h-4 shrink-0" />}
 				>
-					<Share2 size={16} />
-					<span>Отправить приглашение другу в Telegram</span>
-				</button>
+					Отправить приглашение другу в Telegram
+				</DenteButton>
 			</div>
 
 			{/* Детализация начислений и списаний */}

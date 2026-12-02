@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import React from "react";
 import type { WhatsappTemplateType } from "./types";
+import { DenteButton } from "../../ui";
 
 interface WhatsappTemplatePickerProps {
 	readonly hasUpcomingAppointment: boolean;
@@ -27,37 +28,39 @@ export function WhatsappTemplatePicker({
 	onApplyTemplate,
 }: WhatsappTemplatePickerProps) {
 	const templates: TemplateButtonDef[] = [
-		{ type: "reminder", title: "Напоминание", subtitle: hasUpcomingAppointment ? "К визиту" : "Плановый приём", icon: <Calendar size={12} className="text-amber-500" /> },
-		{ type: "confirmation", title: "Подтверждение", subtitle: "Ответ ДА / НЕТ", icon: <CheckCircle2 size={12} className="text-emerald-500" /> },
-		{ type: "hygiene", title: "Профгигиена", subtitle: "Раз в 6 месяцев", icon: <Sparkles size={12} className="text-cyan-500" /> },
-		{ type: "checkup", title: "Осмотр", subtitle: "После лечения", icon: <Stethoscope size={12} className="text-purple-500" /> },
-		{ type: "xray", title: "Снимок КТ", subtitle: "Диагностика", icon: <Scan size={12} className="text-cyan-500" /> },
-		{ type: "treatment_plan", title: "План лечения", subtitle: "Сметы готовы", icon: <ClipboardList size={12} className="text-indigo-500" /> },
-		{ type: "route", title: "Маршрут", subtitle: "Схема и парковка", icon: <MapPin size={12} className="text-rose-500" /> },
+		{ type: "reminder", title: "Напоминание", subtitle: hasUpcomingAppointment ? "К визиту" : "Плановый приём", icon: <Calendar size={13} className="text-[var(--muted)] shrink-0" /> },
+		{ type: "confirmation", title: "Подтвердить", subtitle: "Ответ ДА / НЕТ", icon: <CheckCircle2 size={13} className="text-[var(--muted)] shrink-0" /> },
+		{ type: "hygiene", title: "Профгигиена", subtitle: "Раз в 6 месяцев", icon: <Sparkles size={13} className="text-[var(--muted)] shrink-0" /> },
+		{ type: "checkup", title: "Осмотр", subtitle: "После лечения", icon: <Stethoscope size={13} className="text-[var(--muted)] shrink-0" /> },
+		{ type: "xray", title: "Снимок КТ", subtitle: "Диагностика", icon: <Scan size={13} className="text-[var(--muted)] shrink-0" /> },
+		{ type: "treatment_plan", title: "План лечения", subtitle: "Сметы готовы", icon: <ClipboardList size={13} className="text-[var(--muted)] shrink-0" /> },
+		{ type: "route", title: "Маршрут", subtitle: "Схема и парковка", icon: <MapPin size={13} className="text-[var(--muted)] shrink-0" /> },
 	];
 
 	return (
 		<div className="mb-3 space-y-1.5">
-			<span className="text-xs font-bold text-[var(--muted)] flex items-center gap-1">
-				<Sparkles size={12} className="text-amber-500" />
+			<span className="text-xs font-semibold text-[var(--muted)] flex items-center gap-1.5">
+				<Sparkles size={13} className="text-[var(--primary)] shrink-0" />
 				Быстрые шаблоны:
 			</span>
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
 				{templates.map((tpl) => (
-					<button
+					<DenteButton
 						key={tpl.type}
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={() => onApplyTemplate(tpl.type)}
-						className="min-h-[44px] sm:min-h-[36px] min-w-0 px-3 py-1.5 rounded-xl bg-[var(--paper-strong)] hover:bg-[var(--paper-soft)] active:scale-95 border border-[var(--line)] hover:border-[var(--primary)]/40 text-[var(--ink)] hover:text-[var(--primary)] text-xs font-semibold text-left transition-all flex flex-col justify-center cursor-pointer"
+						className="max-sm:min-h-[44px] h-auto min-w-0 px-3 py-1.5 rounded-xl bg-[var(--paper-strong)] hover:bg-[var(--paper-soft)] hover:border-[var(--primary)]/40 text-[var(--ink)] hover:text-[var(--primary)] text-xs font-semibold text-left flex-col items-start justify-center gap-0.5"
 					>
 						<span className="flex items-center gap-1.5 min-w-0">
 							{tpl.icon}
-							<span className="truncate whitespace-nowrap">{tpl.title}</span>
+							<span className="leading-snug">{tpl.title}</span>
 						</span>
-						<span className="text-[11px] text-[var(--muted)] font-normal truncate">
+						<span className="text-xs text-[var(--muted)] font-normal leading-snug">
 							{tpl.subtitle}
 						</span>
-					</button>
+					</DenteButton>
 				))}
 			</div>
 		</div>

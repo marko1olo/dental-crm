@@ -1,6 +1,7 @@
 import React, { type ChangeEvent } from "react";
 import { FileText } from "lucide-react";
 import { formatPhoneNumber } from "../../utils/inputSanitation";
+import { DenteButton } from "../ui";
 import {
 	printBlankMedicalContract,
 	printBlankMedicalConsent,
@@ -25,8 +26,10 @@ export const PatientBlankContractBanner: React.FC<{
 			</p>
 		</div>
 		<div className="flex items-center gap-2 flex-wrap">
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={() => {
 					void printBlankMedicalContract({
 						administrativeProfile: {
@@ -37,15 +40,17 @@ export const PatientBlankContractBanner: React.FC<{
 						},
 					});
 				}}
-				className="secondary-button min-h-[44px] sm:min-h-[32px] px-3.5 py-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] font-semibold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
+				className="min-h-[44px] sm:min-h-[32px] px-3.5 rounded-xl font-semibold text-xs gap-1.5 shadow-xs"
 				data-testid="admin-form-print-blank-contract-btn"
 				title="Распечатать чистый бланк договора"
 			>
 				<FileText size={15} className="shrink-0 text-amber-600 dark:text-amber-400" />
 				<span>Печать бланка договора</span>
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={() => {
 					void printBlankMedicalConsent({
 						administrativeProfile: {
@@ -56,13 +61,13 @@ export const PatientBlankContractBanner: React.FC<{
 						},
 					});
 				}}
-				className="secondary-button min-h-[44px] sm:min-h-[32px] px-3.5 py-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] font-semibold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
+				className="min-h-[44px] sm:min-h-[32px] px-3.5 rounded-xl font-semibold text-xs gap-1.5 shadow-xs"
 				data-testid="admin-form-print-blank-consent-btn"
 				title="Распечатать чистый бланк согласия на лечение"
 			>
 				<FileText size={15} className="shrink-0 text-teal-600 dark:text-teal-400" />
 				<span>Печать бланка согласия</span>
-			</button>
+			</DenteButton>
 		</div>
 	</div>
 );

@@ -177,7 +177,7 @@ describe("TelegramPatientPortalCabinet Decomposed Architecture Test Suite", () =
 		assert.ok(html.includes("Предстоящие"));
 		assert.ok(html.includes("Прошедшие"));
 		assert.ok(html.includes("Д-р Смирнов"));
-		assert.ok(html.includes("+ Записаться"));
+		assert.ok(html.includes("Записаться"));
 
 		// Bottom Nav
 		assert.ok(html.includes("Зубы"));
@@ -304,7 +304,7 @@ describe("TelegramPatientPortalCabinet Decomposed Architecture Test Suite", () =
 		// Honest Empty State for appointments when unhydrated
 		assert.ok(html.includes("Нет запланированных визитов"));
 		assert.ok(html.includes("Выберите удобное время для консультации или чистки"));
-		assert.ok(html.includes("+ Записаться"));
+		assert.ok(html.includes("Записаться"));
 	});
 
 	it("9. Honest production mode for tax deduction tab has no hardcoded demo values when setRuntimeDemoMode(false)", () => {

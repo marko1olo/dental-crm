@@ -1,5 +1,6 @@
 import { Zap } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 
 export interface PatientEmergencyIntakeCardProps {
 	readonly isEmergencyOrPrimary: boolean;
@@ -61,25 +62,16 @@ export function PatientEmergencyIntakeCard({
 					</div>
 				</div>
 			</div>
-			<button
+			<DenteButton
 				type="button"
-				style={{
-					padding: "6px 12px",
-					fontSize: "12px",
-					fontWeight: 600,
-					borderRadius: "6px",
-					cursor: "pointer",
-					flexShrink: 0,
-					backgroundColor: isEmergencyOrPrimary ? "var(--bad-fg, #f43f5e)" : "var(--paper-strong)",
-					color: isEmergencyOrPrimary ? "var(--paper-strong, #ffffff)" : "var(--ink)",
-					border: "1px solid var(--glass-border)",
-					minHeight: "36px",
-				}}
+				variant={isEmergencyOrPrimary ? "destructive" : "secondary"}
+				size="sm"
+				className="shrink-0"
 				onClick={onToggleEmergency}
 				data-testid="patient-create-emergency-toggle"
 			>
 				{isEmergencyOrPrimary ? "Отключить" : "Включить"}
-			</button>
+			</DenteButton>
 		</div>
 	);
 }

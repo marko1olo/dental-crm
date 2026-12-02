@@ -1,6 +1,7 @@
 import React from "react";
 import { ExternalLink } from "lucide-react";
 import { formatSnils, formatTaxpayerInn } from "../../../../utils/inputSanitation";
+import { DenteButton } from "../../../ui";
 import type { PatientGeneralInfo, PatientGeneralInfoUpdateFn } from "./types";
 
 interface SnilsOmsFieldsProps {
@@ -21,16 +22,18 @@ export const SnilsOmsFields: React.FC<SnilsOmsFieldsProps> = ({
 					<span className="flex items-center gap-1.5">
 						<span className="text-[9px] text-[var(--teal, #0d9488)] font-semibold">Для вычета 13%</span>
 						{onOpenTaxCertificate && (
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={onOpenTaxCertificate}
-								className="text-[10px] text-[var(--teal, #0d9488)] hover:underline font-bold cursor-pointer inline-flex items-center gap-0.5"
+								className="text-[10px] text-[var(--teal,#0d9488)] hover:underline font-bold h-auto min-h-0 p-0 gap-0.5"
 								title="Оформить справку для налогового вычета (13%)"
 								data-testid="link-order-tax-certificate"
 							>
 								<span data-testid="btn-patient-tax-deduction-tab">Справка для вычета (13%)</span>
 								<ExternalLink className="w-2.5 h-2.5" />
-							</button>
+							</DenteButton>
 						)}
 					</span>
 				</label>

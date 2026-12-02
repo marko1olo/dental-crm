@@ -1,5 +1,6 @@
 import React from "react";
 import { Plus, Search, SquareMinus, SquarePlus, X } from "lucide-react";
+import { DenteButton } from "../../ui";
 import { type ClinicalSpecialty } from "./types";
 import { HistorySpecialtyFilterChips } from "./HistorySpecialtyFilterChips";
 
@@ -52,20 +53,24 @@ export const HistoryFiltersBar: React.FC<HistoryFiltersBarProps> = React.memo(
 							data-testid="timeline-search-input"
 						/>
 						{searchQuery && (
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={onClearSearch}
-								className="clinical-search-clear-btn"
+								className="clinical-search-clear-btn min-h-0 h-6 w-6 p-0"
 								title="Очистить поиск"
 							>
 								<X className="w-3.5 h-3.5" />
-							</button>
+							</DenteButton>
 						)}
 					</div>
 
 					<div className="clinical-timeline-toggle-group" data-testid="timeline-accordion-controls">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={onExpandAll}
 							className="clinical-timeline-toggle-btn clinical-timeline-expand-all-btn"
 							title="Развернуть протоколы всех визитов"
@@ -73,9 +78,11 @@ export const HistoryFiltersBar: React.FC<HistoryFiltersBarProps> = React.memo(
 						>
 							<SquarePlus className="clinical-toggle-icon text-teal-600 dark:text-teal-400" />
 							<span>Развернуть всё</span>
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={onCollapseAll}
 							className="clinical-timeline-toggle-btn clinical-timeline-collapse-all-btn"
 							title="Свернуть все визиты в компактные строки"
@@ -83,19 +90,21 @@ export const HistoryFiltersBar: React.FC<HistoryFiltersBarProps> = React.memo(
 						>
 							<SquareMinus className="clinical-toggle-icon text-slate-500 dark:text-slate-400" />
 							<span>Свернуть всё</span>
-						</button>
+						</DenteButton>
 					</div>
 
 					{onNewAppointment && (
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
+							size="sm"
 							onClick={() => onNewAppointment(patientId || undefined)}
 							className="clinical-timeline-primary-btn"
 							data-testid="btn-timeline-new-appointment"
 						>
 							<Plus className="w-3.5 h-3.5" />
 							<span>+ Приём</span>
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			</div>

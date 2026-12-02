@@ -1,5 +1,6 @@
 import React from "react";
 import { CheckCircle2, Clock, Printer, Scan, Smartphone } from "lucide-react";
+import { DenteButton } from "../../../../ui/DenteButton";
 import type { PatientTreatmentPlan } from "../../patientCabinetEngine.js";
 import { formatRubles } from "../../patientCabinetEngine.js";
 
@@ -28,8 +29,8 @@ export const TreatmentPlanHeroCard: React.FC<TreatmentPlanHeroCardProps> = ({
 			<div className="pc-plan-hero-grid">
 				<div className="pc-ring-diagram-wrapper">
 					<svg className="pc-progress-ring" width="130" height="130" viewBox="0 0 130 130" aria-label={`Прогресс лечения: ${progressPercent}%`}>
-						<circle className="pc-ring-bg" cx="65" cy="65" r={radius} fill="none" stroke="var(--pc-border, #e2e8f0)" strokeWidth="11" />
-						<circle className="pc-ring-fill" cx="65" cy="65" r={radius} fill="none" stroke="var(--pc-primary, #0d9488)" strokeLinecap="round" strokeWidth="11" strokeDasharray={circumference} strokeDashoffset={strokeDashoffset} transform="rotate(-90 65 65)" />
+						<circle className="pc-ring-bg" cx="65" cy="65" r={radius} fill="none" stroke="var(--line)" strokeWidth="11" />
+						<circle className="pc-ring-fill" cx="65" cy="65" r={radius} fill="none" stroke="var(--primary)" strokeLinecap="round" strokeWidth="11" strokeDasharray={circumference} strokeDashoffset={strokeDashoffset} transform="rotate(-90 65 65)" />
 					</svg>
 					<div className="pc-ring-center-content">
 						<span className="pc-ring-percent">{progressPercent}%</span>
@@ -51,7 +52,7 @@ export const TreatmentPlanHeroCard: React.FC<TreatmentPlanHeroCardProps> = ({
 					<div className="pc-plan-stages-badge">
 						Выполнено <strong>{completedStages}</strong> из <strong>{totalStages}</strong> клинических этапов
 					</div>
-					<div className="pc-plan-actions-strip" data-testid="pc-plan-actions-strip" style={{ marginTop: "12px", paddingTop: "10px", borderTop: "1px dashed var(--pc-border, #cbd5e1)", display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+					<div className="pc-plan-actions-strip" data-testid="pc-plan-actions-strip" style={{ marginTop: "12px", paddingTop: "10px", borderTop: "1px dashed var(--line)", display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
 						{isPlanApproved ? (
 							<span className="pc-status-badge paid" data-testid="plan-approved-badge" style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px" }}>
 								<CheckCircle2 size={15} /><span>План согласован онлайн</span>
@@ -61,18 +62,36 @@ export const TreatmentPlanHeroCard: React.FC<TreatmentPlanHeroCardProps> = ({
 								<span className="pc-status-badge unpaid" data-testid="plan-pending-badge" style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "4px 10px" }}>
 									<Clock size={15} /><span>Требуется согласование</span>
 								</span>
-								<button type="button" className="pc-btn-primary pc-btn-compact" onClick={onApprovePlan} data-testid="approve-treatment-plan-btn" style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-									<Smartphone size={14} /><span>Согласовать план по SMS</span>
-								</button>
+								<DenteButton
+									variant="secondary"
+									size="sm"
+									onClick={onApprovePlan}
+									data-testid="approve-treatment-plan-btn"
+									leftIcon={<Smartphone className="w-3.5 h-3.5 shrink-0" />}
+								>
+									Согласовать план по SMS
+								</DenteButton>
 							</>
 						)}
-						<button type="button" className="pc-btn-secondary pc-btn-compact" onClick={onPrintEstimate} data-testid="print-treatment-plan-btn" style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-							<Printer size={14} /><span>Печать сметы</span>
-						</button>
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							onClick={onPrintEstimate}
+							data-testid="print-treatment-plan-btn"
+							leftIcon={<Printer className="w-3.5 h-3.5 shrink-0" />}
+						>
+							Печать сметы
+						</DenteButton>
 						{onOpenClinicalScans && (
-							<button type="button" className="pc-btn-secondary pc-btn-compact" onClick={onOpenClinicalScans} data-testid="open-clinical-scans-btn" style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-								<Scan size={14} /><span>{isClinicalScansOpen ? "Скрыть снимки КТ / ОПТГ" : "Снимки КТ / ОПТГ и фотопротокол"}</span>
-							</button>
+							<DenteButton
+								variant="secondary"
+								size="sm"
+								onClick={onOpenClinicalScans}
+								data-testid="open-clinical-scans-btn"
+								leftIcon={<Scan className="w-3.5 h-3.5 shrink-0" />}
+							>
+								{isClinicalScansOpen ? "Скрыть снимки КТ / ОПТГ" : "Снимки КТ / ОПТГ и фотопротокол"}
+							</DenteButton>
 						)}
 					</div>
 				</div>

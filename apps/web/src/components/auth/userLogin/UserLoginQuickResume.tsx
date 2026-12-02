@@ -1,5 +1,6 @@
 import React from "react";
 import { ArrowRight, UserCheck } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 import type { QuickResumeData } from "../authSmartIdentity";
 
 interface UserLoginQuickResumeProps {
@@ -22,14 +23,16 @@ export function UserLoginQuickResume({ quickResume, onResume }: UserLoginQuickRe
 					<div className="auth-quick-resume-role">{quickResume.roleLabel}</div>
 				</div>
 			</div>
-			<button
-				type="button"
+			<DenteButton
+				variant="primary"
+				size="sm"
 				onClick={onResume}
 				className="auth-quick-resume-btn"
 				title="Мгновенно продолжить работу под этим пользователем"
+				rightIcon={<ArrowRight size={14} />}
 			>
-				Войти <ArrowRight size={14} />
-			</button>
+				Войти
+			</DenteButton>
 		</div>
 	);
 }

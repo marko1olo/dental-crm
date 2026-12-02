@@ -12,6 +12,7 @@ import {
 	Zap,
 } from "lucide-react";
 import { useOnboardingStore } from "../../store/onboardingStore";
+import { DenteButton } from "../ui/DenteButton";
 import { Step1ClinicProfile } from "./Step1ClinicProfile";
 import { Step2ChairsSchedule } from "./Step2ChairsSchedule";
 import { Step3StarterPricelist } from "./Step3StarterPricelist";
@@ -134,7 +135,9 @@ export function RapidLaunchWizard({
 
 				<div className="wizard-top-actions">
 					{/* Быстрый старт соло-врача */}
-					<button
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						type="button"
 						className="wizard-zero-click-btn"
 						onClick={() => void handleZeroClickStart()}
@@ -142,10 +145,12 @@ export function RapidLaunchWizard({
 					>
 						<Zap size={14} aria-hidden="true" />
 						Быстрый старт (соло-врач)
-					</button>
+					</DenteButton>
 
 					{/* Prominent Skip Button (Doctor Autonomy Mandate 8e, 8n) */}
-					<button
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						type="button"
 						className="wizard-skip-top-btn"
 						onClick={() => void handleSkip()}
@@ -153,10 +158,12 @@ export function RapidLaunchWizard({
 					>
 						<FastForward size={14} aria-hidden="true" />
 						Начать приём прямо сейчас (Пропустить настройку)
-					</button>
+					</DenteButton>
 
 					{isModal && onClose && (
-						<button
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							type="button"
 							className="wizard-close-x-btn"
 							onClick={() => void handleSkip()}
@@ -164,7 +171,7 @@ export function RapidLaunchWizard({
 							aria-label="Закрыть мастер"
 						>
 							<X size={18} aria-hidden="true" />
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			</header>
@@ -188,12 +195,14 @@ export function RapidLaunchWizard({
 						const isPast = currentStepIndex > index;
 
 						return (
-							<button
+							<DenteButton
 								key={stepMeta.id}
+								variant={isCurrent ? "primary" : "secondary"}
+								size="md"
 								type="button"
 								role="tab"
 								aria-selected={isCurrent}
-								className={`wizard-step-tab ${isCurrent ? "active" : ""} ${isPast ? "completed" : ""}`}
+								className={`wizard-step-tab h-auto justify-start text-left ${isCurrent ? "active" : ""} ${isPast ? "completed" : ""}`}
 								onClick={() => setStep(stepMeta.id)}
 							>
 								<div className="step-tab-number">
@@ -207,7 +216,7 @@ export function RapidLaunchWizard({
 									<strong className="step-tab-title">{stepMeta.title}</strong>
 									<span className="step-tab-sub">{stepMeta.subtitle}</span>
 								</div>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -223,7 +232,9 @@ export function RapidLaunchWizard({
 			{/* Bottom Action Footer */}
 			<footer className="wizard-action-footer">
 				<div className="footer-left-actions">
-					<button
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						type="button"
 						className="footer-ghost-skip-btn"
 						onClick={() => void handleSkip()}
@@ -231,12 +242,14 @@ export function RapidLaunchWizard({
 					>
 						<span className="hidden sm:inline">Начать приём прямо сейчас (Пропустить настройку)</span>
 						<span className="sm:hidden">Пропустить настройку</span>
-					</button>
+					</DenteButton>
 				</div>
 
 				<div className="footer-right-actions">
 					{currentStepIndex > 0 && (
-						<button
+						<DenteButton
+							variant="secondary"
+							size="md"
 							type="button"
 							className="wizard-back-btn"
 							onClick={goToPreviousStep}
@@ -244,11 +257,13 @@ export function RapidLaunchWizard({
 						>
 							<ArrowLeft size={16} aria-hidden="true" />
 							Назад
-						</button>
+						</DenteButton>
 					)}
 
 					{currentStepIndex < totalSteps - 1 ? (
-						<button
+						<DenteButton
+							variant="primary"
+							size="md"
 							type="button"
 							className="wizard-next-primary-btn"
 							onClick={handleNextStep}
@@ -256,13 +271,15 @@ export function RapidLaunchWizard({
 						>
 							Продолжить
 							<ArrowRight size={16} aria-hidden="true" />
-						</button>
+						</DenteButton>
 					) : (
-						<button
+						<DenteButton
+							variant="primary"
+							size="md"
 							type="button"
 							className="wizard-finish-primary-btn"
 							onClick={() => void handleFinish()}
-							disabled={isSubmitting}
+							loading={isSubmitting}
 						>
 							{isSubmitting ? (
 								<>
@@ -275,7 +292,7 @@ export function RapidLaunchWizard({
 									Запустить клинику за 60 секунд
 								</>
 							)}
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			</footer>

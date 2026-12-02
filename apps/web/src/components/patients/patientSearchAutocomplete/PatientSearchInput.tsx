@@ -1,5 +1,6 @@
 import { Search, X } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 
 interface PatientSearchInputProps {
 	readonly inputRef: React.Ref<HTMLInputElement>;
@@ -41,15 +42,17 @@ export function PatientSearchInput({
 				className="dente-search-input h-8 text-xs"
 			/>
 			{query && !disabled && (
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={onClear}
-					className="dente-search-clear"
+					className="dente-search-clear min-h-0 h-6 w-6 p-0 rounded-full"
 					title="Очистить поиск"
 					aria-label="Очистить поиск"
 				>
 					<X size={13} />
-				</button>
+				</DenteButton>
 			)}
 		</div>
 	);
