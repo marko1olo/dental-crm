@@ -43,9 +43,13 @@ const SPECIALTY_ALIAS_MAP: Record<string, string> = {
 };
 
 export function resolveDoctorPreset(specialtyId: string): DoctorSpecialtyCommissionRule {
+	const fallbackPreset = DOCTOR_SPECIALTY_PAYROLL_PRESETS[0];
 	const defaultPreset =
 		DOCTOR_SPECIALTY_PAYROLL_PRESETS.find((p) => p.specialtyId === "general_dentist") ??
-		DOCTOR_SPECIALTY_PAYROLL_PRESETS[0]!;
+		fallbackPreset;
+	if (!defaultPreset) {
+		throw new Error("DOCTOR_SPECIALTY_PAYROLL_PRESETS must contain at least one preset");
+	}
 
 	const normalizedSpecialty = SPECIALTY_ALIAS_MAP[specialtyId] ?? specialtyId;
 

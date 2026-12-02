@@ -3,6 +3,7 @@ import {
 	safeLocalStorageGetItem,
 	safeLocalStorageSetItem,
 } from "../../../lib/safeLocalStorage";
+import { logger } from "../../../utils/logger";
 
 export const CLIENT_ID_STORAGE_KEY = "dente_client_instance_id_v1";
 
@@ -17,7 +18,8 @@ export function getOrCreateClientId(): string {
 			safeLocalStorageSetItem(CLIENT_ID_STORAGE_KEY, id, true);
 		}
 		return id;
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[OfflineSync] Failed to access localStorage for client ID, using fallback:", err);
 		return "browser-fallback-client";
 	}
 }

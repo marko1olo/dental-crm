@@ -16,7 +16,7 @@ export function computeGtinCheckDigit(gtin13: string): number {
 	}
 	let sum = 0;
 	for (let i = 0; i < 13; i++) {
-		const digit = Number.parseInt(gtin13[i]!, 10);
+		const digit = Number.parseInt(gtin13.charAt(i), 10);
 		const weight = i % 2 === 0 ? 3 : 1;
 		sum += digit * weight;
 	}
@@ -56,13 +56,9 @@ export function isValidGtinChecksum(gtin14: unknown): boolean {
 		return false;
 	}
 	const body = gtin14.slice(0, 13);
-	const expectedCheckDigit = Number.parseInt(gtin14[13]!, 10);
-	try {
-		const calculatedCheckDigit = computeGtinCheckDigit(body);
-		return calculatedCheckDigit === expectedCheckDigit;
-	} catch {
-		return false;
-	}
+	const expectedCheckDigit = Number.parseInt(gtin14.charAt(13), 10);
+	const res = safeComputeGtinCheckDigit(body);
+	return res.isValid && res.checkDigit === expectedCheckDigit;
 }
 
 // Special Character Constants
@@ -211,10 +207,11 @@ export function parseMdlpDataMatrix(
 	while (true) {
 		parenMatch = parenRegex.exec(normalized);
 		if (!parenMatch) break;
+		const ai = parenMatch[1];
+		const rawVal = parenMatch[2];
+		if (!ai || rawVal === undefined) continue;
 		foundParens = true;
-		const ai = parenMatch[1]!;
-		const val = parenMatch[2]!.trim();
-		parsedAIs[ai] = val;
+		parsedAIs[ai] = rawVal.trim();
 	}
 
 	// Mode 2: Standard GS1 DataMatrix with Group Separators

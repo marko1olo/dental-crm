@@ -16,6 +16,7 @@ import {
 	kopecksToNumericString,
 	kopecksToRubles,
 	rublesToKopecks,
+	toExactKopecks,
 	type Kopecks,
 } from "../money.js";
 
@@ -244,105 +245,87 @@ export function parseEmvCoTlv(tlvString: string): ParsedEmvCoQr {
 	const buf = Buffer.from(tlvString, "utf8");
 	let cursor = 0;
 
-	try {
-		while (cursor < buf.length) {
-			if (cursor + 4 > buf.length) break;
-			const tag = buf.subarray(cursor, cursor + 2).toString("utf8");
-			const lenStr = buf.subarray(cursor + 2, cursor + 4).toString("utf8");
-			const len = parseInt(lenStr, 10);
-			cursor += 4;
-			if (Number.isNaN(len) || cursor + len > buf.length) {
-				return {
-					isValid: false,
-					payloadFormatIndicator: "",
-					pointOfInitiation: "dynamic",
-					merchantAccountInfo: undefined,
-					mcc: undefined,
-					currencyCode: undefined,
-					transactionAmountRubles: undefined,
-					transactionAmountKopecks: undefined,
-					countryCode: undefined,
-					merchantName: undefined,
-					merchantCity: undefined,
-					additionalData: undefined,
-					crc16: undefined,
-					rawTags,
-				};
-			}
-			const value = buf.subarray(cursor, cursor + len).toString("utf8");
-			cursor += len;
-			rawTags[tag] = value;
-		}
-
-		// Verify CRC if tag 63 present
-		const crcVal = rawTags["63"];
-		let isCrcValid = true;
-		if (crcVal && tlvString.includes("6304")) {
-			const textBeforeCrc = tlvString.slice(0, tlvString.indexOf("6304") + 4);
-			const expectedCrc = computeCrc16Ccitt(textBeforeCrc);
-			isCrcValid = expectedCrc.toUpperCase() === crcVal.toUpperCase();
-		}
-
-		const poi = rawTags["01"] === "11" ? "static" : "dynamic";
-		const amountRubles = rawTags["54"] ? parseFloat(rawTags["54"]) : undefined;
-		const amountKopecks = amountRubles !== undefined && !Number.isNaN(amountRubles) ? rublesToKopecks(amountRubles) : undefined;
-
-		// Parse subtag 26 (Merchant Account)
-		let merchantInfo: ParsedEmvCoQr["merchantAccountInfo"] = undefined;
-		if (rawTags["26"]) {
-			const sub26 = parseSubtags(rawTags["26"]);
-			merchantInfo = {
-				guid: sub26["00"] ?? undefined,
-				paymentLink: sub26["01"] ?? undefined,
-				bankMemberId: sub26["02"] ?? undefined,
+	while (cursor < buf.length) {
+		if (cursor + 4 > buf.length) break;
+		const tag = buf.subarray(cursor, cursor + 2).toString("utf8");
+		const lenStr = buf.subarray(cursor + 2, cursor + 4).toString("utf8");
+		const len = parseInt(lenStr, 10);
+		cursor += 4;
+		if (Number.isNaN(len) || len < 0 || cursor + len > buf.length) {
+			return {
+				isValid: false,
+				payloadFormatIndicator: "",
+				pointOfInitiation: "dynamic",
+				merchantAccountInfo: undefined,
+				mcc: undefined,
+				currencyCode: undefined,
+				transactionAmountRubles: undefined,
+				transactionAmountKopecks: undefined,
+				countryCode: undefined,
+				merchantName: undefined,
+				merchantCity: undefined,
+				additionalData: undefined,
+				crc16: undefined,
+				rawTags,
 			};
 		}
+		const value = buf.subarray(cursor, cursor + len).toString("utf8");
+		cursor += len;
+		rawTags[tag] = value;
+	}
 
-		// Parse subtag 62 (Additional Data)
-		let addData: ParsedEmvCoQr["additionalData"] = undefined;
-		if (rawTags["62"]) {
-			const sub62 = parseSubtags(rawTags["62"]);
-			addData = {
-				billId: sub62["01"] ?? undefined,
-				reference: sub62["05"] ?? undefined,
-				purpose: sub62["08"] ?? undefined,
-			};
-		}
+	// Verify CRC if tag 63 present
+	const crcVal = rawTags["63"];
+	let isCrcValid = true;
+	if (crcVal && tlvString.includes("6304")) {
+		const textBeforeCrc = tlvString.slice(0, tlvString.indexOf("6304") + 4);
+		const expectedCrc = computeCrc16Ccitt(textBeforeCrc);
+		isCrcValid = expectedCrc.toUpperCase() === crcVal.toUpperCase();
+	}
 
-		return {
-			isValid: isCrcValid && rawTags["00"] === "01",
-			payloadFormatIndicator: rawTags["00"] || "01",
-			pointOfInitiation: poi,
-			merchantAccountInfo: merchantInfo,
-			mcc: rawTags["52"] ?? undefined,
-			currencyCode: rawTags["53"] ?? undefined,
-			transactionAmountRubles: amountRubles,
-			transactionAmountKopecks: amountKopecks,
-			countryCode: rawTags["58"] ?? undefined,
-			merchantName: rawTags["59"] ?? undefined,
-			merchantCity: rawTags["60"] ?? undefined,
-			additionalData: addData,
-			crc16: crcVal ?? undefined,
-			rawTags,
-		};
-	} catch {
-		return {
-			isValid: false,
-			payloadFormatIndicator: "",
-			pointOfInitiation: "dynamic",
-			merchantAccountInfo: undefined,
-			mcc: undefined,
-			currencyCode: undefined,
-			transactionAmountRubles: undefined,
-			transactionAmountKopecks: undefined,
-			countryCode: undefined,
-			merchantName: undefined,
-			merchantCity: undefined,
-			additionalData: undefined,
-			crc16: undefined,
-			rawTags: {},
+	const poi = rawTags["01"] === "11" ? "static" : "dynamic";
+	const parsedAmountRubles = rawTags["54"] ? parseFloat(rawTags["54"]) : undefined;
+	const amountRubles = parsedAmountRubles !== undefined && Number.isFinite(parsedAmountRubles) ? parsedAmountRubles : undefined;
+	const amountKopecks = amountRubles !== undefined ? rublesToKopecks(amountRubles) : undefined;
+
+	// Parse subtag 26 (Merchant Account)
+	let merchantInfo: ParsedEmvCoQr["merchantAccountInfo"] = undefined;
+	if (rawTags["26"]) {
+		const sub26 = parseSubtags(rawTags["26"]);
+		merchantInfo = {
+			guid: sub26["00"] ?? undefined,
+			paymentLink: sub26["01"] ?? undefined,
+			bankMemberId: sub26["02"] ?? undefined,
 		};
 	}
+
+	// Parse subtag 62 (Additional Data)
+	let addData: ParsedEmvCoQr["additionalData"] = undefined;
+	if (rawTags["62"]) {
+		const sub62 = parseSubtags(rawTags["62"]);
+		addData = {
+			billId: sub62["01"] ?? undefined,
+			reference: sub62["05"] ?? undefined,
+			purpose: sub62["08"] ?? undefined,
+		};
+	}
+
+	return {
+		isValid: isCrcValid && rawTags["00"] === "01",
+		payloadFormatIndicator: rawTags["00"] || "01",
+		pointOfInitiation: poi,
+		merchantAccountInfo: merchantInfo,
+		mcc: rawTags["52"] ?? undefined,
+		currencyCode: rawTags["53"] ?? undefined,
+		transactionAmountRubles: amountRubles,
+		transactionAmountKopecks: amountKopecks,
+		countryCode: rawTags["58"] ?? undefined,
+		merchantName: rawTags["59"] ?? undefined,
+		merchantCity: rawTags["60"] ?? undefined,
+		additionalData: addData,
+		crc16: crcVal ?? undefined,
+		rawTags,
+	};
 }
 
 function parseSubtags(content: string): Record<string, string> {
@@ -406,41 +389,7 @@ export class SbpQrEngine {
 		amountKopecks: number | null;
 		bankMemberId: string | null;
 	} {
-		try {
-			const url = new URL(payloadUrl);
-			if (!url.hostname.includes("nspk.ru")) {
-				return {
-					isValid: false,
-					operationId: null,
-					amountKopecks: null,
-					bankMemberId: null,
-				};
-			}
-			const pathParts = url.pathname.split("/").filter(Boolean);
-			const operationId = pathParts[0] || null;
-			const bank = url.searchParams.get("bank");
-			const sumStr = url.searchParams.get("sum");
-			const crc = url.searchParams.get("crc");
-			if (!operationId || !bank || !sumStr || !crc) {
-				return {
-					isValid: false,
-					operationId,
-					amountKopecks: null,
-					bankMemberId: bank,
-				};
-			}
-			const sum = parseInt(sumStr, 10);
-			const cur = url.searchParams.get("cur") || "RUB";
-			const baseQuery = `https://qr.nspk.ru/${operationId}?type=02&bank=${bank}&sum=${sum}&cur=${cur}`;
-			const expectedCrc = this.computeCrc16Ccitt(baseQuery);
-			const isValid = expectedCrc.toUpperCase() === crc.toUpperCase();
-			return {
-				isValid,
-				operationId,
-				amountKopecks: sum,
-				bankMemberId: bank,
-			};
-		} catch {
+		if (typeof URL.canParse === "function" && !URL.canParse(payloadUrl)) {
 			return {
 				isValid: false,
 				operationId: null,
@@ -448,6 +397,39 @@ export class SbpQrEngine {
 				bankMemberId: null,
 			};
 		}
+		const url = new URL(payloadUrl);
+		if (!url.hostname.includes("nspk.ru")) {
+			return {
+				isValid: false,
+				operationId: null,
+				amountKopecks: null,
+				bankMemberId: null,
+			};
+		}
+		const pathParts = url.pathname.split("/").filter(Boolean);
+		const operationId = pathParts[0] || null;
+		const bank = url.searchParams.get("bank");
+		const sumStr = url.searchParams.get("sum");
+		const crc = url.searchParams.get("crc");
+		if (!operationId || !bank || !sumStr || !crc) {
+			return {
+				isValid: false,
+				operationId,
+				amountKopecks: null,
+				bankMemberId: bank,
+			};
+		}
+		const sum = parseInt(sumStr, 10);
+		const cur = url.searchParams.get("cur") || "RUB";
+		const baseQuery = `https://qr.nspk.ru/${operationId}?type=02&bank=${bank}&sum=${sum}&cur=${cur}`;
+		const expectedCrc = this.computeCrc16Ccitt(baseQuery);
+		const isValid = expectedCrc.toUpperCase() === crc.toUpperCase();
+		return {
+			isValid,
+			operationId,
+			amountKopecks: sum,
+			bankMemberId: bank,
+		};
 	}
 }
 
@@ -657,7 +639,7 @@ export const calculateCrc16Ccitt = computeCrc16Ccitt;
  * Formats an integer amount of kopecks to Russian currency string (e.g. "14 500,00 ₽").
  */
 export function formatKopecksToCurrencyRu(kopecks: number): string {
-	return formatKopecksRu(Math.round(kopecks) as Kopecks);
+	return formatKopecksRu(toExactKopecks(Math.round(kopecks)));
 }
 
 /**

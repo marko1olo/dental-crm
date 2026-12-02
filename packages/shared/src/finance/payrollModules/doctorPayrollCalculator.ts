@@ -10,7 +10,7 @@ import { processDoctorServiceItems } from "./doctorServiceItemCalculator.js";
 import { processExplicitRefundDeductions } from "./doctorRefundProcessor.js";
 import { applyMinimumGuarantee, computeChairRental, computeKpiBonus } from "./doctorRentalAndBonusEngine.js";
 import { calculateProgressiveNdflTax } from "./progressiveNdflCalculator.js";
-import { percentageOfKopecks, type Kopecks } from "../../money.js";
+import { percentageOfKopecks, toExactKopecks } from "../../money.js";
 
 export function calculateDoctorPeriodPayroll(
 	input: DoctorPayrollCalculationInput
@@ -96,7 +96,7 @@ export function calculateDoctorPeriodPayroll(
 			: netAfterTaxKop - priorDebtCarryOverKop - advancePayoutKop;
 	const negativeCarryOverKop = signedNetBalanceKop < 0 ? -signedNetBalanceKop : 0;
 	const mainPayoutKop = Math.max(0, signedNetBalanceKop);
-	const npd6TaxKop = isSoloOrSelfEmployed ? percentageOfKopecks(grossPayout as Kopecks, 600) : 0;
+	const npd6TaxKop = isSoloOrSelfEmployed ? percentageOfKopecks(toExactKopecks(grossPayout), 600) : 0;
 
 	return {
 		doctorId: input.doctorId,

@@ -30,8 +30,8 @@ export function validateRussianInn(inn: unknown): { isValid: boolean; errorMessa
 	if (cleaned.length === 10) {
 		const weights = [2, 4, 10, 3, 5, 9, 4, 6, 8];
 		const checkDigit =
-			weights.reduce((sum, w, i) => sum + w * Number.parseInt(cleaned[i]!, 10), 0) % 11 % 10;
-		const isValid = checkDigit === Number.parseInt(cleaned[9]!, 10);
+			weights.reduce((sum, w, i) => sum + w * Number.parseInt(cleaned.charAt(i), 10), 0) % 11 % 10;
+		const isValid = checkDigit === Number.parseInt(cleaned.charAt(9), 10);
 		return isValid
 			? { isValid: true }
 			: { isValid: false, errorMessageRu: "Неверная контрольная сумма 10-значного ИНН организации" };
@@ -41,15 +41,15 @@ export function validateRussianInn(inn: unknown): { isValid: boolean; errorMessa
 	if (cleaned.length === 12) {
 		const weights11 = [7, 2, 4, 10, 3, 5, 9, 4, 6, 8];
 		const checkDigit11 =
-			weights11.reduce((sum, w, i) => sum + w * Number.parseInt(cleaned[i]!, 10), 0) % 11 % 10;
+			weights11.reduce((sum, w, i) => sum + w * Number.parseInt(cleaned.charAt(i), 10), 0) % 11 % 10;
 
 		const weights12 = [3, 7, 2, 4, 10, 3, 5, 9, 4, 6, 8];
 		const checkDigit12 =
-			weights12.reduce((sum, w, i) => sum + w * Number.parseInt(cleaned[i]!, 10), 0) % 11 % 10;
+			weights12.reduce((sum, w, i) => sum + w * Number.parseInt(cleaned.charAt(i), 10), 0) % 11 % 10;
 
 		const isValid =
-			checkDigit11 === Number.parseInt(cleaned[10]!, 10) &&
-			checkDigit12 === Number.parseInt(cleaned[11]!, 10);
+			checkDigit11 === Number.parseInt(cleaned.charAt(10), 10) &&
+			checkDigit12 === Number.parseInt(cleaned.charAt(11), 10);
 
 		return isValid
 			? { isValid: true }

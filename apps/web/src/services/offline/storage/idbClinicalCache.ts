@@ -40,9 +40,10 @@ export function getLocalStorageClinicalCache<T>(cacheKey: string): PatientClinic
 	const raw = getFromLocalStorageSafe(`${LOCAL_STORAGE_CLINICAL_CACHE_PREFIX}${cacheKey}`);
 	if (!raw) return null;
 	try {
-		const parsed = JSON.parse(raw);
-		return parsed && typeof parsed === "object" ? parsed : null;
-	} catch {
+		const parsed: unknown = JSON.parse(raw);
+		return parsed && typeof parsed === "object" ? (parsed as PatientClinicalCacheRecord<T>) : null;
+	} catch (err: unknown) {
+		logger.warn(`[OfflineStorage] Failed to parse localStorage clinical cache for ${cacheKey}:`, err);
 		return null;
 	}
 }
@@ -110,8 +111,8 @@ export async function getPatientClinicalCache<T = unknown>(
 					reject(req.error ?? new Error("Failed to read clinical cache from IDB"));
 			});
 		});
-	} catch {
-		// fallback to localStorage & in-memory
+	} catch (err: unknown) {
+		logger.warn(`[OfflineStorage] Failed to read clinical cache from IDB for ${cacheKey}, falling back to localStorage:`, err);
 	}
 
 	if (idbResult !== null && idbResult !== undefined) {
@@ -295,7 +296,8 @@ export async function listCachedActiveSchedules(
 				req.onerror = () => reject(req.error);
 			});
 		});
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[OfflineStorage] Failed to list cached schedules from IDB, falling back to memory:", err);
 		list = Array.from(inMemorySchedulesMap.values());
 	}
 
@@ -442,7 +444,8 @@ export async function listCachedPatientCards(
 				req.onerror = () => reject(req.error);
 			});
 		});
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[OfflineStorage] Failed to list cached patient cards from IDB, falling back to memory:", err);
 		list = Array.from(inMemoryPatientsMap.values());
 	}
 

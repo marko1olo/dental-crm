@@ -69,7 +69,9 @@ export function derOid(oidStr: string): Buffer {
 	}
 	const bytes: number[] = [parts[0] * 40 + parts[1]];
 	for (let i = 2; i < parts.length; i++) {
-		let v = parts[i]!;
+		const partVal = parts[i];
+		if (partVal === undefined) continue;
+		let v = partVal;
 		const subBytes: number[] = [];
 		subBytes.unshift(v & 0x7f);
 		v >>= 7;
@@ -97,7 +99,8 @@ export function derInteger(val: number | bigint): Buffer {
 	let hex = val.toString(16);
 	if (hex.length % 2 !== 0) hex = `0${hex}`;
 	let buf = Buffer.from(hex, "hex");
-	if (buf[0]! & 0x80) {
+	const firstBufByte = buf[0];
+	if (firstBufByte !== undefined && (firstBufByte & 0x80) !== 0) {
 		buf = Buffer.concat([Buffer.from([0x00]), buf]);
 	}
 	return Buffer.concat([Buffer.from([0x02]), derEncodeLength(buf.length), buf]);
@@ -353,16 +356,7 @@ export function validateGostCmsPkcs7Signature(
 		};
 	}
 
-	let buf: Buffer;
-	try {
-		buf = Buffer.from(cleaned, "base64");
-	} catch {
-		return {
-			valid: false,
-			errorCode: "InvalidBase64",
-			error: "Не удалось декодировать Base64-контейнер электронной подписи.",
-		};
-	}
+	const buf = Buffer.from(cleaned, "base64");
 
 	// Минимальная длина корректного CMS ContentInfo — не менее 64 байт
 	if (buf.length < 64) {

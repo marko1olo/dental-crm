@@ -39,25 +39,40 @@ export function loadVisitLocalDraft(
 				? safeLocalStorageGetItem(visitLocalDraftKey(visitId))
 				: null);
 		if (!raw) return null;
-		const parsed = JSON.parse(raw) as Partial<VisitLocalDraft>;
+		const parsed: unknown = JSON.parse(raw);
+		if (!parsed || typeof parsed !== "object") return null;
+		const version = Reflect.get(parsed, "version");
+		const parsedVisitId = Reflect.get(parsed, "visitId");
+		const savedAt = Reflect.get(parsed, "savedAt");
+		const transcript = Reflect.get(parsed, "transcript");
+		const selectedSpecialty = Reflect.get(parsed, "selectedSpecialty");
+		const visitNoteForm = Reflect.get(parsed, "visitNoteForm");
 		if (
-			parsed.version !== 1 ||
-			parsed.visitId !== visitId ||
-			typeof parsed.savedAt !== "string" ||
-			typeof parsed.transcript !== "string" ||
-			!isDentalSpecialty(parsed.selectedSpecialty) ||
-			!isVisitNoteForm(parsed.visitNoteForm)
+			version !== 1 ||
+			parsedVisitId !== visitId ||
+			typeof savedAt !== "string" ||
+			typeof transcript !== "string" ||
+			!isDentalSpecialty(selectedSpecialty) ||
+			!isVisitNoteForm(visitNoteForm)
 		) {
 			return null;
 		}
-		if (!localSavedAtFresh(parsed.savedAt, sensitiveLocalDraftRetentionMs)) {
+		if (!localSavedAtFresh(savedAt, sensitiveLocalDraftRetentionMs)) {
 			safeLocalStorageRemoveItem(visitLocalDraftKey(visitId, organizationId));
 			if (organizationId)
 				safeLocalStorageRemoveItem(visitLocalDraftKey(visitId));
 			return null;
 		}
-		return parsed as VisitLocalDraft;
-	} catch {
+		return {
+			version: 1,
+			visitId: parsedVisitId,
+			savedAt,
+			transcript,
+			selectedSpecialty,
+			visitNoteForm,
+		};
+	} catch (err: unknown) {
+		logger.warn(`[VisitDraft] Failed to load local draft for visit ${visitId}:`, err);
 		return null;
 	}
 }
@@ -85,7 +100,7 @@ export function saveVisitLocalDraft(
 		}).catch((err: unknown) => {
 			logger.warn("[VisitDraft] offline save failed", err);
 		});
-	} catch {
-		// Ignore dynamic import failure in non-browser environments
+	} catch (err: unknown) {
+		logger.warn("[VisitDraft] dynamic offline import unavailable", err);
 	}
 }

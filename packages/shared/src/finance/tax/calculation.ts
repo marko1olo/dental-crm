@@ -24,7 +24,8 @@ import {
 	rublesToKopecks,
 	rubToKopecks,
 	percentageOfKopecks,
-	type Kopecks,
+	safeParseKopecks,
+	toExactKopecks,
 } from "../../money.js";
 import { kopecksToWordsRu } from "../../moneyWordsRu.js";
 
@@ -120,7 +121,7 @@ export function normalizePaymentsForTaxCertificate(
 					code01RefundKop += absKop;
 				}
 			} else if (absKop > 0) {
-				const isRefundedStatus = (p as { status?: string }).status === "refunded" || (p as { status?: string }).status === "returned";
+				const isRefundedStatus = p.status === "refunded" || p.status === "returned";
 				if (isRefundedStatus && !hasExplicitRefundEntries) {
 					continue;
 				}
@@ -138,8 +139,8 @@ export function normalizePaymentsForTaxCertificate(
 
 		// Prioritize netting refunds against payments marked as refunded first
 		positiveItems.sort((a, b) => {
-			const aRef = (a as { status?: string }).status === "refunded" ? 0 : 1;
-			const bRef = (b as { status?: string }).status === "refunded" ? 0 : 1;
+			const aRef = a.status === "refunded" ? 0 : 1;
+			const bRef = b.status === "refunded" ? 0 : 1;
 			return aRef - bRef;
 		});
 
@@ -227,7 +228,7 @@ export function calculateTaxDeductionSummary(
 					current.code01RefKop += absKop;
 				}
 			} else {
-				const isRefundedStatus = (p as { status?: string }).status === "refunded" || (p as { status?: string }).status === "returned";
+				const isRefundedStatus = p.status === "refunded" || p.status === "returned";
 				if (isRefundedStatus && !hasExplicitRefundEntries) {
 					// Orphaned refunded item without negative refund transaction: ignore
 					continue;
@@ -336,11 +337,8 @@ export function amountToWordsRu(kopecks: number): string {
  */
 export function rubToKopecksBigInt(rub: number | string): bigint {
 	if (typeof rub === "string") {
-		try {
-			return BigInt(parseKopecks(rub));
-		} catch {
-			return 0n;
-		}
+		const parsed = safeParseKopecks(rub);
+		return parsed !== null ? BigInt(parsed) : 0n;
 	}
 	if (!Number.isFinite(rub)) {
 		return 0n;
@@ -533,8 +531,9 @@ export function calculateStaged304030Schedule(
 		};
 	}
 
-	const stage1Kopecks = percentageOfKopecks(totalKopecks as Kopecks, 3000);
-	const stage2Kopecks = percentageOfKopecks(totalKopecks as Kopecks, 4000);
+	const exactTotalKopecks = toExactKopecks(totalKopecks);
+	const stage1Kopecks = percentageOfKopecks(exactTotalKopecks, 3000);
+	const stage2Kopecks = percentageOfKopecks(exactTotalKopecks, 4000);
 	const stage3Kopecks = totalKopecks - stage1Kopecks - stage2Kopecks;
 
 	return {

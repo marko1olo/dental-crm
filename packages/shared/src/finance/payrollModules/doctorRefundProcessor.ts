@@ -5,7 +5,7 @@
  */
 
 import type { DoctorPayrollStornoLineItem, DoctorRefundDeductionItem } from "./payrollTypes.js";
-import { percentageOfKopecks, kopecksToRubles, type Kopecks } from "../../money.js";
+import { percentageOfKopecks, kopecksToRubles, toExactKopecks } from "../../money.js";
 
 export interface ProcessedRefundDeductions {
 	readonly explicitRefundKop: number;
@@ -54,7 +54,7 @@ export function processExplicitRefundDeductions(
 
 			const refRate = ref.customCommissionPercent ?? basePercent;
 			// SEV-2.1: Replace raw float division with canonical percentageOfKopecks
-			const clawbackKop = percentageOfKopecks(ref.refundedGrossKop as Kopecks, Math.round(refRate * 100));
+			const clawbackKop = percentageOfKopecks(toExactKopecks(ref.refundedGrossKop), Math.round(refRate * 100));
 			explicitRefundKop += ref.refundedGrossKop;
 			explicitRefundClawbackKop += clawbackKop;
 			refundedCount += 1;

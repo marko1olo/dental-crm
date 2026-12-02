@@ -14,6 +14,7 @@ import {
 } from "@dental/shared";
 import { showToast } from "../../../components/GlobalToast";
 import { actionFailureToast } from "../../../lib/panelStateText";
+import { logger } from "../../logger";
 import { telegramVisualCardFields } from "../../../workspaceStaticOptions";
 import {
 	collectDicomWorkstationClientFacts,
@@ -76,7 +77,6 @@ import {
 } from "./storageAdapters";
 import type {
 	PricelistImageMimeType,
-	SidebarLayoutPreference,
 	TableColumnPreference,
 } from "./types";
 
@@ -283,10 +283,14 @@ export function normalizeTelegramPublicHttpsUrlDraft(
 			try {
 				return decodeURIComponent(segment).trim().toLowerCase();
 			} catch (scanError) {
+				const errStatus =
+					typeof scanError === "object" && scanError !== null && "status" in scanError && typeof scanError.status === "number"
+						? scanError.status
+						: null;
 				showToast(
 					actionFailureToast(
 						"Ошибка выполнения операции",
-						(scanError as { status?: number })?.status ?? null,
+						errStatus,
 					),
 					"error",
 				);
@@ -481,6 +485,20 @@ export function saveTableColumnPreferences(
 	safeSetStorageItem(window.localStorage, key, JSON.stringify(columns));
 }
 
+function isTableColumnPreferenceItem(item: unknown): item is TableColumnPreference {
+	if (typeof item !== "object" || item === null) return false;
+	const id = Reflect.get(item, "id");
+	const visible = Reflect.get(item, "visible");
+	const width = Reflect.get(item, "width");
+	const order = Reflect.get(item, "order");
+	return (
+		typeof id === "string" &&
+		typeof visible === "boolean" &&
+		(width === undefined || typeof width === "number") &&
+		(order === undefined || typeof order === "number")
+	);
+}
+
 export function loadTableColumnPreferences(
 	tableKey: string,
 	orgId?: string | null,
@@ -493,9 +511,11 @@ export function loadTableColumnPreferences(
 	const raw = safeGetStorageItem(window.localStorage, key);
 	if (!raw) return null;
 	try {
-		const parsed = JSON.parse(raw);
-		return Array.isArray(parsed) ? (parsed as TableColumnPreference[]) : null;
-	} catch {
+		const parsed: unknown = JSON.parse(raw);
+		if (!Array.isArray(parsed)) return null;
+		return parsed.filter(isTableColumnPreferenceItem);
+	} catch (err: unknown) {
+		logger.warn(`[UiPreferences] Failed to parse table column preferences for ${tableKey}:`, err);
 		return null;
 	}
 }
@@ -521,9 +541,14 @@ export function loadSidebarCollapsedPreference(orgId?: string | null): boolean {
 	const raw = safeGetStorageItem(window.localStorage, key);
 	if (!raw) return false;
 	try {
-		const parsed = JSON.parse(raw) as Partial<SidebarLayoutPreference>;
-		return parsed.collapsed === true;
-	} catch {
+		const parsed: unknown = JSON.parse(raw);
+		return (
+			typeof parsed === "object" &&
+			parsed !== null &&
+			Reflect.get(parsed, "collapsed") === true
+		);
+	} catch (err: unknown) {
+		logger.warn("[UiPreferences] Failed to parse sidebar collapsed preference:", err);
 		return false;
 	}
 }

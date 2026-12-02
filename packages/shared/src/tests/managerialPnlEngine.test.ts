@@ -268,3 +268,26 @@ test("managerialPnlEngine: неразмеченные платежи относ�
 	assert.equal(therapy?.revenueRub, 250000);
 	assert.equal(therapy?.servicesCount, 1);
 });
+
+test("managerialPnlEngine: пропорциональное распределение COGS через BigInt без потери копеек", () => {
+	const input: CalculateManagerialPnlInput = {
+		period: { from: "2026-11-01", to: "2026-11-30" },
+		payments: [
+			{ amountRub: 10000000.01, department: "therapy" },
+			{ amountRub: 20000000.02, department: "surgery" },
+		],
+		expenses: [
+			{ reasonId: 4, amountRub: 3000000.03 },
+		],
+	};
+
+	const pnl = calculateManagerialPnl(input);
+	const therapy = pnl.departmentRevenue.find((d) => d.department === "therapy");
+	const surgery = pnl.departmentRevenue.find((d) => d.department === "surgery");
+
+	// 1/3 от 3 000 000.03 = 1 000 000.01, 2/3 = 2 000 000.02 (без float погрешности)
+	assert.equal(therapy?.directCostsRub, 1000000.01);
+	assert.equal(surgery?.directCostsRub, 2000000.02);
+	assert.equal(therapy?.marginRub, 9000000);
+	assert.equal(surgery?.marginRub, 18000000);
+});

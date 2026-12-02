@@ -640,14 +640,31 @@ describe("против sampleData_opt.ts:1087 — та же формула бе�
 
 describe("против domainStateHydration.ts:546 — Math.round до целого рубля", () => {
 	test("округление несимметрично по знаку: 50 копеек то прощают, то приписывают", () => {
+		const debtorLedger = buildPatientLedger(
+			"debtor-half",
+			[{ patientId: "debtor-half", status: "completed", unitPriceRub: "50000.00", quantity: 1, discountRub: "0.00" }],
+			[{ patientId: "debtor-half", status: "paid", amountRub: "100.50" }],
+		);
+		const overpaidLedger = buildPatientLedger(
+			"overpaid-half",
+			[{ patientId: "overpaid-half", status: "completed", unitPriceRub: "100.50", quantity: 1, discountRub: "0.00" }],
+			[{ patientId: "overpaid-half", status: "paid", amountRub: "50000.00" }],
+		);
+
+		const debtorBalanceKop = patientAccountBalanceKopecks(debtorLedger);
+		const overpaidBalanceKop = patientAccountBalanceKopecks(overpaidLedger);
+		assert.strictEqual(debtNumericText(debtorBalanceKop), "-49899.50");
+		assert.strictEqual(debtNumericText(overpaidBalanceKop), "49899.50");
+		assert.strictEqual(debtorBalanceKop + overpaidBalanceKop, 0, "канонический расчёт симметричен до копейки");
+
 		// Прежняя формула: Math.round(оплачено − назначено), результат в рублях.
 		assert.strictEqual(
-			Math.round(-49_899.5),
+			Math.round(rublesFromKopecks(debtorBalanceKop)),
 			-49_899,
 			"должнику 50 копеек прощены",
 		);
 		assert.strictEqual(
-			Math.round(49_899.5),
+			Math.round(rublesFromKopecks(overpaidBalanceKop)),
 			49_900,
 			"переплатившему 50 копеек приписаны",
 		);
@@ -931,11 +948,31 @@ describe("против sampleData.ts:8548 — Math.round долга в ключ�
 	});
 
 	test("и наоборот: одна копейка через границу полурубля рождала новый ключ", () => {
+		const ledger49 = buildPatientLedger(
+			"p1",
+			[{ patientId: "p1", status: "completed", unitPriceRub: "1000.49", quantity: 1, discountRub: "0.00" }],
+			[],
+		);
+		const ledger50 = buildPatientLedger(
+			"p1",
+			[{ patientId: "p1", status: "completed", unitPriceRub: "1000.50", quantity: 1, discountRub: "0.00" }],
+			[],
+		);
+		assert.strictEqual(ledger50.balanceKopecks - ledger49.balanceKopecks, 1);
+
+		const exactKey = (kopecks: typeof ledger49.balanceKopecks) =>
+			`payment-reminder:p1:${debtNumericText(kopecks)}`;
+		assert.strictEqual(exactKey(ledger49.balanceKopecks), "payment-reminder:p1:1000.49");
+		assert.strictEqual(exactKey(ledger50.balanceKopecks), "payment-reminder:p1:1000.50");
+
 		const legacyKey = (rub: number) =>
 			`payment-reminder:p1:${Math.max(0, Math.round(rub))}`;
-		assert.strictEqual(Math.round(1000.49), 1000);
-		assert.strictEqual(Math.round(1000.5), 1001);
-		assert.notStrictEqual(legacyKey(1000.49), legacyKey(1000.5));
+		assert.strictEqual(Math.round(rublesFromKopecks(ledger49.balanceKopecks)), 1000);
+		assert.strictEqual(Math.round(rublesFromKopecks(ledger50.balanceKopecks)), 1001);
+		assert.notStrictEqual(
+			legacyKey(rublesFromKopecks(ledger49.balanceKopecks)),
+			legacyKey(rublesFromKopecks(ledger50.balanceKopecks)),
+		);
 	});
 });
 

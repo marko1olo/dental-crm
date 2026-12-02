@@ -151,27 +151,30 @@ export function parseMdlpSchema701Xml(xml: string): MdlpSchema701Params {
 	const docDateMatch = xml.match(/<doc_date>([^<]+)<\/doc_date>/);
 	const receivingTypeMatch = xml.match(/<receiving_type>([^<]+)<\/receiving_type>/);
 
-	const subjectId = subjectMatch ? subjectMatch[1]!.trim() : "";
-	const shipperId = shipperMatch ? shipperMatch[1]!.trim() : "";
-	const operationDate = opDateMatch ? opDateMatch[1]!.trim() : new Date().toISOString();
-	const docNum = docNumMatch ? docNumMatch[1]!.trim() : "";
-	const docDate = docDateMatch ? docDateMatch[1]!.trim() : "";
-	const receivingType = (receivingTypeMatch ? Number.parseInt(receivingTypeMatch[1]!.trim(), 10) : 1) as 1 | 2;
+	const subjectId = subjectMatch?.[1]?.trim() ?? "";
+	const shipperId = shipperMatch?.[1]?.trim() ?? "";
+	const operationDate = opDateMatch?.[1]?.trim() ?? new Date().toISOString();
+	const docNum = docNumMatch?.[1]?.trim() ?? "";
+	const docDate = docDateMatch?.[1]?.trim() ?? "";
+	const rawReceivingType = receivingTypeMatch?.[1]?.trim();
+	const receivingType: 1 | 2 = rawReceivingType === "2" ? 2 : 1;
 
 	const items: MdlpSchema701Item[] = [];
 	const unionRegex = /<union>([\s\S]*?)<\/union>/g;
 	let match: RegExpExecArray | null;
 
 	while ((match = unionRegex.exec(xml)) !== null) {
-		const block = match[1]!;
+		const block = match[1] ?? "";
 		const sgtinMatch = block.match(/<sgtin>([^<]+)<\/sgtin>/);
 		const costMatch = block.match(/<cost>([^<]+)<\/cost>/);
 		const vatMatch = block.match(/<vat_value>([^<]+)<\/vat_value>/);
 
-		if (sgtinMatch) {
-			const sgtin = sgtinMatch[1]!.trim();
-			const costRub = costMatch ? Number.parseFloat(costMatch[1]!.trim()) : undefined;
-			const vatValueRub = vatMatch ? Number.parseFloat(vatMatch[1]!.trim()) : undefined;
+		const sgtin = sgtinMatch?.[1]?.trim();
+		if (sgtin) {
+			const rawCost = costMatch?.[1]?.trim();
+			const rawVat = vatMatch?.[1]?.trim();
+			const costRub = rawCost !== undefined ? Number.parseFloat(rawCost) : undefined;
+			const vatValueRub = rawVat !== undefined ? Number.parseFloat(rawVat) : undefined;
 			const gtin = sgtin.slice(0, 14);
 			const serialNumber = sgtin.slice(14);
 

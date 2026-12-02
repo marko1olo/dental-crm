@@ -11,7 +11,10 @@ import {
 	fefoStockService,
 	getDefaultExpirationDate,
 	normalizeDateToIso,
+	sortBatchesByFefo,
 } from "../../services/inventory/fefoStockService.js";
+import { deductFromActiveBatches } from "../../services/inventory/fefoModules/fefoBatchDeductor.js";
+import type { DbTransaction } from "../../services/inventory/fefoModules/types.js";
 
 describe("Inventory Query & FEFO Goods Receipt Pipeline (Mandate 8s, 8x)", () => {
 	test("1. Schema & Isolation: inventory_items and stock_batches enforce organizationId multi-tenant boundaries", () => {
@@ -20,7 +23,8 @@ describe("Inventory Query & FEFO Goods Receipt Pipeline (Mandate 8s, 8x)", () =>
 		assert.ok(itemCols.organizationId, "inventoryItems.organizationId must exist");
 		assert.strictEqual(itemCols.organizationId.notNull, true, "organizationId must be NOT NULL for tenant isolation");
 		assert.ok(itemCols.name, "inventoryItems.name must exist");
-		assert.ok(itemCols.unitCostRub, "inventoryItems.unitCostRub must exist");
+		assert.ok(itemCols.unitCostKopecks, "inventoryItems.unitCostKopecks must exist");
+		assert.ok(itemCols.pricePerUnitKopecks, "inventoryItems.pricePerUnitKopecks must exist");
 
 		const batchCols = getTableColumns(schema.stockBatches);
 		assert.ok(batchCols.id, "stockBatches.id must exist");
@@ -67,33 +71,92 @@ describe("Inventory Query & FEFO Goods Receipt Pipeline (Mandate 8s, 8x)", () =>
 		);
 	});
 
-	test("4. FEFO Calculation Invariants: validates stock deduction math and lot exhaustion logic", () => {
-		// Mock batches sorted by FEFO (Earliest Expiration First)
-		const batches = [
-			{ id: "batch-1", remainingQty: "5", expirationDate: "2026-06-01" },
-			{ id: "batch-2", remainingQty: "10", expirationDate: "2026-12-01" },
-			{ id: "batch-3", remainingQty: "20", expirationDate: "2027-06-01" },
-		];
+	test("4. FEFO Calculation Invariants: sortBatchesByFefo and deductFromActiveBatches consume earliest lots first", async () => {
+		const baseTime = new Date("2026-01-01T00:00:00.000Z");
+		const mkBatch = (
+			id: string,
+			batchNumber: string,
+			remainingQty: string,
+			expirationDate: string,
+			createdOffsetDays: number,
+		): typeof schema.stockBatches.$inferSelect => ({
+			id,
+			organizationId: "org-test-uuid",
+			warehouseId: "wh-main",
+			inventoryItemId: "item-composite",
+			batchNumber,
+			expirationDate,
+			manufactureDate: null,
+			initialQty: remainingQty,
+			remainingQty,
+			purchasePricePerUnit: "150.00",
+			purchasePricePerUnitKopecks: 15000n,
+			status: "active",
+			barcode: null,
+			createdAt: new Date(baseTime.getTime() + createdOffsetDays * 86_400_000),
+			updatedAt: baseTime,
+		});
 
-		// Deduct 8 items: should consume all 5 from batch-1 and 3 from batch-2
-		let toDeduct = 8;
-		const deductions: Array<{ batchId: string; deducted: number; newRemaining: number }> = [];
+		const sortedWithNulls = sortBatchesByFefo([
+			{ id: "batch-3", expirationDate: "2027-06-01", createdAt: new Date(baseTime.getTime() + 86_400_000) },
+			{ id: "batch-no-exp", expirationDate: null, createdAt: baseTime },
+			{ id: "batch-2", expirationDate: "2026-12-01", createdAt: new Date(baseTime.getTime() + 2 * 86_400_000) },
+			{ id: "batch-1b", expirationDate: "2026-06-01", createdAt: new Date(baseTime.getTime() + 5 * 86_400_000) },
+			{ id: "batch-1a", expirationDate: "2026-06-01", createdAt: new Date(baseTime.getTime() + 86_400_000) },
+		]);
+		assert.deepStrictEqual(
+			sortedWithNulls.map((b) => b.id),
+			["batch-1a", "batch-1b", "batch-2", "batch-3", "batch-no-exp"],
+			"FEFO must sort earliest expiration first, tie-break by createdAt, and place null expiration last",
+		);
 
-		for (const b of batches) {
-			if (toDeduct <= 0) break;
-			const available = Number(b.remainingQty);
-			const take = Math.min(available, toDeduct);
-			deductions.push({
-				batchId: b.id,
-				deducted: take,
-				newRemaining: available - take,
-			});
-			toDeduct -= take;
-		}
+		const sorted = sortBatchesByFefo([
+			mkBatch("batch-3", "LOT-2027", "20", "2027-06-01", 1),
+			mkBatch("batch-2", "LOT-2026-12", "10", "2026-12-01", 2),
+			mkBatch("batch-1b", "LOT-2026-06-B", "2", "2026-06-01", 5),
+			mkBatch("batch-1a", "LOT-2026-06-A", "5", "2026-06-01", 1),
+		]);
+		const [firstBatch, , thirdBatch, fourthBatch] = sorted;
+		assert.ok(firstBatch && thirdBatch && fourthBatch, "Sorted FEFO batches must be present");
 
-		assert.strictEqual(toDeduct, 0, "All 8 units must be allocated");
-		assert.strictEqual(deductions.length, 2, "Must span across first 2 batches");
-		assert.deepStrictEqual(deductions[0], { batchId: "batch-1", deducted: 5, newRemaining: 0 });
-		assert.deepStrictEqual(deductions[1], { batchId: "batch-2", deducted: 3, newRemaining: 7 });
+		const updates: Array<{ remainingQty?: unknown; status?: unknown }> = [];
+		const txExecutor = {
+			update: () => ({
+				set: (values: { remainingQty?: unknown; status?: unknown }) => {
+					updates.push(values);
+					return {
+						where: async () => [],
+					};
+				},
+			}),
+		} as unknown as DbTransaction;
+
+		const deductionResult = await deductFromActiveBatches(txExecutor, {
+			organizationId: "org-test-uuid",
+			itemId: "item-composite",
+			activeBatches: [firstBatch, thirdBatch, fourthBatch],
+			requiredQty: 8,
+			transactionType: "treatment_consumable",
+			defaultUnitCostKopecks: 15000,
+		});
+
+		assert.strictEqual(deductionResult.needed, 0, "All 8 units must be allocated");
+		assert.strictEqual(deductionResult.batchesUsed.length, 2, "Must span across first 2 batches");
+		assert.deepStrictEqual(
+			deductionResult.batchesUsed.map((u) => ({ batchId: u.batchId, quantityDeducted: u.quantityDeducted })),
+			[
+				{ batchId: "batch-1a", quantityDeducted: 5 },
+				{ batchId: "batch-2", quantityDeducted: 3 },
+			],
+		);
+		assert.strictEqual(deductionResult.batchTransactions.length, 2);
+		assert.strictEqual(deductionResult.batchTransactions[0]?.unitCostKopecks, 15000);
+		assert.deepStrictEqual(
+			updates.map((u) => ({ remainingQty: u.remainingQty, status: u.status })),
+			[
+				{ remainingQty: "0", status: "depleted" },
+				{ remainingQty: "7", status: "active" },
+			],
+		);
 	});
 });

@@ -196,6 +196,36 @@ export interface CalculateManagerialPnlInput {
 }
 
 /**
+ * Вычисляет пропорциональную долю в копейках строго через BigInt (half-up),
+ * исключая IEEE-754 float-деление и потерю точности на крупных суммах.
+ */
+function proportionalShareKopecks(
+	partKop: number,
+	totalBaseKop: number,
+	targetPoolKop: number,
+): number {
+	if (partKop <= 0 || totalBaseKop <= 0 || targetPoolKop <= 0) return 0;
+	const numerator = BigInt(Math.round(partKop)) * BigInt(Math.round(targetPoolKop));
+	const denominator = BigInt(Math.round(totalBaseKop));
+	return Number((numerator + denominator / 2n) / denominator);
+}
+
+const CLINICAL_SPECIALTY_DEPARTMENTS: readonly ClinicalSpecialtyDepartment[] = [
+	"therapy",
+	"orthopedics",
+	"surgery",
+	"orthodontics",
+	"hygiene",
+	"pediatric",
+	"diagnostic",
+	"unassigned",
+];
+
+function isClinicalSpecialtyDepartment(val: string | undefined): val is ClinicalSpecialtyDepartment {
+	return val !== undefined && CLINICAL_SPECIALTY_DEPARTMENTS.some((dept) => dept === val);
+}
+
+/**
  * Канонический расчет управленческого P&L стоматологической клиники.
  * Все расчеты выполняются в целочисленных копейках (zero float drift).
  */
@@ -223,10 +253,9 @@ export function calculateManagerialPnl(input: CalculateManagerialPnlInput): Mana
 		grossRevenueKop += amtKop;
 
 		// Направление: если не указано или некорректно — относим в неразмеченные (unassigned)
-		let deptKey: ClinicalSpecialtyDepartment = "unassigned";
-		if (p.department && p.department in deptSumsKop) {
-			deptKey = p.department as ClinicalSpecialtyDepartment;
-		}
+		const deptKey: ClinicalSpecialtyDepartment = isClinicalSpecialtyDepartment(p.department)
+			? p.department
+			: "unassigned";
 		deptSumsKop[deptKey].sumKop += amtKop;
 		deptSumsKop[deptKey].count += 1;
 
@@ -331,9 +360,7 @@ export function calculateManagerialPnl(input: CalculateManagerialPnlInput): Mana
 		: 0;
 
 	// Маржинальность направлений (Specialty Margins)
-	const departmentRevenue: DepartmentRevenueItem[] = (
-		Object.keys(deptSumsKop) as ClinicalSpecialtyDepartment[]
-	).map((dept) => {
+	const departmentRevenue: DepartmentRevenueItem[] = CLINICAL_SPECIALTY_DEPARTMENTS.map((dept) => {
 		const info = deptSumsKop[dept];
 		const sumRub = kopecksToRub(info.sumKop);
 
@@ -343,8 +370,8 @@ export function calculateManagerialPnl(input: CalculateManagerialPnlInput): Mana
 		if (explicitDeptCost !== undefined) {
 			deptDirectCostsKop = rubToKopecks(explicitDeptCost);
 		} else if (grossRevenueKop > 0 && totalCogsKop > 0) {
-			// Пропорциональное распределение COGS по выручке
-			deptDirectCostsKop = Math.round((info.sumKop / grossRevenueKop) * totalCogsKop);
+			// Пропорциональное распределение COGS по выручке через точный BigInt
+			deptDirectCostsKop = proportionalShareKopecks(info.sumKop, grossRevenueKop, totalCogsKop);
 		}
 
 		const deptDirectCostsRub = kopecksToRub(deptDirectCostsKop);

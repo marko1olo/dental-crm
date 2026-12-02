@@ -30,6 +30,8 @@ import {
 } from "../../../tests/support/fixtureOrganizations.js";
 import {
 	buildFnsKnd1151156Xml,
+	calculateExactTaxSplitKopecks,
+	calculateTaxDeductionSummary,
 	type FnsTaxPayload,
 } from "@dental/shared";
 import { familyWalletService } from "../FamilyWalletService.js";
@@ -344,19 +346,54 @@ describe("Domain 3: Family Wallet ACID Engine & FNS Tax Deduction (КНД 115115
 	});
 
 	it("1.4 Statutory Art. 219 Tax Code Deduction Limit (Code 1 max 150 000 руб. ceiling vs Code 2 uncapped)", () => {
-		// Code 1: 300 000 руб. (exceeds 150k limit)
-		// Code 2: 200 000 руб. (expensive, no limit)
-		const targetYear = 2024;
-		const code1Rub = 300000;
-		const code2Rub = 200000;
-		const limitRub = targetYear >= 2024 ? 150000 : 120000;
-		const code1Eligible = Math.min(code1Rub, limitRub);
-		const refund = Math.round((code1Eligible + code2Rub) * 0.13);
+		const payments2024 = [
+			{
+				id: "tax-p-1",
+				dateIso: "2024-06-15T10:00:00.000Z",
+				receiptNumber: "ФД-1",
+				fiscalDocumentNumber: "1",
+				fiscalSign: "111",
+				serviceName: "Терапия и пломбирование (Код 01)",
+				amountRub: 300000,
+				amountKopecks: 30_000_000,
+				taxCode: "1" as const,
+				status: "paid" as const,
+			},
+			{
+				id: "tax-p-2",
+				dateIso: "2024-06-20T10:00:00.000Z",
+				receiptNumber: "ФД-2",
+				fiscalDocumentNumber: "2",
+				fiscalSign: "222",
+				serviceName: "Имплантация хирургическая (Код 02)",
+				amountRub: 200000,
+				amountKopecks: 20_000_000,
+				taxCode: "2" as const,
+				status: "paid" as const,
+			},
+		];
 
+		const split2024 = calculateExactTaxSplitKopecks(payments2024, 2024);
+		assert.equal(split2024.code01StatutoryLimitRub, 150000);
+		assert.equal(split2024.code01EligibleRub, 150000);
+		assert.equal(split2024.isCode01Capped, true);
+		assert.equal(split2024.code02Rub, 200000);
 		// Must be (150,000 + 200,000) * 0.13 = 350,000 * 0.13 = 45,500 ₽
 		// NOT (300,000 + 200,000) * 0.13 = 65,000 ₽!
-		assert.equal(code1Eligible, 150000);
-		assert.equal(refund, 45500);
+		assert.equal(split2024.refund13Rub, 45500);
+		assert.equal(split2024.refund13Kopecks, 4_550_000n);
+
+		const payments2023 = payments2024.map((p) => ({
+			...p,
+			dateIso: p.dateIso.replace("2024-", "2023-"),
+		}));
+		const split2023 = calculateExactTaxSplitKopecks(payments2023, 2023);
+		assert.equal(split2023.code01StatutoryLimitRub, 120000);
+		assert.equal(split2023.code01EligibleRub, 120000);
+		assert.equal(split2023.refund13Rub, 41600);
+
+		const summary2024 = calculateTaxDeductionSummary(payments2024);
+		assert.equal(summary2024.grandTotalRefund13Rub, 45500);
 	});
 });
 

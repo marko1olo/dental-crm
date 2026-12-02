@@ -25,44 +25,43 @@ export function parseUtmFromUrl(urlOrQuery: string): UtmParameters {
 		};
 	}
 
-	try {
-		let queryPart = urlOrQuery.trim();
-		let landingPage = "";
+	let queryPart = urlOrQuery.trim();
+	let landingPage = "";
 
-		if (queryPart.startsWith("http://") || queryPart.startsWith("https://")) {
-			const parsedUrl = new URL(queryPart);
-			queryPart = parsedUrl.search;
-			landingPage = parsedUrl.pathname;
-		} else if (queryPart.includes("?")) {
-			const parts = queryPart.split("?");
-			landingPage = parts[0] ?? "";
-			queryPart = `?${parts[1] ?? ""}`;
-		} else if (!queryPart.startsWith("?")) {
-			queryPart = `?${queryPart}`;
+	if (queryPart.startsWith("http://") || queryPart.startsWith("https://")) {
+		if (typeof URL.canParse === "function" && !URL.canParse(queryPart)) {
+			return {
+				utm_source: "",
+				utm_medium: "",
+				utm_campaign: "",
+				utm_content: "",
+				utm_term: "",
+				referrer: "",
+				landingPage: "",
+			};
 		}
-
-		const params = new URLSearchParams(queryPart);
-
-		return {
-			utm_source: params.get("utm_source")?.trim() || "",
-			utm_medium: params.get("utm_medium")?.trim() || "",
-			utm_campaign: params.get("utm_campaign")?.trim() || "",
-			utm_content: params.get("utm_content")?.trim() || "",
-			utm_term: params.get("utm_term")?.trim() || "",
-			referrer: params.get("ref")?.trim() || params.get("referrer")?.trim() || "",
-			landingPage,
-		};
-	} catch {
-		return {
-			utm_source: "",
-			utm_medium: "",
-			utm_campaign: "",
-			utm_content: "",
-			utm_term: "",
-			referrer: "",
-			landingPage: "",
-		};
+		const parsedUrl = new URL(queryPart);
+		queryPart = parsedUrl.search;
+		landingPage = parsedUrl.pathname;
+	} else if (queryPart.includes("?")) {
+		const parts = queryPart.split("?");
+		landingPage = parts[0] ?? "";
+		queryPart = `?${parts[1] ?? ""}`;
+	} else if (!queryPart.startsWith("?")) {
+		queryPart = `?${queryPart}`;
 	}
+
+	const params = new URLSearchParams(queryPart);
+
+	return {
+		utm_source: params.get("utm_source")?.trim() || "",
+		utm_medium: params.get("utm_medium")?.trim() || "",
+		utm_campaign: params.get("utm_campaign")?.trim() || "",
+		utm_content: params.get("utm_content")?.trim() || "",
+		utm_term: params.get("utm_term")?.trim() || "",
+		referrer: params.get("ref")?.trim() || params.get("referrer")?.trim() || "",
+		landingPage,
+	};
 }
 
 // ─── 2. SAMPLE PATIENT ATTRIBUTION PRESETS ───────────────────────────────────

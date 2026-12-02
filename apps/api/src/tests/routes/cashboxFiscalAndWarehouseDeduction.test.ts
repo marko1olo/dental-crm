@@ -16,6 +16,13 @@ import assert from "node:assert/strict";
 import { after, before, describe, it, test } from "node:test";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
+import {
+	calculateMultiTenderAllocation,
+	distributeDiscountProportionally,
+	kopecksToRubles,
+	splitKopecks,
+	toExactKopecks,
+} from "@dental/shared";
 import { db } from "../../db/client.js";
 import {
 	familyGroups,
@@ -643,8 +650,10 @@ describe("🏛️ Red Team Cashbox (54-FZ), Multi-Tender Split & Soft Negative S
 	});
 
 	test("6. Pure Integer Kopeck Math Fuzzing: Zero Float Discrepancy across odd split fractions", () => {
-		// Проверка 100 псевдослучайных сплит-сумм с нечетными копейками (например, 1 333.33 ₽, 7 777.77 ₽)
+		// Проверка сплит-сумм с нечетными копейками через канонические утилиты @dental/shared
 		const testAmounts = [
+			1,
+			2,
 			133333, // 1,333.33 ₽
 			777777, // 7,777.77 ₽
 			999999, // 9,999.99 ₽
@@ -654,18 +663,38 @@ describe("🏛️ Red Team Cashbox (54-FZ), Multi-Tender Split & Soft Negative S
 		];
 
 		for (const totalKop of testAmounts) {
-			// Делим сумму на 3 неравные доли (50%, 30%, 20%) с сохранением точного копеечного баланса
-			const cardKop = Math.floor(totalKop * 0.5);
-			const cashKop = Math.floor(totalKop * 0.3);
-			const depositKop = totalKop - cardKop - cashKop; // Остаточный тендер забирает копейку
-
-			const sumTenders = cardKop + cashKop + depositKop;
+			const parts = splitKopecks(toExactKopecks(totalKop), 3);
+			const partsSum = parts.reduce((acc, part) => acc + part, 0);
 			assert.strictEqual(
-				sumTenders,
+				partsSum,
 				totalKop,
-				`Сумма долей (${sumTenders} коп.) обязана строго равняться общей сумме (${totalKop} коп.)`,
+				`splitKopecks сумма долей (${partsSum} коп.) обязана строго равняться ${totalKop} коп.`,
 			);
-			assert.ok(cardKop >= 0 && cashKop >= 0 && depositKop >= 0, "Доли не могут быть отрицательными");
+			assert.ok(parts.every((part) => part >= 0), "Доли splitKopecks не могут быть отрицательными");
+
+			const cardKop = parts[0];
+			const cashKop = parts[1] ?? 0;
+			const depositKop = parts[2] ?? 0;
+			const alloc = calculateMultiTenderAllocation(totalKop, {
+				cardRub: kopecksToRubles(cardKop),
+				cashRub: kopecksToRubles(cashKop),
+				advanceOffsetRub: kopecksToRubles(depositKop),
+			});
+			assert.strictEqual(alloc.totalPaymentsKopecks, totalKop);
+			assert.strictEqual(alloc.remainingKopecks, 0);
+			assert.strictEqual(alloc.isFullyAllocated, true);
+			assert.strictEqual(alloc.isOverallocated, false);
+
+			const discountTarget = Math.floor(totalKop / 7);
+			const discountAlloc = distributeDiscountProportionally(
+				[
+					{ priceKopecks: Math.floor(totalKop / 2) + 1, quantity: 1 },
+					{ priceKopecks: totalKop - (Math.floor(totalKop / 2) + 1), quantity: 1 },
+				],
+				discountTarget,
+			);
+			const discountSum = discountAlloc.reduce((acc, d) => acc + d, 0);
+			assert.strictEqual(discountSum, discountTarget);
 		}
 	});
 });

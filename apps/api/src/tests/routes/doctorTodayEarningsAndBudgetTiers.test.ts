@@ -7,8 +7,24 @@ import { signBodySchema } from "../../services/budget/budgetSchemas.js";
 import { buildDerived3TierSummary } from "../../services/budget/budgetTiersSummary.js";
 import {
 	computeDoctorTodayEarningsInTx,
-	type ComputeDoctorTodayEarningsParams,
 } from "../../routes/doctorPortal/todaySummaryQuery.js";
+import {
+	appointments,
+	doctorCommissions,
+	organizations,
+	patients,
+	payments,
+	serviceCatalogItems,
+	treatmentItems,
+	treatmentPlans,
+	users,
+	visits,
+} from "../../db/schema.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
 
 test("DoctorTodayEarningsSummary schema validates integer kopecks contract", () => {
 	const parsed = doctorTodayEarningsSummarySchema.safeParse({
@@ -105,8 +121,159 @@ test("signBodySchema accepts selectedTierId cleanly under strict Zod parsing", (
 	assert.equal(invalidTier.success, false);
 });
 
-test("computeDoctorTodayEarningsInTx signature check does not throw type errors", () => {
-	const fnRef: (p: ComputeDoctorTodayEarningsParams) => Promise<unknown> =
-		computeDoctorTodayEarningsInTx;
-	assert.equal(typeof fnRef, "function");
+test("computeDoctorTodayEarningsInTx computes completed earnings, delta, and planned plan earnings in PG18", async () => {
+	const orgId = fixtureUuid("docTodayEarn", 1);
+	const doctorId = fixtureUuid("docTodayEarn", 2);
+	const emptyDoctorId = fixtureUuid("docTodayEarn", 3);
+	const patientId = fixtureUuid("docTodayEarn", 4);
+	const serviceId = fixtureUuid("docTodayEarn", 5);
+	const planId = fixtureUuid("docTodayEarn", 6);
+	const apptDoneId = fixtureUuid("docTodayEarn", 7);
+	const apptPlannedId = fixtureUuid("docTodayEarn", 8);
+	const visitId = fixtureUuid("docTodayEarn", 9);
+	const dateIso = "2026-12-02";
+
+	await purgeFixtureOrganizations([orgId]);
+	try {
+		await withFixtureTenant(orgId, async (tx) => {
+			await tx.insert(organizations).values({
+				id: orgId,
+				name: "Клиника Заработок Сегодня",
+			});
+			await tx.insert(users).values([
+				{
+					id: doctorId,
+					organizationId: orgId,
+					fullName: "Врач Доход Тест",
+					email: `doc_${Date.now()}@dente.ru`,
+					role: "doctor",
+					passwordHash: "hash",
+				},
+				{
+					id: emptyDoctorId,
+					organizationId: orgId,
+					fullName: "Врач Без Приемов",
+					email: `doc_empty_${Date.now()}@dente.ru`,
+					role: "doctor",
+					passwordHash: "hash",
+				},
+			]);
+			await tx.insert(patients).values({
+				id: patientId,
+				organizationId: orgId,
+				fullName: "Пациент Доход Тест",
+				phone: "+79001112200",
+			});
+			await tx.insert(doctorCommissions).values({
+				organizationId: orgId,
+				userId: doctorId,
+				doctorId,
+				commissionPercent: "30",
+				commissionPct: "30",
+				isActive: true,
+			});
+			await tx.insert(serviceCatalogItems).values({
+				id: serviceId,
+				organizationId: orgId,
+				code: "A16.07.002",
+				title: "Лечение кариеса",
+				basePriceKopecks: 1_000_000,
+				priceKopecks: 1_000_000,
+				category: "therapy",
+			});
+			await tx.insert(treatmentPlans).values({
+				id: planId,
+				organizationId: orgId,
+				patientId,
+				doctorId,
+				name: "План на сегодня",
+				status: "Approved",
+				totalPrice: "50000.00",
+				totalPriceKopecks: 5_000_000,
+			});
+			await tx.insert(appointments).values([
+				{
+					id: apptDoneId,
+					organizationId: orgId,
+					patientId,
+					doctorUserId: doctorId,
+					status: "completed",
+					startsAt: new Date(`${dateIso}T09:00:00.000Z`),
+					endsAt: new Date(`${dateIso}T10:00:00.000Z`),
+				},
+				{
+					id: apptPlannedId,
+					organizationId: orgId,
+					patientId,
+					doctorUserId: doctorId,
+					status: "planned",
+					treatmentPlanId: planId,
+					startsAt: new Date(`${dateIso}T14:00:00.000Z`),
+					endsAt: new Date(`${dateIso}T15:00:00.000Z`),
+				},
+			]);
+			await tx.insert(visits).values({
+				id: visitId,
+				organizationId: orgId,
+				patientId,
+				appointmentId: apptDoneId,
+				status: "signed",
+			});
+			await tx.insert(treatmentItems).values({
+				organizationId: orgId,
+				patientId,
+				visitId,
+				serviceId,
+				title: "Лечение кариеса",
+				quantity: "1",
+				unitPriceKopecks: 1_000_000,
+				priceKopecks: 1_000_000,
+				discountKopecks: 0,
+				status: "completed",
+			});
+			await tx.insert(payments).values({
+				organizationId: orgId,
+				patientId,
+				visitId,
+				status: "paid",
+				method: "card",
+				amountKopecks: 1_000_000,
+				paidAt: new Date(`${dateIso}T10:00:00.000Z`),
+			});
+		});
+
+		const result = await withFixtureTenant(orgId, async (tx) =>
+			computeDoctorTodayEarningsInTx({
+				tx,
+				organizationId: orgId,
+				doctorId,
+				dateIso,
+				visitIdForDelta: visitId,
+			}),
+		);
+
+		assert.equal(result.summary.grossTodayKopecks, 1_000_000);
+		assert.equal(result.summary.earnedTodayKopecks, 300_000);
+		assert.equal(result.summary.commissionPercent, 30);
+		assert.equal(result.summary.completedVisitsCount, 1);
+		assert.equal(result.summary.plannedEarningsKopecks, 1_500_000);
+		assert.equal(result.visitEarningsDeltaKopecks, 300_000);
+		assert.equal(doctorTodayEarningsSummarySchema.safeParse(result.summary).success, true);
+
+		const emptyResult = await withFixtureTenant(orgId, async (tx) =>
+			computeDoctorTodayEarningsInTx({
+				tx,
+				organizationId: orgId,
+				doctorId: emptyDoctorId,
+				dateIso,
+			}),
+		);
+		assert.equal(emptyResult.summary.grossTodayKopecks, 0);
+		assert.equal(emptyResult.summary.earnedTodayKopecks, 0);
+		assert.equal(emptyResult.summary.completedVisitsCount, 0);
+		assert.equal(emptyResult.summary.plannedEarningsKopecks, 0);
+		assert.equal(emptyResult.visitEarningsDeltaKopecks, 0);
+	} finally {
+		await purgeFixtureOrganizations([orgId]);
+	}
 });

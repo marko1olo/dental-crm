@@ -13,12 +13,8 @@ function toPositiveBigIntKopecks(val: KopecksLike): bigint | null {
 	}
 	const trimmed = val.trim();
 	if (!/^-?\d+$/.test(trimmed)) return null;
-	try {
-		const parsed = BigInt(trimmed);
-		return parsed > 0n ? parsed : null;
-	} catch {
-		return null;
-	}
+	const parsed = BigInt(trimmed);
+	return parsed > 0n ? parsed : null;
 }
 
 function toPositiveKopecksFromRub(val: RublesLike): bigint | null {

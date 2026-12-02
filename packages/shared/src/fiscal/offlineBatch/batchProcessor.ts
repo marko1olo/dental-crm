@@ -177,17 +177,19 @@ export function processOfflineFiscalBatch(
 	const batchShifts: BatchShiftContainer[] = [];
 	const allProcessedReceipts: ProcessedFiscalReceiptRecord[] = [];
 
-	if (validItemsToProcess.length > 0) {
-		let shiftOpenedAtIso = validItemsToProcess[0]!.item.timestampIso;
-		let shiftOpenedMs = validItemsToProcess[0]!.timestampMs;
+	const firstValidItem = validItemsToProcess[0];
+	if (firstValidItem) {
+		let shiftOpenedAtIso = firstValidItem.item.timestampIso;
+		let shiftOpenedMs = firstValidItem.timestampMs;
 		let shiftReceipts: ProcessedFiscalReceiptRecord[] = [];
 		let receiptNumberInShift = 0;
 
 		for (const { item, signature, timestampMs } of validItemsToProcess) {
 			// Check if item exceeds 24-hour shift boundary
-			if (timestampMs - shiftOpenedMs >= maxShiftDuration && shiftReceipts.length > 0) {
+			const prevShiftLastReceipt = shiftReceipts[shiftReceipts.length - 1];
+			if (timestampMs - shiftOpenedMs >= maxShiftDuration && prevShiftLastReceipt) {
 				// Close previous shift
-				const shiftClosedAtIso = shiftReceipts[shiftReceipts.length - 1]!.issuedAtIso;
+				const shiftClosedAtIso = prevShiftLastReceipt.issuedAtIso;
 				const zReport = compileShiftZReport(
 					currentShiftNumber,
 					shiftOpenedAtIso,
@@ -292,8 +294,9 @@ export function processOfflineFiscalBatch(
 		}
 
 		// Close the final open shift
-		if (shiftReceipts.length > 0) {
-			const shiftClosedAtIso = shiftReceipts[shiftReceipts.length - 1]!.issuedAtIso;
+		const finalShiftLastReceipt = shiftReceipts[shiftReceipts.length - 1];
+		if (finalShiftLastReceipt) {
+			const shiftClosedAtIso = finalShiftLastReceipt.issuedAtIso;
 			const zReport = compileShiftZReport(
 				currentShiftNumber,
 				shiftOpenedAtIso,
