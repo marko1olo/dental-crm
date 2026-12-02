@@ -1,0 +1,90 @@
+import type { VendorProfile } from "../types.js";
+
+/**
+ * Dental4Windows (D4W / Centaur Software) profile — ports donor headers from
+ * services/imports/d4wExtractors.ts and d4wParser.ts plus Firebird/DBF/CSV exports.
+ */
+export const D4W_PROFILE: VendorProfile = {
+	code: "d4w",
+	title: "Dental4Windows (D4W)",
+	note: "Выгрузка из Dental4Windows (XML/XLSX/DBF/WIN1251): таблицы PATIENTS, TREATMENT, INVOICES, RECEIPTS, APPOINTMENTS, CHART, CODES.",
+	tableHints: {
+		patient: ["patients", "pat", "patient", "d4w_patients"],
+		doctor: ["providers", "doctors", "staff"],
+		service: ["codes", "items", "pricelist", "services"],
+		appointment: ["appointments", "appt", "schedule", "book"],
+		visit: ["treatment", "treatments", "visits", "history"],
+		payment: ["receipts", "payments", "invoices", "pay"],
+		tooth_state: ["chart", "odontogram", "tooth", "teeth"],
+	},
+	rules: {
+		patient: [
+			{ columns: ["PatNo", "PatientID", "PatID", "ID_Patient", "CardNo", "ChartNo"], targetField: "patient.externalId" },
+			{ columns: ["CardNo", "ChartNo", "MedCard", "НомерКарты"], targetField: "patient.cardNumber" },
+			{ columns: ["FullName", "PatientName", "Name", "ФИО"], targetField: "patient.fullName" },
+			{ columns: ["Surname", "LastName", "Фамилия"], targetField: "patient.lastName" },
+			{ columns: ["FirstName", "GivenName", "Имя"], targetField: "patient.firstName" },
+			{ columns: ["MiddleName", "Patronymic", "Отчество"], targetField: "patient.middleName" },
+			{ columns: ["DOB", "BirthDate", "DateOfBirth", "ДатаРождения"], targetField: "patient.birthDate" },
+			{ columns: ["Sex", "Gender", "Пол"], targetField: "patient.gender" },
+			{ columns: ["Mobile", "MobilePhone", "Cell", "Phone", "Телефон"], targetField: "patient.phone" },
+			{ columns: ["HomePhone", "WorkPhone", "Phone2", "ДопТелефон"], targetField: "patient.secondaryPhone" },
+			{ columns: ["Email", "E_Mail"], targetField: "patient.email" },
+			{ columns: ["Address", "Street", "FullAddress", "Адрес"], targetField: "patient.address" },
+			{ columns: ["SNILS", "СНИЛС"], targetField: "patient.snils" },
+			{ columns: ["INN", "ИНН"], targetField: "patient.inn" },
+			{ columns: ["Passport", "Паспорт"], targetField: "patient.passport" },
+			{ columns: ["MedicalAlerts", "Allergies", "Аллергии", "Notes", "Comments", "Примечание"], targetField: "patient.notes" },
+			{ columns: ["Balance", "Advance", "Аванс"], targetField: "patient.advanceBalanceKopecks" },
+			{ columns: ["Debt", "AmountDue", "Долг"], targetField: "patient.debtBalanceKopecks" },
+		],
+		doctor: [
+			{ columns: ["ProviderID", "ProvCode", "DoctorID", "ID"], targetField: "doctor.externalId" },
+			{ columns: ["ProviderName", "Provider", "DoctorName", "ФИО"], targetField: "doctor.fullName" },
+			{ columns: ["Specialty", "Speciality", "Специализация"], targetField: "doctor.specialty" },
+			{ columns: ["Phone", "Mobile"], targetField: "doctor.phone" },
+			{ columns: ["Email"], targetField: "doctor.email" },
+		],
+		service: [
+			{ columns: ["ItemID", "CodeID", "ID"], targetField: "service.externalId" },
+			{ columns: ["ItemCode", "ServiceCode", "AdaCode", "Код"], targetField: "service.code" },
+			{ columns: ["Code804n", "MinzdravCode", "Код804н"], targetField: "service.code804n" },
+			{ columns: ["ItemDesc", "Description", "ServiceName", "Наименование"], targetField: "service.name" },
+			{ columns: ["Fee", "Price", "StandardFee", "Цена"], targetField: "service.priceRub" },
+		],
+		appointment: [
+			{ columns: ["ApptID", "AppointmentID", "ID"], targetField: "appointment.externalId" },
+			{ columns: ["PatNo", "PatientID"], targetField: "appointment.patientRef" },
+			{ columns: ["ProviderID", "Provider"], targetField: "appointment.doctorRef" },
+			{ columns: ["ApptDate", "StartTime", "StartAt", "Дата"], targetField: "appointment.startsAt" },
+			{ columns: ["EndTime", "EndAt"], targetField: "appointment.endsAt" },
+			{ columns: ["Length", "Duration"], targetField: "appointment.durationMinutes" },
+			{ columns: ["Status", "ApptStatus"], targetField: "appointment.status" },
+			{ columns: ["Reason", "Notes", "Description"], targetField: "appointment.comment" },
+		],
+		visit: [
+			{ columns: ["TreatID", "TreatmentID", "VisitID", "ID"], targetField: "visit.externalId" },
+			{ columns: ["PatNo", "PatientID"], targetField: "visit.patientRef" },
+			{ columns: ["TreatDate", "Date", "Дата"], targetField: "visit.date" },
+			{ columns: ["ItemDesc", "Diagnosis", "Diag"], targetField: "visit.diagnosis" },
+			{ columns: ["Notes", "ClinicalNotes", "PlanNotes"], targetField: "visit.doctorSummary" },
+		],
+		payment: [
+			{ columns: ["ReceiptID", "PayID", "PaymentID", "ID"], targetField: "payment.externalId" },
+			{ columns: ["PatNo", "PatientID"], targetField: "payment.patientRef" },
+			{ columns: ["InvoiceID", "InvNo"], targetField: "payment.invoiceExternalId" },
+			{ columns: ["PayDate", "ReceiptDate", "Date"], targetField: "payment.paidAt" },
+			{ columns: ["PayAmount", "Amount", "ReceiptAmount"], targetField: "payment.amountRub" },
+			{ columns: ["PayType", "PaymentType", "Method"], targetField: "payment.method" },
+			{ columns: ["Notes", "Description"], targetField: "payment.note" },
+		],
+		tooth_state: [
+			{ columns: ["PatNo", "PatientID"], targetField: "toothState.patientRef" },
+			{ columns: ["Tooth", "ToothNo", "ToothNumber", "ZUB"], targetField: "toothState.toothCode" },
+			{ columns: ["Surface", "Surfaces"], targetField: "toothState.surfaces" },
+			{ columns: ["Condition", "Status", "Code"], targetField: "toothState.condition" },
+			{ columns: ["ICD10", "DiagCode"], targetField: "toothState.icd10Code" },
+			{ columns: ["Notes"], targetField: "toothState.note" },
+		],
+	},
+};

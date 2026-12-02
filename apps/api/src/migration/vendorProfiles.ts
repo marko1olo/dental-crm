@@ -4,14 +4,18 @@
  */
 
 export type {
+	BundleSourceFingerprintInput,
+	BundleVendorMatchResult,
 	VendorFieldRule,
 	VendorProfile,
 	VendorProfileMatch,
 } from "./vendorProfiles/index.js";
 
 export {
+	VENDOR_PROFILES,
 	canonicalColumnName,
 	detectEntityKind,
+	matchBundleVendorProfile,
 	matchVendorProfile,
 	rulesForEntity,
 } from "./vendorProfiles/index.js";

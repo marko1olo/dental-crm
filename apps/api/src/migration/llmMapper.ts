@@ -1,171 +1,187 @@
+/**
+ * apps/api/src/migration/llmMapper.ts
+ *
+ * Stage 3: 3-Level Built-in LLM Mapper (D-19) with 6 Anti-Hallucination Barriers
+ * and strict 152-FZ Zero-PII enforcement:
+ *   - Level 1: Unknown bundle schema & columns (anonymized shape masks only, 0 raw PII)
+ *   - Level 2: Unique domain dictionaries <= 50 tokens/batch, <= 300 total (non-PII columns only)
+ *   - Level 3: Handled by humanClarificationEngine.ts (placeholder-only templates)
+ */
+
+import { z } from "zod";
 import {
+	type LlmPrivacyBarrierAudit,
 	type MigrationColumnMapping,
 	type MigrationEntityKind,
 	type MigrationTargetField,
 	migrationTargetFieldSchema,
 } from "@dental/shared";
-import { type ColumnProfile, describeColumnForModel } from "./columnProfile.js";
-import { isLlmAvailable, requestLlmJson } from "./llmClient.js";
+import type { ColumnProfile } from "./columnProfile.js";
+import {
+	type MigrationLlmGatewayAdapter,
+	isLlmAvailable,
+	requestLlmJson,
+} from "./llmClient.js";
+import { FIELD_VALUE_KIND, type FieldValueKind } from "./mapping.js";
+import {
+	buildLevel1ColumnDescriptor,
+	filterSafeDomainTokensForLlm,
+} from "./piiAnonymizer.js";
 
-/**
- * Сопоставление колонок полями с участием языковой модели.
- *
- * ГДЕ ГРАНИЦА МЕЖДУ АЛГОРИТМОМ И МОДЕЛЬЮ
- * Модель вызывается только для колонок, которые не разобрал алгоритмический
- * слой: имя не нашлось в словарях, содержимое не опознано однозначно. Это,
- * например, «F7», «PRIM2», «Доп. инфо», «Kod_L» — то, где нужно понимание
- * смысла, а не таблица синонимов.
- *
- * ЧЕМ СДЕРЖИВАЮТСЯ ГАЛЛЮЦИНАЦИИ
- * Пять ограничений, каждое из которых работает независимо от остальных:
- *
- *  1. Модель НЕ ВИДИТ значений. В запрос уходит статистический портрет колонки
- *     и маски вида «99.99.9999». Значит, модель физически не может вернуть
- *     выдуманное ФИО или подставить чужой телефон: она не знает ни одного.
- *     Это же закрывает и вопрос врачебной тайны.
- *
- *  2. Модель НЕ ЗАПОЛНЯЕТ ДАННЫЕ, а только называет поле для колонки. Все
- *     значения в базу пишут нормализаторы из detерминированного слоя. Худшее,
- *     что может сделать ошибающаяся модель, — предложить неверное поле, и это
- *     ловится проверкой ниже.
- *
- *  3. Замкнутый список. Ответ обязан быть одним из значений
- *     migrationTargetFieldSchema. Любое другое имя поля — отказ, который
- *     считается в migration_runs.llm_rejected_suggestions.
- *
- *  4. Проверка содержимым. Предложение «эта колонка — дата рождения»
- *     принимается, только если значения колонки действительно разбираются как
- *     даты. Уверенный, но неверный ответ отсекается арифметикой, а не доверием.
- *
- *  5. Потолок уверенности. Решение модели никогда не получает уверенность выше
- *     решения правила, поэтому при конфликте правило всегда побеждает, и
- *     появление модели не может ухудшить то, что работало без неё.
- */
-
-/** Уверенность решения модели не поднимается выше этого значения — см. пункт 5. */
+/** Barrier 6: LLM alone never exceeds 0.80 so ConfidenceRoutingPolicy routes < 0.92 to human review unless corroborated. */
 const LLM_CONFIDENCE_CEILING = 0.8;
-
-/**
- * Минимальная доля разбора для принятия предложения модели. Строже, чем для
- * правил (0.6): у правила есть внешнее подтверждение в виде совпадения имени,
- * у модели — только её собственное мнение.
- */
+/** Barrier 3: Typed fields require >= 75% parse rate on actual column samples. */
 const LLM_VALIDATION_MIN_RATE = 0.75;
+const MAX_COLUMNS_IN_PROMPT = 60;
+const MAX_DICT_BATCH_SIZE = 50;
+const MAX_DICT_TOTAL_TOKENS = 300;
 
-/** Ограничение размера запроса: больше 60 колонок за раз не бывает осмысленно. */
-const MAX_COLUMNS_PER_REQUEST = 60;
+export interface LlmMappingOutcome {
+	used: boolean;
+	calls: number;
+	rejected: number;
+	accepted: MigrationColumnMapping[];
+	suggestions: MigrationColumnMapping[];
+	warnings: string[];
+	errors: string[];
+	privacyAudits: LlmPrivacyBarrierAudit[];
+}
 
-/** Какому нормализатору должно подчиняться значение поля — для проверки пункта 4. */
-const FIELD_CHECK: Partial<
-	Record<MigrationTargetField, keyof ColumnProfile["parseRates"]>
-> = {
-	"patient.birthDate": "date",
-	"patient.createdAt": "date",
-	"patient.phone": "phone",
-	"patient.secondaryPhone": "phone",
-	"patient.email": "email",
-	"patient.gender": "gender",
-	"patient.fullName": "personName",
-	"doctor.fullName": "personName",
-	"doctor.phone": "phone",
-	"doctor.email": "email",
-	"service.priceRub": "money",
-	"appointment.startsAt": "date",
-	"appointment.endsAt": "date",
-	"appointment.durationMinutes": "integer",
-	"visit.date": "date",
-	"payment.amountRub": "money",
-	"payment.paidAt": "date",
-	"toothState.toothCode": "toothCode",
-};
-
-const CHECK_TITLES: Record<string, string> = {
-	date: "дата",
-	phone: "телефон",
-	money: "сумма",
-	email: "адрес почты",
-	personName: "ФИО",
-	gender: "обозначение пола",
-	toothCode: "номер зуба",
-	integer: "целое число",
-};
-
-interface LlmSuggestion {
-	sourceColumn: string;
-	targetField: MigrationTargetField;
+export interface DictionaryMappingSuggestion {
+	sourceToken: string;
+	canonicalCode: string;
 	confidence: number;
 	rationale: string;
 }
 
-export interface LlmMappingResult {
-	/** Принятые предложения, готовые к добавлению в карту соответствия. */
-	accepted: MigrationColumnMapping[];
-	/** Колонки, по которым модель не дала пригодного ответа. */
-	stillUnmapped: string[];
+export interface DictionaryMappingOutcome {
+	used: boolean;
 	calls: number;
-	/** Число отвергнутых предложений — попадает в отчёт как мера галлюцинаций. */
 	rejected: number;
-	warnings: string[];
-	model: string | null;
+	mappings: DictionaryMappingSuggestion[];
+	errors: string[];
+	privacyAudits: LlmPrivacyBarrierAudit[];
 }
 
-function buildSystemPrompt(
-	entityKind: MigrationEntityKind,
-	allowedFields: MigrationTargetField[],
-): string {
-	return `Вы разбираете выгрузку из стоматологической CRM для переноса в другую систему.
+const llmColumnMappingResponseSchema = z
+	.object({
+		mappings: z.array(
+			z
+				.object({
+					sourceColumn: z.string().min(1),
+					targetField: migrationTargetFieldSchema,
+					confidence: z.number().min(0).max(1),
+					reason: z.string().max(300).optional(),
+				})
+				.strict(),
+		),
+	})
+	.strict();
 
-ЗАДАЧА: для каждой колонки источника указать, какому полю целевой модели она соответствует.
+const llmDictionaryResponseSchema = z
+	.object({
+		entries: z.array(
+			z
+				.object({
+					sourceToken: z.string().min(1),
+					canonicalCode: z.string().min(1).max(120),
+					confidence: z.number().min(0).max(1),
+					rationale: z.string().max(240).optional(),
+				})
+				.strict(),
+		),
+	})
+	.strict();
 
-СУЩНОСТЬ ИСТОЧНИКА: ${entityKind}
-
-ДОПУСТИМЫЕ ЗНАЧЕНИЯ targetField — ТОЛЬКО из этого списка:
-${allowedFields.join(", ")}
-
-Если колонка не соответствует ни одному полю, верните для неё targetField "ignore".
-
-ОРИЕНТИРЫ КЛИНИЧЕСКИХ СТАНДАРТОВ РФ:
-- "service.code": код услуги по Приказу Минздрава 804н (номенклатура медицинских услуг, маски "A99.99.999", "A99.999.999", "А99.99.999", "B99.999.999") либо артикул/шифр.
-- "service.name": коммерческое или номенклатурное наименование услуги.
-- "service.priceRub": стоимость/цена услуги (доля разбора money высокая).
-- "visit.diagnosis": диагноз, включая коды МКБ-10 (стоматология: K02 кариес, K04 пульпит/периодонтит, K05 гингивит/пародонтит, K08 др., маски "A99.9", "A99", "А99.9").
-
-ВАЖНЫЕ ОГРАНИЧЕНИЯ:
-- Вы НЕ видите значений колонок и не должны их предполагать. Вам дан статистический портрет: доля значений, разобравшихся как дата/телефон/сумма/ФИО, длины, число различных значений и МАСКИ формата (цифра обозначена "9", строчная кириллица "а", прописная "А", латиница "a"/"A").
-- Не придумывайте имён полей. Значение вне списка будет отброшено.
-- Не придумывайте имён колонок. Возвращайте ровно те sourceColumn, что переданы.
-- Опирайтесь на портрет, а не только на имя колонки. Если имя намекает на дату, но доля разбора date низкая, это не дата.
-- confidence — ваша уверенность от 0 до 1. Ставьте ниже 0.5, если решение основано на догадке.
-
-ОТВЕТ строго в формате JSON:
-{"mappings":[{"sourceColumn":"...","targetField":"...","confidence":0.9,"rationale":"краткое обоснование на русском"}]}`;
+function passesDataValidationBarrier(
+	targetField: MigrationTargetField,
+	profile: ColumnProfile,
+): { ok: boolean; reason?: string | undefined } {
+	const expectedKind: FieldValueKind = FIELD_VALUE_KIND[targetField];
+	switch (expectedKind) {
+		case "date":
+			return profile.parseRates.date >= LLM_VALIDATION_MIN_RATE
+				? { ok: true }
+				: {
+						ok: false,
+						reason: `Доля дат ${Math.round(profile.parseRates.date * 100)}% < 75%`,
+					};
+		case "phone":
+			return profile.parseRates.phone >= LLM_VALIDATION_MIN_RATE
+				? { ok: true }
+				: {
+						ok: false,
+						reason: `Доля телефонов ${Math.round(profile.parseRates.phone * 100)}% < 75%`,
+					};
+		case "email":
+			return profile.parseRates.email >= LLM_VALIDATION_MIN_RATE
+				? { ok: true }
+				: {
+						ok: false,
+						reason: `Доля email ${Math.round(profile.parseRates.email * 100)}% < 75%`,
+					};
+		case "money":
+		case "signedMoney": {
+			const moneyRate = Math.max(
+				profile.parseRates.money,
+				profile.parseRates.signedMoney,
+			);
+			return moneyRate >= LLM_VALIDATION_MIN_RATE
+				? { ok: true }
+				: {
+						ok: false,
+						reason: `Доля денежных значений ${Math.round(moneyRate * 100)}% < 75%`,
+					};
+		}
+		case "toothCode":
+			return profile.parseRates.toothCode >= LLM_VALIDATION_MIN_RATE ||
+				profile.parseRates.formulaRuCompact >= 0.5
+				? { ok: true }
+				: { ok: false, reason: "Значения колонки не похожи на номера/формулу зубов" };
+		case "gender":
+			return profile.parseRates.gender >= LLM_VALIDATION_MIN_RATE
+				? { ok: true }
+				: { ok: false, reason: "Доля значений пола < 75%" };
+		case "personName":
+			return profile.parseRates.personName >= 0.4
+				? { ok: true }
+				: { ok: false, reason: "Значения колонки не похожи на ФИО" };
+		case "integer":
+			return profile.parseRates.integer >= LLM_VALIDATION_MIN_RATE
+				? { ok: true }
+				: { ok: false, reason: "Значения не являются целыми числами" };
+		case "snilsRu":
+			return profile.parseRates.snilsRu >= 0.5
+				? { ok: true }
+				: { ok: false, reason: "Не пройдена контрольная сумма СНИЛС" };
+		case "innRu":
+			return profile.parseRates.innRu >= 0.5
+				? { ok: true }
+				: { ok: false, reason: "Не пройдена контрольная сумма ИНН" };
+		case "passportRu":
+			return profile.parseRates.passportRu >= 0.5
+				? { ok: true }
+				: { ok: false, reason: "Значения не соответствуют формату паспорта РФ" };
+		case "text":
+		case "any":
+		default:
+			if (targetField === "patient.snils" && profile.parseRates.snilsRu < 0.5) {
+				return { ok: false, reason: "Не пройдена контрольная сумма СНИЛС" };
+			}
+			if (targetField === "patient.inn" && profile.parseRates.innRu < 0.5) {
+				return { ok: false, reason: "Не пройдена контрольная сумма ИНН" };
+			}
+			if (targetField === "patient.passport" && profile.parseRates.passportRu < 0.5) {
+				return { ok: false, reason: "Значения не соответствуют формату паспорта РФ" };
+			}
+			return { ok: true };
+	}
 }
 
-function buildUserPrompt(profiles: ColumnProfile[]): string {
-	const lines = profiles.map(
-		(profile, index) => `${index + 1}. ${describeColumnForModel(profile)}`,
-	);
-	return `Колонки источника (${profiles.length} шт.):\n${lines.join("\n")}`;
-}
-
-/**
- * Поля, доступные модели для данной сущности. Список сужается намеренно: давать
- * модели поля платежей при разборе таблицы пациентов — приглашение к ошибке.
- */
-function allowedFieldsFor(
+function getAllowedTargetsForEntity(
 	entityKind: MigrationEntityKind,
 ): MigrationTargetField[] {
-	const all = migrationTargetFieldSchema.options;
-	const defaultPrefixes = [
-		"patient.",
-		"doctor.",
-		"service.",
-		"appointment.",
-		"visit.",
-		"payment.",
-		"toothState.",
-	];
-	const prefixByEntity: Partial<Record<MigrationEntityKind, string[]>> = {
+	const prefixMap: Record<MigrationEntityKind, string[]> = {
 		patient: ["patient."],
 		doctor: ["doctor."],
 		service: ["service."],
@@ -173,196 +189,294 @@ function allowedFieldsFor(
 		visit: ["visit."],
 		payment: ["payment."],
 		tooth_state: ["toothState."],
-		treatment_plan: ["visit.", "service."],
-		document: ["patient."],
-		unknown: defaultPrefixes,
+		treatment_plan: ["treatmentPlan.", "visit.", "toothState."],
+		document: ["document.", "patient."],
+		unknown: [
+			"patient.",
+			"doctor.",
+			"service.",
+			"appointment.",
+			"visit.",
+			"payment.",
+			"toothState.",
+		],
 	};
-	const prefixes = prefixByEntity[entityKind] ?? defaultPrefixes;
-	return [
-		...all.filter((field) =>
-			prefixes.some((prefix) => field.startsWith(prefix)),
-		),
-		"ignore",
-	];
+	const prefixes = prefixMap[entityKind] ?? [];
+	const allFields = migrationTargetFieldSchema.options;
+	return allFields.filter(
+		(f) => f === "ignore" || prefixes.some((p) => f.startsWith(p)),
+	);
 }
 
-export interface LlmMappingInput {
+/**
+ * Level 1 LLM Schema & Column Mapper.
+ * Sends ONLY anonymized statistical portraits and shape masks (0 raw PII values).
+ * Backward compatible with M1 callers (`phases.ts`, `checksumValidator.ts`).
+ */
+export async function mapColumnsWithLlm(input: {
 	entityKind: MigrationEntityKind;
-	/** Колонки, не разобранные алгоритмическим слоем. */
 	profiles: ColumnProfile[];
-	/** Поля, уже занятые решениями правил: модель не должна их переназначать. */
-	takenFields: Set<MigrationTargetField>;
-}
-
-export async function mapColumnsWithLlm(
-	input: LlmMappingInput,
-): Promise<LlmMappingResult> {
-	const result: LlmMappingResult = {
-		accepted: [],
-		stillUnmapped: input.profiles.map((profile) => profile.name),
-		calls: 0,
-		rejected: 0,
-		warnings: [],
-		model: null,
-	};
-
-	if (input.profiles.length === 0) return result;
-
-	if (!isLlmAvailable()) {
-		result.warnings.push(
-			`Языковая модель не настроена: ${input.profiles.length} колонок(а) остались без сопоставления и будут сохранены в исходном виде без записи в поля. Настройте DENTAL_SPEECH_POLISH_* либо сопоставьте их вручную.`,
-		);
-		return result;
+	alreadyMappedColumns?: Set<string> | undefined;
+	alreadyMappedTargets?: Set<MigrationTargetField> | undefined;
+	takenFields?: Set<MigrationTargetField> | undefined;
+	allowLlm?: boolean | undefined;
+	knownPiiWatchlist?: readonly string[] | undefined;
+	gateway?: MigrationLlmGatewayAdapter | undefined;
+	apiKey?: string | undefined;
+}): Promise<LlmMappingOutcome> {
+	const allowLlm = input.allowLlm !== false;
+	if (!allowLlm || !isLlmAvailable({ gateway: input.gateway, apiKey: input.apiKey })) {
+		return {
+			used: false,
+			calls: 0,
+			rejected: 0,
+			accepted: [],
+			suggestions: [],
+			warnings: [],
+			errors: [],
+			privacyAudits: [],
+		};
 	}
 
-	const profiles = input.profiles.slice(0, MAX_COLUMNS_PER_REQUEST);
-	if (profiles.length < input.profiles.length) {
-		result.warnings.push(
-			`Модели отправлены первые ${MAX_COLUMNS_PER_REQUEST} нераспознанных колонок из ${input.profiles.length}; остальные требуют ручного сопоставления.`,
-		);
+	const mappedCols = input.alreadyMappedColumns ?? new Set<string>();
+	const takenTargets =
+		input.alreadyMappedTargets ?? input.takenFields ?? new Set<MigrationTargetField>();
+
+	const unmappedProfiles = input.profiles
+		.filter((p) => !mappedCols.has(p.name))
+		.slice(0, MAX_COLUMNS_IN_PROMPT);
+
+	if (unmappedProfiles.length === 0) {
+		return {
+			used: false,
+			calls: 0,
+			rejected: 0,
+			accepted: [],
+			suggestions: [],
+			warnings: [],
+			errors: [],
+			privacyAudits: [],
+		};
 	}
 
-	const allowedFields = allowedFieldsFor(input.entityKind);
-	const knownColumnNames = new Set(profiles.map((profile) => profile.name));
-	const profileByName = new Map(
-		profiles.map((profile) => [profile.name, profile]),
+	const descriptors = unmappedProfiles.map(buildLevel1ColumnDescriptor);
+	const allowedTargets = getAllowedTargetsForEntity(input.entityKind).filter(
+		(target) => target === "ignore" || !takenTargets.has(target),
 	);
 
-	const response = await requestLlmJson<LlmSuggestion[]>({
-		system: buildSystemPrompt(input.entityKind, allowedFields),
-		user: buildUserPrompt(profiles),
-		temperature: 0,
-		validate: (raw) => {
-			if (typeof raw !== "object" || raw === null) {
-				return { ok: false, reason: "Ответ не является объектом." };
-			}
-			const mappings = (raw as { mappings?: unknown }).mappings;
-			if (!Array.isArray(mappings)) {
-				return { ok: false, reason: "В ответе нет массива mappings." };
-			}
+	const systemPrompt = [
+		"Ты — архитектор схем баз данных стоматологической CRM.",
+		"Сопоставь неизвестные колонки с каноническими полями DENTE строго по именам колонок, типам и маскам формата.",
+		"Не выдумывай колонки и используй только допустимые targetField.",
+	].join(" ");
 
-			const suggestions: LlmSuggestion[] = [];
-			for (const item of mappings) {
-				if (typeof item !== "object" || item === null) continue;
-				const entry = item as Record<string, unknown>;
-				const sourceColumn =
-					typeof entry.sourceColumn === "string" ? entry.sourceColumn : null;
-				const targetFieldRaw =
-					typeof entry.targetField === "string" ? entry.targetField : null;
-				if (!sourceColumn || !targetFieldRaw) continue;
-
-				// Ограничение 3: замкнутый список полей.
-				const parsedField =
-					migrationTargetFieldSchema.safeParse(targetFieldRaw);
-				if (!parsedField.success) continue;
-				// Ограничение: колонка обязана быть из запроса, а не выдуманной.
-				if (!knownColumnNames.has(sourceColumn)) continue;
-
-				const confidence =
-					typeof entry.confidence === "number"
-						? Math.max(0, Math.min(1, entry.confidence))
-						: 0.5;
-				const rationale =
-					typeof entry.rationale === "string"
-						? entry.rationale.slice(0, 300)
-						: "Предложено языковой моделью.";
-				suggestions.push({
-					sourceColumn,
-					targetField: parsedField.data,
-					confidence,
-					rationale,
-				});
-			}
-
-			if (suggestions.length === 0) {
-				return {
-					ok: false,
-					reason:
-						"Ни одно предложение не прошло проверку списка полей и имён колонок.",
-				};
-			}
-			return { ok: true, value: suggestions };
-		},
+	const userPrompt = JSON.stringify({
+		entityKind: input.entityKind,
+		allowedTargets,
+		columns: descriptors,
 	});
 
-	result.calls = response.calls;
-	result.rejected = response.rejected;
-	result.model = response.model;
-	result.warnings.push(
-		...response.failures.map((failure) => `Языковая модель: ${failure}`),
-	);
+	const maskedCount = descriptors.filter((d) =>
+		d.inferredType.endsWith(":pii_masked"),
+	).length;
 
-	if (!response.value) {
-		result.warnings.push(
-			"Языковая модель не дала пригодного ответа. Нераспознанные колонки сохранены в исходном виде; данные не потеряны, но в поля не записаны.",
-		);
-		return result;
+	const response = await requestLlmJson({
+		systemPrompt,
+		userPrompt,
+		schema: llmColumnMappingResponseSchema,
+		tier: "smart",
+		level: "level1_schema",
+		knownPiiWatchlist: input.knownPiiWatchlist,
+		maskedColumnCount: maskedCount,
+		gateway: input.gateway,
+		apiKey: input.apiKey,
+	});
+
+	const privacyAudits: LlmPrivacyBarrierAudit[] = response.privacyAudit
+		? [response.privacyAudit]
+		: [];
+
+	if (!response.ok || !response.value) {
+		const warnList = response.error ? [response.error] : [];
+		return {
+			used: true,
+			calls: 1,
+			rejected: 0,
+			accepted: [],
+			suggestions: [],
+			warnings: warnList,
+			errors: warnList,
+			privacyAudits,
+		};
 	}
 
-	// ------------------------------------------------------------------
-	// Проверка предложений содержимым и разрешение конфликтов.
-	// ------------------------------------------------------------------
-	const taken = new Set(input.takenFields);
-	const mapped = new Set<string>();
+	const profileByCol = new Map(unmappedProfiles.map((p) => [p.name, p]));
+	const allowedSet = new Set<string>(allowedTargets);
+	const assignedTargets = new Set<MigrationTargetField>();
+	const accepted: MigrationColumnMapping[] = [];
+	const warnings: string[] = [];
+	let rejected = 0;
 
-	// Сначала более уверенные: при конфликте поле достаётся лучшему предложению.
-	const ordered = [...response.value].sort(
-		(left, right) => right.confidence - left.confidence,
-	);
-
-	for (const suggestion of ordered) {
-		if (suggestion.targetField === "ignore") continue;
-		const profile = profileByName.get(suggestion.sourceColumn);
-		if (!profile) continue;
-		if (mapped.has(suggestion.sourceColumn)) continue;
-
-		// Поле уже занято решением правила — оно надёжнее, модель отклоняется.
-		if (taken.has(suggestion.targetField)) {
-			result.rejected += 1;
-			result.warnings.push(
-				`Предложение модели «${suggestion.sourceColumn}» → «${suggestion.targetField}» отклонено: поле уже занято решением правила.`,
-			);
+	for (const item of response.value.mappings) {
+		// Barrier 2: column must exist and not be already mapped
+		const profile = profileByCol.get(item.sourceColumn);
+		if (!profile) {
+			rejected++;
+			continue;
+		}
+		// Barrier 5: target must be allowed for entity & not duplicated
+		if (
+			!allowedSet.has(item.targetField) ||
+			(item.targetField !== "ignore" && assignedTargets.has(item.targetField))
+		) {
+			rejected++;
+			continue;
+		}
+		// Barrier 3 & 4: parse rate & money-type check
+		const check = passesDataValidationBarrier(item.targetField, profile);
+		if (!check.ok) {
+			rejected++;
+			if (check.reason) warnings.push(`${item.sourceColumn}: ${check.reason}`);
 			continue;
 		}
 
-		// Ограничение 4: проверка содержимым.
-		const check = FIELD_CHECK[suggestion.targetField];
-		if (check && profile.nonEmptyCount > 0) {
-			const rate = profile.parseRates[check];
-			if (rate < LLM_VALIDATION_MIN_RATE) {
-				result.rejected += 1;
-				result.warnings.push(
-					`Предложение модели «${suggestion.sourceColumn}» → «${suggestion.targetField}» отклонено проверкой данных: как ${
-						CHECK_TITLES[check] ?? check
-					} разбирается лишь ${Math.round(rate * 100)}% значений.`,
-				);
-				continue;
-			}
+		if (item.targetField !== "ignore") {
+			assignedTargets.add(item.targetField);
 		}
+		// Barrier 6: confidence ceiling 0.80
+		const boundedConfidence = Number(
+			Math.min(LLM_CONFIDENCE_CEILING, Math.max(0.1, item.confidence)).toFixed(3),
+		);
 
-		taken.add(suggestion.targetField);
-		mapped.add(suggestion.sourceColumn);
-		result.accepted.push({
-			sourceColumn: suggestion.sourceColumn,
-			targetField: suggestion.targetField,
+		accepted.push({
+			sourceColumn: item.sourceColumn,
+			targetField: item.targetField,
 			decidedBy: "llm",
-			// Ограничение 5: потолок уверенности.
-			confidence: Math.min(suggestion.confidence, LLM_CONFIDENCE_CEILING),
-			rationale: `Языковая модель: ${suggestion.rationale}`,
-			// В отчёт уходят маски, не значения.
+			confidence: boundedConfidence,
+			rationale:
+				item.reason ?? "Определено моделью Level-1 по статистическому профилю.",
 			sampleValues: profile.valueShapes.slice(0, 3),
 		});
 	}
 
-	result.stillUnmapped = profiles
-		.filter((profile) => !mapped.has(profile.name))
-		.map((profile) => profile.name);
+	return {
+		used: true,
+		calls: 1,
+		rejected,
+		accepted,
+		suggestions: accepted,
+		warnings,
+		errors: warnings,
+		privacyAudits,
+	};
+}
 
-	if (result.accepted.length > 0) {
-		result.warnings.push(
-			`Языковая модель сопоставила ${result.accepted.length} колонок(у) из ${profiles.length} нераспознанных; отклонено предложений: ${result.rejected}.`,
-		);
+/**
+ * Level 2 LLM Unique Domain Dictionary Mapper.
+ * Sends <= 50 safe non-PII categorical/clinical/finance tokens per batch (max 300 total).
+ */
+export async function mapDomainDictionariesWithLlm(input: {
+	columnName: string;
+	inferredKind?: string | null | undefined;
+	uniqueTokens: readonly string[];
+	targetDictionaryKind:
+		| "tooth_state"
+		| "payment_kind"
+		| "appointment_status"
+		| "service_category";
+	allowedCanonicalCodes: readonly string[];
+	allowLlm: boolean;
+	knownPiiWatchlist?: readonly string[] | undefined;
+	gateway?: MigrationLlmGatewayAdapter | undefined;
+	apiKey?: string | undefined;
+}): Promise<DictionaryMappingOutcome> {
+	if (!input.allowLlm || !isLlmAvailable({ gateway: input.gateway, apiKey: input.apiKey })) {
+		return {
+			used: false,
+			calls: 0,
+			rejected: 0,
+			mappings: [],
+			errors: [],
+			privacyAudits: [],
+		};
 	}
 
-	return result;
+	const safeFilter = filterSafeDomainTokensForLlm({
+		columnName: input.columnName,
+		inferredKind: input.inferredKind,
+		uniqueTokens: input.uniqueTokens,
+		maxBatchSize: MAX_DICT_TOTAL_TOKENS,
+	});
+
+	if (!safeFilter.allowed || safeFilter.tokens.length === 0) {
+		return {
+			used: false,
+			calls: 0,
+			rejected: safeFilter.redactedCount,
+			mappings: [],
+			errors: ["Колонка содержит ПДн и заблокирована барьером 152-ФЗ."],
+			privacyAudits: [],
+		};
+	}
+
+	const mappings: DictionaryMappingSuggestion[] = [];
+	const errors: string[] = [];
+	const privacyAudits: LlmPrivacyBarrierAudit[] = [];
+	let calls = 0;
+	let rejected = safeFilter.redactedCount;
+
+	for (let i = 0; i < safeFilter.tokens.length; i += MAX_DICT_BATCH_SIZE) {
+		const batch = safeFilter.tokens.slice(i, i + MAX_DICT_BATCH_SIZE);
+		const batchSet = new Set(batch);
+		const allowedCodes = new Set(input.allowedCanonicalCodes);
+
+		const response = await requestLlmJson({
+			systemPrompt: [
+				"Ты — клинический и финансовый нормализатор справочников стоматологической CRM.",
+				"Сопоставь уникальные значения справочника строго с allowedCanonicalCodes.",
+			].join(" "),
+			userPrompt: JSON.stringify({
+				dictionaryKind: input.targetDictionaryKind,
+				columnName: input.columnName,
+				allowedCanonicalCodes: input.allowedCanonicalCodes,
+				tokens: batch,
+			}),
+			schema: llmDictionaryResponseSchema,
+			tier: "smart",
+			level: "level2_dictionary",
+			knownPiiWatchlist: input.knownPiiWatchlist,
+			dictionaryBatchSize: batch.length,
+			gateway: input.gateway,
+			apiKey: input.apiKey,
+		});
+
+		calls++;
+		if (response.privacyAudit) privacyAudits.push(response.privacyAudit);
+		if (!response.ok || !response.value) {
+			if (response.error) errors.push(response.error);
+			continue;
+		}
+
+		for (const entry of response.value.entries) {
+			if (!batchSet.has(entry.sourceToken) || !allowedCodes.has(entry.canonicalCode)) {
+				rejected++;
+				continue;
+			}
+			mappings.push({
+				sourceToken: entry.sourceToken,
+				canonicalCode: entry.canonicalCode,
+				confidence: Number(Math.min(LLM_CONFIDENCE_CEILING, entry.confidence).toFixed(3)),
+				rationale: entry.rationale ?? "Level-2 dictionary mapping",
+			});
+		}
+	}
+
+	return {
+		used: true,
+		calls,
+		rejected,
+		mappings,
+		errors,
+		privacyAudits,
+	};
 }

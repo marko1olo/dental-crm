@@ -37,6 +37,17 @@ export {
 	normalizeGenderValue,
 	normalizeMoneyRubles,
 	normalizeMoneyValue,
+	normalizeSignedMoneyKopecks,
 	normalizeToothCode,
+	normalizeToothColumnWithDisambiguation,
 	truncateForMessage,
 } from "./financialAndClinicalNormalizers.js";
+
+export {
+	convertToothFormula,
+	detectTableToothNotation,
+	mapFormulaStateToken,
+	type ArchScopeMarker,
+	type TableToothNotationDetection,
+	type ToothFormulaConversionResult,
+} from "./universalDentalFormulaConverter.js";

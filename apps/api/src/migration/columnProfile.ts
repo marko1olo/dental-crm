@@ -1,6 +1,11 @@
 import {
+	type ToothNotationMode,
+	isDentalIcd10Code,
+} from "@dental/shared";
+import {
 	type DateFormatHint,
 	detectDateOrder,
+	detectTableToothNotation,
 	isNullToken,
 	normalizeDateValue,
 	normalizeEmailValue,
@@ -8,8 +13,10 @@ import {
 	normalizeMoneyValue,
 	normalizeNameValue,
 	normalizePhoneValue,
+	normalizeSignedMoneyKopecks,
 	normalizeToothCode,
 } from "./valueNormalize.js";
+import { isRtfText } from "./formats/rtfStripper.js";
 
 /**
  * Статистический портрет колонки источника.
@@ -53,21 +60,32 @@ export interface ColumnProfile {
 		gender: number;
 		toothCode: number;
 		integer: number;
+		icd10: number;
+		order804n: number;
+		formulaRuCompact: number;
+		snilsRu: number;
+		innRu: number;
+		passportRu: number;
+		signedMoney: number;
+		rtfOrHtmlBlob: number;
 	};
 	composition: {
 		digitRatio: number;
 		cyrillicRatio: number;
 		latinRatio: number;
 	};
-	/**
-	 * Маски значений: цифра → «9», строчная кириллица → «а», прописная → «А»,
-	 * латиница → «a»/«A». Настоящих данных не содержат.
-	 */
+	/** Маски значений: форма без содержимого. */
 	valueShapes: string[];
 	/** Похоже на первичный ключ: целые числа, почти все различны, без пропусков. */
 	looksLikePrimaryKey: boolean;
 	/** Подсказка о порядке компонентов даты, посчитанная по всей колонке. */
 	dateHint: DateFormatHint;
+	/** Классификация нотации зубной формулы по всей колонке (D-10). */
+	toothNotationHint: ToothNotationMode;
+	/** Доминирующий тип колонки по 17 сигнатурам Stage 2. */
+	inferredKind: string;
+	/** Сколько отрицательных денежных значений встретилось в выборке (возвраты/долги). */
+	negativeMoneyCount: number;
 }
 
 /**
@@ -112,6 +130,90 @@ function ratio(matched: number, total: number): number {
 	return total === 0 ? 0 : matched / total;
 }
 
+const ORDER_804N_CODE_RE = /^[AB]\d{2}\.\d{2}\.\d{3}(?:\.\d{3})?$/i;
+const RU_COMPACT_FORMULA_RE = /\b[1-8]\.?[1-8]\s*[-–:]\s*[А-ЯЁA-Z]{1,4}(?:\([MODVLCМОДВЛЦЯЩН]+\))?/i;
+const PASSPORT_RU_RE = /^\d{2}\s?\d{2}\s+\d{6}$/;
+const HTML_BLOB_RE = /<(?:p|div|br|table|span|html|body)\b[^>]*>/i;
+
+export function isOrder804nCode(raw: string): boolean {
+	return ORDER_804N_CODE_RE.test(raw.trim());
+}
+
+/** Validates 11-digit Russian SNILS checksum (modulo 101 rule). */
+export function isValidSnils(raw: string): boolean {
+	const digits = raw.replace(/[\s-]/g, "");
+	if (!/^\d{11}$/.test(digits)) return false;
+	const base = digits.slice(0, 9);
+	if (Number(base) <= 1001998) return false;
+	const control = Number(digits.slice(9, 11));
+	let sum = 0;
+	for (let i = 0; i < 9; i++) {
+		sum += Number(base[i]) * (9 - i);
+	}
+	const rem = sum % 101;
+	const expected = rem === 100 ? 0 : rem;
+	return expected === control;
+}
+
+/** Validates 10-digit (legal) or 12-digit (individual) Russian INN checksum. */
+export function isValidInnRu(raw: string): boolean {
+	const digits = raw.trim();
+	if (/^\d{10}$/.test(digits)) {
+		const w = [2, 4, 10, 3, 5, 9, 4, 6, 8];
+		let sum = 0;
+		for (let i = 0; i < 9; i++) sum += Number(digits[i]) * (w[i] ?? 0);
+		return (sum % 11) % 10 === Number(digits[9]);
+	}
+	if (/^\d{12}$/.test(digits)) {
+		const w11 = [7, 2, 4, 10, 3, 5, 9, 4, 6, 8];
+		const w12 = [3, 7, 2, 4, 10, 3, 5, 9, 4, 6, 8];
+		let s11 = 0;
+		for (let i = 0; i < 10; i++) s11 += Number(digits[i]) * (w11[i] ?? 0);
+		let s12 = 0;
+		for (let i = 0; i < 11; i++) s12 += Number(digits[i]) * (w12[i] ?? 0);
+		return (s11 % 11) % 10 === Number(digits[10]) && (s12 % 11) % 10 === Number(digits[11]);
+	}
+	return false;
+}
+
+export function isValidPassportRu(raw: string): boolean {
+	return PASSPORT_RU_RE.test(raw.trim());
+}
+
+function resolveDominantKind(
+	rates: ColumnProfile["parseRates"],
+	looksLikePk: boolean,
+): string {
+	if (looksLikePk) return "primary_key";
+	const ordered: Array<[string, number]> = [
+		["snils_ru", rates.snilsRu],
+		["inn_ru", rates.innRu],
+		["passport_ru", rates.passportRu],
+		["phone_ru", rates.phone],
+		["email", rates.email],
+		["order_804n", rates.order804n],
+		["icd10", rates.icd10],
+		["formula_ru_compact", rates.formulaRuCompact],
+		["rtf_or_html_blob", rates.rtfOrHtmlBlob],
+		["tooth_code", rates.toothCode],
+		["date_ru", rates.date],
+		["money_signed", rates.signedMoney],
+		["money", rates.money],
+		["full_name_ru", rates.personName],
+		["gender", rates.gender],
+		["integer", rates.integer],
+	];
+	let bestName = "text";
+	let bestScore = 0.5;
+	for (const [kind, rate] of ordered) {
+		if (rate >= bestScore) {
+			bestScore = rate;
+			bestName = kind;
+		}
+	}
+	return bestName;
+}
+
 function profileColumn(
 	name: string,
 	index: number,
@@ -120,15 +222,25 @@ function profileColumn(
 	const samples = sampleValues(rows, index);
 	const filled = samples.filter((value) => !isNullToken(value, false));
 	const dateHint = detectDateOrder(filled);
+	const toothNotationResult = detectTableToothNotation(filled, { columnName: name });
 
 	let dateOk = 0;
 	let phoneOk = 0;
 	let moneyOk = 0;
+	let signedMoneyOk = 0;
+	let negativeMoneyCount = 0;
 	let emailOk = 0;
 	let nameOk = 0;
 	let genderOk = 0;
 	let toothOk = 0;
 	let integerOk = 0;
+	let icd10Ok = 0;
+	let order804nOk = 0;
+	let formulaRuOk = 0;
+	let snilsOk = 0;
+	let innOk = 0;
+	let passportOk = 0;
+	let rtfOrHtmlOk = 0;
 
 	let digits = 0;
 	let cyrillic = 0;
@@ -160,25 +272,25 @@ function profileColumn(
 		if (normalizeDateValue(value, dateHint).value !== null) dateOk += 1;
 		if (normalizePhoneValue(value).value !== null) phoneOk += 1;
 		if (normalizeMoneyValue(value).value !== null) moneyOk += 1;
+		const signedMoney = normalizeSignedMoneyKopecks(value);
+		if (signedMoney.value !== null) {
+			signedMoneyOk += 1;
+			if (signedMoney.value < 0) negativeMoneyCount += 1;
+		}
 		if (normalizeEmailValue(value).value !== null) emailOk += 1;
 		if (normalizeGenderValue(value).value !== null) genderOk += 1;
-		if (normalizeToothCode(value).value !== null) toothOk += 1;
+		if (normalizeToothCode(value, toothNotationResult.notation).value !== null) {
+			toothOk += 1;
+		}
 		if (/^-?\d{1,12}$/.test(value.trim())) integerOk += 1;
+		if (isDentalIcd10Code(value.trim())) icd10Ok += 1;
+		if (isOrder804nCode(value)) order804nOk += 1;
+		if (RU_COMPACT_FORMULA_RE.test(value)) formulaRuOk += 1;
+		if (isValidSnils(value)) snilsOk += 1;
+		if (isValidInnRu(value)) innOk += 1;
+		if (isValidPassportRu(value)) passportOk += 1;
+		if (isRtfText(value) || HTML_BLOB_RE.test(value)) rtfOrHtmlOk += 1;
 
-		/**
-		 * Имя человека проверяется строже, чем нормализатором: тот принимает одно
-		 * слово, а признаком колонки ФИО служат несколько именных токенов. Иначе
-		 * колонка «Город» получит высокую долю «имён».
-		 *
-		 * Именным считается либо слово из букв, либо инициалы. Инициалы обязательны:
-		 * «Иванов И.И.» — самая частая форма записи ФИО в российских системах
-		 * первого поколения, где под ФИО отводили тридцать символов. Правило «все
-		 * токены из букв» отвергало такую колонку целиком, и перенос отказывался
-		 * заводить пациентов, у которых имя есть.
-		 *
-		 * Один посторонний токен допускается: выгрузки содержат «Иванов И.И. 2» для
-		 * различения однофамильцев и «Петрова (Сидорова) Анна» после смены фамилии.
-		 */
 		const nameParsed = normalizeNameValue(value);
 		if (nameParsed.value !== null) {
 			const words = nameParsed.value.fullName.split(/\s+/).filter(Boolean);
@@ -193,12 +305,6 @@ function profileColumn(
 	}
 
 	const total = filled.length;
-	/**
-	 * Первичный ключ: целые, почти все различны и заполнены. Порог 0.95 вместо 1.0
-	 * намеренно — в выгрузках встречаются дубли идентификатора из-за склеенных
-	 * таблиц, и такая колонка всё равно остаётся ключом, а расхождение поймает
-	 * дедупликация.
-	 */
 	const looksLikePrimaryKey =
 		total > 3 &&
 		ratio(integerOk, total) > 0.98 &&
@@ -210,6 +316,25 @@ function profileColumn(
 		.slice(0, SHAPE_SAMPLE_LIMIT)
 		.map(([shape]) => shape);
 
+	const parseRates: ColumnProfile["parseRates"] = {
+		date: ratio(dateOk, total),
+		phone: ratio(phoneOk, total),
+		money: ratio(moneyOk, total),
+		email: ratio(emailOk, total),
+		personName: ratio(nameOk, total),
+		gender: ratio(genderOk, total),
+		toothCode: ratio(toothOk, total),
+		integer: ratio(integerOk, total),
+		icd10: ratio(icd10Ok, total),
+		order804n: ratio(order804nOk, total),
+		formulaRuCompact: ratio(formulaRuOk, total),
+		snilsRu: ratio(snilsOk, total),
+		innRu: ratio(innOk, total),
+		passportRu: ratio(passportOk, total),
+		signedMoney: ratio(signedMoneyOk, total),
+		rtfOrHtmlBlob: ratio(rtfOrHtmlOk, total),
+	};
+
 	return {
 		name,
 		index,
@@ -219,16 +344,7 @@ function profileColumn(
 		minLength: total === 0 ? 0 : minLength,
 		maxLength,
 		averageLength: total === 0 ? 0 : Math.round((lengthSum / total) * 10) / 10,
-		parseRates: {
-			date: ratio(dateOk, total),
-			phone: ratio(phoneOk, total),
-			money: ratio(moneyOk, total),
-			email: ratio(emailOk, total),
-			personName: ratio(nameOk, total),
-			gender: ratio(genderOk, total),
-			toothCode: ratio(toothOk, total),
-			integer: ratio(integerOk, total),
-		},
+		parseRates,
 		composition: {
 			digitRatio: ratio(digits, characters),
 			cyrillicRatio: ratio(cyrillic, characters),
@@ -237,6 +353,9 @@ function profileColumn(
 		valueShapes: topShapes,
 		looksLikePrimaryKey,
 		dateHint,
+		toothNotationHint: toothNotationResult.notation,
+		inferredKind: resolveDominantKind(parseRates, looksLikePrimaryKey),
+		negativeMoneyCount,
 	};
 }
 

@@ -30,8 +30,13 @@ export {
 	normalizeMoneyValue,
 	normalizeNameValue,
 	normalizePhoneValue,
+	normalizeSignedMoneyKopecks,
 	normalizeText,
 	normalizeToothCode,
+	normalizeToothColumnWithDisambiguation,
 	storedDateTimeToUtc,
 	truncateForMessage,
+	convertToothFormula,
+	detectTableToothNotation,
+	mapFormulaStateToken,
 } from "./normalizers/index.js";

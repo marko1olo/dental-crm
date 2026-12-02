@@ -10,3 +10,8 @@ export {
 	rulesForEntity,
 } from "./matcher.js";
 export { VENDOR_PROFILES } from "./profiles/allProfiles.js";
+export {
+	matchBundleVendorProfile,
+	type BundleSourceFingerprintInput,
+	type BundleVendorMatchResult,
+} from "./bundleMatcher.js";

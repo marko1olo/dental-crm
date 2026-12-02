@@ -1,6 +1,15 @@
-import { formatKopecksRu, kopecksToNumericString } from "@dental/shared";
+import {
+	type ToothNotationMode,
+	formatKopecksRu,
+	kopecksToNumericString,
+} from "@dental/shared";
 import { bad, empty, isNullToken, ok, truncateForMessage } from "./common.js";
 import type { Gender, NormalizedValue } from "./types.js";
+import { parseSignedMoneyKopecksBigInt } from "../sourceMoney.js";
+import {
+	convertToothFormula,
+	detectTableToothNotation,
+} from "./universalDentalFormulaConverter.js";
 
 export { truncateForMessage } from "./common.js";
 
@@ -299,58 +308,86 @@ export function normalizeEnumValue<T extends string>(
  * Российские системы используют FDI («16»), американские — Universal («3»),
  * встречается и запись «1.6». Постоянные зубы 11–48, молочные 51–85.
  */
+export function normalizeSignedMoneyKopecks(
+	raw: string | null | undefined,
+): NormalizedValue<number> {
+	if (isNullToken(raw, false)) return empty(["null-token"]);
+	const parsed = parseSignedMoneyKopecksBigInt(String(raw));
+	if (parsed.value === null) {
+		return bad(
+			parsed.issue ??
+				`Сумма «${truncateForMessage(String(raw))}» не похожа на денежное значение.`,
+			["money:kopecks-signed"],
+		);
+	}
+	const asNumber = Number(parsed.value);
+	if (!Number.isSafeInteger(asNumber)) {
+		return bad(
+			`Сумма «${truncateForMessage(String(raw))}» превышает безопасный диапазон целых копеек.`,
+			["money:kopecks-signed"],
+		);
+	}
+	return ok(asNumber, ["money:kopecks-signed"], 0.96);
+}
+
 export function normalizeToothCode(
 	raw: string | null | undefined,
+	notation: ToothNotationMode = "auto",
 ): NormalizedValue<string> {
 	if (isNullToken(raw)) return empty(["null-token"]);
 	const text = String(raw).trim().replace(/\s+/g, "");
 
-	const fdiDotted = /^([1-8])\.([1-8])$/.exec(text);
-	if (fdiDotted)
-		return ok(`${fdiDotted[1]}${fdiDotted[2]}`, ["tooth:fdi-dotted"], 0.97);
-
-	const digits = text.replace(/\D/g, "");
-	if (digits.length === 2) {
-		const quadrant = Number(digits[0]);
-		const position = Number(digits[1]);
-		const permanent =
-			quadrant >= 1 && quadrant <= 4 && position >= 1 && position <= 8;
-		const deciduous =
-			quadrant >= 5 && quadrant <= 8 && position >= 1 && position <= 5;
-		if (permanent || deciduous) return ok(digits, ["tooth:fdi"], 0.98);
-		return bad(
-			`Номер зуба «${truncateForMessage(text)}» не существует в нотации FDI.`,
-			["tooth:fdi"],
-		);
+	const converted = convertToothFormula(text, { notation });
+	if (converted.records.length > 0) {
+		const first = converted.records[0]!;
+		const transformTag =
+			first.sourceNotation === "universal_1_32"
+				? "tooth:universal-to-fdi"
+				: `tooth:${first.sourceNotation}`;
+		return ok(first.toothFdi, [transformTag], first.confidence);
+	}
+	if (converted.archScopes.length > 0) {
+		const arch = converted.archScopes[0]!;
+		return ok(arch.scope, [`tooth:${arch.sourceNotation}:arch`], 0.96);
 	}
 
-	/**
-	 * Universal 1..32 переводим в FDI. Однозначного признака нотации у одиночного
-	 * значения нет («18» — это FDI восьмёрка справа сверху или Universal
-	 * восьмёрка слева снизу), поэтому уверенность понижена и решение видно
-	 * в происхождении поля.
-	 */
-	if (digits.length === 1 || (digits.length === 2 && Number(digits) <= 32)) {
-		const universal = Number(digits);
-		if (universal >= 1 && universal <= 32) {
-			const quadrant = Math.floor((universal - 1) / 8) + 1;
-			const indexInQuadrant = (universal - 1) % 8;
-			// Universal идёт 1→16 по верхней дуге справа налево, 17→32 по нижней слева направо.
-			const fdi =
-				quadrant === 1
-					? `1${8 - indexInQuadrant}`
-					: quadrant === 2
-						? `2${indexInQuadrant + 1}`
-						: quadrant === 3
-							? `3${8 - indexInQuadrant}`
-							: `4${indexInQuadrant + 1}`;
-			return ok(fdi, ["tooth:universal-to-fdi"], 0.6);
-		}
-	}
+	return bad(
+		`Номер зуба «${truncateForMessage(text)}» не распознан в нотации ${notation}.`,
+		[`tooth:${notation}`],
+	);
+}
 
-	return bad(`Номер зуба «${truncateForMessage(text)}» не распознан.`, [
-		"tooth:unknown",
-	]);
+/**
+ * Batch-normalizes a full tooth column using Phase A table notation inference first,
+ * resolving 11..32 ambiguity between Universal (1..32) and FDI (11..48).
+ */
+export function normalizeToothColumnWithDisambiguation(
+	values: readonly (string | null | undefined)[],
+	context?: {
+		vendorId?: string | undefined;
+		columnName?: string | undefined;
+		tableName?: string | undefined;
+		explicitNotation?: ToothNotationMode | undefined;
+	},
+): {
+	notation: ToothNotationMode;
+	evidence: string[];
+	results: Array<NormalizedValue<string>>;
+} {
+	const detected =
+		context?.explicitNotation && context.explicitNotation !== "auto"
+			? {
+					notation: context.explicitNotation,
+					confidence: 1,
+					evidence: ["explicit_notation"],
+				}
+			: detectTableToothNotation(values, context);
+
+	return {
+		notation: detected.notation,
+		evidence: detected.evidence,
+		results: values.map((val) => normalizeToothCode(val, detected.notation)),
+	};
 }
 
 // ---------------------------------------------------------------------------

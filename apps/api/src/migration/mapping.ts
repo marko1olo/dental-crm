@@ -30,10 +30,9 @@ import {
  */
 
 /** Какому нормализатору должно подчиняться значение целевого поля. */
-const FIELD_VALUE_KIND: Record<
-	MigrationTargetField,
-	keyof ColumnProfile["parseRates"] | "text" | "any"
-> = {
+export type FieldValueKind = keyof ColumnProfile["parseRates"] | "text" | "any";
+
+export const FIELD_VALUE_KIND: Record<MigrationTargetField, FieldValueKind> = {
 	"patient.externalId": "any",
 	"patient.fullName": "personName",
 	"patient.lastName": "text",
@@ -88,6 +87,25 @@ const FIELD_VALUE_KIND: Record<
 	"toothState.toothCode": "toothCode",
 	"toothState.condition": "text",
 	"toothState.note": "text",
+	"toothState.surfaces": "text",
+	"toothState.icd10Code": "text",
+	"toothState.formulaBlob": "text",
+	"patient.cardNumber": "text",
+	"patient.snils": "snilsRu",
+	"patient.inn": "innRu",
+	"patient.passport": "passportRu",
+	"patient.discountPercent": "integer",
+	"patient.referralSource": "text",
+	"patient.familyGroupExternalId": "any",
+	"patient.advanceBalanceKopecks": "signedMoney",
+	"patient.debtBalanceKopecks": "signedMoney",
+	"service.priceKopecks": "signedMoney",
+	"service.salaryPriceKopecks": "signedMoney",
+	"service.code804n": "text",
+	"payment.amountKopecks": "signedMoney",
+	"payment.paymentKind": "text",
+	"payment.invoiceExternalId": "any",
+	"payment.parentPaymentExternalId": "any",
 	ignore: "any",
 };
 

@@ -8,11 +8,20 @@ import type {
 import {
 	formatKopecksRu,
 	MIGRATION_MAX_ROW_CHARS,
-	parseKopecks,
+	normalizeCanonicalSurfaces,
+	normalizeDentalIcd10Code,
+	rublesToKopecks,
 } from "@dental/shared";
-import type { ColumnProfile } from "./columnProfile.js";
+import {
+	type ColumnProfile,
+	isValidInnRu,
+	isValidPassportRu,
+	isValidSnils,
+} from "./columnProfile.js";
+import { stripRtfToText } from "./formats/rtfStripper.js";
 import {
 	combineNameParts,
+	convertToothFormula,
 	type DateFormatHint,
 	dateOnlyPart,
 	formatNormalizedDateTime,
@@ -27,6 +36,7 @@ import {
 	normalizeMoneyValue,
 	normalizeNameValue,
 	normalizePhoneValue,
+	normalizeSignedMoneyKopecks,
 	normalizeText,
 	normalizeToothCode,
 	truncateForMessage,
@@ -189,6 +199,12 @@ export interface TransformRowInput {
 	dateHints: Map<string, DateFormatHint>;
 	/** Порог уверенности, ниже которого строка уходит в карантин. */
 	confidenceThreshold: number;
+	/** Семантика отрицательных денежных сумм (D-11): возврат / долг / списание аванса / блокировка. */
+	negativeAmountSemantics?: "refund" | "debt" | "advance_writeoff" | "error_blocking" | undefined;
+	/** Явно выбранная или определённая по таблице нотация зубной формулы (D-10). */
+	toothNotation?: "auto" | "fdi" | "universal_1_32" | "palmer" | "dentalpro_fdi_jaws" | "stomx_id_catalog" | "ru_letter_formula" | "free_text_extract" | undefined;
+	/** Политика Zero-Data-Loss: сохранять неразобранные/игнорируемые колонки в values.legacyMetadata (по умолчанию true). */
+	preserveUnmappedToLegacyMetadata?: boolean | undefined;
 }
 
 export function transformRow(input: TransformRowInput): TransformedRow {
@@ -299,13 +315,25 @@ export function transformRow(input: TransformRowInput): TransformedRow {
 	};
 
 	// ------------------------------------------------------------------
-	// Разбор по карте соответствия.
+	// Разбор по карте соответствия + ZeroLossUnmappedPolicy (legacyMetadata).
 	// ------------------------------------------------------------------
+	const mappedColumns = new Set<string>();
+	const legacyMetadata: Record<string, string> = {};
+	const preserveUnmapped = input.preserveUnmappedToLegacyMetadata !== false;
+
 	for (const column of input.mapping) {
-		if (column.targetField === "ignore") continue;
 		const index = columnIndex.get(column.sourceColumn);
 		if (index === undefined) continue;
+		mappedColumns.add(column.sourceColumn);
 		const rawValue = input.row[index] ?? "";
+
+		if (column.targetField === "ignore") {
+			const trimmed = rawValue.trim();
+			if (preserveUnmapped && trimmed !== "" && !isNullToken(trimmed, false)) {
+				legacyMetadata[column.sourceColumn] = trimmed.slice(0, 1000);
+			}
+			continue;
+		}
 		const field = column.targetField;
 		const dateHint = input.dateHints.get(column.sourceColumn);
 
@@ -494,21 +522,166 @@ export function transformRow(input: TransformRowInput): TransformedRow {
 				);
 				break;
 
-			case "toothState.toothCode":
+			case "service.priceKopecks":
+			case "service.salaryPriceKopecks":
+			case "payment.amountKopecks":
+			case "patient.advanceBalanceKopecks":
+			case "patient.debtBalanceKopecks":
 				apply(
 					field,
 					column.sourceColumn,
 					rawValue,
-					normalizeToothCode(rawValue),
+					normalizeSignedMoneyKopecks(rawValue),
 					column.decidedBy,
 					column.confidence,
 				);
 				break;
 
+			case "toothState.toothCode":
+				apply(
+					field,
+					column.sourceColumn,
+					rawValue,
+					normalizeToothCode(rawValue, input.toothNotation ?? "auto"),
+					column.decidedBy,
+					column.confidence,
+				);
+				break;
+
+			case "toothState.surfaces": {
+				const trimmed = rawValue.trim();
+				if (trimmed === "" || isNullToken(trimmed)) break;
+				const parsedSurfaces = normalizeCanonicalSurfaces(trimmed);
+				apply(
+					field,
+					column.sourceColumn,
+					rawValue,
+					{
+						value: parsedSurfaces,
+						issue:
+							parsedSurfaces.length > 0
+								? null
+								: `Поверхности «${truncateForMessage(trimmed)}» не распознаны.`,
+						transforms: ["tooth:surfaces"],
+						confidence: parsedSurfaces.length > 0 ? 0.96 : 0,
+					},
+					column.decidedBy,
+					column.confidence,
+				);
+				break;
+			}
+
+			case "toothState.icd10Code": {
+				const trimmed = rawValue.trim();
+				if (trimmed === "" || isNullToken(trimmed)) break;
+				const icd = normalizeDentalIcd10Code(trimmed);
+				apply(
+					field,
+					column.sourceColumn,
+					rawValue,
+					{
+						value: icd,
+						issue: icd ? null : `Код МКБ-10 «${truncateForMessage(trimmed)}» не распознан.`,
+						transforms: ["clinical:icd10"],
+						confidence: icd ? 0.96 : 0,
+					},
+					column.decidedBy,
+					column.confidence,
+				);
+				break;
+			}
+
+			case "toothState.formulaBlob": {
+				const plain = stripRtfToText(rawValue);
+				if (!plain) break;
+				const converted = convertToothFormula(plain, {
+					notation: input.toothNotation ?? "auto",
+				});
+				values.toothFormulaRecords = converted.records;
+				values.toothArchScopes = converted.archScopes;
+				apply(
+					field,
+					column.sourceColumn,
+					rawValue,
+					{
+						value: plain,
+						issue: null,
+						transforms: ["clinical:formula-blob"],
+						confidence: converted.records.length > 0 ? 0.92 : 0.75,
+					},
+					column.decidedBy,
+					column.confidence,
+				);
+				break;
+			}
+
+			case "patient.snils": {
+				const trimmed = rawValue.trim();
+				if (trimmed === "" || isNullToken(trimmed)) break;
+				const digits = trimmed.replace(/\D/g, "");
+				const valid = isValidSnils(trimmed);
+				apply(
+					field,
+					column.sourceColumn,
+					rawValue,
+					{
+						value: valid ? digits : trimmed,
+						issue: valid ? null : `СНИЛС «${truncateForMessage(trimmed)}» не прошёл контрольную сумму.`,
+						transforms: ["ru:snils"],
+						confidence: valid ? 0.99 : 0.55,
+					},
+					column.decidedBy,
+					column.confidence,
+				);
+				break;
+			}
+
+			case "patient.inn": {
+				const trimmed = rawValue.trim();
+				if (trimmed === "" || isNullToken(trimmed)) break;
+				const valid = isValidInnRu(trimmed);
+				apply(
+					field,
+					column.sourceColumn,
+					rawValue,
+					{
+						value: trimmed,
+						issue: valid ? null : `ИНН «${truncateForMessage(trimmed)}» не прошёл проверку контрольных цифр.`,
+						transforms: ["ru:inn"],
+						confidence: valid ? 0.99 : 0.55,
+					},
+					column.decidedBy,
+					column.confidence,
+				);
+				break;
+			}
+
+			case "patient.passport": {
+				const trimmed = rawValue.trim();
+				if (trimmed === "" || isNullToken(trimmed)) break;
+				const valid = isValidPassportRu(trimmed);
+				apply(
+					field,
+					column.sourceColumn,
+					rawValue,
+					{
+						value: trimmed.replace(/\s+/g, " "),
+						issue: valid ? null : `Паспорт «${truncateForMessage(trimmed)}» не соответствует формату СС СС НННННН.`,
+						transforms: ["ru:passport"],
+						confidence: valid ? 0.97 : 0.65,
+					},
+					column.decidedBy,
+					column.confidence,
+				);
+				break;
+			}
+
 			case "patient.externalId":
+			case "patient.familyGroupExternalId":
 			case "doctor.externalId":
 			case "service.externalId":
 			case "service.code":
+			case "service.code804n":
 			case "appointment.externalId":
 			case "appointment.patientRef":
 			case "appointment.doctorRef":
@@ -518,6 +691,8 @@ export function transformRow(input: TransformRowInput): TransformedRow {
 			case "payment.externalId":
 			case "payment.patientRef":
 			case "payment.visitRef":
+			case "payment.invoiceExternalId":
+			case "payment.parentPaymentExternalId":
 			case "toothState.patientRef": {
 				/**
 				 * Идентификаторы и ссылки не нормализуются: значение из старой системы
@@ -578,11 +753,30 @@ export function transformRow(input: TransformRowInput): TransformedRow {
 		}
 	}
 
+	if (preserveUnmapped) {
+		for (let i = 0; i < input.columns.length; i++) {
+			const colName = input.columns[i];
+			if (!colName || mappedColumns.has(colName)) continue;
+			const rawCell = (input.row[i] ?? "").trim();
+			if (rawCell !== "" && !isNullToken(rawCell, false)) {
+				legacyMetadata[colName] = rawCell.slice(0, 1000);
+			}
+		}
+		if (Object.keys(legacyMetadata).length > 0) {
+			values.legacyMetadata = legacyMetadata;
+		}
+	}
+
 	// ------------------------------------------------------------------
 	// Обязательные поля и доменные правила.
 	// ------------------------------------------------------------------
 	for (const field of requiredFieldsFor(input.entityKind)) {
 		const key = fieldName(field);
+		const hasAlternativeKopecks =
+			field === "payment.amountRub" && typeof values.amountKopecks === "number";
+		const hasAlternativeServiceKopecks =
+			field === "service.priceRub" && typeof values.priceKopecks === "number";
+		if (hasAlternativeKopecks || hasAlternativeServiceKopecks) continue;
 		if (
 			values[key] === undefined ||
 			values[key] === null ||
@@ -601,7 +795,13 @@ export function transformRow(input: TransformRowInput): TransformedRow {
 		}
 	}
 
-	issues.push(...domainRuleIssues(input.entityKind, values));
+	issues.push(
+		...domainRuleIssues(
+			input.entityKind,
+			values,
+			input.negativeAmountSemantics,
+		),
+	);
 
 	// ------------------------------------------------------------------
 	// Порог уверенности.
@@ -708,6 +908,7 @@ export function latestCalendarDateOnEarth(now: Date): string {
 function domainRuleIssues(
 	entityKind: MigrationEntityKind,
 	values: Record<string, unknown>,
+	negativeAmountSemantics?: "refund" | "debt" | "advance_writeoff" | "error_blocking",
 ): RowIssue[] {
 	const issues: RowIssue[] = [];
 	const today = latestCalendarDateOnEarth(new Date());
@@ -747,21 +948,34 @@ function domainRuleIssues(
 	}
 
 	if (entityKind === "payment") {
-		const amount = values.amountRub as number | undefined;
-		if (typeof amount === "number" && amount < 0) {
-			/**
-			 * Отрицательный платёж — это возврат. Он осмыслен, но в нашей модели
-			 * возврат отдельная сущность, а не платёж с минусом, поэтому строка
-			 * выносится на разбор человеку, а не пишется как есть.
-			 */
-			issues.push({
-				reason: "validation_failed",
-				blocking: true,
-				fieldPath: "amountRub",
-				message: `Сумма платежа отрицательная (${formatKopecksRu(parseKopecks(amount))}) — вероятно, это возврат.`,
-				suggestedFix:
-					"Возвраты переносятся отдельно. Подтвердите строку из карантина, если это действительно платёж.",
-			});
+		const rawAmountKopecks =
+			typeof values.amountKopecks === "number"
+				? values.amountKopecks
+				: typeof values.amountRub === "number"
+					? rublesToKopecks(values.amountRub)
+					: undefined;
+		const negSemantics = negativeAmountSemantics ?? "refund";
+		if (typeof rawAmountKopecks === "number" && rawAmountKopecks < 0) {
+			if (negSemantics === "error_blocking") {
+				issues.push({
+					reason: "validation_failed",
+					blocking: true,
+					fieldPath: "amountKopecks",
+					message: `Сумма платежа отрицательная (${formatKopecksRu(rawAmountKopecks)}) — требуется ручное подтверждение.`,
+					suggestedFix:
+						"Укажите в мастере импорта, что означают отрицательные суммы (возврат, долг или списание аванса).",
+				});
+			} else {
+				values.signedAmountKopecks = rawAmountKopecks;
+				values.amountKopecks = Math.abs(rawAmountKopecks);
+				values.paymentKind = negSemantics;
+				if (negSemantics === "refund") {
+					values.status = "refunded";
+				}
+			}
+		} else if (typeof rawAmountKopecks === "number") {
+			values.amountKopecks = rawAmountKopecks;
+			values.signedAmountKopecks = rawAmountKopecks;
 		}
 		const paidAt = values.paidAt as string | undefined;
 		// Сравниваем календарную часть: платёж сегодня в 18:00 не «в будущем».
