@@ -10,7 +10,7 @@ import {
 	normalizePhoneToE164,
 } from "@dental/shared";
 import { namedDevelopmentModeActive } from "../../accessGuard.js";
-import { withSuperuserBypass } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import { organizations } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import type { TelephonyWebhookPayload } from "../../routes/telephony/types.js";
@@ -41,7 +41,7 @@ export async function resolveOrgTelephonySecrets(organizationId: string): Promis
 		return {};
 	}
 	try {
-		const orgRows = await withSuperuserBypass((tx) =>
+		const orgRows = await withTenantReadCtx(organizationId, (tx) =>
 			tx
 				.select({ flags: organizations.workspaceFeatureFlags })
 				.from(organizations)

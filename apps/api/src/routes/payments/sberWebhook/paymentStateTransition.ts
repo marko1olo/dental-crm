@@ -1,7 +1,8 @@
 import type { FastifyRequest, FastifyReply } from "fastify";
 import { and, asc, eq, or } from "drizzle-orm";
 import { kopecksToRubles } from "@dental/shared";
-import { withSuperuserBypass, withTenantWriteCtx } from "../../../db/rls.js";
+import { withTenantWriteCtx } from "../../../db/rls.js";
+import { resolveSberOrderOrganizationId } from "../../../security/publicTokenResolver.js";
 import {
 	fiscalReceiptQueue,
 	generatedDocuments,
@@ -34,35 +35,30 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 	if (!verified.ok) return;
 	const { orderId, payload } = verified;
 
-	// Find transaction in superuser bypass first to discover tenant context
-	const lookupRows = await withSuperuserBypass(async (tx) => {
-		return await tx
-			.select()
-			.from(sberbankTransactions)
-			.where(eq(sberbankTransactions.orderId, String(orderId)))
-			.limit(2);
-	});
+	// 2-шаговый tenant resolution по внешнему orderId
+	const orderOrgResolution = await resolveSberOrderOrganizationId(
+		String(orderId),
+	);
 
-	if (lookupRows.length > 1) {
+	if (orderOrgResolution.status === "ambiguous") {
 		return reply.status(409).send({
 			error: "AmbiguousOrderId",
 			message: "Обнаружено несколько транзакций с одинаковым orderId.",
 		});
 	}
 
-	const targetTx = lookupRows[0];
-	if (!targetTx) {
+	if (orderOrgResolution.status === "not_found") {
 		return reply.status(404).send({
 			error: "TransactionNotFound",
 			message: `Транзакция с orderId '${orderId}' не найдена.`,
 		});
 	}
 
-	const result = await withTenantWriteCtx(targetTx.organizationId, async (tx) => {
-		await acquireSberTxAdvisoryLock(tx, targetTx.organizationId, String(orderId));
+	const result = await withTenantWriteCtx(orderOrgResolution.organizationId, async (tx) => {
+		await acquireSberTxAdvisoryLock(tx, orderOrgResolution.organizationId, String(orderId));
 		const lockedLookup = await findUniqueSberbankTxInTenant(
 			tx,
-			targetTx.organizationId,
+			orderOrgResolution.organizationId,
 			String(orderId),
 			true,
 		);
@@ -120,7 +116,7 @@ export const webhookHandler = async (request: FastifyRequest, reply: FastifyRepl
 			.from(payments)
 			.where(
 				and(
-					eq(payments.organizationId, targetTx.organizationId),
+					eq(payments.organizationId, orderOrgResolution.organizationId),
 					or(
 						eq(payments.clientMutationId, clientMutationId),
 						eq(payments.clientMutationId, `sberbank:${lockedTx.orderId}`),

@@ -1,6 +1,6 @@
 import { and, eq, ilike, or, type SQL } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { withSuperuserBypass } from "../../db/rls.js";
+import { withGlobalCatalogReadTx } from "../../security/publicTokenResolver.js";
 import { mkbCategories } from "../../db/schema.js";
 import { getMkbCategoriesQuerySchema } from "./outpatientTypes.js";
 
@@ -44,7 +44,7 @@ export async function getMkbCategoriesTreeHandler(request: FastifyRequest, reply
 
 	const filtered = conditions.filter((c): c is SQL => c !== undefined);
 
-	const items = await withSuperuserBypass((tx) =>
+	const items = await withGlobalCatalogReadTx((tx) =>
 		tx
 			.select()
 			.from(mkbCategories)

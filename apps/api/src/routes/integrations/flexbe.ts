@@ -2,7 +2,7 @@ import { and, eq, gt, ilike } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { defineWebhookRoute } from "../../core/routeFactories.js";
-import { withSuperuserBypass, withTenantWriteCtx } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { communicationTasks, organizations, patients } from "../../db/schema.js";
 import { verifyWebhookSecret } from "../../security/webhookAuth.js";
 
@@ -82,7 +82,7 @@ export async function registerFlexbeRoutes(app: FastifyInstance) {
 				return reply;
 			}
 
-			const orgExists = await withSuperuserBypass(async (tx) => {
+			const orgExists = await withTenantReadCtx(organizationId, async (tx) => {
 				const [row] = await tx
 					.select({ id: organizations.id })
 					.from(organizations)

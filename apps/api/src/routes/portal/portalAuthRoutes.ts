@@ -3,7 +3,7 @@ import { and, desc, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { definePublicRoute } from "../../core/routeFactories.js";
-import { withSuperuserBypass, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { organizations, patients, portalOtpCodes } from "../../db/schema.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { readSmsCredentialsFromEnv } from "../../smsTransport.js";
@@ -189,7 +189,7 @@ export async function registerPortalAuthRoutes(server: FastifyInstance): Promise
 					targetOrgId &&
 					/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetOrgId)
 				) {
-					const [matchedOrg] = await withSuperuserBypass(async (tx) =>
+					const [matchedOrg] = await withTenantReadCtx(targetOrgId, async (tx) =>
 						tx
 							.select({ id: organizations.id })
 							.from(organizations)

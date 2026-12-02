@@ -18,10 +18,11 @@ import {
 } from "../core/routeFactories.js";
 import {
 	onTenantTxCommit,
-	withSuperuserBypass,
+	withTenantReadCtx,
 	withTenantWriteCtx,
 } from "../db/rls.js";
 import { getRequestIdentity } from "../security/identity.js";
+import { resolveMaxBotOrganizationId } from "../security/publicTokenResolver.js";
 import {
 	communicationEvents,
 	denteMaxBotConfigs,
@@ -140,18 +141,8 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 					: secretHeader;
 
 				if (botId?.trim() && providedSecret?.trim()) {
-					const matchedConfigs = await withSuperuserBypass(async (tx) =>
-						tx
-							.select({
-								organizationId: denteMaxBotConfigs.organizationId,
-								tokenSecretRef: denteMaxBotConfigs.tokenSecretRef,
-								maxBotToken: denteMaxBotConfigs.maxBotToken,
-							})
-							.from(denteMaxBotConfigs)
-							.where(eq(denteMaxBotConfigs.botId, botId.trim()))
-							.limit(2),
-					);
-					if (matchedConfigs.length > 1) {
+					const botResolution = await resolveMaxBotOrganizationId(botId);
+					if (botResolution.status === "ambiguous") {
 						request.log.error(
 							{ botId: botId.trim() },
 							"MAX webhook rejected: ambiguous botId shared across multiple organizations",
@@ -161,7 +152,29 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 							message: "Идентификатор бота MAX привязан более чем к одной организации.",
 						});
 					}
-					const orgConfig = matchedConfigs[0];
+					const orgConfig =
+						botResolution.status === "found"
+							? await withTenantReadCtx(botResolution.organizationId, async (tx) => {
+									const [row] = await tx
+										.select({
+											organizationId: denteMaxBotConfigs.organizationId,
+											tokenSecretRef: denteMaxBotConfigs.tokenSecretRef,
+											maxBotToken: denteMaxBotConfigs.maxBotToken,
+										})
+										.from(denteMaxBotConfigs)
+										.where(
+											and(
+												eq(denteMaxBotConfigs.botId, botId.trim()),
+												eq(
+													denteMaxBotConfigs.organizationId,
+													botResolution.organizationId,
+												),
+											),
+										)
+										.limit(1);
+									return row ?? null;
+								})
+							: null;
 					const storedSecret = OmnichannelTokenVault.resolveOperationalToken(
 						orgConfig?.tokenSecretRef ?? orgConfig?.maxBotToken,
 						orgConfig?.organizationId ?? "default",
@@ -427,25 +440,17 @@ export async function registerMaxRoutes(app: FastifyInstance): Promise<void> {
 				? String(msgIdRaw).trim()
 				: null;
 
-		const matchedConfigs = await withSuperuserBypass(async (tx) =>
-			tx
-				.select({ organizationId: denteMaxBotConfigs.organizationId })
-				.from(denteMaxBotConfigs)
-				.where(eq(denteMaxBotConfigs.botId, botIdHeader))
-				.limit(2),
-		);
-		if (matchedConfigs.length > 1) {
+		const botResolution = await resolveMaxBotOrganizationId(botIdHeader);
+		if (botResolution.status === "ambiguous") {
 			request.log.error(
 				{ botId: botIdHeader },
 				"MAX webhook skipped: ambiguous botId configured across multiple organizations",
 			);
 			return false;
 		}
-		const orgConfig = matchedConfigs[0];
+		if (botResolution.status !== "found") return false;
 
-		if (!orgConfig) return false;
-
-		const inboundOrganizationId = orgConfig.organizationId;
+		const inboundOrganizationId = botResolution.organizationId;
 		await withTenantWriteCtx(inboundOrganizationId, async (tx) => {
 			const { isReplay } = await persistInboundWebhookEventIfNew(tx, {
 				organizationId: inboundOrganizationId,

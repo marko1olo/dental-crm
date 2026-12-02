@@ -4,6 +4,7 @@ import path from "node:path";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 import {
 	getActiveEncryptionKey,
+	getEncryptionKeyRing,
 	resolveBackupDecryptionKeys,
 } from "../../security/keyRing.js";
 
@@ -30,22 +31,31 @@ export function backupsDirectory(): string {
 	);
 }
 
-export function resolveEncryptionKey(): { key: Buffer } | { error: string } {
+export interface ResolvedBackupEncryptionKey {
+	readonly key: Buffer;
+	readonly kid: string;
+}
+
+export function resolveEncryptionKeyWithKid():
+	| ResolvedBackupEncryptionKey
+	| { error: string } {
+	const hasRingEnv = Boolean(
+		process.env.DENTE_ENCRYPTION_KEYS_JSON?.trim() ||
+			process.env.CLINIC_ENCRYPTION_KEYS?.trim(),
+	);
+	if (hasRingEnv) {
+		try {
+			const active = getActiveEncryptionKey();
+			return { key: active.rawKey, kid: active.kid };
+		} catch (err) {
+			return {
+				error: err instanceof Error ? err.message : String(err),
+			};
+		}
+	}
+
 	const raw = process.env.CLINIC_ENCRYPTION_KEY?.trim();
 	if (!raw) {
-		const hasRingEnv = Boolean(
-			process.env.DENTE_ENCRYPTION_KEYS_JSON?.trim() ||
-				process.env.CLINIC_ENCRYPTION_KEYS?.trim(),
-		);
-		if (hasRingEnv) {
-			try {
-				return { key: getActiveEncryptionKey().rawKey };
-			} catch (err) {
-				return {
-					error: err instanceof Error ? err.message : String(err),
-				};
-			}
-		}
 		return {
 			error:
 				"CLINIC_ENCRYPTION_KEY не задан. Копии не создаются: без ключа их нельзя зашифровать, а копия медицинских данных без шифрования недопустима.",
@@ -67,23 +77,94 @@ export function resolveEncryptionKey(): { key: Buffer } | { error: string } {
 		keyBytes.length === REQUIRED_KEY_BYTES
 			? keyBytes
 			: crypto.createHash("sha256").update(keyBytes).digest();
-	return { key };
+	return { key, kid: "clinic-v1" };
 }
 
-export function resolveBackupCandidateKeys(primaryKey: Buffer): readonly Buffer[] {
-	const out: Buffer[] = [primaryKey];
-	const seen = new Set([primaryKey.toString("hex")]);
+export function resolveEncryptionKey(): { key: Buffer } | { error: string } {
+	const resolved = resolveEncryptionKeyWithKid();
+	if ("error" in resolved) return resolved;
+	return { key: resolved.key };
+}
+
+export function isEncryptionKidRevoked(
+	kid: string | null | undefined,
+): boolean {
+	if (!kid) return false;
+	try {
+		const ring = getEncryptionKeyRing();
+		return ring.some(
+			(entry) => entry.kid === kid && entry.status === "revoked",
+		);
+	} catch (err) {
+		logger.debug(
+			{ err: safeLogError(err), kid },
+			"Не удалось проверить статус отзыва kid в KeyRing",
+		);
+		return false;
+	}
+}
+
+export function resolveBackupCandidateKeys(
+	primaryKey?: Buffer,
+	preferredKid?: string | null,
+): readonly Buffer[] {
+	const out: Buffer[] = [];
+	const seen = new Set<string>();
+	const pushUnique = (buf: Buffer | undefined): void => {
+		if (!buf || buf.length !== REQUIRED_KEY_BYTES) return;
+		const hex = buf.toString("hex");
+		if (seen.has(hex)) return;
+		seen.add(hex);
+		out.push(buf);
+	};
+
+	if (preferredKid) {
+		try {
+			const ring = getEncryptionKeyRing();
+			const matched = ring.find((entry) => entry.kid === preferredKid);
+			if (matched) {
+				if (matched.status === "revoked") {
+					logger.warn(
+						{ kid: preferredKid },
+						"Ключ шифрования из заголовка архива отозван в KeyRing",
+					);
+				} else {
+					pushUnique(matched.rawKey);
+				}
+			}
+		} catch (err) {
+			logger.debug(
+				{ err: safeLogError(err), preferredKid },
+				"Ошибка чтения KeyRing при поиске ключа по kid",
+			);
+		}
+	}
+
+	pushUnique(primaryKey);
+
 	try {
 		for (const ringKey of resolveBackupDecryptionKeys()) {
-			const hex = ringKey.toString("hex");
-			if (!seen.has(hex)) {
-				seen.add(hex);
-				out.push(ringKey);
-			}
+			pushUnique(ringKey);
 		}
-	} catch {
-		// Ignore KeyRing error when primaryKey was supplied explicitly
+	} catch (err) {
+		logger.debug(
+			{ err: safeLogError(err) },
+			"KeyRing недоступен при сборе кандидатов ключей бэкапа",
+		);
 	}
+
+	const rawLegacy = process.env.CLINIC_ENCRYPTION_KEY?.trim();
+	if (rawLegacy && rawLegacy !== PUBLIC_SAMPLE_KEY) {
+		const keyBytes = Buffer.from(rawLegacy, "utf8");
+		if (keyBytes.length >= REQUIRED_KEY_BYTES) {
+			pushUnique(
+				keyBytes.length === REQUIRED_KEY_BYTES
+					? keyBytes
+					: crypto.createHash("sha256").update(keyBytes).digest(),
+			);
+		}
+	}
+
 	return out;
 }
 

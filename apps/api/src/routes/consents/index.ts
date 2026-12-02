@@ -3,9 +3,10 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { definePublicRoute, defineStreamRoute } from "../../core/routeFactories.js";
-import { withSuperuserBypass } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import { organizations, patients } from "../../db/schema.js";
 import { authTokenSecret } from "../../security/authSecret.js";
+import { resolvePatientTenantById } from "../../security/publicTokenResolver.js";
 import { verifyToken } from "../../utils/cryptoHelper.js";
 import {
 	ConsentDocumentNotFoundError,
@@ -264,7 +265,7 @@ export async function register(app: FastifyInstance) {
 
 			try {
 				if (orgId) {
-					const [pRow, oRow] = await withSuperuserBypass(async (tx) => {
+					const [pRow, oRow] = await withTenantReadCtx(orgId, async (tx) => {
 						const [patient] = await tx
 							.select({ fullName: patients.fullName })
 							.from(patients)
@@ -335,15 +336,9 @@ export async function register(app: FastifyInstance) {
 			let orgId = (payload.oid || payload.orgId) ? String(payload.oid || payload.orgId) : undefined;
 
 			if (!orgId) {
-				const [pRow] = await withSuperuserBypass(async (tx) =>
-					tx
-						.select({ organizationId: patients.organizationId })
-						.from(patients)
-						.where(eq(patients.id, patientId))
-						.limit(1),
-				);
-				if (pRow?.organizationId) {
-					orgId = pRow.organizationId;
+				const resolvedPatientOrgId = await resolvePatientTenantById(patientId);
+				if (resolvedPatientOrgId) {
+					orgId = resolvedPatientOrgId;
 				}
 			}
 

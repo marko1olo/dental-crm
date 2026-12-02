@@ -3,8 +3,9 @@ import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { and, eq, isNull } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { definePublicRoute } from "../core/routeFactories.js";
-import { onTenantTxCommit, withSuperuserBypass, withTenantWriteCtx } from "../db/rls.js";
+import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import { portalBudgetTokens } from "../db/schema.js";
+import { resolveBudgetTokenTenant } from "../security/publicTokenResolver.js";
 import {
 	LOCKOUT_DURATION_MS,
 	MAX_VERIFY_ATTEMPTS,
@@ -49,13 +50,22 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 				return reply.code(400).send({ error: "TokenRequired", message: "Укажите токен сметы." });
 			}
 
-			const [budget] = await withSuperuserBypass(async (tx) =>
-				tx
-					.select()
-					.from(portalBudgetTokens)
-					.where(eq(portalBudgetTokens.token, token))
-					.limit(1),
-			);
+			const resolved = await resolveBudgetTokenTenant(token);
+			const budget = resolved
+				? await withTenantReadCtx(resolved.organizationId, async (tx) => {
+						const [row] = await tx
+							.select()
+							.from(portalBudgetTokens)
+							.where(
+								and(
+									eq(portalBudgetTokens.token, token),
+									eq(portalBudgetTokens.organizationId, resolved.organizationId),
+								),
+							)
+							.limit(1);
+						return row ?? null;
+					})
+				: null;
 
 			if (!budget) {
 				return reply.code(404).send({
@@ -196,13 +206,22 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 			return reply.code(400).send({ error: "TokenRequired", message: "Укажите токен сметы." });
 		}
 
-		const [budget] = await withSuperuserBypass(async (tx) =>
-			tx
-				.select()
-				.from(portalBudgetTokens)
-				.where(eq(portalBudgetTokens.token, token))
-				.limit(1),
-		);
+		const resolved = await resolveBudgetTokenTenant(token);
+		const budget = resolved
+			? await withTenantReadCtx(resolved.organizationId, async (tx) => {
+					const [row] = await tx
+						.select()
+						.from(portalBudgetTokens)
+						.where(
+							and(
+								eq(portalBudgetTokens.token, token),
+								eq(portalBudgetTokens.organizationId, resolved.organizationId),
+							),
+						)
+						.limit(1);
+					return row ?? null;
+				})
+			: null;
 
 		if (!budget) {
 			return reply.code(404).send({
@@ -297,13 +316,22 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 			});
 		}
 
-		const [budget] = await withSuperuserBypass(async (tx) =>
-			tx
-				.select()
-				.from(portalBudgetTokens)
-				.where(eq(portalBudgetTokens.token, token))
-				.limit(1),
-		);
+		const resolved = await resolveBudgetTokenTenant(token);
+		const budget = resolved
+			? await withTenantReadCtx(resolved.organizationId, async (tx) => {
+					const [row] = await tx
+						.select()
+						.from(portalBudgetTokens)
+						.where(
+							and(
+								eq(portalBudgetTokens.token, token),
+								eq(portalBudgetTokens.organizationId, resolved.organizationId),
+							),
+						)
+						.limit(1);
+					return row ?? null;
+				})
+			: null;
 
 		if (!budget) {
 			return reply.code(404).send({
@@ -371,7 +399,7 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 			const willLock = nextFailures >= MAX_VERIFY_ATTEMPTS;
 			const lockedUntil = willLock ? new Date(now + LOCKOUT_DURATION_MS) : null;
 
-			await withSuperuserBypass(async (tx) =>
+			await withTenantWriteCtx(budget.organizationId, async (tx) =>
 				tx
 					.update(portalBudgetTokens)
 					.set({
@@ -381,7 +409,12 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 						lockedUntil,
 						updatedAt: new Date(),
 					})
-					.where(eq(portalBudgetTokens.token, token)),
+					.where(
+						and(
+							eq(portalBudgetTokens.token, token),
+							eq(portalBudgetTokens.organizationId, budget.organizationId),
+						),
+					),
 			);
 
 			if (willLock) {
@@ -403,7 +436,7 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 		}
 
 		// УСПЕШНОЕ ПОДТВЕРЖДЕНИЕ
-		await withSuperuserBypass(async (tx) =>
+		await withTenantWriteCtx(budget.organizationId, async (tx) =>
 			tx
 				.update(portalBudgetTokens)
 				.set({
@@ -412,7 +445,12 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 					lockedUntil: null,
 					updatedAt: new Date(),
 				})
-				.where(eq(portalBudgetTokens.token, token)),
+				.where(
+					and(
+						eq(portalBudgetTokens.token, token),
+						eq(portalBudgetTokens.organizationId, budget.organizationId),
+					),
+				),
 		);
 
 		const sessionToken = createSessionToken(budget.patientId, budget.token);
@@ -485,13 +523,22 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 				});
 			}
 
-			const [budget] = await withSuperuserBypass(async (tx) =>
-				tx
-					.select()
-					.from(portalBudgetTokens)
-					.where(eq(portalBudgetTokens.token, token))
-					.limit(1),
-			);
+			const resolved = await resolveBudgetTokenTenant(token);
+			const budget = resolved
+				? await withTenantReadCtx(resolved.organizationId, async (tx) => {
+						const [row] = await tx
+							.select()
+							.from(portalBudgetTokens)
+							.where(
+								and(
+									eq(portalBudgetTokens.token, token),
+									eq(portalBudgetTokens.organizationId, resolved.organizationId),
+								),
+							)
+							.limit(1);
+						return row ?? null;
+					})
+				: null;
 
 			if (!budget) {
 				return reply.code(404).send({

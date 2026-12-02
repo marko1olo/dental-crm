@@ -5,9 +5,7 @@
  */
 
 import net from "node:net";
-import { eq, or } from "drizzle-orm";
-import { withSuperuserBypass } from "../../../db/rls.js";
-import * as schema from "../../../db/schema.js";
+import { resolveDicomScpOrganizationId } from "../../../security/publicTokenResolver.js";
 import {
 	COMMAND_C_ECHO_RQ,
 	COMMAND_C_STORE_RQ,
@@ -387,27 +385,9 @@ export class DicomCStoreScpServer {
 
 		const targetAe = calledAe?.trim() || this.calledAeTitle;
 		if (targetAe) {
-			const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-			const isUuid = uuidRegex.test(targetAe);
-
-			const matchedOrg = await withSuperuserBypass(async (tx) => {
-				const [org] = await tx
-					.select({ id: schema.organizations.id })
-					.from(schema.organizations)
-					.where(
-						isUuid
-							? eq(schema.organizations.id, targetAe)
-							: or(
-									eq(schema.organizations.loginId, targetAe.toLowerCase()),
-									eq(schema.organizations.name, targetAe),
-								),
-					)
-					.limit(1);
-				return org ?? null;
-			});
-
-			if (matchedOrg) {
-				return matchedOrg.id;
+			const matchedOrgId = await resolveDicomScpOrganizationId(targetAe);
+			if (matchedOrgId) {
+				return matchedOrgId;
 			}
 		}
 

@@ -3,7 +3,7 @@ import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { definePublicRoute } from "../../core/routeFactories.js";
-import { withSavepoint, withSuperuserBypass, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { withSavepoint, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	denteTelegramBotConfigs,
 	organizations,
@@ -172,7 +172,7 @@ export async function registerPortalTelegramAuthRoutes(server: FastifyInstance):
 				};
 			}
 
-			const org = await withSuperuserBypass(async (tx) => {
+			const org = await withTenantReadCtx(orgId, async (tx) => {
 				const [row] = await tx
 					.select({ id: organizations.id })
 					.from(organizations)

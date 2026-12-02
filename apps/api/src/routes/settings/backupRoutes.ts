@@ -14,7 +14,10 @@ import { requireSettingsSensitiveReadAccess } from "./settingsHelpers/settingsGu
 import {
 	backupsDirectory,
 	createTenantEncryptedBackup,
+	createTenantMediaVaultBackup,
+	resolveBackupCandidateKeys,
 	resolveEncryptionKey,
+	restoreTenantMediaVault,
 	restoreTenantSnapshotStreaming,
 } from "../../services/backupWorker.js";
 
@@ -23,6 +26,7 @@ const logger = createApiLogger("backupRoutes");
 const createBackupBodySchema = z
 	.object({
 		sanitizeForSupport: z.boolean().optional(),
+		includeMedia: z.boolean().optional(),
 	})
 	.strict()
 	.optional();
@@ -30,6 +34,7 @@ const createBackupBodySchema = z
 const restoreBackupBodySchema = z
 	.object({
 		filename: z.string().min(1).max(255),
+		includeMedia: z.boolean().optional(),
 	})
 	.strict();
 
@@ -238,6 +243,29 @@ export function registerBackupRoutes(app: FastifyInstance): void {
 			const stat = await fsPromises.stat(finalPath);
 			const sha256 = await computeFileSha256Stream(finalPath);
 
+			let mediaVault:
+				| Awaited<ReturnType<typeof createTenantMediaVaultBackup>>
+				| undefined;
+			const shouldIncludeMedia =
+				bodyParsed.data?.includeMedia !== false &&
+				bodyParsed.data?.sanitizeForSupport !== true;
+			if (shouldIncludeMedia) {
+				try {
+					mediaVault = await createTenantMediaVaultBackup(orgId, {
+						archivePath: finalPath,
+					});
+				} catch (mediaErr: unknown) {
+					request.log.warn(
+						{
+							err: safeLogError(mediaErr),
+							organizationId: orgId,
+							filename: finalFilename,
+						},
+						"[backup] Media vault incremental sync failed",
+					);
+				}
+			}
+
 			try {
 				await runWriteTx(async (tx) =>
 					recordAuditEventInDb(
@@ -247,7 +275,11 @@ export function registerBackupRoutes(app: FastifyInstance): void {
 							entityId: finalFilename,
 							action: "BACKUP_CREATED",
 							actorUserId,
-							reason: `sizeBytes=${stat.size}, sha256=${sha256.slice(0, 16)}`,
+							reason: `sizeBytes=${stat.size}, sha256=${sha256.slice(0, 16)}${
+								mediaVault
+									? `, mediaFiles=${mediaVault.totalFiles}, mediaDedup=${mediaVault.deduplicatedFiles}`
+									: ""
+							}`,
 						},
 						tx,
 					),
@@ -271,6 +303,7 @@ export function registerBackupRoutes(app: FastifyInstance): void {
 				sizeBytes: stat.size,
 				createdAt: stat.mtime.toISOString(),
 				sha256,
+				...(mediaVault ? { mediaVault } : {}),
 			};
 		},
 	});
@@ -317,7 +350,7 @@ export function registerBackupRoutes(app: FastifyInstance): void {
 				});
 			}
 
-			const { filename } = bodyParsed.data;
+			const { filename, includeMedia } = bodyParsed.data;
 			const orgPrefix = `org_${orgId}_`;
 			if (
 				filename.includes("/") ||
@@ -349,15 +382,27 @@ export function registerBackupRoutes(app: FastifyInstance): void {
 				});
 			}
 
+			const candidateKeys = resolveBackupCandidateKeys(keyResult.key);
 			const pgClient = new pg.Client({ connectionString: requireDatabaseUrl() });
 			try {
 				await pgClient.connect();
 				const result = await restoreTenantSnapshotStreaming({
 					archivePath: resolvedPath,
 					encryptionKey32Bytes: keyResult.key,
+					candidateKeys,
 					expectedOrganizationId: orgId,
 					pgClient,
 				});
+
+				const mediaVault =
+					includeMedia !== false
+						? await restoreTenantMediaVault({
+								archivePath: resolvedPath,
+								expectedOrganizationId: orgId,
+								encryptionKey32Bytes: keyResult.key,
+								candidateKeys,
+							})
+						: undefined;
 
 				try {
 					await runWriteTx(async (tx) =>
@@ -368,7 +413,11 @@ export function registerBackupRoutes(app: FastifyInstance): void {
 								entityId: filename,
 								action: "BACKUP_RESTORED",
 								actorUserId,
-								reason: `format=${result.format}, tables=${result.restoredTables}, rows=${result.restoredRows}`,
+								reason: `format=${result.format}, tables=${result.restoredTables}, rows=${result.restoredRows}${
+									mediaVault?.manifestFound
+										? `, mediaRestored=${mediaVault.restoredFiles}`
+										: ""
+								}`,
 							},
 							tx,
 						),
@@ -386,6 +435,7 @@ export function registerBackupRoutes(app: FastifyInstance): void {
 					format: result.format,
 					restoredTables: result.restoredTables,
 					restoredRows: result.restoredRows,
+					...(mediaVault ? { mediaVault } : {}),
 				};
 			} catch (err: unknown) {
 				const msg = err instanceof Error ? err.message : String(err);

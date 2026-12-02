@@ -20,7 +20,8 @@
  */
 
 import { and, eq } from "drizzle-orm";
-import { withSuperuserBypass } from "./rls.js";
+import { resolveLabOrderTokenTenant } from "../security/publicTokenResolver.js";
+import { withTenantReadCtx } from "./rls.js";
 import { labOrders, patients } from "./schema.js";
 
 /** Все допустимые статусы заказа ЗТЛ — строгий тип, синхронен с CHECK в 0231. */
@@ -92,7 +93,10 @@ export const LAB_ORDER_TECHNICIAN_TRANSITIONS: Readonly<
  * для внутреннего использования (WS-броадкаст в маршруте).
  */
 export async function getLabOrderByToken(token: string) {
-	return withSuperuserBypass(async (tx) => {
+	const resolved = await resolveLabOrderTokenTenant(token);
+	if (!resolved) return null;
+
+	return withTenantReadCtx(resolved.organizationId, async (tx) => {
 		const result = await tx
 			.select({
 				id: labOrders.id,
@@ -117,7 +121,12 @@ export async function getLabOrderByToken(token: string) {
 					eq(patients.organizationId, labOrders.organizationId),
 				),
 			)
-			.where(eq(labOrders.secureToken, token))
+			.where(
+				and(
+					eq(labOrders.secureToken, token),
+					eq(labOrders.organizationId, resolved.organizationId),
+				),
+			)
 			.limit(1);
 
 		return result[0] ?? null;

@@ -16,7 +16,13 @@ import {
 	defineTenantMutation,
 } from "../core/routeFactories.js";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
-import { onTenantTxCommit, withSuperuserBypass, withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
+import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
+import {
+	deletePhotoBridgeJobById,
+	deletePhotoBridgeJobByToken,
+	persistNonTenantPhotoBridgeJob,
+	resolvePhotoBridgeSessionJobRow,
+} from "../security/publicTokenResolver.js";
 import { patients, attachments, systemBackgroundJobs, visits } from "../db/schema.js";
 import { safeLogError } from "../observability/logger.js";
 import { extractIdempotencyKey } from "../plugins/idempotencyModules/idempotencyHeaderParser.js";
@@ -123,7 +129,7 @@ async function savePhotoBridgeSessionToDb(session: PhotoBridgeSession): Promise<
 	if (UUID_REGEX.test(session.organizationId)) {
 		await withTenantWriteCtx(session.organizationId, write);
 	} else {
-		await withSuperuserBypass(write);
+		await persistNonTenantPhotoBridgeJob(write);
 	}
 }
 
@@ -135,16 +141,19 @@ async function loadPhotoBridgeSession(
 	if (cached) {
 		if (cached.expiresAt <= Date.now()) {
 			sessionsMap.delete(token);
-			await withSuperuserBypass(async (tx) => {
-				await tx
-					.delete(systemBackgroundJobs)
-					.where(
-						and(
-							eq(systemBackgroundJobs.queueName, PHOTO_BRIDGE_QUEUE),
-							eq(systemBackgroundJobs.taskName, token),
-						),
-					);
-			}).catch((err) => {
+			const deletePromise = UUID_REGEX.test(cached.organizationId)
+				? withTenantWriteCtx(cached.organizationId, async (tx) => {
+						await tx
+							.delete(systemBackgroundJobs)
+							.where(
+								and(
+									eq(systemBackgroundJobs.queueName, PHOTO_BRIDGE_QUEUE),
+									eq(systemBackgroundJobs.taskName, token),
+								),
+							);
+					})
+				: deletePhotoBridgeJobByToken(PHOTO_BRIDGE_QUEUE, token);
+			await deletePromise.catch((err) => {
 				log?.warn({ err: safeLogError(err), token }, "[photo-bridge] Failed to prune expired cached session");
 			});
 			return null;
@@ -152,28 +161,20 @@ async function loadPhotoBridgeSession(
 		return cached;
 	}
 
-	const row = await withSuperuserBypass(async (tx) => {
-		const [found] = await tx
-			.select()
-			.from(systemBackgroundJobs)
-			.where(
-				and(
-					eq(systemBackgroundJobs.queueName, PHOTO_BRIDGE_QUEUE),
-					eq(systemBackgroundJobs.taskName, token),
-				),
-			)
-			.limit(1);
-		return found ?? null;
-	});
+	const row = await resolvePhotoBridgeSessionJobRow(PHOTO_BRIDGE_QUEUE, token);
 
 	if (!row || !row.payload || typeof row.payload !== "object") {
 		return null;
 	}
 	const parsed = photoBridgeSessionSchema.safeParse(row.payload);
 	if (!parsed.success || !parsed.data.token || parsed.data.expiresAt <= Date.now()) {
-		await withSuperuserBypass(async (tx) => {
-			await tx.delete(systemBackgroundJobs).where(eq(systemBackgroundJobs.id, row.id));
-		}).catch((err) => {
+		const prunePromise =
+			row.organizationId && UUID_REGEX.test(row.organizationId)
+				? withTenantWriteCtx(row.organizationId, async (tx) => {
+						await tx.delete(systemBackgroundJobs).where(eq(systemBackgroundJobs.id, row.id));
+					})
+				: deletePhotoBridgeJobById(row.id);
+		await prunePromise.catch((err) => {
 			log?.warn({ err: safeLogError(err), token }, "[photo-bridge] Failed to prune expired DB session");
 		});
 		return null;

@@ -6,11 +6,12 @@ import {
 	defineWebhookRoute,
 	type TenantQueryContext,
 } from "../../core/routeFactories.js";
-import { withSuperuserBypass, withTenantWriteCtx } from "../../db/rls.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
 import { patients, radiologyAiReports } from "../../db/schema.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
+import { resolvePatientTenantById } from "../../security/publicTokenResolver.js";
 import { verifyWebhookSecret } from "../../security/webhookAuth.js";
 
 const UUID_REGEX =
@@ -88,14 +89,7 @@ export async function registerDiagnocatIntegrationRoutes(app: FastifyInstance) {
 		}
 
 		// Всегда проверяем принадлежность пациента реальной организации в БД
-		const patientOrgId = await withSuperuserBypass(async (tx) => {
-			const [patient] = await tx
-				.select({ organizationId: patients.organizationId })
-				.from(patients)
-				.where(eq(patients.id, body.patientId))
-				.limit(1);
-			return patient?.organizationId ?? null;
-		});
+		const patientOrgId = await resolvePatientTenantById(body.patientId);
 
 		if (resolvedCandidateOrgId && patientOrgId && resolvedCandidateOrgId !== patientOrgId) {
 			return reply.status(403).send({

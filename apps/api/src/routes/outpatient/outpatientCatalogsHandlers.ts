@@ -1,11 +1,11 @@
 import { and, eq, type SQL } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { withSuperuserBypass } from "../../db/rls.js";
+import { withGlobalCatalogReadTx } from "../../security/publicTokenResolver.js";
 import { clinicalTeethCatalog, toothDefectsCatalog } from "../../db/schema.js";
 import { getToothDefectsQuerySchema } from "./outpatientTypes.js";
 
 export async function getTeethCatalogHandler(_req: FastifyRequest, reply: FastifyReply) {
-	const teeth = await withSuperuserBypass((tx) =>
+	const teeth = await withGlobalCatalogReadTx((tx) =>
 		tx
 			.select()
 			.from(clinicalTeethCatalog)
@@ -32,7 +32,7 @@ export async function getToothDefectsHandler(request: FastifyRequest, reply: Fas
 		conditions.push(eq(toothDefectsCatalog.isActive, true));
 	}
 
-	const defects = await withSuperuserBypass((tx) =>
+	const defects = await withGlobalCatalogReadTx((tx) =>
 		tx
 			.select()
 			.from(toothDefectsCatalog)
@@ -44,7 +44,7 @@ export async function getToothDefectsHandler(request: FastifyRequest, reply: Fas
 }
 
 export async function getToothDefectsTreeHandler(_req: FastifyRequest, reply: FastifyReply) {
-	const allDefects = await withSuperuserBypass((tx) =>
+	const allDefects = await withGlobalCatalogReadTx((tx) =>
 		tx
 			.select()
 			.from(toothDefectsCatalog)

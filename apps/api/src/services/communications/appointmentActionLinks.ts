@@ -5,7 +5,9 @@ import {
 	type TenantDb,
 	withSuperuserBypass,
 	withTenantCtx,
+	withTenantReadCtx,
 } from "../../db/rls.js";
+import { resolveAppointmentActionCodeTenant } from "../../security/publicTokenResolver.js";
 
 type AppointmentAction = "confirm" | "cancel" | "reschedule";
 
@@ -183,11 +185,19 @@ export async function resolveActionCode(
 	if (code.length < 8 || code.length > 32 || !/^[A-Za-z0-9]+$/.test(code))
 		return null;
 
-	const [row] = await withSuperuserBypass(async (tx) =>
+	const resolved = await resolveAppointmentActionCodeTenant(code);
+	if (!resolved) return null;
+
+	const [row] = await withTenantReadCtx(resolved.organizationId, async (tx) =>
 		tx
 			.select()
 			.from(appointmentActionCodes)
-			.where(eq(appointmentActionCodes.code, code))
+			.where(
+				and(
+					eq(appointmentActionCodes.code, code),
+					eq(appointmentActionCodes.organizationId, resolved.organizationId),
+				),
+			)
 			.limit(1),
 	);
 	if (!row) return null;

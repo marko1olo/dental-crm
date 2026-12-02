@@ -1,6 +1,6 @@
 import { and, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { withSuperuserBypass } from "../../db/rls.js";
+import { withGlobalCatalogReadTx } from "../../security/publicTokenResolver.js";
 import { outpatientTemplateCategories, outpatientTemplates } from "../../db/schema.js";
 import { outpatientTemplatesFilterSchema } from "./outpatientTypes.js";
 
@@ -33,7 +33,7 @@ export async function handleGetOutpatientTemplates(request: FastifyRequest, repl
 
 	const filtered = conditions.filter((c): c is SQL => c !== undefined);
 
-	const { categories, templates } = await withSuperuserBypass(async (tx) => {
+	const { categories, templates } = await withGlobalCatalogReadTx(async (tx) => {
 		const cats = await tx
 			.select()
 			.from(outpatientTemplateCategories)

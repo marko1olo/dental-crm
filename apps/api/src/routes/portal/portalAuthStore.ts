@@ -1,7 +1,11 @@
 import { createHash } from "node:crypto";
 import { and, desc, eq, gt, gte, isNull, sql } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
-import { withSuperuserBypass, withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
+import {
+	loadActiveRevokedPortalTokenHashes,
+	resolveSingleOrganizationId,
+} from "../../security/publicTokenResolver.js";
 import { organizations, patients, portalOtpCodes, portalRevokedTokens } from "../../db/schema.js";
 import { BoundedStringSet, BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
@@ -127,17 +131,14 @@ export async function hydrateRevokedPortalTokensFromDb(): Promise<number> {
 		return 0;
 	}
 	const now = new Date();
-	const rows = await withSuperuserBypass(async (tx) =>
-		tx
-			.select({ tokenHash: portalRevokedTokens.tokenHash })
-			.from(portalRevokedTokens)
-			.where(gt(portalRevokedTokens.expiresAt, now))
-			.limit(PORTAL_REVOCATION_MAX_ENTRIES),
+	const hashes = await loadActiveRevokedPortalTokenHashes(
+		PORTAL_REVOCATION_MAX_ENTRIES,
+		now,
 	);
-	for (const row of rows) {
-		revokedPortalTokenHashes.add(row.tokenHash);
+	for (const hash of hashes) {
+		revokedPortalTokenHashes.add(hash);
 	}
-	return rows.length;
+	return hashes.length;
 }
 
 // In-memory store for pending registration OTP codes (kept for backwards-compatibility in tests)
@@ -298,16 +299,8 @@ export async function resolveStrictPortalOrganizationId(
 		return PORTAL_ORG_UUID_REGEX.test(trimmed) ? trimmed : null;
 	}
 
-	return withSuperuserBypass(async (tx) => {
-		const orgRows = await tx
-			.select({ id: organizations.id })
-			.from(organizations)
-			.limit(2);
-		if (orgRows.length === 1 && orgRows[0]) {
-			return orgRows[0].id;
-		}
-		return null;
-	});
+	const resolved = await resolveSingleOrganizationId();
+	return resolved.status === "found" ? resolved.organizationId : null;
 }
 
 /**

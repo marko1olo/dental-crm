@@ -9,7 +9,8 @@ import { randomInt, randomUUID, timingSafeEqual } from "node:crypto";
 import { isValidUuid } from "@dental/shared";
 import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
 import { namedDevelopmentModeActive } from "../../security/bypass.js";
-import { withSuperuserBypass, withTenantWriteCtx } from "../../db/rls.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
+import { organizationExistsInTenantCtx } from "../../security/publicTokenResolver.js";
 import { organizations, patients, portalOtpCodes } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
@@ -42,17 +43,7 @@ export function normalizePhoneDigits(phone: string): string {
 }
 
 export async function resolveDefaultOrganizationId(targetOrgId?: string): Promise<string | null> {
-	if (targetOrgId) {
-		const [org] = await withSuperuserBypass(async (tx) => {
-			return tx
-				.select({ organizationId: organizations.id })
-				.from(organizations)
-				.where(eq(organizations.id, targetOrgId))
-				.limit(1);
-		});
-		return org?.organizationId ?? null;
-	}
-	return null;
+	return organizationExistsInTenantCtx(targetOrgId);
 }
 
 // 1. General IP request limiter for endpoints

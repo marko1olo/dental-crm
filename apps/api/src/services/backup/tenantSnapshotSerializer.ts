@@ -14,7 +14,7 @@ import {
 	backupsDirectory,
 	pruneOldBackups,
 	removePartialFile,
-	resolveEncryptionKey,
+	resolveEncryptionKeyWithKid,
 } from "./backupCryptoUtils.js";
 import {
 	type BackupTableMeta,
@@ -140,7 +140,7 @@ async function executeTenantEncryptedBackup(
 	organizationId: string,
 	options?: CreateTenantBackupOptions,
 ): Promise<BackupResult> {
-	const keyResult = resolveEncryptionKey();
+	const keyResult = resolveEncryptionKeyWithKid();
 	if ("error" in keyResult) {
 		logger.error(
 			{ err: keyResult.error, organizationId },
@@ -169,12 +169,20 @@ async function executeTenantEncryptedBackup(
 
 		const salt = crypto.randomBytes(16);
 		const iv = crypto.randomBytes(12);
-		const headerBuf = Buffer.alloc(BACKUP_V2_HEADER_LEN);
-		BACKUP_V2_MAGIC.copy(headerBuf, 0);
-		salt.copy(headerBuf, 8);
-		iv.copy(headerBuf, 24);
-		headerBuf.writeUInt32BE(dag.orderedTables.length, 36);
-		headerBuf.writeUInt32BE(sanitizeForSupport ? 1 : 0, 40);
+		const kidBytes = Buffer.from(keyResult.kid.slice(0, 128), "utf8");
+		const flags =
+			(sanitizeForSupport ? 0x01 : 0) |
+			(kidBytes.length > 0 ? 0x02 | ((kidBytes.length & 0xff) << 8) : 0);
+		const baseHeaderBuf = Buffer.alloc(BACKUP_V2_HEADER_LEN);
+		BACKUP_V2_MAGIC.copy(baseHeaderBuf, 0);
+		salt.copy(baseHeaderBuf, 8);
+		iv.copy(baseHeaderBuf, 24);
+		baseHeaderBuf.writeUInt32BE(dag.orderedTables.length, 36);
+		baseHeaderBuf.writeUInt32BE(flags >>> 0, 40);
+		const headerBuf =
+			kidBytes.length > 0
+				? Buffer.concat([baseHeaderBuf, kidBytes])
+				: baseHeaderBuf;
 
 		const cipher = crypto.createCipheriv("aes-256-gcm", keyResult.key, iv);
 		cipher.setAAD(headerBuf);

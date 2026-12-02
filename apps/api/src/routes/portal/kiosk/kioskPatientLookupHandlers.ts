@@ -7,7 +7,8 @@
 
 import { and, eq, gte, lt, notInArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { withSuperuserBypass, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
+import { organizationExistsInTenantCtx } from "../../../security/publicTokenResolver.js";
 import {
 	appointments,
 	chairs,
@@ -58,18 +59,7 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
  * 1. Определение организации (клиники) с изоляцией тенанта
  */
 export async function resolveOrganizationId(rawOrgId?: string | null): Promise<string | null> {
-	const organizationId = rawOrgId?.trim() || "";
-	if (!organizationId || !UUID_REGEX.test(organizationId)) {
-		return null;
-	}
-	const [org] = await withSuperuserBypass(async (tx) => {
-		return tx
-			.select({ id: organizations.id })
-			.from(organizations)
-			.where(eq(organizations.id, organizationId))
-			.limit(1);
-	});
-	return org?.id ?? null;
+	return organizationExistsInTenantCtx(rawOrgId);
 }
 
 /**

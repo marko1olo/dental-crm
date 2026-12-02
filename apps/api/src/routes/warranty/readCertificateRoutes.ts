@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { and, desc, eq, or, sql } from "drizzle-orm";
 import { definePublicRoute, defineStreamRoute, type StreamRouteContext } from "../../core/routeFactories.js";
-import { withSuperuserBypass } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
+import { resolveWarrantyCertificateTenant } from "../../security/publicTokenResolver.js";
 import {
 	clinics,
 	labItems,
@@ -28,12 +29,20 @@ interface PublicCertificateResolution {
 }
 
 async function resolvePublicCertificate(certNum: string): Promise<PublicCertificateResolution | null> {
-	return withSuperuserBypass(async (tx) => {
+	const resolved = await resolveWarrantyCertificateTenant(certNum);
+	if (!resolved) return null;
+
+	return withTenantReadCtx(resolved.organizationId, async (tx) => {
 		// 1. Поиск в реестре оформленных гарантийных сертификатов
 		const [existingCert] = await tx
 			.select()
 			.from(warrantyCertificates)
-			.where(eq(warrantyCertificates.certificateNumber, certNum))
+			.where(
+				and(
+					eq(warrantyCertificates.certificateNumber, certNum),
+					eq(warrantyCertificates.organizationId, resolved.organizationId),
+				),
+			)
 			.limit(1);
 
 		if (existingCert) {
@@ -46,11 +55,14 @@ async function resolvePublicCertificate(certNum: string): Promise<PublicCertific
 			.select()
 			.from(patientImplantInstallations)
 			.where(
-				or(
-					isUuid ? eq(patientImplantInstallations.id, certNum) : sql`false`,
-					sql`('IMP-PASSPORT-' || ${patientImplantInstallations.toothNumberFdi} || '-' || upper(substring(${patientImplantInstallations.id}::text, 1, 8))) = ${certNum}`,
-					eq(patientImplantInstallations.serialNumber, certNum),
-					eq(patientImplantInstallations.lotNumber, certNum),
+				and(
+					eq(patientImplantInstallations.organizationId, resolved.organizationId),
+					or(
+						isUuid ? eq(patientImplantInstallations.id, certNum) : sql`false`,
+						sql`('IMP-PASSPORT-' || ${patientImplantInstallations.toothNumberFdi} || '-' || upper(substring(${patientImplantInstallations.id}::text, 1, 8))) = ${certNum}`,
+						eq(patientImplantInstallations.serialNumber, certNum),
+						eq(patientImplantInstallations.lotNumber, certNum),
+					),
 				),
 			)
 			.limit(1);
@@ -106,10 +118,13 @@ async function resolvePublicCertificate(certNum: string): Promise<PublicCertific
 			.select()
 			.from(labOrders)
 			.where(
-				or(
-					isUuid ? eq(labOrders.id, certNum) : sql`false`,
-					eq(labOrders.orderNumber, certNum),
-					sql`('WP-' || upper(substring(replace(${labOrders.organizationId}::text, '-', ''), 1, 6)) || '-' || ${labOrders.orderNumber}) = ${certNum}`,
+				and(
+					eq(labOrders.organizationId, resolved.organizationId),
+					or(
+						isUuid ? eq(labOrders.id, certNum) : sql`false`,
+						eq(labOrders.orderNumber, certNum),
+						sql`('WP-' || upper(substring(replace(${labOrders.organizationId}::text, '-', ''), 1, 6)) || '-' || ${labOrders.orderNumber}) = ${certNum}`,
+					),
 				),
 			)
 			.limit(1);
@@ -202,7 +217,7 @@ async function resolvePublicCertificate(certNum: string): Promise<PublicCertific
 }
 
 async function fetchPublicClinicInfo(organizationId: string) {
-	return withSuperuserBypass(async (tx) => {
+	return withTenantReadCtx(organizationId, async (tx) => {
 		const [[clinicOrg], [clinicRow]] = await Promise.all([
 			tx
 				.select({

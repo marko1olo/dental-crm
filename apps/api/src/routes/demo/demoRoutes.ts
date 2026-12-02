@@ -31,7 +31,7 @@ import {
 	unguardedBypassAllowed,
 } from "../../security/bypass.js";
 import { db } from "../../db/client.js";
-import { withSuperuserBypass, withTenantReadCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import { definePublicRoute } from "../../core/routeFactories.js";
 import {
 	appointments,
@@ -219,7 +219,7 @@ export async function registerDemoRoutes(app: FastifyInstance): Promise<void> {
 				});
 			}
 			try {
-				const [orgRow] = await withSuperuserBypass(async (tx) =>
+				const [orgRow] = await withTenantReadCtx(DEMO_SHOWCASE_ORG_ID, async (tx) =>
 					tx
 						.select({ id: organizations.id, name: organizations.name })
 						.from(organizations)

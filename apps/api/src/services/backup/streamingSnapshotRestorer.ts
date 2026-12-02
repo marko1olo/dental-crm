@@ -11,7 +11,11 @@ import zlib from "node:zlib";
 import type pg from "pg";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
-import { TENANT_BACKUP_FORMAT } from "./backupCryptoUtils.js";
+import {
+	TENANT_BACKUP_FORMAT,
+	isEncryptionKidRevoked,
+	resolveBackupCandidateKeys,
+} from "./backupCryptoUtils.js";
 import {
 	APPEND_ONLY_AUDIT_TABLES,
 	type BackupTableMeta,
@@ -179,42 +183,38 @@ async function queryLivePgForeignKeys(
 	try {
 		const res = await pgClient.query<{
 			src_table: string;
-			src_col: string;
 			dst_table: string;
-			dst_col: string;
-			is_nullable: string;
+			src_cols: string[];
+			dst_cols: string[];
+			is_nullable: boolean;
 		}>(`
 			SELECT
-				tc.table_name AS src_table,
-				kcu.column_name AS src_col,
-				ccu.table_name AS dst_table,
-				ccu.column_name AS dst_col,
-				c.is_nullable
-			FROM information_schema.table_constraints tc
-			JOIN information_schema.key_column_usage kcu
-				ON tc.constraint_name = kcu.constraint_name
-				AND tc.table_schema = kcu.table_schema
-			JOIN information_schema.constraint_column_usage ccu
-				ON ccu.constraint_name = tc.constraint_name
-				AND ccu.table_schema = tc.table_schema
-			JOIN information_schema.columns c
-				ON c.table_schema = tc.table_schema
-				AND c.table_name = tc.table_name
-				AND c.column_name = kcu.column_name
-			WHERE tc.constraint_type = 'FOREIGN KEY'
-				AND tc.table_schema = 'public'
+				src_cls.relname::text AS src_table,
+				dst_cls.relname::text AS dst_table,
+				array_agg(src_att.attname::text ORDER BY ord.pos) AS src_cols,
+				array_agg(dst_att.attname::text ORDER BY ord.pos) AS dst_cols,
+				bool_or(NOT src_att.attnotnull) AS is_nullable
+			FROM pg_constraint c
+			JOIN pg_class src_cls ON src_cls.oid = c.conrelid
+			JOIN pg_class dst_cls ON dst_cls.oid = c.confrelid
+			CROSS JOIN LATERAL unnest(c.conkey, c.confkey) WITH ORDINALITY AS ord(src_attnum, dst_attnum, pos)
+			JOIN pg_attribute src_att ON src_att.attrelid = c.conrelid AND src_att.attnum = ord.src_attnum
+			JOIN pg_attribute dst_att ON dst_att.attrelid = c.confrelid AND dst_att.attnum = ord.dst_attnum
+			WHERE c.contype = 'f'
+				AND c.connamespace = 'public'::regnamespace
+			GROUP BY c.oid, src_cls.relname, dst_cls.relname
 		`);
 		return res.rows.map((r) => ({
 			srcTable: r.src_table,
-			srcCols: [r.src_col],
+			srcCols: Array.isArray(r.src_cols) ? r.src_cols : [],
 			dstTable: r.dst_table,
-			dstCols: [r.dst_col],
-			nullable: r.is_nullable === "YES",
+			dstCols: Array.isArray(r.dst_cols) ? r.dst_cols : [],
+			nullable: Boolean(r.is_nullable),
 		}));
 	} catch (err) {
 		logger.warn(
 			{ err: safeLogError(err) },
-			"Не удалось прочитать живые FK из information_schema, используется статический граф Drizzle",
+			"Не удалось прочитать живые FK из pg_constraint, используется статический граф Drizzle",
 		);
 		return [];
 	}
@@ -546,11 +546,9 @@ export async function restoreNdjsonSnapshotStreamToPg(params: {
 	let txStarted = false;
 	let openedHandle: StreamingSnapshotSourceHandle | null = null;
 
-	const [liveFks, nonDeletableTables, migrationState] = await Promise.all([
-		queryLivePgForeignKeys(pgClient),
-		queryNonDeletableTables(pgClient),
-		queryLivePgMigrationState(pgClient),
-	]);
+	const liveFks = await queryLivePgForeignKeys(pgClient);
+	const nonDeletableTables = await queryNonDeletableTables(pgClient);
+	const migrationState = await queryLivePgMigrationState(pgClient);
 	const dag = buildSchemaBackupDag(liveFks);
 
 	try {
@@ -749,13 +747,54 @@ export async function restoreNdjsonSnapshotStreamToPg(params: {
 	}
 }
 
+const BACKUP_V2_FLAG_HAS_KID = 0x02;
+const BACKUP_V2_MAX_KID_LEN = 128;
+
+function isDecryptOrGunzipCandidateMismatch(err: unknown): boolean {
+	if (!err || typeof err !== "object") return false;
+	const code =
+		"code" in err && typeof err.code === "string" ? err.code : "";
+	if (code.startsWith("ERR_OSSL_") || code.startsWith("Z_")) {
+		return true;
+	}
+	const message = err instanceof Error ? err.message : String(err);
+	return /unable to authenticate|unsupported state|incorrect header|invalid distance|invalid block|unknown compression|too many length|unexpected end of file|bad decrypt/i.test(
+		message,
+	);
+}
+
+function buildDeduplicatedRestoreKeys(
+	primaryKey: Buffer,
+	extraKeys: readonly Buffer[] | undefined,
+	preferredKid: string | null,
+): readonly Buffer[] {
+	const out: Buffer[] = [];
+	const seen = new Set<string>();
+	const pushKey = (buf: Buffer): void => {
+		const hex = buf.toString("hex");
+		if (seen.has(hex)) return;
+		seen.add(hex);
+		out.push(buf);
+	};
+
+	for (const k of resolveBackupCandidateKeys(primaryKey, preferredKid)) {
+		pushKey(k);
+	}
+	for (const k of extraKeys ?? []) {
+		pushKey(k);
+	}
+	return out;
+}
+
 /**
  * Восстанавливает зашифрованный архив клиники (`DENTETB2` потоково с проверкой
  * GCM AuthTag ДО `COMMIT`, либо legacy `DENTETB1` для обратной совместимости).
+ * Поддерживает `kid` в расширенном заголовке `DENTETB2` и ротацию ключей через KeyRing.
  */
 export async function restoreTenantSnapshotStreaming(params: {
 	readonly archivePath: string;
 	readonly encryptionKey32Bytes: Buffer;
+	readonly candidateKeys?: readonly Buffer[] | undefined;
 	readonly expectedOrganizationId: string;
 	readonly pgClient: pg.Client;
 	readonly tempDir?: string | undefined;
@@ -763,6 +802,7 @@ export async function restoreTenantSnapshotStreaming(params: {
 	const {
 		archivePath,
 		encryptionKey32Bytes,
+		candidateKeys,
 		expectedOrganizationId,
 		pgClient,
 		tempDir,
@@ -785,13 +825,34 @@ export async function restoreTenantSnapshotStreaming(params: {
 
 	const magic = probeBuf.subarray(0, 8).toString("ascii");
 	if (magic === "DENTETB1") {
-		return restoreLegacyDenteTb1Archive({
-			archivePath,
+		const keysToTry = buildDeduplicatedRestoreKeys(
 			encryptionKey32Bytes,
-			expectedOrganizationId,
-			pgClient,
-			tempDir,
-		});
+			candidateKeys,
+			null,
+		);
+		let lastErr: unknown;
+		for (let idx = 0; idx < keysToTry.length; idx++) {
+			const key = keysToTry[idx];
+			if (!key) continue;
+			try {
+				return await restoreLegacyDenteTb1Archive({
+					archivePath,
+					encryptionKey32Bytes: key,
+					expectedOrganizationId,
+					pgClient,
+					tempDir,
+				});
+			} catch (err) {
+				lastErr = err;
+				if (
+					idx === keysToTry.length - 1 ||
+					!isDecryptOrGunzipCandidateMismatch(err)
+				) {
+					throw err;
+				}
+			}
+		}
+		throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
 	}
 
 	if (magic !== BACKUP_FORMAT_V2) {
@@ -803,6 +864,39 @@ export async function restoreTenantSnapshotStreaming(params: {
 	if (stat.size < BACKUP_V2_HEADER_LEN + BACKUP_V2_GCM_TAG_LEN) {
 		throw new Error(
 			"Corrupted backup archive: file smaller than DENTETB2 envelope",
+		);
+	}
+
+	const flags = probeBuf.readUInt32BE(40);
+	const hasKid = (flags & BACKUP_V2_FLAG_HAS_KID) !== 0;
+	let headerLen = BACKUP_V2_HEADER_LEN;
+	let headerKid: string | null = null;
+	let headerBuf = probeBuf;
+
+	if (hasKid) {
+		const kidLen = (flags >>> 8) & 0xff;
+		if (kidLen < 1 || kidLen > BACKUP_V2_MAX_KID_LEN) {
+			throw new Error("Corrupted DENTETB2 header: invalid kid length");
+		}
+		headerLen = BACKUP_V2_HEADER_LEN + kidLen;
+		if (stat.size < headerLen + BACKUP_V2_GCM_TAG_LEN) {
+			throw new Error(
+				"Corrupted backup archive: file smaller than extended DENTETB2 header",
+			);
+		}
+		headerBuf = Buffer.alloc(headerLen);
+		const extFh = await fsp.open(archivePath, "r");
+		try {
+			await extFh.read(headerBuf, 0, headerLen, 0);
+		} finally {
+			await extFh.close();
+		}
+		headerKid = headerBuf.subarray(BACKUP_V2_HEADER_LEN).toString("utf8");
+	}
+
+	if (headerKid && isEncryptionKidRevoked(headerKid)) {
+		throw new Error(
+			`Backup encryption key "${headerKid}" is revoked and cannot restore archives`,
 		);
 	}
 
@@ -819,57 +913,98 @@ export async function restoreTenantSnapshotStreaming(params: {
 		await tagFh.close();
 	}
 
-	const iv = probeBuf.subarray(24, 36);
-	const res = await restoreNdjsonSnapshotStreamToPg({
-		openInputStream: () => {
-			const decipher = crypto.createDecipheriv(
-				"aes-256-gcm",
-				encryptionKey32Bytes,
-				iv,
-			);
-			decipher.setAAD(probeBuf);
-			decipher.setAuthTag(authTagBuf);
-			const gunzip = zlib.createGunzip();
+	const iv = headerBuf.subarray(24, 36);
+	const keysToTry = buildDeduplicatedRestoreKeys(
+		encryptionKey32Bytes,
+		candidateKeys,
+		headerKid,
+	);
+	let lastErr: unknown;
 
-			const cipherReadStream = fs.createReadStream(archivePath, {
-				start: BACKUP_V2_HEADER_LEN,
-				end: stat.size - BACKUP_V2_GCM_TAG_LEN - 1,
-				highWaterMark: 64 * 1024,
-			});
-			const plainOut = new PassThrough({ highWaterMark: 64 * 1024 });
-			const decryptPipelinePromise = pipeline(
-				cipherReadStream,
-				decipher,
-				gunzip,
-				plainOut,
-			);
-			decryptPipelinePromise.catch((pipeErr) => {
-				logger.debug(
-					{ err: safeLogError(pipeErr), expectedOrganizationId },
-					"Поток расшифровки DENTETB2 завершён с ошибкой",
-				);
-			});
+	for (let idx = 0; idx < keysToTry.length; idx++) {
+		const candidateKey = keysToTry[idx];
+		if (!candidateKey) continue;
+		try {
+			const res = await restoreNdjsonSnapshotStreamToPg({
+				openInputStream: () => {
+					const decipher = crypto.createDecipheriv(
+						"aes-256-gcm",
+						candidateKey,
+						iv,
+					);
+					decipher.setAAD(headerBuf);
+					decipher.setAuthTag(authTagBuf);
+					const gunzip = zlib.createGunzip();
 
-			return {
-				inputStream: plainOut,
-				verifyStreamCompleted: () => decryptPipelinePromise,
-				cleanup: async () => {
-					cipherReadStream.destroy();
-					plainOut.destroy();
-					await decryptPipelinePromise.catch((cleanupPipeErr) => {
+					const cipherReadStream = fs.createReadStream(archivePath, {
+						start: headerLen,
+						end: stat.size - BACKUP_V2_GCM_TAG_LEN - 1,
+						highWaterMark: 64 * 1024,
+					});
+					const plainOut = new PassThrough({ highWaterMark: 64 * 1024 });
+					const decryptPipelinePromise = pipeline(
+						cipherReadStream,
+						decipher,
+						gunzip,
+						plainOut,
+					);
+					decryptPipelinePromise.catch((pipeErr) => {
 						logger.debug(
-							{ err: safeLogError(cleanupPipeErr), expectedOrganizationId },
-							"Очистка потока расшифровки DENTETB2",
+							{
+								err: safeLogError(pipeErr),
+								expectedOrganizationId,
+								headerKid,
+							},
+							"Поток расшифровки DENTETB2 завершён с ошибкой",
 						);
 					});
+
+					return {
+						inputStream: plainOut,
+						verifyStreamCompleted: () => decryptPipelinePromise,
+						cleanup: async () => {
+							cipherReadStream.destroy();
+							plainOut.destroy();
+							await decryptPipelinePromise.catch((cleanupPipeErr) => {
+								logger.debug(
+									{
+										err: safeLogError(cleanupPipeErr),
+										expectedOrganizationId,
+									},
+									"Очистка потока расшифровки DENTETB2",
+								);
+							});
+						},
+					};
 				},
-			};
-		},
-		expectedOrganizationId,
-		pgClient,
-		tempDir,
-	});
-	return { ...res, format: "DENTETB2" };
+				expectedOrganizationId,
+				pgClient,
+				tempDir,
+			});
+			return { ...res, format: "DENTETB2" };
+		} catch (err) {
+			lastErr = err;
+			if (
+				idx === keysToTry.length - 1 ||
+				!isDecryptOrGunzipCandidateMismatch(err)
+			) {
+				throw err;
+			}
+			logger.debug(
+				{
+					err: safeLogError(err),
+					attemptIndex: idx,
+					headerKid,
+					expectedOrganizationId,
+				},
+				"Ключ-кандидат не подошёл для расшифровки DENTETB2, пробуем следующий ключ KeyRing",
+			);
+		}
+	}
+
+	throw lastErr instanceof Error
+		? lastErr
+		: new Error("Failed to decrypt DENTETB2 archive with available KeyRing keys");
 }
 
 async function restoreLegacyDenteTb1Archive(params: {

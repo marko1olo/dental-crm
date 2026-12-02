@@ -50,6 +50,7 @@
     "check:stub-overrides": "node --max-old-space-size=2048 scripts/check-applogic-stub-overrides.mjs",
     "check:test-safety": "node --max-old-space-size=2048 scripts/check-test-safety.mjs",
     "check:ratchet": "node --max-old-space-size=2048 scripts/quality-ratchet.mjs",
+    "check:superuser-bypass": "node --max-old-space-size=2048 scripts/check-superuser-bypass.mjs",
     "check:doors": "node --max-old-space-size=2048 scripts/check-single-doors.mjs",
     "check:diff": "node --max-old-space-size=2048 scripts/check-staged-safety.mjs",
     "check:dice": "node --max-old-space-size=2048 scripts/dice-audit.mjs --strict",

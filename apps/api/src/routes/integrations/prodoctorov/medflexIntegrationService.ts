@@ -7,7 +7,8 @@
 import { randomBytes } from "node:crypto";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import type { TenantDb } from "../../../db/client.js";
-import { withSuperuserBypass } from "../../../db/rls.js";
+import { withTenantReadCtx } from "../../../db/rls.js";
+import { resolveMedflexClinicOrganizationId } from "../../../security/publicTokenResolver.js";
 import {
 	medflexDoctorMappings,
 	medflexIntegrations,
@@ -54,11 +55,19 @@ export async function findIntegrationByClinicExternalId(
 	const normalizedId = clinicExternalId.trim();
 	if (!normalizedId) return null;
 
-	return await withSuperuserBypass(async (bypassTx) => {
-		const [integration] = await bypassTx
+	const orgId = await resolveMedflexClinicOrganizationId(normalizedId);
+	if (!orgId) return null;
+
+	return await withTenantReadCtx(orgId, async (tenantTx) => {
+		const [integration] = await tenantTx
 			.select()
 			.from(medflexIntegrations)
-			.where(eq(medflexIntegrations.clinicExternalId, normalizedId))
+			.where(
+				and(
+					eq(medflexIntegrations.clinicExternalId, normalizedId),
+					eq(medflexIntegrations.organizationId, orgId),
+				),
+			)
 			.limit(1);
 
 		return integration ?? null;

@@ -22,7 +22,7 @@ import {
 	defineTenantQuery,
 } from "../core/routeFactories.js";
 import type { TenantDb } from "../db/client.js";
-import { withSuperuserBypass, withTenantReadCtx } from "../db/rls.js";
+import { withTenantReadCtx } from "../db/rls.js";
 import {
 	appointments,
 	chairs,
@@ -121,7 +121,7 @@ export async function lookupDoctorByIcalToken(rawToken: string | null | undefine
 	const doctorId: string = targetDoctorId;
 	const orgId: string = targetOrgId;
 
-	return withSuperuserBypass(async (tx) => {
+	return withTenantReadCtx(orgId, async (tx) => {
 		// 2. Чтение пользователя и проверка актуальности версии токена
 		const user = await tx
 			.select({

@@ -1,7 +1,8 @@
-import { eq, ilike, or, sql } from "drizzle-orm";
 import { namedDevelopmentModeActive } from "../../security/bypass.js";
-import { withSuperuserBypass } from "../../db/rls.js";
-import { clinics, organizations } from "../../db/schema.js";
+import {
+	organizationExistsInTenantCtx,
+	resolveTelephonyClinicOrganizationByPhone,
+} from "../../security/publicTokenResolver.js";
 import {
 	type NormalizedPhone,
 	UUID_REGEX,
@@ -76,37 +77,15 @@ export async function resolveWebhookOrgId(
 	targetPhone: NormalizedPhone,
 ): Promise<string | null> {
 	if (routeOrgId && UUID_REGEX.test(routeOrgId)) {
-		const orgExists = await withSuperuserBypass(async (tx) => {
-			return tx
-				.select({ id: organizations.id })
-				.from(organizations)
-				.where(eq(organizations.id, routeOrgId))
-				.limit(1);
-		});
-		return orgExists[0]?.id ?? null;
+		return organizationExistsInTenantCtx(routeOrgId);
 	}
 	if (!targetPhone.isValid) {
 		return null;
 	}
-	const matchedClinics = await withSuperuserBypass(async (tx) => {
-		return tx
-			.selectDistinct({ organizationId: clinics.organizationId })
-			.from(clinics)
-			.where(
-				or(
-					eq(clinics.phone, targetPhone.e164),
-					ilike(clinics.phone, `%${targetPhone.national10}%`),
-					sql`regexp_replace(coalesce(${clinics.phone}, ''), '[^0-9]', '', 'g') LIKE ${`%${targetPhone.national10}%`}`,
-				),
-			)
-			.limit(2);
-	});
-	// Collision safety: If multiple distinct organizations share the same target phone,
-	// do NOT blindly pick one via limit(1) (tenant collision / spoofing risk).
-	if (matchedClinics.length === 1 && matchedClinics[0]?.organizationId) {
-		return matchedClinics[0].organizationId;
-	}
-	return null;
+	return resolveTelephonyClinicOrganizationByPhone(
+		targetPhone.e164,
+		targetPhone.national10,
+	);
 }
 
 export function checkReplayTimestamp(

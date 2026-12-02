@@ -4,9 +4,12 @@
  */
 export {
 	type BackupResult,
+	type ResolvedBackupEncryptionKey,
 	backupsDirectory,
 	pruneOldBackups,
+	resolveBackupCandidateKeys,
 	resolveEncryptionKey,
+	resolveEncryptionKeyWithKid,
 } from "./backup/backupCryptoUtils.js";
 export {
 	type DumpContentStats,
@@ -31,6 +34,21 @@ export {
 	restoreNdjsonSnapshotStreamToPg,
 	restoreTenantSnapshotStreaming,
 } from "./backup/streamingSnapshotRestorer.js";
+export {
+	type CreateMediaVaultBackupOptions,
+	type CreateMediaVaultBackupResult,
+	type MediaRootKind,
+	type MediaVaultEntry,
+	type MediaVaultManifest,
+	type RestoreMediaVaultOptions,
+	type RestoreMediaVaultResult,
+	MediaVaultPathTraversalError,
+	createTenantMediaVaultBackup,
+	getMediaManifestPathForArchive,
+	getMediaVaultDirForBackup,
+	resolveSafeVaultTarget,
+	restoreTenantMediaVault,
+} from "./backup/mediaVaultSync.js";
 export {
 	runScheduledBackupCycle,
 	startBackupDaemon,

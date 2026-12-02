@@ -1,8 +1,9 @@
 import { rublesToKopecks } from "@dental/shared";
 import { and, eq, or } from "drizzle-orm";
-import { withSuperuserBypass, withTenantReadCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import { patientInvoices, patients, payments, sberbankTransactions } from "../../db/schema.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
+import { resolveSbpWebhookOrganizationId } from "../../security/publicTokenResolver.js";
 import type { SbpWebhookTargetContext } from "./types.js";
 
 /** Locates transaction or payment context with strict tenant ownership verification */
@@ -10,69 +11,94 @@ export async function locateSbpWebhookContext(
 	operationId: string,
 	payload: Record<string, unknown>,
 ): Promise<SbpWebhookTargetContext | null> {
-	const resolved = await withSuperuserBypass(async (tx) => {
-		// 1. Check sberbankTransactions (orders registered for SBP)
-		const [sberTx] = await tx
-			.select()
-			.from(sberbankTransactions)
-			.where(eq(sberbankTransactions.orderId, String(operationId)))
-			.limit(1);
-
-		if (sberTx) {
-			return {
-				source: "sberbankTransactions" as const,
-				organizationId: sberTx.organizationId,
-				patientId: sberTx.patientId,
-				visitId: sberTx.visitId,
-				documentId: sberTx.documentId,
-				invoiceId: sberTx.invoiceId,
-				amountKopecks: Number(sberTx.amountKopecks),
-				sberTx,
-			};
-		}
-
-		// 2. Check existing payments by clientMutationId
-		const mutationId = `sbp:${operationId}`;
-		const [existingPayment] = await tx
-			.select()
-			.from(payments)
-			.where(
-				or(
-					eq(payments.clientMutationId, mutationId),
-					eq(payments.clientMutationId, String(operationId)),
-				),
-			)
-			.limit(1);
-
-		if (existingPayment) {
-			let resolvedInvoiceId: string | null = null;
-			if (existingPayment.documentId && isValidUuid(existingPayment.documentId)) {
-				const [invRow] = await tx
-					.select({ id: patientInvoices.id })
-					.from(patientInvoices)
-					.where(
-						and(
-							eq(patientInvoices.id, existingPayment.documentId),
-							eq(patientInvoices.organizationId, existingPayment.organizationId),
-						),
-					)
-					.limit(1);
-				resolvedInvoiceId = invRow?.id ?? null;
-			}
-			return {
-				source: "payments" as const,
-				organizationId: existingPayment.organizationId,
-				patientId: existingPayment.patientId,
-				visitId: existingPayment.visitId,
-				documentId: existingPayment.documentId,
-				invoiceId: resolvedInvoiceId,
-				amountKopecks: Number(existingPayment.amountKopecks ?? 0),
-				existingPayment,
-			};
-		}
-
+	const resolvedOrg = await resolveSbpWebhookOrganizationId(String(operationId));
+	if (resolvedOrg.status === "ambiguous") {
 		return null;
-	});
+	}
+
+	const resolved =
+		resolvedOrg.status === "found"
+			? await withTenantReadCtx(resolvedOrg.organizationId, async (tx) => {
+					if (resolvedOrg.source === "sberbankTransactions") {
+						const [sberTx] = await tx
+							.select()
+							.from(sberbankTransactions)
+							.where(
+								and(
+									eq(sberbankTransactions.orderId, String(operationId)),
+									eq(
+										sberbankTransactions.organizationId,
+										resolvedOrg.organizationId,
+									),
+								),
+							)
+							.limit(1);
+
+						if (sberTx) {
+							return {
+								source: "sberbankTransactions" as const,
+								organizationId: sberTx.organizationId,
+								patientId: sberTx.patientId,
+								visitId: sberTx.visitId,
+								documentId: sberTx.documentId,
+								invoiceId: sberTx.invoiceId,
+								amountKopecks: Number(sberTx.amountKopecks),
+								sberTx,
+							};
+						}
+					}
+
+					const mutationId = `sbp:${operationId}`;
+					const [existingPayment] = await tx
+						.select()
+						.from(payments)
+						.where(
+							and(
+								eq(payments.organizationId, resolvedOrg.organizationId),
+								or(
+									eq(payments.clientMutationId, mutationId),
+									eq(payments.clientMutationId, String(operationId)),
+								),
+							),
+						)
+						.limit(1);
+
+					if (existingPayment) {
+						let resolvedInvoiceId: string | null = null;
+						if (
+							existingPayment.documentId &&
+							isValidUuid(existingPayment.documentId)
+						) {
+							const [invRow] = await tx
+								.select({ id: patientInvoices.id })
+								.from(patientInvoices)
+								.where(
+									and(
+										eq(patientInvoices.id, existingPayment.documentId),
+										eq(
+											patientInvoices.organizationId,
+											existingPayment.organizationId,
+										),
+									),
+								)
+								.limit(1);
+							resolvedInvoiceId = invRow?.id ?? null;
+						}
+						return {
+							source: "payments" as const,
+							organizationId: existingPayment.organizationId,
+							patientId: existingPayment.patientId,
+							visitId: existingPayment.visitId,
+							documentId: existingPayment.documentId,
+							invoiceId: resolvedInvoiceId,
+							amountKopecks: Number(existingPayment.amountKopecks ?? 0),
+							existingPayment,
+						};
+					}
+
+					return null;
+				})
+			: null;
 
 	if (resolved) {
 		return resolved;

@@ -1,10 +1,10 @@
 import { and, eq, or } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { namedDevelopmentModeActive } from "../../security/bypass.js";
-import { withSuperuserBypass } from "../../db/rls.js";
-import { organizations, payments, sberbankTransactions } from "../../db/schema.js";
+import { withTenantReadCtx } from "../../db/rls.js";
+import { organizations } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
-import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
+import { resolveAcquiringWebhookCandidateOrgIds } from "../../security/publicTokenResolver.js";
 import { resolveOperationalVaultSecret } from "../../services/settings/clinicSecretVaultService.js";
 import { verifySbpWebhookSignature } from "../sbp/bankGatewaySecurity.js";
 import { verifySberbankChecksum } from "./sberbankSecurityHelpers.js";
@@ -86,32 +86,24 @@ async function resolvePerClinicWebhookSecrets(
 	orderId: string,
 	payloadOrgId: string | undefined,
 ): Promise<readonly string[]> {
-	return await withSuperuserBypass(async (tx) => {
-		const secretColumn =
-			channel === "sber_pos"
-				? organizations.sberPosWebhookSecret
-				: channel === "sberbank"
-					? organizations.sberbankWebhookSecret
-					: organizations.sbpWebhookSecret;
+	const candidateOrgIds = await resolveAcquiringWebhookCandidateOrgIds(
+		channel,
+		orderId,
+		payloadOrgId,
+	);
+	if (candidateOrgIds.length === 0) {
+		return [];
+	}
 
-		const txRows = await tx
-			.select({
-				organizationId: sberbankTransactions.organizationId,
-				secret: secretColumn,
-			})
-			.from(sberbankTransactions)
-			.innerJoin(organizations, eq(organizations.id, sberbankTransactions.organizationId))
-			.where(eq(sberbankTransactions.orderId, orderId))
-			.limit(5);
+	const vaultKey = VAULT_WEBHOOK_SECRET_KEYS[channel];
+	const collectedSecrets: string[] = [];
 
-		const vaultKey = VAULT_WEBHOOK_SECRET_KEYS[channel];
-		const collectedSecrets: string[] = [];
-		const checkedVaultOrgs = new Set<string>();
-		const collectVaultSecretForOrg = async (orgId: string | null | undefined): Promise<void> => {
-			if (!orgId || checkedVaultOrgs.has(orgId)) return;
-			checkedVaultOrgs.add(orgId);
+	for (const orgId of candidateOrgIds) {
+		await withTenantReadCtx(orgId, async (tx) => {
 			try {
-				const resolved = await resolveOperationalVaultSecret(orgId, vaultKey, { tx });
+				const resolved = await resolveOperationalVaultSecret(orgId, vaultKey, {
+					tx,
+				});
 				if (resolved?.plaintext?.trim()) {
 					collectedSecrets.push(resolved.plaintext.trim());
 				}
@@ -121,61 +113,27 @@ async function resolvePerClinicWebhookSecrets(
 					"Failed to resolve acquiring webhook secret from vault; checking legacy org fallback",
 				);
 			}
-		};
 
-		for (const row of txRows) {
-			await collectVaultSecretForOrg(row.organizationId);
-			const legacy = row.secret?.trim();
-			if (legacy) collectedSecrets.push(legacy);
-		}
-		if (collectedSecrets.length > 0) {
-			return Array.from(new Set(collectedSecrets));
-		}
+			const secretColumn =
+				channel === "sber_pos"
+					? organizations.sberPosWebhookSecret
+					: channel === "sberbank"
+						? organizations.sberbankWebhookSecret
+						: organizations.sbpWebhookSecret;
 
-		if (channel === "sbp") {
-			const mutationId = `sbp:${orderId}`;
-			const paymentRows = await tx
-				.select({
-					organizationId: payments.organizationId,
-					secret: secretColumn,
-				})
-				.from(payments)
-				.innerJoin(organizations, eq(organizations.id, payments.organizationId))
-				.where(
-					or(
-						eq(payments.clientMutationId, mutationId),
-						eq(payments.clientMutationId, orderId),
-					),
-				)
-				.limit(5);
-			for (const row of paymentRows) {
-				await collectVaultSecretForOrg(row.organizationId);
-				const legacy = row.secret?.trim();
-				if (legacy) collectedSecrets.push(legacy);
-			}
-			if (collectedSecrets.length > 0) {
-				return Array.from(new Set(collectedSecrets));
-			}
-		}
-
-		if (txRows.length === 0 && payloadOrgId && isValidUuid(payloadOrgId)) {
-			await collectVaultSecretForOrg(payloadOrgId);
 			const [orgRow] = await tx
 				.select({ secret: secretColumn })
 				.from(organizations)
-				.where(eq(organizations.id, payloadOrgId))
+				.where(eq(organizations.id, orgId))
 				.limit(1);
-			const trimmed = orgRow?.secret?.trim() ?? "";
-			if (trimmed.length > 0) {
-				collectedSecrets.push(trimmed);
+			const legacy = orgRow?.secret?.trim() ?? "";
+			if (legacy.length > 0) {
+				collectedSecrets.push(legacy);
 			}
-			if (collectedSecrets.length > 0) {
-				return Array.from(new Set(collectedSecrets));
-			}
-		}
+		});
+	}
 
-		return [];
-	});
+	return Array.from(new Set(collectedSecrets));
 }
 
 function buildValidatedPayload(

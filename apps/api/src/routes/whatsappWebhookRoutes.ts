@@ -12,8 +12,12 @@ import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { defineWebhookRoute, type WebhookRouteContext } from "../core/routeFactories.js";
 import type { TenantDb } from "../db/client.js";
-import { withSuperuserBypass } from "../db/rls.js";
+import { withTenantReadCtx } from "../db/rls.js";
 import { namedDevelopmentModeActive } from "../security/bypass.js";
+import {
+	resolveWhatsappPhoneNumberOrganizationId,
+	resolveWhatsappVerifyTokenOrganizationId,
+} from "../security/publicTokenResolver.js";
 import { timingSafeSecretEqual } from "../utils/timingSafeSecretEqual.js";
 import {
 	denteWhatsappBotConfigs,
@@ -164,17 +168,28 @@ export async function registerWhatsappWebhookRoutes(
 		);
 		if (!isMatched) {
 			try {
-				const [config] = await withSuperuserBypass(async (tx) =>
-					tx
-						.select({
-							webhookVerifyToken: denteWhatsappBotConfigs.webhookVerifyToken,
-						})
-						.from(denteWhatsappBotConfigs)
-						.where(eq(denteWhatsappBotConfigs.webhookVerifyToken, token))
-						.limit(1),
-				);
-				if (config) {
-					isMatched = true;
+				const matchedOrgId = await resolveWhatsappVerifyTokenOrganizationId(token);
+				if (matchedOrgId) {
+					const [config] = await withTenantReadCtx(matchedOrgId, async (tx) =>
+						tx
+							.select({
+								webhookVerifyToken: denteWhatsappBotConfigs.webhookVerifyToken,
+							})
+							.from(denteWhatsappBotConfigs)
+							.where(
+								and(
+									eq(denteWhatsappBotConfigs.organizationId, matchedOrgId),
+									eq(denteWhatsappBotConfigs.webhookVerifyToken, token),
+								),
+							)
+							.limit(1),
+					);
+					if (
+						config?.webhookVerifyToken &&
+						timingSafeSecretEqual(token, config.webhookVerifyToken)
+					) {
+						isMatched = true;
+					}
 				}
 			} catch (err: unknown) {
 				request.log.error(
@@ -300,16 +315,33 @@ export async function registerWhatsappWebhookRoutes(
 							: null;
 					if (!phoneNumberId) continue;
 
-					const [orgConfig] = await withSuperuserBypass(async (tx) =>
-						tx
-							.select()
-							.from(denteWhatsappBotConfigs)
-							.where(eq(denteWhatsappBotConfigs.phoneNumberId, phoneNumberId))
-							.limit(1),
-					);
+					const inboundOrganizationId =
+						await resolveWhatsappPhoneNumberOrganizationId(phoneNumberId);
+					if (!inboundOrganizationId) continue;
 
+					const orgConfig = await withTenantReadCtx(
+						inboundOrganizationId,
+						async (tx) => {
+							const [row] = await tx
+								.select()
+								.from(denteWhatsappBotConfigs)
+								.where(
+									and(
+										eq(
+											denteWhatsappBotConfigs.organizationId,
+											inboundOrganizationId,
+										),
+										eq(
+											denteWhatsappBotConfigs.phoneNumberId,
+											phoneNumberId,
+										),
+									),
+								)
+								.limit(1);
+							return row ?? null;
+						},
+					);
 					if (!orgConfig) continue;
-					const inboundOrganizationId = orgConfig.organizationId;
 
 					const receipts = parseWhatsappStatuses(value.statuses);
 					if (receipts.length > 0) {

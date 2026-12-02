@@ -26,7 +26,10 @@ import pg from "pg";
 import { requireDatabaseUrl } from "../db/client.js";
 import { isPlainRecord } from "../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../observability/index.js";
-import { resolveEncryptionKey } from "../services/backup/backupCryptoUtils.js";
+import {
+	resolveBackupCandidateKeys,
+	resolveEncryptionKey,
+} from "../services/backup/backupCryptoUtils.js";
 import {
 	restoreLegacySnapshotObjectToPg,
 	restoreNdjsonSnapshotStreamToPg,
@@ -312,9 +315,11 @@ export async function restoreVerifiedDumpToPostgres(params: {
 		const client = new pg.Client({ connectionString: databaseUrl });
 		await client.connect();
 		try {
+			const candidateKeys = resolveBackupCandidateKeys(keyBuf);
 			const res = await restoreTenantSnapshotStreaming({
 				archivePath: dumpFilePath,
 				encryptionKey32Bytes: keyBuf,
+				candidateKeys,
 				expectedOrganizationId,
 				pgClient: client,
 				tempDir: params.tempDir,

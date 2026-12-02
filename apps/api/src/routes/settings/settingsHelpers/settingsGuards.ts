@@ -1,8 +1,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { clinicalAdminSecret } from "../../../security/authSecret.js";
 import { unguardedBypassAllowed } from "../../../security/bypass.js";
-import { withSuperuserBypass } from "../../../db/rls.js";
-import * as schema from "../../../db/schema.js";
+import { resolveSingleOrganizationId } from "../../../security/publicTokenResolver.js";
 import { getRequestIdentity, verifyActiveStaffSession } from "../../../security/identity.js";
 import {
 	enforcePermissionWhenStaffKnown,
@@ -172,14 +171,9 @@ export async function requireSettingsAccess(
 		return "00000000-0000-0000-0000-000000000001";
 	}
 
-	// Фолбэк для однокликовой установки MVP: единственная организация в базе.
-	const orgs = await withSuperuserBypass(async (tx) =>
-		tx
-			.select({ id: schema.organizations.id })
-			.from(schema.organizations)
-			.limit(2),
-	);
-	if (orgs.length > 1) {
+	// Фолбэк для одноклиниковой установки MVP: единственная организация в базе.
+	const resolvedSingle = await resolveSingleOrganizationId();
+	if (resolvedSingle.status === "multiple") {
 		reply.code(401).send({
 			error: "AuthRequired",
 			message:
@@ -187,15 +181,14 @@ export async function requireSettingsAccess(
 		});
 		return null;
 	}
-	const org = orgs[0];
-	if (!org) {
+	if (resolvedSingle.status === "empty") {
 		reply.code(500).send({
 			error: "NoOrganizationFound",
 			message: "Не найдена организация в базе данных.",
 		});
 		return null;
 	}
-	return org.id;
+	return resolvedSingle.organizationId;
 }
 
 /**
