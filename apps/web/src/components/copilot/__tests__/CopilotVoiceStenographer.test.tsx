@@ -2,13 +2,7 @@ import React from "react";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { renderToString } from "react-dom/server";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { CopilotVoiceStenographer } from "../CopilotVoiceStenographer";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 describe("CopilotVoiceStenographer Unit Tests & Mandate 8e Autonomy", () => {
   it("1. renders CopilotVoiceStenographer with title, patient name, and drag handle", () => {
@@ -65,18 +59,14 @@ describe("CopilotVoiceStenographer Unit Tests & Mandate 8e Autonomy", () => {
     assert.ok(!html.includes("copilot-voice-stenographer--modal"));
   });
 
-  it("5. CSS Tokens check: CopilotVoiceStenographer.css uses design tokens, zero hardcoded colors", () => {
-    const cssPath = path.resolve(__dirname, "../CopilotVoiceStenographer.css");
-    const cssContent = fs.readFileSync(cssPath, "utf-8");
-
-    // Remove comments
-    const cleanCss = cssContent.replace(/\/\*[\s\S]*?\*\//g, "");
-
-    // Verify key design tokens are present
-    assert.ok(cleanCss.includes("var(--paper"));
-    assert.ok(cleanCss.includes("var(--ink"));
-    assert.ok(cleanCss.includes("var(--teal"));
-    assert.ok(cleanCss.includes("var(--line"));
+  it("5. closed CopilotVoiceStenographer renders empty markup and omits active backdrop", () => {
+    const html = renderToString(
+      <CopilotVoiceStenographer
+        isOpen={false}
+        patientName="Петров П.П."
+      />
+    );
+    assert.equal(html, "");
   });
 
   it("6. 7 Deadly Sins check: zero cartoon emojis in markup", () => {

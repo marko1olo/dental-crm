@@ -17,7 +17,7 @@ describe('Copilot Estimate Tiers & Result Dispatcher', () => {
     };
     const html = renderToString(<EstimateTierCard data={estimateData} activeTier="optimum" onSelectTier={() => {}} onApplyTier={() => {}} />);
     assert.ok(html.includes('Оптимум') && html.includes('Премиум') && html.includes('Эконом'));
-    assert.ok(html.includes('84') && html.includes('500') && html.includes('Применить тариф в план лечения'));
+    assert.ok(html.includes('84') && html.includes('500') && html.toLowerCase().includes('применить тариф в план лечения'));
   });
 
   it('renders CopilotResultCard dispatching calculate_treatment_estimate', () => {

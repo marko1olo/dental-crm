@@ -9,6 +9,7 @@ import { ArrowRight, CheckCircle2, CreditCard, QrCode, Receipt, ShieldCheck } fr
 import { formatKopecksToRub } from "@dental/shared";
 import { formatMoney } from "../useCopilotFormat";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { DenteButton, DenteMoney } from "../../ui/index.js";
 
 export interface InvoiceCardItem {
 	id?: string | undefined;
@@ -107,12 +108,12 @@ export const CopilotCashboxInvoiceCard: React.FC<CopilotCashboxInvoiceCardProps>
 
 			<div className="pt-2.5 flex items-center justify-between gap-2">
 				<div>
-					<div className="text-[10px] text-[var(--muted)]">Итого к оплате</div>
-					<div className="text-base font-extrabold text-[var(--teal,#0d9488)] tabular-nums">
-						{formatKopecksToRub(data.totalKopecks)}
+					<div className="text-xs text-[var(--muted)]">Итого к оплате</div>
+					<div className="text-base font-extrabold text-[var(--primary)]">
+						<DenteMoney kopecks={data.totalKopecks} size="md" />
 					</div>
 					{data.doctorDiscountPercent && data.doctorDiscountPercent > 0 && (
-						<div className="text-[10px] font-bold text-[var(--warning-ink,#b45309)] flex items-center gap-1">
+						<div className="text-xs font-bold text-[var(--warning-ink,#b45309)] flex items-center gap-1">
 							<ShieldCheck size={11} />
 							<span>Скидка врача {data.doctorDiscountPercent}% (Гарантия)</span>
 						</div>
@@ -120,15 +121,16 @@ export const CopilotCashboxInvoiceCard: React.FC<CopilotCashboxInvoiceCardProps>
 				</div>
 
 				<div className="flex items-center gap-2">
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="sm"
 						onClick={handleQuickFiscalize}
-						className="h-8 px-3 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
 						data-testid="copilot-open-cashbox-primary-btn"
+						rightIcon={<ArrowRight size={13} />}
 					>
-						<span>{paid ? "Просмотр чека" : "Оплатить в кассе"}</span>
-						<ArrowRight size={13} />
-					</button>
+						{paid ? "Просмотр чека" : "Оплатить в кассе"}
+					</DenteButton>
 				</div>
 			</div>
 		</div>

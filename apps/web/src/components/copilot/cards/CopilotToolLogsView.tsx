@@ -10,6 +10,7 @@ import {
 	Receipt, Terminal, Wrench, XCircle
 } from "lucide-react";
 import { useCopilotStore, type ToolExecutionLog } from "../../../store/copilotStore";
+import { DenteButton } from "../../ui/index.js";
 
 export interface CopilotToolLogsViewProps {
 	logs?: ToolExecutionLog[];
@@ -86,19 +87,17 @@ export const CopilotToolLogsView: React.FC<CopilotToolLogsViewProps> = ({
 					{ id: "workstation", label: "ПК и файлы" },
 					{ id: "financial", label: "Касса и сметы" },
 				].map((tab) => (
-					<button
+					<DenteButton
 						key={tab.id}
 						type="button"
+						variant={selectedCategory === tab.id ? "secondary" : "ghost"}
+						size="sm"
 						onClick={() => setSelectedCategory(tab.id as typeof selectedCategory)}
-						className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap cursor-pointer transition-all ${
-							selectedCategory === tab.id
-								? "bg-[var(--paper)] text-[var(--teal,#0d9488)] font-bold shadow-xs border border-[var(--line)]"
-								: "text-[var(--muted)] hover:text-[var(--ink)] bg-transparent border-transparent"
-						}`}
+						className={selectedCategory === tab.id ? "text-[var(--primary)] font-bold" : "text-[var(--muted)]"}
 						data-testid={`tool-logs-category-${tab.id}`}
 					>
 						{tab.label}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 
@@ -115,17 +114,17 @@ export const CopilotToolLogsView: React.FC<CopilotToolLogsViewProps> = ({
 						return (
 							<div
 								key={log.id}
-								className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft,#f8fafc)] space-y-1.5 text-xs transition-colors hover:border-[var(--teal,#0d9488)]/40"
+								className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft,#f8fafc)] space-y-1.5 text-xs transition-colors hover:border-[var(--primary)]/40"
 								data-testid={`tool-log-item-${log.id}`}
 							>
 								<div className="flex items-center justify-between gap-2">
 									<div className="flex items-center gap-1.5 min-w-0 font-bold text-[var(--ink)]">
 										{getCategoryIcon(log.category)}
-										<span className="font-mono text-[11px] truncate">{log.toolName}</span>
+										<span className="font-mono text-xs truncate">{log.toolName}</span>
 									</div>
 									<div className="flex items-center gap-1.5 shrink-0">
 										{log.durationMs !== undefined && (
-											<span className="text-[10px] font-mono text-[var(--muted)]">
+											<span className="text-xs font-mono text-[var(--muted)]">
 												{log.durationMs} мс
 											</span>
 										)}
@@ -133,30 +132,34 @@ export const CopilotToolLogsView: React.FC<CopilotToolLogsViewProps> = ({
 									</div>
 								</div>
 
-								<p className="text-[11px] text-[var(--ink)] m-0 leading-normal">
+								<p className="text-xs text-[var(--ink)] m-0 leading-normal">
 									{log.resultSummary}
 								</p>
 
-								<div className="flex items-center justify-between text-[10px] text-[var(--muted)] pt-1 border-t border-[var(--line)]/50">
+								<div className="flex items-center justify-between text-xs text-[var(--muted)] pt-1 border-t border-[var(--line)]/50">
 									<span className="font-mono">{log.timestamp}</span>
 									<div className="flex items-center gap-2">
-										<button
+										<DenteButton
 											type="button"
+											variant="ghost"
+											size="sm"
 											onClick={() => setExpandedLogId(isExpanded ? null : log.id)}
-											className="inline-flex items-center gap-1 text-[var(--teal,#0d9488)] font-semibold hover:underline cursor-pointer bg-transparent"
+											className="h-auto min-h-0 px-1 text-[var(--primary)] font-semibold hover:underline"
+											leftIcon={<Code size={10} />}
 										>
-											<Code size={10} />
-											<span>{isExpanded ? "Скрыть аргументы" : "Аргументы"}</span>
-										</button>
+											{isExpanded ? "Скрыть аргументы" : "Аргументы"}
+										</DenteButton>
 										{onViewDiff && (
-											<button
+											<DenteButton
 												type="button"
+												variant="ghost"
+												size="sm"
 												onClick={() => onViewDiff(log)}
-												className="inline-flex items-center gap-1 text-[var(--teal,#0d9488)] font-semibold hover:underline cursor-pointer bg-transparent"
+												className="h-auto min-h-0 px-1 text-[var(--primary)] font-semibold hover:underline"
+												leftIcon={<FileText size={10} />}
 											>
-												<FileText size={10} />
-												<span>Дифф</span>
-											</button>
+												Дифф
+											</DenteButton>
 										)}
 									</div>
 								</div>

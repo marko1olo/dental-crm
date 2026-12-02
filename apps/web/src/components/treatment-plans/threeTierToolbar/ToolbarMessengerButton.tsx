@@ -1,6 +1,7 @@
 import React from "react";
 import { Check, Share2 } from "lucide-react";
 import type { TreatmentPlanTier, TreatmentPlanTierId } from "../types";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface ToolbarMessengerButtonProps {
 	readonly activeTier: TreatmentPlanTier;
@@ -16,24 +17,26 @@ export const ToolbarMessengerButton: React.FC<ToolbarMessengerButtonProps> = ({
 	const isCopied = copiedMessengerTierId === activeTier.tierId;
 
 	return (
-		<button
-			type="button"
+		<DenteButton
+			variant="secondary"
+			size="md"
 			onClick={(e) => onCopyEstimateToMessenger(e, activeTier)}
-			className="secondary-button h-9 flex items-center gap-1.5 px-4 rounded-lg text-[13px] font-medium text-[var(--ink)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] border border-[var(--line)] cursor-pointer transition-colors whitespace-nowrap shrink-0 shadow-2xs touch-manipulation"
+			className="whitespace-nowrap shrink-0"
 			title="Скопировать смету выбранного тарифа для WhatsApp / Telegram (понятный пациенту формат)"
 			data-testid="top-copy-messenger-btn"
+			leftIcon={
+				isCopied ? (
+					<Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+				) : (
+					<Share2 className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
+				)
+			}
 		>
 			{isCopied ? (
-				<>
-					<Check size={14} className="text-emerald-600 shrink-0" />
-					<span className="text-emerald-600 font-bold">Скопировано!</span>
-				</>
+				<span className="text-emerald-600 font-bold">Скопировано!</span>
 			) : (
-				<>
-					<Share2 size={14} className="text-[var(--teal,var(--brand-primary))] shrink-0" />
-					<span>Смета (WhatsApp)</span>
-				</>
+				<span>Смета (WhatsApp)</span>
 			)}
-		</button>
+		</DenteButton>
 	);
 };

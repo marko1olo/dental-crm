@@ -345,17 +345,27 @@ describe("TreatmentPlanStudioModal & SSOT Architecture Invariants", () => {
 		assert.ok(html.includes("Текущий этап воронки"));
 	});
 
-	it("19. WorkspaceStudioOverlayHost: ликвидация захардкоженных ФИО и реактивная гидратация", async () => {
-		const fs = await import("node:fs");
-		const path = await import("node:path");
-		const relPath = "src/components/appLayout/WorkspaceStudioOverlayHost.tsx";
-		const fullPath = fs.existsSync(relPath) ? relPath : path.resolve(process.cwd(), "apps/web", relPath);
-		const code = fs.readFileSync(fullPath, "utf-8");
+	it("19. TreatmentPlanStudioModal & routeResolver: передача реального пациента и врача без хардкода", async () => {
+		const { resolveClinicRoute } = await import("../../../router/routeResolver");
+		const route = resolveClinicRoute("?patientId=pat-ssot-1", "#patient-card");
+		assert.equal(route.studio?.kind, "patient_card");
+		if (route.studio?.kind === "patient_card") {
+			assert.equal(route.studio.patientId, "pat-ssot-1");
+		}
 
-		assert.ok(!code.includes('"Смирнова Екатерина Васильевна"'), "Захардкоженное имя Смирновой должно быть вырезано");
-		assert.ok(!code.includes('"Д-р Орлов А.В. (Главный врач)"'), "Захардкоженное имя врача должно быть вырезано");
-		assert.ok(code.includes("usePatientStore"), "Должен использовать usePatientStore");
-		assert.ok(code.includes("useAppStore"), "Должен использовать useAppStore");
+		const html = renderToString(
+			<TreatmentPlanStudioModal
+				isOpen={true}
+				onClose={() => {}}
+				patientName="Кузнецова Анна Сергеевна"
+				doctorFullName="Д-р Васильев И.П."
+			/>
+		);
+
+		assert.ok(html.includes("Кузнецова Анна Сергеевна"));
+		assert.ok(html.includes("Д-р Васильев И.П."));
+		assert.ok(!html.includes("Смирнова Екатерина Васильевна"), "Захардкоженное демо-имя не должно подставляться");
+		assert.ok(!html.includes("Д-р Орлов А.В. (Главный врач)"), "Захардкоженное имя врача не должно подставляться");
 	});
 
 	it("20. Честный пустой стейт студии: отображение карточки «План лечения ещё не сформирован» и 3 кнопок старта", () => {
@@ -459,8 +469,16 @@ describe("TreatmentPlanStudioModal & SSOT Architecture Invariants", () => {
 		assert.ok(!html.includes("КНД 1151156"));
 	});
 
-	it("24. Обратная совместимость: экспорт канонического алиаса TreatmentPlanPresenterModal", () => {
-		assert.ok(TreatmentPlanPresenterModal, "TreatmentPlanPresenterModal must be exported from index");
+	it("24. Обратная совместимость: экспорт и рендер канонического алиаса TreatmentPlanPresenterModal", () => {
 		assert.equal(TreatmentPlanPresenterModal, TreatmentPlanStudioModal, "Presenter must be alias of StudioModal");
+		const html = renderToString(
+			<TreatmentPlanPresenterModal
+				isOpen={true}
+				onClose={() => {}}
+				patientName="Иванов И.И."
+			/>
+		);
+		assert.ok(html.includes("Иванов И.И."));
+		assert.ok(html.includes('data-testid="treatment-plan-studio-modal"'));
 	});
 });

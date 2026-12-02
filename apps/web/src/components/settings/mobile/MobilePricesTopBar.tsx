@@ -1,5 +1,6 @@
 import React from "react";
 import { ChevronLeft, Plus, Printer } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 interface MobilePricesTopBarProps {
 	onBackToSettings: () => void;
@@ -16,16 +17,17 @@ export const MobilePricesTopBar: React.FC<MobilePricesTopBarProps> = ({
 }) => {
 	return (
 		<div className="sticky top-0 z-30 bg-[var(--paper)]/95 backdrop-blur-md border-b border-[var(--line)] px-3 py-2 flex items-center justify-between">
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
 				onClick={onBackToSettings}
-				className="min-w-[44px] min-h-[44px] -ml-1 px-1 flex items-center gap-0.5 text-[15px] font-medium text-[var(--teal)] hover:opacity-80 active:scale-95 transition-transform cursor-pointer bg-transparent border-0 shrink-0"
+				className="min-w-[44px] min-h-[44px] -ml-1 px-1 gap-0.5 text-[15px] font-medium text-[var(--teal)] hover:opacity-80 shrink-0"
 				aria-label="Назад в настройки"
 				data-testid="btn-mobile-back-to-settings"
 			>
 				<ChevronLeft size={20} className="shrink-0" />
 				<span className="text-[14px]">Назад</span>
-			</button>
+			</DenteButton>
 
 			<div className="text-center min-w-0 px-1 flex-1 flex flex-col items-center">
 				<h2 className="text-[16px] font-semibold text-[var(--ink)] tracking-tight whitespace-nowrap leading-tight">
@@ -37,25 +39,27 @@ export const MobilePricesTopBar: React.FC<MobilePricesTopBarProps> = ({
 			</div>
 
 			<div className="flex items-center gap-0.5 -mr-1 shrink-0">
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
 					onClick={onOpenPricelistManager}
-					className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-full flex items-center justify-center text-[var(--teal)] hover:bg-[var(--teal-soft)] active:scale-95 transition-transform cursor-pointer bg-transparent border-0"
+					className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-full p-0 text-[var(--teal)] hover:bg-[var(--teal-soft)]"
 					aria-label="Печать и прейскурант"
 					title="Печать и прейскурант"
 					data-testid="btn-mobile-open-pricelist-manager"
 				>
-					<Printer size={19} />
-				</button>
-				<button
+					<Printer className="w-4 h-4 shrink-0" />
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="ghost"
 					onClick={onAddService}
-					className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-full flex items-center justify-center text-[var(--teal)] hover:bg-[var(--teal-soft)] active:scale-95 transition-transform cursor-pointer bg-transparent border-0"
+					className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-full p-0 text-[var(--teal)] hover:bg-[var(--teal-soft)]"
 					aria-label="Добавить услугу"
 					data-testid="btn-mobile-add-price-top"
 				>
-					<Plus size={22} />
-				</button>
+					<Plus className="w-4 h-4 shrink-0" />
+				</DenteButton>
 			</div>
 		</div>
 	);

@@ -23,6 +23,7 @@ import {
   User,
   X,
 } from 'lucide-react';
+import { DenteButton } from '../../ui/index.js';
 
 export const ACTION_TITLES: Record<string, string> = {
   book_appointment: 'Запись на прием',
@@ -155,24 +156,28 @@ export const ActionConfirmButtons: React.FC<ActionConfirmButtonsProps> = ({
   if (isEditing) {
     return (
       <div className="copilot-action-confirm-actions">
-        <button
+        <DenteButton
           type="button"
+          variant="secondary"
+          size="md"
           className="copilot-btn-secondary"
           onClick={onCancelEditing}
           disabled={disabled}
+          leftIcon={<RotateCcw size={15} />}
         >
-          <RotateCcw size={15} />
-          <span>Отмена правок</span>
-        </button>
-        <button
+          Отмена правок
+        </DenteButton>
+        <DenteButton
           type="button"
+          variant="primary"
+          size="md"
           className="copilot-btn-primary"
           onClick={onSaveEditing}
           disabled={disabled}
+          leftIcon={<Save size={15} />}
         >
-          <Save size={15} />
-          <span>Сохранить и подтвердить</span>
-        </button>
+          Сохранить и подтвердить
+        </DenteButton>
       </div>
     );
   }
@@ -192,39 +197,45 @@ export const ActionConfirmButtons: React.FC<ActionConfirmButtonsProps> = ({
 
   return (
     <div className="copilot-action-confirm-actions">
-      <button
+      <DenteButton
         type="button"
+        variant="secondary"
+        size="md"
         className="copilot-btn-secondary copilot-btn-reject"
         onClick={onStartRejectPrompt}
         disabled={disabled}
         title="Отклонить действие"
+        leftIcon={<X size={15} />}
       >
-        <X size={15} />
-        <span>Отклонить</span>
-      </button>
+        Отклонить
+      </DenteButton>
 
-      <button
+      <DenteButton
         type="button"
+        variant={isDestructive ? 'destructive' : 'primary'}
+        size="md"
         className={isDestructive ? 'copilot-btn-destructive' : 'copilot-btn-primary'}
         onClick={onConfirmDefault}
         disabled={disabled}
         title="Авторизовать и выполнить действие"
+        leftIcon={<Check size={15} />}
       >
-        <Check size={15} />
-        <span>{confirmText}</span>
-      </button>
+        {confirmText}
+      </DenteButton>
 
       {hasSafeAlternative && (
-        <button
+        <DenteButton
           type="button"
+          variant="secondary"
+          size="md"
           className="copilot-btn-secondary"
           onClick={onOverrideWithoutReplacement}
           disabled={disabled}
           title="Утвердить назначение врача без замены"
+          leftIcon={<Check size={15} />}
         >
-          <Check size={15} />
-          <span>Утвердить без замены</span>
-        </button>
+          Утвердить без замены
+        </DenteButton>
       )}
     </div>
   );

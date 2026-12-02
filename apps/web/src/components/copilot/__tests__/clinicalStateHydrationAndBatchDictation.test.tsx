@@ -64,8 +64,8 @@ describe("Red Team: Clinical State Hydration & Batch Dictation Suite", () => {
 		assert.ok(html.includes(">47<"), "Должен присутствовать зуб 47");
 		assert.ok(html.includes("K02.1"), "Должен быть код K02.1");
 		assert.ok(html.includes("K04.0"), "Должен быть код K04.0");
-		assert.ok(html.includes("Оформить приём по всем зубам (SOAP + Смета)"), "Должна быть Primary CTA кнопка");
-		assert.ok(!html.includes("disabled"), "Кнопки не должны быть disabled");
+		assert.ok(html.includes("Оформить приём по всем зубам (Дневник и смета)"), "Должна быть Primary CTA кнопка");
+		assert.ok(!/<button\b[^>]*\sdisabled(?:=""|\s|>)/i.test(html), "Кнопки не должны быть disabled");
 	});
 
 	it("3. Single tooth finding renders targeted protocol and single CTA", () => {
@@ -93,10 +93,10 @@ describe("Red Team: Clinical State Hydration & Batch Dictation Suite", () => {
 		assert.ok(html.includes("copilot-visit-digest-single"), "Должен отображаться одиночный дайджест");
 		assert.ok(html.includes("K02.1"), "Должен быть код K02.1");
 		assert.ok(
-			html.includes("Оформить зуб") && html.includes("36") && html.includes("(SOAP + Смета)"),
+			html.includes("Оформить зуб") && html.includes("36") && html.includes("(Дневник и смета)"),
 			"Должна быть кнопка для зуба 36",
 		);
-		assert.ok(!html.includes("disabled"), "Кнопки не должны быть disabled");
+		assert.ok(!/<button\b[^>]*\sdisabled(?:=""|\s|>)/i.test(html), "Кнопки не должны быть disabled");
 	});
 
 	it("4. Empty state is hidden when showEmptyStateIfNoFindings is false", () => {

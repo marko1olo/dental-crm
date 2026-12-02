@@ -2,6 +2,7 @@ import React from "react";
 import { CalendarPlus, CreditCard, Package, Printer } from "lucide-react";
 import type { TreatmentPlanStage } from "../types";
 import type { StageFooterActionFlags } from "./stageFooterHelpers";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface StageFooterAccountingActionsProps {
 	readonly stage: TreatmentPlanStage;
@@ -22,72 +23,76 @@ export const StageFooterAccountingActions: React.FC<StageFooterAccountingActions
 }) => {
 	return (
 		<>
-			<button
-				type="button"
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				onClick={() => {
 					onClose();
 					if (typeof window !== "undefined") {
 						window.location.hash = "#schedule";
 					}
 				}}
-				className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[var(--ink,#0f172a)] hover:bg-[var(--paper-soft,#f8fafc)] transition-colors flex items-center gap-2 cursor-pointer touch-manipulation h-8"
+				className="!w-full !justify-start !px-2.5 text-xs font-semibold"
 				title="Перейти в расписание для записи пациента на этот этап"
 				data-testid={`stage-${stage.stageNumber}-book-slot-btn`}
 				role="menuitem"
+				leftIcon={<CalendarPlus className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
 			>
-				<CalendarPlus size={14} className="text-[var(--teal)] shrink-0" />
-				<span>Записать на этот этап</span>
-			</button>
+				Записать на этот этап
+			</DenteButton>
 
 			{flags.showWriteOffInMenu && (
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={() => {
 						onClose();
 						onExecuteWriteOffStage?.(stage);
 					}}
-					className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[var(--teal-dark,var(--teal))] hover:bg-[var(--teal-soft,var(--paper-soft))] transition-colors flex items-center gap-2 cursor-pointer touch-manipulation h-8"
+					className="!w-full !justify-start !px-2.5 text-xs font-semibold !text-[var(--primary)]"
 					title="Сформировать Акт выполненных работ и провести списание ТМЦ со склада"
 					data-testid={`stage-${stage.stageNumber}-writeoff-menu-btn`}
 					role="menuitem"
+					leftIcon={<Package className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
 				>
-					<Package size={14} className="text-[var(--teal,var(--brand-primary))] shrink-0" />
-					<span>Акт и списание</span>
-				</button>
+					Акт и списание
+				</DenteButton>
 			)}
 
 			{flags.showPayInMenu && (
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={() => {
 						onClose();
 						onPayStage?.(stage);
 					}}
-					className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[var(--success)] hover:bg-[var(--success-soft)] transition-colors flex items-center gap-2 cursor-pointer touch-manipulation h-8"
+					className="!w-full !justify-start !px-2.5 text-xs font-semibold !text-[var(--success)]"
 					title={`Принять оплату за этап №${stage.stageNumber} (${(stage.totalRub || 0).toLocaleString("ru-RU")} ₽)`}
 					data-testid={`stage-${stage.stageNumber}-pay-menu-btn`}
 					role="menuitem"
+					leftIcon={<CreditCard className="w-3.5 h-3.5 text-[var(--success)] shrink-0" />}
 				>
-					<CreditCard size={14} className="text-[var(--success)] shrink-0" />
-					<span>Создать счёт из этапа</span>
-				</button>
+					Создать счёт из этапа
+				</DenteButton>
 			)}
 
 			{flags.showEstimateInMenu && (
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={() => {
 						onClose();
 						onExportStageEstimate?.(stage);
 					}}
-					className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[var(--ink,#0f172a)] hover:bg-[var(--paper-soft,#f8fafc)] transition-colors flex items-center gap-2 cursor-pointer touch-manipulation h-8"
+					className="!w-full !justify-start !px-2.5 text-xs font-semibold"
 					title="Печать или экспорт сметы по данному этапу"
 					data-testid={`stage-${stage.stageNumber}-export-btn`}
 					role="menuitem"
+					leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />}
 				>
-					<Printer size={14} className="text-[var(--muted,#64748b)] shrink-0" />
-					<span>Печать сметы этапа</span>
-				</button>
+					Печать сметы этапа
+				</DenteButton>
 			)}
 		</>
 	);

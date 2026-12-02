@@ -11,6 +11,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { DenteButton } from "../../ui/index.js";
 
 type Obj = Record<string, unknown>;
 
@@ -92,19 +93,20 @@ export function renderWorkstationSection(
         </div>
 
         <div className="flex items-center justify-between pt-1">
-          <span className="text-[11px] text-[var(--muted)]">{statusText}</span>
-          <button
+          <span className="text-xs text-[var(--muted)]">{statusText}</span>
+          <DenteButton
             type="button"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs font-semibold hover:bg-[var(--paper-soft)] transition-colors cursor-pointer"
+            variant="secondary"
+            size="sm"
             onClick={() => {
               if (typeof window !== 'undefined') {
                 emitClinicEvent("clinical:open-radiology-viewer", { filePath });
               }
             }}
+            leftIcon={<ExternalLink size={13} />}
           >
-            <ExternalLink size={13} />
-            <span>Открыть RVG</span>
-          </button>
+            Открыть RVG
+          </DenteButton>
         </div>
       </div>
     );
@@ -132,19 +134,19 @@ export function renderWorkstationSection(
       >
         <div className="flex items-center justify-between gap-2 border-b border-[var(--line)] pb-2">
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-[var(--teal-soft,#ccfbf1)] text-[var(--teal,#0d9488)] flex items-center justify-center shrink-0">
+            <div className="w-7 h-7 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
               <FolderSearch size={16} />
             </div>
             <div>
               <h4 className="font-bold text-[var(--ink,#0f172a)] text-xs">
                 Снимки и КЛКТ на рабочей станции
               </h4>
-              <p className="text-[10px] text-[var(--muted,#6b7280)] truncate max-w-[220px]" title={folderPath}>
+              <p className="text-xs text-[var(--muted,#6b7280)] truncate max-w-[220px]" title={folderPath}>
                 {folderPath}
               </p>
             </div>
           </div>
-          <span className="px-2 py-0.5 rounded-md bg-[var(--teal-soft,#ccfbf1)] text-[var(--teal-dark,#0f766e)] text-[10px] font-bold">
+          <span className="px-2 py-0.5 rounded-md bg-[var(--primary-soft)] text-[var(--primary)] text-xs font-bold">
             Найдено: {totalFound}
           </span>
         </div>
@@ -154,12 +156,12 @@ export function renderWorkstationSection(
             {filesList.slice(0, 3).map((f, i) => (
               <div
                 key={i}
-                className="flex items-center justify-between p-1.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[11px]"
+                className="flex items-center justify-between p-1.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-xs"
               >
                 <span className="truncate font-medium text-[var(--ink)] max-w-[200px]">
                   {String(f.name || f.path || `Исследование ${i + 1}`)}
                 </span>
-                <span className="text-[10px] text-[var(--muted)] font-mono shrink-0 ml-2">
+                <span className="text-xs text-[var(--muted)] font-mono shrink-0 ml-2">
                   {f.sizeBytes ? `${Math.round(Number(f.sizeBytes) / 1024)} КБ` : String(f.size || 'DICOM')}
                 </span>
               </div>
@@ -168,18 +170,19 @@ export function renderWorkstationSection(
         )}
 
         <div className="flex items-center justify-end pt-1">
-          <button
+          <DenteButton
             type="button"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs font-semibold hover:bg-[var(--paper-soft)] transition-colors cursor-pointer"
+            variant="secondary"
+            size="sm"
             onClick={() => {
               if (typeof window !== 'undefined') {
                 emitClinicEvent("clinical:open-dropzone-folder", { folderPath });
               }
             }}
+            leftIcon={<FolderOpen size={13} />}
           >
-            <FolderOpen size={13} />
-            <span>Открыть папку томографа</span>
-          </button>
+            Открыть папку томографа
+          </DenteButton>
         </div>
       </div>
     );

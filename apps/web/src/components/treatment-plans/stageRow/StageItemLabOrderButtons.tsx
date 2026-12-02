@@ -4,6 +4,7 @@ import { DentalLabOrder } from "../../icons/DentalIcons.js";
 import type { TreatmentPlanItem } from "../types";
 import { useWorkspaceProfile } from "../../../hooks/useWorkspaceProfile";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface StageItemLabOrderButtonsProps {
 	readonly item: TreatmentPlanItem;
@@ -25,8 +26,9 @@ export const StageItemLabOrderButtons: React.FC<StageItemLabOrderButtonsProps> =
 
 	return (
 		<div className="flex items-center gap-1.5">
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="sm"
 				onClick={() => {
 					onOpenLabOrder(itemTeeth, {
 						selectedTeeth: itemTeeth,
@@ -36,24 +38,25 @@ export const StageItemLabOrderButtons: React.FC<StageItemLabOrderButtonsProps> =
 						doctorName: item.assignedDoctorName ?? item.doctorName,
 					});
 				}}
-				className="h-7 min-h-[28px] max-h-[28px] max-md:h-11 max-md:min-h-[44px] max-md:max-h-[44px] px-2.5 py-1 rounded-md text-[11px] font-bold text-[var(--teal-dark,var(--teal))] bg-[var(--teal-soft,var(--paper-soft))] hover:bg-[var(--teal)]/20 border border-[var(--teal,var(--brand-primary))]/30 cursor-pointer transition-colors shrink-0 touch-manipulation flex items-center gap-1.5 focus:outline-none"
+				className="sm:!h-7 max-md:min-h-[44px] !text-[var(--primary)] !bg-[var(--primary-soft)] !border-[var(--primary)]/30 shrink-0"
 				title={`Оформить наряд-заказ в зуботехническую лабораторию для ${item.name}`}
 				data-testid={`item-lab-order-btn-${item.id}`}
+				leftIcon={<DentalLabOrder size={13} className="text-[var(--primary)] shrink-0" />}
 			>
-				<DentalLabOrder size={13} className="text-[var(--teal,var(--brand-primary))] shrink-0" />
-				<span>Наряд в ЗТЛ</span>
-			</button>
+				Наряд в ЗТЛ
+			</DenteButton>
 			{onOneClickLabOrder && (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={() => onOneClickLabOrder(itemTeeth)}
-					className="h-7 min-h-[28px] max-h-[28px] max-md:h-11 max-md:min-h-[44px] max-md:max-h-[44px] px-2 py-1 rounded-md text-[11px] font-bold text-[var(--warning,#d97706)] bg-[var(--warning-soft,rgba(217,119,6,0.1))] hover:bg-[var(--warning-soft,rgba(217,119,6,0.2))] border border-[var(--warning,#d97706)]/30 cursor-pointer transition-colors shrink-0 touch-manipulation shadow-2xs flex items-center gap-1 focus:outline-none"
+					className="sm:!h-7 max-md:min-h-[44px] !text-[var(--warning,#d97706)] !bg-[var(--warning-soft)] !border-[var(--warning,#d97706)]/30 shrink-0"
 					title={`Наряд ЗТЛ: Коронка цирконий VITA A2 (+7 раб. дн.) для ${item.name}`}
 					data-testid={`item-lab-order-one-click-btn-${item.id}`}
+					leftIcon={<Zap className="w-3.5 h-3.5 text-[var(--warning,#d97706)] shrink-0" />}
 				>
-					<Zap size={13} className="text-[var(--warning,#d97706)] shrink-0" />
-					<span>Экспресс</span>
-				</button>
+					Экспресс
+				</DenteButton>
 			)}
 		</div>
 	);

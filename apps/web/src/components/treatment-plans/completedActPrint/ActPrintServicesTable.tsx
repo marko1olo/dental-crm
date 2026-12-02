@@ -45,7 +45,7 @@ export const ActPrintServicesTable: React.FC<ActPrintServicesTableProps> = ({
 				</span>
 			</div>
 
-			<div className="overflow-x-auto">
+			<div className="overflow-x-auto print-paper-sheet" style={{ boxShadow: "none", margin: 0, padding: 0 }}>
 				<table className="w-full border-collapse border border-[var(--line)] print:border-slate-300 text-xs">
 					<thead>
 						<tr className="bg-[var(--paper-soft)] print:bg-slate-100 text-[var(--ink)] print:text-slate-800 font-bold text-[11px]">

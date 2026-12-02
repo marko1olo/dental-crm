@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import type { ScheduleSlotOption, ScheduleSlotPickerCardProps } from "./types";
 import { formatDateTime, formatTimeRange } from "../useCopilotFormat";
+import { DenteButton } from "../../ui/index.js";
 
 export const ScheduleSlotPickerCard: React.FC<ScheduleSlotPickerCardProps> = ({
 	data,
@@ -84,14 +85,16 @@ export const ScheduleSlotPickerCard: React.FC<ScheduleSlotPickerCardProps> = ({
 			{/* Date Selector Tabs */}
 			<div className="copilot-sp-date-bar">
 				{availableDates.map((d) => (
-					<button
+					<DenteButton
 						key={d}
 						type="button"
+						variant={activeDate === d ? "secondary" : "ghost"}
+						size="sm"
 						onClick={() => handleDateSelect(d)}
 						className={`copilot-sp-date-chip ${activeDate === d ? "active" : ""}`}
 					>
-						<span>{d}</span>
-					</button>
+						{d}
+					</DenteButton>
 				))}
 			</div>
 
@@ -104,9 +107,11 @@ export const ScheduleSlotPickerCard: React.FC<ScheduleSlotPickerCardProps> = ({
 						slot.time || formatTimeRange(slot.startTime || "", slot.endTime);
 
 					return (
-						<button
+						<DenteButton
 							key={slot.id}
 							type="button"
+							variant={isSelected ? "primary" : "secondary"}
+							size="sm"
 							disabled={!isAvail}
 							onClick={() => handleSlotClick(slot)}
 							className={`copilot-sp-slot-btn ${isSelected ? "selected" : ""}`}
@@ -118,12 +123,12 @@ export const ScheduleSlotPickerCard: React.FC<ScheduleSlotPickerCardProps> = ({
 									? `${slot.durationMinutes} мин`
 									: "30 мин"}
 							</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>
 
-			{/* 1-Click Booking Confirmation Bar */}
+			{/* Booking Confirmation Bar */}
 			{selectedSlot && (
 				<div className="copilot-sp-booking-footer">
 					<div className="copilot-sp-booking-info">
@@ -135,25 +140,18 @@ export const ScheduleSlotPickerCard: React.FC<ScheduleSlotPickerCardProps> = ({
 						</span>
 					</div>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="md"
 						onClick={handleBook}
 						disabled={bookedStatus}
 						className={`copilot-sp-book-btn ${bookedStatus ? "bg-[var(--green)]" : ""}`}
 						title="Забронировать слот"
+						leftIcon={bookedStatus ? <CheckCircle2 size={15} /> : <Check size={15} />}
 					>
-						{bookedStatus ? (
-							<>
-								<CheckCircle2 size={15} />
-								<span>Забронировано</span>
-							</>
-						) : (
-							<>
-								<Check size={15} />
-								<span>Забронировать</span>
-							</>
-						)}
-					</button>
+						{bookedStatus ? "Забронировано" : "Забронировать"}
+					</DenteButton>
 				</div>
 			)}
 		</div>

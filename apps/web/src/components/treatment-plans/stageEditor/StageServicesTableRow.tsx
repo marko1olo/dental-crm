@@ -2,6 +2,7 @@ import React from "react";
 import { Trash2 } from "lucide-react";
 import { getItemUnitPrice } from "../stageRow/stageRowHelpers";
 import type { StageServicesTableRowProps } from "./StageServicesTableRowTypes";
+import { DenteButton } from "../../ui/DenteButton";
 
 export type { StageServicesTableRowProps };
 
@@ -59,25 +60,27 @@ export const StageServicesTableRow: React.FC<StageServicesTableRowProps> = ({
 			<div className="stage-col-qty">
 				{onUpdateItemQuantity ? (
 					<div className="stage-qty-stepper">
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							onClick={() => onUpdateItemQuantity(item.id, Math.max(1, qty - 1))}
-							className="stage-qty-btn"
+							className="stage-qty-btn !h-6 !w-6 !px-0"
 							data-testid={`dec-qty-${item.id}`}
 							title="Уменьшить количество"
 						>
 							-
-						</button>
+						</DenteButton>
 						<span className="stage-qty-value font-mono">{qty}</span>
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							onClick={() => onUpdateItemQuantity(item.id, qty + 1)}
-							className="stage-qty-btn"
+							className="stage-qty-btn !h-6 !w-6 !px-0"
 							data-testid={`inc-qty-${item.id}`}
 							title="Увеличить количество"
 						>
 							+
-						</button>
+						</DenteButton>
 					</div>
 				) : (
 					<span className="font-mono font-bold text-xs">×{qty}</span>
@@ -98,15 +101,16 @@ export const StageServicesTableRow: React.FC<StageServicesTableRowProps> = ({
 
 			<div className="stage-col-actions">
 				{onRemoveItem && (
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={() => onRemoveItem(item.id)}
-						className="stage-remove-item-btn"
+						className="stage-remove-item-btn !h-7 !w-7 !px-0"
 						title={`Удалить «${item.name}»`}
+						aria-label={`Удалить «${item.name}»`}
 						data-testid={`stage-remove-${item.id}`}
-					>
-						<Trash2 size={13} />
-					</button>
+						leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+					/>
 				)}
 			</div>
 		</div>

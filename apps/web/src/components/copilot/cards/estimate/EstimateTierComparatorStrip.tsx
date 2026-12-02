@@ -1,6 +1,7 @@
 import React from "react";
 import type { EstimateTierOption } from "../types";
 import { formatMoney } from "../../useCopilotFormat";
+import { DenteButton } from "../../../ui/index.js";
 
 export interface EstimateTierComparatorStripProps {
   tiers: EstimateTierOption[];
@@ -26,13 +27,15 @@ export const EstimateTierComparatorStrip: React.FC<EstimateTierComparatorStripPr
               : "Базовый");
 
         return (
-          <button
+          <DenteButton
             key={tier.tierKey}
             type="button"
+            variant={isSelected ? "secondary" : "ghost"}
+            size="md"
             role="tab"
             aria-selected={isSelected}
             onClick={() => onSelectTier(tier.tierKey)}
-            className={`copilot-et-segment-btn ${isSelected ? `active ${tier.tierKey}` : ""}`}
+            className={`copilot-et-segment-btn h-auto flex-col ${isSelected ? `active ${tier.tierKey}` : ""}`}
           >
             <span className="copilot-et-segment-name">
               {tier.tierKey === "optimum"
@@ -45,7 +48,7 @@ export const EstimateTierComparatorStrip: React.FC<EstimateTierComparatorStripPr
             <span className="copilot-et-segment-price tabular-nums">
               {formatMoney(tier.totalRub)}
             </span>
-          </button>
+          </DenteButton>
         );
       })}
     </div>

@@ -29,18 +29,20 @@ describe("TreatmentPlanStudioModal (Curator Tab) — Doctor Autonomy & Non-block
 		assert.ok(html.includes('data-testid="print-plan-btn"'), "Кнопка 'Печать плана' должна присутствовать");
 		assert.ok(html.includes('data-testid="save-draft-btn"'), "Кнопка 'Сохранить черновик' должна присутствовать");
 
-		// 2. Мандат 8e: ни одна из них не должна иметь disabled
+		// 2. Мандат 8e: ни одна из них не должна иметь HTML-атрибут disabled
+		const hasHtmlDisabledAttr = (tag: string) => /<button[^>]*\sdisabled(?:\s*=|[\s>])/i.test(tag);
+
 		const approveMatch = html.match(/<button[^>]*data-testid="approve-treatment-plan-btn"[^>]*>/);
 		assert.ok(approveMatch, "Кнопка утверждения найдена");
-		assert.ok(!approveMatch[0].includes("disabled"), "Кнопка утверждения НЕ должна быть disabled");
+		assert.ok(!hasHtmlDisabledAttr(approveMatch[0]), "Кнопка утверждения НЕ должна быть disabled");
 
 		const printMatch = html.match(/<button[^>]*data-testid="print-plan-btn"[^>]*>/);
 		assert.ok(printMatch, "Кнопка печати плана найдена");
-		assert.ok(!printMatch[0].includes("disabled"), "Кнопка печати плана НЕ должна быть disabled");
+		assert.ok(!hasHtmlDisabledAttr(printMatch[0]), "Кнопка печати плана НЕ должна быть disabled");
 
 		const draftMatch = html.match(/<button[^>]*data-testid="save-draft-btn"[^>]*>/);
 		assert.ok(draftMatch, "Кнопка черновика найдена");
-		assert.ok(!draftMatch[0].includes("disabled"), "Кнопка черновика НЕ должна быть disabled");
+		assert.ok(!hasHtmlDisabledAttr(draftMatch[0]), "Кнопка черновика НЕ должна быть disabled");
 	});
 
 	test("executes approval, print, and save draft callbacks cleanly in 1 click", () => {

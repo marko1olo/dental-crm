@@ -8,6 +8,8 @@ import {
 	DicomSeriesLabPanel,
 	type DicomMprWorkbenchPropsBag,
 } from "./dicomCapability";
+import "../../../styles/modules/dicom-capabilities.css";
+import "../../../styles/modules/dicom-workstation.css";
 
 export type * from "./dicomCapability";
 export * from "./dicomCapability";

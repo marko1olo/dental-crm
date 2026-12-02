@@ -12,6 +12,7 @@ import { useMissingPriceAlert } from "./useMissingPriceAlert";
 import { loadCanonicalPricelist } from "../catalog/pricelistCatalogData";
 import { createPriceUpdatedPlanItem } from "./missingPriceItemUtils";
 import { MissingPriceInlineEditor, type MissingPriceInlineEditorProps } from "./MissingPriceInlineEditor";
+import { DenteButton } from "../ui/DenteButton";
 
 export type { MissingPriceInlineEditorProps };
 
@@ -97,38 +98,41 @@ export const MissingPriceBannerEditingActions: React.FC<MissingPriceBannerEditin
 				<span className="ml-1 text-xs font-bold text-[var(--muted,#64748b)]">₽</span>
 			</div>
 
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="sm"
 				onClick={() => setInputPrice("0")}
-				className="secondary-button dente-btn dente-btn-secondary h-8 px-2 rounded-lg text-xs font-mono font-bold text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] bg-[var(--paper)] border border-[var(--line)] cursor-pointer transition-colors shadow-2xs"
+				className="sm:!h-8 font-mono"
 				title="Установить 0 ₽ (Гарантия)"
 			>
 				0 ₽
-			</button>
+			</DenteButton>
 
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="sm"
 				onClick={handleSavePrice}
-				className="primary-button dente-btn dente-btn-primary h-8 px-3 rounded-xl text-xs font-bold bg-[var(--teal,#0d9488)] text-white hover:brightness-105 cursor-pointer transition-all shadow-2xs inline-flex items-center gap-1"
+				className="sm:!h-8 !border-[var(--primary)]/40 !text-[var(--primary)] !bg-[var(--primary-soft)]"
 				data-testid={`full-price-save-btn-${itemId}`}
 				title="Сохранить цену (Enter)"
+				leftIcon={<Check className="w-3.5 h-3.5" />}
 			>
-				<Check size={13} />
-				<span>Готово</span>
-			</button>
+				Готово
+			</DenteButton>
 
-			<button
-				type="button"
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				onClick={() => {
 					setIsEditing(false);
 					setError(null);
 				}}
-				className="secondary-button dente-btn dente-btn-secondary h-8 p-1.5 rounded-xl bg-[var(--paper)] hover:bg-[var(--line-subtle)] text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] border border-[var(--line)] cursor-pointer transition-colors shadow-2xs"
+				className="sm:!h-8 sm:!w-8 !px-0"
 				title="Отмена (Esc)"
+				aria-label="Отменить ввод цены"
 				data-testid={`full-price-cancel-btn-${itemId}`}
-			>
-				<X size={13} />
-			</button>
+				leftIcon={<X className="w-3.5 h-3.5" />}
+			/>
 
 			{error && (
 				<span className="text-[11px] text-rose-600 dark:text-rose-400 font-semibold ml-1">{error}</span>
@@ -147,52 +151,56 @@ export const MissingPriceBannerActionButtons: React.FC<MissingPriceBannerActionB
 
 	return (
 		<div className="flex items-center gap-1.5 flex-wrap">
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="sm"
 				onClick={() => setIsEditing(true)}
-				className="secondary-button dente-btn dente-btn-secondary h-8 px-2.5 rounded-xl text-xs font-semibold text-[var(--ink)] bg-[var(--paper)] hover:bg-[var(--line-subtle)] border border-[var(--line)] cursor-pointer transition-colors inline-flex items-center gap-1 shadow-2xs"
+				className="sm:!h-8"
 				data-testid={`full-price-edit-btn-${item.id}`}
 				title="Указать договорную стоимость услуги"
+				leftIcon={<Coins className="w-3.5 h-3.5 text-[var(--primary)]" />}
 			>
-				<Coins size={13} className="text-[var(--teal,#0d9488)]" />
-				<span>Указать цену</span>
-			</button>
+				Указать цену
+			</DenteButton>
 
 			{Boolean(basePrice && basePrice > 0 && onApplyBasePrice) && (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onApplyBasePrice}
-					className="secondary-button dente-btn dente-btn-secondary h-8 px-2.5 rounded-xl text-xs font-semibold text-[var(--teal-dark,var(--teal))] bg-[var(--teal)]/10 hover:bg-[var(--teal)]/20 border border-[var(--teal)]/30 cursor-pointer transition-colors inline-flex items-center gap-1 shadow-2xs"
+					className="sm:!h-8 !text-[var(--primary)] !bg-[var(--primary-soft)] !border-[var(--primary)]/30"
 					data-testid={`full-base-price-btn-${item.id}`}
 					title={`Применить базовую цену из каталога (${(basePrice ?? 0).toLocaleString("ru-RU")} ₽)`}
+					leftIcon={<PackageCheck className="w-3.5 h-3.5" />}
 				>
-					<PackageCheck size={13} />
-					<span>Базовая {(basePrice ?? 0).toLocaleString("ru-RU")} ₽</span>
-				</button>
+					Базовая {(basePrice ?? 0).toLocaleString("ru-RU")} ₽
+				</DenteButton>
 			)}
 
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="sm"
 				onClick={handleSetWarrantyZeroPrice}
-				className="secondary-button dente-btn dente-btn-secondary h-8 px-2.5 rounded-xl text-xs font-semibold text-[var(--success-ink,#166534)] bg-[var(--success-soft)] hover:bg-[var(--success-soft)]/80 border border-[var(--success-line,#bbf7d0)] cursor-pointer transition-colors inline-flex items-center gap-1 shadow-2xs"
+				className="sm:!h-8 !text-[var(--success-fg)] !bg-[var(--success-soft)] !border-[var(--success-line)]"
 				data-testid={`full-warranty-btn-${item.id}`}
 				title="Гарантийная процедура (0 ₽)"
+				leftIcon={<ShieldCheck className="w-3.5 h-3.5" />}
 			>
-				<ShieldCheck size={13} />
-				<span>Гарантия 0 ₽</span>
-			</button>
+				Гарантия 0 ₽
+			</DenteButton>
 
 			{Boolean(item.isArchivedInCatalog || item.priceRub > 0) && (
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={handleKeepAgreedPrice}
-					className="secondary-button dente-btn dente-btn-secondary h-8 px-2.5 rounded-xl text-xs font-semibold text-[var(--ink)] bg-[var(--paper)] hover:bg-[var(--line-subtle)] border border-[var(--line)] cursor-pointer transition-colors inline-flex items-center gap-1 shadow-2xs"
+					className="sm:!h-8"
 					data-testid={`full-keep-agreed-btn-${item.id}`}
 					title="Сохранить согласованную цену"
+					leftIcon={<Check className="w-3.5 h-3.5" />}
 				>
-					<Check size={13} />
-					<span>По плану</span>
-				</button>
+					По плану
+				</DenteButton>
 			)}
 		</div>
 	);
@@ -309,52 +317,56 @@ export const MissingPriceInlineAlert: React.FC<MissingPriceInlineAlertProps> = (
 						Индивидуальная цена:
 					</span>
 
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={() => setIsEditing(true)}
-						className="secondary-button dente-btn dente-btn-secondary h-7 px-2.5 rounded-lg text-[11px] font-semibold text-[var(--ink)] bg-[var(--paper)] hover:bg-[var(--line-subtle)] border border-[var(--line)] cursor-pointer transition-colors inline-flex items-center gap-1 shadow-2xs"
+						className="sm:!h-7"
 						data-testid={`inline-price-edit-btn-${item.id}`}
 						title="Ввести цену вручную"
+						leftIcon={<Edit3 className="w-3 h-3 text-[var(--primary)]" />}
 					>
-						<Edit3 size={11} className="text-[var(--teal,#0d9488)]" />
-						<span>Указать цену</span>
-					</button>
+						Указать цену
+					</DenteButton>
 
 					{Boolean(basePrice && basePrice > 0 && onApplyBasePrice) && (
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={onApplyBasePrice}
-							className="secondary-button dente-btn dente-btn-secondary h-7 px-2 rounded-lg text-[11px] font-semibold text-[var(--teal-dark,var(--teal))] bg-[var(--teal)]/10 hover:bg-[var(--teal)]/20 border border-[var(--teal)]/30 cursor-pointer transition-colors inline-flex items-center gap-1 shadow-2xs"
+							className="sm:!h-7 !text-[var(--primary)] !bg-[var(--primary-soft)] !border-[var(--primary)]/30"
 							data-testid={`inline-base-price-btn-${item.id}`}
 							title={`Применить базовую цену каталога (${(basePrice ?? 0).toLocaleString("ru-RU")} ₽)`}
+							leftIcon={<PackageCheck className="w-3 h-3" />}
 						>
-							<PackageCheck size={11} />
-							<span>Базовая {(basePrice ?? 0).toLocaleString("ru-RU")} ₽</span>
-						</button>
+							Базовая {(basePrice ?? 0).toLocaleString("ru-RU")} ₽
+						</DenteButton>
 					)}
 
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={handleSetWarrantyZeroPrice}
-						className="secondary-button dente-btn dente-btn-secondary h-7 px-2 rounded-lg text-[11px] font-semibold text-[var(--success-ink,#166534)] bg-[var(--success-soft)] hover:bg-[var(--success-soft)]/80 border border-[var(--success-line,#bbf7d0)] cursor-pointer transition-colors inline-flex items-center gap-1 shadow-2xs"
+						className="sm:!h-7 !text-[var(--success-fg)] !bg-[var(--success-soft)] !border-[var(--success-line)]"
 						data-testid={`inline-warranty-btn-${item.id}`}
 						title="Гарантийный случай: бесплатная процедура (0 ₽)"
+						leftIcon={<ShieldCheck className="w-3 h-3" />}
 					>
-						<ShieldCheck size={11} />
-						<span>Гарантия 0 ₽</span>
-					</button>
+						Гарантия 0 ₽
+					</DenteButton>
 
 					{Boolean(item.isArchivedInCatalog || item.priceRub > 0) && (
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={handleKeepAgreedPrice}
-							className="secondary-button dente-btn dente-btn-secondary h-7 px-2 rounded-lg text-[11px] font-semibold text-[var(--ink)] bg-[var(--paper)] hover:bg-[var(--line-subtle)] border border-[var(--line)] cursor-pointer transition-colors inline-flex items-center gap-1 shadow-2xs"
+							className="sm:!h-7"
 							data-testid={`inline-keep-agreed-btn-${item.id}`}
 							title="Зафиксировать согласованную цену"
+							leftIcon={<Check className="w-3 h-3" />}
 						>
-							<Check size={11} />
-							<span>По плану</span>
-						</button>
+							По плану
+						</DenteButton>
 					)}
 				</div>
 			)}

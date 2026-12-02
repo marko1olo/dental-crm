@@ -9,11 +9,12 @@ import { Brain, Check, Edit3, Plus, Sparkles, Trash2, X } from "lucide-react";
 import { useCopilotStore, type AiMemoryFact } from "../../store/copilotStore";
 import { showToast } from "../GlobalToast";
 import { useShallow } from "zustand/react/shallow";
+import { DenteButton } from "../ui/index.js";
 
 const CATEGORY_LABELS: Record<AiMemoryFact["category"], { label: string; badgeClass: string }> = {
-	materials: { label: "Материалы", badgeClass: "bg-[var(--teal-soft)] text-[var(--teal)] border-[var(--teal)]/25" },
-	anesthesia: { label: "Анестезия", badgeClass: "bg-[var(--teal-soft)] text-[var(--teal)] border-[var(--teal)]/25" },
-	protocols: { label: "Протоколы", badgeClass: "bg-[var(--teal-soft)] text-[var(--teal)] border-[var(--teal)]/25" },
+	materials: { label: "Материалы", badgeClass: "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/25" },
+	anesthesia: { label: "Анестезия", badgeClass: "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/25" },
+	protocols: { label: "Протоколы", badgeClass: "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]/25" },
 	diagnosis: { label: "Диагнозы", badgeClass: "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line)]" },
 	equipment: { label: "Оборудование", badgeClass: "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line)]" },
 	custom: { label: "Общее", badgeClass: "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line)]" },
@@ -55,15 +56,13 @@ export function CopilotMemoryTab() {
 
 	const filteredFacts = activeCategory === "all" ? memoryFacts : memoryFacts.filter((f) => f.category === activeCategory);
 
-	const actionBtnClass =
-		"min-w-[36px] min-h-[36px] max-md:min-w-[44px] max-md:min-h-[44px] flex items-center justify-center rounded-lg transition-colors cursor-pointer";
 	return (
 		<div className="copilot-memory-tab flex-1 overflow-y-auto px-5 py-3.5 space-y-4 text-xs" data-testid="copilot-memory-tab-root">
 			<div className="p-3 rounded-xl border border-[var(--primary)]/30 bg-[var(--primary-soft)] flex items-start gap-3">
 				<div className="w-8 h-8 rounded-lg bg-[var(--primary)]/15 text-[var(--primary)] flex items-center justify-center shrink-0 mt-0.5"><Brain size={16} /></div>
 				<div className="min-w-0 flex-1">
 					<h4 className="font-bold text-[var(--ink)] m-0">Долговременная память ассистента</h4>
-					<p className="text-[11px] text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
+					<p className="text-xs text-[var(--muted)] m-0 mt-0.5 leading-relaxed">
 						ИИ учитывает ваши клинические привычки при формировании дневников приёма, выборе композитов и формулировках диагнозов.
 					</p>
 				</div>
@@ -76,7 +75,7 @@ export function CopilotMemoryTab() {
 					<select
 						value={newFactCategory}
 						onChange={(e) => setNewFactCategory(e.target.value as AiMemoryFact["category"])}
-						className="h-9 sm:h-8 px-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[11px] text-[var(--ink)] cursor-pointer"
+						className="h-9 sm:h-8 px-2 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)] cursor-pointer"
 					>
 						<option value="materials">Материалы</option><option value="anesthesia">Анестезия</option><option value="protocols">Протоколы</option>
 						<option value="diagnosis">Диагнозы</option><option value="equipment">Оборудование</option><option value="custom">Общее</option>
@@ -88,35 +87,53 @@ export function CopilotMemoryTab() {
 						placeholder="Например: Пломбирование каналов методом латеральной компакции..."
 						className="flex-1 h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm sm:text-xs"
 					/>
-					<button
+					<DenteButton
 						type="submit"
-						className="primary-button h-11 sm:h-9 px-3.5 rounded-xl sm:rounded-lg bg-[var(--primary)] text-white text-sm font-medium hover:bg-[var(--primary-hover)] shrink-0 cursor-pointer"
-					>Сохранить</button>
+						variant="primary"
+						size="md"
+						className="primary-button shrink-0"
+					>
+						Сохранить
+					</DenteButton>
 				</div>
 				<div className="flex flex-wrap items-center gap-1 pt-1">
-					<span className="text-[10px] text-[var(--muted)] flex items-center gap-1"><Sparkles size={11} className="text-[var(--primary)]" /><span>Быстрые пресеты:</span></span>
+					<span className="text-xs text-[var(--muted)] flex items-center gap-1"><Sparkles size={11} className="text-[var(--primary)]" /><span>Быстрые пресеты:</span></span>
 					{MEMORY_QUICK_PRESETS.map((p) => (
-						<button
-							key={p.label} type="button" onClick={() => { setNewFactCategory(p.cat); setNewFactText(p.text); }}
-							className="min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] cursor-pointer"
-						>{p.label}</button>
+						<DenteButton
+							key={p.label}
+							variant="secondary"
+							size="sm"
+							onClick={() => { setNewFactCategory(p.cat); setNewFactText(p.text); }}
+							className="text-xs"
+						>
+							{p.label}
+						</DenteButton>
 					))}
 				</div>
 			</form>
 			<div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-				<button
-					type="button" onClick={() => setActiveCategory("all")}
-					className={`min-h-[36px] px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer ${
-						activeCategory === "all" ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]" : "border-[var(--line)] bg-[var(--paper)] text-[var(--muted)]"
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					onClick={() => setActiveCategory("all")}
+					className={`border whitespace-nowrap ${
+						activeCategory === "all" ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold" : "border-[var(--line)] bg-[var(--paper)] text-[var(--muted)]"
 					}`}
-				>Все ({memoryFacts.length})</button>
+				>
+					Все ({memoryFacts.length})
+				</DenteButton>
 				{(Object.keys(CATEGORY_LABELS) as Array<AiMemoryFact["category"]>).map((cat) => (
-					<button
-						key={cat} type="button" onClick={() => setActiveCategory(cat)}
-						className={`min-h-[36px] px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer whitespace-nowrap ${
-							activeCategory === cat ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]" : "border-[var(--line)] bg-[var(--paper)] text-[var(--muted)]"
+					<DenteButton
+						key={cat}
+						variant="ghost"
+						size="sm"
+						onClick={() => setActiveCategory(cat)}
+						className={`border whitespace-nowrap ${
+							activeCategory === cat ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold" : "border-[var(--line)] bg-[var(--paper)] text-[var(--muted)]"
 						}`}
-					>{CATEGORY_LABELS[cat].label}</button>
+					>
+						{CATEGORY_LABELS[cat].label}
+					</DenteButton>
 				))}
 			</div>
 			<div className="space-y-2">
@@ -131,10 +148,10 @@ export function CopilotMemoryTab() {
 						<div key={item.id} className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] flex items-start justify-between gap-3">
 							<div className="min-w-0 flex-1 space-y-1">
 								<div className="flex items-center gap-2">
-									<span className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${meta.badgeClass}`}>
+									<span className={`px-1.5 py-0.5 rounded text-xs font-bold border ${meta.badgeClass}`}>
 										{meta.label}
 									</span>
-									<span className="text-[10px] text-[var(--muted)]">{item.createdAt}</span>
+									<span className="text-xs text-[var(--muted)]">{item.createdAt}</span>
 								</div>
 								{isEditing ? (
 									<div className="flex items-center gap-1.5 pt-1">
@@ -143,21 +160,33 @@ export function CopilotMemoryTab() {
 											onKeyDown={(e) => { if (e.key === "Enter") handleSaveEdit(item.id); if (e.key === "Escape") setEditingId(null); }}
 											className="flex-1 h-9 px-2.5 rounded-lg border border-[var(--primary)] bg-[var(--paper)] text-xs text-[var(--ink)]" autoFocus
 										/>
-										<button type="button" onClick={() => handleSaveEdit(item.id)} className={`${actionBtnClass} bg-[var(--primary)] text-white`} title="Сохранить"><Check size={14} /></button>
-										<button type="button" onClick={() => setEditingId(null)} className={`${actionBtnClass} border border-[var(--line)] hover:bg-[var(--paper-soft)]`} title="Отмена"><X size={14} /></button>
+										<DenteButton variant="primary" size="sm" onClick={() => handleSaveEdit(item.id)} className="px-2" title="Сохранить" aria-label="Сохранить"><Check size={14} /></DenteButton>
+										<DenteButton variant="secondary" size="sm" onClick={() => setEditingId(null)} className="px-2" title="Отмена" aria-label="Отмена"><X size={14} /></DenteButton>
 									</div>
-								) : <p className="text-[11px] text-[var(--ink)] leading-relaxed m-0 font-medium">{item.fact}</p>}
+								) : <p className="text-xs text-[var(--ink)] leading-relaxed m-0 font-medium">{item.fact}</p>}
 							</div>
 							{!isEditing && (
 								<div className="flex items-center gap-1 shrink-0">
-									<button
-										type="button" onClick={() => { setEditingId(item.id); setEditingText(item.fact); }}
-										className={`${actionBtnClass} bg-transparent hover:bg-[var(--paper-soft)] text-[var(--muted)]`} title="Редактировать предпочтение"
-									><Edit3 size={14} /></button>
-									<button
-										type="button" onClick={() => { removeMemoryFact(item.id); showToast("Предпочтение удалено из памяти", "info"); }}
-										className={`${actionBtnClass} bg-transparent hover:bg-[var(--danger-soft)] text-[var(--muted)] hover:text-[var(--danger)]`} title="Удалить из памяти"
-									><Trash2 size={14} /></button>
+									<DenteButton
+										variant="ghost"
+										size="sm"
+										onClick={() => { setEditingId(item.id); setEditingText(item.fact); }}
+										className="px-2 text-[var(--muted)]"
+										title="Редактировать предпочтение"
+										aria-label="Редактировать предпочтение"
+									>
+										<Edit3 size={14} />
+									</DenteButton>
+									<DenteButton
+										variant="destructive-ghost"
+										size="sm"
+										onClick={() => { removeMemoryFact(item.id); showToast("Предпочтение удалено из памяти", "info"); }}
+										className="px-2"
+										title="Удалить из памяти"
+										aria-label="Удалить из памяти"
+									>
+										<Trash2 size={14} />
+									</DenteButton>
 								</div>
 							)}
 						</div>
@@ -168,14 +197,21 @@ export function CopilotMemoryTab() {
 				<div className="pt-2 flex justify-end">
 					{isConfirmingClear ? (
 						<div className="flex items-center gap-2">
-							<span className="text-[var(--danger)] font-semibold text-[11px]">Очистить всю клиническую память?</span>
-							<button type="button" onClick={() => setIsConfirmingClear(false)} className="h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs cursor-pointer">Отмена</button>
-							<button
-								type="button" onClick={() => { clearMemory(); setIsConfirmingClear(false); showToast("Память ассистента очищена", "info"); }}
-								className="h-8 px-2.5 rounded-lg bg-[var(--danger)] text-white font-semibold text-xs cursor-pointer"
-							>Да, очистить</button>
+							<span className="text-[var(--danger)] font-semibold text-xs">Очистить всю клиническую память?</span>
+							<DenteButton variant="secondary" size="sm" onClick={() => setIsConfirmingClear(false)}>Отмена</DenteButton>
+							<DenteButton
+								variant="destructive"
+								size="sm"
+								onClick={() => { clearMemory(); setIsConfirmingClear(false); showToast("Память ассистента очищена", "info"); }}
+							>
+								Да, очистить
+							</DenteButton>
 						</div>
-					) : <button type="button" onClick={() => setIsConfirmingClear(true)} className="text-xs text-[var(--danger)] hover:underline cursor-pointer bg-transparent">Очистить всю память</button>}
+					) : (
+						<DenteButton variant="destructive-ghost" size="sm" onClick={() => setIsConfirmingClear(true)} className="hover:underline">
+							Очистить всю память
+						</DenteButton>
+					)}
 				</div>
 			)}
 		</div>

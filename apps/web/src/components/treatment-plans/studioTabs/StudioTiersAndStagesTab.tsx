@@ -12,6 +12,7 @@ import { formatRubles } from "../treatmentPlanTypes";
 import { isMicroConsumable } from "../treatmentPlanConsumables";
 import { TreatmentPlan3TierComparison } from "../TreatmentPlan3TierComparison";
 import { dispatchOpenLabOrderForStage } from "../../visit/visitPlanStageHandoffEvents";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface StudioTiersAndStagesTabProps {
 	readonly computedTiers: readonly TreatmentPlanTier[];
@@ -107,22 +108,24 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 						{ label: "Пульпит (K04)", code: "K04" },
 						{ label: "Имплантация (K08)", code: "K08" },
 					].map((p) => (
-						<button
+						<DenteButton
 							key={p.code}
-							type="button"
+							variant="secondary"
+							size="md"
 							onClick={() => onSelectDiagnosisPreset(p.code)}
-							className="min-h-[44px] sm:min-h-0 sm:h-9 px-3.5 py-1.5 rounded-xl sm:rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line-subtle)] text-[var(--ink)] text-xs sm:text-sm font-medium text-center cursor-pointer transition-colors inline-flex items-center justify-center"
+							className="max-md:min-h-[44px]"
 						>
 							{p.label}
-						</button>
+						</DenteButton>
 					))}
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="md"
 						onClick={onResetToCanonical}
-						className="min-h-[44px] sm:min-h-0 sm:h-9 px-3.5 py-1.5 rounded-xl sm:rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line-subtle)] text-[var(--ink)] text-xs sm:text-sm font-medium text-center cursor-pointer transition-colors inline-flex items-center justify-center"
+						className="max-md:min-h-[44px]"
 					>
 						Полный комплекс
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -162,8 +165,9 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 							</p>
 						</div>
 						<div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="md"
 								onClick={() => {
 									if (onGenerateFromTeeth) {
 										onGenerateFromTeeth();
@@ -171,25 +175,27 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 										onSelectDiagnosisPreset("K02");
 									}
 								}}
-								className="min-h-[44px] sm:min-h-0 sm:h-9 px-3.5 py-1.5 rounded-xl sm:rounded-lg border border-[var(--primary)] bg-[var(--paper)] hover:bg-[var(--primary-soft)] text-[var(--primary)] text-xs sm:text-sm font-medium inline-flex items-center gap-2 transition-all cursor-pointer"
+								className="max-md:min-h-[44px] !border-[var(--primary)] !text-[var(--primary)]"
 								data-testid="btn-generate-from-formula"
+								leftIcon={<Sparkles className="w-4 h-4" />}
 							>
-								<Sparkles className="w-4 h-4" />
-								<span>Сформировать из зубной формулы</span>
-							</button>
+								Сформировать из зубной формулы
+							</DenteButton>
 
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="md"
 								onClick={onResetToCanonical}
-								className="min-h-[44px] sm:min-h-0 sm:h-9 px-3.5 py-1.5 rounded-xl sm:rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--line-subtle)] text-[var(--ink)] text-xs sm:text-sm font-medium inline-flex items-center gap-2 transition-all cursor-pointer"
+								className="max-md:min-h-[44px]"
 								data-testid="btn-canonical-protocol"
+								leftIcon={<Check className="w-4 h-4 text-[var(--primary)]" />}
 							>
-								<Check className="w-4 h-4 text-[var(--primary)]" />
-								<span>Полный клинический протокол</span>
-							</button>
+								Полный клинический протокол
+							</DenteButton>
 
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="md"
 								onClick={() => {
 									if (onAddCustomStage) {
 										onAddCustomStage();
@@ -197,12 +203,12 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 										onResetToCanonical();
 									}
 								}}
-								className="min-h-[44px] sm:min-h-0 sm:h-9 px-3.5 py-1.5 rounded-xl sm:rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--line-subtle)] text-[var(--ink)] text-xs sm:text-sm font-medium inline-flex items-center gap-2 transition-all cursor-pointer"
+								className="max-md:min-h-[44px]"
 								data-testid="btn-add-procedure-empty"
+								leftIcon={<Plus className="w-4 h-4 text-[var(--ink-muted)]" />}
 							>
-								<Plus className="w-4 h-4 text-[var(--muted)]" />
-								<span>Добавить процедуру</span>
-							</button>
+								Добавить процедуру
+							</DenteButton>
 						</div>
 					</div>
 				) : (
@@ -214,32 +220,33 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 
 							return (
 								<div key={stageKey} className="tp-stage-card rounded-2xl border border-[var(--line)] bg-[var(--paper)] overflow-hidden shadow-xs">
-									<button
-										type="button"
+									<DenteButton
+										variant="ghost"
+										size="lg"
 										onClick={() => stage.id && onToggleExpandStage(stage.id)}
-										className="tp-stage-header-btn w-full min-h-[52px] p-3 sm:p-4 flex items-center justify-between text-left hover:bg-[var(--paper-soft)] transition-colors cursor-pointer"
+										className="tp-stage-header-btn !w-full !min-h-[52px] !h-auto !p-3 sm:!p-4 !rounded-none !justify-between text-left"
 									>
 										<div className="flex items-center gap-3 min-w-0">
 											<div className="tp-stage-badge w-7 h-7 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] font-black text-xs flex items-center justify-center shrink-0">
 												{stage.stageNumber}
 											</div>
-											<div className="min-w-0">
+											<div className="min-w-0 text-left">
 												<div className="text-xs sm:text-sm font-bold text-[var(--ink)] truncate">{stage.title}</div>
-												<div className="text-[11px] text-[var(--muted)] line-clamp-2 leading-tight">{stage.subtitle}</div>
+												<div className="text-[11px] text-[var(--ink-muted)] line-clamp-2 leading-tight font-normal">{stage.subtitle}</div>
 											</div>
 										</div>
 
 										<div className="flex items-center gap-3 shrink-0">
 											<div className="text-right">
 												<div className="text-xs sm:text-sm font-black text-[var(--ink)]">{formatRubles(stage.totalRub)}</div>
-												<div className="text-[10px] text-[var(--muted)] flex items-center gap-1 justify-end">
+												<div className="text-[10px] text-[var(--ink-muted)] flex items-center gap-1 justify-end font-normal">
 													<Calendar className="w-3 h-3" />
 													{stage.estimatedVisits} визит · {stage.estimatedWeeks} нед.
 												</div>
 											</div>
-											{isExpanded ? <ChevronUp className="w-4 h-4 text-[var(--muted)]" /> : <ChevronDown className="w-4 h-4 text-[var(--muted)]" />}
+											{isExpanded ? <ChevronUp className="w-4 h-4 text-[var(--ink-muted)]" /> : <ChevronDown className="w-4 h-4 text-[var(--ink-muted)]" />}
 										</div>
-									</button>
+									</DenteButton>
 
 									{/* Состав процедур этапа */}
 									{isExpanded && (() => {
@@ -263,21 +270,22 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 														<div className="flex items-center gap-2 shrink-0">
 															<span className="font-bold text-[var(--ink)]">{formatRubles(item.priceRub)}</span>
 															{!isExpressMode && onRemoveItemFromStage && stage.id && (
-																<button
-																	type="button"
+																<DenteButton
+																	variant="ghost"
+																	size="sm"
 																	onClick={() => onRemoveItemFromStage(stage.id!, item.id)}
-																	className="p-1 rounded text-[var(--muted)] hover:text-[var(--rust,#b91c1c)] cursor-pointer"
+																	className="!h-7 !w-7 !px-0 hover:!text-rose-600"
 																	title="Удалить услугу из этапа"
-																>
-																	<Trash2 className="w-3.5 h-3.5" />
-																</button>
+																	aria-label="Удалить услугу из этапа"
+																	leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+																/>
 															)}
 														</div>
 													</div>
 												))}
 
 												{hiddenMicroCount > 0 && (
-													<div className="px-2.5 py-1.5 rounded-lg bg-[var(--paper)] border border-[var(--line-subtle)] text-[11px] text-[var(--muted)] flex items-center gap-1.5">
+													<div className="px-2.5 py-1.5 rounded-lg bg-[var(--paper)] border border-[var(--line-subtle)] text-[11px] text-[var(--ink-muted)] flex items-center gap-1.5">
 														<Sparkles className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 														<span>Сопутствующие микро-расходники ({hiddenMicroCount} поз.) включены в стоимость процедур</span>
 													</div>
@@ -316,38 +324,37 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 																	</div>
 																</div>
 																<div className="flex justify-end gap-2 pt-1">
-																	<button
-																		type="button"
-																		onClick={() => setAddingToStageId(null)}
-																		className="px-3 py-1 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--muted)] cursor-pointer"
-																	>
+																	<DenteButton variant="secondary" size="sm" onClick={() => setAddingToStageId(null)}>
 																		Отмена
-																	</button>
-																	<button
-																		type="button"
+																	</DenteButton>
+																	<DenteButton
+																		variant="secondary"
+																		size="sm"
 																		onClick={() => handleAddCustomProcedure(stage.id!)}
-																		className="px-3 py-1 rounded-lg border border-[var(--primary)]/30 bg-[var(--primary-soft)] text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white text-xs font-bold cursor-pointer transition-colors"
+																		className="!border-[var(--primary)]/30 !bg-[var(--primary-soft)] !text-[var(--primary)]"
 																	>
 																		Добавить
-																	</button>
+																	</DenteButton>
 																</div>
 															</div>
 														) : (
-															<button
-																type="button"
+															<DenteButton
+																variant="ghost"
+																size="sm"
 																onClick={() => setAddingToStageId(stage.id || null)}
-																className="text-xs font-semibold text-[var(--primary)] hover:underline inline-flex items-center gap-1 cursor-pointer pt-1"
+																className="!text-[var(--primary)]"
+																leftIcon={<Plus className="w-3.5 h-3.5" />}
 															>
-																<Plus className="w-3.5 h-3.5" />
-																<span>Добавить процедуру в этап</span>
-															</button>
+																Добавить процедуру в этап
+															</DenteButton>
 														)}
 													</div>
 												)}
 												{/* Действия с этапом: Наряд в ЗТЛ (Мандат 8aq, TASK-LAB-05) и Счет на этап */}
 												<div className="pt-2 flex flex-wrap items-center justify-end gap-2">
-													<button
-														type="button"
+													<DenteButton
+														variant="secondary"
+														size="md"
 														onClick={() => {
 															const stagePlanItems = stage.items.map((it) => ({
 																id: it.id,
@@ -372,25 +379,26 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 																{ id: patientId, fullName: patientName },
 															);
 														}}
-														className="min-h-[44px] sm:min-h-0 sm:h-9 px-3.5 py-1.5 rounded-xl sm:rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+														className="max-md:min-h-[44px]"
 														title="Создать заказ-наряд в зуботехническую лабораторию для процедур этого этапа"
 														data-testid={`btn-lab-order-stage-${stage.stageNumber}`}
+														leftIcon={<Box className="w-3.5 h-3.5 text-[var(--primary)]" />}
 													>
-														<Box className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
-														<span>+ Наряд в ЗТЛ</span>
-													</button>
+														+ Наряд в ЗТЛ
+													</DenteButton>
 
 													{onGenerateStageInvoice && (
-														<button
-															type="button"
+														<DenteButton
+															variant="secondary"
+															size="md"
 															onClick={() => onGenerateStageInvoice(stage)}
-															className="min-h-[44px] sm:min-h-0 sm:h-9 px-3.5 py-1.5 rounded-xl sm:rounded-lg border border-[var(--primary)]/40 bg-[var(--primary-soft)] hover:bg-[var(--primary)] hover:text-white text-[var(--primary)] text-xs sm:text-sm font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+															className="max-md:min-h-[44px] !border-[var(--primary)]/40 !bg-[var(--primary-soft)] !text-[var(--primary)]"
 															title="Выставить счет на этот этап в кассу"
 															data-testid={`btn-invoice-stage-${stage.stageNumber}`}
+															leftIcon={<Receipt className="w-3.5 h-3.5" />}
 														>
-															<Receipt className="w-3.5 h-3.5 shrink-0" />
-															<span>Выставить счет на этап ({formatRubles(stage.totalRub)})</span>
-														</button>
+															Выставить счет на этап ({formatRubles(stage.totalRub)})
+														</DenteButton>
 													)}
 												</div>
 											</div>

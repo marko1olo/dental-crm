@@ -49,7 +49,7 @@ export function SettingsModuleDisabled({ gate }: { gate: SettingsModuleGate }) {
 				style={{ maxWidth: 720, margin: "24px auto" }}
 			>
 				<div className="profile-section-header">
-					<div className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+					<div className="p-2.5 rounded-xl bg-[var(--paper-soft)] text-[var(--ink-muted)] border border-[var(--line)]">
 						<ToggleLeft size={24} aria-hidden="true" />
 					</div>
 					<div className="profile-section-title">

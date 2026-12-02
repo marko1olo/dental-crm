@@ -9,6 +9,7 @@ import type {
   ChairsideServiceProposal,
   ChairsideAnestheticProposal,
 } from "./chairsideTypes";
+import { DenteButton } from "../../ui/index.js";
 
 export interface ChairsideHUDCapsuleProps {
   displayPatientName: string;
@@ -67,14 +68,16 @@ export const ChairsideHUDCapsule: React.FC<ChairsideHUDCapsuleProps> = ({
       </div>
 
       {/* VU-meter Audio Microphone */}
-      <button
+      <DenteButton
         type="button"
+        variant={isListening ? "destructive" : "secondary"}
+        size="sm"
         onClick={onToggleVoice}
         className={`chairside-hud-btn-mic-capsule btn-capsule-mic ${isListening ? "chairside-hud-btn-mic-capsule--active" : ""}`}
         aria-label="Индикатор звука микрофона"
         data-testid="chairside-mic-capsule"
+        leftIcon={isListening ? <MicOff size={15} /> : <Mic size={15} />}
       >
-        {isListening ? <MicOff size={15} /> : <Mic size={15} />}
         <div className={`chairside-vu-meter ${isListening ? "chairside-vu-meter--active" : ""}`} aria-label="Индикатор звука микрофона">
           <span className="chairside-vu-bar chairside-vu-bar--1" />
           <span className="chairside-vu-bar chairside-vu-bar--2" />
@@ -82,32 +85,32 @@ export const ChairsideHUDCapsule: React.FC<ChairsideHUDCapsuleProps> = ({
           <span className="chairside-vu-bar chairside-vu-bar--4" />
           <span className="chairside-vu-bar chairside-vu-bar--5" />
         </div>
-      </button>
+      </DenteButton>
 
       {/* Live Action Pills */}
       <div className="chairside-hud-live-pills hidden md:flex" data-testid="chairside-hud-live-pills">
         {toothProposal && (
           <div className="chairside-live-pill chairside-live-pill--tooth live-pill-tooth" data-testid="live-pill-tooth">
             <span className="chairside-live-pill-text">{`Зуб ${toothProposal.toothNumber}`}: {toothProposal.stateLabel}</span>
-            <button type="button" onClick={onRemoveTooth} className="btn-remove-pill-tooth" aria-label="Удалить зуб" data-testid="btn-remove-pill-tooth"><X size={10} /></button>
+            <DenteButton type="button" variant="ghost" size="sm" onClick={onRemoveTooth} className="btn-remove-pill-tooth h-5 min-h-0 w-5 px-0" aria-label="Удалить зуб" data-testid="btn-remove-pill-tooth" leftIcon={<X size={10} />} />
           </div>
         )}
         {diagnosis ? (
           <div className="chairside-live-pill chairside-live-pill--diagnosis live-pill-diagnosis" data-testid="live-pill-diagnosis">
             <span className="chairside-live-pill-text">{diagnosis}</span>
-            <button type="button" onClick={onRemoveDiagnosis} className="btn-remove-pill-diagnosis" aria-label="Удалить диагноз" data-testid="btn-remove-pill-diagnosis"><X size={10} /></button>
+            <DenteButton type="button" variant="ghost" size="sm" onClick={onRemoveDiagnosis} className="btn-remove-pill-diagnosis h-5 min-h-0 w-5 px-0" aria-label="Удалить диагноз" data-testid="btn-remove-pill-diagnosis" leftIcon={<X size={10} />} />
           </div>
         ) : null}
         {anestheticProposal && (
           <div className="chairside-live-pill chairside-live-pill--anesthetic live-pill-anesthetic" data-testid="live-pill-anesthetic">
             <span className="chairside-live-pill-text">{anestheticProposal.drugName}</span>
-            <button type="button" onClick={onRemoveAnesthetic} className="btn-remove-pill-anesthetic" aria-label="Удалить анестетик" data-testid="btn-remove-pill-anesthetic"><X size={10} /></button>
+            <DenteButton type="button" variant="ghost" size="sm" onClick={onRemoveAnesthetic} className="btn-remove-pill-anesthetic h-5 min-h-0 w-5 px-0" aria-label="Удалить анестетик" data-testid="btn-remove-pill-anesthetic" leftIcon={<X size={10} />} />
           </div>
         )}
         {servicesProposal.length > 0 && (
           <div className="chairside-live-pill chairside-live-pill--services live-pill-services" data-testid="live-pill-services">
             <span className="chairside-live-pill-text font-mono">{formatKopecksToRub(servicesTotalKopecks ?? Math.round(servicesTotalPrice * 100))}</span>
-            <button type="button" onClick={onRemoveServices} className="btn-remove-pill-services" aria-label="Удалить услуги" data-testid="btn-remove-pill-services"><X size={10} /></button>
+            <DenteButton type="button" variant="ghost" size="sm" onClick={onRemoveServices} className="btn-remove-pill-services h-5 min-h-0 w-5 px-0" aria-label="Удалить услуги" data-testid="btn-remove-pill-services" leftIcon={<X size={10} />} />
           </div>
         )}
         {!toothProposal && !diagnosis && !anestheticProposal && servicesProposal.length === 0 && (
@@ -119,69 +122,76 @@ export const ChairsideHUDCapsule: React.FC<ChairsideHUDCapsuleProps> = ({
 
       {/* Capsule Action Buttons */}
       <div className="chairside-hud-capsule-actions flex items-center gap-1.5 ml-auto">
-        <button
+        <DenteButton
           type="button"
+          variant="secondary"
+          size="sm"
           onClick={onApplyAllActions}
-          className="chairside-hud-btn-quick-apply chairside-capsule-btn-apply btn-capsule-apply-scheme dente-btn-secondary border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] shadow-sm hidden sm:inline-flex"
+          className="chairside-hud-btn-quick-apply chairside-capsule-btn-apply btn-capsule-apply-scheme dente-btn-secondary hidden sm:inline-flex"
           data-testid="chairside-btn-quick-apply"
+          leftIcon={<Check size={14} />}
+          rightIcon={<kbd className="chairside-capsule-kbd">↵</kbd>}
         >
-          <Check size={14} />
-          <span>Применить к схеме</span>
-          <kbd className="chairside-capsule-kbd">↵</kbd>
-        </button>
+          Применить к схеме
+        </DenteButton>
 
-        <button
+        <DenteButton
           type="button"
+          variant="secondary"
+          size="sm"
           onClick={onToggleDrawer}
-          className="chairside-hud-btn-icon btn-toggle-capsule-drawer border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)]"
+          className="chairside-hud-btn-icon btn-toggle-capsule-drawer"
           title={isDrawerOpen ? "Свернуть панель" : "Развернуть детали"}
           aria-label="Развернуть"
-        >
-          {isDrawerOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-        </button>
+          leftIcon={isDrawerOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+        />
 
-        <button
+        <DenteButton
           type="button"
+          variant="secondary"
+          size="sm"
           onClick={onToggleDock}
-          className="chairside-hud-btn-icon btn-chairside-hud-dock-toggle border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)]"
+          className="chairside-hud-btn-icon btn-chairside-hud-dock-toggle"
           title="Переключить докинг"
           aria-label="Докинг"
-        >
-          <Columns size={14} />
-        </button>
+          leftIcon={<Columns size={14} />}
+        />
 
         {onExpandToStudio && (
-          <button
+          <DenteButton
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={onExpandToStudio}
-            className="chairside-hud-btn-icon btn-chairside-hud-expand-studio border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--muted)] hover:text-[var(--primary)]"
+            className="chairside-hud-btn-icon btn-chairside-hud-expand-studio hover:text-[var(--primary)]"
             title="Развернуть Студию Копилота"
             aria-label="Развернуть Студию Копилота"
             data-testid="btn-chairside-hud-expand-studio"
-          >
-            <Sparkles size={14} />
-          </button>
+            leftIcon={<Sparkles size={14} />}
+          />
         )}
 
-        <button
+        <DenteButton
           type="button"
+          variant="secondary"
+          size="sm"
           onClick={onMinimize}
-          className="chairside-hud-btn-icon btn-chairside-hud-minimize border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)]"
+          className="chairside-hud-btn-icon btn-chairside-hud-minimize"
           title="Свернуть в пилюлю"
           aria-label="Свернуть"
-        >
-          <Minimize2 size={14} />
-        </button>
+          leftIcon={<Minimize2 size={14} />}
+        />
 
-        <button
+        <DenteButton
           type="button"
+          variant="secondary"
+          size="sm"
           onClick={onClose}
-          className="chairside-hud-btn-icon btn-chairside-hud-close border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)]"
+          className="chairside-hud-btn-icon btn-chairside-hud-close"
           title="Закрыть HUD"
           aria-label="Закрыть"
-        >
-          <X size={15} />
-        </button>
+          leftIcon={<X size={15} />}
+        />
       </div>
     </div>
   );

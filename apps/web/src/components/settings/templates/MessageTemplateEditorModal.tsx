@@ -133,7 +133,7 @@ export const MessageTemplateEditorModal: React.FC<Props> = ({ template, isOpen, 
 						{/* Мандат 8e: кнопка никогда не блокируется (disabled), состояние индицируется текстом */}
 						<button
 							type="submit"
-							className="h-10 min-h-[44px] px-5 rounded-xl bg-[var(--teal)] text-[var(--on-teal)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-xs hover:bg-[var(--teal)]/90 transition-colors"
+							className="h-10 min-h-[44px] px-5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
 						>
 							<Save size={14} /> <span>{isSaving ? "Сохранение..." : "Сохранить"}</span>
 						</button>

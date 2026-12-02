@@ -7,6 +7,7 @@
 import React from "react";
 import { Sparkles, Stethoscope } from "lucide-react";
 import type { ClinicalSpecialization, DiaryTemplate } from "../../../store/copilotStore";
+import { DenteButton } from "../../ui/index.js";
 
 export interface CopilotSettingsPersonaTabProps {
 	clinicalSpecialization: ClinicalSpecialization;
@@ -109,20 +110,21 @@ export function CopilotSettingsPersonaTab({
 				/>
 
 				<div className="space-y-1.5">
-					<span className="text-[11px] font-semibold text-[var(--muted)] flex items-center gap-1">
-						<Sparkles size={12} className="text-[var(--teal,#0d9488)]" />
+					<span className="text-xs font-semibold text-[var(--muted)] flex items-center gap-1">
+						<Sparkles size={12} className="text-[var(--primary)]" />
 						<span>Клинический стиль копайлота:</span>
 					</span>
 					<div className="flex flex-wrap gap-1.5">
 						{CLINICAL_PRESETS.map((p) => (
-							<button
+							<DenteButton
 								key={p.label}
-								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => setCustomInstructions(p.text)}
-								className="px-2.5 py-1 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--line)] text-[11px] font-medium text-[var(--ink)] cursor-pointer transition-colors"
+								className="px-2.5 text-xs"
 							>
 								{p.label}
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</div>

@@ -2,6 +2,7 @@ import React from 'react';
 import { Clock, MapPin, User, CalendarPlus } from 'lucide-react';
 import type { SlotResult, BookSlotHandler } from './copilotTypes';
 import { formatTimeRange } from './useCopilotFormat';
+import { DenteButton } from '../ui/index.js';
 
 export interface CopilotSlotCardProps {
   slot?: SlotResult | undefined;
@@ -53,15 +54,17 @@ export const CopilotSlotCard: React.FC<CopilotSlotCardProps> = ({ slot, slots, o
         </div>
       </div>
       {handler && (
-        <button
+        <DenteButton
           type="button"
+          variant="primary"
+          size="sm"
           onClick={() => handler(slot)}
           className="copilot-slot-book-btn"
           title="Записать на приём"
+          leftIcon={<CalendarPlus size={13} />}
         >
-          <CalendarPlus size={13} />
-          <span>Выбрать</span>
-        </button>
+          Выбрать
+        </DenteButton>
       )}
     </div>
   );

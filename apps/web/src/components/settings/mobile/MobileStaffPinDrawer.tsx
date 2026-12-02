@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import type { StaffMember } from "@dental/shared";
 import { X } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 interface MobileStaffPinDrawerProps {
 	isOpen: boolean;
@@ -36,14 +37,15 @@ export const MobileStaffPinDrawer: React.FC<MobileStaffPinDrawerProps> = ({
 
 				<div className="flex items-center justify-between border-b border-[var(--line-subtle)] pb-2">
 					<h3 className="text-[17px] font-semibold text-[var(--ink)]">PIN-код для планшета</h3>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
 						onClick={onClose}
 						aria-label="Закрыть"
-						className="w-11 h-11 min-h-[44px] rounded-full flex items-center justify-center text-[var(--muted)]"
+						className="w-11 h-11 min-h-[44px] p-0 rounded-full text-[var(--muted)]"
 					>
-						<X size={18} />
-					</button>
+						<X className="w-4 h-4 shrink-0" />
+					</DenteButton>
 				</div>
 
 				<p className="text-xs text-[var(--muted)]">
@@ -64,13 +66,15 @@ export const MobileStaffPinDrawer: React.FC<MobileStaffPinDrawerProps> = ({
 						className="w-full h-14 text-center text-3xl font-mono tracking-widest rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] focus:outline-none focus:border-[var(--teal)]"
 					/>
 
-					<button
+					<DenteButton
 						type="submit"
+						variant="primary"
+						size="lg"
 						disabled={isSubmitting || pinValue.length !== 4}
-						className="w-full h-11 min-h-[44px] rounded-xl text-[16px] font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-md flex items-center justify-center cursor-pointer disabled:opacity-50"
+						className="w-full h-11 min-h-[44px] rounded-xl text-base font-semibold shadow-md"
 					>
 						<span>{isSubmitting ? "Сохранение..." : "Сохранить PIN-код"}</span>
-					</button>
+					</DenteButton>
 				</form>
 			</div>
 		</div>

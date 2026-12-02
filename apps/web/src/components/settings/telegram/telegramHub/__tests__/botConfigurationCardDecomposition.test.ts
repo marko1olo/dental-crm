@@ -5,9 +5,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { BotConfigurationCard } from "../BotConfigurationCard";
 import {
 	CLINICAL_BOT_PRESETS,
-	adminBotPresets,
-	patientBotPresets,
+	familyPreset,
+	orthodonticsPreset,
+	premiumPreset,
 	soloDoctorPreset,
+	standardClinicPreset,
 } from "../../telegramBotPresets";
 
 test("BotConfigurationCard renders disconnected setup state and connected QR diagnostics state cleanly", () => {
@@ -46,9 +48,11 @@ test("BotConfigurationCard renders disconnected setup state and connected QR dia
 	assert.ok(connectedHtml.includes("dente_clinic_bot"));
 });
 
-test("Bot Presets Parity: patientBotPresets, adminBotPresets & soloDoctorPreset match CLINICAL_BOT_PRESETS", () => {
-	assert.ok(Array.isArray(patientBotPresets) && patientBotPresets.length >= 2);
-	assert.ok(Array.isArray(adminBotPresets) && adminBotPresets.length >= 2);
+test("Bot Presets Parity: patient, admin & soloDoctor presets match CLINICAL_BOT_PRESETS", () => {
+	assert.equal(CLINICAL_BOT_PRESETS.family.id, familyPreset.id);
+	assert.equal(CLINICAL_BOT_PRESETS.orthodontics.id, orthodonticsPreset.id);
+	assert.equal(CLINICAL_BOT_PRESETS.standard_clinic.id, standardClinicPreset.id);
+	assert.equal(CLINICAL_BOT_PRESETS.premium.id, premiumPreset.id);
 	assert.equal(CLINICAL_BOT_PRESETS.solo_doctor.id, soloDoctorPreset.id);
 	assert.ok(soloDoctorPreset.commandsList.length >= 5);
 });

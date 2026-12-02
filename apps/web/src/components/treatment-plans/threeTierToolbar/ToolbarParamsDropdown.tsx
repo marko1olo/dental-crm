@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { ChevronDown, Settings } from "lucide-react";
 import { ToolbarParamsMenuItems } from "./ToolbarParamsMenuItems";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface ToolbarParamsDropdownProps {
 	readonly showNdflBreakdown: boolean;
@@ -38,24 +39,26 @@ export const ToolbarParamsDropdown: React.FC<ToolbarParamsDropdownProps> = ({
 
 	return (
 		<div className="relative inline-flex items-center" ref={dropdownRef}>
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="md"
 				onClick={() => setIsParamsOpen((prev) => !prev)}
-				className="secondary-button h-9 px-4 rounded-lg text-[13px] font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer flex items-center gap-1.5 shrink-0 shadow-2xs transition-colors touch-manipulation whitespace-nowrap"
+				className="whitespace-nowrap shrink-0"
 				title="Параметры сметы: налоговый вычет 13%, студия сравнения, эскроу, валидация цен"
 				aria-label="Параметры сметы"
 				aria-expanded={isParamsOpen}
 				data-testid="tp-3tier-params-btn"
+				leftIcon={<Settings className="w-3.5 h-3.5 text-[var(--primary)]" />}
+				rightIcon={
+					<ChevronDown
+						className={`w-3.5 h-3.5 text-[var(--ink-muted)] transition-transform duration-200 ${
+							isParamsOpen ? "rotate-180" : ""
+						}`}
+					/>
+				}
 			>
-				<Settings size={14} className="text-[var(--teal,var(--brand-primary))]" />
-				<span>Параметры сметы</span>
-				<ChevronDown
-					size={13}
-					className={`text-[var(--muted)] transition-transform duration-200 ${
-						isParamsOpen ? "rotate-180" : ""
-					}`}
-				/>
-			</button>
+				Параметры сметы
+			</DenteButton>
 
 			<div
 				className={`absolute right-0 top-full mt-1.5 z-50 flex flex-col gap-0.5 p-1.5 bg-[var(--paper-strong)] border border-[var(--line)] rounded-xl shadow-2xl min-w-[260px] text-xs ${

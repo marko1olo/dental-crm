@@ -33,6 +33,7 @@ import {
 } from "./studioModules/useStudioPlanLifecycle";
 import { StudioModalHeader } from "./studioModules/StudioModalHeader";
 import { StudioModalFooter } from "./studioModules/StudioModalFooter";
+import { DenteSegmented, type DenteSegmentedOption } from "../ui/DenteSegmented";
 
 if (typeof window !== "undefined") {
 	void import("./styles/treatmentPlanStudio.css");
@@ -188,107 +189,56 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 				/>
 
 				{/* 1.1. Вкладки студии (в режиме Эксперт — полная палитра; в Экспресс — всегда доступно) */}
-				<div className="flex items-center gap-1 p-1.5 bg-[var(--paper-soft)] border-b border-[var(--line)] px-3 sm:px-6 shrink-0 overflow-x-auto no-scrollbar" role="tablist">
-					<button
-						type="button"
-						role="tab"
-						aria-selected={activeTab === "tiers"}
-						onClick={() => setActiveTab("tiers")}
-						className={`min-h-[36px] px-2.5 py-1 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 shrink-0 whitespace-nowrap border ${
-							activeTab === "tiers"
-								? "bg-[var(--paper)] text-[var(--teal,#0d9488)] shadow-xs border-[var(--line)]"
-								: "bg-transparent border-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/50"
-						}`}
-						data-testid="tab-tiers-stages"
-					>
-						<BarChart3 className="w-3.5 h-3.5 shrink-0" />
-						<span>Тарифы и этапы</span>
-					</button>
-
-					<button
-						type="button"
-						role="tab"
-						aria-selected={activeTab === "installment"}
-						onClick={() => setActiveTab("installment")}
-						className={`min-h-[36px] px-2.5 py-1 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 shrink-0 whitespace-nowrap border ${
-							activeTab === "installment"
-								? "bg-[var(--paper)] text-[var(--teal,#0d9488)] shadow-xs border-[var(--line)]"
-								: "bg-transparent border-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/50"
-						}`}
-						data-testid="tab-installment-calculator"
-					>
-						<CreditCard className="w-3.5 h-3.5 shrink-0" />
-						<span>Рассрочка 0% и вычет</span>
-					</button>
-
-					{depthMode === "expert" && (
-						<>
-							<button
-								type="button"
-								role="tab"
-								aria-selected={activeTab === "warranty"}
-								onClick={() => setActiveTab("warranty")}
-								className={`min-h-[36px] px-2.5 py-1 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 shrink-0 whitespace-nowrap border ${
-									activeTab === "warranty"
-										? "bg-[var(--paper)] text-[var(--teal,#0d9488)] shadow-xs border-[var(--line)]"
-										: "bg-transparent border-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/50"
-								}`}
-								data-testid="tab-warranty-passport"
-							>
-								<ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-								<span>Гарантийный паспорт</span>
-							</button>
-
-							<button
-								type="button"
-								role="tab"
-								aria-selected={activeTab === "photo"}
-								onClick={() => setActiveTab("photo")}
-								className={`min-h-[36px] px-2.5 py-1 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 shrink-0 whitespace-nowrap border ${
-									activeTab === "photo"
-										? "bg-[var(--paper)] text-[var(--teal,#0d9488)] shadow-xs border-[var(--line)]"
-										: "bg-transparent border-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/50"
-								}`}
-								data-testid="tab-photo-protocol"
-							>
-								<Camera className="w-3.5 h-3.5 shrink-0" />
-								<span>Фотопротокол До/После</span>
-							</button>
-						</>
-					)}
-
-					<button
-						type="button"
-						role="tab"
-						aria-selected={activeTab === "bundles"}
-						onClick={() => setActiveTab("bundles")}
-						className={`min-h-[36px] px-2.5 py-1 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 shrink-0 whitespace-nowrap border ${
-							activeTab === "bundles"
-								? "bg-[var(--paper)] text-[var(--teal,#0d9488)] shadow-xs border-[var(--line)]"
-								: "bg-transparent border-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/50"
-						}`}
-						data-testid="tab-clinical-bundles"
-					>
-						<Package className="w-3.5 h-3.5 shrink-0" />
-						<span>Клинические пакеты</span>
-					</button>
-
-					<button
-						type="button"
-						role="tab"
-						aria-selected={activeTab === "curator"}
-						onClick={() => setActiveTab("curator")}
-						className={`min-h-[36px] px-2.5 py-1 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 shrink-0 whitespace-nowrap border ${
-							activeTab === "curator"
-								? "bg-[var(--paper)] text-[var(--teal,#0d9488)] shadow-xs border-[var(--line)]"
-								: "bg-transparent border-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/50"
-						}`}
-						data-testid="tab-curator-assignment"
-					>
-						<UserCheck className="w-3.5 h-3.5 shrink-0" />
-						<span className="hidden sm:inline">Куратор плана</span>
-						<span className="sm:hidden">Куратор</span>
-					</button>
+				<div className="px-3 sm:px-6 py-1.5 bg-[var(--paper-soft)] border-b border-[var(--line)] shrink-0 overflow-x-auto no-scrollbar">
+					<DenteSegmented<StudioTab>
+						size="sm"
+						value={activeTab}
+						onChange={setActiveTab}
+						ariaLabel="Разделы студии планов лечения"
+						options={([
+							{
+								value: "tiers",
+								label: "Тарифы и этапы",
+								icon: <BarChart3 className="w-3.5 h-3.5 shrink-0" />,
+								testId: "tab-tiers-stages",
+							},
+							{
+								value: "installment",
+								label: "Рассрочка 0% и вычет",
+								icon: <CreditCard className="w-3.5 h-3.5 shrink-0" />,
+								testId: "tab-installment-calculator",
+							},
+							...(depthMode === "expert"
+								? [
+									{
+										value: "warranty" as const,
+										label: "Гарантийный паспорт",
+										icon: <ShieldCheck className="w-3.5 h-3.5 shrink-0" />,
+										testId: "tab-warranty-passport",
+									},
+									{
+										value: "photo" as const,
+										label: "Фотопротокол До/После",
+										icon: <Camera className="w-3.5 h-3.5 shrink-0" />,
+										testId: "tab-photo-protocol",
+									},
+								]
+								: []),
+							{
+								value: "bundles",
+								label: "Клинические пакеты",
+								icon: <Package className="w-3.5 h-3.5 shrink-0" />,
+								testId: "tab-clinical-bundles",
+							},
+							{
+								value: "curator",
+								label: "Куратор плана",
+								shortLabel: "Куратор",
+								icon: <UserCheck className="w-3.5 h-3.5 shrink-0" />,
+								testId: "tab-curator-assignment",
+							},
+						]) satisfies readonly DenteSegmentedOption<StudioTab>[]}
+					/>
 				</div>
 
 				{/* 2. ОСНОВНОЕ ТЕЛО СТУДИИ */}

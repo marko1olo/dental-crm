@@ -1,5 +1,6 @@
 import React from "react";
 import { Search, ShieldCheck, X } from "lucide-react";
+import { DenteButton } from "../../ui";
 import { SETTING_CATEGORIES } from "./mobileSettingsTypes";
 
 interface MobileSettingsTopHeaderProps {
@@ -46,14 +47,16 @@ export const MobileSettingsTopHeader: React.FC<MobileSettingsTopHeaderProps> = (
 						data-testid="input-mobile-settings-search"
 					/>
 					{searchQuery && (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => setSearchQuery("")}
-							className="dente-search-clear"
+							className="dente-search-clear min-h-0 h-6 w-6 p-0 rounded-full"
 							aria-label="Очистить поиск"
 						>
 							<X size={14} />
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			</div>
@@ -66,15 +69,17 @@ export const MobileSettingsTopHeader: React.FC<MobileSettingsTopHeaderProps> = (
 					aria-label="Категории настроек"
 				>
 					{SETTING_CATEGORIES.map((cat) => (
-						<button
+						<DenteButton
 							key={cat.id}
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => setSelectedCategory(cat.id)}
 							className={`dente-filter-chip shrink-0 whitespace-nowrap ${selectedCategory === cat.id ? "active" : ""}`}
 							data-active={selectedCategory === cat.id}
 						>
 							<span>{cat.label}</span>
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			</div>

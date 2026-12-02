@@ -1,6 +1,7 @@
 import React from "react";
 import { Plus } from "lucide-react";
 import type { CatalogServiceLookupItem } from "../treatmentPlanPricingEngine";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface SplitCatalogServiceRowProps {
 	readonly service: CatalogServiceLookupItem;
@@ -48,18 +49,19 @@ export const SplitCatalogServiceRow: React.FC<SplitCatalogServiceRowProps> = ({
 				<span className="split-service-price font-mono">
 					{(service.basePriceRub || 0).toLocaleString("ru-RU")} ₽
 				</span>
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={(e) => {
 						e.stopPropagation();
 						onAddService(service);
 					}}
-					className="split-service-add-btn"
+					className="split-service-add-btn sm:!h-7 sm:!w-7 !px-0"
 					title={`Добавить «${service.title}» в активный этап`}
+					aria-label={`Добавить «${service.title}»`}
 					data-testid={`quick-add-${service.id}`}
-				>
-					<Plus size={14} />
-				</button>
+					leftIcon={<Plus className="w-3.5 h-3.5" />}
+				/>
 			</div>
 		</div>
 	);

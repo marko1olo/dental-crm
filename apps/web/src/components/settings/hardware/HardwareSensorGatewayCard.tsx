@@ -70,7 +70,7 @@ export const HardwareSensorGatewayCard: React.FC<Props> = ({
 						data-testid="hw-select-gateway-sensor"
 					>
 						{UNIVERSAL_SENSOR_CATALOG.map((sensor) => (
-							<option key={sensor.id} value={sensor.id} className="bg-slate-900 text-slate-100">
+							<option key={sensor.id} value={sensor.id} className="bg-[var(--paper)] text-[var(--ink)]">
 								{sensor.brandName}: {sensor.name} ({sensor.resolution} · {sensor.pixelSpacing} мм)
 							</option>
 						))}

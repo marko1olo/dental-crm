@@ -12,6 +12,7 @@ import { formatCurrency, formatKopecksToRub, kopecksToRubles } from '@dental/sha
 import type { CopilotUiMessage, SelectIdHandler, BookSlotHandler, ConfirmHandler } from '../copilotTypes';
 import { CopilotResultCard } from '../CopilotResultCard';
 import { resolveActionDiff } from '../actionConfirm/actionConfirmDiff';
+import { DenteButton } from '../../ui/index.js';
 
 export interface CopilotToolMessageProps {
   message: Extract<CopilotUiMessage, { kind: 'tool' }>;
@@ -75,7 +76,7 @@ export const CopilotToolMessage: React.FC<CopilotToolMessageProps> = ({
     ? message.durationMs < 1000 ? `${message.durationMs}мс` : `${(message.durationMs / 1000).toFixed(1)}с`
     : null;
 
-  const clinicalDiff = resolveActionDiff(message.name, (message.args || {}) as Record<string, unknown>, title);
+  const clinicalDiff = resolveActionDiff(message.name, message.args ?? {}, title);
   const diffFrom = clinicalDiff?.from ?? 'Текущее состояние';
   const diffTo = clinicalDiff?.to ?? 'Применение изменений';
   const diffTarget = clinicalDiff?.target ?? title;
@@ -154,22 +155,25 @@ export const CopilotToolMessage: React.FC<CopilotToolMessageProps> = ({
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-1">
-            <button
+            <DenteButton
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => onConfirm?.(message.callId, 'reject')}
-              className="h-8 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--muted)] hover:text-[var(--danger)] hover:bg-[var(--danger-soft)] font-medium flex items-center gap-1.5 cursor-pointer text-xs"
+              className="text-[var(--muted)] hover:text-[var(--danger)] hover:bg-[var(--danger-soft)]"
+              leftIcon={<X size={13} />}
             >
-              <X size={13} />
-              <span>Отклонить</span>
-            </button>
-            <button
+              Отклонить
+            </DenteButton>
+            <DenteButton
               type="button"
+              variant="primary"
+              size="sm"
               onClick={() => onConfirm?.(message.callId, 'confirm', message.args)}
-              className="h-8 px-3 rounded-lg bg-[var(--teal)] text-white hover:opacity-95 font-bold flex items-center gap-1.5 cursor-pointer text-xs shadow-sm"
+              leftIcon={<Check size={13} />}
             >
-              <Check size={13} />
-              <span>Применить в карту</span>
-            </button>
+              Применить в карту
+            </DenteButton>
           </div>
         </div>
       )}
@@ -177,16 +181,18 @@ export const CopilotToolMessage: React.FC<CopilotToolMessageProps> = ({
       {/* Сворачиваемые аргументы вызова (JSON / параметры) */}
       {hasArgs && (
         <div className="mt-2 pt-1.5 border-t border-[var(--line)]">
-          <button
+          <DenteButton
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => setShowArgs(!showArgs)}
-            className="flex items-center gap-1 text-[11px] font-medium text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer select-none"
+            className="h-auto min-h-0 px-0 text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)]"
+            rightIcon={<ChevronDown size={11} className={`transition-transform duration-200 ${showArgs ? 'rotate-180' : ''}`} />}
           >
-            <span>Параметры ({Object.keys(message.args || {}).length})</span>
-            <ChevronDown size={11} className={`transition-transform duration-200 ${showArgs ? 'rotate-180' : ''}`} />
-          </button>
+            Параметры ({Object.keys(message.args || {}).length})
+          </DenteButton>
           {showArgs && (
-            <pre className="mt-1.5 p-2 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[10px] font-mono text-[var(--muted)] overflow-x-auto whitespace-pre-wrap">
+            <pre className="mt-1.5 p-2 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-xs font-mono text-[var(--muted)] overflow-x-auto whitespace-pre-wrap">
               {JSON.stringify(message.args, null, 2)}
             </pre>
           )}
@@ -196,14 +202,16 @@ export const CopilotToolMessage: React.FC<CopilotToolMessageProps> = ({
       {/* Результат исполнения */}
       {hasCard && (
         <div className="mt-2 pt-1.5 border-t border-[var(--line)]">
-          <button
+          <DenteButton
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={() => setShowResult(!showResult)}
-            className="flex items-center gap-1 text-[11px] font-medium text-[var(--teal)] hover:underline cursor-pointer select-none mb-1"
+            className="h-auto min-h-0 px-0 text-xs font-medium text-[var(--primary)] hover:underline mb-1"
+            rightIcon={<ChevronDown size={11} className={`transition-transform duration-200 ${showResult ? 'rotate-180' : ''}`} />}
           >
-            <span>{showResult ? 'Скрыть карточку результата' : 'Показать карточку результата'}</span>
-            <ChevronDown size={11} className={`transition-transform duration-200 ${showResult ? 'rotate-180' : ''}`} />
-          </button>
+            {showResult ? 'Скрыть карточку результата' : 'Показать карточку результата'}
+          </DenteButton>
           {showResult && (
             <CopilotResultCard
               toolName={message.name}

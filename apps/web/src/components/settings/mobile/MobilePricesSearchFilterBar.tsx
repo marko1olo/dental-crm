@@ -1,5 +1,6 @@
 import React from "react";
 import { Search, X } from "lucide-react";
+import { DenteButton } from "../../ui";
 import { CATEGORY_TABS } from "../pricelistEditorHelpers";
 
 interface MobilePricesSearchFilterBarProps {
@@ -37,44 +38,50 @@ export const MobilePricesSearchFilterBar: React.FC<MobilePricesSearchFilterBarPr
 						data-testid="input-mobile-price-search"
 					/>
 					{searchQuery && (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => setSearchQuery("")}
-							className="dente-search-clear absolute right-2.5 w-6 h-6 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] active:scale-95 transition-transform cursor-pointer"
+							className="dente-search-clear absolute right-2.5 w-6 h-6 min-h-0 p-0 rounded-full"
 							aria-label="Очистить поиск"
 						>
 							<X size={14} />
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			</div>
 
 			<div className="dente-filter-chips flex items-center gap-1.5 overflow-x-auto px-4 py-1.5 scrollbar-none overscroll-contain">
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => setSelectedCategory("all")}
 					className={`dente-filter-chip mobile-filter-chip ${selectedCategory === "all" ? "active" : ""}`}
 					data-active={selectedCategory === "all" ? "true" : undefined}
 				>
 					<span>Все</span>
 					<span className="chip-counter">{rawCatalogCount}</span>
-				</button>
+				</DenteButton>
 
 				{CATEGORY_TABS.filter((cat) => cat.id !== "all").map((cat) => {
 					const countInCat = rawCatalog.filter(
 						(s) => (s.category || "other") === cat.id,
 					).length;
 					return (
-						<button
+						<DenteButton
 							key={cat.id}
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => setSelectedCategory(cat.id)}
 							className={`dente-filter-chip mobile-filter-chip ${selectedCategory === cat.id ? "active" : ""}`}
 							data-active={selectedCategory === cat.id ? "true" : undefined}
 						>
 							<span>{cat.label}</span>
 							{countInCat > 0 && <span className="chip-counter">{countInCat}</span>}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

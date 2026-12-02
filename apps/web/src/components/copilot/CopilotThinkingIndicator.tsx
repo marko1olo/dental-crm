@@ -5,6 +5,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Brain, Check, ChevronDown, Sparkles, Terminal, Wrench } from "lucide-react";
+import { DenteButton } from "../ui/index.js";
 
 export type ClinicalPhaseType = "thinking" | "tool_call" | "synthesis";
 
@@ -67,34 +68,34 @@ export function CopilotThinkingIndicator({
 	const phaseLabel = phaseOverride || (currentToolName ? `Вызов инструмента: ${currentToolName}` : getClinicalThinkingPhase(elapsedSec, true, currentToolName, phaseOverride, thoughtProcess));
 
 	return (
-		<div className="copilot-thinking-card my-2 rounded-xl border border-[var(--teal,#0d9488)]/30 bg-[var(--teal-soft,rgba(13,148,136,0.06))] text-xs overflow-hidden shadow-xs" data-testid="copilot-thinking-indicator">
-			<button
-				type="button"
+		<div className="copilot-thinking-card my-2 rounded-xl border border-[var(--primary)]/30 bg-[var(--primary-soft)] text-xs overflow-hidden shadow-xs" data-testid="copilot-thinking-indicator">
+			<DenteButton
+				variant="ghost"
 				onClick={() => setIsExpanded((p) => !p)}
-				className="w-full p-2.5 flex items-center justify-between gap-2 text-left cursor-pointer hover:bg-[var(--teal,#0d9488)]/5 transition-colors select-none"
+				className="w-full p-2.5 h-auto flex items-center justify-between gap-2 text-left hover:bg-[var(--primary)]/5 select-none"
 				aria-expanded={isExpanded}
 			>
 				<div className="flex items-center gap-2 min-w-0">
-					<div className="w-5 h-5 rounded-md bg-[var(--teal,#0d9488)]/20 flex items-center justify-center text-[var(--teal,#0d9488)] shrink-0 animate-pulse">
+					<div className="w-5 h-5 rounded-md bg-[var(--primary)]/20 flex items-center justify-center text-[var(--primary)] shrink-0 animate-pulse">
 						<Brain size={12} className="animate-spin" style={{ animationDuration: "3.5s" }} />
 					</div>
 					<div className="min-w-0">
 						<div className="font-semibold text-[var(--ink)] flex items-center gap-1.5 truncate">
 							<span>{`Мышление модели (${durationText}) • Ход клинических рассуждений • ${isExpanded ? "Свернуть" : "Раскрыть"}`}</span>
 						</div>
-						<div className="flex items-center gap-1 text-[10px] text-[var(--teal,#0d9488)] font-medium truncate">
+						<div className="flex items-center gap-1 text-xs text-[var(--primary)] font-medium truncate">
 							<span>{phaseLabel}</span>
-							<span className="inline-block w-1.5 h-3 bg-[var(--teal,#0d9488)] animate-pulse rounded-[1px] ml-0.5 align-middle" data-testid="copilot-thinking-cursor" />
+							<span className="inline-block w-1.5 h-3 bg-[var(--primary)] animate-pulse rounded-[1px] ml-0.5 align-middle" data-testid="copilot-thinking-cursor" />
 						</div>
 					</div>
 				</div>
 				<div className="flex items-center gap-1.5 shrink-0">
-					<span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-[var(--teal,#0d9488)]/15 text-[var(--teal,#0d9488)] border border-[var(--teal,#0d9488)]/20">
+					<span className="px-1.5 py-0.5 rounded text-xs font-bold bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/20">
 						{speedMode === "turbo" ? "Турбо-поток" : "Консилиум CoT"}
 					</span>
 					<ChevronDown size={13} className={`text-[var(--muted)] transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}`} />
 				</div>
-			</button>
+			</DenteButton>
 
 			<div className="px-2.5 py-1 border-t border-[var(--line)]/40 bg-[var(--paper)]/60 flex items-center gap-1.5 text-[10px]">
 				<span className={`flex items-center gap-1 px-1.5 py-0.5 rounded ${phaseType === "thinking" ? "bg-[var(--teal,#0d9488)] text-white font-bold" : "text-[var(--teal,#0d9488)] font-semibold"}`}>{phaseType !== "thinking" ? <Check size={10} className="stroke-[2.5]" /> : <Brain size={10} />}<span>Размышление</span></span>

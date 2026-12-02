@@ -22,6 +22,7 @@ import {
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
+import { DenteBadge, DenteButton, DenteEmptyState, DenteVirtualTable } from "../../ui";
 
 function getAuthHeaders(): Record<string, string> {
 	return { "Content-Type": "application/json", ...getDenteAuthHeaders() };
@@ -147,7 +148,8 @@ export const MedflexSettingsTab: React.FC = () => {
 					showToast("Сгенерирован новый криптографический секрет", "info");
 				}
 			}
-		} catch {
+		} catch (err: unknown) {
+			clientLogger.warn("[MedflexSettingsTab] Ошибка генерации секрета:", err);
 			showToast("Не удалось сгенерировать секрет", "error");
 		}
 	};
@@ -289,14 +291,14 @@ export const MedflexSettingsTab: React.FC = () => {
 								placeholder="Ключ для подписи x-medflex-signature"
 								className="h-9 flex-1 rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 font-mono text-sm text-[var(--ink)] placeholder-[var(--ink-muted)]/50 focus:border-[var(--primary)] focus:outline-hidden"
 							/>
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
 								onClick={handleGenerateSecret}
-								className="inline-flex h-9 shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 text-xs font-medium text-[var(--ink)] transition-colors hover:bg-[var(--paper-soft)]"
+								leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 							>
-								<RefreshCw className="h-3.5 w-3.5" />
 								<span>Сгенерировать</span>
-							</button>
+							</DenteButton>
 						</div>
 						<p className="mt-1 text-xs text-[var(--ink-muted)]">
 							Укажите этот ключ в личном кабинете МедФлекс для криптографической защиты от поддельных записей
@@ -338,23 +340,19 @@ export const MedflexSettingsTab: React.FC = () => {
 							<span className="text-xs font-medium text-[var(--ink)]">
 								URL XML-прейскуранта (YML-фид)
 							</span>
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => handleCopy(pricelistUrl, "xml")}
-								className="inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-md border border-[var(--line)] bg-[var(--paper)] px-2.5 text-xs font-medium text-[var(--ink)] transition-colors hover:bg-[var(--paper-soft)]"
+								leftIcon={
+									copiedField === "xml"
+										? <Check className="w-3.5 h-3.5 text-[var(--success)] shrink-0" aria-hidden="true" />
+										: <Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+								}
 							>
-								{copiedField === "xml" ? (
-									<>
-										<Check className="h-3.5 w-3.5 text-[var(--success)]" />
-										<span>Скопировано</span>
-									</>
-								) : (
-									<>
-										<Copy className="h-3.5 w-3.5" />
-										<span>Копировать</span>
-									</>
-								)}
-							</button>
+								<span>{copiedField === "xml" ? "Скопировано" : "Копировать"}</span>
+							</DenteButton>
 						</div>
 						<div className="mt-1.5 truncate font-mono text-xs text-[var(--ink-muted)]">
 							{pricelistUrl}
@@ -367,23 +365,19 @@ export const MedflexSettingsTab: React.FC = () => {
 							<span className="text-xs font-medium text-[var(--ink)]">
 								URL входящего вебхука онлайн-записи
 							</span>
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => handleCopy(webhookUrl, "webhook")}
-								className="inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-md border border-[var(--line)] bg-[var(--paper)] px-2.5 text-xs font-medium text-[var(--ink)] transition-colors hover:bg-[var(--paper-soft)]"
+								leftIcon={
+									copiedField === "webhook"
+										? <Check className="w-3.5 h-3.5 text-[var(--success)] shrink-0" aria-hidden="true" />
+										: <Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+								}
 							>
-								{copiedField === "webhook" ? (
-									<>
-										<Check className="h-3.5 w-3.5 text-[var(--success)]" />
-										<span>Скопировано</span>
-									</>
-								) : (
-									<>
-										<Copy className="h-3.5 w-3.5" />
-										<span>Копировать</span>
-									</>
-								)}
-							</button>
+								<span>{copiedField === "webhook" ? "Скопировано" : "Копировать"}</span>
+							</DenteButton>
 						</div>
 						<div className="mt-1.5 truncate font-mono text-xs text-[var(--ink-muted)]">
 							{webhookUrl}
@@ -408,102 +402,98 @@ export const MedflexSettingsTab: React.FC = () => {
 					</span>
 				</div>
 
-				<div className="mt-4 overflow-hidden rounded-xl border border-[var(--line)]">
-					{doctors.length === 0 ? (
-						<div className="flex flex-col items-center justify-center p-8 text-center">
-							<UserCheck className="h-8 w-8 text-[var(--ink-muted)]/50" />
-							<p className="mt-2 text-sm text-[var(--ink-muted)]">
-								В клинике пока нет активных врачей для сопоставления
-							</p>
-						</div>
-					) : (
-						<>
-							{/* Десктопная таблица */}
-							<div className="hidden sm:block overflow-x-auto">
-								<table className="w-full text-left text-sm">
-									<thead className="border-b border-[var(--line)] bg-[var(--paper-soft)]/60 text-xs font-medium text-[var(--ink-muted)]">
-										<tr>
-											<th className="px-4 py-2.5">Врач клиники</th>
-											<th className="px-4 py-2.5">Внешний ID (ПроДокторов / МедФлекс)</th>
-											<th className="px-4 py-2.5 text-right">Синхронизация</th>
-										</tr>
-									</thead>
-									<tbody className="divide-y divide-[var(--line)]">
-										{doctors.map((doc) => (
-											<tr key={doc.staffId} className="hover:bg-[var(--paper-soft)]/30 transition-colors">
-												<td className="px-4 py-3">
-													<div className="font-medium text-[var(--ink)]">{doc.fullName}</div>
-													<div className="text-xs text-[var(--ink-muted)]">
-														{doc.specialties.length > 0 ? doc.specialties.join(", ") : doc.role}
-													</div>
-												</td>
-												<td className="px-4 py-3">
-													<input
-														type="text"
-														value={doc.externalDoctorId}
-														onChange={(e) => handleDoctorChange(doc.staffId, e.target.value, doc.isSyncEnabled)}
-														placeholder="ID врача на ПроДокторов"
-														className="h-8 w-full max-w-xs rounded-md border border-[var(--line)] bg-[var(--paper)] px-2.5 text-xs text-[var(--ink)] placeholder-[var(--ink-muted)]/50 focus:border-[var(--primary)] focus:outline-hidden"
-													/>
-												</td>
-												<td className="px-4 py-3 text-right">
-													<label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[var(--ink)] select-none">
-														<input
-															type="checkbox"
-															checked={doc.isSyncEnabled}
-															onChange={(e) => handleDoctorChange(doc.staffId, doc.externalDoctorId, e.target.checked)}
-															className="h-4 w-4 rounded-md border-[var(--line)] text-[var(--primary)] focus:ring-[var(--primary)]"
-														/>
-														<span>Активен</span>
-													</label>
-												</td>
-											</tr>
-										))}
-									</tbody>
-								</table>
-							</div>
-
-							{/* Мобильные карточки (Apple HIG) */}
-							<div className="sm:hidden divide-y divide-[var(--line)]">
-								{doctors.map((doc) => (
-									<div key={doc.staffId} className="p-3.5 space-y-2.5">
-										<div className="flex items-start justify-between gap-2">
-											<div>
-												<div className="font-medium text-sm text-[var(--ink)]">{doc.fullName}</div>
-												<div className="text-xs text-[var(--ink-muted)]">
-													{doc.specialties.length > 0 ? doc.specialties.join(", ") : doc.role}
-												</div>
-											</div>
-											<label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[var(--ink)] shrink-0 select-none">
-												<input
-													type="checkbox"
-													checked={doc.isSyncEnabled}
-													onChange={(e) => handleDoctorChange(doc.staffId, doc.externalDoctorId, e.target.checked)}
-													className="h-4 w-4 rounded-md border-[var(--line)] text-[var(--primary)] focus:ring-[var(--primary)]"
-												/>
-												<span>Активен</span>
-											</label>
-										</div>
-										<div>
-											<input
-												type="text"
-												value={doc.externalDoctorId}
-												onChange={(e) => handleDoctorChange(doc.staffId, e.target.value, doc.isSyncEnabled)}
-												placeholder="ID врача на ПроДокторов"
-												className="h-9 w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 text-xs text-[var(--ink)] placeholder-[var(--ink-muted)]/50 focus:border-[var(--primary)] focus:outline-hidden"
-											/>
+				<div className="mt-4">
+					<DenteVirtualTable
+						rows={doctors}
+						getRowKey={(doc) => doc.staffId}
+						rowHeightPx={60}
+						containerHeightPx={360}
+						ariaLabel="Сопоставление врачей клиники"
+						emptyState={
+							<DenteEmptyState
+								icon={<UserCheck className="w-8 h-8 stroke-1" />}
+								title="В клинике пока нет активных врачей для сопоставления"
+							/>
+						}
+						columns={[
+							{
+								key: "doctor",
+								header: "Врач клиники",
+								widthClass: "min-w-[180px]",
+								render: (doc) => (
+									<div>
+										<div className="font-medium text-[var(--ink)]">{doc.fullName}</div>
+										<div className="text-xs text-[var(--ink-muted)]">
+											{doc.specialties.length > 0 ? doc.specialties.join(", ") : doc.role}
 										</div>
 									</div>
-								))}
+								),
+							},
+							{
+								key: "externalId",
+								header: "Внешний ID (ПроДокторов и МедФлекс)",
+								render: (doc) => (
+									<input
+										type="text"
+										value={doc.externalDoctorId}
+										onChange={(e) => handleDoctorChange(doc.staffId, e.target.value, doc.isSyncEnabled)}
+										placeholder="ID врача на ПроДокторов"
+										className="h-8 w-full max-w-xs rounded-md border border-[var(--line)] bg-[var(--paper)] px-2.5 text-xs text-[var(--ink)] placeholder-[var(--ink-muted)]/50 focus:border-[var(--primary)] focus:outline-hidden"
+									/>
+								),
+							},
+							{
+								key: "sync",
+								header: "Синхронизация",
+								align: "right",
+								render: (doc) => (
+									<label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-[var(--ink)] select-none">
+										<input
+											type="checkbox"
+											checked={doc.isSyncEnabled}
+											onChange={(e) => handleDoctorChange(doc.staffId, doc.externalDoctorId, e.target.checked)}
+											className="h-4 w-4 rounded-md border-[var(--line)] text-[var(--primary)] focus:ring-[var(--primary)]"
+										/>
+										<span>Активен</span>
+									</label>
+								),
+							},
+						]}
+						renderMobileCard={(doc) => (
+							<div className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] space-y-2.5">
+								<div className="flex items-start justify-between gap-2">
+									<div>
+										<div className="font-medium text-sm text-[var(--ink)]">{doc.fullName}</div>
+										<div className="text-xs text-[var(--ink-muted)]">
+											{doc.specialties.length > 0 ? doc.specialties.join(", ") : doc.role}
+										</div>
+									</div>
+									<label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-[var(--ink)] shrink-0 select-none">
+										<input
+											type="checkbox"
+											checked={doc.isSyncEnabled}
+											onChange={(e) => handleDoctorChange(doc.staffId, doc.externalDoctorId, e.target.checked)}
+											className="h-4 w-4 rounded-md border-[var(--line)] text-[var(--primary)] focus:ring-[var(--primary)]"
+										/>
+										<span>Активен</span>
+									</label>
+								</div>
+								<input
+									type="text"
+									value={doc.externalDoctorId}
+									onChange={(e) => handleDoctorChange(doc.staffId, e.target.value, doc.isSyncEnabled)}
+									placeholder="ID врача на ПроДокторов"
+									className="h-11 w-full rounded-lg border border-[var(--line)] bg-[var(--paper)] px-3 text-sm text-[var(--ink)] placeholder-[var(--ink-muted)]/50 focus:border-[var(--primary)] focus:outline-hidden"
+								/>
 							</div>
-						</>
-					)}
+						)}
+					/>
 				</div>
 			</div>
 
 			{/* Карточка 4: Журнал последних вебхуков */}
 			<div className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-6 shadow-xs">
-				<div className="flex items-center justify-between">
+				<div className="flex items-center justify-between gap-2">
 					<div>
 						<h3 className="text-sm font-semibold text-[var(--ink)]">
 							Журнал последних входящих событий
@@ -512,144 +502,136 @@ export const MedflexSettingsTab: React.FC = () => {
 							История доставки и обработки запросов от МедФлекс и ПроДокторов
 						</p>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={loadData}
-						className="inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-md border border-[var(--line)] bg-[var(--paper)] px-2.5 text-xs font-medium text-[var(--ink)] transition-colors hover:bg-[var(--paper-soft)]"
+						leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 					>
-						<RefreshCw className="h-3 w-3" />
 						<span>Обновить</span>
-					</button>
+					</DenteButton>
 				</div>
 
-				<div className="mt-4 overflow-hidden rounded-xl border border-[var(--line)]">
-					{logs.length === 0 ? (
-						<div className="flex flex-col items-center justify-center p-8 text-center">
-							<Clock className="h-8 w-8 text-[var(--ink-muted)]/50" />
-							<p className="mt-2 text-sm text-[var(--ink-muted)]">
-								Входящих вебхуков пока не зафиксировано
-							</p>
-						</div>
-					) : (
-						<>
-							{/* Десктопная таблица */}
-							<div className="hidden sm:block overflow-x-auto">
-								<table className="w-full text-left text-sm">
-									<thead className="border-b border-[var(--line)] bg-[var(--paper-soft)]/60 text-xs font-medium text-[var(--ink-muted)]">
-										<tr>
-											<th className="px-4 py-2.5">Дата и время</th>
-											<th className="px-4 py-2.5">Событие</th>
-											<th className="px-4 py-2.5">Идентификатор доставки</th>
-											<th className="px-4 py-2.5 text-right">Статус</th>
-										</tr>
-									</thead>
-									<tbody className="divide-y divide-[var(--line)]">
-										{logs.map((log) => (
-											<tr key={log.id} className="hover:bg-[var(--paper-soft)]/30 transition-colors">
-												<td className="px-4 py-2.5 text-xs text-[var(--ink)]">
-													{new Date(log.createdAt).toLocaleString("ru-RU")}
-												</td>
-												<td className="px-4 py-2.5 text-xs font-medium text-[var(--ink)]">
-													{log.eventType === "booking_created"
-														? "Новая запись"
-														: log.eventType === "booking_cancelled"
-															? "Отмена записи"
-															: log.eventType}
-												</td>
-												<td className="px-4 py-2.5 font-mono text-xs text-[var(--ink-muted)]">
-													{log.deliveryId}
-												</td>
-												<td className="px-4 py-2.5 text-right">
-													<span
-														className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
-															log.status === "processed"
-																? "bg-[var(--success-soft)] text-[var(--success)]"
-																: log.status === "conflict"
-																	? "bg-[var(--warning-bg)] text-[var(--warning)]"
-																	: log.status === "error"
-																		? "bg-[var(--danger-soft)] text-[var(--danger)]"
-																		: "bg-[var(--paper-soft)] text-[var(--ink-muted)]"
-														}`}
-													>
-														{log.status === "processed"
-															? "Обработано"
-															: log.status === "conflict"
-																? "Конфликт"
-																: log.status === "error"
-																	? "Ошибка"
-																	: "Игнорировано"}
-													</span>
-												</td>
-											</tr>
-										))}
-									</tbody>
-								</table>
+				<div className="mt-4">
+					<DenteVirtualTable
+						rows={logs}
+						getRowKey={(log) => log.id}
+						rowHeightPx={48}
+						containerHeightPx={320}
+						ariaLabel="Журнал последних входящих событий"
+						emptyState={
+							<DenteEmptyState
+								icon={<Clock className="w-8 h-8 stroke-1" />}
+								title="Входящих вебхуков пока не зафиксировано"
+							/>
+						}
+						columns={[
+							{
+								key: "createdAt",
+								header: "Дата и время",
+								render: (log) => <span className="text-xs text-[var(--ink)]">{new Date(log.createdAt).toLocaleString("ru-RU")}</span>,
+							},
+							{
+								key: "eventType",
+								header: "Событие",
+								render: (log) => (
+									<span className="text-xs font-medium text-[var(--ink)]">
+										{log.eventType === "booking_created"
+											? "Новая запись"
+											: log.eventType === "booking_cancelled"
+												? "Отмена записи"
+												: log.eventType}
+									</span>
+								),
+							},
+							{
+								key: "deliveryId",
+								header: "Идентификатор доставки",
+								render: (log) => <span className="font-mono text-xs text-[var(--ink-muted)]">{log.deliveryId}</span>,
+							},
+							{
+								key: "status",
+								header: "Статус",
+								align: "right",
+								render: (log) => (
+									<DenteBadge
+										tone={
+											log.status === "processed"
+												? "success"
+												: log.status === "conflict"
+													? "warning"
+													: log.status === "error"
+														? "danger"
+														: "neutral"
+										}
+									>
+										{log.status === "processed"
+											? "Обработано"
+											: log.status === "conflict"
+												? "Конфликт"
+												: log.status === "error"
+													? "Ошибка"
+													: "Игнорировано"}
+									</DenteBadge>
+								),
+							},
+						]}
+						renderMobileCard={(log) => (
+							<div className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] space-y-1.5 text-xs">
+								<div className="flex items-center justify-between gap-2">
+									<span className="font-semibold text-[var(--ink)]">
+										{log.eventType === "booking_created"
+											? "Новая запись"
+											: log.eventType === "booking_cancelled"
+												? "Отмена записи"
+												: log.eventType}
+									</span>
+									<DenteBadge
+										tone={
+											log.status === "processed"
+												? "success"
+												: log.status === "conflict"
+													? "warning"
+													: log.status === "error"
+														? "danger"
+														: "neutral"
+										}
+									>
+										{log.status === "processed"
+											? "Обработано"
+											: log.status === "conflict"
+												? "Конфликт"
+												: log.status === "error"
+													? "Ошибка"
+													: "Игнорировано"}
+									</DenteBadge>
+								</div>
+								<div className="flex items-center justify-between gap-2 text-[var(--ink-muted)]">
+									<span>{new Date(log.createdAt).toLocaleString("ru-RU")}</span>
+									<span className="font-mono">{log.deliveryId}</span>
+								</div>
 							</div>
-
-							{/* Мобильные карточки событий (Apple HIG) */}
-							<div className="sm:hidden divide-y divide-[var(--line)]">
-								{logs.map((log) => (
-									<div key={log.id} className="p-3.5 space-y-1.5">
-										<div className="flex items-center justify-between gap-2">
-											<span className="text-xs font-semibold text-[var(--ink)]">
-												{log.eventType === "booking_created"
-													? "Новая запись"
-													: log.eventType === "booking_cancelled"
-														? "Отмена записи"
-														: log.eventType}
-											</span>
-											<span
-												className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
-													log.status === "processed"
-														? "bg-[var(--success-soft)] text-[var(--success)]"
-														: log.status === "conflict"
-															? "bg-[var(--warning-bg)] text-[var(--warning)]"
-															: log.status === "error"
-																? "bg-[var(--danger-soft)] text-[var(--danger)]"
-																: "bg-[var(--paper-soft)] text-[var(--ink-muted)]"
-												}`}
-											>
-												{log.status === "processed"
-													? "Обработано"
-													: log.status === "conflict"
-														? "Конфликт"
-														: log.status === "error"
-															? "Ошибка"
-															: "Игнорировано"}
-											</span>
-										</div>
-										<div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
-											<span>{new Date(log.createdAt).toLocaleString("ru-RU")}</span>
-											<span className="font-mono text-[11px]">{log.deliveryId}</span>
-										</div>
-									</div>
-								))}
-							</div>
-						</>
-					)}
+						)}
+					/>
 				</div>
 			</div>
 
 			{/* Футер: ровно 1 Primary CTA кнопка (Мандат 8am) */}
 			<div className="flex items-center justify-end gap-3 rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-4 shadow-xs">
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
 					onClick={handleSaveAll}
-					disabled={isSaving}
-					className="inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-[var(--primary)] px-4 text-sm font-medium text-white shadow-sm transition-colors hover:bg-[var(--primary-hover)] focus:outline-hidden disabled:opacity-60"
+					loading={isSaving}
+					leftIcon={
+						isSaving
+							? <RefreshCw className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+							: <Save className="w-4 h-4 shrink-0" aria-hidden="true" />
+					}
 				>
-					{isSaving ? (
-						<>
-							<RefreshCw className="h-4 w-4 animate-spin" />
-							<span>Сохранение...</span>
-						</>
-					) : (
-						<>
-							<Save className="h-4 w-4" />
-							<span>Сохранить настройки</span>
-						</>
-					)}
-				</button>
+					<span>{isSaving ? "Сохранение..." : "Сохранить настройки"}</span>
+				</DenteButton>
 			</div>
 		</div>
 	);

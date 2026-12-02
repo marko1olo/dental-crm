@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from "react";
-import { Search, Sparkles, X } from "lucide-react";
+import { Search, Sparkles } from "lucide-react";
 import type { CatalogServiceLookupItem } from "../treatmentPlanPricingEngine";
 import { loadCanonicalPricelist } from "../../catalog/pricelistCatalogData";
 import type { SplitCatalogCategoryGroup, SplitCatalogPanelProps } from "./splitCatalogTypes";
 import { SplitCatalogToothQuickBar } from "./SplitCatalogToothQuickBar";
 import { SplitCatalogCategoryAccordion } from "./SplitCatalogCategoryAccordion";
+import { DenteButton } from "../../ui/DenteButton";
+import { DenteInput } from "../../ui/DenteInput";
 
 export const SplitCatalogPanel: React.FC<SplitCatalogPanelProps> = ({
 	catalog,
@@ -61,31 +63,34 @@ export const SplitCatalogPanel: React.FC<SplitCatalogPanelProps> = ({
 						В Этап {activeStageNumber}: {activeStageTitle}
 					</span>
 				</div>
-				<div className="split-catalog-search-wrap">
-					<Search size={14} className="split-catalog-search-icon" />
-					<input
-						type="text"
-						value={searchQuery}
-						onChange={(e) => setSearchQuery(e.target.value)}
-						placeholder="Поиск услуги или кода A16.07..."
-						className="split-catalog-search-input"
-						data-testid="split-catalog-search-input"
-					/>
-					{searchQuery && (
-						<button type="button" onClick={() => setSearchQuery("")} className="split-catalog-search-clear" aria-label="Очистить поиск">
-							<X size={13} />
-						</button>
-					)}
-				</div>
+				<DenteInput
+					value={searchQuery}
+					onChange={(e) => setSearchQuery(e.target.value)}
+					onClear={searchQuery ? () => setSearchQuery("") : undefined}
+					placeholder="Поиск услуги или кода A16.07..."
+					leftIcon={<Search className="w-4 h-4" />}
+					data-testid="split-catalog-search-input"
+				/>
 				{availableCategories.length > 0 && (
 					<div className="split-catalog-category-chips">
-						<button type="button" onClick={() => setCategoryFilter("all")} className={`split-cat-chip ${categoryFilter === "all" ? "active" : ""}`}>
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							onClick={() => setCategoryFilter("all")}
+							className={`split-cat-chip sm:!h-7 ${categoryFilter === "all" ? "active !bg-[var(--primary-soft)] !text-[var(--primary)] !border-[var(--primary)]" : ""}`}
+						>
 							Все ({effectiveCatalog.length})
-						</button>
+						</DenteButton>
 						{availableCategories.map((cat) => (
-							<button key={cat} type="button" onClick={() => setCategoryFilter(cat)} className={`split-cat-chip ${categoryFilter === cat ? "active" : ""}`}>
+							<DenteButton
+								key={cat}
+								variant="secondary"
+								size="sm"
+								onClick={() => setCategoryFilter(cat)}
+								className={`split-cat-chip sm:!h-7 ${categoryFilter === cat ? "active !bg-[var(--primary-soft)] !text-[var(--primary)] !border-[var(--primary)]" : ""}`}
+							>
 								{cat}
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				)}
@@ -96,12 +101,26 @@ export const SplitCatalogPanel: React.FC<SplitCatalogPanelProps> = ({
 			{onApplyBundle && (
 				<div className="split-catalog-bundles-bar">
 					<span className="split-bundle-label">Быстрые пакеты:</span>
-					<button type="button" onClick={() => onApplyBundle("hygiene_turnkey", selectedTooth ?? undefined)} className="split-bundle-btn" data-testid="bundle-quick-hygiene">
-						<Sparkles size={11} /><span>Профгигиена</span>
-					</button>
-					<button type="button" onClick={() => onApplyBundle("caries_light", selectedTooth ?? undefined)} className="split-bundle-btn" data-testid="bundle-quick-caries">
-						<Sparkles size={11} /><span>Кариес под ключ</span>
-					</button>
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						onClick={() => onApplyBundle("hygiene_turnkey", selectedTooth ?? undefined)}
+						className="split-bundle-btn sm:!h-7"
+						data-testid="bundle-quick-hygiene"
+						leftIcon={<Sparkles className="w-3 h-3 text-[var(--primary)]" />}
+					>
+						Профгигиена
+					</DenteButton>
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						onClick={() => onApplyBundle("caries_light", selectedTooth ?? undefined)}
+						className="split-bundle-btn sm:!h-7"
+						data-testid="bundle-quick-caries"
+						leftIcon={<Sparkles className="w-3 h-3 text-[var(--primary)]" />}
+					>
+						Кариес под ключ
+					</DenteButton>
 				</div>
 			)}
 

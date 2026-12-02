@@ -3,6 +3,7 @@ import { Check, ChevronDown, ChevronUp, Layers } from "lucide-react";
 import type { TreatmentPlanTier, TreatmentPlanTierId } from "../types";
 import { formatPlanPriceRub } from "../planPricing";
 import { isMicroConsumable } from "../treatmentPlanConsumables";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface TierCardStagesAccordionProps {
 	readonly tier: TreatmentPlanTier;
@@ -19,17 +20,18 @@ export const TierCardStagesAccordion: React.FC<TierCardStagesAccordionProps> = (
 }) => {
 	return (
 		<div className="pt-1.5 border-t border-[var(--line,var(--border,#cbd5e1))]/60">
-			<button
-				type="button"
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				onClick={(e) => onToggleStagesExpand(e, tier.tierId)}
-				className="w-full min-h-[44px] sm:min-h-[32px] sm:h-8 flex items-center justify-between text-xs font-bold text-[var(--ink,#0f172a)] hover:text-[var(--teal,var(--brand-primary))] cursor-pointer py-1.5"
+				className="!w-full max-md:!min-h-[44px] sm:!h-8 !justify-between !px-1 text-xs font-bold text-[var(--ink)]"
 			>
 				<span className="flex items-center gap-1.5 min-w-0">
-					<Layers size={14} className="text-[var(--teal,var(--brand-primary))] shrink-0" />
+					<Layers size={14} className="text-[var(--primary)] shrink-0" />
 					<span className="truncate">Клинические этапы I, II, III ({tier.stages.length})</span>
 				</span>
 				{isExpandedStages ? <ChevronUp size={14} className="shrink-0" /> : <ChevronDown size={14} className="shrink-0" />}
-			</button>
+			</DenteButton>
 
 			{isExpandedStages && (
 				<div

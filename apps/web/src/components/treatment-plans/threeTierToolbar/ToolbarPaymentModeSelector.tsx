@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteSegmented } from "../../ui/DenteSegmented";
 
 export interface ToolbarPaymentModeSelectorProps {
 	readonly activePaymentMode: "installment" | "staged" | "discount";
@@ -10,32 +11,17 @@ export const ToolbarPaymentModeSelector: React.FC<ToolbarPaymentModeSelectorProp
 	onPaymentModeChange,
 }) => {
 	return (
-		<div
-			className="tp-segmented-bar shrink-0 flex-nowrap overflow-x-auto scrollbar-none"
-			role="group"
-			aria-label="Режим расчета оплаты"
-		>
-			<button
-				type="button"
-				onClick={() => onPaymentModeChange("installment")}
-				className={`tp-status-btn status-draft ${activePaymentMode === "installment" ? "active" : ""}`}
-			>
-				<span>Рассрочка 0%</span>
-			</button>
-			<button
-				type="button"
-				onClick={() => onPaymentModeChange("staged")}
-				className={`tp-status-btn status-draft ${activePaymentMode === "staged" ? "active" : ""}`}
-			>
-				<span>Этапы (30/40/30)</span>
-			</button>
-			<button
-				type="button"
-				onClick={() => onPaymentModeChange("discount")}
-				className={`tp-status-btn status-draft ${activePaymentMode === "discount" ? "active" : ""}`}
-			>
-				<span>Скидка 5% (100%)</span>
-			</button>
-		</div>
+		<DenteSegmented<"installment" | "staged" | "discount">
+			size="sm"
+			value={activePaymentMode}
+			onChange={onPaymentModeChange}
+			ariaLabel="Режим расчета оплаты"
+			className="shrink-0"
+			options={[
+				{ value: "installment", label: "Рассрочка 0%" },
+				{ value: "staged", label: "Этапы (30/40/30)" },
+				{ value: "discount", label: "Скидка 5% (100%)" },
+			]}
+		/>
 	);
 };

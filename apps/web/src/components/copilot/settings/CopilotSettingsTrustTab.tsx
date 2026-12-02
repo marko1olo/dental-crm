@@ -8,6 +8,7 @@ import React from "react";
 import { Lock, ShieldAlert, ShieldCheck, Zap } from "lucide-react";
 import type { AiTrustLevel, GranularAgentPermissions } from "../../../store/copilotStore";
 import { CopilotSettingsGranularPermissions } from "./CopilotSettingsGranularPermissions";
+import { DenteButton } from "../../ui/index.js";
 
 export const TRUST_LEVELS: Array<{
 	id: AiTrustLevel;
@@ -72,34 +73,34 @@ export function CopilotSettingsTrustTab({
 						const isSelected = normalizedActive === lvl.id;
 						const Icon = lvl.icon;
 						return (
-							<button
+							<DenteButton
 								key={lvl.id}
-								type="button"
+								variant="ghost"
 								onClick={() => setTrustLevel(lvl.id)}
-								className={`p-2.5 rounded-xl border text-left flex items-start gap-3 transition-all cursor-pointer ${
+								className={`w-full h-auto p-2.5 rounded-xl border text-left flex items-start justify-start gap-3 font-normal transition-all ${
 									isSelected
-										? "border-[var(--teal,#0d9488)] bg-[var(--teal-soft,rgba(13,148,136,0.08))] shadow-sm"
+										? "border-[var(--primary)] bg-[var(--primary-soft)] shadow-sm"
 										: "border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)]"
 								}`}
 								data-testid={`copilot-trust-level-${lvl.id}`}
 							>
 								<div className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
-									isSelected ? "bg-[var(--teal,#0d9488)] text-white" : "bg-[var(--paper-soft)] text-[var(--muted)]"
+									isSelected ? "bg-[var(--primary)] text-white" : "bg-[var(--paper-soft)] text-[var(--muted)]"
 								}`}>
 									<Icon size={14} />
 								</div>
 								<div className="flex-1 min-w-0">
 									<div className="flex items-center justify-between gap-2">
 										<span className="font-bold text-[var(--ink)]">{lvl.title}</span>
-										<span className={`text-[10px] px-1.5 py-0.2 rounded font-semibold ${
-											isSelected ? "bg-[var(--teal,#0d9488)]/20 text-[var(--teal,#0d9488)]" : "bg-[var(--paper-soft)] text-[var(--muted)]"
+										<span className={`text-xs px-1.5 py-0.5 rounded font-semibold ${
+											isSelected ? "bg-[var(--primary)]/20 text-[var(--primary)]" : "bg-[var(--paper-soft)] text-[var(--muted)]"
 										}`}>
 											{lvl.badge}
 										</span>
 									</div>
-									<p className="mt-0.5 text-[11px] text-[var(--muted)] leading-relaxed">{lvl.description}</p>
+									<p className="mt-0.5 text-xs text-[var(--muted)] leading-relaxed whitespace-normal">{lvl.description}</p>
 								</div>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

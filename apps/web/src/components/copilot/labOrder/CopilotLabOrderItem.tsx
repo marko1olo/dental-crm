@@ -3,6 +3,7 @@ import { Package, Clock, Sparkles } from 'lucide-react';
 import type { LabOrderItem, SelectIdHandler } from '../copilotTypes';
 import { formatDateTime } from '../useCopilotFormat';
 import { LAB_STATUS_MAP } from './labOrderStatusMap';
+import { DenteButton } from '../../ui/index.js';
 
 export interface CopilotLabOrderItemProps {
   order: LabOrderItem;
@@ -25,21 +26,21 @@ export const CopilotLabOrderItem: React.FC<CopilotLabOrderItemProps> = ({ order,
   const teethText = order.teeth ? order.teeth.join(', ') : order.tooth_number || order.tooth;
 
   return (
-    <div className="p-3 rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] hover:border-[var(--teal)] transition-all shadow-sm space-y-2">
+    <div className="p-3 rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] hover:border-[var(--primary)] transition-all shadow-sm space-y-2">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span className="font-mono text-[11px] font-bold text-[var(--teal)] bg-[var(--teal-soft)] px-1.5 py-0.5 rounded border border-[var(--teal-surface)]">
+            <span className="font-mono text-xs font-bold text-[var(--primary)] bg-[var(--primary-soft)] px-1.5 py-0.5 rounded border border-[var(--primary)]/25">
               № {orderId}
             </span>
             <span className="font-semibold text-xs text-[var(--ink)] truncate">{prosthesis}</span>
           </div>
-          {order.patient_name && <p className="text-[11px] text-[var(--muted)] mt-0.5">Пациент: {order.patient_name}</p>}
+          {order.patient_name && <p className="text-xs text-[var(--muted)] mt-0.5">Пациент: {order.patient_name}</p>}
         </div>
 
         {shade && (
           <span
-            className="px-2 py-0.5 text-[11px] font-bold rounded-md bg-amber-50 text-amber-900 border border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700/50 shrink-0 shadow-xs flex items-center gap-1"
+            className="px-2 py-0.5 text-xs font-bold rounded-md bg-amber-50 text-amber-900 border border-amber-300 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700/50 shrink-0 shadow-xs flex items-center gap-1"
             title={`VITA расцветка: ${shade}`}
           >
             <Sparkles className="w-3 h-3 text-amber-500" />
@@ -48,7 +49,7 @@ export const CopilotLabOrderItem: React.FC<CopilotLabOrderItemProps> = ({ order,
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[var(--line)] text-[11px]">
+      <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[var(--line)] text-xs">
         <span
           className="px-2 py-0.5 rounded-full font-medium flex items-center gap-1.5"
           style={{ backgroundColor: statusConfig.bg, color: statusConfig.fg }}
@@ -65,26 +66,28 @@ export const CopilotLabOrderItem: React.FC<CopilotLabOrderItemProps> = ({ order,
 
         {etaText && (
           <span className="text-[var(--muted)] ml-auto flex items-center gap-1">
-            <Clock className="w-3 h-3 text-[var(--teal)] shrink-0" />
+            <Clock className="w-3 h-3 text-[var(--primary)] shrink-0" />
             <span>Готовность: <strong className="text-[var(--ink)]">{etaText}</strong></span>
           </span>
         )}
       </div>
 
       {order.lab_name && (
-        <div className="text-[10px] text-[var(--muted)] truncate">
+        <div className="text-xs text-[var(--muted)] truncate">
           Лаборатория: <span className="text-[var(--ink)] font-medium">{order.lab_name}</span>
         </div>
       )}
 
       {onSelectOrder && (
-        <button
-          type="button"
+        <DenteButton
+          variant="secondary"
+          size="sm"
+          fullWidth
           onClick={() => onSelectOrder(orderId)}
-          className="w-full mt-1 py-1 rounded bg-[var(--paper-soft)] hover:bg-[var(--teal-soft)] text-[var(--ink)] hover:text-[var(--teal)] text-xs font-medium border border-[var(--line)] hover:border-[var(--teal-surface)] transition-colors"
+          className="mt-1"
         >
           Открыть наряд в ортопедии
-        </button>
+        </DenteButton>
       )}
     </div>
   );

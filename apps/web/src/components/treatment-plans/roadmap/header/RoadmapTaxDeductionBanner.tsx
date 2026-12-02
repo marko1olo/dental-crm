@@ -2,6 +2,7 @@ import React from "react";
 import { Coins, FileBadge } from "lucide-react";
 import type { calculatePlanTaxDeductionBreakdown } from "@dental/shared";
 import { formatKopecksToRubExact } from "../roadmapPriceHelpers.js";
+import { DenteButton } from "../../../ui/DenteButton";
 
 export interface RoadmapTaxDeductionBannerProps {
 	readonly taxBreakdown: ReturnType<typeof calculatePlanTaxDeductionBreakdown>;
@@ -47,15 +48,16 @@ export const RoadmapTaxDeductionBanner: React.FC<RoadmapTaxDeductionBannerProps>
 			</div>
 
 			<div className="flex-shrink-0 flex items-center">
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onRequestTaxCertificate}
-					className="min-h-[44px] sm:min-h-[32px] sm:h-8 px-3 rounded-xl bg-[var(--paper-strong,#0f172a)] border border-sky-500/30 text-sky-600 dark:text-sky-300 hover:text-sky-700 dark:hover:white hover:bg-sky-500/20 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+					className="max-md:min-h-[44px]"
 					data-testid="request-tax-cert-btn"
+					leftIcon={<FileBadge className="w-3.5 h-3.5 text-[var(--primary)]" />}
 				>
-					<FileBadge className="w-3.5 h-3.5" />
-					<span>Справка для ФНС</span>
-				</button>
+					Справка для ФНС
+				</DenteButton>
 			</div>
 		</div>
 	);

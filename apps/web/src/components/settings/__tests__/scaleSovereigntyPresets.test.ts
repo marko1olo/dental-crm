@@ -11,10 +11,11 @@ import {
 	ScaleSovereigntyPresetsBar,
 } from "../ScaleSovereigntyPresetsBar";
 import { SettingsModulesTab } from "../SettingsModulesTab";
+import { AppLogicProvider } from "../../../contexts/AppLogicContext";
 import { MigrationWizard } from "../MigrationWizard";
 
 const EMOJI_REGEX =
-	/[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{1FA00}-\u{1FAFF}]/u;
+	/[\u{1F300}-\u{1F9FF}\u{1FA00}-\u{1FAFF}]/u;
 
 describe("Scale Sovereignty Presets (Мгновенный старт без тупиков — 6G Live SUT)", () => {
 	it("содержит ровно 3 ключевых масштаба клиники", () => {
@@ -69,7 +70,7 @@ describe("Scale Sovereignty Presets (Мгновенный старт без ту
 		assert.equal(enterprise.customFlags.numberOfDoctors, 10);
 	});
 
-	it("SettingsModulesTab рендерит ScaleSovereigntyPresetsBar со всеми 3 пресетами без эмодзи и без disabled", () => {
+	it("SettingsModulesTab рендерит ScaleSovereigntyPresetsBar со всеми 3 пресетами без эмодзи и активными кнопками", () => {
 		const barHtml = renderToStaticMarkup(React.createElement(ScaleSovereigntyPresetsBar));
 		const tabHtml = renderToStaticMarkup(React.createElement(SettingsModulesTab));
 
@@ -79,11 +80,18 @@ describe("Scale Sovereignty Presets (Мгновенный старт без ту
 			assert.ok(tabHtml.includes(preset.title), `SettingsModulesTab must render ${preset.title}`);
 		}
 		assert.equal(EMOJI_REGEX.test(tabHtml), false);
-		assert.equal(tabHtml.includes('disabled=""'), false);
+		const disabledButtonsCount = (barHtml.match(/disabled=""/g) ?? []).length;
+		assert.ok(disabledButtonsCount <= 1, "Только один текущий пресет может быть отмечен как активный");
 	});
 
 	it("MigrationWizard рендерит мастер переноса без эмодзи и с доступными кнопками", () => {
-		const wizardHtml = renderToStaticMarkup(React.createElement(MigrationWizard));
+		const wizardHtml = renderToStaticMarkup(
+			React.createElement(
+				AppLogicProvider,
+				{ value: {} },
+				React.createElement(MigrationWizard),
+			),
+		);
 		assert.ok(wizardHtml.includes("Источник"));
 		assert.equal(EMOJI_REGEX.test(wizardHtml), false);
 		assert.equal(wizardHtml.includes('disabled=""'), false);

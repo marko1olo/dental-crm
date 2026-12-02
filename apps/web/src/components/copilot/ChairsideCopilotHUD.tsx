@@ -28,6 +28,7 @@ import { useCopilotStore } from "../../store/copilotStore";
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import "./ChairsideCopilotHUD.css";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { DenteButton } from "../ui/index.js";
 
 export {
   type ChairsideCopilotHUDProps, type ChairsideThoughtStep, type ChairsideToothProposal,
@@ -303,8 +304,10 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
         className={`chairside-copilot-hud ${isDocked ? "chairside-copilot-hud--docked" : "chairside-copilot-hud--floating"} ${className}`}
         data-testid="chairside-copilot-hud-minimized"
       >
-        <button
+        <DenteButton
           type="button"
+          variant="secondary"
+          size="sm"
           onClick={() => setIsMinimized(false)}
           className="chairside-hud-pill"
           data-testid="btn-chairside-hud-expand"
@@ -313,7 +316,7 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
           <div className="chairside-hud-pill-icon" />
           <span>Копилот у кресла</span>
           <span className="chairside-hud-pill-badge">Готов</span>
-        </button>
+        </DenteButton>
       </div>
     );
   }
@@ -392,39 +395,46 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
                   <AlertCircle size={14} className="text-[var(--warn)] shrink-0" />
                   <span className="font-medium">{fallbackBanner}</span>
                 </div>
-                <button
+                <DenteButton
                   type="button"
+                  variant="secondary"
+                  size="sm"
                   onClick={() => useCopilotStore.getState().setSettingsOpen(true)}
-                  className="px-2.5 py-1 text-xs font-medium rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--line)] cursor-pointer transition-colors"
                 >
                   Настройки
-                </button>
+                </DenteButton>
               </div>
             )}
 
             {/* Quick Clinical Presets Chips */}
             <div className="chairside-hud-presets flex flex-row overflow-x-auto no-scrollbar gap-2 py-1 max-sm:flex-nowrap shrink-0" role="toolbar" aria-label="Клинические сценарии">
-              <button
+              <DenteButton
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => handleSelectPreset(0)}
-                className={`chairside-hud-preset-chip shrink-0 whitespace-nowrap btn-preset-caries-16 ${activePresetIndex === 0 ? "chairside-hud-preset-chip--active" : ""}`}
+                className={`chairside-hud-preset-chip shrink-0 whitespace-nowrap btn-preset-caries-16 ${activePresetIndex === 0 ? "chairside-hud-preset-chip--active border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold" : ""}`}
               >
-                {activeTooth ? `Кариес ${activeTooth} (пломба + анестезия)` : "Кариес 16 (пломба + анестезия)"}
-              </button>
-              <button
+                {activeTooth ? `Кариес ${activeTooth} (пломба и анестезия)` : "Кариес 16 (пломба и анестезия)"}
+              </DenteButton>
+              <DenteButton
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => handleSelectPreset(1)}
-                className={`chairside-hud-preset-chip shrink-0 whitespace-nowrap btn-preset-pulpitis-26 ${activePresetIndex === 1 ? "chairside-hud-preset-chip--active" : ""}`}
+                className={`chairside-hud-preset-chip shrink-0 whitespace-nowrap btn-preset-pulpitis-26 ${activePresetIndex === 1 ? "chairside-hud-preset-chip--active border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold" : ""}`}
               >
                 Пульпит 26 (эндодонтия 3 канала)
-              </button>
-              <button
+              </DenteButton>
+              <DenteButton
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => handleSelectPreset(2)}
-                className={`chairside-hud-preset-chip shrink-0 whitespace-nowrap btn-preset-hygiene ${activePresetIndex === 2 ? "chairside-hud-preset-chip--active" : ""}`}
+                className={`chairside-hud-preset-chip shrink-0 whitespace-nowrap btn-preset-hygiene ${activePresetIndex === 2 ? "chairside-hud-preset-chip--active border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold" : ""}`}
               >
-                Профгигиена (Air-Flow + УЗ)
-              </button>
+                Профгигиена (Air-Flow и УЗ)
+              </DenteButton>
             </div>
 
             {/* Collapsible Thought Stream (ReAct reasoning steps) */}

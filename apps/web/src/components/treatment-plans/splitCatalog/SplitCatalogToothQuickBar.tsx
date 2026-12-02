@@ -1,5 +1,6 @@
 import React from "react";
 import { Smile } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface SplitCatalogToothQuickBarProps {
 	readonly selectedTooth: number | null;
@@ -22,25 +23,27 @@ export const SplitCatalogToothQuickBar: React.FC<SplitCatalogToothQuickBarProps>
 				<span>Целевой зуб (FDI):</span>
 			</div>
 			<div className="split-catalog-tooth-chips">
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={() => onSelectTooth(null)}
-					className={`split-tooth-chip ${selectedTooth === null ? "active" : ""}`}
+					className={`split-tooth-chip sm:!h-7 ${selectedTooth === null ? "active !bg-[var(--primary-soft)] !text-[var(--primary)] !border-[var(--primary)]" : ""}`}
 					data-testid="tooth-chip-none"
 					title="Без привязки к конкретному зубу (общая манипуляция)"
 				>
 					Общее
-				</button>
+				</DenteButton>
 				{COMMON_TEETH.map((tooth) => (
-					<button
+					<DenteButton
 						key={tooth}
-						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => onSelectTooth(selectedTooth === tooth ? null : tooth)}
-						className={`split-tooth-chip ${selectedTooth === tooth ? "active" : ""}`}
+						className={`split-tooth-chip sm:!h-7 ${selectedTooth === tooth ? "active !bg-[var(--primary-soft)] !text-[var(--primary)] !border-[var(--primary)]" : ""}`}
 						data-testid={`tooth-chip-${tooth}`}
 					>
 						{tooth}
-					</button>
+					</DenteButton>
 				))}
 				<select
 					value={selectedTooth ?? ""}

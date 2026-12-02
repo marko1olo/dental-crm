@@ -142,7 +142,7 @@ export function SettingsReportingTab() {
 
 				<section className="profile-section-card">
 					<div className="profile-section-header">
-						<div className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">
+						<div className="p-2.5 rounded-xl bg-[var(--paper-soft)] text-[var(--ink-muted)] border border-[var(--line)]">
 							<Database size={24} />
 						</div>
 						<div className="profile-section-title">

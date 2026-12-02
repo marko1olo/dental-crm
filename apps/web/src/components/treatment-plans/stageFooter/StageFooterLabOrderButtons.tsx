@@ -5,6 +5,7 @@ import type { TreatmentPlanStage } from "../types";
 import type { StageFooterActionFlags } from "./stageFooterHelpers";
 import { useWorkspaceProfile } from "../../../hooks/useWorkspaceProfile";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface StageFooterLabOrderButtonsProps {
 	readonly stage: TreatmentPlanStage;
@@ -32,8 +33,9 @@ export const StageFooterLabOrderButtons: React.FC<StageFooterLabOrderButtonsProp
 	return (
 		<>
 			{onOpenLabOrder && flags.isLabOrderEligible && (
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={() => {
 						onClose();
 						onOpenLabOrder(stageTeeth.length > 0 ? stageTeeth : undefined, {
@@ -46,31 +48,32 @@ export const StageFooterLabOrderButtons: React.FC<StageFooterLabOrderButtonsProp
 							doctorName: stage.assignedDoctorName ?? stage.doctorName,
 						});
 					}}
-					className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[var(--ink,#0f172a)] hover:bg-[var(--paper-soft,#f8fafc)] transition-colors flex items-center gap-2 cursor-pointer touch-manipulation h-8"
+					className="!w-full !justify-start !px-2.5 text-xs font-semibold"
 					title="Оформить наряд-заказ в зуботехническую лабораторию"
 					data-testid={`stage-${stage.stageNumber}-lab-order-btn`}
 					role="menuitem"
+					leftIcon={<DentalLabOrder size={14} className="text-[var(--primary)] shrink-0" />}
 				>
-					<DentalLabOrder size={14} className="text-[var(--teal,var(--brand-primary))] shrink-0" />
-					<span>Наряд-заказ в ЗТЛ</span>
-				</button>
+					Наряд-заказ в ЗТЛ
+				</DenteButton>
 			)}
 
 			{onOneClickLabOrder && flags.isLabOrderEligible && (
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={() => {
 						onClose();
 						onOneClickLabOrder(stageTeeth.length > 0 ? stageTeeth : undefined);
 					}}
-					className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-bold text-amber-900 dark:text-amber-200 hover:bg-amber-500/15 transition-colors flex items-center gap-2 cursor-pointer touch-manipulation h-8"
+					className="!w-full !justify-start !px-2.5 text-xs font-bold !text-amber-900 dark:!text-amber-200 hover:!bg-amber-500/15"
 					title="Оформить наряд в ЗТЛ (Диоксид циркония / E.max, цвет VITA A2, +7 раб. дней)"
 					data-testid={`stage-${stage.stageNumber}-lab-order-one-click-btn`}
 					role="menuitem"
+					leftIcon={<Zap className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />}
 				>
-					<Zap size={14} className="text-amber-600 dark:text-amber-400 shrink-0" />
-					<span>Наряд ЗТЛ (Цирконий A2)</span>
-				</button>
+					Наряд ЗТЛ (Цирконий A2)
+				</DenteButton>
 			)}
 		</>
 	);

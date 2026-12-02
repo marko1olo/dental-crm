@@ -1,5 +1,6 @@
 import React from "react";
 import { ReceiptText, X } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 interface MobilePriceDrawerHeaderProps {
 	isNew: boolean;
@@ -40,15 +41,16 @@ export const MobilePriceDrawerHeader: React.FC<MobilePriceDrawerHeaderProps> = (
 						)}
 					</div>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
 					onClick={onClose}
-					className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] active:bg-[var(--paper-soft)] transition-colors cursor-pointer"
+					className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-full p-0 text-[var(--muted)] hover:text-[var(--ink)]"
 					aria-label="Закрыть"
 					data-testid="btn-close-price-drawer"
 				>
-					<X size={20} />
-				</button>
+					<X className="w-4 h-4 shrink-0" />
+				</DenteButton>
 			</div>
 		</>
 	);

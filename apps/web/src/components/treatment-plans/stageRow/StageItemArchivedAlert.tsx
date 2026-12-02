@@ -1,6 +1,7 @@
 import React from "react";
 import { Archive, Check, RefreshCw } from "lucide-react";
 import type { TreatmentPlanItem } from "../types";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface StageItemArchivedAlertProps {
 	readonly item: TreatmentPlanItem;
@@ -62,27 +63,29 @@ export const StageItemArchivedAlert: React.FC<StageItemArchivedAlertProps> = ({
 			</div>
 
 			<div className="flex items-center gap-1.5 shrink-0 flex-wrap">
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={handleKeepAgreedPrice}
-					className="h-7 min-h-[28px] max-h-[28px] px-2.5 py-1 rounded-md text-[11px] font-bold text-emerald-800 dark:text-emerald-200 bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/30 cursor-pointer transition-colors shrink-0 flex items-center gap-1"
+					className="sm:!h-7 !text-emerald-800 dark:!text-emerald-200 !bg-emerald-500/20 !border-emerald-500/30 shrink-0"
 					title="Выполнить процедуру по согласованной цене плана без изменения сметы"
 					data-testid={`keep-agreed-price-btn-${item.id}`}
+					leftIcon={<Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />}
 				>
-					<Check size={12} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-					<span>Выполнить по согласованной цене</span>
-				</button>
+					Выполнить по согласованной цене
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={handleReplaceWithCatalog}
-					className="h-7 min-h-[28px] max-h-[28px] px-2.5 py-1 rounded-md text-[11px] font-bold text-teal-800 dark:text-teal-200 bg-teal-500/20 hover:bg-teal-500/30 border border-teal-500/30 cursor-pointer transition-colors shrink-0 flex items-center gap-1"
+					className="sm:!h-7 !text-[var(--primary)] !bg-[var(--primary-soft)] !border-[var(--primary)]/30 shrink-0"
 					title="Заменить процедуру на актуальную услугу из прайс-листа клиники"
 					data-testid={`replace-from-catalog-btn-${item.id}`}
+					leftIcon={<RefreshCw className="w-3 h-3 text-[var(--primary)] shrink-0" />}
 				>
-					<RefreshCw size={12} className="text-teal-600 dark:text-teal-400 shrink-0" />
-					<span>Заменить на актуальную из прайса</span>
-				</button>
+					Заменить на актуальную из прайса
+				</DenteButton>
 			</div>
 		</div>
 	);

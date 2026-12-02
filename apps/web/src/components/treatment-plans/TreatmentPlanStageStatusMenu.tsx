@@ -2,6 +2,7 @@ import React, { useRef, useEffect } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import type { TreatmentPlanStage, TreatmentPlanStageStatus } from "./types";
 import { STAGE_STATUS_CONFIG } from "./treatmentPlanStageConfig";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface TreatmentPlanStageStatusMenuProps {
 	readonly stage: TreatmentPlanStage;
@@ -42,18 +43,19 @@ export const TreatmentPlanStageStatusMenu: React.FC<TreatmentPlanStageStatusMenu
 
 	return (
 		<div className="relative inline-flex items-center" ref={statusMenuRef} onClick={(e) => e.stopPropagation()}>
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="sm"
 				onClick={(e) => { e.stopPropagation(); setIsStatusMenuOpen((p) => !p); }}
-				className={`text-[11.5px] px-2.5 py-0.5 rounded-full font-bold border ${statusConfig.badge} flex items-center gap-1 cursor-pointer hover:opacity-90 transition-opacity touch-manipulation`}
-				title="Смена статуса этапа (Черновик -> Согласован -> В работе -> Завершен)"
+				className={`!h-6 !px-2.5 !rounded-full text-[11.5px] font-bold border ${statusConfig.badge}`}
+				title="Смена статуса этапа: Черновик, Согласован, В работе, Завершён"
 				data-testid={`stage-${stage.stageNumber}-status-badge`}
 				aria-expanded={isStatusMenuOpen}
+				leftIcon={<StatusIcon className="w-3 h-3" />}
+				rightIcon={<ChevronDown className={`w-3 h-3 transition-transform ${isStatusMenuOpen ? "rotate-180" : ""}`} />}
 			>
-				<StatusIcon size={11} />
-				<span>{statusConfig.label}</span>
-				<ChevronDown size={10} className={`transition-transform ${isStatusMenuOpen ? "rotate-180" : ""}`} />
-			</button>
+				{statusConfig.label}
+			</DenteButton>
 
 			{isStatusMenuOpen && (
 				<div className="absolute left-0 top-full mt-1 z-50 flex flex-col gap-0.5 p-1 bg-[var(--paper-strong,var(--paper,#ffffff))] border border-[var(--line,var(--border,#cbd5e1))] rounded-xl shadow-xl min-w-[140px] text-xs animate-in fade-in zoom-in-95 duration-100" role="menu">
@@ -62,19 +64,20 @@ export const TreatmentPlanStageStatusMenu: React.FC<TreatmentPlanStageStatusMenu
 						const ItemIcon = cfg.icon;
 						const isCurrent = currentStatus === st;
 						return (
-							<button
+							<DenteButton
 								key={st}
-								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={(e) => onSelectStatus(st, e)}
-								className={`w-full text-left px-2 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-2 cursor-pointer transition-colors ${
-									isCurrent ? "bg-[var(--teal-soft,var(--paper-soft))] text-[var(--teal-dark,var(--teal))] font-bold" : "text-[var(--ink,#0f172a)] hover:bg-[var(--paper-soft,#f8fafc)]"
+								className={`!w-full !justify-start !px-2 text-xs font-semibold ${
+									isCurrent ? "!bg-[var(--primary-soft)] !text-[var(--primary)] font-bold" : ""
 								}`}
 								role="menuitem"
+								leftIcon={<ItemIcon className="w-3 h-3" />}
 							>
-								<ItemIcon size={12} />
-								<span>{cfg.label}</span>
-								{isCurrent && <Check size={12} className="ml-auto text-[var(--teal-dark,var(--teal))] shrink-0" />}
-							</button>
+								<span className="flex-1 text-left">{cfg.label}</span>
+								{isCurrent && <Check size={12} className="ml-auto text-[var(--primary)] shrink-0" />}
+							</DenteButton>
 						);
 					})}
 				</div>

@@ -1,5 +1,7 @@
 import React from "react";
 import { Check, FileText, Printer, Share2, X } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
+import { DenteSegmented } from "../ui/DenteSegmented";
 
 export interface TreatmentPlanContractPrintHeaderProps {
 	readonly viewMode: "patient_friendly" | "official_appendix";
@@ -33,70 +35,53 @@ export const TreatmentPlanContractPrintHeader: React.FC<TreatmentPlanContractPri
 			</div>
 
 			<div className="flex items-center gap-2 flex-wrap">
-				<div className="flex items-center gap-1 p-0.5 rounded-lg bg-[var(--line-subtle)] text-[11px] font-semibold">
-					<button
-						type="button"
-						onClick={() => setViewMode("patient_friendly")}
-						className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${
-							viewMode === "patient_friendly"
-								? "bg-[var(--paper)] text-[var(--primary)] shadow-xs font-semibold"
-								: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-						}`}
-						data-testid="contract-view-patient-friendly-btn"
-					>
-						Для пациента
-					</button>
-					<button
-						type="button"
-						onClick={() => setViewMode("official_appendix")}
-						className={`px-2.5 py-1 rounded-md transition-all cursor-pointer ${
-							viewMode === "official_appendix"
-								? "bg-[var(--paper)] text-[var(--primary)] shadow-xs font-semibold"
-								: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
-						}`}
-						data-testid="contract-view-official-btn"
-					>
-						Официальная смета
-					</button>
-				</div>
+				<DenteSegmented
+					size="sm"
+					value={viewMode}
+					onChange={setViewMode}
+					ariaLabel="Режим отображения сметы"
+					options={[
+						{ value: "patient_friendly", label: "Для пациента", testId: "contract-view-patient-friendly-btn" },
+						{ value: "official_appendix", label: "Официальная смета", testId: "contract-view-official-btn" },
+					]}
+				/>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onCopyForMessenger}
-					className="px-3 py-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] text-xs font-semibold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer active:scale-95"
 					title="Скопировать смету для отправки в WhatsApp или Telegram"
 					data-testid="contract-copy-messenger-btn"
+					leftIcon={
+						isCopiedMessenger ? (
+							<Check className="w-3.5 h-3.5 text-[var(--primary)]" />
+						) : (
+							<Share2 className="w-3.5 h-3.5 text-[var(--primary)]" />
+						)
+					}
 				>
-					{isCopiedMessenger ? (
-						<>
-							<Check size={14} className="text-[var(--primary)]" />
-							<span className="text-[var(--primary)]">Скопировано!</span>
-						</>
-					) : (
-						<>
-							<Share2 size={14} className="text-[var(--primary)]" />
-							<span>В мессенджер</span>
-						</>
-					)}
-				</button>
+					<span className={isCopiedMessenger ? "text-[var(--primary)]" : ""}>
+						{isCopiedMessenger ? "Скопировано!" : "В мессенджер"}
+					</span>
+				</DenteButton>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="primary"
+					size="sm"
 					onClick={() => window.print()}
-					className="px-3.5 py-1.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer active:scale-95"
 					data-testid="contract-print-btn"
+					leftIcon={<Printer className="w-3.5 h-3.5" />}
 				>
-					<Printer size={15} />
-					<span>Печать (Ctrl+P)</span>
-				</button>
-				<button
-					type="button"
+					Печать (Ctrl+P)
+				</DenteButton>
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={onClose}
-					className="p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors cursor-pointer"
+					className="!px-2"
 					aria-label="Закрыть"
-				>
-					<X size={18} />
-				</button>
+					leftIcon={<X className="w-4 h-4" />}
+				/>
 			</div>
 		</div>
 	);

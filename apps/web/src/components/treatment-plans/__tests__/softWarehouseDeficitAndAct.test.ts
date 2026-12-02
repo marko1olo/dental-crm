@@ -1,10 +1,12 @@
 /**
- * softWarehouseDeficitAndAct.test.ts — расчет дефицита и Акт выполненных работ (Мандат 8e п. 10).
- * (Мандат 8b: строго <= 120 строк).
+ * softWarehouseDeficitAndAct.test.ts — расчет дефицита, мягкий овердрафт и Акт выполненных работ (Мандат 8e п. 10).
  */
 
 import assert from "node:assert/strict";
 import test, { describe } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ActPrintActionBarButtons } from "../completedActPrint/actionBar/ActPrintActionBarButtons";
 import {
 	calculateStageMaterialRequirements,
 	generateCompletedWorksActAndWriteOff,
@@ -15,7 +17,8 @@ import { teethSampleOverdraft, zeroStockInventorySample } from "./helpers/overdr
 describe("Soft Warehouse Overdraft — Дефицит и Акт выполненных работ", () => {
 	test("1. Выявление дефицита ТМЦ при недостаточном складском остатке", () => {
 		const stages = generateTreatmentPlanStages(teethSampleOverdraft, undefined, 0, { isDemoMode: true });
-		const stage1 = stages[0]!;
+		const stage1 = stages[0];
+		assert.ok(stage1, "Первый этап плана должен быть сформирован");
 		const summary = calculateStageMaterialRequirements(stage1, zeroStockInventorySample);
 
 		assert.equal(summary.hasDeficit, true);
@@ -31,7 +34,8 @@ describe("Soft Warehouse Overdraft — Дефицит и Акт выполнен
 
 	test("2. Формирование Акта выполненных работ со спецификацией ТМЦ при мягком овердрафте", () => {
 		const stages = generateTreatmentPlanStages(teethSampleOverdraft, undefined, 0, { isDemoMode: true });
-		const stage1 = stages[0]!;
+		const stage1 = stages[0];
+		assert.ok(stage1, "Первый этап плана должен быть сформирован");
 
 		const actData = generateCompletedWorksActAndWriteOff({
 			stage: stage1,
@@ -50,33 +54,73 @@ describe("Soft Warehouse Overdraft — Дефицит и Акт выполнен
 
 		const hasDeficit = actData.writtenOffMaterials.some((m) => m.isDeficit);
 		assert.equal(hasDeficit, true);
-		assert.ok(actData.totalMaterialCostRub > 0);
 		assert.ok(actData.totalMaterialCostKopecks > 0);
 	});
 
-	test("3. Инвариант Мандата 8e п. 10: Списание с овердрафтом не блокируется", () => {
-		const hasDeficit = true;
-		const isExecuting = false;
+	test("3. ActPrintActionBarButtons не блокирует списание при дефиците склада (мягкий овердрафт)", () => {
+		const stages = generateTreatmentPlanStages(teethSampleOverdraft, undefined, 0, { isDemoMode: true });
+		const stage1 = stages[0];
+		assert.ok(stage1);
 
-		const oldDisabledLogic = isExecuting || hasDeficit;
-		assert.equal(oldDisabledLogic, true);
+		const actData = generateCompletedWorksActAndWriteOff({
+			stage: stage1,
+			contractNumber: "D-2026-OVERDRAFT-02",
+			patientId: "patient-overdraft-test",
+			patientName: "Смирнова Елена Васильевна",
+			doctorFullName: "Д-р Смирнов А.П.",
+			clinicName: "ООО «ДЕНТЕ СТОМАТОЛОГИЯ»",
+			inventoryItems: zeroStockInventorySample,
+		});
 
-		const newDisabledLogic = isExecuting;
-		assert.equal(newDisabledLogic, false);
+		const deficitHtml = renderToStaticMarkup(
+			React.createElement(ActPrintActionBarButtons, {
+				actData,
+				hasDeficit: true,
+				isExecuting: false,
+				showMicroConsumables: false,
+				microConsumablesCount: 0,
+				onConfirmExecuteWriteOff: () => {},
+				onPrint: () => {},
+				onClose: () => {},
+			}),
+		);
 
-		const buttonText = isExecuting
-			? "Проведение списания..."
-			: hasDeficit
-				? "Провести списание (Мягкий овердрафт склада)"
-				: "Провести списание ТМЦ";
+		assert.ok(deficitHtml.includes('data-testid="execute-act-writeoff-btn"'));
+		assert.ok(deficitHtml.includes("Провести списание (Мягкий овердрафт склада)"));
+		assert.ok(deficitHtml.includes("Овердрафт"));
+		assert.ok(deficitHtml.includes("до оприходования накладной"));
+		const hasHtmlDisabled = (html: string) => /<button[^>]*\sdisabled(?:\s*=|[\s>])/i.test(html);
+		assert.equal(hasHtmlDisabled(deficitHtml), false);
 
-		assert.equal(buttonText, "Провести списание (Мягкий овердрафт склада)");
+		const normalHtml = renderToStaticMarkup(
+			React.createElement(ActPrintActionBarButtons, {
+				actData,
+				hasDeficit: false,
+				isExecuting: false,
+				showMicroConsumables: false,
+				microConsumablesCount: 0,
+				onConfirmExecuteWriteOff: () => {},
+				onPrint: () => {},
+				onClose: () => {},
+			}),
+		);
+		assert.ok(normalHtml.includes("Провести списание ТМЦ"));
+		assert.equal(hasHtmlDisabled(normalHtml), false);
 
-		const tooltipText = hasDeficit
-			? "Позиции будут списаны с отрицательным остатком до оприходования накладной медсестрой (Мандат 8e п. 10, Мандат 8n п. 2)"
-			: "Провести списание расходных материалов ТМЦ";
-
-		assert.ok(tooltipText.includes("отрицательным остатком"));
-		assert.ok(tooltipText.includes("Мандат 8e"));
+		const busyHtml = renderToStaticMarkup(
+			React.createElement(ActPrintActionBarButtons, {
+				actData,
+				hasDeficit: true,
+				isExecuting: true,
+				showMicroConsumables: false,
+				microConsumablesCount: 0,
+				onConfirmExecuteWriteOff: () => {},
+				onPrint: () => {},
+				onClose: () => {},
+			}),
+		);
+		assert.ok(busyHtml.includes("Проведение списания..."));
+		assert.ok(busyHtml.includes('aria-busy="true"'));
+		assert.equal(hasHtmlDisabled(busyHtml), false);
 	});
 });

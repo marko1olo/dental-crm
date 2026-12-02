@@ -1,6 +1,7 @@
 import React from "react";
-import { UserCheck } from "lucide-react";
+import { UserCheck, X } from "lucide-react";
 import type { TreatmentPlanDoctorOption, TreatmentPlanStage } from "./types";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface TreatmentPlanStageDoctorSelectorProps {
 	readonly stage: TreatmentPlanStage;
@@ -25,15 +26,16 @@ export const TreatmentPlanStageDoctorSelector: React.FC<TreatmentPlanStageDoctor
 					<span>{stage.doctorName}</span>
 					{stage.doctorSpecialty && <span className="text-[10px] opacity-75 hidden sm:inline">· {stage.doctorSpecialty}</span>}
 					{onAssignStageDoctor && (
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							onClick={(e) => { e.stopPropagation(); onAssignStageDoctor(stage, null, null, null); }}
-							className="ml-0.5 text-[10px] text-[var(--ink-muted)] hover:text-[var(--danger)] cursor-pointer p-0.5"
+							className="!h-5 !w-5 !px-0 !ml-0.5 hover:!text-[var(--danger)]"
 							title="Снять назначение врача с этапа"
+							aria-label="Снять назначение врача с этапа"
 							data-testid={`clear-stage-doctor-btn-${stage.stageNumber}`}
-						>
-							×
-						</button>
+							leftIcon={<X className="w-3 h-3" />}
+						/>
 					)}
 				</span>
 			) : onAssignStageDoctor && doctors && doctors.length > 0 ? (

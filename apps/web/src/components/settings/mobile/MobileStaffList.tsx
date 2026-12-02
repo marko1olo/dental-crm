@@ -1,6 +1,7 @@
 import React from "react";
 import type { StaffMember } from "@dental/shared";
 import { KeyRound, Phone, ShieldCheck, Users } from "lucide-react";
+import { DenteButton } from "../../ui";
 import { staffRoleTitle } from "../settingsInviteRoles";
 
 interface MobileStaffListProps {
@@ -70,14 +71,15 @@ export const MobileStaffList: React.FC<MobileStaffListProps> = ({
 					</div>
 
 					<div className="flex items-center gap-2 pt-2 border-t border-[var(--line-subtle)]">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={() => onOpenPinModal(member)}
-							className="flex-1 min-h-[38px] h-9 px-3 rounded-lg text-xs font-semibold bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] hover:border-[var(--teal)] active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+							className="flex-1 min-h-[44px] h-11 px-3 rounded-lg text-xs font-semibold gap-1.5"
 						>
-							<KeyRound size={13} className="text-[var(--teal)]" />
+							<KeyRound className="w-4 h-4 shrink-0 text-[var(--teal)]" />
 							<span>PIN-код планшета</span>
-						</button>
+						</DenteButton>
 
 						<span className="text-xs font-mono text-[var(--muted)] px-2">
 							{member.phone || "телефон не указан"}

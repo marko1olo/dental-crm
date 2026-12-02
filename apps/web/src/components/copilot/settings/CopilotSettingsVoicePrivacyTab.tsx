@@ -8,6 +8,7 @@
 import React from "react";
 import { Command, HardDrive, Mic, Radio, Shield, Volume2 } from "lucide-react";
 import type { SpeechEngine, WebSpeechSensitivity } from "../../../store/copilotStore";
+import { DenteButton } from "../../ui/index.js";
 
 export interface CopilotSettingsVoicePrivacyTabProps {
 	speechEngine?: SpeechEngine;
@@ -66,20 +67,22 @@ export function CopilotSettingsVoicePrivacyTab({
 							{ id: "whisper" as SpeechEngine, label: "Whisper Cascade", note: "Медицинский словарь" },
 							{ id: "web_speech" as SpeechEngine, label: "Web Speech", note: "Встроенный в браузер" },
 						].map((item) => (
-							<button
+							<DenteButton
 								key={item.id}
 								type="button"
+								variant="secondary"
+								size="md"
 								onClick={() => setSpeechEngine(item.id)}
-								className={`p-2 rounded-lg border text-left cursor-pointer transition-all ${
+								className={`h-auto py-2 px-2.5 justify-start text-left flex-col items-start ${
 									speechEngine === item.id
-										? "border-[var(--teal,#0d9488)] bg-[var(--paper)] text-[var(--ink)] shadow-xs font-bold"
-										: "border-[var(--line)] bg-[var(--paper)]/50 text-[var(--muted)] hover:text-[var(--ink)]"
+										? "border-[var(--primary)] bg-[var(--paper)] text-[var(--ink)] font-bold"
+										: "bg-[var(--paper)]/50 text-[var(--muted)] hover:text-[var(--ink)]"
 								}`}
 								data-testid={`copilot-speech-engine-${item.id}`}
 							>
-								<div className="text-[11px] font-semibold">{item.label}</div>
-								<div className="text-[9px] text-[var(--muted)]">{item.note}</div>
-							</button>
+								<div className="text-xs font-semibold">{item.label}</div>
+								<div className="text-xs font-normal text-[var(--muted)]">{item.note}</div>
+							</DenteButton>
 						))}
 					</div>
 				</section>
@@ -135,13 +138,13 @@ export function CopilotSettingsVoicePrivacyTab({
 					placeholder="C:\Radiology\Export" data-testid="copilot-dropzone-path-input"
 					className="w-full h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-mono text-xs"
 				/>
-				<div className="flex flex-wrap items-center gap-2 pt-0.5 text-[10px] text-[var(--muted)]">
+				<div className="flex flex-wrap items-center gap-2 pt-0.5 text-xs text-[var(--muted)]">
 					<span>Быстрые пути:</span>
-					<button type="button" onClick={() => setLocalDropzonePath?.("C:\\Radiology\\Export")} className="text-[var(--primary)] hover:underline cursor-pointer bg-transparent">C:\Radiology\Export</button>
+					<DenteButton variant="ghost" size="sm" onClick={() => setLocalDropzonePath?.("C:\\Radiology\\Export")} className="h-auto px-1.5 py-0.5 text-xs text-[var(--primary)] hover:underline">C:\Radiology\Export</DenteButton>
 					<span>•</span>
-					<button type="button" onClick={() => setLocalDropzonePath?.("C:\\Planmeca\\Romexis\\Export")} className="text-[var(--primary)] hover:underline cursor-pointer bg-transparent">Romexis</button>
+					<DenteButton variant="ghost" size="sm" onClick={() => setLocalDropzonePath?.("C:\\Planmeca\\Romexis\\Export")} className="h-auto px-1.5 py-0.5 text-xs text-[var(--primary)] hover:underline">Romexis</DenteButton>
 					<span>•</span>
-					<button type="button" onClick={() => setLocalDropzonePath?.("C:\\Vatech\\Ez3D\\Export")} className="text-[var(--primary)] hover:underline cursor-pointer bg-transparent">Ez3D</button>
+					<DenteButton variant="ghost" size="sm" onClick={() => setLocalDropzonePath?.("C:\\Vatech\\Ez3D\\Export")} className="h-auto px-1.5 py-0.5 text-xs text-[var(--primary)] hover:underline">Ez3D</DenteButton>
 				</div>
 				<p className="text-[10px] text-[var(--muted)] m-0">
 					Локальный автоимпорт КЛКТ доступен в десктопном приложении; в браузере используется ручная загрузка файлов.

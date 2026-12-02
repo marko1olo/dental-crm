@@ -2,6 +2,7 @@ import React from 'react';
 import { Calendar, Stethoscope, FileText, CreditCard, Package, ChevronRight, Activity, Clock } from 'lucide-react';
 import type { TimelineEventItem, SelectIdHandler } from './copilotTypes';
 import { formatDateTime } from './useCopilotFormat';
+import { DenteButton } from '../ui/index.js';
 
 export interface CopilotTimelineCardProps {
   events: TimelineEventItem[];
@@ -56,18 +57,19 @@ export const CopilotTimelineCard: React.FC<CopilotTimelineCardProps> = ({
     <div className="space-y-2">
       <div className="flex items-center justify-between px-1">
         <span className="text-xs font-semibold tracking-wider text-[var(--muted)] flex items-center gap-1.5">
-          <Calendar className="w-4 h-4 text-[var(--teal)]" />
+          <Calendar className="w-4 h-4 text-[var(--primary)]" />
           <span>Клиническая хронология ({events.length})</span>
         </span>
         {patientId && onSelectPatient && (
-          <button
-            type="button"
+          <DenteButton
+            variant="ghost"
+            size="sm"
             onClick={() => onSelectPatient(patientId)}
-            className="text-xs font-semibold text-[var(--teal)] hover:underline flex items-center gap-0.5 min-h-[32px] px-1.5 py-1 rounded transition-colors"
+            className="text-xs font-semibold text-[var(--primary)] hover:underline gap-0.5 px-1.5"
+            rightIcon={<ChevronRight className="w-3.5 h-3.5" />}
           >
-            <span>Вся ЭМК</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
+            Вся ЭМК
+          </DenteButton>
         )}
       </div>
 

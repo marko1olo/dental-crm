@@ -10,6 +10,7 @@ import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { BeforeAfterSplitSlider, type BeforeAfterPhotoItem } from "../../photography/BeforeAfterSplitSlider";
 import type { TreatmentPlanTier } from "../treatmentPlanTypes";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface StudioPhotoProtocolTabProps {
 	readonly activeTier: TreatmentPlanTier;
@@ -159,28 +160,29 @@ export const StudioPhotoProtocolTab: React.FC<StudioPhotoProtocolTabProps> = ({
 				{categories.map((cat) => {
 					const isSelected = activeCategory === cat.id;
 					return (
-						<button
+						<DenteButton
 							key={cat.id}
-							type="button"
+							variant="secondary"
+							size="md"
 							role="tab"
 							aria-selected={isSelected}
 							onClick={() => setActiveCategory(cat.id)}
-							className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 ${
+							className={`!h-auto !p-3 !rounded-xl !text-left !flex-col !items-stretch !justify-between gap-1.5 ${
 								isSelected
-									? "bg-[var(--paper)] border-[var(--teal,#0d9488)] shadow-xs"
-									: "bg-[var(--paper-soft)] border-[var(--line)] hover:bg-[var(--line-subtle)]"
+									? "!bg-[var(--paper)] !border-[var(--primary)] shadow-xs"
+									: "!bg-[var(--paper-soft)]"
 							}`}
 						>
-							<div className="flex items-center justify-between gap-2">
-								<span className={`text-xs font-bold ${isSelected ? "text-[var(--teal,#0d9488)]" : "text-[var(--ink)]"}`}>
+							<div className="flex items-center justify-between gap-2 w-full">
+								<span className={`text-xs font-bold ${isSelected ? "text-[var(--primary)]" : "text-[var(--ink)]"}`}>
 									{cat.title}
 								</span>
-								<span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[var(--line-subtle)] text-[var(--muted)] shrink-0">
+								<span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[var(--line-subtle)] text-[var(--ink-muted)] shrink-0">
 									{cat.count} фото
 								</span>
 							</div>
-							<p className="text-[11px] text-[var(--muted)] m-0 leading-snug">{cat.description}</p>
-						</button>
+							<p className="text-[11px] text-[var(--ink-muted)] m-0 leading-snug font-normal whitespace-normal">{cat.description}</p>
+						</DenteButton>
 					);
 				})}
 			</div>

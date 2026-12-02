@@ -3,6 +3,7 @@ import { Package, Plus } from "lucide-react";
 import type { TreatmentPlanDoctorOption, TreatmentPlanItem, TreatmentPlanStage } from "./types";
 import { isMicroConsumable } from "./treatmentPlanConsumables";
 import { TreatmentPlanStageItemRow } from "./TreatmentPlanStageItemRow";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface TreatmentPlanStageItemsListProps {
 	readonly stage: TreatmentPlanStage;
@@ -24,14 +25,21 @@ export const TreatmentPlanStageItemsList: React.FC<TreatmentPlanStageItemsListPr
 
 	if (stage.items.length === 0) {
 		return (
-			<div className="py-8 px-4 text-center text-xs text-[var(--muted,#64748b)] flex flex-col items-center justify-center gap-2">
-				<Package size={24} className="text-[var(--muted,#64748b)] opacity-40" />
+			<div className="py-8 px-4 text-center text-xs text-[var(--ink-muted,#64748b)] flex flex-col items-center justify-center gap-2">
+				<Package size={24} className="text-[var(--ink-muted,#64748b)] opacity-40" />
 				<span className="font-semibold text-[var(--ink,#0f172a)]">В данном этапе нет запланированных процедур</span>
-				<span className="text-[11px] text-[var(--muted,#64748b)] max-w-sm">Назначьте процедуры из клинического каталога или примените готовый пакет СтАР</span>
+				<span className="text-[11px] text-[var(--ink-muted,#64748b)] max-w-sm">Назначьте процедуры из клинического каталога или примените готовый пакет СтАР</span>
 				{onAddItem && (
-					<button type="button" onClick={() => onAddItem(stage)} className="mt-2 h-8 min-h-[32px] max-md:h-11 max-md:min-h-[44px] px-3 rounded-lg text-[13px] font-medium text-[var(--teal-dark,var(--teal))] bg-[var(--teal-soft,var(--paper-soft))] hover:bg-[var(--teal)]/20 border border-[var(--teal,var(--brand-primary))]/30 cursor-pointer flex items-center gap-1.5 transition-colors shadow-2xs" data-testid={`stage-${stage.stageNumber}-empty-add-item-btn`}>
-						<Plus size={13} /><span>Добавить услугу в этап</span>
-					</button>
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						onClick={() => onAddItem(stage)}
+						className="mt-2 max-md:min-h-[44px] !text-[var(--primary)] !bg-[var(--primary-soft)] !border-[var(--primary)]/30"
+						data-testid={`stage-${stage.stageNumber}-empty-add-item-btn`}
+						leftIcon={<Plus className="w-3.5 h-3.5" />}
+					>
+						Добавить услугу в этап
+					</DenteButton>
 				)}
 			</div>
 		);
@@ -51,18 +59,30 @@ export const TreatmentPlanStageItemsList: React.FC<TreatmentPlanStageItemsListPr
 			))}
 			{onAddItem && (
 				<div className="px-4 py-2 bg-[var(--paper-soft,#f8fafc)] border-t border-[var(--line,#e2e8f0)] flex items-center justify-between text-xs">
-					<span className="text-[12px] text-[var(--muted,#64748b)] font-medium">Добавить процедуру или пакет в этот этап:</span>
-					<button type="button" onClick={() => onAddItem(stage)} className="h-8 min-h-[32px] max-md:h-11 max-md:min-h-[44px] px-3 rounded-lg text-[13px] font-medium text-[var(--teal-dark,var(--teal))] bg-[var(--teal-soft,var(--paper-soft))] hover:bg-[var(--teal)]/20 border border-[var(--teal,var(--brand-primary))]/30 cursor-pointer flex items-center gap-1.5 transition-colors" data-testid={`stage-${stage.stageNumber}-add-item-btn`}>
-						<Plus size={13} /><span>+ Услуга</span>
-					</button>
+					<span className="text-[12px] text-[var(--ink-muted,#64748b)] font-medium">Добавить процедуру или пакет в этот этап:</span>
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						onClick={() => onAddItem(stage)}
+						className="max-md:min-h-[44px] !text-[var(--primary)] !bg-[var(--primary-soft)] !border-[var(--primary)]/30"
+						data-testid={`stage-${stage.stageNumber}-add-item-btn`}
+						leftIcon={<Plus className="w-3.5 h-3.5" />}
+					>
+						Услуга
+					</DenteButton>
 				</div>
 			)}
 			{microConsumables.length > 0 && (
-				<div className="px-4 py-2 bg-[var(--paper-soft,#f8fafc)] flex items-center justify-between text-xs text-[var(--muted,#64748b)] border-t border-[var(--line,#e2e8f0)]">
+				<div className="px-4 py-2 bg-[var(--paper-soft,#f8fafc)] flex items-center justify-between text-xs text-[var(--ink-muted,#64748b)] border-t border-[var(--line,#e2e8f0)]">
 					<span>Сопутствующие микро-расходники ({microConsumables.length} поз.: валики, салфетки, перчатки, слюноотсосы) включены в процедуры</span>
-					<button type="button" onClick={() => setShowMicroConsumables((prev) => !prev)} className="h-7 px-2 flex items-center text-[var(--teal,#0d9488)] hover:underline font-bold text-xs cursor-pointer ml-auto">
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						onClick={() => setShowMicroConsumables((prev) => !prev)}
+						className="!h-7 !text-[var(--primary)] font-bold ml-auto"
+					>
 						{showMicroConsumables ? "Скрыть" : "Показать"}
-					</button>
+					</DenteButton>
 				</div>
 			)}
 		</div>

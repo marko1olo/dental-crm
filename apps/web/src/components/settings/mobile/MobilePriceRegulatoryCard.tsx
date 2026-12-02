@@ -1,5 +1,6 @@
 import React from "react";
 import { Check } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 interface MobilePriceRegulatoryCardProps {
 	taxDeductible: boolean;
@@ -44,10 +45,11 @@ export const MobilePriceRegulatoryCard: React.FC<MobilePriceRegulatoryCardProps>
 					Ставка НДС
 				</span>
 				<div className="grid grid-cols-2 gap-2">
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
 						onClick={() => setVatRate("vat_exempt")}
-						className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2 ${
+						className={`p-2.5 min-h-[44px] h-auto rounded-xl border text-left justify-start gap-2 ${
 							vatRate === "vat_exempt"
 								? "bg-[var(--teal-soft)] border-[var(--teal)] text-[var(--teal-dark)] font-semibold"
 								: "bg-[var(--paper)] border-[var(--line)] text-[var(--muted)]"
@@ -63,12 +65,13 @@ export const MobilePriceRegulatoryCard: React.FC<MobilePriceRegulatoryCardProps>
 							{vatRate === "vat_exempt" && <Check size={10} />}
 						</div>
 						<span className="text-xs">Без НДС (медицинские услуги)</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
 						onClick={() => setVatRate("vat_20")}
-						className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2 ${
+						className={`p-2.5 min-h-[44px] h-auto rounded-xl border text-left justify-start gap-2 ${
 							vatRate === "vat_20"
 								? "bg-[var(--teal-soft)] border-[var(--teal)] text-[var(--teal-dark)] font-semibold"
 								: "bg-[var(--paper)] border-[var(--line)] text-[var(--muted)]"
@@ -84,7 +87,7 @@ export const MobilePriceRegulatoryCard: React.FC<MobilePriceRegulatoryCardProps>
 							{vatRate === "vat_20" && <Check size={10} />}
 						</div>
 						<span className="text-xs">НДС 20%</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

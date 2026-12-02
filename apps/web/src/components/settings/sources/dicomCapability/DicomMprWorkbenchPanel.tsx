@@ -21,6 +21,10 @@ import { DicomMprVisualizerPanel } from "./DicomMprVisualizerPanel";
 import { DicomOhifBridgePanel } from "./DicomOhifBridgePanel";
 import { DicomResourcePolicyPanel } from "./DicomResourcePolicyPanel";
 import type { CbctWorkbenchPlane, DicomMprWorkbenchPropsBag } from "./types";
+import "../../../../styles/modules/imaging-mpr.css";
+import "../../../../styles/modules/mpr-crosshairs.css";
+import "../../../../styles/modules/dicom-capabilities.css";
+import "../../../../styles/modules/dicom-workstation.css";
 
 export interface DicomMprWorkbenchPanelProps {
 	mergedProps: DicomMprWorkbenchPropsBag;

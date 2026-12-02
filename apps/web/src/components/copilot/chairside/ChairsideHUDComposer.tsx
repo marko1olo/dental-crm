@@ -1,5 +1,6 @@
 import React from "react";
 import { Mic, MicOff, Send } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 
 export interface ChairsideHUDComposerProps {
   promptInput: string;
@@ -24,25 +25,24 @@ export const ChairsideHUDComposer: React.FC<ChairsideHUDComposerProps> = ({
       placeholder="Команда ассистенту..."
       className="input-chairside-prompt flex-1 h-9 max-sm:min-h-[44px] max-sm:h-11 px-3 text-sm rounded-lg max-sm:rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
     />
-    <button
+    <DenteButton
       type="button"
+      variant={isListening ? "destructive" : "secondary"}
+      size="md"
       onClick={onToggleVoice}
-      className={`btn-chairside-mic h-9 w-9 min-w-[36px] max-sm:min-h-[44px] max-sm:min-w-[44px] max-sm:h-11 max-sm:w-11 rounded-lg max-sm:rounded-xl border flex items-center justify-center transition-colors cursor-pointer ${
-        isListening
-          ? "bg-[var(--danger)] text-white border-[var(--danger)] animate-pulse"
-          : "border-[var(--line)] bg-[var(--paper)] text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
-      }`}
+      className={`btn-chairside-mic ${isListening ? "animate-pulse" : ""}`}
       aria-label="Голос"
-    >
-      {isListening ? <MicOff size={16} /> : <Mic size={16} />}
-    </button>
-    <button
+      leftIcon={isListening ? <MicOff size={16} /> : <Mic size={16} />}
+    />
+    <DenteButton
       type="submit"
-      className="btn-chairside-send h-9 px-3.5 max-sm:min-h-[44px] max-sm:h-11 max-sm:px-4 rounded-lg max-sm:rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:text-[var(--primary)] hover:border-[var(--primary)] text-sm font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0"
+      variant="secondary"
+      size="md"
+      className="btn-chairside-send shrink-0"
       aria-label="Отправить"
+      leftIcon={<Send size={14} className="shrink-0" />}
     >
-      <Send size={14} className="shrink-0" />
       <span className="hidden sm:inline">Отправить</span>
-    </button>
+    </DenteButton>
   </form>
 );

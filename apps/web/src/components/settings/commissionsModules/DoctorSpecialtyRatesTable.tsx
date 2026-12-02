@@ -9,6 +9,7 @@
  */
 
 import React from "react";
+import { DenteBadge, DenteButton, DenteVirtualTable, type DenteVirtualColumn } from "../../ui";
 import {
 	formatEffectiveFrom,
 	percentLabel,
@@ -51,232 +52,185 @@ export const DoctorSpecialtyRatesTable: React.FC<DoctorSpecialtyRatesTableProps>
 	onCancelEdit,
 	onSaveRate,
 }) => {
-	return (
-		<>
-			{/* Десктопная таблица (>= 640px) */}
-			<div
-				className="hidden sm:block overflow-x-auto mb-4 rounded-xl border border-[var(--line)] bg-[var(--paper)]"
-				style={{
-					border: "1px solid var(--line)",
-					borderRadius: "12px",
-					background: "var(--paper)",
-				}}
-			>
-				<table
-					className="w-full text-sm border-collapse"
-					data-testid="staff-commissions-table"
-				>
-					<thead>
-						<tr
-							className="text-left text-xs text-[var(--ink)] border-b border-[var(--line)] font-bold bg-[var(--paper-soft)]"
-							style={{
-								borderBottom: "1px solid var(--line)",
-								background: "var(--paper-soft, rgba(148, 163, 184, 0.06))",
-							}}
+	const columns: readonly DenteVirtualColumn<DoctorRateRow>[] = [
+		{
+			key: "name",
+			header: "Врач-клиницист",
+			widthClass: "min-w-[160px]",
+			render: (row) => <span className="font-semibold text-[var(--ink)]">{row.name}</span>,
+		},
+		{
+			key: "pct",
+			header: "Ставка (% от кассы)",
+			render: (row) => {
+				const isEditing = editingUserId === row.userId;
+				if (isEditing) {
+					return (
+						<input
+							type="text"
+							inputMode="decimal"
+							value={draft}
+							onChange={(e) => onSetDraft(e.target.value)}
+							placeholder="0–100"
+							aria-label={`Ставка для ${row.name}`}
+							className="w-20 h-8 px-2.5 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
+							data-testid={`staff-commission-draft-${row.userId}`}
+						/>
+					);
+				}
+				return row.rate ? (
+					<DenteBadge tone="accent" data-testid={`staff-commission-pct-${row.userId}`}>
+						{percentLabel(row.rate.commissionPct)}
+					</DenteBadge>
+				) : (
+					<span className="text-[var(--muted)] text-xs" data-testid={`staff-commission-pct-${row.userId}`}>
+						не задана
+					</span>
+				);
+			},
+		},
+		{
+			key: "mat",
+			header: "Вычет материалов",
+			render: (row) => {
+				const isEditing = editingUserId === row.userId;
+				if (isEditing) {
+					return (
+						<input
+							type="text"
+							inputMode="decimal"
+							value={draftMaterialDeduction}
+							onChange={(e) => onSetDraftMaterial(e.target.value)}
+							placeholder="0–100"
+							aria-label={`Вычет материалов для ${row.name}`}
+							className="w-20 h-8 px-2.5 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
+							data-testid={`staff-commission-mat-draft-${row.userId}`}
+						/>
+					);
+				}
+				return row.rate ? (
+					<span className="text-xs text-[var(--ink)]" data-testid={`staff-commission-mat-${row.userId}`}>
+						{Number(row.rate.materialCostDeductionPct) > 0
+							? `Удержание ${percentLabel(row.rate.materialCostDeductionPct)}`
+							: "0 % (за счёт клиники)"}
+					</span>
+				) : (
+					<span className="text-[var(--muted)]">—</span>
+				);
+			},
+		},
+		{
+			key: "lab",
+			header: "Вычет ЗТЛ (лаборатория)",
+			render: (row) => {
+				const isEditing = editingUserId === row.userId;
+				if (isEditing) {
+					return (
+						<input
+							type="text"
+							inputMode="decimal"
+							value={draftLabDeduction}
+							onChange={(e) => onSetDraftLab(e.target.value)}
+							placeholder="0–100"
+							aria-label={`Вычет ЗТЛ для ${row.name}`}
+							className="w-20 h-8 px-2.5 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
+							data-testid={`staff-commission-lab-draft-${row.userId}`}
+						/>
+					);
+				}
+				return row.rate ? (
+					<span className="text-xs text-[var(--ink)]" data-testid={`staff-commission-lab-${row.userId}`}>
+						{Number(row.rate.labCostDeductionPct) > 0
+							? `Удержание ${percentLabel(row.rate.labCostDeductionPct)}`
+							: "0 % (за счёт клиники)"}
+					</span>
+				) : (
+					<span className="text-[var(--muted)]">—</span>
+				);
+			},
+		},
+		{
+			key: "effectiveFrom",
+			header: "Действует с",
+			render: (row) => (
+				<span className="text-xs text-[var(--muted)]">
+					{row.rate?.effectiveFrom ? formatEffectiveFrom(row.rate.effectiveFrom) : "—"}
+				</span>
+			),
+		},
+		{
+			key: "actions",
+			header: "Действие",
+			align: "right",
+			render: (row) => {
+				const isEditing = editingUserId === row.userId;
+				const isSaving = save.kind === "saving" && save.userId === row.userId;
+				return isEditing ? (
+					<div className="flex items-center justify-end gap-2">
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							disabled={isSaving}
+							onClick={() => void onSaveRate(row.userId)}
+							data-testid={`staff-commission-save-${row.userId}`}
 						>
-							<th scope="col" className="py-2.5 px-3 font-bold">
-								Врач-клиницист
-							</th>
-							<th scope="col" className="py-2.5 px-3 font-bold">
-								Ставка (% от кассы)
-							</th>
-							<th scope="col" className="py-2.5 px-3 font-bold">
-								Вычет материалов
-							</th>
-							<th scope="col" className="py-2.5 px-3 font-bold">
-								Вычет ЗТЛ (лаборатория)
-							</th>
-							<th scope="col" className="py-2.5 px-3 font-bold">
-								Действует с
-							</th>
-							<th scope="col" className="py-2.5 px-3 font-bold text-right">
-								Действие
-							</th>
-						</tr>
-					</thead>
-					<tbody>
-						{rows.map((row) => {
-							const isEditing = editingUserId === row.userId;
-							const isSaving = save.kind === "saving" && save.userId === row.userId;
-							return (
-								<tr
-									key={row.userId}
-									className="border-b last:border-b-0 border-[var(--line)] hover:bg-[var(--paper-soft)] transition-colors"
-									style={{ borderBottom: "1px solid var(--line)" }}
-									data-testid={`staff-commission-row-${row.userId}`}
-								>
-									<td className="py-2.5 px-3 font-semibold text-[var(--ink)]">
-										{row.name}
-									</td>
-									<td className="py-2.5 px-3">
-										{isEditing ? (
-											<input
-												type="text"
-												inputMode="decimal"
-												value={draft}
-												onChange={(e) => onSetDraft(e.target.value)}
-												placeholder="0–100"
-												aria-label={`Ставка для ${row.name}`}
-												className="w-20 px-2.5 py-1 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
-												data-testid={`staff-commission-draft-${row.userId}`}
-											/>
-										) : row.rate ? (
-											<span
-												className="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold bg-[var(--teal-soft)] text-[var(--teal-dark)] border border-[var(--teal)]/20"
-												data-testid={`staff-commission-pct-${row.userId}`}
-											>
-												{percentLabel(row.rate.commissionPct)}
-											</span>
-										) : (
-											<span
-												className="text-[var(--muted)] text-xs"
-												data-testid={`staff-commission-pct-${row.userId}`}
-											>
-												не задана
-											</span>
-										)}
-									</td>
-									<td className="py-2.5 px-3 text-xs text-[var(--ink)]">
-										{isEditing ? (
-											<input
-												type="text"
-												inputMode="decimal"
-												value={draftMaterialDeduction}
-												onChange={(e) => onSetDraftMaterial(e.target.value)}
-												placeholder="0–100"
-												aria-label={`Вычет материалов для ${row.name}`}
-												className="w-20 px-2.5 py-1 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
-												data-testid={`staff-commission-mat-draft-${row.userId}`}
-											/>
-										) : row.rate ? (
-											<span data-testid={`staff-commission-mat-${row.userId}`}>
-												{Number(row.rate.materialCostDeductionPct) > 0
-													? `Удержание ${percentLabel(row.rate.materialCostDeductionPct)}`
-													: "0 % (за счёт клиники)"}
-											</span>
-										) : (
-											<span className="text-[var(--muted)]">—</span>
-										)}
-									</td>
-									<td className="py-2.5 px-3 text-xs text-[var(--ink)]">
-										{isEditing ? (
-											<input
-												type="text"
-												inputMode="decimal"
-												value={draftLabDeduction}
-												onChange={(e) => onSetDraftLab(e.target.value)}
-												placeholder="0–100"
-												aria-label={`Вычет ЗТЛ для ${row.name}`}
-												className="w-20 px-2.5 py-1 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
-												data-testid={`staff-commission-lab-draft-${row.userId}`}
-											/>
-										) : row.rate ? (
-											<span data-testid={`staff-commission-lab-${row.userId}`}>
-												{Number(row.rate.labCostDeductionPct) > 0
-													? `Удержание ${percentLabel(row.rate.labCostDeductionPct)}`
-													: "0 % (за счёт клиники)"}
-											</span>
-										) : (
-											<span className="text-[var(--muted)]">—</span>
-										)}
-									</td>
-									<td className="py-2.5 px-3 text-xs text-[var(--muted)]">
-										{row.rate?.effectiveFrom
-											? formatEffectiveFrom(row.rate.effectiveFrom)
-											: "—"}
-									</td>
-									<td className="py-2.5 px-3 text-right">
-										{isEditing ? (
-											<div className="flex items-center justify-end gap-2">
-												<button
-													type="button"
-													className="secondary-button h-8 px-3 rounded-lg text-xs font-semibold cursor-pointer border border-[var(--primary)] bg-[var(--paper)] text-[var(--primary)] hover:bg-[var(--paper-soft)]"
-													style={{
-														minHeight: "32px",
-														padding: "4px 12px",
-														borderRadius: "8px",
-													}}
-													disabled={isSaving}
-													onClick={() => void onSaveRate(row.userId)}
-													data-testid={`staff-commission-save-${row.userId}`}
-												>
-													{isSaving ? "…" : "Сохранить"}
-												</button>
-												<button
-													type="button"
-													className="secondary-button h-8 px-3 rounded-lg text-xs font-medium cursor-pointer"
-													style={{
-														minHeight: "32px",
-														padding: "4px 12px",
-														borderRadius: "8px",
-														border: "1px solid var(--line)",
-														background: "var(--paper)",
-														color: "var(--ink)",
-													}}
-													disabled={isSaving}
-													onClick={onCancelEdit}
-												>
-													Отмена
-												</button>
-											</div>
-										) : (
-											<button
-												type="button"
-												className="secondary-button h-8 px-3 rounded-lg text-xs font-medium cursor-pointer"
-												style={{
-													minHeight: "32px",
-													padding: "4px 12px",
-													borderRadius: "8px",
-													border: "1px solid var(--line)",
-													background: "var(--paper-soft, rgba(148, 163, 184, 0.08))",
-													color: "var(--ink)",
-												}}
-												onClick={() => onBeginEdit(row.userId, row.rate)}
-												data-testid={`staff-commission-edit-${row.userId}`}
-											>
-												{row.rate ? "Изменить" : "Задать ставку"}
-											</button>
-										)}
-									</td>
-								</tr>
-							);
-						})}
-					</tbody>
-				</table>
-			</div>
+							{isSaving ? "…" : "Сохранить"}
+						</DenteButton>
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							disabled={isSaving}
+							onClick={onCancelEdit}
+						>
+							Отмена
+						</DenteButton>
+					</div>
+				) : (
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={() => onBeginEdit(row.userId, row.rate)}
+						data-testid={`staff-commission-edit-${row.userId}`}
+					>
+						{row.rate ? "Изменить" : "Задать ставку"}
+					</DenteButton>
+				);
+			},
+		},
+	];
 
-			{/* Мобильные карточки (< 640px) */}
-			<div
-				className="flex flex-col gap-2.5 sm:hidden mb-4"
-				data-testid="staff-commissions-mobile-cards"
-			>
-				{rows.map((row) => {
+	return (
+		<div className="mb-4" data-testid="staff-commissions-table">
+			<DenteVirtualTable
+				rows={rows}
+				columns={columns}
+				getRowKey={(row) => row.userId}
+				rowHeightPx={54}
+				containerHeightPx={420}
+				ariaLabel="Ставки врачей-клиницистов"
+				renderMobileCard={(row) => {
 					const isEditing = editingUserId === row.userId;
 					const isSaving = save.kind === "saving" && save.userId === row.userId;
 					return (
 						<div
-							key={`mobile-comm-${row.userId}`}
 							className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] flex flex-col gap-3 shadow-2xs"
 							data-testid={`staff-commission-mobile-card-${row.userId}`}
 						>
 							<div className="flex items-center justify-between gap-2">
 								<div className="min-w-0">
-									<span className="font-bold text-xs text-[var(--ink)] block truncate">
-										{row.name}
-									</span>
-									<span className="text-[11px] text-[var(--muted)] block mt-0.5">
+									<span className="font-bold text-xs text-[var(--ink)] block truncate">{row.name}</span>
+									<span className="text-xs text-[var(--muted)] block mt-0.5">
 										Действует с: {row.rate?.effectiveFrom ? formatEffectiveFrom(row.rate.effectiveFrom) : "—"}
 									</span>
 								</div>
 								<div className="shrink-0">
 									{row.rate ? (
-										<span className="inline-block px-2.5 py-1 rounded-lg text-xs font-bold bg-[var(--teal-soft)] text-[var(--teal-dark)] border border-[var(--teal)]/20">
-											{percentLabel(row.rate.commissionPct)}
-										</span>
+										<DenteBadge tone="accent">{percentLabel(row.rate.commissionPct)}</DenteBadge>
 									) : (
-										<span className="inline-block px-2 py-0.5 rounded text-[11px] font-medium bg-[var(--paper-soft)] text-[var(--muted)]">
-											не задана
-										</span>
+										<DenteBadge tone="neutral">не задана</DenteBadge>
 									)}
 								</div>
 							</div>
@@ -284,7 +238,7 @@ export const DoctorSpecialtyRatesTable: React.FC<DoctorSpecialtyRatesTableProps>
 							{isEditing ? (
 								<div className="flex flex-col gap-2 pt-2 border-t border-[var(--line)]">
 									<div className="grid grid-cols-3 gap-2">
-										<label className="flex flex-col gap-1 text-[11px] text-[var(--muted)] font-medium">
+										<label className="flex flex-col gap-1 text-xs text-[var(--muted)] font-medium">
 											<span>Ставка (%):</span>
 											<input
 												type="text"
@@ -296,7 +250,7 @@ export const DoctorSpecialtyRatesTable: React.FC<DoctorSpecialtyRatesTableProps>
 												className="min-h-[44px] px-2.5 py-1.5 text-sm rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
 											/>
 										</label>
-										<label className="flex flex-col gap-1 text-[11px] text-[var(--muted)] font-medium">
+										<label className="flex flex-col gap-1 text-xs text-[var(--muted)] font-medium">
 											<span>Материалы (%):</span>
 											<input
 												type="text"
@@ -308,7 +262,7 @@ export const DoctorSpecialtyRatesTable: React.FC<DoctorSpecialtyRatesTableProps>
 												className="min-h-[44px] px-2.5 py-1.5 text-sm rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
 											/>
 										</label>
-										<label className="flex flex-col gap-1 text-[11px] text-[var(--muted)] font-medium">
+										<label className="flex flex-col gap-1 text-xs text-[var(--muted)] font-medium">
 											<span>ЗТЛ (%):</span>
 											<input
 												type="text"
@@ -322,39 +276,41 @@ export const DoctorSpecialtyRatesTable: React.FC<DoctorSpecialtyRatesTableProps>
 										</label>
 									</div>
 									<div className="flex items-center gap-2">
-										<button
+										<DenteButton
 											type="button"
-											className="flex-1 primary-button min-h-[44px] text-xs font-bold inline-flex items-center justify-center gap-1.5"
+											variant="secondary"
+											className="flex-1"
 											disabled={isSaving}
 											onClick={() => void onSaveRate(row.userId)}
 										>
 											{isSaving ? "Сохраняем…" : "Сохранить ставку"}
-										</button>
-										<button
+										</DenteButton>
+										<DenteButton
 											type="button"
-											className="secondary-button min-h-[44px] px-4 text-xs font-medium"
+											variant="ghost"
 											disabled={isSaving}
 											onClick={onCancelEdit}
 										>
 											Отмена
-										</button>
+										</DenteButton>
 									</div>
 								</div>
 							) : (
 								<div className="pt-2 border-t border-[var(--line)] flex justify-end">
-									<button
+									<DenteButton
 										type="button"
-										className="secondary-button min-h-[44px] w-full text-xs font-semibold justify-center"
+										variant="secondary"
+										fullWidth
 										onClick={() => onBeginEdit(row.userId, row.rate)}
 									>
 										{row.rate ? "Изменить ставку врача" : "Назначить ставку"}
-									</button>
+									</DenteButton>
 								</div>
 							)}
 						</div>
 					);
-				})}
-			</div>
-		</>
+				}}
+			/>
+		</div>
 	);
 };

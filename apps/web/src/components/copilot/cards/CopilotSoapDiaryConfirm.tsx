@@ -7,6 +7,7 @@
 
 import React from "react";
 import { Check, CheckCircle2, RotateCcw } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 
 export interface CopilotSoapDiaryConfirmProps {
   savedStatus: boolean;
@@ -34,29 +35,31 @@ export const CopilotSoapDiaryConfirm: React.FC<CopilotSoapDiaryConfirmProps> = (
       ) : (
         <div style={{ display: "flex", gap: "8px", width: "100%", flexWrap: "wrap" }}>
           {onReject && (
-            <button
+            <DenteButton
               type="button"
+              variant="secondary"
+              size="md"
               className="copilot-btn-secondary"
               onClick={onReject}
               disabled={disabled}
               title="Отклонить предложенную запись"
-              style={{ minHeight: "36px", padding: "0 12px" }}
+              leftIcon={<RotateCcw size={14} />}
             >
-              <RotateCcw size={14} />
-              <span>Отклонить</span>
-            </button>
+              Отклонить
+            </DenteButton>
           )}
 
-          <button
+          <DenteButton
             type="button"
-            className="copilot-043-save-btn"
+            variant="primary"
+            size="md"
+            className="copilot-043-save-btn flex-1 min-w-[180px]"
             onClick={onSave}
             title="Внести дневник приёма в медицинскую карту"
-            style={{ flex: 1, minWidth: "180px" }}
+            leftIcon={<Check size={16} />}
           >
-            <Check size={16} />
-            <span>Внести в дневник</span>
-          </button>
+            Внести в дневник
+          </DenteButton>
         </div>
       )}
     </div>

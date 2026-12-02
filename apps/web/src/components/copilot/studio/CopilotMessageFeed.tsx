@@ -124,13 +124,13 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
             )}
 
             {m.citation && (
-              <div className="mt-2 pt-2 border-t border-[var(--line)] flex items-center gap-1.5 text-[10px] text-[var(--primary)] font-medium">
+              <div className="mt-2 pt-2 border-t border-[var(--line)] flex items-center gap-1.5 text-xs text-[var(--primary)] font-medium">
                 <BookOpen size={11} />
                 <span>{m.citation}</span>
               </div>
             )}
           </div>
-          <span className="text-[10px] text-[var(--muted)] mt-1 px-1">{m.timestamp}</span>
+          <span className="text-xs text-[var(--muted)] mt-1 px-1">{m.timestamp}</span>
         </div>
       ))}
 

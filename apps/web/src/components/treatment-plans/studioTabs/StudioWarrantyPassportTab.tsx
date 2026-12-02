@@ -29,6 +29,7 @@ import { generateCertificateId, generateSha256 } from "../../warranty/warrantyId
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface StudioWarrantyPassportTabProps {
 	readonly activeTier: TreatmentPlanTier;
@@ -545,37 +546,40 @@ export const StudioWarrantyPassportTab: React.FC<StudioWarrantyPassportTabProps>
 								<span>{registeredCert.status === "preview" || registeredCert.status === "local_offline" ? `Бланк: № ${registeredCert.certificateNumber}` : `Реестр: № ${registeredCert.certificateNumber}`}</span>
 							</span>
 						) : (
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="md"
 								onClick={() => void registerCertificateInDatabase()}
-								className="h-11 sm:h-9 px-3.5 rounded-xl sm:rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-sm font-medium text-[var(--ink)] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
+								className="max-md:min-h-[44px] shrink-0"
 								data-testid="register-warranty-cert-btn"
+								leftIcon={<RefreshCw className={`w-4 h-4 shrink-0 ${isRegistering ? "animate-spin" : ""}`} />}
 							>
-								<RefreshCw className={`w-4 h-4 shrink-0 ${isRegistering ? "animate-spin" : ""}`} />
-								<span>{isRegistering ? "Регистрация..." : "Зарегистрировать в БД"}</span>
-							</button>
+								{isRegistering ? "Регистрация..." : "Зарегистрировать в БД"}
+							</DenteButton>
 						)}
 
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="md"
 							onClick={handlePrintPassport}
-							className="h-11 sm:h-9 px-3.5 rounded-xl sm:rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-sm font-medium text-[var(--ink)] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
+							className="max-md:min-h-[44px] shrink-0"
 							data-testid="print-warranty-passport-btn"
+							leftIcon={<Printer className="w-4 h-4 shrink-0" />}
 						>
-							<Printer className="w-4 h-4 shrink-0" />
-							<span>Печать гарантийного паспорта</span>
-						</button>
+							Печать гарантийного паспорта
+						</DenteButton>
 
 						{onOpenWarrantyPassportStudio && (
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="md"
 								onClick={onOpenWarrantyPassportStudio}
-								className="h-11 sm:h-9 px-3.5 rounded-xl sm:rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-sm font-medium text-[var(--ink)] inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
+								className="max-md:min-h-[44px] shrink-0"
 								title="Открыть расширенную гарантийную студию"
+								leftIcon={<ExternalLink className="w-4 h-4 shrink-0" />}
 							>
-								<ExternalLink className="w-4 h-4 shrink-0" />
 								<span className="hidden sm:inline">Студия</span>
-							</button>
+							</DenteButton>
 						)}
 					</div>
 				</div>

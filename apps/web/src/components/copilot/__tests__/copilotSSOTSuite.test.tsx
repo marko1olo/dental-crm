@@ -139,7 +139,7 @@ describe("Copilot Studio SSOT & Voice Suite", () => {
     assert.ok(html.includes("Выставление счёта"), "Инструмент кассы должен присутствовать");
     assert.ok(html.includes("Протокол осмотра в карту"), "Инструмент протокола осмотра должен присутствовать");
     assert.ok(!html.includes("Захват визиографа"), "Фейковый захват визиографа обязан отсутствовать");
-    assert.equal(html.includes("disabled"), false, "Кнопки быстрых действий не должны быть disabled");
+    assert.equal(/<button\b[^>]*\sdisabled(?:=""|\s|>)/i.test(html.replace(/class="[^"]*"/g, "")), false, "Кнопки быстрых действий не должны быть disabled");
   });
 
   it("8. Пресеты клинических фраз: выводятся и содержат правильные клинические формулировки", () => {

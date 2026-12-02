@@ -82,7 +82,7 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({ staffMember, onS
 				<button
 					type="submit"
 					disabled={isSaving || !passwordDraft}
-					className="h-9 min-h-[44px] px-4 rounded-xl bg-[var(--teal)] text-[var(--on-teal)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+					className="h-9 min-h-[44px] px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
 				>
 					<ShieldCheck size={14} />
 					<span>{isSaving ? "Сохранение..." : "Сменить пароль"}</span>

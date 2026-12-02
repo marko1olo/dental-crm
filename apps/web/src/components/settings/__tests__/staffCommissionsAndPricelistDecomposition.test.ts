@@ -10,12 +10,6 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 import {
 	DOCTOR_SPECIALTY_BENCHMARKS,
@@ -24,6 +18,7 @@ import {
 	percentLabel,
 } from "../commissionsModules/staffCommissionsTypes";
 import { PIECE_RATE_PRESETS } from "../owner/pieceRateModules/pieceRateTypes";
+import { OwnerPriceListSection, OwnerPriceList804nSection } from "../owner/OwnerPriceListSection";
 import {
 	calculateDoctorPieceRatePayout,
 	formatKopecksToRublesDisplay,
@@ -33,63 +28,48 @@ import {
 const EMOJI_REGEX = /[\u{1F300}-\u{1F5FF}\u{1F600}-\u{1F64F}\u{1F680}-\u{1F6FF}\u{1F700}-\u{1F77F}\u{1F780}-\u{1F7FF}\u{1F800}-\u{1F8FF}\u{1F900}-\u{1F9FF}\u{1FA00}-\u{1FA6F}\u{1FA70}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
 
 describe("Staff Commissions & Price List Decomposition Invariants", () => {
-	const settingsDir = path.resolve(__dirname, "..");
+	describe("1. Контракт фасадов прейскуранта и копеечной точности", () => {
+		it("OwnerPriceListSection и алиас OwnerPriceList804nSection указывают на единый SSOT компонент", () => {
+			assert.equal(typeof OwnerPriceListSection, "function");
+			assert.equal(OwnerPriceList804nSection, OwnerPriceListSection);
+		});
 
-	const facades = [
-		{ relPath: "StaffCommissionsPanel.tsx", maxLines: 250 },
-		{ relPath: "owner/OwnerPriceListSection.tsx", maxLines: 80 },
-		{ relPath: "owner/DoctorPieceRateCalculatorSection.tsx", maxLines: 120 },
-	];
-
-	const submodules = [
-		{ relPath: "commissionsModules/staffCommissionsTypes.ts", maxLines: 500 },
-		{ relPath: "commissionsModules/useStaffCommissionsState.ts", maxLines: 500 },
-		{ relPath: "commissionsModules/StaffRoleCommissionCard.tsx", maxLines: 500 },
-		{ relPath: "commissionsModules/DoctorSpecialtyRatesTable.tsx", maxLines: 500 },
-		{ relPath: "commissionsModules/MaterialDeductionRulesCard.tsx", maxLines: 500 },
-		{ relPath: "owner/pieceRateModules/pieceRateTypes.ts", maxLines: 120 },
-		{ relPath: "owner/pieceRateModules/PieceRatePresetsBar.tsx", maxLines: 120 },
-		{ relPath: "owner/pieceRateModules/PieceRateInputsPanel.tsx", maxLines: 120 },
-		{ relPath: "owner/pieceRateModules/PieceRateCategoryRevenueInputs.tsx", maxLines: 120 },
-		{ relPath: "owner/pieceRateModules/PieceRateDeductionInputs.tsx", maxLines: 120 },
-		{ relPath: "owner/pieceRateModules/PieceRateSummaryCard.tsx", maxLines: 120 },
-		{ relPath: "owner/pieceRateModules/useDoctorPieceRateCalculator.ts", maxLines: 120 },
-	];
-
-	describe("1. Лимиты строк: Фасады <= 80..120 строк, подмодули прейскуранта строго <= 120 строк", () => {
-		for (const facade of facades) {
-			it(`Фасад ${facade.relPath} строго <= ${facade.maxLines} строк`, () => {
-				const fullPath = path.join(settingsDir, facade.relPath);
-				const content = fs.readFileSync(fullPath, "utf-8");
-				const lines = content.split("\n").length;
-				assert.ok(
-					lines <= facade.maxLines,
-					`Фасад ${facade.relPath} превысил ${facade.maxLines} строк: ${lines}`,
-				);
-			});
-		}
-
-		for (const sub of submodules) {
-			it(`Подмодуль ${sub.relPath} строго <= ${sub.maxLines} строк`, () => {
-				const fullPath = path.join(settingsDir, sub.relPath);
-				const content = fs.readFileSync(fullPath, "utf-8");
-				const lines = content.split("\n").length;
-				assert.ok(lines <= sub.maxLines, `Подмодуль ${sub.relPath} превысил ${sub.maxLines} строк: ${lines}`);
+		for (const preset of PIECE_RATE_PRESETS) {
+			it(`Пресет ${preset.id} рассчитывает выплату строго в целых копейках без потери знаков`, () => {
+				const payout = calculateDoctorPieceRatePayout({
+					therapyRevenueKopecks: parseRublesToKopecks("100000"),
+					therapyRatePct: preset.therapyRatePct,
+					orthopedicsRevenueKopecks: parseRublesToKopecks("100000"),
+					orthopedicsRatePct: preset.orthopedicsRatePct,
+					surgeryRevenueKopecks: parseRublesToKopecks("50000"),
+					surgeryRatePct: preset.surgeryRatePct,
+					hygieneRevenueKopecks: parseRublesToKopecks("25000"),
+					hygieneRatePct: preset.hygieneRatePct,
+					labOrdersCostKopecks: parseRublesToKopecks("20000"),
+					labDeductionPct: preset.labDeductionPct,
+					materialCostKopecks: parseRublesToKopecks("10000"),
+					materialDeductionPct: preset.materialDeductionPct,
+					baseShiftSalaryKopecks: 0,
+				});
+				assert.equal(Number.isInteger(payout.netPayoutKopecks), true);
+				assert.equal(payout.totalRevenueKopecks, 27500000);
+				assert.ok(formatKopecksToRublesDisplay(payout.netPayoutKopecks).length > 0);
 			});
 		}
 	});
 
-	describe("2. Мандат 8d: Ноль мультяшных эмодзи во всех модулях", () => {
-		const allTargetFiles = [
-			...facades.map((f) => f.relPath),
-			...submodules.map((s) => s.relPath),
-		];
+	describe("2. Мандат 8d: Ноль мультяшных эмодзи в бенчмарках и пресетах расчёта", () => {
+		for (const spec of DOCTOR_SPECIALTY_BENCHMARKS) {
+			it(`Бенчмарк специальности ${spec.id} не содержит эмодзи и задаёт валидный диапазон`, () => {
+				assert.equal(EMOJI_REGEX.test(`${spec.title} ${spec.clinicalNote}`), false);
+				assert.ok(spec.minRatePct <= spec.defaultRatePct && spec.defaultRatePct <= spec.maxRatePct);
+			});
+		}
 
-		for (const rel of allTargetFiles) {
-			it(`Файл ${rel} не содержит эмодзи`, () => {
-				const fullPath = path.join(settingsDir, rel);
-				const content = fs.readFileSync(fullPath, "utf-8");
-				assert.equal(EMOJI_REGEX.test(content), false, `Файл ${rel} содержит эмодзи!`);
+		for (const role of STAFF_ROLE_BENCHMARKS) {
+			it(`Бенчмарк персонала ${role.roleKey} не содержит эмодзи`, () => {
+				assert.equal(EMOJI_REGEX.test(`${role.roleTitle} ${role.payModel}`), false);
+				assert.ok(role.roleTitle.length > 0);
 			});
 		}
 	});

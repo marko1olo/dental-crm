@@ -136,7 +136,7 @@ describe("Copilot Studio SSOT & Clinical Voice Suite", () => {
     assert.ok(html.includes("Выставление счёта"), "Инструмент кассы обязан присутствовать");
     assert.ok(html.includes("Протокол осмотра в карту"), "Инструмент протокола осмотра обязан присутствовать");
     assert.ok(!html.includes("Захват визиографа"), "Фейковый захват визиографа обязан отсутствовать");
-    assert.equal(html.includes("disabled"), false, "Мандат 8e: кнопки врача никогда не должны быть disabled");
+    assert.equal(/<button\b[^>]*\sdisabled(?:=""|\s|>)/i.test(html.replace(/class="[^"]*"/g, "")), false, "Мандат 8e: кнопки врача никогда не должны быть disabled");
   });
 
   it("8. Пресеты клинических фраз: содержат быстрые клинические алгоритмы", () => {
@@ -148,11 +148,12 @@ describe("Copilot Studio SSOT & Clinical Voice Suite", () => {
     assert.ok(labels.includes("Смета на имплантацию под ключ"));
   });
 
-  it("9. Архитектурный инвариант: CopilotGlobalHost корректно экспортируется и монтирует CopilotStudioModal и CopilotGlobalModals", () => {
+  it("9. Архитектурный инвариант: CopilotGlobalHost корректно экспортируется и не рендерит плавающий FAB поверх карточек", () => {
     assert.equal(typeof CopilotGlobalHost, "function", "CopilotGlobalHost обязан быть валидным React-компонентом");
     const html = renderToString(<CopilotGlobalHost />);
     assert.equal(typeof html, "string", "CopilotGlobalHost обязан успешно рендериться в SSR-контуре");
-    assert.ok(html.includes("copilot-trigger-btn") || html.includes("ИИ Ассистент"), "CopilotGlobalHost обязан монтировать плавающий триггер копайлота");
+    assert.equal(html.includes("copilot-floating-trigger"), false, "Плавающий FAB триггер должен отсутствовать, чтобы не перекрывать CTA и не дублировать топбар");
+    assert.equal(html.includes("copilot-trigger-btn"), false, "Класс .copilot-trigger-btn не должен монтироваться в DOM");
   });
 
   it("10. CopilotMemoryTab: управление долгосрочной клинической памятью врача", () => {

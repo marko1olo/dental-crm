@@ -144,7 +144,7 @@ describe("Copilot Auto-Detection & Logical Settings (Zero Hardware Cargo Cult)",
 	it("6. renderCapabilityStatusBadge рендерит канонические бейджи возможностей", () => {
 		const htmlAvail = renderToString(renderCapabilityStatusBadge("available"));
 		assert.ok(htmlAvail.includes("Доступно"));
-		assert.ok(htmlAvail.includes("var(--success)"));
+		assert.ok(htmlAvail.includes("var(--success-soft)") || htmlAvail.includes("var(--success)"));
 
 		const htmlDesk = renderToString(renderCapabilityStatusBadge("desktop_required"));
 		assert.ok(htmlDesk.includes("Требуется приложение для ПК"));
@@ -180,7 +180,7 @@ describe("Copilot Auto-Detection & Logical Settings (Zero Hardware Cargo Cult)",
 
 		// Мандат 8e: кнопка Сохранить настройки не заблокирована
 		assert.ok(html.includes("Сохранить настройки"));
-		assert.ok(!html.includes("disabled"), "Кнопки сохранения не должны блокироваться атрибутом disabled (Мандат 8e)");
+		assert.ok(!/<button\b[^>]*\sdisabled(?:=""|\s|>)/i.test(html.replace(/class="[^"]*"/g, "")), "Кнопки сохранения не должны блокироваться атрибутом disabled (Мандат 8e)");
 	});
 
 	it("8. CopilotSettingsVoicePrivacyTab рендерит настройки Web Speech, автосейва, горячей клавиши и маскирования PHI", () => {

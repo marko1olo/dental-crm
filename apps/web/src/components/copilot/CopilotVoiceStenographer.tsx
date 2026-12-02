@@ -15,6 +15,7 @@ import { useCopilotStore } from "../../store/copilotStore";
 import "./CopilotVoiceStenographer.css";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { useAppStore } from "../../store/appStore";
+import { DenteButton } from "../ui/index.js";
 
 export interface ParsedClinicalCommand {
   toothNumber: number | null;
@@ -273,15 +274,16 @@ export const CopilotVoiceStenographer: React.FC<CopilotVoiceStenographerProps> =
         </div>
 
         {onClose && !embedded && (
-          <button
+          <DenteButton
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={onClose}
             className="copilot-stenographer-clear-btn"
             aria-label="Закрыть стенограф"
             data-testid="stenographer-close-btn"
-          >
-            <X size={16} />
-          </button>
+            leftIcon={<X size={16} />}
+          />
         )}
       </header>
 
@@ -324,25 +326,27 @@ export const CopilotVoiceStenographer: React.FC<CopilotVoiceStenographerProps> =
         {/* Quick routing pills: В поиск Ctrl+K / В чат Копайлота */}
         {(displayDraft || interimText) && (
           <div className="flex items-center gap-2 pt-1 text-xs">
-            <span className="text-[11px] text-[var(--muted)]">Отправить:</span>
-            <button
+            <span className="text-xs text-[var(--muted)]">Отправить:</span>
+            <DenteButton
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={handleSendToSearch}
-              className="px-2.5 py-1 rounded-md border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-[11px] font-medium flex items-center gap-1 hover:bg-[var(--line)] cursor-pointer"
               title="Передать текст в глобальный поиск Ctrl+K"
+              leftIcon={<Search size={12} className="text-[var(--primary)]" />}
             >
-              <Search size={12} className="text-[var(--teal)]" />
-              <span>В поиск (Ctrl+K)</span>
-            </button>
-            <button
+              В поиск (Ctrl+K)
+            </DenteButton>
+            <DenteButton
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={handleSendToChat}
-              className="px-2.5 py-1 rounded-md border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-[11px] font-medium flex items-center gap-1 hover:bg-[var(--line)] cursor-pointer"
               title="Передать текст в окно чата с ассистентом"
+              leftIcon={<MessageSquare size={12} className="text-[var(--primary)]" />}
             >
-              <MessageSquare size={12} className="text-[var(--teal)]" />
-              <span>В чат ИИ</span>
-            </button>
+              В чат ИИ
+            </DenteButton>
           </div>
         )}
 
@@ -376,38 +380,41 @@ export const CopilotVoiceStenographer: React.FC<CopilotVoiceStenographerProps> =
       {/* Actions Toolbar: Вторичные слева, ровно ОДНА Primary CTA справа */}
       <footer className="copilot-stenographer-actions flex items-center justify-between gap-2.5">
         <div className="flex items-center gap-2">
-          <button
+          <DenteButton
             type="button"
+            variant={isListening ? "destructive" : "secondary"}
+            size="md"
             onClick={toggleListening}
             className={`copilot-stenographer-mic-btn ${isListening ? "copilot-stenographer-mic-btn--active" : ""}`}
             aria-label={isListening ? "Остановить запись" : "Включить запись"}
             data-testid="stenographer-mic-toggle"
-          >
-            {isListening ? <MicOff size={18} /> : <Mic size={18} />}
-          </button>
+            leftIcon={isListening ? <MicOff size={18} /> : <Mic size={18} />}
+          />
 
-          <button
+          <DenteButton
             type="button"
+            variant="ghost"
+            size="md"
             onClick={handleClear}
             className="copilot-stenographer-clear-btn"
             aria-label="Очистить черновик"
             title="Очистить черновик"
             data-testid="stenographer-clear-btn"
-          >
-            <RotateCcw size={16} />
-          </button>
+            leftIcon={<RotateCcw size={16} />}
+          />
         </div>
 
-        <button
+        <DenteButton
           type="button"
+          variant="primary"
+          size="md"
           onClick={handleApplyAll}
-          disabled={false}
           className="copilot-stenographer-apply-btn"
           data-testid="stenographer-apply-btn"
+          leftIcon={<Check size={16} />}
         >
-          <Check size={16} />
-          <span>Применить в карту</span>
-        </button>
+          Применить в карту
+        </DenteButton>
       </footer>
     </div>
   );

@@ -139,7 +139,7 @@ export function PricesFilterToolbar({
 											}}
 											className={`w-full text-left px-2 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer flex items-center justify-between ${
 												searchQuery === chip.code
-													? "bg-[var(--teal)] text-white font-bold"
+													? "bg-[var(--primary)] text-white font-bold"
 													: "hover:bg-[var(--teal-soft)] text-[var(--ink)]"
 											}`}
 											role="menuitem"
@@ -159,19 +159,19 @@ export function PricesFilterToolbar({
 										onClick={() => {
 											if (!isSeedingBaseline) seedCatalog?.(false);
 										}}
-										className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--teal-soft)] hover:bg-[var(--teal)] hover:text-white text-[var(--teal-dark)] transition-all cursor-pointer flex items-center gap-2 group ${
+										className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)]/10 hover:bg-[var(--primary)]/20 text-[var(--primary)] transition-all cursor-pointer flex items-center gap-2 group ${
 											isSeedingBaseline ? "pointer-events-none opacity-70" : ""
 										}`}
 									>
 										{isSeedingBaseline ? (
 											<Loader2
 												size={14}
-												className="shrink-0 text-[var(--teal)] animate-spin"
+												className="shrink-0 text-[var(--primary)] animate-spin"
 											/>
 										) : (
 											<Sparkles
 												size={14}
-												className="shrink-0 text-[var(--teal)] group-hover:text-white"
+												className="shrink-0 text-[var(--primary)]"
 											/>
 										)}
 										<div className="flex flex-col min-w-0">

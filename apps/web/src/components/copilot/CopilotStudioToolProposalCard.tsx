@@ -6,6 +6,7 @@
 import React from "react";
 import { Check, Activity } from "lucide-react";
 import type { CopilotChatMessage } from "./CopilotStudioModal";
+import { DenteButton } from "../ui/index.js";
 
 export interface CopilotStudioToolProposalCardProps {
   message: CopilotChatMessage;
@@ -74,42 +75,39 @@ export const CopilotStudioToolProposalCard: React.FC<CopilotStudioToolProposalCa
         </div>
       </div>
       {actionError && (
-        <div className="p-2 rounded-lg bg-[var(--danger-soft)] border border-[var(--danger)]/30 flex items-center justify-between text-[11px] text-[var(--danger)]">
+        <div className="p-2 rounded-lg bg-[var(--danger-soft)] border border-[var(--danger)]/30 flex items-center justify-between text-xs text-[var(--danger)]">
           <span>{actionError}</span>
-          <button
+          <DenteButton
             type="button"
+            variant="destructive"
+            size="sm"
             onClick={() => onApply(message.actionProposal)}
-            className="px-2 py-1 rounded bg-[var(--danger)] text-white font-semibold hover:opacity-90 cursor-pointer text-[10px]"
           >
             Повторить попытку
-          </button>
+          </DenteButton>
         </div>
       )}
       <div className="flex items-center justify-end gap-2 pt-1">
-        <button
+        <DenteButton
           type="button"
+          variant="secondary"
+          size="md"
           onClick={onReject}
-          className={[
-            "h-11 min-h-[44px] min-w-[44px] px-3.5 rounded-xl border border-[var(--line)]",
-            "bg-[var(--paper)] text-[var(--muted)] hover:text-[var(--danger)] hover:bg-[var(--danger-soft)]",
-            "font-medium cursor-pointer text-xs flex items-center justify-center transition-colors",
-          ].join(" ")}
+          className="text-[var(--muted)] hover:text-[var(--danger)] hover:bg-[var(--danger-soft)]"
         >
           Отклонить
-        </button>
-        <button
+        </DenteButton>
+        <DenteButton
           type="button"
+          variant="primary"
+          size="md"
           data-testid="copilot-primary-apply-cta"
           onClick={() => onApply(message.actionProposal)}
-          className={[
-            "copilot-primary-cta h-11 min-h-[44px] px-4 rounded-xl bg-[var(--primary)] text-white",
-            "font-semibold flex items-center justify-center gap-1.5 cursor-pointer text-xs shadow-sm",
-            "hover:bg-[var(--primary-hover)] transition-all",
-          ].join(" ")}
+          className="copilot-primary-cta"
+          leftIcon={<Check size={14} />}
         >
-          <Check size={14} />
-          <span>Применить в карту</span>
-        </button>
+          Применить в карту
+        </DenteButton>
       </div>
     </div>
   );

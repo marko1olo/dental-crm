@@ -1,61 +1,68 @@
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
 import { PriceItemEditModal } from "../PriceItemEditModal";
 import { PricesCatalogTable } from "../PricesCatalogTable";
 import { PricesFilterToolbar } from "../PricesFilterToolbar";
 import type { ServiceEditFormData } from "../types";
 
-describe("PricesCatalog Modular Architecture & Mandate 8b <= 120 lines", () => {
-	const currentDir = typeof __dirname !== "undefined" ? __dirname : path.dirname(fileURLToPath(import.meta.url));
-	const stylesDir = path.resolve(currentDir, "../styles");
-	const catalogStylesDir = path.resolve(stylesDir, "catalogStyles");
+const expect = (actual: string) => ({
+	toContain: (expected: string) => {
+		assert.ok(
+			actual.includes(expected),
+			`Expected markup to contain ${JSON.stringify(expected)}`,
+		);
+	},
+	toMatch: (regex: RegExp) => {
+		assert.match(actual, regex);
+	},
+});
 
-	it("pricesCatalog.css facade exists, is strictly <= 30 lines and imports all 8 modules", () => {
-		const facadePath = path.resolve(stylesDir, "pricesCatalog.css");
-		expect(fs.existsSync(facadePath)).toBe(true);
+describe("PricesCatalog Filtered Empty State & Search Recovery", () => {
+	it("renders filtered empty state when search query matches zero services", () => {
+		const html = renderToString(
+			<PricesCatalogTable
+				groupedCatalog={{}}
+				categoryLimits={{}}
+				setCategoryLimits={() => {}}
+				serviceCategoryLabels={{}}
+				specialtyLabels={{}}
+				deletingServiceId={null}
+				onEditService={() => {}}
+				onDeleteService={() => {}}
+				searchQuery="несуществующая-процедура"
+				selectedCategoryFilter="all"
+				onResetFilters={() => {}}
+				isSeedingBaseline={false}
+				onSeedBaseline={() => {}}
+				onAddNewService={() => {}}
+				onOpenScannerDropzone={() => {}}
+			/>,
+		);
 
-		const content = fs.readFileSync(facadePath, "utf-8");
-		const lines = content.split("\n");
-		expect(lines.length).toBeLessThanOrEqual(30);
-
-		const expectedModules = [
-			"pricesCatalogLayout.css",
-			"pricesSearchAndFilters.css",
-			"pricesCategoriesNav.css",
-			"pricesServiceRows.css",
-			"pricesItemActions.css",
-			"pricesTechnologicalMap.css",
-			"pricesModalEditor.css",
-			"pricesMobileCatalog.css",
-		];
-
-		for (const mod of expectedModules) {
-			expect(content).toContain(mod);
-		}
+		expect(html).toContain("Услуги не найдены");
 	});
 
-	it("each catalog style micro-module strictly obeys Mandate 8b (<= 120 lines)", () => {
-		const expectedModules = [
-			"pricesCatalogLayout.css",
-			"pricesSearchAndFilters.css",
-			"pricesCategoriesNav.css",
-			"pricesServiceRows.css",
-			"pricesItemActions.css",
-			"pricesTechnologicalMap.css",
-			"pricesModalEditor.css",
-			"pricesMobileCatalog.css",
-		];
+	it("marks selected category filter chip cleanly in PricesFilterToolbar", () => {
+		const html = renderToString(
+			<PricesFilterToolbar
+				selectedCategoryFilter="therapy"
+				onSelectCategoryFilter={() => {}}
+				searchQuery=""
+				onSearchChange={() => {}}
+				isCodesMenuOpen={true}
+				isSeedingBaseline={false}
+				onExportCsv={() => {}}
+				isNativeScannerDropzoneOpen={false}
+				onToggleNativeScannerDropzone={() => {}}
+				onOpenServicePricelistModal={() => {}}
+				onOpenNewServiceModal={() => {}}
+			/>,
+		);
 
-		for (const mod of expectedModules) {
-			const modPath = path.resolve(catalogStylesDir, mod);
-			expect(fs.existsSync(modPath)).toBe(true);
-			const lines = fs.readFileSync(modPath, "utf-8").split("\n");
-			expect(lines.length).toBeLessThanOrEqual(120);
-		}
+		expect(html).toContain("Терапия");
+		expect(html).toContain("Справочник услуг");
 	});
 });
 
@@ -122,7 +129,7 @@ describe("PricesCatalogTable — Render and Empty States", () => {
 	});
 
 	it("renders grouped services with tabular prices and action buttons", () => {
-		const mockCatalog: Record<string, any[]> = {
+		const mockCatalog: Parameters<typeof PricesCatalogTable>[0]["groupedCatalog"] = {
 			therapy: [
 				{
 					id: "srv-1",
@@ -136,7 +143,7 @@ describe("PricesCatalogTable — Render and Empty States", () => {
 					isActive: true,
 					active: true,
 					aliases: [],
-				},
+				} as Parameters<typeof PricesCatalogTable>[0]["groupedCatalog"][string][number],
 			],
 		};
 

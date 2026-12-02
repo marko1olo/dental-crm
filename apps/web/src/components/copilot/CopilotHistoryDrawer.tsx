@@ -9,6 +9,7 @@ import {
 	Calendar, MessageSquare, Pin, Plus, Search, Trash2, User, X
 } from "lucide-react";
 import { useCopilotStore, type CopilotThread } from "../../store/copilotStore";
+import { DenteButton } from "../ui/index.js";
 import { fetchRemoteSessions } from "../../store/copilotSessionApi";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { showToast } from "../GlobalToast";
@@ -128,44 +129,53 @@ export function CopilotHistoryDrawer({ isOpen, embedded = false, onClose, onSele
 
 	const renderThreadCard = (thread: CopilotThread) => {
 		const isActive = thread.id === activeThreadId;
-		const btnCls =
-			"min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl bg-transparent transition-colors cursor-pointer";
 		const cardCls = isActive
 			? "border-[var(--primary)] bg-[var(--primary-soft)] shadow-xs"
 			: "border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)]";
 		return (
 			<div key={thread.id} className={`p-3 rounded-xl border text-xs transition-all space-y-1.5 ${cardCls}`}>
 				<div className="flex items-center justify-between gap-2">
-					<button
-						type="button" onClick={() => onSelectThread(thread.id)}
-						className="font-bold text-[var(--ink)] truncate min-w-0 flex-1 text-left bg-transparent border-0 p-0 cursor-pointer"
-					>{thread.title}</button>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						onClick={() => onSelectThread(thread.id)}
+						className="h-auto min-h-0 px-0 justify-start font-bold text-[var(--ink)] truncate min-w-0 flex-1 text-left"
+					>
+						{thread.title}
+					</DenteButton>
 					<div className="flex items-center gap-0.5 shrink-0">
-						<button
-							type="button" onClick={() => togglePinThread(thread.id)}
-							className={`${btnCls} hover:bg-[var(--line)] ${thread.pinned ? "text-[var(--primary)]" : "text-[var(--muted)]"}`}
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => togglePinThread(thread.id)}
+							className={thread.pinned ? "text-[var(--primary)]" : "text-[var(--muted)]"}
 							title={thread.pinned ? "Открепить" : "Закрепить"}
 							aria-label={thread.pinned ? "Открепить" : "Закрепить"}
-						>
-							<span className="w-7 h-7 flex items-center justify-center rounded-lg bg-transparent">
-								<Pin size={14} className={thread.pinned ? "fill-current" : ""} />
-							</span>
-						</button>
-						<button
+							leftIcon={<Pin size={14} className={thread.pinned ? "fill-current" : ""} />}
+						/>
+						<DenteButton
 							type="button"
-							onClick={() => { deleteThread(thread.id); showToast("Диалог удален из истории", "info"); }}
-							className={`${btnCls} hover:bg-[var(--danger-soft)] text-[var(--muted)] hover:text-[var(--danger)]`}
-							title="Удалить диалог" aria-label="Удалить диалог"
-						>
-							<span className="w-7 h-7 flex items-center justify-center rounded-lg bg-transparent">
-								<Trash2 size={14} />
-							</span>
-						</button>
+							variant="destructive-ghost"
+							size="sm"
+							onClick={() => { deleteThread(thread.id); showToast("Диалог удалён из истории", "info"); }}
+							title="Удалить диалог"
+							aria-label="Удалить диалог"
+							leftIcon={<Trash2 size={14} />}
+						/>
 					</div>
 				</div>
-				<button type="button" onClick={() => onSelectThread(thread.id)} className="w-full text-left bg-transparent border-0 p-0 cursor-pointer space-y-1.5">
-					{thread.previewText && <p className="text-[11px] text-[var(--muted)] m-0 truncate leading-relaxed">{thread.previewText}</p>}
-					<div className="flex items-center justify-between text-[10px] text-[var(--muted)] pt-1 border-t border-[var(--line)]/50">
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="sm"
+					fullWidth
+					onClick={() => onSelectThread(thread.id)}
+					className="h-auto min-h-0 px-0 py-0 justify-start text-left flex-col items-stretch space-y-1.5"
+				>
+					{thread.previewText && <p className="text-xs text-[var(--muted)] m-0 truncate leading-relaxed">{thread.previewText}</p>}
+					<div className="flex items-center justify-between text-xs text-[var(--muted)] pt-1 border-t border-[var(--line)]/50 w-full">
 						{thread.patientName ? (
 							<span className="flex items-center gap-1 truncate font-medium">
 								<User size={10} className="text-[var(--primary)] shrink-0" />
@@ -174,7 +184,7 @@ export function CopilotHistoryDrawer({ isOpen, embedded = false, onClose, onSele
 						) : <span>Общий приём</span>}
 						<span>{thread.updatedAt}</span>
 					</div>
-				</button>
+				</DenteButton>
 			</div>
 		);
 	};
@@ -203,26 +213,23 @@ export function CopilotHistoryDrawer({ isOpen, embedded = false, onClose, onSele
 					<span className="text-[11px] text-[var(--muted)]">({threads.length})</span>
 				</div>
 				<div className="flex items-center gap-1.5">
-					<button
-						type="button" onClick={handleCreateNew}
-						className={[
-							"primary-button text-xs sm:text-sm font-medium h-11 sm:h-9 px-3 rounded-xl sm:rounded-lg",
-							"bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] shadow-xs flex items-center gap-1.5 cursor-pointer",
-						].join(" ")}
+					<DenteButton
+						type="button"
+						variant="primary"
+						size="md"
+						onClick={handleCreateNew}
+						leftIcon={<Plus size={14} />}
 					>
-						<Plus size={14} /><span>Новый диалог</span>
-					</button>
-					<button
-						type="button" onClick={onClose}
-						className={[
-							"icon-button min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px]",
-							"w-11 h-11 sm:w-9 sm:h-9 flex items-center justify-center rounded-xl sm:rounded-lg",
-							"border border-[var(--line)] hover:bg-[var(--paper-soft)] cursor-pointer",
-						].join(" ")}
+						Новый диалог
+					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="md"
+						onClick={onClose}
 						aria-label={embedded ? "Вернуться к диалогу" : "Закрыть"}
-					>
-						<X size={16} />
-					</button>
+						leftIcon={<X size={16} />}
+					/>
 				</div>
 			</header>
 
@@ -274,28 +281,34 @@ export function CopilotHistoryDrawer({ isOpen, embedded = false, onClose, onSele
 					<div className="flex items-center justify-between w-full gap-2">
 						<span className="text-[var(--danger)] font-semibold text-xs">Очистить все диалоги?</span>
 						<div className="flex items-center gap-1.5">
-							<button
-								type="button" onClick={() => setIsConfirmingClear(false)}
-								className="h-11 sm:h-8 min-h-[44px] sm:min-h-[32px] px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs font-medium cursor-pointer"
+							<DenteButton
+								type="button"
+								variant="secondary"
+								size="sm"
+								onClick={() => setIsConfirmingClear(false)}
 							>
 								Отмена
-							</button>
-							<button
+							</DenteButton>
+							<DenteButton
 								type="button"
+								variant="destructive"
+								size="sm"
 								onClick={() => { clearThreads(); setIsConfirmingClear(false); showToast("Вся история диалогов очищена", "info"); }}
-								className="h-11 sm:h-8 min-h-[44px] sm:min-h-[32px] px-3 rounded-lg bg-[var(--danger)] text-white font-medium text-xs cursor-pointer"
 							>
 								Да, очистить
-							</button>
+							</DenteButton>
 						</div>
 					</div>
 				) : (
-					<button
-						type="button" onClick={() => setIsConfirmingClear(true)}
-						className="min-h-[44px] sm:min-h-[32px] px-2.5 text-xs font-medium text-[var(--muted)] hover:text-[var(--danger)] cursor-pointer bg-transparent border-0 inline-flex items-center"
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						onClick={() => setIsConfirmingClear(true)}
+						className="text-[var(--muted)] hover:text-[var(--danger)]"
 					>
 						Очистить историю
-					</button>
+					</DenteButton>
 				)}
 				<span className="text-xs text-[var(--muted)] whitespace-nowrap">Сессий: {threads.length}</span>
 			</footer>

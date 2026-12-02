@@ -5,6 +5,7 @@ import type { StageStatusConfigItem } from "../TreatmentPlanStageFooter";
 import type { StageFooterActionFlags } from "./stageFooterHelpers";
 import { StageFooterStatusPicker } from "./StageFooterStatusPicker";
 import { StageFooterSecondaryActions } from "./StageFooterSecondaryActions";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface StageFooterMenuProps {
 	readonly stage: TreatmentPlanStage;
@@ -60,17 +61,17 @@ export const StageFooterMenu: React.FC<StageFooterMenuProps> = ({
 
 	return (
 		<div className="relative inline-flex items-center" ref={menuRef}>
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="md"
 				onClick={() => setIsOpen((prev) => !prev)}
-				className="h-9 w-9 min-h-[36px] min-w-[36px] max-md:h-11 max-md:w-11 max-md:min-h-[44px] max-md:min-w-[44px] rounded-lg border border-[var(--line,var(--border,#cbd5e1))] bg-[var(--paper-strong,var(--paper,#ffffff))] text-[var(--ink,#0f172a)] hover:bg-[var(--paper-soft,#f8fafc)] cursor-pointer flex items-center justify-center shrink-0 shadow-2xs transition-colors touch-manipulation"
+				className="max-md:min-h-[44px] max-md:min-w-[44px] sm:!w-9 !px-0 shrink-0"
 				title="Дополнительные действия этапа"
 				aria-label="Дополнительные действия этапа"
 				aria-expanded={isOpen}
 				data-testid={`stage-${stage.stageNumber}-menu-btn`}
-			>
-				<MoreVertical size={14} className="text-[var(--muted,#64748b)]" />
-			</button>
+				leftIcon={<MoreVertical className="w-3.5 h-3.5 text-[var(--ink-muted)]" />}
+			/>
 
 			{isOpen && (
 				<div

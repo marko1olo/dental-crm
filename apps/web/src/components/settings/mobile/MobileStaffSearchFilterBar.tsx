@@ -1,5 +1,6 @@
 import React from "react";
 import { Search, X } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 interface RoleFilterOption {
 	key: string;
@@ -37,14 +38,16 @@ export const MobileStaffSearchFilterBar: React.FC<MobileStaffSearchFilterBarProp
 						data-testid="input-mobile-staff-search"
 					/>
 					{searchQuery && (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => setSearchQuery("")}
-							className="dente-search-clear"
+							className="dente-search-clear min-h-0 h-6 w-6 p-0 rounded-full"
 							aria-label="Очистить поиск"
 						>
 							<X size={14} />
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			</div>
@@ -56,16 +59,18 @@ export const MobileStaffSearchFilterBar: React.FC<MobileStaffSearchFilterBarProp
 							? staffList.length
 							: staffList.filter((s) => s.role === f.key).length;
 						return (
-							<button
+							<DenteButton
 								key={f.key}
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => setSelectedRoleFilter(f.key)}
 								className={`dente-filter-chip ${selectedRoleFilter === f.key ? "active" : ""}`}
 								data-active={selectedRoleFilter === f.key}
 							>
 								<span>{f.label}</span>
 								{count > 0 && <span className="opacity-70 text-[10px] ml-1 font-mono">({count})</span>}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

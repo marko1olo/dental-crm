@@ -1,5 +1,6 @@
 import React from "react";
 import { Check } from "lucide-react";
+import { DenteButton } from "../../ui/index.js";
 
 export interface ChairsideHUDFooterProps {
   onDismissAll: () => void;
@@ -11,26 +12,30 @@ export const ChairsideHUDFooter: React.FC<ChairsideHUDFooterProps> = ({
   onApplyAllActions,
 }) => (
   <div className="chairside-hud-footer flex items-center justify-between pt-2.5 border-t border-[var(--line)]">
-    <div className="chairside-autonomy-note text-[11px] text-[var(--muted)]" data-testid="chairside-autonomy-note">
+    <div className="chairside-autonomy-note text-xs text-[var(--muted)]" data-testid="chairside-autonomy-note">
       Обратимые действия • Полный контроль врача
     </div>
     <div className="chairside-hud-apply-all-row flex items-center gap-2">
-      <button
+      <DenteButton
         type="button"
+        variant="secondary"
+        size="md"
         onClick={onDismissAll}
-        className="chairside-hud-btn-dismiss btn-chairside-dismiss-all h-9 px-3 max-sm:min-h-[44px] max-sm:h-11 max-sm:px-3.5 text-xs font-medium border border-[var(--line)] rounded-lg max-sm:rounded-xl text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer transition-colors"
+        className="chairside-hud-btn-dismiss btn-chairside-dismiss-all"
       >
         Сброс
-      </button>
-      <button
+      </DenteButton>
+      <DenteButton
         type="button"
+        variant="primary"
+        size="md"
         onClick={onApplyAllActions}
-        className="chairside-hud-btn-apply-all btn-chairside-apply-all h-9 px-3.5 max-sm:min-h-[44px] max-sm:h-11 max-sm:px-4 text-xs sm:text-sm font-medium rounded-lg max-sm:rounded-xl bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] shadow-sm inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+        className="chairside-hud-btn-apply-all btn-chairside-apply-all"
         data-testid="chairside-btn-apply-all"
+        leftIcon={<Check size={15} className="shrink-0" />}
       >
-        <Check size={15} className="shrink-0" />
-        <span>Применить все предложения</span>
-      </button>
+        Применить все предложения
+      </DenteButton>
     </div>
   </div>
 );

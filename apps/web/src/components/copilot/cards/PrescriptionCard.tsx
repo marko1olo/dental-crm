@@ -2,6 +2,7 @@ import React, { useState, useCallback } from "react";
 import { CheckCircle2, PenTool, Pill, Printer, ShieldCheck } from "lucide-react";
 import type { PrescriptionCardProps } from "./types";
 import { PrescriptionUkepStamp } from "./PrescriptionUkepStamp";
+import { DenteButton } from "../../ui/index.js";
 
 export const PrescriptionCard: React.FC<PrescriptionCardProps> = ({
   prescription,
@@ -87,31 +88,31 @@ export const PrescriptionCard: React.FC<PrescriptionCardProps> = ({
       <PrescriptionUkepStamp isSigned={isSigned} prescription={prescription} />
 
       <div className="copilot-rx-actions">
-        <button
+        <DenteButton
           type="button"
+          variant="secondary"
+          size="md"
           onClick={handlePrint}
           className="copilot-rx-print-btn"
           title="Распечатать официальный рецептурный бланк"
+          leftIcon={<Printer size={15} />}
         >
-          <Printer size={15} />
-          <span>Печать рецепта</span>
-        </button>
+          Печать рецепта
+        </DenteButton>
 
-        <button
+        <DenteButton
           type="button"
+          variant="primary"
+          size="md"
           disabled={isSigned || signing}
+          loading={signing}
           onClick={handleSign}
           className="copilot-rx-sign-btn"
           title="Подписать рецепт усиленной квалифицированной электронной подписью"
+          leftIcon={isSigned ? <CheckCircle2 size={15} /> : <PenTool size={15} />}
         >
-          {isSigned ? (
-            <><CheckCircle2 size={15} /><span>Подписано УКЭП</span></>
-          ) : signing ? (
-            <span>Подписание...</span>
-          ) : (
-            <><PenTool size={15} /><span>Подписать УКЭП</span></>
-          )}
-        </button>
+          {isSigned ? "Подписано УКЭП" : signing ? "Подписание..." : "Подписать УКЭП"}
+        </DenteButton>
       </div>
     </div>
   );

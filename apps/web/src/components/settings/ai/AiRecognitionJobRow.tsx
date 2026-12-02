@@ -1,11 +1,11 @@
-import React, { Fragment } from "react";
+import React from "react";
 import type { AiRecognitionJob } from "@dental/shared";
 import { ClipboardList } from "lucide-react";
 import { aiJobKindLabels } from "../../../AppConstants";
 import { recognitionTargetLabels } from "../../../workspaceUiLabels";
+import { DenteBadge, DenteButton } from "../../ui";
 import {
 	STATUS_LABELS,
-	STATUS_PILL,
 	formatWhen,
 	previewText,
 } from "./aiRecognitionJobsConstants";
@@ -25,79 +25,37 @@ export const AiRecognitionJobRow: React.FC<AiRecognitionJobRowProps> = ({
 	onOpenInWorkbench,
 }) => {
 	return (
-		<Fragment>
-			<tr
-				data-testid={`ai-recognition-job-row-${job.id}`}
-				style={{
-					borderBottom: isOpen ? "none" : "1px solid var(--line)",
-					cursor: "pointer",
-					verticalAlign: "top",
-				}}
-				onClick={onToggle}
-			>
-				<td style={{ padding: "8px 6px", whiteSpace: "nowrap" }}>
-					{formatWhen(job.createdAt)}
-				</td>
-				<td style={{ padding: "8px 6px" }}>
-					{aiJobKindLabels[job.kind] ?? job.kind}
-				</td>
-				<td style={{ padding: "8px 6px" }}>
-					{recognitionTargetLabels[job.target] ?? job.target}
-				</td>
-				<td style={{ padding: "8px 6px" }}>
-					<span
-						className={`status-pill ${STATUS_PILL[job.status] ?? ""}`}
-						data-testid={`ai-recognition-job-status-${job.id}`}
-					>
-						{STATUS_LABELS[job.status] ?? job.status}
-					</span>
-				</td>
-				<td style={{ padding: "8px 6px", whiteSpace: "nowrap" }}>
-					{Math.round(job.confidence * 100)}%
-				</td>
-				<td
-					style={{
-						padding: "8px 6px",
-						maxWidth: 160,
-						overflow: "hidden",
-						textOverflow: "ellipsis",
-					}}
-					title={job.sourceLabel}
+		<div
+			data-testid={`ai-recognition-job-row-${job.id}`}
+			className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] space-y-2 text-xs"
+			onClick={onToggle}
+		>
+			<div className="flex items-center justify-between gap-2">
+				<span className="font-mono text-[var(--muted)]">{formatWhen(job.createdAt)}</span>
+				<span>{aiJobKindLabels[job.kind] ?? job.kind} · {recognitionTargetLabels[job.target] ?? job.target}</span>
+				<DenteBadge
+					tone={job.status === "done" ? "success" : job.status === "failed" ? "danger" : "info"}
+					data-testid={`ai-recognition-job-status-${job.id}`}
 				>
-					{job.sourceLabel || "—"}
-				</td>
-				<td
-					style={{
-						padding: "8px 6px",
-						maxWidth: 220,
-						color: "var(--muted)",
-					}}
-				>
-					{previewText(job.resultText || job.inputText)}
-				</td>
-				<td
-					style={{ padding: "8px 6px" }}
-					onClick={(e) => e.stopPropagation()}
-					onKeyDown={(e) => e.stopPropagation()}
-				>
-					<button
+					{STATUS_LABELS[job.status] ?? job.status}
+				</DenteBadge>
+			</div>
+			<div className="flex items-center justify-between gap-2">
+				<span className="text-[var(--muted)] truncate">{previewText(job.resultText || job.inputText)}</span>
+				<div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+					<DenteButton
 						type="button"
-						className="secondary-button btn--sm"
+						variant="secondary"
+						size="sm"
 						data-testid={`ai-recognition-job-open-${job.id}`}
 						onClick={() => onOpenInWorkbench(job)}
-						style={{
-							display: "inline-flex",
-							alignItems: "center",
-							gap: "6px",
-							minHeight: 44,
-							minWidth: 44,
-						}}
+						leftIcon={<ClipboardList className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 					>
-						<ClipboardList size={14} aria-hidden="true" />В лабораторию
-					</button>
-				</td>
-			</tr>
+						В лабораторию
+					</DenteButton>
+				</div>
+			</div>
 			{isOpen && <AiRecognitionJobDetail job={job} />}
-		</Fragment>
+		</div>
 	);
 };

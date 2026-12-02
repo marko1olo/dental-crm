@@ -52,7 +52,7 @@ export const PublicBookingLinkPanel: React.FC = () => {
 				<button
 					type="button"
 					onClick={handleSave}
-					className="h-9 min-h-[44px] px-4 rounded-xl bg-[var(--teal)] text-[var(--on-teal)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+					className="h-9 min-h-[44px] sm:min-h-[36px] px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
 				>
 					<Save size={14} />
 					<span>Сохранить настройки</span>

@@ -1,6 +1,7 @@
 import React from "react";
 import type { TreatmentPlanStage } from "./types";
 import { isMicroConsumable } from "./treatmentPlanConsumables";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface TreatmentPlanContractServicesTableProps {
 	readonly activeStages: readonly TreatmentPlanStage[];
@@ -20,14 +21,19 @@ export const TreatmentPlanContractServicesTable: React.FC<TreatmentPlanContractS
 			<h3 className="font-bold text-[var(--ink)] print:text-black text-[11px] flex items-center justify-between flex-wrap gap-2">
 				<span>2. Приложение № 1: Спецификация и этапы лечения (Клинический протокол)</span>
 				<div className="flex items-center gap-2">
-					<button type="button" onClick={() => setShowMicroConsumables(!showMicroConsumables)} className="print:hidden text-[10px] font-semibold text-[var(--teal,#0d9488)] hover:underline cursor-pointer">
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						onClick={() => setShowMicroConsumables(!showMicroConsumables)}
+						className="print:hidden !h-7 !text-[10px] font-semibold !text-[var(--primary)]"
+					>
 						{showMicroConsumables ? "Скрыть микро-расходники" : "Детализировать микро-расходники"}
-					</button>
+					</DenteButton>
 					<span className="text-[10px] text-[var(--muted)] print:text-slate-500 font-normal">Всего позиций: {allItemsCount}</span>
 				</div>
 			</h3>
 
-			<div className="overflow-x-auto">
+			<div className="overflow-x-auto print-paper-sheet" style={{ boxShadow: "none", margin: 0, padding: 0 }}>
 				<table className="w-full border-collapse border border-[var(--line)] print:border-slate-300 text-[10px]">
 					<thead>
 						<tr className="bg-[var(--paper-soft)] print:bg-slate-100 text-[var(--ink)] print:text-slate-700 font-semibold text-[9px]">

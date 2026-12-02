@@ -8,6 +8,7 @@ import React, { useState } from "react";
 import { ArrowRight, CheckCircle2, Clock, FileSignature, Gauge, Layers, ShieldCheck } from "lucide-react";
 import { generateSystemSurgeryLot } from "../../surgery/surgeryCatalogData";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
+import { DenteButton } from "../../ui/index.js";
 
 export interface CopilotSurgeryPassportData {
 	toothNumber: number | string;
@@ -138,15 +139,16 @@ export const CopilotSurgeryPassportCard: React.FC<CopilotSurgeryPassportCardProp
 					<ShieldCheck size={11} className="text-[var(--primary)]" />
 					<span>Списание материалов со склада</span>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="sm"
 					onClick={handleApply}
-					className="h-8 px-3 rounded-lg bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
 					data-testid="copilot-apply-surgery-primary-btn"
+					rightIcon={<ArrowRight size={13} />}
 				>
-					<span>{applied ? "Открыть протокол" : "Внести в протокол"}</span>
-					<ArrowRight size={13} />
-				</button>
+					{applied ? "Открыть протокол" : "Внести в протокол"}
+				</DenteButton>
 			</div>
 		</div>
 	);

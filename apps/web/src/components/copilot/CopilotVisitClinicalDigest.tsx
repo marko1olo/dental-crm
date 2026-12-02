@@ -21,6 +21,7 @@ import {
 } from "./clinicalDigestConstants";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { onClinicEvent } from "../../lib/clinicEventBus";
+import { DenteButton } from "../ui/index.js";
 
 export { normalizeToothStateKey, TOOTH_STATE_NAMES };
 export type { FindingItem };
@@ -231,18 +232,18 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 		const totalEstimatedRub = kopecksToRubles(findings.reduce((acc, f) => acc + f.priceKopecks, 0));
 
 		return (
-			<div className="copilot-visit-digest-batch p-4 rounded-2xl bg-[var(--paper-soft,#f4f7f6)] border border-[var(--teal,#0d9488)]/25 space-y-3.5" data-testid="copilot-batch-visit-digest">
+			<div className="copilot-visit-digest-batch p-4 rounded-2xl bg-[var(--paper-soft,#f4f7f6)] border border-[var(--primary)]/25 space-y-3.5" data-testid="copilot-batch-visit-digest">
 				<div className="flex items-center justify-between gap-2">
 					<div className="flex items-center gap-2">
-						<div className="w-7 h-7 rounded-lg bg-[var(--teal-soft,rgba(13,148,136,0.12))] text-[var(--teal,#0d9488)] flex items-center justify-center shrink-0">
+						<div className="w-7 h-7 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
 							<Activity size={15} />
 						</div>
 						<div>
 							<h4 className="text-xs font-bold text-[var(--ink)] m-0">Результаты осмотра визита</h4>
-							<p className="text-[11px] text-[var(--muted)] m-0">На одонтограмме отмечено {findings.length} зуба(ов)</p>
+							<p className="text-xs text-[var(--muted)] m-0">На одонтограмме отмечено {findings.length} зуба(ов)</p>
 						</div>
 					</div>
-					<span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[var(--paper)] text-[var(--teal,#0d9488)] border border-[var(--line)]">
+					<span className="px-2 py-0.5 rounded-md text-xs font-bold bg-[var(--paper)] text-[var(--primary)] border border-[var(--line)]">
 						~{totalEstimatedRub.toLocaleString("ru-RU")} ₽
 					</span>
 				</div>
@@ -252,15 +253,15 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 					{findings.map((f) => (
 						<div key={f.tooth} className="p-2 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex items-center justify-between text-xs gap-2">
 							<div className="flex items-center gap-2 min-w-0">
-								<span className="w-6 h-6 rounded-md bg-[var(--teal-soft,rgba(13,148,136,0.1))] text-[var(--teal,#0d9488)] font-bold text-[11px] flex items-center justify-center shrink-0">
+								<span className="w-6 h-6 rounded-md bg-[var(--primary-soft)] text-[var(--primary)] font-bold text-xs flex items-center justify-center shrink-0">
 									{f.tooth}
 								</span>
 								<div className="min-w-0">
 									<div className="font-semibold text-[var(--ink)] truncate">{f.stateTitle}</div>
-									<div className="text-[10px] text-[var(--muted)] truncate">{f.treatmentSummary}</div>
+									<div className="text-xs text-[var(--muted)] truncate">{f.treatmentSummary}</div>
 								</div>
 							</div>
-							<span className="text-[11px] font-mono font-medium text-[var(--muted)] shrink-0">
+							<span className="text-xs font-mono font-medium text-[var(--muted)] shrink-0">
 								{f.icd10}
 							</span>
 						</div>
@@ -269,33 +270,40 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 
 				{/* Ровно 1 Primary CTA кнопка и вторичные нейтральные действия */}
 				<div className="space-y-2 pt-1">
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="lg"
+						fullWidth
 						onClick={handleBatchApplyAllTeeth}
-						className="copilot-primary-cta w-full h-11 min-h-[44px] px-4 rounded-xl bg-[var(--primary)] hover:opacity-95 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer shadow-sm transition-all"
+						className="copilot-primary-cta"
 						data-testid="copilot-batch-apply-btn"
+						leftIcon={<Zap size={15} />}
 					>
-						<Zap size={15} />
-						<span>Оформить приём по всем зубам (Дневник и смета)</span>
-					</button>
+						Оформить приём по всем зубам (Дневник и смета)
+					</DenteButton>
 
 					<div className="grid grid-cols-2 gap-2">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="md"
+							fullWidth
 							onClick={handleApplySoapOnly}
-							className="h-10 min-h-[40px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--line)] text-[var(--ink)] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+							leftIcon={<FileText size={13} className="text-[var(--primary)] shrink-0" />}
 						>
-							<FileText size={13} className="text-[var(--primary)] shrink-0" />
-							<span>Только в дневник</span>
-						</button>
-						<button
+							Только в дневник
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="md"
+							fullWidth
 							onClick={handleApplyInvoiceOnly}
-							className="h-10 min-h-[40px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--line)] text-[var(--ink)] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+							leftIcon={<Receipt size={13} className="text-[var(--primary)] shrink-0" />}
 						>
-							<Receipt size={13} className="text-[var(--primary)] shrink-0" />
-							<span>Только в смету</span>
-						</button>
+							Только в смету
+						</DenteButton>
 					</div>
 				</div>
 			</div>
@@ -315,22 +323,25 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 						</div>
 						<div>
 							<h4 className="text-xs font-bold text-[var(--ink)] m-0">{f.stateTitle}</h4>
-							<p className="text-[11px] text-[var(--muted)] m-0">Диагноз МКБ-10: {f.icd10}</p>
+							<p className="text-xs text-[var(--muted)] m-0">Диагноз МКБ-10: {f.icd10}</p>
 						</div>
 					</div>
-					<span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[var(--paper)] text-[var(--primary)] border border-[var(--line)]">
+					<span className="px-2 py-0.5 rounded-md text-xs font-bold bg-[var(--paper)] text-[var(--primary)] border border-[var(--line)]">
 						~{kopecksToRubles(f.priceKopecks).toLocaleString("ru-RU")} ₽
 					</span>
 				</div>
 
 				<div className="p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-xs space-y-1">
-					<div className="text-[11px] text-[var(--muted)]">Рекомендуемый клинический протокол СтАР:</div>
+					<div className="text-xs text-[var(--muted)]">Рекомендуемый клинический протокол СтАР:</div>
 					<div className="font-medium text-[var(--ink)] leading-snug">{f.treatmentSummary}</div>
 				</div>
 
 				<div className="space-y-2 pt-1">
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="lg"
+						fullWidth
 						onClick={() => {
 							emitClinicEvent("soap:apply-protocol", {
 										tooth: f.tooth,
@@ -348,29 +359,33 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 							onSendMessage(`Оформлено лечение зуба ${f.tooth}: ${f.stateTitle} (${f.icd10}). Протокол и смета добавлены.`);
 							showToast(`Зуб ${f.tooth}: протокол и смета применены`, "success");
 						}}
-						className="copilot-primary-cta w-full h-11 min-h-[44px] px-4 rounded-xl bg-[var(--primary)] hover:opacity-95 text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer shadow-sm transition-all"
+						className="copilot-primary-cta"
+						leftIcon={<Zap size={15} />}
 					>
-						<Zap size={15} />
-						<span>Оформить зуб {f.tooth} (Дневник и смета)</span>
-					</button>
+						Оформить зуб {f.tooth} (Дневник и смета)
+					</DenteButton>
 
 					<div className="grid grid-cols-2 gap-2">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="md"
+							fullWidth
 							onClick={() => onSendMessage(`Сформируй протокол приёма для зуба ${f.tooth}: ${f.stateTitle}`)}
-							className="h-10 min-h-[40px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--line)] text-[var(--ink)] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+							leftIcon={<FileText size={13} className="text-[var(--primary)] shrink-0" />}
 						>
-							<FileText size={13} className="text-[var(--primary)] shrink-0" />
-							<span>Дневник приёма</span>
-						</button>
-						<button
+							Дневник приёма
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="md"
+							fullWidth
 							onClick={() => onSendMessage(`Сформируй смету на лечение зуба ${f.tooth}`)}
-							className="h-10 min-h-[40px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--line)] text-[var(--ink)] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+							leftIcon={<Receipt size={13} className="text-[var(--primary)] shrink-0" />}
 						>
-							<Receipt size={13} className="text-[var(--teal,#0d9488)] shrink-0" />
-							<span>Смета лечения</span>
-						</button>
+							Смета лечения
+						</DenteButton>
 					</div>
 				</div>
 			</div>
@@ -385,7 +400,7 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 	// СЦЕНАРИЙ В: Чистая одонтограмма (ничего еще не отмечено, пациент только сел)
 	return (
 		<div className="copilot-visit-digest-empty flex flex-col items-center justify-center text-center py-4 px-2 h-full" data-testid="copilot-dialog-empty-state">
-			<div className="w-10 h-10 rounded-2xl bg-[var(--teal-soft,rgba(13,148,136,0.12))] border border-[var(--teal,#0d9488)]/25 flex items-center justify-center text-[var(--teal,#0d9488)] mb-2 shrink-0">
+			<div className="w-10 h-10 rounded-2xl bg-[var(--primary-soft)] border border-[var(--primary)]/25 flex items-center justify-center text-[var(--primary)] mb-2 shrink-0">
 				<Sparkles size={20} />
 			</div>
 			<h3 className="text-sm font-bold text-[var(--ink)] m-0">Клинический диалог пуст</h3>
@@ -409,30 +424,32 @@ export const CopilotVisitClinicalDigest: React.FC<CopilotVisitClinicalDigestProp
 						prompt: effectiveTooth
 							? `Зафиксируй кариес дентина зуба ${effectiveTooth}, препарирование полости и нанокомпозит Estelite Asteria`
 							: "Клинический протокол СтАР: лечение кариеса дентина светоотверждаемым композитом",
-						icon: <Activity size={13} className="text-[var(--teal,#0d9488)] shrink-0" />,
+						icon: <Activity size={13} className="text-[var(--primary)] shrink-0" />,
 					},
 					{
 						id: "st-consult",
 						label: "Первичный осмотр и КПУ",
 						prompt: "Первичный консультативный осмотр полости рта, определение индекса КПУ и составление плана лечения",
-						icon: <FileText size={13} className="text-[var(--teal,#0d9488)] shrink-0" />,
+						icon: <FileText size={13} className="text-[var(--primary)] shrink-0" />,
 					},
 					{
 						id: "st-hygiene",
-						label: "Профгигиена (УЗ + AirFlow)",
+						label: "Профгигиена (УЗ и AirFlow)",
 						prompt: "Профессиональная гигиена полости рта: снятие зубных отложений УЗ-скейлером, Air-Flow, полировка пастой",
 						icon: <Sparkles size={13} className="text-[var(--primary)] shrink-0" />,
 					},
 				].map((s) => (
-					<button
+					<DenteButton
 						key={s.id}
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={() => onSendMessage(s.prompt)}
-						className="p-2.5 min-h-[44px] rounded-xl border border-[var(--line)] bg-[var(--paper-soft,#f4f7f6)] hover:bg-[var(--line)] text-left text-xs font-semibold text-[var(--ink)] cursor-pointer transition-all flex items-center gap-2 shadow-2xs"
+						className="h-auto min-h-[44px] p-2.5 justify-start text-left bg-[var(--paper-soft)]"
+						leftIcon={s.icon}
 					>
-						{s.icon}
 						<span className="whitespace-normal leading-tight">{s.label}</span>
-					</button>
+					</DenteButton>
 				))}
 			</div>
 		</div>

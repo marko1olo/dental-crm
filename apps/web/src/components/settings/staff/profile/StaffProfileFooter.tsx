@@ -27,7 +27,7 @@ export const StaffProfileFooter: React.FC<FooterProps> = ({ onClose, onSave, isS
 					type="button"
 					onClick={onSave}
 					disabled={isSaving}
-					className="h-9 min-h-[44px] px-4 rounded-xl text-xs font-semibold bg-[var(--teal)] text-[var(--on-teal)] hover:opacity-90 inline-flex items-center gap-2 cursor-pointer shadow-xs disabled:opacity-50"
+					className="h-9 min-h-[44px] px-4 rounded-xl text-xs font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white inline-flex items-center gap-2 cursor-pointer shadow-xs disabled:opacity-50"
 				>
 					{isSaving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
 					<span>Сохранить карточку</span>

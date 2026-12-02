@@ -12,6 +12,7 @@ import { ToolbarPaymentModeSelector } from "./threeTierToolbar/ToolbarPaymentMod
 import { ToolbarTermSelector } from "./threeTierToolbar/ToolbarTermSelector";
 import { ToolbarMessengerButton } from "./threeTierToolbar/ToolbarMessengerButton";
 import { ToolbarParamsDropdown } from "./threeTierToolbar/ToolbarParamsDropdown";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface TreatmentPlan3TierToolbarProps {
 	readonly activePaymentMode: "installment" | "staged" | "discount";
@@ -72,16 +73,17 @@ export const TreatmentPlan3TierToolbar: React.FC<TreatmentPlan3TierToolbarProps>
 				/>
 
 				{onSendTelegramFollowup && (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="md"
 						onClick={(e) => onSendTelegramFollowup(e, activeTier)}
-						className="secondary-button h-9 inline-flex items-center gap-1.5 px-3 rounded-lg text-xs font-medium text-[var(--ink)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] border border-[var(--line)] cursor-pointer transition-colors whitespace-nowrap shrink-0"
+						className="whitespace-nowrap shrink-0"
 						title="Отправить интерактивный план лечения пациенту в Telegram"
 						data-testid="top-send-telegram-followup-btn"
+						leftIcon={<Send className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />}
 					>
-						<Send className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
-						<span>{isSendingTelegram ? "Отправка..." : "Telegram"}</span>
-					</button>
+						{isSendingTelegram ? "Отправка..." : "Telegram"}
+					</DenteButton>
 				)}
 
 				<ToolbarParamsDropdown

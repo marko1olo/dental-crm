@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import type { CatalogServiceLookupItem } from "../treatmentPlanPricingEngine";
 import type { SplitCatalogCategoryGroup } from "./splitCatalogTypes";
 import { SplitCatalogServiceRow } from "./SplitCatalogServiceRow";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface SplitCatalogCategoryAccordionProps {
 	readonly groups: readonly SplitCatalogCategoryGroup[];
@@ -44,10 +45,11 @@ export const SplitCatalogCategoryAccordion: React.FC<SplitCatalogCategoryAccordi
 				const isExpanded = expandedCategories[group.categoryName] !== false;
 				return (
 					<div key={group.categoryName} className="split-category-group">
-						<button
-							type="button"
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							onClick={() => toggleCategory(group.categoryName)}
-							className="split-category-header"
+							className="split-category-header !w-full !justify-between !h-auto !py-2 !px-3 !rounded-none"
 							data-testid={`category-header-${group.categoryName}`}
 							aria-expanded={isExpanded}
 						>
@@ -56,7 +58,7 @@ export const SplitCatalogCategoryAccordion: React.FC<SplitCatalogCategoryAccordi
 								<span className="split-category-title">{group.categoryName}</span>
 							</div>
 							<span className="split-category-count">{group.services.length}</span>
-						</button>
+						</DenteButton>
 
 						{isExpanded && (
 							<div className="split-category-services">

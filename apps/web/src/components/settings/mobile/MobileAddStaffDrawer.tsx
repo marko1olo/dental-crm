@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import type { StaffRole } from "@dental/shared";
 import { X } from "lucide-react";
+import { DenteButton } from "../../ui";
 import { staffRoleTitle, CREATABLE_STAFF_ROLES } from "../settingsInviteRoles";
 
 interface MobileAddStaffDrawerProps {
@@ -38,13 +39,15 @@ export const MobileAddStaffDrawer: React.FC<MobileAddStaffDrawerProps> = ({
 
 				<div className="flex items-center justify-between px-5 py-2.5 border-b border-[var(--line-subtle)] shrink-0">
 					<h3 className="text-[17px] font-semibold text-[var(--ink)]">Новый сотрудник</h3>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
 						onClick={onClose}
-						className="w-9 h-9 rounded-full flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)]"
+						aria-label="Закрыть"
+						className="w-11 h-11 min-h-[44px] rounded-full p-0 text-[var(--muted)] hover:text-[var(--ink)]"
 					>
-						<X size={20} />
-					</button>
+						<X className="w-4 h-4 shrink-0" />
+					</DenteButton>
 				</div>
 
 				<form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-5 py-4 space-y-3.5">
@@ -97,13 +100,15 @@ export const MobileAddStaffDrawer: React.FC<MobileAddStaffDrawerProps> = ({
 					</div>
 
 					<div className="pt-2">
-						<button
+						<DenteButton
 							type="submit"
+							variant="primary"
+							size="lg"
 							disabled={isSubmitting}
-							className="w-full h-12 rounded-xl text-[16px] font-semibold bg-[var(--teal)] hover:bg-[var(--teal-dark)] text-white shadow-md flex items-center justify-center cursor-pointer disabled:opacity-50"
+							className="w-full min-h-[44px] h-11 rounded-xl text-base font-semibold shadow-md"
 						>
 							<span>{isSubmitting ? "Добавление..." : "Добавить сотрудника"}</span>
-						</button>
+						</DenteButton>
 					</div>
 				</form>
 			</div>

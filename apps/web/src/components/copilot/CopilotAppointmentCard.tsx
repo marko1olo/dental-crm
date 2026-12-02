@@ -2,6 +2,7 @@ import React from 'react';
 import { Calendar, Clock, User, ArrowRight, CheckCircle2, AlertCircle, XCircle } from 'lucide-react';
 import type { AppointmentResult, SelectIdHandler } from './copilotTypes';
 import { formatTimeRange } from './useCopilotFormat';
+import { DenteButton } from '../ui/index.js';
 
 export interface CopilotAppointmentCardProps {
   appointment: AppointmentResult;
@@ -59,15 +60,16 @@ export const CopilotAppointmentCard: React.FC<CopilotAppointmentCardProps> = ({
           {appointment.cabinet && <span>Кабинет: {appointment.cabinet}</span>}
         </div>
         {handler && (
-          <button
+          <DenteButton
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={() => handler(appointment.id)}
             className="copilot-card-btn"
-            style={{ minHeight: '32px', padding: '0 8px', fontSize: '11px' }}
+            rightIcon={<ArrowRight size={12} />}
           >
-            <span>Открыть</span>
-            <ArrowRight size={12} />
-          </button>
+            Открыть
+          </DenteButton>
         )}
       </div>
     </div>

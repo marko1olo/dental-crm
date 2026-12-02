@@ -7,6 +7,7 @@ import React, { useState, useMemo } from "react";
 import { Package, Plus, Check, ChevronDown, ChevronUp, Sparkles } from "lucide-react";
 import { CLINICAL_BUNDLES, type ClinicalBundleDefinition, type ClinicalBundleCategory } from "../bundlesEngine";
 import { formatRubles } from "../treatmentPlanTypes";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface StudioClinicalBundlesTabProps {
 	readonly onAddBundleToStages: (bundle: ClinicalBundleDefinition, toothNumber?: number) => void;
@@ -72,18 +73,19 @@ export const StudioClinicalBundlesTab: React.FC<StudioClinicalBundlesTabProps> =
 			<div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3 bg-[var(--paper-soft)] border border-[var(--line)] rounded-xl">
 				<div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
 					{(["all", "therapy", "surgery", "orthopedics"] as const).map((cat) => (
-						<button
+						<DenteButton
 							key={cat}
-							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => setActiveCategory(cat)}
-							className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer shrink-0 ${
+							className={`shrink-0 ${
 								activeCategory === cat
-									? "bg-[var(--teal-soft)] text-[var(--teal,#0d9488)] border border-[var(--teal,#0d9488)]/40 shadow-xs"
-									: "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] hover:bg-[var(--line-subtle)]"
+									? "!bg-[var(--primary-soft)] !text-[var(--primary)] !border-[var(--primary)]/40"
+									: "!bg-[var(--paper)]"
 							}`}
 						>
 							{CATEGORY_LABELS[cat]}
-						</button>
+						</DenteButton>
 					))}
 				</div>
 
@@ -163,27 +165,29 @@ export const StudioClinicalBundlesTab: React.FC<StudioClinicalBundlesTabProps> =
 							)}
 
 							<div className="mt-auto pt-2.5 flex items-center justify-between gap-2 border-t border-[var(--line-subtle)]">
-								<button
-									type="button"
+								<DenteButton
+									variant="ghost"
+									size="sm"
 									onClick={() => toggleExpand(bundle.id)}
-									className="text-xs text-[var(--muted)] hover:text-[var(--ink)] flex items-center gap-1 cursor-pointer"
+									className="!px-1 text-xs text-[var(--muted)] hover:text-[var(--ink)]"
 								>
 									<span>{isExpanded ? "Скрыть состав" : "Состав пакета"}</span>
 									{isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-								</button>
+								</DenteButton>
 
-								<button
-									type="button"
+								<DenteButton
+									variant="secondary"
+									size="sm"
 									onClick={() => handleAdd(bundle)}
-									className={`min-h-[36px] px-3.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+									className={
 										isRecent
-											? "bg-[var(--teal-soft)] text-[var(--teal,#0d9488)] border border-[var(--teal,#0d9488)]/40"
-											: "border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--line-subtle)]"
-									}`}
+											? "!bg-[var(--primary-soft)] !text-[var(--primary)] !border-[var(--primary)]/40 font-bold"
+											: "font-bold"
+									}
 								>
-									{isRecent ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5 text-[var(--teal,#0d9488)]" />}
+									{isRecent ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5 text-[var(--primary)]" />}
 									<span>{isRecent ? "Добавлено" : "+ Включить в план"}</span>
-								</button>
+								</DenteButton>
 							</div>
 						</div>
 					);

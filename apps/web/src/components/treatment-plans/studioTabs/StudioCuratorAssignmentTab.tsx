@@ -13,6 +13,7 @@ import {
 	normalizeToPipelineStage,
 	UNIFIED_PIPELINE_STAGE_OPTIONS,
 } from "../curatorStageMapping";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface StudioCuratorAssignmentTabProps {
 	readonly doctorFullName?: string | undefined;
@@ -216,13 +217,14 @@ export const StudioCuratorAssignmentTab: React.FC<StudioCuratorAssignmentTabProp
 
 				{/* Кнопка сохранения настроек куратора */}
 				<div className="pt-2 flex justify-end">
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="md"
 						onClick={handleSave}
-						className="min-h-[44px] px-5 py-2 rounded-xl text-xs font-bold border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--line-subtle)] text-[var(--ink)] transition-colors cursor-pointer"
+						className="max-md:min-h-[44px]"
 					>
 						Сохранить параметры курации
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

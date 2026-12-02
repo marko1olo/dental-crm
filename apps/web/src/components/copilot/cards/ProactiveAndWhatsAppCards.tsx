@@ -21,6 +21,7 @@ import {
 import type { ProactiveAlertCardData } from "../copilotTypes";
 import type { ProactiveAlertCardViewProps, WhatsAppApprovalCardViewProps } from "./types";
 import { formatDateTime } from "../useCopilotFormat";
+import { DenteButton } from "../../ui/index.js";
 
 export const ProactiveAlertCardView: React.FC<ProactiveAlertCardViewProps> = ({
 	alert,
@@ -73,14 +74,16 @@ export const ProactiveAlertCardView: React.FC<ProactiveAlertCardViewProps> = ({
 				</div>
 
 				{onDismiss && (
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						className="copilot-proactive-dismiss-btn"
 						onClick={() => onDismiss(alert.id)}
 						title="Скрыть оповещение"
-					>
-						<XCircle size={16} />
-					</button>
+						aria-label="Скрыть оповещение"
+						leftIcon={<XCircle size={16} />}
+					/>
 				)}
 			</div>
 
@@ -96,21 +99,23 @@ export const ProactiveAlertCardView: React.FC<ProactiveAlertCardViewProps> = ({
 				)}
 			</div>
 
-			{/* 1-Click Action Buttons Strip */}
+			{/* Action Buttons Strip */}
 			{alert.actions && alert.actions.length > 0 && (
 				<div className="copilot-proactive-actions">
 					{alert.actions.map((act) => {
 						const isDanger = act.kind === "danger";
 						const isPrimary = act.kind === "primary";
 						return (
-							<button
+							<DenteButton
 								key={act.id}
 								type="button"
+								variant={isDanger ? "destructive" : isPrimary ? "primary" : "secondary"}
+								size="sm"
 								className={`copilot-proactive-action-btn ${isDanger ? "danger" : isPrimary ? "primary" : "secondary"}`}
 								onClick={() => handleActionClick(act)}
 							>
-								<span>{act.label}</span>
-							</button>
+								{act.label}
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -120,7 +125,7 @@ export const ProactiveAlertCardView: React.FC<ProactiveAlertCardViewProps> = ({
 };
 
 // ============================================================================
-// 10. WhatsAppApprovalCardView (Human-in-the-Loop 1-Click Approval)
+// 10. WhatsAppApprovalCardView (Human-in-the-Loop Approval)
 // ============================================================================
 
 
@@ -205,18 +210,20 @@ export const WhatsAppApprovalCardView: React.FC<
 			<div className="copilot-hitl-draft-box">
 				<div className="flex items-center justify-between gap-2 mb-1">
 					<div className="copilot-hitl-draft-label">
-						<Sparkles size={13} className="text-[var(--teal)]" />
+						<Sparkles size={13} className="text-[var(--primary)]" />
 						<span>Сформированный ответ клиники:</span>
 					</div>
 					{!isApproved && !isRejected && (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							className="copilot-hitl-edit-toggle"
 							onClick={() => setIsEditing(!isEditing)}
+							leftIcon={<Edit3 size={12} />}
 						>
-							<Edit3 size={12} />
-							<span>{isEditing ? "Готово" : "Править"}</span>
-						</button>
+							{isEditing ? "Готово" : "Править"}
+						</DenteButton>
 					)}
 				</div>
 
@@ -232,7 +239,7 @@ export const WhatsAppApprovalCardView: React.FC<
 				)}
 			</div>
 
-			{/* 1-Click Action Footer */}
+			{/* Action Footer */}
 			<div className="copilot-hitl-actions">
 				{isApproved ? (
 					<div className="copilot-hitl-success-banner">
@@ -246,34 +253,40 @@ export const WhatsAppApprovalCardView: React.FC<
 					</div>
 				) : (
 					<div className="copilot-hitl-btn-group">
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
+							size="sm"
 							className="copilot-hitl-approve-btn"
 							onClick={handleApprove}
 							title="Отправить сообщение в WhatsApp"
+							leftIcon={<Send size={14} />}
 						>
-							<Send size={14} />
-							<span>Одобрить и отправить</span>
-						</button>
+							Одобрить и отправить
+						</DenteButton>
 
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							className="copilot-hitl-reject-btn"
 							onClick={handleReject}
 							title="Отклонить отправку сообщения"
+							leftIcon={<XCircle size={14} />}
 						>
-							<XCircle size={14} />
-							<span>Отклонить</span>
-						</button>
+							Отклонить
+						</DenteButton>
 
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							className="copilot-hitl-discuss-btn"
 							onClick={handleDiscuss}
 							title="Обсудить с Copilot"
-						>
-							<Sparkles size={14} />
-						</button>
+							aria-label="Обсудить с Copilot"
+							leftIcon={<Sparkles size={14} />}
+						/>
 					</div>
 				)}
 			</div>

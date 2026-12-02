@@ -1,6 +1,7 @@
 import React from 'react';
 import { Edit3 } from 'lucide-react';
 import { humanizeArg } from './actionConfirmDiff';
+import { DenteButton } from '../../ui/index.js';
 
 interface ActionConfirmParamsGridProps {
   argEntries: [string, unknown][];
@@ -30,16 +31,18 @@ export const ActionConfirmParamsGrid: React.FC<ActionConfirmParamsGridProps> = (
       <div className="copilot-action-confirm-params-header">
         <span>Параметры операции</span>
         {!resolved && !isEditing && (
-          <button
+          <DenteButton
             type="button"
+            variant="ghost"
+            size="sm"
             className="copilot-action-confirm-edit-toggle"
             onClick={onStartEditing}
             disabled={disabled}
             title="Редактировать параметры"
+            leftIcon={<Edit3 size={13} />}
           >
-            <Edit3 size={13} />
-            <span>Изменить</span>
-          </button>
+            Изменить
+          </DenteButton>
         )}
       </div>
 

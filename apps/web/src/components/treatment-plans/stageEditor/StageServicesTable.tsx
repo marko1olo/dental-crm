@@ -4,6 +4,7 @@ import type { StageServicesTableProps } from "../splitCatalog/splitCatalogTypes"
 import { StageServicesTableHeader } from "./StageServicesTableHeader";
 import { StageServicesTableRow } from "./StageServicesTableRow";
 import { StageServicesTableFooter } from "./StageServicesTableFooter";
+import { DenteButton } from "../../ui/DenteButton";
 
 export { type StageServicesTableProps } from "../splitCatalog/splitCatalogTypes";
 
@@ -11,8 +12,6 @@ export const StageServicesTable: React.FC<StageServicesTableProps> = ({
 	stage,
 	doctors,
 	onUpdateItemQuantity,
-	onUpdateItemPrice,
-	onUpdateItem,
 	onRemoveItem,
 	onAssignDoctorToItem,
 	onAddItemToStage,
@@ -32,15 +31,16 @@ export const StageServicesTable: React.FC<StageServicesTableProps> = ({
 						Выберите услугу из каталога слева для добавления в смету или примените клинический пакет
 					</div>
 					{onAddItemToStage && (
-						<button
-							type="button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							onClick={() => onAddItemToStage(stage)}
 							className="stage-empty-add-btn"
 							data-testid="stage-empty-add-btn"
+							leftIcon={<Plus className="w-3.5 h-3.5" />}
 						>
-							<Plus size={13} />
-							<span>Открыть каталог услуг...</span>
-						</button>
+							Открыть каталог услуг...
+						</DenteButton>
 					)}
 				</div>
 			) : (

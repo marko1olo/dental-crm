@@ -30,6 +30,7 @@ import { CopilotSettingsVoicePrivacyTab } from "./settings/CopilotSettingsVoiceP
 import { CopilotSettingsMemoryTab } from "./settings/CopilotSettingsMemoryTab";
 import { CopilotSettingsCapabilitiesTable } from "./settings/CopilotSettingsCapabilitiesTable";
 import { MODERN_BYOK_MODELS } from "./settings/CopilotSettingsModelRouting";
+import { DenteButton } from "../ui/index.js";
 
 export interface CopilotSettingsModalProps {
 	isOpen: boolean;
@@ -181,26 +182,23 @@ export function CopilotSettingsModal({ isOpen, embedded = false, onClose, onOpen
 			{/* Шапка */}
 				<header className="px-5 py-3 border-b border-[var(--line)] flex items-center justify-between gap-3 shrink-0">
 					<div className="flex items-center gap-2.5 min-w-0">
-						<div className="w-8 h-8 rounded-lg bg-[var(--teal)]/12 border border-[var(--teal)]/30 flex items-center justify-center text-[var(--teal)] shrink-0">
+						<div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] border border-[var(--primary)]/30 flex items-center justify-center text-[var(--primary)] shrink-0">
 							<Sliders size={16} />
 						</div>
 						<div className="min-w-0">
 							<h3 className="text-sm font-bold text-[var(--ink)] truncate">Настройки ИИ и Копайлота</h3>
-							<p className="text-[11px] text-[var(--muted)] hidden sm:block truncate">Интеллект, уровни доверия, персона врача, голос и память</p>
-							<p className="text-[11px] text-[var(--muted)] sm:hidden">Интеллект, доверие и персона</p>
+							<p className="text-xs text-[var(--muted)] hidden sm:block truncate">Интеллект, уровни доверия, персона врача, голос и память</p>
+							<p className="text-xs text-[var(--muted)] sm:hidden">Интеллект, доверие и персона</p>
 						</div>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="md"
 						onClick={onClose}
-						className={[
-							"icon-button w-11 h-11 sm:w-9 sm:h-9 min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0",
-							"flex items-center justify-center rounded-lg border border-[var(--line)] hover:bg-[var(--line)] cursor-pointer",
-						].join(" ")}
 						aria-label="Закрыть"
-					>
-						<X size={16} />
-					</button>
+						leftIcon={<X size={16} />}
+					/>
 				</header>
 
 				{/* Тихий индикатор обнаруженного устройства (без ручных селекторов) */}
@@ -232,19 +230,21 @@ export function CopilotSettingsModal({ isOpen, embedded = false, onClose, onOpen
 						{ id: "memory" as const, label: `Память ИИ (${memoryCount})`, icon: <Sparkles size={14} className="shrink-0" /> },
 						{ id: "matrix" as const, label: "Матрица возможностей", icon: <Table size={14} className="shrink-0" /> },
 					].map((tab) => (
-						<button
+						<DenteButton
 							key={tab.id}
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => setActiveTab(tab.id)}
-							className={`min-h-[44px] sm:min-h-[36px] py-2 px-1 border-0 border-b-2 flex items-center gap-1.5 cursor-pointer bg-transparent whitespace-nowrap outline-none shrink-0 snap-start ${
+							className={`rounded-none border-b-2 px-1 shrink-0 snap-start ${
 								activeTab === tab.id
 									? "border-b-[var(--primary)] text-[var(--primary)] font-bold"
 									: "border-b-transparent text-[var(--muted)] hover:text-[var(--ink)]"
 							}`}
+							leftIcon={tab.icon}
 						>
-							{tab.icon}
-							<span>{tab.label}</span>
-						</button>
+							{tab.label}
+						</DenteButton>
 					))}
 					<div className="w-6 shrink-0" aria-hidden="true" />
 				</div>
@@ -299,28 +299,22 @@ export function CopilotSettingsModal({ isOpen, embedded = false, onClose, onOpen
 					{activeTab === "matrix" && <CopilotSettingsCapabilitiesTable runtimeMode={runtimeMode} />}
 				</div>
 				<footer className="px-5 py-3 max-md:pb-[calc(12px+env(safe-area-inset-bottom,0px))] border-t border-[var(--line)] bg-[var(--paper)] flex items-center justify-end gap-2 shrink-0">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={onClose}
-						className={[
-							"secondary-button h-11 min-h-[44px] sm:h-9 sm:min-h-[36px] px-4 rounded-xl sm:rounded-lg",
-							"border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm font-medium",
-							"hover:bg-[var(--paper-soft)] cursor-pointer whitespace-nowrap",
-						].join(" ")}
 					>
 						Отмена
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="md"
 						onClick={handleSave}
-						className={[
-							"primary-button h-11 min-h-[44px] sm:h-9 sm:min-h-[36px] px-4 rounded-xl sm:rounded-lg",
-							"bg-[var(--primary)] text-white text-sm font-medium shadow-sm",
-							"hover:bg-[var(--primary-hover)] cursor-pointer whitespace-nowrap",
-						].join(" ")}
 					>
 						Сохранить настройки
-					</button>
+					</DenteButton>
 				</footer>
 		</div>
 	);

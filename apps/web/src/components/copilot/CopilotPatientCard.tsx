@@ -1,6 +1,7 @@
 import React from 'react';
 import { User, Phone, Calendar, ArrowRight, ShieldCheck } from 'lucide-react';
 import type { PatientResult, SelectIdHandler } from './copilotTypes';
+import { DenteButton } from '../ui/index.js';
 
 export interface CopilotPatientCardProps {
   patient: PatientResult;
@@ -54,15 +55,17 @@ export const CopilotPatientCard: React.FC<CopilotPatientCardProps> = ({
           </div>
         </div>
         {handler && (
-          <button
+          <DenteButton
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={() => handler(patient.id)}
             className="copilot-card-btn"
             title="Открыть карту пациента"
+            rightIcon={<ArrowRight size={14} />}
           >
-            <span>Карта</span>
-            <ArrowRight size={14} />
-          </button>
+            Карта
+          </DenteButton>
         )}
       </div>
     </div>

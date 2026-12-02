@@ -1,5 +1,6 @@
 import React from "react";
 import { CheckCircle2, Printer, ShieldCheck } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface SignaturePaperBlockProps {
 	readonly signatureBase64: string | null;
@@ -14,20 +15,21 @@ export const SignaturePaperBlock: React.FC<SignaturePaperBlockProps> = ({ signat
 						<ShieldCheck size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
 						<span>Бумажное подписание сметы и плана</span>
 					</div>
-					<p className="text-xs text-[var(--muted)] leading-relaxed m-0">
+					<p className="text-xs text-[var(--ink-muted)] leading-relaxed m-0">
 						Распечатайте план на А4 для физической подписи пациентом или подтвердите утверждение на бумаге.
 					</p>
 				</div>
 
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="md"
 					onClick={() => window.print()}
-					className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 border border-[var(--border)] hover:bg-[var(--paper-strong)] flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+					className="w-full sm:w-auto max-md:min-h-[44px] shrink-0"
 					data-testid="print-treatment-plan-btn"
+					leftIcon={<Printer className="w-4 h-4" />}
 				>
-					<Printer size={14} />
-					<span>Печать плана (А4)</span>
-				</button>
+					Печать плана (А4)
+				</DenteButton>
 			</div>
 
 			{signatureBase64 && (

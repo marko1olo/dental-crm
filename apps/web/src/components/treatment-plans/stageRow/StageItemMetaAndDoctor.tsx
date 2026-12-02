@@ -1,6 +1,7 @@
 import React from "react";
-import { UserCheck } from "lucide-react";
+import { UserCheck, X } from "lucide-react";
 import type { TreatmentPlanDoctorOption, TreatmentPlanItem } from "../types";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface StageItemMetaAndDoctorProps {
 	readonly item: TreatmentPlanItem;
@@ -42,18 +43,19 @@ export const StageItemMetaAndDoctor: React.FC<StageItemMetaAndDoctorProps> = ({
 							</span>
 						)}
 						{onAssignDoctor && (
-							<button
-								type="button"
+							<DenteButton
+								variant="ghost"
+								size="sm"
 								onClick={(e) => {
 									e.stopPropagation();
 									onAssignDoctor(item.id, null, null, null);
 								}}
-								className="ml-0.5 text-[10px] text-[var(--ink-muted)] hover:text-[var(--danger)] cursor-pointer p-0.5"
+								className="!h-4 !w-4 !px-0 !ml-0.5 hover:!text-[var(--danger)]"
 								title="Снять назначение врача"
+								aria-label="Снять назначение врача"
 								data-testid={`clear-doctor-btn-${item.id}`}
-							>
-								×
-							</button>
+								leftIcon={<X className="w-3 h-3" />}
+							/>
 						)}
 					</span>
 				) : onAssignDoctor && doctors && doctors.length > 0 ? (

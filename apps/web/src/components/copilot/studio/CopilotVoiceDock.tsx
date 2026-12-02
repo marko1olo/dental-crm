@@ -10,6 +10,7 @@ import { CanvasWaveform } from "../../audio/CanvasWaveform";
 import type { SpeechGatewayHealthSummary } from "../../../hooks/useUnifiedDictation";
 import type { UnifiedAudioMode } from "../../../services/voice/UnifiedAudioClient";
 import type { CopilotChatMessage } from "./copilotStudioHelpers";
+import { DenteButton } from "../../ui/index.js";
 
 export interface CopilotVoiceDockProps {
   messages: CopilotChatMessage[];
@@ -77,17 +78,15 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
               />
             )}
           </div>
-          <button
+          <DenteButton
             type="button"
+            variant="secondary"
+            size="md"
             onClick={onStopListening}
-            className={[
-              "h-11 sm:h-9 min-h-[44px] sm:min-h-[36px] min-w-[44px] px-3.5 rounded-xl sm:rounded-lg",
-              "bg-[var(--paper)] text-xs font-medium border border-[var(--line)] cursor-pointer",
-              "flex items-center justify-center hover:bg-[var(--paper-soft)] shrink-0",
-            ].join(" ")}
+            className="shrink-0"
           >
             Стоп
-          </button>
+          </DenteButton>
         </div>
       )}
 
@@ -96,24 +95,21 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
           className="copilot-smart-replies-track px-3 sm:px-5 py-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0"
           data-testid="copilot-smart-replies"
         >
-          <span className="hidden sm:flex text-[11px] text-[var(--primary)] font-semibold shrink-0 items-center gap-1">
+          <span className="hidden sm:flex text-xs text-[var(--primary)] font-semibold shrink-0 items-center gap-1">
             <Sparkles size={12} className="text-[var(--primary)] shrink-0" />
             <span>Подсказки:</span>
           </span>
           {replies.map((reply, i) => (
-            <button
+            <DenteButton
               key={i}
               type="button"
+              variant="secondary"
+              size="md"
               onClick={() => onSendMessage(reply)}
-              className={[
-                "copilot-smart-reply-chip shrink-0 px-2.5 sm:px-3 py-1.5 min-h-[36px] rounded-lg",
-                "border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper)]",
-                "hover:border-[var(--primary)] text-[var(--ink)] text-xs font-medium",
-                "whitespace-nowrap cursor-pointer transition-all shadow-2xs flex items-center",
-              ].join(" ")}
+              className="copilot-smart-reply-chip shrink-0 bg-[var(--paper-soft)] hover:bg-[var(--paper)] hover:border-[var(--primary)]"
             >
               {reply}
-            </button>
+            </DenteButton>
           ))}
         </div>
       ) : null}
@@ -126,8 +122,10 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
         ].join(" ")}
       >
         <div className="copilot-input-row flex items-center gap-2">
-          <button
+          <DenteButton
             type="button"
+            variant={isListening ? "destructive" : "secondary"}
+            size="lg"
             onClick={onToggleListening}
             aria-label="Голосовой ввод"
             title={
@@ -135,14 +133,14 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
                 ? "Голосовой ввод (крайний браузерный резерв)"
                 : `Голосовой ввод (${engineLabel})`
             }
-            className={`copilot-icon-btn w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border flex items-center justify-center gap-1.5 cursor-pointer ${
+            className={`copilot-icon-btn w-11 px-0 shrink-0 ${
               isListening
-                ? "recording bg-[var(--danger)] text-white border-[var(--danger)]"
-                : "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)]"
+                ? "recording"
+                : "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)]"
             }`}
+            leftIcon={isListening ? <MicOff size={18} /> : <Mic size={18} />}
           >
-            {isListening ? <MicOff size={18} /> : <Mic size={18} />}
-            {isListening && (
+            {isListening ? (
               <div className="copilot-vu-meter flex items-end gap-0.5 h-3.5 px-0.5" aria-label="Индикатор звука">
                 {[0.6, 1.0, 0.7].map((scale, idx) => (
                   <span
@@ -154,8 +152,8 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
                   />
                 ))}
               </div>
-            )}
-          </button>
+            ) : null}
+          </DenteButton>
 
           <input
             type="text"
@@ -175,18 +173,15 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
             ].join(" ")}
           />
 
-          <button
+          <DenteButton
             type="button"
+            variant="primary"
+            size="lg"
             onClick={() => onSendMessage()}
-            className={[
-              "copilot-icon-btn w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border",
-              "border-[var(--primary)] bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)]",
-              "flex items-center justify-center cursor-pointer shadow-sm shrink-0",
-            ].join(" ")}
+            className="copilot-icon-btn w-11 px-0 shadow-sm shrink-0"
             aria-label="Отправить запрос"
-          >
-            <Send size={16} />
-          </button>
+            leftIcon={<Send size={16} />}
+          />
         </div>
       </div>
     </>

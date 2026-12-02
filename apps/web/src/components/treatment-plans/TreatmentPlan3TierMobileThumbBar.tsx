@@ -2,6 +2,7 @@ import React from "react";
 import { PenTool } from "lucide-react";
 import type { TreatmentPlanTier } from "./types";
 import { formatPlanPriceRub } from "./planPricing";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface TreatmentPlan3TierMobileThumbBarProps {
 	readonly activeTier: TreatmentPlanTier;
@@ -40,15 +41,16 @@ export const TreatmentPlan3TierMobileThumbBar: React.FC<TreatmentPlan3TierMobile
 				)}
 			</div>
 
-			<button
-				type="button"
+			<DenteButton
+				variant="primary"
+				size="lg"
 				onClick={(e) => onSignClick(e, activeTier)}
-				className="dente-btn dente-btn-primary min-h-[52px] h-[52px] px-5 py-2.5 rounded-xl bg-[var(--teal,var(--brand-primary))] hover:brightness-105 text-white font-extrabold text-sm shadow-md active:scale-98 flex items-center justify-center gap-2 cursor-pointer shrink-0 transition-all touch-manipulation focus:outline-none focus:ring-2 focus:ring-[var(--teal)]"
+				className="min-h-[52px] h-[52px] px-5 shrink-0 font-extrabold text-sm whitespace-nowrap"
 				data-testid="mobile-primary-sign-btn"
+				leftIcon={<PenTool className="w-4 h-4 shrink-0" />}
 			>
-				<PenTool size={16} className="shrink-0" />
-				<span className="whitespace-nowrap">Утвердить план</span>
-			</button>
+				Утвердить план
+			</DenteButton>
 		</div>
 	);
 };

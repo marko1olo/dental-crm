@@ -8,6 +8,7 @@
  * Mandate 8d: Ноль мультяшных эмодзи.
  */
 
+import { DenteBadge, DenteButton, DenteVirtualTable } from "../../ui";
 import {
 	DECISION_TITLES,
 	formatBytes,
@@ -49,13 +50,14 @@ export function MigrationMappingPanel(props: {
 						)}
 					</span>
 				</div>
-				<button
+				<DenteButton
 					type="button"
-					className="mw-btn mw-btn-ghost"
+					variant="ghost"
+					size="sm"
 					onClick={props.onRestart}
 				>
 					Другой файл
-				</button>
+				</DenteButton>
 			</div>
 
 			{upload?.previousRunWithSameFile != null && (
@@ -104,42 +106,60 @@ export function MigrationMappingPanel(props: {
 						)}
 					</div>
 
-					<table className="mw-mapping-table" aria-label="Соответствие колонок">
-						<thead>
-							<tr className="mw-mapping-row mw-mapping-head">
-								<th scope="col">Колонка источника</th>
-								<th scope="col">Поле карточки</th>
-								<th scope="col">Решение</th>
-								<th scope="col">Форма значений</th>
-							</tr>
-						</thead>
-						<tbody>
-							{(mapping?.mapping?.columns ?? []).map((column) => (
-								<tr className="mw-mapping-row" key={column.sourceColumn}>
-									<td className="mw-col-source">{column.sourceColumn}</td>
-									<td className="mw-col-target">
-										{TARGET_FIELD_TITLES[column.targetField] ??
-											column.targetField}
-									</td>
-									<td>
-										<span
-											className={`mw-badge mw-badge-${column.decidedBy}`}
-											title={column.rationale}
-										>
+					<DenteVirtualTable
+						rows={mapping?.mapping?.columns ?? []}
+						getRowKey={(column) => column.sourceColumn}
+						rowHeightPx={46}
+						containerHeightPx={340}
+						ariaLabel="Соответствие колонок"
+						columns={[
+							{
+								key: "sourceColumn",
+								header: "Колонка источника",
+								render: (column) => <span className="font-mono text-xs font-medium">{column.sourceColumn}</span>,
+							},
+							{
+								key: "targetField",
+								header: "Поле карточки",
+								render: (column) => (
+									<span className="font-medium">{TARGET_FIELD_TITLES[column.targetField] ?? column.targetField}</span>
+								),
+							},
+							{
+								key: "decision",
+								header: "Решение",
+								render: (column) => (
+									<div className="inline-flex items-center gap-2" title={column.rationale}>
+										<DenteBadge tone={column.decidedBy === "exact" ? "success" : "info"}>
 											{DECISION_TITLES[column.decidedBy] ?? column.decidedBy}
-										</span>
-										<span className="mw-confidence">
+										</DenteBadge>
+										<span className="font-mono text-xs text-[var(--muted)]">
 											{Math.round((column.confidence ?? 0) * 100)}%
 										</span>
-									</td>
-									{/* Маски, а не значения: настоящие ФИО и телефоны на экран не выводятся. */}
-									<td className="mw-col-shapes">
+									</div>
+								),
+							},
+							{
+								key: "sampleValues",
+								header: "Форма значений",
+								render: (column) => (
+									<span className="font-mono text-xs text-[var(--muted)]">
 										{(column.sampleValues ?? []).join("  ")}
-									</td>
-								</tr>
-							))}
-						</tbody>
-					</table>
+									</span>
+								),
+							},
+						]}
+						renderMobileCard={(column) => (
+							<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] space-y-1 text-xs">
+								<div className="flex items-center justify-between gap-2">
+									<span className="font-mono font-semibold">{column.sourceColumn}</span>
+									<DenteBadge tone="info">{Math.round((column.confidence ?? 0) * 100)}%</DenteBadge>
+								</div>
+								<div className="text-[var(--ink)]">{TARGET_FIELD_TITLES[column.targetField] ?? column.targetField}</div>
+								<div className="text-[var(--muted)] font-mono truncate">{(column.sampleValues ?? []).join("  ")}</div>
+							</div>
+						)}
+					/>
 
 					{(mapping?.mapping?.unmappedColumns ?? []).length > 0 && (
 						<div className="mw-alert mw-alert-warn">
@@ -183,14 +203,14 @@ export function MigrationMappingPanel(props: {
 					)}
 
 					<div className="mw-actions">
-						<button
+						<DenteButton
 							type="button"
-							className="mw-btn mw-btn-primary"
+							variant="primary"
 							onClick={props.onDryRun}
 							disabled={props.busy}
 						>
 							Сухой прогон
-						</button>
+						</DenteButton>
 						<span className="mw-actions-note">
 							Сухой прогон проверяет всё до последней строки и ничего не
 							записывает. Запись станет доступна после него.

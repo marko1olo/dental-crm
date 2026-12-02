@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { AlertCircle, Check, CheckCircle2, Pill, ShieldCheck } from "lucide-react";
 import type { CopilotDdiSafetyCardProps } from "./types";
+import { DenteButton } from "../../ui/index.js";
 
 export const CopilotDdiSafetyCard: React.FC<CopilotDdiSafetyCardProps> = ({
   data,
@@ -70,15 +71,17 @@ export const CopilotDdiSafetyCard: React.FC<CopilotDdiSafetyCardProps> = ({
           </div>
           <div className="copilot-ddi-alts-list">
             {alternatives.map((alt) => (
-              <button
+              <DenteButton
                 key={alt}
                 type="button"
+                variant={alt === selectedAlt ? "primary" : "secondary"}
+                size="sm"
                 onClick={() => setSelectedAlt(alt)}
                 className={`copilot-ddi-alt-btn ${alt === selectedAlt ? "selected" : ""}`}
+                leftIcon={<Pill size={13} />}
               >
-                <Pill size={13} />
-                <span>{alt}</span>
-              </button>
+                {alt}
+              </DenteButton>
             ))}
           </div>
         </div>
@@ -87,32 +90,35 @@ export const CopilotDdiSafetyCard: React.FC<CopilotDdiSafetyCardProps> = ({
       <div className="copilot-ddi-actions">
         {replacedStatus ? (
           <div className="copilot-ddi-success-box">
-            <CheckCircle2 size={16} className="text-[var(--teal,#0d9488)]" />
+            <CheckCircle2 size={16} className="text-[var(--primary)]" />
             <span>Назначение утверждено врачом</span>
           </div>
         ) : (
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", width: "100%", justifyContent: "flex-end" }}>
             {alternatives.length > 0 && (
-              <button
+              <DenteButton
                 type="button"
+                variant="secondary"
+                size="sm"
                 className="copilot-ddi-replace-btn"
                 onClick={handleReplace}
                 style={{ minWidth: "160px" }}
                 title="Заменить на аналог"
+                leftIcon={<ShieldCheck size={16} />}
               >
-                <ShieldCheck size={16} />
-                <span>Заменить на безопасный препарат ({selectedAlt})</span>
-              </button>
+                Заменить на безопасный препарат ({selectedAlt})
+              </DenteButton>
             )}
-            <button
+            <DenteButton
               type="button"
-              className="px-3.5 py-1.5 rounded-xl bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] font-bold text-xs inline-flex items-center gap-1.5 shadow-xs cursor-pointer min-h-[36px]"
+              variant="primary"
+              size="md"
               onClick={handleOverride}
               title="Утвердить назначение врача"
+              leftIcon={<Check size={16} />}
             >
-              <Check size={16} />
-              <span>Утвердить</span>
-            </button>
+              Утвердить
+            </DenteButton>
           </div>
         )}
       </div>

@@ -17,6 +17,7 @@ import {
 import type { PatientProfileCardProps } from "./types";
 import { formatDateTime, formatMoney } from "../useCopilotFormat";
 import { isNegativeAllergyStatement } from "../../../utils/somaticNorm";
+import { DenteButton } from "../../ui/index.js";
 
 export const PatientProfileCard: React.FC<PatientProfileCardProps> = ({
 	patient,
@@ -186,38 +187,44 @@ export const PatientProfileCard: React.FC<PatientProfileCardProps> = ({
 			{/* Action Buttons */}
 			<div className="copilot-pp-actions">
 				{handleOpen && (
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="md"
 						onClick={() => handleOpen(patient.id)}
 						className="copilot-pp-primary-btn"
 						title="Открыть электронную медицинскую карту"
+						leftIcon={<User size={15} />}
+						rightIcon={<ArrowRight size={14} />}
 					>
-						<User size={15} />
-						<span>Открыть карту</span>
-						<ArrowRight size={14} />
-					</button>
+						Открыть карту
+					</DenteButton>
 				)}
 
 				{onBookAppointment ? (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={() => onBookAppointment(patient.id)}
 						className="copilot-pp-secondary-btn"
 						title="Записать пациента на приём"
+						leftIcon={<Calendar size={14} />}
 					>
-						<Calendar size={14} />
-						<span>+ Запись</span>
-					</button>
+						+ Запись
+					</DenteButton>
 				) : onSelectPlan ? (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={() => onSelectPlan(patient.id)}
 						className="copilot-pp-secondary-btn"
 						title="Перейти к плану лечения"
+						leftIcon={<FileText size={14} />}
 					>
-						<FileText size={14} />
-						<span>План лечения</span>
-					</button>
+						План лечения
+					</DenteButton>
 				) : null}
 			</div>
 		</div>

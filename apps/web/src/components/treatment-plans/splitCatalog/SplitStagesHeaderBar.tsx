@@ -1,7 +1,8 @@
 import React from "react";
-import { Bot, Layers, Percent, Plus } from "lucide-react";
+import { Bot, Percent, Plus } from "lucide-react";
 import { romanizeStageNumber } from "../types";
 import type { SplitStagesHeaderBarProps } from "./splitCatalogTypes";
+import { DenteButton } from "../../ui/DenteButton";
 
 export const SplitStagesHeaderBar: React.FC<SplitStagesHeaderBarProps> = ({
 	stages,
@@ -19,11 +20,12 @@ export const SplitStagesHeaderBar: React.FC<SplitStagesHeaderBarProps> = ({
 				{stages.map((st) => {
 					const isActive = st.stageNumber === activeStageNumber;
 					return (
-						<button
+						<DenteButton
 							key={st.stageNumber}
-							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onSelectActiveStage(st.stageNumber)}
-							className={`split-stage-tab-btn ${isActive ? "active" : ""}`}
+							className={`split-stage-tab-btn ${isActive ? "active !bg-[var(--primary-soft)] !text-[var(--primary)] !border-[var(--primary)]" : ""}`}
 							data-testid={`split-stage-tab-${st.stageNumber}`}
 						>
 							<span className="split-stage-tab-num">{romanizeStageNumber(st.stageNumber)}</span>
@@ -31,25 +33,27 @@ export const SplitStagesHeaderBar: React.FC<SplitStagesHeaderBarProps> = ({
 							<span className="split-stage-tab-sum font-mono">
 								{(st.totalRub || 0).toLocaleString("ru-RU")} ₽
 							</span>
-						</button>
+						</DenteButton>
 					);
 				})}
-				<button
-					type="button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					onClick={onOpenCreateStageModal}
 					className="split-add-stage-btn"
 					data-testid="split-create-stage-btn"
 					title="Создать новый этап плана"
+					leftIcon={<Plus className="w-3.5 h-3.5" />}
 				>
-					<Plus size={13} />
-					<span>+ Этап</span>
-				</button>
+					Этап
+				</DenteButton>
 			</div>
 
 			<div className="split-stages-actions">
 				{onExecuteCopilot && (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={() => {
 							if (isCopilotExecuting) return;
 							onExecuteCopilot();
@@ -58,26 +62,27 @@ export const SplitStagesHeaderBar: React.FC<SplitStagesHeaderBarProps> = ({
 						className="split-copilot-btn"
 						data-testid="split-copilot-btn"
 						title="ИИ-ассистент сформирует оптимальные этапы по клиническим протоколам СтАР"
+						leftIcon={<Bot className="w-3.5 h-3.5 text-[var(--primary)]" />}
 					>
-						<Bot size={13} className="text-teal-600 dark:text-teal-400" />
-						<span>{isCopilotExecuting ? "Генерация..." : "Заполнить с ИИ"}</span>
-					</button>
+						{isCopilotExecuting ? "Генерация..." : "Заполнить с ИИ"}
+					</DenteButton>
 				)}
 
 				{onApplyDoctorDiscount && (
 					<div className="split-discount-group">
 						<Percent size={12} className="split-discount-icon" />
 						{[0, 5, 10, 15, 20, 50, 100].map((pct) => (
-							<button
+							<DenteButton
 								key={pct}
-								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => onApplyDoctorDiscount(pct)}
-								className="split-discount-chip"
+								className="split-discount-chip !h-6 !px-1.5 text-xs"
 								title={`Скидка врача ${pct}%${pct === 100 ? " (Гарантийный случай)" : ""}`}
 								data-testid={`split-discount-${pct}`}
 							>
 								{pct}%
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				)}

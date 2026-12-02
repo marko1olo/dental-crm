@@ -5,6 +5,7 @@ import { formatPlanPriceRub } from "../planPricing";
 import { StageItemLabOrderButtons } from "./StageItemLabOrderButtons";
 import { useWorkspaceProfile } from "../../../hooks/useWorkspaceProfile";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface StageItemActionsAndPriceProps {
 	readonly item: TreatmentPlanItem;
@@ -43,28 +44,30 @@ export const StageItemActionsAndPrice: React.FC<StageItemActionsAndPriceProps> =
 			)}
 
 			{onUpdateItemQuantity ? (
-				<div className="flex items-center border border-[var(--line,#e2e8f0)] rounded-lg bg-[var(--paper-soft,#f8fafc)] p-0.5">
-					<button
-						type="button"
+				<div className="flex items-center border border-[var(--line,#e2e8f0)] rounded-lg bg-[var(--paper-soft,#f8fafc)] p-0.5 gap-0.5">
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={() => onUpdateItemQuantity(item.id, Math.max(1, (item.quantity || 1) - 1))}
-						className="w-5 h-5 flex items-center justify-center rounded text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] hover:bg-[var(--paper-strong,#ffffff)] cursor-pointer text-xs font-bold transition-colors"
+						className="!h-5 !w-5 !px-0 text-xs font-bold"
 						title="Уменьшить количество"
 						data-testid={`dec-qty-${item.id}`}
 					>
 						-
-					</button>
+					</DenteButton>
 					<span className="text-[11px] font-mono font-bold px-1.5 text-[var(--ink,#0f172a)] min-w-[18px] text-center">
 						{item.quantity || 1}
 					</span>
-					<button
-						type="button"
+					<DenteButton
+						variant="ghost"
+						size="sm"
 						onClick={() => onUpdateItemQuantity(item.id, (item.quantity || 1) + 1)}
-						className="w-5 h-5 flex items-center justify-center rounded text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] hover:bg-[var(--paper-strong,#ffffff)] cursor-pointer text-xs font-bold transition-colors"
+						className="!h-5 !w-5 !px-0 text-xs font-bold"
 						title="Увеличить количество"
 						data-testid={`inc-qty-${item.id}`}
 					>
 						+
-					</button>
+					</DenteButton>
 				</div>
 			) : (item.quantity || 1) > 1 ? (
 				<span className="text-[11px] font-mono font-bold text-[var(--muted,#64748b)] px-1.5 py-0.5 rounded bg-[var(--paper-soft,#f8fafc)] border border-[var(--line,#e2e8f0)]">
@@ -75,7 +78,7 @@ export const StageItemActionsAndPrice: React.FC<StageItemActionsAndPriceProps> =
 			<div className="text-right flex flex-col items-end gap-0.5">
 				{hasPriceDrift && catalogPrice !== undefined && (
 					<div
-						className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 whitespace-nowrap"
+						className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] whitespace-nowrap"
 						data-testid={`price-drift-badge-${item.id}`}
 						title="Цены утвержденного плана зафиксированы и не меняются при обновлении каталога"
 					>
@@ -103,15 +106,16 @@ export const StageItemActionsAndPrice: React.FC<StageItemActionsAndPriceProps> =
 			</div>
 
 			{onRemoveItem && (
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={() => onRemoveItem(item.id)}
-					className="h-7 w-7 min-h-[28px] min-w-[28px] max-md:h-11 max-md:w-11 flex items-center justify-center p-1 rounded-md text-[var(--muted,#64748b)] hover:text-rose-600 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
+					className="!h-7 !w-7 max-md:!h-11 max-md:!w-11 !px-0 text-[var(--ink-muted)] hover:text-rose-600 hover:bg-rose-500/10 shrink-0"
 					title={`Удалить процедуру «${item.name}» из этапа`}
+					aria-label={`Удалить процедуру «${item.name}»`}
 					data-testid={`remove-item-${item.id}`}
-				>
-					<Trash2 size={13} />
-				</button>
+					leftIcon={<Trash2 className="w-3.5 h-3.5" />}
+				/>
 			)}
 		</div>
 	);

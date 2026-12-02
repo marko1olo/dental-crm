@@ -24,6 +24,8 @@ import {
 	ZoomOut,
 } from "lucide-react";
 import { importRowStatusLabels } from "./constants";
+import "../../../styles/modules/dicom-capabilities.css";
+import "../../../styles/modules/dicom-workstation.css";
 import {
 	dicomFirstFrameFileFormatLabel,
 	dicomFirstFrameImageTypeLabel,

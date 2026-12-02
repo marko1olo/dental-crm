@@ -1,5 +1,6 @@
 import React from "react";
 import { Phone, RefreshCw, Smartphone } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface SignatureSmsBlockProps {
 	readonly phone: string;
@@ -23,54 +24,49 @@ export const SignatureSmsBlock: React.FC<SignatureSmsBlockProps> = ({
 	onRequestSmsCode,
 }) => {
 	return (
-		<div className="p-4 rounded-2xl bg-teal-500/5 dark:bg-teal-950/20 border border-teal-500/20 space-y-3">
+		<div className="p-4 rounded-2xl bg-[var(--primary-soft)] border border-[var(--primary)]/20 space-y-3">
 			<div className="flex items-center gap-2 text-xs font-extrabold text-[var(--ink)]">
-				<Smartphone size={16} className="text-teal-600 dark:text-teal-400 shrink-0" />
+				<Smartphone size={16} className="text-[var(--primary)] shrink-0" />
 				<span>Простая электронная подпись (ПЭП) по СМС</span>
 			</div>
 
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 				<div>
-					<label className="block text-[11px] font-semibold text-[var(--muted)] mb-1">
+					<label className="block text-[11px] font-semibold text-[var(--ink-muted)] mb-1">
 						Номер телефона пациента:
 					</label>
 					<div className="relative">
-						<Phone size={14} className="absolute left-3 top-3 text-[var(--muted)]" />
+						<Phone size={14} className="absolute left-3 top-3 text-[var(--ink-muted)]" />
 						<input
 							type="tel"
 							value={phone}
 							onChange={(e) => setPhone(e.target.value)}
-							className="w-full h-10 pl-8 pr-3 rounded-xl text-xs font-mono bg-[var(--paper-strong,var(--paper))] border border-[var(--border)] text-[var(--ink)] focus:outline-none focus:border-[var(--teal)]"
+							className="w-full h-10 pl-8 pr-3 rounded-xl text-xs font-mono bg-[var(--paper-strong,var(--paper))] border border-[var(--border)] text-[var(--ink)] focus:outline-none focus:border-[var(--primary)]"
 							placeholder="+7 (999) 000-00-00"
 						/>
 					</div>
 				</div>
 
 				<div>
-					<label className="block text-[11px] font-semibold text-[var(--muted)] mb-1">
+					<label className="block text-[11px] font-semibold text-[var(--ink-muted)] mb-1">
 						Действие:
 					</label>
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="md"
 						onClick={() => {
 							if (countdown > 0 || isRequestingSms) return;
 							onRequestSmsCode();
 						}}
 						aria-busy={isRequestingSms}
-						className={`w-full h-10 px-4 rounded-xl text-xs font-bold text-white bg-teal-600 hover:bg-teal-500 transition-colors cursor-pointer flex items-center justify-center gap-2 shadow-2xs ${
+						className={`!w-full !h-10 !border-[var(--primary)]/40 !text-[var(--primary)] ${
 							countdown > 0 || isRequestingSms ? "opacity-75" : ""
 						}`}
 						data-testid="request-sms-btn"
+						leftIcon={countdown > 0 ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : undefined}
 					>
-						{countdown > 0 ? (
-							<>
-								<RefreshCw size={13} className="animate-spin" />
-								<span>Повторить ({countdown}с)</span>
-							</>
-						) : (
-							<span>Отправить СМС-код</span>
-						)}
-					</button>
+						{countdown > 0 ? `Повторить (${countdown}с)` : "Отправить СМС-код"}
+					</DenteButton>
 				</div>
 			</div>
 

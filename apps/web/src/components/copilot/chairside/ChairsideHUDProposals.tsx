@@ -1,6 +1,7 @@
 import React from "react";
 import { AlertCircle, Check } from "lucide-react";
 import { formatKopecksToRub } from "@dental/shared";
+import { DenteButton } from "../../ui/index.js";
 import type {
   ChairsideToothProposal,
   ChairsideServiceProposal,
@@ -87,26 +88,28 @@ export const ChairsideHUDProposals: React.FC<ChairsideHUDProposalsProps> = ({
 
   return (
     <>
-      {/* 1-Click Macro-Batch Apply Header (Mandates 8e, 8ba, 8k) */}
+      {/* Macro-Batch Apply Header (Mandates 8e, 8ba, 8k) */}
       {hasBatchActions && onApplyAll && (
         <div
-          className="chairside-hud-macro-batch chairside-proposals-macro-banner p-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--teal,#0d9488)]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+          className="chairside-hud-macro-batch chairside-proposals-macro-banner p-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--primary)]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
           data-testid="chairside-macro-batch-banner"
         >
           <div className="flex items-center gap-1.5 min-w-0">
-            <Check size={14} className="text-[var(--teal,#0d9488)] shrink-0" />
+            <Check size={14} className="text-[var(--primary)] shrink-0" />
             <span className="text-xs font-semibold text-[var(--ink)]">Пакетное оформление приёма</span>
           </div>
-          <button
+          <DenteButton
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={onApplyAll}
-            className="h-8 max-sm:min-h-[44px] max-sm:h-11 px-3 rounded-lg max-sm:rounded-xl border border-[var(--line)] text-[var(--ink)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-all btn-proposals-macro-apply shrink-0 shadow-xs"
+            className="btn-proposals-macro-apply shrink-0"
             data-testid="chairside-btn-macro-apply-all"
             aria-label="Применить все предложения к схеме"
+            leftIcon={<Check size={13} />}
           >
-            <Check size={13} />
-            <span>Применить все предложения</span>
-          </button>
+            Применить все предложения
+          </DenteButton>
         </div>
       )}
 
@@ -115,18 +118,20 @@ export const ChairsideHUDProposals: React.FC<ChairsideHUDProposalsProps> = ({
         <div className="chairside-hud-card chairside-card-odontogram" data-testid="chairside-card-odontogram">
           <div className="flex items-center justify-between mb-1.5">
             <span className="font-semibold text-xs text-[var(--ink)]">{`Одонтограмма: Зуб ${toothProposal.toothNumber}`}</span>
-            <span className="text-xs text-[var(--teal)] font-medium">{toothProposal.stateLabel}</span>
+            <span className="text-xs text-[var(--primary)] font-medium">{toothProposal.stateLabel}</span>
           </div>
           <div className="flex items-center justify-between">
             <span className="text-xs text-[var(--muted)]">Поверхности: {toothProposal.surfaces.join(", ")}</span>
-            <button
+            <DenteButton
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={onApplyTooth}
               className="chairside-hud-btn-secondary btn-apply-tooth"
               data-testid="chairside-btn-apply-tooth"
             >
               Применить к зубу
-            </button>
+            </DenteButton>
           </div>
         </div>
       )}
@@ -136,7 +141,7 @@ export const ChairsideHUDProposals: React.FC<ChairsideHUDProposalsProps> = ({
         <div className="chairside-hud-card chairside-card-services" data-testid="chairside-card-services">
           <div className="flex items-center justify-between mb-1.5">
             <span className="font-semibold text-xs text-[var(--ink)]">Смета услуг ({servicesProposal.length})</span>
-            <span className="text-xs font-bold text-[var(--teal)] font-mono">{formatKopecksToRub(servicesTotalKopecks ?? Math.round(servicesTotalPrice * 100))}</span>
+            <span className="text-xs font-bold text-[var(--primary)] font-mono">{formatKopecksToRub(servicesTotalKopecks ?? Math.round(servicesTotalPrice * 100))}</span>
           </div>
           <ul className="text-xs space-y-1 text-[var(--muted)] mb-2">
             {servicesProposal.map((s) => (
@@ -147,14 +152,17 @@ export const ChairsideHUDProposals: React.FC<ChairsideHUDProposalsProps> = ({
               </li>
             ))}
           </ul>
-          <button
+          <DenteButton
             type="button"
+            variant="secondary"
+            size="sm"
+            fullWidth
             onClick={onApplyServices}
-            className="chairside-hud-btn-secondary btn-apply-services w-full"
+            className="chairside-hud-btn-secondary btn-apply-services"
             data-testid="chairside-btn-apply-services"
           >
             Добавить в смету
-          </button>
+          </DenteButton>
         </div>
       )}
 
@@ -165,14 +173,16 @@ export const ChairsideHUDProposals: React.FC<ChairsideHUDProposalsProps> = ({
             <span className="font-semibold text-xs text-[var(--ink)] shrink-0">Дневник приёма</span>
             <div className="flex items-center justify-between sm:justify-end gap-2 min-w-0">
               <span className="text-xs text-[var(--info,#3b82f6)] font-medium truncate">{soapDiagnosisLabel}</span>
-              <button
+              <DenteButton
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={onEditSoap}
-                className="btn-edit-soap text-xs text-[var(--muted)] hover:underline bg-transparent border-0 p-0 cursor-pointer shrink-0"
+                className="btn-edit-soap h-auto min-h-0 px-1 text-xs text-[var(--muted)] hover:underline shrink-0"
                 data-testid="chairside-btn-edit-soap"
               >
                 Редактировать
-              </button>
+              </DenteButton>
             </div>
           </div>
           <div className="text-xs text-[var(--muted)] space-y-1 mb-2">
@@ -181,14 +191,17 @@ export const ChairsideHUDProposals: React.FC<ChairsideHUDProposalsProps> = ({
             {soapProposal.diagnosis && <p><strong>Диагноз:</strong> {soapProposal.diagnosis}</p>}
             {soapProposal.treatmentPlan && <p><strong>План лечения:</strong> {soapProposal.treatmentPlan}</p>}
           </div>
-          <button
+          <DenteButton
             type="button"
+            variant="secondary"
+            size="sm"
+            fullWidth
             onClick={onApplySoap}
-            className="chairside-hud-btn-secondary btn-apply-soap w-full"
+            className="chairside-hud-btn-secondary btn-apply-soap"
             data-testid="chairside-btn-apply-soap"
           >
             Применить в визит
-          </button>
+          </DenteButton>
         </div>
       )}
 
@@ -197,14 +210,16 @@ export const ChairsideHUDProposals: React.FC<ChairsideHUDProposalsProps> = ({
         <div className="chairside-hud-card chairside-card-anesthetic" data-testid="chairside-card-anesthetic">
           <div className="flex items-center justify-between mb-1.5">
             <span className="font-semibold text-xs text-[var(--ink)]">Местная анестезия (клинический протокол)</span>
-            <span className="text-xs text-[var(--teal)] font-medium">{anestheticProposal.drugName}</span>
+            <span className="text-xs text-[var(--primary)] font-medium">{anestheticProposal.drugName}</span>
           </div>
           <p className="text-xs text-[var(--muted)] mb-2">
             Дозировка: {anestheticProposal.carpulesCount} карпула (1.7 мл). МРД: {anestheticProposal.maxCarpules} карпул.
           </p>
           <div className="flex items-center gap-2">
-            <button
+            <DenteButton
               type="button"
+              variant="secondary"
+              size="sm"
               onClick={() => {
                 if (onDisposeCarpule) onDisposeCarpule(anestheticProposal.drugName, anestheticProposal.carpulesCount);
               }}
@@ -212,13 +227,15 @@ export const ChairsideHUDProposals: React.FC<ChairsideHUDProposalsProps> = ({
               data-testid="chairside-btn-apply-carpule"
             >
               Применить анестезию
-            </button>
-            <button
+            </DenteButton>
+            <DenteButton
               type="button"
-              className="btn-edit-anesthetic px-2.5 py-1 text-xs border border-[var(--line)] rounded text-[var(--muted)]"
+              variant="ghost"
+              size="sm"
+              className="btn-edit-anesthetic text-xs text-[var(--muted)]"
             >
               Изменить
-            </button>
+            </DenteButton>
           </div>
         </div>
       )}
@@ -228,38 +245,43 @@ export const ChairsideHUDProposals: React.FC<ChairsideHUDProposalsProps> = ({
         <div className="chairside-hud-card chairside-card-consent" data-testid="chairside-card-consent">
           <div className="flex items-center justify-between mb-1.5">
             <span className="font-semibold text-xs text-[var(--ink)]">Информированное согласие (ИДС)</span>
-            <span className="text-xs font-mono text-[var(--teal)]">{consentProposal?.consentCode || "IDS-02-THERAPY"}</span>
+            <span className="text-xs font-mono text-[var(--primary)]">{consentProposal?.consentCode || "IDS-02-THERAPY"}</span>
           </div>
           <p className="text-xs text-[var(--muted)] mb-2">
             {consentProposal?.consentTitle || "ИДС на терапевтическое лечение кариеса и некариозных поражений."}
           </p>
-          <button
+          <DenteButton
             type="button"
+            variant="secondary"
+            size="sm"
+            fullWidth
             onClick={() => {
               if (onPrintInformedConsent) onPrintInformedConsent(consentProposal?.consentCode || "IDS-02-THERAPY");
             }}
-            className="chairside-hud-btn-secondary btn-apply-consent w-full"
+            className="chairside-hud-btn-secondary btn-apply-consent"
             data-testid="chairside-btn-apply-consent"
           >
             Печать ИДС
-          </button>
+          </DenteButton>
         </div>
       )}
 
       {/* Safety & DDI Alert Card */}
       {safetyAlert && (
-        <div className="chairside-hud-alert chairside-card-safety-alert flex items-start gap-2 p-2.5 rounded-lg bg-[var(--teal)]/10 border border-[var(--teal)]/20" data-testid="chairside-card-safety">
-          <AlertCircle size={15} className="text-[var(--teal)] shrink-0 mt-0.5" />
+        <div className="chairside-hud-alert chairside-card-safety-alert flex items-start gap-2 p-2.5 rounded-lg bg-[var(--primary)]/10 border border-[var(--primary)]/20" data-testid="chairside-card-safety">
+          <AlertCircle size={15} className="text-[var(--primary)] shrink-0 mt-0.5" />
           <div className="flex-1 text-xs">
             <h5 className="font-semibold text-[var(--ink)]">{safetyAlert.title}</h5>
             <p className="text-[var(--muted)]">{safetyAlert.description}</p>
-            <button
+            <DenteButton
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={onDismissSafetyAlert}
-              className="mt-1 text-[11px] text-[var(--teal)] font-medium hover:underline btn-acknowledge-safety-alert"
+              className="mt-1 h-auto min-h-0 px-0 text-xs text-[var(--primary)] font-medium hover:underline btn-acknowledge-safety-alert"
             >
               Принять к сведению
-            </button>
+            </DenteButton>
           </div>
         </div>
       )}

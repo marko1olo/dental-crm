@@ -5,6 +5,7 @@
 
 import React from "react";
 import { Check, X } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface MissingPriceInlineEditorProps {
 	readonly itemId: string;
@@ -43,45 +44,48 @@ export const MissingPriceInlineEditor: React.FC<MissingPriceInlineEditorProps> =
 					}}
 					onKeyDown={handleKeyDown}
 					placeholder="0"
-					className="w-24 px-2 py-1 text-xs font-mono font-bold bg-[var(--paper-strong,#ffffff)] text-[var(--ink,#0f172a)] border border-[var(--teal,#0d9488)] rounded-lg outline-none shadow-2xs focus:ring-1 focus:ring-[var(--teal)] transition-all"
+					className="w-24 px-2 py-1 text-xs font-mono font-bold bg-[var(--paper-strong,#ffffff)] text-[var(--ink,#0f172a)] border border-[var(--primary,#0d9488)] rounded-lg outline-none shadow-2xs focus:ring-1 focus:ring-[var(--primary)] transition-all"
 					data-testid={`inline-price-input-${itemId}`}
 					aria-label="Цена услуги в рублях"
 				/>
-				<span className="ml-1 text-xs font-bold text-[var(--muted,#64748b)]">₽</span>
+				<span className="ml-1 text-xs font-bold text-[var(--ink-muted,#64748b)]">₽</span>
 			</div>
 
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="sm"
 				onClick={() => setInputPrice("0")}
-				className="secondary-button dente-btn dente-btn-secondary h-7 px-2 rounded-lg text-[11px] font-bold text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] bg-[var(--paper-soft)] border border-[var(--line)] cursor-pointer transition-colors"
+				className="sm:!h-7 font-mono"
 				title="Установить 0 ₽ (Гарантийный случай)"
 			>
 				0 ₽
-			</button>
+			</DenteButton>
 
-			<button
-				type="button"
+			<DenteButton
+				variant="secondary"
+				size="sm"
 				onClick={handleSavePrice}
-				className="primary-button dente-btn dente-btn-primary h-7 min-w-[28px] px-2 rounded-lg bg-[var(--teal,#0d9488)] text-white hover:brightness-105 cursor-pointer flex items-center justify-center transition-all shadow-2xs text-[11px] font-bold gap-1"
+				className="sm:!h-7 !border-[var(--primary)]/40 !text-[var(--primary)] !bg-[var(--primary-soft)]"
 				title="Сохранить цену (Enter)"
 				data-testid={`inline-price-save-btn-${itemId}`}
+				leftIcon={<Check className="w-3.5 h-3.5" />}
 			>
-				<Check size={12} />
 				<span className="hidden sm:inline">Готово</span>
-			</button>
+			</DenteButton>
 
-			<button
-				type="button"
+			<DenteButton
+				variant="ghost"
+				size="sm"
 				onClick={() => {
 					setIsEditing(false);
 					setError(null);
 				}}
-				className="secondary-button dente-btn dente-btn-secondary h-7 min-w-[28px] p-1.5 rounded-lg bg-[var(--paper-soft)] hover:bg-[var(--line-subtle)] text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] border border-[var(--line)] cursor-pointer flex items-center justify-center transition-colors"
+				className="sm:!h-7 sm:!w-7 !px-0"
 				title="Отмена (Esc)"
+				aria-label="Отменить ввод цены"
 				data-testid={`inline-price-cancel-btn-${itemId}`}
-			>
-				<X size={12} />
-			</button>
+				leftIcon={<X className="w-3.5 h-3.5" />}
+			/>
 
 			{error && (
 				<span className="text-[11px] text-rose-600 dark:text-rose-400 font-semibold">{error}</span>

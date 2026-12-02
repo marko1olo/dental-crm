@@ -1,6 +1,7 @@
 import React from "react";
 import { Star } from "lucide-react";
 import type { TreatmentPlanTier, TreatmentPlanTierId } from "./types";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface TreatmentPlan3TierMobileSegmentedProps {
 	readonly tiers: readonly TreatmentPlanTier[];
@@ -28,32 +29,33 @@ export const TreatmentPlan3TierMobileSegmented: React.FC<TreatmentPlan3TierMobil
 					? Boolean(tier.isRecommended)
 					: tier.tierId === "optimum" || tier.tierId === "standard";
 				return (
-					<button
+					<DenteButton
 						key={tier.tierId}
-						type="button"
+						variant="secondary"
+						size="md"
 						onClick={() => onSelectTier(tier)}
-						className={`treatment-mobile-tier-btn ${isCurrent ? "active " : ""}${tier.tierId} flex-1 min-h-[50px] py-1 px-2 rounded-xl text-center transition-all duration-200 cursor-pointer flex flex-col items-center justify-center min-w-0 touch-manipulation ${
+						className={`treatment-mobile-tier-btn ${isCurrent ? "active " : ""}${tier.tierId} flex-1 min-h-[50px] !h-auto !py-1.5 !px-2 !rounded-xl !flex-col !gap-0.5 min-w-0 ${
 							isCurrent
-								? "bg-[var(--paper-strong)] text-[var(--ink)] shadow-md font-extrabold ring-1 ring-[var(--teal)]/40"
-								: "bg-[var(--paper-soft)] text-[var(--muted)] border border-[var(--line-subtle)] hover:text-[var(--ink)] font-medium"
+								? "!bg-[var(--paper-strong,var(--paper))] !text-[var(--ink)] !shadow-md !font-extrabold !border-[var(--primary)]/40"
+								: "!bg-[var(--paper-soft)] !text-[var(--ink-muted)] !border-[var(--line-subtle)] font-medium"
 						}`}
 						data-testid={`segmented-tab-${tier.tierId}`}
 						aria-pressed={isCurrent}
 					>
 						<span className="text-xs truncate flex items-center justify-center gap-1 max-w-full min-w-0 font-bold">
 							{isRecommended && (
-								<Star size={11} className="text-[var(--teal,#0d9488)] fill-[var(--teal,#0d9488)] shrink-0" />
+								<Star size={11} className="text-[var(--primary)] fill-[var(--primary)] shrink-0" />
 							)}
 							<span className="truncate min-w-0">{shortLabel}</span>
 						</span>
 						<span
-							className={`text-[11px] font-mono font-bold whitespace-nowrap mt-0.5 tier-price ${
-								isCurrent ? "text-[var(--teal,#0d9488)]" : "opacity-90 text-[var(--muted)]"
+							className={`text-[11px] font-mono font-bold whitespace-nowrap tier-price ${
+								isCurrent ? "text-[var(--primary)]" : "opacity-90 text-[var(--ink-muted)]"
 							}`}
 						>
 							{tier.totalRub.toLocaleString("ru-RU")} ₽
 						</span>
-					</button>
+					</DenteButton>
 				);
 			})}
 		</div>

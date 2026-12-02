@@ -1,6 +1,7 @@
 import React from "react";
 import { Check, CheckCircle2, ChevronDown, ChevronUp, Clock } from "lucide-react";
 import type { RoadmapStageData } from "../types.js";
+import { DenteButton } from "../../../ui/DenteButton";
 
 interface HeaderProps {
 	readonly stage: RoadmapStageData;
@@ -51,15 +52,15 @@ export const RoadmapStageHeader: React.FC<HeaderProps> = ({ stage, isExpanded, o
 					</span>
 				)}
 
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					onClick={onToggle}
-					className="p-1.5 min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] sm:h-8 sm:w-8 rounded-lg hover:bg-[var(--paper-soft)] text-[var(--muted,var(--ink-muted))] hover:text-[var(--ink)] cursor-pointer inline-flex items-center justify-center transition-colors"
+					className="max-md:min-h-[44px] max-md:min-w-[44px] sm:!h-8 sm:!w-8 !px-0"
 					aria-label={isExpanded ? "Свернуть" : "Развернуть"}
 					data-testid={`toggle-stage-btn-${stage.stageNumber}`}
-				>
-					{isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-				</button>
+					leftIcon={isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+				/>
 			</div>
 		</div>
 	);

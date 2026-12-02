@@ -1,5 +1,6 @@
 import React from "react";
 import { Coins, FileCheck, ShieldCheck, Sparkles } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface ToolbarParamsMenuItemsProps {
 	readonly showNdflBreakdown: boolean;
@@ -20,13 +21,14 @@ export const ToolbarParamsMenuItems: React.FC<ToolbarParamsMenuItemsProps> = ({
 }) => {
 	return (
 		<>
-			<button
-				type="button"
+			<DenteButton
+				variant="ghost"
+				size="md"
 				onClick={() => onToggleNdflBreakdown()}
-				className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[12.5px] font-medium flex items-center justify-between gap-2 cursor-pointer touch-manipulation min-h-[36px] h-9 transition-colors ${
+				className={`!w-full !justify-between !px-2.5 !rounded-lg text-[12.5px] font-medium ${
 					showNdflBreakdown
-						? "bg-[var(--teal-soft,var(--paper-soft))] text-[var(--teal-dark,var(--teal))] border border-[var(--teal)]/20"
-						: "text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+						? "!bg-[var(--primary-soft)] !text-[var(--primary)] border border-[var(--primary)]/20"
+						: ""
 				}`}
 				role="menuitem"
 				title="Показать расчет налогового вычета 13% по НК РФ"
@@ -34,67 +36,70 @@ export const ToolbarParamsMenuItems: React.FC<ToolbarParamsMenuItemsProps> = ({
 				<div className="flex items-center gap-2">
 					<ShieldCheck
 						size={14}
-						className={showNdflBreakdown ? "text-[var(--teal,var(--brand-primary))]" : "text-[var(--muted)]"}
+						className={showNdflBreakdown ? "text-[var(--primary)]" : "text-[var(--ink-muted)]"}
 					/>
 					<span>Вычет 13% (НДФЛ)</span>
 				</div>
 				<span
 					className={`text-[11.5px] font-bold px-1.5 py-0.5 rounded ${
 						showNdflBreakdown
-							? "bg-[var(--teal,var(--brand-primary))] text-[var(--paper-strong,#ffffff)]"
-							: "bg-[var(--paper-soft)] text-[var(--muted)] border border-[var(--line)]"
+							? "bg-[var(--primary)] text-white"
+							: "bg-[var(--paper-soft)] text-[var(--ink-muted)] border border-[var(--line)]"
 					}`}
 				>
 					{showNdflBreakdown ? "ВКЛ" : "ВЫКЛ"}
 				</span>
-			</button>
+			</DenteButton>
 
 			{onOpenComparatorStudio && (
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="md"
 					onClick={() => {
 						onOpenComparatorStudio();
 						onClose();
 					}}
-					className="w-full text-left px-2.5 py-1.5 rounded-lg text-[12.5px] font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors flex items-center gap-2 cursor-pointer touch-manipulation min-h-[36px] h-9"
+					className="!w-full !justify-start !px-2.5 !rounded-lg text-[12.5px] font-medium"
 					role="menuitem"
 					title="Открыть полноэкранную презентационную студию сравнения"
+					leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
 				>
-					<Sparkles size={14} className="text-[var(--teal,var(--brand-primary))] shrink-0" />
-					<span>Студия сравнения планов</span>
-				</button>
+					Студия сравнения планов
+				</DenteButton>
 			)}
 
 			{onOpenStagePaymentStudio && (
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="md"
 					onClick={() => {
 						onOpenStagePaymentStudio();
 						onClose();
 					}}
-					className="w-full text-left px-2.5 py-1.5 rounded-lg text-[12.5px] font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors flex items-center gap-2 cursor-pointer touch-manipulation min-h-[36px] h-9"
+					className="!w-full !justify-start !px-2.5 !rounded-lg text-[12.5px] font-medium"
 					role="menuitem"
 					title="Открыть студию поэтапной оплаты и эскроу-депозитов"
+					leftIcon={<Coins className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
 				>
-					<Coins size={14} className="text-[var(--teal,var(--brand-primary))] shrink-0" />
-					<span>Поэтапная оплата и эскроу</span>
-				</button>
+					Поэтапная оплата и эскроу
+				</DenteButton>
 			)}
 
 			{onOpenPriceValidatorStudio && (
-				<button
-					type="button"
+				<DenteButton
+					variant="ghost"
+					size="md"
 					onClick={() => {
 						onOpenPriceValidatorStudio();
 						onClose();
 					}}
-					className="w-full text-left px-2.5 py-1.5 rounded-lg text-[12.5px] font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors flex items-center gap-2 cursor-pointer touch-manipulation min-h-[36px] h-9"
+					className="!w-full !justify-start !px-2.5 !rounded-lg text-[12.5px] font-medium"
 					role="menuitem"
 					title="Проверить цены по прайсу и протоколам СтАР"
+					leftIcon={<FileCheck className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
 				>
-					<FileCheck size={14} className="text-[var(--teal,var(--brand-primary))] shrink-0" />
-					<span>Валидация цен (Прайс СтАР)</span>
-				</button>
+					Валидация цен (Прайс СтАР)
+				</DenteButton>
 			)}
 		</>
 	);

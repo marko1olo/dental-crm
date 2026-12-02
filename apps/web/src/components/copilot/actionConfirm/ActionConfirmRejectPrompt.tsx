@@ -1,5 +1,6 @@
 import React from 'react';
 import { X } from 'lucide-react';
+import { DenteButton } from '../../ui/index.js';
 
 interface ActionConfirmRejectPromptProps {
   actualCallId: string;
@@ -34,23 +35,27 @@ export const ActionConfirmRejectPrompt: React.FC<ActionConfirmRejectPromptProps>
           autoFocus
           disabled={disabled}
         />
-        <button
+        <DenteButton
           type="button"
+          variant="destructive"
+          size="md"
           className="copilot-btn-destructive"
           onClick={onConfirmReject}
           disabled={disabled}
+          leftIcon={<X size={15} />}
         >
-          <X size={15} />
-          <span>Подтвердить отмену</span>
-        </button>
-        <button
+          Подтвердить отмену
+        </DenteButton>
+        <DenteButton
           type="button"
+          variant="secondary"
+          size="md"
           className="copilot-btn-secondary"
           onClick={onCancelReject}
           disabled={disabled}
         >
-          <span>Назад</span>
-        </button>
+          Назад
+        </DenteButton>
       </div>
     </div>
   );

@@ -4,6 +4,7 @@
  */
 
 import { generateUuidV7 } from "@dental/shared";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
 import { showToast } from "../GlobalToast";
@@ -88,8 +89,9 @@ export async function createPlanBudgetPublicLink(
 			logger.warn(`[treatmentPlanMessengerHelper] create-budget-link failed with HTTP ${res.status}`);
 			return null;
 		}
-		const rawJson = (await res.json()) as { data?: Record<string, unknown> } & Record<string, unknown>;
-		const payload = (rawJson?.data ?? rawJson) as Record<string, unknown>;
+		const rawJson: unknown = await res.json();
+		const rawObj = isPlainRecord(rawJson) ? rawJson : {};
+		const payload = isPlainRecord(rawObj.data) ? rawObj.data : rawObj;
 		const rawShareUrl =
 			typeof payload.shareUrl === "string"
 				? payload.shareUrl
@@ -117,8 +119,8 @@ export async function createAndSharePlanBudgetLink(
 	if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
 		try {
 			await navigator.clipboard.writeText(text);
-		} catch {
-			// fallback silently if clipboard permission is denied
+		} catch (clipErr: unknown) {
+			logger.debug("[treatmentPlanMessengerHelper] Clipboard write skipped:", clipErr);
 		}
 	}
 
@@ -162,13 +164,14 @@ export async function sendTreatmentPlanTelegramFollowup(
 			body: JSON.stringify(force ? { force: true } : {}),
 		});
 
-		let rawJson: ({ data?: Record<string, unknown> } & Record<string, unknown>) | Record<string, unknown> = {};
+		let rawJson: unknown = {};
 		try {
-			rawJson = (await res.json()) as { data?: Record<string, unknown> } & Record<string, unknown>;
+			rawJson = await res.json();
 		} catch (parseErr) {
 			logger.warn("[treatmentPlanMessengerHelper] Failed to parse Telegram followup JSON:", parseErr);
 		}
-		const payload = (rawJson?.data ?? rawJson) as Record<string, unknown>;
+		const rawObj = isPlainRecord(rawJson) ? rawJson : {};
+		const payload = isPlainRecord(rawObj.data) ? rawObj.data : rawObj;
 
 		if (!res.ok) {
 			const msg =

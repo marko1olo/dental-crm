@@ -3,6 +3,7 @@ import { CalendarPlus, CheckCircle2, Receipt } from "lucide-react";
 import { rublesToKopecks } from "@dental/shared";
 import { formatKopecksToRubExact } from "../roadmapPriceHelpers.js";
 import type { RoadmapStageData } from "../types.js";
+import { DenteButton } from "../../../ui/DenteButton";
 
 interface FooterProps {
 	readonly stage: RoadmapStageData;
@@ -39,26 +40,28 @@ export const RoadmapStageFooter: React.FC<FooterProps> = ({
 
 			<div className="flex items-center gap-2 flex-wrap">
 				<div className="flex items-center gap-1.5">
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={onSendStageToVisit}
-						className="min-h-[44px] md:min-h-[32px] px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] border border-[var(--line-subtle,rgba(255,255,255,0.08))] text-[var(--ink)] inline-flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
+						className="max-md:min-h-[44px]"
 						data-testid={`roadmap-send-to-visit-${stage.stageNumber}`}
 						title="Перенести услуги этапа в текущий приём врача"
+						leftIcon={<CalendarPlus className="w-3.5 h-3.5 text-[var(--primary)]" />}
 					>
-						<CalendarPlus className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-						<span>В приём</span>
-					</button>
-					<button
-						type="button"
+						В приём
+					</DenteButton>
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={onSendStageToInvoice}
-						className="min-h-[44px] md:min-h-[32px] px-3 py-1.5 rounded-lg text-xs font-semibold bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-900/50 border border-teal-300 dark:border-teal-700 text-teal-700 dark:text-teal-300 inline-flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
+						className="max-md:min-h-[44px] !bg-[var(--primary-soft)] !border-[var(--primary)]/40 !text-[var(--primary)]"
 						data-testid={`roadmap-send-to-invoice-${stage.stageNumber}`}
 						title="Перенести услуги этапа в кассовый счёт на оплату"
+						leftIcon={<Receipt className="w-3.5 h-3.5" />}
 					>
-						<Receipt className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-						<span>В счёт визита</span>
-					</button>
+						В счёт визита
+					</DenteButton>
 				</div>
 
 				{stage.status === "completed" ? (
@@ -78,15 +81,16 @@ export const RoadmapStageFooter: React.FC<FooterProps> = ({
 						</span>
 					</div>
 				) : (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="md"
 						onClick={onBookStage}
-						className="roadmap-book-stage-btn"
+						className="roadmap-book-stage-btn max-md:min-h-[44px] !border-[var(--primary)] !text-[var(--primary)]"
 						data-testid={`book-stage-btn-${stage.stageNumber}`}
+						leftIcon={<CalendarPlus className="w-4 h-4" />}
 					>
-						<CalendarPlus className="w-4 h-4" />
 						Записаться на этот этап
-					</button>
+					</DenteButton>
 				)}
 			</div>
 		</div>

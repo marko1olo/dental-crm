@@ -1,6 +1,7 @@
 import React from 'react';
 import { Gamepad2 } from 'lucide-react';
 import { KnowledgeService } from '../../../services/knowledge/knowledgeService';
+import { DenteButton } from '../../ui/index.js';
 
 export function renderInlineMarkdown(str: string): React.ReactNode {
   const parts: React.ReactNode[] = [];
@@ -24,7 +25,7 @@ export function renderInlineMarkdown(str: string): React.ReactNode {
       parts.push(
         <code
           key={`c-${keyIdx++}`}
-          className="px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-xs font-mono text-[var(--teal)]"
+          className="px-1.5 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-xs font-mono text-[var(--primary)]"
         >
           {codeMatch[1]}
         </code>
@@ -55,18 +56,20 @@ export function renderInlineMarkdown(str: string): React.ReactNode {
         const componentId = partsUrl[3] || trackId;
 
         parts.push(
-          <button
+          <DenteButton
             key={`tour-btn-${keyIdx++}`}
             type="button"
+            variant="primary"
+            size="sm"
             data-testid="copilot-tour-launch-btn"
             data-action={linkUrl}
             onClick={() => KnowledgeService.launchInteractiveTour(componentId || trackId || 'solo_doctor')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 my-1 rounded-md text-xs font-semibold bg-[var(--teal,#0d9488)] text-white hover:bg-[var(--teal-strong,#0f766e)] shadow-xs transition-colors cursor-pointer"
+            className="my-1"
             title="Запустить интерактивное обучение по разделу"
+            leftIcon={<Gamepad2 size={14} className="shrink-0 text-white" />}
           >
-            <Gamepad2 size={14} className="shrink-0 text-white" />
-            <span>{linkText}</span>
-          </button>
+            {linkText}
+          </DenteButton>
         );
       } else {
         parts.push(
@@ -75,7 +78,7 @@ export function renderInlineMarkdown(str: string): React.ReactNode {
             href={linkUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-[var(--teal)] underline hover:text-[var(--teal-strong,#0f766e)] inline-flex items-center gap-1"
+            className="text-[var(--primary)] underline inline-flex items-center gap-1"
           >
             {linkText}
           </a>

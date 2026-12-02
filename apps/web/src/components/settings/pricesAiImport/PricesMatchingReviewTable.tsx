@@ -3,6 +3,7 @@ import type {
 } from "@dental/shared";
 import { AlertTriangle, Layers } from "lucide-react";
 import React from "react";
+import { DenteSegmented, DenteVirtualTable, type DenteVirtualColumn } from "../../ui";
 import type { PricesMatchingReviewTableProps } from "./types";
 
 export const PricesMatchingReviewTable: React.FC<
@@ -36,19 +37,16 @@ export const PricesMatchingReviewTable: React.FC<
 						Формат: {tabularAnalysis.vendorLabel}
 					</span>
 					{availableSheets.length > 1 && (
-						<div className="dente-segmented-bar shrink-0" role="tablist">
-							{availableSheets.map((sheet, idx) => (
-								<button
-									key={sheet}
-									type="button"
-									className={`dente-segmented-item ${selectedSheetIndex === idx ? "active" : ""}`}
-									data-active={selectedSheetIndex === idx}
-									onClick={() => onSheetChange(idx)}
-								>
-									{sheet}
-								</button>
-							))}
-						</div>
+						<DenteSegmented
+							size="sm"
+							value={String(selectedSheetIndex)}
+							onChange={(val) => onSheetChange(Number(val))}
+							options={availableSheets.map((sheet, idx) => ({
+								value: String(idx),
+								label: sheet,
+							}))}
+							ariaLabel="Выбор листа таблицы"
+						/>
 					)}
 				</div>
 
@@ -92,7 +90,7 @@ export const PricesMatchingReviewTable: React.FC<
 						/>
 						<span>
 							<strong>Обновить цены существующих</strong> (новые услуги добавляются,
-							найденные по коду/названию обновляют цену)
+							найденные по коду или названию обновляют цену)
 						</span>
 					</label>
 
@@ -126,108 +124,103 @@ export const PricesMatchingReviewTable: React.FC<
 				</div>
 			</div>
 
-			{/* 10-Row Live Preview Table with Column Mapping Selectors */}
-			<div>
-				<div
-					style={{
-						display: "flex",
-						justifyContent: "space-between",
-						alignItems: "center",
-						marginBottom: "8px",
-					}}
-				>
-					<h4 style={{ margin: 0, fontSize: "14px", fontWeight: 600 }}>
+			{/* Column Mapping Selectors & 10-Row Live Preview Table */}
+			<div className="space-y-3">
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<h4 className="m-0 text-sm font-semibold text-[var(--ink)]">
 						Предпросмотр структуры колонок (первые 10 строк)
 					</h4>
-					<span style={{ fontSize: "12px", color: "var(--muted)" }}>
-						Выберите назначение колонок в выпадающих списках для точной настройки
+					<span className="text-xs text-[var(--muted)]">
+						Выберите назначение колонок для точного сопоставления
 					</span>
 				</div>
 
-				<div className="pricelist-preview-container">
-					<div className="pricelist-preview-table-wrapper">
-						<table className="pricelist-preview-table">
-							<thead>
-								<tr>
-									<th style={{ width: "40px" }}>№</th>
-									{tabularAnalysis.headers.map((hdr, colIdx) => (
-										<th key={`hdr-${hdr || `col-${colIdx}`}`}>
-											<div style={{ fontSize: "12px", color: "var(--muted)" }}>
-												{hdr || `Колонка ${colIdx + 1}`}
-											</div>
-											<select
-												className="pricelist-mapping-select"
-												value={(() => {
-													if (customMapping.titleCol === colIdx) return "title";
-													if (customMapping.priceCol === colIdx) return "priceRub";
-													if (customMapping.codeCol === colIdx) return "code";
-													if (customMapping.order804nCol === colIdx)
-														return "order804nCode";
-													if (customMapping.categoryCol === colIdx)
-														return "category";
-													if (customMapping.specialtyCol === colIdx)
-														return "specialty";
-													if (customMapping.costCol === colIdx) return "costRub";
-													if (customMapping.durationCol === colIdx)
-														return "durationMinutes";
-													if (customMapping.warrantyCol === colIdx)
-														return "warrantyMonths";
-													return "ignore";
-												})()}
-												onChange={(e) =>
-													onColumnMappingChange(
-														e.target.value as PricelistColumnTargetKey,
-														colIdx,
-													)
-												}
-											>
-												<option value="ignore">— Не импортировать —</option>
-												<option value="title">Наименование услуги (Обязательно)</option>
-												<option value="priceRub">Цена услуги в рублях (Обязательно)</option>
-												<option value="code">Артикул / Код клиники</option>
-												<option value="order804nCode">Официальный код услуги (Номенклатура)</option>
-												<option value="category">Раздел / Группа</option>
-												<option value="specialty">Специальность врача</option>
-												<option value="costRub">Себестоимость / Расход</option>
-												<option value="durationMinutes">Длительность (мин)</option>
-												<option value="warrantyMonths">Гарантия (мес)</option>
-											</select>
-										</th>
-									))}
-								</tr>
-							</thead>
-							<tbody>
-								{tabularAnalysis.previewRows.map((row) => (
-									<tr
-										key={row.rowNumber}
-										style={{
-											background:
-												row.validationStatus === "error"
-													? "rgba(239, 68, 68, 0.05)"
-													: undefined,
-										}}
-									>
-										<td style={{ color: "var(--muted)", fontWeight: 600 }}>
-											{row.rowNumber}
-										</td>
-										{tabularAnalysis.headers.map((_, colIdx) => (
-											<td
-												key={`cell-${row.rowNumber}-${colIdx}`}
-												title={row.rawCells[colIdx] || ""}
-											>
-												{row.rawCells[colIdx] || (
-													<span style={{ color: "var(--muted)", fontStyle: "italic" }}>
-														—
-													</span>
-												)}
-											</td>
-										))}
-									</tr>
-								))}
-							</tbody>
-						</table>
-					</div>
+				<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+					{tabularAnalysis.headers.map((hdr, colIdx) => {
+						const mappedValue = (() => {
+							if (customMapping.titleCol === colIdx) return "title";
+							if (customMapping.priceCol === colIdx) return "priceRub";
+							if (customMapping.codeCol === colIdx) return "code";
+							if (customMapping.order804nCol === colIdx) return "order804nCode";
+							if (customMapping.categoryCol === colIdx) return "category";
+							if (customMapping.specialtyCol === colIdx) return "specialty";
+							if (customMapping.costCol === colIdx) return "costRub";
+							if (customMapping.durationCol === colIdx) return "durationMinutes";
+							if (customMapping.warrantyCol === colIdx) return "warrantyMonths";
+							return "ignore";
+						})();
+						return (
+							<div
+								key={`map-${hdr || colIdx}`}
+								className="p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-1.5"
+							>
+								<div className="text-xs font-semibold text-[var(--ink)] truncate">
+									{hdr || `Колонка ${colIdx + 1}`}
+								</div>
+								<select
+									aria-label={`Назначение колонки ${hdr || colIdx + 1}`}
+									className="w-full h-9 px-2 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
+									value={mappedValue}
+									onChange={(e) =>
+										onColumnMappingChange(
+											e.target.value as PricelistColumnTargetKey,
+											colIdx,
+										)
+									}
+								>
+									<option value="ignore">— Не импортировать —</option>
+									<option value="title">Наименование услуги (Обязательно)</option>
+									<option value="priceRub">Цена услуги в рублях (Обязательно)</option>
+									<option value="code">Артикул или код клиники</option>
+									<option value="order804nCode">Официальный код услуги (Номенклатура)</option>
+									<option value="category">Раздел или группа</option>
+									<option value="specialty">Специальность врача</option>
+									<option value="costRub">Себестоимость или расход</option>
+									<option value="durationMinutes">Длительность (мин)</option>
+									<option value="warrantyMonths">Гарантия (мес)</option>
+								</select>
+							</div>
+						);
+					})}
 				</div>
+
+				<DenteVirtualTable
+					rows={tabularAnalysis.previewRows}
+					getRowKey={(row) => String(row.rowNumber)}
+					rowHeightPx={44}
+					containerHeightPx={380}
+					ariaLabel="Предпросмотр импорта прейскуранта"
+					columns={[
+						{
+							key: "rowNumber",
+							header: "№",
+							widthClass: "w-12",
+							render: (row) => <span className="text-[var(--muted)] font-semibold font-mono">{row.rowNumber}</span>,
+						},
+						...tabularAnalysis.headers.map<DenteVirtualColumn<(typeof tabularAnalysis.previewRows)[number]>>(
+							(hdr, colIdx) => ({
+								key: `col-${colIdx}`,
+								header: hdr || `Колонка ${colIdx + 1}`,
+								render: (row) => (
+									<span title={row.rawCells[colIdx] || ""}>
+										{row.rawCells[colIdx] || <span className="text-[var(--muted)] italic">—</span>}
+									</span>
+								),
+							}),
+						),
+					]}
+					renderMobileCard={(row) => (
+						<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] space-y-1 text-xs">
+							<div className="font-mono font-semibold text-[var(--muted)]">Строка {row.rowNumber}</div>
+							{tabularAnalysis.headers.map((hdr, colIdx) => (
+								<div key={`mcell-${row.rowNumber}-${colIdx}`} className="flex justify-between gap-2">
+									<span className="text-[var(--muted)]">{hdr || `Кол. ${colIdx + 1}`}:</span>
+									<span className="font-medium text-[var(--ink)] truncate">{row.rawCells[colIdx] || "—"}</span>
+								</div>
+							))}
+						</div>
+					)}
+				/>
 			</div>
 
 			{/* Actionable Error Box (if any) */}

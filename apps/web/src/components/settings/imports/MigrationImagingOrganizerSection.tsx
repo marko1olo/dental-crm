@@ -9,6 +9,8 @@ import type {
 } from "@dental/shared";
 import { localImagingModelWorkbenchTargetLabels } from "./constants";
 import { humanizeMigrationText } from "./helpers";
+import "../../../styles/modules/dicom-capabilities.css";
+import "../../../styles/modules/dicom-workstation.css";
 
 export interface MigrationImagingOrganizerSectionProps {
 	typedLocalImagingOrganizer:

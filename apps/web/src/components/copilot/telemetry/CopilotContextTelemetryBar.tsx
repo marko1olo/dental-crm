@@ -74,9 +74,10 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 				compact ? "text-[11px] py-1.5" : "",
 			].filter(Boolean).join(" ")}
 			data-testid="copilot-context-telemetry-bar"
+			data-patient-id={resolvedPatientId ?? undefined}
 		>
 			{activeView && (
-				<span className="copilot-context-chip active-view px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] shrink-0">
+				<span className="copilot-context-chip active-view px-1.5 py-0.5 rounded text-xs font-semibold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] shrink-0">
 					{activeView}
 				</span>
 			)}
@@ -86,11 +87,10 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 					<span className="break-words">
 						{resolvedPatientName ? (<><span className="hidden sm:inline">Пациент: </span>{resolvedPatientName}</>) : <span className="text-[var(--muted)] font-normal">Пациент не выбран</span>}
 					</span>
-					{resolvedPatientId && <span className="sr-only" data-testid="telemetry-patient-id">{`#${resolvedPatientId}`}</span>}
 				</div>
 				{resolvedActiveTooth && (resolvedPatientName || propActiveTooth !== undefined) ? (
 					<span
-						className="copilot-telemetry-tooth-badge px-1.5 py-0.5 rounded text-[10px] font-bold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/25 shrink-0"
+						className="copilot-telemetry-tooth-badge px-1.5 py-0.5 rounded text-xs font-bold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/25 shrink-0"
 						title={`Зуб ${resolvedActiveTooth}`}
 						data-tooth={`Зуб ${resolvedActiveTooth}`}
 					>
@@ -105,7 +105,7 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 				return (
 					<span
 						className={[
-							"copilot-context-chip copilot-context-chip--warn px-1.5 py-0.5 rounded text-[10px]",
+							"copilot-context-chip copilot-context-chip--warn px-1.5 py-0.5 rounded text-xs",
 							"font-semibold bg-[var(--danger-soft)] text-[var(--danger)] border border-[var(--danger)]/25",
 							"flex items-center gap-1 shrink-0",
 						].join(" ")}
@@ -117,7 +117,7 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 				);
 			})()}
 			{activeDoctor && (
-				<span className="copilot-context-chip doctor text-[10px] text-[var(--muted)] font-medium shrink-0">
+				<span className="copilot-context-chip doctor text-xs text-[var(--muted)] font-medium shrink-0">
 					{activeDoctor}
 				</span>
 			)}
@@ -125,7 +125,7 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 			<div
 				className={[
 					"flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[var(--paper)]",
-					"border border-[var(--line)] text-[11px] font-semibold text-[var(--ink)] shrink-0 ml-auto sm:ml-0",
+					"border border-[var(--line)] text-xs font-semibold text-[var(--ink)] shrink-0 ml-auto sm:ml-0",
 				].join(" ")}
 				title={`Активная модель: ${
 					settings.modelRoutingMode === "custom_byok" ? settings.byokModel : "Google Gemini"
@@ -134,17 +134,17 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 				<Sparkles size={11} className="text-[var(--primary)] shrink-0" />
 				<span className="hidden sm:inline">{modelLabel}</span>
 				<span className="sm:hidden">Gemini</span>
-				<span className="text-[10px] text-[var(--muted)] font-normal whitespace-nowrap">• {latencyLabel}</span>
+				<span className="text-xs text-[var(--muted)] font-normal whitespace-nowrap">• {latencyLabel}</span>
 			</div>
 			{!compact && (
 				<>
 					<span className="text-[var(--line)] shrink-0 select-none">•</span>
 					<div
-						className="flex items-center gap-2 px-2 py-0.5 rounded-md bg-[var(--paper)] border border-[var(--line)] text-[11px] shrink-0"
+						className="flex items-center gap-2 px-2 py-0.5 rounded-md bg-[var(--paper)] border border-[var(--line)] text-xs shrink-0"
 						title={`Контекст: ${activeTokens.toLocaleString("ru-RU")} из ${maxTokens.toLocaleString("ru-RU")} токенов`}
 					>
 						<Cpu size={11} className="text-[var(--muted)] shrink-0" />
-						<span className="font-mono text-[10px] text-[var(--ink)]">
+						<span className="font-mono text-xs text-[var(--ink)]">
 							{activeTokens === 0 ? "0 / 128k токенов" : `${activeTokens.toLocaleString("ru-RU")} / ${maxTokens.toLocaleString("ru-RU")} (${tokenPercent}%)`}
 						</span>
 						<div className="w-12 h-1.5 rounded-full bg-[var(--line)] overflow-hidden flex shrink-0">
@@ -153,7 +153,7 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 						{isSlidingWindow && (
 							<span
 								className={[
-									"px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[var(--danger-soft)]",
+									"px-1.5 py-0.5 rounded text-xs font-semibold bg-[var(--danger-soft)]",
 									"text-[var(--danger)] border border-[var(--danger)]/30 animate-pulse shrink-0",
 								].join(" ")}
 								data-testid="marker-sliding-window"
@@ -162,13 +162,13 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 							</span>
 						)}
 						{isPruning && (
-							<span className="px-1.5 py-0.5 rounded text-[9px] font-semibold bg-[var(--warn-soft)] text-[var(--warn)] border border-[var(--warn)]/30 shrink-0" data-testid="marker-pruning">
+							<span className="px-1.5 py-0.5 rounded text-xs font-semibold bg-[var(--warn-soft)] text-[var(--warn)] border border-[var(--warn)]/30 shrink-0" data-testid="marker-pruning">
 								Сжатие контекста
 							</span>
 						)}
 					</div>
 					<div
-						className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[var(--paper)] border border-[var(--line)] text-[10px] font-medium shrink-0 ml-auto"
+						className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[var(--paper)] border border-[var(--line)] text-xs font-medium shrink-0 ml-auto"
 						data-testid="copilot-gateway-status"
 					>
 						{isLocal ? (

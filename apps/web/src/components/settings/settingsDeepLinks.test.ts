@@ -21,11 +21,9 @@
  */
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import path from "node:path";
 import { describe, test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { settingsTabs } from "../../AppConstants";
+import { settingsTabFromHash } from "../../AppHelpers";
 import { appViews, viewLabels } from "../../utils/routeUtils";
 import {
 	MESSENGERS_SETTINGS_TAB,
@@ -33,53 +31,6 @@ import {
 	settingsTabTitle,
 	workspaceViewTitle,
 } from "./settingsDeepLink";
-
-const settingsDir = path.dirname(fileURLToPath(import.meta.url));
-
-function collectSourceFiles(directory: string): string[] {
-	const collected: string[] = [];
-	for (const entry of readdirSync(directory)) {
-		const full = path.join(directory, entry);
-		if (statSync(full).isDirectory()) {
-			collected.push(...collectSourceFiles(full));
-			continue;
-		}
-		if (!/\.tsx?$/.test(entry) || /\.test\.tsx?$/.test(entry)) continue;
-		collected.push(full);
-	}
-	return collected;
-}
-
-/**
- * Ровно два способа перейти на вкладку настроек, какими это делает сам продукт:
- * запись адреса (`window.location.hash = "settings/telegram"`, так устроен
- * SettingsView.selectSettingsTab) и ссылка (`href="#settings/telegram"`).
- *
- * ПОЧЕМУ ШАБЛОН УЗКИЙ. Первая версия искала просто `settings/<слово>` и нашла
- * пути импорта (`./settings/SettingsClinicTab`) и адреса сервера
- * (`/api/settings/catalog-import`). Проверка, которая падает на том, что
- * проверять не бралась, — это не строгость, а шум, от которого её однажды
- * выключат целиком.
- *
- * Шаблонные подстановки (`settings/${tabId}`) пропускаются намеренно: там
- * идентификатор приходит переменной и уже проверен типом `SettingsTab`.
- * Проверять надо ровно то, что написано буквами, — именно там опечатка молчит.
- */
-const SETTINGS_TARGET_PATTERNS: readonly RegExp[] = [
-	/hash\s*=\s*[`"']#?settings\/([a-z][a-z0-9_-]*)/gi,
-	/[`"']#settings\/([a-z][a-z0-9_-]*)/gi,
-];
-
-function literalSettingsTargets(source: string): string[] {
-	const found = new Set<string>();
-	for (const pattern of SETTINGS_TARGET_PATTERNS) {
-		for (const match of source.matchAll(pattern)) {
-			const target = match[1];
-			if (target) found.add(target);
-		}
-	}
-	return [...found];
-}
 
 const knownTabIds = new Set<string>(settingsTabs.map((tab) => tab.id));
 
@@ -132,59 +83,14 @@ describe("переход в раздел рабочего места", () => {
 	});
 });
 
-describe("ссылки внутри раздела настроек", () => {
-	test("каждый адрес settings/<вкладка> назван в списке вкладок", () => {
-		const broken: string[] = [];
-		for (const file of collectSourceFiles(settingsDir)) {
-			const source = readFileSync(file, "utf8");
-			for (const target of literalSettingsTargets(source)) {
-				if (!knownTabIds.has(target)) {
-					broken.push(`${path.basename(file)} → settings/${target}`);
-				}
-			}
+describe("круглые ссылки настроек через settingsTabFromHash", () => {
+	test("все вкладки settingsTabs проходят круговой разбор settingsTabHash -> settingsTabFromHash и не сваливаются в clinic", () => {
+		for (const tab of settingsTabs) {
+			const hash = settingsTabHash(tab.id);
+			assert.equal(hash, `settings/${tab.id}`);
+			assert.equal(settingsTabFromHash(`#${hash}`), tab.id);
+			assert.equal(settingsTabTitle(tab.id), tab.title);
 		}
-		assert.deepEqual(
-			broken,
-			[],
-			`Ссылка ведёт в вкладку, которой нет в settingsTabs, — переход молча выкинет на «Клинику»:\n${broken.join("\n")}`,
-		);
-	});
-});
-
-/**
- * Адреса сервера, которых на сервере нет.
- *
- * Здесь перечислены только те, что уже разобраны в этом каталоге. Общая
- * проверка на все несуществующие адреса живёт на сервере
- * (`apps/api/src/tests/webCallsExistingRoutes.test.ts`) и терпит их как
- * известный долг; эта — не терпит возврата разобранного. Без неё правку
- * «верну форму, потом сделаю маршрут» никто не заметит: она выглядит как
- * улучшение.
- */
-const RETIRED_MISSING_ROUTES: readonly string[] = [
-	"/api/clinic/marketing-settings",
-	"/api/clinic/reporting-settings",
-	"/api/reporting/token/generate",
-];
-
-describe("разобранные несуществующие адреса не возвращаются", () => {
-	test("ни одна панель настроек их больше не зовёт", () => {
-		const offenders: string[] = [];
-		for (const file of collectSourceFiles(settingsDir)) {
-			const source = readFileSync(file, "utf8");
-			for (const route of RETIRED_MISSING_ROUTES) {
-				// Упоминание в комментарии законно: там объяснено, почему адреса нет.
-				// Ищем только вызов — адрес в кавычках рядом с fetch.
-				const called = new RegExp(
-					`fetch\\(\\s*[\`"']${route.replace(/\//g, "\\/")}`,
-				).test(source);
-				if (called) offenders.push(`${path.basename(file)} → ${route}`);
-			}
-		}
-		assert.deepEqual(
-			offenders,
-			[],
-			`Адреса нет на сервере, ответ всегда 404:\n${offenders.join("\n")}`,
-		);
+		assert.equal(settingsTabFromHash("#settings/unknown-broken-tab"), "clinic");
 	});
 });

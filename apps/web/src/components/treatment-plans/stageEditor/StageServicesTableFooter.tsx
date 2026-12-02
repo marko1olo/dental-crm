@@ -1,6 +1,7 @@
 import React from "react";
 import { CreditCard, Play, Plus } from "lucide-react";
 import type { TreatmentPlanStage } from "../types";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface StageServicesTableFooterProps {
 	readonly stage: TreatmentPlanStage;
@@ -21,15 +22,16 @@ export const StageServicesTableFooter: React.FC<StageServicesTableFooterProps> =
 		<div className="stage-table-footer" data-testid="stage-services-table-footer">
 			<div className="stage-table-footer-left">
 				{onAddItemToStage && (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={() => onAddItemToStage(stage)}
 						className="stage-footer-add-btn"
 						data-testid="stage-footer-add-item-btn"
+						leftIcon={<Plus className="w-3.5 h-3.5" />}
 					>
-						<Plus size={13} />
-						<span>Поиск по каталогу...</span>
-					</button>
+						Поиск по каталогу...
+					</DenteButton>
 				)}
 				<span className="stage-footer-items-count">
 					Позиций в этапе: <strong>{stage.items.length}</strong> (всего услуг: <strong>{totalItems}</strong>)
@@ -45,29 +47,31 @@ export const StageServicesTableFooter: React.FC<StageServicesTableFooterProps> =
 				</div>
 
 				{onStartStage && stage.status !== "in_progress" && stage.status !== "completed" && (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={() => onStartStage(stage)}
 						className="stage-footer-start-btn"
 						title="Перевести этап в работу"
 						data-testid="stage-footer-start-btn"
+						leftIcon={<Play className="w-3.5 h-3.5" />}
 					>
-						<Play size={12} />
-						<span>Начать</span>
-					</button>
+						Начать
+					</DenteButton>
 				)}
 
 				{onPayStage && (
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						onClick={() => onPayStage(stage)}
-						className="stage-footer-pay-btn"
+						className="stage-footer-pay-btn !text-[var(--primary)] !border-[var(--primary)]/40"
 						title="Передать этап в кассу для оплаты"
 						data-testid="stage-footer-pay-btn"
+						leftIcon={<CreditCard className="w-3.5 h-3.5" />}
 					>
-						<CreditCard size={13} />
-						<span>Оплатить этап</span>
-					</button>
+						Оплатить этап
+					</DenteButton>
 				)}
 			</div>
 		</div>

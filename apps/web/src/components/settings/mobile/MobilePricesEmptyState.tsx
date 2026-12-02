@@ -1,5 +1,6 @@
 import React from "react";
 import { Loader2, Sparkles } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 interface MobilePricesEmptyStateProps {
 	searchQuery: string;
@@ -31,33 +32,35 @@ export const MobilePricesEmptyState: React.FC<MobilePricesEmptyStateProps> = ({
 			</div>
 
 			{searchQuery ? (
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={onResetFilters}
-					className="min-h-[40px] px-4 rounded-xl text-[13px] font-semibold bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] active:scale-95 transition-transform cursor-pointer mt-1"
+					className="min-h-[44px] h-11 px-4 rounded-xl text-sm font-semibold mt-1"
 				>
 					Сбросить фильтры
-				</button>
+				</DenteButton>
 			) : (
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="lg"
+					disabled={isSeeding}
 					onClick={() => {
 						if (!isSeeding) onSeedBaseline();
 					}}
-					className={`w-full min-h-[46px] h-11 px-4 rounded-xl text-[14px] font-bold bg-[var(--teal)] hover:bg-[var(--teal-dark)] text-white shadow-xs flex items-center justify-center gap-2 active:scale-[0.98] transition-transform cursor-pointer mt-1 ${
-						isSeeding ? "pointer-events-none opacity-70" : ""
-					}`}
+					className="w-full min-h-[44px] h-11 px-4 rounded-xl text-sm font-bold shadow-xs gap-2 mt-1"
 					data-testid="btn-mobile-seed-baseline"
 				>
 					{isSeeding ? (
-						<Loader2 size={16} className="animate-spin" />
+						<Loader2 className="w-4 h-4 shrink-0 animate-spin" />
 					) : (
-						<Sparkles size={16} />
+						<Sparkles className="w-4 h-4 shrink-0" />
 					)}
 					<span>
 						{isSeeding ? "Наполнение каталога..." : "Заполнить прейскурант (30 услуг)"}
 					</span>
-				</button>
+				</DenteButton>
 			)}
 		</div>
 	);

@@ -9,6 +9,7 @@ import React from "react";
 import { Brain, Cpu, Layers, Sparkles, Zap } from "lucide-react";
 import type { AiProvider, AiSpeedMode, ModelRoutingMode } from "../../../store/copilotStore";
 import { CopilotSettingsModelRouting } from "./CopilotSettingsModelRouting";
+import { DenteButton } from "../../ui/index.js";
 
 export interface CopilotSettingsIntelligenceTabProps {
 	modelRoutingMode: ModelRoutingMode;
@@ -75,30 +76,26 @@ export function CopilotSettingsIntelligenceTab({
 						<p className="text-[10px] text-[var(--muted)]">Быстрый Chairside Flash (&lt;300 мс) или глубокий CoT Reasoning</p>
 					</div>
 					<div className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] w-full sm:w-auto shrink-0">
-						<button
+						<DenteButton
 							type="button"
+							variant={speedMode === "turbo" ? "secondary" : "ghost"}
+							size="sm"
 							onClick={() => setSpeedMode("turbo")}
-							className={`h-8 px-2.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
-								speedMode === "turbo"
-									? "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] shadow-xs font-semibold"
-									: "text-[var(--muted)] hover:text-[var(--ink)] bg-transparent border border-transparent"
-							}`}
+							className={speedMode === "turbo" ? "font-semibold" : "text-[var(--muted)]"}
 							title="Chairside Flash <300 мс"
 						>
 							Турбо (&lt;300 мс)
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant={speedMode === "deep_reasoning" ? "secondary" : "ghost"}
+							size="sm"
 							onClick={() => setSpeedMode("deep_reasoning")}
-							className={`h-8 px-2.5 rounded-lg text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
-								speedMode === "deep_reasoning"
-									? "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] shadow-xs font-semibold"
-									: "text-[var(--muted)] hover:text-[var(--ink)] bg-transparent border border-transparent"
-							}`}
+							className={speedMode === "deep_reasoning" ? "font-semibold" : "text-[var(--muted)]"}
 							title="Экспертный CoT Reasoning"
 						>
 							Консилиум CoT
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 				<label className="flex items-center gap-2 cursor-pointer select-none text-[11px] font-medium text-[var(--ink)]">
@@ -125,35 +122,38 @@ export function CopilotSettingsIntelligenceTab({
 
 			{/* Лимиты контекстного окна (Мандат 8ab & Token Budget Law) */}
 			<section className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-2">
-				<div className="flex items-center justify-between">
-					<span className="font-bold text-[var(--ink)] flex items-center gap-1.5">
-						<Layers size={14} className="text-[var(--teal,#0d9488)]" />
-						<span>Лимит контекстного окна (Token Budget)</span>
-					</span>
-					<span className="text-[10px] text-[var(--teal,#0d9488)] font-semibold">
-						{contextLimitTokens <= 8192 ? "8k (Быстрый)" : contextLimitTokens <= 32768 ? "32k" : "128k"}
-					</span>
-				</div>
-				<div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-					{[
-						{ val: 8192, label: "8k", sub: "Быстрый Chairside" },
-						{ val: 32768, label: "32k", sub: "Стандарт визита" },
-						{ val: 131072, label: "128k", sub: "Архив и КЛКТ 3D" },
-					].map((tier) => (
-						<button
-							key={tier.val}
-							type="button"
-							onClick={() => setContextLimitTokens?.(tier.val)}
-							className={`p-2 rounded-lg border text-left cursor-pointer transition-all ${
-								contextLimitTokens === tier.val
-									? "border-[var(--teal,#0d9488)] bg-[var(--paper)] text-[var(--ink)] shadow-xs font-bold"
-									: "border-[var(--line)] bg-[var(--paper)]/50 text-[var(--muted)] hover:text-[var(--ink)]"
-							}`}
-						>
-							<div className="flex sm:flex-col items-center sm:items-start justify-between sm:justify-start gap-1"><div className="text-[11px] font-semibold">{tier.label}</div><div className="text-[10px] sm:text-[9px] text-[var(--muted)]">{tier.sub}</div></div>
-						</button>
-					))}
-				</div>
+					<div className="flex items-center justify-between">
+						<span className="font-bold text-[var(--ink)] flex items-center gap-1.5">
+							<Layers size={14} className="text-[var(--primary)]" />
+							<span>Лимит контекстного окна (Token Budget)</span>
+						</span>
+						<span className="text-xs text-[var(--primary)] font-semibold">
+							{contextLimitTokens <= 8192 ? "8k (Быстрый)" : contextLimitTokens <= 32768 ? "32k" : "128k"}
+						</span>
+					</div>
+					<div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+						{[
+							{ val: 8192, label: "8k", sub: "Быстрый Chairside" },
+							{ val: 32768, label: "32k", sub: "Стандарт визита" },
+							{ val: 131072, label: "128k", sub: "Архив и КЛКТ 3D" },
+						].map((tier) => (
+							<DenteButton
+								key={tier.val}
+								variant={contextLimitTokens === tier.val ? "secondary" : "ghost"}
+								onClick={() => setContextLimitTokens?.(tier.val)}
+								className={`h-auto p-2 rounded-lg border text-left justify-start ${
+									contextLimitTokens === tier.val
+										? "border-[var(--primary)] bg-[var(--paper)] text-[var(--ink)] shadow-xs font-bold"
+										: "border-[var(--line)] bg-[var(--paper)]/50 text-[var(--muted)] hover:text-[var(--ink)]"
+								}`}
+							>
+								<div className="w-full flex sm:flex-col items-center sm:items-start justify-between sm:justify-start gap-1">
+									<div className="text-xs font-semibold">{tier.label}</div>
+									<div className="text-xs text-[var(--muted)] font-normal">{tier.sub}</div>
+								</div>
+							</DenteButton>
+						))}
+					</div>
 			</section>
 
 			{/* Температура и клиническая строгость инференса */}

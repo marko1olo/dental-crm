@@ -29,7 +29,7 @@ describe("DENTE Context Telemetry Bar (Antigravity Language Server Standard)", (
 		);
 		assert.ok(html.includes("data-testid=\"copilot-context-telemetry-bar\""), "Телеметрия обязана иметь testid");
 		assert.ok(html.includes("Иванов И.И."), "ФИО пациента обязано отображаться");
-		assert.ok(html.includes("#pat-458"), "ID карты пациента обязан отображаться");
+		assert.ok(html.includes('data-patient-id="pat-458"'), "ID карты пациента обязан передаваться без утечки UUID в видимый UI");
 		assert.ok(html.includes("Зуб 36"), "Зуб 36 по формуле FDI обязан отображаться");
 	});
 

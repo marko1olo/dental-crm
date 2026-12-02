@@ -407,6 +407,8 @@ export const CopilotStudioModal: React.FC<CopilotStudioModalProps> = ({
         onClick={handleClose} aria-hidden="true" data-testid="copilot-host-backdrop"
       />
       <aside
+        role="dialog"
+        aria-modal="true"
         className={[
           "copilot-studio-panel relative z-10 flex flex-col w-full md:w-[580px] lg:w-[620px]",
           "h-[88vh] md:h-full bg-[var(--paper)] text-[var(--ink)] border-t md:border-t-0",

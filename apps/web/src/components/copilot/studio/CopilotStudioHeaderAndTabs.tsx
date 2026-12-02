@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { CopilotContextTelemetryBar } from "../telemetry/CopilotContextTelemetryBar";
 import type { CopilotStudioTab, StudioContextSnapshot } from "./copilotStudioHelpers";
+import { DenteButton, DenteSegmented, type DenteSegmentedOption } from "../../ui/index.js";
 
 export interface CopilotStudioHeaderAndTabsProps {
   ctxSnapshot: StudioContextSnapshot;
@@ -52,12 +53,12 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
   onCollapseToHud,
   onClose,
 }) => {
-  const iconBtnCls = [
-    "icon-button w-11 h-11 min-w-[44px] min-h-[44px] sm:w-9 sm:h-9",
-    "sm:min-w-[36px] sm:min-h-[36px] flex items-center justify-center",
-    "rounded-xl sm:rounded-lg border border-[var(--line)] bg-[var(--paper-soft)]",
-    "hover:bg-[var(--paper)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer shrink-0",
-  ].join(" ");
+  const tabOptions: DenteSegmentedOption<CopilotStudioTab>[] = TAB_ITEMS.map((tab) => ({
+    value: tab.id,
+    label: tab.full,
+    shortLabel: tab.short,
+    icon: renderTabIcon(tab.id),
+  }));
 
   return (
     <>
@@ -101,50 +102,47 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
         </div>
 
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-          <button
+          <DenteButton
             type="button"
+            variant="secondary"
+            size="md"
             onClick={onOpenHistory}
             data-testid="copilot-history-trigger"
-            className={iconBtnCls}
             title="История диалогов"
             aria-label="История диалогов"
-          >
-            <MessageSquare size={15} />
-          </button>
-          <button
+            leftIcon={<MessageSquare size={15} />}
+          />
+          <DenteButton
             type="button"
+            variant="secondary"
+            size="md"
             onClick={onOpenSettings}
             data-testid="copilot-settings-trigger"
-            className={iconBtnCls}
             title="Настройки ИИ"
             aria-label="Настройки ИИ"
-          >
-            <Sliders size={15} />
-          </button>
-          <button
+            leftIcon={<Sliders size={15} />}
+          />
+          <DenteButton
             type="button"
+            variant="secondary"
+            size="md"
             onClick={onCollapseToHud}
             data-testid="copilot-collapse-to-hud-trigger"
-            className={[
-              "icon-button copilot-studio-collapse-btn w-9 h-9 min-w-[36px] min-h-[36px]",
-              "items-center justify-center rounded-lg border border-[var(--line)]",
-              "bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--muted)]",
-              "hover:text-[var(--ink)] cursor-pointer shrink-0",
-            ].join(" ")}
+            className="copilot-studio-collapse-btn"
             title="Свернуть в панель у кресла (HUD)"
             aria-label="Свернуть в панель у кресла"
-          >
-            <Minimize2 size={15} />
-          </button>
-          <button
+            leftIcon={<Minimize2 size={15} />}
+          />
+          <DenteButton
             type="button"
+            variant="secondary"
+            size="md"
             onClick={onClose}
             data-testid="copilot-studio-close-btn"
-            className={`copilot-close-btn ${iconBtnCls}`}
+            className="copilot-close-btn"
             aria-label="Закрыть кабинет копайлота"
-          >
-            <X size={16} />
-          </button>
+            leftIcon={<X size={16} />}
+          />
         </div>
       </header>
 
@@ -159,26 +157,14 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
       />
 
       <div className="copilot-tabs-segmented-wrapper px-4 py-2 border-b border-[var(--line)] bg-[var(--paper)] shrink-0">
-        <div className="copilot-tabs-segmented flex items-center p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] gap-1">
-          {TAB_ITEMS.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={[
-                "copilot-tab-btn flex-1 min-h-[44px] sm:min-h-[36px] py-1.5 px-2.5",
-                "rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer",
-                activeTab === tab.id
-                  ? "active bg-[var(--paper)] text-[var(--primary)] font-bold shadow-sm border border-[var(--line)]"
-                  : "text-[var(--muted)] hover:text-[var(--ink)] bg-transparent border-transparent",
-              ].join(" ")}
-            >
-              {renderTabIcon(tab.id)}
-              <span className="hidden sm:inline">{tab.full}</span>
-              <span className="sm:hidden">{tab.short}</span>
-            </button>
-          ))}
-        </div>
+        <DenteSegmented
+          options={tabOptions}
+          value={activeTab}
+          onChange={setActiveTab}
+          fullWidth
+          ariaLabel="Вкладки кабинета ДЕНТА Копайлот"
+          className="copilot-tabs-segmented"
+        />
       </div>
     </>
   );

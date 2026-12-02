@@ -27,7 +27,8 @@ export const ActRequisitesTable: React.FC<ActRequisitesTableProps> = ({
 }) => {
 	return (
 		<div className="mb-5 print:mb-3 overflow-hidden rounded-xl border border-[var(--line)] print:border-slate-300 text-xs">
-			<table className="w-full border-collapse text-left">
+			<div className="print-paper-sheet" style={{ boxShadow: "none", margin: 0, padding: 0 }}>
+				<table className="w-full border-collapse text-left">
 				<tbody>
 					<tr className="border-b border-[var(--line)] print:border-slate-300">
 						<td className="w-1/4 p-2.5 bg-[var(--paper-soft)] print:bg-slate-100 font-bold text-[var(--ink)] print:text-slate-800 border-r border-[var(--line)] print:border-slate-300">
@@ -99,6 +100,7 @@ export const ActRequisitesTable: React.FC<ActRequisitesTableProps> = ({
 					</tr>
 				</tbody>
 			</table>
+			</div>
 		</div>
 	);
 };

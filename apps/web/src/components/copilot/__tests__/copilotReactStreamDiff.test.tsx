@@ -107,7 +107,7 @@ describe("Copilot ReAct Stream, Extended Thinking (CoT) & Two-Phase Diff Suite",
     assert.ok(html.includes("Зуб 36: K02.1 Кариес дентина, пломба световая"), "Строка добавления обязана содержать новый статус");
     assert.ok(html.includes("Применить в карту"), "Кнопка 'Применить в карту' обязана присутствовать");
     assert.ok(html.includes("Отклонить"), "Кнопка 'Отклонить' обязана присутствовать");
-    assert.equal(html.includes("disabled"), false, "Мандат 8e: кнопки врача никогда не должны быть заблокированы");
+    assert.equal(/<button\b[^>]*\sdisabled(?:=""|\s|>)/i.test(html.replace(/class="[^"]*"/g, "")), false, "Мандат 8e: кнопки врача никогда не должны быть заблокированы");
   });
 
   it("6. ActionConfirmDiffBox renders contiguous two-phase diff inspector with green + and red - rows", () => {
@@ -146,7 +146,7 @@ describe("Copilot ReAct Stream, Extended Thinking (CoT) & Two-Phase Diff Suite",
     assert.ok(html.includes("Зуб 36: Без патологии / Интактный"), "Строка удаления (-) обязана содержать старое состояние");
     assert.ok(html.includes("Применить в карту"), "Кнопка подтверждения действия 'Применить в карту' обязана присутствовать");
     assert.ok(html.includes("Отклонить"), "Кнопка 'Отклонить' обязана присутствовать");
-    assert.equal(html.includes("disabled"), false, "Мандат 8e: кнопки врача никогда не должны быть disabled");
+    assert.equal(/<button\b[^>]*\sdisabled(?:=""|\s|>)/i.test(html.replace(/class="[^"]*"/g, "")), false, "Мандат 8e: кнопки врача никогда не должны быть disabled");
     setRuntimeDemoMode(null);
   });
 

@@ -2,6 +2,7 @@ import React from "react";
 import { Check } from "lucide-react";
 import type { TreatmentPlanStageStatus } from "../types";
 import type { StageStatusConfigItem } from "../TreatmentPlanStageFooter";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface StageFooterStatusPickerProps {
 	readonly currentStatus: TreatmentPlanStageStatus;
@@ -25,7 +26,7 @@ export const StageFooterStatusPicker: React.FC<StageFooterStatusPickerProps> = (
 }) => {
 	return (
 		<>
-			<div className="px-2.5 py-1 text-[11.5px] font-semibold text-[var(--muted,#64748b)]">
+			<div className="px-2.5 py-1 text-[11.5px] font-semibold text-[var(--ink-muted,#64748b)]">
 				Статус этапа:
 			</div>
 			{STAGE_STATUS_KEYS.map((st) => {
@@ -33,26 +34,25 @@ export const StageFooterStatusPicker: React.FC<StageFooterStatusPickerProps> = (
 				const ItemIcon = cfg.icon;
 				const isCurrent = currentStatus === st;
 				return (
-					<button
+					<DenteButton
 						key={st}
-						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={(e) => {
 							onClose();
 							onSelectStatus(st, e);
 						}}
-						className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-2 cursor-pointer transition-colors h-7 ${
-							isCurrent
-								? "font-bold text-[var(--teal-dark,var(--teal))] bg-[var(--teal-soft,var(--paper-soft))]"
-								: "font-medium text-[var(--ink,#0f172a)] hover:bg-[var(--paper-soft,#f8fafc)]"
+						className={`!w-full !justify-start !px-2.5 !h-7 text-xs ${
+							isCurrent ? "font-bold !text-[var(--primary)] !bg-[var(--primary-soft)]" : "font-medium"
 						}`}
 						role="menuitem"
+						leftIcon={<ItemIcon className="w-3 h-3" />}
 					>
-						<ItemIcon size={12} />
-						<span>{cfg.label}</span>
+						<span className="flex-1 text-left">{cfg.label}</span>
 						{isCurrent && (
-							<Check size={12} className="ml-auto text-[var(--teal-dark,var(--teal))] shrink-0" />
+							<Check size={12} className="ml-auto text-[var(--primary)] shrink-0" />
 						)}
-					</button>
+					</DenteButton>
 				);
 			})}
 		</>

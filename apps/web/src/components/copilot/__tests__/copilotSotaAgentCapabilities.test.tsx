@@ -25,13 +25,45 @@ import { CopilotContextTelemetryBar } from "../telemetry/CopilotContextTelemetry
 
 describe("SOTA AI Agent System & Open-Source Architecture Parity", () => {
 	it("1. copilotStore initializes with granular permissions, custom instructions, and thread storage", () => {
-		const state = useCopilotStore.getState();
-		assert.ok(state.settings.granularPermissions, "Granular permissions must be defined in settings");
-		assert.strictEqual(typeof state.settings.granularPermissions.autoApproveFileReads, "boolean");
-		assert.strictEqual(typeof state.settings.granularPermissions.autoApproveClinicalMutations, "boolean");
-		assert.strictEqual(typeof state.settings.customDoctorInstructions, "string");
-		assert.ok(state.threadMessages !== undefined, "threadMessages registry must exist");
-		assert.strictEqual(typeof state.saveThreadMessages, "function");
+		const before = useCopilotStore.getState();
+		const originalAutoRead = before.settings.granularPermissions.autoApproveFileReads;
+		const originalInstructions = before.settings.customDoctorInstructions;
+
+		useCopilotStore.getState().updateSettings({
+			customDoctorInstructions: "Приоритет — протокол 152-ФЗ и контроль аллергий",
+			granularPermissions: {
+				...before.settings.granularPermissions,
+				autoApproveFileReads: !originalAutoRead,
+			},
+		});
+
+		const updated = useCopilotStore.getState();
+		assert.strictEqual(
+			updated.settings.granularPermissions.autoApproveFileReads,
+			!originalAutoRead,
+		);
+		assert.strictEqual(
+			updated.settings.customDoctorInstructions,
+			"Приоритет — протокол 152-ФЗ и контроль аллергий",
+		);
+		assert.strictEqual(typeof updated.settings.granularPermissions.autoApproveClinicalMutations, "boolean");
+
+		const threadId = updated.createThread("Пациент Тестов", "Осмотр зуба 36");
+		assert.ok(threadId.length > 0);
+		updated.saveThreadMessages(threadId, [
+			{ id: "m-1", role: "user", content: "Проверь снимок зуба 36", timestamp: new Date().toISOString() },
+		]);
+		const saved = useCopilotStore.getState().threadMessages[threadId];
+		assert.strictEqual(saved?.length, 1);
+		assert.strictEqual(saved?.[0]?.content, "Проверь снимок зуба 36");
+
+		useCopilotStore.getState().updateSettings({
+			customDoctorInstructions: originalInstructions,
+			granularPermissions: {
+				...before.settings.granularPermissions,
+				autoApproveFileReads: originalAutoRead,
+			},
+		});
 	});
 
 	it("2. CopilotSettingsGranularPermissions renders 4 fine-grained auto-approve toggles with WCAG touch labels", () => {
@@ -42,7 +74,7 @@ describe("SOTA AI Agent System & Open-Source Architecture Parity", () => {
 			autoApproveFinancialDrafts: true,
 			autoApproveExternalSoftware: false,
 		};
-		let updated: any = null;
+		let updated: typeof perms | null = null;
 		const html = renderToString(
 			<CopilotSettingsGranularPermissions
 				granularPermissions={perms}
@@ -50,6 +82,7 @@ describe("SOTA AI Agent System & Open-Source Architecture Parity", () => {
 			/>
 		);
 
+		assert.strictEqual(updated, null);
 		assert.ok(html.includes("Гранулярные разрешения действий (Auto-Approve)"));
 		assert.ok(html.includes("Чтение снимков и файлов на ПК"));
 		assert.ok(html.includes("Разметка формулы и дневника ЭМК"));

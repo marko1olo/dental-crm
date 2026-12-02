@@ -11,6 +11,7 @@ import { CreditCard, ShieldCheck, CheckCircle2, Sparkles, CalendarDays } from "l
 import { splitKopecks, formatKopecksToRub, rublesToKopecks, kopecksToRubles, percentageOfKopecks, type Kopecks } from "@dental/shared";
 import type { TreatmentPlanTier } from "../treatmentPlanTypes";
 import { formatRubles } from "../treatmentPlanTypes";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface StudioInstallmentTabProps {
 	readonly activeTier: TreatmentPlanTier;
@@ -80,14 +81,15 @@ export const StudioInstallmentTab: React.FC<StudioInstallmentTabProps> = ({
 						const isSelected = selectedMonths === months;
 
 						return (
-							<button
+							<DenteButton
 								key={months}
-								type="button"
+								variant="secondary"
+								size="lg"
 								onClick={() => handleTermSelect(months)}
-								className={`p-4 rounded-xl border text-left transition-all cursor-pointer min-h-[52px] flex flex-col justify-between ${
+								className={`!h-auto !p-4 !rounded-xl !text-left !flex-col !items-start !justify-between min-h-[52px] ${
 									isSelected
-										? "border-[var(--primary)] bg-[var(--primary-soft)] ring-1 ring-[var(--primary)] shadow-xs"
-										: "border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)]"
+										? "!border-[var(--primary)] !bg-[var(--primary-soft)] ring-1 ring-[var(--primary)] shadow-xs"
+										: "!bg-[var(--paper)] hover:!bg-[var(--paper-soft)]"
 								}`}
 								data-testid={`installment-term-${months}-btn`}
 							>
@@ -100,7 +102,7 @@ export const StudioInstallmentTab: React.FC<StudioInstallmentTabProps> = ({
 									<span className="text-[10px] font-normal text-[var(--ink-muted)]">/мес</span>
 								</div>
 								<span className="text-[10px] font-medium text-[var(--primary)] mt-1">0% взнос</span>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

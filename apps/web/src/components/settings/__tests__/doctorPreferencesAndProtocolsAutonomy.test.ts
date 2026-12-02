@@ -384,20 +384,13 @@ describe("Doctor Clinical Preferences & Super-Settings Invariants (Mandates 8e, 
 	});
 
 	it("14. Anesthetic pharmacological drug mapping is clinically exact", () => {
-		const mapPrefToDrug = (key: string): string => {
-			if (key === "scandonest_mepivacaine_3" || key === "mepivastesin_3") return "scandonest_3";
-			if (key === "articaine_200k") return "ultracain_ds";
-			if (key === "lidocaine_2") return "lidocaine_2";
-			return "ultracain_ds_forte";
-		};
-
-		assert.strictEqual(mapPrefToDrug("articaine_100k"), "ultracain_ds_forte");
-		assert.strictEqual(mapPrefToDrug("articaine_200k"), "ultracain_ds");
-		assert.strictEqual(mapPrefToDrug("scandonest_mepivacaine_3"), "scandonest_3");
-		assert.strictEqual(mapPrefToDrug("mepivastesin_3"), "scandonest_3");
-		assert.strictEqual(mapPrefToDrug("septanest_100k"), "ultracain_ds_forte");
-		assert.strictEqual(mapPrefToDrug("ubistesin_forte"), "ultracain_ds_forte");
-		assert.strictEqual(mapPrefToDrug("lidocaine_2"), "lidocaine_2");
+		assert.match(resolveAnestheticName("articaine_100k"), /Артикаин|Ультракаин/i);
+		assert.match(resolveAnestheticName("articaine_200k"), /Артикаин|Ультракаин Д-С/i);
+		assert.match(resolveAnestheticName("scandonest_mepivacaine_3"), /Мепивакаин|Скандонест/i);
+		assert.match(resolveAnestheticName("mepivastesin_3"), /Мепивакаин|Мепивастезин/i);
+		assert.match(resolveAnestheticName("septanest_100k"), /Септанест/i);
+		assert.match(resolveAnestheticName("ubistesin_forte"), /Убистезин/i);
+		assert.match(resolveAnestheticName("lidocaine_2"), /Лидокаин/i);
 	});
 
 	it("15. Doctor workspace provides a dedicated 'preferences' subtab for 1-click clinical configuration", () => {

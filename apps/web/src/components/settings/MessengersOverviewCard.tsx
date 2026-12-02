@@ -33,13 +33,18 @@ export function MessengersOverviewCard({ onSelectTab, className = "" }: Messenge
 				headers: denteAdminSecretRequestHeaders({}, adminSecret),
 			});
 			if (res.ok) {
-				const raw = await res.json();
-				const data = (raw?.data ?? raw) as {
-					channels?: MessengerChannelItem[];
-					summary?: MessengersOverviewSummary;
-				};
-				if (Array.isArray(data?.channels)) setChannels(data.channels);
-				if (data?.summary) setSummary(data.summary);
+				const raw: unknown = await res.json();
+				const root = typeof raw === "object" && raw !== null ? raw : null;
+				const payload =
+					root && "data" in root && typeof root.data === "object" && root.data !== null
+						? root.data
+						: root;
+				if (payload && "channels" in payload && Array.isArray(payload.channels)) {
+					setChannels(payload.channels);
+				}
+				if (payload && "summary" in payload && typeof payload.summary === "object" && payload.summary !== null) {
+					setSummary(payload.summary as MessengersOverviewSummary);
+				}
 			}
 		} catch (err) {
 			clientLogger.warn("[MessengersOverviewCard] Failed to fetch overview", err);
@@ -65,19 +70,29 @@ export function MessengersOverviewCard({ onSelectTab, className = "" }: Messenge
 				),
 				body: JSON.stringify({ channelId: ch.id }),
 			});
-			let raw: { data?: { ok?: boolean; message?: string }; ok?: boolean; message?: string } | null = null;
+			let raw: unknown = null;
 			try {
-				raw = (await res.json()) as typeof raw;
+				raw = await res.json();
 			} catch (parseErr) {
 				clientLogger.warn("[MessengersOverviewCard] Non-JSON test-connection response", parseErr);
 			}
-			const data = (raw?.data ?? raw) as { ok?: boolean; message?: string } | null;
-			if (!res.ok || data?.ok === false) {
-				showToast(data?.message || `${ch.title}: ошибка проверки канала (${res.status})`, "error");
+			const rootObj = typeof raw === "object" && raw !== null ? raw : null;
+			const payloadObj =
+				rootObj && "data" in rootObj && typeof rootObj.data === "object" && rootObj.data !== null
+					? rootObj.data
+					: rootObj;
+			const okFlag = payloadObj && "ok" in payloadObj && typeof payloadObj.ok === "boolean" ? payloadObj.ok : undefined;
+			const msgText =
+				payloadObj && "message" in payloadObj && typeof payloadObj.message === "string" && payloadObj.message
+					? payloadObj.message
+					: undefined;
+			if (!res.ok || okFlag === false) {
+				showToast(msgText || `${ch.title}: ошибка проверки канала (${res.status})`, "error");
 				return;
 			}
-			showToast(data?.message || `${ch.title}: связь стабильна`, "success");
-		} catch {
+			showToast(msgText || `${ch.title}: связь стабильна`, "success");
+		} catch (err) {
+			clientLogger.warn("[MessengersOverviewCard] Failed to test channel connection", err);
 			showToast(`${ch.title}: не удалось проверить соединение`, "error");
 		} finally {
 			setTestingChannelId(null);

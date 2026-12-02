@@ -48,7 +48,7 @@ export const MessageTemplateListCard: React.FC<Props> = ({
 				<button
 					type="button"
 					onClick={onAddNew}
-					className="h-8 min-h-[44px] px-3 rounded-xl bg-[var(--teal)] text-[var(--on-teal)] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+					className="h-8 min-h-[44px] px-3 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
 				>
 					<Plus size={14} /> <span>Шаблон</span>
 				</button>

@@ -1,5 +1,6 @@
 import React from "react";
 import { Clock } from "lucide-react";
+import { DenteButton } from "../../ui";
 import { DEFAULT_CATEGORIES, DEFAULT_SPECIALTIES, DURATION_PRESETS } from "./mobilePriceDrawerConstants";
 
 interface MobilePriceCategoryDurationInputsProps {
@@ -74,18 +75,17 @@ export const MobilePriceCategoryDurationInputs: React.FC<MobilePriceCategoryDura
 				</div>
 				<div className="grid grid-cols-6 gap-1.5">
 					{DURATION_PRESETS.map((dur) => (
-						<button
+						<DenteButton
 							key={dur}
 							type="button"
+							variant={durationMinutes === dur ? "primary" : "secondary"}
 							onClick={() => setDurationMinutes(dur)}
-							className={`min-h-[38px] py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer flex items-center justify-center ${
-								durationMinutes === dur
-									? "bg-[var(--teal)] text-white border-[var(--teal)] shadow-2xs font-bold"
-									: "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--line)]"
+							className={`min-h-[44px] py-1.5 rounded-lg text-xs font-semibold ${
+								durationMinutes === dur ? "shadow-2xs font-bold" : ""
 							}`}
 						>
 							{dur}м
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			</div>
