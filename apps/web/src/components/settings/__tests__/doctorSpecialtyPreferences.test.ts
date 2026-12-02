@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+	DEFAULT_DOCTOR_PREFERENCES,
 	DENTAL_NEEDLE_OPTIONS,
 	type DoctorSpecialtyKey,
+	getSpecialtyPresetPatch,
 	useDoctorPreferencesStore,
 } from "../../../store/doctorPreferencesStore";
 
@@ -14,13 +16,31 @@ describe("Doctor Specialty Preferences & Autonomy", () => {
 		"orthodontist",
 		"periodontist",
 		"pediatric",
+		"universal",
 	];
 
-	it("Поддерживает все 6 клинических специальностей врачей", () => {
-		assert.equal(specialties.length, 6);
+	it("Формирует корректные клинические патчи для всех специальностей и сбрасывает настройки", () => {
+		for (const specialty of specialties) {
+			const patch = getSpecialtyPresetPatch(specialty);
+			assert.equal(patch.specialty, specialty);
+			assert.ok(
+				typeof patch.defaultVisitDuration === "number" && patch.defaultVisitDuration >= 30,
+				`Для ${specialty} длительность приёма должна быть >= 30 мин`,
+			);
+			assert.ok(patch.favoriteNeedleType, `Для ${specialty} должна быть выбрана карпульная игла`);
+		}
+
+		useDoctorPreferencesStore.getState().applySpecialtyPreset("surgeon");
+		assert.equal(useDoctorPreferencesStore.getState().preferences.specialty, "surgeon");
+
+		useDoctorPreferencesStore.getState().resetPreferences();
+		assert.deepEqual(
+			useDoctorPreferencesStore.getState().preferences,
+			DEFAULT_DOCTOR_PREFERENCES,
+		);
 	});
 
-	it("1-клик активация пресета 'therapist' калибрует терапевтический кабинет", () => {
+	it("Быстрая активация пресета 'therapist' калибрует терапевтический кабинет", () => {
 		const { applySpecialtyPreset } = useDoctorPreferencesStore.getState();
 		applySpecialtyPreset("therapist");
 		const state = useDoctorPreferencesStore.getState().preferences;
@@ -32,7 +52,7 @@ describe("Doctor Specialty Preferences & Autonomy", () => {
 		assert.equal(state.defaultAdhesive, "optibond_fl");
 	});
 
-	it("1-клик активация пресета 'surgeon' калибрует хирургический кабинет", () => {
+	it("Быстрая активация пресета 'surgeon' калибрует хирургический кабинет", () => {
 		const { applySpecialtyPreset } = useDoctorPreferencesStore.getState();
 		applySpecialtyPreset("surgeon");
 		const state = useDoctorPreferencesStore.getState().preferences;
@@ -44,7 +64,7 @@ describe("Doctor Specialty Preferences & Autonomy", () => {
 		assert.ok(state.favoriteMedicationIds.includes("suprastin_25"));
 	});
 
-	it("1-клик активация пресета 'pediatric' калибрует детский приём", () => {
+	it("Быстрая активация пресета 'pediatric' калибрует детский приём", () => {
 		const { applySpecialtyPreset } = useDoctorPreferencesStore.getState();
 		applySpecialtyPreset("pediatric");
 		const state = useDoctorPreferencesStore.getState().preferences;
@@ -53,7 +73,7 @@ describe("Doctor Specialty Preferences & Autonomy", () => {
 		assert.equal(state.defaultDentition, "pediatric");
 	});
 
-	it("1-клик активация пресета 'periodontist' калибрует пародонтологический профиль", () => {
+	it("Быстрая активация пресета 'periodontist' калибрует пародонтологический профиль", () => {
 		const { applySpecialtyPreset } = useDoctorPreferencesStore.getState();
 		applySpecialtyPreset("periodontist");
 		const state = useDoctorPreferencesStore.getState().preferences;
@@ -76,7 +96,7 @@ describe("Doctor Specialty Preferences & Autonomy", () => {
 		assert.ok(shortNeedle && shortNeedle.gauge === "30G (0.3 мм)");
 	});
 
-	it("Пресеты специальностей калибруют анестетик и иглы в 1 клик", () => {
+	it("Пресеты специальностей калибруют анестетик и иглы без ручной настройки", () => {
 		const { applySpecialtyPreset } = useDoctorPreferencesStore.getState();
 		applySpecialtyPreset("surgeon");
 		let s = useDoctorPreferencesStore.getState().preferences;

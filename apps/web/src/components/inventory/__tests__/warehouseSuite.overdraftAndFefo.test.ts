@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { InventoryItem } from "../useInventoryLogic.js";
+import {
+	calculateAutoVisitConsumables,
+	executeAutoVisitBomDeduction,
+} from "@dental/shared";
+import { inventoryItemFromServer } from "../inventoryDataMappers.js";
 import { getFefoTrafficLight } from "../fefoTrafficLight.js";
 import {
 	reconcileOverdraftOnReceipt,
@@ -10,42 +14,49 @@ import {
 	createWaybillItem,
 } from "../acceptanceWaybillsEngine.js";
 
-const SAMPLE_ITEMS: readonly InventoryItem[] = [
-	{
-		id: "wh-item-1",
-		name: "Артикаин 1:100 000 карпула 1.7 мл",
-		category: "Анестезия",
-		stockQuantity: 120,
-		criticalThreshold: 30,
-		unitCostRub: "95.00",
-		unit: "карп.",
-		sku: "ART-100",
-		lotNumber: "LOT-441",
-		expirationDate: "2027-12-31",
-		updatedAt: "2026-10-07T12:00:00Z",
-	},
-	{
-		id: "wh-item-2",
-		name: "Скандонест 3% карпула 1.7 мл",
-		category: "Анестезия",
-		stockQuantity: -5,
-		criticalThreshold: 20,
-		unitCostRub: "110.00",
-		unit: "карп.",
-		sku: "SCAND-3",
-		lotNumber: "LOT-201",
-		expirationDate: "2026-11-05",
-		updatedAt: "2026-10-07T12:00:00Z",
-	},
-];
-
 describe("Warehouse Suite: Overdraft & FEFO & Waybills", () => {
-	it("разрешает отрицательный остаток (дефицит) без исключений и фатальных ошибок", () => {
-		const overdraftItem = SAMPLE_ITEMS.find((it) => it.stockQuantity < 0);
-		assert.ok(overdraftItem);
+	it("разрешает отрицательный остаток (дефицит) в маппере сервера и BOM-списании без блокировок", () => {
+		const renderedServices = [
+			{ serviceCode: "A11.07.012", serviceTitle: "Инфильтрационная анестезия", quantity: 2 },
+		];
+		const planned = calculateAutoVisitConsumables(renderedServices, { includeStandardPpe: false });
+		const plannedAnesthetic = planned.find((p) =>
+			p.itemName.toLowerCase().includes("артикаин"),
+		);
+		assert.ok(plannedAnesthetic, "Техкарта анестезии должна содержать артикаин");
+
+		const overdraftItem = inventoryItemFromServer({
+			id: plannedAnesthetic.inventoryItemId,
+			name: plannedAnesthetic.itemName,
+			category: "Анестезия",
+			stock_quantity: "-5",
+			critical_threshold: "20",
+			unit_cost_kopecks: 11000,
+			unit: "карп.",
+			sku: "ART-100",
+			lot_number: "LOT-201",
+			expiration_date: "2026-11-05T00:00:00.000Z",
+		});
+
 		assert.equal(overdraftItem.stockQuantity, -5);
-		const newStock = overdraftItem.stockQuantity - 2;
-		assert.equal(newStock, -7);
+		assert.equal(overdraftItem.unitCostKopecks, 11000);
+		assert.equal(overdraftItem.unitCostRub, "110");
+
+		const deduction = executeAutoVisitBomDeduction({
+			visitId: "VIS-OVERDRAFT-1",
+			patientId: "PAT-1",
+			doctorId: "DOC-1",
+			renderedServices,
+			currentStockMap: { [overdraftItem.id]: overdraftItem.stockQuantity },
+			allowOverdraft: true,
+			includeStandardPpe: false,
+		});
+
+		assert.equal(deduction.hasOverdraft, true);
+		const carpule = deduction.items.find((item) => item.inventoryItemId === overdraftItem.id);
+		assert.ok(carpule);
+		assert.equal(carpule.isOverdraft, true);
+		assert.equal(carpule.remainingQty, -5 - plannedAnesthetic.requiredQuantity);
 	});
 
 	it("автоматически гасит накопленный дефицит при оприходовании накладной", () => {

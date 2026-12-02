@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import React from "react";
-(globalThis as any).React = React;
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, it } from "node:test";
 import {
@@ -15,18 +14,23 @@ describe("Tooth45 Wheeler Ch. 11 Second Mandibular Premolar Anatomical Invariant
 		assert.equal(TOOTH45_CUSPS.length, 3);
 		const ids = TOOTH45_CUSPS.map((c) => c.id);
 		assert.deepEqual(ids, ["B", "ML", "DL"]);
-		const buccal = TOOTH45_CUSPS.find((c) => c.id === "B")!;
-		const ml = TOOTH45_CUSPS.find((c) => c.id === "ML")!;
-		const dl = TOOTH45_CUSPS.find((c) => c.id === "DL")!;
+		const buccal = TOOTH45_CUSPS.find((c) => c.id === "B");
+		const ml = TOOTH45_CUSPS.find((c) => c.id === "ML");
+		const dl = TOOTH45_CUSPS.find((c) => c.id === "DL");
+		assert.ok(buccal && ml && dl, "All 3 Wheeler cusps must be defined");
 		assert.ok(buccal.apex.y < ml.apex.y, "Buccal cusp is tallest");
 		assert.ok(ml.apex.y <= dl.apex.y, "ML cusp is larger/taller than DL cusp");
 	});
 
-	it("defines classical Y-shaped fissure pattern with central pit and lingual-Y groove", () => {
-		assert.ok(TOOTH45_GEOMETRY.yFissureStem);
-		assert.ok(TOOTH45_GEOMETRY.yFissureMesialArm);
-		assert.ok(TOOTH45_GEOMETRY.yFissureDistalArm);
-		assert.ok(TOOTH45_GEOMETRY.centralPit);
+	it("defines classical Y-shaped fissure pattern with central pit and renders it in Tooth45Container", () => {
+		assert.equal(TOOTH45_GEOMETRY.yFissureStem, "M 49.5,23.5 L 49.5,31.0");
+		assert.equal(TOOTH45_GEOMETRY.yFissureMesialArm, "M 49.5,23.5 C 44.5,22.0 40.0,22.0 35.0,23.0");
+		assert.equal(TOOTH45_GEOMETRY.yFissureDistalArm, "M 49.5,23.5 C 54.5,22.0 59.0,22.0 64.0,23.0");
+		assert.deepEqual(TOOTH45_GEOMETRY.centralPit, { x: 49.5, y: 23.5, cx: 49.5, cy: 23.5, r: 1.2 });
+
+		const html = renderToStaticMarkup(React.createElement(Tooth45Container, { presetId: "intact" }));
+		const expectedFissuresPath = TOOTH45_GEOMETRY.fissuresYPattern.map((f) => f.d).join(" ");
+		assert.ok(html.includes(expectedFissuresPath), "Rendered SVG must include classical Y-fissure geometry path");
 	});
 
 	it("maintains Wheeler anatomical scale (50px width, 7.0mm scale)", () => {

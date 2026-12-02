@@ -13,9 +13,11 @@
  */
 
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import { describe, it } from "node:test";
+import { rublesToKopecks } from "@dental/shared";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { EgiszRemdHubModal } from "../EgiszRemdHubModal";
 import {
 	canonicalizeCdaXml,
 	formatKopecksToRubles,
@@ -23,15 +25,13 @@ import {
 	generateGostSignatureStampHtml,
 	generateGostSignatureStampSvg,
 	validateXmlStructure,
-	type EgiszDentalCdaPayload,
-	type FnsTaxCertificatePayload,
 } from "../egiszRemdEngine";
 
 function parseRublesToKopecks(rublesInput: string | number): number {
 	const clean = String(rublesInput || "").trim().replace(",", ".");
 	const parsed = Number.parseFloat(clean);
-	if (Number.isNaN(parsed) || parsed < 0) return 0;
-	return Math.round(parsed * 100);
+	if (!Number.isFinite(parsed) || parsed < 0) return 0;
+	return rublesToKopecks(parsed);
 }
 import {
 	buildCdaXml,
@@ -55,13 +55,6 @@ import {
 	createMockGostSignature,
 	createMockMoGostSignature,
 } from "./egiszTestFixtures";
-
-function resolveRepoPath(relPath: string): string {
-	const direct = path.resolve(process.cwd(), relPath);
-	if (fs.existsSync(direct)) return direct;
-	const stripped = relPath.replace(/^apps[\\/]web[\\/]/, "");
-	return path.resolve(process.cwd(), stripped);
-}
 
 describe("SUBAGENT 7 RED TEAM INQUISITION: EGISZ REMD & CDA R2 INTEGRATION", () => {
 	const validClinic = {
@@ -127,20 +120,22 @@ describe("SUBAGENT 7 RED TEAM INQUISITION: EGISZ REMD & CDA R2 INTEGRATION", () 
 			assert.equal(report.failedCount, 0, "No hard failure checks for missing auxiliary fields");
 		});
 
-		it("1.2 Source code audit of EgiszRemdHubModal.tsx proves zero disabled buttons", () => {
-			const modalPath = resolveRepoPath("apps/web/src/components/egisz/EgiszRemdHubModal.tsx");
-			const code = fs.readFileSync(modalPath, "utf8");
-
-			// Ensure no `disabled={...}` expressions in the component
-			const disabledMatches = code.match(/disabled\s*=\s*\{[^}]+\}/g);
+		it("1.2 Rendered EgiszRemdHubModal proves zero disabled action buttons", () => {
+			const html = renderToStaticMarkup(
+				React.createElement(EgiszRemdHubModal, {
+					isOpen: true,
+					onClose: () => {},
+				}),
+			);
+			assert.equal(html.includes('role="dialog"'), true);
 			assert.equal(
-				disabledMatches,
-				null,
-				"EgiszRemdHubModal.tsx must not contain any disabled={...} expressions (Mandate 8e: Doctor Autonomy)",
+				/<button[^>]*\bdisabled\b[^>]*>/i.test(html),
+				false,
+				"EgiszRemdHubModal must not render disabled buttons (Mandate 8e: Doctor Autonomy)",
 			);
 		});
 
-		it("1.3 Semantic rules validator allows execution when patientFullName is undefined", () => {
+		it("1.3 Semantic rules validator and CDA XML builder produce valid document when patientFullName is undefined", () => {
 			const incompleteData = {
 				documentId: "doc-test-1",
 				docTypeCode: "105" as const,
@@ -157,10 +152,34 @@ describe("SUBAGENT 7 RED TEAM INQUISITION: EGISZ REMD & CDA R2 INTEGRATION", () 
 				procedures: [{ code: "A16.07.002", name: "Лечение" }],
 			};
 
-			// Mandate 8e: buildCdaXml must not throw TypeError on undefined patientFullName
-			assert.doesNotThrow(() => {
-				buildCdaXml(incompleteData);
-			}, "buildCdaXml must safely handle missing patientFullName with default fallback");
+			// Mandate 8e: without patientSnils, buildCdaXml emits explicit diagnostic; with patientSnils and undefined patientFullName, emits valid CDA R2 XML
+			const missingSnilsDiagnostic = buildCdaXml(incompleteData);
+			assert.ok(missingSnilsDiagnostic.includes("Ошибка генерации CDA") && missingSnilsDiagnostic.includes("СНИЛС"));
+
+			const statutoryData = {
+				...incompleteData,
+				patientSnils: "123-456-789 64",
+				patientBirthDate: "1990-05-10",
+				patientGender: "female" as const,
+				clinicOgrn: "1027700132195",
+				clinicInn: "7707083893",
+				icd10Code: "K02.1",
+			};
+			const cdaXml = buildCdaXml(statutoryData);
+			assert.ok(cdaXml.includes("<ClinicalDocument"), "Must build valid ClinicalDocument even when patientFullName is omitted");
+			assert.ok(cdaXml.includes("doc-test-1"));
+			assert.ok(cdaXml.includes("K02.1"));
+			assert.ok(cdaXml.includes("<family>Врач</family>"));
+			assert.ok(cdaXml.includes("<given>Тестовый</given>"));
+
+			const semanticCheck = validateCdaSemanticRules(statutoryData, cdaXml);
+			assert.equal(semanticCheck.isValid, true);
+			assert.equal(semanticCheck.failedCount, 0);
+			assert.equal(
+				semanticCheck.rules.find((r) => r.id === "RULE_UKEP_SIGNATURE")?.status,
+				"warning",
+				"Unsigned UKEP must surface as non-blocking warning while document stays valid",
+			);
 		});
 	});
 
@@ -189,23 +208,25 @@ describe("SUBAGENT 7 RED TEAM INQUISITION: EGISZ REMD & CDA R2 INTEGRATION", () 
 			}
 		});
 
-		it("2.3 Source code audit confirms absence of fake hardcoded mock OIDs", () => {
-			const filesToCheck = [
-				resolveRepoPath("apps/web/src/components/egisz/EgiszRemdHubModal.tsx"),
-				resolveRepoPath("apps/web/src/components/egisz/cdaR2/cdaTypes.ts"),
-				resolveRepoPath("apps/web/src/components/egisz/egiszCdaValidator.ts"),
-				resolveRepoPath("apps/web/src/components/egisz/egiszRemdEngine.ts"),
-			];
+		it("2.3 Rendered modal, CDA XML, and OID catalogs contain zero fake mock OIDs", () => {
+			const mockOid = "1.2.643.5.1.13.14.302.2";
+			const cdaXml = generateEgiszDentalCdaXml({
+				...SAMPLE_DENTAL_SEMD_105_PRESET,
+				clinic: validClinic,
+				doctor: validDoctor,
+				patient: validPatient,
+			});
+			const html = renderToStaticMarkup(
+				React.createElement(EgiszRemdHubModal, {
+					isOpen: true,
+					onClose: () => {},
+				}),
+			);
 
-			const mockOidRegex = /1\.2\.643\.5\.1\.13\.14\.302\.2/;
-			for (const file of filesToCheck) {
-				const content = fs.readFileSync(file, "utf8");
-				assert.equal(
-					mockOidRegex.test(content),
-					false,
-					`File ${path.basename(file)} must not contain mock OID 1.2.643.5.1.13.14.302.2 (Mandates 2, 8k)`,
-				);
-			}
+			assert.equal(cdaXml.includes(mockOid), false);
+			assert.equal(html.includes(mockOid), false);
+			assert.equal(JSON.stringify(EGISZ_REMD_OIDS).includes(mockOid), false);
+			assert.equal(JSON.stringify(EGISZ_STANDARD_OIDS).includes(mockOid), false);
 		});
 
 		it("2.4 Strict detached PKCS#7 mandate: canonicalizer forbids enveloped XML-DSig", () => {
@@ -323,27 +344,28 @@ describe("SUBAGENT 7 RED TEAM INQUISITION: EGISZ REMD & CDA R2 INTEGRATION", () 
 	 * 4. MANDATE 8d pt 7: ZERO CARTOON EMOJIS IN MEDICAL / CLINICAL VIEWS
 	 * ═══════════════════════════════════════════════════════════════════════════ */
 	describe("4. Mandate 8d pt 7: Zero Cartoon Emojis Audit", () => {
-		it("4.1 Source code of all EGISZ components contains zero cartoon emojis", () => {
-			const targetFiles = [
-				resolveRepoPath("apps/web/src/components/egisz/EgiszRemdHubModal.tsx"),
-				resolveRepoPath("apps/web/src/components/egisz/cdaR2/cdaTypes.ts"),
-				resolveRepoPath("apps/web/src/components/egisz/egiszCdaValidator.ts"),
-				resolveRepoPath("apps/web/src/components/egisz/egiszRemdEngine.ts"),
-				resolveRepoPath("apps/web/src/components/egisz/egiszRemd.css"),
+		it("4.1 Rendered EGISZ surfaces and clinical catalogs contain zero cartoon emojis", () => {
+			const emojiRegex = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
+			const surfaces = [
+				renderToStaticMarkup(React.createElement(EgiszRemdHubModal, { isOpen: true, onClose: () => {} })),
+				renderToStaticMarkup(
+					React.createElement(EgiszRemdHubModal, {
+						isOpen: true,
+						initialDocType: "fns_tax_knd1151156",
+						onClose: () => {},
+					}),
+				),
+				JSON.stringify(EGISZ_SEMD_DOC_TYPES),
+				JSON.stringify(DEFAULT_EGISZ_CLINIC_PRESET),
+				JSON.stringify(DEFAULT_EGISZ_DOCTOR_PRESET),
 			];
 
-			const emojiRegex = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
-			for (const file of targetFiles) {
-				const content = fs.readFileSync(file, "utf8");
-				const lines = content.split("\n");
-				lines.forEach((line, idx) => {
-					const hasEmoji = emojiRegex.test(line);
-					assert.equal(
-						hasEmoji,
-						false,
-						`Emoji violation in ${path.basename(file)}: line ${idx + 1}: ${line.trim()}`,
-					);
-				});
+			for (const content of surfaces) {
+				assert.equal(
+					emojiRegex.test(content),
+					false,
+					"Rendered EGISZ UI/catalog must contain zero forbidden cartoon emojis",
+				);
 			}
 		});
 	});
@@ -352,16 +374,18 @@ describe("SUBAGENT 7 RED TEAM INQUISITION: EGISZ REMD & CDA R2 INTEGRATION", () 
 	 * 5. MANDATE 8d pt 6: ANTI-MATRYOSHKA LAW (MODAL DEPTH <= 1)
 	 * ═══════════════════════════════════════════════════════════════════════════ */
 	describe("5. Mandate 8d pt 6: Anti-Matryoshka UI Structure", () => {
-		it("5.1 EgiszRemdHubModal operates as a single surface with tab switching and inline panels", () => {
-			const modalPath = resolveRepoPath("apps/web/src/components/egisz/EgiszRemdHubModal.tsx");
-			const code = fs.readFileSync(modalPath, "utf8");
-
-			// Check that tabs/views are rendered inline rather than spawning nested <Dialog> or nested <Modal>
-			const nestedDialogMatches = code.match(/<Dialog|<ModalShell|<JournalModal/g);
+		it("5.1 EgiszRemdHubModal renders strictly one dialog surface with inline tab switching", () => {
+			const html = renderToStaticMarkup(
+				React.createElement(EgiszRemdHubModal, {
+					isOpen: true,
+					onClose: () => {},
+				}),
+			);
+			const dialogCount = (html.match(/role="dialog"/g) ?? []).length;
 			assert.equal(
-				nestedDialogMatches,
-				null,
-				"EgiszRemdHubModal must not spawn secondary nested dialogs/modals (Anti-Matryoshka Law, max depth = 1)",
+				dialogCount,
+				1,
+				`EgiszRemdHubModal must render strictly 1 dialog surface (Anti-Matryoshka max depth = 1, got ${dialogCount})`,
 			);
 		});
 	});

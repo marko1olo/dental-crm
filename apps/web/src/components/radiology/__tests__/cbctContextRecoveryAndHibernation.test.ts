@@ -13,6 +13,10 @@
 
 import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import React, { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
+import { setupMockDom } from "../../schedule/__tests__/scheduleMockDomHarness";
+import { useVolume3DContext } from "../mpr/cbctVolume3D/useVolume3DContext";
 import type { CbctVoxelVolume, Point3D } from "../cbctMprMath";
 import {
 	DEFAULT_OBLIQUE_ROTATION,
@@ -328,53 +332,86 @@ describe("CBCT WebGL2 Context Recovery & Tab Hibernation (Red Team Audit)", () =
 	});
 
 	describe("3. Tab Visibility Hibernation Contract", () => {
-		it("hibernation state cancels animation frame batches without losing orientation", () => {
-			// Mathematical test for camera state isolation during tab backgrounding
-			const initialCamera = {
-				yaw: 45,
-				pitch: 15,
-				zoom: 1.25,
-				pan: { x: 10, y: -5 },
+		it("hibernation state reacts to document visibilitychange and suspends interaction without losing camera orientation", async () => {
+			const { doc, win } = setupMockDom();
+			const originalDocument = (globalThis as { document?: unknown }).document;
+			const originalWindow = (globalThis as { window?: unknown }).window;
+			let visibilityState: "visible" | "hidden" = "visible";
+			const docListeners = new Map<string, Array<(e: Event) => void>>();
+			Object.defineProperty(doc, "visibilityState", {
+				configurable: true,
+				get: () => visibilityState,
+			});
+			doc.addEventListener = (type: string, fn: (e: Event) => void) => {
+				const arr = docListeners.get(type) ?? [];
+				arr.push(fn);
+				docListeners.set(type, arr);
 			};
-
-			let isHibernated = false;
-			let rafCancelled = false;
-			let activeRafId: number | null = 101;
-
-			// Visibility hidden trigger
-			const onTabHidden = () => {
-				isHibernated = true;
-				if (activeRafId !== null) {
-					activeRafId = null;
-					rafCancelled = true;
-				}
+			doc.removeEventListener = (type: string, fn: (e: Event) => void) => {
+				const arr = docListeners.get(type);
+				if (arr) docListeners.set(type, arr.filter((cb) => cb !== fn));
 			};
+			(globalThis as { document?: unknown }).document = doc;
+			(globalThis as { window?: unknown }).window = win;
 
-			onTabHidden();
+			const volume = createMockVolume();
+			const interactingCalls: boolean[] = [];
+			let latestState: ReturnType<typeof useVolume3DContext> | null = null;
 
-			assert.equal(isHibernated, true);
-			assert.equal(rafCancelled, true);
-			assert.equal(activeRafId, null);
+			function Harness({ forceHibernated = false }: { forceHibernated?: boolean }) {
+				latestState = useVolume3DContext({
+					volume,
+					forceHibernated,
+					setIsInteracting: (val) => interactingCalls.push(val),
+					yaw: 45,
+					pitch: 15,
+					zoom: 1.25,
+					pan: { x: 10, y: -5 },
+				});
+				return React.createElement("div", {
+					"data-hibernated": String(latestState.effectiveHibernated),
+				});
+			}
 
-			// Ensure camera state remains 100% intact
-			assert.equal(initialCamera.yaw, 45);
-			assert.equal(initialCamera.pitch, 15);
-			assert.equal(initialCamera.zoom, 1.25);
-			assert.deepEqual(initialCamera.pan, { x: 10, y: -5 });
+			const container = doc.createElement("div");
+			doc.body.appendChild(container);
+			const root = createRoot(container);
 
-			// Visibility visible trigger
-			let frameRestarted = false;
-			const onTabVisible = () => {
-				isHibernated = false;
-				activeRafId = 102;
-				frameRestarted = true;
-			};
+			try {
+				await act(async () => {
+					root.render(React.createElement(Harness, { forceHibernated: false }));
+				});
+				assert.ok(latestState);
+				assert.equal(latestState.effectiveHibernated, false);
 
-			onTabVisible();
+				visibilityState = "hidden";
+				await act(async () => {
+					for (const listener of docListeners.get("visibilitychange") ?? []) {
+						listener({ type: "visibilitychange" } as Event);
+					}
+				});
+				assert.equal(latestState.effectiveHibernated, true);
+				assert.deepEqual(interactingCalls, [false]);
 
-			assert.equal(isHibernated, false);
-			assert.equal(frameRestarted, true);
-			assert.equal(activeRafId, 102);
+				visibilityState = "visible";
+				await act(async () => {
+					for (const listener of docListeners.get("visibilitychange") ?? []) {
+						listener({ type: "visibilitychange" } as Event);
+					}
+				});
+				assert.equal(latestState.effectiveHibernated, false);
+
+				await act(async () => {
+					root.render(React.createElement(Harness, { forceHibernated: true }));
+				});
+				assert.equal(latestState.effectiveHibernated, true);
+			} finally {
+				await act(async () => {
+					root.unmount();
+				});
+				(globalThis as { document?: unknown }).document = originalDocument;
+				(globalThis as { window?: unknown }).window = originalWindow;
+			}
 		});
 	});
 });

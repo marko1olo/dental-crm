@@ -9,8 +9,10 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import React, { createElement } from "react";
+import React, { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
+import { setupMockDom } from "../../schedule/__tests__/scheduleMockDomHarness";
 import {
 	safeLocalStorageGetItem,
 	safeLocalStorageSetItem,
@@ -119,30 +121,74 @@ describe("usePerioStudioState Hook & Zero-Leak Invariants (DEF-PERIO-03, DEF-PER
 		);
 	});
 
-	it("5. presets and action handlers are callable without exceptions", () => {
-		const state = renderPerioHook({
-			patientId: "patient-intact-test",
-		});
+	it("5. presets and action handlers mutate perio state, BOP, and reset to intact PSR 0", () => {
+		const { doc } = setupMockDom();
+		const originalFetch = globalThis.fetch;
+		globalThis.fetch = (async () =>
+			new Response(JSON.stringify({ teeth: [], screeningMap: null }), {
+				status: 200,
+				headers: { "Content-Type": "application/json" },
+			})) as typeof fetch;
 
-		assert.strictEqual(typeof state.handleSetAllIntact, "function");
-		assert.strictEqual(typeof state.handleApplyUpperJawNorm, "function");
-		assert.strictEqual(typeof state.handleApplyLowerJawNorm, "function");
-		assert.strictEqual(typeof state.handleApplyZeroBop, "function");
-		assert.strictEqual(typeof state.handleApplyZeroCalculus, "function");
-		assert.strictEqual(typeof state.handleApplyPreset, "function");
-		assert.strictEqual(typeof state.handleSelectProtocol, "function");
-		assert.strictEqual(typeof state.handleSave, "function");
-		assert.strictEqual(typeof state.handlePrintProtocol, "function");
+		let latestState: ReturnType<typeof usePerioStudioState> | null = null;
+		function LiveProbe() {
+			latestState = usePerioStudioState({ patientId: "" });
+			return createElement("div", { "data-testid": "perio-probe" }, String(latestState.summary.bopPercent));
+		}
 
-		// Execute handleSetAllIntact and presets safely
-		assert.doesNotThrow(() => {
-			state.handleSetAllIntact();
-		});
-		assert.doesNotThrow(() => {
-			state.handleApplyUpperJawNorm();
-		});
-		assert.doesNotThrow(() => {
-			state.handleApplyZeroBop();
-		});
+		const container = doc.createElement("div");
+		doc.body.appendChild(container);
+		const root = createRoot(container as unknown as HTMLElement);
+
+		try {
+			act(() => {
+				root.render(createElement(LiveProbe));
+			});
+			assert.ok(latestState !== null, "Hook state must initialize on mount");
+
+			act(() => {
+				latestState?.updateSextant("S1", 4, true);
+			});
+			assert.equal(latestState?.screeningMap.S1.code, 4, "updateSextant must set S1 PSR code to 4");
+			assert.equal(latestState?.screeningMap.S1.asterisk, true, "updateSextant must preserve asterisk flag");
+			assert.equal(latestState?.isDetailedExpanded, true, "PSR >= 3 must expand detailed chart automatically");
+			assert.ok((latestState?.summary.deepPocketsCount ?? 0) > 0, "PSR 4 must populate deep periodontal pockets");
+
+			act(() => {
+				latestState?.handleApplyZeroBop();
+			});
+			assert.equal(latestState?.summary.fmbsPercent, 0, "handleApplyZeroBop must clear all bleeding on probing");
+
+			act(() => {
+				latestState?.handleApplyUpperJawNorm();
+			});
+			const upperTooth16 = latestState?.teeth.find((t) => t.toothNumber === 16);
+			assert.ok(upperTooth16 !== undefined, "Upper molar 16 must exist in dentition");
+			const upperSites = [
+				upperTooth16.distoBuccal,
+				upperTooth16.buccal,
+				upperTooth16.mesioBuccal,
+				upperTooth16.distoLingual,
+				upperTooth16.lingual,
+				upperTooth16.mesioLingual,
+			];
+			assert.ok(
+				upperSites.every((s) => (s?.probingDepthMm ?? 0) <= 2),
+				"handleApplyUpperJawNorm must normalize upper jaw probing depths to 1-2 mm",
+			);
+
+			act(() => {
+				latestState?.handleSetAllIntact();
+			});
+			assert.equal(latestState?.screeningMap.S1.code, 0, "handleSetAllIntact must reset S1 PSR code to 0");
+			assert.equal(latestState?.screeningMap.S1.asterisk, false, "handleSetAllIntact must clear S1 asterisk");
+			assert.equal(latestState?.selectedProtocolId, null, "handleSetAllIntact must clear selected protocol");
+			assert.equal(latestState?.summary.fmbsPercent, 0, "Intact dentition must have 0% BOP");
+		} finally {
+			act(() => {
+				root.unmount();
+			});
+			globalThis.fetch = originalFetch;
+		}
 	});
 });

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import React from "react";
-(globalThis as any).React = React;
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, it } from "node:test";
 import {
@@ -10,10 +9,15 @@ import {
 } from "./index";
 
 describe("Tooth41 Wheeler Ch. 10 Mandibular Central Incisor Anatomical Invariants", () => {
-	it("enforces symmetrical chisel-shaped crown with labial grooves", () => {
-		assert.ok(TOOTH41_GEOMETRY.labialGrooveMesial);
-		assert.ok(TOOTH41_GEOMETRY.labialGrooveDistal);
-		assert.ok(TOOTH41_GEOMETRY.incisalHighlight);
+	it("enforces symmetrical chisel-shaped crown with labial grooves in geometry and SVG DOM", () => {
+		assert.ok(TOOTH41_GEOMETRY.labialGrooveMesial.startsWith("M 42.0,23.5"));
+		assert.ok(TOOTH41_GEOMETRY.labialGrooveDistal.startsWith("M 58.0,23.5"));
+		assert.strictEqual(TOOTH41_GEOMETRY.incisalHighlight, "M 35.5,22.0 L 64.5,22.0");
+
+		const html = renderToStaticMarkup(React.createElement(Tooth41Container, { presetId: "intact" }));
+		assert.ok(html.includes(TOOTH41_GEOMETRY.labialGrooveMesial));
+		assert.ok(html.includes(TOOTH41_GEOMETRY.labialGrooveDistal));
+		assert.ok(html.includes(TOOTH41_GEOMETRY.incisalHighlight));
 	});
 
 	it("maintains Wheeler Ch. 10 anatomical crown width corridor (38px, 5.0mm scale)", () => {

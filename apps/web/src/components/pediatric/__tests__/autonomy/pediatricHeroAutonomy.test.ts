@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { ALL_PRIMARY_TEETH, isPrimaryTooth } from "@dental/shared";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
+import { PediatricQuickProtocols } from "../../../odontogram/pediatricModal/PediatricQuickProtocols";
 import {
 	PediatricAnesthesiaCalculator,
 	calculatePediatricAnesthesia,
 	PEDIATRIC_ANESTHETIC_SPECS,
 } from "../../PediatricAnesthesiaCalculator";
+import { PediatricTeethChart } from "../../PediatricTeethChart";
 import { PediatricWeightQuickChips, PEDIATRIC_WEIGHT_PRESETS } from "../../PediatricWeightQuickChips";
 import { PediatricAnesthesiaQuickSelector } from "../../PediatricAnesthesiaQuickSelector";
 
@@ -42,7 +45,7 @@ describe("Pediatric Doctor Autonomy (Mandate 8e: Zero Disabled Buttons)", () => 
 		assert.ok(html.includes("btn-reduce-to-safe-dose"));
 	});
 
-	it("provides 1-click weight preset chips (12-15 kg, 16-20 kg, 21-25 kg)", () => {
+	it("provides weight preset chips (12-15 kg, 16-20 kg, 21-25 kg)", () => {
 		const html = renderToString(createElement(PediatricWeightQuickChips, {
 			weightKg: 18, onWeightChange: () => {}, patientAgeYears: 5,
 		}));
@@ -52,7 +55,7 @@ describe("Pediatric Doctor Autonomy (Mandate 8e: Zero Disabled Buttons)", () => 
 		assert.ok(html.includes('data-testid="pediatric-weight-input"'));
 	});
 
-	it("provides 1-click carpule dose options (0.25, 0.5, 1.0, 1.5)", () => {
+	it("provides carpule dose options (0.25, 0.5, 1.0, 1.5)", () => {
 		const html = renderToString(createElement(PediatricAnesthesiaCalculator, {
 			initialWeightKg: 20, initialCarpules: 0.5, patientAgeYears: 6,
 		}));
@@ -61,11 +64,32 @@ describe("Pediatric Doctor Autonomy (Mandate 8e: Zero Disabled Buttons)", () => 
 		}
 	});
 
-	it("ensures all 20 deciduous teeth are marked intact in 1 click", () => {
-		const expectedTeeth = [
-			51, 52, 53, 54, 55, 61, 62, 63, 64, 65,
-			71, 72, 73, 74, 75, 81, 82, 83, 84, 85,
-		];
-		assert.strictEqual(expectedTeeth.length, 20, "Must be exactly 20 primary teeth");
+	it("renders physiological primary dentition norm preset and all 20 deciduous teeth (51-85)", () => {
+		assert.strictEqual(ALL_PRIMARY_TEETH.length, 20, "ALL_PRIMARY_TEETH must have exactly 20 primary teeth");
+		for (const tooth of ALL_PRIMARY_TEETH) {
+			assert.strictEqual(isPrimaryTooth(tooth), true);
+		}
+
+		const protocolsHtml = renderToString(createElement(PediatricQuickProtocols, {
+			onApplyPrimaryNorm: () => {},
+			onApplyFirstMolarNorm: () => {},
+			onApplyEarlyMixedNorm: () => {},
+			onApplyPermanentNorm: () => {},
+			onApplyProcedurePreset: () => {},
+		}));
+		assert.ok(protocolsHtml.includes('data-testid="pediatric-preset-3y-btn"'));
+		assert.ok(protocolsHtml.includes("51–85 интактны"));
+
+		const chartHtml = renderToString(createElement(PediatricTeethChart, {
+			mode: "primary",
+			activeTooth: 51,
+		}));
+		for (const tooth of ALL_PRIMARY_TEETH) {
+			assert.ok(
+				chartHtml.includes(`data-testid="anatomical-tooth-cell-${tooth}"`),
+				`Chart must render primary tooth ${tooth}`,
+			);
+		}
+		assert.ok(!chartHtml.includes('data-testid="anatomical-tooth-cell-16"'));
 	});
 });

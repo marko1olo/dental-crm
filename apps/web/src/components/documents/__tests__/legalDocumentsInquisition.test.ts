@@ -1,5 +1,7 @@
 import assert from "node:assert";
 import { describe, it } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
 	informedConsentBlockersReview,
 	INFORMED_CONSENT_SAFE_DEFAULTS,
@@ -20,8 +22,28 @@ import { getIntakeAndClinicalItems } from "../catalog/intakeAndClinicalItems";
 import type { ProfessionalA4DocumentTab } from "../professionalA4/types";
 
 describe("Legal Documents, Consents & Anti-Blockers Red Team Inquisition", () => {
-	it("1. Verifies that PrescriptionModal is the canonical prescription component without bureaucratic titles", () => {
-		assert.ok(PrescriptionModal);
+	it("1. Verifies that PrescriptionModal renders clean clinical UI without bureaucratic codes or disabled CTA", () => {
+		const closedHtml = renderToStaticMarkup(
+			React.createElement(PrescriptionModal, {
+				isOpen: false,
+				onClose: () => {},
+				disablePortal: true,
+			}),
+		);
+		assert.strictEqual(closedHtml, "");
+
+		const openHtml = renderToStaticMarkup(
+			React.createElement(PrescriptionModal, {
+				isOpen: true,
+				onClose: () => {},
+				patientName: "Смирнов Алексей",
+				disablePortal: true,
+			}),
+		);
+		assert.ok(openHtml.includes("Рецептурный бланк"));
+		assert.ok(openHtml.includes('data-testid="med-rx-issue-btn"'));
+		assert.strictEqual(/043\/у|804н|1051н/.test(openHtml), false);
+		assert.strictEqual(/<button[^>]*\bdisabled\b/i.test(openHtml), false);
 	});
 
 	it("2. Verifies that informedConsentBlockers never blocks printing (canPrint: true, soft guiding only)", () => {

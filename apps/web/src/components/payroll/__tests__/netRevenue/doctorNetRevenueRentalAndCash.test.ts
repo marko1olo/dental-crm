@@ -5,6 +5,8 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { calculateDoctorPeriodPayroll } from "../../staffPayrollEngine";
 import { DoctorPayrollStudioModal } from "../../DoctorPayrollStudioModal";
 
@@ -66,6 +68,30 @@ describe("Doctor Net Revenue: Cashbox Discipline & Rental (Mandates 8e, 8n)", ()
 	});
 
 	it("6. Mandate 8e: DoctorPayrollStudioModal renders seamlessly without any blocking disabled buttons", () => {
-		assert.ok(DoctorPayrollStudioModal, "DoctorPayrollStudioModal component must be cleanly exported");
+		const closedHtml = renderToStaticMarkup(
+			React.createElement(DoctorPayrollStudioModal, {
+				isOpen: false,
+				onClose: () => {},
+				clinicName: "Клиника Тест",
+				doctorsList: [],
+				orders: [],
+			}),
+		);
+		assert.equal(closedHtml, "", "Closed payroll studio modal must render empty markup");
+
+		const openHtml = renderToStaticMarkup(
+			React.createElement(DoctorPayrollStudioModal, {
+				isOpen: true,
+				onClose: () => {},
+				clinicName: "Клиника Тест",
+				doctorsList: [
+					{ id: "solo-doctor", name: "Д-р Соло В.В.", role: "doctor", specialty: "solo_practitioner" },
+				],
+				orders: [],
+			}),
+		);
+		assert.ok(openHtml.includes('data-testid="payroll-studio-primary-cta"'), "Primary CTA must be rendered");
+		assert.ok(openHtml.includes("Клиника Тест"), "Clinic name must be rendered inside modal");
+		assert.equal(openHtml.match(/<button[^>]*\bdisabled\b[^>]*>/gi), null, "Buttons inside payroll modal must never be disabled");
 	});
 });

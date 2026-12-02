@@ -2,7 +2,7 @@
  * apps/web/src/components/consents/__tests__/consentSSOTSuite.test.tsx
  *
  * Канонический Red Team тестовый сьют информированных согласий и договоров DENTE CRM.
- * Проверка 15 бланков Минздрава, пакетной подписи в 1 клик, Мандатов 8e (Zero Disabled Buttons),
+ * Проверка 15 бланков, пакетного подписания, Мандатов 8e (Zero Disabled Buttons),
  * 8x (человеческий язык), 8am (1 Primary CTA), Apple HIG mobile touch и сквозного монтирования (8aq).
  */
 
@@ -140,7 +140,7 @@ describe("Red Team Inquisition: Consents & Legal Documents SSOT", () => {
 		assert.ok(html.includes("Печать бланка А4"));
 	});
 
-	it("2.2. Mandate 8am: Exactly ONE Primary CTA button #0d9488 (var(--teal)) on the screen", () => {
+	it("2.2. Mandate 8am: Exactly ONE Primary CTA button (#0d9488 / --primary) on the screen", () => {
 		const html = renderToStaticMarkup(
 			<ConsentStudioModal
 				isOpen={true}
@@ -148,11 +148,14 @@ describe("Red Team Inquisition: Consents & Legal Documents SSOT", () => {
 			/>,
 		);
 
-		const hasTealPrimaryCta =
-			html.includes("bg-[var(--teal,#0d9488)]") ||
-			html.includes("var(--teal)") ||
-			html.includes("#0d9488");
-		assert.ok(hasTealPrimaryCta, "Primary CTA MUST have teal style (#0d9488 / var(--teal))");
+		const batchBtnTag = html.match(/<button[^>]*data-testid="btn-batch-sign-consents"[^>]*>/)?.[0] ?? "";
+		assert.ok(batchBtnTag.includes("bg-[var(--primary)]"), "Batch sign button must use canonical bg-[var(--primary)] CTA");
+		assert.ok(html.includes("Подписать пакет согласий"));
+		const primaryCtaCount = (html.match(/<button[^>]*class="[^"]*(?:bg-\[var\(--primary\)\]|bg-\[var\(--teal)/g) ?? []).length;
+		assert.equal(primaryCtaCount, 1, "Must render strictly ONE filled Primary CTA button on the modal");
+		const printBlankTag = html.match(/<button[^>]*data-testid="btn-print-blank-consent"[^>]*>/)?.[0] ?? "";
+		assert.equal(printBlankTag.includes("bg-[var(--primary)]"), false, "Print blank button must be Secondary, not Primary");
+		assert.equal(printBlankTag.includes("bg-[var(--teal"), false, "Print blank button must not use teal background");
 	});
 
 	it("2.3. Mandate 8x & 8ap: Zero raw bureaucratic circular numbers in user buttons and labels", () => {
@@ -208,7 +211,8 @@ describe("Red Team Inquisition: Consents & Legal Documents SSOT", () => {
 		);
 		assert.ok(blankText.includes("________________"), "Empty patient/doctor fields must render underscore blanks");
 
-		const doc = getConsentDocumentById("therapy")!;
+		const doc = getConsentDocumentById("therapy");
+		assert.ok(doc, "Therapy consent template must exist");
 		const maliciousHtml = generateConsentPrintHtml(
 			doc,
 			{

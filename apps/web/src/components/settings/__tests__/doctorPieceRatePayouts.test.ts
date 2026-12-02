@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
 	type DoctorCategoryPerformanceInput,
 	calculateDoctorPieceRatePayout,
+	calculateVisitMargin,
 	formatKopecksToRublesDisplay,
 	parseRublesToKopecks,
 } from "@dental/shared";
@@ -17,13 +18,38 @@ describe("Doctor Piece-Rate Payouts & Pricelist Kopecks Calculation", () => {
 		assert.ok(cariesService && cariesService.basePriceKopecks > 0);
 	});
 
-	it("Рассчитывает чистую маржу в целых копейках без погрешностей", () => {
-		const retailPriceKopecks = 450000;
-		const materialCostKopecks = 45000;
-		const netMarginKopecks = retailPriceKopecks - materialCostKopecks;
-		assert.equal(netMarginKopecks, 405000);
-		const marginPct = Math.round((netMarginKopecks / retailPriceKopecks) * 10000) / 100;
-		assert.equal(marginPct, 90);
+	it("Рассчитывает валовую и чистую маржу визита в целых копейках, включая 100% гарантийную скидку", () => {
+		const profitable = calculateVisitMargin({
+			visitId: "vis-margin-1",
+			totalBilledKopecks: 450000,
+			discountKopecks: 0,
+			visitDurationMinutes: 30,
+			chairCostPerOccupiedMinuteKopecks: 1500,
+			consumablesCostKopecks: 45000,
+			doctorCommissionKopecks: 112500,
+			labCostKopecks: 0,
+		});
+		assert.equal(profitable.netRevenueKopecks, 450000);
+		assert.equal(profitable.grossProfitKopecks, 405000);
+		assert.equal(profitable.grossMarginPercent, 90);
+		assert.equal(profitable.netProfitKopecks, 247500);
+		assert.equal(profitable.isProfitable, true);
+
+		const warrantyRework = calculateVisitMargin({
+			visitId: "vis-warranty-100",
+			totalBilledKopecks: 450000,
+			discountKopecks: 450000,
+			visitDurationMinutes: 30,
+			chairCostPerOccupiedMinuteKopecks: 1500,
+			consumablesCostKopecks: 45000,
+			doctorCommissionKopecks: 0,
+			labCostKopecks: 0,
+		});
+		assert.equal(warrantyRework.netRevenueKopecks, 0);
+		assert.equal(warrantyRework.grossProfitKopecks, -45000);
+		assert.equal(warrantyRework.grossMarginPercent, -100);
+		assert.equal(warrantyRework.isProfitable, false);
+		assert.ok(Number.isFinite(warrantyRework.netMarginPercent));
 	});
 
 	it("Рассчитывает стандартную сдельную выплату терапевта", () => {

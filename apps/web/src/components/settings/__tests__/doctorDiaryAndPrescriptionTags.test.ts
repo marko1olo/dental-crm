@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { FAVORITE_MEDICATION_OPTIONS } from "../../../store/doctorPreferencesStore";
+import {
+	FAVORITE_MEDICATION_OPTIONS,
+	getSpecialtyPresetPatch,
+} from "../../../store/doctorPreferencesStore";
 import {
 	STATUTORY_DIARY_TEMPLATES,
+	buildContextFromDoctorPreferences,
+	extractTemplateTags,
 	interpolateDiaryTemplateTags,
 } from "../doctor/diaryTemplateTags";
 
@@ -58,14 +63,33 @@ describe("Doctor Diary Templates & Medication Prescriptions", () => {
 		assert.equal(dexalgin.maxDurationDays, 5);
 	});
 
-	it("Рассчитывает максимальную дозу артикаина по весу и кардиориск", () => {
-		const maxArticaineMg = Math.min(70 * 7, 500); // 490 mg
-		assert.equal(maxArticaineMg, 490);
-		const carpulesNormal = maxArticaineMg / 68; // ~7.2 карпулы
-		assert.ok(carpulesNormal > 7.1 && carpulesNormal < 7.3);
-		assert.equal(Math.min(90 * 7, 500), 500);
+	it("Извлекает теги и собирает клинический контекст из настроек специальности врача", () => {
+		const tags = extractTemplateTags(
+			"Зуб {зуб}, диагноз {ДИАГНОЗ}, изоляция {изоляция}, композит {материал}, бонд {бонд}.",
+		);
+		assert.deepEqual(tags, ["{зуб}", "{диагноз}", "{изоляция}", "{материал}", "{бонд}"]);
+		assert.deepEqual(extractTemplateTags(""), []);
 
-		const maxSafeCarpulesCardio = Math.floor(0.04 / 0.017);
-		assert.equal(maxSafeCarpulesCardio, 2); // Максимум 2 карпулы при кардиориске
+		const therapistPrefs = getSpecialtyPresetPatch("therapist");
+		const ctx = buildContextFromDoctorPreferences(therapistPrefs, {
+			tooth: "16",
+			diagnosis: "К02.1 Кариес дентина",
+			doctorName: "Д-р Соколов А.В.",
+		});
+
+		assert.equal(ctx.tooth, "16");
+		assert.equal(ctx.diagnosis, "К02.1 Кариес дентина");
+		assert.ok(ctx.material && ctx.material.length > 0);
+		assert.ok(ctx.anesthetic && ctx.anesthetic.length > 0);
+		assert.ok(ctx.isolation && ctx.isolation.length > 0);
+
+		const rendered = interpolateDiaryTemplateTags(
+			"Врач {доктор}: зуб {зуб} ({диагноз}), {анестезия}, {изоляция}, {материал}.",
+			ctx,
+		);
+		assert.ok(rendered.includes("Д-р Соколов А.В."));
+		assert.ok(rendered.includes("зуб 16"));
+		assert.equal(rendered.includes("{"), false, "Незаполненных плейсхолдеров остаться не должно");
+		assert.equal(interpolateDiaryTemplateTags("", ctx), "");
 	});
 });

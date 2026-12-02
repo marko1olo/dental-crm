@@ -72,10 +72,17 @@ describe("Radiology Ergonomics & Math Suite", () => {
 		}
 	});
 
-	it("verifies anatomical landmark types are registered", () => {
-		for (const t of ["tooth", "apex", "canal", "sinus", "nerve", "implant_site", "caries", "custom"] as const) {
-			assert.ok(LANDMARK_TYPE_LABELS[t]);
-		}
+	it("verifies anatomical landmark types are registered with canonical Cyrillic labels", () => {
+		assert.deepEqual(LANDMARK_TYPE_LABELS, {
+			tooth: "Коронка / Тело зуба",
+			apex: "Апекс корня / Верхушка",
+			canal: "Корневой канал (устье / ход)",
+			sinus: "Дно гайморовой пазухи",
+			nerve: "Нижнечелюстной канал (N. Alveolaris Inferior)",
+			implant_site: "Ложе имплантата / Зона адентии",
+			caries: "Кариозный дефект / Полость",
+			custom: "Клинический ориентир",
+		});
 	});
 
 	it("verifies honest medical radiology dropzone supports DICOM and clinical raster formats without SVG mock export", async () => {

@@ -7,14 +7,15 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { ALL_PRIMARY_TEETH, isPrimaryTooth } from "@dental/shared";
 import React, { createElement } from "react";
 import { renderToString } from "react-dom/server";
+import { PediatricQuickProtocols } from "../../odontogram/pediatricModal/PediatricQuickProtocols";
 
 import {
 	PediatricAnesthesiaCalculator,
 	calculatePediatricAnesthesia,
 	PEDIATRIC_ANESTHETIC_SPECS,
-	checkPediatricAnesthesiaContraindications,
 } from "../PediatricAnesthesiaCalculator";
 
 import {
@@ -24,6 +25,10 @@ import {
 import {
 	generateHeroDiplomaHtml,
 } from "../diploma/diplomaPrint";
+
+import {
+	PediatricTeethChart,
+} from "../PediatricTeethChart";
 
 import {
 	PediatricWeightQuickChips,
@@ -69,7 +74,7 @@ describe("Red Team Inquisition: Pediatric Doctor Autonomy & Hero Diploma", () =>
 			assert.ok(html.includes("btn-reduce-to-safe-dose"), "Quick step-down button must be available");
 		});
 
-		it("provides 1-click weight preset chips (12-15 kg, 16-20 kg, 21-25 kg)", () => {
+		it("provides weight preset chips (12-15 kg, 16-20 kg, 21-25 kg)", () => {
 			const html = renderToString(
 				createElement(PediatricWeightQuickChips, {
 					weightKg: 18,
@@ -84,17 +89,7 @@ describe("Red Team Inquisition: Pediatric Doctor Autonomy & Hero Diploma", () =>
 			assert.ok(html.includes("data-testid=\"pediatric-weight-input\""), "Must allow direct weight input without blocking");
 		});
 
-		it("provides 1-click carpule dose options (0.25, 0.5, 1.0, 1.5)", () => {
-			const defaultCalc = calculatePediatricAnesthesia({
-				drug: PEDIATRIC_ANESTHETIC_SPECS.mepivacaine_3,
-				selectedDrugId: "mepivacaine_3",
-				weightKg: 20,
-				carpules: 0.5,
-				patientAgeYears: 6,
-				articaineContraindicated: false,
-				mepivacaineContraindicated: false,
-			});
-
+		it("provides carpule dose options (0.25, 0.5, 1.0, 1.5)", () => {
 			const html = renderToString(
 				createElement(PediatricAnesthesiaCalculator, {
 					initialWeightKg: 20,
@@ -109,19 +104,35 @@ describe("Red Team Inquisition: Pediatric Doctor Autonomy & Hero Diploma", () =>
 		});
 	});
 
-	describe("2. 1-Click Primary Dentition Norm (FDI 51-85)", () => {
-		it("ensures all 20 deciduous teeth are marked intact in 1 click", () => {
-			const expectedTeeth = [
-				51, 52, 53, 54, 55,
-				61, 62, 63, 64, 65,
-				71, 72, 73, 74, 75,
-				81, 82, 83, 84, 85,
-			];
-			assert.strictEqual(expectedTeeth.length, 20, "Must be exactly 20 primary teeth");
+	describe("2. Primary Dentition Physiological Norm (FDI 51-85)", () => {
+		it("renders all 20 deciduous teeth in primary chart and physiological norm preset", () => {
+			assert.strictEqual(ALL_PRIMARY_TEETH.length, 20, "Must be exactly 20 primary teeth");
+			for (const tooth of ALL_PRIMARY_TEETH) {
+				assert.strictEqual(isPrimaryTooth(tooth), true, `Tooth ${tooth} must be primary`);
+			}
+
+			const protocolsHtml = renderToString(
+				createElement(PediatricQuickProtocols, {
+					onApplyPrimaryNorm: () => {},
+					onApplyFirstMolarNorm: () => {},
+					onApplyEarlyMixedNorm: () => {},
+					onApplyPermanentNorm: () => {},
+					onApplyProcedurePreset: () => {},
+				}),
+			);
+			assert.ok(protocolsHtml.includes("51–85 интактны"));
+			assert.ok(!protocolsHtml.includes("1 клик"));
+
+			const chartHtml = renderToString(
+				createElement(PediatricTeethChart, { mode: "primary", activeTooth: 54 }),
+			);
+			for (const tooth of ALL_PRIMARY_TEETH) {
+				assert.ok(chartHtml.includes(`data-testid="anatomical-tooth-cell-${tooth}"`));
+			}
 		});
 	});
 
-	describe("3. 1-Click Hero Diploma Generation (A5 Landscape)", () => {
+	describe("3. Hero Diploma Generation (A5 Landscape)", () => {
 		it("generates beautiful A5 Hero Diploma HTML with patient name, clinic and doctor", () => {
 			const html = generateHeroDiplomaHtml({
 				heroName: "Артём Смирнов",

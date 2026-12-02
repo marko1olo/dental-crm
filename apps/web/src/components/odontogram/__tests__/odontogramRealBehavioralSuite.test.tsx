@@ -4,7 +4,7 @@
  * Real behavioral test suite for Odontogram components & batch sanitation operations.
  * Renders actual React 19 components using react-dom/server (renderToString).
  * Mandates:
- * - 8e: Doctor autonomy (0 disabled buttons, 1-click intact dentition).
+ * - 8e: Doctor autonomy (0 disabled buttons, batch intact dentition norm).
  * - 8am: Exactly ONE Primary CTA teal button (#0d9488).
  * - 8ar / 8as: Wheeler anatomical arch support.
  */
@@ -50,13 +50,15 @@ import {
 import type { ToothData } from "../ToothChart";
 
 describe("OdontogramModule & QuickActionsBatchOps (React 19)", () => {
-	it("1. mounts OdontogramModule without DOM exceptions (Mandate 8aq)", () => {
+	it("1. mounts OdontogramModule and renders clinical toolbar and intact norm control (Mandate 8aq)", () => {
 		const html = renderToString(
 			<AppLogicProvider value={mockTestAppLogic}>
 				<OdontogramModule patientId="demo-patient-1" />
 			</AppLogicProvider>,
 		);
-		assert.equal(typeof html, "string");
+		assert.ok(html.length > 500, "OdontogramModule must render substantive clinical markup");
+		assert.ok(html.includes("mark-intact-dentition-dropdown-btn"), "OdontogramModule must render intact norm batch button");
+		assert.ok(html.includes("Санирован"), "OdontogramModule must display clinical sanitation norm button");
 	});
 
 	it("2. renders QuickActionsBatchOps with 0 disabled buttons (Mandate 8e)", () => {
@@ -77,7 +79,7 @@ describe("OdontogramModule & QuickActionsBatchOps (React 19)", () => {
 		);
 	});
 
-	it("3. renders 1-click intact teeth button & chairside operations", () => {
+	it("3. renders batch intact teeth button & chairside operations", () => {
 		const html = renderToString(
 			<QuickActionsBatchOps
 				onSanitizeAll={() => {}}
@@ -88,7 +90,7 @@ describe("OdontogramModule & QuickActionsBatchOps (React 19)", () => {
 			/>,
 		);
 
-		assert.ok(html.includes("mark-intact-dentition-dropdown-btn"), "Must contain 1-click intact teeth button");
+		assert.ok(html.includes("mark-intact-dentition-dropdown-btn"), "Must contain intact norm batch button");
 		assert.ok(html.includes("Санирован"), "Must show 'Санирован' text");
 		assert.ok(html.includes("mark-frontal-hygiene-btn"), "Must have frontal hygiene button");
 		assert.ok(html.includes("mark-wisdom-missing-btn"), "Must have wisdom missing button");
@@ -254,14 +256,14 @@ describe("Odontogram Wheeler 2.5D Multiselect, Batch Stamp & MODVL Surfaces Beha
 	it("14. triggerQuickStateAction applies clinical status directly when selectedTeeth array is present", () => {
 		let appliedTargets: number[] = [];
 		let appliedState = "";
-		let activeToolState: any = null;
+		let activeToolState: Parameters<typeof triggerQuickStateAction>[2] = null;
 
 		const selectedTeeth = [24, 25, 26];
 		triggerQuickStateAction(
 			"Pulpitis",
 			selectedTeeth,
 			null,
-			(val: any) => {
+			(val: Parameters<typeof triggerQuickStateAction>[2]) => {
 				activeToolState = val;
 			},
 			(targets, state) => {

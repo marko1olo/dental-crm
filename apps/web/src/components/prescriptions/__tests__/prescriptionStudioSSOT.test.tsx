@@ -17,42 +17,35 @@ import {
 	CANONICAL_DENTAL_DRUGS,
 	CLINICAL_FAST_SETS,
 	DENTAL_PRESCRIPTION_CATEGORIES,
-	PATIENT_CARE_RECOMMENDATIONS,
 	findDrugById,
 	formatMessengerPatientMemo,
 	formatSoapPrescriptionText,
 } from "../index";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
-function countFileLines(relPath: string): number {
-	const candidates = [
-		path.resolve(process.cwd(), relPath),
-		path.resolve(process.cwd(), "apps/web", relPath),
-		path.resolve(__dirname, "../../..", relPath.replace(/^src\//, "")),
-	];
-	for (const p of candidates) {
-		if (fs.existsSync(p)) return fs.readFileSync(p, "utf-8").split("\n").length;
-	}
-	return 0;
-}
 
 function hasEmojis(text: string): boolean {
 	return /[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}]/u.test(text);
 }
 
 describe("Prescription Studio SSOT & Doctor Autonomy Red Team Suite", () => {
-	it("1.1 Sweet Spot File Sizing (Mandate 8b): zero monoliths, zero micro-shredder", () => {
-		const catalogLines = countFileLines("src/components/prescriptions/prescriptionCatalogData.ts");
-		const studioLines = countFileLines("src/components/prescriptions/PrescriptionStudioModal.tsx");
-		const cssLines = countFileLines("src/components/prescriptions/prescriptionStudio.css");
+	it("1.1 Studio Modal lifecycle: closed returns empty markup and open renders workbench + A5 sheet", () => {
+		const closedHtml = renderToString(
+			<PrescriptionStudioModal isOpen={false} onClose={() => {}} disablePortal={true} />,
+		);
+		assert.strictEqual(closedHtml, "", "Closed PrescriptionStudioModal must render nothing");
 
-		assert.ok(catalogLines >= 250 && catalogLines <= 500, `Catalog lines must be in sweet spot: ${catalogLines}`);
-		assert.ok(studioLines >= 250 && studioLines <= 500, `Studio modal lines must be in sweet spot: ${studioLines}`);
-		assert.ok(cssLines >= 180 && cssLines <= 450, `CSS lines must be in 200-400 range: ${cssLines}`);
+		const openHtml = renderToString(
+			<PrescriptionStudioModal
+				isOpen={true}
+				onClose={() => {}}
+				patientName="Иванова Мария Сергеевна"
+				diary={{ diagnosisIcd10: "K04.0 Пульпит" }}
+				disablePortal={true}
+			/>,
+		);
+		assert.ok(openHtml.includes('data-testid="prescription-modal"'));
+		assert.ok(openHtml.includes('data-testid="patient-prescription-memo-card"'));
+		assert.ok(openHtml.includes("K04.0 Пульпит"));
+		assert.ok(CANONICAL_DENTAL_DRUGS.length >= 16);
 	});
 
 	it("1.2 Pharmacopeia SSOT: 6 clinical categories & canonical dentistry medications in RF", () => {
@@ -84,7 +77,7 @@ describe("Prescription Studio SSOT & Doctor Autonomy Red Team Suite", () => {
 		assert.ok(findDrugById("omeprazole_20"), "Omeprazole must exist");
 	});
 
-	it("1.3 4 Canonical 1-Click Clinical Express Regimens for Private Dentistry", () => {
+	it("1.3 4 Canonical Clinical Express Regimens for Private Dentistry", () => {
 		assert.ok(CLINICAL_FAST_SETS.length >= 4, "Must have at least 4 express sets");
 		const labels = CLINICAL_FAST_SETS.map((s) => s.label);
 
@@ -141,10 +134,10 @@ describe("Prescription Studio SSOT & Doctor Autonomy Red Team Suite", () => {
 	});
 
 	it("3.1 Patient Care Memo & SOAP Prescription Formatter", () => {
-		const drugs = [
-			findDrugById("nimesulide_100")!,
-			findDrugById("chlorhexidine_005")!,
-		];
+		const nimesulide = findDrugById("nimesulide_100");
+		const chlorhexidine = findDrugById("chlorhexidine_005");
+		assert.ok(nimesulide && chlorhexidine, "Canonical drugs must resolve");
+		const drugs = [nimesulide, chlorhexidine];
 
 		const memo = formatMessengerPatientMemo({
 			patientName: "Кузнецов Артем",

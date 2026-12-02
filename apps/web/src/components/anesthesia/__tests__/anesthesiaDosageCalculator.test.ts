@@ -137,7 +137,34 @@ describe("AnesthesiaDosageCalculator — Adult & Pediatric MRD", () => {
 			aspirationNegativeConfirmed: true,
 		});
 
-		assert.ok(allergyResult.contraindicationsTriggered.length > 0, "Must contain passive contraindication alert");
-		assert.ok(allergyResult.diaryEntryRu.length > 0, "Diary protocol must be formed without blocking");
+		assert.equal(allergyResult.isOverdose, false);
+		assert.equal(allergyResult.isCardioRisk, false);
+		assert.ok(
+			allergyResult.contraindicationsTriggered.some(
+				(msg) => msg.toLowerCase().includes("сульфит") || msg.toLowerCase().includes("астм"),
+			),
+			"Must surface specific sulfite/asthma contraindication notice",
+		);
+		assert.ok(
+			allergyResult.diaryEntryRu.includes("Sol. Articaini"),
+			"Diary protocol must still be generated without blocking",
+		);
+
+		const mepivacaineResult = calculateAnesthesiaSafety({
+			drugId: "mepivacaine_plain",
+			carpulesCount: 1.0,
+			patientWeightKg: 70,
+			patientAgeYears: 40,
+			asaStatus: "asa_1",
+			hasCardiovascularRisk: false,
+			hasSulfiteAllergy: true,
+			hasBronchialAsthma: true,
+			isPregnantOrLactating: false,
+			techniqueId: "infiltration",
+			needleType: "g30_short_21mm",
+			aspirationNegativeConfirmed: true,
+		});
+		assert.equal(mepivacaineResult.contraindicationsTriggered.length, 0);
+		assert.equal(mepivacaineResult.safetyZone, "safe");
 	});
 });

@@ -18,6 +18,12 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import React, { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
+import { renderToStaticMarkup } from "react-dom/server";
+import { setupMockDom } from "../../schedule/__tests__/scheduleMockDomHarness";
+import { CbctNerveTracingHud } from "../CbctNerveTracingHud";
+import { useCbctStudioModalState } from "../studioModal/useCbctStudioModalState";
 
 import type { CbctVoxelVolume, Point3D, ViewportTransform } from "../cbctMprMath.js";
 import { DEFAULT_VIEWPORT_TRANSFORM } from "../cbctMprMath.js";
@@ -258,22 +264,95 @@ describe("CBCT Two-Click Mandibular Nerve Tracing & Autonomy Suite", () => {
 			assert.ok(leftFirst.x < 0, "Left mandibular canal has negative X coordinate");
 		});
 
-		it("allows independent state management per side without cross-contamination", () => {
-			let rightPoints: Point3D[] = [{ x: 22, y: -5, z: -10 }];
-			let leftPoints: Point3D[] = [];
-			let activeSide: NerveCanalSide = "right";
+		it("manages right and left mandibular canal points independently inside useCbctStudioModalState & HUD", async () => {
+			const hiddenHud = renderToStaticMarkup(
+				createElement(CbctNerveTracingHud, {
+					activeTool: "crosshair",
+					activeSide: "right",
+					onSwitchSide: () => {},
+					nervePoints: [],
+					nerveTotalLengthMm: 0,
+					onResetNerve: () => {},
+				}),
+			);
+			assert.equal(hiddenHud, "", "Nerve HUD must stay hidden when nerve tool is inactive");
 
-			// Simulating user switching to left side
-			activeSide = "left";
-			leftPoints = [{ x: -22, y: -5, z: -10 }, { x: -26, y: 15, z: 8 }];
+			const rightHud = renderToStaticMarkup(
+				createElement(CbctNerveTracingHud, {
+					activeTool: "nerve",
+					activeSide: "right",
+					onSwitchSide: () => {},
+					nervePoints: [{ x: 22, y: -5, z: -10 }],
+					nerveTotalLengthMm: 0,
+					onResetNerve: () => {},
+				}),
+			);
+			assert.ok(rightHud.includes('data-nerve-side="right"'));
+			assert.ok(rightHud.includes('data-nerve-step="2"'));
 
-			assert.equal(rightPoints.length, 1, "Right canal remains intact");
-			assert.equal(leftPoints.length, 2, "Left canal updated independently");
+			const { doc } = setupMockDom();
+			const container = doc.createElement("div");
+			doc.body.appendChild(container);
+			const root = createRoot(container);
+			let studioState: ReturnType<typeof useCbctStudioModalState> | null = null;
 
-			// 1-Click Reset on left side
-			leftPoints = [];
-			assert.equal(leftPoints.length, 0, "Left canal cleared");
-			assert.equal(rightPoints.length, 1, "Right canal not affected by left reset");
+			function Harness() {
+				studioState = useCbctStudioModalState({
+					initialTool: "nerve",
+					initialNervePoints: [{ x: 22, y: -5, z: -10 }],
+				});
+				return React.createElement("div", {
+					"data-side": studioState.activeNerveSide,
+					"data-count": String(studioState.nervePoints.length),
+				});
+			}
+
+			try {
+				await act(async () => {
+					root.render(React.createElement(Harness));
+				});
+				assert.ok(studioState);
+				assert.equal(studioState.activeNerveSide, "right");
+				assert.equal(studioState.nervePoints.length, 1);
+
+				await act(async () => {
+					studioState?.setActiveNerveSide("left");
+				});
+				assert.equal(studioState.activeNerveSide, "left");
+				assert.equal(studioState.nervePoints.length, 0);
+
+				await act(async () => {
+					studioState?.setNervePoints([
+						{ x: -22, y: -5, z: -10 },
+						{ x: -26, y: 15, z: 8 },
+					]);
+				});
+				assert.equal(studioState.nervePoints.length, 2);
+				assert.ok(studioState.nerveTotalLengthMm > 0);
+
+				await act(async () => {
+					studioState?.setActiveNerveSide("right");
+				});
+				assert.equal(studioState.nervePoints.length, 1);
+				assert.equal(studioState.nervePoints[0]?.x, 22);
+
+				await act(async () => {
+					studioState?.setActiveNerveSide("left");
+				});
+				await act(async () => {
+					studioState?.setNervePoints([]);
+				});
+				assert.equal(studioState.nervePoints.length, 0);
+
+				await act(async () => {
+					studioState?.setActiveNerveSide("right");
+				});
+				assert.equal(studioState.nervePoints.length, 1);
+			} finally {
+				await act(async () => {
+					root.unmount();
+				});
+			}
 		});
 	});
 

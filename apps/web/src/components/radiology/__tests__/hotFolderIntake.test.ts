@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
+	HotFolderIntakeModal,
 	INITIAL_HOT_FOLDER_ITEMS,
 	FILTER_PRESETS,
 	CLINICAL_PURPOSES,
@@ -9,7 +12,10 @@ import {
 	isItemFresh,
 	filterFreshItems,
 } from "../HotFolderIntakeModal";
-import type { RvgGlRenderParams } from "../rvgGlShaderRenderer";
+import {
+	createRvgGlRenderer,
+	type RvgGlRenderParams,
+} from "../rvgGlShaderRenderer";
 import {
 	ADULT_FDI_TEETH,
 	FDI_TOOTH_NAMES,
@@ -308,24 +314,140 @@ describe("Hot-Folder Intake & Radiology Integration Suite", () => {
 		assert.equal(FILTER_PRESETS.bone.brightness, 95);
 	});
 
-	it("verifies RvgGlRenderParams type contract supports WebGL GPU uniforms without VRAM leaks", () => {
+	it("executes createRvgGlRenderer in WebGL and 2D fallback paths without leaks", () => {
 		const renderParams: RvgGlRenderParams = {
 			brightness: 110,
 			contrast: 130,
-			invert: false,
+			invert: true,
 			sharpness: 25,
 			clahe: 10,
 			enamelHighPass: 60,
 			pdlSharpening: 75,
 		};
 
-		assert.equal(renderParams.enamelHighPass, 60);
-		assert.equal(renderParams.pdlSharpening, 75);
-		assert.equal(renderParams.invert, false);
-		assert.equal(renderParams.clahe, 10);
+		const glCalls: Array<{ fn: string; args: unknown[] }> = [];
+		const mockGl = {
+			VERTEX_SHADER: 0x8b31,
+			FRAGMENT_SHADER: 0x8b30,
+			COMPILE_STATUS: 0x8b81,
+			LINK_STATUS: 0x8b82,
+			ARRAY_BUFFER: 0x8892,
+			STATIC_DRAW: 0x88e4,
+			TEXTURE_2D: 0x0de1,
+			UNPACK_FLIP_Y_WEBGL: 0x9240,
+			RGBA: 0x1908,
+			UNSIGNED_BYTE: 0x1401,
+			TEXTURE_WRAP_S: 0x2802,
+			TEXTURE_WRAP_T: 0x2803,
+			CLAMP_TO_EDGE: 0x812f,
+			TEXTURE_MIN_FILTER: 0x2801,
+			TEXTURE_MAG_FILTER: 0x2800,
+			LINEAR: 0x2601,
+			FLOAT: 0x1406,
+			TEXTURE0: 0x84c0,
+			TRIANGLES: 0x0004,
+			createShader: (type: number) => ({ type }),
+			shaderSource: () => {},
+			compileShader: () => {},
+			getShaderParameter: () => true,
+			getShaderInfoLog: () => "",
+			deleteShader: () => { glCalls.push({ fn: "deleteShader", args: [] }); },
+			createProgram: () => ({ id: 1 }),
+			attachShader: () => {},
+			linkProgram: () => {},
+			getProgramParameter: () => true,
+			getProgramInfoLog: () => "",
+			deleteProgram: () => { glCalls.push({ fn: "deleteProgram", args: [] }); },
+			useProgram: () => {},
+			getUniformLocation: (_p: unknown, name: string) => ({ name }),
+			getAttribLocation: (_p: unknown, name: string) => (name === "a_position" ? 0 : 1),
+			createBuffer: () => ({ buf: true }),
+			bindBuffer: () => {},
+			bufferData: () => {},
+			deleteBuffer: () => { glCalls.push({ fn: "deleteBuffer", args: [] }); },
+			createTexture: () => ({ tex: true }),
+			bindTexture: () => {},
+			pixelStorei: () => {},
+			texImage2D: () => {},
+			texParameteri: () => {},
+			deleteTexture: () => { glCalls.push({ fn: "deleteTexture", args: [] }); },
+			viewport: () => {},
+			enableVertexAttribArray: () => {},
+			vertexAttribPointer: () => {},
+			activeTexture: () => {},
+			uniform1i: (loc: { name: string }, val: number) => {
+				glCalls.push({ fn: "uniform1i", args: [loc.name, val] });
+			},
+			uniform1f: (loc: { name: string }, val: number) => {
+				glCalls.push({ fn: "uniform1f", args: [loc.name, val] });
+			},
+			uniform2f: (loc: { name: string }, w: number, h: number) => {
+				glCalls.push({ fn: "uniform2f", args: [loc.name, w, h] });
+			},
+			drawArrays: (mode: number, first: number, count: number) => {
+				glCalls.push({ fn: "drawArrays", args: [mode, first, count] });
+			},
+			isContextLost: () => false,
+			getExtension: () => ({ loseContext: () => { glCalls.push({ fn: "loseContext", args: [] }); } }),
+		};
+
+		const glCanvas = {
+			width: 0,
+			height: 0,
+			getContext: (kind: string) => (kind === "webgl" ? mockGl : null),
+		} as unknown as HTMLCanvasElement;
+
+		const glRenderer = createRvgGlRenderer(glCanvas);
+		assert.ok(glRenderer && glRenderer.isWebGL);
+		assert.equal(glRenderer.render(renderParams), false, "Cannot render before image upload");
+		assert.equal(glRenderer.updateImage({ naturalWidth: 800, naturalHeight: 600 } as HTMLImageElement), true);
+		assert.equal(glRenderer.render(renderParams), true);
+		assert.ok(glCalls.some((c) => c.fn === "uniform1f" && c.args[0] === "u_enamelHighPass" && c.args[1] === 60));
+		assert.ok(glCalls.some((c) => c.fn === "uniform1f" && c.args[0] === "u_pdlSharpening" && c.args[1] === 75));
+		assert.ok(glCalls.some((c) => c.fn === "uniform1i" && c.args[0] === "u_invert" && c.args[1] === 1));
+		assert.ok(glCalls.some((c) => c.fn === "drawArrays" && c.args[2] === 6));
+		glRenderer.dispose();
+		assert.ok(glCalls.some((c) => c.fn === "deleteTexture"));
+		assert.ok(glCalls.some((c) => c.fn === "deleteProgram"));
+
+		// 2D fallback verification
+		let appliedFilter = "";
+		const ctx2d = {
+			filter: "none",
+			clearRect: () => {},
+			drawImage: () => { appliedFilter = ctx2d.filter; },
+		};
+		const canvas2d = {
+			width: 0,
+			height: 0,
+			getContext: (kind: string) => (kind === "2d" ? ctx2d : null),
+		} as unknown as HTMLCanvasElement;
+		const fallbackRenderer = createRvgGlRenderer(canvas2d);
+		assert.ok(fallbackRenderer && fallbackRenderer.isWebGL === false);
+		assert.equal(fallbackRenderer.updateImage({ width: 512, height: 512 } as HTMLCanvasElement), true);
+		assert.equal(fallbackRenderer.render(renderParams), true);
+		assert.ok(appliedFilter.includes("brightness(110%)"));
+		assert.ok(appliedFilter.includes("invert(100%)"));
+		fallbackRenderer.dispose();
+		assert.equal(fallbackRenderer.render(renderParams), false, "Render after dispose returns false");
 	});
 
-	it("verifies Doctor Autonomy invariants: zero blocking alerts, 1-click attach, and zero unicode emojis", () => {
+	it("verifies HotFolderIntakeModal renders closed/open and preset labels contain zero unicode emojis", () => {
+		const closedHtml = renderToStaticMarkup(
+			createElement(HotFolderIntakeModal, { isOpen: false, onClose: () => {} }),
+		);
+		assert.equal(closedHtml, "");
+
+		const openHtml = renderToStaticMarkup(
+			createElement(HotFolderIntakeModal, {
+				isOpen: true,
+				onClose: () => {},
+				patientName: "Смирнов А.В.",
+			}),
+		);
+		assert.ok(openHtml.includes('data-testid="hotfolder-intake-modal"'));
+		assert.ok(openHtml.includes("Смирнов А.В."));
+
 		// All preset labels must have no emojis (Mandate 8d)
 		const emojiRegex = /[\uD83C-\uDBFF\uDC00-\uDFFF\u2600-\u26FF\u2700-\u27BF]/;
 		for (const [key, preset] of Object.entries(FILTER_PRESETS) as [FilterPresetKey, (typeof FILTER_PRESETS)[FilterPresetKey]][]) {

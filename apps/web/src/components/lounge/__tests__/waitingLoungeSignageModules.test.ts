@@ -28,9 +28,70 @@ describe("Lounge Signage Modules & 152-FZ Privacy", () => {
 		assert.equal(formatDoctorDisplay(null), "Дежурный врач");
 	});
 
-	it("executes playCallingChime safely in SSR / non-audio environment without crashes", () => {
-		assert.doesNotThrow(() => {
+	it("executes playCallingChime safely in SSR and synthesizes D5->A5 chime when AudioContext is present", () => {
+		// 1. SSR / no window
+		playCallingChime();
+
+		// 2. Browser AudioContext mock
+		const originalWindow = (globalThis as { window?: unknown }).window;
+		const frequencies: number[] = [];
+		const starts: number[] = [];
+		const stops: number[] = [];
+		let closed = false;
+
+		class MockAudioContext {
+			currentTime = 1.0;
+			state = "running";
+			destination = {};
+			createOscillator() {
+				return {
+					type: "sine",
+					frequency: {
+						setValueAtTime: (freq: number) => {
+							frequencies.push(freq);
+						},
+					},
+					connect: () => {},
+					start: (t: number) => {
+						starts.push(t);
+					},
+					stop: (t: number) => {
+						stops.push(t);
+					},
+				};
+			}
+			createGain() {
+				return {
+					gain: {
+						setValueAtTime: () => {},
+						exponentialRampToValueAtTime: () => {},
+					},
+					connect: () => {},
+				};
+			}
+			close() {
+				closed = true;
+				this.state = "closed";
+				return Promise.resolve();
+			}
+		}
+
+		const originalSetTimeout = globalThis.setTimeout;
+		try {
+			(globalThis as { window?: unknown }).window = { AudioContext: MockAudioContext };
+			globalThis.setTimeout = ((fn: () => void) => {
+				fn();
+				return 0 as unknown as ReturnType<typeof setTimeout>;
+			}) as typeof setTimeout;
+
 			playCallingChime();
-		});
+			assert.deepEqual(frequencies, [587.33, 880]);
+			assert.equal(starts.length, 2);
+			assert.equal(stops.length, 2);
+			assert.equal(closed, true);
+		} finally {
+			globalThis.setTimeout = originalSetTimeout;
+			(globalThis as { window?: unknown }).window = originalWindow;
+		}
 	});
 });

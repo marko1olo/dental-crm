@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { renderToString } from 'react-dom/server';
+import { renderToStaticMarkup, renderToString } from 'react-dom/server';
 import { CopilotPatientCard } from '../CopilotPatientCard';
 import { CopilotAppointmentCard } from '../CopilotAppointmentCard';
 import { CopilotSlotCard } from '../CopilotSlotCard';
@@ -26,8 +26,13 @@ describe('Copilot Core Cards & SSR Rendering', () => {
     assert.ok(html.includes('Кабинет №1'));
   });
 
-  it('renders CopilotResultCard with clinical execution results', () => {
-    const html = renderToString(<CopilotResultCard name="updateToothStatus" result={{ status: 'ok', tooth: 36 }} />);
-    assert.ok(typeof html === 'string');
+  it('renders CopilotResultCard with clinical execution results and error fallback', () => {
+    const html = renderToStaticMarkup(<CopilotResultCard name="updateToothStatus" result={{ status: 'ok', tooth: 36 }} />);
+    assert.ok(html.includes('>status:</dt>') && html.includes('>ok</dd>'), 'Must render status: ok entry');
+    assert.ok(html.includes('>tooth:</dt>') && html.includes('>36</dd>'), 'Must render tooth: 36 entry');
+    assert.equal(html.includes('undefined'), false);
+
+    const notFoundHtml = renderToStaticMarkup(<CopilotResultCard name="getPatient" result={{ error: 'not_found' }} />);
+    assert.ok(notFoundHtml.includes('Ничего не найдено'));
   });
 });

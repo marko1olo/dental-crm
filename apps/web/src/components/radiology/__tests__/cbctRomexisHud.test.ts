@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { CbctViewportHud } from "../CbctViewportHud";
+import { formatNerveNodesPlural } from "../mpr/cbctStudioTypes";
 import {
 	ROMEXIS_COLORS,
 	calculateSlabVoxelBounds,
@@ -212,23 +216,27 @@ describe("Planmeca Romexis 6.x & Vatech Ez3D-i 4-Viewport Calibration & HUD Suit
 			return mock;
 		};
 
-		it("executes drawCalibratedMillimeterRulers without throwing and draws ticks and scale bar", () => {
+		it("draws calibrated millimeter ruler ticks, grid lines, and 10 mm scale legend bar", () => {
 			const mockCtx = createMockCtx();
-			assert.doesNotThrow(() => {
-				drawCalibratedMillimeterRulers(mockCtx as unknown as CanvasRenderingContext2D, {
-					widthPx: 512,
-					heightPx: 512,
-					pixelSpacingMmX: 0.4,
-					pixelSpacingMmY: 0.4,
-					showScaleBar: true,
-					showGrid: true,
-				});
+			drawCalibratedMillimeterRulers(mockCtx as unknown as CanvasRenderingContext2D, {
+				widthPx: 512,
+				heightPx: 512,
+				pixelSpacingMmX: 0.4,
+				pixelSpacingMmY: 0.4,
+				showScaleBar: true,
+				showGrid: true,
 			});
 
 			const strokeCalls = mockCtx.calls.filter((c) => c.method === "stroke");
 			const fillTextCalls = mockCtx.calls.filter((c) => c.method === "fillText");
-			assert.ok(strokeCalls.length > 0, "Should generate stroke calls for ruler ticks");
-			assert.ok(fillTextCalls.length > 0, "Should generate text labels for 10mm increments");
+			const fillRectCalls = mockCtx.calls.filter((c) => c.method === "fillRect");
+			const renderedTexts = fillTextCalls.map((c) => String(c.args[0] ?? ""));
+
+			assert.ok(strokeCalls.length >= 40, `Expected ruler + grid stroke calls >= 40, got ${strokeCalls.length}`);
+			assert.equal(fillRectCalls.length, 1, "Scale bar pad must invoke fillRect once");
+			assert.ok(renderedTexts.includes("10 mm"), "Scale bar must draw '10 mm' calibration label");
+			assert.ok(renderedTexts.includes("10"), "Ruler ticks must label 10mm mark");
+			assert.ok(renderedTexts.includes("20"), "Ruler ticks must label 20mm mark");
 		});
 
 		it("executes drawCalibratedMillimeterRulers with invertColors=true (Negative LUT WCAG AAA mode)", () => {
@@ -367,45 +375,52 @@ describe("Planmeca Romexis 6.x & Vatech Ez3D-i 4-Viewport Calibration & HUD Suit
 			assert.ok(!formatted.includes("Пульпа"));
 		});
 
-		it("formats panoramic viewport coordinate badge as 'Сляб X.X мм' instead of Z coordinate", () => {
-			const formatPanoBadge = (slabThicknessMm?: number) => {
-				return `Сляб ${slabThicknessMm !== undefined && slabThicknessMm > 1 ? slabThicknessMm.toFixed(1) : "12.0"} мм`;
-			};
+		it("formats panoramic viewport coordinate badge as 'Сляб X.X мм' instead of Z coordinate via CbctViewportHud", () => {
+			const html12 = renderToStaticMarkup(
+				React.createElement(CbctViewportHud, {
+					viewportType: "panoramic",
+					slabThicknessMm: 12.0,
+				}),
+			);
+			const html15 = renderToStaticMarkup(
+				React.createElement(CbctViewportHud, {
+					viewportType: "panoramic",
+					slabThicknessMm: 15.5,
+				}),
+			);
+			const htmlThin = renderToStaticMarkup(
+				React.createElement(CbctViewportHud, {
+					viewportType: "panoramic",
+					slabThicknessMm: 1.0,
+				}),
+			);
 
-			assert.equal(formatPanoBadge(12.0), "Сляб 12.0 мм");
-			assert.equal(formatPanoBadge(15.5), "Сляб 15.5 мм");
-			assert.equal(formatPanoBadge(1.0), "Сляб 12.0 мм");
-			assert.equal(formatPanoBadge(undefined), "Сляб 12.0 мм");
+			assert.ok(html12.includes("Сляб 12.0 мм"), "12.0 mm slab must display 'Сляб 12.0 мм'");
+			assert.ok(html15.includes("Сляб 15.5 мм"), "15.5 mm slab must display 'Сляб 15.5 мм'");
+			assert.ok(htmlThin.includes("Срез 1.0 мм"), "1.0 mm slice must display 'Срез 1.0 мм'");
 		});
 
-		it("formats DICOM PS3.3 WW/WL overlays with valid default dental bone windows", () => {
-			const formatDicomWl = (windowWidth?: number, windowLevel?: number) => {
-				const ww = windowWidth ?? 4400;
-				const wl = windowLevel ?? 1300;
-				return `W: ${ww} L: ${wl}`;
-			};
+		it("renders axial slice telemetry (TH/INT and orientation labels) via CbctViewportHud", () => {
+			const html = renderToStaticMarkup(
+				React.createElement(CbctViewportHud, {
+					viewportType: "axial",
+					coordinateMm: { z: 14.5 },
+					slabThicknessMm: 2.0,
+					pixelSpacingMm: 0.25,
+					sliceIndex: 9,
+					totalSlices: 200,
+					windowWidth: 4400,
+					windowLevel: 1300,
+				}),
+			);
 
-			assert.equal(formatDicomWl(), "W: 4400 L: 1300");
-			assert.equal(formatDicomWl(2000, 400), "W: 2000 L: 400");
+			assert.ok(html.includes('data-testid="cbct-viewport-hud-axial"'));
+			assert.ok(html.includes("Z = 14.5 мм"));
+			assert.ok(html.includes('data-testid="cbct-bottom-telemetry-axial"'));
+			assert.ok(html.includes("10 / 200"));
 		});
 
 		it("formats 3D IAN nerve node count with correct Russian pluralization (DEF-C05)", () => {
-			const formatNerveNodesPlural = (count: number): string => {
-				const abs = Math.abs(count);
-				const mod10 = abs % 10;
-				const mod100 = abs % 100;
-				if (mod100 >= 11 && mod100 <= 14) {
-					return `${count} узлов`;
-				}
-				if (mod10 === 1) {
-					return `${count} узел`;
-				}
-				if (mod10 >= 2 && mod10 <= 4) {
-					return `${count} узла`;
-				}
-				return `${count} узлов`;
-			};
-
 			assert.equal(formatNerveNodesPlural(1), "1 узел");
 			assert.equal(formatNerveNodesPlural(2), "2 узла");
 			assert.equal(formatNerveNodesPlural(3), "3 узла");
@@ -420,12 +435,17 @@ describe("Planmeca Romexis 6.x & Vatech Ez3D-i 4-Viewport Calibration & HUD Suit
 		});
 
 		it("formats 15.0 mm slab thickness for panoramic viewport HUD without desync (DEF-C03)", () => {
-			const slabThicknessMm = 15.0;
-			const coordText = slabThicknessMm !== undefined && slabThicknessMm > 1.0
-				? `Сляб ${slabThicknessMm.toFixed(1)} мм`
-				: "Срез 1.0 мм";
+			const html = renderToStaticMarkup(
+				React.createElement(CbctViewportHud, {
+					viewportType: "panoramic",
+					slabThicknessMm: 15.0,
+					sliceIndex: 0,
+					totalSlices: 1,
+				}),
+			);
 
-			assert.equal(coordText, "Сляб 15.0 мм");
+			assert.ok(html.includes("Сляб 15.0 мм"));
+			assert.ok(html.includes("15.0mm"));
 		});
 	});
 });

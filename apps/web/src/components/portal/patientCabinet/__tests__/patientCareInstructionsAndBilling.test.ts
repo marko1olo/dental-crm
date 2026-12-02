@@ -3,7 +3,7 @@
  *
  * Automated tests for:
  * 1. Multi-intervention electronic post-op care generator (caries, extraction, sinus lift, implantation, endo, whitening, ortho, hygiene).
- * 2. 1-click WhatsApp & SMS deep link dispatch.
+ * 2. Quick WhatsApp & SMS deep link dispatch.
  * 3. A4 printable medical care memo generation with clinic branding and QR codes.
  * 4. Human-friendly non-Latin billing breakdowns (54-FZ & anti-jargon).
  * 5. 13% tax deduction & dental passport.
@@ -135,11 +135,16 @@ describe("Patient Care Instructions & Friendly Billing Engine", () => {
 				interventionType: "extraction",
 			});
 
-			const hasNoRinse = memo.recommendations.some((r) => r.title.includes("НЕ ПОЛОСКАТЬ"));
-			assert.ok(hasNoRinse, "Must strictly forbid aggressive rinsing");
+			assert.equal(memo.toothFdi, "48");
+			assert.equal(memo.interventionType, "extraction");
+			const noRinseRec = memo.recommendations.find((r) => r.title.includes("НЕ ПОЛОСКАТЬ"));
+			assert.ok(noRinseRec !== undefined, "Must strictly forbid aggressive rinsing");
+			assert.ok(noRinseRec.description.length > 15, "No-rinse recommendation must contain detailed patient guidance");
 
-			const hasCold = memo.recommendations.some((r) => r.title.includes("холод"));
-			assert.ok(hasCold, "Must recommend cold compress");
+			const coldRec = memo.recommendations.find((r) => r.title.includes("холод"));
+			assert.ok(coldRec !== undefined, "Must recommend cold compress");
+			assert.ok(coldRec.description.length > 10, "Cold compress recommendation must explain timing/usage");
+			assert.ok(memo.warningSigns.length >= 2, "Extraction memo must warn patient about complication signs");
 		});
 
 		it("includes specific teeth whitening care (white diet for 48-72h, remineralizing gel)", () => {

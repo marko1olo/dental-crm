@@ -5,7 +5,10 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
+	calculateDoctorPeriodPayroll,
 	calculateDoctorStaffPayroll,
 	calculateAssistantStaffPayroll,
 	calculateConsolidatedStaffPayroll,
@@ -16,12 +19,89 @@ import {
 import { DoctorPayrollStudioModal } from "../../DoctorPayrollStudioModal";
 
 describe("Doctor Piecework Re-exports & Implant Deductions (Mandate 8e, 8n)", () => {
-	it("1.1 Re-exports all required payroll modals and engines from canonical modules", () => {
-		assert.ok(DoctorPayrollStudioModal, "DoctorPayrollStudioModal must be exported");
-		assert.ok(calculateDoctorStaffPayroll, "calculateDoctorStaffPayroll must be exported");
-		assert.ok(calculateAssistantStaffPayroll, "calculateAssistantStaffPayroll must be exported");
-		assert.ok(calculateConsolidatedStaffPayroll, "calculateConsolidatedStaffPayroll must be exported");
-		assert.ok(generateDoctorPayrollCsv, "generateDoctorPayrollCsv must be exported");
+	it("1.1 Executes all exported payroll engines, CSV exporter, and DoctorPayrollStudioModal", () => {
+		const doctorRes = calculateDoctorStaffPayroll({
+			employeeId: "doc-smoke",
+			employeeTabNumber: "001",
+			employeeFullName: "Врач Тестовый",
+			specialtyId: "therapist",
+			periodStartIso: "2026-08-01",
+			periodEndIso: "2026-08-31",
+			services: [{
+				id: "s-1",
+				dateIso: "2026-08-02",
+				patientName: "Пациент А",
+				medicalCardNumber: "101",
+				serviceNameRu: "Пломба",
+				category: "therapy",
+				grossRevenueKop: 1000000,
+				labCostKop: 0,
+				materialCostKop: 100000,
+			}],
+		});
+		assert.ok(doctorRes.grossPayoutBeforeTaxKop > 0, "Doctor payroll must yield positive payout");
+
+		const assistantRes = calculateAssistantStaffPayroll({
+			employeeId: "ast-1",
+			employeeTabNumber: "002",
+			employeeFullName: "Ассистент Тестовый",
+			category: "first",
+			periodStartIso: "2026-08-01",
+			periodEndIso: "2026-08-31",
+			shifts: [{
+				id: "sh-1",
+				dateIso: "2026-08-02",
+				shiftType: "standard_6h",
+				hoursWorked: 6,
+				isSterilizationShift: true,
+			}],
+		});
+		assert.equal(assistantRes.role, "assistant");
+		assert.equal(assistantRes.totalShiftsCount, 1);
+		assert.ok(assistantRes.grossPayoutBeforeTaxKop > 0, "Assistant payroll must accrue shift + sterilization bonus");
+
+		const consolidated = calculateConsolidatedStaffPayroll({
+			clinicName: "Клиника Ведомость",
+			periodStartIso: "2026-08-01",
+			periodEndIso: "2026-08-31",
+			doctors: [{
+				employeeId: "doc-smoke",
+				employeeTabNumber: "001",
+				employeeFullName: "Врач Тестовый",
+				specialtyId: "therapist",
+				periodStartIso: "2026-08-01",
+				periodEndIso: "2026-08-31",
+				services: [],
+			}],
+			assistants: [],
+		});
+		assert.equal(consolidated.clinicName, "Клиника Ведомость");
+		assert.equal(consolidated.totalEmployeesCount, 1);
+		assert.equal(consolidated.records.length, 1);
+		assert.equal(consolidated.records[0]?.employeeFullName, "Врач Тестовый");
+
+		const periodRes = calculateDoctorPeriodPayroll({
+			doctorId: "doc-smoke",
+			doctorName: "Врач Тестовый",
+			specialtyId: "therapist",
+			periodStartIso: "2026-08-01",
+			periodEndIso: "2026-08-31",
+			services: [],
+		});
+		const csv = generateDoctorPayrollCsv([periodRes]);
+		assert.ok(csv.includes("Врач Тестовый"), "CSV export must include doctor full name");
+		assert.ok(csv.includes(";"), "CSV export must use semicolon delimiter for Excel RU");
+
+		const modalHtml = renderToStaticMarkup(
+			React.createElement(DoctorPayrollStudioModal, {
+				isOpen: true,
+				onClose: () => {},
+				clinicName: "Клиника Ведомость",
+				doctorsList: [],
+				orders: [],
+			}),
+		);
+		assert.ok(modalHtml.includes('data-testid="payroll-studio-primary-cta"'), "Payroll modal must render Primary CTA");
 	});
 
 	it("1.2 Computes doctor piecework with automatic lab/material deduction and clinical directions", () => {

@@ -390,9 +390,9 @@ describe("CBCT Oblique MPR Rotation, Sub-Voxel Trilinear & Interactive Navigatio
 	describe("9. Transformed Canvas Pointer Mapping", () => {
 		it("maps pointer correctly with zoom and pan applied", () => {
 			const transform: ViewportTransform = { zoom: 2.0, panX: 20, panY: 20 };
-			const pointer = { x: 100, y: 100 };
-			const worldMm = mapCanvasPointerToWorldMmWithTransform(
-				pointer,
+			// At (260, 180) with pan=(20,20), zoom=2.0 -> untransformed=(120,80), offset=(+20,-20)px -> (+10,-10,0)mm
+			const interiorMm = mapCanvasPointerToWorldMmWithTransform(
+				{ x: 260, y: 180 },
 				{ width: 200, height: 200 },
 				"axial",
 				{ x: 0, y: 0, z: 0 },
@@ -400,10 +400,23 @@ describe("CBCT Oblique MPR Rotation, Sub-Voxel Trilinear & Interactive Navigatio
 				transform,
 				testVolume,
 			);
+			assert.equal(interiorMm.x, 10);
+			assert.equal(interiorMm.y, -10);
+			assert.equal(interiorMm.z, 0);
 
-			assert.equal(typeof worldMm.x, "number");
-			assert.equal(typeof worldMm.y, "number");
-			assert.equal(typeof worldMm.z, "number");
+			// At (100, 100) with pan=(20,20), zoom=2.0 -> untransformed=(40,40), offset=(-60,-60)px -> -30mm clamped to -20mm volume bound
+			const clampedMm = mapCanvasPointerToWorldMmWithTransform(
+				{ x: 100, y: 100 },
+				{ width: 200, height: 200 },
+				"axial",
+				{ x: 0, y: 0, z: 0 },
+				DEFAULT_OBLIQUE_ROTATION,
+				transform,
+				testVolume,
+			);
+			assert.equal(clampedMm.x, -20);
+			assert.equal(clampedMm.y, -20);
+			assert.equal(clampedMm.z, 0);
 		});
 
 		it("maps pointer correctly taking into account 3D oblique rotation angles", () => {

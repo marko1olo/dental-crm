@@ -186,9 +186,14 @@ describe("🏛️ DocumentsStudioModal: Mandates 8e, 8am & Apple HIG", () => {
 });
 
 describe("🏛️ Single-Shell Studio Mounting & Deep Links (Mandate 8aq)", () => {
-	it("3.1. WorkspaceStudioOverlayHost монтируется и рендерится без ошибок", () => {
-		const html = renderToString(<WorkspaceStudioOverlayHost />);
-		assert.ok(html !== undefined);
+	it("3.1. WorkspaceStudioOverlayHost возвращает пустоту без активного оверлея и DocumentsStudioModal уважает isOpen=false", () => {
+		const hostHtml = renderToString(<WorkspaceStudioOverlayHost />);
+		assert.strictEqual(hostHtml, "");
+
+		const closedModalHtml = renderToString(
+			<DocumentsStudioModal isOpen={false} onClose={() => {}} />,
+		);
+		assert.strictEqual(closedModalHtml, "");
 	});
 
 	it("3.2. routeResolver маршрутизирует #documents и #consents в единый каркас", () => {
