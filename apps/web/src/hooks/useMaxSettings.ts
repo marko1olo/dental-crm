@@ -45,7 +45,10 @@ import { logger } from "../utils/logger";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { denteAdminSecretRequestHeaders } from "../AppHelpers";
+import {
+	denteClinicalMutationHeaders,
+	denteClinicalReadHeaders,
+} from "../lib/denteRequestHeaders";
 import { actionFailureToast, type PanelSubject } from "../lib/panelStateText";
 
 export interface MaxStaffRoutingRule {
@@ -341,7 +344,7 @@ export function useMaxSettings() {
 		setLoadState({ phase: "loading" });
 		try {
 			const res = await fetch("/api/max/settings", {
-				headers: denteAdminSecretRequestHeaders(),
+				headers: denteClinicalReadHeaders(),
 			});
 			// Тело читается строкой один раз: у `res.json()` на пустом ответе и на
 			// HTML от прокси исключение с английским текстом.
@@ -381,7 +384,7 @@ export function useMaxSettings() {
 	const checkStatus = useCallback(async () => {
 		try {
 			const res = await fetch("/api/max/status", {
-				headers: denteAdminSecretRequestHeaders(),
+				headers: denteClinicalReadHeaders(),
 			});
 			if (res.ok) {
 				setStatus((await res.json()) as MaxConnectionStatus);
@@ -434,7 +437,7 @@ export function useMaxSettings() {
 			const res = await fetch("/api/max/settings", {
 				method: "PUT",
 				headers: {
-					...denteAdminSecretRequestHeaders(),
+					...denteClinicalMutationHeaders(),
 					"Content-Type": "application/json",
 				},
 				body: JSON.stringify(body),

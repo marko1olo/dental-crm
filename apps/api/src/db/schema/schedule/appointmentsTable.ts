@@ -47,6 +47,7 @@ export const appointments = pgTable(
 		toothNumber: integer("tooth_number"),
 		diagnosisMkb10: text("diagnosis_mkb10"),
 		isOverbooking: boolean("is_overbooking").notNull().default(false),
+		isTrainingSandbox: boolean("is_training_sandbox").notNull().default(false),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.defaultNow()
 			.notNull(),

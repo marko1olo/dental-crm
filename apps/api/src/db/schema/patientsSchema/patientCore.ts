@@ -48,6 +48,7 @@ export const patients = pgTable(
 		 */
 		mergedIntoPatientId: uuid("merged_into_patient_id"),
 		isSynced: boolean("is_synced").notNull().default(false),
+		isTrainingSandbox: boolean("is_training_sandbox").notNull().default(false),
 		version: integer("version").notNull().default(1),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()

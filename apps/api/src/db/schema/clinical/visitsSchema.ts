@@ -45,6 +45,7 @@ export const visits = pgTable(
 		draftAutosave: jsonb("draft_autosave"), // Store the transient UI VisitDraftAutosave payload
 		hygieneIndices: jsonb("hygiene_indices"), // OHI-S & clinical hygiene indices: { ohi_s, debris, calculus, date }
 		signedAt: timestamp("signed_at", { withTimezone: true }),
+		isTrainingSandbox: boolean("is_training_sandbox").notNull().default(false),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),

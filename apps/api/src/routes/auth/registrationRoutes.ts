@@ -9,13 +9,14 @@ import {
 	organizations,
 	users,
 } from "../../db/schema.js";
+import { signTokenWithKeyRing } from "../../security/keyRing.js";
 import { resetRateLimit } from "../../security/rateLimit.js";
-import { hashCredential, signToken } from "../../utils/cryptoHelper.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
+import { hashCredential } from "../../utils/cryptoHelper.js";
 import {
 	authSchemaMessage,
 	readUnderBypass,
 	replyPreTenantPolicyFailure,
-	TOKEN_SECRET,
 } from "./tokenHelpers.js";
 import {
 	registerBodySchema,
@@ -185,9 +186,8 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 			}
 			const owner = created.owner;
 
-			const token = signToken(
+			const { token } = signTokenWithKeyRing(
 				{ organizationId: org.id, clinicName: org.name },
-				TOKEN_SECRET(),
 				60 * 60 * 24,
 			);
 
@@ -397,7 +397,17 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 					});
 				}
 
-				return { organization, owner: ownerUser };
+				const issued = await issueStaffSession({
+					organizationId: organization.id,
+					user: ownerUser,
+					ttlSeconds: 60 * 60 * 24 * 7,
+					sessionId: initialSessionId,
+					request,
+					tx,
+					updateUserCurrentSession: false,
+				});
+
+				return { organization, owner: ownerUser, staffToken: issued.staffToken };
 			});
 
 			const org = created.organization;
@@ -407,7 +417,7 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 					message: "Не удалось создать организацию.",
 				});
 			const user = created.owner;
-			if (!user)
+			if (!user || !created.staffToken)
 				return reply.code(500).send({
 					error: "InternalError",
 					message: "Не удалось создать профиль владельца.",
@@ -415,22 +425,11 @@ export function registerRegistrationRoutes(app: FastifyInstance): void {
 
 			resetRateLimit(request);
 
-			const clinicToken = signToken(
+			const { token: clinicToken } = signTokenWithKeyRing(
 				{ organizationId: org.id, clinicName: org.name },
-				TOKEN_SECRET(),
 				60 * 60 * 24 * 7,
 			);
-			const token = signToken(
-				{
-					userId: user.id,
-					fullName: user.fullName,
-					role: user.role,
-					organizationId: org.id,
-					...(user.currentSessionId ? { sessionId: user.currentSessionId } : {}),
-				},
-				TOKEN_SECRET(),
-				60 * 60 * 24 * 7,
-			);
+			const token = created.staffToken;
 			return reply.code(201).send({
 				ok: true,
 				clinicToken,

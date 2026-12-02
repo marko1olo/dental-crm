@@ -4,18 +4,24 @@ import {
 	updateStaffAuthorityGrantsSchema,
 } from "@dental/shared";
 import { eq } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../../../core/routeFactories.js";
+import {
+	defineStreamRoute,
+	defineTenantQuery,
+} from "../../../core/routeFactories.js";
 import { recordAuditEventInDb } from "../../../db/auditQuery.js";
-import { withSavepoint, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
+import { withSavepoint, withTenantReadCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
 import {
 	listDoctorCommissionRatesInDb,
 	setDoctorCommissionRateInDb,
 } from "../../../db/settingsQuery.js";
 import { grantStaffAuthorityInDb } from "../../../db/staffAuthorityQuery.js";
-import { getRequestIdentity } from "../../../security/identity.js";
+import {
+	getRequestIdentity,
+	invalidateStaffSessionCache,
+} from "../../../security/identity.js";
 import {
 	invalidateRoleMatrixCache,
 	requirePermission,
@@ -24,7 +30,6 @@ import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempoten
 import {
 	extractRouteParam,
 	parseSettingsPayload,
-	requireSettingsAccess,
 	requireSettingsMutationAccess,
 	settingsDomainMessage,
 	staffAuthorityMutationRejection,
@@ -84,14 +89,25 @@ function readRoleMatrixOverrides(
 }
 
 export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance): void {
-	defineStreamRoute(app, {
+	const staffSettingsAuth = {
+		allowClinicTokenWithoutStaff: true,
+		allowAdminSecretBypass: true,
+	} as const;
+	const staffWritePermission = {
+		customCheck: async (
+			_principal: unknown,
+			request: FastifyRequest,
+			reply: FastifyReply,
+		) => Boolean(await requireSettingsMutationAccess(request, reply)),
+	} as const;
+
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/settings/staff/commissions",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireSettingsAccess(request, reply);
-			if (!orgId) return;
-			const commissions = await withTenantReadCtx(orgId, () => listDoctorCommissionRatesInDb(orgId));
+		permission: { anyOf: ["settings.read", "payroll.read"] },
+		authOptions: staffSettingsAuth,
+		handler: async ({ tx, organizationId }) => {
+			const commissions = await listDoctorCommissionRatesInDb(organizationId, tx);
 			return { commissions };
 		},
 	});
@@ -99,9 +115,9 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 	defineStreamRoute(app, {
 		method: "PUT",
 		path: "/api/settings/staff/:staffId/commission",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-		const orgId = await requireSettingsMutationAccess(request, reply);
+		permission: staffWritePermission,
+		authOptions: staffSettingsAuth,
+		handler: async ({ principal, organizationId: orgId, runWriteTx, request, reply }) => {
 		if (!orgId) return;
 
 		const idempotencyKey = extractIdempotencyKey(request);
@@ -134,7 +150,7 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 			};
 		}
 		try {
-			const saved = await withTenantWriteCtx(orgId, async (tx) => {
+			const saved = await runWriteTx(async (tx) => {
 				const rate = await setDoctorCommissionRateInDb(
 					orgId,
 					staffId,
@@ -153,7 +169,7 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 								entityType: "doctor_commission",
 								entityId: staffId,
 								action: "STAFF_COMMISSION_UPDATED",
-								actorUserId: getRequestIdentity(request).userId,
+								actorUserId: principal?.userId ?? null,
 							},
 							spTx,
 						),
@@ -192,9 +208,9 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 	defineStreamRoute(app, {
 		method: "PUT",
 		path: "/api/settings/staff/:staffId/authority",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-		const orgId = await requireSettingsAccess(request, reply);
+		permission: "settings.write",
+		authOptions: staffSettingsAuth,
+		handler: async ({ organizationId: orgId, request, reply }) => {
 		if (!orgId) return;
 
 		const idempotencyKey = extractIdempotencyKey(request);
@@ -259,6 +275,7 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 				authorityStaffIdParam,
 				input,
 			);
+			invalidateStaffSessionCache(authorityStaffIdParam, granter.organizationId);
 			return staffAuthorityStateSchema.parse(state);
 		} catch (error) {
 			return staffAuthorityMutationRejection(reply, error);
@@ -266,20 +283,17 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/settings/role-matrix",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireSettingsAccess(request, reply);
-			if (!orgId) return;
-			const [org] = await withTenantReadCtx(orgId, async (tx) =>
-				tx
-					.select()
-					.from(schema.organizations)
-					.where(eq(schema.organizations.id, orgId))
-					.limit(1),
-			);
+		permission: { anyOf: ["settings.read", "settings.write"] },
+		authOptions: staffSettingsAuth,
+		handler: async ({ tx, organizationId: orgId }) => {
+			const [org] = await tx
+				.select()
+				.from(schema.organizations)
+				.where(eq(schema.organizations.id, orgId))
+				.limit(1);
 			const roleMatrix = readRoleMatrixOverrides(org?.workspaceFeatureFlags);
 			return { ok: true, matrix: roleMatrix };
 		},
@@ -288,9 +302,9 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 	defineStreamRoute(app, {
 		method: "PUT",
 		path: "/api/settings/role-matrix",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-		const orgId = await requireSettingsMutationAccess(request, reply);
+		permission: staffWritePermission,
+		authOptions: staffSettingsAuth,
+		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) => {
 		if (!orgId) return;
 
 		const idempotencyKey = extractIdempotencyKey(request);
@@ -318,7 +332,7 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 
 		const updatedOverrides = parsedMatrix.data.matrix;
 
-		const updated = await withTenantWriteCtx(orgId, async (tx) => {
+		const updated = await runWriteTx(async (tx) => {
 			const [org] = await tx
 				.select()
 				.from(schema.organizations)
@@ -348,6 +362,7 @@ export function registerStaffCommissionAndAuthorityRoutes(app: FastifyInstance):
 		}
 
 		invalidateRoleMatrixCache(orgId);
+		invalidateStaffSessionCache(undefined, orgId);
 
 		return { ok: true, matrix: updatedOverrides };
 		},

@@ -47,7 +47,7 @@ export class OmnichannelTokenVault {
 					"TELEGRAM_TOKEN_VAULT_MASTER_KEY",
 					"APP_SECRET",
 				],
-				"DENTE_CLINIC_OMNICHANNEL_VAULT_MASTER_KEY_2026",
+				undefined,
 				"OmnichannelTokenVault",
 			);
 		} catch (err: unknown) {

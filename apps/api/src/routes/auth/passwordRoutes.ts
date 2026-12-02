@@ -10,12 +10,13 @@ import {
 import {
 	ADMIN_ROLES,
 	getRequestIdentity,
-	invalidateStaffSessionCache,
+	verifyActiveStaffSession,
 } from "../../security/identity.js";
+import { verifyTokenWithKeyRing } from "../../security/keyRing.js";
+import { revokeAllStaffSessionsForUser } from "../../security/staffSessionService.js";
 import {
 	hashCredential,
 	verifyCredential,
-	verifyToken,
 } from "../../utils/cryptoHelper.js";
 import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
 import {
@@ -26,7 +27,6 @@ import {
 	configuredAdminSetupKey,
 	readUnderBypass,
 	replyPreTenantPolicyFailure,
-	TOKEN_SECRET,
 } from "./tokenHelpers.js";
 import {
 	clinicSetPasswordBodySchema,
@@ -297,6 +297,13 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 						reason: "Смена PIN-кода сотрудника",
 					});
 				}
+				await revokeAllStaffSessionsForUser({
+					organizationId: pinOrganizationId,
+					userId: body.userId,
+					reason: "pin_changed",
+					actorUserId: identity.userId ?? body.userId,
+					tx,
+				});
 				return true;
 			});
 			if (!pinUpdated) {
@@ -305,7 +312,6 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 					message: "Сотрудник не найден в организации.",
 				});
 			}
-			invalidateStaffSessionCache(body.userId, pinOrganizationId);
 
 			return reply.send({ ok: true, message: "PIN сотрудника обновлён." });
 		},
@@ -320,15 +326,26 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 			const staffToken = Array.isArray(staffHeader)
 				? staffHeader[0]
 				: staffHeader;
-			const payload = staffToken
-				? verifyToken(staffToken, TOKEN_SECRET())
-				: null;
+			let payload: Record<string, unknown> | null = null;
+			try {
+				payload = staffToken ? verifyTokenWithKeyRing(staffToken) : null;
+			} catch {
+				payload = null;
+			}
 
 			// AUTH first, then body — same order as set-password.
-			if (!payload?.userId)
+			if (!payload || typeof payload.userId !== "string")
 				return reply
 					.code(401)
 					.send({ error: "AuthRequired", message: "Требуется авторизация." });
+			const sessionOk = await verifyActiveStaffSession(
+				request,
+				reply,
+				typeof payload.organizationId === "string" ? payload.organizationId : null,
+				payload.userId,
+				typeof payload.sessionId === "string" ? payload.sessionId : null,
+			);
+			if (!sessionOk) return;
 			const parsed = updatePasswordBodySchema.safeParse(request.body ?? {});
 			if (!parsed.success) {
 				const message = authSchemaMessage(
@@ -393,8 +410,14 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 							eq(users.organizationId, user.organizationId),
 						),
 					);
+				await revokeAllStaffSessionsForUser({
+					organizationId: user.organizationId,
+					userId: user.id,
+					reason: "password_changed",
+					actorUserId: user.id,
+					tx,
+				});
 			});
-			invalidateStaffSessionCache(user.id, user.organizationId);
 
 			return reply.send({ ok: true, message: "Пароль успешно изменен." });
 		},
@@ -409,15 +432,26 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 			const staffToken = Array.isArray(staffHeader)
 				? staffHeader[0]
 				: staffHeader;
-			const payload = staffToken
-				? verifyToken(staffToken, TOKEN_SECRET())
-				: null;
+			let payload: Record<string, unknown> | null = null;
+			try {
+				payload = staffToken ? verifyTokenWithKeyRing(staffToken) : null;
+			} catch {
+				payload = null;
+			}
 
 			// AUTH first, then body — same order as set-pin.
-			if (!payload?.userId)
+			if (!payload || typeof payload.userId !== "string")
 				return reply
 					.code(401)
 					.send({ error: "AuthRequired", message: "Требуется авторизация." });
+			const sessionOk = await verifyActiveStaffSession(
+				request,
+				reply,
+				typeof payload.organizationId === "string" ? payload.organizationId : null,
+				payload.userId,
+				typeof payload.sessionId === "string" ? payload.sessionId : null,
+			);
+			if (!sessionOk) return;
 			const parsed = updatePinBodySchema.safeParse(request.body ?? {});
 			if (!parsed.success) {
 				const message = authSchemaMessage(
@@ -482,6 +516,13 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 							eq(users.organizationId, user.organizationId),
 						),
 					);
+				await revokeAllStaffSessionsForUser({
+					organizationId: user.organizationId,
+					userId: user.id,
+					reason: "pin_changed",
+					actorUserId: user.id,
+					tx,
+				});
 			});
 
 			return reply.send({ ok: true, message: "PIN-код успешно изменен." });

@@ -14,7 +14,6 @@ const IT_ADMIN_CAPABLE_ROLES: ReadonlySet<SettingsStaffRole> = new Set([
 	"owner",
 	"system_admin",
 	"head_doctor",
-	"admin",
 ]);
 
 const perms = (...list: string[]): ReadonlySet<string> => new Set(["authenticated", ...list]);
@@ -40,7 +39,7 @@ const ROLE_SETTINGS_PERMISSIONS: Record<SettingsStaffRole, ReadonlySet<string>> 
 		"payroll.read", "payroll.read.own", "inventory.read", "inventory.write",
 		"settings.read", "settings.write", "egisz.submit", "communications.read",
 		"communications.write", "agent.read", "agent.write", "workstation.read",
-		"workstation.write", "system.it_admin", "system.secrets.read", "system.secrets.write",
+		"workstation.write",
 	),
 	head_doctor: perms(
 		"schedule.read", "schedule.write", "patients.read", "patients.write",

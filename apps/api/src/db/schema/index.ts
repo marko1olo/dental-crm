@@ -27,4 +27,5 @@ export * from "./warranties.js";
 export * from "./dentalLabOrders.js";
 export * from "./intraoralScans.js";
 export * from "./hardware.js";
+export * from "./settingsV2.js";
 export * from "./integrations/medflexSchema.js";

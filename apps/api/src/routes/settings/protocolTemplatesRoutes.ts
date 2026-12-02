@@ -1,4 +1,4 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import {
@@ -9,7 +9,6 @@ import {
 import {
 	parseSettingsPayload,
 	protocolTemplateMutationRejection,
-	requireSettingsAccess,
 	requireSettingsMutationAccess,
 } from "./helpers.js";
 import {
@@ -49,12 +48,24 @@ export function registerProtocolTemplatesRoutes(app: FastifyInstance): void {
 	 * документов и нужных снимков. Без записи клиника не могла ни завести свой
 	 * протокол, ни исправить пришедший с посевом.
 	 */
+	const protocolWriteAuth = {
+		allowClinicTokenWithoutStaff: true,
+		allowAdminSecretBypass: true,
+	} as const;
+	const protocolWritePermission = {
+		customCheck: async (
+			_principal: unknown,
+			request: FastifyRequest,
+			reply: FastifyReply,
+		) => Boolean(await requireSettingsMutationAccess(request, reply)),
+	} as const;
+
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/settings/protocols",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireSettingsMutationAccess(request, reply);
+		permission: protocolWritePermission,
+		authOptions: protocolWriteAuth,
+		handler: async ({ organizationId: orgId, request, reply }) => {
 			if (!orgId) return;
 			const input = parseSettingsPayload<CreateProtocolTemplateInput>(
 				createProtocolTemplateSchema,
@@ -86,9 +97,9 @@ export function registerProtocolTemplatesRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "PUT",
 		path: "/api/settings/protocols/:templateId",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireSettingsMutationAccess(request, reply);
+		permission: protocolWritePermission,
+		authOptions: protocolWriteAuth,
+		handler: async ({ organizationId: orgId, request, reply }) => {
 			if (!orgId) return;
 			const paramsParsed = protocolTemplateIdParamsSchema.safeParse(
 				request.params,
@@ -112,9 +123,6 @@ export function registerProtocolTemplatesRoutes(app: FastifyInstance): void {
 					message: protocolTemplateUpdateValidationMessage,
 				};
 			}
-			// Тело из одних неизвестных полей после разбора неотличимо от пустого. Ответ
-			// 200 на запрос, который ничего не меняет, означал бы, что администратор
-			// считает шаблон исправленным, а на приёме подставится прежний.
 			if (Object.keys(input).length === 0) {
 				reply.code(400);
 				return {
@@ -141,18 +149,12 @@ export function registerProtocolTemplatesRoutes(app: FastifyInstance): void {
 		},
 	});
 
-	/**
-	 * Удаление шаблона. Настоящее, а не отключение: на protocol_templates.id не
-	 * ссылается ни одна таблица и признака активности у шаблона нет, поэтому рвать
-	 * нечего — в отличие от услуги прайса, за которой стоят позиции лечения и
-	 * счёта. Экран обещает оператору именно удаление.
-	 */
 	defineStreamRoute(app, {
 		method: "DELETE",
 		path: "/api/settings/protocols/:templateId",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireSettingsMutationAccess(request, reply);
+		permission: protocolWritePermission,
+		authOptions: protocolWriteAuth,
+		handler: async ({ organizationId: orgId, request, reply }) => {
 			if (!orgId) return;
 			const paramsParsed = protocolTemplateIdParamsSchema.safeParse(
 				request.params,

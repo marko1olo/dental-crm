@@ -10,7 +10,9 @@ import {
 	uuid,
 	varchar,
 } from "drizzle-orm/pg-core";
-import { organizations } from "./auth.js";
+import { clinics, organizations } from "./auth.js";
+import { chairs } from "./schedule/chairsTable.js";
+import { workstationProfiles } from "./settingsV2.js";
 
 /**
  * clinic_hardware_devices
@@ -24,6 +26,16 @@ export const clinicHardwareDevices = pgTable(
 		organizationId: uuid("organization_id")
 			.notNull()
 			.references(() => organizations.id),
+		clinicId: uuid("clinic_id").references(() => clinics.id, {
+			onDelete: "set null",
+		}),
+		workstationId: uuid("workstation_id").references(
+			() => workstationProfiles.id,
+			{ onDelete: "cascade" },
+		),
+		chairId: uuid("chair_id").references(() => chairs.id, {
+			onDelete: "set null",
+		}),
 		presetId: varchar("preset_id", { length: 64 }).notNull(),
 		name: varchar("name", { length: 255 }).notNull(),
 		vendor: varchar("vendor", { length: 128 }).notNull(),
@@ -49,6 +61,10 @@ export const clinicHardwareDevices = pgTable(
 	(t) => ({
 		organizationIdIdx: index("clinic_hardware_devices_organization_id_idx").on(
 			t.organizationId,
+		),
+		workstationIdx: index("idx_hardware_devices_workstation").on(
+			t.organizationId,
+			t.workstationId,
 		),
 	}),
 );

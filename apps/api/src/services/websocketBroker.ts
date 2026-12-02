@@ -133,6 +133,7 @@ export type WsClientSocket =
 	| {
 			readyState: number;
 			ping?: () => void;
+			close?: (code?: number, reason?: string) => void;
 			terminate: () => void;
 			on?: (event: string, listener: (...args: unknown[]) => void) => void;
 			send: (data: string, cb?: (err?: Error) => void) => void;
@@ -242,6 +243,45 @@ export const wsBroker = {
 				clients.delete(conn);
 			});
 		}
+	},
+	disconnectUser(
+		organizationId: string,
+		userId: string,
+		reason = "session_revoked",
+	): number {
+		let closedCount = 0;
+		for (const client of Array.from(clients.keys())) {
+			if (client.organizationId !== organizationId) continue;
+			if (client.userId !== userId) continue;
+			try {
+				wsBroker.removePresence(client.ws);
+			} catch (err: unknown) {
+				logger.debug(
+					{ err: safeLogError(err), organizationId, userId },
+					"WS presence removal failed during disconnectUser",
+				);
+			}
+			try {
+				if (typeof client.ws.close === "function") {
+					client.ws.close(4401, reason);
+				} else {
+					client.ws.terminate();
+				}
+			} catch (err: unknown) {
+				logger.debug(
+					{ err: safeLogError(err), organizationId, userId },
+					"WS close failed during disconnectUser, forcing terminate",
+				);
+				try {
+					client.ws.terminate();
+				} catch {
+					// Already torn down
+				}
+			}
+			clients.delete(client);
+			closedCount += 1;
+		}
+		return closedCount;
 	},
 	updatePresence(
 		ws: WsClientSocket,

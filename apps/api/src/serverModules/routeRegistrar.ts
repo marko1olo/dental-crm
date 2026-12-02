@@ -86,6 +86,7 @@ import { registerFiscalReceiptRoutes } from "../routes/fiscal/fiscalReceiptRoute
 import { registerSbpRoutes as registerSbpQrRoutes } from "../routes/sbp/index.js";
 import { registerScheduleRoutes } from "../routes/schedule.js";
 import { registerSettingsRoutes } from "../routes/settings.js";
+import { registerSettingsV2Routes } from "../routes/settingsV2/index.js";
 import { registerDoctorPreferencesRoutes } from "../routes/doctorPreferencesRoutes.js";
 import { registerPayrollRoutes } from "../routes/payroll.js";
 import { registerStaffRoutes } from "../routes/staff.js";
@@ -209,6 +210,7 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 	await registerPricelistRoutes(app);
 	await registerScheduleRoutes(app);
 	await registerSettingsRoutes(app);
+	await registerSettingsV2Routes(app);
 	await registerDoctorPreferencesRoutes(app);
 	await registerPayrollRoutes(app);
 	await registerStaffRoutes(app);

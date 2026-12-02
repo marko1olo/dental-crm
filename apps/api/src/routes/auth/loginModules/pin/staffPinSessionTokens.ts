@@ -6,11 +6,11 @@
  */
 
 import crypto from "node:crypto";
-import { and, eq } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
-import { withTenantCtx } from "../../../../db/rls.js";
+import { withTenantWriteCtx } from "../../../../db/rls.js";
 import { auditEvents, users } from "../../../../db/schema.js";
-import { invalidateStaffSessionCache } from "../../../../security/identity.js";
+import { signTokenWithKeyRing } from "../../../../security/keyRing.js";
+import { issueStaffSession } from "../../../../security/staffSessionService.js";
 import {
 	DEMO_ADMIN_ID,
 	DEMO_DOCTOR_1_ID,
@@ -20,8 +20,7 @@ import {
 	DEMO_OWNER_ID,
 	DEMO_SHOWCASE_ORG_ID,
 } from "../../../../services/demo/deepDemoSeeder.js";
-import { signToken } from "../../../../utils/cryptoHelper.js";
-import { demoLoginAllowed, TOKEN_SECRET } from "../../tokenHelpers.js";
+import { demoLoginAllowed } from "../../tokenHelpers.js";
 
 export interface StaffAuthResponseUser {
 	id: string;
@@ -49,37 +48,17 @@ export async function issueStaffSessionToken(params: {
 	callerUserId?: string | null | undefined;
 }): Promise<StaffAuthSuccessResult> {
 	const { orgId, user, request, actionType, isSwitchingToAnotherUser, callerUserId } = params;
-	const sessionId = crypto.randomUUID();
 
-	// Обновление ID текущей сессии сотрудника в БД
+	let staffToken: string;
 	try {
-		await withTenantCtx(orgId, async (tx) => {
-			await tx
-				.update(users)
-				.set({ currentSessionId: sessionId })
-				.where(and(eq(users.id, user.id), eq(users.organizationId, orgId)));
-		});
-		invalidateStaffSessionCache(user.id, orgId);
-	} catch (sessErr) {
-		request.log.warn({ sessErr }, "[STAFF_SESSION_UPDATE_WARN]");
-	}
-
-	// Выпуск JWT токена на 8 часов рабочей смены
-	const staffToken = signToken(
-		{
-			userId: user.id,
-			fullName: user.fullName,
-			role: user.role,
-			organizationId: orgId,
-			sessionId,
-		},
-		TOKEN_SECRET(),
-		60 * 60 * 8,
-	);
-
-	// Аудит входа под RLS-контекстом тенанта
-	try {
-		await withTenantCtx(orgId, async (tx) => {
+		const issued = await withTenantWriteCtx(orgId, async (tx) => {
+			const res = await issueStaffSession({
+				organizationId: orgId,
+				user,
+				ttlSeconds: 60 * 60 * 8,
+				request,
+				tx,
+			});
 			if (actionType === "unlock") {
 				await tx.insert(auditEvents).values({
 					organizationId: orgId,
@@ -102,9 +81,22 @@ export async function issueStaffSessionToken(params: {
 						: `Сотрудник ${user.fullName} продлил сессию в роли: ${dbRole}`,
 				});
 			}
+			return res;
 		});
-	} catch (auditErr) {
-		request.log.warn({ auditErr }, "[STAFF_AUDIT_LOG_WARN]");
+		staffToken = issued.staffToken;
+	} catch (sessErr) {
+		request.log.warn({ sessErr }, "[STAFF_SESSION_UPDATE_WARN]");
+		const fallback = signTokenWithKeyRing(
+			{
+				userId: user.id,
+				fullName: user.fullName,
+				role: user.role,
+				organizationId: orgId,
+				sessionId: crypto.randomUUID(),
+			},
+			60 * 60 * 8,
+		);
+		staffToken = fallback.token;
 	}
 
 	return {
@@ -156,7 +148,7 @@ export function handleDemoRoleSwitch(params: {
 		}
 	}
 
-	const newStaffToken = signToken(
+	const { token: newStaffToken } = signTokenWithKeyRing(
 		{
 			userId,
 			fullName,
@@ -164,7 +156,6 @@ export function handleDemoRoleSwitch(params: {
 			organizationId: orgId,
 			sessionId: crypto.randomUUID(),
 		},
-		TOKEN_SECRET(),
 		60 * 60 * 8,
 	);
 

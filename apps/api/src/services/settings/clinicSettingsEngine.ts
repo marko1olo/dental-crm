@@ -1,0 +1,613 @@
+/**
+ * apps/api/src/services/settings/clinicSettingsEngine.ts
+ *
+ * Единый движок 4-уровневых настроек DENTE CRM (`User > Workstation > Branch > Org > Default`),
+ * атомарных пакетных обновлений с журналом `settings_audit_log`, 1-клик откатом батча,
+ * и уведомлениями PostgreSQL (`NOTIFY dente_settings_changed`).
+ */
+
+import crypto from "node:crypto";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import {
+	SETTINGS_BY_KEY,
+	SETTINGS_REGISTRY,
+	type SettingScopeType,
+} from "@dental/shared";
+import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import {
+	clinicSettingsV2,
+	settingsAuditLog,
+	workstationProfiles,
+} from "../../db/schema.js";
+
+const SETTINGS_REGISTRY_BY_KEY = SETTINGS_BY_KEY;
+
+const CASCADE_ORDER: readonly SettingScopeType[] = [
+	"user",
+	"workstation",
+	"branch",
+	"org",
+];
+
+export type SettingsChangeSource =
+	| "ui"
+	| "onboarding"
+	| "ai_copilot"
+	| "json_import"
+	| "branch_clone"
+	| "rollback"
+	| "api";
+
+export interface ResolveSettingsContext {
+	branchId?: string | null | undefined;
+	workstationId?: string | null | undefined;
+	userId?: string | null | undefined;
+	section?: string | undefined;
+	keys?: readonly string[] | undefined;
+	tx?: TenantDb | undefined;
+}
+
+export interface EffectiveSettingEntry {
+	key: string;
+	value: unknown;
+	effectiveScope: SettingScopeType | "default";
+	effectiveScopeId: string | null;
+	valueVersion: number;
+	updatedAt: string | null;
+}
+
+export async function resolveEffectiveSettings(
+	organizationId: string,
+	ctx: ResolveSettingsContext = {},
+): Promise<Record<string, EffectiveSettingEntry>> {
+	const scopeIds = new Map<SettingScopeType, string>([["org", organizationId]]);
+	if (ctx.branchId) scopeIds.set("branch", ctx.branchId);
+	if (ctx.workstationId) scopeIds.set("workstation", ctx.workstationId);
+	if (ctx.userId) scopeIds.set("user", ctx.userId);
+
+	const run = async (tx: TenantDb) => {
+		const conditions = [
+			eq(clinicSettingsV2.organizationId, organizationId),
+			inArray(clinicSettingsV2.scopeId, Array.from(new Set(scopeIds.values()))),
+		];
+		if (ctx.keys && ctx.keys.length > 0) {
+			conditions.push(inArray(clinicSettingsV2.settingKey, [...ctx.keys]));
+		}
+
+		const rows = await tx
+			.select()
+			.from(clinicSettingsV2)
+			.where(and(...conditions));
+
+		const rowsByKey = new Map<
+			string,
+			Array<typeof clinicSettingsV2.$inferSelect>
+		>();
+		for (const row of rows) {
+			const bucket = rowsByKey.get(row.settingKey);
+			if (bucket) {
+				bucket.push(row);
+			} else {
+				rowsByKey.set(row.settingKey, [row]);
+			}
+		}
+
+		const resolved: Record<string, EffectiveSettingEntry> = {};
+
+		const defs = ctx.keys?.length
+			? SETTINGS_REGISTRY.filter((def) => ctx.keys?.includes(def.key))
+			: ctx.section
+				? SETTINGS_REGISTRY.filter((def) => def.section === ctx.section)
+				: SETTINGS_REGISTRY;
+
+		for (const def of defs) {
+			const candidates = rowsByKey.get(def.key) ?? [];
+			let chosen: typeof clinicSettingsV2.$inferSelect | undefined;
+			for (const scopeType of CASCADE_ORDER) {
+				const expectedScopeId = scopeIds.get(scopeType);
+				if (!expectedScopeId) continue;
+				const match = candidates.find(
+					(row) => row.scopeType === scopeType && row.scopeId === expectedScopeId,
+				);
+				if (match) {
+					chosen = match;
+					break;
+				}
+			}
+
+			resolved[def.key] = chosen
+				? {
+						key: def.key,
+						value: chosen.valueJson,
+						effectiveScope: chosen.scopeType as SettingScopeType,
+						effectiveScopeId: chosen.scopeId,
+						valueVersion: chosen.valueVersion,
+						updatedAt: chosen.updatedAt.toISOString(),
+					}
+				: {
+						key: def.key,
+						value: def.defaultValue,
+						effectiveScope: "default",
+						effectiveScopeId: null,
+						valueVersion: 0,
+						updatedAt: null,
+					};
+		}
+
+		// Also include custom persisted keys requested outside static registry if explicitly queried
+		for (const [key, list] of rowsByKey.entries()) {
+			if (resolved[key]) continue;
+			if (ctx.section) continue;
+			let chosen: typeof clinicSettingsV2.$inferSelect | undefined;
+			for (const scopeType of CASCADE_ORDER) {
+				const expectedScopeId = scopeIds.get(scopeType);
+				if (!expectedScopeId) continue;
+				const match = list.find(
+					(row) => row.scopeType === scopeType && row.scopeId === expectedScopeId,
+				);
+				if (match) {
+					chosen = match;
+					break;
+				}
+			}
+			if (chosen) {
+				resolved[key] = {
+					key,
+					value: chosen.valueJson,
+					effectiveScope: chosen.scopeType as SettingScopeType,
+					effectiveScopeId: chosen.scopeId,
+					valueVersion: chosen.valueVersion,
+					updatedAt: chosen.updatedAt.toISOString(),
+				};
+			}
+		}
+
+		return resolved;
+	};
+
+	return ctx.tx ? run(ctx.tx) : withTenantReadCtx(organizationId, run);
+}
+
+export interface SettingsBatchUpdateItem {
+	scopeType: SettingScopeType;
+	scopeId?: string | null | undefined;
+	key: string;
+	value?: unknown;
+}
+
+export class SettingsEngineValidationError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = "SettingsEngineValidationError";
+	}
+}
+
+function resolveTargetScopeId(
+	organizationId: string,
+	scopeType: SettingScopeType,
+	explicitScopeId: string | null | undefined,
+	actorUserId: string | null | undefined,
+): string {
+	if (scopeType === "org") {
+		return organizationId;
+	}
+	if (scopeType === "user" && !explicitScopeId && actorUserId) {
+		return actorUserId;
+	}
+	if (!explicitScopeId) {
+		throw new SettingsEngineValidationError(
+			`Для уровня "${scopeType}" требуется корректный scopeId.`,
+		);
+	}
+	return explicitScopeId;
+}
+
+export async function applySettingsBatchUpdate(input: {
+	organizationId: string;
+	items: readonly SettingsBatchUpdateItem[];
+	changeSource: SettingsChangeSource;
+	actorUserId?: string | null | undefined;
+	actorDisplayName?: string | null | undefined;
+	reason?: string | undefined;
+	tx?: TenantDb | undefined;
+}): Promise<{
+	batchId: string;
+	updatedCount: number;
+	updatedKeys: string[];
+}> {
+	const batchId = crypto.randomUUID();
+
+	const run = async (tx: TenantDb) => {
+		const updatedKeys: string[] = [];
+		const now = new Date();
+
+		for (const item of input.items) {
+			const definition = SETTINGS_REGISTRY_BY_KEY.get(item.key);
+			let normalizedValue = item.value;
+			if (definition) {
+				if (!definition.allowedScopes.includes(item.scopeType)) {
+					throw new SettingsEngineValidationError(
+						`Настройка "${item.key}" не поддерживает уровень "${item.scopeType}".`,
+					);
+				}
+				const parsed = definition.schema.safeParse(item.value);
+				if (!parsed.success) {
+					throw new SettingsEngineValidationError(
+						`Недопустимое значение для "${item.key}": ${parsed.error.issues[0]?.message ?? "ошибка валидации"}`,
+					);
+				}
+				normalizedValue = parsed.data;
+			}
+
+			const scopeId = resolveTargetScopeId(
+				input.organizationId,
+				item.scopeType,
+				item.scopeId,
+				input.actorUserId,
+			);
+
+			const [existing] = await tx
+				.select()
+				.from(clinicSettingsV2)
+				.where(
+					and(
+						eq(clinicSettingsV2.organizationId, input.organizationId),
+						eq(clinicSettingsV2.scopeType, item.scopeType),
+						eq(clinicSettingsV2.scopeId, scopeId),
+						eq(clinicSettingsV2.settingKey, item.key),
+					),
+				)
+				.limit(1);
+
+			await tx
+				.insert(clinicSettingsV2)
+				.values({
+					organizationId: input.organizationId,
+					scopeType: item.scopeType,
+					scopeId,
+					settingKey: item.key,
+					valueJson: normalizedValue,
+					valueVersion: (existing?.valueVersion ?? 0) + 1,
+					updatedByUserId: input.actorUserId ?? null,
+					createdAt: now,
+					updatedAt: now,
+				})
+				.onConflictDoUpdate({
+					target: [
+						clinicSettingsV2.organizationId,
+						clinicSettingsV2.scopeType,
+						clinicSettingsV2.scopeId,
+						clinicSettingsV2.settingKey,
+					],
+					set: {
+						valueJson: normalizedValue,
+						valueVersion: (existing?.valueVersion ?? 0) + 1,
+						updatedByUserId: input.actorUserId ?? null,
+						updatedAt: now,
+					},
+				});
+
+			await tx.insert(settingsAuditLog).values({
+				organizationId: input.organizationId,
+				batchId,
+				scopeType: item.scopeType,
+				scopeId,
+				settingKey: item.key,
+				isSecret: false,
+				oldValueJson: existing ? existing.valueJson : null,
+				newValueJson: normalizedValue,
+				changeSource: input.changeSource,
+				actorUserId: input.actorUserId ?? null,
+				actorDisplayName: input.actorDisplayName ?? null,
+				reason: input.reason ?? null,
+			});
+
+			updatedKeys.push(item.key);
+		}
+
+		if (updatedKeys.length > 0) {
+			const notifyPayload = JSON.stringify({
+				organizationId: input.organizationId,
+				batchId,
+				keys: updatedKeys,
+			});
+			await tx.execute(
+				sql`SELECT pg_notify('dente_settings_changed', ${notifyPayload})`,
+			);
+		}
+
+		return {
+			batchId,
+			updatedCount: updatedKeys.length,
+			updatedKeys,
+		};
+	};
+
+	return input.tx ? run(input.tx) : withTenantWriteCtx(input.organizationId, run);
+}
+
+export async function listSettingsAuditLog(
+	organizationId: string,
+	options: {
+		limit?: number | undefined;
+		settingKey?: string | undefined;
+		tx?: TenantDb | undefined;
+	} = {},
+) {
+	const limit = Math.min(Math.max(options.limit ?? 50, 1), 200);
+	const run = async (tx: TenantDb) => {
+		const conditions = [eq(settingsAuditLog.organizationId, organizationId)];
+		if (options.settingKey) {
+			conditions.push(eq(settingsAuditLog.settingKey, options.settingKey));
+		}
+		const rows = await tx
+			.select()
+			.from(settingsAuditLog)
+			.where(and(...conditions))
+			.orderBy(desc(settingsAuditLog.createdAt), desc(settingsAuditLog.id))
+			.limit(limit);
+
+		return rows.map((row) => ({
+			id: row.id,
+			batchId: row.batchId,
+			scopeType: row.scopeType,
+			scopeId: row.scopeId,
+			settingKey: row.settingKey,
+			isSecret: row.isSecret,
+			oldValueJson: row.isSecret ? null : row.oldValueJson,
+			newValueJson: row.isSecret ? null : row.newValueJson,
+			changeSource: row.changeSource,
+			actorUserId: row.actorUserId,
+			actorDisplayName: row.actorDisplayName,
+			reason: row.reason,
+			revertedAt: row.revertedAt ? row.revertedAt.toISOString() : null,
+			revertedByUserId: row.revertedByUserId,
+			revertBatchId: row.revertBatchId,
+			createdAt: row.createdAt.toISOString(),
+		}));
+	};
+	return options.tx ? run(options.tx) : withTenantReadCtx(organizationId, run);
+}
+
+export async function rollbackSettingsBatch(input: {
+	organizationId: string;
+	batchId: string;
+	actorUserId?: string | null | undefined;
+	actorDisplayName?: string | null | undefined;
+	reason?: string | undefined;
+	tx?: TenantDb | undefined;
+}): Promise<{
+	revertedCount: number;
+	revertBatchId: string;
+	revertedKeys: string[];
+}> {
+	const revertBatchId = crypto.randomUUID();
+	const now = new Date();
+
+	const run = async (tx: TenantDb) => {
+		const entries = await tx
+			.select()
+			.from(settingsAuditLog)
+			.where(
+				and(
+					eq(settingsAuditLog.organizationId, input.organizationId),
+					eq(settingsAuditLog.batchId, input.batchId),
+					isNull(settingsAuditLog.revertedAt),
+				),
+			)
+			.orderBy(desc(settingsAuditLog.createdAt));
+
+		const revertedKeys: string[] = [];
+
+		for (const entry of entries) {
+			if (entry.isSecret) continue;
+
+			const [current] = await tx
+				.select()
+				.from(clinicSettingsV2)
+				.where(
+					and(
+						eq(clinicSettingsV2.organizationId, input.organizationId),
+						eq(clinicSettingsV2.scopeType, entry.scopeType),
+						eq(clinicSettingsV2.scopeId, entry.scopeId),
+						eq(clinicSettingsV2.settingKey, entry.settingKey),
+					),
+				)
+				.limit(1);
+
+			if (entry.oldValueJson === null) {
+				await tx
+					.delete(clinicSettingsV2)
+					.where(
+						and(
+							eq(clinicSettingsV2.organizationId, input.organizationId),
+							eq(clinicSettingsV2.scopeType, entry.scopeType),
+							eq(clinicSettingsV2.scopeId, entry.scopeId),
+							eq(clinicSettingsV2.settingKey, entry.settingKey),
+						),
+					);
+			} else {
+				await tx
+					.insert(clinicSettingsV2)
+					.values({
+						organizationId: input.organizationId,
+						scopeType: entry.scopeType,
+						scopeId: entry.scopeId,
+						settingKey: entry.settingKey,
+						valueJson: entry.oldValueJson,
+						valueVersion: (current?.valueVersion ?? 0) + 1,
+						updatedByUserId: input.actorUserId ?? null,
+						createdAt: now,
+						updatedAt: now,
+					})
+					.onConflictDoUpdate({
+						target: [
+							clinicSettingsV2.organizationId,
+							clinicSettingsV2.scopeType,
+							clinicSettingsV2.scopeId,
+							clinicSettingsV2.settingKey,
+						],
+						set: {
+							valueJson: entry.oldValueJson,
+							valueVersion: (current?.valueVersion ?? 0) + 1,
+							updatedByUserId: input.actorUserId ?? null,
+							updatedAt: now,
+						},
+					});
+			}
+
+			await tx
+				.update(settingsAuditLog)
+				.set({
+					revertedAt: now,
+					revertedByUserId: input.actorUserId ?? null,
+					revertBatchId,
+				})
+				.where(
+					and(
+						eq(settingsAuditLog.id, entry.id),
+						eq(settingsAuditLog.organizationId, input.organizationId),
+					),
+				);
+
+			await tx.insert(settingsAuditLog).values({
+				organizationId: input.organizationId,
+				batchId: revertBatchId,
+				scopeType: entry.scopeType,
+				scopeId: entry.scopeId,
+				settingKey: entry.settingKey,
+				isSecret: false,
+				oldValueJson: entry.newValueJson,
+				newValueJson: entry.oldValueJson,
+				changeSource: "rollback",
+				actorUserId: input.actorUserId ?? null,
+				actorDisplayName: input.actorDisplayName ?? null,
+				reason: input.reason ?? `Откат пакета ${input.batchId}`,
+			});
+
+			revertedKeys.push(entry.settingKey);
+		}
+
+		if (revertedKeys.length > 0) {
+			const notifyPayload = JSON.stringify({
+				organizationId: input.organizationId,
+				batchId: revertBatchId,
+				keys: revertedKeys,
+				rollbackOf: input.batchId,
+			});
+			await tx.execute(
+				sql`SELECT pg_notify('dente_settings_changed', ${notifyPayload})`,
+			);
+		}
+
+		return {
+			revertedCount: revertedKeys.length,
+			revertBatchId,
+			revertedKeys,
+		};
+	};
+
+	return input.tx ? run(input.tx) : withTenantWriteCtx(input.organizationId, run);
+}
+
+export async function listWorkstationProfiles(
+	organizationId: string,
+	tx?: TenantDb,
+) {
+	const run = (dbTx: TenantDb) =>
+		dbTx
+			.select()
+			.from(workstationProfiles)
+			.where(eq(workstationProfiles.organizationId, organizationId))
+			.orderBy(desc(workstationProfiles.lastSeenAt));
+	return tx ? run(tx) : withTenantReadCtx(organizationId, run);
+}
+
+export async function upsertWorkstationHeartbeat(input: {
+	organizationId: string;
+	deviceFingerprint: string;
+	displayName: string;
+	platform:
+		| "electron_win"
+		| "electron_mac"
+		| "electron_linux"
+		| "web_desktop"
+		| "android_apk"
+		| "ios_web";
+	clinicId?: string | null | undefined;
+	chairId?: string | null | undefined;
+	nodeRole?:
+		| "server_host"
+		| "client_workstation"
+		| "kiosk"
+		| "lounge_display"
+		| "second_monitor"
+		| undefined;
+	hardwareTier?: "potato" | "low" | "balanced" | "ultra" | undefined;
+	lowSpecOverride?: "auto" | "force_low_spec" | "force_full" | undefined;
+	peripheralsJson?: Record<string, unknown> | undefined;
+	localBridgesJson?: Record<string, unknown> | undefined;
+	lanIp?: string | null | undefined;
+	appVersion?: string | null | undefined;
+	tx?: TenantDb | undefined;
+}) {
+	const now = new Date();
+	const run = async (tx: TenantDb) => {
+		const [saved] = await tx
+			.insert(workstationProfiles)
+			.values({
+				organizationId: input.organizationId,
+				clinicId: input.clinicId ?? null,
+				chairId: input.chairId ?? null,
+				deviceFingerprint: input.deviceFingerprint,
+				displayName: input.displayName,
+				platform: input.platform,
+				nodeRole: input.nodeRole ?? "client_workstation",
+				hardwareTier: input.hardwareTier ?? "balanced",
+				lowSpecOverride: input.lowSpecOverride ?? "auto",
+				peripheralsJson: input.peripheralsJson ?? {},
+				localBridgesJson: input.localBridgesJson ?? {},
+				lanIp: input.lanIp ?? null,
+				appVersion: input.appVersion ?? null,
+				isActive: true,
+				lastSeenAt: now,
+				createdAt: now,
+				updatedAt: now,
+			})
+			.onConflictDoUpdate({
+				target: [
+					workstationProfiles.organizationId,
+					workstationProfiles.deviceFingerprint,
+				],
+				set: {
+					displayName: input.displayName,
+					platform: input.platform,
+					...(input.clinicId !== undefined ? { clinicId: input.clinicId } : {}),
+					...(input.chairId !== undefined ? { chairId: input.chairId } : {}),
+					...(input.nodeRole !== undefined ? { nodeRole: input.nodeRole } : {}),
+					...(input.hardwareTier !== undefined
+						? { hardwareTier: input.hardwareTier }
+						: {}),
+					...(input.lowSpecOverride !== undefined
+						? { lowSpecOverride: input.lowSpecOverride }
+						: {}),
+					...(input.peripheralsJson !== undefined
+						? { peripheralsJson: input.peripheralsJson }
+						: {}),
+					...(input.localBridgesJson !== undefined
+						? { localBridgesJson: input.localBridgesJson }
+						: {}),
+					...(input.lanIp !== undefined ? { lanIp: input.lanIp } : {}),
+					...(input.appVersion !== undefined
+						? { appVersion: input.appVersion }
+						: {}),
+					isActive: true,
+					lastSeenAt: now,
+					updatedAt: now,
+				},
+			})
+			.returning();
+		return saved;
+	};
+	return input.tx ? run(input.tx) : withTenantWriteCtx(input.organizationId, run);
+}

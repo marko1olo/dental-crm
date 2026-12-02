@@ -13,8 +13,8 @@ import { generateUuidV7 } from "@dental/shared";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { showToast } from "../components/GlobalToast";
-import { denteAdminSecretRequestHeaders } from "../lib/denteRequestHeaders";
-import { useSettingsStore } from "./settings";
+import { denteClinicalMutationHeaders } from "../lib/denteRequestHeaders";
+import { readDenteClinicToken, readDenteStaffToken } from "../lib/safeLocalStorage";
 import { saveWorkspaceFlags } from "../hooks/useWorkspaceProfile";
 import { logger } from "../utils/logger";
 
@@ -206,19 +206,15 @@ export const useDeepClinicalSettingsStore = create<DeepClinicalSettingsStore>()(
 						hasInventoryModule: true,
 					});
 
-					// 2. Sync workspace-backed clinic settings when admin secret session is unlocked
-					const adminSecret = useSettingsStore.getState().settingsAdminSecretSession;
-					if (adminSecret) {
+					// 2. Sync workspace-backed clinic settings via authenticated staff/clinic session tokens
+					if (readDenteStaffToken() || readDenteClinicToken()) {
 						try {
 							const profileRes = await fetch("/api/settings/clinic/profile", {
 								method: "PUT",
-								headers: denteAdminSecretRequestHeaders(
-									{
-										"Content-Type": "application/json",
-										"Idempotency-Key": generateUuidV7(),
-									},
-									adminSecret,
-								),
+								headers: denteClinicalMutationHeaders({
+									"Content-Type": "application/json",
+									"Idempotency-Key": generateUuidV7(),
+								}),
 								body: JSON.stringify({}),
 							});
 							if (!profileRes.ok) {

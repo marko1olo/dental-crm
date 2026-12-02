@@ -7,15 +7,16 @@
 
 import { and, eq } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
-import { withTenantCtx } from "../../../../db/rls.js";
+import { withTenantReadCtx } from "../../../../db/rls.js";
 import { users } from "../../../../db/schema.js";
+import { verifyTokenWithKeyRing } from "../../../../security/keyRing.js";
 import {
 	DEMO_DOCTOR_1_ID,
 	DEMO_DOCTOR_2_ID,
 	DEMO_SHOWCASE_ORG_ID,
 } from "../../../../services/demo/deepDemoSeeder.js";
-import { verifyCredential, verifyToken } from "../../../../utils/cryptoHelper.js";
-import { demoLoginAllowed, TOKEN_SECRET } from "../../tokenHelpers.js";
+import { verifyCredential } from "../../../../utils/cryptoHelper.js";
+import { demoLoginAllowed } from "../../tokenHelpers.js";
 import {
 	checkStaffPinRateLimit,
 	getStaffPinRateLimitKey,
@@ -37,13 +38,19 @@ export function extractClinicPayload(request: FastifyRequest): {
 	if (!clinicToken) return null;
 
 	if (
-		clinicToken.startsWith("demo-showcase-token") ||
-		clinicToken.startsWith("demo-showcase-clinic-token")
+		demoLoginAllowed() &&
+		(clinicToken.startsWith("demo-showcase-token") ||
+			clinicToken.startsWith("demo-showcase-clinic-token"))
 	) {
 		return { organizationId: DEMO_SHOWCASE_ORG_ID };
 	}
 
-	const verified = verifyToken(clinicToken, TOKEN_SECRET());
+	let verified: Record<string, unknown> | null = null;
+	try {
+		verified = verifyTokenWithKeyRing(clinicToken);
+	} catch {
+		verified = null;
+	}
 	if (verified && typeof verified.organizationId === "string") {
 		return { organizationId: verified.organizationId };
 	}
@@ -79,7 +86,7 @@ export async function findStaffUserById(
 	if (!userId) return undefined;
 
 	try {
-		const results = await withTenantCtx(orgId, async (tx) => {
+		const results = await withTenantReadCtx(orgId, async (tx) => {
 			return tx
 				.select()
 				.from(users)
@@ -131,6 +138,8 @@ export function resolveDemoUser(
 			currentSessionId: null,
 			yandexCalendarId: null,
 			yandexCalendarToken: null,
+			permissionOverridesJson: { allow: [], deny: [] },
+			isMedicalWorker: true,
 			createdAt: new Date(),
 		};
 	}

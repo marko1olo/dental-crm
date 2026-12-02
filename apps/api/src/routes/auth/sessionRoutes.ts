@@ -1,8 +1,23 @@
 import { and, eq } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
-import { definePublicRoute } from "../../core/routeFactories.js";
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import { z } from "zod";
+import {
+	definePublicRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { users } from "../../db/schema.js";
+import {
+	isStaffSessionActive,
+	verifyActiveStaffSession,
+} from "../../security/identity.js";
+import { verifyTokenWithKeyRing } from "../../security/keyRing.js";
+import {
+	listStaffSessionsForUser,
+	revokeAllStaffSessionsForUser,
+	revokeStaffSession,
+} from "../../security/staffSessionService.js";
 import {
 	DEMO_ADMIN_ID,
 	DEMO_DOCTOR_1_ID,
@@ -12,8 +27,26 @@ import {
 	DEMO_OWNER_ID,
 	DEMO_SHOWCASE_ORG_ID,
 } from "../../services/demo/deepDemoSeeder.js";
-import { verifyToken } from "../../utils/cryptoHelper.js";
-import { demoLoginAllowed, readUnderBypass, TOKEN_SECRET } from "./tokenHelpers.js";
+import { demoLoginAllowed, readUnderBypass } from "./tokenHelpers.js";
+
+const revokeAllBodySchema = z
+	.object({
+		includeCurrent: z.boolean().optional(),
+	})
+	.strict();
+
+function readHeaderToken(request: FastifyRequest, headerName: string): string | null {
+	const raw = request.headers[headerName];
+	const val = Array.isArray(raw) ? raw[0] : raw;
+	return typeof val === "string" && val.trim() ? val.trim() : null;
+}
+
+function readBearerToken(request: FastifyRequest): string | null {
+	const auth = readHeaderToken(request, "authorization");
+	if (!auth || !auth.toLowerCase().startsWith("bearer ")) return null;
+	const token = auth.slice(7).trim();
+	return token || null;
+}
 
 function parseDemoStaffPayload(
 	staffToken: string | null | undefined,
@@ -50,20 +83,24 @@ function parseDemoStaffPayload(
 	};
 }
 
+function safeVerifyWithKeyRing(token: string | null): Record<string, unknown> | null {
+	if (!token) return null;
+	try {
+		return verifyTokenWithKeyRing(token);
+	} catch {
+		return null;
+	}
+}
+
 export function registerSessionRoutes(app: FastifyInstance): void {
 	// ─── Session Status Check ─────────────────────────────────────────────────────
 	definePublicRoute(app, {
 		method: "GET",
 		path: "/api/auth/status",
 		handler: async ({ request, reply }) => {
-			const clinicHeader = request.headers["x-dente-clinic-token"];
-			const staffHeader = request.headers["x-dente-staff-token"];
-			const clinicToken = Array.isArray(clinicHeader)
-				? clinicHeader[0]
-				: clinicHeader;
-			const staffToken = Array.isArray(staffHeader)
-				? staffHeader[0]
-				: staffHeader;
+			const bearer = readBearerToken(request);
+			const clinicToken = readHeaderToken(request, "x-dente-clinic-token") ?? bearer;
+			const staffToken = readHeaderToken(request, "x-dente-staff-token") ?? bearer;
 
 			const clinicPayload =
 				demoLoginAllowed() &&
@@ -71,12 +108,11 @@ export function registerSessionRoutes(app: FastifyInstance): void {
 				(clinicToken.startsWith("demo-showcase-token") ||
 					clinicToken.startsWith("demo-showcase-clinic-token"))
 					? { organizationId: DEMO_SHOWCASE_ORG_ID }
-					: clinicToken
-						? verifyToken(clinicToken, TOKEN_SECRET())
-						: null;
-			const staffPayload =
-				parseDemoStaffPayload(staffToken) ??
-				(staffToken ? verifyToken(staffToken, TOKEN_SECRET()) : null);
+					: safeVerifyWithKeyRing(clinicToken);
+
+			const demoStaffPayload = parseDemoStaffPayload(staffToken);
+			let staffPayload: Record<string, unknown> | null =
+				demoStaffPayload ?? safeVerifyWithKeyRing(staffToken);
 
 			interface ActiveUserSummary {
 				id: string;
@@ -84,28 +120,54 @@ export function registerSessionRoutes(app: FastifyInstance): void {
 				role: string;
 			}
 			let activeUser: ActiveUserSummary | null = null;
-			if (staffPayload?.userId && clinicPayload?.organizationId) {
-				const clinicOrgId = clinicPayload.organizationId as string;
-				activeUser = await withTenantReadCtx(clinicOrgId, async (tx) => {
-					const [user] = await tx
-						.select({ id: users.id, fullName: users.fullName, role: users.role })
-						.from(users)
-						.where(
-							and(
-								eq(users.id, staffPayload.userId as string),
-								eq(users.organizationId, clinicOrgId),
-								eq(users.isActive, true),
-							),
-						)
-						.limit(1);
-					return user ?? null;
-				});
+			if (
+				staffPayload &&
+				typeof staffPayload.userId === "string" &&
+				clinicPayload &&
+				typeof clinicPayload.organizationId === "string"
+			) {
+				const clinicOrgId = clinicPayload.organizationId;
+				const staffUserId = staffPayload.userId;
+				const tokenSessionId =
+					typeof staffPayload.sessionId === "string" ? staffPayload.sessionId : null;
+
+				if (!demoStaffPayload) {
+					const sessionActive = await isStaffSessionActive(
+						request,
+						clinicOrgId,
+						staffUserId,
+						tokenSessionId,
+					);
+					if (!sessionActive) {
+						staffPayload = null;
+					}
+				}
+
+				if (staffPayload) {
+					activeUser = await withTenantReadCtx(clinicOrgId, async (tx) => {
+						const [user] = await tx
+							.select({ id: users.id, fullName: users.fullName, role: users.role })
+							.from(users)
+							.where(
+								and(
+									eq(users.id, staffUserId),
+									eq(users.organizationId, clinicOrgId),
+									eq(users.isActive, true),
+								),
+							)
+							.limit(1);
+						return user ?? null;
+					});
+				}
 			}
 
 			return reply.send({
 				clinicUnlocked: !!clinicPayload,
 				staffUnlocked: !!staffPayload,
-				organizationId: (clinicPayload?.organizationId as string) ?? null,
+				organizationId:
+					clinicPayload && typeof clinicPayload.organizationId === "string"
+						? clinicPayload.organizationId
+						: null,
 				activeUser,
 			});
 		},
@@ -116,21 +178,39 @@ export function registerSessionRoutes(app: FastifyInstance): void {
 		method: "GET",
 		path: "/api/auth/user/me",
 		handler: async ({ request, reply }) => {
-			const staffHeader = request.headers["x-dente-staff-token"];
-			const staffToken = Array.isArray(staffHeader)
-				? staffHeader[0]
-				: staffHeader;
-			const payload =
-				parseDemoStaffPayload(staffToken) ??
-				(staffToken ? verifyToken(staffToken, TOKEN_SECRET()) : null);
+			const staffToken =
+				readHeaderToken(request, "x-dente-staff-token") ?? readBearerToken(request);
+			const demoStaffPayload = parseDemoStaffPayload(staffToken);
+			const payload = demoStaffPayload ?? safeVerifyWithKeyRing(staffToken);
 
-			if (!payload?.userId)
+			if (!payload || typeof payload.userId !== "string") {
 				return reply
 					.code(401)
 					.send({ error: "AuthRequired", message: "Требуется авторизация." });
+			}
 
-			const user = payload.organizationId
-				? await withTenantReadCtx(payload.organizationId as string, async (tx) => {
+			const payloadOrgId =
+				"organizationId" in payload && typeof payload.organizationId === "string"
+					? payload.organizationId
+					: null;
+			const payloadSessionId =
+				"sessionId" in payload && typeof payload.sessionId === "string"
+					? payload.sessionId
+					: null;
+
+			if (!demoStaffPayload) {
+				const sessionOk = await verifyActiveStaffSession(
+					request,
+					reply,
+					payloadOrgId,
+					payload.userId,
+					payloadSessionId,
+				);
+				if (!sessionOk) return;
+			}
+
+			const user = payloadOrgId
+				? await withTenantReadCtx(payloadOrgId, async (tx) => {
 						const [found] = await tx
 							.select({
 								id: users.id,
@@ -146,7 +226,7 @@ export function registerSessionRoutes(app: FastifyInstance): void {
 							.where(
 								and(
 									eq(users.id, payload.userId as string),
-									eq(users.organizationId, payload.organizationId as string),
+									eq(users.organizationId, payloadOrgId),
 									eq(users.isActive, true),
 								),
 							)
@@ -215,6 +295,98 @@ export function registerSessionRoutes(app: FastifyInstance): void {
 					hasYandexCalendar: Boolean(rawYandexCalendarToken),
 				},
 			});
+		},
+	});
+
+	// ─── Staff Session Logout (staff_sessions revocation + cache + WS disconnect) ─
+	definePublicRoute(app, {
+		method: "POST",
+		path: "/api/auth/logout",
+		handler: async ({ request, reply }) => {
+			const staffToken =
+				readHeaderToken(request, "x-dente-staff-token") ?? readBearerToken(request);
+			const payload = safeVerifyWithKeyRing(staffToken);
+
+			if (
+				!payload ||
+				typeof payload.userId !== "string" ||
+				typeof payload.organizationId !== "string"
+			) {
+				return reply.send({ ok: true, revoked: false });
+			}
+
+			const sessionId =
+				typeof payload.sessionId === "string" ? payload.sessionId : null;
+
+			const result = await revokeStaffSession({
+				organizationId: payload.organizationId,
+				userId: payload.userId,
+				token: staffToken,
+				sessionId,
+				reason: "logout",
+			});
+
+			return reply.send({
+				ok: true,
+				revoked: true,
+				revokedCount: result.revokedCount,
+				wsDisconnected: result.wsDisconnected,
+			});
+		},
+	});
+
+	// ─── List Current Staff Member Sessions ──────────────────────────────────────
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/auth/sessions",
+		permission: {
+			customCheck: async (principal) => Boolean(principal.userId),
+		},
+		authOptions: {
+			requireStaffToken: true,
+		},
+		handler: async ({ tx, principal, organizationId }) => {
+			if (!principal.userId) {
+				return { ok: true, sessions: [] };
+			}
+			const sessions = await listStaffSessionsForUser(
+				organizationId,
+				principal.userId,
+				tx,
+			);
+			return { ok: true, sessions };
+		},
+	});
+
+	// ─── Revoke All Active Staff Sessions ────────────────────────────────────────
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/auth/sessions/revoke-all",
+		permission: {
+			customCheck: async (principal) => Boolean(principal.userId),
+		},
+		authOptions: {
+			requireStaffToken: true,
+		},
+		idempotency: "optional_header",
+		bodySchema: revokeAllBodySchema,
+		handler: async ({ tx, principal, organizationId, body }) => {
+			if (!principal.userId) {
+				return { ok: false, revokedCount: 0, wsDisconnected: 0 };
+			}
+			const result = await revokeAllStaffSessionsForUser({
+				organizationId,
+				userId: principal.userId,
+				reason: "user_revoke_all",
+				exceptSessionId: body.includeCurrent ? undefined : principal.sessionId,
+				actorUserId: principal.userId,
+				tx,
+			});
+			return {
+				ok: true,
+				revokedCount: result.revokedCount,
+				wsDisconnected: result.wsDisconnected,
+			};
 		},
 	});
 }

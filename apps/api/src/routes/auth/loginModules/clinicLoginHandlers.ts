@@ -1,24 +1,21 @@
 import { eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantWriteCtx } from "../../../db/rls.js";
 import { auditEvents, organizations } from "../../../db/schema.js";
+import { signTokenWithKeyRing } from "../../../security/keyRing.js";
 import { resetRateLimit } from "../../../security/rateLimit.js";
 import {
 	DEMO_SHOWCASE_ORG_ID,
 	ensureDemoShowcaseTenant,
 } from "../../../services/demo/deepDemoSeeder.js";
-import {
-	signToken,
-	verifyCredential,
-} from "../../../utils/cryptoHelper.js";
+import { verifyCredential } from "../../../utils/cryptoHelper.js";
 import {
 	authFailureDelay,
 	demoLoginAllowed,
 	parseAuthPayload,
 	readUnderBypass,
 	replyPreTenantPolicyFailure,
-	TOKEN_SECRET,
 } from "../tokenHelpers.js";
 import {
 	clinicLoginBodySchema,
@@ -129,14 +126,13 @@ export async function handleClinicLogin(
 
 	resetRateLimit(request);
 
-	const token = signToken(
+	const { token } = signTokenWithKeyRing(
 		{ organizationId: org.id, clinicName: org.name },
-		TOKEN_SECRET(),
 		60 * 60 * 24, // 24h clinic session
 	);
 
 	// Запись аудита под контекстом арендатора
-	await withTenantCtx(org.id, async (tx) => {
+	await withTenantWriteCtx(org.id, async (tx) => {
 		await tx.insert(auditEvents).values({
 			organizationId: org.id,
 			entityType: "organization",

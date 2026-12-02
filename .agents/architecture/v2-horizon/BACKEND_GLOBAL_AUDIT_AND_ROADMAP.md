@@ -724,7 +724,7 @@ flowchart TD
 
 > **Правило параллельного запуска роя для L1-оркестратора (синхронизировано с [`00_MASTER_EXECUTION_ORDER.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md)):**
 > - **Этап 1:** **B1 (`✅ DONE`)** строго первой. Параллельно в изоляции можно запускать сборку **B6** в `electron/`!
-> - **Этап 2 (после B1):** безопасно запускать параллельно **B2 Phase 2** (роуты + auth + API-контракты `F1/F3`: `/api/bootstrap`, keyset `/patients` & `/invoices`, `409 Conflict`, `ETag /api/catalogs/*`), **B3** (финансы/касса/ЗП/P&L + `DDL 0309` + `timeseries[]`/`my-earnings?range=30d` для `F9`), **`S1-B/DDL`** (`DDL 0310` + `KeyRing` перенесённый в Tier 1!) и **`M1-DDL/Routes`** (`DDL 0311`), а затем **B5** (`DDL 0313`).
+> - **Этап 2 (после B1):** безопасно запускать параллельно **B2 Phase 2** (роуты + auth + API-контракты `F1/F3`: `/api/bootstrap`, keyset `/patients` & `/invoices`, `409 Conflict`, `ETag /api/catalogs/*`), **B3** (финансы/касса/ЗП/P&L + `DDL 0309` + `timeseries[]`/`my-earnings?range=30d` для `F9`), **`S1-B/DDL` (`✅ DONE`)** (`DDL 0310_staff_sessions_revocation_and_keyring.sql` + `staff_sessions` + `KeyRing v1:<kid>:...` перенесённый в Tier 1!) и **`M1-DDL/Routes`** (`DDL 0311`), а затем **B5** (`DDL 0313`).
 > - **Этап 3 (после B2+B3):** запускать **B4** (`DDL 0312` Offline/LAN/WS) и **B7** (`DDL 0314` индексы/партиции/Media DR/SecOps -> **финальный `ROT-014` `v1.0 Canonical Migration Squash` строго ПОСЛЕ закрытия всех DDL `0309..0314`**!).
 > - **Этап 4:** **B8** (Коммерческая экосистема, Hybrid Cloud Relay, OpenAPI SDK).
 

@@ -59,9 +59,17 @@ export function registerServiceCatalogRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/settings/catalog-seed-baseline",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-		const orgId = await requireCatalogMutationAccess(request, reply);
+		permission: {
+			customCheck: async (_principal, request, reply) => {
+				const orgId = await requireCatalogMutationAccess(request, reply);
+				return Boolean(orgId);
+			},
+		},
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
+		handler: async ({ organizationId: orgId, request, reply }) => {
 		if (!orgId) return;
 
 		const idempotencyKey = extractIdempotencyKey(request);

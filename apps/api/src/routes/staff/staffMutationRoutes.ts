@@ -515,8 +515,24 @@ export async function registerStaffMutationRoutes(app: FastifyInstance) {
 			}, tx);
 		}
 
-		// Мгновенная инвалидация кэша активных сессий при смене роли, полномочий или деактивации
+		// Мгновенная инвалидация кэша и отзыв активных сессий при смене роли, полномочий или деактивации
 		if (isRoleChanged || isActiveChanged || isAuthorityChanged) {
+			const { revokeAllStaffSessionsForUser } = await import(
+				"../../security/staffSessionService.js"
+			);
+			const revokeReason =
+				isActiveChanged && data.active === false
+					? "deactivated"
+					: isRoleChanged
+						? "role_changed"
+						: "authority_changed";
+			await revokeAllStaffSessionsForUser({
+				organizationId,
+				userId: params.staffId,
+				reason: revokeReason,
+				actorUserId: callerUserId,
+				tx,
+			});
 			onTenantTxCommit(() => {
 				invalidateStaffSessionCache(params.staffId, organizationId);
 			});

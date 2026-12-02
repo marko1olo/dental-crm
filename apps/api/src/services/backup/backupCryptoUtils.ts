@@ -2,6 +2,10 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
+import {
+	getActiveEncryptionKey,
+	resolveBackupDecryptionKeys,
+} from "../../security/keyRing.js";
 
 const logger = createApiLogger("backupWorker");
 
@@ -29,6 +33,19 @@ export function backupsDirectory(): string {
 export function resolveEncryptionKey(): { key: Buffer } | { error: string } {
 	const raw = process.env.CLINIC_ENCRYPTION_KEY?.trim();
 	if (!raw) {
+		const hasRingEnv = Boolean(
+			process.env.DENTE_ENCRYPTION_KEYS_JSON?.trim() ||
+				process.env.CLINIC_ENCRYPTION_KEYS?.trim(),
+		);
+		if (hasRingEnv) {
+			try {
+				return { key: getActiveEncryptionKey().rawKey };
+			} catch (err) {
+				return {
+					error: err instanceof Error ? err.message : String(err),
+				};
+			}
+		}
 		return {
 			error:
 				"CLINIC_ENCRYPTION_KEY не задан. Копии не создаются: без ключа их нельзя зашифровать, а копия медицинских данных без шифрования недопустима.",
@@ -51,6 +68,23 @@ export function resolveEncryptionKey(): { key: Buffer } | { error: string } {
 			? keyBytes
 			: crypto.createHash("sha256").update(keyBytes).digest();
 	return { key };
+}
+
+export function resolveBackupCandidateKeys(primaryKey: Buffer): readonly Buffer[] {
+	const out: Buffer[] = [primaryKey];
+	const seen = new Set([primaryKey.toString("hex")]);
+	try {
+		for (const ringKey of resolveBackupDecryptionKeys()) {
+			const hex = ringKey.toString("hex");
+			if (!seen.has(hex)) {
+				seen.add(hex);
+				out.push(ringKey);
+			}
+		}
+	} catch {
+		// Ignore KeyRing error when primaryKey was supplied explicitly
+	}
+	return out;
 }
 
 export function removePartialFile(filePath: string): void {

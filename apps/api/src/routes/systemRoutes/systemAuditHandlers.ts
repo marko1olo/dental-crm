@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
 import { auditEvents } from "../../db/schema.js";
 import { getRequestIdentity } from "../../security/identity.js";
 
@@ -24,7 +24,7 @@ export async function recordPersistenceExportAudit(
 	const identity = getRequestIdentity(request);
 	const auditOrganizationId = identity.organizationId;
 	if (auditOrganizationId) {
-		await withTenantCtx(auditOrganizationId, async (tx) => {
+		await withTenantWriteCtx(auditOrganizationId, async (tx) => {
 			await tx.insert(auditEvents).values({
 				organizationId: auditOrganizationId,
 				actorUserId: identity.userId ?? null,

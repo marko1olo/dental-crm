@@ -27,7 +27,7 @@ const logger = createApiLogger("authSecret");
 const MIN_PRODUCTION_SECRET_LENGTH = 32;
 
 /** Публичные значения, которые исторически попали в репозиторий. Запрещены везде. */
-const BANNED_SECRETS = new Set([
+export const BANNED_SECRETS = new Set([
 	"dente_jwt_secret_demo",
 	"dente-fallback-secret-2026",
 	"dente_admin_setup_key",
@@ -37,6 +37,14 @@ const BANNED_SECRETS = new Set([
 ]);
 
 let cachedSecret: string | null = null;
+const MAX_RESET_HOOKS = 16;
+const resetHooks: Array<() => void> = [];
+
+export function registerAuthSecretResetHook(hook: () => void): void {
+	if (!resetHooks.includes(hook) && resetHooks.length < MAX_RESET_HOOKS) {
+		resetHooks.push(hook);
+	}
+}
 
 function isProduction(): boolean {
 	return !namedDevelopmentModeActive();
@@ -127,4 +135,7 @@ export function clinicalAdminSecret(): string | null {
 /** Только для тестов: сбросить кэш после подмены переменных окружения. */
 export function resetAuthSecretCacheForTests(): void {
 	cachedSecret = null;
+	for (const hook of resetHooks) {
+		hook();
+	}
 }

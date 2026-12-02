@@ -56,6 +56,10 @@ export const PERMISSIONS = [
 	// Доступ к рабочей станции врача (томографы, визиографы, файлы)
 	"workstation.read",
 	"workstation.write",
+	// Системное администрирование и крипто-сейф секретов интеграций (S1-B)
+	"system.it_admin",
+	"system.secrets.read",
+	"system.secrets.write",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -69,8 +73,14 @@ const ALL: Permission[] = [...PERMISSIONS];
  */
 export const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
 	owner: ALL,
-	// Администратор клиники: полный операционный доступ (настройки, смены, касса), но без P&L аналитики (analytics.read -> finance.reports_pnl) по умолчанию (Мандат 8n).
-	admin: ALL.filter((perm) => perm !== "analytics.read"),
+	// Легаси-администратор клиники: операционный доступ, но без P&L и без ИТ-админа/сейфа секретов (S1-B).
+	admin: ALL.filter(
+		(perm) =>
+			perm !== "analytics.read" &&
+			perm !== "system.it_admin" &&
+			perm !== "system.secrets.read" &&
+			perm !== "system.secrets.write",
+	),
 
 	// Главный врач: клинический надзор, ЭМК, протоколы, ЕГИСЗ, аудит качества, расписание
 	head_doctor: [
@@ -94,6 +104,7 @@ export const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
 		"agent.write",
 		"workstation.read",
 		"workstation.write",
+		"system.it_admin",
 	],
 
 	// Управляющий: всё, кроме врачебной документации и выгрузки в ЕГИСЗ.
@@ -241,6 +252,37 @@ export const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
 		"analytics.read",
 		"communications.read",
 		"communications.write",
+	],
+
+	// Маркетолог: аналитика, лиды, рассылки, коммуникации (без клинических и кассовых мутаций)
+	marketer: [
+		"patients.read",
+		"analytics.read",
+		"communications.read",
+		"communications.write",
+	],
+
+	// Зубной техник: заказы лаборатории, просмотр карточки/ЭМК в части нарядов, своя выработка
+	lab_technician: [
+		"patients.read",
+		"clinical.read",
+		"inventory.read",
+		"payroll.read.own",
+	],
+
+	// Системный администратор / ИТ-инженер: настройка оборудования, станций, интеграций и крипто-сейфа
+	system_admin: [
+		"settings.read",
+		"settings.write",
+		"communications.read",
+		"communications.write",
+		"agent.read",
+		"agent.write",
+		"workstation.read",
+		"workstation.write",
+		"system.it_admin",
+		"system.secrets.read",
+		"system.secrets.write",
 	],
 };
 

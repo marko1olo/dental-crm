@@ -28,7 +28,10 @@ import {
 	workspaceProfiles,
 } from "../../sampleData/integrationPresets.js";
 import { roleAccessPolicies } from "../../sampleData/staff.js";
+import { createApiLogger } from "../../observability/logger.js";
 import { staffAuthorityFlags } from "../../security/permissions.js";
+
+const logger = createApiLogger("clinicProfileQueries");
 import { type TenantDb, withTenantCtx } from "../rls.js";
 import * as schema from "../schema.js";
 import { useInMemory } from "./types.js";
@@ -93,8 +96,11 @@ function narrowChairSpecialization(value: string | null | undefined): DentalSpec
 				if (item.success) return item.data;
 			}
 		}
-	} catch {
-		// Non-JSON legacy text
+	} catch (error) {
+		logger.debug(
+			{ error },
+			"Non-JSON legacy chair specialization text; falling back to universal",
+		);
 	}
 	return "universal";
 }

@@ -90,6 +90,10 @@ export function isDevelopmentDemoShowcaseAllowed(): boolean {
 	);
 }
 
+export function isDemoShowcaseMode(): boolean {
+	return isDevelopmentDemoShowcaseAllowed();
+}
+
 export function isDevelopmentDemoClinicToken(
 	token: string | null | undefined,
 ): boolean {

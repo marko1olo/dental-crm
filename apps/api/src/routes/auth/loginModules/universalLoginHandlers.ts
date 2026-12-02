@@ -1,26 +1,23 @@
 import crypto from "node:crypto";
 import { and, eq, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantReadCtx } from "../../../db/rls.js";
 import { organizations, users } from "../../../db/schema.js";
-import { invalidateStaffSessionCache } from "../../../security/identity.js";
+import { signTokenWithKeyRing } from "../../../security/keyRing.js";
 import { resetRateLimit } from "../../../security/rateLimit.js";
+import { issueStaffSession } from "../../../security/staffSessionService.js";
 import {
 	DEMO_ADMIN_ID,
 	DEMO_DOCTOR_1_ID,
 	DEMO_SHOWCASE_ORG_ID,
 	ensureDemoShowcaseTenant,
 } from "../../../services/demo/deepDemoSeeder.js";
-import {
-	signToken,
-	verifyCredential,
-} from "../../../utils/cryptoHelper.js";
+import { verifyCredential } from "../../../utils/cryptoHelper.js";
 import {
 	authFailureDelay,
 	demoLoginAllowed,
 	readUnderBypass,
 	replyPreTenantPolicyFailure,
-	TOKEN_SECRET,
 } from "../tokenHelpers.js";
 import { loginBodySchema } from "./loginValidationSchemas.js";
 
@@ -60,22 +57,20 @@ export async function handleUniversalLogin(
 			request.log.error({ seedErr }, "[AUTH_DEMO_SEED_ERROR]");
 		}
 		const orgId = DEMO_SHOWCASE_ORG_ID;
-		const clinicToken = signToken(
+		const { token: clinicToken } = signTokenWithKeyRing(
 			{
 				organizationId: orgId,
 				clinicName: "Стоматологическая Клиника DENTE (Демо)",
 			},
-			TOKEN_SECRET(),
 			60 * 60 * 24 * 7,
 		);
-		const staffToken = signToken(
+		const { token: staffToken } = signTokenWithKeyRing(
 			{
 				userId: DEMO_DOCTOR_1_ID,
 				fullName: "Д-р Соколов А. В.",
 				role: "doctor",
 				organizationId: orgId,
 			},
-			TOKEN_SECRET(),
 			60 * 60 * 24 * 7,
 		);
 		return reply.send({
@@ -255,43 +250,49 @@ export async function handleUniversalLogin(
 		);
 		const ownerUser = ownerLookup.row ?? null;
 
-		const sessionId = crypto.randomUUID();
+		let staffToken: string;
+		const fallbackSessionId = crypto.randomUUID();
 		if (ownerUser) {
 			try {
-				await withTenantCtx(matchedOrg.id, async (tx) => {
-					await tx
-						.update(users)
-						.set({ currentSessionId: sessionId })
-						.where(
-							and(
-								eq(users.id, ownerUser.id),
-								eq(users.organizationId, matchedOrg.id),
-							),
-						);
+				const issued = await issueStaffSession({
+					organizationId: matchedOrg.id,
+					user: ownerUser,
+					ttlSeconds: 60 * 60 * 24 * 7,
+					sessionId: fallbackSessionId,
+					request,
 				});
-				invalidateStaffSessionCache(ownerUser.id, matchedOrg.id);
+				staffToken = issued.staffToken;
 			} catch (sessErr) {
 				request.log.warn({ sessErr }, "[STAFF_SESSION_UPDATE_WARN]");
+				staffToken = signTokenWithKeyRing(
+					{
+						userId: ownerUser.id,
+						fullName: ownerUser.fullName,
+						role: ownerUser.role,
+						organizationId: matchedOrg.id,
+						sessionId: fallbackSessionId,
+					},
+					60 * 60 * 24 * 7,
+				).token;
 			}
+		} else {
+			staffToken = signTokenWithKeyRing(
+				{
+					userId: matchedOrg.id,
+					fullName: matchedOrg.name,
+					role: "owner",
+					organizationId: matchedOrg.id,
+					sessionId: fallbackSessionId,
+				},
+				60 * 60 * 24 * 7,
+			).token;
 		}
 
-		const clinicToken = signToken(
+		const { token: clinicToken } = signTokenWithKeyRing(
 			{
 				organizationId: matchedOrg.id,
 				clinicName: matchedOrg.name,
 			},
-			TOKEN_SECRET(),
-			60 * 60 * 24 * 7,
-		);
-		const staffToken = signToken(
-			{
-				userId: ownerUser?.id ?? matchedOrg.id,
-				fullName: ownerUser?.fullName ?? matchedOrg.name,
-				role: ownerUser?.role ?? "owner",
-				organizationId: matchedOrg.id,
-				sessionId,
-			},
-			TOKEN_SECRET(),
 			60 * 60 * 24 * 7,
 		);
 		return reply.send({
@@ -374,7 +375,7 @@ export async function handleUniversalLogin(
 	resetRateLimit(request);
 
 	// Арендатор здесь уже известен
-	const [userOrg] = await withTenantCtx(
+	const [userOrg] = await withTenantReadCtx(
 		user.organizationId as string,
 		async (tx) =>
 			tx
@@ -384,41 +385,34 @@ export async function handleUniversalLogin(
 				.limit(1),
 	).catch(() => [] as Array<{ name: string }>);
 
-	const sessionId = crypto.randomUUID();
+	let staffToken: string;
 	try {
-		await withTenantCtx(user.organizationId as string, async (tx) => {
-			await tx
-				.update(users)
-				.set({ currentSessionId: sessionId })
-				.where(
-					and(
-						eq(users.id, user.id),
-						eq(users.organizationId, user.organizationId as string),
-					),
-				);
+		const issued = await issueStaffSession({
+			organizationId: user.organizationId as string,
+			user,
+			ttlSeconds: 60 * 60 * 24 * 7,
+			request,
 		});
-		invalidateStaffSessionCache(user.id, user.organizationId as string);
+		staffToken = issued.staffToken;
 	} catch (sessErr) {
 		request.log.warn({ sessErr }, "[STAFF_SESSION_UPDATE_WARN]");
+		staffToken = signTokenWithKeyRing(
+			{
+				userId: user.id,
+				fullName: user.fullName,
+				role: user.role,
+				organizationId: user.organizationId,
+				sessionId: crypto.randomUUID(),
+			},
+			60 * 60 * 24 * 7,
+		).token;
 	}
 
-	const clinicToken = signToken(
+	const { token: clinicToken } = signTokenWithKeyRing(
 		{
 			organizationId: user.organizationId,
 			clinicName: userOrg?.name ?? "Клиника",
 		},
-		TOKEN_SECRET(),
-		60 * 60 * 24 * 7,
-	);
-	const staffToken = signToken(
-		{
-			userId: user.id,
-			fullName: user.fullName,
-			role: user.role,
-			organizationId: user.organizationId,
-			sessionId,
-		},
-		TOKEN_SECRET(),
 		60 * 60 * 24 * 7,
 	);
 	return reply.send({

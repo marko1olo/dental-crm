@@ -37,6 +37,10 @@ import {
 } from "../plugins/idempotencyModules/idempotencyReplayResponder.js";
 import "../plugins/idempotencyPlugin.js";
 import { DEMO_SHOWCASE_ORG_ID } from "../services/demo/deepDemoSeeder.js";
+import {
+	clinicSessionMissingMessage,
+	clinicSessionRejectedMessage,
+} from "../utils/clinicSessionRefusal.js";
 import { timingSafeSecretEqual } from "../utils/timingSafeSecretEqual.js";
 import {
 	getRequestIdentity,
@@ -94,6 +98,8 @@ export interface PrincipalAuthOptions {
 	allowClinicTokenWithoutStaff?: boolean | undefined;
 	allowAdminSecretBypass?: boolean | undefined;
 	allowUnverifiedHeaderRead?: boolean | undefined;
+	distinguishExpiredClinicToken?: boolean | undefined;
+	missingAuthMessage?: string | undefined;
 	missingOrgPayload?: Record<string, unknown> | undefined;
 	permissionDeniedCode?: string | undefined;
 	permissionDeniedPermission?: string | undefined;
@@ -107,6 +113,12 @@ function readSingleHeader(
 	const raw = request.headers[headerName.toLowerCase()];
 	const val = Array.isArray(raw) ? raw[0] : raw;
 	return typeof val === "string" && val.trim().length > 0 ? val.trim() : null;
+}
+
+function hasProvidedClinicOrBearerToken(request: FastifyRequest): boolean {
+	if (readSingleHeader(request, "x-dente-clinic-token")) return true;
+	const auth = readSingleHeader(request, "authorization");
+	return Boolean(auth && auth.toLowerCase().startsWith("bearer ") && auth.slice(7).trim().length > 0);
 }
 
 function hasDemoShowcaseHeaders(request: FastifyRequest): boolean {
@@ -209,9 +221,10 @@ async function checkPermissionRequirement(
 	if (allowedAny) return true;
 
 	const primaryPerm = requirement.anyOf[0];
+	const deniedPerm = options?.permissionDeniedPermission ?? primaryPerm;
 	reply.code(403).send({
 		error: options?.permissionDeniedCode ?? "PermissionDenied",
-		...(primaryPerm ? { permission: primaryPerm } : {}),
+		...(deniedPerm ? { permission: deniedPerm } : {}),
 		role: principal.role,
 		message:
 			options?.permissionDeniedMessage ??
@@ -259,7 +272,40 @@ export async function requireVerifiedPrincipal(
 	}
 
 	if (!identity.organizationId) {
+		const hasClinicToken = hasProvidedClinicOrBearerToken(request);
+		if (
+			options?.distinguishExpiredClinicToken === true &&
+			identityRejectionOf(request) !== UNVERIFIED_MUTATION_REJECTION
+		) {
+			if (hasClinicToken) {
+				reply.code(401).send({
+					error: "AuthExpired",
+					message: clinicSessionRejectedMessage,
+				});
+				return null;
+			}
+			reply.code(401).send({
+				error: "AuthRequired",
+				message:
+					options.missingAuthMessage ??
+					clinicSessionMissingMessage(
+						"выполнение этого действия доступно только из кабинета",
+					),
+			});
+			return null;
+		}
 		if (identityRejectionOf(request) === UNVERIFIED_MUTATION_REJECTION) {
+			if (options?.distinguishExpiredClinicToken === true && !hasClinicToken) {
+				reply.code(401).send({
+					error: "AuthRequired",
+					message:
+						options.missingAuthMessage ??
+						clinicSessionMissingMessage(
+							"выполнение этого действия доступно только из кабинета",
+						),
+				});
+				return null;
+			}
 			reply.code(401).send({
 				error: "UnverifiedOrganizationCannotMutate",
 				message:
@@ -285,12 +331,33 @@ export async function requireVerifiedPrincipal(
 		}
 		reply.code(401).send({
 			error: "AuthRequired",
-			message: "Требуется авторизация рабочего кабинета клиники.",
+			message:
+				options?.missingAuthMessage ??
+				"Требуется авторизация рабочего кабинета клиники.",
 		});
 		return null;
 	}
 
 	if (!identity.verified && options?.allowUnverifiedHeaderRead !== true) {
+		if (options?.distinguishExpiredClinicToken === true) {
+			const hasClinicToken = hasProvidedClinicOrBearerToken(request);
+			reply.code(401).send(
+				hasClinicToken
+					? {
+							error: "AuthExpired",
+							message: clinicSessionRejectedMessage,
+						}
+					: {
+							error: "AuthRequired",
+							message:
+								options.missingAuthMessage ??
+								clinicSessionMissingMessage(
+									"выполнение этого действия доступно только из кабинета",
+								),
+						},
+			);
+			return null;
+		}
 		reply.code(401).send({
 			error: "UnverifiedOrganizationCannotMutate",
 			message:

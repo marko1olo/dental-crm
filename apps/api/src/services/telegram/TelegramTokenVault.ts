@@ -40,7 +40,7 @@ export class TelegramTokenVault {
 		try {
 			return deriveVaultMasterKey(
 				["TELEGRAM_TOKEN_VAULT_MASTER_KEY", "APP_SECRET"],
-				"DENTE_CLINIC_TELEGRAM_VAULT_MASTER_SECRET_KEY_2026",
+				undefined,
 				"TelegramTokenVault",
 			);
 		} catch (err: unknown) {

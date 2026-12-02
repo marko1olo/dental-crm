@@ -84,6 +84,13 @@ export const clinics = pgTable(
 		address: text("address"),
 		phone: text("phone"),
 		timezone: text("timezone").notNull().default("Europe/Samara"),
+		kpp: text("kpp"),
+		medicalLicenseAnnex: text("medical_license_annex"),
+		brandLogoUrl: text("brand_logo_url"),
+		stampImageUrl: text("stamp_image_url"),
+		signatureImageUrl: text("signature_image_url"),
+		portalAccentHex: text("portal_accent_hex"),
+		workingHoursJson: jsonb("working_hours_json"),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),
@@ -155,6 +162,11 @@ export const users = pgTable(
 		currentSessionId: text("current_session_id"),
 		yandexCalendarId: text("yandex_calendar_id"),
 		yandexCalendarToken: jsonb("yandex_calendar_token"),
+		permissionOverridesJson: jsonb("permission_overrides_json")
+			.$type<{ allow: string[]; deny: string[] }>()
+			.notNull()
+			.default(sql`'{"allow":[],"deny":[]}'::jsonb`),
+		isMedicalWorker: boolean("is_medical_worker").notNull().default(true),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),
@@ -165,6 +177,50 @@ export const users = pgTable(
 			t.organizationId,
 			t.role,
 			t.isActive,
+		),
+	}),
+);
+
+export const staffSessions = pgTable(
+	"staff_sessions",
+	{
+		id: uuid("id").primaryKey().default(sql`uuidv7()`),
+		organizationId: uuid("organization_id")
+			.notNull()
+			.references(() => organizations.id, { onDelete: "cascade" }),
+		userId: uuid("user_id")
+			.notNull()
+			.references(() => users.id, { onDelete: "cascade" }),
+		sessionKey: text("session_key").notNull(),
+		tokenHash: text("token_hash").notNull(),
+		keyId: text("key_id"),
+		deviceLabel: text("device_label"),
+		ipAddress: text("ip_address"),
+		userAgent: text("user_agent"),
+		expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+		revokedAt: timestamp("revoked_at", { withTimezone: true }),
+		revokedReason: text("revoked_reason"),
+		lastSeenAt: timestamp("last_seen_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+	},
+	(t) => ({
+		orgTokenHashUnique: unique("uq_staff_sessions_org_token_hash").on(
+			t.organizationId,
+			t.tokenHash,
+		),
+		orgUserActiveIdx: index("idx_staff_sessions_org_user_active").on(
+			t.organizationId,
+			t.userId,
+			t.revokedAt,
+			t.expiresAt,
+		),
+		orgSessionKeyIdx: index("idx_staff_sessions_org_session_key").on(
+			t.organizationId,
+			t.sessionKey,
 		),
 	}),
 );

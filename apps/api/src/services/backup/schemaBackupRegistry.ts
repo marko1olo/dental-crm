@@ -59,7 +59,16 @@ const CYCLE_BREAKER_PREFERRED_EDGES: ReadonlySet<string> = new Set([
  * включая `password_hash`, `pin_code_hash` и `login_id`, чтобы персонал мог войти после восстановления.
  */
 const SUPPORT_SANITIZE_NULL_COLUMNS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
-	["organizations", new Set(["password_hash", "login_id"])],
+	[
+		"organizations",
+		new Set([
+			"password_hash",
+			"login_id",
+			"sberbank_webhook_secret",
+			"sbp_webhook_secret",
+			"sber_pos_webhook_secret",
+		]),
+	],
 	["users", new Set(["password_hash", "pin_code_hash", "current_session_id", "yandex_calendar_token"])],
 	["dente_telegram_bot_configs", new Set(["bot_token_encrypted", "webhook_secret"])],
 	["dente_whatsapp_bot_configs", new Set(["access_token_encrypted", "verify_token", "app_secret_encrypted"])],
@@ -67,6 +76,14 @@ const SUPPORT_SANITIZE_NULL_COLUMNS: ReadonlyMap<string, ReadonlySet<string>> = 
 	["dente_max_bot_configs", new Set(["bot_token_encrypted", "webhook_secret"])],
 	["dente_telegram_account_configs", new Set(["session_string_encrypted", "api_hash_encrypted"])],
 	["sms_gateways", new Set(["api_key_encrypted", "api_secret_encrypted"])],
+]);
+
+const SUPPORT_SANITIZE_PLACEHOLDER_COLUMNS: ReadonlyMap<
+	string,
+	ReadonlySet<string>
+> = new Map([
+	["clinic_encrypted_secrets", new Set(["encrypted_payload"])],
+	["staff_sessions", new Set(["token_hash"])],
 ]);
 
 export interface ForeignKeyEdgeInput {
@@ -834,11 +851,25 @@ export function buildSchemaBackupDag(
 
 			sanitizeRowForSupport(row) {
 				const redactCols = SUPPORT_SANITIZE_NULL_COLUMNS.get(sqlName);
-				if (!redactCols) return row;
+				const placeholderCols = SUPPORT_SANITIZE_PLACEHOLDER_COLUMNS.get(sqlName);
+				if (!redactCols && !placeholderCols) return row;
 				const copy: Record<string, unknown> = { ...row };
-				for (const col of redactCols) {
-					if (Object.prototype.hasOwnProperty.call(copy, col)) {
-						copy[col] = null;
+				if (redactCols) {
+					for (const col of redactCols) {
+						if (Object.prototype.hasOwnProperty.call(copy, col)) {
+							copy[col] = null;
+						}
+					}
+				}
+				if (placeholderCols) {
+					const rowId = typeof copy.id === "string" && copy.id.length > 0 ? copy.id : "";
+					for (const col of placeholderCols) {
+						if (Object.prototype.hasOwnProperty.call(copy, col)) {
+							copy[col] =
+								sqlName === "staff_sessions" && rowId.length > 0
+									? `__SANITIZED__:${rowId}`
+									: "__SANITIZED__";
+						}
 					}
 				}
 				return copy;

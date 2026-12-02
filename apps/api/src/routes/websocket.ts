@@ -28,15 +28,14 @@
 import fastifyWebsocket from "@fastify/websocket";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { WebSocket } from "ws";
-import { authTokenSecret } from "../security/authSecret.js";
 import {
 	getRequestIdentity,
 	resolveIdentityFromTokens,
 } from "../security/identity.js";
+import { verifyTokenWithKeyRing } from "../security/keyRing.js";
 import { recordMedicalRecordAccessAudit } from "../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../security/medicalSecrecyWarden.js";
 import { wsBroker } from "../services/websocketBroker.js";
-import { verifyToken } from "../utils/cryptoHelper.js";
 import {
 	hashPortalToken,
 	isPortalTokenRevokedInDb,
@@ -85,13 +84,12 @@ async function verifyPortalAuthToken(token: unknown): Promise<{ organizationId: 
 	if (revokedPortalTokens.has(trimmed) || revokedPortalTokenHashes.has(hashPortalToken(trimmed))) {
 		return null;
 	}
-	let secret: string;
+	let payload: Record<string, unknown> | null = null;
 	try {
-		secret = authTokenSecret();
+		payload = verifyTokenWithKeyRing(trimmed);
 	} catch {
 		return null;
 	}
-	const payload = verifyToken(trimmed, secret);
 	if (
 		!payload ||
 		payload.kind !== PORTAL_TOKEN_KIND ||
@@ -222,23 +220,66 @@ export async function registerWebsocketRoutes(app: FastifyInstance) {
 					role = identity.role ?? "staff";
 					isPatientSocket = false;
 
-					// Проверка активной сессии в базе данных при наличии sessionId в токене
+					// Проверка активной сессии в базе данных (users + staff_sessions) при наличии sessionId в токене
 					if (identity.sessionId && identity.userId) {
 						const checkedUserId = identity.userId;
 						const checkedOrgId = identity.organizationId;
+						const rawStaffTokenStr =
+							typeof staffToken === "string" && staffToken.trim()
+								? staffToken.trim()
+								: null;
 						try {
+							const { createHash } = await import("node:crypto");
 							const { withTenantReadCtx } = await import("../db/rls.js");
-							const { users } = await import("../db/schema.js");
-							const { eq, and } = await import("drizzle-orm");
-							const [user] = await withTenantReadCtx(checkedOrgId, async (tx) =>
-								tx
-									.select({ currentSessionId: users.currentSessionId })
+							const { staffSessions, users } = await import("../db/schema.js");
+							const { eq, and, or, desc } = await import("drizzle-orm");
+							const tokenHash = rawStaffTokenStr
+								? createHash("sha256").update(rawStaffTokenStr, "utf8").digest("hex")
+								: null;
+							const sessionResult = await withTenantReadCtx(checkedOrgId, async (tx) => {
+								const [user] = await tx
+									.select({
+										currentSessionId: users.currentSessionId,
+										isActive: users.isActive,
+									})
 									.from(users)
 									.where(and(eq(users.id, checkedUserId), eq(users.organizationId, checkedOrgId)))
-									.limit(1),
-							);
+									.limit(1);
 
-							if (!user?.currentSessionId || user.currentSessionId !== identity.sessionId) {
+								const matchConds = [
+									...(tokenHash ? [eq(staffSessions.tokenHash, tokenHash)] : []),
+									eq(staffSessions.sessionKey, identity.sessionId as string),
+								];
+								const [sessionRow] = await tx
+									.select({
+										revokedAt: staffSessions.revokedAt,
+										expiresAt: staffSessions.expiresAt,
+									})
+									.from(staffSessions)
+									.where(
+										and(
+											eq(staffSessions.organizationId, checkedOrgId),
+											eq(staffSessions.userId, checkedUserId),
+											or(...matchConds),
+										),
+									)
+									.orderBy(desc(staffSessions.createdAt))
+									.limit(1);
+								return { user, sessionRow };
+							});
+
+							const { user, sessionRow } = sessionResult;
+							if (!user || !user.isActive) {
+								socket.close(CLOSE_UNAUTHORIZED, "invalid_session");
+								return;
+							}
+							if (sessionRow) {
+								if (sessionRow.revokedAt !== null || sessionRow.expiresAt.getTime() <= Date.now()) {
+									socket.close(CLOSE_UNAUTHORIZED, "invalid_session");
+									return;
+								}
+							}
+							if (!user.currentSessionId || user.currentSessionId !== identity.sessionId) {
 								socket.close(CLOSE_UNAUTHORIZED, "invalid_session");
 								return;
 							}

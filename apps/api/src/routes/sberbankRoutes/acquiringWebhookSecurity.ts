@@ -3,11 +3,21 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { namedDevelopmentModeActive } from "../../accessGuard.js";
 import { withSuperuserBypass } from "../../db/rls.js";
 import { organizations, payments, sberbankTransactions } from "../../db/schema.js";
+import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { isValidUuid } from "../../plugins/idempotencyModules/idempotencyHeaderParser.js";
+import { resolveOperationalVaultSecret } from "../../services/settings/clinicSecretVaultService.js";
 import { verifySbpWebhookSignature } from "../sbp/bankGatewaySecurity.js";
 import { verifySberbankChecksum } from "./sberbankSecurityHelpers.js";
 
+const logger = createApiLogger("acquiringWebhookSecurity");
+
 export type AcquiringWebhookChannel = "sber_pos" | "sberbank" | "sbp";
+
+const VAULT_WEBHOOK_SECRET_KEYS: Record<AcquiringWebhookChannel, string> = {
+	sber_pos: "acquiring.sber_pos.webhook_secret",
+	sberbank: "acquiring.sberbank.webhook_secret",
+	sbp: "acquiring.sbp.webhook_secret",
+};
 
 const SIGNATURE_ONLY_KEYS = new Set([
 	"checksum",
@@ -85,23 +95,50 @@ async function resolvePerClinicWebhookSecrets(
 					: organizations.sbpWebhookSecret;
 
 		const txRows = await tx
-			.select({ secret: secretColumn })
+			.select({
+				organizationId: sberbankTransactions.organizationId,
+				secret: secretColumn,
+			})
 			.from(sberbankTransactions)
 			.innerJoin(organizations, eq(organizations.id, sberbankTransactions.organizationId))
 			.where(eq(sberbankTransactions.orderId, orderId))
 			.limit(5);
 
-		const orgSecrets = txRows
-			.map((row) => row.secret?.trim() ?? "")
-			.filter((s) => s.length > 0);
-		if (orgSecrets.length > 0) {
-			return Array.from(new Set(orgSecrets));
+		const vaultKey = VAULT_WEBHOOK_SECRET_KEYS[channel];
+		const collectedSecrets: string[] = [];
+		const checkedVaultOrgs = new Set<string>();
+		const collectVaultSecretForOrg = async (orgId: string | null | undefined): Promise<void> => {
+			if (!orgId || checkedVaultOrgs.has(orgId)) return;
+			checkedVaultOrgs.add(orgId);
+			try {
+				const resolved = await resolveOperationalVaultSecret(orgId, vaultKey, { tx });
+				if (resolved?.plaintext?.trim()) {
+					collectedSecrets.push(resolved.plaintext.trim());
+				}
+			} catch (err) {
+				logger.warn(
+					{ err: safeLogError(err), organizationId: orgId, vaultKey },
+					"Failed to resolve acquiring webhook secret from vault; checking legacy org fallback",
+				);
+			}
+		};
+
+		for (const row of txRows) {
+			await collectVaultSecretForOrg(row.organizationId);
+			const legacy = row.secret?.trim();
+			if (legacy) collectedSecrets.push(legacy);
+		}
+		if (collectedSecrets.length > 0) {
+			return Array.from(new Set(collectedSecrets));
 		}
 
 		if (channel === "sbp") {
 			const mutationId = `sbp:${orderId}`;
 			const paymentRows = await tx
-				.select({ secret: secretColumn })
+				.select({
+					organizationId: payments.organizationId,
+					secret: secretColumn,
+				})
 				.from(payments)
 				.innerJoin(organizations, eq(organizations.id, payments.organizationId))
 				.where(
@@ -111,15 +148,18 @@ async function resolvePerClinicWebhookSecrets(
 					),
 				)
 				.limit(5);
-			const paymentSecrets = paymentRows
-				.map((row) => row.secret?.trim() ?? "")
-				.filter((s) => s.length > 0);
-			if (paymentSecrets.length > 0) {
-				return Array.from(new Set(paymentSecrets));
+			for (const row of paymentRows) {
+				await collectVaultSecretForOrg(row.organizationId);
+				const legacy = row.secret?.trim();
+				if (legacy) collectedSecrets.push(legacy);
+			}
+			if (collectedSecrets.length > 0) {
+				return Array.from(new Set(collectedSecrets));
 			}
 		}
 
 		if (txRows.length === 0 && payloadOrgId && isValidUuid(payloadOrgId)) {
+			await collectVaultSecretForOrg(payloadOrgId);
 			const [orgRow] = await tx
 				.select({ secret: secretColumn })
 				.from(organizations)
@@ -127,7 +167,10 @@ async function resolvePerClinicWebhookSecrets(
 				.limit(1);
 			const trimmed = orgRow?.secret?.trim() ?? "";
 			if (trimmed.length > 0) {
-				return [trimmed];
+				collectedSecrets.push(trimmed);
+			}
+			if (collectedSecrets.length > 0) {
+				return Array.from(new Set(collectedSecrets));
 			}
 		}
 

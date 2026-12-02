@@ -194,6 +194,18 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 			try {
 				await runWriteTx(async (tx) => {
 					await updateStaffCredentialsInDb(orgId, staffId, updates, tx);
+					if (password || pinCode) {
+						const { revokeAllStaffSessionsForUser } = await import(
+							"../../../security/staffSessionService.js"
+						);
+						await revokeAllStaffSessionsForUser({
+							organizationId: orgId,
+							userId: staffId,
+							reason: "credentials_updated",
+							actorUserId: principal.userId,
+							tx,
+						});
+					}
 					try {
 						await withSavepoint(tx, (spTx) =>
 							recordAuditEventInDb(
@@ -363,6 +375,18 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 			try {
 				const updated = await runWriteTx(async (tx) => {
 					await updateStaffMemberProfileInDb(orgId, staffId, input, tx);
+					if (input.role !== undefined || input.active === false) {
+						const { revokeAllStaffSessionsForUser } = await import(
+							"../../../security/staffSessionService.js"
+						);
+						await revokeAllStaffSessionsForUser({
+							organizationId: orgId,
+							userId: staffId,
+							reason: input.active === false ? "deactivated" : "role_changed",
+							actorUserId: principal.userId,
+							tx,
+						});
+					}
 					try {
 						await withSavepoint(tx, (spTx) =>
 							recordAuditEventInDb(
@@ -424,6 +448,16 @@ export function registerStaffMemberRoutes(app: FastifyInstance): void {
 			try {
 				const updated = await runWriteTx(async (tx) => {
 					await deactivateStaffMemberInDb(orgId, staffId, tx);
+					const { revokeAllStaffSessionsForUser } = await import(
+						"../../../security/staffSessionService.js"
+					);
+					await revokeAllStaffSessionsForUser({
+						organizationId: orgId,
+						userId: staffId,
+						reason: "deactivated",
+						actorUserId: principal.userId,
+						tx,
+					});
 					try {
 						await withSavepoint(tx, (spTx) =>
 							recordAuditEventInDb(

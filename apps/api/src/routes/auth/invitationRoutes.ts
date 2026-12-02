@@ -11,15 +11,15 @@ import {
 } from "../../db/schema.js";
 import { ADMIN_ROLES } from "../../security/identity.js";
 import {
-	hashCredential,
-	signToken,
-	verifyToken,
-} from "../../utils/cryptoHelper.js";
+	signTokenWithKeyRing,
+	verifyTokenWithKeyRing,
+} from "../../security/keyRing.js";
+import { issueStaffSession } from "../../security/staffSessionService.js";
+import { hashCredential } from "../../utils/cryptoHelper.js";
 import {
 	authSchemaMessage,
 	readUnderBypass,
 	replyPreTenantPolicyFailure,
-	TOKEN_SECRET,
 } from "./tokenHelpers.js";
 import {
 	acceptInviteBodySchema,
@@ -36,9 +36,12 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 			const staffToken = Array.isArray(staffHeader)
 				? staffHeader[0]
 				: staffHeader;
-			const staffPayload = staffToken
-				? verifyToken(staffToken, TOKEN_SECRET())
-				: null;
+			let staffPayload: Record<string, unknown> | null = null;
+			try {
+				staffPayload = staffToken ? verifyTokenWithKeyRing(staffToken) : null;
+			} catch {
+				staffPayload = null;
+			}
 
 			/*
 			 * БЫЛО: `staffPayload.role !== 'owner' && staffPayload.role !== 'admin'` —
@@ -224,10 +227,20 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 						.from(organizations)
 						.where(eq(organizations.id, createdUser.organizationId))
 						.limit(1);
+					const issuedSession = await issueStaffSession({
+						organizationId: createdUser.organizationId,
+						user: createdUser,
+						ttlSeconds: 60 * 60 * 24 * 7,
+						sessionId: initialSessionId,
+						request,
+						tx,
+						updateUserCurrentSession: false,
+					});
 					return {
 						claimed: true,
 						user: createdUser,
 						clinicName: org?.name ?? null,
+						staffToken: issuedSession.staffToken,
 					};
 				},
 			);
@@ -239,32 +252,21 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 				});
 			}
 			const user = accepted.user;
-			if (!user) {
+			if (!user || !accepted.staffToken) {
 				return reply.code(500).send({
 					error: "InternalError",
 					message: "Не удалось создать пользователя.",
 				});
 			}
 
-			const clinicToken = signToken(
+			const { token: clinicToken } = signTokenWithKeyRing(
 				{
 					organizationId: user.organizationId,
 					clinicName: accepted.clinicName ?? "Clinic",
 				},
-				TOKEN_SECRET(),
 				60 * 60 * 24 * 7,
 			);
-			const staffToken = signToken(
-				{
-					userId: user.id,
-					fullName: user.fullName,
-					role: user.role,
-					organizationId: user.organizationId,
-					...(user.currentSessionId ? { sessionId: user.currentSessionId } : {}),
-				},
-				TOKEN_SECRET(),
-				60 * 60 * 24 * 7,
-			);
+			const staffToken = accepted.staffToken;
 			return reply.send({
 				ok: true,
 				clinicToken,

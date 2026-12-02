@@ -35,6 +35,9 @@ export const BACKEND_TO_GRANULAR_PERMISSIONS_MAP: Record<Permission, readonly st
 	"agent.write": ["agent.write"],
 	"workstation.read": ["workstation.read"],
 	"workstation.write": ["workstation.write"],
+	"system.it_admin": ["system.it_admin"],
+	"system.secrets.read": ["system.secrets.read"],
+	"system.secrets.write": ["system.secrets.write"],
 };
 
 /** Права роли. Неизвестная роль не получает ничего. */
@@ -155,6 +158,9 @@ const ROLE_LABELS: Record<string, string> = {
 	senior_nurse: "старшая медсестра",
 	assistant: "ассистент",
 	curator: "куратор лечения",
+	marketer: "маркетолог",
+	lab_technician: "зубной техник",
+	system_admin: "системный администратор",
 };
 
 /**
@@ -186,6 +192,9 @@ const PERMISSION_ACTIONS: Record<Permission, string> = {
 	"agent.write": "настраивать сценарии ИИ-ассистента",
 	"workstation.read": "просматривать файлы рабочей станции",
 	"workstation.write": "управлять оборудованием и файлами рабочей станции",
+	"system.it_admin": "управлять системными и сетевыми параметрами",
+	"system.secrets.read": "просматривать статус ключей и интеграций",
+	"system.secrets.write": "управлять ключами шифрования и секретами интеграций",
 };
 
 /**

@@ -1,20 +1,19 @@
 /**
  * branchesRoutes.ts — API управления филиалами и отделениями сети клиник.
- * 
+ *
  * Домен 30: Сеть клиник, Франшиза, Филиалы, Межфилиальный трансфер.
  * Мандаты 8e, 8n, 8x, 8bf, 8bg, 8bo, 8az.
  */
 
 import { and, asc, eq, sql } from "drizzle-orm";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
-import * as schema from "../../db/schema.js";
 import {
-	requireSettingsAccess,
-	requireSettingsMutationAccess,
-} from "./helpers.js";
+	defineStreamRoute,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
+import * as schema from "../../db/schema.js";
+import { requireSettingsMutationAccess } from "./helpers.js";
 
 export const createBranchSchema = z
 	.object({
@@ -40,18 +39,28 @@ export const branchIdParamSchema = z
 	})
 	.strict();
 
+const branchAuthOptions = {
+	allowClinicTokenWithoutStaff: true,
+	allowAdminSecretBypass: true,
+} as const;
+
+const branchWritePermission = {
+	customCheck: async (
+		_principal: unknown,
+		request: FastifyRequest,
+		reply: FastifyReply,
+	) => Boolean(await requireSettingsMutationAccess(request, reply)),
+} as const;
+
 export function registerBranchesRoutes(app: FastifyInstance): void {
 	// GET /api/branches — Получение всех филиалов организации с подсчетом кресел
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/branches",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireSettingsAccess(request, reply);
-			if (!orgId) return;
-
-			const { branchRows, chairsCountRows } = await withTenantReadCtx(orgId, async (tx) => {
-			const rows = await tx
+		permission: { anyOf: ["settings.read", "schedule.read", "clinical.read"] },
+		authOptions: branchAuthOptions,
+		handler: async ({ tx, organizationId: orgId, reply }) => {
+			const branchRows = await tx
 				.select({
 					id: schema.clinics.id,
 					organizationId: schema.clinics.organizationId,
@@ -66,7 +75,7 @@ export function registerBranchesRoutes(app: FastifyInstance): void {
 				.orderBy(asc(schema.clinics.createdAt));
 
 			// Подсчет активных кресел в каждом отделении
-			const counts = await tx
+			const chairsCountRows = await tx
 				.select({
 					clinicId: schema.chairs.clinicId,
 					count: sql<number>`count(*)::int`,
@@ -80,39 +89,34 @@ export function registerBranchesRoutes(app: FastifyInstance): void {
 				)
 				.groupBy(schema.chairs.clinicId);
 
-			return { branchRows: rows, chairsCountRows: counts };
-		});
-
-		const chairCountMap = new Map<string, number>();
-		for (const row of chairsCountRows) {
-			if (row.clinicId) {
-				chairCountMap.set(row.clinicId, Number(row.count) || 0);
+			const chairCountMap = new Map<string, number>();
+			for (const row of chairsCountRows) {
+				if (row.clinicId) {
+					chairCountMap.set(row.clinicId, Number(row.count) || 0);
+				}
 			}
-		}
 
-		const branches = branchRows.map((b) => ({
-			...b,
-			chairCount: chairCountMap.get(b.id) ?? 0,
-		}));
+			const branches = branchRows.map((b) => ({
+				...b,
+				chairCount: chairCountMap.get(b.id) ?? 0,
+			}));
 
-		reply.code(200);
-		return {
-			success: true,
-			data: branches,
-			total: branches.length,
-		};
+			reply.code(200);
+			return {
+				success: true,
+				data: branches,
+				total: branches.length,
+			};
 		},
 	});
 
 	// GET /api/branches/:id — Получение данных конкретного филиала
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/branches/:id",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireSettingsAccess(request, reply);
-			if (!orgId) return;
-
+		permission: { anyOf: ["settings.read", "schedule.read", "clinical.read"] },
+		authOptions: branchAuthOptions,
+		handler: async ({ tx, organizationId: orgId, request, reply }) => {
 			const parsedParams = branchIdParamSchema.safeParse(request.params);
 			if (!parsedParams.success) {
 				reply.code(400);
@@ -122,8 +126,7 @@ export function registerBranchesRoutes(app: FastifyInstance): void {
 				};
 			}
 
-			const { branch, chairs } = await withTenantReadCtx(orgId, async (tx) => {
-			const [foundBranch] = await tx
+			const [branch] = await tx
 				.select()
 				.from(schema.clinics)
 				.where(
@@ -134,40 +137,33 @@ export function registerBranchesRoutes(app: FastifyInstance): void {
 				)
 				.limit(1);
 
-			if (!foundBranch) {
-				return { branch: undefined, chairs: [] as Array<typeof schema.chairs.$inferSelect> };
+			if (!branch) {
+				reply.code(404);
+				return {
+					error: "NotFound",
+					message: "Филиал не найден.",
+				};
 			}
 
-			const foundChairs = await tx
+			const chairs = await tx
 				.select()
 				.from(schema.chairs)
 				.where(
 					and(
-						eq(schema.chairs.clinicId, foundBranch.id),
+						eq(schema.chairs.clinicId, branch.id),
 						eq(schema.chairs.organizationId, orgId),
 					),
 				);
 
-			return { branch: foundBranch, chairs: foundChairs };
-		});
-
-		if (!branch) {
-			reply.code(404);
+			reply.code(200);
 			return {
-				error: "NotFound",
-				message: "Филиал не найден.",
+				success: true,
+				data: {
+					...branch,
+					chairs,
+					chairCount: chairs.filter((c) => c.isActive).length,
+				},
 			};
-		}
-
-		reply.code(200);
-		return {
-			success: true,
-			data: {
-				...branch,
-				chairs,
-				chairCount: chairs.filter((c) => c.isActive).length,
-			},
-		};
 		},
 	});
 
@@ -175,23 +171,28 @@ export function registerBranchesRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/branches",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireSettingsMutationAccess(request, reply);
-			if (!orgId) return;
+		permission: branchWritePermission,
+		authOptions: branchAuthOptions,
+		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) => {
+			if (!orgId) {
+				reply.code(401);
+				return { error: "AuthRequired", message: "Требуется авторизация." };
+			}
 
 			const parsed = createBranchSchema.safeParse(request.body);
 			if (!parsed.success) {
 				reply.code(400);
 				return {
 					error: "ValidationError",
-					message: parsed.error.issues[0]?.message || "Некорректные параметры филиала.",
+					message:
+						parsed.error.issues[0]?.message ||
+						"Некорректные параметры филиала.",
 				};
 			}
 
 			const { name, address, phone, timezone } = parsed.data;
 
-			const [created] = await withTenantWriteCtx(orgId, async (tx) =>
+			const [created] = await runWriteTx(async (tx) =>
 				tx
 					.insert(schema.clinics)
 					.values({
@@ -216,10 +217,13 @@ export function registerBranchesRoutes(app: FastifyInstance): void {
 	defineStreamRoute(app, {
 		method: "PATCH",
 		path: "/api/branches/:id",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireSettingsMutationAccess(request, reply);
-			if (!orgId) return;
+		permission: branchWritePermission,
+		authOptions: branchAuthOptions,
+		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) => {
+			if (!orgId) {
+				reply.code(401);
+				return { error: "AuthRequired", message: "Требуется авторизация." };
+			}
 
 			const parsedParams = branchIdParamSchema.safeParse(request.params);
 			if (!parsedParams.success) {
@@ -235,15 +239,21 @@ export function registerBranchesRoutes(app: FastifyInstance): void {
 				reply.code(400);
 				return {
 					error: "ValidationError",
-					message: parsedBody.error.issues[0]?.message || "Некорректные параметры обновления.",
+					message:
+						parsedBody.error.issues[0]?.message ||
+						"Некорректные параметры обновления.",
 				};
 			}
 
 			const updateData: Partial<typeof schema.clinics.$inferInsert> = {};
-			if (parsedBody.data.name !== undefined) updateData.name = parsedBody.data.name;
-			if (parsedBody.data.address !== undefined) updateData.address = parsedBody.data.address;
-			if (parsedBody.data.phone !== undefined) updateData.phone = parsedBody.data.phone;
-			if (parsedBody.data.timezone !== undefined) updateData.timezone = parsedBody.data.timezone;
+			if (parsedBody.data.name !== undefined)
+				updateData.name = parsedBody.data.name;
+			if (parsedBody.data.address !== undefined)
+				updateData.address = parsedBody.data.address;
+			if (parsedBody.data.phone !== undefined)
+				updateData.phone = parsedBody.data.phone;
+			if (parsedBody.data.timezone !== undefined)
+				updateData.timezone = parsedBody.data.timezone;
 
 			if (Object.keys(updateData).length === 0) {
 				reply.code(400);
@@ -253,7 +263,7 @@ export function registerBranchesRoutes(app: FastifyInstance): void {
 				};
 			}
 
-			const [updated] = await withTenantWriteCtx(orgId, async (tx) =>
+			const [updated] = await runWriteTx(async (tx) =>
 				tx
 					.update(schema.clinics)
 					.set(updateData)

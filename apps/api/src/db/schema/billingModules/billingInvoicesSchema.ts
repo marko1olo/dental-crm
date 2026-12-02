@@ -39,6 +39,7 @@ export const patientInvoices = pgTable(
 		paidAt: timestamp("paid_at", { withTimezone: true }),
 		// Учёт офлайн-синхронизации, см. комментарий у visit_diaries.
 		isSynced: boolean("is_synced").notNull().default(false),
+		isTrainingSandbox: boolean("is_training_sandbox").notNull().default(false),
 		version: integer("version").notNull().default(1),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()

@@ -1,4 +1,11 @@
 import crypto from "node:crypto";
+import { namedDevelopmentModeActive } from "../security/bypass.js";
+import {
+	decryptSecretWithKeyRing,
+	deriveTenantDomainKey,
+	isKeyRingEncryptedPayload,
+	KeyRingCryptoError,
+} from "../security/keyRing.js";
 
 export const TOKEN_VAULT_VERSION_PREFIX = "enc:v1:";
 export const GCM_IV_LENGTH_BYTES = 12;
@@ -23,7 +30,7 @@ export class VaultCryptoAuthError extends Error {
 
 export function deriveVaultMasterKey(
 	envKeys: readonly string[],
-	devFallback: string,
+	devFallback: string | undefined,
 	vaultLabel: string,
 ): Buffer {
 	for (const keyName of envKeys) {
@@ -32,17 +39,20 @@ export function deriveVaultMasterKey(
 			return crypto.createHash("sha256").update(raw, "utf8").digest();
 		}
 	}
-	if (process.env.NODE_ENV === "production") {
+	if (!namedDevelopmentModeActive()) {
 		throw new VaultCryptoFormatError(
 			`${vaultLabel}: отсутствует мастер-ключ шифрования (${envKeys.join(" / ")}) в production-окружении.`,
 		);
 	}
-	return crypto.createHash("sha256").update(devFallback, "utf8").digest();
+	if (devFallback?.trim()) {
+		return crypto.createHash("sha256").update(devFallback, "utf8").digest();
+	}
+	return deriveTenantDomainKey("token-vault", vaultLabel);
 }
 
 export function isVaultTokenEncrypted(value: string | null | undefined): boolean {
 	if (!value || typeof value !== "string") return false;
-	return value.startsWith(TOKEN_VAULT_VERSION_PREFIX);
+	return isKeyRingEncryptedPayload(value);
 }
 
 export function encryptVaultToken(
@@ -95,6 +105,19 @@ export function decryptVaultToken(
 
 	if (!isVaultTokenEncrypted(trimmed)) {
 		return trimmed;
+	}
+
+	if (!trimmed.startsWith(TOKEN_VAULT_VERSION_PREFIX)) {
+		try {
+			return decryptSecretWithKeyRing(trimmed, trimmedOrgId, {
+				legacyMasterKeys: [masterKey],
+			});
+		} catch (err: unknown) {
+			if (err instanceof KeyRingCryptoError) {
+				throw new VaultCryptoAuthError(err.message);
+			}
+			throw err;
+		}
 	}
 
 	const payload = trimmed.slice(TOKEN_VAULT_VERSION_PREFIX.length);
@@ -156,7 +179,7 @@ export function resolveVaultOperationalToken(
 
 	const isAllowedEnvRef =
 		ALLOWED_ENV_REF_PREFIX.test(trimmed) ||
-		(process.env.NODE_ENV !== "production" && TEST_ENV_REF_PATTERN.test(trimmed));
+		(namedDevelopmentModeActive() && TEST_ENV_REF_PATTERN.test(trimmed));
 	if (isAllowedEnvRef) {
 		const envVal = process.env[trimmed];
 		if (envVal) return envVal;

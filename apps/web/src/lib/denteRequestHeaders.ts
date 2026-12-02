@@ -32,32 +32,28 @@ export const denteAdminSecretHeaderName = "x-dente-admin-secret";
  * Проверка активного демо-режима без импорта `demoModeEngine` (чтобы не замыкать цикл с `AppHelpers`).
  */
 export function isDemoRuntimeContext(): boolean {
-	try {
-		if (safeLocalStorageGetItem("dente_demo_showcase") === "true") {
+	if (safeLocalStorageGetItem("dente_demo_showcase") === "true") {
+		return true;
+	}
+	if (typeof window !== "undefined" && typeof window.location === "object" && window.location !== null) {
+		const search = window.location.search || "";
+		const hash = window.location.hash || "";
+		if (
+			search.includes("demo=false") ||
+			hash.includes("demo=false") ||
+			search.includes("showcase=false")
+		) {
+			return false;
+		}
+		if (
+			search.includes("demo=true") ||
+			search.includes("demo=1") ||
+			search.includes("showcase=true") ||
+			hash.includes("demo=true") ||
+			hash === "#demo"
+		) {
 			return true;
 		}
-		if (typeof window !== "undefined" && window.location) {
-			const search = window.location.search || "";
-			const hash = window.location.hash || "";
-			if (
-				search.includes("demo=false") ||
-				hash.includes("demo=false") ||
-				search.includes("showcase=false")
-			) {
-				return false;
-			}
-			if (
-				search.includes("demo=true") ||
-				search.includes("demo=1") ||
-				search.includes("showcase=true") ||
-				hash.includes("demo=true") ||
-				hash === "#demo"
-			) {
-				return true;
-			}
-		}
-	} catch {
-		// ignore
 	}
 	return false;
 }

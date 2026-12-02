@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { configuredClinicalAccessSecret, unguardedBypassAllowed } from "../../../accessGuard.js";
+import { clinicalAdminSecret } from "../../../security/authSecret.js";
+import { unguardedBypassAllowed } from "../../../security/bypass.js";
 import { withSuperuserBypass } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
 import { getRequestIdentity, verifyActiveStaffSession } from "../../../security/identity.js";
@@ -82,7 +83,7 @@ function hasValidSettingsAdminSecret(request: FastifyRequest): boolean {
 	if (settingsSecret && timingSafeSecretEqual(candidate, settingsSecret)) {
 		return true;
 	}
-	const clinicalSecret = configuredClinicalAccessSecret();
+	const clinicalSecret = clinicalAdminSecret();
 	if (clinicalSecret && timingSafeSecretEqual(candidate, clinicalSecret)) {
 		return true;
 	}

@@ -3,17 +3,18 @@ import {
 	uiPreferencesSchema,
 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import {
+	defineStreamRoute,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
 import {
 	getUiPreferencesFromDb,
 	saveUiPreferencesInDb,
 	stampedUiPreferencesSavedAt,
 	UiPreferencesConcurrentSaveError,
 } from "../../db/settingsQuery.js";
-import { getRequestIdentity } from "../../security/identity.js";
 import {
 	parseSettingsPayload,
-	requireSettingsAccess,
 	requireSettingsMutationAccess,
 } from "./helpers.js";
 import {
@@ -23,15 +24,22 @@ import {
 } from "./types.js";
 
 export function registerUiPreferencesRoutes(app: FastifyInstance): void {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/settings/preferences",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireSettingsAccess(request, reply);
-			if (!orgId) return;
-			const userId = getRequestIdentity(request).userId;
-			const prefs = await getUiPreferencesFromDb(orgId, userId);
+		permission: {
+			anyOf: ["settings.read", "schedule.read", "clinical.read", "patients.read"],
+		},
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
+		handler: async ({ tx, principal, organizationId }) => {
+			const prefs = await getUiPreferencesFromDb(
+				organizationId,
+				principal.userId,
+				tx,
+			);
 			return { preferences: prefs ? uiPreferencesSchema.parse(prefs) : null };
 		},
 	});
@@ -39,24 +47,22 @@ export function registerUiPreferencesRoutes(app: FastifyInstance): void {
 	/**
 	 * Сохранение настроек рабочего места. Отвечает тем, что ДЕЙСТВИТЕЛЬНО лежит в
 	 * хранилище, а не пересказом присланного тела.
-	 *
-	 * Прежде здесь возвращался собранный на месте объект `updated` — то есть копия
-	 * запроса. Даже на ветке без базы, где защита от устаревшей записи в
-	 * `sampleData.ts` формально была написана, ответ подтверждал клиенту его
-	 * собственную устаревшую копию: хранилище оставляло свежее значение, а маршрут
-	 * отвечал старым и с кодом 200. Теперь источник ответа один — итог записи.
-	 *
-	 * Отметка времени штампуется той же функцией, которой пользуется сравнение
-	 * (`stampedUiPreferencesSavedAt`), а не выражением `input.savedAt ?? now`.
-	 * Разница видна на неразбираемой строке: прежняя форма записывала её в колонку
-	 * как время, и следующее сохранение сравнивать было уже не с чем.
 	 */
 	defineStreamRoute(app, {
 		method: "PUT",
 		path: "/api/settings/preferences",
-		permission: "public",
-		handler: async ({ request, reply }) => {
-			const orgId = await requireSettingsMutationAccess(request, reply);
+		permission: {
+			customCheck: async (_principal, request, reply) => {
+				const orgId = await requireSettingsMutationAccess(request, reply);
+				return Boolean(orgId);
+			},
+		},
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
+		handler: async ({ principal, organizationId, request, reply }) => {
+			const orgId = organizationId;
 			if (!orgId) return;
 			const input = parseSettingsPayload(uiPreferencesInputSchema, request.body);
 			if (!input) {
@@ -71,7 +77,7 @@ export function registerUiPreferencesRoutes(app: FastifyInstance): void {
 				version: 1 as const,
 				savedAt: stampedUiPreferencesSavedAt(input.savedAt),
 			};
-			const userId = getRequestIdentity(request).userId;
+			const userId = principal?.userId;
 			let outcome: Awaited<ReturnType<typeof saveUiPreferencesInDb>>;
 			try {
 				outcome = await saveUiPreferencesInDb(orgId, updated, userId);

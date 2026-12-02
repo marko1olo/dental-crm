@@ -7,9 +7,9 @@
 
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
-import { verifyToken } from "../utils/cryptoHelper.js";
 import { timingSafeSecretEqual } from "../utils/timingSafeSecretEqual.js";
-import { authTokenSecret, clinicalAdminSecret } from "./authSecret.js";
+import { clinicalAdminSecret } from "./authSecret.js";
+import { verifyTokenWithKeyRing } from "./keyRing.js";
 import {
 	isDevelopmentDemoClinicToken,
 	isDevelopmentSyntheticAdminSecret,
@@ -69,14 +69,6 @@ export function resolveIdentityFromTokens(
 ): RequestIdentity {
 	let identity: RequestIdentity = { ...EMPTY_IDENTITY };
 
-	let secret: string;
-	try {
-		secret = authTokenSecret();
-	} catch {
-		// Секрет не настроен в production — токены не принимаем вовсе.
-		return identity;
-	}
-
 	const demoIdentity = resolveDemoTokenIdentity(
 		clinicToken ?? null,
 		staffToken ?? null,
@@ -84,8 +76,15 @@ export function resolveIdentityFromTokens(
 	if (demoIdentity) {
 		identity = { ...identity, ...demoIdentity };
 	} else {
-		const clinicPayload = clinicToken ? verifyToken(clinicToken, secret) : null;
-		const staffPayload = staffToken ? verifyToken(staffToken, secret) : null;
+		let clinicPayload: Record<string, unknown> | null = null;
+		let staffPayload: Record<string, unknown> | null = null;
+		try {
+			clinicPayload = clinicToken ? verifyTokenWithKeyRing(clinicToken) : null;
+			staffPayload = staffToken ? verifyTokenWithKeyRing(staffToken) : null;
+		} catch {
+			// Секрет не настроен или невалидный KeyRing в production — токены не принимаем вовсе.
+			return identity;
+		}
 
 		if (clinicPayload && typeof clinicPayload.organizationId === "string") {
 			identity.organizationId = clinicPayload.organizationId;
@@ -256,10 +255,13 @@ function hasTrustedBypassForSessionCheck(request: FastifyRequest): boolean {
 	return isDevelopmentSyntheticAdminSecret(adminSecretHeader);
 }
 
+type StaffSessionRecordStatus = "none" | "active" | "revoked" | "expired";
+
 interface CachedStaffSessionState {
 	found: boolean;
 	currentSessionId: string | null;
 	isActive: boolean;
+	sessionRecordStatus: StaffSessionRecordStatus;
 }
 
 const STAFF_SESSION_CACHE_TTL_MS = 30_000;
@@ -270,8 +272,13 @@ const staffSessionCache = new BoundedTtlMap<string, CachedStaffSessionState>({
 	ttlMs: STAFF_SESSION_CACHE_TTL_MS,
 });
 
-function staffSessionCacheKey(organizationId: string | null, userId: string): string {
-	return `${organizationId ?? "__global__"}:${userId}`;
+function staffSessionCacheKey(
+	organizationId: string | null,
+	userId: string,
+	sessionId: string | null,
+	tokenHash: string | null,
+): string {
+	return `${organizationId ?? "__global__"}:${userId}:${sessionId ?? "__nosid__"}:${tokenHash ?? "__nohash__"}`;
 }
 
 /**
@@ -287,9 +294,10 @@ export function invalidateStaffSessionCache(
 		return;
 	}
 	if (userId) {
-		const suffix = `:${userId}`;
+		const userSegment = `:${userId}:`;
+		const legacySuffix = `:${userId}`;
 		for (const key of Array.from(staffSessionCache.keys())) {
-			if (key.endsWith(suffix)) {
+			if (key.includes(userSegment) || key.endsWith(legacySuffix)) {
 				staffSessionCache.delete(key);
 			}
 		}
@@ -309,14 +317,31 @@ export function getStaffSessionCacheStatsForTest(): { size: number } {
 	return { size: staffSessionCache.size };
 }
 
+async function extractStaffTokenHash(request: FastifyRequest): Promise<string | null> {
+	let rawStaffToken = headerValue(request, STAFF_TOKEN_HEADER);
+	if (!rawStaffToken) {
+		const authHeader = headerValue(request, "authorization");
+		if (authHeader && authHeader.toLowerCase().startsWith("bearer ")) {
+			rawStaffToken = authHeader.slice(7).trim();
+		}
+	}
+	if (!rawStaffToken) return null;
+	const { createHash } = await import("node:crypto");
+	return createHash("sha256").update(rawStaffToken, "utf8").digest("hex");
+}
+
 async function fetchStaffSessionState(
 	organizationId: string | null,
 	userId: string,
 	hasValidUuidOrg: boolean,
+	sessionId: string | null,
+	tokenHash: string | null,
 ): Promise<CachedStaffSessionState> {
 	const cacheKey = staffSessionCacheKey(
 		organizationId && hasValidUuidOrg ? organizationId : null,
 		userId,
+		sessionId,
+		tokenHash,
 	);
 	const cached = staffSessionCache.get(cacheKey);
 	if (cached) {
@@ -324,41 +349,71 @@ async function fetchStaffSessionState(
 	}
 
 	const { withSuperuserBypass, withTenantReadCtx } = await import("../db/rls.js");
-	const { users } = await import("../db/schema.js");
-	const { eq, and } = await import("drizzle-orm");
-	const [user] =
-		organizationId && hasValidUuidOrg
-			? await withTenantReadCtx(organizationId, async (tx) =>
-					tx
-						.select({
-							currentSessionId: users.currentSessionId,
-							isActive: users.isActive,
-						})
-						.from(users)
-						.where(
-							and(
-								eq(users.id, userId),
-								eq(users.organizationId, organizationId),
-							),
-						)
-						.limit(1),
-				)
-			: await withSuperuserBypass(async (tx) =>
-					tx
-						.select({
-							currentSessionId: users.currentSessionId,
-							isActive: users.isActive,
-						})
-						.from(users)
-						.where(eq(users.id, userId))
-						.limit(1),
-				);
+	const { staffSessions, users } = await import("../db/schema.js");
+	const { and, desc, eq, or } = await import("drizzle-orm");
 
-	const state: CachedStaffSessionState = {
-		found: Boolean(user),
-		currentSessionId: user?.currentSessionId ?? null,
-		isActive: user?.isActive ?? true,
+	const resolveInTx = async (tx: import("../db/rls.js").TenantDb): Promise<CachedStaffSessionState> => {
+		const [user] = await tx
+			.select({
+				currentSessionId: users.currentSessionId,
+				isActive: users.isActive,
+			})
+			.from(users)
+			.where(
+				organizationId && hasValidUuidOrg
+					? and(eq(users.id, userId), eq(users.organizationId, organizationId))
+					: eq(users.id, userId),
+			)
+			.limit(1);
+
+		let sessionRecordStatus: StaffSessionRecordStatus = "none";
+		if (user && (tokenHash || sessionId)) {
+			const matchConds = [
+				...(tokenHash ? [eq(staffSessions.tokenHash, tokenHash)] : []),
+				...(sessionId ? [eq(staffSessions.sessionKey, sessionId)] : []),
+			];
+			const [sessionRow] = await tx
+				.select({
+					revokedAt: staffSessions.revokedAt,
+					expiresAt: staffSessions.expiresAt,
+				})
+				.from(staffSessions)
+				.where(
+					organizationId && hasValidUuidOrg
+						? and(
+								eq(staffSessions.organizationId, organizationId),
+								eq(staffSessions.userId, userId),
+								or(...matchConds),
+							)
+						: and(eq(staffSessions.userId, userId), or(...matchConds)),
+				)
+				.orderBy(desc(staffSessions.createdAt))
+				.limit(1);
+
+			if (sessionRow) {
+				if (sessionRow.revokedAt !== null) {
+					sessionRecordStatus = "revoked";
+				} else if (sessionRow.expiresAt.getTime() <= Date.now()) {
+					sessionRecordStatus = "expired";
+				} else {
+					sessionRecordStatus = "active";
+				}
+			}
+		}
+
+		return {
+			found: Boolean(user),
+			currentSessionId: user?.currentSessionId ?? null,
+			isActive: user?.isActive ?? true,
+			sessionRecordStatus,
+		};
 	};
+
+	const state =
+		organizationId && hasValidUuidOrg
+			? await withTenantReadCtx(organizationId, resolveInTx)
+			: await withSuperuserBypass(resolveInTx);
+
 	staffSessionCache.set(cacheKey, state);
 	return state;
 }
@@ -372,15 +427,8 @@ function sendInvalidSession(reply: FastifyReply): false {
 	return false;
 }
 
-/**
- * Проверяет актуальность сессии сотрудника в БД (с 30s TTL-кэшем BoundedTtlMap
- * и немедленной инвалидацией при logout/отзыве).
- * Отклоняет не только несовпадающий sessionId и неактивных сотрудников, но и старые токены
- * без sessionId, если в БД у пользователя уже зафиксирована активная сессия (currentSessionId !== null).
- */
-export async function verifyActiveStaffSession(
+export async function isStaffSessionActive(
 	request: FastifyRequest,
-	reply: FastifyReply,
 	organizationId: string | null,
 	userId: string,
 	sessionId: string | null,
@@ -390,17 +438,28 @@ export async function verifyActiveStaffSession(
 		? UUID_FORMAT_RE.test(organizationId)
 		: false;
 
+	const tokenHash = hasValidUuidUser ? await extractStaffTokenHash(request) : null;
+
 	if (sessionId) {
 		if (!hasValidUuidUser || (organizationId && !hasValidUuidOrg)) {
-			return sendInvalidSession(reply);
+			return false;
 		}
 		const state = await fetchStaffSessionState(
 			organizationId,
 			userId,
 			hasValidUuidOrg,
+			sessionId,
+			tokenHash,
 		);
-		if (!state.found || !state.isActive || !state.currentSessionId || state.currentSessionId !== sessionId) {
-			return sendInvalidSession(reply);
+		if (
+			!state.found ||
+			!state.isActive ||
+			state.sessionRecordStatus === "revoked" ||
+			state.sessionRecordStatus === "expired" ||
+			!state.currentSessionId ||
+			state.currentSessionId !== sessionId
+		) {
+			return false;
 		}
 		return true;
 	}
@@ -413,8 +472,39 @@ export async function verifyActiveStaffSession(
 		organizationId,
 		userId,
 		hasValidUuidOrg,
+		null,
+		tokenHash,
 	);
-	if (state.found && (!state.isActive || state.currentSessionId)) {
+	if (
+		state.sessionRecordStatus === "revoked" ||
+		state.sessionRecordStatus === "expired" ||
+		(state.found && (!state.isActive || state.currentSessionId))
+	) {
+		return false;
+	}
+	return true;
+}
+
+/**
+ * Проверяет актуальность сессии сотрудника в БД (`users` + `staff_sessions` с 30s TTL-кэшем BoundedTtlMap
+ * и немедленной инвалидацией при logout/отзыве).
+ * Отклоняет отозванные/истёкшие `staff_sessions`, несовпадающий sessionId, неактивных сотрудников,
+ * а также старые токены без sessionId, если в БД у пользователя уже зафиксирована активная сессия.
+ */
+export async function verifyActiveStaffSession(
+	request: FastifyRequest,
+	reply: FastifyReply,
+	organizationId: string | null,
+	userId: string,
+	sessionId: string | null,
+): Promise<boolean> {
+	const active = await isStaffSessionActive(
+		request,
+		organizationId,
+		userId,
+		sessionId,
+	);
+	if (!active) {
 		return sendInvalidSession(reply);
 	}
 	return true;

@@ -43,7 +43,10 @@ import { logger } from "../utils/logger";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { denteAdminSecretRequestHeaders } from "../AppHelpers";
+import {
+	denteClinicalMutationHeaders,
+	denteClinicalReadHeaders,
+} from "../lib/denteRequestHeaders";
 import { actionFailureToast, type PanelSubject } from "../lib/panelStateText";
 
 export interface WhatsappStaffRoutingRule {
@@ -339,7 +342,7 @@ export function useWhatsappSettings() {
 		setLoadState({ phase: "loading" });
 		try {
 			const res = await fetch("/api/whatsapp/settings", {
-				headers: denteAdminSecretRequestHeaders(),
+				headers: denteClinicalReadHeaders(),
 			});
 			// Тело читается строкой один раз: у `res.json()` на пустом ответе и на
 			// HTML от прокси исключение с английским текстом.
@@ -382,7 +385,7 @@ export function useWhatsappSettings() {
 	const checkStatus = useCallback(async () => {
 		try {
 			const res = await fetch("/api/whatsapp/status", {
-				headers: denteAdminSecretRequestHeaders(),
+				headers: denteClinicalReadHeaders(),
 			});
 			if (res.ok) {
 				setStatus((await res.json()) as WhatsappConnectionStatus);
@@ -436,7 +439,7 @@ export function useWhatsappSettings() {
 			const res = await fetch("/api/whatsapp/settings", {
 				method: "PUT",
 				headers: {
-					...denteAdminSecretRequestHeaders(),
+					...denteClinicalMutationHeaders(),
 					"Content-Type": "application/json",
 				},
 				body: JSON.stringify(body),

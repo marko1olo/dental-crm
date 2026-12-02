@@ -1,7 +1,6 @@
 import {
 	createCipheriv,
 	createDecipheriv,
-	createHmac,
 	randomBytes,
 } from "node:crypto";
 import type {
@@ -9,6 +8,7 @@ import type {
 	SpeechTranscriptionChunk,
 	SpeechTranscriptionQuality,
 } from "@dental/shared";
+import { deriveTenantDomainKey } from "../../security/keyRing.js";
 import {
 	AUDIO_GCM_AUTH_TAG_LENGTH_BYTES,
 	AUDIO_GCM_IV_LENGTH_BYTES,
@@ -25,14 +25,10 @@ export function deriveTenantAudioKey(
 	organizationId: string,
 	secretOverride?: string,
 ): Buffer {
-	const masterSecret =
-		secretOverride ||
-		process.env.DENTAL_AUDIO_MASTER_KEY ||
-		process.env.SESSION_SECRET ||
-		"dente-crm-speech-audio-master-key-fallback-323fz";
-	return createHmac("sha256", masterSecret)
-		.update(`tenant-speech-audio-key:${organizationId}`)
-		.digest();
+	return deriveTenantDomainKey("tenant-speech-audio-key", organizationId, {
+		explicitSecret: secretOverride,
+		envNames: ["DENTAL_AUDIO_MASTER_KEY", "SESSION_SECRET"],
+	});
 }
 
 /**
