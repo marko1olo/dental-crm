@@ -1,8 +1,30 @@
-import { and, eq, ilike, or, type SQL } from "drizzle-orm";
+import { and, eq, gt, ilike, or, type SQL } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
 import { withGlobalCatalogReadTx } from "../../security/publicTokenResolver.js";
 import { mkbCategories } from "../../db/schema.js";
 import { getMkbCategoriesQuerySchema } from "./outpatientTypes.js";
+
+const mkbKeysetCursorSchema = z.object({
+	o: z.number().int(),
+	c: z.string().min(1).max(32),
+});
+
+function encodeMkbCursor(order: number, code: string): string {
+	return Buffer.from(JSON.stringify({ o: order, c: code }), "utf8").toString("base64url");
+}
+
+function decodeMkbCursor(raw: string | undefined): { o: number; c: string } | null {
+	if (!raw) return null;
+	try {
+		const parsedJson: unknown = JSON.parse(Buffer.from(raw, "base64url").toString("utf8"));
+		const validated = mkbKeysetCursorSchema.safeParse(parsedJson);
+		return validated.success ? validated.data : null;
+	} catch (err: unknown) {
+		void err;
+		return null;
+	}
+}
 
 export async function getMkbCategoriesTreeHandler(request: FastifyRequest, reply: FastifyReply) {
 	const parsed = getMkbCategoriesQuerySchema.safeParse(request.query);
@@ -43,16 +65,71 @@ export async function getMkbCategoriesTreeHandler(request: FastifyRequest, reply
 	}
 
 	const filtered = conditions.filter((c): c is SQL => c !== undefined);
+	const limit = parsed.data.limit;
+	const decodedCursor = decodeMkbCursor(parsed.data.cursor);
+	if (parsed.data.cursor && !decodedCursor) {
+		return reply.code(400).send({
+			error: "ValidationError",
+			message: "Некорректный курсор пагинации МКБ-10",
+		});
+	}
 
-	const items = await withGlobalCatalogReadTx((tx) =>
-		tx
+	const { items, nextCursor, hasMore } = await withGlobalCatalogReadTx(async (tx) => {
+		let keysetBoundary = decodedCursor;
+		if (!keysetBoundary && parsed.data.offset > 0) {
+			const skipProbe = await tx
+				.select({ order: mkbCategories.order, code: mkbCategories.code })
+				.from(mkbCategories)
+				.where(filtered.length > 0 ? and(...filtered) : undefined)
+				.orderBy(mkbCategories.order, mkbCategories.code)
+				.limit(parsed.data.offset);
+			const lastSkipped = skipProbe.at(-1);
+			if (skipProbe.length < parsed.data.offset) {
+				return { items: [], nextCursor: null, hasMore: false };
+			}
+			if (lastSkipped) {
+				keysetBoundary = { o: lastSkipped.order, c: lastSkipped.code };
+			}
+		}
+
+		const pageWhere = [...filtered];
+		if (keysetBoundary) {
+			const keysetCond = or(
+				gt(mkbCategories.order, keysetBoundary.o),
+				and(
+					eq(mkbCategories.order, keysetBoundary.o),
+					gt(mkbCategories.code, keysetBoundary.c),
+				),
+			);
+			if (keysetCond) pageWhere.push(keysetCond);
+		}
+		const finalWhere = pageWhere.filter((c): c is SQL => c !== undefined);
+
+		const fetched = await tx
 			.select()
 			.from(mkbCategories)
-			.where(filtered.length > 0 ? and(...filtered) : undefined)
+			.where(finalWhere.length > 0 ? and(...finalWhere) : undefined)
 			.orderBy(mkbCategories.order, mkbCategories.code)
-			.limit(parsed.data.limit)
-			.offset(parsed.data.offset),
-	);
+			.limit(limit + 1);
 
-	return reply.send({ count: items.length, dentalOnly: isDentalOnly, items });
+		const pageHasMore = fetched.length > limit;
+		const sliced = pageHasMore ? fetched.slice(0, limit) : fetched;
+		const lastItem = sliced.at(-1);
+		const computedNextCursor =
+			pageHasMore && lastItem ? encodeMkbCursor(lastItem.order, lastItem.code) : null;
+
+		return {
+			items: sliced,
+			nextCursor: computedNextCursor,
+			hasMore: pageHasMore,
+		};
+	});
+
+	return reply.send({
+		count: items.length,
+		dentalOnly: isDentalOnly,
+		items,
+		nextCursor,
+		hasMore,
+	});
 }

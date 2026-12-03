@@ -177,6 +177,7 @@ export function checkMigrationDrift(options = {}) {
 
 	const ddlTables = new Map();
 	const ddlEnums = new Map();
+	const ddlPartitions = new Set();
 
 	for (const mf of migrationFiles) {
 		const raw = readFileSync(path.join(migrationsDir, mf), "utf8");
@@ -195,6 +196,14 @@ export function checkMigrationDrift(options = {}) {
 			ddlEnums.set(enumName, vals);
 		}
 
+		// 2.1b DROP TYPE
+		const dropEnumRe =
+			/DROP\s+TYPE\s+(?:IF\s+EXISTS\s+)?(?:"?public"?\.)?"?([a-zA-Z0-9_]+)"?(?:\s+CASCADE|\s+RESTRICT)?\s*;/gi;
+		let dem;
+		while ((dem = dropEnumRe.exec(sql)) !== null) {
+			ddlEnums.delete(dem[1].toLowerCase());
+		}
+
 		// 2.2 ALTER TYPE ... ADD VALUE
 		const alterEnumRe =
 			/ALTER\s+TYPE\s+(?:"?public"?\.)?"?([a-zA-Z0-9_]+)"?\s+ADD\s+VALUE\s+(?:IF\s+NOT\s+EXISTS\s+)?'([^']+)';/gi;
@@ -206,7 +215,15 @@ export function checkMigrationDrift(options = {}) {
 			ddlEnums.set(enumName, vals);
 		}
 
-		// 2.3 CREATE TABLE
+		// 2.3a CREATE TABLE ... PARTITION OF
+		const partitionRe =
+			/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:"?public"?\.)?"?([a-zA-Z0-9_]+)"?\s+PARTITION\s+OF\b/gi;
+		let pm;
+		while ((pm = partitionRe.exec(sql)) !== null) {
+			ddlPartitions.add(pm[1].toLowerCase());
+		}
+
+		// 2.3b CREATE TABLE
 		const createRe =
 			/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:"?public"?\.)?"?([a-zA-Z0-9_]+)"?\s*\(/gi;
 		let cm;
@@ -228,12 +245,28 @@ export function checkMigrationDrift(options = {}) {
 			ddlTables.set(tableName, cols);
 		}
 
+		// 2.3c DROP TABLE
+		const dropTableRe =
+			/DROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?([\s\S]*?)(?:\s+CASCADE|\s+RESTRICT)?\s*;/gi;
+		let dtm;
+		while ((dtm = dropTableRe.exec(sql)) !== null) {
+			for (const part of dtm[1].split(",")) {
+				const cleaned = part.trim().replace(/^"?public"?\./i, "").replace(/"/g, "");
+				if (cleaned) {
+					const tbl = cleaned.toLowerCase();
+					ddlTables.delete(tbl);
+					ddlPartitions.delete(tbl);
+				}
+			}
+		}
+
 		// 2.4 ALTER TABLE ... ADD/DROP COLUMN
 		const alterRe =
 			/ALTER\s+TABLE\s+(?:ONLY\s+)?(?:"?public"?\.)?"?([a-zA-Z0-9_]+)"?([\s\S]*?);/gi;
 		let am;
 		while ((am = alterRe.exec(sql)) !== null) {
 			const tableName = am[1].toLowerCase();
+			if (ddlPartitions.has(tableName)) continue;
 			const cols = ddlTables.get(tableName) ?? new Map();
 			for (const addMatch of am[2].matchAll(
 				/ADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?"?([a-zA-Z0-9_]+)"?\s+([a-zA-Z0-9_]+(?:\s*\([^)]*\))?)/gi,
@@ -251,18 +284,27 @@ export function checkMigrationDrift(options = {}) {
 		}
 	}
 
-	// 2.5 Сканирование рантайм DDL таблиц в исходниках apps/api/src
+	// 2.5 Сканирование рантайм DDL таблиц в продакшн-исходниках apps/api/src (без тестов и CLI-фикстур scripts/)
 	if (sourceDir) {
+		const IGNORED_SOURCE_DIRS = new Set(["tests", "__tests__", "__mocks__", "test", "scripts"]);
 		function scanRuntimeSources(dir) {
 			for (const entry of readdirSync(dir)) {
 				const full = path.join(dir, entry);
 				const stat = statSync(full);
 				if (stat.isDirectory()) {
+					if (IGNORED_SOURCE_DIRS.has(entry)) continue;
 					scanRuntimeSources(full);
 					continue;
 				}
-				if (!entry.endsWith(".ts")) continue;
-				const content = stripSqlComments(readFileSync(full, "utf8"));
+				if (
+					!entry.endsWith(".ts") ||
+					entry.endsWith(".test.ts") ||
+					entry.endsWith(".spec.ts") ||
+					entry.endsWith(".d.ts")
+				) {
+					continue;
+				}
+				const content = stripTsComments(stripSqlComments(readFileSync(full, "utf8")));
 				const createRe =
 					/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:"?public"?\.)?"?([a-zA-Z0-9_]+)"?\s*\(/gi;
 				let cm;
@@ -288,10 +330,13 @@ export function checkMigrationDrift(options = {}) {
 		scanRuntimeSources(sourceDir);
 	}
 
-	// 3. Анализ рассинхронизации (Drift Comparison)
+	// 3. Анализ двусторонней рассинхронизации (Bilateral Drift Comparison)
+	const IGNORED_META_TABLES = new Set(["_dente_migrations", "__drizzle_migrations"]);
 	const missingTables = [];
 	const missingColumns = [];
 	const missingEnumValues = [];
+	const extraTables = [];
+	const extraEnums = [];
 
 	let totalCheckedColumns = 0;
 
@@ -336,10 +381,28 @@ export function checkMigrationDrift(options = {}) {
 		}
 	}
 
+	for (const tableName of [...ddlTables.keys()].sort()) {
+		if (
+			!schemaTables.has(tableName) &&
+			!IGNORED_META_TABLES.has(tableName) &&
+			!ddlPartitions.has(tableName)
+		) {
+			extraTables.push(tableName);
+		}
+	}
+
+	for (const enumName of [...ddlEnums.keys()].sort()) {
+		if (!schemaEnums.has(enumName)) {
+			extraEnums.push(enumName);
+		}
+	}
+
 	const hasDrift =
 		missingTables.length > 0 ||
 		missingColumns.length > 0 ||
-		missingEnumValues.length > 0;
+		missingEnumValues.length > 0 ||
+		extraTables.length > 0 ||
+		extraEnums.length > 0;
 
 	return {
 		schemaFilesCount: schemaFiles.length,
@@ -349,9 +412,12 @@ export function checkMigrationDrift(options = {}) {
 		migrationFilesCount: migrationFiles.length,
 		ddlTables,
 		ddlEnums,
+		ddlPartitions,
 		missingTables,
 		missingColumns,
 		missingEnumValues,
+		extraTables,
+		extraEnums,
 		hasDrift,
 	};
 }
@@ -364,12 +430,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
 	const result = checkMigrationDrift();
 
 	console.log("================================================================================");
-	console.log("  DENTE DENTAL CRM — SQL & MIGRATION DRIFT GUARD");
+	console.log("  DENTE DENTAL CRM — SQL & MIGRATION DRIFT GUARD (BILATERAL)");
 	console.log("================================================================================");
 	console.log(`  Schema sources : ${result.schemaFilesCount} files in apps/api/src/db/schema`);
 	console.log(`  Drizzle schema : ${result.schemaTables.size} tables, ${result.schemaEnums.size} enums, ${result.totalCheckedColumns} columns`);
 	console.log(`  Migrations DDL : ${result.migrationFilesCount} files in apps/api/drizzle`);
-	console.log(`  Parsed DDL     : ${result.ddlTables.size} tables, ${result.ddlEnums.size} enums`);
+	console.log(`  Parsed DDL     : ${result.ddlTables.size} tables (${result.ddlPartitions.size} partitions), ${result.ddlEnums.size} enums`);
 	console.log("--------------------------------------------------------------------------------");
 
 	if (result.hasDrift) {
@@ -399,14 +465,30 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
 			console.error("");
 		}
 
+		if (result.extraTables.length > 0) {
+			console.error(`  Extra Unmodeled DDL Tables (${result.extraTables.length}):`);
+			for (const t of result.extraTables) {
+				console.error(`    - table "${t}" exists in DDL migrations but is absent from Drizzle schema.`);
+			}
+			console.error("");
+		}
+
+		if (result.extraEnums.length > 0) {
+			console.error(`  Extra Unmodeled DDL Enums (${result.extraEnums.length}):`);
+			for (const e of result.extraEnums) {
+				console.error(`    - enum "${e}" exists in DDL migrations but is absent from Drizzle schema.`);
+			}
+			console.error("");
+		}
+
 		printFailureManifesto("MIGRATION_DRIFT", {
-			details: `Рассинхрон Drizzle и SQL: ${result.missingTables.length} отсутствующих таблиц, ${result.missingColumns.length} отсутствующих колонок, ${result.missingEnumValues.length} отсутствующих enum значений.`,
+			details: `Двусторонний рассинхрон Drizzle и SQL: ${result.missingTables.length} отсутствующих таблиц, ${result.missingColumns.length} отсутствующих колонок, ${result.missingEnumValues.length} отсутствующих enum значений, ${result.extraTables.length} лишних таблиц в DDL, ${result.extraEnums.length} лишних enum в DDL.`,
 		});
 		process.exit(1);
 	}
 
-	console.log("\x1b[32m[PARITY CONFIRMED: 100% SYNCHRONIZED — ZERO DRIFT]\x1b[0m");
-	console.log(`  All ${result.schemaTables.size} Drizzle tables, ${result.totalCheckedColumns} columns, and ${result.schemaEnums.size} enums have matching physical DDL migrations.`);
+	console.log("\x1b[32m[PARITY CONFIRMED: 100% BILATERAL SYNCHRONIZATION — ZERO DRIFT]\x1b[0m");
+	console.log(`  All ${result.schemaTables.size} Drizzle tables, ${result.totalCheckedColumns} columns, and ${result.schemaEnums.size} enums match physical DDL 1:1 (0 extra tables/enums).`);
 	console.log("================================================================================\n");
 	process.exit(0);
 }

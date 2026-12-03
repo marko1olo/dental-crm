@@ -75,6 +75,7 @@ export const listLinksQuerySchema = z.object({
 	inventoryItemId: z.string().optional(),
 	page: z.coerce.number().int().min(1).default(1).optional(),
 	pageSize: z.coerce.number().int().min(1).max(100).default(50).optional(),
+	cursor: z.string().trim().max(512).optional(),
 }).strict();
 
 export type ListLinksQuery = z.infer<typeof listLinksQuerySchema>;

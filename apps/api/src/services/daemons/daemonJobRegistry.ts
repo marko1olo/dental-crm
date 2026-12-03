@@ -40,10 +40,12 @@ import {
 	runZtlLookAheadScan,
 	type ZtlLookAheadAlert,
 } from "./ztlLookAheadDaemon.js";
+import { ensureAuditQuarterPartitions } from "./auditPartitionLifecycle.js";
 
 const registryLogger = createApiLogger("daemonJobRegistry");
 
 export type DaemonJobName =
+	| "audit_partition_lifecycle"
 	| "somatic_radar_0730"
 	| "ztl_lookahead_0800"
 	| "owner_morning_forecast"
@@ -58,6 +60,7 @@ export interface ScheduledDaemonJob {
 	readonly name: DaemonJobName;
 	readonly description: string;
 	readonly scheduledTime: string; // "HH:MM" in 24-hour format
+	readonly scope?: "org" | "global" | undefined;
 	readonly daysOfWeek?: number[]; // [0 = Sun, 1 = Mon, ..., 6 = Sat]
 	readonly runner: (options?: {
 		organizationId?: string;
@@ -118,6 +121,17 @@ export function buildScheduledDaemonJobs(caches: {
 	setRetentionSummaries: (summaries: WeeklyRetentionSummary[]) => void;
 }): ScheduledDaemonJob[] {
 	return [
+		{
+			name: "audit_partition_lifecycle",
+			description: "03:15 UTC Daily Audit Partition Lifecycle (N+2..N+6 Quarters Ahead)",
+			scheduledTime: "03:15",
+			scope: "global",
+			runner: async (opts) =>
+				ensureAuditQuarterPartitions({
+					now: opts?.now,
+					quartersAhead: 6,
+				}),
+		},
 		{
 			name: "somatic_radar_0730",
 			description:

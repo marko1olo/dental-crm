@@ -18,11 +18,10 @@ import {
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import {
-	deletePhotoBridgeJobById,
-	deletePhotoBridgeJobByToken,
-	persistNonTenantPhotoBridgeJob,
-	resolvePhotoBridgeSessionJobRow,
-} from "../security/publicTokenResolver.js";
+	deletePublicRouteIndex,
+	upsertPublicRouteIndex,
+} from "../security/publicRouteIndex.js";
+import { resolvePhotoBridgeSessionJobRow } from "../security/publicTokenResolver.js";
 import { patients, attachments, systemBackgroundJobs, visits } from "../db/schema.js";
 import { safeLogError } from "../observability/logger.js";
 import { extractIdempotencyKey } from "../plugins/idempotencyModules/idempotencyHeaderParser.js";
@@ -112,9 +111,14 @@ const photoBridgeSessionSchema = z.object({
 });
 
 async function savePhotoBridgeSessionToDb(session: PhotoBridgeSession): Promise<void> {
-	const write = async (tx: Parameters<Parameters<typeof withTenantWriteCtx>[1]>[0]) => {
+	if (!UUID_REGEX.test(session.organizationId)) {
+		sessionsMap.set(session.token, session);
+		return;
+	}
+
+	await withTenantWriteCtx(session.organizationId, async (tx) => {
 		await tx.insert(systemBackgroundJobs).values({
-			organizationId: UUID_REGEX.test(session.organizationId) ? session.organizationId : null,
+			organizationId: session.organizationId,
 			queueName: PHOTO_BRIDGE_QUEUE,
 			taskName: session.token,
 			payload: z.record(z.string(), z.unknown()).parse(JSON.parse(JSON.stringify(session))),
@@ -124,13 +128,13 @@ async function savePhotoBridgeSessionToDb(session: PhotoBridgeSession): Promise<
 		onTenantTxCommit(() => {
 			sessionsMap.set(session.token, session);
 		});
-	};
-
-	if (UUID_REGEX.test(session.organizationId)) {
-		await withTenantWriteCtx(session.organizationId, write);
-	} else {
-		await persistNonTenantPhotoBridgeJob(write);
-	}
+	});
+	await upsertPublicRouteIndex({
+		kind: "photo_bridge_session",
+		rawToken: session.token,
+		organizationId: session.organizationId,
+		expiresAt: new Date(session.expiresAt),
+	});
 }
 
 async function loadPhotoBridgeSession(
@@ -141,21 +145,27 @@ async function loadPhotoBridgeSession(
 	if (cached) {
 		if (cached.expiresAt <= Date.now()) {
 			sessionsMap.delete(token);
-			const deletePromise = UUID_REGEX.test(cached.organizationId)
-				? withTenantWriteCtx(cached.organizationId, async (tx) => {
-						await tx
-							.delete(systemBackgroundJobs)
-							.where(
-								and(
-									eq(systemBackgroundJobs.queueName, PHOTO_BRIDGE_QUEUE),
-									eq(systemBackgroundJobs.taskName, token),
-								),
-							);
-					})
-				: deletePhotoBridgeJobByToken(PHOTO_BRIDGE_QUEUE, token);
-			await deletePromise.catch((err) => {
-				log?.warn({ err: safeLogError(err), token }, "[photo-bridge] Failed to prune expired cached session");
-			});
+			if (UUID_REGEX.test(cached.organizationId)) {
+				await withTenantWriteCtx(cached.organizationId, async (tx) => {
+					await tx
+						.delete(systemBackgroundJobs)
+						.where(
+							and(
+								eq(systemBackgroundJobs.queueName, PHOTO_BRIDGE_QUEUE),
+								eq(systemBackgroundJobs.taskName, token),
+							),
+						);
+				}).catch((err) => {
+					log?.warn({ err: safeLogError(err), token }, "[photo-bridge] Failed to prune expired cached session");
+				});
+				await deletePublicRouteIndex(
+					"photo_bridge_session",
+					token,
+					cached.organizationId,
+				).catch((err) => {
+					log?.warn({ err: safeLogError(err), token }, "[photo-bridge] Failed to prune expired route index");
+				});
+			}
 			return null;
 		}
 		return cached;
@@ -168,15 +178,20 @@ async function loadPhotoBridgeSession(
 	}
 	const parsed = photoBridgeSessionSchema.safeParse(row.payload);
 	if (!parsed.success || !parsed.data.token || parsed.data.expiresAt <= Date.now()) {
-		const prunePromise =
-			row.organizationId && UUID_REGEX.test(row.organizationId)
-				? withTenantWriteCtx(row.organizationId, async (tx) => {
-						await tx.delete(systemBackgroundJobs).where(eq(systemBackgroundJobs.id, row.id));
-					})
-				: deletePhotoBridgeJobById(row.id);
-		await prunePromise.catch((err) => {
-			log?.warn({ err: safeLogError(err), token }, "[photo-bridge] Failed to prune expired DB session");
-		});
+		if (row.organizationId && UUID_REGEX.test(row.organizationId)) {
+			await withTenantWriteCtx(row.organizationId, async (tx) => {
+				await tx.delete(systemBackgroundJobs).where(eq(systemBackgroundJobs.id, row.id));
+			}).catch((err) => {
+				log?.warn({ err: safeLogError(err), token }, "[photo-bridge] Failed to prune expired DB session");
+			});
+			await deletePublicRouteIndex(
+				"photo_bridge_session",
+				token,
+				row.organizationId,
+			).catch((err) => {
+				log?.warn({ err: safeLogError(err), token }, "[photo-bridge] Failed to prune expired route index");
+			});
+		}
 		return null;
 	}
 

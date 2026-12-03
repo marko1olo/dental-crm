@@ -252,7 +252,7 @@ describe("Wave B7 ROT-014: v1.0 Canonical Migration Squash (Clean Bootstrap + Le
 		if (!dbAvailable) return t.skip("PostgreSQL is unavailable");
 
 		const files = readMigrationFiles();
-		assert.equal(files.length, 1, "Expected exactly 1 active baseline SQL in apps/api/drizzle");
+		assert.ok(files.length >= 1, "Expected at least 1 active SQL migration in apps/api/drizzle");
 		assert.equal(files[0]?.name, CANONICAL_BASELINE_FILE);
 		assert.equal(SQUASHED_THRESHOLD, 314);
 
@@ -275,8 +275,8 @@ describe("Wave B7 ROT-014: v1.0 Canonical Migration Squash (Clean Bootstrap + Le
 			strict: true,
 		});
 		assert.equal(firstRun.modeUsed, "baseline-fast");
-		assert.equal(firstRun.totalFiles, 1);
-		assert.equal(firstRun.applied, 1);
+		assert.equal(firstRun.totalFiles, files.length);
+		assert.equal(firstRun.applied, files.length);
 		assert.equal(firstRun.skipped, 0);
 		assert.equal(firstRun.changed, 0);
 
@@ -286,7 +286,7 @@ describe("Wave B7 ROT-014: v1.0 Canonical Migration Squash (Clean Bootstrap + Le
 			strict: true,
 		});
 		assert.equal(secondRun.applied, 0);
-		assert.equal(secondRun.skipped, 1);
+		assert.equal(secondRun.skipped, files.length);
 		assert.equal(secondRun.changed, 0);
 
 		const liveClient = new pg.Client({ connectionString: requireDatabaseUrl() });
@@ -328,9 +328,15 @@ describe("Wave B7 ROT-014: v1.0 Canonical Migration Squash (Clean Bootstrap + Le
 			assert.ok(freshColMap.has("clinical_tasks.completed_at"));
 			assert.ok(freshColMap.has("clinical_tasks.updated_at"));
 
-			// Partitions (18/18)
-			assert.deepEqual(freshCat.parts, liveCat.parts);
+			// Partitions: fresh canonical DB creates all >= 18 baseline partitions; live DB may also hold daemon-provisioned 2028+ partitions
 			assert.equal(freshCat.parts.length, 18);
+			const livePartMap = new Map(liveCat.parts.map((p) => [`${p.parent}.${p.child}`, p]));
+			for (const freshPart of freshCat.parts) {
+				const key = `${freshPart.parent}.${freshPart.child}`;
+				const livePart = livePartMap.get(key);
+				assert.ok(livePart, `Baseline partition missing in live DB: ${key}`);
+				assert.equal(livePart.bound, freshPart.bound);
+			}
 
 			// Constraints (PK, UNIQUE, CHECK, EXCLUDE USING gist, FK)
 			assert.deepEqual(freshCat.cons, liveCat.cons);
@@ -537,9 +543,22 @@ describe("Wave B7 ROT-014: v1.0 Canonical Migration Squash (Clean Bootstrap + Le
 			await upgradeClient.end();
 		}
 
+		const baselineOnlyDir = path.join(tempDir, "baseline-only-migrations");
+		await fsp.mkdir(baselineOnlyDir, { recursive: true });
+		const sourceBaselinePath = path.resolve(
+			process.cwd(),
+			"drizzle",
+			CANONICAL_BASELINE_FILE,
+		);
+		await fsp.copyFile(
+			sourceBaselinePath,
+			path.join(baselineOnlyDir, CANONICAL_BASELINE_FILE),
+		);
+
 		// Run 1: existing DB without 0000_canonical_baseline.sql in ledger
 		const upgradeRes1 = await runMigrations({
 			connectionString: upgradeUrl,
+			migrationsDir: baselineOnlyDir,
 			strict: true,
 		});
 		assert.equal(upgradeRes1.modeUsed, "existing-compatible");
@@ -574,6 +593,7 @@ describe("Wave B7 ROT-014: v1.0 Canonical Migration Squash (Clean Bootstrap + Le
 
 		const upgradeRes2 = await runMigrations({
 			connectionString: upgradeUrl,
+			migrationsDir: baselineOnlyDir,
 			strict: true,
 		});
 		assert.equal(upgradeRes2.modeUsed, "existing-compatible");

@@ -178,11 +178,23 @@ test("Wave M4 probeDatabaseConnection enforces strict read-only SQLite introspec
 		assert.equal(patTable?.supportsDeltaWatermark, true);
 		assert.equal(patTable?.watermarkColumn, "updated_at");
 
-		const mssqlMissing = await bridge.probeDatabaseConnection({
+		const mssqlUnreachable = await bridge.probeDatabaseConnection({
 			connectorKind: "mssql_ro",
 			server: "127.0.0.1",
 			database: "IDENT",
+			requestTimeoutMs: 500,
 		});
+		assert.equal(mssqlUnreachable.ok, false);
+		assert.equal(mssqlUnreachable.missingDriver, undefined);
+
+		const mssqlMissing = await bridge.probeDatabaseConnection(
+			{
+				connectorKind: "mssql_ro",
+				server: "127.0.0.1",
+				database: "IDENT",
+			},
+			{ driverOverrides: { tedious: null } },
+		);
 		assert.equal(mssqlMissing.ok, false);
 		assert.equal(mssqlMissing.missingDriver, "tedious");
 	} finally {

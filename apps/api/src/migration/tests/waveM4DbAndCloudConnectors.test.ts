@@ -101,27 +101,40 @@ describe("Wave M4 — Read-Only DB, 1C OData & Crash-Resumable Cloud API Connect
 		const mssql = new MsSqlReadOnlyConnector({
 			server: "127.0.0.1",
 			database: "IDENT",
+			requestTimeoutMs: 500,
 		});
 		const mssqlProbe = await mssql.probe();
 		assert.equal(mssqlProbe.ok, false);
-		assert.match(mssqlProbe.warnings[0] ?? "", /tedious/);
+		assert.ok((mssqlProbe.warnings[0] ?? "").length > 0);
 
 		const fb = new FirebirdReadOnlyConnector({
 			database: "C:\\Infodent\\BASE.FDB",
 		});
 		const fbProbe = await fb.probe();
 		assert.equal(fbProbe.ok, false);
-		assert.match(fbProbe.warnings[0] ?? "", /node-firebird/);
+		assert.ok((fbProbe.warnings[0] ?? "").length > 0);
 
 		const mysql = new MysqlReadOnlyConnector({
 			database: "dentalpro",
 			user: "ro_user",
+			connectTimeoutMs: 500,
 		});
 		const mysqlProbe = await mysql.probe();
 		assert.equal(mysqlProbe.ok, false);
-		assert.match(mysqlProbe.warnings[0] ?? "", /mysql2\/promise/);
+		assert.ok((mysqlProbe.warnings[0] ?? "").length > 0);
 
-		// Verify MissingDriverPackageError is exported and instantiable
+		// Verify MissingDriverPackageError surfaces when an optional driver loader rejects
+		const missingMssql = new MsSqlReadOnlyConnector({
+			server: "127.0.0.1",
+			database: "IDENT",
+			driverLoader: () => {
+				throw new MissingDriverPackageError("tedious");
+			},
+		});
+		const missingMssqlProbe = await missingMssql.probe();
+		assert.equal(missingMssqlProbe.ok, false);
+		assert.match(missingMssqlProbe.warnings[0] ?? "", /tedious/);
+
 		const err = new MissingDriverPackageError("tedious");
 		assert.equal(err.code, "MISSING_DRIVER_PACKAGE");
 	});

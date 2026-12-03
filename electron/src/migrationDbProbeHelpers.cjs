@@ -122,7 +122,14 @@ function pickWatermarkColumn(columns) {
 
 function tryLoadOptionalModule(packageName, driverOverrides = {}) {
 	if (driverOverrides && Object.prototype.hasOwnProperty.call(driverOverrides, packageName)) {
-		return { ok: true, mod: driverOverrides[packageName] };
+		const overrideMod = driverOverrides[packageName];
+		if (!overrideMod) {
+			return {
+				ok: false,
+				error: `Модуль драйвера '${packageName}' не установлен.`,
+			};
+		}
+		return { ok: true, mod: overrideMod };
 	}
 	try {
 		return { ok: true, mod: require(packageName) };

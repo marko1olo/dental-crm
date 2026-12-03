@@ -49,16 +49,51 @@ function mergeEnvList(existing: string | undefined, incoming: string): string {
 	return values.join(",");
 }
 
-const BLOCKED_IN_TEST_ENV_PATTERN =
+const BLOCKED_IN_ISOLATED_ENV_PATTERN =
 	/^(GEMINI_|GOOGLE_|GROQ_|OPENAI_|ANTHROPIC_|OPENROUTER_|DEEPSEEK_|DEEPGRAM_|ASSEMBLYAI_|CLOUDFLARE_|AZURE_SPEECH_|HUGGINGFACE_|HF_|YOOKASSA_|DADATA_|WABA_|TELEGRAM_|SMS_|DENTE_SMS_|DENTE_TELEGRAM_)/i;
 
-function applyParsedEnv(parsed: Record<string, string>): void {
-	const isIsolatedTest =
-		process.env.NODE_ENV === "test" &&
-		process.env.DENTE_ALLOW_TEST_ENV_FILES !== "1";
+export interface ServerEnvPolicy {
+	readonly isolateProviderKeys?: (() => boolean) | boolean | undefined;
+	readonly includeTestEnvCandidates?: boolean | undefined;
+}
+
+export interface LoadServerEnvOptions extends ServerEnvPolicy {
+	readonly cwd?: string | undefined;
+}
+
+let activeServerEnvPolicy: ServerEnvPolicy = {
+	isolateProviderKeys: false,
+	includeTestEnvCandidates: false,
+};
+
+/**
+ * Явная DI-точка настройки политики загрузки `.env` (вызывается тест-харнессом
+ * без неявного анализа `NODE_ENV === "test"` в прод-коде).
+ */
+export function configureServerEnvLoader(policy: ServerEnvPolicy): void {
+	activeServerEnvPolicy = {
+		...activeServerEnvPolicy,
+		...policy,
+	};
+}
+
+function shouldIsolateProviderKeys(options?: LoadServerEnvOptions): boolean {
+	if (process.env.DENTE_ALLOW_TEST_ENV_FILES === "1") return false;
+	const candidate =
+		options?.isolateProviderKeys !== undefined
+			? options.isolateProviderKeys
+			: activeServerEnvPolicy.isolateProviderKeys;
+	return typeof candidate === "function" ? candidate() : Boolean(candidate);
+}
+
+function applyParsedEnv(
+	parsed: Record<string, string>,
+	options?: LoadServerEnvOptions,
+): void {
+	const isIsolated = shouldIsolateProviderKeys(options);
 
 	for (const [name, value] of Object.entries(parsed)) {
-		if (isIsolatedTest && BLOCKED_IN_TEST_ENV_PATTERN.test(name)) {
+		if (isIsolated && BLOCKED_IN_ISOLATED_ENV_PATTERN.test(name)) {
 			continue;
 		}
 
@@ -74,36 +109,42 @@ function applyParsedEnv(parsed: Record<string, string>): void {
 	}
 }
 
-function baseEnvFiles(): string[] {
-	if (process.env.NODE_ENV === "test") {
+function baseEnvFiles(options?: LoadServerEnvOptions): string[] {
+	const cwd = options?.cwd ?? process.cwd();
+	const includeTestCandidates =
+		options?.includeTestEnvCandidates ??
+		activeServerEnvPolicy.includeTestEnvCandidates ??
+		false;
+
+	if (includeTestCandidates) {
 		const testCandidates = [
-			path.resolve(process.cwd(), ".env.test"),
-			path.resolve(process.cwd(), "..", "..", ".env.test"),
+			path.resolve(cwd, ".env.test"),
+			path.resolve(cwd, "..", "..", ".env.test"),
 		];
 		if (process.env.DENTE_ALLOW_TEST_ENV_FILES === "1") {
 			testCandidates.push(
-				path.resolve(process.cwd(), ".env.local"),
-				path.resolve(process.cwd(), ".env"),
+				path.resolve(cwd, ".env.local"),
+				path.resolve(cwd, ".env"),
 			);
 		} else {
 			testCandidates.push(
-				path.resolve(process.cwd(), ".env.local"),
-				path.resolve(process.cwd(), ".env"),
-				path.resolve(process.cwd(), "..", ".env.local"),
-				path.resolve(process.cwd(), "..", ".env"),
-				path.resolve(process.cwd(), "..", "..", ".env.local"),
-				path.resolve(process.cwd(), "..", "..", ".env"),
+				path.resolve(cwd, ".env.local"),
+				path.resolve(cwd, ".env"),
+				path.resolve(cwd, "..", ".env.local"),
+				path.resolve(cwd, "..", ".env"),
+				path.resolve(cwd, "..", "..", ".env.local"),
+				path.resolve(cwd, "..", "..", ".env"),
 			);
 		}
 		return testCandidates;
 	}
 	return [
-		path.resolve(process.cwd(), ".env.local"),
-		path.resolve(process.cwd(), ".env"),
-		path.resolve(process.cwd(), "..", ".env.local"),
-		path.resolve(process.cwd(), "..", ".env"),
-		path.resolve(process.cwd(), "..", "..", ".env.local"),
-		path.resolve(process.cwd(), "..", "..", ".env"),
+		path.resolve(cwd, ".env.local"),
+		path.resolve(cwd, ".env"),
+		path.resolve(cwd, "..", ".env.local"),
+		path.resolve(cwd, "..", ".env"),
+		path.resolve(cwd, "..", "..", ".env.local"),
+		path.resolve(cwd, "..", "..", ".env"),
 	];
 }
 
@@ -127,9 +168,9 @@ function appendUnseenEnvFiles(
 	}
 }
 
-export function loadAdditionalServerEnv(): string[] {
+export function loadAdditionalServerEnv(options?: LoadServerEnvOptions): string[] {
 	const seen = new Set<string>();
-	const queue = [...baseEnvFiles(), ...explicitEnvFiles()];
+	const queue = [...baseEnvFiles(options), ...explicitEnvFiles()];
 
 	for (let index = 0; index < queue.length; index += 1) {
 		const filePath = queue[index];
@@ -137,7 +178,7 @@ export function loadAdditionalServerEnv(): string[] {
 		seen.add(filePath);
 		if (!existsSync(filePath)) continue;
 		try {
-			applyParsedEnv(parseDotEnvFile(readFileSync(filePath)));
+			applyParsedEnv(parseDotEnvFile(readFileSync(filePath)), options);
 			loadedEnvFiles.push(filePath);
 			appendUnseenEnvFiles(queue, seen, explicitEnvFiles());
 		} catch (error) {

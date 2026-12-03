@@ -66,6 +66,12 @@ import {
 	runZtlLookAheadScan,
 	type ZtlLookAheadAlert,
 } from "./ztlLookAheadDaemon.js";
+import {
+	type AuditPartitionLifecycleResult,
+	type EnsureAuditPartitionsOptions,
+	ensureAuditQuarterPartitions,
+	runAuditPartitionLifecycleSafe,
+} from "./auditPartitionLifecycle.js";
 
 export type {
 	DaemonJobName,
@@ -264,6 +270,7 @@ export class DaemonScheduler {
 			const msg = err instanceof Error ? err.message : String(err);
 			this.log(`Initial check error: ${msg}`);
 		});
+		void runAuditPartitionLifecycleSafe({ quartersAhead: 6 });
 	}
 
 	public stop(): void {
@@ -384,6 +391,41 @@ export class DaemonScheduler {
 
 			for (const job of this.jobs) {
 				if (!this.isJobEnabled(job.name)) continue;
+
+				if (job.scope === "global") {
+					const utcWall = extractWallTimePartsInTimeZone(currentNow, "UTC");
+					if (!utcWall) continue;
+					if (job.daysOfWeek && !job.daysOfWeek.includes(utcWall.weekday)) continue;
+					if (job.scheduledTime !== utcWall.hm) continue;
+					const globalDedupeKey = `${job.name}:__global__`;
+					const globalDedupeValue = `${utcWall.dateKey}_${utcWall.hm}`;
+					if (this.lastExecutedDateHourMinute.get(globalDedupeKey) === globalDedupeValue) {
+						continue;
+					}
+					const lock = await acquireSessionAdvisoryLock(
+						job.name,
+						this.options.advisoryLockPool,
+					);
+					if (!lock.acquired) continue;
+					this.lastExecutedDateHourMinute.set(globalDedupeKey, globalDedupeValue);
+					try {
+						const semResult = await backgroundTaskGovernor.runWithSemaphore(
+							`daemon:${job.name}`,
+							() => job.runner({ now: currentNow }),
+							{ skipIfPoolBusy: true },
+						);
+						if (semResult.executed) {
+							executedJobs.push(job.name);
+							this.log(`Successfully completed global job «${job.name}».`);
+						}
+					} catch (err: unknown) {
+						const errorMsg = err instanceof Error ? err.message : String(err);
+						this.log(`Global job «${job.name}» failed: ${errorMsg}`);
+					} finally {
+						await releaseSessionAdvisoryLock(lock.client, job.name);
+					}
+					continue;
+				}
 
 				const dueOrgs: Array<{ orgId: string; dedupeValue: string }> = [];
 				for (const [orgId, wall] of orgWallTimes.entries()) {
@@ -680,6 +722,12 @@ export class DaemonScheduler {
 		if (options?.transport !== undefined) opts.transport = options.transport;
 		if (options?.workerId !== undefined) opts.workerId = options.workerId;
 		return runMdlpOutboxDaemon(opts);
+	}
+
+	public async triggerAuditPartitionLifecycle(
+		options?: EnsureAuditPartitionsOptions,
+	): Promise<AuditPartitionLifecycleResult> {
+		return ensureAuditQuarterPartitions(options);
 	}
 }
 

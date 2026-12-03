@@ -733,6 +733,36 @@ export type MigrationDeltaWatermarkRow =
 export type NewMigrationDeltaWatermarkRow =
 	typeof migrationDeltaWatermarks.$inferInsert;
 
+export const publicRouteIndex = pgTable(
+	"public_route_index",
+	{
+		tokenHash: text("token_hash").primaryKey(),
+		kind: text("kind").notNull(),
+		organizationId: uuid("organization_id")
+			.notNull()
+			.references(() => organizations.id, { onDelete: "cascade" }),
+		resourceId: uuid("resource_id"),
+		metadataJson: jsonb("metadata_json")
+			.$type<Record<string, unknown>>()
+			.notNull()
+			.default(sql`'{}'::jsonb`),
+		expiresAt: timestamp("expires_at", { withTimezone: true }),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+	},
+	(table) => ({
+		orgKindResourceIdx: index("idx_public_route_index_org_kind_resource").on(
+			table.organizationId,
+			table.kind,
+			table.resourceId,
+		),
+	}),
+);
+
+export type PublicRouteIndexRow = typeof publicRouteIndex.$inferSelect;
+export type NewPublicRouteIndexRow = typeof publicRouteIndex.$inferInsert;
+
 export type SystemBackgroundJob = typeof systemBackgroundJobs.$inferSelect;
 export type NewSystemBackgroundJob = typeof systemBackgroundJobs.$inferInsert;
 

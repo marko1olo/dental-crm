@@ -300,6 +300,7 @@ export const outpatientTemplatesFilterSchema = z.object({
 	mkbCode: z.string().optional(),
 	limit: z.coerce.number().int().min(1).max(500).default(100),
 	offset: z.coerce.number().int().min(0).default(0),
+	cursor: z.string().trim().max(256).optional(),
 }).strict();
 export type OutpatientTemplatesFilter = z.infer<
 	typeof outpatientTemplatesFilterSchema

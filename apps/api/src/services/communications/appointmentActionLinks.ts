@@ -3,10 +3,10 @@ import { and, eq, lt } from "drizzle-orm";
 import { appointmentActionCodes } from "../../db/communicationsSchema.js";
 import {
 	type TenantDb,
-	withSuperuserBypass,
 	withTenantCtx,
 	withTenantReadCtx,
 } from "../../db/rls.js";
+import { listPublicRouteIndexEntries } from "../../security/publicRouteIndex.js";
 import { resolveAppointmentActionCodeTenant } from "../../security/publicTokenResolver.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
@@ -266,15 +266,19 @@ export async function markActionCodeUsed(
 export async function purgeExpiredActionCodes(
 	olderThan: Date,
 ): Promise<number> {
-	const staleOrganizations = await withSuperuserBypass(async (tx) =>
-		tx
-			.selectDistinct({ organizationId: appointmentActionCodes.organizationId })
-			.from(appointmentActionCodes)
-			.where(lt(appointmentActionCodes.expiresAt, olderThan)),
+	const staleEntries = await listPublicRouteIndexEntries(
+		"appointment_action_code",
+		{
+			limit: 1000,
+			expiresBefore: olderThan,
+		},
 	);
+	const staleOrganizationIds = [
+		...new Set(staleEntries.map((entry) => entry.organizationId)),
+	];
 
 	let removedTotal = 0;
-	for (const { organizationId } of staleOrganizations) {
+	for (const organizationId of staleOrganizationIds) {
 		const removed = await withTenantCtx(organizationId, async (tx) =>
 			tx
 				.delete(appointmentActionCodes)

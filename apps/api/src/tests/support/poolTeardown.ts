@@ -7,7 +7,13 @@ process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_MUTATIONS =
 process.env.DENTAL_SPEECH_KEY_HEALTH_FILE = "off";
 
 import dotenv from "dotenv";
+import { configureServerEnvLoader } from "../../env/loadServerEnv.js";
 import { endPool } from "../../db/client.js";
+
+configureServerEnvLoader({
+	isolateProviderKeys: () => process.env.DENTE_ALLOW_TEST_ENV_FILES !== "1",
+	includeTestEnvCandidates: true,
+});
 
 // Intercept dotenv so unexpected calls to dotenv.config() in test modules do not load .env files
 const originalDotenvConfig = dotenv.config;

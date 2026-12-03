@@ -19,6 +19,7 @@ export const EXPLICIT_NON_TENANT_TABLES: ReadonlySet<string> = new Set([
 	"portal_otp_codes",
 	"portal_revoked_tokens",
 	"dente_telegram_link_codes",
+	"public_route_index",
 	// Глобальные неизменяемые клинические и документооборотные каталоги
 	"clinical_teeth_catalog",
 	"tooth_defects_catalog",

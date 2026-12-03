@@ -1,23 +1,11 @@
-import { and, eq, gt, ilike, or, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { dbRaw } from "../db/client.js";
-import { type TenantDb, withSuperuserBypass, withTenantReadCtx } from "../db/rls.js";
-import { appointmentActionCodes } from "../db/communicationsSchema.js";
+import { type TenantDb, withTenantReadCtx } from "../db/rls.js";
+import { organizations, systemBackgroundJobs } from "../db/schema.js";
 import {
-	clinics,
-	denteMaxBotConfigs,
-	denteWhatsappBotConfigs,
-	labOrders,
-	medflexIntegrations,
-	organizations,
-	patientImplantInstallations,
-	patients,
-	payments,
-	portalBudgetTokens,
-	portalRevokedTokens,
-	sberbankTransactions,
-	systemBackgroundJobs,
-	warrantyCertificates,
-} from "../db/schema.js";
+	listPublicRouteIndexEntries,
+	resolvePublicRouteIndex,
+} from "./publicRouteIndex.js";
 
 const UUID_REGEX =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -86,28 +74,18 @@ export async function resolveSingleOrganizationId(): Promise<
 	| { readonly status: "empty" }
 	| { readonly status: "multiple" }
 > {
-	const rows = await withSuperuserBypass(async (tx) =>
-		tx.select({ id: organizations.id }).from(organizations).limit(2),
-	);
+	const rows = await listPublicRouteIndexEntries("org_directory", { limit: 2 });
 	if (rows.length > 1) return { status: "multiple" };
 	const first = rows[0];
 	if (!first) return { status: "empty" };
-	return { status: "found", organizationId: first.id };
+	return { status: "found", organizationId: first.organizationId };
 }
 
 export async function resolveBudgetTokenTenant(
 	rawToken: string,
 ): Promise<{ readonly organizationId: string } | null> {
-	const token = rawToken.trim();
-	if (!token) return null;
-	return withSuperuserBypass(async (tx) => {
-		const [row] = await tx
-			.select({ organizationId: portalBudgetTokens.organizationId })
-			.from(portalBudgetTokens)
-			.where(eq(portalBudgetTokens.token, token))
-			.limit(1);
-		return row ? { organizationId: row.organizationId } : null;
-	});
+	const res = await resolvePublicRouteIndex("budget_token", rawToken);
+	return res.status === "found" ? { organizationId: res.organizationId } : null;
 }
 
 export async function resolveWarrantyCertificateTenant(
@@ -122,91 +100,31 @@ export async function resolveWarrantyCertificateTenant(
 	  }
 	| null
 > {
-	const certNum = rawCertNum.trim();
-	if (!certNum) return null;
-	return withSuperuserBypass(async (tx) => {
-		const [cert] = await tx
-			.select({ organizationId: warrantyCertificates.organizationId })
-			.from(warrantyCertificates)
-			.where(eq(warrantyCertificates.certificateNumber, certNum))
-			.limit(1);
-		if (cert) {
-			return {
-				organizationId: cert.organizationId,
-				matchedSource: "warranty_certificates" as const,
-			};
-		}
-
-		const isUuid = isValidUuid(certNum);
-		const [inst] = await tx
-			.select({ organizationId: patientImplantInstallations.organizationId })
-			.from(patientImplantInstallations)
-			.where(
-				or(
-					isUuid ? eq(patientImplantInstallations.id, certNum) : sql`false`,
-					sql`('IMP-PASSPORT-' || ${patientImplantInstallations.toothNumberFdi} || '-' || upper(substring(${patientImplantInstallations.id}::text, 1, 8))) = ${certNum}`,
-					eq(patientImplantInstallations.serialNumber, certNum),
-					eq(patientImplantInstallations.lotNumber, certNum),
-				),
-			)
-			.limit(1);
-		if (inst) {
-			return {
-				organizationId: inst.organizationId,
-				matchedSource: "implant_installations" as const,
-			};
-		}
-
-		const [order] = await tx
-			.select({ organizationId: labOrders.organizationId })
-			.from(labOrders)
-			.where(
-				or(
-					isUuid ? eq(labOrders.id, certNum) : sql`false`,
-					eq(labOrders.orderNumber, certNum),
-					sql`('WP-' || upper(substring(replace(${labOrders.organizationId}::text, '-', ''), 1, 6)) || '-' || ${labOrders.orderNumber}) = ${certNum}`,
-				),
-			)
-			.limit(1);
-		if (order) {
-			return {
-				organizationId: order.organizationId,
-				matchedSource: "lab_orders" as const,
-			};
-		}
-
-		return null;
-	});
+	const res = await resolvePublicRouteIndex("warranty_certificate", rawCertNum);
+	if (res.status !== "found") return null;
+	const rawSource = res.metadataJson.matchedSource;
+	const matchedSource =
+		rawSource === "implant_installations" || rawSource === "lab_orders"
+			? rawSource
+			: "warranty_certificates";
+	return {
+		organizationId: res.organizationId,
+		matchedSource,
+	};
 }
 
 export async function resolveLabOrderTokenTenant(
 	rawToken: string,
 ): Promise<{ readonly organizationId: string } | null> {
-	const token = rawToken.trim();
-	if (!token) return null;
-	return withSuperuserBypass(async (tx) => {
-		const [row] = await tx
-			.select({ organizationId: labOrders.organizationId })
-			.from(labOrders)
-			.where(eq(labOrders.secureToken, token))
-			.limit(1);
-		return row ? { organizationId: row.organizationId } : null;
-	});
+	const res = await resolvePublicRouteIndex("lab_order_token", rawToken);
+	return res.status === "found" ? { organizationId: res.organizationId } : null;
 }
 
 export async function resolveAppointmentActionCodeTenant(
 	rawCode: string,
 ): Promise<{ readonly organizationId: string } | null> {
-	const code = rawCode.trim();
-	if (!code) return null;
-	return withSuperuserBypass(async (tx) => {
-		const [row] = await tx
-			.select({ organizationId: appointmentActionCodes.organizationId })
-			.from(appointmentActionCodes)
-			.where(eq(appointmentActionCodes.code, code))
-			.limit(1);
-		return row ? { organizationId: row.organizationId } : null;
-	});
+	const res = await resolvePublicRouteIndex("appointment_action_code", rawCode);
+	return res.status === "found" ? { organizationId: res.organizationId } : null;
 }
 
 export async function resolvePhotoBridgeSessionJobRow(
@@ -217,7 +135,9 @@ export async function resolvePhotoBridgeSessionJobRow(
 	readonly organizationId: string | null;
 	readonly payload: unknown;
 } | null> {
-	return withSuperuserBypass(async (tx) => {
+	const res = await resolvePublicRouteIndex("photo_bridge_session", token);
+	if (res.status !== "found") return null;
+	return withTenantReadCtx(res.organizationId, async (tx) => {
 		const [row] = await tx
 			.select({
 				id: systemBackgroundJobs.id,
@@ -236,63 +156,31 @@ export async function resolvePhotoBridgeSessionJobRow(
 	});
 }
 
-export async function persistNonTenantPhotoBridgeJob(
-	callback: (tx: TenantDb) => Promise<void>,
-): Promise<void> {
-	await withSuperuserBypass(callback);
-}
-
-export async function deletePhotoBridgeJobByToken(
-	queueName: string,
-	token: string,
-): Promise<void> {
-	await withSuperuserBypass(async (tx) => {
-		await tx
-			.delete(systemBackgroundJobs)
-			.where(
-				and(
-					eq(systemBackgroundJobs.queueName, queueName),
-					eq(systemBackgroundJobs.taskName, token),
-				),
-			);
-	});
-}
-
-export async function deletePhotoBridgeJobById(jobId: string): Promise<void> {
-	await withSuperuserBypass(async (tx) => {
-		await tx
-			.delete(systemBackgroundJobs)
-			.where(eq(systemBackgroundJobs.id, jobId));
-	});
-}
-
 export async function resolvePatientTenantById(
 	rawPatientId: string,
 ): Promise<string | null> {
 	const patientId = rawPatientId.trim();
 	if (!patientId || !isValidUuid(patientId)) return null;
-	return withSuperuserBypass(async (tx) => {
-		const [row] = await tx
-			.select({ organizationId: patients.organizationId })
-			.from(patients)
-			.where(eq(patients.id, patientId))
-			.limit(1);
-		return row?.organizationId ?? null;
-	});
+	const res = await resolvePublicRouteIndex("patient_id", patientId);
+	return res.status === "found" ? res.organizationId : null;
 }
 
 export async function loadActiveRevokedPortalTokenHashes(
 	limit: number,
 	now = new Date(),
 ): Promise<string[]> {
-	const rows = await withSuperuserBypass(async (tx) =>
-		tx
-			.select({ tokenHash: portalRevokedTokens.tokenHash })
-			.from(portalRevokedTokens)
-			.where(gt(portalRevokedTokens.expiresAt, now))
-			.limit(limit),
-	);
-	return rows.map((r) => r.tokenHash);
+	const entries = await listPublicRouteIndexEntries("portal_revoked_token", {
+		limit,
+		expiresAfter: now,
+	});
+	const hashes: string[] = [];
+	for (const entry of entries) {
+		const hash = entry.metadataJson.revokedTokenHash;
+		if (typeof hash === "string" && hash.length > 0) {
+			hashes.push(hash);
+		}
+	}
+	return hashes;
 }
 
 export async function resolveAcquiringWebhookCandidateOrgIds(
@@ -300,59 +188,27 @@ export async function resolveAcquiringWebhookCandidateOrgIds(
 	orderId: string,
 	payloadOrgId?: string,
 ): Promise<string[]> {
-	const uniqueOrgIds = new Set<string>();
-	await withSuperuserBypass(async (tx) => {
-		const txRows = await tx
-			.select({ organizationId: sberbankTransactions.organizationId })
-			.from(sberbankTransactions)
-			.where(eq(sberbankTransactions.orderId, orderId))
-			.limit(5);
-		for (const row of txRows) {
-			if (row.organizationId) uniqueOrgIds.add(row.organizationId);
-		}
-
-		if (channel === "sbp") {
-			const mutationId = `sbp:${orderId}`;
-			const paymentRows = await tx
-				.select({ organizationId: payments.organizationId })
-				.from(payments)
-				.where(
-					or(
-						eq(payments.clientMutationId, mutationId),
-						eq(payments.clientMutationId, orderId),
-					),
-				)
-				.limit(5);
-			for (const row of paymentRows) {
-				if (row.organizationId) uniqueOrgIds.add(row.organizationId);
-			}
-		}
-
-		if (
-			uniqueOrgIds.size === 0 &&
-			payloadOrgId &&
-			isValidUuid(payloadOrgId)
-		) {
-			uniqueOrgIds.add(payloadOrgId);
-		}
-	});
-	return [...uniqueOrgIds];
+	const kind = channel === "sbp" ? "sbp_operation" : "sber_order";
+	const res = await resolvePublicRouteIndex(kind, orderId);
+	if (res.status === "found") {
+		return [res.organizationId];
+	}
+	if (res.status === "ambiguous") {
+		return res.candidateOrgIds;
+	}
+	if (payloadOrgId && isValidUuid(payloadOrgId)) {
+		return [payloadOrgId];
+	}
+	return [];
 }
 
 export async function resolveSberOrderOrganizationId(
 	orderId: string,
 ): Promise<PublicTokenResolutionResult> {
-	const rows = await withSuperuserBypass(async (tx) =>
-		tx
-			.selectDistinct({ organizationId: sberbankTransactions.organizationId })
-			.from(sberbankTransactions)
-			.where(eq(sberbankTransactions.orderId, String(orderId)))
-			.limit(2),
-	);
-	if (rows.length > 1) return { status: "ambiguous" };
-	const first = rows[0];
-	if (!first) return { status: "not_found" };
-	return { status: "found", organizationId: first.organizationId };
+	const res = await resolvePublicRouteIndex("sber_order", String(orderId));
+	if (res.status === "ambiguous") return { status: "ambiguous" };
+	if (res.status === "not_found") return { status: "not_found" };
+	return { status: "found", organizationId: res.organizationId };
 }
 
 export async function resolveSbpWebhookOrganizationId(
@@ -366,133 +222,62 @@ export async function resolveSbpWebhookOrganizationId(
 	| { readonly status: "not_found" }
 	| { readonly status: "ambiguous" }
 > {
-	return withSuperuserBypass(async (tx) => {
-		const sberRows = await tx
-			.selectDistinct({ organizationId: sberbankTransactions.organizationId })
-			.from(sberbankTransactions)
-			.where(eq(sberbankTransactions.orderId, String(operationId)))
-			.limit(2);
-		if (sberRows.length > 1) {
-			return { status: "ambiguous" as const };
-		}
-		if (sberRows[0]) {
-			return {
-				status: "found" as const,
-				organizationId: sberRows[0].organizationId,
-				source: "sberbankTransactions" as const,
-			};
-		}
-
-		const mutationId = `sbp:${operationId}`;
-		const paymentRows = await tx
-			.selectDistinct({ organizationId: payments.organizationId })
-			.from(payments)
-			.where(
-				or(
-					eq(payments.clientMutationId, mutationId),
-					eq(payments.clientMutationId, String(operationId)),
-				),
-			)
-			.limit(2);
-		if (paymentRows.length > 1) {
-			return { status: "ambiguous" as const };
-		}
-		if (paymentRows[0]) {
-			return {
-				status: "found" as const,
-				organizationId: paymentRows[0].organizationId,
-				source: "payments" as const,
-			};
-		}
-		return { status: "not_found" as const };
-	});
+	const res = await resolvePublicRouteIndex("sbp_operation", String(operationId));
+	if (res.status === "ambiguous") return { status: "ambiguous" };
+	if (res.status === "not_found") return { status: "not_found" };
+	const source =
+		res.metadataJson.source === "payments"
+			? "payments"
+			: "sberbankTransactions";
+	return {
+		status: "found",
+		organizationId: res.organizationId,
+		source,
+	};
 }
 
 export async function resolveMedflexClinicOrganizationId(
 	clinicExternalId: string,
 ): Promise<string | null> {
-	const normalizedId = clinicExternalId.trim();
-	if (!normalizedId) return null;
-	const rows = await withSuperuserBypass(async (tx) =>
-		tx
-			.selectDistinct({ organizationId: medflexIntegrations.organizationId })
-			.from(medflexIntegrations)
-			.where(eq(medflexIntegrations.clinicExternalId, normalizedId))
-			.limit(2),
-	);
-	if (rows.length !== 1) return null;
-	return rows[0]?.organizationId ?? null;
+	const res = await resolvePublicRouteIndex("medflex_clinic", clinicExternalId);
+	return res.status === "found" ? res.organizationId : null;
 }
 
 export async function resolveMaxBotOrganizationId(
 	botId: string,
 ): Promise<PublicTokenResolutionResult> {
-	const cleanBotId = botId.trim();
-	if (!cleanBotId) return { status: "not_found" };
-	const rows = await withSuperuserBypass(async (tx) =>
-		tx
-			.selectDistinct({ organizationId: denteMaxBotConfigs.organizationId })
-			.from(denteMaxBotConfigs)
-			.where(eq(denteMaxBotConfigs.botId, cleanBotId))
-			.limit(2),
-	);
-	if (rows.length > 1) return { status: "ambiguous" };
-	const first = rows[0];
-	if (!first) return { status: "not_found" };
-	return { status: "found", organizationId: first.organizationId };
+	const res = await resolvePublicRouteIndex("max_bot", botId);
+	if (res.status === "ambiguous") return { status: "ambiguous" };
+	if (res.status === "not_found") return { status: "not_found" };
+	return { status: "found", organizationId: res.organizationId };
 }
 
 export async function resolveWhatsappVerifyTokenOrganizationId(
 	token: string,
 ): Promise<string | null> {
-	const clean = token.trim();
-	if (!clean) return null;
-	return withSuperuserBypass(async (tx) => {
-		const [row] = await tx
-			.select({ organizationId: denteWhatsappBotConfigs.organizationId })
-			.from(denteWhatsappBotConfigs)
-			.where(eq(denteWhatsappBotConfigs.webhookVerifyToken, clean))
-			.limit(1);
-		return row?.organizationId ?? null;
-	});
+	const res = await resolvePublicRouteIndex("whatsapp_verify_token", token);
+	return res.status === "found" ? res.organizationId : null;
 }
 
 export async function resolveWhatsappPhoneNumberOrganizationId(
 	phoneNumberId: string,
 ): Promise<string | null> {
-	const clean = phoneNumberId.trim();
-	if (!clean) return null;
-	return withSuperuserBypass(async (tx) => {
-		const [row] = await tx
-			.select({ organizationId: denteWhatsappBotConfigs.organizationId })
-			.from(denteWhatsappBotConfigs)
-			.where(eq(denteWhatsappBotConfigs.phoneNumberId, clean))
-			.limit(1);
-		return row?.organizationId ?? null;
-	});
+	const res = await resolvePublicRouteIndex("whatsapp_phone_number_id", phoneNumberId);
+	return res.status === "found" ? res.organizationId : null;
 }
 
 export async function resolveTelephonyClinicOrganizationByPhone(
 	e164: string,
 	national10: string,
 ): Promise<string | null> {
-	const matchedClinics = await withSuperuserBypass(async (tx) =>
-		tx
-			.selectDistinct({ organizationId: clinics.organizationId })
-			.from(clinics)
-			.where(
-				or(
-					eq(clinics.phone, e164),
-					ilike(clinics.phone, `%${national10}%`),
-					sql`regexp_replace(coalesce(${clinics.phone}, ''), '[^0-9]', '', 'g') LIKE ${`%${national10}%`}`,
-				),
-			)
-			.limit(2),
-	);
-	if (matchedClinics.length === 1 && matchedClinics[0]?.organizationId) {
-		return matchedClinics[0].organizationId;
-	}
-	return null;
+	const digits = national10.replace(/\D/g, "") || e164.replace(/\D/g, "");
+	const candidateKey =
+		digits.length >= 10
+			? digits.slice(-10)
+			: (e164.trim() || national10.trim()).toLowerCase();
+	if (!candidateKey) return null;
+	const res = await resolvePublicRouteIndex("clinic_phone", candidateKey);
+	return res.status === "found" ? res.organizationId : null;
 }
 
 export async function resolveDicomScpOrganizationId(
@@ -503,25 +288,21 @@ export async function resolveDicomScpOrganizationId(
 	if (isValidUuid(clean)) {
 		return organizationExistsInTenantCtx(clean);
 	}
-	const rows = await withSuperuserBypass(async (tx) =>
-		tx
-			.selectDistinct({ id: organizations.id })
-			.from(organizations)
-			.where(
-				or(
-					eq(organizations.loginId, clean.toLowerCase()),
-					eq(organizations.name, clean),
-				),
-			)
-			.limit(2),
-	);
-	if (rows.length !== 1) return null;
-	return rows[0]?.id ?? null;
+	const exactRes = await resolvePublicRouteIndex("dicom_ae", clean);
+	if (exactRes.status === "found") return exactRes.organizationId;
+	if (exactRes.status === "ambiguous") return null;
+
+	const lower = clean.toLowerCase();
+	if (lower !== clean) {
+		const lowerRes = await resolvePublicRouteIndex("dicom_ae", lower);
+		if (lowerRes.status === "found") return lowerRes.organizationId;
+	}
+	return null;
 }
 
 /**
  * Унифицированная точка 1-го шага 2-шаговой резолюции тенанта по публичному токену
- * или внешнему идентификатору без раскрытия данных записей.
+ * или внешнему идентификатору без раскрытия данных записей (через `public_route_index`).
  */
 export async function resolveTenantByPublicToken(
 	kind: PublicTokenResourceKind,
@@ -552,15 +333,15 @@ export async function resolveTenantByPublicToken(
 				? { status: "found", organizationId: res.organizationId }
 				: { status: "not_found" };
 		}
-		case "photo_bridge_session": {
-			const res = await resolvePhotoBridgeSessionJobRow(
-				"photo_bridge_session",
-				tokenOrExternalId,
+		case "photo_bridge_session":
+			return resolvePublicRouteIndex("photo_bridge_session", tokenOrExternalId).then(
+				(res) =>
+					res.status === "found"
+						? { status: "found", organizationId: res.organizationId }
+						: res.status === "ambiguous"
+							? { status: "ambiguous" }
+							: { status: "not_found" },
 			);
-			return res?.organizationId && isValidUuid(res.organizationId)
-				? { status: "found", organizationId: res.organizationId }
-				: { status: "not_found" };
-		}
 		case "patient_id": {
 			const orgId = await resolvePatientTenantById(tokenOrExternalId);
 			return orgId

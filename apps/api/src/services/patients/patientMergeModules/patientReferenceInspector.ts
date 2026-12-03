@@ -79,7 +79,6 @@ export const UNIQUE_CONFLICT_TABLES: readonly {
 	column: string;
 	scope: readonly string[];
 }[] = [
-	{ table: "patient_anamnesis", column: "patient_id", scope: [] },
 	{
 		table: "patient_communication_consents",
 		column: "patient_id",

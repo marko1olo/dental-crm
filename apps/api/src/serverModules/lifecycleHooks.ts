@@ -156,6 +156,16 @@ export function registerLifecycleHooks(app: FastifyInstance): void {
 		}
 
 		const statusCode = apiErrorStatusCode(error);
+		const pgCode = extractPgErrorCode(error);
+		if (pgCode === "57014") {
+			reply.status(504).send({
+				ok: false,
+				error: "QUERY_TIMEOUT",
+				message:
+					"Превышено время ожидания запроса к базе данных. Попробуйте уточнить фильтр или повторить позже.",
+			});
+			return;
+		}
 		const candidate = error as { code?: unknown; periodMonth?: unknown } | null | undefined;
 		if (candidate && candidate.code === "AccountingPeriodClosed") {
 			reply.status(409).send({
@@ -191,6 +201,19 @@ export function registerLifecycleHooks(app: FastifyInstance): void {
 		reply.header("Content-Security-Policy", contentSecurityPolicy);
 		return payload;
 	});
+}
+
+function extractPgErrorCode(error: unknown): string | null {
+	let current: unknown = error;
+	for (let depth = 0; depth < 6; depth += 1) {
+		if (typeof current !== "object" || current === null) return null;
+		const code = Reflect.get(current, "code");
+		if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) {
+			return code;
+		}
+		current = Reflect.get(current, "cause");
+	}
+	return null;
 }
 
 /**

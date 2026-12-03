@@ -7,11 +7,40 @@ import {
 	denteTelegramChatLinkListResponseSchema,
 	denteTelegramChatLinkPublicSchema,
 } from "@dental/shared";
-import { and, desc, eq, isNull, or, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, lt, or, type SQL, sql } from "drizzle-orm";
+import { z } from "zod";
 import { db } from "../db/client.js";
 import { type TenantDb, withTenantCtx } from "../db/rls.js";
 import { clinics, denteTelegramChatLinks } from "../db/schema.js";
 import { decryptTelegramChatId } from "../utils/telegramChatRef.js";
+
+const chatLinkKeysetCursorSchema = z.object({
+	ts: z.string().datetime(),
+	id: z.string().min(1),
+});
+
+function encodeChatLinkCursor(lastUpdateAt: Date, id: string): string {
+	return Buffer.from(
+		JSON.stringify({ ts: lastUpdateAt.toISOString(), id }),
+		"utf8",
+	).toString("base64url");
+}
+
+function decodeChatLinkCursor(
+	raw: string | null | undefined,
+): { ts: Date; id: string } | null {
+	if (!raw || raw === "0") return null;
+	try {
+		const parsedJson: unknown = JSON.parse(Buffer.from(raw, "base64url").toString("utf8"));
+		const validated = chatLinkKeysetCursorSchema.safeParse(parsedJson);
+		if (!validated.success) return null;
+		const ts = new Date(validated.data.ts);
+		return Number.isNaN(ts.getTime()) ? null : { ts, id: validated.data.id };
+	} catch (err: unknown) {
+		void err;
+		return null;
+	}
+}
 
 /**
  * СВЯЗКИ TELEGRAM-ЧАТОВ ЖИВУТ В POSTGRES, А НЕ В МАССИВЕ ПРОЦЕССА.
@@ -335,8 +364,7 @@ export async function buildDenteTelegramChatLinkList(
 	const limit = Number.isFinite(parsedLimit)
 		? Math.max(1, Math.min(200, Math.trunc(parsedLimit)))
 		: 50;
-	const parsedCursor = Number.parseInt(input.cursor ?? "0", 10);
-	const start = Math.max(0, Number.isFinite(parsedCursor) ? parsedCursor : 0);
+	const decodedCursor = decodeChatLinkCursor(input.cursor);
 	const status = input.status ?? "all";
 	const subjectType = input.subjectType ?? "all";
 	const subjectId = input.subjectId?.trim() || null;
@@ -349,11 +377,23 @@ export async function buildDenteTelegramChatLinkList(
 		filters.push(eq(denteTelegramChatLinks.subjectType, subjectType));
 	if (subjectId) filters.push(eq(denteTelegramChatLinks.subjectId, subjectId));
 
+	const pageFilters: SQL[] = [...filters];
+	if (decodedCursor) {
+		const cursorCond = or(
+			lt(denteTelegramChatLinks.lastUpdateAt, decodedCursor.ts),
+			and(
+				eq(denteTelegramChatLinks.lastUpdateAt, decodedCursor.ts),
+				lt(denteTelegramChatLinks.id, decodedCursor.id),
+			),
+		);
+		if (cursorCond) pageFilters.push(cursorCond);
+	}
+
 	// Три запроса одной страницы — под одним контекстом арендатора, названным в
 	// самой области видимости. Без него панель управления (её пускают по
 	// `x-dente-admin-secret`, а он `request.tenantId` не выставляет) показывала
 	// пустой список и нули во всех счётчиках.
-	const { totals, filtered, rows } = await withTenantCtx(
+	const { totals, filtered, rows, hasMore } = await withTenantCtx(
 		input.organizationId,
 		async (tx) => {
 			const [totalsRow] = await tx
@@ -370,32 +410,40 @@ export async function buildDenteTelegramChatLinkList(
 				.from(denteTelegramChatLinks)
 				.where(and(...filters));
 
-			const pageRows = await tx
+			const fetchedRows = await tx
 				.select()
 				.from(denteTelegramChatLinks)
-				.where(and(...filters))
-				// Порядок обязан быть устойчивым: без него страница по offset может
-				// показать одну связку дважды и потерять другую.
+				.where(and(...pageFilters))
 				.orderBy(
 					desc(denteTelegramChatLinks.lastUpdateAt),
 					desc(denteTelegramChatLinks.id),
 				)
-				.limit(limit)
-				.offset(start);
+				.limit(limit + 1);
 
-			return { totals: totalsRow, filtered: filteredRow, rows: pageRows };
+			const pageHasMore = fetchedRows.length > limit;
+			const pageRows = pageHasMore ? fetchedRows.slice(0, limit) : fetchedRows;
+			return {
+				totals: totalsRow,
+				filtered: filteredRow,
+				rows: pageRows,
+				hasMore: pageHasMore,
+			};
 		},
 	);
 
 	const filteredCount = filtered?.filteredCount ?? 0;
-	const nextOffset = start + rows.length;
+	const lastRow = rows.at(-1);
+	const nextCursor =
+		hasMore && lastRow
+			? encodeChatLinkCursor(lastRow.lastUpdateAt, lastRow.id)
+			: null;
 
 	return denteTelegramChatLinkListResponseSchema.parse({
 		totalCount: totals?.totalCount ?? 0,
 		filteredCount,
 		limit,
-		cursor: start === 0 ? null : String(start),
-		nextCursor: nextOffset < filteredCount ? String(nextOffset) : null,
+		cursor: decodedCursor ? (input.cursor ?? null) : null,
+		nextCursor,
 		activeCount: totals?.activeCount ?? 0,
 		revokedCount: totals?.revokedCount ?? 0,
 		chatLinks: rows.map((row) =>

@@ -1199,7 +1199,7 @@ async function main(): Promise<void> {
 			(select count(*)::int from treatment_plan_items_new) as plan_items_new,
 			(select count(*)::int from payments) as payments,
 			(select count(*)::int from generated_documents) as documents,
-			(select count(*)::int from cash_ledger) as cash_ledger`,
+			(select count(*)::int from cash_operations) as cash_operations`,
 	);
 
 	/*

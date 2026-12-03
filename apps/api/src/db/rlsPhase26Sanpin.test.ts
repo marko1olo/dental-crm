@@ -9,7 +9,8 @@ const PHASE26_SANPIN_TABLES = [
 	"bactericidal_equipments",
 	"bactericidal_irradiator_logs",
 	"bonus_transactions",
-	"cash_shifts",
+	"cash_box_shifts",
+	"cash_operations",
 	"drug_interactions",
 	"egisz_audit_logs",
 	"egisz_outbox",
@@ -19,8 +20,8 @@ const PHASE26_SANPIN_TABLES = [
 	"general_cleaning_logs",
 	"implant_catalog_items",
 	"implant_isq_measurements",
-	"inventory_transfers",
-	"inventory_transfer_items",
+	"procedure_tech_cards",
+	"procedure_tech_card_items",
 	"lab_items",
 	"lab_order_events",
 	"mdlp_items",
@@ -33,7 +34,6 @@ const PHASE26_SANPIN_TABLES = [
 	"periodontogram_snapshots",
 	"pre_sterilization_cleaning_logs",
 	"referral_campaigns",
-	"shift_discrepancy_reports",
 	"temperature_humidity_equipments",
 	"temperature_humidity_logs",
 	"appointment_action_codes",
@@ -74,7 +74,7 @@ describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
 						DROP ROLE dente_rls_tester;
 					END IF;
 				END $$;
-			`).catch(() => {});
+			`);
 		}
 	});
 
@@ -203,7 +203,11 @@ describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
 
 			await client.query("ROLLBACK");
 		} catch (e) {
-			await client.query("ROLLBACK").catch(() => {});
+			try {
+				await client.query("ROLLBACK");
+			} catch (rollbackErr) {
+				console.warn("Rollback after failure in fail-closed test:", rollbackErr);
+			}
 			throw e;
 		} finally {
 			client.release();
@@ -265,8 +269,8 @@ describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
 			);
 			assert.equal(checkTenantA.rows.length, 1);
 
-			// 6. Test inventory_transfers dual-tenant isolation (sender and receiver both have access)
-			const transferId = "33333333-3333-4333-8333-333333333333";
+			// 6. Test canonical cash_box_shifts + procedure_tech_card_items (FK subquery isolation via procedure_tech_cards)
+			const techCardId = "33333333-3333-4333-8333-333333333333";
 			const itemId = "66666666-6666-4666-8666-666666666666";
 			const orgC = "44444444-4444-4444-8444-444444444444";
 			await client.query("RESET ROLE");
@@ -289,39 +293,35 @@ describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
 			await client.query("SELECT set_config('app.current_tenant', $1, true)", [orgA]);
 
 			await client.query(
-				`INSERT INTO "inventory_transfers" ("id", "sender_organization_id", "receiver_organization_id", "status", "created_at")
-				 VALUES ($1, $2, $3, 'pending', now())`,
-				[transferId, orgA, orgB],
+				`INSERT INTO "procedure_tech_cards" ("id", "organization_id", "title", "created_at", "updated_at")
+				 VALUES ($1, $2, 'Техкарта RLS тест', now(), now())`,
+				[techCardId, orgA],
 			);
 			await client.query(
-				`INSERT INTO "inventory_transfer_items" ("id", "transfer_id", "inventory_item_id", "quantity_sent")
-				 VALUES (gen_random_uuid(), $1, $2, 10)`,
-				[transferId, itemId],
+				`INSERT INTO "procedure_tech_card_items" ("id", "tech_card_id", "inventory_item_id", "quantity", "created_at")
+				 VALUES (gen_random_uuid(), $1, $2, 2, now())`,
+				[techCardId, itemId],
 			);
 
-			// Sender (orgA) sees transfer and transfer items
-			const senderTransfers = await client.query('SELECT * FROM "inventory_transfers" WHERE "id" = $1', [transferId]);
-			assert.equal(senderTransfers.rows.length, 1);
-			const senderItems = await client.query('SELECT * FROM "inventory_transfer_items" WHERE "transfer_id" = $1', [transferId]);
-			assert.equal(senderItems.rows.length, 1);
+			const orgACards = await client.query('SELECT * FROM "procedure_tech_cards" WHERE "id" = $1', [techCardId]);
+			assert.equal(orgACards.rows.length, 1);
+			const orgACardItems = await client.query('SELECT * FROM "procedure_tech_card_items" WHERE "tech_card_id" = $1', [techCardId]);
+			assert.equal(orgACardItems.rows.length, 1);
 
-			// Receiver (orgB) also sees transfer and transfer items
 			await client.query("SELECT set_config('app.current_organization_id', $1, true)", [orgB]);
 			await client.query("SELECT set_config('app.current_tenant', $1, true)", [orgB]);
-			const receiverTransfers = await client.query('SELECT * FROM "inventory_transfers" WHERE "id" = $1', [transferId]);
-			assert.equal(receiverTransfers.rows.length, 1);
-			const receiverItems = await client.query('SELECT * FROM "inventory_transfer_items" WHERE "transfer_id" = $1', [transferId]);
-			assert.equal(receiverItems.rows.length, 1);
+			const orgBCards = await client.query('SELECT * FROM "procedure_tech_cards" WHERE "id" = $1', [techCardId]);
+			assert.equal(orgBCards.rows.length, 0);
+			const orgBCardItems = await client.query('SELECT * FROM "procedure_tech_card_items" WHERE "tech_card_id" = $1', [techCardId]);
+			assert.equal(orgBCardItems.rows.length, 0);
 
-			// Third party (orgC) CANNOT see transfer or transfer items
 			await client.query("SELECT set_config('app.current_organization_id', $1, true)", [orgC]);
 			await client.query("SELECT set_config('app.current_tenant', $1, true)", [orgC]);
-			const thirdPartyTransfers = await client.query('SELECT * FROM "inventory_transfers" WHERE "id" = $1', [transferId]);
-			assert.equal(thirdPartyTransfers.rows.length, 0);
-			const thirdPartyItems = await client.query('SELECT * FROM "inventory_transfer_items" WHERE "transfer_id" = $1', [transferId]);
-			assert.equal(thirdPartyItems.rows.length, 0);
+			const orgCCardItems = await client.query('SELECT * FROM "procedure_tech_card_items" WHERE "tech_card_id" = $1', [techCardId]);
+			assert.equal(orgCCardItems.rows.length, 0);
 
-			// 7. Test shift_discrepancy_reports (foreign key subquery isolation via cash_shifts)
+			// 7. Test cash_box_shifts isolation
+			const cashBoxId = "55555555-5555-4555-8555-555555555551";
 			const shiftId = "55555555-5555-4555-8555-555555555555";
 			const userId = "88888888-8888-4888-8888-888888888888";
 			await client.query("RESET ROLE");
@@ -337,29 +337,31 @@ describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
 			await client.query("SELECT set_config('app.current_organization_id', $1, true)", [orgA]);
 			await client.query("SELECT set_config('app.current_tenant', $1, true)", [orgA]);
 			await client.query(
-				`INSERT INTO "cash_shifts" ("id", "organization_id", "opened_by_user_id", "status", "starting_balance", "opened_at")
-				 VALUES ($1, $2, $3, 'open', 0, now())`,
-				[shiftId, orgA, userId],
+				`INSERT INTO "cash_boxes" ("id", "organization_id", "name", "type", "created_at")
+				 VALUES ($1, $2, 'Касса RLS', 'main', now())`,
+				[cashBoxId, orgA],
 			);
 			await client.query(
-				`INSERT INTO "shift_discrepancy_reports" ("id", "shift_id", "discrepancy_amount", "reason", "created_at")
-				 VALUES (gen_random_uuid(), $1, -500, 'Недостача', now())`,
-				[shiftId],
+				`INSERT INTO "cash_box_shifts" ("id", "organization_id", "cash_box_id", "opened_by_user_id", "status", "start_balance_kopecks", "opened_at")
+				 VALUES ($1, $2, $3, $4, 'open', 0, now())`,
+				[shiftId, orgA, cashBoxId, userId],
 			);
 
-			// OrgA sees its shift discrepancy report
-			const orgAShiftReports = await client.query('SELECT * FROM "shift_discrepancy_reports" WHERE "shift_id" = $1', [shiftId]);
-			assert.equal(orgAShiftReports.rows.length, 1);
+			const orgAShifts = await client.query('SELECT * FROM "cash_box_shifts" WHERE "id" = $1', [shiftId]);
+			assert.equal(orgAShifts.rows.length, 1);
 
-			// OrgB cannot see OrgA's shift discrepancy report
 			await client.query("SELECT set_config('app.current_organization_id', $1, true)", [orgB]);
 			await client.query("SELECT set_config('app.current_tenant', $1, true)", [orgB]);
-			const orgBShiftReports = await client.query('SELECT * FROM "shift_discrepancy_reports" WHERE "shift_id" = $1', [shiftId]);
-			assert.equal(orgBShiftReports.rows.length, 0);
+			const orgBShifts = await client.query('SELECT * FROM "cash_box_shifts" WHERE "id" = $1', [shiftId]);
+			assert.equal(orgBShifts.rows.length, 0);
 
 			await client.query("ROLLBACK");
 		} catch (e) {
-			await client.query("ROLLBACK").catch(() => {});
+			try {
+				await client.query("ROLLBACK");
+			} catch (rollbackErr) {
+				console.warn("Rollback after failure in tenant isolation test:", rollbackErr);
+			}
 			throw e;
 		} finally {
 			client.release();
@@ -395,14 +397,13 @@ describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
 			);
 			await client.query("ROLLBACK TO sp1");
 
-			// 2. Dual organization table: Attempt to insert inventory_transfers where neither sender nor receiver is orgA
-			const orgC = "44444444-4444-4444-8444-444444444444";
+			// 2. Direct cash_box_shifts table: Attempt to insert shift for orgB while in orgA context
 			await client.query("SAVEPOINT sp2");
 			await assert.rejects(
 				client.query(
-					`INSERT INTO "inventory_transfers" ("id", "sender_organization_id", "receiver_organization_id", "status", "created_at")
-					 VALUES (gen_random_uuid(), $1, $2, 'pending', now())`,
-					[orgB, orgC],
+					`INSERT INTO "cash_box_shifts" ("id", "organization_id", "cash_box_id", "opened_by_user_id", "status", "start_balance_kopecks", "opened_at")
+					 VALUES (gen_random_uuid(), $1, gen_random_uuid(), gen_random_uuid(), 'open', 0, now())`,
+					[orgB],
 				),
 				(err: unknown) => {
 					assert.equal((err as { code?: string })?.code, "42501");
@@ -411,12 +412,12 @@ describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
 			);
 			await client.query("ROLLBACK TO sp2");
 
-			// 3. Subquery table: Attempt to insert shift_discrepancy_reports referencing a non-existent or foreign shift
+			// 3. Subquery table: Attempt to insert procedure_tech_card_items referencing a non-existent or foreign tech card
 			await client.query("SAVEPOINT sp3");
 			await assert.rejects(
 				client.query(
-					`INSERT INTO "shift_discrepancy_reports" ("id", "shift_id", "discrepancy_amount", "reason", "created_at")
-					 VALUES (gen_random_uuid(), gen_random_uuid(), -100, 'Взлом', now())`,
+					`INSERT INTO "procedure_tech_card_items" ("id", "tech_card_id", "inventory_item_id", "quantity", "created_at")
+					 VALUES (gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 1, now())`,
 				),
 				(err: unknown) => {
 					assert.equal((err as { code?: string })?.code, "42501");
@@ -427,7 +428,11 @@ describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
 
 			await client.query("ROLLBACK");
 		} catch (e) {
-			await client.query("ROLLBACK").catch(() => {});
+			try {
+				await client.query("ROLLBACK");
+			} catch (rollbackErr) {
+				console.warn("Rollback after failure in WITH CHECK test:", rollbackErr);
+			}
 			throw e;
 		} finally {
 			client.release();

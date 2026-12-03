@@ -22,6 +22,7 @@ export const getMkbCategoriesQuerySchema = z
 		parentId: z.string().optional(),
 		limit: z.coerce.number().int().min(1).max(2000).default(500),
 		offset: z.coerce.number().int().min(0).default(0),
+		cursor: z.string().trim().max(256).optional(),
 	})
 	.strict();
 

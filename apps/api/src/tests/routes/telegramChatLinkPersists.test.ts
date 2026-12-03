@@ -490,9 +490,8 @@ describe("привязка Telegram переживает перезапуск с
 			null,
 			"у первой страницы не должно быть входного курсора",
 		);
-		assert.equal(
-			firstPageList.nextCursor,
-			"1",
+		assert.ok(
+			typeof firstPageList.nextCursor === "string" && firstPageList.nextCursor.length > 0,
 			`следующая страница не предложена: ${firstPage.body}`,
 		);
 
