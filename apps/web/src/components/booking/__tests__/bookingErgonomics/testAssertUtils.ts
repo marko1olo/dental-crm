@@ -28,6 +28,16 @@ export function expect(actual: unknown) {
 			toContain: (exp: string) => assert.ok(typeof actual === "string" && !actual.includes(exp)),
 		},
 		toBe: (exp: unknown) => assert.strictEqual(actual, exp),
-		toHaveBeenCalledWith: (...exp: unknown[]) => (actual as any)?.toHaveBeenCalledWith(...exp),
+		toHaveBeenCalledWith: (...exp: unknown[]) => {
+			if (
+				typeof actual === "function" &&
+				"toHaveBeenCalledWith" in actual &&
+				typeof (actual as SpyMock).toHaveBeenCalledWith === "function"
+			) {
+				(actual as SpyMock).toHaveBeenCalledWith(...exp);
+				return;
+			}
+			assert.fail("Expected SpyMock with toHaveBeenCalledWith");
+		},
 	};
 }

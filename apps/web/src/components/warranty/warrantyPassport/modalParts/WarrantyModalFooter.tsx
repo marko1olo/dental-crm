@@ -26,7 +26,7 @@ export const WarrantyModalFooter: React.FC<WarrantyModalFooterProps> = ({
 }) => {
 	return (
 		<div className="flex flex-wrap items-center justify-between gap-3 w-full">
-			<div className="flex items-center gap-2 min-w-0 text-xs text-[var(--ink-muted)]">
+			<div className="flex items-center gap-2 min-w-0 text-xs text-[var(--ink-muted)] max-md:hidden">
 				<QrCode className="w-4 h-4 text-[var(--primary)] shrink-0" strokeWidth={1.75} />
 				<span className="truncate min-w-0 font-medium text-[var(--ink)]">Сертификат: {certificateId}</span>
 				<span className="text-[var(--line-strong)]">•</span>

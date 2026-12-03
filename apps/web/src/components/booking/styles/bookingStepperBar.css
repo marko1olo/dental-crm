@@ -36,7 +36,7 @@
 }
 
 .dbw-stepper-step.active {
-	color: var(--dbw-primary);
+	color: var(--ink);
 	font-weight: 700;
 }
 
@@ -44,13 +44,14 @@
 	width: 22px;
 	height: 22px;
 	border-radius: 50%;
-	background: var(--dbw-primary-light);
-	color: var(--dbw-primary);
+	background: var(--primary, #0d9488);
+	color: #ffffff;
 	font-size: 0.75rem;
 	font-weight: 800;
 	display: flex;
 	align-items: center;
 	justify-content: center;
+	flex-shrink: 0;
 }
 
 .dbw-stepper-line {

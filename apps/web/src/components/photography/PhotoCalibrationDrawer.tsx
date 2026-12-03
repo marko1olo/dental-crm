@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { RotateCw, FlipHorizontal, Sun, Sliders, Check } from 'lucide-react';
 import { PhotoProtocolSlotDefinition, PhotoSlotRecord } from './photoGridPresets';
 import { VitaShadeSelector } from './VitaShadeSelector';
+import { DenteButton } from '../ui/DenteButton';
 
 export interface PhotoCalibrationDrawerProps {
 	slotDef: PhotoProtocolSlotDefinition;
@@ -39,9 +40,9 @@ export const PhotoCalibrationDrawer: React.FC<PhotoCalibrationDrawerProps> = ({
 					<h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800 }}>{slotDef.titleRu}</h3>
 					<span style={{ fontSize: '12px', color: 'var(--muted, #64748b)' }}>Быстрая настройка ракурса и цвета</span>
 				</div>
-				<button type="button" className="photo-touch-btn primary" onClick={onClose} style={{ minHeight: '34px', minWidth: '44px', padding: '4px 12px', fontSize: '12px', fontWeight: 700 }}>
-					<Check size={14} /> Готово
-				</button>
+				<DenteButton type="button" variant="primary" size="sm" className="photo-touch-btn primary px-3 text-xs font-bold" onClick={onClose} leftIcon={<Check size={14} />}>
+					Готово
+				</DenteButton>
 			</div>
 
 			{record.imageUrl && (
@@ -61,12 +62,12 @@ export const PhotoCalibrationDrawer: React.FC<PhotoCalibrationDrawerProps> = ({
 			)}
 
 			<div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-				<button type="button" className="photo-touch-btn" onClick={handleRotate} style={{ minHeight: '36px', minWidth: '44px', display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
-					<RotateCw size={14} /> Повернуть 90° ({record.rotationDegrees || 0}°)
-				</button>
-				<button type="button" className={`photo-touch-btn ${record.flipHorizontal ? 'primary' : ''}`} onClick={handleFlip} style={{ minHeight: '36px', minWidth: '44px', display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
-					<FlipHorizontal size={14} /> Зеркало
-				</button>
+				<DenteButton type="button" variant="secondary" size="sm" className="photo-touch-btn text-xs" onClick={handleRotate} leftIcon={<RotateCw size={14} />}>
+					Повернуть 90° ({record.rotationDegrees || 0}°)
+				</DenteButton>
+				<DenteButton type="button" variant={record.flipHorizontal ? 'primary' : 'secondary'} size="sm" className={`photo-touch-btn text-xs ${record.flipHorizontal ? 'primary' : ''}`} onClick={handleFlip} leftIcon={<FlipHorizontal size={14} />}>
+					Зеркало
+				</DenteButton>
 			</div>
 
 			<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>

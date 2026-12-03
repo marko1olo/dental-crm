@@ -21,6 +21,7 @@ import { type DsdAnalysisData, matchPhotoProtocolSlot, isSlotMatching } from '@d
 import './clinicalPhotography.css';
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
+import { DenteButton } from '../ui/DenteButton';
 
 export interface ClinicalPhotoProtocolModalProps {
 	isOpen: boolean;
@@ -294,13 +295,15 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 												<div className="text-xs text-[var(--ink-muted)] max-w-sm">
 													Загрузите портретное фото пациента с улыбкой в ячейку «Портрет с улыбкой» для построения эстетических ориентиров DSD.
 												</div>
-												<button
+												<DenteButton
 													type="button"
+													variant="primary"
+													size="md"
 													onClick={() => setActiveViewMode('grid')}
-													className="mt-2 px-4 py-2 rounded-xl text-xs font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white transition-colors"
+													className="mt-2 rounded-xl text-xs font-semibold"
 												>
 													Перейти к загрузке фото
-												</button>
+												</DenteButton>
 											</div>
 										);
 									}

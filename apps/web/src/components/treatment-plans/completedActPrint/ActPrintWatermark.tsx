@@ -23,7 +23,6 @@ export const ActPrintWatermark: React.FC<ActPrintWatermarkProps> = ({ status }) 
 				color: isSignedOrExecuted
 					? "rgba(16, 185, 129, 0.045)"
 					: "rgba(15, 23, 42, 0.045)",
-				textTransform: "uppercase",
 				letterSpacing: "0.12em",
 				pointerEvents: "none",
 				zIndex: 0,

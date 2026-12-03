@@ -43,7 +43,7 @@ export const SurgeryHubNavigation: React.FC<SurgeryHubNavigationProps> = ({
 							data-testid={`scenario-chip-${scenKey}`}
 						>
 							<span className="block text-xs font-bold leading-tight w-full">{sc.titleRu}</span>
-							<span className="block text-[10px] text-[var(--muted)] leading-tight w-full">
+							<span className="block text-[11px] text-[var(--muted)] leading-tight w-full">
 								{sc.defaultPriceRub.toLocaleString("ru-RU")} ₽
 							</span>
 						</DenteButton>

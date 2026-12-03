@@ -52,7 +52,7 @@ describe("1. Doctor Autonomy & Solo Sovereignty (Mandates 8e, 8s)", () => {
 
 		for (const btn of buttonMatches) {
 			assert.ok(
-				!btn.includes(" disabled") && !btn.includes('disabled=""'),
+				!/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(btn),
 				`Mandate 8e violation: found disabled button in Hub: ${btn.slice(0, 100)}`,
 			);
 		}

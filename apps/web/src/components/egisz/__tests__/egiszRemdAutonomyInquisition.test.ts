@@ -129,7 +129,7 @@ describe("SUBAGENT 7 RED TEAM INQUISITION: EGISZ REMD & CDA R2 INTEGRATION", () 
 			);
 			assert.equal(html.includes('role="dialog"'), true);
 			assert.equal(
-				/<button[^>]*\bdisabled\b[^>]*>/i.test(html),
+				/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html),
 				false,
 				"EgiszRemdHubModal must not render disabled buttons (Mandate 8e: Doctor Autonomy)",
 			);

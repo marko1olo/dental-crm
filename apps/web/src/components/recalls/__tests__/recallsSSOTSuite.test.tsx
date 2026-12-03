@@ -141,7 +141,7 @@ describe("Recall Studio SSOT Master Suite", () => {
 		);
 
 		// Ни одна кнопка не имеет атрибута disabled
-		const hasDisabledButton = /<button[^>]*\bdisabled\b/i.test(html);
+		const hasDisabledButton = /<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html);
 		assert.strictEqual(hasDisabledButton, false, "Mandate 8e violation: found disabled button in PatientRecallsHubModal");
 	});
 

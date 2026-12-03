@@ -46,7 +46,8 @@ export const PrescriptionFooterActions: React.FC<PrescriptionFooterActionsProps>
 					data-testid="print-prescription-btn"
 					title="Печать рецептурного бланка"
 				>
-					Печать рецепта
+					<span className="hidden sm:inline">Печать рецепта</span>
+					<span className="sm:hidden">Рецепт</span>
 				</DenteButton>
 
 				<DenteButton
@@ -59,7 +60,8 @@ export const PrescriptionFooterActions: React.FC<PrescriptionFooterActionsProps>
 					data-testid="print-patient-memo-btn"
 					title="Печать памятки для пациента"
 				>
-					Печать памятки
+					<span className="hidden sm:inline">Печать памятки</span>
+					<span className="sm:hidden">Памятка</span>
 				</DenteButton>
 
 				<DenteButton
@@ -68,11 +70,12 @@ export const PrescriptionFooterActions: React.FC<PrescriptionFooterActionsProps>
 					size="md"
 					onClick={onCopyPatientMemo}
 					leftIcon={isMemoCopied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
-					className="rx-secondary-btn min-h-[44px]"
+					className="rx-secondary-btn min-h-[44px] [&>span]:overflow-visible"
 					data-testid="med-rx-copy-patient-btn"
 					title="Скопировать схему приёма и памятку для отправки пациенту в WhatsApp/Telegram"
 				>
-					{isMemoCopied ? "Скопировано!" : "Скопировать для пациента"}
+					<span className="hidden sm:inline">{isMemoCopied ? "Скопировано!" : "Скопировать для пациента"}</span>
+					<span className="sm:hidden">{isMemoCopied ? "Готово" : "В чат"}</span>
 				</DenteButton>
 
 				<DenteButton
@@ -86,7 +89,8 @@ export const PrescriptionFooterActions: React.FC<PrescriptionFooterActionsProps>
 					id="med-rx-insert-diary-btn"
 					title="Вставить назначения в дневник приёма"
 				>
-					{isSoapCopied ? "Вставлено!" : "В дневник приёма"}
+					<span className="hidden sm:inline">{isSoapCopied ? "Вставлено!" : "В дневник приёма"}</span>
+					<span className="sm:hidden">{isSoapCopied ? "Готово" : "В карту"}</span>
 				</DenteButton>
 			</div>
 
@@ -98,7 +102,7 @@ export const PrescriptionFooterActions: React.FC<PrescriptionFooterActionsProps>
 					size="lg"
 					onClick={onIssueAndSubmit}
 					leftIcon={<Check className="w-5 h-5" />}
-					className="rx-primary-cta-btn min-h-[48px]"
+					className="rx-primary-cta-btn min-h-[44px]"
 					data-testid="med-rx-issue-btn"
 				>
 					{primaryCtaLabel}

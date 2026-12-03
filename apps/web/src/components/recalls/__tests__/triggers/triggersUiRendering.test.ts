@@ -61,7 +61,7 @@ describe("6. UI Rendering: Table vs Kanban Views and Doctor Autonomy", () => {
 		const buttonMatches = html.match(/<button[^>]*>/g) || [];
 		assert.ok(buttonMatches.length > 0);
 		for (const btn of buttonMatches) {
-			assert.equal(btn.includes("disabled"), false, `Mandate 8e Violation: Button must never be disabled: ${btn}`);
+			assert.equal(/\sdisabled(?:=""|=|\s|>)/i.test(btn), false, `Mandate 8e Violation: Button must never be disabled: ${btn}`);
 		}
 	});
 

@@ -43,7 +43,7 @@ export const CashRegisterStudioFooter: React.FC<CashRegisterStudioFooterProps> =
 	onCopyTape,
 }) => {
 	return (
-		<div className="p-4 border-t border-[var(--line)] bg-[var(--paper)] flex flex-col sm:flex-row items-center justify-between gap-3 pb-[max(16px,env(safe-area-inset-bottom))]">
+		<div className="p-2.5 sm:p-4 border-t border-[var(--line)] bg-[var(--paper)] shrink-0 flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-3 pb-[max(10px,env(safe-area-inset-bottom))]">
 			<div className="text-xs text-[var(--ink-muted)] font-mono tabular-nums hidden sm:block">
 				{activeTab === "checkout" && `К оплате: ${formatKopecksToRub(effectiveTotalKopecks)}`}
 				{activeTab === "shift" && `Выручка смены: ${formatKopecksToRub(calculatedNetRevenueKopecks)}`}

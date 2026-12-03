@@ -66,7 +66,7 @@ export const MobileSelfCheckinModal: React.FC<MobileSelfCheckinModalProps> = ({
 	patientId = "",
 	initialPhone,
 	patientName,
-	clinicName = "Стоматологическая клиника ДЕНТЕ",
+	clinicName = "Стоматологическая клиника «Денте»",
 	doctorName,
 	appointmentTime,
 	cabinetName,

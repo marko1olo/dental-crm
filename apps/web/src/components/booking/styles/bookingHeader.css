@@ -3,9 +3,7 @@
    ========================================================================== */
 
 .dbw-header {
-	background: linear-gradient(135deg, rgba(15, 118, 110, 0.94) 0%, rgba(13, 148, 136, 0.94) 100%);
-	backdrop-filter: blur(16px);
-	-webkit-backdrop-filter: blur(16px);
+	background: var(--primary, #0d9488);
 	border-bottom: 1px solid rgba(255, 255, 255, 0.16);
 	color: #ffffff;
 	padding: 16px 20px;

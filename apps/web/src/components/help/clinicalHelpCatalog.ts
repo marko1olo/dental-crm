@@ -262,7 +262,7 @@ export const INFRASTRUCTURE_GUIDES: readonly ClinicalGuideMeta[] = [
 		category: "infrastructure",
 		title: "LAN Zero-Conf Mesh (Планшеты у кресла)",
 		shortTitle: "LAN Mesh",
-		badge: "Планшеты & Офлайн",
+		badge: "Планшеты и офлайн",
 		description: "Сопряжение планшетов у кресла по 6-значному PIN / QR за 5 секунд и автономная работа без интернета.",
 		hotkeys: ["Ctrl+Alt+N", "F5"],
 		targetView: "settings",

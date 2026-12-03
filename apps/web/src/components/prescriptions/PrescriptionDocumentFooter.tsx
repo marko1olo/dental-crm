@@ -38,7 +38,7 @@ export const PrescriptionDocumentFooter: React.FC<
 	const isSpecial = activeForm === "special" || activeForm === "148-1u-88";
 
 	return (
-		<div className="border-t-2 border-[var(--line)] pt-2 text-[10px] flex flex-col gap-2 text-[var(--ink)]">
+		<div className="border-t-2 border-[var(--line)] pt-2 text-[11px] flex flex-col gap-2 text-[var(--ink)]">
 			<div className="flex justify-between items-end">
 				<div className="flex flex-col gap-1 text-[var(--ink)]">
 					<div>
@@ -54,7 +54,7 @@ export const PrescriptionDocumentFooter: React.FC<
 						</u>
 					</div>
 					{isChronicSpecialCare && (
-						<div className="text-[9px] font-bold text-teal-700 dark:text-teal-400">
+						<div className="text-[11px] font-bold text-teal-700 dark:text-teal-400">
 							По специальному назначению ({chronicPeriodicity})
 						</div>
 					)}

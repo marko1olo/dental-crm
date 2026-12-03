@@ -99,6 +99,7 @@ describe("Implant Passport Card Component (Mandates 8e, 8x)", () => {
 		assert.ok(!html.includes("043/у"));
 		assert.ok(!html.includes("804н"));
 		assert.ok(!html.includes("54-ФЗ"));
-		assert.ok(!html.includes("disabled"));
+		assert.ok(!/\sdisabled(?==|\s|>|\/)/i.test(html));
+		assert.ok(!/aria-disabled="true"/i.test(html));
 	});
 });

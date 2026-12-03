@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { Camera, Check, RefreshCw } from 'lucide-react';
+import { DenteButton } from '../../ui/DenteButton';
 
 interface CameraFooterProps {
 	capturedDataUrl: string | null;
@@ -28,40 +29,48 @@ export const CameraFooter: React.FC<CameraFooterProps> = ({
 			<div className="flex items-center gap-2">
 				{capturedDataUrl ? (
 					<>
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="md"
 							onClick={onRetake}
-							className="min-h-[40px] px-3 py-1.5 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-strong)] text-[var(--ink)] flex items-center gap-1.5 transition-colors"
+							leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+							className="text-xs"
 						>
-							<RefreshCw className="w-3.5 h-3.5" />
-							<span>Переснять</span>
-						</button>
-						<button
+							Переснять
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="md"
 							onClick={() => onConfirm(true)}
-							className="min-h-[40px] px-3 py-1.5 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-strong)] text-[var(--ink)] flex items-center gap-1.5 transition-colors"
+							className="text-xs"
 							title="Прикрепить этот снимок и сразу сделать следующий"
 						>
-							<span>Прикрепить и снять ещё</span>
-						</button>
-						<button
+							Прикрепить и снять ещё
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="primary"
+							size="md"
 							onClick={() => onConfirm(false)}
-							className="min-h-[40px] px-4 py-1.5 text-xs rounded-lg bg-[var(--accent)] hover:opacity-90 text-white font-medium flex items-center gap-1.5 transition-opacity shadow-sm"
+							leftIcon={<Check className="w-3.5 h-3.5" />}
+							className="text-xs"
 						>
-							<Check className="w-3.5 h-3.5" />
-							<span>{isProcessing ? 'Сохранение...' : 'Прикрепить к приёму'}</span>
-						</button>
+							{isProcessing ? 'Сохранение...' : 'Прикрепить к приёму'}
+						</DenteButton>
 					</>
 				) : (
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="md"
 						onClick={onCapture}
-						className="min-h-[40px] px-5 py-2 text-xs rounded-lg bg-[var(--accent)] hover:opacity-90 text-white font-semibold flex items-center gap-2 transition-opacity shadow-sm"
+						leftIcon={<Camera className="w-4 h-4" />}
+						className="text-xs font-semibold px-5"
 					>
-						<Camera className="w-4 h-4" />
-						<span>Сделать снимок</span>
-					</button>
+						Сделать снимок
+					</DenteButton>
 				)}
 			</div>
 		</div>

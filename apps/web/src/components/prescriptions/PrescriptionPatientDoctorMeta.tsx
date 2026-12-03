@@ -52,7 +52,7 @@ export const PrescriptionPatientDoctorMeta: React.FC<
 				Ф.И.О. лечащего врача: <strong>{docName}</strong> ({docSpecialty})
 			</div>
 			{diagnosisIcd10 && (
-				<div className="text-[10px] text-[var(--muted)] font-sans">
+				<div className="text-[11px] text-[var(--muted)] font-sans">
 					Диагноз (МКБ-10):{" "}
 					<strong className="text-[var(--ink)]">{diagnosisIcd10}</strong>
 				</div>

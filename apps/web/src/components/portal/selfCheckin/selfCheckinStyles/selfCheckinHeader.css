@@ -14,9 +14,8 @@
 	gap: 0.5rem;
 	font-size: 0.8125rem;
 	font-weight: 600;
-	color: #0284c7;
-	text-transform: uppercase;
-	letter-spacing: 0.05em;
+	color: var(--primary-hover, #0f766e);
+	letter-spacing: 0.01em;
 	margin-bottom: 0.25rem;
 }
 
@@ -24,7 +23,7 @@
 	width: 8px;
 	height: 8px;
 	border-radius: 50%;
-	background: #0284c7;
+	background: var(--primary-hover, #0f766e);
 }
 
 .selfcheckin-title {
@@ -78,7 +77,7 @@
 }
 
 .selfcheckin-step-pill.active {
-	background: #0284c7;
+	background: var(--primary-hover, #0f766e);
 	color: #ffffff;
 }
 

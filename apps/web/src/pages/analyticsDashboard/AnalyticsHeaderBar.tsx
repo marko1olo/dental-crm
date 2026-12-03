@@ -107,9 +107,9 @@ export function AnalyticsHeaderBar({
 
 	return (
 		<header className="analytics-header flex flex-wrap items-center justify-between gap-2">
-			<div className="analytics-header-title-group flex flex-wrap items-center gap-2 max-w-full">
+			<div className="analytics-header-title-group flex flex-wrap max-sm:flex-nowrap items-center gap-2 max-w-full">
 				<h2
-					className="analytics-title"
+					className="analytics-title max-sm:sr-only"
 					title={
 						updatedAt
 							? `Панель руководителя • Обновлено ${updatedAt.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}`
@@ -120,7 +120,7 @@ export function AnalyticsHeaderBar({
 				</h2>
 
 				{/* Навигация по подразделам аналитики */}
-				<div className="flex flex-wrap items-center gap-1.5 max-w-full">
+				<div className="flex flex-wrap max-sm:flex-nowrap items-center gap-1.5 max-w-full min-w-0">
 					<DenteSegmented
 						ariaLabel="Разделы аналитики"
 						size="sm"
@@ -358,7 +358,8 @@ export function AnalyticsHeaderBar({
 
 			{analyticsSection !== "executive" &&
 				analyticsSection !== "clinic" &&
-				analyticsSection !== "reports" && (
+				analyticsSection !== "reports" &&
+				analyticsSection !== "marketing" && (
 				<div
 					className="analytics-toolbar flex flex-wrap items-center gap-2"
 					role="toolbar"

@@ -80,10 +80,13 @@ export const PerioStudioModal: React.FC<PerioStudioModalProps> = React.memo((pro
 		<div
 			id={modalId}
 			data-testid="interactive-periodontogram"
-			className="interactive-periodontogram flex flex-col gap-2 select-none relative rounded-t-[24px] sm:rounded-2xl p-3 sm:p-3.5 pb-28 sm:pb-3 bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] shadow-xl w-full max-w-full overflow-x-clip"
+			className={`interactive-periodontogram flex flex-col gap-2 select-none relative rounded-t-[24px] sm:rounded-2xl p-3 sm:p-3.5 bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] shadow-xl w-full max-w-full overflow-x-clip ${
+				isModal ? "max-h-[92dvh] overflow-hidden pb-3" : "pb-20 sm:pb-3"
+			}`}
 		>
-			<div className="w-9 h-1 rounded-full bg-[var(--line)] mx-auto my-0.5 sm:hidden print:hidden" aria-hidden="true" />
+			<div className="w-9 h-1 rounded-full bg-[var(--line)] mx-auto my-0.5 shrink-0 sm:hidden print:hidden" aria-hidden="true" />
 			{/* Шапка студии */}
+			<div className="shrink-0">
 			<PerioStudioHeader
 				psrFormula={psrSummary.psrFormula}
 				patientName={patientName}
@@ -95,7 +98,9 @@ export const PerioStudioModal: React.FC<PerioStudioModalProps> = React.memo((pro
 				onSave={handleSave}
 				onClose={onClose ? handleClose : undefined}
 			/>
+			</div>
 
+			<div className={isModal ? "flex-1 min-h-0 overflow-y-auto space-y-2 pr-0.5" : "space-y-2"}>
 			<PerioIndicesPanel
 				isOpen={showIndicesPanel}
 				onClose={() => setShowIndicesPanel(false)}
@@ -171,9 +176,10 @@ export const PerioStudioModal: React.FC<PerioStudioModalProps> = React.memo((pro
 
 			{/* Печатный футер A4 с подписью врача */}
 			<PerioPrintFooter patientName={patientName} />
+			</div>
 
 			{/* Мобильная плавающая нижняя плашка Primary CTA (Natural Thumb Zone, DEF-PERIO-04) */}
-			<div className="perio-mobile-floating-bar fixed bottom-0 left-0 right-0 p-3 pb-safe bg-[var(--paper-strong)] border-t border-[var(--line)] z-[110] flex sm:hidden">
+			<div className="perio-mobile-floating-bar shrink-0 p-2 pb-safe bg-[var(--paper-strong)] border-t border-[var(--line)] flex sm:hidden">
 				<DenteButton
 					type="button"
 					variant="primary"
@@ -201,7 +207,7 @@ export const PerioStudioModal: React.FC<PerioStudioModalProps> = React.memo((pro
 					if (e.target === e.currentTarget) handleClose();
 				}}
 			>
-				<div className="w-full max-w-7xl my-0 sm:my-auto max-h-[94vh] overflow-y-auto rounded-t-[24px] sm:rounded-2xl perio-modal-content">
+				<div className="w-full max-w-7xl my-0 sm:my-auto max-h-[94vh] overflow-hidden rounded-t-[24px] sm:rounded-2xl perio-modal-content">
 					{content}
 				</div>
 			</div>

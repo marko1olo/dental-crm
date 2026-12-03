@@ -59,7 +59,9 @@ describe("Patient Recall & Prophylaxis Autonomy (Mandates 8d, 8e, 8n)", () => {
 				initialCandidates: [hubCandidateWithoutPhone],
 			})
 		);
-		assert.ok(html.includes("min-height:44px") || html.includes("min-height: 44px"));
+		assert.ok(
+			html.includes("min-h-[44px]") || html.includes("min-height:44px") || html.includes("min-height: 44px"),
+		);
 	});
 
 	it("3. Omnichannel message generators handle candidate without phone and format correctly", () => {

@@ -18,7 +18,7 @@ export function MarketingChannelAttributionTable({
 		<div className="marketing-section-card" data-testid="marketing-channels-section">
 			<div className="marketing-section-card-header">
 				<h2 className="marketing-section-title">
-					<Globe size={16} className="text-[var(--teal)]" />
+					<Globe size={16} className="text-[var(--primary)]" />
 					<span>Каналы привлечения пациентов</span>
 				</h2>
 				<span className="marketing-section-badge">
@@ -39,7 +39,7 @@ export function MarketingChannelAttributionTable({
 							<div className="marketing-channel-left">
 								<span
 									className="marketing-channel-bullet"
-									style={{ background: ch.color || "var(--teal)" }}
+									style={{ background: ch.color || "var(--primary)" }}
 								/>
 								<div style={{ minWidth: 0, flex: 1 }}>
 									<div className="marketing-channel-name" title={ch.channelLabel}>
@@ -50,7 +50,7 @@ export function MarketingChannelAttributionTable({
 											className="marketing-channel-bar"
 											style={{
 												width: `${barPercent}%`,
-												background: ch.color || "var(--teal)",
+												background: ch.color || "var(--primary)",
 											}}
 										/>
 									</div>

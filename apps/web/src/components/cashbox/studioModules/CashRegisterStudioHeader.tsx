@@ -21,10 +21,10 @@ export interface CashRegisterStudioHeaderProps {
 	readonly onClose: () => void;
 }
 
-const TABS: readonly { readonly id: CashRegisterStudioTab; readonly label: string }[] = [
-	{ id: "checkout", label: "Приём оплаты" },
-	{ id: "shift", label: "Смена и Z-отчёт" },
-	{ id: "tape", label: "Чековая лента" },
+const TABS: readonly { readonly id: CashRegisterStudioTab; readonly label: string; readonly mobileLabel: string }[] = [
+	{ id: "checkout", label: "Приём оплаты", mobileLabel: "Оплата" },
+	{ id: "shift", label: "Смена и Z-отчёт", mobileLabel: "Смена" },
+	{ id: "tape", label: "Чековая лента", mobileLabel: "Лента" },
 ];
 
 export const CashRegisterStudioHeader: React.FC<CashRegisterStudioHeaderProps> = ({
@@ -40,12 +40,12 @@ export const CashRegisterStudioHeader: React.FC<CashRegisterStudioHeaderProps> =
 	return (
 		<>
 			{/* Touch Drag Handle for Mobile */}
-			<div className="flex justify-center pt-2.5 pb-1 md:hidden select-none cursor-grab">
+			<div className="flex justify-center pt-2 pb-0.5 md:hidden select-none cursor-grab">
 				<div className="w-9 h-1.5 rounded-full bg-[var(--line-strong,rgba(150,150,150,0.4))]" />
 			</div>
 
 			{/* Header Container */}
-			<div className="px-4 py-3 sm:px-6 sm:py-3.5 border-b border-[var(--line)] bg-[var(--paper)] flex flex-col gap-2.5">
+			<div className="px-3 py-2 sm:px-6 sm:py-3.5 border-b border-[var(--line)] bg-[var(--paper)] flex flex-col gap-1.5 sm:gap-2.5">
 				<div className="flex items-center justify-between w-full min-w-0">
 					<div className="flex items-center gap-2.5 min-w-0">
 						<div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
@@ -93,20 +93,20 @@ export const CashRegisterStudioHeader: React.FC<CashRegisterStudioHeaderProps> =
 				</div>
 
 				{/* Mobile Segmented Control */}
-				<div className="flex sm:hidden items-center gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] w-full">
+				<div className="flex sm:hidden flex-wrap items-center gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] w-full">
 					{TABS.map((t) => (
 						<DenteButton
 							key={t.id}
 							variant="ghost"
 							size="lg"
 							onClick={() => onTabChange(t.id)}
-							className={`flex-1 px-3 rounded-lg text-xs font-semibold text-center border-0 ${
+							className={`flex-1 min-w-0 px-2 rounded-lg text-xs font-semibold text-center border-0 ${
 								activeTab === t.id
 									? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
 									: "bg-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
 							}`}
 						>
-							{t.label}
+							{t.mobileLabel}
 						</DenteButton>
 					))}
 				</div>

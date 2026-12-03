@@ -85,7 +85,7 @@ export const CashierGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 				<div className="flex-1 min-w-0">
 					<div className="font-semibold text-sm text-[var(--ink)] flex items-center justify-between gap-2">
 						<span>Касса, оплата и чеки</span>
-						<span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+						<span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
 							Быстрый расчёт (F9)
 						</span>
 					</div>
@@ -103,7 +103,7 @@ export const CashierGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 						<MousePointer size={14} className="text-emerald-500" />
 						<span>Интерактивный сплит-чекаут (Касса и оплата)</span>
 					</div>
-					<span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+					<span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
 						Комбинированная оплата
 					</span>
 				</div>
@@ -113,14 +113,14 @@ export const CashierGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 					{/* Header Total Bar */}
 					<div className="px-4 py-3 bg-[var(--paper)] border-b border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
 						<div>
-							<span className="text-[10px] text-[var(--muted)] font-semibold">Итого к оплате по счёту:</span>
+							<span className="text-[11px] text-[var(--muted)] font-semibold">Итого к оплате по счёту:</span>
 							<div className="text-lg font-bold text-[var(--ink)]">
 								{totalAmount.toLocaleString("ru-RU")} ₽
 							</div>
 						</div>
 
 						<div className="flex items-center gap-1.5 flex-wrap">
-							<span className="text-[10px] text-[var(--muted)]">Быстрый пресет:</span>
+							<span className="text-[11px] text-[var(--muted)]">Быстрый пресет:</span>
 							<DenteButton
 								variant="secondary"
 								size="sm"
@@ -157,7 +157,7 @@ export const CashierGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 							<div className="text-sm font-bold text-[var(--ink)]">
 								{cashAmount.toLocaleString("ru-RU")} ₽
 							</div>
-							<p className="text-[10px] text-[var(--muted)]">Сдача: 0 ₽ (купюры без пересчета)</p>
+							<p className="text-[11px] text-[var(--muted)]">Сдача: 0 ₽ (купюры без пересчета)</p>
 						</div>
 
 						{/* Channel 2: Card POS */}
@@ -169,7 +169,7 @@ export const CashierGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 							<div className="text-sm font-bold text-[var(--ink)]">
 								{cardAmount.toLocaleString("ru-RU")} ₽
 							</div>
-							<p className="text-[10px] text-blue-600 dark:text-blue-400 font-medium">✓ Терминал одобрен</p>
+							<p className="text-[11px] text-blue-600 dark:text-blue-400 font-medium">✓ Терминал одобрен</p>
 						</div>
 
 						{/* Channel 3: SBP QR */}
@@ -181,7 +181,7 @@ export const CashierGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 							<div className="text-sm font-bold text-[var(--ink)]">
 								{sbpAmount.toLocaleString("ru-RU")} ₽
 							</div>
-							<p className="text-[10px] text-[var(--muted)]">0% комиссия клиники</p>
+							<p className="text-[11px] text-[var(--muted)]">0% комиссия клиники</p>
 						</div>
 
 						{/* Channel 4: Family Deposit */}
@@ -193,7 +193,7 @@ export const CashierGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 							<div className="text-sm font-bold text-[var(--ink)]">
 								{familyDepositAmount.toLocaleString("ru-RU")} ₽
 							</div>
-							<p className="text-[10px] text-[var(--muted)]">Доступно: 4 200 ₽</p>
+							<p className="text-[11px] text-[var(--muted)]">Доступно: 4 200 ₽</p>
 						</div>
 					</div>
 
@@ -204,11 +204,11 @@ export const CashierGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 								Введено: <strong>{enteredTotal.toLocaleString("ru-RU")} ₽</strong>
 							</span>
 							{difference === 0 ? (
-								<span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold text-[10px]">
+								<span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold text-[11px]">
 									✓ Сумма сходится ровно
 								</span>
 							) : (
-								<span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold text-[10px]">
+								<span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold text-[11px]">
 									Остаток: {difference.toLocaleString("ru-RU")} ₽
 								</span>
 							)}
@@ -216,7 +216,7 @@ export const CashierGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 
 						<div className="flex items-center gap-2">
 							<DenteButton
-								variant="primary"
+								variant="secondary"
 								size="md"
 								onClick={() => setIsReceiptPrinted(true)}
 								leftIcon={<Printer className="w-4 h-4" />}
@@ -234,7 +234,7 @@ export const CashierGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 								<span>КАССОВЫЙ ЧЕК</span>
 								<span>ИТОГ: 12 500.00 ₽</span>
 							</div>
-							<div className="text-[10px] text-[var(--muted)]">
+							<div className="text-[11px] text-[var(--muted)]">
 								Клиника: ООО «ДЕНТЕ» · Безналичными: 7 500.00 ₽ · Наличными: 5 000.00 ₽ · ФД: 10428 · ФП: 89412093 · ИНН физлица: НЕ ТРЕБУЕТСЯ
 							</div>
 						</div>
@@ -258,12 +258,12 @@ export const CashierGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 			<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-2.5">
 				<div className="font-semibold text-xs text-[var(--ink)] flex items-center justify-between">
 					<span>Пошаговая инструкция по приёму оплаты</span>
-					<span className="text-[10px] text-[var(--muted)]">Комбинированная оплата</span>
+					<span className="text-[11px] text-[var(--muted)]">Комбинированная оплата</span>
 				</div>
 				<div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
 					<div className="p-2.5 rounded-md bg-[var(--paper-soft)] border border-[var(--line)]/50 space-y-1.5">
 						<div className="flex items-center gap-1.5 font-semibold text-[var(--ink)] text-[11px]">
-							<span className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-[10px] font-bold shrink-0">
+							<span className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-[11px] font-bold shrink-0">
 								1
 							</span>
 							<span>Открытие чекаута (F9)</span>
@@ -275,7 +275,7 @@ export const CashierGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 
 					<div className="p-2.5 rounded-md bg-[var(--paper-soft)] border border-[var(--line)]/50 space-y-1.5">
 						<div className="flex items-center gap-1.5 font-semibold text-[var(--ink)] text-[11px]">
-							<span className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-[10px] font-bold shrink-0">
+							<span className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-[11px] font-bold shrink-0">
 								2
 							</span>
 							<span>Распределение долей</span>
@@ -287,7 +287,7 @@ export const CashierGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 
 					<div className="p-2.5 rounded-md bg-[var(--paper-soft)] border border-[var(--line)]/50 space-y-1.5">
 						<div className="flex items-center gap-1.5 font-semibold text-[var(--ink)] text-[11px]">
-							<span className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-[10px] font-bold shrink-0">
+							<span className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-[11px] font-bold shrink-0">
 								3
 							</span>
 							<span>Пробитие чека</span>
@@ -309,7 +309,7 @@ export const CashierGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 						<Banknote size={15} className="text-emerald-500 shrink-0 mt-0.5" />
 						<div>
 							<span className="font-semibold text-[var(--ink)]">Наличные</span>
-							<p className="text-[var(--muted)] text-[10px] mt-0.5">
+							<p className="text-[var(--muted)] text-[11px] mt-0.5">
 								Быстрый расчёт сдачи по купюрам 1 000, 2 000, 5 000 ₽ без калькулятора.
 							</p>
 						</div>
@@ -319,7 +319,7 @@ export const CashierGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 						<CreditCard size={15} className="text-blue-500 shrink-0 mt-0.5" />
 						<div>
 							<span className="font-semibold text-[var(--ink)]">Банковская карта (POS)</span>
-							<p className="text-[var(--muted)] text-[10px] mt-0.5">
+							<p className="text-[var(--muted)] text-[11px] mt-0.5">
 								Подключение платёжных терминалов всех основных банков (Сбер, Т-Банк, ВТБ) или автономный POS.
 							</p>
 						</div>
@@ -329,7 +329,7 @@ export const CashierGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 						<QrCode size={15} className="text-teal-500 shrink-0 mt-0.5" />
 						<div>
 							<span className="font-semibold text-[var(--ink)]">СБП QR (Система быстрых платежей)</span>
-							<p className="text-[var(--muted)] text-[10px] mt-0.5">
+							<p className="text-[var(--muted)] text-[11px] mt-0.5">
 								Динамический QR-код на экране для оплаты через банковское приложение пациента.
 							</p>
 						</div>
@@ -339,7 +339,7 @@ export const CashierGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 						<Users size={15} className="text-purple-500 shrink-0 mt-0.5" />
 						<div>
 							<span className="font-semibold text-[var(--ink)]">Семейный депозит / Аванс</span>
-							<p className="text-[var(--muted)] text-[10px] mt-0.5">
+							<p className="text-[var(--muted)] text-[11px] mt-0.5">
 								Списание средств с общего семейного кошелька родителей или родственников.
 							</p>
 						</div>
@@ -351,7 +351,7 @@ export const CashierGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 			<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-2">
 				<div className="font-semibold text-xs text-[var(--ink)] flex items-center justify-between">
 					<span>Горячие клавиши (Hotkeys)</span>
-					<span className="text-[10px] text-[var(--muted)]">Быстрая касса</span>
+					<span className="text-[11px] text-[var(--muted)]">Быстрая касса</span>
 				</div>
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
 					<div className="flex items-center justify-between p-2 rounded bg-[var(--paper-soft)]">

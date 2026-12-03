@@ -128,7 +128,7 @@ export const CashRegisterStudioModal: React.FC<CashRegisterStudioModalProps> = (
 					onClose={state.handleClose}
 				/>
 
-				<div className="p-4 sm:p-6 overflow-y-auto space-y-4 flex-1 bg-[var(--paper)]">
+				<div className="p-2.5 sm:p-4 overflow-y-auto space-y-2 sm:space-y-2.5 flex-1 min-h-0 bg-[var(--paper)]">
 					{state.errorMessage && (
 						<div
 							className="p-3.5 rounded-xl border text-xs flex items-center justify-between gap-3 animate-in fade-in duration-150"

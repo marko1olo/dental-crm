@@ -31,7 +31,7 @@ export const PediatricBraveryDiplomaPreview: React.FC<PediatricBraveryDiplomaPre
 						<span>{effectiveClinicName}</span>
 					</div>
 					{diplomaNumber && (
-						<span className="text-[10px] font-mono font-bold text-[var(--warning-ink,var(--warning))] bg-[var(--warning-soft)] px-2 py-0.5 rounded-md border border-[var(--warning-line,var(--warning))]">
+						<span className="text-[11px] font-mono font-bold text-[var(--warning-ink,var(--warning))] bg-[var(--warning-soft)] px-2 py-0.5 rounded-md border border-[var(--warning-line,var(--warning))]">
 							№ {diplomaNumber}
 						</span>
 					)}

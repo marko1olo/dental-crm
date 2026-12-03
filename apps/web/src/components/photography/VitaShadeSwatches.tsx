@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { VitaShade, normalizeVitaShadeCode } from './vitaShadesCatalog';
+import { DenteButton } from '../ui/DenteButton';
 
 export interface VitaShadeSwatchesProps {
 	shades: VitaShade[];
@@ -20,29 +21,20 @@ export const VitaShadeSwatches: React.FC<VitaShadeSwatchesProps> = ({ shades, se
 			{filtered.map((s) => {
 				const isSel = s.code.toUpperCase() === selectedCode.toUpperCase();
 				return (
-					<button
+					<DenteButton
 						key={s.code}
 						type="button"
-						className="photo-touch-btn"
+						variant="secondary"
+						size="md"
+						className={`photo-touch-btn min-h-[44px] min-w-[44px] px-0.5 py-1 flex-col gap-0.5 ${
+							isSel ? 'border-2 border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]' : 'bg-[var(--paper-soft)]'
+						}`}
 						onClick={() => onSelect(s.code)}
-						style={{
-							minHeight: '44px',
-							minWidth: '44px',
-							padding: '4px 2px',
-							display: 'flex',
-							flexDirection: 'column',
-							alignItems: 'center',
-							justifyContent: 'center',
-							background: isSel ? 'var(--primary, #0d9488)' : 'var(--paper-soft, #f8fafc)',
-							color: isSel ? '#fff' : 'var(--ink, #0f172a)',
-							border: isSel ? '2px solid var(--primary-strong, #0f766e)' : '1px solid var(--line, #e2e8f0)',
-							borderRadius: '6px',
-						}}
 						title={`${s.code} (${s.nameRu})`}
 					>
 						<span style={{ width: '18px', height: '10px', borderRadius: '2px', background: `rgb(${s.rgb.r},${s.rgb.g},${s.rgb.b})`, border: '1px solid rgba(0,0,0,0.15)', marginBottom: '2px' }} />
 						<span style={{ fontSize: '10px', fontWeight: 700, lineHeight: 1 }}>{s.code}</span>
-					</button>
+					</DenteButton>
 				);
 			})}
 		</div>

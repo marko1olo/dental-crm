@@ -64,7 +64,7 @@ describe("Patient Presentation Pop-out & Memory Overflow Protection Suite (Live 
 
 			for (const html of htmlList) {
 				assert.ok(html.length > 0);
-				assert.equal(/<button[^>]*\bdisabled\b/i.test(html), false, "Presentation components must render 0 disabled buttons");
+				assert.equal(/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html), false, "Presentation components must render 0 disabled buttons");
 				assert.equal(CARTOON_EMOJI_RE.test(html), false, "Presentation components must render 0 cartoon emojis");
 			}
 		} finally {

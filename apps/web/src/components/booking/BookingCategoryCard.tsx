@@ -48,7 +48,7 @@ export const BookingCategoryCard: React.FC<BookingCategoryCardProps> = ({
 			type="button"
 			onClick={() => onSelect(category)}
 			aria-pressed={isSelected}
-			className={`dbw-category-card group relative w-full h-auto text-left rounded-2xl p-3.5 sm:p-4 border justify-between gap-3 min-h-[64px] active:scale-[0.99] ${
+			className={`dbw-category-card group relative w-full !h-auto whitespace-normal [&>span]:whitespace-normal [&>span]:overflow-visible [&>span]:w-full text-left rounded-2xl p-3.5 sm:p-4 border justify-between gap-3 min-h-[64px] active:scale-[0.99] ${
 				isSelected
 					? "dbw-category-selected bg-[var(--primary-soft)] border-[var(--primary)] shadow-sm ring-1 ring-[var(--primary)]/30"
 					: "bg-[var(--paper)] border-[var(--line)] hover:bg-[var(--paper-soft)]"

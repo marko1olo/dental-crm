@@ -60,8 +60,8 @@
 .recall-action-btn--whatsapp { color: var(--success-ink, #10b981); background: var(--success-soft, rgba(16, 185, 129, 0.1)); border-color: var(--line); }
 .recall-action-btn--telegram { color: var(--info-ink, #0284c7); background: var(--info-soft, rgba(2, 132, 199, 0.1)); border-color: var(--line); }
 .recall-action-btn--script { color: var(--primary); background: var(--paper-soft); border-color: var(--line); }
-.recall-action-btn--book { color: #ffffff; background: var(--primary); border-color: var(--primary); }
-.recall-action-btn--book:hover { background: var(--primary-hover); }
+.recall-action-btn--book { color: var(--primary); background: var(--primary-soft, rgba(13, 148, 136, 0.12)); border-color: var(--primary); }
+.recall-action-btn--book:hover { background: var(--primary-soft, rgba(13, 148, 136, 0.2)); }
 
 @media (max-width: 768px) {
 	.recall-action-btn {

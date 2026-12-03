@@ -83,7 +83,7 @@ export const PrescriptionCatalogWorkbench: React.FC<PrescriptionCatalogWorkbench
 									{isSetConflicting && (
 										<span
 											data-testid={`preset-allergy-badge-${set.id}`}
-											className="text-[9px] font-bold text-amber-700 bg-amber-500/15 px-1.5 py-0.5 rounded shrink-0"
+											className="text-[11px] font-bold text-amber-700 bg-amber-500/15 px-1.5 py-0.5 rounded shrink-0"
 										>
 											Аллерген
 										</span>
@@ -162,7 +162,7 @@ export const PrescriptionCatalogWorkbench: React.FC<PrescriptionCatalogWorkbench
 									>
 										<div className="flex-1 min-w-0">
 											<div className="flex items-center gap-2">
-												<span className="w-5 h-5 rounded-full bg-[var(--paper)] text-[10px] font-bold flex items-center justify-center text-[var(--muted)]">
+												<span className="w-5 h-5 rounded-full bg-[var(--paper)] text-[11px] font-bold flex items-center justify-center text-[var(--muted)]">
 													{idx + 1}
 												</span>
 												<span className="font-bold text-xs text-[var(--ink)] truncate">
@@ -171,12 +171,12 @@ export const PrescriptionCatalogWorkbench: React.FC<PrescriptionCatalogWorkbench
 												{isDrugAllergic && (
 													<span
 														data-testid={`drug-allergy-badge-${drug.id}`}
-														className="text-[9px] font-bold text-amber-700 bg-amber-500/15 px-1.5 py-0.5 rounded"
+														className="text-[11px] font-bold text-amber-700 bg-amber-500/15 px-1.5 py-0.5 rounded"
 													>
 														Аллерген
 													</span>
 												)}
-												<span className="text-[10px] font-mono text-[var(--muted)] bg-[var(--paper)] px-1.5 py-0.5 rounded border border-[var(--line)]">
+												<span className="text-[11px] font-mono text-[var(--muted)] bg-[var(--paper)] px-1.5 py-0.5 rounded border border-[var(--line)]">
 													{drug.quantityLabel}
 												</span>
 											</div>
@@ -228,12 +228,12 @@ export const PrescriptionCatalogWorkbench: React.FC<PrescriptionCatalogWorkbench
 											{isDrugAllergic && (
 												<span
 													data-testid={`drug-allergy-badge-${drug.id}`}
-													className="text-[9px] font-bold text-amber-700 bg-amber-500/15 px-1.5 py-0.5 rounded"
+													className="text-[11px] font-bold text-amber-700 bg-amber-500/15 px-1.5 py-0.5 rounded"
 												>
 													Аллерген
 												</span>
 											)}
-											<span className="text-[10px] text-[var(--muted)]">
+											<span className="text-[11px] text-[var(--muted)]">
 												({drug.dosageRu})
 											</span>
 										</div>

@@ -147,7 +147,7 @@ describe("Digital Smile Design (DSD) Studio Integration Suite [PHO-02..05]", () 
 
 		assert.equal(sidebarHtml.includes('data-testid="btn-apply-dsd-to-plan-and-lab"'), true);
 		assert.equal(sidebarHtml.includes("min-h-[44px]"), true, "Sidebar Primary CTA button must have min-h-[44px]");
-		assert.equal(sidebarHtml.includes("bg-[var(--primary,#0d9488)]"), true, "Primary CTA must use brand primary token");
+		assert.equal(sidebarHtml.includes("bg-[var(--primary)]") || sidebarHtml.includes("bg-[var(--primary,#0d9488)]"), true, "Primary CTA must use brand primary token");
 		assert.equal(sidebarHtml.includes("Применить к плану лечения и ЗТЛ"), true);
 	});
 });

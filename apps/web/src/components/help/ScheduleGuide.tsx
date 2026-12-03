@@ -52,7 +52,7 @@ export const ScheduleGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =>
 				<div className="flex-1 min-w-0">
 					<div className="font-semibold text-sm text-[var(--ink)] flex items-center justify-between gap-2">
 						<span>Расписание и приём пациентов</span>
-						<span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-teal-500/15 text-teal-700 dark:text-teal-300">
+						<span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-teal-500/15 text-teal-700 dark:text-teal-300">
 							Запись за 5 секунд
 						</span>
 					</div>
@@ -70,7 +70,7 @@ export const ScheduleGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =>
 						<MousePointer size={14} className="text-teal-500" />
 						<span>Интерактивная карта экрана «Расписание»</span>
 					</div>
-					<span className="text-[10px] text-teal-600 dark:text-teal-400 font-medium bg-teal-500/10 px-2 py-0.5 rounded border border-teal-500/20">
+					<span className="text-[11px] text-teal-600 dark:text-teal-400 font-medium bg-teal-500/10 px-2 py-0.5 rounded border border-teal-500/20">
 						Кликните в свободную ячейку
 					</span>
 				</div>
@@ -81,14 +81,14 @@ export const ScheduleGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =>
 					<div className="px-3 py-2 border-b border-[var(--line)] bg-[var(--paper)] flex flex-wrap items-center justify-between gap-2">
 						<div className="flex items-center gap-2">
 							<span className="text-xs font-bold text-[var(--ink)]">Сетка дня: Сегодня</span>
-							<span className="text-[10px] px-2 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--muted)]">
+							<span className="text-[11px] px-2 py-0.5 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--muted)]">
 								2 кресла · 5 приёмов
 							</span>
 						</div>
 						<div className="flex items-center gap-2">
 							<div className="relative flex items-center">
 								<DenteButton
-									variant="primary"
+									variant="secondary"
 									size="sm"
 									onClick={() => setActiveBookingDemo(true)}
 									leftIcon={<Plus className="w-3.5 h-3.5" />}
@@ -106,32 +106,32 @@ export const ScheduleGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =>
 						<div className="space-y-2">
 							<div className="text-[11px] font-semibold text-[var(--ink)] pb-1 border-b border-[var(--line)] flex items-center justify-between">
 								<span>Кресло 1: Терапия (Д-р Барабаш)</span>
-								<span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">● В сети</span>
+								<span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold">● В сети</span>
 							</div>
 
 							{/* Appointment 1 */}
 							<div className="p-2 rounded border border-emerald-500/30 bg-emerald-500/10 space-y-1">
 								<div className="flex items-center justify-between text-[11px]">
 									<span className="font-bold text-emerald-800 dark:text-emerald-200">09:00 – 10:30</span>
-									<span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
+									<span className="text-[11px] font-semibold px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
 										✓ Завершён
 									</span>
 								</div>
 								<div className="text-[11px] font-semibold text-[var(--ink)]">Барабаш С.В. · Зуб 2.6</div>
-								<div className="text-[10px] text-[var(--muted)]">Пульпит, пломбирование каналов · Оплачено 12 500 ₽</div>
+								<div className="text-[11px] text-[var(--muted)]">Пульпит, пломбирование каналов · Оплачено 12 500 ₽</div>
 							</div>
 
 							{/* Appointment 2 */}
 							<div className="p-2 rounded border border-amber-500/40 bg-amber-500/10 space-y-1 relative ring-1 ring-amber-500/30">
 								<div className="flex items-center justify-between text-[11px]">
 									<span className="font-bold text-amber-800 dark:text-amber-200">10:30 – 12:00</span>
-									<span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-800 dark:text-amber-300 animate-pulse">
+									<span className="text-[11px] font-semibold px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-800 dark:text-amber-300 animate-pulse">
 										● В кресле
 									</span>
 								</div>
 								<div className="text-[11px] font-semibold text-[var(--ink)]">Смирнова Е.А. · Зуб 1.5</div>
-								<div className="text-[10px] text-[var(--muted)]">Лечение кариеса, световая пломба</div>
-								<div className="pt-0.5 flex items-center gap-1.5 text-[10px] text-amber-700 dark:text-amber-400 font-medium">
+								<div className="text-[11px] text-[var(--muted)]">Лечение кариеса, световая пломба</div>
+								<div className="pt-0.5 flex items-center gap-1.5 text-[11px] text-amber-700 dark:text-amber-400 font-medium">
 									<Clock size={11} />
 									<span>Идёт приём: осталось 25 мин (Space: завершить)</span>
 								</div>
@@ -146,17 +146,17 @@ export const ScheduleGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =>
 									setSelectedSlot("12:00");
 									setActiveBookingDemo(true);
 								}}
-								className={`!h-auto !p-2.5 !border-dashed flex-col !items-start !justify-start text-left !gap-0.5 ${
+								className={`!h-auto !p-2.5 !border-dashed flex-col !items-start !justify-start text-left !gap-0.5 [&>span]:w-full ${
 									selectedSlot === "12:00"
 										? "!border-[var(--primary)] !bg-[var(--primary-soft)]"
 										: "hover:!border-[var(--primary)]/60"
 								}`}
 							>
-								<div className="w-full flex items-center justify-between text-[11px]">
+								<div className="w-full flex items-center justify-between gap-2 text-[11px]">
 									<span className="font-bold text-[var(--primary)]">+ 12:00 – 13:00 (60 мин)</span>
-									<span className="text-[10px] text-[var(--muted)]">Свободное окно</span>
+									<span className="text-[11px] text-[var(--muted)]">Свободное окно</span>
 								</div>
-								<div className="text-[10px] text-[var(--muted)] font-normal">Кликните для записи пациента за 5 секунд</div>
+								<div className="text-[11px] text-[var(--muted)] font-normal">Кликните для записи пациента за 5 секунд</div>
 							</DenteButton>
 						</div>
 
@@ -164,7 +164,7 @@ export const ScheduleGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =>
 						<div className="space-y-2">
 							<div className="text-[11px] font-semibold text-[var(--ink)] pb-1 border-b border-[var(--line)] flex items-center justify-between">
 								<span>Кресло 2: Хирургия (Д-р Иванов)</span>
-								<span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">● В сети</span>
+								<span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold">● В сети</span>
 							</div>
 
 							{/* Free Slot */}
@@ -176,39 +176,39 @@ export const ScheduleGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =>
 									setSelectedSlot("09:00");
 									setActiveBookingDemo(true);
 								}}
-								className={`!h-auto !p-2.5 !border-dashed flex-col !items-start !justify-start text-left !gap-0.5 ${
+								className={`!h-auto !p-2.5 !border-dashed flex-col !items-start !justify-start text-left !gap-0.5 [&>span]:w-full ${
 									selectedSlot === "09:00"
 										? "!border-[var(--primary)] !bg-[var(--primary-soft)]"
 										: "hover:!border-[var(--primary)]/60"
 								}`}
 							>
-								<div className="w-full flex items-center justify-between text-[11px]">
+								<div className="w-full flex items-center justify-between gap-2 text-[11px]">
 									<span className="font-bold text-[var(--primary)]">+ 09:00 – 10:30 (90 мин)</span>
-									<span className="text-[10px] text-[var(--muted)]">Свободное окно</span>
+									<span className="text-[11px] text-[var(--muted)]">Свободное окно</span>
 								</div>
-								<div className="text-[10px] text-[var(--muted)] font-normal">Резерв под хирургию / имплантацию</div>
+								<div className="text-[11px] text-[var(--muted)] font-normal">Резерв под хирургию / имплантацию</div>
 							</DenteButton>
 
 							{/* Appointment 3 */}
 							<div className="p-2 rounded border border-blue-500/30 bg-blue-500/10 space-y-1">
 								<div className="flex items-center justify-between text-[11px]">
 									<span className="font-bold text-blue-800 dark:text-blue-200">10:30 – 11:30</span>
-									<span className="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-blue-500/20 text-blue-700 dark:text-blue-300">
+									<span className="text-[11px] font-semibold px-1.5 py-0.2 rounded bg-blue-500/20 text-blue-700 dark:text-blue-300">
 										Ожидает приёма
 									</span>
 								</div>
 								<div className="text-[11px] font-semibold text-[var(--ink)]">Кузнецов Д.И. · Зуб 3.8</div>
-								<div className="text-[10px] text-[var(--muted)]">Сложное удаление ретинированного зуба</div>
+								<div className="text-[11px] text-[var(--muted)]">Сложное удаление ретинированного зуба</div>
 							</div>
 
 							{/* Appointment 4 */}
 							<div className="p-2 rounded border border-[var(--line)] bg-[var(--paper)] space-y-1">
 								<div className="flex items-center justify-between text-[11px]">
 									<span className="font-bold text-[var(--ink)]">11:30 – 13:00</span>
-									<span className="text-[10px] text-[var(--muted)]">Плановая запись</span>
+									<span className="text-[11px] text-[var(--muted)]">Плановая запись</span>
 								</div>
 								<div className="text-[11px] font-semibold text-[var(--ink)]">Попова А.Н. · Консультация</div>
-								<div className="text-[10px] text-[var(--muted)]">Первичный осмотр и составление плана</div>
+								<div className="text-[11px] text-[var(--muted)]">Первичный осмотр и составление плана</div>
 							</div>
 						</div>
 					</div>
@@ -234,16 +234,16 @@ export const ScheduleGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =>
 				</div>
 
 				{/* Visual Legend / Badges */}
-				<div className="flex flex-wrap items-center gap-2 text-[10px] text-[var(--muted)] pt-1">
-					<span className="font-semibold text-[var(--ink)]">Цветовые маркеры:</span>
+				<div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--muted)] pt-1">
+					<span className="font-semibold text-[var(--ink)]">Статусы:</span>
 					<span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300">
-						● Жёлтый — в кресле прямо сейчас
+						● В кресле
 					</span>
 					<span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
-						✓ Зеленый — приём успешно закрыт
+						✓ Приём закрыт
 					</span>
 					<span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-700 dark:text-blue-300">
-						○ Синий — пациент ожидает на ресепшене
+						○ Ожидает на ресепшене
 					</span>
 				</div>
 			</div>
@@ -264,12 +264,12 @@ export const ScheduleGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =>
 			<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-2.5">
 				<div className="font-semibold text-xs text-[var(--ink)] flex items-center justify-between">
 					<span>Пошаговая инструкция для врача и администратора</span>
-					<span className="text-[10px] text-[var(--muted)]">3 простых шага</span>
+					<span className="text-[11px] text-[var(--muted)]">3 простых шага</span>
 				</div>
 				<div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
 					<div className="p-2.5 rounded-md bg-[var(--paper-soft)] border border-[var(--line)]/50 space-y-1.5">
 						<div className="flex items-center gap-1.5 font-semibold text-[var(--ink)] text-[11px]">
-							<span className="w-5 h-5 rounded-full bg-teal-500/20 text-teal-600 dark:text-teal-400 flex items-center justify-center text-[10px] font-bold shrink-0">
+							<span className="w-5 h-5 rounded-full bg-teal-500/20 text-teal-600 dark:text-teal-400 flex items-center justify-center text-[11px] font-bold shrink-0">
 								1
 							</span>
 							<span>Выбор свободного окна</span>
@@ -281,7 +281,7 @@ export const ScheduleGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =>
 
 					<div className="p-2.5 rounded-md bg-[var(--paper-soft)] border border-[var(--line)]/50 space-y-1.5">
 						<div className="flex items-center gap-1.5 font-semibold text-[var(--ink)] text-[11px]">
-							<span className="w-5 h-5 rounded-full bg-teal-500/20 text-teal-600 dark:text-teal-400 flex items-center justify-center text-[10px] font-bold shrink-0">
+							<span className="w-5 h-5 rounded-full bg-teal-500/20 text-teal-600 dark:text-teal-400 flex items-center justify-center text-[11px] font-bold shrink-0">
 								2
 							</span>
 							<span>Выбор пациента</span>
@@ -293,7 +293,7 @@ export const ScheduleGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =>
 
 					<div className="p-2.5 rounded-md bg-[var(--paper-soft)] border border-[var(--line)]/50 space-y-1.5">
 						<div className="flex items-center gap-1.5 font-semibold text-[var(--ink)] text-[11px]">
-							<span className="w-5 h-5 rounded-full bg-teal-500/20 text-teal-600 dark:text-teal-400 flex items-center justify-center text-[10px] font-bold shrink-0">
+							<span className="w-5 h-5 rounded-full bg-teal-500/20 text-teal-600 dark:text-teal-400 flex items-center justify-center text-[11px] font-bold shrink-0">
 								3
 							</span>
 							<span>Старт приёма</span>
@@ -309,7 +309,7 @@ export const ScheduleGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) =>
 			<div className="p-3 rounded-lg bg-[var(--paper)] border border-[var(--line)] space-y-2">
 				<div className="font-semibold text-xs text-[var(--ink)] flex items-center justify-between">
 					<span>Горячие клавиши (Hotkeys)</span>
-					<span className="text-[10px] text-[var(--muted)]">Работа без мыши</span>
+					<span className="text-[11px] text-[var(--muted)]">Работа без мыши</span>
 				</div>
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
 					<div className="flex items-center justify-between p-2 rounded bg-[var(--paper-soft)]">

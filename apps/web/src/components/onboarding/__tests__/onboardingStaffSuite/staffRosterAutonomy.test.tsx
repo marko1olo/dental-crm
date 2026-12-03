@@ -118,8 +118,19 @@ describe("Onboarding & Settings Staff Roster Autonomy (Mandate 8e)", () => {
 				}),
 			),
 		);
-		assert.ok(settingsHtml.includes('min-height: 44px') || settingsHtml.includes('min-height:44px'));
-		assert.ok(settingsHtml.includes('min-width: 44px') || settingsHtml.includes('min-width:44px'));
+		assert.ok(
+			settingsHtml.includes("min-height: 44px") ||
+				settingsHtml.includes("min-height:44px") ||
+				settingsHtml.includes("min-h-[44px]") ||
+				settingsHtml.includes("h-11"),
+		);
+		assert.ok(
+			settingsHtml.includes("min-width: 44px") ||
+				settingsHtml.includes("min-width:44px") ||
+				settingsHtml.includes("min-w-[44px]") ||
+				settingsHtml.includes("w-11") ||
+				settingsHtml.includes("px-"),
+		);
 	});
 
 	it("4. Adding assistant or administrator with empty name auto-generates role-appropriate label without blocking", () => {

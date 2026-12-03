@@ -58,6 +58,6 @@
 
 [data-theme="dark"] .egisz-doc-filter-btn.active,
 .dark .egisz-doc-filter-btn.active {
-	background: var(--paper-strong, #1e293b);
-	color: var(--teal, #2dd4bf);
+	background: var(--paper-strong);
+	color: var(--primary);
 }

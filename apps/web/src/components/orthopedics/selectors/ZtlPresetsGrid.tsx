@@ -32,9 +32,9 @@ export function ZtlPresetsGrid({ activeZtlPresetId, onSelectZtlPreset }: ZtlPres
 							variant="ghost"
 							size="md"
 							onClick={() => onSelectZtlPreset(preset)}
-							className={`min-h-[54px] h-auto p-2 rounded-lg text-xs font-bold text-left border flex flex-col items-stretch justify-between min-w-0 whitespace-normal ${
+							className={`min-h-[54px] !h-auto p-2 rounded-lg text-xs font-bold text-left border flex flex-col items-stretch justify-between min-w-0 whitespace-normal [&>span]:whitespace-normal [&>span]:overflow-visible [&>span]:w-full ${
 								isSelected
-									? "bg-[var(--primary)]/10 border-[var(--primary)] text-[var(--ink)] ring-1 ring-[var(--primary)] shadow-xs"
+									? "bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--ink)] ring-1 ring-[var(--primary)] shadow-xs"
 									: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-subtle)]"
 							}`}
 							data-testid={`ztl-preset-${preset.id}`}
@@ -44,7 +44,7 @@ export function ZtlPresetsGrid({ activeZtlPresetId, onSelectZtlPreset }: ZtlPres
 								<span className="text-xs font-bold text-[var(--ink)] leading-snug break-words text-left">
 									{preset.name}
 								</span>
-								<span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-[var(--paper-subtle)] text-[var(--ink-muted)] shrink-0 font-semibold">
+								<span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-[var(--paper-subtle)] text-[var(--ink-muted)] shrink-0 font-semibold">
 									{preset.badge}
 								</span>
 							</div>
@@ -53,7 +53,7 @@ export function ZtlPresetsGrid({ activeZtlPresetId, onSelectZtlPreset }: ZtlPres
 							</span>
 							<div className="flex items-center gap-1 text-[11px] text-[var(--primary)] font-medium min-w-0 w-full mt-auto">
 								<ShieldCheck size={12} className="shrink-0" />
-								<span className="truncate">{preset.warrantyLabelRu}</span>
+								<span className="break-words">{preset.warrantyLabelRu}</span>
 							</div>
 						</DenteButton>
 					);

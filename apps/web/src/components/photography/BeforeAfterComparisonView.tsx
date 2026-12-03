@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { MoveHorizontal, Columns, Layers, ExternalLink } from 'lucide-react';
+import { DenteButton } from '../ui/DenteButton';
 import { PhotoProtocolPreset, PhotoSlotRecord } from './photoGridPresets';
 import { BeforeAfterSplitSlider } from './BeforeAfterSplitSlider';
 import { BeforeAfterSideBySideView } from './BeforeAfterSideBySideView';
@@ -74,49 +75,61 @@ export const BeforeAfterComparisonView: React.FC<BeforeAfterComparisonViewProps>
 				</div>
 				<div className="flex gap-1.5 items-center flex-wrap">
 					<div className="p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] inline-flex items-center gap-1">
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => setViewMode('split')}
-							className={`h-7 px-2.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+							leftIcon={<MoveHorizontal className="w-3.5 h-3.5 shrink-0" />}
+							className={`h-7 px-2.5 rounded-lg text-xs font-medium ${
 								viewMode === 'split'
 									? 'bg-[var(--paper)] text-[var(--ink)] shadow-xs'
 									: 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
 							}`}
 						>
-							<MoveHorizontal className="w-3.5 h-3.5 shrink-0" /> Сплит
-						</button>
-						<button
+							Сплит
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => setViewMode('side_by_side')}
-							className={`h-7 px-2.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+							leftIcon={<Columns className="w-3.5 h-3.5 shrink-0" />}
+							className={`h-7 px-2.5 rounded-lg text-xs font-medium ${
 								viewMode === 'side_by_side'
 									? 'bg-[var(--paper)] text-[var(--ink)] shadow-xs'
 									: 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
 							}`}
 						>
-							<Columns className="w-3.5 h-3.5 shrink-0" /> Рядом
-						</button>
-						<button
+							Рядом
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => setViewMode('blend')}
-							className={`h-7 px-2.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+							leftIcon={<Layers className="w-3.5 h-3.5 shrink-0" />}
+							className={`h-7 px-2.5 rounded-lg text-xs font-medium ${
 								viewMode === 'blend'
 									? 'bg-[var(--paper)] text-[var(--ink)] shadow-xs'
 									: 'text-[var(--ink-muted)] hover:text-[var(--ink)]'
 							}`}
 						>
-							<Layers className="w-3.5 h-3.5 shrink-0" /> Наложение
-						</button>
+							Наложение
+						</DenteButton>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						data-testid="btn-patient-presentation-popout"
 						onClick={handlePopout}
 						title="Экран пациента"
-						className="h-9 px-3.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+						leftIcon={<ExternalLink className="w-3.5 h-3.5 shrink-0" />}
+						className="text-xs font-medium"
 					>
-						<ExternalLink className="w-3.5 h-3.5 shrink-0" /> Экран
-					</button>
+						Экран
+					</DenteButton>
 				</div>
 			</div>
 

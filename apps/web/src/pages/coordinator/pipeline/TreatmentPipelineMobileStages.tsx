@@ -21,7 +21,7 @@ export const TreatmentPipelineMobileStages: React.FC<TreatmentPipelineMobileStag
 	return (
 		<div className="md:hidden" data-testid="pipeline-mobile-stages-bar">
 			<div
-				className="flex items-center gap-1.5 overflow-x-auto no-scrollbar [scrollbar-width:none] [&::-webkit-scrollbar]:hidden p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line-subtle)]"
+				className="flex flex-wrap items-center gap-1.5 p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line-subtle)]"
 				role="tablist"
 				aria-label="Этапы воронки планов лечения"
 			>

@@ -40,7 +40,7 @@ export function MarketingView({
 
 	return (
 		<section
-			className="marketing-zone panel p-5 rounded-2xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
+			className="marketing-zone p-3 sm:p-5 rounded-2xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] overflow-x-clip max-w-full"
 			id="marketing" aria-label="Маркетинг/Возврат пациентов" data-testid="marketing-view"
 		>
 			<MarketingViewHeader

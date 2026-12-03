@@ -199,7 +199,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 								<span className="sm:hidden">База знаний</span>
 								<span className="hidden sm:inline">Обучение и База знаний DENTE</span>
 							</h1>
-							<p className="text-[11px] text-[var(--muted)] hidden sm:block truncate">
+							<p className="text-xs text-[var(--muted)] hidden sm:block truncate">
 								Практическое руководство по всем 12 модулям стоматологической CRM без канцелярита
 							</p>
 						</div>
@@ -229,7 +229,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 						<button
 							type="button"
 							onClick={handlePrint}
-							className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] flex items-center justify-center rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] border border-transparent hover:border-[var(--line)] transition-colors cursor-pointer"
+							className="appearance-none bg-transparent min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] flex items-center justify-center rounded-lg text-[var(--ink-muted,var(--muted))] hover:text-[var(--ink)] hover:bg-[var(--paper)] border border-[var(--line)] transition-colors cursor-pointer"
 							title="Печать текущего руководства"
 							aria-label="Печать руководства"
 						>
@@ -239,7 +239,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 						<button
 							type="button"
 							onClick={onClose}
-							className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] flex items-center justify-center rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] border border-transparent hover:border-[var(--line)] transition-colors cursor-pointer"
+							className="appearance-none bg-transparent min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] flex items-center justify-center rounded-lg text-[var(--ink-muted,var(--muted))] hover:text-[var(--ink)] hover:bg-[var(--paper)] border border-[var(--line)] transition-colors cursor-pointer"
 							aria-label="Закрыть окно базы знаний"
 						>
 							<X size={18} />
@@ -253,7 +253,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 					<aside
 						className={`${
 							mobileView === "detail" ? "hidden" : "flex"
-						} sm:flex w-full sm:w-80 md:w-88 border-r border-[var(--line)] bg-[var(--paper-soft)] flex-col shrink-0 overflow-hidden`}
+						} sm:flex w-full sm:w-80 md:w-88 border-r border-[var(--line)] bg-[var(--paper-soft)] flex-col shrink-0 min-h-0 h-full overflow-hidden`}
 					>
 						{/* Search Bar */}
 						<div className="p-3 border-b border-[var(--line)] space-y-2 shrink-0 bg-[var(--paper)]">
@@ -283,7 +283,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 							</div>
 
 							{/* Category Filters */}
-							<div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs no-scrollbar overscroll-contain">
+							<div className="flex flex-wrap items-center gap-1.5 text-xs">
 								<button
 									type="button"
 									onClick={() => setSelectedCategory("all")}
@@ -321,75 +321,75 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 									<p className="text-[11px]">Попробуйте другой поисковый запрос</p>
 								</div>
 							) : (
-								filteredGuides.map((guide) => {
-									const isActive = activeTab === guide.id;
-									const Icon = getGuideIcon(guide.id);
+								<>
+									{filteredGuides.map((guide) => {
+										const isActive = activeTab === guide.id;
+										const Icon = getGuideIcon(guide.id);
 
-									return (
-										<button
-											key={guide.id}
-											type="button"
-											onClick={() => {
-												setActiveTab(guide.id);
-												setMobileView("detail");
-											}}
-											className={`w-full text-left p-2.5 rounded-lg border transition-all cursor-pointer flex items-start gap-2.5 min-h-[52px] ${
-												isActive
-													? "bg-[var(--paper)] border-teal-500 shadow-2xs"
-													: "bg-transparent border-transparent hover:bg-[var(--paper)]/60 hover:border-[var(--line)]"
-											}`}
-										>
-											<div
-												className={`p-2 rounded-lg shrink-0 mt-0.5 ${
+										return (
+											<button
+												key={guide.id}
+												type="button"
+												onClick={() => {
+													setActiveTab(guide.id);
+													setMobileView("detail");
+												}}
+												className={`w-full text-left p-2 rounded-lg border transition-all cursor-pointer flex items-start gap-2.5 min-h-[48px] ${
 													isActive
-														? "bg-teal-500 text-white"
-														: "bg-[var(--paper)] text-[var(--muted)] border border-[var(--line)]"
+														? "bg-[var(--paper)] border-teal-500 shadow-2xs"
+														: "bg-transparent border-transparent hover:bg-[var(--paper)]/60 hover:border-[var(--line)]"
 												}`}
 											>
-												<Icon size={16} />
-											</div>
-
-											<div className="min-w-0 flex-1">
-												<div className="flex items-center justify-between gap-1 mb-0.5">
-													<span
-														className={`text-xs font-semibold truncate ${
-															isActive ? "text-teal-700 dark:text-teal-300" : "text-[var(--ink)]"
-														}`}
-													>
-														{guide.shortTitle}
-													</span>
-													<span className="text-[10px] px-1.5 py-0.2 rounded bg-[var(--paper)] border border-[var(--line)] text-[var(--muted)] shrink-0 font-medium">
-														{guide.badge}
-													</span>
+												<div
+													className={`p-2 rounded-lg shrink-0 mt-0.5 ${
+														isActive
+															? "bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/30"
+															: "bg-[var(--paper)] text-[var(--muted)] border border-[var(--line)]"
+													}`}
+												>
+													<Icon size={16} />
 												</div>
-												<p className="text-[11px] text-[var(--muted)] line-clamp-2 leading-relaxed">
-													{guide.description}
-												</p>
 
-												{guide.hotkeys && guide.hotkeys.length > 0 && (
-													<div className="mt-1.5 flex items-center gap-1 flex-wrap">
-														{guide.hotkeys.slice(0, 2).map((key) => (
-															<ClinicalHelpHotkeyBadge key={key} hotkey={key} />
-														))}
+												<div className="min-w-0 flex-1">
+													<div className="flex items-center justify-between gap-1 mb-0.5">
+														<span
+															className={`text-xs font-semibold truncate ${
+																isActive ? "text-teal-700 dark:text-teal-300" : "text-[var(--ink)]"
+															}`}
+														>
+															{guide.shortTitle}
+														</span>
+														<span className="text-xs px-1.5 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)] text-[var(--muted)] shrink-0 font-medium">
+															{guide.badge}
+														</span>
 													</div>
-												)}
-											</div>
-										</button>
-									);
-								})
-							)}
-						</div>
+													<p className="text-xs text-[var(--muted)] line-clamp-2 leading-relaxed">
+														{guide.description}
+													</p>
 
-						{/* Sidebar Footer */}
-						<div className="p-3 border-t border-[var(--line)] bg-[var(--paper)] space-y-2 shrink-0">
-							<button
-								type="button"
-								onClick={() => handleLaunchTour("solo_doctor")}
-								className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-teal-500/10 border border-teal-500/30 text-teal-700 dark:text-teal-300 text-xs font-semibold hover:bg-teal-500/20 transition-colors cursor-pointer min-h-[44px] sm:min-h-[36px]"
-							>
-								<Gamepad2 size={15} />
-								<span>Интерактивный тур врача</span>
-							</button>
+													{guide.hotkeys && guide.hotkeys.length > 0 && (
+														<div className="mt-1 flex items-center gap-1 flex-wrap">
+															{guide.hotkeys.slice(0, 2).map((key) => (
+																<ClinicalHelpHotkeyBadge key={key} hotkey={key} />
+															))}
+														</div>
+													)}
+												</div>
+											</button>
+										);
+									})}
+									<div className="pt-2 mt-1 border-t border-[var(--line)]">
+										<button
+											type="button"
+											onClick={() => handleLaunchTour("solo_doctor")}
+											className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-[var(--primary-soft)] border border-[var(--primary)]/30 text-[var(--primary)] text-xs font-semibold hover:bg-[var(--primary)]/15 transition-colors cursor-pointer min-h-[44px] sm:min-h-[36px]"
+										>
+											<Gamepad2 size={15} />
+											<span>Интерактивный тур врача</span>
+										</button>
+									</div>
+								</>
+							)}
 						</div>
 					</aside>
 
@@ -477,7 +477,7 @@ export const KnowledgeBaseHubModal: React.FC<KnowledgeBaseHubModalProps> = React
 							</div>
 
 							<div className="flex items-center gap-2">
-								<kbd className="px-1.5 py-0.5 bg-[var(--paper)] border border-[var(--line)] rounded text-[10px] font-mono">
+								<kbd className="px-1.5 py-0.5 bg-[var(--paper)] border border-[var(--line)] rounded text-[11px] font-mono">
 									Esc
 								</kbd>
 								<span>закрыть</span>

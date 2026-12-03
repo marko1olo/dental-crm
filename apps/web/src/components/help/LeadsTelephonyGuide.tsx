@@ -413,7 +413,7 @@ export const LeadsTelephonyGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour
 
 						<div className="flex items-center gap-1.5">
 							<DenteButton
-								variant="primary"
+								variant="secondary"
 								size="sm"
 								onClick={() => handleAdvanceStage(selectedLead.id)}
 								rightIcon={<ArrowRight className="w-3.5 h-3.5" />}

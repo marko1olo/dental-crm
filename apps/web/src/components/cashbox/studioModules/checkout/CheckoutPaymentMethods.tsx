@@ -97,7 +97,7 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 						</DenteButton>
 					)}
 				</div>
-				<div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+				<div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 sm:gap-2">
 					{CASHBOX_TENDER_PRESETS.slice(0, 5).map((t) => (
 						<DenteButton
 							key={t.id}
@@ -120,19 +120,22 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 									}
 								}
 							}}
-							className={`!h-auto p-2.5 rounded-xl flex-col items-center justify-center text-center gap-1 min-h-[52px] whitespace-normal [&>span]:flex [&>span]:flex-col [&>span]:items-center [&>span]:gap-1 ${
+							className={`!h-auto p-1.5 sm:p-2 rounded-xl flex-col items-center justify-center text-center gap-0.5 min-h-[44px] whitespace-normal [&>span]:flex [&>span]:flex-col [&>span]:items-center [&>span]:gap-0.5 [&>span]:overflow-visible [&>span]:w-full ${
 								method === t.id
 									? "bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)] font-semibold"
 									: ""
 							}`}
 						>
-							<span className="text-sm font-semibold">{t.label}</span>
-							<span className="text-xs text-[var(--ink-muted)]">{t.shortLabel}</span>
+							<span className="text-xs sm:text-sm font-semibold whitespace-normal leading-tight sm:hidden">{t.shortLabel || t.label}</span>
+							<span className="hidden sm:inline text-sm font-semibold whitespace-normal leading-tight">{t.label}</span>
+							{t.shortLabel && t.shortLabel !== t.label ? (
+								<span className="hidden sm:inline text-[11px] text-[var(--ink-muted)]">{t.shortLabel}</span>
+							) : null}
 						</DenteButton>
 					))}
 				</div>
 
-				<div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+				<div className="grid grid-cols-3 gap-1.5 sm:gap-2 pt-0.5">
 					{CASHBOX_TENDER_PRESETS.slice(5).map((t) => (
 						<DenteButton
 							key={t.id}
@@ -153,14 +156,15 @@ export const CheckoutPaymentMethods: React.FC<CheckoutPaymentMethodsProps> = ({
 									onOpenSplitPayment?.();
 								}
 							}}
-							className={`px-3 py-2 rounded-xl justify-between gap-2 [&>span]:w-full [&>span]:flex [&>span]:items-center [&>span]:justify-between [&>span]:gap-2 ${
+							className={`px-2 sm:px-3 py-1.5 min-h-[44px] sm:min-h-[38px] h-auto rounded-xl justify-center sm:justify-between gap-1.5 [&>span]:w-full [&>span]:flex [&>span]:items-center [&>span]:justify-center sm:[&>span]:justify-between [&>span]:gap-2 [&>span]:overflow-visible ${
 								method === t.id
 									? "bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)] font-semibold"
 									: ""
 							}`}
 						>
-							<span className="text-xs font-semibold">{t.label}</span>
-							<span className="text-xs text-[var(--ink-muted)]">{t.shortLabel || t.description}</span>
+							<span className="text-xs font-semibold sm:hidden">{t.shortLabel || t.label}</span>
+							<span className="hidden sm:inline text-xs font-semibold">{t.label}</span>
+							<span className="hidden sm:inline text-[11px] text-[var(--ink-muted)]">{t.shortLabel || t.description}</span>
 						</DenteButton>
 					))}
 				</div>

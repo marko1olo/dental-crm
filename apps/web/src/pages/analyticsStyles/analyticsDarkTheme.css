@@ -2,14 +2,14 @@
 
 [data-theme="dark"] .analytics-segmented-btn--active,
 [data-theme="night"] .analytics-segmented-btn--active {
-	background: var(--teal);
-	color: var(--on-teal, #ffffff) !important;
+	background: var(--primary);
+	color: var(--on-primary, #ffffff) !important;
 }
 
 [data-theme="dark"] .analytics-segmented-btn--active:hover,
 [data-theme="night"] .analytics-segmented-btn--active:hover {
-	background: var(--teal);
-	color: var(--on-teal, #ffffff) !important;
+	background: var(--primary);
+	color: var(--on-primary, #ffffff) !important;
 }
 
 [data-theme="dark"] .glass-action-btn,
@@ -21,8 +21,8 @@
 
 [data-theme="dark"] .analytics-dropdown-menu,
 [data-theme="night"] .analytics-dropdown-menu {
-	background: var(--paper-soft, #1e293b);
-	border-color: var(--line-strong, #334155);
+	background: var(--paper-soft);
+	border-color: var(--line-strong, var(--line));
 	box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.6), 0 8px 10px -6px rgba(0, 0, 0, 0.6);
 }
 

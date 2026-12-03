@@ -28,13 +28,13 @@ export const PatientRecallsTaskCallsToolbar: React.FC<PatientRecallsTaskCallsToo
 	return (
 		<div className="recall-toolbar">
 			<div className="recall-toolbar-top">
-				<div className="recall-search-input-wrap dente-search-wrap">
-					<Search size={15} className="recall-search-icon dente-search-icon" aria-hidden="true" />
+				<div className="recall-search-input-wrap">
+					<Search size={15} className="recall-search-icon" aria-hidden="true" />
 					<label htmlFor="task-call-search-input" className="sr-only">Поиск по пациенту, телефону или врачу</label>
 					<input
 						id="task-call-search-input"
 						type="search"
-						className="recall-search-input dente-search-input"
+						className="recall-search-input max-md:min-h-[44px] max-md:h-11"
 						placeholder="Поиск по пациенту, телефону или врачу..."
 						value={searchQuery}
 						onChange={(e) => onSearchQueryChange(e.target.value)}

@@ -91,13 +91,13 @@ export function OrthopedicsChairsideTopBar({
 							<DenteButton
 								key={scope}
 								type="button"
-								variant={isSelected ? "primary" : "ghost"}
+								variant="secondary"
 								size="sm"
 								onClick={() => onChangeJawScope(isSelected ? "none" : scope)}
 								className={`min-h-[44px] sm:min-h-[30px] h-auto px-2.5 text-xs font-bold rounded-md ${
 									isSelected
-										? "shadow-xs"
-										: "text-[var(--ink-muted)] hover:text-[var(--ink)]"
+										? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] shadow-xs"
+										: "text-[var(--ink-muted)] hover:text-[var(--ink)] border-transparent bg-transparent"
 								}`}
 								title={labels[scope].full}
 								data-testid={`jaw-scope-${scope}-btn`}

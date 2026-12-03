@@ -5,7 +5,7 @@
  * Mandate 8b: < 80 строк.
  */
 
-import React from "react";
+import React, { useState } from "react";
 import { DenteButton } from "../ui/DenteButton";
 import {
 	PSR_CODES_CATALOG,
@@ -26,16 +26,49 @@ export const PerioPsrSextantsGrid: React.FC<PerioPsrSextantsGridProps> = React.m
 	onUpdateSextant,
 	onToggleAsterisk,
 }) => {
+	const [mobileActiveSextant, setMobileActiveSextant] = useState<PsrSextantId>("S1");
+
 	return (
-		<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 perio-psr-grid">
+		<div className="space-y-1.5 sm:space-y-2">
+			<div
+				className="grid grid-cols-6 gap-1 p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] sm:hidden"
+				role="tablist"
+				aria-label="Секстанты PSR"
+			>
+				{PSR_SEXTANTS_CATALOG.map((s) => {
+					const cur = screeningMap[s.id] ?? { code: 0, asterisk: false };
+					const isSelected = mobileActiveSextant === s.id;
+					return (
+						<DenteButton
+							key={s.id}
+							type="button"
+							variant="ghost"
+							size="sm"
+							role="tab"
+							aria-selected={isSelected}
+							onClick={() => setMobileActiveSextant(s.id)}
+							className={`min-h-[44px] h-auto px-1 py-1 rounded-lg text-xs font-semibold justify-center [&>span]:w-full [&>span]:flex [&>span]:flex-col [&>span]:items-center [&>span]:leading-tight [&>span]:overflow-visible ${
+								isSelected
+									? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
+									: "text-[var(--ink-muted)]"
+							}`}
+						>
+							<span className="font-mono text-[10.5px]">{s.id}</span>
+							<span className="text-[10.5px] font-bold text-[var(--primary)]">{cur.code}</span>
+						</DenteButton>
+					);
+				})}
+			</div>
+			<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 perio-psr-grid">
 			{PSR_SEXTANTS_CATALOG.map((s) => {
 				const cur = screeningMap[s.id] ?? { code: 0, asterisk: false };
 				const meta = PSR_CODES_CATALOG[cur.code];
+				const isMobileActive = mobileActiveSextant === s.id;
 				return (
 					<div
 						key={s.id}
 						data-testid={`psr-sextant-card-${s.id}`}
-						className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col gap-2 hover:border-[var(--primary)]/40 transition-colors"
+						className={`p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex-col gap-2 hover:border-[var(--primary)]/40 transition-colors ${isMobileActive ? "flex" : "hidden sm:flex"}`}
 					>
 						<div className="flex items-center justify-between gap-2">
 							<div>
@@ -70,7 +103,7 @@ export const PerioPsrSextantsGrid: React.FC<PerioPsrSextantsGridProps> = React.m
 									aria-pressed={cur.code === code}
 									className={`min-h-[44px] min-w-[44px] sm:min-h-[38px] h-auto px-0 rounded-xl text-xs font-bold flex flex-col items-center justify-center border ${
 										cur.code === code
-											? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)] ring-1 ring-[var(--primary)]"
+											? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] ring-1 ring-[var(--primary)]"
 											: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--primary)]"
 									}`}
 								>
@@ -84,6 +117,7 @@ export const PerioPsrSextantsGrid: React.FC<PerioPsrSextantsGridProps> = React.m
 					</div>
 				);
 			})}
+			</div>
 		</div>
 	);
 });

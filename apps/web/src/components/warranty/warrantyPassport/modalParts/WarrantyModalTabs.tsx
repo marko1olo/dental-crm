@@ -19,6 +19,7 @@ export const WarrantyModalTabs: React.FC<WarrantyModalTabsProps> = ({
 	return (
 		<DenteSegmented<WarrantyTab>
 			ariaLabel="Разделы гарантийного паспорта"
+			className="max-sm:flex-wrap max-sm:overflow-visible max-sm:w-full [&>button]:max-md:min-h-[45px]"
 			value={activeTab}
 			onChange={setActiveTab}
 			options={[

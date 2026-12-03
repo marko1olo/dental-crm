@@ -20,6 +20,7 @@ import {
 	CheckoutFiscalReceiptOptions,
 } from "./checkout/index.js";
 import { useAppStore } from "../../../store/appStore";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface CashRegisterCheckoutSectionProps {
 	readonly patientName?: string | undefined;
@@ -141,7 +142,7 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 			: [];
 
 	return (
-		<div className="space-y-4">
+		<div className="space-y-2 sm:space-y-2.5">
 			{appliedDmsSplit && (
 				<div
 					className="p-3 rounded-xl border flex items-center justify-between gap-3 text-xs"
@@ -203,46 +204,47 @@ export const CashRegisterCheckoutSection: React.FC<CashRegisterCheckoutSectionPr
 				</div>
 			) : (
 				<div
-					className="p-3.5 rounded-xl bg-[var(--paper-soft)] border border-dashed border-[var(--line)] flex items-center justify-between gap-3 text-xs"
+					className="p-2.5 rounded-xl bg-[var(--paper-soft)] border border-dashed border-[var(--line)] flex items-center justify-between gap-2 text-xs"
 					data-testid="cashbox-empty-patient-state"
 				>
-					<div className="flex items-center gap-2.5 text-[var(--ink-muted)]">
+					<div className="flex items-center gap-2 text-[var(--ink-muted)]">
 						<span>Выберите пациента или счёт для расчёта (свободный чек кассы)</span>
 					</div>
-					<button
-						type="button"
+					<DenteButton
+						variant="secondary"
+						size="md"
 						onClick={() => {
 							if (typeof window !== "undefined") {
 								useAppStore.getState().setOmnibarOpen(true);
 							}
 						}}
-						className="dente-btn dente-btn-secondary h-9 min-h-[36px] px-3 rounded-lg text-xs font-medium bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer whitespace-nowrap shrink-0"
+						className="dente-btn dente-btn-secondary text-xs font-medium shrink-0"
 					>
 						Выбрать пациента
-					</button>
+					</DenteButton>
 				</div>
 			)}
 
-			<div className="p-4 sm:p-5 rounded-2xl bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col items-center justify-center text-center">
+			<div className="p-2 sm:p-3.5 rounded-xl sm:rounded-2xl bg-[var(--paper-strong)] border border-[var(--line)] flex flex-col items-center justify-center text-center">
 				<span className="text-xs font-semibold text-[var(--ink-muted)]">
 					Сумма счёта к оплате
 				</span>
 				<div
-					className="text-3xl sm:text-[36px] font-bold font-mono tabular-nums text-[var(--ink)] tracking-tight leading-none mt-1.5"
+					className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[var(--ink)] tracking-tight leading-none mt-1"
 					data-testid="checkout-total-amount"
 				>
 					<span data-testid="display-total-amount-due">{formatKopecksToRub(effectiveTotalKopecks)}</span>
 				</div>
 				{isWarranty ? (
-					<div className="mt-2.5 px-3 py-1 rounded-full bg-[var(--success-soft)] text-[var(--success-ink)] border border-[var(--success-line)] text-xs font-bold">
+					<div className="mt-1.5 px-3 py-0.5 rounded-full bg-[var(--success-soft)] text-[var(--success-ink)] border border-[var(--success-line)] text-xs font-bold">
 						100% Гарантийный расчёт врача (0 ₽) · Чек не фискализируется
 					</div>
 				) : effectiveTotalKopecks === 0n ? (
-					<div className="text-xs text-[var(--ink-muted)] mt-1.5">
+					<div className="text-xs text-[var(--ink-muted)] mt-1">
 						Свободный чек кассы · Без скрытых комиссий
 					</div>
 				) : (
-					<div className="text-xs text-[var(--ink-muted)] mt-1.5">
+					<div className="text-xs text-[var(--ink-muted)] mt-1">
 						Кассовый чек с фискализацией · Без скрытых комиссий
 					</div>
 				)}

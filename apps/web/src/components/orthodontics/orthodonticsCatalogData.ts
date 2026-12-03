@@ -129,11 +129,11 @@ export interface ElasticDef {
 }
 
 export const ELASTICS_CATALOG: ElasticDef[] = [
-	{ id: "c2_fox", classType: "class_2", classNameRu: "Класс II (Дистальный)", force: "medium", forceNameRu: "Средняя", forceOz: "3.5 oz (100 г)", sizeInch: "1/4\"", animalName: "Fox (Лиса)", hookSchemeRu: "Верхний клык (13/23) -> Нижний первый моляр (36/46)" },
-	{ id: "c2_bear", classType: "class_2", classNameRu: "Класс II Усиленный", force: "heavy", forceNameRu: "Сильная", forceOz: "4.5 oz (130 г)", sizeInch: "1/4\"", animalName: "Bear (Медведь)", hookSchemeRu: "Верхний клык (13/23) -> Нижний второй моляр (37/47)" },
-	{ id: "c3_rabbit", classType: "class_3", classNameRu: "Класс III (Мезиальный)", force: "medium", forceNameRu: "Средняя", forceOz: "3.5 oz (100 г)", sizeInch: "3/16\"", animalName: "Rabbit (Кролик)", hookSchemeRu: "Нижний клык (33/43) -> Верхний первый моляр (16/26)" },
-	{ id: "tri_quail", classType: "triangular", classNameRu: "Треугольная тяга", force: "light", forceNameRu: "Легкая", forceOz: "2.5 oz (70 г)", sizeInch: "1/8\"", animalName: "Quail (Перепел)", hookSchemeRu: "Верхний клык -> Нижний клык и премоляр для смыкания" },
-	{ id: "oblique_cross", classType: "oblique", classNameRu: "Косая перекрестная", force: "medium", forceNameRu: "Средняя", forceOz: "3.5 oz (100 г)", sizeInch: "5/16\"", animalName: "Penguin (Пингвин)", hookSchemeRu: "Вестибулярно ВЧ -> Орально НЧ для исправления перекреста" },
+	{ id: "c2_fox", classType: "class_2", classNameRu: "Класс II (Дистальный)", force: "medium", forceNameRu: "Средняя", forceOz: "3.5 oz (100 г)", sizeInch: "1/4\"", animalName: "Fox (Лиса)", hookSchemeRu: "Верхний клык (13/23) → Нижний первый моляр (36/46)" },
+	{ id: "c2_bear", classType: "class_2", classNameRu: "Класс II Усиленный", force: "heavy", forceNameRu: "Сильная", forceOz: "4.5 oz (130 г)", sizeInch: "1/4\"", animalName: "Bear (Медведь)", hookSchemeRu: "Верхний клык (13/23) → Нижний второй моляр (37/47)" },
+	{ id: "c3_rabbit", classType: "class_3", classNameRu: "Класс III (Мезиальный)", force: "medium", forceNameRu: "Средняя", forceOz: "3.5 oz (100 г)", sizeInch: "3/16\"", animalName: "Rabbit (Кролик)", hookSchemeRu: "Нижний клык (33/43) → Верхний первый моляр (16/26)" },
+	{ id: "tri_quail", classType: "triangular", classNameRu: "Треугольная тяга", force: "light", forceNameRu: "Легкая", forceOz: "2.5 oz (70 г)", sizeInch: "1/8\"", animalName: "Quail (Перепел)", hookSchemeRu: "Верхний клык → Нижний клык и премоляр для смыкания" },
+	{ id: "oblique_cross", classType: "oblique", classNameRu: "Косая перекрестная", force: "medium", forceNameRu: "Средняя", forceOz: "3.5 oz (100 г)", sizeInch: "5/16\"", animalName: "Penguin (Пингвин)", hookSchemeRu: "Вестибулярно ВЧ → Орально НЧ для исправления перекреста" },
 	{ id: "box_vertical", classType: "box", classNameRu: "Коробчатая (Box)", force: "medium", forceNameRu: "Средняя", forceOz: "3.5 oz (100 г)", sizeInch: "1/4\"", animalName: "Zebra (Зебра)", hookSchemeRu: "Закрытие передней вертикальной щели (12-22 к 32-42)" },
 ];
 

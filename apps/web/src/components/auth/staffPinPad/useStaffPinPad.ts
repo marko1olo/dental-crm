@@ -2,39 +2,52 @@ import { useEffect, useState } from "react";
 import { showToast } from "../../GlobalToast";
 import {
 	DEMO_CHIEF_DOCTOR,
+	resolveInitialSelectedStaff,
+	resolveStaffPinKeyPress,
 	resolveStaffUnlockListState,
 	resolveStaffUnlockPhase,
-	type StaffUnlockMember,
 } from "../staffUnlockState";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { getDemoShowcaseStaff } from "../../../utils/demoModeEngine";
 import { type StaffPinPadProps, type StaffUser, demoStaffToStaffUser } from "./staffPinPadTypes";
 import { requestStaffUnlock } from "./staffPinPadApi";
 
+function resolveDemoFallbackStaffUser(): StaffUser {
+	const firstDemo = getDemoShowcaseStaff()[0];
+	return firstDemo ? demoStaffToStaffUser(firstDemo) : (DEMO_CHIEF_DOCTOR as StaffUser);
+}
+
 export function useStaffPinPad({
 	staffMembers,
 	staffListLoading,
 	onUnlockSuccess,
 }: Pick<StaffPinPadProps, "staffMembers" | "staffListLoading" | "onUnlockSuccess">) {
-	const [selectedUser, setSelectedUser] = useState<StaffUser | null>(null);
+	const listState = resolveStaffUnlockListState(staffMembers);
+	const listPhase = resolveStaffUnlockPhase({ isLoading: staffListLoading, list: listState });
+	const activeStaff = listState.phase === "ready" ? listState.activeStaff : [];
+
+	const [selectedUser, setSelectedUser] = useState<StaffUser | null>(() =>
+		resolveInitialSelectedStaff({
+			activeStaff,
+			listPhase,
+			isDemoMode: isDemoShowcaseMode(),
+			demoFallbackUser: resolveDemoFallbackStaffUser(),
+		}) as StaffUser | null,
+	);
 	const [pin, setPin] = useState("");
 	const [errorShake, setErrorShake] = useState(false);
 	const [loading, setLoading] = useState(false);
 	const [errorText, setErrorText] = useState<string | null>(null);
 
-	const listState = resolveStaffUnlockListState(staffMembers);
-	const listPhase = resolveStaffUnlockPhase({ isLoading: staffListLoading, list: listState });
-	const activeStaff = listState.phase === "ready" ? listState.activeStaff : [];
-
 	useEffect(() => {
-		if (!selectedUser && activeStaff && activeStaff.length === 1) {
-			const single = activeStaff[0];
-			if (single) setSelectedUser(single as StaffUser);
-		} else if (!selectedUser && (listPhase === "failed" || listPhase === "empty" || listPhase === "loading" || isDemoShowcaseMode())) {
-			const firstDemo = getDemoShowcaseStaff()[0];
-			const fallback: StaffUser = firstDemo ? demoStaffToStaffUser(firstDemo) : (DEMO_CHIEF_DOCTOR as StaffUser);
-			setSelectedUser(fallback);
-		}
+		if (selectedUser) return;
+		const resolved = resolveInitialSelectedStaff({
+			activeStaff,
+			listPhase,
+			isDemoMode: isDemoShowcaseMode(),
+			demoFallbackUser: resolveDemoFallbackStaffUser(),
+		});
+		if (resolved) setSelectedUser(resolved as StaffUser);
 	}, [activeStaff, selectedUser, listPhase]);
 
 	const failUnlock = (message: string) => {
@@ -61,28 +74,32 @@ export function useStaffPinPad({
 	};
 
 	const handleKeyPress = (num: string) => {
-		if (loading || pin.length >= 4) return;
+		const resolution = resolveStaffPinKeyPress({
+			digit: num,
+			loading,
+			currentPin: pin,
+			selectedUser,
+			activeStaff,
+			listPhase,
+			isDemoMode: isDemoShowcaseMode(),
+			demoFallbackUser: resolveDemoFallbackStaffUser(),
+		});
+		if (resolution.kind === "noop") return;
 		if (errorText) setErrorText(null);
-		let targetUser = selectedUser;
-		if (!targetUser) {
-			if (activeStaff && activeStaff.length === 1 && activeStaff[0]) {
-				targetUser = activeStaff[0] as StaffUser;
-				setSelectedUser(targetUser);
-			} else if (listPhase === "failed" || listPhase === "empty" || listPhase === "loading" || isDemoShowcaseMode()) {
-				const firstDemo = getDemoShowcaseStaff()[0];
-				targetUser = firstDemo ? demoStaffToStaffUser(firstDemo) : (DEMO_CHIEF_DOCTOR as StaffUser);
-				setSelectedUser(targetUser);
-			} else {
-				showToast("Сначала выберите сотрудника из списка", "info");
-				setErrorText("Сначала выберите сотрудника из списка слева");
-				setErrorShake(true);
-				setTimeout(() => setErrorShake(false), 500);
-				return;
-			}
+		if (resolution.kind === "require_staff_selection") {
+			showToast(resolution.toastMessage, "info");
+			setErrorText(resolution.errorText);
+			setErrorShake(true);
+			setTimeout(() => setErrorShake(false), 500);
+			return;
 		}
-		const newPin = pin + num;
-		setPin(newPin);
-		if (newPin.length === 4) submitPin(newPin, targetUser);
+		if (resolution.shouldAutoSelect) {
+			setSelectedUser(resolution.targetUser as StaffUser);
+		}
+		setPin(resolution.nextPin);
+		if (resolution.shouldSubmit) {
+			void submitPin(resolution.nextPin, resolution.targetUser as StaffUser);
+		}
 	};
 
 	const handleBackspace = () => {

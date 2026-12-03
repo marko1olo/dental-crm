@@ -12,6 +12,7 @@ import { ScannerCameraViewport } from "./cameraModal/ScannerCameraViewport";
 import { renderPresetIcon, ScannerDocumentPresets } from "./cameraModal/ScannerDocumentPresets";
 import { ScannerImageControls } from "./cameraModal/ScannerImageControls";
 import { useScannerModalState } from "./cameraModal/useScannerModalState";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface DocumentCameraScannerModalProps {
 	readonly isOpen: boolean;
@@ -44,7 +45,7 @@ export const DocumentCameraScannerModal: React.FC<DocumentCameraScannerModalProp
 			<div className="flex max-h-[92vh] w-full max-w-2xl flex-col rounded-2xl border border-[var(--line)] bg-[var(--paper)] shadow-2xl overflow-hidden">
 				<div className="flex items-center justify-between border-b border-[var(--line)] px-5 py-3.5 bg-[var(--paper-soft)]">
 					<div className="flex items-center gap-2.5">
-						<span className="flex items-center justify-center text-[var(--teal)] shrink-0" aria-hidden="true">
+						<span className="flex items-center justify-center text-[var(--primary)] shrink-0" aria-hidden="true">
 							{renderPresetIcon(m.preset.icon, 20)}
 						</span>
 						<div>
@@ -52,9 +53,9 @@ export const DocumentCameraScannerModal: React.FC<DocumentCameraScannerModalProp
 							<p className="text-xs text-[var(--muted)]">{patientName ? `Пациент: ${patientName}` : "Прикрепление к электронной медкарте"}</p>
 						</div>
 					</div>
-					<button type="button" onClick={m.handleModalClose} className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--line)] transition-colors cursor-pointer" aria-label="Закрыть сканер">
+					<DenteButton type="button" variant="ghost" size="lg" onClick={m.handleModalClose} className="min-w-[44px] rounded-xl text-[var(--muted)] hover:text-[var(--ink)]" aria-label="Закрыть сканер">
 						<X size={20} />
-					</button>
+					</DenteButton>
 				</div>
 				<ScannerDocumentPresets selectedDocType={m.selectedDocType} onSelectDocType={m.setSelectedDocType} availableCameras={m.availableCameras} selectedCameraId={m.selectedCameraId} onSelectCameraId={m.setSelectedCameraId} />
 				<ScannerCameraViewport videoRef={m.videoRef} canvasRef={m.canvasRef} fileInputRef={m.fileInputRef} isCapturing={m.isCapturing} cameraError={m.cameraError} preset={m.preset} capturedDataUrl={m.capturedDataUrl} capturedBlob={m.capturedBlob} isDragOver={m.isDragOver} onDragOver={(e) => { e.preventDefault(); m.setIsDragOver(true); }} onDragLeave={(e) => { e.preventDefault(); m.setIsDragOver(false); }} onDrop={(e) => { e.preventDefault(); m.setIsDragOver(false); const f = e.dataTransfer.files?.[0]; if (f) m.processFile(f); }} onFileChange={m.handleFileChange} />

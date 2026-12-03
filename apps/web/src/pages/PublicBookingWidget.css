@@ -20,7 +20,7 @@
 	color: var(--ink-muted);
 }
 
-.PublicBookingWidget-glass-nav button[data-active="true"] {
+.PublicBookingWidget-glass-nav button[aria-selected="true"] {
 	background: var(--primary) !important;
 	color: #ffffff !important;
 }
@@ -32,8 +32,8 @@
 	box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
 }
 
-[data-theme="dark"] .PublicBookingWidget-glass-nav button:not([data-active="true"]),
-.dark .PublicBookingWidget-glass-nav button:not([data-active="true"]) {
+[data-theme="dark"] .PublicBookingWidget-glass-nav button:not([aria-selected="true"]),
+.dark .PublicBookingWidget-glass-nav button:not([aria-selected="true"]) {
 	background: transparent !important;
 	color: var(--ink-muted) !important;
 }

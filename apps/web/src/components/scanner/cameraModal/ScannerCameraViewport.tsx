@@ -8,6 +8,7 @@
 import React from "react";
 import { FileText, Folder } from "lucide-react";
 import type { DocumentPreset } from "../documentScannerEngine";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface ScannerCameraViewportProps {
 	readonly videoRef: React.RefObject<HTMLVideoElement | null>;
@@ -45,7 +46,7 @@ export const ScannerCameraViewport: React.FC<ScannerCameraViewportProps> = ({
 	return (
 		<div
 			className={`relative flex flex-1 flex-col items-center justify-center bg-black min-h-[300px] max-h-[460px] overflow-hidden transition-all ${
-				isDragOver ? "ring-4 ring-[var(--teal)] ring-inset" : ""
+				isDragOver ? "ring-4 ring-[var(--primary)] ring-inset" : ""
 			}`}
 			onDragOver={onDragOver}
 			onDragLeave={onDragLeave}
@@ -58,21 +59,23 @@ export const ScannerCameraViewport: React.FC<ScannerCameraViewportProps> = ({
 						<p className="text-xs text-[var(--muted)] mb-4">
 							Камера недоступна. Выберите снимок или PDF-документ с устройства:
 						</p>
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
+							size="lg"
 							data-testid="scanner-fallback-file-button"
 							onClick={() => fileInputRef.current?.click()}
-							className="min-h-[44px] min-w-[44px] inline-flex items-center gap-2 rounded-xl bg-[var(--primary)] px-4 py-2 text-xs font-bold text-white shadow-md hover:bg-[var(--primary-hover)] cursor-pointer"
+							leftIcon={<Folder size={16} className="shrink-0" />}
+							className="min-w-[44px] rounded-xl text-xs font-bold shadow-md"
 						>
-							<Folder size={16} className="shrink-0" />
-							<span>Выбрать файл с диска</span>
-						</button>
+							Выбрать файл с диска
+						</DenteButton>
 					</div>
 				) : (
 					<div className="relative w-full h-full flex items-center justify-center">
 						<video ref={videoRef} playsInline muted autoPlay className="w-full h-full object-contain max-h-[420px]" />
 						<div
-							className="absolute pointer-events-none rounded-xl border-2 border-dashed border-[var(--teal)] shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]"
+							className="absolute pointer-events-none rounded-xl border-2 border-dashed border-[var(--primary)] shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]"
 							style={{ width: "84%", aspectRatio: String(preset.aspectRatio), maxWidth: "460px" }}
 						>
 							<div className="absolute top-2 left-2 right-2 flex justify-between items-center text-[10px] text-white/90 bg-black/60 px-2 py-0.5 rounded backdrop-blur-xs">
@@ -88,7 +91,7 @@ export const ScannerCameraViewport: React.FC<ScannerCameraViewportProps> = ({
 						<img src={capturedDataUrl} alt="Скан документа" loading="lazy" decoding="async" className="max-h-[380px] w-auto rounded-lg object-contain shadow-lg" />
 					) : isPdf ? (
 						<div className="flex flex-col items-center justify-center p-6 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] shadow-lg text-center max-w-sm">
-							<FileText size={44} className="text-[var(--teal)] mb-2" />
+							<FileText size={44} className="text-[var(--primary)] mb-2" />
 							<span className="text-sm font-bold text-[var(--ink)] mb-1">{(capturedBlob as File).name || `${preset.shortTitle}.pdf`}</span>
 							<span className="text-xs text-[var(--muted)]">PDF-документ готов к отправке ({Math.round(capturedBlob.size / 1024)} КБ)</span>
 						</div>

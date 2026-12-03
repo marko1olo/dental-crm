@@ -322,9 +322,9 @@ export const PrescriptionStudioModal: React.FC<PrescriptionStudioModalProps> = (
 							size="md"
 							onClick={() => setMobileTab("catalog")}
 							leftIcon={<Sparkles className="w-4 h-4" />}
-							className={`rx-mobile-tab-btn min-h-[44px] ${mobileTab === "catalog" ? "active" : ""}`}
+							className={`rx-mobile-tab-btn min-h-[44px] [&>span]:overflow-visible ${mobileTab === "catalog" ? "active" : ""}`}
 						>
-							Каталог и наборы ({selectedDrugs.length})
+							Каталог ({selectedDrugs.length})
 						</DenteButton>
 						<DenteButton
 							type="button"
@@ -332,9 +332,9 @@ export const PrescriptionStudioModal: React.FC<PrescriptionStudioModalProps> = (
 							size="md"
 							onClick={() => setMobileTab("preview")}
 							leftIcon={<FileText className="w-4 h-4" />}
-							className={`rx-mobile-tab-btn min-h-[44px] ${mobileTab === "preview" ? "active" : ""}`}
+							className={`rx-mobile-tab-btn min-h-[44px] [&>span]:overflow-visible ${mobileTab === "preview" ? "active" : ""}`}
 						>
-							Памятка и бланк
+							Памятка
 						</DenteButton>
 					</div>
 				</div>

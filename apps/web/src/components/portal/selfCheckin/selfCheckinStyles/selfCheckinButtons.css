@@ -45,7 +45,7 @@
 	padding: 0.875rem 1.5rem;
 	border-radius: 12px;
 	border: none;
-	background: #0284c7;
+	background: var(--primary-hover, #0f766e);
 	color: #ffffff;
 	font-size: 1rem;
 	font-weight: 700;
@@ -58,7 +58,7 @@
 }
 
 .selfcheckin-btn-primary:hover:not(:disabled) {
-	background: #0369a1;
+	background: var(--primary, #0d9488);
 }
 
 .selfcheckin-btn-primary:active:not(:disabled) {

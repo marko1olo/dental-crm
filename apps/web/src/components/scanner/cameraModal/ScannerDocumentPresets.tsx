@@ -8,6 +8,7 @@
 import React from "react";
 import { Camera, ClipboardList, CreditCard, FileSpreadsheet, FileText, Paperclip, Shield } from "lucide-react";
 import { DOCUMENT_PRESETS_LIST, type DocumentPresetIcon, type DocumentType } from "../documentScannerEngine";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface ScannerDocumentPresetsProps {
 	readonly selectedDocType: DocumentType;
@@ -39,19 +40,21 @@ export const ScannerDocumentPresets: React.FC<ScannerDocumentPresetsProps> = ({
 		<div className="flex items-center justify-between gap-1.5 overflow-x-auto border-b border-[var(--line)] p-2 bg-[var(--paper)]">
 			<div className="flex gap-1.5 overflow-x-auto">
 				{DOCUMENT_PRESETS_LIST.map((p) => (
-					<button
+					<DenteButton
 						key={p.id}
 						type="button"
+						variant="secondary"
+						size="lg"
 						onClick={() => onSelectDocType(p.id)}
-						className={`inline-flex items-center gap-1.5 min-h-[44px] rounded-xl px-3 py-2 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+						leftIcon={renderPresetIcon(p.icon, 14, "shrink-0")}
+						className={`rounded-xl px-3 text-xs font-semibold whitespace-nowrap ${
 							selectedDocType === p.id
-								? "bg-[var(--teal)] text-white shadow-sm"
-								: "bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--line)]"
+								? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] shadow-2xs"
+								: ""
 						}`}
 					>
-						{renderPresetIcon(p.icon, 14, "shrink-0")}
-						<span>{p.shortTitle}</span>
-					</button>
+						{p.shortTitle}
+					</DenteButton>
 				))}
 			</div>
 

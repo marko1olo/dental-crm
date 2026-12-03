@@ -19,7 +19,7 @@ export function MarketingRoiAdCard({ summary, topChannel }: MarketingRoiAdCardPr
 		<div className="marketing-section-card" data-testid="marketing-roi-section">
 			<div className="marketing-section-card-header">
 				<h2 className="marketing-section-title">
-					<TrendingUp size={16} className="text-[var(--teal)]" />
+					<TrendingUp size={16} className="text-[var(--primary)]" />
 					<span>Окупаемость рекламы (ROMI)</span>
 				</h2>
 				<span className="marketing-section-badge">Эффективность рекламы</span>

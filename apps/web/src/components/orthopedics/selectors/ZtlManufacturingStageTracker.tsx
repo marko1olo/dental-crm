@@ -39,28 +39,28 @@ export function ZtlManufacturingStageTracker({
 						<DenteButton
 							key={stg.id}
 							type="button"
-							variant={isSelected ? "primary" : "ghost"}
+							variant="secondary"
 							size="md"
 							onClick={() => onSelectStage(stg)}
-							className={`min-h-[46px] h-auto px-2 py-1.5 rounded-lg text-xs font-bold text-center border flex flex-col justify-between items-center min-w-0 overflow-hidden ${
+							className={`min-h-[46px] !h-auto px-2 py-1.5 rounded-lg text-xs font-bold text-center border flex flex-col justify-between items-center min-w-0 whitespace-normal [&>span]:whitespace-normal [&>span]:overflow-visible [&>span]:w-full ${
 								stg.step === 5 ? "col-span-2 sm:col-span-1" : ""
 							} ${
 								isSelected
-									? "shadow-sm ring-2 ring-[var(--primary)]/40"
+									? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] shadow-xs ring-1 ring-[var(--primary)]/40"
 									: isPassed
-									? "bg-[var(--primary)]/10 text-[var(--ink)] border-[var(--primary)]/30"
+									? "bg-[var(--primary-soft)] text-[var(--ink)] border-[var(--primary)]/30"
 									: "bg-[var(--paper)] text-[var(--ink-muted)] border-[var(--line)] hover:bg-[var(--paper-subtle)]"
 							}`}
 							data-testid={`chairside-stage-${stg.id}`}
 							title={stg.descRu}
 						>
-							<span className="text-[10px] font-bold opacity-85 truncate min-w-0 w-full">
+							<span className="text-[11px] font-bold opacity-85 truncate min-w-0 w-full">
 								Этап {stg.step}
 							</span>
 							<span className="truncate min-w-0 w-full text-center text-xs font-bold mt-0.5">
 								{stg.shortLabelRu}
 							</span>
-							<span className="text-[10px] opacity-80 mt-0.5 truncate min-w-0 w-full">
+							<span className="text-[11px] opacity-80 mt-0.5 truncate min-w-0 w-full">
 								{isSelected ? "Текущий" : isPassed ? "Пройден" : "Ожидание"}
 							</span>
 						</DenteButton>

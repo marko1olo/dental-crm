@@ -7,6 +7,7 @@
 
 import React from "react";
 import { Camera, Folder, RotateCw, Save } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface ScannerAttachmentActionsProps {
 	readonly isCapturing: boolean;
@@ -35,52 +36,62 @@ export const ScannerAttachmentActions: React.FC<ScannerAttachmentActionsProps> =
 		<div className="flex flex-wrap items-center justify-end gap-2 p-4 bg-[var(--paper-soft)] border-t border-[var(--line)]">
 			{isCapturing ? (
 				<>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="lg"
 						onClick={onOpenFile}
-						className="min-h-[44px] min-w-[44px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] px-3.5 py-2 text-xs font-bold text-[var(--ink)] hover:bg-[var(--line)] transition-colors cursor-pointer"
+						leftIcon={<Folder size={14} className="shrink-0" />}
+						className="min-w-[44px] rounded-xl text-xs font-bold"
 					>
-						<Folder size={14} className="shrink-0" />
-						<span>Файл</span>
-					</button>
+						Файл
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="lg"
 						data-testid="scanner-capture-button"
 						onClick={cameraError ? onOpenFile : onCapture}
-						className="min-h-[44px] min-w-[44px] inline-flex items-center gap-2 rounded-xl bg-[var(--primary)] px-5 py-2 text-xs font-bold text-white shadow-md hover:opacity-95 transition-colors cursor-pointer"
+						leftIcon={cameraError ? <Folder size={15} className="shrink-0" /> : <Camera size={15} className="shrink-0" />}
+						className="min-w-[44px] rounded-xl px-5 text-xs font-bold shadow-md"
 					>
-						{cameraError ? <Folder size={15} className="shrink-0" /> : <Camera size={15} className="shrink-0" />}
-						<span>{cameraError ? "Выбрать файл" : "Сфотографировать"}</span>
-					</button>
+						{cameraError ? "Выбрать файл" : "Сфотографировать"}
+					</DenteButton>
 				</>
 			) : (
 				<>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="lg"
 						onClick={onRotate}
-						className="min-h-[44px] min-w-[44px] inline-flex items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] px-3 py-2 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--line)] cursor-pointer"
+						leftIcon={<RotateCw size={14} className="shrink-0" />}
+						className="min-w-[44px] rounded-xl text-xs font-semibold"
 						title="Повернуть на 90 градусов"
 					>
-						<RotateCw size={14} className="shrink-0" />
-						<span>{rotationDeg}°</span>
-					</button>
-					<button
+						{`${rotationDeg}°`}
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="lg"
 						onClick={onRetake}
-						className="min-h-[44px] min-w-[44px] rounded-xl border border-[var(--line)] bg-[var(--paper)] px-3.5 py-2 text-xs font-bold text-[var(--ink)] hover:bg-[var(--line)] cursor-pointer"
+						className="min-w-[44px] rounded-xl text-xs font-bold"
 					>
 						Переснять
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="lg"
 						data-testid="scanner-save-attachment-button"
 						onClick={onSaveAttachment}
-						className="min-h-[44px] min-w-[44px] inline-flex items-center gap-2 rounded-xl bg-[var(--primary)] px-5 py-2 text-xs font-bold text-white shadow-md hover:opacity-95 cursor-pointer"
+						leftIcon={<Save size={14} className="shrink-0" />}
+						className="min-w-[44px] rounded-xl px-5 text-xs font-bold shadow-md"
 					>
-						<Save size={14} className="shrink-0" />
-						<span>{isUploading ? "Сохраняю…" : "Прикрепить к медкарте"}</span>
-					</button>
+						{isUploading ? "Сохраняю…" : "Прикрепить к медкарте"}
+					</DenteButton>
 				</>
 			)}
 		</div>

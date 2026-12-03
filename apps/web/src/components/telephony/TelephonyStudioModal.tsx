@@ -70,10 +70,10 @@ export const TelephonyStudioHeader: React.FC<TelephonyStudioHeaderProps> = ({
 
 			<div className="flex items-center gap-2 shrink-0">
 				<div className="flex sm:hidden bg-[var(--paper-secondary,#f1f5f9)] p-0.5 rounded-lg border border-[var(--line)]">
-					<DenteButton variant={activeMobileTab === "journal" ? "secondary" : "ghost"} size="sm" type="button" onClick={() => onTabChange("journal")} className={`px-3 py-1.5 h-auto min-h-0 text-xs font-semibold rounded-md ${activeMobileTab === "journal" ? "bg-[var(--paper-strong)] text-[var(--ink)] shadow-xs border-[var(--line)]" : "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] border-transparent"}`}>
+					<DenteButton variant={activeMobileTab === "journal" ? "secondary" : "ghost"} size="sm" type="button" onClick={() => onTabChange("journal")} className={`px-3 py-1.5 h-auto min-h-[44px] text-xs font-semibold rounded-md ${activeMobileTab === "journal" ? "bg-[var(--paper-strong)] text-[var(--ink)] shadow-xs border-[var(--line)]" : "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] border-transparent"}`}>
 						Журнал
 					</DenteButton>
-					<DenteButton variant={activeMobileTab === "dialer" ? "secondary" : "ghost"} size="sm" type="button" onClick={() => onTabChange("dialer")} className={`px-3 py-1.5 h-auto min-h-0 text-xs font-semibold rounded-md ${activeMobileTab === "dialer" ? "bg-[var(--paper-strong)] text-[var(--ink)] shadow-xs border-[var(--line)]" : "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] border-transparent"}`}>
+					<DenteButton variant={activeMobileTab === "dialer" ? "secondary" : "ghost"} size="sm" type="button" onClick={() => onTabChange("dialer")} className={`px-3 py-1.5 h-auto min-h-[44px] text-xs font-semibold rounded-md ${activeMobileTab === "dialer" ? "bg-[var(--paper-strong)] text-[var(--ink)] shadow-xs border-[var(--line)]" : "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] border-transparent"}`}>
 						Набор
 					</DenteButton>
 				</div>
@@ -84,7 +84,7 @@ export const TelephonyStudioHeader: React.FC<TelephonyStudioHeaderProps> = ({
 					onClick={onClose}
 					data-testid="telephony-studio-close-btn"
 					aria-label="Закрыть студию телефонии"
-					className="w-8 h-8 min-h-0 px-0 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)]"
+					className="w-8 h-8 max-md:min-w-[44px] max-md:min-h-[44px] min-h-0 px-0 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)]"
 				>
 					<X className="w-4 h-4" />
 				</DenteButton>

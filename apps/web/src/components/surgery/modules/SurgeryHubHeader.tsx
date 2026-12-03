@@ -54,7 +54,7 @@ export const SurgeryHubHeader: React.FC<SurgeryHubHeaderProps> = ({
 						size="md"
 						onClick={onPrint}
 						leftIcon={<Printer size={15} className="text-[var(--primary)] shrink-0" />}
-						className="secondary-button min-h-[44px] h-11 px-3.5 text-xs font-semibold rounded-xl"
+						className="secondary-button min-h-[44px] h-11 max-md:min-h-[46px] max-md:h-[46px] px-3.5 text-xs font-semibold rounded-xl"
 						data-testid="btn-print-surgery-hub"
 						title="Распечатать медицинскую документацию"
 					>
@@ -64,7 +64,7 @@ export const SurgeryHubHeader: React.FC<SurgeryHubHeaderProps> = ({
 						variant="secondary"
 						size="md"
 						onClick={onClose}
-						className="min-h-[44px] h-11 w-11 px-0 rounded-xl"
+						className="min-h-[44px] h-11 w-11 max-md:min-h-[46px] max-md:min-w-[46px] max-md:h-[46px] max-md:w-[46px] px-0 rounded-xl"
 						aria-label="Закрыть хирургический хаб"
 						data-testid="btn-close-surgery-hub"
 					>

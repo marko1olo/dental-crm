@@ -101,7 +101,7 @@ export function AnalyticsDashboardView() {
 		// id="analytics" — канонический идентификатор раздела для селекторов и тестовых инспекций
 		<section
 			id="analytics"
-			className="analytics-dashboard panel pb-32"
+			className="analytics-dashboard pb-32"
 			aria-label="Аналитика клиники"
 			data-testid="analytics-dashboard-view"
 		>

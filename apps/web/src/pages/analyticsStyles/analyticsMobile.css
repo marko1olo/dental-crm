@@ -28,21 +28,24 @@
 	}
 	.analytics-section-tabs button,
 	.analytics-tab-btn {
-		min-height: 32px; height: 32px; max-height: 32px; padding: 0 8px;
-		font-size: 12px; white-space: nowrap; flex-shrink: 0;
+		min-height: 44px; height: auto; padding: 6px 10px;
+		font-size: 13px; white-space: nowrap; flex-shrink: 0;
 	}
 	.analytics-tab-btn--desktop-only { display: none !important; }
 	.analytics-toolbar {
-		width: 100%; flex-direction: column; align-items: stretch; gap: 6px;
+		width: 100%; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px;
 	}
 	.analytics-segmented {
-		width: 100%; display: flex; height: 32px; min-height: 32px; max-height: 32px;
-		box-sizing: border-box; align-items: center; overflow: hidden;
+		width: 100%; display: flex; flex-wrap: wrap; min-height: 44px; height: auto;
+		box-sizing: border-box; align-items: center; overflow: visible; gap: 4px;
 	}
 	.analytics-segmented-btn {
-		flex: 1 1 0%; min-width: 0; height: 26px; min-height: 26px; max-height: 26px;
-		padding: 0 4px; font-size: 0.6875rem; text-align: center; box-sizing: border-box;
+		flex: 1 1 auto; min-width: 0; min-height: 44px; height: auto;
+		padding: 4px 8px; font-size: 0.75rem; text-align: center; box-sizing: border-box;
 		border-radius: 6px; display: inline-flex; align-items: center; justify-content: center;
+	}
+	.analytics-action-btn {
+		min-height: 44px; height: auto; max-height: none;
 	}
 	.analytics-kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
 	.analytics-kpi-card { padding: 8px 10px; min-height: 56px; }

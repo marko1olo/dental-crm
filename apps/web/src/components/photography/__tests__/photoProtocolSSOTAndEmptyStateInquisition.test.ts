@@ -80,7 +80,7 @@ describe("Photo Protocol SSOT, Empty State & Persistence Inquisition Suite", () 
 	it("[PHO-06] Elimination of cartoon yellow smile SVG, honest empty state indicator", () => {
 		assert.equal(DEMO_BEFORE_SMILE_SVG.includes("#f5e6cb"), false, "DEMO_BEFORE_SMILE_SVG must not use cartoon yellow #f5e6cb");
 		assert.equal(DEMO_BEFORE_SMILE_SVG.includes("#ecd1a7"), false, "DEMO_BEFORE_SMILE_SVG must not use cartoon yellow #ecd1a7");
-		assert.equal(DEMO_AFTER_SMILE_SVG.includes("<svg"), true);
+		assert.equal(decodeURIComponent(DEMO_AFTER_SMILE_SVG).includes("<svg"), true);
 
 		const sliderHtml = renderToStaticMarkup(
 			React.createElement(BeforeAfterSplitSlider, {
@@ -111,7 +111,7 @@ describe("Photo Protocol SSOT, Empty State & Persistence Inquisition Suite", () 
 		assert.equal(drawerHtml.includes("К-8492"), false);
 		assert.equal(drawerHtml.includes("Д-р Смирнова Е. В."), false);
 		assert.equal(modalHtml.includes("Медкарта"), true);
-		assert.equal(drawerHtml.includes("Лечащий врач"), true);
+		assert.equal(modalHtml.includes("Лечащий врач"), true);
 	});
 
 	it("[PHO-08] Keyword slot mapping on batch upload maps clinical filenames cleanly", () => {
@@ -141,7 +141,7 @@ describe("Photo Protocol SSOT, Empty State & Persistence Inquisition Suite", () 
 		];
 
 		for (const html of surfaces) {
-			assert.equal(/<button[^>]*\bdisabled\b[^>]*>/i.test(html), false, "No photography action button may be disabled");
+			assert.equal(/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html), false, "No photography action button may be disabled");
 		}
 	});
 

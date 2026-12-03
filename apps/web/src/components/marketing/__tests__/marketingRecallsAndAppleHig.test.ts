@@ -103,7 +103,7 @@ describe("Marketing, Recalls API & Apple HIG Render Verification", () => {
 		);
 		assert.ok(html.includes('data-testid="patient-recalls-hub-modal"'));
 		assert.ok(html.includes("recall-drag-handle"));
-		assert.equal(/<button[^>]*disabled/i.test(html), false, "No disabled buttons allowed");
+		assert.equal(/<button[^>]*\sdisabled(?:=|\s|>|\/)/i.test(html), false, "No disabled buttons allowed");
 	});
 
 	it("4. MarketingRomiTableHeader renders single primary CTA and secondary sync/audit buttons", () => {

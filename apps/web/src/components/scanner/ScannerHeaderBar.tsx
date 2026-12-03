@@ -1,5 +1,6 @@
 import React from "react";
 import { Camera, ShieldCheck, Sparkles, FileText } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface ScannerHeaderBarProps {
 	readonly activeSubTab: "scanner" | "sanpin";
@@ -14,7 +15,7 @@ export function ScannerHeaderBar({ activeSubTab, onSelectSubTab }: ScannerHeader
 	return (
 		<header className="scanner-header-bar flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 sm:p-4 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]">
 			<div className="scanner-header-title-group flex items-center gap-3">
-				<div className="scanner-header-icon w-9 h-9 rounded-xl bg-[var(--teal-surface,#ccfbf1)] text-[var(--teal,#0d9488)] flex items-center justify-center shrink-0">
+				<div className="scanner-header-icon w-9 h-9 rounded-xl bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center shrink-0">
 					{activeSubTab === "sanpin" ? <Sparkles size={20} /> : <Camera size={20} />}
 				</div>
 				<div className="min-w-0">
@@ -41,42 +42,46 @@ export function ScannerHeaderBar({ activeSubTab, onSelectSubTab }: ScannerHeader
 
 			{/* Сегментированный переключатель режимов: на мобильном — 2 равные колонки на 100% ширины */}
 			<div
-				className="scanner-mode-switcher w-full sm:w-auto grid grid-cols-2 sm:flex items-center gap-1 p-1 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-2xs"
+				className="scanner-mode-switcher w-full sm:w-auto grid grid-cols-2 sm:flex items-center gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] shadow-2xs"
 				role="tablist"
 				aria-label="Выбор рабочего режима"
 			>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					role="tab"
 					aria-selected={activeSubTab === "sanpin"}
 					data-testid="scanner-tab-sanpin"
 					onClick={() => onSelectSubTab("sanpin")}
-					className={`min-h-[44px] sm:min-h-[34px] h-11 sm:h-[34px] px-2.5 sm:px-3.5 rounded-lg border-none cursor-pointer inline-flex items-center justify-center gap-1.5 text-xs sm:text-[13px] font-semibold transition-all ${
+					leftIcon={<Sparkles size={15} className="shrink-0" />}
+					className={`min-h-[44px] sm:min-h-[34px] rounded-lg px-2.5 sm:px-3.5 text-xs sm:text-[13px] font-semibold ${
 						activeSubTab === "sanpin"
-							? "bg-[var(--teal,#0d9488)] text-white shadow-xs"
-							: "bg-transparent text-[var(--ink-secondary)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+							? "bg-[var(--paper)] text-[var(--primary)] shadow-xs"
+							: "text-[var(--ink-secondary)] hover:text-[var(--ink)]"
 					}`}
 				>
-					<Sparkles size={15} className="shrink-0" />
 					<span className="hidden sm:inline">Журналы стерилизации</span>
 					<span className="sm:hidden">Стерилизация</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					role="tab"
 					aria-selected={activeSubTab === "scanner"}
 					data-testid="scanner-tab-camera"
 					onClick={() => onSelectSubTab("scanner")}
-					className={`min-h-[44px] sm:min-h-[34px] h-11 sm:h-[34px] px-2.5 sm:px-3.5 rounded-lg border-none cursor-pointer inline-flex items-center justify-center gap-1.5 text-xs sm:text-[13px] font-semibold transition-all ${
+					leftIcon={<FileText size={15} className="shrink-0" />}
+					className={`min-h-[44px] sm:min-h-[34px] rounded-lg px-2.5 sm:px-3.5 text-xs sm:text-[13px] font-semibold ${
 						activeSubTab === "scanner"
-							? "bg-[var(--teal,#0d9488)] text-white shadow-xs"
-							: "bg-transparent text-[var(--ink-secondary)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+							? "bg-[var(--paper)] text-[var(--primary)] shadow-xs"
+							: "text-[var(--ink-secondary)] hover:text-[var(--ink)]"
 					}`}
 				>
-					<FileText size={15} className="shrink-0" />
 					<span className="hidden sm:inline">Сканер документов</span>
 					<span className="sm:hidden">Сканер</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="scanner-header-telemetry hidden md:flex items-center gap-2">
@@ -85,7 +90,7 @@ export function ScannerHeaderBar({ activeSubTab, onSelectSubTab }: ScannerHeader
 					<span>{activeSubTab === "sanpin" ? "ЦСО активен" : "Сканер активен"}</span>
 				</div>
 				<div className="scanner-status-chip">
-					<ShieldCheck size={13} className="text-[var(--teal)]" />
+					<ShieldCheck size={13} className="text-[var(--primary)]" />
 					<span>{activeSubTab === "sanpin" ? "Стерилизация и дезинфекция" : "Защита данных пациентов"}</span>
 				</div>
 			</div>

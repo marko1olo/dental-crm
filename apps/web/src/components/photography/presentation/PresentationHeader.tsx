@@ -6,6 +6,7 @@ import React from 'react';
 import { Sparkles, MoveHorizontal, Columns, Layers, Radio, Moon, Sun, Minimize2, Maximize2, X } from 'lucide-react';
 import { PresentationComparisonMode } from '../presentationSyncProtocol';
 import { PatientPresentationState } from './types';
+import { DenteButton } from '../../ui/DenteButton';
 
 interface PresentationHeaderProps {
 	state: PatientPresentationState;
@@ -23,8 +24,8 @@ export const PresentationHeader: React.FC<PresentationHeaderProps> = ({
 
 	return (
 		<header style={{
-			height: '60px', padding: '0 24px', display: 'flex', alignItems: 'center',
-			justifyContent: 'space-between', borderBottom: `1px solid ${colors.headerBorder}`,
+			minHeight: '60px', padding: '8px 16px', display: 'flex', alignItems: 'center',
+			justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', borderBottom: `1px solid ${colors.headerBorder}`,
 			backgroundColor: colors.headerBg, backdropFilter: 'blur(16px)', flexShrink: 0,
 		}}>
 			<div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
@@ -52,38 +53,16 @@ export const PresentationHeader: React.FC<PresentationHeaderProps> = ({
 				</div>
 			</div>
 
-			<div style={{
-				display: 'flex', alignItems: 'center', gap: '6px',
-				backgroundColor: colors.controlsBg, padding: '4px',
-				borderRadius: '12px', border: `1px solid ${colors.controlsBorder}`,
-			}}>
-				<button type="button" onClick={() => onModeChange('split')} style={{
-					minHeight: '38px', padding: '6px 14px', borderRadius: '8px', border: 'none',
-					background: mode === 'split' ? '#0ea5e9' : 'transparent',
-					color: mode === 'split' ? '#ffffff' : colors.text,
-					fontSize: '13px', fontWeight: mode === 'split' ? 600 : 500, cursor: 'pointer',
-					display: 'inline-flex', alignItems: 'center', gap: '6px',
-				}}>
-					<MoveHorizontal size={15} /> Шторка До / После
-				</button>
-				<button type="button" onClick={() => onModeChange('side_by_side')} style={{
-					minHeight: '38px', padding: '6px 14px', borderRadius: '8px', border: 'none',
-					background: mode === 'side_by_side' ? '#0ea5e9' : 'transparent',
-					color: mode === 'side_by_side' ? '#ffffff' : colors.text,
-					fontSize: '13px', fontWeight: mode === 'side_by_side' ? 600 : 500, cursor: 'pointer',
-					display: 'inline-flex', alignItems: 'center', gap: '6px',
-				}}>
-					<Columns size={15} /> Бок о бок
-				</button>
-				<button type="button" onClick={() => onModeChange('blend')} style={{
-					minHeight: '38px', padding: '6px 14px', borderRadius: '8px', border: 'none',
-					background: mode === 'blend' ? '#0ea5e9' : 'transparent',
-					color: mode === 'blend' ? '#ffffff' : colors.text,
-					fontSize: '13px', fontWeight: mode === 'blend' ? 600 : 500, cursor: 'pointer',
-					display: 'inline-flex', alignItems: 'center', gap: '6px',
-				}}>
-					<Layers size={15} /> Наложение
-				</button>
+			<div className="p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] inline-flex flex-wrap items-center gap-1 max-w-full">
+				<DenteButton type="button" variant="ghost" size="sm" onClick={() => onModeChange('split')} leftIcon={<MoveHorizontal size={15} />} className={mode === 'split' ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-semibold' : ''}>
+					Шторка До / После
+				</DenteButton>
+				<DenteButton type="button" variant="ghost" size="sm" onClick={() => onModeChange('side_by_side')} leftIcon={<Columns size={15} />} className={mode === 'side_by_side' ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-semibold' : ''}>
+					Бок о бок
+				</DenteButton>
+				<DenteButton type="button" variant="ghost" size="sm" onClick={() => onModeChange('blend')} leftIcon={<Layers size={15} />} className={mode === 'blend' ? 'bg-[var(--primary-soft)] text-[var(--primary)] font-semibold' : ''}>
+					Наложение
+				</DenteButton>
 			</div>
 
 			<div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -94,27 +73,15 @@ export const PresentationHeader: React.FC<PresentationHeaderProps> = ({
 				}}>
 					<Radio size={12} /> В эфире
 				</div>
-				<button type="button" onClick={onThemeToggle} title={isLight ? 'Тёмная тема' : 'Светлая тема'} style={{
-					minHeight: '38px', minWidth: '38px', display: 'inline-flex', alignItems: 'center',
-					justifyContent: 'center', borderRadius: '10px', border: `1px solid ${colors.ghostBorder}`,
-					backgroundColor: colors.ghostBg, color: colors.ghostColor, cursor: 'pointer',
-				}}>
+				<DenteButton type="button" variant="secondary" size="sm" onClick={onThemeToggle} title={isLight ? 'Тёмная тема' : 'Светлая тема'} aria-label={isLight ? 'Тёмная тема' : 'Светлая тема'} className="min-w-[38px]">
 					{isLight ? <Moon size={16} /> : <Sun size={16} />}
-				</button>
-				<button type="button" onClick={onFullscreenToggle} title={isFullscreen ? 'Выйти из полноэкранного' : 'На весь экран'} style={{
-					minHeight: '38px', minWidth: '38px', display: 'inline-flex', alignItems: 'center',
-					justifyContent: 'center', borderRadius: '10px', border: `1px solid ${colors.ghostBorder}`,
-					backgroundColor: colors.ghostBg, color: colors.ghostColor, cursor: 'pointer',
-				}}>
+				</DenteButton>
+				<DenteButton type="button" variant="secondary" size="sm" onClick={onFullscreenToggle} title={isFullscreen ? 'Выйти из полноэкранного' : 'На весь экран'} aria-label="Полноэкранный режим" className="min-w-[38px]">
 					{isFullscreen ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
-				</button>
-				<button type="button" onClick={onClose} title="Закрыть" style={{
-					minHeight: '38px', minWidth: '38px', display: 'inline-flex', alignItems: 'center',
-					justifyContent: 'center', borderRadius: '10px', border: '1px solid rgba(239, 68, 68, 0.25)',
-					backgroundColor: 'rgba(239, 68, 68, 0.15)', color: '#ef4444', cursor: 'pointer',
-				}}>
+				</DenteButton>
+				<DenteButton type="button" variant="destructive-ghost" size="sm" onClick={onClose} title="Закрыть" aria-label="Закрыть" className="min-w-[38px]">
 					<X size={18} />
-				</button>
+				</DenteButton>
 			</div>
 		</header>
 	);

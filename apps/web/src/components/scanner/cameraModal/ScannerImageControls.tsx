@@ -8,6 +8,7 @@
 import React from "react";
 import { Info } from "lucide-react";
 import type { DocumentFilterMode } from "../documentScannerEngine";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface ScannerImageControlsProps {
 	readonly filterMode: DocumentFilterMode;
@@ -30,26 +31,28 @@ export const ScannerImageControls: React.FC<ScannerImageControlsProps> = ({
 	return (
 		<div className="flex flex-col border-t border-[var(--line)]">
 			{ocrSummary && (
-				<div className="flex items-center gap-2 bg-[var(--teal-surface)] px-4 py-2 text-xs text-[var(--teal-dark)] font-medium border-b border-[var(--line)]">
-					<Info size={14} className="text-[var(--teal-dark)] shrink-0" />
+				<div className="flex items-center gap-2 bg-[var(--primary-soft)] px-4 py-2 text-xs text-[var(--primary)] font-medium border-b border-[var(--line)]">
+					<Info size={14} className="text-[var(--primary)] shrink-0" />
 					<span>{ocrSummary}</span>
 				</div>
 			)}
 			<div className="flex items-center gap-1.5 px-4 py-2 bg-[var(--paper-soft)]">
 				<span className="text-xs text-[var(--muted)] font-medium mr-1">Фильтр:</span>
 				{FILTER_OPTIONS.map((f) => (
-					<button
+					<DenteButton
 						key={f.id}
 						type="button"
+						variant="ghost"
+						size="lg"
 						onClick={() => onFilterChange(f.id)}
-						className={`min-h-[44px] rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+						className={`rounded-lg px-2.5 text-xs font-semibold ${
 							filterMode === f.id
-								? "bg-[var(--line-strong)] text-[var(--ink)] border border-[var(--line)]"
+								? "bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] shadow-2xs"
 								: "text-[var(--muted)] hover:text-[var(--ink)]"
 						}`}
 					>
 						{f.label}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 		</div>

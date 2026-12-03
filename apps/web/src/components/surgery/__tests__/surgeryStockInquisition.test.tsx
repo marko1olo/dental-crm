@@ -66,8 +66,8 @@ describe("Red Team Surgery & Stock Highway Inquisition (Mandates 8e, 8n, 8v, 8x)
 		assert.ok(html.includes("copilot-apply-surgery-primary-btn"), "Primary CTA button rendered");
 		assert.ok(html.includes("45 Н·см"), "Torque 45 Ncm rendered");
 		assert.ok(html.includes("ISQ 78"), "ISQ 78 rendered");
-		assert.ok(html.includes("Списание со склада в фоне (Soft Stock)"), "Soft stock warehouse note rendered");
-		assert.ok(!html.includes("disabled"), "Action button is never disabled (Mandate 8e)");
+		assert.ok(html.includes("Списание материалов со склада"), "Soft stock warehouse note rendered");
+		assert.ok(!/<button[^>]*\sdisabled(?:=""|=|\s|>)/i.test(html), "Action button is never disabled (Mandate 8e)");
 	});
 
 	it("4. ChairsideSurgeryHubModal accepts preset params from Copilot and avoids hardcode", () => {

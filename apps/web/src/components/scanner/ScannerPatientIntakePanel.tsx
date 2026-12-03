@@ -19,6 +19,7 @@ import {
 	X,
 } from "lucide-react";
 import type { useScannerCockpit } from "./useScannerCockpit";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface ScannerPatientIntakePanelProps {
 	cockpit: ReturnType<typeof useScannerCockpit>;
@@ -58,26 +59,26 @@ export const ScannerPatientIntakePanel: React.FC<ScannerPatientIntakePanelProps>
 		<div className="scanner-intake-card">
 			{/* Mode Switch: Existing vs New Patient */}
 			<div className="scanner-mode-switch">
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => setIntakeMode("existing")}
+					leftIcon={<UserCheck size={14} />}
 					className={`scanner-mode-switch-btn ${intakeMode === "existing" ? "active" : ""}`}
 				>
-					<span className="inline-flex items-center gap-1.5 justify-center">
-						<UserCheck size={14} />
-						<span>Прикрепить к карте</span>
-					</span>
-				</button>
-				<button
+					Прикрепить к карте
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					onClick={() => setIntakeMode("new")}
+					leftIcon={<UserPlus size={14} />}
 					className={`scanner-mode-switch-btn ${intakeMode === "new" ? "active" : ""}`}
 				>
-					<span className="inline-flex items-center gap-1.5 justify-center">
-						<UserPlus size={14} />
-						<span>Новый пациент</span>
-					</span>
-				</button>
+					Новый пациент
+				</DenteButton>
 			</div>
 
 			{intakeMode === "existing" ? (
@@ -102,14 +103,17 @@ export const ScannerPatientIntakePanel: React.FC<ScannerPatientIntakePanelProps>
 										{selectedPatient.cardNumber ? ` • Карта ${selectedPatient.cardNumber}` : ""}
 									</span>
 								</div>
-								<button
+								<DenteButton
 									type="button"
+									variant="ghost"
+									size="sm"
 									onClick={() => setSelectedPatient(null)}
-									className="p-1.5 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+									className="p-1.5 text-[var(--muted)] hover:text-[var(--ink)]"
 									title="Выбрать другого пациента"
+									aria-label="Выбрать другого пациента"
 								>
 									<X size={18} />
-								</button>
+								</DenteButton>
 							</div>
 
 							{/* Recent Attachments of Selected Patient */}
@@ -122,7 +126,7 @@ export const ScannerPatientIntakePanel: React.FC<ScannerPatientIntakePanelProps>
 										{recentAttachments.map((att) => (
 											<div key={att.id} className="scanner-attachment-item">
 												<div className="flex items-center gap-2 overflow-hidden">
-													<FileText size={14} className="text-[var(--teal)] shrink-0" />
+													<FileText size={14} className="text-[var(--primary)] shrink-0" />
 													<span className="truncate">{att.fileName}</span>
 												</div>
 												{att.url && (
@@ -130,7 +134,7 @@ export const ScannerPatientIntakePanel: React.FC<ScannerPatientIntakePanelProps>
 														href={att.url}
 														target="_blank"
 														rel="noreferrer"
-														className="text-xs font-semibold text-[var(--teal)] hover:underline shrink-0 ml-2"
+														className="text-xs font-semibold text-[var(--primary)] hover:underline shrink-0 ml-2"
 													>
 														Открыть
 													</a>
@@ -166,34 +170,39 @@ export const ScannerPatientIntakePanel: React.FC<ScannerPatientIntakePanelProps>
 									</p>
 								) : searchResults.length > 0 ? (
 									searchResults.map((p) => (
-										<button
+										<DenteButton
 											key={p.id}
 											type="button"
+											variant="ghost"
+											size="sm"
+											fullWidth
 											onClick={() => handleSelectPatient(p)}
-											className="flex items-center justify-between p-2 rounded-lg bg-[var(--paper-soft)] hover:bg-[var(--line)] border border-transparent hover:border-[var(--line)] text-left cursor-pointer transition-colors"
+											rightIcon={<Plus size={14} className="text-[var(--primary)] shrink-0 ml-2" />}
+											className="justify-between p-2 h-auto rounded-lg bg-[var(--paper-soft)] hover:bg-[var(--line)] border border-transparent hover:border-[var(--line)] text-left"
 										>
-											<div className="flex items-center gap-2 min-w-0">
-												<User size={14} className="text-[var(--teal)] shrink-0" />
+											<div className="flex items-center gap-2 min-w-0 text-left">
+												<User size={14} className="text-[var(--primary)] shrink-0" />
 												<div className="truncate">
 													<span className="text-xs font-semibold text-[var(--ink)] block truncate">
 														{p.fullName}
 													</span>
-													<span className="text-[11px] text-[var(--muted)] block">
+													<span className="text-[11px] text-[var(--muted)] block font-normal">
 														{p.phone || "Без телефона"}
 														{p.birthDate ? ` • ${p.birthDate}` : ""}
 													</span>
 												</div>
 											</div>
-											<Plus size={14} className="text-[var(--teal)] shrink-0 ml-2" />
-										</button>
+										</DenteButton>
 									))
 								) : searchQuery.trim() ? (
 									<div className="text-center py-4">
 										<p className="text-xs text-[var(--muted)] mb-2">
 											Пациент «{searchQuery}» не найден в базе
 										</p>
-										<button
+										<DenteButton
 											type="button"
+											variant="secondary"
+											size="sm"
 											onClick={() => {
 												setNewPatientForm((prev) => ({
 													...prev,
@@ -201,11 +210,11 @@ export const ScannerPatientIntakePanel: React.FC<ScannerPatientIntakePanelProps>
 												}));
 												setIntakeMode("new");
 											}}
+											leftIcon={<UserPlus size={14} />}
 											className="scanner-secondary-btn inline-flex"
 										>
-											<UserPlus size={14} />
-											<span>Завести новую медкарту</span>
-										</button>
+											Завести новую медкарту
+										</DenteButton>
 									</div>
 								) : (
 									<p className="text-xs text-[var(--muted)] text-center py-3">
@@ -220,17 +229,18 @@ export const ScannerPatientIntakePanel: React.FC<ScannerPatientIntakePanelProps>
 				/* New Patient Quick Registration Intake Form */
 				<div className="scanner-form-grid">
 					{hasOcrData && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
+							fullWidth
 							onClick={applyOcrToNewPatientForm}
-							className="inline-flex items-center justify-between p-2.5 rounded-xl bg-[var(--teal-surface)] border border-[var(--teal)] text-xs text-[var(--teal-dark)] font-semibold cursor-pointer hover:bg-[var(--teal-surface)]/80"
+							leftIcon={<Sparkles size={14} className="text-[var(--primary)]" />}
+							rightIcon={<CheckCircle size={14} />}
+							className="justify-between p-2.5 h-auto rounded-xl bg-[var(--primary-soft)] border-[var(--primary)] text-xs text-[var(--primary)] font-semibold"
 						>
-							<span className="inline-flex items-center gap-1.5">
-								<Sparkles size={14} className="text-[var(--teal)]" />
-								<span>Заполнить реквизиты из распознанного скана</span>
-							</span>
-							<CheckCircle size={14} />
-						</button>
+							Заполнить реквизиты из распознанного скана
+						</DenteButton>
 					)}
 
 					<div className="scanner-form-field">
@@ -364,7 +374,7 @@ export const ScannerPatientIntakePanel: React.FC<ScannerPatientIntakePanelProps>
 							<span className="scanner-ocr-val">
 								{extractedSnils.formatted}{" "}
 								{extractedSnils.isValidChecksum ? (
-									<span className="text-[var(--teal)] font-bold ml-1">(верно)</span>
+									<span className="text-[var(--primary)] font-bold ml-1">(верно)</span>
 								) : (
 									<span className="text-[var(--warn-fg,#f59e0b)] font-bold ml-1">(проверить)</span>
 								)}
@@ -383,29 +393,31 @@ export const ScannerPatientIntakePanel: React.FC<ScannerPatientIntakePanelProps>
 			{/* The Single Primary CTA Button (Mandate 8am & Mandate 8e) */}
 			<div className="mt-2">
 				{intakeMode === "existing" ? (
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="lg"
+						fullWidth
 						data-testid="scanner-save-attachment-button"
 						onClick={() => void handleSaveAttachmentToPatient()}
+						leftIcon={<UploadCloud size={17} />}
 						className="scanner-primary-cta"
 					>
-						<UploadCloud size={17} />
-						<span>
-							{isUploading ? "Сохранение документа…" : "Прикрепить к карте пациента"}
-						</span>
-					</button>
+						{isUploading ? "Сохранение документа…" : "Прикрепить к карте пациента"}
+					</DenteButton>
 				) : (
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="lg"
+						fullWidth
 						data-testid="scanner-create-patient-button"
 						onClick={() => void handleCreatePatientAndAttach()}
+						leftIcon={<UserPlus size={17} />}
 						className="scanner-primary-cta"
 					>
-						<UserPlus size={17} />
-						<span>
-							{isUploading ? "Создание медкарты…" : "Создать пациента и прикрепить скан"}
-						</span>
-					</button>
+						{isUploading ? "Создание медкарты…" : "Создать пациента и прикрепить скан"}
+					</DenteButton>
 				)}
 			</div>
 		</div>

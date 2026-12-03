@@ -37,9 +37,9 @@
 	color: var(--rm-text-main);
 }
 .recall-preset-btn.active {
-	background: var(--paper-soft);
+	background: var(--primary-soft, rgba(13, 148, 136, 0.14));
 	border-color: var(--primary);
-	color: var(--primary);
+	color: var(--rm-text-main);
 	font-weight: 700;
 }
 .recall-preset-label-short { display: none; }
@@ -51,16 +51,15 @@
 	.recall-solo-presets {
 		padding: 8px 12px;
 		gap: 6px;
-		overflow-x: auto;
-		flex-wrap: nowrap;
+		overflow-x: visible;
+		flex-wrap: wrap;
 		justify-content: flex-start;
-		-webkit-overflow-scrolling: touch;
 	}
 	.recall-preset-btn {
 		min-height: 44px;
 		padding: 6px 10px;
 		font-size: 0.8125rem;
-		flex-shrink: 0;
-		white-space: nowrap;
+		flex-shrink: 1;
+		white-space: normal;
 	}
 }

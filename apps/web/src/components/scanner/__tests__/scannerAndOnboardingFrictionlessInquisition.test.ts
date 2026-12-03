@@ -65,7 +65,7 @@ describe("Red Team Inquisition: Scanner & Onboarding Frictionless Suite", () => 
 				isCapturing: false,
 				cameraError: null,
 				preset: DOCUMENT_PRESETS.passport_rf,
-				capturedDataUrl: "blob:test-pdf",
+				capturedDataUrl: null,
 				capturedBlob: new Blob(["%PDF-1.4"], { type: "application/pdf" }),
 				onRetake: () => {},
 				onFallbackUpload: () => {},
@@ -131,8 +131,9 @@ describe("Red Team Inquisition: Scanner & Onboarding Frictionless Suite", () => 
 		);
 		assert.ok(introHtml.includes("Перейти к настройке") || introHtml.includes("Начать работу") || introHtml.length > 0);
 		assert.equal(introHtml.includes('disabled=""'), false);
-		assert.ok(ONBOARDING_WIZARD_ACCESSIBILITY_LABELS.skipActionLabel.length > 0);
-		assert.ok(ONBOARDING_WIZARD_ACCESSIBILITY_LABELS.nextStepLabel.length > 0);
+		assert.ok(ONBOARDING_WIZARD_ACCESSIBILITY_LABELS.modalDialog.length > 0);
+		assert.ok(ONBOARDING_WIZARD_ACCESSIBILITY_LABELS.closeButton.length > 0);
+		assert.ok(ONBOARDING_WIZARD_ACCESSIBILITY_LABELS.fastStartSection.length > 0);
 	});
 
 	it("6. Document Scanner OCR Parsing Fidelity (Passport, OMS, SNILS)", () => {

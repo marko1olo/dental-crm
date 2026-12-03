@@ -8,6 +8,7 @@ import {
 } from "../../lib/denteRequestHeaders";
 import { logger } from "../../utils/logger";
 import { getPresetById } from "./photoGridPresets";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface ChairsidePhotoQrBridgeModalProps {
 	isOpen: boolean;
@@ -242,7 +243,7 @@ export const ChairsidePhotoQrBridgeModal: React.FC<ChairsidePhotoQrBridgeModalPr
 						<div>
 							<h2 className="text-base font-bold m-0 flex items-center gap-2">
 								<span>Мобильный QR-мост</span>
-								<span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--teal)]/10 text-[var(--teal)] border border-[var(--teal)]/20">
+								<span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/20">
 									DENTE Chairside
 								</span>
 							</h2>
@@ -252,21 +253,24 @@ export const ChairsidePhotoQrBridgeModal: React.FC<ChairsidePhotoQrBridgeModalPr
 						</div>
 					</div>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={handleCloseAndTerminate}
-						className="secondary-button w-8 h-8 !p-0 rounded-xl text-[var(--muted)] hover:text-[var(--ink)] flex items-center justify-center shrink-0 cursor-pointer"
+						className="w-8 h-8 !p-0 rounded-xl text-[var(--muted)] hover:text-[var(--ink)] shrink-0"
 						title="Закрыть"
+						aria-label="Закрыть"
 					>
 						<X size={16} />
-					</button>
+					</DenteButton>
 				</header>
 
 				{/* Body */}
 				<div className="p-5 flex flex-col items-center gap-4 bg-[var(--paper-soft)]">
 					{isLoading ? (
 						<div className="flex flex-col items-center justify-center py-12 gap-3">
-							<RefreshCw size={32} className="animate-spin text-[var(--teal)]" />
+							<RefreshCw size={32} className="animate-spin text-[var(--primary)]" />
 							<span className="text-sm font-semibold text-[var(--muted)]">Генерация защищенного QR-кода...</span>
 						</div>
 					) : error ? (
@@ -275,19 +279,21 @@ export const ChairsidePhotoQrBridgeModal: React.FC<ChairsidePhotoQrBridgeModalPr
 								<AlertCircle size={24} />
 							</div>
 							<p className="text-sm font-semibold text-[var(--danger,#ef4444)] max-w-xs m-0">{error}</p>
-							<button
+							<DenteButton
 								type="button"
+								variant="primary"
+								size="md"
 								onClick={createSession}
-								className="mt-2 primary-button min-h-[40px] px-4 rounded-xl text-xs font-bold flex items-center gap-2 bg-[var(--primary)] text-white cursor-pointer"
+								className="mt-2 rounded-xl text-xs font-bold"
+								leftIcon={<RefreshCw size={14} />}
 							>
-								<RefreshCw size={14} />
-								<span>Создать новый QR-код</span>
-							</button>
+								Создать новый QR-код
+							</DenteButton>
 						</div>
 					) : (
 						<>
 							{/* QR Code Container */}
-							<div className="relative bg-white p-3.5 rounded-2xl shadow-md border-2 border-teal-500/30 flex items-center justify-center">
+							<div className="relative bg-white p-3.5 rounded-2xl shadow-md border-2 border-[var(--primary)]/30 flex items-center justify-center">
 								{qrSvg ? (
 									<div
 										className="w-[210px] h-[210px] flex items-center justify-center"
@@ -295,11 +301,11 @@ export const ChairsidePhotoQrBridgeModal: React.FC<ChairsidePhotoQrBridgeModalPr
 										data-testid="chairside-qr-code-svg"
 									/>
 								) : (
-									<div className="w-[210px] h-[210px] bg-slate-100 flex items-center justify-center text-xs text-slate-400">
-										QR Code
+									<div className="w-[210px] h-[210px] bg-[var(--paper-soft)] flex items-center justify-center text-xs text-[var(--muted)]">
+										QR-код
 									</div>
 								)}
-								<div className="absolute inset-0 pointer-events-none rounded-2xl border-4 border-teal-500/20" />
+								<div className="absolute inset-0 pointer-events-none rounded-2xl border-4 border-[var(--primary)]/20" />
 							</div>
 
 							{/* Instructions & Timer */}
@@ -321,15 +327,17 @@ export const ChairsidePhotoQrBridgeModal: React.FC<ChairsidePhotoQrBridgeModalPr
 									value={mobileUrl}
 									className="flex-1 bg-transparent border-0 text-xs text-[var(--muted)] font-mono px-2 outline-hidden select-all"
 								/>
-								<button
+								<DenteButton
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={handleCopyLink}
-									className="px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)] hover:bg-[var(--line)]/30 transition-colors cursor-pointer shrink-0"
+									className="text-xs font-bold shrink-0"
 									title="Скопировать ссылку для отправки в мессенджер"
+									leftIcon={isCopied ? <CheckCircle size={14} className="text-green-500" /> : <Copy size={14} />}
 								>
-									{isCopied ? <CheckCircle size={14} className="text-green-500" /> : <Copy size={14} />}
-									<span>{isCopied ? "Скопировано" : "Копировать"}</span>
-								</button>
+									{isCopied ? "Скопировано" : "Копировать"}
+								</DenteButton>
 								<a
 									href={mobileUrl}
 									target="_blank"
@@ -343,8 +351,8 @@ export const ChairsidePhotoQrBridgeModal: React.FC<ChairsidePhotoQrBridgeModalPr
 
 							{/* Live Incoming Photos Gallery */}
 							{receivedPhotos.length > 0 && (
-								<div className="w-full bg-[var(--paper)] rounded-xl border border-teal-500/30 p-3 flex flex-col gap-2">
-									<div className="flex items-center justify-between text-xs font-bold text-[var(--teal)]">
+								<div className="w-full bg-[var(--paper)] rounded-xl border border-[var(--primary)]/30 p-3 flex flex-col gap-2">
+									<div className="flex items-center justify-between text-xs font-bold text-[var(--primary)]">
 										<span className="flex items-center gap-1.5">
 											<CheckCircle size={14} className="text-green-500" />
 											<span>Принято со смартфона ({receivedPhotos.length})</span>
@@ -373,15 +381,17 @@ export const ChairsidePhotoQrBridgeModal: React.FC<ChairsidePhotoQrBridgeModalPr
 						{receivedPhotos.length > 0 ? `Загружено: ${receivedPhotos.length} снимка` : "Ожидание снимков..."}
 					</span>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="md"
 						onClick={handleCloseAndTerminate}
-						className="primary-button min-h-[40px] px-5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 bg-[var(--primary)] hover:opacity-95 text-white cursor-pointer shadow-sm"
+						className="rounded-xl text-xs sm:text-sm font-bold"
 						data-testid="btn-close-qr-bridge"
+						leftIcon={<CheckCircle size={16} />}
 					>
-						<CheckCircle size={16} />
-						<span>{receivedPhotos.length > 0 ? "Готово (сохранить)" : "Закрыть"}</span>
-					</button>
+						{receivedPhotos.length > 0 ? "Готово (сохранить)" : "Закрыть"}
+					</DenteButton>
 				</footer>
 			</div>
 		</div>

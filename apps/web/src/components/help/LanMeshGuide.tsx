@@ -137,7 +137,7 @@ export const LanMeshGuide: React.FC<ClinicalGuideProps> = ({ onLaunchTour }) => 
 				</div>
 
 				<DenteButton
-					variant="primary"
+					variant="secondary"
 					size="md"
 					onClick={handleOpenWizard}
 					leftIcon={<QrCode className="w-4 h-4" />}

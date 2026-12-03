@@ -1,4 +1,4 @@
-import { Award, Baby } from "lucide-react";
+import { Award, Baby, ChevronDown, ChevronUp } from "lucide-react";
 import React, { useState } from "react";
 import type { WarrantyItem } from "../../warrantyEngine.js";
 import {
@@ -32,6 +32,8 @@ export const WarrantyTeethFormula: React.FC<WarrantyTeethFormulaProps> = ({
 	const [dentition, setDentition] = useState<"permanent" | "deciduous">(
 		hasDeciduousItems ? "deciduous" : "permanent",
 	);
+	const [mobileJaw, setMobileJaw] = useState<"upper" | "lower">("upper");
+	const [showMobileFormula, setShowMobileFormula] = useState(false);
 
 	const renderToothButton = (t: string) => {
 		const cleanTooth = t.replace(".", "");
@@ -71,6 +73,24 @@ export const WarrantyTeethFormula: React.FC<WarrantyTeethFormulaProps> = ({
 						1. Зубы в гарантийном паспорте (FDI):
 					</h4>
 				</div>
+				<span className="warranty-label truncate min-w-0">
+					Выбрано: {selectedTeeth.length > 0 ? selectedTeeth.map((st) => st.replace(".", "")).join(", ") : "нет"}
+				</span>
+			</div>
+
+			<div className="md:hidden mb-2">
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					className="w-full justify-between max-md:min-h-[44px]"
+					onClick={() => setShowMobileFormula((prev) => !prev)}
+					rightIcon={showMobileFormula ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+				>
+					{showMobileFormula ? "Скрыть зубную формулу" : "Выбрать зубы на формуле"}
+				</DenteButton>
+			</div>
+
+			<div className={showMobileFormula ? "block space-y-2" : "hidden md:block space-y-2"}>
 				<DenteSegmented<"permanent" | "deciduous">
 					ariaLabel="Выбор прикуса"
 					size="sm"
@@ -81,25 +101,35 @@ export const WarrantyTeethFormula: React.FC<WarrantyTeethFormulaProps> = ({
 						{ value: "deciduous", label: "Молочные (51–85)", icon: <Baby className="w-3.5 h-3.5" strokeWidth={1.75} /> },
 					]}
 				/>
-				<span className="warranty-label truncate min-w-0">
-					Выбрано: {selectedTeeth.length > 0 ? selectedTeeth.map((st) => st.replace(".", "")).join(", ") : "нет"}
-				</span>
-			</div>
 
-			<div className="warranty-teeth-formula">
+				<div className="mb-2 sm:hidden">
+					<DenteSegmented<"upper" | "lower">
+						ariaLabel="Челюсть"
+						size="sm"
+						value={mobileJaw}
+						onChange={setMobileJaw}
+						options={[
+							{ value: "upper", label: "Верхняя (ВЧ)" },
+							{ value: "lower", label: "Нижняя (НЧ)" },
+						]}
+					/>
+				</div>
+
+				<div className="warranty-teeth-formula">
 				{/* Верхняя челюсть */}
-				<div className="warranty-arch-row">
+				<div className={`warranty-arch-row ${mobileJaw === "upper" ? "" : "!hidden sm:!flex"}`}>
 					{upperRight.map(renderToothButton)}
 					<div className="warranty-arch-divider" />
 					{upperLeft.map(renderToothButton)}
 				</div>
 
 				{/* Нижняя челюсть */}
-				<div className="warranty-arch-row">
+				<div className={`warranty-arch-row ${mobileJaw === "lower" ? "" : "!hidden sm:!flex"}`}>
 					{lowerRight.map(renderToothButton)}
 					<div className="warranty-arch-divider" />
 					{lowerLeft.map(renderToothButton)}
 				</div>
+			</div>
 			</div>
 		</div>
 	);

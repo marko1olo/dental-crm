@@ -116,7 +116,7 @@ describe("Document Scanner & SanPiN Workspace Suite (ScannerView)", () => {
 		);
 		assert.ok(saveButtonMatch, "Found save button element");
 		assert.ok(
-			!saveButtonMatch[0].includes("disabled"),
+			!/\sdisabled(?:=""|=|\s|>)/i.test(saveButtonMatch[0]),
 			"Primary CTA is NEVER disabled (Mandate 8e)",
 		);
 	});

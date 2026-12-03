@@ -13,9 +13,9 @@
 	--rx-line: var(--line, #e2e8f0);
 	--rx-primary: var(--primary, #0f766e);
 	--rx-primary-hover: var(--primary-hover, #115e59);
-	--rx-teal: var(--teal, #0d9488);
+	--rx-teal: var(--primary, #0d9488);
 	--rx-teal-hover: var(--primary-hover, #115e59);
-	--rx-teal-subtle: var(--teal-surface, rgba(13, 148, 136, 0.12));
+	--rx-teal-subtle: var(--primary-soft, rgba(13, 148, 136, 0.12));
 	--rx-amber: var(--amber, #f59e0b);
 	--rx-amber-subtle: rgba(245, 158, 11, 0.12);
 	--rx-amber-line: rgba(245, 158, 11, 0.3);
@@ -31,9 +31,9 @@
 	--rx-line: var(--line, rgba(204, 251, 241, 0.15));
 	--rx-primary: var(--primary, #0f766e);
 	--rx-primary-hover: var(--primary-hover, #115e59);
-	--rx-teal: var(--teal, #2dd4bf);
+	--rx-teal: var(--primary, #0d9488);
 	--rx-teal-hover: var(--primary-hover, #115e59);
-	--rx-teal-subtle: var(--teal-surface, rgba(45, 212, 191, 0.12));
+	--rx-teal-subtle: var(--primary-soft, rgba(13, 148, 136, 0.12));
 	--rx-amber: var(--amber, #fbbf24);
 	--rx-amber-subtle: rgba(251, 191, 36, 0.15);
 	--rx-amber-line: rgba(251, 191, 36, 0.35);
@@ -60,9 +60,9 @@
 
 /* Header Bar & Actions */
 .rx-header-bar {
-	display: flex; flex-direction: column; gap: 8px;
-	padding: 12px 20px; background: var(--rx-paper-soft);
-	border-bottom: 1px solid var(--rx-line); shrink: 0;
+	display: flex; flex-direction: column; gap: 6px;
+	padding: 8px 20px; background: var(--rx-paper-soft);
+	border-bottom: 1px solid var(--rx-line); flex-shrink: 0;
 }
 .rx-header-row-1 { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 12px; }
 .rx-header-row-2 { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 12px; flex-wrap: wrap; }
@@ -90,7 +90,7 @@
 	display: flex; align-items: center; justify-content: space-between;
 	padding: 8px 20px; background: var(--rx-amber-subtle);
 	border-bottom: 1px solid var(--rx-amber-line); font-size: 12px;
-	color: var(--rx-ink); gap: 12px; shrink: 0;
+	color: var(--rx-ink); gap: 12px; flex-shrink: 0;
 }
 .rx-allergy-strip-content { display: flex; align-items: center; gap: 8px; font-weight: 500; }
 .rx-allergy-badge-autonomy {
@@ -99,7 +99,7 @@
 }
 
 /* Mobile Segmented Tab Bar */
-.rx-mobile-tabs { display: none; padding: 8px 16px; background: var(--rx-paper-soft); border-bottom: 1px solid var(--rx-line); shrink: 0; }
+.rx-mobile-tabs { display: none; padding: 8px 16px; background: var(--rx-paper-soft); border-bottom: 1px solid var(--rx-line); flex-shrink: 0; }
 .rx-mobile-tabs-grid { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; background: var(--rx-paper-soft); border: 1px solid var(--rx-line); border-radius: 12px; gap: 4px; width: 100%; }
 .rx-mobile-tab-btn {
 	min-height: 44px; padding: 0 12px; font-size: 13px; font-weight: 600;
@@ -110,30 +110,30 @@
 
 /* Studio Workbench Two-Column Layout */
 .rx-workbench-grid { display: grid; grid-template-columns: 60% 40%; flex: 1; min-height: 0; overflow: hidden; }
-.rx-workbench-left { display: flex; flex-direction: column; border-right: 1px solid var(--rx-line); overflow-y: auto; padding: 16px 20px; gap: 16px; min-height: 0; }
-.rx-workbench-right { display: flex; flex-direction: column; background: var(--rx-paper-soft); overflow-y: auto; padding: 16px 20px; gap: 16px; min-height: 0; }
+.rx-workbench-left { display: flex; flex-direction: column; border-right: 1px solid var(--rx-line); overflow-y: auto; padding: 10px 16px; gap: 8px; min-height: 0; }
+.rx-workbench-right { display: flex; flex-direction: column; background: var(--rx-paper-soft); overflow-y: auto; padding: 12px 16px; gap: 12px; min-height: 0; }
 
 .rx-section-header {
 	display: flex; align-items: center; justify-content: space-between;
 	font-size: 13px; font-weight: 700;
-	color: var(--rx-ink-muted); margin-bottom: 8px; gap: 8px; flex-wrap: wrap;
+	color: var(--rx-ink-muted); margin-bottom: 6px; gap: 8px; flex-wrap: wrap;
 }
 
 /* Express Presets (4 Canonical RF Regimens) */
-.rx-express-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.rx-express-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; }
 .rx-express-card {
 	display: flex; flex-direction: column; justify-content: space-between;
-	padding: 12px 14px; background: var(--rx-paper); border: 1px solid var(--rx-line);
-	border-radius: 12px; cursor: pointer; text-align: left; min-height: 72px; transition: all 0.15s ease;
+	padding: 8px 10px; background: var(--rx-paper); border: 1px solid var(--rx-line);
+	border-radius: 12px; cursor: pointer; text-align: left; min-height: 54px; transition: all 0.15s ease;
 }
 .rx-express-card:hover { border-color: var(--rx-primary); background: var(--rx-teal-subtle); transform: translateY(-1px); }
 .rx-express-card-title { font-size: 13px; font-weight: 600; color: var(--rx-ink); line-height: 1.3; }
 .rx-express-card-desc { font-size: 11px; color: var(--rx-ink-muted); line-height: 1.3; margin-top: 4px; }
 
 /* Category Filter Chips */
-.rx-category-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 4px; }
+.rx-category-row { flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 4px; }
 .rx-category-chip {
-	display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px;
+	display: inline-flex; align-items: center; min-height: 30px; padding: 0 10px;
 	font-size: 12px; font-weight: 600; border-radius: 20px; border: 1px solid var(--rx-line);
 	background: var(--rx-paper); color: var(--rx-ink-muted); white-space: nowrap; cursor: pointer; transition: all 0.15s ease;
 	flex-shrink: 0;
@@ -141,20 +141,20 @@
 .rx-category-chip.active { background: var(--rx-teal-subtle); color: var(--rx-ink); border-color: var(--rx-primary); }
 
 /* Medication Selection Grid */
-.rx-drugs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.rx-drugs-grid { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px; }
 .rx-drug-card {
 	display: flex; align-items: center; justify-content: space-between;
-	padding: 10px 12px; background: var(--rx-paper); border: 1px solid var(--rx-line);
-	border-radius: 10px; cursor: pointer; transition: all 0.15s ease; min-height: 52px;
+	padding: 7px 10px; background: var(--rx-paper); border: 1px solid var(--rx-line);
+	border-radius: 10px; cursor: pointer; transition: all 0.15s ease; min-height: 44px;
 }
 .rx-drug-card:hover { border-color: var(--rx-teal); background: var(--rx-paper-soft); }
 .rx-drug-card.selected { border-color: var(--rx-teal); background: var(--rx-teal-subtle); }
 .rx-drug-card-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .rx-drug-card-name { font-size: 13px; font-weight: 600; color: var(--rx-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rx-drug-card-scheme { font-size: 11px; color: var(--rx-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rx-drug-card-scheme { font-size: 11px; color: var(--rx-ink-muted); line-height: 1.35; white-space: normal; }
 
 /* Active Items List (Rp) */
-.rx-active-list { display: flex; flex-direction: column; gap: 8px; background: var(--rx-paper-soft); padding: 12px; border-radius: 14px; border: 1px solid var(--rx-line); }
+.rx-active-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; background: var(--rx-paper-soft); padding: 10px; border-radius: 14px; border: 1px solid var(--rx-line); }
 .rx-active-item {
 	display: flex; align-items: flex-start; justify-content: space-between;
 	padding: 10px 12px; background: var(--rx-paper); border: 1px solid var(--rx-line);
@@ -179,8 +179,8 @@
 /* Action Footer & Buttons */
 .rx-footer-bar {
 	display: flex; align-items: center; justify-content: space-between;
-	padding: 14px 20px; background: var(--rx-paper); border-top: 1px solid var(--rx-line);
-	gap: 12px; flex-wrap: wrap; shrink: 0;
+	padding: 10px 20px; background: var(--rx-paper); border-top: 1px solid var(--rx-line);
+	gap: 12px; flex-wrap: wrap; flex-shrink: 0;
 }
 .rx-footer-left-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .rx-footer-right-actions { display: flex; align-items: center; gap: 8px; }
@@ -216,23 +216,23 @@
 	.rx-drag-handle {
 		display: block; width: 36px; height: 5px;
 		background: var(--rx-line); border-radius: 3px;
-		margin: 8px auto 4px auto; shrink: 0;
+		margin: 8px auto 4px auto; flex-shrink: 0;
 	}
-	.rx-header-bar { padding: 8px 14px; gap: 6px; }
+	.rx-header-bar { padding: 6px 12px; gap: 4px; }
 	.rx-header-row-1 { gap: 8px; }
-	.rx-header-row-2 { gap: 6px; flex-wrap: wrap; }
+	.rx-header-row-2 { gap: 4px; flex-wrap: wrap; }
 	.rx-header-title { font-size: 14px; }
 	.rx-header-meta { font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.rx-form-switcher { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
 	.rx-form-switch-btn { min-height: 44px; padding: 0 10px; }
 	.rx-category-chip { min-height: 44px; }
-	.rx-mobile-tabs { display: block; }
+	.rx-mobile-tabs { display: block; padding: 6px 12px; }
 
 	.rx-allergy-strip {
 		flex-direction: column;
 		align-items: flex-start;
-		gap: 6px;
-		padding: 8px 14px;
+		gap: 4px;
+		padding: 6px 12px;
 	}
 	.rx-allergy-badge-autonomy {
 		align-self: flex-start;
@@ -243,22 +243,24 @@
 		overflow-y: auto; overflow-x: clip; max-width: 100vw;
 	}
 	.rx-workbench-left, .rx-workbench-right {
-		border-right: none; padding: 12px 14px; width: 100%;
+		border-right: none; padding: 8px 12px; gap: 6px; width: 100%;
 		max-width: 100vw; box-sizing: border-box;
 	}
+	.rx-active-list { grid-template-columns: 1fr; padding: 8px; gap: 6px; }
+	.rx-active-item { padding: 6px 10px; gap: 8px; }
 	.rx-workbench-left.hidden-mobile, .rx-workbench-right.hidden-mobile { display: none; }
-	.rx-express-grid { grid-template-columns: 1fr; }
+	.rx-express-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 	.rx-drugs-grid { grid-template-columns: 1fr; }
 
 	/* Floating Bottom Bar with Safe Area Inset */
 	.rx-footer-bar {
 		position: sticky; bottom: 0; backdrop-filter: blur(20px);
 		-webkit-backdrop-filter: blur(20px); background: color-mix(in srgb, var(--rx-paper) 92%, transparent);
-		padding: 10px 14px; padding-bottom: max(12px, env(safe-area-inset-bottom));
-		border-top: 1px solid var(--rx-line); flex-direction: column; gap: 8px; z-index: 10;
+		padding: 6px 12px; padding-bottom: max(8px, env(safe-area-inset-bottom));
+		border-top: 1px solid var(--rx-line); flex-direction: column; gap: 6px; z-index: 10;
 	}
-	.rx-footer-left-actions { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+	.rx-footer-left-actions { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 	.rx-footer-right-actions { width: 100%; }
-	.rx-secondary-btn { width: 100%; min-height: 44px; font-size: 12px; padding: 0 8px; }
-	.rx-primary-cta-btn { width: 100%; min-height: 50px; font-size: 15px; }
+	.rx-secondary-btn { width: 100%; min-height: 44px; font-size: 11px; padding: 0 4px; gap: 4px; }
+	.rx-primary-cta-btn { width: 100%; min-height: 44px; font-size: 14px; }
 }

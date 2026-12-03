@@ -53,15 +53,14 @@ export const TreatmentPipelineToolbar: React.FC<TreatmentPipelineToolbarProps> =
 			{/* Filter & Search Bar */}
 			<div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-2.5 sm:p-3 bg-[var(--paper)] border border-[var(--line)] rounded-2xl shadow-sm">
 				{/* Search Field */}
-				<div className="relative flex-1 max-w-md dente-search-wrap">
+				<div className="relative flex-1 max-w-md">
 					<Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none" />
 					<input
 						type="text"
 						value={searchQuery}
 						onChange={(e) => onSearchQueryChange(e.target.value)}
 						placeholder="Поиск по пациенту, телефону или плану..."
-						style={{ paddingLeft: "38px" }}
-						className="w-full h-11 md:h-9 min-h-[44px] md:min-h-[36px] pr-4 text-xs rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--text)] focus:border-[var(--primary)] outline-none transition pipeline-search-input"
+						className="w-full h-11 md:h-9 min-h-[44px] md:min-h-[36px] pl-10 pr-4 text-xs rounded-xl border border-[var(--line)] bg-[var(--bg)] text-[var(--text)] focus:border-[var(--primary)] outline-none transition"
 						data-testid="pipeline-search-input"
 					/>
 				</div>

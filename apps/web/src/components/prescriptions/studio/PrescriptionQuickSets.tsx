@@ -26,14 +26,26 @@ export const PrescriptionQuickSets: React.FC<PrescriptionQuickSetsProps> = ({
 	hasPenicillinAllergy,
 	hasNsaidAllergy,
 }) => {
+	const [showMobileSets, setShowMobileSets] = React.useState(false);
+
 	return (
 		<div>
 			<div className="rx-section-header">
 				<span>Экспресс-пакеты назначений</span>
-				<span className="text-[11px] text-[var(--rx-teal)] font-normal normal-case">
+				<DenteButton
+					type="button"
+					variant="ghost"
+					size="sm"
+					onClick={() => setShowMobileSets((prev) => !prev)}
+					className="sm:hidden h-auto min-h-[46px] px-2 text-xs font-semibold text-[var(--primary)]"
+				>
+					{showMobileSets ? "Скрыть схемы" : `Готовые схемы (${quickSets.length})`}
+				</DenteButton>
+				<span className="hidden sm:inline text-[11px] text-[var(--rx-teal)] font-normal normal-case">
 					Готовые схемы РФ
 				</span>
 			</div>
+			<div className={showMobileSets ? "" : "hidden sm:block"}>
 			<div className="rx-express-grid">
 				{quickSets.map((set) => {
 					const isSetConflicting =
@@ -46,14 +58,15 @@ export const PrescriptionQuickSets: React.FC<PrescriptionQuickSetsProps> = ({
 							variant="ghost"
 							size="md"
 							onClick={() => onSelectFastSet(set)}
-							className="rx-express-card min-h-[48px] h-auto flex-col items-stretch text-left"
+							className="rx-express-card min-h-[44px] h-auto flex-col items-stretch text-left [&>span]:flex [&>span]:flex-col [&>span]:whitespace-normal [&>span]:overflow-visible [&>span]:w-full"
 							data-testid={isSetConflicting ? `preset-allergy-badge-${set.id}` : undefined}
 						>
 							<div className="rx-express-card-title">{set.label}</div>
-							<div className="rx-express-card-desc whitespace-normal">{set.desc}</div>
+							<div className="rx-express-card-desc hidden sm:block whitespace-normal">{set.desc}</div>
 						</DenteButton>
 					);
 				})}
+			</div>
 			</div>
 		</div>
 	);

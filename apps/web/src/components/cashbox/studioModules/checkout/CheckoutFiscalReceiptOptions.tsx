@@ -63,7 +63,7 @@ export const CheckoutFiscalReceiptOptions: React.FC<CheckoutFiscalReceiptOptions
 	};
 
 	return (
-		<div className="p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] space-y-3 text-xs">
+		<div className="p-2.5 sm:p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line-subtle)] space-y-2 text-xs">
 			{/* Top Bar: Fiscalization Checkbox & Print on Cash Desk */}
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<label className="flex items-center gap-2 cursor-pointer font-medium text-[var(--ink)]">

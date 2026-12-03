@@ -19,7 +19,7 @@
 	inset: 0;
 	z-index: 10060;
 	pointer-events: auto;
-	background: rgba(15, 23, 42, 0.75);
+	background: rgba(0, 0, 0, 0.65);
 	backdrop-filter: blur(8px);
 	-webkit-backdrop-filter: blur(8px);
 	display: flex;
@@ -45,8 +45,8 @@
 
 [data-theme="dark"] .photo-protocol-modal,
 .dark .photo-protocol-modal {
-	background: var(--paper-strong, #0f172a);
-	border-color: var(--line, #334155);
+	background: var(--paper-strong, var(--paper));
+	border-color: var(--line);
 }
 
 .photo-protocol-body {
@@ -60,7 +60,7 @@
 }
 
 .photo-protocol-badge-icon {
-	color: var(--teal, #0d9488);
+	color: var(--primary, #0d9488);
 }
 
 .photo-touch-btn.danger {
@@ -88,7 +88,7 @@
 		padding: 0;
 		align-items: flex-end;
 		justify-content: center;
-		background: rgba(15, 23, 42, 0.96);
+		background: rgba(0, 0, 0, 0.85);
 	}
 
 	.photo-protocol-modal {

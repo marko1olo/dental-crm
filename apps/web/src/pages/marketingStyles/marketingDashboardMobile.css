@@ -33,13 +33,14 @@
 
 	.marketing-period-segmented.dente-segmented-bar {
 		grid-column: 1 / -1;
-		display: grid;
-		grid-template-columns: 1.35fr 1fr 1fr 1fr 0.85fr 0.85fr;
-		height: 36px;
+		display: flex;
+		flex-wrap: wrap;
+		height: auto;
+		min-height: 44px;
 		width: 100%;
 		padding: 3px;
-		gap: 2px;
-		overflow: hidden;
+		gap: 4px;
+		overflow: visible;
 	}
 
 	.marketing-period-label-full {
@@ -51,12 +52,12 @@
 	}
 
 	.marketing-period-segmented.dente-segmented-bar .marketing-period-btn {
-		width: 100% !important;
+		flex: 1 1 auto !important;
 		min-width: 0 !important;
-		min-height: 28px !important;
-		height: 28px !important;
-		padding: 0 4px !important;
-		font-size: 11.5px !important;
+		min-height: 44px !important;
+		height: auto !important;
+		padding: 0 8px !important;
+		font-size: 12px !important;
 	}
 
 	.marketing-header-promo-btn {

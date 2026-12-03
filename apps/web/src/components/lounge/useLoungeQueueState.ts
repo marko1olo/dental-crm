@@ -84,9 +84,13 @@ export function useLoungeQueueState(initialItems?: readonly WaitingLoungeQueueIt
 	// Полноэкранный режим
 	const toggleFullscreen = useCallback(() => {
 		if (!document.fullscreenElement) {
-			document.documentElement.requestFullscreen().then(() => setIsFullscreen(true)).catch(() => {});
+			document.documentElement.requestFullscreen().then(() => setIsFullscreen(true)).catch((err) => {
+				logger.warn("[WaitingLounge] Failed to enter fullscreen", err);
+			});
 		} else {
-			document.exitFullscreen().then(() => setIsFullscreen(false)).catch(() => {});
+			document.exitFullscreen().then(() => setIsFullscreen(false)).catch((err) => {
+				logger.warn("[WaitingLounge] Failed to exit fullscreen", err);
+			});
 		}
 	}, []);
 
@@ -111,9 +115,14 @@ export function useLoungeQueueState(initialItems?: readonly WaitingLoungeQueueIt
 		let isMounted = true;
 		const loadLive = async () => {
 			try {
-				const res = await fetch("/api/dashboard", {
-					headers: denteClinicalReadHeaders(),
-				});
+				const headers = denteClinicalReadHeaders();
+				if (!headers.Authorization && !isDemoShowcaseMode()) {
+					setRequiresAuth(true);
+					setConnectionError(null);
+					setQueueItems([]);
+					return;
+				}
+				const res = await fetch("/api/dashboard", { headers });
 				if (!isMounted) return;
 				if (res.status === 401 || res.status === 403) {
 					setRequiresAuth(true);

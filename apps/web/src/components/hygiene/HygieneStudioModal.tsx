@@ -87,6 +87,7 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 	const [selectedProtocol, setSelectedProtocol] = useState<CleaningProtocol>(CLEANING_PROTOCOLS[0]);
 	const [selectedCarePlan, setSelectedCarePlan] = useState<HomeCarePlan>(HOME_CARE_PLANS[0]);
 	const [activeSection, setActiveSection] = useState<"protocol" | "homecare">("protocol");
+	const [mobilePane, setMobilePane] = useState<"ohis" | "protocol" | "homecare">("ohis");
 	const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 	const commitIdempotencyKeyRef = useRef<string | null>(null);
 	const warehouseIdempotencyKeyRef = useRef<string | null>(null);
@@ -219,9 +220,9 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 			role="dialog"
 			aria-modal="true"
 		>
-			<div className="w-full sm:max-w-4xl max-h-[92vh] sm:max-h-[88vh] flex flex-col bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] rounded-t-[24px] sm:rounded-2xl shadow-2xl overflow-hidden">
+			<div className="w-full sm:max-w-4xl max-h-[94dvh] sm:max-h-[88vh] flex flex-col bg-[var(--paper-soft)] text-[var(--ink)] border border-[var(--line)] rounded-t-[24px] sm:rounded-2xl shadow-2xl overflow-hidden">
 				{/* Apple HIG Drag Handle for Mobile */}
-				<div className="flex sm:hidden justify-center pt-2.5 pb-1 w-full bg-[var(--paper-soft)] cursor-grab">
+				<div className="flex sm:hidden justify-center pt-2 pb-0.5 w-full bg-[var(--paper-soft)] cursor-grab">
 					<div
 						className="w-9 h-1.5 rounded-full bg-[var(--line)]"
 						data-testid="hygiene-drag-handle"
@@ -229,7 +230,7 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 				</div>
 
 				{/* Header */}
-				<div className="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-[var(--line)] bg-[var(--paper)] gap-2">
+				<div className="flex items-center justify-between px-4 sm:px-6 py-2 sm:py-3 border-b border-[var(--line)] bg-[var(--paper)] gap-2">
 					<div className="min-w-0 flex-1">
 						<div className="flex items-center gap-2">
 							<span className="w-2 h-2 rounded-full bg-[var(--primary-strong)] shrink-0 animate-pulse" />
@@ -272,13 +273,13 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 				)}
 
 				{/* Sub-navigation tabs */}
-				<div className="flex border-b border-[var(--line)] px-4 sm:px-6 bg-[var(--paper)] gap-2">
+				<div className="hidden sm:flex flex-wrap border-b border-[var(--line)] px-4 sm:px-6 bg-[var(--paper)] gap-2 shrink-0">
 					<DenteButton
 						type="button"
 						variant="ghost"
 						size="md"
 						onClick={() => setActiveSection("protocol")}
-						className={`py-2.5 px-3 h-auto min-h-0 rounded-none text-xs sm:text-sm font-semibold border-0 border-b-2 bg-transparent hover:bg-transparent ${
+						className={`py-2 sm:py-2.5 px-3 h-auto min-h-0 rounded-none text-xs sm:text-sm font-semibold border-0 border-b-2 bg-transparent hover:bg-transparent ${
 							activeSection === "protocol"
 								? "border-[var(--primary)] text-[var(--primary)]"
 								: "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
@@ -291,7 +292,7 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 						variant="ghost"
 						size="md"
 						onClick={() => setActiveSection("homecare")}
-						className={`py-2.5 px-3 h-auto min-h-0 rounded-none text-xs sm:text-sm font-semibold border-0 border-b-2 bg-transparent hover:bg-transparent ${
+						className={`py-2 sm:py-2.5 px-3 h-auto min-h-0 rounded-none text-xs sm:text-sm font-semibold border-0 border-b-2 bg-transparent hover:bg-transparent ${
 							activeSection === "homecare"
 								? "border-[var(--primary)] text-[var(--primary)]"
 								: "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
@@ -300,25 +301,66 @@ export const HygieneStudioModal: React.FC<HygieneStudioModalProps> = ({
 						Памятка домашнего ухода
 					</DenteButton>
 				</div>
+				<div className="grid grid-cols-3 gap-1 p-1.5 bg-[var(--paper)] border-b border-[var(--line)] sm:hidden shrink-0" role="tablist" aria-label="Разделы гигиены">
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						role="tab"
+						aria-selected={mobilePane === "ohis"}
+						onClick={() => setMobilePane("ohis")}
+						className={`min-h-[44px] h-auto px-2 py-1 rounded-lg text-xs font-semibold ${mobilePane === "ohis" ? "bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs" : "text-[var(--ink-muted)]"}`}
+					>
+						Индекс OHI-S
+					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						role="tab"
+						aria-selected={mobilePane === "protocol"}
+						onClick={() => { setMobilePane("protocol"); setActiveSection("protocol"); }}
+						className={`min-h-[44px] h-auto px-2 py-1 rounded-lg text-xs font-semibold ${mobilePane === "protocol" ? "bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs" : "text-[var(--ink-muted)]"}`}
+					>
+						Протокол
+					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="ghost"
+						size="sm"
+						role="tab"
+						aria-selected={mobilePane === "homecare"}
+						onClick={() => { setMobilePane("homecare"); setActiveSection("homecare"); }}
+						className={`min-h-[44px] h-auto px-2 py-1 rounded-lg text-xs font-semibold ${mobilePane === "homecare" ? "bg-[var(--paper-soft)] text-[var(--ink)] shadow-xs" : "text-[var(--ink-muted)]"}`}
+					>
+						Памятка
+					</DenteButton>
+				</div>
 
 				{/* Scrollable Content */}
-				<div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5">
-					<HygieneStudioOhisSection
-						ohisTeeth={ohisTeeth}
-						setOhisTeeth={setOhisTeeth}
-						selectedOhiS={selectedOhiS}
-					/>
+				<div className="flex-1 min-h-0 overflow-y-auto p-2 sm:p-3.5 space-y-1.5 sm:space-y-2.5">
+					<div className={mobilePane === "ohis" ? "block" : "hidden sm:block"}>
+						<HygieneStudioOhisSection
+							ohisTeeth={ohisTeeth}
+							setOhisTeeth={setOhisTeeth}
+							selectedOhiS={selectedOhiS}
+						/>
+					</div>
 
 					{activeSection === "protocol" ? (
-						<HygieneStudioProtocolSection
-							selectedProtocol={selectedProtocol}
-							setSelectedProtocol={setSelectedProtocol}
-						/>
+						<div className={mobilePane === "protocol" ? "block" : "hidden sm:block"}>
+							<HygieneStudioProtocolSection
+								selectedProtocol={selectedProtocol}
+								setSelectedProtocol={setSelectedProtocol}
+							/>
+						</div>
 					) : (
-						<HygieneStudioHomeCareSection
-							selectedCarePlan={selectedCarePlan}
-							setSelectedCarePlan={setSelectedCarePlan}
-						/>
+						<div className={mobilePane === "homecare" ? "block" : "hidden sm:block"}>
+							<HygieneStudioHomeCareSection
+								selectedCarePlan={selectedCarePlan}
+								setSelectedCarePlan={setSelectedCarePlan}
+							/>
+						</div>
 					)}
 				</div>
 

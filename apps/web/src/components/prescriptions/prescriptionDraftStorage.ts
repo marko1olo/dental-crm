@@ -24,6 +24,10 @@ function getDraftKey(patientId?: string): string {
 	return `dente_rx_draft_${sanitized}`;
 }
 
+function isPrescriptionDraftData(value: unknown): value is PrescriptionDraftData {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 export function loadPrescriptionDraft(
 	patientId?: string,
 ): PrescriptionDraftData | null {
@@ -31,8 +35,10 @@ export function loadPrescriptionDraft(
 	try {
 		const raw = window.sessionStorage.getItem(getDraftKey(patientId));
 		if (!raw) return null;
-		return JSON.parse(raw) as PrescriptionDraftData;
-	} catch {
+		const parsed: unknown = JSON.parse(raw);
+		return isPrescriptionDraftData(parsed) ? parsed : null;
+	} catch (error) {
+		console.warn("[prescriptionDraftStorage] failed to load draft:", error);
 		return null;
 	}
 }
@@ -44,8 +50,8 @@ export function savePrescriptionDraft(
 	if (typeof window === "undefined" || !window.sessionStorage) return;
 	try {
 		window.sessionStorage.setItem(getDraftKey(patientId), JSON.stringify(data));
-	} catch {
-		// Silent quota catch per Mandate 8e
+	} catch (error) {
+		console.warn("[prescriptionDraftStorage] failed to save draft:", error);
 	}
 }
 
@@ -53,7 +59,7 @@ export function clearPrescriptionDraft(patientId?: string): void {
 	if (typeof window === "undefined" || !window.sessionStorage) return;
 	try {
 		window.sessionStorage.removeItem(getDraftKey(patientId));
-	} catch {
-		// Ignore
+	} catch (error) {
+		console.warn("[prescriptionDraftStorage] failed to clear draft:", error);
 	}
 }

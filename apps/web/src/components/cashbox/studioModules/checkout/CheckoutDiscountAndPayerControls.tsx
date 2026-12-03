@@ -90,7 +90,7 @@ export const CheckoutDiscountAndPayerControls: React.FC<CheckoutDiscountAndPayer
 									setMethod("warranty");
 								}
 							}}
-							className={`px-3 rounded-xl text-xs font-semibold ${
+							className={`px-2.5 sm:px-3 min-h-[44px] sm:min-h-[34px] h-auto rounded-xl text-xs font-semibold [&>span]:overflow-visible ${
 								discountPercent === d.percent
 									? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
 									: ""

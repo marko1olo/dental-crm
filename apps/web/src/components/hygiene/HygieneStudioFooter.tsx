@@ -24,7 +24,7 @@ export const HygieneStudioFooter: React.FC<HygieneStudioFooterProps> = ({
 	isSubmitting,
 }) => {
 	return (
-		<div className="p-3 sm:p-4 border-t border-[var(--line)] bg-[var(--paper)] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pb-[max(12px,env(safe-area-inset-bottom))]">
+		<div className="p-2.5 sm:p-4 border-t border-[var(--line)] bg-[var(--paper)] shrink-0 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-1.5 sm:gap-2.5 pb-[max(10px,env(safe-area-inset-bottom))]">
 			<div className="flex items-center gap-2 order-2 sm:order-1 w-full sm:w-auto">
 				<DenteButton
 					type="button"
@@ -75,7 +75,7 @@ export const HygieneStudioFooter: React.FC<HygieneStudioFooterProps> = ({
 					size="lg"
 					data-testid="hygiene-commit-protocol-btn"
 					onClick={handleCommit}
-					className="w-full sm:w-auto px-5 py-2.5 text-sm font-semibold rounded-xl sm:rounded-lg shadow-sm min-h-[48px] sm:min-h-[44px]"
+					className="w-full sm:w-auto px-5 py-2 text-sm font-semibold rounded-xl sm:rounded-lg shadow-sm min-h-[44px]"
 				>
 					{isSubmitting ? (
 						"Фиксация..."

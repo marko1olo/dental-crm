@@ -85,9 +85,9 @@ export function ZtlFixationSelector({
 							variant="secondary"
 							size="md"
 							onClick={() => onSelectFixationType(fix.id)}
-							className={`!h-auto min-h-[48px] p-2 text-left flex-col items-stretch justify-between min-w-0 whitespace-normal ${
+							className={`!h-auto min-h-[48px] p-2 text-left flex-col items-stretch justify-between min-w-0 whitespace-normal [&>span]:whitespace-normal [&>span]:overflow-visible [&>span]:w-full ${
 								isSelected
-									? "bg-[var(--primary)]/10 border-[var(--primary)] text-[var(--ink)] ring-1 ring-[var(--primary)]"
+									? "bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--ink)] ring-1 ring-[var(--primary)]"
 									: "hover:bg-[var(--paper-soft)]"
 							}`}
 							data-testid={`fixation-type-${fix.id}`}
@@ -95,7 +95,7 @@ export function ZtlFixationSelector({
 						>
 							<span className="flex items-center justify-between gap-1 min-w-0 w-full mb-0.5">
 								<span className="text-xs font-bold text-[var(--ink)] truncate">{fix.titleRu}</span>
-								<span className="text-[10px] font-mono px-1 py-0.2 rounded bg-[var(--paper-soft)] text-[var(--ink-muted)] shrink-0 font-semibold">
+								<span className="text-[11px] font-mono px-1 py-0.5 rounded bg-[var(--paper-soft)] text-[var(--ink-muted)] shrink-0 font-semibold">
 									{fix.shortBadge}
 								</span>
 							</span>
@@ -112,7 +112,7 @@ export function ZtlFixationSelector({
 						<span className="text-[11px] font-semibold text-[var(--ink)]">
 							Адгезивный протокол / тип цемента:
 						</span>
-						<span className="text-[10px] text-[var(--ink-muted)]">
+						<span className="text-[11px] text-[var(--ink-muted)]">
 							Клинический регламент
 						</span>
 					</div>
@@ -141,7 +141,7 @@ export function ZtlFixationSelector({
 									}`}
 								>
 									<span>{cement.name}</span>{" "}
-									<span className="text-[10px] opacity-75 font-normal">({cement.manufacturer})</span>
+									<span className="text-[11px] opacity-75 font-normal">({cement.manufacturer})</span>
 								</DenteButton>
 							);
 						})}

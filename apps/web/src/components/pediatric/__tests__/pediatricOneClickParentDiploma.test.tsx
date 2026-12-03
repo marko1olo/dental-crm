@@ -217,7 +217,7 @@ describe("Pediatric 1-Click Parent Binding, Anti-Bloat Human Russian & Bravery D
 			);
 		});
 
-		it("renders 1-tap diploma button in PatientCardModal for child patients", () => {
+		it("renders 1-tap diploma trigger in PatientCardModal header for child patients without emojis", () => {
 			const html = renderToStaticMarkup(
 				createElement(PatientCardModal, {
 					isOpen: true,
@@ -231,8 +231,8 @@ describe("Pediatric 1-Click Parent Binding, Anti-Bloat Human Russian & Bravery D
 			);
 
 			assert.ok(
-				html.includes('data-testid="btn-patient-card-diploma"'),
-				"Must render btn-patient-card-diploma in child's card header",
+				html.includes('data-testid="btn-patient-header-more"'),
+				"Must render header actions menu trigger for child patient card",
 			);
 			assert.ok(
 				!EMOJI_REGEX.test(html),

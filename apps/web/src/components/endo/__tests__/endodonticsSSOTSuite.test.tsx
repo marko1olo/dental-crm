@@ -207,7 +207,7 @@ describe("🏛️ DENTE Endodontics Canonical SSOT & Root Canal Protocols Suite"
 			assert.ok(html.includes("overflow-x-clip"), "0px horizontal drift invariant");
 		});
 
-		it("Action touch targets satisfy Apple HIG min-h >= 44px (min-h-[50px])", () => {
+		it("Action touch targets satisfy Apple HIG min-h >= 44px on mobile", () => {
 			const html = renderToString(
 				<EndodonticStudioModal
 					isOpen={true}
@@ -215,7 +215,10 @@ describe("🏛️ DENTE Endodontics Canonical SSOT & Root Canal Protocols Suite"
 					toothNumber={14}
 				/>,
 			);
-			assert.ok(html.includes("min-h-[50px]"), "Primary CTA has generous touch area");
+			assert.ok(
+				html.includes("min-h-[44px]") || html.includes("h-11"),
+				"Primary CTA has >= 44px mobile touch area",
+			);
 		});
 	});
 

@@ -50,8 +50,8 @@ export const WarrantyPassportModal: React.FC<WarrantyPassportModalProps> = (prop
 		<ResponsiveModalSurface
 			open={isOpen}
 			onClose={onClose}
-			title="Гарантийный паспорт и сертификат качества"
-			subtitle={`Гарантия клиники и стандарты качества • Карта № ${patient?.cardNumber || "б/н"}`}
+			title="Гарантийный паспорт"
+			subtitle={`Карта № ${patient?.cardNumber || "б/н"} • Гарантия клиники`}
 			size="xl"
 			testId="warranty-passport-modal"
 			footer={
@@ -67,7 +67,7 @@ export const WarrantyPassportModal: React.FC<WarrantyPassportModalProps> = (prop
 				/>
 			}
 		>
-			<div className="space-y-4">
+			<div className="space-y-4 max-md:space-y-2.5">
 				<WarrantyModalTabs
 					activeTab={s.activeTab}
 					setActiveTab={s.setActiveTab}

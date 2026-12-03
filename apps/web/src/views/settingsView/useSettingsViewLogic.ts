@@ -66,7 +66,9 @@ export function selectSettingsTabHelper(
 ) {
 	const canonicalTab = tabId === "messengers" ? "telegram" : tabId;
 	setSettingsTab?.(canonicalTab);
-	window.location.hash = `settings/${canonicalTab}`;
+	if (typeof window !== "undefined") {
+		window.location.hash = `settings/${canonicalTab}`;
+	}
 }
 
 export function handleSettingsTabKeyboardNav(

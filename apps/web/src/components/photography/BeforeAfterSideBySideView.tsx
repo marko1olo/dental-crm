@@ -1,5 +1,6 @@
 import React from 'react';
 import { Camera, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react';
+import { DenteButton } from '../ui/DenteButton';
 import type { PhotoSlotRecord } from './photoGridPresets';
 import { getSlotDefinitionById } from './photoGridPresets';
 
@@ -34,15 +35,14 @@ export const BeforeAfterSideBySideView: React.FC<BeforeAfterSideBySideViewProps>
 	onZoomOut,
 	onResetAlignment,
 }) => {
-	const btnStyle: React.CSSProperties = { minHeight: '36px', minWidth: '36px', padding: '6px', background: 'rgba(15, 23, 42, 0.85)', color: '#fff', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.15)' };
 	const panelStyle: React.CSSProperties = { background: 'var(--paper-strong, #020617)', borderRadius: '16px', overflow: 'hidden', position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center' };
 
 	return (
 		<div style={{ position: 'relative', width: '100%', maxWidth: '1100px' }}>
 			<div style={{ position: 'absolute', top: '12px', right: '12px', display: 'flex', gap: '6px', zIndex: 30 }}>
-				<button type="button" className="photo-touch-btn" style={btnStyle} onClick={onZoomIn} title="Zoom In"><ZoomIn size={16} /></button>
-				<button type="button" className="photo-touch-btn" style={btnStyle} onClick={onZoomOut} title="Zoom Out"><ZoomOut size={16} /></button>
-				<button type="button" className="photo-touch-btn" style={btnStyle} onClick={onResetAlignment} title="Сброс 1:1"><RotateCcw size={16} /></button>
+				<DenteButton type="button" variant="secondary" size="sm" className="photo-touch-btn min-w-[36px] px-2 bg-[var(--paper-strong)]/85 text-white border-white/15 hover:bg-[var(--paper-strong)]" onClick={onZoomIn} title="Увеличить" aria-label="Увеличить"><ZoomIn size={16} /></DenteButton>
+				<DenteButton type="button" variant="secondary" size="sm" className="photo-touch-btn min-w-[36px] px-2 bg-[var(--paper-strong)]/85 text-white border-white/15 hover:bg-[var(--paper-strong)]" onClick={onZoomOut} title="Уменьшить" aria-label="Уменьшить"><ZoomOut size={16} /></DenteButton>
+				<DenteButton type="button" variant="secondary" size="sm" className="photo-touch-btn min-w-[36px] px-2 bg-[var(--paper-strong)]/85 text-white border-white/15 hover:bg-[var(--paper-strong)]" onClick={onResetAlignment} title="Сброс 1:1" aria-label="Сброс 1:1"><RotateCcw size={16} /></DenteButton>
 			</div>
 
 			<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', width: '100%', height: '520px' }}>

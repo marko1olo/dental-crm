@@ -102,7 +102,7 @@ export function ZtlOcclusionDrawer({
 					<span className="text-xs font-bold text-[var(--ink)] truncate">
 						Окклюзия и артикулятор:
 					</span>
-					<span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[var(--primary)]/10 text-[var(--primary)]">
+					<span className="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-[var(--primary)]/10 text-[var(--primary)]">
 						Цифровое моделирование CAD/CAM
 					</span>
 				</div>
@@ -166,15 +166,15 @@ export function ZtlOcclusionDrawer({
 								variant="secondary"
 								size="sm"
 								onClick={() => handleGuidanceClick(opt.id)}
-								className={`!h-auto p-2 text-left flex-col items-stretch justify-between whitespace-normal ${
+								className={`!h-auto p-2 text-left flex-col items-stretch justify-between whitespace-normal [&>span]:whitespace-normal [&>span]:overflow-visible [&>span]:w-full ${
 									active
 										? "bg-[var(--primary)]/10 border-[var(--primary)] text-[var(--ink)]"
 										: "text-[var(--ink-muted)] hover:bg-[var(--paper-soft)]"
 								}`}
 								data-testid={`guidance-chip-${opt.id}`}
 							>
-								<span className="block text-xs font-bold leading-tight truncate">{opt.label}</span>
-								<span className="block text-[10px] text-[var(--ink-muted)] mt-0.5 line-clamp-1">{opt.desc}</span>
+								<span className="block text-xs font-bold leading-tight">{opt.label}</span>
+								<span className="block text-[11px] text-[var(--ink-muted)] mt-0.5">{opt.desc}</span>
 							</DenteButton>
 						);
 					})}

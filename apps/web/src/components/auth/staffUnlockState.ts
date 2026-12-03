@@ -146,3 +146,83 @@ export const STAFF_UNLOCK_LIST_SUBJECT: PanelSubject = {
 		"Не считайте, что сотрудников нет: список не прочитан. Смену открыть нечем, пока он не прочитается — " +
 		"нажмите «Повторить», а если не поможет, выйдите из аккаунта клиники и войдите заново.",
 };
+
+export function resolveInitialSelectedStaff(params: {
+	readonly activeStaff: readonly StaffUnlockMember[];
+	readonly listPhase: "loading" | "failed" | "empty" | "ready";
+	readonly isDemoMode: boolean;
+	readonly demoFallbackUser: StaffUnlockMember;
+}): StaffUnlockMember | null {
+	if (params.activeStaff.length === 1 && params.activeStaff[0]) {
+		return params.activeStaff[0];
+	}
+	if (
+		params.listPhase === "failed" ||
+		params.listPhase === "empty" ||
+		params.listPhase === "loading" ||
+		params.isDemoMode
+	) {
+		return params.demoFallbackUser;
+	}
+	return null;
+}
+
+export type StaffPinKeyPressResolution =
+	| { readonly kind: "noop" }
+	| {
+			readonly kind: "require_staff_selection";
+			readonly toastMessage: string;
+			readonly errorText: string;
+	  }
+	| {
+			readonly kind: "append_digit";
+			readonly nextPin: string;
+			readonly targetUser: StaffUnlockMember;
+			readonly shouldAutoSelect: boolean;
+			readonly shouldSubmit: boolean;
+	  };
+
+export function resolveStaffPinKeyPress(params: {
+	readonly digit: string;
+	readonly loading: boolean;
+	readonly currentPin: string;
+	readonly selectedUser: StaffUnlockMember | null;
+	readonly activeStaff: readonly StaffUnlockMember[];
+	readonly listPhase: "loading" | "failed" | "empty" | "ready";
+	readonly isDemoMode: boolean;
+	readonly demoFallbackUser: StaffUnlockMember;
+}): StaffPinKeyPressResolution {
+	if (params.loading || params.currentPin.length >= 4) {
+		return { kind: "noop" };
+	}
+
+	let targetUser = params.selectedUser;
+	let shouldAutoSelect = false;
+
+	if (!targetUser) {
+		const resolved = resolveInitialSelectedStaff({
+			activeStaff: params.activeStaff,
+			listPhase: params.listPhase,
+			isDemoMode: params.isDemoMode,
+			demoFallbackUser: params.demoFallbackUser,
+		});
+		if (!resolved) {
+			return {
+				kind: "require_staff_selection",
+				toastMessage: "Сначала выберите сотрудника из списка",
+				errorText: "Сначала выберите сотрудника из списка слева",
+			};
+		}
+		targetUser = resolved;
+		shouldAutoSelect = true;
+	}
+
+	const nextPin = params.currentPin + params.digit;
+	return {
+		kind: "append_digit",
+		nextPin,
+		targetUser,
+		shouldAutoSelect,
+		shouldSubmit: nextPin.length === 4,
+	};
+}

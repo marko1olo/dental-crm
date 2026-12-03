@@ -1,5 +1,6 @@
 import type React from "react";
 import { CalendarCheck, ChevronDown, MessageCircle, Phone } from "lucide-react";
+import { DenteButton } from "../ui/DenteButton";
 import {
 	formatHumanRecallBadge, resolveCandidateTriggerType,
 	type PatientRecallRecord, type RecallContactStatus,
@@ -61,41 +62,44 @@ export const PatientRecallsKanbanCard: React.FC<PatientRecallsKanbanCardProps> =
 			</div>
 
 			<div className="recall-kanban-card-actions" style={{ display: "flex", alignItems: "center", gap: "6px", marginTop: "8px", paddingTop: "8px", borderTop: "1px dashed var(--line)" }}>
-				<button
+				<DenteButton
 					type="button"
-					className="recall-action-btn recall-action-btn--book bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] font-medium rounded-lg px-2.5 py-1.5 shadow-xs transition-colors border-0 h-9"
-					style={{ minHeight: "36px", padding: "4px 8px", fontSize: "0.75rem", flex: "1 1 0", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "5px" }}
+					variant="secondary"
+					size="sm"
+					className="recall-action-btn recall-action-btn--book flex-1 px-2 text-xs border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]"
 					onClick={() => onBook(candidate)}
 					data-testid={`kanban-book-btn-${candidate.id}`}
 					title="Запланировать осмотр"
+					leftIcon={<CalendarCheck size={14} />}
 				>
-					<CalendarCheck size={14} />
-					<span>Запланировать</span>
-				</button>
+					Запланировать
+				</DenteButton>
 
 				<div style={{ position: "relative", flex: "1 1 0", display: "inline-flex", height: "36px" }}>
-					<button
+					<DenteButton
 						type="button"
-						className={`${btnCls} recall-action-btn--whatsapp h-9`}
-						style={{ minHeight: "36px", padding: "4px 6px", fontSize: "0.75rem", flex: "1 1 auto", borderTopRightRadius: 0, borderBottomRightRadius: 0 }}
+						variant="secondary"
+						size="sm"
+						className={`${btnCls} recall-action-btn--whatsapp flex-1 rounded-r-none px-1.5 text-xs`}
 						onClick={() => void onWhatsApp(candidate)}
 						data-testid={`recall-whatsapp-btn-${candidate.id}`}
 						title="Отправить в WhatsApp"
+						leftIcon={<MessageCircle size={13} />}
 					>
-						<MessageCircle size={13} />
-						<span>WhatsApp</span>
-					</button>
-					<button
+						WhatsApp
+					</DenteButton>
+					<DenteButton
 						type="button"
-						className={`${btnCls} h-9`}
-						style={{ minHeight: "36px", padding: "4px 5px", borderTopLeftRadius: 0, borderBottomLeftRadius: 0, borderLeft: "none" }}
+						variant="secondary"
+						size="sm"
+						className={`${btnCls} rounded-l-none border-l-0 px-1.5`}
 						onClick={onToggleMenu}
 						data-testid={`kanban-actions-menu-btn-${candidate.id}`}
 						title="Дополнительные действия (SMS, перенос, статус)"
 						aria-expanded={isMenuOpen}
 					>
 						<ChevronDown size={13} />
-					</button>
+					</DenteButton>
 
 					<PatientRecallsKanbanDropdownMenu
 						candidate={candidate} isOpen={isMenuOpen} onClose={onToggleMenu}

@@ -82,7 +82,7 @@ describe("1. EgiszRemdHubModal — UKEP Signing Studio (Order 947n and 63-FZ)", 
 		);
 
 		assert.ok(
-			html.includes("Подписать пакет (Врач + Клиника)"),
+			html.includes("Подписать пакет (Врач и клиника)"),
 			"Contains 1-click Doctor + Clinic dual signing button",
 		);
 		assert.ok(
@@ -192,7 +192,7 @@ describe("2. EgiszRemdHubModal — Documents Journal (REMD Document Registry and
 			"Contains registered stats tile",
 		);
 		assert.ok(
-			html.includes("Ошибки валидации"),
+			html.includes("Ошибки проверки"),
 			"Contains error stats tile",
 		);
 		assert.ok(

@@ -74,6 +74,7 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 	const [protocol, setProtocol] = useState<OrthoProtocolState>(() => {
 		return initialProtocol ? { ...initialProtocol } : createDefaultOrthoProtocolState();
 	});
+	const [showMobilePresets, setShowMobilePresets] = useState(false);
 
 	const [activeTab, setActiveTab] = useState<"brackets" | "aligners" | "photo_trg" | "biometrics" | "diary">("brackets");
 	const [feedbackToast, setFeedbackToast] = useState<string | null>(null);
@@ -269,7 +270,7 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 							</p>
 						</div>
 					</div>
-					<DenteButton type="button" variant="ghost" size="md" onClick={handleClose} aria-label="Закрыть студию" className="ortho-close-btn px-0">
+					<DenteButton type="button" variant="ghost" size="md" onClick={handleClose} aria-label="Закрыть студию" className="ortho-close-btn max-sm:min-h-[46px] max-sm:min-w-[46px] px-0">
 						<X className="w-5 h-5" />
 					</DenteButton>
 				</header>
@@ -283,66 +284,76 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 									const item = APPLIANCES_CATALOG.find((a) => a.id === e.target.value);
 									if (item) setProtocol((p) => ({ ...p, applianceId: item.id, applianceCategory: item.category, applianceName: item.name }));
 								}}
-								className="w-full sm:w-auto max-w-full min-w-0 h-8 px-2 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] cursor-pointer"
+								className="w-full sm:w-auto max-w-full min-w-0 h-8 pl-2 pr-8 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] cursor-pointer"
 							>
 								{APPLIANCES_CATALOG.map((app) => (<option key={app.id} value={app.id}>{app.name}</option>))}
 							</select>
-							<span className="px-2 py-1 rounded-lg bg-[var(--paper-soft)] text-[var(--ink-muted)] font-medium">Месяц {protocol.currentMonth} из {protocol.totalMonths}</span>
-							<span className="px-2 py-1 rounded-lg bg-[var(--primary)]/10 text-[var(--primary)] font-semibold">{skeletalClassInfo.skeletalClass} класс</span>
+							<span className="px-2 py-0.5 rounded-lg bg-[var(--paper-soft)] text-[var(--ink-muted)] font-medium">Месяц {protocol.currentMonth} из {protocol.totalMonths}</span>
+							<span className="px-2 py-0.5 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] font-semibold">{skeletalClassInfo.skeletalClass} класс</span>
 						</div>
-						<div className="flex items-center gap-1.5 text-[var(--ink-muted)]">
+						<div className="hidden sm:flex items-center gap-1.5 text-[var(--ink-muted)]">
 							<Clock className="w-3.5 h-3.5" />
 							<span>Следующий визит через {protocol.nextVisitWeeks} нед.</span>
 						</div>
 					</div>
-					<div className="ortho-presets-scroll">
-						<span className="text-[11px] font-semibold text-[var(--ink-muted)] shrink-0 flex items-center gap-1">
-							<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" /> Шаблоны:
-						</span>
-						{ORTHO_ACTIVATION_PRESETS.map((preset) => (
-							<DenteButton key={preset.id} type="button" variant="secondary" size="sm" onClick={() => handleApplyPreset(preset)} className="shrink-0 whitespace-nowrap px-2.5 py-1 h-auto min-h-[30px] text-[11px] sm:text-xs font-medium rounded-lg hover:border-[var(--primary)] hover:text-[var(--primary)]">
-								{preset.title}
-							</DenteButton>
-						))}
+					<div className="sm:hidden border-t border-[var(--line)]/60 pt-1">
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							fullWidth
+							onClick={() => setShowMobilePresets((prev) => !prev)}
+							leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0" />}
+							rightIcon={<span className="text-xs font-semibold">{showMobilePresets ? "Скрыть" : "Показать"}</span>}
+							className="justify-between px-2 min-h-[44px] text-xs font-semibold text-[var(--primary)]"
+						>
+							Шаблоны активации ({ORTHO_ACTIVATION_PRESETS.length})
+						</DenteButton>
+						{showMobilePresets && (
+							<div className="ortho-presets-scroll pt-1">
+								{ORTHO_ACTIVATION_PRESETS.map((preset) => (
+									<DenteButton key={preset.id} type="button" variant="secondary" size="sm" onClick={() => handleApplyPreset(preset)} className="w-full shrink-0 whitespace-normal px-2 py-1 h-auto min-h-[44px] text-[11px] font-medium rounded-lg hover:border-[var(--primary)] hover:text-[var(--primary)] [&>span]:whitespace-normal [&>span]:overflow-visible">
+										{preset.title}
+									</DenteButton>
+								))}
+							</div>
+						)}
+					</div>
+					<div className="hidden sm:block">
+						<div className="ortho-presets-scroll">
+							<span className="flex text-[11px] font-semibold text-[var(--ink-muted)] shrink-0 items-center gap-1">
+								<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" /> Шаблоны:
+							</span>
+							{ORTHO_ACTIVATION_PRESETS.map((preset) => (
+								<DenteButton key={preset.id} type="button" variant="secondary" size="sm" onClick={() => handleApplyPreset(preset)} className="w-auto shrink-0 whitespace-nowrap px-2 py-0.5 h-auto min-h-[26px] text-xs font-medium rounded-lg hover:border-[var(--primary)] hover:text-[var(--primary)] [&>span]:whitespace-normal [&>span]:overflow-visible">
+									{preset.title}
+								</DenteButton>
+							))}
+						</div>
 					</div>
 				</div>
 
 				<div className="ortho-tabs-bar">
 					<div className="ortho-tabs-scroll">
-						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("brackets")} className={`ortho-tab-btn h-auto ${activeTab === "brackets" ? "active" : ""}`}>
-							<Layers className="w-3.5 h-3.5 shrink-0" />
-							<span>
-								<span className="sm:hidden">Дуги</span>
-								<span className="hidden sm:inline">Брекеты и дуги</span>
-							</span>
+						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("brackets")} leftIcon={<Layers className="w-3.5 h-3.5 shrink-0" />} className={`ortho-tab-btn h-auto ${activeTab === "brackets" ? "active" : ""}`}>
+							<span className="sm:hidden">Дуги</span>
+							<span className="hidden sm:inline">Брекеты и дуги</span>
 						</DenteButton>
-						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("aligners")} className={`ortho-tab-btn h-auto ${activeTab === "aligners" ? "active" : ""}`}>
-							<Smile className="w-3.5 h-3.5 shrink-0" />
-							<span>
-								<span className="sm:hidden">Каппы</span>
-								<span className="hidden sm:inline">Элайнеры и капы</span>
-							</span>
+						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("aligners")} leftIcon={<Smile className="w-3.5 h-3.5 shrink-0" />} className={`ortho-tab-btn h-auto ${activeTab === "aligners" ? "active" : ""}`}>
+							<span className="sm:hidden">Каппы</span>
+							<span className="hidden sm:inline">Элайнеры и капы</span>
 						</DenteButton>
-						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("photo_trg")} className={`ortho-tab-btn h-auto ${activeTab === "photo_trg" ? "active" : ""}`}>
-							<Camera className="w-3.5 h-3.5 shrink-0" />
-							<span>
-								<span className="sm:hidden">ТРГ</span>
-								<span className="hidden sm:inline">Фото и ТРГ</span>
-							</span>
+						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("photo_trg")} leftIcon={<Camera className="w-3.5 h-3.5 shrink-0" />} className={`ortho-tab-btn h-auto ${activeTab === "photo_trg" ? "active" : ""}`}>
+							<span className="sm:hidden">ТРГ</span>
+							<span className="hidden sm:inline">Фото и ТРГ</span>
 						</DenteButton>
-						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("biometrics")} className={`ortho-tab-btn h-auto ${activeTab === "biometrics" ? "active" : ""}`}>
-							<Calculator className="w-3.5 h-3.5 shrink-0" />
-							<span>
-								<span className="sm:hidden">Индексы</span>
-								<span className="hidden sm:inline">Биометрия</span>
-							</span>
+						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("biometrics")} leftIcon={<Calculator className="w-3.5 h-3.5 shrink-0" />} className={`ortho-tab-btn h-auto ${activeTab === "biometrics" ? "active" : ""}`}>
+							<span className="sm:hidden">Индексы</span>
+							<span className="hidden sm:inline">Биометрия</span>
 						</DenteButton>
-						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("diary")} className={`ortho-tab-btn h-auto ${activeTab === "diary" ? "active" : ""}`}>
-							<FileText className="w-3.5 h-3.5 shrink-0" />
-							<span>
-								<span className="sm:hidden">ЭМК</span>
-								<span className="hidden sm:inline">Дневник и памятка</span>
-							</span>
+						<DenteButton type="button" variant="ghost" size="sm" onClick={() => setActiveTab("diary")} leftIcon={<FileText className="w-3.5 h-3.5 shrink-0" />} className={`ortho-tab-btn h-auto ${activeTab === "diary" ? "active" : ""}`}>
+							<span className="sm:hidden">ЭМК</span>
+							<span className="hidden sm:inline">Дневник и памятка</span>
 						</DenteButton>
 					</div>
 					{feedbackToast && (
@@ -377,8 +388,8 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 						<Activity className="w-4 h-4 text-[var(--primary)]" />
 						<span>Ортодонтический приём: дуги, элайнеры, тяги и окклюзия</span>
 					</div>
-					<div className="flex flex-col-reverse sm:flex-row items-center gap-2.5 w-full sm:w-auto justify-end">
-						<DenteButton type="button" variant="secondary" size="md" onClick={handleClose} className="ortho-secondary-btn w-full sm:w-auto">
+					<div className="flex flex-row items-center gap-2 sm:gap-2.5 w-full sm:w-auto justify-end">
+						<DenteButton type="button" variant="secondary" size="md" onClick={handleClose} className="ortho-secondary-btn shrink-0 sm:w-auto max-sm:min-h-[44px] max-sm:px-3.5">
 							Отмена
 						</DenteButton>
 						<DenteButton
@@ -389,9 +400,14 @@ export const OrthodonticsStudioModal: React.FC<OrthodonticsStudioModalProps> = (
 							aria-busy={isSaving}
 							onClick={handleSaveProtocol}
 							leftIcon={<Check className="w-4 h-4 shrink-0" />}
-							className="ortho-primary-cta w-full sm:w-auto"
+							className="ortho-primary-cta flex-1 sm:flex-initial sm:w-auto max-sm:min-h-[44px]"
 						>
-							{isSaving ? "Сохранение..." : "Зафиксировать активацию этапа"}
+							{isSaving ? "Сохранение..." : (
+								<>
+									<span className="sm:hidden">Сохранить этап</span>
+									<span className="hidden sm:inline">Зафиксировать активацию этапа</span>
+								</>
+							)}
 						</DenteButton>
 					</div>
 				</footer>

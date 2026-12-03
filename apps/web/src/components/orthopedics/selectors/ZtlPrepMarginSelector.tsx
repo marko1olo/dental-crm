@@ -35,15 +35,15 @@ export function ZtlPrepMarginSelector({
 							variant="ghost"
 							size="md"
 							onClick={() => onSelectPreparationMargin(margin.id, margin.labelRu)}
-							className={`min-h-[48px] h-auto p-2 rounded-lg text-xs font-bold text-left border flex flex-col items-stretch justify-between min-w-0 whitespace-normal ${
+							className={`min-h-[48px] !h-auto p-2 rounded-lg text-xs font-bold text-left border flex flex-col items-stretch justify-between min-w-0 whitespace-normal [&>span]:flex [&>span]:flex-col [&>span]:gap-0.5 [&>span]:whitespace-normal [&>span]:overflow-visible [&>span]:w-full ${
 								isSelected
-									? "bg-[var(--primary)]/10 border-[var(--primary)] text-[var(--ink)] ring-1 ring-[var(--primary)] shadow-xs"
+									? "bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--ink)] ring-1 ring-[var(--primary)] shadow-xs"
 									: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-subtle)]"
 							}`}
 							data-testid={`prep-margin-${margin.id}`}
 							title={margin.description}
 						>
-							<span className="text-xs font-bold text-[var(--ink)] leading-snug truncate">
+							<span className="text-xs font-bold text-[var(--ink)] leading-snug break-words">
 								{margin.labelRu}
 							</span>
 							<span className="text-[11px] text-[var(--ink-muted)] font-mono leading-tight mt-1 font-normal">

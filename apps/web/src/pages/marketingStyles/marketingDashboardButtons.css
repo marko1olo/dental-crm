@@ -23,8 +23,8 @@
 
 .marketing-header-csv-btn:hover {
 	background: var(--paper-soft);
-	border-color: var(--teal);
-	color: var(--teal-dark, var(--teal));
+	border-color: var(--primary);
+	color: var(--primary-hover, var(--primary));
 }
 
 .marketing-header-promo-btn {
@@ -45,9 +45,9 @@
 	padding: 4px 10px;
 	font-size: 12px;
 	font-weight: 600;
-	color: var(--teal-dark, var(--teal));
-	background: var(--teal-soft);
-	border: 1px solid var(--teal);
+	color: var(--primary-hover, var(--primary));
+	background: var(--primary-soft);
+	border: 1px solid var(--primary);
 	border-radius: 8px;
 	cursor: pointer;
 	display: inline-flex;
@@ -58,7 +58,7 @@
 }
 
 .marketing-modal-link:hover {
-	background: var(--teal);
+	background: var(--primary);
 	color: var(--paper-strong, var(--paper));
 	text-decoration: none;
 }

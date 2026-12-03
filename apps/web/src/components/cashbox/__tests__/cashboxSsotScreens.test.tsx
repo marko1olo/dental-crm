@@ -213,6 +213,23 @@ describe("Domain 4 SSOT Cashbox & Shift Screens Invariants", () => {
 				<CashShiftJournalView
 					clinicName="ООО «ДЕНТЕ СТОМАТОЛОГИЯ»"
 					cashierFullName="Администратор Кассы"
+					initialShifts={[
+						{
+							id: "shift-test-1",
+							shiftNumber: 42,
+							status: "open",
+							openedAt: "2026-12-02T09:00:00.000Z",
+							cashierName: "Администратор Кассы",
+							incomeTotalRub: 18500,
+							incomeCashRub: 6000,
+							incomeElectronicRub: 9500,
+							incomeSbpRub: 3000,
+							refundTotalRub: 0,
+							advanceOffsetRub: 0,
+							ofdStatus: "delivered",
+							zReportNumber: "Z-0042",
+						},
+					]}
 				/>
 			);
 
@@ -236,9 +253,9 @@ describe("Domain 4 SSOT Cashbox & Shift Screens Invariants", () => {
 			const hasOpenShiftBtn = html.includes("data-testid=\"btn-journal-open-shift\"");
 			assert.ok(hasCloseShiftBtn || hasOpenShiftBtn, "Must have exactly 1 shift lifecycle primary CTA");
 
-			// 6. Desktop table and mobile grouped cards classes
-			assert.ok(html.includes("hidden md:block"), "Must have desktop table container");
-			assert.ok(html.includes("md:hidden"), "Must have mobile cards container");
+			// 6. Desktop table and mobile grouped cards classes (DenteVirtualTable)
+			assert.ok(html.includes("max-md:hidden"), "Must have desktop table container");
+			assert.ok(html.includes("max-md:flex"), "Must have mobile cards container");
 		});
 	});
 

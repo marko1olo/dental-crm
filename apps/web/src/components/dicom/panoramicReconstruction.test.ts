@@ -434,13 +434,17 @@ describe("Panoramic Reconstruction, CPR Math & Implant Safety Engine (Mandates 8
 	});
 
 	it("10. Misch Bone Quality Engine classifies D1..D5 HU zones and computes clinical drilling advice", async () => {
-		const { classifyHUToMisch } = await import("../radiology/boneDensityMischMath.js");
-		const d1 = classifyHUToMisch(1400);
+		const { classifyHUToMisch, computeHUZoneProfile, analyzeMischBoneQuality } = await import(
+			"../radiology/boneDensityMischMath.js"
+		);
+		assert.equal(classifyHUToMisch(1400), "D1");
+		const d1 = analyzeMischBoneQuality(computeHUZoneProfile(1400, 1400, 1400));
 		assert.equal(d1.mischClass, "D1");
 		assert.equal(d1.corticalTapRequired, true);
 		assert.ok(d1.clinicalAdvice.length > 0);
 
-		const d5 = classifyHUToMisch(90);
+		assert.equal(classifyHUToMisch(90), "D5");
+		const d5 = analyzeMischBoneQuality(computeHUZoneProfile(90, 90, 90));
 		assert.equal(d5.mischClass, "D5");
 		assert.equal(d5.underdrillingRecommended, true);
 		assert.ok(d5.clinicalDrillingRecommendation.length > 0);

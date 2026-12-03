@@ -32,8 +32,8 @@
 	width: 22px;
 	height: 22px;
 	border-radius: 50%;
-	background: var(--teal-soft);
-	color: var(--teal-dark, var(--teal));
+	background: var(--primary-soft);
+	color: var(--primary-hover, var(--primary));
 	font-size: 11px;
 	font-weight: 700;
 	display: flex;
@@ -64,10 +64,10 @@
 .marketing-funnel-cr {
 	font-size: 11px;
 	font-weight: 600;
-	color: var(--teal);
+	color: var(--primary);
 	padding: 1px 6px;
 	border-radius: 4px;
-	background: var(--teal-soft);
+	background: var(--primary-soft);
 }
 
 /* Self Booking vs Telephony Comparison Pill */

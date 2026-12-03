@@ -226,22 +226,26 @@ export const EgiszCertificatesHubModal: React.FC<EgiszCertificatesHubModalProps>
 			<div className="space-y-4">
 				<DenteSegmented<EgiszHubSection>
 					ariaLabel="Разделы справок и ЕГИСЗ"
+					className="max-sm:flex-wrap max-sm:overflow-visible max-sm:w-full"
 					value={activeSection}
 					onChange={setActiveSection}
 					options={[
 						{
 							value: "queue",
 							label: "Фоновый журнал",
+							shortLabel: "Журнал",
 							icon: <Archive className="w-4 h-4" strokeWidth={1.75} />,
 						},
 						{
 							value: "tax_deduction",
 							label: "Справка для налогового вычета",
+							shortLabel: "Вычет 13%",
 							icon: <Receipt className="w-4 h-4" strokeWidth={1.75} />,
 						},
 						{
 							value: "extracts",
 							label: "Выписки и справки",
+							shortLabel: "Выписки",
 							icon: <FileText className="w-4 h-4" strokeWidth={1.75} />,
 						},
 					]}

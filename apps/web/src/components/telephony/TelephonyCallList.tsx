@@ -69,7 +69,7 @@ export const TelephonyCallList: React.FC<TelephonyCallListProps> = ({
 						placeholder="Поиск по номеру или ФИО..."
 						data-testid="telephony-search-input"
 						style={{ paddingLeft: "2.35rem" }}
-						className="w-full pr-3 h-9 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:outline-hidden focus:ring-1 focus:ring-[var(--primary)] transition-all"
+						className="w-full pr-3 h-9 max-md:min-h-[44px] max-md:h-11 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)] placeholder:text-[var(--ink-muted)] focus:outline-hidden focus:ring-1 focus:ring-[var(--primary)] transition-all"
 					/>
 				</div>
 
@@ -81,7 +81,7 @@ export const TelephonyCallList: React.FC<TelephonyCallListProps> = ({
 							size="sm"
 							type="button"
 							onClick={() => onFilterChange(tab.id)}
-							className={`px-2.5 py-1 h-7 min-h-0 text-xs font-medium rounded-lg border shrink-0 ${
+							className={`px-2.5 py-1 h-7 max-md:min-h-[44px] min-h-0 text-xs font-medium rounded-lg border shrink-0 ${
 								activeFilter === tab.id
 									? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]"
 									: "border-[var(--line)] bg-[var(--paper)] text-[var(--ink-secondary)] hover:bg-[var(--paper-secondary)]"
@@ -96,8 +96,12 @@ export const TelephonyCallList: React.FC<TelephonyCallListProps> = ({
 			{/* Call List (iOS Phone Recents Style) */}
 			<div className="flex-1 overflow-y-auto space-y-1.5 p-2 bg-[var(--paper)]">
 				{calls.length === 0 ? (
-					<div className="p-8 text-center text-sm text-[var(--ink-muted)]">
-						Звонков по заданным критериям не найдено
+					<div className="py-10 px-4 flex flex-col items-center text-center gap-2 text-[var(--ink-muted)]">
+						<PhoneIncoming className="w-8 h-8 text-[var(--ink-muted)]/60" />
+						<div className="text-sm font-semibold text-[var(--ink)]">Журнал звонков пуст</div>
+						<p className="text-xs max-w-xs">
+							Входящие и исходящие вызовы регистратуры отобразятся здесь автоматически. Для исходящего звонка переключитесь на вкладку «Набор».
+						</p>
 					</div>
 				) : (
 					calls.map((call) => {
@@ -140,16 +144,16 @@ export const TelephonyCallList: React.FC<TelephonyCallListProps> = ({
 										{maskPhoneRu(call.phone)}
 									</div>
 									<div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-										<span className={`text-[10px] px-1.5 py-0.5 rounded-md font-medium border ${typeCfg.badgeClass}`}>
+										<span className={`text-[11px] px-1.5 py-0.5 rounded-md font-medium border ${typeCfg.badgeClass}`}>
 											{typeCfg.shortLabel}
 										</span>
 										{call.durationSeconds > 0 && (
-											<span className="text-[10px] text-[var(--ink-muted)]">
+											<span className="text-[11px] text-[var(--ink-muted)]">
 												{formatCallDuration(call.durationSeconds)}
 											</span>
 										)}
 										{call.hasRecording && (
-											<span className="text-[10px] px-1.5 py-0.5 rounded-md bg-[var(--paper)] text-[var(--ink-secondary)] border border-[var(--line)] flex items-center gap-1">
+											<span className="text-[11px] px-1.5 py-0.5 rounded-md bg-[var(--paper)] text-[var(--ink-secondary)] border border-[var(--line)] flex items-center gap-1">
 												<Volume2 className="w-2.5 h-2.5" />
 												Аудио
 											</span>

@@ -1,5 +1,5 @@
-import { Layers } from "lucide-react";
-import type React from "react";
+import { ChevronDown, ChevronUp, Layers } from "lucide-react";
+import React, { useState } from "react";
 import {
 	getAllWarrantyPresets,
 	STAR_COMPOSITE_QUICK_PRESET,
@@ -54,10 +54,19 @@ export const WarrantyCategoryPresetsBar: React.FC<WarrantyCategoryPresetsBarProp
 			p.category !== "implant_fixture",
 	);
 
+	const [showMobilePresets, setShowMobilePresets] = useState(false);
+
 	const cardBtnClass = (active: boolean) =>
-		`warranty-unified-card !h-auto !p-3 !flex-col !items-start !justify-between !text-left whitespace-normal ${
+		`warranty-unified-card !h-auto !p-3 !flex-col !items-start !justify-between !text-left whitespace-normal [&>span]:flex [&>span]:flex-col [&>span]:items-stretch [&>span]:gap-1.5 [&>span]:whitespace-normal [&>span]:overflow-visible [&>span]:w-full ${
 			active ? "active border-[var(--primary)] bg-[var(--paper-soft)] shadow-xs" : ""
 		}`;
+
+	const presetsCount =
+		(compositeQp ? 1 : 0) +
+		(emaxQp ? 1 : 0) +
+		(zirconiaQp ? 1 : 0) +
+		(implantQp ? 1 : 0) +
+		otherPresets.length;
 
 	return (
 		<div className="warranty-card-section">
@@ -68,7 +77,19 @@ export const WarrantyCategoryPresetsBar: React.FC<WarrantyCategoryPresetsBarProp
 				</h4>
 			</div>
 
-			<div className="warranty-presets-unified-grid">
+			<div className="md:hidden mb-2">
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					className="w-full justify-between max-md:min-h-[44px]"
+					onClick={() => setShowMobilePresets((prev) => !prev)}
+					rightIcon={showMobilePresets ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+				>
+					{showMobilePresets ? "Скрыть регламенты" : `Выбрать регламент (${presetsCount})`}
+				</DenteButton>
+			</div>
+
+			<div className={`${showMobilePresets ? "grid" : "hidden md:grid"} warranty-presets-unified-grid`}>
 				{compositeQp && (
 					<DenteButton
 						variant="secondary"

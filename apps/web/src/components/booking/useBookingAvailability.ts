@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { clientLogger } from "../../utils/logger";
-import type { BookingDoctorData, BookingSlotItem } from "./contracts/bookingContracts";
+import { fetchDefaultClinicOrgId } from "./engine/bookingWorkflowHelpers";
 import { useBookingDoctorsQuery } from "./hooks/useBookingDoctorsQuery";
 import { useBookingSlotsQuery } from "./hooks/useBookingSlotsQuery";
 
@@ -29,25 +29,8 @@ export function useBookingAvailability({
 		const timeoutId = setTimeout(() => {
 			controller?.abort();
 		}, 7000);
-		fetch(`${apiBaseUrl}/default-clinic?allowDefault=1`, controller ? { signal: controller.signal } : {})
-			.then(async (res) => {
-				if (!res.ok) return null;
-				let raw: unknown = null;
-				try {
-					raw = await res.json();
-				} catch (jsonErr: unknown) {
-					if (!isCancelled) {
-						clientLogger.warn("[useBookingAvailability] Invalid JSON response", jsonErr);
-					}
-					return null;
-				}
-				return raw && typeof raw === "object" && "data" in raw ? (raw as { data: unknown }).data : raw;
-			})
-			.then((data) => {
-				const resolvedOrgId =
-					data && typeof data === "object" && "organizationId" in data
-						? (data as { organizationId?: string }).organizationId
-						: undefined;
+		fetchDefaultClinicOrgId(apiBaseUrl, controller?.signal)
+			.then((resolvedOrgId) => {
 				if (!isCancelled && resolvedOrgId) setEffectiveOrgId(resolvedOrgId);
 			})
 			.catch((err: unknown) => {

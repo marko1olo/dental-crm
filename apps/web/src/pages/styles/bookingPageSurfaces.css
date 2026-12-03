@@ -57,16 +57,16 @@
 }
 
 .PublicBookingWidget-root .dbw-slot-btn.selected {
-	background: var(--teal, #0d9488) !important;
-	color: #ffffff !important;
-	border-color: var(--teal, #0d9488) !important;
+	background: var(--primary);
+	color: #ffffff;
+	border-color: var(--primary);
 }
 
 [data-theme="dark"] .PublicBookingWidget-root .dbw-slot-btn.selected,
 .dark .PublicBookingWidget-root .dbw-slot-btn.selected {
-	background: #0d9488 !important;
-	color: #ffffff !important;
-	border-color: #2dd4bf !important;
+	background: var(--primary);
+	color: #ffffff;
+	border-color: var(--primary);
 }
 
 /* 3. Форма ввода телефона и контактных данных (100% непрозрачность) */

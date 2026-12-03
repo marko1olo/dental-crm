@@ -4,6 +4,7 @@ import { Camera, Check, CheckCircle, RefreshCw, Upload, Smartphone, AlertCircle,
 import { compressChairsidePhotoToBlobUrl } from "../chairsidePhotoCompressor";
 import { showToast } from "../../GlobalToast";
 import { logger } from "../../../utils/logger";
+import { DenteButton } from "../../ui/DenteButton";
 
 export interface MobilePhotoSlot {
 	id: string;
@@ -264,7 +265,7 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 	if (isLoadingSession) {
 		return (
 			<div className="min-h-screen bg-[var(--paper)] text-[var(--ink)] flex flex-col items-center justify-center p-6 gap-3">
-				<RefreshCw size={36} className="animate-spin text-[var(--teal)]" />
+				<RefreshCw size={36} className="animate-spin text-[var(--primary)]" />
 				<h2 className="text-base font-bold m-0">Подключение к креслу врача...</h2>
 				<p className="text-xs text-[var(--muted)] m-0">Синхронизация карты пациента</p>
 			</div>
@@ -279,14 +280,16 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 				</div>
 				<h2 className="text-lg font-bold m-0 text-[var(--danger,#ef4444)]">Сессия не активна</h2>
 				<p className="text-sm text-[var(--muted)] max-w-xs m-0 leading-relaxed">{error}</p>
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="lg"
 					onClick={() => token && fetchSession(token)}
-					className="primary-button min-h-[48px] px-6 rounded-xl font-bold flex items-center gap-2 bg-[var(--primary)] text-white shadow-md active:scale-95"
+					leftIcon={<RefreshCw size={16} />}
+					className="min-h-[48px] px-6 rounded-xl font-bold shadow-md"
 				>
-					<RefreshCw size={16} />
-					<span>Попробовать снова</span>
-				</button>
+					Попробовать снова
+				</DenteButton>
 			</div>
 		);
 	}
@@ -310,13 +313,13 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 			{/* Мобильная шапка Apple HIG (<= 56px, 1 строка) */}
 			<header className="sticky top-0 z-30 flex items-center justify-between px-4 h-14 bg-[var(--paper)]/95 backdrop-blur-md border-b border-[var(--line)]">
 				<div className="flex items-center gap-2.5 truncate">
-					<div className="w-8 h-8 rounded-lg bg-teal-500/10 text-[var(--teal)] flex items-center justify-center border border-teal-500/20 shrink-0">
+					<div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center border border-[var(--primary)]/20 shrink-0">
 						<Smartphone size={16} />
 					</div>
 					<div className="truncate">
 						<div className="text-xs font-bold truncate flex items-center gap-1.5">
 							<span>{sessionData?.patientInitials || "Пациент"}</span>
-							<span className="text-[10px] font-normal text-teal-600 dark:text-teal-400 bg-teal-500/10 px-1.5 py-0.2 rounded-full">
+							<span className="text-[10px] font-normal text-[var(--primary)] bg-[var(--primary-soft)] px-1.5 py-0.2 rounded-full">
 								{uploadedCount}/{totalSlotsCount}
 							</span>
 						</div>
@@ -327,7 +330,7 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 				</div>
 
 				<div className="flex items-center gap-1">
-					<span className="text-[11px] font-bold text-[var(--teal)] px-2 py-1 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]">
+					<span className="text-[11px] font-bold text-[var(--primary)] px-2 py-1 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]">
 						DENTE Мост
 					</span>
 				</div>
@@ -342,7 +345,7 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 							Текущий ракурс
 						</span>
 						{uploadedSlots[selectedSlotId] && (
-							<span className="flex items-center gap-1 text-[11px] font-bold text-[var(--teal,#0d9488)] bg-[var(--teal-subtle,rgba(13,148,136,0.1))] px-2 py-0.5 rounded-full border border-[var(--teal,#0d9488)]/20">
+							<span className="flex items-center gap-1 text-[11px] font-bold text-[var(--primary)] bg-[var(--primary-soft)] px-2 py-0.5 rounded-full border border-[var(--primary)]/20">
 								<Check size={12} />
 								<span>Снимок сделан</span>
 							</span>
@@ -367,18 +370,20 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 							const isDone = Boolean(uploadedSlots[slot.id]);
 
 							return (
-								<button
+								<DenteButton
 									key={slot.id}
 									type="button"
+									variant="secondary"
+									size="lg"
 									onClick={() => setSelectedSlotId(slot.id)}
-									className={`min-h-[52px] p-2.5 rounded-xl border text-left flex items-center justify-between gap-2 transition-all cursor-pointer ${
+									className={`min-h-[52px] p-2.5 rounded-xl justify-between gap-2 text-left font-normal ${
 										isSelected
-											? "border-teal-500 bg-teal-500/10 shadow-xs"
-											: "border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)]"
+											? "border-[var(--primary)] bg-[var(--primary-soft)] shadow-xs"
+											: ""
 									}`}
 								>
-									<div className="truncate">
-										<div className={`text-xs font-bold truncate ${isSelected ? "text-[var(--teal)]" : "text-[var(--ink)]"}`}>
+									<div className="truncate flex-1 text-left">
+										<div className={`text-xs font-bold truncate ${isSelected ? "text-[var(--primary)]" : "text-[var(--ink)]"}`}>
 											{slot.shortLabelRu}
 										</div>
 										<div className="text-[10px] text-[var(--muted)] truncate">
@@ -388,16 +393,16 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 
 									<div className="shrink-0">
 										{isDone ? (
-											<div className="w-6 h-6 rounded-full bg-[var(--teal-subtle,rgba(13,148,136,0.15))] text-[var(--teal,#0d9488)] flex items-center justify-center">
+											<div className="w-6 h-6 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] flex items-center justify-center">
 												<Check size={14} />
 											</div>
 										) : (
-											<div className={`w-6 h-6 rounded-full border flex items-center justify-center ${isSelected ? "border-teal-500 text-teal-600" : "border-[var(--line)] text-[var(--muted)]"}`}>
+											<div className={`w-6 h-6 rounded-full border flex items-center justify-center ${isSelected ? "border-[var(--primary)] text-[var(--primary)]" : "border-[var(--line)] text-[var(--muted)]"}`}>
 												<Camera size={12} />
 											</div>
 										)}
 									</div>
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>
@@ -434,27 +439,23 @@ export const MobilePhotoUploadPage: React.FC<MobilePhotoUploadPageProps> = ({ to
 
 			{/* Фиксированная нижняя панель Apple HIG (Natural Thumb Zone) */}
 			<div className="fixed bottom-0 inset-x-0 p-4 bg-[var(--paper)]/95 backdrop-blur-md border-t border-[var(--line)] shadow-lg z-40">
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="lg"
+					fullWidth
 					onClick={triggerCamera}
 					aria-disabled={isUploading}
-					className="w-full h-14 rounded-2xl bg-[var(--primary)] hover:opacity-95 active:scale-[0.98] text-white font-bold text-base flex items-center justify-center gap-2.5 shadow-md cursor-pointer transition-all"
+					leftIcon={isUploading ? <RefreshCw size={20} className="animate-spin" /> : <Camera size={22} />}
+					className="h-14 rounded-2xl font-bold text-base shadow-md"
 					data-testid="btn-mobile-take-photo"
 				>
-					{isUploading ? (
-						<>
-							<RefreshCw size={20} className="animate-spin" />
-							<span>Сжатие и отправка на ПК...</span>
-						</>
-					) : (
-						<>
-							<Camera size={22} />
-							<span>
-								{uploadedSlots[selectedSlotId] ? "Переснять ракурс" : `Снять «${activeSlot.shortLabelRu}»`}
-							</span>
-						</>
-					)}
-				</button>
+					{isUploading
+						? "Сжатие и отправка на ПК..."
+						: uploadedSlots[selectedSlotId]
+							? "Переснять ракурс"
+							: `Снять «${activeSlot.shortLabelRu}»`}
+				</DenteButton>
 			</div>
 		</div>
 	);

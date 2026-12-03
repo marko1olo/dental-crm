@@ -5,7 +5,7 @@
  * Мандаты: 8b (<=300 строк), 8ze (Apple HIG, тач >=44x44px).
  */
 
-import React from "react";
+import React, { useState } from "react";
 import { DenteButton } from "../ui/DenteButton";
 import {
 	OHI_S_PRESETS,
@@ -25,8 +25,10 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 	setOhisTeeth,
 	selectedOhiS,
 }) => {
+	const [mobileActiveTooth, setMobileActiveTooth] = useState<number>(CANONICAL_OHI_S_TEETH[0]?.toothNumber ?? 16);
+
 	return (
-		<div className="space-y-2.5 p-3.5 bg-[var(--paper)] border border-[var(--line)] rounded-xl">
+		<div className="space-y-1.5 sm:space-y-2 p-2 sm:p-2.5 bg-[var(--paper)] border border-[var(--line)] rounded-xl">
 			<div className="flex items-center justify-between flex-wrap gap-2">
 				<div className="flex items-center gap-2">
 					<span className="text-xs font-semibold text-[var(--ink-muted)]">
@@ -52,14 +54,42 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 				</DenteButton>
 			</div>
 
-			{/* Сетка 6 индексных зубов: адаптив 1 колонка на экранах <sm, 3 на sm, 6 на lg */}
-			<div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+			{/* Мобильный переключатель индексных зубов */}
+			<div className="grid grid-cols-6 gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] sm:hidden" role="tablist" aria-label="Индексные зубы OHI-S">
+				{CANONICAL_OHI_S_TEETH.map((t) => {
+					const cur = ohisTeeth[t.toothNumber] ?? { debris: 0, calculus: 0 };
+					const isSelected = mobileActiveTooth === t.toothNumber;
+					return (
+						<DenteButton
+							key={t.toothNumber}
+							type="button"
+							variant="ghost"
+							size="sm"
+							role="tab"
+							aria-selected={isSelected}
+							onClick={() => setMobileActiveTooth(t.toothNumber)}
+							className={`min-h-[44px] h-auto px-1 py-1 rounded-lg text-xs font-semibold justify-center [&>span]:w-full [&>span]:flex [&>span]:flex-col [&>span]:items-center [&>span]:leading-tight [&>span]:overflow-visible ${
+								isSelected
+									? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
+									: "text-[var(--ink-muted)]"
+							}`}
+						>
+							<span className="font-mono text-[11px]">{t.toothNumber}</span>
+							<span className="text-[11px] text-[var(--primary)] leading-tight">{cur.debris}/{cur.calculus}</span>
+						</DenteButton>
+					);
+				})}
+			</div>
+
+			{/* Сетка 6 индексных зубов: компактно на мобильном через селектор, 3 на sm, 6 на lg */}
+			<div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-2">
 				{CANONICAL_OHI_S_TEETH.map((t) => {
 					const current = ohisTeeth[t.toothNumber] ?? { debris: 0, calculus: 0 };
+					const isMobileActive = mobileActiveTooth === t.toothNumber;
 					return (
 						<div
 							key={t.toothNumber}
-							className="p-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-center flex flex-col gap-2"
+							className={`p-1.5 sm:p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-center flex-col gap-1 sm:gap-1.5 ${isMobileActive ? "flex" : "hidden sm:flex"}`}
 						>
 							<div className="text-xs font-bold text-[var(--ink)]">{t.surfaceLabelRu}</div>
 
@@ -120,7 +150,7 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 			</div>
 
 			{/* Быстрые пресеты для совместимости с автотестами */}
-			<div className="flex items-center gap-1.5 pt-1 border-t border-[var(--line-subtle)] overflow-x-auto text-xs">
+			<div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1 sm:gap-1.5 pt-1 border-t border-[var(--line-subtle)] text-xs">
 				{OHI_S_PRESETS.map((preset) => (
 					<DenteButton
 						key={preset.id}
@@ -139,7 +169,7 @@ export const HygieneStudioOhisSection: React.FC<HygieneStudioOhisSectionProps> =
 								setOhisTeeth({ 16: { debris: 2, calculus: 1 }, 11: { debris: 2, calculus: 1 }, 26: { debris: 2, calculus: 2 }, 31: { debris: 2, calculus: 1 }, 36: { debris: 1, calculus: 1 }, 46: { debris: 2, calculus: 2 } });
 							}
 						}}
-						className="h-auto px-2 py-0.5 rounded-md bg-[var(--paper-soft)] hover:bg-[var(--paper)] font-semibold text-[11px] shrink-0"
+						className="w-full sm:w-auto min-h-[44px] sm:min-h-[28px] h-auto px-2 py-1 rounded-md bg-[var(--paper-soft)] hover:bg-[var(--paper)] font-semibold text-[11px] shrink-0 whitespace-normal [&>span]:whitespace-normal [&>span]:overflow-visible [&>span]:text-center [&>span]:leading-tight"
 					>
 						{preset.label}
 					</DenteButton>

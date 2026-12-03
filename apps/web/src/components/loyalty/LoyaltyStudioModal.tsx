@@ -121,6 +121,7 @@ export const LoyaltyStudioModal: React.FC<LoyaltyStudioModalProps> = (props) => 
 			<div className="space-y-4">
 				<DenteSegmented<typeof state.activeTab>
 					ariaLabel="Разделы программы лояльности"
+					className="max-sm:flex-wrap max-sm:overflow-visible max-sm:w-full"
 					value={state.activeTab}
 					onChange={state.setActiveTab}
 					options={[

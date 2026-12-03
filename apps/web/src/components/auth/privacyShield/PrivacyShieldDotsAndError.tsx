@@ -27,8 +27,8 @@ export function PrivacyShieldDotsAndError({ pin, errorText }: PrivacyShieldDotsA
 								width: "14px",
 								height: "14px",
 								borderRadius: "50%",
-								backgroundColor: isFilled ? "#2dd4bf" : "rgba(255, 255, 255, 0.2)",
-								boxShadow: isFilled ? "0 0 10px rgba(45, 212, 191, 0.8)" : "none",
+								backgroundColor: isFilled ? "var(--primary, #0d9488)" : "rgba(255, 255, 255, 0.2)",
+								boxShadow: isFilled ? "0 0 10px rgba(13, 148, 136, 0.65)" : "none",
 								transform: isFilled ? "scale(1.2)" : "scale(1)",
 								transition: "all 0.15s cubic-bezier(0.4, 0, 0.2, 1)",
 							}}

@@ -25,6 +25,7 @@ import {
 	type DocumentType,
 } from "./documentScannerEngine";
 import type { useScannerCockpit } from "./useScannerCockpit";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface ScannerDocumentStageProps {
 	cockpit: ReturnType<typeof useScannerCockpit>;
@@ -121,16 +122,18 @@ export const ScannerDocumentStage: React.FC<ScannerDocumentStageProps> = ({ cock
 					{DOCUMENT_PRESETS_LIST.map((p) => {
 						const isSelected = selectedDocType === p.id;
 						return (
-							<button
+							<DenteButton
 								key={p.id}
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => setSelectedDocType(p.id)}
+								leftIcon={renderPresetIcon(p.icon, 15)}
 								className={`scanner-preset-btn ${isSelected ? "active" : ""}`}
 								title={p.title}
 							>
-								{renderPresetIcon(p.icon, 15)}
-								<span>{p.shortTitle}</span>
-							</button>
+								{p.shortTitle}
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -172,15 +175,17 @@ export const ScannerDocumentStage: React.FC<ScannerDocumentStageProps> = ({ cock
 									<p className="text-xs text-[var(--muted)] mb-4 max-w-sm">
 										Подключите веб-камеру/документ-сканер либо загрузите PDF или изображение документа с диска:
 									</p>
-									<button
+									<DenteButton
 										type="button"
+										variant="secondary"
+										size="sm"
 										data-testid="scanner-fallback-file-button"
 										onClick={() => fileInputRef.current?.click()}
+										leftIcon={<Folder size={15} />}
 										className="scanner-secondary-btn"
 									>
-										<Folder size={15} />
-										<span>Выбрать файл с диска</span>
-									</button>
+										Выбрать файл с диска
+									</DenteButton>
 								</div>
 							) : (
 								<div className="relative w-full h-full flex items-center justify-center">
@@ -221,7 +226,7 @@ export const ScannerDocumentStage: React.FC<ScannerDocumentStageProps> = ({ cock
 								(capturedBlob.type === "application/pdf" ||
 									(capturedBlob as File).name?.toLowerCase().endsWith(".pdf")) ? (
 								<div className="scanner-pdf-card">
-									<FileText size={44} className="text-[var(--teal)] mb-3" />
+									<FileText size={44} className="text-[var(--primary)] mb-3" />
 									<span className="text-sm font-bold text-[var(--ink)] mb-1">
 										{(capturedBlob as File).name || `${preset.shortTitle}.pdf`}
 									</span>
@@ -245,7 +250,7 @@ export const ScannerDocumentStage: React.FC<ScannerDocumentStageProps> = ({ cock
 
 				{/* OCR Telemetry Strip */}
 				{ocrSummary && (
-					<div className="flex items-center gap-2 border-t border-[var(--line)] bg-[var(--teal-surface)] px-4 py-2.5 text-xs text-[var(--teal-dark)] font-medium">
+					<div className="flex items-center gap-2 border-t border-[var(--line)] bg-[var(--primary-soft)] px-4 py-2.5 text-xs text-[var(--primary)] font-medium">
 						<Info size={15} className="shrink-0" />
 						<span>{ocrSummary}</span>
 					</div>
@@ -262,68 +267,80 @@ export const ScannerDocumentStage: React.FC<ScannerDocumentStageProps> = ({ cock
 								{ id: "original", label: "Оригинал" },
 							] as const
 						).map((f) => (
-							<button
+							<DenteButton
 								key={f.id}
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => setFilterMode(f.id as DocumentFilterMode)}
 								className={`scanner-filter-btn ${filterMode === f.id ? "active" : ""}`}
 							>
 								{f.label}
-							</button>
+							</DenteButton>
 						))}
 					</div>
 
 					<div className="scanner-action-buttons">
 						{isCapturing ? (
 							<>
-								<button
+								<DenteButton
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() => fileInputRef.current?.click()}
+									leftIcon={<Folder size={14} />}
 									className="scanner-secondary-btn"
 								>
-									<Folder size={14} />
-									<span>Файл</span>
-								</button>
+									Файл
+								</DenteButton>
 								{cameraError ? (
-									<button
+									<DenteButton
 										type="button"
+										variant="secondary"
+										size="sm"
 										data-testid="scanner-capture-button"
 										onClick={() => fileInputRef.current?.click()}
+										leftIcon={<Folder size={14} />}
 										className="scanner-secondary-btn"
 									>
-										<Folder size={14} />
-										<span>Выбрать файл</span>
-									</button>
+										Выбрать файл
+									</DenteButton>
 								) : (
-									<button
+									<DenteButton
 										type="button"
+										variant="secondary"
+										size="sm"
 										data-testid="scanner-capture-button"
 										onClick={handleCapture}
+										leftIcon={<Camera size={14} />}
 										className="scanner-secondary-btn"
 									>
-										<Camera size={14} />
-										<span>Сфотографировать</span>
-									</button>
+										Сфотографировать
+									</DenteButton>
 								)}
 							</>
 						) : (
 							<>
-								<button
+								<DenteButton
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={handleRotate}
+									leftIcon={<RotateCw size={14} />}
 									className="scanner-secondary-btn"
 									title="Повернуть на 90 градусов"
 								>
-									<RotateCw size={14} />
-									<span>{rotationDeg}°</span>
-								</button>
-								<button
+									{`${rotationDeg}°`}
+								</DenteButton>
+								<DenteButton
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={handleRetake}
 									className="scanner-secondary-btn"
 								>
 									Переснять
-								</button>
+								</DenteButton>
 							</>
 						)}
 					</div>

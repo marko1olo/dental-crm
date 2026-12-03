@@ -28,6 +28,7 @@ import { DsdEmptyState } from './DsdEmptyState';
 import { showToast } from '../../GlobalToast';
 import { compressChairsidePhotoToBlobUrl } from '../chairsidePhotoCompressor';
 import { denteClinicalMutationHeaders } from '../../../lib/denteRequestHeaders';
+import { DenteButton } from '../../ui/DenteButton';
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
 
@@ -447,7 +448,7 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 			data-testid="digital-smile-design-modal"
 			data-qa="dsd-aesthetic-studio-modal"
 		>
-			<div className="relative w-full h-full max-w-7xl max-h-[96vh] max-sm:max-h-full bg-[var(--paper,#ffffff)] dark:bg-[var(--paper,#0f172a)] border border-[var(--line,#cbd5e1)] rounded-none sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[var(--ink,#0f172a)]">
+			<div className="relative w-full h-full max-w-7xl max-h-[96vh] max-sm:max-h-full bg-[var(--paper)] border border-[var(--line)] rounded-none sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden text-[var(--ink)]">
 				{/* Apple HIG: Mobile Drag Handle */}
 				<div
 					className="sm:hidden w-9 h-1.5 bg-[var(--line)] rounded-full mx-auto my-2 shrink-0"
@@ -467,35 +468,39 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 				/>
 
 				{/* Переключатель мобильных вкладок (Apple Segmented Control на смартфонах) */}
-				<div className="sm:hidden px-3 py-1.5 border-b border-[var(--line,#cbd5e1)] bg-[var(--paper-soft,#f8fafc)] flex shrink-0">
-					<div className="grid grid-cols-2 w-full p-0.5 rounded-xl bg-[var(--line,#cbd5e1)]/50">
-						<button
+				<div className="sm:hidden px-3 py-1.5 border-b border-[var(--line)] bg-[var(--paper-soft)] flex shrink-0">
+					<div className="grid grid-cols-2 w-full p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)]">
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => setActiveMobileTab('canvas')}
-							className={`py-1.5 text-xs font-bold rounded-lg transition ${
+							className={`!px-1 text-xs font-bold rounded-lg ${
 								activeMobileTab === 'canvas'
-									? 'bg-[var(--paper,#ffffff)] text-[var(--teal,#0d9488)] shadow-xs'
-									: 'text-[var(--muted,#64748b)]'
+									? 'bg-[var(--paper)] text-[var(--primary)] shadow-xs'
+									: 'text-[var(--muted)]'
 							}`}
 						>
-							Холст и направляющие
-						</button>
-						<button
+							Холст и сетка
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => setActiveMobileTab('metrics')}
-							className={`py-1.5 text-xs font-bold rounded-lg transition ${
+							className={`text-xs font-bold rounded-lg ${
 								activeMobileTab === 'metrics'
-									? 'bg-[var(--paper,#ffffff)] text-[var(--teal,#0d9488)] shadow-xs'
-									: 'text-[var(--muted,#64748b)]'
+									? 'bg-[var(--paper)] text-[var(--primary)] shadow-xs'
+									: 'text-[var(--muted)]'
 							}`}
 						>
 							Замеры и ЗТЛ
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 
 				{/* 2. Основная рабочая область: Сплит-экран */}
-				<div className="flex-1 flex overflow-hidden">
+				<div className="flex-1 min-h-0 flex overflow-hidden">
 					{/* Интерактивный холст (слева) или честный Empty State */}
 					<div
 						className={`flex-1 relative flex items-center justify-center p-2 sm:p-4 bg-[var(--paper-soft)] overflow-hidden ${

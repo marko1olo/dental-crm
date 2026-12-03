@@ -94,11 +94,14 @@ export function useDmsStudioState({
 			return contracts.map((c) => ({
 				id: c.id,
 				key: c.insurerKey || c.id,
-				shortNameRu: c.companyName,
-				fullNameRu: c.companyName,
+				shortNameRu: c.companyName.replace(/СОГАЗ/g, "Согаз"),
+				fullNameRu: c.companyName.replace(/СОГАЗ/g, "Согаз"),
 			}));
 		}
-		return DMS_INSURANCE_COMPANIES_CATALOG.slice(0, 6);
+		return DMS_INSURANCE_COMPANIES_CATALOG.slice(0, 6).map((c) => ({
+			...c,
+			shortNameRu: c.shortNameRu.replace(/СОГАЗ/g, "Согаз"),
+		}));
 	}, [contracts]);
 
 	const currentInsurerTitle = useMemo(() => {

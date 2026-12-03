@@ -31,7 +31,7 @@ export const HygieneStudioProtocolSection: React.FC<HygieneStudioProtocolSection
 					</span>
 				</div>
 
-				<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+				<div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-2">
 					{CLEANING_PROTOCOLS.map((proto) => {
 						const isSelected = selectedProtocol.id === proto.id;
 						return (
@@ -42,27 +42,27 @@ export const HygieneStudioProtocolSection: React.FC<HygieneStudioProtocolSection
 								size="md"
 								data-testid={`hygiene-protocol-${proto.id}`}
 								onClick={() => setSelectedProtocol(proto)}
-								className={`h-auto p-3.5 text-left rounded-xl border flex-col items-stretch justify-between min-h-[110px] whitespace-normal ${
+								className={`!h-auto p-1.5 sm:p-2 text-left rounded-xl border flex-col items-stretch justify-between min-h-[56px] sm:min-h-[70px] whitespace-normal [&>span]:whitespace-normal [&>span]:overflow-visible [&>span]:w-full ${
 									isSelected
 										? "border-[var(--primary)] ring-2 ring-[var(--primary)]/20 bg-[var(--primary-soft)]"
 										: "border-[var(--line)] bg-[var(--paper)] hover:border-[var(--primary)]/50"
 								}`}
 							>
 								<div className="w-full">
-									<div className="flex items-center justify-between">
+									<div className="flex items-center justify-between gap-2">
 										<span className="text-sm font-bold text-[var(--ink)]">
 											{proto.title}
 										</span>
-										<span className="text-xs font-semibold px-2 py-0.5 rounded bg-[var(--paper-soft)] text-[var(--ink)]">
+										<span className="text-xs font-semibold px-2 py-0.5 rounded bg-[var(--paper-soft)] text-[var(--ink)] shrink-0">
 											{proto.primaryService.priceRub.toLocaleString("ru-RU")} ₽
 										</span>
 									</div>
-									<p className="text-xs text-[var(--ink-muted)] mt-1.5 leading-relaxed font-normal">
+									<p className="text-xs text-[var(--ink-muted)] mt-0.5 leading-snug font-normal">
 										{proto.description}
 									</p>
 								</div>
 
-								<div className="w-full flex items-center justify-between text-[11px] text-[var(--ink-muted)] pt-2 border-t border-[var(--line-subtle)] mt-2">
+								<div className="w-full flex items-center justify-between text-[11px] text-[var(--ink-muted)] pt-1 border-t border-[var(--line-subtle)] mt-1">
 									<span>Код: {proto.primaryService.code}</span>
 									<span>{proto.durationMinutes} мин</span>
 								</div>
@@ -73,7 +73,7 @@ export const HygieneStudioProtocolSection: React.FC<HygieneStudioProtocolSection
 			</div>
 
 			{/* Сводка списания расходников */}
-			<div className="p-3 bg-[var(--paper)] border border-[var(--line)] rounded-xl text-xs space-y-1">
+			<div className="p-2 sm:p-2.5 bg-[var(--paper)] border border-[var(--line)] rounded-xl text-xs space-y-1">
 				<div className="font-semibold text-[var(--ink)] flex items-center justify-between">
 					<span>Пакетное списание расходников:</span>
 					<span className="text-[var(--success,#10b981)] font-medium">100% автономия</span>

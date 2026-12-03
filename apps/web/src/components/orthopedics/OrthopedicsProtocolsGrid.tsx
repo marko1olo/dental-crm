@@ -49,7 +49,7 @@ export function OrthopedicsProtocolsGrid({
 						key={proto.id}
 						className={`p-3 rounded-lg border transition-colors flex flex-col justify-between gap-2 ${
 							isMasterPreset
-								? "md:col-span-2 border-[var(--primary)]/50 bg-[var(--primary)]/10 ring-1 ring-[var(--primary)]/30 shadow-xs"
+								? "md:col-span-2 border-[var(--primary)]/50 bg-[var(--primary-soft)] ring-1 ring-[var(--primary)]/30 shadow-xs"
 								: "border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper-subtle)]"
 						}`}
 						data-testid={`ortho-protocol-card-${proto.id}`}
@@ -63,12 +63,12 @@ export function OrthopedicsProtocolsGrid({
 											{proto.shortLabel}
 										</h4>
 										{isMasterPreset && (
-											<span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[var(--primary)] text-white shadow-2xs shrink-0">
+											<span className="text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/30 shrink-0">
 												Полный цикл
 											</span>
 										)}
 									</div>
-									<span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--paper-subtle)] text-[var(--ink-muted)] border border-[var(--line)] shrink-0">
+									<span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-[var(--paper-subtle)] text-[var(--ink-muted)] border border-[var(--line)] shrink-0">
 										{proto.defaultIcd10}
 									</span>
 								</div>
@@ -95,7 +95,7 @@ export function OrthopedicsProtocolsGrid({
 								onClick={() => onApplyProtocol(proto)}
 								className={`min-h-[44px] sm:h-9 px-3.5 py-1.5 rounded-lg text-xs font-bold ${
 									isApplied
-										? "text-[var(--primary)] border-[var(--primary)]/40 bg-[var(--primary)]/10"
+										? "text-[var(--primary)] border-[var(--primary)]/40 bg-[var(--primary-soft)]"
 										: "text-[var(--ink)] hover:bg-[var(--paper-subtle)]"
 								}`}
 								data-testid={`apply-ortho-protocol-${proto.id}`}

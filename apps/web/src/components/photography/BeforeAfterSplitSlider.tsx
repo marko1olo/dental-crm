@@ -2,6 +2,7 @@ import React, { useState, useRef, useCallback } from 'react';
 import { MoveHorizontal, MoveVertical, RefreshCw, Camera, Upload, X, RotateCcw, Maximize2, Minimize2 } from 'lucide-react';
 import { calculateSplitClipPath, calculateWiperWheelDelta, calculateKeyboardWiperDelta } from './photoProtocolMath';
 import { DEMO_BEFORE_SMILE_SVG, DEMO_AFTER_SMILE_SVG } from './patientPresentationDemoData';
+import { DenteButton } from '../ui/DenteButton';
 
 export interface BeforeAfterPhotoItem {
 	id: string;
@@ -168,69 +169,81 @@ export const BeforeAfterSplitSlider: React.FC<BeforeAfterSplitSliderProps> = ({
 					</div>
 
 					<div className="flex items-center gap-1.5">
-						<button
+						<DenteButton
 							type="button"
-							className={`photo-touch-btn min-h-[36px] min-w-[44px] px-2.5 py-1 text-xs font-semibold rounded-lg border border-[var(--line)] transition-colors inline-flex items-center justify-center gap-1 ${
-								orientation === 'vertical' ? 'bg-[var(--primary)] text-white' : 'bg-[var(--paper)] text-[var(--ink)]'
+							variant="secondary"
+							size="sm"
+							className={`photo-touch-btn min-w-[44px] px-2.5 text-xs font-semibold ${
+								orientation === 'vertical' ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]' : ''
 							}`}
 							onClick={() => setOrientation('vertical')}
 							title="Вертикальный сплит"
 							aria-label="Вертикальный сплит"
+							leftIcon={<MoveHorizontal size={14} />}
 						>
-							<MoveHorizontal size={14} />
 							<span className="hidden sm:inline">Вертикально</span>
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
-							className={`photo-touch-btn min-h-[36px] min-w-[44px] px-2.5 py-1 text-xs font-semibold rounded-lg border border-[var(--line)] transition-colors inline-flex items-center justify-center gap-1 ${
-								orientation === 'horizontal' ? 'bg-[var(--primary)] text-white' : 'bg-[var(--paper)] text-[var(--ink)]'
+							variant="secondary"
+							size="sm"
+							className={`photo-touch-btn min-w-[44px] px-2.5 text-xs font-semibold ${
+								orientation === 'horizontal' ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]' : ''
 							}`}
 							onClick={() => setOrientation('horizontal')}
 							title="Горизонтальный сплит"
 							aria-label="Горизонтальный сплит"
+							leftIcon={<MoveVertical size={14} />}
 						>
-							<MoveVertical size={14} />
 							<span className="hidden sm:inline">Горизонтально</span>
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
-							className="photo-touch-btn min-h-[36px] min-w-[44px] px-2 py-1 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] inline-flex items-center justify-center"
+							variant="secondary"
+							size="sm"
+							className="photo-touch-btn min-w-[44px] px-2"
 							onClick={() => updateSplit(50)}
 							title="Сброс шторки на 50%"
 							aria-label="Сброс шторки"
 						>
 							<RotateCcw size={14} />
-						</button>
+						</DenteButton>
 						{onSwap && (
-							<button
+							<DenteButton
 								type="button"
-								className="photo-touch-btn min-h-[36px] min-w-[44px] px-2 py-1 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] inline-flex items-center justify-center"
+								variant="secondary"
+								size="sm"
+								className="photo-touch-btn min-w-[44px] px-2"
 								onClick={handleSwap}
 								title="Поменять местами До и После"
 								aria-label="Поменять местами"
 							>
 								<RefreshCw size={14} />
-							</button>
+							</DenteButton>
 						)}
-						<button
+						<DenteButton
 							type="button"
-							className="photo-touch-btn min-h-[36px] min-w-[44px] px-2 py-1 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] inline-flex items-center justify-center"
+							variant="secondary"
+							size="sm"
+							className="photo-touch-btn min-w-[44px] px-2"
 							onClick={() => setIsFullscreen((prev) => !prev)}
 							title={isFullscreen ? 'Свернуть' : 'На весь экран'}
 							aria-label="Режим презентации"
 						>
 							{isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-						</button>
+						</DenteButton>
 						{onClose && (
-							<button
+							<DenteButton
 								type="button"
-								className="photo-touch-btn min-h-[36px] min-w-[44px] px-2 py-1 text-xs rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] inline-flex items-center justify-center"
+								variant="ghost"
+								size="sm"
+								className="photo-touch-btn min-w-[44px] px-2 text-[var(--ink-muted)] hover:text-[var(--ink)]"
 								onClick={onClose}
 								title="Закрыть"
 								aria-label="Закрыть"
 							>
 								<X size={16} />
-							</button>
+							</DenteButton>
 						)}
 					</div>
 				</div>
@@ -255,15 +268,17 @@ export const BeforeAfterSplitSlider: React.FC<BeforeAfterSplitSliderProps> = ({
 					</div>
 					<div className="flex items-center gap-2 flex-wrap justify-center pt-2">
 						{onUpload && (
-							<button
+							<DenteButton
 								type="button"
+								variant="primary"
+								size="lg"
 								onClick={onUpload}
-								className="photo-touch-btn primary min-h-[44px] px-4 py-2 text-xs font-bold rounded-xl bg-[var(--primary)] text-white hover:opacity-95 inline-flex items-center gap-2 shadow-sm"
+								className="photo-touch-btn primary text-xs font-bold rounded-xl"
 								data-testid="btn-upload-from-empty-state"
+								leftIcon={<Upload size={16} />}
 							>
-								<Upload size={16} />
 								Загрузить снимки в протокол
-							</button>
+							</DenteButton>
 						)}
 					</div>
 				</div>

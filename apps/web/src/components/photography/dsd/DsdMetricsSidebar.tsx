@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { DsdAnalysisData, DsdToothMetric, DsdAestheticMaterial } from '@dental/shared';
 import type { DsdCanvasGuideFlags, DsdFacialLandmarks, DsdCalibrationState } from './DsdCanvasOverlay';
+import { DenteButton } from '../../ui/DenteButton';
 
 export interface DsdMetricsSidebarProps {
 	landmarks: DsdFacialLandmarks;
@@ -123,22 +124,24 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 	return (
 		<div className="flex flex-col h-full bg-[var(--paper)] border-l border-[var(--line)] text-[var(--ink)] overflow-hidden">
 			{/* Шапка боковой панели */}
-			<div className="p-3 sm:p-4 border-b border-[var(--line)] flex items-center justify-between shrink-0">
+			<div className="p-2.5 sm:p-3 border-b border-[var(--line)] flex items-center justify-between shrink-0">
 				<div className="flex items-center gap-2">
 					<Sparkles className="w-5 h-5 text-[var(--primary)]" />
 					<h3 className="text-sm sm:text-base font-bold">Эстетический анализ (DSD)</h3>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onResetToNorm}
-					className="text-xs px-2.5 py-1 rounded-md border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] transition cursor-pointer"
+					className="text-xs px-2.5"
 					title="Сбросить направляющие к канонической норме"
 				>
 					К норме
-				</button>
+				</DenteButton>
 			</div>
 
-			<div className="p-3 sm:p-4 space-y-4 flex-1 overflow-y-auto">
+			<div className="p-2.5 sm:p-3 space-y-2.5 flex-1 min-h-0 overflow-y-auto">
 				{/* 1. Направляющие слои (Toggle chips) */}
 				<div>
 					<div className="text-xs font-semibold text-[var(--muted,#64748b)] mb-2 flex items-center gap-1.5">
@@ -146,121 +149,136 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 						<span>Направляющие оверлеи:</span>
 					</div>
 					<div className="grid grid-cols-2 gap-1.5">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onToggleGuide('bipupillary')}
-							className={`text-xs px-2 py-1.5 rounded-lg border text-left font-medium flex items-center justify-between transition cursor-pointer ${
+							rightIcon={guides.bipupillary ? <Check className="w-3.5 h-3.5" /> : undefined}
+							className={`text-xs px-2 justify-between font-medium ${
 								guides.bipupillary
-									? 'bg-cyan-50 dark:bg-cyan-950/40 border-cyan-500 text-cyan-700 dark:text-cyan-300'
-									: 'border-[var(--line,#cbd5e1)] dark:border-slate-800 opacity-60'
+									? 'bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)]'
+									: 'opacity-65'
 							}`}
 						>
-							<span>Зрачковая линия</span>
-							{guides.bipupillary && <Check className="w-3.5 h-3.5" />}
-						</button>
-						<button
+							Зрачковая линия
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onToggleGuide('midline')}
-							className={`text-xs px-2 py-1.5 rounded-lg border text-left font-medium flex items-center justify-between transition cursor-pointer ${
+							rightIcon={guides.midline ? <Check className="w-3.5 h-3.5" /> : undefined}
+							className={`text-xs px-2 justify-between font-medium ${
 								guides.midline
-									? 'bg-[var(--danger-soft,rgba(239,68,68,0.1))] border-[var(--danger,#ef4444)] text-[var(--danger,#ef4444)]'
-									: 'border-[var(--line,#cbd5e1)] dark:border-slate-800 opacity-60'
+									? 'bg-[var(--danger-soft)] border-[var(--danger)] text-[var(--danger-ink)]'
+									: 'opacity-65'
 							}`}
 						>
-							<span>Средняя линия</span>
-							{guides.midline && <Check className="w-3.5 h-3.5" />}
-						</button>
-						<button
+							Средняя линия
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onToggleGuide('smileArc')}
-							className={`text-xs px-2 py-1.5 rounded-lg border text-left font-medium flex items-center justify-between transition cursor-pointer ${
+							rightIcon={guides.smileArc ? <Check className="w-3.5 h-3.5" /> : undefined}
+							className={`text-xs px-2 justify-between font-medium ${
 								guides.smileArc
-									? 'bg-[var(--teal-subtle,rgba(13,148,136,0.1))] border-[var(--teal,#0d9488)] text-[var(--teal,#0d9488)]'
-									: 'border-[var(--line,#cbd5e1)] dark:border-slate-800 opacity-60'
+									? 'bg-[var(--primary-soft)] border-[var(--primary)] text-[var(--primary)]'
+									: 'opacity-65'
 							}`}
 						>
-							<span>Дуга улыбки</span>
-							{guides.smileArc && <Check className="w-3.5 h-3.5" />}
-						</button>
-						<button
+							Дуга улыбки
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onToggleGuide('goldenRatio')}
-							className={`text-xs px-2 py-1.5 rounded-lg border text-left font-medium flex items-center justify-between transition cursor-pointer ${
+							rightIcon={guides.goldenRatio ? <Check className="w-3.5 h-3.5" /> : undefined}
+							className={`text-xs px-2 justify-between font-medium ${
 								guides.goldenRatio
-									? 'bg-[var(--warning-soft,rgba(245,158,11,0.1))] border-[var(--warning,#f59e0b)] text-[var(--warning,#f59e0b)]'
-									: 'border-[var(--line,#cbd5e1)] dark:border-slate-800 opacity-60'
+									? 'bg-[var(--warning-soft)] border-[var(--warning)] text-[var(--warning-ink)]'
+									: 'opacity-65'
 							}`}
 						>
-							<span>Золотое сечение</span>
-							{guides.goldenRatio && <Check className="w-3.5 h-3.5" />}
-						</button>
-						<button
+							Золотое сечение
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onToggleGuide('calibration')}
-							className={`text-xs px-2 py-1.5 rounded-lg border text-left font-medium flex items-center justify-between transition cursor-pointer col-span-2 ${
+							rightIcon={guides.calibration ? <Check className="w-3.5 h-3.5" /> : undefined}
+							className={`text-xs px-2 justify-between font-medium col-span-2 ${
 								guides.calibration
-									? 'bg-[var(--paper-soft,#f8fafc)] border-[var(--line,#cbd5e1)] text-[var(--ink,#0f172a)] font-bold'
-									: 'border-[var(--line,#cbd5e1)] dark:border-slate-800 opacity-60'
+									? 'bg-[var(--paper-soft)] border-[var(--line-strong)] text-[var(--ink)] font-bold'
+									: 'opacity-65'
 							}`}
 						>
-							<span>Калибровочная линейка ({calibration.knownMm} мм)</span>
-							{guides.calibration && <Check className="w-3.5 h-3.5" />}
-						</button>
+							{`Калибровочная линейка (${calibration.knownMm} мм)`}
+						</DenteButton>
 					</div>
 				</div>
 
 				{/* 2. Быстрое выравнивание горизонта фото */}
-				<div className="p-2.5 rounded-xl border border-[var(--line,#cbd5e1)] dark:border-slate-800 bg-[var(--paper-soft,#f8fafc)] dark:bg-slate-950/50 space-y-2">
+				<div className="p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-2">
 					<div className="flex items-center justify-between text-xs">
-						<span className="font-semibold text-[var(--muted,#64748b)]">Ориентация фото:</span>
-						<span className="font-mono text-cyan-600 dark:text-cyan-400 font-bold">
+						<span className="font-semibold text-[var(--muted)]">Ориентация фото:</span>
+						<span className="font-mono text-[var(--primary)] font-bold">
 							{rotationDegrees.toFixed(1)}°
 						</span>
 					</div>
 					<div className="flex items-center gap-1.5">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={onAutoLevel}
-							className="flex-1 py-1.5 px-2 rounded-lg border border-cyan-500/40 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 text-xs font-semibold hover:bg-cyan-500/20 transition flex items-center justify-center gap-1.5 cursor-pointer"
+							leftIcon={<Sliders className="w-3.5 h-3.5" />}
+							className="flex-1 px-2 border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary)] text-xs font-semibold"
 							title="Автоматически повернуть фото строго параллельно зрачковой линии"
 						>
-							<Sliders className="w-3.5 h-3.5" />
-							<span>Выровнять по зрачкам</span>
-						</button>
-						<button
+							Выровнять по зрачкам
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onRotatePhoto(0.5)}
-							className="p-1.5 rounded-lg border border-[var(--line)] hover:bg-[var(--paper-soft)] transition cursor-pointer"
+							className="px-2"
 							title="Поворот +0.5°"
+							aria-label="Поворот +0.5°"
 						>
 							<RotateCw className="w-3.5 h-3.5" />
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 
 				{/* 3. Измеренные клинические параметры */}
 				<div className="space-y-2">
-					<div className="text-xs font-semibold text-[var(--muted,#64748b)] flex items-center gap-1.5">
+					<div className="text-xs font-semibold text-[var(--muted)] flex items-center gap-1.5">
 						<Activity className="w-3.5 h-3.5" />
 						<span>Клинические параметры:</span>
 					</div>
 					<div className="grid grid-cols-2 gap-2 text-xs">
-						<div className="p-2 rounded-lg border border-[var(--line,#cbd5e1)] dark:border-slate-800 bg-[var(--paper-soft,#f8fafc)] dark:bg-slate-950/50">
-							<div className="text-[11px] text-[var(--muted,#64748b)]">Зрачковый крен</div>
-							<div className="font-bold text-cyan-600 dark:text-cyan-400 mt-0.5">
+						<div className="p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)]">
+							<div className="text-[11px] text-[var(--muted)]">Зрачковый крен</div>
+							<div className="font-bold text-[var(--primary)] mt-0.5">
 								{bipupillaryTilt >= 0 ? '+' : ''}
 								{bipupillaryTilt.toFixed(1)}°
 							</div>
 						</div>
-						<div className="p-2 rounded-lg border border-[var(--line,#cbd5e1)] dark:border-slate-800 bg-[var(--paper-soft,#f8fafc)] dark:bg-slate-950/50">
-							<div className="text-[11px] text-[var(--muted,#64748b)]">Сдвиг средней линии</div>
-							<div className="font-bold text-[var(--danger,#ef4444)] mt-0.5">
+						<div className="p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)]">
+							<div className="text-[11px] text-[var(--muted)]">Сдвиг средней линии</div>
+							<div className="font-bold text-[var(--danger)] mt-0.5">
 								{midlineOffsetMm} мм
 							</div>
 						</div>
-						<div className="p-2 rounded-lg border border-[var(--line,#cbd5e1)] dark:border-slate-800 bg-[var(--paper-soft,#f8fafc)] dark:bg-slate-950/50 col-span-2">
-							<div className="text-[11px] text-[var(--muted,#64748b)]">Линия улыбки (Smile Arc)</div>
-							<div className="font-semibold text-[var(--teal,#0d9488)] mt-0.5">
+						<div className="p-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] col-span-2">
+							<div className="text-[11px] text-[var(--muted)]">Линия улыбки (Smile Arc)</div>
+							<div className="font-semibold text-[var(--primary)] mt-0.5">
 								{smileDescription}
 							</div>
 						</div>
@@ -328,18 +346,20 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 							<label className="text-[11px] text-[var(--muted,#64748b)] block mb-1">Цвет VITA</label>
 							<div className="flex gap-1">
 								{['BL2', 'A1', 'A2', 'A3', 'B1'].map((shade) => (
-									<button
+									<DenteButton
 										key={shade}
 										type="button"
+										variant="secondary"
+										size="sm"
 										onClick={() => setSelectedVitaShade(shade)}
-										className={`flex-1 py-1 rounded text-xs font-bold border transition cursor-pointer ${
+										className={`flex-1 !px-1 min-w-[36px] text-xs font-bold [&>span]:overflow-visible ${
 											selectedVitaShade === shade
-												? 'bg-[var(--primary)] text-white border-[var(--primary)]'
-												: 'border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)]'
+												? 'bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)]'
+												: ''
 										}`}
 									>
 										{shade}
-									</button>
+									</DenteButton>
 								))}
 							</div>
 						</div>
@@ -361,28 +381,34 @@ export const DsdMetricsSidebar: React.FC<DsdMetricsSidebarProps> = ({
 			</div>
 
 			{/* Подвал действий: 1 Primary CTA + вторичные */}
-			<div className="p-3 sm:p-4 border-t border-[var(--line)] bg-[var(--paper-soft)] flex flex-col gap-2 shrink-0">
+			<div className="p-2.5 sm:p-3 border-t border-[var(--line)] bg-[var(--paper-soft)] flex flex-col gap-1.5 shrink-0">
 				<div className="flex items-center gap-2">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
+						fullWidth
 						onClick={handleCopySummary}
-						className="flex-1 py-2 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer min-h-[36px]"
+						leftIcon={isCopied ? <Check className="w-3.5 h-3.5 text-[var(--primary)]" /> : <Copy className="w-3.5 h-3.5" />}
+						className="text-xs font-semibold"
 					>
-						{isCopied ? <Check className="w-3.5 h-3.5 text-teal-500" /> : <Copy className="w-3.5 h-3.5" />}
-						<span>{isCopied ? 'Скопировано!' : 'Копировать замеры'}</span>
-					</button>
+						{isCopied ? 'Скопировано!' : 'Копировать замеры'}
+					</DenteButton>
 				</div>
 
 				{/* РОBНО 1 PRIMARY CTA: Никогда не disabled (Мандат 8e / 8am) */}
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="lg"
+					fullWidth
 					onClick={handleApply}
-					className="w-full py-2.5 px-4 rounded-xl bg-[var(--primary,#0d9488)] hover:bg-teal-700 text-white font-bold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition cursor-pointer min-h-[44px]"
+					leftIcon={<Send className="w-4 h-4" />}
+					className="rounded-xl font-bold text-xs sm:text-sm shadow-md"
 					data-testid="btn-apply-dsd-to-plan-and-lab"
 				>
-					<Send className="w-4 h-4" />
-					<span>Применить к плану лечения и ЗТЛ</span>
-				</button>
+					Применить к плану лечения и ЗТЛ
+				</DenteButton>
 			</div>
 		</div>
 	);

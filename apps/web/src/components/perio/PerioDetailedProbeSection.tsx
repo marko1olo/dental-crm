@@ -124,7 +124,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 								isMissing
 									? "opacity-50 bg-[var(--paper-soft)] border-[var(--line)] text-[var(--muted)]"
 									: isSelected
-										? "bg-[var(--primary)]/15 border-[var(--primary)] ring-1 ring-[var(--primary)] shadow-xs"
+										? "bg-[var(--primary-soft)] border-[var(--primary)] ring-1 ring-[var(--primary)] shadow-xs"
 										: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--primary)] hover:bg-[var(--paper-soft)]"
 							}`}
 						>
@@ -164,10 +164,11 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 				size="md"
 				onClick={onToggleDetailedExpanded}
 				data-testid="psr-toggle-detailed-btn"
-				className="w-full min-h-[44px] sm:min-h-[36px] flex items-center justify-between px-3 py-2 rounded-xl bg-[var(--paper-soft)] text-left text-xs font-bold text-[var(--ink)] hover:text-[var(--primary)]"
+				className="w-full min-h-[44px] sm:min-h-[36px] !px-3 py-2 rounded-xl bg-[var(--paper-soft)] text-left text-xs font-bold text-[var(--ink)] hover:text-[var(--primary)] [&>span]:flex [&>span]:w-full [&>span]:items-center [&>span]:justify-between [&>span]:gap-2"
 			>
-				<span>Анатомическая карта зондирования (Full Mouth Charting: ВЧ 18–28 / НЧ 48–38)</span>
-				{isDetailedExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+				<span className="sm:hidden">Карта зондирования (32 зуба)</span>
+				<span className="hidden sm:inline">Анатомическая карта зондирования (Full Mouth Charting: ВЧ 18–28 / НЧ 48–38)</span>
+				{isDetailedExpanded ? <ChevronUp className="w-4 h-4 shrink-0" /> : <ChevronDown className="w-4 h-4 shrink-0" />}
 			</DenteButton>
 
 			{isDetailedExpanded && (
@@ -202,7 +203,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 											onClick={() => onUpdateMobility(m)}
 											className={`touch-manipulation min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] px-2 rounded-lg text-xs font-bold ${
 												activeMob
-													? "bg-[var(--primary)]/15 text-[var(--primary)] border-[var(--primary)] ring-1 ring-[var(--primary)]"
+													? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] ring-1 ring-[var(--primary)]"
 													: "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--line-strong)]"
 											}`}
 										>
@@ -270,7 +271,7 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 										title={activeTooth?.isMissing ? `Зуб #${selectedToothNum} удален` : `${site.label}: глубина ${depth} мм, рецессия ${gm} мм, CAL ${cal} мм${isBop ? ", BOP+" : ""}${isSupp ? ", нагноение" : ""}`}
 										className={`touch-manipulation min-h-[44px] sm:min-h-[38px] h-auto px-2 py-1.5 rounded-xl text-xs justify-between gap-1 ${
 											isSelectedSite
-												? "bg-[var(--primary)]/15 text-[var(--primary)] font-bold border-[var(--primary)] ring-1 ring-[var(--primary)]"
+												? "bg-[var(--primary-soft)] text-[var(--primary)] font-bold border-[var(--primary)] ring-1 ring-[var(--primary)]"
 												: "bg-[var(--paper)] text-[var(--muted)] border-[var(--line)] hover:border-[var(--line-strong)]"
 										}`}
 									>
@@ -294,13 +295,13 @@ export const PerioDetailedProbeSection: React.FC<PerioDetailedProbeSectionProps>
 									<DenteButton
 										key={d}
 										type="button"
-										variant={(activeSite?.probingDepthMm ?? 2) === d ? "primary" : "secondary"}
+										variant="secondary"
 										size="sm"
 										disabled={Boolean(activeTooth?.isMissing)}
 										onClick={() => onUpdateDepth(d)}
 										className={`touch-manipulation min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[32px] px-1 rounded-lg text-xs font-bold ${
 											(activeSite?.probingDepthMm ?? 2) === d
-												? ""
+												? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] ring-1 ring-[var(--primary)]"
 												: "hover:border-[var(--primary)] hover:bg-[var(--paper-soft)]"
 										}`}
 									>

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Camera, ExternalLink } from 'lucide-react';
+import { DenteButton } from '../ui/DenteButton';
 import type { PhotoSlotRecord } from './photoGridPresets';
 import { openPatientPresentationWindow } from './presentationSyncProtocol';
 
@@ -54,25 +55,18 @@ export const BeforeAfterBlendView: React.FC<BeforeAfterBlendViewProps> = ({
 				/>
 				<span style={{ fontSize: '13px', fontWeight: 700, minWidth: '40px' }}>{Math.round(blendOpacity * 100)}%</span>
 
-				<button
+				<DenteButton
 					type="button"
-					className="photo-touch-btn"
+					variant="secondary"
+					size="sm"
+					className="photo-touch-btn ml-auto font-semibold"
 					data-testid="btn-patient-presentation-popout"
 					onClick={handlePopout}
 					title="Показать на экране пациента перед креслом (2-й монитор / ТВ)"
-					style={{
-						minHeight: '34px',
-						fontSize: '12px',
-						fontWeight: 600,
-						display: 'inline-flex',
-						alignItems: 'center',
-						gap: '6px',
-						marginLeft: 'auto',
-					}}
+					leftIcon={<ExternalLink size={15} />}
 				>
-					<ExternalLink size={15} />
 					Экран пациента
-				</button>
+				</DenteButton>
 			</div>
 
 			<div style={{ position: 'relative', width: '100%', height: '520px', background: 'var(--paper-strong, #020617)', borderRadius: '16px', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

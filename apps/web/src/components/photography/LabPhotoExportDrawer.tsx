@@ -4,6 +4,7 @@ import { PhotoProtocolPreset, PhotoSlotRecord } from './photoGridPresets';
 import { showToast } from '../GlobalToast';
 import { exportCollageAsPng, exportCollageAsPdf } from './photoProtocolEngine';
 import { VitaShadeSelector } from './VitaShadeSelector';
+import { DenteButton } from '../ui/DenteButton';
 import { clientLogger } from '../../services/logging/clientLogger';
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 
@@ -103,15 +104,15 @@ export const LabPhotoExportDrawer: React.FC<LabPhotoExportDrawerProps> = ({
 			</div>
 
 			<div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', flexWrap: 'wrap', paddingTop: '8px', borderTop: '1px solid var(--line, #e2e8f0)' }}>
-				<button type="button" className="photo-touch-btn" data-testid="btn-transfer-vita-to-lab" onClick={handleTransferToLab} style={{ minHeight: '44px', minWidth: '44px', display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700 }}>
-					<Send size={15} /> Передать в заказ ЗТЛ
-				</button>
-				<button type="button" className="photo-touch-btn" data-testid="btn-export-lab-png" onClick={handleExportPng} style={{ minHeight: '44px', minWidth: '44px', display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700 }}>
-					<Download size={15} /> Экспорт PNG
-				</button>
-				<button type="button" className="photo-touch-btn primary" data-testid="btn-export-lab-pdf" onClick={() => exportCollageAsPdf(getCollagePayload())} style={{ minHeight: '44px', minWidth: '44px', display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700 }}>
-					<Printer size={15} /> Печать PDF
-				</button>
+				<DenteButton type="button" variant="secondary" size="lg" className="photo-touch-btn text-xs font-bold" data-testid="btn-transfer-vita-to-lab" onClick={handleTransferToLab} leftIcon={<Send size={15} />}>
+					Передать в заказ ЗТЛ
+				</DenteButton>
+				<DenteButton type="button" variant="secondary" size="lg" className="photo-touch-btn text-xs font-bold" data-testid="btn-export-lab-png" onClick={handleExportPng} leftIcon={<Download size={15} />}>
+					Экспорт PNG
+				</DenteButton>
+				<DenteButton type="button" variant="primary" size="lg" className="photo-touch-btn primary text-xs font-bold" data-testid="btn-export-lab-pdf" onClick={() => exportCollageAsPdf(getCollagePayload())} leftIcon={<Printer size={15} />}>
+					Печать PDF
+				</DenteButton>
 			</div>
 		</div>
 	);

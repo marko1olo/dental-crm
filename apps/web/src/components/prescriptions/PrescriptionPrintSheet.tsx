@@ -77,7 +77,7 @@ export const PrescriptionPrintSheet: React.FC<PrescriptionPrintSheetProps> = ({
 					<p className="text-[11px] text-[var(--muted)] leading-tight">
 						{clinicAddress} · Тел: {clinicPhone}
 					</p>
-					<p className="text-[10px] text-[var(--muted-soft,var(--muted))] font-mono">
+					<p className="text-[11px] text-[var(--muted-soft,var(--muted))] font-mono">
 						{clinicOgrn}
 					</p>
 				</div>
@@ -89,7 +89,7 @@ export const PrescriptionPrintSheet: React.FC<PrescriptionPrintSheetProps> = ({
 					<span className={`text-[11px] font-medium mt-1 ${isSpecial ? "text-rose-600 dark:text-rose-400 font-semibold" : "text-[var(--primary)]"}`}>
 						{isMemoMode ? "Памятка пациента" : isSpecial ? "Срок действия: 15 дней (учётный)" : `Срок действия: ${resolvedValidity} дней`}
 					</span>
-					<span className="text-[10px] text-[var(--muted)]">
+					<span className="text-[11px] text-[var(--muted)]">
 						{prescriptionDate}
 					</span>
 				</div>
@@ -98,7 +98,7 @@ export const PrescriptionPrintSheet: React.FC<PrescriptionPrintSheetProps> = ({
 			{/* Patient & Doctor Context Grid */}
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs">
 				<div className="flex flex-col gap-1 min-w-0">
-					<span className="text-[10px] font-semibold text-[var(--muted)]">Пациент:</span>
+					<span className="text-[11px] font-semibold text-[var(--muted)]">Пациент:</span>
 					<span className="font-bold text-[var(--ink)] text-sm leading-snug">
 						{patientName}
 					</span>
@@ -110,11 +110,11 @@ export const PrescriptionPrintSheet: React.FC<PrescriptionPrintSheetProps> = ({
 					</div>
 				</div>
 				<div className="flex flex-col gap-1 sm:text-right min-w-0">
-					<span className="text-[10px] font-semibold text-[var(--muted)]">Лечащий врач:</span>
+					<span className="text-[11px] font-semibold text-[var(--muted)]">Лечащий врач:</span>
 					<span className="font-bold text-[var(--ink)] text-sm leading-snug truncate">{doctorName}</span>
 					<span className="text-[11px] text-[var(--muted)] truncate">{doctorSpecialty}</span>
 					{isSpecial ? (
-						<span className="text-[10px] font-bold text-rose-600 dark:text-rose-400">
+						<span className="text-[11px] font-bold text-rose-600 dark:text-rose-400">
 							⚠️ Предметно-количественный учёт
 						</span>
 					) : null}
@@ -186,7 +186,7 @@ export const PrescriptionPrintSheet: React.FC<PrescriptionPrintSheetProps> = ({
 					<div className="w-11 h-11 p-1 bg-[var(--paper)] print:bg-white border border-[var(--line)] rounded-lg flex items-center justify-center text-[var(--ink)] print:text-slate-900">
 						<QrCode className="w-9 h-9" />
 					</div>
-					<div className="flex flex-col text-[10px] text-[var(--muted)]">
+					<div className="flex flex-col text-[11px] text-[var(--muted)]">
 						<span className="font-semibold text-[var(--ink)]">QR-верификация аптеки</span>
 						<span>Проверка подлинности бланка</span>
 					</div>
@@ -199,11 +199,11 @@ export const PrescriptionPrintSheet: React.FC<PrescriptionPrintSheetProps> = ({
 							<CheckCircle2 className="w-4 h-4" />
 							<span>Печать клиники и подпись врача</span>
 						</div>
-						<span className="text-[10px] text-[var(--muted)] mt-0.5">
+						<span className="text-[11px] text-[var(--muted)] mt-0.5">
 							М.П. Лечащего врача и клиники · Подпись: _______________
 						</span>
 						{isSpecial ? (
-							<span className="text-[10px] text-rose-700 dark:text-rose-400 mt-0.5 font-medium">
+							<span className="text-[11px] text-rose-700 dark:text-rose-400 mt-0.5 font-medium">
 								Подпись зав. отделением: _______________
 							</span>
 						) : null}

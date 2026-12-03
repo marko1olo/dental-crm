@@ -10,6 +10,7 @@ import { BeforeAfterComparisonView } from "../BeforeAfterComparisonView";
 import { BeforeAfterSplitSlider } from "../BeforeAfterSplitSlider";
 import { LabPhotoExportDrawer } from "../LabPhotoExportDrawer";
 import { CLINICAL_PROTOCOLS_REGISTRY } from "../photoGridPresets";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 interface MiniNode {
 	nodeType: number;
@@ -213,6 +214,9 @@ describe("Photo Protocol Chairside Autonomy & Dental Lab (ZTL) Bridge (6G Live S
 		};
 
 		let root: Root | null = null;
+		const unsubShade = onClinicEvent("lab:apply-shade", (detail) => {
+			dispatched.push({ type: "lab:apply-shade", detail });
+		});
 		try {
 			root = createRoot(container as unknown as HTMLElement);
 			await act(async () => {
@@ -237,9 +241,10 @@ describe("Photo Protocol Chairside Autonomy & Dental Lab (ZTL) Bridge (6G Live S
 			assert.strictEqual(parsed.beforeShade, "A3");
 			assert.strictEqual(parsed.afterShade, "A1");
 
-			const labEvent = dispatched.find((e) => e.type === "dente-apply-lab-shade");
-			assert.ok(labEvent, "dente-apply-lab-shade CustomEvent must be dispatched");
+			const labEvent = dispatched.find((e) => e.type === "lab:apply-shade");
+			assert.ok(labEvent, "lab:apply-shade event must be emitted via clinicEventBus");
 		} finally {
+			unsubShade();
 			try {
 				await act(async () => {
 					root?.unmount();

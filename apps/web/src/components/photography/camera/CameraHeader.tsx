@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { Video, X } from 'lucide-react';
+import { DenteButton } from '../../ui/DenteButton';
 
 interface CameraHeaderProps {
 	videoDevices: MediaDeviceInfo[];
@@ -41,15 +42,17 @@ export const CameraHeader: React.FC<CameraHeaderProps> = ({
 					</select>
 				)}
 
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="md"
 					onClick={onClose}
-					className="rounded-lg p-1 text-[var(--muted)] hover:bg-[var(--paper-strong)] hover:text-[var(--ink)] transition-colors min-h-[36px] min-w-[36px] flex items-center justify-center"
+					className="p-1 text-[var(--muted)] hover:text-[var(--ink)] min-h-[36px] min-w-[36px]"
 					title="Закрыть (Esc)"
 					aria-label="Закрыть"
 				>
 					<X className="w-4 h-4" />
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

@@ -21,6 +21,7 @@ import { SettingsNavigationSidebar } from "../SettingsNavigationSidebar.js";
 import { SettingsNavigationMenu } from "../settingsNavigationMenu.js";
 import { SettingsClinicTab } from "../../../components/settings/SettingsClinicTab.js";
 import { SettingsClinicLegalSection } from "../../../components/settings/clinic/SettingsClinicLegalSection.js";
+import { AppLogicProvider } from "../../../contexts/AppLogicContext.js";
 import { selectSettingsTabHelper } from "../useSettingsViewLogic.js";
 
 describe("SettingsView Architecture & Decomposition", () => {
@@ -86,10 +87,14 @@ describe("SettingsView Architecture & Decomposition", () => {
 
 	it("renders SettingsClinicTab and SettingsClinicLegalSection without hardcoded light-grey leaks", () => {
 		const clinicHtml = renderToStaticMarkup(
-			React.createElement(SettingsClinicTab, {
-				props: {},
-				settingsTab: "clinic",
-			}),
+			React.createElement(
+				AppLogicProvider,
+				{ value: {} as Parameters<typeof AppLogicProvider>[0]["value"] },
+				React.createElement(SettingsClinicTab, {
+					props: {},
+					settingsTab: "clinic",
+				}),
+			),
 		);
 		assert.equal(clinicHtml.includes("#f8fafc"), false);
 		assert.equal(clinicHtml.includes("Юридический профиль"), true);

@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { AlertCircle, RefreshCw, Check } from 'lucide-react';
+import { DenteButton } from '../../ui/DenteButton';
 
 interface CameraViewportProps {
 	videoRef: React.RefObject<HTMLVideoElement | null>;
@@ -22,14 +23,16 @@ export const CameraViewport: React.FC<CameraViewportProps> = ({
 				<div className="p-6 text-center text-white max-w-md space-y-3">
 					<AlertCircle className="w-10 h-10 text-[var(--bad-fg)] mx-auto" />
 					<p className="text-sm">{errorMessage}</p>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onRetryStream}
-						className="inline-flex items-center gap-2 px-3 py-1.5 text-xs rounded-lg bg-[var(--paper-strong)] text-[var(--ink)] hover:bg-[var(--paper)] transition-colors border border-[var(--line)]"
+						leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
+						className="text-xs"
 					>
-						<RefreshCw className="w-3.5 h-3.5" />
-						<span>Повторить запуск камеры</span>
-					</button>
+						Повторить запуск камеры
+					</DenteButton>
 				</div>
 			) : capturedDataUrl ? (
 				<div className="relative w-full h-full flex items-center justify-center">

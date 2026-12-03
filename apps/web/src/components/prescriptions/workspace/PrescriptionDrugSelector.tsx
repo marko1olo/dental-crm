@@ -92,7 +92,7 @@ export const PrescriptionDrugSelector: React.FC<PrescriptionDrugSelectorProps> =
 									{isSetConflicting && (
 										<span
 											data-testid={`preset-allergy-badge-${set.id}`}
-											className="text-[9px] font-bold text-amber-700 bg-amber-500/15 px-1.5 py-0.5 rounded shrink-0"
+											className="text-[11px] font-bold text-amber-700 bg-amber-500/15 px-1.5 py-0.5 rounded shrink-0"
 										>
 											Аллерген
 										</span>
@@ -193,12 +193,12 @@ export const PrescriptionDrugSelector: React.FC<PrescriptionDrugSelectorProps> =
 									{isDrugAllergic && (
 										<span
 											data-testid={`drug-allergy-badge-${drug.id}`}
-											className="text-[9px] font-bold text-amber-700 bg-amber-500/15 px-1.5 py-0.5 rounded"
+											className="text-[11px] font-bold text-amber-700 bg-amber-500/15 px-1.5 py-0.5 rounded"
 										>
 											Аллерген
 										</span>
 									)}
-									<span className="text-[10px] text-[var(--muted)]">
+									<span className="text-[11px] text-[var(--muted)]">
 										({drug.dosageRu})
 									</span>
 								</div>

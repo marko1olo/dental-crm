@@ -67,8 +67,8 @@
 	gap: 8px;
 	padding: 8px 12px;
 	border-radius: 8px;
-	background: var(--teal-soft);
-	color: var(--teal-dark, var(--teal));
+	background: var(--primary-soft);
+	color: var(--primary-hover, var(--primary));
 	font-size: 12px;
 	font-weight: 600;
 }

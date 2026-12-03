@@ -8,6 +8,7 @@ import { useBookingTelegramContext } from "../hooks/useBookingTelegramContext";
 import { useBookingFormState } from "../hooks/useBookingFormState";
 import { useBookingSmsState } from "../hooks/useBookingSmsState";
 import { submitBookingRequest, submitWaitlistRequest } from "../engine/bookingSubmissionEngine";
+import { validatePublicBookingForm } from "../engine/bookingWorkflowHelpers";
 import type { BookingCategoryOption, BookingConfirmationData, BookingDoctorData, ClinicBranch } from "../contracts/bookingContracts";
 import type { PublicBookingWidgetProps } from "./types";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
@@ -100,11 +101,14 @@ export function usePublicBookingState(props: PublicBookingWidgetProps) {
 	const handleFinalSubmit = async (e?: React.FormEvent) => {
 		e?.preventDefault?.();
 		if (isSubmitting) return;
-		if (!form.patientName.trim()) { setSubmitError("Пожалуйста, введите ваше имя"); showToast?.("Пожалуйста, введите ваше имя", "warning"); return; }
-		if (!isValidRussianPhone(form.patientPhone)) { setSubmitError("Введите корректный номер телефона (11 цифр)"); showToast?.("Введите корректный номер телефона (11 цифр)", "warning"); return; }
-		if (!form.hasAgreedToPrivacy) {
-			setSubmitError("Пожалуйста, подтвердите согласие на обработку персональных данных");
-			showToast?.("Пожалуйста, подтвердите согласие на обработку персональных данных", "warning");
+		const validation = validatePublicBookingForm({
+			patientName: form.patientName,
+			patientPhone: form.patientPhone,
+			hasAgreedToPrivacy: form.hasAgreedToPrivacy,
+		});
+		if (!validation.ok) {
+			setSubmitError(validation.message);
+			showToast?.(validation.message, "warning");
 			return;
 		}
 		if (sms.showSmsVerification && !sms.isSmsVerified && !sms.isSmsFallbackActive) { sms.setIsSmsFallbackActive(true); showToast?.("Заявка оформлена как предварительная бронь. Администратор свяжется с вами для подтверждения.", "info"); }

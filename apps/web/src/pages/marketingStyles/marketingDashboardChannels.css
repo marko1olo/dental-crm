@@ -39,7 +39,7 @@
 	width: 8px;
 	height: 8px;
 	border-radius: 50%;
-	background: var(--teal);
+	background: var(--primary);
 	flex-shrink: 0;
 }
 
@@ -47,9 +47,7 @@
 	font-size: 12.5px;
 	font-weight: 600;
 	color: var(--ink);
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	line-height: 1.35;
 }
 
 .marketing-channel-stats {
@@ -88,7 +86,7 @@
 
 .marketing-channel-bar {
 	height: 100%;
-	background: var(--teal);
+	background: var(--primary);
 	border-radius: 2px;
 	transition: width 0.3s ease;
 }

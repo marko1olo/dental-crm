@@ -24,7 +24,7 @@
 }
 
 .analytics-kpi-card:hover {
-	border-color: var(--teal);
+	border-color: var(--primary);
 }
 
 .analytics-kpi-header {

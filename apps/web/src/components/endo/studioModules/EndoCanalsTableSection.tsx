@@ -6,7 +6,7 @@
  * Поддержка десктопной таблицы с быстрым вводом и сенсорных карточек Apple HIG для мобильных устройств.
  */
 
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { SlidersHorizontal, Check, Trash2, AlertTriangle } from "lucide-react";
 import { getAnatomicalRootCanalCount, type EndoCanalData } from "@dental/shared";
 import {
@@ -14,7 +14,7 @@ import {
 	CURATED_ISO_MAF_OPTIONS,
 	CURATED_SEALERS,
 } from "../endodonticsCatalogData";
-import { DenteButton } from "../../ui/DenteButton";
+import { DenteButton, DenteSegmented } from "../../ui";
 import { DenteVirtualTable, type DenteVirtualColumn } from "../../ui/DenteVirtualTable";
 
 export interface EndoCanalsTableSectionProps {
@@ -39,6 +39,12 @@ export function EndoCanalsTableSection(props: EndoCanalsTableSectionProps) {
 		onUpdateCanalLength,
 		onRemoveCanal,
 	} = props;
+
+	const [activeMobileCanalId, setActiveMobileCanalId] = useState<string>(canals[0]?.id ?? "");
+	const activeMobileCanal = useMemo(
+		() => canals.find((c) => c.id === activeMobileCanalId) ?? canals[0] ?? null,
+		[canals, activeMobileCanalId],
+	);
 
 	const expectedCanals = useMemo(() => getAnatomicalRootCanalCount(activeTooth), [activeTooth]);
 	const hasAnatomicalVariation = canals.length > expectedCanals;
@@ -128,7 +134,7 @@ export function EndoCanalsTableSection(props: EndoCanalsTableSectionProps) {
 				<select
 					value={c.apexLocatorReading || "0.0 (Apex)"}
 					onChange={(e) => onUpdateCanal(c.id, "apexLocatorReading", e.target.value)}
-					className="px-1.5 py-1 rounded border border-[var(--line)] bg-[var(--paper)] text-[var(--success)] text-xs font-semibold cursor-pointer"
+					className="pl-2 pr-6 py-1 rounded border border-[var(--line)] bg-[var(--paper)] text-[var(--success)] text-xs font-semibold cursor-pointer"
 				>
 					<option value="0.0 (Apex)">0.0 Apex</option>
 					<option value="-0.5 мм">-0.5 мм</option>
@@ -145,7 +151,7 @@ export function EndoCanalsTableSection(props: EndoCanalsTableSectionProps) {
 				<select
 					value={c.masterApicalFile}
 					onChange={(e) => onUpdateCanal(c.id, "masterApicalFile", e.target.value)}
-					className="px-1.5 py-1 rounded border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs min-w-[140px] cursor-pointer"
+					className="pl-2 pr-7 py-1 rounded border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs min-w-[165px] cursor-pointer"
 				>
 					{CANONICAL_MAF_SIZES.map((opt) => (
 						<option key={opt.label} value={opt.label}>
@@ -167,7 +173,7 @@ export function EndoCanalsTableSection(props: EndoCanalsTableSectionProps) {
 				<select
 					value={c.taper}
 					onChange={(e) => onUpdateCanal(c.id, "taper", e.target.value)}
-					className="px-1.5 py-1 rounded border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs min-w-[100px] cursor-pointer"
+					className="pl-2 pr-6 py-1 rounded border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs min-w-[105px] cursor-pointer"
 				>
 					<option value=".04 (Конусность 4%)">.04 (4%)</option>
 					<option value=".06 (Конусность 6%)">.06 (6%)</option>
@@ -182,7 +188,7 @@ export function EndoCanalsTableSection(props: EndoCanalsTableSectionProps) {
 				<select
 					value={c.sealer || "AH Plus (эпоксидный герметик)"}
 					onChange={(e) => onUpdateCanal(c.id, "sealer", e.target.value)}
-					className="px-1.5 py-1 rounded border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs min-w-[170px] cursor-pointer"
+					className="pl-2 pr-6 py-1 rounded border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs min-w-[180px] cursor-pointer"
 				>
 					{CURATED_SEALERS.map((s) => (
 						<option key={s} value={s}>
@@ -217,7 +223,10 @@ export function EndoCanalsTableSection(props: EndoCanalsTableSectionProps) {
 			<div className="p-3 bg-[var(--paper-soft)] border-b border-[var(--line)] flex items-center justify-between gap-2">
 				<div className="flex items-center gap-2 min-w-0">
 					<SlidersHorizontal size={14} className="text-[var(--primary)] shrink-0" />
-					<span className="text-xs font-bold text-[var(--ink)] truncate">Корневые каналы зуба #{activeTooth}</span>
+					<span className="text-xs font-bold text-[var(--ink)] truncate">
+						<span className="sm:hidden">Каналы #{activeTooth}</span>
+						<span className="hidden sm:inline">Корневые каналы зуба #{activeTooth}</span>
+					</span>
 					<span className="text-[11px] text-[var(--muted)] shrink-0">({canals.length} {canals.length === 1 ? "канал" : "канала"})</span>
 				</div>
 				<div className="flex items-center gap-2 shrink-0">
@@ -245,33 +254,51 @@ export function EndoCanalsTableSection(props: EndoCanalsTableSectionProps) {
 				</div>
 			)}
 
-			<div className="p-2.5">
-				<DenteVirtualTable<EndoCanalData>
-					rows={[...canals]}
-					columns={columns}
-					getRowKey={(c) => c.id}
-					rowHeightPx={48}
-					containerHeightPx={Math.min(340, Math.max(160, canals.length * 52 + 44))}
-					renderMobileCard={(c) => (
-						<div className="space-y-2.5">
+			<div className="p-1.5 sm:p-2.5">
+				<div className="hidden md:block">
+					<DenteVirtualTable<EndoCanalData>
+						rows={[...canals]}
+						columns={columns}
+						getRowKey={(c) => c.id}
+						rowHeightPx={48}
+						containerHeightPx={Math.min(230, Math.max(200, canals.length * 140 + 44))}
+						ariaLabel={`Корневые каналы зуба #${activeTooth}`}
+					/>
+				</div>
+
+				<div className="md:hidden space-y-2.5">
+					{canals.length > 1 && activeMobileCanal && (
+						<DenteSegmented<string>
+							ariaLabel="Выбор корневого канала"
+							className="flex-wrap overflow-visible w-full [&>button]:min-h-[44px]"
+							value={activeMobileCanal.id}
+							onChange={setActiveMobileCanalId}
+							options={canals.map((c, idx) => ({
+								value: c.id,
+								label: c.canalName || `Канал ${idx + 1}`,
+							}))}
+						/>
+					)}
+					{activeMobileCanal && (
+						<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] space-y-2">
 							<div className="flex items-center justify-between gap-2">
 								<div className="flex items-center gap-2">
 									<input
 										type="text"
-										value={c.canalName}
-										onChange={(e) => onUpdateCanal(c.id, "canalName", e.target.value)}
+										value={activeMobileCanal.canalName}
+										onChange={(e) => onUpdateCanal(activeMobileCanal.id, "canalName", e.target.value)}
 										className="w-16 px-2 py-1 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] text-xs font-bold"
 									/>
 									<span className="text-xs font-bold text-[var(--primary)]">
-										{c.isObliterated ? "Облитерирован" : `${c.workingLengthMm} мм`}
+										{activeMobileCanal.isObliterated ? "Облитерирован" : `${activeMobileCanal.workingLengthMm} мм`}
 									</span>
 								</div>
 								<div className="flex items-center gap-2">
 									<label className="flex items-center gap-1 text-[11px] text-[var(--muted)]">
 										<input
 											type="checkbox"
-											checked={Boolean(c.isObliterated)}
-											onChange={() => onToggleObliteration(c.id)}
+											checked={Boolean(activeMobileCanal.isObliterated)}
+											onChange={() => onToggleObliteration(activeMobileCanal.id)}
 											className="rounded text-[var(--primary)]"
 										/>
 										<span>Склероз</span>
@@ -280,7 +307,7 @@ export function EndoCanalsTableSection(props: EndoCanalsTableSectionProps) {
 										<DenteButton
 											variant="ghost"
 											size="sm"
-											onClick={() => onRemoveCanal(c.id)}
+											onClick={() => onRemoveCanal(activeMobileCanal.id)}
 											aria-label="Удалить канал"
 											className="max-md:min-h-[44px] max-md:min-w-[44px] !px-0 !text-[var(--danger)] hover:!bg-[var(--danger-soft)]"
 											leftIcon={<Trash2 className="w-3.5 h-3.5" />}
@@ -294,7 +321,7 @@ export function EndoCanalsTableSection(props: EndoCanalsTableSectionProps) {
 									<DenteButton
 										variant="secondary"
 										size="sm"
-										onClick={() => onAdjustLength(c.id, -0.5)}
+										onClick={() => onAdjustLength(activeMobileCanal.id, -0.5)}
 										aria-label="Уменьшить длину на 0.5 мм"
 										className="max-md:min-h-[44px] w-11 !px-0 font-bold"
 									>
@@ -305,14 +332,14 @@ export function EndoCanalsTableSection(props: EndoCanalsTableSectionProps) {
 										step="0.5"
 										min={activeTooth >= 51 && activeTooth <= 85 ? "5" : "10"}
 										max="35"
-										value={c.workingLengthMm || 0}
-										onChange={(e) => onUpdateCanalLength(c.id, e.target.value)}
+										value={activeMobileCanal.workingLengthMm || 0}
+										onChange={(e) => onUpdateCanalLength(activeMobileCanal.id, e.target.value)}
 										className="min-h-[44px] flex-1 px-2 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-center font-bold text-sm"
 									/>
 									<DenteButton
 										variant="secondary"
 										size="sm"
-										onClick={() => onAdjustLength(c.id, 0.5)}
+										onClick={() => onAdjustLength(activeMobileCanal.id, 0.5)}
 										aria-label="Увеличить длину на 0.5 мм"
 										className="max-md:min-h-[44px] w-11 !px-0 font-bold"
 									>
@@ -320,13 +347,13 @@ export function EndoCanalsTableSection(props: EndoCanalsTableSectionProps) {
 									</DenteButton>
 								</div>
 							</div>
-							<div className="grid grid-cols-2 gap-2">
+							<div className="grid grid-cols-[115px_1fr] gap-2">
 								<div>
-									<span className="text-[10px] text-[var(--muted)] block mb-1">Апекслокатор:</span>
+									<span className="text-[11px] text-[var(--muted)] block mb-1">Апекслокатор:</span>
 									<select
-										value={c.apexLocatorReading || "0.0 (Apex)"}
-										onChange={(e) => onUpdateCanal(c.id, "apexLocatorReading", e.target.value)}
-										className="min-h-[44px] w-full px-2 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--success)] text-xs font-semibold"
+										value={activeMobileCanal.apexLocatorReading || "0.0 (Apex)"}
+										onChange={(e) => onUpdateCanal(activeMobileCanal.id, "apexLocatorReading", e.target.value)}
+										className="min-h-[44px] w-full pl-2 pr-7 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--success)] text-xs font-semibold"
 									>
 										<option value="0.0 (Apex)">0.0 Apex</option>
 										<option value="-0.5 мм">-0.5 мм</option>
@@ -336,11 +363,11 @@ export function EndoCanalsTableSection(props: EndoCanalsTableSectionProps) {
 									</select>
 								</div>
 								<div>
-									<span className="text-[10px] text-[var(--muted)] block mb-1">Мастер-файл MAF:</span>
+									<span className="text-[11px] text-[var(--muted)] block mb-1">Мастер-файл MAF:</span>
 									<select
-										value={c.masterApicalFile}
-										onChange={(e) => onUpdateCanal(c.id, "masterApicalFile", e.target.value)}
-										className="min-h-[44px] w-full px-2 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs font-medium"
+										value={activeMobileCanal.masterApicalFile}
+										onChange={(e) => onUpdateCanal(activeMobileCanal.id, "masterApicalFile", e.target.value)}
+										className="min-h-[44px] w-full pl-2 pr-7 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs font-medium"
 									>
 										{CANONICAL_MAF_SIZES.map((opt) => (
 											<option key={opt.label} value={opt.label}>
@@ -356,11 +383,11 @@ export function EndoCanalsTableSection(props: EndoCanalsTableSectionProps) {
 								</div>
 							</div>
 							<div>
-								<span className="text-[10px] text-[var(--muted)] block mb-1">Силер или герметик:</span>
+								<span className="text-[11px] text-[var(--muted)] block mb-1">Силер или герметик:</span>
 								<select
-									value={c.sealer || "AH Plus (эпоксидный герметик)"}
-									onChange={(e) => onUpdateCanal(c.id, "sealer", e.target.value)}
-									className="min-h-[44px] w-full px-2 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs font-medium"
+									value={activeMobileCanal.sealer || "AH Plus (эпоксидный герметик)"}
+									onChange={(e) => onUpdateCanal(activeMobileCanal.id, "sealer", e.target.value)}
+									className="min-h-[44px] w-full pl-2 pr-7 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs font-medium"
 								>
 									{CURATED_SEALERS.map((s) => (
 										<option key={s} value={s}>
@@ -371,7 +398,7 @@ export function EndoCanalsTableSection(props: EndoCanalsTableSectionProps) {
 							</div>
 						</div>
 					)}
-				/>
+				</div>
 			</div>
 		</div>
 	);

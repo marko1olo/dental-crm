@@ -139,7 +139,7 @@ export const SurgeryProtocolSection: React.FC<SurgeryProtocolSectionProps> = ({
 	const showSelector = !isPatientBound || !isDoctorBound || isPickerExpanded;
 
 	return (
-		<div className="flex flex-col gap-4 min-h-0" data-testid="surgery-protocol-content">
+		<div className="space-y-2.5 shrink-0" data-testid="surgery-protocol-content">
 			{apiLoadError && (
 				<div
 					role="alert"
@@ -250,7 +250,7 @@ export const SurgeryProtocolSection: React.FC<SurgeryProtocolSectionProps> = ({
 				</div>
 			) : null}
 
-			<div className="flex flex-col sm:flex-row sm:items-center justify-between p-3 rounded-xl bg-[var(--primary-soft,rgba(var(--primary-rgb),0.08))] border border-[var(--primary-soft,rgba(var(--primary-rgb),0.25))] gap-3">
+			<div className="flex flex-col sm:flex-row sm:items-center justify-between p-2.5 rounded-xl bg-[var(--primary-soft,rgba(var(--primary-rgb),0.08))] border border-[var(--primary-soft,rgba(var(--primary-rgb),0.25))] gap-2.5">
 				<div className="text-xs min-w-0">
 					<div className="font-bold text-[var(--ink)] flex items-center gap-1.5">
 						<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />

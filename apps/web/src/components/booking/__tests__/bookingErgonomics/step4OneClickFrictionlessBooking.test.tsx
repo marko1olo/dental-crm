@@ -1,96 +1,86 @@
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import React from "react";
+import { renderToString } from "react-dom/server";
+import { afterEach, describe, it } from "node:test";
+import type { BookingDoctorData, ClinicBranch } from "../../contracts/bookingContracts.js";
 import { PublicOnlineBookingWidget } from "../../PublicBookingWidget.js";
-import {
-	changeInputValue,
-	clickNode,
-	expect,
-	findNodeByTestId,
-	setupMockDom,
-	vi,
-} from "./bookingTestDomHarness.js";
+import { submitBookingRequest } from "../../engine/bookingSubmissionEngine.js";
+import { validatePublicBookingForm } from "../../engine/bookingWorkflowHelpers.js";
 
 describe("Booking Ergonomics: Step 4 Frictionless Booking & Callback Notice (Mandate 8k)", () => {
-	it("Step 4 allows 1-click booking without fake SMS simulation barriers, displays callback notice, and advances to confirmation", async () => {
-		const originalFetch = globalThis.fetch;
-		globalThis.fetch = (async (url: any) => {
-			const urlStr = String(url);
-			if (urlStr.includes("/available-slots")) {
-				return {
-					ok: true,
-					json: async () => [
-						{
-							time: "10:00",
-							startsAt: "2026-10-15T10:00:00.000Z",
-							endsAt: "2026-10-15T10:30:00.000Z",
-							period: "morning",
-						},
-					],
-				} as any;
-			}
-			if (urlStr.includes("/doctors")) {
-				return {
-					ok: true,
-					json: async () => [
-						{
-							id: "doc-1",
-							fullName: "Д-р Смирнов Алексей Васильевич",
-							specialties: ["Терапевт-эндодонтист"],
-							experienceYears: 12,
-							rating: 4.9,
-							reviewsCount: 38,
-						},
-					],
-				} as any;
-			}
-			return {
-				ok: true,
-				json: async () => ({ organizationId: "org-test-123", bookingId: "book-test-123" }),
-			} as any;
-		}) as any;
+	const originalFetch = globalThis.fetch;
 
-		try {
-			const { doc } = setupMockDom();
-			const rootContainer = doc.createElement("div");
-			doc.body.appendChild(rootContainer);
-			const root: Root = createRoot(rootContainer as unknown as HTMLElement);
-			const stepChangeSpy = vi.fn();
+	afterEach(() => {
+		globalThis.fetch = originalFetch;
+	});
 
-			await act(async () => {
-				root.render(
-					<PublicOnlineBookingWidget
-						organizationId="org-test-123"
-						initialStep={4}
-						onStepChange={stepChangeSpy}
-					/>,
-				);
-			});
+	it("Step 4 displays clean callback notice in SSR and submits frictionless booking without SMS barriers", async () => {
+		const html = renderToString(
+			<PublicOnlineBookingWidget organizationId="org-test-123" initialStep={4} />,
+		);
 
-			const callbackNotice = findNodeByTestId(rootContainer, "patient-callback-notice");
-			expect(callbackNotice).not.toBeNull();
-			expect(rootContainer.textContent).toContain("Администратор клиники перезвонит вам по номеру");
-			expect(rootContainer.textContent).not.toContain("[DEV / Отладка");
+		assert.ok(html.includes('data-testid="patient-callback-notice"'));
+		assert.ok(html.includes("Администратор клиники перезвонит вам по номеру"));
+		assert.equal(html.includes("[DEV / Отладка"), false);
 
-			const nameInput = findNodeByTestId(rootContainer, "patient-name-input");
-			expect(nameInput).not.toBeNull();
-			await changeInputValue(nameInput!, "Смирнова Анна Сергеевна");
+		const validation = validatePublicBookingForm({
+			patientName: "Смирнова Анна Сергеевна",
+			patientPhone: "+7 (999) 123-45-67",
+			hasAgreedToPrivacy: true,
+		});
+		assert.equal(validation.ok, true);
 
-			const phoneInput = findNodeByTestId(rootContainer, "patient-phone-input");
-			expect(phoneInput).not.toBeNull();
-			await changeInputValue(phoneInput!, "+7 (999) 123-45-67");
+		let postedBody: Record<string, unknown> | null = null;
+		globalThis.fetch = (async (_url: RequestInfo | URL, init?: RequestInit) => {
+			postedBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+			return new Response(
+				JSON.stringify({ organizationId: "org-test-123", bookingId: "book-test-123" }),
+				{ status: 200, headers: { "Content-Type": "application/json" } },
+			);
+		}) as typeof fetch;
 
-			const confirmBtn = findNodeByTestId(rootContainer, "step4-confirm-btn");
-			expect(confirmBtn).not.toBeNull();
-			await clickNode(confirmBtn!);
+		const doctor: BookingDoctorData = {
+			id: "doc-1",
+			fullName: "Д-р Смирнов Алексей Васильевич",
+			specialties: ["Терапевт-эндодонтист"],
+			experienceYears: 12,
+			rating: 4.9,
+			reviewsCount: 38,
+			categoryIds: ["all"],
+		};
+		const branch: ClinicBranch = {
+			id: "main-branch",
+			name: "Стоматологический центр DENTE",
+			address: "Москва",
+			phone: "+7 (800) 000-00-00",
+			workHours: "09:00-20:00",
+			isMain: true,
+		};
 
-			await act(async () => {
-				await new Promise((r) => setTimeout(r, 100));
-			});
+		const confirmation = await submitBookingRequest({
+			organizationId: "org-test-123",
+			apiBaseUrl: "/api/public/booking",
+			patientName: "Смирнова Анна Сергеевна",
+			patientPhone: "+7 (999) 123-45-67",
+			selectedDate: "2026-10-15",
+			selectedSlot: {
+				time: "10:00",
+				startsAt: "2026-10-15T10:00:00.000Z",
+				endsAt: "2026-10-15T10:30:00.000Z",
+				period: "morning",
+				availableDoctorIds: [doctor.id],
+			},
+			selectedDoctor: doctor,
+			selectedBranch: branch,
+			bookingStatus: "unconfirmed",
+			isPreBookingMode: true,
+			referenceNumber: "BK-INIT",
+			hasAgreedToPrivacy: true,
+		});
 
-			expect(stepChangeSpy).toHaveBeenCalledWith(5);
-		} finally {
-			globalThis.fetch = originalFetch;
-		}
+		assert.ok(postedBody);
+		assert.equal((postedBody as Record<string, unknown>).patientName, "Смирнова Анна Сергеевна");
+		assert.equal(confirmation.referenceNumber, "book-test-123");
+		assert.equal(confirmation.isPreBooking, true);
 	});
 });

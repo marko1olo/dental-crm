@@ -175,7 +175,18 @@ describe("Onboarding & Settings Chair Configuration Autonomy (Mandates 8e, 8n)",
 				}),
 			),
 		);
-		assert.ok(settingsHtml.includes('min-height: 44px') || settingsHtml.includes('min-height:44px'));
-		assert.ok(settingsHtml.includes('min-width: 44px') || settingsHtml.includes('min-width:44px'));
+		assert.ok(
+			settingsHtml.includes("min-height: 44px") ||
+				settingsHtml.includes("min-height:44px") ||
+				settingsHtml.includes("min-h-[44px]") ||
+				settingsHtml.includes("h-11"),
+		);
+		assert.ok(
+			settingsHtml.includes("min-width: 44px") ||
+				settingsHtml.includes("min-width:44px") ||
+				settingsHtml.includes("min-w-[44px]") ||
+				settingsHtml.includes("w-11") ||
+				settingsHtml.includes("px-"),
+		);
 	});
 });

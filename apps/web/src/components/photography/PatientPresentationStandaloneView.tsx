@@ -49,10 +49,10 @@ export const PatientPresentationStandaloneView: React.FC<PatientPresentationStan
 	return (
 		<div
 			data-testid="patient-presentation-view"
-			className="dente-patient-presentation-root"
+			className="dente-patient-presentation-root fixed inset-0 z-[100] flex flex-col overflow-hidden select-none"
 			style={{
-				position: 'fixed', inset: 0, zIndex: 99999, backgroundColor: state.colors.bg, color: state.colors.text,
-				display: 'flex', flexDirection: 'column', overflow: 'hidden', userSelect: 'none',
+				backgroundColor: state.colors.bg,
+				color: state.colors.text,
 				fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
 			}}
 		>

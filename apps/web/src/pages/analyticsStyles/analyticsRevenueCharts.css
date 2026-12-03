@@ -9,7 +9,7 @@
 	padding: 16px 18px; box-shadow: var(--shadow-1); transition: border-color 0.2s ease;
 	display: flex; flex-direction: column; min-width: 0; overflow: hidden; box-sizing: border-box;
 }
-.glass-widget:hover { border-color: var(--teal); }
+.glass-widget:hover { border-color: var(--primary); }
 .glass-widget-header {
 	display: flex; align-items: center; justify-content: space-between;
 	gap: 8px; margin-bottom: 12px;
@@ -27,7 +27,7 @@
 	cursor: pointer; transition: all 0.15s ease; white-space: nowrap;
 }
 .glass-action-btn:hover {
-	color: var(--ink); border-color: var(--teal); background: var(--paper);
+	color: var(--ink); border-color: var(--primary); background: var(--paper);
 }
 .analytics-chart-container,
 .widget-chart-container {
@@ -44,7 +44,7 @@
 .analytics-chart-empty::before {
 	background: radial-gradient(
 		circle at 50% 0%,
-		var(--teal-surface, rgba(13, 148, 136, 0.08)),
+		var(--primary-soft, rgba(13, 148, 136, 0.08)),
 		transparent 62%
 	);
 	content: ""; inset: 0; pointer-events: none; position: absolute;

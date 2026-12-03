@@ -96,7 +96,7 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 		: [8.5, 10.0, 11.5, 13.0];
 
 	return (
-		<div className="flex flex-col gap-3 p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]">
+		<div className="flex flex-col gap-1.5 p-2 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)]">
 			<div className="text-xs font-bold text-[var(--ink)] flex items-center justify-between gap-2 flex-wrap">
 				<div className="flex items-center gap-1.5">
 					<Wrench size={14} className="text-[var(--primary)]" />
@@ -153,7 +153,7 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 				))}
 			</div>
 
-			<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+			<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
 				<div className="flex flex-col gap-1">
 					<span className="text-[11px] font-semibold text-[var(--muted)]">Диаметр (мм):</span>
 					<div className="flex items-center gap-1 flex-wrap sm:flex-nowrap">
@@ -163,7 +163,7 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 								variant="secondary"
 								size="md"
 								onClick={() => onSelectDiameter(d)}
-								className={`flex-1 px-1 text-xs font-bold rounded-xl ${
+								className={`flex-1 !px-1.5 min-w-[44px] [&>span]:overflow-visible text-xs font-bold rounded-xl ${
 									diameterMm === d
 										? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
 										: ""
@@ -184,7 +184,7 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 								variant="secondary"
 								size="md"
 								onClick={() => onSelectLength(l)}
-								className={`flex-1 px-1 text-xs font-bold rounded-xl ${
+								className={`flex-1 !px-1.5 min-w-[40px] [&>span]:overflow-visible text-xs font-bold rounded-xl ${
 									lengthMm === l
 										? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
 										: ""
@@ -205,7 +205,7 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 								variant="secondary"
 								size="md"
 								onClick={() => onSelectTorque(t)}
-								className={`flex-1 px-1 text-xs font-bold rounded-xl ${
+								className={`flex-1 !px-1.5 min-w-[44px] text-xs font-bold rounded-xl [&>span]:overflow-visible ${
 									torqueNcm === t
 										? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
 										: ""
@@ -229,7 +229,7 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 								variant="secondary"
 								size="md"
 								onClick={() => onSelectIsq?.(val)}
-								className={`flex-1 px-1 text-xs font-bold rounded-xl ${
+								className={`flex-1 !px-1.5 min-w-[36px] text-xs font-bold rounded-xl [&>span]:overflow-visible ${
 									isqValue === val
 										? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
 										: ""
@@ -290,7 +290,7 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 				</DenteButton>
 			</div>
 
-			<div className="flex flex-col gap-2 pt-2 border-t border-[var(--line)]" data-testid="guided-surgery-controls">
+			<div className="flex flex-col gap-1.5 pt-1.5 border-t border-[var(--line)]" data-testid="guided-surgery-controls">
 				<div className="flex items-center justify-between">
 					<div className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
 						<Compass size={14} className="text-[var(--primary)]" />
@@ -318,7 +318,7 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 										variant="secondary"
 										size="md"
 										onClick={() => onSelectGuidedSleeveDiameter?.(s)}
-										className={`flex-1 px-1 text-xs font-bold rounded-xl ${
+										className={`flex-1 !px-1.5 min-w-[44px] [&>span]:overflow-visible text-xs font-bold rounded-xl ${
 											guidedSleeveDiameterMm === s
 												? "bg-[var(--primary-soft)] text-[var(--primary)] border-[var(--primary)] font-semibold"
 												: ""
@@ -366,13 +366,13 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 				)}
 			</div>
 
-			<div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs pt-1">
-				<div className="p-2 rounded-lg bg-[var(--paper)] border border-[var(--line)]">
-					<div className="text-[10px] text-[var(--muted)]">Артикул (REF)</div>
+			<div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-xs pt-0.5">
+				<div className="p-1.5 rounded-lg bg-[var(--paper)] border border-[var(--line)]">
+					<div className="text-[11px] text-[var(--muted)]">Артикул (REF)</div>
 					<div className="font-mono font-bold">{catalogArticle || "—"}</div>
 				</div>
-				<div className="p-2 rounded-lg bg-[var(--paper)] border border-[var(--line)]">
-					<label htmlFor="implant-lot-input" className="block text-[10px] text-[var(--muted)]">Партия (LOT)</label>
+				<div className="p-1.5 rounded-lg bg-[var(--paper)] border border-[var(--line)]">
+					<label htmlFor="implant-lot-input" className="block text-[11px] text-[var(--muted)]">Партия (LOT)</label>
 					{onChangeLotNumber ? (
 						<input
 							id="implant-lot-input"
@@ -387,8 +387,8 @@ export const SurgeryImplantParametersSection: React.FC<SurgeryImplantParametersS
 						<div className="font-mono font-bold">{lotNumber || "—"}</div>
 					)}
 				</div>
-				<div className="p-2 rounded-lg bg-[var(--paper)] border border-[var(--line)]">
-					<label htmlFor="implant-serial-input" className="block text-[10px] text-[var(--muted)]">Серийный номер (SN)</label>
+				<div className="p-1.5 rounded-lg bg-[var(--paper)] border border-[var(--line)]">
+					<label htmlFor="implant-serial-input" className="block text-[11px] text-[var(--muted)]">Серийный номер (SN)</label>
 					{onChangeSerialNumber ? (
 						<input
 							id="implant-serial-input"

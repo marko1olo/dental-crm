@@ -28,11 +28,11 @@ export const PatientRecallsRegistryFilters: React.FC<PatientRecallsRegistryFilte
 }) => {
 	return (
 		<div className="recall-filters-row">
-			<div className="recall-search-input-wrap dente-search-wrap">
+			<div className="recall-search-input-wrap">
 				<Search size={15} className="recall-search-icon" aria-hidden="true" />
 				<input
 					type="search"
-					className="recall-search-input"
+					className="recall-search-input max-md:min-h-[44px] max-md:h-11"
 					placeholder="Поиск по пациенту, телефону или врачу..."
 					value={searchQuery}
 					onChange={(e) => onSearchChange(e.target.value)}
@@ -44,9 +44,9 @@ export const PatientRecallsRegistryFilters: React.FC<PatientRecallsRegistryFilte
 				)}
 			</div>
 
-			<div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+			<div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
 				<select
-					className="recall-filter-select"
+					className="recall-filter-select w-full sm:w-auto min-w-0"
 					data-testid="doctor-filter-select"
 					value={selectedDoctorId}
 					onChange={(e) => onDoctorChange(e.target.value)}
@@ -58,7 +58,7 @@ export const PatientRecallsRegistryFilters: React.FC<PatientRecallsRegistryFilte
 				</select>
 
 				<select
-					className="recall-filter-select"
+					className="recall-filter-select w-full sm:w-auto min-w-0"
 					data-testid="period-filter-select"
 					value={selectedPeriod}
 					onChange={(e) => onPeriodChange(e.target.value as RecallPeriodFilter)}
@@ -70,14 +70,14 @@ export const PatientRecallsRegistryFilters: React.FC<PatientRecallsRegistryFilte
 					<option value="next_30_days">Ближайшие 30 дней</option>
 				</select>
 
-				<div className="recall-view-mode-toggle dente-segmented-bar" role="tablist" aria-label="Режим отображения">
+				<div className="recall-view-mode-toggle dente-segmented-bar col-span-2 sm:col-auto grid grid-cols-2 sm:inline-flex w-full sm:w-auto" role="tablist" aria-label="Режим отображения">
 					<DenteButton
 						variant="ghost"
 						size="sm"
 						role="tab"
 						aria-selected={viewMode === "list"}
-						leftIcon={<List size={15} />}
-						className={`recall-tab-btn ${viewMode === "list" ? "active" : ""}`}
+						leftIcon={<List size={15} className="shrink-0" />}
+						className={`recall-tab-btn whitespace-nowrap [&>span]:overflow-visible ${viewMode === "list" ? "active" : ""}`}
 						data-testid="view-mode-table"
 						onClick={() => onViewModeChange?.("list")}
 						title="Список пациентов"
@@ -89,8 +89,8 @@ export const PatientRecallsRegistryFilters: React.FC<PatientRecallsRegistryFilte
 						size="sm"
 						role="tab"
 						aria-selected={viewMode === "kanban"}
-						leftIcon={<LayoutGrid size={15} />}
-						className={`recall-tab-btn ${viewMode === "kanban" ? "active" : ""}`}
+						leftIcon={<LayoutGrid size={15} className="shrink-0" />}
+						className={`recall-tab-btn whitespace-nowrap [&>span]:overflow-visible ${viewMode === "kanban" ? "active" : ""}`}
 						data-testid="view-mode-kanban"
 						onClick={() => onViewModeChange?.("kanban")}
 						title="Канбан-доска"

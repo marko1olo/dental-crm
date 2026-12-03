@@ -157,6 +157,9 @@ export const PediatricBraveryDiplomaModal: React.FC<PediatricBraveryDiplomaModal
 		<div
 			className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
 			data-testid="pediatric-bravery-diploma-modal"
+			role="dialog"
+			aria-modal="true"
+			aria-label="Диплом за храбрость"
 		>
 			<div
 				className="relative w-full max-w-2xl rounded-3xl border border-[var(--line)] bg-[var(--paper)] p-5 sm:p-6 shadow-2xl flex flex-col max-h-[92dvh] overflow-y-auto"

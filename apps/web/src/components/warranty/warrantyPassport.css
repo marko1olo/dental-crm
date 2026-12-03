@@ -294,8 +294,7 @@ body:has([data-testid="warranty-standalone-workspace"]) .workspace-continuity-st
 
 /* --- 4. PRESETS & ITEMS TABLE --- */
 .warranty-presets-unified-grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
 	gap: 8px;
 	margin-top: 6px;
 }
@@ -328,7 +327,9 @@ body:has([data-testid="warranty-standalone-workspace"]) .workspace-continuity-st
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
+	flex-wrap: wrap;
 	gap: 6px;
+	width: 100%;
 }
 
 .warranty-unified-card .card-tag {
@@ -351,17 +352,18 @@ body:has([data-testid="warranty-standalone-workspace"]) .workspace-continuity-st
 	font-size: 13px;
 	font-weight: 700;
 	color: var(--ink);
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
+	white-space: normal;
 }
 
 .warranty-unified-card .card-meta {
 	font-size: 11px;
 	color: var(--ink-muted);
 	display: flex;
+	flex-wrap: wrap;
 	justify-content: space-between;
 	align-items: center;
+	gap: 4px 8px;
+	width: 100%;
 }
 
 .warranty-unified-card .card-meta strong {
@@ -896,7 +898,7 @@ body:has([data-testid="warranty-standalone-workspace"]) .workspace-continuity-st
 
 	.warranty-tabs-bar {
 		padding: 6px 12px; min-height: 50px; gap: 6px;
-		-webkit-overflow-scrolling: touch; scrollbar-width: none;
+		flex-wrap: wrap; overflow-x: visible;
 	}
 	.warranty-tabs-bar::-webkit-scrollbar { display: none; }
 
@@ -905,7 +907,10 @@ body:has([data-testid="warranty-standalone-workspace"]) .workspace-continuity-st
 		border-radius: 10px; flex-shrink: 0;
 	}
 
-	.warranty-modal-body { padding: 12px 14px; overflow-x: clip; }
+	.warranty-modal-body { padding: 8px 12px; overflow-x: clip; }
+	.warranty-card-section { padding: 8px 10px; margin-bottom: 6px; }
+	.warranty-section-header { margin-bottom: 8px; }
+	.warranty-teeth-formula { gap: 6px; margin-bottom: 8px; }
 
 	.warranty-studio-grid,
 	.warranty-presets-unified-grid,

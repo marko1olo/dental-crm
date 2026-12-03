@@ -33,7 +33,7 @@ describe("Endo Patient Memo Modal Actions & Touch Targets (Mandate 8c, 8e)", () 
 		assert.equal(html, "");
 	});
 
-	it("3. footer action buttons have min-height >= 44px (min-h-[50px])", () => {
+	it("3. footer action buttons have min-height >= 44px on mobile touch targets", () => {
 		const html = renderToString(
 			<EndoCanalLogModal
 				isOpen={true}
@@ -42,6 +42,9 @@ describe("Endo Patient Memo Modal Actions & Touch Targets (Mandate 8c, 8e)", () 
 			/>,
 		);
 
-		assert.ok(html.includes("min-h-[50px]"), "Footer buttons must have min-h-[50px] >= 44px touch target");
+		assert.ok(
+			html.includes("min-h-[44px]") || html.includes("h-11"),
+			"Footer buttons must satisfy >= 44px mobile touch target",
+		);
 	});
 });

@@ -42,7 +42,7 @@ export const PrescriptionDocumentHeader: React.FC<
 	return (
 		<>
 			{/* Form Official Header */}
-			<div className="border-b-2 border-[var(--line)] pb-2 text-[10px] flex justify-between gap-2 text-[var(--ink)]">
+			<div className="border-b-2 border-[var(--line)] pb-2 text-[11px] flex justify-between gap-2 text-[var(--ink)]">
 				<div
 					className={`w-7/12 p-1.5 rounded leading-tight transition-all ${
 						withStampAndSignature
@@ -51,34 +51,34 @@ export const PrescriptionDocumentHeader: React.FC<
 					}`}
 				>
 					<div
-						className={`font-bold text-[10px] ${withStampAndSignature ? "text-blue-900 dark:text-blue-200" : "text-[var(--ink)]"}`}
+						className={`font-bold text-[11px] ${withStampAndSignature ? "text-blue-900 dark:text-blue-200" : "text-[var(--ink)]"}`}
 					>
 						{clinic}
 					</div>
-					<div className="text-[9px]">Адрес: {address}</div>
-					<div className="text-[9px]">Тел: {phone}</div>
-					<div className="text-[9px]">
+					<div className="text-[11px]">Адрес: {address}</div>
+					<div className="text-[11px]">Тел: {phone}</div>
+					<div className="text-[11px]">
 						ОГРН: {ogrn} · ИНН: {inn}
 					</div>
-					<div className="text-[8.5px] font-sans">Лицензия: № {licNum}</div>
+					<div className="text-[11px] font-sans">Лицензия: № {licNum}</div>
 					<div
-						className={`text-[8px] font-bold italic mt-0.5 ${withStampAndSignature ? "text-blue-700 dark:text-blue-400" : "text-[var(--muted)]"}`}
+						className={`text-[11px] font-bold italic mt-0.5 ${withStampAndSignature ? "text-blue-700 dark:text-blue-400" : "text-[var(--muted)]"}`}
 					>
 						{withStampAndSignature
 							? "ШТАМП МЕДИЦИНСКОЙ ОРГАНИЗАЦИИ"
 							: "(Штамп медицинской организации)"}
 					</div>
 				</div>
-				<div className="w-5/12 text-right leading-tight text-[9px] text-[var(--muted)]">
+				<div className="w-5/12 text-right leading-tight text-[11px] text-[var(--muted)]">
 					<div>Министерство здравоохранения РФ</div>
 					<div>Медицинская документация</div>
-					<div className="font-bold text-[10px] mt-0.5 text-[var(--ink)]">
+					<div className="font-bold text-[11px] mt-0.5 text-[var(--ink)]">
 						{isSpecial
 							? "Специальный рецептурный бланк"
 							: "Рецептурный бланк"}
 					</div>
 					<div
-						className="text-[9px] text-[var(--muted)]"
+						className="text-[11px] text-[var(--muted)]"
 						data-statutory="prescription-blank"
 					>
 						{isSpecial ? "Учетный бланк" : "Амбулаторный бланк"}
@@ -93,7 +93,7 @@ export const PrescriptionDocumentHeader: React.FC<
 				>
 					Рецепт {isSpecial ? "(спец. учёт)" : ""}
 				</div>
-				<div className="text-[10px] font-sans text-[var(--muted)]">
+				<div className="text-[11px] font-sans text-[var(--muted)]">
 					Серия:{" "}
 					<strong className="text-[var(--ink)]">{customSeriesNumber}</strong> от{" "}
 					<strong className="text-[var(--ink)]">{formattedDate}</strong>

@@ -1,5 +1,6 @@
 import type React from "react";
 import { showToast } from "../../GlobalToast";
+import { advanceFromBookingSlotsStep } from "../engine/bookingWorkflowHelpers";
 import { BookingDateTimeStep } from "./BookingDateTimeStep";
 import { BookingFloatingBottomBar } from "./BookingFloatingBottomBar";
 import { BookingPatientFormStep } from "./BookingPatientFormStep";
@@ -45,10 +46,12 @@ export const BookingMainFlow: React.FC<BookingMainFlowProps> = ({ state }) => {
 				slotError={state.slotError}
 				onRetry={state.refetch}
 				onNextStep={() => {
-					if (!state.selectedSlot && state.slots.length > 0) {
-						state.setSelectedSlot(state.slots[0] || null);
-					}
-					state.handleStepChange(4);
+					advanceFromBookingSlotsStep({
+						selectedSlot: state.selectedSlot,
+						slots: state.slots,
+						setSelectedSlot: state.setSelectedSlot,
+						goToStep: state.handleStepChange,
+					});
 					if (typeof document !== "undefined" && typeof document.getElementById === "function") {
 						document.getElementById("dbw-step-contacts")?.scrollIntoView?.({ behavior: "smooth" });
 					}

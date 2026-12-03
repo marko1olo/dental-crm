@@ -65,17 +65,21 @@ describe("Dental Photography, Calibration & VITA Shade Purity (Mandates 8e, 8k, 
 					onClose: () => {},
 				}),
 			);
-			const disabledInModal = modalHtml.match(/<button[^>]*\bdisabled\b[^>]*>/gi);
+			const disabledInModal = modalHtml.match(/<button[^>]*\sdisabled(?:=""|=|\s|>)/gi);
 			assert.equal(disabledInModal, null, `Found prohibited disabled button in ClinicalPhotoProtocolModal`);
 
 			const compHtml = renderToStaticMarkup(
 				React.createElement(BeforeAfterComparisonView, {
-					beforeImageUrl: "/before.jpg",
-					afterImageUrl: "/after.jpg",
-					onClose: () => {},
-				} as unknown as Parameters<typeof BeforeAfterComparisonView>[0]),
+					preset: STANDARD_12_SLOT_PROTOCOL,
+					slotsData: {
+						slot_1: { slotId: "slot_1", imageUrl: "/before.jpg" },
+						slot_2: { slotId: "slot_2", imageUrl: "/after.jpg" },
+					},
+					beforeSlotId: "slot_1",
+					afterSlotId: "slot_2",
+				}),
 			);
-			const disabledInComp = compHtml.match(/<button[^>]*\bdisabled\b[^>]*>/gi);
+			const disabledInComp = compHtml.match(/<button[^>]*\sdisabled(?:=""|=|\s|>)/gi);
 			assert.equal(disabledInComp, null, `Found prohibited disabled button in BeforeAfterComparisonView`);
 		});
 

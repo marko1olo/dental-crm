@@ -6,7 +6,7 @@
  */
 
 import React, { useState, useMemo } from "react";
-import { Check, Layers, ArrowRight, Copy, BookOpen, Camera, Activity, UploadCloud, Calculator, Scale, RotateCcw } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Layers, Copy, BookOpen, Camera, Activity, UploadCloud, Calculator, Scale, RotateCcw } from "lucide-react";
 import {
 	isSlotMatching,
 	calculateBoltonIndex,
@@ -68,6 +68,9 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 	onUpdateCephStudy,
 }) => {
 	const [showTracingPreview, setShowTracingPreview] = useState<boolean>(false);
+	const [mobileActiveJaw, setMobileActiveJaw] = useState<"upper" | "lower">("upper");
+	const [showMobileElastics, setShowMobileElastics] = useState<boolean>(false);
+	const [showMobileActions, setShowMobileActions] = useState<boolean>(false);
 
 	const activeLandmarks: Record<string, PointCoord> = useMemo(() => {
 		if (!cephStudy?.landmarks) return {};
@@ -117,7 +120,10 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 		const setAlloy = (a: ArchwireAlloy) => setProtocol((p) => (isUpper ? { ...p, upperAlloy: a } : { ...p, lowerAlloy: a }));
 		const setSection = (s: ArchwireSection) => setProtocol((p) => (isUpper ? { ...p, upperSection: s } : { ...p, lowerSection: s }));
 
+		const isVisibleOnMobile = (isUpper && mobileActiveJaw === "upper") || (!isUpper && mobileActiveJaw === "lower");
+
 		return (
+			<div className={isVisibleOnMobile ? "" : "hidden sm:block"}>
 			<div className="ortho-card">
 				<div className="flex items-center justify-between gap-2">
 					<div className="flex items-center gap-2 min-w-0">
@@ -132,31 +138,41 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 							onClick={handleSyncUpperToLower}
 							className="px-2.5 rounded-lg text-[11px] font-semibold text-[var(--primary)] hover:border-[var(--primary)] min-h-[36px]"
 						>
-							<span>Копировать на НЧ</span>
-							<ArrowRight className="w-3 h-3 shrink-0" />
+							Копировать на НЧ
 						</DenteButton>
 					)}
 				</div>
-				<div className="flex flex-col gap-1.5">
+				<div className="flex flex-col gap-1">
 					<span className="text-[11px] font-medium text-[var(--ink-muted)]">Сплав дуги:</span>
-					<div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+					<div className="grid grid-cols-4 gap-1 sm:gap-1.5">
 						{ARCHWIRE_ALLOYS_SSOT.map((alloy) => (
-							<DenteButton key={alloy.key} type="button" variant="ghost" size="sm" onClick={() => setAlloy(alloy.key)} className={`ortho-touch-button h-auto ${currentAlloy === alloy.key ? "selected" : ""}`}>
+							<DenteButton key={alloy.key} type="button" variant="ghost" size="sm" onClick={() => setAlloy(alloy.key)} className={`ortho-touch-button !px-1 h-auto [&>span]:overflow-visible ${currentAlloy === alloy.key ? "selected" : ""}`}>
 								{alloy.shortRu}
 							</DenteButton>
 						))}
 					</div>
 				</div>
-				<div className="flex flex-col gap-1.5">
+				<div className="flex flex-col gap-1">
 					<span className="text-[11px] font-medium text-[var(--ink-muted)]">Сечение дуги:</span>
-					<div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
+					<select
+						aria-label={`Сечение дуги (${isUpper ? "ВЧ" : "НЧ"})`}
+						value={currentSection}
+						onChange={(e) => setSection(e.target.value as ArchwireSection)}
+						className="sm:hidden min-h-[46px] h-[46px] w-full pl-3 pr-8 py-1.5 text-xs font-semibold rounded-xl border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)]"
+					>
 						{ARCHWIRE_SECTIONS_SSOT.map((sec) => (
-							<DenteButton key={sec.section} type="button" variant="ghost" size="sm" onClick={() => setSection(sec.section)} className={`ortho-touch-button h-auto ${currentSection === sec.section ? "selected" : ""}`}>
+							<option key={sec.section} value={sec.section}>{sec.dimensionRu}</option>
+						))}
+					</select>
+					<div className="hidden sm:grid grid-cols-4 gap-1 sm:gap-1.5">
+						{ARCHWIRE_SECTIONS_SSOT.map((sec) => (
+							<DenteButton key={sec.section} type="button" variant="ghost" size="sm" onClick={() => setSection(sec.section)} className={`ortho-touch-button !px-1 h-auto [&>span]:overflow-visible ${currentSection === sec.section ? "selected" : ""}`}>
 								{sec.dimensionRu}
 							</DenteButton>
 						))}
 					</div>
 				</div>
+			</div>
 			</div>
 		);
 	};
@@ -164,60 +180,112 @@ export const OrthodonticsTabsContent: React.FC<OrthodonticsTabsContentProps> = (
 	return (
 		<div className="ortho-content-body">
 			{activeTab === "brackets" && (
-				<div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+				<div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
+					<div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] sm:hidden" role="tablist" aria-label="Выбор челюсти">
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							role="tab"
+							aria-selected={mobileActiveJaw === "upper"}
+							onClick={() => setMobileActiveJaw("upper")}
+							className={`min-h-[44px] h-auto rounded-lg text-xs font-semibold ${mobileActiveJaw === "upper" ? "bg-[var(--paper)] text-[var(--ink)] shadow-xs" : "text-[var(--ink-muted)]"}`}
+						>
+							Верхняя (ВЧ)
+						</DenteButton>
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							role="tab"
+							aria-selected={mobileActiveJaw === "lower"}
+							onClick={() => setMobileActiveJaw("lower")}
+							className={`min-h-[44px] h-auto rounded-lg text-xs font-semibold ${mobileActiveJaw === "lower" ? "bg-[var(--paper)] text-[var(--ink)] shadow-xs" : "text-[var(--ink-muted)]"}`}
+						>
+							Нижняя (НЧ)
+						</DenteButton>
+					</div>
 					{renderJawCard("Верхняя челюсть (ВЧ)", true)}
 					{renderJawCard("Нижняя челюсть (НЧ)", false)}
-					<div className="ortho-card">
-						<div className="flex items-center justify-between">
-							<span className="text-sm font-semibold text-[var(--ink)]">Межчелюстные эластики</span>
-							{protocol.selectedElasticId && (
-								<DenteButton type="button" variant="ghost" size="sm" onClick={() => setProtocol((p) => ({ ...p, selectedElasticId: null }))} className="h-auto min-h-0 px-1 py-0.5 text-[11px] text-[var(--ink-muted)] hover:text-[var(--ink)]">Снять тяги</DenteButton>
-							)}
-						</div>
-						<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-							{ELASTICS_CATALOG.map((elastic) => {
-								const isSelected = protocol.selectedElasticId === elastic.id;
-								return (
-									<DenteButton key={elastic.id} type="button" variant="ghost" size="md" onClick={() => setProtocol((p) => ({ ...p, selectedElasticId: isSelected ? null : elastic.id }))} className={`min-h-[44px] h-auto p-2.5 rounded-lg border text-left flex flex-col items-stretch justify-start gap-1 whitespace-normal ${isSelected ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--ink)] shadow-xs" : "border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] hover:bg-[var(--paper)]"}`}>
-										<div className="flex items-center justify-between w-full">
-											<span className="text-xs font-bold">{elastic.classNameRu}</span>
-											<span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--paper-soft)]">{elastic.animalName}</span>
-										</div>
-										<div className="text-[11px] text-[var(--ink-muted)] font-normal">{elastic.forceOz} ({elastic.sizeInch})</div>
-										<div className="text-[10px] text-[var(--primary)] font-medium">{elastic.hookSchemeRu}</div>
-									</DenteButton>
-								);
-							})}
-						</div>
-						<div className="flex items-center gap-2 pt-2 border-t border-[var(--line)]">
-							<span className="text-[11px] font-medium text-[var(--ink-muted)]">Калибр эластиков:</span>
-							<select
-								aria-label="Размер эластиков"
-								value={selectedElasticSize}
-								onChange={(e) => setSelectedElasticSize(e.target.value)}
-								className="h-8 px-2 text-xs font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] cursor-pointer"
-							>
-								<option value="3/16 Medium">3/16" Medium (Fox) 4.5 oz</option>
-								<option value="1/4 Medium">1/4" Medium (Rabbit) 4.5 oz</option>
-								<option value="5/16 Medium">5/16" Medium (Penguin) 4.5 oz</option>
-								<option value="1/8 Heavy">1/8" Heavy (Chipmunk) 6.0 oz</option>
-							</select>
+					<div className="sm:hidden grid grid-cols-2 gap-1.5">
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							fullWidth
+							className="justify-between min-h-[46px] px-2.5"
+							onClick={() => setShowMobileElastics((prev) => !prev)}
+							rightIcon={showMobileElastics ? <ChevronUp className="w-4 h-4 shrink-0" /> : <ChevronDown className="w-4 h-4 shrink-0" />}
+						>
+							{showMobileElastics ? "Скрыть тяги" : `Тяги (${ELASTICS_CATALOG.length})`}
+						</DenteButton>
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							fullWidth
+							className="justify-between min-h-[46px] px-2.5"
+							onClick={() => setShowMobileActions((prev) => !prev)}
+							rightIcon={showMobileActions ? <ChevronUp className="w-4 h-4 shrink-0" /> : <ChevronDown className="w-4 h-4 shrink-0" />}
+						>
+							{showMobileActions ? "Скрыть" : `Манипуляции (${CHAIRSIDE_ACTIONS_CATALOG.length})`}
+						</DenteButton>
+					</div>
+					<div className={showMobileElastics ? "" : "hidden sm:block"}>
+						<div className="ortho-card">
+							<div className="flex items-center justify-between gap-2 flex-wrap">
+								<span className="text-sm font-semibold text-[var(--ink)]">Межчелюстные эластики</span>
+								<div className="flex items-center gap-2">
+									<select
+										aria-label="Размер эластиков"
+										value={selectedElasticSize}
+										onChange={(e) => setSelectedElasticSize(e.target.value)}
+										className="h-7 px-2 text-[11px] font-semibold rounded-lg border border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] cursor-pointer"
+									>
+										<option value="3/16 Medium">3/16" Medium (Fox) 4.5 oz</option>
+										<option value="1/4 Medium">1/4" Medium (Rabbit) 4.5 oz</option>
+										<option value="5/16 Medium">5/16" Medium (Penguin) 4.5 oz</option>
+										<option value="1/8 Heavy">1/8" Heavy (Chipmunk) 6.0 oz</option>
+									</select>
+									{protocol.selectedElasticId && (
+										<DenteButton type="button" variant="ghost" size="sm" onClick={() => setProtocol((p) => ({ ...p, selectedElasticId: null }))} className="h-auto min-h-0 px-1 py-0.5 text-[11px] text-[var(--ink-muted)] hover:text-[var(--ink)]">Снять тяги</DenteButton>
+									)}
+								</div>
+							</div>
+							<div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+								{ELASTICS_CATALOG.map((elastic) => {
+									const isSelected = protocol.selectedElasticId === elastic.id;
+									return (
+										<DenteButton key={elastic.id} type="button" variant="ghost" size="md" onClick={() => setProtocol((p) => ({ ...p, selectedElasticId: isSelected ? null : elastic.id }))} className={`min-h-[44px] sm:min-h-[30px] !h-auto px-2 py-1 rounded-lg border text-left flex flex-col items-stretch justify-start gap-0.5 whitespace-normal [&>span]:flex [&>span]:flex-col [&>span]:whitespace-normal [&>span]:overflow-visible [&>span]:w-full ${isSelected ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--ink)] shadow-xs" : "border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] hover:bg-[var(--paper)]"}`}>
+											<div className="flex items-start justify-between w-full gap-1.5 min-w-0">
+												<span className="text-[11px] font-bold leading-tight min-w-0 whitespace-normal">{elastic.classNameRu} · <span className="font-normal text-[var(--ink-muted)]">{elastic.forceOz}</span></span>
+												<span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-[var(--paper-soft)] leading-tight shrink-0">{elastic.animalName}</span>
+											</div>
+											<div className="text-[11px] leading-snug text-[var(--primary)] font-medium">{elastic.hookSchemeRu}</div>
+										</DenteButton>
+									);
+								})}
+							</div>
 						</div>
 					</div>
-					<div className="ortho-card">
-						<span className="text-sm font-semibold text-[var(--ink)]">Манипуляции приёма</span>
-						<div className="flex flex-wrap gap-1.5">
-							{CHAIRSIDE_ACTIONS_CATALOG.map((action) => {
-								const isChecked = protocol.selectedActionIds.includes(action.id);
-								return (
-									<DenteButton key={action.id} type="button" variant="ghost" size="md" onClick={() => handleToggleAction(action.id)} className={`min-h-[44px] h-auto px-3 py-2 text-xs font-medium rounded-lg border flex items-center gap-2 ${isChecked ? "border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--primary)] font-semibold shadow-xs" : "border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] hover:bg-[var(--paper)]"}`}>
-										<div className={`w-4 h-4 rounded flex items-center justify-center border ${isChecked ? "bg-[var(--primary)] border-[var(--primary)] text-white" : "border-[var(--line)] bg-[var(--paper)]"}`}>
-											{isChecked && <Check className="w-3 h-3" />}
-										</div>
-										<span>{action.label}</span>
-									</DenteButton>
-								);
-							})}
+					<div className={showMobileActions ? "" : "hidden sm:block"}>
+						<div className="ortho-card">
+							<span className="text-sm font-semibold text-[var(--ink)]">Манипуляции приёма</span>
+							<div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+								{CHAIRSIDE_ACTIONS_CATALOG.map((action) => {
+									const isChecked = protocol.selectedActionIds.includes(action.id);
+									return (
+										<DenteButton key={action.id} type="button" variant="ghost" size="md" onClick={() => handleToggleAction(action.id)} className={`min-h-[44px] sm:min-h-[28px] !h-auto !justify-start px-2 py-1 text-[11px] font-medium rounded-lg border text-left [&>span]:w-full [&>span]:whitespace-normal [&>span]:overflow-visible ${isChecked ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold shadow-xs" : "border-[var(--line)] bg-[var(--paper-strong)] text-[var(--ink)] hover:bg-[var(--paper)]"}`}>
+											<span className="flex items-center gap-2 w-full text-left">
+												<span className={`w-3.5 h-3.5 shrink-0 rounded inline-flex items-center justify-center border ${isChecked ? "bg-[var(--primary)] border-[var(--primary)] text-white" : "border-[var(--line)] bg-[var(--paper)]"}`}>
+													{isChecked && <Check className="w-2.5 h-2.5" />}
+												</span>
+												<span className="leading-tight min-w-0 flex-1">{action.label}</span>
+											</span>
+										</DenteButton>
+									);
+								})}
+							</div>
 						</div>
 					</div>
 				</div>

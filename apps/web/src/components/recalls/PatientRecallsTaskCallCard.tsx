@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { Calendar, Check, Lightbulb, MessageCircle, MoreHorizontal, Phone, Send } from "lucide-react";
 import { CLINICAL_TASK_CALL_BY_TYPE, type ClinicalTaskCallType } from "@dental/shared";
+import { DenteButton } from "../ui/DenteButton";
 import type { PatientRecallRecord, RecallContactStatus } from "./patientRecallEngine";
 
 export interface PatientRecallsTaskCallCardProps {
@@ -41,8 +42,6 @@ export const PatientRecallsTaskCallCard: React.FC<PatientRecallsTaskCallCardProp
 	const meta = CLINICAL_TASK_CALL_BY_TYPE[taskType];
 	const btnSecondary =
 		"recall-action-btn border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] font-medium rounded-lg px-3.5 h-9 min-h-[36px] sm:min-h-[36px] text-sm gap-2 inline-flex items-center justify-center shrink-0 shadow-2xs transition-colors";
-	const btnPrimary =
-		"recall-action-btn recall-action-btn--book bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] font-medium rounded-lg px-3.5 h-9 min-h-[36px] sm:min-h-[36px] text-sm gap-2 inline-flex items-center justify-center shrink-0 shadow-xs transition-colors border-0";
 
 	return (
 		<div
@@ -76,17 +75,18 @@ export const PatientRecallsTaskCallCard: React.FC<PatientRecallsTaskCallCardProp
 			</div>
 
 			<div className="recall-task-call-card__actions flex items-center gap-2 relative">
-				{/* ЕДИНЫЙ PRIMARY CTA: ЗАПИСАТЬ */}
-				<button
+				<DenteButton
 					type="button"
-					className={btnPrimary}
+					variant="secondary"
+					size="sm"
+					className="recall-action-btn recall-action-btn--book border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] px-3.5"
 					onClick={() => onBook(candidate)}
 					data-testid={`btn-call-book-${candidate.id}`}
 					title="Записать на приём"
+					leftIcon={<Calendar size={15} className="shrink-0" />}
 				>
-					<Calendar size={15} className="shrink-0" />
-					<span>Записать</span>
-				</button>
+					Записать
+				</DenteButton>
 
 				{/* SECONDARY: ПОЗВОНИТЬ */}
 				{candidate.phone && (
@@ -104,9 +104,11 @@ export const PatientRecallsTaskCallCard: React.FC<PatientRecallsTaskCallCardProp
 
 				{/* КОМПАКТНОЕ МЕНЮ ДЕЙСТВИЙ (WhatsApp, Telegram, Скрипт, Успех) */}
 				<div className="relative inline-flex shrink-0" ref={menuRef}>
-					<button
+					<DenteButton
 						type="button"
-						className={`${btnSecondary} px-2 w-9 h-9 flex items-center justify-center ${isScriptActive ? "border-[var(--primary)] text-[var(--primary)]" : ""}`}
+						variant="secondary"
+						size="sm"
+						className={`recall-action-btn px-2 w-9 h-9 ${isScriptActive ? "border-[var(--primary)] text-[var(--primary)]" : ""}`}
 						onClick={() => setIsMenuOpen((prev) => !prev)}
 						data-testid={`btn-call-more-${candidate.id}`}
 						title="Дополнительные каналы связи и статус"
@@ -114,66 +116,82 @@ export const PatientRecallsTaskCallCard: React.FC<PatientRecallsTaskCallCardProp
 						aria-expanded={isMenuOpen}
 					>
 						<MoreHorizontal size={16} />
-					</button>
+					</DenteButton>
 
 					{isMenuOpen && (
 						<div
 							className="absolute right-0 bottom-full mb-1.5 z-50 min-w-[210px] rounded-xl border border-[var(--line)] bg-[var(--paper)] p-1.5 shadow-lg flex flex-col gap-1 text-sm animate-in fade-in zoom-in-95 duration-100"
 							role="menu"
 						>
-							<button
+							<DenteButton
 								type="button"
-								className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors w-full border-0 bg-transparent cursor-pointer font-normal"
+								variant="ghost"
+								size="sm"
+								role="menuitem"
+								fullWidth
+								className="justify-start text-left px-3 py-2 font-normal"
 								onClick={() => {
 									setIsMenuOpen(false);
 									void onWhatsApp(candidate);
 								}}
 								data-testid={`btn-call-wa-${candidate.id}`}
+								leftIcon={<MessageCircle size={15} className="text-[var(--success-ink,#10b981)] shrink-0" />}
 							>
-								<MessageCircle size={15} className="text-[var(--success-ink,#10b981)] shrink-0" />
-								<span>WhatsApp сообщение</span>
-							</button>
+								WhatsApp сообщение
+							</DenteButton>
 
-							<button
+							<DenteButton
 								type="button"
-								className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors w-full border-0 bg-transparent cursor-pointer font-normal"
+								variant="ghost"
+								size="sm"
+								role="menuitem"
+								fullWidth
+								className="justify-start text-left px-3 py-2 font-normal"
 								onClick={() => {
 									setIsMenuOpen(false);
 									void onTelegram(candidate);
 								}}
 								data-testid={`btn-call-tg-${candidate.id}`}
+								leftIcon={<Send size={15} className="text-[var(--info-ink,#0284c7)] shrink-0" />}
 							>
-								<Send size={15} className="text-[var(--info-ink,#0284c7)] shrink-0" />
-								<span>Telegram сообщение</span>
-							</button>
+								Telegram сообщение
+							</DenteButton>
 
-							<button
+							<DenteButton
 								type="button"
-								className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors w-full border-0 bg-transparent cursor-pointer font-normal"
+								variant="ghost"
+								size="sm"
+								role="menuitem"
+								fullWidth
+								className="justify-start text-left px-3 py-2 font-normal"
 								onClick={() => {
 									setIsMenuOpen(false);
 									onToggleScript();
 								}}
 								data-testid={`btn-call-script-${candidate.id}`}
+								leftIcon={<Lightbulb size={15} className="text-[var(--warning-ink,#f59e0b)] shrink-0" />}
 							>
-								<Lightbulb size={15} className="text-[var(--warning-ink,#f59e0b)] shrink-0" />
-								<span>{isScriptActive ? "Скрыть скрипт" : "Речевой скрипт"}</span>
-							</button>
+								{isScriptActive ? "Скрыть скрипт" : "Речевой скрипт"}
+							</DenteButton>
 
 							<div className="h-px bg-[var(--line)] my-0.5" />
 
-							<button
+							<DenteButton
 								type="button"
-								className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-left text-[var(--success-ink,#10b981)] hover:bg-[var(--paper-soft)] transition-colors w-full border-0 bg-transparent cursor-pointer font-medium"
+								variant="ghost"
+								size="sm"
+								role="menuitem"
+								fullWidth
+								className="justify-start text-left px-3 py-2 font-medium text-[var(--success-ink,#10b981)]"
 								onClick={() => {
 									setIsMenuOpen(false);
 									onStatusUpdate(candidate.id, "scheduled");
 								}}
 								data-testid={`btn-call-done-${candidate.id}`}
+								leftIcon={<Check size={15} className="shrink-0" />}
 							>
-								<Check size={15} className="shrink-0" />
-								<span>Отметить успешный контакт</span>
-							</button>
+								Отметить успешный контакт
+							</DenteButton>
 						</div>
 					)}
 				</div>

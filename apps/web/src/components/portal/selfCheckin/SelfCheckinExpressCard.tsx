@@ -85,20 +85,18 @@ export const SelfCheckinExpressCard: React.FC<SelfCheckinExpressCardProps> = mem
 				size="lg"
 				fullWidth
 				clinicalAutonomy
-				className="selfcheckin-btn-kiosk-express min-h-[54px] h-auto py-3 px-4 mb-2.5 justify-start text-left border-[1.5px] border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]"
+				className="selfcheckin-btn-kiosk-express min-h-[60px] !h-auto py-3 px-4 mb-2.5 !justify-start text-left !whitespace-normal [&>span]:flex [&>span]:flex-1 [&>span]:min-w-0 [&>span]:flex-col [&>span]:items-start [&>span]:gap-0.5 [&>span]:whitespace-normal [&>span]:overflow-visible border-[1.5px] border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]"
 				onClick={handleExpressNormClick}
 				data-testid="kiosk-express-norm-btn"
 				title="Мгновенный самочекин: соматическая норма + получение талона очереди"
 				leftIcon={<CheckCircle2 size={24} className="shrink-0" />}
 			>
-				<div className="text-left">
-					<span className="block font-extrabold text-[15px]">
-						✓ Чувствую себя хорошо / Соматическая норма
-					</span>
-					<span className="block text-xs opacity-85 font-medium">
-						Экспресс-чекин и получение талона очереди
-					</span>
-				</div>
+				<span className="font-extrabold text-[15px] leading-snug">
+					✓ Чувствую себя хорошо / Соматическая норма
+				</span>
+				<span className="text-xs opacity-85 font-medium leading-snug">
+					Экспресс-чекин и получение талона очереди
+				</span>
 			</DenteButton>
 
 			{/* First-time patient name input */}

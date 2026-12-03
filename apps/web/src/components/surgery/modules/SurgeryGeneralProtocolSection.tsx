@@ -122,7 +122,7 @@ export const SurgeryGeneralProtocolSection: React.FC<SurgeryGeneralProtocolSecti
 					size="md"
 					onClick={onApplyPhysiologicalNorm}
 					leftIcon={<Check size={15} className="shrink-0" />}
-					className="border-[var(--line-strong,var(--line))] text-xs font-semibold shrink-0"
+					className="border-[var(--line-strong,var(--line))] text-xs font-semibold shrink-0 max-md:min-h-[46px] max-md:h-[46px]"
 					data-testid="btn-standard-implant-protocol"
 					id="btn-apply-physio-norm"
 					title="Применить стандартный протокол операции без осложнений"
@@ -135,7 +135,7 @@ export const SurgeryGeneralProtocolSection: React.FC<SurgeryGeneralProtocolSecti
 			{activeScenario === "implant" && (
 				<div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs" data-testid="implant-protocol-phases">
 					<div className="p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex flex-col gap-1">
-						<label htmlFor="surgery-gen-anesthesia" className="text-[10px] font-bold text-[var(--muted)]">1. Анестезия</label>
+						<label htmlFor="surgery-gen-anesthesia" className="text-[11px] font-bold text-[var(--muted)]">1. Анестезия</label>
 						<input
 							id="surgery-gen-anesthesia"
 							type="text"
@@ -146,7 +146,7 @@ export const SurgeryGeneralProtocolSection: React.FC<SurgeryGeneralProtocolSecti
 						/>
 					</div>
 					<div className="p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex flex-col gap-1">
-						<label htmlFor="surgery-gen-incision" className="text-[10px] font-bold text-[var(--muted)]">2. Разрез</label>
+						<label htmlFor="surgery-gen-incision" className="text-[11px] font-bold text-[var(--muted)]">2. Разрез</label>
 						<input
 							id="surgery-gen-incision"
 							type="text"
@@ -157,7 +157,7 @@ export const SurgeryGeneralProtocolSection: React.FC<SurgeryGeneralProtocolSecti
 						/>
 					</div>
 					<div className="p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex flex-col gap-1">
-						<label htmlFor="surgery-gen-bed" className="text-[10px] font-bold text-[var(--muted)]">3. Костное ложе</label>
+						<label htmlFor="surgery-gen-bed" className="text-[11px] font-bold text-[var(--muted)]">3. Костное ложе</label>
 						<input
 							id="surgery-gen-bed"
 							type="text"
@@ -180,33 +180,33 @@ export const SurgeryGeneralProtocolSection: React.FC<SurgeryGeneralProtocolSecti
 						</select>
 					</div>
 					<div className="p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex flex-col gap-0.5">
-						<span className="text-[10px] font-bold text-[var(--muted)]">4. Имплантат</span>
+						<span className="text-[11px] font-bold text-[var(--muted)]">4. Имплантат</span>
 						<span className="font-semibold text-[var(--primary)] truncate">
 							{selectedBrand
 								? `${selectedBrand}${diameterMm > 0 && lengthMm > 0 ? ` Ø${diameterMm}×${lengthMm}` : ""}`
 								: "Система не выбрана"}
 						</span>
-						<span className="text-[10px] font-mono text-[var(--muted)] truncate">
+						<span className="text-[11px] font-mono text-[var(--muted)] truncate">
 							{catalogArticle || "Выберите из списка ниже"}
 						</span>
 					</div>
 					<div className="p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex flex-col gap-0.5">
-						<span className="text-[10px] font-bold text-[var(--muted)]">5. Торк и ISQ</span>
+						<span className="text-[11px] font-bold text-[var(--muted)]">5. Торк и ISQ</span>
 						<span className="font-semibold text-[var(--ink)] truncate">
 							{torqueNcm > 0 || isqValue > 0
 								? `${torqueNcm > 0 ? `${torqueNcm} Н·см` : "—"} · ISQ ${isqValue > 0 ? isqValue : "—"}`
 								: "Не заданы"}
 						</span>
-						<span className="text-[10px] text-[var(--primary)]">
+						<span className="text-[11px] text-[var(--primary)]">
 							{isqValue === 0 ? "Укажите параметры ниже" : isqValue >= 70 ? "зеленая зона" : isqValue >= 60 ? "допустимая зона" : "низкая стабильность"}
 						</span>
 					</div>
 					<div className="p-2.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] flex flex-col gap-0.5">
-						<span className="text-[10px] font-bold text-[var(--muted)]">6. Ушивание</span>
+						<span className="text-[11px] font-bold text-[var(--muted)]">6. Ушивание</span>
 						<span className="font-semibold text-[var(--ink)] truncate">
 							{capType === "fdm" ? "ФДМ" : "Заглушка"}
 						</span>
-						<span className="text-[10px] text-[var(--muted)] truncate">{selectedSuture || "Шовный материал не выбран"}</span>
+						<span className="text-[11px] text-[var(--muted)] truncate">{selectedSuture || "Шовный материал не выбран"}</span>
 					</div>
 				</div>
 			)}

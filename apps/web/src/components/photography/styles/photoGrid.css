@@ -29,8 +29,8 @@
 
 [data-theme="dark"] .photo-slot-card,
 .dark .photo-slot-card {
-	background: var(--paper-strong, #1e293b);
-	border-color: var(--line, #334155);
+	background: var(--paper-strong, var(--paper));
+	border-color: var(--line);
 }
 
 .photo-slot-card:hover {
@@ -46,7 +46,7 @@
 
 [data-theme="dark"] .photo-slot-card.has-image,
 .dark .photo-slot-card.has-image {
-	border-color: var(--line, #334155);
+	border-color: var(--line);
 }
 
 .photo-slot-card.drag-active {
@@ -68,8 +68,8 @@
 
 [data-theme="dark"] .photo-slot-header,
 .dark .photo-slot-header {
-	background: rgba(30, 41, 59, 0.7);
-	border-color: var(--line, #334155);
+	background: var(--paper-soft);
+	border-color: var(--line);
 }
 
 .photo-category-pill {
@@ -92,7 +92,7 @@
 
 .photo-category-pill.intraoral {
 	background: rgba(16, 185, 129, 0.15);
-	color: var(--teal, #059669);
+	color: var(--primary, #059669);
 }
 
 [data-theme="dark"] .photo-category-pill.intraoral,

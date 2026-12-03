@@ -1,6 +1,7 @@
 import React from 'react';
 import { Camera, Sliders, Upload, Trash2, FlipHorizontal, RotateCw, Link as LinkIcon } from 'lucide-react';
 import { PhotoProtocolSlotDefinition, PhotoSlotRecord } from './photoGridPresets';
+import { DenteButton } from '../ui/DenteButton';
 
 export interface PhotoSlotCardProps {
 	slotDef: PhotoProtocolSlotDefinition;
@@ -89,7 +90,7 @@ export const PhotoSlotCard: React.FC<PhotoSlotCardProps> = ({
 					<div className="photo-silhouette-guide">
 						<svg viewBox="0 0 200 200" className="photo-silhouette-svg"><path d={slotDef.silhouetteSvgPath} /></svg>
 						<div className="photo-silhouette-label">Нажмите или перетащите фото</div>
-						<div style={{ fontSize: '11px', color: 'var(--muted, #94a3b8)' }}>{slotDef.magnification} • {slotDef.recommendedAspectRatio}</div>
+						<div style={{ fontSize: '11px', color: 'var(--ink-muted)' }}>{slotDef.magnification} • {slotDef.recommendedAspectRatio}</div>
 					</div>
 				)}
 			</div>
@@ -97,18 +98,18 @@ export const PhotoSlotCard: React.FC<PhotoSlotCardProps> = ({
 			<div className="photo-slot-actions">
 				{hasImage ? (
 					<>
-						<button className="photo-touch-btn" onClick={onEditClick} title="Настроить / VITA оттенок">
-							<Sliders size={15} /> Настроить
-						</button>
+						<DenteButton type="button" variant="secondary" size="sm" className="photo-touch-btn" onClick={onEditClick} title="Настроить и выбрать оттенок VITA" leftIcon={<Sliders size={15} />}>
+							Настроить
+						</DenteButton>
 						<div style={{ display: 'flex', gap: '4px' }}>
-							<button className="photo-touch-btn" onClick={onUploadClick} title="Заменить снимок"><Upload size={14} /></button>
-							<button className="photo-touch-btn danger" onClick={onDeleteClick} title="Удалить"><Trash2 size={14} /></button>
+							<DenteButton type="button" variant="secondary" size="sm" className="photo-touch-btn" onClick={onUploadClick} title="Заменить снимок" aria-label="Заменить снимок"><Upload size={14} /></DenteButton>
+							<DenteButton type="button" variant="destructive-ghost" size="sm" className="photo-touch-btn danger" onClick={onDeleteClick} title="Удалить" aria-label="Удалить"><Trash2 size={14} /></DenteButton>
 						</div>
 					</>
 				) : (
-					<button className="photo-touch-btn secondary" style={{ width: '100%' }} onClick={onUploadClick}>
-						<Camera size={15} /> Загрузить кадр
-					</button>
+					<DenteButton type="button" variant="secondary" size="sm" fullWidth className="photo-touch-btn secondary" onClick={onUploadClick} leftIcon={<Camera size={15} />}>
+						Загрузить кадр
+					</DenteButton>
 				)}
 			</div>
 		</div>

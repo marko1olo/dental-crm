@@ -566,7 +566,7 @@ export const CephalometricCanvas: React.FC<CephalometricCanvasProps> = ({
 											<circle
 												r="10"
 												fill="none"
-												stroke="#2dd4bf"
+												stroke="var(--primary, #0d9488)"
 												strokeWidth="2.5"
 												className="animate-ping"
 												opacity="0.75"

@@ -561,27 +561,27 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 	const subtitle = [
 		props.patientName ? `Пациент: ${props.patientName}` : null,
 		props.toothState ?? null,
-		isLoadingFromDb ? "Загрузка..." : "Инструментальная обработка, ирригация и обтурация каналов",
+		isLoadingFromDb ? "Загрузка..." : "Каналы, ирригация и обтурация",
 	].filter(Boolean).join(" • ");
 
 	return (
 		<ResponsiveModalSurface
 			open={props.isOpen}
 			onClose={handleClose}
-			title={`Эндодонтическая студия: зуб #${activeTooth} (${toothAnatomicalName})`}
+			title={`Эндодонтическая студия · зуб ${activeTooth}`}
 			subtitle={subtitle}
 			size="xl"
 			testId="endodontic-studio-modal"
 			footer={
-				<div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 w-full">
-					<div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
-						<div className="flex items-center gap-2">
+				<div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-1.5 sm:gap-2.5 w-full">
+					<div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
+						<div className="flex items-center gap-1.5 sm:gap-2">
 							<DenteButton
 								variant="secondary"
 								size="md"
 								onClick={handlePrintWorksheet}
 								data-testid="endo-print-worksheet-btn"
-								className="flex-1 sm:flex-initial max-md:min-h-[50px]"
+								className="flex-1 sm:flex-initial max-md:min-h-[44px]"
 								title="Распечатать эндодонтическую карту (А4)"
 								leftIcon={<Printer className="w-4 h-4 text-[var(--primary)]" />}
 							>
@@ -593,7 +593,7 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 								size="md"
 								onClick={handleCopyPatientMemo}
 								data-testid="endo-copy-patient-memo-btn"
-								className="flex-1 sm:flex-initial max-md:min-h-[50px]"
+								className="flex-1 sm:flex-initial max-md:min-h-[44px]"
 								title="Скопировать памятку для пациента"
 								leftIcon={<Copy className="w-4 h-4 text-[var(--primary)]" />}
 							>
@@ -601,7 +601,7 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 								<span className="sm:hidden">Памятка</span>
 							</DenteButton>
 						</div>
-						<div className="flex items-center gap-2">
+						<div className="flex items-center gap-1.5 sm:gap-2">
 							<select
 								value={stageStamp}
 								onChange={(e) => {
@@ -630,7 +630,7 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 						size="md"
 						data-testid="insert-endo-protocol-btn"
 						onClick={handleCommitProtocol}
-						className="primary-button w-full sm:w-auto min-h-[50px] sm:min-h-[36px] whitespace-nowrap"
+						className="primary-button w-full sm:w-auto min-h-[44px] sm:min-h-[36px] whitespace-nowrap"
 						title="Зафиксировать протокол каналов"
 						leftIcon={<Check className="w-4 h-4" />}
 					>
@@ -639,7 +639,7 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 				</div>
 			}
 		>
-			<div className="overflow-x-clip space-y-3.5" data-testid="endo-canal-log-modal">
+			<div className="overflow-x-clip space-y-2 sm:space-y-3.5" data-testid="endo-canal-log-modal">
 				{isLoadingFromDb && (
 					<div className="text-xs text-[var(--primary)] flex items-center gap-1.5 font-medium">
 						<Activity size={13} className="animate-spin" />
@@ -684,7 +684,7 @@ export function EndodonticStudioModal(props: EndodonticStudioModalProps) {
 						<span className="text-[11px] font-bold text-[var(--ink)] block mb-1.5">Предварительный расчёт:</span>
 						<div className="flex items-center justify-between text-xs pt-0.5">
 							<DenteMoney kopecks={Math.round(costEstimate.totalRubles * 100)} emphasize="default" />
-							<span className="text-[10px] text-[var(--muted)]">({costEstimate.services.length} усл.)</span>
+							<span className="text-[11px] text-[var(--muted)]">({costEstimate.services.length} усл.)</span>
 						</div>
 					</div>
 				</div>
