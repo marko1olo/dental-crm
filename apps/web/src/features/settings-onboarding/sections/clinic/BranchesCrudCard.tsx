@@ -1,0 +1,541 @@
+import React, { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Building2, MapPin, Pencil, Phone, Plus, ShieldCheck } from "lucide-react";
+import { z } from "zod";
+import { showToast } from "../../../../components/GlobalToast";
+import {
+	validateKpp,
+	validateMedicalLicense,
+} from "../../../../components/settings/clinic/legalModules/clinicLegalValidators";
+import {
+	DenteBadge,
+	DenteButton,
+	DenteCard,
+	DenteEmptyState,
+	DenteInput,
+	ResponsiveModalSurface,
+} from "../../../../components/ui/index.js";
+import { generateUuidV7 } from "../../../../components/warranty/warrantyIdUtils";
+import { unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
+import {
+	denteClinicalMutationHeaders,
+	getDenteAuthHeaders,
+	hasAuthenticatedSession,
+} from "../../../../lib/denteRequestHeaders";
+import {
+	clinicQueryKeys,
+	resolveActiveClinicQueryOrgId,
+	useClinicQuery,
+} from "../../../../lib/query/index.js";
+import { clientLogger } from "../../../../services/logging/clientLogger";
+
+const branchItemSchema = z.object({
+	id: z.string(),
+	organizationId: z.string().optional(),
+	name: z.string(),
+	address: z.string().nullable().optional(),
+	phone: z.string().nullable().optional(),
+	timezone: z.string().optional(),
+	chairCount: z.number().int().nonnegative().optional(),
+});
+
+const branchesListResponseSchema = z.object({
+	success: z.boolean().optional(),
+	data: z.array(branchItemSchema).default([]),
+	total: z.number().optional(),
+});
+
+export type BranchItemDto = z.infer<typeof branchItemSchema>;
+
+interface BranchFormState {
+	name: string;
+	address: string;
+	phone: string;
+	timezone: string;
+	kpp: string;
+	medicalLicenseNumber: string;
+}
+
+const DEFAULT_BRANCH_FORM: BranchFormState = {
+	name: "",
+	address: "",
+	phone: "",
+	timezone: "Europe/Moscow",
+	kpp: "",
+	medicalLicenseNumber: "",
+};
+
+const TIMEZONE_OPTIONS: ReadonlyArray<{ readonly value: string; readonly label: string }> = [
+	{ value: "Europe/Kaliningrad", label: "Калининград (UTC+2)" },
+	{ value: "Europe/Moscow", label: "Москва (UTC+3)" },
+	{ value: "Europe/Samara", label: "Самара (UTC+4)" },
+	{ value: "Asia/Yekaterinburg", label: "Екатеринбург (UTC+5)" },
+	{ value: "Asia/Omsk", label: "Омск (UTC+6)" },
+	{ value: "Asia/Novosibirsk", label: "Новосибирск (UTC+7)" },
+	{ value: "Asia/Irkutsk", label: "Иркутск (UTC+8)" },
+	{ value: "Asia/Vladivostok", label: "Владивосток (UTC+10)" },
+];
+
+export interface BranchesCrudCardProps {
+	readonly organizationId?: string | undefined;
+}
+
+function extractResolvedString(resolved: unknown, key: string): string {
+	if (typeof resolved !== "object" || resolved === null) return "";
+	const entry = Reflect.get(resolved, key);
+	if (typeof entry !== "object" || entry === null) return "";
+	const value = Reflect.get(entry, "value");
+	return typeof value === "string" ? value : "";
+}
+
+function extractServerError(payload: unknown, fallback: string): string {
+	if (typeof payload !== "object" || payload === null) return fallback;
+	const msg = Reflect.get(payload, "message");
+	if (typeof msg === "string" && msg.trim()) return msg;
+	const err = Reflect.get(payload, "error");
+	if (typeof err === "string" && err.trim()) return err;
+	return fallback;
+}
+
+export const BranchesCrudCard: React.FC<BranchesCrudCardProps> = ({
+	organizationId,
+}) => {
+	const queryClient = useQueryClient();
+	const orgId = resolveActiveClinicQueryOrgId(organizationId);
+	const canFetch = hasAuthenticatedSession();
+
+	const branchesQuery = useClinicQuery({
+		queryKey: clinicQueryKeys.settings.branches(orgId),
+		endpoint: "/api/branches",
+		responseSchema: branchesListResponseSchema,
+		enabled: canFetch,
+		staleTime: 30_000,
+		errorTitle: "Не удалось загрузить филиалы клиники",
+	});
+
+	const branches = useMemo(
+		() => branchesQuery.data?.data ?? [],
+		[branchesQuery.data],
+	);
+
+	const [modalOpen, setModalOpen] = useState(false);
+	const [editingBranch, setEditingBranch] = useState<BranchItemDto | null>(null);
+	const [form, setForm] = useState<BranchFormState>(DEFAULT_BRANCH_FORM);
+	const [isLoadingBranchOverrides, setIsLoadingBranchOverrides] = useState(false);
+	const [isSaving, setIsSaving] = useState(false);
+
+	const resetDraft = () => {
+		setModalOpen(false);
+		setEditingBranch(null);
+		setForm(DEFAULT_BRANCH_FORM);
+		setIsLoadingBranchOverrides(false);
+	};
+
+	const openCreateModal = () => {
+		setEditingBranch(null);
+		setForm(DEFAULT_BRANCH_FORM);
+		setModalOpen(true);
+	};
+
+	const openEditModal = async (branch: BranchItemDto) => {
+		setEditingBranch(branch);
+		setForm({
+			name: branch.name,
+			address: branch.address ?? "",
+			phone: branch.phone ?? "",
+			timezone: branch.timezone ?? "Europe/Moscow",
+			kpp: "",
+			medicalLicenseNumber: "",
+		});
+		setModalOpen(true);
+		setIsLoadingBranchOverrides(true);
+
+		try {
+			const res = await fetch(
+				`/api/settings/v2/resolved?branchId=${encodeURIComponent(branch.id)}&keys=${encodeURIComponent("clinic.legal.kpp,clinic.legal.medical_license_number")}`,
+				{ headers: getDenteAuthHeaders() },
+			);
+			if (!res.ok) {
+				clientLogger.warn(
+					`[BranchesCrud] Failed to load branch overrides (${res.status})`,
+					{ branchId: branch.id, status: res.status },
+					{ module: "BranchesCrudCard" },
+				);
+				return;
+			}
+			const raw: unknown = await res.json();
+			const payload = unwrapApiEnvelope(raw);
+			const resolvedMap =
+				typeof payload === "object" && payload !== null
+					? Reflect.get(payload, "resolved")
+					: null;
+			setForm((prev) => ({
+				...prev,
+				kpp: extractResolvedString(resolvedMap, "clinic.legal.kpp"),
+				medicalLicenseNumber: extractResolvedString(
+					resolvedMap,
+					"clinic.legal.medical_license_number",
+				),
+			}));
+		} catch (err) {
+			clientLogger.warn("[BranchesCrud] Error loading branch overrides", err, {
+				module: "BranchesCrudCard",
+			});
+		} finally {
+			setIsLoadingBranchOverrides(false);
+		}
+	};
+
+	const kppCheck = validateKpp(form.kpp, false);
+	const licenseCheck = form.medicalLicenseNumber.trim()
+		? validateMedicalLicense(form.medicalLicenseNumber)
+		: { isValid: true };
+
+	const handleSaveBranch = async () => {
+		const trimmedName = form.name.trim();
+		if (!trimmedName) {
+			showToast("Укажите название филиала", "warning");
+			return;
+		}
+		if (form.kpp.trim() && !kppCheck.isValid) {
+			showToast(kppCheck.message ?? "Проверьте формат КПП филиала", "warning");
+			return;
+		}
+		if (form.medicalLicenseNumber.trim() && !licenseCheck.isValid) {
+			showToast(
+				licenseCheck.message ?? "Проверьте номер медицинской лицензии филиала",
+				"warning",
+			);
+			return;
+		}
+
+		setIsSaving(true);
+		try {
+			const branchBody = {
+				name: trimmedName,
+				address: form.address.trim() || null,
+				phone: form.phone.trim() || null,
+				timezone: form.timezone || "Europe/Moscow",
+			};
+
+			const targetUrl = editingBranch
+				? `/api/branches/${encodeURIComponent(editingBranch.id)}`
+				: "/api/branches";
+			const method = editingBranch ? "PATCH" : "POST";
+
+			const res = await fetch(targetUrl, {
+				method,
+				headers: denteClinicalMutationHeaders({
+					"Content-Type": "application/json",
+					"Idempotency-Key": generateUuidV7(),
+				}),
+				body: JSON.stringify(branchBody),
+			});
+
+			let parsed: unknown = null;
+			try {
+				parsed = await res.json();
+			} catch (jsonErr) {
+				clientLogger.warn("[BranchesCrud] Invalid branch JSON response", jsonErr, {
+					module: "BranchesCrudCard",
+				});
+			}
+
+			if (!res.ok) {
+				showToast(
+					extractServerError(unwrapApiEnvelope(parsed), "Не удалось сохранить филиал"),
+					"error",
+				);
+				return;
+			}
+
+			const outer = unwrapApiEnvelope(parsed);
+			const savedId =
+				editingBranch?.id ??
+				(typeof outer === "object" &&
+				outer !== null &&
+				typeof Reflect.get(outer, "id") === "string"
+					? String(Reflect.get(outer, "id"))
+					: null);
+
+			if (savedId) {
+				const overrideItems: Array<{
+					scopeType: "branch";
+					scopeId: string;
+					key: string;
+					value: unknown;
+				}> = [
+					{
+						scopeType: "branch",
+						scopeId: savedId,
+						key: "clinic.general.branch_name",
+						value: trimmedName,
+					},
+					{
+						scopeType: "branch",
+						scopeId: savedId,
+						key: "localization.timezone",
+						value: form.timezone || "Europe/Moscow",
+					},
+					{
+						scopeType: "branch",
+						scopeId: savedId,
+						key: "clinic.legal.kpp",
+						value: form.kpp.trim(),
+					},
+					{
+						scopeType: "branch",
+						scopeId: savedId,
+						key: "clinic.legal.medical_license_number",
+						value: form.medicalLicenseNumber.trim(),
+					},
+				];
+
+				const batchRes = await fetch("/api/settings/v2/batch", {
+					method: "PUT",
+					headers: denteClinicalMutationHeaders({
+						"Content-Type": "application/json",
+						"Idempotency-Key": generateUuidV7(),
+					}),
+					body: JSON.stringify({
+						items: overrideItems,
+						changeSource: "ui",
+						reason: editingBranch ? "branch_update" : "branch_create",
+					}),
+				});
+
+				if (!batchRes.ok) {
+					showToast(
+						"Филиал сохранён, но реквизиты (КПП/лицензия) не обновились",
+						"warning",
+					);
+				} else {
+					const batchJson: unknown = await batchRes.json();
+					unwrapApiEnvelope(batchJson);
+				}
+			}
+
+			await Promise.all([
+				queryClient.invalidateQueries({
+					queryKey: clinicQueryKeys.settings.branches(orgId),
+				}),
+				queryClient.invalidateQueries({
+					queryKey: clinicQueryKeys.settings.all(orgId),
+				}),
+			]);
+
+			showToast(
+				editingBranch ? "Филиал и его реквизиты обновлены" : "Филиал добавлен",
+				"success",
+			);
+			resetDraft();
+		} catch (err) {
+			clientLogger.error("[BranchesCrud] Failed to save branch", err, {
+				module: "BranchesCrudCard",
+			});
+			showToast("Ошибка соединения при сохранении филиала", "error");
+		} finally {
+			setIsSaving(false);
+		}
+	};
+
+	return (
+		<DenteCard className="p-4 sm:p-5 space-y-4" data-testid="branches-crud-card">
+			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--line)] pb-3.5">
+				<div className="flex items-start gap-3 min-w-0">
+					<div className="w-9 h-9 rounded-xl bg-[var(--primary-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
+						<Building2 className="w-4 h-4 shrink-0" />
+					</div>
+					<div className="min-w-0">
+						<div className="flex items-center gap-2 flex-wrap">
+							<h3 className="m-0 text-base font-semibold text-[var(--ink)]">
+								Филиалы и адреса клиники
+							</h3>
+							<DenteBadge tone="neutral">{branches.length}</DenteBadge>
+						</div>
+						<p className="m-0 mt-0.5 text-xs text-[var(--ink-muted)]">
+							Управление корпусами: адрес, телефон, часовой пояс, отдельный КПП и
+							приложение к медицинской лицензии.
+						</p>
+					</div>
+				</div>
+
+				<DenteButton
+					type="button"
+					variant="secondary"
+					size="md"
+					onClick={openCreateModal}
+					leftIcon={<Plus className="w-4 h-4 shrink-0" />}
+					data-testid="btn-add-branch"
+				>
+					Добавить филиал
+				</DenteButton>
+			</div>
+
+			{branchesQuery.isLoading ? (
+				<div className="text-xs text-[var(--ink-muted)] py-4">
+					Загрузка филиалов...
+				</div>
+			) : branches.length === 0 ? (
+				<DenteEmptyState
+					icon={<Building2 className="w-10 h-10" />}
+					title="Филиалы ещё не добавлены"
+					description="Добавьте первый филиал или клинику для привязки кресел, отдельного КПП и медицинской лицензии."
+					actionLabel="Добавить филиал"
+					onAction={openCreateModal}
+				/>
+			) : (
+				<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+					{branches.map((branch) => (
+						<div
+							key={branch.id}
+							className="p-3.5 rounded-xl bg-[var(--paper-soft)] flex flex-col justify-between gap-3"
+							data-testid={`branch-card-${branch.id}`}
+						>
+							<div className="space-y-1.5 min-w-0">
+								<div className="flex items-center justify-between gap-2">
+									<span className="text-sm font-semibold text-[var(--ink)] truncate">
+										{branch.name}
+									</span>
+									{typeof branch.chairCount === "number" && (
+										<DenteBadge tone="info">
+											Кресел: {branch.chairCount}
+										</DenteBadge>
+									)}
+								</div>
+								<div className="flex items-center gap-1.5 text-xs text-[var(--ink-muted)]">
+									<MapPin className="w-3.5 h-3.5 shrink-0" />
+									<span className="truncate">
+										{branch.address?.trim() || "Адрес не указан"}
+									</span>
+								</div>
+								<div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
+									<span className="inline-flex items-center gap-1.5 truncate">
+										<Phone className="w-3.5 h-3.5 shrink-0" />
+										{branch.phone?.trim() || "Телефон не указан"}
+									</span>
+									<span className="shrink-0">{branch.timezone ?? "Europe/Moscow"}</span>
+								</div>
+							</div>
+
+							<div className="flex items-center justify-end pt-2 border-t border-[var(--line)]">
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									onClick={() => void openEditModal(branch)}
+									leftIcon={<Pencil className="w-3.5 h-3.5 shrink-0" />}
+									data-testid={`btn-edit-branch-${branch.id}`}
+								>
+									Изменить и КПП
+								</DenteButton>
+							</div>
+						</div>
+					))}
+				</div>
+			)}
+
+			<ResponsiveModalSurface
+				open={modalOpen}
+				onClose={resetDraft}
+				size="md"
+				testId="branch-crud-modal"
+				title={editingBranch ? `Филиал: ${editingBranch.name}` : "Новый филиал клиники"}
+				subtitle="Основные контакты и обособленные реквизиты подразделения"
+				cancelLabel="Отмена"
+				primaryAction={{
+					label: isSaving ? "Сохранение..." : "Сохранить филиал",
+					onClick: () => void handleSaveBranch(),
+					loading: isSaving,
+					variant: "primary",
+				}}
+			>
+				<div className="space-y-4">
+					<DenteInput
+						label="Название филиала"
+						value={form.name}
+						onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+						placeholder="Например, Филиал на Ленина"
+						data-testid="input-branch-name"
+					/>
+					<DenteInput
+						label="Фактический адрес"
+						value={form.address}
+						onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))}
+						placeholder="г. Москва, ул. Ленина, д. 12"
+						data-testid="input-branch-address"
+					/>
+					<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+						<DenteInput
+							label="Телефон регистратуры"
+							value={form.phone}
+							onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
+							placeholder="+7 (495) 000-00-00"
+							data-testid="input-branch-phone"
+						/>
+						<label className="block space-y-1.5 text-xs font-medium text-[var(--ink)]">
+							<span>Часовой пояс</span>
+							<select
+								value={form.timezone}
+								onChange={(e) =>
+									setForm((p) => ({ ...p, timezone: e.target.value }))
+								}
+								className="w-full h-9 max-md:h-11 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)] focus:outline-none focus:border-[var(--primary)]"
+								data-testid="select-branch-timezone"
+							>
+								{TIMEZONE_OPTIONS.map((tz) => (
+									<option key={tz.value} value={tz.value}>
+										{tz.label}
+									</option>
+								))}
+							</select>
+						</label>
+					</div>
+
+					<div className="pt-2 border-t border-[var(--line)] space-y-3">
+						<div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)]">
+							<ShieldCheck className="w-4 h-4 text-[var(--primary-text)] shrink-0" />
+							<span>
+								Обособленные реквизиты филиала
+								{isLoadingBranchOverrides ? " (загрузка...)" : ""}
+							</span>
+						</div>
+						<div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+							<DenteInput
+								label="КПП филиала (9 знаков)"
+								value={form.kpp}
+								onChange={(e) =>
+									setForm((p) => ({ ...p, kpp: e.target.value }))
+								}
+								placeholder="770145001"
+								hint={
+									form.kpp.trim() && !kppCheck.isValid
+										? kppCheck.message
+										: "Оставьте пустым, если совпадает с головной клиникой"
+								}
+								data-testid="input-branch-kpp"
+							/>
+							<DenteInput
+								label="Медицинская лицензия филиала"
+								value={form.medicalLicenseNumber}
+								onChange={(e) =>
+									setForm((p) => ({
+										...p,
+										medicalLicenseNumber: e.target.value,
+									}))
+								}
+								placeholder="Л041-01137-77/00000000"
+								hint={
+									form.medicalLicenseNumber.trim() && !licenseCheck.isValid
+										? licenseCheck.message
+										: "Номер лицензии или приложения по адресу филиала"
+								}
+								data-testid="input-branch-license"
+							/>
+						</div>
+					</div>
+				</div>
+			</ResponsiveModalSurface>
+		</DenteCard>
+	);
+};

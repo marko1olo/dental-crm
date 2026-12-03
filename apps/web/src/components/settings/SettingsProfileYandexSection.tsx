@@ -1,10 +1,11 @@
 import type React from "react";
 import { useEffect, useState } from "react";
 import { Calendar } from "lucide-react";
-import { readDenteStaffToken } from "../../lib/safeLocalStorage";
+import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { logger } from "../../utils/logger";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui";
+import { generateUuidV7 } from "../warranty/warrantyIdUtils";
 import type { StaffProfile } from "./settingsProfileLoad";
 
 interface SettingsProfileYandexSectionProps {
@@ -46,10 +47,10 @@ export function SettingsProfileYandexSection({
 			}
 			const r = await fetch("/api/integrations/yandex-calendar/settings", {
 				method: "POST",
-				headers: {
+				headers: denteClinicalMutationHeaders({
 					"Content-Type": "application/json",
-					"x-dente-staff-token": readDenteStaffToken() ?? "",
-				},
+					"Idempotency-Key": generateUuidV7(),
+				}),
 				body: JSON.stringify({
 					yandexCalendarId: yandexCalendarId || null,
 					yandexCalendarToken: parsedToken,
@@ -70,9 +71,9 @@ export function SettingsProfileYandexSection({
 		try {
 			const r = await fetch("/api/integrations/yandex-calendar/sync", {
 				method: "POST",
-				headers: {
-					"x-dente-staff-token": readDenteStaffToken() ?? "",
-				},
+				headers: denteClinicalMutationHeaders({
+					"Idempotency-Key": generateUuidV7(),
+				}),
 			});
 			if (!r.ok) throw new Error("Sync failed");
 			showToast("Синхронизация Яндекс.Календаря запущена", "success");
@@ -87,7 +88,7 @@ export function SettingsProfileYandexSection({
 	return (
 		<section className="rounded-2xl border border-[var(--line)] bg-[var(--paper-card)] p-5 shadow-xs">
 			<div className="flex items-center gap-3 pb-3 border-b border-[var(--line)] mb-4">
-				<div className="w-8 h-8 rounded-xl bg-[var(--teal-soft)] flex items-center justify-center text-[var(--teal-dark)]">
+				<div className="w-8 h-8 rounded-xl bg-[var(--primary-soft)] flex items-center justify-center text-[var(--primary-text)]">
 					<Calendar size={18} aria-hidden="true" />
 				</div>
 				<div>

@@ -112,7 +112,7 @@ export const ROLE_METADATA_REGISTRY: Record<GranularStaffRole, RoleMetadata> = {
 		role: "accountant",
 		title: "Бухгалтер / Финансист",
 		shortTitle: "Бухгалтер",
-		description: "Кассовые книги, фискализация 54-ФЗ, расчёт сдельной оплаты и зарплатных ведомостей, акты сверки с ЗТЛ и поставщиками.",
+		description: "Кассовые книги, фискализация чеков, расчёт сдельной оплаты и зарплатных ведомостей, акты сверки с ЗТЛ и поставщиками.",
 		category: "finance",
 		colorTheme: "rose",
 	},
@@ -210,7 +210,7 @@ export const PERMISSION_DEFINITIONS: readonly PermissionDefinition[] = [
 	{
 		key: "finance.cashier_operations",
 		module: "finance_cashier",
-		title: "Приём оплат и пробитие чеков (54-ФЗ)",
+		title: "Приём оплат и оформление фискальных чеков",
 		description: "Проведение наличных, безналичных оплат, использование депозитов и выдача фискальных чеков.",
 	},
 	{

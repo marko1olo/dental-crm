@@ -1,14 +1,17 @@
-import type React from "react";
-import { useState } from "react";
+import React, { Suspense, lazy, useState } from "react";
 import type { StaffProfileExtended } from "@dental/shared";
-import { DoctorPayrollStudioModal } from "../payroll/DoctorPayrollStudioModal";
 import { StaffAuthorityPanel } from "./StaffAuthorityPanel";
-import { StaffCommissionsPanel } from "./StaffCommissionsPanel";
 import { StaffProfileCard } from "./StaffProfileCard";
 import { StaffActiveList } from "./staff/StaffActiveList";
 import { StaffAddForm } from "./staff/StaffAddForm";
 import { useStaffMutations } from "./staff/useStaffMutations";
 import { reloadStaffList, type SettingsAccessHeaders } from "./staffMutationRequest";
+
+const LazyDoctorPayrollStudioModal = lazy(() =>
+	import("../payroll/DoctorPayrollStudioModal").then((m) => ({
+		default: m.DoctorPayrollStudioModal,
+	})),
+);
 
 interface SettingsStaffTabProps {
 	props: {
@@ -65,7 +68,6 @@ export function SettingsStaffTab({ props }: SettingsStaffTabProps) {
 					loading={loading}
 				/>
 				<StaffAddForm accessHeaders={accessHeaders} loadDashboard={loadDashboard} />
-				<StaffCommissionsPanel />
 				<StaffAuthorityPanel />
 			</div>
 
@@ -83,18 +85,20 @@ export function SettingsStaffTab({ props }: SettingsStaffTabProps) {
 			)}
 
 			{isPayrollModalOpen && (
-				<DoctorPayrollStudioModal
-					isOpen={isPayrollModalOpen}
-					onClose={() => setIsPayrollModalOpen(false)}
-					clinicName={dashboard?.clinicSettings?.name || dashboard?.clinicName}
-					doctorsList={staff
-						.filter((s: StaffProfileExtended) => s.role === "doctor" || s.role === "owner")
-						.map((s: StaffProfileExtended) => ({
-							id: s.id,
-							name: s.fullName || (s as { name?: string }).name || "",
-							specialtyId: (s as { specialties?: string[] }).specialties?.[0] || "general_dentist",
-						}))}
-				/>
+				<Suspense fallback={null}>
+					<LazyDoctorPayrollStudioModal
+						isOpen={isPayrollModalOpen}
+						onClose={() => setIsPayrollModalOpen(false)}
+						clinicName={dashboard?.clinicSettings?.name || dashboard?.clinicName}
+						doctorsList={staff
+							.filter((s: StaffProfileExtended) => s.role === "doctor" || s.role === "owner")
+							.map((s: StaffProfileExtended) => ({
+								id: s.id,
+								name: s.fullName || (s as { name?: string }).name || "",
+								specialtyId: (s as { specialties?: string[] }).specialties?.[0] || "general_dentist",
+							}))}
+					/>
+				</Suspense>
 			)}
 		</section>
 	);

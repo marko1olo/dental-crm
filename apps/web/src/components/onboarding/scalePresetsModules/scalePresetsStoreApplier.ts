@@ -1,7 +1,9 @@
 import { saveWorkspaceFlags } from "../../../hooks/useWorkspaceProfile";
-import { useDeepClinicalSettingsStore } from "../../../store/deepClinicalSettingsStore";
+import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { useSettingsStore } from "../../../store/settingsStore";
 import { showToast } from "../../GlobalToast";
+import { generateUuidV7 } from "../../warranty/warrantyIdUtils";
 import type {
 	ClinicOperationalMode,
 	ClinicProfileOnboarding,
@@ -21,6 +23,18 @@ export async function applyScalePresetStores(
 	context: ApplyScalePresetContext,
 ): Promise<void> {
 	const { clinicName, setOperationalMode, updateProfile, updateSchedule } = context;
+
+	const v2ClinicalItems: Array<{
+		scopeType: "org";
+		key: string;
+		value: unknown;
+	}> = [
+		{
+			scopeType: "org",
+			key: "clinical.warehouse.allow_soft_negative_stock",
+			value: true,
+		},
+	];
 
 	if (presetId === "solo_doctor") {
 		useSettingsStore.getState().setClinicMode("solo_doctor");
@@ -57,8 +71,24 @@ export async function applyScalePresetStores(
 			workspacePreset: "solo_therapist",
 		});
 
-		useDeepClinicalSettingsStore.getState().applyPreset("solo");
-		showToast("Пресет «Частный кабинет / Субаренда» успешно применён! 1 кресло, сетевой шум скрыт.", "success");
+		v2ClinicalItems.push(
+			{
+				scopeType: "org",
+				key: "clinical.autonomy.enable_normal_preset_button",
+				value: true,
+			},
+			{
+				scopeType: "org",
+				key: "clinical.autonomy.require_manual_anesthesia_confirmation",
+				value: false,
+			},
+			{
+				scopeType: "org",
+				key: "clinical.warehouse.enable_bom_auto_writeoff",
+				value: false,
+			},
+		);
+		showToast("Пресет «Частный кабинет / Соло-врач» применён.", "success");
 	} else if (presetId === "standard_clinic") {
 		useSettingsStore.getState().setClinicMode("small_clinic");
 		setOperationalMode("small_clinic");
@@ -93,8 +123,19 @@ export async function applyScalePresetStores(
 			workspacePreset: "family_clinic",
 		});
 
-		useDeepClinicalSettingsStore.getState().applyPreset("standard");
-		showToast("Пресет «Клиника 1-3 кресла» успешно применён! 1–3 кресла активированы.", "success");
+		v2ClinicalItems.push(
+			{
+				scopeType: "org",
+				key: "clinical.autonomy.enable_normal_preset_button",
+				value: true,
+			},
+			{
+				scopeType: "org",
+				key: "clinical.warehouse.enable_bom_auto_writeoff",
+				value: true,
+			},
+		);
+		showToast("Пресет «Клиника 1–3 кресла» применён.", "success");
 	} else {
 		useSettingsStore.getState().setClinicMode("network_clinic");
 		setOperationalMode("network_clinic");
@@ -133,7 +174,48 @@ export async function applyScalePresetStores(
 			workspacePreset: "enterprise",
 		});
 
-		useDeepClinicalSettingsStore.getState().applyPreset("network");
-		showToast("Пресет «Сеть филиалов» успешно применён! 5+ кресел и все модули активированы.", "success");
+		v2ClinicalItems.push(
+			{
+				scopeType: "org",
+				key: "clinical.autonomy.enable_normal_preset_button",
+				value: true,
+			},
+			{
+				scopeType: "org",
+				key: "clinical.warehouse.enable_bom_auto_writeoff",
+				value: true,
+			},
+		);
+		showToast("Пресет «Сеть филиалов» применён.", "success");
+	}
+
+	if (typeof fetch === "function") {
+		try {
+			const res = await fetch("/api/settings/v2/batch", {
+				method: "PUT",
+				headers: denteClinicalMutationHeaders({
+					"Content-Type": "application/json",
+					"Idempotency-Key": generateUuidV7(),
+				}),
+				body: JSON.stringify({
+					items: v2ClinicalItems,
+					changeSource: "preset",
+					reason: `scale_preset_${presetId}`,
+				}),
+			});
+			if (!res.ok) {
+				clientLogger.warn(
+					`[ScalePreset] Settings v2 sync returned ${res.status}`,
+					{ status: res.status },
+					{ module: "scalePresetsStoreApplier" },
+				);
+			}
+		} catch (syncErr) {
+			clientLogger.warn(
+				"[ScalePreset] Settings v2 sync failed after scale preset update",
+				syncErr,
+				{ module: "scalePresetsStoreApplier" },
+			);
+		}
 	}
 }

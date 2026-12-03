@@ -68,7 +68,7 @@ export const StaffCommissionsPanel: React.FC<StaffCommissionsPanelProps> = ({
 				{!isModalView ? (
 					<div>
 						<h4 className="m-0 flex items-center gap-2 text-base font-bold text-[var(--ink)]">
-							<Percent size={16} className="text-[var(--teal)]" />
+							<Percent size={16} className="text-[var(--primary-text)] shrink-0" aria-hidden="true" />
 							Ставки врачей и сдельная мотивация (% от кассы)
 						</h4>
 						<p className="text-xs text-[var(--muted)] m-0 mt-1">

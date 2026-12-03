@@ -78,6 +78,7 @@ export interface SettingsClinicTabPropsBag {
 	setSettingsTab?: ((tab: string) => void) | undefined;
 	chairs?: Chair[] | undefined;
 	hideScalePresets?: boolean | undefined;
+	hideTaxationCard?: boolean | undefined;
 	[key: string]: unknown;
 }
 

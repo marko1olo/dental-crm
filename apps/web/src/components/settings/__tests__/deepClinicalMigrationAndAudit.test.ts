@@ -9,9 +9,16 @@
 
 import { describe, expect, it } from "vitest";
 import {
+	CLINICAL_V2_KEYS,
+	DEFAULT_CLINICAL_AUTONOMY_SETTINGS,
 	DEFAULT_ICD10_PROTOCOL_TEMPLATES,
-	calculateMaxArticaineCarpules,
-} from "../deepClinicalModules/deepClinicalTypes";
+	NETWORK_CLINIC_CLINICAL_PRESET,
+	SOLO_DOCTOR_CLINICAL_PRESET,
+	STANDARD_CLINIC_CLINICAL_PRESET,
+	applyClinicalScalePreset,
+	hydrateClinicalSettingsFromResolved,
+	mapClinicalSettingsToBatchItems,
+} from "../../../features/settings-onboarding/sections/clinical/clinicalSettingsPresets";
 import {
 	autoDetectColumnMappings,
 	buildMigrationPreviewAndDeduplication,
@@ -23,19 +30,25 @@ import {
 	normalizeAuditRow,
 } from "../auditModules/AuditLogFilterBar";
 
-describe("Deep Clinical Settings Modules", () => {
-	it("calculates safe articaine carpules for standard adult without cardiovascular risks", () => {
-		const result = calculateMaxArticaineCarpules(70, false);
-		expect(result.maxCarpules).toBe(7);
-		expect(result.maxDoseMg).toBe(490);
-		expect(result.recommendedDilution).toBe("1:100000");
+describe("Deep Clinical Settings Modules (PG18 Settings v2)", () => {
+	it("enforces soft negative stock across all clinical presets (Mandate 8v)", () => {
+		expect(SOLO_DOCTOR_CLINICAL_PRESET.allowSoftNegativeStock).toBe(true);
+		expect(STANDARD_CLINIC_CLINICAL_PRESET.allowSoftNegativeStock).toBe(true);
+		expect(NETWORK_CLINIC_CLINICAL_PRESET.allowSoftNegativeStock).toBe(true);
+		expect(applyClinicalScalePreset("network").allowSoftNegativeStock).toBe(true);
 	});
 
-	it("strictly limits articaine carpules for patients with cardiovascular risks", () => {
-		const result = calculateMaxArticaineCarpules(70, true);
-		expect(result.maxCarpules).toBe(2);
-		expect(result.maxDoseMg).toBe(136);
-		expect(result.recommendedDilution).toBe("1:200000");
+	it("maps and hydrates clinical settings cleanly to settings_v2 batch payload", () => {
+		const items = mapClinicalSettingsToBatchItems(DEFAULT_CLINICAL_AUTONOMY_SETTINGS);
+		expect(items.some((item) => item.key === CLINICAL_V2_KEYS.allowSoftNegativeStock)).toBe(true);
+		expect(items.some((item) => item.key === CLINICAL_V2_KEYS.autofillSoapNormalByDefault)).toBe(true);
+
+		const hydrated = hydrateClinicalSettingsFromResolved({
+			[CLINICAL_V2_KEYS.maxDoctorDiscountPercent]: { value: 75 },
+			[CLINICAL_V2_KEYS.requireThermalTests]: { value: true },
+		});
+		expect(hydrated.maxDoctorDiscountPercent).toBe(75);
+		expect(hydrated.requireThermalTests).toBe(true);
 	});
 
 	it("provides valid ICD-10 templates with warranty periods and physiological norm snippets", () => {

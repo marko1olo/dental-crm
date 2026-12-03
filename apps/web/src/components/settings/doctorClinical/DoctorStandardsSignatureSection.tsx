@@ -1,7 +1,6 @@
 import { Check, ShieldCheck } from "lucide-react";
 import React from "react";
 import { showToast } from "../../GlobalToast";
-import { DenteButton } from "../../ui";
 import { useDoctorPreferencesStore } from "../../../store/doctorPreferencesStore";
 
 const SIGNATURE_MODES = [
@@ -30,7 +29,7 @@ export function DoctorStandardsSignatureSection() {
 		<div className="p-4 sm:p-5 rounded-2xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-4" data-testid="doctor-standards-signature-section">
 			<div className="p-3.5 rounded-xl bg-[var(--paper-card)] border border-[var(--line)] shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
 				<div className="flex items-center gap-2.5">
-					<div className="w-8 h-8 rounded-lg bg-[var(--teal)] text-[var(--on-teal)] flex items-center justify-center shrink-0">
+					<div className="w-8 h-8 rounded-lg bg-[var(--primary)] text-white flex items-center justify-center shrink-0">
 						<ShieldCheck size={18} />
 					</div>
 					<div>
@@ -42,7 +41,7 @@ export function DoctorStandardsSignatureSection() {
 						</p>
 					</div>
 				</div>
-				<span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[var(--teal-soft)] text-[var(--teal-dark)] border border-[var(--line)] shrink-0">
+				<span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[var(--primary-soft)] text-[var(--primary-text)] border border-[var(--line)] shrink-0">
 					Защищено законом РФ
 				</span>
 			</div>
@@ -55,27 +54,26 @@ export function DoctorStandardsSignatureSection() {
 					{SIGNATURE_MODES.map((item) => {
 						const isCurrent = (preferences.digitalSignatureMode || "simple") === item.mode;
 						return (
-							<DenteButton
+							<button
 								key={item.mode}
 								type="button"
-								variant="secondary"
 								onClick={() => {
 									updatePreferences({ digitalSignatureMode: item.mode });
 									showToast(`Режим подписи изменён: ${item.title}`, "success");
 								}}
-								className={`h-auto p-3.5 rounded-xl text-left flex-col items-stretch justify-between gap-1.5 whitespace-normal ${
+								className={`min-h-[44px] p-3.5 rounded-xl border text-left flex flex-col items-stretch justify-between gap-1.5 cursor-pointer transition-colors ${
 									isCurrent
-										? "bg-[var(--paper-card)] border-[var(--teal)] shadow-xs"
+										? "bg-[var(--paper-card)] border-[var(--primary)] shadow-xs"
 										: "bg-[var(--paper-card)] border-[var(--line)] hover:border-[var(--line-strong)]"
 								}`}
 								data-testid={`signature-mode-${item.mode}`}
 							>
 								<div className="flex items-center justify-between w-full">
 									<span className="text-xs font-bold text-[var(--ink)]">{item.title}</span>
-									{isCurrent && <Check size={14} className="text-[var(--teal)] stroke-[3]" />}
+									{isCurrent && <Check size={14} className="text-[var(--primary-text)] stroke-[3]" />}
 								</div>
-								<p className="text-[11px] text-[var(--muted)] font-normal m-0 leading-normal w-full">{item.desc}</p>
-							</DenteButton>
+								<p className="text-xs text-[var(--ink-muted)] font-normal m-0 leading-normal w-full">{item.desc}</p>
+							</button>
 						);
 					})}
 				</div>

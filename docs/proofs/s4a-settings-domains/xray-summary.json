@@ -1,0 +1,230 @@
+[
+  {
+    "target": "domain1-profile",
+    "state": "pc-light",
+    "passed": true,
+    "blockers": [],
+    "warnings": [],
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s4a-settings-domains\\domain1-profile__pc-light.png"
+  },
+  {
+    "target": "domain2-clinic",
+    "state": "pc-light",
+    "passed": true,
+    "blockers": [],
+    "warnings": [],
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s4a-settings-domains\\domain2-clinic__pc-light.png"
+  },
+  {
+    "target": "domain3-team-access",
+    "state": "pc-light",
+    "passed": true,
+    "blockers": [],
+    "warnings": [],
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s4a-settings-domains\\domain3-team-access__pc-light.png"
+  },
+  {
+    "target": "domain4-clinical-autonomy",
+    "state": "pc-light",
+    "passed": true,
+    "blockers": [],
+    "warnings": [],
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s4a-settings-domains\\domain4-clinical-autonomy__pc-light.png"
+  },
+  {
+    "target": "domain5-finance-commissions",
+    "state": "pc-light",
+    "passed": true,
+    "blockers": [],
+    "warnings": [],
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s4a-settings-domains\\domain5-finance-commissions__pc-light.png"
+  },
+  {
+    "target": "domain1-profile",
+    "state": "pc-dark",
+    "passed": true,
+    "blockers": [],
+    "warnings": [],
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s4a-settings-domains\\domain1-profile__pc-dark.png"
+  },
+  {
+    "target": "domain2-clinic",
+    "state": "pc-dark",
+    "passed": true,
+    "blockers": [],
+    "warnings": [],
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s4a-settings-domains\\domain2-clinic__pc-dark.png"
+  },
+  {
+    "target": "domain3-team-access",
+    "state": "pc-dark",
+    "passed": true,
+    "blockers": [],
+    "warnings": [],
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s4a-settings-domains\\domain3-team-access__pc-dark.png"
+  },
+  {
+    "target": "domain4-clinical-autonomy",
+    "state": "pc-dark",
+    "passed": true,
+    "blockers": [],
+    "warnings": [],
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s4a-settings-domains\\domain4-clinical-autonomy__pc-dark.png"
+  },
+  {
+    "target": "domain5-finance-commissions",
+    "state": "pc-dark",
+    "passed": true,
+    "blockers": [],
+    "warnings": [],
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s4a-settings-domains\\domain5-finance-commissions__pc-dark.png"
+  },
+  {
+    "target": "domain1-profile",
+    "state": "mob-light",
+    "passed": false,
+    "blockers": [
+      {
+        "code": "TEXT_COLLISION_OVERLAP",
+        "message": "[domain1-profile mob-light] Налезание текста друг на друга или вылет за рамку (3 шт.): \"Пароль используется для входа в систему \" ∩ \"Пациенты\" (47x5), \"Пароль используется для входа в систему \" ∩ \"Приём\" (35x5), \"Пароль используется для входа в систему \" ∩ \"Касса\" (28x5).",
+        "hint": "Живые текстовые узлы наезжают друг на друга или вылезают за границы карточки (Range bounding-box overlap). Пересмотри flex/grid-раскладку, задай min-w-0 и достаточный gap >= 8px."
+      }
+    ],
+    "warnings": [],
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s4a-settings-domains\\domain1-profile__mob-light.png"
+  },
+  {
+    "target": "domain2-clinic",
+    "state": "mob-light",
+    "passed": false,
+    "blockers": [
+      {
+        "code": "OVERLAPPING_CONTROLS",
+        "message": "[domain2-clinic mob-light] Наезд кнопок/FAB друг на друга (1 пар): \"Стандартная клиникаКлиника 1-3 крес\" ∩ \"Ещё\" (34x55).",
+        "hint": "Одна кнопка физически залезла поверх другой (часто FAB ИИ-ассистента поверх кнопки карточки на 390x844). Разнеси зоны через safe padding-bottom, перенос кнопки левее или скрытие FAB на тесном списке."
+      },
+      {
+        "code": "TEXT_COLLISION_OVERLAP",
+        "message": "[domain2-clinic mob-light] Налезание текста друг на друга или вылет за рамку (3 шт.): \"Раздельные права доступа (Администратор \" ∩ \"Пациенты\" (52x15), \"Раздельные права доступа (Администратор \" ∩ \"Приём\" (35x15), \"Раздельные права доступа (Администратор \" ∩ \"Касса\" (28x15).",
+        "hint": "Живые текстовые узлы наезжают друг на друга или вылезают за границы карточки (Range bounding-box overlap). Пересмотри flex/grid-раскладку, задай min-w-0 и достаточный gap >= 8px."
+      }
+    ],
+    "warnings": [],
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s4a-settings-domains\\domain2-clinic__mob-light.png"
+  },
+  {
+    "target": "domain3-team-access",
+    "state": "mob-light",
+    "passed": false,
+    "blockers": [
+      {
+        "code": "OVERLAPPING_CONTROLS",
+        "message": "[domain3-team-access mob-light] Наезд кнопок/FAB друг на друга (1 пар): \"Расписание и кассаАдминистратор\" ∩ \"Ещё\" (34x55).",
+        "hint": "Одна кнопка физически залезла поверх другой (часто FAB ИИ-ассистента поверх кнопки карточки на 390x844). Разнеси зоны через safe padding-bottom, перенос кнопки левее или скрытие FAB на тесном списке."
+      },
+      {
+        "code": "TEXT_COLLISION_OVERLAP",
+        "message": "[domain3-team-access mob-light] Налезание текста друг на друга или вылет за рамку (3 шт.): \"Врач-стоматолог\" ∩ \"Расписание\" (14x8), \"Врач-стоматолог\" ∩ \"Пациенты\" (52x8), \"Администратор\" ∩ \"Касса\" (28x8).",
+        "hint": "Живые текстовые узлы наезжают друг на друга или вылезают за границы карточки (Range bounding-box overlap). Пересмотри flex/grid-раскладку, задай min-w-0 и достаточный gap >= 8px."
+      }
+    ],
+    "warnings": [],
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s4a-settings-domains\\domain3-team-access__mob-light.png"
+  },
+  {
+    "target": "domain4-clinical-autonomy",
+    "state": "mob-light",
+    "passed": true,
+    "blockers": [],
+    "warnings": [],
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s4a-settings-domains\\domain4-clinical-autonomy__mob-light.png"
+  },
+  {
+    "target": "domain5-finance-commissions",
+    "state": "mob-light",
+    "passed": false,
+    "blockers": [
+      {
+        "code": "TEXT_COLLISION_OVERLAP",
+        "message": "[domain5-finance-commissions mob-light] Налезание текста друг на друга или вылет за рамку (5 шт.): \"Почасовая / За визит\" ∩ \"Пациенты\" (52x4), \"Почасовая / За визит\" ∩ \"Приём\" (18x4), \"Фиксируется в графике смен или чекауте в\" ∩ \"Пациенты\" (52x5).",
+        "hint": "Живые текстовые узлы наезжают друг на друга или вылезают за границы карточки (Range bounding-box overlap). Пересмотри flex/grid-раскладку, задай min-w-0 и достаточный gap >= 8px."
+      }
+    ],
+    "warnings": [],
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s4a-settings-domains\\domain5-finance-commissions__mob-light.png"
+  },
+  {
+    "target": "domain1-profile",
+    "state": "mob-dark",
+    "passed": false,
+    "blockers": [
+      {
+        "code": "TEXT_COLLISION_OVERLAP",
+        "message": "[domain1-profile mob-dark] Налезание текста друг на друга или вылет за рамку (3 шт.): \"Пароль используется для входа в систему \" ∩ \"Пациенты\" (47x5), \"Пароль используется для входа в систему \" ∩ \"Приём\" (35x5), \"Пароль используется для входа в систему \" ∩ \"Касса\" (28x5).",
+        "hint": "Живые текстовые узлы наезжают друг на друга или вылезают за границы карточки (Range bounding-box overlap). Пересмотри flex/grid-раскладку, задай min-w-0 и достаточный gap >= 8px."
+      }
+    ],
+    "warnings": [],
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s4a-settings-domains\\domain1-profile__mob-dark.png"
+  },
+  {
+    "target": "domain2-clinic",
+    "state": "mob-dark",
+    "passed": false,
+    "blockers": [
+      {
+        "code": "OVERLAPPING_CONTROLS",
+        "message": "[domain2-clinic mob-dark] Наезд кнопок/FAB друг на друга (1 пар): \"Стандартная клиникаКлиника 1-3 крес\" ∩ \"Ещё\" (34x55).",
+        "hint": "Одна кнопка физически залезла поверх другой (часто FAB ИИ-ассистента поверх кнопки карточки на 390x844). Разнеси зоны через safe padding-bottom, перенос кнопки левее или скрытие FAB на тесном списке."
+      },
+      {
+        "code": "TEXT_COLLISION_OVERLAP",
+        "message": "[domain2-clinic mob-dark] Налезание текста друг на друга или вылет за рамку (3 шт.): \"Раздельные права доступа (Администратор \" ∩ \"Пациенты\" (52x15), \"Раздельные права доступа (Администратор \" ∩ \"Приём\" (35x15), \"Раздельные права доступа (Администратор \" ∩ \"Касса\" (28x15).",
+        "hint": "Живые текстовые узлы наезжают друг на друга или вылезают за границы карточки (Range bounding-box overlap). Пересмотри flex/grid-раскладку, задай min-w-0 и достаточный gap >= 8px."
+      }
+    ],
+    "warnings": [],
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s4a-settings-domains\\domain2-clinic__mob-dark.png"
+  },
+  {
+    "target": "domain3-team-access",
+    "state": "mob-dark",
+    "passed": false,
+    "blockers": [
+      {
+        "code": "OVERLAPPING_CONTROLS",
+        "message": "[domain3-team-access mob-dark] Наезд кнопок/FAB друг на друга (1 пар): \"Расписание и кассаАдминистратор\" ∩ \"Ещё\" (34x55).",
+        "hint": "Одна кнопка физически залезла поверх другой (часто FAB ИИ-ассистента поверх кнопки карточки на 390x844). Разнеси зоны через safe padding-bottom, перенос кнопки левее или скрытие FAB на тесном списке."
+      },
+      {
+        "code": "TEXT_COLLISION_OVERLAP",
+        "message": "[domain3-team-access mob-dark] Налезание текста друг на друга или вылет за рамку (3 шт.): \"Врач-стоматолог\" ∩ \"Расписание\" (14x8), \"Врач-стоматолог\" ∩ \"Пациенты\" (52x8), \"Администратор\" ∩ \"Касса\" (28x8).",
+        "hint": "Живые текстовые узлы наезжают друг на друга или вылезают за границы карточки (Range bounding-box overlap). Пересмотри flex/grid-раскладку, задай min-w-0 и достаточный gap >= 8px."
+      }
+    ],
+    "warnings": [],
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s4a-settings-domains\\domain3-team-access__mob-dark.png"
+  },
+  {
+    "target": "domain4-clinical-autonomy",
+    "state": "mob-dark",
+    "passed": true,
+    "blockers": [],
+    "warnings": [],
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s4a-settings-domains\\domain4-clinical-autonomy__mob-dark.png"
+  },
+  {
+    "target": "domain5-finance-commissions",
+    "state": "mob-dark",
+    "passed": false,
+    "blockers": [
+      {
+        "code": "TEXT_COLLISION_OVERLAP",
+        "message": "[domain5-finance-commissions mob-dark] Налезание текста друг на друга или вылет за рамку (5 шт.): \"Почасовая / За визит\" ∩ \"Пациенты\" (52x4), \"Почасовая / За визит\" ∩ \"Приём\" (18x4), \"Фиксируется в графике смен или чекауте в\" ∩ \"Пациенты\" (52x5).",
+        "hint": "Живые текстовые узлы наезжают друг на друга или вылезают за границы карточки (Range bounding-box overlap). Пересмотри flex/grid-раскладку, задай min-w-0 и достаточный gap >= 8px."
+      }
+    ],
+    "warnings": [],
+    "outPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\s4a-settings-domains\\domain5-finance-commissions__mob-dark.png"
+  }
+]

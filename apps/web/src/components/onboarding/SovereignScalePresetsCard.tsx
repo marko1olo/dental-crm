@@ -66,62 +66,104 @@ export function SovereignScalePresetsCard({
 				? "network_center"
 				: "standard_clinic";
 
-	const executeApplyPreset = async (presetId: SovereignPresetId) => {
+	const executeApplyPreset = async (
+		presetId: SovereignPresetId,
+		confirmResetExtraChairs: boolean,
+	) => {
 		setActiveApplyingId(presetId);
 		try {
-			// 1. Сетевой вызов PATCH /api/settings/clinic/scale-preset (персистентное сохранение в PostgreSQL 18)
+			const response = await fetch("/api/settings/clinic/scale-preset", {
+				method: "PATCH",
+				headers: denteClinicalMutationHeaders({
+					"Content-Type": "application/json",
+					"Idempotency-Key": generateUuidV7(),
+				}),
+				body: JSON.stringify({
+					preset: presetId,
+					confirmResetExtraChairs,
+				}),
+			});
+
+			let parsedPayload: unknown = null;
 			try {
-				const response = await fetch("/api/settings/clinic/scale-preset", {
-					method: "PATCH",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify({
-						preset: presetId,
-						confirmResetExtraChairs: true,
-					}),
-				});
-				if (response.ok) {
-					const raw = await response.json();
-					const updatedSettings = raw?.data ?? raw;
-					if (
-						updatedSettings &&
-						typeof updatedSettings === "object" &&
-						"profile" in updatedSettings
-					) {
-						const appStore = useAppStore.getState();
-						if (appStore.dashboard) {
-							appStore.setDashboard({
-								...appStore.dashboard,
-								clinicSettings: updatedSettings,
-							});
-						}
-						if (
-							typeof appStore.setClinicProfileDraft === "function" &&
-							updatedSettings.profile
-						) {
-							appStore.setClinicProfileDraft(
-								clinicProfileDraftFromProfile(updatedSettings.profile),
-							);
-						}
-					}
-				} else {
-					clientLogger.warn(
-						`[ScalePreset] Server returned status ${response.status}. Falling back to client-side sync.`,
-						{ status: response.status },
-						{ module: "SovereignScalePresetsCard" },
-					);
-				}
-			} catch (netErr) {
+				parsedPayload = await response.json();
+			} catch (jsonErr) {
 				clientLogger.warn(
-					"[ScalePreset] Network request failed. Updating local operational stores.",
-					netErr,
+					"[ScalePreset] Unable to parse response JSON",
+					jsonErr,
 					{ module: "SovereignScalePresetsCard" },
 				);
 			}
 
-			// 2. Адаптация клиентских сторов в соответствии с выбранным масштабом
+			if (!response.ok) {
+				const errObj =
+					typeof parsedPayload === "object" && parsedPayload !== null
+						? parsedPayload
+						: null;
+				const serverMessage =
+					errObj &&
+					"message" in errObj &&
+					typeof errObj.message === "string" &&
+					errObj.message.trim()
+						? errObj.message
+						: errObj &&
+							  "error" in errObj &&
+							  typeof errObj.error === "string" &&
+							  errObj.error.trim()
+							? errObj.error
+							: `Не удалось переключить масштаб (код ${response.status})`;
+				clientLogger.warn(
+					`[ScalePreset] Server returned status ${response.status}`,
+					{ status: response.status, serverMessage },
+					{ module: "SovereignScalePresetsCard" },
+				);
+				showToast(serverMessage, "error");
+				return;
+			}
+
+			const updatedSettings =
+				typeof parsedPayload === "object" &&
+				parsedPayload !== null &&
+				"data" in parsedPayload
+					? parsedPayload.data
+					: parsedPayload;
+
+			const targetMode =
+				presetId === "solo_doctor"
+					? "solo_doctor"
+					: presetId === "network_center"
+						? "network_clinic"
+						: "small_clinic";
+
+			const appStore = useAppStore.getState();
+			if (appStore.dashboard) {
+				appStore.setDashboard({
+					...appStore.dashboard,
+					clinicSettings: {
+						...appStore.dashboard.clinicSettings,
+						profile: {
+							...appStore.dashboard.clinicSettings.profile,
+							mode: targetMode,
+						},
+					},
+				});
+			}
+
+			if (
+				updatedSettings &&
+				typeof updatedSettings === "object" &&
+				"profile" in updatedSettings &&
+				typeof appStore.setClinicProfileDraft === "function" &&
+				appStore.dashboard?.clinicSettings?.profile
+			) {
+				appStore.setClinicProfileDraft(
+					clinicProfileDraftFromProfile({
+						...appStore.dashboard.clinicSettings.profile,
+						mode: targetMode,
+					}),
+				);
+			}
+
 			await applyScalePresetStores(presetId, {
 				clinicName: profile.clinicName,
 				setOperationalMode,
@@ -130,25 +172,23 @@ export function SovereignScalePresetsCard({
 			});
 
 			onPresetApplied?.(presetId);
+			setConfirmingPreset(null);
 		} catch (err) {
 			clientLogger.error("[ScalePreset] Error applying preset", err, {
 				module: "SovereignScalePresetsCard",
 			});
-			showToast("Пресет сохранён в локальном профиле", "info");
-			onPresetApplied?.(presetId);
+			showToast("Не удалось сохранить смену масштаба на сервере", "error");
 		} finally {
 			setActiveApplyingId(null);
-			setConfirmingPreset(null);
 		}
 	};
 
 	const handleCardClick = (preset: SovereignPresetDefinition) => {
 		if (preset.id === activePresetId) {
-			showToast(`Пресет «${preset.title}» уже активен в вашей клинике`, "info");
+			showToast(`Формат «${preset.title}» уже активен в вашей клинике`, "info");
 			return;
 		}
-		// 1-Click мгновенное применение масштаба (Мандаты 8e, 8n)
-		void executeApplyPreset(preset.id);
+		setConfirmingPreset(preset);
 	};
 
 	return (
@@ -162,7 +202,7 @@ export function SovereignScalePresetsCard({
 						<div className="min-w-0">
 							<h4 className="m-0 text-sm font-bold text-[var(--ink)] flex flex-wrap items-center gap-2">
 								<span>Быстрый старт профиля клиники</span>
-								<span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-900/50 text-teal-800 dark:text-teal-300 whitespace-nowrap shrink-0">
+								<span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--primary-soft)] text-[var(--primary-text)] whitespace-nowrap shrink-0">
 									Готовые пресеты
 								</span>
 							</h4>
@@ -189,9 +229,12 @@ export function SovereignScalePresetsCard({
 
 			<SovereignPresetConfirmModal
 				confirmingPreset={confirmingPreset}
+				currentPresetId={activePresetId}
 				isApplying={activeApplyingId !== null}
 				onClose={() => setConfirmingPreset(null)}
-				onConfirm={(preset) => void executeApplyPreset(preset.id)}
+				onConfirm={(preset, confirmResetExtraChairs) =>
+					void executeApplyPreset(preset.id, confirmResetExtraChairs)
+				}
 			/>
 		</div>
 	);

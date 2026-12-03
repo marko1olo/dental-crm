@@ -7,10 +7,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
-import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
+import { unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
+import { denteClinicalMutationHeaders, getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
+import { generateUuidV7 } from "../../warranty/warrantyIdUtils";
 import {
 	isDoctorLikeRole,
 	parseCommissionInput,
@@ -79,24 +81,25 @@ export function useStaffCommissionsState() {
 		try {
 			const response = await fetch("/api/settings/staff/commissions", {
 				method: "GET",
-				headers: denteAdminSecretRequestHeaders(
-					undefined,
-					authRef.current?.settingsAdminSecretDomain,
-				),
+				headers: getDenteAuthHeaders(),
 			});
 			let payload: unknown = null;
 			try {
-				payload = await response.json();
+				payload = unwrapApiEnvelope(await response.json());
 			} catch (err) {
-				clientLogger.warn("[useStaffCommissionsState] loadRates JSON parse failed", {
+				const errStatus =
+					typeof err === "object" &&
+					err !== null &&
+					"status" in err &&
+					typeof err.status === "number"
+						? err.status
+						: response.status;
+				clientLogger.warn("[useStaffCommissionsState] JSON parse failed", {
 					status: response.status,
 					error: String(err),
 				});
 				showToast(
-					actionFailureToast(
-						"Ошибка ответа сервера",
-						(err as { status?: number })?.status ?? response.status,
-					),
+					actionFailureToast("Ошибка ответа сервера", errStatus),
 					"error",
 				);
 			}
@@ -173,10 +176,10 @@ export function useStaffCommissionsState() {
 		try {
 			const response = await fetch(`/api/settings/staff/${userId}/commission`, {
 				method: "PUT",
-				headers: denteAdminSecretRequestHeaders(
-					{ "Content-Type": "application/json" },
-					authRef.current?.settingsAdminSecretDomain,
-				),
+				headers: denteClinicalMutationHeaders({
+					"Content-Type": "application/json",
+					"Idempotency-Key": generateUuidV7(),
+				}),
 				body: JSON.stringify({
 					commissionPct: pct,
 					materialCostDeductionPct: matPct,
@@ -185,17 +188,21 @@ export function useStaffCommissionsState() {
 			});
 			let payload: unknown = null;
 			try {
-				payload = await response.json();
+				payload = unwrapApiEnvelope(await response.json());
 			} catch (err) {
-				clientLogger.warn("[useStaffCommissionsState] loadRates JSON parse failed", {
+				const errStatus =
+					typeof err === "object" &&
+					err !== null &&
+					"status" in err &&
+					typeof err.status === "number"
+						? err.status
+						: response.status;
+				clientLogger.warn("[useStaffCommissionsState] JSON parse failed", {
 					status: response.status,
 					error: String(err),
 				});
 				showToast(
-					actionFailureToast(
-						"Ошибка ответа сервера",
-						(err as { status?: number })?.status ?? response.status,
-					),
+					actionFailureToast("Ошибка ответа сервера", errStatus),
 					"error",
 				);
 			}

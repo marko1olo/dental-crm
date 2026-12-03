@@ -2,10 +2,11 @@ import { ShieldCheck } from "lucide-react";
 import type React from "react";
 import { useState } from "react";
 import { actionFailureToast } from "../../../lib/panelStateText";
-import { readDenteStaffToken } from "../../../lib/safeLocalStorage";
+import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
+import { generateUuidV7 } from "../../warranty/warrantyIdUtils";
 import { parseStaffMutationPayload } from "../settingsInviteRoles";
 
 export const ProfilePinSection: React.FC = () => {
@@ -33,10 +34,10 @@ export const ProfilePinSection: React.FC = () => {
 		try {
 			const r = await fetch("/api/auth/user/update-pin", {
 				method: "POST",
-				headers: {
+				headers: denteClinicalMutationHeaders({
 					"Content-Type": "application/json",
-					"x-dente-staff-token": readDenteStaffToken(),
-				},
+					"Idempotency-Key": generateUuidV7(),
+				}),
 				body: JSON.stringify({ oldPin, newPin }),
 			});
 			const outcome = parseStaffMutationPayload(r.status, await r.text());
@@ -60,7 +61,7 @@ export const ProfilePinSection: React.FC = () => {
 	return (
 		<section className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-5 shadow-xs">
 			<div className="flex items-center gap-3 pb-3 border-b border-[var(--line)] mb-4">
-				<div className="w-8 h-8 rounded-xl bg-[var(--teal-soft)] flex items-center justify-center text-[var(--teal-dark)]">
+				<div className="w-8 h-8 rounded-xl bg-[var(--primary-soft)] flex items-center justify-center text-[var(--primary-text)]">
 					<ShieldCheck size={18} aria-hidden="true" />
 				</div>
 				<div>
@@ -92,7 +93,7 @@ export const ProfilePinSection: React.FC = () => {
 						maxLength={4}
 						disabled={pinLoading}
 						className={`w-full px-3.5 py-2.5 rounded-xl border bg-[var(--paper)] text-[var(--ink)] text-center text-lg font-bold tracking-[8px] focus:outline-none transition-all ${
-							confirmPin && newPin !== confirmPin ? "border-red-500 text-red-500" : "border-[var(--line)] focus:border-[var(--teal)]"
+							confirmPin && newPin !== confirmPin ? "border-red-500 text-red-500" : "border-[var(--line)] focus:border-[var(--primary)]"
 						}`}
 					/>
 					{confirmPin && newPin !== confirmPin && (

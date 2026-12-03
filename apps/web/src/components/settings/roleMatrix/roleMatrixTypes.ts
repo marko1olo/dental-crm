@@ -1,21 +1,35 @@
-/**
- * apps/web/src/components/settings/roleMatrix/roleMatrixTypes.ts
- *
- * Types for Granular Role Matrix & RBAC (Mandates 8b, 8e, 8n).
- * Strictly <= 120 lines ceiling.
- */
-
 import type { AccessLevel, GranularStaffRole, PermissionDefinition } from "@dental/shared";
 import type React from "react";
 
-export type RoleCategory = "clinical" | "administrative";
+export type MatrixRoleId =
+	| GranularStaffRole
+	| "marketer"
+	| "lab_technician"
+	| "system_admin";
+
+export type RoleCategory = "all" | "clinical" | "administrative";
+
+export type RbacPresetId = "doctor_autonomy" | "clinic_standard" | "strict_privacy";
+
+export type UserOverrideMode = "inherit" | "allow" | "deny";
+
+export type UserPermissionOverridesMap = Record<
+	string,
+	Record<string, "allow" | "deny">
+>;
 
 export interface CanonicalRoleProfile {
-	readonly id: GranularStaffRole;
+	readonly id: MatrixRoleId;
 	readonly title: string;
 	readonly badge: string;
 	readonly summary: string;
 	readonly icon: React.ComponentType<{ size?: number; className?: string }>;
+}
+
+export interface RbacPresetDefinition {
+	readonly id: RbacPresetId;
+	readonly title: string;
+	readonly summary: string;
 }
 
 export interface SuperPermissionInfo {
@@ -34,8 +48,8 @@ export interface PermissionCategoryGroup {
 }
 
 export interface RoleMatrixState {
-	selectedRole: GranularStaffRole;
-	setSelectedRole: (role: GranularStaffRole) => void;
+	selectedRole: MatrixRoleId;
+	setSelectedRole: (role: MatrixRoleId) => void;
 	activeCategory: RoleCategory;
 	setActiveCategory: (cat: RoleCategory) => void;
 	showAdvancedRoles: boolean;
@@ -44,12 +58,21 @@ export interface RoleMatrixState {
 	setSelectedModuleFilter: (mod: string) => void;
 	onlySuperRights: boolean;
 	setOnlySuperRights: (only: boolean) => void;
+	activePresetId: RbacPresetId | null;
 	currentPermissions: RolePermissionsMap;
+	userOverrides: UserPermissionOverridesMap;
+	setUserPermissionOverride: (
+		staffId: string,
+		permKey: string,
+		mode: UserOverrideMode,
+	) => void;
+	clearUserOverrides: (staffId: string) => void;
 	togglePermission: (permKey: string) => void;
 	cyclePermissionLevel: (permKey: string) => void;
-	savePermissions: () => void;
-	resetToStandard: () => void;
+	savePermissions: () => Promise<void>;
+	resetToStandard: () => Promise<void>;
 	applyDoctorAutonomyPreset: () => void;
+	applyPreset: (presetId: RbacPresetId) => void;
 	isSaving: boolean;
 	hasUnsavedChanges: boolean;
 	grantedCount: number;

@@ -150,7 +150,7 @@ export function SettingsClinicTab({
 				clinicProfileDraft={clinicProfileDraft}
 				capabilities={capabilities}
 				changeClinicMode={changeClinicMode || p?.changeClinicMode}
-				hideScalePresets={p?.hideScalePresets ?? true}
+				hideScalePresets={p?.hideScalePresets ?? false}
 			/>
 
 			{/* 1. Legal Profile, DaData Lookup & Document Requisites */}
@@ -185,8 +185,8 @@ export function SettingsClinicTab({
 				showToast={showToast}
 			/>
 
-			{/* 2. Taxation System (СНО) & 54-FZ Fiscalization */}
-			<TaxationAndFiscalizationCard />
+			{/* 2. Налогообложение и касса (скрыто при рендере внутри раздела Клиника) */}
+			{!p.hideTaxationCard && <TaxationAndFiscalizationCard />}
 
 			{/* 3. Working Hours & Schedule */}
 			<SettingsClinicScheduleSection

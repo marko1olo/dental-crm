@@ -39,9 +39,6 @@ export const PermissionRowItem: React.FC<PermissionRowItemProps> = ({
 			<div className="flex-1 min-w-0">
 				<div className="flex items-center gap-2 flex-wrap">
 					<span className="font-bold text-xs text-[var(--ink)] leading-snug">{title}</span>
-					<span className="px-1.5 py-0.5 rounded text-xs font-mono bg-[var(--paper-soft)] text-[var(--muted)]">
-						{permission.module}
-					</span>
 					{superInfo && (
 						<span
 							className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-bold ${

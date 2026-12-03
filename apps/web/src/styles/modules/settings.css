@@ -404,4 +404,12 @@
 		outline: none;
 		box-shadow: 0 0 0 2px var(--teal-ring);
 	}
+
+	@media (max-width: 768px) {
+		.settings-zone input:not([type="checkbox"]):not([type="radio"]),
+		.settings-zone select {
+			height: 44px;
+			min-height: 44px;
+		}
+	}
 }

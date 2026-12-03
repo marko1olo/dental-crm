@@ -28,7 +28,7 @@ export const StaffMemberCardActions: React.FC<StaffMemberCardActionsProps> = ({
 				type="button"
 				variant="secondary"
 				size="sm"
-				className="flex-1 border-[var(--teal)]/40 bg-[var(--teal-soft)] text-[var(--teal)]"
+				className="flex-1 border-[var(--primary)]/40 bg-[var(--primary-soft)] text-[var(--primary-text)]"
 				onClick={() => onOpenProfile(member)}
 				leftIcon={<UserPlus size={14} />}
 			>

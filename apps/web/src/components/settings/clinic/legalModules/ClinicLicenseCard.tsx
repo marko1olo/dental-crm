@@ -57,7 +57,7 @@ export const ClinicLicenseCard: React.FC<ClinicLicenseCardProps> = ({
 		>
 			<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pb-3 border-b border-[var(--line)]">
 				<div className="flex items-center gap-2.5">
-					<div className="w-8 h-8 rounded-lg bg-[var(--teal)]/10 text-[var(--teal)] flex items-center justify-center shrink-0">
+					<div className="w-8 h-8 rounded-lg bg-[var(--primary-soft)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
 						<Award size={18} aria-hidden="true" />
 					</div>
 					<div>

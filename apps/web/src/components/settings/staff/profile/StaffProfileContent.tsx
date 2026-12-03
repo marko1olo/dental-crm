@@ -18,6 +18,7 @@ export interface StaffProfileContentProps {
 	readonly clinicsList?: readonly ClinicBranch[] | undefined;
 	readonly chairsList: Chair[];
 	readonly activeTabMobile: "requisites" | "payroll" | "security";
+	readonly onOpenFinanceCommissions?: (() => void) | undefined;
 }
 
 export const StaffProfileContent: React.FC<StaffProfileContentProps> = ({
@@ -27,6 +28,7 @@ export const StaffProfileContent: React.FC<StaffProfileContentProps> = ({
 	clinicsList,
 	chairsList,
 	activeTabMobile,
+	onOpenFinanceCommissions,
 }) => {
 	return (
 		<div className="flex-1 overflow-y-auto p-4 grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -81,6 +83,7 @@ export const StaffProfileContent: React.FC<StaffProfileContentProps> = ({
 				labCostDeductionPct={form.labCostDeductionPct}
 				setLabCostDeductionPct={form.setLabCostDeductionPct}
 				activeTabMobile={activeTabMobile}
+				onOpenFinanceCommissions={onOpenFinanceCommissions}
 			/>
 
 			<StaffProfileSecurityColumn

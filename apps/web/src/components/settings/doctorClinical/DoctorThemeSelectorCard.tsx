@@ -1,7 +1,6 @@
 import { Check, Palette } from "lucide-react";
 import React from "react";
 import { showToast } from "../../GlobalToast";
-import { DenteButton } from "../../ui";
 import { useThemeStore } from "../../../store/themeStore";
 import { THEME_OPTIONS } from "../doctorClinicalPreferencesConstants";
 
@@ -24,24 +23,23 @@ export function DoctorThemeSelectorCard() {
 				{THEME_OPTIONS.map((theme) => {
 					const isCurrent = themeMode === theme.mode;
 					return (
-						<DenteButton
+						<button
 							key={theme.mode}
 							type="button"
-							variant="secondary"
 							onClick={() => {
 								setThemeMode(theme.mode);
 								showToast(`Тема «${theme.title}» активирована`, "success");
 							}}
-							className={`h-auto p-3 rounded-xl text-left flex-col items-stretch justify-between gap-1.5 min-h-[44px] whitespace-normal ${
+							className={`p-3 rounded-xl border text-left flex flex-col items-stretch justify-between gap-1.5 min-h-[44px] cursor-pointer transition-colors ${
 								isCurrent
-									? "bg-[var(--paper-card)] border-[var(--teal)] shadow-xs"
+									? "bg-[var(--paper-card)] border-[var(--primary)] shadow-xs"
 									: "bg-[var(--paper-card)] border-[var(--line)] hover:border-[var(--line-strong)]"
 							}`}
 						>
 							<div className="flex items-center justify-between gap-1 w-full">
-								<span className="text-xs font-bold text-[var(--ink)] truncate">{theme.title}</span>
+								<span className="text-xs font-bold text-[var(--ink)]">{theme.title}</span>
 								{isCurrent && (
-									<span className="w-4 h-4 rounded-full bg-[var(--teal)] text-[var(--on-teal)] flex items-center justify-center shrink-0">
+									<span className="w-4 h-4 rounded-full bg-[var(--primary)] text-white flex items-center justify-center shrink-0">
 										<Check size={10} className="stroke-[3]" />
 									</span>
 								)}
@@ -62,12 +60,12 @@ export function DoctorThemeSelectorCard() {
 									style={{ backgroundColor: theme.previewColors[2] }}
 									title="Акцент"
 								/>
-								<span className="text-[10px] text-[var(--muted)] ml-auto font-medium">
+								<span className="text-xs text-[var(--ink-muted)] ml-auto font-medium">
 									{theme.badge}
 								</span>
 							</div>
-							<p className="text-[10px] text-[var(--muted)] font-normal m-0 line-clamp-1 w-full">{theme.desc}</p>
-						</DenteButton>
+							<p className="text-xs text-[var(--ink-muted)] font-normal m-0 w-full leading-snug">{theme.desc}</p>
+						</button>
 					);
 				})}
 			</div>

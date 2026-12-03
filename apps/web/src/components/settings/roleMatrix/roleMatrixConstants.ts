@@ -1,15 +1,35 @@
-/**
- * apps/web/src/components/settings/roleMatrix/roleMatrixConstants.ts
- *
- * Constants for Role Matrix & Canonical Profiles (Mandates 8e, 8n, 8x, 8ap).
- * Strictly <= 120 lines ceiling.
- */
-
-import type { GranularStaffRole } from "@dental/shared";
+import {
+	GRANULAR_ROLE_MATRIX,
+	GRANULAR_STAFF_ROLES,
+	PERMISSION_DEFINITIONS,
+	type GranularStaffRole,
+} from "@dental/shared";
 import { HeartPulse, Shield, Stethoscope, UserCheck } from "lucide-react";
-import type { CanonicalRoleProfile, SuperPermissionInfo } from "./roleMatrixTypes";
+import type {
+	CanonicalRoleProfile,
+	MatrixRoleId,
+	RbacPresetDefinition,
+	RbacPresetId,
+	RolePermissionsMap,
+	SuperPermissionInfo,
+} from "./roleMatrixTypes";
 
-export const ROLE_DISPLAY_NAMES: Record<GranularStaffRole, string> = {
+export const ALL_TWELVE_ROLES: readonly MatrixRoleId[] = [
+	"owner",
+	"head_doctor",
+	"doctor",
+	"assistant",
+	"senior_nurse",
+	"senior_admin",
+	"registrar",
+	"accountant",
+	"curator",
+	"marketer",
+	"lab_technician",
+	"system_admin",
+];
+
+export const ROLE_DISPLAY_NAMES: Record<MatrixRoleId, string> = {
 	owner: "Главный врач / Владелец",
 	head_doctor: "Главный врач",
 	doctor: "Врач-стоматолог",
@@ -19,50 +39,301 @@ export const ROLE_DISPLAY_NAMES: Record<GranularStaffRole, string> = {
 	registrar: "Администратор / Ресепшен",
 	accountant: "Бухгалтер",
 	curator: "Куратор лечения",
+	marketer: "Маркетолог",
+	lab_technician: "Зубной техник (ЗТЛ)",
+	system_admin: "Системный администратор",
 };
 
-export const CLINICAL_ROLES: GranularStaffRole[] = ["doctor", "assistant", "head_doctor", "senior_nurse"];
-export const ADMINISTRATIVE_ROLES: GranularStaffRole[] = ["registrar", "owner", "senior_admin", "accountant"];
-
-export const CANONICAL_ROLE_PROFILES: readonly CanonicalRoleProfile[] = [
-	{ id: "doctor", title: "Врач-стоматолог", badge: "Клиническая автономия", summary: "Приём пациентов, ЭМК, зубная формула, скидки до 100%. P&L и зарплаты коллег закрыты.", icon: Stethoscope },
-	{ id: "registrar", title: "Администратор", badge: "Расписание и касса", summary: "Запись на приём, касса и чеки, WhatsApp/SMS. Правка диагнозов в ЭМК и P&L закрыты.", icon: UserCheck },
-	{ id: "assistant", title: "Ассистент врача", badge: "Стерилизация и расход", summary: "Списание расходников на приёме, журналы автоклавирования. Подпись ЭМК закрыта.", icon: HeartPulse },
-	{ id: "owner", title: "Главврач / Владелец", badge: "Суверенитет клиники", summary: "Полный доступ: P&L и прибыль, ставки ЗП и ФОТ, прайс-лист услуг, безопасность базы.", icon: Shield },
+export const CLINICAL_ROLES: readonly MatrixRoleId[] = [
+	"doctor",
+	"assistant",
+	"head_doctor",
+	"senior_nurse",
+	"lab_technician",
 ];
 
-export const SUPER_PERMISSIONS_MAP: Record<string, SuperPermissionInfo> = {
-	"finance.reports_pnl": { badge: "Супер-право: P&L клиники", hint: "Коммерческая тайна: чистая выручка и прибыль клиники (Владелец / Главврач).", isCritical: true },
-	"payroll.view_all_staff": { badge: "Супер-право: Чужие зарплаты", hint: "Конфиденциально: доступ к зарплатным табелям всех коллег.", isCritical: true },
-	"payroll.manage_rates": { badge: "Супер-право: Управление ФОТ", hint: "Финансовый контроль: установка процентных ставок и правил списания ЗТЛ.", isCritical: true },
-	"patients.pii_full": { badge: "Защита клиентской базы", hint: "Защита базы: просмотр и экспорт телефонов. Телефоны маскируются.", isCritical: true },
-	"clinical.records.write": { badge: "Врачебная автономия", hint: "Право врача свободно вести дневник, ставить диагнозы и назначать услуги.", isCritical: true },
-	"settings.staff_authority": { badge: "Супер-право: Эскалация ролей", hint: "Административный доступ: назначение ролей и выдача привилегий доступа.", isCritical: true },
-	"finance.refunds": { badge: "Возвраты из кассы", hint: "Кассовая дисциплина: проведение наличных и безналичных возвратов по чекам.", isCritical: false },
-	"finance.tariffs_manage": { badge: "Супер-право: Прайс-лист", hint: "Ценовая политика: изменение цен на медицинские услуги и технологических карт расходов.", isCritical: true },
+export const ADMINISTRATIVE_ROLES: readonly MatrixRoleId[] = [
+	"owner",
+	"senior_admin",
+	"registrar",
+	"accountant",
+	"curator",
+	"marketer",
+	"system_admin",
+];
+
+export const CANONICAL_ROLE_PROFILES: readonly CanonicalRoleProfile[] = [
+	{
+		id: "doctor",
+		title: "Врач-стоматолог",
+		badge: "Клиническая автономия",
+		summary:
+			"Приём пациентов, медкарта, зубная формула, скидки до 100%. Прибыль клиники и зарплаты коллег закрыты.",
+		icon: Stethoscope,
+	},
+	{
+		id: "registrar",
+		title: "Администратор",
+		badge: "Расписание и касса",
+		summary:
+			"Запись на приём, касса и чеки, звонки и сообщения. Правка диагнозов в карте и прибыль закрыты.",
+		icon: UserCheck,
+	},
+	{
+		id: "assistant",
+		title: "Ассистент врача",
+		badge: "Стерилизация и расход",
+		summary:
+			"Списание расходников на приёме, журналы автоклавирования. Подпись медкарты закрыта.",
+		icon: HeartPulse,
+	},
+	{
+		id: "owner",
+		title: "Главврач / Владелец",
+		badge: "Суверенитет клиники",
+		summary:
+			"Полный доступ: прибыль клиники, ставки зарплат, прейскурант услуг и резервное копирование.",
+		icon: Shield,
+	},
+];
+
+export const RBAC_PRESET_DEFINITIONS: readonly RbacPresetDefinition[] = [
+	{
+		id: "doctor_autonomy",
+		title: "Автономия врача",
+		summary: "Врачу открыты карты, планы лечения и скидки до 100% без согласований.",
+	},
+	{
+		id: "clinic_standard",
+		title: "Клинический стандарт",
+		summary: "Сбалансированное разделение клинических, кассовых и управленческих прав.",
+	},
+	{
+		id: "strict_privacy",
+		title: "Строгая защита данных",
+		summary: "Маскировка телефонов и паспортов на ресепшене, запрет выгрузки базы и лишних возвратов.",
+	},
+];
+
+export const HUMAN_PERM_TITLES: Readonly<
+	Record<string, { readonly title: string; readonly desc: string }>
+> = {
+	"clinical.records.view": {
+		title: "Просмотр медкарт и снимков",
+		desc: "Открытие дневников приёма, зубной формулы и рентген-диагностики.",
+	},
+	"clinical.records.write": {
+		title: "Ведение и подпись медкарт",
+		desc: "Запись диагнозов, плана лечения и подписание осмотров врача.",
+	},
+	"clinical.treatment_plans.manage": {
+		title: "Планы лечения и сметы",
+		desc: "Создание и корректировка вариантов лечения для пациента.",
+	},
+	"finance.reports_pnl": {
+		title: "Финансовая аналитика и прибыль",
+		desc: "Сводка выручки, расходов, прибыли по клинике и отчёты.",
+	},
+	"payroll.view_all_staff": {
+		title: "Ведомости всех сотрудников",
+		desc: "Просмотр расчёта начислений и смен других врачей и ассистентов.",
+	},
+	"payroll.manage_rates": {
+		title: "Настройка ставок оплаты труда",
+		desc: "Изменение процентов, окладов, аренды кресла и удержаний.",
+	},
+	"patients.pii_full": {
+		title: "Полные контакты пациентов",
+		desc: "Доступ к нескрытым телефонам и паспортным данным пациентов.",
+	},
+	"billing.discounts_unlimited": {
+		title: "Скидки врача до 100%",
+		desc: "Право назначать скидку при приёме без дополнительного согласования.",
+	},
+	"billing.cashbox": {
+		title: "Приём оплат и выдача чеков",
+		desc: "Проведение оплат на кассе, оформление возвратов и чеков пациентам.",
+	},
 };
 
-export const HUMAN_PERM_TITLES: Record<string, { title: string; desc: string }> = {
-	"clinical.records.view": { title: "Просмотр медицинских карт", desc: "Доступ к зубным формулам, дневникам приёма и планам лечения." },
-	"clinical.records.write": { title: "Медицинская карта приёма и дневники", desc: "Ведение клинических протоколов, диагнозы МКБ-10 и подписание дневников." },
-	"clinical.treatment_plans.manage": { title: "Планы лечения и каталог процедур", desc: "Составление этапных смет и подбор процедур из прейскуранта." },
-	"schedule.view": { title: "Просмотр расписания приёмов", desc: "Отображение сетки приёмов врачей и кресел клиники." },
-	"schedule.manage": { title: "Оформление визитов и расписание", desc: "Запись пациентов, перенос визитов и настройка смен." },
-	"patients.view_basic": { title: "Просмотр картотеки пациентов", desc: "Поиск пациентов в базе и базовая история посещений." },
-	"patients.pii_full": { title: "Защита персональных данных и телефонной базы", desc: "Доступ к номерам телефонов, паспортным данным и согласиям на обработку." },
-	"patients.manage": { title: "Редактирование карточек пациентов", desc: "Внесение и правка анкетных данных, адресов и согласий." },
-	"finance.cashier_operations": { title: "Касса, приём оплат и чеки", desc: "Оплата наличными, картой, СБП, счетом или депозитом с выдачей чеков." },
-	"finance.refunds": { title: "Проведение возвратов денежных средств", desc: "Возврат оплат и оформление чеков возврата прихода." },
-	"finance.reports_pnl": { title: "Прибыль клиники, P&L и маржинальность", desc: "Сводные финансовые показатели, выручка кресел и рентабельность." },
-	"finance.tariffs_manage": { title: "Прайс-лист услуг и стоимость", desc: "Редактирование цен, категорий процедур и норм расхода материалов." },
-	"payroll.view_own": { title: "Просмотр собственной сдельной оплаты", desc: "Личная выработка, начисленные проценты за приём и вычеты за ЗТЛ." },
-	"payroll.view_all_staff": { title: "Зарплатные ведомости всех сотрудников", desc: "Сводная зарплатная ведомость клиники, оклады и начисления всей команде." },
-	"payroll.manage_rates": { title: "Настройка индивидуальных ставок и процентов", desc: "Установка процентов врачей от приёма и правил списания ЗТЛ." },
-	"inventory.materials_writeoff": { title: "Списание расходников на приёме", desc: "Учёт израсходованных анестетиков, пломбировочных масс и расходников." },
-	"inventory.warehouse_manage": { title: "Складской учёт и приход накладных", desc: "Поступление партий, контроль сроков годности и инвентаризация." },
-	"inventory.sanpin_journals": { title: "Стерилизация и журнал автоклавирования", desc: "Журналы азопирамовых проб, циклов стерилизации и дезинфекции." },
-	"settings.clinic_manage": { title: "Настройки клиники и филиалов", desc: "Реквизиты клиники, мессенджеры, интеграции и режим работы." },
-	"settings.staff_authority": { title: "Управление ролями и матрицей прав", desc: "Назначение ролей сотрудникам и разграничение полномочий." },
-	"egisz.send_records": { title: "Медицинские реестры и отчётность", desc: "Формирование и отправка электронных медицинских документов." },
-	"communications.send_messages": { title: "Отправка сообщений и напоминаний", desc: "SMS, WhatsApp и Telegram уведомления о записи на приём." },
+export const SUPER_PERMISSIONS_MAP: Record<string, SuperPermissionInfo> = {
+	"finance.reports_pnl": {
+		badge: "Финансовая аналитика клиники",
+		hint: "Коммерческая тайна: чистая выручка и прибыль клиники (владелец / главврач).",
+		isCritical: true,
+	},
+	"payroll.view_all_staff": {
+		badge: "Ведомости всех сотрудников",
+		hint: "Конфиденциально: доступ к зарплатным табелям коллег.",
+		isCritical: true,
+	},
+	"payroll.manage_rates": {
+		badge: "Управление ставками оплаты",
+		hint: "Финансовый контроль: установка процентных ставок и правил расчёта.",
+		isCritical: true,
+	},
+	"patients.pii_full": {
+		badge: "Защита клиентской базы",
+		hint: "Просмотр полных контактов и персональных данных без маскировки.",
+		isCritical: true,
+	},
+	"billing.discounts_unlimited": {
+		badge: "Скидки врача до 100%",
+		hint: "Позволяет врачу назначать любые скидки на приёме без согласования.",
+		isCritical: false,
+	},
+	"settings.manage": {
+		badge: "Настройки безопасности",
+		hint: "Изменение реквизитов, прав доступа и журналов аудита.",
+		isCritical: true,
+	},
 };
+
+const EXTENDED_DEFAULT_MATRICES: Readonly<
+	Record<"marketer" | "lab_technician" | "system_admin", RolePermissionsMap>
+> = {
+	marketer: {
+		"clinical.records.view": "none",
+		"clinical.records.write": "none",
+		"clinical.treatment_plans.manage": "none",
+		"schedule.view": "read",
+		"schedule.manage": "none",
+		"patients.view_basic": "read",
+		"patients.pii_full": "none",
+		"finance.reports_pnl": "none",
+		"finance.tariffs_manage": "read",
+		"billing.cashbox": "none",
+		"billing.discounts_unlimited": "none",
+		"payroll.view_own": "own",
+		"payroll.view_all_staff": "none",
+		"payroll.manage_rates": "none",
+		"settings.manage": "none",
+	},
+	lab_technician: {
+		"clinical.records.view": "own",
+		"clinical.records.write": "none",
+		"clinical.treatment_plans.manage": "read",
+		"schedule.view": "read",
+		"schedule.manage": "none",
+		"patients.view_basic": "read",
+		"patients.pii_full": "none",
+		"finance.reports_pnl": "none",
+		"finance.tariffs_manage": "none",
+		"billing.cashbox": "none",
+		"billing.discounts_unlimited": "none",
+		"payroll.view_own": "own",
+		"payroll.view_all_staff": "none",
+		"payroll.manage_rates": "none",
+		"settings.manage": "none",
+	},
+	system_admin: {
+		"clinical.records.view": "none",
+		"clinical.records.write": "none",
+		"clinical.treatment_plans.manage": "none",
+		"schedule.view": "read",
+		"schedule.manage": "none",
+		"patients.view_basic": "none",
+		"patients.pii_full": "none",
+		"finance.reports_pnl": "none",
+		"finance.tariffs_manage": "read",
+		"billing.cashbox": "none",
+		"billing.discounts_unlimited": "none",
+		"payroll.view_own": "own",
+		"payroll.view_all_staff": "none",
+		"payroll.manage_rates": "none",
+		"settings.manage": "full",
+	},
+};
+
+export function isStandardGranularRole(role: string): role is GranularStaffRole {
+	return (GRANULAR_STAFF_ROLES as readonly string[]).includes(role);
+}
+
+export function getDefaultRolePermissions(role: MatrixRoleId): RolePermissionsMap {
+	if (isStandardGranularRole(role)) {
+		return { ...(GRANULAR_ROLE_MATRIX[role] ?? {}) };
+	}
+	return { ...(EXTENDED_DEFAULT_MATRICES[role] ?? {}) };
+}
+
+export function buildAllTwelveRolesDefaultMatrix(): Record<MatrixRoleId, RolePermissionsMap> {
+	return {
+		owner: getDefaultRolePermissions("owner"),
+		head_doctor: getDefaultRolePermissions("head_doctor"),
+		doctor: getDefaultRolePermissions("doctor"),
+		assistant: getDefaultRolePermissions("assistant"),
+		senior_nurse: getDefaultRolePermissions("senior_nurse"),
+		senior_admin: getDefaultRolePermissions("senior_admin"),
+		registrar: getDefaultRolePermissions("registrar"),
+		accountant: getDefaultRolePermissions("accountant"),
+		curator: getDefaultRolePermissions("curator"),
+		marketer: getDefaultRolePermissions("marketer"),
+		lab_technician: getDefaultRolePermissions("lab_technician"),
+		system_admin: getDefaultRolePermissions("system_admin"),
+	};
+}
+
+export function buildPresetOverrides(
+	presetId: RbacPresetId,
+): Record<MatrixRoleId, RolePermissionsMap> {
+	const base = buildAllTwelveRolesDefaultMatrix();
+	if (presetId === "clinic_standard") {
+		return base;
+	}
+	if (presetId === "doctor_autonomy") {
+		return {
+			...base,
+			doctor: {
+				...base.doctor,
+				"clinical.records.view": "full",
+				"clinical.records.write": "full",
+				"clinical.treatment_plans.manage": "full",
+				"schedule.view": "full",
+				"schedule.manage": "own",
+				"patients.view_basic": "full",
+				"patients.pii_full": "full",
+				"finance.tariffs_manage": "read",
+				"payroll.view_own": "own",
+				"billing.discounts_unlimited": "full",
+				"finance.reports_pnl": "none",
+				"payroll.view_all_staff": "none",
+			},
+		};
+	}
+
+	// strict_privacy
+	const allKeys = PERMISSION_DEFINITIONS.map((p) => p.key);
+	const restrictedMap = (
+		roleMap: RolePermissionsMap,
+		overrides: RolePermissionsMap,
+	): RolePermissionsMap => {
+		const next: RolePermissionsMap = { ...roleMap };
+		for (const key of allKeys) {
+			if (key in overrides && overrides[key]) {
+				next[key] = overrides[key];
+			}
+		}
+		return next;
+	};
+
+	return {
+		...base,
+		registrar: restrictedMap(base.registrar, {
+			"patients.pii_full": "none",
+			"finance.reports_pnl": "none",
+			"billing.discounts_unlimited": "none",
+		}),
+		senior_admin: restrictedMap(base.senior_admin, {
+			"patients.pii_full": "none",
+			"finance.reports_pnl": "none",
+		}),
+		assistant: restrictedMap(base.assistant, {
+			"patients.pii_full": "none",
+			"billing.cashbox": "none",
+		}),
+		marketer: restrictedMap(base.marketer, {
+			"patients.pii_full": "none",
+			"patients.view_basic": "none",
+		}),
+	};
+}

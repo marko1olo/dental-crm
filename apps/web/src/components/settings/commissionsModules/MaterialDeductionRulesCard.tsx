@@ -19,7 +19,7 @@ export const MaterialDeductionRulesCard: React.FC = () => {
 			data-testid="material-deduction-rules-card"
 		>
 			<div className="flex items-center gap-2 mb-2.5">
-				<ShieldCheck size={16} className="text-[var(--teal-dark)]" />
+				<ShieldCheck size={16} className="text-[var(--primary-text)]" />
 				<h5 className="m-0 text-xs font-bold text-[var(--ink)]">
 					Правила удержания ЗТЛ и расходных материалов (Формула выплат)
 				</h5>
@@ -33,11 +33,11 @@ export const MaterialDeductionRulesCard: React.FC = () => {
 							<CheckCircle2 size={13} className="text-emerald-600 dark:text-emerald-400" />
 							<span>Зуботехническая лаборатория (ЗТЛ)</span>
 						</div>
-						<p className="m-0 text-[11px] text-[var(--muted)] leading-relaxed">
+						<p className="m-0 text-xs text-[var(--ink-muted)] leading-relaxed">
 							По умолчанию <strong>100% стоимости заказ-наряда</strong> вычитается из стоимости коронки/протеза до начисления процента ортопеду.
 						</p>
 					</div>
-					<div className="mt-2 pt-1.5 border-t border-[var(--line)] text-[10px] text-[var(--muted)]">
+					<div className="mt-2 pt-1.5 border-t border-[var(--line)] text-xs text-[var(--ink-muted)]">
 						Пример: Коронка 25 000 ₽ − ЗТЛ 6 000 ₽ = База 19 000 ₽. Гонорар 22% = 4 180 ₽.
 					</div>
 				</div>
@@ -49,11 +49,11 @@ export const MaterialDeductionRulesCard: React.FC = () => {
 							<AlertCircle size={13} className="text-blue-600 dark:text-blue-400" />
 							<span>Расходные материалы клиники</span>
 						</div>
-						<p className="m-0 text-[11px] text-[var(--muted)] leading-relaxed">
+						<p className="m-0 text-xs text-[var(--ink-muted)] leading-relaxed">
 							Базовый стандарт РФ: <strong>0% удержания</strong> с врача (списываются в накладные расходы клиники по техкартам).
 						</p>
 					</div>
-					<div className="mt-2 pt-1.5 border-t border-[var(--line)] text-[10px] text-[var(--muted)]">
+					<div className="mt-2 pt-1.5 border-t border-[var(--line)] text-xs text-[var(--ink-muted)]">
 						При дорогостоящих имплантатах клиника может установить удержание 5–10% титановой базы.
 					</div>
 				</div>
@@ -62,17 +62,17 @@ export const MaterialDeductionRulesCard: React.FC = () => {
 				<div className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] flex flex-col justify-between shadow-2xs">
 					<div>
 						<div className="flex items-center gap-1.5 font-bold text-[var(--ink)] mb-1">
-							<Calculator size={13} className="text-[var(--teal-dark)]" />
+							<Calculator size={13} className="text-[var(--primary-text)]" />
 							<span>Итоговая формула расчета</span>
 						</div>
-						<p className="m-0 text-[11px] text-[var(--ink)] font-mono bg-[var(--paper-soft)] p-1.5 rounded-lg border border-[var(--line-subtle)] leading-relaxed">
+						<p className="m-0 text-xs text-[var(--ink)] font-mono bg-[var(--paper-soft)] p-1.5 rounded-lg leading-relaxed">
 							База = Оплата − (ЗТЛ × %уд) − (Мат × %уд)
 							<br />
 							Гонорар = База × Ставка% + Оклад
 						</p>
 					</div>
-					<div className="mt-2 pt-1.5 border-t border-[var(--line)] text-[10px] text-teal-700 dark:text-teal-300 font-medium">
-						Детерминированный расчёт с точностью до 1 копейки без скрытых округлений.
+					<div className="mt-2 pt-1.5 border-t border-[var(--line)] text-xs text-[var(--primary-text)] font-medium">
+						Точный расчёт по оплаченным услугам без скрытых округлений.
 					</div>
 				</div>
 			</div>

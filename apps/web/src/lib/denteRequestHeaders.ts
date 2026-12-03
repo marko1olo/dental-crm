@@ -110,6 +110,13 @@ export function denteAdminSecretRequestHeaders(
 	return getDenteAuthHeaders(headers);
 }
 
+/** Проверка активной сессии сотрудника/клиники или демо-режима */
+export function hasAuthenticatedSession(): boolean {
+	return Boolean(
+		readDenteStaffToken() || readDenteClinicToken() || isDemoRuntimeContext(),
+	);
+}
+
 /** Совместимость для клинических мутаций (студия визиографа, ЭМК, диагностика) */
 export const denteClinicalMutationHeaders = getDenteAuthHeaders;
 

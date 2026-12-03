@@ -1,6 +1,7 @@
 import type { StaffProfileExtended, StaffRole } from "@dental/shared";
 import { useState } from "react";
-import { denteAdminSecretRequestHeaders } from "../../../../lib/denteRequestHeaders";
+import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders";
+import { generateUuidV7 } from "../../../warranty/warrantyIdUtils";
 import { showToast } from "../../../GlobalToast";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 
@@ -71,7 +72,10 @@ export function useStaffProfileForm(
 			};
 			const res = await fetch(`/api/staff/${staffMember.id}/profile`, {
 				method: "PUT",
-				headers: denteAdminSecretRequestHeaders({ "Content-Type": "application/json" }),
+				headers: denteClinicalMutationHeaders({
+					"Content-Type": "application/json",
+					"Idempotency-Key": generateUuidV7(),
+				}),
 				body: JSON.stringify(payload),
 			});
 			if (!res.ok) {

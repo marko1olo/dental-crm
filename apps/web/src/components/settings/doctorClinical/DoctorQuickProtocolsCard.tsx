@@ -1,7 +1,6 @@
 import { Check, FileText } from "lucide-react";
 import React from "react";
 import { showToast } from "../../GlobalToast";
-import { DenteButton } from "../../ui";
 import { useDoctorPreferencesStore } from "../../../store/doctorPreferencesStore";
 import { AVAILABLE_QUICK_PROTOCOLS } from "../doctorClinicalPreferencesConstants";
 
@@ -34,33 +33,32 @@ export function DoctorQuickProtocolsCard() {
 				{AVAILABLE_QUICK_PROTOCOLS.map((p) => {
 					const isChecked = quickProtocolIds.includes(p.id);
 					return (
-						<DenteButton
+						<button
 							key={p.id}
 							type="button"
-							variant="secondary"
 							onClick={() => handleProtocolToggle(p.id)}
-							className={`h-auto p-2.5 rounded-xl text-left text-xs justify-between min-h-[44px] sm:min-h-[36px] ${
+							className={`p-2.5 rounded-xl border text-left text-xs flex items-center justify-between min-h-[44px] sm:min-h-[36px] cursor-pointer transition-colors ${
 								isChecked
-									? "bg-[var(--paper-card)] border-[var(--teal)] text-[var(--ink)] font-semibold shadow-2xs"
-									: "bg-[var(--paper-card)] border-[var(--line)] text-[var(--muted)] hover:border-[var(--line-strong)]"
+									? "bg-[var(--paper-card)] border-[var(--primary)] text-[var(--ink)] font-semibold shadow-2xs"
+									: "bg-[var(--paper-card)] border-[var(--line)] text-[var(--ink-muted)] hover:border-[var(--line-strong)]"
 							}`}
 						>
 							<div className="flex items-center gap-2 min-w-0">
 								<span
 									className={`w-4 h-4 rounded flex items-center justify-center shrink-0 border ${
 										isChecked
-											? "bg-[var(--teal)] border-[var(--teal)] text-[var(--on-teal)]"
+											? "bg-[var(--primary)] border-[var(--primary)] text-white"
 											: "border-[var(--line)]"
 									}`}
 								>
 									{isChecked && <Check size={11} className="stroke-[3]" />}
 								</span>
-								<span className="truncate">{p.title}</span>
+								<span className="leading-snug">{p.title}</span>
 							</div>
-							<span className="text-[10px] font-mono font-bold text-[var(--muted)] shrink-0 ml-1">
+							<span className="text-xs font-mono font-semibold text-[var(--ink-muted)] shrink-0 ml-1">
 								{p.icd}
 							</span>
-						</DenteButton>
+						</button>
 					);
 				})}
 			</div>

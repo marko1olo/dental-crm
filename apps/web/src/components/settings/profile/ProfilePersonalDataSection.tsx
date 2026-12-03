@@ -1,6 +1,5 @@
 import { User } from "lucide-react";
 import type React from "react";
-import { settingsTabTitle } from "../settingsDeepLink";
 import { staffRoleTitle } from "../settingsInviteRoles";
 import type { StaffProfile } from "../settingsProfileLoad";
 
@@ -12,7 +11,7 @@ export const ProfilePersonalDataSection: React.FC<Props> = ({ profile }) => {
 	return (
 		<section className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-5 shadow-xs">
 			<div className="flex items-center gap-3 pb-3 border-b border-[var(--line)] mb-4">
-				<div className="w-8 h-8 rounded-xl bg-[var(--teal-soft)] flex items-center justify-center text-[var(--teal-dark)]">
+				<div className="w-8 h-8 rounded-xl bg-[var(--primary-soft)] flex items-center justify-center text-[var(--primary-text)]">
 					<User size={18} aria-hidden="true" />
 				</div>
 				<div>
@@ -35,7 +34,7 @@ export const ProfilePersonalDataSection: React.FC<Props> = ({ profile }) => {
 					<label className="text-xs font-semibold text-[var(--muted)]">Электронная почта</label>
 					<input
 						type="email"
-						value={profile.email || "Не указан"}
+						value={profile.email || "Не указана"}
 						disabled
 						className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] text-sm font-medium focus:outline-none cursor-not-allowed opacity-90"
 					/>
@@ -52,7 +51,7 @@ export const ProfilePersonalDataSection: React.FC<Props> = ({ profile }) => {
 			</div>
 
 			<p className="mt-3.5 text-xs text-[var(--muted)] m-0">
-				Изменить ФИО или почту может владелец клиники на вкладке «{settingsTabTitle("staff")}».
+				Изменить ФИО или почту может владелец клиники на вкладке «Команда и права».
 			</p>
 		</section>
 	);

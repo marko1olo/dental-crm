@@ -72,7 +72,7 @@ export const StaffProfileHeader: React.FC<HeaderProps> = ({
 					variant={activeTabMobile === "requisites" ? "secondary" : "ghost"}
 					size="sm"
 					onClick={() => setActiveTabMobile("requisites")}
-					className={`flex-1 text-xs font-semibold ${activeTabMobile === "requisites" ? "bg-[var(--teal-soft)] text-[var(--teal)]" : "text-[var(--muted)]"}`}
+					className={`flex-1 text-xs font-semibold ${activeTabMobile === "requisites" ? "bg-[var(--primary-soft)] text-[var(--primary-text)]" : "text-[var(--ink-muted)]"}`}
 				>
 					Данные
 				</DenteButton>
@@ -81,7 +81,7 @@ export const StaffProfileHeader: React.FC<HeaderProps> = ({
 					variant={activeTabMobile === "payroll" ? "secondary" : "ghost"}
 					size="sm"
 					onClick={() => setActiveTabMobile("payroll")}
-					className={`flex-1 text-xs font-semibold ${activeTabMobile === "payroll" ? "bg-[var(--teal-soft)] text-[var(--teal)]" : "text-[var(--muted)]"}`}
+					className={`flex-1 text-xs font-semibold ${activeTabMobile === "payroll" ? "bg-[var(--primary-soft)] text-[var(--primary-text)]" : "text-[var(--ink-muted)]"}`}
 				>
 					Оплата
 				</DenteButton>
@@ -90,7 +90,7 @@ export const StaffProfileHeader: React.FC<HeaderProps> = ({
 					variant={activeTabMobile === "security" ? "secondary" : "ghost"}
 					size="sm"
 					onClick={() => setActiveTabMobile("security")}
-					className={`flex-1 text-xs font-semibold ${activeTabMobile === "security" ? "bg-[var(--teal-soft)] text-[var(--teal)]" : "text-[var(--muted)]"}`}
+					className={`flex-1 text-xs font-semibold ${activeTabMobile === "security" ? "bg-[var(--primary-soft)] text-[var(--primary-text)]" : "text-[var(--ink-muted)]"}`}
 				>
 					Доступ
 				</DenteButton>

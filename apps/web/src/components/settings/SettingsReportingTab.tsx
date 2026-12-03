@@ -85,7 +85,7 @@ export function SettingsReportingTab() {
 			>
 				<section className="profile-section-card">
 					<div className="profile-section-header">
-						<div className="p-2.5 rounded-xl bg-[var(--teal-surface)] text-[var(--teal)] border border-[var(--teal-soft)]">
+						<div className="p-2.5 rounded-xl bg-[var(--primary-soft)] text-[var(--primary-text)] border border-[var(--line)]">
 							<BarChart3 size={24} />
 						</div>
 						<div className="profile-section-title">

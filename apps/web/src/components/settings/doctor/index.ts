@@ -5,7 +5,6 @@
  */
 
 export * from "./DoctorAnesthesiaDefaultsSection";
-export * from "./DoctorAnesthesiaToxicityCalculator";
 export * from "./DoctorForm043TemplatesSection";
 export * from "./DoctorMaterialsCatalogSection";
 export * from "./DoctorPrescriptions107Section";

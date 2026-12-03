@@ -1,9 +1,10 @@
 import type React from "react";
 import { useState } from "react";
 import { actionFailureToast } from "../../../lib/panelStateText";
-import { readDenteStaffToken } from "../../../lib/safeLocalStorage";
+import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
+import { generateUuidV7 } from "../../warranty/warrantyIdUtils";
 import { parseStaffMutationPayload } from "../settingsInviteRoles";
 
 export function useProfilePasswordUpdate() {
@@ -34,10 +35,10 @@ export function useProfilePasswordUpdate() {
 		try {
 			const r = await fetch("/api/auth/user/update-password", {
 				method: "POST",
-				headers: {
+				headers: denteClinicalMutationHeaders({
 					"Content-Type": "application/json",
-					"x-dente-staff-token": readDenteStaffToken(),
-				},
+					"Idempotency-Key": generateUuidV7(),
+				}),
 				body: JSON.stringify({ oldPassword, newPassword }),
 			});
 			const outcome = parseStaffMutationPayload(r.status, await r.text());

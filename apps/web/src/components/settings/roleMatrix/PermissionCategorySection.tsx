@@ -72,7 +72,7 @@ export const PermissionCategorySection: React.FC<PermissionCategorySectionProps>
 					<span
 						className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${
 							grantedCount > 0
-								? "bg-[var(--teal-soft)] text-[var(--teal-dark)]"
+								? "bg-[var(--primary-soft)] text-[var(--primary-text)]"
 								: "bg-[var(--paper)] text-[var(--muted)]"
 						}`}
 					>

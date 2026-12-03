@@ -39,7 +39,7 @@ export const StaffAuthorityRow: React.FC<StaffAuthorityRowProps> = ({ row, save,
 							title={FLAG_HINTS[flag]}
 							className={`!h-auto p-2.5 min-h-[44px] rounded-xl text-left flex-col items-stretch justify-between whitespace-normal ${
 								isEffective
-									? "bg-[var(--teal-soft)] border-[var(--teal)]/40 text-[var(--teal)]"
+									? "bg-[var(--primary-soft)] border-[var(--primary)]/40 text-[var(--primary-text)]"
 									: "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--muted)]"
 							} ${isDerived ? "opacity-85 cursor-not-allowed" : ""}`}
 						>

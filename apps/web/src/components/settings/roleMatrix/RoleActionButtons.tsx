@@ -28,11 +28,11 @@ export const RoleActionButtons: React.FC<RoleActionButtonsProps> = ({
 }) => {
 	return (
 		<div
-			className="sticky bottom-0 z-20 -mx-4 sm:mx-0 p-3 pb-4 sm:p-3.5 mt-2 rounded-none sm:rounded-xl bg-[var(--paper-strong)]/95 backdrop-blur-md border-t sm:border border-[var(--line)] shadow-md flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 min-w-0"
+			className="mt-2 p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 min-w-0"
 			data-testid="role-action-buttons-bar"
 		>
 			<div className="flex items-center gap-2">
-				<span className="text-[11px] px-2.5 py-1 rounded-full bg-[var(--teal-soft)] text-[var(--teal-dark)] font-bold flex items-center gap-1">
+				<span className="text-[11px] px-2.5 py-1 rounded-full bg-[var(--primary-soft)] text-[var(--primary-text)] font-semibold flex items-center gap-1">
 					<Check size={12} className="stroke-[3]" />
 					<span>{grantedCount} разрешено</span>
 				</span>

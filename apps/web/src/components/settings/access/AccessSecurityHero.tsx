@@ -12,15 +12,15 @@ export const AccessSecurityHero: React.FC = () => {
 					<h2 className="text-sm sm:text-lg font-bold text-[var(--ink)] m-0 tracking-tight leading-snug">
 						Матрица прав доступа к модулям DENTE, защита данных и финансовая изоляция
 					</h2>
-					<span className="inline-flex items-center justify-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--teal-soft)] text-[var(--primary)] whitespace-nowrap shrink-0 select-none">
-						<ShieldCheck size={12} className="text-teal-600 dark:text-teal-400 shrink-0" />
-						<span>Безопасность и RBAC</span>
+					<span className="inline-flex items-center justify-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--primary-soft)] text-[var(--primary-text)] whitespace-nowrap shrink-0 select-none">
+						<ShieldCheck size={12} className="shrink-0" />
+						<span>Защита данных</span>
 					</span>
 				</div>
-				<p className="text-xs text-[var(--muted)] m-0 mt-1 leading-relaxed break-words hidden sm:block">
-					Гранулярная ролевая модель для клинических и административных ролей.
-					Строгая изоляция финансовой отчётности клиники, маскирование персональных данных
-					пациентов и расчёт сдельной мотивации в целых копейках.
+				<p className="text-xs text-[var(--ink-muted)] m-0 mt-1 leading-relaxed break-words hidden sm:block">
+					Гибкая ролевая модель для клинических и административных должностей.
+					Изоляция финансовой отчётности клиники, маскирование персональных данных
+					пациентов и разграничение доступа к расчёту зарплат.
 				</p>
 			</div>
 		</div>

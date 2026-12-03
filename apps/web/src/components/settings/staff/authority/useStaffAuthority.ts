@@ -5,8 +5,7 @@ import {
 } from "@dental/shared";
 import { useCallback, useMemo, useState } from "react";
 import { useOptionalAppLogicContext } from "../../../../contexts/AppLogicContext";
-import { denteAdminSecretRequestHeaders } from "../../../../lib/denteRequestHeaders";
-import { useSettingsStore } from "../../../../store/settings";
+import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders";
 import { showToast } from "../../../GlobalToast";
 import { staffRoleTitle } from "../../settingsInviteRoles";
 import {
@@ -76,13 +75,10 @@ export function useStaffAuthority() {
 		try {
 			const res = await fetch(`/api/settings/staff/${row.staffId}/authority`, {
 				method: "PUT",
-				headers: denteAdminSecretRequestHeaders(
-					{
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					},
-					useSettingsStore.getState().settingsAdminSecretSession,
-				),
+				headers: denteClinicalMutationHeaders({
+					"Content-Type": "application/json",
+					"Idempotency-Key": generateUuidV7(),
+				}),
 				body: JSON.stringify({ [flag]: nextValue }),
 			});
 			if (!res.ok) {

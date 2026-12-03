@@ -12,6 +12,7 @@ import React from "react";
 import { Building2, DollarSign, Stethoscope } from "lucide-react";
 import type { StaffRole, ClinicBranch, Chair } from "@dental/shared";
 import { DenteButton } from "../ui";
+import { openSettingsSection } from "./settingsDeepLink";
 import { CREATABLE_STAFF_ROLES, staffRoleTitle } from "./settingsInviteRoles";
 
 export const DENTAL_SPECIALTIES_LIST = [
@@ -56,6 +57,7 @@ export interface StaffProfilePayrollSectionProps {
 	readonly labCostDeductionPct: number;
 	readonly setLabCostDeductionPct: (v: number) => void;
 	readonly activeTabMobile: "requisites" | "payroll" | "security";
+	readonly onOpenFinanceCommissions?: (() => void) | undefined;
 }
 
 export const StaffProfilePayrollSection: React.FC<StaffProfilePayrollSectionProps> = ({
@@ -80,6 +82,7 @@ export const StaffProfilePayrollSection: React.FC<StaffProfilePayrollSectionProp
 	labCostDeductionPct,
 	setLabCostDeductionPct,
 	activeTabMobile,
+	onOpenFinanceCommissions,
 }) => {
 	return (
 		<div
@@ -124,7 +127,7 @@ export const StaffProfilePayrollSection: React.FC<StaffProfilePayrollSectionProp
 									onClick={() => handleSpecialtyToggle(spec.id)}
 									className={`!h-7 !min-h-0 px-3 rounded-full text-[12.5px] select-none ${
 										isSelected
-											? "bg-[var(--teal-soft)] text-[var(--teal)] border-[var(--teal)] font-semibold shadow-xs"
+											? "bg-[var(--primary-soft)] text-[var(--primary-text)] border-[var(--primary)] font-semibold shadow-xs"
 											: "bg-[var(--paper-soft)] text-[var(--muted)] border-[var(--line)] hover:text-[var(--ink)]"
 									}`}
 								>
@@ -293,6 +296,21 @@ export const StaffProfilePayrollSection: React.FC<StaffProfilePayrollSectionProp
 							placeholder="0 %"
 						/>
 					</div>
+				</div>
+
+				<div className="pt-2">
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={() => {
+							onOpenFinanceCommissions?.();
+							openSettingsSection("finance", { subTab: "commissions" });
+						}}
+						data-testid="link-staff-to-finance-commissions"
+					>
+						Единая сетка комиссий и ЗП в разделе «Финансы и касса»
+					</DenteButton>
 				</div>
 			</section>
 		</div>

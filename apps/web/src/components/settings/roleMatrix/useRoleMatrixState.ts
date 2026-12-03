@@ -1,135 +1,406 @@
-/**
- * apps/web/src/components/settings/roleMatrix/useRoleMatrixState.ts
- * State hook for RBAC Role Matrix (Mandates 8b, 8e, 8n). Strictly <= 120 lines ceiling.
- */
-import { type GranularStaffRole, GRANULAR_ROLE_MATRIX, PERMISSION_DEFINITIONS, generateUuidV7 } from "@dental/shared";
+import {
+	PERMISSION_DEFINITIONS,
+	generateUuidV7,
+} from "@dental/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
-import { safeLocalStorageGetJson, safeLocalStorageSetJson } from "../../../lib/safeLocalStorage";
-import { showToast } from "../../GlobalToast";
+import {
+	denteClinicalMutationHeaders,
+	getDenteAuthHeaders,
+	hasAuthenticatedSession,
+} from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
-import { CLINICAL_ROLES, ROLE_DISPLAY_NAMES } from "./roleMatrixConstants";
-import type { RoleCategory, RoleMatrixState, RolePermissionsMap } from "./roleMatrixTypes";
-const STORAGE_KEY = "dente_custom_role_matrix";
+import { showToast } from "../../GlobalToast";
+import {
+	CLINICAL_ROLES,
+	ROLE_DISPLAY_NAMES,
+	buildAllTwelveRolesDefaultMatrix,
+	buildPresetOverrides,
+	getDefaultRolePermissions,
+	isStandardGranularRole,
+} from "./roleMatrixConstants";
+import type {
+	MatrixRoleId,
+	RbacPresetId,
+	RoleCategory,
+	RoleMatrixState,
+	RolePermissionsMap,
+	UserOverrideMode,
+	UserPermissionOverridesMap,
+} from "./roleMatrixTypes";
 
-const syncMatrix = async (matrix: Record<string, RolePermissionsMap>): Promise<boolean> => {
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseRoleMatrixPayload(raw: unknown): Record<string, RolePermissionsMap> {
+	const root = isPlainObject(raw) && "data" in raw ? raw.data : raw;
+	if (!isPlainObject(root) || !isPlainObject(root.matrix)) return {};
+	const parsed: Record<string, RolePermissionsMap> = {};
+	for (const [roleKey, permsRaw] of Object.entries(root.matrix)) {
+		if (!isPlainObject(permsRaw)) continue;
+		const map: RolePermissionsMap = {};
+		for (const [permKey, level] of Object.entries(permsRaw)) {
+			if (
+				level === "none" ||
+				level === "read" ||
+				level === "own" ||
+				level === "full"
+			) {
+				map[permKey] = level;
+			}
+		}
+		parsed[roleKey] = map;
+	}
+	return parsed;
+}
+
+function parseUserOverridesPayload(raw: unknown): UserPermissionOverridesMap {
+	if (!isPlainObject(raw)) return {};
+	const parsed: UserPermissionOverridesMap = {};
+	for (const [staffId, mapRaw] of Object.entries(raw)) {
+		if (!isPlainObject(mapRaw)) continue;
+		const clean: Record<string, "allow" | "deny"> = {};
+		for (const [permKey, mode] of Object.entries(mapRaw)) {
+			if (mode === "allow" || mode === "deny") {
+				clean[permKey] = mode;
+			}
+		}
+		if (Object.keys(clean).length > 0) {
+			parsed[staffId] = clean;
+		}
+	}
+	return parsed;
+}
+
+function extractResolvedValue(raw: unknown, key: string): unknown {
+	const root = isPlainObject(raw) && "data" in raw ? raw.data : raw;
+	if (!isPlainObject(root) || !isPlainObject(root.resolved)) return undefined;
+	const entry = root.resolved[key];
+	if (!isPlainObject(entry)) return undefined;
+	return entry.value;
+}
+
+async function syncRoleMatrixAndOverrides(
+	matrixByRole: Record<string, RolePermissionsMap>,
+	userOverrides: UserPermissionOverridesMap,
+): Promise<boolean> {
 	if (typeof fetch === "undefined") return true;
 	try {
-		const res = await fetch("/api/settings/role-matrix", { method: "PUT", headers: getDenteAuthHeaders({ "Content-Type": "application/json", "Idempotency-Key": generateUuidV7() }), body: JSON.stringify({ matrix }) });
-		if (!res.ok) {
-			let errJson: { message?: string } = {};
-			try {
-				errJson = (await res.json()) as { message?: string };
-			} catch (parseErr) {
-				clientLogger.warn("[useRoleMatrixState] Failed to parse sync error JSON:", parseErr);
+		const standardMatrix: Record<string, RolePermissionsMap> = {};
+		const extendedMatrix: Record<string, RolePermissionsMap> = {};
+
+		for (const [roleKey, perms] of Object.entries(matrixByRole)) {
+			if (isStandardGranularRole(roleKey)) {
+				standardMatrix[roleKey] = perms;
+			} else {
+				extendedMatrix[roleKey] = perms;
 			}
-			throw new Error(errJson.message || `Ошибка сервера (${res.status})`);
 		}
+
+		const roleMatrixRes = await fetch("/api/settings/role-matrix", {
+			method: "PUT",
+			headers: denteClinicalMutationHeaders({
+				"Content-Type": "application/json",
+				"Idempotency-Key": generateUuidV7(),
+			}),
+			body: JSON.stringify({ matrix: standardMatrix }),
+		});
+
+		if (!roleMatrixRes.ok) {
+			let serverMsg = `Ошибка сохранения матрицы ролей (${roleMatrixRes.status})`;
+			try {
+				const errRaw: unknown = await roleMatrixRes.json();
+				if (isPlainObject(errRaw) && typeof errRaw.message === "string" && errRaw.message.trim()) {
+					serverMsg = errRaw.message;
+				}
+			} catch (parseErr) {
+				clientLogger.warn("[useRoleMatrixState] Failed to parse role-matrix error JSON", parseErr);
+			}
+			showToast(serverMsg, "error");
+			return false;
+		}
+
+		const batchRes = await fetch("/api/settings/v2/batch", {
+			method: "PUT",
+			headers: denteClinicalMutationHeaders({
+				"Content-Type": "application/json",
+				"Idempotency-Key": generateUuidV7(),
+			}),
+			body: JSON.stringify({
+				items: [
+					{
+						scopeType: "org",
+						key: "team.rbac.extended_role_overrides",
+						value: extendedMatrix,
+					},
+					{
+						scopeType: "org",
+						key: "team.rbac.user_permission_overrides",
+						value: userOverrides,
+					},
+				],
+				changeSource: "ui",
+				reason: "rbac_12_roles_and_user_overrides",
+			}),
+		});
+
+		if (!batchRes.ok) {
+			showToast(
+				"Базовые 9 ролей сохранены, но расширенные права и исключения не обновились",
+				"warning",
+			);
+			return false;
+		}
+
 		return true;
-	} catch (e: unknown) {
-		showToast(e instanceof Error ? e.message : "Ошибка сохранения матрицы", "error");
+	} catch (err) {
+		clientLogger.warn("[useRoleMatrixState] Sync failed", err);
+		showToast("Ошибка соединения при сохранении прав доступа", "error");
 		return false;
 	}
-};
+}
 
-export function useRoleMatrixState(initialRole: GranularStaffRole = "doctor"): RoleMatrixState {
-	const [selectedRole, setSelectedRoleState] = useState<GranularStaffRole>(initialRole);
-	const [activeCategory, setActiveCategory] = useState<RoleCategory>(() => CLINICAL_ROLES.includes(initialRole) ? "clinical" : "administrative");
-	const [showAdvancedRoles, setShowAdvancedRoles] = useState(false);
+export function useRoleMatrixState(initialRole: MatrixRoleId = "doctor"): RoleMatrixState {
+	const [selectedRole, setSelectedRoleState] = useState<MatrixRoleId>(initialRole);
+	const [activeCategory, setActiveCategory] = useState<RoleCategory>("all");
+	const [showAdvancedRoles, setShowAdvancedRoles] = useState(true);
 	const [selectedModuleFilter, setSelectedModuleFilter] = useState("all");
 	const [onlySuperRights, setOnlySuperRights] = useState(false);
+	const [activePresetId, setActivePresetId] = useState<RbacPresetId | null>(null);
 	const [isSaving, setIsSaving] = useState(false);
 	const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
-	const [customOverrides, setCustomOverrides] = useState<Record<string, RolePermissionsMap>>(() => safeLocalStorageGetJson<Record<string, RolePermissionsMap>>(STORAGE_KEY, {}) || {});
+	const [customOverrides, setCustomOverrides] = useState<Record<string, RolePermissionsMap>>(
+		() => buildAllTwelveRolesDefaultMatrix(),
+	);
+	const [userOverrides, setUserOverrides] = useState<UserPermissionOverridesMap>({});
 
 	useEffect(() => {
-		if (typeof fetch === "undefined") return;
-		let active = true;
-		(async () => {
+		if (!hasAuthenticatedSession() || typeof fetch === "undefined") return;
+		const controller = new AbortController();
+
+		const load = async () => {
 			try {
-				const r = await fetch("/api/settings/role-matrix", { headers: getDenteAuthHeaders() });
-				if (!r.ok) return;
-				const d = (await r.json()) as { matrix?: Record<string, RolePermissionsMap> } | null;
-				if (active && d?.matrix && typeof d.matrix === "object") setCustomOverrides(d.matrix);
+				const [matrixRes, v2Res] = await Promise.all([
+					fetch("/api/settings/role-matrix", {
+						headers: getDenteAuthHeaders(),
+						signal: controller.signal,
+					}),
+					fetch(
+						`/api/settings/v2/resolved?keys=${encodeURIComponent(
+							"team.rbac.extended_role_overrides,team.rbac.user_permission_overrides",
+						)}`,
+						{
+							headers: getDenteAuthHeaders(),
+							signal: controller.signal,
+						},
+					),
+				]);
+
+				const merged: Record<string, RolePermissionsMap> = {
+					...buildAllTwelveRolesDefaultMatrix(),
+				};
+
+				if (matrixRes.ok) {
+					const rawMatrix: unknown = await matrixRes.json();
+					const parsed = parseRoleMatrixPayload(rawMatrix);
+					for (const [k, v] of Object.entries(parsed)) {
+						merged[k] = { ...(merged[k] ?? {}), ...v };
+					}
+				}
+
+				if (v2Res.ok) {
+					const rawV2: unknown = await v2Res.json();
+					const extRaw = extractResolvedValue(
+						rawV2,
+						"team.rbac.extended_role_overrides",
+					);
+					if (isPlainObject(extRaw)) {
+						for (const [roleKey, permsRaw] of Object.entries(extRaw)) {
+							if (!isPlainObject(permsRaw)) continue;
+							const nextMap: RolePermissionsMap = { ...(merged[roleKey] ?? {}) };
+							for (const [permKey, lvl] of Object.entries(permsRaw)) {
+								if (lvl === "none" || lvl === "read" || lvl === "own" || lvl === "full") {
+									nextMap[permKey] = lvl;
+								}
+							}
+							merged[roleKey] = nextMap;
+						}
+					}
+					const userRaw = extractResolvedValue(
+						rawV2,
+						"team.rbac.user_permission_overrides",
+					);
+					setUserOverrides(parseUserOverridesPayload(userRaw));
+				}
+
+				setCustomOverrides(merged);
 			} catch (err) {
-				clientLogger.warn("[useRoleMatrixState] Failed to load role matrix:", err);
+				if (err instanceof DOMException && err.name === "AbortError") return;
+				clientLogger.warn("[useRoleMatrixState] Failed to load RBAC matrix", err);
 			}
-		})();
-		return () => { active = false; };
+		};
+
+		void load();
+		return () => controller.abort();
 	}, []);
 
-	const currentPermissions = useMemo<RolePermissionsMap>(() => ({
-		...(GRANULAR_ROLE_MATRIX[selectedRole] || {}), ...(customOverrides[selectedRole] || {}),
-	}), [selectedRole, customOverrides]);
+	const currentPermissions = useMemo<RolePermissionsMap>(
+		() => ({
+			...getDefaultRolePermissions(selectedRole),
+			...(customOverrides[selectedRole] ?? {}),
+		}),
+		[selectedRole, customOverrides],
+	);
 
-	const setSelectedRole = useCallback((role: GranularStaffRole) => {
+	const setSelectedRole = useCallback((role: MatrixRoleId) => {
 		setSelectedRoleState(role);
-		setActiveCategory(CLINICAL_ROLES.includes(role) ? "clinical" : "administrative");
+		if (CLINICAL_ROLES.includes(role)) {
+			setActiveCategory((prev) => (prev === "all" ? "all" : "clinical"));
+		} else {
+			setActiveCategory((prev) => (prev === "all" ? "all" : "administrative"));
+		}
 	}, []);
 
-	const togglePermission = useCallback((permKey: string) => {
-		setCustomOverrides((prev) => {
-			const roleMap = { ...(prev[selectedRole] || GRANULAR_ROLE_MATRIX[selectedRole] || {}) };
-			roleMap[permKey] = (roleMap[permKey] || "none") === "none" ? "full" : "none";
-			return { ...prev, [selectedRole]: roleMap };
-		});
-		setHasUnsavedChanges(true);
-	}, [selectedRole]);
+	const togglePermission = useCallback(
+		(permKey: string) => {
+			setActivePresetId(null);
+			setCustomOverrides((prev) => {
+				const roleMap: RolePermissionsMap = {
+					...getDefaultRolePermissions(selectedRole),
+					...(prev[selectedRole] ?? {}),
+				};
+				const curr = roleMap[permKey] ?? "none";
+				roleMap[permKey] = curr === "none" ? "full" : "none";
+				return { ...prev, [selectedRole]: roleMap };
+			});
+			setHasUnsavedChanges(true);
+		},
+		[selectedRole],
+	);
 
-	const cyclePermissionLevel = useCallback((permKey: string) => {
-		setCustomOverrides((prev) => {
-			const roleMap = { ...(prev[selectedRole] || GRANULAR_ROLE_MATRIX[selectedRole] || {}) };
-			const curr = roleMap[permKey] || "none";
-			roleMap[permKey] = curr === "none" ? "read" : curr === "read" ? "full" : "none";
-			return { ...prev, [selectedRole]: roleMap };
+	const cyclePermissionLevel = useCallback(
+		(permKey: string) => {
+			setActivePresetId(null);
+			setCustomOverrides((prev) => {
+				const roleMap: RolePermissionsMap = {
+					...getDefaultRolePermissions(selectedRole),
+					...(prev[selectedRole] ?? {}),
+				};
+				const curr = roleMap[permKey] ?? "none";
+				roleMap[permKey] = curr === "none" ? "read" : curr === "read" ? "full" : "none";
+				return { ...prev, [selectedRole]: roleMap };
+			});
+			setHasUnsavedChanges(true);
+		},
+		[selectedRole],
+	);
+
+	const setUserPermissionOverride = useCallback(
+		(staffId: string, permKey: string, mode: UserOverrideMode) => {
+			setUserOverrides((prev) => {
+				const existing = { ...(prev[staffId] ?? {}) };
+				if (mode === "inherit") {
+					delete existing[permKey];
+				} else {
+					existing[permKey] = mode;
+				}
+				const next = { ...prev };
+				if (Object.keys(existing).length === 0) {
+					delete next[staffId];
+				} else {
+					next[staffId] = existing;
+				}
+				return next;
+			});
+			setHasUnsavedChanges(true);
+		},
+		[],
+	);
+
+	const clearUserOverrides = useCallback((staffId: string) => {
+		setUserOverrides((prev) => {
+			const next = { ...prev };
+			delete next[staffId];
+			return next;
 		});
 		setHasUnsavedChanges(true);
-	}, [selectedRole]);
+	}, []);
+
+	const applyPreset = useCallback((presetId: RbacPresetId) => {
+		setCustomOverrides(buildPresetOverrides(presetId));
+		setActivePresetId(presetId);
+		setHasUnsavedChanges(true);
+	}, []);
+
+	const applyDoctorAutonomyPreset = useCallback(() => {
+		applyPreset("doctor_autonomy");
+		setSelectedRoleState("doctor");
+	}, [applyPreset]);
 
 	const savePermissions = useCallback(async () => {
 		setIsSaving(true);
-		safeLocalStorageSetJson(STORAGE_KEY, customOverrides);
-		const ok = await syncMatrix(customOverrides);
+		const ok = await syncRoleMatrixAndOverrides(customOverrides, userOverrides);
 		setIsSaving(false);
-		if (ok) { setHasUnsavedChanges(false); showToast(`Права роли «${ROLE_DISPLAY_NAMES[selectedRole] || selectedRole}» успешно сохранены`, "success"); }
-	}, [customOverrides, selectedRole]);
+		if (ok) {
+			setHasUnsavedChanges(false);
+			showToast(
+				`Права роли «${ROLE_DISPLAY_NAMES[selectedRole] || selectedRole}» сохранены`,
+				"success",
+			);
+		}
+	}, [customOverrides, userOverrides, selectedRole]);
 
 	const resetToStandard = useCallback(async () => {
 		setIsSaving(true);
-		const next = { ...customOverrides };
-		delete next[selectedRole];
-		setCustomOverrides(next);
-		safeLocalStorageSetJson(STORAGE_KEY, next);
-		const ok = await syncMatrix(next);
+		const nextMatrix = {
+			...customOverrides,
+			[selectedRole]: getDefaultRolePermissions(selectedRole),
+		};
+		setCustomOverrides(nextMatrix);
+		setActivePresetId(null);
+		const ok = await syncRoleMatrixAndOverrides(nextMatrix, userOverrides);
 		setIsSaving(false);
-		if (ok) { setHasUnsavedChanges(false); showToast("Права сброшены к клиническому стандарту", "info"); }
-	}, [customOverrides, selectedRole]);
-
-	const applyDoctorAutonomyPreset = useCallback(() => {
-		setCustomOverrides((prev) => ({
-			...prev,
-			doctor: {
-				...(prev.doctor || GRANULAR_ROLE_MATRIX.doctor || {}),
-				"clinical.records.view": "full", "clinical.records.write": "full", "clinical.treatment_plans.manage": "full",
-				"schedule.view": "full", "schedule.manage": "own", "patients.view_basic": "full",
-				"patients.pii_full": "full", "finance.tariffs_manage": "read", "payroll.view_own": "own",
-				"finance.reports_pnl": "none", "payroll.view_all_staff": "none",
-			},
-		}));
-		setHasUnsavedChanges(true);
-		showToast("Применён стандарт автономии врача (скидки 100%, ЭМК без блокировок)", "success");
-	}, []);
+		if (ok) {
+			setHasUnsavedChanges(false);
+			showToast("Права роли сброшены к клиническому стандарту", "info");
+		}
+	}, [customOverrides, userOverrides, selectedRole]);
 
 	const { grantedCount, blockedCount } = useMemo(() => {
-		const granted = PERMISSION_DEFINITIONS.filter((p) => ["full", "read", "own"].includes(currentPermissions[p.key] || "")).length;
-		return { grantedCount: granted, blockedCount: PERMISSION_DEFINITIONS.length - granted };
+		const granted = PERMISSION_DEFINITIONS.filter((p) =>
+			["full", "read", "own"].includes(currentPermissions[p.key] || ""),
+		).length;
+		return {
+			grantedCount: granted,
+			blockedCount: PERMISSION_DEFINITIONS.length - granted,
+		};
 	}, [currentPermissions]);
 
 	return {
-		selectedRole, setSelectedRole, activeCategory, setActiveCategory,
-		showAdvancedRoles, setShowAdvancedRoles, selectedModuleFilter, setSelectedModuleFilter,
-		onlySuperRights, setOnlySuperRights, currentPermissions, togglePermission,
-		cyclePermissionLevel, savePermissions, resetToStandard, applyDoctorAutonomyPreset,
-		isSaving, hasUnsavedChanges, grantedCount, blockedCount,
+		selectedRole,
+		setSelectedRole,
+		activeCategory,
+		setActiveCategory,
+		showAdvancedRoles,
+		setShowAdvancedRoles,
+		selectedModuleFilter,
+		setSelectedModuleFilter,
+		onlySuperRights,
+		setOnlySuperRights,
+		activePresetId,
+		currentPermissions,
+		userOverrides,
+		setUserPermissionOverride,
+		clearUserOverrides,
+		togglePermission,
+		cyclePermissionLevel,
+		savePermissions,
+		resetToStandard,
+		applyDoctorAutonomyPreset,
+		applyPreset,
+		isSaving,
+		hasUnsavedChanges,
+		grantedCount,
+		blockedCount,
 	};
 }

@@ -52,6 +52,7 @@ export const StaffProfileCard: React.FC<StaffProfileCardProps> = ({
 					clinicsList={clinicsList}
 					chairsList={chairsList}
 					activeTabMobile={activeTabMobile}
+					onOpenFinanceCommissions={onClose}
 				/>
 
 				<StaffProfileFooter onClose={onClose} onSave={form.handleSave} isSaving={form.isSaving} />

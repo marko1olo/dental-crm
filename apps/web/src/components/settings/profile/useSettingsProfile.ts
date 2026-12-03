@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { actionFailureToast } from "../../../lib/panelStateText";
+import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { readDenteStaffToken } from "../../../lib/safeLocalStorage";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
@@ -24,7 +25,7 @@ export function useSettingsProfile(initialProfile?: StaffProfile | null) {
 		setLoadState({ phase: "loading" });
 		try {
 			const res = await fetch("/api/auth/user/me", {
-				headers: { "x-dente-staff-token": staffToken },
+				headers: getDenteAuthHeaders(),
 			});
 			const outcome = parseProfilePayload(res.status, await res.text());
 			if (!outcome.ok) {

@@ -34,10 +34,14 @@
 
 .nav-item.active .nav-label,
 .nav-item.active svg,
-.nav-item.active .nav-copy small,
-.nav-item:hover .nav-copy small {
+.nav-item.active .nav-copy small {
 	color: #fff;
 	opacity: 0.9;
+}
+
+.nav-item:hover .nav-copy small {
+	color: var(--text-secondary);
+	opacity: 0.95;
 }
 
 .nav-copy small {
