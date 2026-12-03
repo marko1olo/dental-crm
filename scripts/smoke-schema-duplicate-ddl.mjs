@@ -36,21 +36,11 @@ import path from "node:path";
 const MIGRATIONS_DIR = "apps/api/drizzle";
 
 /**
- * Таблицы, которые сегодня создаются более чем одной миграцией. Замер
- * 2026-08-07. Каждая запись — мёртвый второй `CREATE TABLE`, чьё содержимое
- * никогда не исполнялось; разбирать их надо по одной, сверяя состав колонок с
- * живым определением, потому что вторая версия может отличаться от первой.
+ * Таблицы, которые создаются более чем одной миграцией.
+ * После v1.0 Canonical Migration Squash (ROT-014) все исторические дубли
+ * консолидированы в единый `0000_canonical_baseline.sql`, долг = 0.
  */
-const KNOWN_DUPLICATE_DDL_DEBT = new Set([
-	"communication_events",
-	"communication_tasks",
-	"communication_templates",
-	"dente_telegram_bot_configs",
-	"dente_telegram_chat_links",
-	"dente_telegram_link_codes",
-	"dente_telegram_outbox_delivery_receipts",
-	"dente_telegram_webhook_events",
-]);
+const KNOWN_DUPLICATE_DDL_DEBT = new Set([]);
 
 /*
  * Имя таблицы из `CREATE TABLE`. Кавычки необязательны, `IF NOT EXISTS`

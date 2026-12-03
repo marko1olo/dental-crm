@@ -900,10 +900,10 @@ flowchart TD
 
 ---
 
-#### Волна B7 — Масштабирование PG18 на 1–5 лет, Media DR Vault, SecOps и Observability [Tier 2 / P1 — `B7-A` & `B7-B` ✅ DONE `03.12.2026`, ждёт только `ROT-014` сквош]
-- **Связанные дефекты:** `DB-3` (индексы, `pg_trgm`, партиции `audit_events`, keyset — ✅ DONE; `ROT-014` v1.0 Squash — *следующий шаг*), `DB-5` (Media DR Vault — ✅ DONE), `SEC-2` (`withSuperuserBypass` `102 → 35` / `outsideResolver=15`, `0` в `daemons/biAnalytics/egisz/mdlp` — ✅ DONE), `SEC-4` (KeyRing `kid` в `DENTETB2` + SHA-256 хэш-цепочка `audit_events` & `clinical_audit_logs` — ✅ DONE), `SEC-5` (`ServerHealthWatchdog` 8 очередей + `fs.statfs` + `Diagnostics ZIP` + `dbQueryCount` + Slow Query Logger — ✅ DONE).
+#### Волна B7 — Масштабирование PG18 на 1–5 лет, Media DR Vault, SecOps и Observability [Tier 2 / P1 — `✅ DONE` `03.12.2026`: `B7-A`, `B7-B` & `ROT-014` Squash]
+- **Связанные дефекты:** `DB-3` (индексы, `pg_trgm`, партиции `audit_events`, keyset, `ROT-014` v1.0 Squash — ✅ DONE), `DB-5` (Media DR Vault — ✅ DONE), `SEC-2` (`withSuperuserBypass` `102 → 35` / `outsideResolver=15`, `0` в `daemons/biAnalytics/egisz/mdlp` — ✅ DONE), `SEC-4` (KeyRing `kid` в `DENTETB2` + SHA-256 хэш-цепочка `audit_events` & `clinical_audit_logs` — ✅ DONE), `SEC-5` (`ServerHealthWatchdog` 8 очередей + `fs.statfs` + `Diagnostics ZIP` + `dbQueryCount` + Slow Query Logger — ✅ DONE).
 - **Граница владения файлами:**
-  - ✅ `apps/api/drizzle/0314_*` (`pg_trgm`, очистка дублей индексов, квартальные партиции `audit_events` & `clinical_audit_logs`), ⏳ `0000_canonical_baseline.sql` (`ROT-014` сквош после всех `0309..0314`)
+  - ✅ `apps/api/drizzle/0000_canonical_baseline.sql` (`ROT-014` сквош `0000..0314` -> `drizzle/_archive/`, `migrate.ts` Dual-Mode `SQUASHED_THRESHOLD = 314`, `streamingSnapshotRestorer.ts`, `lanMeshService.ts`)
   - ✅ `apps/api/src/services/backup/mediaVaultSync.ts`, ✅ `apps/api/src/security/keyRing.ts` + `backupCryptoUtils.ts`/`streamingSnapshotRestorer.ts`/`tenantSnapshotSerializer.ts`, ✅ `apps/api/src/security/publicTokenResolver.ts`, ✅ `scripts/check-superuser-bypass.mjs`
   - ✅ `apps/api/src/observability/dbTelemetry.ts`, ✅ `apps/api/src/services/system/ServerHealthWatchdog.ts`, ✅ `apps/api/src/routes/systemRoutes/diagnosticsBundleRoutes.ts`
   - ✅ `apps/api/src/db/{auditHashChain,keysetPagination,tenantIterator}.ts` + снос `.offset(` и `withSuperuserBypass` в демонах/би-аналитике/outbox.
@@ -911,12 +911,12 @@ flowchart TD
   1. ✅ (`B7-A DONE`) Добавлены `gin_trgm_ops` на `patients`, индексы аудита и удалены избыточные дубли индексов (`DDL 0314`; `EXPLAIN ANALYZE` 50k строк — `Bitmap Index Scan`, **`2.393 ms`** `< 15 ms`).
   2. ✅ (`B7-A DONE`) `audit_events` и `clinical_audit_logs` переведены на декларативное квартальное партиционирование (`RANGE (created_at)`, 9 партиций) + SHA-256 hash-chain (`prev_hash`, `entry_hash`, `auditHashChain.ts`).
   3. ✅ (`B7-A DONE`) Все критические `OFFSET`-запросы скоупа B7A (`patientSearchCore`, `export`, `documents/query`, `inventoryQuery`, `TaskQueueService`, `hddPerformanceConfig` и др.) переведены на `keysetPagination.ts` (вне скоупа осталось 4 точки).
-  4. ⏳ (**Следующий шаг `ROT-014`**) Выполнить **v1.0 Canonical Migration Squash (`ROT-014`)** (`0000_canonical_baseline.sql` на актуальный HEAD, архивация исторических файлов `0000..0314` в `drizzle/_archive/` — все структурные DDL `0309..0314` закрыты!).
+  4. ✅ (`ROT-014 DONE`) Выполнен **v1.0 Canonical Migration Squash (`ROT-014`)**: `303` SQL -> `1` `0000_canonical_baseline.sql` + `302` в `drizzle/_archive/`, `duplicateDdlDebt: 8 -> 0`, Dual-Mode `migrate.ts`, `waveB7CanonicalSquashRot014` + `backupSchemaParity` + `streamingSnapshotRestorerMigrationHead = 8/8 PASS` (`check:migration-drift = 0`).
   5. ✅ (`B7-B DONE`) Потоковый `DENTE Media Vault Sync` (`mediaVaultSync.ts`).
   6. ✅ (`B7-A + B7-B DONE`) `withSuperuserBypass` сжат до `35` (`outsideResolver=15`, `b7bClearedViolations=0`, `0` в `daemons/biAnalytics/egisz/mdlp`), `npm run check:superuser-bypass`.
   7. ✅ (`B7-A + B7-B DONE`) `KeyRing` `kid` DR-restore (`pg_constraint` `19–48 мс`), `request.dbQueryCount` + Slow Query Logger (`dbTelemetry.ts`), `ServerHealthWatchdog` 8 очередей + `fs.statfs`, `POST /api/system/diagnostics-bundle` (`yazl` ZIP `< 2s`).
 - **Машинные DoD-гейты волны B7:**
-  - ✅ `EXPLAIN ANALYZE` поиска пациента по последним 4 цифрам на 50k строк: `Bitmap Index Scan`, **`2.393 ms < 15 мс`**; `check:migration-drift = 0`; `waveB7ScaleAndPartitioning 4/4` + 25 PG18-сьютов `221/221 PASS`.
+  - ✅ `EXPLAIN ANALYZE` поиска пациента по последним 4 цифрам на 50k строк: `Bitmap Index Scan`, **`2.393 ms < 15 мс`**; `check:migration-drift = 0`; `smoke:schema-duplicate-ddl = 0` (`duplicateDdlDebt: 0`); `waveB7CanonicalSquashRot014 3/3` + `waveB7ScaleAndPartitioning 4/4` + 25 PG18-сьютов `221/221 PASS`.
   - ✅ `check:superuser-bypass` = `35` (`outsideResolver=15`, `b7bClearedViolations=0`); `apps/api tsc = 0` (`global-api-tsc-zero`).
   - ✅ Тест `diagnostics-bundle` + `Media Vault` + `KeyRing`: `waveB7MediaDrWatchdogAndPublicBypass 5/5`, `ServerHealthWatchdog 16/16`, `backupSchemaParity 3/3`, `check:backend-rot = 0/3394`.
 

@@ -3,13 +3,15 @@
  *
  * Supports Dual Mode:
  * 1. Single-Baseline Fast Init: Spins up clean PostgreSQL 18 installations in <2s
- *    using 0000_canonical_baseline.sql (210 tables, 48 enums, 664 indexes, 195 RLS policies).
- * 2. Incremental Migration: Safely supports existing databases (with 182 historical migrations)
- *    and rolls forward incremental patches (>0204) without conflict.
+ *    using 0000_canonical_baseline.sql (all tables, enums, indexes, partitions,
+ *    hash-chain/sync triggers, views, and FORCE RLS policies through 0314).
+ * 2. Incremental Migration: Safely supports existing databases (with historical
+ *    migrations 0000..0314 in _dente_migrations) and rolls forward incremental
+ *    patches (>0314) without conflict or checksum mismatch.
  */
 
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
@@ -20,15 +22,15 @@ import { carriesConcurrently, splitSqlStatements } from "../scripts/sqlStatement
 loadAdditionalServerEnv();
 const logger = createApiLogger("migrate");
 
-const MIGRATIONS_DIR = path.resolve(
+const DEFAULT_MIGRATIONS_DIR = path.resolve(
 	path.dirname(fileURLToPath(import.meta.url)),
 	"../../drizzle",
 );
 const LEDGER_TABLE = "_dente_migrations";
 const STATEMENT_BREAKPOINT = /-->\s*statement-breakpoint/gi;
 const NO_TRANSACTION_MARKER = /^\s*--\s*no-transaction(?:\s|$)/i;
-const CANONICAL_BASELINE_FILE = "0000_canonical_baseline.sql";
-const SQUASHED_THRESHOLD = 204; // Baseline covers all schema migrations up to 0204
+export const CANONICAL_BASELINE_FILE = "0000_canonical_baseline.sql";
+export const SQUASHED_THRESHOLD = 314; // Baseline covers all schema migrations up to 0314
 
 export interface MigrationFile {
 	name: string;
@@ -38,11 +40,12 @@ export interface MigrationFile {
 }
 
 export interface MigrationOptions {
-	dryRun?: boolean;
-	baseline?: boolean;
-	strict?: boolean;
-	mode?: "auto" | "baseline-fast" | "incremental";
-	connectionString?: string;
+	dryRun?: boolean | undefined;
+	baseline?: boolean | undefined;
+	strict?: boolean | undefined;
+	mode?: "auto" | "baseline-fast" | "incremental" | undefined;
+	connectionString?: string | undefined;
+	migrationsDir?: string | undefined;
 }
 
 export interface MigrationResult {
@@ -54,28 +57,64 @@ export interface MigrationResult {
 	durationMs: number;
 }
 
-export function readMigrationFiles(): MigrationFile[] {
-	return readdirSync(MIGRATIONS_DIR)
-		.filter((name) => name.endsWith(".sql"))
-		.sort((left, right) => {
-			const leftNumber = Number.parseInt(left, 10);
-			const rightNumber = Number.parseInt(right, 10);
-			if (Number.isNaN(leftNumber) || Number.isNaN(rightNumber)) {
-				return left.localeCompare(right);
-			}
-			if (leftNumber !== rightNumber) return leftNumber - rightNumber;
+function sortMigrationFiles(names: readonly string[]): string[] {
+	return [...names].sort((left, right) => {
+		const leftNumber = Number.parseInt(left, 10);
+		const rightNumber = Number.parseInt(right, 10);
+		if (Number.isNaN(leftNumber) || Number.isNaN(rightNumber)) {
 			return left.localeCompare(right);
-		})
-		.map((name) => {
-			const sql = readFileSync(path.join(MIGRATIONS_DIR, name), "utf8");
-			const num = Number.parseInt(name, 10);
-			return {
-				name,
-				sql,
-				checksum: createHash("sha256").update(sql).digest("hex"),
-				migrationNumber: Number.isNaN(num) ? 0 : num,
-			};
-		});
+		}
+		if (leftNumber !== rightNumber) return leftNumber - rightNumber;
+		return left.localeCompare(right);
+	});
+}
+
+function readMigrationsFromDir(dir: string): MigrationFile[] {
+	return sortMigrationFiles(
+		readdirSync(dir).filter((name) => name.endsWith(".sql")),
+	).map((name) => {
+		const sql = readFileSync(path.join(dir, name), "utf8");
+		const num = Number.parseInt(name, 10);
+		return {
+			name,
+			sql,
+			checksum: createHash("sha256").update(sql).digest("hex"),
+			migrationNumber: Number.isNaN(num) ? 0 : num,
+		};
+	});
+}
+
+export function readMigrationFiles(
+	migrationsDir: string = DEFAULT_MIGRATIONS_DIR,
+): MigrationFile[] {
+	return readMigrationsFromDir(migrationsDir);
+}
+
+function readArchiveCatchUpFiles(
+	migrationsDir: string,
+	minExclusive: number,
+	maxInclusive: number,
+	ledger: ReadonlyMap<string, string>,
+): MigrationFile[] {
+	const archiveDir = path.join(migrationsDir, "_archive");
+	if (!existsSync(archiveDir)) return [];
+	return readMigrationsFromDir(archiveDir).filter(
+		(m) =>
+			!ledger.has(m.name) &&
+			m.migrationNumber > minExclusive &&
+			m.migrationNumber <= maxInclusive,
+	);
+}
+
+function maxAppliedMigrationNumber(ledger: ReadonlyMap<string, string>): number {
+	let maxNum = 0;
+	for (const name of ledger.keys()) {
+		const num = Number.parseInt(name, 10);
+		if (!Number.isNaN(num) && num > maxNum) {
+			maxNum = num;
+		}
+	}
+	return maxNum;
 }
 
 function statementsOf(migration: MigrationFile, noTransaction: boolean): string[] {
@@ -143,9 +182,10 @@ export async function runMigrations(
 		throw new Error("[migrate] DATABASE_URL не задан. Укажите его в .env");
 	}
 
-	const migrations = readMigrationFiles();
+	const migrationsDir = options.migrationsDir ?? DEFAULT_MIGRATIONS_DIR;
+	const migrations = readMigrationFiles(migrationsDir);
 	if (migrations.length === 0) {
-		throw new Error(`[migrate] В ${MIGRATIONS_DIR} нет ни одного .sql файла.`);
+		throw new Error(`[migrate] В ${migrationsDir} нет ни одного .sql файла.`);
 	}
 
 	const pool = new pg.Pool({ connectionString });
@@ -156,6 +196,42 @@ export async function runMigrations(
 	let changed = 0;
 	let modeUsed: "baseline-fast" | "incremental" | "existing-compatible" = "incremental";
 	let advisoryLockAcquired = false;
+	const freshlyApplied = new Set<string>();
+
+	const executeSingleMigration = async (migration: MigrationFile): Promise<void> => {
+		const noTx = isNoTransaction(migration);
+		const statements = statementsOf(migration, noTx);
+
+		if (noTx) {
+			for (const statement of statements) {
+				await client.query(statement);
+			}
+			await client.query(
+				`INSERT INTO "${LEDGER_TABLE}" ("name", "checksum") VALUES ($1, $2) ON CONFLICT ("name") DO UPDATE SET "checksum" = EXCLUDED."checksum"`,
+				[migration.name, migration.checksum],
+			);
+			applied += 1;
+			process.stdout.write(`[migrate] применён (no-tx): ${migration.name}\n`);
+			return;
+		}
+
+		await client.query("BEGIN;");
+		try {
+			for (const statement of statements) {
+				await client.query(statement);
+			}
+			await client.query(
+				`INSERT INTO "${LEDGER_TABLE}" ("name", "checksum") VALUES ($1, $2) ON CONFLICT ("name") DO UPDATE SET "checksum" = EXCLUDED."checksum"`,
+				[migration.name, migration.checksum],
+			);
+			await client.query("COMMIT;");
+			applied += 1;
+			process.stdout.write(`[migrate] применён: ${migration.name}\n`);
+		} catch (error) {
+			await client.query("ROLLBACK;");
+			throw error;
+		}
+	};
 
 	try {
 		// Миграции могут выполнять DDL и тяжёлый baseline: снимаем глобальный statement_timeout на сессию мигратора.
@@ -182,59 +258,102 @@ export async function runMigrations(
 
 			if (options.dryRun) {
 				process.stdout.write(`[migrate] будет применён fast-baseline: ${CANONICAL_BASELINE_FILE}\n`);
-				return {
-					totalFiles: migrations.length,
-					applied: 1,
-					skipped: migrations.length - 1,
-					changed: 0,
-					modeUsed,
-					durationMs: Date.now() - startTime,
-				};
-			}
-
-			// Apply 0000_canonical_baseline.sql
-			await client.query("BEGIN;");
-			try {
-				const statements = statementsOf(canonicalBaseline, false);
-				for (const statement of statements) {
-					await client.query(statement);
-				}
-
-				// Populate ledger with canonical baseline and all squashed migrations
-				await client.query(
-					`INSERT INTO "${LEDGER_TABLE}" ("name", "checksum") VALUES ($1, $2)`,
-					[canonicalBaseline.name, canonicalBaseline.checksum],
-				);
-
-				for (const m of migrations) {
-					if (m.name !== CANONICAL_BASELINE_FILE && m.migrationNumber <= SQUASHED_THRESHOLD) {
-						await client.query(
-							`INSERT INTO "${LEDGER_TABLE}" ("name", "checksum") VALUES ($1, $2) ON CONFLICT DO NOTHING`,
-							[m.name, m.checksum],
-						);
-					}
-				}
-
-				await client.query("COMMIT;");
 				applied += 1;
-				process.stdout.write("[migrate:dual-mode] Канонический baseline успешно применён.\n");
-			} catch (error) {
-				await client.query("ROLLBACK;");
-				throw error;
+				freshlyApplied.add(canonicalBaseline.name);
+				ledger.set(canonicalBaseline.name, canonicalBaseline.checksum);
+			} else {
+				assertMigrationsAreApplicable([canonicalBaseline]);
+				await client.query("BEGIN;");
+				try {
+					const statements = statementsOf(canonicalBaseline, isNoTransaction(canonicalBaseline));
+					for (const statement of statements) {
+						await client.query(statement);
+					}
+
+					await client.query(
+						`INSERT INTO "${LEDGER_TABLE}" ("name", "checksum") VALUES ($1, $2) ON CONFLICT ("name") DO UPDATE SET "checksum" = EXCLUDED."checksum", "applied_at" = now()`,
+						[canonicalBaseline.name, canonicalBaseline.checksum],
+					);
+
+					await client.query("COMMIT;");
+					applied += 1;
+					freshlyApplied.add(canonicalBaseline.name);
+					ledger.set(canonicalBaseline.name, canonicalBaseline.checksum);
+					process.stdout.write("[migrate:dual-mode] Канонический baseline успешно применён.\n");
+				} catch (error) {
+					await client.query("ROLLBACK;");
+					throw error;
+				}
 			}
-		} else if (hasExistingHistory && canonicalBaseline && !ledger.has(CANONICAL_BASELINE_FILE)) {
-			// Scenario 2: Existing Database -> Mark canonical baseline as covered
-			modeUsed = "existing-compatible";
-			process.stdout.write(
-				`[migrate:dual-mode] Обнаружена существующая БД (${ledger.size} миграций). Канонический baseline (${CANONICAL_BASELINE_FILE}) синхронизирован со схемой.\n`,
-			);
-			if (!options.dryRun && !options.baseline) {
-				await client.query(
-					`INSERT INTO "${LEDGER_TABLE}" ("name", "checksum") VALUES ($1, $2) ON CONFLICT DO NOTHING`,
-					[canonicalBaseline.name, canonicalBaseline.checksum],
+		} else if (hasExistingHistory && canonicalBaseline) {
+			// Scenario 2: Existing Database
+			let maxLedgerNum = maxAppliedMigrationNumber(ledger);
+
+			// Если старая база остановилась между 0204 и SQUASHED_THRESHOLD (напр. 0308),
+			// аккуратно донакатываем недостающие инкрементальные миграции из _archive перед фиксацией v1.0 baseline.
+			if (maxLedgerNum >= 204 && maxLedgerNum < SQUASHED_THRESHOLD) {
+				const catchUp = readArchiveCatchUpFiles(
+					migrationsDir,
+					maxLedgerNum,
+					SQUASHED_THRESHOLD,
+					ledger,
 				);
+				if (catchUp.length > 0) {
+					assertMigrationsAreApplicable(catchUp);
+					for (const archMigration of catchUp) {
+						if (options.dryRun) {
+							process.stdout.write(`[migrate] будет доприменён (archive): ${archMigration.name}\n`);
+							applied += 1;
+							freshlyApplied.add(archMigration.name);
+							ledger.set(archMigration.name, archMigration.checksum);
+						} else if (options.baseline) {
+							await client.query(
+								`INSERT INTO "${LEDGER_TABLE}" ("name", "checksum") VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+								[archMigration.name, archMigration.checksum],
+							);
+							applied += 1;
+							freshlyApplied.add(archMigration.name);
+							ledger.set(archMigration.name, archMigration.checksum);
+						} else {
+							await executeSingleMigration(archMigration);
+							freshlyApplied.add(archMigration.name);
+							ledger.set(archMigration.name, archMigration.checksum);
+						}
+					}
+					maxLedgerNum = maxAppliedMigrationNumber(ledger);
+				}
 			}
-			ledger.set(canonicalBaseline.name, canonicalBaseline.checksum);
+
+			if (!ledger.has(CANONICAL_BASELINE_FILE)) {
+				modeUsed = "existing-compatible";
+				process.stdout.write(
+					`[migrate:dual-mode] Обнаружена существующая БД (${ledger.size} миграций). Канонический baseline (${CANONICAL_BASELINE_FILE}) синхронизирован со схемой.\n`,
+				);
+				if (!options.dryRun && !options.baseline) {
+					await client.query(
+						`INSERT INTO "${LEDGER_TABLE}" ("name", "checksum") VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+						[canonicalBaseline.name, canonicalBaseline.checksum],
+					);
+				}
+				ledger.set(canonicalBaseline.name, canonicalBaseline.checksum);
+			} else if (
+				ledger.get(CANONICAL_BASELINE_FILE) !== canonicalBaseline.checksum &&
+				maxLedgerNum >= SQUASHED_THRESHOLD
+			) {
+				// База уже содержит все инкрементальные миграции до SQUASHED_THRESHOLD,
+				// поэтому обновление checksum squashed baseline безопасно и идемпотентно.
+				modeUsed = "existing-compatible";
+				process.stdout.write(
+					`[migrate:dual-mode] Обнаружена существующая БД (head #${maxLedgerNum} >= #${SQUASHED_THRESHOLD}). Обновляем метаданные baseline (${CANONICAL_BASELINE_FILE}) без повторного DDL.\n`,
+				);
+				if (!options.dryRun && !options.baseline) {
+					await client.query(
+						`UPDATE "${LEDGER_TABLE}" SET "checksum" = $2 WHERE "name" = $1`,
+						[canonicalBaseline.name, canonicalBaseline.checksum],
+					);
+				}
+				ledger.set(canonicalBaseline.name, canonicalBaseline.checksum);
+			}
 		}
 
 		// Pending list based on synced ledger
@@ -243,6 +362,9 @@ export async function runMigrations(
 		assertMigrationsAreApplicable(pending);
 
 		for (const migration of migrations) {
+			if (freshlyApplied.has(migration.name)) {
+				continue;
+			}
 			const known = ledger.get(migration.name);
 
 			if (known !== undefined) {
@@ -272,37 +394,7 @@ export async function runMigrations(
 				continue;
 			}
 
-			const noTx = isNoTransaction(migration);
-			const statements = statementsOf(migration, noTx);
-
-			if (noTx) {
-				for (const statement of statements) {
-					await client.query(statement);
-				}
-				await client.query(
-					`INSERT INTO "${LEDGER_TABLE}" ("name", "checksum") VALUES ($1, $2)`,
-					[migration.name, migration.checksum],
-				);
-				applied += 1;
-				process.stdout.write(`[migrate] применён (no-tx): ${migration.name}\n`);
-			} else {
-				await client.query("BEGIN;");
-				try {
-					for (const statement of statements) {
-						await client.query(statement);
-					}
-					await client.query(
-						`INSERT INTO "${LEDGER_TABLE}" ("name", "checksum") VALUES ($1, $2)`,
-						[migration.name, migration.checksum],
-					);
-					await client.query("COMMIT;");
-					applied += 1;
-					process.stdout.write(`[migrate] применён: ${migration.name}\n`);
-				} catch (error) {
-					await client.query("ROLLBACK;");
-					throw error;
-				}
-			}
+			await executeSingleMigration(migration);
 		}
 
 		const durationMs = Date.now() - startTime;

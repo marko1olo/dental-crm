@@ -52,6 +52,7 @@ import {
 	parseMeshLeaseHeartbeatPacket,
 	verifyMeshSchemaCompatibility,
 } from "@dental/shared";
+import { CANONICAL_BASELINE_FILE, SQUASHED_THRESHOLD } from "../db/migrate.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 import { authTokenSecret } from "../security/authSecret.js";
 import { signToken } from "../utils/cryptoHelper.js";
@@ -128,6 +129,12 @@ export function resolveRuntimeSchemaVersion(): number {
 			const entries = fs.readdirSync(dirPath);
 			for (const entry of entries) {
 				if (!entry.endsWith(".sql")) continue;
+				if (entry === CANONICAL_BASELINE_FILE) {
+					if (SQUASHED_THRESHOLD > maxNum) {
+						maxNum = SQUASHED_THRESHOLD;
+					}
+					continue;
+				}
 				const match = /^(\d+)/.exec(entry);
 				if (match?.[1]) {
 					const num = Number.parseInt(match[1], 10);

@@ -9,6 +9,10 @@ import { PassThrough, type Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import zlib from "node:zlib";
 import type pg from "pg";
+import {
+	CANONICAL_BASELINE_FILE,
+	SQUASHED_THRESHOLD,
+} from "../../db/migrate.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 import {
@@ -468,7 +472,9 @@ async function queryLivePgMigrationState(pgClient: pg.Client): Promise<{
 	);
 	const appliedNames = new Set(migRes.rows.map((row) => row.name));
 	const headName = migRes.rows[0]?.name ?? null;
-	let headNumber: number | null = null;
+	let headNumber: number | null = appliedNames.has(CANONICAL_BASELINE_FILE)
+		? SQUASHED_THRESHOLD
+		: null;
 	for (const row of migRes.rows) {
 		const numMatch = /^(\d+)/.exec(row.name);
 		if (numMatch?.[1]) {
@@ -482,6 +488,16 @@ async function queryLivePgMigrationState(pgClient: pg.Client): Promise<{
 		}
 	}
 	return { hasLedger: true, headName, headNumber, appliedNames };
+}
+
+function resolveMigrationEffectiveOrdinal(migrationName: string): number | null {
+	if (migrationName === CANONICAL_BASELINE_FILE) {
+		return SQUASHED_THRESHOLD;
+	}
+	const numMatch = /^(\d+)/.exec(migrationName);
+	if (!numMatch?.[1]) return null;
+	const parsed = Number.parseInt(numMatch[1], 10);
+	return Number.isFinite(parsed) ? parsed : null;
 }
 
 function validateArchiveMigrationHead(
@@ -503,14 +519,14 @@ function validateArchiveMigrationHead(
 	if (dbState.appliedNames.has(archiveMigrationHead)) {
 		return;
 	}
-	const archiveNumMatch = /^(\d+)/.exec(archiveMigrationHead);
-	if (archiveNumMatch?.[1] && dbState.headNumber !== null) {
-		const archiveNum = Number.parseInt(archiveNumMatch[1], 10);
-		if (Number.isFinite(archiveNum) && archiveNum > dbState.headNumber) {
+	const archiveNum = resolveMigrationEffectiveOrdinal(archiveMigrationHead);
+	if (archiveNum !== null && dbState.headNumber !== null) {
+		if (archiveNum > dbState.headNumber) {
 			throw new Error(
 				`Incompatible backup archive: migrationHead=${archiveMigrationHead} (migration #${archiveNum}) is newer than current database migrationHead=${dbState.headName ?? "none"} (migration #${dbState.headNumber})`,
 			);
 		}
+		return;
 	}
 	if (
 		dbState.headName !== null &&
