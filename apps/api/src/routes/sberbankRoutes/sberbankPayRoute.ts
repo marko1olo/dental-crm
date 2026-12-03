@@ -187,7 +187,7 @@ export async function registerSberbankPayRoute(
 			try {
 				client = options?.createClient
 					? options.createClient()
-					: new SberbankClient();
+					: await SberbankClient.forOrganization(organizationId);
 			} catch {
 				return reply.status(501).send({
 					error: "PaymentGatewayNotConfigured",

@@ -149,6 +149,19 @@ try {
 
             $id = "com:" + $comPort.ToLowerInvariant()
             $isOnline = ($statusStr -eq "OK")
+            $usbVid = $null
+            $usbPid = $null
+            $chipVendor = $null
+            if ($pnpId -match "VID_([0-9A-Fa-f]{4}).*PID_([0-9A-Fa-f]{4})") {
+                $usbVid = "0x" + $Matches[1].ToUpperInvariant()
+                $usbPid = "0x" + $Matches[2].ToUpperInvariant()
+                switch ($Matches[1].ToUpperInvariant()) {
+                    "2912" { $chipVendor = "АТОЛ (ATOL)" }
+                    "0403" { $chipVendor = "FTDI" }
+                    "1A86" { $chipVendor = "WCH CH340" }
+                    "10C4" { $chipVendor = "Silicon Labs CP210x" }
+                }
+            }
 
             $deviceObj = [PSCustomObject]@{
                 id = $id
@@ -157,12 +170,15 @@ try {
                 interface = "serial_com"
                 status = if ($isOnline) { "online" } else { "offline" }
                 isDefault = $false
-                manufacturer = if ($pnp.Manufacturer) { [string]$pnp.Manufacturer } else { $null }
+                manufacturer = if ($pnp.Manufacturer) { [string]$pnp.Manufacturer } else { $chipVendor }
                 model = $pnpName
                 port = $comPort
                 details = [PSCustomObject]@{
                     hardwareId = $pnpId
                     pnpStatus = $statusStr
+                    vendorId = $usbVid
+                    productId = $usbPid
+                    chipVendor = $chipVendor
                 }
             }
             $devices.Add($deviceObj)

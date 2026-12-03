@@ -249,6 +249,12 @@ export function calculateVatKopecks(amountKopecks: number, vatRate: Ffd12VatRate
 		case "vat_10":
 		case "vat_10_110":
 			return toExactKopecks(Math.round((amountKopecks * 10) / 110));
+		case "vat_7":
+		case "vat_7_107":
+			return toExactKopecks(Math.round((amountKopecks * 7) / 107));
+		case "vat_5":
+		case "vat_5_105":
+			return toExactKopecks(Math.round((amountKopecks * 5) / 105));
 		case "vat_0":
 		case "vat_none":
 		default:

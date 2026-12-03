@@ -6,12 +6,16 @@
 
 import {
 	COMMAND_C_ECHO_RSP,
+	COMMAND_C_FIND_RSP,
 	COMMAND_C_STORE_RSP,
 	PDU_A_ASSOCIATE_AC,
 	PDU_P_DATA_TF,
+	SOP_CLASS_MODALITY_WORKLIST_FIND,
 	STATUS_SUCCESS,
 	SUPPORTED_STORAGE_SOP_CLASSES,
 	SUPPORTED_TRANSFER_SYNTAXES,
+	SUPPORTED_WORKLIST_SOP_CLASSES,
+	TRANSFER_SYNTAX_EXPLICIT_VR_LITTLE_ENDIAN,
 	TRANSFER_SYNTAX_IMPLICIT_VR_LITTLE_ENDIAN,
 } from "../dicomProtocolConstants.js";
 import type {
@@ -191,6 +195,106 @@ export function buildCStoreRspPdu(
 }
 
 /**
+ * Сборка C-FIND-RSP PDU для Modality Worklist (PS 3.7 / PS 3.4).
+ */
+export function buildCFindRspPdu(
+	contextId: number,
+	messageIdBeingRespondedTo: number,
+	status: number,
+	hasDataSet: boolean,
+	sopClassUid = SOP_CLASS_MODALITY_WORKLIST_FIND,
+): Buffer {
+	const elements: Buffer[] = [
+		createDimseElement(0x0000, 0x0002, encodeDicomUid(sopClassUid)),
+		createDimseUsElement(0x0000, 0x0100, COMMAND_C_FIND_RSP),
+		createDimseUsElement(0x0000, 0x0120, messageIdBeingRespondedTo),
+		createDimseUsElement(0x0000, 0x0800, hasDataSet ? 0x0000 : 0x0101),
+		createDimseUsElement(0x0000, 0x0900, status),
+	];
+	const commandBytes = buildDimseCommand(elements);
+	return wrapDimseInPDataTf(contextId, commandBytes, true);
+}
+
+export interface MwlWorklistEntry {
+	readonly accessionNumber: string;
+	readonly patientId: string;
+	readonly patientNameDicom: string;
+	readonly patientBirthDateDicom: string;
+	readonly patientSexDicom: string;
+	readonly scheduledDateDicom: string;
+	readonly scheduledTimeDicom: string;
+	readonly modality: string;
+	readonly scheduledStationAeTitle: string;
+	readonly procedureDescription: string;
+}
+
+function encodeDicomTagElement(
+	group: number,
+	element: number,
+	vr: string,
+	rawValue: string | Buffer,
+	explicitVr: boolean,
+): Buffer {
+	const valBuf = Buffer.isBuffer(rawValue) ? rawValue : Buffer.from(rawValue, "utf8");
+	const padded = valBuf.length % 2 !== 0 ? Buffer.concat([valBuf, Buffer.from([0x20])]) : valBuf;
+
+	if (!explicitVr) {
+		return createDimseElement(group, element, padded);
+	}
+	if (vr === "SQ" || vr === "OB" || vr === "OW" || vr === "UN" || vr === "UT") {
+		const hdr = Buffer.alloc(12);
+		hdr.writeUInt16LE(group, 0);
+		hdr.writeUInt16LE(element, 2);
+		hdr.write(vr, 4, 2, "ascii");
+		hdr.writeUInt16LE(0x0000, 6);
+		hdr.writeUInt32LE(padded.length, 8);
+		return Buffer.concat([hdr, padded]);
+	}
+	const hdr = Buffer.alloc(8);
+	hdr.writeUInt16LE(group, 0);
+	hdr.writeUInt16LE(element, 2);
+	hdr.write(vr, 4, 2, "ascii");
+	hdr.writeUInt16LE(padded.length, 6);
+	return Buffer.concat([hdr, padded]);
+}
+
+function encodeDicomSequenceItem(innerBytes: Buffer): Buffer {
+	const itemHdr = Buffer.alloc(8);
+	itemHdr.writeUInt16LE(0xfffe, 0);
+	itemHdr.writeUInt16LE(0xe000, 2);
+	itemHdr.writeUInt32LE(innerBytes.length, 4);
+	return Buffer.concat([itemHdr, innerBytes]);
+}
+
+/**
+ * Кодирует запись расписания в DataSet ответа C-FIND-RSP Modality Worklist.
+ */
+export function buildMwlWorklistDataSet(
+	entry: MwlWorklistEntry,
+	transferSyntaxUid = TRANSFER_SYNTAX_IMPLICIT_VR_LITTLE_ENDIAN,
+): Buffer {
+	const explicitVr = transferSyntaxUid === TRANSFER_SYNTAX_EXPLICIT_VR_LITTLE_ENDIAN;
+	const spsItemContent = Buffer.concat([
+		encodeDicomTagElement(0x0008, 0x0060, "CS", entry.modality, explicitVr),
+		encodeDicomTagElement(0x0040, 0x0001, "AE", entry.scheduledStationAeTitle, explicitVr),
+		encodeDicomTagElement(0x0040, 0x0002, "DA", entry.scheduledDateDicom, explicitVr),
+		encodeDicomTagElement(0x0040, 0x0003, "TM", entry.scheduledTimeDicom, explicitVr),
+		encodeDicomTagElement(0x0040, 0x0007, "LO", entry.procedureDescription.slice(0, 64), explicitVr),
+	]);
+	const spsSeqPayload = encodeDicomSequenceItem(spsItemContent);
+
+	return Buffer.concat([
+		encodeDicomTagElement(0x0008, 0x0005, "CS", "ISO_IR 192", explicitVr),
+		encodeDicomTagElement(0x0008, 0x0050, "SH", entry.accessionNumber.slice(0, 16), explicitVr),
+		encodeDicomTagElement(0x0010, 0x0010, "PN", entry.patientNameDicom.slice(0, 64), explicitVr),
+		encodeDicomTagElement(0x0010, 0x0020, "LO", entry.patientId.slice(0, 64), explicitVr),
+		encodeDicomTagElement(0x0010, 0x0030, "DA", entry.patientBirthDateDicom, explicitVr),
+		encodeDicomTagElement(0x0010, 0x0040, "CS", entry.patientSexDicom, explicitVr),
+		encodeDicomTagElement(0x0040, 0x0100, "SQ", spsSeqPayload, explicitVr),
+	]);
+}
+
+/**
  * Разбор A-ASSOCIATE-RQ (PS 3.8).
  */
 export function parseAssociateRqPdu(pdu: Buffer): AssociateNegotiationResult {
@@ -232,9 +336,10 @@ export function parseAssociateRqPdu(pdu: Buffer): AssociateNegotiationResult {
 				subOffset = subEnd;
 			}
 
-			// Проверка поддержки SOP-класса
+			// Проверка поддержки SOP-класса (Storage + Modality Worklist C-FIND)
 			const isAbstractSupported =
 				SUPPORTED_STORAGE_SOP_CLASSES.has(abstractSyntax) ||
+				SUPPORTED_WORKLIST_SOP_CLASSES.has(abstractSyntax) ||
 				abstractSyntax.startsWith("1.2.840.10008.");
 
 			let acceptedTs: string | null = null;

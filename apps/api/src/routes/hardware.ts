@@ -232,7 +232,13 @@ function isAllowedPrivateLanSubnet(rawSubnet: string): boolean {
 function resolveRealHotFolderTarget(resolvedPath: string): string {
 	try {
 		return realpathSync(resolvedPath);
-	} catch {
+	} catch (err: unknown) {
+		if (!isEnoentError(err)) {
+			hardwareRoutesLog.warn(
+				{ err: safeLogError(err), resolvedPath },
+				"Failed to resolve realpath for hot folder root",
+			);
+		}
 		let current = resolvedPath;
 		const trailing: string[] = [];
 		for (let i = 0; i < 16; i += 1) {
@@ -258,7 +264,10 @@ function resolveRealHotFolderTarget(resolvedPath: string): string {
 
 function isSafeHotFolderPath(rawPath: string): boolean {
 	if (!rawPath || rawPath.includes("\0")) return false;
-	const resolved = path.resolve(rawPath.trim());
+	const trimmed = rawPath.trim();
+	// Reject UNC network paths and raw protocol-relative paths (`\\server\share`, `//host/share`)
+	if (trimmed.startsWith("\\\\") || trimmed.startsWith("//")) return false;
+	const resolved = path.resolve(trimmed);
 	const realResolved = resolveRealHotFolderTarget(resolved);
 	const normTarget = process.platform === "win32" ? realResolved.toLowerCase() : realResolved;
 	for (const blocked of BLOCKED_HOT_FOLDER_ROOTS) {

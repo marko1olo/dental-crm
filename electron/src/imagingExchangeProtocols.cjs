@@ -2,7 +2,7 @@
  * DENTE Dental CRM — SLIDA, VDDS-Media & CLI Imaging Exchange Protocols
  */
 
-const { spawn } = require("node:child_process");
+const { execFileSync, spawn } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -10,11 +10,183 @@ const { createDesktopLogger } = require("./desktopLogger.cjs");
 
 const logger = createDesktopLogger("ImagingExchangeProtocols");
 
+function escapeXmlAttr(value) {
+	return String(value ?? "")
+		.replace(/&/g, "&amp;")
+		.replace(/</g, "&lt;")
+		.replace(/>/g, "&gt;")
+		.replace(/"/g, "&quot;")
+		.replace(/'/g, "&apos;");
+}
+
+function formatBirthDdMmYyyy(rawInput, sep = ".") {
+	const digits = String(rawInput || "19800101").replace(/\D/g, "");
+	if (digits.length === 8) {
+		return `${digits.slice(6, 8)}${sep}${digits.slice(4, 6)}${sep}${digits.slice(0, 4)}`;
+	}
+	return `01${sep}01${sep}1980`;
+}
+
+function sanitizeVddsPatId(patientId) {
+	const cleaned = String(patientId || "P001").replace(/[^a-zA-Z0-9_-]/g, "");
+	return (cleaned || "P001").slice(0, 12);
+}
+
+function generateVatechLinkageXml(patient) {
+	const birthday = formatBirthDdMmYyyy(patient?.birthDate, "/");
+	const genderWord = patient?.gender === "F" ? "Female" : "Male";
+	return [
+		'<?xml version="1.0" encoding="utf-8"?>',
+		"<LinkageParameter>",
+		`  <Patient LastName="${escapeXmlAttr(patient?.lastName || "")}" FirstName="${escapeXmlAttr(patient?.firstName || "")}" ChartNumber="${escapeXmlAttr(patient?.patientId || "P-001")}">`,
+		`    <Birthday>${birthday}</Birthday>`,
+		`    <Gender>${genderWord}</Gender>`,
+		"  </Patient>",
+		"</LinkageParameter>",
+		"",
+	].join("\r\n");
+}
+
+function parseSifiledbIni(iniContent) {
+	let siominFilePath;
+	let offManConnected = false;
+	let section = "";
+	for (const rawLine of String(iniContent || "").split(/\r?\n/)) {
+		const trimmed = rawLine.trim();
+		if (!trimmed || trimmed.startsWith(";") || trimmed.startsWith("#")) continue;
+		if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+			section = trimmed.slice(1, -1).trim().toLowerCase();
+			continue;
+		}
+		const eqIdx = trimmed.indexOf("=");
+		if (eqIdx === -1) continue;
+		const key = trimmed.slice(0, eqIdx).trim().toLowerCase();
+		const val = trimmed.slice(eqIdx + 1).trim();
+		if ((section === "fromstation0" || !siominFilePath) && key === "file" && val) {
+			siominFilePath = val;
+		} else if (key === "offmanconnected") {
+			offManConnected = val === "1" || val.toLowerCase() === "true";
+		}
+	}
+	return { siominFilePath, offManConnected };
+}
+
+function generateSlidaSiominSdxContent(patient) {
+	const birthDate = formatBirthDdMmYyyy(patient?.birthDate, ".");
+	const genderCode = patient?.gender === "F" ? "F" : "M";
+	const action = patient?.command || "OpenPatient";
+	const lines = [
+		"[U]",
+		`PatNum=${patient?.patientId || "P-001"}`,
+		`LastName=${patient?.lastName || ""}`,
+		`FirstName=${patient?.firstName || ""}`,
+		`BirthDate=${birthDate}`,
+		`Sex=${genderCode}`,
+		`Action=${action}`,
+	];
+	if (patient?.toothCode) lines.push(`Tooth=${patient.toothCode}`);
+	if (patient?.modality) lines.push(`Modality=${patient.modality}`);
+	return `${lines.join("\r\n")}\r\n`;
+}
+
+function generateVddsPatIniContent(patient) {
+	const patId = sanitizeVddsPatId(patient?.patientId);
+	const formattedBirth = formatBirthDdMmYyyy(patient?.birthDate, ".");
+	const genderCode = patient?.gender === "F" ? "W" : patient?.gender === "M" ? "M" : "U";
+	const lines = [
+		"[PATIENT]",
+		`PATID=${patId}`,
+		`NAME=${patient?.lastName || "Пациент"}`,
+		`VORNAME=${patient?.firstName || ""}`,
+		`GEBDAT=${formattedBirth}`,
+		`GESCHLECHT=${genderCode}`,
+		"READY=0",
+	];
+	if (patient?.toothCode) lines.push(`ZAHN=${patient.toothCode}`);
+	return `${lines.join("\r\n")}\r\n`;
+}
+
+function parseVddsMmiIni(iniContent) {
+	const rawSections = { ROOT: {} };
+	let currentSection = "ROOT";
+	let patdatImportExe;
+	let mmoInfExportExe;
+	let mmoExportExe;
+	let mmoViewExe;
+
+	for (const rawLine of String(iniContent || "").split(/\r?\n/)) {
+		const trimmed = rawLine.trim();
+		if (!trimmed || trimmed.startsWith(";") || trimmed.startsWith("#")) continue;
+		if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+			currentSection = trimmed.slice(1, -1).trim();
+			if (!rawSections[currentSection]) rawSections[currentSection] = {};
+			continue;
+		}
+		const eqIdx = trimmed.indexOf("=");
+		if (eqIdx === -1) continue;
+		const key = trimmed.slice(0, eqIdx).trim();
+		const val = trimmed.slice(eqIdx + 1).trim();
+		rawSections[currentSection][key] = val;
+		const upper = key.toUpperCase();
+		if (upper === "PATDATIMPORT" && val) patdatImportExe = val;
+		else if (upper === "MMOINFEXPORT" && val) mmoInfExportExe = val;
+		else if (upper === "MMOEXPORT" && val) mmoExportExe = val;
+		else if (upper === "MMOVIEW" && val) mmoViewExe = val;
+	}
+
+	return { patdatImportExe, mmoInfExportExe, mmoExportExe, mmoViewExe, rawSections };
+}
+
+function readVddsMmiIni(mmiIniPath = "C:\\Windows\\VDDS_MMI.INI", deps = {}) {
+	const existsSyncFn = typeof deps.existsSyncFn === "function" ? deps.existsSyncFn : fs.existsSync;
+	const readFileSyncFn = typeof deps.readFileSyncFn === "function" ? deps.readFileSyncFn : fs.readFileSync;
+	if (!mmiIniPath || !existsSyncFn(mmiIniPath)) {
+		return { found: false, path: mmiIniPath, patdatImportExe: undefined };
+	}
+	const content = readFileSyncFn(mmiIniPath, "utf8");
+	const parsed = parseVddsMmiIni(content);
+	return { found: true, path: mmiIniPath, ...parsed };
+}
+
+function generateCarestreamFileDataContent(patient) {
+	const rawBirth = String(patient?.birthDate || "19800101").replace(/\D/g, "").slice(0, 8);
+	return [
+		"[Patient file]",
+		`NUMERO=${patient?.patientId || "P-001"}`,
+		`NOM=${patient?.lastName || ""}`,
+		`PRENOM=${patient?.firstName || ""}`,
+		`DATE=${rawBirth || "19800101"}`,
+		"",
+	].join("\r\n");
+}
+
+function generateGenorayImportIniContent(patient) {
+	const rawBirth = String(patient?.birthDate || "19800101").replace(/\D/g, "").slice(0, 8);
+	const genderCode = patient?.gender === "F" ? "F" : "M";
+	return [
+		"[TRIANA]",
+		"EXECUTE=3",
+		`PATIENTID=${patient?.patientId || "P-001"}`,
+		`FIRSTNAME=${patient?.firstName || ""}`,
+		`LASTNAME=${patient?.lastName || ""}`,
+		`BIRTHDAY=${rawBirth || "19800101"}`,
+		`GENDER=${genderCode}`,
+		"",
+	].join("\r\n");
+}
+
+function generateDigoraClipboardCommand(patient) {
+	const last = String(patient?.lastName || "").replace(/"/g, "");
+	const first = String(patient?.firstName || "").replace(/"/g, "");
+	const patId = String(patient?.patientId || "P-001").replace(/"/g, "");
+	return `$$DFWIN$$ OPEN -n"${last}, ${first}" -c"${patId}" -r -a`;
+}
+
 const VENDOR_CLI_TEMPLATES = {
-	vatech: '"{exePath}" -c {patientId}',
+	vatech: '"{exePath}" -x "{linkageXmlPath}" -c {patientId}',
 	sirona: '"{exePath}" /P:{patientId} /N:"{lastName}^{firstName}" /DOB:{birthDate}',
-	planmeca: '"{exePath}" -p {patientId} -l "{lastName}" -f "{firstName}" -b {birthDateRaw}',
-	carestream: '"{exePath}" /P:{patientId} /LN:"{lastName}" /FN:"{firstName}" /DOB:{birthDate}',
+	planmeca: '"{exePath}" "{patientId}" "{lastName}" "{firstName}" "{birthDate}"',
+	carestream: '"{exePath}" -P"{carestreamPatientDir}"',
 	kavo: '"{exePath}" /P:{patientId} /N:"{lastName},{firstName}"',
 	woodpecker: '"{exePath}" /patient:{patientId} /name:"{lastName}"',
 	eighteeth: '"{exePath}" -pid {patientId} -pname "{lastName} {firstName}"',
@@ -22,10 +194,11 @@ const VENDOR_CLI_TEMPLATES = {
 	xpect_vision: '"{exePath}" /pid:{patientId} /tooth:{toothCode}',
 	handy: '"{exePath}" /ID:{patientId} /Name:"{lastName} {firstName}"',
 	trident: '"{exePath}" -patid {patientId} -patname "{lastName}"',
-	newtom: '"{exePath}" -id {patientId} -name "{lastName}^{firstName}"',
+	newtom: '"{exePath}" /PATID "{patientId}" /NAME "{firstName}" /SURNAME "{lastName}" /BDATE "{birthDateComma}" /SEX "{gender}"',
 	morita: '"{exePath}" /ID:{patientId} /N:"{lastName}"',
 	pointnix: '"{exePath}" -p {patientId} -n "{lastName}"',
-	genoray: '"{exePath}" /P:{patientId} /N:"{lastName}"',
+	genoray: '"{exePath}" -F"{importIniPath}"',
+	digora: '$$DFWIN$$ OPEN -n"{lastName}, {firstName}" -c"{patientId}" -r -a',
 	medit: "meditlink://open?patientId={patientId}",
 	threeshape: "3shape://open?patientId={patientId}",
 	shining3d: '"{exePath}" --patient-id {patientId} --name "{lastName} {firstName}"',
@@ -45,7 +218,7 @@ const VENDOR_CLI_TEMPLATES = {
 	generic: '"{exePath}" /P:{patientId}',
 };
 
-function launchSlidaExport({ vendor, targetDir, patient, format = "ini" }) {
+function launchSlidaExport({ vendor, targetDir, patient, format = "ini", sifiledbPath } = {}, deps = {}) {
 	const outDir = targetDir || path.join(os.tmpdir(), "dente_slida_bridge");
 	if (!fs.existsSync(outDir)) {
 		fs.mkdirSync(outDir, { recursive: true });
@@ -58,6 +231,11 @@ function launchSlidaExport({ vendor, targetDir, patient, format = "ini" }) {
 
 	let fileName = "sidexis.ini";
 	let content = "";
+	let xmlPath;
+	let xmlContent;
+	let sdxPath;
+	let sdxContent;
+	let sifiledbConnected = false;
 
 	if (vendor === "vatech") {
 		fileName = "Link.ini";
@@ -73,6 +251,10 @@ function launchSlidaExport({ vendor, targetDir, patient, format = "ini" }) {
 			"Execute=PatientView",
 			patient?.toothCode ? `ToothNo=${patient.toothCode}` : "",
 		].filter(Boolean).join("\r\n")}\r\n`;
+
+		xmlContent = generateVatechLinkageXml(patient);
+		xmlPath = path.join(outDir, "linkage.xml");
+		fs.writeFileSync(xmlPath, xmlContent, "utf8");
 	} else if (vendor === "planmeca" && format === "xml") {
 		fileName = "RomexisLink.xml";
 		content = `<?xml version="1.0" encoding="UTF-8"?>
@@ -108,6 +290,24 @@ function launchSlidaExport({ vendor, targetDir, patient, format = "ini" }) {
 			}
 		}
 		content = `${lines.join("\r\n")}\r\n`;
+
+		// Canonical Sidexis 4 SLIDA: resolve siomin.sdx target from sifiledb.ini if available
+		sdxContent = generateSlidaSiominSdxContent(patient);
+		const candidateSifiledb = sifiledbPath || (process.platform === "win32" ? "C:\\Program Files\\Sirona\\Sidexis4\\sifiledb.ini" : "");
+		const existsSyncFn = typeof deps.existsSyncFn === "function" ? deps.existsSyncFn : fs.existsSync;
+		const readFileSyncFn = typeof deps.readFileSyncFn === "function" ? deps.readFileSyncFn : fs.readFileSync;
+		if (candidateSifiledb && existsSyncFn(candidateSifiledb)) {
+			const sifiledbCfg = parseSifiledbIni(readFileSyncFn(candidateSifiledb, "utf8"));
+			sifiledbConnected = sifiledbCfg.offManConnected;
+			if (sifiledbCfg.siominFilePath) {
+				sdxPath = sifiledbCfg.siominFilePath;
+				fs.mkdirSync(path.dirname(sdxPath), { recursive: true });
+			}
+		}
+		if (!sdxPath) {
+			sdxPath = path.join(outDir, "siomin.sdx");
+		}
+		fs.writeFileSync(sdxPath, sdxContent, "utf8");
 	}
 
 	const exportFilePath = path.join(outDir, fileName);
@@ -118,6 +318,8 @@ function launchSlidaExport({ vendor, targetDir, patient, format = "ini" }) {
 		filePath: exportFilePath,
 		content,
 		vendor: vendor || "sirona",
+		...(xmlPath ? { xmlPath, xmlContent } : {}),
+		...(sdxPath ? { sdxPath, sdxContent, sifiledbConnected } : {}),
 	};
 }
 
@@ -280,7 +482,7 @@ function parseVddsMediaResponse(content) {
 	};
 }
 
-function launchVddsExport({ targetDir, patient, systemName, xRayType } = {}) {
+function launchVddsExport({ targetDir, patient, systemName, xRayType, mmiIniPath, executePatdat = false } = {}, deps = {}) {
 	const outDir = targetDir || path.join(os.tmpdir(), "dente_vdds_bridge");
 	if (!fs.existsSync(outDir)) {
 		fs.mkdirSync(outDir, { recursive: true });
@@ -295,24 +497,126 @@ function launchVddsExport({ targetDir, patient, systemName, xRayType } = {}) {
 	const exportFilePath = path.join(outDir, "vdds_media.ini");
 	fs.writeFileSync(exportFilePath, content, "utf8");
 
-	return {
+	const vddsPatContent = generateVddsPatIniContent(patientData);
+	const vddsPatIniPath = path.join(outDir, "VDDSPAT.INI");
+	fs.writeFileSync(vddsPatIniPath, vddsPatContent, "utf8");
+
+	const mmiInfo = readVddsMmiIni(mmiIniPath || (process.platform === "win32" ? "C:\\Windows\\VDDS_MMI.INI" : ""), deps);
+	const baseResult = {
 		success: true,
 		filePath: exportFilePath,
+		vddsPatIniPath,
+		patId: sanitizeVddsPatId(patientData.patientId),
 		returnFilePath,
 		content,
+		vddsPatContent,
 		systemName: systemName || "DENTE",
+		mmiFound: mmiInfo.found,
+		patdatExe: mmiInfo.patdatImportExe,
+		patdatLaunched: false,
 	};
+
+	if (!executePatdat) {
+		return baseResult;
+	}
+
+	return (async () => {
+		let patdatLaunched = false;
+		let patdatPid;
+		let patdatError;
+
+		if (mmiInfo.found && mmiInfo.patdatImportExe) {
+			const existsSyncFn = typeof deps.existsSyncFn === "function" ? deps.existsSyncFn : fs.existsSync;
+			const spawnFn = typeof deps.spawnFn === "function" ? deps.spawnFn : spawn;
+			if (existsSyncFn(mmiInfo.patdatImportExe)) {
+				const launchRes = await new Promise((resolve) => {
+					let settled = false;
+					const settle = (val) => {
+						if (settled) return;
+						settled = true;
+						resolve(val);
+					};
+					try {
+						const child = spawnFn(mmiInfo.patdatImportExe, [vddsPatIniPath], {
+							detached: true,
+							stdio: "ignore",
+							shell: false,
+							windowsHide: false,
+						});
+						child.once("error", (err) => {
+							settle({ launched: false, error: err instanceof Error ? err.message : String(err) });
+						});
+						const t = setTimeout(() => {
+							if (typeof child.unref === "function") child.unref();
+							settle({ launched: Boolean(child.pid && child.pid > 0), pid: child.pid });
+						}, 25);
+						if (typeof t.unref === "function") t.unref();
+					} catch (err) {
+						settle({ launched: false, error: err instanceof Error ? err.message : String(err) });
+					}
+				});
+				patdatLaunched = Boolean(launchRes.launched);
+				patdatPid = launchRes.pid;
+				patdatError = launchRes.error;
+			} else {
+				patdatError = `PATDATIMPORT не найден: ${mmiInfo.patdatImportExe}`;
+			}
+		} else {
+			patdatError = `VDDS_MMI.INI или PATDATIMPORT не обнаружены (${mmiInfo.path || "C:\\Windows\\VDDS_MMI.INI"})`;
+		}
+
+		return {
+			...baseResult,
+			success: patdatLaunched,
+			patdatLaunched,
+			...(patdatPid !== undefined ? { patdatPid } : {}),
+			...(patdatError ? { error: patdatError } : {}),
+		};
+	})();
 }
 
 function getVendorCliTemplate(vendor) {
 	return VENDOR_CLI_TEMPLATES[vendor] || VENDOR_CLI_TEMPLATES.generic;
 }
 
+function copyDigoraCommandToClipboard(commandStr, deps = {}) {
+	if (typeof deps.writeClipboardFn === "function") {
+		deps.writeClipboardFn(commandStr);
+		return { copied: true };
+	}
+	try {
+		const electronMod = require("electron");
+		if (electronMod?.clipboard?.writeText) {
+			electronMod.clipboard.writeText(commandStr);
+			return { copied: true };
+		}
+	} catch {
+		// Headless Node fallback below
+	}
+	if (process.platform === "win32") {
+		execFileSync(
+			"powershell.exe",
+			["-NoProfile", "-Command", "Set-Clipboard -Value $env:DENTE_DIGORA_CMD"],
+			{
+				timeout: 2000,
+				windowsHide: true,
+				env: { ...process.env, DENTE_DIGORA_CMD: commandStr },
+			},
+		);
+		return { copied: true };
+	}
+	return { copied: false };
+}
+
 function formatCommandLineBridge(template, patient, options = {}) {
 	const rawBirth = (patient?.birthDate || "19800101").replace(/[-.]/g, "");
 	const birthDate = rawBirth.slice(0, 8);
+	const birthDateComma = formatBirthDdMmYyyy(patient?.birthDate, ",");
 	const exePath = options.exePath || "imaging_app.exe";
 	const outputDir = options.outputDir || "C:\\Scans";
+	const linkageXmlPath = options.linkageXmlPath || path.join(outputDir, "linkage.xml");
+	const importIniPath = options.importIniPath || path.join(outputDir, "import.ini");
+	const carestreamPatientDir = options.carestreamPatientDir || path.join(outputDir, patient?.patientId || "P-001");
 
 	let result = template
 		.replace(/\{exePath\}/g, exePath)
@@ -322,10 +626,14 @@ function formatCommandLineBridge(template, patient, options = {}) {
 		.replace(/\{middleName\}/g, patient?.middleName || "")
 		.replace(/\{birthDateRaw\}/g, rawBirth)
 		.replace(/\{birthDate\}/g, birthDate)
+		.replace(/\{birthDateComma\}/g, birthDateComma)
 		.replace(/\{gender\}/g, patient?.gender || "U")
 		.replace(/\{toothCode\}/g, patient?.toothCode || "")
 		.replace(/\{modality\}/g, patient?.modality || "IO")
-		.replace(/\{outputDir\}/g, outputDir);
+		.replace(/\{outputDir\}/g, outputDir)
+		.replace(/\{linkageXmlPath\}/g, linkageXmlPath)
+		.replace(/\{importIniPath\}/g, importIniPath)
+		.replace(/\{carestreamPatientDir\}/g, carestreamPatientDir);
 
 	if (options.extraArgs && options.extraArgs.length > 0) {
 		result += ` ${options.extraArgs.join(" ")}`;
@@ -362,7 +670,11 @@ function splitCliArguments(argString) {
 function buildCliArgsFromTemplate(template, patient, options = {}) {
 	const rawBirth = (patient?.birthDate || "19800101").replace(/[-.]/g, "");
 	const birthDate = rawBirth.slice(0, 8);
+	const birthDateComma = formatBirthDdMmYyyy(patient?.birthDate, ",");
 	const outputDir = options.outputDir || "C:\\Scans";
+	const linkageXmlPath = options.linkageXmlPath || path.join(outputDir, "linkage.xml");
+	const importIniPath = options.importIniPath || path.join(outputDir, "import.ini");
+	const carestreamPatientDir = options.carestreamPatientDir || path.join(outputDir, patient?.patientId || "P-001");
 
 	const substituted = template
 		.replace(/^"\{exePath\}"\s*/i, "")
@@ -373,10 +685,14 @@ function buildCliArgsFromTemplate(template, patient, options = {}) {
 		.replace(/\{middleName\}/g, String(patient?.middleName || ""))
 		.replace(/\{birthDateRaw\}/g, rawBirth)
 		.replace(/\{birthDate\}/g, birthDate)
+		.replace(/\{birthDateComma\}/g, birthDateComma)
 		.replace(/\{gender\}/g, String(patient?.gender || "U"))
 		.replace(/\{toothCode\}/g, String(patient?.toothCode || ""))
 		.replace(/\{modality\}/g, String(patient?.modality || "IO"))
-		.replace(/\{outputDir\}/g, String(outputDir));
+		.replace(/\{outputDir\}/g, String(outputDir))
+		.replace(/\{linkageXmlPath\}/g, String(linkageXmlPath))
+		.replace(/\{importIniPath\}/g, String(importIniPath))
+		.replace(/\{carestreamPatientDir\}/g, String(carestreamPatientDir));
 
 	const parsedArgs = splitCliArguments(substituted);
 	if (Array.isArray(options.extraArgs) && options.extraArgs.length > 0) {
@@ -391,13 +707,46 @@ function buildCliArgsFromTemplate(template, patient, options = {}) {
 
 async function launchCliBridge({ vendor, exePath, patient, outputDir, extraArgs } = {}, deps = {}) {
 	const activeVendor = vendor || "generic";
-	const template = getVendorCliTemplate(activeVendor);
 	const patientPayload = patient || {};
-	const commandLine = formatCommandLineBridge(template, patientPayload, {
-		exePath,
-		outputDir,
-		extraArgs,
-	});
+
+	if (activeVendor === "digora" && (!exePath || !String(exePath).trim())) {
+		const clipboardCommand = generateDigoraClipboardCommand(patientPayload);
+		const clipRes = copyDigoraCommandToClipboard(clipboardCommand, deps);
+		return {
+			success: clipRes.copied,
+			mode: "clipboard",
+			vendor: "digora",
+			clipboardCommand,
+			...(clipRes.copied ? {} : { code: "CLIPBOARD_UNAVAILABLE", error: "Буфер обмена недоступен вне GUI/Windows" }),
+		};
+	}
+
+	const bridgeWorkDir = outputDir || path.join(os.tmpdir(), `dente_${activeVendor}_bridge`);
+	let linkageXmlPath;
+	let importIniPath;
+	let carestreamPatientDir;
+
+	if (activeVendor === "vatech") {
+		fs.mkdirSync(bridgeWorkDir, { recursive: true });
+		linkageXmlPath = path.join(bridgeWorkDir, "linkage.xml");
+		fs.writeFileSync(linkageXmlPath, generateVatechLinkageXml(patientPayload), "utf8");
+	} else if (activeVendor === "genoray") {
+		fs.mkdirSync(bridgeWorkDir, { recursive: true });
+		importIniPath = path.join(bridgeWorkDir, "import.ini");
+		fs.writeFileSync(importIniPath, generateGenorayImportIniContent(patientPayload), "utf8");
+	} else if (activeVendor === "carestream") {
+		carestreamPatientDir = path.join(bridgeWorkDir, String(patientPayload.patientId || "P-001"));
+		fs.mkdirSync(carestreamPatientDir, { recursive: true });
+		fs.writeFileSync(
+			path.join(carestreamPatientDir, "FILEDATA.txt"),
+			generateCarestreamFileDataContent(patientPayload),
+			"utf8",
+		);
+	}
+
+	const template = getVendorCliTemplate(activeVendor);
+	const formatOpts = { exePath, outputDir: bridgeWorkDir, linkageXmlPath, importIniPath, carestreamPatientDir, extraArgs };
+	const commandLine = formatCommandLineBridge(template, patientPayload, formatOpts);
 
 	if (!exePath || typeof exePath !== "string" || !exePath.trim()) {
 		return {
@@ -435,7 +784,7 @@ async function launchCliBridge({ vendor, exePath, patient, outputDir, extraArgs 
 		};
 	}
 
-	const args = buildCliArgsFromTemplate(template, patientPayload, { outputDir, extraArgs });
+	const args = buildCliArgsFromTemplate(template, patientPayload, formatOpts);
 	const spawnFn = typeof deps.spawnFn === "function" ? deps.spawnFn : spawn;
 
 	return await new Promise((resolve) => {
@@ -494,6 +843,9 @@ async function launchCliBridge({ vendor, exePath, patient, outputDir, extraArgs 
 					args,
 					commandLine,
 					vendor: activeVendor,
+					...(linkageXmlPath ? { linkageXmlPath } : {}),
+					...(importIniPath ? { importIniPath } : {}),
+					...(carestreamPatientDir ? { carestreamPatientDir } : {}),
 					launchedAt: new Date().toISOString(),
 				});
 			}, 25);
@@ -514,6 +866,17 @@ async function launchCliBridge({ vendor, exePath, patient, outputDir, extraArgs 
 
 module.exports = {
 	VENDOR_CLI_TEMPLATES,
+	sanitizeVddsPatId,
+	generateVddsPatIniContent,
+	parseVddsMmiIni,
+	readVddsMmiIni,
+	generateVatechLinkageXml,
+	parseSifiledbIni,
+	generateSlidaSiominSdxContent,
+	generateCarestreamFileDataContent,
+	generateGenorayImportIniContent,
+	generateDigoraClipboardCommand,
+	copyDigoraCommandToClipboard,
 	launchSlidaExport,
 	parseSlidaIniResponse,
 	parseSlidaXmlResponse,

@@ -7,6 +7,7 @@
  */
 
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
@@ -195,7 +196,70 @@ async function getTwainDevices(options = {}) {
 	return devices;
 }
 
-async function acquireTwainImage(deviceId, options = {}) {
+async function acquireViaWindowsWia(deviceId, options = {}, deps = {}) {
+	const platform = deps.platform || process.platform;
+	if (typeof deps.wiaAcquireFn === "function") {
+		return await deps.wiaAcquireFn(deviceId, options);
+	}
+	if (platform !== "win32") {
+		return null;
+	}
+	const runExecFile = typeof deps.execFileAsyncFn === "function" ? deps.execFileAsyncFn : execFileAsync;
+	const targetOut = path.join(os.tmpdir(), `dente_wia_${Date.now()}.jpg`);
+	const psScript = [
+		"$ErrorActionPreference = 'Stop'",
+		"$dlg = New-Object -ComObject WIA.CommonDialog",
+		"$img = $dlg.ShowAcquireImage()",
+		"if ($img -ne $null) { $img.SaveFile($env:DENTE_WIA_OUT); Write-Output 'ACQUIRED' }",
+	].join("; ");
+
+	try {
+		const { stdout } = await runExecFile(
+			"powershell.exe",
+			["-NoProfile", "-STA", "-Command", psScript],
+			{
+				timeout: options.wiaTimeoutMs || 15000,
+				windowsHide: false,
+				env: { ...process.env, DENTE_WIA_OUT: targetOut },
+			},
+		);
+		if (String(stdout || "").includes("ACQUIRED") && fs.existsSync(targetOut)) {
+			const stat = await fs.promises.stat(targetOut);
+			if (stat.size > MAX_HOTFOLDER_READ_BYTES) {
+				return {
+					success: false,
+					status: "file_too_large",
+					error: `Файл WIA превышает лимит (${stat.size} байт).`,
+					deviceId,
+				};
+			}
+			const fileBuf = await fs.promises.readFile(targetOut);
+			return {
+				success: true,
+				source: "wia",
+				filePath: targetOut,
+				dataBase64: `data:image/jpeg;base64,${fileBuf.toString("base64")}`,
+				deviceId,
+				vendor: detectHardwareVendorFromPath(deviceId || ""),
+			};
+		}
+	} catch (err) {
+		logger.debug("WIA ShowAcquireImage unavailable or cancelled, falling back to HotFolder", {
+			deviceId,
+			error: err instanceof Error ? err.message : String(err),
+		});
+	}
+	return null;
+}
+
+async function acquireTwainImage(deviceId, options = {}, deps = {}) {
+	if (options.preferWia !== false && (!options.hotFolders || options.forceWia)) {
+		const wiaResult = await acquireViaWindowsWia(deviceId, options, deps);
+		if (wiaResult) {
+			return wiaResult;
+		}
+	}
+
 	const vendorKey = deviceId ? String(deviceId).replace(/^twain-/, "").split("-")[0] : "scans";
 	const candidateFolders = [];
 	if (Array.isArray(options.hotFolders)) {
@@ -405,6 +469,7 @@ module.exports = {
 	queryWiaDevices,
 	validateHotFolderPath,
 	getTwainDevices,
+	acquireViaWindowsWia,
 	acquireTwainImage,
 	setupDicomFolderWatch,
 	unwatchDicomFolder,

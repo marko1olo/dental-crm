@@ -8,6 +8,7 @@ import { FiscalReceiptFactory, type Ffd12ReceiptPayload } from "../../kkt/Fiscal
 import type { KktLanConfig, KktPrintResult } from "../types.js";
 import {
 	dispatchAtolSyncTask,
+	encodeWindows1251,
 	formatAtolJsonTask,
 	formatShtrikhMCommandPacket,
 	getDefaultKktConfig,
@@ -48,7 +49,7 @@ async function printViaShtrikhMTcp(
 	for (const item of receipt.items) {
 		const qtyBuf = encodeUIntLE40(Math.round(item.quantity * 1000));
 		const priceBuf = encodeUIntLE40(item.priceKopecks);
-		const nameBuf = Buffer.from(item.tag1030_subjectName.slice(0, 40), "utf8");
+		const nameBuf = encodeWindows1251(item.tag1030_subjectName.slice(0, 40));
 		const paddedName = Buffer.alloc(40, 0x20);
 		nameBuf.copy(paddedName, 0, 0, Math.min(40, nameBuf.length));
 		const itemPayload = Buffer.concat([
@@ -196,8 +197,11 @@ export async function printKktFiscalReceipt(
 				};
 			}
 
+			const rawFiscalParams = syncOutcome.firstResult.fiscalParams;
 			const fiscalParams =
-				(syncOutcome.firstResult.fiscalParams as Record<string, unknown> | undefined) || {};
+				rawFiscalParams && typeof rawFiscalParams === "object" && !Array.isArray(rawFiscalParams)
+					? (rawFiscalParams as Record<string, unknown>)
+					: {};
 			const fiscalDocNumber =
 				fiscalParams.fiscalDocumentNumber !== undefined
 					? String(fiscalParams.fiscalDocumentNumber)
@@ -206,7 +210,9 @@ export async function printKktFiscalReceipt(
 				fiscalParams.fiscalDocumentSign !== undefined
 					? String(fiscalParams.fiscalDocumentSign)
 					: undefined;
-			const fnSerial = (fiscalParams.fnNumber as string | undefined) || fallbackFn;
+			const fnSerial =
+				(typeof fiscalParams.fnNumber === "string" ? fiscalParams.fnNumber : undefined) ||
+				fallbackFn;
 
 			if (!fiscalDocNumber || !fiscalSign || !fnSerial) {
 				return {

@@ -2,6 +2,7 @@
  * kktModules/kktProtocolFraming.ts — Shared LAN Socket, ATOL JSON Sync & Shtrikh-M Binary Framing.
  */
 
+import { randomUUID } from "node:crypto";
 import * as net from "node:net";
 import { kopecksToRubles } from "@dental/shared";
 import { type Ffd12ReceiptPayload } from "../../kkt/FiscalReceiptFactory.js";
@@ -137,10 +138,94 @@ export function mapShtrikhErrorCode(code: number): string {
 	}
 }
 
+const CP1251_SPECIAL_UNICODE: Record<number, number> = {
+	0x0402: 0x80, 0x0403: 0x81, 0x201a: 0x82, 0x0453: 0x83, 0x201e: 0x84, 0x2026: 0x85, 0x2020: 0x86, 0x2021: 0x87,
+	0x20ac: 0x88, 0x2030: 0x89, 0x0409: 0x8a, 0x2039: 0x8b, 0x040a: 0x8c, 0x040c: 0x8d, 0x040b: 0x8e, 0x040f: 0x8f,
+	0x0452: 0x90, 0x2018: 0x91, 0x2019: 0x92, 0x201c: 0x93, 0x201d: 0x94, 0x2022: 0x95, 0x2013: 0x96, 0x2014: 0x97,
+	0x2122: 0x99, 0x0459: 0x9a, 0x203a: 0x9b, 0x045a: 0x9c, 0x045c: 0x9d, 0x045b: 0x9e, 0x045f: 0x9f, 0x00a0: 0xa0,
+	0x040e: 0xa1, 0x045e: 0xa2, 0x0408: 0xa3, 0x00a4: 0xa4, 0x0490: 0xa5, 0x00a6: 0xa6, 0x00a7: 0xa7, 0x0401: 0xa8,
+	0x00a9: 0xa9, 0x0404: 0xaa, 0x00ab: 0xab, 0x00ac: 0xac, 0x00ad: 0xad, 0x00ae: 0xae, 0x0407: 0xaf, 0x00b0: 0xb0,
+	0x00b1: 0xb1, 0x0406: 0xb2, 0x0456: 0xb3, 0x0491: 0xb4, 0x00b5: 0xb5, 0x00b6: 0xb6, 0x00b7: 0xb7, 0x0451: 0xb8,
+	0x2116: 0xb9, 0x0454: 0xba, 0x00bb: 0xbb, 0x0458: 0xbc, 0x0405: 0xbd, 0x0455: 0xbe, 0x0457: 0xbf,
+};
+
+/**
+ * Encodes Unicode string to Windows-1251 (CP1251) bytes for Shtrikh-M fiscal registrars.
+ */
+export function encodeWindows1251(text: string): Buffer {
+	const out = Buffer.alloc(text.length);
+	for (let i = 0; i < text.length; i++) {
+		const code = text.charCodeAt(i);
+		if (code <= 0x7f) {
+			out[i] = code;
+		} else if (code >= 0x0410 && code <= 0x044f) {
+			out[i] = code - 0x0410 + 0xc0;
+		} else {
+			out[i] = CP1251_SPECIAL_UNICODE[code] ?? 0x3f;
+		}
+	}
+	return out;
+}
+
+const ATOL_TAXATION_BY_TAG_1055: Record<number, string> = {
+	1: "osn",
+	2: "usnIncome",
+	4: "usnIncomeOutcome",
+	16: "esn",
+	32: "patent",
+};
+
+const ATOL_VAT_BY_TAG_1199: Record<number, string> = {
+	1: "vat20",
+	2: "vat10",
+	3: "vat120",
+	4: "vat110",
+	5: "vat0",
+	6: "none",
+	7: "vat5",
+	8: "vat7",
+	9: "vat105",
+	10: "vat107",
+};
+
+const ATOL_PAYMENT_METHOD_BY_TAG_1214: Record<number, string> = {
+	1: "fullPrepayment",
+	2: "prepayment",
+	3: "advance",
+	4: "fullPayment",
+	5: "partialPayment",
+	6: "credit",
+	7: "creditPayment",
+};
+
+const ATOL_PAYMENT_OBJECT_BY_TAG_1212: Record<number, string> = {
+	1: "commodity",
+	3: "job",
+	4: "service",
+	10: "payment",
+	11: "agentCommission",
+	13: "composite",
+	14: "another",
+	30: "excise",
+	31: "excise",
+	32: "marked",
+	33: "marked",
+};
+
+const ATOL_MEASURE_BY_TAG_2108: Record<number, string> = {
+	0: "piece",
+	10: "gram",
+	11: "kilogram",
+	20: "minute",
+	21: "hour",
+	22: "day",
+	255: "other",
+};
+
 export function formatAtolJsonTask(receipt: Ffd12ReceiptPayload): Record<string, unknown> {
 	return {
 		type: receipt.tag1054_operationType === 2 ? "sellReturn" : "sell",
-		taxationType: receipt.tag1055_taxationSystem === 1 ? "osn" : "usnIncome",
+		taxationType: ATOL_TAXATION_BY_TAG_1055[receipt.tag1055_taxationSystem] ?? "usnIncome",
 		operator: {
 			name: receipt.tag1021_cashierName,
 			vatin: receipt.tag1203_cashierInn || undefined,
@@ -173,26 +258,13 @@ export function formatAtolJsonTask(receipt: Ffd12ReceiptPayload): Record<string,
 			quantity: item.quantity,
 			amount: kopecksToRubles(item.amountKopecks),
 			paymentMethod:
-				item.tag1214_paymentMethod === 1
-					? "fullPrepayment"
-					: item.tag1214_paymentMethod === 3
-						? "advance"
-						: "fullPayment",
+				ATOL_PAYMENT_METHOD_BY_TAG_1214[item.tag1214_paymentMethod] ?? "fullPayment",
 			paymentObject:
-				item.tag1212_paymentSubject === 32
-					? "marked"
-					: item.tag1212_paymentSubject === 1
-						? "commodity"
-						: "service",
-			vat: {
-				type:
-					item.tag1199_vatRate === 6
-						? "none"
-						: item.tag1199_vatRate === 1
-							? "vat20"
-							: "none",
+				ATOL_PAYMENT_OBJECT_BY_TAG_1212[item.tag1212_paymentSubject] ?? "service",
+			tax: {
+				type: ATOL_VAT_BY_TAG_1199[item.tag1199_vatRate] ?? "none",
 			},
-			measurementUnit: item.tag2108_quantityMeasure === 0 ? "piece" : "piece",
+			measurementUnit: ATOL_MEASURE_BY_TAG_2108[item.tag2108_quantityMeasure] ?? "piece",
 			...(item.tag2000_markingPayload
 				? {
 						imcParams: {
@@ -222,8 +294,48 @@ export function formatAtolShiftTask(
 
 export type AtolSyncOutcome =
 	| { ok: true; firstResult: Record<string, unknown>; rawData: Record<string, unknown> }
-	| { ok: false; errorCode: string; errorMessage: string };
+	| {
+			ok: false;
+			errorCode: string;
+			errorMessage: string;
+			firstResult?: Record<string, unknown>;
+			rawData?: Record<string, unknown>;
+	  };
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function extractAtolFirstResult(rawData: Record<string, unknown>): Record<string, unknown> {
+	if (Array.isArray(rawData.results)) {
+		const filtered = rawData.results.filter(isPlainRecord);
+		return filtered[0] ?? {};
+	}
+	return rawData;
+}
+
+function delayWithSignal(ms: number, signal: AbortSignal): Promise<void> {
+	return new Promise((resolve, reject) => {
+		if (signal.aborted) {
+			reject(signal.reason ?? new Error("ATOL request timed out"));
+			return;
+		}
+		const timer = setTimeout(() => {
+			signal.removeEventListener("abort", onAbort);
+			resolve();
+		}, ms);
+		const onAbort = () => {
+			clearTimeout(timer);
+			reject(signal.reason ?? new Error("ATOL request timed out"));
+		};
+		signal.addEventListener("abort", onAbort, { once: true });
+	});
+}
+
+/**
+ * Dispatches an ATOL Driver v10 Web Server REST v2 job (`POST /api/v2/requests`)
+ * and polls `GET /api/v2/requests/{uuid}` until ready or error within the shared deadline.
+ */
 export async function dispatchAtolSyncTask(
 	cfg: KktLanConfig,
 	task: Record<string, unknown>,
@@ -231,13 +343,19 @@ export async function dispatchAtolSyncTask(
 	defaultTimeoutMs = 5000,
 ): Promise<AtolSyncOutcome> {
 	const controller = new AbortController();
-	const timeoutTimer = setTimeout(() => controller.abort(), cfg.timeoutMs || defaultTimeoutMs);
+	const timeoutMs = cfg.timeoutMs || defaultTimeoutMs;
+	const timeoutTimer = setTimeout(() => controller.abort(), timeoutMs);
+	const requestUuid = randomUUID();
+	const baseUrl = `http://${cfg.host}:${cfg.port}`;
 
 	try {
-		const resp = await fetch(`http://${cfg.host}:${cfg.port}/operations/sync`, {
+		const resp = await fetch(`${baseUrl}/api/v2/requests`, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify(task),
+			body: JSON.stringify({
+				uuid: requestUuid,
+				request: task,
+			}),
 			signal: controller.signal,
 		});
 
@@ -249,28 +367,72 @@ export async function dispatchAtolSyncTask(
 			};
 		}
 
-		const parsedRaw: unknown = await resp.json();
-		const isRecord = (value: unknown): value is Record<string, unknown> =>
-			Boolean(value) && typeof value === "object" && !Array.isArray(value);
-		const rawData: Record<string, unknown> = isRecord(parsedRaw) ? parsedRaw : {};
-		const rawResults = Array.isArray(rawData.results)
-			? rawData.results.filter(
-					(entry): entry is Record<string, unknown> =>
-						Boolean(entry) && typeof entry === "object" && !Array.isArray(entry),
-				)
-			: [rawData];
-		const firstResult = rawResults[0] ?? {};
-		const errorCode = typeof firstResult.errorCode === "number" ? firstResult.errorCode : 0;
+		let parsedRaw: unknown = await resp.json();
+		let rawData: Record<string, unknown> = isPlainRecord(parsedRaw) ? parsedRaw : {};
 
-		if (errorCode !== 0) {
+		let firstResult = extractAtolFirstResult(rawData);
+		let statusStr = typeof firstResult.status === "string"
+			? firstResult.status
+			: typeof rawData.status === "string"
+				? rawData.status
+				: "";
+
+		while (
+			!Array.isArray(rawData.results) &&
+			(statusStr === "wait" || statusStr === "inProgress" || resp.status === 201) &&
+			statusStr !== "ready" &&
+			statusStr !== "error"
+		) {
+			await delayWithSignal(80, controller.signal);
+			const pollResp = await fetch(`${baseUrl}/api/v2/requests/${encodeURIComponent(requestUuid)}`, {
+				method: "GET",
+				headers: { Accept: "application/json" },
+				signal: controller.signal,
+			});
+			if (!pollResp.ok) {
+				return {
+					ok: false,
+					errorCode: `ATOL_HTTP_${pollResp.status}`,
+					errorMessage: `Ошибка опроса задачи АТОЛ ${contextLabel}: HTTP ${pollResp.status}`,
+				};
+			}
+			parsedRaw = await pollResp.json();
+			rawData = isPlainRecord(parsedRaw) ? parsedRaw : {};
+			firstResult = extractAtolFirstResult(rawData);
+			statusStr = typeof firstResult.status === "string"
+				? firstResult.status
+				: typeof rawData.status === "string"
+					? rawData.status
+					: "";
+			if (Array.isArray(rawData.results) || statusStr === "ready" || statusStr === "error") {
+				break;
+			}
+		}
+
+		const resultPayload = isPlainRecord(firstResult.result) ? firstResult.result : firstResult;
+		const errorCode =
+			typeof resultPayload.errorCode === "number"
+				? resultPayload.errorCode
+				: typeof firstResult.errorCode === "number"
+					? firstResult.errorCode
+					: 0;
+		const errorDesc =
+			typeof firstResult.errorDescription === "string" && firstResult.errorDescription
+				? firstResult.errorDescription
+				: undefined;
+
+		if (errorCode !== 0 || statusStr === "error") {
+			const code = errorCode !== 0 ? `ATOL_ERR_${errorCode}` : "ATOL_TASK_ERROR";
 			return {
 				ok: false,
-				errorCode: `ATOL_ERR_${errorCode}`,
-				errorMessage: mapAtolErrorCode(errorCode),
+				errorCode: code,
+				errorMessage: errorDesc || mapAtolErrorCode(errorCode || 1),
+				firstResult: resultPayload,
+				rawData,
 			};
 		}
 
-		return { ok: true, firstResult, rawData };
+		return { ok: true, firstResult: resultPayload, rawData };
 	} finally {
 		clearTimeout(timeoutTimer);
 	}
@@ -304,6 +466,23 @@ export function formatShtrikhShiftPacket(
 	return formatShtrikhMCommandPacket(commandCode, Buffer.alloc(0), password);
 }
 
+const SHTRIKH_ENQ = 0x05;
+const SHTRIKH_ACK = 0x06;
+const SHTRIKH_NAK = 0x15;
+const SHTRIKH_STX = 0x02;
+
+function computeShtrikhLrc(frameWithoutLrc: Buffer): number {
+	let crc = 0;
+	for (let i = 1; i < frameWithoutLrc.length; i++) {
+		crc ^= frameWithoutLrc[i] ?? 0;
+	}
+	return crc;
+}
+
+/**
+ * Executes Shtrikh-M link-layer command exchange:
+ * `ENQ (0x05)` -> `NAK (0x15)` -> `STX packet` -> `ACK (0x06) + STX response + LRC` -> `ACK (0x06)`.
+ */
 export async function sendShtrikhCommand(
 	host: string,
 	port: number,
@@ -313,7 +492,10 @@ export async function sendShtrikhCommand(
 	return new Promise((resolve) => {
 		const socket = new net.Socket();
 		let hasResolved = false;
-		let response = Buffer.alloc(0);
+		let rx = Buffer.alloc(0);
+		let phase: "await_enq_reply" | "await_packet_ack" | "await_stx_frame" | "drain_buffered_stx" =
+			"await_enq_reply";
+		let packetSent = false;
 
 		const onDone = (res: {
 			success: boolean;
@@ -327,29 +509,128 @@ export async function sendShtrikhCommand(
 			resolve(res);
 		};
 
-		socket.setTimeout(timeoutMs);
-		socket.once("connect", () => {
-			socket.write(packet);
-		});
-		socket.on("data", (chunk) => {
-			const chunkBuf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-			response = Buffer.concat([response, chunkBuf]);
-			if (response.length >= 4) {
-				const length = response[1] ?? 0;
-				if (response.length >= length + 2) {
-					const errorCode = response[3] ?? 0;
+		const processRx = () => {
+			while (rx.length > 0 && !hasResolved) {
+				if (phase === "await_enq_reply") {
+					const b = rx[0];
+					if (b === undefined) break;
+					if (b === SHTRIKH_NAK) {
+						rx = rx.subarray(1);
+						phase = "await_packet_ack";
+						packetSent = true;
+						socket.write(packet);
+						continue;
+					}
+					if (b === SHTRIKH_ACK) {
+						rx = rx.subarray(1);
+						phase = "drain_buffered_stx";
+						continue;
+					}
+					if (b === SHTRIKH_STX) {
+						// Fallback for simplified peers that bypass ENQ/NAK and expect/send STX frame directly
+						phase = "await_stx_frame";
+						continue;
+					}
+					rx = rx.subarray(1);
+					continue;
+				}
+
+				if (phase === "drain_buffered_stx") {
+					if (rx[0] !== SHTRIKH_STX) {
+						rx = rx.subarray(1);
+						continue;
+					}
+					if (rx.length < 3) return;
+					const len = rx[1] ?? 0;
+					const frameLen = len + 3;
+					if (rx.length < frameLen) return;
+					rx = rx.subarray(frameLen);
+					socket.write(Buffer.from([SHTRIKH_ACK]));
+					phase = "await_enq_reply";
+					socket.write(Buffer.from([SHTRIKH_ENQ]));
+					continue;
+				}
+
+				if (phase === "await_packet_ack") {
+					const b = rx[0];
+					if (b === undefined) break;
+					if (b === SHTRIKH_ACK) {
+						rx = rx.subarray(1);
+						phase = "await_stx_frame";
+						continue;
+					}
+					if (b === SHTRIKH_NAK) {
+						onDone({
+							success: false,
+							errorCode: 0x4a,
+							errorMessage: "ШТРИХ-М отклонил команду (NAK / ошибка контрольной суммы)",
+						});
+						return;
+					}
+					if (b === SHTRIKH_STX) {
+						phase = "await_stx_frame";
+						continue;
+					}
+					rx = rx.subarray(1);
+					continue;
+				}
+
+				if (phase === "await_stx_frame") {
+					if (rx[0] !== SHTRIKH_STX) {
+						rx = rx.subarray(1);
+						continue;
+					}
+					if (rx.length < 3) return;
+					const length = rx[1] ?? 0;
+					const fullLen = length + 3; // STX + len + body(len) + LRC
+					if (rx.length < fullLen) return;
+
+					const frame = rx.subarray(0, fullLen);
+					rx = rx.subarray(fullLen);
+					const expectedLrc = computeShtrikhLrc(frame.subarray(0, fullLen - 1));
+					const actualLrc = frame[fullLen - 1] ?? 0;
+
+					if (expectedLrc !== actualLrc) {
+						socket.write(Buffer.from([SHTRIKH_NAK]));
+						onDone({
+							success: false,
+							errorCode: 0x4a,
+							errorMessage: mapShtrikhErrorCode(0x4a),
+							data: frame,
+						});
+						return;
+					}
+
+					socket.write(Buffer.from([SHTRIKH_ACK]));
+					if (!packetSent) {
+						packetSent = true;
+						socket.write(packet);
+					}
+
+					const errorCode = frame[3] ?? 0;
 					if (errorCode !== 0) {
 						onDone({
 							success: false,
 							errorCode,
 							errorMessage: mapShtrikhErrorCode(errorCode),
-							data: response,
+							data: frame,
 						});
 					} else {
-						onDone({ success: true, errorCode: 0, data: response });
+						onDone({ success: true, errorCode: 0, data: frame });
 					}
+					return;
 				}
 			}
+		};
+
+		socket.setTimeout(timeoutMs);
+		socket.once("connect", () => {
+			socket.write(Buffer.from([SHTRIKH_ENQ]));
+		});
+		socket.on("data", (chunk) => {
+			const chunkBuf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+			rx = Buffer.concat([rx, chunkBuf]);
+			processRx();
 		});
 		socket.once("timeout", () => {
 			onDone({
@@ -362,6 +643,14 @@ export async function sendShtrikhCommand(
 				success: false,
 				errorMessage: `Ошибка сокета ШТРИХ-М: ${err.message}`,
 			});
+		});
+		socket.once("end", () => {
+			if (!hasResolved) {
+				onDone({
+					success: false,
+					errorMessage: `ШТРИХ-М разорвал соединение до завершения ответа (${host}:${port})`,
+				});
+			}
 		});
 
 		try {

@@ -3,12 +3,74 @@
  */
 
 const net = require("node:net");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 
 const execFileAsync = promisify(execFile);
 const logger = createDesktopLogger("PrinterSerialBridge");
+
+const KNOWN_USB_SERIAL_VENDORS = {
+	"2912": "АТОЛ (ATOL)",
+	"0403": "FTDI",
+	"1A86": "WCH CH340",
+	"10C4": "Silicon Labs CP210x",
+};
+
+function parseUsbVidPid(pnpDeviceId) {
+	const match = String(pnpDeviceId || "").match(/VID_([0-9A-Fa-f]{4}).*PID_([0-9A-Fa-f]{4})/);
+	if (!match) return { vendorId: undefined, productId: undefined, chipVendor: undefined };
+	const vidHex = match[1].toUpperCase();
+	const pidHex = match[2].toUpperCase();
+	return {
+		vendorId: `0x${vidHex}`,
+		productId: `0x${pidHex}`,
+		chipVendor: KNOWN_USB_SERIAL_VENDORS[vidHex],
+	};
+}
+
+const WIN32_RAW_WRITEPRINTER_PS = [
+	"$ErrorActionPreference = 'Stop'",
+	"$code = @'",
+	"using System;",
+	"using System.Runtime.InteropServices;",
+	"public class DenteElectronRawPrinter {",
+	"  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]",
+	"  public class DOCINFOW { [MarshalAs(UnmanagedType.LPWStr)] public string pDocName; [MarshalAs(UnmanagedType.LPWStr)] public string pOutputFile; [MarshalAs(UnmanagedType.LPWStr)] public string pDataType; }",
+	'  [DllImport("winspool.Drv", EntryPoint="OpenPrinterW", SetLastError=true, CharSet=CharSet.Unicode)]',
+	"  public static extern bool OpenPrinter(string szPrinter, out IntPtr hPrinter, IntPtr pd);",
+	'  [DllImport("winspool.Drv", SetLastError=true)] public static extern bool ClosePrinter(IntPtr hPrinter);',
+	'  [DllImport("winspool.Drv", EntryPoint="StartDocPrinterW", SetLastError=true, CharSet=CharSet.Unicode)]',
+	"  public static extern bool StartDocPrinter(IntPtr hPrinter, int level, [In] DOCINFOW di);",
+	'  [DllImport("winspool.Drv", SetLastError=true)] public static extern bool EndDocPrinter(IntPtr hPrinter);',
+	'  [DllImport("winspool.Drv", SetLastError=true)] public static extern bool StartPagePrinter(IntPtr hPrinter);',
+	'  [DllImport("winspool.Drv", SetLastError=true)] public static extern bool EndPagePrinter(IntPtr hPrinter);',
+	'  [DllImport("winspool.Drv", SetLastError=true)]',
+	"  public static extern bool WritePrinter(IntPtr hPrinter, byte[] pBytes, int dwCount, out int dwWritten);",
+	"  public static int SendFile(string printerName, byte[] data, string docName) {",
+	"    IntPtr hPrinter;",
+	"    if (!OpenPrinter(printerName, out hPrinter, IntPtr.Zero)) throw new Exception(\"OpenPrinter failed: \" + Marshal.GetLastWin32Error());",
+	"    try {",
+	"      var di = new DOCINFOW { pDocName = docName, pDataType = \"RAW\" };",
+	"      if (!StartDocPrinter(hPrinter, 1, di)) throw new Exception(\"StartDocPrinter failed: \" + Marshal.GetLastWin32Error());",
+	"      try {",
+	"        if (!StartPagePrinter(hPrinter)) throw new Exception(\"StartPagePrinter failed: \" + Marshal.GetLastWin32Error());",
+	"        int written = 0;",
+	"        if (!WritePrinter(hPrinter, data, data.Length, out written)) throw new Exception(\"WritePrinter failed: \" + Marshal.GetLastWin32Error());",
+	"        EndPagePrinter(hPrinter);",
+	"        return written;",
+	"      } finally { EndDocPrinter(hPrinter); }",
+	"    } finally { ClosePrinter(hPrinter); }",
+	"  }",
+	"}",
+	"'@",
+	"Add-Type -TypeDefinition $code -Language CSharp",
+	"$bytes = [System.IO.File]::ReadAllBytes($env:DENTE_SPOOL_FILE)",
+	"[DenteElectronRawPrinter]::SendFile($env:DENTE_PRINTER_NAME, $bytes, $env:DENTE_DOC_NAME)",
+].join("\n");
 
 function getElectronBrowserWindow() {
 	try {
@@ -21,34 +83,86 @@ function getElectronBrowserWindow() {
 	}
 }
 
-async function getWindowsSerialPorts() {
+async function getWindowsSerialPorts(deps = {}) {
 	const ports = [];
-	if (process.platform !== "win32") {
+	const platform = deps.platform || process.platform;
+	if (platform !== "win32") {
 		return ports;
 	}
+	const runExecFile = typeof deps.execFileAsyncFn === "function" ? deps.execFileAsyncFn : execFileAsync;
+	const pnpByCom = new Map();
+
 	try {
-		const { stdout } = await execFileAsync(
+		const { stdout: pnpStdout } = await runExecFile(
+			"powershell.exe",
+			[
+				"-NoProfile",
+				"-NonInteractive",
+				"-Command",
+				"Get-CimInstance Win32_PnPEntity -Filter \"Name LIKE '%(COM%'\" | Select-Object Name,Manufacturer,DeviceID | ConvertTo-Json -Compress",
+			],
+			{ encoding: "utf8", timeout: 2500, windowsHide: true },
+		);
+		const trimmedPnp = String(pnpStdout || "").trim();
+		if (trimmedPnp) {
+			const parsed = JSON.parse(trimmedPnp);
+			const list = Array.isArray(parsed) ? parsed : [parsed];
+			for (const row of list) {
+				if (!row || typeof row.Name !== "string") continue;
+				const comMatch = row.Name.match(/\((COM\d+)\)/i);
+				if (!comMatch || !comMatch[1]) continue;
+				const portName = comMatch[1].toUpperCase();
+				const ids = parseUsbVidPid(row.DeviceID);
+				pnpByCom.set(portName, {
+					path: portName,
+					manufacturer: row.Manufacturer || ids.chipVendor || row.Name,
+					serialNumber: portName,
+					vendorId: ids.vendorId,
+					productId: ids.productId,
+					chipVendor: ids.chipVendor,
+					pnpDeviceId: row.DeviceID || undefined,
+				});
+			}
+		}
+	} catch (err) {
+		logger.debug("Win32_PnPEntity COM query failed; falling back to SERIALCOMM registry", {
+			error: err instanceof Error ? err.message : String(err),
+		});
+	}
+
+	try {
+		const { stdout } = await runExecFile(
 			"reg.exe",
 			["query", "HKLM\\HARDWARE\\DEVICEMAP\\SERIALCOMM"],
 			{ encoding: "utf8", timeout: 1500, windowsHide: true },
 		);
-		for (const line of stdout.split(/\r?\n/)) {
+		for (const line of String(stdout || "").split(/\r?\n/)) {
 			const match = line.trim().match(/\s+REG_SZ\s+(COM\d+)/i);
 			if (match && match[1]) {
 				const portName = match[1].toUpperCase();
-				ports.push({
-					path: portName,
-					manufacturer: "Serial Communication Port",
-					serialNumber: portName,
-					vendorId: undefined,
-					productId: undefined,
-				});
+				const existing = pnpByCom.get(portName);
+				if (existing) {
+					ports.push(existing);
+					pnpByCom.delete(portName);
+				} else {
+					ports.push({
+						path: portName,
+						manufacturer: "Serial Communication Port",
+						serialNumber: portName,
+						vendorId: undefined,
+						productId: undefined,
+					});
+				}
 			}
 		}
 	} catch (err) {
 		logger.debug("No Windows SERIALCOMM entries or registry query failed", {
 			error: err instanceof Error ? err.message : String(err),
 		});
+	}
+
+	for (const remaining of pnpByCom.values()) {
+		ports.push(remaining);
 	}
 	return ports;
 }
@@ -282,6 +396,61 @@ async function printDocumentSilent({
 	return { ...res, pageSize, landscape, copies };
 }
 
+async function printRawSpoolerBytes(
+	{ printerName, rawBuffer, docName = "DENTE ESC/POS Receipt" } = {},
+	deps = {},
+) {
+	if (!printerName || typeof printerName !== "string") {
+		return { success: false, error: "Не указано имя системного принтера для RAW-печати" };
+	}
+	const buf = Buffer.isBuffer(rawBuffer) ? rawBuffer : Buffer.from(rawBuffer || "");
+	if (buf.length === 0) {
+		return { success: false, error: "Пустой буфер RAW-печати" };
+	}
+	const platform = deps.platform || process.platform;
+	if (platform !== "win32") {
+		return { success: false, error: `RAW Winspool печать доступна только на win32 (текущая ОС: ${platform})` };
+	}
+
+	const runExecFile = typeof deps.execFileAsyncFn === "function" ? deps.execFileAsyncFn : execFileAsync;
+	const tempFile = path.join(os.tmpdir(), `dente_raw_${Date.now()}.bin`);
+	try {
+		fs.writeFileSync(tempFile, buf);
+		await runExecFile(
+			"powershell.exe",
+			["-NoProfile", "-NonInteractive", "-Command", WIN32_RAW_WRITEPRINTER_PS],
+			{
+				timeout: 5000,
+				windowsHide: true,
+				env: {
+					...process.env,
+					DENTE_PRINTER_NAME: printerName,
+					DENTE_SPOOL_FILE: tempFile,
+					DENTE_DOC_NAME: docName,
+				},
+			},
+		);
+		return {
+			success: true,
+			printedAt: new Date().toISOString(),
+			target: `winspool-raw://${printerName}`,
+			bytesSent: buf.length,
+			silent: true,
+		};
+	} catch (err) {
+		return {
+			success: false,
+			error: `Ошибка Win32 RAW-печати (${printerName}): ${err instanceof Error ? err.message : String(err)}`,
+		};
+	} finally {
+		try {
+			if (fs.existsSync(tempFile)) fs.unlinkSync(tempFile);
+		} catch {
+			// Best effort temp cleanup
+		}
+	}
+}
+
 async function printEscPosReceipt({
 	host,
 	port = 9100,
@@ -293,7 +462,17 @@ async function printEscPosReceipt({
 	widthMm = 80,
 	cutPaper = true,
 	timeoutMs = 3000,
-} = {}) {
+} = {}, deps = {}) {
+	let rawBuffer = null;
+	if (rawEscPosBase64) {
+		rawBuffer = Buffer.from(rawEscPosBase64, "base64");
+	} else if (!html && text !== undefined) {
+		const initCmd = Buffer.from([0x1b, 0x40]);
+		const textBuf = Buffer.from(text || "", "utf8");
+		const cutCmd = cutPaper ? Buffer.from([0x1d, 0x56, 0x00]) : Buffer.alloc(0);
+		rawBuffer = Buffer.concat([initCmd, textBuf, cutCmd]);
+	}
+
 	if (host && port) {
 		return new Promise((resolve) => {
 			const socket = new net.Socket();
@@ -316,16 +495,7 @@ async function printEscPosReceipt({
 			if (typeof timeout.unref === "function") timeout.unref();
 
 			socket.connect(port, host, () => {
-				let bufferToSend;
-				if (rawEscPosBase64) {
-					bufferToSend = Buffer.from(rawEscPosBase64, "base64");
-				} else {
-					const initCmd = Buffer.from([0x1b, 0x40]);
-					const textBuf = Buffer.from(text || "", "utf8");
-					const cutCmd = cutPaper ? Buffer.from([0x1d, 0x56, 0x00]) : Buffer.alloc(0);
-					bufferToSend = Buffer.concat([initCmd, textBuf, cutCmd]);
-				}
-
+				const bufferToSend = rawBuffer || Buffer.from([0x1b, 0x40]);
 				socket.write(bufferToSend, () => {
 					socket.end();
 					finish({
@@ -348,6 +518,10 @@ async function printEscPosReceipt({
 		});
 	}
 
+	if (printerName && rawBuffer && (deps.platform || process.platform) === "win32") {
+		return await printRawSpoolerBytes({ printerName, rawBuffer }, deps);
+	}
+
 	const fallbackHtml = text
 		? [
 				"<!DOCTYPE html><html><head><meta charset=\"utf-8\">",
@@ -368,8 +542,10 @@ async function printEscPosReceipt({
 }
 
 module.exports = {
+	parseUsbVidPid,
 	getWindowsSerialPorts,
 	getSystemPrinters,
+	printRawSpoolerBytes,
 	printThermalLabel,
 	printDocumentSilent,
 	printEscPosReceipt,

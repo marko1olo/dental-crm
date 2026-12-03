@@ -242,12 +242,13 @@ describe("Clinic Hardware & Peripheral Discovery Layer", () => {
 			assert.ok(typeof result.summary.printers === "number");
 		});
 
-		it("handles queryDeviceStatus gracefully for local devices", async () => {
+		it("handles queryDeviceStatus honestly without fabricating online status when unverified", async () => {
 			const status = await service.queryDeviceStatus({
 				deviceId: "test-device-1",
 			});
-			assert.equal(status.online, true);
-			assert.equal(status.status, "online");
+			assert.equal(status.online, false);
+			assert.equal(status.paperPresent, false);
+			assert.equal(status.status, "offline");
 		});
 
 		it("returns honest failure for offline/non-existent system spooler printer while building ESC/POS preview", async () => {

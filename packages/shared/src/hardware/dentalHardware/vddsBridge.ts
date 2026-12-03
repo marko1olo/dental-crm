@@ -6,6 +6,97 @@
 
 import type { VddsMediaDescriptor, VddsMediaResponse } from "./types.js";
 
+export interface VddsMmiConfig {
+	readonly patdatImportExe?: string | undefined;
+	readonly mmoInfExportExe?: string | undefined;
+	readonly mmoExportExe?: string | undefined;
+	readonly mmoViewExe?: string | undefined;
+	readonly rawSections: Record<string, Record<string, string>>;
+}
+
+/**
+ * Sanitizes and truncates VDDS-Media PATID strictly to <= 12 alphanumeric characters.
+ */
+export function sanitizeVddsPatId(patientId: string): string {
+	const cleaned = (patientId || "P001").replace(/[^a-zA-Z0-9_-]/g, "");
+	return (cleaned || "P001").slice(0, 12);
+}
+
+function formatBirthDateDdMmYyyy(rawInput?: string): string {
+	const digits = (rawInput || "19800101").replace(/\D/g, "");
+	if (digits.length === 8) {
+		return `${digits.slice(6, 8)}.${digits.slice(4, 6)}.${digits.slice(0, 4)}`;
+	}
+	return "01.01.1980";
+}
+
+/**
+ * Generates canonical VDDS-Media VDDSPAT.INI exchange file (`[PATIENT]`, `PATID <= 12`, `READY=0`).
+ */
+export function generateVddsPatIniContent(patient: VddsMediaDescriptor): string {
+	const patId = sanitizeVddsPatId(patient.patientId);
+	const formattedBirth = formatBirthDateDdMmYyyy(patient.birthDate);
+	const genderCode = patient.gender === "F" ? "W" : patient.gender === "M" ? "M" : "U";
+	const lines = [
+		"[PATIENT]",
+		`PATID=${patId}`,
+		`NAME=${patient.lastName || "Пациент"}`,
+		`VORNAME=${patient.firstName || ""}`,
+		`GEBDAT=${formattedBirth}`,
+		`GESCHLECHT=${genderCode}`,
+		"READY=0",
+	];
+	if (patient.toothCode) {
+		lines.push(`ZAHN=${patient.toothCode}`);
+	}
+	return `${lines.join("\r\n")}\r\n`;
+}
+
+/**
+ * Parses `C:\Windows\VDDS_MMI.INI` to discover registered imaging executables (`PATDATIMPORT`, `MMOVIEW`, etc.).
+ */
+export function parseVddsMmiIni(iniContent: string): VddsMmiConfig {
+	const rawSections: Record<string, Record<string, string>> = {};
+	let currentSection = "ROOT";
+	rawSections[currentSection] = {};
+
+	let patdatImportExe: string | undefined;
+	let mmoInfExportExe: string | undefined;
+	let mmoExportExe: string | undefined;
+	let mmoViewExe: string | undefined;
+
+	for (const rawLine of (iniContent || "").split(/\r?\n/)) {
+		const trimmed = rawLine.trim();
+		if (!trimmed || trimmed.startsWith(";") || trimmed.startsWith("#")) continue;
+		if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+			currentSection = trimmed.slice(1, -1).trim();
+			if (!rawSections[currentSection]) rawSections[currentSection] = {};
+			continue;
+		}
+		const eqIdx = trimmed.indexOf("=");
+		if (eqIdx === -1) continue;
+		const key = trimmed.slice(0, eqIdx).trim();
+		const val = trimmed.slice(eqIdx + 1).trim();
+		const sectionObj = rawSections[currentSection];
+		if (sectionObj) {
+			sectionObj[key] = val;
+		}
+		const upperKey = key.toUpperCase();
+		if (upperKey === "PATDATIMPORT" && val) patdatImportExe = val;
+		else if (upperKey === "MMOINFEXPORT" && val) mmoInfExportExe = val;
+		else if (upperKey === "MMOEXPORT" && val) mmoExportExe = val;
+		else if (upperKey === "MMOVIEW" && val) mmoViewExe = val;
+	}
+
+	return {
+		patdatImportExe,
+		mmoInfExportExe,
+		mmoExportExe,
+		mmoViewExe,
+		rawSections,
+	};
+}
+
 /**
  * Generates VDDS-Media 5/6 patient exchange file.
  */

@@ -6,8 +6,7 @@
  */
 
 import { and, eq } from "drizzle-orm";
-import { db } from "../../db/client.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import { cashBoxShifts } from "../../db/schema.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
@@ -54,8 +53,8 @@ export class FiscalHealthChecker {
 
 		if (organizationId) {
 			try {
-				const openShifts = await withTenantCtx(organizationId, async (tx) => {
-					return (tx ?? db)
+				const openShifts = await withTenantReadCtx(organizationId, async (tx) => {
+					return tx
 						.select({ openedAt: cashBoxShifts.openedAt })
 						.from(cashBoxShifts)
 						.where(

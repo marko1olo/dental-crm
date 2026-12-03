@@ -17,7 +17,7 @@ import { watch, type FSWatcher } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
 import { clinicTimeZone } from "../reports/managerReports/timezone.js";
 import {
@@ -451,8 +451,8 @@ export class VatechDirectBridgeService {
 
 		const relativePath = toNormalizedRelativePacsStoragePath(orgId, targetFile, "pacs");
 
-		// Авто-связывание пациента и атомарное сохранение в PostgreSQL внутри tenant context
-		const patientBinding = await withTenantCtx(orgId, async (tx) => {
+		// Авто-связывание пациента и атомарное сохранение в PostgreSQL внутри tenant context (диск уже скопирован выше)
+		const patientBinding = await withTenantWriteCtx(orgId, async (tx) => {
 			const resolvedBinding = await resolveOrAutoCreatePatientForDicom(
 				orgId,
 				{

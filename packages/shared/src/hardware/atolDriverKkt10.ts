@@ -103,6 +103,27 @@ export interface Atol10DeviceStatus {
 /**
  * Format Russian 54-FZ compliant ATOL 10 JSON command object.
  */
+const ATOL_VAT_TYPE_BY_TAG_1199: Record<number, string> = {
+	1: "vat20",
+	2: "vat10",
+	3: "vat120",
+	4: "vat110",
+	5: "vat0",
+	6: "none",
+	7: "vat5",
+	8: "vat7",
+	9: "vat105",
+	10: "vat107",
+};
+
+const ATOL_TAXATION_BY_TAG_1055: Record<number, string> = {
+	1: "osn",
+	2: "usnIncome",
+	4: "usnIncomeOutcome",
+	16: "esn",
+	32: "patent",
+};
+
 export function buildAtol10ReceiptJson(
 	req: Atol10FiscalReceiptRequest,
 	options: { machineUuid?: string } = {},
@@ -140,7 +161,7 @@ export function buildAtol10ReceiptJson(
 			paymentMethod: paymentMethodCode,
 			paymentObject: paymentSubjectCode,
 			tax: {
-				type: vatCode === 6 ? "none" : vatCode === 1 ? "vat20" : vatCode === 2 ? "vat10" : "vat0",
+				type: ATOL_VAT_TYPE_BY_TAG_1199[vatCode] ?? "none",
 			},
 		};
 
@@ -173,7 +194,7 @@ export function buildAtol10ReceiptJson(
 			type: operationMap[req.type] || "sell",
 			electronically: Boolean(req.electronical),
 			ignoreNonFiscalPrintErrors: Boolean(req.ignoreNonFiscalPrintErrors),
-			taxationType: taxationCode === 2 ? "usnIncome" : taxationCode === 4 ? "usnIncomeOutcome" : "osn",
+			taxationType: ATOL_TAXATION_BY_TAG_1055[taxationCode] ?? "usnIncome",
 			operator: {
 				name: req.operator.name,
 				vatin: req.operator.vatin || undefined,

@@ -163,7 +163,8 @@ export class FiscalReceiptFactory {
 
 	/**
 	 * Tag 1199: VAT rate:
-	 * 1 = 20%, 2 = 10%, 3 = 20/120, 4 = 10/110, 5 = 0%, 6 = Без НДС (Art. 149 Tax Code RF)
+	 * 1 = 20%, 2 = 10%, 3 = 20/120, 4 = 10/110, 5 = 0%, 6 = Без НДС (Art. 149 Tax Code RF),
+	 * 7 = 5%, 8 = 7%, 9 = 5/105, 10 = 7/107 (УСН 2025+)
 	 */
 	public static resolveTag1199(vatRate?: Ffd12VatRate | null): number {
 		switch (vatRate) {
@@ -177,6 +178,14 @@ export class FiscalReceiptFactory {
 				return 4;
 			case "vat_0":
 				return 5;
+			case "vat_5":
+				return 7;
+			case "vat_7":
+				return 8;
+			case "vat_5_105":
+				return 9;
+			case "vat_7_107":
+				return 10;
 			case "vat_none":
 			default:
 				return 6; // Без НДС для медицинских услуг
@@ -201,7 +210,7 @@ export class FiscalReceiptFactory {
 	}
 
 	/**
-	 * Tag 1055: Taxation system (1=OSN, 2=USN Income, 4=USN Income-Expense, 8=ESXN, 16=PSN)
+	 * Tag 1055: Taxation system (1=OSN, 2=USN Income, 4=USN Income-Expense, 16=ESXN, 32=PSN)
 	 */
 	public static resolveTag1055(taxation?: Ffd12TaxationSystem | null): number {
 		switch (taxation) {
@@ -212,9 +221,9 @@ export class FiscalReceiptFactory {
 			case "usn_income_expense":
 				return 4;
 			case "esxn":
-				return 8;
-			case "psn":
 				return 16;
+			case "psn":
+				return 32;
 			default:
 				return 2;
 		}

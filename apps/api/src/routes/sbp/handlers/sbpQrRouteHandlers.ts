@@ -1,13 +1,15 @@
-import { generateSbpDynamicQrSchema } from "@dental/shared";
+import { generateSbpDynamicQrSchema, SbpNotConfiguredError } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { requireResolvedOrganizationId } from "../../../security/tenantContext.js";
-import { withTenantWriteCtx } from "../../../db/rls.js";
-import { patientInvoices, sberbankTransactions } from "../../../db/schema.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
+import { organizations, patientInvoices, sberbankTransactions } from "../../../db/schema.js";
+import { safeLogError } from "../../../observability/logger.js";
+import { resolveOperationalVaultSecret } from "../../../services/settings/clinicSecretVaultService.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
 import { acquireSberTxAdvisoryLock } from "../../sberbankRoutes/sberbankUtils.js";
 import {
-	generateSbpDynamicQrService,
+	generateSbpDynamicQrAsyncService,
 	verifySbpPayloadService,
 } from "../sbpPaymentService.js";
 import { verifyPayloadBodySchema } from "../types.js";
@@ -65,7 +67,7 @@ export async function handleGenerateQr(
 		});
 	}
 
-	const outcome = await withTenantWriteCtx(orgId, async (tx) => {
+	const preflight = await withTenantReadCtx(orgId, async (tx) => {
 		const bodyPatientId =
 			parsed.data.patientId && isValidUuid(parsed.data.patientId)
 				? parsed.data.patientId
@@ -95,18 +97,80 @@ export async function handleGenerateQr(
 			resolvedVisitId = invoice.visitId ?? null;
 		}
 
-		const result = generateSbpDynamicQrService(parsed.data);
+		const [orgRow] = await tx
+			.select({ sbpWebhookSecret: organizations.sbpWebhookSecret })
+			.from(organizations)
+			.where(eq(organizations.id, orgId))
+			.limit(1);
 
-		if (resolvedPatientId) {
+		const readOptionalSbpSecret = async (secretKey: string) => {
+			try {
+				return await resolveOperationalVaultSecret(orgId, secretKey, { tx });
+			} catch (err: unknown) {
+				request.log.warn({ err, organizationId: orgId, secretKey }, "SBP vault secret lookup failed");
+				return null;
+			}
+		};
+		const [endpointSec, tokenSec, merchantSec] = await Promise.all([
+			readOptionalSbpSecret("acquiring.sbp.qrc_endpoint"),
+			readOptionalSbpSecret("acquiring.sbp.api_token"),
+			readOptionalSbpSecret("acquiring.sbp.merchant_id"),
+		]);
+
+		return {
+			status: "ok" as const,
+			validInvoiceId,
+			resolvedPatientId,
+			resolvedVisitId,
+			providerConfig: {
+				qrcEndpoint: endpointSec?.plaintext?.trim(),
+				apiToken: tokenSec?.plaintext?.trim(),
+				merchantId: merchantSec?.plaintext?.trim(),
+				hasClinicMerchantConfig: Boolean(
+					endpointSec?.plaintext?.trim() ||
+						merchantSec?.plaintext?.trim() ||
+						orgRow?.sbpWebhookSecret?.trim(),
+				),
+			},
+		};
+	});
+
+	if (preflight.status === "invoice_not_found") {
+		return reply.code(404).send({
+			error: "InvoiceNotFound",
+			message: "Счёт не найден в данной организации.",
+		});
+	}
+
+	let result;
+	try {
+		result = await generateSbpDynamicQrAsyncService(parsed.data, preflight.providerConfig);
+	} catch (err: unknown) {
+		if (err instanceof SbpNotConfiguredError) {
+			return reply.code(501).send({
+				error: "SbpNotConfiguredError",
+				message: err.message,
+			});
+		}
+		request.log.warn({ err: safeLogError(err) }, "[sbpQrRouteHandlers] SBP QR gateway failed");
+		return reply.code(502).send({
+			error: "SbpGatewayError",
+			message: err instanceof Error ? err.message : "Ошибка банковского шлюза СБП.",
+		});
+	}
+
+	if (preflight.resolvedPatientId) {
+		const patientIdToSave = preflight.resolvedPatientId;
+		await withTenantWriteCtx(orgId, async (tx) => {
 			await acquireSberTxAdvisoryLock(tx, orgId, result.operationId);
 			await tx
 				.insert(sberbankTransactions)
 				.values({
 					organizationId: orgId,
-					patientId: resolvedPatientId,
-					visitId: resolvedVisitId,
-					documentId: validInvoiceId,
-					invoiceId: validInvoiceId,
+					patientId: patientIdToSave,
+					visitId: preflight.resolvedVisitId,
+					documentId: preflight.validInvoiceId,
+					invoiceId: preflight.validInvoiceId,
 					orderId: result.operationId,
 					amountKopecks: parsed.data.amountKopecks,
 					status: "pending",
@@ -117,22 +181,13 @@ export async function handleGenerateQr(
 						sberbankTransactions.orderId,
 					],
 				});
-		}
-
-		return { status: "ok" as const, result };
-	});
-
-	if (outcome.status === "invoice_not_found") {
-		return reply.code(404).send({
-			error: "InvoiceNotFound",
-			message: "Счёт не найден в данной организации.",
 		});
 	}
 
 	reply.header("Idempotency-Key", idempotencyKey);
 	reply.header("X-Idempotency-Key", idempotencyKey);
 
-	return reply.code(201).send(outcome.result);
+	return reply.code(201).send(result);
 }
 
 /**

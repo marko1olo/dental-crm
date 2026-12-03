@@ -487,3 +487,47 @@ export function generateSberPayQrPayload(
 	const amountRub = formatKopecksToRubles(kopecksToSberAmount(amountKop));
 	return `https://qr.sberbank.ru/sbp/pay?tid=${merchantId}&order=${orderId}&sum=${amountRub}&cur=RUB&mcc=8021`;
 }
+
+export class SberPosTransportUnconfiguredError extends Error {
+	public readonly code = "POS_TERMINAL_UNCONFIGURED" as const;
+	constructor(message = "POS-пинпад не подключён: отсутствует локальный транспорт (sb_pilot / DualConnector / SmartPOS).") {
+		super(message);
+		this.name = "SberPosTransportUnconfiguredError";
+	}
+}
+
+export interface SberPosLocalBridgeTransport {
+	executePilotNt?(commandLine: string, config: SberPosTerminalConfig): Promise<SberPosTransactionResponse>;
+	executeDualConnector?(payload: Record<string, unknown>, config: SberPosTerminalConfig): Promise<SberPosTransactionResponse>;
+	executeSmartPos?(payload: Record<string, unknown>, config: SberPosTerminalConfig): Promise<SberPosTransactionResponse>;
+}
+
+/**
+ * Formats and dispatches a POS pinpad transaction strictly through a real transport bridge.
+ * Never fabricates RRN/AuthCode/PAN when hardware bridge is absent.
+ */
+export async function executeSberPosTerminalCommand(
+	config: SberPosTerminalConfig,
+	req: SberPosTransactionRequest,
+	transport?: SberPosLocalBridgeTransport | null,
+): Promise<SberPosTransactionResponse> {
+	if (!config.terminalId?.trim() || !config.merchantId?.trim()) {
+		throw new SberPosTransportUnconfiguredError("Не заданы Terminal ID (TID) или Merchant ID (MID) POS-пинпада.");
+	}
+	if (config.protocol === "pilot_nt") {
+		if (!transport?.executePilotNt) {
+			throw new SberPosTransportUnconfiguredError("Не подключён локальный транспорт Pilot-NT (sb_pilot.exe / libsb_pilot).");
+		}
+		return await transport.executePilotNt(buildPilotNtCommandPacket(config, req), config);
+	}
+	if (config.protocol === "dual_connector") {
+		if (!transport?.executeDualConnector) {
+			throw new SberPosTransportUnconfiguredError("Не подключён локальный транспорт DualConnector (INPAS).");
+		}
+		return await transport.executeDualConnector(buildDualConnectorCommand(config, req), config);
+	}
+	if (!transport?.executeSmartPos) {
+		throw new SberPosTransportUnconfiguredError("Не подключён локальный транспорт SmartPOS REST/WebSocket.");
+	}
+	return await transport.executeSmartPos(buildSmartPosPacket(config, req), config);
+}

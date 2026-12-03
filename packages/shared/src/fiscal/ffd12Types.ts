@@ -137,18 +137,19 @@ export type Ffd12AgentSign = z.infer<typeof ffd12AgentSignSchema>;
 
 /**
  * FFD 1.2 Tag 1055: Taxation System (Применяемая система налогообложения — СНО)
+ * Bitmask per FNS Order ED-7-20/662@ (bit 3 = 8 was abolished ENVD):
  * 1 = OSN (Общая — ОСН)
  * 2 = USN Income (УСН Доходы)
  * 4 = USN Income-Expense (УСН Доходы минус Расходы)
- * 8 = ESXN (Единый сельскохозяйственный налог)
- * 16 = PSN (Патентная система налогообложения — ПСН)
+ * 16 = ESXN (Единый сельскохозяйственный налог)
+ * 32 = PSN (Патентная система налогообложения — ПСН)
  */
 export const FFD12_TAG_1055_TAXATION_CODES = {
 	osn: 1,
 	usn_income: 2,
 	usn_income_expense: 4,
-	esxn: 8,
-	psn: 16,
+	esxn: 16,
+	psn: 32,
 } as const;
 
 export const ffd12TaxationSystemSchema = z.enum([
@@ -168,6 +169,10 @@ export type Ffd12TaxationSystem = z.infer<typeof ffd12TaxationSystemSchema>;
  * 4 = VAT 10/110 (расчетная)
  * 5 = VAT 0%
  * 6 = Without VAT (Без НДС — освобождение по пп. 2 п. 2 ст. 149 НК РФ для медуслуг)
+ * 7 = VAT 5% (УСН 2025+)
+ * 8 = VAT 7% (УСН 2025+)
+ * 9 = VAT 5/105 (расчетная УСН 2025+)
+ * 10 = VAT 7/107 (расчетная УСН 2025+)
  */
 export const FFD12_TAG_1199_VAT_CODES = {
 	vat_20: 1,
@@ -176,6 +181,10 @@ export const FFD12_TAG_1199_VAT_CODES = {
 	vat_10_110: 4,
 	vat_0: 5,
 	vat_none: 6,
+	vat_5: 7,
+	vat_7: 8,
+	vat_5_105: 9,
+	vat_7_107: 10,
 } as const;
 
 export const ffd12VatRateSchema = z.enum([
@@ -185,6 +194,10 @@ export const ffd12VatRateSchema = z.enum([
 	"vat_10_110",
 	"vat_0",
 	"vat_none",
+	"vat_5",
+	"vat_7",
+	"vat_5_105",
+	"vat_7_107",
 ]);
 export type Ffd12VatRate = z.infer<typeof ffd12VatRateSchema>;
 

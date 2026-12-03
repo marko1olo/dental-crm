@@ -54,12 +54,12 @@ describe("Shared Fiscal 54-FZ & FFD 1.2 Suite", () => {
 		assert.equal(FFD12_TAG_1212_SUBJECT_CODES.payment, 10);
 		assert.equal(FFD12_TAG_1212_SUBJECT_CODES.goods_with_marking, 32);
 
-		// Tag 1055: Taxation Systems
+		// Tag 1055: Taxation Systems (FNS Order ED-7-20/662@ bitmask: 8 was abolished ENVD)
 		assert.equal(FFD12_TAG_1055_TAXATION_CODES.osn, 1);
 		assert.equal(FFD12_TAG_1055_TAXATION_CODES.usn_income, 2);
 		assert.equal(FFD12_TAG_1055_TAXATION_CODES.usn_income_expense, 4);
-		assert.equal(FFD12_TAG_1055_TAXATION_CODES.esxn, 8);
-		assert.equal(FFD12_TAG_1055_TAXATION_CODES.psn, 16);
+		assert.equal(FFD12_TAG_1055_TAXATION_CODES.esxn, 16);
+		assert.equal(FFD12_TAG_1055_TAXATION_CODES.psn, 32);
 
 		// Tag 1199: VAT Rates
 		assert.equal(FFD12_TAG_1199_VAT_CODES.vat_20, 1);
@@ -68,6 +68,10 @@ describe("Shared Fiscal 54-FZ & FFD 1.2 Suite", () => {
 		assert.equal(FFD12_TAG_1199_VAT_CODES.vat_10_110, 4);
 		assert.equal(FFD12_TAG_1199_VAT_CODES.vat_0, 5);
 		assert.equal(FFD12_TAG_1199_VAT_CODES.vat_none, 6); // Без НДС ст. 149 НК РФ
+		assert.equal(FFD12_TAG_1199_VAT_CODES.vat_5, 7);
+		assert.equal(FFD12_TAG_1199_VAT_CODES.vat_7, 8);
+		assert.equal(FFD12_TAG_1199_VAT_CODES.vat_5_105, 9);
+		assert.equal(FFD12_TAG_1199_VAT_CODES.vat_7_107, 10);
 
 		// Tag 2108: Quantity Measures
 		assert.equal(FFD12_TAG_2108_MEASURE_CODES.piece, 0);

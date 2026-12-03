@@ -5,6 +5,7 @@
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import type { KktDeviceStatus, KktLanConfig } from "../types.js";
 import {
+	dispatchAtolSyncTask,
 	formatShtrikhMCommandPacket,
 	getDefaultKktConfig,
 	getKktModelDisplayName,
@@ -96,30 +97,25 @@ export async function checkKktDeviceStatus(
 
 	if (cfg.model === "atol_web_server" || cfg.model === "atol_json_tcp") {
 		try {
-			const controller = new AbortController();
-			const timeoutTimer = setTimeout(() => controller.abort(), cfg.timeoutMs || 3000);
-			let resp: Response;
-			try {
-				resp = await fetch(`http://${cfg.host}:${cfg.port}/operations/sync`, {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ type: "getDeviceStatus" }),
-					signal: controller.signal,
-				});
-			} finally {
-				clearTimeout(timeoutTimer);
-			}
+			const syncOutcome = await dispatchAtolSyncTask(
+				cfg,
+				{ type: "getDeviceStatus" },
+				"при проверке статуса ККТ",
+				cfg.timeoutMs || 3000,
+			);
+			const first = syncOutcome.ok
+				? syncOutcome.firstResult
+				: syncOutcome.firstResult;
 
-			if (resp.ok) {
-				const rawJson: unknown = await resp.json();
-				const data = isPlainRecord(rawJson) ? rawJson : {};
-				const results = Array.isArray(data.results)
-					? data.results.filter(isPlainRecord)
-					: [data];
-				const first = results[0] ?? {};
+			if (first && (Object.keys(first).length > 0 || syncOutcome.ok)) {
 				const deviceInfo = isPlainRecord(first.deviceInfo) ? first.deviceInfo : {};
 				const fnInfo = isPlainRecord(first.fnInfo) ? first.fnInfo : {};
-				const errorCode = typeof first.errorCode === "number" ? first.errorCode : 0;
+				const errorCode =
+					typeof first.errorCode === "number"
+						? first.errorCode
+						: syncOutcome.ok
+							? 0
+							: 1;
 
 				const paperOk =
 					deviceInfo.paperPresent !== undefined
@@ -153,7 +149,12 @@ export async function checkKktDeviceStatus(
 					),
 					lastCheckAt: now,
 					latencyMs: ping.latencyMs,
-					error: errorCode !== 0 ? mapAtolErrorCode(errorCode) : null,
+					error:
+						errorCode !== 0
+							? mapAtolErrorCode(errorCode)
+							: syncOutcome.ok
+								? null
+								: syncOutcome.errorMessage,
 				};
 			}
 		} catch (err: unknown) {

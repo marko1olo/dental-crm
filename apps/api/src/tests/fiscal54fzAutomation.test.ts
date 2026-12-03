@@ -94,15 +94,17 @@ describe("1. Statutory 54-FZ FFD 1.2 Fiscal Tags & Split Engine Unit Tests", () 
 		assert.equal(FFD12_TAG_1212_SUBJECT_CODES.payment, 10);
 	});
 
-	test("c. Tag 1055 (Применяемая СНО) resolves OSN, USN, ESXN, PSN", () => {
+	test("c. Tag 1055 (Применяемая СНО) resolves OSN, USN, ESXN, PSN per FNS bitmask", () => {
 		assert.equal(Fiscal54FzService.resolveTag1055("osn"), 1);
 		assert.equal(Fiscal54FzService.resolveTag1055("usn_income"), 2);
 		assert.equal(Fiscal54FzService.resolveTag1055("usn_income_expense"), 4);
-		assert.equal(Fiscal54FzService.resolveTag1055("esxn"), 8);
-		assert.equal(Fiscal54FzService.resolveTag1055("psn"), 16);
+		assert.equal(Fiscal54FzService.resolveTag1055("esxn"), 16);
+		assert.equal(Fiscal54FzService.resolveTag1055("psn"), 32);
 
 		assert.equal(FFD12_TAG_1055_TAXATION_CODES.usn_income, 2);
 		assert.equal(FFD12_TAG_1055_TAXATION_CODES.usn_income_expense, 4);
+		assert.equal(FFD12_TAG_1055_TAXATION_CODES.esxn, 16);
+		assert.equal(FFD12_TAG_1055_TAXATION_CODES.psn, 32);
 	});
 
 	test("d. Tag 1054, Tag 1199, Tag 2108 resolve statutory values", () => {
@@ -110,6 +112,10 @@ describe("1. Statutory 54-FZ FFD 1.2 Fiscal Tags & Split Engine Unit Tests", () 
 		assert.equal(Fiscal54FzService.resolveTag1054("income_return"), 2);
 		assert.equal(Fiscal54FzService.resolveTag1199("vat_none"), 6); // Без НДС ст. 149
 		assert.equal(Fiscal54FzService.resolveTag1199("vat_20"), 1);
+		assert.equal(Fiscal54FzService.resolveTag1199("vat_5"), 7);
+		assert.equal(Fiscal54FzService.resolveTag1199("vat_7"), 8);
+		assert.equal(Fiscal54FzService.resolveTag1199("vat_5_105"), 9);
+		assert.equal(Fiscal54FzService.resolveTag1199("vat_7_107"), 10);
 		assert.equal(Fiscal54FzService.resolveTag2108("piece"), 0);
 		assert.equal(Fiscal54FzService.resolveTag2108("gram"), 10);
 	});
@@ -484,7 +490,7 @@ describe("2. Sberbank POS Terminal & SberPay QR Webhook Integration Tests", () =
 				),
 		);
 		assert.ok(pRow);
-		assert.equal(pRow.amountRub, 4500);
+		assert.equal(pRow.amountKopecks, 450000);
 		assert.equal(pRow.method, "card");
 		assert.equal(pRow.status, "paid");
 

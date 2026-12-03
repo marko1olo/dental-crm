@@ -48,7 +48,7 @@ export async function registerSberbankStatusRoutes(app: FastifyInstance): Promis
 
 			let client: SberbankClient;
 			try {
-				client = new SberbankClient();
+				client = await SberbankClient.forOrganization(orgId);
 			} catch {
 				return reply.status(501).send({
 					error: "PaymentGatewayNotConfigured",
@@ -116,7 +116,7 @@ export async function registerSberbankStatusRoutes(app: FastifyInstance): Promis
 
 			let client: SberbankClient;
 			try {
-				client = new SberbankClient();
+				client = await SberbankClient.forOrganization(orgId);
 			} catch {
 				return reply.status(501).send({
 					error: "PaymentGatewayNotConfigured",

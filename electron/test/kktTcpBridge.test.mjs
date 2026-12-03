@@ -1,22 +1,58 @@
 import assert from "node:assert/strict";
+import http from "node:http";
 import net from "node:net";
 import test from "node:test";
+import { createRequire } from "node:module";
 import {
 	printFiscalReceiptTcpSocket,
 	printAtol10FiscalReceipt,
 	printShtrihMFiscalReceipt,
 } from "../main.cjs";
 
-function createOneShotTcpServer(onRequest) {
+const require = createRequire(import.meta.url);
+const { computeXorChecksum, encodeWindows1251 } = require("../src/kktProtocolFramingCjs.cjs");
+
+function startHttpServer(handler) {
+	return new Promise((resolve) => {
+		const server = http.createServer(handler);
+		server.listen(0, "127.0.0.1", () => {
+			const addr = server.address();
+			resolve({ server, port: typeof addr === "object" && addr ? addr.port : 0 });
+		});
+	});
+}
+
+function startShtrihMockServer(onPacket) {
 	return new Promise((resolve) => {
 		const server = net.createServer((socket) => {
-			let received = Buffer.alloc(0);
+			let rx = Buffer.alloc(0);
 			socket.on("data", (chunk) => {
-				received = Buffer.concat([received, chunk]);
-				const response = onRequest(received, socket);
-				if (response) {
-					socket.write(response);
-					socket.end();
+				rx = Buffer.concat([rx, chunk]);
+				while (rx.length > 0) {
+					if (rx[0] === 0x05) {
+						rx = rx.subarray(1);
+						socket.write(Buffer.from([0x15])); // NAK: idle & ready for command
+						continue;
+					}
+					if (rx[0] === 0x06) {
+						rx = rx.subarray(1);
+						continue;
+					}
+					if (rx[0] === 0x02) {
+						if (rx.length < 3) return;
+						const len = rx[1];
+						const fullLen = len + 3;
+						if (rx.length < fullLen) return;
+						const pkt = rx.subarray(0, fullLen);
+						rx = rx.subarray(fullLen);
+						socket.write(Buffer.from([0x06])); // ACK
+						const reply = onPacket(pkt);
+						if (reply) {
+							socket.write(reply);
+						}
+						continue;
+					}
+					rx = rx.subarray(1);
 				}
 			});
 		});
@@ -27,38 +63,75 @@ function createOneShotTcpServer(onRequest) {
 	});
 }
 
-test("Electron KKT TCP Driver Bridge (ATOL & Shtrikh-M)", async (t) => {
-	await t.test("ATOL JSON TCP response with errorCode=0 returns success: true and parsed fiscalParams", async () => {
-		let capturedPacket = Buffer.alloc(0);
-		const { server, port } = await createOneShotTcpServer((buf) => {
-			capturedPacket = buf;
-			return Buffer.from(
-				JSON.stringify({
-					results: [
-						{
-							errorCode: 0,
-							fiscalParams: {
-								fiscalDocumentNumber: 1245,
-								fiscalDocumentSign: "3910482756",
-								fnNumber: "9960440302145896",
-								registrationNumber: "0010670000012345",
-								shiftNumber: 18,
+function buildShtrihReply(cmd, errorCode, extraPayload = Buffer.alloc(0)) {
+	const header = Buffer.from([0x02, 3 + extraPayload.length, cmd, errorCode, 30]);
+	const frame = Buffer.concat([header, extraPayload]);
+	const crc = computeXorChecksum(frame, 1, frame.length);
+	return Buffer.concat([frame, Buffer.from([crc])]);
+}
+
+test("Electron KKT Hardware Driver Bridge (ATOL v2 HTTP & Shtrikh-M CP1251 + Handshake)", async (t) => {
+	await t.test("ATOL v2 POST /api/v2/requests + GET /api/v2/requests/{uuid} sends SNO & USN VAT 5% and parses fiscalParams", async () => {
+		let postedPath = "";
+		let postedBody = null;
+		let polledUuidPath = "";
+		const pending = new Map();
+
+		const { server, port } = await startHttpServer((req, res) => {
+			if (req.method === "POST" && req.url === "/api/v2/requests") {
+				postedPath = req.url;
+				const chunks = [];
+				req.on("data", (c) => chunks.push(c));
+				req.on("end", () => {
+					postedBody = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+					pending.set(postedBody.uuid, {
+						status: "ready",
+						results: [
+							{
+								errorCode: 0,
+								fiscalParams: {
+									fiscalDocumentNumber: 1245,
+									fiscalDocumentSign: "3910482756",
+									fnNumber: "9960440302145896",
+									registrationNumber: "0010670000012345",
+									shiftNumber: 18,
+								},
 							},
-						},
-					],
-				}),
-				"utf8",
-			);
+						],
+					});
+					res.writeHead(201, { "Content-Type": "application/json" });
+					res.end(JSON.stringify({ status: "wait", uuid: postedBody.uuid }));
+				});
+				return;
+			}
+			if (req.method === "GET" && req.url?.startsWith("/api/v2/requests/")) {
+				polledUuidPath = req.url;
+				const uuid = decodeURIComponent(req.url.slice("/api/v2/requests/".length));
+				res.writeHead(200, { "Content-Type": "application/json" });
+				res.end(JSON.stringify(pending.get(uuid) || { status: "error", errorCode: 1 }));
+				return;
+			}
+			res.writeHead(404);
+			res.end();
 		});
 
 		try {
 			const res = await printAtol10FiscalReceipt({
 				host: "127.0.0.1",
 				port,
-				payloadJson: JSON.stringify({ cashierName: "Иванова А. С.", totalRub: 4500 }),
-				timeoutMs: 1500,
+				payloadJson: JSON.stringify({
+					cashierName: "Иванова А. С.",
+					taxationSystem: "psn",
+					totalKopecks: 450000,
+					items: [{ name: "Гигиена", priceKopecks: 450000, quantity: 1, amountKopecks: 450000, vatRate: "vat_5" }],
+				}),
+				timeoutMs: 2500,
 			});
 
+			assert.equal(postedPath, "/api/v2/requests");
+			assert.equal(polledUuidPath, `/api/v2/requests/${postedBody.uuid}`);
+			assert.equal(postedBody.request.taxationType, "patent");
+			assert.equal(postedBody.request.items[0].tax.type, "vat5");
 			assert.equal(res.success, true);
 			assert.equal(res.status, "printed");
 			assert.equal(res.fiscalDocNum, "1245");
@@ -67,16 +140,18 @@ test("Electron KKT TCP Driver Bridge (ATOL & Shtrikh-M)", async (t) => {
 			assert.equal(res.kktSerialNumber, "0010670000012345");
 			assert.equal(res.shiftNum, 18);
 			assert.ok(res.qrString?.includes("fn=9960440302145896"));
-			assert.ok(capturedPacket.includes(Buffer.from("ATOL", "utf8")));
 		} finally {
 			server.close();
 		}
 	});
 
-	await t.test("ATOL HTTP-over-TCP response with errorCode!=0 returns hardware_offline with mapped error", async () => {
-		const { server, port } = await createOneShotTcpServer(() => {
-			const body = JSON.stringify({ results: [{ errorCode: 2 }] });
-			return Buffer.from(`HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n${body}`, "utf8");
+	await t.test("ATOL v2 response with errorCode!=0 returns hardware_offline with mapped error", async () => {
+		const { server, port } = await startHttpServer((req, res) => {
+			req.resume();
+			req.on("end", () => {
+				res.writeHead(200, { "Content-Type": "application/json" });
+				res.end(JSON.stringify({ results: [{ errorCode: 2 }] }));
+			});
 		});
 
 		try {
@@ -96,28 +171,39 @@ test("Electron KKT TCP Driver Bridge (ATOL & Shtrikh-M)", async (t) => {
 		}
 	});
 
-	await t.test("Shtrikh-M binary frame with errorCode=0 extracts FD/FPD and returns success: true", async () => {
-		const { server, port } = await createOneShotTcpServer(() => {
-			// Frame: [0x02, len=13, cmd=0x85, err=0x00, operator=0x1e, fd(4 LE), fpd(4 LE), crc]
-			const frame = Buffer.alloc(15, 0);
-			frame[0] = 0x02;
-			frame[1] = 13;
-			frame[2] = 0x85;
-			frame[3] = 0x00;
-			frame[4] = 30;
-			frame.writeUInt32LE(7788, 5);
-			frame.writeUInt32LE(987654321, 9);
-			frame[14] = 0x55;
-			return frame;
+	await t.test("Shtrikh-M executes ENQ/NAK/ACK handshake + 0x8D/0x80(CP1251)/0x85 and extracts FD/FPD", async () => {
+		const capturedCommands = [];
+		let capturedNameBytes = Buffer.alloc(0);
+
+		const { server, port } = await startShtrihMockServer((pkt) => {
+			const cmd = pkt[2];
+			capturedCommands.push(cmd);
+			if (cmd === 0x80) {
+				capturedNameBytes = pkt.subarray(2 + 1 + 4 + 15, 2 + 1 + 4 + 15 + 40);
+			}
+			if (cmd === 0x85) {
+				const fdFpd = Buffer.alloc(8);
+				fdFpd.writeUInt32LE(7788, 0);
+				fdFpd.writeUInt32LE(987654321, 4);
+				return buildShtrihReply(0x85, 0x00, fdFpd);
+			}
+			return buildShtrihReply(cmd, 0x00);
 		});
 
 		try {
 			const res = await printShtrihMFiscalReceipt({
 				host: "127.0.0.1",
 				port,
-				payloadJson: JSON.stringify({ cashierName: "Петров П. П.", totalRub: 3500 }),
+				payloadJson: JSON.stringify({
+					cashierName: "Петров П. П.",
+					totalKopecks: 350000,
+					items: [{ name: "Осмотр", priceKopecks: 350000, quantity: 1 }],
+				}),
 			});
 
+			assert.deepEqual(capturedCommands, [0x8d, 0x80, 0x85]);
+			const expectedCp1251 = encodeWindows1251("Осмотр");
+			assert.deepEqual(capturedNameBytes.subarray(0, expectedCp1251.length), expectedCp1251);
 			assert.equal(res.success, true);
 			assert.equal(res.status, "printed");
 			assert.equal(res.errorCode, 0);
@@ -129,10 +215,7 @@ test("Electron KKT TCP Driver Bridge (ATOL & Shtrikh-M)", async (t) => {
 	});
 
 	await t.test("Shtrikh-M binary frame with non-zero errorCode returns hardware_offline", async () => {
-		const { server, port } = await createOneShotTcpServer(() => {
-			// errorCode = 0x04 (Out of paper)
-			return Buffer.from([0x02, 0x03, 0x85, 0x04, 0x1e, 0x9c]);
-		});
+		const { server, port } = await startShtrihMockServer((pkt) => buildShtrihReply(pkt[2], 0x04));
 
 		try {
 			const res = await printShtrihMFiscalReceipt({
@@ -151,7 +234,6 @@ test("Electron KKT TCP Driver Bridge (ATOL & Shtrikh-M)", async (t) => {
 	});
 
 	await t.test("Unreachable TCP port returns hardware_offline honestly", async () => {
-		// Reserve and immediately close an ephemeral port so nothing listens on it
 		const probeServer = net.createServer();
 		await new Promise((r) => probeServer.listen(0, "127.0.0.1", r));
 		const addr = probeServer.address();

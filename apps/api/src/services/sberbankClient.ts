@@ -1,5 +1,11 @@
 import { z } from "zod";
+import type { TenantDb } from "../db/client.js";
+import { withTenantReadCtx } from "../db/rls.js";
 import { outboundCircuitBreakerRegistry } from "../lib/outboundCircuitBreaker.js";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
+import { resolveOperationalVaultSecret } from "./settings/clinicSecretVaultService.js";
+
+const logger = createApiLogger("sberbankClient");
 
 const SBERBANK_TEST_URL = "https://3dsec.sberbank.ru/payment/rest/";
 const SBERBANK_PROD_URL = "https://securepayments.sberbank.ru/payment/rest/";
@@ -49,20 +55,29 @@ export type SberbankOperationResponse = z.infer<
 	typeof SberbankOperationResponseSchema
 >;
 
+export interface SberbankClientConfig {
+	readonly userName?: string | undefined;
+	readonly password?: string | undefined;
+	readonly token?: string | undefined;
+	readonly isTestMode?: boolean | undefined;
+}
+
 export class SberbankClient {
 	private baseUrl: string;
 	private userName: string;
 	private password?: string | undefined;
 	private token?: string | undefined;
 
-	constructor() {
-		// Поддержка переключения на тестовый контур
-		const isTestMode = process.env.SBERBANK_IS_TEST_MODE === "true";
+	constructor(config?: SberbankClientConfig) {
+		const isTestMode =
+			config?.isTestMode !== undefined
+				? config.isTestMode
+				: process.env.SBERBANK_IS_TEST_MODE === "true";
 		this.baseUrl = isTestMode ? SBERBANK_TEST_URL : SBERBANK_PROD_URL;
 
-		const user = process.env.SBERBANK_TERMINAL_USER?.trim();
-		const pass = process.env.SBERBANK_TERMINAL_PASSWORD?.trim();
-		const token = process.env.SBERBANK_TERMINAL_TOKEN?.trim();
+		const user = config?.userName?.trim() || process.env.SBERBANK_TERMINAL_USER?.trim();
+		const pass = config?.password?.trim() || process.env.SBERBANK_TERMINAL_PASSWORD?.trim();
+		const token = config?.token?.trim() || process.env.SBERBANK_TERMINAL_TOKEN?.trim();
 
 		if (!user && !token) {
 			throw new Error("Не настроены параметры доступа к эквайрингу Сбербанка: задайте логин терминала или токен.");
@@ -71,6 +86,51 @@ export class SberbankClient {
 		this.userName = user ?? "";
 		this.password = pass;
 		this.token = token;
+	}
+
+	/**
+	 * Resolves Sberbank acquiring credentials from per-tenant `ClinicSecretVaultService`
+	 * (`acquiring.sberbank.*`) with compatible fallback to `process.env.SBERBANK_TERMINAL_*`.
+	 */
+	public static async forOrganization(
+		organizationId: string,
+		options?: { tx?: TenantDb | undefined },
+	): Promise<SberbankClient> {
+		const resolveInTx = async (tx: TenantDb) => {
+			const safeGet = async (key: string) => {
+				try {
+					const found = await resolveOperationalVaultSecret(organizationId, key, { tx });
+					return found?.plaintext?.trim() || undefined;
+				} catch (err: unknown) {
+					logger.warn(
+						{ err: safeLogError(err), organizationId, secretKey: key },
+						"Failed to resolve Sberbank secret from ClinicSecretVaultService; checking env fallback",
+					);
+					return undefined;
+				}
+			};
+			const [userName, password, token, isTestModeRaw] = await Promise.all([
+				safeGet("acquiring.sberbank.user"),
+				safeGet("acquiring.sberbank.password"),
+				safeGet("acquiring.sberbank.token"),
+				safeGet("acquiring.sberbank.is_test_mode"),
+			]);
+			return {
+				userName,
+				password,
+				token,
+				isTestMode:
+					isTestModeRaw !== undefined
+						? isTestModeRaw.toLowerCase() === "true" || isTestModeRaw === "1"
+						: undefined,
+			};
+		};
+
+		const resolved = options?.tx
+			? await resolveInTx(options.tx)
+			: await withTenantReadCtx(organizationId, resolveInTx);
+
+		return new SberbankClient(resolved);
 	}
 
 	/**

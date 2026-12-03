@@ -37,6 +37,7 @@ export const STATUS_PROCESSING_FAILURE = 0x0110;
 // ─── 4. STORAGE & VERIFICATION SOP CLASSES ──────────────────────────────────
 
 export const SOP_CLASS_VERIFICATION = "1.2.840.10008.1.1"; // C-ECHO
+export const SOP_CLASS_MODALITY_WORKLIST_FIND = "1.2.840.10008.5.1.4.31"; // Modality Worklist C-FIND
 export const SOP_CLASS_CT_IMAGE_STORAGE = "1.2.840.10008.5.1.4.1.1.2"; // Vatech PaX-i 3D, Picasso Trio, Smart Plus
 export const SOP_CLASS_ENHANCED_CT_IMAGE_STORAGE = "1.2.840.10008.5.1.4.1.1.2.1";
 export const SOP_CLASS_SECONDARY_CAPTURE_IMAGE_STORAGE = "1.2.840.10008.5.1.4.1.1.7"; // Secondary Capture (SC)
@@ -65,7 +66,9 @@ export const SUPPORTED_STORAGE_SOP_CLASSES: ReadonlySet<string> = new Set([
 	SOP_CLASS_VL_ENDOSCOPIC_IMAGE_STORAGE,
 ]);
 
-// ─── 5. TRANSFER SYNTAXES ───────────────────────────────────────────────────
+export const SUPPORTED_WORKLIST_SOP_CLASSES: ReadonlySet<string> = new Set([
+	SOP_CLASS_MODALITY_WORKLIST_FIND,
+]);
 
 export const TRANSFER_SYNTAX_IMPLICIT_VR_LITTLE_ENDIAN = "1.2.840.10008.1.2";
 export const TRANSFER_SYNTAX_EXPLICIT_VR_LITTLE_ENDIAN = "1.2.840.10008.1.2.1";

@@ -52,61 +52,80 @@ describe("54-FZ FiscalResilienceService Modular Decomposition & Anti-Double-Char
 
 	before(async () => {
 		process.env.NODE_ENV = "test";
+		const pendingAtolRequests = new Map<string, Record<string, unknown>>();
 		mockKktServer = http.createServer((req, res) => {
-			if (req.method === "POST" && req.url === "/operations/sync") {
+			const urlPath = req.url ?? "";
+			if (req.method === "POST" && urlPath === "/api/v2/requests") {
 				const chunks: Buffer[] = [];
 				req.on("data", (chunk: Buffer) => chunks.push(chunk));
 				req.on("end", () => {
 					let reqType = "getDeviceStatus";
+					let reqUuid = "";
 					try {
 						const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-						if (parsed && typeof parsed === "object" && "type" in parsed && typeof parsed.type === "string") {
-							reqType = parsed.type;
+						if (parsed && typeof parsed === "object") {
+							const rec = parsed as Record<string, unknown>;
+							if (typeof rec.uuid === "string") reqUuid = rec.uuid;
+							const inner = rec.request;
+							if (inner && typeof inner === "object" && !Array.isArray(inner) && typeof (inner as Record<string, unknown>).type === "string") {
+								reqType = (inner as Record<string, unknown>).type as string;
+							} else if (typeof rec.type === "string") {
+								reqType = rec.type;
+							}
 						}
 					} catch {
 						reqType = "getDeviceStatus";
 					}
-					res.writeHead(200, { "Content-Type": "application/json" });
-					if (reqType === "getDeviceStatus") {
-						res.end(
-							JSON.stringify({
-								results: [
-									{
-										errorCode: 0,
+
+					const readyResult =
+						reqType === "getDeviceStatus"
+							? {
+									errorCode: 0,
+									modelName: "АТОЛ 27Ф",
+									deviceInfo: {
+										paperPresent: true,
+										coverClosed: true,
 										modelName: "АТОЛ 27Ф",
-										deviceInfo: {
-											paperPresent: true,
-											coverClosed: true,
-											modelName: "АТОЛ 27Ф",
-											firmwareVersion: "5.8.20",
-											serialNumber: "0010670000012345",
-										},
-										fnInfo: {
-											fnPresent: true,
-											fiscalized: true,
-											fnNumber: "9960440302145896",
-										},
+										firmwareVersion: "5.8.20",
+										serialNumber: "0010670000012345",
 									},
-								],
-							}),
-						);
-						return;
-					}
-					res.end(
-						JSON.stringify({
-							results: [
-								{
+									fnInfo: {
+										fnPresent: true,
+										fiscalized: true,
+										fnNumber: "9960440302145896",
+									},
+								}
+							: {
 									errorCode: 0,
 									fiscalParams: {
 										fiscalDocumentNumber: "1001",
 										fiscalDocumentSign: "1234567890",
 										fnNumber: "9960440302145896",
 									},
-								},
-							],
-						}),
-					);
+								};
+
+					if (reqUuid && reqType !== "getDeviceStatus") {
+						pendingAtolRequests.set(reqUuid, readyResult);
+						res.writeHead(201, { "Content-Type": "application/json" });
+						res.end(JSON.stringify({ status: "wait", uuid: reqUuid }));
+						return;
+					}
+
+					res.writeHead(200, { "Content-Type": "application/json" });
+					res.end(JSON.stringify({ results: [readyResult] }));
 				});
+				return;
+			}
+			if (req.method === "GET" && urlPath.startsWith("/api/v2/requests/")) {
+				const uuid = decodeURIComponent(urlPath.slice("/api/v2/requests/".length));
+				const readyResult = pendingAtolRequests.get(uuid);
+				res.writeHead(200, { "Content-Type": "application/json" });
+				if (!readyResult) {
+					res.end(JSON.stringify({ status: "error", errorCode: 1 }));
+					return;
+				}
+				pendingAtolRequests.delete(uuid);
+				res.end(JSON.stringify({ status: "ready", results: [readyResult] }));
 				return;
 			}
 			res.writeHead(404);
@@ -248,7 +267,7 @@ describe("54-FZ FiscalResilienceService Modular Decomposition & Anti-Double-Char
 		const input: FiscalCheckoutInput = {
 			organizationId: ORG_ID,
 			patientId: PATIENT_ID,
-			amountRub: 4500,
+			amountKopecks: 450000,
 			method: "card",
 			cashierFullName: "Петрова Е. В.",
 			clientContact: "+79165554433",

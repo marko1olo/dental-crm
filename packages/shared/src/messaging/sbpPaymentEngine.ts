@@ -511,6 +511,14 @@ export function generateSbpPaymentPackage(
 
 // ─── Extended SBP Split Tender & Dynamic QR Models (Consolidated SSOT) ───
 
+export class SbpNotConfiguredError extends Error {
+	public readonly code = "SbpNotConfigured" as const;
+	constructor(message = "Платёжный шлюз СБП не настроен: отсутствует зарегистрированный провайдер или банковский QR.") {
+		super(message);
+		this.name = "SbpNotConfiguredError";
+	}
+}
+
 export interface SbpDynamicQrParams {
 	readonly sumRub: number;
 	readonly orderId: string;
@@ -520,6 +528,11 @@ export interface SbpDynamicQrParams {
 	readonly sbpMemberId?: string | undefined;
 	readonly ttlMinutes?: number | undefined;
 	readonly clinicName?: string | undefined;
+	/** Genuine bank-issued SBP QR URL (`qrcId` URL returned by bank API). */
+	readonly providerUrl?: string | undefined;
+	/** Explicit strict guard: rejects synthetic `qr.nspk.ru` URLs when `providerUrl` is absent unless `allowDemoFallback` is true. */
+	readonly strictProductionMode?: boolean | undefined;
+	readonly allowDemoFallback?: boolean | undefined;
 }
 
 export interface SbpDynamicQrResult {
@@ -653,21 +666,32 @@ export function generateDynamicSbpQrPayload(params: SbpDynamicQrParams): SbpDyna
 			`Сумма динамического QR-кода СБП должна быть строго больше 0 копеек (получено: ${params.sumRub} ₽ / ${sumKopecks} коп.)`,
 		);
 	}
+	if (params.strictProductionMode && !params.providerUrl?.trim() && !params.allowDemoFallback) {
+		throw new SbpNotConfiguredError();
+	}
+
 	const sumRub = kopecksToRubles(sumKopecks);
 	const orderId = params.orderId?.trim() || `ORD-${Date.now().toString(36).toUpperCase()}`;
 	const qrId = `SBP-${orderId}-${Date.now().toString(36).toUpperCase()}`;
 	const ttl = params.ttlMinutes ?? 15; // default 15 minutes
 	const expiresAtIso = new Date(Date.now() + ttl * 60 * 1000).toISOString();
 
-	const merchantId = params.merchantId || "100000000001";
-	const bankId = params.bankId || "100000000111";
+	const merchantId = params.merchantId?.trim() || "100000000001";
+	const bankId = params.bankId?.trim() || "100000000111";
 	const purpose =
 		params.purpose ||
 		`Оплата медицинских стоматологических услуг по заказу №${orderId} (${params.clinicName || "ООО ДЕНТЕ"})`;
 
-	const baseUrl = `https://qr.nspk.ru/${qrId}?type=02&bank=${bankId}&sum=${sumKopecks}&cur=RUB`;
-	const crc16Hex = computeCrc16Ccitt(baseUrl);
-	const nspkUrl = `${baseUrl}&crc=${crc16Hex}`;
+	let nspkUrl: string;
+	let crc16Hex: string;
+	if (params.providerUrl?.trim()) {
+		nspkUrl = params.providerUrl.trim();
+		crc16Hex = computeCrc16Ccitt(nspkUrl);
+	} else {
+		const baseUrl = `https://qr.nspk.ru/${qrId}?type=02&bank=${bankId}&sum=${sumKopecks}&cur=RUB`;
+		crc16Hex = computeCrc16Ccitt(baseUrl);
+		nspkUrl = `${baseUrl}&crc=${crc16Hex}`;
+	}
 
 	const emvDataWithoutCrc =
 		formatTlv("00", "01") +
@@ -693,7 +717,9 @@ export function generateDynamicSbpQrPayload(params: SbpDynamicQrParams): SbpDyna
 	const emvCrc = computeCrc16Ccitt(emvDataWithoutCrc);
 	const emvPayload = `${emvDataWithoutCrc}${emvCrc}`;
 
-	const deepLinkAppUrl = `bank100000000111://qr.nspk.ru/${qrId}?type=02&bank=${bankId}&sum=${sumKopecks}&cur=RUB&crc=${crc16Hex}`;
+	const deepLinkAppUrl = params.providerUrl?.trim()
+		? nspkUrl
+		: `bank${bankId}://qr.nspk.ru/${qrId}?type=02&bank=${bankId}&sum=${sumKopecks}&cur=RUB&crc=${crc16Hex}`;
 
 	return {
 		qrId,
@@ -721,11 +747,18 @@ export function generateSbpPaymentQrModel(params: {
 	clinicInn?: string;
 	clinicAccount?: string;
 	bankBic?: string;
+	bankMemberId?: string;
+	providerUrl?: string;
+	strictProductionMode?: boolean;
+	allowDemoFallback?: boolean;
 	ttlMinutes?: number;
 }): SbpDynamicQrModel {
 	const sumKopecks = Math.round(params.sumKopecks);
 	if (sumKopecks <= 0) {
 		throw new Error(`Сумма оплаты через СБП должна быть строго больше 0 коп. (получено: ${sumKopecks})`);
+	}
+	if (params.strictProductionMode && !params.providerUrl?.trim() && !params.allowDemoFallback) {
+		throw new SbpNotConfiguredError();
 	}
 
 	const sumRub = kopecksToRubles(sumKopecks);
@@ -736,13 +769,21 @@ export function generateSbpPaymentQrModel(params: {
 
 	const recipientLegalName = params.clinicLegalName || 'ООО "Стоматологическая клиника ДЕНТЕ"';
 	const recipientInn = params.clinicInn || "";
-	const recipientAccount = params.clinicAccount || "40702810938000123456";
-	const bankBic = params.bankBic || "044525225";
+	const recipientAccount = params.clinicAccount || (params.strictProductionMode ? "" : "40702810938000123456");
+	const bankBic = params.bankBic || (params.strictProductionMode ? "" : "044525225");
+	const bankMemberId = params.bankMemberId?.trim() || "100000000111";
 	const paymentPurpose = params.purpose || `Оплата стоматологических услуг по заказу №${orderId} (ИНН ${recipientInn})`;
 
-	const baseUrl = `https://qr.nspk.ru/${qrId}?type=02&bank=100000000111&sum=${sumKopecks}&cur=RUB`;
-	const crc16Hex = computeCrc16Ccitt(baseUrl);
-	const nspkUrl = `${baseUrl}&crc=${crc16Hex}`;
+	let nspkUrl: string;
+	let crc16Hex: string;
+	if (params.providerUrl?.trim()) {
+		nspkUrl = params.providerUrl.trim();
+		crc16Hex = computeCrc16Ccitt(nspkUrl);
+	} else {
+		const baseUrl = `https://qr.nspk.ru/${qrId}?type=02&bank=${bankMemberId}&sum=${sumKopecks}&cur=RUB`;
+		crc16Hex = computeCrc16Ccitt(baseUrl);
+		nspkUrl = `${baseUrl}&crc=${crc16Hex}`;
+	}
 
 	const emvWithoutCrc =
 		formatTlv("00", "01") +

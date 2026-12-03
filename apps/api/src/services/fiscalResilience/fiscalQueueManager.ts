@@ -12,17 +12,18 @@
 
 import { randomUUID } from "node:crypto";
 import {
+	ffd12TaxationSystemSchema,
+	type Ffd12TaxationSystem,
 	type Ffd12VatRate,
-	type FiscalReceiptDetails,
 	kopecksToRub,
 	rublesToKopecks,
 	type TaxDeductionCategory,
 } from "@dental/shared";
 import { and, eq, sql } from "drizzle-orm";
-import { db } from "../../db/client.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
 import {
 	fiscalReceiptQueue,
+	organizations,
 	payments,
 } from "../../db/schema.js";
 import {
@@ -30,15 +31,34 @@ import {
 	type Ffd12ReceiptPayload,
 } from "../kkt/FiscalReceiptFactory.js";
 import { LanKktDriverService } from "../hardware/lanKktDriverService.js";
-import type { KktPrintResult } from "../hardware/types.js";
+import { FiscalQueueRetryWorker } from "../hardware/queueModules/fiscalQueueWorker.js";
+import { createApiLogger } from "../../observability/logger.js";
 import type { FiscalCheckoutInput, FiscalCheckoutResult } from "./types.js";
+
+const fiscalQueueLogger = createApiLogger("fiscal:queue");
+
+function extractOrgTaxationSystem(workspaceFeatureFlags: unknown): Ffd12TaxationSystem {
+	if (!workspaceFeatureFlags || typeof workspaceFeatureFlags !== "object") return "usn_income";
+	const rec = workspaceFeatureFlags as Record<string, unknown>;
+	const rawCandidate =
+		(rec.fiscal && typeof rec.fiscal === "object"
+			? (rec.fiscal as Record<string, unknown>).taxationSystem
+			: undefined) ?? rec.taxationSystem;
+	const parsed = ffd12TaxationSystemSchema.safeParse(rawCandidate);
+	return parsed.success ? parsed.data : "usn_income";
+}
+
+function readOptionalString(source: unknown, key: string): string | undefined {
+	if (!source || typeof source !== "object" || Array.isArray(source)) return undefined;
+	const val = (source as Record<string, unknown>)[key];
+	return typeof val === "string" && val.length > 0 ? val : undefined;
+}
 
 export class FiscalQueueManager {
 	/**
-	 * Phase 1: Executes resilient cash register checkout.
-	 * First commits monetary payment transaction to the database,
-	 * then attempts hardware print. If hardware fails, transitions
-	 * to `fiscalization_pending` with an auto-retry token.
+	 * Executes 2-Phase Physical KKT Checkout unified with canonical FiscalQueueRetryWorker:
+	 * - Phase 1: ACID payment + fiscalReceiptQueue commit in PG18 (`*Kopecks` integer arithmetic)
+	 * - Phase 2: Delegated to `FiscalQueueRetryWorker.retrySingleReceipt` outside PG TX
 	 */
 	public static async processFiscalCheckout(
 		input: FiscalCheckoutInput,
@@ -47,6 +67,7 @@ export class FiscalQueueManager {
 			organizationId,
 			patientId,
 			visitId,
+			amountKopecks,
 			amountRub,
 			method,
 			cashierFullName = "Кассир-Администратор",
@@ -57,99 +78,20 @@ export class FiscalQueueManager {
 			kktConfig,
 		} = input;
 
-		const totalKopecks = rublesToKopecks(amountRub);
+		const totalKopecks =
+			typeof amountKopecks === "number" && Number.isFinite(amountKopecks)
+				? Math.round(amountKopecks)
+				: rublesToKopecks(amountRub ?? 0);
+		const resolvedAmountRub = kopecksToRub(totalKopecks);
 		const autoRetryToken = randomUUID();
 
-		// Construct or reuse FFD 1.2 statutory receipt payload
-		let receiptPayload: Ffd12ReceiptPayload | undefined = input.receiptPayload;
-		if (!receiptPayload) {
-			const paymentMethodMap: Record<
-				string,
-				{
-					cashKopecks: number;
-					electronicCardKopecks: number;
-					sbpKopecks: number;
-					prepaidKopecks: number;
-				}
-			> = {
-				cash: { cashKopecks: totalKopecks, electronicCardKopecks: 0, sbpKopecks: 0, prepaidKopecks: 0 },
-				card: { cashKopecks: 0, electronicCardKopecks: totalKopecks, sbpKopecks: 0, prepaidKopecks: 0 },
-				sbp: { cashKopecks: 0, electronicCardKopecks: 0, sbpKopecks: totalKopecks, prepaidKopecks: 0 },
-				online: { cashKopecks: 0, electronicCardKopecks: totalKopecks, sbpKopecks: 0, prepaidKopecks: 0 },
-				family_wallet: { cashKopecks: 0, electronicCardKopecks: 0, sbpKopecks: 0, prepaidKopecks: totalKopecks },
-			};
-			const defaultSplit = { cashKopecks: 0, electronicCardKopecks: totalKopecks, sbpKopecks: 0, prepaidKopecks: 0 };
-			const splits = paymentMethodMap[method] || defaultSplit;
-			if (!splits) throw new Error("Splits configuration missing");
-
-			const receiptItems =
-				items && items.length > 0
-					? items.map((it) => ({
-							name: it.name,
-							priceKopecks: it.priceKopecks,
-							quantity: it.quantity,
-							amountKopecks: it.amountKopecks,
-							method: "full_payment" as const,
-							subject: "service" as const,
-							vatRate: ((it.vatRate as Ffd12VatRate | undefined) || "vat_none") as Ffd12VatRate,
-							measure: "piece" as const,
-							taxDeductionCode: ((it.taxDeductionCode as TaxDeductionCategory | undefined) || "code_1_standard") as TaxDeductionCategory,
-							medicalServiceCode804n: "A16.07.001",
-							isUpsell: false,
-							requiresAddendum: false,
-							addendumConfirmed: false,
-						}))
-					: [
-							{
-								name: "Медицинские стоматологические услуги",
-								priceKopecks: totalKopecks,
-								quantity: 1,
-								amountKopecks: totalKopecks,
-								method: "full_payment" as const,
-								subject: "service" as const,
-								vatRate: "vat_none" as const,
-								measure: "piece" as const,
-								taxDeductionCode: "code_1_standard" as const,
-								medicalServiceCode804n: "A16.07.001",
-								isUpsell: false,
-								requiresAddendum: false,
-								addendumConfirmed: false,
-							},
-						];
-
-			receiptPayload = FiscalReceiptFactory.buildFfd12Receipt({
-				patientId,
-				payerType: "individual",
-				operationType: "income",
-				taxationSystem: "usn_income",
-				cashierFullName,
-				cashierInn: cashierInn || undefined,
-				customerContact: clientContact?.trim() || null,
-				cashKopecks: splits.cashKopecks,
-				electronicCardKopecks: splits.electronicCardKopecks,
-				sbpKopecks: splits.sbpKopecks,
-				prepaidKopecks: splits.prepaidKopecks,
-				creditKopecks: 0,
-				totalKopecks,
-				taxDeductionSummaryCode: "code_1_standard",
-				isCorrection: false,
-				addendumConfirmed: false,
-				items: receiptItems,
-			});
-		}
-
-		// 1. Transactional Commit: Save Payment & Queue Buffer with ACID isolation
-		const { payment, queueItem } = await withTenantCtx(organizationId, async (tx) => {
-			const targetDb = tx ?? db;
-
-			// Advisory lock on patient checkout to prevent duplicate clicks
-			await targetDb.execute(
+		const { payment, queueItem } = await withTenantWriteCtx(organizationId, async (tx) => {
+			await tx.execute(
 				sql`SELECT pg_advisory_xact_lock(hashtext(${`fiscal:checkout:${organizationId}:${patientId}`}))`,
 			);
 
-			// Check clientMutationId idempotency
 			if (clientMutationId) {
-				const [existingPayment] = await targetDb
+				const [existingPayment] = await tx
 					.select()
 					.from(payments)
 					.where(
@@ -161,7 +103,7 @@ export class FiscalQueueManager {
 					.limit(1);
 
 				if (existingPayment) {
-					const [existingQueue] = await targetDb
+					const [existingQueue] = await tx
 						.select()
 						.from(fiscalReceiptQueue)
 						.where(
@@ -181,10 +123,97 @@ export class FiscalQueueManager {
 				}
 			}
 
-			// Insert payment record — transaction is committed regardless of physical printer status
-			const exactAmountRub = kopecksToRub(totalKopecks);
+			let receiptPayload: Ffd12ReceiptPayload | undefined = input.receiptPayload;
+			if (!receiptPayload) {
+				const [orgRow] = await tx
+					.select({ workspaceFeatureFlags: organizations.workspaceFeatureFlags })
+					.from(organizations)
+					.where(eq(organizations.id, organizationId))
+					.limit(1);
+				const taxationSystem = extractOrgTaxationSystem(orgRow?.workspaceFeatureFlags);
+
+				const paymentMethodMap: Record<
+					string,
+					{
+						cashKopecks: number;
+						electronicCardKopecks: number;
+						sbpKopecks: number;
+						prepaidKopecks: number;
+					}
+				> = {
+					cash: { cashKopecks: totalKopecks, electronicCardKopecks: 0, sbpKopecks: 0, prepaidKopecks: 0 },
+					card: { cashKopecks: 0, electronicCardKopecks: totalKopecks, sbpKopecks: 0, prepaidKopecks: 0 },
+					sbp: { cashKopecks: 0, electronicCardKopecks: 0, sbpKopecks: totalKopecks, prepaidKopecks: 0 },
+					online: { cashKopecks: 0, electronicCardKopecks: totalKopecks, sbpKopecks: 0, prepaidKopecks: 0 },
+					family_wallet: { cashKopecks: 0, electronicCardKopecks: 0, sbpKopecks: 0, prepaidKopecks: totalKopecks },
+				};
+				const defaultSplit = {
+					cashKopecks: 0,
+					electronicCardKopecks: totalKopecks,
+					sbpKopecks: 0,
+					prepaidKopecks: 0,
+				};
+				const splits = paymentMethodMap[method] || defaultSplit;
+
+				const receiptItems =
+					items && items.length > 0
+						? items.map((it) => ({
+								name: it.name,
+								priceKopecks: it.priceKopecks,
+								quantity: it.quantity,
+								amountKopecks: it.amountKopecks,
+								method: "full_payment" as const,
+								subject: "service" as const,
+								vatRate: ((it.vatRate as Ffd12VatRate | undefined) || "vat_none") as Ffd12VatRate,
+								measure: "piece" as const,
+								taxDeductionCode: ((it.taxDeductionCode as TaxDeductionCategory | undefined) ||
+									"code_1_standard") as TaxDeductionCategory,
+								medicalServiceCode804n: "A16.07.001",
+								isUpsell: false,
+								requiresAddendum: false,
+								addendumConfirmed: false,
+							}))
+						: [
+								{
+									name: "Медицинские стоматологические услуги",
+									priceKopecks: totalKopecks,
+									quantity: 1,
+									amountKopecks: totalKopecks,
+									method: "full_payment" as const,
+									subject: "service" as const,
+									vatRate: "vat_none" as const,
+									measure: "piece" as const,
+									taxDeductionCode: "code_1_standard" as const,
+									medicalServiceCode804n: "A16.07.001",
+									isUpsell: false,
+									requiresAddendum: false,
+									addendumConfirmed: false,
+								},
+							];
+
+				receiptPayload = FiscalReceiptFactory.buildFfd12Receipt({
+					patientId,
+					payerType: "individual",
+					operationType: "income",
+					taxationSystem,
+					cashierFullName,
+					cashierInn: cashierInn || undefined,
+					customerContact: clientContact?.trim() || null,
+					cashKopecks: splits.cashKopecks,
+					electronicCardKopecks: splits.electronicCardKopecks,
+					sbpKopecks: splits.sbpKopecks,
+					prepaidKopecks: splits.prepaidKopecks,
+					creditKopecks: 0,
+					totalKopecks,
+					taxDeductionSummaryCode: "code_1_standard",
+					isCorrection: false,
+					addendumConfirmed: false,
+					items: receiptItems,
+				});
+			}
+
 			const now = new Date();
-			const [newPayment] = await targetDb
+			const [newPayment] = await tx
 				.insert(payments)
 				.values({
 					organizationId,
@@ -208,8 +237,7 @@ export class FiscalQueueManager {
 				throw new Error("Не удалось создать запись платежа в БД");
 			}
 
-			// Insert into fiscalReceiptQueue with initial pending status
-			const [newQueueItem] = await targetDb
+			const [newQueueItem] = await tx
 				.insert(fiscalReceiptQueue)
 				.values({
 					organizationId,
@@ -235,208 +263,63 @@ export class FiscalQueueManager {
 			};
 		});
 
-		// 2. Hardware Execution Attempt
-		const deviceStatus = await LanKktDriverService.checkDeviceStatus(kktConfig);
-		const now = new Date();
+		// Phase 2: Execute physical print through canonical FiscalQueueRetryWorker (no duplicated KKT/DB logic)
+		const workerOutcome = await FiscalQueueRetryWorker.retrySingleReceipt(
+			organizationId,
+			queueItem.id,
+			kktConfig,
+		);
 
-		if (!deviceStatus.online || !deviceStatus.paperOk) {
-			const rawErr =
-				deviceStatus.error ||
-				(!deviceStatus.online
-					? "ККТ недоступна в локальной сети / USB отключен"
-					: "Закончилась кассовая лента (Out of Paper)");
-			const errorMsg =
-				!deviceStatus.online && !rawErr.includes("ККТ")
-					? `ККТ недоступна: ${rawErr}`
-					: rawErr;
+		const finalPayload = workerOutcome.item?.payloadJson ?? queueItem.payloadJson;
 
-			// Update queue & payment to fiscalization_pending state
-			await withTenantCtx(organizationId, async (tx) => {
-				const targetDb = tx ?? db;
-				await targetDb
-					.update(fiscalReceiptQueue)
-					.set({
-						status: "hardware_offline",
-						lastError: errorMsg,
-						retryCount: 1,
-						updatedAt: now,
-					})
-					.where(
-						and(
-							eq(fiscalReceiptQueue.id, queueItem.id),
-							eq(fiscalReceiptQueue.organizationId, organizationId),
-						),
-					);
-
-				await targetDb
-					.update(payments)
-					.set({
-						note: `[54-ФЗ] Фискализация отложена (fiscalization_pending): ${errorMsg}. Токен автоповтора: ${autoRetryToken}`,
-						updatedAt: now,
-					})
-					.where(
-						and(
-							eq(payments.id, payment.id),
-							eq(payments.organizationId, organizationId),
-						),
-					);
-			});
-
+		if (!workerOutcome.success || workerOutcome.status !== "printed") {
+			const fallbackErr = workerOutcome.error || "Фискализация отложена до готовности ККТ";
 			return {
 				success: false,
 				status: "fiscalization_pending",
 				paymentId: payment.id,
 				queueItemId: queueItem.id,
-				amountRub,
-				autoRetryToken,
-				error: errorMsg,
+				amountKopecks: totalKopecks,
+				amountRub: resolvedAmountRub,
+				autoRetryToken: readOptionalString(finalPayload, "autoRetryToken") || autoRetryToken,
+				error: fallbackErr,
 				hardwareStatus: {
-					online: deviceStatus.online,
-					paperOk: deviceStatus.paperOk,
-					error: deviceStatus.error,
+					online: false,
+					paperOk: false,
+					error: fallbackErr,
 				},
 			};
 		}
 
-		// Dispatch print job
-		let printResult: KktPrintResult;
+		let deviceStatus: { online: boolean; paperOk: boolean; error?: string | null | undefined };
 		try {
-			printResult = await LanKktDriverService.printFiscalReceipt(
-				receiptPayload,
-				kktConfig,
-			);
+			deviceStatus = await LanKktDriverService.checkDeviceStatus(kktConfig);
 		} catch (err: unknown) {
-			const printErr =
-				err instanceof Error ? err.message : "LanKktDriver print error";
-			printResult = {
-				success: false,
-				status: "hardware_offline",
-				receiptIssuedAt: now.toISOString(),
-				errorCode: "PRINT_EXCEPTION",
-				errorMessage: printErr,
+			fiscalQueueLogger.warn({ err, organizationId, queueItemId: queueItem.id }, "Post-print KKT status probe failed");
+			deviceStatus = {
+				online: true,
+				paperOk: true,
+				error: null,
 			};
 		}
-
-		if (!printResult.success || printResult.status === "hardware_offline") {
-			const hardwareErr =
-				printResult.errorMessage || "Ошибка печати фискального регистратора";
-
-			await withTenantCtx(organizationId, async (tx) => {
-				const targetDb = tx ?? db;
-				await targetDb
-					.update(fiscalReceiptQueue)
-					.set({
-						status: "hardware_offline",
-						lastError: hardwareErr,
-						retryCount: 1,
-						updatedAt: now,
-					})
-					.where(
-						and(
-							eq(fiscalReceiptQueue.id, queueItem.id),
-							eq(fiscalReceiptQueue.organizationId, organizationId),
-						),
-					);
-
-				await targetDb
-					.update(payments)
-					.set({
-						note: `[54-ФЗ] Фискализация отложена: ${hardwareErr}. Токен: ${autoRetryToken}`,
-						updatedAt: now,
-					})
-					.where(
-						and(
-							eq(payments.id, payment.id),
-							eq(payments.organizationId, organizationId),
-						),
-					);
-			});
-
-			return {
-				success: false,
-				status: "fiscalization_pending",
-				paymentId: payment.id,
-				queueItemId: queueItem.id,
-				amountRub,
-				autoRetryToken,
-				error: hardwareErr,
-				hardwareStatus: {
-					online: deviceStatus.online,
-					paperOk: deviceStatus.paperOk,
-					error: hardwareErr,
-				},
-			};
-		}
-
-		// 3. Print Successful: update statutory fiscal parameters on payment & queue
-		const updatedPayload = {
-			...receiptPayload,
-			fnSerial: printResult.fnSerial,
-			fiscalDocumentNumber: printResult.fiscalDocumentNumber,
-			fiscalSign: printResult.fiscalSign,
-			ofdVerificationUrl: printResult.ofdVerificationUrl,
-			qrString: printResult.qrString ?? null,
-			receiptIssuedAt: printResult.receiptIssuedAt,
-		};
-
-		await withTenantCtx(organizationId, async (tx) => {
-			const targetDb = tx ?? db;
-			await targetDb
-				.update(fiscalReceiptQueue)
-				.set({
-					status: "printed",
-					printedAt: now,
-					lastError: null,
-					payloadJson: updatedPayload,
-					updatedAt: now,
-				})
-				.where(
-					and(
-						eq(fiscalReceiptQueue.id, queueItem.id),
-						eq(fiscalReceiptQueue.organizationId, organizationId),
-					),
-				);
-
-			await targetDb
-				.update(payments)
-				.set({
-					fiscalReceiptNumber: printResult.fiscalDocumentNumber || null,
-					fiscalReceiptIssuedAt: printResult.receiptIssuedAt,
-					fiscalReceiptUrl: printResult.ofdVerificationUrl || null,
-					fiscalReceipt: {
-						fn: printResult.fnSerial ?? null,
-						fd: printResult.fiscalDocumentNumber ?? null,
-						fpd: printResult.fiscalSign ?? null,
-						receiptUrl: printResult.ofdVerificationUrl ?? null,
-						operationType: "income",
-						cashierName: cashierFullName,
-						calculationMethod: "full_settlement",
-						calculationSubject: "service",
-					},
-					updatedAt: now,
-				})
-				.where(
-					and(
-						eq(payments.id, payment.id),
-						eq(payments.organizationId, organizationId),
-					),
-				);
-		});
 
 		return {
 			success: true,
 			status: "printed",
 			paymentId: payment.id,
 			queueItemId: queueItem.id,
-			amountRub,
-			fiscalReceiptNumber: printResult.fiscalDocumentNumber,
-			fiscalSign: printResult.fiscalSign,
-			ofdUrl: printResult.ofdVerificationUrl,
-			receiptIssuedAt: printResult.receiptIssuedAt,
+			amountKopecks: totalKopecks,
+			amountRub: resolvedAmountRub,
+			fiscalReceiptNumber: readOptionalString(finalPayload, "fiscalDocumentNumber"),
+			fiscalSign: readOptionalString(finalPayload, "fiscalSign"),
+			ofdUrl: readOptionalString(finalPayload, "ofdVerificationUrl"),
+			receiptIssuedAt:
+				readOptionalString(finalPayload, "receiptIssuedAt") ||
+				workerOutcome.item?.printedAt?.toISOString(),
 			hardwareStatus: {
-				online: true,
-				paperOk: true,
-				error: null,
+				online: deviceStatus.online,
+				paperOk: deviceStatus.paperOk,
+				error: deviceStatus.error ?? null,
 			},
 		};
 	}

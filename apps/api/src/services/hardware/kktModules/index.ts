@@ -6,6 +6,7 @@ export {
 	DEFAULT_ATOL_PORT,
 	DEFAULT_SHTRIKH_PORT,
 	DEFAULT_TIMEOUT_MS,
+	encodeWindows1251,
 	formatAtolJsonTask,
 	formatAtolShiftTask,
 	formatShtrikhMCommandPacket,

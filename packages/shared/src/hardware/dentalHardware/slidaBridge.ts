@@ -33,6 +33,92 @@ function escapeXml(str: string): string {
 		.replace(/'/g, "&apos;");
 }
 
+export interface SifiledbConfig {
+	readonly siominFilePath?: string | undefined;
+	readonly offManConnected: boolean;
+}
+
+/**
+ * Parses Sirona Sidexis `sifiledb.ini` (`[FromStation0] File=...`, `[OfficeManagement] OffManConnected=1`).
+ */
+export function parseSifiledbIni(iniContent: string): SifiledbConfig {
+	let siominFilePath: string | undefined;
+	let offManConnected = false;
+	let section = "";
+
+	for (const rawLine of (iniContent || "").split(/\r?\n/)) {
+		const trimmed = rawLine.trim();
+		if (!trimmed || trimmed.startsWith(";") || trimmed.startsWith("#")) continue;
+		if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+			section = trimmed.slice(1, -1).trim().toLowerCase();
+			continue;
+		}
+		const eqIdx = trimmed.indexOf("=");
+		if (eqIdx === -1) continue;
+		const key = trimmed.slice(0, eqIdx).trim().toLowerCase();
+		const val = trimmed.slice(eqIdx + 1).trim();
+		if ((section === "fromstation0" || !siominFilePath) && key === "file" && val) {
+			siominFilePath = val;
+		} else if (key === "offmanconnected") {
+			offManConnected = val === "1" || val.toLowerCase() === "true";
+		}
+	}
+
+	return { siominFilePath, offManConnected };
+}
+
+/**
+ * Generates canonical Sidexis 4 SLIDA `siomin.sdx` (`[U]` section, `BirthDate=dd.MM.yyyy`).
+ */
+export function generateSlidaSiominSdxContent(patient: SlidaPatientDescriptor): string {
+	const digits = (patient.birthDate || "19800101").replace(/\D/g, "");
+	const formattedBirth =
+		digits.length === 8
+			? `${digits.slice(6, 8)}.${digits.slice(4, 6)}.${digits.slice(0, 4)}`
+			: "01.01.1980";
+	const genderCode = patient.gender === "F" ? "F" : "M";
+	const action = patient.command || "OpenPatient";
+
+	const lines = [
+		"[U]",
+		`PatNum=${patient.patientId}`,
+		`LastName=${patient.lastName}`,
+		`FirstName=${patient.firstName}`,
+		`BirthDate=${formattedBirth}`,
+		`Sex=${genderCode}`,
+		`Action=${action}`,
+	];
+	if (patient.toothCode) {
+		lines.push(`Tooth=${patient.toothCode}`);
+	}
+	if (patient.modality) {
+		lines.push(`Modality=${patient.modality}`);
+	}
+	return `${lines.join("\r\n")}\r\n`;
+}
+
+/**
+ * Generates Vatech `linkage.xml` descriptor (`<LinkageParameter>` with `dd/MM/yyyy` Birthday).
+ */
+export function generateVatechLinkageXml(patient: SlidaPatientDescriptor): string {
+	const digits = (patient.birthDate || "19800101").replace(/\D/g, "");
+	const formattedBirth =
+		digits.length === 8
+			? `${digits.slice(6, 8)}/${digits.slice(4, 6)}/${digits.slice(0, 4)}`
+			: "01/01/1980";
+	const genderWord = patient.gender === "F" ? "Female" : "Male";
+	return [
+		'<?xml version="1.0" encoding="utf-8"?>',
+		"<LinkageParameter>",
+		`  <Patient LastName="${escapeXml(patient.lastName || "")}" FirstName="${escapeXml(patient.firstName || "")}" ChartNumber="${escapeXml(patient.patientId || "P-001")}">`,
+		`    <Birthday>${formattedBirth}</Birthday>`,
+		`    <Gender>${genderWord}</Gender>`,
+		"  </Patient>",
+		"</LinkageParameter>",
+		"",
+	].join("\r\n");
+}
+
 /**
  * Generates SLIDA .ini content (Sidexis Link Interface for Dental Applications).
  */

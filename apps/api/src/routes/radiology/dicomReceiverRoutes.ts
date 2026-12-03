@@ -7,6 +7,7 @@ import path from "node:path";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { defineStreamRoute } from "../../core/routeFactories.js";
+import { safeLogError } from "../../observability/logger.js";
 import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import { validateAndResolvePacsLocalFilePath } from "../../services/imaging/localPacsSanitizer.js";
@@ -477,7 +478,11 @@ export async function registerRadiologyDicomRoutes(app: FastifyInstance) {
 			if (activeWatched) {
 				try {
 					targetDir = validateAndResolvePacsLocalFilePath(orgId, activeWatched);
-				} catch {
+				} catch (err: unknown) {
+					request.log.warn(
+						{ err: safeLogError(err), activeWatched },
+						"[dicomReceiverRoutes] Invalid active Vatech watchedDirectory, falling back to tenant vatech_incoming",
+					);
 					targetDir = validateAndResolvePacsLocalFilePath(orgId, "vatech_incoming");
 				}
 			} else {

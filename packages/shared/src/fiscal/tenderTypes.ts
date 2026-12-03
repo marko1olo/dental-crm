@@ -190,8 +190,12 @@ export function isAdvanceDepositTender(tender: CanonicalTenderType): boolean {
 export const VAT_RATE_LABELS_RU: Record<Ffd12VatRate, string> = {
 	vat_none: "Без НДС (освобождено по ст. 149 НК РФ)",
 	vat_0: "НДС 0%",
+	vat_5: "НДС 5% (УСН)",
+	vat_7: "НДС 7% (УСН)",
 	vat_10: "НДС 10%",
 	vat_20: "НДС 20%",
+	vat_5_105: "НДС расч. 5/105 (УСН)",
+	vat_7_107: "НДС расч. 7/107 (УСН)",
 	vat_10_110: "НДС расч. 10/110",
 	vat_20_120: "НДС расч. 20/120",
 };
@@ -211,6 +215,10 @@ export function normalizeVatRate(rawRate: unknown): Ffd12VatRate {
 		}
 		if (clean === "vat_20" || clean === "20" || clean === "20%" || clean === "20/120") return "vat_20";
 		if (clean === "vat_10" || clean === "10" || clean === "10%" || clean === "10/110") return "vat_10";
+		if (clean === "vat_7" || clean === "7" || clean === "7%") return "vat_7";
+		if (clean === "vat_5" || clean === "5" || clean === "5%") return "vat_5";
+		if (clean === "vat_7_107" || clean === "7/107" || clean === "vat107") return "vat_7_107";
+		if (clean === "vat_5_105" || clean === "5/105" || clean === "vat105") return "vat_5_105";
 		if (clean === "vat_0" || clean === "0" || clean === "0%") return "vat_0";
 		if (clean === "vat_20_120") return "vat_20_120";
 		if (clean === "vat_10_110") return "vat_10_110";
@@ -218,6 +226,8 @@ export function normalizeVatRate(rawRate: unknown): Ffd12VatRate {
 	if (typeof rawRate === "number") {
 		if (rawRate === 20) return "vat_20";
 		if (rawRate === 10) return "vat_10";
+		if (rawRate === 7) return "vat_7";
+		if (rawRate === 5) return "vat_5";
 		if (rawRate === 0) return "vat_none";
 	}
 	return "vat_none";
@@ -235,6 +245,12 @@ export function calculateVatKopecksFromTotal(amountKopecks: number, vatRate: Ffd
 		case "vat_10":
 		case "vat_10_110":
 			return Math.round((amountKopecks * 10) / 110);
+		case "vat_7":
+		case "vat_7_107":
+			return Math.round((amountKopecks * 7) / 107);
+		case "vat_5":
+		case "vat_5_105":
+			return Math.round((amountKopecks * 5) / 105);
 		default:
 			return 0;
 	}

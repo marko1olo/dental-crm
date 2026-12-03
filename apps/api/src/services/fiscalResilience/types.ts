@@ -22,7 +22,10 @@ export interface FiscalCheckoutInput {
 	organizationId: string;
 	patientId: string;
 	visitId?: string | null | undefined;
-	amountRub: number;
+	/** Canonical integer amount in kopecks (BIGINT/integer, preferred over legacy amountRub). */
+	amountKopecks?: number | undefined;
+	/** Legacy rubles amount (supported for backward compatibility; amountKopecks takes precedence). */
+	amountRub?: number | undefined;
 	method: "cash" | "card" | "sbp" | "online" | "family_wallet";
 	receiptPayload?: Ffd12ReceiptPayload | undefined;
 	cashierFullName?: string | undefined;
@@ -45,6 +48,7 @@ export interface FiscalCheckoutResult {
 	status: "printed" | "fiscalization_pending";
 	paymentId: string;
 	queueItemId: string;
+	amountKopecks: number;
 	amountRub: number;
 	fiscalReceiptNumber?: string | undefined;
 	fiscalSign?: string | undefined;

@@ -174,7 +174,7 @@ async function scanDownloadsForCt({ hotFolderPath, maxDays = 7, maxDepth = 2 } =
 				const createdAtTime = Math.max(stats.birthtimeMs || 0, stats.mtimeMs || 0);
 
 				if (entry.isDirectory()) {
-					const isCtDirPattern = /кт|ct|cbct|picasso|пикассо|study|dicom|barabash|барабаш|tomography|3d/i.test(entry.name);
+					const isCtDirPattern = /кт|ct|cbct|picasso|пикассо|study|dicom|tomography|3d/i.test(entry.name);
 					if (createdAtTime >= cutoffTime && isCtDirPattern) {
 						let subEntries = [];
 						try {
@@ -198,7 +198,7 @@ async function scanDownloadsForCt({ hotFolderPath, maxDays = 7, maxDepth = 2 } =
 				} else if (entry.isFile() && createdAtTime >= cutoffTime) {
 					const isArchive = /\.(zip|7z|rar)$/i.test(entry.name);
 					const isDcm = /\.(dcm|dicom|ima)$/i.test(entry.name);
-					const isCtName = /кт|ct|cbct|picasso|пикассо|study|dicom|barabash|барабаш|tomography|volume|3d/i.test(entry.name);
+					const isCtName = /кт|ct|cbct|picasso|пикассо|study|dicom|tomography|volume|3d/i.test(entry.name);
 					if ((isArchive && (isCtName || stats.size > 5 * 1024 * 1024)) || (isDcm && isCtName)) {
 						results.push({
 							path: fullPath,

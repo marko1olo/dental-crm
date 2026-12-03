@@ -9,7 +9,7 @@ import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/client.js";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantWriteCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
 import {
 	PathTraversalError,
@@ -116,7 +116,7 @@ export class DicomStudyIngestService {
 		let isDuplicate: boolean;
 		let xrayScanId: string | null;
 		try {
-			const txResult = await withTenantCtx(organizationId, async (tx) => {
+			const txResult = await withTenantWriteCtx(organizationId, async (tx) => {
 				const binding = await this.resolvePatientBindingForIngest(
 					tx,
 					organizationId,
@@ -375,16 +375,18 @@ export class DicomStudyIngestService {
 		const targetDir = path.join(tenantDir, safeStudyUid, safeSeriesUid);
 		const studyRelPath = toNormalizedRelativePacsStoragePath(organizationId, targetDir, "pacs");
 
-		// 2. ACID Транзакция внутри RLS tenant context с очисткой новых файлов при откате
+		// 2. TX-Split: префлайт TX -> запись файлов ВНЕ TX -> короткая commit micro-TX + откат файлов при ошибке
 		const writtenFilePaths: string[] = [];
-		let patientBinding;
-		let studyId: string;
-		let seriesId: string;
-		let newSlicesInserted: number;
-		let duplicateSlicesSkipped: number;
-		let finalFileSizeBytes: number;
+		let ingestOutcome: {
+			patientBinding: PatientBindingResult;
+			studyId: string;
+			seriesId: string;
+			newSlicesInserted: number;
+			duplicateSlicesSkipped: number;
+			finalFileSizeBytes: number;
+		};
 		try {
-			const txResult = await withTenantCtx(organizationId, async (tx) => {
+			const preflight = await withTenantWriteCtx(organizationId, async (tx) => {
 				const binding = await this.resolvePatientBindingForIngest(
 					tx,
 					organizationId,
@@ -392,25 +394,27 @@ export class DicomStudyIngestService {
 					options,
 				);
 
-				const { studyId: currentStudyId } = await ensureStudyRecord({
-					organizationId,
-					visitId,
-					doctorId,
-					sourceKind,
-					sourceName,
-					toothCode,
-					region,
-					studyKind,
-					storagePath: studyRelPath,
-					initialSliceCount: 0,
-					initialFileSizeBytes: 0,
-					metadata: baseMeta,
-					patientBinding: binding,
-				}, tx);
+				const { studyId: currentStudyId } = await ensureStudyRecord(
+					{
+						organizationId,
+						visitId,
+						doctorId,
+						sourceKind,
+						sourceName,
+						toothCode,
+						region,
+						studyKind,
+						storagePath: studyRelPath,
+						initialSliceCount: 0,
+						initialFileSizeBytes: 0,
+						metadata: baseMeta,
+						patientBinding: binding,
+					},
+					tx,
+				);
 
 				const currentSeriesId = await ensureSeriesRecord(organizationId, currentStudyId, baseMeta, tx);
 
-				// 3. Проверка существующих экземпляров в базе данных (Deduplication Gate)
 				const incomingUids = Array.from(uniqueInstancesMap.keys());
 				const existingInstances = await tx
 					.select({ sopUid: schema.imagingInstances.dicomSopInstanceUid })
@@ -423,47 +427,50 @@ export class DicomStudyIngestService {
 						),
 					);
 
-				const existingUidSet = new Set(existingInstances.map((i) => i.sopUid));
-				await fs.mkdir(targetDir, { recursive: true });
+				return {
+					binding,
+					currentStudyId,
+					currentSeriesId,
+					existingUidSet: new Set(existingInstances.map((i) => i.sopUid)),
+				};
+			});
 
-				const newInstancesRows: Array<typeof schema.imagingInstances.$inferInsert> = [];
-				let newBytesTotal = 0;
+			await fs.mkdir(targetDir, { recursive: true });
+			const newInstancesRows: Array<typeof schema.imagingInstances.$inferInsert> = [];
+			let newBytesTotal = 0;
 
-				for (const [sopUid, item] of uniqueInstancesMap.entries()) {
-					if (existingUidSet.has(sopUid)) {
-						continue;
-					}
-
-					const safeSopUid = sanitizeDicomUidForPath(sopUid);
-					const fullFilePath = path.join(targetDir, `${safeSopUid}.dcm`);
-					await fs.writeFile(fullFilePath, item.buffer);
-					writtenFilePaths.push(fullFilePath);
-
-					const relativePath = toNormalizedRelativePacsStoragePath(organizationId, fullFilePath, "pacs");
-					newBytesTotal += item.buffer.length;
-
-					newInstancesRows.push({
-						organizationId,
-						seriesId: currentSeriesId,
-						dicomSopInstanceUid: sopUid,
-						sopInstanceUid: sopUid,
-						instanceNumber: item.metadata.instanceNumber ?? 1,
-						sopClassUid: item.metadata.sopClassUid,
-						storagePath: relativePath,
-						fileSizeBytes: item.buffer.length,
-						sliceLocation: item.metadata.sliceLocation,
-						windowCenter: item.metadata.windowCenter,
-						windowWidth: item.metadata.windowWidth,
-						rows: item.metadata.rows,
-						columns: item.metadata.columns,
-						cols: item.metadata.columns,
-					});
+			for (const [sopUid, item] of uniqueInstancesMap.entries()) {
+				if (preflight.existingUidSet.has(sopUid)) {
+					continue;
 				}
+				const safeSopUid = sanitizeDicomUidForPath(sopUid);
+				const fullFilePath = path.join(targetDir, `${safeSopUid}.dcm`);
+				await fs.writeFile(fullFilePath, item.buffer);
+				writtenFilePaths.push(fullFilePath);
 
-				const insertedCount = newInstancesRows.length;
-				const skippedCount = buffers.length - insertedCount;
+				const relativePath = toNormalizedRelativePacsStoragePath(organizationId, fullFilePath, "pacs");
+				newBytesTotal += item.buffer.length;
 
-				// 4. Батчевая вставка новых экземпляров в imaging_instances
+				newInstancesRows.push({
+					organizationId,
+					seriesId: preflight.currentSeriesId,
+					dicomSopInstanceUid: sopUid,
+					sopInstanceUid: sopUid,
+					instanceNumber: item.metadata.instanceNumber ?? 1,
+					sopClassUid: item.metadata.sopClassUid,
+					storagePath: relativePath,
+					fileSizeBytes: item.buffer.length,
+					sliceLocation: item.metadata.sliceLocation,
+					windowCenter: item.metadata.windowCenter,
+					windowWidth: item.metadata.windowWidth,
+					rows: item.metadata.rows,
+					columns: item.metadata.columns,
+					cols: item.metadata.columns,
+				});
+			}
+
+			const insertedCount = newInstancesRows.length;
+			const finalFileSizeBytes = await withTenantWriteCtx(organizationId, async (tx) => {
 				if (insertedCount > 0) {
 					const CHUNK_SIZE = 200;
 					for (let i = 0; i < newInstancesRows.length; i += CHUNK_SIZE) {
@@ -480,12 +487,12 @@ export class DicomStudyIngestService {
 						.where(
 							and(
 								eq(schema.imagingStudies.organizationId, organizationId),
-								eq(schema.imagingStudies.id, currentStudyId),
+								eq(schema.imagingStudies.id, preflight.currentStudyId),
 							),
 						);
 
-					if (binding.patientId) {
-						await recordSanpinRadiationDose(organizationId, binding.patientId, baseMeta, doctorId, tx);
+					if (preflight.binding.patientId) {
+						await recordSanpinRadiationDose(organizationId, preflight.binding.patientId, baseMeta, doctorId, tx);
 					}
 				}
 
@@ -495,21 +502,22 @@ export class DicomStudyIngestService {
 					.where(
 						and(
 							eq(schema.imagingStudies.organizationId, organizationId),
-							eq(schema.imagingStudies.id, currentStudyId),
+							eq(schema.imagingStudies.id, preflight.currentStudyId),
 						),
 					)
 					.limit(1);
 
-				return {
-					patientBinding: binding,
-					studyId: currentStudyId,
-					seriesId: currentSeriesId,
-					newSlicesInserted: insertedCount,
-					duplicateSlicesSkipped: skippedCount,
-					finalFileSizeBytes: finalStudyRow?.fileSizeBytes ?? newBytesTotal,
-				};
+				return finalStudyRow?.fileSizeBytes ?? newBytesTotal;
 			});
-			({ patientBinding, studyId, seriesId, newSlicesInserted, duplicateSlicesSkipped, finalFileSizeBytes } = txResult);
+
+			ingestOutcome = {
+				patientBinding: preflight.binding,
+				studyId: preflight.currentStudyId,
+				seriesId: preflight.currentSeriesId,
+				newSlicesInserted: insertedCount,
+				duplicateSlicesSkipped: buffers.length - insertedCount,
+				finalFileSizeBytes,
+			};
 		} catch (txErr) {
 			await Promise.all(
 				writtenFilePaths.map((p) =>
@@ -520,6 +528,14 @@ export class DicomStudyIngestService {
 			);
 			throw txErr;
 		}
+		const {
+			patientBinding,
+			studyId,
+			seriesId,
+			newSlicesInserted,
+			duplicateSlicesSkipped,
+			finalFileSizeBytes,
+		} = ingestOutcome;
 
 		// 6. Оповещение WebSocket брокера о результатах пакетного импорта
 		wsBroker.broadcastToOrganization(organizationId, {
@@ -692,16 +708,18 @@ export class DicomStudyIngestService {
 		const targetDir = path.join(tenantDir, safeStudyUid, safeSeriesUid);
 		const studyRelPath = toNormalizedRelativePacsStoragePath(organizationId, targetDir, "pacs");
 
-		// 2. ACID Транзакция с потоковым копированием новых срезов без загрузки серии в RAM
+		// 2. TX-Split: префлайт TX -> потоковое копирование с диска ВНЕ TX (concurrency=1 для HDD) -> короткая commit micro-TX
 		const writtenFilePaths: string[] = [];
-		let patientBinding;
-		let studyId: string;
-		let seriesId: string;
-		let newSlicesInserted: number;
-		let duplicateSlicesSkipped: number;
-		let finalFileSizeBytes: number;
+		let ingestOutcome: {
+			patientBinding: PatientBindingResult;
+			studyId: string;
+			seriesId: string;
+			newSlicesInserted: number;
+			duplicateSlicesSkipped: number;
+			finalFileSizeBytes: number;
+		};
 		try {
-			const txResult = await withTenantCtx(organizationId, async (tx) => {
+			const preflight = await withTenantWriteCtx(organizationId, async (tx) => {
 				const binding = await this.resolvePatientBindingForIngest(
 					tx,
 					organizationId,
@@ -742,54 +760,59 @@ export class DicomStudyIngestService {
 						),
 					);
 
-				const existingUidSet = new Set(existingInstances.map((i) => i.sopUid));
-				await fs.mkdir(targetDir, { recursive: true });
+				return {
+					binding,
+					currentStudyId,
+					currentSeriesId,
+					existingUidSet: new Set(existingInstances.map((i) => i.sopUid)),
+				};
+			});
 
-				const newInstancesRows: Array<typeof schema.imagingInstances.$inferInsert> = [];
-				let newBytesTotal = 0;
+			await fs.mkdir(targetDir, { recursive: true });
+			const newInstancesRows: Array<typeof schema.imagingInstances.$inferInsert> = [];
+			let newBytesTotal = 0;
 
-				const pendingSlices = Array.from(uniqueSliceFiles.entries()).filter(
-					([sopUid]) => !existingUidSet.has(sopUid),
+			const pendingSlices = Array.from(uniqueSliceFiles.entries()).filter(
+				([sopUid]) => !preflight.existingUidSet.has(sopUid),
+			);
+			const COPY_CONCURRENCY = Math.max(1, Math.min(2, options.copyConcurrency ?? 1));
+			for (let i = 0; i < pendingSlices.length; i += COPY_CONCURRENCY) {
+				const chunk = pendingSlices.slice(i, i + COPY_CONCURRENCY);
+				await Promise.all(
+					chunk.map(async ([sopUid, item]) => {
+						const safeSopUid = sanitizeDicomUidForPath(sopUid);
+						const fullFilePath = path.join(targetDir, `${safeSopUid}.dcm`);
+						await pipeline(
+							fsSync.createReadStream(item.filePath, { highWaterMark: 64 * 1024 }),
+							fsSync.createWriteStream(fullFilePath),
+						);
+						writtenFilePaths.push(fullFilePath);
+
+						const relativePath = toNormalizedRelativePacsStoragePath(organizationId, fullFilePath, "pacs");
+						newBytesTotal += item.fileSizeBytes;
+
+						newInstancesRows.push({
+							organizationId,
+							seriesId: preflight.currentSeriesId,
+							dicomSopInstanceUid: sopUid,
+							sopInstanceUid: sopUid,
+							instanceNumber: item.metadata.instanceNumber ?? 1,
+							sopClassUid: item.metadata.sopClassUid,
+							storagePath: relativePath,
+							fileSizeBytes: item.fileSizeBytes,
+							sliceLocation: item.metadata.sliceLocation,
+							windowCenter: item.metadata.windowCenter,
+							windowWidth: item.metadata.windowWidth,
+							rows: item.metadata.rows,
+							columns: item.metadata.columns,
+							cols: item.metadata.columns,
+						});
+					}),
 				);
-				const COPY_CONCURRENCY = Math.max(1, Math.min(4, options.copyConcurrency ?? 4));
-				for (let i = 0; i < pendingSlices.length; i += COPY_CONCURRENCY) {
-					const chunk = pendingSlices.slice(i, i + COPY_CONCURRENCY);
-					await Promise.all(
-						chunk.map(async ([sopUid, item]) => {
-							const safeSopUid = sanitizeDicomUidForPath(sopUid);
-							const fullFilePath = path.join(targetDir, `${safeSopUid}.dcm`);
-							await pipeline(
-								fsSync.createReadStream(item.filePath, { highWaterMark: 64 * 1024 }),
-								fsSync.createWriteStream(fullFilePath),
-							);
-							writtenFilePaths.push(fullFilePath);
+			}
 
-							const relativePath = toNormalizedRelativePacsStoragePath(organizationId, fullFilePath, "pacs");
-							newBytesTotal += item.fileSizeBytes;
-
-							newInstancesRows.push({
-								organizationId,
-								seriesId: currentSeriesId,
-								dicomSopInstanceUid: sopUid,
-								sopInstanceUid: sopUid,
-								instanceNumber: item.metadata.instanceNumber ?? 1,
-								sopClassUid: item.metadata.sopClassUid,
-								storagePath: relativePath,
-								fileSizeBytes: item.fileSizeBytes,
-								sliceLocation: item.metadata.sliceLocation,
-								windowCenter: item.metadata.windowCenter,
-								windowWidth: item.metadata.windowWidth,
-								rows: item.metadata.rows,
-								columns: item.metadata.columns,
-								cols: item.metadata.columns,
-							});
-						}),
-					);
-				}
-
-				const insertedCount = newInstancesRows.length;
-				const skippedCount = totalSlicesReceived - insertedCount;
-
+			const insertedCount = newInstancesRows.length;
+			const finalFileSizeBytes = await withTenantWriteCtx(organizationId, async (tx) => {
 				if (insertedCount > 0) {
 					const CHUNK_SIZE = 200;
 					for (let i = 0; i < newInstancesRows.length; i += CHUNK_SIZE) {
@@ -806,12 +829,12 @@ export class DicomStudyIngestService {
 						.where(
 							and(
 								eq(schema.imagingStudies.organizationId, organizationId),
-								eq(schema.imagingStudies.id, currentStudyId),
+								eq(schema.imagingStudies.id, preflight.currentStudyId),
 							),
 						);
 
-					if (binding.patientId) {
-						await recordSanpinRadiationDose(organizationId, binding.patientId, baseMeta, doctorId, tx);
+					if (preflight.binding.patientId) {
+						await recordSanpinRadiationDose(organizationId, preflight.binding.patientId, baseMeta, doctorId, tx);
 					}
 				}
 
@@ -821,21 +844,22 @@ export class DicomStudyIngestService {
 					.where(
 						and(
 							eq(schema.imagingStudies.organizationId, organizationId),
-							eq(schema.imagingStudies.id, currentStudyId),
+							eq(schema.imagingStudies.id, preflight.currentStudyId),
 						),
 					)
 					.limit(1);
 
-				return {
-					patientBinding: binding,
-					studyId: currentStudyId,
-					seriesId: currentSeriesId,
-					newSlicesInserted: insertedCount,
-					duplicateSlicesSkipped: skippedCount,
-					finalFileSizeBytes: finalStudyRow?.fileSizeBytes ?? newBytesTotal,
-				};
+				return finalStudyRow?.fileSizeBytes ?? newBytesTotal;
 			});
-			({ patientBinding, studyId, seriesId, newSlicesInserted, duplicateSlicesSkipped, finalFileSizeBytes } = txResult);
+
+			ingestOutcome = {
+				patientBinding: preflight.binding,
+				studyId: preflight.currentStudyId,
+				seriesId: preflight.currentSeriesId,
+				newSlicesInserted: insertedCount,
+				duplicateSlicesSkipped: totalSlicesReceived - insertedCount,
+				finalFileSizeBytes,
+			};
 		} catch (txErr) {
 			await Promise.all(
 				writtenFilePaths.map((p) =>
@@ -846,6 +870,14 @@ export class DicomStudyIngestService {
 			);
 			throw txErr;
 		}
+		const {
+			patientBinding,
+			studyId,
+			seriesId,
+			newSlicesInserted,
+			duplicateSlicesSkipped,
+			finalFileSizeBytes,
+		} = ingestOutcome;
 
 		wsBroker.broadcastToOrganization(organizationId, {
 			type: "IMAGING_STUDY_INGESTED",

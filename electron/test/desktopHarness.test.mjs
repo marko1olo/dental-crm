@@ -106,37 +106,60 @@ test("Desktop Standalone Windows Runtime Harness", async (t) => {
 	});
 
 	await t.test("Direct ATOL Driver 10 and Shtrikh-M fiscal print execution", async () => {
-		const { server: atolServer, port: atolPort } = await createOneShotTcpServer(() =>
-			Buffer.from(
-				JSON.stringify({
-					results: [
-						{
-							errorCode: 0,
-							fiscalParams: {
-								fiscalDocumentNumber: 401,
-								fiscalDocumentSign: "3456789012",
-								fnNumber: "9960440302145896",
-								registrationNumber: "0010670000012345",
-							},
+		const { server: atolServer, port: atolPort } = await createOneShotTcpServer(() => {
+			const json = JSON.stringify({
+				results: [
+					{
+						errorCode: 0,
+						fiscalParams: {
+							fiscalDocumentNumber: 401,
+							fiscalDocumentSign: "3456789012",
+							fnNumber: "9960440302145896",
+							registrationNumber: "0010670000012345",
 						},
-					],
-				}),
+					},
+				],
+			});
+			return Buffer.from(
+				`HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(json, "utf8")}\r\nConnection: close\r\n\r\n${json}`,
 				"utf8",
-			),
-		);
-
-		const { server: shtrihServer, port: shtrihPort } = await createOneShotTcpServer(() => {
-			const frame = Buffer.alloc(15, 0);
-			frame[0] = 0x02;
-			frame[1] = 13;
-			frame[2] = 0x85;
-			frame[3] = 0x00;
-			frame[4] = 30;
-			frame.writeUInt32LE(502, 5);
-			frame.writeUInt32LE(192837465, 9);
-			frame[14] = 0x55;
-			return frame;
+			);
 		});
+
+		const shtrihServer = net.createServer((socket) => {
+			let rx = Buffer.alloc(0);
+			socket.on("data", (chunk) => {
+				rx = Buffer.concat([rx, chunk]);
+				while (rx.length > 0) {
+					if (rx[0] === 0x05) {
+						rx = rx.subarray(1);
+						socket.write(Buffer.from([0x15]));
+						continue;
+					}
+					if (rx[0] === 0x06) {
+						rx = rx.subarray(1);
+						continue;
+					}
+					if (rx[0] === 0x02) {
+						if (rx.length < 3) return;
+						const len = rx[1];
+						if (rx.length < len + 3) return;
+						const cmd = rx[2];
+						rx = rx.subarray(len + 3);
+						socket.write(Buffer.from([0x06]));
+						const extra = cmd === 0x85 ? (() => { const b = Buffer.alloc(8); b.writeUInt32LE(502, 0); b.writeUInt32LE(192837465, 4); return b; })() : Buffer.alloc(0);
+						const body = Buffer.concat([Buffer.from([0x02, 3 + extra.length, cmd, 0x00, 30]), extra]);
+						let crc = 0;
+						for (let i = 1; i < body.length; i++) crc ^= body[i];
+						socket.write(Buffer.concat([body, Buffer.from([crc])]));
+						continue;
+					}
+					rx = rx.subarray(1);
+				}
+			});
+		});
+		await new Promise((r) => shtrihServer.listen(0, "127.0.0.1", r));
+		const shtrihPort = shtrihServer.address().port;
 
 		try {
 			const atolRes = await printAtol10FiscalReceipt({
@@ -209,9 +232,8 @@ test("Desktop Standalone Windows Runtime Harness", async (t) => {
 	await t.test("Direct TCP socket fiscal receipt printing and honest KKT status check", async () => {
 		const { server: kktServer, port: kktPort } = await createOneShotTcpServer((buf) => {
 			const text = buf.toString("utf8");
-			if (text.includes("getDeviceStatus")) {
-				return Buffer.from(
-					JSON.stringify({
+			const json = text.includes("getDeviceStatus")
+				? JSON.stringify({
 						results: [
 							{
 								errorCode: 0,
@@ -219,24 +241,22 @@ test("Desktop Standalone Windows Runtime Harness", async (t) => {
 								fnInfo: { fnPresent: true, fiscalized: true, fnNumber: "9960440302145896" },
 							},
 						],
-					}),
-					"utf8",
-				);
-			}
-			return Buffer.from(
-				JSON.stringify({
-					results: [
-						{
-							errorCode: 0,
-							fiscalParams: {
-								fiscalDocumentNumber: 615,
-								fiscalDocumentSign: "1122334455",
-								fnNumber: "9960440302145896",
-								kktSerialNumber: "0010670000012345",
+					})
+				: JSON.stringify({
+						results: [
+							{
+								errorCode: 0,
+								fiscalParams: {
+									fiscalDocumentNumber: 615,
+									fiscalDocumentSign: "1122334455",
+									fnNumber: "9960440302145896",
+									kktSerialNumber: "0010670000012345",
+								},
 							},
-						},
-					],
-				}),
+						],
+					});
+			return Buffer.from(
+				`HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(json, "utf8")}\r\nConnection: close\r\n\r\n${json}`,
 				"utf8",
 			);
 		});

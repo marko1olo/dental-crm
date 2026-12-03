@@ -71,13 +71,22 @@ const probeScriptOutputSchema = z.object({
 // ============================================================================
 
 function resolveRepoScriptsDir(): string {
-	// Attempt current working directory first (standard monorepo root)
+	// 1. Packaged Electron resources/scripts directory (asar-safe production path)
+	const resourcesPath = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath;
+	if (resourcesPath) {
+		const packagedScripts = path.join(resourcesPath, "scripts");
+		if (fs.existsSync(packagedScripts)) {
+			return packagedScripts;
+		}
+	}
+
+	// 2. Attempt current working directory (standard monorepo root)
 	const cwdCandidate = path.resolve(process.cwd(), "scripts");
 	if (fs.existsSync(cwdCandidate)) {
 		return cwdCandidate;
 	}
 
-	// Attempt relative to this file
+	// 3. Attempt relative to this file
 	try {
 		const currentFile = fileURLToPath(import.meta.url);
 		const relativeDir = path.resolve(path.dirname(currentFile), "../../../../scripts");
@@ -93,6 +102,46 @@ function resolveRepoScriptsDir(): string {
 
 	return cwdCandidate;
 }
+
+const WIN32_RAW_WRITEPRINTER_SCRIPT = [
+	"$ErrorActionPreference = 'Stop'",
+	"$code = @'",
+	"using System;",
+	"using System.Runtime.InteropServices;",
+	"public class DenteRawPrinter {",
+	"  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]",
+	"  public class DOCINFOW { [MarshalAs(UnmanagedType.LPWStr)] public string pDocName; [MarshalAs(UnmanagedType.LPWStr)] public string pOutputFile; [MarshalAs(UnmanagedType.LPWStr)] public string pDataType; }",
+	'  [DllImport("winspool.Drv", EntryPoint="OpenPrinterW", SetLastError=true, CharSet=CharSet.Unicode)]',
+	"  public static extern bool OpenPrinter(string szPrinter, out IntPtr hPrinter, IntPtr pd);",
+	'  [DllImport("winspool.Drv", SetLastError=true)] public static extern bool ClosePrinter(IntPtr hPrinter);',
+	'  [DllImport("winspool.Drv", EntryPoint="StartDocPrinterW", SetLastError=true, CharSet=CharSet.Unicode)]',
+	"  public static extern bool StartDocPrinter(IntPtr hPrinter, int level, [In] DOCINFOW di);",
+	'  [DllImport("winspool.Drv", SetLastError=true)] public static extern bool EndDocPrinter(IntPtr hPrinter);',
+	'  [DllImport("winspool.Drv", SetLastError=true)] public static extern bool StartPagePrinter(IntPtr hPrinter);',
+	'  [DllImport("winspool.Drv", SetLastError=true)] public static extern bool EndPagePrinter(IntPtr hPrinter);',
+	'  [DllImport("winspool.Drv", SetLastError=true)]',
+	"  public static extern bool WritePrinter(IntPtr hPrinter, byte[] pBytes, int dwCount, out int dwWritten);",
+	"  public static int SendFile(string printerName, byte[] data) {",
+	"    IntPtr hPrinter;",
+	"    if (!OpenPrinter(printerName, out hPrinter, IntPtr.Zero)) throw new Exception(\"OpenPrinter failed: \" + Marshal.GetLastWin32Error());",
+	"    try {",
+	"      var di = new DOCINFOW { pDocName = \"DENTE RAW Print\", pDataType = \"RAW\" };",
+	"      if (!StartDocPrinter(hPrinter, 1, di)) throw new Exception(\"StartDocPrinter failed: \" + Marshal.GetLastWin32Error());",
+	"      try {",
+	"        if (!StartPagePrinter(hPrinter)) throw new Exception(\"StartPagePrinter failed: \" + Marshal.GetLastWin32Error());",
+	"        int written = 0;",
+	"        if (!WritePrinter(hPrinter, data, data.Length, out written)) throw new Exception(\"WritePrinter failed: \" + Marshal.GetLastWin32Error());",
+	"        EndPagePrinter(hPrinter);",
+	"        return written;",
+	"      } finally { EndDocPrinter(hPrinter); }",
+	"    } finally { ClosePrinter(hPrinter); }",
+	"  }",
+	"}",
+	"'@",
+	"Add-Type -TypeDefinition $code -Language CSharp",
+	"$bytes = [System.IO.File]::ReadAllBytes($env:DENTE_SPOOL_FILE)",
+	"[DenteRawPrinter]::SendFile($env:DENTE_PRINTER_NAME, $bytes)",
+].join("\n");
 
 // ============================================================================
 // 2. TCP RAW STATUS & STREAM UTILITIES
@@ -538,23 +587,81 @@ export class HardwareDiscoveryService {
 	}
 
 	/**
-	 * Queries status of a specific device.
+	 * Queries status of a specific device honestly without faking `online: true` for unverified transports.
 	 */
 	public async queryDeviceStatus(target: {
 		ipAddress?: string | undefined;
 		rawTcpPort?: number | undefined;
 		deviceId?: string | undefined;
+		systemPrinterName?: string | undefined;
 	}): Promise<PrinterStatusReport> {
 		if (target.ipAddress) {
 			return probeRawTcpPrinterStatus(target.ipAddress, target.rawTcpPort ?? 9100);
 		}
 
+		const printerName =
+			target.systemPrinterName ||
+			(target.deviceId?.startsWith("printer:win32:")
+				? target.deviceId.slice("printer:win32:".length)
+				: undefined);
+
+		if (printerName && this.spoolerTransport) {
+			const installed = await this.spoolerTransport.isPrinterInstalled(printerName);
+			return {
+				online: installed,
+				paperPresent: installed,
+				coverClosed: installed,
+				hasError: !installed,
+				status: installed ? "online" : "offline",
+			};
+		}
+
+		if (printerName && process.platform === "win32") {
+			try {
+				const out = childProcess
+					.execFileSync(
+						"powershell.exe",
+						[
+							"-NoProfile",
+							"-Command",
+							"$p = Get-CimInstance Win32_Printer | Where-Object { $_.Name -eq $env:DENTE_PRINTER_NAME } | Select-Object -First 1 WorkOffline,PrinterStatus; if ($p) { $p | ConvertTo-Json -Compress }",
+						],
+						{
+							timeout: 2500,
+							windowsHide: true,
+							encoding: "utf8",
+							env: { ...process.env, DENTE_PRINTER_NAME: printerName },
+						},
+					)
+					.trim();
+				if (out) {
+					const parsed: unknown = JSON.parse(out);
+					if (parsed && typeof parsed === "object") {
+						const rec = parsed as { WorkOffline?: unknown; PrinterStatus?: unknown };
+						const offline = Boolean(rec.WorkOffline) || Number(rec.PrinterStatus) === 7;
+						return {
+							online: !offline,
+							paperPresent: !offline,
+							coverClosed: true,
+							hasError: offline,
+							status: offline ? "offline" : "online",
+						};
+					}
+				}
+			} catch (err: unknown) {
+				logger.warn(
+					{ err: safeLogError(err), printerName },
+					"[hardwareDiscoveryService] Win32_Printer status probe failed",
+				);
+			}
+		}
+
 		return {
-			online: true,
-			paperPresent: true,
-			coverClosed: true,
-			hasError: false,
-			status: "online",
+			online: false,
+			paperPresent: false,
+			coverClosed: false,
+			hasError: true,
+			status: "offline",
 		};
 	}
 
@@ -672,11 +779,12 @@ export class HardwareDiscoveryService {
 							"powershell.exe",
 							[
 								"-NoProfile",
+								"-NonInteractive",
 								"-Command",
-								"Get-Content -LiteralPath $env:DENTE_SPOOL_FILE -Raw -Encoding Byte | Out-Printer -Name $env:DENTE_PRINTER_NAME",
+								WIN32_RAW_WRITEPRINTER_SCRIPT,
 							],
 							{
-								timeout: 4000,
+								timeout: 5000,
 								windowsHide: true,
 								env: {
 									...process.env,
@@ -689,7 +797,7 @@ export class HardwareDiscoveryService {
 							success: true,
 							bytesSent: buffer.length,
 							timestamp,
-							message: `Отправлено в спулер печати Windows (${target.systemPrinterName}): ${buffer.length} байт`,
+							message: `Отправлено RAW в спулер печати Windows (${target.systemPrinterName}): ${buffer.length} байт`,
 							rawHexPreview: hexPreview,
 							targetSummary,
 						};

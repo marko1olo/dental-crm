@@ -34,6 +34,49 @@ export function generateRomexisCliArgs(patient: SlidaPatientDescriptor): string[
 	return args;
 }
 
+/**
+ * Generates Carestream CS Imaging / Trophy `FILEDATA.txt` patient card descriptor.
+ */
+export function generateCarestreamFileDataContent(patient: SlidaPatientDescriptor): string {
+	const rawBirth = (patient.birthDate || "19800101").replace(/\D/g, "").slice(0, 8);
+	return [
+		"[Patient file]",
+		`NUMERO=${patient.patientId || "P-001"}`,
+		`NOM=${patient.lastName || ""}`,
+		`PRENOM=${patient.firstName || ""}`,
+		`DATE=${rawBirth || "19800101"}`,
+		"",
+	].join("\r\n");
+}
+
+/**
+ * Generates Genoray Triana `import.ini` descriptor (`EXECUTE=3`).
+ */
+export function generateGenorayImportIniContent(patient: SlidaPatientDescriptor): string {
+	const rawBirth = (patient.birthDate || "19800101").replace(/\D/g, "").slice(0, 8);
+	const genderCode = patient.gender === "F" ? "F" : "M";
+	return [
+		"[TRIANA]",
+		"EXECUTE=3",
+		`PATIENTID=${patient.patientId || "P-001"}`,
+		`FIRSTNAME=${patient.firstName || ""}`,
+		`LASTNAME=${patient.lastName || ""}`,
+		`BIRTHDAY=${rawBirth || "19800101"}`,
+		`GENDER=${genderCode}`,
+		"",
+	].join("\r\n");
+}
+
+/**
+ * Generates Soredex Digora for Windows (DfW) clipboard activation string.
+ */
+export function generateDigoraClipboardCommand(patient: SlidaPatientDescriptor): string {
+	const last = (patient.lastName || "").replace(/"/g, "");
+	const first = (patient.firstName || "").replace(/"/g, "");
+	const patId = (patient.patientId || "P-001").replace(/"/g, "");
+	return `$$DFWIN$$ OPEN -n"${last}, ${first}" -c"${patId}" -r -a`;
+}
+
 export const VENDOR_CLI_TEMPLATES: Record<DentalHardwareVendor, string> = {
 	vatech: '"{exePath}" -c {patientId}',
 	sirona: '"{exePath}" /P:{patientId} /N:"{lastName}^{firstName}" /DOB:{birthDate}',

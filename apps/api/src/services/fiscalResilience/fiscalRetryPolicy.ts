@@ -15,12 +15,11 @@
 import type { FiscalReceiptDetails } from "@dental/shared";
 import { and, desc, eq, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { db } from "../../db/client.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { fiscalReceiptQueue, payments } from "../../db/schema.js";
 import { LanKktDriverService } from "../hardware/lanKktDriverService.js";
+import { parseFfd12Payload } from "../hardware/queueModules/queuePayloadUtils.js";
 import type { KktLanConfig, KktPrintResult } from "../hardware/types.js";
-import type { Ffd12ReceiptPayload } from "../kkt/FiscalReceiptFactory.js";
 import type { RetryFiscalizeResult } from "./types.js";
 
 interface FiscalDocPayload {
@@ -56,8 +55,7 @@ export class FiscalRetryPolicy {
 		const now = new Date();
 
 		// Phase 1: Claim state & idempotency check inside fast PostgreSQL transaction
-		const preflight = await withTenantCtx(organizationId, async (tx) => {
-			const targetDb = tx ?? db;
+		const preflight = await withTenantReadCtx(organizationId, async (targetDb) => {
 
 			await targetDb.execute(
 				sql`SELECT pg_advisory_xact_lock(hashtext(${`fiscal:retry:${organizationId}:${transactionOrPaymentId}`}))`,
@@ -177,8 +175,7 @@ export class FiscalRetryPolicy {
 					: "Отсутствует чековая лента (Out of Paper)");
 
 			if (queueItem) {
-				await withTenantCtx(organizationId, async (tx) => {
-					const targetDb = tx ?? db;
+				await withTenantWriteCtx(organizationId, async (targetDb) => {
 					await targetDb
 						.update(fiscalReceiptQueue)
 						.set({
@@ -217,7 +214,7 @@ export class FiscalRetryPolicy {
 				deviceStatus,
 			};
 		}
-		const payload = rawPayload as Ffd12ReceiptPayload;
+		const payload = parseFfd12Payload(rawPayload);
 		let printResult: KktPrintResult;
 		try {
 			printResult = await LanKktDriverService.printFiscalReceipt(payload, kktConfig);
@@ -232,8 +229,7 @@ export class FiscalRetryPolicy {
 		}
 
 		// Phase 3: Atomic commit of hardware result inside PostgreSQL transaction
-		return await withTenantCtx(organizationId, async (tx) => {
-			const targetDb = tx ?? db;
+		return await withTenantWriteCtx(organizationId, async (targetDb) => {
 
 			await targetDb.execute(
 				sql`SELECT pg_advisory_xact_lock(hashtext(${`fiscal:retry:${organizationId}:${transactionOrPaymentId}`}))`,
@@ -303,7 +299,7 @@ export class FiscalRetryPolicy {
 
 			const payloadMeta =
 				typeof queueItem?.payloadJson === "object" && queueItem?.payloadJson !== null
-					? (queueItem.payloadJson as Record<string, unknown>)
+					? Object.fromEntries(Object.entries(queueItem.payloadJson))
 					: null;
 			const rawOpType =
 				queueItem?.receiptType ||
