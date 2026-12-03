@@ -1,9 +1,10 @@
 import type { StaffRole } from "@dental/shared";
-import { ChevronsLeft, Stethoscope } from "lucide-react";
+import { ChevronsLeft, Stethoscope, Tablet } from "lucide-react";
 import React, { useMemo } from "react";
 import { DenteButton } from "../components/ui/index.js";
 import { ClinicControlPill } from "../components/headerModules/headerStatus/ClinicControlPill";
 import { ThemeQuickAccessWidget } from "../components/workspace/ThemeQuickAccessWidget";
+import { ProgressiveSetupChecklistWidget } from "../features/settings-onboarding/onboarding";
 import { useWorkspaceProfile } from "../hooks/useWorkspaceProfile";
 import { isDemoShowcaseMode } from "../lib/demoMode";
 import { useInventoryStore } from "../store/inventoryStore";
@@ -36,6 +37,7 @@ export function WorkspaceSidebar({
 	collapsed,
 	onToggleCollapsed,
 	onLockSession,
+	onOpenTabletHandoff,
 }: WorkspaceSidebarProps) {
 	const clinicMode = useSettingsStore((s) => s.clinicMode);
 	const featureFlags = useWorkspaceProfile();
@@ -66,7 +68,7 @@ export function WorkspaceSidebar({
 			data-collapsed={collapsed}
 		>
 			<div className="brand-mark">
-				<Stethoscope aria-hidden="true" />
+				<Stethoscope aria-hidden="true" strokeWidth={1.75} />
 				<span>DENTE</span>
 			</div>
 			<SidebarNavList
@@ -99,6 +101,22 @@ export function WorkspaceSidebar({
 				<div className="sidebar-footer-tier sidebar-footer-tier--bottom flex items-center justify-center w-full">
 					<ClinicControlPill onLockSession={onLockSession} className="sidebar-control-pill" collapsed={collapsed} />
 				</div>
+				<ProgressiveSetupChecklistWidget variant="sidebar" role={role} collapsed={collapsed} />
+				{onOpenTabletHandoff && (
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						data-testid="sidebar-tablet-handoff-btn"
+						title="Передать планшет пациенту"
+						aria-label="Передать планшет пациенту"
+						onClick={onOpenTabletHandoff}
+						className="w-full min-h-[44px] dente-tablet-touch-target"
+						leftIcon={<Tablet className="w-4 h-4 shrink-0" />}
+					>
+						{!collapsed ? <span className="nav-copy">Планшет пациенту</span> : null}
+					</DenteButton>
+				)}
 			</div>
 		</aside>
 	);

@@ -11,7 +11,7 @@
  * - 100% lazyWithRetry (0 статических импортов тяжёлых студий)
  * - Keyed Remount и сброс черновиков при закрытии и при смене активного пациента
  * - Проброс AppLogicProvider + AuthProvider через appSessionBridgeStore для студий,
- *   требующих useAppLogicContext() (PatientCardModal, OdontogramModule, OnboardingWizardModal)
+ *   требующих useAppLogicContext() (PatientCardModal, OdontogramModule, ClinicLaunchWizard)
  */
 
 import React, { Suspense, useCallback, useEffect, useMemo } from "react";
@@ -43,10 +43,8 @@ import {
 	buildDoctorPayrollDetailProps,
 	extractDentalLabModalProps,
 	extractLoyaltyPayload,
-	hasOnboardingWizardProps,
 	mapPrimaryModalToSurface,
 	normalizeClinicalGuideTab,
-	normalizeDentalSpecialty,
 	normalizeEgiszDocType,
 	normalizeEgiszModalTab,
 	normalizePatientCardTab,
@@ -187,11 +185,15 @@ const EgiszRemdHubModal = lazyWithRetry(() =>
 const EgiszCertificatesHubModal = lazyWithRetry(() =>
 	import("../components/egisz/EgiszCertificatesHubModal.js").then((m) => ({ default: m.EgiszCertificatesHubModal })),
 );
-const RapidLaunchWizard = lazyWithRetry(() =>
-	import("../components/onboarding/RapidLaunchWizard.js").then((m) => ({ default: m.RapidLaunchWizard })),
+const ClinicLaunchWizard = lazyWithRetry(() =>
+	import("../features/settings-onboarding/onboarding/index.js").then((m) => ({
+		default: m.ClinicLaunchWizard,
+	})),
 );
-const OnboardingWizardModal = lazyWithRetry(() =>
-	import("../components/onboarding/OnboardingWizardModal.js").then((m) => ({ default: m.OnboardingWizardModal })),
+const RoleWelcomeSheet = lazyWithRetry(() =>
+	import("../features/settings-onboarding/onboarding/index.js").then((m) => ({
+		default: m.RoleWelcomeSheet,
+	})),
 );
 const EmergencyRescueModal = lazyWithRetry(() =>
 	import("../components/emergency/EmergencyRescueModal.js").then((m) => ({ default: m.EmergencyRescueModal })),
@@ -1001,25 +1003,37 @@ export const ModalOrchestrator: React.FC = () => {
 					onClose={handleClose}
 				/>
 			)}
-			{effectiveSurface.kind === "rapid_onboarding" && (
-				<RapidLaunchWizard
+			{(effectiveSurface.kind === "rapid_onboarding" ||
+				effectiveSurface.kind === "onboarding_wizard") && (
+				<ClinicLaunchWizard
 					key={remountKey}
-					isModal={true}
+					open={true}
 					onClose={handleClose}
-					onFinished={handleClose}
-					onSkipped={handleClose}
+					onFinished={() => {
+						// Success screen inside ClinicLaunchWizard handles navigation or user clicks close
+					}}
 				/>
 			)}
-			{effectiveSurface.kind === "onboarding_wizard" &&
-				effectiveAppLogic &&
-				hasOnboardingWizardProps(effectiveAppLogic) && (
-					<OnboardingWizardModal
-						key={remountKey}
-						{...effectiveAppLogic}
-						initialShowRapidWizard={true}
-						selectedSpecialty={normalizeDentalSpecialty(effectiveAppLogic.selectedSpecialty)}
-					/>
-				)}
+			{effectiveSurface.kind === "role_welcome" && (
+				<RoleWelcomeSheet
+					key={remountKey}
+					open={true}
+					onClose={handleClose}
+					role={
+						effectiveSurface.role ??
+						bridgedSession?.sessionAuth?.activeStaffUser?.role ??
+						"doctor"
+					}
+					clinicMode={
+						effectiveSurface.clinicMode ??
+						bridgedSession?.appLogic?.dashboard?.clinicSettings?.profile?.mode
+					}
+					staffName={
+						effectiveSurface.staffName ??
+						bridgedSession?.sessionAuth?.activeStaffUser?.fullName
+					}
+				/>
+			)}
 			{effectiveSurface.kind === "emergency_rescue" && (
 				<EmergencyRescueModal key={remountKey} isOpen={true} onClose={handleClose} />
 			)}

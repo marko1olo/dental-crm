@@ -207,9 +207,6 @@ export function Step3StarterPricelist() {
 								<span className="service-price-amount">
 									{formatKopecksToRub(service.priceKopecks)}
 								</span>
-								<small className="service-kopecks-hint">
-									({service.priceKopecks.toLocaleString("ru-RU")} коп)
-								</small>
 							</div>
 						</div>
 					);

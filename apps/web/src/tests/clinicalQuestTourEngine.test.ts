@@ -18,6 +18,7 @@ import { VisitBillingActionsFooter } from "../components/visit/billing/VisitBill
 import { SidebarNavList } from "../workspaceShellModules/SidebarNavList";
 import { FinanceToolbarActions } from "../components/finance/toolbar/FinanceToolbarActions";
 import {
+	ALL_QUEST_TRACK_IDS,
 	CLINICAL_QUEST_TRACKS,
 	DENTE_QUEST_PROGRESS_STORAGE_KEY,
 	DENTE_TOUR_STORAGE_KEY,
@@ -32,39 +33,50 @@ import {
 	loadQuestProgress,
 	pauseQuestTour,
 	resetQuestProgress,
+	resolveQuestTrackForRole,
 	saveQuestProgress,
 	skipQuestStep,
 	startQuestTrack,
 } from "../components/workspace/ClinicalQuestTourEngine";
 
 test("ClinicalQuestTourEngine — Interactive Guided Game Tour Verification", async (t) => {
-	await t.test("1. Multi-Track Catalog contains exactly the 3 required clinical scenarios", () => {
-		assert.strictEqual(CLINICAL_QUEST_TRACKS.length, 3, "Must define 3 clinical quest tracks");
+	await t.test("1. Multi-Track Catalog contains all 14 clinical role tracks (12 clinic roles + solo_doctor + imaging_diagnostics)", () => {
+		assert.strictEqual(CLINICAL_QUEST_TRACKS.length, 14, "Must define 14 clinical quest tracks");
 
 		const trackIds = CLINICAL_QUEST_TRACKS.map((t) => t.id);
 		assert.deepStrictEqual(
 			trackIds,
-			["solo_doctor", "reception_admin", "imaging_diagnostics"],
-			"Track IDs must match Solo Doctor, Reception Admin, and Imaging Diagnostics",
+			[...ALL_QUEST_TRACK_IDS],
+			"Track IDs must match ALL_QUEST_TRACK_IDS across all 12 roles plus solo_doctor and imaging_diagnostics",
 		);
 
-		// Track 1: Solo Doctor
-		const soloTrack = CLINICAL_QUEST_TRACKS[0]!;
+		const soloTrack = CLINICAL_QUEST_TRACKS.find((tr) => tr.id === "solo_doctor");
+		assert.ok(soloTrack);
 		assert.strictEqual(soloTrack.steps.length, 4, "Solo Doctor track must have 4 steps");
 		assert.strictEqual(soloTrack.steps, SOLO_DOCTOR_TRACK_STEPS);
 		assert.ok(soloTrack.title.includes("соло-врача"));
 
-		// Track 2: Reception Admin
-		const adminTrack = CLINICAL_QUEST_TRACKS[1]!;
+		const adminTrack = CLINICAL_QUEST_TRACKS.find((tr) => tr.id === "reception_admin");
+		assert.ok(adminTrack);
 		assert.strictEqual(adminTrack.steps.length, 4, "Reception Admin track must have 4 steps");
 		assert.strictEqual(adminTrack.steps, RECEPTION_ADMIN_TRACK_STEPS);
 		assert.ok(adminTrack.title.includes("Регистратура"));
 
-		// Track 3: Imaging Diagnostics
-		const imagingTrack = CLINICAL_QUEST_TRACKS[2]!;
+		const imagingTrack = CLINICAL_QUEST_TRACKS.find((tr) => tr.id === "imaging_diagnostics");
+		assert.ok(imagingTrack);
 		assert.strictEqual(imagingTrack.steps.length, 3, "Imaging Diagnostics track must have 3 steps");
 		assert.strictEqual(imagingTrack.steps, IMAGING_DIAGNOSTICS_TRACK_STEPS);
 		assert.ok(imagingTrack.title.includes("диагностика") || imagingTrack.title.includes("КТ"));
+
+		assert.strictEqual(resolveQuestTrackForRole("doctor", "solo_doctor"), "solo_doctor");
+		assert.strictEqual(resolveQuestTrackForRole("doctor", "clinic"), "doctor");
+		assert.strictEqual(resolveQuestTrackForRole("chief_doctor"), "head_doctor");
+		assert.strictEqual(resolveQuestTrackForRole("registrar"), "reception_admin");
+		assert.strictEqual(resolveQuestTrackForRole("admin"), "senior_admin");
+		assert.strictEqual(resolveQuestTrackForRole("marketer"), "marketer");
+		assert.strictEqual(resolveQuestTrackForRole("lab_technician"), "lab_technician");
+		assert.strictEqual(resolveQuestTrackForRole("senior_nurse"), "senior_nurse");
+		assert.strictEqual(resolveQuestTrackForRole("system_admin"), "system_admin");
 	});
 
 	await t.test("2. Zero cartoon emojis across all tracks, steps, tips, and reward badges", () => {
@@ -292,9 +304,11 @@ test("ClinicalQuestTourEngine — Interactive Guided Game Tour Verification", as
 	});
 
 	await t.test("7. getNextTrackId provides sequential multi-track continuity", () => {
-		assert.strictEqual(getNextTrackId("solo_doctor"), "reception_admin");
-		assert.strictEqual(getNextTrackId("reception_admin"), "imaging_diagnostics");
-		assert.strictEqual(getNextTrackId("imaging_diagnostics"), null);
+		for (let i = 0; i < ALL_QUEST_TRACK_IDS.length; i += 1) {
+			const current = ALL_QUEST_TRACK_IDS[i]!;
+			const expectedNext = i + 1 < ALL_QUEST_TRACK_IDS.length ? ALL_QUEST_TRACK_IDS[i + 1]! : null;
+			assert.strictEqual(getNextTrackId(current), expectedNext);
+		}
 	});
 
 	await t.test("8. resetQuestProgress(trackId) selectively resets track progress without wiping other tracks", () => {

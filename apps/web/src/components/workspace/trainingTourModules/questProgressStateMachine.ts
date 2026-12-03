@@ -2,11 +2,12 @@
  * questProgressStateMachine.ts
  *
  * Pure State Machine and LocalStorage Persistence for Clinical Quest Tour.
- * Mandates 8e (Doctor Autonomy), 8s (Friction-Killer), 8t (Unit Verification).
+ * Supports all 14 role & diagnostic tracks dynamically.
  */
 
 import { clientLogger } from "../../../services/logging/clientLogger";
 import {
+	ALL_QUEST_TRACK_IDS,
 	DENTE_QUEST_PROGRESS_STORAGE_KEY,
 	DENTE_TOUR_STORAGE_KEY,
 	type QuestActionTrigger,
@@ -17,6 +18,16 @@ import {
 import { CLINICAL_QUEST_TRACKS, SOLO_DOCTOR_TRACK_STEPS } from "./questCatalogTracks";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 
+const TRACK_ID_SET: ReadonlySet<string> = new Set(ALL_QUEST_TRACK_IDS);
+
+function buildInitialTracksProgress(): Record<QuestTrackId, QuestTrackProgress> {
+	const entries = ALL_QUEST_TRACK_IDS.map((trackId) => [
+		trackId,
+		{ completed: false, completedStepIds: [] as readonly string[] },
+	]);
+	return Object.fromEntries(entries) as Record<QuestTrackId, QuestTrackProgress>;
+}
+
 export function getDefaultQuestProgress(): QuestProgressState {
 	return {
 		activeTrackId: "solo_doctor",
@@ -24,16 +35,12 @@ export function getDefaultQuestProgress(): QuestProgressState {
 		completedStepIds: [],
 		isTourActive: false,
 		isDismissedPermanently: false,
-		tracksProgress: {
-			solo_doctor: { completed: false, completedStepIds: [] },
-			reception_admin: { completed: false, completedStepIds: [] },
-			imaging_diagnostics: { completed: false, completedStepIds: [] },
-		},
+		tracksProgress: buildInitialTracksProgress(),
 	};
 }
 
 function isQuestTrackId(value: unknown): value is QuestTrackId {
-	return value === "solo_doctor" || value === "reception_admin" || value === "imaging_diagnostics";
+	return typeof value === "string" && TRACK_ID_SET.has(value);
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -84,6 +91,11 @@ export function loadQuestProgress(): QuestProgressState {
 			return getDefaultQuestProgress();
 		}
 		const tracksRaw = isPlainObject(parsed.tracksProgress) ? parsed.tracksProgress : {};
+		const tracksProgress = buildInitialTracksProgress();
+		for (const trackId of ALL_QUEST_TRACK_IDS) {
+			tracksProgress[trackId] = parseTrackProgressEntry(tracksRaw[trackId]);
+		}
+
 		return {
 			activeTrackId: isQuestTrackId(parsed.activeTrackId) ? parsed.activeTrackId : "solo_doctor",
 			currentStepIndex: typeof parsed.currentStepIndex === "number" ? parsed.currentStepIndex : 0,
@@ -92,11 +104,7 @@ export function loadQuestProgress(): QuestProgressState {
 				: [],
 			isTourActive: Boolean(parsed.isTourActive),
 			isDismissedPermanently: Boolean(parsed.isDismissedPermanently || legacyDismissed),
-			tracksProgress: {
-				solo_doctor: parseTrackProgressEntry(tracksRaw.solo_doctor),
-				reception_admin: parseTrackProgressEntry(tracksRaw.reception_admin),
-				imaging_diagnostics: parseTrackProgressEntry(tracksRaw.imaging_diagnostics),
-			},
+			tracksProgress,
 		};
 	} catch (err: unknown) {
 		clientLogger.warn("DENTE Quest Tour Engine: failed to load quest progress", err);
@@ -117,7 +125,9 @@ export function saveQuestProgress(state: QuestProgressState): void {
 			if (typeof CustomEvent === "function") {
 				emitClinicEvent("ui:quest-progress-updated", state);
 			} else if (typeof Event === "function") {
-				window.dispatchEvent(Object.assign(new Event("dente:quest-progress-updated"), { detail: state }));
+				window.dispatchEvent(
+					Object.assign(new Event("dente:quest-progress-updated"), { detail: state }),
+				);
 			}
 		}
 	} catch (e) {
@@ -141,8 +151,7 @@ export function startQuestTrack(
 ): QuestProgressState {
 	const current = loadQuestProgress();
 	const track =
-		CLINICAL_QUEST_TRACKS.find((t) => t.id === trackId) ??
-		CLINICAL_QUEST_TRACKS[0];
+		CLINICAL_QUEST_TRACKS.find((t) => t.id === trackId) ?? CLINICAL_QUEST_TRACKS[0];
 	if (!track) {
 		return current;
 	}

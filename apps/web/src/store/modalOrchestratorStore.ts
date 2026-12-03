@@ -110,6 +110,12 @@ export type OrchestratedModalSurface =
 	  }
 	| { readonly kind: "rapid_onboarding" }
 	| { readonly kind: "onboarding_wizard" }
+	| {
+			readonly kind: "role_welcome";
+			readonly role?: string | undefined;
+			readonly clinicMode?: string | undefined;
+			readonly staffName?: string | undefined;
+	  }
 	| { readonly kind: "emergency_rescue" }
 	| { readonly kind: "doctor_mobile_shift"; readonly doctorId?: string | undefined }
 	| { readonly kind: "clinical_tasks"; readonly patientId?: string | null | undefined }

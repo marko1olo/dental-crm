@@ -473,7 +473,7 @@ export function resolveAppLogicReturnKeys(): ReadonlySet<string> {
 export const producedNames = resolveAppLogicReturnKeys;
 
 /**
- * Проверка AST мастера первичной настройки (OnboardingWizardModal / App.tsx)
+ * Проверка AST мастера первичной настройки (ClinicLaunchWizard / App.tsx)
  * на отсутствие обращений к отсутствующим в appLogic именам и наличие вызовов
  * критических обработчиков. Вынесена из тестового файла, чтобы сам тест
  * оставался свободным от `fs.readFileSync`.
@@ -485,7 +485,13 @@ export function inspectOnboardingWizardHandlers(
 	readonly danglingHits: readonly string[];
 	readonly missingRequiredHandlers: readonly string[];
 } {
-	const onboardingPath = join(webSrcRoot, "components", "onboarding", "OnboardingWizardModal.tsx");
+	const onboardingPath = join(
+		webSrcRoot,
+		"features",
+		"settings-onboarding",
+		"onboarding",
+		"ClinicLaunchWizard.tsx",
+	);
 	const targetPath = existsSync(onboardingPath) ? onboardingPath : APP_PATH;
 	const source = readFileSync(targetPath, "utf8");
 	const ast = parse(source, { sourceType: "module", plugins: ["typescript", "jsx"] }) as unknown as BabelNode;

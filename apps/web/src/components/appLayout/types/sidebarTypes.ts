@@ -7,6 +7,7 @@ export interface AppSidebarProps {
 	toggleSidebarCollapsed: () => void;
 	handleLockSession: () => void;
 	setCurrentView: (view: string) => void;
+	onOpenTabletHandoff?: (() => void) | undefined;
 }
 
 export interface AppToastPortalProps {

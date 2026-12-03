@@ -8,7 +8,7 @@ import type {
 	PatientInsight,
 } from "@dental/shared";
 import type { StaffUser } from "../../auth/staffPinPad/staffPinPadTypes";
-import type { ClinicProfileDraft } from "../../onboarding/wizard/types";
+import type { ClinicProfileDraft } from "./topBarOnboardingSharedTypes";
 
 export interface AppLogicRouterContext {
 	patientName?: string;

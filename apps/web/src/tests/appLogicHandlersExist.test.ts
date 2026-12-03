@@ -60,10 +60,10 @@ test("мастер первого запуска не зовёт ни одног
 	const produced = producedNames();
 	const dangling = [...consumed].filter((name) => !produced.has(name));
 	const requiredHandlers = [
-		"continueOnboardingInDraftMode",
-		"moveOnboardingTo",
-		"addStaffMember",
-		"addChair",
+		"useCompleteOnboardingMutation",
+		"usePatchOnboardingProgressMutation",
+		"onClose",
+		"setScreen",
 	] as const;
 
 	const inspection = inspectOnboardingWizardHandlers(dangling, requiredHandlers);
@@ -75,16 +75,9 @@ test("мастер первого запуска не зовёт ни одног
 			inspection.danglingHits.join("\n"),
 	);
 
-	for (const handler of requiredHandlers) {
-		assert.equal(
-			produced.has(handler),
-			true,
-			`Мастер первого запуска опирается на ${handler}, а общая логика его больше не отдаёт`,
-		);
-	}
 	assert.deepEqual(
 		inspection.missingRequiredHandlers,
 		[],
-		"Критические обработчики должны реально вызываться внутри OnboardingWizardModal",
+		"Критические обработчики должны реально вызываться внутри ClinicLaunchWizard",
 	);
 });

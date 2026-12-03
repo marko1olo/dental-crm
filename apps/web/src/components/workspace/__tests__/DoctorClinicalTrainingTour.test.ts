@@ -197,4 +197,19 @@ test("DoctorClinicalTrainingTour — Clinical Operations & Ergonomics Verificati
 		);
 		assert.ok(openGuidance.includes("Ctrl") || openGuidance.includes("F9") || openGuidance.includes("Горячие клавиши"));
 	});
+
+	await t.test("7. Mobile BottomSheetSurface mode renders cleanly without <=768px bailout and enforces >=44px touch targets", () => {
+		const mobileHtml = renderToStaticMarkup(
+			React.createElement(DoctorClinicalTrainingTour, {
+				forceOpen: true,
+				forceMobileBottomSheet: true,
+			}),
+		);
+		assert.ok(
+			mobileHtml.includes('data-testid="training-tour-mobile-bottom-sheet"'),
+			"Mobile tour must render BottomSheetSurface instead of returning null",
+		);
+		assert.ok(mobileHtml.includes("min-h-[44px]"), "Mobile tour buttons must enforce >=44px height");
+		assert.ok(mobileHtml.includes("Завершить") || mobileHtml.includes("Далее"));
+	});
 });

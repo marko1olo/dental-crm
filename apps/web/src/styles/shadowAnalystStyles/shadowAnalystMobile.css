@@ -64,9 +64,26 @@
 		left: 1rem !important;
 		right: 1rem !important;
 		max-width: calc(100% - 2rem) !important;
-		max-height: 6rem !important;
-		overflow: hidden !important;
-		border-radius: 8px !important;
+		max-height: none !important;
+		overflow: visible !important;
+		border-radius: 12px !important;
+	}
+}
+
+@media (max-width: 768px) {
+	.sa-toast--modal-active,
+	body:has([role="dialog"]) .sa-toast,
+	body:has([aria-modal="true"]) .sa-toast,
+	body:has(.payment-modal-backdrop) .sa-toast,
+	body:has(.payment-modal) .sa-toast {
+		top: auto !important;
+		bottom: calc(136px + env(safe-area-inset-bottom, 0px)) !important;
+		left: 12px !important;
+		right: 12px !important;
+		max-width: calc(100% - 24px) !important;
+		max-height: none !important;
+		overflow: visible !important;
+		z-index: 99999 !important;
 	}
 }
 
@@ -87,7 +104,7 @@ body:has(.cbct-viewport-container-axial) .sa-toast {
 	z-index: 99999 !important;
 }
 
-/* Position toast safely when modals or dialogs are active on desktop */
+/* Position toast safely when modals or dialogs are active on desktop (never cover Primary CTA, secondary actions, or header [X]) */
 @media (min-width: 769px) {
 	body:has([role="dialog"]) .sa-toast,
 	body:has([aria-modal="true"]) .sa-toast,
@@ -95,7 +112,14 @@ body:has(.cbct-viewport-container-axial) .sa-toast {
 	body:has(.payment-modal) .sa-toast,
 	.sa-toast--modal-active {
 		top: auto !important;
-		bottom: 5rem !important;
+		bottom: 12px !important;
+		left: 50% !important;
+		right: auto !important;
+		transform: translateX(-50%) !important;
+		max-width: min(680px, calc(100vw - 32px)) !important;
+		padding: 6px 14px !important;
+		max-height: none !important;
+		overflow: visible !important;
 		z-index: 99999 !important;
 	}
 }

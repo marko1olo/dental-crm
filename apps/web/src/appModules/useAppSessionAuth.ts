@@ -8,7 +8,7 @@ import type { AppSessionAuthState } from "./appStateTypes";
 import type { StaffUser } from "../components/auth/staffPinPad/staffPinPadTypes";
 import type { StaffRole } from "../store/appStoreModules/types";
 import { isDemoUrlActive } from "./appRoutingHelpers";
-import { clearOfflineClinicCaches } from "../lib/offlineStorage";
+import { clearOfflineClinicCaches, getCachedActiveStaffUser } from "../lib/offlineStorage";
 import { clearApiCache, setApiCacheScope } from "../lib/apiCache/index";
 import {
 	DENTE_CLINIC_TOKEN_KEY,
@@ -27,7 +27,19 @@ export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => v
 	const isDemo = isDemoUrlActive();
 	const [clinicAuthed, setClinicAuthed] = useState<boolean>(() => isDemo || Boolean(readDenteClinicToken()));
 	const [staffAuthed, setStaffAuthed] = useState<boolean>(() => isDemo || Boolean(readDenteStaffToken()));
-	const [activeStaffUser, setActiveStaffUser] = useState<StaffUser | null>(null);
+	const [activeStaffUser, setActiveStaffUser] = useState<StaffUser | null>(() => {
+		if (isDemo || !readDenteStaffToken()) return null;
+		const cached = getCachedActiveStaffUser();
+		if (
+			cached &&
+			typeof cached === "object" &&
+			"role" in cached &&
+			typeof cached.role === "string"
+		) {
+			return cached as StaffUser;
+		}
+		return null;
+	});
 	const [showStaffPinPad, setShowStaffPinPad] = useState<boolean>(false);
 	const [isSessionLocked, setIsSessionLocked] = useState<boolean>(
 		() => typeof window !== "undefined" && safeLocalStorageGetItem("dente_session_locked") === "true",

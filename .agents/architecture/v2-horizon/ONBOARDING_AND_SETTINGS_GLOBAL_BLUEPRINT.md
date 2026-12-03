@@ -988,7 +988,7 @@ flowchart LR
     - `apps/api/src/services/finance/trainingSandboxIsolation.ts` + фильтр `isTrainingSandbox = false` в `financialPnl`, `ledgerIntegrityReconciler`, `analytics/*`, `payrollDatasetQuery`/`payrollSettlementDbQueries` и `fiscal/receiptRoutes/*` (`403 TrainingSandboxBlocked`). *(Хвосты в бывших стоп-зонах пиров: `managerReports`, `todaySummaryQuery`, `fiscalQueueWorker`, `egisz`, `mdlp`, `commerceMl`, `cloud-relay` — дофильтровать после `B7/B8`.)*
   - **Приёмка:** живой PG18 `waveS2aOnboardingProvisionerAndSandbox.test.ts` (`3/3 PASS`) + 6 регресс-сьютов (`38/38 PASS`), `shared` build = `0`, `S2-A api tsc` `1→0`, `check:route-factories = 0`, `check:doors = 0`.
 
-- **Пакет `S2-B` (Frontend `ClinicLaunchWizard` + 12 Role Tours + Sandbox Banner):**
+- **Пакет `S2-B` (Frontend `ClinicLaunchWizard` + 12 Role Tours + Sandbox Banner) — `✅ DONE (03.12.2026, VisualQA R2 12/12 ACCEPT, 15 git rm)`:**
   - **Создать:**
     - `apps/web/src/features/settings-onboarding/onboarding/ClinicLaunchWizard.tsx` (на `ResponsiveModalSurface`, Экран 0 развилка + ИИ-поле 1 фразы + ссылка в Omni-Migrator 2.0 + 3 чистых шага с ИНН-автоподбором через `/api/imports/smart/clinic-public-lookup`, inline-редактором цен и честным сохранением, без `(150 000 коп)` и `804н`, `Esc` сворачивает без необратимого `skip`!).
     - `ProgressiveSetupChecklistWidget.tsx` (тихий виджет в Настройках + свёрнутая пилюля в подвале сайдбара только для управляющих ролей).

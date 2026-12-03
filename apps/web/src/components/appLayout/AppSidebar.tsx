@@ -11,6 +11,7 @@ export function AppSidebar(props: AppSidebarProps) {
 		sidebarCollapsed,
 		toggleSidebarCollapsed,
 		handleLockSession,
+		onOpenTabletHandoff,
 	} = props;
 
 	return (
@@ -25,6 +26,7 @@ export function AppSidebar(props: AppSidebarProps) {
 				collapsed={sidebarCollapsed}
 				onToggleCollapsed={toggleSidebarCollapsed}
 				onLockSession={handleLockSession}
+				onOpenTabletHandoff={onOpenTabletHandoff}
 			/>
 		</>
 	);

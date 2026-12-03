@@ -3,8 +3,6 @@ import { useAppStore } from "../../../store/appStore";
 import {
 	CLINICAL_QUEST_TRACKS,
 	type QuestProgressState,
-	type QuestStep,
-	type QuestTrack,
 	advanceQuestStep,
 	getNextTrackId,
 	loadQuestProgress,
@@ -18,17 +16,50 @@ import { useTourActions } from "./useTourActions";
 
 export interface UseDoctorTourStateParams {
 	readonly forceOpen?: boolean | undefined;
+	readonly forceMobileBottomSheet?: boolean | undefined;
 	readonly onClose?: (() => void) | undefined;
 	readonly onComplete?: (() => void) | undefined;
 }
 
-export function useDoctorTourState({ forceOpen, onClose, onComplete }: UseDoctorTourStateParams) {
+export function useDoctorTourState({
+	forceOpen,
+	forceMobileBottomSheet,
+	onClose,
+	onComplete,
+}: UseDoctorTourStateParams) {
 	const [progress, setProgress] = useState<QuestProgressState>(() => loadQuestProgress());
-	const [isOpen, setIsOpen] = useState<boolean>(() => (typeof forceOpen === "boolean" ? forceOpen : false));
+	const [isOpen, setIsOpen] = useState<boolean>(() =>
+		typeof forceOpen === "boolean" ? forceOpen : false,
+	);
+	const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() => {
+		if (typeof forceMobileBottomSheet === "boolean") return forceMobileBottomSheet;
+		if (typeof window === "undefined") return false;
+		const touchShell =
+			typeof document !== "undefined" &&
+			document.documentElement.classList.contains("mobile-touch-shell");
+		return window.innerWidth <= 768 || touchShell;
+	});
 	const [isActionSuccessFlash, setIsActionSuccessFlash] = useState<boolean>(false);
 	const [isActionNudge, setIsActionNudge] = useState<boolean>(false);
 	const cardRef = useRef<HTMLDivElement | null>(null);
 	const setCurrentView = useAppStore((s) => s.setCurrentView);
+
+	useEffect(() => {
+		if (typeof forceMobileBottomSheet === "boolean") {
+			setIsMobileViewport(forceMobileBottomSheet);
+			return;
+		}
+		if (typeof window === "undefined") return;
+		const updateViewport = () => {
+			const touchShell =
+				typeof document !== "undefined" &&
+				document.documentElement.classList.contains("mobile-touch-shell");
+			setIsMobileViewport(window.innerWidth <= 768 || touchShell);
+		};
+		updateViewport();
+		window.addEventListener("resize", updateViewport, { passive: true });
+		return () => window.removeEventListener("resize", updateViewport);
+	}, [forceMobileBottomSheet]);
 
 	const activeTrack =
 		CLINICAL_QUEST_TRACKS.find((t) => t.id === progress.activeTrackId) ??
@@ -98,14 +129,21 @@ export function useDoctorTourState({ forceOpen, onClose, onComplete }: UseDoctor
 	});
 
 	const cardPositionStyle = computeCardPosition(targetRect);
-	const progressPercentage = Math.round(((currentStepIndex + 1) / activeTrack.steps.length) * 100);
-	const isTrackCompleted = Boolean(progress.tracksProgress[activeTrack.id]?.completed && !progress.isTourActive);
+	const progressPercentage = Math.round(
+		((currentStepIndex + 1) / activeTrack.steps.length) * 100,
+	);
+	const isTrackCompleted = Boolean(
+		progress.tracksProgress[activeTrack.id]?.completed && !progress.isTourActive,
+	);
 	const nextTrackId = getNextTrackId(activeTrack.id);
-	const nextTrack = nextTrackId ? CLINICAL_QUEST_TRACKS.find((t) => t.id === nextTrackId) : null;
+	const nextTrack = nextTrackId
+		? CLINICAL_QUEST_TRACKS.find((t) => t.id === nextTrackId)
+		: null;
 
 	return {
 		cardRef,
 		isOpen,
+		isMobileViewport,
 		progress,
 		activeTrack,
 		currentStep,

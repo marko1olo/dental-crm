@@ -109,11 +109,22 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 		const focusTimer = window.setTimeout(() => {
 			const surface = surfaceRef.current;
 			if (!surface) return;
-			const firstFocusable = surface.querySelector<HTMLElement>(FOCUSABLE_ELEMENTS_SELECTOR);
-			if (firstFocusable) {
-				firstFocusable.focus();
+			const autoFocusTarget = surface.querySelector<HTMLElement>("[autofocus]");
+			if (autoFocusTarget) {
+				autoFocusTarget.focus({ preventScroll: true });
+				return;
+			}
+			const nonCloseTarget = Array.from(
+				surface.querySelectorAll<HTMLElement>(FOCUSABLE_ELEMENTS_SELECTOR),
+			).find(
+				(el) =>
+					el.dataset.testid !== `${testId}-close-btn` &&
+					el.getAttribute("aria-label") !== "Закрыть",
+			);
+			if (nonCloseTarget && nonCloseTarget.closest("[data-dente-modal-body='true']")) {
+				nonCloseTarget.focus({ preventScroll: true });
 			} else {
-				surface.focus();
+				surface.focus({ preventScroll: true });
 			}
 		}, 16);
 
@@ -227,7 +238,7 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 				data-dente-modal-surface="true"
 				onClick={(event) => event.stopPropagation()}
 				className={[
-					"dente-modal-surface box-border relative w-full flex flex-col overflow-hidden",
+					"dente-modal-surface box-border relative w-full flex flex-col overflow-hidden focus:outline-none",
 					"rounded-2xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-2xl",
 					"max-h-[88dvh] max-md:w-full max-md:max-w-full max-md:rounded-t-[24px] max-md:rounded-b-none",
 					"max-md:pb-[env(safe-area-inset-bottom,0px)]",
@@ -289,7 +300,10 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 				</div>
 
 				{/* Scrollable modal body */}
-				<div className="p-6 overflow-y-auto space-y-4 flex-1 min-h-0 overscroll-contain max-md:p-4">
+				<div
+					data-dente-modal-body="true"
+					className="p-6 overflow-y-auto space-y-4 flex-1 min-h-0 overscroll-contain max-md:p-4"
+				>
 					{children}
 				</div>
 

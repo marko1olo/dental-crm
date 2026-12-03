@@ -17,6 +17,7 @@ export interface WorkspaceSidebarProps {
 	collapsed: boolean;
 	onToggleCollapsed: () => void;
 	onLockSession?: (() => void) | undefined;
+	onOpenTabletHandoff?: (() => void) | undefined;
 }
 
 export interface WorkspaceTopbarProps {

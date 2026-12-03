@@ -16,7 +16,7 @@ import type {
 	StaffScheduleDraft,
 	TelegramPostVisitCheckupDelayField,
 	TelegramVisualCardField,
-} from "../../onboarding/wizard/types";
+} from "./topBarOnboardingSharedTypes";
 
 export interface TopBarOnboardingDraftProps {
 	staffScheduleDrafts: Record<string, StaffScheduleDraft>;

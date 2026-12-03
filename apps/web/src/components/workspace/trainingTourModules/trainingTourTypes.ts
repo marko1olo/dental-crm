@@ -2,7 +2,7 @@
  * trainingTourTypes.ts
  *
  * Types, interfaces, and storage keys for ClinicalQuestTourEngine.
- * Mandates 8d, 8e, 8l, 8n, 8p.
+ * Covers all 12 clinic roles plus solo_doctor and imaging_diagnostics tracks.
  */
 
 import type { AppView } from "../../../utils/routeUtils";
@@ -10,7 +10,24 @@ import type { AppView } from "../../../utils/routeUtils";
 export const DENTE_TOUR_STORAGE_KEY = "dente_tour_completed";
 export const DENTE_QUEST_PROGRESS_STORAGE_KEY = "dente_quest_progress_v2";
 
-export type QuestTrackId = "solo_doctor" | "reception_admin" | "imaging_diagnostics";
+export const ALL_QUEST_TRACK_IDS = [
+	"solo_doctor",
+	"doctor",
+	"assistant",
+	"reception_admin",
+	"senior_admin",
+	"owner",
+	"head_doctor",
+	"accountant",
+	"curator",
+	"marketer",
+	"lab_technician",
+	"senior_nurse",
+	"system_admin",
+	"imaging_diagnostics",
+] as const;
+
+export type QuestTrackId = (typeof ALL_QUEST_TRACK_IDS)[number];
 
 export type QuestArrowDirection = "up" | "down" | "left" | "right";
 

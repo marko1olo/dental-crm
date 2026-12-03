@@ -23,8 +23,7 @@ import {
 	parsePassportOcrText,
 	parseSnilsOcrText,
 } from "../documentScannerEngine.js";
-import { WizardIntroStep } from "../../onboarding/wizard/WizardIntroStep.js";
-import { ONBOARDING_WIZARD_ACCESSIBILITY_LABELS } from "../../onboarding/wizard/types.js";
+import { ClinicLaunchWizardForkScreen } from "../../../features/settings-onboarding/onboarding/ClinicLaunchWizardForkScreen.js";
 
 describe("Red Team Inquisition: Scanner & Onboarding Frictionless Suite", () => {
 	it("1. Camera Stream Lifecycle & Memory Leak Invariants in stopMediaStreamTracks & modal close", () => {
@@ -102,9 +101,6 @@ describe("Red Team Inquisition: Scanner & Onboarding Frictionless Suite", () => 
 			assert.equal(emojiRegex.test(preset.label), false);
 			assert.equal(emojiRegex.test(preset.description), false);
 		}
-		for (const label of Object.values(ONBOARDING_WIZARD_ACCESSIBILITY_LABELS)) {
-			assert.equal(emojiRegex.test(label), false);
-		}
 	});
 
 	it("4. Touch Ergonomics & Accessible Touch Targets", () => {
@@ -123,17 +119,29 @@ describe("Red Team Inquisition: Scanner & Onboarding Frictionless Suite", () => 
 	});
 
 	it("5. Onboarding Wizard Frictionless Autonomy (Mandates 8e, 8n)", () => {
-		const introHtml = renderToStaticMarkup(
-			createElement(WizardIntroStep, {
-				onEnterStudio: () => {},
-				onDismiss: () => {},
+		const forkHtml = renderToStaticMarkup(
+			createElement(ClinicLaunchWizardForkScreen, {
+				aiPromptText: "",
+				onChangeAiPromptText: () => {},
+				onRunAiPreview: () => {},
+				isAiPreviewLoading: false,
+				aiPreviewError: null,
+				aiPreviewResult: null,
+				onEditAiPreviewInWizard: () => {},
+				onApplyAiPreview: () => {},
+				isApplyingAi: false,
+				onStartStepByStep: () => {},
+				onOpenOmniMigrator: () => {},
+				onQuickInstantStart: () => {},
+				isQuickStarting: false,
+				detectedLegacyCrmName: null,
 			}),
 		);
-		assert.ok(introHtml.includes("Перейти к настройке") || introHtml.includes("Начать работу") || introHtml.length > 0);
-		assert.equal(introHtml.includes('disabled=""'), false);
-		assert.ok(ONBOARDING_WIZARD_ACCESSIBILITY_LABELS.modalDialog.length > 0);
-		assert.ok(ONBOARDING_WIZARD_ACCESSIBILITY_LABELS.closeButton.length > 0);
-		assert.ok(ONBOARDING_WIZARD_ACCESSIBILITY_LABELS.fastStartSection.length > 0);
+		assert.ok(forkHtml.includes("Открыть расписание сразу") || forkHtml.includes("Пошаговая настройка"));
+		assert.equal(forkHtml.includes('disabled=""'), false);
+		assert.ok(forkHtml.includes('data-testid="clinic-launch-fork-screen"'));
+		assert.ok(forkHtml.includes('data-testid="clinic-launch-instant-start-btn"'));
+		assert.ok(forkHtml.includes('data-testid="clinic-launch-migrator-btn"'));
 	});
 
 	it("6. Document Scanner OCR Parsing Fidelity (Passport, OMS, SNILS)", () => {

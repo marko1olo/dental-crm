@@ -7,6 +7,8 @@
 
 import React, { useState, useMemo } from "react";
 import { useClinicCapabilities } from "../../../hooks/useClinicCapabilities";
+import { getCachedActiveStaffUser } from "../../../lib/offlineStorage";
+import { ProgressiveSetupChecklistWidget } from "../../../features/settings-onboarding/onboarding";
 import { MobileSettingsTopHeader } from "./MobileSettingsTopHeader";
 import { MobileClinicIdentityCard } from "./MobileClinicIdentityCard";
 import { MobileSettingsGroupedList } from "./MobileSettingsGroupedList";
@@ -26,6 +28,11 @@ export const MobileSettingsRootView: React.FC<MobileSettingsRootViewProps> = ({
 	const capabilities = useClinicCapabilities(dashboard?.clinicSettings?.profile?.mode);
 
 	const clinicName = dashboard?.clinicSettings?.profile?.clinicName || dashboard?.clinicName || "Стоматология ДЕНТЕ";
+	const cachedUser = getCachedActiveStaffUser();
+	const activeRole =
+		cachedUser && typeof cachedUser === "object" && "role" in cachedUser && typeof cachedUser.role === "string"
+			? cachedUser.role
+			: null;
 	const serviceCatalogCount = (dashboard?.serviceCatalog ?? []).length;
 	const staffCount = (dashboard?.clinicSettings?.staff ?? []).length;
 	const chairsCount = (dashboard?.clinicSettings?.chairs ?? []).length;
@@ -74,6 +81,12 @@ export const MobileSettingsRootView: React.FC<MobileSettingsRootViewProps> = ({
 					presetLabel={capabilities.presetLabel}
 					onSelectClinic={() => onSelectSection("clinic")}
 				/>
+			)}
+
+			{!searchQuery && (
+				<div className="px-3">
+					<ProgressiveSetupChecklistWidget variant="settings" role={activeRole} />
+				</div>
 			)}
 
 			<MobileSettingsGroupedList

@@ -29,7 +29,7 @@ const TONE_CLASSES: Readonly<Record<DenteBadgeTone, string>> = {
 	info:
 		"bg-[var(--info-bg)] text-[var(--info-fg)] border-[var(--info-fg)]/20",
 	accent:
-		"bg-[var(--teal-surface)] text-[var(--teal-dark)] dark:text-[var(--teal)] border-[var(--teal)]/25",
+		"bg-[var(--teal-surface)] text-[var(--accent-text)] dark:text-[var(--teal-2)] border-[var(--accent-text)]/30",
 };
 
 const DOT_COLOR_CLASSES: Readonly<Record<DenteBadgeTone, string>> = {

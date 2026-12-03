@@ -11,10 +11,10 @@ import {
 	TopBarContinuitySection,
 	TopBarEmergencyBell,
 	TopBarNotices,
-	TopBarOnboardingStrips,
 } from "./topBarModules";
 import { staffRoleLabels as defaultStaffRoleLabels } from "../../workspaceUiLabels";
 import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
+import { TopAmbientCallCapsule } from "../telephony/headerCapsule/TopAmbientCallCapsule";
 import type { AppTopBarProps } from "./types";
 
 export function AppTopBar(props: AppTopBarProps) {
@@ -109,8 +109,10 @@ export function AppTopBar(props: AppTopBarProps) {
 					/>
 				</div>
 			</div>
-
-			<TopBarOnboardingStrips {...props} />
+			<TopAmbientCallCapsule
+				selectedWorkspaceRole={selectedWorkspaceRole}
+				currentView={currentView}
+			/>
 		</>
 	);
 }

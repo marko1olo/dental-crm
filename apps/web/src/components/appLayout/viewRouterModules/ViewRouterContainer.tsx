@@ -16,6 +16,7 @@ import {
 	getFallbackAppView,
 	viewLabels,
 } from "../../../utils/routeUtils";
+import { TrainingSandboxBanner } from "../../../features/settings-onboarding/onboarding";
 import type { AppViewRouterProps } from "../types";
 
 const GRID_VIEWS = new Set([
@@ -58,6 +59,7 @@ export function ViewRouterContainer(props: AppViewRouterProps) {
 			aria-label="Рабочая область"
 		>
 			{topBar}
+			<TrainingSandboxBanner />
 
 			{!isAllowedView ? (
 				<div

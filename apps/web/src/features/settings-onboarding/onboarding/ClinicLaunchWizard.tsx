@@ -1,0 +1,687 @@
+import React, { useCallback, useEffect, useState } from "react";
+import {
+	DEFAULT_CLINIC_TIMEZONE,
+	DEFAULT_SCHEDULE_DRAFT,
+	type ClinicPublicLookupResponse,
+	type OnboardingV2CompleteBody,
+} from "@dental/shared";
+import { ArrowLeft, ArrowRight, Sparkles, Zap } from "lucide-react";
+import { getCachedActiveStaffUser } from "../../../lib/offlineStorage";
+import { safeLocalStorageSetItem } from "../../../lib/safeLocalStorage";
+import { DENTE_STAFF_TOKEN_KEY, safeLocalStorageGetItem } from "../../../lib/safeLocalStorage";
+import { useAppStore } from "../../../store/appStore";
+import { useWorkspaceProfileStore } from "../../../hooks/useWorkspaceProfile";
+import { clientLogger } from "../../../services/logging/clientLogger";
+import { startDoctorTour } from "../../../components/workspace/DoctorClinicalTrainingTour";
+import { resolveQuestTrackForRole } from "../../../components/workspace/trainingTourModules/questCatalogTracks";
+import { showToast } from "../../../components/GlobalToast";
+import { DenteBadge, DenteButton, ResponsiveModalSurface } from "../../../components/ui";
+import {
+	ClinicLaunchStep1Profile,
+} from "./ClinicLaunchStep1Profile";
+import { ClinicLaunchStep2Services } from "./ClinicLaunchStep2Services";
+import {
+	ClinicLaunchStep3TeamAndLaunch,
+	ClinicLaunchSuccessScreen,
+	type DetectedHardwareSummary,
+} from "./ClinicLaunchStep3TeamAndLaunch";
+import { ClinicLaunchWizardForkScreen } from "./ClinicLaunchWizardForkScreen";
+import { inferRussianTimezoneFromClinicRequisites } from "./onboardingV2Api";
+import type {
+	LaunchScaleMode,
+	OnboardingV2AiPreviewResponse,
+	OnboardingV2CompleteResponse,
+	WizardChairDraft,
+	WizardEditableService,
+	WizardProfileDraft,
+	WizardScheduleDraft,
+	WizardScreen,
+	WizardStaffInviteDraft,
+} from "./onboardingV2Types";
+import {
+	useClinicInnLookupMutation,
+	useCompleteOnboardingMutation,
+	useOnboardingAiPreviewMutation,
+	usePatchOnboardingProgressMutation,
+	useTrainingSandboxMutations,
+} from "./useOnboardingV2Queries";
+import {
+	buildInitialEditableServices,
+	parseClinicLaunchPrompt,
+	type ClinicSpecialtyFilter,
+} from "./wizardAiPreviewParser";
+
+export const LAUNCH_WIZARD_COLLAPSED_STORAGE_KEY = "dente_launch_wizard_collapsed";
+
+export interface ClinicLaunchWizardProps {
+	readonly open?: boolean | undefined;
+	readonly onClose: () => void;
+	readonly onFinished?: ((result: OnboardingV2CompleteResponse) => void) | undefined;
+	readonly initialScreen?: WizardScreen | undefined;
+}
+
+function resolveDefaultClinicName(mode: LaunchScaleMode): string {
+	if (mode === "solo_doctor") {
+		const cached = getCachedActiveStaffUser();
+		const fullName =
+			cached && typeof cached === "object" && "fullName" in cached && typeof cached.fullName === "string"
+				? cached.fullName.trim()
+				: "";
+		const surname = fullName.split(/\s+/)[0] || "";
+		if (surname && !["доктор", "главврач", "владелец", "owner"].includes(surname.toLowerCase())) {
+			return `Кабинет доктора ${surname}`;
+		}
+		return "Кабинет доктора";
+	}
+	return "Стоматологическая клиника";
+}
+
+function buildDefaultChairsForScale(mode: LaunchScaleMode): WizardChairDraft[] {
+	if (mode === "solo_doctor") {
+		return [{ id: "chair-1", name: "Кабинет 1 (Терапия)", roomNumber: "1" }];
+	}
+	if (mode === "small_clinic") {
+		return [
+			{ id: "chair-1", name: "Кресло 1 (Терапия)", roomNumber: "1" },
+			{ id: "chair-2", name: "Кресло 2 (Хирургия)", roomNumber: "2" },
+		];
+	}
+	return [
+		{ id: "chair-1", name: "Кресло 1 (Терапия)", roomNumber: "1" },
+		{ id: "chair-2", name: "Кресло 2 (Хирургия)", roomNumber: "2" },
+		{ id: "chair-3", name: "Кресло 3 (Ортопедия)", roomNumber: "3" },
+		{ id: "chair-4", name: "Кресло 4 (Ортодонтия)", roomNumber: "4" },
+	];
+}
+
+export const ClinicLaunchWizard: React.FC<ClinicLaunchWizardProps> = ({
+	open = true,
+	onClose,
+	onFinished,
+	initialScreen = "fork",
+}) => {
+	const [screen, setScreen] = useState<WizardScreen>(initialScreen);
+	const [scaleMode, setScaleMode] = useState<LaunchScaleMode>("solo_doctor");
+	const [selectedSpecialties, setSelectedSpecialties] = useState<ClinicSpecialtyFilter[]>([
+		"therapy",
+		"hygiene",
+	]);
+	const [profile, setProfile] = useState<WizardProfileDraft>({
+		name: "",
+		legalName: "",
+		inn: "",
+		kpp: "",
+		ogrn: "",
+		phone: "",
+		address: "",
+		timezone: DEFAULT_CLINIC_TIMEZONE,
+	});
+	const [schedule, setSchedule] = useState<WizardScheduleDraft>({
+		workdayStart: DEFAULT_SCHEDULE_DRAFT.workdayStart,
+		workdayEnd: DEFAULT_SCHEDULE_DRAFT.workdayEnd,
+		workingDays: [...DEFAULT_SCHEDULE_DRAFT.workingDays],
+		defaultVisitMinutes: DEFAULT_SCHEDULE_DRAFT.defaultVisitMinutes,
+	});
+	const [chairs, setChairs] = useState<WizardChairDraft[]>(() => buildDefaultChairsForScale("solo_doctor"));
+	const [services, setServices] = useState<WizardEditableService[]>(() =>
+		buildInitialEditableServices(["therapy", "hygiene"]),
+	);
+	const [staff, setStaff] = useState<WizardStaffInviteDraft[]>([]);
+
+	const [aiPromptText, setAiPromptText] = useState("");
+	const [aiPreviewResult, setAiPreviewResult] = useState<OnboardingV2AiPreviewResponse | null>(null);
+	const [aiPreviewError, setAiPreviewError] = useState<string | null>(null);
+
+	const [lookupResponse, setLookupResponse] = useState<ClinicPublicLookupResponse | null>(null);
+	const [lookupError, setLookupError] = useState<string | null>(null);
+	const [submitError, setSubmitError] = useState<string | null>(null);
+	const [completeResult, setCompleteResult] = useState<OnboardingV2CompleteResponse | null>(null);
+
+	const [detectedLegacyCrmName, setDetectedLegacyCrmName] = useState<string | null>(null);
+	const [detectedHardware, setDetectedHardware] = useState<DetectedHardwareSummary[]>([]);
+
+	const aiPreviewMutation = useOnboardingAiPreviewMutation();
+	const innLookupMutation = useClinicInnLookupMutation();
+	const completeMutation = useCompleteOnboardingMutation();
+	const patchProgressMutation = usePatchOnboardingProgressMutation();
+	const { activateMutation: activateSandboxMutation } = useTrainingSandboxMutations();
+
+	const setAppView = useAppStore((s) => s.setCurrentView);
+	const setFlag = useWorkspaceProfileStore((s) => s.setFlag);
+
+	useEffect(() => {
+		if (!open || typeof window === "undefined") return;
+		const bridge = window.denteDesktopNative;
+		if (!bridge) return;
+		let cancelled = false;
+
+		if (typeof bridge.detectLocalLegacyCrms === "function") {
+			void bridge
+				.detectLocalLegacyCrms()
+				.then((found) => {
+					if (!cancelled && Array.isArray(found) && found.length > 0) {
+						const first = found[0];
+						if (first) {
+							setDetectedLegacyCrmName(first.titleRu || first.vendor || null);
+						}
+					}
+				})
+				.catch((err: unknown) => {
+					clientLogger.warn("[ClinicLaunchWizard] detectLocalLegacyCrms failed", err);
+				});
+		}
+
+		if (typeof bridge.detectDentalHardware === "function") {
+			void bridge
+				.detectDentalHardware()
+				.then((devices) => {
+					if (!cancelled && Array.isArray(devices) && devices.length > 0) {
+						setDetectedHardware(
+							devices.slice(0, 6).map((d) => ({
+								presetId: d.presetId,
+								name: d.name,
+								vendor: d.vendor,
+							})),
+						);
+					}
+				})
+				.catch((err: unknown) => {
+					clientLogger.warn("[ClinicLaunchWizard] detectDentalHardware failed", err);
+				});
+		}
+
+		return () => {
+			cancelled = true;
+		};
+	}, [open]);
+
+	const handleCollapseWithoutSkip = useCallback(() => {
+		safeLocalStorageSetItem(LAUNCH_WIZARD_COLLAPSED_STORAGE_KEY, "true");
+		const hasStaffSession = Boolean(safeLocalStorageGetItem(DENTE_STAFF_TOKEN_KEY));
+		if (hasStaffSession) {
+			void patchProgressMutation
+				.mutateAsync({
+					status: "in_progress",
+					completedStepsJson: [screen],
+				})
+				.catch((err: unknown) => {
+					clientLogger.warn("[ClinicLaunchWizard] Failed to persist collapsed progress", err);
+				});
+		}
+		onClose();
+	}, [onClose, patchProgressMutation, screen]);
+
+	const handleChangeScaleMode = (nextMode: LaunchScaleMode) => {
+		setScaleMode(nextMode);
+		setChairs(buildDefaultChairsForScale(nextMode));
+	};
+
+	const handleToggleSpecialty = (spec: ClinicSpecialtyFilter) => {
+		const exists = selectedSpecialties.includes(spec);
+		const nextSpecs = exists
+			? selectedSpecialties.filter((s) => s !== spec)
+			: [...selectedSpecialties, spec];
+		setSelectedSpecialties(nextSpecs);
+		const nextSpecSet = new Set<string>(nextSpecs);
+		setServices((prev) =>
+			prev.map((svc) => ({
+				...svc,
+				selected:
+					svc.category === "consultation" ||
+					nextSpecSet.has(svc.category),
+			})),
+		);
+	};
+
+	const handleLookupByInn = async () => {
+		setLookupError(null);
+		const digits = profile.inn.replace(/\D/g, "");
+		if (!digits && !profile.name.trim()) {
+			setLookupError("Укажите ИНН или название клиники для поиска реквизитов.");
+			return;
+		}
+		try {
+			const res = await innLookupMutation.mutateAsync({
+				inn: digits || undefined,
+				clinicName: profile.name.trim() || undefined,
+			});
+			setLookupResponse(res);
+			const first = res.suggestions[0];
+			if (first?.fields) {
+				handleApplyLookupSuggestion(first.fields);
+			}
+		} catch (err: unknown) {
+			setLookupError(
+				err instanceof Error ? err.message : "Не удалось получить реквизиты по ИНН.",
+			);
+		}
+	};
+
+	const handleApplyLookupSuggestion = (fields: Record<string, unknown>) => {
+		const nextInn = typeof fields.inn === "string" ? fields.inn : profile.inn;
+		const nextAddress = typeof fields.address === "string" ? fields.address : profile.address;
+		const nextName =
+			typeof fields.clinicName === "string" && fields.clinicName.trim()
+				? fields.clinicName.trim()
+				: typeof fields.legalName === "string" && fields.legalName.trim()
+					? fields.legalName.trim()
+					: profile.name;
+		const nextLegalName =
+			typeof fields.legalName === "string" && fields.legalName.trim()
+				? fields.legalName.trim()
+				: profile.legalName;
+		const nextKpp = typeof fields.kpp === "string" ? fields.kpp : profile.kpp;
+		const nextOgrn = typeof fields.ogrn === "string" ? fields.ogrn : profile.ogrn;
+		const inferredTimezone = inferRussianTimezoneFromClinicRequisites(
+			nextInn,
+			nextAddress,
+			profile.timezone,
+		);
+
+		setProfile((prev) => ({
+			...prev,
+			name: nextName,
+			legalName: nextLegalName,
+			inn: nextInn,
+			kpp: nextKpp,
+			ogrn: nextOgrn,
+			address: nextAddress,
+			timezone: inferredTimezone,
+		}));
+	};
+
+	const handleRunAiPreview = async () => {
+		setAiPreviewError(null);
+		if (!aiPromptText.trim()) {
+			setAiPreviewError("Опишите клинику одной фразой, например: «Кабинет в Москве, 1 кресло, с 9 до 20».");
+			return;
+		}
+		const parsed = parseClinicLaunchPrompt(aiPromptText);
+		try {
+			const preview = await aiPreviewMutation.mutateAsync(parsed.aiPreviewRequest);
+			setAiPreviewResult(preview);
+			setScaleMode(parsed.mode);
+			setSelectedSpecialties(parsed.specialties);
+			setProfile((prev) => ({
+				...prev,
+				name: preview.clinicName,
+				inn: parsed.inn ?? prev.inn,
+				timezone: preview.timezone,
+			}));
+			setChairs(
+				preview.chairs.map((name, idx) => ({
+					id: `chair-ai-${idx + 1}`,
+					name,
+					roomNumber: String(idx + 1),
+				})),
+			);
+			setSchedule((prev) => ({
+				...prev,
+				workdayStart: `${String(parsed.workStartHour).padStart(2, "0")}:00`,
+				workdayEnd: `${String(parsed.workEndHour).padStart(2, "0")}:00`,
+			}));
+			setStaff(parsed.staff);
+		} catch (err: unknown) {
+			setAiPreviewError(
+				err instanceof Error ? err.message : "Не удалось собрать план настройки.",
+			);
+		}
+	};
+
+	const buildCompletePayload = (overrideScale?: LaunchScaleMode): OnboardingV2CompleteBody => {
+		const effectiveMode = overrideScale ?? scaleMode;
+		const clinicName = profile.name.trim() || resolveDefaultClinicName(effectiveMode);
+		const selectedServicesList = services
+			.filter((s) => s.selected)
+			.map((s) => ({
+				code: s.code,
+				title: s.title,
+				category: s.category,
+				specialty: s.specialty,
+				basePriceKopecks: s.basePriceKopecks,
+				durationMinutes: s.durationMinutes,
+			}));
+
+		return {
+			profile: {
+				name: clinicName,
+				...(profile.legalName.trim() ? { legalName: profile.legalName.trim() } : {}),
+				...(profile.inn.trim() ? { inn: profile.inn.replace(/\D/g, "") } : {}),
+				...(profile.kpp.trim() ? { kpp: profile.kpp.replace(/\D/g, "") } : {}),
+				...(profile.ogrn.trim() ? { ogrn: profile.ogrn.replace(/\D/g, "") } : {}),
+				phone: profile.phone.trim(),
+				...(profile.address.trim() ? { address: profile.address.trim() } : {}),
+				timezone: profile.timezone || DEFAULT_CLINIC_TIMEZONE,
+			},
+			mode: effectiveMode,
+			chairs: chairs.map((c) => ({
+				name: c.name.trim() || "Кабинет 1",
+				...(c.roomNumber.trim() ? { roomNumber: c.roomNumber.trim() } : {}),
+			})),
+			selectedServices: selectedServicesList,
+			staff: staff.map((member) => ({
+				fullName: member.fullName,
+				role: member.role,
+				specialty: member.specialty,
+				...(member.phone.trim() ? { phone: member.phone.trim() } : {}),
+				...(member.email.trim() ? { email: member.email.trim() } : {}),
+			})),
+		};
+	};
+
+	const handleCompleteSubmit = async (overrideScale?: LaunchScaleMode, redirectScheduleImmediately = false) => {
+		setSubmitError(null);
+		try {
+			const payload = buildCompletePayload(overrideScale);
+			const result = await completeMutation.mutateAsync(payload);
+			setFlag("onboardingCompleted", true);
+			setFlag("workspacePreset", result.mode);
+			setFlag("hasMultipleChairs", result.chairsCount > 1);
+			setFlag("hasAssistants", result.mode !== "solo_doctor");
+			setFlag("hasDentalLab", result.mode !== "solo_doctor");
+			setFlag("hasPayrollModule", result.mode !== "solo_doctor");
+			setFlag("hasMarketingModule", result.mode !== "solo_doctor");
+			setFlag("hasAnalyticsModule", result.mode !== "solo_doctor");
+			setFlag("hasInventoryModule", true);
+
+			showToast("Клиника готова к работе", "success", 3500);
+			onFinished?.(result);
+			if (redirectScheduleImmediately) {
+				setAppView("schedule");
+				if (typeof window !== "undefined") window.location.hash = "schedule";
+				onClose();
+				return;
+			}
+			setCompleteResult(result);
+			setScreen("success");
+		} catch (err: unknown) {
+			const message =
+				err instanceof Error ? err.message : "Не удалось сохранить настройки клиники.";
+			setSubmitError(message);
+			showToast(message, "error", 5000);
+		}
+	};
+
+	const handleOpenOmniMigrator = () => {
+		setAppView("settings");
+		if (typeof window !== "undefined") {
+			window.location.hash = "settings/imports";
+		}
+		handleCollapseWithoutSkip();
+	};
+
+	const handleStartSandboxFromSuccess = async () => {
+		try {
+			await activateSandboxMutation.mutateAsync();
+			const trackId = resolveQuestTrackForRole(
+				scaleMode === "solo_doctor" ? "solo_doctor" : "owner",
+				scaleMode,
+			);
+			startDoctorTour(trackId);
+			setAppView("patients");
+			if (typeof window !== "undefined") window.location.hash = "patients";
+			onClose();
+		} catch (err: unknown) {
+			const message =
+				err instanceof Error ? err.message : "Не удалось создать учебную карточку.";
+			showToast(message, "error", 4500);
+		}
+	};
+
+	const modalTitle =
+		screen === "fork"
+			? "Быстрый запуск клиники"
+			: screen === "step1_profile"
+				? "Шаг 1 из 3: Профиль и масштаб"
+				: screen === "step2_pricelist"
+					? "Шаг 2 из 3: Прейскурант и приём"
+					: screen === "step3_team"
+						? "Шаг 3 из 3: Команда и запуск"
+						: "Клиника готова к работе";
+
+	const modalFooter = (() => {
+		if (screen === "fork") {
+			return (
+				<div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2 w-full">
+					<DenteButton
+						variant="ghost"
+						size="md"
+						onClick={handleCollapseWithoutSkip}
+						className="max-sm:w-full"
+						data-testid="clinic-launch-collapse-btn"
+					>
+						Продолжить позже
+					</DenteButton>
+					<DenteButton
+						variant="primary"
+						size="md"
+						onClick={() => setScreen("step1_profile")}
+						rightIcon={<ArrowRight className="w-4 h-4 shrink-0" />}
+						className="max-sm:w-full"
+						data-testid="clinic-launch-start-wizard-btn"
+					>
+						Настроить клинику
+					</DenteButton>
+				</div>
+			);
+		}
+		if (screen === "step1_profile") {
+			return (
+				<div className="flex flex-wrap items-center justify-between gap-2 w-full">
+					<DenteButton
+						variant="secondary"
+						size="md"
+						onClick={() => setScreen("fork")}
+						leftIcon={<ArrowLeft className="w-4 h-4 shrink-0" />}
+					>
+						Назад
+					</DenteButton>
+					<DenteButton
+						variant="primary"
+						size="md"
+						onClick={() => setScreen("step2_pricelist")}
+						rightIcon={<ArrowRight className="w-4 h-4 shrink-0" />}
+						data-testid="clinic-launch-next-step2-btn"
+					>
+						Далее: прейскурант
+					</DenteButton>
+				</div>
+			);
+		}
+		if (screen === "step2_pricelist") {
+			return (
+				<div className="flex flex-wrap items-center justify-between gap-2 w-full">
+					<DenteButton
+						variant="secondary"
+						size="md"
+						onClick={() => setScreen("step1_profile")}
+						leftIcon={<ArrowLeft className="w-4 h-4 shrink-0" />}
+					>
+						Назад
+					</DenteButton>
+					<DenteButton
+						variant="primary"
+						size="md"
+						onClick={() => setScreen("step3_team")}
+						rightIcon={<ArrowRight className="w-4 h-4 shrink-0" />}
+						data-testid="clinic-launch-next-step3-btn"
+					>
+						Далее: команда и запуск
+					</DenteButton>
+				</div>
+			);
+		}
+		if (screen === "step3_team") {
+			return (
+				<div className="flex flex-wrap items-center justify-between gap-2 w-full">
+					<DenteButton
+						variant="secondary"
+						size="md"
+						onClick={() => setScreen("step2_pricelist")}
+						disabled={completeMutation.isPending}
+						leftIcon={<ArrowLeft className="w-4 h-4 shrink-0" />}
+					>
+						Назад
+					</DenteButton>
+					<DenteButton
+						variant="primary"
+						size="md"
+						loading={completeMutation.isPending}
+						onClick={() => void handleCompleteSubmit()}
+						leftIcon={<Zap className="w-4 h-4 shrink-0" />}
+						data-testid="clinic-launch-complete-btn"
+					>
+						Запустить клинику
+					</DenteButton>
+				</div>
+			);
+		}
+		return (
+			<div className="flex flex-wrap items-center justify-end gap-2 w-full">
+				<DenteButton
+					variant="primary"
+					size="md"
+					onClick={() => {
+						setAppView("schedule");
+						if (typeof window !== "undefined") window.location.hash = "schedule";
+						onClose();
+					}}
+					data-testid="clinic-launch-go-schedule-btn"
+				>
+					Открыть расписание
+				</DenteButton>
+			</div>
+		);
+	})();
+
+	return (
+		<ResponsiveModalSurface
+			open={open}
+			onClose={handleCollapseWithoutSkip}
+			title={modalTitle}
+			subtitle="Настройка занимает до 3 минут и не ограничивает доступ к приёму"
+			size="lg"
+			testId="clinic-launch-wizard"
+			headerActions={
+				screen === "step1_profile" || screen === "step2_pricelist" || screen === "step3_team" ? (
+					<DenteBadge tone="accent" icon={<Sparkles className="w-3 h-3" />}>
+						{screen === "step1_profile" ? "1 / 3" : screen === "step2_pricelist" ? "2 / 3" : "3 / 3"}
+					</DenteBadge>
+				) : undefined
+			}
+			footer={modalFooter}
+		>
+			{screen === "fork" ? (
+				<ClinicLaunchWizardForkScreen
+					aiPromptText={aiPromptText}
+					onChangeAiPromptText={setAiPromptText}
+					onRunAiPreview={() => void handleRunAiPreview()}
+					isAiPreviewLoading={aiPreviewMutation.isPending}
+					aiPreviewError={aiPreviewError}
+					aiPreviewResult={aiPreviewResult}
+					onEditAiPreviewInWizard={() => setScreen("step1_profile")}
+					onApplyAiPreview={() => void handleCompleteSubmit()}
+					isApplyingAi={completeMutation.isPending}
+					onStartStepByStep={() => setScreen("step1_profile")}
+					onOpenOmniMigrator={handleOpenOmniMigrator}
+					onQuickInstantStart={() => void handleCompleteSubmit("solo_doctor", true)}
+					isQuickStarting={completeMutation.isPending}
+					detectedLegacyCrmName={detectedLegacyCrmName}
+				/>
+			) : null}
+
+			{screen === "step1_profile" ? (
+				<ClinicLaunchStep1Profile
+					scaleMode={scaleMode}
+					onChangeScaleMode={handleChangeScaleMode}
+					profile={profile}
+					onChangeProfile={(patch) => setProfile((prev) => ({ ...prev, ...patch }))}
+					selectedSpecialties={selectedSpecialties}
+					onToggleSpecialty={handleToggleSpecialty}
+					onLookupByInn={() => void handleLookupByInn()}
+					isLookupLoading={innLookupMutation.isPending}
+					lookupError={lookupError}
+					lookupResponse={lookupResponse}
+					onApplyLookupSuggestion={handleApplyLookupSuggestion}
+				/>
+			) : null}
+
+			{screen === "step2_pricelist" ? (
+				<ClinicLaunchStep2Services
+					scaleMode={scaleMode}
+					schedule={schedule}
+					onChangeSchedule={(patch) => setSchedule((prev) => ({ ...prev, ...patch }))}
+					onToggleWorkingDay={(day) =>
+						setSchedule((prev) => {
+							const has = prev.workingDays.includes(day);
+							if (has && prev.workingDays.length <= 1) return prev;
+							const next = has
+								? prev.workingDays.filter((d) => d !== day)
+								: [...prev.workingDays, day].sort((a, b) => a - b);
+							return { ...prev, workingDays: next };
+						})
+					}
+					services={services}
+					onToggleService={(code) =>
+						setServices((prev) =>
+							prev.map((s) => (s.code === code ? { ...s, selected: !s.selected } : s)),
+						)
+					}
+					onUpdateServicePriceKopecks={(code, priceKopecks) =>
+						setServices((prev) =>
+							prev.map((s) => (s.code === code ? { ...s, basePriceKopecks: priceKopecks } : s)),
+						)
+					}
+					onSelectAllServices={() =>
+						setServices((prev) => prev.map((s) => ({ ...s, selected: true })))
+					}
+					onDeselectAllServices={() =>
+						setServices((prev) => prev.map((s) => ({ ...s, selected: false })))
+					}
+				/>
+			) : null}
+
+			{screen === "step3_team" ? (
+				<ClinicLaunchStep3TeamAndLaunch
+					scaleMode={scaleMode}
+					chairs={chairs}
+					onAddChair={(name) =>
+						setChairs((prev) => [
+							...prev,
+							{ id: `chair-${Date.now()}-${prev.length + 1}`, name, roomNumber: String(prev.length + 1) },
+						])
+					}
+					onRenameChair={(id, name) =>
+						setChairs((prev) => prev.map((c) => (c.id === id ? { ...c, name } : c)))
+					}
+					onRemoveChair={(id) =>
+						setChairs((prev) => (prev.length > 1 ? prev.filter((c) => c.id !== id) : prev))
+					}
+					staff={staff}
+					onAddStaffMember={(member) =>
+						setStaff((prev) => [...prev, { ...member, id: `staff-${Date.now()}-${prev.length}` }])
+					}
+					onRemoveStaffMember={(id) =>
+						setStaff((prev) => prev.filter((m) => m.id !== id))
+					}
+					detectedHardware={detectedHardware}
+					submitError={submitError}
+					onRetrySubmit={() => void handleCompleteSubmit()}
+				/>
+			) : null}
+
+			{screen === "success" && completeResult ? (
+				<ClinicLaunchSuccessScreen
+					result={completeResult}
+					onStartTrainingSandbox={() => void handleStartSandboxFromSuccess()}
+					isStartingSandbox={activateSandboxMutation.isPending}
+					sandboxError={
+						activateSandboxMutation.error instanceof Error
+							? activateSandboxMutation.error.message
+							: null
+					}
+				/>
+			) : null}
+		</ResponsiveModalSurface>
+	);
+};

@@ -1,22 +1,5 @@
-/**
- * ClinicalQuestTourEngine.ts
- *
- * DENTE CRM — Interactive Game Quest Tour & Guided Coach Marks Engine
- *
- * Mandates:
- * - Mandate 8e: Doctor Autonomy (Zero obstacles, no forced wizards).
- * - Mandate 8d: 7 Deadly Sins of UI (Zero visual landfill, zero cartoon emojis).
- * - Mandate 8n: Solo Doctor & Small Clinic Sovereignty (1-click workflows).
- * - Mandate 8p: The Elephant in the Room (No permanent blocking clutter).
- * - Mandate 8l: Guided Interactive Onboarding & Game Tour Inquisitor.
- *
- * Modularized per /decomposer skill into trainingTourModules/:
- * - trainingTourTypes.ts (Layer 0 types & storage keys)
- * - questCatalogTracks.ts (Layer 1 step catalogs and clinical tracks)
- * - questProgressStateMachine.ts (Layer 2 state machine & persistence)
- */
-
 export {
+	ALL_QUEST_TRACK_IDS,
 	DENTE_TOUR_STORAGE_KEY,
 	DENTE_QUEST_PROGRESS_STORAGE_KEY,
 	type QuestTrackId,
@@ -30,9 +13,21 @@ export {
 
 export {
 	SOLO_DOCTOR_TRACK_STEPS,
+	DOCTOR_TRACK_STEPS,
+	ASSISTANT_TRACK_STEPS,
 	RECEPTION_ADMIN_TRACK_STEPS,
+	SENIOR_ADMIN_TRACK_STEPS,
+	OWNER_TRACK_STEPS,
+	HEAD_DOCTOR_TRACK_STEPS,
+	ACCOUNTANT_TRACK_STEPS,
+	CURATOR_TRACK_STEPS,
+	MARKETER_TRACK_STEPS,
+	LAB_TECHNICIAN_TRACK_STEPS,
+	SENIOR_NURSE_TRACK_STEPS,
+	SYSTEM_ADMIN_TRACK_STEPS,
 	IMAGING_DIAGNOSTICS_TRACK_STEPS,
 	CLINICAL_QUEST_TRACKS,
+	resolveQuestTrackForRole,
 } from "./trainingTourModules/questCatalogTracks";
 
 export {

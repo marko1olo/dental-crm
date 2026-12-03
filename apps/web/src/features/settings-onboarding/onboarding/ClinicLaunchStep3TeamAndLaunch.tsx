@@ -1,0 +1,306 @@
+import React, { useState } from "react";
+import { CheckCircle2, Cpu, Plus, Sparkles, Trash2, UserPlus } from "lucide-react";
+import type { StaffRole } from "@dental/shared";
+import { staffRoleLabels } from "../../../workspaceUiLabels";
+import { DenteBadge, DenteButton, DenteCard, DenteInput, DenteSelect, DenteStatusBanner } from "../../../components/ui";
+import type {
+	LaunchScaleMode,
+	OnboardingV2CompleteResponse,
+	WizardChairDraft,
+	WizardStaffInviteDraft,
+} from "./onboardingV2Types";
+
+export interface DetectedHardwareSummary {
+	readonly presetId: string;
+	readonly name: string;
+	readonly vendor: string;
+}
+
+export interface ClinicLaunchStep3TeamAndLaunchProps {
+	readonly scaleMode: LaunchScaleMode;
+	readonly chairs: readonly WizardChairDraft[];
+	readonly onAddChair: (name: string) => void;
+	readonly onRenameChair: (id: string, name: string) => void;
+	readonly onRemoveChair: (id: string) => void;
+	readonly staff: readonly WizardStaffInviteDraft[];
+	readonly onAddStaffMember: (member: Omit<WizardStaffInviteDraft, "id">) => void;
+	readonly onRemoveStaffMember: (id: string) => void;
+	readonly detectedHardware: readonly DetectedHardwareSummary[];
+	readonly submitError: string | null;
+	readonly onRetrySubmit: () => void;
+}
+
+const INVITE_ROLE_OPTIONS: ReadonlyArray<{ readonly value: StaffRole; readonly label: string }> = [
+	{ value: "doctor", label: staffRoleLabels.doctor },
+	{ value: "assistant", label: staffRoleLabels.assistant },
+	{ value: "administrator", label: staffRoleLabels.administrator },
+	{ value: "registrar", label: staffRoleLabels.registrar },
+	{ value: "senior_admin", label: staffRoleLabels.senior_admin },
+	{ value: "head_doctor", label: staffRoleLabels.head_doctor },
+	{ value: "senior_nurse", label: staffRoleLabels.senior_nurse },
+	{ value: "accountant", label: staffRoleLabels.accountant },
+	{ value: "curator", label: staffRoleLabels.curator },
+];
+
+export const ClinicLaunchStep3TeamAndLaunch: React.FC<ClinicLaunchStep3TeamAndLaunchProps> = ({
+	scaleMode,
+	chairs,
+	onAddChair,
+	onRenameChair,
+	onRemoveChair,
+	staff,
+	onAddStaffMember,
+	onRemoveStaffMember,
+	detectedHardware,
+	submitError,
+	onRetrySubmit,
+}) => {
+	const [newChairName, setNewChairName] = useState("");
+	const [newStaffName, setNewStaffName] = useState("");
+	const [newStaffRole, setNewStaffRole] = useState<StaffRole>("doctor");
+	const [newStaffEmail, setNewStaffEmail] = useState("");
+	const [showSoloStaffForm, setShowSoloStaffForm] = useState(staff.length > 0);
+
+	const handleCreateChair = () => {
+		const trimmed = newChairName.trim() || `Кресло ${chairs.length + 1}`;
+		onAddChair(trimmed);
+		setNewChairName("");
+	};
+
+	const handleCreateStaff = () => {
+		const trimmed = newStaffName.trim();
+		if (!trimmed) return;
+		onAddStaffMember({
+			fullName: trimmed,
+			role: newStaffRole,
+			specialty: "therapist",
+			phone: "",
+			email: newStaffEmail.trim(),
+		});
+		setNewStaffName("");
+		setNewStaffEmail("");
+	};
+
+	return (
+		<div className="space-y-4 min-w-0" data-testid="clinic-launch-step-3">
+			<DenteStatusBanner
+				tone="warning"
+				message={submitError}
+				actionLabel={submitError ? "Повторить запуск" : undefined}
+				onAction={submitError ? onRetrySubmit : undefined}
+			/>
+
+			<DenteCard
+				padding="md"
+				title={scaleMode === "solo_doctor" ? "Кабинет и расписание" : "Кабинеты и кресла"}
+				subtitle="Названия кабинетов отображаются колонками в расписании"
+				headerActions={<DenteBadge tone="neutral">Всего: {chairs.length}</DenteBadge>}
+			>
+				<div className="space-y-2.5">
+					{chairs.map((chair, idx) => (
+						<div key={chair.id} className="flex items-center gap-2">
+							<span className="w-7 h-7 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] text-xs font-semibold flex items-center justify-center shrink-0">
+								{idx + 1}
+							</span>
+							<DenteInput
+								aria-label={`Название кабинета ${idx + 1}`}
+								value={chair.name}
+								onChange={(e) => onRenameChair(chair.id, e.target.value)}
+							/>
+							{chairs.length > 1 ? (
+								<DenteButton
+									variant="destructive-ghost"
+									size="sm"
+									onClick={() => onRemoveChair(chair.id)}
+									aria-label={`Удалить ${chair.name}`}
+								>
+									<Trash2 className="w-4 h-4 shrink-0" />
+								</DenteButton>
+							) : null}
+						</div>
+					))}
+
+					{scaleMode !== "solo_doctor" ? (
+						<div className="flex flex-col sm:flex-row gap-2 pt-1">
+							<DenteInput
+								placeholder="Добавить кабинет (например: Кабинет 3 — Ортопедия)"
+								value={newChairName}
+								onChange={(e) => setNewChairName(e.target.value)}
+							/>
+							<DenteButton
+								variant="secondary"
+								size="md"
+								onClick={handleCreateChair}
+								leftIcon={<Plus className="w-4 h-4 shrink-0" />}
+								className="shrink-0 max-md:w-full"
+							>
+								Добавить кресло
+							</DenteButton>
+						</div>
+					) : null}
+				</div>
+			</DenteCard>
+
+			<DenteCard
+				padding="md"
+				title="Команда клиники"
+				subtitle={
+					scaleMode === "solo_doctor"
+						? "Для частной практики сотрудники необязательны — можно работать в одиночку"
+						: "Добавьте врачей или администратора; для них автоматически создадутся приглашения и временный PIN"
+				}
+				headerActions={
+					scaleMode === "solo_doctor" ? (
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							onClick={() => setShowSoloStaffForm((prev) => !prev)}
+							leftIcon={<UserPlus className="w-3.5 h-3.5 shrink-0" />}
+						>
+							{showSoloStaffForm ? "Скрыть" : "Добавить коллегу"}
+						</DenteButton>
+					) : (
+						<DenteBadge tone="neutral">Приглашений: {staff.length}</DenteBadge>
+					)
+				}
+			>
+				{showSoloStaffForm || scaleMode !== "solo_doctor" ? (
+					<div className="space-y-3">
+						<div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+							<DenteInput
+								label="ФИО сотрудника"
+								placeholder="Например: Петрова Анна"
+								value={newStaffName}
+								onChange={(e) => setNewStaffName(e.target.value)}
+								data-testid="clinic-launch-staff-name-input"
+							/>
+							<DenteSelect
+								label="Роль"
+								options={INVITE_ROLE_OPTIONS}
+								value={newStaffRole}
+								onChange={(val) => setNewStaffRole(val as StaffRole)}
+								testId="clinic-launch-staff-role-select"
+							/>
+							<DenteInput
+								label="Почта для приглашения (по желанию)"
+								placeholder="doctor@clinic.ru"
+								type="email"
+								value={newStaffEmail}
+								onChange={(e) => setNewStaffEmail(e.target.value)}
+							/>
+						</div>
+						<div className="flex justify-end">
+							<DenteButton
+								variant="secondary"
+								size="sm"
+								onClick={handleCreateStaff}
+								leftIcon={<UserPlus className="w-4 h-4 shrink-0" />}
+								data-testid="clinic-launch-add-staff-btn"
+							>
+								Добавить в команду
+							</DenteButton>
+						</div>
+
+						{staff.length > 0 ? (
+							<div className="space-y-1.5">
+								{staff.map((member) => (
+									<div
+										key={member.id}
+										className="flex items-center justify-between gap-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] px-3 py-2 text-xs"
+									>
+										<div className="min-w-0">
+											<span className="font-semibold text-[var(--ink)]">{member.fullName}</span>
+											<span className="text-[var(--ink-muted)]">
+												{" · "}
+												{staffRoleLabels[member.role] || member.role}
+												{member.email ? ` · ${member.email}` : ""}
+											</span>
+										</div>
+										<DenteButton
+											variant="destructive-ghost"
+											size="sm"
+											onClick={() => onRemoveStaffMember(member.id)}
+											aria-label={`Удалить сотрудника ${member.fullName}`}
+										>
+											<Trash2 className="w-3.5 h-3.5 shrink-0" />
+										</DenteButton>
+									</div>
+								))}
+							</div>
+						) : null}
+					</div>
+				) : (
+					<div className="text-xs text-[var(--ink-muted)]">
+						Выбрана автономная работа врача без обязательных ассистентов и администраторов.
+					</div>
+				)}
+			</DenteCard>
+
+			{detectedHardware.length > 0 ? (
+				<DenteCard
+					padding="sm"
+					title="Оборудование на этом рабочем месте"
+					subtitle="Обнаруженные устройства будут привязаны только к текущему компьютеру"
+				>
+					<div className="flex flex-wrap gap-2">
+						{detectedHardware.map((dev) => (
+							<DenteBadge key={dev.presetId} tone="info" icon={<Cpu className="w-3 h-3" />}>
+								{dev.vendor}: {dev.name}
+							</DenteBadge>
+						))}
+					</div>
+				</DenteCard>
+			) : null}
+		</div>
+	);
+};
+
+export interface ClinicLaunchSuccessScreenProps {
+	readonly result: OnboardingV2CompleteResponse;
+	readonly onStartTrainingSandbox: () => void;
+	readonly isStartingSandbox: boolean;
+	readonly sandboxError: string | null;
+}
+
+export const ClinicLaunchSuccessScreen: React.FC<ClinicLaunchSuccessScreenProps> = ({
+	result,
+	onStartTrainingSandbox,
+	isStartingSandbox,
+	sandboxError,
+}) => {
+	return (
+		<div className="space-y-4 py-2 min-w-0" data-testid="clinic-launch-success-screen">
+			<div className="flex items-start gap-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-4">
+				<CheckCircle2 className="w-6 h-6 text-[var(--ok-fg)] shrink-0 mt-0.5" />
+				<div className="space-y-1 min-w-0">
+					<div className="text-base font-semibold text-[var(--ink)]">
+						Рабочее пространство готово к приёму
+					</div>
+					<p className="m-0 text-xs text-[var(--ink-muted)] leading-relaxed">
+						Создано кабинетов: {result.chairsCount} · Услуг в прейскуранте: {result.servicesCreatedCount} ·
+						Часовой пояс: {result.timezone}.
+					</p>
+				</div>
+			</div>
+
+			<DenteStatusBanner tone="warning" message={sandboxError} />
+
+			<DenteCard
+				padding="md"
+				title="Попробовать на учебной карточке"
+				subtitle="Откроет пробного пациента, осмотр и черновик счёта. Учебные записи не попадут в кассу и отчёты."
+			>
+				<DenteButton
+					variant="secondary"
+					size="md"
+					onClick={onStartTrainingSandbox}
+					loading={isStartingSandbox}
+					leftIcon={<Sparkles className="w-4 h-4 shrink-0" />}
+					data-testid="clinic-launch-start-sandbox-btn"
+				>
+					Открыть учебную карточку и тур
+				</DenteButton>
+			</DenteCard>
+		</div>
+	);
+};

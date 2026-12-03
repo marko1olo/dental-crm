@@ -273,16 +273,40 @@ describe("Clinic Onboarding & Rapid Launch Wizard Suite", () => {
 			assert.strictEqual(useOnboardingStore.getState().selectedServiceCodes.length, 15);
 		});
 
-		it("seeds starter pricelist successfully with non-blocking fallback", async () => {
-			const store = useOnboardingStore.getState();
-			const result = await store.seedStarterPricelist();
+		it("seeds starter pricelist when server responds OK and exposes honest error when fetch fails", async () => {
+			const originalFetch = globalThis.fetch;
+			globalThis.fetch = (async () =>
+				new Response(JSON.stringify({ success: true, data: { createdCount: 15 } }), {
+					status: 200,
+					headers: { "Content-Type": "application/json" },
+				})) as typeof fetch;
 
-			assert.strictEqual(result.success, true);
-			assert.ok(result.count >= 15);
+			try {
+				const store = useOnboardingStore.getState();
+				const result = await store.seedStarterPricelist();
 
-			const state = useOnboardingStore.getState();
-			assert.strictEqual(state.seedStatus, "seeded");
-			assert.ok(state.seedCount >= 15);
+				assert.strictEqual(result.success, true);
+				assert.ok(result.count >= 15);
+
+				const state = useOnboardingStore.getState();
+				assert.strictEqual(state.seedStatus, "seeded");
+				assert.ok(state.seedCount >= 15);
+			} finally {
+				globalThis.fetch = originalFetch;
+			}
+
+			globalThis.fetch = (async () => {
+				throw new Error("Network offline");
+			}) as typeof fetch;
+
+			try {
+				const store = useOnboardingStore.getState();
+				const failResult = await store.seedStarterPricelist();
+				assert.strictEqual(failResult.success, false);
+				assert.strictEqual(useOnboardingStore.getState().seedStatus, "error");
+			} finally {
+				globalThis.fetch = originalFetch;
+			}
 		});
 	});
 

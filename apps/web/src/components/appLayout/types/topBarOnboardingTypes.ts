@@ -5,7 +5,7 @@ import type {
 	OnboardingStepItem,
 	UiLanguageOption,
 	WeekdayOption,
-} from "../../onboarding/wizard/types";
+} from "./topBarOnboardingSharedTypes";
 
 export interface TopBarOnboardingBaseProps {
 	onboardingDismissed: boolean;

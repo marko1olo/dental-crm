@@ -73,8 +73,8 @@ export interface OnboardingState {
 }
 
 const DEFAULT_PROFILE: ClinicProfileOnboarding = {
-	clinicName: "Стоматология ДЕНТЕ",
-	phone: "+7 (999) 000-00-00",
+	clinicName: "Стоматологический кабинет",
+	phone: "",
 	timezone: DEFAULT_CLINIC_TIMEZONE,
 	mode: "solo_doctor",
 	legalName: "",
@@ -344,21 +344,22 @@ export const useOnboardingStore = create<OnboardingState>()(
 						return { success: true, count };
 					}
 
-					// Non-blocking fallback for local / offline mode (Mandates 8e, 8k)
 					set({
-						seedStatus: "seeded",
-						seedCount: selectedServiceCodes.length,
+						seedStatus: "error",
+						seedCount: 0,
+						submitError: "Не удалось загрузить стартовый прейскурант. Повторите попытку.",
 					});
-					showToast(`Стартовый прейскурант активирован локально (${selectedServiceCodes.length} услуг)`, "info");
-					return { success: true, count: selectedServiceCodes.length };
+					showToast("Не удалось загрузить стартовый прейскурант — проверьте подключение", "error");
+					return { success: false, count: 0 };
 				} catch (err) {
-					logger.warn("Pricelist seed network error, using local fallback:", err);
+					logger.warn("Pricelist seed network error:", err);
 					set({
-						seedStatus: "seeded",
-						seedCount: selectedServiceCodes.length,
+						seedStatus: "error",
+						seedCount: 0,
+						submitError: "Сетевая ошибка при загрузке прейскуранта.",
 					});
-					showToast("Прейскурант сохранен в локальном кэше (офлайн)", "info");
-					return { success: true, count: selectedServiceCodes.length };
+					showToast("Не удалось подключиться к серверу для загрузки прейскуранта", "error");
+					return { success: false, count: 0 };
 				}
 			},
 

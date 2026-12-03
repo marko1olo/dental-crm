@@ -20,7 +20,6 @@ import type { RecordTabType } from "../components/emr/types/recordDataTypes.js";
 import type { ClinicalGuideTab } from "../components/help/index.js";
 import type { DentalLabStudioModalProps } from "../components/lab/DentalLabStudioModal.js";
 import type { PayrollServiceOrder } from "../components/payroll/payrollCatalogData.js";
-import type { OnboardingWizardModalProps } from "../components/onboarding/wizard/types.js";
 import type { ImagingStudy } from "../components/imaging/types.js";
 import type { EgiszHubActiveDocType, EgiszHubModalTab } from "../components/egisz/EgiszRemdHubModal.js";
 
@@ -306,16 +305,6 @@ export function normalizeDentalSpecialty(value: unknown): DentalSpecialty {
 		default:
 			return "universal";
 	}
-}
-
-export function hasOnboardingWizardProps(
-	logic: unknown,
-): logic is OnboardingWizardModalProps {
-	if (!isRecord(logic)) return false;
-	return (
-		typeof Reflect.get(logic, "currentOnboardingIndex") === "number" &&
-		Array.isArray(Reflect.get(logic, "onboardingSteps"))
-	);
 }
 
 function isPayrollServiceOrder(item: unknown): item is PayrollServiceOrder {

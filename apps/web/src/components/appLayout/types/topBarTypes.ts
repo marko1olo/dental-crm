@@ -1,7 +1,7 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { DentalPricelistAnalysisResponse, ImagingSourceKind, StaffRole } from "@dental/shared";
 import type { AdminSecretUnlockDomain } from "../../../constants/uiPreferencesConstants";
-import type { ClinicProfileDraft } from "../../onboarding/wizard/types";
+import type { ClinicProfileDraft } from "./topBarOnboardingSharedTypes";
 import type {
 	TopBarCoreProps,
 	TopBarEmergencyAndSyncProps,

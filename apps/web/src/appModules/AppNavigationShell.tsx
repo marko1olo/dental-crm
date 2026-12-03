@@ -4,7 +4,7 @@
  * Mandate 8e (Doctor Autonomy), Mandate 8n (1-3 Chairs Sovereignty).
  */
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
 	AppMobileTabBar,
 	AppSidebar,
@@ -23,6 +23,8 @@ import type { useAppLogic } from "../useAppLogic";
 import type { CommunicationTask, GeneratedDocument, ImagingStudy, StaffRole } from "@dental/shared";
 import { useModalOrchestratorStore } from "../store/modalOrchestratorStore";
 import type { ActiveCitoAlert } from "../hooks/useLanP2P";
+import { initCapacitorHardwareBackStack, initCapacitorShellPlugins } from "../native/mobileBridge";
+import { TabletPatientHandoffOverlay } from "./TabletPatientHandoffOverlay";
 
 function isActiveCitoAlert(v: unknown): v is ActiveCitoAlert {
 	return Boolean(
@@ -42,10 +44,27 @@ interface AppNavigationShellProps {
 
 export function AppNavigationShell({ appLogic, sessionAuth }: AppNavigationShellProps) {
 	const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+	const [isTabletHandoffOpen, setIsTabletHandoffOpen] = useState(false);
 	const [defaultClinicNoticeHidden, setDefaultClinicNoticeHidden] = useState(false);
 	const [isStripDismissedLocally, setIsStripDismissedLocally] = useState(
 		() => typeof window !== "undefined" && localStorage.getItem("dente_onboarding_strip_dismissed") === "true",
 	);
+
+	useEffect(() => {
+		const cleanupBack = initCapacitorHardwareBackStack();
+		let cleanupShell: (() => void) | undefined;
+		const isDark =
+			typeof document !== "undefined" &&
+			(document.documentElement.classList.contains("dark") ||
+				document.documentElement.getAttribute("data-theme") === "dark");
+		void initCapacitorShellPlugins(isDark ? "dark" : "light").then((fn) => {
+			cleanupShell = fn;
+		});
+		return () => {
+			cleanupBack();
+			cleanupShell?.();
+		};
+	}, []);
 
 	const {
 		dashboard,
@@ -150,19 +169,8 @@ export function AppNavigationShell({ appLogic, sessionAuth }: AppNavigationShell
 			...(typeof appLogic.isSyncingMutations === "boolean"
 				? { isSyncingMutations: appLogic.isSyncingMutations }
 				: {}),
-			onboardingDismissed: appLogic.onboardingDismissed,
-			showFullOnboardingGuide: appLogic.showFullOnboardingGuide,
-			isLocalOnboardingDismissed: Boolean(appLogic.isLocalOnboardingDismissed),
 			isStripDismissedLocally,
 			setIsStripDismissedLocally,
-			currentOnboardingIndex: appLogic.currentOnboardingIndex,
-			onboardingSteps: appLogic.onboardingSteps,
-			legalReadinessPercent: appLogic.legalReadinessPercent,
-			onboardingDraftMode: appLogic.onboardingDraftMode,
-			onboardingReadyToFinish: appLogic.onboardingReadyToFinish,
-			onboardingBlockingIssues: appLogic.onboardingBlockingIssues,
-			onboardingDocumentsReady: appLogic.onboardingDocumentsReady,
-			onboardingDocumentReadinessIssues: appLogic.onboardingDocumentReadinessIssues,
 		}),
 		[
 			appLogic,
@@ -192,6 +200,7 @@ export function AppNavigationShell({ appLogic, sessionAuth }: AppNavigationShell
 				toggleSidebarCollapsed={() => setSidebarCollapsed((c) => !c)}
 				handleLockSession={sessionAuth.handleLockSession}
 				setCurrentView={(view) => setCurrentView(view as AppView)}
+				onOpenTabletHandoff={() => setIsTabletHandoffOpen(true)}
 			/>
 			<AppViewRouter
 				currentView={currentView}
@@ -218,6 +227,15 @@ export function AppNavigationShell({ appLogic, sessionAuth }: AppNavigationShell
 				allowedViews={allowedMobileViews}
 			/>
 			<TelephonyDrawer />
+			<TabletPatientHandoffOverlay
+				isOpen={isTabletHandoffOpen}
+				onClose={() => setIsTabletHandoffOpen(false)}
+				patientId={activePatient?.id ?? (typeof patientId === "string" ? patientId : null)}
+				patientName={activePatient?.fullName ?? activeVisitPatient?.fullName ?? null}
+				clinicName={dashboard?.clinicName ?? null}
+				doctorId={sessionAuth.activeStaffUser?.id ?? null}
+				doctorName={sessionAuth.activeStaffUser?.fullName ?? null}
+			/>
 		</main>
 	);
 }
