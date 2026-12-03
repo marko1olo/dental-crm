@@ -13,7 +13,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useWebsocket } from "./useWebsocket";
-import { safeLocalStorageGetItem, DENTE_STAFF_TOKEN_KEY } from "../lib/safeLocalStorage";
+import { safeLocalStorageGetItem } from "../lib/safeLocalStorage";
+import { logger } from "../utils/logger";
 
 export interface SoftPeerPresence {
 	staffId: string;
@@ -58,6 +59,42 @@ function resolveWsUrl(): string {
 /**
  * Извлекает информацию о текущем авторизованном сотруднике из локального кэша сессии.
  */
+function parsePresencePayload(raw: unknown): PresenceMessagePayload | undefined {
+	if (typeof raw !== "object" || raw === null) return undefined;
+	const result: PresenceMessagePayload = {};
+	if ("peers" in raw && Array.isArray(raw.peers)) {
+		result.peers = raw.peers.filter(
+			(item): item is SoftPeerPresence =>
+				typeof item === "object" &&
+				item !== null &&
+				"staffId" in item &&
+				typeof item.staffId === "string",
+		);
+	}
+	if (
+		"presence" in raw &&
+		typeof raw.presence === "object" &&
+		raw.presence !== null &&
+		"staffId" in raw.presence &&
+		typeof raw.presence.staffId === "string"
+	) {
+		result.presence = raw.presence as SoftPeerPresence;
+	}
+	if ("activePeers" in raw && Array.isArray(raw.activePeers)) {
+		result.activePeers = raw.activePeers.filter(
+			(item): item is SoftPeerPresence =>
+				typeof item === "object" &&
+				item !== null &&
+				"staffId" in item &&
+				typeof item.staffId === "string",
+		);
+	}
+	if ("staffId" in raw && typeof raw.staffId === "string") {
+		result.staffId = raw.staffId;
+	}
+	return result;
+}
+
 function getCurrentStaffIdentity(): { staffId: string; staffName: string; role: string } {
 	let staffId = "staff-local";
 	let staffName = "Сотрудник";
@@ -67,13 +104,27 @@ function getCurrentStaffIdentity(): { staffId: string; staffName: string; role: 
 		try {
 			const savedStaff = safeLocalStorageGetItem("dente_current_user") || safeLocalStorageGetItem("dente_user_profile");
 			if (savedStaff) {
-				const parsed = JSON.parse(savedStaff);
-				if (parsed.id || parsed.userId) staffId = String(parsed.id || parsed.userId);
-				if (parsed.fullName || parsed.name) staffName = String(parsed.fullName || parsed.name);
-				if (parsed.role) role = String(parsed.role);
+				const parsed: unknown = JSON.parse(savedStaff);
+				if (typeof parsed === "object" && parsed !== null) {
+					const rawId =
+						"id" in parsed && parsed.id
+							? parsed.id
+							: "userId" in parsed && parsed.userId
+								? parsed.userId
+								: null;
+					const rawName =
+						"fullName" in parsed && parsed.fullName
+							? parsed.fullName
+							: "name" in parsed && parsed.name
+								? parsed.name
+								: null;
+					if (rawId) staffId = String(rawId);
+					if (rawName) staffName = String(rawName);
+					if ("role" in parsed && parsed.role) role = String(parsed.role);
+				}
 			}
-		} catch {
-			// fallback to token or defaults
+		} catch (err: unknown) {
+			logger.debug("[SoftPresence] Failed to parse local staff identity, using defaults:", err);
 		}
 	}
 
@@ -162,9 +213,7 @@ export function useSoftPresence(options: UseSoftPresenceOptions = {}): UseSoftPr
 		if (!lastMessage?.type) return;
 
 		const type = lastMessage.type;
-		const payload = (typeof lastMessage.payload === "object" && lastMessage.payload !== null)
-			? (lastMessage.payload as PresenceMessagePayload)
-			: undefined;
+		const payload = parsePresencePayload(lastMessage.payload);
 
 		if (type === "STAFF_PRESENCE_LIST") {
 			if (Array.isArray(payload?.peers)) {

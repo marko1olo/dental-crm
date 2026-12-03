@@ -5,12 +5,15 @@ import type {
 	DenteTelegramPostVisitCheckupDelayHoursByTopic,
 } from "@dental/shared";
 import {
-	denteAdminSecretRequestHeaders,
 	normalizeTelegramBotUsernameDraft,
 	normalizeTelegramPublicHttpsUrlDraft,
 	normalizeTelegramVisualCardUrlDraftsForSave,
 	telegramHumanMessage,
 } from "../../AppHelpers.js";
+import {
+	denteAdminSecretHeaderName,
+	denteClinicalMutationHeaders,
+} from "../../lib/denteRequestHeaders.js";
 import {
 	defaultTelegramPostVisitCheckupDelayDrafts,
 	defaultTelegramPostVisitCheckupDelayHoursByTopic,
@@ -85,9 +88,9 @@ export function createTelegramControlPlaneHeaders(
 	adminSecretOverride?: string | null | undefined,
 	settingsAdminSecretSession?: string | null | undefined,
 ): Record<string, string> {
-	return denteAdminSecretRequestHeaders(
-		extra,
-		adminSecretOverride || settingsAdminSecretSession || undefined,
+	const secret = (adminSecretOverride || settingsAdminSecretSession || "").trim();
+	return denteClinicalMutationHeaders(
+		secret ? { ...extra, [denteAdminSecretHeaderName]: secret } : extra,
 	);
 }
 

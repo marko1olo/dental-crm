@@ -4,6 +4,7 @@
  */
 
 import type { DiskBenchmarkOptions, DiskBenchmarkResult } from "./types.js";
+import { logger } from "../logger.js";
 import {
 	getDiskBenchmarkResult,
 	setCachedDiskBenchmark,
@@ -67,7 +68,7 @@ export async function measureIndexedDbDiskSpeed(
 					isSlowDisk: isLowSpecDevice(),
 					writeTimeMs: 0,
 					chunkBytes,
-					error: openReq.error?.message ?? "IndexedDB open error",
+					error: openReq.error?.message ?? "Local disk probe open error",
 				};
 				setCachedDiskBenchmark(res);
 				resolve(res);
@@ -98,8 +99,8 @@ export async function measureIndexedDbDiskSpeed(
 
 						try {
 							window.indexedDB.deleteDatabase(dbName);
-						} catch {
-							// safe cleanup ignore
+						} catch (cleanupErr: unknown) {
+							logger.debug("[DiskBenchmark] Local storage probe cleanup failed:", cleanupErr);
 						}
 
 						const result: DiskBenchmarkResult = {

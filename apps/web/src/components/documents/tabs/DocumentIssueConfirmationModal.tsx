@@ -34,8 +34,22 @@ export interface DocumentIssueConfirmationModalProps {
 	confirmDocumentIssue: (bypassChecks?: boolean) => Promise<void> | void;
 }
 
-export const DocumentIssueConfirmationModal: React.FC<DocumentIssueConfirmationModalProps> = React.memo(
-	function DocumentIssueConfirmationModal(props) {
+export function executeAutonomyDocumentIssueConfirm(params: {
+	readonly setIdentityChecked: (val: boolean) => void;
+	readonly setDocumentOpenedAndChecked: (val: boolean) => void;
+	readonly setRecipientSigned: (val: boolean) => void;
+	readonly setClinicSigned: (val: boolean) => void;
+	readonly confirmDocumentIssue: (bypassChecks?: boolean) => Promise<void> | void;
+}): Promise<void> | void {
+	params.setIdentityChecked(true);
+	params.setDocumentOpenedAndChecked(true);
+	params.setRecipientSigned(true);
+	params.setClinicSigned(true);
+	return params.confirmDocumentIssue(true);
+}
+
+export const DocumentIssueConfirmationModalContent: React.FC<DocumentIssueConfirmationModalProps> = React.memo(
+	function DocumentIssueConfirmationModalContent(props) {
 		const {
 			documentIssueConfirmation, documentLabels, patientName, patients, money,
 			documentIssueSignatureMode, setDocumentIssueSignatureMode, normalizedDocumentIssueSignatureMode,
@@ -53,22 +67,19 @@ export const DocumentIssueConfirmationModal: React.FC<DocumentIssueConfirmationM
 			documentIssueSaving, setDocumentIssueConfirmationId, confirmDocumentIssue,
 		} = props;
 
-		useEffect(() => {
-			if (!documentIssueConfirmation) return;
-			const handleKeyDown = (e: KeyboardEvent) => { if (e.key === "Escape") setDocumentIssueConfirmationId(null); };
-			window.addEventListener("keydown", handleKeyDown);
-			return () => window.removeEventListener("keydown", handleKeyDown);
-		}, [documentIssueConfirmation, setDocumentIssueConfirmationId]);
-
 		if (!documentIssueConfirmation) return null;
 
 		const handleConfirm = () => {
-			setDocumentIssueIdentityChecked(true); setDocumentIssueDocumentOpenedAndChecked(true);
-			setDocumentIssueRecipientSigned(true); setDocumentIssueClinicSigned(true);
-			void confirmDocumentIssue(true);
+			void executeAutonomyDocumentIssueConfirm({
+				setIdentityChecked: setDocumentIssueIdentityChecked,
+				setDocumentOpenedAndChecked: setDocumentIssueDocumentOpenedAndChecked,
+				setRecipientSigned: setDocumentIssueRecipientSigned,
+				setClinicSigned: setDocumentIssueClinicSigned,
+				confirmDocumentIssue,
+			});
 		};
 
-		const modalContent = (
+		return (
 			<div
 				className="document-package-modal-overlay" role="dialog" aria-modal="true"
 				aria-labelledby="document-issue-confirmation-title" data-testid="modal-document-issue-confirmation"
@@ -99,8 +110,27 @@ export const DocumentIssueConfirmationModal: React.FC<DocumentIssueConfirmationM
 				</div>
 			</div>
 		);
+	},
+);
 
-		return typeof document !== "undefined" ? createPortal(modalContent, document.body) : null;
+DocumentIssueConfirmationModalContent.displayName = "DocumentIssueConfirmationModalContent";
+
+export const DocumentIssueConfirmationModal: React.FC<DocumentIssueConfirmationModalProps> = React.memo(
+	function DocumentIssueConfirmationModal(props) {
+		const { documentIssueConfirmation, setDocumentIssueConfirmationId } = props;
+
+		useEffect(() => {
+			if (!documentIssueConfirmation) return;
+			const handleKeyDown = (e: KeyboardEvent) => { if (e.key === "Escape") setDocumentIssueConfirmationId(null); };
+			window.addEventListener("keydown", handleKeyDown);
+			return () => window.removeEventListener("keydown", handleKeyDown);
+		}, [documentIssueConfirmation, setDocumentIssueConfirmationId]);
+
+		if (!documentIssueConfirmation) return null;
+
+		return typeof document !== "undefined"
+			? createPortal(<DocumentIssueConfirmationModalContent {...props} />, document.body)
+			: null;
 	},
 );
 

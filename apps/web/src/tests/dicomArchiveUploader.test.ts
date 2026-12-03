@@ -197,25 +197,26 @@ describe("DicomArchiveUploader - DICOM filter and format validation", () => {
 		assert.ok(!acceptedImageFiles.includes("CDViewer.exe"));
 	});
 
-	test("verifies live clinical fixture from clinic archive when available on disk", () => {
+	test("verifies live clinical fixture from clinic archive or bundled repo DICOM slice", () => {
 		const candidatePaths = [
 			"C:/Users/Admin/Downloads/_Organized_Downloads/08_Проекты_и_Папки/_Organized/Folder_Medical_DICOM_Cases/Егорова Ирина Сергеевна КЛКТ 13х15 14.07.25/Егорова Ирина Сергеевна КЛКТ 13х15 14.07.25/IMGDATA/20250714/S0000001/I0000001.dcm",
 			"C:/Users/Admin/Downloads/_Organized_Downloads/08_Проекты_и_Папки/_Organized/Folder_Medical_DICOM_Cases/Хадьков_Александр_Владимирович_1143/Хадьков_Александр_Владимирович/Data/1_001.dcm",
 			"C:/Users/Admin/Downloads/_Organized_Downloads/08_Проекты_и_Папки/Медицина_и_Снимки/клкт 1/клкт 1/Data/2ae71j14j10i03011000.dcm",
 		];
 
-		const existingPath = candidatePaths.find((p) => fs.existsSync(p));
-		if (!existingPath) {
-			// If not present in current environment, pass cleanly
-			return;
-		}
+		const fallbackFixture = path.resolve(
+			import.meta.dirname,
+			"../../public/radiology/kavo_op300_cbct_slice.dcm",
+		);
+		const targetPath = candidatePaths.find((p) => fs.existsSync(p)) ?? fallbackFixture;
+		assert.equal(fs.existsSync(targetPath), true, "DICOM slice fixture must exist");
 
-		const sliceBuf = fs.readFileSync(existingPath);
+		const sliceBuf = fs.readFileSync(targetPath);
 		const u8 = new Uint8Array(sliceBuf);
 
 		// Real slice must be accepted with its actual filename
-		assert.equal(isDicomEntry(path.basename(existingPath), u8), true);
-		assert.equal(isDicomdirEntry(path.basename(existingPath)), false);
+		assert.equal(isDicomEntry(path.basename(targetPath), u8), true);
+		assert.equal(isDicomdirEntry(path.basename(targetPath)), false);
 
 		// But if passed with DICOMDIR name, it MUST be safely rejected
 		assert.equal(isDicomEntry("DICOMDIR", u8), false);
@@ -234,7 +235,7 @@ describe("DicomArchiveUploader - DICOM filter and format validation", () => {
 		assert.equal(html.includes('aria-label="Зона загрузки DICOM и КЛКТ"'), true);
 		assert.equal(html.includes("Выбрать ZIP-архив / .DCM"), true);
 		assert.equal(html.includes("Выбрать папку КЛКТ"), true);
-		assert.equal(/<button[^>]*\bdisabled\b/i.test(html), false);
+		assert.equal(/<button[^>]*\sdisabled(?:=|\s|>)/i.test(html), false);
 	});
 
 	test("uploadDicomFileToStow dispatches STOW-RS POST with Authorization headers", async () => {

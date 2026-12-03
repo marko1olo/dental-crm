@@ -87,7 +87,8 @@ export function usePatientResource<T>(
 				`${patientId}:${resourceUrl}`,
 			);
 			return cached ? cached.data : emptyValue;
-		} catch {
+		} catch (cacheErr: unknown) {
+			logger.debug(`[usePatientResource ${patientId}] Sync cache read skipped:`, cacheErr);
 			return emptyValue;
 		}
 	};
@@ -102,7 +103,8 @@ export function usePatientResource<T>(
 				`${patientId}:${resourceUrl}`,
 			);
 			return !cached;
-		} catch {
+		} catch (cacheErr: unknown) {
+			logger.debug(`[usePatientResource ${patientId}] Sync cache loading-state check skipped:`, cacheErr);
 			return true;
 		}
 	});
@@ -169,7 +171,7 @@ export function usePatientResource<T>(
 				);
 			} catch (requestError) {
 				if (cancelled) return;
-				if ((requestError as Error)?.name === "AbortError") return;
+				if (requestError instanceof Error && requestError.name === "AbortError") return;
 				logger.error(`[usePatientResource ${patientId}]`, requestError);
 				// null означает «до сервера не дошли вовсе» — это другая причина
 				// и другое действие, чем любой ответ сервера.

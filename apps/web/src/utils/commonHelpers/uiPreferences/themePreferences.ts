@@ -81,7 +81,11 @@ import {
 } from "../../TelegramHelpers";
 import { responseErrorMessage } from "../errorHelpers";
 import {
-	denteAdminSecretRequestHeaders,
+	denteAdminSecretHeaderName,
+	denteClinicalMutationHeaders,
+	denteClinicalReadHeaders,
+} from "../../../lib/denteRequestHeaders";
+import {
 	isBooleanPreference,
 	isBoundedPreferenceString,
 	isNullablePreferenceString,
@@ -192,9 +196,7 @@ export function isImagingKindFilter(
 }
 
 export function isTaxDocumentYearPreference(value: unknown): value is number {
-	if (!Number.isInteger(value)) return false;
-	const year = value as number;
-	return year >= 2021 && year <= 2100;
+	return typeof value === "number" && Number.isInteger(value) && value >= 2021 && value <= 2100;
 }
 
 export function isDocumentKindPreference(
@@ -310,11 +312,14 @@ export function normalizeUiPreferencesPayload(
 	if (
 		!parsed ||
 		typeof parsed !== "object" ||
-		(parsed as { version?: unknown }).version !== 1
+		!("version" in parsed) ||
+		parsed.version !== 1
 	) {
 		return null;
 	}
-	const source = parsed as Partial<UiPreferencesInput & { savedAt?: unknown }>;
+	const source: Partial<UiPreferencesInput & { savedAt?: unknown }> = Object.fromEntries(
+		Object.entries(parsed),
+	);
 	const legacyIssueSignatureDraft = loadDocumentIssueSignatureDraft();
 	return {
 		version: 1,
@@ -628,11 +633,17 @@ export function withSavedUiPreferenceTimestamp(
 export async function loadServerUiPreferences(
 	adminSecret?: string,
 ): Promise<UiPreferences | null> {
+	const trimmedSecret = adminSecret?.trim();
 	const response = await fetch(uiPreferencesServerPath, {
-		headers: denteAdminSecretRequestHeaders({}, adminSecret),
+		headers: denteClinicalReadHeaders(
+			trimmedSecret ? { [denteAdminSecretHeaderName]: trimmedSecret } : {},
+		),
 	});
 	if (!response.ok) return null;
-	const payload = (await response.json()) as { preferences?: unknown };
+	const payload: unknown = await response.json();
+	if (!payload || typeof payload !== "object" || !("preferences" in payload)) {
+		return null;
+	}
 	return normalizeUiPreferencesPayload(payload.preferences) ?? null;
 }
 
@@ -640,12 +651,13 @@ export async function saveServerUiPreferences(
 	preferences: UiPreferences,
 	adminSecret?: string,
 ): Promise<void> {
+	const trimmedSecret = adminSecret?.trim();
 	const response = await fetch(uiPreferencesServerPath, {
 		method: "PUT",
-		headers: denteAdminSecretRequestHeaders(
-			{ "Content-Type": "application/json" },
-			adminSecret,
-		),
+		headers: denteClinicalMutationHeaders({
+			"Content-Type": "application/json",
+			...(trimmedSecret ? { [denteAdminSecretHeaderName]: trimmedSecret } : {}),
+		}),
 		body: JSON.stringify(preferences),
 	});
 	if (!response.ok) {

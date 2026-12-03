@@ -63,18 +63,10 @@ export function isNullableString(value: unknown): value is string | null {
 export function isNetworkError(error: unknown): boolean {
 	if (!error) return false;
 	if (error instanceof WorkflowResponseError && error.status === 0) return true;
-	if (
-		typeof error === "object" &&
-		"status" in error &&
-		(error as { status: unknown }).status === 0
-	) {
+	if (typeof error === "object" && "status" in error && error.status === 0) {
 		return true;
 	}
-	if (
-		typeof error === "object" &&
-		"statusCode" in error &&
-		(error as { statusCode: unknown }).statusCode === 0
-	) {
+	if (typeof error === "object" && "statusCode" in error && error.statusCode === 0) {
 		return true;
 	}
 	const message =
@@ -100,11 +92,11 @@ export function isAuthError(error: unknown): boolean {
 		return true;
 	}
 	if (typeof error === "object" && "status" in error) {
-		const s = (error as { status: unknown }).status;
+		const s = error.status;
 		if (s === 401 || s === 403) return true;
 	}
 	if (typeof error === "object" && "statusCode" in error) {
-		const s = (error as { statusCode: unknown }).statusCode;
+		const s = error.statusCode;
 		if (s === 401 || s === 403) return true;
 	}
 	const message =
@@ -124,25 +116,13 @@ export function isAuthError(error: unknown): boolean {
 export function isConflictError(error: unknown): boolean {
 	if (!error) return false;
 	if (error instanceof WorkflowResponseError && error.status === 409) return true;
-	if (
-		typeof error === "object" &&
-		"status" in error &&
-		(error as { status: unknown }).status === 409
-	) {
+	if (typeof error === "object" && "status" in error && error.status === 409) {
 		return true;
 	}
-	if (
-		typeof error === "object" &&
-		"statusCode" in error &&
-		(error as { statusCode: unknown }).statusCode === 409
-	) {
+	if (typeof error === "object" && "statusCode" in error && error.statusCode === 409) {
 		return true;
 	}
-	if (
-		typeof error === "object" &&
-		"code" in error &&
-		(error as { code: unknown }).code === "23505"
-	) {
+	if (typeof error === "object" && "code" in error && error.code === "23505") {
 		return true;
 	}
 	const message =
@@ -168,18 +148,14 @@ export function isValidationError(error: unknown): boolean {
 		return true;
 	}
 	if (typeof error === "object" && "status" in error) {
-		const s = (error as { status: unknown }).status;
+		const s = error.status;
 		if (s === 400 || s === 422) return true;
 	}
 	if (typeof error === "object" && "statusCode" in error) {
-		const s = (error as { statusCode: unknown }).statusCode;
+		const s = error.statusCode;
 		if (s === 400 || s === 422) return true;
 	}
-	if (
-		typeof error === "object" &&
-		"code" in error &&
-		(error as { code: unknown }).code === "FST_ERR_VALIDATION"
-	) {
+	if (typeof error === "object" && "code" in error && error.code === "FST_ERR_VALIDATION") {
 		return true;
 	}
 	const message =

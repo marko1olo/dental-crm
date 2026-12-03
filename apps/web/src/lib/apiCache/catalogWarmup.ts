@@ -20,6 +20,7 @@ import {
 } from "./cacheEngineCore";
 import { getDenteAuthHeaders } from "../denteRequestHeaders";
 import { readDenteClinicToken, readDenteStaffToken } from "../safeLocalStorage";
+import { logger } from "../../utils/logger";
 
 /**
  * Гидратирует сохраненные справочники из IndexedDB в оперативную память (L1 RAM кэш).
@@ -52,23 +53,23 @@ export async function hydrateCatalogsFromPersistentStorage(): Promise<number> {
 							if (entry.url === "/api/clinical/804n" || entry.url === "/api/clinical/nomenclature") {
 								try {
 									const { setStatutoryCatalogInRam } = await import("../../services/storage/statutoryCatalogCache");
-									setStatutoryCatalogInRam("804n", entry.data as unknown[]);
+									setStatutoryCatalogInRam("804n", entry.data);
 								} catch (err) {
-									console.warn("[CatalogWarmup] 804n RAM hydration failed:", err);
+									logger.warn("[CatalogWarmup] 804n RAM hydration failed:", err);
 								}
 							} else if (entry.url === "/api/clinical/icd10" || entry.url === "/api/icd10") {
 								try {
 									const { setStatutoryCatalogInRam } = await import("../../services/storage/statutoryCatalogCache");
-									setStatutoryCatalogInRam("icd10", entry.data as unknown[]);
+									setStatutoryCatalogInRam("icd10", entry.data);
 								} catch (err) {
-									console.warn("[CatalogWarmup] ICD-10 RAM hydration failed:", err);
+									logger.warn("[CatalogWarmup] ICD-10 RAM hydration failed:", err);
 								}
 							} else if (entry.url === "/api/templates" || entry.url === "/api/emr/templates") {
 								try {
 									const { setStatutoryCatalogInRam } = await import("../../services/storage/statutoryCatalogCache");
-									setStatutoryCatalogInRam("templates", entry.data as unknown[]);
+									setStatutoryCatalogInRam("templates", entry.data);
 								} catch (err) {
-									console.warn("[CatalogWarmup] Templates RAM hydration failed:", err);
+									logger.warn("[CatalogWarmup] Templates RAM hydration failed:", err);
 								}
 							}
 						}
@@ -86,7 +87,7 @@ export async function hydrateCatalogsFromPersistentStorage(): Promise<number> {
 				}
 			}
 		} catch (err) {
-			console.warn("[CatalogWarmup] IndexedDB hydration failed:", err);
+			logger.warn("[CatalogWarmup] Local cache hydration failed:", err);
 		}
 	}
 
@@ -124,28 +125,22 @@ function refreshOnlineCatalogs(controller: AbortController): void {
 					signal: controller.signal,
 				});
 				if (res.ok && !controller.signal.aborted) {
-					const json = await res.json();
+					const json: unknown = await res.json();
 					setCachedApiResponse(url, json);
 				}
 			} catch (err) {
 				if (controller.signal.aborted || (err instanceof Error && err.name === "AbortError")) {
 					return;
 				}
-				// Офлайн или серверная ошибка — не прерываем работу
+				logger.debug(`[CatalogWarmup] Online refresh skipped for ${url}:`, err);
 			}
 			// Дозируем I/O на HDD 5400 RPM: пауза между запросами для сохранения отзывчивости диска
 			await new Promise((resolve) => setTimeout(resolve, 500));
 		}
 	};
 
-	const idleWin = window as Window & {
-		requestIdleCallback?: (
-			cb: () => void,
-			opts?: { timeout: number },
-		) => number;
-	};
-	if (idleWin.requestIdleCallback) {
-		idleWin.requestIdleCallback(() => void refreshOnline(), {
+	if ("requestIdleCallback" in window && typeof window.requestIdleCallback === "function") {
+		window.requestIdleCallback(() => void refreshOnline(), {
 			timeout: 12000,
 		});
 	} else {
@@ -264,7 +259,7 @@ export async function warmupStatutoryCatalogs(): Promise<WarmupCatalogResult> {
 				}
 			}
 		} catch (err) {
-			console.warn("[CatalogWarmup] Fallback static catalog preload failed:", err);
+			logger.warn("[CatalogWarmup] Fallback static catalog preload failed:", err);
 		}
 
 		// 2.4 Гарантированное сохранение в хранилище IndexedDB для 0 мс запуска на 5400 RPM HDD
@@ -273,10 +268,10 @@ export async function warmupStatutoryCatalogs(): Promise<WarmupCatalogResult> {
 				"../../services/storage/statutoryCatalogCache"
 			);
 			void seedAllStatutoryCatalogsInIndexedDb().catch((seedErr) => {
-				console.warn("[CatalogWarmup] Background IDB seeding failed:", seedErr);
+				logger.warn("[CatalogWarmup] Background IDB seeding failed:", seedErr);
 			});
 		} catch (err) {
-			console.warn("[CatalogWarmup] Dynamic import for IDB seeding failed:", err);
+			logger.warn("[CatalogWarmup] Dynamic import for IDB seeding failed:", err);
 		}
 	}
 

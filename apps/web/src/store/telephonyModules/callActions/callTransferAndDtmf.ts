@@ -140,14 +140,15 @@ export function createCallTransferAndDtmfActions(set: SetState, get: GetState) {
 					return item;
 				});
 
-				if (!found && callHistory.length > 0) {
+				const fallbackFirst = callHistory[0];
+				if (!found && fallbackFirst) {
 					updatedHistory[0] = {
-						...callHistory[0]!,
+						...fallbackFirst,
 						status: outcome === "rejected" || outcome === "spam" ? ("rejected" as const) : ("answered" as const),
 						actionTaken: outcome,
 						outcome,
-						outcomeNote: note || callHistory[0]!.outcomeNote,
-						callbackDueAt: callbackDueAt || callHistory[0]!.callbackDueAt,
+						outcomeNote: note || fallbackFirst.outcomeNote,
+						callbackDueAt: callbackDueAt || fallbackFirst.callbackDueAt,
 					};
 				}
 			}
@@ -238,13 +239,16 @@ export function createCallTransferAndDtmfActions(set: SetState, get: GetState) {
 								}),
 							});
 							if (!res.ok) {
-								let errData: { message?: string } = {};
+								let errMessage: string | undefined;
 								try {
-									errData = (await res.json()) as { message?: string };
+									const errRaw: unknown = await res.json();
+									if (typeof errRaw === "object" && errRaw !== null && "message" in errRaw && typeof errRaw.message === "string") {
+										errMessage = errRaw.message;
+									}
 								} catch (parseErr) {
 									logger.warn("[Telephony] SIP transfer error JSON parse failed", parseErr);
 								}
-								const errMsg = errData.message || `Ошибка перевода звонка (${res.status})`;
+								const errMsg = errMessage || `Ошибка перевода звонка (${res.status})`;
 								logger.warn("[Telephony] SIP transfer error:", errMsg);
 								showToast(errMsg, "error");
 							} else {
@@ -299,13 +303,16 @@ export function createCallTransferAndDtmfActions(set: SetState, get: GetState) {
 								}),
 							});
 							if (!res.ok) {
-								let errData: { message?: string } = {};
+								let errMessage: string | undefined;
 								try {
-									errData = (await res.json()) as { message?: string };
+									const errRaw: unknown = await res.json();
+									if (typeof errRaw === "object" && errRaw !== null && "message" in errRaw && typeof errRaw.message === "string") {
+										errMessage = errRaw.message;
+									}
 								} catch (parseErr) {
 									logger.warn("[Telephony] Attended SIP transfer error JSON parse failed", parseErr);
 								}
-								const errMsg = errData.message || `Ошибка перевода звонка (${res.status})`;
+								const errMsg = errMessage || `Ошибка перевода звонка (${res.status})`;
 								logger.warn("[Telephony] Attended SIP transfer error:", errMsg);
 								showToast(errMsg, "error");
 							} else {

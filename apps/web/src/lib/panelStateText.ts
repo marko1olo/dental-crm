@@ -269,9 +269,7 @@ export type ServerParsedDictationContext =
 export type DictationContext = ServerParsedDictationContext | "prices";
 
 export function serverParsesDictation(context: DictationContext): boolean {
-	return (SERVER_PARSED_DICTATION_CONTEXTS as readonly string[]).includes(
-		context,
-	);
+	return SERVER_PARSED_DICTATION_CONTEXTS.some((item) => item === context);
 }
 
 /**
@@ -302,18 +300,19 @@ export function isDictationResultEmpty(
 	data: unknown,
 ): boolean {
 	if (!data || typeof data !== "object") return true;
-	const row = data as Record<string, unknown>;
-	if (row.isAiTask === true) return false;
-	if (context === "prices") return !row.serviceName;
+	if (Reflect.get(data, "isAiTask") === true) return false;
+	if (context === "prices") return !Reflect.get(data, "serviceName");
 	if (context === "visit") {
-		const teeth = Array.isArray(row.toothUpdates) ? row.toothUpdates.length : 0;
+		const toothUpdates = Reflect.get(data, "toothUpdates");
+		const emkUpdates = Reflect.get(data, "emkUpdates");
+		const teeth = Array.isArray(toothUpdates) ? toothUpdates.length : 0;
 		const notes =
-			row.emkUpdates && typeof row.emkUpdates === "object"
-				? Object.keys(row.emkUpdates as Record<string, unknown>).length
+			emkUpdates && typeof emkUpdates === "object"
+				? Object.keys(emkUpdates).length
 				: 0;
 		return teeth === 0 && notes === 0;
 	}
-	return Object.keys(row).length === 0;
+	return Object.keys(data).length === 0;
 }
 
 /**

@@ -103,6 +103,13 @@ export type PatientAdministrativeProfileDraft = {
 		| "telegramUsername"
 		| "treatmentPlanApprovals"
 		| "decree659Compliance"
+		| "legacyExternalId"
+		| "legacyCardNumber"
+		| "legacyMetadata"
+		| "discountPercent"
+		| "referralSource"
+		| "allergies"
+		| "chronicConditions"
 	>]: string;
 } & {
 	preferredAppointmentWeekdays: number[];
@@ -126,6 +133,13 @@ export type PatientAdministrativeProfileDraft = {
 	advertisingSource?: string | null | undefined;
 	telegramUserId?: string | null | undefined;
 	telegramUsername?: string | null | undefined;
+	legacyExternalId?: string | null | undefined;
+	legacyCardNumber?: string | null | undefined;
+	legacyMetadata?: Record<string, string> | null | undefined;
+	discountPercent?: number | null | undefined;
+	referralSource?: string | null | undefined;
+	allergies?: string | null | undefined;
+	chronicConditions?: string | null | undefined;
 };
 
 export type PatientAdministrativeProfileSaveState =

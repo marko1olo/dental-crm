@@ -1,4 +1,3 @@
-import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
 import {
 	collectDicomWorkstationClientFacts,
 	isBrowserImagingScanAbortError,
@@ -79,7 +78,6 @@ export {
 	defaultAppointmentStartLocal,
 	defaultStaffScheduleDraft,
 	defaultWorkingDays,
-	denteAdminSecretRequestHeaders,
 	emptyClinicProfileDraft,
 	formatDateTime,
 	formatShortDate,

@@ -12,8 +12,8 @@ export function matchPatientsAndChairs(
 	const foundChairs: MatchScoreResult[] = [];
 
 	for (let i = 0; i < words.length; i++) {
-		const word = words[i]!;
-		if (word.length < 3 && !/^\d$/.test(word)) continue;
+		const word = words[i];
+		if (!word || (word.length < 3 && !/^\d$/.test(word))) continue;
 		const prev = (i > 0 ? words[i - 1] : "") ?? "";
 		const prevPrev = (i > 1 ? words[i - 2] : "") ?? "";
 
@@ -21,7 +21,8 @@ export function matchPatientsAndChairs(
 			const parts = pat.fullName.toLowerCase().split(" ");
 			if (parts.some((p: string) => isFuzzyMatch(word, p))) {
 				let score = 1; let matches = 1; const indexes = [i];
-				if (i + 1 < words.length && parts.some((p: string) => isFuzzyMatch(words[i + 1]!, p) && !isFuzzyMatch(word, p))) {
+				const nextWord = i + 1 < words.length ? words[i + 1] : undefined;
+				if (nextWord !== undefined && parts.some((p: string) => isFuzzyMatch(nextWord, p) && !isFuzzyMatch(word, p))) {
 					score += 50; matches = 2; indexes.push(i + 1);
 				}
 				if (["запиши", "записать", "пациент", "пациента", "ребенка", "мальчика", "девочку"].includes(prev)) score += 200;

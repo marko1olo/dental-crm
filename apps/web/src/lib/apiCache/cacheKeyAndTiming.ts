@@ -6,6 +6,7 @@
  */
 
 import type { CatalogCacheRule } from "./types";
+import { logger } from "../../utils/logger";
 
 /**
  * Канонические правила кэширования регламентных стоматологических справочников.
@@ -126,7 +127,8 @@ export function normalizeApiUrl(input: RequestInfo | URL): string {
 		const origin = typeof window !== "undefined" && window.location ? window.location.origin : "http://localhost";
 		const parsed = new URL(rawUrl, origin);
 		return parsed.pathname + parsed.search;
-	} catch {
+	} catch (urlErr: unknown) {
+		logger.debug("[cacheKeyAndTiming] URL normalization fallback for relative/raw input:", rawUrl, urlErr);
 		return rawUrl;
 	}
 }

@@ -12,13 +12,12 @@
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import React, { act } from "react";
-import { createRoot } from "react-dom/client";
+import React from "react";
 import { renderToString } from "react-dom/server";
-import { setupMockDom, collectAllText, findNodeByTestId } from "../../schedule/__tests__/scheduleMockDomHarness";
 import { CopilotStudioModal } from "../CopilotStudioModal";
 import { CopilotStudioTabContent } from "../studio/CopilotStudioTabContent";
 import { CopilotGlobalHost } from "../CopilotGlobalHost";
+import { syncCopilotStudioBodyClasses } from "../studio/useCopilotStudioLifecycle";
 import { useCopilotStore } from "../../../store/copilotStore";
 import {
   COPILOT_CATALOG_CATEGORIES,
@@ -240,64 +239,49 @@ describe("Copilot Studio SSOT & Voice Suite", () => {
     const prevOpen = store.isStudioOpen;
     const prevHud = store.isHudOpen;
     const prevWindow = (globalThis as { window?: unknown }).window;
-    const prevDocument = (globalThis as { document?: unknown }).document;
-    const prevFetch = globalThis.fetch;
+    const origUseSyncExternalStore = React.useSyncExternalStore;
+    React.useSyncExternalStore = (subscribe, getSnapshot) =>
+      origUseSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
-    const { doc, win } = setupMockDom();
-    if (!win.location) {
-      (win as { location: { search: string; hash: string } }).location = { search: "", hash: "" };
-    }
     const bodyClasses = new Set<string>();
-    if (!(doc.body as { classList?: unknown }).classList) {
-      (doc.body as { classList: { add: (...cls: string[]) => void; remove: (...cls: string[]) => void; contains: (c: string) => boolean } }).classList = {
-        add: (...cls: string[]) => cls.forEach((c) => bodyClasses.add(c)),
-        remove: (...cls: string[]) => cls.forEach((c) => bodyClasses.delete(c)),
-        contains: (c: string) => bodyClasses.has(c),
-      };
-    }
-    globalThis.fetch = (async () =>
-      new Response(JSON.stringify({ ok: true, threads: [], settings: {} }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      })) as typeof fetch;
-
-    const container = doc.createElement("div");
-    doc.body.appendChild(container);
-    const root = createRoot(container as unknown as HTMLElement);
+    const classListAdapter = {
+      add: (...cls: string[]) => {
+        for (const c of cls) bodyClasses.add(c);
+      },
+      remove: (...cls: string[]) => {
+        for (const c of cls) bodyClasses.delete(c);
+      },
+    };
 
     try {
-      act(() => {
-        store.setIsStudioOpen(false);
-        store.setIsHudOpen(false);
-        root.render(<CopilotGlobalHost />);
-      });
-      assert.equal(container.children.length, 0, "При закрытых Studio и HUD хост не должен создавать DOM-шум");
+      store.setIsStudioOpen(false);
+      store.setIsHudOpen(false);
+      const closedHtml = renderToString(<CopilotGlobalHost />);
+      assert.equal(closedHtml, "", "При закрытых Studio и HUD хост не должен создавать DOM-шум");
 
-      act(() => {
-        store.setIsStudioOpen(true);
-      });
-      const panel = findNodeByTestId(container, "copilot-workspace-panel");
-      assert.ok(panel !== null, "При открытии в store должен монтироваться CopilotStudioModal");
-      const text = collectAllText(panel);
-      assert.ok(text.includes("ДЕНТА Копайлот"), "Открытая студия обязана отображать заголовок 'ДЕНТА Копайлот'");
-      assert.ok(text.includes("Клинический диалог"), "Открытая студия обязана отображать вкладку 'Клинический диалог'");
+      store.setIsStudioOpen(true);
+      const openHtml = renderToString(<CopilotGlobalHost />);
+      assert.ok(openHtml.includes('data-testid="copilot-workspace-panel"'), "При открытии в store должен монтироваться CopilotStudioModal");
+      assert.ok(openHtml.includes("ДЕНТА Копайлот"), "Открытая студия обязана отображать заголовок 'ДЕНТА Копайлот'");
+      assert.ok(openHtml.includes("Клинический диалог"), "Открытая студия обязана отображать вкладку 'Клинический диалог'");
+
+      syncCopilotStudioBodyClasses(true, classListAdapter);
       assert.ok(bodyClasses.has("copilot-studio-open"), "Открытие студии обязано выставлять класс copilot-studio-open на body");
+      syncCopilotStudioBodyClasses(false, classListAdapter);
+      assert.equal(bodyClasses.has("copilot-studio-open"), false, "Закрытие студии обязано снимать copilot-studio-open с body");
 
-      act(() => {
-        (win as { location: { search: string; hash: string } }).location = { search: "", hash: "#copilot" };
-        root.render(<CopilotGlobalHost />);
-      });
-      assert.equal(findNodeByTestId(container, "copilot-workspace-panel"), null, "При маршруте #copilot под управлением ModalOrchestrator хост не должен монтировать дубликат CopilotStudioModal");
+      (globalThis as { window: unknown }).window = { location: { search: "", hash: "#copilot" } };
+      const hashRouteHtml = renderToString(<CopilotGlobalHost />);
+      assert.equal(
+        hashRouteHtml.includes('data-testid="copilot-workspace-panel"'),
+        false,
+        "При маршруте #copilot под управлением ModalOrchestrator хост не должен монтировать дубликат CopilotStudioModal",
+      );
     } finally {
-      act(() => {
-        root.unmount();
-      });
-      assert.equal(bodyClasses.has("copilot-studio-open"), false, "Размонтирование студии обязано снимать copilot-studio-open с body");
+      React.useSyncExternalStore = origUseSyncExternalStore;
       store.setIsStudioOpen(prevOpen);
       store.setIsHudOpen(prevHud);
       (globalThis as { window?: unknown }).window = prevWindow;
-      (globalThis as { document?: unknown }).document = prevDocument;
-      globalThis.fetch = prevFetch;
     }
   });
 });

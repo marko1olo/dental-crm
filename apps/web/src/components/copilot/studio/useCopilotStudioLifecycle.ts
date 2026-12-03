@@ -93,7 +93,7 @@ export function useCopilotStudioLifecycle(params: {
   useEffect(() => {
     if (!isOpen) return;
     if (typeof document !== "undefined") {
-      document.body.classList.add("copilot-open", "copilot-studio-open");
+      syncCopilotStudioBodyClasses(true, document.body.classList);
     }
     let sentinel: WakeLockSentinel | null = null;
     if ("wakeLock" in navigator && typeof navigator.wakeLock?.request === "function") {
@@ -112,7 +112,7 @@ export function useCopilotStudioLifecycle(params: {
     window.addEventListener("keydown", handleKeyDown);
     return () => {
       if (typeof document !== "undefined") {
-        document.body.classList.remove("copilot-open", "copilot-studio-open");
+        syncCopilotStudioBodyClasses(false, document.body.classList);
       }
       sentinel?.release().catch((err) => {
         clientLogger.debug("[CopilotStudioModal] WakeLock release skipped:", err);
@@ -120,4 +120,15 @@ export function useCopilotStudioLifecycle(params: {
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [isOpen, isSettingsOpen, isHistoryOpen, onClose]);
+}
+
+export function syncCopilotStudioBodyClasses(
+  isOpen: boolean,
+  classList: { add: (...tokens: string[]) => void; remove: (...tokens: string[]) => void },
+): void {
+  if (isOpen) {
+    classList.add("copilot-open", "copilot-studio-open");
+  } else {
+    classList.remove("copilot-open", "copilot-studio-open");
+  }
 }

@@ -6,6 +6,7 @@
  */
 
 import { isDesktopApp, printDesktopDocumentSilent } from "../../native/desktopBridge.js";
+import { logger } from "../../utils/logger.js";
 import { isDesktopExecutable } from "../omniPlatformAdapter.js";
 import type { A4PrintOptions, UniversalPrintResult } from "./printingTypes.js";
 
@@ -73,6 +74,7 @@ export async function printA4Document(
 
 		return { success: true, method: "browser_dialog" };
 	} catch (err) {
+		logger.warn("[a4DocumentPrinter] Print failed:", err);
 		const message = err instanceof Error ? err.message : "Ошибка вывода на печать";
 		return { success: false, method: "browser_dialog", error: message };
 	}

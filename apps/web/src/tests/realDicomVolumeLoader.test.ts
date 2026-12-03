@@ -103,13 +103,17 @@ describe("Real DICOM Series Volume Loader & Ingestion Engine", () => {
   });
 
   it("parses real clinical CBCT patient dataset (Zakharov Ivan Dmitrievich)", async () => {
-    const realDir = "C:/Users/Admin/Downloads/_Organized_Downloads/08_Проекты_и_Папки/_Organized/Folder_Medical_DICOM_Cases/Захаров Иван Дмитриевич КЛКТ 8х15 29.07.25/Захаров Иван Дмитриевич КЛКТ 8х15 29.07.25/IMGDATA/20250729/S0000001";
-    if (!fs.existsSync(realDir)) {
-      console.log("Real clinical case directory not found, skipping.");
-      return;
-    }
+    const externalDir = "C:/Users/Admin/Downloads/_Organized_Downloads/08_Проекты_и_Папки/_Organized/Folder_Medical_DICOM_Cases/Захаров Иван Дмитриевич КЛКТ 8х15 29.07.25/Захаров Иван Дмитриевич КЛКТ 8х15 29.07.25/IMGDATA/20250729/S0000001";
+    const useExternalDir = fs.existsSync(externalDir);
+    const sourceDir = useExternalDir ? externalDir : DEMO_CBCT_ROOT;
+    const sliceFiles = (
+      useExternalDir
+        ? fs.readdirSync(externalDir).filter((f) => f.endsWith(".dcm")).sort()
+        : loadDemoCbctStudyItems().manifest.slices
+    ).slice(0, 5);
+    assert.equal(sliceFiles.length, 5, "5 slices selected for volume ingestion");
 
-    const firstSlicePath = path.join(realDir, "I0000001.dcm");
+    const firstSlicePath = path.join(sourceDir, sliceFiles[0] ?? "I0000001.dcm");
     assert.ok(fs.existsSync(firstSlicePath), "First slice file must exist");
 
     const buf = fs.readFileSync(firstSlicePath);
@@ -124,12 +128,8 @@ describe("Real DICOM Series Volume Loader & Ingestion Engine", () => {
     assert.equal(header.rescaleIntercept, -1000, "Rescale intercept = -1000 HU");
     assert.equal(header.pixelDataByteOffset + header.pixelDataByteLength, buf.length, "Pixel data must span to EOF");
 
-    // Build volume from 5 real slices
-    const sliceFiles = fs.readdirSync(realDir).filter((f) => f.endsWith(".dcm")).sort().slice(0, 5);
-    assert.equal(sliceFiles.length, 5, "5 slices selected for volume ingestion");
-
     const items = sliceFiles.map((fName) => {
-      const sBuf = fs.readFileSync(path.join(realDir, fName));
+      const sBuf = fs.readFileSync(path.join(sourceDir, fName));
       return {
         buffer: sBuf.buffer.slice(sBuf.byteOffset, sBuf.byteOffset + sBuf.byteLength),
         fileName: fName,

@@ -97,13 +97,15 @@ export function getNextQuadrantBySwipe(
 
 	if (direction === "left") {
 		const idx = order.indexOf(current);
-		if (idx === -1) return order[0]!;
-		return order[(idx + 1) % order.length]!;
+		const first = order[0] ?? current;
+		if (idx === -1) return first;
+		return order[(idx + 1) % order.length] ?? first;
 	}
 	if (direction === "right") {
 		const idx = order.indexOf(current);
-		if (idx === -1) return order[0]!;
-		return order[(idx - 1 + order.length) % order.length]!;
+		const first = order[0] ?? current;
+		if (idx === -1) return first;
+		return order[(idx - 1 + order.length) % order.length] ?? first;
 	}
 	if (direction === "down" || direction === "up") {
 		const verticalMap: Record<string, OdontogramQuadrantId> = {
@@ -209,11 +211,12 @@ export function getNextVisitTabBySwipe(
 	direction: "left" | "right",
 ): VisitSubViewTab {
 	const idx = VISIT_TAB_SEQUENCE.indexOf(current);
-	if (idx === -1) return VISIT_TAB_SEQUENCE[0]!;
+	const firstTab = VISIT_TAB_SEQUENCE[0] ?? current;
+	if (idx === -1) return firstTab;
 	if (direction === "left") {
-		return VISIT_TAB_SEQUENCE[Math.min(idx + 1, VISIT_TAB_SEQUENCE.length - 1)]!;
+		return VISIT_TAB_SEQUENCE[Math.min(idx + 1, VISIT_TAB_SEQUENCE.length - 1)] ?? firstTab;
 	}
-	return VISIT_TAB_SEQUENCE[Math.max(idx - 1, 0)]!;
+	return VISIT_TAB_SEQUENCE[Math.max(idx - 1, 0)] ?? firstTab;
 }
 
 export interface UseVisitTabSwipeOptions {

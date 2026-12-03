@@ -1,4 +1,3 @@
-import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
 import { countLabel } from "../../../lib/russianPlural.js";
 import {
 	collectDicomWorkstationClientFacts,
@@ -83,7 +82,6 @@ export {
 	defaultAppointmentStartLocal,
 	defaultStaffScheduleDraft,
 	defaultWorkingDays,
-	denteAdminSecretRequestHeaders,
 	emptyClinicProfileDraft,
 	formatDateTime,
 	formatShortDate,

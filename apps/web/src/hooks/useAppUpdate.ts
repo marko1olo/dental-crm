@@ -60,19 +60,21 @@ export function safeRemoveStorage(key: string): void {
 	safeLocalStorageRemoveItem(key);
 }
 
+declare global {
+	interface Window {
+		DENTE_BUILD_VERSION?: string | undefined;
+	}
+}
+
 /**
  * Получение текущей активной версии приложения.
  */
 export function getInstalledOtaVersion(): string {
-	return (
-		safeGetStorage(STORAGE_KEYS.ACTIVE_VERSION) ??
-		(typeof window !== "undefined" &&
-		(window as Window & { DENTE_BUILD_VERSION?: string })
-			.DENTE_BUILD_VERSION
-			? (window as Window & { DENTE_BUILD_VERSION?: string })
-					.DENTE_BUILD_VERSION!
-			: DEFAULT_BASE_VERSION)
-	);
+	const windowVersion =
+		typeof window !== "undefined" && typeof window.DENTE_BUILD_VERSION === "string"
+			? window.DENTE_BUILD_VERSION.trim()
+			: "";
+	return safeGetStorage(STORAGE_KEYS.ACTIVE_VERSION) ?? (windowVersion || DEFAULT_BASE_VERSION);
 }
 
 /**
@@ -87,16 +89,13 @@ export async function computeSha256(
 		window.crypto &&
 		window.crypto.subtle
 	) {
-		const rawBuffer =
+		const rawBuffer: ArrayBuffer =
 			buffer instanceof Uint8Array
-				? buffer.buffer.slice(
-						buffer.byteOffset,
-						buffer.byteOffset + buffer.byteLength,
-					)
+				? Uint8Array.from(buffer).buffer
 				: buffer;
 		const hashBuffer = await window.crypto.subtle.digest(
 			"SHA-256",
-			rawBuffer as ArrayBuffer,
+			rawBuffer,
 		);
 		const hashArray = Array.from(new Uint8Array(hashBuffer));
 		return hashArray
@@ -273,7 +272,7 @@ export function useAppUpdate(
 				);
 			}
 
-			const data = (await response.json()) as unknown;
+			const data: unknown = await response.json();
 			const parseResult = mobileOtaVersionResponseSchema.safeParse(data);
 
 			if (!parseResult.success) {
@@ -462,8 +461,8 @@ export function useAppUpdate(
 				navigator.serviceWorker?.controller?.postMessage({
 					type: "DENTE_CLEAR_SHELL_CACHE",
 				});
-			} catch {
-				// Ignore SW messaging issues
+			} catch (swErr: unknown) {
+				logger.debug("[OTA] Service worker cache clear postMessage skipped:", swErr);
 			}
 			window.location.reload();
 		}

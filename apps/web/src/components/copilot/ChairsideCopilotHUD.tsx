@@ -27,8 +27,12 @@ import { executeCopilotAgentRequest } from "./chairside/chairsideAgentExecutor";
 import { useCopilotStore } from "../../store/copilotStore";
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import "./ChairsideCopilotHUD.css";
-import { emitClinicEvent } from "../../lib/clinicEventBus";
 import { DenteButton } from "../ui/index.js";
+import {
+  applyChairsideServicesProposal,
+  applyChairsideSoapProposal,
+  applyChairsideToothProposal,
+} from "./chairside/chairsideProposalActions";
 
 export {
   type ChairsideCopilotHUDProps, type ChairsideThoughtStep, type ChairsideToothProposal,
@@ -184,65 +188,35 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
   });
 
   const handleApplyTooth = useCallback(() => {
-    if (!toothProposal) return;
-    const canonicalState = mapToCanonicalToothState(toothProposal.state);
-    if (onApplyToothState) onApplyToothState(toothProposal.toothNumber, canonicalState, toothProposal.surfaces);
-    if (onUpdateToothStatus) onUpdateToothStatus(toothProposal.toothNumber, canonicalState, toothProposal.surfaces);
-    if (typeof window !== "undefined") {
-      emitClinicEvent("odontogram:update", { toothNumber: toothProposal.toothNumber, status: canonicalState, surfaces: toothProposal.surfaces });
-    }
-    // Fallback в copilotStore для защиты от потери данных при отсутствии слушателя (Мандат 8d/8zq)
-    useCopilotStore.getState().savePendingDictationDraft({
+    const applied = applyChairsideToothProposal({
+      toothProposal,
       patientId: props.patientId,
-      toothUpdates: [{ toothNumber: toothProposal.toothNumber, status: canonicalState, surfaces: toothProposal.surfaces }],
+      onApplyToothState,
+      onUpdateToothStatus,
     });
-    setToothProposal((prev) => (prev ? { ...prev, applied: true } : null));
+    if (applied) {
+      setToothProposal((prev) => (prev ? { ...prev, applied: true } : null));
+    }
   }, [toothProposal, onApplyToothState, onUpdateToothStatus, props.patientId]);
 
   const handleApplyServices = useCallback(() => {
-    if (onApplyServices) onApplyServices(servicesProposal);
-    if (onAddBillingItem) onAddBillingItem(servicesProposal);
-    if (typeof window !== "undefined") {
-      emitClinicEvent("billing:add-item", {
-            items: servicesProposal,
-            totalKopecks: servicesTotalKopecks,
-            totalRub: servicesTotalPrice,
-          });
-    }
-    // Fallback в copilotStore для защиты от потери данных при отсутствии слушателя (Мандат 8d/8zq)
-    useCopilotStore.getState().savePendingDictationDraft({
+    applyChairsideServicesProposal({
+      servicesProposal,
+      servicesTotalKopecks,
+      servicesTotalPrice,
       patientId: props.patientId,
-      billingServices: servicesProposal.map((s) => ({
-        code: s.serviceCode || s.code804n || "A16.07.002",
-        name: s.title,
-        title: s.title,
-        price: s.priceRub ?? kopecksToRubles(s.priceKopecks ?? 0),
-        priceRub: s.priceRub ?? kopecksToRubles(s.priceKopecks ?? 0),
-        priceKopecks: typeof s.priceKopecks === "number" ? s.priceKopecks : rublesToKopecks(s.priceRub ?? 0),
-        toothNumber: s.toothNumber,
-      })),
+      onApplyServices,
+      onAddBillingItem,
     });
     setServicesProposal((prev) => prev.map((s) => ({ ...s, applied: true })));
   }, [servicesProposal, servicesTotalKopecks, servicesTotalPrice, onApplyServices, onAddBillingItem, props.patientId]);
 
   const handleApplySoap = useCallback(() => {
-    const patch: Record<string, string> = {
-      complaint: soapProposal.complaint,
-      anamnesis: soapProposal.anamnesis,
-      objectiveStatus: soapProposal.objectiveStatus,
-      diagnosis: soapProposal.diagnosis,
-      treatmentPlan: soapProposal.treatmentPlan,
-      recommendations: soapProposal.recommendations || "",
-    };
-    if (onApplySoapNotes) onApplySoapNotes(patch);
-    if (onApplySoapDiary) onApplySoapDiary(patch);
-    if (typeof window !== "undefined") {
-      emitClinicEvent("soap:apply-protocol", patch);
-    }
-    // Fallback в copilotStore для защиты от потери данных при отсутствии слушателя (Мандат 8d/8zq)
-    useCopilotStore.getState().savePendingDictationDraft({
+    applyChairsideSoapProposal({
+      soapProposal,
       patientId: props.patientId,
-      soapPatch: patch,
+      onApplySoapNotes,
+      onApplySoapDiary,
     });
     setSoapProposal((prev) => ({ ...prev, applied: true }));
   }, [soapProposal, onApplySoapNotes, onApplySoapDiary, props.patientId]);

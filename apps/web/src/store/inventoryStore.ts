@@ -80,6 +80,10 @@ export interface InventoryStoreState {
 	clearStore: () => void;
 }
 
+function propOf(obj: unknown, key: string): unknown {
+	return typeof obj === "object" && obj !== null ? Reflect.get(obj, key) : undefined;
+}
+
 export const useInventoryStore = create<InventoryStoreState>((set, get) => ({
 	items: [],
 	transactions: [],
@@ -100,26 +104,45 @@ export const useInventoryStore = create<InventoryStoreState>((set, get) => ({
 			});
 			const res = await fetcher(`/api/inventory/${organizationId}`, { headers });
 			if (res.ok) {
-				const rawJson = await res.json();
-				const data = rawJson?.data ?? rawJson;
-				const rawList: unknown[] = Array.isArray(data) ? data : (Array.isArray(data?.items) ? data.items : []);
+				const rawJson: unknown = await res.json();
+				const envelopeData = propOf(rawJson, "data");
+				const data = envelopeData !== undefined ? envelopeData : rawJson;
+				const nestedItems = propOf(data, "items");
+				const rawList: unknown[] = Array.isArray(data)
+					? data
+					: Array.isArray(nestedItems)
+						? nestedItems
+						: [];
 				const mapped: InventoryStockItem[] = rawList.map((entry) => {
-					const item = typeof entry === "object" && entry !== null ? (entry as Record<string, unknown>) : {};
-					const quantity = Number(item.stockQuantity ?? item.quantity ?? 0);
-					const threshold = Number(item.criticalThreshold ?? item.minStock ?? 5);
-					const unitCost = Number(item.unitCostRub ?? (typeof item.purchasePriceKopecks === "number" ? kopecksToRubles(item.purchasePriceKopecks) : 0));
+					const rawStockQty = propOf(entry, "stockQuantity") ?? propOf(entry, "quantity") ?? 0;
+					const rawMinStock = propOf(entry, "criticalThreshold") ?? propOf(entry, "minStock") ?? 5;
+					const rawUnitCostRub = propOf(entry, "unitCostRub");
+					const rawPurchaseKopecks = propOf(entry, "purchasePriceKopecks");
+					const quantity = Number(rawStockQty);
+					const threshold = Number(rawMinStock);
+					const unitCost = Number(
+						rawUnitCostRub ?? (typeof rawPurchaseKopecks === "number" ? kopecksToRubles(rawPurchaseKopecks) : 0),
+					);
+					const idVal = propOf(entry, "id") ?? propOf(entry, "inventoryItemId") ?? "";
+					const nameVal = propOf(entry, "name") ?? propOf(entry, "title") ?? "Материал";
+					const skuVal = propOf(entry, "sku");
+					const barcodeVal = propOf(entry, "barcode");
+					const unitVal = propOf(entry, "unit");
+					const lotVal = propOf(entry, "lotNumber");
+					const expVal = propOf(entry, "expirationDate");
+					const catVal = propOf(entry, "category");
 					return {
-						id: String(item.id || item.inventoryItemId || ""),
-						name: String(item.name || item.title || "Материал"),
-						sku: item.sku ? String(item.sku) : null,
-						barcode: item.barcode ? String(item.barcode) : null,
+						id: String(idVal),
+						name: String(nameVal),
+						sku: skuVal ? String(skuVal) : null,
+						barcode: barcodeVal ? String(barcodeVal) : null,
 						stockQuantity: quantity,
 						criticalThreshold: threshold,
 						unitCostRub: unitCost,
-						unit: item.unit ? String(item.unit) : "шт",
-						lotNumber: item.lotNumber ? String(item.lotNumber) : null,
-						expirationDate: item.expirationDate ? String(item.expirationDate) : null,
-						category: item.category ? String(item.category) : null,
+						unit: unitVal ? String(unitVal) : "шт",
+						lotNumber: lotVal ? String(lotVal) : null,
+						expirationDate: expVal ? String(expVal) : null,
+						category: catVal ? String(catVal) : null,
 						isOverdraft: quantity <= 0,
 					};
 				});

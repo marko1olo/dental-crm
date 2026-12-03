@@ -23,8 +23,8 @@ export interface DocumentAuditFactsModalProps {
 	downloadIssuedDocumentPdf: (id: string) => Promise<void> | void;
 }
 
-export const DocumentAuditFactsModal: React.FC<DocumentAuditFactsModalProps> = React.memo(
-	function DocumentAuditFactsModal(props) {
+export const DocumentAuditFactsModalContent: React.FC<DocumentAuditFactsModalProps> = React.memo(
+	function DocumentAuditFactsModalContent(props) {
 		const {
 			documentAuditFacts, documentLabels, documentStatusLabels, formatShortDate,
 			documentSourceStatusLabels, documentIssueSignatureModeLabels,
@@ -32,18 +32,9 @@ export const DocumentAuditFactsModal: React.FC<DocumentAuditFactsModalProps> = R
 			downloadIssuedDocumentHtml, downloadIssuedDocumentPdf,
 		} = props;
 
-		useEffect(() => {
-			if (!documentAuditFacts) return;
-			const handleKeyDown = (e: KeyboardEvent) => {
-				if (e.key === "Escape") setDocumentAuditFacts(null);
-			};
-			window.addEventListener("keydown", handleKeyDown);
-			return () => window.removeEventListener("keydown", handleKeyDown);
-		}, [documentAuditFacts, setDocumentAuditFacts]);
-
 		if (!documentAuditFacts) return null;
 
-		const modalContent = (
+		return (
 			<div
 				className="document-package-modal-overlay"
 				role="dialog"
@@ -86,8 +77,29 @@ export const DocumentAuditFactsModal: React.FC<DocumentAuditFactsModalProps> = R
 				</div>
 			</div>
 		);
+	},
+);
 
-		return typeof document !== "undefined" ? createPortal(modalContent, document.body) : null;
+DocumentAuditFactsModalContent.displayName = "DocumentAuditFactsModalContent";
+
+export const DocumentAuditFactsModal: React.FC<DocumentAuditFactsModalProps> = React.memo(
+	function DocumentAuditFactsModal(props) {
+		const { documentAuditFacts, setDocumentAuditFacts } = props;
+
+		useEffect(() => {
+			if (!documentAuditFacts) return;
+			const handleKeyDown = (e: KeyboardEvent) => {
+				if (e.key === "Escape") setDocumentAuditFacts(null);
+			};
+			window.addEventListener("keydown", handleKeyDown);
+			return () => window.removeEventListener("keydown", handleKeyDown);
+		}, [documentAuditFacts, setDocumentAuditFacts]);
+
+		if (!documentAuditFacts) return null;
+
+		return typeof document !== "undefined"
+			? createPortal(<DocumentAuditFactsModalContent {...props} />, document.body)
+			: null;
 	},
 );
 

@@ -47,17 +47,25 @@ import {
 	isOfflineAutonomyMode,
 } from "../../lib/offlineStorage";
 import { isDemoShowcaseMode } from "../../utils/demoModeEngine";
+import type {
+	ModalsAndSelectionSlice,
+	NavigationAndThemeSlice,
+	NotificationsAndSyncSlice,
+} from "./types";
 
-export function getInitialNavigationAndThemeState() {
+type SliceDataFields<T> = {
+	[K in keyof T as T[K] extends (...args: never[]) => unknown ? never : K]: T[K];
+};
+
+export function getInitialNavigationAndThemeState(): SliceDataFields<NavigationAndThemeSlice> {
 	const prefs = loadUiPreferences() ?? defaultUiPreferences;
 	return {
 		odontogramUseSurfaces: false,
-		odontogramViewMode: (prefs.odontogramViewMode ??
-			"anatomical_svg") as OdontogramViewMode,
+		odontogramViewMode: prefs.odontogramViewMode ?? "anatomical_svg",
 		uiPreferencesHydrated: false,
 		uiLanguage: prefs.uiLanguage,
 		clinicProfileDraft: emptyClinicProfileDraft(),
-		clinicProfileSaveState: "idle" as ClinicProfileSaveState,
+		clinicProfileSaveState: "idle",
 		clinicProfileDirty: false,
 		// БЫЛО: null. На первом же рендере проверка доступных ролей видела null,
 		// считала раздел запрещённым и принудительно переписывала адрес на #shift.
@@ -67,8 +75,8 @@ export function getInitialNavigationAndThemeState() {
 		settingsTab: settingsTabFromHash(),
 		selectedWorkspaceRole: prefs.selectedWorkspaceRole,
 		newStaffName: "",
-		newStaffRole: "doctor" as StaffRole,
-		newStaffSpecialty: "therapist" as DentalSpecialty,
+		newStaffRole: "doctor",
+		newStaffSpecialty: "therapist",
 		newChairName: "",
 		newChairHasXraySensor: true,
 		newChairHasMicroscope: false,
@@ -98,11 +106,11 @@ export function getInitialNavigationAndThemeState() {
 		 * а выбор услуги из каталога подставляет настоящий id.
 		 */
 		newRuleTitle: "",
-		newRuleAction: "add_required_service" as ClinicalRuleAction,
-		newRuleSeverity: "warning" as ClinicalRuleSeverity,
-		newRuleOwnerRole: "doctor" as StaffRole,
-		newRuleSpecialty: "therapist" as DentalSpecialty,
-		newRuleCategory: "therapy" as ServiceCategory,
+		newRuleAction: "add_required_service",
+		newRuleSeverity: "warning",
+		newRuleOwnerRole: "doctor",
+		newRuleSpecialty: "therapist",
+		newRuleCategory: "therapy",
 		newRuleTriggerServiceId: "",
 		newRuleRequiredServiceId: "",
 		newRuleCompletedServiceId: "",
@@ -113,7 +121,7 @@ export function getInitialNavigationAndThemeState() {
 	};
 }
 
-export function getInitialModalsAndSelectionState() {
+export function getInitialModalsAndSelectionState(): SliceDataFields<ModalsAndSelectionSlice> {
 	const prefs = loadUiPreferences() ?? defaultUiPreferences;
 	return {
 		isOmnibarOpen: false,
@@ -122,15 +130,16 @@ export function getInitialModalsAndSelectionState() {
 		activeHelpDrawerTab: "odontogram",
 		// Zero-Delay Cold Boot (Mandates 8e, 8n): Instant hydration from local cache
 		// Ensures 0 ms cold boot without 1.5–3s blocking spinners on low-spec PCs.
-		dashboard: (getCachedClinicDashboard() ??
+		dashboard:
+			getCachedClinicDashboard() ??
 			(isDemoShowcaseMode() || isOfflineAutonomyMode()
 				? createOfflineFallbackDashboard()
-				: null)) as Dashboard | null,
+				: null),
 		accessUnlockRequired: false,
 		accessUnlockMessage: "",
 		query: "",
-		editingAppointmentId: null as string | null,
-		newAppointmentError: null as string | null,
+		editingAppointmentId: null,
+		newAppointmentError: null,
 		/*
 		 * ПОЛЯ ИМПОРТА НАЧИНАЮТСЯ ПУСТЫМИ.
 		 *
@@ -149,39 +158,37 @@ export function getInitialModalsAndSelectionState() {
 		pricelistText: "",
 		pricelistSourceKind: prefs.pricelistSourceKind,
 		usePricelistAi: prefs.usePricelistAi,
-		pricelistAnalysis: null as DentalPricelistAnalysisResponse | null,
-		pricelistImageBase64: null as string | null,
-		pricelistImageMimeType: "image/jpeg" as PricelistImageMimeType | null,
-		pricelistImageName: null as string | null,
-		pricelistImageNote: null as string | null,
+		pricelistAnalysis: null,
+		pricelistImageBase64: null,
+		pricelistImageMimeType: "image/jpeg",
+		pricelistImageName: null,
+		pricelistImageNote: null,
 		recognitionKind: prefs.recognitionKind,
 		recognitionTarget: prefs.recognitionTarget,
 		recognitionText: "",
 		importSourceKind: prefs.importSourceKind,
 		smartImportMode: prefs.smartImportMode,
-		browserMigrationDiscovery:
-			null as MigrationLocalSourceDiscoveryResponse | null,
-		browserMigrationScanProgress: null as BrowserMigrationScanProgress | null,
-		importIntake: null as ImportIntakeResponse | null,
-		importPreview: null as ImportPreviewResponse | null,
-		importCommit: null as ImportCommitResponse | null,
-		migrationAutopilot: null as MigrationAutopilotResponse | null,
-		migrationSourceDiscovery:
-			null as MigrationLocalSourceDiscoveryResponse | null,
-		migrationSourceWorkup: null as MigrationLocalSourceWorkupResponse | null,
-		migrationSourceProbe: null as MigrationLocalSourceProbeResponse | null,
-		clinicPublicLookup: null as ClinicPublicLookupResponse | null,
-		smartImportPreview: null as SmartImportPreviewResponse | null,
-		smartImportCommit: null as SmartImportCommitResponse | null,
-		recognitionJob: null as AiRecognitionJob | null,
-		activeTooth: null as number | string | null,
-		activeDoctorName: null as string | null,
-		activePatientId: null as string | null,
-		studioBackStack: [] as WorkspaceOverlayStudio[],
+		browserMigrationDiscovery: null,
+		browserMigrationScanProgress: null,
+		importIntake: null,
+		importPreview: null,
+		importCommit: null,
+		migrationAutopilot: null,
+		migrationSourceDiscovery: null,
+		migrationSourceWorkup: null,
+		migrationSourceProbe: null,
+		clinicPublicLookup: null,
+		smartImportPreview: null,
+		smartImportCommit: null,
+		recognitionJob: null,
+		activeTooth: null,
+		activeDoctorName: null,
+		activePatientId: null,
+		studioBackStack: [],
 	};
 }
 
-export function getInitialNotificationsAndSyncState() {
+export function getInitialNotificationsAndSyncState(): SliceDataFields<NotificationsAndSyncSlice> {
 	return {
 		/*
 		 * ЗАМЕТКА О ЗАЩИТЕ ПЕРЕДАЧИ ДОКУМЕНТОВ НЕ ЗАПОЛНЯЕТСЯ ЗА КЛИНИКУ.
@@ -208,19 +215,19 @@ export function getInitialNotificationsAndSyncState() {
 		 */
 		communicationNote: "",
 		localAutosaveReady: false,
-		lastLocalSavedAt: null as string | null,
+		lastLocalSavedAt: null,
 		isOnline: (() =>
 			typeof navigator === "undefined" ? true : navigator.onLine)(),
-		speechGatewayStatus: null as SpeechGatewayStatus | null,
-		speechGatewayHealthReport: null as SpeechGatewayHealthReport | null,
-		speechProviderRuntimeStatuses: [] as SpeechProviderRuntimeStatus[],
-		speechRecordingStrategy: null as SpeechRecordingStrategy | null,
-		speechRecordingRecovery: null as SpeechRecordingRecoveryList | null,
-		pendingSpeechChunkCount: (() => [].length)(),
-		speechStatusNote: null as string | null,
-		browserContinuity: null as BrowserContinuityStatus | null,
-		localBridgeReadiness: null as LocalBridgeReadinessResponse | null,
-		localBridgeUsePlans: null as LocalBridgeUsePlansResponse | null,
+		speechGatewayStatus: null,
+		speechGatewayHealthReport: null,
+		speechProviderRuntimeStatuses: [],
+		speechRecordingStrategy: null,
+		speechRecordingRecovery: null,
+		pendingSpeechChunkCount: 0,
+		speechStatusNote: null,
+		browserContinuity: null,
+		localBridgeReadiness: null,
+		localBridgeUsePlans: null,
 		isImportDictating: false,
 		isImportLoading: false,
 		isImportCommitting: false,
@@ -239,10 +246,10 @@ export function getInitialNotificationsAndSyncState() {
 		isPricelistAnalyzing: false,
 		isServerVoiceRecording: false,
 		isPaymentSaving: false,
-		communicationSavingTaskId: null as string | null,
+		communicationSavingTaskId: null,
 		isClinicalRuleSaving: false,
-		persistenceHealth: null as PersistenceHealth | null,
-		persistenceIntegrity: null as PersistenceIntegrityReport | null,
+		persistenceHealth: null,
+		persistenceIntegrity: null,
 		isPersistenceExporting: false,
 		isTelegramLoading: false,
 		isTelegramLinkCreating: false,
@@ -251,8 +258,8 @@ export function getInitialNotificationsAndSyncState() {
 		isTelegramOutboxLoadingMore: false,
 		isTelegramLinkCodesLoadingMore: false,
 		isTelegramChatLinksLoadingMore: false,
-		error: null as string | null,
-		uiPreferencesSyncError: null as string | null,
+		error: null,
+		uiPreferencesSyncError: null,
 	};
 }
 

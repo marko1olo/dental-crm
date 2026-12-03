@@ -83,10 +83,7 @@ describe("Doctor Mobile Shift Autonomy — Engine Logic (Mandates 8e, 8k, 8n, 8x
 	});
 
 	it("verifyAndSignBatchEmr rejects short code (<6 chars) with structured error — engine-level guard for Mandate 8e", () => {
-		if (unsignedIds.length === 0) {
-			// All already signed in sample data — skip gracefully
-			return;
-		}
+		assert.ok(unsignedIds.length > 0, "Expected at least 1 unsigned appointment in sample shift data");
 		const session = initiateBatchEmrSigning({
 			doctorId: DOCTOR_ID,
 			doctorName: "Д-р Смирнов Алексей Петрович",
@@ -125,9 +122,7 @@ describe("Doctor Mobile Shift Autonomy — Engine Logic (Mandates 8e, 8k, 8n, 8x
 	});
 
 	it("verifyAndSignBatchEmr accepts correct 6-char SMS code and signs all eligible 043/u cards", () => {
-		if (unsignedIds.length === 0) {
-			return; // all pre-signed in sample — acceptable
-		}
+		assert.ok(unsignedIds.length > 0, "Expected at least 1 unsigned appointment in sample shift data");
 		const SECRET = "654321";
 		const session = initiateBatchEmrSigning({
 			doctorId: DOCTOR_ID,
@@ -169,9 +164,7 @@ describe("Doctor Mobile Shift Autonomy — Engine Logic (Mandates 8e, 8k, 8n, 8x
 			)
 			.map((a) => a.id);
 
-		if (allUnsignedIds.length === 0) {
-			return; // all pre-signed — skip
-		}
+		assert.ok(allUnsignedIds.length > 0, "Expected at least 1 unsigned completed appointment");
 
 		const session = initiateBatchEmrSigning({
 			doctorId: DOCTOR_ID,
@@ -214,9 +207,7 @@ describe("Doctor Mobile Shift Autonomy — Engine Logic (Mandates 8e, 8k, 8n, 8x
 	});
 
 	it("verifyAndSignBatchEmr preserves unsigned appointments and does not mutate them on signing failure", () => {
-		if (unsignedIds.length === 0) {
-			return;
-		}
+		assert.ok(unsignedIds.length > 0, "Expected at least 1 unsigned appointment in sample shift data");
 		const session = initiateBatchEmrSigning({
 			doctorId: DOCTOR_ID,
 			doctorName: "Д-р Смирнов Алексей Петрович",
@@ -275,9 +266,11 @@ describe("Doctor Mobile Shift Autonomy — Engine Logic (Mandates 8e, 8k, 8n, 8x
 			(a) => a.status === "in_chair" && a.emrCard043uStatus === "draft",
 		);
 		if (!inChairWithDraft) {
+			const sampleFirst = SAMPLE_DOCTOR_SHIFT_APPOINTMENTS[0];
+			assert.ok(sampleFirst, "Sample doctor shift appointments must not be empty");
 			// Construct synthetic fixture
 			const syntheticApt: DoctorShiftAppointment = {
-				...SAMPLE_DOCTOR_SHIFT_APPOINTMENTS[0]!,
+				...sampleFirst,
 				id: "test-draft-apt",
 				status: "in_chair",
 				emrCard043uStatus: "draft",

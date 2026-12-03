@@ -121,7 +121,7 @@ export function parseCryptoProError(err: unknown): CryptoProParsedError {
 		err instanceof Error
 			? err.message
 			: typeof err === "object" && err !== null && "message" in err
-				? (err as { message: unknown }).message
+				? err.message
 				: (err ?? ""),
 	);
 	const lower = raw.toLowerCase();
@@ -265,8 +265,14 @@ export async function checkCryptoProNativeBridge(): Promise<boolean> {
 			cachedNativeStatus = { available: false, timestamp: Date.now() };
 			return false;
 		}
-		const data = (await res.json()) as { success?: boolean; signingAvailable?: boolean };
-		const isAvail = Boolean(data.success && data.signingAvailable);
+		const data: unknown = await res.json();
+		const isAvail =
+			typeof data === "object" &&
+			data !== null &&
+			"success" in data &&
+			Boolean(data.success) &&
+			"signingAvailable" in data &&
+			Boolean(data.signingAvailable);
 		cachedNativeStatus = { available: isAvail, timestamp: Date.now() };
 		return isAvail;
 	} catch (e) {
@@ -337,8 +343,8 @@ async function getCertificatesFromCadesPlugin(): Promise<CryptoProCertificate[]>
 					let serialNumber = "";
 					try {
 						serialNumber = (await cert.SerialNumber) || "";
-					} catch {
-						// Optional
+					} catch (serialErr: unknown) {
+						logger.debug("[CryptoPro] Optional certificate SerialNumber read skipped:", serialErr);
 					}
 
 					let algorithmOid = "";
@@ -348,8 +354,8 @@ async function getCertificatesFromCadesPlugin(): Promise<CryptoProCertificate[]>
 						const alg = await pubKey.Algorithm;
 						algorithmOid = (await alg.Value) || "";
 						algorithmName = (await alg.FriendlyName) || "";
-					} catch {
-						// Optional
+					} catch (algErr: unknown) {
+						logger.debug("[CryptoPro] Optional certificate PublicKey algorithm read skipped:", algErr);
 					}
 
 					const isGost =
@@ -416,23 +422,39 @@ export async function getPersonalCertificates(): Promise<CryptoProCertificate[]>
 			headers: { ...denteClinicalReadHeaders(), Accept: "application/json" },
 		});
 		if (!res.ok) {
-			let errData: { message?: string; code?: string } = {};
+			let errMessage: string | undefined;
+			let errCode: string | undefined;
 			try {
-				errData = (await res.json()) as { message?: string; code?: string };
+				const parsedErr: unknown = await res.json();
+				if (typeof parsedErr === "object" && parsedErr !== null) {
+					if ("message" in parsedErr && typeof parsedErr.message === "string") errMessage = parsedErr.message;
+					if ("code" in parsedErr && typeof parsedErr.code === "string") errCode = parsedErr.code;
+				}
 			} catch (parseErr) {
 				logger.debug("CryptoPro certificates JSON parse failed", parseErr);
 			}
-			if (res.status === 503 || errData.code === "CSP_NOT_INSTALLED") {
+			if (res.status === 503 || errCode === "CSP_NOT_INSTALLED") {
 				throw new Error("КриптоПро CSP не обнаружен в операционной системе. Доступна работа в автономном режиме и печать бумажного бланка для личной подписи врача.");
 			}
-			throw new Error(errData.message || `Не удалось получить сертификаты КриптоПро (HTTP ${res.status})`);
+			throw new Error(errMessage || `Не удалось получить сертификаты КриптоПро (HTTP ${res.status})`);
 		}
-		const data = (await res.json()) as { success?: boolean; certificates?: Array<Record<string, unknown>> };
-		if (!data.success || !Array.isArray(data.certificates)) {
+		const data: unknown = await res.json();
+		const certsRaw =
+			typeof data === "object" &&
+			data !== null &&
+			"success" in data &&
+			Boolean(data.success) &&
+			"certificates" in data &&
+			Array.isArray(data.certificates)
+				? data.certificates
+				: null;
+		if (!certsRaw) {
 			return [];
 		}
 
-		return data.certificates.map((cert) => {
+		return certsRaw
+			.filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null)
+			.map((cert) => {
 			const subjectName = String(cert.subjectName || `CN=${cert.doctorFullName || "Врач клиники"}`);
 			const doctorFullName = cert.doctorFullName ? String(cert.doctorFullName) : subjectName;
 			return {
@@ -585,15 +607,23 @@ export async function signBase64WithCertificate(
 			code?: string;
 		} = {};
 		try {
-			data = (await res.json()) as typeof data;
+			const rawJson: unknown = await res.json();
+			if (typeof rawJson === "object" && rawJson !== null) {
+				data = {
+					...("success" in rawJson && typeof rawJson.success === "boolean" ? { success: rawJson.success } : {}),
+					...("signatureBase64" in rawJson && typeof rawJson.signatureBase64 === "string" ? { signatureBase64: rawJson.signatureBase64 } : {}),
+					...("message" in rawJson && typeof rawJson.message === "string" ? { message: rawJson.message } : {}),
+					...("code" in rawJson && typeof rawJson.code === "string" ? { code: rawJson.code } : {}),
+				};
+			}
 		} catch (parseErr) {
 			logger.debug("CryptoPro sign JSON parse failed", parseErr);
 		}
 
 		if (!res.ok || !data.success || !data.signatureBase64) {
 			const errorMsg = data.message || `Ошибка формирования электронной подписи КриптоПро (HTTP ${res.status})`;
-			const err = new Error(errorMsg);
-			(err as { code?: string }).code = data.code || "SIGNING_FAILED";
+			const err: Error & { code?: string } = new Error(errorMsg);
+			err.code = data.code || "SIGNING_FAILED";
 			throw err;
 		}
 

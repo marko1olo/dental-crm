@@ -157,12 +157,15 @@ export function deriveMigrationSettings(params: MigrationDerivationsParams) {
 		const entries = clinicLookupSuggestionFieldEntries(fields);
 		if (!entries.length) return "Нет применимых полей для профиля.";
 
-		const currentProfile = clinicProfileDraft as Record<string, unknown>;
 		let emptyCount = 0;
 		let replaceCount = 0;
 		let unchangedCount = 0;
 		entries.forEach(([key, value]) => {
-			const currentValue = String(currentProfile[key] ?? "").trim();
+			const rawCurrent =
+				typeof clinicProfileDraft === "object" && clinicProfileDraft !== null
+					? Reflect.get(clinicProfileDraft, key)
+					: undefined;
+			const currentValue = String(rawCurrent ?? "").trim();
 			const suggestedValue = String(value).trim();
 			if (!currentValue) emptyCount += 1;
 			else if (currentValue === suggestedValue) unchangedCount += 1;

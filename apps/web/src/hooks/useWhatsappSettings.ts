@@ -164,9 +164,17 @@ export type WhatsappSettingsLoadOutcome =
 /* --------------------------------------------------------------------- */
 
 /** Запись-объект или null. Массив записью не считается. */
-function asRecord(value: unknown): Record<string, unknown> | null {
-	return typeof value === "object" && value !== null && !Array.isArray(value)
-		? (value as Record<string, unknown>)
+function isPlainObject(value: unknown): value is object {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function propOf(value: unknown, key: string): unknown {
+	return isPlainObject(value) ? Reflect.get(value, key) : undefined;
+}
+
+function extractHttpStatus(err: unknown): number | null {
+	return typeof err === "object" && err !== null && "status" in err && typeof err.status === "number"
+		? err.status
 		: null;
 }
 
@@ -208,17 +216,16 @@ function emptyWhatsappStaffRouting(): WhatsappStaffRouting {
 export function normalizeWhatsappStaffRouting(
 	value: unknown,
 ): WhatsappStaffRouting {
-	const record = asRecord(value);
-	const rawRules = record && Array.isArray(record.rules) ? record.rules : [];
+	const rawRulesValue = propOf(value, "rules");
+	const rawRules = Array.isArray(rawRulesValue) ? rawRulesValue : [];
 	return {
-		defaultUserId: textOrNull(record?.defaultUserId),
+		defaultUserId: textOrNull(propOf(value, "defaultUserId")),
 		rules: rawRules.flatMap((row) => {
-			const rule = asRecord(row);
-			const intent = rule ? textOrNull(rule.intent) : null;
+			const intent = textOrNull(propOf(row, "intent"));
 			// Правило без типа запроса серверу не нужно, а в разметке оно даёт
 			// <select> с пустым value и молча меняет чужое правило при первом клике.
 			return intent
-				? [{ intent, assignToUserId: textOrNull(rule?.assignToUserId) }]
+				? [{ intent, assignToUserId: textOrNull(propOf(row, "assignToUserId")) }]
 				: [];
 		}),
 	};
@@ -248,11 +255,11 @@ export function parseWhatsappSettingsPayload(
 	let payload: unknown;
 	try {
 		payload = JSON.parse(trimmed);
-	} catch {
+	} catch (parseErr: unknown) {
+		logger.debug("[useWhatsappSettings] Malformed settings JSON payload:", parseErr);
 		return { ok: false, status };
 	}
-	const record = asRecord(payload);
-	if (!record) {
+	if (!isPlainObject(payload)) {
 		return { ok: false, status };
 	}
 	// Каждое поле приводится здесь, чтобы в разметке не осталось обращений к
@@ -260,15 +267,15 @@ export function parseWhatsappSettingsPayload(
 	return {
 		ok: true,
 		settings: {
-			id: textOr(record.id, ""),
-			organizationId: textOr(record.organizationId, ""),
-			phoneNumberId: textOrNull(record.phoneNumberId),
-			hasToken: record.hasToken === true,
-			webhookVerifyToken: textOrNull(record.webhookVerifyToken),
-			enabledFeatures: stringList(record.enabledFeatures),
-			staffRouting: normalizeWhatsappStaffRouting(record.staffRouting),
-			isActive: record.isActive === true,
-			updatedAt: textOr(record.updatedAt, ""),
+			id: textOr(propOf(payload, "id"), ""),
+			organizationId: textOr(propOf(payload, "organizationId"), ""),
+			phoneNumberId: textOrNull(propOf(payload, "phoneNumberId")),
+			hasToken: propOf(payload, "hasToken") === true,
+			webhookVerifyToken: textOrNull(propOf(payload, "webhookVerifyToken")),
+			enabledFeatures: stringList(propOf(payload, "enabledFeatures")),
+			staffRouting: normalizeWhatsappStaffRouting(propOf(payload, "staffRouting")),
+			isActive: propOf(payload, "isActive") === true,
+			updatedAt: textOr(propOf(payload, "updatedAt"), ""),
 		},
 	};
 }
@@ -285,16 +292,18 @@ async function whatsappSaveFailureMessage(res: Response): Promise<string> {
 	let raw = "";
 	try {
 		raw = await res.text();
-	} catch {
+	} catch (readErr: unknown) {
+		logger.debug("[useWhatsappSettings] Failed to read error response text:", readErr);
 		raw = "";
 	}
 	let payload: unknown = null;
 	try {
 		payload = raw.trim().length > 0 ? JSON.parse(raw) : null;
-	} catch {
+	} catch (jsonErr: unknown) {
+		logger.debug("[useWhatsappSettings] Non-JSON error response body:", jsonErr);
 		payload = null;
 	}
-	const serverMessage = textOrNull(asRecord(payload)?.message);
+	const serverMessage = textOrNull(propOf(payload, "message"));
 	return (
 		serverMessage ??
 		actionFailureToast("Настройки WhatsApp не сохранены", res.status)
@@ -370,7 +379,7 @@ export function useWhatsappSettings() {
 			showToast(
 				actionFailureToast(
 					"Ошибка выполнения операции",
-					(err as { status?: number })?.status ?? null,
+					extractHttpStatus(err),
 				),
 				"error",
 			);
@@ -388,9 +397,16 @@ export function useWhatsappSettings() {
 				headers: denteClinicalReadHeaders(),
 			});
 			if (res.ok) {
-				setStatus((await res.json()) as WhatsappConnectionStatus);
-				setStatusUnknown(false);
-				return;
+				const rawStatus: unknown = await res.json();
+				if (isPlainObject(rawStatus)) {
+					setStatus({
+						channel: "whatsapp",
+						connected: propOf(rawStatus, "connected") === true,
+						detail: textOrNull(propOf(rawStatus, "detail")),
+					});
+					setStatusUnknown(false);
+					return;
+				}
 			}
 			// Отказ проверки состояния — это НЕ «не подключён»: состояние неизвестно.
 			logger.error("[состояние WhatsApp] не прочитано, ответ", res.status);
@@ -464,7 +480,7 @@ export function useWhatsappSettings() {
 			showToast(
 				actionFailureToast(
 					"Ошибка выполнения операции",
-					(err as { status?: number })?.status ?? null,
+					extractHttpStatus(err),
 				),
 				"error",
 			);

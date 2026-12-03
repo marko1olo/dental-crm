@@ -36,14 +36,6 @@ const SCAN_DIRS = ["apps", "packages", "scripts"];
  *   3. Add the relative path (forward slashes, relative to repo root) below.
  */
 const TEST_SAFETY_ALLOWLIST = new Set([
-	// Booking ergonomics — lightweight mock DOM from bookingTestDomHarness.ts
-	"apps/web/src/components/booking/__tests__/bookingErgonomics/step3NextButtonAutonomy.test.tsx",
-	"apps/web/src/components/booking/__tests__/bookingErgonomics/step4ActiveValidationFeedback.test.tsx",
-	"apps/web/src/components/booking/__tests__/bookingErgonomics/step4ConfirmButtonAutonomy.test.tsx",
-	"apps/web/src/components/booking/__tests__/bookingErgonomics/step4OneClickFrictionlessBooking.test.tsx",
-	// Documents modal tests — renderToString-based, createRoot used in isolated act() scope
-	"apps/web/src/components/documents/__tests__/documentLegalAuditFactsModal.test.tsx",
-	"apps/web/src/components/documents/__tests__/documentLegalIssueModal.test.tsx",
 	// Emergency module
 	"apps/web/src/components/emergency/__tests__/emergencyPrintAndMessenger.test.tsx",
 	// Lab module — isolated mock DOM for Kanban card render

@@ -23,6 +23,13 @@ import type { AppLogicCompatibilityInputParams } from "./appLogicCompatibilityTy
 
 export type { AppLogicCompatibilityInputParams as BuildAppLogicCompatibilityBagParams } from "./appLogicCompatibilityTypes";
 
+function toRecord(value: unknown): Record<string, unknown> {
+	if (typeof value !== "object" || value === null || Array.isArray(value)) {
+		return {};
+	}
+	return Object.fromEntries(Object.entries(value));
+}
+
 export function buildAppLogicCompatibilityBag(
 	params: AppLogicCompatibilityInputParams,
 ): Record<string, unknown> {
@@ -33,22 +40,24 @@ export function buildAppLogicCompatibilityBag(
 		migrationQueries, imagingQueries, communicationsQueries, emergencyTriage, navigationSync,
 	} = params;
 
-	const dashboard = appStore.dashboard as Dashboard | null | undefined;
-	const selectedWorkspaceRole = navigationState.selectedWorkspaceRole as StaffRole | string | undefined;
-	const patientRecord = (patientSelection.patient ?? {}) as Record<string, unknown>;
-	const documentPatient = patientRecord.documentPatient as Patient | null | undefined;
-	const scheduleRecord = (scheduleLogic ?? {}) as Record<string, unknown>;
-	const innerSchedule = (scheduleRecord.schedule ?? {}) as Record<string, unknown>;
-	const patientSelectionRecord = (patientSelection ?? {}) as Record<string, unknown>;
-	const innerPatient = (patientSelectionRecord.patient ?? {}) as Record<string, unknown>;
-	const settingsIntegrationsRecord = (settingsAndIntegrations ?? {}) as Record<string, unknown>;
-	const dicomWorkbenchModule = (settingsIntegrationsRecord.dicomWorkbenchModule ?? {}) as Record<string, unknown>;
-	const documentWorkflow = (settingsIntegrationsRecord.documentWorkflow ?? {}) as Record<string, unknown>;
-	const telegram = (settingsIntegrationsRecord.telegram ?? {}) as Record<string, unknown>;
-	const telegramSettingsModule = (settingsIntegrationsRecord.telegramSettingsModule ?? {}) as Record<string, unknown>;
+	const dashboard = "dashboard" in appStore ? (appStore.dashboard as Dashboard | null | undefined) : undefined;
+	const selectedWorkspaceRole = navigationState.selectedWorkspaceRole;
+	const patientRecord = toRecord(patientSelection.patient);
+	const documentPatient = "documentPatient" in patientRecord ? (patientRecord.documentPatient as Patient | null | undefined) : undefined;
+	const scheduleRecord = toRecord(scheduleLogic);
+	const innerSchedule = toRecord(scheduleRecord.schedule);
+	const patientSelectionRecord = toRecord(patientSelection);
+	const innerPatient = toRecord(patientSelectionRecord.patient);
+	const settingsIntegrationsRecord = toRecord(settingsAndIntegrations);
+	const dicomWorkbenchModule = toRecord(settingsIntegrationsRecord.dicomWorkbenchModule);
+	const documentWorkflow = toRecord(settingsIntegrationsRecord.documentWorkflow);
+	const telegram = toRecord(settingsIntegrationsRecord.telegram);
+	const telegramSettingsModule = toRecord(settingsIntegrationsRecord.telegramSettingsModule);
 
 	const activeQueueRole: StaffRole =
-		(selectedWorkspaceRole as string) === "all" ? "doctor" : (selectedWorkspaceRole as StaffRole) ?? "doctor";
+		selectedWorkspaceRole === "all" || typeof selectedWorkspaceRole !== "string"
+			? "doctor"
+			: (selectedWorkspaceRole as StaffRole);
 
 	const profileAndLegal = buildProfileAndLegalHelpers(appStore);
 	const legacyStubs = buildLegacyStubsAndFallbacks();
@@ -56,12 +65,12 @@ export function buildAppLogicCompatibilityBag(
 	const legacyAppStore = buildLegacyAppStoreBindings(appStore);
 	const legacyNavigation = buildLegacyNavigationAndClinicalBindings(clinicalSession, navigationState);
 
-	const modalOrchestrator = (modalController.modalOrchestrator ?? {}) as Record<string, unknown>;
-	const patientIntakeLogic = (patientSelection.patientIntakeLogic ?? {}) as Record<string, unknown>;
-	const scheduleFilterController = (scheduleLogic.scheduleFilterController ?? {}) as Record<string, unknown>;
-	const navigationRouter = (navigationState.navigationRouter ?? {}) as Record<string, unknown>;
-	const clinicalVisitLogic = (clinicalSession.clinicalVisitLogic ?? {}) as Record<string, unknown>;
-	const finance = (billingModal.finance ?? {}) as Record<string, unknown>;
+	const modalOrchestrator = toRecord(modalController.modalOrchestrator);
+	const patientIntakeLogic = toRecord(patientSelection.patientIntakeLogic);
+	const scheduleFilterController = toRecord(scheduleLogic.scheduleFilterController);
+	const navigationRouter = toRecord(navigationState.navigationRouter);
+	const clinicalVisitLogic = toRecord(clinicalSession.clinicalVisitLogic);
+	const finance = toRecord(billingModal.finance);
 
 	const appLogicBag: Record<string, unknown> = {
 		...appStore,
@@ -106,8 +115,8 @@ export function buildAppLogicCompatibilityBag(
 	const sortedCommunicationTasks = sortCommunicationTasks(dashboard?.communicationTasks);
 
 	const serviceCatalog = buildServiceCatalogCompatibility(
-		(auth ?? {}) as Record<string, unknown>,
-		(appStore ?? {}) as Record<string, unknown>,
+		toRecord(auth),
+		toRecord(appStore),
 		params.loadDashboard,
 	);
 

@@ -67,6 +67,42 @@ export interface AppLogicImagingCompatibilityParams {
 	appLogicBag: Record<string, unknown>;
 }
 
+function propOf(obj: unknown, key: string): unknown {
+	return typeof obj === "object" && obj !== null ? Reflect.get(obj, key) : undefined;
+}
+
+function fn1<A>(obj: unknown, key: string): (arg: A) => void {
+	const candidate = propOf(obj, key);
+	if (typeof candidate === "function") {
+		return (arg: A) => {
+			candidate(arg);
+		};
+	}
+	return () => {};
+}
+
+function numProp(obj: unknown, key: string, fallback: number): number {
+	const val = propOf(obj, key);
+	return typeof val === "number" ? val : fallback;
+}
+
+function strProp(obj: unknown, key: string, fallback: string): string {
+	const val = propOf(obj, key);
+	return typeof val === "string" ? val : fallback;
+}
+
+function stringRecordProp(obj: unknown, key: string): Record<string, string> {
+	const raw = propOf(obj, key);
+	if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+		return {};
+	}
+	const out: Record<string, string> = {};
+	for (const [k, v] of Object.entries(raw)) {
+		if (typeof v === "string") out[k] = v;
+	}
+	return out;
+}
+
 export function buildAppLogicImagingCompatibility(params: AppLogicImagingCompatibilityParams) {
 	const {
 		offlineSync,
@@ -75,9 +111,12 @@ export function buildAppLogicImagingCompatibility(params: AppLogicImagingCompati
 	} = params;
 
 	const isOnline = Boolean(offlineSync && "isOnline" in offlineSync ? offlineSync.isOnline : false);
-	const settingsRec = (settingsAndIntegrations ?? {}) as Record<string, unknown>;
-	const visibleImagingStudies = (settingsRec.visibleImagingStudies as Dashboard["imagingStudies"] | undefined) ?? [];
-	const dicomWorkbenchModule = (settingsRec.dicomWorkbenchModule as Record<string, unknown> | null | undefined) ?? {};
+	const settingsObj: unknown = settingsAndIntegrations ?? {};
+	const rawVisibleStudies = propOf(settingsObj, "visibleImagingStudies");
+	const visibleImagingStudies: Dashboard["imagingStudies"] = Array.isArray(rawVisibleStudies)
+		? rawVisibleStudies
+		: [];
+	const dicomWorkbenchModule: unknown = propOf(settingsObj, "dicomWorkbenchModule") ?? {};
 
 	const activeImagingStudies = visibleImagingStudies;
 	const canRetryImagingViewerSave = false;
@@ -97,9 +136,10 @@ export function buildAppLogicImagingCompatibility(params: AppLogicImagingCompati
 		study: Dashboard["imagingStudies"][number],
 	) => {
 		if (!study) return undefined;
+		const imageUrl = propOf(study, "imageUrl");
 		return (
 			study.previewUrl ||
-			(study as { imageUrl?: string }).imageUrl ||
+			(typeof imageUrl === "string" ? imageUrl : undefined) ||
 			`/api/imaging/studies/${study.id}/preview.svg`
 		);
 	};
@@ -111,51 +151,15 @@ export function buildAppLogicImagingCompatibility(params: AppLogicImagingCompati
 
 	const createImagingStudy = async (_kind: ImagingStudyKind) => {};
 
-	const setDicomSeriesPreview = (
-		typeof appLogicBag.setDicomSeriesPreview === "function"
-			? (appLogicBag.setDicomSeriesPreview as (preview: unknown) => void)
-			: (_preview: unknown): void => {}
-	);
-	const setDicomViewerLaunchManifest = (
-		typeof appLogicBag.setDicomViewerLaunchManifest === "function"
-			? (appLogicBag.setDicomViewerLaunchManifest as (manifest: unknown) => void)
-			: (_manifest: unknown): void => {}
-	);
-	const setDicomViewerToolStateBundle = (
-		typeof appLogicBag.setDicomViewerToolStateBundle === "function"
-			? (appLogicBag.setDicomViewerToolStateBundle as (bundle: unknown) => void)
-			: (_bundle: unknown): void => {}
-	);
-	const setDicomViewerWorkbenchManifest = (
-		typeof appLogicBag.setDicomViewerWorkbenchManifest === "function"
-			? (appLogicBag.setDicomViewerWorkbenchManifest as (manifest: unknown) => void)
-			: (_manifest: unknown): void => {}
-	);
-	const setDicomWebCheck = (
-		typeof appLogicBag.setDicomWebCheck === "function"
-			? (appLogicBag.setDicomWebCheck as (check: unknown) => void)
-			: (_check: unknown): void => {}
-	);
-	const setDicomWebEndpointUrl = (
-		typeof appLogicBag.setDicomWebEndpointUrl === "function"
-			? (appLogicBag.setDicomWebEndpointUrl as (url: string) => void)
-			: (_url: string): void => {}
-	);
-	const setImagingImportCommit = (
-		typeof appLogicBag.setImagingImportCommit === "function"
-			? (appLogicBag.setImagingImportCommit as (commit: unknown) => void)
-			: (_commit: unknown): void => {}
-	);
-	const setImagingImportPreview = (
-		typeof appLogicBag.setImagingImportPreview === "function"
-			? (appLogicBag.setImagingImportPreview as (preview: unknown) => void)
-			: (_preview: unknown): void => {}
-	);
-	const setImagingImportSourceKind = (
-		typeof appLogicBag.setImagingImportSourceKind === "function"
-			? (appLogicBag.setImagingImportSourceKind as (kind: ImagingSourceKind) => void)
-			: (_kind: ImagingSourceKind): void => {}
-	);
+	const setDicomSeriesPreview = fn1<unknown>(appLogicBag, "setDicomSeriesPreview");
+	const setDicomViewerLaunchManifest = fn1<unknown>(appLogicBag, "setDicomViewerLaunchManifest");
+	const setDicomViewerToolStateBundle = fn1<unknown>(appLogicBag, "setDicomViewerToolStateBundle");
+	const setDicomViewerWorkbenchManifest = fn1<unknown>(appLogicBag, "setDicomViewerWorkbenchManifest");
+	const setDicomWebCheck = fn1<unknown>(appLogicBag, "setDicomWebCheck");
+	const setDicomWebEndpointUrl = fn1<string>(appLogicBag, "setDicomWebEndpointUrl");
+	const setImagingImportCommit = fn1<unknown>(appLogicBag, "setImagingImportCommit");
+	const setImagingImportPreview = fn1<unknown>(appLogicBag, "setImagingImportPreview");
+	const setImagingImportSourceKind = fn1<ImagingSourceKind>(appLogicBag, "setImagingImportSourceKind");
 
 	return {
 		activeImagingStudies,
@@ -254,9 +258,9 @@ export function buildAppLogicImagingCompatibility(params: AppLogicImagingCompati
 		mprActiveProjectionOrientation: null,
 		mprAxisAngleBadge: null,
 		mprAxisBounds,
-		mprAxisDeg: (settingsRec.mprAxisDeg as number | undefined) ?? 0,
+		mprAxisDeg: numProp(settingsObj, "mprAxisDeg", 0),
 		mprAxisDirectionLabel: null,
-		mprAxisGuidance: settingsRec.mprAxisGuidance,
+		mprAxisGuidance: propOf(settingsObj, "mprAxisGuidance"),
 		mprAxisNudgeDeg,
 		mprAxisPresetDeg: Array.isArray(appLogicBag.mprAxisPresetDeg) ? appLogicBag.mprAxisPresetDeg : [-30, -15, 0, 15, 30],
 		mprAxisRangeValue: null,
@@ -269,24 +273,24 @@ export function buildAppLogicImagingCompatibility(params: AppLogicImagingCompati
 		mprClinicalPresets: appLogicBag.mprClinicalPresets ?? [],
 		mprControlsAutoOpen: null,
 		mprControlsReady: null,
-		mprCrosshairEnabled: Boolean(settingsRec.mprCrosshairEnabled),
-		mprLinkedPlanesEnabled: Boolean(settingsRec.mprLinkedPlanesEnabled),
+		mprCrosshairEnabled: Boolean(propOf(settingsObj, "mprCrosshairEnabled")),
+		mprLinkedPlanesEnabled: Boolean(propOf(settingsObj, "mprLinkedPlanesEnabled")),
 		mprLoadStrategyLabels: appLogicBag.mprLoadStrategyLabels ?? {},
 		mprNearestClinicalPreset: null,
 		mprOperatorSummaryCards: [],
-		mprProjection: (settingsRec.mprProjection as "axial" | "coronal" | "sagittal" | "panoramic" | "3d_reconstruction" | "oblique" | "panoramic_reconstruction" | "three_d_volume" | "mip" | undefined) ?? "axial",
-		mprProjectionCompass: settingsRec.mprProjectionCompass,
-		mprProjectionLabels: (appLogicBag.mprProjectionLabels as Record<string, string> | undefined) ?? ({} as Record<string, string>),
+		mprProjection: (propOf(settingsObj, "mprProjection") as "axial" | "coronal" | "sagittal" | "panoramic" | "3d_reconstruction" | "oblique" | "panoramic_reconstruction" | "three_d_volume" | "mip" | undefined) ?? "axial",
+		mprProjectionCompass: propOf(settingsObj, "mprProjectionCompass"),
+		mprProjectionLabels: stringRecordProp(appLogicBag, "mprProjectionLabels"),
 		mprResourceTierLabels: appLogicBag.mprResourceTierLabels ?? {},
 		mprSeriesRequiredProjectionLabel: appLogicBag.mprSeriesRequiredProjectionLabel ?? (() => ""),
 		mprSlabBadge: null,
 		mprSlabBounds,
-		mprSlabMm: (settingsRec.mprSlabMm as number | undefined) ?? 1,
+		mprSlabMm: numProp(settingsObj, "mprSlabMm", 1),
 		mprSlabNudgeMm,
 		mprSlabPresetMm: Array.isArray(appLogicBag.mprSlabPresetMm) ? appLogicBag.mprSlabPresetMm : [1, 2, 3, 5, 10, 20],
 		mprSlabRangeValue: null,
 		mprSliceBadge: null,
-		mprSliceIndex: (settingsRec.mprSliceIndex as number | undefined) ?? 0,
+		mprSliceIndex: numProp(settingsObj, "mprSliceIndex", 0),
 		mprSliceIndexFromFraction,
 		mprSliceLabel: null,
 		mprSliceNudgeSteps,
@@ -294,13 +298,13 @@ export function buildAppLogicImagingCompatibility(params: AppLogicImagingCompati
 		mprSliceRangeValue: null,
 		mprToolLabels: appLogicBag.mprToolLabels ?? {},
 		mprUnavailableProjectionLabel: appLogicBag.mprUnavailableProjectionLabel ?? (() => ""),
-		mprWindowPreset: (settingsRec.mprWindowPreset as string | undefined) ?? "bone",
-		mprWindowPresetLabels: (appLogicBag.mprWindowPresetLabels as Record<string, string> | undefined) ?? {},
+		mprWindowPreset: strProp(settingsObj, "mprWindowPreset", "bone"),
+		mprWindowPresetLabels: stringRecordProp(appLogicBag, "mprWindowPresetLabels"),
 		mprWorkbenchDraftRestored: appLogicBag.mprWorkbenchDraftRestored ?? false,
 		mprWorkbenchLocalSavedAt: appLogicBag.mprWorkbenchLocalSavedAt ?? null,
 		mprWorkbenchSummaryText: null,
 		resetMprControls: null,
-		selectedImagingStudy: (dicomWorkbenchModule as { selectedImagingStudy?: unknown })?.selectedImagingStudy as Dashboard["imagingStudies"][number] | null | undefined,
+		selectedImagingStudy: (propOf(dicomWorkbenchModule, "selectedImagingStudy") as Dashboard["imagingStudies"][number] | null | undefined) ?? null,
 		visibleImagingStudies,
 		applyCtPlanningQuickAction: null,
 		applyMprClinicalPreset: null,
@@ -315,10 +319,10 @@ export function buildAppLogicImagingCompatibility(params: AppLogicImagingCompati
 		describeMprClinicalPresetProjectionFallback,
 		handleMprKeyboardNavigation: async (..._args: unknown[]) => {},
 		imagingComparisonCandidates: [],
-		setCtPlanningActiveQuickActionId: (appLogicBag.setCtPlanningActiveQuickActionId as ((id: string | null) => void) | undefined) ?? (() => {}),
+		setCtPlanningActiveQuickActionId: fn1<string | null>(appLogicBag, "setCtPlanningActiveQuickActionId"),
 		setCtPlanningImplantPlan: appLogicBag.setCtPlanningImplantPlan ?? (() => {}),
 		setDicomFirstFramePreview: appLogicBag.setDicomFirstFramePreview ?? (() => {}),
-		setDicomFirstFrameViewerState: (appLogicBag.setDicomFirstFrameViewerState as ((updater: (state: DicomFirstFrameViewerState) => DicomFirstFrameViewerState) => void) | undefined) ?? (() => {}),
+		setDicomFirstFrameViewerState: fn1<(state: DicomFirstFrameViewerState) => DicomFirstFrameViewerState>(appLogicBag, "setDicomFirstFrameViewerState"),
 		setDicomFolderSeriesScan: appLogicBag.setDicomFolderSeriesScan ?? (() => {}),
 		setDicomFolderWorkupPlan: appLogicBag.setDicomFolderWorkupPlan ?? (() => {}),
 		setDicomLocalFolderDiscovery: appLogicBag.setDicomLocalFolderDiscovery ?? (() => {}),
@@ -339,17 +343,17 @@ export function buildAppLogicImagingCompatibility(params: AppLogicImagingCompati
 		setImagingImportText: appLogicBag.setImagingImportText ?? (() => {}),
 		setImagingKindFilter: appLogicBag.setImagingKindFilter ?? (() => {}),
 		setImagingToothFilter: appLogicBag.setImagingToothFilter ?? (() => {}),
-		setImagingViewerActiveTool: (appLogicBag.setImagingViewerActiveTool as ((tool: ImagingViewerTool) => void) | undefined) ?? (() => {}),
+		setImagingViewerActiveTool: fn1<ImagingViewerTool>(appLogicBag, "setImagingViewerActiveTool"),
 		setImagingViewerNote: appLogicBag.setImagingViewerNote ?? (() => {}),
 		setImagingViewerState: appLogicBag.setImagingViewerState ?? (() => {}),
 		setLocalImagingOrganizer: appLogicBag.setLocalImagingOrganizer ?? (() => {}),
-		setMprAxisDeg: typeof settingsRec.setMprAxisDeg === "function" ? (settingsRec.setMprAxisDeg as (deg: number) => void) : (() => {}),
-		setMprCrosshairEnabled: typeof settingsRec.setMprCrosshairEnabled === "function" ? (settingsRec.setMprCrosshairEnabled as (enabled: boolean) => void) : (() => {}),
-		setMprLinkedPlanesEnabled: typeof settingsRec.setMprLinkedPlanesEnabled === "function" ? (settingsRec.setMprLinkedPlanesEnabled as (enabled: boolean) => void) : (() => {}),
-		setMprProjection: typeof settingsRec.setMprProjection === "function" ? (settingsRec.setMprProjection as (projection: "axial" | "coronal" | "sagittal" | "panoramic" | "3d_reconstruction" | "oblique" | "panoramic_reconstruction" | "three_d_volume" | "mip") => void) : (() => {}),
-		setMprSlabMm: typeof settingsRec.setMprSlabMm === "function" ? (settingsRec.setMprSlabMm as (mm: number) => void) : (() => {}),
-		setMprSliceIndex: typeof settingsRec.setMprSliceIndex === "function" ? (settingsRec.setMprSliceIndex as (index: number) => void) : (() => {}),
-		setMprWindowPreset: typeof settingsRec.setMprWindowPreset === "function" ? (settingsRec.setMprWindowPreset as (preset: string) => void) : (() => {}),
+		setMprAxisDeg: fn1<number>(settingsObj, "setMprAxisDeg"),
+		setMprCrosshairEnabled: fn1<boolean>(settingsObj, "setMprCrosshairEnabled"),
+		setMprLinkedPlanesEnabled: fn1<boolean>(settingsObj, "setMprLinkedPlanesEnabled"),
+		setMprProjection: fn1<"axial" | "coronal" | "sagittal" | "panoramic" | "3d_reconstruction" | "oblique" | "panoramic_reconstruction" | "three_d_volume" | "mip">(settingsObj, "setMprProjection"),
+		setMprSlabMm: fn1<number>(settingsObj, "setMprSlabMm"),
+		setMprSliceIndex: fn1<number>(settingsObj, "setMprSliceIndex"),
+		setMprWindowPreset: fn1<string>(settingsObj, "setMprWindowPreset"),
 		setSelectedImagingStudyId: appLogicBag.setSelectedImagingStudyId ?? (() => {}),
 		xrayPregnancyStatusOptions,
 		xrayStudyTypeOptions,

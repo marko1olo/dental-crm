@@ -6,23 +6,26 @@
  * на сервере не задан вовсе, а незащищённые изменения запрещены. Только в этих
  * двух случаях у пользователя имеет смысл спрашивать секрет.
  */
+import { logger } from "../../../utils/logger";
+
 export async function scheduleAdminSecretRefusal(
 	response: Response,
 ): Promise<string | null> {
 	if (response.status !== 403 && response.status !== 503) return null;
 	try {
-		const payload = (await response.clone().json()) as {
-			error?: unknown;
-			message?: unknown;
-		};
-		const code = typeof payload.error === "string" ? payload.error : "";
+		const payload: unknown = await response.clone().json();
+		const code =
+			typeof payload === "object" && payload !== null && "error" in payload && typeof payload.error === "string"
+				? payload.error
+				: "";
 		if (
 			code !== "ScheduleAdminSecretRequired" &&
 			code !== "ScheduleAdminSecretMissing"
 		)
 			return null;
 		return code;
-	} catch {
+	} catch (parseErr: unknown) {
+		logger.debug("[scheduleAdminSecretRefusal] Failed to parse refusal JSON:", parseErr);
 		return null;
 	}
 }

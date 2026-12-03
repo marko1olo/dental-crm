@@ -21,6 +21,7 @@ import {
 } from "../lib/visiographHotFolderEngine";
 import { useAppStore } from "../store/appStore";
 import { useVisitStore } from "../store/visitStore";
+import { logger } from "../utils/logger";
 
 export interface UseVisiographHotFolderResult {
 	readonly currentScan: VisiographDetectedScan | null;
@@ -114,8 +115,9 @@ export function useVisiographHotFolder(): UseVisiographHotFolderResult {
 				return true;
 			}
 			return false;
-		} catch {
+		} catch (pickerErr: unknown) {
 			// User canceled picker or permission denied
+			logger.debug("[useVisiographHotFolder] Directory picker canceled or permission denied:", pickerErr);
 			return false;
 		}
 	}, [engine]);

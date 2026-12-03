@@ -51,23 +51,28 @@ interface WebUsbLike {
 	requestDevice: (options: { filters: Array<{ classCode: number }> }) => Promise<WebUsbDeviceLike>;
 }
 
-interface NavigatorWithUsb {
-	usb?: WebUsbLike;
+function getNavigatorUsb(): WebUsbLike | undefined {
+	if (typeof navigator === "undefined" || !("usb" in navigator)) return undefined;
+	const candidate = Reflect.get(navigator, "usb");
+	if (
+		typeof candidate === "object" &&
+		candidate !== null &&
+		"requestDevice" in candidate &&
+		typeof candidate.requestDevice === "function"
+	) {
+		return candidate as WebUsbLike;
+	}
+	return undefined;
 }
 
 export function isWebUsbSupported(): boolean {
-	return (
-		typeof navigator !== "undefined" &&
-		"usb" in navigator &&
-		Boolean((navigator as Navigator & NavigatorWithUsb).usb?.requestDevice)
-	);
+	return getNavigatorUsb() !== undefined;
 }
 
 export async function printWebUsbEscPosReceipt(rawBytes: Uint8Array): Promise<{ success: boolean; error?: string }> {
-	if (!isWebUsbSupported()) return { success: false, error: "WebUSB API недоступен в данном браузере" };
+	const usb = getNavigatorUsb();
+	if (!usb) return { success: false, error: "WebUSB API недоступен в данном браузере" };
 	try {
-		const usb = (navigator as Navigator & NavigatorWithUsb).usb;
-		if (!usb) return { success: false, error: "WebUSB недоступен" };
 		const device = await usb.requestDevice({ filters: [{ classCode: 7 }] });
 		await device.open();
 		if (!device.configuration && typeof device.selectConfiguration === "function") {
@@ -94,6 +99,7 @@ export async function printWebUsbEscPosReceipt(rawBytes: Uint8Array): Promise<{ 
 		}
 		return { success: true };
 	} catch (err) {
+		logger.warn("[browserPrintFallback] WebUSB ESC/POS receipt print failed:", err);
 		return { success: false, error: err instanceof Error ? err.message : "Ошибка WebUSB печати" };
 	}
 }
@@ -137,6 +143,7 @@ export async function printDirectEscPosSocket(
 		const res = await hardwarePrinter.printHtmlWithPopupFallback(html, { downloadFilename: `receipt_${Date.now()}.html` });
 		return { success: res.success, method: res.interfaceUsed === "browser_dialog" ? "browser_dialog" : "iframe_silent" };
 	} catch (err) {
+		logger.warn("[browserPrintFallback] HTML ESC/POS receipt fallback failed:", err);
 		return { success: false, method: "browser_dialog", error: err instanceof Error ? err.message : "Ошибка печати чека" };
 	}
 }

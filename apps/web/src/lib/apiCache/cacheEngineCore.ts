@@ -110,9 +110,9 @@ export function startApiCacheTtlPruning(): void {
 		ttlPruneInterval &&
 		typeof ttlPruneInterval === "object" &&
 		"unref" in ttlPruneInterval &&
-		typeof (ttlPruneInterval as { unref: () => void }).unref === "function"
+		typeof ttlPruneInterval.unref === "function"
 	) {
-		(ttlPruneInterval as { unref: () => void }).unref();
+		ttlPruneInterval.unref();
 	}
 
 	if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
@@ -236,7 +236,7 @@ export function setCachedApiResponse<T = unknown>(
 			const { ramKey, storageKey } = target;
 			void import("../../services/storage/statutoryCatalogCache")
 				.then((m) => {
-					m.setStatutoryCatalogInRam(ramKey, data as unknown[]);
+					m.setStatutoryCatalogInRam(ramKey, data);
 				})
 				.catch((err) => logger.debug(`[ApiCache] RAM mirror sync failed for ${ramKey}:`, err));
 			void import("../../services/storage/clinicalCacheStorage")
@@ -322,13 +322,13 @@ function cloneCachedPayload<T>(value: T): T {
 		}
 	} catch (cloneErr) {
 		// Fallback to JSON clone if a non-cloneable property slipped into cached object
-		void cloneErr;
+		logger.debug("[ApiCache] structuredClone fallback to JSON:", cloneErr);
 	}
 	try {
 		return JSON.parse(JSON.stringify(value)) as T;
 	} catch (jsonErr) {
 		// Preserve original reference only if value is unserializable
-		void jsonErr;
+		logger.debug("[ApiCache] JSON clone fallback to original reference:", jsonErr);
 		return value;
 	}
 }

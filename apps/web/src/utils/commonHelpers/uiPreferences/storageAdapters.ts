@@ -1,4 +1,3 @@
-import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
 import { countLabel } from "../../../lib/russianPlural.js";
 import { normalizedLocalOrganizationId } from "../../AuthOnboardingHelpers";
 import {
@@ -192,7 +191,6 @@ export function normalizePersistenceHealth(
 
 export {
 	countLabel,
-	denteAdminSecretRequestHeaders,
 	localConvenienceRetentionMs,
 	localSavedAtFresh,
 	organizationScopedLocalStorageKey,

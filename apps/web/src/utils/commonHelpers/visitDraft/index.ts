@@ -1,5 +1,4 @@
 import { countLabel } from "../../../lib/russianPlural.js";
-import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
 import {
 	buildClinicProfileUpdatePayload,
 	buildPatientAdministrativeProfilePayload,
@@ -73,7 +72,7 @@ export * from "./normalizers";
 export * from "./draftStorage";
 export * from "./pendingQueue";
 
-export { countLabel, denteAdminSecretRequestHeaders };
+export { countLabel };
 export * from "../../browserScanUtils";
 
 export type {

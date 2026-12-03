@@ -20,7 +20,6 @@ import type {
 } from "@dental/shared";
 import { showToast } from "../../../components/GlobalToast";
 import { imagingKindLabels, imagingSourceLabels } from "../../../imagingUiLabels";
-import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { countLabel } from "../../../lib/russianPlural.js";
 import { pricelistSourceKindLabels } from "../../../pricelistUiMeta";
@@ -525,8 +524,6 @@ export function normalizedServiceCategory(
 ): Dashboard["serviceCatalog"][number]["category"] {
 	return isRecordKey(value, serviceCategoryLabels) ? value : "therapy";
 }
-
-export { denteAdminSecretRequestHeaders };
 
 export const pricelistImageMimeTypes: PricelistImageMimeType[] = [
 	"image/jpeg",

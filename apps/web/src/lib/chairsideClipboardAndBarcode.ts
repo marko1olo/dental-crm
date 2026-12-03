@@ -10,6 +10,7 @@
 
 import { playTactileEarcon } from "./chairsideErgonomics";
 import { emitClinicEvent } from "./clinicEventBus";
+import { logger } from "../utils/logger";
 
 // ============================================================================
 // 1. GLOBAL CLIPBOARD IMAGE INTERCEPTION ("Ctrl+V Paste Anywhere")
@@ -78,8 +79,8 @@ export function setupClipboardImagePaste(options: ClipboardPasteOptions = {}): (
 
 		const reader = new FileReader();
 		reader.onload = () => {
-			const rawDataUrl = reader.result as string;
-			if (!rawDataUrl) return;
+			if (typeof reader.result !== "string" || !reader.result) return;
+			const rawDataUrl = reader.result;
 
 			// Extract image dimensions and attempt WebP compression
 			const img = new Image();
@@ -100,8 +101,8 @@ export function setupClipboardImagePaste(options: ClipboardPasteOptions = {}): (
 							finalType = "image/webp";
 						}
 					}
-				} catch {
-					// Fallback to original DataURL
+				} catch (webpErr: unknown) {
+					logger.debug("[ClipboardPaste] WebP canvas conversion skipped, keeping original DataURL:", webpErr);
 				}
 
 				const detail: PastedImageDetail = {
@@ -281,13 +282,12 @@ export function setupHardwareBarcodeSniffer(options: BarcodeSnifferOptions = {})
 				if (
 					streak === 3 &&
 					active &&
-					(active.tagName === "INPUT" || active.tagName === "TEXTAREA")
+					(active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement)
 				) {
-					const inputEl = active as HTMLInputElement | HTMLTextAreaElement;
 					const leakedChars = buffer.slice(0, 2);
-					if (inputEl.value && inputEl.value.endsWith(leakedChars)) {
-						inputEl.value = inputEl.value.slice(0, -leakedChars.length);
-						inputEl.dispatchEvent(new Event("input", { bubbles: true }));
+					if (active.value && active.value.endsWith(leakedChars)) {
+						active.value = active.value.slice(0, -leakedChars.length);
+						active.dispatchEvent(new Event("input", { bubbles: true }));
 					}
 				}
 			}

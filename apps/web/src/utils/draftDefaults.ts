@@ -76,6 +76,13 @@ export function emptyPatientAdministrativeProfileDraft(): PatientAdministrativeP
 		telegramUserId: null,
 		telegramUsername: null,
 		familyRelation: "",
+		legacyExternalId: "",
+		legacyCardNumber: "",
+		legacyMetadata: null,
+		discountPercent: null,
+		referralSource: "",
+		allergies: "",
+		chronicConditions: "",
 	};
 }
 

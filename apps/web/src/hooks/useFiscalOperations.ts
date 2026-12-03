@@ -31,6 +31,10 @@ export interface FiscalOperationResult {
 	error?: string;
 }
 
+function readProp(source: unknown, key: string): unknown {
+	return typeof source === "object" && source !== null ? Reflect.get(source, key) : undefined;
+}
+
 export function useFiscalOperations() {
 	const [isOnline, setIsOnline] = useState<boolean>(() => {
 		return typeof navigator !== "undefined" ? navigator.onLine : true;
@@ -78,13 +82,28 @@ export function useFiscalOperations() {
 				customerContact: typeof p.customerContact === "string" ? p.customerContact : typeof p.clientContact === "string" ? p.clientContact : "",
 				operationType: p.operationType === "income_return" || p.operationType === "expense" || p.operationType === "expense_return" ? p.operationType : "income",
 				items: rawItems.map((it) => {
-					const rec = typeof it === "object" && it !== null ? (it as Record<string, unknown>) : {};
-					const priceRub = typeof rec.priceRub === "number" ? rec.priceRub : typeof rec.priceKopecks === "number" ? kopecksToRubles(rec.priceKopecks) : 0;
-					const amountRub = typeof rec.amountRub === "number" ? rec.amountRub : typeof rec.amountKopecks === "number" ? kopecksToRubles(rec.amountKopecks) : 0;
+					const rawPriceRub = readProp(it, "priceRub");
+					const rawPriceKop = readProp(it, "priceKopecks");
+					const rawAmountRub = readProp(it, "amountRub");
+					const rawAmountKop = readProp(it, "amountKopecks");
+					const rawName = readProp(it, "name");
+					const rawQty = readProp(it, "quantity");
+					const priceRub =
+						typeof rawPriceRub === "number"
+							? rawPriceRub
+							: typeof rawPriceKop === "number"
+								? kopecksToRubles(rawPriceKop)
+								: 0;
+					const amountRub =
+						typeof rawAmountRub === "number"
+							? rawAmountRub
+							: typeof rawAmountKop === "number"
+								? kopecksToRubles(rawAmountKop)
+								: 0;
 					return {
-						name: String(rec.name || "Стоматологическая услуга"),
+						name: String(rawName || "Стоматологическая услуга"),
 						priceRub,
-						quantity: typeof rec.quantity === "number" ? rec.quantity : 1,
+						quantity: typeof rawQty === "number" ? rawQty : 1,
 						amountRub,
 						vatRate: "vat_0" as const,
 					};

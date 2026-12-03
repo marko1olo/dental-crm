@@ -197,7 +197,7 @@ export function resolveTeethRange(start: number, end: number): number[] {
 
 	const minIdx = Math.min(idxStart, idxEnd);
 	const maxIdx = Math.max(idxStart, idxEnd);
-	return sequence.slice(minIdx, maxIdx + 1) as number[];
+	return [...sequence.slice(minIdx, maxIdx + 1)];
 }
 
 /**
@@ -353,7 +353,11 @@ export function parseDentalFormulaShorthand(input: string): ParseFormulaShorthan
 
 	let i = 0;
 	while (i < tokens.length) {
-		const current = tokens[i]!;
+		const current = tokens[i];
+		if (!current) {
+			i++;
+			continue;
+		}
 
 		// 1. Skip clinical filler words ("зуб", "зубы")
 		if (isFillerWord(current)) {
@@ -443,21 +447,23 @@ export function parseDentalFormulaShorthand(input: string): ParseFormulaShorthan
 
 		// 6. Try 2-token pair fallback (e.g. "16" "к" or "36" "0")
 		if (i + 1 < tokens.length) {
-			const next = tokens[i + 1]!;
-			const combined = `${current}${next}`;
-			const pairResult = parseSingleToken(combined);
-			if (pairResult && pairResult.length > 0) {
-				if (pendingTeeth.length > 0) {
-					unrecognized.push(...pendingTeeth.map(String));
-					pendingTeeth = [];
-					pendingSurfaces = [];
+			const next = tokens[i + 1];
+			if (next) {
+				const combined = `${current}${next}`;
+				const pairResult = parseSingleToken(combined);
+				if (pairResult && pairResult.length > 0) {
+					if (pendingTeeth.length > 0) {
+						unrecognized.push(...pendingTeeth.map(String));
+						pendingTeeth = [];
+						pendingSurfaces = [];
+					}
+					prefixState = null;
+					for (const item of pairResult) {
+						itemsMap.set(item.toothNumber, item);
+					}
+					i += 2;
+					continue;
 				}
-				prefixState = null;
-				for (const item of pairResult) {
-					itemsMap.set(item.toothNumber, item);
-				}
-				i += 2;
-				continue;
 			}
 		}
 
@@ -533,6 +539,12 @@ export function isSurgicalOrProstheticState(state: string | null | undefined): b
  * Preserves teeth with surgical / irreversible statuses (Missing, Implant, Crown, Root).
  * Sets non-surgical / pathological teeth to Healthy.
  */
+function isReadonlyToothMap(
+	states: ReadonlyMap<number, string | null | undefined> | Readonly<Record<number, string | null | undefined>>,
+): states is ReadonlyMap<number, string | null | undefined> {
+	return "get" in states && typeof states.get === "function";
+}
+
 export function resolveSafeSanitationTargets(
 	allTeeth: readonly number[],
 	existingTeethStates: ReadonlyMap<number, string | null | undefined> | Readonly<Record<number, string | null | undefined>>,
@@ -545,10 +557,10 @@ export function resolveSafeSanitationTargets(
 	const preservedTeeth: number[] = [];
 
 	const getState = (num: number): string | null | undefined => {
-		if (existingTeethStates instanceof Map) {
+		if (isReadonlyToothMap(existingTeethStates)) {
 			return existingTeethStates.get(num);
 		}
-		return (existingTeethStates as Record<number, string | null | undefined>)[num];
+		return existingTeethStates[num];
 	};
 
 	for (const tooth of allTeeth) {

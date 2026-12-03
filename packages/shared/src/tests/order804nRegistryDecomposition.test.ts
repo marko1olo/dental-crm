@@ -126,11 +126,11 @@ describe("Minzdrav Order 804n Statutory Registry Decomposition Suite (6G Live SU
 	});
 
 	it("8. Specialty Filtering & Empty/Invalid Input Guards", () => {
-		const orthoEntries = get804nEntriesBySpecialty("orthodontics");
+		const orthoEntries = get804nEntriesBySpecialty("orthodontist");
 		assert.ok(orthoEntries.length > 0);
 		assert.ok(
 			orthoEntries.every(
-				(entry) => entry.specialty === "orthodontics" || entry.specialty === "universal",
+				(entry) => entry.specialty === "orthodontist" || entry.specialty === "universal",
 			),
 		);
 

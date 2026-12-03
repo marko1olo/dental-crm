@@ -20,6 +20,13 @@ import {
 import { showToast } from "../../../components/GlobalToast";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { defaultDicomFirstFrameViewerState } from "../../../utils/draftDefaults";
+import { logger } from "../../../utils/logger";
+
+function extractHttpStatus(err: unknown): number | null {
+	return typeof err === "object" && err !== null && "status" in err && typeof err.status === "number"
+		? err.status
+		: null;
+}
 import {
 	checkDicomWebConnectorApi,
 	fetchDicomFirstFramePreviewApi,
@@ -87,7 +94,7 @@ export function useDicomWorkbenchPlanActions({
 			showToast(
 				actionFailureToast(
 					"Первый срез снимков не показан",
-					(previewError as { status?: number })?.status ?? null,
+					extractHttpStatus(previewError),
 				),
 				"error",
 			);
@@ -184,7 +191,7 @@ export function useDicomWorkbenchPlanActions({
 			showToast(
 				actionFailureToast(
 					"План папки снимков не подготовлен",
-					(workupError as { status?: number })?.status ?? null,
+					extractHttpStatus(workupError),
 				),
 				"error",
 			);
@@ -258,14 +265,21 @@ export function useDicomWorkbenchPlanActions({
 			imagingStore.setDicomWorkbenchLocalSavedAt(savedLocally ? clientSavedAt : null);
 			imagingStore.setDicomWorkbenchServerBundle(null);
 			await saveDicomWorkbenchBundleApi(manifest, clientSavedAt, auth, controller.signal).catch(
-				() => null,
+				(bundleErr: unknown) => {
+					logger.warn("[DicomWorkbench] Failed to sync bundle to server, kept local draft:", bundleErr);
+					showToast(
+						actionFailureToast("Снимок сохранен локально, синхронизация с сервером отложена", extractHttpStatus(bundleErr)),
+						"warning",
+					);
+					return null;
+				},
 			);
 		} catch (workbenchError) {
 			if (state.isLocalDicomOperationAbortError(workbenchError)) return;
 			showToast(
 				actionFailureToast(
 					"Просмотр КЛКТ/КТ не подготовлен",
-					(workbenchError as { status?: number })?.status ?? null,
+					extractHttpStatus(workbenchError),
 				),
 				"error",
 			);
@@ -312,7 +326,7 @@ export function useDicomWorkbenchPlanActions({
 			showToast(
 				actionFailureToast(
 					"Серии снимков не разобраны",
-					(seriesError as { status?: number })?.status ?? null,
+					extractHttpStatus(seriesError),
 				),
 				"error",
 			);
@@ -352,7 +366,7 @@ export function useDicomWorkbenchPlanActions({
 			showToast(
 				actionFailureToast(
 					"Проверка архива снимков не выполнена",
-					(checkError as { status?: number })?.status ?? null,
+					extractHttpStatus(checkError),
 				),
 				"error",
 			);

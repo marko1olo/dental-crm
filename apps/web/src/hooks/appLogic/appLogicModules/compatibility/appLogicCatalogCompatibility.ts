@@ -6,11 +6,38 @@
 
 import { generateUuidV7 } from "@dental/shared";
 import { responseErrorMessage } from "../../../../AppHelpers";
+import { logger } from "../../../../utils/logger";
 
 export interface ServiceCatalogCompatibilityHelpers {
 	readonly createServiceCatalogItem: (data: unknown) => Promise<unknown>;
 	readonly updateServiceCatalogItem: (serviceId: string, updates: unknown) => Promise<unknown>;
 	readonly deleteServiceCatalogItem: (serviceId: string) => Promise<boolean>;
+}
+
+function readSettingsHeaders(
+	auth: Record<string, unknown>,
+	extra?: Record<string, string>,
+): Record<string, string> {
+	const fn = auth.settingsAccessHeaders;
+	if (typeof fn !== "function") {
+		return extra ? { ...extra } : {};
+	}
+	const raw: unknown = extra ? fn(extra) : fn();
+	if (typeof raw !== "object" || raw === null) {
+		return extra ? { ...extra } : {};
+	}
+	const out: Record<string, string> = {};
+	for (const [k, v] of Object.entries(raw)) {
+		if (typeof v === "string") out[k] = v;
+	}
+	return out;
+}
+
+function reportCatalogError(appStore: Record<string, unknown>, msg: string): void {
+	const setError = appStore.setError;
+	if (typeof setError === "function") {
+		setError(msg);
+	}
 }
 
 export function buildServiceCatalogCompatibility(
@@ -20,10 +47,7 @@ export function buildServiceCatalogCompatibility(
 ): ServiceCatalogCompatibilityHelpers {
 	const createServiceCatalogItem = async (data: unknown) => {
 		try {
-			const settingsAccess = auth.settingsAccessHeaders;
-			const baseHeaders = typeof settingsAccess === "function"
-				? (settingsAccess as (h: Record<string, string>) => Record<string, string>)({ "Content-Type": "application/json" })
-				: { "Content-Type": "application/json" };
+			const baseHeaders = readSettingsHeaders(auth, { "Content-Type": "application/json" });
 			const headers = { ...baseHeaders, "Idempotency-Key": generateUuidV7() };
 			const response = await fetch("/api/settings/catalog", {
 				method: "POST",
@@ -32,30 +56,24 @@ export function buildServiceCatalogCompatibility(
 			});
 			if (!response.ok) {
 				const errMsg = await responseErrorMessage(response, "Ошибка создания услуги");
-				if (typeof appStore.setError === "function") {
-					(appStore.setError as (err: string | null) => void)(errMsg);
-				}
+				reportCatalogError(appStore, errMsg);
 				return null;
 			}
-			const result = await response.json();
+			const result: unknown = await response.json();
 			if (typeof loadDashboard === "function") {
 				await loadDashboard();
 			}
 			return result;
-		} catch {
-			if (typeof appStore.setError === "function") {
-				(appStore.setError as (err: string | null) => void)("Сбой сети при создании услуги");
-			}
+		} catch (err: unknown) {
+			logger.warn("[appLogicCatalogCompatibility] Failed to create service catalog item:", err);
+			reportCatalogError(appStore, "Сбой сети при создании услуги");
 			return null;
 		}
 	};
 
 	const updateServiceCatalogItem = async (serviceId: string, updates: unknown) => {
 		try {
-			const settingsAccess = auth.settingsAccessHeaders;
-			const baseHeaders = typeof settingsAccess === "function"
-				? (settingsAccess as (h: Record<string, string>) => Record<string, string>)({ "Content-Type": "application/json" })
-				: { "Content-Type": "application/json" };
+			const baseHeaders = readSettingsHeaders(auth, { "Content-Type": "application/json" });
 			const headers = { ...baseHeaders, "Idempotency-Key": generateUuidV7() };
 			const response = await fetch(`/api/settings/catalog/${serviceId}`, {
 				method: "PUT",
@@ -64,30 +82,24 @@ export function buildServiceCatalogCompatibility(
 			});
 			if (!response.ok) {
 				const errMsg = await responseErrorMessage(response, "Ошибка обновления услуги");
-				if (typeof appStore.setError === "function") {
-					(appStore.setError as (err: string | null) => void)(errMsg);
-				}
+				reportCatalogError(appStore, errMsg);
 				return null;
 			}
-			const result = await response.json();
+			const result: unknown = await response.json();
 			if (typeof loadDashboard === "function") {
 				await loadDashboard();
 			}
 			return result;
-		} catch {
-			if (typeof appStore.setError === "function") {
-				(appStore.setError as (err: string | null) => void)("Сбой сети при обновлении услуги");
-			}
+		} catch (err: unknown) {
+			logger.warn("[appLogicCatalogCompatibility] Failed to update service catalog item:", err);
+			reportCatalogError(appStore, "Сбой сети при обновлении услуги");
 			return null;
 		}
 	};
 
 	const deleteServiceCatalogItem = async (serviceId: string) => {
 		try {
-			const settingsAccess = auth.settingsAccessHeaders;
-			const baseHeaders = typeof settingsAccess === "function"
-				? (settingsAccess as () => Record<string, string>)()
-				: {};
+			const baseHeaders = readSettingsHeaders(auth);
 			const headers = { ...baseHeaders, "Idempotency-Key": generateUuidV7() };
 			const response = await fetch(`/api/settings/catalog/${serviceId}`, {
 				method: "DELETE",
@@ -95,19 +107,16 @@ export function buildServiceCatalogCompatibility(
 			});
 			if (!response.ok) {
 				const errMsg = await responseErrorMessage(response, "Ошибка удаления услуги");
-				if (typeof appStore.setError === "function") {
-					(appStore.setError as (err: string | null) => void)(errMsg);
-				}
+				reportCatalogError(appStore, errMsg);
 				return false;
 			}
 			if (typeof loadDashboard === "function") {
 				await loadDashboard();
 			}
 			return true;
-		} catch {
-			if (typeof appStore.setError === "function") {
-				(appStore.setError as (err: string | null) => void)("Сбой сети при удалении услуги");
-			}
+		} catch (err: unknown) {
+			logger.warn("[appLogicCatalogCompatibility] Failed to delete service catalog item:", err);
+			reportCatalogError(appStore, "Сбой сети при удалении услуги");
 			return false;
 		}
 	};

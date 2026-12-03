@@ -82,6 +82,7 @@ export async function executeOptimisticMutation<TState, TResult>(
 			onSuccess?.(res);
 			return { success: true, result: res, rolledBack: false };
 		} catch (err) {
+			logger.warn("[OptimisticStateGuard] Direct mutation without snapshot failed:", err);
 			return { success: false, error: err, rolledBack: false };
 		}
 	}
@@ -197,11 +198,12 @@ export async function guardScheduleAppointmentMove(
 		},
 		mutation,
 		rollback: (snapshot) => {
-			if (!snapshot.previousAppointment) return;
+			const previousAppointment = snapshot.previousAppointment;
+			if (!previousAppointment) return;
 			useAppStore.setState((state) => {
 				if (!state.dashboard?.appointments) return state;
 				const restored = state.dashboard.appointments.map((a) =>
-					a.id === snapshot.appointmentId ? (snapshot.previousAppointment as Appointment) : a,
+					a.id === snapshot.appointmentId ? previousAppointment : a,
 				);
 				return {
 					...state,

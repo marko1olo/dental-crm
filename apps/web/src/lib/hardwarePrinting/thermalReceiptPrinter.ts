@@ -15,6 +15,7 @@ import {
 } from "../../native/desktopBridge.js";
 import type { FiscalReceiptPrintPayload } from "../../services/hardware/hardwareTypes.js";
 import { hardwarePrinter } from "../../services/hardware/HardwarePrinter.js";
+import { logger } from "../../utils/logger.js";
 import { isAndroidNativeApp, isDesktopExecutable, printMobileThermalBinary } from "../omniPlatformAdapter.js";
 import type { UniversalPrintResult, UniversalThermalReceiptOptions } from "./printingTypes.js";
 import { isWebUsbSupported, printWebUsbEscPosReceipt } from "./browserPrintFallback.js";
@@ -80,7 +81,7 @@ export async function printThermalReceipt(payload: FiscalReceiptPrintPayload, op
 			});
 			if (labelRes.success) return { success: true, method: "desktop_silent" };
 		} catch (desktopErr) {
-			console.warn("[thermalReceiptPrinter] Desktop print fallback triggered", desktopErr);
+			logger.warn("[thermalReceiptPrinter] Desktop print fallback triggered", desktopErr);
 		}
 	}
 
@@ -89,7 +90,7 @@ export async function printThermalReceipt(payload: FiscalReceiptPrintPayload, op
 			const res = await hardwarePrinter.printFiscalReceipt(payload);
 			if (res.success) return { success: true, method: "mobile_native" };
 		} catch (mobileErr) {
-			console.warn("[thermalReceiptPrinter] Mobile print fallback triggered", mobileErr);
+			logger.warn("[thermalReceiptPrinter] Mobile print fallback triggered", mobileErr);
 		}
 	}
 
@@ -98,7 +99,7 @@ export async function printThermalReceipt(payload: FiscalReceiptPrintPayload, op
 			const usbRes = await printWebUsbEscPosReceipt(hardwarePrinter.buildEscPosFiscalReceipt(payload));
 			if (usbRes.success) return { success: true, method: "desktop_silent" };
 		} catch (usbErr) {
-			console.warn("[thermalReceiptPrinter] WebUSB print fallback triggered", usbErr);
+			logger.warn("[thermalReceiptPrinter] WebUSB print fallback triggered", usbErr);
 		}
 	}
 
@@ -107,6 +108,7 @@ export async function printThermalReceipt(payload: FiscalReceiptPrintPayload, op
 		const res = await hardwarePrinter.printHtmlWithPopupFallback(html, { downloadFilename: `receipt_${Date.now()}.html` });
 		return { success: res.success, method: res.interfaceUsed === "browser_dialog" ? "browser_dialog" : "iframe_silent" };
 	} catch (err) {
+		logger.warn("[thermalReceiptPrinter] Thermal receipt print fallback failed:", err);
 		return { success: false, method: "browser_dialog", error: err instanceof Error ? err.message : "Ошибка печати чека" };
 	}
 }

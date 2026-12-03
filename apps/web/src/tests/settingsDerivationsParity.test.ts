@@ -11,14 +11,33 @@ import {
 	deriveMigrationSettings,
 } from "../useSettingsDerivations";
 
-test("useSettingsDerivations facade exports all expected symbols", () => {
-	assert.equal(useSettingsDerivations.name, "useSettingsDerivations");
-	assert.equal(deriveScheduleSettings.name, "deriveScheduleSettings");
-	assert.equal(deriveStaffSettings.name, "deriveStaffSettings");
-	assert.equal(deriveBillingSettings.name, "deriveBillingSettings");
-	assert.equal(deriveHardwareSettings.name, "deriveHardwareSettings");
-	assert.equal(deriveTelegramSettings.name, "deriveTelegramSettings");
-	assert.equal(deriveMigrationSettings.name, "deriveMigrationSettings");
+test("deriveHardwareSettings and deriveMigrationSettings execute real derivation projections", () => {
+	const hw = deriveHardwareSettings({
+		dicomWebEndpointUrl: "https://pacs.clinic.local/dicom-web",
+		mprAxisDeg: 15,
+		mprSlabMm: 5,
+		mprSliceIndex: 0,
+	});
+	assert.equal(hw.dicomArchiveAddressReady, true);
+	assert.equal(typeof hw.mprAxisDirectionLabel, "string");
+	assert.equal(hw.mprSlabBadge.length > 0, true);
+
+	const mig = deriveMigrationSettings({
+		smartImportText: "Иванов Иван +79001234567",
+		updateClinicProfileDraft: () => {},
+		setSmartImportMode: () => {},
+		runMigrationAutopilot: () => {},
+		discoverMigrationSources: () => {},
+		pickBrowserMigrationSource: () => {},
+		planMigrationDiscoveryCandidate: () => {},
+		probeMigrationDiscoveryCandidate: () => {},
+		addMigrationDiscoveryCandidateToSmartImport: () => {},
+		lookupClinicPublicProfile: () => {},
+		previewMigrationAutopilotSources: () => {},
+	});
+	assert.equal(mig.smartImportInputReady, true);
+	assert.equal(mig.migrationHandoffReportReady, true);
+	assert.equal(typeof useSettingsDerivations, "function");
 });
 
 test("deriveScheduleSettings calculates status and options", () => {

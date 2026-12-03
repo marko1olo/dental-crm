@@ -1,4 +1,3 @@
-export { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
 export { countLabel } from "../../../lib/russianPlural.js";
 export * from "../../browserScanUtils";
 export {

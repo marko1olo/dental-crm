@@ -82,6 +82,9 @@ export interface SoapMedicalDiaryRecord extends Record<string, unknown> {
 	id: string;
 	patientId?: string | undefined;
 	complaints?: string | undefined;
+	statusLocalis?: string | undefined;
+	treatmentProtocol?: string[] | undefined;
+	prescriptions?: string[] | undefined;
 	diagnosisCode?: string | undefined;
 	updatedAt?: string | undefined;
 }

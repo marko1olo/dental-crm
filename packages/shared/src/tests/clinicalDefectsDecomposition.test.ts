@@ -170,7 +170,11 @@ describe("ClinicalDefects Monolith Decomposition Suite (6G Live SUT)", () => {
 			assert.strictEqual(seenCodes.has(preset.code), false, `Duplicate preset code ${preset.code}`);
 			seenCodes.add(preset.code);
 			assert.match(preset.mkb10, /^K\d{2}(\.\d{1,2})?$/, `Invalid ICD-10 code on ${preset.code}: ${preset.mkb10}`);
-			assert.ok(preset.doctorFastNoteTemplate.trim().length >= 10, `Empty fast note template on ${preset.code}`);
+			assert.ok(
+				typeof preset.doctorFastNoteTemplate === "string" &&
+					preset.doctorFastNoteTemplate.trim().length >= 10,
+				`Empty fast note template on ${preset.code}`,
+			);
 		}
 
 		const flatKeys = new Set(STOMX_TOOTH_DEFECTS.map((d) => d.key));

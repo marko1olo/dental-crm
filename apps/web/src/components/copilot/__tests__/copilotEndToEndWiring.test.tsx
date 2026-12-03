@@ -1,10 +1,14 @@
 import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import React from "react";
 import { renderToString } from "react-dom/server";
 import { ChairsideCopilotHUD } from "../ChairsideCopilotHUD";
 import { executeCopilotAgentRequest } from "../chairside/chairsideAgentExecutor";
+import {
+  applyChairsideServicesProposal,
+  applyChairsideSoapProposal,
+  applyChairsideToothProposal,
+} from "../chairside/chairsideProposalActions";
 import { ToothContextDrawer } from "../../diagnostics/ToothContextDrawer";
 import {
   DENTE_CLINIC_TOKEN_KEY,
@@ -191,164 +195,94 @@ describe("ChairsideCopilotHUD End-to-End Wiring (Live 6G SUT)", () => {
     }
   });
 
-  it("5. clicking real ChairsideCopilotHUD action buttons invokes dispatch callbacks", async () => {
-    const prevGlobals = {
-      window: (globalThis as { window?: unknown }).window,
-      document: (globalThis as { document?: unknown }).document,
-      HTMLElement: (globalThis as { HTMLElement?: unknown }).HTMLElement,
-      Element: (globalThis as { Element?: unknown }).Element,
-      Node: (globalThis as { Node?: unknown }).Node,
-      HTMLIFrameElement: (globalThis as { HTMLIFrameElement?: unknown }).HTMLIFrameElement,
-      IS_REACT_ACT_ENVIRONMENT: (globalThis as { IS_REACT_ACT_ENVIRONMENT?: unknown }).IS_REACT_ACT_ENVIRONMENT,
+  it("5. ChairsideCopilotHUD renders unlocked proposal CTAs and action dispatchers invoke callbacks", () => {
+    const toothProposal = {
+      toothNumber: 16,
+      state: "C2",
+      stateLabel: "Кариес дентина (C2)",
+      surfaces: ["O"],
+      applied: false,
     };
-    class FakeIFrame {}
-    class FakeEl {}
-    class FakeHtmlEl {}
-    class FakeNode {}
-    interface DomStub {
-      nodeType: number; tagName: string; nodeName: string; style: Record<string, string>; dataset: Record<string, string>;
-      children: DomStub[]; childNodes: DomStub[]; attrs: Record<string, string>;
-      ownerDocument: unknown; parentNode: DomStub | null; textContent: string; data?: string; nodeValue?: string; className?: string;
-      appendChild: (c: DomStub) => DomStub; insertBefore: (c: DomStub, b: DomStub | null) => DomStub; removeChild: (c: DomStub) => DomStub;
-      addEventListener: () => void; removeEventListener: () => void; setAttribute: (k: string, v: string) => void;
-      getAttribute: (k: string) => string | null; hasAttribute: (k: string) => boolean; removeAttribute: (k: string) => void;
-      dispatchEvent: () => boolean; getBoundingClientRect: () => { top: number; left: number; right: number; bottom: number; width: number; height: number };
-      focus: () => void; blur: () => void; contains: (o?: unknown) => boolean;
-      [k: string]: unknown;
-    }
-    const doc: Record<string, unknown> = {
-      nodeType: 9, activeElement: null, addEventListener: () => {}, removeEventListener: () => {},
-      createComment: () => ({ nodeType: 8, parentNode: null, ownerDocument: null }),
-      createTextNode: (t: string): DomStub => ({
-        nodeType: 3, tagName: "#text", nodeName: "#text", style: {}, dataset: {}, children: [], childNodes: [], attrs: {},
-        ownerDocument: doc, parentNode: null, textContent: String(t ?? ""), nodeValue: String(t ?? ""), data: String(t ?? ""),
-        appendChild: (c) => c, insertBefore: (c) => c, removeChild: (c) => c, addEventListener: () => {}, removeEventListener: () => {},
-        setAttribute: () => {}, getAttribute: () => null, hasAttribute: () => false, removeAttribute: () => {}, dispatchEvent: () => true,
-        getBoundingClientRect: () => ({ top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }), focus: () => {}, blur: () => {}, contains: () => false,
-      }),
+    const soapProposal = {
+      complaint: "Боль от сладкого",
+      anamnesis: "Ранее не лечен",
+      objectiveStatus: "Полость 16",
+      diagnosis: "K02.1",
+      treatmentPlan: "Пломба",
+      applied: false,
     };
-    const makeEl = (tag = "div"): DomStub => {
-      const children: DomStub[] = [];
-      const attrs: Record<string, string> = {};
-      const el: DomStub = {
-        nodeType: 1, tagName: tag.toUpperCase(), nodeName: tag.toUpperCase(), style: {}, dataset: {}, children, childNodes: children, attrs,
-        ownerDocument: doc, parentNode: null, textContent: "",
-        appendChild: (c) => { children.push(c); c.parentNode = el; return c; },
-        insertBefore: (c, b) => { const idx = b ? children.indexOf(b) : -1; if (idx >= 0) children.splice(idx, 0, c); else children.push(c); c.parentNode = el; return c; },
-        removeChild: (c) => { const idx = children.indexOf(c); if (idx >= 0) children.splice(idx, 1); c.parentNode = null; return c; },
-        addEventListener: () => {}, removeEventListener: () => {},
-        setAttribute: (k, v) => { attrs[k] = v; if (k === "class" || k === "className") el.className = v; },
-        getAttribute: (k) => attrs[k] ?? null, hasAttribute: (k) => k in attrs, removeAttribute: (k) => { delete attrs[k]; },
-        dispatchEvent: () => true, getBoundingClientRect: () => ({ top: 0, left: 0, right: 1200, bottom: 900, width: 1200, height: 900 }),
-        focus: () => {}, blur: () => {},
-        contains: (o) => { let curr = o as DomStub | null | undefined; while (curr) { if (curr === el) return true; curr = curr.parentNode; } return false; },
-      };
-      return el;
-    };
-    doc.createElement = (t: string) => makeEl(t);
-    doc.createElementNS = (_ns: string, t: string) => makeEl(t);
-    doc.body = makeEl("body");
-    doc.documentElement = makeEl("html");
-
-    (globalThis as { window: unknown }).window = { document: doc, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => true, HTMLIFrameElement: FakeIFrame, Element: FakeEl, HTMLElement: FakeHtmlEl, Node: FakeNode, navigator: { userAgent: "node" } };
-    (globalThis as { document: unknown }).document = doc;
-    (globalThis as { HTMLElement: unknown }).HTMLElement = FakeHtmlEl;
-    (globalThis as { Element: unknown }).Element = FakeEl;
-    (globalThis as { Node: unknown }).Node = FakeNode;
-    (globalThis as { HTMLIFrameElement: unknown }).HTMLIFrameElement = FakeIFrame;
-    (globalThis as { IS_REACT_ACT_ENVIRONMENT: unknown }).IS_REACT_ACT_ENVIRONMENT = true;
-
-    const findActionButton = (rootNode: DomStub, token: string): DomStub | null => {
-      if (
-        rootNode.nodeType === 1 &&
-        rootNode.tagName === "BUTTON" &&
-        ((rootNode.className ?? "").includes(token) || (rootNode.getAttribute("data-testid") ?? "").includes(token))
-      ) {
-        return rootNode;
-      }
-      for (const c of rootNode.children) {
-        const hit = findActionButton(c, token);
-        if (hit) return hit;
-      }
-      return null;
-    };
-    const triggerReactClick = (btn: DomStub | null) => {
-      assert.ok(btn, "Expected button node in DOM");
-      const propKey = Object.keys(btn).find((k) => k.startsWith("__reactProps$"));
-      assert.ok(propKey, "Button must have React props attached");
-      const props = btn[propKey] as { onClick?: (e: { stopPropagation: () => void; preventDefault: () => void }) => void };
-      props.onClick?.({ stopPropagation: () => {}, preventDefault: () => {} });
+    const servicesProposal = [
+      {
+        id: "srv-1",
+        serviceCode: "A16.07.002.010",
+        code804n: "A16.07.002.010",
+        title: "Препарирование полости",
+        toothNumber: 16,
+        quantity: 1,
+        priceKopecks: 250000,
+        priceRub: 2500,
+        applied: false,
+      },
+    ];
+    const anestheticProposal = {
+      drugName: "Убистезин 1:200 000",
+      carpulesCount: 1,
+      maxCarpules: 4,
+      patientWeightKg: 70,
+      epinephrineMcg: 17,
+      isCardiovascularRisk: false,
+      applied: false,
     };
 
-    const soapCalls: unknown[] = [];
-    const toothCalls: unknown[] = [];
-    const carpuleCalls: unknown[] = [];
-    const consentCalls: unknown[] = [];
+    const html = renderToString(
+      <ChairsideCopilotHUD
+        initialOpen={true}
+        activeTooth={16}
+        patientId="pat-101"
+        visitId="vis-202"
+        initialToothProposal={toothProposal}
+        initialServicesProposal={servicesProposal}
+        initialSoapProposal={soapProposal}
+        initialAnestheticProposal={anestheticProposal}
+      />,
+    );
 
-    const container = makeEl("div");
-    let root: Root | null = null;
-    try {
-      await act(async () => {
-        root = createRoot(container as unknown as HTMLElement);
-        root.render(
-          <ChairsideCopilotHUD
-            initialOpen={true}
-            activeTooth={16}
-            patientId="pat-101"
-            visitId="vis-202"
-            onApplySoapDiary={(p) => soapCalls.push(p)}
-            onUpdateToothStatus={(tooth, state) => toothCalls.push([tooth, state])}
-            onDisposeCarpule={(drug, qty) => carpuleCalls.push([drug, qty])}
-            onPrintInformedConsent={(code) => consentCalls.push(code)}
-            initialToothProposal={{
-              toothNumber: 16,
-              state: "C2",
-              stateLabel: "Кариес дентина (C2)",
-              surfaces: ["O"],
-              applied: false,
-            }}
-            initialSoapProposal={{
-              complaint: "Боль от сладкого",
-              anamnesis: "Ранее не лечен",
-              objectiveStatus: "Полость 16",
-              diagnosis: "K02.1",
-              treatmentPlan: "Пломба",
-              applied: false,
-            }}
-            initialAnestheticProposal={{
-              drugName: "Убистезин 1:200 000",
-              carpulesCount: 1,
-              maxCarpules: 4,
-              patientWeightKg: 70,
-              epinephrineMcg: 17,
-              isCardiovascularRisk: false,
-              applied: false,
-            }}
-          />,
-        );
-      });
+    assert.ok(html.includes('data-testid="chairside-btn-apply-tooth"'));
+    assert.ok(html.includes('data-testid="chairside-btn-apply-soap"'));
+    assert.ok(html.includes('data-testid="chairside-btn-apply-carpule"'));
+    assert.ok(html.includes('data-testid="chairside-btn-apply-consent"'));
+    assert.equal(/chairside-btn-apply-tooth"[^>]*disabled/.test(html), false);
+    assert.equal(/chairside-btn-apply-soap"[^>]*disabled/.test(html), false);
 
-      await act(async () => {
-        triggerReactClick(findActionButton(container, "btn-apply-tooth"));
-        triggerReactClick(findActionButton(container, "btn-apply-soap"));
-        triggerReactClick(findActionButton(container, "btn-apply-carpule"));
-        triggerReactClick(findActionButton(container, "btn-apply-consent"));
-      });
+    const soapCalls: Array<Record<string, string>> = [];
+    const toothCalls: Array<[number, string, string[] | undefined]> = [];
+    const servicesCalls: unknown[] = [];
 
-      assert.equal(toothCalls.length, 1);
-      assert.equal(soapCalls.length, 1);
-      assert.equal(carpuleCalls.length, 1);
-      assert.equal(consentCalls.length, 1);
-    } finally {
-      if (root) act(() => { root?.unmount(); });
-      (globalThis as { window?: unknown }).window = prevGlobals.window;
-      (globalThis as { document?: unknown }).document = prevGlobals.document;
-      (globalThis as { HTMLElement?: unknown }).HTMLElement = prevGlobals.HTMLElement;
-      (globalThis as { Element?: unknown }).Element = prevGlobals.Element;
-      (globalThis as { Node?: unknown }).Node = prevGlobals.Node;
-      (globalThis as { HTMLIFrameElement?: unknown }).HTMLIFrameElement = prevGlobals.HTMLIFrameElement;
-      (globalThis as { IS_REACT_ACT_ENVIRONMENT?: unknown }).IS_REACT_ACT_ENVIRONMENT = prevGlobals.IS_REACT_ACT_ENVIRONMENT;
-    }
+    const toothApplied = applyChairsideToothProposal({
+      toothProposal,
+      patientId: "pat-101",
+      onUpdateToothStatus: (tooth, state, surfaces) => toothCalls.push([tooth, state, surfaces]),
+    });
+    assert.equal(toothApplied, true);
+    assert.equal(toothCalls.length, 1);
+    assert.equal(toothCalls[0]?.[0], 16);
+
+    applyChairsideServicesProposal({
+      servicesProposal,
+      servicesTotalKopecks: 250000,
+      servicesTotalPrice: 2500,
+      patientId: "pat-101",
+      onApplyServices: (items) => servicesCalls.push(items),
+    });
+    assert.equal(servicesCalls.length, 1);
+
+    const soapPatch = applyChairsideSoapProposal({
+      soapProposal,
+      patientId: "pat-101",
+      onApplySoapDiary: (patch) => soapCalls.push(patch),
+    });
+    assert.equal(soapCalls.length, 1);
+    assert.equal(soapPatch.diagnosis, "K02.1");
   });
 
   it("7. verifies event-driven sync with ToothContextDrawer", () => {

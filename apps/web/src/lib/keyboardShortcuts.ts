@@ -18,6 +18,8 @@
  * - ?: Toggle shortcuts overlay modal
  */
 
+import { logger } from "../utils/logger";
+
 export type ShortcutCategory =
 	| "global"
 	| "navigation"
@@ -257,16 +259,16 @@ export const CLINICAL_SHORTCUTS: readonly ClinicalShortcutItem[] = [
  * Checks whether the active element in DOM is a form input, textarea, or contenteditable.
  */
 export function isTypingInInputElement(target: EventTarget | null): boolean {
-	if (!target) return false;
-	const el = target as { tagName?: string; isContentEditable?: boolean; type?: string };
-	if (!el.tagName) return false;
+	if (!target || typeof target !== "object") return false;
+	const tagNameRaw = "tagName" in target && typeof target.tagName === "string" ? target.tagName : "";
+	if (!tagNameRaw) return false;
 
-	const tagName = el.tagName.toUpperCase();
+	const tagName = tagNameRaw.toUpperCase();
 	if (tagName === "TEXTAREA") return true;
-	if (el.isContentEditable) return true;
+	if ("isContentEditable" in target && Boolean(target.isContentEditable)) return true;
 
 	if (tagName === "INPUT") {
-		const inputType = (el.type || "").toLowerCase();
+		const inputType = ("type" in target && typeof target.type === "string" ? target.type : "").toLowerCase();
 		const nonTextTypes = ["checkbox", "radio", "button", "submit", "reset", "file", "range", "color"];
 		return !nonTextTypes.includes(inputType);
 	}
@@ -367,7 +369,7 @@ export function triggerClinicalShortcutEvent(eventName: string): void {
 	if (typeof window === "undefined" || !window.dispatchEvent) return;
 	try {
 		window.dispatchEvent(new CustomEvent(eventName, { bubbles: true }));
-	} catch {
-		// Silent fallback in test environments
+	} catch (err: unknown) {
+		logger.debug("[KeyboardShortcuts] CustomEvent dispatch skipped:", err);
 	}
 }

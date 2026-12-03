@@ -102,6 +102,7 @@ describe("Wave 129: Treatment Budget & Commercial Estimate Engine", () => {
 		const sampleItem: BudgetItem = {
 			id: "a1111111-2222-3333-4444-555555555555",
 			name: "Пломба",
+			surfaces: [],
 			quantity: 1,
 			unitPriceKopecks: 500000,
 			discountPercent: 0,

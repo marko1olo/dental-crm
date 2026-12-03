@@ -14,13 +14,24 @@ import {
 } from "../../../../AppHelpers";
 import type { LegacyStubsAndFallbacks, ProfileAndLegalCompatibility, AppLogicCompatibilityInputParams } from "./appLogicCompatibilityTypes.js";
 
+function toRecord(value: unknown): Record<string, unknown> {
+	if (typeof value !== "object" || value === null || Array.isArray(value)) {
+		return {};
+	}
+	return Object.fromEntries(Object.entries(value));
+}
+
 export function buildProfileAndLegalHelpers(
 	appStore: AppStore | Record<string, unknown>,
 ): ProfileAndLegalCompatibility {
-	const store = appStore as Record<string, unknown>;
-	const dashboard = store.dashboard as Dashboard | null | undefined;
-	const setClinicProfileDraft = store.setClinicProfileDraft as ((updater: (prev: ClinicProfileDraft) => ClinicProfileDraft) => void) | undefined;
-	const setClinicProfileDirty = store.setClinicProfileDirty as ((dirty: boolean) => void) | undefined;
+	const store = toRecord(appStore);
+	const rawDashboard = store.dashboard;
+	const dashboard =
+		typeof rawDashboard === "object" && rawDashboard !== null && "clinicSettings" in rawDashboard
+			? (rawDashboard as Dashboard)
+			: undefined;
+	const rawSetDraft = store.setClinicProfileDraft;
+	const rawSetDirty = store.setClinicProfileDirty;
 
 	const legalMissingFields = dashboard?.clinicSettings?.profile
 		? clinicLegalMissingFields(dashboard.clinicSettings.profile)
@@ -33,11 +44,11 @@ export function buildProfileAndLegalHelpers(
 		field: string,
 		value: unknown,
 	) => {
-		if (typeof setClinicProfileDraft === "function") {
-			setClinicProfileDraft((prev: ClinicProfileDraft) => ({ ...prev, [field]: value }));
+		if (typeof rawSetDraft === "function") {
+			rawSetDraft((prev: ClinicProfileDraft) => ({ ...prev, [field]: value }));
 		}
-		if (typeof setClinicProfileDirty === "function") {
-			setClinicProfileDirty(true);
+		if (typeof rawSetDirty === "function") {
+			rawSetDirty(true);
 		}
 	};
 
@@ -170,8 +181,8 @@ export function buildLegacyFieldBindings(params: AppLogicCompatibilityInputParam
 	readonly billingModal?: Record<string, unknown> | null | undefined;
 	readonly [key: string]: unknown;
 }): Record<string, unknown> {
-	const scheduleLogic = (params.scheduleLogic ?? {}) as Record<string, unknown>;
-	const billingModal = (params.billingModal ?? {}) as Record<string, unknown>;
+	const scheduleLogic = toRecord(params.scheduleLogic);
+	const billingModal = toRecord(params.billingModal);
 	const chairScheduleDirty = scheduleLogic.chairScheduleDirtyIds;
 	const chairScheduleDirtyIds =
 		chairScheduleDirty instanceof Set
@@ -246,7 +257,7 @@ export function buildLegacyFieldBindings(params: AppLogicCompatibilityInputParam
 }
 
 export function buildLegacyAppStoreBindings(appStore: AppStore | Record<string, unknown>): Record<string, unknown> {
-	const store = appStore as Record<string, unknown>;
+	const store = toRecord(appStore);
 	return {
 		clinicProfileDraft: store.clinicProfileDraft,
 		clinicProfileSaveState: store.clinicProfileSaveState,
@@ -312,8 +323,8 @@ export function buildLegacyNavigationAndClinicalBindings(
 	clinicalSession: ClinicalSessionLogicSlice | Record<string, unknown>,
 	navigationState: NavigationStateSlice | Record<string, unknown>,
 ): Record<string, unknown> {
-	const session = clinicalSession as Record<string, unknown>;
-	const nav = navigationState as Record<string, unknown>;
+	const session = toRecord(clinicalSession);
+	const nav = toRecord(navigationState);
 	return {
 		currentView: nav.currentView,
 		activeRolePolicy: nav.activeRolePolicy,

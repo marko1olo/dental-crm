@@ -41,7 +41,7 @@ export function documentFormInitialValues(): Partial<DocumentState> {
 export function documentFormHasEntries(
 	state: Record<string, unknown>,
 ): boolean {
-	const initial = documentFormInitialValues() as Record<string, unknown>;
+	const initial = documentFormInitialValues();
 	for (const [key, value] of Object.entries(initial)) {
 		const current = state[key];
 		if (typeof current === "function") continue;

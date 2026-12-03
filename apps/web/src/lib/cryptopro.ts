@@ -24,6 +24,12 @@ export interface CertificateInfo {
 	algorithmOid?: string | undefined;
 }
 
+function extractHttpStatus(err: unknown): number | null {
+	return typeof err === "object" && err !== null && "status" in err && typeof err.status === "number"
+		? err.status
+		: null;
+}
+
 export class DigitalSignatureService {
 	private isCryptoProAvailable: boolean = false;
 	private isRutokenAvailable: boolean = false;
@@ -98,7 +104,7 @@ export class DigitalSignatureService {
 				showToast(
 					actionFailureToast(
 						"Ошибка выполнения операции",
-						(error as { status?: number })?.status ?? null,
+						extractHttpStatus(error),
 					),
 					"error",
 				);
@@ -125,7 +131,7 @@ export class DigitalSignatureService {
 				showToast(
 					actionFailureToast(
 						"Ошибка выполнения операции",
-						(error as { status?: number })?.status ?? null,
+						extractHttpStatus(error),
 					),
 					"error",
 				);
@@ -176,7 +182,10 @@ export class DigitalSignatureService {
 				const utf8Bytes = new TextEncoder().encode(data);
 				let binary = "";
 				for (let i = 0; i < utf8Bytes.byteLength; i++) {
-					binary += String.fromCharCode(utf8Bytes[i]!);
+					const byteVal = utf8Bytes[i];
+					if (byteVal !== undefined) {
+						binary += String.fromCharCode(byteVal);
+					}
 				}
 				const base64Data = btoa(binary);
 				const signatureBase64 = await signBase64WithCertificate(

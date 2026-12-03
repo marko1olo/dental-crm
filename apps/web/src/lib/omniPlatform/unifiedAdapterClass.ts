@@ -60,6 +60,14 @@ interface DenteKioskWindow {
 	__DENTE_KIOSK_ACTIVE__?: boolean;
 }
 
+function isDesktopPrintResultLike(val: unknown): val is DesktopPrintResultLike {
+	return typeof val === "object" && val !== null && "success" in val && typeof val.success === "boolean";
+}
+
+function isEventTargetContainer(val: unknown): val is Window | HTMLElement {
+	return typeof val === "object" && val !== null && "addEventListener" in val;
+}
+
 export class UnifiedOmniPlatformAdapter implements OmniPlatformContract {
 	get environment(): OmniEnvironment {
 		return detectOmniEnvironment();
@@ -158,7 +166,7 @@ export class UnifiedOmniPlatformAdapter implements OmniPlatformContract {
 			if (isDesktopExecutable()) {
 				const { printDesktopEscPosReceipt } = await import("../../native/desktopBridge.js");
 				try {
-					const res = await printDesktopEscPosReceipt({
+					const res: unknown = await printDesktopEscPosReceipt({
 						host: job.kktConnection?.host || "127.0.0.1",
 						port: job.kktConnection?.port || 9100,
 						...(job.printerName ? { printerName: job.printerName } : {}),
@@ -168,18 +176,17 @@ export class UnifiedOmniPlatformAdapter implements OmniPlatformContract {
 						widthMm: job.paperWidthMm ?? 80,
 						copies: job.copies ?? 1,
 					});
-					const printRes = res as DesktopPrintResultLike;
-					if (printRes.success) {
-						const printerUsed = printRes.printerName || printRes.printerUsed || job.kktConnection?.host || "ESC/POS 9100";
+					if (isDesktopPrintResultLike(res) && res.success) {
+						const printerUsed = res.printerName || res.printerUsed || job.kktConnection?.host || "ESC/POS 9100";
 						return {
 							success: true,
 							methodUsed: "desktop_silent",
-							printedAt: printRes.printedAt || now,
+							printedAt: res.printedAt || now,
 							...(printerUsed ? { printerName: printerUsed } : {}),
 						};
 					}
-				} catch {
-					// Fall through to OS thermal spooler fallback
+				} catch (escPosErr: unknown) {
+					logger.debug("[OmniPlatformAdapter] Direct ESC/POS socket failed, falling back to OS spooler:", escPosErr);
 				}
 
 				// Instant Fallback on Desktop EXE: standard OS thermal spooler queue (Mandate 8e)
@@ -247,12 +254,12 @@ export class UnifiedOmniPlatformAdapter implements OmniPlatformContract {
 			};
 		}
 
-		const jobType = (job as { type?: unknown }).type;
+		const fallbackJob: { type?: unknown } = job;
 		return {
 			success: false,
 			methodUsed: "browser_print",
 			printedAt: now,
-			error: `Неизвестный тип задания печати: ${String(jobType ?? "unknown")}`,
+			error: `Неизвестный тип задания печати: ${String(fallbackJob.type ?? "unknown")}`,
 		};
 	}
 
@@ -328,9 +335,9 @@ export class UnifiedOmniPlatformAdapter implements OmniPlatformContract {
 		handlers: Parameters<typeof registerDoctorHotkeys>[0],
 		optionsOrTarget?: { target?: Window | HTMLElement | EventTarget; enabled?: boolean } | Window | HTMLElement,
 	): () => void {
-		const opts = optionsOrTarget && "addEventListener" in (optionsOrTarget as object)
-			? { target: optionsOrTarget as Window | HTMLElement }
-			: (optionsOrTarget as { target?: Window | HTMLElement | EventTarget; enabled?: boolean } | undefined);
+		const opts = isEventTargetContainer(optionsOrTarget)
+			? { target: optionsOrTarget }
+			: optionsOrTarget;
 		return registerDoctorHotkeys(handlers, opts);
 	}
 
@@ -356,11 +363,8 @@ export class UnifiedOmniPlatformAdapter implements OmniPlatformContract {
 	 * Checks if clinical kiosk mode is currently active.
 	 */
 	isKioskModeActive(): boolean {
-		if (typeof window !== "undefined") {
-			const kioskActive = (window as Window & DenteKioskWindow).__DENTE_KIOSK_ACTIVE__;
-			if (kioskActive !== undefined) {
-				return Boolean(kioskActive);
-			}
+		if (typeof window !== "undefined" && "__DENTE_KIOSK_ACTIVE__" in window) {
+			return Boolean((window as DenteKioskWindow).__DENTE_KIOSK_ACTIVE__);
 		}
 		return false;
 	}

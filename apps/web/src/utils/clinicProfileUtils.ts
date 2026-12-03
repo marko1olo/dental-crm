@@ -279,6 +279,21 @@ export function patientAdministrativeProfileDraftFromPatient(
 		telegramUserId: typeof profile?.telegramUserId === "string" ? profile.telegramUserId : null,
 		telegramUsername: typeof profile?.telegramUsername === "string" ? profile.telegramUsername : null,
 		familyRelation: safeProfileString(profile?.familyRelation),
+		legacyExternalId: safeProfileString(profile?.legacyExternalId),
+		legacyCardNumber: safeProfileString(profile?.legacyCardNumber),
+		legacyMetadata:
+			profile?.legacyMetadata && typeof profile.legacyMetadata === "object" && !Array.isArray(profile.legacyMetadata)
+				? Object.fromEntries(
+						Object.entries(profile.legacyMetadata).filter(
+							(entry): entry is [string, string] => typeof entry[1] === "string",
+						),
+					)
+				: null,
+		discountPercent:
+			typeof profile?.discountPercent === "number" ? profile.discountPercent : null,
+		referralSource: safeProfileString(profile?.referralSource),
+		allergies: safeProfileString(profile?.allergies),
+		chronicConditions: safeProfileString(profile?.chronicConditions),
 	};
 }
 
