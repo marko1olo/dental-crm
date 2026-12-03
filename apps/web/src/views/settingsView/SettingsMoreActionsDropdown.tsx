@@ -37,7 +37,7 @@ export function SettingsMoreActionsDropdown({
 			<DenteButton
 				variant="secondary"
 				size="md"
-				className="w-9 px-0 shrink-0"
+				className="w-9 max-md:w-11 px-0 shrink-0"
 				onClick={() => setIsOpen((prev) => !prev)}
 				aria-expanded={isOpen}
 				aria-label="Дополнительные действия"

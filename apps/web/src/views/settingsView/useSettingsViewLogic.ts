@@ -1,44 +1,19 @@
 /**
  * @file apps/web/src/views/settingsView/useSettingsViewLogic.ts
- * @description Logic hooks for SettingsView tab filtering and role synchronization.
+ * @description Logic helpers for SettingsView tab filtering and routing.
  */
 
-import { useEffect } from "react";
+import type React from "react";
 import {
-	type SettingsTabGroup,
 	type SettingsTab as SettingsTabId,
 	settingsTabs,
 } from "../../AppConstants";
-import {
-	type SettingsRoleMode,
-	type SettingsStaffUser,
-	type SettingsViewFeatureFlags,
-	type SettingsTabItem,
-	DOCTOR_TABS,
-	ADMIN_TABS,
-	OWNER_TABS,
+import { resolveLegacyTabToSettingsTarget } from "../../utils/routeUtils";
+import type {
+	SettingsStaffUser,
+	SettingsTabItem,
+	SettingsViewFeatureFlags,
 } from "./types.js";
-
-export function useSettingsRoleModeSync(
-	settingsTab: string,
-	roleMode: SettingsRoleMode,
-	setRoleMode: (mode: SettingsRoleMode) => void,
-) {
-	useEffect(() => {
-		if (roleMode === "all") return;
-		if (settingsTab === "clinic" && roleMode === "doctor") {
-			setRoleMode("owner");
-			return;
-		}
-		if (roleMode === "doctor" && !DOCTOR_TABS.has(settingsTab) && settingsTab !== "clinic") {
-			setRoleMode(ADMIN_TABS.has(settingsTab) ? "admin" : "owner");
-		} else if (roleMode === "admin" && !ADMIN_TABS.has(settingsTab) && settingsTab !== "clinic") {
-			setRoleMode(DOCTOR_TABS.has(settingsTab) ? "doctor" : "owner");
-		} else if (roleMode === "owner" && !OWNER_TABS.has(settingsTab) && settingsTab !== "clinic") {
-			setRoleMode(DOCTOR_TABS.has(settingsTab) ? "doctor" : "admin");
-		}
-	}, [settingsTab, roleMode, setRoleMode]);
-}
 
 export function useFilteredSettingsTabs(
 	rawSettingsTabs: SettingsTabItem[] | null | undefined,
@@ -67,7 +42,8 @@ export function selectSettingsTabHelper(
 	const canonicalTab = tabId === "messengers" ? "telegram" : tabId;
 	setSettingsTab?.(canonicalTab);
 	if (typeof window !== "undefined") {
-		window.location.hash = `settings/${canonicalTab}`;
+		const target = resolveLegacyTabToSettingsTarget(canonicalTab);
+		window.location.hash = `settings/${target.section}`;
 	}
 }
 
@@ -97,7 +73,6 @@ export function handleSettingsTabKeyboardNav(
 export function buildSettingsViewLogicBag(appLogic: Record<string, unknown> | null | undefined): Record<string, unknown> {
 	return {
 		...(appLogic ?? {}),
-		telegramAdminSecretSession: Boolean(appLogic?.telegramAdminSecretSession),
 		pricelistImageNote: appLogic?.pricelistImageNote ?? undefined,
 		pricelistWarningsText: (w: unknown[]) => {
 			const fn = appLogic?.pricelistWarningsText;

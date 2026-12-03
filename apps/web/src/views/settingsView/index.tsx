@@ -1,80 +1,70 @@
 /**
  * @file apps/web/src/views/settingsView/index.tsx
- * @description Master Coordinator facade for SettingsView configuration hub.
+ * @description Master Coordinator facade for SettingsView configuration hub (Wave S3-A).
  * Mandates 8b, 8e: Thin facade <= 80 lines.
  */
 
-import React, { useState, useEffect, type KeyboardEvent } from "react";
+import React from "react";
+import { useShallow } from "zustand/react/shallow";
 import "../../styles/modules/settings.css";
 import "../../styles/modules/mobile-settings.css";
-import { useIsMobile } from "../../hooks/useIsMobile";
-import { MobileSettingsViewWrapper } from "./MobileSettingsViewWrapper.js";
-import { type SettingsTabGroup, type SettingsTab as SettingsTabId, settingsTabs } from "../../AppConstants";
+import { settingsTabs } from "../../AppConstants";
+import { buildSettingsProps } from "../../components/settings/settingsPropsBuilder";
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
+import { SettingsWorkspaceShell } from "../../features/settings-onboarding/shell/SettingsWorkspaceShell.js";
+import { useWorkspaceProfile } from "../../hooks/useWorkspaceProfile";
 import { useSettingsStore } from "../../store/settingsStore";
 import { useSettingsDerivations } from "../../useSettingsDerivations";
-import { useWorkspaceProfile } from "../../hooks/useWorkspaceProfile";
-import { buildSettingsProps } from "../../components/settings/settingsPropsBuilder";
-import { type SettingsRoleMode, type SettingsViewProps, type SettingsTabItem, type SettingsViewLogicBag } from "./types.js";
-import { SettingsDesktopLayout } from "./SettingsDesktopLayout.js";
-import { buildSettingsViewLogicBag, useSettingsRoleModeSync, selectSettingsTabHelper, handleSettingsTabKeyboardNav } from "./useSettingsViewLogic.js";
-import { useShallow } from "zustand/react/shallow";
+import type { SettingsTabItem, SettingsViewProps } from "./types.js";
+import { buildSettingsViewLogicBag } from "./useSettingsViewLogic.js";
 
 export function SettingsView({ activeStaffUser }: SettingsViewProps) {
 	const appLogic = useAppLogicContext();
-	const activeSettingsTabButtonRef = appLogic.activeSettingsTabButtonRef;
-	const reopenOnboarding = appLogic.reopenOnboarding;
-	const setSettingsTab = appLogic.setSettingsTab;
-	const settingsTab = appLogic.settingsTab;
-	const rawSettingsTabs = appLogic.settingsTabs;
-	const settingsStore = useSettingsStore(useShallow((s) => s));
+	const selectedSettingsState = useSettingsStore(
+		useShallow((s) => ({
+			clinicMode: s.clinicMode,
+			telegramChatLinks: s.telegramChatLinks,
+			telegramLinkCodes: s.telegramLinkCodes,
+			telegramOutbox: s.telegramOutbox,
+			telegramEnabledFeaturesDraft: s.telegramEnabledFeaturesDraft,
+			telegramPostVisitCheckupDelayDrafts: s.telegramPostVisitCheckupDelayDrafts,
+		})),
+	);
 	const derivations = useSettingsDerivations();
 	const logic = buildSettingsViewLogicBag(appLogic);
-	const settingsProps = buildSettingsProps(logic, settingsStore, derivations, activeStaffUser);
-	const [roleMode, setRoleMode] = useState<SettingsRoleMode>("all");
-	const effectiveSettingsTab = settingsTab || "clinic";
-	useSettingsRoleModeSync(effectiveSettingsTab, roleMode, setRoleMode);
-
+	const settingsProps = buildSettingsProps(
+		logic,
+		selectedSettingsState,
+		derivations,
+		activeStaffUser,
+	);
 	const flags = useWorkspaceProfile();
-	const baseTabs: SettingsTabItem[] = Array.isArray(rawSettingsTabs) && rawSettingsTabs.length > 0 ? rawSettingsTabs : [...settingsTabs];
-	let typedSettingsTabs = baseTabs;
+
+	let typedSettingsTabs: SettingsTabItem[] = [...settingsTabs];
 	if (!flags.hasMarketingModule) typedSettingsTabs = typedSettingsTabs.filter((t) => t.id !== "marketing");
 	if (!flags.hasAnalyticsModule) typedSettingsTabs = typedSettingsTabs.filter((t) => t.id !== "reporting");
 	if (!flags.hasBpmWorkflows) typedSettingsTabs = typedSettingsTabs.filter((t) => t.id !== "bpmn");
 	if (!flags.hasClinicalRules) typedSettingsTabs = typedSettingsTabs.filter((t) => t.id !== "rules");
 	if (!flags.hasInsuranceCoPay) typedSettingsTabs = typedSettingsTabs.filter((t) => t.id !== "insurance");
-	if (activeStaffUser?.role === "doctor") typedSettingsTabs = typedSettingsTabs.filter((t) => t?.id !== "telegram");
 
-	const selectSettingsTab = (tabId: SettingsTabId | string) => selectSettingsTabHelper(tabId, setSettingsTab);
-	const handleSettingsTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, tabId: SettingsTabId) =>
-		handleSettingsTabKeyboardNav(event, tabId, typedSettingsTabs, selectSettingsTab);
-
-	const isMobile = useIsMobile(768);
-	const [mobileSection, setMobileSection] = useState<string>(() => (settingsTab && settingsTab !== "clinic" ? settingsTab : "root"));
-	useEffect(() => {
-		if (settingsTab && settingsTab !== "clinic") setMobileSection(settingsTab);
-	}, [settingsTab]);
-
-	if (isMobile) {
-		return <MobileSettingsViewWrapper mobileSection={mobileSection} setMobileSection={setMobileSection} selectSettingsTab={selectSettingsTab} logic={logic} settingsProps={settingsProps} activeStaffUser={activeStaffUser} flags={flags} />;
-	}
+	const orgId =
+		typeof settingsProps.organizationId === "string"
+			? settingsProps.organizationId
+			: null;
 
 	return (
-		<SettingsDesktopLayout
-			roleMode={roleMode} setRoleMode={setRoleMode} selectSettingsTab={selectSettingsTab}
-			reopenOnboarding={reopenOnboarding} activeStaffUser={activeStaffUser} settingsProps={settingsProps}
-			settingsTab={effectiveSettingsTab} appLogic={appLogic} logic={logic} flags={flags}
-			typedSettingsTabs={typedSettingsTabs} handleSettingsTabKeyDown={handleSettingsTabKeyDown}
-			activeSettingsTabButtonRef={activeSettingsTabButtonRef}
+		<SettingsWorkspaceShell
+			activeStaffUser={activeStaffUser}
+			settingsProps={settingsProps}
+			logic={logic}
+			flags={flags}
+			reopenOnboarding={appLogic.reopenOnboarding}
+			organizationId={orgId}
 		/>
 	);
 }
 
 export default SettingsView;
 export * from "./types.js";
-export { SettingsNavigationSidebar } from "./SettingsNavigationSidebar.js";
 export { SettingsClinicGeneralTab } from "./SettingsClinicGeneralTab.js";
-export { SettingsSecurityAndBackupTab } from "./SettingsSecurityAndBackupTab.js";
-export { SettingsNavigationMenu } from "./settingsNavigationMenu.js";
 export { SettingsTabRenderer } from "./settingsTabRenderer.js";
-export { SettingsDesktopLayout } from "./SettingsDesktopLayout.js";

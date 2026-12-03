@@ -13,24 +13,15 @@ import { HardwareSettingsTab } from "../../../components/settings/HardwareSettin
 import { InsuranceContractsPanel } from "../../../components/settings/InsuranceContractsPanel";
 import { SettingsMessengersTab } from "../../../components/settings/SettingsMessengersTab";
 import { SettingsClinicGeneralTab } from "../SettingsClinicGeneralTab.js";
-import { SettingsSecurityAndBackupTab } from "../SettingsSecurityAndBackupTab.js";
 
 export interface SettingsAdminTabContentProps {
 	settingsTab: string;
 	settingsProps: Record<string, unknown>;
-	telegramAdminSecretSession?: boolean | undefined;
-	setTelegramAdminSecretDraft?: ((draft: string) => void) | undefined;
-	unlockTelegramAdminSession?: (() => void) | undefined;
-	lockTelegramAdminSession?: (() => void) | undefined;
 }
 
 export const SettingsAdminTabContent: React.FC<SettingsAdminTabContentProps> = ({
 	settingsTab,
 	settingsProps,
-	telegramAdminSecretSession,
-	setTelegramAdminSecretDraft,
-	unlockTelegramAdminSession,
-	lockTelegramAdminSession,
 }) => {
 	if (settingsTab === "clinic") {
 		return <SettingsClinicGeneralTab props={settingsProps} settingsTab={settingsTab} />;
@@ -51,13 +42,6 @@ export const SettingsAdminTabContent: React.FC<SettingsAdminTabContentProps> = (
 	if (settingsTab === "access") {
 		return (
 			<div className="space-y-6">
-				<SettingsSecurityAndBackupTab
-					settingsProps={settingsProps}
-					telegramAdminSecretSession={telegramAdminSecretSession}
-					setTelegramAdminSecretDraft={setTelegramAdminSecretDraft}
-					unlockTelegramAdminSession={unlockTelegramAdminSession}
-					lockTelegramAdminSession={lockTelegramAdminSession}
-				/>
 				<SettingsAccessTab props={settingsProps} settingsTab={settingsTab} />
 				<EgiszBlankPermissionsWidget />
 			</div>

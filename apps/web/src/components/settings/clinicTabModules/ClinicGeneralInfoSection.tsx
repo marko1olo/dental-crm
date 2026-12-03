@@ -117,8 +117,8 @@ export const ClinicGeneralInfoSection: React.FC<ClinicGeneralInfoSectionProps> =
 						{displayedLegalName} · {displayedAddress} · {displayedTimezone}
 					</p>
 				</div>
-				<div className="flex items-center gap-2">
-					<span className="bg-teal-600 text-white text-xs font-bold px-3 py-1.5 rounded-full whitespace-nowrap">
+				<div className="flex items-center gap-2 shrink-0">
+					<span className="bg-teal-600 text-white text-xs font-bold px-3.5 py-1.5 rounded-full whitespace-nowrap shrink-0">
 						{capabilities.scalePreset === "solo_doctor"
 							? "Частный кабинет"
 							: capabilities.scalePreset === "network_center"

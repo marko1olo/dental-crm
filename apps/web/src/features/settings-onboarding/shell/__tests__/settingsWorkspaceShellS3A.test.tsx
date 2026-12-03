@@ -1,0 +1,497 @@
+/**
+ * apps/web/src/features/settings-onboarding/shell/__tests__/settingsWorkspaceShellS3A.test.tsx
+ *
+ * 6Г Behavioral & SSR Inquisition Tests for Wave S3-A:
+ * (a) RBAC visibility across all 12+ roles + solo_doctor mode
+ * (b) Search by synonyms ("атол", "тормозит", "процент врача") + section/subtab targeting
+ * (c) Backward-compatible redirect of all 23+ legacy #settings/* hashes
+ * (d) Scope selector (0px at 1 branch vs override/reset at >1 branches), DirtySaveBar & AuditHistory
+ */
+
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+	SETTINGS_BY_KEY,
+	searchSettingsRegistry,
+	type SettingsStaffRole,
+} from "@dental/shared/settings";
+import { settingsTabs } from "../../../../AppConstants.js";
+import { AppLogicProvider } from "../../../../contexts/AppLogicContext.js";
+import { resolveSettingsRouteFromHash } from "../../../../utils/routeUtils.js";
+import { SettingsAuditHistoryPanel } from "../SettingsAuditHistoryPanel.js";
+import { SettingsDirtySaveBar } from "../SettingsDirtySaveBar.js";
+import { SettingsRegistryFieldList } from "../SettingsRegistryFieldList.js";
+import {
+	SettingInheritanceBadge,
+	SettingsScopeSelector,
+} from "../SettingsScopeSelector.js";
+import { SettingsSearchBar } from "../SettingsSearchBar.js";
+import { SettingsWorkspaceShell } from "../SettingsWorkspaceShell.js";
+import {
+	canRoleOpenSettingsSection,
+	canRoleUseItAdminMode,
+	getVisibleSettingsSections,
+	getVisibleSubTabsForSection,
+	resolveSubTabForSetting,
+} from "../types.js";
+import { resolveTargetScopeForSetting } from "../useSettingsV2.js";
+
+function renderShellForRole(
+	role: SettingsStaffRole,
+	clinicMode: "solo_doctor" | "small_clinic" | "network_clinic" = "small_clinic",
+): string {
+	const queryClient = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	});
+	return renderToStaticMarkup(
+		React.createElement(
+			QueryClientProvider,
+			{ client: queryClient },
+			React.createElement(
+				AppLogicProvider,
+				{ value: {} as Parameters<typeof AppLogicProvider>[0]["value"] },
+				React.createElement(SettingsWorkspaceShell, {
+					activeStaffUser: { id: `user-${role}`, role, fullName: "Тест Пользователь" },
+					settingsProps: {},
+					logic: {
+						setSettingsTab: () => {},
+					},
+					flags: {
+						hasMarketingModule: true,
+						hasAnalyticsModule: true,
+						hasClinicalRules: true,
+						hasInsuranceCoPay: true,
+						hasBpmWorkflows: true,
+					},
+					organizationId: "11111111-1111-7111-8111-111111111111",
+					...(clinicMode === "solo_doctor" ? {} : {}),
+				}),
+			),
+		),
+	);
+}
+
+describe("Wave S3-A: SettingsWorkspaceShell RBAC (12+ ролей и solo_doctor)", () => {
+	const expectedMatrix: Readonly<Record<SettingsStaffRole, readonly string[]>> = {
+		owner: ["profile", "clinic", "team", "clinical", "finance", "hardware", "integrations", "ai", "data"],
+		admin: ["profile", "clinic", "team", "clinical", "finance", "hardware", "integrations", "ai", "data"],
+		head_doctor: ["profile", "clinic", "team", "clinical", "hardware", "integrations", "ai", "data"],
+		manager: ["profile", "clinic", "team", "finance", "integrations", "data"],
+		accountant: ["profile", "finance", "data"],
+		senior_admin: ["profile", "clinic", "team", "finance", "hardware", "integrations"],
+		administrator: ["profile", "clinic", "hardware", "integrations"],
+		registrar: ["profile", "hardware"],
+		doctor: ["profile", "clinical", "hardware", "ai"],
+		senior_nurse: ["profile", "clinical", "integrations"],
+		assistant: ["profile"],
+		curator: ["profile", "integrations"],
+		marketer: ["profile", "integrations"],
+		lab_technician: ["profile"],
+		system_admin: ["profile", "clinic", "team", "hardware", "integrations", "ai", "data"],
+	};
+
+	for (const [role, expectedIds] of Object.entries(expectedMatrix)) {
+		it(`роль "${role}" видит строго свои разделы (${expectedIds.join(", ")}) и 0px it_admin по умолчанию`, () => {
+			const visible = getVisibleSettingsSections({
+				role,
+				clinicMode: "small_clinic",
+				showItAdmin: false,
+			});
+			assert.deepEqual(
+				visible.map((s) => s.id),
+				expectedIds,
+			);
+			assert.equal(
+				canRoleOpenSettingsSection("it_admin", { role, clinicMode: "small_clinic", showItAdmin: false }),
+				false,
+			);
+		});
+	}
+
+	it("режим solo_doctor физически скрывает раздел «Команда и права» и лишние финансовые/маркетинговые подвкладки", () => {
+		const ownerSolo = getVisibleSettingsSections({
+			role: "owner",
+			clinicMode: "solo_doctor",
+			isSoloDoctor: true,
+		}).map((s) => s.id);
+		assert.equal(ownerSolo.includes("team"), false);
+		assert.equal(ownerSolo.includes("clinic"), true);
+		assert.equal(ownerSolo.includes("finance"), true);
+
+		const doctorSolo = getVisibleSettingsSections({
+			role: "doctor",
+			clinicMode: "solo_doctor",
+			isSoloDoctor: true,
+		}).map((s) => s.id);
+		assert.equal(doctorSolo.includes("team"), false);
+		assert.equal(doctorSolo.includes("clinical"), true);
+		assert.equal(doctorSolo.includes("finance"), true);
+
+		const financeSubTabsSolo = getVisibleSubTabsForSection("finance", {
+			role: "owner",
+			clinicMode: "solo_doctor",
+			isSoloDoctor: true,
+			flags: { hasInsuranceCoPay: true, hasAnalyticsModule: true },
+		}).map((t) => t.id);
+		assert.equal(financeSubTabsSolo.includes("commissions"), false);
+		assert.equal(financeSubTabsSolo.includes("insurance"), false);
+		assert.equal(financeSubTabsSolo.includes("cashbox"), true);
+	});
+
+	it("it_admin консоль доступна исключительно при явном включении для owner, system_admin и head_doctor", () => {
+		assert.equal(canRoleUseItAdminMode("owner"), true);
+		assert.equal(canRoleUseItAdminMode("system_admin"), true);
+		assert.equal(canRoleUseItAdminMode("head_doctor"), true);
+		assert.equal(canRoleUseItAdminMode("admin"), false);
+		assert.equal(canRoleUseItAdminMode("doctor"), false);
+		assert.equal(canRoleUseItAdminMode("registrar"), false);
+
+		const withItOn = getVisibleSettingsSections({
+			role: "system_admin",
+			clinicMode: "network_clinic",
+			showItAdmin: true,
+		}).map((s) => s.id);
+		assert.equal(withItOn.includes("it_admin"), true);
+
+		const doctorWithItAttempt = getVisibleSettingsSections({
+			role: "doctor",
+			clinicMode: "network_clinic",
+			showItAdmin: true,
+		}).map((s) => s.id);
+		assert.equal(doctorWithItAttempt.includes("it_admin"), false);
+	});
+
+	it("реальный рендер SettingsWorkspaceShell изолирует навигацию для assistant, registrar и owner", () => {
+		const assistantHtml = renderShellForRole("assistant");
+		assert.equal(assistantHtml.includes('data-testid="settings-nav-profile"'), true);
+		assert.equal(assistantHtml.includes('data-testid="settings-nav-finance"'), false);
+		assert.equal(assistantHtml.includes('data-testid="settings-toggle-it-admin"'), false);
+
+		const registrarHtml = renderShellForRole("registrar");
+		assert.equal(registrarHtml.includes('data-testid="settings-nav-profile"'), true);
+		assert.equal(registrarHtml.includes('data-testid="settings-nav-hardware"'), true);
+		assert.equal(registrarHtml.includes('data-testid="settings-nav-finance"'), false);
+
+		const ownerHtml = renderShellForRole("owner");
+		assert.equal(ownerHtml.includes('data-testid="settings-nav-team"'), true);
+		assert.equal(ownerHtml.includes('data-testid="settings-toggle-it-admin"'), true);
+		assert.equal(ownerHtml.includes('data-testid="settings-nav-it_admin"'), false);
+	});
+});
+
+describe("Wave S3-A: Поиск по синонимам и маршрутизация найденной настройки", () => {
+	it("находит настройку ККТ АТОЛ по синониму «атол»", () => {
+		const hits = searchSettingsRegistry({ query: "атол", role: "owner" });
+		assert.ok(hits.length > 0);
+		const kkt = hits.find((h) => h.definition.key === "hardware.kkt.driver_vendor");
+		assert.ok(kkt, "Должен находиться ключ hardware.kkt.driver_vendor");
+		assert.equal(kkt.definition.section, "hardware");
+		assert.equal(resolveSubTabForSetting(kkt.definition), "parameters");
+	});
+
+	it("находит настройку режима слабого ПК по синониму «тормозит»", () => {
+		const hits = searchSettingsRegistry({ query: "тормозит", role: "doctor" });
+		const lowSpec = hits.find((h) => h.definition.key === "hardware.performance.low_spec_mode");
+		assert.ok(lowSpec, "Должен находиться ключ hardware.performance.low_spec_mode");
+		assert.equal(lowSpec.definition.section, "hardware");
+	});
+
+	it("находит настройку процента врача по «процент врача» для владельца и скрывает её в solo_doctor и у рядового врача", () => {
+		const ownerHits = searchSettingsRegistry({
+			query: "процент врача",
+			role: "owner",
+			clinicMode: "small_clinic",
+		});
+		const payrollDef = ownerHits.find(
+			(h) => h.definition.key === "finance.payroll.default_doctor_commission_percent",
+		);
+		assert.ok(payrollDef, "Владелец должен находить базовый процент врача");
+		assert.equal(payrollDef.definition.section, "finance");
+		assert.equal(resolveSubTabForSetting(payrollDef.definition), "cashbox");
+
+		const soloHits = searchSettingsRegistry({
+			query: "процент врача",
+			role: "owner",
+			clinicMode: "solo_doctor",
+			isSoloDoctor: true,
+		});
+		assert.equal(
+			soloHits.some((h) => h.definition.key === "finance.payroll.default_doctor_commission_percent"),
+			false,
+		);
+
+		const doctorHits = searchSettingsRegistry({
+			query: "процент врача",
+			role: "doctor",
+			clinicMode: "small_clinic",
+		});
+		assert.equal(
+			doctorHits.some((h) => h.definition.key === "finance.payroll.default_doctor_commission_percent"),
+			false,
+		);
+	});
+
+	it("SettingsSearchBar рендерится с доступным input и без ошибок", () => {
+		const html = renderToStaticMarkup(
+			React.createElement(SettingsSearchBar, {
+				visibility: { role: "owner", clinicMode: "small_clinic" },
+				onSelectSetting: () => {},
+			}),
+		);
+		assert.equal(html.includes('data-testid="settings-search-input"'), true);
+	});
+});
+
+describe("Wave S3-A: Обратно-совместимый маппинг всех 23+ legacy хэшей #settings/*", () => {
+	it("все 23 вкладки settingsTabs резолвятся в канонические 9 разделов с корректной подвкладкой", () => {
+		const canonicalSections = new Set([
+			"profile",
+			"clinic",
+			"team",
+			"clinical",
+			"finance",
+			"hardware",
+			"integrations",
+			"ai",
+			"data",
+			"it_admin",
+		]);
+		for (const tab of settingsTabs) {
+			const res = resolveSettingsRouteFromHash(`#settings/${tab.id}`);
+			assert.ok(
+				canonicalSections.has(res.section),
+				`Legacy tab ${tab.id} resolved to unknown section ${res.section}`,
+			);
+			assert.ok(res.subTab.length > 0);
+		}
+	});
+
+	it("резолвит точечные legacy-алиасы и ?focus=&scope= параметры", () => {
+		assert.deepEqual(
+			{
+				section: resolveSettingsRouteFromHash("#settings/telegram").section,
+				subTab: resolveSettingsRouteFromHash("#settings/telegram").subTab,
+			},
+			{ section: "integrations", subTab: "messengers" },
+		);
+		assert.deepEqual(
+			{
+				section: resolveSettingsRouteFromHash("#settings/commissions").section,
+				subTab: resolveSettingsRouteFromHash("#settings/commissions").subTab,
+			},
+			{ section: "finance", subTab: "commissions" },
+		);
+		assert.deepEqual(
+			{
+				section: resolveSettingsRouteFromHash("#settings/backup").section,
+				subTab: resolveSettingsRouteFromHash("#settings/backup").subTab,
+			},
+			{ section: "data", subTab: "backup" },
+		);
+		assert.deepEqual(
+			{
+				section: resolveSettingsRouteFromHash("#settings/deep-clinical").section,
+				subTab: resolveSettingsRouteFromHash("#settings/deep-clinical").subTab,
+			},
+			{ section: "clinical", subTab: "deep-clinical" },
+		);
+
+		const deepLink = resolveSettingsRouteFromHash(
+			"#settings/hardware?focus=hardware.kkt.driver_vendor&scope=branch:22222222-2222-7222-8222-222222222222",
+		);
+		assert.equal(deepLink.section, "hardware");
+		assert.equal(deepLink.focusKey, "hardware.kkt.driver_vendor");
+		assert.equal(deepLink.scopeType, "branch");
+		assert.equal(deepLink.scopeId, "22222222-2222-7222-8222-222222222222");
+	});
+});
+
+describe("Wave S3-A: ScopeSelector (0px при 1 филиале), Наследование, DirtySaveBar и История", () => {
+	it("SettingsScopeSelector возвращает пустоту (0px) при 1 филиале и рендерится при 2+ филиалах", () => {
+		const singleBranchHtml = renderToStaticMarkup(
+			React.createElement(SettingsScopeSelector, {
+				branches: [{ id: "b1", name: "Центральный" }],
+				workstations: [],
+				scopeType: "org",
+				onScopeTypeChange: () => {},
+				selectedBranchId: null,
+				onBranchChange: () => {},
+				selectedWorkstationId: null,
+				onWorkstationChange: () => {},
+				activeSection: "clinic",
+			}),
+		);
+		assert.equal(singleBranchHtml, "");
+
+		const multiBranchHtml = renderToStaticMarkup(
+			React.createElement(SettingsScopeSelector, {
+				branches: [
+					{ id: "b1", name: "Центральный" },
+					{ id: "b2", name: "На Ленина" },
+				],
+				workstations: [],
+				scopeType: "branch",
+				onScopeTypeChange: () => {},
+				selectedBranchId: "b2",
+				onBranchChange: () => {},
+				selectedWorkstationId: null,
+				onWorkstationChange: () => {},
+				activeSection: "clinic",
+			}),
+		);
+		assert.equal(multiBranchHtml.includes('data-testid="settings-scope-selector"'), true);
+		assert.equal(multiBranchHtml.includes('data-testid="scope-tab-branch"'), true);
+		assert.equal(multiBranchHtml.includes("На Ленина"), true);
+	});
+
+	it("SettingInheritanceBadge корректно отображает «Унаследовано» vs «Изменено [Сбросить]»", () => {
+		const inheritedHtml = renderToStaticMarkup(
+			React.createElement(SettingInheritanceBadge, {
+				activeScope: "branch",
+				effectiveScope: "org",
+				allowedScopes: ["org", "branch"],
+				onReset: () => {},
+			}),
+		);
+		assert.equal(inheritedHtml.includes("Унаследовано от клиники"), true);
+		assert.equal(inheritedHtml.includes("btn-reset-setting-scope"), false);
+
+		const overriddenHtml = renderToStaticMarkup(
+			React.createElement(SettingInheritanceBadge, {
+				activeScope: "branch",
+				effectiveScope: "branch",
+				allowedScopes: ["org", "branch"],
+				onReset: () => {},
+			}),
+		);
+		assert.equal(overriddenHtml.includes("Изменено"), true);
+		assert.equal(overriddenHtml.includes('data-testid="btn-reset-setting-scope"'), true);
+		assert.equal(overriddenHtml.includes("Сбросить"), true);
+	});
+
+	it("resolveTargetScopeForSetting соблюдает allowedScopes из SETTINGS_REGISTRY", () => {
+		const ctx = {
+			orgId: "org-1",
+			branchId: "branch-1",
+			workstationId: "ws-1",
+			userId: "user-1",
+		};
+		// profile.appearance.theme_mode allows only ["user"]
+		assert.deepEqual(
+			resolveTargetScopeForSetting("profile.appearance.theme_mode", "branch", ctx),
+			{ scopeType: "user", scopeId: "user-1" },
+		);
+		// schedule.workday.start_time allows ["org", "branch"]
+		assert.deepEqual(
+			resolveTargetScopeForSetting("schedule.workday.start_time", "branch", ctx),
+			{ scopeType: "branch", scopeId: "branch-1" },
+		);
+	});
+
+	it("SettingsDirtySaveBar скрыт при dirtyCount=0 и рендерит 1 Primary CTA при dirtyCount>0", () => {
+		const emptyBar = renderToStaticMarkup(
+			React.createElement(SettingsDirtySaveBar, {
+				dirtyCount: 0,
+				isSaving: false,
+				onSave: () => {},
+				onDiscard: () => {},
+			}),
+		);
+		assert.equal(emptyBar, "");
+
+		const activeBar = renderToStaticMarkup(
+			React.createElement(SettingsDirtySaveBar, {
+				dirtyCount: 3,
+				isSaving: false,
+				onSave: () => {},
+				onDiscard: () => {},
+			}),
+		);
+		assert.equal(activeBar.includes('data-testid="settings-dirty-save-bar"'), true);
+		assert.equal(activeBar.includes("Несохранённые изменения: 3"), true);
+		assert.equal(activeBar.includes("Сохранить изменения"), true);
+		assert.equal(activeBar.includes("Отменить"), true);
+		assert.equal(activeBar.includes('disabled=""'), false);
+	});
+
+	it("SettingsRegistryFieldList подсвечивает найденную настройку через data-highlighted", () => {
+		const def = SETTINGS_BY_KEY.get("hardware.kkt.driver_vendor");
+		assert.ok(def);
+		const html = renderToStaticMarkup(
+			React.createElement(SettingsRegistryFieldList, {
+				sectionId: "hardware",
+				visibility: { role: "owner", clinicMode: "small_clinic" },
+				scopeType: "org",
+				highlightedKey: "hardware.kkt.driver_vendor",
+				getEffectiveEntry: (key) => ({
+					key,
+					value: SETTINGS_BY_KEY.get(key)?.defaultValue ?? null,
+					effectiveScope: "default",
+					effectiveScopeId: null,
+					valueVersion: 0,
+					updatedAt: null,
+				}),
+				onChangeValue: () => {},
+				onResetToInherited: () => {},
+			}),
+		);
+		assert.equal(
+			html.includes('data-setting-key="hardware.kkt.driver_vendor" data-highlighted="true"'),
+			true,
+		);
+	});
+
+	it("SettingsAuditHistoryPanel рендерит кнопку отката для активного батча и бейдж для откаченного", () => {
+		const html = renderToStaticMarkup(
+			React.createElement(SettingsAuditHistoryPanel, {
+				isLoading: false,
+				isRollingBack: false,
+				onRollbackBatch: () => {},
+				entries: [
+					{
+						id: "a1",
+						batchId: "b1",
+						scopeType: "org",
+						scopeId: "org-1",
+						settingKey: "finance.tax.system",
+						isSecret: false,
+						oldValueJson: "usn_income",
+						newValueJson: "osn",
+						changeSource: "ui",
+						actorUserId: "u1",
+						actorDisplayName: "Орлов А.В.",
+						reason: null,
+						revertedAt: null,
+						revertedByUserId: null,
+						revertBatchId: null,
+						createdAt: "2026-12-03T10:00:00.000Z",
+					},
+					{
+						id: "a2",
+						batchId: "b2",
+						scopeType: "org",
+						scopeId: "org-1",
+						settingKey: "hardware.performance.low_spec_mode",
+						isSecret: false,
+						oldValueJson: "auto",
+						newValueJson: "force_low_spec",
+						changeSource: "ui",
+						actorUserId: "u1",
+						actorDisplayName: "Орлов А.В.",
+						reason: null,
+						revertedAt: "2026-12-03T11:00:00.000Z",
+						revertedByUserId: "u1",
+						revertBatchId: "b3",
+						createdAt: "2026-12-03T09:00:00.000Z",
+					},
+				],
+			}),
+		);
+		assert.equal(html.includes('data-testid="btn-rollback-batch-b1"'), true);
+		assert.equal(html.includes('data-testid="btn-rollback-batch-b2"'), false);
+		assert.equal(html.includes("Откачено"), true);
+	});
+});

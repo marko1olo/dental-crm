@@ -11,11 +11,11 @@ interface Props {
 
 export const HardwareDomainTabs: React.FC<Props> = ({ activeDomain, onSelectDomain }) => {
 	const tabs: Array<{ id: HardwareDomainTab; label: string; icon: React.ReactNode; testId: string }> = [
-		{ id: "imaging", label: "Рентген и визиографы", icon: <Scan size={14} />, testId: "domain-tab-imaging" },
-		{ id: "kkt", label: "Касса и чеки", icon: <Printer size={14} />, testId: "domain-tab-kkt" },
-		{ id: "scanners", label: "Сканеры маркировки", icon: <Barcode size={14} />, testId: "domain-tab-scanners" },
-		{ id: "labels", label: "Принтеры этикеток", icon: <Tag size={14} />, testId: "domain-tab-labels" },
-		{ id: "audio", label: "Микрофоны (DSP)", icon: <Mic size={14} />, testId: "domain-tab-audio" },
+		{ id: "imaging", label: "Рентген и визиографы", icon: <Scan size={14} className="shrink-0" />, testId: "domain-tab-imaging" },
+		{ id: "kkt", label: "Касса и чеки", icon: <Printer size={14} className="shrink-0" />, testId: "domain-tab-kkt" },
+		{ id: "scanners", label: "Сканеры маркировки", icon: <Barcode size={14} className="shrink-0" />, testId: "domain-tab-scanners" },
+		{ id: "labels", label: "Принтеры этикеток", icon: <Tag size={14} className="shrink-0" />, testId: "domain-tab-labels" },
+		{ id: "audio", label: "Микрофоны (DSP)", icon: <Mic size={14} className="shrink-0" />, testId: "domain-tab-audio" },
 	];
 
 	return (
@@ -30,13 +30,13 @@ export const HardwareDomainTabs: React.FC<Props> = ({ activeDomain, onSelectDoma
 					type="button"
 					variant={activeDomain === tab.id ? "primary" : "secondary"}
 					size="sm"
+					leftIcon={tab.icon}
 					role="tab"
 					aria-selected={activeDomain === tab.id}
 					className={`hw-studio-category-tab ${activeDomain === tab.id ? "active" : ""}`}
 					onClick={() => onSelectDomain(tab.id)}
 					data-testid={tab.testId}
 				>
-					{tab.icon}
 					<span>{tab.label}</span>
 				</DenteButton>
 			))}

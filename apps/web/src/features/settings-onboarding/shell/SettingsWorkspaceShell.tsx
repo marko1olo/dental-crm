@@ -1,0 +1,471 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, SlidersHorizontal, Terminal } from "lucide-react";
+import type { SettingDefinition, SettingsSectionId } from "@dental/shared/settings";
+import { DenteBadge, DenteButton } from "../../../components/ui/index.js";
+import { useIsMobile } from "../../../hooks/useIsMobile";
+import { motionSafeScrollIntoView } from "../../../motionPreference";
+import { useSettingsStore } from "../../../store/settingsStore";
+import { resolveSettingsRouteFromHash } from "../../../utils/routeUtils";
+import { SettingsMoreActionsDropdown } from "../../../views/settingsView/SettingsMoreActionsDropdown.js";
+import type {
+	SettingsStaffUser,
+	SettingsViewFeatureFlags,
+	SettingsViewLogicBag,
+} from "../../../views/settingsView/types.js";
+import { SettingsDirtySaveBar } from "./SettingsDirtySaveBar.js";
+import { SettingsScopeSelector } from "./SettingsScopeSelector.js";
+import { SettingsSearchBar } from "./SettingsSearchBar.js";
+import { SettingsSectionContent } from "./SettingsSectionContent.js";
+import { ProgressiveSetupChecklistWidget } from "../onboarding/ProgressiveSetupChecklistWidget.js";
+import {
+	SETTINGS_MOBILE_SUMMARY_BY_ID,
+	canRoleOpenSettingsSection,
+	canRoleUseItAdminMode,
+	getVisibleSettingsSections,
+	getVisibleSubTabsForSection,
+	resolveSubTabForSetting,
+	type SettingsVisibilityContext,
+} from "./types.js";
+import { useSettingsV2 } from "./useSettingsV2.js";
+
+export interface SettingsWorkspaceShellProps {
+	readonly activeStaffUser?: SettingsStaffUser | null | undefined;
+	readonly settingsProps: Record<string, unknown>;
+	readonly logic: SettingsViewLogicBag;
+	readonly flags: SettingsViewFeatureFlags;
+	readonly reopenOnboarding?: (() => void) | undefined;
+	readonly organizationId?: string | null | undefined;
+}
+
+const SETTING_FOCUS_HIGHLIGHT_DURATION_MS = 2_000;
+
+export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
+	activeStaffUser,
+	settingsProps,
+	logic,
+	flags,
+	reopenOnboarding,
+	organizationId,
+}) => {
+	const isMobile = useIsMobile(768);
+	const clinicMode = useSettingsStore((s) => s.clinicMode);
+
+	const initialRoute = useMemo(() => resolveSettingsRouteFromHash(), []);
+	const canUseItAdmin = canRoleUseItAdminMode(activeStaffUser?.role);
+	const [showItAdmin, setShowItAdmin] = useState(
+		() => initialRoute.section === "it_admin" && canUseItAdmin,
+	);
+
+	const visibility: SettingsVisibilityContext = useMemo(
+		() => ({
+			role: activeStaffUser?.role,
+			clinicMode,
+			isSoloDoctor: clinicMode === "solo_doctor",
+			showItAdmin: showItAdmin && canUseItAdmin,
+			flags,
+		}),
+		[activeStaffUser?.role, clinicMode, showItAdmin, canUseItAdmin, flags],
+	);
+
+	const visibleSections = useMemo(
+		() => getVisibleSettingsSections(visibility),
+		[visibility],
+	);
+
+	const [activeSection, setActiveSection] = useState<SettingsSectionId>(() =>
+		canRoleOpenSettingsSection(initialRoute.section, visibility)
+			? initialRoute.section
+			: (visibleSections[0]?.id ?? "profile"),
+	);
+	const [activeSubTab, setActiveSubTab] = useState<string>(initialRoute.subTab);
+	const [mobileShowDetail, setMobileShowDetail] = useState<boolean>(
+		() => Boolean(initialRoute.focusKey) || initialRoute.section !== "clinic",
+	);
+	const [highlightedKey, setHighlightedKey] = useState<string | null>(
+		initialRoute.focusKey,
+	);
+	const rightPanelRef = useRef<HTMLDivElement | null>(null);
+	const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+	const settingsV2 = useSettingsV2({
+		organizationId,
+		userId: activeStaffUser?.id ?? null,
+		enableAuditFetch: activeSection === "data" || activeSection === "it_admin",
+	});
+
+	const triggerHighlight = useCallback((settingKey: string) => {
+		if (highlightTimerRef.current) {
+			clearTimeout(highlightTimerRef.current);
+		}
+		setHighlightedKey(settingKey);
+		highlightTimerRef.current = setTimeout(() => {
+			setHighlightedKey(null);
+		}, SETTING_FOCUS_HIGHLIGHT_DURATION_MS);
+
+		if (typeof document !== "undefined") {
+			setTimeout(() => {
+				const escapedKey =
+					typeof CSS !== "undefined" && typeof CSS.escape === "function"
+						? CSS.escape(settingKey)
+						: settingKey.replace(/"/g, '\\"');
+				const el = document.querySelector(`[data-setting-key="${escapedKey}"]`);
+				if (!el) return;
+				const panel = rightPanelRef.current;
+				if (panel && panel.contains(el)) {
+					const elRect = el.getBoundingClientRect();
+					const panelRect = panel.getBoundingClientRect();
+					const targetTop =
+						panel.scrollTop +
+						(elRect.top - panelRect.top) -
+						panel.clientHeight / 2 +
+						elRect.height / 2;
+					const reducedMotion =
+						typeof window !== "undefined" &&
+						window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+					panel.scrollTo({
+						top: Math.max(0, targetTop),
+						behavior: reducedMotion ? "auto" : "smooth",
+					});
+					return;
+				}
+				motionSafeScrollIntoView(el, { block: "center" });
+			}, 80);
+		}
+	}, []);
+
+	useEffect(() => {
+		return () => {
+			if (highlightTimerRef.current) {
+				clearTimeout(highlightTimerRef.current);
+			}
+		};
+	}, []);
+
+	useEffect(() => {
+		if (initialRoute.focusKey) {
+			triggerHighlight(initialRoute.focusKey);
+		}
+	}, [initialRoute.focusKey, triggerHighlight]);
+
+	useEffect(() => {
+		if (!canRoleOpenSettingsSection(activeSection, visibility)) {
+			const fallback = visibleSections[0]?.id ?? "profile";
+			setActiveSection(fallback);
+			const subTabs = getVisibleSubTabsForSection(fallback, visibility);
+			setActiveSubTab(subTabs[0]?.id ?? "");
+		}
+	}, [activeSection, visibility, visibleSections]);
+
+	useEffect(() => {
+		if (typeof window === "undefined") return;
+		const syncFromHash = () => {
+			const resolved = resolveSettingsRouteFromHash();
+			if (
+				resolved.section === "it_admin" &&
+				canUseItAdmin &&
+				!showItAdmin
+			) {
+				setShowItAdmin(true);
+			}
+			if (canRoleOpenSettingsSection(resolved.section, visibility)) {
+				setActiveSection(resolved.section);
+				setActiveSubTab(resolved.subTab);
+				setMobileShowDetail(true);
+			}
+			if (resolved.focusKey) {
+				triggerHighlight(resolved.focusKey);
+			}
+		};
+		window.addEventListener("hashchange", syncFromHash);
+		return () => window.removeEventListener("hashchange", syncFromHash);
+	}, [canUseItAdmin, showItAdmin, visibility, triggerHighlight]);
+
+	const selectSection = useCallback(
+		(sectionId: SettingsSectionId, explicitSubTab?: string) => {
+			const subTabs = getVisibleSubTabsForSection(sectionId, visibility);
+			const nextSub = explicitSubTab ?? subTabs[0]?.id ?? "";
+			setActiveSection(sectionId);
+			setActiveSubTab(nextSub);
+			setMobileShowDetail(true);
+			const matchingLegacy =
+				subTabs.find((t) => t.id === nextSub)?.legacyTabId ?? sectionId;
+			logic.setSettingsTab?.(matchingLegacy);
+			if (typeof window !== "undefined") {
+				window.location.hash = `settings/${sectionId}`;
+			}
+		},
+		[logic, visibility],
+	);
+
+	const handleSelectSearchResult = useCallback(
+		(def: SettingDefinition) => {
+			if (def.section === "it_admin" && canUseItAdmin) {
+				setShowItAdmin(true);
+			}
+			const subTab = resolveSubTabForSetting(def);
+			setActiveSection(def.section);
+			setActiveSubTab(subTab);
+			setMobileShowDetail(true);
+			if (typeof window !== "undefined") {
+				window.location.hash = `settings/${def.section}?focus=${encodeURIComponent(def.key)}`;
+			}
+			triggerHighlight(def.key);
+		},
+		[canUseItAdmin, triggerHighlight],
+	);
+
+	const activeMeta =
+		visibleSections.find((s) => s.id === activeSection) ?? visibleSections[0];
+
+	const sectionBody = (
+		<>
+			<SettingsScopeSelector
+				branches={settingsV2.branches}
+				workstations={settingsV2.workstations}
+				scopeType={settingsV2.scopeType}
+				onScopeTypeChange={settingsV2.setScopeType}
+				selectedBranchId={settingsV2.selectedBranchId}
+				onBranchChange={settingsV2.setSelectedBranchId}
+				selectedWorkstationId={settingsV2.selectedWorkstationId}
+				onWorkstationChange={settingsV2.setSelectedWorkstationId}
+				activeSection={activeSection}
+			/>
+
+			{activeMeta ? (
+				<SettingsSectionContent
+					sectionId={activeMeta.id}
+					activeSubTab={activeSubTab}
+					onSelectSubTab={setActiveSubTab}
+					visibility={visibility}
+					settingsProps={settingsProps}
+					logic={logic}
+					flags={flags}
+					scopeType={settingsV2.scopeType}
+					highlightedKey={highlightedKey}
+					getEffectiveEntry={settingsV2.getEffectiveEntry}
+					onChangeRegistryValue={settingsV2.updateSetting}
+					onResetRegistrySetting={(key) => void settingsV2.resetSettingToInherited(key)}
+					auditEntries={settingsV2.auditEntries}
+					isAuditLoading={settingsV2.isAuditLoading}
+					isRollingBack={settingsV2.isRollingBack}
+					onRollbackBatch={async (batchId) => {
+						await settingsV2.rollbackBatch(batchId);
+					}}
+					showItAdminMeta={Boolean(showItAdmin && canUseItAdmin)}
+				/>
+			) : null}
+
+			<SettingsDirtySaveBar
+				dirtyCount={settingsV2.dirtyCount}
+				isSaving={settingsV2.isSaving}
+				onSave={settingsV2.saveDraftChanges}
+				onDiscard={settingsV2.discardDraftChanges}
+			/>
+		</>
+	);
+
+	if (isMobile) {
+		return (
+			<section
+				id="settings"
+				aria-label="Настройки клиники"
+				data-testid="settings-view"
+				className="settings-zone w-full min-w-0 max-w-[100vw] overflow-x-clip bg-[var(--paper)] text-[var(--ink)] pb-24"
+			>
+				{mobileShowDetail && activeMeta ? (
+					<div className="flex flex-col w-full min-w-0">
+						<div className="sticky top-0 z-30 bg-[var(--paper)]/95 border-b border-[var(--line)] px-3 py-2 flex items-center justify-between gap-2">
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="md"
+								onClick={() => setMobileShowDetail(false)}
+								data-testid="btn-mobile-settings-back"
+								leftIcon={<ChevronLeft className="w-4 h-4 shrink-0" />}
+							>
+								Назад
+							</DenteButton>
+							<h2 className="m-0 text-sm font-semibold leading-tight text-[var(--ink)] flex-1 text-center">
+								{activeMeta.titleRu}
+							</h2>
+							<div className="w-4 shrink-0" aria-hidden="true" />
+						</div>
+						<div className="p-3 space-y-4 min-w-0">{sectionBody}</div>
+					</div>
+				) : (
+					<div className="p-2.5 space-y-2.5" data-testid="mobile-settings-grouped-list">
+						<div className="flex items-center justify-between gap-2">
+							<h1 className="m-0 text-lg font-semibold text-[var(--ink)]">
+								Настройки
+							</h1>
+							<SettingsMoreActionsDropdown
+								reopenOnboarding={reopenOnboarding}
+								activeStaffUser={activeStaffUser}
+							/>
+						</div>
+
+						<SettingsSearchBar
+							visibility={visibility}
+							onSelectSetting={handleSelectSearchResult}
+						/>
+
+						<div className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] overflow-hidden divide-y divide-[var(--line)]">
+							{visibleSections.map((sec) => {
+								const Icon = sec.icon;
+								return (
+									<button
+										key={sec.id}
+										type="button"
+										onClick={() => selectSection(sec.id)}
+										data-testid={`mobile-settings-row-${sec.id}`}
+										className="w-full min-h-[52px] px-3.5 py-2 border-0 bg-transparent flex items-center justify-between gap-2.5 text-left cursor-pointer hover:bg-[var(--paper-soft)] transition-colors"
+									>
+										<div className="flex items-center gap-2.5 min-w-0 flex-1">
+											<span className="w-8 h-8 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-center text-[var(--primary)] shrink-0">
+												<Icon className="w-4 h-4" aria-hidden="true" />
+											</span>
+											<div className="min-w-0 flex-1">
+												<div className="text-sm font-semibold text-[var(--ink)] leading-4">
+													{sec.titleRu}
+												</div>
+												<div className="text-xs text-[var(--ink-muted)] leading-4 mt-0.5">
+													{SETTINGS_MOBILE_SUMMARY_BY_ID[sec.id] ?? sec.descriptionRu}
+												</div>
+											</div>
+										</div>
+										<ChevronRight
+											className="w-4 h-4 text-[var(--ink-muted)] shrink-0"
+											aria-hidden="true"
+										/>
+									</button>
+								);
+							})}
+						</div>
+					</div>
+				)}
+			</section>
+		);
+	}
+
+	return (
+		<section
+			id="settings"
+			aria-label="Настройки клиники"
+			data-testid="settings-view"
+			className="settings-zone panel flex flex-col w-full min-w-0 max-w-[100vw] h-[calc(100dvh-118px)] min-h-[520px] !overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] p-5 pb-4"
+		>
+			<header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 mb-5 border-b border-[var(--line)] w-full min-w-0">
+				<div className="flex items-center gap-3 min-w-0 flex-1">
+					<div className="w-9 h-9 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex items-center justify-center text-[var(--primary)] shrink-0">
+						<SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
+					</div>
+					<div className="min-w-0">
+						<h1 className="m-0 text-xl font-semibold text-[var(--ink)]">
+							Настройки клиники
+						</h1>
+						<p className="m-0 text-xs text-[var(--ink-muted)] leading-5">
+							{activeMeta?.descriptionRu ?? "Единый центр конфигурации"}
+						</p>
+					</div>
+				</div>
+
+				<div className="flex items-center gap-2.5 w-full lg:w-[440px] shrink-0">
+					<SettingsSearchBar
+						visibility={visibility}
+						onSelectSetting={handleSelectSearchResult}
+					/>
+					<SettingsMoreActionsDropdown
+						reopenOnboarding={reopenOnboarding}
+						activeStaffUser={activeStaffUser}
+					/>
+				</div>
+			</header>
+
+			<div className="shrink-0">
+				<ProgressiveSetupChecklistWidget
+					variant="settings"
+					role={activeStaffUser?.role}
+				/>
+			</div>
+
+			<div className="grid grid-cols-1 md:grid-cols-[248px_minmax(0,1fr)] gap-6 items-stretch flex-1 min-h-0 overflow-hidden">
+				<aside
+					className="flex flex-col gap-1.5 min-w-0 h-full overflow-y-auto pr-1"
+					aria-label="Разделы настроек"
+				>
+					<nav role="tablist" aria-label="Разделы настроек" className="flex flex-col gap-1">
+						{visibleSections.map((sec) => {
+							const Icon = sec.icon;
+							const isSelected = activeMeta?.id === sec.id;
+							return (
+								<DenteButton
+									key={sec.id}
+									type="button"
+									role="tab"
+									aria-selected={isSelected}
+									variant={isSelected ? "secondary" : "ghost"}
+									size="md"
+									fullWidth
+									onClick={() => selectSection(sec.id)}
+									data-testid={`settings-nav-${sec.id}`}
+									className={[
+										"justify-start",
+										isSelected
+											? "border-[var(--primary)] bg-[var(--paper-soft)] font-semibold text-[var(--ink)]"
+											: "",
+									].join(" ")}
+									leftIcon={
+										<Icon
+											className={`w-4 h-4 shrink-0 ${
+												isSelected ? "text-[var(--primary)]" : "text-[var(--ink-muted)]"
+											}`}
+										/>
+									}
+								>
+									{sec.titleRu}
+								</DenteButton>
+							);
+						})}
+					</nav>
+
+					{canUseItAdmin ? (
+						<div className="pt-3 mt-2 border-t border-[var(--line)]">
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="sm"
+								fullWidth
+								onClick={() => {
+									const next = !showItAdmin;
+									setShowItAdmin(next);
+									if (!next && activeSection === "it_admin") {
+										selectSection("profile");
+									}
+								}}
+								data-testid="settings-toggle-it-admin"
+								className="justify-between"
+								leftIcon={<Terminal className="w-3.5 h-3.5 shrink-0" />}
+								rightIcon={
+									<DenteBadge tone={showItAdmin ? "accent" : "neutral"}>
+										{showItAdmin ? "Вкл" : "Выкл"}
+									</DenteBadge>
+								}
+							>
+								Режим ИТ-специалиста
+							</DenteButton>
+						</div>
+					) : null}
+				</aside>
+
+				<div
+					ref={rightPanelRef}
+					className="min-w-0 h-full overflow-y-auto pr-2 space-y-5 pb-16"
+					role="tabpanel"
+					aria-label={activeMeta?.titleRu ?? "Настройки"}
+				>
+					{sectionBody}
+				</div>
+			</div>
+		</section>
+	);
+};

@@ -1,5 +1,5 @@
 import { ArrowRight, MessageSquareShare, Star } from "lucide-react";
-import { viewLabels } from "../../workspaceShell";
+import { viewLabels } from "../../utils/routeUtils";
 import { DenteButton } from "../ui";
 import { PublicBookingLinkPanel } from "./PublicBookingLinkPanel";
 import {

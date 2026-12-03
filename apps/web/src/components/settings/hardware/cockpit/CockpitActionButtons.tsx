@@ -36,10 +36,12 @@ export const CockpitActionButtons: React.FC<Props> = ({
 				onClick={onTestKkt}
 				title="Проверить связь с кассовым аппаратом по локальной сети"
 				data-testid="cockpit-btn-kkt"
-				leftIcon={<RefreshCw size={13} className={kktLoading ? "animate-spin" : ""} />}
+				leftIcon={<RefreshCw size={13} className={kktLoading ? "animate-spin shrink-0" : "shrink-0"} />}
 			>
-				<Printer size={13} />
-				<span>Тест связи с ККТ</span>
+				<span className="inline-flex items-center gap-2">
+					<Printer size={13} className="shrink-0" />
+					<span>Тест связи с ККТ</span>
+				</span>
 			</DenteButton>
 
 			<DenteButton
@@ -50,10 +52,12 @@ export const CockpitActionButtons: React.FC<Props> = ({
 				onClick={onTestHotFolder}
 				title="Тестовый опрос папки снимков: Проверить доступность папки автозахвата"
 				data-testid="cockpit-btn-hotfolder"
-				leftIcon={<RefreshCw size={13} className={hotFolderLoading ? "animate-spin" : ""} />}
+				leftIcon={<RefreshCw size={13} className={hotFolderLoading ? "animate-spin shrink-0" : "shrink-0"} />}
 			>
-				<HardDrive size={13} />
-				<span>Тест папки автозахвата</span>
+				<span className="inline-flex items-center gap-2">
+					<HardDrive size={13} className="shrink-0" />
+					<span>Тест папки автозахвата</span>
+				</span>
 			</DenteButton>
 
 			<DenteButton
@@ -64,10 +68,12 @@ export const CockpitActionButtons: React.FC<Props> = ({
 				onClick={onTestTelephony}
 				title="Проверить сетевой пинг и регистрацию SIP-транка АТС"
 				data-testid="cockpit-btn-telephony"
-				leftIcon={<RefreshCw size={13} className={telephonyLoading ? "animate-spin" : ""} />}
+				leftIcon={<RefreshCw size={13} className={telephonyLoading ? "animate-spin shrink-0" : "shrink-0"} />}
 			>
-				<PhoneCall size={13} />
-				<span>Проверка пинга АТС</span>
+				<span className="inline-flex items-center gap-2">
+					<PhoneCall size={13} className="shrink-0" />
+					<span>Проверка пинга АТС</span>
+				</span>
 			</DenteButton>
 
 			<DenteButton
@@ -78,10 +84,12 @@ export const CockpitActionButtons: React.FC<Props> = ({
 				onClick={onTestPrint}
 				title="Отправить тестовую страницу на принтер (TCP 9100 / ESC/POS)"
 				data-testid="cockpit-btn-test-print"
-				leftIcon={<RefreshCw size={13} className={testPrintLoading ? "animate-spin" : ""} />}
+				leftIcon={<RefreshCw size={13} className={testPrintLoading ? "animate-spin shrink-0" : "shrink-0"} />}
 			>
-				<Printer size={13} />
-				<span>Тест печати (9100)</span>
+				<span className="inline-flex items-center gap-2">
+					<Printer size={13} className="shrink-0" />
+					<span>Тест печати (9100)</span>
+				</span>
 			</DenteButton>
 
 			<DenteButton

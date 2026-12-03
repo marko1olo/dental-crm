@@ -1,9 +1,50 @@
+import { SETTINGS_SECTIONS, type SettingScopeType, type SettingsSectionId } from "@dental/shared/settings";
 import { type SettingsTab, settingsTabs } from "../../AppConstants";
-import { type AppView, viewLabels } from "../../utils/routeUtils";
+import { type AppView, resolveLegacyTabToSettingsTarget, viewLabels } from "../../utils/routeUtils";
 
 /** Часть адреса после `#`: `settings/telegram`. */
 export function settingsTabHash(tab: SettingsTab): string {
 	return `settings/${tab}`;
+}
+
+export function settingsSectionHash(
+	section: SettingsSectionId,
+	options?: {
+		readonly subTab?: string | undefined;
+		readonly focusKey?: string | undefined;
+		readonly scopeType?: SettingScopeType | undefined;
+		readonly scopeId?: string | null | undefined;
+	},
+): string {
+	const params = new URLSearchParams();
+	if (options?.subTab) params.set("tab", options.subTab);
+	if (options?.focusKey) params.set("focus", options.focusKey);
+	if (options?.scopeType) {
+		params.set("scope", options.scopeId ? `${options.scopeType}:${options.scopeId}` : options.scopeType);
+	}
+	const qs = params.toString();
+	return qs ? `settings/${section}?${qs}` : `settings/${section}`;
+}
+
+export function settingsSectionTitle(section: SettingsSectionId): string {
+	return SETTINGS_SECTIONS.find((item) => item.id === section)?.titleRu ?? "Настройки";
+}
+
+export function openSettingsSection(
+	section: SettingsSectionId,
+	options?: {
+		readonly subTab?: string | undefined;
+		readonly focusKey?: string | undefined;
+		readonly scopeType?: SettingScopeType | undefined;
+		readonly scopeId?: string | null | undefined;
+	},
+): void {
+	if (typeof window === "undefined") return;
+	window.location.hash = settingsSectionHash(section, options);
+}
+
+export function resolveLegacyTabToSection(tab: string): SettingsSectionId {
+	return resolveLegacyTabToSettingsTarget(tab).section;
 }
 
 /**

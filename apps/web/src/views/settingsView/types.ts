@@ -1,23 +1,12 @@
 /**
  * @file apps/web/src/views/settingsView/types.ts
- * @description Layer 0: Contracts, types, and tab definitions for SettingsView.
+ * @description Layer 0: Contracts and types for SettingsView.
  */
 
 import type React from "react";
 import type { DentalPricelistAnalysisResponse } from "@dental/shared";
 import type { SettingsTabGroup, SettingsTab as SettingsTabId } from "../../AppConstants";
 import type { WorkspaceFeatureFlags } from "../../hooks/useWorkspaceProfile";
-import type { SettingsRoleMode } from "./settingsRoleTabs.js";
-
-export type { SettingsRoleMode };
-export { DOCTOR_TABS, ADMIN_TABS, OWNER_TABS, ENTERPRISE_ADVANCED_TABS } from "./settingsRoleTabs.js";
-
-export const SETTINGS_ROLE_LABELS: Record<SettingsRoleMode, string> = {
-	doctor: "Кабинет врача",
-	admin: "Ресепшен и смены",
-	owner: "Управление клиникой",
-	all: "Полный каталог",
-};
 
 export type CanonicalSettingsTabId = "clinic" | "prices" | "staff" | "hardware" | "imports";
 
@@ -59,34 +48,9 @@ export interface SettingsViewProps {
 	[key: string]: unknown;
 }
 
-export interface SettingsNavigationSidebarProps {
-	typedSettingsTabs: Array<{ id: SettingsTabId; title: string; group: SettingsTabGroup }>;
-	settingsTab: SettingsTabId | string;
-	selectSettingsTab: (tabId: SettingsTabId | string) => void;
-	handleSettingsTabKeyDown: (event: React.KeyboardEvent<HTMLButtonElement>, tabId: SettingsTabId) => void;
-	activeSettingsTabButtonRef?: React.RefObject<HTMLButtonElement | null> | undefined;
-	settingsTabButtonId: (tabId: SettingsTabId) => string;
-	settingsTabPanelId: (tabId: SettingsTabId) => string;
-}
-
 export interface SettingsClinicGeneralTabProps {
 	props: Record<string, unknown>;
 	settingsTab?: string;
-}
-
-export interface SettingsSecuritySettingsProps {
-	readonly adminSecretScopeWarning?: React.ReactNode | undefined;
-	readonly telegramAdminSecretDraft?: string | undefined;
-	readonly adminSecretReady?: boolean | undefined;
-	readonly [key: string]: unknown;
-}
-
-export interface SettingsSecurityAndBackupTabProps {
-	settingsProps: SettingsSecuritySettingsProps | Record<string, unknown>;
-	telegramAdminSecretSession?: boolean | undefined;
-	setTelegramAdminSecretDraft?: ((value: string) => void) | undefined;
-	unlockTelegramAdminSession?: (() => void) | undefined;
-	lockTelegramAdminSession?: (() => void) | undefined;
 }
 
 export interface SettingsViewLogicBag {
@@ -95,10 +59,6 @@ export interface SettingsViewLogicBag {
 	setSettingsTab?: ((tab: string) => void) | undefined;
 	settingsTab?: string | undefined;
 	settingsTabs?: SettingsTabItem[] | undefined;
-	telegramAdminSecretSession?: boolean | undefined;
-	setTelegramAdminSecretDraft?: ((draft: string) => void) | undefined;
-	unlockTelegramAdminSession?: (() => void) | undefined;
-	lockTelegramAdminSession?: (() => void) | undefined;
 	pricelistAnalysis?: DentalPricelistAnalysisResponse | null | undefined;
 	pricelistImageNote?: string | undefined;
 	pricelistWarningsText?: ((warnings: unknown[]) => string) | undefined;

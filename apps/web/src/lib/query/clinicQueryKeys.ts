@@ -71,6 +71,38 @@ export const clinicQueryKeys = {
 		icd10: () => ["clinic", "static", "icd10"] as const,
 		templates: (orgId: string) => ["clinic", orgId, "catalog", "templates"] as const,
 	},
+	settings: {
+		all: (orgId: string) => ["clinic", orgId, "settings"] as const,
+		resolved: (
+			orgId: string,
+			params: {
+				readonly branchId?: string | null | undefined;
+				readonly workstationId?: string | null | undefined;
+				readonly section?: string | null | undefined;
+			} = {},
+		) =>
+			[
+				"clinic",
+				orgId,
+				"settings",
+				"resolved",
+				{
+					...(params.branchId ? { branchId: params.branchId } : {}),
+					...(params.workstationId ? { workstationId: params.workstationId } : {}),
+					...(params.section ? { section: params.section } : {}),
+				},
+			] as const,
+		branches: (orgId: string) => ["clinic", orgId, "settings", "branches"] as const,
+		workstations: (orgId: string) => ["clinic", orgId, "settings", "workstations"] as const,
+		audit: (orgId: string, settingKey?: string | undefined) =>
+			[
+				"clinic",
+				orgId,
+				"settings",
+				"audit",
+				...(settingKey ? [settingKey] : []),
+			] as const,
+	},
 } as const;
 
 /**

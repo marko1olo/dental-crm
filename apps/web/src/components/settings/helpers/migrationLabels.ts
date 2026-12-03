@@ -1,5 +1,5 @@
 import type { MigrationAutopilotOperatorScriptAction, StaffRole } from "@dental/shared";
-import { viewLabels as workspaceViewLabels } from "../../../workspaceShell";
+import { viewLabels as workspaceViewLabels } from "../../../utils/routeUtils";
 
 export const viewLabels = workspaceViewLabels as Record<string, string>;
 export const staffCreationRoles: StaffRole[] = ["doctor", "administrator", "assistant", "manager"];

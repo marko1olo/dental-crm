@@ -16,6 +16,7 @@ import {
 	MessageSquare,
 	Mic,
 	MicOff,
+	Moon,
 	Package,
 	ScanLine,
 	Search,
@@ -23,13 +24,19 @@ import {
 	Sliders,
 	Sparkles,
 	Stethoscope,
+	Sun,
 	UserPlus,
 	Users,
 	X,
+	Zap,
 } from "lucide-react";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Patient } from "@dental/shared";
+import { SETTINGS_SECTIONS, searchSettingsRegistry } from "@dental/shared/settings";
+import { applyLowSpecOverrideToDom } from "../hooks/useHardwareSettings";
+import { applyThemeToRoot, resolveTheme } from "../lib/themeClasses";
+import { useThemeStore } from "../store/themeStore";
 import { useAppStore } from "../store/appStore";
 import { useSettingsStore } from "../store/settingsStore";
 import { useWorkspaceProfile } from "../hooks/useWorkspaceProfile";
@@ -421,6 +428,66 @@ export function Omnibar() {
 					}
 				},
 			},
+			{
+				id: "settings-quick-theme-dark",
+				title: "Переключить тему на тёмную",
+				keywords: "темная ночной режим тема оформление",
+				icon: <Moon />,
+				category: "Настройки",
+				action: () => {
+					useThemeStore.getState().setThemeMode("dark");
+					if (typeof document !== "undefined") {
+						const state = useThemeStore.getState();
+						applyThemeToRoot(
+							document.documentElement,
+							resolveTheme("dark", true, {
+								isAccessibilityMode: state.isAccessibilityMode,
+								a11yFontSize: state.a11yFontSize,
+							}),
+						);
+					}
+				},
+			},
+			{
+				id: "settings-quick-theme-light",
+				title: "Переключить тему на светлую",
+				keywords: "светлая дневная тема оформление",
+				icon: <Sun />,
+				category: "Настройки",
+				action: () => {
+					useThemeStore.getState().setThemeMode("light");
+					if (typeof document !== "undefined") {
+						const state = useThemeStore.getState();
+						applyThemeToRoot(
+							document.documentElement,
+							resolveTheme("light", false, {
+								isAccessibilityMode: state.isAccessibilityMode,
+								a11yFontSize: state.a11yFontSize,
+							}),
+						);
+					}
+				},
+			},
+			{
+				id: "settings-quick-lowspec-on",
+				title: "Включить режим слабого компьютера",
+				keywords: "тормозит лаги размытие блюр производительность ускорить",
+				icon: <Zap />,
+				category: "Настройки",
+				action: () => {
+					applyLowSpecOverrideToDom("force_low_spec");
+				},
+			},
+			{
+				id: "settings-quick-lowspec-auto",
+				title: "Автоматический режим графики",
+				keywords: "тормозит производительность графика восстановить",
+				icon: <Zap />,
+				category: "Настройки",
+				action: () => {
+					applyLowSpecOverrideToDom("auto");
+				},
+			},
 		];
 		return list;
 	}, [
@@ -461,15 +528,54 @@ export function Omnibar() {
 		});
 	}, [query, mergedPatients, setActivePatientId, setCurrentView]);
 
+	const settingsResults = useMemo(() => {
+		const q = query.trim();
+		if (q.length < 2) {
+			return [];
+		}
+		const matches = searchSettingsRegistry({
+			query: q,
+			role: selectedWorkspaceRole,
+			clinicMode: effectiveClinicMode ?? undefined,
+			isSoloDoctor: effectiveClinicMode === "solo_doctor",
+			limit: 8,
+		});
+		return matches.map((res) => {
+			const sectionTitle =
+				SETTINGS_SECTIONS.find((s) => s.id === res.definition.section)?.titleRu ??
+				"Настройки";
+			return {
+				id: `setting-${res.definition.key}`,
+				title: `${res.definition.titleRu} (${sectionTitle})`,
+				icon: <Settings />,
+				category: "Настройки",
+				action: () => {
+					setCurrentView("settings");
+					if (typeof window !== "undefined") {
+						window.location.hash = `settings/${res.definition.section}?focus=${encodeURIComponent(res.definition.key)}`;
+					}
+				},
+			};
+		});
+	}, [query, selectedWorkspaceRole, effectiveClinicMode, setCurrentView]);
+
 	const filteredCommands = useMemo(() => {
-		const q = (query ?? "").toLowerCase().trim();
-		const matchedCommands = (commands ?? []).filter(
-			(cmd) =>
-				(cmd?.title ?? "").toLowerCase().includes(q) ||
-				(cmd?.category ?? "").toLowerCase().includes(q),
-		);
-		return [...patientResults, ...matchedCommands];
-	}, [commands, query, patientResults]);
+		const q = (query ?? "").toLowerCase().replace(/ё/g, "е").trim();
+		const matchedCommands = (commands ?? []).filter((cmd) => {
+			const titleNorm = (cmd?.title ?? "").toLowerCase().replace(/ё/g, "е");
+			const catNorm = (cmd?.category ?? "").toLowerCase().replace(/ё/g, "е");
+			const kwNorm =
+				"keywords" in cmd && typeof cmd.keywords === "string"
+					? cmd.keywords.toLowerCase().replace(/ё/g, "е")
+					: "";
+			return (
+				titleNorm.includes(q) ||
+				catNorm.includes(q) ||
+				kwNorm.includes(q)
+			);
+		});
+		return [...patientResults, ...settingsResults, ...matchedCommands];
+	}, [commands, query, patientResults, settingsResults]);
 
 	useEffect(() => {
 		if (!isOmnibarOpen) {

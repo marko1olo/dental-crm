@@ -378,28 +378,30 @@
 	font-weight: 700;
 }
 
-/* Ensure no system buttonface leakage */
-.settings-zone button {
-	font-family: inherit;
-}
+/* Ensure no system buttonface leakage inside @layer legacy so UI Kit utilities always win */
+@layer legacy {
+	.settings-zone button {
+		font-family: inherit;
+	}
 
-.settings-zone input:not([type="checkbox"]):not([type="radio"]),
-.settings-zone select {
-	height: 36px;
-	min-height: 36px;
-	border-radius: 12px;
-	border: 1px solid var(--line);
-	background: var(--paper);
-	color: var(--ink);
-	font-size: 13px;
-	padding: 0 12px;
-	box-sizing: border-box;
-	transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
+	.settings-zone input:not([type="checkbox"]):not([type="radio"]),
+	.settings-zone select {
+		height: 36px;
+		min-height: 36px;
+		border-radius: 12px;
+		border: 1px solid var(--line);
+		background: var(--paper);
+		color: var(--ink);
+		font-size: 13px;
+		padding: 0 12px;
+		box-sizing: border-box;
+		transition: border-color 0.15s ease, box-shadow 0.15s ease;
+	}
 
-.settings-zone input:not([type="checkbox"]):not([type="radio"]):focus,
-.settings-zone select:focus {
-	border-color: var(--primary);
-	outline: none;
-	box-shadow: 0 0 0 2px var(--teal-ring);
+	.settings-zone input:not([type="checkbox"]):not([type="radio"]):focus,
+	.settings-zone select:focus {
+		border-color: var(--primary);
+		outline: none;
+		box-shadow: 0 0 0 2px var(--teal-ring);
+	}
 }

@@ -4,8 +4,6 @@
  */
 
 import React from "react";
-import { ChevronDown } from "lucide-react";
-import { ErrorBoundary } from "../../../components/ErrorBoundary";
 import { AuditLogsPanel } from "../../../AuditLogsPanel";
 import { YandexCalendarSyncsWidget } from "../../../components/integrations/YandexCalendarSyncsWidget";
 import { MigrationWizard } from "../../../components/settings/MigrationWizard";
@@ -13,7 +11,6 @@ import { OfflineBackupVaultPanel } from "../../../components/settings/OfflineBac
 import { SettingsAiTab } from "../../../components/settings/SettingsAiTab";
 import { SettingsAuditTab } from "../../../components/settings/SettingsAuditTab";
 import { SettingsBpmnTab } from "../../../components/settings/SettingsBpmnTab";
-import { SettingsImportsTab } from "../../../components/settings/SettingsImportsTab";
 import { SettingsMarketingTab } from "../../../components/settings/SettingsMarketingTab";
 import { SettingsModulesTab } from "../../../components/settings/SettingsModulesTab";
 import { SettingsReportingTab } from "../../../components/settings/SettingsReportingTab";
@@ -63,17 +60,6 @@ export const SettingsOperationsTabContent: React.FC<SettingsOperationsTabContent
 					organizationId={orgId}
 					clinicName={clinicName}
 				/>
-				<details className="group rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] overflow-hidden">
-					<summary className="px-4 py-3 cursor-pointer text-xs font-bold text-[var(--muted)] hover:text-[var(--ink)] flex items-center justify-between select-none transition-colors">
-						<span>Расширенный режим: Индивидуальный импорт и ручные утилиты (legacy)</span>
-						<ChevronDown size={14} className="text-[var(--muted)] transition-transform duration-200 group-open:rotate-180" />
-					</summary>
-					<div className="p-4 border-t border-[var(--line)]">
-						<ErrorBoundary moduleName="Умный разбор выгрузки">
-							<SettingsImportsTab {...settingsProps} settingsTab={settingsTab} />
-						</ErrorBoundary>
-					</div>
-				</details>
 			</div>
 		);
 	}

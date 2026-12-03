@@ -1,10 +1,13 @@
 .settings-zone {
 	position: relative;
-	overflow-y: auto;
-	grid-template-columns: 260px minmax(0, 1fr);
-	align-items: start;
-	gap: 24px;
-	padding: 24px;
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	min-width: 0;
+	box-sizing: border-box;
+	overflow-x: clip;
+	gap: 16px;
+	padding: 20px;
 	background: var(--glass-bg);
 	backdrop-filter: var(--glass-blur);
 	border-radius: 16px;

@@ -1002,7 +1002,7 @@ flowchart LR
 
 #### Волна `S3` — Единая оболочка Настроек (9 разделов + Мгновенный поиск + `Ctrl+K` + RBAC 12)
 
-- **Пакет `S3-A` (Frontend `SettingsWorkspaceShell`, Поиск, Скоуп-бар, Dirty Save Bar):**
+- **Пакет `S3-A` (Frontend `SettingsWorkspaceShell`, Поиск, Скоуп-бар, Dirty Save Bar) — `✅ DONE (03.12.2026, VisualQA R2 8/8 ACCEPT, 30/30 + S3 PASS, 9 git rm)`:**
   - **Создать:**
     - `apps/web/src/features/settings-onboarding/shell/SettingsWorkspaceShell.tsx` (macOS/Linear Split-View `248px` сайдбар + рабочая область на ПК, Apple HIG Grouped List → Push Sub-View на `<= 768px`, 0 `framer-motion`!).
     - `SettingsSearchBar.tsx` (мгновенный поиск по 145 ключам из `SETTINGS_REGISTRY` + подсветка найденного поля на 2 сек).

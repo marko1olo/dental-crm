@@ -36,10 +36,6 @@ export const SettingsTabRenderer: React.FC<SettingsTabRendererProps> = ({
 	activeStaffUser,
 	logic,
 	flags,
-	telegramAdminSecretSession,
-	setTelegramAdminSecretDraft,
-	unlockTelegramAdminSession,
-	lockTelegramAdminSession,
 	pricelistAnalysis,
 	pricelistImageNote,
 	pricelistWarningsText,
@@ -72,10 +68,6 @@ export const SettingsTabRenderer: React.FC<SettingsTabRendererProps> = ({
 			<SettingsAdminTabContent
 				settingsTab={settingsTab}
 				settingsProps={settingsProps}
-				telegramAdminSecretSession={telegramAdminSecretSession}
-				setTelegramAdminSecretDraft={setTelegramAdminSecretDraft}
-				unlockTelegramAdminSession={unlockTelegramAdminSession}
-				lockTelegramAdminSession={lockTelegramAdminSession}
 			/>
 			<SettingsOperationsTabContent
 				settingsTab={settingsTab}

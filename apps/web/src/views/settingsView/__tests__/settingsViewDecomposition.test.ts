@@ -1,88 +1,47 @@
 /**
  * apps/web/src/views/settingsView/__tests__/settingsViewDecomposition.test.ts
  *
- * Test suite verifying SettingsView facade and submodules decomposition,
- * navigation menu, tab rendering, and file limit compliance (<= 80 lines facade).
+ * Verifies unified SettingsView -> SettingsWorkspaceShell architecture,
+ * design tokens, legacy compatibility, and removal of deprecated 4-mode switchers.
  */
 
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import {
-	DOCTOR_TABS,
-	ADMIN_TABS,
-	OWNER_TABS,
-	ENTERPRISE_ADVANCED_TABS,
-	SETTINGS_ROLE_LABELS,
-} from "../types.js";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SettingsView } from "../index.js";
-import { SettingsNavigationSidebar } from "../SettingsNavigationSidebar.js";
-import { SettingsNavigationMenu } from "../settingsNavigationMenu.js";
 import { SettingsClinicTab } from "../../../components/settings/SettingsClinicTab.js";
 import { SettingsClinicLegalSection } from "../../../components/settings/clinic/SettingsClinicLegalSection.js";
 import { AppLogicProvider } from "../../../contexts/AppLogicContext.js";
 import { selectSettingsTabHelper } from "../useSettingsViewLogic.js";
 
-describe("SettingsView Architecture & Decomposition", () => {
-	it("exposes SettingsView facade and renders SettingsNavigationMenu cleanly", () => {
-		assert.equal(typeof SettingsView, "function");
-		let selectedMode: string | null = null;
-		const menuHtml = renderToStaticMarkup(
-			React.createElement(SettingsNavigationMenu, {
-				roleMode: "all",
-				setRoleMode: (m) => {
-					selectedMode = m;
-				},
-				selectSettingsTab: () => {},
-			}),
-		);
-		assert.equal(selectedMode, null);
-		assert.equal(menuHtml.includes("Настройки клиники"), true);
-		assert.equal(menuHtml.includes("settings-segmented-strip"), true);
-		assert.equal(menuHtml.includes("h-9 min-h-[36px] max-h-[36px] p-0.5 rounded-xl"), true);
-	});
-
-	it("renders SettingsNavigationSidebar with active/inactive tabs and clean design tokens", () => {
-		const tabs = [
-			{ id: "clinic", label: "Клиника", description: "Профиль", group: "core" },
-			{ id: "prices", label: "Прейскурант", description: "Услуги", group: "core" },
-		] as Parameters<typeof SettingsNavigationSidebar>[0]["typedSettingsTabs"];
-
+describe("SettingsView Unified Shell Architecture", () => {
+	it("renders SettingsView via unified SettingsWorkspaceShell without legacy 4-mode switcher", () => {
+		const queryClient = new QueryClient({
+			defaultOptions: { queries: { retry: false } },
+		});
 		const html = renderToStaticMarkup(
-			React.createElement(SettingsNavigationSidebar, {
-				typedSettingsTabs: tabs,
-				settingsTab: "clinic",
-				selectSettingsTab: () => {},
-				handleSettingsTabKeyDown: () => {},
-				activeSettingsTabButtonRef: { current: null },
-				settingsTabButtonId: (id: string) => `tab-${id}`,
-				settingsTabPanelId: (id: string) => `panel-${id}`,
-			}),
+			React.createElement(
+				QueryClientProvider,
+				{ client: queryClient },
+				React.createElement(
+					AppLogicProvider,
+					{ value: {} as Parameters<typeof AppLogicProvider>[0]["value"] },
+					React.createElement(SettingsView, {
+						activeStaffUser: { id: "u-1", role: "owner", fullName: "Орлов А.В." },
+					}),
+				),
+			),
 		);
-		assert.equal(html.includes('role="tab"'), true);
-		assert.equal(html.includes('aria-selected="true"'), true);
-		assert.equal(html.includes('aria-selected="false"'), true);
-		assert.equal(html.includes("h-9 min-h-[36px] px-3 rounded-xl"), true);
-		assert.equal(html.includes("text-[var(--primary)]"), true);
-		assert.equal(html.includes("text-[var(--ink-muted)]"), true);
-	});
-
-	it("properly separates roles into DOCTOR_TABS, ADMIN_TABS, OWNER_TABS, and ENTERPRISE_ADVANCED_TABS sets", () => {
-		assert.strictEqual(DOCTOR_TABS.has("profile"), true);
-		assert.strictEqual(DOCTOR_TABS.has("protocols"), true);
-		assert.strictEqual(DOCTOR_TABS.has("audit"), false);
-
-		assert.strictEqual(ADMIN_TABS.has("staff"), true);
-		assert.strictEqual(ADMIN_TABS.has("booking"), true);
-
-		assert.strictEqual(OWNER_TABS.has("clinic"), true);
-		assert.strictEqual(OWNER_TABS.has("prices"), true);
-		assert.strictEqual(OWNER_TABS.has("audit"), true);
-
-		assert.strictEqual(ENTERPRISE_ADVANCED_TABS.has("bpmn"), true);
-		assert.strictEqual(ENTERPRISE_ADVANCED_TABS.has("sources"), true);
-		assert.strictEqual(SETTINGS_ROLE_LABELS.owner, "Управление клиникой");
+		assert.equal(html.includes('data-testid="settings-view"'), true);
+		assert.equal(html.includes("Настройки клиники"), true);
+		assert.equal(html.includes('data-testid="settings-search-input"'), true);
+		assert.equal(html.includes('data-testid="settings-nav-profile"'), true);
+		assert.equal(html.includes('data-testid="settings-nav-clinic"'), true);
+		assert.equal(html.includes('data-testid="settings-nav-it_admin"'), false);
+		assert.equal(html.includes("btn-settings-role-doctor"), false);
+		assert.equal(html.includes("x-dente-admin-secret"), false);
 	});
 
 	it("renders SettingsClinicTab and SettingsClinicLegalSection without hardcoded light-grey leaks", () => {

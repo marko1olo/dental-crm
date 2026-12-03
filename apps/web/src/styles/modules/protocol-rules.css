@@ -21,12 +21,12 @@
 .settings-zone {
 	position: relative;
 	overflow-y: auto;
-	background: #f7fbf9;
+	background: var(--paper);
 	border: 1px solid var(--line);
 	border-radius: 8px;
-	display: grid;
+	display: flex;
+	flex-direction: column;
 	gap: 14px;
-	grid-template-columns: minmax(0, 1fr);
 	min-width: 0;
 	padding: 16px;
 }
