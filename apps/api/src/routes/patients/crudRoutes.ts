@@ -13,6 +13,7 @@ import {
 	queryPatientDuplicateCandidates,
 	updatePatientInDb,
 } from "../../db/patientsQuery.js";
+import { decodeTimestampIdCursor } from "../../db/keysetPagination.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import {
 	evaluateClinicalAccess,
@@ -101,15 +102,14 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 				: searchRaw
 					? 50
 					: undefined;
-		const queryOffsetVal = readQueryField(request.query, "offset");
-		const rawOffset =
-			queryOffsetVal !== undefined
-				? Number.parseInt(String(queryOffsetVal), 10)
-				: undefined;
-		const offset =
-			rawOffset !== undefined && Number.isFinite(rawOffset) && rawOffset >= 0
-				? rawOffset
-				: undefined;
+		const queryCursorVal = readQueryField(request.query, "cursor");
+		const parsedCursor =
+			typeof queryCursorVal === "string"
+				? decodeTimestampIdCursor(queryCursorVal)
+				: null;
+		const cursor = parsedCursor
+			? { createdAt: parsedCursor.ts, id: parsedCursor.id }
+			: undefined;
 		const includeMergedVal = readQueryField(request.query, "includeMerged");
 
 		try {
@@ -121,7 +121,7 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 							includeMergedVal === true || includeMergedVal === "true",
 						search: searchRaw || undefined,
 						limit,
-						offset,
+						cursor,
 					},
 					tx,
 				),

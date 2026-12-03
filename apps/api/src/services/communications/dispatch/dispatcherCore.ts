@@ -5,7 +5,8 @@
  */
 
 import { and, eq, inArray, lt, or, sql } from "drizzle-orm";
-import { type TenantDb, withSuperuserBypass, withTenantCtx } from "../../../db/rls.js";
+import { type TenantDb, withTenantCtx } from "../../../db/rls.js";
+import { forEachActiveOrganization } from "../../../db/tenantIterator.js";
 import { communicationOutbox, communicationTasks } from "../../../db/schema.js";
 import {
 	type CommunicationChannelCode,
@@ -429,26 +430,43 @@ export async function listOutboxOrganizations(
 	stuckLockMinutes: number,
 ): Promise<string[]> {
 	const stuckThreshold = new Date(now.getTime() - stuckLockMinutes * 60_000);
-	const rows = await withSuperuserBypass(async (tx) =>
-		tx
-			.select({ organizationId: communicationOutbox.organizationId })
-			.from(communicationOutbox)
-			.where(
-				or(
-					eq(communicationOutbox.status, "queued" as const),
+	const orgDue = await forEachActiveOrganization(
+		async (orgId, tx) => {
+			const [row] = await tx
+				.select({
+					earliestAttemptAt: sql<Date | string | null>`min(${communicationOutbox.nextAttemptAt})`,
+				})
+				.from(communicationOutbox)
+				.where(
 					and(
-						eq(communicationOutbox.status, "sending" as const),
+						eq(communicationOutbox.organizationId, orgId),
 						or(
-							lt(communicationOutbox.lockedAt, stuckThreshold),
-							sql`${communicationOutbox.lockedAt} IS NULL`,
+							eq(communicationOutbox.status, "queued" as const),
+							and(
+								eq(communicationOutbox.status, "sending" as const),
+								or(
+									lt(communicationOutbox.lockedAt, stuckThreshold),
+									sql`${communicationOutbox.lockedAt} IS NULL`,
+								),
+							),
 						),
 					),
-				),
-			)
-			.groupBy(communicationOutbox.organizationId)
-			.orderBy(sql`min(${communicationOutbox.nextAttemptAt}) asc nulls first`),
+				)
+				.having(sql`count(*) > 0`);
+			return row ? { orgId, earliestAttemptAt: row.earliestAttemptAt } : null;
+		},
+		{ mode: "read_only" },
 	);
-	return rows.map((row) => row.organizationId);
+	return orgDue
+		.map((entry) => entry.result)
+		.filter((item): item is { orgId: string; earliestAttemptAt: Date | string | null } => item !== null)
+		.sort((a, b) => {
+			if (a.earliestAttemptAt === null && b.earliestAttemptAt === null) return 0;
+			if (a.earliestAttemptAt === null) return -1;
+			if (b.earliestAttemptAt === null) return 1;
+			return new Date(a.earliestAttemptAt).getTime() - new Date(b.earliestAttemptAt).getTime();
+		})
+		.map((item) => item.orgId);
 }
 
 /**

@@ -163,14 +163,14 @@ export class RouteSyncQueueManager {
 	public static async getDeadLetterSyncJobs(params: {
 		organizationId: string;
 		limit?: number | undefined;
-		offset?: number | undefined;
+		cursor?: string | undefined;
 	}): Promise<SystemBackgroundJob[]> {
 		return await TaskQueueService.listJobs({
 			organizationId: params.organizationId,
 			queueName: SYNC_QUEUE_NAME,
 			status: "dead_letter",
 			limit: params.limit ?? 50,
-			offset: params.offset ?? 0,
+			cursor: params.cursor,
 		});
 	}
 

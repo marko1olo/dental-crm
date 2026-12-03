@@ -36,7 +36,8 @@
  */
 
 import { and, eq, gte, lte, isNull, sql } from "drizzle-orm";
-import { onTenantTxCommit, withSavepoint, withSuperuserBypass, withTenantCtx, type TenantDb } from "../db/rls.js";
+import { onTenantTxCommit, withSavepoint, withTenantCtx, type TenantDb } from "../db/rls.js";
+import { forEachActiveOrganization } from "../db/tenantIterator.js";
 import {
 	appointments,
 	clinics,
@@ -270,13 +271,24 @@ export async function processInboundEvents(
 		problems: [] as string[],
 	};
 
-	const pendingEvents = await withSuperuserBypass(async (tx) =>
-		tx
-			.select()
-			.from(messengerInboundEvents)
-			.where(isNull(messengerInboundEvents.processedAt))
-			.orderBy(messengerInboundEvents.createdAt)
-			.limit(limit),
+	const pendingEvents: InboundEventRow[] = [];
+	await forEachActiveOrganization(
+		async (orgId, tx) => {
+			if (pendingEvents.length >= limit) return;
+			const rows = await tx
+				.select()
+				.from(messengerInboundEvents)
+				.where(
+					and(
+						eq(messengerInboundEvents.organizationId, orgId),
+						isNull(messengerInboundEvents.processedAt),
+					),
+				)
+				.orderBy(messengerInboundEvents.createdAt)
+				.limit(limit - pendingEvents.length);
+			pendingEvents.push(...rows);
+		},
+		{ mode: "read_only" },
 	);
 
 	for (const event of pendingEvents) {

@@ -1,5 +1,9 @@
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import {
+	buildDescTimestampIdKeysetCondition,
+	decodeTimestampIdCursor,
+} from "../../../../db/keysetPagination.js";
 import { withTenantReadCtx, type TenantDb } from "../../../../db/rls.js";
 import { treatmentPlans } from "../../../../db/schema.js";
 import { listTreatmentPlansQuerySchema } from "./schemas.js";
@@ -23,7 +27,7 @@ export async function handleListTreatmentPlans(
 		});
 	}
 
-	const { patientId, status, limit, offset } = parsed.data;
+	const { patientId, status, limit, cursor } = parsed.data;
 
 	const conditions = [eq(treatmentPlans.organizationId, organizationId)];
 	if (patientId) {
@@ -31,6 +35,14 @@ export async function handleListTreatmentPlans(
 	}
 	if (status) {
 		conditions.push(eq(treatmentPlans.status, status));
+	}
+	const cursorCond = buildDescTimestampIdKeysetCondition(
+		treatmentPlans.createdAt,
+		treatmentPlans.id,
+		decodeTimestampIdCursor(cursor),
+	);
+	if (cursorCond) {
+		conditions.push(cursorCond);
 	}
 
 	const run = async (executor: TenantDb) =>
@@ -54,9 +66,8 @@ export async function handleListTreatmentPlans(
 			})
 			.from(treatmentPlans)
 			.where(and(...conditions))
-			.orderBy(desc(treatmentPlans.createdAt))
-			.limit(limit)
-			.offset(offset);
+			.orderBy(desc(treatmentPlans.createdAt), desc(treatmentPlans.id))
+			.limit(limit);
 
 	const plans = tx ? await run(tx) : await withTenantReadCtx(organizationId, run);
 

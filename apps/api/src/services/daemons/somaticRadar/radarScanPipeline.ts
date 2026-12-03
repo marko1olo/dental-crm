@@ -1,5 +1,6 @@
 import { and, desc, eq, gte, inArray, lte, or } from "drizzle-orm";
-import { type TenantDb, withSuperuserBypass, withTenantCtx } from "../../../db/rls.js";
+import { type TenantDb, withTenantCtx } from "../../../db/rls.js";
+import { listActiveOrganizationIds } from "../../../db/tenantIterator.js";
 import {
 	appointments,
 	electronicPrescriptionItems,
@@ -48,8 +49,13 @@ export async function runSomaticRadarScan(options?: {
 
 		const orgIdFilter = options?.organizationId;
 
-		const runScan = async (tx: TenantDb) => {
+		const orgIdsToScan = orgIdFilter
+			? [orgIdFilter]
+			: await listActiveOrganizationIds();
+
+		const runScanForOrg = async (tx: TenantDb, scopeOrgId: string) => {
 			const apptConditions = [
+				eq(appointments.organizationId, scopeOrgId),
 				gte(appointments.startsAt, dayStart),
 				lte(appointments.startsAt, dayEnd),
 				or(
@@ -59,9 +65,6 @@ export async function runSomaticRadarScan(options?: {
 					eq(appointments.status, "in_treatment"),
 				),
 			];
-			if (orgIdFilter) {
-				apptConditions.push(eq(appointments.organizationId, orgIdFilter));
-			}
 
 			// 1. Fetch all appointments scheduled for today
 			const todayAppointments = await tx
@@ -114,17 +117,19 @@ export async function runSomaticRadarScan(options?: {
 				};
 			}
 
-			const allergyConditions = [inArray(patientDrugAllergies.patientId, patientIds)];
+			const allergyConditions = [
+				eq(patientDrugAllergies.organizationId, scopeOrgId),
+				inArray(patientDrugAllergies.patientId, patientIds),
+			];
 			const visitConditions = [
+				eq(visits.organizationId, scopeOrgId),
 				inArray(visits.patientId, patientIds),
 				gte(visits.createdAt, lookbackStart),
 			];
-			const rxConditions = [inArray(electronicPrescriptions.patientId, patientIds)];
-			if (orgIdFilter) {
-				allergyConditions.push(eq(patientDrugAllergies.organizationId, orgIdFilter));
-				visitConditions.push(eq(visits.organizationId, orgIdFilter));
-				rxConditions.push(eq(electronicPrescriptions.organizationId, orgIdFilter));
-			}
+			const rxConditions = [
+				eq(electronicPrescriptions.organizationId, scopeOrgId),
+				inArray(electronicPrescriptions.patientId, patientIds),
+			];
 
 			const visitLimit = Math.min(Math.max(patientIds.length * 10, 100), BATCH_VISITS_MAX_ROWS);
 
@@ -180,14 +185,15 @@ export async function runSomaticRadarScan(options?: {
 			};
 		};
 
-		const {
-			todayAppointments,
-			batchAllergies,
-			batchVisits,
-			batchPrescriptionItems,
-		} = orgIdFilter
-			? await withTenantCtx(orgIdFilter, runScan)
-			: await withSuperuserBypass(runScan);
+		const orgPayloads = await Promise.all(
+			orgIdsToScan.map((orgId) =>
+				withTenantCtx(orgId, (tx) => runScanForOrg(tx, orgId)),
+			),
+		);
+		const todayAppointments = orgPayloads.flatMap((p) => p.todayAppointments);
+		const batchAllergies = orgPayloads.flatMap((p) => p.batchAllergies);
+		const batchVisits = orgPayloads.flatMap((p) => p.batchVisits);
+		const batchPrescriptionItems = orgPayloads.flatMap((p) => p.batchPrescriptionItems);
 
 		if (todayAppointments.length === 0) {
 			return [];

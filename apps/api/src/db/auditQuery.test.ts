@@ -34,6 +34,8 @@ describe("recordAuditEventInDb", () => {
 				entityId: "patient-1",
 				action: "create",
 				reason: "test reason",
+				prevHash: null,
+				entryHash: null,
 				createdAt: mockDate,
 			},
 		]);
@@ -71,6 +73,8 @@ describe("recordAuditEventInDb", () => {
 				entityId: "doc-1",
 				action: "update",
 				reason: null,
+				prevHash: null,
+				entryHash: null,
 				createdAt: mockDate,
 			},
 		]);

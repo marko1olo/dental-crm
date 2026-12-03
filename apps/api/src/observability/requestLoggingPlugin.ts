@@ -21,6 +21,13 @@ import type {
 } from "fastify";
 import fp from "fastify-plugin";
 import { getRequestIdentity } from "../security/identity.js";
+import {
+	type DbTelemetryStore,
+	getDbTelemetryStore,
+	runWithDbTelemetry,
+} from "./dbTelemetry.js";
+
+const requestTelemetryStores = new WeakMap<FastifyRequest, DbTelemetryStore>();
 
 declare module "fastify" {
 	interface FastifyRequest {
@@ -50,8 +57,8 @@ export function extractClientIp(request: FastifyRequest): string {
 const requestLoggingPluginAsync: FastifyPluginAsync = async (
 	app: FastifyInstance,
 ) => {
-	// Hook 1: onRequest — Инициализация Correlation ID, таймера и заголовка ответа
-	app.addHook("onRequest", async (request: FastifyRequest, reply: FastifyReply) => {
+	// Hook 1: onRequest — Инициализация Correlation ID, таймера, dbQueryCount ALS и заголовка ответа
+	app.addHook("onRequest", (request: FastifyRequest, reply: FastifyReply, done) => {
 		const correlationId = resolveRequestCorrelationId(request);
 		request.correlationId = correlationId;
 		request.requestStartTimeMs = performance.now();
@@ -60,6 +67,28 @@ const requestLoggingPluginAsync: FastifyPluginAsync = async (
 		// Пробрасываем сквозной Correlation ID в исходящие заголовки ответа
 		reply.header(CORRELATION_ID_HEADER, correlationId);
 		reply.header(REQUEST_ID_HEADER, correlationId);
+
+		const telemetryStore: DbTelemetryStore = {
+			requestId: correlationId,
+			getOrganizationId: () => getRequestIdentity(request).organizationId ?? null,
+			incrementQueryCount: () => {
+				request.dbQueryCount = (request.dbQueryCount ?? 0) + 1;
+			},
+		};
+		requestTelemetryStores.set(request, telemetryStore);
+		runWithDbTelemetry(telemetryStore, done);
+	});
+
+	// Hook 1b: preHandler — Восстанавливает ALS-контекст dbTelemetry после асинхронного парсинга тела запроса
+	app.addHook("preHandler", (request: FastifyRequest, _reply: FastifyReply, done) => {
+		if (!getDbTelemetryStore()) {
+			const telemetryStore = requestTelemetryStores.get(request);
+			if (telemetryStore) {
+				runWithDbTelemetry(telemetryStore, done);
+				return;
+			}
+		}
+		done();
 	});
 
 	// Hook 2: onResponse — Структурированное логирование завершения HTTP-запроса

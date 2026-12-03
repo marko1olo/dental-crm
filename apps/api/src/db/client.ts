@@ -8,6 +8,11 @@ import { getHddDbPoolConfig } from "../lib/hddPerformanceConfig.js";
 import { registerMoneyTypeParsers } from "./moneyTypeParsers.js";
 import * as schema from "./schema.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
+import {
+	extractSqlTextFromQueryArgs,
+	getDbTelemetryStore,
+	recordExecutedDbQuery,
+} from "../observability/dbTelemetry.js";
 
 const logger = createApiLogger("dbPoolClient");
 
@@ -101,6 +106,87 @@ export const pool = new pg.Pool({
 	connectionTimeoutMillis: hddPoolConfig.connectionTimeoutMillis,
 	allowExitOnIdle: hddPoolConfig.allowExitOnIdle,
 	options: PG_POOL_SESSION_OPTIONS,
+});
+
+const instrumentedClients = new WeakSet<object>();
+
+function instrumentPoolClient(client: object): void {
+	if (instrumentedClients.has(client)) {
+		return;
+	}
+	const originalQuery = Reflect.get(client, "query");
+	if (typeof originalQuery !== "function") {
+		return;
+	}
+	instrumentedClients.add(client);
+	function instrumentedPgQuery(this: unknown, ...args: unknown[]): unknown {
+		const sqlText = extractSqlTextFromQueryArgs(args[0]);
+		const startedAt = performance.now();
+		const capturedStore = getDbTelemetryStore();
+		const lastArg = args[args.length - 1];
+		if (typeof lastArg === "function") {
+			const originalCallback = lastArg;
+			args[args.length - 1] = function wrappedPgCallback(
+				this: unknown,
+				err: unknown,
+				res: unknown,
+			): void {
+				recordExecutedDbQuery(
+					sqlText,
+					performance.now() - startedAt,
+					Boolean(err),
+					capturedStore,
+				);
+				Reflect.apply(originalCallback, this, [err, res]);
+			};
+			return Reflect.apply(originalQuery, this, args);
+		}
+		try {
+			const result = Reflect.apply(originalQuery, this, args);
+			if (result instanceof Promise) {
+				return result.then(
+					(resolved) => {
+						recordExecutedDbQuery(
+							sqlText,
+							performance.now() - startedAt,
+							false,
+							capturedStore,
+						);
+						return resolved;
+					},
+					(rejected: unknown) => {
+						recordExecutedDbQuery(
+							sqlText,
+							performance.now() - startedAt,
+							true,
+							capturedStore,
+						);
+						throw rejected;
+					},
+				);
+			}
+			recordExecutedDbQuery(
+				sqlText,
+				performance.now() - startedAt,
+				false,
+				capturedStore,
+			);
+			return result;
+		} catch (error) {
+			recordExecutedDbQuery(
+				sqlText,
+				performance.now() - startedAt,
+				true,
+				capturedStore,
+			);
+			throw error;
+		}
+	}
+	Reflect.set(client, "query", instrumentedPgQuery);
+}
+
+pool.on("connect", (client) => {
+	instrumentPoolClient(client);
 });
 
 pool.on("error", (err) => {

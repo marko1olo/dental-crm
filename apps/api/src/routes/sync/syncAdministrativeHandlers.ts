@@ -8,6 +8,10 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { and, desc, eq } from "drizzle-orm";
+import {
+	buildDescTimestampIdKeysetCondition,
+	decodeTimestampIdCursor,
+} from "../../db/keysetPagination.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import {
 	syncEntityVectors,
@@ -27,7 +31,7 @@ const replayJobSchema = z
 const listDlqQuerySchema = z
 	.object({
 		limit: z.coerce.number().int().min(1).max(200).optional(),
-		offset: z.coerce.number().int().min(0).optional(),
+		cursor: z.string().trim().max(120).optional(),
 	})
 	.strict();
 
@@ -36,7 +40,7 @@ const vectorAuditQuerySchema = z
 		entityKind: syncMutationEntityKindSchema.optional(),
 		entityId: z.string().min(1).optional(),
 		limit: z.coerce.number().int().min(1).max(200).optional(),
-		offset: z.coerce.number().int().min(0).optional(),
+		cursor: z.string().trim().max(120).optional(),
 	})
 	.strict();
 
@@ -79,28 +83,32 @@ export class SyncAdministrativeHandlers {
 			});
 		}
 		const limit = queryParsed.data.limit ?? 50;
-		const offset = queryParsed.data.offset ?? 0;
+		const cursor = queryParsed.data.cursor;
 
 		const deadLetterJobs = await RouteSyncQueueManager.getDeadLetterSyncJobs({
 			organizationId: orgId,
 			limit,
-			offset,
+			cursor,
 		});
 
+		const rejectedCursorCond = buildDescTimestampIdKeysetCondition(
+			syncIdempotencyRecords.createdAt,
+			syncIdempotencyRecords.id,
+			decodeTimestampIdCursor(cursor),
+		);
 		// Also fetch recent rejected idempotency records for complete audit
 		const rejectedRecords = await withTenantReadCtx(orgId, async (tx) => {
+			const conditions = [
+				eq(syncIdempotencyRecords.organizationId, orgId),
+				eq(syncIdempotencyRecords.action, "rejected"),
+			];
+			if (rejectedCursorCond) conditions.push(rejectedCursorCond);
 			return await tx
 				.select()
 				.from(syncIdempotencyRecords)
-				.where(
-					and(
-						eq(syncIdempotencyRecords.organizationId, orgId),
-						eq(syncIdempotencyRecords.action, "rejected"),
-					),
-				)
-				.orderBy(desc(syncIdempotencyRecords.createdAt))
-				.limit(limit)
-				.offset(offset);
+				.where(and(...conditions))
+				.orderBy(desc(syncIdempotencyRecords.createdAt), desc(syncIdempotencyRecords.id))
+				.limit(limit);
 		});
 
 		return reply.code(200).send({
@@ -166,7 +174,7 @@ export class SyncAdministrativeHandlers {
 			});
 		}
 		const limit = queryParsed.data.limit ?? 50;
-		const offset = queryParsed.data.offset ?? 0;
+		const cursor = decodeTimestampIdCursor(queryParsed.data.cursor);
 		const entityKind = queryParsed.data.entityKind;
 		const entityId = queryParsed.data.entityId;
 
@@ -178,14 +186,21 @@ export class SyncAdministrativeHandlers {
 			if (entityId) {
 				conditions.push(eq(syncEntityVectors.entityId, entityId));
 			}
+			const cursorCond = buildDescTimestampIdKeysetCondition(
+				syncEntityVectors.updatedAt,
+				syncEntityVectors.id,
+				cursor,
+			);
+			if (cursorCond) {
+				conditions.push(cursorCond);
+			}
 
 			return await tx
 				.select()
 				.from(syncEntityVectors)
 				.where(and(...conditions))
-				.orderBy(desc(syncEntityVectors.updatedAt))
-				.limit(limit)
-				.offset(offset);
+				.orderBy(desc(syncEntityVectors.updatedAt), desc(syncEntityVectors.id))
+				.limit(limit);
 		});
 
 		return reply.code(200).send({

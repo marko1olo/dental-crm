@@ -11,10 +11,14 @@
 
 import { Readable } from "node:stream";
 import { rublesToKopecks } from "@dental/shared";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { defineStreamRoute } from "../core/routeFactories.js";
+import {
+	buildAscTimestampIdKeysetCondition,
+	type TimestampIdCursor,
+} from "../db/keysetPagination.js";
 import { getPatientsFromDb } from "../db/patientsQuery.js";
 import { handleExportPricelist } from "./pricelist/handlersExportAndReprice.js";
 import { crmLeads } from "../db/schema.js";
@@ -114,7 +118,7 @@ export async function registerExportRoutes(app: FastifyInstance) {
 					const csvStream = Readable.from(
 						(async function* () {
 							yield "\uFEFFid,fullName,phone,birthDate,status,notes,balanceRub\n";
-							let offset = 0;
+							let cursor: { createdAt: string; id: string } | undefined;
 							let isFirstRow = true;
 
 							while (true) {
@@ -123,7 +127,7 @@ export async function registerExportRoutes(app: FastifyInstance) {
 										orgId,
 										{
 											limit: EXPORT_BATCH_SIZE,
-											offset,
+											cursor,
 										},
 										tx,
 									),
@@ -155,7 +159,12 @@ export async function registerExportRoutes(app: FastifyInstance) {
 								}
 
 								if (batch.length < EXPORT_BATCH_SIZE) break;
-								offset += batch.length;
+								const lastPatient = batch[batch.length - 1];
+								if (!lastPatient) break;
+								cursor = {
+									createdAt: lastPatient.createdAt,
+									id: lastPatient.id,
+								};
 							}
 						})(),
 					);
@@ -247,18 +256,26 @@ export async function registerExportRoutes(app: FastifyInstance) {
 					const csvStream = Readable.from(
 						(async function* () {
 							yield "\uFEFFid,name,phone,source,status,notes,expectedRevenue\n";
-							let offset = 0;
+							let cursor: TimestampIdCursor | undefined;
 							let isFirstRow = true;
 
 							while (true) {
+								const cursorCondition = buildAscTimestampIdKeysetCondition(
+									crmLeads.createdAt,
+									crmLeads.id,
+									cursor,
+								);
 								const batch = await runReadTx((tx) =>
 									tx
 										.select()
 										.from(crmLeads)
-										.where(eq(crmLeads.organizationId, orgId))
+										.where(
+											cursorCondition
+												? and(eq(crmLeads.organizationId, orgId), cursorCondition)
+												: eq(crmLeads.organizationId, orgId),
+										)
 										.orderBy(asc(crmLeads.createdAt), asc(crmLeads.id))
-										.limit(EXPORT_BATCH_SIZE)
-										.offset(offset),
+										.limit(EXPORT_BATCH_SIZE),
 								);
 								if (batch.length === 0) break;
 
@@ -284,7 +301,12 @@ export async function registerExportRoutes(app: FastifyInstance) {
 								}
 
 								if (batch.length < EXPORT_BATCH_SIZE) break;
-								offset += batch.length;
+								const lastLead = batch[batch.length - 1];
+								if (!lastLead) break;
+								cursor = {
+									ts: lastLead.createdAt,
+									id: lastLead.id,
+								};
 							}
 						})(),
 					);

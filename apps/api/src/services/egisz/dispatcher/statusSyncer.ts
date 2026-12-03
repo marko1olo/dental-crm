@@ -5,7 +5,8 @@
  */
 
 import { and, eq } from "drizzle-orm";
-import { withSuperuserBypass, withTenantCtx } from "../../../db/rls.js";
+import { withTenantCtx } from "../../../db/rls.js";
+import { forEachActiveOrganization } from "../../../db/tenantIterator.js";
 import { egiszLogs, egiszOutbox } from "../../../db/schema.js";
 import { appendEgiszAuditLog } from "../EgiszAuditService.js";
 import type { OiisGatewayClient } from "../OiisGatewayClient.js";
@@ -26,9 +27,9 @@ export async function syncPendingStatuses(
 ): Promise<number> {
 	let updatedCount = 0;
 
-	// 1. Sync egisz_outbox items in 'sending' state (read under tenant RLS or superuser bypass)
-	const sendingOutboxRows = await (organizationId
-		? withTenantCtx(organizationId, async (tx) =>
+	// 1. Sync egisz_outbox items in 'sending' state (read under tenant RLS)
+	const sendingOutboxRows = organizationId
+		? await withTenantCtx(organizationId, async (tx) =>
 				tx
 					.select()
 					.from(egiszOutbox)
@@ -40,13 +41,24 @@ export async function syncPendingStatuses(
 					)
 					.limit(50),
 			)
-		: withSuperuserBypass(async (tx) =>
-				tx
-					.select()
-					.from(egiszOutbox)
-					.where(eq(egiszOutbox.status, "sending"))
-					.limit(50),
-			));
+		: (
+				await forEachActiveOrganization(
+					async (orgId, tx) =>
+						tx
+							.select()
+							.from(egiszOutbox)
+							.where(
+								and(
+									eq(egiszOutbox.organizationId, orgId),
+									eq(egiszOutbox.status, "sending"),
+								),
+							)
+							.limit(50),
+					{ mode: "read_only" },
+				)
+			)
+				.flatMap((entry) => entry.result)
+				.slice(0, 50);
 
 	for (const row of sendingOutboxRows) {
 		if (!row.remdTransactionId) continue;
@@ -168,8 +180,8 @@ export async function syncPendingStatuses(
 	}
 
 	// 2. Sync legacy egisz_logs in 'Sent' state
-	const sentLogs = await (organizationId
-		? withTenantCtx(organizationId, async (tx) =>
+	const sentLogs = organizationId
+		? await withTenantCtx(organizationId, async (tx) =>
 				tx
 					.select()
 					.from(egiszLogs)
@@ -181,13 +193,24 @@ export async function syncPendingStatuses(
 					)
 					.limit(50),
 			)
-		: withSuperuserBypass(async (tx) =>
-				tx
-					.select()
-					.from(egiszLogs)
-					.where(eq(egiszLogs.status, "Sent"))
-					.limit(50),
-			));
+		: (
+				await forEachActiveOrganization(
+					async (orgId, tx) =>
+						tx
+							.select()
+							.from(egiszLogs)
+							.where(
+								and(
+									eq(egiszLogs.organizationId, orgId),
+									eq(egiszLogs.status, "Sent"),
+								),
+							)
+							.limit(50),
+					{ mode: "read_only" },
+				)
+			)
+				.flatMap((entry) => entry.result)
+				.slice(0, 50);
 
 	for (const log of sentLogs) {
 		if (!log.transactionId) continue;
@@ -204,7 +227,9 @@ export async function syncPendingStatuses(
 						.set({
 							status: statusRes.status === "Registered" ? "Accepted" : "Error",
 							errorDetails: {
-								...(log.errorDetails as Record<string, unknown>),
+								...(typeof log.errorDetails === "object" && log.errorDetails !== null && !Array.isArray(log.errorDetails)
+									? log.errorDetails
+									: {}),
 								remdDocumentId: statusRes.remdDocumentId,
 								statusDescription: statusRes.statusDescription,
 								statusCodeNsi: statusRes.statusCodeNsi,

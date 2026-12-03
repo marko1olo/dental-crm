@@ -12,7 +12,8 @@
 
 import { and, desc, eq, gte, lte, or } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
-import { withSuperuserBypass, withTenantReadCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
+import { forEachActiveOrganization } from "../../db/tenantIterator.js";
 import {
 	appointments,
 	patients,
@@ -67,12 +68,11 @@ export async function runWeeklyRetentionScan(options?: {
 
 		const orgMap = new Map<string, AbandonedTreatmentRecord[]>();
 
-		const runScan = async (tx: TenantDb) => {
-			// Get list of active patients
-			const conditions = [eq(patients.status, "active")];
-			if (options?.organizationId) {
-				conditions.push(eq(patients.organizationId, options.organizationId));
-			}
+		const runScanForOrg = async (tx: TenantDb, scopeOrgId: string) => {
+			const conditions = [
+				eq(patients.status, "active"),
+				eq(patients.organizationId, scopeOrgId),
+			];
 
 			const activePatients = await tx
 				.select({
@@ -202,9 +202,13 @@ export async function runWeeklyRetentionScan(options?: {
 		};
 
 		if (options?.organizationId) {
-			await withTenantReadCtx(options.organizationId, runScan);
+			const targetOrgId = options.organizationId;
+			await withTenantReadCtx(targetOrgId, (tx) => runScanForOrg(tx, targetOrgId));
 		} else {
-			await withSuperuserBypass(runScan);
+			await forEachActiveOrganization(
+				async (orgId, tx) => runScanForOrg(tx, orgId),
+				{ mode: "read_only" },
+			);
 		}
 
 		const summaries: WeeklyRetentionSummary[] = [];

@@ -28,9 +28,9 @@ import { z } from "zod";
 import { communicationCampaigns } from "../../db/communicationsSchema.js";
 import {
 	type TenantDb,
-	withSuperuserBypass,
 	withTenantCtx,
 } from "../../db/rls.js";
+import { forEachActiveOrganization } from "../../db/tenantIterator.js";
 import {
 	communicationOutbox,
 	communicationTemplates,
@@ -673,9 +673,14 @@ export async function completeFinishedCampaigns(
 			})
 			.from(communicationCampaigns)
 			.where(and(...scope));
-	const running = organizationId
+	const running: Array<{ id: string; organizationId: string }> = organizationId
 		? await withTenantCtx(organizationId, readRunning)
-		: await withSuperuserBypass(readRunning);
+		: (
+				await forEachActiveOrganization(
+					async (_orgId, tx) => readRunning(tx),
+					{ mode: "read_only" },
+				)
+			).flatMap((entry) => entry.result);
 	if (running.length === 0) return 0;
 
 	// Рассылки группируются по клинике: и остаток очереди, и закрытие выполняются
@@ -739,20 +744,23 @@ export async function completeFinishedCampaigns(
 export async function launchScheduledCampaigns(
 	now = new Date(),
 ): Promise<{ launched: number; problems: string[] }> {
-	const due = await withSuperuserBypass(async (tx) =>
-		tx
-			.select({
-				id: communicationCampaigns.id,
-				organizationId: communicationCampaigns.organizationId,
-			})
-			.from(communicationCampaigns)
-			.where(
-				and(
-					eq(communicationCampaigns.status, "scheduled"),
-					sql`${communicationCampaigns.scheduledAt} <= ${now}`,
+	const dueBatches = await forEachActiveOrganization(
+		async (_orgId, tx) =>
+			tx
+				.select({
+					id: communicationCampaigns.id,
+					organizationId: communicationCampaigns.organizationId,
+				})
+				.from(communicationCampaigns)
+				.where(
+					and(
+						eq(communicationCampaigns.status, "scheduled"),
+						sql`${communicationCampaigns.scheduledAt} <= ${now}`,
+					),
 				),
-			),
+		{ mode: "read_only" },
 	);
+	const due = dueBatches.flatMap((entry) => entry.result);
 
 	let launched = 0;
 	const problems: string[] = [];

@@ -30,6 +30,10 @@ import { and, asc, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { getCryptoProCliStatus } from "../../crypto/cryptoProCliEngine.js";
 import { outboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker.js";
 import { db } from "../../db/client.js";
+import {
+	buildDescTimestampIdKeysetCondition,
+	decodeTimestampIdCursor,
+} from "../../db/keysetPagination.js";
 import { withSavepoint, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { mdlpItems } from "../../db/schema.js";
 import { inventoryItems } from "../../db/schema/inventory.js";
@@ -744,12 +748,12 @@ export class MdlpDisposalService {
 			patientId?: string | null | undefined;
 			visitId?: string | null | undefined;
 			limit?: number | undefined;
-			offset?: number | undefined;
+			cursor?: string | undefined;
 		} = {},
 	): Promise<{ total: number; items: Record<string, unknown>[] }> {
 		const status = query.status ?? "all";
 		const limit = query.limit ?? 50;
-		const offset = query.offset ?? 0;
+		const parsedCursor = decodeTimestampIdCursor(query.cursor);
 
 		const conditions = [eq(mdlpItems.organizationId, orgId)];
 
@@ -777,14 +781,20 @@ export class MdlpDisposalService {
 			}
 		}
 
+		const cursorCond = buildDescTimestampIdKeysetCondition(
+			mdlpItems.createdAt,
+			mdlpItems.id,
+			parsedCursor,
+		);
+		const pageConditions = cursorCond ? [...conditions, cursorCond] : conditions;
+
 		const { itemsList, totalCount } = await withTenantReadCtx(orgId, async (tx) => {
 			const rows = await tx
 				.select()
 				.from(mdlpItems)
-				.where(and(...conditions))
-				.orderBy(desc(mdlpItems.createdAt))
-				.limit(limit)
-				.offset(offset);
+				.where(and(...pageConditions))
+				.orderBy(desc(mdlpItems.createdAt), desc(mdlpItems.id))
+				.limit(limit);
 
 			const countRows = await tx
 				.select({ count: sql<number>`count(*)::int` })

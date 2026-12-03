@@ -16,7 +16,8 @@
 
 import { and, eq, ilike, or, type SQL, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { onTenantTxCommit, withSavepoint, withSuperuserBypass, withTenantWriteCtx } from "../db/rls.js";
+import { onTenantTxCommit, withSavepoint, withTenantWriteCtx } from "../db/rls.js";
+import { forEachActiveOrganization } from "../db/tenantIterator.js";
 import {
 	auditEvents,
 	clinics,
@@ -664,9 +665,19 @@ export class TelephonyOutboxService {
 						);
 				});
 			} else {
-				await withSuperuserBypass(async (tx) => {
-					await tx.delete(systemBackgroundJobs).where(eq(systemBackgroundJobs.id, eventId));
-				});
+				await forEachActiveOrganization(
+					async (orgId, tx) => {
+						await tx
+							.delete(systemBackgroundJobs)
+							.where(
+								and(
+									eq(systemBackgroundJobs.id, eventId),
+									eq(systemBackgroundJobs.organizationId, orgId),
+								),
+							);
+					},
+					{ mode: "read_write" },
+				);
 			}
 			return true;
 		} catch (err) {

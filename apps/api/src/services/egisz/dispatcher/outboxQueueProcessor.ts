@@ -8,7 +8,8 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/client.js";
-import { withSuperuserBypass, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
+import { forEachActiveOrganization } from "../../../db/tenantIterator.js";
 import {
 	egiszOutbox,
 	type EgiszOutboxItem,
@@ -219,25 +220,19 @@ export class EgiszOutboxDispatcher {
 
 		// 1. Atomic stale lock recovery: recover items stuck in 'sending' without transaction ID for > 5 minutes
 		const staleThreshold = new Date(Date.now() - 5 * 60_000);
-		const recoverStaleInTx = async (tx: TenantDb): Promise<void> => {
-			const staleWhere = organizationId
-				? and(
-						eq(egiszOutbox.organizationId, organizationId),
-						eq(egiszOutbox.status, "sending"),
-						sql`${egiszOutbox.remdTransactionId} IS NULL`,
-						or(
-							lte(egiszOutbox.lockedAt, staleThreshold),
-							sql`${egiszOutbox.lockedAt} IS NULL`,
-						),
-					)
-				: and(
-						eq(egiszOutbox.status, "sending"),
-						sql`${egiszOutbox.remdTransactionId} IS NULL`,
-						or(
-							lte(egiszOutbox.lockedAt, staleThreshold),
-							sql`${egiszOutbox.lockedAt} IS NULL`,
-						),
-					);
+		const recoverStaleForOrg = async (
+			tx: TenantDb,
+			scopeOrgId: string,
+		): Promise<void> => {
+			const staleWhere = and(
+				eq(egiszOutbox.organizationId, scopeOrgId),
+				eq(egiszOutbox.status, "sending"),
+				sql`${egiszOutbox.remdTransactionId} IS NULL`,
+				or(
+					lte(egiszOutbox.lockedAt, staleThreshold),
+					sql`${egiszOutbox.lockedAt} IS NULL`,
+				),
+			);
 
 			const lockedStaleRows = await tx
 				.select({
@@ -261,147 +256,127 @@ export class EgiszOutboxDispatcher {
 				);
 				const recoveredAt = new Date();
 
-				const applyRecovery = async (tenantTx: TenantDb): Promise<void> => {
-					await tenantTx
-						.update(egiszOutbox)
-						.set({
-							status: nextStatus,
-							attempts: nextAttempt,
-							nextAttemptAt: new Date(recoveredAt.getTime() + (isTerminal ? 0 : delayMs)),
-							lastErrorClass: "StaleLockTimeout",
-							lastErrorMessage: "Сброс зависшей блокировки воркера (таймаут отправки > 5 мин)",
-							lockedAt: null,
-							lockedBy: null,
-							updatedAt: recoveredAt,
-						})
-						.where(
-							and(
-								eq(egiszOutbox.id, staleRow.id),
-								eq(egiszOutbox.organizationId, staleRow.organizationId),
-								eq(egiszOutbox.status, "sending"),
-							),
-						);
+				await tx
+					.update(egiszOutbox)
+					.set({
+						status: nextStatus,
+						attempts: nextAttempt,
+						nextAttemptAt: new Date(recoveredAt.getTime() + (isTerminal ? 0 : delayMs)),
+						lastErrorClass: "StaleLockTimeout",
+						lastErrorMessage: "Сброс зависшей блокировки воркера (таймаут отправки > 5 мин)",
+						lockedAt: null,
+						lockedBy: null,
+						updatedAt: recoveredAt,
+					})
+					.where(
+						and(
+							eq(egiszOutbox.id, staleRow.id),
+							eq(egiszOutbox.organizationId, scopeOrgId),
+							eq(egiszOutbox.status, "sending"),
+						),
+					);
 
-					await appendEgiszAuditLog(tenantTx, {
-						organizationId: staleRow.organizationId,
-						eventType: isTerminal ? "REMD_STALE_LOCK_EXHAUSTED" : "REMD_STALE_LOCK_RECOVERED",
-						entityType: "egisz_outbox",
-						entityId: staleRow.id,
-						patientId: staleRow.patientId,
-						payload: {
-							outboxId: staleRow.id,
-							visitId: staleRow.visitId,
-							previousAttempts: staleRow.attempts,
-							newAttempts: nextAttempt,
-							status: nextStatus,
-							retryScheduledInMs: isTerminal ? null : delayMs,
-						},
-					});
-				};
-
-				if (organizationId) {
-					await applyRecovery(tx);
-				} else {
-					await withTenantWriteCtx(staleRow.organizationId, applyRecovery);
-				}
+				await appendEgiszAuditLog(tx, {
+					organizationId: scopeOrgId,
+					eventType: isTerminal ? "REMD_STALE_LOCK_EXHAUSTED" : "REMD_STALE_LOCK_RECOVERED",
+					entityType: "egisz_outbox",
+					entityId: staleRow.id,
+					patientId: staleRow.patientId,
+					payload: {
+						outboxId: staleRow.id,
+						visitId: staleRow.visitId,
+						previousAttempts: staleRow.attempts,
+						newAttempts: nextAttempt,
+						status: nextStatus,
+						retryScheduledInMs: isTerminal ? null : delayMs,
+					},
+				});
 			}
 		};
 
 		if (organizationId) {
-			await withTenantWriteCtx(organizationId, recoverStaleInTx);
+			await withTenantWriteCtx(organizationId, (tx) =>
+				recoverStaleForOrg(tx, organizationId),
+			);
 		} else {
-			await withSuperuserBypass(recoverStaleInTx);
+			await forEachActiveOrganization(
+				async (orgId, tx) => recoverStaleForOrg(tx, orgId),
+				{ mode: "read_write" },
+			);
 		}
 
 		// 2. Atomic batch claim: SELECT ... FOR UPDATE SKIP LOCKED + UPDATE status='sending' in one ACID transaction
 		const claimNow = new Date();
 		const workerLock = `worker-${process.pid}-${claimNow.getTime()}-${randomUUID().slice(0, 8)}`;
 
-		const claimBatchInTx = async (tx: TenantDb): Promise<EgiszOutboxItem[]> => {
-			const dueWhere = organizationId
-				? and(
-						eq(egiszOutbox.organizationId, organizationId),
-						inArray(egiszOutbox.status, ["queued", "ready_for_dispatch", "failed"]),
-						or(isNull(egiszOutbox.nextAttemptAt), lte(egiszOutbox.nextAttemptAt, claimNow)),
-						sql`${egiszOutbox.attempts} < ${egiszOutbox.maxAttempts}`,
-					)
-				: and(
-						inArray(egiszOutbox.status, ["queued", "ready_for_dispatch", "failed"]),
-						or(isNull(egiszOutbox.nextAttemptAt), lte(egiszOutbox.nextAttemptAt, claimNow)),
-						sql`${egiszOutbox.attempts} < ${egiszOutbox.maxAttempts}`,
-					);
-
+		const claimBatchForOrg = async (
+			tx: TenantDb,
+			scopeOrgId: string,
+			remainingLimit: number,
+		): Promise<EgiszOutboxItem[]> => {
+			if (remainingLimit <= 0) return [];
 			const candidates = await tx
 				.select({
 					id: egiszOutbox.id,
 					organizationId: egiszOutbox.organizationId,
 				})
 				.from(egiszOutbox)
-				.where(dueWhere)
+				.where(
+					and(
+						eq(egiszOutbox.organizationId, scopeOrgId),
+						inArray(egiszOutbox.status, ["queued", "ready_for_dispatch", "failed"]),
+						or(isNull(egiszOutbox.nextAttemptAt), lte(egiszOutbox.nextAttemptAt, claimNow)),
+						sql`${egiszOutbox.attempts} < ${egiszOutbox.maxAttempts}`,
+					),
+				)
 				.orderBy(asc(egiszOutbox.nextAttemptAt), asc(egiszOutbox.createdAt))
-				.limit(limit)
+				.limit(remainingLimit)
 				.for("update", { skipLocked: true });
 
 			if (candidates.length === 0) {
 				return [];
 			}
 
-			if (organizationId) {
-				const ids = candidates.map((c) => c.id);
-				return tx
-					.update(egiszOutbox)
-					.set({
-						status: "sending",
-						lockedAt: claimNow,
-						lockedBy: workerLock,
-						updatedAt: claimNow,
-					})
-					.where(
-						and(
-							eq(egiszOutbox.organizationId, organizationId),
-							inArray(egiszOutbox.id, ids),
-							inArray(egiszOutbox.status, ["queued", "ready_for_dispatch", "failed"]),
-						),
-					)
-					.returning();
-			}
-
-			// Under superuser bypass, RLS WITH CHECK requires app.current_tenant per orgId on UPDATE
-			const idsByOrg = new Map<string, string[]>();
-			for (const candidate of candidates) {
-				const list = idsByOrg.get(candidate.organizationId) ?? [];
-				list.push(candidate.id);
-				idsByOrg.set(candidate.organizationId, list);
-			}
-
-			const claimedRows: EgiszOutboxItem[] = [];
-			for (const [orgId, ids] of idsByOrg.entries()) {
-				const orgClaimed = await withTenantWriteCtx(orgId, async (tenantTx) =>
-					tenantTx
-						.update(egiszOutbox)
-						.set({
-							status: "sending",
-							lockedAt: claimNow,
-							lockedBy: workerLock,
-							updatedAt: claimNow,
-						})
-						.where(
-							and(
-								eq(egiszOutbox.organizationId, orgId),
-								inArray(egiszOutbox.id, ids),
-								inArray(egiszOutbox.status, ["queued", "ready_for_dispatch", "failed"]),
-							),
-						)
-						.returning(),
-				);
-				claimedRows.push(...orgClaimed);
-			}
-			return claimedRows;
+			const ids = candidates.map((c) => c.id);
+			return tx
+				.update(egiszOutbox)
+				.set({
+					status: "sending",
+					lockedAt: claimNow,
+					lockedBy: workerLock,
+					updatedAt: claimNow,
+				})
+				.where(
+					and(
+						eq(egiszOutbox.organizationId, scopeOrgId),
+						inArray(egiszOutbox.id, ids),
+						inArray(egiszOutbox.status, ["queued", "ready_for_dispatch", "failed"]),
+					),
+				)
+				.returning();
 		};
 
-		const claimedOutboxRows = organizationId
-			? await withTenantWriteCtx(organizationId, claimBatchInTx)
-			: await withSuperuserBypass(claimBatchInTx);
+		let claimedOutboxRows: EgiszOutboxItem[];
+		if (organizationId) {
+			claimedOutboxRows = await withTenantWriteCtx(organizationId, (tx) =>
+				claimBatchForOrg(tx, organizationId, limit),
+			);
+		} else {
+			const collected: EgiszOutboxItem[] = [];
+			await forEachActiveOrganization(
+				async (orgId, tx) => {
+					if (collected.length >= limit) return;
+					const rows = await claimBatchForOrg(
+						tx,
+						orgId,
+						limit - collected.length,
+					);
+					collected.push(...rows);
+				},
+				{ mode: "read_write", shouldStop: () => collected.length >= limit },
+			);
+			claimedOutboxRows = collected;
+		}
 
 		// 3. Dispatch claimed rows outside the claim transaction (no DB locks held during network I/O)
 		for (const row of claimedOutboxRows) {

@@ -1,5 +1,9 @@
 import { and, desc, eq } from "drizzle-orm";
 import type { StreamRouteContext } from "../../core/routeFactories.js";
+import {
+	buildDescTimestampIdKeysetCondition,
+	decodeTimestampIdCursor,
+} from "../../db/keysetPagination.js";
 import { outpatientVerifications, patients, users, visits } from "../../db/schema.js";
 import { getVerifyQueueQuerySchema } from "./outpatientTypes.js";
 
@@ -22,6 +26,12 @@ export async function getVerifyQueueHandler({
 	if (parsed.data.status) conditions.push(eq(outpatientVerifications.status, parsed.data.status));
 	if (parsed.data.doctorId) conditions.push(eq(outpatientVerifications.doctorId, parsed.data.doctorId));
 	if (parsed.data.patientId) conditions.push(eq(outpatientVerifications.patientId, parsed.data.patientId));
+	const cursorCond = buildDescTimestampIdKeysetCondition(
+		outpatientVerifications.editableDeadline,
+		outpatientVerifications.id,
+		decodeTimestampIdCursor(parsed.data.cursor),
+	);
+	if (cursorCond) conditions.push(cursorCond);
 
 	const queue = await runReadTx(async (tx) =>
 		tx
@@ -47,9 +57,8 @@ export async function getVerifyQueueHandler({
 			.innerJoin(users, eq(outpatientVerifications.doctorId, users.id))
 			.innerJoin(visits, eq(outpatientVerifications.visitId, visits.id))
 			.where(and(...conditions))
-			.orderBy(desc(outpatientVerifications.editableDeadline))
-			.limit(parsed.data.limit)
-			.offset(parsed.data.offset),
+			.orderBy(desc(outpatientVerifications.editableDeadline), desc(outpatientVerifications.id))
+			.limit(parsed.data.limit),
 	);
 
 	const now = Date.now();

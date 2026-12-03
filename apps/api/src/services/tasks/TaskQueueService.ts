@@ -19,10 +19,15 @@ import type { SQL } from "drizzle-orm";
 import { and, asc, eq, isNull, lte, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
 import {
+	buildAscTimestampIdKeysetCondition,
+	decodeTimestampIdCursor,
+} from "../../db/keysetPagination.js";
+import {
 	withSuperuserBypass,
 	withTenantReadCtx,
 	withTenantWriteCtx,
 } from "../../db/rls.js";
+import { forEachActiveOrganization } from "../../db/tenantIterator.js";
 import {
 	type SystemBackgroundJob,
 	systemBackgroundJobs,
@@ -252,20 +257,22 @@ export class TaskQueueService {
 			targetOrgId = optionsOrOrgId.organizationId;
 		}
 
-		return withSuperuserBypass(async (tx) => {
+		const claimCandidate = async (
+			tx: TenantDb,
+			scopeOrgId: string | null | undefined,
+		): Promise<SystemBackgroundJob | null> => {
 			const now = new Date();
-
 			const conditions: (SQL | undefined)[] = [
 				eq(systemBackgroundJobs.queueName, queueName),
 				eq(systemBackgroundJobs.status, "pending"),
 				lte(systemBackgroundJobs.scheduledFor, now),
 			];
 
-			if (targetOrgId !== undefined) {
+			if (scopeOrgId !== undefined) {
 				conditions.push(
-					targetOrgId === null
+					scopeOrgId === null
 						? isNull(systemBackgroundJobs.organizationId)
-						: eq(systemBackgroundJobs.organizationId, targetOrgId),
+						: eq(systemBackgroundJobs.organizationId, scopeOrgId),
 				);
 			}
 
@@ -294,7 +301,30 @@ export class TaskQueueService {
 				.returning();
 
 			return updated ?? null;
-		});
+		};
+
+		if (typeof targetOrgId === "string" && targetOrgId.trim().length > 0) {
+			return withTenantWriteCtx(targetOrgId, (tx) =>
+				claimCandidate(tx, targetOrgId),
+			);
+		}
+
+		if (targetOrgId === null) {
+			return withSuperuserBypass((tx) => claimCandidate(tx, null));
+		}
+
+		let claimed: SystemBackgroundJob | null = null;
+		await forEachActiveOrganization(
+			async (orgId, tx) => {
+				if (claimed) return;
+				claimed = await claimCandidate(tx, orgId);
+			},
+			{ mode: "read_write" },
+		);
+		if (claimed) {
+			return claimed;
+		}
+		return withSuperuserBypass((tx) => claimCandidate(tx, null));
 	}
 
 	/**
@@ -439,17 +469,20 @@ export class TaskQueueService {
 		const cutoffTime = new Date(Date.now() - staleThresholdMs);
 		const now = new Date();
 
-		return withSuperuserBypass(async (tx) => {
+		const recoverForScope = async (
+			tx: TenantDb,
+			scopeOrgId: string | null | undefined,
+		): Promise<{ recovered: number; deadLettered: number }> => {
 			const conditions: (SQL | undefined)[] = [
 				eq(systemBackgroundJobs.status, "processing"),
 				lte(systemBackgroundJobs.startedAt, cutoffTime),
 			];
 
-			if (targetOrgId !== undefined) {
+			if (scopeOrgId !== undefined) {
 				conditions.push(
-					targetOrgId === null
+					scopeOrgId === null
 						? isNull(systemBackgroundJobs.organizationId)
-						: eq(systemBackgroundJobs.organizationId, targetOrgId),
+						: eq(systemBackgroundJobs.organizationId, scopeOrgId),
 				);
 			}
 
@@ -503,7 +536,30 @@ export class TaskQueueService {
 			}
 
 			return { recovered, deadLettered };
-		});
+		};
+
+		if (typeof targetOrgId === "string" && targetOrgId.trim().length > 0) {
+			return withTenantWriteCtx(targetOrgId, (tx) =>
+				recoverForScope(tx, targetOrgId),
+			);
+		}
+		if (targetOrgId === null) {
+			return withSuperuserBypass((tx) => recoverForScope(tx, null));
+		}
+		const tenantStats = await forEachActiveOrganization(
+			async (orgId, tx) => recoverForScope(tx, orgId),
+			{ mode: "read_write" },
+		);
+		const globalStats = await withSuperuserBypass((tx) =>
+			recoverForScope(tx, null),
+		);
+		return tenantStats.reduce(
+			(acc, entry) => ({
+				recovered: acc.recovered + entry.result.recovered,
+				deadLettered: acc.deadLettered + entry.result.deadLettered,
+			}),
+			globalStats,
+		);
 	}
 
 	/**
@@ -655,7 +711,7 @@ export class TaskQueueService {
 		queueName?: string | undefined;
 		status?: JobStatus | undefined;
 		limit?: number | undefined;
-		offset?: number | undefined;
+		cursor?: string | undefined;
 	}): Promise<SystemBackgroundJob[]> {
 		const conditions: (SQL | undefined)[] = [];
 
@@ -675,6 +731,15 @@ export class TaskQueueService {
 			conditions.push(eq(systemBackgroundJobs.status, params.status));
 		}
 
+		const cursorCond = buildAscTimestampIdKeysetCondition(
+			systemBackgroundJobs.scheduledFor,
+			systemBackgroundJobs.id,
+			decodeTimestampIdCursor(params.cursor),
+		);
+		if (cursorCond) {
+			conditions.push(cursorCond);
+		}
+
 		const validConditions = conditions.filter((c): c is SQL => c !== undefined);
 
 		return runScopedTaskTx(params.organizationId, "read", async (tx) => {
@@ -682,9 +747,8 @@ export class TaskQueueService {
 				.select()
 				.from(systemBackgroundJobs)
 				.where(validConditions.length > 0 ? and(...validConditions) : undefined)
-				.orderBy(asc(systemBackgroundJobs.scheduledFor))
-				.limit(params.limit ?? 50)
-				.offset(params.offset ?? 0);
+				.orderBy(asc(systemBackgroundJobs.scheduledFor), asc(systemBackgroundJobs.id))
+				.limit(params.limit ?? 50);
 
 			return await query;
 		});

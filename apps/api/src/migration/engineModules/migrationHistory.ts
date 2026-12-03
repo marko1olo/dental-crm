@@ -3,7 +3,11 @@ import {
 	type MigrationQuarantineItem,
 	type MigrationRunSummary,
 } from "@dental/shared";
-import { and, desc, eq, inArray, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, or } from "drizzle-orm";
+import {
+	buildAscTimestampIdKeysetCondition,
+	decodeBooleanTimestampIdCursor,
+} from "../../db/keysetPagination.js";
 import { withTenantCtx, type TenantDb } from "../../db/rls.js";
 import {
 	advanceDepositTaggings,
@@ -66,13 +70,39 @@ export function summaryFrom(
 	};
 }
 
-/** Записи карантина прогона с привязкой к строке источника. */
+/** Записи карантина прогона с keyset-выборкой и привязкой к строке источника. */
 export async function listQuarantine(
 	organizationId: string,
 	runId: string,
 	limit = 200,
-	offset = 0,
+	cursor?: string,
 ): Promise<MigrationQuarantineItem[]> {
+	const parsedCursor = decodeBooleanTimestampIdCursor(cursor);
+	const baseConditions = [
+		eq(migrationQuarantineRecords.runId, runId),
+		eq(migrationQuarantineRecords.organizationId, organizationId),
+	];
+	if (parsedCursor) {
+		const tailCond = buildAscTimestampIdKeysetCondition(
+			migrationQuarantineRecords.createdAt,
+			migrationQuarantineRecords.id,
+			{ ts: parsedCursor.ts, id: parsedCursor.id },
+		);
+		if (parsedCursor.flag && tailCond) {
+			const blockOrAfter = or(
+				eq(migrationQuarantineRecords.blocking, false),
+				and(eq(migrationQuarantineRecords.blocking, true), tailCond),
+			);
+			if (blockOrAfter) baseConditions.push(blockOrAfter);
+		} else if (!parsedCursor.flag && tailCond) {
+			const falseTail = and(
+				eq(migrationQuarantineRecords.blocking, false),
+				tailCond,
+			);
+			if (falseTail) baseConditions.push(falseTail);
+		}
+	}
+
 	const rows = await withTenantCtx(organizationId, async (tx) =>
 		tx
 			.select({
@@ -96,18 +126,13 @@ export async function listQuarantine(
 					migrationStagingRecords.id,
 				),
 			)
-			.where(
-				and(
-					eq(migrationQuarantineRecords.runId, runId),
-					eq(migrationQuarantineRecords.organizationId, organizationId),
-				),
-			)
+			.where(and(...baseConditions))
 			.orderBy(
 				desc(migrationQuarantineRecords.blocking),
-				migrationQuarantineRecords.createdAt,
+				asc(migrationQuarantineRecords.createdAt),
+				asc(migrationQuarantineRecords.id),
 			)
-			.limit(limit)
-			.offset(offset),
+			.limit(limit),
 	);
 
 	return rows.map((row) => ({

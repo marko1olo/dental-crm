@@ -1,6 +1,10 @@
 import { formatDateKeyInTimeZone, resolveValidIanaTimeZone } from "@dental/shared";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import {
+	buildDescTimestampIdKeysetCondition,
+	decodeTimestampIdCursor,
+} from "../../../db/keysetPagination.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
 import { requireOrganizationId } from "../../../security/identity.js";
@@ -10,7 +14,7 @@ import { enforceClinicalDicomAccess, normalizeUid, organizationExists, UUID_SHAP
 
 export async function handleQidoStudies(
 	request: FastifyRequest<{
-		Querystring: { StudyInstanceUID?: string; PatientID?: string; PatientName?: string; limit?: string | number; offset?: string | number };
+		Querystring: { StudyInstanceUID?: string; PatientID?: string; PatientName?: string; limit?: string | number; cursor?: string };
 	}>,
 	reply: FastifyReply,
 ) {
@@ -28,7 +32,7 @@ export async function handleQidoStudies(
 	const queryStudyUid = normalizeUid(request.query.StudyInstanceUID);
 	const queryPatientId = request.query.PatientID?.trim();
 	const limit = Math.min(Math.max(1, Number(request.query.limit) || 25), 100);
-	const offset = Math.max(0, Number(request.query.offset) || 0);
+	const cursor = decodeTimestampIdCursor(request.query.cursor);
 
 	const queryResult = await withTenantReadCtx(organizationId, async (tx) => {
 		const orgKnown = await organizationExists(organizationId, tx);
@@ -40,6 +44,12 @@ export async function handleQidoStudies(
 		const conditions = [eq(schema.imagingStudies.organizationId, organizationId), isNotNull(schema.imagingStudies.dicomStudyUid)];
 		if (queryStudyUid) conditions.push(eq(schema.imagingStudies.dicomStudyUid, queryStudyUid));
 		if (queryPatientId && UUID_SHAPE.test(queryPatientId)) conditions.push(eq(schema.imagingStudies.patientId, queryPatientId));
+		const cursorCond = buildDescTimestampIdKeysetCondition(
+			schema.imagingStudies.capturedAt,
+			schema.imagingStudies.id,
+			cursor,
+		);
+		if (cursorCond) conditions.push(cursorCond);
 
 		const rows = await tx
 			.select({
@@ -47,7 +57,7 @@ export async function handleQidoStudies(
 				patientId: schema.imagingStudies.patientId, capturedAt: schema.imagingStudies.capturedAt,
 				title: schema.imagingStudies.title, kind: schema.imagingStudies.kind,
 			})
-			.from(schema.imagingStudies).where(and(...conditions)).orderBy(desc(schema.imagingStudies.capturedAt)).limit(limit).offset(offset);
+			.from(schema.imagingStudies).where(and(...conditions)).orderBy(desc(schema.imagingStudies.capturedAt), desc(schema.imagingStudies.id)).limit(limit);
 
 		return { rows, resolvedTimeZone };
 	});

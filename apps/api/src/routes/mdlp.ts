@@ -139,7 +139,7 @@ const mdlpItemsQuerySchema = z
 		patientId: z.string().uuid().optional().nullable(),
 		visitId: z.string().uuid().optional().nullable(),
 		limit: z.coerce.number().int().min(1).max(200).optional().default(50),
-		offset: z.coerce.number().int().min(0).optional().default(0),
+		cursor: z.string().trim().max(120).optional(),
 	})
 	.strict();
 
@@ -450,7 +450,7 @@ export async function registerMdlpRoutes(
 			total,
 			items,
 			limit: queryParsed.data.limit,
-			offset: queryParsed.data.offset,
+			cursor: queryParsed.data.cursor ?? null,
 		});
 	};
 

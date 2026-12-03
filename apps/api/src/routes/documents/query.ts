@@ -9,6 +9,10 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { definePublicRoute, defineStreamRoute } from "../../core/routeFactories.js";
 import { getDocumentById } from "../../db/documentQuery.js";
+import {
+	buildDescTimestampIdKeysetCondition,
+	decodeTimestampIdCursor,
+} from "../../db/keysetPagination.js";
 import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { generatedDocuments } from "../../db/schema.js";
@@ -24,7 +28,7 @@ const documentListQuerySchema = z
 		patientId: z.string().uuid().optional(),
 		kind: documentKindSchema.optional(),
 		limit: z.coerce.number().int().min(1).max(200).optional(),
-		offset: z.coerce.number().int().min(0).optional(),
+		cursor: z.string().trim().max(120).optional(),
 	})
 	.strict();
 
@@ -168,7 +172,15 @@ export async function registerQuery(app: FastifyInstance) {
 			}
 
 			const limit = Math.min(Math.max(Number(query.limit) || 50, 1), 200);
-			const offset = Math.max(Number(query.offset) || 0, 0);
+			const cursor = decodeTimestampIdCursor(query.cursor);
+			const cursorCondition = buildDescTimestampIdKeysetCondition(
+				generatedDocuments.createdAt,
+				generatedDocuments.id,
+				cursor,
+			);
+			if (cursorCondition) {
+				conditions.push(cursorCondition);
+			}
 
 			const listOutcome = await withTenantReadCtx(orgId, async (tx) => {
 				if (effectivePatientId && !portalPatient) {
@@ -181,9 +193,8 @@ export async function registerQuery(app: FastifyInstance) {
 					.select()
 					.from(generatedDocuments)
 					.where(and(...conditions))
-					.orderBy(desc(generatedDocuments.createdAt))
-					.limit(limit)
-					.offset(offset);
+					.orderBy(desc(generatedDocuments.createdAt), desc(generatedDocuments.id))
+					.limit(limit);
 				return { archivedForbidden: false as const, records };
 			});
 

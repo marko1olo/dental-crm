@@ -10,7 +10,8 @@
 
 import { and, eq, isNull, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
-import { withSuperuserBypass, withTenantReadCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
+import { findInActiveOrganizations } from "../../db/tenantIterator.js";
 import {
 	appointmentWaitlists,
 	appointments,
@@ -64,7 +65,7 @@ export async function triggerSmartGapFiller(
 		const effectiveTimeZone = options?.timezone || "Europe/Samara";
 
 		// 1. Fetch details of the cancelled appointment
-		const selectAppointment = async (tx: TenantDb) => {
+		const selectAppointment = async (tx: TenantDb, scopeOrgId: string) => {
 			const [row] = await tx
 				.select({
 					id: appointments.id,
@@ -78,20 +79,23 @@ export async function triggerSmartGapFiller(
 				.from(appointments)
 				.leftJoin(users, eq(appointments.doctorUserId, users.id))
 				.where(
-					options?.organizationId
-						? and(
-								eq(appointments.id, cancelledAppointmentId),
-								eq(appointments.organizationId, options.organizationId),
-							)
-						: eq(appointments.id, cancelledAppointmentId),
+					and(
+						eq(appointments.id, cancelledAppointmentId),
+						eq(appointments.organizationId, scopeOrgId),
+					),
 				)
 				.limit(1);
 			return row ?? null;
 		};
 
-		const appt = options?.organizationId
-			? await withTenantReadCtx(options.organizationId, selectAppointment)
-			: await withSuperuserBypass(selectAppointment);
+		const scopedOrgId = options?.organizationId;
+		const appt = scopedOrgId
+			? await withTenantReadCtx(scopedOrgId, (tx) =>
+					selectAppointment(tx, scopedOrgId),
+				)
+			: await findInActiveOrganizations((orgId, tx) =>
+					selectAppointment(tx, orgId),
+				);
 
 		if (!appt) {
 			return null;

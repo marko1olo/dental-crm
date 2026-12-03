@@ -57,7 +57,7 @@ export const getVerifyQueueQuerySchema = z
 		doctorId: z.string().uuid().optional(),
 		patientId: z.string().uuid().optional(),
 		limit: z.coerce.number().int().min(1).max(200).default(50),
-		offset: z.coerce.number().int().min(0).default(0),
+		cursor: z.string().trim().max(120).optional(),
 	})
 	.strict();
 

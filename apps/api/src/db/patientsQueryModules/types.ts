@@ -1,10 +1,15 @@
 import type { Patient } from "@dental/shared";
 
+export interface PatientKeysetCursor {
+	createdAt: Date | string;
+	id: string;
+}
+
 export interface GetPatientsOptions {
 	includeMerged?: boolean | undefined;
 	search?: string | undefined;
 	limit?: number | undefined;
-	offset?: number | undefined;
+	cursor?: PatientKeysetCursor | undefined;
 }
 
 export interface PatientConsentRecordInput {

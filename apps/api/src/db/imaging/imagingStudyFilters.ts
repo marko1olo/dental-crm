@@ -1,5 +1,9 @@
 import type { ImagingStudy } from "@dental/shared";
 import { and, desc, eq, or, sql } from "drizzle-orm";
+import {
+	buildDescTimestampIdKeysetCondition,
+	decodeTimestampIdCursor,
+} from "../keysetPagination.js";
 import { withTenantCtx } from "../rls.js";
 import * as schema from "../schema.js";
 import { mapImagingStudy } from "./imagingMappers.js";
@@ -10,7 +14,7 @@ export interface ImagingStudiesQueryFilters {
 	bindingStatus?: string | null | undefined;
 	search?: string | null | undefined;
 	limit?: number | undefined;
-	offset?: number | undefined;
+	cursor?: string | undefined;
 }
 
 function escapeLikePattern(raw: string): string {
@@ -45,7 +49,14 @@ export async function getImagingStudiesWithFilters(
 	}
 
 	const limitVal = filters.limit && filters.limit > 0 ? filters.limit : 500;
-	const offsetVal = filters.offset && filters.offset > 0 ? filters.offset : 0;
+	const cursorCond = buildDescTimestampIdKeysetCondition(
+		schema.imagingStudies.capturedAt,
+		schema.imagingStudies.id,
+		decodeTimestampIdCursor(filters.cursor),
+	);
+	if (cursorCond) {
+		conditions.push(cursorCond);
+	}
 
 	const rows = await withTenantCtx(organizationId, async (tx) =>
 		tx
@@ -62,9 +73,8 @@ export async function getImagingStudiesWithFilters(
 				),
 			)
 			.where(and(...conditions))
-			.orderBy(desc(schema.imagingStudies.capturedAt))
-			.limit(limitVal)
-			.offset(offsetVal),
+			.orderBy(desc(schema.imagingStudies.capturedAt), desc(schema.imagingStudies.id))
+			.limit(limitVal),
 	);
 
 	return rows.map((r) => mapImagingStudy(r.study, r.patientFullName));

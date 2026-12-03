@@ -2,6 +2,10 @@ import type { SpeechTranscriptUtterance } from "@dental/shared";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { TenantDb } from "../../db/client.js";
+import {
+	buildDescTimestampIdKeysetCondition,
+	decodeTimestampIdCursor,
+} from "../../db/keysetPagination.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { communicationEvents, patients, uisCallSpeechTranscripts } from "../../db/schema.js";
 import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
@@ -48,7 +52,7 @@ function buildTranscriptUtterances(
 export async function telephonyCallsListHandler(
 	request: FastifyRequest<{
 		Params: { organizationId?: string };
-		Querystring: { limit?: string | number; offset?: string | number };
+		Querystring: { limit?: string | number; cursor?: string };
 	}>,
 	reply: FastifyReply,
 	ctx?: { organizationId: string; tx?: TenantDb },
@@ -79,15 +83,21 @@ export async function telephonyCallsListHandler(
 			? Math.min(Math.max(1, Math.floor(rawLimit)), 100)
 			: 50;
 
-	const rawOffset = Number(request.query?.offset);
-	const offset =
-		Number.isFinite(rawOffset) && rawOffset >= 0
-			? Math.floor(rawOffset)
-			: 0;
+	const cursor = decodeTimestampIdCursor(request.query?.cursor);
+	const cursorCond = buildDescTimestampIdKeysetCondition(
+		communicationEvents.createdAt,
+		communicationEvents.id,
+		cursor,
+	);
 
 	const runInReadTx = <T>(fn: (tx: TenantDb) => Promise<T>): Promise<T> =>
 		ctx?.tx ? fn(ctx.tx) : withTenantReadCtx(orgId, fn);
 	const calls = await runInReadTx(async (tx) => {
+		const conditions = [
+			eq(communicationEvents.organizationId, orgId),
+			eq(communicationEvents.channel, "phone"),
+		];
+		if (cursorCond) conditions.push(cursorCond);
 		const rows = await tx
 			.select({
 				id: communicationEvents.id,
@@ -106,15 +116,9 @@ export async function telephonyCallsListHandler(
 			})
 			.from(communicationEvents)
 			.leftJoin(patients, eq(patients.id, communicationEvents.patientId))
-			.where(
-				and(
-					eq(communicationEvents.organizationId, orgId),
-					eq(communicationEvents.channel, "phone"),
-				),
-			)
-			.orderBy(desc(communicationEvents.createdAt))
-			.limit(limit)
-			.offset(offset);
+			.where(and(...conditions))
+			.orderBy(desc(communicationEvents.createdAt), desc(communicationEvents.id))
+			.limit(limit);
 
 		const callKeys = Array.from(
 			new Set(

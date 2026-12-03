@@ -12,7 +12,8 @@ import {
 } from "@dental/shared";
 import { desc, eq } from "drizzle-orm";
 import type { TenantDb } from "../../../db/client.js";
-import { withSuperuserBypass, withTenantReadCtx } from "../../../db/rls.js";
+import { withTenantReadCtx } from "../../../db/rls.js";
+import { forEachActiveOrganization } from "../../../db/tenantIterator.js";
 import { sterilizationLogs, users } from "../../../db/schema.js";
 import {
 	PACKAGING_TYPE_RU_MAP,
@@ -150,7 +151,7 @@ export async function runSanpinSterilizationAudit(options?: SanpinSterilizationA
 		const warningWindowDays = options?.warningWindowDays ?? 3;
 
 		// Retrieve sterilization logs
-		const fetchRecords = async (tx: TenantDb) =>
+		const fetchRecordsForOrg = async (tx: TenantDb, scopeOrgId: string) =>
 			tx
 				.select({
 					id: sterilizationLogs.id,
@@ -171,19 +172,23 @@ export async function runSanpinSterilizationAudit(options?: SanpinSterilizationA
 				})
 				.from(sterilizationLogs)
 				.leftJoin(users, eq(users.id, sterilizationLogs.operatorId))
-				.where(
-					options?.organizationId
-						? eq(sterilizationLogs.organizationId, options.organizationId)
-						: undefined,
-				)
+				.where(eq(sterilizationLogs.organizationId, scopeOrgId))
 				.orderBy(
 					desc(sterilizationLogs.timestamp),
 					desc(sterilizationLogs.createdAt),
 				);
 
-		const records = options?.organizationId
-			? await withTenantReadCtx(options.organizationId, fetchRecords)
-			: await withSuperuserBypass(fetchRecords);
+		const scopedOrgId = options?.organizationId;
+		const records = scopedOrgId
+			? await withTenantReadCtx(scopedOrgId, (tx) =>
+					fetchRecordsForOrg(tx, scopedOrgId),
+				)
+			: (
+					await forEachActiveOrganization(
+						async (orgId, tx) => fetchRecordsForOrg(tx, orgId),
+						{ mode: "read_only" },
+					)
+				).flatMap((entry) => entry.result);
 
 		const alerts: SanpinSterilizationAlertItem[] = [];
 

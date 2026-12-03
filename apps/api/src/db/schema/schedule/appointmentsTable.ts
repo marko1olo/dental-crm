@@ -85,10 +85,6 @@ export const appointments = pgTable(
 				table.startsAt,
 				table.endsAt,
 			),
-			idxAppointmentsOrgStartsAt: index("idx_appointments_org_starts_at").on(
-				table.organizationId,
-				table.startsAt,
-			),
 			idxAppointmentsOrgChairStartsAt: index("idx_appointments_org_chair_starts_at").on(
 				table.organizationId,
 				table.chairId,
@@ -108,18 +104,14 @@ export const appointments = pgTable(
 				table.organizationId,
 				table.status,
 			),
-			idxAppointmentsOrgPatient: index("idx_appointments_org_patient").on(
-				table.organizationId,
-				table.patientId,
-			),
-			patientIdIdx: index("appointments_patient_id_idx").on(table.patientId),
-			doctorUserIdIdx: index("appointments_doctor_user_id_idx").on(
+			idxAppointmentsPatientId: index("idx_appointments_patient_id").on(table.patientId),
+			idxAppointmentsDoctorUserId: index("idx_appointments_doctor_user_id").on(
 				table.doctorUserId,
 			),
-			assistantUserIdIdx: index("appointments_assistant_user_id_idx").on(
+			idxAppointmentsAssistantUserId: index("idx_appointments_assistant_user_id").on(
 				table.assistantUserId,
 			),
-			chairIdIdx: index("appointments_chair_id_idx").on(table.chairId),
+			idxAppointmentsChairId: index("idx_appointments_chair_id").on(table.chairId),
 			parentAppointmentIdIdx: index(
 				"appointments_parent_appointment_id_idx",
 			).on(table.parentAppointmentId),

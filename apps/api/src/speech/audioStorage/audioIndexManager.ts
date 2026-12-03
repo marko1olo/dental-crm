@@ -1,8 +1,12 @@
 import { randomUUID } from "node:crypto";
 import type { SpeechTranscriptionChunk } from "@dental/shared";
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, like } from "drizzle-orm";
 import { transactionStorage } from "../../db/client.js";
-import { withSuperuserBypass, withTenantCtx } from "../../db/rls.js";
+import { withTenantCtx } from "../../db/rls.js";
+import {
+	findInActiveOrganizations,
+	forEachActiveOrganization,
+} from "../../db/tenantIterator.js";
 import { aiJobs, patients, visits } from "../../db/schema.js";
 import {
 	describeSpeechRecordingIdentity,
@@ -117,25 +121,27 @@ export async function resolveSpeechChunkOrganizationId(scope: {
 }): Promise<string> {
 	if (scope.visitId) {
 		const visitId = scope.visitId;
-		const [visit] = await withSuperuserBypass(async (tx) =>
-			tx
+		const matchedOrgId = await findInActiveOrganizations(async (orgId, tx) => {
+			const [visit] = await tx
 				.select({ organizationId: visits.organizationId })
 				.from(visits)
-				.where(eq(visits.id, visitId))
-				.limit(1),
-		);
-		if (visit?.organizationId) return visit.organizationId;
+				.where(and(eq(visits.id, visitId), eq(visits.organizationId, orgId)))
+				.limit(1);
+			return visit?.organizationId ?? null;
+		});
+		if (matchedOrgId) return matchedOrgId;
 	}
 	if (scope.patientId) {
 		const patientId = scope.patientId;
-		const [patient] = await withSuperuserBypass(async (tx) =>
-			tx
+		const matchedOrgId = await findInActiveOrganizations(async (orgId, tx) => {
+			const [patient] = await tx
 				.select({ organizationId: patients.organizationId })
 				.from(patients)
-				.where(eq(patients.id, patientId))
-				.limit(1),
-		);
-		if (patient?.organizationId) return patient.organizationId;
+				.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
+				.limit(1);
+			return patient?.organizationId ?? null;
+		});
+		if (matchedOrgId) return matchedOrgId;
 	}
 	throw new SpeechChunkOrganizationScopeError();
 }
@@ -365,27 +371,30 @@ export async function restoreSpeechTranscriptionChunks(): Promise<void> {
 	const chunkBudget = maxRestoredChunkCount();
 	const charBudget = maxRestoredTranscriptChars();
 	const storagePathPattern = `${durableRecordingPathPrefix}%`;
-	const restored = await withSuperuserBypass(async (tx) =>
-		tx.execute(sql`
-    SELECT input_text, input_storage_path
-    FROM (
-      SELECT
-        ${aiJobs.inputText} AS input_text,
-        ${aiJobs.inputStoragePath} AS input_storage_path,
-        ${aiJobs.updatedAt} AS updated_at,
-        row_number() OVER (
-          PARTITION BY ${aiJobs.organizationId}
-          ORDER BY ${aiJobs.updatedAt} DESC
-        ) AS recording_rank
-      FROM ${aiJobs}
-      WHERE ${aiJobs.kind} = ${durableRecordingJobKind}
-        AND ${aiJobs.inputStoragePath} LIKE ${storagePathPattern}
-    ) ranked
-    WHERE ranked.recording_rank <= ${perOrganizationLimit}
-    ORDER BY ranked.recording_rank ASC, ranked.updated_at DESC
-    LIMIT ${globalRecordingLimit}
-  `),
+	const orgBatches = await forEachActiveOrganization(
+		async (orgId, tx) =>
+			tx
+				.select({
+					inputText: aiJobs.inputText,
+					inputStoragePath: aiJobs.inputStoragePath,
+					updatedAt: aiJobs.updatedAt,
+				})
+				.from(aiJobs)
+				.where(
+					and(
+						eq(aiJobs.organizationId, orgId),
+						eq(aiJobs.kind, durableRecordingJobKind),
+						like(aiJobs.inputStoragePath, storagePathPattern),
+					),
+				)
+				.orderBy(desc(aiJobs.updatedAt))
+				.limit(perOrganizationLimit),
+		{ mode: "read_only" },
 	);
+	const restoredRows = orgBatches
+		.flatMap((entry) => entry.result)
+		.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+		.slice(0, globalRecordingLimit);
 
 	const chunksList = getSpeechTranscriptionChunks();
 	const durableKeys = getDurableChunkKeys();
@@ -403,11 +412,11 @@ export async function restoreSpeechTranscriptionChunks(): Promise<void> {
 	let unreadableRows = 0;
 	let skippedRecordings = 0;
 	let loadedRecordings = 0;
-	for (const row of restored.rows ?? []) {
+	for (const row of restoredRows) {
 		const storagePath =
-			typeof row.input_storage_path === "string" ? row.input_storage_path : "";
+			typeof row.inputStoragePath === "string" ? row.inputStoragePath : "";
 		const inputText =
-			typeof row.input_text === "string" ? row.input_text : null;
+			typeof row.inputText === "string" ? row.inputText : null;
 		let restoredChunks: SpeechTranscriptionChunk[];
 		try {
 			restoredChunks = readDurableEnvelope(

@@ -17,7 +17,7 @@ const querySchema = z
 		binding_status: z.enum(["auto_bound", "manual_bound", "pending_review", "unassigned"]).optional(),
 		search: z.string().optional(),
 		limit: z.coerce.number().int().positive().max(500).optional(),
-		offset: z.coerce.number().int().nonnegative().optional(),
+		cursor: z.string().trim().max(120).optional(),
 	})
 	.strict();
 
@@ -56,7 +56,7 @@ export async function getStudiesHandler({ principal, organizationId: orgId, requ
 		bindingStatus: effectiveBindingStatus,
 		search: parsedQuery.data.search,
 		limit: parsedQuery.data.limit,
-		offset: parsedQuery.data.offset,
+		cursor: parsedQuery.data.cursor,
 	});
 	return studies.map((study) => imagingStudySchema.parse(study));
 }

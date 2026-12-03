@@ -6,7 +6,8 @@ import {
 	type UpdatePatientAdministrativeProfileInput,
 	type UpdatePatientInput,
 } from "@dental/shared";
-import { and, desc, eq, ilike, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, isNull, or, sql } from "drizzle-orm";
+import { buildDescTimestampIdKeysetCondition } from "../keysetPagination.js";
 import { isPlainRecord, toPlainRecord, toPlainRecordOrNull } from "../../lib/safeHttpJson.js";
 import {
 	convertQwertyMistype,
@@ -202,6 +203,22 @@ export async function getPatientByIdFromDb(
 	}
 }
 
+const PATIENT_SEARCH_TEXT_EXPR = sql`(
+	coalesce(${schema.patients.fullName}, '') || ' ' ||
+	coalesce(${schema.patients.phone}, '') || ' ' ||
+	regexp_replace(coalesce(${schema.patients.phone}, ''), '\\D', '', 'g') || ' ' ||
+	coalesce(${schema.patients.email}, '') || ' ' ||
+	coalesce(${schema.patients.birthDate}, '') || ' ' ||
+	coalesce(${schema.patients.administrativeProfile}->>'snils', '') || ' ' ||
+	coalesce(${schema.patients.administrativeProfile}->>'insurancePolicyNumber', '') || ' ' ||
+	coalesce(${schema.patients.administrativeProfile}->>'cardNumber', '') || ' ' ||
+	cast(${schema.patients.id} as text)
+)`;
+
+function escapeLikePattern(raw: string): string {
+	return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
 export async function getPatientsFromDb(
 	organizationId: string,
 	options: GetPatientsOptions = {},
@@ -275,8 +292,20 @@ export async function getPatientsFromDb(
 				return Boolean(nameMatch || phoneMatch || emailMatch || birthMatch || snilsMatch || omsMatch || cardMatch);
 			});
 		}
-		if (options.offset !== undefined && options.offset > 0) {
-			list = list.slice(options.offset);
+		list = [...list].sort((a, b) => {
+			const tsDiff = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+			if (tsDiff !== 0) return tsDiff;
+			return b.id.localeCompare(a.id);
+		});
+		if (options.cursor) {
+			const cursorMs = new Date(options.cursor.createdAt).getTime();
+			if (!Number.isNaN(cursorMs)) {
+				const cursorId = options.cursor.id;
+				list = list.filter((p) => {
+					const rowMs = new Date(p.createdAt).getTime();
+					return rowMs < cursorMs || (rowMs === cursorMs && p.id < cursorId);
+				});
+			}
 		}
 		if (options.limit !== undefined && options.limit > 0) {
 			list = list.slice(0, options.limit);
@@ -289,42 +318,53 @@ export async function getPatientsFromDb(
 		if (!options.includeMerged) {
 			conditions.push(isNull(schema.patients.mergedIntoPatientId));
 		}
+		if (options.cursor) {
+			const cursorTs =
+				options.cursor.createdAt instanceof Date
+					? options.cursor.createdAt
+					: new Date(options.cursor.createdAt);
+			if (!Number.isNaN(cursorTs.getTime())) {
+				const cursorCond = buildDescTimestampIdKeysetCondition(
+					schema.patients.createdAt,
+					schema.patients.id,
+					{ ts: cursorTs, id: options.cursor.id },
+				);
+				if (cursorCond) {
+					conditions.push(cursorCond);
+				}
+			}
+		}
 		if (options.search && options.search.trim().length > 0) {
 			const raw = options.search.trim();
-			const s = `%${raw}%`;
 			const qwerty = convertQwertyMistype(raw);
 			const translit = transliterateLatinToCyrillic(raw);
 			const rawDigits = raw.replace(/\D/g, "");
+			const isPurePhoneDigitsQuery = rawDigits.length >= 3 && /^[\d+\-()\s]+$/.test(raw);
 
-			const searchOr = [
-				ilike(schema.patients.fullName, s),
-				ilike(schema.patients.phone, s),
-				ilike(schema.patients.email, s),
-				ilike(schema.patients.birthDate, s),
-				sql`coalesce(${schema.patients.administrativeProfile}->>'snils', '') ILIKE ${s}`,
-				sql`coalesce(${schema.patients.administrativeProfile}->>'insurancePolicyNumber', '') ILIKE ${s}`,
-				sql`coalesce(${schema.patients.administrativeProfile}->>'cardNumber', '') ILIKE ${s}`,
-				sql`cast(${schema.patients.id} as text) ILIKE ${s}`,
-			];
-			if (qwerty !== raw) {
-				searchOr.push(ilike(schema.patients.fullName, `%${qwerty}%`));
-			}
-			if (translit !== raw && translit !== qwerty) {
-				searchOr.push(ilike(schema.patients.fullName, `%${translit}%`));
-			}
-			if (rawDigits.length >= 4) {
+			if (isPurePhoneDigitsQuery) {
 				const phoneSearchDigits = rawDigits.length >= 10 ? rawDigits.slice(-10) : rawDigits;
-				searchOr.push(ilike(schema.patients.phone, `%${rawDigits}%`));
-				searchOr.push(
-					sql`regexp_replace(coalesce(${schema.patients.phone}, ''), '\\D', '', 'g') LIKE ${`%${phoneSearchDigits}%`}`,
+				const digitCondition = or(
+					sql`regexp_replace(coalesce(${schema.patients.phone}, ''), '\\D', '', 'g') LIKE ${`%${escapeLikePattern(phoneSearchDigits)}%`}`,
+					sql`${PATIENT_SEARCH_TEXT_EXPR} ILIKE ${`%${escapeLikePattern(rawDigits)}%`}`,
 				);
-				searchOr.push(ilike(schema.patients.birthDate, `%${rawDigits}%`));
-				searchOr.push(sql`regexp_replace(coalesce(${schema.patients.administrativeProfile}->>'snils', ''), '\\D', '', 'g') ILIKE ${`%${rawDigits}%`}`);
-				searchOr.push(sql`regexp_replace(coalesce(${schema.patients.administrativeProfile}->>'insurancePolicyNumber', ''), '\\D', '', 'g') ILIKE ${`%${rawDigits}%`}`);
-			}
-			const searchCondition = or(...searchOr);
-			if (searchCondition) {
-				conditions.push(searchCondition);
+				if (digitCondition) {
+					conditions.push(digitCondition);
+				}
+			} else {
+				const needles = Array.from(new Set([raw, qwerty, translit].filter((v) => v.length > 0)));
+				const searchOr = needles.map(
+					(needle) => sql`${PATIENT_SEARCH_TEXT_EXPR} ILIKE ${`%${escapeLikePattern(needle)}%`}`,
+				);
+				if (rawDigits.length >= 4) {
+					const phoneSearchDigits = rawDigits.length >= 10 ? rawDigits.slice(-10) : rawDigits;
+					searchOr.push(
+						sql`regexp_replace(coalesce(${schema.patients.phone}, ''), '\\D', '', 'g') LIKE ${`%${escapeLikePattern(phoneSearchDigits)}%`}`,
+					);
+				}
+				const searchCondition = or(...searchOr);
+				if (searchCondition) {
+					conditions.push(searchCondition);
+				}
 			}
 		}
 		const whereClause = and(...conditions);
@@ -335,14 +375,14 @@ export async function getPatientsFromDb(
 			.where(whereClause)
 			.$dynamic();
 
-		if (options.limit !== undefined || options.search) {
-			ptsQuery = ptsQuery.orderBy(desc(schema.patients.createdAt));
+		if (options.limit !== undefined || options.search || options.cursor) {
+			ptsQuery = ptsQuery.orderBy(
+				desc(schema.patients.createdAt),
+				desc(schema.patients.id),
+			);
 		}
 		if (options.limit !== undefined && options.limit > 0) {
 			ptsQuery = ptsQuery.limit(options.limit);
-		}
-		if (options.offset !== undefined && options.offset > 0) {
-			ptsQuery = ptsQuery.offset(options.offset);
 		}
 
 		const pts = await ptsQuery;

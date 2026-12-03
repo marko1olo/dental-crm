@@ -1,9 +1,9 @@
 import { and, eq, gte, inArray, like, lte } from "drizzle-orm";
 import {
 	type TenantDb,
-	withSuperuserBypass,
 	withTenantCtx,
 } from "../../db/rls.js";
+import { forEachActiveOrganization } from "../../db/tenantIterator.js";
 import {
 	appointments,
 	chairs,
@@ -166,9 +166,14 @@ export async function scheduleAppointmentReminders(
 			.select({ organizationId: communicationSettings.organizationId })
 			.from(communicationSettings)
 			.where(and(...settingsFilter));
-	const enabledRows = options.organizationId
+	const enabledRows: Array<{ organizationId: string }> = options.organizationId
 		? await withTenantCtx(options.organizationId, readEnabledOrganizations)
-		: await withSuperuserBypass(readEnabledOrganizations);
+		: (
+				await forEachActiveOrganization(
+					async (_orgId, tx) => readEnabledOrganizations(tx),
+					{ mode: "read_only" },
+				)
+			).flatMap((entry) => entry.result);
 
 	for (const { organizationId } of enabledRows) {
 		report.organizations += 1;

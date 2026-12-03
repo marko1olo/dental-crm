@@ -27,7 +27,7 @@ const runIdParamsSchema = z.object({ runId: z.string() }).strict();
 const quarantineQuerySchema = z
 	.object({
 		limit: z.coerce.number().int().min(1).max(500).optional(),
-		offset: z.coerce.number().int().min(0).optional(),
+		cursor: z.string().trim().max(140).optional(),
 	})
 	.strict();
 
@@ -177,14 +177,14 @@ export async function registerMigrationStatusRoutes(app: FastifyInstance) {
 			if (invalidId) return invalidId;
 
 			const limit = query.limit ?? 200;
-			const offset = query.offset ?? 0;
+			const cursor = query.cursor;
 			const items = await listQuarantine(
 				organizationId,
 				params.runId,
 				limit,
-				offset,
+				cursor,
 			);
-			return { items, limit, offset };
+			return { items, limit, cursor: cursor ?? null };
 		},
 	});
 

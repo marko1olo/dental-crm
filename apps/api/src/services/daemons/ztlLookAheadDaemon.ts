@@ -14,7 +14,8 @@
  */
 
 import { and, eq, gte, inArray, lte, or } from "drizzle-orm";
-import { withSuperuserBypass, withTenantCtx } from "../../db/rls.js";
+import { withTenantCtx } from "../../db/rls.js";
+import { listActiveOrganizationIds } from "../../db/tenantIterator.js";
 import { appointments, labOrders, patients, users } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 
@@ -104,51 +105,36 @@ export async function runZtlLookAheadScan(options?: {
 		];
 
 		const targetOrgId = options?.organizationId;
-		if (targetOrgId) {
-			conditions.push(eq(appointments.organizationId, targetOrgId));
-		}
+		const orgIdsToScan = targetOrgId
+			? [targetOrgId]
+			: await listActiveOrganizationIds();
 
-		const upcomingAppointments = await (targetOrgId
-			? withTenantCtx(targetOrgId, (tx) =>
-					tx
-						.select({
-							appointmentId: appointments.id,
-							organizationId: appointments.organizationId,
-							patientId: appointments.patientId,
-							doctorUserId: appointments.doctorUserId,
-							startsAt: appointments.startsAt,
-							endsAt: appointments.endsAt,
-							reason: appointments.reason,
-							comment: appointments.comment,
-							patientFullName: patients.fullName,
-							patientPhone: patients.phone,
-							doctorFullName: users.fullName,
-						})
-						.from(appointments)
-						.leftJoin(patients, eq(appointments.patientId, patients.id))
-						.leftJoin(users, eq(appointments.doctorUserId, users.id))
-						.where(and(...conditions)),
-				)
-			: withSuperuserBypass((tx) =>
-					tx
-						.select({
-							appointmentId: appointments.id,
-							organizationId: appointments.organizationId,
-							patientId: appointments.patientId,
-							doctorUserId: appointments.doctorUserId,
-							startsAt: appointments.startsAt,
-							endsAt: appointments.endsAt,
-							reason: appointments.reason,
-							comment: appointments.comment,
-							patientFullName: patients.fullName,
-							patientPhone: patients.phone,
-							doctorFullName: users.fullName,
-						})
-						.from(appointments)
-						.leftJoin(patients, eq(appointments.patientId, patients.id))
-						.leftJoin(users, eq(appointments.doctorUserId, users.id))
-						.where(and(...conditions)),
-				));
+		const upcomingAppointments = (
+			await Promise.all(
+				orgIdsToScan.map((orgId) =>
+					withTenantCtx(orgId, (tx) =>
+						tx
+							.select({
+								appointmentId: appointments.id,
+								organizationId: appointments.organizationId,
+								patientId: appointments.patientId,
+								doctorUserId: appointments.doctorUserId,
+								startsAt: appointments.startsAt,
+								endsAt: appointments.endsAt,
+								reason: appointments.reason,
+								comment: appointments.comment,
+								patientFullName: patients.fullName,
+								patientPhone: patients.phone,
+								doctorFullName: users.fullName,
+							})
+							.from(appointments)
+							.leftJoin(patients, eq(appointments.patientId, patients.id))
+							.leftJoin(users, eq(appointments.doctorUserId, users.id))
+							.where(and(...conditions, eq(appointments.organizationId, orgId))),
+					),
+				),
+			)
+		).flat();
 
 		const patientIds = Array.from(
 			new Set(
@@ -163,52 +149,38 @@ export async function runZtlLookAheadScan(options?: {
 		}
 
 		const activeStatuses = ["draft", "sent", "in_progress", "shipped", "ready", "refitting"];
-		const labOrderRows = await (targetOrgId
-			? withTenantCtx(targetOrgId, (tx) =>
-					tx
-						.select({
-							id: labOrders.id,
-							organizationId: labOrders.organizationId,
-							patientId: labOrders.patientId,
-							status: labOrders.status,
-							toothFdi: labOrders.toothFdi,
-							material: labOrders.material,
-							dueDate: labOrders.dueDate,
-							doctorName: labOrders.doctorName,
-							clinicalNotes: labOrders.clinicalNotes,
-							priceKopecks: labOrders.priceKopecks,
-						})
-						.from(labOrders)
-						.where(
-							and(
-								eq(labOrders.organizationId, targetOrgId),
-								inArray(labOrders.patientId, patientIds),
-								inArray(labOrders.status, activeStatuses),
+		const orgIdsWithAppts = Array.from(
+			new Set(upcomingAppointments.map((appt) => appt.organizationId)),
+		);
+		const labOrderRows = (
+			await Promise.all(
+				orgIdsWithAppts.map((orgId) =>
+					withTenantCtx(orgId, (tx) =>
+						tx
+							.select({
+								id: labOrders.id,
+								organizationId: labOrders.organizationId,
+								patientId: labOrders.patientId,
+								status: labOrders.status,
+								toothFdi: labOrders.toothFdi,
+								material: labOrders.material,
+								dueDate: labOrders.dueDate,
+								doctorName: labOrders.doctorName,
+								clinicalNotes: labOrders.clinicalNotes,
+								priceKopecks: labOrders.priceKopecks,
+							})
+							.from(labOrders)
+							.where(
+								and(
+									eq(labOrders.organizationId, orgId),
+									inArray(labOrders.patientId, patientIds),
+									inArray(labOrders.status, activeStatuses),
+								),
 							),
-						),
-				)
-			: withSuperuserBypass((tx) =>
-					tx
-						.select({
-							id: labOrders.id,
-							organizationId: labOrders.organizationId,
-							patientId: labOrders.patientId,
-							status: labOrders.status,
-							toothFdi: labOrders.toothFdi,
-							material: labOrders.material,
-							dueDate: labOrders.dueDate,
-							doctorName: labOrders.doctorName,
-							clinicalNotes: labOrders.clinicalNotes,
-							priceKopecks: labOrders.priceKopecks,
-						})
-						.from(labOrders)
-						.where(
-							and(
-								inArray(labOrders.patientId, patientIds),
-								inArray(labOrders.status, activeStatuses),
-							),
-						),
-				));
+					),
+				),
+			)
+		).flat();
 
 		const ordersByOrgPatient = new Map<string, typeof labOrderRows>();
 		for (const order of labOrderRows) {

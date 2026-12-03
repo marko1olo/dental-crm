@@ -90,10 +90,6 @@ export const payments = pgTable(
 				table.organizationId,
 				table.createdAt.desc(),
 			),
-			idxPaymentsOrgPatient: index("idx_payments_org_patient").on(
-				table.organizationId,
-				table.patientId,
-			),
 			idxPaymentsOrgPatientCreated: index("idx_payments_org_patient_created").on(
 				table.organizationId,
 				table.patientId,
@@ -106,8 +102,8 @@ export const payments = pgTable(
 			paymentsOrgClientMutationUnique: unique(
 				"payments_org_client_mutation_unique",
 			).on(table.organizationId, table.clientMutationId),
-			patientIdIdx: index("payments_patientId_idx").on(table.patientId),
-			visitIdIdx: index("payments_visitId_idx").on(table.visitId),
+			idxPaymentsPatientId: index("idx_payments_patient_id").on(table.patientId),
+			idxPaymentsVisitId: index("idx_payments_visit_id").on(table.visitId),
 			documentIdIdx: index("payments_document_id_idx").on(table.documentId),
 			parentPaymentIdIdx: index("payments_parent_payment_id_idx").on(
 				table.parentPaymentId,

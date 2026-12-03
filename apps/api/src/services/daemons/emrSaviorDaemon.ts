@@ -16,7 +16,8 @@
 
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { and, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
-import { withSuperuserBypass, withTenantCtx } from "../../db/rls.js";
+import { withTenantCtx } from "../../db/rls.js";
+import { listActiveOrganizationIds } from "../../db/tenantIterator.js";
 import {
 	appointments,
 	patients,
@@ -210,117 +211,100 @@ export async function runEmrSaviorScan(options?: {
 		];
 
 		const targetOrgId = options?.organizationId;
-		if (targetOrgId) {
-			conditions.push(eq(visits.organizationId, targetOrgId));
-		}
+		const orgIdsToScan = targetOrgId
+			? [targetOrgId]
+			: await listActiveOrganizationIds();
 
-		const unwrittenVisits = await (targetOrgId
-			? withTenantCtx(targetOrgId, (tx) =>
+		const unwrittenVisits: Array<{
+			visitId: string;
+			organizationId: string;
+			patientId: string;
+			appointmentId: string | null;
+			status: "draft" | "signed" | "voided";
+			patientFullName: string | null;
+			doctorUserId: string | null;
+			doctorFullName: string | null;
+		}> = [];
+		const batchPayments: Array<{
+			id: string;
+			organizationId: string;
+			visitId: string | null;
+			amountKopecks: number;
+			note: string | null;
+		}> = [];
+		const batchTreatmentItems: Array<{
+			id: string;
+			organizationId: string;
+			visitId: string | null;
+			toothCode: string | null;
+			title: string;
+			priceKopecks: number;
+		}> = [];
+
+		for (const orgId of orgIdsToScan) {
+			await withTenantCtx(orgId, async (tx) => {
+				const orgVisits = await tx
+					.select({
+						visitId: visits.id,
+						organizationId: visits.organizationId,
+						patientId: visits.patientId,
+						appointmentId: visits.appointmentId,
+						status: visits.status,
+						patientFullName: patients.fullName,
+						doctorUserId: appointments.doctorUserId,
+						doctorFullName: users.fullName,
+					})
+					.from(visits)
+					.leftJoin(patients, eq(visits.patientId, patients.id))
+					.leftJoin(appointments, eq(visits.appointmentId, appointments.id))
+					.leftJoin(users, eq(appointments.doctorUserId, users.id))
+					.where(and(...conditions, eq(visits.organizationId, orgId)));
+
+				if (orgVisits.length === 0) return;
+				unwrittenVisits.push(...orgVisits);
+				const orgVisitIds = Array.from(new Set(orgVisits.map((v) => v.visitId)));
+
+				const [pRows, tRows] = await Promise.all([
 					tx
 						.select({
-							visitId: visits.id,
-							organizationId: visits.organizationId,
-							patientId: visits.patientId,
-							appointmentId: visits.appointmentId,
-							status: visits.status,
-							patientFullName: patients.fullName,
-							doctorUserId: appointments.doctorUserId,
-							doctorFullName: users.fullName,
+							id: payments.id,
+							organizationId: payments.organizationId,
+							visitId: payments.visitId,
+							amountKopecks: payments.amountKopecks,
+							note: payments.note,
 						})
-						.from(visits)
-						.leftJoin(patients, eq(visits.patientId, patients.id))
-						.leftJoin(appointments, eq(visits.appointmentId, appointments.id))
-						.leftJoin(users, eq(appointments.doctorUserId, users.id))
-						.where(and(...conditions)),
-				)
-			: withSuperuserBypass((tx) =>
+						.from(payments)
+						.where(
+							and(
+								eq(payments.organizationId, orgId),
+								inArray(payments.visitId, orgVisitIds),
+							),
+						),
 					tx
 						.select({
-							visitId: visits.id,
-							organizationId: visits.organizationId,
-							patientId: visits.patientId,
-							appointmentId: visits.appointmentId,
-							status: visits.status,
-							patientFullName: patients.fullName,
-							doctorUserId: appointments.doctorUserId,
-							doctorFullName: users.fullName,
+							id: treatmentItems.id,
+							organizationId: treatmentItems.organizationId,
+							visitId: treatmentItems.visitId,
+							toothCode: treatmentItems.toothCode,
+							title: treatmentItems.title,
+							priceKopecks: treatmentItems.priceKopecks,
 						})
-						.from(visits)
-						.leftJoin(patients, eq(visits.patientId, patients.id))
-						.leftJoin(appointments, eq(visits.appointmentId, appointments.id))
-						.leftJoin(users, eq(appointments.doctorUserId, users.id))
-						.where(and(...conditions)),
-				));
+						.from(treatmentItems)
+						.where(
+							and(
+								eq(treatmentItems.organizationId, orgId),
+								inArray(treatmentItems.visitId, orgVisitIds),
+							),
+						),
+				]);
+				batchPayments.push(...pRows);
+				batchTreatmentItems.push(...tRows);
+			});
+		}
 
 		if (unwrittenVisits.length === 0) {
 			return [];
 		}
-
-		const visitIds = Array.from(new Set(unwrittenVisits.map((v) => v.visitId)));
-
-		const { batchPayments, batchTreatmentItems } = await (targetOrgId
-			? withTenantCtx(targetOrgId, async (tx) => {
-					const [pRows, tRows] = await Promise.all([
-						tx
-							.select({
-								id: payments.id,
-								organizationId: payments.organizationId,
-								visitId: payments.visitId,
-								amountKopecks: payments.amountKopecks,
-								note: payments.note,
-							})
-							.from(payments)
-							.where(
-								and(
-									eq(payments.organizationId, targetOrgId),
-									inArray(payments.visitId, visitIds),
-								),
-							),
-						tx
-							.select({
-								id: treatmentItems.id,
-								organizationId: treatmentItems.organizationId,
-								visitId: treatmentItems.visitId,
-								toothCode: treatmentItems.toothCode,
-								title: treatmentItems.title,
-								priceKopecks: treatmentItems.priceKopecks,
-							})
-							.from(treatmentItems)
-							.where(
-								and(
-									eq(treatmentItems.organizationId, targetOrgId),
-									inArray(treatmentItems.visitId, visitIds),
-								),
-							),
-					]);
-					return { batchPayments: pRows, batchTreatmentItems: tRows };
-				})
-			: withSuperuserBypass(async (tx) => {
-					const [pRows, tRows] = await Promise.all([
-						tx
-							.select({
-								id: payments.id,
-								organizationId: payments.organizationId,
-								visitId: payments.visitId,
-								amountKopecks: payments.amountKopecks,
-								note: payments.note,
-							})
-							.from(payments)
-							.where(inArray(payments.visitId, visitIds)),
-						tx
-							.select({
-								id: treatmentItems.id,
-								organizationId: treatmentItems.organizationId,
-								visitId: treatmentItems.visitId,
-								toothCode: treatmentItems.toothCode,
-								title: treatmentItems.title,
-								priceKopecks: treatmentItems.priceKopecks,
-							})
-							.from(treatmentItems)
-							.where(inArray(treatmentItems.visitId, visitIds)),
-					]);
-					return { batchPayments: pRows, batchTreatmentItems: tRows };
-				}));
 
 		const paymentsByOrgVisit = new Map<string, typeof batchPayments>();
 		for (const p of batchPayments) {

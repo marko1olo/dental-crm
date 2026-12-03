@@ -5,6 +5,10 @@
  */
 
 import { and, desc, eq } from "drizzle-orm";
+import {
+	buildDescTimestampIdKeysetCondition,
+	decodeTimestampIdCursor,
+} from "../../db/keysetPagination.js";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { copilotSessions } from "../../db/schema/copilot.js";
 import {
@@ -242,12 +246,16 @@ export async function listSessionsFromDb(
 		userId?: string | undefined;
 		patientId?: string | undefined;
 		limit?: number | undefined;
-		offset?: number | undefined;
+		cursor?: string | undefined;
 	},
 	existingTx?: TenantDb,
 ): Promise<CopilotSessionRecord[]> {
 	const limit = Math.min(options?.limit ?? 50, 100);
-	const offset = options?.offset ?? 0;
+	const cursorCond = buildDescTimestampIdKeysetCondition(
+		copilotSessions.updatedAt,
+		copilotSessions.id,
+		decodeTimestampIdCursor(options?.cursor),
+	);
 
 	const execute = async (tx: TenantDb): Promise<CopilotSessionRecord[]> => {
 		const conditions = [eq(copilotSessions.organizationId, organizationId)];
@@ -258,14 +266,16 @@ export async function listSessionsFromDb(
 		if (options?.patientId && UUID_REGEX.test(options.patientId)) {
 			conditions.push(eq(copilotSessions.patientId, options.patientId));
 		}
+		if (cursorCond) {
+			conditions.push(cursorCond);
+		}
 
 		const rows = await tx
 			.select()
 			.from(copilotSessions)
 			.where(and(...conditions))
-			.orderBy(desc(copilotSessions.updatedAt))
-			.limit(limit)
-			.offset(offset);
+			.orderBy(desc(copilotSessions.updatedAt), desc(copilotSessions.id))
+			.limit(limit);
 
 		return rows.map((r) => ({
 			id: r.id,

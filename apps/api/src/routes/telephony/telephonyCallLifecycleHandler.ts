@@ -7,9 +7,9 @@ import {
 import type { TenantDb } from "../../db/client.js";
 import {
 	onTenantTxCommit,
-	withSuperuserBypass,
 	withTenantWriteCtx,
 } from "../../db/rls.js";
+import { forEachActiveOrganization } from "../../db/tenantIterator.js";
 import { communicationEvents, crmLeads, patients } from "../../db/schema.js";
 import { requireVerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import {
@@ -542,7 +542,16 @@ export async function cleanupStaleRingingCalls(
 	if (hasTenantOrg && organizationId) {
 		return withTenantWriteCtx(organizationId, runCleanup);
 	}
-	return withSuperuserBypass(runCleanup);
+	const orgResults = await forEachActiveOrganization(
+		async (_orgId, tx) => runCleanup(tx),
+		{ mode: "read_write" },
+	);
+	return {
+		cleanedCount: orgResults.reduce(
+			(sum, entry) => sum + entry.result.cleanedCount,
+			0,
+		),
+	};
 }
 
 export async function handleCleanupStaleCalls(

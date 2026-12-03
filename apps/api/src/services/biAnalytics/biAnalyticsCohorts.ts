@@ -1,8 +1,9 @@
 import { kopecksToRubles } from "@dental/shared";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
-import { withSuperuserBypass, withTenantReadCtx } from "../../db/rls.js";
-import { organizations, payments, users, visitDiaries } from "../../db/schema.js";
+import { withTenantReadCtx } from "../../db/rls.js";
+import { listActiveOrganizationIds } from "../../db/tenantIterator.js";
+import { payments, users, visitDiaries } from "../../db/schema.js";
 import {
 	clinicTimeZone,
 	inClinicZone,
@@ -175,13 +176,7 @@ export async function computeDoctorProfitabilityAll(
 		return map;
 	}
 
-	const targetOrgIds =
-		organizationIds ??
-		(
-			await withSuperuserBypass((tx) =>
-				tx.select({ id: organizations.id }).from(organizations),
-			)
-		).map((o) => o.id);
+	const targetOrgIds = organizationIds ?? (await listActiveOrganizationIds());
 
 	for (const orgId of targetOrgIds) {
 		await withTenantReadCtx(orgId, (tx) => queryWithTx(tx, [orgId]));

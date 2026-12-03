@@ -9,7 +9,8 @@
 import { kopecksToRubles } from "@dental/shared";
 import { and, desc, eq, gte, lte, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/client.js";
-import { withSuperuserBypass, withTenantReadCtx } from "../../../db/rls.js";
+import { withTenantReadCtx } from "../../../db/rls.js";
+import { forEachActiveOrganization } from "../../../db/tenantIterator.js";
 import {
 	inventoryItems,
 	inventoryTransactions,
@@ -440,19 +441,12 @@ export async function runExpensiveMaterialsInventoryAudit(options?: ExpensiveMat
 		const lookbackHours = options?.lookbackHours ?? 48;
 		const windowStart = new Date(now.getTime() - lookbackHours * 60 * 60 * 1000);
 
-		const orgFilter = options?.organizationId
-			? eq(visits.organizationId, options.organizationId)
-			: undefined;
-
-		const runAudit = async (tx: TenantDb) => {
-			// 1. Fetch completed visits in target window
+		const runAuditForOrg = async (tx: TenantDb, scopeOrgId: string) => {
 			const visitConditions = [
+				eq(visits.organizationId, scopeOrgId),
 				gte(visits.createdAt, windowStart),
 				lte(visits.createdAt, now),
 			];
-			if (orgFilter) {
-				visitConditions.push(orgFilter);
-			}
 
 			const shiftVisits = await tx
 				.select({
@@ -596,9 +590,22 @@ export async function runExpensiveMaterialsInventoryAudit(options?: ExpensiveMat
 			return { alerts, totalSurgicalActsAudited: surgicalActsCount };
 		};
 
-		return options?.organizationId
-			? await withTenantReadCtx(options.organizationId, runAudit)
-			: await withSuperuserBypass(runAudit);
+		if (options?.organizationId) {
+			const targetOrgId = options.organizationId;
+			return await withTenantReadCtx(targetOrgId, (tx) => runAuditForOrg(tx, targetOrgId));
+		}
+		const orgResults = await forEachActiveOrganization(
+			async (orgId, tx) => runAuditForOrg(tx, orgId),
+			{ mode: "read_only" },
+		);
+		return orgResults.reduce<{ alerts: InventoryReconciliationAlertItem[]; totalSurgicalActsAudited: number }>(
+			(acc, entry) => {
+				acc.alerts.push(...entry.result.alerts);
+				acc.totalSurgicalActsAudited += entry.result.totalSurgicalActsAudited;
+				return acc;
+			},
+			{ alerts: [], totalSurgicalActsAudited: 0 },
+		);
 	} catch (error) {
 		sanpinLogger.error("[SanpinAndInventoryDaemon:ERROR] Failed to run expensive materials inventory audit:", error);
 		throw error;

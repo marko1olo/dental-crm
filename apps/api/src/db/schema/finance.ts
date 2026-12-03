@@ -189,11 +189,9 @@ export const cashOperations = pgTable(
 			.defaultNow(),
 	},
 	(t) => ({
-		orgIdx: index("cash_operations_org_idx").on(t.organizationId),
 		boxIdx: index("cash_operations_box_idx").on(t.cashBoxId),
 		shiftIdx: index("cash_operations_shift_idx").on(t.shiftId),
 		patientIdx: index("cash_operations_patient_idx").on(t.patientId),
-		createdAtIdx: index("cash_operations_created_at_idx").on(t.createdAt),
 		orgCreatedAtIdx: index("cash_operations_org_created_at_idx").on(
 			t.organizationId,
 			t.createdAt,
@@ -206,10 +204,6 @@ export const cashOperations = pgTable(
 		invoiceIdIdx: index("cash_operations_invoice_id_idx").on(t.invoiceId),
 		operatorIdIdx: index("cash_operations_operator_id_idx").on(t.operatorId),
 		labOrderIdIdx: index("cash_operations_lab_order_id_idx").on(t.labOrderId),
-		orgPatientIdx: index("cash_operations_org_patient_idx").on(
-			t.organizationId,
-			t.patientId,
-		),
 		orgPatientCreatedAtIdx: index("cash_operations_org_patient_created_idx").on(
 			t.organizationId,
 			t.patientId,

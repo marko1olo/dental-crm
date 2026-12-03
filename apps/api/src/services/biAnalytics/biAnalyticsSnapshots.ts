@@ -1,5 +1,6 @@
-import { withSuperuserBypass, withTenantCtx } from "../../db/rls.js";
-import { biAnalyticsSnapshots, organizations } from "../../db/schema.js";
+import { withTenantCtx } from "../../db/rls.js";
+import { listActiveOrganizationIds } from "../../db/tenantIterator.js";
+import { biAnalyticsSnapshots } from "../../db/schema.js";
 import {
 	computeCohortLtvAll,
 	computeDoctorProfitabilityAll,
@@ -36,11 +37,7 @@ export async function computeBiAnalyticsSnapshots(
 	try {
 		const orgIds: string[] = targetOrgId
 			? [targetOrgId]
-			: (
-					await withSuperuserBypass((tx) =>
-						tx.select({ id: organizations.id }).from(organizations),
-					)
-				).map((o) => o.id);
+			: await listActiveOrganizationIds();
 		if (!orgIds.length) return { organizations: 0, succeeded: 0, failed: [] };
 
 		const snapshotDate = new Date();

@@ -16,7 +16,7 @@ const batchListQuerySchema = z
 		status: z.enum(["active", "depleted", "expired", "quarantine", "all"]).optional(),
 		warehouseId: z.string().uuid("Некорректный UUID склада").optional(),
 		limit: z.coerce.number().int().min(1).max(1000).optional(),
-		offset: z.coerce.number().int().min(0).max(100_000).optional(),
+		cursor: z.string().trim().max(160).optional(),
 	})
 	.strict();
 
@@ -80,7 +80,7 @@ export const batchTrackingRoutes: FastifyPluginAsync = async (
 					status: queryParsed.data.status,
 					warehouseId: queryParsed.data.warehouseId,
 					limit: queryParsed.data.limit,
-					offset: queryParsed.data.offset,
+					cursor: queryParsed.data.cursor,
 				},
 				tx,
 			);
@@ -109,7 +109,7 @@ export const batchTrackingRoutes: FastifyPluginAsync = async (
 					status: queryParsed.data.status,
 					warehouseId: queryParsed.data.warehouseId,
 					limit: queryParsed.data.limit,
-					offset: queryParsed.data.offset,
+					cursor: queryParsed.data.cursor,
 				},
 				tx,
 			);

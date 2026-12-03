@@ -1,14 +1,13 @@
 import { and, eq } from "drizzle-orm";
-import { db } from "../client.js";
-import { type TenantDb, withTenantCtx } from "../rls.js";
+import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../rls.js";
 import * as schema from "../schema.js";
 import { projectVisitRow } from "../visitsProjection.js";
 
 export async function getVisitsForQualityControlInDb(
 	organizationId: string,
-	tx?: typeof db | TenantDb,
+	tx?: TenantDb,
 ) {
-	const run = async (executor: typeof db | TenantDb) => {
+	const run = async (executor: TenantDb) => {
 		const res = await executor
 			.select()
 			.from(schema.visits)
@@ -22,19 +21,19 @@ export async function getVisitsForQualityControlInDb(
 		return res.map(projectVisitRow);
 	};
 
-	if (tx && tx !== db) {
+	if (tx) {
 		return run(tx);
 	}
-	return withTenantCtx(organizationId, run);
+	return withTenantReadCtx(organizationId, run);
 }
 
 export async function updateVisitQualityControlStatusInDb(
 	organizationId: string,
 	visitId: string,
 	qualityControlStatus: string,
-	tx?: typeof db | TenantDb,
+	tx?: TenantDb,
 ) {
-	const run = async (executor: typeof db | TenantDb) => {
+	const run = async (executor: TenantDb) => {
 		const [updated] = await executor
 			.update(schema.visits)
 			.set({ qualityControlStatus })
@@ -49,8 +48,8 @@ export async function updateVisitQualityControlStatusInDb(
 		return projectVisitRow(updated);
 	};
 
-	if (tx && tx !== db) {
+	if (tx) {
 		return run(tx);
 	}
-	return withTenantCtx(organizationId, run);
+	return withTenantWriteCtx(organizationId, run);
 }

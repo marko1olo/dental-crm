@@ -243,10 +243,14 @@ describe("hddPerformanceConfig — Защита от Seq Scan в запроса�
 			const limited = await getPatientsFromDb("test-org", { limit: 1 });
 			assert.strictEqual(limited.length, 1);
 
-			const offset = await getPatientsFromDb("test-org", { offset: 1, limit: 1 });
-			assert.strictEqual(offset.length, 1);
+			const first = limited[0];
+			const nextPage = await getPatientsFromDb("test-org", {
+				cursor: first ? { createdAt: first.createdAt, id: first.id } : undefined,
+				limit: 1,
+			});
+			assert.strictEqual(nextPage.length, 1);
 			if (all.length > 1) {
-				assert.notStrictEqual(limited[0]?.id, offset[0]?.id);
+				assert.notStrictEqual(limited[0]?.id, nextPage[0]?.id);
 			}
 		} finally {
 			if (prev !== undefined) process.env.DENTAL_STATE_PERSISTENCE = prev;

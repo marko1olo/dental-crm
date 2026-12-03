@@ -74,7 +74,7 @@ export const listTreatmentPlansQuerySchema = z.object({
 	patientId: z.string().uuid().optional(),
 	status: z.enum(["Draft", "Active", "Approved", "Completed", "Rejected"]).optional(),
 	limit: z.coerce.number().int().min(1).max(100).default(50),
-	offset: z.coerce.number().int().min(0).default(0),
+	cursor: z.string().trim().max(120).optional(),
 }).strict();
 
 export const updateTreatmentPlanSchema = z.object({

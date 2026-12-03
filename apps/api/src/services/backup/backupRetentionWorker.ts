@@ -19,15 +19,10 @@ export async function runScheduledBackupCycle(): Promise<void> {
 
 	if (mode !== "cluster") {
 		try {
-			const [{ withSuperuserBypass }, schema] = await Promise.all([
-				import("../../db/rls.js"),
-				import("../../db/schema.js"),
-			]);
-			const orgs = await withSuperuserBypass(async (tx) =>
-				tx.select({ id: schema.organizations.id }).from(schema.organizations),
-			);
-			for (const org of orgs) {
-				await createTenantEncryptedBackup(org.id);
+			const { listActiveOrganizationIds } = await import("../../db/tenantIterator.js");
+			const orgIds = await listActiveOrganizationIds();
+			for (const orgId of orgIds) {
+				await createTenantEncryptedBackup(orgId);
 			}
 		} catch (error) {
 			logger.warn(

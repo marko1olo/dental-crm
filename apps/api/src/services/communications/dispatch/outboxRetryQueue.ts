@@ -17,7 +17,8 @@ import {
 	sql,
 } from "drizzle-orm";
 import { db } from "../../../db/client.js";
-import { withSuperuserBypass, withTenantCtx, type TenantDb } from "../../../db/rls.js";
+import { withTenantCtx, type TenantDb } from "../../../db/rls.js";
+import { forEachActiveOrganization } from "../../../db/tenantIterator.js";
 import {
 	communicationOutbox,
 	communicationTasks,
@@ -65,9 +66,14 @@ export async function releaseStuckLocks(
 		return released.length;
 	};
 
-	return organizationId
-		? withTenantCtx(organizationId, run)
-		: withSuperuserBypass(run);
+	if (organizationId) {
+		return withTenantCtx(organizationId, run);
+	}
+	const results = await forEachActiveOrganization(
+		async (_orgId, tx) => run(tx),
+		{ mode: "read_write" },
+	);
+	return results.reduce((sum, entry) => sum + entry.result, 0);
 }
 
 /**
@@ -80,20 +86,19 @@ export async function claimBatch(
 	workerId: string,
 	organizationId: string | null,
 ): Promise<OutboxRow[]> {
-	const run = async (tx: TenantDb) => {
+	const runForOrg = async (tx: TenantDb, scopeOrgId: string, limit: number) => {
 		const scope = [
+			eq(communicationOutbox.organizationId, scopeOrgId),
 			eq(communicationOutbox.status, "queued" as const),
 			lte(communicationOutbox.nextAttemptAt, now),
 		];
-		if (organizationId)
-			scope.push(eq(communicationOutbox.organizationId, organizationId));
 
 		const candidates = await tx
 			.select({ id: communicationOutbox.id })
 			.from(communicationOutbox)
 			.where(and(...scope))
 			.orderBy(communicationOutbox.nextAttemptAt)
-			.limit(batchSize)
+			.limit(limit)
 			.for("update", { skipLocked: true });
 
 		if (candidates.length === 0) return [];
@@ -107,17 +112,31 @@ export async function claimBatch(
 				updatedAt: now,
 			})
 			.where(
-				inArray(
-					communicationOutbox.id,
-					candidates.map((row) => row.id),
+				and(
+					eq(communicationOutbox.organizationId, scopeOrgId),
+					inArray(
+						communicationOutbox.id,
+						candidates.map((row) => row.id),
+					),
 				),
 			)
 			.returning();
 	};
 
-	return organizationId
-		? withTenantCtx(organizationId, run)
-		: withSuperuserBypass(run);
+	if (organizationId) {
+		return withTenantCtx(organizationId, (tx) => runForOrg(tx, organizationId, batchSize));
+	}
+
+	const collected: OutboxRow[] = [];
+	await forEachActiveOrganization(
+		async (orgId, tx) => {
+			if (collected.length >= batchSize) return;
+			const rows = await runForOrg(tx, orgId, batchSize - collected.length);
+			collected.push(...rows);
+		},
+		{ mode: "read_write" },
+	);
+	return collected;
 }
 
 /**
@@ -154,9 +173,20 @@ export async function countQueueRemainder(
 		};
 	};
 
-	return organizationId
-		? withTenantCtx(organizationId, run)
-		: withSuperuserBypass(run);
+	if (organizationId) {
+		return withTenantCtx(organizationId, run);
+	}
+	const results = await forEachActiveOrganization(
+		async (_orgId, tx) => run(tx),
+		{ mode: "read_only" },
+	);
+	return results.reduce(
+		(acc, entry) => ({
+			awaitingRetry: acc.awaitingRetry + entry.result.awaitingRetry,
+			awaitingSchedule: acc.awaitingSchedule + entry.result.awaitingSchedule,
+		}),
+		{ awaitingRetry: 0, awaitingSchedule: 0 },
+	);
 }
 
 export async function loadConsents(
@@ -260,9 +290,14 @@ export async function markSuppressed(
 		}
 	};
 
-	return row.organizationId
-		? withTenantCtx(row.organizationId, run)
-		: withSuperuserBypass(run);
+	if (row.organizationId) {
+		await withTenantCtx(row.organizationId, run);
+		return;
+	}
+	await forEachActiveOrganization(
+		async (_orgId, tx) => run(tx),
+		{ mode: "read_write" },
+	);
 }
 
 export async function markDeferred(
@@ -286,7 +321,12 @@ export async function markDeferred(
 			.where(eq(communicationOutbox.id, row.id));
 	};
 
-	return row.organizationId
-		? withTenantCtx(row.organizationId, run)
-		: withSuperuserBypass(run);
+	if (row.organizationId) {
+		await withTenantCtx(row.organizationId, run);
+		return;
+	}
+	await forEachActiveOrganization(
+		async (_orgId, tx) => run(tx),
+		{ mode: "read_write" },
+	);
 }

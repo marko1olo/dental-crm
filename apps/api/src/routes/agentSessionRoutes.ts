@@ -15,6 +15,10 @@ import type { FastifyInstance } from "fastify";
 import { and, desc, eq, exists, ilike, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { defineTenantMutation, defineTenantQuery } from "../core/routeFactories.js";
+import {
+	buildDescTimestampIdKeysetCondition,
+	decodeTimestampIdCursor,
+} from "../db/keysetPagination.js";
 import { copilotMessages, copilotSessions } from "../db/schema/copilot.js";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import {
@@ -158,7 +162,7 @@ const listSessionsQuerySchema = z
 	.object({
 		patientId: z.string().uuid().optional(),
 		limit: z.coerce.number().int().min(1).max(100).default(50),
-		offset: z.coerce.number().int().min(0).default(0),
+		cursor: z.string().trim().max(120).optional(),
 		q: z.string().max(200).optional(),
 	})
 	.strict();
@@ -166,7 +170,7 @@ const listSessionsQuerySchema = z
 const sessionMessagesQuerySchema = z
 	.object({
 		limit: z.coerce.number().int().min(1).max(200).default(100),
-		offset: z.coerce.number().int().min(0).default(0),
+		cursor: z.string().trim().max(120).optional(),
 		order: z.enum(["asc", "desc"]).default("asc"),
 	})
 	.strict();
@@ -232,13 +236,20 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 					if (principal.userId) {
 						conditions.push(eq(copilotSessions.userId, principal.userId));
 					}
+					const searchCursorCond = buildDescTimestampIdKeysetCondition(
+						copilotSessions.updatedAt,
+						copilotSessions.id,
+						decodeTimestampIdCursor(query.cursor),
+					);
+					if (searchCursorCond) {
+						conditions.push(searchCursorCond);
+					}
 					const rows = await tx
 						.select()
 						.from(copilotSessions)
 						.where(and(...conditions))
-						.orderBy(desc(copilotSessions.updatedAt))
-						.limit(query.limit)
-						.offset(query.offset);
+						.orderBy(desc(copilotSessions.updatedAt), desc(copilotSessions.id))
+						.limit(query.limit);
 					sessions = rows.map((r) => ({
 						id: r.id,
 						organizationId: r.organizationId,
@@ -256,7 +267,7 @@ export async function registerAgentSessionRoutes(server: FastifyInstance): Promi
 							userId: principal.userId ?? undefined,
 							patientId: query.patientId,
 							limit: query.limit,
-							offset: query.offset,
+							cursor: query.cursor,
 						},
 						tx,
 					);

@@ -5,6 +5,11 @@
  */
 
 import { and, asc, count, desc, eq, inArray } from "drizzle-orm";
+import {
+	buildAscTimestampIdKeysetCondition,
+	buildDescTimestampIdKeysetCondition,
+	decodeTimestampIdCursor,
+} from "../../db/keysetPagination.js";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { copilotMessages, copilotSessions } from "../../db/schema/copilot.js";
 import {
@@ -106,7 +111,7 @@ export async function getMessagesFromDb(
 	organizationId: string,
 	options?: {
 		limit?: number | undefined;
-		offset?: number | undefined;
+		cursor?: string | undefined;
 		order?: ("asc" | "desc") | undefined;
 	},
 	existingTx?: TenantDb,
@@ -116,8 +121,20 @@ export async function getMessagesFromDb(
 	}
 
 	const limit = options?.limit ?? 100;
-	const offset = options?.offset ?? 0;
-	const orderDirection = options?.order === "desc" ? desc : asc;
+	const isDesc = options?.order === "desc";
+	const orderDirection = isDesc ? desc : asc;
+	const parsedCursor = decodeTimestampIdCursor(options?.cursor);
+	const cursorCond = isDesc
+		? buildDescTimestampIdKeysetCondition(
+				copilotMessages.createdAt,
+				copilotMessages.id,
+				parsedCursor,
+			)
+		: buildAscTimestampIdKeysetCondition(
+				copilotMessages.createdAt,
+				copilotMessages.id,
+				parsedCursor,
+			);
 
 	const execute = async (tx: TenantDb): Promise<CopilotMessageRecord[]> => {
 		// Check session ownership for tenant security
@@ -136,13 +153,17 @@ export async function getMessagesFromDb(
 			return [];
 		}
 
+		const conditions = [eq(copilotMessages.sessionId, sessionId)];
+		if (cursorCond) {
+			conditions.push(cursorCond);
+		}
+
 		const rows = await tx
 			.select()
 			.from(copilotMessages)
-			.where(eq(copilotMessages.sessionId, sessionId))
-			.orderBy(orderDirection(copilotMessages.createdAt))
-			.limit(limit)
-			.offset(offset);
+			.where(and(...conditions))
+			.orderBy(orderDirection(copilotMessages.createdAt), orderDirection(copilotMessages.id))
+			.limit(limit);
 
 		return rows.map((r) => ({
 			id: r.id,

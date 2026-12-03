@@ -1,4 +1,11 @@
-import { and, asc, desc, eq, gt, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import {
+	buildAscStringIdKeysetCondition,
+	buildAscTimestampIdKeysetCondition,
+	buildDescTimestampIdKeysetCondition,
+	decodeStringIdCursor,
+	decodeTimestampIdCursor,
+} from "./keysetPagination.js";
 import {
 	kopecksToRub,
 	multiplyKopecksFractional,
@@ -62,7 +69,7 @@ export interface StockBatchesQueryOptions {
 	status?: "active" | "depleted" | "expired" | "quarantine" | "all" | undefined;
 	warehouseId?: string | null | undefined;
 	limit?: number | undefined;
-	offset?: number | undefined;
+	cursor?: string | undefined;
 }
 
 export interface SerializedInventoryItem
@@ -93,18 +100,26 @@ export const inventoryQuery = {
 	async getInventoryItems(
 		organizationId: string,
 		executor?: DbTransaction,
-		options?: { limit?: number | undefined; offset?: number | undefined },
+		options?: { limit?: number | undefined; cursor?: string | undefined },
 	): Promise<Array<typeof inventoryItems.$inferSelect>> {
 		const safeLimit = Math.min(Math.max(1, options?.limit ?? 2000), 5000);
-		const safeOffset = Math.max(0, options?.offset ?? 0);
+		const parsedCursor = decodeStringIdCursor(options?.cursor);
+		const cursorCond = buildAscStringIdKeysetCondition(
+			inventoryItems.name,
+			inventoryItems.id,
+			parsedCursor,
+		);
 		const run = async (exec: DbTransaction) =>
 			exec
 				.select()
 				.from(inventoryItems)
-				.where(eq(inventoryItems.organizationId, organizationId))
-				.orderBy(asc(inventoryItems.name))
-				.limit(safeLimit)
-				.offset(safeOffset);
+				.where(
+					cursorCond
+						? and(eq(inventoryItems.organizationId, organizationId), cursorCond)
+						: eq(inventoryItems.organizationId, organizationId),
+				)
+				.orderBy(asc(inventoryItems.name), asc(inventoryItems.id))
+				.limit(safeLimit);
 		return executor ? run(executor) : withTenantReadCtx(organizationId, run);
 	},
 
@@ -154,6 +169,31 @@ export const inventoryQuery = {
 			if (options.warehouseId) {
 				conditions.push(eq(stockBatches.warehouseId, options.warehouseId));
 			}
+			if (options.cursor) {
+				const parts = options.cursor.split("::");
+				if (parts.length === 3) {
+					const [expPart, isoPart, idPart] = parts;
+					const cursorTs = isoPart ? new Date(isoPart) : null;
+					if (cursorTs && !Number.isNaN(cursorTs.getTime()) && idPart) {
+						const tailCond = buildAscTimestampIdKeysetCondition(
+							stockBatches.createdAt,
+							stockBatches.id,
+							{ ts: cursorTs, id: idPart },
+						);
+						if (!expPart && tailCond) {
+							const nullExpCond = and(isNull(stockBatches.expirationDate), tailCond);
+							if (nullExpCond) conditions.push(nullExpCond);
+						} else if (expPart && tailCond) {
+							const expCond = or(
+								gt(stockBatches.expirationDate, expPart),
+								isNull(stockBatches.expirationDate),
+								and(eq(stockBatches.expirationDate, expPart), tailCond),
+							);
+							if (expCond) conditions.push(expCond);
+						}
+					}
+				}
+			}
 
 			let query = exec
 				.select({
@@ -181,14 +221,15 @@ export const inventoryQuery = {
 					eq(stockBatches.inventoryItemId, inventoryItems.id),
 				)
 				.where(and(...conditions))
-				.orderBy(asc(stockBatches.expirationDate), asc(stockBatches.createdAt))
+				.orderBy(
+					asc(stockBatches.expirationDate),
+					asc(stockBatches.createdAt),
+					asc(stockBatches.id),
+				)
 				.$dynamic();
 
 			if (options.limit && options.limit > 0) {
 				query = query.limit(options.limit);
-			}
-			if (options.offset && options.offset > 0) {
-				query = query.offset(options.offset);
 			}
 
 			return query;
@@ -518,7 +559,7 @@ export const inventoryQuery = {
 	 */
 	async getInventoryTransactions(
 		organizationId: string,
-		options: { itemId?: string; limit?: number; offset?: number } = {},
+		options: { itemId?: string; limit?: number; cursor?: string } = {},
 		executor?: DbTransaction,
 	) {
 		const run = async (exec: DbTransaction) => {
@@ -534,19 +575,24 @@ export const inventoryQuery = {
 					conditions.push(itemMatch);
 				}
 			}
+			const cursorCond = buildDescTimestampIdKeysetCondition(
+				inventoryTransactions.createdAt,
+				inventoryTransactions.id,
+				decodeTimestampIdCursor(options.cursor),
+			);
+			if (cursorCond) {
+				conditions.push(cursorCond);
+			}
 
 			let query = exec
 				.select()
 				.from(inventoryTransactions)
 				.where(and(...conditions))
-				.orderBy(desc(inventoryTransactions.createdAt))
+				.orderBy(desc(inventoryTransactions.createdAt), desc(inventoryTransactions.id))
 				.$dynamic();
 
 			if (options.limit && options.limit > 0) {
 				query = query.limit(options.limit);
-			}
-			if (options.offset && options.offset > 0) {
-				query = query.offset(options.offset);
 			}
 
 			return query;

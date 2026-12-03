@@ -21,7 +21,8 @@
 
 import { and, asc, inArray, sql } from "drizzle-orm";
 import { eq } from "drizzle-orm";
-import { withSuperuserBypass, withTenantCtx } from "../../db/rls.js";
+import { withTenantCtx } from "../../db/rls.js";
+import { forEachActiveOrganization } from "../../db/tenantIterator.js";
 import { communicationOutbox } from "../../db/schema.js";
 
 type ReceiptState = "delivered" | "failed" | "in_transit" | "unknown";
@@ -336,25 +337,30 @@ export async function applyReceipts(
 	 * найденной клиники: под одним лишь обходом `UPDATE` был бы отвергнут кодом
 	 * 42501, потому что дизъюнкта обхода в `WITH CHECK` нет.
 	 */
-	const rows = await withSuperuserBypass(async (tx) =>
-		tx
-			.select({
-				id: communicationOutbox.id,
-				organizationId: communicationOutbox.organizationId,
-				status: communicationOutbox.status,
-				providerMessageId: communicationOutbox.providerMessageId,
-			})
-			.from(communicationOutbox)
-			.where(
-				and(
-					sql`${communicationOutbox.providerMessageId} is not null`,
-					inArray(communicationOutbox.providerMessageId, [...byId.keys()]),
-					// Провайдер знает только об отправленных сообщениях.
-					inArray(communicationOutbox.status, ["sent", "delivered"]),
-				),
-			)
-			.orderBy(asc(communicationOutbox.id)),
+	const receiptIds = [...byId.keys()];
+	const orgRowBatches = await forEachActiveOrganization(
+		async (orgId, tx) =>
+			tx
+				.select({
+					id: communicationOutbox.id,
+					organizationId: communicationOutbox.organizationId,
+					status: communicationOutbox.status,
+					providerMessageId: communicationOutbox.providerMessageId,
+				})
+				.from(communicationOutbox)
+				.where(
+					and(
+						eq(communicationOutbox.organizationId, orgId),
+						sql`${communicationOutbox.providerMessageId} is not null`,
+						inArray(communicationOutbox.providerMessageId, receiptIds),
+						// Провайдер знает только об отправленных сообщениях.
+						inArray(communicationOutbox.status, ["sent", "delivered"]),
+					),
+				)
+				.orderBy(asc(communicationOutbox.id)),
+		{ mode: "read_only" },
 	);
+	const rows = orgRowBatches.flatMap((entry) => entry.result);
 
 	const matchedIds = new Set(
 		rows

@@ -1,4 +1,9 @@
 import { and, desc, eq, gte, lte, type SQL, sql } from "drizzle-orm";
+import {
+	buildDescTimestampIdKeysetCondition,
+	decodeTimestampIdCursor,
+	encodeTimestampIdCursor,
+} from "../../db/keysetPagination.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { communicationCampaigns } from "../../db/communicationsSchema.js";
 import {
@@ -135,18 +140,25 @@ export async function fetchOutboxJournal(
 	if (query.to) {
 		filters.push(lte(communicationOutbox.createdAt, new Date(query.to)));
 	}
+	const cursorCond = buildDescTimestampIdKeysetCondition(
+		communicationOutbox.createdAt,
+		communicationOutbox.id,
+		decodeTimestampIdCursor(query.cursor),
+	);
+	if (cursorCond) {
+		filters.push(cursorCond);
+	}
 
 	const where = and(...filters);
 
-	const [rows, summary] = await withTenantReadCtx(organizationId, async (tx) =>
+	const [rowsWithProbe, summary] = await withTenantReadCtx(organizationId, async (tx) =>
 		Promise.all([
 			tx
 				.select()
 				.from(communicationOutbox)
 				.where(where)
-				.orderBy(desc(communicationOutbox.createdAt))
-				.limit(query.limit)
-				.offset(query.offset),
+				.orderBy(desc(communicationOutbox.createdAt), desc(communicationOutbox.id))
+				.limit(query.limit + 1),
 			tx
 				.select({
 					status: communicationOutbox.status,
@@ -158,13 +170,21 @@ export async function fetchOutboxJournal(
 		]),
 	);
 
+	const hasMore = rowsWithProbe.length > query.limit;
+	const rows = hasMore ? rowsWithProbe.slice(0, query.limit) : rowsWithProbe;
+	const lastRow = rows[rows.length - 1];
+	const nextCursor =
+		hasMore && lastRow
+			? encodeTimestampIdCursor(lastRow.createdAt, lastRow.id)
+			: null;
+
 	return {
 		items: rows,
 		summary: Object.fromEntries(
 			summary.map((row) => [row.status, Number(row.total)]),
 		),
 		limit: query.limit,
-		offset: query.offset,
+		nextCursor,
 	};
 }
 

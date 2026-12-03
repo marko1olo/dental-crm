@@ -51,7 +51,6 @@ describe("patientsQuery: сбой базы не подменяется памя�
 		const failingQuery = {
 			orderBy: () => failingQuery,
 			limit: () => failingQuery,
-			offset: () => failingQuery,
 			then: (
 				_onFulfilled: unknown,
 				onRejected?: (reason: unknown) => unknown,
@@ -153,7 +152,6 @@ describe("patientsQuery: сбой базы не подменяется памя�
 		const okQuery = {
 			orderBy: () => okQuery,
 			limit: () => okQuery,
-			offset: () => okQuery,
 			then: (onFulfilled: (value: typeof rows) => unknown) =>
 				Promise.resolve(rows).then(onFulfilled),
 		};

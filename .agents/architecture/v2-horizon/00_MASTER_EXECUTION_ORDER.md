@@ -35,8 +35,8 @@
 3. **`0311_*` (`M1-DDL 🔒 Scout M1DDL`)**: `migration_bundles`, `migration_bundle_sources`, `migration_delta_watermarks`, `migration_runs.source_money_total_kopecks BIGINT`.
 4. **`0312_*` (`B4 ✅ DONE`, `0312_b4_offline_sync_changelog_and_conflicts.sql`)**: `sync_change_log (seq_id BIGSERIAL, FORCE RLS)`, `updated_at` + триггеры по 15 таблицам, `has_schedule_conflict`/`conflict_group_id` на `appointments`, `updated_at` на `patient_invoices`.
 5. **`0313_*` (`B5 ✅ DONE`, `0313_b5_ai_privacy_usage_and_ops_queues.sql`)**: `ai_usage_ledger`, `proactive_clinical_alerts`, индекс `idempotency_key` в `system_background_jobs`.
-6. **`0314_*` (`B7`)**: `pg_trgm` индексы на `patients`, партиционирование + хэш-цепочка `audit_events`, обрезка лишних индексов.
-7. **`0000_canonical_baseline.sql` (`B7` / `ROT-014` — СТРОГО В ФИНАЛЕ DDL!)**: однократный сквош всей созревшей схемы с архивацией `0000..0314` и `check:migration-drift = 0` как на чистой БД, так и при апгрейде.
+6. **`0314_*` (`B7-A ✅ DONE`, `0314_b7_pg_trgm_index_cleanup_and_audit_partitioning.sql`)**: `pg_trgm` индексы на `patients`, партиционирование (9 партиций) + SHA-256 хэш-цепочка `audit_events` и `clinical_audit_logs`, обрезка лишних индексов.
+7. **`0000_canonical_baseline.sql` (`B7` / `ROT-014` — РАЗБЛОКИРОВАН после `0314`!)**: однократный сквош всей созревшей схемы с архивацией `0000..0314` и `check:migration-drift = 0` как на чистой БД, так и при апгрейде.
 
 ---
 
@@ -81,7 +81,7 @@ flowchart TD
 - **✅ `B6` (`✅ DONE`, `2026-12-02`, `Horizon-B6-ElectronDesktopAndDpapi`)** (`stage-desktop-resources.mjs`, `desktopSecretVault.cjs` DPAPI, `pg18ProcessManager.cjs` + `embeddedServerSupervisor.cjs` `45_000ms` + `dente-hdd.conf` 4 ГБ/HDD + `dente:startup-progress`, `autoBackupVaultRunner.cjs`, `windowLifecycleAndUpdater.cjs` + `main.cjs` пре-бэкап/остановка/откат и `--disable-gpu`; `39/39` Electron тестов PASS; удаление `embedded-postgres` из корневого `package.json` оставлено L1 из-за стоп-зоны и `scripts/*-db.mjs`) + **`S5`** (**`S5-A ✅ DONE`**: 12+5/12+5 IPC каналов `preload`⇄`ipcHandlers` + снос SVG-заглушек и симуляции `launchCliBridge` + `workstationId` в `routes/hardware.ts` & `useHardwareSettings.ts` + `.low-spec-mode`; **`S5-B`** Mobile HIG в 9 разделах Настроек ждёт `S3`) + **`F6`** (APK диета `474 МБ -> < 15 МБ`, Capacitor v8, Tablet Split-View, `PublicSurfaceRouter`).
 
 ### ЭШЕЛОН 4 — Масштабирование, SecOps и Итоговый Сквош DDL (`ROT-014`)
-- **`B7`** (**`B7-B ✅ DONE`**: `Media Vault DR` + `KeyRing kid` DR + `publicTokenResolver` [`102→35`] + `ServerHealthWatchdog` 8 очередей/`fs.statfs` + `Diagnostics ZIP`; **в работе `B7-A`:** `DDL 0314` `pg_trgm` + квартальные партиции `audit_events` + `0 OFFSET` + остаток `withSuperuserBypass <= 15` + `dbQueryCount`; **далее:** финальный `ROT-014` `v1.0 Canonical Migration Squash` строго после `0309..0314`) + **`M6`** (100K бенчмарк на 4 ГБ ОЗУ + DICOM) + **`S6`** (`IT-Admin & Pro Console`, Branch Clone, 6 E2E).
+- **`B7`** (**`B7-A & B7-B ✅ DONE`**: `DDL 0314` `pg_trgm` + квартальные партиции/SHA-256 hash-chain `audit_events` & `clinical_audit_logs` + keyset + `dbTelemetry` + `tenantIterator` + `Media Vault DR` + `KeyRing kid` + `publicTokenResolver` [`102→35`] + `ServerHealthWatchdog` 8 очередей + `Diagnostics ZIP` + `global apps/api tsc = 0`; **далее:** финальный `ROT-014` `v1.0 Canonical Migration Squash` строго по закрытой очереди `0309..0314`) + **`M6`** (100K бенчмарк на 4 ГБ ОЗУ + DICOM) + **`S6`** (`IT-Admin & Pro Console`, Branch Clone, 6 E2E).
 
 ### ЭШЕЛОН 5 — Финальный Иммунитет, Burn-Down 0 и Релиз 1.0+ / v2
 - **`F7` + `F8`**: единый `visual-harness.mjs` по всем ~70 целям `SCREEN_TARGETS`, 10+ золотых E2E на PG18, снос 1 047 ручных скриптов, дожиг оставшихся 6Г/долгов до 0, финальный прогон всех 15 DoD-гейтов + `?perf_tier=potato`.

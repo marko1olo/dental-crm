@@ -1,9 +1,9 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
-import { withSuperuserBypass, withTenantReadCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
+import { listActiveOrganizationIds } from "../../db/tenantIterator.js";
 import {
 	appointments,
-	organizations,
 	patients,
 	treatmentPlanStatus,
 	treatmentPlans,
@@ -195,13 +195,7 @@ export async function computeChairUtilizationAll(
 		return orgChairs;
 	}
 
-	const targetOrgIds =
-		organizationIds ??
-		(
-			await withSuperuserBypass((tx) =>
-				tx.select({ id: organizations.id }).from(organizations),
-			)
-		).map((o) => o.id);
+	const targetOrgIds = organizationIds ?? (await listActiveOrganizationIds());
 
 	for (const orgId of targetOrgIds) {
 		await withTenantReadCtx(orgId, (tx) => queryWithTx(tx, [orgId]));

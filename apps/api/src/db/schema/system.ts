@@ -25,6 +25,7 @@ import {
 	jsonb,
 	numeric,
 	pgTable,
+	primaryKey,
 	real,
 	text,
 	timestamp,
@@ -71,7 +72,7 @@ export const importBatches = pgTable(
 export const auditEvents = pgTable(
 	"audit_events",
 	{
-		id: uuid("id").primaryKey().default(sql`uuidv7()`),
+		id: uuid("id").default(sql`uuidv7()`).notNull(),
 		organizationId: uuid("organization_id")
 			.notNull()
 			.references(() => organizations.id),
@@ -80,18 +81,37 @@ export const auditEvents = pgTable(
 		entityId: text("entity_id").notNull(),
 		action: text("action").notNull(),
 		reason: text("reason"),
+		prevHash: text("prev_hash"),
+		entryHash: text("entry_hash"),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),
 	},
 	(table) => {
 		return {
+			pk: primaryKey({
+				name: "audit_events_pkey",
+				columns: [table.id, table.createdAt],
+			}),
 			idxAuditOrgCreated: index("idx_audit_org_created").on(
 				table.organizationId,
 				table.createdAt,
 			),
-			actorUserIdIdx: index("audit_events_actorUserId_idx").on(
+			idxAuditEventsOrgCreatedIdDesc: index("idx_audit_events_org_created_id_desc").on(
+				table.organizationId,
+				table.createdAt.desc(),
+				table.id.desc(),
+			),
+			idxAuditEventsActorUserId: index("idx_audit_events_actor_user_id").on(
 				table.actorUserId,
+			),
+			idxAuditEventsOrgEntityCreatedDesc: index(
+				"idx_audit_events_org_entity_created_desc",
+			).on(
+				table.organizationId,
+				table.entityType,
+				table.entityId,
+				table.createdAt.desc(),
 			),
 		};
 	},

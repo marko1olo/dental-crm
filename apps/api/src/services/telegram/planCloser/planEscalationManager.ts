@@ -1,5 +1,6 @@
 import { and, desc, eq, lte, or, sql } from "drizzle-orm";
-import { withSuperuserBypass, withTenantCtx } from "../../../db/rls.js";
+import { withTenantCtx } from "../../../db/rls.js";
+import { forEachActiveOrganization } from "../../../db/tenantIterator.js";
 import { treatmentPlans } from "../../../db/schema.js";
 import { sendTelegramTextMessage } from "../../../telegramTransport.js";
 import { DEFAULT_FOLLOW_UP_MIN_HOURS } from "./constants.js";
@@ -45,18 +46,20 @@ export async function findFollowUpCandidates(
 						.orderBy(desc(treatmentPlans.createdAt))
 						.limit(50);
 				})
-			: withSuperuserBypass(async (tx) => {
-					return tx
-						.select({
-							id: treatmentPlans.id,
-							patientId: treatmentPlans.patientId,
-							organizationId: treatmentPlans.organizationId,
-						})
-						.from(treatmentPlans)
-						.where(and(...conditions))
-						.orderBy(desc(treatmentPlans.createdAt))
-						.limit(50);
-				}));
+			: forEachActiveOrganization(
+					async (orgId, tx) =>
+						tx
+							.select({
+								id: treatmentPlans.id,
+								patientId: treatmentPlans.patientId,
+								organizationId: treatmentPlans.organizationId,
+							})
+							.from(treatmentPlans)
+							.where(and(...conditions, eq(treatmentPlans.organizationId, orgId)))
+							.orderBy(desc(treatmentPlans.createdAt))
+							.limit(50),
+					{ mode: "read_only" },
+				).then((entries) => entries.flatMap((entry) => entry.result).slice(0, 50)));
 
 		const results: PendingTreatmentPlanSummary[] = [];
 		for (const cand of candidates) {

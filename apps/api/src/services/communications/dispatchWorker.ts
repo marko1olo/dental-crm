@@ -12,7 +12,8 @@
  */
 
 import { and, asc, eq, inArray, lte } from "drizzle-orm";
-import { withSuperuserBypass } from "../../db/rls.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
+import { forEachActiveOrganization } from "../../db/tenantIterator.js";
 import { communicationTasks } from "../../db/schema.js";
 import { processInboundEvents } from "../messengerIngestion.js";
 import { purgeExpiredActionCodes } from "./appointmentActionLinks.js";
@@ -112,37 +113,44 @@ export async function dispatchDueCareTasks(
 	let queued = 0;
 
 	try {
-		const claimedTasks = await withSuperuserBypass(async (tx) => {
-			const due = await tx
-				.select()
-				.from(communicationTasks)
-				.where(
-					and(
-						eq(communicationTasks.status, "scheduled"),
-						lte(communicationTasks.dueAt, now),
-					),
-				)
-				.orderBy(asc(communicationTasks.dueAt))
-				.for("update", { skipLocked: true })
-				.limit(50);
+		const claimedTasks: Array<typeof communicationTasks.$inferSelect> = [];
+		await forEachActiveOrganization(
+			async (orgId, tx) => {
+				if (claimedTasks.length >= 50) return;
+				const due = await tx
+					.select()
+					.from(communicationTasks)
+					.where(
+						and(
+							eq(communicationTasks.organizationId, orgId),
+							eq(communicationTasks.status, "scheduled"),
+							lte(communicationTasks.dueAt, now),
+						),
+					)
+					.orderBy(asc(communicationTasks.dueAt))
+					.for("update", { skipLocked: true })
+					.limit(50 - claimedTasks.length);
 
-			if (due.length === 0) {
-				return [];
-			}
+				if (due.length === 0) {
+					return;
+				}
 
-			const claimedIds = due.map((row) => row.id);
-			await tx
-				.update(communicationTasks)
-				.set({ status: "queued", lastEventAt: now })
-				.where(
-					and(
-						eq(communicationTasks.status, "scheduled"),
-						inArray(communicationTasks.id, claimedIds),
-					),
-				);
+				const claimedIds = due.map((row) => row.id);
+				await tx
+					.update(communicationTasks)
+					.set({ status: "queued", lastEventAt: now })
+					.where(
+						and(
+							eq(communicationTasks.organizationId, orgId),
+							eq(communicationTasks.status, "scheduled"),
+							inArray(communicationTasks.id, claimedIds),
+						),
+					);
 
-			return due;
-		});
+				claimedTasks.push(...due);
+			},
+			{ mode: "read_write" },
+		);
 
 		for (const task of claimedTasks) {
 			try {
@@ -161,15 +169,20 @@ export async function dispatchDueCareTasks(
 
 				if (res.ok) {
 					queued++;
-					await withSuperuserBypass(async (tx) => {
+					await withTenantWriteCtx(task.organizationId, async (tx) => {
 						await tx
 							.update(communicationTasks)
 							.set({ status: "queued", lastEventAt: new Date() })
-							.where(eq(communicationTasks.id, task.id));
+							.where(
+								and(
+									eq(communicationTasks.id, task.id),
+									eq(communicationTasks.organizationId, task.organizationId),
+								),
+							);
 					});
 				} else {
 					problems.push(`Task ${task.id}: ${res.reason}`);
-					await withSuperuserBypass(async (tx) => {
+					await withTenantWriteCtx(task.organizationId, async (tx) => {
 						await tx
 							.update(communicationTasks)
 							.set({
@@ -177,13 +190,18 @@ export async function dispatchDueCareTasks(
 								lastErrorMessage: res.reason,
 								lastEventAt: new Date(),
 							})
-							.where(eq(communicationTasks.id, task.id));
+							.where(
+								and(
+									eq(communicationTasks.id, task.id),
+									eq(communicationTasks.organizationId, task.organizationId),
+								),
+							);
 					});
 				}
 			} catch (taskErr) {
 				const errMsg = taskErr instanceof Error ? taskErr.message : String(taskErr);
 				problems.push(`Task ${task.id}: ${errMsg}`);
-				await withSuperuserBypass(async (tx) => {
+				await withTenantWriteCtx(task.organizationId, async (tx) => {
 					await tx
 						.update(communicationTasks)
 						.set({
@@ -191,7 +209,12 @@ export async function dispatchDueCareTasks(
 							lastErrorMessage: errMsg,
 							lastEventAt: new Date(),
 						})
-						.where(eq(communicationTasks.id, task.id));
+						.where(
+							and(
+								eq(communicationTasks.id, task.id),
+								eq(communicationTasks.organizationId, task.organizationId),
+							),
+						);
 				});
 			}
 		}

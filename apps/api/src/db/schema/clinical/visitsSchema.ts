@@ -5,11 +5,13 @@ import {
 	integer,
 	jsonb,
 	pgTable,
+	primaryKey,
 	text,
 	timestamp,
 	unique,
 	uuid,
 	varchar,
+	type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import {
 	dentalSpecialty,
@@ -29,7 +31,7 @@ export const visits = pgTable(
 		patientId: uuid("patient_id")
 			.notNull()
 			.references(() => patients.id),
-		appointmentId: uuid("appointment_id").references(() => appointments.id, {
+		appointmentId: uuid("appointment_id").references((): AnyPgColumn => appointments.id, {
 			onDelete: "set null",
 		}),
 		status: visitStatus("status").notNull().default("draft"),
@@ -352,7 +354,7 @@ export const protocolTemplates = pgTable(
 export const clinicalAuditLogs = pgTable(
 	"clinical_audit_logs",
 	{
-		id: uuid("id").primaryKey().default(sql`uuidv7()`),
+		id: uuid("id").default(sql`uuidv7()`).notNull(),
 		organizationId: uuid("organization_id")
 			.notNull()
 			.references(() => organizations.id),
@@ -369,20 +371,29 @@ export const clinicalAuditLogs = pgTable(
 		ipAddress: text("ip_address"),
 		userAgent: text("user_agent"),
 		meta: jsonb("meta"),
+		prevHash: text("prev_hash"),
+		entryHash: text("entry_hash"),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),
 	},
 	(t) => ({
-		organizationIdIdx: index("clinical_audit_logs_organizationId_idx").on(
+		pk: primaryKey({
+			name: "clinical_audit_logs_pkey",
+			columns: [t.id, t.createdAt],
+		}),
+		organizationIdIdx: index("idx_clinical_audit_logs_organization_id").on(
 			t.organizationId,
 		),
 		idxClinicalAuditOrgCreated: index("idx_clinical_audit_org_created").on(
 			t.organizationId,
 			t.createdAt,
 		),
-		patientIdIdx: index("clinical_audit_logs_patient_id_idx").on(t.patientId),
-		actorUserIdIdx: index("clinical_audit_logs_actor_user_id_idx").on(
+		idxClinicalAuditOrgCreatedIdDesc: index(
+			"idx_clinical_audit_org_created_id_desc",
+		).on(t.organizationId, t.createdAt.desc(), t.id.desc()),
+		patientIdIdx: index("idx_clinical_audit_logs_patient_id").on(t.patientId),
+		actorUserIdIdx: index("idx_clinical_audit_logs_actor_user_id").on(
 			t.actorUserId,
 		),
 	}),

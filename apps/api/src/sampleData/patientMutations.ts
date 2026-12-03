@@ -20,6 +20,10 @@ import { patientInsightDebt, patients } from "./patients.js";
 import { persistMutableState } from "./stateNotifier.js";
 import { type PatientAdministrativeProfilePatch, nullableTrimmed } from "./types.js";
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 export function createPatient(input: {
 	fullName: string;
 	birthDate?: string | null | undefined;
@@ -111,18 +115,29 @@ export function updatePatient(
 		input.allergies !== undefined ||
 		input.somaticNotes !== undefined
 	) {
-		const existingAdmin = (patient.administrativeProfile ?? {}) as Record<string, unknown>;
-		const existingSafety = (existingAdmin.clinicalSafetyProfile ?? {}) as Record<string, unknown>;
+		const existingAdmin: Record<string, unknown> = isPlainRecord(
+			patient.administrativeProfile,
+		)
+			? patient.administrativeProfile
+			: {};
+		const existingSafety: Record<string, unknown> = isPlainRecord(
+			existingAdmin.clinicalSafetyProfile,
+		)
+			? existingAdmin.clinicalSafetyProfile
+			: {};
+		const normalizedAllergies =
+			input.allergies === undefined
+				? undefined
+				: Array.isArray(input.allergies)
+					? input.allergies.filter((entry) => entry.trim().length > 0).join(", ") || null
+					: input.allergies;
 		patient.administrativeProfile = normalizePatientAdministrativeProfile({
 			...existingAdmin,
-			...(input.allergies !== undefined ? { allergies: input.allergies } : {}),
-			...(input.somaticNotes !== undefined ? { somaticNotes: input.somaticNotes } : {}),
+			...(normalizedAllergies !== undefined ? { allergies: normalizedAllergies } : {}),
 			clinicalSafetyProfile: {
 				...existingSafety,
-				...(input.clinicalSafetyProfile && typeof input.clinicalSafetyProfile === "object"
-					? (input.clinicalSafetyProfile as Record<string, unknown>)
-					: {}),
-				...(input.allergies !== undefined ? { allergies: input.allergies } : {}),
+				...(isPlainRecord(input.clinicalSafetyProfile) ? input.clinicalSafetyProfile : {}),
+				...(normalizedAllergies !== undefined ? { allergies: normalizedAllergies } : {}),
 				...(input.somaticNotes !== undefined ? { somaticNotes: input.somaticNotes } : {}),
 			},
 		});
