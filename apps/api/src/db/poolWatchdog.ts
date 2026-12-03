@@ -211,11 +211,10 @@ class ConnectionPoolWatchdog {
 				err instanceof Error ? err.message : String(err);
 			this.lastError = errorMessage;
 
-			if (this.consecutiveFailures >= 2) {
-				this.status = "unhealthy";
-			} else {
-				this.status = "degraded";
-			}
+			// 2+ consecutive failures stay "unhealthy" (never downgraded by the drain below).
+			const failedStatus: PoolHealthStatus =
+				this.consecutiveFailures >= 2 ? "unhealthy" : "degraded";
+			this.status = failedStatus;
 
 			this.logger?.warn?.(
 				{
@@ -235,7 +234,7 @@ class ConnectionPoolWatchdog {
 			// Self-heal: drain dead sockets
 			const drainResult = this.drainDeadSockets();
 			this.totalDrainedSockets += drainResult.drainedCount;
-			this.status = "recovering";
+			this.status = failedStatus === "unhealthy" ? "unhealthy" : "recovering";
 		} finally {
 			this.isProbing = false;
 		}

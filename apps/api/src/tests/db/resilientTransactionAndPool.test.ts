@@ -495,16 +495,18 @@ describe("PostgreSQL Resiliency, Pool Watchdog & Idempotency Engine", () => {
 
 				const failReport = await failWatchdog.runProbe();
 
-				assert.ok(
-					failReport.status === "degraded" ||
-						failReport.status === "recovering",
-				);
+				assert.equal(failReport.status, "recovering");
 				assert.equal(failReport.consecutiveFailures, 1);
 				assert.equal(failReport.consecutiveSuccesses, 0);
 				assert.ok(
 					typeof failReport.lastError === "string" &&
 						failReport.lastError.length > 0,
 				);
+
+				// Persistent outage must surface as "unhealthy" (not be masked by "recovering").
+				const secondReport = await failWatchdog.runProbe();
+				assert.equal(secondReport.consecutiveFailures, 2);
+				assert.equal(secondReport.status, "unhealthy");
 			} finally {
 				await unreachablePool.end();
 			}
