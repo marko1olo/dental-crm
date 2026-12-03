@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import type React from "react";
 import { PriceListMappingDiffView } from "../../catalog/mappingDiff/PriceListMappingDiffView";
+import { DenteButton } from "../../ui";
 import type { PriceImportModalProps } from "./types";
 
 export function PriceImportModal({
@@ -59,35 +60,42 @@ export function PriceImportModal({
 								</p>
 							</div>
 						</div>
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={onCloseDropzone}
-							className="p-1 rounded-md text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--line)] cursor-pointer"
+							className="p-1 text-[var(--muted)] hover:text-[var(--ink)]"
 							title="Скрыть зону импорта"
+							aria-label="Скрыть зону импорта"
 						>
 							<X size={15} />
-						</button>
+						</DenteButton>
 					</div>
 
 					{/* Mode selector (File vs Text) & Collision Strategy */}
 					<div className="flex items-center gap-2 flex-wrap sm:flex-nowrap justify-between w-full">
 						<div className="dente-segmented-bar shrink-0" role="tablist">
-							<button
+							<DenteButton
 								type="button"
+								variant={scannerMode === "file" ? "secondary" : "ghost"}
+								size="sm"
 								onClick={() => setScannerMode("file")}
 								className={`dente-segmented-item ${scannerMode === "file" ? "active" : ""}`}
 								data-active={scannerMode === "file"}
 							>
 								Файл Excel / CSV
-							</button>
-							<button
+							</DenteButton>
+							<DenteButton
 								type="button"
+								variant={scannerMode === "text" ? "secondary" : "ghost"}
+								size="sm"
 								onClick={() => setScannerMode("text")}
 								className={`dente-segmented-item ${scannerMode === "text" ? "active" : ""}`}
 								data-active={scannerMode === "text"}
 							>
 								Вставка текста
-							</button>
+							</DenteButton>
 						</div>
 
 						<div className="flex items-center gap-1.5 w-full sm:w-auto min-w-0">
@@ -175,8 +183,10 @@ export function PriceImportModal({
 										</span>
 									</div>
 									<div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
-										<button
+										<DenteButton
 											type="button"
+											variant="primary"
+											size="sm"
 											data-testid="btn-flat-import-commit"
 											onClick={() => {
 												if (isScanningPricelist || isCommittingImport) return;
@@ -185,17 +195,19 @@ export function PriceImportModal({
 													filename: scannerFile.name,
 												});
 											}}
-											className="primary-button h-8 px-3 text-xs font-bold bg-[var(--primary)] hover:opacity-95 text-white rounded-lg shadow-xs inline-flex items-center justify-center gap-1.5 cursor-pointer flex-1 sm:flex-initial"
+											className="flex-1 sm:flex-initial"
+											leftIcon={<Sparkles size={13} />}
 										>
-											<Sparkles size={13} />
 											<span>
 												{isCommittingImport
 													? "Импорт..."
 													: "Импортировать в каталог"}
 											</span>
-										</button>
-										<button
+										</DenteButton>
+										<DenteButton
 											type="button"
+											variant="secondary"
+											size="sm"
 											data-testid="btn-flat-import-preview"
 											onClick={() => {
 												if (isScanningPricelist || isCommittingImport) return;
@@ -204,10 +216,9 @@ export function PriceImportModal({
 													filename: scannerFile.name,
 												});
 											}}
-											className="secondary-button h-8 px-2.5 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1 cursor-pointer"
 										>
 											<span>Предпросмотр</span>
-										</button>
+										</DenteButton>
 									</div>
 								</div>
 							)}
@@ -223,8 +234,10 @@ export function PriceImportModal({
 								className="w-full p-2.5 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] font-mono placeholder:font-sans focus:outline-none focus:border-[var(--teal)]"
 							/>
 							<div className="flex items-center justify-end gap-2">
-								<button
+								<DenteButton
 									type="button"
+									variant="primary"
+									size="sm"
 									data-testid="btn-flat-text-commit"
 									onClick={() => {
 										if (isScanningPricelist || isCommittingImport || !scannerText.trim()) return;
@@ -233,27 +246,27 @@ export function PriceImportModal({
 											filename: "pricelist_text.csv",
 										});
 									}}
-									className="primary-button h-8 px-3 text-xs font-bold bg-[var(--primary)] hover:opacity-95 text-white rounded-lg shadow-xs inline-flex items-center gap-1.5 cursor-pointer"
+									leftIcon={<Sparkles size={13} />}
 								>
-									<Sparkles size={13} />
 									<span>
 										{isCommittingImport
 											? "Импорт..."
 											: "Импортировать в каталог"}
 									</span>
-								</button>
-								<button
+								</DenteButton>
+								<DenteButton
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() => {
 										if (isScanningPricelist || isCommittingImport || !scannerText.trim()) return;
 										onRunScannerRequest({ rawContent: scannerText });
 									}}
-									className="secondary-button h-8 px-3 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
 								>
 									<span>
 										{isScanningPricelist ? "Сканирование..." : "Предпросмотр"}
 									</span>
-								</button>
+								</DenteButton>
 							</div>
 						</div>
 					)}
@@ -279,17 +292,7 @@ export function PriceImportModal({
 				<div
 					role="dialog"
 					aria-modal="true"
-					className="premium-modal-overlay"
-					style={{
-						position: "fixed",
-						inset: 0,
-						background: "rgba(0, 0, 0, 0.65)",
-						display: "flex",
-						alignItems: "center",
-						justifyContent: "center",
-						zIndex: 9999,
-						padding: "16px",
-					}}
+					className="premium-modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4"
 				>
 					<div
 						style={{
@@ -331,14 +334,16 @@ export function PriceImportModal({
 									Предпросмотр и проверка строк прейскуранта
 								</h3>
 							</div>
-							<button
+							<DenteButton
 								type="button"
-								className="icon-button"
+								variant="ghost"
+								size="sm"
 								onClick={onCloseMappingDiff}
 								title="Закрыть окно сопоставления"
+								aria-label="Закрыть окно сопоставления"
 							>
 								<X size={18} />
-							</button>
+							</DenteButton>
 						</div>
 
 						<div style={{ flex: 1, overflow: "hidden" }}>

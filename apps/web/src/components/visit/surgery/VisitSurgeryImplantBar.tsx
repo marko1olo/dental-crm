@@ -57,8 +57,8 @@ export const VisitSurgeryImplantBar: React.FC<VisitSurgeryImplantBarProps> = ({
 					className="max-md:min-h-[44px]"
 					data-testid="btn-preset-standard-implant-tab"
 					title="Стандартный протокол: установка дентального имплантата с ФДМ"
+					leftIcon={<Zap className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<Zap className="w-3.5 h-3.5 shrink-0" />
 					<span>Стандартная имплантация с ФДМ</span>
 				</DenteButton>
 			</div>

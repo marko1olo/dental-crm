@@ -60,8 +60,8 @@ export const LiveInvoiceSummaryFooter: React.FC<
 					size="sm"
 					onClick={onCreateInvoice}
 					title="Создать официальный счёт на оплату в кассу"
+					leftIcon={<Receipt className="w-4 h-4 shrink-0" />}
 				>
-					<Receipt className="w-4 h-4 shrink-0" />
 					<span>В кассу</span>
 				</DenteButton>
 				<DenteButton
@@ -70,8 +70,8 @@ export const LiveInvoiceSummaryFooter: React.FC<
 					size="sm"
 					onClick={onOpenFiscalModal}
 					title="Принять оплату и выдать кассовый чек"
+					leftIcon={<ShieldCheck className="w-4 h-4 shrink-0" />}
 				>
-					<ShieldCheck className="w-4 h-4 shrink-0" />
 					<span>Кассовый чек</span>
 				</DenteButton>
 				<DenteButton
@@ -80,8 +80,8 @@ export const LiveInvoiceSummaryFooter: React.FC<
 					size="sm"
 					onClick={onExportToPlan}
 					title="Перенести услуги сметы в комплексный план лечения пациента"
+					leftIcon={<Zap className="w-4 h-4 shrink-0" />}
 				>
-					<Zap className="w-4 h-4 shrink-0" />
 					<span>В план</span>
 				</DenteButton>
 				<DenteButton
@@ -90,8 +90,8 @@ export const LiveInvoiceSummaryFooter: React.FC<
 					size="sm"
 					onClick={onPrint}
 					title="Распечатать смету или сохранить в PDF"
+					leftIcon={<Printer className="w-4 h-4 shrink-0" />}
 				>
-					<Printer className="w-4 h-4 shrink-0" />
 					<span>Печать</span>
 				</DenteButton>
 			</div>

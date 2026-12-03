@@ -72,8 +72,8 @@ export const DoctorShiftVisitItem: React.FC<DoctorShiftVisitItemProps> = ({
 						variant="secondary"
 						onClick={() => patient && onOpenCashier?.(patient.id)}
 						title="Перейти к оплате на кассе"
+						leftIcon={<CreditCard className="w-4 h-4 shrink-0" aria-hidden="true" />}
 					>
-						<CreditCard className="w-4 h-4 shrink-0" aria-hidden="true" />
 						<span>На кассу</span>
 					</DenteButton>
 				) : isInChair ? (
@@ -82,8 +82,8 @@ export const DoctorShiftVisitItem: React.FC<DoctorShiftVisitItemProps> = ({
 						variant="secondary"
 						onClick={() => patient && onOpenAppointmentEmk?.(patient.id)}
 						title="Открыть карту и продолжить приём"
+						leftIcon={<ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />}
 					>
-						<ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
 						<span>ЭМК</span>
 					</DenteButton>
 				) : (
@@ -93,8 +93,8 @@ export const DoctorShiftVisitItem: React.FC<DoctorShiftVisitItemProps> = ({
 						onClick={() => patient && onOpenAppointmentEmk?.(patient.id)}
 						title="Принять пациента в кресло"
 						data-testid="btn-call-to-chair"
+						leftIcon={<UserCheck className="w-4 h-4 shrink-0" aria-hidden="true" />}
 					>
-						<UserCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
 						<span>Вызвать в кабинет</span>
 					</DenteButton>
 				)}

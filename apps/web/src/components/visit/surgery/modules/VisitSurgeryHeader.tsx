@@ -43,8 +43,8 @@ export const VisitSurgeryHeader: React.FC<VisitSurgeryHeaderProps> = ({
 					className="visit-surgery-btn-action text-xs"
 					title="Переключить режим крупных кнопок для работы в стерильных перчатках"
 					data-testid="btn-toggle-visit-sterile-mode"
+					leftIcon={<Sparkles className="w-4 h-4 shrink-0" />}
 				>
-					<Sparkles className="w-4 h-4 shrink-0" />
 					<span>{isSterileGloveMode ? "Стерильный режим" : "Обычный режим"}</span>
 				</DenteButton>
 
@@ -55,8 +55,8 @@ export const VisitSurgeryHeader: React.FC<VisitSurgeryHeaderProps> = ({
 					onClick={onOpenImplantModal}
 					className="visit-surgery-btn-action text-xs hover:border-[var(--primary)]"
 					data-testid="btn-open-implant-passport-modal"
+					leftIcon={<Sliders className="w-4 h-4 shrink-0" />}
 				>
-					<Sliders className="w-4 h-4 shrink-0" />
 					<span>Паспорт имплантата</span>
 				</DenteButton>
 			</div>

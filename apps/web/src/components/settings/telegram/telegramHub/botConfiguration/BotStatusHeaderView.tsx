@@ -1,5 +1,6 @@
 import React from "react";
 import { Bot, RefreshCw, Unlink } from "lucide-react";
+import { DenteButton } from "../../../../ui";
 import type { BotInfo } from "./botConfigTypes";
 
 interface BotStatusHeaderViewProps {
@@ -66,31 +67,31 @@ export function BotStatusHeaderView({
 			</div>
 
 			{isConnected && (
-				<div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
-					<button
+				<div className="flex gap-2.5 items-center flex-wrap">
+					<DenteButton
 						type="button"
-						className="tg-btn-secondary"
+						variant="secondary"
 						onClick={onTestBot}
 						disabled={isTestingBot}
-						style={{ minHeight: "44px", padding: "8px 16px" }}
+						className="min-h-[44px] sm:min-h-[36px]"
 						title="Проверить связь с Telegram API и Webhook"
 						data-testid="tg-bot-test-btn"
+						leftIcon={<RefreshCw size={15} className={isTestingBot ? "animate-spin" : ""} />}
 					>
-						<RefreshCw size={15} className={isTestingBot ? "animate-spin" : ""} />
 						<span>{isTestingBot ? "Проверка..." : "Проверить подключение"}</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
-						className="tg-btn-danger"
+						variant="destructive"
 						onClick={onDisconnectBot}
 						disabled={isDisconnectingBot}
-						style={{ minHeight: "44px", padding: "8px 16px" }}
+						className="min-h-[44px] sm:min-h-[36px]"
 						title="Отключить бота от клиники"
 						data-testid="tg-bot-disconnect-btn"
+						leftIcon={<Unlink size={15} />}
 					>
-						<Unlink size={15} />
 						<span>Отключить</span>
-					</button>
+					</DenteButton>
 				</div>
 			)}
 		</div>

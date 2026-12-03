@@ -101,7 +101,7 @@ export const VisitBillingModals: React.FC<VisitBillingModalsProps> = ({
 			{/* Canonical Unified SSOT Cash Register Studio & 54-FZ (Cash, Card, SBP, Split, Deposit) */}
 			{isPaymentModalOpen && (
 				<CashRegisterStudioModal
-					key={patientId || visitId || "cashbox_studio"}
+					key={`cashbox-${patientId || visitId || "studio"}`}
 					isOpen={isPaymentModalOpen}
 					onClose={onClosePaymentModal}
 					patientId={patientId}
@@ -151,7 +151,7 @@ export const VisitBillingModals: React.FC<VisitBillingModalsProps> = ({
 			{/* Chairside DMS Guarantee Letter Modal (Mandates 8e, 8n) */}
 			{isDmsModalOpen && (
 				<DmsStudioModal
-					key={patientId || "dms_studio"}
+					key={`dms-${patientId || "studio"}`}
 					isOpen={isDmsModalOpen}
 					onClose={onCloseDmsModal}
 					initialTab="policies"
@@ -182,7 +182,7 @@ export const VisitBillingModals: React.FC<VisitBillingModalsProps> = ({
 			{/* Chairside Pricelist & Turnkey Bundles Studio (Mandate 8e/8n) */}
 			{isPricelistOpen && (
 				<PricelistStudioModal
-					key={patientId || "pricelist_studio"}
+					key={`pricelist-${patientId || "studio"}`}
 					isOpen={isPricelistOpen}
 					onClose={onClosePricelist || (() => {})}
 					onApplyBundleToVisit={onApplyBundle}

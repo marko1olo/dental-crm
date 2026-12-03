@@ -46,9 +46,9 @@ export const ChairsideBottomStickyActions: React.FC<ChairsideBottomStickyActions
             size="lg"
             onClick={onTakeActivePlanStage}
             className="mobile-chairside-primary-cta"
+            leftIcon={<Layers className="w-5 h-5 shrink-0" />}
             data-testid={`${testId}-bottom-take-stage-btn`}
           >
-            <Layers className="w-5 h-5 shrink-0" />
             <span>Взять этап в работу</span>
           </DenteButton>
           <DenteButton
@@ -57,12 +57,11 @@ export const ChairsideBottomStickyActions: React.FC<ChairsideBottomStickyActions
             size="lg"
             onClick={onNextStep}
             className="mobile-chairside-secondary-cta"
+            leftIcon={<ArrowRight className="w-5 h-5 shrink-0" />}
             aria-label="Далее: 5. Итог и Чек"
             title="Далее к чеку"
             data-testid={`${testId}-primary-cta-btn`}
-          >
-            <ArrowRight className="w-5 h-5 shrink-0" />
-          </DenteButton>
+          />
         </>
       ) : (
         <DenteButton
@@ -71,23 +70,18 @@ export const ChairsideBottomStickyActions: React.FC<ChairsideBottomStickyActions
           size="lg"
           onClick={onNextStep}
           className="mobile-chairside-primary-cta"
+          leftIcon={currentStep === "checkout" ? <CreditCard className="w-5 h-5 shrink-0" /> : undefined}
           data-testid={`${testId}-primary-cta-btn`}
         >
           {currentStep === "checkout" ? (
-            <>
-              <CreditCard className="w-5 h-5 shrink-0" />
-              <span className="truncate">Завершить приём • В кассу</span>
-            </>
+            <span className="truncate">Завершить приём • В кассу</span>
           ) : (
-            <>
-              <span className="truncate">
-                {currentStep === "complaints" && "Далее: 2. Осмотр"}
-                {currentStep === "exam" && "Далее: 3. Диагноз"}
-                {currentStep === "diagnosis" && "Далее: 4. Лечение"}
-                {currentStep === "treatment" && "Далее: 5. Итог и Чек"}
-              </span>
-              <ArrowRight className="w-4 h-4 shrink-0" />
-            </>
+            <span className="truncate">
+              {currentStep === "complaints" && "Далее: 2. Осмотр"}
+              {currentStep === "exam" && "Далее: 3. Диагноз"}
+              {currentStep === "diagnosis" && "Далее: 4. Лечение"}
+              {currentStep === "treatment" && "Далее: 5. Итог и Чек"}
+            </span>
           )}
         </DenteButton>
       )}

@@ -81,7 +81,7 @@ describe("Domain 1 Fixes — Odontogram, Wheeler 2.5D & Pediatric SSOT", () => {
 		assert.ok(!/\sdisabled(?=[\s=>])/i.test(btnMatch[0]), "Apply button must never be disabled (Mandate 8e)");
 	});
 
-	it("positions status badge on maxilla apically (cy=24) without occlusal line collision", () => {
+	it("positions status badge on maxilla apically (cy=16) with shifted anatomy above roots without collision", () => {
 		const htmlUpper = renderToString(React.createElement(AnatomicalGate0Cell, {
 			toothNumber: 16,
 			toothData: { toothNumber: 16, state: "Crown" },
@@ -89,7 +89,8 @@ describe("Domain 1 Fixes — Odontogram, Wheeler 2.5D & Pediatric SSOT", () => {
 			isDark: false,
 			zoom: 1,
 		}));
-		assert.ok(htmlUpper.includes("cy=\"24\""), "Maxillary tooth 16 must have badge cy=24");
+		assert.ok(htmlUpper.includes("cy=\"16\""), "Maxillary tooth 16 must have badge cy=16 above roots");
+		assert.ok(htmlUpper.includes("translate(0, 32)"), "Maxillary tooth 16 anatomy must be shifted +32px below badge");
 
 		const htmlLower = renderToString(React.createElement(AnatomicalGate0Cell, {
 			toothNumber: 46,

@@ -36,9 +36,9 @@ export function DoctorVisitDurationCard() {
 							className={`min-h-[44px] sm:min-h-[34px] text-xs font-bold ${
 								isSelected ? "" : "bg-[var(--paper-card)]"
 							}`}
+							rightIcon={isSelected ? <Check size={13} className="stroke-[3]" /> : undefined}
 						>
 							<span>{mins} мин</span>
-							{isSelected && <Check size={13} className="stroke-[3]" />}
 						</DenteButton>
 					);
 				})}

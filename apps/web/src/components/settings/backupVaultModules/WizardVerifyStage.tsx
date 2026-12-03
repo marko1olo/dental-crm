@@ -86,8 +86,8 @@ export const WizardVerifyStage: React.FC<WizardVerifyStageProps> = ({
 						type="button"
 						variant="secondary"
 						onClick={onBack}
+						leftIcon={<ArrowLeft size={14} />}
 					>
-						<ArrowLeft size={14} />
 						<span>Назад</span>
 					</DenteButton>
 
@@ -95,9 +95,9 @@ export const WizardVerifyStage: React.FC<WizardVerifyStageProps> = ({
 						type="button"
 						variant="primary"
 						onClick={onNext}
+						rightIcon={<ArrowRight size={15} />}
 					>
 						<span>Далее: Защита транзакций</span>
-						<ArrowRight size={15} />
 					</DenteButton>
 				</div>
 			</div>
@@ -173,8 +173,8 @@ export const WizardVerifyStage: React.FC<WizardVerifyStageProps> = ({
 					variant="secondary"
 					onClick={onBack}
 					disabled={isExecuting}
+					leftIcon={<ArrowLeft size={14} />}
 				>
-					<ArrowLeft size={14} />
 					<span>Назад</span>
 				</DenteButton>
 
@@ -185,8 +185,8 @@ export const WizardVerifyStage: React.FC<WizardVerifyStageProps> = ({
 					onClick={onExecuteRestore}
 					disabled={isExecuting}
 					data-testid="confirm-execute-restore-btn"
+					leftIcon={<UploadCloud size={16} />}
 				>
-					<UploadCloud size={16} />
 					<span>{isExecuting ? "Применение архива..." : "Применить восстановление"}</span>
 				</DenteButton>
 			</div>

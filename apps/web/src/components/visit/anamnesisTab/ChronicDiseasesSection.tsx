@@ -65,16 +65,12 @@ export const ChronicDiseasesSection: React.FC<ChronicDiseasesSectionProps> = ({
 								data-testid={`toggle-stop-${item.id}`}
 								title={item.hint}
 								className={`anamnesis-chip ${isSelected ? activeClass : ""}`}
-							>
-								{isSelected ? (
-									<Check
+								leftIcon={isSelected ? <Check
 										className={`w-3.5 h-3.5 shrink-0 ${
 											item.isCritical ? "text-[var(--danger)]" : "text-amber-600 dark:text-amber-400"
 										}`}
-									/>
-								) : (
-									<Plus className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
-								)}
+									/> : <Plus className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />}
+							>
 								<span>{item.label}</span>
 							</DenteButton>
 						);

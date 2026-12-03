@@ -169,8 +169,8 @@ export const ToothChart: React.FC<ToothChartProps> = memo(({
 							data-testid="mark-intact-dentition-btn"
 							onClick={handleMarkIntact}
 							title="Отметить все зубы интактными (здоровыми)"
+							leftIcon={<ShieldCheck className="w-3.5 h-3.5 shrink-0" />}
 						>
-							<ShieldCheck className="w-3.5 h-3.5 shrink-0" />
 							<span>Санирован / Интактный</span>
 						</DenteButton>
 						<DenteButton
@@ -180,8 +180,8 @@ export const ToothChart: React.FC<ToothChartProps> = memo(({
 							data-testid="mark-wisdom-missing-btn"
 							onClick={handleMarkWisdomMissing}
 							title="Отметить зубы мудрости (18, 28, 38, 48) как отсутствующие"
+							leftIcon={<Sparkle className="w-3.5 h-3.5 shrink-0" />}
 						>
-							<Sparkle className="w-3.5 h-3.5 shrink-0" />
 							<span>Без 8-ок</span>
 						</DenteButton>
 						<DenteButton
@@ -191,8 +191,8 @@ export const ToothChart: React.FC<ToothChartProps> = memo(({
 							data-testid="mark-front-intact-btn"
 							onClick={handleProHygiene}
 							title="Провести комплексную профессиональную гигиену"
+							leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0" />}
 						>
-							<Sparkles className="w-3.5 h-3.5 shrink-0" />
 							<span>Профгигиена</span>
 						</DenteButton>
 						<DenteButton
@@ -202,8 +202,8 @@ export const ToothChart: React.FC<ToothChartProps> = memo(({
 							data-testid="tooth-chart-apply-fast-caries-btn"
 							onClick={handleFastCaries}
 							title="Лечение кариеса"
+							leftIcon={<HeartPulse className="w-3.5 h-3.5 shrink-0" />}
 						>
-							<HeartPulse className="w-3.5 h-3.5 shrink-0" />
 							<span>Лечение кариеса</span>
 						</DenteButton>
 					</div>

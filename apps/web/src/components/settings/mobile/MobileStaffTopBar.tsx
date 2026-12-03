@@ -22,8 +22,8 @@ export const MobileStaffTopBar: React.FC<MobileStaffTopBarProps> = ({
 				className="min-w-[44px] min-h-[44px] -ml-2 px-2 gap-1 text-[15px] font-medium text-[var(--teal)] hover:opacity-80"
 				aria-label="Назад в настройки"
 				data-testid="btn-mobile-back-to-settings-from-staff"
+				leftIcon={<ChevronLeft size={20} className="shrink-0" />}
 			>
-				<ChevronLeft size={20} className="shrink-0" />
 				<span>Настройки</span>
 			</DenteButton>
 

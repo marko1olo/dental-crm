@@ -1,3 +1,4 @@
+import { DenteButton } from "../../../ui";
 import type { DicomMprVisualizerPanelProps } from "./types";
 
 export function DicomMprVisualizerPanel({
@@ -95,8 +96,10 @@ export function DicomMprVisualizerPanel({
 					data-testid="ct-mpr-preset-fit"
 				>
 					<span>{mprNearestClinicalPreset?.label}</span>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={applyNearestMprClinicalPreset}
 						disabled={
 							!mprControlsReady ||
@@ -107,7 +110,7 @@ export function DicomMprVisualizerPanel({
 						title={`Подогнать под протокол: ${mprNearestClinicalPreset?.label ?? ""}`}
 					>
 						Подогнать
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

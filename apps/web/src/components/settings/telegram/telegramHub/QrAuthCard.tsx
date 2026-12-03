@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Check, RefreshCw } from "lucide-react";
 import { showToast } from "../../../GlobalToast";
+import { DenteButton } from "../../../ui";
 import { getDenteAuthHeaders } from "../../../../lib/denteRequestHeaders";
 import type { TelegramQrData } from "./types";
 
@@ -112,45 +113,31 @@ export function QrAuthCard({
 					)}
 				</div>
 
-				<div
-					style={{
-						display: "flex",
-						gap: "8px",
-						width: "100%",
-						justifyContent: "center",
-					}}
-				>
-					<button
+				<div className="flex gap-2 w-full justify-center">
+					<DenteButton
 						type="button"
-						className="tg-btn-secondary"
-						style={{
-							minHeight: "36px",
-							padding: "6px 12px",
-							fontSize: "12px",
-						}}
+						variant="secondary"
+						size="sm"
 						onClick={handleRequestQr}
 						disabled={isRequestingQr}
-					>
-						<RefreshCw
+						leftIcon={<RefreshCw
 							size={12}
 							className={isRequestingQr ? "animate-spin" : ""}
-						/>
+						/>}
+					>
 						<span>Обновить QR-код</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
-						className="tg-btn-primary"
-						style={{
-							minHeight: "36px",
-							padding: "6px 14px",
-							fontSize: "12px",
-						}}
+						variant="primary"
+						size="sm"
+						clinicalAutonomy={false}
 						onClick={handleConfirmQr}
 						disabled={isConfirmingQr}
+						leftIcon={<Check size={12} />}
 					>
-						<Check size={12} />
 						<span>Я отсканировал</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 

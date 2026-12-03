@@ -1,6 +1,7 @@
 import React from "react";
 import type { SmartImportPreviewResponse } from "@dental/shared";
 import { ExternalLink, ShieldCheck } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import {
 	clinicPublicLookupFieldLabels,
 	migrationAutomationLevelLabels,
@@ -81,7 +82,9 @@ export function MigrationProbeSmartImportDetails({
 						{(preview.clinicSuggestion?.warnings ?? []).slice(0, 2).map((warning: string) => (
 							<small key={warning}>{clinicPublicLookupWarningText(warning)}</small>
 						))}
-						<button
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							className="text-button"
 							type="button"
 							data-testid="apply-smart-import-clinic-profile"
@@ -89,18 +92,21 @@ export function MigrationProbeSmartImportDetails({
 							onClick={() => applyClinicLookupSuggestion(preview.clinicSuggestion?.fields ?? {})}
 						>
 							Подставить в профиль
-						</button>
+						</DenteButton>
 						<div className="clinic-public-save-row">
-							<button
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								className="secondary-button"
 								type="button"
 								data-testid="save-smart-import-clinic-profile"
 								disabled={clinicProfileSaveState === "saving"}
 								aria-busy={clinicProfileSaveState === "saving" || undefined}
 								onClick={() => void saveClinicProfileFromDraft()}
+								leftIcon={<ShieldCheck aria-hidden="true" />}
 							>
-								<ShieldCheck aria-hidden="true" /> {clinicProfileSaveButtonText}
-							</button>
+								{clinicProfileSaveButtonText}
+							</DenteButton>
 							<small>Подстановка меняет черновик. Для документов и оплат сохраните профиль клиники.</small>
 						</div>
 					</article>

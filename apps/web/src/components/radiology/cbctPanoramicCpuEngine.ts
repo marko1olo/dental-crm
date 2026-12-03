@@ -25,6 +25,7 @@ export interface PanoramicReconstructionResult {
 	readonly widthPx: number;
 	readonly heightPx: number;
 	readonly focalThicknessMm: number;
+	readonly projectionMode?: string | undefined;
 	readonly centerZMm?: number;
 	readonly heightMm?: number;
 	readonly pixelSpacingMm?: number | undefined;
@@ -122,6 +123,7 @@ export function reconstructPanoramicView(
 			widthPx: safeW,
 			heightPx: outH,
 			focalThicknessMm: effectiveThickness,
+			projectionMode,
 			centerZMm: userCenterZMm ?? 0.0,
 			heightMm,
 			pixelSpacingMm: pixelSpacing,
@@ -335,6 +337,7 @@ export function reconstructPanoramicView(
 		widthPx: outW,
 		heightPx: outH,
 		focalThicknessMm: effectiveThickness,
+		projectionMode,
 		centerZMm,
 		heightMm,
 		pixelSpacingMm: pixelSpacing,

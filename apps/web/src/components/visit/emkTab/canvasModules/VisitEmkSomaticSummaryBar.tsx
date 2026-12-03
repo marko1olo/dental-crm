@@ -26,8 +26,8 @@ export function VisitEmkSomaticSummaryBar({
 						data-testid="stepper-step-1"
 						className="h-6 min-h-[24px] px-1 text-[11px] text-[var(--primary)] font-semibold shrink-0 hover:underline gap-1"
 						title="Перейти к осмотру и детальной зубной формуле"
+						leftIcon={<Activity className="w-3 h-3 text-[var(--primary)] shrink-0" />}
 					>
-						<Activity className="w-3 h-3 text-[var(--primary)] shrink-0" />
 						<span>1. Осмотр и одонтограмма</span>
 					</DenteButton>
 					<ChevronRight
@@ -46,8 +46,8 @@ export function VisitEmkSomaticSummaryBar({
 						data-testid="stepper-step-2"
 						className="h-6 min-h-[24px] px-1 text-[11px] text-[var(--warning)] font-semibold shrink-0 hover:underline gap-1"
 						title="Перейти к SOAP дневнику приёма"
+						leftIcon={<FileText className="w-3 h-3 text-[var(--warning)] shrink-0" />}
 					>
-						<FileText className="w-3 h-3 text-[var(--warning)] shrink-0" />
 						<span>2. Дневник</span>
 					</DenteButton>
 					<ChevronRight
@@ -66,8 +66,8 @@ export function VisitEmkSomaticSummaryBar({
 						data-testid="stepper-step-3"
 						className="h-6 min-h-[24px] px-1 text-[11px] text-[var(--ink)] font-semibold shrink-0 hover:underline gap-1"
 						title="Перейти к каталогу услуг"
+						leftIcon={<Tag className="w-3 h-3 text-[var(--ink-muted)] shrink-0" />}
 					>
-						<Tag className="w-3 h-3 text-[var(--ink-muted)] shrink-0" />
 						<span>3. Услуги</span>
 					</DenteButton>
 					<ChevronRight
@@ -84,8 +84,8 @@ export function VisitEmkSomaticSummaryBar({
 						data-testid="btn-cockpit-quick-complete"
 						className="h-6 min-h-[24px] px-1.5 text-[11px] text-[var(--primary)] font-bold shrink-0 gap-1"
 						title="Завершить приём, сформировать смету и чек"
+						leftIcon={<Receipt className="w-3 h-3 text-[var(--primary)] shrink-0" />}
 					>
-						<Receipt className="w-3 h-3 text-[var(--primary)] shrink-0" />
 						<span>4. Смета и чек</span>
 					</DenteButton>
 				</div>

@@ -78,8 +78,8 @@ export const EndoCompassPanel: React.FC<EndoCompassPanelProps> = ({
 					onClick={onRunAnalysis}
 					className="mt-1 h-7 min-h-0 px-3 rounded text-xs font-medium bg-cyan-600 hover:bg-cyan-500 text-white gap-1.5 shadow-xs"
 					data-testid="endo-compass-start-analysis-btn"
+					leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<Sparkles className="w-3.5 h-3.5 shrink-0" />
 					<span>Запустить расчет в воркере</span>
 				</DenteButton>
 			</div>
@@ -258,8 +258,8 @@ export const EndoCompassPanel: React.FC<EndoCompassPanelProps> = ({
 							className="h-7 min-h-0 px-2 py-1 text-[11px] font-medium bg-emerald-800/80 hover:bg-emerald-700 text-emerald-100 border-emerald-600/70 gap-1"
 							title="Добавить услуги эндодонтии в план лечения пациента"
 							data-testid="endo-compass-export-plan-btn"
+							leftIcon={<FilePlus className="w-3 h-3 text-emerald-300 shrink-0" />}
 						>
-							<FilePlus className="w-3 h-3 text-emerald-300 shrink-0" />
 							<span>+ В план</span>
 						</DenteButton>
 					)}
@@ -270,8 +270,8 @@ export const EndoCompassPanel: React.FC<EndoCompassPanelProps> = ({
 						className="h-7 min-h-0 px-2 py-1 text-[11px] font-medium gap-1"
 						title="Перенести данные в медицинскую карту приёма"
 						data-testid="endo-compass-export-emr-btn"
+						leftIcon={<Activity className="w-3 h-3 shrink-0" />}
 					>
-						<Activity className="w-3 h-3 shrink-0" />
 						<span>В медкарту</span>
 					</DenteButton>
 				</div>

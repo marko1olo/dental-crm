@@ -159,8 +159,8 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
               }}
               className="w-full h-12 min-h-[48px] rounded-xl text-[15px] font-bold shadow-md"
               data-testid={`${testId}-diary-sheet-save-btn`}
+            	leftIcon={<CheckCircle2 className="w-4 h-4 stroke-[2.5] shrink-0" />}
             >
-              <CheckCircle2 className="w-4 h-4 stroke-[2.5] shrink-0" />
               <span>Сохранить дневник приёма</span>
             </DenteButton>
           </div>

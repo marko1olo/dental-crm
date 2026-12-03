@@ -138,8 +138,8 @@ export function EmkObjectiveStatusSection({
 							onClick={handleApplyFullObjectiveNorm}
 							className="emk-norm-button"
 							title="Полная норма осмотра: санирована, прикус ортогнатический, слизистая интактна"
+							leftIcon={<ShieldCheck className="w-3.5 h-3.5 shrink-0" />}
 						>
-							<ShieldCheck className="w-3.5 h-3.5 shrink-0" />
 							<span>Физиологическая норма осмотра</span>
 						</DenteButton>
 					</div>
@@ -174,8 +174,8 @@ export function EmkObjectiveStatusSection({
 								onClick={handleApplySanitizedNorm}
 								className="dente-filter-chip"
 								title="Полость рта санирована / норма"
+								leftIcon={<Sparkles className="w-3 h-3 text-emerald-500 shrink-0" />}
 							>
-								<Sparkles className="w-3 h-3 text-emerald-500 shrink-0" />
 								<span>Полость рта санирована</span>
 							</DenteButton>
 							<DenteButton
@@ -186,8 +186,8 @@ export function EmkObjectiveStatusSection({
 								onClick={handleApplyBiteNorm}
 								className="dente-filter-chip"
 								title="Прикус физиологический / ортогнатический"
+								leftIcon={<Sparkles className="w-3 h-3 text-blue-500 shrink-0" />}
 							>
-								<Sparkles className="w-3 h-3 text-blue-500 shrink-0" />
 								<span>Прикус ортогнатический</span>
 							</DenteButton>
 							<DenteButton
@@ -198,8 +198,8 @@ export function EmkObjectiveStatusSection({
 								onClick={handleApplyMucosaNorm}
 								className="dente-filter-chip"
 								title="Слизистая интактна"
+								leftIcon={<Sparkles className="w-3 h-3 text-teal-500 shrink-0" />}
 							>
-								<Sparkles className="w-3 h-3 text-teal-500 shrink-0" />
 								<span>Слизистая интактна</span>
 							</DenteButton>
 						</div>
@@ -219,8 +219,8 @@ export function EmkObjectiveStatusSection({
 									onClick={() => handleAddChip("objectiveStatus", chip.text(toothPrefix))}
 									className="dente-filter-chip"
 									title={chip.text(toothPrefix)}
+									leftIcon={<PlusCircle className="w-3 h-3 text-[var(--ink-muted)] shrink-0" />}
 								>
-									<PlusCircle className="w-3 h-3 text-[var(--ink-muted)] shrink-0" />
 									<span>{chip.label}</span>
 								</DenteButton>
 							))}
@@ -269,8 +269,8 @@ export function EmkObjectiveStatusSection({
 								onClick={() => handleAddChip("examination", chip)}
 								className="dente-filter-chip"
 								title={chip}
+								leftIcon={<PlusCircle className="w-3 h-3 text-[var(--ink-muted)] shrink-0" />}
 							>
-								<PlusCircle className="w-3 h-3 text-[var(--ink-muted)] shrink-0" />
 								<span>{chip}</span>
 							</DenteButton>
 						))}

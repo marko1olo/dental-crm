@@ -33,8 +33,8 @@ export const ImplantPoseControls: React.FC<ImplantPoseControlsProps> = ({
 					className="h-auto min-h-0 px-1 py-0.5 text-[10px] text-zinc-400 hover:text-amber-300 gap-0.5"
 					data-testid="cbct-implant-pos-reset-btn"
 					title="Сброс в центр (Смещение 0 мм, глубина 0.5 мм, наклон 0°)"
+					leftIcon={<RotateCcw className="w-3 h-3 shrink-0" />}
 				>
-					<RotateCcw className="w-3 h-3 shrink-0" />
 					<span>Центр</span>
 				</DenteButton>
 			</div>

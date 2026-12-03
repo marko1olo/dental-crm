@@ -34,7 +34,7 @@ export function SettingsAccessTab({ props = {} }: SettingsAccessTabProps) {
 
 	return (
 		<section
-			className="access-settings flex flex-col gap-6 pb-32 sm:pb-24 w-full max-w-full min-w-0"
+			className="access-settings flex flex-col gap-4 sm:gap-6 pb-32 sm:pb-24 w-full max-w-full min-w-0"
 			aria-label="Доступы, рабочие профили и роли"
 		>
 			<AccessSecurityHero />

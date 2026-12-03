@@ -14,6 +14,7 @@ import type {
 import { WHATSAPP_SETTINGS_PANEL_SUBJECT } from "../../../hooks/useWhatsappSettings.js";
 import { panelStateText } from "../../../lib/panelStateText.js";
 import { PanelLoadFailure } from "../../PanelLoadFailure";
+import { DenteButton } from "../../ui";
 import { WhatsappActionsBar } from "./WhatsappActionsBar.js";
 import { WhatsappAntiBanLimitsSection } from "./WhatsappAntiBanLimitsSection.js";
 import { WhatsappCloudApiSection } from "./WhatsappCloudApiSection.js";
@@ -219,30 +220,28 @@ export function WhatsappSettingsPanelContent({
 				<div className="form-group" data-testid="whatsapp-mode-selector">
 					<label>Режим интеграции WhatsApp</label>
 					<div className="whatsapp-mode-toggle-group">
-						<button
+						<DenteButton
 							type="button"
-							className={`btn-secondary ${gatewayMode === "cloud_api" ? "active" : ""}`}
-							style={{
-								fontWeight: gatewayMode === "cloud_api" ? 600 : 400,
-								borderColor: gatewayMode === "cloud_api" ? "var(--primary)" : undefined,
-							}}
+							variant={gatewayMode === "cloud_api" ? "secondary" : "ghost"}
+							size="sm"
+							className={gatewayMode === "cloud_api" ? "border-[var(--primary)] font-semibold" : ""}
 							onClick={() => setGatewayMode("cloud_api")}
 							data-testid="wa-mode-cloud-btn"
+							leftIcon={<Wifi size={13} />}
 						>
-							<Wifi size={13} /> Meta Cloud API (Официальный)
-						</button>
-						<button
+							<span>Meta Cloud API (Официальный)</span>
+						</DenteButton>
+						<DenteButton
 							type="button"
-							className={`btn-secondary ${gatewayMode === "qr_gateway" ? "active" : ""}`}
-							style={{
-								fontWeight: gatewayMode === "qr_gateway" ? 600 : 400,
-								borderColor: gatewayMode === "qr_gateway" ? "var(--primary)" : undefined,
-							}}
+							variant={gatewayMode === "qr_gateway" ? "secondary" : "ghost"}
+							size="sm"
+							className={gatewayMode === "qr_gateway" ? "border-[var(--primary)] font-semibold" : ""}
 							onClick={() => setGatewayMode("qr_gateway")}
 							data-testid="wa-mode-qr-btn"
+							leftIcon={<QrCode size={13} />}
 						>
-							<QrCode size={13} /> WhatsApp QR-шлюз (Web / GreenAPI / Wappi)
-						</button>
+							<span>WhatsApp QR-шлюз (Web / GreenAPI / Wappi)</span>
+						</DenteButton>
 					</div>
 				</div>
 

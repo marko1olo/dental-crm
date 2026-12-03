@@ -105,8 +105,8 @@ export const AnatomicalGate0Cell: React.FC<AnatomicalGate0CellProps> = React.mem
 				layers={flags}
 				isDark={isDark}
 				zoom={zoom}
-				badgeRadius={14}
-				badgeCy={isUpper ? 24 : 176}
+				badgeRadius={13.5}
+				badgeCy={isUpper ? 16 : 176}
 			/>
 		</div>
 	);

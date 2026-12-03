@@ -146,7 +146,7 @@ export const DemoModeBanner: React.FC<DemoModeBannerProps> = ({
 	const roleButtons: Array<{
 		key: string;
 		label: string;
-		icon: React.ComponentType<{ size?: number }>;
+		icon: React.ComponentType<{ size?: number; className?: string }>;
 	}> = [
 		{ key: "therapist", label: "Терапевт", icon: Stethoscope },
 		{ key: "orthopedist", label: "Ортопед", icon: Crown },

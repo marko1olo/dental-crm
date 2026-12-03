@@ -153,9 +153,9 @@ export const WizardSourceSelector: React.FC<WizardSourceSelectorProps> = ({
 					variant="primary"
 					onClick={onProceed}
 					className="touch-manipulation"
+					rightIcon={<ArrowRight size={15} />}
 				>
 					<span>Далее: Сверка SHA-256</span>
-					<ArrowRight size={15} />
 				</DenteButton>
 			</div>
 		</div>

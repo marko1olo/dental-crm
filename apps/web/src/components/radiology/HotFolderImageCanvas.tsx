@@ -395,8 +395,8 @@ export const HotFolderImageCanvas: React.FC<HotFolderImageCanvasProps> = ({
 						className="hfi-dock-btn"
 						data-testid="hfi-rotate-btn"
 						title="Повернуть на 90° по часовой (CW)"
+						leftIcon={<RotateCw className="w-3.5 h-3.5" />}
 					>
-						<RotateCw className="w-3.5 h-3.5" />
 						<span>{rotation}°</span>
 					</DenteButton>
 

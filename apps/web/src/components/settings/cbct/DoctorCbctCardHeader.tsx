@@ -47,8 +47,8 @@ export function DoctorCbctCardHeader({
 						onClick={onReset}
 						className="h-11 min-h-[44px] sm:h-9 sm:min-h-[36px] px-3 rounded-xl text-xs font-semibold gap-1.5 shrink-0 whitespace-nowrap"
 						title="Сбросить все параметры на канон"
+						leftIcon={<RotateCcw size={13} className="shrink-0" />}
 					>
-						<RotateCcw size={13} className="shrink-0" />
 						<span>Сброс на канон</span>
 					</DenteButton>
 				)}
@@ -58,8 +58,8 @@ export function DoctorCbctCardHeader({
 					onClick={onOpenTuner}
 					className="h-11 min-h-[44px] sm:h-9 sm:min-h-[36px] px-3.5 rounded-xl text-xs font-bold shadow-xs gap-1.5 shrink-0 whitespace-nowrap"
 					data-testid="button-open-cbct-tuner"
+					leftIcon={<Sliders size={14} className="shrink-0" />}
 				>
-					<Sliders size={14} className="shrink-0" />
 					<span>Калибровать КЛКТ</span>
 				</DenteButton>
 			</div>

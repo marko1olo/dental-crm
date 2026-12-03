@@ -59,8 +59,8 @@ export const VisitSurgeryExtractionBar: React.FC<VisitSurgeryExtractionBarProps>
 							className="max-md:min-h-[44px]"
 							data-testid="btn-open-extraction-mobile-sheet"
 							title="Открыть параметры сложности и гемостаза в Bottom Sheet"
+							leftIcon={<SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />}
 						>
-							<SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
 							<span>Шторка параметров</span>
 						</DenteButton>
 					)}
@@ -71,8 +71,8 @@ export const VisitSurgeryExtractionBar: React.FC<VisitSurgeryExtractionBarProps>
 						className="max-md:min-h-[44px]"
 						data-testid="btn-uncomplicated-extraction-norm"
 						title="Физиологическая норма: лунка ушита, Альвожил, гемостаз полный"
+						leftIcon={<Zap className="w-3.5 h-3.5 text-amber-300 shrink-0" />}
 					>
-						<Zap className="w-3.5 h-3.5 text-amber-300 shrink-0" />
 						<span>Протокол без осложнений: лунка ушита, гемостаз полный</span>
 					</DenteButton>
 					<DenteButton
@@ -82,8 +82,8 @@ export const VisitSurgeryExtractionBar: React.FC<VisitSurgeryExtractionBarProps>
 						className="max-md:min-h-[44px] hover:border-[var(--primary)]"
 						data-testid="btn-copy-post-op-memo"
 						title="Скопировать памятку пациенту для мессенджера"
+						leftIcon={<MessageSquare className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
 					>
-						<MessageSquare className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 						<span>Памятка пациенту (WhatsApp)</span>
 					</DenteButton>
 					<DenteButton

@@ -11,6 +11,7 @@
 import React from "react";
 import { Building2, DollarSign, Stethoscope } from "lucide-react";
 import type { StaffRole, ClinicBranch, Chair } from "@dental/shared";
+import { DenteButton } from "../ui";
 import { CREATABLE_STAFF_ROLES, staffRoleTitle } from "./settingsInviteRoles";
 
 export const DENTAL_SPECIALTIES_LIST = [
@@ -115,18 +116,20 @@ export const StaffProfilePayrollSection: React.FC<StaffProfilePayrollSectionProp
 						{DENTAL_SPECIALTIES_LIST.map((spec) => {
 							const isSelected = specialties.includes(spec.id);
 							return (
-								<button
+								<DenteButton
 									key={spec.id}
 									type="button"
+									variant={isSelected ? "secondary" : "ghost"}
+									size="sm"
 									onClick={() => handleSpecialtyToggle(spec.id)}
-									className={`h-7 px-3 rounded-full text-[12.5px] font-medium border transition-all inline-flex items-center justify-center cursor-pointer select-none ${
+									className={`!h-7 !min-h-0 px-3 rounded-full text-[12.5px] select-none ${
 										isSelected
 											? "bg-[var(--teal-soft)] text-[var(--teal)] border-[var(--teal)] font-semibold shadow-xs"
-											: "bg-[var(--paper-soft)] text-[var(--muted)] border-[var(--line)] hover:border-[var(--line-strong,var(--line))] hover:text-[var(--ink)]"
+											: "bg-[var(--paper-soft)] text-[var(--muted)] border-[var(--line)] hover:text-[var(--ink)]"
 									}`}
 								>
 									{spec.label}
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>

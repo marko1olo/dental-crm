@@ -12,6 +12,7 @@
 
 import React from "react";
 import { Calculator, Copy } from "lucide-react";
+import { DenteButton } from "../../ui";
 import { useDoctorPieceRateCalculator } from "./pieceRateModules/useDoctorPieceRateCalculator";
 import { PieceRatePresetsBar } from "./pieceRateModules/PieceRatePresetsBar";
 import { PieceRateInputsPanel } from "./pieceRateModules/PieceRateInputsPanel";
@@ -37,14 +38,14 @@ export function DoctorPieceRateCalculatorSection() {
 						</p>
 					</div>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
 					onClick={calc.handleCopyReport}
-					className="primary-button text-xs py-1.5 px-3 min-h-[36px] flex items-center gap-1.5 cursor-pointer rounded-xl font-medium"
+					leftIcon={<Copy size={14} />}
 				>
-					<Copy size={14} />
 					<span>Скопировать расчёт</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* Быстрые пресеты условий оплаты */}

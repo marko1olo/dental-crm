@@ -45,8 +45,8 @@ export const CbctDicomFlyout: React.FC<CbctDicomFlyoutProps> = ({
 					onClick={onFolderUploadClick}
 					className="w-full h-auto px-3 py-2 max-md:py-2.5 justify-start bg-zinc-900 hover:bg-zinc-800 text-zinc-100 border-zinc-800 gap-2.5"
 					data-testid="cbct-dicom-folder-opt"
+					leftIcon={<FolderOpen className="w-4 h-4 text-cyan-400 shrink-0" />}
 				>
-					<FolderOpen className="w-4 h-4 text-cyan-400 shrink-0" />
 					<span className="flex flex-col text-left min-w-0">
 						<span className="font-bold truncate text-zinc-100">Папка DICOM</span>
 						<span className="text-[10px] font-normal text-zinc-400 truncate">
@@ -62,8 +62,8 @@ export const CbctDicomFlyout: React.FC<CbctDicomFlyoutProps> = ({
 					onClick={onZipUploadClick}
 					className="w-full h-auto px-3 py-2 max-md:py-2.5 justify-start bg-zinc-900 hover:bg-zinc-800 text-zinc-100 border-zinc-800 gap-2.5"
 					data-testid="cbct-dicom-zip-opt"
+					leftIcon={<FileArchive className="w-4 h-4 text-amber-400 shrink-0" />}
 				>
-					<FileArchive className="w-4 h-4 text-amber-400 shrink-0" />
 					<span className="flex flex-col text-left min-w-0">
 						<span className="font-bold truncate text-zinc-100">ZIP-архив КТ</span>
 						<span className="text-[10px] font-normal text-zinc-400 truncate">

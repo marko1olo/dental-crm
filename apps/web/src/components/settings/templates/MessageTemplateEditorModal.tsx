@@ -6,6 +6,7 @@ import {
 } from "@dental/shared";
 import { Sparkles, Save, X } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 import { CHANNEL_BADGES, CLINICAL_QUICK_PRESETS, SCENARIO_LABELS } from "./templateConstants";
 import { useMessageTemplateEditor } from "./useMessageTemplateEditor";
 
@@ -41,17 +42,19 @@ export const MessageTemplateEditorModal: React.FC<Props> = ({ template, isOpen, 
 					<h3 className="m-0 text-base font-bold text-[var(--ink)]">
 						{template ? "Редактировать шаблон" : "Новый шаблон сообщения"}
 					</h3>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onClose}
 						aria-label="Закрыть модальное окно"
-						className="p-2 min-w-[44px] min-h-[44px] text-[var(--muted)] hover:text-[var(--ink)] flex items-center justify-center rounded-lg cursor-pointer"
+						className="min-w-[44px] min-h-[44px] sm:min-w-[32px] sm:min-h-[32px]"
 					>
 						<X size={18} />
-					</button>
+					</DenteButton>
 				</div>
 				<form onSubmit={handleSave} className="space-y-3">
-					{/* Быстрые клинические пресеты в 1 клик (Мандат 8e / 8n) */}
+					{/* Быстрые клинические пресеты для связи с пациентом */}
 					<div className="p-2.5 rounded-xl border border-[var(--teal)]/30 bg-[var(--teal-soft)]/20 space-y-1.5">
 						<div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--teal)]">
 							<Sparkles size={14} />
@@ -59,14 +62,15 @@ export const MessageTemplateEditorModal: React.FC<Props> = ({ template, isOpen, 
 						</div>
 						<div className="flex flex-wrap gap-1.5">
 							{CLINICAL_QUICK_PRESETS.map((preset) => (
-								<button
+								<DenteButton
 									key={preset.id}
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() => handleApplyPreset(preset)}
-									className="px-2.5 py-1 min-h-[36px] text-xs font-medium rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--teal)] hover:bg-[var(--teal-soft)] transition-colors cursor-pointer"
 								>
 									{preset.label}
-								</button>
+								</DenteButton>
 							))}
 						</div>
 					</div>
@@ -103,14 +107,16 @@ export const MessageTemplateEditorModal: React.FC<Props> = ({ template, isOpen, 
 						<span className="block text-[11px] text-[var(--muted)] mb-1">Макросы (клик для вставки):</span>
 						<div className="flex flex-wrap gap-1">
 							{DYNAMIC_MESSAGE_MACROS.slice(0, 6).map((m) => (
-								<button
+								<DenteButton
 									key={m.key}
 									type="button"
+									variant="ghost"
+									size="sm"
 									onClick={() => handleInsertMacro(m.key)}
-									className="px-2.5 py-1 min-h-[32px] text-[11px] font-mono rounded-md border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--teal-soft)] hover:border-[var(--teal)] cursor-pointer"
+									className="!h-7 !min-h-0 font-mono text-[11px] border border-[var(--line)] bg-[var(--paper-soft)]"
 								>
 									{`{${m.key}}`}
-								</button>
+								</DenteButton>
 							))}
 						</div>
 					</div>
@@ -123,20 +129,23 @@ export const MessageTemplateEditorModal: React.FC<Props> = ({ template, isOpen, 
 						className="w-full p-2.5 text-xs rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] resize-none"
 					/>
 					<div className="flex justify-end gap-2 pt-2">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={onClose}
-							className="h-10 min-h-[44px] px-4 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-xs font-medium cursor-pointer"
+							className="min-h-[44px] sm:min-h-[36px]"
 						>
 							Отмена
-						</button>
+						</DenteButton>
 						{/* Мандат 8e: кнопка никогда не блокируется (disabled), состояние индицируется текстом */}
-						<button
+						<DenteButton
 							type="submit"
-							className="h-10 min-h-[44px] px-5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
+							variant="primary"
+							className="min-h-[44px] sm:min-h-[36px]"
+							leftIcon={<Save size={14} />}
 						>
-							<Save size={14} /> <span>{isSaving ? "Сохранение..." : "Сохранить"}</span>
-						</button>
+							<span>{isSaving ? "Сохранение..." : "Сохранить"}</span>
+						</DenteButton>
 					</div>
 				</form>
 			</div>

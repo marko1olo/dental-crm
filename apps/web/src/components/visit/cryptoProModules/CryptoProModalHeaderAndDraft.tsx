@@ -37,8 +37,8 @@ export function CryptoProModalHeaderAndDraft({
 					onClick={handlePrint}
 					className="w-full rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] font-semibold min-h-[44px]"
 					title="Распечатать карту или протокол приёма со штампом черновика для бумажной подписи"
+					leftIcon={<Printer className="w-4 h-4 shrink-0 text-[var(--teal,var(--brand-primary))]" />}
 				>
-					<Printer className="w-4 h-4 shrink-0 text-[var(--teal,var(--brand-primary))]" />
 					<span>Печать протокола (черновик со штампом врача)</span>
 				</DenteButton>
 			</div>

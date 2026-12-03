@@ -101,8 +101,8 @@ export const DmsPolicyCard: React.FC<DmsPolicyCardProps> = ({
 					}}
 					className="min-h-[44px] sm:min-h-[28px] h-7 px-2.5 text-xs font-bold hover:opacity-90 gap-1.5 shadow-2xs text-[var(--primary)] border-[var(--primary)]"
 					title="Открыть гарантийные письма и согласованные услуги по ДМС" data-testid="btn-open-dms-letters-tab"
+					leftIcon={<Shield className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
 				>
-					<Shield className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 					<span>Гарантийные письма</span>
 				</DenteButton>
 			</div>

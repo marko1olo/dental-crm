@@ -1,4 +1,5 @@
 import React, { type ChangeEvent } from "react";
+import { DenteButton } from "../../../ui";
 
 export type TelegramBotModeAndUsernamesPropsBag = {
 	telegramModeLabels?: Record<string, string>;
@@ -52,9 +53,11 @@ export function TelegramBotModeAndUsernames({ props }: TelegramBotModeAndUsernam
 						{ value: "disabled", label: telegramModeLabels?.disabled ?? "Отключен" },
 						{ value: "clinic_owned_bot", label: telegramModeLabels?.clinic_owned_bot ?? "Собственный бот клиники" },
 					].map((option) => (
-						<button
+						<DenteButton
 							key={option.value}
 							type="button"
+							variant={telegramModeDraft === option.value ? "secondary" : "ghost"}
+							size="sm"
 							onClick={() => {
 								const nextMode =
 									typeof normalizedTelegramBotMode === "function"
@@ -63,14 +66,14 @@ export function TelegramBotModeAndUsernames({ props }: TelegramBotModeAndUsernam
 								setTelegramModeDraft?.(nextMode);
 								markTelegramSettingsDirty?.();
 							}}
-							className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer min-h-[36px] ${
+							className={`rounded-full text-xs ${
 								telegramModeDraft === option.value
-									? "bg-[var(--teal)] text-white border-[var(--teal-dark)]"
-									: "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700"
+									? "border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--teal-dark)] font-semibold"
+									: "bg-[var(--paper-soft)] text-[var(--ink-muted)] border-[var(--line)]"
 							}`}
 						>
 							{option.label}
-						</button>
+						</DenteButton>
 					))}
 				</div>
 				<small className="field-note">

@@ -91,8 +91,8 @@ export const PatientTimelineFilters: React.FC<PatientTimelineFiltersProps> = ({
 					className="gap-1.5 h-7 min-h-0 px-3 text-xs font-bold rounded-lg bg-[#2E8B57] hover:bg-[#237A4B] border-[#2E8B57] text-white shadow-xs"
 					data-testid="btn-timeline-open-tactile-search"
 					title="Открыть тактильную матрицу поиска исследований (Аппарат + Период)"
+					leftIcon={<Filter className="w-3.5 h-3.5" />}
 				>
-					<Filter className="w-3.5 h-3.5" />
 					<span>Матрица поиска</span>
 				</DenteButton>
 			)}

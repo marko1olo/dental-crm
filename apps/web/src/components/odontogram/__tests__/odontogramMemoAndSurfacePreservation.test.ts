@@ -131,12 +131,13 @@ describe("Odontogram Red Team Defect Invariants", () => {
 		assert.ok(lowerHtml.includes('data-tooth-number="74"'));
 		assert.ok(lowerHtml.includes('cx="50" cy="176" r="14"'), "Lower pediatric molar 74 places badge at cy=176, r=14");
 
-		// Control: upper pediatric incisor 51 uses cy=24, r=14
+		// Control: upper pediatric incisor 51 uses cy=16, r=14 above +32px shifted roots
 		const incisorHtml = renderToStaticMarkup(
 			React.createElement(PediatricToothContainer, {
 				toothNumber: 51,
 			}),
 		);
-		assert.ok(incisorHtml.includes('cx="50" cy="24" r="14"'), "Upper pediatric incisor 51 places badge at cy=24, r=14");
+		assert.ok(incisorHtml.includes('cx="50" cy="16" r="14"'), "Upper pediatric incisor 51 places badge at cy=16, r=14 above roots");
+		assert.ok(incisorHtml.includes("translate(0, 32)"), "Upper pediatric incisor 51 anatomy shifts +32px below badge");
 	});
 });

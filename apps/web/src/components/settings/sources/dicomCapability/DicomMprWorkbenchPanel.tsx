@@ -9,6 +9,7 @@ import type {
 	LocalBridgeReadinessResponse,
 } from "@dental/shared";
 import { CtPlanningToolsPanel } from "../../../../ctPlanningTools";
+import { DenteButton } from "../../../ui";
 import {
 	mprLoadStrategyLabels as defaultMprLoadStrategyLabels,
 	mprResourceTierLabels as defaultMprResourceTierLabels,
@@ -271,8 +272,10 @@ export function DicomMprWorkbenchPanel({
 								? ""
 								: mprUnavailableProjectionLabel;
 						return (
-							<button
-								className={`mpr-plane ${mprProjection === plane.key ? "active" : ""}`}
+							<DenteButton
+								variant={mprProjection === plane.key ? "secondary" : "ghost"}
+								size="sm"
+								className={`mpr-plane !h-auto flex-col items-start text-left whitespace-normal ${mprProjection === plane.key ? "active" : ""}`}
 								key={plane.key}
 								type="button"
 								onClick={() => setMprProjection?.(plane.key)}
@@ -287,7 +290,7 @@ export function DicomMprWorkbenchPanel({
 										{planeUnavailableReason}
 									</small>
 								) : null}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

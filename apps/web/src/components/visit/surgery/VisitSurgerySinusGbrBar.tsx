@@ -67,8 +67,8 @@ export const VisitSurgerySinusGbrBar: React.FC<VisitSurgerySinusGbrBarProps> = (
 							className="max-md:min-h-[44px] border-[var(--primary)] text-[var(--primary)]"
 							data-testid="btn-open-sinus-mobile-sheet"
 							title="Открыть параметры костной пластики в Bottom Sheet"
+							leftIcon={<SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />}
 						>
-							<SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
 							<span>Шторка НКР</span>
 						</DenteButton>
 					)}
@@ -80,8 +80,8 @@ export const VisitSurgerySinusGbrBar: React.FC<VisitSurgerySinusGbrBarProps> = (
 						className="max-md:min-h-[44px]"
 						data-testid="btn-uncomplicated-gbr-norm"
 						title="Физиологическая норма: остеопластика, мембрана Шнайдера интактна, гемостаз полный"
+						leftIcon={<Zap className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<Zap className="w-3.5 h-3.5 shrink-0" />
 						<span>Норма НКР: мембрана Шнайдера интактна, графт внесен, гемостаз устойчивый</span>
 					</DenteButton>
 					<DenteButton

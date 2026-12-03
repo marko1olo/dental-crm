@@ -1,5 +1,6 @@
 import React from "react";
 import { ShieldCheck, Tag } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import type { LabelPresetType } from "./printerTypes.js";
 
 interface Props {
@@ -32,24 +33,28 @@ export const PrinterHeaderAndTabs: React.FC<Props> = ({ activePreset, onPresetCh
 			</div>
 
 			<div style={{ display: "flex", gap: "6px" }}>
-				<button
+				<DenteButton
 					type="button"
+					variant={activePreset === "kraft_sanpin" ? "primary" : "secondary"}
+					size="sm"
 					className={`hw-studio-category-tab ${activePreset === "kraft_sanpin" ? "active" : ""}`}
 					onClick={() => onPresetChange("kraft_sanpin")}
 					data-testid="label-tab-sanpin"
+					leftIcon={<ShieldCheck size={13} />}
 				>
-					<ShieldCheck size={13} />
 					<span>Стерилизация упаковок</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant={activePreset === "prp_tube" ? "primary" : "secondary"}
+					size="sm"
 					className={`hw-studio-category-tab ${activePreset === "prp_tube" ? "active" : ""}`}
 					onClick={() => onPresetChange("prp_tube")}
 					data-testid="label-tab-prp"
+					leftIcon={<Tag size={13} />}
 				>
-					<Tag size={13} />
 					<span>Пробирки PRP/PRF</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

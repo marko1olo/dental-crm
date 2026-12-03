@@ -85,8 +85,8 @@ export const ChairStatusQuickToggle: React.FC<ChairStatusQuickToggleProps> = Rea
 							style={{
 								color: isSelected ? item.activeColor : undefined,
 							}}
+							leftIcon={<Icon size={12} style={{ flexShrink: 0, color: isSelected ? item.activeColor : "inherit" }} />}
 						>
-							<Icon size={12} style={{ flexShrink: 0, color: isSelected ? item.activeColor : "inherit" }} />
 							<span>{item.label}</span>
 						</DenteButton>
 					);

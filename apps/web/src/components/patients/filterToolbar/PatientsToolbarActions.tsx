@@ -51,8 +51,8 @@ export const PatientsToolbarActions: React.FC<PatientsToolbarActionsProps> = ({
 				onClick={onOpenTactileSearch}
 				title="Поиск исследований по аппаратам и датам"
 				data-testid="btn-patients-tactile-search"
+				leftIcon={<Filter size={14} aria-hidden="true" className="shrink-0 text-[var(--ink-muted)]" />}
 			>
-				<Filter size={14} aria-hidden="true" className="shrink-0 text-[var(--ink-muted)]" />
 				<span className="whitespace-nowrap">Снимки</span>
 			</DenteButton>
 
@@ -69,12 +69,12 @@ export const PatientsToolbarActions: React.FC<PatientsToolbarActionsProps> = ({
 							? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
 							: ""
 					}`}
+					leftIcon={<SlidersHorizontal size={14} aria-hidden="true" className="shrink-0" />}
+					rightIcon={<ChevronDown size={14} aria-hidden="true" className="shrink-0 text-[var(--muted)]" />}
 				>
-					<SlidersHorizontal size={14} aria-hidden="true" className="shrink-0" />
 					<span className="whitespace-nowrap">
 						{showLostPatientsOnly ? "Фильтры (1)" : "Фильтры"}
 					</span>
-					<ChevronDown size={14} aria-hidden="true" className="shrink-0 text-[var(--muted)]" />
 				</DenteButton>
 
 				{isFiltersOpen && (
@@ -94,8 +94,8 @@ export const PatientsToolbarActions: React.FC<PatientsToolbarActionsProps> = ({
 								onOpenRecallsHub();
 							}}
 							className="w-full justify-start px-2.5 text-xs font-medium gap-2 text-left"
+							leftIcon={<RotateCcw size={14} aria-hidden="true" className="shrink-0 text-[var(--muted)]" />}
 						>
-							<RotateCcw size={14} aria-hidden="true" className="shrink-0 text-[var(--muted)]" />
 							<span>Профосмотры и контроль</span>
 						</DenteButton>
 
@@ -113,12 +113,12 @@ export const PatientsToolbarActions: React.FC<PatientsToolbarActionsProps> = ({
 									? "bg-[var(--primary-soft)] text-[var(--primary)] font-semibold"
 									: ""
 							}`}
+							rightIcon={showLostPatientsOnly ? <Check size={14} aria-hidden="true" className="shrink-0" /> : undefined}
 						>
 							<span className="flex items-center gap-2 min-w-0">
 								<UserX size={14} aria-hidden="true" className="shrink-0" />
 								<span>{isLoadingLost ? "Загрузка..." : "Потерянные пациенты"}</span>
 							</span>
-							{showLostPatientsOnly && <Check size={14} aria-hidden="true" className="shrink-0" />}
 						</DenteButton>
 					</div>
 				)}
@@ -132,8 +132,8 @@ export const PatientsToolbarActions: React.FC<PatientsToolbarActionsProps> = ({
 				onClick={onOpenCreatePatient}
 				title="Зарегистрировать нового пациента"
 				data-testid="open-create-patient-modal-btn"
+				leftIcon={<Plus size={15} aria-hidden="true" className="shrink-0" />}
 			>
-				<Plus size={15} aria-hidden="true" className="shrink-0" />
 				<span className="whitespace-nowrap">Новый пациент</span>
 			</DenteButton>
 		</div>

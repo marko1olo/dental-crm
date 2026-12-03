@@ -17,6 +17,7 @@ import {
 	CLASS_I_NORMAL_LANDMARKS_PRESET,
 } from "../../orthodontics/cephalometricMath.js";
 import { resolveStudyPreviewEndpoint } from "../../imaging/studyPreviewResolver.js";
+import { onClinicEvent } from "../../../lib/clinicEventBus.js";
 import {
 	applyRadiologyProtocolToForm043,
 	CBCT_DIAGNOSTIC_GOALS,
@@ -87,38 +88,14 @@ test("formatRadiologyProtocolStatement: корректное форматиро�
 	assert.equal(full, `[Визиограф RVG · область зубов: 16, 17] ${norma.text}`);
 });
 
-test("applyRadiologyProtocolToForm043: диспатчит событие dente-apply-soap-protocol и вызывает коллбек", () => {
+test("applyRadiologyProtocolToForm043: диспатчит событие soap:apply-protocol и вызывает коллбек", () => {
 	const norma = RADIOLOGY_STANDARD_PROTOCOLS[0] as RadiologyProtocolPreset;
 	let capturedEventDetail: any = null;
 	let capturedCallbackText: string | null = null;
 
-	const originalWindow = globalThis.window;
-	const originalCustomEvent = globalThis.CustomEvent;
-
-	// Эмуляция окружения браузера
-	const listeners: Record<string, ((e: any) => void)[]> = {};
-	(globalThis as any).window = {
-		dispatchEvent: (evt: any) => {
-			if (evt.type === "dente-apply-soap-protocol") {
-				capturedEventDetail = evt.detail;
-			}
-			return true;
-		},
-		addEventListener: (type: string, fn: any) => {
-			listeners[type] = listeners[type] || [];
-			listeners[type]?.push(fn);
-		},
-		removeEventListener: () => {},
-	};
-
-	(globalThis as any).CustomEvent = class {
-		type: string;
-		detail: any;
-		constructor(type: string, init?: any) {
-			this.type = type;
-			this.detail = init?.detail;
-		}
-	};
+	const unsubscribe = onClinicEvent("soap:apply-protocol", (payload) => {
+		capturedEventDetail = payload;
+	});
 
 	try {
 		const result = applyRadiologyProtocolToForm043({
@@ -134,15 +111,14 @@ test("applyRadiologyProtocolToForm043: диспатчит событие dente-a
 		assert.ok(result.includes("Рентген-норма"));
 		assert.ok(result.includes("46"));
 
-		assert.ok(capturedEventDetail, "Событие dente-apply-soap-protocol должно быть отправлено");
+		assert.ok(capturedEventDetail, "Событие soap:apply-protocol должно быть отправлено");
 		assert.equal(capturedEventDetail.immediate, true);
 		assert.equal(capturedEventDetail.mode, "smart_append");
 		assert.equal(capturedEventDetail.soap?.statusLocalis, result);
 
 		assert.equal(capturedCallbackText, result, "Коллбек onInsertToProtocol должен получить текст");
 	} finally {
-		(globalThis as any).window = originalWindow;
-		(globalThis as any).CustomEvent = originalCustomEvent;
+		unsubscribe();
 	}
 });
 

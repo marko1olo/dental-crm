@@ -1,5 +1,5 @@
 import React from "react";
-import { Bot, Calendar, Clock, FileText, MessageSquare, Search } from "lucide-react";
+import { Calendar, Search } from "lucide-react";
 import { DenteButton, DenteSegmented } from "../../ui";
 import type { ActiveSection } from "./types";
 
@@ -77,33 +77,28 @@ export const MessengerHeaderBar: React.FC<MessengerHeaderBarProps> = ({
 				value={activeSection}
 				onChange={setActiveSection}
 				ariaLabel="Разделы коммуникаций"
-				className="mobile-segmented-bar"
 				options={[
 					{
 						value: "dialogs",
 						label: "Диалоги",
-						count: dialogsCount,
-						icon: <MessageSquare className="w-4 h-4 shrink-0" />,
+						...(dialogsCount > 0 ? { count: dialogsCount } : {}),
 						testId: "tab-mobile-dialogs",
 					},
 					{
 						value: "tasks",
 						label: "Задачи",
-						count: tasksCount,
-						icon: <Clock className="w-4 h-4 shrink-0" />,
+						...(tasksCount > 0 ? { count: tasksCount } : {}),
 						testId: "tab-mobile-tasks",
 					},
 					{
 						value: "journal",
 						label: "Журнал",
-						count: eventsCount,
-						icon: <FileText className="w-4 h-4 shrink-0" />,
+						...(eventsCount > 0 ? { count: eventsCount } : {}),
 						testId: "tab-mobile-journal",
 					},
 					{
 						value: "bots",
 						label: "Боты",
-						icon: <Bot className="w-4 h-4 shrink-0" />,
 						testId: "tab-mobile-bots",
 					},
 				]}

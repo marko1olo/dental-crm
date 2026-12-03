@@ -36,8 +36,8 @@ export const BookingLinkShareCard: React.FC<Props> = ({ bookingUrl, clinicName }
 						size="sm"
 						onClick={handleCopy}
 						className="px-3 text-xs font-medium gap-1"
+						leftIcon={<Copy size={13} className="shrink-0" />}
 					>
-						<Copy size={13} className="shrink-0" />
 						<span>Копировать</span>
 					</DenteButton>
 					<a
@@ -65,8 +65,8 @@ export const BookingLinkShareCard: React.FC<Props> = ({ bookingUrl, clinicName }
 					size="sm"
 					onClick={() => setShowEmbedCode(!showEmbedCode)}
 					className="h-auto min-h-0 px-1 py-0.5 text-xs text-[var(--teal)] hover:underline gap-1"
+					leftIcon={<Code size={13} className="shrink-0" />}
 				>
-					<Code size={13} className="shrink-0" />
 					<span>{showEmbedCode ? "Скрыть код для сайта" : "Получить код для сайта и Яндекс.Карт"}</span>
 				</DenteButton>
 				{showEmbedCode && (
@@ -82,8 +82,8 @@ export const BookingLinkShareCard: React.FC<Props> = ({ bookingUrl, clinicName }
 							size="sm"
 							onClick={handleCopyEmbed}
 							className="px-3 text-xs font-medium gap-1"
+							leftIcon={<Copy size={13} className="shrink-0" />}
 						>
-							<Copy size={13} className="shrink-0" />
 							<span>Скопировать код</span>
 						</DenteButton>
 					</div>

@@ -1,5 +1,6 @@
 import React from "react";
 import { CheckCircle2, Circle, Plus, RefreshCw, Zap } from "lucide-react";
+import { DenteButton } from "../../ui";
 import {
 	HARDWARE_CATEGORY_LABELS,
 	type HardwareDeviceCategory,
@@ -32,24 +33,28 @@ export const HardwareToolbar: React.FC<Props> = ({
 	return (
 		<div className="hw-studio-toolbar" role="toolbar" aria-label="Панель управления оборудованием клиники">
 			<div className="hw-studio-toolbar-left">
-				<button
+				<DenteButton
 					type="button"
+					variant={filterCategory === "all" ? "secondary" : "ghost"}
+					size="sm"
 					className={`hw-studio-category-tab ${filterCategory === "all" ? "active" : ""}`}
 					onClick={() => onFilterChange("all")}
 				>
 					Все типы ({devices.length})
-				</button>
+				</DenteButton>
 				{categories.map((cat) => {
 					const count = devices.filter((d) => d.category === cat).length;
 					return (
-						<button
+						<DenteButton
 							key={cat}
 							type="button"
+							variant={filterCategory === cat ? "secondary" : "ghost"}
+							size="sm"
 							className={`hw-studio-category-tab ${filterCategory === cat ? "active" : ""}`}
 							onClick={() => onFilterChange(cat)}
 						>
 							{HARDWARE_CATEGORY_LABELS[cat]} {count > 0 ? `(${count})` : ""}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>
@@ -74,24 +79,29 @@ export const HardwareToolbar: React.FC<Props> = ({
 					)}
 				</div>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					className="hw-btn-compact"
 					onClick={onTestAll}
 					title="Проверить связь со всеми аппаратами"
+					leftIcon={<RefreshCw size={13} className={testingDeviceIds.size > 0 ? "animate-spin" : ""} />}
 				>
-					<RefreshCw size={13} className={testingDeviceIds.size > 0 ? "animate-spin" : ""} />
 					Проверить все
-				</button>
+				
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="sm"
 					className="hw-btn-compact primary"
 					onClick={onTogglePresetsPicker}
+					leftIcon={<Plus size={14} />}
 				>
-					<Plus size={14} />
 					{isPresetsPickerOpen ? "Закрыть каталог" : "Добавить аппарат"}
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

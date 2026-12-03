@@ -33,8 +33,8 @@ export const VisitBillingEmptyState: React.FC<VisitBillingEmptyStateProps> = ({
 					onClick={onAddService}
 					className="bg-teal-50 dark:bg-teal-950/40 border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 font-bold hover:bg-teal-100"
 					data-testid="btn-empty-add-service"
+					leftIcon={<Plus className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<Plus className="w-3.5 h-3.5 shrink-0" />
 					<span>+ Выбрать услугу из прейскуранта</span>
 				</DenteButton>
 			)}

@@ -9,6 +9,7 @@ import {
 	ToggleRight,
 } from "lucide-react";
 import { showToast } from "../../GlobalToast.js";
+import { DenteButton } from "../../ui";
 import {
 	DEFAULT_WHATSAPP_TEMPLATES,
 	type WhatsappNotificationTemplate,
@@ -99,23 +100,19 @@ export function WhatsappTemplatesSection({
 					</div>
 				</div>
 
-				<div style={{ display: "flex", gap: "6px" }}>
+				<div className="flex gap-1.5">
 					{localTemplates.map((tpl) => (
-						<button
+						<DenteButton
 							key={tpl.id}
 							type="button"
-							className={`btn-secondary compact-button ${activeTemplateId === tpl.id ? "active" : ""}`}
-							style={{
-								fontWeight: activeTemplateId === tpl.id ? 600 : 400,
-								borderColor: activeTemplateId === tpl.id ? "var(--primary)" : undefined,
-								background: activeTemplateId === tpl.id ? "var(--paper)" : undefined,
-								fontSize: "12px",
-							}}
+							variant={activeTemplateId === tpl.id ? "secondary" : "ghost"}
+							size="sm"
+							className={activeTemplateId === tpl.id ? "border-[var(--primary)] bg-[var(--paper)] font-semibold" : ""}
 							onClick={() => setActiveTemplateId(tpl.id)}
+							leftIcon={<Clock size={12} />}
 						>
-							<Clock size={12} />
 							<span>{tpl.timing === "24h_before" ? "24 часа" : tpl.timing === "2h_before" ? "2 часа" : "СОП памятка"}</span>
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			</div>
@@ -149,17 +146,18 @@ export function WhatsappTemplatesSection({
 					{/* Быстрые чипы вставки переменных */}
 					<div>
 						<span style={{ fontSize: "11px", color: "var(--muted)", marginRight: "6px" }}>Вставить переменную:</span>
-						<div style={{ display: "flex", flexWrap: "wrap", gap: "6px", marginTop: "4px" }}>
+						<div className="flex flex-wrap gap-1.5 mt-1">
 							{["{{patient_name}}", "{{doctor}}", "{{time}}", "{{clinic_phone}}"].map((variable) => (
-								<button
+								<DenteButton
 									key={variable}
 									type="button"
-									className="btn-secondary compact-button"
-									style={{ fontSize: "11px", padding: "2px 8px" }}
+									variant="secondary"
+									size="sm"
+									className="!h-7 !min-h-0 px-2 text-[11px]"
 									onClick={() => insertVariable(variable)}
 								>
 									{variable}
-								</button>
+								</DenteButton>
 							))}
 						</div>
 					</div>
@@ -178,10 +176,12 @@ export function WhatsappTemplatesSection({
 						}}
 					>
 						<span style={{ fontSize: "12px", fontWeight: 500 }}>Интерактивные кнопки (Да / Перенести)</span>
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={handleToggleButtons}
-							style={{ background: "none", border: "none", cursor: "pointer", color: activeTemplate.interactiveButtonsEnabled ? "var(--teal)" : "var(--muted)", display: "flex", alignItems: "center" }}
+							className={`!p-1 ${activeTemplate.interactiveButtonsEnabled ? "text-[var(--primary)]" : "text-[var(--muted)]"}`}
 							aria-label="Включить интерактивные кнопки"
 						>
 							{activeTemplate.interactiveButtonsEnabled ? (
@@ -189,7 +189,7 @@ export function WhatsappTemplatesSection({
 							) : (
 								<ToggleLeft size={26} />
 							)}
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 

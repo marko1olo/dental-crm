@@ -15,6 +15,7 @@
 
 import { Percent } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../ui";
 import { DoctorPieceRateCalculatorSection } from "./owner/DoctorPieceRateCalculatorSection";
 import { DoctorSpecialtyRatesTable } from "./commissionsModules/DoctorSpecialtyRatesTable";
 import { MaterialDeductionRulesCard } from "./commissionsModules/MaterialDeductionRulesCard";
@@ -83,23 +84,16 @@ export const StaffCommissionsPanel: React.FC<StaffCommissionsPanelProps> = ({
 				)}
 
 				<div className="flex items-center gap-2 ml-auto">
-					<button
+					<DenteButton
 						type="button"
-						className="secondary-button h-8 px-3 rounded-lg text-[12.5px] font-medium transition-colors cursor-pointer"
-						style={{
-							minHeight: "32px",
-							padding: "4px 12px",
-							borderRadius: "8px",
-							border: "1px solid var(--line)",
-							background: "var(--paper)",
-							color: "var(--ink)",
-						}}
+						variant="secondary"
+						size="sm"
 						onClick={() => void loadRates()}
 						disabled={load.kind === "loading"}
 						data-testid="staff-commissions-refresh"
 					>
 						{load.kind === "loading" ? "Загрузка…" : "Обновить"}
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 

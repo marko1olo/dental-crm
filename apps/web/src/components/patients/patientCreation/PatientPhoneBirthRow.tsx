@@ -80,8 +80,8 @@ export function PatientPhoneBirthRow({
 						data-testid="patient-create-child-toggle"
 						className="text-[11px] font-bold px-2 py-0.5 h-7 min-h-0 rounded-full gap-1"
 						title="Переключить режим ребенка (<18 лет) для привязки родителя"
+						leftIcon={<Baby size={12} className="shrink-0" />}
 					>
-						<Baby size={12} className="shrink-0" />
 						<span>{isChild ? "Ребёнок (<18)" : "+ Ребёнок"}</span>
 					</DenteButton>
 				</div>

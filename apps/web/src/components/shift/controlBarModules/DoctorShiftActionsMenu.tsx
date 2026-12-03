@@ -48,13 +48,13 @@ export const DoctorShiftActionsMenu: React.FC<DoctorShiftActionsMenuProps> = Rea
 				onClick={() => setIsOpen((prev) => !prev)}
 				title="Дополнительные действия смены"
 				data-testid="shift-actions-menu-trigger"
-			>
-				<MoreHorizontal className="w-4 h-4 shrink-0" />
-				<span>Ещё</span>
-				<ChevronDown
+				leftIcon={<MoreHorizontal className="w-4 h-4 shrink-0" />}
+				rightIcon={<ChevronDown
 					className="w-3.5 h-3.5 shrink-0 transition-transform"
 					style={{ transform: isOpen ? "rotate(180deg)" : "rotate(0deg)" }}
-				/>
+				/>}
+			>
+				<span>Ещё</span>
 			</DenteButton>
 
 			{isOpen && (

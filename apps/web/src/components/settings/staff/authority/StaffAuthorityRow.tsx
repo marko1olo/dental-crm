@@ -1,6 +1,7 @@
 import type { StaffAuthorityFlagKey } from "@dental/shared";
 import React from "react";
 import { Lock, Shield, ShieldCheck } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import { staffRoleTitle } from "../../settingsInviteRoles";
 import { FLAG_HINTS, FLAG_TITLES, type RowState, type SaveState } from "./authorityTypes";
 
@@ -29,13 +30,14 @@ export const StaffAuthorityRow: React.FC<StaffAuthorityRowProps> = ({ row, save,
 					const isSaving = save.kind === "saving" && save.staffId === row.staffId && save.flag === flag;
 
 					return (
-						<button
+						<DenteButton
 							key={flag}
 							type="button"
+							variant={isEffective ? "secondary" : "ghost"}
 							onClick={() => onToggleFlag(row, flag, !isEffective)}
 							disabled={isSaving || isDerived}
 							title={FLAG_HINTS[flag]}
-							className={`p-2.5 min-h-[44px] rounded-xl border text-left flex flex-col justify-between transition-all cursor-pointer ${
+							className={`!h-auto p-2.5 min-h-[44px] rounded-xl text-left flex-col items-stretch justify-between whitespace-normal ${
 								isEffective
 									? "bg-[var(--teal-soft)] border-[var(--teal)]/40 text-[var(--teal)]"
 									: "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--muted)]"
@@ -56,7 +58,7 @@ export const StaffAuthorityRow: React.FC<StaffAuthorityRowProps> = ({ row, save,
 							<span className="text-[11px] text-[var(--muted)] leading-tight">
 								{isDerived ? "Задано ролью" : isEffective ? "Включено" : "Отключено"}
 							</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

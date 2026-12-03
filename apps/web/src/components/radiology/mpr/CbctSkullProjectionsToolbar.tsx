@@ -313,15 +313,15 @@ export const CbctSkullProjectionsToolbar: React.FC<
 								? "bg-cyan-500/25 text-cyan-200 border border-cyan-400/80 shadow-[0_0_10px_rgba(6,182,212,0.35)] font-bold hover:bg-cyan-500/30"
 								: "bg-zinc-900/80 text-zinc-400 hover:text-cyan-300 hover:bg-cyan-500/20 hover:border-cyan-400/80 border border-zinc-800/80"
 						}`}
-					>
-						<SkullSvgIcon
+						leftIcon={<SkullSvgIcon
 							projection={proj.key}
 							className={`w-3.5 h-3.5 transition-colors ${
 								active
 									? "text-cyan-300"
 									: "text-zinc-400 group-hover:text-cyan-300"
 							}`}
-						/>
+						/>}
+					>
 						<span className="sr-only">
 							{proj.label} ({proj.shortLabel})
 						</span>

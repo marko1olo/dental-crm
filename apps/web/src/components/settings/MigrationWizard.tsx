@@ -17,6 +17,7 @@ import {
 } from "../../lib/authedApiFile";
 import { actionFailureToast } from "../../lib/panelStateText";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui";
 import "./MigrationWizard.css";
 import { MigrationDiscoveryPanel } from "./migration/MigrationDiscoveryPanel";
 import { MigrationSourcePanel } from "./migration/MigrationSourcePanel";
@@ -36,8 +37,10 @@ export function ReconciliationActDownloadButton(props: { runId: string }) {
 
 	return (
 		<>
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				className="mw-btn mw-btn-ghost"
 				disabled={busy}
 				onClick={async () => {
@@ -71,7 +74,7 @@ export function ReconciliationActDownloadButton(props: { runId: string }) {
 				}}
 			>
 				{busy ? "Готовим акт…" : "Скачать акт сверки"}
-			</button>
+			</DenteButton>
 			{failure !== null && <span className="mw-error">{failure}</span>}
 		</>
 	);
@@ -147,15 +150,16 @@ export function MigrationWizard() {
 							</li>
 						))}
 					</ol>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						className="mw-btn mw-btn-ghost"
-						style={{ minHeight: "34px", padding: "5px 12px", fontSize: "12.5px" }}
 						onClick={() => void runDiscovery()}
 						disabled={busy}
 					>
 						Найти базы на сервере
-					</button>
+					</DenteButton>
 				</div>
 			</header>
 
@@ -163,14 +167,16 @@ export function MigrationWizard() {
 				<div className="mw-alert mw-alert-bad" role="alert">
 					<strong>{error.message}</strong>
 					<span className="mw-alert-code">{error.code}</span>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						className="mw-alert-close"
 						onClick={resetError}
 						aria-label="Закрыть"
 					>
 						<X size={16} />
-					</button>
+					</DenteButton>
 				</div>
 			)}
 

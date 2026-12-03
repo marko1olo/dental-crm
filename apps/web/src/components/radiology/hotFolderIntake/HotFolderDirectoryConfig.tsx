@@ -30,8 +30,8 @@ export const HotFolderDirectoryConfig: React.FC<HotFolderDirectoryConfigProps> =
 					className="hfi-rescan-btn"
 					data-testid="hfi-rescan-btn"
 					title="Обновить каталог автозахвата снимков"
+					leftIcon={<RefreshCw className={`w-3 h-3 ${isScanning ? "animate-spin text-teal-400" : ""}`} />}
 				>
-					<RefreshCw className={`w-3 h-3 ${isScanning ? "animate-spin text-teal-400" : ""}`} />
 					<span>{isScanning ? "Поиск..." : "Обновить"}</span>
 				</DenteButton>
 			</div>
@@ -73,8 +73,8 @@ export const HotFolderDirectoryConfig: React.FC<HotFolderDirectoryConfigProps> =
 					style={{ display: "inline-flex", alignItems: "center", gap: "0.25rem" }}
 					data-testid="hfi-filter-fresh-btn"
 					title="Интеллектуальный поиск свежих снимков за последние 15 минут"
+					leftIcon={<Clock className="w-3 h-3" />}
 				>
-					<Clock className="w-3 h-3" />
 					<span>Свежие &lt;15м ({freshCount})</span>
 				</DenteButton>
 			</div>

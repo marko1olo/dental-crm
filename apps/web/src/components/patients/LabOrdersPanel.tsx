@@ -79,8 +79,8 @@ function LabOrdersPanelContent({ patientId }: { readonly patientId: string }): R
 						disabled={logic.loading}
 						className="px-2.5 text-xs font-medium rounded-xl text-[var(--muted)] hover:text-[var(--ink)] gap-1"
 						title="Обновить список нарядов ЗТЛ"
+						leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${logic.loading ? "animate-spin" : ""}`} />}
 					>
-						<RefreshCw className={`w-3.5 h-3.5 ${logic.loading ? "animate-spin" : ""}`} />
 						<span className="hidden sm:inline">Обновить</span>
 					</DenteButton>
 
@@ -91,8 +91,8 @@ function LabOrdersPanelContent({ patientId }: { readonly patientId: string }): R
 						onClick={logic.handleOpenCreateOrder}
 						className="px-3.5 text-xs font-medium shadow-xs gap-1.5 shrink-0"
 						data-testid="lab-order-panel-create-btn"
+						leftIcon={<Plus className="w-4 h-4 shrink-0" />}
 					>
-						<Plus className="w-4 h-4 shrink-0" />
 						<span>+ Новый наряд в ЗТЛ</span>
 					</DenteButton>
 				</div>
@@ -184,8 +184,8 @@ function LabOrdersPanelContent({ patientId }: { readonly patientId: string }): R
 						onClick={logic.handleOpenCreateOrder}
 						className="px-4 gap-1.5 text-xs font-medium shadow-xs"
 						data-testid="lab-order-panel-create-empty-btn"
+						leftIcon={<Plus className="w-4 h-4" />}
 					>
-						<Plus className="w-4 h-4" />
 						<span>+ Заказ в лабораторию</span>
 					</DenteButton>
 				</div>

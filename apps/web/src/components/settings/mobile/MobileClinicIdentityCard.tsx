@@ -13,10 +13,10 @@ export const MobileClinicIdentityCard: React.FC<MobileClinicIdentityCardProps> =
 	onSelectClinic,
 }) => {
 	return (
-		<div className="px-4 py-1">
+		<div className="px-4 py-0.5">
 			<div
 				onClick={onSelectClinic}
-				className="p-3.5 rounded-[16px] bg-[var(--paper)] border border-[var(--line)] flex items-center justify-between gap-3 shadow-xs active:bg-[var(--paper-soft)] cursor-pointer transition-colors"
+				className="p-2.5 rounded-[16px] bg-[var(--paper)] border border-[var(--line)] flex items-center justify-between gap-2.5 shadow-xs active:bg-[var(--paper-soft)] cursor-pointer transition-colors"
 				role="button"
 				tabIndex={0}
 				onKeyDown={(e) => {

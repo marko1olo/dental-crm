@@ -122,8 +122,8 @@ export const ConsultationNotesSidePanel: React.FC<ConsultationNotesSidePanelProp
 						variant="primary"
 						size="sm"
 						className="h-7 min-h-0 px-3 text-xs font-medium gap-1.5 shadow-sm"
+						leftIcon={<Plus className="w-3 h-3 shrink-0" />}
 					>
-						<Plus className="w-3 h-3 shrink-0" />
 						<span>Добавить</span>
 					</DenteButton>
 				</div>

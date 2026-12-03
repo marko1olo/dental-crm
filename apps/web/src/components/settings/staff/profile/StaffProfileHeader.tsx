@@ -1,6 +1,7 @@
 import type { StaffProfileExtended } from "@dental/shared";
 import { User, X } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../../../ui";
 
 interface HeaderProps {
 	staffMember: StaffProfileExtended;
@@ -40,48 +41,59 @@ export const StaffProfileHeader: React.FC<HeaderProps> = ({
 				<div className="flex items-center gap-2">
 					<div className="flex items-center gap-1">
 						{PRESET_COLORS.map((c) => (
-							<button
+							<DenteButton
 								key={c}
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => setColor(c)}
-								className={`w-5 h-5 rounded-full border cursor-pointer ${color === c ? "ring-2 ring-offset-1 ring-[var(--teal)]" : "opacity-80"}`}
+								className={`!w-5 !h-5 !min-h-0 !p-0 rounded-full border ${color === c ? "ring-2 ring-offset-1 ring-[var(--teal)]" : "opacity-80"}`}
 								style={{ backgroundColor: c }}
 								title="Цвет маркера в расписании"
+								aria-label={`Выбрать цвет маркера ${c}`}
 							/>
 						))}
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onClose}
-						className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+						aria-label="Закрыть карточку"
 					>
 						<X size={18} />
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
 			<div className="flex md:hidden border-t border-[var(--line)] pt-2 gap-1">
-				<button
+				<DenteButton
 					type="button"
+					variant={activeTabMobile === "requisites" ? "secondary" : "ghost"}
+					size="sm"
 					onClick={() => setActiveTabMobile("requisites")}
-					className={`flex-1 py-1 text-xs font-semibold rounded-lg ${activeTabMobile === "requisites" ? "bg-[var(--teal-soft)] text-[var(--teal)]" : "text-[var(--muted)]"}`}
+					className={`flex-1 text-xs font-semibold ${activeTabMobile === "requisites" ? "bg-[var(--teal-soft)] text-[var(--teal)]" : "text-[var(--muted)]"}`}
 				>
 					Данные
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant={activeTabMobile === "payroll" ? "secondary" : "ghost"}
+					size="sm"
 					onClick={() => setActiveTabMobile("payroll")}
-					className={`flex-1 py-1 text-xs font-semibold rounded-lg ${activeTabMobile === "payroll" ? "bg-[var(--teal-soft)] text-[var(--teal)]" : "text-[var(--muted)]"}`}
+					className={`flex-1 text-xs font-semibold ${activeTabMobile === "payroll" ? "bg-[var(--teal-soft)] text-[var(--teal)]" : "text-[var(--muted)]"}`}
 				>
 					Оплата
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant={activeTabMobile === "security" ? "secondary" : "ghost"}
+					size="sm"
 					onClick={() => setActiveTabMobile("security")}
-					className={`flex-1 py-1 text-xs font-semibold rounded-lg ${activeTabMobile === "security" ? "bg-[var(--teal-soft)] text-[var(--teal)]" : "text-[var(--muted)]"}`}
+					className={`flex-1 text-xs font-semibold ${activeTabMobile === "security" ? "bg-[var(--teal-soft)] text-[var(--teal)]" : "text-[var(--muted)]"}`}
 				>
 					Доступ
-				</button>
+				</DenteButton>
 			</div>
 		</header>
 	);

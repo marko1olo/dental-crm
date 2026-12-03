@@ -37,8 +37,8 @@ export const PatientSafetyBannerCompact: React.FC<PatientSafetyBannerCompactProp
 							disabled={disabled}
 							className="min-h-[44px] sm:min-h-[28px] h-7 px-2.5 text-xs font-medium shadow-2xs gap-1.5 shrink-0"
 							title="Зафиксировать физиологическую норму: соматически здоров"
+							leftIcon={<ShieldCheck className="w-3.5 h-3.5 shrink-0" />}
 						>
-							<ShieldCheck className="w-3.5 h-3.5 shrink-0" />
 							<span>Норма</span>
 						</DenteButton>
 					)}

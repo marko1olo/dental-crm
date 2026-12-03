@@ -18,8 +18,8 @@ export const MobileStudiesDrawerFooter: React.FC<{
 				}}
 				className="flex-1 min-h-[46px] rounded-xl bg-[var(--paper-soft)] text-xs font-bold shadow-none"
 				data-testid="btn-mobile-sheet-camera"
+				leftIcon={<Camera size={16} className="text-teal-400" />}
 			>
-				<Camera size={16} className="text-teal-400" />
 				<span>Камера</span>
 			</DenteButton>
 			<DenteButton
@@ -31,8 +31,8 @@ export const MobileStudiesDrawerFooter: React.FC<{
 				}}
 				className="mobile-radiology-btn-primary flex-1 min-h-[46px] rounded-xl text-xs font-bold shadow-md"
 				data-testid="btn-mobile-sheet-upload"
+				leftIcon={<UploadCloud size={16} />}
 			>
-				<UploadCloud size={16} />
 				<span>Загрузить</span>
 			</DenteButton>
 		</div>

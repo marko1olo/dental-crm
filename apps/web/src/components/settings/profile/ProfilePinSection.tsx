@@ -5,6 +5,7 @@ import { actionFailureToast } from "../../../lib/panelStateText";
 import { readDenteStaffToken } from "../../../lib/safeLocalStorage";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 import { parseStaffMutationPayload } from "../settingsInviteRoles";
 
 export const ProfilePinSection: React.FC = () => {
@@ -99,10 +100,15 @@ export const ProfilePinSection: React.FC = () => {
 					)}
 				</div>
 				<div className="md:col-span-2 pt-2">
-					<button type="submit" disabled={pinLoading} className="px-4 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-50">
-						<ShieldCheck size={16} />
+					<DenteButton
+						type="submit"
+						variant="primary"
+						clinicalAutonomy={false}
+						disabled={pinLoading}
+						leftIcon={<ShieldCheck size={16} />}
+					>
 						{pinLoading ? "Сохранение..." : "Сохранить PIN-код"}
-					</button>
+					</DenteButton>
 				</div>
 			</form>
 		</section>

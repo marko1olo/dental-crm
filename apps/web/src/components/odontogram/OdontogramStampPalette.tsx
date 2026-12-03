@@ -77,7 +77,7 @@ export const STAMP_OPTIONS: readonly StampOption[] = [
 		shortLabel: "Зд",
 		abbr: "Зд",
 		testId: "quick-trigger-healthy-btn",
-		colorDotClass: "bg-[#10b981]",
+		colorDotClass: "bg-[#0d9488]",
 		colorStyleClass: "odontogram-stamp-tool-btn--healthy",
 		description: "Норма (Интактный)",
 		categories: ["therapy"],
@@ -88,7 +88,7 @@ export const STAMP_OPTIONS: readonly StampOption[] = [
 		shortLabel: "К",
 		abbr: "К",
 		testId: "quick-trigger-caries-btn",
-		colorDotClass: "bg-[#f59e0b]",
+		colorDotClass: "bg-[#d97706]",
 		colorStyleClass: "odontogram-stamp-tool-btn--caries",
 		description: "Кариозное поражение (C)",
 		categories: ["therapy"],
@@ -99,7 +99,7 @@ export const STAMP_OPTIONS: readonly StampOption[] = [
 		shortLabel: "Дп",
 		abbr: "Дп",
 		testId: "quick-trigger-defective-btn",
-		colorDotClass: "bg-[#f43f5e]",
+		colorDotClass: "bg-[#d97706]",
 		colorStyleClass: "odontogram-stamp-tool-btn--defective",
 		description: "Дефект пломбы / краевое прилегание (Дп)",
 		categories: ["therapy"],
@@ -121,7 +121,7 @@ export const STAMP_OPTIONS: readonly StampOption[] = [
 		shortLabel: "Пт",
 		abbr: "Пт",
 		testId: "quick-trigger-pulpitis-btn",
-		colorDotClass: "bg-[#ef4444]",
+		colorDotClass: "bg-[#dc2626]",
 		colorStyleClass: "odontogram-stamp-tool-btn--pulpitis",
 		description: "Воспаление пульпы (P)",
 		categories: ["endo_surgery"],
@@ -132,7 +132,7 @@ export const STAMP_OPTIONS: readonly StampOption[] = [
 		shortLabel: "Пе",
 		abbr: "Пе",
 		testId: "quick-trigger-periodontitis-btn",
-		colorDotClass: "bg-[#ea580c]",
+		colorDotClass: "bg-[#dc2626]",
 		colorStyleClass: "odontogram-stamp-tool-btn--periodontitis",
 		description: "Периодонтит (Pt)",
 		categories: ["endo_surgery"],
@@ -143,7 +143,7 @@ export const STAMP_OPTIONS: readonly StampOption[] = [
 		shortLabel: "Кл",
 		abbr: "Кл",
 		testId: "quick-trigger-root-canal-btn",
-		colorDotClass: "bg-[#06b6d4]",
+		colorDotClass: "bg-[#0d9488]",
 		colorStyleClass: "odontogram-stamp-tool-btn--root-canal",
 		description: "Лечены каналы (Endo)",
 		categories: ["endo_surgery"],
@@ -165,7 +165,7 @@ export const STAMP_OPTIONS: readonly StampOption[] = [
 		shortLabel: "Кр",
 		abbr: "Кр",
 		testId: "quick-trigger-crown-btn",
-		colorDotClass: "bg-[#2563eb]",
+		colorDotClass: "bg-[#0d9488]",
 		colorStyleClass: "odontogram-stamp-tool-btn--crown",
 		description: "Ортопедическая коронка (K)",
 		categories: ["ortho_perio"],
@@ -176,7 +176,7 @@ export const STAMP_OPTIONS: readonly StampOption[] = [
 		shortLabel: "И",
 		abbr: "И",
 		testId: "quick-trigger-bridge-btn",
-		colorDotClass: "bg-[#3b82f6]",
+		colorDotClass: "bg-[#0d9488]",
 		colorStyleClass: "odontogram-stamp-tool-btn--bridge",
 		description: "Мостовидный протез / Искусственный (И)",
 		categories: ["ortho_perio"],
@@ -187,7 +187,7 @@ export const STAMP_OPTIONS: readonly StampOption[] = [
 		shortLabel: "В",
 		abbr: "В",
 		testId: "quick-trigger-veneer-btn",
-		colorDotClass: "bg-[#8b5cf6]",
+		colorDotClass: "bg-[#0d9488]",
 		colorStyleClass: "odontogram-stamp-tool-btn--veneer",
 		description: "Керамический винир (В)",
 		categories: ["ortho_perio"],
@@ -198,7 +198,7 @@ export const STAMP_OPTIONS: readonly StampOption[] = [
 		shortLabel: "ВК",
 		abbr: "ВК",
 		testId: "quick-trigger-inlay-btn",
-		colorDotClass: "bg-[#6366f1]",
+		colorDotClass: "bg-[#0d9488]",
 		colorStyleClass: "odontogram-stamp-tool-btn--inlay",
 		description: "Культевая / керамическая вкладка (ВК)",
 		categories: ["ortho_perio"],
@@ -209,7 +209,7 @@ export const STAMP_OPTIONS: readonly StampOption[] = [
 		shortLabel: "Им",
 		abbr: "Им",
 		testId: "quick-trigger-implant-btn",
-		colorDotClass: "bg-[#7c3aed]",
+		colorDotClass: "bg-[#0d9488]",
 		colorStyleClass: "odontogram-stamp-tool-btn--implant",
 		description: "Дентальный имплантат (I)",
 		categories: ["endo_surgery", "ortho_perio"],
@@ -220,7 +220,7 @@ export const STAMP_OPTIONS: readonly StampOption[] = [
 		shortLabel: "✕",
 		abbr: "✕",
 		testId: "quick-trigger-extracted-btn",
-		colorDotClass: "bg-[#64748b]",
+		colorDotClass: "bg-[var(--ink-muted)]",
 		colorStyleClass: "odontogram-stamp-tool-btn--missing",
 		description: "Отсутствует / Адентия (✕)",
 		categories: ["endo_surgery"],
@@ -426,7 +426,7 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 
 	return (
 		<div
-			className={`odontogram-stamp-palette w-full flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl border select-none ${className}`.trim()}
+			className={`odontogram-stamp-palette w-full flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl ${className.includes("border-0") ? "" : "border"} select-none ${className}`.trim()}
 			role="toolbar"
 			aria-label="Панель клинических штампов патологий одонтограммы"
 			data-testid="odontogram-stamp-palette"
@@ -446,6 +446,7 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 					value={activeCategory}
 					onChange={setActiveCategory}
 					ariaLabel="Категории клинических штампов"
+					className="max-md:flex-wrap max-w-full"
 					options={STAMP_CATEGORIES.map((cat) => ({
 						value: cat.id,
 						label: cat.id === "endo_surgery" ? "Эндо и хирургия" : cat.id === "ortho_perio" ? "Ортопедия и паро" : cat.label,
@@ -473,7 +474,7 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 									setSelectedCatalogDefect(null);
 									handleQuickTriggerState(opt.state);
 								}}
-								className={`odontogram-stamp-tool-btn ${opt.colorStyleClass} ${
+								className={`odontogram-stamp-tool-btn [&>span.truncate]:inline-flex [&>span.truncate]:items-center [&>span.truncate]:gap-1.5 ${opt.colorStyleClass} ${
 									isActive ? "odontogram-stamp-tool-btn--active" : ""
 								}`}
 								title={`${opt.label}: ${opt.description}${
@@ -483,6 +484,7 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 								}`}
 								data-testid={opt.testId}
 								aria-pressed={isActive}
+								rightIcon={isActive ? <Check className="w-3.5 h-3.5 stroke-[2.5] shrink-0 ml-0.5" aria-hidden="true" /> : undefined}
 							>
 								{/* Pure CSS Circle Indicator with crisp border — Zero Rainbow Confetti */}
 								<span
@@ -495,9 +497,6 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 									<span className="hidden md:inline">{opt.label}</span>
 									<span className="md:hidden">{opt.shortLabel}</span>
 								</span>
-								{isActive && (
-									<Check className="w-3.5 h-3.5 stroke-[2.5] shrink-0 ml-0.5" aria-hidden="true" />
-								)}
 							</DenteButton>
 						);
 					})}

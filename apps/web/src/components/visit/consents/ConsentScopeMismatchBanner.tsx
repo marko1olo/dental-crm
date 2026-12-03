@@ -72,8 +72,8 @@ export function ConsentScopeMismatchBanner({
 					data-testid="btn-create-addendum-consent"
 					className="vct-btn vct-btn-primary bg-amber-600 hover:bg-amber-700 border-amber-700 text-white font-bold"
 					title="Сформировать дополнительное согласие на новые процедуры и отправить на печать"
+					leftIcon={<FileText className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<FileText className="w-3.5 h-3.5 shrink-0" />
 					<span>{mismatch.suggestedActionLabel}</span>
 				</DenteButton>
 				<DenteButton
@@ -83,8 +83,8 @@ export function ConsentScopeMismatchBanner({
 					onClick={onMarkAddendumSigned}
 					className="vct-btn vct-btn-secondary"
 					title="Отметить доп. согласие на бумаге подписанным пациентом"
+					leftIcon={<Check className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<Check className="w-3.5 h-3.5 shrink-0" />
 					<span>Отметить на бумаге</span>
 				</DenteButton>
 			</div>

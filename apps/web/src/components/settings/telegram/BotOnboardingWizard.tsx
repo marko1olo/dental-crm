@@ -1,5 +1,6 @@
 import React from "react";
 import { ChevronRight, ChevronLeft, Sparkles } from "lucide-react";
+import { DenteButton } from "../../ui";
 import type { BotOnboardingWizardProps } from "./onboarding/types";
 import {
 	BotStepperHeader,
@@ -32,14 +33,14 @@ export function BotOnboardingWizard(props: BotOnboardingWizardProps) {
 			<div className="bot-wizard-footer">
 				<div>
 					{s.currentStep > 1 && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={() => s.setCurrentStep((s.currentStep - 1) as 1 | 2 | 3 | 4)}
-							className="secondary-button"
+							leftIcon={<ChevronLeft size={16} />}
 						>
-							<ChevronLeft size={16} />
-							<span>« Назад</span>
-						</button>
+							<span>Назад</span>
+						</DenteButton>
 					)}
 				</div>
 
@@ -49,24 +50,24 @@ export function BotOnboardingWizard(props: BotOnboardingWizardProps) {
 					</span>
 
 					{s.currentStep < 4 ? (
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
 							onClick={() => s.setCurrentStep((s.currentStep + 1) as 1 | 2 | 3 | 4)}
-							className="primary-button"
+							rightIcon={<ChevronRight size={16} />}
 						>
 							<span>Далее к шагу {s.currentStep + 1}</span>
-							<ChevronRight size={16} />
-						</button>
+						</DenteButton>
 					) : (
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
 							onClick={s.handleLaunchLiveBot}
 							aria-busy={s.isLaunching}
-							className="primary-button"
+							leftIcon={<Sparkles size={16} />}
 						>
-							<Sparkles size={16} />
 							<span>{s.isBotRunningLive ? "Бот работает" : "Запустить бота"}</span>
-						</button>
+						</DenteButton>
 					)}
 				</div>
 			</div>

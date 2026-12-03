@@ -176,8 +176,8 @@ export function CommunicationTaskCard({
 									key={kind}
 									onClick={() => openCommunicationTaskDocumentWorkflow(task, kind)}
 									aria-label={`${label}: ${task.title}`}
+									leftIcon={<FileText className="w-4 h-4 shrink-0" aria-hidden="true" />}
 								>
-									<FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
 									<span>{label}</span>
 								</DenteButton>
 							);

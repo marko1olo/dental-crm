@@ -12,6 +12,7 @@ export interface MobileShiftCockpitUIProps extends MobileShiftCockpitProps {
 	activePatientFilter: "all" | "in_chair" | "waiting" | "payment";
 	setActivePatientFilter: (f: "all" | "in_chair" | "waiting" | "payment") => void;
 	filteredAppointments: readonly MobileShiftAppointmentSummary[];
+	embeddedInCockpit?: boolean | undefined;
 }
 
 export const MobileShiftCockpitUI: React.FC<MobileShiftCockpitUIProps> = ({
@@ -24,6 +25,7 @@ export const MobileShiftCockpitUI: React.FC<MobileShiftCockpitUIProps> = ({
 	onSelectAppointment,
 	onOpenPatientEmk,
 	onOpenCashCheckout,
+	embeddedInCockpit = false,
 }) => {
 	return (
 		<div
@@ -33,7 +35,7 @@ export const MobileShiftCockpitUI: React.FC<MobileShiftCockpitUIProps> = ({
 				display: "flex",
 				flexDirection: "column",
 				gap: "12px",
-				paddingBottom: "calc(88px + env(safe-area-inset-bottom, 16px))",
+				paddingBottom: embeddedInCockpit ? "8px" : "calc(88px + env(safe-area-inset-bottom, 16px))",
 				boxSizing: "border-box",
 			}}
 		>

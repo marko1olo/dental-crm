@@ -1,4 +1,5 @@
 import { ArrowRight, BarChart3, Database } from "lucide-react";
+import { DenteButton } from "../ui";
 import { openWorkspaceView, workspaceViewTitle } from "./settingsDeepLink";
 
 /**
@@ -118,24 +119,16 @@ export function SettingsReportingTab() {
 							</ul>
 						</div>
 
-						<div
-							className="profile-form-group full-width"
-							style={{ marginTop: "4px" }}
-						>
-							<button
-								className="primary-button"
+						<div className="profile-form-group full-width mt-1">
+							<DenteButton
+								variant="primary"
 								type="button"
 								onClick={() => openWorkspaceView(REPORTS_VIEW)}
-								style={{
-									alignSelf: "flex-start",
-									display: "flex",
-									alignItems: "center",
-									gap: "8px",
-								}}
+								className="self-start"
+								rightIcon={<ArrowRight size={16} aria-hidden="true" />}
 							>
-								Перейти в «{reportsViewTitle}»
-								<ArrowRight size={16} aria-hidden="true" />
-							</button>
+								<span>Перейти в «{reportsViewTitle}»</span>
+							</DenteButton>
 						</div>
 					</div>
 				</section>

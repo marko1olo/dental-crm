@@ -44,8 +44,8 @@ export const MobileRvgPlaceholder: React.FC<{
 				onClick={onPickFiles}
 				className="primary-button mt-2 min-h-[44px] h-11 px-4 rounded-xl text-sm shadow-md"
 				data-testid="btn-mobile-attach-xray"
+				leftIcon={<UploadCloud size={16} className="w-4 h-4 shrink-0" />}
 			>
-				<UploadCloud size={16} className="w-4 h-4 shrink-0" />
 				<span>Загрузить снимок</span>
 			</DenteButton>
 		</div>

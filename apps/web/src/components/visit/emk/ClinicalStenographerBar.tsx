@@ -92,8 +92,8 @@ export function ClinicalStenographerBar({
 								className="px-2.5 py-0.5 h-7 min-h-[28px] rounded-md text-[11px] font-bold shadow-xs select-none"
 								title="Применить распознанный текст в дневник"
 								data-testid="btn-steno-apply-speech"
+								leftIcon={<Check className="w-3.5 h-3.5 shrink-0" />}
 							>
-								<Check className="w-3.5 h-3.5 shrink-0" />
 								<span>Применить в дневник</span>
 							</DenteButton>
 						)}
@@ -172,8 +172,8 @@ export function ClinicalStenographerBar({
 								}}
 								className="flex-1 min-h-[48px] px-4 rounded-xl text-sm font-bold shadow-sm"
 								data-testid="btn-steno-apply-speech-mobile"
+								leftIcon={<Check className="w-4 h-4 shrink-0" />}
 							>
-								<Check className="w-4 h-4 shrink-0" />
 								<span>Применить в дневник</span>
 							</DenteButton>
 						)}
@@ -220,12 +220,8 @@ export function ClinicalStenographerBar({
 					title="Голосовой ввод у кресла в перчатках (Hands-Free FDI / СтАР)"
 					aria-label="Начать голосовую диктовку"
 					data-testid="btn-steno-mic-trigger"
+					leftIcon={isProcessing ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--teal)] shrink-0" /> : <Mic className="w-3.5 h-3.5 text-[var(--teal)] shrink-0" />}
 				>
-					{isProcessing ? (
-						<Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--teal)] shrink-0" />
-					) : (
-						<Mic className="w-3.5 h-3.5 text-[var(--teal)] shrink-0" />
-					)}
 					<span>Диктовать</span>
 				</DenteButton>
 			)}

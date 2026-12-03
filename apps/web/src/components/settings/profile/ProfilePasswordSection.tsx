@@ -1,5 +1,6 @@
 import { Eye, EyeOff, KeyRound } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../../ui";
 import { useProfilePasswordUpdate } from "./useProfilePasswordUpdate";
 
 export const ProfilePasswordSection: React.FC = () => {
@@ -37,9 +38,16 @@ export const ProfilePasswordSection: React.FC = () => {
 							disabled={passwordLoading}
 							className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm focus:outline-none focus:border-[var(--teal)] transition-all"
 						/>
-						<button type="button" onClick={() => setShowOldPw((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer">
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => setShowOldPw((v) => !v)}
+							aria-label={showOldPw ? "Скрыть" : "Показать"}
+							className="!absolute right-1.5 top-1/2 -translate-y-1/2 !h-7 !min-h-0 !px-1.5"
+						>
 							{showOldPw ? <EyeOff size={16} /> : <Eye size={16} />}
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 				<div className="flex flex-col gap-1.5">
@@ -53,9 +61,16 @@ export const ProfilePasswordSection: React.FC = () => {
 							disabled={passwordLoading}
 							className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm focus:outline-none focus:border-[var(--teal)] transition-all"
 						/>
-						<button type="button" onClick={() => setShowNewPw((v) => !v)} aria-label={showNewPw ? "Скрыть" : "Показать"} className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer">
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => setShowNewPw((v) => !v)}
+							aria-label={showNewPw ? "Скрыть" : "Показать"}
+							className="!absolute right-1.5 top-1/2 -translate-y-1/2 !h-7 !min-h-0 !px-1.5"
+						>
 							{showNewPw ? <EyeOff size={16} /> : <Eye size={16} />}
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 				<div className="flex flex-col gap-1.5">
@@ -69,16 +84,28 @@ export const ProfilePasswordSection: React.FC = () => {
 							disabled={passwordLoading}
 							className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm focus:outline-none focus:border-[var(--teal)] transition-all"
 						/>
-						<button type="button" onClick={() => setShowConfirmPw((v) => !v)} aria-label={showConfirmPw ? "Скрыть" : "Показать"} className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer">
+						<DenteButton
+							type="button"
+							variant="ghost"
+							size="sm"
+							onClick={() => setShowConfirmPw((v) => !v)}
+							aria-label={showConfirmPw ? "Скрыть" : "Показать"}
+							className="!absolute right-1.5 top-1/2 -translate-y-1/2 !h-7 !min-h-0 !px-1.5"
+						>
 							{showConfirmPw ? <EyeOff size={16} /> : <Eye size={16} />}
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 				<div className="md:col-span-2 pt-2">
-					<button type="submit" disabled={passwordLoading} className="px-4 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer disabled:opacity-50">
-						<KeyRound size={16} />
+					<DenteButton
+						type="submit"
+						variant="primary"
+						clinicalAutonomy={false}
+						disabled={passwordLoading}
+						leftIcon={<KeyRound size={16} />}
+					>
 						{passwordLoading ? "Сохранение..." : "Обновить пароль"}
-					</button>
+					</DenteButton>
 				</div>
 			</form>
 		</section>

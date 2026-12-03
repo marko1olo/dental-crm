@@ -125,8 +125,8 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 							className="hover:border-[var(--primary)] whitespace-nowrap shrink-0"
 							data-testid="add-unbilled-consumables-btn"
 							title="Добавить все расходники в смету и чек"
+							leftIcon={<Plus className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />}
 						>
-							<Plus className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
 							<span>Добавить всё в счёт</span>
 						</DenteButton>
 					)}
@@ -168,8 +168,8 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 							className="max-md:min-h-[44px] text-xs font-bold"
 							data-testid="chairside-pay-sbp-qr-btn"
 							title="Сформировать QR-код для оплаты через СБП"
+							leftIcon={<QrCode className="w-4 h-4 shrink-0" />}
 						>
-							<QrCode className="w-4 h-4 shrink-0" />
 							<span>Оплатить по QR (СБП)</span>
 						</DenteButton>
 
@@ -181,8 +181,8 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 							className="max-md:min-h-[44px] text-xs font-bold"
 							data-testid="chairside-pay-card-btn"
 							title="Оплата банковской картой через POS-терминал"
+							leftIcon={<CreditCard className="w-4 h-4 text-blue-500 shrink-0" />}
 						>
-							<CreditCard className="w-4 h-4 text-blue-500 shrink-0" />
 							<span>Банковская карта</span>
 						</DenteButton>
 
@@ -194,8 +194,8 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 							className="max-md:min-h-[44px] text-xs font-bold"
 							data-testid="chairside-pay-cash-btn"
 							title="Оплата наличными средствами"
+							leftIcon={<Banknote className="w-4 h-4 text-emerald-600 shrink-0" />}
 						>
-							<Banknote className="w-4 h-4 text-emerald-600 shrink-0" />
 							<span>Наличные</span>
 						</DenteButton>
 
@@ -211,8 +211,8 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 									? `Списать с депозита пациента (${effectiveDepositRub.toLocaleString("ru-RU")} ₽)`
 									: "Списание с депозита (на балансе 0 ₽)"
 							}
+							leftIcon={<Wallet className="w-4 h-4 text-amber-500 shrink-0" />}
 						>
-							<Wallet className="w-4 h-4 text-amber-500 shrink-0" />
 							<span>
 								{effectiveDepositRub > 0
 									? `Списать с депозита (${effectiveDepositRub.toLocaleString("ru-RU")} ₽)`
@@ -228,8 +228,8 @@ export const VisitBillingSummarySection: React.FC<VisitBillingSummarySectionProp
 							className="max-md:min-h-[44px] bg-teal-500/10 hover:bg-teal-500/20 text-teal-700 dark:text-teal-400 border-teal-500/30 text-xs font-bold col-span-2 sm:col-span-1"
 							data-testid="chairside-pay-split-btn"
 							title="Комбинированная сплит-оплата (несколько способов)"
+							leftIcon={<Layers className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />}
 						>
-							<Layers className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
 							<span>Сплит (Комбо)</span>
 						</DenteButton>
 					</div>

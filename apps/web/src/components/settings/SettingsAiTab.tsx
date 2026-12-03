@@ -26,6 +26,7 @@ import { AiRecognitionJobsPanel } from "./AiRecognitionJobsPanel";
 import { SpeechGatewayStatusCard } from "./ai/SpeechGatewayStatusCard";
 import { SpeechProvidersGrid } from "./ai/SpeechProvidersGrid";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui";
 /* Форматтер предупреждений — константа модуля, а не пропс. */
 import { aiRecognitionWarningText } from "./SettingsViewHelpers";
 
@@ -273,10 +274,11 @@ export function SettingsAiTab() {
 							recognitionKind === preset.kind &&
 							recognitionTarget === preset.target;
 						return (
-							<button
+							<DenteButton
 								role="radio"
+								variant={selected ? "secondary" : "ghost"}
 								aria-checked={selected}
-								className={`ai-target-card ${selected ? "active" : ""}`}
+								className={`ai-target-card !h-auto flex-col items-start text-left whitespace-normal ${selected ? "active" : ""}`}
 								key={preset.key}
 								/*
 								 * Из пяти кнопок в обходе клавиатурой участвует ВЫБРАННАЯ, а
@@ -291,7 +293,7 @@ export function SettingsAiTab() {
 							>
 								<strong>{preset.title}</strong>
 								<span>{preset.detail}</span>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -311,8 +313,8 @@ export function SettingsAiTab() {
 							Цель:{" "}
 							<strong>{recognitionTargetLabels[recognitionTarget]}</strong>
 						</span>
-						<button
-							className="primary-button"
+						<DenteButton
+							variant="primary"
 							type="button"
 							aria-busy={isRecognitionLoading}
 							onClick={() => {
@@ -323,12 +325,14 @@ export function SettingsAiTab() {
 								}
 								runRecognitionJob();
 							}}
+							leftIcon={<Sparkles size={16} />}
 						>
-							<Sparkles size={16} style={{ marginRight: "8px" }} />
-							{isRecognitionLoading
-								? "Генерация ответа..."
-								: "Распознать текст"}
-						</button>
+							<span>
+								{isRecognitionLoading
+									? "Генерация ответа..."
+									: "Распознать текст"}
+							</span>
+						</DenteButton>
 					</div>
 				</div>
 
@@ -359,15 +363,15 @@ export function SettingsAiTab() {
 
 						{(typedRecognitionJob.target === "patient_import" ||
 							typedRecognitionJob.target === "visit_note") && (
-							<button
-								className="secondary-button"
-								style={{ alignSelf: "flex-start", marginTop: "8px" }}
+							<DenteButton
+								variant="secondary"
+								className="self-start mt-2"
 								type="button"
 								onClick={sendRecognitionResultToImport}
+								leftIcon={<UploadCloud size={16} />}
 							>
-								<UploadCloud size={16} style={{ marginRight: "8px" }} />{" "}
-								Передать в карту
-							</button>
+								<span>Передать в карту</span>
+							</DenteButton>
 						)}
 					</div>
 				)}

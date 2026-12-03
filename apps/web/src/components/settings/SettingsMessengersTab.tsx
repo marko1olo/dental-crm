@@ -5,6 +5,7 @@ import "./SettingsMessengersTab.css";
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
 import { useSettingsDerivations } from "../../useSettingsDerivations";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui";
 import { MaxSettingsPanel } from "./MaxSettingsPanel.js";
 import { MessengersOverviewCard } from "./MessengersOverviewCard.js";
 import { ReminderCadenceConfigPanel } from "./ReminderCadenceConfigPanel.js";
@@ -96,14 +97,16 @@ export function SettingsMessengersTab({
 						</p>
 					</div>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="sm"
 					onClick={() => setIsBotStudioOpen(true)}
-					className="primary-button compact-button inline-flex items-center gap-1.5 shrink-0 self-start mt-1"
+					className="shrink-0 self-start mt-1"
+					leftIcon={<Bot size={14} />}
 				>
-					<Bot size={14} />
 					<span>Настройка бота-ассистента</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* Master Omnichannel Overview Card (показывается для каналов связи, скрывается в каталоге шаблонов во избежание слоеного пирога) */}
@@ -141,8 +144,10 @@ export function SettingsMessengersTab({
 				role="tablist"
 				aria-label="Каналы мессенджеров"
 			>
-				<button
+				<DenteButton
 					role="tab"
+					variant={activeMessenger === "cadence" ? "secondary" : "ghost"}
+					size="sm"
 					aria-selected={activeMessenger === "cadence"}
 					aria-controls="messenger-panel-cadence"
 					id="messenger-tab-cadence"
@@ -157,10 +162,12 @@ export function SettingsMessengersTab({
 						<BellRing size={11} /> 24h
 					</span>
 					Каденция напоминаний
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					role="tab"
+					variant={activeMessenger === "telegram" ? "secondary" : "ghost"}
+					size="sm"
 					aria-selected={activeMessenger === "telegram"}
 					aria-controls="messenger-panel-telegram"
 					id="messenger-tab-telegram"
@@ -172,10 +179,12 @@ export function SettingsMessengersTab({
 						TG
 					</span>
 					Telegram-бот
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					role="tab"
+					variant={activeMessenger === "vk" ? "secondary" : "ghost"}
+					size="sm"
 					aria-selected={activeMessenger === "vk"}
 					aria-controls="messenger-panel-vk"
 					id="messenger-tab-vk"
@@ -187,10 +196,12 @@ export function SettingsMessengersTab({
 						VK
 					</span>
 					ВКонтакте
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					role="tab"
+					variant={activeMessenger === "whatsapp" ? "secondary" : "ghost"}
+					size="sm"
 					aria-selected={activeMessenger === "whatsapp"}
 					aria-controls="messenger-panel-whatsapp"
 					id="messenger-tab-whatsapp"
@@ -202,10 +213,12 @@ export function SettingsMessengersTab({
 						WA
 					</span>
 					WhatsApp Business
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					role="tab"
+					variant={activeMessenger === "max" ? "secondary" : "ghost"}
+					size="sm"
 					aria-selected={activeMessenger === "max"}
 					aria-controls="messenger-panel-max"
 					id="messenger-tab-max"
@@ -217,10 +230,12 @@ export function SettingsMessengersTab({
 						MAX
 					</span>
 					MAX (VK Max)
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					role="tab"
+					variant={activeMessenger === "templates" ? "secondary" : "ghost"}
+					size="sm"
 					aria-selected={activeMessenger === "templates"}
 					aria-controls="messenger-panel-templates"
 					id="messenger-tab-templates"
@@ -235,7 +250,7 @@ export function SettingsMessengersTab({
 						TXT
 					</span>
 					Шаблоны сообщений
-				</button>
+				</DenteButton>
 			</div>
 
 			{activeMessenger === "cadence" && (

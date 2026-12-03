@@ -78,8 +78,8 @@ export const ToothRadialFooterActions: React.FC<ToothRadialFooterActionsProps> =
 					className={secondaryBtnCls}
 					title={`Заказать в ЗТЛ (Katana STML): зуб ${toothNumber || 16}`}
 					data-testid="radial-menu-footer-order-lab-btn"
+					leftIcon={<FlaskConical size={13} className="shrink-0 text-[var(--ink-muted,#64748b)]" />}
 				>
-					<FlaskConical size={13} className="shrink-0 text-[var(--ink-muted,#64748b)]" />
 					<span>Заказать в ЗТЛ</span>
 				</DenteButton>
 			)}
@@ -96,8 +96,8 @@ export const ToothRadialFooterActions: React.FC<ToothRadialFooterActionsProps> =
 					className="flex-1 min-h-[44px] sm:min-h-[36px] px-2.5 py-1.5 sm:py-1 rounded-xl text-xs font-semibold text-[var(--teal,#0d9488)] hover:bg-[var(--teal-surface,rgba(13,148,136,0.12))] border-[var(--teal,#0d9488)] shadow-2xs"
 					data-testid="radial-menu-footer-surgery-passport-btn"
 					title={`Паспорт имплантата #${toothNumber || 46} / Хирургия`}
+					leftIcon={<DentalImplant size={13} className="shrink-0 text-[var(--teal,#0d9488)]" />}
 				>
-					<DentalImplant size={13} className="shrink-0 text-[var(--teal,#0d9488)]" />
 					<span>Паспорт имплантата</span>
 				</DenteButton>
 			)}
@@ -107,8 +107,8 @@ export const ToothRadialFooterActions: React.FC<ToothRadialFooterActionsProps> =
 					variant="secondary"
 					onClick={() => { onOpenTherapy(); onClose(); }}
 					className={secondaryBtnCls}
+					leftIcon={<DentalHandpiece size={13} />}
 				>
-					<DentalHandpiece size={13} />
 					<span>Терапия</span>
 				</DenteButton>
 			)}
@@ -118,8 +118,8 @@ export const ToothRadialFooterActions: React.FC<ToothRadialFooterActionsProps> =
 					variant="secondary"
 					onClick={() => { onAddToInvoice(); onClose(); }}
 					className={secondaryBtnCls}
+					leftIcon={<Coins size={13} className="text-[var(--ink-muted,#64748b)]" />}
 				>
-					<Coins size={13} className="text-[var(--ink-muted,#64748b)]" />
 					<span>В смету</span>
 				</DenteButton>
 			)}
@@ -129,8 +129,8 @@ export const ToothRadialFooterActions: React.FC<ToothRadialFooterActionsProps> =
 					variant="secondary"
 					onClick={() => { onOpenEndo(); onClose(); }}
 					className={secondaryBtnCls}
+					leftIcon={<EndoFileCanal size={13} />}
 				>
-					<EndoFileCanal size={13} />
 					<span>Каналы</span>
 				</DenteButton>
 			)}

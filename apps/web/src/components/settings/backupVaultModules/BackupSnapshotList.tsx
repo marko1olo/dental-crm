@@ -155,8 +155,8 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 							disabled={isCreatingSnapshot}
 							data-testid="btn-create-backup-snapshot"
 							className="min-h-[34px] px-3 text-xs font-semibold gap-1.5"
+							leftIcon={<Download size={14} className="shrink-0" />}
 						>
-							<Download size={14} className="shrink-0" />
 							<span>
 								{isCreatingSnapshot ? "Создание..." : "Создать резервную копию"}
 							</span>
@@ -330,8 +330,8 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 										onClick={() => handleVerifyIntegrity(snap)}
 										className="touch-manipulation"
 										title="Проверить SHA-256 контрольную сумму"
+										leftIcon={<ShieldCheck size={14} className="text-[var(--teal)]" />}
 									>
-										<ShieldCheck size={14} className="text-[var(--teal)]" />
 										<span>Проверить</span>
 									</DenteButton>
 
@@ -343,8 +343,8 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 										onClick={() => handleDownload(snap)}
 										className="touch-manipulation"
 										title="Скачать защищенный файл .dentalbackup"
+										leftIcon={<Download size={14} className="text-[var(--teal)]" />}
 									>
-										<Download size={14} className="text-[var(--teal)]" />
 										<span>Скачать</span>
 									</DenteButton>
 
@@ -355,8 +355,8 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 										size="sm"
 										onClick={() => handleRestoreSnapshot(snap.id)}
 										className="touch-manipulation border-[var(--teal)] bg-[var(--teal-surface,rgba(13,148,136,0.1))] text-[var(--teal)] font-semibold"
+										leftIcon={<RotateCcw size={14} />}
 									>
-										<RotateCcw size={14} />
 										<span>Восстановить</span>
 									</DenteButton>
 

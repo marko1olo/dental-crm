@@ -133,8 +133,8 @@ export function CephalometricAnalysisModal(props: CephalometricAnalysisModalProp
 							className={`px-3 text-xs ${isVoiceListening ? "!bg-[var(--primary)]/15 !border-[var(--primary)] !text-[var(--primary)] animate-pulse" : ""}`}
 							title="Голосовая диктовка ориентиров цефалометрии"
 							data-testid="ceph-voice-toggle-btn"
+							leftIcon={isVoiceListening ? <MicOff size={14} /> : <Mic size={14} />}
 						>
-							{isVoiceListening ? <MicOff size={14} /> : <Mic size={14} />}
 							<span className="hidden sm:inline">{isVoiceListening ? "Стоп голос" : "Голос"}</span>
 						</DenteButton>
 
@@ -146,8 +146,8 @@ export function CephalometricAnalysisModal(props: CephalometricAnalysisModalProp
 							data-testid="btn-ceph-popout-window"
 							className="px-3 text-xs"
 							title="Открыть полноэкранную студию цефалометрии на втором мониторе для демонстрации пациенту"
+							leftIcon={<ExternalLink size={14} />}
 						>
-							<ExternalLink size={14} />
 							<span className="whitespace-nowrap">2-й монитор</span>
 						</DenteButton>
 
@@ -159,8 +159,8 @@ export function CephalometricAnalysisModal(props: CephalometricAnalysisModalProp
 							data-testid="save-consultation-without-ceph-btn"
 							className="px-3 text-xs"
 							title="Сохранить консультацию ортодонта в карту без полного расчерчивания ТРГ"
+							leftIcon={<Save size={14} />}
 						>
-							<Save size={14} />
 							<span className="hidden xl:inline whitespace-nowrap">Консультация без ТРГ</span>
 							<span className="xl:hidden whitespace-nowrap">Без ТРГ</span>
 						</DenteButton>
@@ -174,8 +174,8 @@ export function CephalometricAnalysisModal(props: CephalometricAnalysisModalProp
 							className="px-4 text-xs font-bold"
 							title="Зафиксировать исследование: В медицинскую карту"
 							aria-label="В медицинскую карту / Сохранить в ЭМК"
+							leftIcon={<FileText size={14} />}
 						>
-							<FileText size={14} />
 							<span className="whitespace-nowrap">Сохранить в ЭМК</span>
 						</DenteButton>
 
@@ -277,10 +277,10 @@ export function CephalometricAnalysisModal(props: CephalometricAnalysisModalProp
 								}}
 								className={`min-h-[44px] sm:min-h-0 sm:h-9 px-1 sm:px-2 py-1 text-xs font-bold rounded-none border-0 border-b-2 gap-1 ${activeTab === "metrics" ? "border-[var(--primary)] text-[var(--primary)] bg-[var(--paper)] rounded-t-lg shadow-xs hover:bg-[var(--paper)]" : "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] bg-transparent"}`}
 								title="Расчет углов (Steiner, Tweed, Downs, McNamara)"
+								rightIcon={isImageLoaded && analysis.isComplete ? <CheckCircle2 size={14} className="text-[var(--success-ink)] shrink-0" /> : undefined}
 							>
 								<span className="hidden sm:inline whitespace-nowrap">2. Расчет углов</span>
 								<span className="sm:hidden whitespace-nowrap">2. Углы</span>
-								{isImageLoaded && analysis.isComplete && <CheckCircle2 size={14} className="text-[var(--success-ink)] shrink-0" />}
 							</DenteButton>
 
 							<DenteButton
@@ -290,8 +290,8 @@ export function CephalometricAnalysisModal(props: CephalometricAnalysisModalProp
 								onClick={() => { setActiveTab("report"); setMobileView("report"); }}
 								className={`min-h-[44px] sm:min-h-0 sm:h-9 px-1 sm:px-2 py-1 text-xs font-bold rounded-none border-0 border-b-2 gap-1 ${activeTab === "report" ? "border-[var(--primary)] text-[var(--primary)] bg-[var(--paper)] rounded-t-lg shadow-xs hover:bg-[var(--paper)]" : "border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] bg-transparent"}`}
 								title="Ортодонтический протокол ТРГ для карты"
+								leftIcon={<FileText size={14} className="shrink-0" />}
 							>
-								<FileText size={14} className="shrink-0" />
 								<span className="hidden sm:inline whitespace-nowrap">3. Медицинская карта</span>
 								<span className="sm:hidden whitespace-nowrap">3. Карта</span>
 							</DenteButton>

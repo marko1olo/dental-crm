@@ -58,8 +58,9 @@ export const VisitBillingDiscountPopover: React.FC<VisitBillingDiscountPopoverPr
 				data-testid="chip-doctor-discount"
 				aria-haspopup="true"
 				aria-expanded={isOpen}
+				leftIcon={<Percent className={`w-3 h-3 shrink-0 ${isGlobalWarranty100 ? "text-emerald-600" : globalDiscountPercent > 0 ? "text-amber-600" : "text-[var(--ink-muted)]"}`} />}
+				rightIcon={isOpen ? <ChevronUp className="w-3 h-3 shrink-0" /> : <ChevronDown className="w-3 h-3 shrink-0" />}
 			>
-				<Percent className={`w-3 h-3 shrink-0 ${isGlobalWarranty100 ? "text-emerald-600" : globalDiscountPercent > 0 ? "text-amber-600" : "text-[var(--ink-muted)]"}`} />
 				<span>
 					{isGlobalWarranty100
 						? "Гарантия 100%"
@@ -67,7 +68,6 @@ export const VisitBillingDiscountPopover: React.FC<VisitBillingDiscountPopoverPr
 							? `Скидка: ${globalDiscountPercent}%`
 							: "Скидка: 0%"}
 				</span>
-				{isOpen ? <ChevronUp className="w-3 h-3 shrink-0" /> : <ChevronDown className="w-3 h-3 shrink-0" />}
 			</DenteButton>
 
 			<div

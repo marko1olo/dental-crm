@@ -100,8 +100,8 @@ export function MobilePatientFamilySection({
 						className="px-1 text-left group justify-start gap-1.5"
 						title="Открыть семейный кошелек"
 						data-testid="btn-open-mobile-family-wallet"
+						leftIcon={<Users size={16} className="text-[var(--primary)] shrink-0" />}
 					>
-						<Users size={16} className="text-[var(--primary)] shrink-0" />
 						<span className="text-xs font-bold text-[var(--ink)] group-hover:text-[var(--primary)] transition-colors">
 							{familyData?.name || "Семейный счёт"}
 						</span>
@@ -156,8 +156,8 @@ export function MobilePatientFamilySection({
 									className={`mobile-family-member-chip ${isCurrent ? "active" : ""}`}
 									data-testid={`mobile-family-member-${memberId}`}
 									title={`Переключиться на карточку: ${memberName}`}
+									leftIcon={<User size={13} className={isCurrent ? "text-teal-600" : "text-[var(--muted)]"} />}
 								>
-									<User size={13} className={isCurrent ? "text-teal-600" : "text-[var(--muted)]"} />
 									<span className="font-bold">{memberName}</span>
 									<span className="text-[10px] px-1.5 py-0.2 rounded bg-[var(--paper)] text-[var(--muted)] border border-[var(--line)]">
 										{isHead ? "Родитель / Глава" : "Ребёнок / Член"}

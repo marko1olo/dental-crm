@@ -66,8 +66,8 @@ export function CephalometricReportTab({
 						data-testid="btn-print-ceph-protocol"
 						className="px-3 text-[13px] bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)]"
 						title="Распечатать протокол ТРГ для медицинской карты"
+						leftIcon={<Printer size={14} />}
 					>
-						<Printer size={14} />
 						<span>Печать заключения</span>
 					</DenteButton>
 					<DenteButton
@@ -76,8 +76,8 @@ export function CephalometricReportTab({
 						size="sm"
 						onClick={onCopyText}
 						className="px-3 text-[13px] bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)]"
+						leftIcon={copied ? <Check size={14} className="text-emerald-500" /> : <Clipboard size={14} />}
 					>
-						{copied ? <Check size={14} className="text-emerald-500" /> : <Clipboard size={14} />}
 						<span>{copied ? "Скопировано" : "Копировать"}</span>
 					</DenteButton>
 				</div>
@@ -96,8 +96,8 @@ export function CephalometricReportTab({
 					variant="primary"
 					onClick={onInsertToChart}
 					className="w-full h-10 py-2 px-4 font-bold text-[13px]"
+					leftIcon={<Sparkles size={16} />}
 				>
-					<Sparkles size={16} />
 					<span>Вставить в ортодонтическую карту</span>
 				</DenteButton>
 				<DenteButton
@@ -106,8 +106,8 @@ export function CephalometricReportTab({
 					onClick={onSaveConsultationWithoutCeph}
 					data-testid="tab3-save-consultation-without-ceph-btn"
 					className="w-full py-1.5 px-3 bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border-amber-500/40 font-semibold text-[13px]"
+					leftIcon={<Save size={15} />}
 				>
-					<Save size={15} />
 					<span>Сохранить консультацию без полного ТРГ-расчета</span>
 				</DenteButton>
 				<p className="text-xs text-slate-400 text-center m-0 min-w-0 break-words">
@@ -333,6 +333,7 @@ export function CephalometricMobileAccordion({
 												? "bg-slate-800/80 border-slate-700 text-slate-200 hover:bg-slate-800"
 												: "bg-slate-900/40 border-dashed border-slate-700 text-slate-400 hover:bg-slate-900/60"
 									}`}
+									rightIcon={isPlaced ? <Check size={11} className="text-emerald-400 shrink-0" /> : undefined}
 								>
 									<span
 										className="w-5 h-5 rounded flex items-center justify-center font-black text-[10px] shrink-0 text-white"
@@ -341,7 +342,6 @@ export function CephalometricMobileAccordion({
 										{lm.code}
 									</span>
 									<span className="truncate flex-1 font-semibold">{lm.nameRu}</span>
-									{isPlaced && <Check size={11} className="text-emerald-400 shrink-0" />}
 								</DenteButton>
 							);
 						})}
@@ -380,8 +380,8 @@ export function CephalometricPresetsBar({
 					data-testid="header-preset-class-1"
 					className="bg-[var(--success-soft)] hover:bg-[var(--success-soft)]/80 text-[var(--success)] border-[var(--success-line)] text-[12.5px] font-semibold gap-1 shadow-2xs"
 					title="★ I Класс (Норма) — выставляет все 16 ориентиров по анатомической норме I класса"
+					leftIcon={<Sparkles size={13} className="text-[var(--success)] shrink-0" />}
 				>
-					<Sparkles size={13} className="text-[var(--success)] shrink-0" />
 					<span>★ I Класс (Норма)</span>
 				</DenteButton>
 				<DenteButton
@@ -414,8 +414,8 @@ export function CephalometricPresetsBar({
 					data-testid="header-preset-clear"
 					className="hover:bg-[var(--danger-soft)] text-[var(--ink-muted)] hover:text-[var(--danger)] hover:border-[var(--danger-soft)] text-[12.5px] gap-1 shadow-2xs"
 					title="Очистить разметку ориентиров для ручной укладки"
+					leftIcon={<Trash2 size={12} className="text-[var(--ink-muted)] shrink-0" />}
 				>
-					<Trash2 size={12} className="text-[var(--ink-muted)] shrink-0" />
 					<span>Очистить разметку</span>
 				</DenteButton>
 			</div>
@@ -450,8 +450,8 @@ export function CephalometricPresetsBar({
 						data-testid="tab1-preset-class-1"
 						className="bg-emerald-950/90 hover:bg-emerald-900 text-emerald-300 border-emerald-500/50 text-[12.5px] font-semibold"
 						title="I Класс (Норма) — выставляет все 16 ориентиров по анатомической норме I класса"
+						leftIcon={<Sparkles size={13} className="text-emerald-400 shrink-0" />}
 					>
-						<Sparkles size={13} className="text-emerald-400 shrink-0" />
 						<span>I Класс (Норма)</span>
 					</DenteButton>
 
@@ -487,8 +487,8 @@ export function CephalometricPresetsBar({
 						data-testid="tab1-preset-clear"
 						className="bg-[var(--paper-soft)] hover:bg-rose-500/10 hover:border-rose-500/50 text-[var(--ink-muted)] hover:text-rose-500 text-[12.5px] shadow-none"
 						title="Очистить разметку ориентиров для ручной укладки"
+						leftIcon={<Trash2 size={13} className="shrink-0 text-[var(--ink-muted)]" />}
 					>
-						<Trash2 size={13} className="shrink-0 text-[var(--ink-muted)]" />
 						<span>Очистить разметку</span>
 					</DenteButton>
 				</div>
@@ -511,8 +511,8 @@ export function CephalometricPresetsBar({
 					className="bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-300 border-emerald-500/40 text-[12.5px] font-semibold"
 					data-testid="btn-ceph-preset-class-1"
 					title="I Класс (Норма) — выставляет все 16 ориентиров по анатомической норме I класса"
+					leftIcon={<Sparkles size={12} className="text-emerald-500 shrink-0" />}
 				>
-					<Sparkles size={12} className="text-emerald-500 shrink-0" />
 					<span>I Класс (Норма)</span>
 				</DenteButton>
 				<DenteButton
@@ -545,8 +545,8 @@ export function CephalometricPresetsBar({
 					className="bg-[var(--paper-soft)] hover:bg-rose-500/10 hover:border-rose-500/50 text-[var(--ink-muted)] hover:text-rose-500 text-[12.5px] shadow-none"
 					data-testid="btn-ceph-preset-clear"
 					title="Очистить разметку ориентиров для ручной укладки"
+					leftIcon={<Trash2 size={12} className="text-[var(--ink-muted)] shrink-0" />}
 				>
-					<Trash2 size={12} className="text-[var(--ink-muted)] shrink-0" />
 					<span>Очистить разметку</span>
 				</DenteButton>
 			</div>
@@ -650,8 +650,8 @@ export function CephalometricMobileNav({
 						: "bg-[var(--paper-soft)] text-[var(--ink-muted)] hover:text-[var(--ink)]"
 				}`}
 				data-testid="ceph-mobile-tab-canvas"
+				leftIcon={<Layers size={14} />}
 			>
-				<Layers size={14} />
 				<span>Снимок / Разметка</span>
 			</DenteButton>
 
@@ -681,11 +681,9 @@ export function CephalometricMobileNav({
 						: "bg-slate-800 text-slate-200 hover:text-white hover:bg-slate-700 border-slate-700"
 				} ${!isImageLoaded ? "opacity-60 cursor-not-allowed" : ""}`}
 				data-testid="ceph-mobile-tab-metrics"
+				rightIcon={isImageLoaded && isComplete ? <CheckCircle2 size={13} className="text-emerald-400 shrink-0" /> : undefined}
 			>
 				<span>Расчет углов (Анализ)</span>
-				{isImageLoaded && isComplete && (
-					<CheckCircle2 size={13} className="text-emerald-400 shrink-0" />
-				)}
 			</DenteButton>
 
 			<DenteButton
@@ -699,8 +697,8 @@ export function CephalometricMobileNav({
 						: "bg-slate-800 text-slate-200 hover:text-white hover:bg-slate-700 border-slate-700"
 				}`}
 				data-testid="ceph-mobile-tab-report"
+				leftIcon={<FileText size={14} />}
 			>
-				<FileText size={14} />
 				<span>Медицинская карта</span>
 			</DenteButton>
 		</div>

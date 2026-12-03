@@ -265,7 +265,7 @@ export const OdontogramModalsLayer: React.FC<OdontogramModalsLayerProps> = ({
 				<div className="w-full flex flex-col gap-6 mt-2 animate-in fade-in duration-200">
 					<React.Suspense fallback={null}>
 						<TreatmentPlanStudioModal
-							key={patientId || "draft"}
+							key={`estimator-${patientId || "draft"}`}
 							isOpen={true}
 							onClose={() => {
 								if (typeof window !== "undefined") {
@@ -459,7 +459,7 @@ export const OdontogramModalsLayer: React.FC<OdontogramModalsLayerProps> = ({
 			{isPediatricModalOpen && (
 				<React.Suspense fallback={null}>
 					<PediatricMixedDentitionModal
-						key={activePatient?.id ?? "pediatric-dentition-layer"}
+						key={`pediatric-${activePatient?.id ?? "draft"}`}
 						isOpen={isPediatricModalOpen}
 						onClose={() => setIsPediatricModalOpen(false)}
 						patientId={activePatient?.id ?? (patientId || undefined)}
@@ -558,7 +558,7 @@ export const OdontogramModalsLayer: React.FC<OdontogramModalsLayerProps> = ({
 			{isFastCheckoutOpen && (
 				<React.Suspense fallback={null}>
 					<CashRegisterStudioModal
-						key={patientId || "fast-checkout"}
+						key={`fast-checkout-${patientId || "draft"}`}
 						isOpen={isFastCheckoutOpen}
 						onClose={() => setIsFastCheckoutOpen(false)}
 						mode="checkout"

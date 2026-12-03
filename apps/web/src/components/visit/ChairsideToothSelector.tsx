@@ -80,8 +80,8 @@ export const ChairsideToothSelector: React.FC<ChairsideToothSelectorProps> = ({
 						size="sm"
 						onClick={() => setIsMultiSelect(!isMultiSelect)}
 						className={`dente-filter-chip sm:h-9 ${isMultiSelect ? "font-bold shadow-xs" : "hover:border-[var(--teal)]"}`}
+						leftIcon={<Layers className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<Layers className="w-3.5 h-3.5 shrink-0" />
 						<span>{isMultiSelect ? "Группа (вкл.)" : "Выбор группы"}</span>
 					</DenteButton>
 					<DenteButton

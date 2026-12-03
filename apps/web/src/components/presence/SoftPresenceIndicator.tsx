@@ -60,16 +60,16 @@ export const SoftPresenceIndicator: React.FC<SoftPresenceIndicatorProps> = ({
 				onClick={() => setIsTooltipOpen((prev) => !prev)}
 				onMouseEnter={() => setIsTooltipOpen(true)}
 				onMouseLeave={() => setIsTooltipOpen(false)}
-				className="!h-7 !min-h-[28px] !px-2.5 !rounded-full border border-sky-400/30 bg-sky-50/60 dark:bg-sky-950/40 text-sky-800 dark:text-sky-200 hover:bg-sky-100/70 dark:hover:bg-sky-900/40"
+				className="!h-7 !min-h-[28px] !px-2.5 !rounded-full border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] hover:bg-[var(--paper)]"
+				leftIcon={
+					<span className="inline-flex items-center gap-1.5 shrink-0">
+						<span className="relative inline-flex rounded-full h-2 w-2 bg-[var(--primary)]" />
+						<Eye className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
+					</span>
+				}
 				aria-label={summaryText || "Коллега просматривает эту карту"}
 				title={summaryText || "Коллега просматривает эту карту"}
 			>
-				<span className="relative flex h-2 w-2 shrink-0">
-					<span className="relative inline-flex rounded-full h-2 w-2 bg-sky-500" />
-				</span>
-
-				<Eye className="w-3.5 h-3.5 text-sky-600 dark:text-sky-300 shrink-0" aria-hidden="true" />
-
 				<span className="truncate max-w-[220px]">
 					{activePeers.length === 1
 						? `${roleLabelRu}: ${primaryPeer.staffName}`
@@ -83,7 +83,7 @@ export const SoftPresenceIndicator: React.FC<SoftPresenceIndicatorProps> = ({
 					className="absolute left-0 top-full mt-1 w-64 p-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-xl z-50 text-xs animate-in fade-in zoom-in-95 duration-100"
 					role="tooltip"
 				>
-					<div className="flex items-start gap-1.5 mb-1 text-sky-700 dark:text-sky-300 font-bold">
+					<div className="flex items-start gap-1.5 mb-1 text-[var(--primary)] font-bold">
 						<Users className="w-3.5 h-3.5 shrink-0 mt-0.5" aria-hidden="true" />
 						<span>Совместный просмотр карты</span>
 					</div>

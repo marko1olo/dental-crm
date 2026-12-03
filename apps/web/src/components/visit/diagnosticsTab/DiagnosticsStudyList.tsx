@@ -62,8 +62,8 @@ export function DiagnosticsStudyList({
 						onClick={onQuickAdd || onOpenPhotoProtocol}
 						className="h-6 min-h-[24px] px-2 text-[11px] font-semibold text-[var(--teal)] hover:bg-[var(--teal)]/10 border-[var(--teal)]/30"
 						title="Добавить снимок или фото"
+						leftIcon={<Plus className="w-3 h-3 shrink-0" />}
 					>
-						<Plus className="w-3 h-3 shrink-0" />
 						<span>Добавить</span>
 					</DenteButton>
 				</div>

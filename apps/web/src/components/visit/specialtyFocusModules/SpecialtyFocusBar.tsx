@@ -106,13 +106,15 @@ export function SpecialtyFocusBar({
 					size="sm"
 					onClick={() => setIsProtocolDrawerOpen((prev: boolean) => !prev)}
 					className="h-6 px-2.5 font-bold hover:border-[var(--teal)] hover:text-[var(--teal)]"
+					leftIcon={<FileText className="w-3 h-3 shrink-0 text-[var(--teal)]" />}
+					rightIcon={<ChevronDown className={`w-3 h-3 shrink-0 transform transition-transform ${isProtocolDrawerOpen ? "rotate-180" : ""}`} />}
 					title="Развернуть специализированный бланк приема"
 					data-testid="toggle-specialty-protocol-drawer"
 				>
-					<FileText className="w-3 h-3 shrink-0 text-[var(--teal)]" />
-					<span className="hidden sm:inline">Бланк:</span>
-					<span>{specialtyName}</span>
-					<ChevronDown className={`w-3 h-3 shrink-0 transform transition-transform ${isProtocolDrawerOpen ? "rotate-180" : ""}`} />
+					<span>
+						<span className="hidden sm:inline">Бланк: </span>
+						{specialtyName}
+					</span>
 				</DenteButton>
 			</div>
 		</section>

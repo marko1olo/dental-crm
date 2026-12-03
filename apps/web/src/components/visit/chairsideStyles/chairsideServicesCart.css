@@ -79,27 +79,27 @@
   color: var(--teal, #0d9488);
 }
 
-/* ── Dark Mode Overrides ── */
+/* ── Dark Mode Overrides (neutral canonical tokens) ── */
 [data-theme="dark"] .mobile-billing-hero-card,
 .dark .mobile-billing-hero-card {
-  background: #0f172a;
-  border-color: rgba(255, 255, 255, 0.08);
-  color: #f8fafc;
+  background: var(--paper-soft);
+  border-color: var(--line);
+  color: var(--ink);
 }
 
 [data-theme="dark"] .mobile-billing-total-amount,
 .dark .mobile-billing-total-amount {
-  color: #f8fafc;
+  color: var(--ink);
 }
 
 [data-theme="dark"] .mobile-quick-service-btn,
 .dark .mobile-quick-service-btn {
-  background: #0f172a;
-  border-color: rgba(255, 255, 255, 0.08);
-  color: #f8fafc;
+  background: var(--paper);
+  border-color: var(--line);
+  color: var(--ink);
 }
 
 [data-theme="dark"] .mobile-quick-service-btn:active,
 .dark .mobile-quick-service-btn:active {
-  background: #1e293b;
+  background: var(--paper-soft);
 }

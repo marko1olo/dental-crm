@@ -39,12 +39,8 @@ export const DentalHistorySection: React.FC<DentalHistorySectionProps> = ({
 							onClick={() => toggleHistory(item.label)}
 							data-testid={`toggle-history-${item.id}`}
 							className={`anamnesis-chip ${isSelected ? activeClass : ""}`}
+							leftIcon={isSelected ? <Check className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" /> : <Plus className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />}
 						>
-							{isSelected ? (
-								<Check className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />
-							) : (
-								<Plus className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
-							)}
 							<span>{item.label}</span>
 						</DenteButton>
 					);

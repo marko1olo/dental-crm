@@ -44,7 +44,7 @@ export const Tooth12Container: React.FC<Tooth12ContainerProps> = ({
 	const noCrown = Boolean(a.implant && (a.implantStage === "pure" || a.implantStage === "healing_abutment"));
 	const r = badgeRadius ?? 8.5;
 	const isUpper = num < 30 || (num >= 50 && num < 70);
-	const cy = badgeCy ?? (isUpper ? (r > 10 ? 24.0 : 20.0) : (r > 14 ? 194.5 : (r > 10 ? 176.0 : 160.0)));
+	const cy = badgeCy ?? (isUpper ? (r > 10 ? 16.0 : 14.0) : (r > 14 ? 194.5 : (r > 10 ? 176.0 : 160.0)));
 	const baseHeight = 218;
 	const viewBox = "0 0 100 218";
 
@@ -60,7 +60,7 @@ export const Tooth12Container: React.FC<Tooth12ContainerProps> = ({
 				role="img"
 			>
 				<Tooth12ShaderDefs toothNumber={num} />
-			<g transform={isFlipped ? "translate(100, 0) scale(-1, 1)" : undefined}>
+			<g transform={isFlipped ? "translate(100, 32) scale(-1, 1)" : "translate(0, 32)"}>
 				<Tooth12PeriapicalArea condition={a.periapicalCondition} isDark={isDark} />
 				{a.roots && !a.implant && (
 					<Tooth12Roots showGrooves={a.grooves ?? true} showCej={a.cej ?? true} isEndo={isEndo} isDark={isDark} />

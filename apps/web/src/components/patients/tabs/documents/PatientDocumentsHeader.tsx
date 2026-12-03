@@ -57,8 +57,8 @@ export const PatientDocumentsHeader: React.FC<PatientDocumentsHeaderProps> = ({
 					className="px-3 text-xs font-semibold gap-1.5 shadow-2xs shrink-0"
 					data-testid="btn-fast-vector-print-hub"
 					title="Мгновенная печать карты, акта и сметы"
+					leftIcon={<Printer size={13} className="shrink-0" />}
 				>
-					<Printer size={13} className="shrink-0" />
 					<span>Печать карты и смет</span>
 				</DenteButton>
 
@@ -74,10 +74,10 @@ export const PatientDocumentsHeader: React.FC<PatientDocumentsHeaderProps> = ({
 						}`}
 						data-testid="btn-print-blanks-menu"
 						title="Печать чистых медицинских бланков и выписок"
+						leftIcon={<FileText size={13} className="text-[var(--teal,#0d9488)] shrink-0" />}
+						rightIcon={<ChevronDown size={12} className={`text-[var(--muted)] transition-transform duration-150 ${isBlanksMenuOpen ? "rotate-180" : ""}`} />}
 					>
-						<FileText size={13} className="text-[var(--teal,#0d9488)] shrink-0" />
 						<span>Печать бланков</span>
-						<ChevronDown size={12} className={`text-[var(--muted)] transition-transform duration-150 ${isBlanksMenuOpen ? "rotate-180" : ""}`} />
 					</DenteButton>
 
 					{isBlanksMenuOpen && (

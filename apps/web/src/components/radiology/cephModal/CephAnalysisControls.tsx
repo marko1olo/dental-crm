@@ -52,8 +52,8 @@ export function CephDesktopControlsStrip({
 						isAiInferring ? "animate-pulse" : ""
 					}`}
 					title="Применить анатомический шаблон нормы I класса"
+					leftIcon={<Zap size={14} className={isAiInferring ? "animate-spin text-amber-300" : "text-amber-300 fill-amber-300 shrink-0"} />}
 				>
-					<Zap size={14} className={isAiInferring ? "animate-spin text-amber-300" : "text-amber-300 fill-amber-300 shrink-0"} />
 					<span>{isAiInferring ? "Применение..." : "Применить анатомический шаблон нормы"}</span>
 				</DenteButton>
 			</div>
@@ -138,8 +138,8 @@ export function CephTab1TopControls({
 							isAiInferring ? "animate-pulse cursor-wait" : ""
 						}`}
 						title="Применить анатомический шаблон нормы I класса"
+						leftIcon={<Zap size={14} className={isAiInferring ? "animate-spin text-[var(--primary)]" : "text-[var(--primary)] shrink-0"} />}
 					>
-						<Zap size={14} className={isAiInferring ? "animate-spin text-[var(--primary)]" : "text-[var(--primary)] shrink-0"} />
 						<span>{isAiInferring ? "Применение..." : "Применить анатомический шаблон нормы"}</span>
 					</DenteButton>
 				</div>
@@ -239,8 +239,8 @@ export function CephTab1BottomActions({
 				data-testid="tab1-save-consultation-without-ceph-btn"
 				className="w-full py-1.5 px-3 bg-[var(--warning-soft)] hover:brightness-105 text-[var(--warning-ink)] border-[var(--warning-line)] text-xs sm:text-sm"
 				title="Сохранить предварительную консультацию ортодонта в карту без ожидания расстановки всех 16 точек"
+				leftIcon={<Save size={15} />}
 			>
-				<Save size={15} />
 				<span>Сохранить консультацию без полного ТРГ-расчета</span>
 			</DenteButton>
 			<DenteButton
@@ -249,9 +249,9 @@ export function CephTab1BottomActions({
 				onClick={onNavigateToMetrics}
 				className="w-full h-10 py-2 font-bold text-xs sm:text-sm"
 				data-testid="tab1-to-metrics-btn"
+				rightIcon={<ArrowRight size={16} />}
 			>
 				<span>Перейти к расчету углов (Steiner, Tweed, Downs, McNamara)</span>
-				<ArrowRight size={16} />
 			</DenteButton>
 		</div>
 	);

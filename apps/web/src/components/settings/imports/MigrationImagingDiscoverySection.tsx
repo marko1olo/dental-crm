@@ -24,6 +24,7 @@ import {
 	RefreshCw,
 	ScanSearch,
 } from "lucide-react";
+import { DenteButton } from "../../ui";
 import {
 	formatBrowserImagingScanElapsed,
 	humanizeMigrationText,
@@ -172,8 +173,9 @@ export function MigrationImagingDiscoverySection({
 				aria-label="Источник снимков"
 			>
 				{typedImagingSourceChoices.map((kind) => (
-					<button
-						className={`source-card ${imagingImportSourceKind === kind ? "active" : ""}`}
+					<DenteButton
+						variant="secondary"
+						className={`h-auto source-card flex-col items-start text-left whitespace-normal ${imagingImportSourceKind === kind ? "active" : ""}`}
 						type="button"
 						key={kind}
 						aria-pressed={imagingImportSourceKind === kind}
@@ -184,8 +186,8 @@ export function MigrationImagingDiscoverySection({
 						}}
 					>
 						<strong>{imagingSourceLabels[kind]}</strong>
-						<span>{imagingSourceDetails[kind]}</span>
-					</button>
+						<span className="font-normal">{imagingSourceDetails[kind]}</span>
+					</DenteButton>
 				))}
 			</div>
 
@@ -255,50 +257,65 @@ export function MigrationImagingDiscoverySection({
 						}
 					/>
 					<div className="folder-scan-actions">
-						<button
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							className="secondary-button browser-pick-button"
 							type="button"
 							data-testid="browser-pick-local-imaging-folder"
 							disabled={isBrowserImagingFolderPicking}
 							onClick={() => void pickBrowserImagingFolder()}
+							leftIcon={<Database aria-hidden="true" />}
 						>
-							<Database aria-hidden="true" />{" "}
+							{" "}
 							{isBrowserImagingFolderPicking
 								? "Выбираю папку"
 								: browserDirectoryPickerAvailable
 									? "Выбрать папку на ПК"
 									: "Выбрать папку браузером"}
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							className="secondary-button"
 							type="button"
 							data-testid="browser-pick-local-imaging-files"
 							disabled={isBrowserImagingFolderPicking}
 							onClick={() => void pickBrowserImagingFiles()}
+							leftIcon={<ImageIcon aria-hidden="true" />}
 						>
-							<ImageIcon aria-hidden="true" /> Выбрать файлы
-						</button>
+							Выбрать файлы
+						
+						</DenteButton>
 						{isBrowserImagingFolderPicking ? (
-							<button
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								className="secondary-button browser-scan-stop-button"
 								type="button"
 								data-testid="browser-cancel-local-imaging-folder-scan"
 								onClick={cancelBrowserImagingFolderScan}
 							>
 								Остановить сканирование
-							</button>
+							</DenteButton>
 						) : null}
 						{isLocalDicomOperationActive ? (
-							<button
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								className="secondary-button dicom-cancel-button"
 								type="button"
 								data-testid="cancel-local-dicom-operation"
 								onClick={cancelLocalDicomOperation}
+								leftIcon={<CircleStop aria-hidden="true" />}
 							>
-								<CircleStop aria-hidden="true" /> Отмена
-							</button>
+								Отмена
+							
+							</DenteButton>
 						) : null}
-						<button
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							className="secondary-button"
 							type="button"
 							data-testid="find-local-dicom-folders"
@@ -308,11 +325,14 @@ export function MigrationImagingDiscoverySection({
 								!imagingFolderPath.trim()
 							}
 							onClick={() => void discoverDicomFolders()}
+							leftIcon={<FolderSearch aria-hidden="true" />}
 						>
-							<FolderSearch aria-hidden="true" />{" "}
+							{" "}
 							{isDicomLocalDiscovering ? "Ищу КТ-папки" : "Найти КТ-папки на диске"}
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							className="secondary-button"
 							type="button"
 							data-testid="organize-local-imaging-sources"
@@ -322,22 +342,27 @@ export function MigrationImagingDiscoverySection({
 								!imagingFolderPath.trim()
 							}
 							onClick={() => void organizeLocalImagingSources()}
+							leftIcon={<FolderSync aria-hidden="true" />}
 						>
-							<FolderSync aria-hidden="true" />{" "}
+							{" "}
 							{isLocalImagingOrganizing
 								? "Разбираю снимки"
 								: "Навести порядок в папке"}
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
+							variant="primary"
+							clinicalAutonomy={false}
+							size="sm"
 							className="primary-button"
 							type="button"
 							data-testid="preview-dicom-first-frame"
 							disabled={isDicomFirstFramePreviewing || !imagingFolderPath.trim()}
 							onClick={() => void previewDicomFirstFrame()}
+							leftIcon={<ScanSearch aria-hidden="true" />}
 						>
-							<ScanSearch aria-hidden="true" />{" "}
+							{" "}
 							{isDicomFirstFramePreviewing ? "Смотрю срез" : "Первый срез"}
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 
@@ -365,14 +390,16 @@ export function MigrationImagingDiscoverySection({
 								</small>
 							</div>
 						</div>
-						<button
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							className="secondary-button browser-scan-stop-button"
 							type="button"
 							data-testid="browser-cancel-local-imaging-folder-scan-inline"
 							onClick={cancelBrowserImagingFolderScan}
 						>
 							Остановить
-						</button>
+						</DenteButton>
 					</section>
 				) : null}
 
@@ -405,7 +432,9 @@ export function MigrationImagingDiscoverySection({
 							</span>
 						</div>
 						<div className="local-folder-recovery-actions">
-							<button
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								className="secondary-button"
 								type="button"
 								onClick={() => {
@@ -418,21 +447,25 @@ export function MigrationImagingDiscoverySection({
 								}}
 							>
 								Подставить в поле
-							</button>
-							<button
+							</DenteButton>
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								className="secondary-button"
 								type="button"
 								onClick={() => void previewDicomFirstFrame(localImagingFolderDraft.folderPath)}
 							>
 								Первый срез
-							</button>
-							<button
+							</DenteButton>
+							<DenteButton
+								variant="ghost"
+								size="sm"
 								className="text-button"
 								type="button"
 								onClick={clearLocalImagingFolderRecovery}
 							>
 								Скрыть подсказку
-							</button>
+							</DenteButton>
 						</div>
 					</section>
 				) : null}
@@ -454,7 +487,9 @@ export function MigrationImagingDiscoverySection({
 								</span>
 							</div>
 							<div className="browser-picked-folder-actions">
-								<button
+								<DenteButton
+									variant="secondary"
+									size="sm"
 									className="secondary-button"
 									type="button"
 									onClick={() =>
@@ -469,14 +504,16 @@ export function MigrationImagingDiscoverySection({
 									}
 								>
 									Показать первый срез
-								</button>
-								<button
+								</DenteButton>
+								<DenteButton
+									variant="ghost"
+									size="sm"
 									className="text-button"
 									type="button"
 									onClick={clearBrowserPickedImagingFolderPreview}
 								>
 									Очистить выбор
-								</button>
+								</DenteButton>
 							</div>
 						</div>
 						<div className="browser-picked-folder-meta">
@@ -525,7 +562,9 @@ export function MigrationImagingDiscoverySection({
 											Снимков в серии: {candidate.dicomLikeFiles} · уверенность{" "}
 											{Math.round(candidate.confidence * 100)}%
 										</small>
-										<button
+										<DenteButton
+											variant="ghost"
+											size="sm"
 											className="text-button"
 											type="button"
 											onClick={() => {
@@ -545,8 +584,10 @@ export function MigrationImagingDiscoverySection({
 											}}
 										>
 											Выбрать папку
-										</button>
-										<button
+										</DenteButton>
+										<DenteButton
+											variant="ghost"
+											size="sm"
 											className="text-button"
 											type="button"
 											data-testid="prepare-dicom-discovery-workbench"
@@ -569,8 +610,10 @@ export function MigrationImagingDiscoverySection({
 											}
 										>
 											Подготовить КТ
-										</button>
-										<button
+										</DenteButton>
+										<DenteButton
+											variant="ghost"
+											size="sm"
 											className="text-button"
 											type="button"
 											data-testid="preview-dicom-discovery-first-frame"
@@ -593,7 +636,7 @@ export function MigrationImagingDiscoverySection({
 											}}
 										>
 											Первый срез
-										</button>
+										</DenteButton>
 									</article>
 								))}
 						</div>

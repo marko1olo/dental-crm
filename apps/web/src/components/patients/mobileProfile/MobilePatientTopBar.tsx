@@ -40,8 +40,8 @@ export function MobilePatientTopBar({
 						disabled={patientCoreSaveState === "saving"}
 						className="min-h-[44px] h-11 px-3 rounded-xl font-bold text-xs gap-1.5 shadow-xs"
 						data-testid="mobile-save-patient-btn"
+						leftIcon={<Check size={14} />}
 					>
-						<Check size={14} />
 						<span>{patientCoreSaveState === "saving" ? "Сохранение..." : "Сохранить"}</span>
 					</DenteButton>
 				)}
@@ -51,8 +51,8 @@ export function MobilePatientTopBar({
 					onClick={onStartVisit}
 					className="min-h-[44px] h-11 px-3 rounded-xl font-semibold text-xs gap-1.5 shadow-2xs"
 					data-testid="mobile-quick-visit-btn"
+					leftIcon={<Stethoscope size={14} className="text-[var(--teal,#0d9488)]" />}
 				>
-					<Stethoscope size={14} className="text-[var(--teal,#0d9488)]" />
 					<span>Приём</span>
 				</DenteButton>
 			</div>

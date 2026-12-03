@@ -5,6 +5,7 @@ import type {
 	SmartImportPublicLookupTarget,
 } from "@dental/shared";
 import { ExternalLink, ShieldCheck } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import {
 	clinicPublicLookupBoundaryText,
 	clinicPublicLookupFieldLabels,
@@ -58,9 +59,9 @@ export function MigrationClinicLookupView({
 								<span>{clinicPublicLookupSuggestionSourceLabels[suggestion.source] ?? humanizeMigrationText(suggestion.source)} · {Math.round(suggestion.confidence * 100)}%</span>
 								<small>{entries.map(([k, v]) => `${clinicPublicLookupFieldLabels[k] ?? k}: ${String(v).trim()}`).slice(0, 5).join(" · ") || "Нет полей"}</small>
 								<small className="clinic-public-apply-summary">{clinicLookupSuggestionApplySummary(suggestion.fields)}</small>
-								<button className="text-button" type="button" disabled={!entries.length} onClick={() => applyClinicLookupSuggestion(suggestion.fields)} data-testid="apply-migration-autopilot-clinic-profile">
+								<DenteButton variant="ghost" size="sm" className="text-button" type="button" disabled={!entries.length} onClick={() => applyClinicLookupSuggestion(suggestion.fields)} data-testid="apply-migration-autopilot-clinic-profile">
 									Подставить в профиль
-								</button>
+								</DenteButton>
 							</article>
 						);
 					})}
@@ -71,9 +72,9 @@ export function MigrationClinicLookupView({
 			))}
 			<div className="clinic-public-save-row">
 				<span>Подстановка меняет черновик. Для документов и оплат сохраните профиль клиники.</span>
-				<button className="secondary-button" type="button" onClick={() => void saveClinicProfileFromDraft()} disabled={clinicProfileSaveState === "saving"} data-testid="save-migration-autopilot-clinic-profile">
-					<ShieldCheck aria-hidden="true" /> {clinicProfileSaveButtonText}
-				</button>
+				<DenteButton variant="secondary" size="sm" className="secondary-button" type="button" onClick={() => void saveClinicProfileFromDraft()} disabled={clinicProfileSaveState === "saving"} data-testid="save-migration-autopilot-clinic-profile" leftIcon={<ShieldCheck aria-hidden="true" />}>
+					{clinicProfileSaveButtonText}
+				</DenteButton>
 			</div>
 		</div>
 	);

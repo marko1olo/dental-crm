@@ -26,9 +26,13 @@ export const ChairsideSmartMicrophone: React.FC<ChairsideSmartMicrophoneProps> =
           className={`mobile-smart-mic-btn ${
             isRecording ? "is-listening" : "is-idle"
           }`}
+          leftIcon={
+            isRecording
+              ? <MicOff className="w-5 h-5 shrink-0" />
+              : <Mic className="w-5 h-5 shrink-0 text-[var(--primary)]" />
+          }
           data-testid={`${testId}-mic-toggle-btn`}
         >
-          {isRecording ? <MicOff className="w-5 h-5 shrink-0" /> : <Mic className="w-5 h-5 shrink-0" />}
           <span>{isRecording ? "Идет запись диктовки..." : "Голосовая диктовка"}</span>
         </DenteButton>
       </div>

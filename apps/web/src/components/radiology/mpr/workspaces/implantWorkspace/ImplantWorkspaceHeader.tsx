@@ -43,8 +43,8 @@ export const ImplantWorkspaceHeader: React.FC<ImplantWorkspaceHeaderProps> = ({
 					className={`h-7 min-h-0 px-2 py-1 rounded text-[11px] font-medium gap-1 ${
 						viewMode === "pano_grid_mode" ? "" : "text-[var(--text-muted)] hover:text-[var(--text)]"
 					}`}
+					leftIcon={<Layers className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<Layers className="w-3.5 h-3.5 shrink-0" />
 					<span>Мульти-срезы</span>
 				</DenteButton>
 				<DenteButton
@@ -54,8 +54,8 @@ export const ImplantWorkspaceHeader: React.FC<ImplantWorkspaceHeaderProps> = ({
 					className={`h-7 min-h-0 px-2 py-1 rounded text-[11px] font-medium gap-1 ${
 						viewMode === "pano_cross_mode" ? "" : "text-[var(--text-muted)] hover:text-[var(--text)]"
 					}`}
+					leftIcon={<Spline className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<Spline className="w-3.5 h-3.5 shrink-0" />
 					<span>Кросс-секция</span>
 				</DenteButton>
 				<DenteButton
@@ -65,8 +65,8 @@ export const ImplantWorkspaceHeader: React.FC<ImplantWorkspaceHeaderProps> = ({
 					className={`h-7 min-h-0 px-2 py-1 rounded text-[11px] font-medium gap-1 ${
 						viewMode === "mpr_mode" ? "" : "text-[var(--text-muted)] hover:text-[var(--text)]"
 					}`}
+					leftIcon={<Grid2X2 className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<Grid2X2 className="w-3.5 h-3.5 shrink-0" />
 					<span>MPR 3D</span>
 				</DenteButton>
 			</div>

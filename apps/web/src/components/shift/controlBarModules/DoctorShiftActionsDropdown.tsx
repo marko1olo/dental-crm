@@ -46,8 +46,8 @@ export const DoctorShiftActionsDropdown: React.FC<DoctorShiftActionsDropdownProp
 				onClick={() => { onClose(); onPrintPreliminaryReport(); }}
 				className="!w-full !justify-start !px-2.5"
 				data-testid="shift-action-print-report"
+				leftIcon={<Printer className="w-4 h-4 shrink-0" />}
 			>
-				<Printer className="w-4 h-4 shrink-0" />
 				<span>Печать отчёта смены</span>
 			</DenteButton>
 		)}
@@ -60,8 +60,8 @@ export const DoctorShiftActionsDropdown: React.FC<DoctorShiftActionsDropdownProp
 				onClick={() => { onClose(); onCallAssistant(); }}
 				className="!w-full !justify-start !px-2.5"
 				data-testid="shift-action-call-assistant"
+				leftIcon={<Bell className="w-4 h-4 text-[var(--warn-fg,#c2410c)] shrink-0" />}
 			>
-				<Bell className="w-4 h-4 text-[var(--warn-fg,#c2410c)] shrink-0" />
 				<span>Вызов ассистента</span>
 			</DenteButton>
 		)}
@@ -76,8 +76,8 @@ export const DoctorShiftActionsDropdown: React.FC<DoctorShiftActionsDropdownProp
 				data-testid="shift-action-timesheet"
 				data-alias="shift-action-t13"
 				aria-label="Табель смен"
+				leftIcon={<Calendar className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 			>
-				<Calendar className="w-4 h-4 text-[var(--primary)] shrink-0" />
 				<span>Табель смен</span>
 			</DenteButton>
 		)}
@@ -92,8 +92,8 @@ export const DoctorShiftActionsDropdown: React.FC<DoctorShiftActionsDropdownProp
 			}}
 			className="!w-full !justify-start !px-2.5"
 			data-testid="shift-action-clinical-tasks"
+			leftIcon={<ClipboardCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 		>
-			<ClipboardCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />
 			<span>Клинические задачи (этапы)</span>
 		</DenteButton>
 		<DenteButton
@@ -107,8 +107,8 @@ export const DoctorShiftActionsDropdown: React.FC<DoctorShiftActionsDropdownProp
 			}}
 			className="!w-full !justify-start !px-2.5"
 			data-testid="shift-action-recalls-hub"
+			leftIcon={<RotateCcw className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 		>
-			<RotateCcw className="w-4 h-4 text-[var(--primary)] shrink-0" />
 			<span>Профосмотры и реколлы</span>
 		</DenteButton>
 	</div>

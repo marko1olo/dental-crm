@@ -58,8 +58,8 @@ export const RadiologySearchFooterActions: React.FC<RadiologySearchFooterActions
 					onClick={onResetFilters}
 					className="px-3 text-xs gap-1.5"
 					data-testid="btn-reset-tactile-filters"
+					leftIcon={<RotateCcw className="w-3 h-3 shrink-0" />}
 				>
-					<RotateCcw className="w-3 h-3 shrink-0" />
 					<span>Сброс</span>
 				</DenteButton>
 
@@ -78,8 +78,8 @@ export const RadiologySearchFooterActions: React.FC<RadiologySearchFooterActions
 					onClick={onApply}
 					className="px-4 font-bold gap-1.5 shadow-sm"
 					data-testid="btn-apply-tactile-search"
+					leftIcon={<Check className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />}
 				>
-					<Check className="w-3.5 h-3.5 stroke-[2.5] shrink-0" />
 					<span>Применить</span>
 				</DenteButton>
 			</div>

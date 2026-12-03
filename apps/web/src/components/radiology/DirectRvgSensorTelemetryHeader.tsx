@@ -220,8 +220,8 @@ export const DirectRvgSensorTelemetryHeader: React.FC<DirectRvgSensorTelemetryHe
 							? "Идет передача кадра с датчика..."
 							: "Мгновенный захват с датчика (Space)"
 					}
+					leftIcon={<Zap className="w-3.5 h-3.5 fill-current" />}
 				>
-					<Zap className="w-3.5 h-3.5 fill-current" />
 					<span>
 						{sensorStatus === "acquiring" ? "Экспонирование..." : "Захват (Space)"}
 					</span>
@@ -237,8 +237,8 @@ export const DirectRvgSensorTelemetryHeader: React.FC<DirectRvgSensorTelemetryHe
 						className="rvg-trigger-btn rvg-trigger-btn-secondary"
 						data-testid="rvg-upload-file-btn"
 						title="Загрузить снимок с диска (DICOM, TIFF, PNG, JPG)"
+						leftIcon={<UploadCloud className="w-3.5 h-3.5 text-[var(--muted)]" />}
 					>
-						<UploadCloud className="w-3.5 h-3.5 text-[var(--muted)]" />
 						<span>Загрузить</span>
 					</DenteButton>
 				)}

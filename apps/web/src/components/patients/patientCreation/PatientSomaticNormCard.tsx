@@ -44,8 +44,8 @@ export function PatientSomaticNormCard({
 							: "shadow-2xs"
 					}`}
 					title="Соматически здоров / Аллергий нет"
+					leftIcon={<Check size={14} className="shrink-0" />}
 				>
-					<Check size={14} className="shrink-0" />
 					<span>Соматически здоров / Аллергий нет</span>
 				</DenteButton>
 			</div>

@@ -1,15 +1,21 @@
 import React from "react";
-import { ChevronRight, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, Search } from "lucide-react";
 import type { SettingGroup } from "./mobileSettingsTypes";
 
 interface MobileSettingsGroupedListProps {
 	filteredGroups: SettingGroup[];
 	onSelectSection: (sectionId: string) => void;
+	forceExpandAll?: boolean;
+	expandedGroupId?: string;
+	onToggleGroup?: (groupId: string) => void;
 }
 
 export const MobileSettingsGroupedList: React.FC<MobileSettingsGroupedListProps> = ({
 	filteredGroups,
 	onSelectSection,
+	forceExpandAll = false,
+	expandedGroupId = "",
+	onToggleGroup,
 }) => {
 	if (filteredGroups.length === 0) {
 		return (
@@ -22,13 +28,41 @@ export const MobileSettingsGroupedList: React.FC<MobileSettingsGroupedListProps>
 	}
 
 	return (
-		<div className="space-y-5 mt-2 px-4">
-			{filteredGroups.map((group) => (
-				<div key={group.id} className="space-y-1.5">
-					<h2 className="px-2 text-[12px] font-bold text-[var(--muted)]">
-						{group.header}
-					</h2>
+		<div className="space-y-2.5 mt-1 px-4">
+			{filteredGroups.map((group) => {
+				const isExpanded = forceExpandAll || !onToggleGroup || expandedGroupId === group.id;
+				return (
+				<div key={group.id} className="space-y-1">
+					{onToggleGroup && !forceExpandAll ? (
+						<div
+							role="button"
+							tabIndex={0}
+							aria-expanded={isExpanded}
+							onClick={() => onToggleGroup(group.id)}
+							onKeyDown={(e) => {
+								if (e.key === "Enter" || e.key === " ") {
+									e.preventDefault();
+									onToggleGroup(group.id);
+								}
+							}}
+							className="flex items-center justify-between px-3 py-2 min-h-[44px] rounded-xl bg-[var(--paper)] border border-[var(--line)] cursor-pointer active:bg-[var(--paper-soft)]"
+							data-testid={`mobile-settings-group-${group.id}`}
+						>
+							<h2 className="text-[12px] font-bold text-[var(--ink)] m-0">
+								{group.header}
+							</h2>
+							<div className="flex items-center gap-1.5 text-[12px] text-[var(--muted)]">
+								<span>{group.items.length}</span>
+								{isExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+							</div>
+						</div>
+					) : (
+						<h2 className="px-2 text-[12px] font-bold text-[var(--muted)]">
+							{group.header}
+						</h2>
+					)}
 
+					{isExpanded && (
 					<div className="rounded-[16px] bg-[var(--paper)] border border-[var(--line)] overflow-hidden divide-y divide-[var(--line-subtle)] shadow-xs">
 						{group.items.map((item) => {
 							const Icon = item.icon;
@@ -36,7 +70,7 @@ export const MobileSettingsGroupedList: React.FC<MobileSettingsGroupedListProps>
 								<div
 									key={item.id}
 									onClick={() => onSelectSection(item.id)}
-									className="flex items-center justify-between p-3.5 min-h-[54px] active:bg-[var(--paper-soft)] cursor-pointer transition-colors"
+									className="flex items-center justify-between px-3.5 py-2 min-h-[48px] active:bg-[var(--paper-soft)] cursor-pointer transition-colors"
 									role="button"
 									tabIndex={0}
 									onKeyDown={(e) => {
@@ -76,8 +110,10 @@ export const MobileSettingsGroupedList: React.FC<MobileSettingsGroupedListProps>
 							);
 						})}
 					</div>
+					)}
 				</div>
-			))}
+				);
+			})}
 		</div>
 	);
 };

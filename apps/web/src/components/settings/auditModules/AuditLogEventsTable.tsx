@@ -295,8 +295,8 @@ export function SecurityAudit152FzPanel({
 						className="secondary-button gap-1.5"
 						onClick={onOpenAuditTrailModal}
 						data-testid="open-152fz-audit-modal-btn"
+						leftIcon={<FileText size={16} className="shrink-0" aria-hidden="true" />}
 					>
-						<FileText size={16} className="shrink-0" aria-hidden="true" />
 						<span>Журнал безопасности данных</span>
 					</DenteButton>
 					<ShieldCheck aria-hidden="true" />

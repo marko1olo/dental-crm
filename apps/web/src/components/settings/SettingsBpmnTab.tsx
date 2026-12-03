@@ -1,6 +1,7 @@
 import React from "react";
 import { BellRing, Sparkles } from "lucide-react";
 import { PanelLoadFailure } from "../PanelLoadFailure";
+import { DenteButton } from "../ui";
 import { WORKFLOWS_PANEL_SUBJECT } from "./settingsWorkflowsPanel";
 import { useClinicWorkflows } from "./workflows/useClinicWorkflows";
 import { WorkflowItemRow } from "./workflows/WorkflowItemRow";
@@ -27,14 +28,15 @@ export function SettingsBpmnTab() {
 						<h4 className="m-0 text-sm font-semibold text-[var(--ink)]">Активные уведомления</h4>
 						<span className="text-xs text-[var(--muted)]">Настроено: {workflows.length}</span>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={handleAddStandard}
-						className="h-9 min-h-[44px] px-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--ink)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+						className="min-h-[44px] sm:min-h-[36px]"
+						leftIcon={<Sparkles size={14} className="text-amber-500" />}
 					>
-						<Sparkles size={14} className="text-amber-500" />
 						<span>Подключить стандартные</span>
-					</button>
+					</DenteButton>
 				</div>
 
 				{loadState.phase === "failed" && (

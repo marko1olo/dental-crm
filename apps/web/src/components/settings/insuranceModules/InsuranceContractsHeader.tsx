@@ -7,6 +7,7 @@
 
 import { Plus, ShieldCheck } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../../ui";
 
 interface InsuranceContractsHeaderProps {
 	onExportRegistry: (format: "xml" | "csv") => void;
@@ -32,30 +33,30 @@ export const InsuranceContractsHeader: React.FC<InsuranceContractsHeaderProps> =
 				</p>
 			</div>
 			<div className="flex items-center gap-2 shrink-0 flex-wrap">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={() => onExportRegistry("xml")}
-					className="dente-btn-secondary h-9 px-3.5 rounded-lg text-sm font-medium inline-flex items-center justify-center shrink-0 cursor-pointer"
 					title="Выгрузить реестр оказанных услуг ДМС в XML для страховых компаний"
 				>
 					Реестр ДМС (XML)
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={() => onExportRegistry("csv")}
-					className="dente-btn-secondary h-9 px-3.5 rounded-lg text-sm font-medium inline-flex items-center justify-center shrink-0 cursor-pointer"
 					title="Выгрузить реестр оказанных услуг ДМС в CSV для бухгалтерии"
 				>
 					Реестр ДМС (CSV)
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
-					className="dente-btn-primary h-9 px-3.5 rounded-lg text-sm font-medium inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+					variant="primary"
 					onClick={onOpenAddModal}
+					leftIcon={<Plus className="w-4 h-4 shrink-0" />}
 				>
-					<Plus className="w-4 h-4 shrink-0" />
 					<span>Добавить договор</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

@@ -187,16 +187,12 @@ export function VisitDiaryPhotoThumbnailGrid({
 												: "text-[var(--muted)]"
 										}`}
 										title="Включать ли данный снимок в печать медицинской карты приёма"
+										rightIcon={isSelectedForPrint ? <CheckSquare className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" /> : <Square className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />}
 									>
 										<span className="truncate flex items-center gap-1">
 											<Printer className="w-3 h-3 text-[var(--accent)] shrink-0" />
 											<span className="truncate">В карту приёма</span>
 										</span>
-										{isSelectedForPrint ? (
-											<CheckSquare className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-										) : (
-											<Square className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
-										)}
 									</DenteButton>
 								</div>
 							</div>
@@ -286,8 +282,8 @@ export function VisitDiaryPhotoThumbnailGrid({
 					size="sm"
 					onClick={onReload}
 					className="max-md:min-h-[44px]"
+					leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<RefreshCw className="w-3.5 h-3.5 shrink-0" />
 					<span>Повторить</span>
 				</DenteButton>
 			</div>

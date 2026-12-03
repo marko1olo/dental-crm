@@ -151,8 +151,8 @@ export const TreatmentPlansDoctorDiscountModal: React.FC<TreatmentPlansDoctorDis
 						}}
 						className="rounded-xl shadow-sm"
 						data-testid="btn-apply-discount"
+						leftIcon={<CheckCircle2 className="w-4 h-4 shrink-0" />}
 					>
-						<CheckCircle2 className="w-4 h-4 shrink-0" />
 						<span>Применить ({tempDiscountPercent}%)</span>
 					</DenteButton>
 				</div>

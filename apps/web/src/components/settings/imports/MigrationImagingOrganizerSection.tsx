@@ -7,6 +7,7 @@ import type {
 	ImagingFolderScanResponse,
 	LocalImagingOrganizerResponse,
 } from "@dental/shared";
+import { DenteButton } from "../../ui";
 import { localImagingModelWorkbenchTargetLabels } from "./constants";
 import { humanizeMigrationText } from "./helpers";
 import "../../../styles/modules/dicom-capabilities.css";
@@ -153,7 +154,9 @@ export function MigrationImagingOrganizerSection({
 										</small>
 									</div>
 								) : null}
-								<button
+								<DenteButton
+									variant="ghost"
+									size="sm"
 									className="text-button"
 									type="button"
 									onClick={() => {
@@ -172,9 +175,11 @@ export function MigrationImagingOrganizerSection({
 									}}
 								>
 									Выбрать папку
-								</button>
+								</DenteButton>
 								{caseItem.recommendedAction !== "review_3d_models" ? (
-									<button
+									<DenteButton
+										variant="ghost"
+										size="sm"
 										className="text-button"
 										type="button"
 										data-testid="prepare-local-dicom-workbench"
@@ -197,10 +202,12 @@ export function MigrationImagingOrganizerSection({
 										}
 									>
 										Подготовить КТ
-									</button>
+									</DenteButton>
 								) : null}
 								{caseItem.dicomLikeFiles > 0 ? (
-									<button
+									<DenteButton
+										variant="ghost"
+										size="sm"
 										className="text-button"
 										type="button"
 										data-testid="preview-local-dicom-first-frame"
@@ -223,7 +230,7 @@ export function MigrationImagingOrganizerSection({
 										}}
 									>
 										Первый срез
-									</button>
+									</DenteButton>
 								) : null}
 							</article>
 						))}

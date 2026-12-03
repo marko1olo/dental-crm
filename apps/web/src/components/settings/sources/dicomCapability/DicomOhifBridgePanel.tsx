@@ -7,6 +7,7 @@ import {
 	Layers3,
 } from "lucide-react";
 import { humanizeMigrationText } from "../../SettingsViewHelpers";
+import { DenteButton } from "../../../ui";
 import { DicomServerConfigPanel } from "./DicomServerConfigPanel";
 import type { DicomOhifBridgePanelProps, TextInputChangeEvent } from "./types";
 
@@ -88,8 +89,9 @@ export function DicomOhifBridgePanel({
 					</label>
 				</div>
 				<div className="dicomweb-action-row">
-					<button
-						className="primary-button"
+					<DenteButton
+						variant="primary"
+						clinicalAutonomy={false}
 						type="button"
 						onClick={() => void buildDicomViewerWorkbenchManifest()}
 						aria-describedby={
@@ -98,14 +100,16 @@ export function DicomOhifBridgePanel({
 								: undefined
 						}
 						disabled={!cbctWorkbenchSeries || isDicomWorkbenchBuilding}
+						leftIcon={<Layers3 aria-hidden="true" />}
 					>
-						<Layers3 aria-hidden="true" />
-						{isDicomWorkbenchBuilding
-							? "Готовлю"
-							: "Открыть КТ-рабочее место"}
-					</button>
-					<button
-						className="secondary-button"
+						<span>
+							{isDicomWorkbenchBuilding
+								? "Готовлю"
+								: "Открыть КТ-рабочее место"}
+						</span>
+					</DenteButton>
+					<DenteButton
+						variant="secondary"
 						type="button"
 						onClick={() => void checkDicomWorkstationReadiness()}
 						aria-describedby={
@@ -114,12 +118,12 @@ export function DicomOhifBridgePanel({
 								: undefined
 						}
 						disabled={!cbctWorkbenchSeries || isDicomWorkstationChecking}
+						leftIcon={<Gauge aria-hidden="true" />}
 					>
-						<Gauge aria-hidden="true" />
-						{isDicomWorkstationChecking ? "Проверяю" : "Проверить этот ПК"}
-					</button>
-					<button
-						className="secondary-button"
+						<span>{isDicomWorkstationChecking ? "Проверяю" : "Проверить этот ПК"}</span>
+					</DenteButton>
+					<DenteButton
+						variant="secondary"
 						type="button"
 						onClick={() => void buildDicomViewerLaunchManifest()}
 						aria-describedby={
@@ -128,12 +132,12 @@ export function DicomOhifBridgePanel({
 								: undefined
 						}
 						disabled={!cbctWorkbenchSeries || isDicomManifestBuilding}
+						leftIcon={<ExternalLink aria-hidden="true" />}
 					>
-						<ExternalLink aria-hidden="true" />
-						{isDicomManifestBuilding ? "Собираю" : "Открыть внешний просмотр"}
-					</button>
-					<button
-						className="secondary-button"
+						<span>{isDicomManifestBuilding ? "Собираю" : "Открыть внешний просмотр"}</span>
+					</DenteButton>
+					<DenteButton
+						variant="secondary"
 						type="button"
 						onClick={() => void checkDicomWebConnector()}
 						aria-describedby={
@@ -142,16 +146,16 @@ export function DicomOhifBridgePanel({
 								: undefined
 						}
 						disabled={!dicomArchiveAddressReady || isDicomWebChecking}
+						leftIcon={<CheckCircle2 aria-hidden="true" />}
 					>
-						<CheckCircle2 aria-hidden="true" />
-						{isDicomWebChecking ? "Проверяю" : "Проверить архив"}
-					</button>
+						<span>{isDicomWebChecking ? "Проверяю" : "Проверить архив"}</span>
+					</DenteButton>
 				</div>
 				<details className="dicomweb-advanced-actions">
 					<summary>Расширенная настройка просмотрщика</summary>
 					<div className="dicomweb-action-row">
-						<button
-							className="secondary-button"
+						<DenteButton
+							variant="secondary"
 							type="button"
 							onClick={() => void buildDicomViewerToolStateBundle()}
 							aria-describedby={
@@ -167,12 +171,14 @@ export function DicomOhifBridgePanel({
 								"маршрут просмотра",
 							)}{" "}
 							<ClipboardCheck aria-hidden="true" />
-							{isDicomToolStateBuilding
-								? "Собираю"
-								: "Экспорт состояния просмотрщика"}
-						</button>
-						<button
-							className="secondary-button"
+							<span>
+								{isDicomToolStateBuilding
+									? "Собираю"
+									: "Экспорт состояния просмотрщика"}
+							</span>
+						</DenteButton>
+						<DenteButton
+							variant="secondary"
 							type="button"
 							onClick={() => void buildDicomRenderCachePlan()}
 							aria-describedby={
@@ -187,12 +193,14 @@ export function DicomOhifBridgePanel({
 								!dicomWorkstationReadiness ||
 								isDicomRenderCachePlanning
 							}
+							leftIcon={<Layers3 aria-hidden="true" />}
 						>
-							<Layers3 aria-hidden="true" />
-							{isDicomRenderCachePlanning
-								? "Планирую"
-								: "Подготовить быструю загрузку"}
-						</button>
+							<span>
+								{isDicomRenderCachePlanning
+									? "Планирую"
+									: "Подготовить быструю загрузку"}
+							</span>
+						</DenteButton>
 					</div>
 					<div style={{ marginTop: 12 }}>
 						<DicomServerConfigPanel

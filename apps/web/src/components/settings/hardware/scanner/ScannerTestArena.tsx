@@ -1,5 +1,6 @@
 import React from "react";
 import { CornerDownLeft, Scan, Tag } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import { CLINICAL_SAMPLES } from "./scannerConstants.js";
 
 interface Props {
@@ -60,34 +61,37 @@ export const ScannerTestArena: React.FC<Props> = ({
 					/>
 				</div>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="sm"
 					className="hw-btn-compact primary"
 					onClick={() => onExecuteScan(inputCode)}
 					data-testid="scanner-btn-test"
+					leftIcon={<CornerDownLeft size={13} />}
 				>
-					<CornerDownLeft size={13} />
 					<span>Проверить код</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			<div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px", marginTop: "4px" }}>
 				<span style={{ fontSize: "11px", color: "var(--muted)" }}>Быстрые сэмплы:</span>
 				{CLINICAL_SAMPLES.map((sample) => (
-					<button
+					<DenteButton
 						key={sample.label}
 						type="button"
-						className="hw-btn-compact"
-						style={{ fontSize: "11px", height: "24px", padding: "0 8px" }}
+						variant="secondary"
+						size="sm"
+						className="hw-btn-compact text-[11px] h-6 min-h-0 px-2"
 						onClick={() => {
 							onInputCodeChange(sample.code);
 							onExecuteScan(sample.code);
 						}}
 						title={sample.desc}
+						leftIcon={<Tag size={11} />}
 					>
-						<Tag size={11} />
 						<span>{sample.label}</span>
-					</button>
+					</DenteButton>
 				))}
 			</div>
 		</div>

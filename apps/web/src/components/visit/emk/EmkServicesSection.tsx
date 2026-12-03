@@ -172,8 +172,8 @@ export function EmkServicesSection({
 							onClick={onOpenPriceSearchModal}
 							className="primary-button"
 							data-testid="btn-open-price-search-treatment-plan"
+							leftIcon={<Search className="w-3.5 h-3.5 shrink-0" />}
 						>
-							<Search className="w-3.5 h-3.5 shrink-0" />
 							<span>+ Каталог прайса</span>
 						</DenteButton>
 					</div>

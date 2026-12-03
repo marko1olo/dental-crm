@@ -142,8 +142,8 @@ export const ToothQuickStatusSheet: React.FC<ToothQuickStatusSheetProps> = ({
         }}
         className="flex-1 min-h-[50px] h-[50px] rounded-xl bg-emerald-500/15 border-emerald-500/30 text-emerald-800 dark:text-emerald-300 font-bold text-sm"
         data-testid={`${testId}-healthy-norm-btn`}
+      	leftIcon={<ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />}
       >
-        <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
         <span>Здоров / Интактный (Норма)</span>
       </DenteButton>
       <DenteButton
@@ -178,8 +178,8 @@ export const ToothQuickStatusSheet: React.FC<ToothQuickStatusSheetProps> = ({
             loading={isPhotoCapturing}
             className="w-full min-h-[44px] h-11 rounded-xl font-semibold text-sm"
             data-testid={`${testId}-photo-btn`}
+          	leftIcon={<Camera className="w-4 h-4 text-[var(--primary)] shrink-0" />}
           >
-            <Camera className="w-4 h-4 text-[var(--primary)] shrink-0" />
             <span>{isPhotoCapturing ? "Сжатие снимка..." : `Сделать фото зуба ${toothNumber} с камеры`}</span>
           </DenteButton>
           <input

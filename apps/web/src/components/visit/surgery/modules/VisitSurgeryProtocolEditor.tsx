@@ -28,8 +28,8 @@ export const VisitSurgeryProtocolEditor: React.FC<VisitSurgeryProtocolEditorProp
 					size="sm"
 					onClick={onCopy}
 					data-testid="btn-copy-protocol-text"
+					leftIcon={<Copy className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<Copy className="w-3.5 h-3.5 shrink-0" />
 					<span>Скопировать</span>
 				</DenteButton>
 			</div>

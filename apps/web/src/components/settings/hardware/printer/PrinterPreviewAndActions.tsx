@@ -1,5 +1,6 @@
 import React from "react";
 import { Eye, Printer } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import type { LabelPresetType } from "./printerTypes.js";
 import { PrinterLabelPreviewBox } from "./PrinterLabelPreviewBox.js";
 
@@ -46,16 +47,17 @@ export const PrinterPreviewAndActions: React.FC<Props> = (props) => {
 			</div>
 
 			<div style={{ display: "flex", flexDirection: "column", gap: "8px", alignSelf: "center" }}>
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="sm"
 					className="hw-btn-compact primary"
 					onClick={onPrintLabel}
 					data-testid="label-btn-print"
-					style={{ height: "34px", padding: "0 14px", fontSize: "13px" }}
+					leftIcon={<Printer size={15} className={isPrinting ? "animate-spin" : ""} />}
 				>
-					<Printer size={15} className={isPrinting ? "animate-spin" : ""} />
 					<span>{isSanpin ? "Печать тестовой этикетки крафт-пакета" : "Печать этикетки пробирки PRP"}</span>
-				</button>
+				</DenteButton>
 				<div style={{ fontSize: "11px", color: "var(--muted)", maxWidth: "260px" }}>
 					Соответствует стандартам стерилизации для стоматологических ЦСО.
 				</div>

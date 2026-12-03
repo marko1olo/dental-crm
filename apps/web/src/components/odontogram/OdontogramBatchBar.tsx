@@ -187,10 +187,12 @@ export const OdontogramBatchBar: React.FC<OdontogramBatchBarProps> = React.memo(
 
 	return (
 		<div
-			className={`odontogram-batch-bar w-full flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl border transition-all duration-150 select-none ${
-				hasSelection
-					? "bg-[var(--paper-soft)] border-[var(--teal,#0d9488)]/40 shadow-xs"
-					: "bg-[var(--paper)] border-[var(--line,#e2e8f0)] dark:border-white/10"
+			className={`odontogram-batch-bar w-full flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-2xl transition-all duration-150 select-none ${
+				className.includes("border-0")
+					? ""
+					: hasSelection
+						? "border bg-[var(--paper-soft)] border-[var(--teal,#0d9488)]/40 shadow-xs"
+						: "border bg-[var(--paper)] border-[var(--line,#e2e8f0)] dark:border-white/10"
 			} ${className}`.trim()}
 			role="region"
 			aria-label="Панель пакетного макро-выделения и групповых действий"
@@ -200,7 +202,7 @@ export const OdontogramBatchBar: React.FC<OdontogramBatchBarProps> = React.memo(
 			<div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
 				<div className="flex items-center gap-1.5 text-xs font-bold shrink-0">
 					<Layers size={14} className="text-[var(--teal,#0d9488)] shrink-0 stroke-[2.5]" />
-					<span className="font-extrabold text-[12px] text-[var(--ink)] hidden sm:inline">
+					<span className="font-extrabold text-xs text-[var(--ink)]">
 						Макро-выбор:
 					</span>
 				</div>
@@ -291,8 +293,8 @@ export const OdontogramBatchBar: React.FC<OdontogramBatchBarProps> = React.memo(
 								onClick={onInvertSelection}
 								title="Инвертировать выделение зубов"
 								data-testid="batch-invert-selection-btn"
+								leftIcon={<RotateCcw className="w-3.5 h-3.5 shrink-0" />}
 							>
-								<RotateCcw className="w-3.5 h-3.5 shrink-0" />
 								<span className="hidden sm:inline">Инверт</span>
 							</DenteButton>
 						)}
@@ -305,8 +307,8 @@ export const OdontogramBatchBar: React.FC<OdontogramBatchBarProps> = React.memo(
 								onClick={onClearSelection}
 								title="Снять выделение со всех зубов"
 								data-testid="batch-clear-selection-btn"
+								leftIcon={<X className="w-3.5 h-3.5 shrink-0" />}
 							>
-								<X className="w-3.5 h-3.5 shrink-0" />
 								<span className="hidden sm:inline">Снять</span>
 							</DenteButton>
 						)}
@@ -334,7 +336,7 @@ export const OdontogramBatchBar: React.FC<OdontogramBatchBarProps> = React.memo(
 							onClick={() => handleApplyBatchState(opt.state, opt.label)}
 							className={
 								opt.state === "Healthy"
-									? "!border-[var(--primary)]/40 !text-[var(--primary-text,var(--primary))] !bg-[var(--teal-surface)]"
+									? "[&.dente-ui-btn]:border-[var(--primary)]/40 [&.dente-ui-btn]:text-[var(--primary-text,var(--primary))] [&.dente-ui-btn]:bg-[var(--teal-surface)]"
 									: ""
 							}
 							title={`${opt.title} (применить к ${count} зубам)`}

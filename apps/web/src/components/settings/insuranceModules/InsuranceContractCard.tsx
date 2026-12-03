@@ -11,6 +11,7 @@ import type {
 	GuaranteeLetterSummary,
 	InsuranceContract,
 } from "./insuranceContractsTypes";
+import { DenteButton } from "../../ui";
 
 interface InsuranceContractCardProps {
 	contract: InsuranceContract;
@@ -113,52 +114,30 @@ export const InsuranceContractCard: React.FC<InsuranceContractCardProps> = ({
 					</div>
 				</div>
 				<div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => onEdit(contract)}
 						data-testid={`btn-edit-contract-${contract.id}`}
-						style={{
-							background: "var(--paper-soft)",
-							color: "var(--muted)",
-							border: "1px solid var(--line)",
-							width: 36,
-							height: 36,
-							minWidth: 36,
-							minHeight: 36,
-							borderRadius: 8,
-							cursor: "pointer",
-							display: "flex",
-							alignItems: "center",
-							justifyContent: "center",
-						}}
+						className="w-9 h-9 p-0 text-[var(--muted)]"
 						title="Редактировать договор"
 						aria-label={`Редактировать договор ${contract.companyName}`}
 					>
 						<Edit2 size={15} />
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => onDeactivate(contract)}
 						data-testid={`btn-deactivate-contract-${contract.id}`}
-						style={{
-							background: "var(--paper-soft)",
-							color: "var(--muted)",
-							border: "1px solid var(--line)",
-							width: 36,
-							height: 36,
-							minWidth: 36,
-							minHeight: 36,
-							borderRadius: 8,
-							cursor: "pointer",
-							display: "flex",
-							alignItems: "center",
-							justifyContent: "center",
-						}}
+						className="w-9 h-9 p-0 text-[var(--muted)]"
 						title="Убрать из работы"
 						aria-label={`Убрать из работы договор ${contract.companyName}`}
 					>
 						<Trash2 size={15} />
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 

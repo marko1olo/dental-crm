@@ -1,5 +1,6 @@
 import React, { type ChangeEvent } from "react";
 import type { DenteTelegramFeature } from "@dental/shared";
+import { DenteButton } from "../../../ui";
 
 export type TelegramPrivacyAndFeaturesPropsBag = {
 	telegramPrivacyModeLabels?: Record<string, string>;
@@ -62,10 +63,16 @@ export function TelegramPrivacyAndFeaturesSection({ props }: TelegramPrivacyAndF
 						const isActive = telegramPrivacyModeDraft === option.value;
 						const isConsented = option.value === "consented_phi_templates";
 						return (
-							<button
+							<DenteButton
 								key={option.value}
 								type="button"
-								className={`quick-chip ${isActive ? "active" : ""}`}
+								variant={isActive ? "secondary" : "ghost"}
+								size="sm"
+								className={`rounded-full text-xs ${
+									isActive
+										? "border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--teal-dark)] font-semibold"
+										: "bg-[var(--paper-soft)] text-[var(--ink-muted)] border-[var(--line)]"
+								}`}
 								onClick={() => {
 									if (isConsented) return;
 									const next =
@@ -76,19 +83,9 @@ export function TelegramPrivacyAndFeaturesSection({ props }: TelegramPrivacyAndF
 									markTelegramSettingsDirty?.();
 								}}
 								disabled={isConsented}
-								style={{
-									background: isActive ? "var(--brand-500)" : "var(--slate-100)",
-									color: isActive ? "var(--on-teal, #ffffff)" : "var(--slate-700)",
-									padding: "6px 12px",
-									borderRadius: "16px",
-									border: "none",
-									cursor: isConsented ? "not-allowed" : "pointer",
-									fontSize: "14px",
-									opacity: isConsented ? 0.5 : 1,
-								}}
 							>
 								{option.label}
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>

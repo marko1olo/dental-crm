@@ -10,6 +10,8 @@ import {
 	Users,
 } from "lucide-react";
 import { showToast } from "../../../GlobalToast";
+import { clientLogger } from "../../../../services/logging/clientLogger";
+import { DenteButton } from "../../../ui";
 import { INITIAL_TELEGRAM_QUEUE_ITEMS } from "./constants";
 import type { TelegramDeliveryQueueItem } from "./types";
 
@@ -33,26 +35,35 @@ export function DeliveryQueueMonitor({ clinicId: _clinicId }: DeliveryQueueMonit
 				const query = _clinicId ? `?organizationId=${encodeURIComponent(_clinicId)}` : "";
 				const res = await fetch(`/api/telegram/outbox${query}`);
 				if (res.ok) {
-					const data = (await res.json()) as { items?: Array<Record<string, unknown>> };
-					if (isMounted && Array.isArray(data?.items) && data.items.length > 0) {
-						const mapped: TelegramDeliveryQueueItem[] = data.items.map((item) => ({
-							id: String(item.id || `msg_${Math.random()}`),
-							recipientName: String(item.recipientName || "Пациент"),
-							recipientPhone: String(item.recipientPhone || ""),
-							recipientChatId: item.chatId ? String(item.chatId) : undefined,
-							templateCode: String(item.templateKind || "appointment_reminder"),
-							messageText: String(item.text || item.messageText || ""),
-							status: item.deliveryStatus === "delivered" ? "sent" : item.deliveryStatus === "failed" ? "failed" : "queued",
-							attempts: Number(item.attemptCount || 1),
-							maxAttempts: 3,
-							lastAttemptAt: String(item.updatedAt || new Date().toISOString()),
-							createdAt: String(item.createdAt || new Date().toISOString()),
-						}));
+					const rawData: unknown = await res.json();
+					const items =
+						typeof rawData === "object" &&
+						rawData !== null &&
+						"items" in rawData &&
+						Array.isArray(rawData.items)
+							? rawData.items
+							: null;
+					if (isMounted && items && items.length > 0) {
+						const mapped: TelegramDeliveryQueueItem[] = items
+							.filter((entry): entry is Record<string, unknown> => typeof entry === "object" && entry !== null)
+							.map((item) => ({
+								id: String(item.id || `msg_${Math.random()}`),
+								recipientName: String(item.recipientName || "Пациент"),
+								recipientPhone: String(item.recipientPhone || ""),
+								recipientChatId: item.chatId ? String(item.chatId) : undefined,
+								templateCode: String(item.templateKind || "appointment_reminder"),
+								messageText: String(item.text || item.messageText || ""),
+								status: item.deliveryStatus === "delivered" ? "sent" : item.deliveryStatus === "failed" ? "failed" : "queued",
+								attempts: Number(item.attemptCount || 1),
+								maxAttempts: 3,
+								lastAttemptAt: String(item.updatedAt || new Date().toISOString()),
+								createdAt: String(item.createdAt || new Date().toISOString()),
+							}));
 						setQueueItems(mapped);
 					}
 				}
-			} catch {
-				// Keep INITIAL_TELEGRAM_QUEUE_ITEMS demo fallback
+			} catch (err) {
+				clientLogger.warn("[DeliveryQueueMonitor] Failed to fetch outbox", err);
 			}
 		}
 		void fetchOutbox();
@@ -77,11 +88,18 @@ export function DeliveryQueueMonitor({ clinicId: _clinicId }: DeliveryQueueMonit
 					body: JSON.stringify({}),
 				});
 				if (res.ok) {
-					const data = (await res.json()) as { sentCount?: number };
-					showToast(`Отправлено: ${data?.sentCount ?? 1} сообщ.`, "success");
+					const rawData: unknown = await res.json();
+					const sentCount =
+						typeof rawData === "object" &&
+						rawData !== null &&
+						"sentCount" in rawData &&
+						typeof rawData.sentCount === "number"
+							? rawData.sentCount
+							: 1;
+					showToast(`Отправлено: ${sentCount} сообщ.`, "success");
 				}
-			} catch {
-				// Fallback to local queue update
+			} catch (err) {
+				clientLogger.warn("[DeliveryQueueMonitor] Failed to send due outbox", err);
 			}
 			setQueueItems((prev) =>
 				prev.map((item) =>
@@ -213,35 +231,31 @@ export function DeliveryQueueMonitor({ clinicId: _clinicId }: DeliveryQueueMonit
 					</div>
 				</div>
 
-				<div style={{ display: "flex", gap: "8px" }}>
-					<button
+				<div className="flex gap-2">
+					<DenteButton
 						type="button"
-						className="tg-btn-secondary"
+						variant="secondary"
+						size="sm"
 						onClick={handleClearSent}
 						title="Очистить доставленные сообщения"
+						leftIcon={<Trash2 size={14} />}
 					>
-						<Trash2 size={14} />
 						<span>Очистить доставленные</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
-						className="tg-btn-primary"
+						variant="primary"
+						size="sm"
 						onClick={handleRetryFailed}
+						leftIcon={<RotateCw size={14} className={isRetrying ? "animate-spin" : ""} />}
 					>
-						<RotateCw size={14} className={isRetrying ? "animate-spin" : ""} />
 						<span>{isRetrying ? "Отправка..." : "Отправить очередь"}</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
 			{/* Фильтры по статусам */}
-			<div
-				style={{
-					display: "flex",
-					gap: "8px",
-					marginBottom: "14px",
-				}}
-			>
+			<div className="flex gap-2 mb-3.5">
 				{(
 					[
 						{ id: "all", label: "Все" },
@@ -250,15 +264,16 @@ export function DeliveryQueueMonitor({ clinicId: _clinicId }: DeliveryQueueMonit
 						{ id: "failed", label: "Ошибки" },
 					] as const
 				).map((f) => (
-					<button
+					<DenteButton
 						key={f.id}
 						type="button"
+						variant={filterStatus === f.id ? "secondary" : "ghost"}
+						size="sm"
 						className={`tg-hub-tab-btn ${filterStatus === f.id ? "active" : ""}`}
-						style={{ minHeight: "32px", padding: "4px 12px", fontSize: "12px" }}
 						onClick={() => setFilterStatus(f.id)}
 					>
 						{f.label}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 

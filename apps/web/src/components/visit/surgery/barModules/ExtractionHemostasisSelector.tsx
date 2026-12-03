@@ -42,8 +42,8 @@ export const ExtractionHemostasisSelector: React.FC<ExtractionHemostasisSelector
 							className="max-md:min-h-[44px]"
 							data-testid={`btn-hemostasis-${opt.id}`}
 							title={opt.descriptionRu}
+							leftIcon={isSel ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : undefined}
 						>
-							{isSel && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
 							<span>{opt.shortBadge}</span>
 						</DenteButton>
 					);

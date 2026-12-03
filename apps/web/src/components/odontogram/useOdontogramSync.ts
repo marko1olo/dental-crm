@@ -258,6 +258,10 @@ export function useOdontogramSync({
 				return;
 			}
 			try {
+				await new Promise<void>((resolve) => {
+					setTimeout(resolve, 0);
+				});
+				if (cancelled) return;
 				// Flush any pending offline mutations first so server DB has latest data
 				if (typeof navigator !== "undefined" && navigator.onLine) {
 					try {
@@ -267,6 +271,7 @@ export function useOdontogramSync({
 						logger.warn("[useOdontogramSync] Outbox flush failed before fetch:", flushErr);
 					}
 				}
+				if (cancelled) return;
 
 				const { states, status, rawBody } = await fetchToothStatesFromServer(patientId, controller.signal);
 				if (cancelled) return;

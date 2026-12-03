@@ -63,7 +63,10 @@ describe("Mandate 8d/8am — VisitEmkModals SBP QR layout, CTA order & vector ic
 		const btnIdx = html.indexOf('data-testid="btn-confirm-sbp-paid"');
 		assert.ok(btnIdx > -1, "btn-confirm-sbp-paid must render");
 
-		const btnSlice = html.slice(Math.max(0, btnIdx - 250), btnIdx + 500);
+		const btnStart = html.lastIndexOf("<button", btnIdx);
+		const btnEnd = html.indexOf("</button>", btnIdx);
+		assert.ok(btnStart > -1 && btnEnd > btnIdx, "btn-confirm-sbp-paid must be wrapped in a <button> element");
+		const btnSlice = html.slice(btnStart, btnEnd + "</button>".length);
 		assert.ok(btnSlice.includes("<svg"), "btn-confirm-sbp-paid must contain vector Lucide icon");
 		assert.ok(btnSlice.includes("min-h-[48px]"), "btn-confirm-sbp-paid must comply with >= 44px touch target");
 		assert.ok(btnSlice.includes("bg-[var(--primary)]"), "Primary CTA must use var(--primary)");

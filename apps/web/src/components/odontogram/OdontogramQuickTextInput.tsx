@@ -135,8 +135,8 @@ export const OdontogramQuickTextInput: React.FC<OdontogramQuickTextInputProps> =
 							? `Применить ${parseResult.items.length} зубных статусов`
 							: "Применить формулу (нажмите для подсказки)"
 					}
+					leftIcon={<Check className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
 				>
-					<Check className="w-4 h-4 shrink-0 text-[var(--primary)]" />
 					<span className="hidden sm:inline">Применить к формуле</span>
 					<span className="sm:hidden">Применить</span>
 				</DenteButton>

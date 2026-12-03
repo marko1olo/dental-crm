@@ -81,25 +81,25 @@
   color: var(--ink, #0f172a);
 }
 
-/* ── Dark Mode Overrides ── */
+/* ── Dark Mode Overrides (neutral canonical tokens) ── */
 [data-theme="dark"] .mobile-chairside-drawer-surface,
 .dark .mobile-chairside-drawer-surface {
-  background: #0f172a;
+  background: var(--paper-strong);
   box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.6);
 }
 
 [data-theme="dark"] .mobile-chairside-drag-handle,
 .dark .mobile-chairside-drag-handle {
-  background: #475569;
+  background: var(--line-strong);
 }
 
 [data-theme="dark"] .mobile-chairside-drawer-header,
 .dark .mobile-chairside-drawer-header {
-  border-bottom-color: rgba(255, 255, 255, 0.08);
+  border-bottom-color: var(--line);
 }
 
 [data-theme="dark"] .mobile-chairside-drawer-close,
 .dark .mobile-chairside-drawer-close {
-  background: #1e293b;
-  color: #f1f5f9;
+  background: var(--paper-soft);
+  color: var(--ink);
 }

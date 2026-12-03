@@ -85,8 +85,8 @@ export const RadiologySearchHeader: React.FC<RadiologySearchHeaderProps> = ({
 					onClick={onSearchTrigger}
 					className="px-3.5 text-xs gap-1.5 shadow-sm"
 					data-testid="btn-search-trigger"
+					leftIcon={<Search className="w-4 h-4 shrink-0" />}
 				>
-					<Search className="w-4 h-4 shrink-0" />
 					<span>Найти</span>
 				</DenteButton>
 			</div>

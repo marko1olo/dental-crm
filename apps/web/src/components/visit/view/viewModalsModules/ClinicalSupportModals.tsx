@@ -170,7 +170,7 @@ export const ClinicalSupportModals: React.FC<ClinicalSupportModalsProps> = ({
 			{/* Emergency Rescue / Anaphylaxis Anti-Shock Modal (Мандаты 8c, 8e) */}
 			{(effectiveActiveModal === "emergency_rescue" || isEmergencyModalOpen) && (
 				<EmergencyRescueModal
-					key={activePatient?.id || "emergency_rescue"}
+					key={`emergency-${activePatient?.id || "draft"}`}
 					isOpen={true}
 					onClose={() => {
 						setIsEmergencyModalOpen(false);
@@ -250,7 +250,7 @@ export const ClinicalSupportModals: React.FC<ClinicalSupportModalsProps> = ({
 
 				return (
 					<WarrantyPassportModal
-						key={activePatient?.id || "warranty_passport"}
+						key={`warranty-${activePatient?.id || "draft"}`}
 						isOpen={isWarrantyModalOpen || effectiveActiveModal === "warranty_passport"}
 						onClose={() => {
 							setIsWarrantyModalOpen(false);
@@ -330,7 +330,7 @@ export const ClinicalSupportModals: React.FC<ClinicalSupportModalsProps> = ({
 			{/* Informed Consent Modal */}
 			{effectiveActiveModal === "informed_consent" && (
 				<InformedConsentModal
-					key={activePatient?.id || "informed_consent"}
+					key={`informed-consent-${activePatient?.id || "draft"}`}
 					isOpen={isInformedConsentModalOpen}
 					onClose={() => {
 						setIsInformedConsentModalOpen(false);
@@ -393,7 +393,7 @@ export const ClinicalSupportModals: React.FC<ClinicalSupportModalsProps> = ({
 			{/* Рецептурный модуль (Приказы 1094н / 107-1/у и 148-1/у-88) — Мандаты 8e, 8x, 8y */}
 			{(effectiveActiveModal === "prescription" || isPrescriptionModalOpen) && (
 				<PrescriptionModal
-					key={activePatient?.id || "prescription"}
+					key={`prescription-${activePatient?.id || "draft"}`}
 					isOpen={true}
 					onClose={() => {
 						setIsPrescriptionModalOpen?.(false);

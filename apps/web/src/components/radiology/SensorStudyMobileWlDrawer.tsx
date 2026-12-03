@@ -169,8 +169,8 @@ export const SensorStudyMobileWlDrawer: React.FC<SensorStudyMobileWlDrawerProps>
 								}}
 								className="px-3 text-xs font-bold gap-1.5"
 								data-testid="preset-sharp-contours"
+								leftIcon={<Sparkles size={13} className="text-[var(--primary)] shrink-0" />}
 							>
-								<Sparkles size={13} className="text-[var(--primary)] shrink-0" />
 								<span>Резкие контуры</span>
 							</DenteButton>
 
@@ -184,8 +184,8 @@ export const SensorStudyMobileWlDrawer: React.FC<SensorStudyMobileWlDrawerProps>
 								}}
 								className="px-3 text-xs font-bold gap-1.5"
 								data-testid="preset-endo-canal"
+								leftIcon={<Contrast size={13} className="text-amber-500 shrink-0" />}
 							>
-								<Contrast size={13} className="text-amber-500 shrink-0" />
 								<span>Эндо-канал (верхушки)</span>
 							</DenteButton>
 
@@ -199,8 +199,8 @@ export const SensorStudyMobileWlDrawer: React.FC<SensorStudyMobileWlDrawerProps>
 								}}
 								className="px-3 text-xs font-bold gap-1.5"
 								data-testid="preset-bone-tissue"
+								leftIcon={<Sliders size={13} className="text-cyan-500 shrink-0" />}
 							>
-								<Sliders size={13} className="text-cyan-500 shrink-0" />
 								<span>Костная ткань</span>
 							</DenteButton>
 
@@ -214,8 +214,8 @@ export const SensorStudyMobileWlDrawer: React.FC<SensorStudyMobileWlDrawerProps>
 								}}
 								className="px-3 text-xs font-bold gap-1.5"
 								data-testid="preset-pseudo-relief"
+								leftIcon={<Sparkles size={13} className="text-emerald-500 shrink-0" />}
 							>
-								<Sparkles size={13} className="text-emerald-500 shrink-0" />
 								<span>Псевдо-рельеф 3D</span>
 							</DenteButton>
 						</div>
@@ -229,8 +229,8 @@ export const SensorStudyMobileWlDrawer: React.FC<SensorStudyMobileWlDrawerProps>
 							onClick={onReset}
 							className="w-full text-xs font-bold gap-2"
 							data-testid="mobile-btn-reset-filters"
+							leftIcon={<RotateCcw size={14} className="shrink-0" />}
 						>
-							<RotateCcw size={14} className="shrink-0" />
 							<span>Сбросить все настройки на норму</span>
 						</DenteButton>
 					</div>

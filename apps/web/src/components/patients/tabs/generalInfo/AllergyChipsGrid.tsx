@@ -25,8 +25,8 @@ export const AllergyChipsGrid: React.FC<AllergyChipsGridProps> = ({
 						: ""
 				}`}
 				onClick={() => onToggleAllergy("hasPenicillinAllergy")}
+				leftIcon={currentProfile.hasPenicillinAllergy ? <ShieldAlert className="w-3.5 h-3.5 text-rose-600 shrink-0" /> : <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />}
 			>
-				{currentProfile.hasPenicillinAllergy ? <ShieldAlert className="w-3.5 h-3.5 text-rose-600 shrink-0" /> : <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />}
 				<span>Пенициллины {currentProfile.hasPenicillinAllergy ? "(Аллергия)" : "(Норма)"}</span>
 			</DenteButton>
 
@@ -38,8 +38,8 @@ export const AllergyChipsGrid: React.FC<AllergyChipsGridProps> = ({
 						: ""
 				}`}
 				onClick={() => onToggleAllergy("hasNsaidAllergy")}
+				leftIcon={currentProfile.hasNsaidAllergy ? <ShieldAlert className="w-3.5 h-3.5 text-rose-600 shrink-0" /> : <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />}
 			>
-				{currentProfile.hasNsaidAllergy ? <ShieldAlert className="w-3.5 h-3.5 text-rose-600 shrink-0" /> : <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />}
 				<span>НПВП / Аспирин {currentProfile.hasNsaidAllergy ? "(Аллергия)" : "(Норма)"}</span>
 			</DenteButton>
 
@@ -51,8 +51,8 @@ export const AllergyChipsGrid: React.FC<AllergyChipsGridProps> = ({
 						: ""
 				}`}
 				onClick={() => onToggleAllergy("hasLatexAllergy")}
+				leftIcon={currentProfile.hasLatexAllergy ? <ShieldAlert className="w-3.5 h-3.5 text-amber-600 shrink-0" /> : <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />}
 			>
-				{currentProfile.hasLatexAllergy ? <ShieldAlert className="w-3.5 h-3.5 text-amber-600 shrink-0" /> : <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />}
 				<span>Латекс {currentProfile.hasLatexAllergy ? "(Аллергия)" : "(Норма)"}</span>
 			</DenteButton>
 		</div>

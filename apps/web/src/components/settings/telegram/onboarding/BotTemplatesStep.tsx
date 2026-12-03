@@ -4,6 +4,7 @@ import {
 	type BotPreset,
 	type BotTone,
 } from "../telegramBotPresets";
+import { DenteButton } from "../../../ui";
 import type { BotTemplatesStepProps } from "./types";
 
 export function BotTemplatesStep({
@@ -47,15 +48,17 @@ export function BotTemplatesStep({
 					{Object.values(CLINICAL_BOT_PRESETS).map((p) => {
 						const isSelected = p.id === presetId;
 						return (
-							<button
+							<DenteButton
 								key={p.id}
 								type="button"
+								variant={isSelected ? "secondary" : "ghost"}
+								size="sm"
 								onClick={() => onSelectPreset(p.id)}
 								className={`bot-preset-chip ${isSelected ? "active" : ""}`}
 							>
 								<span>{p.icon}</span>
 								<span>{p.name}</span>
-							</button>
+							</DenteButton>
 						);
 					})}
 				</div>
@@ -140,13 +143,15 @@ export function BotTemplatesStep({
 					<label htmlFor={welcomeTextId} className="bot-field-label mb-0">
 						Приветственное сообщение (/start)
 					</label>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onResetWelcomeText}
-						className="text-xs text-teal-600 dark:text-teal-400 hover:underline cursor-pointer"
+						className="text-xs text-[var(--primary)]"
 					>
 						Сбросить на эталон
-					</button>
+					</DenteButton>
 				</div>
 				<textarea
 					id={welcomeTextId}

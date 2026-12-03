@@ -1,8 +1,9 @@
 import React, { useState } from "react";
 import { AlertCircle, Check, RefreshCw, Send } from "lucide-react";
-import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders.js";
+import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { showToast } from "../../GlobalToast.js";
+import { DenteButton } from "../../ui";
 
 export interface WhatsappTestMessageSectionProps {
 	serverBaseUrl?: string | undefined;
@@ -35,7 +36,7 @@ export function WhatsappTestMessageSection({
 			const res = await fetch(`${base}/api/whatsapp/test-message`, {
 				method: "POST",
 				headers: {
-					...denteAdminSecretRequestHeaders(),
+					...denteClinicalMutationHeaders(),
 					"Content-Type": "application/json",
 				},
 				body: JSON.stringify({
@@ -44,13 +45,22 @@ export function WhatsappTestMessageSection({
 				}),
 			});
 
-			let data: { ok?: boolean; message?: string } = {};
+			let dataOk = false;
+			let dataMessage: string | undefined;
 			try {
-				data = (await res.json()) as { ok?: boolean; message?: string };
+				const rawData: unknown = await res.json();
+				if (typeof rawData === "object" && rawData !== null) {
+					if ("ok" in rawData && typeof rawData.ok === "boolean") {
+						dataOk = rawData.ok;
+					}
+					if ("message" in rawData && typeof rawData.message === "string") {
+						dataMessage = rawData.message;
+					}
+				}
 			} catch (parseErr) {
 				clientLogger.warn("[WhatsappTestMessageSection] Non-JSON test-message response", parseErr);
 			}
-			if (res.ok && data.ok) {
+			if (res.ok && dataOk) {
 				setSendResult({
 					ok: true,
 					message: "Тестовое сообщение WhatsApp отправлено!",
@@ -59,9 +69,9 @@ export function WhatsappTestMessageSection({
 			} else {
 				setSendResult({
 					ok: false,
-					message: data.message || "Ошибка отправки WhatsApp",
+					message: dataMessage || "Ошибка отправки WhatsApp",
 				});
-				showToast(data.message || "Ошибка отправки WhatsApp", "error");
+				showToast(dataMessage || "Ошибка отправки WhatsApp", "error");
 			}
 		} catch (err) {
 			setSendResult({
@@ -154,26 +164,14 @@ export function WhatsappTestMessageSection({
 					aria-label="Текст тестового сообщения"
 				/>
 
-				<button
+				<DenteButton
 					type="submit"
+					variant="secondary"
 					disabled={isSending}
-					className="btn-primary"
-					style={{
-						minHeight: "38px",
-						padding: "0 16px",
-						fontSize: "13px",
-						display: "flex",
-						alignItems: "center",
-						gap: "6px",
-					}}
+					leftIcon={isSending ? <RefreshCw size={14} className="animate-spin" /> : <Send size={14} />}
 				>
-					{isSending ? (
-						<RefreshCw size={14} className="animate-spin" />
-					) : (
-						<Send size={14} />
-					)}
 					<span>Отправить тест</span>
-				</button>
+				</DenteButton>
 			</form>
 
 			{sendResult && (

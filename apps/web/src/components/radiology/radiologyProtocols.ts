@@ -126,21 +126,15 @@ export function applyRadiologyProtocolToDiary(
 		params.options,
 	);
 
-	// 1. Диспетчеризация глобального события для useVisitDiaryLogic
-	if (typeof window !== "undefined") {
-		try {
-			emitClinicEvent("soap:apply-protocol", {
-						soap: {
-							statusLocalis: statement,
-							treatmentDescription: statement,
-						},
-						mode: "smart_append",
-						immediate: true,
-					});
-		} catch {
-			// ignore in testing environments without CustomEvent
-		}
-	}
+	// 1. Диспетчеризация шины клинических событий для useVisitDiaryLogic
+	emitClinicEvent("soap:apply-protocol", {
+		soap: {
+			statusLocalis: statement,
+			treatmentDescription: statement,
+		},
+		mode: "smart_append",
+		immediate: true,
+	});
 
 	// 2. Обновление формы визита в visitStore
 	try {

@@ -109,16 +109,16 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 						data-testid="cbct-volume-3d-preset-trigger"
 						title={`3D Пресет плотности (HU): ${activePresetSpec.label} (${activePresetSpec.huMin}..${activePresetSpec.huMax} HU)`}
 						aria-label={`3D Пресет: ${activePresetSpec.label}`}
-					>
-						<Layers className="w-3.5 h-3.5 text-cyan-400 transition-transform group-hover:scale-105" />
-						<span className="text-[11px] font-bold font-mono text-cyan-300 leading-none">
-							{activePresetSpec.shortLabel}
-						</span>
-						<ChevronDown
+						leftIcon={<Layers className="w-3.5 h-3.5 text-cyan-400 transition-transform group-hover:scale-105" />}
+						rightIcon={<ChevronDown
 							className={`w-2.5 h-2.5 text-zinc-400 transition-transform ${
 								isPresetOpen ? "rotate-180" : ""
 							}`}
-						/>
+						/>}
+					>
+						<span className="text-[11px] font-bold font-mono text-cyan-300 leading-none">
+							{activePresetSpec.shortLabel}
+						</span>
 					</DenteButton>
 
 					{isPresetOpen && (
@@ -170,15 +170,15 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 							: "bg-zinc-900/80 text-zinc-400 hover:text-cyan-300 hover:bg-cyan-500/20 hover:border-cyan-400/80 border border-zinc-800/80"
 					}`}
 					data-testid="cbct-btn-orientation-coronal"
-				>
-					<SkullSvgIcon
+					leftIcon={<SkullSvgIcon
 						projection="anterior"
 						className={`w-3.5 h-3.5 transition-colors ${
 							isCoronalActive
 								? "text-cyan-300"
 								: "text-zinc-400 group-hover:text-cyan-300"
 						}`}
-					/>
+					/>}
+				>
 					<span className="sr-only">Фас</span>
 				</DenteButton>
 
@@ -195,15 +195,15 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 							: "bg-zinc-900/80 text-zinc-400 hover:text-cyan-300 hover:bg-cyan-500/20 hover:border-cyan-400/80 border border-zinc-800/80"
 					}`}
 					data-testid="cbct-btn-orientation-sagittal"
-				>
-					<SkullSvgIcon
+					leftIcon={<SkullSvgIcon
 						projection="right_lateral"
 						className={`w-3.5 h-3.5 transition-colors ${
 							isSagittalActive
 								? "text-cyan-300"
 								: "text-zinc-400 group-hover:text-cyan-300"
 						}`}
-					/>
+					/>}
+				>
 					<span className="sr-only">Профиль</span>
 				</DenteButton>
 
@@ -220,15 +220,15 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 							: "bg-zinc-900/80 text-zinc-400 hover:text-cyan-300 hover:bg-cyan-500/20 hover:border-cyan-400/80 border border-zinc-800/80"
 					}`}
 					data-testid="cbct-btn-orientation-isometric"
-				>
-					<SkullSvgIcon
+					leftIcon={<SkullSvgIcon
 						projection="right_oblique"
 						className={`w-3.5 h-3.5 transition-colors ${
 							isIsometricActive
 								? "text-cyan-300"
 								: "text-zinc-400 group-hover:text-cyan-300"
 						}`}
-					/>
+					/>}
+				>
 					<span className="sr-only">3/4</span>
 				</DenteButton>
 
@@ -251,14 +251,14 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 								: "bg-zinc-900/80 text-zinc-400 hover:text-cyan-300 hover:bg-cyan-500/20 hover:border-cyan-400/80 border border-zinc-800/80"
 						}`}
 						data-testid="cbct-btn-projections-more"
-					>
-						<Compass
+						leftIcon={<Compass
 							className={`w-3.5 h-3.5 transition-colors ${
 								isExtraActive || isProjectionsMenuOpen
 									? "text-cyan-300"
 									: "text-zinc-400 group-hover:text-cyan-300"
 							}`}
-						/>
+						/>}
+					>
 						<ChevronDown
 							className={`w-2.5 h-2.5 transition-transform ${
 								isProjectionsMenuOpen ? "rotate-180" : ""
@@ -324,14 +324,14 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 					}`}
 					data-testid="cbct-btn-toggle-clipping"
 					aria-label="Срезы черепа"
-				>
-					<Scissors
+					leftIcon={<Scissors
 						className={`w-3.5 h-3.5 transition-colors ${
 							isClippingOpen || hasActiveClipping
 								? "text-cyan-300"
 								: "text-zinc-400 group-hover:text-cyan-300"
 						}`}
-					/>
+					/>}
+				>
 					<span className="sr-only">Срезы</span>
 					{hasActiveClipping && (
 						<span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_6px_rgba(6,182,212,0.9)] animate-pulse" />
@@ -360,14 +360,14 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 					aria-label={
 						implantCountMode === "quad" ? "4 импланта" : "1 имплант"
 					}
-				>
-					<CircleDot
+					leftIcon={<CircleDot
 						className={`w-3.5 h-3.5 transition-colors ${
 							implantCountMode === "quad"
 								? "text-emerald-300"
 								: "text-zinc-400 group-hover:text-emerald-300"
 						}`}
-					/>
+					/>}
+				>
 					<span
 						className={`text-[9px] font-bold font-mono px-1 py-0.2 rounded leading-none transition-colors ${
 							implantCountMode === "quad"
@@ -402,14 +402,14 @@ export const CbctVolume3DHeaderToolbar: React.FC<CbctVolume3DHeaderToolbarProps>
 					}`}
 					data-testid="cbct-volume-3d-mar-toggle"
 					aria-label="Фильтр металла MAR"
-				>
-					<Sparkles
+					leftIcon={<Sparkles
 						className={`w-3.5 h-3.5 transition-colors ${
 							isMarActive
 								? "text-cyan-300"
 								: "text-zinc-400 group-hover:text-cyan-300"
 						}`}
-					/>
+					/>}
+				>
 					<span
 						className={`absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full transition-colors ${
 							isMarActive

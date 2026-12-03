@@ -2,6 +2,7 @@ import { FileSpreadsheet, FolderTree } from "lucide-react";
 import "./SettingsPricesTab.css";
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
 import { useSettingsDerivations } from "../../useSettingsDerivations";
+import { DenteButton } from "../ui";
 import { SettingsPricesAiImportSection } from "./SettingsPricesAiImportSection";
 import {
 	PriceItemEditModal,
@@ -77,12 +78,24 @@ export function SettingsPricesTab() {
 	return (
 		<div className="pricelist-studio-container animate-fade-in">
 			<div className="pricelist-tabs-header">
-				<button type="button" className={`pricelist-tab-btn ${prices.activeTab === "catalog" ? "active" : ""}`} onClick={() => prices.setActiveTab("catalog")}>
-					<FolderTree size={18} /><span>Каталог клиники</span>
-				</button>
-				<button type="button" className={`pricelist-tab-btn ${prices.activeTab === "ai_import" ? "active" : ""}`} onClick={() => prices.setActiveTab("ai_import")}>
-					<FileSpreadsheet size={18} /><span>Импорт прайса (Excel / CSV / ИИ)</span>
-				</button>
+				<DenteButton
+					type="button"
+					variant={prices.activeTab === "catalog" ? "secondary" : "ghost"}
+					className={`pricelist-tab-btn ${prices.activeTab === "catalog" ? "active" : ""}`}
+					onClick={() => prices.setActiveTab("catalog")}
+					leftIcon={<FolderTree size={18} />}
+				>
+					<span>Каталог клиники</span>
+				</DenteButton>
+				<DenteButton
+					type="button"
+					variant={prices.activeTab === "ai_import" ? "secondary" : "ghost"}
+					className={`pricelist-tab-btn ${prices.activeTab === "ai_import" ? "active" : ""}`}
+					onClick={() => prices.setActiveTab("ai_import")}
+					leftIcon={<FileSpreadsheet size={18} />}
+				>
+					<span>Импорт прайса (Excel / CSV / ИИ)</span>
+				</DenteButton>
 			</div>
 
 			{prices.activeTab === "catalog" && (

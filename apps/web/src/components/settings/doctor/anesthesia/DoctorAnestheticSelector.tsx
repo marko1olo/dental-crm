@@ -79,8 +79,8 @@ export function DoctorAnestheticSelector({ selectedAnestheticKey, onSelectAnesth
 						onClick={() => setShowAll((prev) => !prev)}
 						className="hover:border-teal-500/50"
 						data-testid="toggle-secondary-anesthetics-btn"
+						leftIcon={<ChevronDown size={14} className={`text-teal-600 dark:text-teal-400 transition-transform duration-200 shrink-0 ${showAll ? "rotate-180" : ""}`} />}
 					>
-						<ChevronDown size={14} className={`text-teal-600 dark:text-teal-400 transition-transform duration-200 shrink-0 ${showAll ? "rotate-180" : ""}`} />
 						<span>{showAll ? "Скрыть редкие анестетики" : `Показать другие анестетики каталога (${secondary.length})`}</span>
 					</DenteButton>
 					{showAll && (

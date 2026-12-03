@@ -124,8 +124,8 @@ export function VisitActionFooter({
 										});
 									}}
 									title={`Запланировать повторный визит через ${preset.days} дн`}
+									leftIcon={<CalendarPlus className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />}
 								>
-									<CalendarPlus className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
 									<span>{preset.buttonLabel}</span>
 								</DenteButton>
 							);
@@ -144,8 +144,8 @@ export function VisitActionFooter({
 							}}
 							className="whitespace-nowrap"
 							title={`Запланировать «${recommendedProtocol.title}» через ${recommendedProtocol.defaultIntervalDays} дней`}
+							leftIcon={<FastForward className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />}
 						>
-							<FastForward className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
 							<span>
 								{recommendedProtocol.shortLabel.includes("(")
 									? recommendedProtocol.shortLabel
@@ -182,8 +182,8 @@ export function VisitActionFooter({
 							setIsFastPrintModalOpen(true);
 						}}
 						title="Распечатать дневник визита в медицинскую карту (A5 / A4 с линией отреза)"
+						leftIcon={<Printer className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />}
 					>
-						<Printer className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
 						<span>Дневник визита (вклейка)</span>
 					</DenteButton>
 					<DenteButton
@@ -195,8 +195,8 @@ export function VisitActionFooter({
 							setIsFastPrintModalOpen(true);
 						}}
 						title="Печать документов (Медкарта, Акт с чеком, Смета)"
+						leftIcon={<Printer className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />}
 					>
-						<Printer className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
 						<span>Печать (Медкарта, Акт, Смета)</span>
 					</DenteButton>
 					<DenteButton
@@ -216,8 +216,8 @@ export function VisitActionFooter({
 							})
 						}
 						title="Полировать аудиозапись/диктовку приёма с помощью ИИ"
+						leftIcon={!isTranscriptPolishing ? <Sparkles className="w-4 h-4 text-[var(--ink-muted)] shrink-0" /> : undefined}
 					>
-						{!isTranscriptPolishing && <Sparkles className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />}
 						<span>{isTranscriptPolishing ? "Обработка..." : "Полировать ИИ"}</span>
 					</DenteButton>
 					<span className="text-xs text-[var(--muted)]">{safeVisitPrimaryAction.detail}</span>
@@ -235,7 +235,7 @@ export function VisitActionFooter({
 				style={{
 					display: "block",
 					margin: "1rem 0",
-					border: "1px solid var(--glass-border)",
+					border: "none",
 					borderRadius: "12px",
 					overflow: "hidden",
 				}}

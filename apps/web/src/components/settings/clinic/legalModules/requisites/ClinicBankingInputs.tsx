@@ -66,7 +66,7 @@ export function ClinicBankingInputs({
 							checkingAccount && !accValidation.isValid ? "border-amber-500" : "border-[var(--line)]"
 						}`}
 					/>
-					<small className="text-[10px] text-[var(--muted)]">20 цифр в валюте РФ</small>
+					<small className="text-xs text-[var(--muted)]">20 цифр в валюте РФ</small>
 				</label>
 			</div>
 		</div>

@@ -80,8 +80,8 @@ export const MobileShiftQueueSection: React.FC<MobileShiftQueueSectionProps> = (
 										variant="secondary"
 										size="sm"
 										onClick={(e) => { e.stopPropagation(); onOpenPatientEmk?.(apt.patientId); }}
+										leftIcon={<FileText className="w-4 h-4 shrink-0" aria-hidden="true" />}
 									>
-										<FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
 										<span>ЭМК</span>
 									</DenteButton>
 								) : apt.statusKey === "payment" ? (
@@ -90,8 +90,8 @@ export const MobileShiftQueueSection: React.FC<MobileShiftQueueSectionProps> = (
 										variant="secondary"
 										size="sm"
 										onClick={(e) => { e.stopPropagation(); onOpenCashCheckout?.(apt.patientId); }}
+										leftIcon={<CreditCard className="w-4 h-4 shrink-0" aria-hidden="true" />}
 									>
-										<CreditCard className="w-4 h-4 shrink-0" aria-hidden="true" />
 										<span>Чек</span>
 									</DenteButton>
 								) : (

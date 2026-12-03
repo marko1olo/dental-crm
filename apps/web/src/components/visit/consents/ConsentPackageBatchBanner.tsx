@@ -52,8 +52,8 @@ export function ConsentPackageBatchBanner({
 						onClick={onPrintTodayPackage}
 						className="vct-btn vct-btn-primary"
 						title="Сформировать и отправить на печать единый комплекс документов на сегодня"
+						leftIcon={<Printer className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<Printer className="w-3.5 h-3.5 shrink-0" />
 						<span>Печать пакета на сегодня ({unsignedRequiredItems.length})</span>
 					</DenteButton>
 					<DenteButton
@@ -63,8 +63,8 @@ export function ConsentPackageBatchBanner({
 						onClick={onMarkAllRequiredTodaySigned}
 						className="vct-btn vct-btn-success"
 						title="Отметить: пациент лично подписал бумажный пакет у кресла или на стойке"
+						leftIcon={<CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
 						<span>Отметить пакет: Подписано на бумаге</span>
 					</DenteButton>
 					<DenteButton
@@ -74,8 +74,8 @@ export function ConsentPackageBatchBanner({
 						onClick={onOpenInformedConsentModal}
 						className="vct-btn vct-btn-secondary"
 						title="Открыть каталог согласий на лечение (печать бланков или подпись на экране при наличии планшета)"
+						leftIcon={<FileText className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<FileText className="w-3.5 h-3.5 shrink-0" />
 						<span>Бланки / Экран</span>
 					</DenteButton>
 				</div>
@@ -106,8 +106,8 @@ export function ConsentPackageBatchBanner({
 					onClick={onPrintTodayPackage}
 					className="vct-btn vct-btn-secondary"
 					title="Распечатать повторную копию комплекта согласий"
+					leftIcon={<Printer className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<Printer className="w-3.5 h-3.5 shrink-0" />
 					<span>Повторная печать комплекта</span>
 				</DenteButton>
 			</div>

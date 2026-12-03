@@ -93,7 +93,7 @@ export const ImplantRidgeMorphometryCard: React.FC<ImplantRidgeMorphometryCardPr
 				</span>
 				<div className="flex items-center gap-1">
 					<DenteButton variant={isEditing043 ? "primary" : "secondary"} size="sm" onClick={() => setIsEditing043((prev) => !prev)} className="h-6 min-h-0 px-2 py-0.5 text-xs font-semibold" data-testid="cbct-ridge-edit-043-toggle-btn">{isEditing043 ? "Свернуть" : "Текст протокола"}</DenteButton>
-					<DenteButton variant="secondary" size="sm" onClick={handleExport043} className="h-6 min-h-0 px-2.5 py-0.5 text-xs font-semibold gap-1 shrink-0" data-testid="cbct-ridge-export-043-btn"><FileText className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" /><span>В медкарту</span></DenteButton>
+					<DenteButton variant="secondary" size="sm" onClick={handleExport043} className="h-6 min-h-0 px-2.5 py-0.5 text-xs font-semibold gap-1 shrink-0" data-testid="cbct-ridge-export-043-btn" leftIcon={<FileText className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}><span>В медкарту</span></DenteButton>
 				</div>
 			</div>
 

@@ -51,8 +51,8 @@ export const ClinicalPresetsHeader: React.FC<ClinicalPresetsHeaderProps> = ({
 						className="font-bold hover:border-[var(--teal)]"
 						data-testid="btn-open-soap-templates-modal-bar"
 						title="Полный реестр клинических протоколов Минздрава РФ (1 142 протокола)"
+						leftIcon={<BookOpen className="w-3.5 h-3.5 shrink-0 text-[var(--teal)]" />}
 					>
-						<BookOpen className="w-3.5 h-3.5 shrink-0 text-[var(--teal)]" />
 						<span className="hidden md:inline">Реестр протоколов (1 142)</span>
 					</DenteButton>
 				)}
@@ -65,8 +65,8 @@ export const ClinicalPresetsHeader: React.FC<ClinicalPresetsHeaderProps> = ({
 						className="font-bold hover:border-[var(--teal)]"
 						data-testid="btn-quick-add-from-pricelist"
 						title="Каталог услуг"
+						leftIcon={<PlusCircle className="w-3.5 h-3.5 shrink-0 text-[var(--muted)]" />}
 					>
-						<PlusCircle className="w-3.5 h-3.5 shrink-0 text-[var(--muted)]" />
 						<span className="hidden md:inline">Каталог услуг</span>
 					</DenteButton>
 				)}
@@ -78,8 +78,8 @@ export const ClinicalPresetsHeader: React.FC<ClinicalPresetsHeaderProps> = ({
 					className="font-bold hover:border-[var(--teal)]"
 					data-testid="btn-toggle-presets-bar-collapse"
 					title={isCollapsed ? "Развернуть клинические протоколы" : "Свернуть панель протоколов"}
+					leftIcon={isCollapsed ? <ChevronDown className="w-3.5 h-3.5 shrink-0 text-[var(--teal)]" /> : <ChevronUp className="w-3.5 h-3.5 shrink-0 text-[var(--muted)]" />}
 				>
-					{isCollapsed ? <ChevronDown className="w-3.5 h-3.5 shrink-0 text-[var(--teal)]" /> : <ChevronUp className="w-3.5 h-3.5 shrink-0 text-[var(--muted)]" />}
 					<span className="hidden sm:inline">{isCollapsed ? "Развернуть" : "Свернуть"}</span>
 				</DenteButton>
 			</div>

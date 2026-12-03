@@ -91,7 +91,7 @@
 	font-size: 12px;
 	touch-action: manipulation;
 }
-@media (max-width: 767px) {
+@media (max-width: 768px) {
 	.odontogram-toolbar {
 		flex-wrap: wrap;
 		height: auto;
@@ -112,20 +112,18 @@
 		padding-right: 0;
 	}
 	.odontogram-toolbar__segmented {
+		flex-wrap: wrap;
+		height: auto;
 		max-width: 100%;
-		overflow-x: auto;
-		scrollbar-width: none;
-		-webkit-overflow-scrolling: touch;
+		overflow-x: visible;
 	}
-	.odontogram-toolbar__segmented::-webkit-scrollbar {
-		display: none;
-	}
+	.odontogram-toolbar__segment-btn,
 	.odontogram-toolbar__btn,
 	.odontogram-tools-trigger-btn {
 		min-height: 44px;
 		height: 44px;
 		max-height: none;
-		padding: 0 12px;
+		padding: 0 10px;
 	}
 }
 @media (max-width: 768px) {

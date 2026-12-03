@@ -21,8 +21,8 @@ export function DoctorCbctModalFooter({
 					onClick={onResetCanonical}
 					className="px-3 rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] text-xs font-semibold gap-1.5"
 					title="Сбросить все параметры на канон (4025 HU / 525 HU)"
+					leftIcon={<RotateCcw size={14} className="shrink-0" />}
 				>
-					<RotateCcw size={14} className="shrink-0" />
 					<span>Сбросить на канон (4025/525)</span>
 				</DenteButton>
 			</div>
@@ -40,8 +40,8 @@ export function DoctorCbctModalFooter({
 					variant="primary"
 					onClick={onSaveDefaults}
 					className="px-5 rounded-xl text-xs font-bold gap-1.5 shadow-sm"
+					leftIcon={<Check size={14} className="stroke-[3] shrink-0" />}
 				>
-					<Check size={14} className="stroke-[3] shrink-0" />
 					<span>Сохранить как мой дефолт</span>
 				</DenteButton>
 			</div>

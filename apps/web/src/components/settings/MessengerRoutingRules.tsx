@@ -1,5 +1,6 @@
 import React from "react";
 import { Plus, Trash2 } from "lucide-react";
+import { DenteButton } from "../ui";
 
 interface RoutingRule {
 	intent: string;
@@ -171,22 +172,24 @@ export function MessengerRoutingRules({
 								</option>
 							))}
 						</select>
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => removeRule(i)}
 							className="routing-rule-remove"
 							aria-label="Удалить правило"
 						>
 							<Trash2 size={14} />
-						</button>
+						</DenteButton>
 					</div>
 				))}
 
 			{INTENTS.length > routing.rules.length && (
-				<button type="button" onClick={addRule} className="routing-add-rule">
-					<Plus size={14} />
+				<DenteButton type="button" variant="secondary" size="sm" onClick={addRule} className="routing-add-rule" leftIcon={<Plus size={14} />}>
 					Добавить правило
-				</button>
+				
+				</DenteButton>
 			)}
 		</div>
 	);

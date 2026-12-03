@@ -61,8 +61,8 @@ export const FamilyBalanceCard: React.FC<FamilyBalanceCardProps> = ({
 						data-testid="btn-family-tax-certificate"
 						className="px-3 text-xs font-medium gap-1.5 self-start sm:self-auto shadow-2xs"
 						title="Оформить единую справку на вычет для семьи"
+						leftIcon={<FileCheck className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
 					>
-						<FileCheck className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 						<span>Справка для налогового вычета (13% НДФЛ)</span>
 					</DenteButton>
 				)}

@@ -1,5 +1,6 @@
 import React from "react";
 import { Camera, ChevronDown, ChevronRight, Folder, RefreshCw } from "lucide-react";
+import { DenteButton } from "../../ui";
 import {
 	HARDWARE_CATEGORY_LABELS,
 	HARDWARE_PROTOCOL_LABELS,
@@ -60,30 +61,37 @@ export const HardwareDeviceRow: React.FC<Props> = ({
 			</div>
 
 			<div className="hw-device-header-right">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					className={`hw-btn-test-connection ${dev.status}`}
 					onClick={onTestConnection}
 					title="Проверить связь с аппаратом"
+					leftIcon={<RefreshCw size={13} className={isTesting ? "animate-spin" : ""} />}
 				>
-					<RefreshCw size={13} className={isTesting ? "animate-spin" : ""} />
 					{statusLabel}
-				</button>
+				</DenteButton>
 
 				{isDemoShowcaseMode() && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						className="hw-btn-compact"
 						onClick={onSimulateScan}
 						title="Сгенерировать тестовый снимок в карту пациента (только в демонстрационном режиме)"
+						leftIcon={<Camera size={13} />}
 					>
-						<Camera size={13} />
 						Тест снимка
-					</button>
+					
+					</DenteButton>
 				)}
 
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					className="hw-btn-compact"
 					aria-label={isExpanded ? "Свернуть настройки" : "Развернуть настройки"}
 					onClick={(e) => {
@@ -92,7 +100,7 @@ export const HardwareDeviceRow: React.FC<Props> = ({
 					}}
 				>
 					{isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

@@ -111,8 +111,8 @@ export const MobileShiftCashInSheet: React.FC<MobileShiftCashInSheetProps> = ({
 						onClick={handleConfirmCashIn}
 						aria-busy={isSubmittingCashIn}
 						data-testid="btn-confirm-cash-in"
+						leftIcon={<Check className="w-4 h-4 shrink-0" />}
 					>
-						<Check className="w-4 h-4 shrink-0" />
 						<span>Внести {money(cashInAmount)} в кассу</span>
 					</DenteButton>
 				</div>

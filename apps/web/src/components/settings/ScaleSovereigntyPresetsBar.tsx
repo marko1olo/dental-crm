@@ -23,6 +23,7 @@ import {
 	User,
 } from "lucide-react";
 import { useState } from "react";
+import { DenteButton } from "../ui";
 import {
 	applyWorkspacePreset,
 	saveWorkspaceFlags,
@@ -210,10 +211,17 @@ export function ScaleSovereigntyPresetsBar() {
 				"success",
 			);
 		} catch (error) {
+			const errStatus =
+				typeof error === "object" &&
+				error !== null &&
+				"status" in error &&
+				typeof error.status === "number"
+					? error.status
+					: null;
 			showToast(
 				actionFailureToast(
 					"Ошибка переключения масштаба",
-					(error as { status?: number })?.status ?? null,
+					errStatus,
 				),
 				"error",
 			);
@@ -324,14 +332,15 @@ export function ScaleSovereigntyPresetsBar() {
 								)}
 							</div>
 
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
 								onClick={() => void handleApplyPreset(preset)}
 								disabled={isActive || isApplying}
-								className={`w-full mt-2 h-9 min-h-[36px] px-3.5 rounded-xl text-[13px] font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+								className={`w-full mt-2 ${
 									isActive
-										? "bg-[var(--paper-soft)] text-[var(--primary)] border border-[var(--line)] cursor-default"
-										: "bg-[var(--primary)] hover:bg-[var(--primary-strong)] text-white shadow-xs"
+										? "text-[var(--primary)] opacity-80"
+										: "border-[var(--primary)]/40 text-[var(--primary)] hover:bg-[var(--teal-soft)]"
 								}`}
 							>
 								{isApplying ? (
@@ -350,7 +359,7 @@ export function ScaleSovereigntyPresetsBar() {
 										<span>Включить профиль</span>
 									</>
 								)}
-							</button>
+							</DenteButton>
 						</div>
 					);
 				})}

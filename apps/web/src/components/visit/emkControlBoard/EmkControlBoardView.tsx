@@ -115,8 +115,8 @@ export function EmkControlBoardView({ board }: EmkControlBoardViewProps) {
 						onClick={handleBatchApproveAllEligible}
 						loading={batchSubmitting}
 						className="min-h-[44px] md:min-h-0 shadow-sm"
+						leftIcon={<Zap className="w-4 h-4 shrink-0" />}
 					>
-						<Zap className="w-4 h-4 shrink-0" />
 						{batchSubmitting
 							? "Утверждение..."
 							: `Утвердить проверенные карты (${metrics.instantApprovalEligibleCount})`}

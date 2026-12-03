@@ -130,8 +130,8 @@ export const CtSelectorDropzoneSection: React.FC<CtSelectorDropzoneSectionProps>
 						onClick={() => zipInputRef.current?.click()}
 						className="px-3 font-bold"
 						data-testid="btn-pick-zip-archive"
+						leftIcon={<FileArchive size={14} />}
 					>
-						<FileArchive size={14} />
 						<span>Выбрать ZIP-архив</span>
 					</DenteButton>
 
@@ -142,8 +142,8 @@ export const CtSelectorDropzoneSection: React.FC<CtSelectorDropzoneSectionProps>
 						onClick={() => folderInputRef.current?.click()}
 						className="px-3 font-semibold"
 						data-testid="btn-pick-dicom-folder"
+						leftIcon={<Folder size={14} />}
 					>
-						<Folder size={14} />
 						<span>Выбрать папку DICOM</span>
 					</DenteButton>
 
@@ -154,8 +154,8 @@ export const CtSelectorDropzoneSection: React.FC<CtSelectorDropzoneSectionProps>
 						onClick={() => filesInputRef.current?.click()}
 						className="px-3 font-semibold"
 						data-testid="btn-pick-dcm-files"
+						leftIcon={<Scan size={14} />}
 					>
-						<Scan size={14} />
 						<span>Файлы .dcm</span>
 					</DenteButton>
 				</div>

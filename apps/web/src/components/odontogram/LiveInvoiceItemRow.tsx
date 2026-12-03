@@ -69,8 +69,8 @@ export const LiveInvoiceItemRow: React.FC<LiveInvoiceItemRowProps> = ({
 						onClick={() => onExcludeItem(itemKey)}
 						className="text-rose-500 hover:text-rose-600 ml-1"
 						title="Исключить из сметы"
+						leftIcon={<Trash2 className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<Trash2 className="w-3.5 h-3.5 shrink-0" />
 						<span>Убрать</span>
 					</DenteButton>
 				</div>

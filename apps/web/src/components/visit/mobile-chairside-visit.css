@@ -1,7 +1,7 @@
 /**
  * apps/web/src/components/visit/mobile-chairside-visit.css
  * DENTE Dental CRM — Sovereign Mobile Chairside Visit Workspace (Apple iOS HIG)
- * Master Facade: decomposed into modular CSS architecture per Mandate 8b (<= 120 lines each)
+ * Master Facade: decomposed into modular CSS architecture per Mandate 8b (<= 120 lines each, HIG touch targets)
  */
 @import "./chairsideStyles/chairsideLayout.css";
 @import "./chairsideStyles/chairsideHeader.css";

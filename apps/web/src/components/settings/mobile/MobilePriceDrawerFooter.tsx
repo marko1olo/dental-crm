@@ -25,8 +25,8 @@ export const MobilePriceDrawerFooter: React.FC<MobilePriceDrawerFooterProps> = (
 				disabled={isSaving}
 				className="w-full min-h-[52px] rounded-xl text-base font-semibold shadow-md gap-2"
 				data-testid="btn-save-mobile-price"
+				leftIcon={isSaving ? <Loader2 className="w-4 h-4 shrink-0 animate-spin" /> : undefined}
 			>
-				{isSaving && <Loader2 className="w-4 h-4 shrink-0 animate-spin" />}
 				<span>{isSaving ? "Сохранение..." : isNew ? "Добавить услугу" : "Сохранить изменения"}</span>
 			</DenteButton>
 
@@ -40,8 +40,8 @@ export const MobilePriceDrawerFooter: React.FC<MobilePriceDrawerFooterProps> = (
 					}}
 					className="w-full min-h-[44px] h-11 rounded-xl text-sm font-medium text-[var(--danger,#e11d48)] hover:bg-[var(--danger-soft,rgba(225,29,72,0.1))] gap-2"
 					data-testid="btn-delete-mobile-price"
+					leftIcon={isDeleting ? <Loader2 className="w-4 h-4 shrink-0 animate-spin" /> : <Trash2 className="w-4 h-4 shrink-0" />}
 				>
-					{isDeleting ? <Loader2 className="w-4 h-4 shrink-0 animate-spin" /> : <Trash2 className="w-4 h-4 shrink-0" />}
 					<span>{isDeleting ? "Удаление..." : "Удалить услугу из прейскуранта"}</span>
 				</DenteButton>
 			)}

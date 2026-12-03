@@ -168,8 +168,8 @@ export function VisitEmkInteractiveStage({
 							}}
 							className="mobile-norm-action-btn mb-2 w-full justify-start"
 							data-testid="btn-mobile-norm-step1"
+							leftIcon={<Check className="w-4 h-4 shrink-0" />}
 						>
-							<Check className="w-4 h-4 shrink-0" />
 							<span>Норма: Жалоб нет, соматически здоров</span>
 						</DenteButton>
 						<div className="horizontal-chip-scroller mb-1">
@@ -224,8 +224,8 @@ export function VisitEmkInteractiveStage({
 							}}
 							className="mobile-norm-action-btn mb-2 w-full justify-start"
 							data-testid="btn-mobile-norm-step2"
+							leftIcon={<Check className="w-4 h-4 shrink-0" />}
 						>
-							<Check className="w-4 h-4 shrink-0" />
 							<span>Норма: Слизистая розовая, КПУ норма</span>
 						</DenteButton>
 						<div className="horizontal-chip-scroller mb-1">
@@ -312,8 +312,8 @@ export function VisitEmkInteractiveStage({
 								}}
 								className="mobile-norm-action-btn mb-2 w-full justify-start"
 								data-testid="btn-mobile-norm-step3"
+								leftIcon={<Check className="w-4 h-4 shrink-0" />}
 							>
-								<Check className="w-4 h-4 shrink-0" />
 								<span>Норма: Стоматологический осмотр</span>
 							</DenteButton>
 							<div className="horizontal-chip-scroller mb-1">
@@ -359,8 +359,8 @@ export function VisitEmkInteractiveStage({
 								}}
 								className="mobile-norm-action-btn mb-2 w-full justify-start"
 								data-testid="btn-mobile-norm-step4"
+								leftIcon={<Check className="w-4 h-4 shrink-0" />}
 							>
-								<Check className="w-4 h-4 shrink-0" />
 								<span>Норма: Профосмотр, профгигиена</span>
 							</DenteButton>
 							<div className="horizontal-chip-scroller mb-1">

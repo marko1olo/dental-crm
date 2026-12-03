@@ -51,7 +51,9 @@ export function IntakePatientsCardGridColumn({
 				<div className="p-6 rounded-2xl border border-dashed border-[var(--line)] bg-[var(--paper-soft)]/40 text-center space-y-2">
 					<AlertTriangle size={22} className="mx-auto text-amber-500" />
 					<div className="text-sm font-bold text-[var(--ink)]">
-						Пациент «{searchQuery}» не найден
+						{searchQuery.trim()
+							? `Пациент «${searchQuery}» не найден`
+							: "В базе клиники пока нет пациентов"}
 					</div>
 				</div>
 			) : (

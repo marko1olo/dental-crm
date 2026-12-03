@@ -22,6 +22,7 @@ export const MobileSettingsRootView: React.FC<MobileSettingsRootViewProps> = ({
 	const { dashboard } = appLogic;
 	const [searchQuery, setSearchQuery] = useState("");
 	const [selectedCategory, setSelectedCategory] = useState<string>("all");
+	const [expandedGroupId, setExpandedGroupId] = useState<string>("");
 	const capabilities = useClinicCapabilities(dashboard?.clinicSettings?.profile?.mode);
 
 	const clinicName = dashboard?.clinicSettings?.profile?.clinicName || dashboard?.clinicName || "Стоматология ДЕНТЕ";
@@ -78,6 +79,9 @@ export const MobileSettingsRootView: React.FC<MobileSettingsRootViewProps> = ({
 			<MobileSettingsGroupedList
 				filteredGroups={filteredGroups}
 				onSelectSection={onSelectSection}
+				forceExpandAll={selectedCategory !== "all" || Boolean(searchQuery.trim())}
+				expandedGroupId={expandedGroupId}
+				onToggleGroup={(groupId) => setExpandedGroupId((prev) => (prev === groupId ? "" : groupId))}
 			/>
 		</div>
 	);

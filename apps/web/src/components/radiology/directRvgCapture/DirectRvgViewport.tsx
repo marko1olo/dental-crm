@@ -156,8 +156,8 @@ export const DirectRvgViewport: React.FC<DirectRvgViewportProps> = ({
 								}}
 								className="rvg-empty-btn-primary"
 								title="Мгновенный захват <50мс без искусственных задержек"
+								leftIcon={<Zap className="w-4 h-4 fill-current" />}
 							>
-								<Zap className="w-4 h-4 fill-current" />
 								<span>Захват снимка (Space) · &lt;50мс</span>
 							</DenteButton>
 							<DenteButton
@@ -169,8 +169,8 @@ export const DirectRvgViewport: React.FC<DirectRvgViewportProps> = ({
 									onUploadClick();
 								}}
 								className="rvg-empty-btn-secondary"
+								leftIcon={<UploadCloud className="w-4 h-4 text-teal-400" />}
 							>
-								<UploadCloud className="w-4 h-4 text-teal-400" />
 								<span>Загрузить с диска</span>
 							</DenteButton>
 							{isDemo && (

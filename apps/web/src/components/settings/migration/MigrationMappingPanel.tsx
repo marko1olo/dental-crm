@@ -130,7 +130,14 @@ export function MigrationMappingPanel(props: {
 								header: "Решение",
 								render: (column) => (
 									<div className="inline-flex items-center gap-2" title={column.rationale}>
-										<DenteBadge tone={column.decidedBy === "exact" ? "success" : "info"}>
+										<DenteBadge
+											tone={
+												column.decidedBy === "deterministic" ||
+												column.decidedBy === "vendor_profile"
+													? "success"
+													: "info"
+											}
+										>
 											{DECISION_TITLES[column.decidedBy] ?? column.decidedBy}
 										</DenteBadge>
 										<span className="font-mono text-xs text-[var(--muted)]">

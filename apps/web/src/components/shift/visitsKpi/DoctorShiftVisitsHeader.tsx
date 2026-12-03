@@ -29,8 +29,8 @@ export const DoctorShiftVisitsHeader: React.FC<DoctorShiftVisitsHeaderProps> = (
 					onClick={onOpenQueueBoardModal}
 					title="Открыть интерактивную доску очереди и ТВ-табло"
 					data-testid="btn-open-today-queue-board"
+					leftIcon={<Monitor className="w-4 h-4 shrink-0" aria-hidden="true" />}
 				>
-					<Monitor className="w-4 h-4 shrink-0" aria-hidden="true" />
 					<span>Доска очереди</span>
 				</DenteButton>
 			)}
@@ -40,8 +40,8 @@ export const DoctorShiftVisitsHeader: React.FC<DoctorShiftVisitsHeaderProps> = (
 					variant="secondary"
 					onClick={onOpenSchedule}
 					title="Перейти к полной сетке расписания"
+					leftIcon={<Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />}
 				>
-					<Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />
 					<span>В расписание</span>
 				</DenteButton>
 			)}

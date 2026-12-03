@@ -4,6 +4,7 @@ import type React from "react";
 import { DoctorSnilsValidationWidget } from "../DoctorSnilsValidationWidget";
 import { CREATABLE_STAFF_ROLES, staffRoleTitle } from "../settingsInviteRoles";
 import type { SettingsAccessHeaders } from "../staffMutationRequest";
+import { DenteButton } from "../../ui";
 import { useStaffAddForm } from "./useStaffAddForm";
 
 interface StaffAddFormProps {
@@ -71,13 +72,16 @@ export const StaffAddForm: React.FC<StaffAddFormProps> = ({ accessHeaders, loadD
 					<DoctorSnilsValidationWidget initialSnils={snils} onValidSnils={(val) => setSnils(val)} />
 				)}
 				<div className="pt-2">
-					<button
-						className="primary-button w-full h-10 min-h-[44px] rounded-xl text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+					<DenteButton
+						variant="primary"
+						clinicalAutonomy={false}
+						className="w-full min-h-[44px] sm:min-h-[36px]"
 						type="submit"
 						disabled={loading}
+						leftIcon={<ShieldCheck size={16} />}
 					>
-						<ShieldCheck size={16} /> Создать сотрудника
-					</button>
+						<span>Создать сотрудника</span>
+					</DenteButton>
 				</div>
 			</form>
 		</article>

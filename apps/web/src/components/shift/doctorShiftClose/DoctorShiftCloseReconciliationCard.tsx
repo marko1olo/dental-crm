@@ -118,8 +118,8 @@ export const DoctorShiftCloseReconciliationCard: React.FC<DoctorShiftCloseReconc
 						className={isEncashmentDone ? "!bg-[var(--teal-surface)] !text-[var(--primary-text,var(--primary))] !border-[var(--primary)]/30" : ""}
 						title="Сформировать чистый акт передачи денег владельцу клиники или банку"
 						data-testid="btn-modal-encashment"
+						leftIcon={<Wallet className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
 					>
-						<Wallet className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 						<span>
 							{isEncashmentDone
 								? "✓ Выручка инкассирована (акт сформирован)"

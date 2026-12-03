@@ -40,7 +40,7 @@ export const ClinicRequisitesCard: React.FC<ClinicRequisitesCardProps> = ({
 
 	return (
 		<article
-			className="p-4 sm:p-5 rounded-2xl bg-[var(--paper)] border border-[var(--line)] space-y-5"
+			className="p-4 sm:p-5 rounded-2xl bg-[var(--paper-soft)]/50 space-y-5"
 			data-testid="clinic-requisites-card"
 		>
 			<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pb-3 border-b border-[var(--line)]">

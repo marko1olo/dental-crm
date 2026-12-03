@@ -1,5 +1,6 @@
 import React from "react";
 import { Printer, RefreshCw, RotateCcw } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import type { CircuitBreakerTelemetry } from "../../../../services/hardware/hardwareTypes.js";
 
 interface Props {
@@ -38,45 +39,53 @@ export const KktActionToolbar: React.FC<Props> = ({
 			}}
 		>
 			<div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px" }}>
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="sm"
 					className="hw-btn-compact primary"
 					onClick={onCheckHealth}
 					data-testid="kkt-btn-check-health"
+					leftIcon={<RefreshCw size={13} className={isChecking ? "animate-spin" : ""} />}
 				>
-					<RefreshCw size={13} className={isChecking ? "animate-spin" : ""} />
 					<span>Проверить связь с ККТ</span>
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					className="hw-btn-compact"
 					onClick={onPrintTestReceipt}
 					data-testid="kkt-btn-print-test"
+					leftIcon={<Printer size={13} className={isPrinting ? "animate-spin" : ""} />}
 				>
-					<Printer size={13} className={isPrinting ? "animate-spin" : ""} />
 					<span>Печать тестового чека (10.00 руб.)</span>
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					className="hw-btn-compact"
 					onClick={onSaveConfig}
 				>
 					Сохранить параметры
-				</button>
+				</DenteButton>
 
 				{circuitTelemetry.state === "OPEN" && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						className="hw-btn-compact"
 						style={{ color: "var(--amber, orange)", borderColor: "rgba(245, 158, 11, 0.4)" }}
 						onClick={onResetCircuitBreaker}
 						title="Сбросить защиту от сбоев после восстановления связи"
+						leftIcon={<RotateCcw size={13} />}
 					>
-						<RotateCcw size={13} />
 						<span>Сброс Circuit Breaker (OPEN)</span>
-					</button>
+					</DenteButton>
 				)}
 			</div>
 

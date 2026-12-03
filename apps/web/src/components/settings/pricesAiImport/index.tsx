@@ -5,6 +5,7 @@ import "../SettingsPricesTab.css";
 import { PricesImportActionToolbar } from "./PricesImportActionToolbar";
 import { PricesImportDropzone } from "./PricesImportDropzone";
 import { PricesMatchingReviewTable } from "./PricesMatchingReviewTable";
+import { DenteButton } from "../../ui";
 import type { SettingsPricesAiImportSectionProps } from "./types";
 import { usePricesAiImport } from "./usePricesAiImport";
 
@@ -56,7 +57,7 @@ export const SettingsPricesAiImportSection: React.FC<
 						<FileSpreadsheet size={24} />
 					</div>
 					<div className="pricelist-section-title">
-						<h3>Пакетный импорт прейскуранта (Excel & CSV)</h3>
+						<h3>Пакетный импорт прейскуранта (Excel и CSV)</h3>
 						<p>
 							Автоматическое сопоставление с каталогом медицинских услуг, защита от дубликатов и
 							поддержка форматов Excel, CSV, XML и таблиц МИС.
@@ -123,7 +124,7 @@ export const SettingsPricesAiImportSection: React.FC<
 						display: "flex",
 						alignItems: "center",
 						justifyContent: "center",
-						zIndex: 9999,
+						zIndex: 50,
 						padding: "16px",
 					}}
 				>
@@ -157,13 +158,16 @@ export const SettingsPricesAiImportSection: React.FC<
 									Интеллектуальное сопоставление с официальным каталогом услуг
 								</h3>
 							</div>
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								className="icon-button"
 								onClick={() => setIsDiffModalOpen(false)}
+								aria-label="Закрыть окно сопоставления"
 							>
 								<X size={18} />
-							</button>
+							</DenteButton>
 						</div>
 
 						<div style={{ flex: 1, overflow: "hidden" }}>

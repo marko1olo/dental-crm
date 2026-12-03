@@ -90,8 +90,8 @@ describe("Red Team Inquisitor: Patient Registry & Somatic Autonomy", () => {
 		const visitBtn = createHtml.match(/<button[^>]*data-testid="patient-creation-submit-and-visit-btn"[^>]*>/);
 		assert.ok(submitBtn, "Must render patient-creation-submit-btn");
 		assert.ok(visitBtn, "Must render patient-creation-submit-and-visit-btn");
-		assert.equal(/\bdisabled\b/.test(submitBtn[0]), false, "Create button must never be disabled");
-		assert.equal(/\bdisabled\b/.test(visitBtn[0]), false, "Create-and-visit button must never be disabled");
+		assert.equal(/\sdisabled(?:=|\s|>)/.test(submitBtn[0]), false, "Create button must never be disabled");
+		assert.equal(/\sdisabled(?:=|\s|>)/.test(visitBtn[0]), false, "Create-and-visit button must never be disabled");
 		assert.ok(submitBtn[0].includes("bg-[var(--primary)]"), "Single primary CTA uses var(--primary)");
 
 		const editHtml = renderToStaticMarkup(
@@ -106,7 +106,7 @@ describe("Red Team Inquisitor: Patient Registry & Somatic Autonomy", () => {
 		);
 		const saveBtn = editHtml.match(/<button[^>]*data-testid="btn-save-patient-card"[^>]*>/);
 		assert.ok(saveBtn);
-		assert.equal(/\bdisabled\b/.test(saveBtn[0]), false, "Save button must stay unblocked even while saving");
+		assert.equal(/\sdisabled(?:=|\s|>)/.test(saveBtn[0]), false, "Save button must stay unblocked even while saving");
 		assert.ok(editHtml.includes("Сохранение..."));
 	});
 

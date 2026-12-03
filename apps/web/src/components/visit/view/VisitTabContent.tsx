@@ -130,8 +130,8 @@ export function VisitTabContent({
 									setIsPresenterModalOpen(true);
 								}}
 								data-testid="btn-open-treatment-presenter-from-visit"
+								leftIcon={<Tablet className="w-3.5 h-3.5 shrink-0" />}
 							>
-								<Tablet className="w-3.5 h-3.5 shrink-0" />
 								<span>Презентация вариантов лечения</span>
 							</DenteButton>
 							<DenteButton
@@ -140,8 +140,8 @@ export function VisitTabContent({
 								size="sm"
 								onClick={handlePrintEstimateFast}
 								data-testid="btn-plan-tab-print-estimate"
+								leftIcon={<Calculator className="w-3.5 h-3.5 shrink-0" />}
 							>
-								<Calculator className="w-3.5 h-3.5 shrink-0" />
 								<span>Печать сметы</span>
 							</DenteButton>
 						</div>

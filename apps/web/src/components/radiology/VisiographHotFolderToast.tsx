@@ -180,8 +180,8 @@ export const VisiographHotFolderToast: React.FC<VisiographHotFolderToastProps> =
 					onClick={handleConfirmLink}
 					data-testid="btn-link-to-tooth"
 					className="flex-1 gap-1 text-[11px] sm:text-[12px] px-2 sm:px-3 whitespace-nowrap shadow-xs"
+					leftIcon={<Check className="h-3.5 w-3.5 stroke-[2.5] shrink-0" />}
 				>
-					<Check className="h-3.5 w-3.5 stroke-[2.5] shrink-0" />
 					<span>Привязать к зубу {targetTooth}</span>
 					<kbd
 						className="ml-1 hidden sm:inline rounded px-1 py-0.5 text-[10px] font-mono opacity-80"
@@ -200,8 +200,8 @@ export const VisiographHotFolderToast: React.FC<VisiographHotFolderToastProps> =
 						data-testid="btn-open-in-viewer"
 						className="flex-1 sm:flex-initial gap-1 text-[11px] sm:text-[12px] font-medium px-2 sm:px-2.5 whitespace-nowrap"
 						title="Открыть снимок во вьюере для детальной обработки"
+						leftIcon={<Eye className="h-3.5 w-3.5 text-[var(--muted)] shrink-0" />}
 					>
-						<Eye className="h-3.5 w-3.5 text-[var(--muted)] shrink-0" />
 						<span>Во вьюере</span>
 					</DenteButton>
 
@@ -213,8 +213,8 @@ export const VisiographHotFolderToast: React.FC<VisiographHotFolderToastProps> =
 						data-testid="btn-toast-add-bill"
 						className="flex-1 sm:flex-initial gap-1 text-[11px] sm:text-[12px] font-medium px-2 whitespace-nowrap"
 						title="Добавить услугу снимка в кассовый чек"
+						leftIcon={<CreditCard className="h-3.5 w-3.5 text-[var(--muted)] shrink-0" />}
 					>
-						<CreditCard className="h-3.5 w-3.5 text-[var(--muted)] shrink-0" />
 						<span>{isBilled ? "✓ В чеке" : "+ Чек"}</span>
 					</DenteButton>
 				</div>

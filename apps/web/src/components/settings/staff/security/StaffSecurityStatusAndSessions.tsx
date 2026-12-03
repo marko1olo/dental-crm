@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { denteAdminSecretRequestHeaders } from "../../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { showToast } from "../../../GlobalToast";
+import { DenteButton } from "../../../ui";
 
 interface Props {
 	staffMember: StaffProfileExtended;
@@ -27,8 +28,16 @@ export const StaffSecurityStatusAndSessions: React.FC<Props> = ({ staffMember, o
 			if (!res.ok) {
 				let msg = "Не удалось изменить статус сотрудника";
 				try {
-					const errJson = (await res.json()) as { message?: string };
-					if (errJson?.message) msg = errJson.message;
+					const errJson: unknown = await res.json();
+					if (
+						typeof errJson === "object" &&
+						errJson !== null &&
+						"message" in errJson &&
+						typeof errJson.message === "string" &&
+						errJson.message
+					) {
+						msg = errJson.message;
+					}
 				} catch (parseErr) {
 					clientLogger.warn("[StaffSecurityStatusAndSessions] Non-JSON error on profile update", parseErr);
 				}
@@ -55,8 +64,16 @@ export const StaffSecurityStatusAndSessions: React.FC<Props> = ({ staffMember, o
 			if (!res.ok) {
 				let msg = "Не удалось завершить сессию сотрудника";
 				try {
-					const errJson = (await res.json()) as { message?: string };
-					if (errJson?.message) msg = errJson.message;
+					const errJson: unknown = await res.json();
+					if (
+						typeof errJson === "object" &&
+						errJson !== null &&
+						"message" in errJson &&
+						typeof errJson.message === "string" &&
+						errJson.message
+					) {
+						msg = errJson.message;
+					}
 				} catch (parseErr) {
 					clientLogger.warn("[StaffSecurityStatusAndSessions] Non-JSON error on terminate-session", parseErr);
 				}
@@ -81,19 +98,21 @@ export const StaffSecurityStatusAndSessions: React.FC<Props> = ({ staffMember, o
 						{isActive ? "Сотрудник ведёт приём и отображается в расписании" : "Доступ заблокирован"}
 					</p>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={handleToggleActive}
 					disabled={isToggling}
-					className={`h-9 min-h-[44px] px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+					className={`min-h-[44px] sm:min-h-[36px] ${
 						isActive
 							? "border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
 							: "border-rose-500/20 bg-rose-500/10 text-rose-600 dark:text-rose-400"
 					}`}
+					leftIcon={isActive ? <UserCheck size={14} /> : <UserX size={14} />}
 				>
-					{isActive ? <UserCheck size={14} /> : <UserX size={14} />}
 					<span>{isActive ? "Активен" : "Заблокирован"}</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			<div className="pt-3 border-t border-[var(--line-subtle)] flex items-center justify-between flex-wrap gap-2">
@@ -101,15 +120,17 @@ export const StaffSecurityStatusAndSessions: React.FC<Props> = ({ staffMember, o
 					<h5 className="m-0 text-xs font-semibold text-[var(--ink)]">Активные входы и сессии</h5>
 					<p className="text-[11px] text-[var(--muted)] m-0">Сбросить авторизацию на всех устройствах</p>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="destructive"
+					size="sm"
 					onClick={handleTerminateSessions}
 					disabled={isLoggingOut}
-					className="h-8 min-h-[44px] px-3 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-rose-500/10 text-[var(--muted)] hover:text-rose-600 text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+					className="min-h-[44px] sm:min-h-[36px]"
+					leftIcon={<LogOut size={13} />}
 				>
-					<LogOut size={13} />
 					<span>Завершить сессии</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

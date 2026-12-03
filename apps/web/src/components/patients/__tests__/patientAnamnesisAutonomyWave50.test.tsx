@@ -93,6 +93,6 @@ describe("3. Somatic Anamnesis & Allergy Presets / Toggles (Canonical SSOT)", ()
 
 		assert.ok(html.includes('data-testid="somatic-anamnesis-card"'));
 		assert.ok(html.includes('data-testid="mark-somatic-norm-btn"'));
-		assert.ok(html.includes("Соматически здоров / норма"));
+		assert.ok(html.includes("Соматически здоров (норма)"));
 	});
 });

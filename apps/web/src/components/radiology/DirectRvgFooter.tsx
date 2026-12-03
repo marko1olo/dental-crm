@@ -55,8 +55,8 @@ export const DirectRvgFooter: React.FC<DirectRvgFooterProps> = ({
 						className="secondary-button rvg-action-btn-secondary"
 						title="Повторный захват кадра с датчика (Space)"
 						data-testid="rvg-retake-btn"
+						leftIcon={<RotateCcw className="w-3.5 h-3.5 text-current opacity-80" />}
 					>
-						<RotateCcw className="w-3.5 h-3.5 text-current opacity-80" />
 						<span>Переснять (Space)</span>
 					</DenteButton>
 				)}
@@ -71,10 +71,10 @@ export const DirectRvgFooter: React.FC<DirectRvgFooterProps> = ({
 						title="Дополнительные клинические действия"
 						data-testid="rvg-actions-dropdown-trigger"
 						aria-expanded={isMenuOpen}
+						leftIcon={<MoreHorizontal className="w-3.5 h-3.5 text-current opacity-80" />}
+						rightIcon={<ChevronDown className="w-3 h-3 text-current opacity-70 ml-0.5" />}
 					>
-						<MoreHorizontal className="w-3.5 h-3.5 text-current opacity-80" />
 						<span>Действия</span>
-						<ChevronDown className="w-3 h-3 text-current opacity-70 ml-0.5" />
 					</DenteButton>
 
 					<div
@@ -90,8 +90,8 @@ export const DirectRvgFooter: React.FC<DirectRvgFooterProps> = ({
 								className="w-full justify-start text-left px-3 py-2 text-xs text-[var(--ink,#e2e8f0)] hover:bg-[var(--paper-soft,rgba(255,255,255,0.1))] gap-2"
 								title="Прикрепить снимок к активному плану лечения пациента"
 								data-testid="rvg-send-plan-btn"
+								leftIcon={<ClipboardList className="w-3.5 h-3.5 opacity-80" />}
 							>
-								<ClipboardList className="w-3.5 h-3.5 opacity-80" />
 								<span>В план лечения</span>
 							</DenteButton>
 						)}
@@ -104,8 +104,8 @@ export const DirectRvgFooter: React.FC<DirectRvgFooterProps> = ({
 							className="w-full justify-start text-left px-3 py-2 text-xs text-[var(--ink,#e2e8f0)] hover:bg-[var(--paper-soft,rgba(255,255,255,0.1))] gap-2"
 							title="Прикрепить снимок к текущему заказу зуботехнической лаборатории"
 							data-testid="rvg-send-lab-btn"
+							leftIcon={<Truck className="w-3.5 h-3.5 opacity-80" />}
 						>
-							<Truck className="w-3.5 h-3.5 opacity-80" />
 							<span>В лабораторию (ЗТЛ)</span>
 						</DenteButton>
 
@@ -117,8 +117,8 @@ export const DirectRvgFooter: React.FC<DirectRvgFooterProps> = ({
 							className="w-full justify-start text-left px-3 py-2 text-xs text-[var(--ink,#e2e8f0)] hover:bg-[var(--paper-soft,rgba(255,255,255,0.1))] gap-2"
 							title="Экспортировать снимок в DICOM 3.0 / TIFF / JPEG"
 							data-testid="rvg-export-dicom-btn"
+							leftIcon={<Download className="w-3.5 h-3.5 opacity-80" />}
 						>
-							<Download className="w-3.5 h-3.5 opacity-80" />
 							<span>Экспорт DICOM/JPEG</span>
 						</DenteButton>
 
@@ -131,8 +131,8 @@ export const DirectRvgFooter: React.FC<DirectRvgFooterProps> = ({
 								className="w-full justify-start text-left px-3 py-2 text-xs text-[var(--ink,#e2e8f0)] hover:bg-[var(--paper-soft,rgba(255,255,255,0.1))] gap-2"
 								title="Печать заключения и рентгенологического протокола"
 								data-testid="rvg-print-report-btn"
+								leftIcon={<Printer className="w-3.5 h-3.5 opacity-80" />}
 							>
-								<Printer className="w-3.5 h-3.5 opacity-80" />
 								<span>Печать заключения</span>
 							</DenteButton>
 						)}
@@ -152,8 +152,8 @@ export const DirectRvgFooter: React.FC<DirectRvgFooterProps> = ({
 							: "Прикрепить снимок к зубу и карте визита"
 					}
 					data-testid="rvg-save-emr-btn"
+					leftIcon={<CheckCircle2 className="w-4 h-4" />}
 				>
-					<CheckCircle2 className="w-4 h-4" />
 					<span>{isSaving ? "Сохранение..." : "Прикрепить снимок к зубу и карте визита"}</span>
 				</DenteButton>
 			</div>

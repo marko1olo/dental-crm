@@ -1,6 +1,7 @@
 import React from "react";
 import { Image as ImageIcon, Send } from "lucide-react";
 import { EmptyState } from "../../EmptyState";
+import { DenteButton } from "../../ui";
 
 type TelegramInlineButtonRow = { text: string; target: string; kind: string }[];
 
@@ -121,16 +122,18 @@ export function TelegramOutboxSection({ props }: TelegramOutboxSectionProps) {
 					<span className="status-pill status-confirmed">
 						{typedTelegramOutbox?.dueCount ?? 0} к отправке сейчас / {typedTelegramOutbox?.readyCount ?? 0} готово / {typedTelegramOutbox?.blockedCount ?? 0} требует настройки
 					</span>
-					<button
-						className="secondary-button compact-button"
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						type="button"
 						onClick={() => void sendDueTelegramOutbox()}
 						aria-busy={isTelegramSendingDue || Boolean(telegramSendingItemId) || undefined}
 						aria-describedby={telegramOutboxBulkSendGuidance ? telegramOutboxSendGuidanceId : undefined}
 						disabled={isTelegramSendingDue || Boolean(telegramSendingItemId) || isTelegramLoading}
+						leftIcon={<Send aria-hidden="true" />}
 					>
-						<Send aria-hidden="true" /> {isTelegramSendingDue ? "Отправляем" : "Отправить готовые"}
-					</button>
+						<span>{isTelegramSendingDue ? "Отправляем" : "Отправить готовые"}</span>
+					</DenteButton>
 					{telegramOutboxBulkSendGuidance ? (
 						<p className="telegram-outbox-guidance" id={telegramOutboxSendGuidanceId} role="status" aria-live="polite">
 							{telegramOutboxBulkSendGuidance}
@@ -143,14 +146,16 @@ export function TelegramOutboxSection({ props }: TelegramOutboxSectionProps) {
 					Статус
 					<div className="quick-chips-row">
 						{typedTelegramOutboxStatusFilterOptions.map((status) => (
-							<button
+							<DenteButton
 								key={status}
 								type="button"
+								variant={telegramOutboxStatusFilter === status ? "secondary" : "ghost"}
+								size="sm"
 								className={`quick-chip ${telegramOutboxStatusFilter === status ? "selected" : ""}`}
 								onClick={() => setTelegramOutboxStatusFilter(status)}
 							>
 								{telegramOutboxStatusFilterLabels[status]}
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</div>
@@ -158,14 +163,16 @@ export function TelegramOutboxSection({ props }: TelegramOutboxSectionProps) {
 					Сценарий
 					<div className="quick-chips-row">
 						{typedTelegramOutboxTemplateFilterOptions.map((templateKind) => (
-							<button
+							<DenteButton
 								key={templateKind}
 								type="button"
+								variant={telegramOutboxTemplateFilter === templateKind ? "secondary" : "ghost"}
+								size="sm"
 								className={`quick-chip ${telegramOutboxTemplateFilter === templateKind ? "selected" : ""}`}
 								onClick={() => setTelegramOutboxTemplateFilter(templateKind)}
 							>
 								{telegramOutboxTemplateFilterLabels[templateKind]}
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</div>
@@ -224,14 +231,16 @@ export function TelegramOutboxSection({ props }: TelegramOutboxSectionProps) {
 							</div>
 							<div className="telegram-outbox-actions">
 								<span>{item.chatLinkId ? "чат связан" : "нужен QR"}</span>
-								<button
-									className="secondary-button compact-button"
+								<DenteButton
+									variant="secondary"
+									size="sm"
 									type="button"
 									onClick={() => void sendTelegramOutboxItem(item.id)}
 									disabled={Boolean(telegramSendingItemId) || isTelegramSendingDue}
+									leftIcon={<Send aria-hidden="true" />}
 								>
-									<Send aria-hidden="true" /> {telegramSendingItemId === item.id ? "..." : "Отправить"}
-								</button>
+									<span>{telegramSendingItemId === item.id ? "..." : "Отправить"}</span>
+								</DenteButton>
 							</div>
 						</article>
 					);
@@ -240,9 +249,9 @@ export function TelegramOutboxSection({ props }: TelegramOutboxSectionProps) {
 					<div className="telegram-outbox-result-note">
 						<span>Еще {telegramOutboxRemainingCount} задач в выбранном фильтре.</span>
 						{typedTelegramOutbox?.nextCursor ? (
-							<button className="secondary-button compact-button" type="button" onClick={() => void loadMoreTelegramOutbox()} disabled={isTelegramOutboxLoadingMore}>
+							<DenteButton variant="secondary" size="sm" type="button" onClick={() => void loadMoreTelegramOutbox()} disabled={isTelegramOutboxLoadingMore}>
 								{isTelegramOutboxLoadingMore ? "Загружаем" : "Показать еще"}
-							</button>
+							</DenteButton>
 						) : null}
 					</div>
 				) : null}

@@ -41,11 +41,11 @@ export const CtSelectorDownloadsSection: React.FC<CtSelectorDownloadsSectionProp
 						className="font-semibold"
 						data-testid="btn-refresh-downloads"
 						title="Повторно проверить папку Загрузки на наличие новых архивов КТ"
-					>
-						<RefreshCw
+						leftIcon={<RefreshCw
 							size={12}
 							className={isScanningDownloads ? "animate-spin" : ""}
-						/>
+						/>}
+					>
 						<span>{isScanningDownloads ? "Сканирование..." : "Обновить Загрузки"}</span>
 					</DenteButton>
 				</div>
@@ -98,8 +98,8 @@ export const CtSelectorDownloadsSection: React.FC<CtSelectorDownloadsSectionProp
 								className="px-3 font-semibold"
 								data-testid="btn-open-quick-ct"
 								title="Открыть это исследование в выбранном режиме"
+								leftIcon={<ChevronRight size={14} />}
 							>
-								<ChevronRight size={14} />
 								<span>Открыть</span>
 							</DenteButton>
 						</div>

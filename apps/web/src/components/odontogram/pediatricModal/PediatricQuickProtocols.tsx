@@ -53,6 +53,7 @@ export const PediatricQuickProtocols: React.FC<PediatricQuickProtocolsProps> = (
 					className={cardBtnCls}
 					title="Установить норму временного прикуса (3 года): 20 интактных молочных зубов (51–85), кариеса нет, резорбция 0%"
 					data-testid="pediatric-preset-3y-btn"
+					rightIcon={<Check className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 				>
 					<div className="min-w-0">
 						<div className="font-bold text-[var(--ink,#0f172a)] whitespace-nowrap">
@@ -62,7 +63,6 @@ export const PediatricQuickProtocols: React.FC<PediatricQuickProtocolsProps> = (
 							51–85 интактны
 						</div>
 					</div>
-					<Check className="w-4 h-4 text-[var(--primary)] shrink-0" />
 				</DenteButton>
 
 				{/* 2. 6 лет: Первый моляр — норма */}
@@ -74,6 +74,7 @@ export const PediatricQuickProtocols: React.FC<PediatricQuickProtocolsProps> = (
 					className={cardBtnCls}
 					title="Установить норму (6 лет): прорезывание первых моляров (16, 26, 36, 46) + 20 молочных зубов"
 					data-testid="pediatric-preset-6y-btn"
+					rightIcon={<Check className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 				>
 					<div className="min-w-0">
 						<div className="font-bold text-[var(--ink,#0f172a)] whitespace-nowrap">
@@ -83,7 +84,6 @@ export const PediatricQuickProtocols: React.FC<PediatricQuickProtocolsProps> = (
 							16, 26, 36, 46 интактны
 						</div>
 					</div>
-					<Check className="w-4 h-4 text-[var(--primary)] shrink-0" />
 				</DenteButton>
 
 				{/* 3. 9 лет: Сменный прикус — норма */}
@@ -95,6 +95,7 @@ export const PediatricQuickProtocols: React.FC<PediatricQuickProtocolsProps> = (
 					className={cardBtnCls}
 					title="Установить норму сменного прикуса (9 лет): резцы 11..42, моляры 16..46, молочные 53..85"
 					data-testid="pediatric-preset-9y-btn"
+					rightIcon={<Check className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 				>
 					<div className="min-w-0">
 						<div className="font-bold text-[var(--ink,#0f172a)] whitespace-nowrap">
@@ -104,7 +105,6 @@ export const PediatricQuickProtocols: React.FC<PediatricQuickProtocolsProps> = (
 							11..42, моляры 16..46
 						</div>
 					</div>
-					<Check className="w-4 h-4 text-[var(--primary)] shrink-0" />
 				</DenteButton>
 
 				{/* 4. 12 лет: Постоянный прикус — норма */}
@@ -116,6 +116,7 @@ export const PediatricQuickProtocols: React.FC<PediatricQuickProtocolsProps> = (
 					className={cardBtnCls}
 					title="Установить норму постоянного прикуса (12 лет): 28 постоянных зубов 17..27, 47..37 без 8-ок"
 					data-testid="pediatric-preset-12y-btn"
+					rightIcon={<Check className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 				>
 					<div className="min-w-0">
 						<div className="font-bold text-[var(--ink,#0f172a)] whitespace-nowrap">
@@ -125,7 +126,6 @@ export const PediatricQuickProtocols: React.FC<PediatricQuickProtocolsProps> = (
 							28 зубов без 8-ок
 						</div>
 					</div>
-					<Check className="w-4 h-4 text-[var(--primary)] shrink-0" />
 				</DenteButton>
 
 				{/* 5. Серебрение */}
@@ -137,6 +137,7 @@ export const PediatricQuickProtocols: React.FC<PediatricQuickProtocolsProps> = (
 					className={cardBtnCls}
 					title="Клинический протокол: Серебрение эмали (51, 52, 61, 62)"
 					data-testid="pediatric-preset-saforide-btn"
+					rightIcon={<Sparkles className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 				>
 					<div className="min-w-0">
 						<div className="font-bold text-[var(--ink,#0f172a)] whitespace-nowrap">
@@ -146,7 +147,6 @@ export const PediatricQuickProtocols: React.FC<PediatricQuickProtocolsProps> = (
 							Резцы 51, 52, 61, 62
 						</div>
 					</div>
-					<Sparkles className="w-4 h-4 text-[var(--primary)] shrink-0" />
 				</DenteButton>
 
 				{/* 6. Герметизация фиссур */}
@@ -158,6 +158,7 @@ export const PediatricQuickProtocols: React.FC<PediatricQuickProtocolsProps> = (
 					className={cardBtnCls}
 					title="Клинический протокол: Запечатывание фиссур (16, 26, 36, 46)"
 					data-testid="pediatric-preset-fissurit-btn"
+					rightIcon={<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 				>
 					<div className="min-w-0">
 						<div className="font-bold text-[var(--ink,#0f172a)] whitespace-nowrap">
@@ -167,7 +168,6 @@ export const PediatricQuickProtocols: React.FC<PediatricQuickProtocolsProps> = (
 							Моляры 16, 26, 36, 46
 						</div>
 					</div>
-					<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />
 				</DenteButton>
 
 				{/* 7. Витальная пульпотомия */}
@@ -179,6 +179,7 @@ export const PediatricQuickProtocols: React.FC<PediatricQuickProtocolsProps> = (
 					className={cardBtnCls}
 					title="Клинический протокол: Витальная пульпотомия"
 					data-testid="pediatric-preset-pulpotec-btn"
+					rightIcon={<Activity className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 				>
 					<div className="min-w-0">
 						<div className="font-bold text-[var(--ink,#0f172a)] whitespace-nowrap">
@@ -188,7 +189,6 @@ export const PediatricQuickProtocols: React.FC<PediatricQuickProtocolsProps> = (
 							Моляр 54 витальный
 						</div>
 					</div>
-					<Activity className="w-4 h-4 text-[var(--primary)] shrink-0" />
 				</DenteButton>
 
 				{/* 8. Вставить протокол в медицинскую карту */}
@@ -200,6 +200,7 @@ export const PediatricQuickProtocols: React.FC<PediatricQuickProtocolsProps> = (
 					className={cardBtnCls}
 					title="Мгновенно перенести текущий протокол, Cariogram и поведение по Франклу в дневник приёма"
 					data-testid="pediatric-preset-insert-card-btn"
+					rightIcon={<Zap className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 				>
 					<div className="min-w-0">
 						<div className="font-bold whitespace-nowrap text-[var(--primary-text,var(--primary))]">
@@ -209,7 +210,6 @@ export const PediatricQuickProtocols: React.FC<PediatricQuickProtocolsProps> = (
 							Перенос в дневник
 						</div>
 					</div>
-					<Zap className="w-4 h-4 text-[var(--primary)] shrink-0" />
 				</DenteButton>
 			</div>
 		</div>

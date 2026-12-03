@@ -36,7 +36,7 @@ export function useDoctorCbctModalState(
 
 	const [previewTab, setPreviewTab] = useState<"axial" | "pano">("axial");
 	const [sliceZIndex, setSliceZIndex] = useState<number>(156);
-	const { volume, archCurve, recommendedZIndex, isLoading, loadStatus } = useCbctTunerData("zakharov");
+	const { volume, archCurve, recommendedZIndex, isLoading, loadStatus } = useCbctTunerData("zakharov", isOpen);
 
 	useEffect(() => {
 		if (recommendedZIndex && recommendedZIndex > 0) setSliceZIndex(recommendedZIndex);

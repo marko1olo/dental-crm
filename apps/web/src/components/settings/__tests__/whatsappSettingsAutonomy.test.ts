@@ -27,6 +27,7 @@ import type {
 	WhatsappStaffRouting,
 	useWhatsappSettings,
 } from "../../../hooks/useWhatsappSettings.js";
+import { onClinicEvent } from "../../../lib/clinicEventBus.js";
 import { showToast } from "../../GlobalToast.js";
 import {
 	computeWhatsappSettingsDirty,
@@ -308,12 +309,12 @@ describe("WhatsappSettingsPanel Component Visual Audit & Autonomy Rendering", ()
 		// 1. Button must NOT have disabled attribute
 		assert.match(
 			html,
-			/<button[^>]*class="btn-primary"[^>]*>[\s\S]*?Сохранить[\s\S]*?<\/button>/,
+			/<button[^>]*class="[^"]*(?:\bbtn-primary\b|bg-\[var\(--primary\)\])[^"]*"[^>]*>[\s\S]*?Сохранить[\s\S]*?<\/button>/,
 			"Save button must be rendered in DOM",
 		);
 		assert.doesNotMatch(
 			html,
-			/<button[^>]*class="btn-primary"[^>]*disabled/,
+			/<button[^>]*class="[^"]*(?:\bbtn-primary\b|bg-\[var\(--primary\)\])[^"]*"[^>]*\sdisabled(?:=|\s|>)/,
 			"Save button must NOT have disabled attribute in clean state (!dirty)",
 		);
 
@@ -445,24 +446,17 @@ describe("WhatsappSettingsPanel Component Visual Audit & Autonomy Rendering", ()
 	it("Dispatches 'Настройки актуальны (сохранено)' toast when clean settings are saved", () => {
 		let toastReceivedText: string | null = null;
 		let toastReceivedType: string | null = null;
-		const originalWindow = globalThis.window;
-
-		(globalThis as unknown as { window: unknown }).window = {
-			dispatchEvent: (event: CustomEvent<{ text: string; type: string }>) => {
-				if (event.type === "dente-toast") {
-					toastReceivedText = event.detail.text;
-					toastReceivedType = event.detail.type;
-				}
-				return true;
-			},
-		};
+		const unsubscribe = onClinicEvent("toast:show", (detail) => {
+			toastReceivedText = detail.text;
+			toastReceivedType = detail.type;
+		});
 
 		try {
 			showToast("Настройки актуальны (сохранено)", "info");
 			assert.equal(toastReceivedText, "Настройки актуальны (сохранено)");
 			assert.equal(toastReceivedType, "info");
 		} finally {
-			(globalThis as unknown as { window: unknown }).window = originalWindow;
+			unsubscribe();
 		}
 	});
 

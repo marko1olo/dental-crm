@@ -32,7 +32,7 @@ export function MobilePatientsFilterChips({
 			<DenteButton
 				type="button"
 				variant="secondary"
-				className={`mobile-filter-chip !rounded-full ${activeFilter === "all" && !showLostPatientsOnly ? "active" : ""}`}
+				className={`mobile-filter-chip !rounded-full [&>span.truncate]:inline-flex [&>span.truncate]:items-center [&>span.truncate]:gap-1.5 ${activeFilter === "all" && !showLostPatientsOnly ? "active" : ""}`}
 				onClick={() => {
 					triggerHaptic("light");
 					onSelectFilter("all");
@@ -48,7 +48,7 @@ export function MobilePatientsFilterChips({
 			<DenteButton
 				type="button"
 				variant="secondary"
-				className={`mobile-filter-chip !rounded-full ${activeFilter === "allergy" ? "active" : ""}`}
+				className={`mobile-filter-chip !rounded-full [&>span.truncate]:inline-flex [&>span.truncate]:items-center [&>span.truncate]:gap-1.5 ${activeFilter === "allergy" ? "active" : ""}`}
 				onClick={() => {
 					triggerHaptic("light");
 					onSelectFilter(activeFilter === "allergy" ? "all" : "allergy");
@@ -64,7 +64,7 @@ export function MobilePatientsFilterChips({
 			<DenteButton
 				type="button"
 				variant="secondary"
-				className={`mobile-filter-chip !rounded-full ${activeFilter === "debt" ? "active" : ""}`}
+				className={`mobile-filter-chip !rounded-full [&>span.truncate]:inline-flex [&>span.truncate]:items-center [&>span.truncate]:gap-1.5 ${activeFilter === "debt" ? "active" : ""}`}
 				onClick={() => {
 					triggerHaptic("light");
 					onSelectFilter(activeFilter === "debt" ? "all" : "debt");

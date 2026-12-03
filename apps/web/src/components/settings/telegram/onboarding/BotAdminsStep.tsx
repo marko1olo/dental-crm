@@ -7,6 +7,7 @@ import {
 	Star,
 	Users,
 } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import type { BotAdminsStepProps } from "./types";
 
 export function BotAdminsStep({
@@ -50,15 +51,17 @@ export function BotAdminsStep({
 						</p>
 					</div>
 					<div className="bot-plugin-actions">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onPreviewScreen("booking")}
-							className="bot-preview-trigger-btn secondary-button compact-button"
+							className="bot-preview-trigger-btn"
 							title="Показать экран онлайн-записи на телефоне"
+							leftIcon={<Eye size={13} />}
 						>
-							<Eye size={13} className="mr-1 inline" />
 							<span>Превью</span>
-						</button>
+						</DenteButton>
 						<label className="toggle-switch-wrap">
 							<input
 								type="checkbox"
@@ -87,15 +90,17 @@ export function BotAdminsStep({
 						</p>
 					</div>
 					<div className="bot-plugin-actions">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onPreviewScreen("reminders")}
-							className="bot-preview-trigger-btn secondary-button compact-button"
+							className="bot-preview-trigger-btn"
 							title="Показать напоминание на телефоне"
+							leftIcon={<Eye size={13} />}
 						>
-							<Eye size={13} className="mr-1 inline" />
 							<span>Превью</span>
-						</button>
+						</DenteButton>
 						<label className="toggle-switch-wrap">
 							<input
 								type="checkbox"
@@ -116,7 +121,7 @@ export function BotAdminsStep({
 						<div className="flex items-center gap-2">
 							<h4 className="bot-plugin-title">Контроль репутации и сбор отзывов</h4>
 							<span className="bot-pill-mini text-teal-700 bg-teal-50 dark:text-teal-300 dark:bg-teal-950/50 border border-teal-500/20">
-								NPS & Рейтинг
+								NPS и Рейтинг
 							</span>
 						</div>
 						<p className="bot-plugin-desc">
@@ -124,15 +129,17 @@ export function BotAdminsStep({
 						</p>
 					</div>
 					<div className="bot-plugin-actions">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onPreviewScreen("reviews")}
-							className="bot-preview-trigger-btn secondary-button compact-button"
+							className="bot-preview-trigger-btn"
 							title="Показать сбор отзывов на телефоне"
+							leftIcon={<Eye size={13} />}
 						>
-							<Eye size={13} className="mr-1 inline" />
 							<span>Превью</span>
-						</button>
+						</DenteButton>
 						<label className="toggle-switch-wrap">
 							<input
 								type="checkbox"
@@ -161,15 +168,17 @@ export function BotAdminsStep({
 						</p>
 					</div>
 					<div className="bot-plugin-actions">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onPreviewScreen("price_faq")}
-							className="bot-preview-trigger-btn secondary-button compact-button"
+							className="bot-preview-trigger-btn"
 							title="Показать прейскурант на телефоне"
+							leftIcon={<Eye size={13} />}
 						>
-							<Eye size={13} className="mr-1 inline" />
 							<span>Превью</span>
-						</button>
+						</DenteButton>
 						<label className="toggle-switch-wrap">
 							<input
 								type="checkbox"
@@ -198,15 +207,17 @@ export function BotAdminsStep({
 						</p>
 					</div>
 					<div className="bot-plugin-actions">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => onPreviewScreen("admin_chat")}
-							className="bot-preview-trigger-btn secondary-button compact-button"
+							className="bot-preview-trigger-btn"
 							title="Показать связь с администратором"
+							leftIcon={<Eye size={13} />}
 						>
-							<Eye size={13} className="mr-1 inline" />
 							<span>Превью</span>
-						</button>
+						</DenteButton>
 						<label className="toggle-switch-wrap">
 							<input
 								type="checkbox"

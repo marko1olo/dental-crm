@@ -38,8 +38,8 @@ export const ChairsideBomChips: React.FC<ChairsideBomChipsProps> = ({
 						className="h-6 px-1.5 text-[10px] text-teal-700 dark:text-teal-300 hover:underline font-semibold bg-teal-50 dark:bg-teal-950/40 border-teal-200 dark:border-teal-800 gap-1"
 						title="Проверить нормы расхода и списать по FEFO"
 						data-testid={`btn-open-material-deduction-${item.id}`}
+						leftIcon={<Zap className="w-2.5 h-2.5 shrink-0 text-teal-600" />}
 					>
-						<Zap className="w-2.5 h-2.5 shrink-0 text-teal-600" />
 						<span>Расходники</span>
 					</DenteButton>
 				)}

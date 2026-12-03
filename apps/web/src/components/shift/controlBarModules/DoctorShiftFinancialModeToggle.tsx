@@ -38,8 +38,8 @@ export const DoctorShiftFinancialModeToggle: React.FC<DoctorShiftFinancialModeTo
 					aria-selected={!isChairRental}
 					onClick={() => onChangeFinancialMode("piece_rate")}
 					data-testid="shift-mode-piece-rate"
+					leftIcon={<Briefcase className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<Briefcase className="w-3.5 h-3.5 shrink-0" />
 					<span>На проценте</span>
 				</DenteButton>
 			</div>

@@ -140,8 +140,8 @@ export const EmkRecentVisitCopyButton: React.FC<EmkRecentVisitCopyButtonProps> =
 								}}
 								data-testid={`btn-apply-recent-visit-${visit.id}`}
 								className="mt-1"
+								leftIcon={<Check className="w-3.5 h-3.5 shrink-0" />}
 							>
-								<Check className="w-3.5 h-3.5 shrink-0" />
 								<span>Перенести в текущий приём</span>
 							</DenteButton>
 						</div>
@@ -162,8 +162,8 @@ export const EmkRecentVisitCopyButton: React.FC<EmkRecentVisitCopyButtonProps> =
 				data-testid="btn-copy-recent-visit"
 				className="h-7 px-2.5"
 				title="Скопировать жалобы, диагноз и услуги из последнего приёма"
+				leftIcon={<History className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
 			>
-				<History className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 				<span className="hidden md:inline">Как в прошлый раз</span>
 				<span className="md:hidden">Прошлый приём</span>
 			</DenteButton>
@@ -317,8 +317,8 @@ export const EmkFollowupSlotsPopoverButton: React.FC<EmkFollowupSlotsPopoverButt
 				className="h-7 px-2.5"
 				data-testid="btn-schedule-next-stage"
 				title="Выбрать ближайшее свободное окно для повторного визита"
+				leftIcon={<Calendar className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />}
 			>
-				<Calendar className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />
 				<span className="hidden sm:inline">След. визит</span>
 				<span className="sm:hidden">Окна</span>
 			</DenteButton>
@@ -355,12 +355,8 @@ export const EmkInlineFollowupChips: React.FC<EmkInlineFollowupChipsProps> = ({
 						size="sm"
 						onClick={() => void onBookSlot(slot)}
 						data-testid={`completion-slot-chip-${slot.offsetDays}`}
+						leftIcon={isBooking ? <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--primary)] shrink-0" /> : <Calendar className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
 					>
-						{isBooking ? (
-							<Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--primary)] shrink-0" />
-						) : (
-							<Calendar className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
-						)}
 						<span>{formatSlotChipLabel(slot)}</span>
 					</DenteButton>
 				);

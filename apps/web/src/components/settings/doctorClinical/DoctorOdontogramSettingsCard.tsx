@@ -51,12 +51,12 @@ export function DoctorOdontogramSettingsCard() {
 											? "bg-[var(--paper-card)] border-[var(--teal)] font-bold text-[var(--ink)] shadow-2xs"
 											: "bg-[var(--paper-card)] border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line-strong)]"
 									}`}
+									rightIcon={isSelected ? <Check size={14} className="text-[var(--teal)] stroke-[3]" /> : undefined}
 								>
 									<div className="flex items-center gap-2">
 										<span>{n.title}</span>
 										<span className="text-[10px] text-[var(--muted)] font-mono">({n.sample})</span>
 									</div>
-									{isSelected && <Check size={14} className="text-[var(--teal)] stroke-[3]" />}
 								</DenteButton>
 							);
 						})}
@@ -84,9 +84,9 @@ export function DoctorOdontogramSettingsCard() {
 											? "bg-[var(--paper-card)] border-[var(--teal)] font-bold text-[var(--ink)] shadow-2xs"
 											: "bg-[var(--paper-card)] border-[var(--line)] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--line-strong)]"
 									}`}
+									rightIcon={isSelected ? <Check size={14} className="text-[var(--teal)] stroke-[3]" /> : undefined}
 								>
 									<span>{d.title}</span>
-									{isSelected && <Check size={14} className="text-[var(--teal)] stroke-[3]" />}
 								</DenteButton>
 							);
 						})}

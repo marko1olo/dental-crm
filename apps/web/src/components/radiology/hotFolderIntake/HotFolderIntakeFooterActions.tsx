@@ -40,8 +40,8 @@ export const HotFolderIntakeFooterActions: React.FC<HotFolderIntakeFooterActions
 				className={`hfi-primary-attach-btn ${!activeItem ? "opacity-50 cursor-not-allowed" : ""}`}
 				data-testid="hfi-primary-attach-btn"
 				title={!activeItem ? "Выберите или загрузите снимок для сохранения" : undefined}
+				leftIcon={<Check className="w-4 h-4" />}
 			>
-				<Check className="w-4 h-4" />
 				<span>Сохранить в карту</span>
 			</DenteButton>
 
@@ -53,8 +53,8 @@ export const HotFolderIntakeFooterActions: React.FC<HotFolderIntakeFooterActions
 					onClick={handleExport}
 					className="hfi-secondary-btn"
 					data-testid="hfi-export-dicom-btn"
+					leftIcon={<Download className="w-3.5 h-3.5" />}
 				>
-					<Download className="w-3.5 h-3.5" />
 					<span>Экспорт DICOM</span>
 				</DenteButton>
 				<DenteButton
@@ -64,8 +64,8 @@ export const HotFolderIntakeFooterActions: React.FC<HotFolderIntakeFooterActions
 					onClick={handleSendLab}
 					className="hfi-secondary-btn"
 					data-testid="hfi-send-lab-btn"
+					leftIcon={<Send className="w-3.5 h-3.5" />}
 				>
-					<Send className="w-3.5 h-3.5" />
 					<span>В лабораторию</span>
 				</DenteButton>
 			</div>

@@ -19,7 +19,7 @@ describe("Telegram Bot Studio & Hub Runtime + SSR Contract", () => {
 		);
 
 		expect(markup.length).toBeGreaterThan(200);
-		expect(markup).not.toContain("disabled");
+		expect(markup).not.toMatch(/<(?:button|input|select|textarea)\b[^>]*\sdisabled(?:\s*=|\s*>)/i);
 	});
 
 	it("CLINICAL_BOT_PRESETS & BotMessagePreviewCard render telegram, vk, whatsapp, and max channels", () => {

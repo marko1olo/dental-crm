@@ -50,8 +50,8 @@ export const ShiftZReportPreview: React.FC<ShiftZReportPreviewProps> = ({
 							size="sm"
 							onClick={onPrint}
 							title="Печать бумажного Z-отчёта"
+							leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
 						>
-							<Printer className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 							<span>Печать</span>
 						</DenteButton>
 					)}

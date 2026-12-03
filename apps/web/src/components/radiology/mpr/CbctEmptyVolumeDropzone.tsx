@@ -80,8 +80,8 @@ export const CbctEmptyVolumeDropzone: React.FC<CbctEmptyVolumeDropzoneProps> = (
 							onClick={() => folderInputRef.current?.click()}
 							className="px-3 bg-cyan-950/70 hover:bg-cyan-900/80 text-cyan-200 hover:text-cyan-100 border-cyan-500/50 font-semibold text-xs gap-1.5"
 							data-testid="cbct-btn-select-folder-empty"
+							leftIcon={<FolderOpen className="w-4 h-4" />}
 						>
-							<FolderOpen className="w-4 h-4" />
 							<span>Выбрать папку DICOM</span>
 						</DenteButton>
 						<DenteButton
@@ -90,8 +90,8 @@ export const CbctEmptyVolumeDropzone: React.FC<CbctEmptyVolumeDropzoneProps> = (
 							onClick={() => zipInputRef.current?.click()}
 							className="px-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-bold text-xs border-zinc-700 gap-1.5"
 							data-testid="cbct-btn-select-zip-empty"
+							leftIcon={<UploadCloud className="w-4 h-4" />}
 						>
-							<UploadCloud className="w-4 h-4" />
 							<span>Архив .ZIP</span>
 						</DenteButton>
 						{onLoadDemoVolume && (
@@ -102,8 +102,8 @@ export const CbctEmptyVolumeDropzone: React.FC<CbctEmptyVolumeDropzoneProps> = (
 								className="px-3 bg-amber-600/30 hover:bg-amber-600/40 text-amber-200 font-bold text-xs border-amber-500/40 gap-1.5"
 								data-testid="cbct-btn-load-demo-empty"
 								title="Загрузить синтетический демо-фантом КЛКТ челюсти"
+								leftIcon={<Sparkles className="w-4 h-4 text-amber-300" />}
 							>
-								<Sparkles className="w-4 h-4 text-amber-300" />
 								<span>Демо-исследование</span>
 							</DenteButton>
 						)}

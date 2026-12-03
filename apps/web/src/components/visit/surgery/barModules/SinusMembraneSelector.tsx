@@ -37,8 +37,8 @@ export const SinusMembraneSelector: React.FC<SinusMembraneSelectorProps> = ({
 							onClick={() => onMembraneSelect(m.label)}
 							className="max-md:min-h-[44px]"
 							data-testid={`btn-membrane-${m.short.replace(/[\s×]+/g, "-")}`}
+							leftIcon={isSel ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : undefined}
 						>
-							{isSel && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
 							<span>{m.short}</span>
 						</DenteButton>
 					);
@@ -55,8 +55,8 @@ export const SinusMembraneSelector: React.FC<SinusMembraneSelectorProps> = ({
 							: "text-[var(--muted)]"
 					}`}
 					data-testid="btn-toggle-titanium-pins"
+					leftIcon={<ShieldCheck className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<ShieldCheck className="w-3.5 h-3.5 shrink-0" />
 					<span>{hasPins ? "Пины титановые: 2 шт" : "Без пинов"}</span>
 				</DenteButton>
 			</div>

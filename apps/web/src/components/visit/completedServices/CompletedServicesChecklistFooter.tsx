@@ -52,8 +52,8 @@ export const CompletedServicesChecklistFooter: React.FC<
 				data-testid="push-all-to-invoice-btn"
 				className="w-full sm:w-auto max-sm:min-h-[44px] bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 font-semibold shadow-xs shrink-0"
 				title="Передать все выполненные услуги визита в кассовый счёт для оплаты"
+				leftIcon={<Receipt className="w-4 h-4 shrink-0" />}
 			>
-				<Receipt className="w-4 h-4 shrink-0" />
 				<span>
 					Внести всё в кассовый счёт{" "}
 					{summary.totalRub > 0 ? `(${money(summary.totalRub)})` : ""}

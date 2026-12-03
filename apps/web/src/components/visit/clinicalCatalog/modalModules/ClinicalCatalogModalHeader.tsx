@@ -27,8 +27,8 @@ export function ClinicalCatalogModalHeader({
 							onClick={onClose}
 							data-testid="btn-catalog-back-to-protocol"
 							className="md:hidden mb-2 h-9 px-3 dark:bg-white/5"
+							leftIcon={<ArrowLeft className="w-3.5 h-3.5 shrink-0" />}
 						>
-							<ArrowLeft className="w-3.5 h-3.5 shrink-0" />
 							<span>Назад к протоколу</span>
 						</DenteButton>
 					)}

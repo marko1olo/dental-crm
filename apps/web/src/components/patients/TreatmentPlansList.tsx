@@ -84,8 +84,8 @@ export const TreatmentPlansList: React.FC<TreatmentPlansListProps> = React.memo(
 								onClick={onNewPlanItem}
 								className="rounded-xl mt-2"
 								data-testid="btn-add-first-plan-position"
+								leftIcon={<Plus className="w-4 h-4 shrink-0" />}
 							>
-								<Plus className="w-4 h-4 shrink-0" />
 								<span>Добавить первую услугу в план</span>
 							</DenteButton>
 						)}

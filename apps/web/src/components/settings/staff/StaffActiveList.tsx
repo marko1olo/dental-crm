@@ -1,6 +1,7 @@
 import React from "react";
 import { Calculator } from "lucide-react";
 import type { StaffProfileExtended } from "@dental/shared";
+import { DenteButton } from "../../ui";
 import { StaffMemberCard } from "./StaffMemberCard";
 import type { StaffCredentialKind } from "../staffMutationRequest";
 
@@ -32,15 +33,16 @@ export const StaffActiveList: React.FC<StaffActiveListProps> = ({
 			<div className="settings-card-header flex items-center justify-between gap-2">
 				<h4 className="m-0 text-sm font-semibold text-[var(--ink)]">Активный персонал</h4>
 				{handleOpenPayroll && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={handleOpenPayroll}
-						className="h-8 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--ink)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-2xs"
 						data-testid="btn-staff-open-payroll"
+						leftIcon={<Calculator className="w-3.5 h-3.5 text-[var(--teal,#0d9488)]" />}
 					>
-						<Calculator className="w-3.5 h-3.5 text-[var(--teal,#0d9488)]" />
 						<span>Расчетный листок и зарплата</span>
-					</button>
+					</DenteButton>
 				)}
 			</div>
 

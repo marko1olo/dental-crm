@@ -31,8 +31,8 @@ export const AdminSettingsSubNav: React.FC<AdminSettingsSubNavProps> = ({
 						title={tab.description}
 						className={`settings-subnav-btn h-auto min-h-0 ${isSelected ? "active" : ""}`}
 						data-testid={`admin-tab-${tab.id}`}
+						leftIcon={<Icon size={14} className="shrink-0" />}
 					>
-						<Icon size={14} className="shrink-0" />
 						<span className="whitespace-nowrap">{tab.label}</span>
 					</DenteButton>
 				);

@@ -67,8 +67,8 @@ export const MobileRadiologyTopBar: React.FC<MobileRadiologyTopBarProps> = ({
 					data-testid="btn-open-mobile-showcase"
 					className="mobile-radiology-showcase-btn rounded-xl font-semibold bg-[var(--paper-soft)] hover:bg-[var(--paper)] gap-1 px-2.5 h-10 shadow-none"
 					title="Режим демонстрации пациенту (До/После и протокол приёма)"
+					leftIcon={<FileText size={14} className="text-[var(--primary)] shrink-0" />}
 				>
-					<FileText size={14} className="text-[var(--primary)] shrink-0" />
 					<span className="text-xs font-medium">Пациенту</span>
 				</DenteButton>
 

@@ -5,6 +5,7 @@
 import { type GranularStaffRole, PERMISSION_DEFINITIONS } from "@dental/shared";
 import { AlertTriangle, Shield } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../ui";
 import { PermissionCategorySection } from "./roleMatrix/PermissionCategorySection";
 import { RoleActionButtons } from "./roleMatrix/RoleActionButtons";
 import { RoleSelectorSegmentedBar } from "./roleMatrix/RoleSelectorSegmentedBar";
@@ -33,7 +34,7 @@ export const GranularRoleMatrixView: React.FC<GranularRoleMatrixViewProps> = ({ 
 							<Shield className="w-5 h-5 text-[var(--teal)] shrink-0" />
 							<span>Матрица прав доступа</span>
 						</h2>
-						<span className="text-[11px] px-2 py-0.5 rounded-full bg-[var(--teal-soft)] text-[var(--teal-dark)] font-bold border border-[var(--line-subtle)]">Безопасность и врачебная автономия</span>
+						<span className="text-xs px-2 py-0.5 rounded-full bg-[var(--teal-soft)] text-[var(--teal-dark)] font-bold border border-[var(--line-subtle)]">Безопасность и врачебная автономия</span>
 					</div>
 					<p className="text-xs text-[var(--muted)] m-0">4 роли: Врач, Администратор, Ассистент, Главврач. Свобода скидок врача до 100%.</p>
 				</div>
@@ -42,10 +43,9 @@ export const GranularRoleMatrixView: React.FC<GranularRoleMatrixViewProps> = ({ 
 			<RoleSummaryHeroCard role={s.selectedRole} onApplyDoctorPreset={s.applyDoctorAutonomyPreset} onResetToStandard={s.resetToStandard} />
 			<div className="flex flex-wrap items-center justify-between gap-2 py-1 border-b border-[var(--line)]">
 				<div className="flex items-center gap-2 flex-wrap">
-					<button type="button" onClick={() => s.setOnlySuperRights(!s.onlySuperRights)} data-testid="rbac-filter-super-rights" className={`px-3 py-1.5 min-h-[36px] rounded-lg text-xs font-semibold border flex items-center gap-1.5 cursor-pointer touch-manipulation ${s.onlySuperRights ? "bg-amber-500/15 text-amber-900 dark:text-amber-200 border-amber-500/40" : "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)]"}`}>
-						<AlertTriangle size={14} className={s.onlySuperRights ? "text-amber-600" : "text-[var(--muted)]"} />
+					<DenteButton type="button" variant={s.onlySuperRights ? "secondary" : "ghost"} size="sm" onClick={() => s.setOnlySuperRights(!s.onlySuperRights)} data-testid="rbac-filter-super-rights" leftIcon={<AlertTriangle size={14} className={s.onlySuperRights ? "text-amber-600" : "text-[var(--muted)]"} />} className={`touch-manipulation ${s.onlySuperRights ? "bg-amber-500/15 text-amber-900 dark:text-amber-200 border-amber-500/40" : "border border-[var(--line)] text-[var(--ink)]"}`}>
 						<span>Только супер-права</span>
-					</button>
+					</DenteButton>
 					<select value={s.selectedModuleFilter} onChange={(e) => s.setSelectedModuleFilter(e.target.value)} id="rbac-module-filter" className="px-2.5 py-1.5 h-9 rounded-lg text-xs font-semibold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)] cursor-pointer">
 						<option value="all">Все категории ({PERMISSION_DEFINITIONS.length})</option>
 						{CATEGORY_METAS.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}

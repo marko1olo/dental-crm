@@ -2,6 +2,7 @@ import { KeyRound, MoreVertical, Phone, ShieldCheck, UserPlus } from "lucide-rea
 import type React from "react";
 import { useState } from "react";
 import type { StaffProfileExtended } from "@dental/shared";
+import { DenteButton } from "../../ui";
 
 export interface StaffMemberCardActionsProps {
 	member: StaffProfileExtended;
@@ -23,45 +24,58 @@ export const StaffMemberCardActions: React.FC<StaffMemberCardActionsProps> = ({
 
 	return (
 		<div className="flex items-center gap-2">
-			<button
+			<DenteButton
 				type="button"
-				className="flex-1 h-8 px-2.5 rounded-lg border border-[var(--teal)]/40 bg-[var(--teal-soft)] text-[var(--teal)] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+				variant="secondary"
+				size="sm"
+				className="flex-1 border-[var(--teal)]/40 bg-[var(--teal-soft)] text-[var(--teal)]"
 				onClick={() => onOpenProfile(member)}
+				leftIcon={<UserPlus size={14} />}
 			>
-				<UserPlus size={14} /> Карточка
-			</button>
-			<button
+				<span>Карточка</span>
+			</DenteButton>
+			<DenteButton
 				type="button"
-				className="flex-1 h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer"
+				variant="secondary"
+				size="sm"
+				className="flex-1"
 				onClick={() => handleEdit("phone", member.phone || "")}
+				leftIcon={<Phone size={14} />}
 			>
-				<Phone size={14} /> Телефон
-			</button>
+				<span>Телефон</span>
+			</DenteButton>
 			<div className="relative">
-				<button
+				<DenteButton
 					type="button"
-					className="w-8 h-8 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--muted)] flex items-center justify-center cursor-pointer"
+					variant="ghost"
+					size="sm"
 					onClick={() => setMenuOpen(!menuOpen)}
 					aria-label="Меню доступов"
 				>
 					<MoreVertical size={14} />
-				</button>
+				</DenteButton>
 				{menuOpen && (
-					<div className="absolute right-0 bottom-full mb-1 w-32 py-1 bg-[var(--paper-card)] rounded-xl shadow-lg border border-[var(--line)] z-10 flex flex-col text-xs">
-						<button
+					<div className="absolute right-0 bottom-full mb-1 w-32 py-1 bg-[var(--paper-card)] rounded-xl shadow-lg border border-[var(--line)] z-40 flex flex-col text-xs">
+						<DenteButton
 							type="button"
-							className="px-3 py-1.5 text-left flex items-center gap-2 hover:bg-[var(--paper-soft)] cursor-pointer"
+							variant="ghost"
+							size="sm"
+							className="w-full justify-start"
 							onClick={() => handleEdit("pin")}
+							leftIcon={<KeyRound size={13} />}
 						>
-							<KeyRound size={13} /> <span>PIN-код</span>
-						</button>
-						<button
+							<span>PIN-код</span>
+						</DenteButton>
+						<DenteButton
 							type="button"
-							className="px-3 py-1.5 text-left flex items-center gap-2 hover:bg-[var(--paper-soft)] cursor-pointer"
+							variant="ghost"
+							size="sm"
+							className="w-full justify-start"
 							onClick={() => handleEdit("password")}
+							leftIcon={<ShieldCheck size={13} />}
 						>
-							<ShieldCheck size={13} /> <span>Пароль</span>
-						</button>
+							<span>Пароль</span>
+						</DenteButton>
 					</div>
 				)}
 			</div>

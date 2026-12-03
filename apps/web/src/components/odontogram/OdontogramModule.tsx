@@ -1,5 +1,5 @@
 import React, { useRef } from "react";
-import { useAppLogicContext } from "../../contexts/AppLogicContext";
+import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
 import { panelStateText } from "../../lib/panelStateText";
 import { PanelLoadFailure } from "../PanelLoadFailure";
 import { OdontogramModuleMainView } from "./OdontogramModuleMainView";
@@ -28,8 +28,11 @@ export const OdontogramModule = React.memo(
 		pediatricMode,
 		dentitionMode: propDentitionMode,
 	}: OdontogramModuleProps) => {
-		const { odontogramUseSurfaces, activePatient, activeDoctor, auth } =
-			useAppLogicContext();
+		const logicCtx = useOptionalAppLogicContext();
+		const odontogramUseSurfaces = logicCtx?.odontogramUseSurfaces ?? false;
+		const activePatient = logicCtx?.activePatient ?? null;
+		const activeDoctor = logicCtx?.activeDoctor ?? null;
+		const auth = logicCtx?.auth ?? null;
 		const modals = useOdontogramModuleModalsState();
 
 		const syncFacade = useOdontogramModuleSyncFacade({

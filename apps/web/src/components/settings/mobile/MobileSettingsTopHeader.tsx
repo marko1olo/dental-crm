@@ -20,30 +20,30 @@ export const MobileSettingsTopHeader: React.FC<MobileSettingsTopHeaderProps> = (
 }) => {
 	return (
 		<>
-			<div className="px-4 pt-3 pb-1 flex flex-col gap-1.5">
+			<div className="px-4 pt-1.5 pb-0.5 flex flex-col gap-0.5">
 				<div className="flex items-center justify-between gap-2 flex-wrap">
-					<p className="text-[11px] font-semibold text-[var(--primary)] m-0">
+					<p className="text-xs font-semibold text-[var(--primary)] m-0">
 						Конфигурация клиники
 					</p>
-					<span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--paper-soft)] text-[var(--primary)] border border-[var(--line)] max-w-full">
+					<span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-[var(--paper-soft)] text-[var(--primary)] border border-[var(--line)] max-w-full">
 						<ShieldCheck size={12} className="shrink-0" />
 						<span className="truncate">{presetLabel}</span>
 					</span>
 				</div>
-				<h1 className="text-[22px] font-extrabold text-[var(--ink)] tracking-tight leading-tight m-0">
+				<h1 className="text-lg font-extrabold text-[var(--ink)] tracking-tight leading-tight m-0">
 					Настройки
 				</h1>
 			</div>
 
-			<div className="px-4 py-1.5">
-				<div className="dente-search-wrap">
-					<Search size={14} className="dente-search-icon" aria-hidden="true" />
+			<div className="px-4 py-1">
+				<div className="relative flex items-center">
+					<Search size={14} className="pointer-events-none absolute left-3 text-[var(--muted)]" aria-hidden="true" />
 					<input
 						type="search"
 						value={searchQuery}
 						onChange={(e) => setSearchQuery(e.target.value)}
 						placeholder="Поиск по параметрам клиники..."
-						className="dente-search-input"
+						className="w-full min-h-[44px] h-11 pl-9 pr-9 bg-[var(--paper-soft)] border border-[var(--line)] rounded-lg text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none focus:border-[var(--primary)]"
 						data-testid="input-mobile-settings-search"
 					/>
 					{searchQuery && (
@@ -52,7 +52,7 @@ export const MobileSettingsTopHeader: React.FC<MobileSettingsTopHeaderProps> = (
 							variant="ghost"
 							size="sm"
 							onClick={() => setSearchQuery("")}
-							className="dente-search-clear min-h-0 h-6 w-6 p-0 rounded-full"
+							className="absolute right-1.5 min-h-[36px] h-9 w-9 p-0 rounded-full"
 							aria-label="Очистить поиск"
 						>
 							<X size={14} />
@@ -61,10 +61,9 @@ export const MobileSettingsTopHeader: React.FC<MobileSettingsTopHeaderProps> = (
 				</div>
 			</div>
 
-			<div className="px-4 pb-2 overflow-x-auto">
+			<div className="px-4 pb-1.5">
 				<div
-					className="dente-filter-chips flex-nowrap"
-					style={{ flexWrap: "nowrap", overflowX: "auto" }}
+					className="flex flex-wrap items-center gap-1.5"
 					role="group"
 					aria-label="Категории настроек"
 				>
@@ -72,10 +71,14 @@ export const MobileSettingsTopHeader: React.FC<MobileSettingsTopHeaderProps> = (
 						<DenteButton
 							key={cat.id}
 							type="button"
-							variant="ghost"
+							variant={selectedCategory === cat.id ? "secondary" : "ghost"}
 							size="sm"
 							onClick={() => setSelectedCategory(cat.id)}
-							className={`dente-filter-chip shrink-0 whitespace-nowrap ${selectedCategory === cat.id ? "active" : ""}`}
+							className={`min-h-[44px] h-11 px-3.5 rounded-full border shrink-0 whitespace-nowrap text-xs font-medium ${
+								selectedCategory === cat.id
+									? "bg-[var(--teal-soft)] border-[var(--teal)] text-[var(--teal-dark)] font-semibold"
+									: "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--muted)]"
+							}`}
 							data-active={selectedCategory === cat.id}
 						>
 							<span>{cat.label}</span>

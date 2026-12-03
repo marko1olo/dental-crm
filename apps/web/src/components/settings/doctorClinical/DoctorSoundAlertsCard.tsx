@@ -63,8 +63,8 @@ export function DoctorSoundAlertsCard({
 					size="sm"
 					onClick={onTestOnlineBookingSound}
 					disabled={soundNotificationsMuted}
+					leftIcon={<Volume2 size={13} />}
 				>
-					<Volume2 size={13} />
 					<span>Проверить: Онлайн-запись (440–660 Гц)</span>
 				</DenteButton>
 				<DenteButton
@@ -73,8 +73,8 @@ export function DoctorSoundAlertsCard({
 					size="sm"
 					onClick={onTestSlotEndSound}
 					disabled={soundNotificationsMuted}
+					leftIcon={<Volume2 size={13} />}
 				>
-					<Volume2 size={13} />
 					<span>Проверить: 5 мин до конца приёма (880–660 Гц)</span>
 				</DenteButton>
 			</div>

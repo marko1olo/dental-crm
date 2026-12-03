@@ -55,8 +55,8 @@ export function ClinicalDiagnosesGrid({
 							onClick={() => onApplyDiagnosis(diag)}
 							className="dark:bg-white/5 shrink-0"
 							title="Установить этот диагноз в карту приёма"
+							leftIcon={<Check className="w-3.5 h-3.5 shrink-0" />}
 						>
-							<Check className="w-3.5 h-3.5 shrink-0" />
 							<span>Выбрать</span>
 						</DenteButton>
 					</div>

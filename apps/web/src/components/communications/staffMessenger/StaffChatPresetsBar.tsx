@@ -22,8 +22,8 @@ export const StaffChatPresetsBar: React.FC<StaffChatPresetsBarProps> = ({ onInte
 				onClick={() => onIntercomPing("call_assistant")}
 				data-testid="intercom-btn-call-assistant"
 				title="Срочно вызвать ассистента в кабинет"
+				leftIcon={<User className="w-4 h-4 text-[var(--teal)] shrink-0" />}
 			>
-				<User className="w-4 h-4 text-[var(--teal)] shrink-0" />
 				<span>Нужен ассистент</span>
 			</DenteButton>
 
@@ -34,8 +34,8 @@ export const StaffChatPresetsBar: React.FC<StaffChatPresetsBarProps> = ({ onInte
 				onClick={() => onIntercomPing("invite_next_patient")}
 				data-testid="intercom-btn-invite-next"
 				title="Приём завершён: пригласите следующего пациента"
+				leftIcon={<DoorOpen className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 			>
-				<DoorOpen className="w-4 h-4 text-[var(--primary)] shrink-0" />
 				<span>Пригласите следующего</span>
 			</DenteButton>
 
@@ -46,8 +46,8 @@ export const StaffChatPresetsBar: React.FC<StaffChatPresetsBarProps> = ({ onInte
 				onClick={() => onIntercomPing("doctor_delay_10m")}
 				data-testid="intercom-btn-delay-10m"
 				title="Предупредить о задержке приёма на 10 минут"
+				leftIcon={<Clock className="w-4 h-4 text-amber-500 shrink-0" />}
 			>
-				<Clock className="w-4 h-4 text-amber-500 shrink-0" />
 				<span>Задержка 10 мин</span>
 			</DenteButton>
 
@@ -58,8 +58,8 @@ export const StaffChatPresetsBar: React.FC<StaffChatPresetsBarProps> = ({ onInte
 				onClick={() => onIntercomPing("prepare_sterilization")}
 				data-testid="intercom-btn-sterilization"
 				title="Запрос в стерилизационную на подготовку набора"
+				leftIcon={<Sparkles className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 			>
-				<Sparkles className="w-4 h-4 text-[var(--primary)] shrink-0" />
 				<span>Стерилизация</span>
 			</DenteButton>
 
@@ -71,8 +71,8 @@ export const StaffChatPresetsBar: React.FC<StaffChatPresetsBarProps> = ({ onInte
 				className="hidden md:inline-flex"
 				data-testid="intercom-btn-patient-arrived"
 				title="Пациент подошел и ожидает в холле"
+				leftIcon={<Bell className="w-4 h-4 shrink-0" />}
 			>
-				<Bell className="w-4 h-4 shrink-0" />
 				<span>В холле</span>
 			</DenteButton>
 
@@ -84,8 +84,8 @@ export const StaffChatPresetsBar: React.FC<StaffChatPresetsBarProps> = ({ onInte
 				className="hidden lg:inline-flex"
 				data-testid="intercom-btn-xray-ready"
 				title="Снимок КТ загружен в систему"
+				leftIcon={<Camera className="w-4 h-4 shrink-0" />}
 			>
-				<Camera className="w-4 h-4 shrink-0" />
 				<span>Снимок КТ</span>
 			</DenteButton>
 
@@ -97,8 +97,8 @@ export const StaffChatPresetsBar: React.FC<StaffChatPresetsBarProps> = ({ onInte
 				className="hidden lg:inline-flex"
 				data-testid="intercom-btn-lab-ready"
 				title="Ортопедическая работа поступила из лаборатории"
+				leftIcon={<Stethoscope className="w-4 h-4 shrink-0" />}
 			>
-				<Stethoscope className="w-4 h-4 shrink-0" />
 				<span>ЗТЛ</span>
 			</DenteButton>
 
@@ -109,8 +109,8 @@ export const StaffChatPresetsBar: React.FC<StaffChatPresetsBarProps> = ({ onInte
 				onClick={() => onIntercomPing("urgent_doctor_call")}
 				data-testid="intercom-btn-urgent-doctor"
 				title="Срочный вызов дежурного врача в кабинет!"
+				leftIcon={<AlertTriangle className="w-4 h-4 shrink-0" />}
 			>
-				<AlertTriangle className="w-4 h-4 shrink-0" />
 				<span>SOS</span>
 			</DenteButton>
 		</div>

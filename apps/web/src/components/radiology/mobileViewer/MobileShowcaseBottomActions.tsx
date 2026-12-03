@@ -25,8 +25,8 @@ export const MobileShowcaseBottomActions: React.FC<
 							: "bg-white/10 text-slate-200 border-white/15 hover:bg-white/15"
 					}`}
 					data-testid="btn-toggle-showcase-split"
+					leftIcon={<Layers size={16} />}
 				>
-					<Layers size={16} />
 					<span>
 						{comparisonMode === "split"
 							? "Одиночный вид"
@@ -43,8 +43,8 @@ export const MobileShowcaseBottomActions: React.FC<
 							: "bg-white/10 text-slate-200 border-white/15 hover:bg-white/15"
 					}`}
 					data-testid="btn-toggle-attach-protocol-043"
+					leftIcon={attachedTo043 ? <Check size={16} /> : <FileText size={16} />}
 				>
-					{attachedTo043 ? <Check size={16} /> : <FileText size={16} />}
 					<span>
 						{attachedTo043 ? "В медкарте приёма" : "+ В медкарту приёма"}
 					</span>

@@ -53,8 +53,8 @@ export const CbctHeaderStudioMenu: React.FC<CbctHeaderStudioMenuProps> = ({
 							setIsStudioMenuOpen(false);
 						}}
 						className="w-full justify-start gap-2 px-2.5 py-1.5 text-left text-[var(--text)] hover:bg-[var(--paper)]"
+						leftIcon={<Spline className="w-4 h-4 text-[var(--primary)]" />}
 					>
-						<Spline className="w-4 h-4 text-[var(--primary)]" />
 						<span>Автоопределение зубной дуги</span>
 					</DenteButton>
 
@@ -82,8 +82,8 @@ export const CbctHeaderStudioMenu: React.FC<CbctHeaderStudioMenuProps> = ({
 								setIsStudioMenuOpen(false);
 							}}
 							className="w-full justify-start gap-2 px-2.5 py-1.5 text-left text-[var(--text)] hover:bg-[var(--paper)]"
+							leftIcon={<Ruler className="w-4 h-4 text-[var(--warning,orange)]" />}
 						>
-							<Ruler className="w-4 h-4 text-[var(--warning,orange)]" />
 							<span>{showEdgeRulers ? "Скрыть шкалы по краям" : "Показать шкалы по краям"}</span>
 						</DenteButton>
 					)}
@@ -99,8 +99,8 @@ export const CbctHeaderStudioMenu: React.FC<CbctHeaderStudioMenuProps> = ({
 							setIsStudioMenuOpen(false);
 						}}
 						className="w-full justify-start gap-2 px-2.5 py-1.5 text-left"
+						leftIcon={<RotateCcw className="w-4 h-4" />}
 					>
-						<RotateCcw className="w-4 h-4" />
 						<span>Сбросить все настройки</span>
 					</DenteButton>
 				</div>

@@ -76,8 +76,8 @@ export function VisitDiaryPhotoActionsToolbar({
 							onClick={onBeforeAfterOpen}
 							className="max-md:min-h-[44px]"
 							title="Сравнить снимки До/После (интерактивная шторка для экрана пациента)"
+							leftIcon={<MoveHorizontal className="w-4 h-4 shrink-0" />}
 						>
-							<MoveHorizontal className="w-4 h-4 shrink-0" />
 							<span>До / После</span>
 						</DenteButton>
 					)}
@@ -91,8 +91,8 @@ export function VisitDiaryPhotoActionsToolbar({
 							className="max-md:min-h-[44px]"
 							title="Загрузка фото со смартфона врача через динамический QR-код (Chairside QR Bridge)"
 							data-testid="btn-visit-diary-qr-bridge"
+							leftIcon={<QrCode className="w-4 h-4 shrink-0" />}
 						>
-							<QrCode className="w-4 h-4 shrink-0" />
 							<span>Телефон (QR)</span>
 						</DenteButton>
 					)}
@@ -111,8 +111,8 @@ export function VisitDiaryPhotoActionsToolbar({
 						className="max-md:min-h-[44px]"
 						title="Digital Smile Design (DSD): эстетический дизайн улыбки и золотое сечение"
 						data-testid="btn-visit-diary-open-dsd"
+						leftIcon={<Sparkles className="w-4 h-4 shrink-0" />}
 					>
-						<Sparkles className="w-4 h-4 shrink-0" />
 						<span>DSD Эстетика</span>
 					</DenteButton>
 
@@ -124,8 +124,8 @@ export function VisitDiaryPhotoActionsToolbar({
 						onClick={handleCameraClick}
 						className="max-md:min-h-[44px]"
 						title="Сделать снимок с интраоральной USB/UVC камеры или веб-камеры (WebRTC захват, на мобильном — камера планшета)"
+						leftIcon={!isUploading ? <Camera className="w-4 h-4 shrink-0" /> : undefined}
 					>
-						{!isUploading && <Camera className="w-4 h-4 shrink-0" />}
 						<span>{isUploading ? "Сжатие..." : "Снимок с камеры"}</span>
 					</DenteButton>
 
@@ -137,8 +137,8 @@ export function VisitDiaryPhotoActionsToolbar({
 						onClick={handleAttachClick}
 						className="max-md:min-h-[44px]"
 						title="Выбрать готовое фото из галереи или файлов"
+						leftIcon={!isUploading ? <Paperclip className="w-4 h-4 shrink-0" /> : undefined}
 					>
-						{!isUploading && <Paperclip className="w-4 h-4 shrink-0" />}
 						<span>{isUploading ? "Сжатие..." : "Прикрепить фото"}</span>
 					</DenteButton>
 

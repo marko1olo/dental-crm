@@ -1,5 +1,5 @@
 import { ArrowRight, ToggleLeft } from "lucide-react";
-
+import { DenteButton } from "../ui";
 import { openSettingsTab, settingsTabTitle } from "./settingsDeepLink";
 import {
 	MODULES_SETTINGS_TAB,
@@ -75,20 +75,15 @@ export function SettingsModuleDisabled({ gate }: { gate: SettingsModuleGate }) {
 						className="profile-form-group full-width"
 						style={{ marginTop: "4px" }}
 					>
-						<button
-							className="primary-button"
+						<DenteButton
+							variant="primary"
 							type="button"
 							onClick={() => openSettingsTab(MODULES_SETTINGS_TAB)}
-							style={{
-								alignSelf: "flex-start",
-								display: "flex",
-								alignItems: "center",
-								gap: "8px",
-							}}
+							className="self-start"
+							rightIcon={<ArrowRight size={16} aria-hidden="true" />}
 						>
-							Включить на вкладке «{modulesTabTitle}»
-							<ArrowRight size={16} aria-hidden="true" />
-						</button>
+							<span>Включить на вкладке «{modulesTabTitle}»</span>
+						</DenteButton>
 						<span className="profile-form-hint" style={{ marginTop: "6px" }}>
 							Там перечислены все модули клиники — найдите «{gate.moduleTitle}»
 							и включите переключатель.

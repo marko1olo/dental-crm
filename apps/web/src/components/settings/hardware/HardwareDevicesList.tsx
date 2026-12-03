@@ -1,5 +1,6 @@
 import React from "react";
 import { Plus, Scan } from "lucide-react";
+import { DenteButton } from "../../ui";
 import type { HardwareDeviceConfig } from "../../../services/hardware/hardwarePresets.js";
 import { HardwareDeviceRow } from "./HardwareDeviceRow.js";
 import { HardwareDeviceEditor } from "./HardwareDeviceEditor.js";
@@ -38,9 +39,10 @@ export const HardwareDevicesList: React.FC<Props> = ({
 					<div className="text-xs text-[var(--muted)] mt-1">
 						Выберите аппарат из каталога выше для авто-заполнения путей Windows и интеграции с медкартой.
 					</div>
-					<button type="button" className="hw-btn-compact primary mt-3" onClick={onOpenPresetsPicker}>
-						<Plus size={13} /> Открыть каталог оборудования
-					</button>
+					<DenteButton type="button" variant="primary" size="sm" className="hw-btn-compact primary mt-3" onClick={onOpenPresetsPicker} leftIcon={<Plus size={13} />}>
+						Открыть каталог оборудования
+					
+					</DenteButton>
 				</div>
 			</div>
 		);

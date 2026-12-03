@@ -94,8 +94,8 @@ export function DiagnosticsCephSection({
 							className="diag-btn"
 							title="Вынести ТРГ Цефалометрию в отдельное окно (второй монитор)"
 							aria-label="Вынести ТРГ в отдельное окно"
+							leftIcon={<ExternalLink className="w-3.5 h-3.5 shrink-0 text-cyan-500" />}
 						>
-							<ExternalLink className="w-3.5 h-3.5 shrink-0 text-cyan-500" />
 							<span>В окно (2-й монитор)</span>
 						</DenteButton>
 
@@ -106,8 +106,8 @@ export function DiagnosticsCephSection({
 							onClick={onOpenCephModal}
 							data-testid="open-visit-ceph-modal-btn"
 							className="diag-btn-teal"
+							leftIcon={<Activity className="w-3.5 h-3.5 shrink-0" />}
 						>
-							<Activity className="w-3.5 h-3.5 shrink-0" />
 							<span>Открыть анализ ТРГ</span>
 						</DenteButton>
 					</div>

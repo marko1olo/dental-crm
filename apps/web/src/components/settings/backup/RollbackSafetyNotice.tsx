@@ -138,8 +138,8 @@ export const RollbackSafetyNotice: React.FC<RollbackSafetyNoticeProps> = ({
 					onClick={() => executeDryRun(importRawText, importPassphrase)}
 					disabled={isExecutingDryRun}
 					className="min-h-[40px] px-4 text-xs font-medium gap-1.5 touch-manipulation"
+					leftIcon={<ShieldCheck size={16} className="shrink-0" />}
 				>
-					<ShieldCheck size={16} className="shrink-0" />
 					<span>{isExecutingDryRun ? "Проверка..." : "Повторить проверку"}</span>
 				</DenteButton>
 
@@ -150,8 +150,8 @@ export const RollbackSafetyNotice: React.FC<RollbackSafetyNoticeProps> = ({
 					disabled={isImporting || !canRestore}
 					className="min-h-[40px] px-5 text-xs font-semibold gap-2 touch-manipulation"
 					data-testid="execute-restore-btn"
+					leftIcon={<UploadCloud size={18} className="shrink-0" />}
 				>
-					<UploadCloud size={18} className="shrink-0" />
 					<span>
 						{isImporting
 							? "Восстановление..."

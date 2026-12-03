@@ -11,6 +11,7 @@ import {
 	Sparkles,
 } from "lucide-react";
 import { showToast } from "../../../GlobalToast";
+import { DenteButton } from "../../../ui";
 import {
 	DEFAULT_TELEGRAM_NOTIFICATION_TEMPLATES,
 	TELEGRAM_TEMPLATE_VARIABLES,
@@ -128,26 +129,28 @@ export function NotificationTemplatesEditor({
 					</div>
 				</div>
 
-				<div style={{ display: "flex", gap: "8px" }}>
+				<div className="flex gap-2">
 					{isDirty && (
-						<button
+						<DenteButton
 							type="button"
-							className="tg-btn-secondary"
+							variant="secondary"
+							size="sm"
 							onClick={handleReset}
 							title="Сбросить изменения к стандартным"
+							leftIcon={<RotateCcw size={14} />}
 						>
-							<RotateCcw size={14} />
 							<span>Сброс</span>
-						</button>
+						</DenteButton>
 					)}
-					<button
+					<DenteButton
 						type="button"
-						className="tg-btn-primary"
+						variant="primary"
+						size="sm"
 						onClick={handleSave}
+						leftIcon={<Save size={14} />}
 					>
-						<Save size={14} />
 						<span>Сохранить</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -309,27 +312,18 @@ export function NotificationTemplatesEditor({
 								}}
 							>
 								{TELEGRAM_TEMPLATE_VARIABLES.map((v) => (
-									<button
+									<DenteButton
 										key={v.key}
 										type="button"
+										variant="ghost"
+										size="sm"
+										className="!h-7 !min-h-0 px-2 text-[11px] bg-[var(--paper-soft)] border border-[var(--line)]"
 										onClick={() => handleInsertVariable(v.key)}
-										style={{
-											background: "var(--paper-soft)",
-											border: "1px solid var(--line)",
-											borderRadius: "6px",
-											padding: "4px 8px",
-											fontSize: "11px",
-											color: "var(--ink)",
-											cursor: "pointer",
-											display: "flex",
-											alignItems: "center",
-											gap: "4px",
-										}}
 										title={`Вставить ${v.label} (${v.example})`}
 									>
 										<code>{v.key}</code>
 										<span style={{ color: "var(--muted)" }}>({v.label})</span>
-									</button>
+									</DenteButton>
 								))}
 							</div>
 						</div>
@@ -396,29 +390,19 @@ export function NotificationTemplatesEditor({
 										marginBottom: "6px",
 									}}
 								>
-									<button
+									<DenteButton
 										type="button"
+										variant="secondary"
+										size="sm"
 										onClick={handleCopyPreview}
-										className="tg-btn-secondary"
-										style={{
-											minHeight: "28px",
-											padding: "2px 8px",
-											fontSize: "11px",
-										}}
+										className="!h-7 !min-h-0 px-2 text-[11px]"
 										title="Скопировать текст сообщения"
+										leftIcon={<Copy size={12} />}
 									>
-										<Copy size={12} />
 										<span>Копировать</span>
-									</button>
+									</DenteButton>
 								</div>
-								<div
-									style={{
-										fontSize: "13px",
-										color: "#1e293b",
-										lineHeight: "1.5",
-										whiteSpace: "pre-wrap",
-									}}
-								>
+								<div className="text-[13px] text-[var(--ink)] leading-relaxed whitespace-pre-wrap">
 									{renderPreviewText(activeTemplate.templateText)}
 								</div>
 								<div

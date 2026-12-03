@@ -61,8 +61,8 @@ export const PatientSentimentBadge: React.FC<PatientSentimentBadgeProps> = ({
 				className="font-bold px-2.5 shadow-2xs hover:border-[var(--teal)] gap-1.5 text-xs"
 				data-testid={`sentiment-badge-${info.type}`}
 				title={`${info.label} • ${info.shortLabel}`}
+				leftIcon={info.type === "loyal_vip" ? <Crown className="w-3.5 h-3.5 text-emerald-500 shrink-0" /> : undefined}
 			>
-				{info.type === "loyal_vip" && <Crown className="w-3.5 h-3.5 text-emerald-500 shrink-0" />}
 				{info.type === "cancellation_risk" && <Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" />}
 				{info.type === "strict_ids_required" && <ShieldAlert className="w-3.5 h-3.5 text-rose-500 shrink-0" />}
 				{info.type === "standard" && <UserCheck className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />}

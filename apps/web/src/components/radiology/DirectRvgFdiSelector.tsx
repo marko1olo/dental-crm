@@ -64,8 +64,8 @@ export const DirectRvgFdiSelector: React.FC<DirectRvgFdiSelectorProps> = ({
 					className={`rvg-category-btn ${activeCategory === "adult" ? "active" : ""}`}
 					title="Постоянный прикус взрослого пациента (FDI 11–48)"
 					data-testid="rvg-category-adult"
+					leftIcon={<User className="w-3.5 h-3.5" />}
 				>
-					<User className="w-3.5 h-3.5" />
 					<span>Взрослый (11–48)</span>
 				</DenteButton>
 				<DenteButton
@@ -76,8 +76,8 @@ export const DirectRvgFdiSelector: React.FC<DirectRvgFdiSelectorProps> = ({
 					className={`rvg-category-btn ${activeCategory === "child" ? "active" : ""}`}
 					title="Сменный и молочный прикус ребенка (FDI 51–85)"
 					data-testid="rvg-category-child"
+					leftIcon={<Baby className="w-3.5 h-3.5" />}
 				>
-					<Baby className="w-3.5 h-3.5" />
 					<span>Детский (51–85)</span>
 				</DenteButton>
 			</div>

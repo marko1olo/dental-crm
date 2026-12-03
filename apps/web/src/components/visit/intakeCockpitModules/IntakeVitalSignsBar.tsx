@@ -193,8 +193,8 @@ export function IntakeVitalSignsBar({
 					onClick={onApplyNormalVitals}
 					data-testid="btn-intake-vitals-norm"
 					title="Установить норму: АД 120/80, пульс 72 уд/мин, температура 36.6 °C"
+					leftIcon={<Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />}
 				>
-					<Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
 					<span>Норма 120/80</span>
 				</DenteButton>
 			</div>

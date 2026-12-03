@@ -1,5 +1,6 @@
 import { FolderSync, RefreshCw } from "lucide-react";
 import { useState } from "react";
+import { DenteButton } from "../../../ui";
 import { DEFAULT_HOT_FOLDER_CONFIG } from "./constants";
 import type { DicomHotFolderConfig, TextInputChangeEvent } from "./types";
 
@@ -98,23 +99,23 @@ export function DicomHotFolderPanel({
 				</label>
 			</div>
 
-			<div className="dicomweb-action-row" style={{ marginTop: "12px" }}>
-				<button
+			<div className="dicomweb-action-row mt-3">
+				<DenteButton
 					type="button"
-					className="primary-button"
+					variant="primary"
 					onClick={handleSave}
 				>
 					Сохранить параметры Hot Folder
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
-					className="secondary-button"
+					variant="secondary"
 					onClick={onTriggerScan}
 					disabled={isScanning || !config.enabled}
+					leftIcon={<RefreshCw aria-hidden="true" />}
 				>
-					<RefreshCw aria-hidden="true" />
-					{isScanning ? "Сканирую папку..." : "Сканировать сейчас"}
-				</button>
+					<span>{isScanning ? "Сканирую папку..." : "Сканировать сейчас"}</span>
+				</DenteButton>
 			</div>
 		</section>
 	);

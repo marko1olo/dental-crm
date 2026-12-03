@@ -34,13 +34,9 @@ export const QuickServiceBundlesSection: React.FC<
 					size="sm"
 					onClick={onToggleBundlesExpanded}
 					className="h-6 min-h-[24px] px-1.5 text-[11px] text-[var(--primary)] hover:underline gap-0.5"
+					rightIcon={bundlesExpanded ? <ChevronUp className="w-3 h-3 shrink-0" /> : <ChevronDown className="w-3 h-3 shrink-0" />}
 				>
 					<span>{bundlesExpanded ? "Свернуть" : "Показать все 4 пакета"}</span>
-					{bundlesExpanded ? (
-						<ChevronUp className="w-3 h-3 shrink-0" />
-					) : (
-						<ChevronDown className="w-3 h-3 shrink-0" />
-					)}
 				</DenteButton>
 			</div>
 			<div

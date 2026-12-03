@@ -26,8 +26,8 @@ export const ADMINISTRATIVE_ROLES: GranularStaffRole[] = ["registrar", "owner", 
 
 export const CANONICAL_ROLE_PROFILES: readonly CanonicalRoleProfile[] = [
 	{ id: "doctor", title: "Врач-стоматолог", badge: "Клиническая автономия", summary: "Приём пациентов, ЭМК, зубная формула, скидки до 100%. P&L и зарплаты коллег закрыты.", icon: Stethoscope },
-	{ id: "registrar", title: "Администратор", badge: "Расписание & Касса", summary: "Запись на приём, касса и чеки, WhatsApp/SMS. Правка диагнозов в ЭМК и P&L закрыты.", icon: UserCheck },
-	{ id: "assistant", title: "Ассистент врача", badge: "Стерилизация & Расход", summary: "Списание расходников на приёме, журналы автоклавирования. Подпись ЭМК закрыта.", icon: HeartPulse },
+	{ id: "registrar", title: "Администратор", badge: "Расписание и касса", summary: "Запись на приём, касса и чеки, WhatsApp/SMS. Правка диагнозов в ЭМК и P&L закрыты.", icon: UserCheck },
+	{ id: "assistant", title: "Ассистент врача", badge: "Стерилизация и расход", summary: "Списание расходников на приёме, журналы автоклавирования. Подпись ЭМК закрыта.", icon: HeartPulse },
 	{ id: "owner", title: "Главврач / Владелец", badge: "Суверенитет клиники", summary: "Полный доступ: P&L и прибыль, ставки ЗП и ФОТ, прайс-лист услуг, безопасность базы.", icon: Shield },
 ];
 

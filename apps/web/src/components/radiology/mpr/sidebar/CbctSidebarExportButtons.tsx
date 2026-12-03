@@ -31,8 +31,8 @@ export const CbctSidebarExportButtons: React.FC<CbctSidebarExportButtonsProps> =
 					onClick={handleExportToFinance}
 					className="w-full font-semibold gap-2 shadow-sm"
 					title="Добавить имплантат и КЛКТ в смету приёма"
+					leftIcon={<Receipt className="w-3.5 h-3.5" />}
 				>
-					<Receipt className="w-3.5 h-3.5" />
 					<span>Добавить в смету</span>
 				</DenteButton>
 			)}
@@ -44,8 +44,8 @@ export const CbctSidebarExportButtons: React.FC<CbctSidebarExportButtonsProps> =
 				onClick={handleExportToEmr}
 				className="w-full bg-[var(--paper-strong)] text-[var(--text)] hover:bg-[var(--line)] gap-2 shadow-none"
 				title="Внести замеры и протокол в карту обследования"
+				leftIcon={<Sparkles className="w-3.5 h-3.5 text-[var(--warning,orange)]" />}
 			>
-				<Sparkles className="w-3.5 h-3.5 text-[var(--warning,orange)]" />
 				<span>В медицинскую карту</span>
 			</DenteButton>
 
@@ -57,8 +57,8 @@ export const CbctSidebarExportButtons: React.FC<CbctSidebarExportButtonsProps> =
 					onClick={handleExportPdfReport}
 					className="px-2 bg-[var(--paper-strong)] text-[var(--text)] hover:bg-[var(--line)] shadow-none"
 					title="Печать отчета исследования"
+					leftIcon={<Printer className="w-3.5 h-3.5" />}
 				>
-					<Printer className="w-3.5 h-3.5" />
 					<span>Печать A4</span>
 				</DenteButton>
 
@@ -70,8 +70,8 @@ export const CbctSidebarExportButtons: React.FC<CbctSidebarExportButtonsProps> =
 						onClick={handleExport300DpiSnapshot}
 						className="px-2 bg-[var(--paper-strong)] text-[var(--text)] hover:bg-[var(--line)] shadow-none"
 						title="Экспорт HD снимка 300 DPI"
+						leftIcon={<Download className="w-3.5 h-3.5" />}
 					>
-						<Download className="w-3.5 h-3.5" />
 						<span>Экспорт HD</span>
 					</DenteButton>
 				) : (
@@ -82,8 +82,8 @@ export const CbctSidebarExportButtons: React.FC<CbctSidebarExportButtonsProps> =
 						onClick={handleExportToPlan}
 						className="px-2 bg-[var(--paper-strong)] text-[var(--text)] hover:bg-[var(--line)] shadow-none"
 						title="Перенести в план лечения"
+						leftIcon={<FileText className="w-3.5 h-3.5" />}
 					>
-						<FileText className="w-3.5 h-3.5" />
 						<span>В план</span>
 					</DenteButton>
 				)}

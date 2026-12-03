@@ -131,10 +131,10 @@ export function EmkAnesthesiaPresetChips({
 									: "hover:bg-[var(--paper-soft)] hover:border-[var(--line-strong)]"
 							}`}
 							title={`Внести ${preset.title} (${selectedCarpulesCount} карп.) в протокол и счёт`}
+							leftIcon={<Syringe className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />}
+							rightIcon={isFav ? <Star className="w-2.5 h-2.5 fill-[var(--ink-muted)] text-[var(--ink-muted)] shrink-0" /> : undefined}
 						>
-							<Syringe className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
 							<span>{preset.title}</span>
-							{isFav && <Star className="w-2.5 h-2.5 fill-[var(--ink-muted)] text-[var(--ink-muted)] shrink-0" />}
 						</DenteButton>
 					);
 				})}
@@ -150,8 +150,8 @@ export function EmkAnesthesiaPresetChips({
 							: "hover:bg-[var(--paper-soft)] hover:border-[var(--line-strong)]"
 					}`}
 					title="Лечение без анестезии / Интактно"
+					leftIcon={<CheckCircle2 className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />}
 				>
-					<CheckCircle2 className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
 					<span>Без анестезии / Интактно</span>
 				</DenteButton>
 				<DenteButton
@@ -162,8 +162,8 @@ export function EmkAnesthesiaPresetChips({
 					data-testid="btn-anes-antishock-emergency"
 					className="min-h-[34px] px-3 border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 shadow-2xs whitespace-nowrap shrink-0 ml-auto"
 					title="Экстренная аптечка «Антишок»: мгновенное открытие протокола неотложной помощи"
+					leftIcon={<ShieldAlert className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<ShieldAlert className="w-3.5 h-3.5 shrink-0" />
 					<span>Антишок</span>
 				</DenteButton>
 			</div>

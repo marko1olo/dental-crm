@@ -151,8 +151,8 @@ function ConsentItemRowActions({
 				className="vct-btn vct-btn-secondary"
 				data-testid={item.key === "CONSENT_INSPECTION_1051N" ? "btn-visit-fast-print-consent-1051n" : undefined}
 				title="Распечатать предварительно заполненный бланк согласия (А4)"
+				leftIcon={<Printer className="w-3.5 h-3.5 shrink-0" />}
 			>
-				<Printer className="w-3.5 h-3.5 shrink-0" />
 				<span>Печать бланка</span>
 			</DenteButton>
 
@@ -163,8 +163,8 @@ function ConsentItemRowActions({
 				onClick={onToggleExpand}
 				className={`vct-btn ${isExpanded ? "vct-btn-outline-teal" : "vct-btn-secondary"}`}
 				title={isExpanded ? "Скрыть текст согласия" : "Раскрыть текст согласия для ознакомления"}
+				leftIcon={isExpanded ? <EyeOff className="w-3.5 h-3.5 shrink-0" /> : <Eye className="w-3.5 h-3.5 shrink-0" />}
 			>
-				{isExpanded ? <EyeOff className="w-3.5 h-3.5 shrink-0" /> : <Eye className="w-3.5 h-3.5 shrink-0" />}
 				<span>{isExpanded ? "Скрыть" : "Быстрый просмотр"}</span>
 			</DenteButton>
 
@@ -191,8 +191,8 @@ function ConsentItemRowActions({
 							className="vct-dropdown-item w-full justify-start"
 							role="menuitem"
 							onClick={() => { onCloseDropdown(); onPrintSingleBlank(); }}
+							leftIcon={<FileText className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />}
 						>
-							<FileText className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
 							<span>Чистый бланк со строками</span>
 						</DenteButton>
 						<DenteButton
@@ -202,8 +202,8 @@ function ConsentItemRowActions({
 							className="vct-dropdown-item w-full justify-start"
 							role="menuitem"
 							onClick={() => { onCloseDropdown(); onOpenTabletModal?.(); }}
+							leftIcon={<Tablet className="w-3.5 h-3.5 shrink-0 text-[var(--teal)]" />}
 						>
-							<Tablet className="w-3.5 h-3.5 shrink-0 text-[var(--teal)]" />
 							<span>Подпись на экране (если есть планшет)</span>
 						</DenteButton>
 						<div className="vct-dropdown-divider" />
@@ -221,8 +221,8 @@ function ConsentItemRowActions({
 									showToast(`Согласие «${item.title}» ожидает оформления`, "info");
 								}
 							}}
+							leftIcon={<History className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />}
 						>
-							<History className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
 							<span>История и целостность</span>
 						</DenteButton>
 					</div>
@@ -294,8 +294,7 @@ function ConsentItemRowPreview({
 			</div>
 
 			<div className="flex justify-end gap-2 pt-1">
-				<DenteButton type="button" variant="primary" size="sm" onClick={onPrintSingleFilled} className="vct-btn vct-btn-primary">
-					<Printer className="w-3.5 h-3.5 shrink-0" />
+				<DenteButton type="button" variant="primary" size="sm" onClick={onPrintSingleFilled} className="vct-btn vct-btn-primary" leftIcon={<Printer className="w-3.5 h-3.5 shrink-0" />}>
 					<span>Распечатать этот текст</span>
 				</DenteButton>
 				<DenteButton type="button" variant="secondary" size="sm" onClick={onToggleExpand} className="vct-btn vct-btn-secondary">

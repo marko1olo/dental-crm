@@ -51,8 +51,8 @@ export function IntakeCockpitHeader({
 						variant="primary"
 						onClick={onStartNextInQueue}
 						id="btn-intake-start-next"
+						leftIcon={<Play className="w-4 h-4 shrink-0" fill="currentColor" />}
 					>
-						<Play className="w-4 h-4 shrink-0" fill="currentColor" />
 						<span>Пригласить следующего</span>
 					</DenteButton>
 				)}
@@ -67,8 +67,8 @@ export function IntakeCockpitHeader({
 							: ""
 					}
 					data-testid="btn-toggle-chairside-triage"
+					leftIcon={<HeartPulse className="w-4 h-4 shrink-0" />}
 				>
-					<HeartPulse className="w-4 h-4 shrink-0" />
 					<span>{isChairsideTriageOpen ? "Скрыть триаж" : "Триаж: АД и аллергии"}</span>
 				</DenteButton>
 
@@ -79,8 +79,8 @@ export function IntakeCockpitHeader({
 						onClick={onEmergencyIntake}
 						className="border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20"
 						data-testid="btn-intake-cito-emergency"
+						leftIcon={<UserPlus className="w-4 h-4 shrink-0" />}
 					>
-						<UserPlus className="w-4 h-4 shrink-0" />
 						<span>Острая боль (CITO)</span>
 					</DenteButton>
 				)}

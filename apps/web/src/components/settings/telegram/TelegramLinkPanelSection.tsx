@@ -6,6 +6,7 @@ import type {
 	DenteTelegramLinkCodeCreated,
 } from "@dental/shared";
 import { EmptyState } from "../../EmptyState";
+import { DenteButton } from "../../ui";
 
 type SelectChangeEvent = ChangeEvent<HTMLSelectElement>;
 
@@ -115,14 +116,16 @@ export function TelegramLinkPanelSection({
 						записи будет отозван.
 					</p>
 				</div>
-				<button
-					className="secondary-button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					type="button"
 					onClick={() => void safeLoadTelegramControlPlane()}
 					disabled={isTelegramLoading}
+					leftIcon={<RefreshCw aria-hidden="true" />}
 				>
-					<RefreshCw aria-hidden="true" /> Обновить
-				</button>
+					<span>Обновить</span>
+				</DenteButton>
 			</div>
 			<div className="telegram-link-controls">
 				<div className="settings-field">
@@ -134,22 +137,24 @@ export function TelegramLinkPanelSection({
 							{ value: "patient", label: "Активный пациент" },
 							{ value: "staff", label: "Сотрудник клиники" },
 						].map((option) => (
-							<button
+							<DenteButton
 								key={option.value}
 								type="button"
+								variant={telegramLinkSubjectType === option.value ? "secondary" : "ghost"}
+								size="sm"
 								onClick={() => {
 									safeSetTelegramLinkSubjectType(option.value);
 									safeSetTelegramLinkCode(null);
 									safeSetTelegramLinkActionState("");
 								}}
-								className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+								className={`rounded-full text-xs ${
 									telegramLinkSubjectType === option.value
-										? "bg-[var(--teal)] text-white border-[var(--teal-dark)]"
-										: "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700"
+										? "border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--teal-dark)] font-semibold"
+										: "bg-[var(--paper-soft)] text-[var(--ink-muted)] border-[var(--line)]"
 								}`}
 							>
 								{option.label}
-							</button>
+							</DenteButton>
 						))}
 					</div>
 				</div>
@@ -187,8 +192,9 @@ export function TelegramLinkPanelSection({
 						/>
 					</label>
 				)}
-				<button
-					className="primary-button"
+				<DenteButton
+					variant="primary"
+					clinicalAutonomy={false}
 					type="button"
 					onClick={() => void (createTelegramLinkCode?.())}
 					disabled={
@@ -196,10 +202,11 @@ export function TelegramLinkPanelSection({
 						(telegramLinkSubjectType === "staff" &&
 							!typedTelegramLinkStaffOptions.length)
 					}
+					leftIcon={<Bot aria-hidden="true" />}
 				>
-					<Bot aria-hidden="true" />{" "}
-					{isTelegramLinkCreating ? "Создаю" : "Создать QR/код"}
-				</button>
+					{" "}
+					<span>{isTelegramLinkCreating ? "Создаю" : "Создать QR/код"}</span>
+				</DenteButton>
 			</div>
 
 			{telegramLinkCode ? (
@@ -224,8 +231,9 @@ export function TelegramLinkPanelSection({
 						) : null}
 						<small>{telegramLinkCode.shareText}</small>
 						<div className="telegram-link-actions">
-							<button
-								className="secondary-button compact-button"
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								type="button"
 								onClick={() =>
 									void copyTelegramTextToClipboard?.(
@@ -233,12 +241,14 @@ export function TelegramLinkPanelSection({
 										"Код",
 									)
 								}
+								leftIcon={<Copy aria-hidden="true" />}
 							>
-								<Copy aria-hidden="true" /> Код
-							</button>
+								<span>Код</span>
+							</DenteButton>
 							{telegramLinkCode.deepLink ? (
-								<button
-									className="secondary-button compact-button"
+								<DenteButton
+									variant="secondary"
+									size="sm"
 									type="button"
 									onClick={() =>
 										void copyTelegramTextToClipboard?.(
@@ -246,12 +256,14 @@ export function TelegramLinkPanelSection({
 											"Ссылка",
 										)
 									}
+									leftIcon={<Copy aria-hidden="true" />}
 								>
-									<Copy aria-hidden="true" /> Ссылка
-								</button>
+									<span>Ссылка</span>
+								</DenteButton>
 							) : null}
-							<button
-								className="secondary-button compact-button"
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								type="button"
 								onClick={() =>
 									void copyTelegramTextToClipboard?.(
@@ -259,9 +271,10 @@ export function TelegramLinkPanelSection({
 										"Текст",
 									)
 								}
+								leftIcon={<Copy aria-hidden="true" />}
 							>
-								<Copy aria-hidden="true" /> Текст
-							</button>
+								<span>Текст</span>
+							</DenteButton>
 						</div>
 						{telegramLinkActionState ? (
 							<small>{telegramLinkActionState}</small>
@@ -275,13 +288,15 @@ export function TelegramLinkPanelSection({
 								loading="lazy"
 								decoding="async"
 							/>
-							<button
-								className="secondary-button compact-button"
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								type="button"
 								onClick={() => downloadTelegramQrSvg?.(telegramLinkCode?.qrSvg ?? "", "telegram-qr.svg")}
+								leftIcon={<Download aria-hidden="true" />}
 							>
-								<Download aria-hidden="true" /> Скачать SVG
-							</button>
+								<span>Скачать SVG</span>
+							</DenteButton>
 						</div>
 					) : null}
 				</div>
@@ -317,8 +332,9 @@ export function TelegramLinkPanelSection({
 										</span>
 										<small>Связан {(formatDateTime ?? String)(link.linkedAt)}</small>
 									</div>
-									<button
-										className="secondary-button compact-button"
+									<DenteButton
+										variant="secondary"
+										size="sm"
 										type="button"
 										onClick={() => void revokeTelegramChatLink?.(link.id)}
 										disabled={
@@ -326,12 +342,13 @@ export function TelegramLinkPanelSection({
 										}
 									>
 										{telegramRevokingLinkId === link.id ? "..." : "Отозвать"}
-									</button>
+									</DenteButton>
 								</article>
 							))}
 							{telegramChatLinkLedger?.nextCursor ? (
-								<button
-									className="secondary-button compact-button"
+								<DenteButton
+									variant="secondary"
+									size="sm"
 									type="button"
 									onClick={() => void loadMoreTelegramChatLinks?.()}
 									disabled={isTelegramChatLinksLoadingMore}
@@ -339,7 +356,7 @@ export function TelegramLinkPanelSection({
 									{isTelegramChatLinksLoadingMore
 										? "Загружаем"
 										: "Показать еще связки"}
-								</button>
+								</DenteButton>
 							) : null}
 						</div>
 					) : (
@@ -374,8 +391,9 @@ export function TelegramLinkPanelSection({
 							</small>
 						))}
 						{telegramLinkCodeLedger?.nextCursor ? (
-							<button
-								className="secondary-button compact-button"
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								type="button"
 								onClick={() => void loadMoreTelegramLinkCodes?.()}
 								disabled={isTelegramLinkCodesLoadingMore}
@@ -383,7 +401,7 @@ export function TelegramLinkPanelSection({
 								{isTelegramLinkCodesLoadingMore
 									? "Загружаем"
 									: "Показать еще коды"}
-							</button>
+							</DenteButton>
 						) : null}
 					</div>
 				</div>

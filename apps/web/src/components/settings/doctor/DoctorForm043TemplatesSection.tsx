@@ -99,8 +99,8 @@ export function DoctorForm043TemplatesSection() {
 					size="sm"
 					onClick={handleCopyFullDiary}
 					title="Скопировать готовый дневник с подставленными значениями"
+					leftIcon={<Copy size={13} className="text-teal-600" />}
 				>
-					<Copy size={13} className="text-teal-600" />
 					<span>Копировать весь дневник</span>
 				</DenteButton>
 			</div>

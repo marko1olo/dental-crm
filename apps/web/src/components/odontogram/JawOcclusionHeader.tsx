@@ -37,8 +37,8 @@ export const JawOcclusionHeader: React.FC<JawOcclusionHeaderProps> = ({
 					onClick={onApplyNorm}
 					title="Физиологическая норма (ортогнатический прикус)"
 					data-testid="jaw-1click-norm-btn"
+					leftIcon={<Zap className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 				>
-					<Zap className="w-4 h-4 text-[var(--primary)] shrink-0" />
 					<span>Физиологическая норма</span>
 				</DenteButton>
 

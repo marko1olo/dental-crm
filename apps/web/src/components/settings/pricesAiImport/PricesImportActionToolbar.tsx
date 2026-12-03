@@ -1,5 +1,6 @@
 import { CheckCircle2, Database, Sparkles, X } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 import type { PricesImportActionToolbarProps } from "./types";
 
 export const PricesImportActionToolbar: React.FC<
@@ -47,28 +48,31 @@ export const PricesImportActionToolbar: React.FC<
 			</div>
 
 			<div className="flex items-center gap-2">
-				<button
-					className="secondary-button h-8 px-3 text-[13px] font-medium rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					type="button"
 					onClick={onOpenDiffModal}
+					leftIcon={<Sparkles size={15} className="text-[var(--teal)] shrink-0" />}
 				>
-					<Sparkles size={15} className="text-[var(--teal)] shrink-0" />
 					<span>Сопоставление с каталогом услуг</span>
-				</button>
+				</DenteButton>
 
-				<button
-					className="primary-button h-8 px-4 text-[13px] font-semibold rounded-lg inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+				<DenteButton
+					variant="primary"
+					clinicalAutonomy={false}
+					size="sm"
 					type="button"
 					disabled={isImporting || validRowsCount === 0}
 					onClick={onSubmitBatchImport}
+					leftIcon={<Database size={15} className="shrink-0" />}
 				>
-					<Database size={15} className="shrink-0" />
 					<span>
 						{isImporting
 							? "Импорт в базу..."
 							: `Импортировать в прейскурант (${validRowsCount})`}
 					</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

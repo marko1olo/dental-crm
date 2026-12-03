@@ -14,6 +14,7 @@ import {
 	useDoctorPreferencesStore,
 } from "../../../store/doctorPreferencesStore";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 import { DoctorPrescriptions107Card } from "./DoctorPrescriptions107Card";
 import { DoctorPrescriptions107Grid } from "./DoctorPrescriptions107Grid";
 
@@ -66,18 +67,16 @@ export function DoctorPrescriptions107Section() {
 
 				<div className="flex items-center gap-1.5 flex-wrap">
 					{CATEGORIES.map((cat) => (
-						<button
+						<DenteButton
 							key={cat.id}
 							type="button"
+							size="sm"
+							variant={activeCategoryFilter === cat.id ? "primary" : "secondary"}
 							onClick={() => setActiveCategoryFilter(cat.id)}
-							className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
-								activeCategoryFilter === cat.id
-									? "bg-teal-600 text-white border-teal-600 shadow-2xs font-bold"
-									: "bg-[var(--paper)] text-[var(--muted)] border-[var(--line)] hover:text-[var(--ink)]"
-							}`}
+							className={activeCategoryFilter === cat.id ? "font-bold" : "text-[var(--muted)]"}
 						>
 							{cat.label}
-						</button>
+						</DenteButton>
 					))}
 				</div>
 			</div>

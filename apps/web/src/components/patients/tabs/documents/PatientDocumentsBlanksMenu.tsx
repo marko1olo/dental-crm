@@ -30,8 +30,8 @@ export const PatientDocumentsBlanksMenu: React.FC<PatientDocumentsBlanksMenuProp
 				onClick={() => { onClose(); void printBlankMedicalContract(patient); }}
 				className={menuBtnCls}
 				data-testid="btn-print-blank-contract"
+				leftIcon={<FileText size={13} className="text-[var(--primary)] shrink-0" />}
 			>
-				<FileText size={13} className="text-[var(--primary)] shrink-0" />
 				<span className="truncate">Бланк договора</span>
 			</DenteButton>
 			<DenteButton
@@ -41,8 +41,8 @@ export const PatientDocumentsBlanksMenu: React.FC<PatientDocumentsBlanksMenuProp
 				onClick={() => { onClose(); void printBlankMedicalConsent(patient); }}
 				className={menuBtnCls}
 				data-testid="btn-print-blank-consent"
+				leftIcon={<ShieldCheck size={13} className="text-[var(--primary)] shrink-0" />}
 			>
-				<ShieldCheck size={13} className="text-[var(--primary)] shrink-0" />
 				<span className="truncate">Бланк согласия на лечение</span>
 			</DenteButton>
 			<DenteButton
@@ -52,8 +52,8 @@ export const PatientDocumentsBlanksMenu: React.FC<PatientDocumentsBlanksMenuProp
 				onClick={() => { onClose(); onOpenFastPrint("clinical_protocol_entry"); }}
 				className={menuBtnCls}
 				data-testid="btn-patient-print-insert"
+				leftIcon={<Printer size={13} className="text-[var(--primary)] shrink-0" />}
 			>
-				<Printer size={13} className="text-[var(--primary)] shrink-0" />
 				<span className="truncate">Вкладыш в амбулаторную карту</span>
 			</DenteButton>
 			<DenteButton
@@ -67,8 +67,8 @@ export const PatientDocumentsBlanksMenu: React.FC<PatientDocumentsBlanksMenuProp
 				}}
 				className={menuBtnCls}
 				data-testid="btn-print-outpatient-card"
+				leftIcon={<FileText size={13} className="text-[var(--primary)] shrink-0" />}
 			>
-				<FileText size={13} className="text-[var(--primary)] shrink-0" />
 				<span className="truncate">Выписка из карты</span>
 			</DenteButton>
 			<DenteButton
@@ -82,8 +82,8 @@ export const PatientDocumentsBlanksMenu: React.FC<PatientDocumentsBlanksMenuProp
 				}}
 				className={menuBtnCls}
 				data-testid="btn-print-tax-certificate"
+				leftIcon={<Receipt size={13} className="text-[var(--primary)] shrink-0" />}
 			>
-				<Receipt size={13} className="text-[var(--primary)] shrink-0" />
 				<span className="truncate">Справка для налогового вычета (13% НДФЛ)</span>
 			</DenteButton>
 			{Boolean(patient.familyGroupId) && (
@@ -98,8 +98,8 @@ export const PatientDocumentsBlanksMenu: React.FC<PatientDocumentsBlanksMenuProp
 					}}
 					className={menuBtnCls}
 					data-testid="btn-print-family-tax-certificates"
+					leftIcon={<Users size={13} className="text-[var(--primary)] shrink-0" />}
 				>
-					<Users size={13} className="text-[var(--primary)] shrink-0" />
 					<span className="truncate">Семейный пакет вычетов (13% НДФЛ)</span>
 				</DenteButton>
 			)}

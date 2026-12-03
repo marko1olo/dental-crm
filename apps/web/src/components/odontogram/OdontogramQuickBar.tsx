@@ -50,9 +50,9 @@ export const OdontogramQuickBar: React.FC<OdontogramQuickBarProps> = React.memo(
 									title={option.tooltip}
 									data-testid={`odontogram-mode-btn-${option.mode}`}
 									onClick={() => props.handleModeSwitch(option.mode)}
-									className={`odontogram-toolbar__segment-btn !h-7 !min-h-[28px] !px-2 !text-xs ${isActive ? "odontogram-toolbar__segment-btn--active" : ""}`}
+									leftIcon={option.icon}
+									className={`odontogram-toolbar__segment-btn h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2 max-md:px-3 text-xs ${isActive ? "odontogram-toolbar__segment-btn--active" : ""}`}
 								>
-									{option.icon}
 									<span>{option.compactLabel || option.shortLabel}</span>
 								</DenteButton>
 							);
@@ -66,7 +66,7 @@ export const OdontogramQuickBar: React.FC<OdontogramQuickBarProps> = React.memo(
 								variant="ghost"
 								size="sm"
 								onClick={() => props.onDentitionModeChange?.("adult")}
-								className={`odontogram-toolbar__segment-btn !h-7 !min-h-[28px] !px-2 !text-xs ${currentDentition === "adult" ? "odontogram-toolbar__segment-btn--teal-active" : ""}`}
+								className={`odontogram-toolbar__segment-btn h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2 max-md:px-3 text-xs ${currentDentition === "adult" ? "odontogram-toolbar__segment-btn--teal-active" : ""}`}
 								title="Постоянный прикус взрослых (11–48, 32 зуба)"
 								data-testid="toolbar-dentition-adult"
 								aria-pressed={currentDentition === "adult"}
@@ -78,7 +78,7 @@ export const OdontogramQuickBar: React.FC<OdontogramQuickBarProps> = React.memo(
 								variant="ghost"
 								size="sm"
 								onClick={() => props.onDentitionModeChange?.("pediatric")}
-								className={`odontogram-toolbar__segment-btn !h-7 !min-h-[28px] !px-2 !text-xs ${currentDentition === "pediatric" ? "odontogram-toolbar__segment-btn--teal-active" : ""}`}
+								className={`odontogram-toolbar__segment-btn h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2 max-md:px-3 text-xs ${currentDentition === "pediatric" ? "odontogram-toolbar__segment-btn--teal-active" : ""}`}
 								title="Детский молочный прикус (51–85, 20 зубов)"
 								data-testid="toolbar-dentition-pediatric"
 								aria-pressed={currentDentition === "pediatric"}
@@ -90,7 +90,7 @@ export const OdontogramQuickBar: React.FC<OdontogramQuickBarProps> = React.memo(
 								variant="ghost"
 								size="sm"
 								onClick={() => props.onDentitionModeChange?.("mixed")}
-								className={`odontogram-toolbar__segment-btn !h-7 !min-h-[28px] !px-2 !text-xs ${currentDentition === "mixed" ? "odontogram-toolbar__segment-btn--teal-active" : ""}`}
+								className={`odontogram-toolbar__segment-btn h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2 max-md:px-3 text-xs ${currentDentition === "mixed" ? "odontogram-toolbar__segment-btn--teal-active" : ""}`}
 								title="Сменный прикус"
 								data-testid="toolbar-dentition-mixed"
 								aria-pressed={currentDentition === "mixed"}
@@ -110,7 +110,7 @@ export const OdontogramQuickBar: React.FC<OdontogramQuickBarProps> = React.memo(
 							variant="secondary"
 							size="sm"
 							onClick={props.handleMarkIntactDentition}
-							className="odontogram-toolbar__btn !h-7 !min-h-[28px] !px-2.5 !text-xs"
+							className="odontogram-toolbar__btn h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2.5 max-md:px-3 text-xs"
 							leftIcon={<ShieldCheck className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" aria-hidden="true" />}
 							title="Физиологическая норма: вся зубная формула отмечается интактной"
 							data-testid="mark-intact-dentition-btn"
@@ -125,7 +125,7 @@ export const OdontogramQuickBar: React.FC<OdontogramQuickBarProps> = React.memo(
 						variant="secondary"
 						size="sm"
 						onClick={() => props.setIsLiveInvoiceOpen((prev) => !prev)}
-						className={`odontogram-tools-trigger-btn !h-7 !min-h-[28px] !px-2.5 !text-xs ${
+						className={`odontogram-tools-trigger-btn h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] px-2.5 max-md:px-3 text-xs ${
 							props.isLiveInvoiceOpen
 								? "odontogram-tools-trigger-btn--active"
 								: ""

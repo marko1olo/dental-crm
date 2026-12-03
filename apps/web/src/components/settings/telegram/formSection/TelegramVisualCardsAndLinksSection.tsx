@@ -1,5 +1,6 @@
 import React, { type ChangeEvent } from "react";
 import { ExternalLink } from "lucide-react";
+import { DenteButton } from "../../../ui";
 
 export interface TelegramVisualCardField {
 	key: string;
@@ -98,15 +99,16 @@ export function TelegramVisualCardsAndLinksSection({ props }: TelegramVisualCard
 						}}
 					/>
 				</label>
-				<button
-					className="secondary-button min-h-[44px] cursor-pointer"
+				<DenteButton
+					variant="secondary"
+					className="min-h-[44px] sm:min-h-[36px] whitespace-nowrap"
 					type="button"
 					onClick={() => void saveTelegramSettings?.()}
 					disabled={isTelegramSettingsSaving}
+					leftIcon={<ExternalLink aria-hidden="true" />}
 				>
-					<ExternalLink aria-hidden="true" />{" "}
-					{isTelegramSettingsSaving ? "..." : "Сохранить"}
-				</button>
+					<span>{isTelegramSettingsSaving ? "..." : "Сохранить"}</span>
+				</DenteButton>
 			</div>
 
 			<p className={`telegram-save-state save-${telegramSettingsSaveState}`}>

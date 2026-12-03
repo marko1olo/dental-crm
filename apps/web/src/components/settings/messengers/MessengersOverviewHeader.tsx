@@ -1,5 +1,6 @@
 import { Radio, RefreshCw, ShieldCheck } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 
 interface Props {
 	connectedCount: number;
@@ -56,14 +57,17 @@ export const MessengersOverviewHeader: React.FC<Props> = ({
 					</span>
 				</div>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onRefresh}
-					className="p-2 rounded-lg border border-[var(--line)] text-[var(--muted)] hover:bg-[var(--paper-soft)] cursor-pointer"
+					className="px-2 text-[var(--muted)]"
 					title="Обновить статусы каналов"
+					aria-label="Обновить статусы каналов"
 				>
 					<RefreshCw size={14} className={isLoading ? "animate-spin" : ""} />
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

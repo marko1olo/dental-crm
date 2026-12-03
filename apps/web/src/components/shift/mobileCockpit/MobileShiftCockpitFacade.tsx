@@ -18,7 +18,7 @@ export const MobileShiftCockpit: React.FC<MobileShiftCockpitProps> = (props) => 
 			<div className="mobile-shift-body">
 				<ShiftMetricsHeader {...props} {...state} topbarOnly />
 				<ShiftMetricsHeader {...props} {...state} heroOnly />
-				<MobileShiftCockpitUI {...props} {...state} />
+				<MobileShiftCockpitUI {...props} {...state} embeddedInCockpit />
 			</div>
 
 			<ShiftActionsToolbar {...props} {...state} />

@@ -19,6 +19,7 @@ import {
 import { useSettingsDerivations } from "../../useSettingsDerivations";
 import { EmptyState } from "../EmptyState";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui";
 import { SterilizationBatchCycleModal as AutoclaveSterilizationLogModal } from "../sanpin/SterilizationBatchCycleModal";
 import "./SettingsProtocolsTab.css";
 import { logger } from "../../utils/logger";
@@ -272,35 +273,41 @@ export function SettingsProtocolsTab() {
 					</div>
 				</div>
 				<div className="dente-segmented-bar" role="toolbar" aria-label="Управление шаблонами протоколов">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						className="dente-segmented-item"
 						onClick={handleSeedStandardProtocols}
 						disabled={loading}
 						title="Подключить стандартные протоколы клиники"
+						leftIcon={<Sparkles size={14} className="text-[var(--teal)]" />}
 					>
-						<Sparkles size={14} style={{ color: "var(--teal)" }} />
 						<span>Базовые протоколы</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						className="dente-segmented-item"
 						onClick={() => setIsAutoclaveModalOpen(true)}
 						title="Журнал контроля работы стерилизаторов и автоклавирования"
 						data-testid="protocols-open-autoclave-log-btn"
+						leftIcon={<ShieldCheck size={14} className="text-[var(--teal)]" />}
 					>
-						<ShieldCheck size={14} style={{ color: "var(--teal)" }} />
 						<span>Журнал стерилизации</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
-						className="dente-segmented-item active"
+						variant="primary"
+						size="sm"
+						className="dente-segmented-item"
 						onClick={handleCreateNew}
 						title="Добавить новый шаблон протокола"
+						leftIcon={<Plus size={14} />}
 					>
-						<Plus size={14} />
 						<span>Добавить шаблон</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -316,41 +323,27 @@ export function SettingsProtocolsTab() {
 					title="Шаблонов приёма пока нет"
 					description="Шаблон подставляет врачу причину визита, длительность, нужные документы и снимки. Подключите стандартный пакет или добавьте вручную."
 					action={
-						<div
-							style={{
-								display: "flex",
-								gap: "8px",
-								flexWrap: "wrap",
-								justifyContent: "center",
-							}}
-						>
-							<button
-								className="primary-button"
+						<div className="flex gap-2 flex-wrap justify-center">
+							<DenteButton
+								variant="primary"
+								clinicalAutonomy={false}
 								type="button"
 								onClick={handleSeedStandardProtocols}
 								disabled={loading}
-								style={{
-									display: "inline-flex",
-									alignItems: "center",
-									gap: "6px",
-									minHeight: "44px",
-								}}
+								className="min-h-[44px] sm:min-h-[36px]"
+								leftIcon={<Sparkles size={16} />}
 							>
-								<Sparkles size={16} /> Подключить базовые протоколы клиники
-							</button>
-							<button
-								className="secondary-button"
+								<span>Подключить базовые протоколы клиники</span>
+							</DenteButton>
+							<DenteButton
+								variant="secondary"
 								type="button"
 								onClick={handleCreateNew}
-								style={{
-									display: "inline-flex",
-									alignItems: "center",
-									gap: "6px",
-									minHeight: "44px",
-								}}
+								className="min-h-[44px] sm:min-h-[36px]"
+								leftIcon={<Plus size={16} />}
 							>
-								<Plus size={16} /> Добавить вручную
-							</button>
+								<span>Добавить вручную</span>
+							</DenteButton>
 						</div>
 					}
 				/>
@@ -369,14 +362,16 @@ export function SettingsProtocolsTab() {
 								data-testid="input-search-protocols"
 							/>
 							{searchQuery && (
-								<button
+								<DenteButton
 									type="button"
+									variant="ghost"
+									size="sm"
 									onClick={() => setSearchQuery("")}
-									className="dente-search-clear"
+									className="dente-search-clear !h-6 !min-h-0 !px-1"
 									aria-label="Очистить поиск"
 								>
 									<X size={13} />
-								</button>
+								</DenteButton>
 							)}
 						</div>
 						<div className="dente-filter-chips" role="group" aria-label="Фильтр протоколов по специальностям">
@@ -392,16 +387,18 @@ export function SettingsProtocolsTab() {
 									? typedProtocolTemplates.length
 									: typedProtocolTemplates.filter((t) => t.specialty === f.key).length;
 								return (
-									<button
+									<DenteButton
 										key={f.key}
 										type="button"
+										variant={selectedSpecialtyFilter === f.key ? "secondary" : "ghost"}
+										size="sm"
 										onClick={() => setSelectedSpecialtyFilter(f.key)}
 										className={`dente-filter-chip ${selectedSpecialtyFilter === f.key ? "active" : ""}`}
 										data-active={selectedSpecialtyFilter === f.key}
 									>
 										<span>{f.label}</span>
 										{count > 0 && <span className="opacity-70 text-[10px] ml-1 font-mono">({count})</span>}
-									</button>
+									</DenteButton>
 								);
 							})}
 						</div>
@@ -460,44 +457,30 @@ export function SettingsProtocolsTab() {
 											<li key={warning}>{warning}</li>
 										))}
 									</ul>
-									<div
-										style={{ display: "flex", gap: "0.5rem", marginTop: "1rem" }}
-									>
-										<button
-											className="secondary-button"
+									<div className="flex gap-2 mt-4">
+										<DenteButton
+											variant="secondary"
+											size="sm"
 											type="button"
-											style={{
-												minWidth: "44px",
-												minHeight: "44px",
-												display: "inline-flex",
-												alignItems: "center",
-												justifyContent: "center",
-											}}
+											className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px]"
 											onClick={() => handleEdit(template)}
 											title="Редактировать"
 											aria-label={`Редактировать шаблон «${template.title}»`}
 										>
 											<Edit2 size={16} />
-										</button>
-										<button
-											className="secondary-button"
+										</DenteButton>
+										<DenteButton
+											variant="destructive"
+											size="sm"
 											type="button"
-											style={{
-												backgroundColor: "var(--bad-bg)",
-												color: "var(--bad-fg)",
-												minWidth: "44px",
-												minHeight: "44px",
-												display: "inline-flex",
-												alignItems: "center",
-												justifyContent: "center",
-											}}
+											className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px]"
 											onClick={() => handleDelete(template.id)}
 											title="Удалить"
 											aria-label={`Удалить шаблон «${template.title}»`}
 											disabled={loading}
 										>
 											<Trash2 size={16} />
-										</button>
+										</DenteButton>
 									</div>
 								</article>
 							))}

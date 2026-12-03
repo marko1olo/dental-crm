@@ -35,8 +35,9 @@ export function DoctorCbctPreviewCanvas({
 						variant={previewTab === "axial" ? "secondary" : "ghost"}
 						onClick={() => onSelectTab("axial")}
 						className={previewTab === "axial" ? "bg-[var(--paper)] shadow-xs text-[var(--ink)]" : "text-[var(--ink-muted)]"}
+						leftIcon={<Scan size={13} />}
 					>
-						<Scan size={13} /> <span>Аксиальный срез</span>
+						<span>Аксиальный срез</span>
 					</DenteButton>
 					<DenteButton
 						type="button"
@@ -44,8 +45,9 @@ export function DoctorCbctPreviewCanvas({
 						variant={previewTab === "pano" ? "secondary" : "ghost"}
 						onClick={() => onSelectTab("pano")}
 						className={previewTab === "pano" ? "bg-[var(--paper)] shadow-xs text-[var(--ink)]" : "text-[var(--ink-muted)]"}
+						leftIcon={<Layers size={13} />}
 					>
-						<Layers size={13} /> <span>Панорама (ОПТГ)</span>
+						<span>Панорама (ОПТГ)</span>
 					</DenteButton>
 				</div>
 				<span className="text-[10px] text-slate-400 font-mono px-2">

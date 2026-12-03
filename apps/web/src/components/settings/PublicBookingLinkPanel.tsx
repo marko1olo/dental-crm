@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
 import { buildPublicBookingPortalUrl } from "../../lib/publicPortalRoute";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui";
 import { BookingAntiSpamCard } from "./booking/BookingAntiSpamCard";
 import {
 	type PublicBookingWidgetConfig,
@@ -49,14 +50,15 @@ export const PublicBookingLinkPanel: React.FC = () => {
 						Прямая ссылка для пациентов, Яндекс.Карт, 2ГИС и виджет для сайта клиники.
 					</p>
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
 					onClick={handleSave}
-					className="h-9 min-h-[44px] sm:min-h-[36px] px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+					className="min-h-[44px] sm:min-h-[36px]"
+					leftIcon={<Save size={14} />}
 				>
-					<Save size={14} />
 					<span>Сохранить настройки</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			<BookingLinkShareCard bookingUrl={bookingUrl} clinicName={clinicName} />

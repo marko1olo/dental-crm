@@ -280,10 +280,10 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 								aria-haspopup="true"
 								aria-expanded={isDocsDropupOpen}
 								title="Сопутствующие документы и справки"
+								leftIcon={<FileText className="w-4 h-4 text-[var(--muted)] shrink-0" />}
+								rightIcon={isDocsDropupOpen ? <ChevronUp className="w-4 h-4 shrink-0" /> : <ChevronDown className="w-4 h-4 shrink-0" />}
 							>
-								<FileText className="w-4 h-4 text-[var(--muted)] shrink-0" />
 								<span>Документы и справки</span>
-								{isDocsDropupOpen ? <ChevronUp className="w-4 h-4 shrink-0" /> : <ChevronDown className="w-4 h-4 shrink-0" />}
 							</DenteButton>
 
 							{isDocsDropupOpen && (
@@ -309,8 +309,8 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 										}}
 										className="justify-start px-3 py-2 text-xs font-semibold"
 										data-testid="summary-open-protocol-generator-btn"
+										leftIcon={<Sparkles className="w-4 h-4 text-[var(--teal)] shrink-0" />}
 									>
-										<Sparkles className="w-4 h-4 text-[var(--teal)] shrink-0" />
 										<span>Дневник приёма (по диагнозу)</span>
 									</DenteButton>
 									{onOpenPrescription ? (
@@ -325,8 +325,8 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 											}}
 											className="justify-start px-3 py-2 text-xs font-semibold"
 											data-testid="summary-prescription-btn"
+											leftIcon={<Pill className="w-4 h-4 text-blue-500 shrink-0" />}
 										>
-											<Pill className="w-4 h-4 text-blue-500 shrink-0" />
 											<span>Рецепт на лекарства</span>
 										</DenteButton>
 									) : null}
@@ -342,8 +342,8 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 											}}
 											className="justify-start px-3 py-2 text-xs font-semibold"
 											data-testid="summary-radiology-btn"
+											leftIcon={<Scan className="w-4 h-4 text-teal-500 shrink-0" />}
 										>
-											<Scan className="w-4 h-4 text-teal-500 shrink-0" />
 											<span>Направление на снимок (КЛКТ/ОПТГ)</span>
 										</DenteButton>
 									) : null}
@@ -357,8 +357,8 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 										}}
 										className="justify-start px-3 py-2 text-xs font-semibold"
 										data-testid="summary-print-memo-btn"
+										leftIcon={<FileText className="w-4 h-4 text-indigo-500 shrink-0" />}
 									>
-										<FileText className="w-4 h-4 text-indigo-500 shrink-0" />
 										<span>Памятка пациенту</span>
 									</DenteButton>
 									{onOpenEgiszExport ? (
@@ -373,8 +373,8 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 											}}
 											className="justify-start px-3 py-2 text-xs font-semibold"
 											data-testid="summary-egisz-btn"
+											leftIcon={<ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />}
 										>
-											<ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
 											<span>Электронная карта (Госуслуги)</span>
 										</DenteButton>
 									) : null}
@@ -392,8 +392,8 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 											className="justify-start px-3 py-2 text-xs font-semibold text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/40 rounded-t-none border-t border-[var(--line)]"
 											data-testid="summary-quick-pay-btn"
 											title="Оплатить приём в кресле"
+											leftIcon={<CreditCard className="w-4 h-4 text-teal-600 shrink-0" />}
 										>
-											<CreditCard className="w-4 h-4 text-teal-600 shrink-0" />
 											<span>Оплата приёма ({effectiveTotalDueRub.toLocaleString("ru-RU")} ₽)</span>
 										</DenteButton>
 									) : (
@@ -425,8 +425,8 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 							data-testid="summary-print-btn"
 							title="Печать медицинской карты приёма"
 							aria-label="Печать медицинской карты приёма"
+							leftIcon={<Printer className="w-4 h-4 text-[var(--muted)] shrink-0" />}
 						>
-							<Printer className="w-4 h-4 text-[var(--muted)] shrink-0" />
 							<span>Печать медицинской карты</span>
 						</DenteButton>
 
@@ -439,8 +439,8 @@ export const VisitSummaryModalContent: React.FC<VisitSummaryModalContentProps> =
 							className="max-md:min-h-[44px] min-w-[190px] whitespace-nowrap shrink-0"
 							data-testid="summary-complete-visit-btn"
 							title="Завершить приём и сформировать чек"
+							leftIcon={!isCompleting ? <CheckCircle2 className="w-4 h-4 stroke-[2.5] shrink-0" /> : undefined}
 						>
-							{!isCompleting && <CheckCircle2 className="w-4 h-4 stroke-[2.5] shrink-0" />}
 							<span>{isCompleting ? "Завершаю..." : "Завершить приём и чек"}</span>
 						</DenteButton>
 					</div>

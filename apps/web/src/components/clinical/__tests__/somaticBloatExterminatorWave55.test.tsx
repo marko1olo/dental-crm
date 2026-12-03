@@ -32,6 +32,7 @@ import {
 	buildConsolidatedAllergyChip,
 	buildConsolidatedSomaticChip,
 } from "../../visit/view/viewStateModules/visitCriticalChipsBuilder";
+import { calculateActivePatientCriticalBadges } from "../../visit/view/visitCriticalBadges";
 import {
 	DENTAL_ALLERGENS,
 	DENTAL_HISTORY_ITEMS,
@@ -171,10 +172,12 @@ describe("Wave 55: Somatic & Anamnesis Bloat Exterminator", () => {
 				takesAnticoagulants: true,
 				takesBisphosphonates: true,
 				hasDiabetesMellitus: true,
-				pregnancyTrimester: 2,
+				pregnancyTrimester: "trimester_2",
 			});
-			assert.strictEqual(highRiskEval.hasAnyRisk, true);
-			assert.ok(highRiskEval.criticalBadges.length >= 4);
+			assert.strictEqual(highRiskEval.hasCriticalStopFlags, true);
+			assert.strictEqual(highRiskEval.maxSeverity, "critical");
+			assert.ok(highRiskEval.totalAlertCount >= 4);
+			assert.ok(highRiskEval.activeFlags.length >= 4);
 		});
 
 		it("SomaticAnamnesisCard renders outpatient dental pathologies cleanly via SSR", () => {
@@ -196,15 +199,18 @@ describe("Wave 55: Somatic & Anamnesis Bloat Exterminator", () => {
 
 	describe("4. Tier 1 Critical Badges & Doctor Autonomy in VisitView (Mandates 8e, 8i)", () => {
 		it("visitCriticalChipsBuilder separates allergy vs somatic critical badges cleanly", () => {
-			const badges = evaluatePatientSafetyFlags({
-				...createHealthySomaticNormProfile(),
-				hasArticaineAllergy: true,
-				hasPacemakerExs: true,
-				takesAnticoagulants: true,
-				hasDiabetesMellitus: true,
-				pregnancyTrimester: 1,
-				takesBisphosphonates: true,
-			}).criticalBadges;
+			const badges = calculateActivePatientCriticalBadges({
+				allergies: "Лидокаин",
+				clinicalSafetyProfile: {
+					...createHealthySomaticNormProfile(),
+					hasArticaineAllergy: true,
+					hasPacemakerExs: true,
+					takesAnticoagulants: true,
+					hasDiabetesMellitus: true,
+					pregnancyTrimester: "trimester_1",
+					takesBisphosphonates: true,
+				},
+			});
 
 			const allergyChip = buildConsolidatedAllergyChip({ allergies: "Лидокаин" }, badges);
 			const somaticChip = buildConsolidatedSomaticChip(badges);

@@ -42,15 +42,13 @@ export const ClinicLicenseActivitiesGrid: React.FC<ClinicLicenseActivitiesGridPr
 									? "border-[var(--teal)] bg-[rgba(13,148,136,0.08)] text-[var(--ink)]"
 									: "bg-[var(--paper-soft)] text-[var(--ink)]"
 							}`}
-						>
-							<span>{act.label}</span>
-							{isChecked && (
-								<CheckCircle2
+							rightIcon={isChecked ? <CheckCircle2
 									size={14}
 									className="text-[var(--teal)] shrink-0"
 									aria-hidden="true"
-								/>
-							)}
+								/> : undefined}
+						>
+							<span>{act.label}</span>
 						</DenteButton>
 					);
 				})}

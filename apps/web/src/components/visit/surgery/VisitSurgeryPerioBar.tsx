@@ -110,8 +110,8 @@ export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
 							onClick={() => setIsRubberDrainActive(!isRubberDrainActive)}
 							className="max-md:min-h-[44px]"
 							data-testid="btn-toggle-rubber-drain"
+							leftIcon={isRubberDrainActive ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : undefined}
 						>
-							{isRubberDrainActive && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
 							<span>Резиновый ленточный выпускник (дренаж)</span>
 						</DenteButton>
 						<span className="text-[11px] text-[var(--muted)]">Антисептическая обработка хлоргексидином 0.05%</span>
@@ -133,8 +133,8 @@ export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
 										onClick={() => setSelectedTechnique(tech.id)}
 										className="max-md:min-h-[44px]"
 										data-testid={`btn-technique-${tech.id}`}
+										leftIcon={isSel ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : undefined}
 									>
-										{isSel && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
 										<span>{tech.label}</span>
 									</DenteButton>
 								);
@@ -156,8 +156,8 @@ export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
 										onClick={() => setSelectedSuture(sut)}
 										className="max-md:min-h-[44px]"
 										data-testid={`btn-suture-${sut.replace(/\s+/g, "_")}`}
+										leftIcon={isSel ? <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> : undefined}
 									>
-										{isSel && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
 										<span>{sut}</span>
 									</DenteButton>
 								);
@@ -194,8 +194,8 @@ export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
 						className="sm:hidden max-md:min-h-[44px] border-[var(--primary)] text-[var(--primary)]"
 						data-testid="btn-open-perio-mobile-sheet"
 						title="Открыть параметры операции в шторке"
+						leftIcon={<SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<SlidersHorizontal className="w-3.5 h-3.5 shrink-0" />
 						<span>Параметры</span>
 					</DenteButton>
 
@@ -210,8 +210,8 @@ export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
 								? "Норма периостотомии: дренаж установлен, гемостаз полный"
 								: "Физиологическая норма: протокол применен, швы наложены, гемостаз полный"
 						}
+						leftIcon={<Zap className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<Zap className="w-3.5 h-3.5 shrink-0" />
 						<span>
 							{isEmergency
 								? "Норма периостотомии: дренаж установлен, гемостаз полный"
@@ -226,8 +226,8 @@ export const VisitSurgeryPerioBar: React.FC<VisitSurgeryPerioBarProps> = ({
 						className="max-md:min-h-[44px]"
 						data-testid="btn-copy-perio-post-op-memo"
 						title="Скопировать памятку пациенту для мессенджера"
+						leftIcon={<MessageSquare className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
 					>
-						<MessageSquare className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 						<span>Памятка пациенту</span>
 					</DenteButton>
 

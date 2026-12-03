@@ -71,7 +71,11 @@ export const StaffChatMessageItem: React.FC<StaffChatMessageItemProps> = ({
 							type="button"
 							variant="secondary"
 							size="sm"
-							onClick={() => onOpenPatientCard(m.patientAttachment.patientId)}
+							onClick={() => {
+								if (m.patientAttachment) {
+									onOpenPatientCard(m.patientAttachment.patientId);
+								}
+							}}
 						>
 							Открыть ЭМК
 						</DenteButton>
@@ -108,8 +112,8 @@ export const StaffChatMessageItem: React.FC<StaffChatMessageItemProps> = ({
 								variant="secondary"
 								size="sm"
 								onClick={() => onIntercomAck(m.id, "coming_soon")}
+								leftIcon={<Clock className="w-3.5 h-3.5 shrink-0" />}
 							>
-								<Clock className="w-3.5 h-3.5 shrink-0" />
 								<span>3-5 мин</span>
 							</DenteButton>
 						</div>

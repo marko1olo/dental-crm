@@ -30,14 +30,13 @@ export const DepositOperationsHistoryPanel: React.FC<DepositOperationsHistoryPan
 				</div>
 				<div className="flex items-center gap-2">
 					{onOpenTaxCertificate && (
-						<DenteButton type="button" variant="secondary" size="sm" onClick={onOpenTaxCertificate} data-testid="btn-finance-tax-certificate" className="px-3 border-teal-500/30 bg-teal-500/10 text-teal-800 dark:text-teal-200 text-xs font-semibold gap-1.5 hover:bg-teal-500/20" title="Оформить справку об оплате медицинских услуг (13% НДФЛ)">
-							<FileCheck className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
+						<DenteButton type="button" variant="secondary" size="sm" onClick={onOpenTaxCertificate} data-testid="btn-finance-tax-certificate" className="px-3 border-teal-500/30 bg-teal-500/10 text-teal-800 dark:text-teal-200 text-xs font-semibold gap-1.5 hover:bg-teal-500/20" title="Оформить справку об оплате медицинских услуг (13% НДФЛ)" leftIcon={<FileCheck className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />}>
 							<span className="hidden sm:inline">Справка для вычета (13%)</span><span className="sm:hidden">Вычет</span>
 						</DenteButton>
 					)}
 					{onNewAppointment && (
-						<DenteButton type="button" variant="primary" size="sm" onClick={() => onNewAppointment(patientId || undefined)} className="px-3 text-xs font-bold gap-1.5 shadow-2xs">
-							<Plus className="w-3.5 h-3.5 shrink-0" /><span>Новый визит</span>
+						<DenteButton type="button" variant="primary" size="sm" onClick={() => onNewAppointment(patientId || undefined)} className="px-3 text-xs font-bold gap-1.5 shadow-2xs" leftIcon={<Plus className="w-3.5 h-3.5 shrink-0" />}>
+							<span>Новый визит</span>
 						</DenteButton>
 					)}
 				</div>

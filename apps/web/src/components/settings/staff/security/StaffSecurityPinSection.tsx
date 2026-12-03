@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { denteAdminSecretRequestHeaders } from "../../../../lib/denteRequestHeaders";
 import { useSettingsStore } from "../../../../store/settings";
 import { showToast } from "../../../GlobalToast";
+import { DenteButton } from "../../../ui";
 
 interface Props {
 	staffMember: StaffProfileExtended;
@@ -65,14 +66,16 @@ export const StaffSecurityPinSection: React.FC<Props> = ({ staffMember, onSaved 
 					onChange={(e) => setPinDraft(e.target.value.replace(/\D/g, ""))}
 					className="w-24 text-center tracking-widest h-9 px-3 text-xs rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)]"
 				/>
-				<button
+				<DenteButton
 					type="submit"
+					variant="primary"
+					clinicalAutonomy={false}
 					disabled={isSaving || pinDraft.length !== 4}
-					className="h-9 min-h-[44px] px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+					className="min-h-[44px] sm:min-h-[36px]"
+					leftIcon={<KeyRound size={14} />}
 				>
-					<KeyRound size={14} />
 					<span>{isSaving ? "Сохранение..." : "Установить PIN"}</span>
-				</button>
+				</DenteButton>
 			</form>
 		</div>
 	);

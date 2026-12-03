@@ -24,8 +24,8 @@ export const MobilePricesTopBar: React.FC<MobilePricesTopBarProps> = ({
 				className="min-w-[44px] min-h-[44px] -ml-1 px-1 gap-0.5 text-[15px] font-medium text-[var(--teal)] hover:opacity-80 shrink-0"
 				aria-label="Назад в настройки"
 				data-testid="btn-mobile-back-to-settings"
+				leftIcon={<ChevronLeft size={20} className="shrink-0" />}
 			>
-				<ChevronLeft size={20} className="shrink-0" />
 				<span className="text-[14px]">Назад</span>
 			</DenteButton>
 

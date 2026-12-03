@@ -53,8 +53,8 @@ export const TreatmentPlansSavedListSelector: React.FC<TreatmentPlansSavedListSe
 					onClick={onNewPlan}
 					className="text-[var(--teal)] hover:underline font-semibold"
 					data-testid="btn-new-plan-selector"
+					leftIcon={<Plus className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<Plus className="w-3.5 h-3.5 shrink-0" />
 					<span>Новый план</span>
 				</DenteButton>
 			</div>

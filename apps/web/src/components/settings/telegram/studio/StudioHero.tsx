@@ -1,5 +1,6 @@
 import React from "react";
 import { Lock, Server, Sparkles, Zap } from "lucide-react";
+import { DenteButton } from "../../../ui";
 
 interface StudioHeroProps {
 	onOpenModal: () => void;
@@ -31,14 +32,15 @@ export const StudioHero: React.FC<StudioHeroProps> = ({ onOpenModal }) => {
 				</p>
 
 				<div className="tg-hero-actions-row mt-4 flex items-center gap-3 flex-wrap">
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
 						onClick={onOpenModal}
-						className="primary-button tg-hero-btn"
+						className="tg-hero-btn"
+						leftIcon={<Sparkles size={16} />}
 					>
-						<Sparkles size={16} />
 						<span>Мастер быстрой настройки бота</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

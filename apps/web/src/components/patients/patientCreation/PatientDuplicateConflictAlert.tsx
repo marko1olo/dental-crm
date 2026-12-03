@@ -49,8 +49,8 @@ export function PatientDuplicateConflictAlert({
 						onClick={onCreateAsNewDuplicate}
 						className="px-3 text-xs font-bold border-amber-600/40 bg-amber-500/15 text-amber-900 dark:text-amber-100 hover:bg-amber-500/25 shadow-sm gap-1.5"
 						data-testid="allow-duplicate-create-btn"
+						leftIcon={<Users size={14} />}
 					>
-						<Users size={14} />
 						<span>Это другой человек (однофамилец) — Создать новую карту</span>
 					</DenteButton>
 				)}

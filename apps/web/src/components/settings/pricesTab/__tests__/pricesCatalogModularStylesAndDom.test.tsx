@@ -41,7 +41,7 @@ describe("PricesCatalog Filtered Empty State & Search Recovery", () => {
 			/>,
 		);
 
-		expect(html).toContain("Услуги не найдены");
+		expect(html).toContain("По фильтрам ничего не найдено");
 	});
 
 	it("marks selected category filter chip cleanly in PricesFilterToolbar", () => {

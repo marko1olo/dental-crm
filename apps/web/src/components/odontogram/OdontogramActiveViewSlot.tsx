@@ -195,7 +195,7 @@ export const OdontogramActiveViewSlot: React.FC<
 									setLiveEstimateToast(null);
 									setIsToastHovered(false);
 								}}
-								className="!px-1.5"
+								className="px-1.5"
 							>
 								✕
 							</DenteButton>
@@ -206,7 +206,7 @@ export const OdontogramActiveViewSlot: React.FC<
 				{onQuickStateChange && (
 					<div
 						data-testid="odontogram-unified-console"
-						className="odontogram-unified-console w-full flex flex-col gap-2 p-2 sm:p-2.5 rounded-2xl bg-[var(--paper-soft,#f8fafc)] dark:bg-[var(--paper-soft)]/50 border border-[var(--line)] shadow-2xs"
+						className="odontogram-unified-console w-full flex flex-col gap-2 p-2 sm:p-2.5 rounded-2xl bg-[var(--paper-soft,#f8fafc)] dark:bg-[var(--paper-soft)]/50"
 					>
 						<OdontogramBatchBar
 							selectedTeeth={selectedTeeth}

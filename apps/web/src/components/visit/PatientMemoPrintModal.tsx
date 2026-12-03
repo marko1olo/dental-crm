@@ -310,8 +310,8 @@ export function PatientMemoPrintModal({
 							className="max-md:min-h-[44px]"
 							data-testid="btn-copy-memo-text"
 							title="Скопировать текст памятки для отправки в WhatsApp / Telegram"
+							leftIcon={isCopied ? <Check className="w-4 h-4 shrink-0 text-[var(--ok-fg)]" /> : <Copy className="w-4 h-4 shrink-0" />}
 						>
-							{isCopied ? <Check className="w-4 h-4 shrink-0 text-[var(--ok-fg)]" /> : <Copy className="w-4 h-4 shrink-0" />}
 							<span>{isCopied ? "Скопировано!" : "Скопировать текст"}</span>
 						</DenteButton>
 
@@ -322,8 +322,8 @@ export function PatientMemoPrintModal({
 								onClick={handleApplySoap}
 								className="max-md:min-h-[44px] border-[var(--primary)]/30 bg-[var(--teal-surface)] text-[var(--primary)]"
 								data-testid="btn-apply-memo-soap"
+								leftIcon={<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
 							>
-								<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary)]" />
 								<span>В дневник приёма</span>
 							</DenteButton>
 						)}
@@ -344,8 +344,8 @@ export function PatientMemoPrintModal({
 							onClick={handlePrint}
 							className="max-md:min-h-[44px]"
 							data-testid="btn-print-active-memo"
+							leftIcon={<Printer className="w-4 h-4 shrink-0" />}
 						>
-							<Printer className="w-4 h-4 shrink-0" />
 							<span>Распечатать памятку (А4 / А5)</span>
 						</DenteButton>
 					</div>

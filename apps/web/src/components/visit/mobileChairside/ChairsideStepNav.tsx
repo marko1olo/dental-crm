@@ -64,9 +64,9 @@ export const ChairsideStepNav: React.FC<ChairsideStepNavProps> = ({
                 isCompleted ? "is-completed" : ""
               }`}
               data-testid={`${testId}-step-${step.id}`}
+            	rightIcon={isCompleted && !isActive ? <Check className="w-3 h-3 stroke-[2.5] shrink-0" /> : undefined}
             >
               <span className="whitespace-nowrap">{`${step.number}. ${step.label}`}</span>
-              {isCompleted && !isActive && <Check className="w-3 h-3 stroke-[2.5] shrink-0" />}
             </DenteButton>
           );
         })}

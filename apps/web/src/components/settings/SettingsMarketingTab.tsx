@@ -1,5 +1,6 @@
 import { ArrowRight, MessageSquareShare, Star } from "lucide-react";
 import { viewLabels } from "../../workspaceShell";
+import { DenteButton } from "../ui";
 import { PublicBookingLinkPanel } from "./PublicBookingLinkPanel";
 import {
 	MESSENGERS_SETTINGS_TAB,
@@ -152,20 +153,15 @@ export function SettingsMarketingTab() {
 							className="profile-form-group full-width"
 							style={{ marginTop: "4px" }}
 						>
-							<button
-								className="primary-button"
+							<DenteButton
+								variant="primary"
 								type="button"
 								onClick={() => openSettingsTab(MESSENGERS_SETTINGS_TAB)}
-								style={{
-									alignSelf: "flex-start",
-									display: "flex",
-									alignItems: "center",
-									gap: "8px",
-								}}
+								className="self-start"
+								rightIcon={<ArrowRight size={16} aria-hidden="true" />}
 							>
-								Перейти в «{messengersTabTitle}»
-								<ArrowRight size={16} aria-hidden="true" />
-							</button>
+								<span>Перейти в «{messengersTabTitle}»</span>
+							</DenteButton>
 							<span className="profile-form-hint" style={{ marginTop: "6px" }}>
 								Откроется вкладка «{messengersTabTitle}», канал «Telegram-бот».
 								Нужные поля — в блоке напоминаний и в блоке внешних ссылок.

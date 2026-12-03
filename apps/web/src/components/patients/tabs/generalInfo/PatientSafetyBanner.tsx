@@ -55,8 +55,8 @@ export const PatientSafetyBannerFull: React.FC<PatientSafetyBannerFullProps> = (
 					disabled={disabled}
 					className="max-sm:min-h-[44px] shadow-xs shrink-0 select-none"
 					title="Зафиксировать физиологическую норму: соматически здоров"
+					leftIcon={<ShieldCheck className="w-4 h-4 shrink-0" />}
 				>
-					<ShieldCheck className="w-4 h-4 shrink-0" />
 					<span>Норма</span>
 				</DenteButton>
 			</div>

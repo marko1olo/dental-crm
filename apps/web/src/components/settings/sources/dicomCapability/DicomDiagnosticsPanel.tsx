@@ -1,4 +1,5 @@
 import { Database, FileText, RefreshCw } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import { dicomRenderCachePriorityLabels } from "../../SettingsViewHelpers.js";
 import type { DicomDiagnosticsPanelProps } from "./types";
 
@@ -127,20 +128,24 @@ export function DicomDiagnosticsPanel({
 								? "Локальный источник скрыт в серверном восстановлении; найдите папку снимков или вставьте путь, затем переподключите перед открытием тяжелых данных."
 								: "Локальный источник доступен для этого рабочего набора."}
 						</span>
-						<button
-							className="secondary-button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							type="button"
 							data-testid="save-dicom-workbench-server"
 							onClick={() => void saveDicomWorkbenchBundleToServer?.()}
 							disabled={isDicomWorkbenchServerSaving}
+							leftIcon={<Database aria-hidden="true" />}
 						>
-							<Database aria-hidden="true" />
-							{isDicomWorkbenchServerSaving
-								? "Сохраняю"
-								: "Сохранить на сервер"}
-						</button>
-						<button
-							className="secondary-button"
+							<span>
+								{isDicomWorkbenchServerSaving
+									? "Сохраняю"
+									: "Сохранить на сервер"}
+							</span>
+						</DenteButton>
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							type="button"
 							data-testid="reconnect-dicom-workbench-folder"
 							onClick={() => void reconnectDicomWorkbenchFromCurrentFolder?.()}
@@ -148,15 +153,18 @@ export function DicomDiagnosticsPanel({
 								!(imagingFolderPath || "").trim() ||
 								isDicomWorkbenchReconnecting
 							}
+							leftIcon={<RefreshCw aria-hidden="true" />}
 						>
-							<RefreshCw aria-hidden="true" />
-							{isDicomWorkbenchReconnecting
-								? "Подключаю"
-								: "Переподключить папку"}
-						</button>
+							<span>
+								{isDicomWorkbenchReconnecting
+									? "Подключаю"
+									: "Переподключить папку"}
+							</span>
+						</DenteButton>
 						{dicomWorkbenchServerBundle ? (
-							<button
-								className="text-button"
+							<DenteButton
+								variant="ghost"
+								size="sm"
 								type="button"
 								onClick={() =>
 									restoreDicomWorkbenchServerBundle?.(
@@ -165,25 +173,27 @@ export function DicomDiagnosticsPanel({
 								}
 							>
 								Восстановить с сервера
-							</button>
+							</DenteButton>
 						) : null}
-						<button
-							className="secondary-button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							type="button"
 							onClick={() => downloadDicomWorkbenchManifest?.()}
 							disabled={!typedDicomViewerWorkbenchManifest}
+							leftIcon={<FileText aria-hidden="true" />}
 						>
-							<FileText aria-hidden="true" />
-							Скачать состояние
-						</button>
-						<button
-							className="text-button"
+							<span>Скачать состояние</span>
+						</DenteButton>
+						<DenteButton
+							variant="ghost"
+							size="sm"
 							type="button"
 							onClick={() => clearDicomWorkbenchRecovery?.()}
 							disabled={!dicomWorkbenchLocalSavedAt}
 						>
 							Очистить локальную копию
-						</button>
+						</DenteButton>
 					</div>
 					<div className="dicom-cache-task-list">
 						{typedDicomViewerWorkbenchManifest.renderCachePlan.tasks

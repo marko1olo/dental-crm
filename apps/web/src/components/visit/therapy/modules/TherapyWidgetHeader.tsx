@@ -67,9 +67,9 @@ export const TherapyWidgetHeader: React.FC<TherapyWidgetHeaderProps> = ({
 					size="sm"
 					onClick={onToggleDetails}
 					title="Показать / скрыть подробности протокола"
+					rightIcon={showDetailsAccordion ? <ChevronUp className="h-3.5 w-3.5 shrink-0" /> : <ChevronDown className="h-3.5 w-3.5 shrink-0" />}
 				>
 					<span>Параметры</span>
-					{showDetailsAccordion ? <ChevronUp className="h-3.5 w-3.5 shrink-0" /> : <ChevronDown className="h-3.5 w-3.5 shrink-0" />}
 				</DenteButton>
 			</div>
 		</div>

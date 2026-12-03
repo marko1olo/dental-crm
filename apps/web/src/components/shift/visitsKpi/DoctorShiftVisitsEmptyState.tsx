@@ -87,8 +87,8 @@ export const DoctorShiftVisitsEmptyState: React.FC<DoctorShiftVisitsEmptyStatePr
 						variant="secondary"
 						type="button"
 						onClick={onOpenSchedule}
+						leftIcon={<CalendarPlus aria-hidden="true" className="w-4 h-4 shrink-0" />}
 					>
-						<CalendarPlus aria-hidden="true" className="w-4 h-4 shrink-0" />
 						<span>Открыть расписание</span>
 					</DenteButton>
 				)}

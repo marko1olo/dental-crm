@@ -6,6 +6,7 @@
  */
 
 import React from "react";
+import { DenteButton } from "../../../ui";
 import { PIECE_RATE_PRESETS, type PieceRatePreset } from "./pieceRateTypes";
 
 export interface PieceRatePresetsBarProps {
@@ -33,11 +34,12 @@ export const PieceRatePresetsBar: React.FC<PieceRatePresetsBarProps> = ({
 				{PIECE_RATE_PRESETS.map((preset) => {
 					const isActive = activePresetId === preset.id;
 					return (
-						<button
+						<DenteButton
 							key={preset.id}
 							type="button"
+							variant={isActive ? "secondary" : "ghost"}
 							onClick={() => onApplyPreset(preset)}
-							className="p-3 rounded-xl text-left transition-all cursor-pointer flex flex-col justify-between min-h-[44px]"
+							className="h-auto p-3 rounded-xl text-left flex-col items-stretch justify-between min-h-[44px] whitespace-normal"
 							style={{
 								border: isActive
 									? "1.5px solid var(--teal)"
@@ -54,11 +56,11 @@ export const PieceRatePresetsBar: React.FC<PieceRatePresetsBarProps> = ({
 								<span className="text-xs font-bold text-[var(--ink)] block">
 									{preset.title}
 								</span>
-								<span className="text-[11px] text-[var(--muted)] block mt-1 line-clamp-2">
+								<span className="text-[11px] text-[var(--muted)] font-normal block mt-1 line-clamp-2">
 									{preset.description}
 								</span>
 							</div>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

@@ -339,8 +339,8 @@ export function VoiceDictationOverlay({
 						variant="secondary"
 						onClick={handleStop}
 						className="min-h-[44px] min-w-[44px] px-7 py-3 rounded-3xl text-base font-semibold gap-2"
+						leftIcon={<MicOff size={18} />}
 					>
-						<MicOff size={18} />
 						<span>Остановить</span>
 					</DenteButton>
 				) : (
@@ -349,8 +349,8 @@ export function VoiceDictationOverlay({
 						variant="secondary"
 						onClick={() => void startDictation(preferredAudioMode)}
 						className="min-h-[44px] min-w-[44px] px-7 py-3 rounded-3xl text-base font-semibold gap-2"
+						leftIcon={<Mic size={18} />}
 					>
-						<Mic size={18} />
 						<span>Продолжить запись</span>
 					</DenteButton>
 				)}
@@ -361,8 +361,8 @@ export function VoiceDictationOverlay({
 						variant="primary"
 						onClick={handleConfirm}
 						className="min-h-[44px] min-w-[44px] px-7 py-3 rounded-3xl text-base font-bold gap-2 shadow-md"
+						leftIcon={<Check size={20} />}
 					>
-						<Check size={20} />
 						<span>Применить</span>
 					</DenteButton>
 				)}

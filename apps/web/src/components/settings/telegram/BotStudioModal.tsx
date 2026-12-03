@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { generateQrCodeSvg } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 import { BotOnboardingWizard } from "./BotOnboardingWizard";
 import {
 	BotMessagePreviewCard,
@@ -128,14 +129,16 @@ export function BotStudioModal({
 						</div>
 					</div>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onClose}
 						className="bot-modal-close-btn"
 						aria-label="Закрыть окно мастера"
 					>
 						<X size={20} />
-					</button>
+					</DenteButton>
 				</div>
 
 				{/* Modal Scrollable Body: 2 Columns */}
@@ -264,22 +267,19 @@ export function BotStudioModal({
 									</div>
 								</div>
 
-								<button
+								<DenteButton
 									type="button"
+									variant="secondary"
 									onClick={handleCopyBotLink}
-									className="secondary-button h-11 sm:h-9 min-h-[44px] sm:min-h-[36px] w-full px-3 rounded-xl sm:rounded-lg text-xs font-medium flex items-center justify-center gap-1.5"
+									className="min-h-[44px] sm:min-h-[36px] w-full text-xs"
+									leftIcon={copiedLink ? <Check size={13} color="#10b981" /> : <Copy size={13} />}
 								>
-									{copiedLink ? (
-										<Check size={13} color="#10b981" />
-									) : (
-										<Copy size={13} />
-									)}
 									<span>
 										{copiedLink
 											? "Ссылка скопирована!"
 											: "Скопировать ссылку для пациентов"}
 									</span>
-								</button>
+								</DenteButton>
 							</div>
 
 							{/* Live Message Bubble Card */}
@@ -297,7 +297,7 @@ export function BotStudioModal({
 
 							<div className="bot-sim-footnote">
 								<span>
-									Канал: <strong>{({ telegram: "Telegram", vk: "VK", whatsapp: "WhatsApp", max: "MAX" } as Record<string, string>)[activeChannel] ?? activeChannel}</strong>
+									Канал: <strong>{({ telegram: "Telegram", vk: "VK", whatsapp: "WhatsApp", max: "MAX" } as const)[activeChannel] ?? activeChannel}</strong>
 								</span>
 								<span>•</span>
 								<span>

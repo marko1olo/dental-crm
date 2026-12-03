@@ -1,6 +1,7 @@
 import React from "react";
 import { Pause, Play, Trash2 } from "lucide-react";
 import type { ClinicWorkflow } from "../settingsWorkflowsPanel";
+import { DenteButton } from "../../ui";
 import { workflowTriggerLabel } from "../settingsWorkflowsPanel";
 
 interface WorkflowItemRowProps {
@@ -23,27 +24,32 @@ export const WorkflowItemRow: React.FC<WorkflowItemRowProps> = ({
 				<span className="text-xs text-[var(--muted)]">Событие: {workflowTriggerLabel(wf.trigger)}</span>
 			</div>
 			<div className="flex items-center gap-2 shrink-0">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => onToggle(wf)}
 					disabled={isToggling}
-					className={`h-9 min-h-[44px] px-3.5 rounded-xl border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+					className={`min-h-[44px] sm:min-h-[36px] ${
 						wf.active
 							? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
 							: "bg-[var(--paper-soft)] text-[var(--muted)] border-[var(--line)]"
 					}`}
+					leftIcon={wf.active ? <Play size={13} /> : <Pause size={13} />}
 				>
-					{wf.active ? <Play size={13} /> : <Pause size={13} />}
 					<span>{wf.active ? "Активен" : "Остановлен"}</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="destructive"
+					size="sm"
 					onClick={() => onDelete(wf)}
 					title="Удалить уведомление"
-					className="w-9 h-9 min-h-[44px] min-w-[44px] rounded-xl border border-rose-500/20 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 inline-flex items-center justify-center transition-colors cursor-pointer"
+					aria-label="Удалить уведомление"
+					className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px]"
 				>
 					<Trash2 size={14} />
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

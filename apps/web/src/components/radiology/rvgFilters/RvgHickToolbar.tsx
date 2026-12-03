@@ -33,54 +33,52 @@ export function RvgHickToolbar({
 			data-testid="rvg-filters-1row-toolbar"
 		>
 			<div className={`flex items-center gap-1.5 ${layout === "dock" ? "flex-wrap" : "shrink-0"}`}>
-				<DenteButton variant={filters.invert ? "primary" : "secondary"} size="sm" disabled={disabled} onClick={() => onToggle("invert")} className={`${btnBase} ${filters.invert ? btnActive : btnInactive}`} title="Инверсия (Негатив / Позитив)" data-testid="rvg-toggle-invert-btn">
-					<Contrast className="w-3.5 h-3.5 shrink-0" /> <span>Негатив</span>
+				<DenteButton variant={filters.invert ? "primary" : "secondary"} size="sm" disabled={disabled} onClick={() => onToggle("invert")} className={`${btnBase} ${filters.invert ? btnActive : btnInactive}`} title="Инверсия (Негатив / Позитив)" data-testid="rvg-toggle-invert-btn" leftIcon={<Contrast className="w-3.5 h-3.5 shrink-0" />}>
+					<span>Негатив</span>
 				</DenteButton>
 
 				<select value={activePresetId} onChange={(e) => { const p = RVG_FILTER_PRESETS.find((item) => item.id === e.target.value); if (p) onPresetClick(p); }} className="px-2.5 py-0.5 h-8 min-h-[32px] max-h-[34px] rounded-md text-xs font-semibold border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] outline-none cursor-pointer shrink-0" title="Клинический контраст (Закон Хика)" data-testid="rvg-contrast-preset-select">
 					{RVG_FILTER_PRESETS.map((p) => (<option key={p.id} value={p.id} className="bg-[var(--paper)] text-[var(--ink)]">{p.label}</option>))}
 				</select>
 
-				<DenteButton variant="secondary" size="sm" disabled={disabled} onClick={() => onSliderChange("sharpness", filters.sharpness === 0 ? 50 : filters.sharpness === 50 ? 100 : 0)} className={`${btnBase} ${filters.sharpness > 0 ? "bg-[var(--primary)]/15 border-[var(--primary)] text-[var(--primary)]" : btnInactive}`} title="Резкость (USM): 0%, 50%, 100%" data-testid="rvg-sharpness-quick-btn">
-					<Sliders className="w-3.5 h-3.5 shrink-0" /> <span>Резкость {filters.sharpness > 0 ? `${filters.sharpness}%` : ""}</span>
+				<DenteButton variant="secondary" size="sm" disabled={disabled} onClick={() => onSliderChange("sharpness", filters.sharpness === 0 ? 50 : filters.sharpness === 50 ? 100 : 0)} className={`${btnBase} ${filters.sharpness > 0 ? "bg-[var(--primary)]/15 border-[var(--primary)] text-[var(--primary)]" : btnInactive}`} title="Резкость (USM): 0%, 50%, 100%" data-testid="rvg-sharpness-quick-btn" leftIcon={<Sliders className="w-3.5 h-3.5 shrink-0" />}>
+					<span>Резкость {filters.sharpness > 0 ? `${filters.sharpness}%` : ""}</span>
 				</DenteButton>
 
-				<DenteButton variant={activePresetId === "perio" ? "primary" : "secondary"} size="sm" disabled={disabled} onClick={() => { const perio = RVG_FILTER_PRESETS.find((p) => p.id === "perio"); const std = RVG_FILTER_PRESETS.find((p) => p.id === "standard"); if (perio && std) onPresetClick(activePresetId === "perio" ? std : perio); }} className={`${btnBase} ${activePresetId === "perio" ? btnActive : btnInactive}`} title="Костный фильтр: визуализация трабекул" data-testid="rvg-toggle-bone-filter-btn">
-					<Sparkles className="w-3.5 h-3.5 shrink-0" /> <span>Кость</span>
+				<DenteButton variant={activePresetId === "perio" ? "primary" : "secondary"} size="sm" disabled={disabled} onClick={() => { const perio = RVG_FILTER_PRESETS.find((p) => p.id === "perio"); const std = RVG_FILTER_PRESETS.find((p) => p.id === "standard"); if (perio && std) onPresetClick(activePresetId === "perio" ? std : perio); }} className={`${btnBase} ${activePresetId === "perio" ? btnActive : btnInactive}`} title="Костный фильтр: визуализация трабекул" data-testid="rvg-toggle-bone-filter-btn" leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0" />}>
+					<span>Кость</span>
 				</DenteButton>
 
-				<DenteButton variant={filters.emboss ? "primary" : "secondary"} size="sm" disabled={disabled} onClick={() => onToggle("emboss")} className={`${btnBase} ${filters.emboss ? btnActive : btnInactive}`} title="Псевдорельеф 45° (Emboss)" data-testid="rvg-toggle-emboss-btn">
-					<Layers className="w-3.5 h-3.5 shrink-0" /> <span>Рельеф</span>
+				<DenteButton variant={filters.emboss ? "primary" : "secondary"} size="sm" disabled={disabled} onClick={() => onToggle("emboss")} className={`${btnBase} ${filters.emboss ? btnActive : btnInactive}`} title="Псевдорельеф 45° (Emboss)" data-testid="rvg-toggle-emboss-btn" leftIcon={<Layers className="w-3.5 h-3.5 shrink-0" />}>
+					<span>Рельеф</span>
 				</DenteButton>
 
 				{onToggleMeasure && (
-					<DenteButton variant={isMeasuring ? "primary" : "secondary"} size="sm" disabled={disabled} onClick={onToggleMeasure} className={`${btnBase} ${isMeasuring ? btnActive : btnInactive}`} title="Инструмент измерения (линейка)" data-testid="rvg-measure-btn">
-						<Ruler className="w-3.5 h-3.5 shrink-0" /> <span>Замер</span>
+					<DenteButton variant={isMeasuring ? "primary" : "secondary"} size="sm" disabled={disabled} onClick={onToggleMeasure} className={`${btnBase} ${isMeasuring ? btnActive : btnInactive}`} title="Инструмент измерения (линейка)" data-testid="rvg-measure-btn" leftIcon={<Ruler className="w-3.5 h-3.5 shrink-0" />}>
+						<span>Замер</span>
 					</DenteButton>
 				)}
 
 				{onRotate && (
-					<DenteButton variant="secondary" size="sm" disabled={disabled} onClick={onRotate} className={`${btnBase} ${btnInactive}`} title="Повернуть снимок на 90° (R)" data-testid="rvg-rotate-btn-toolbar">
-						<RotateCcw className="w-3.5 h-3.5 hidden" />
+					<DenteButton variant="secondary" size="sm" disabled={disabled} onClick={onRotate} className={`${btnBase} ${btnInactive}`} title="Повернуть снимок на 90° (R)" data-testid="rvg-rotate-btn-toolbar" leftIcon={<RotateCcw className="w-3.5 h-3.5 hidden" />}>
 						<RotateCw className="w-3.5 h-3.5 shrink-0" /> <span>90°</span>
 					</DenteButton>
 				)}
 
-				<DenteButton variant="secondary" size="sm" disabled={disabled} onClick={onReset} className={`${btnBase} bg-[var(--paper)] border-[var(--line)] text-[var(--ink-muted)] hover:text-rose-600 hover:bg-[var(--paper-soft)]`} title="Сбросить все фильтры" data-testid="rvg-reset-filters-btn">
-					<RotateCcw className="w-3.5 h-3.5 shrink-0" /> <span>Сброс</span>
+				<DenteButton variant="secondary" size="sm" disabled={disabled} onClick={onReset} className={`${btnBase} bg-[var(--paper)] border-[var(--line)] text-[var(--ink-muted)] hover:text-rose-600 hover:bg-[var(--paper-soft)]`} title="Сбросить все фильтры" data-testid="rvg-reset-filters-btn" leftIcon={<RotateCcw className="w-3.5 h-3.5 shrink-0" />}>
+					<span>Сброс</span>
 				</DenteButton>
 			</div>
 
 			<div className="flex items-center gap-1.5 shrink-0 ml-auto">
 				{onToggleSplitCompare && (
-					<DenteButton variant={isSplitCompare ? "primary" : "secondary"} size="sm" disabled={disabled} onClick={() => onToggleSplitCompare(!isSplitCompare)} className={`px-2 py-1 h-7 min-h-[28px] max-h-[30px] rounded text-xs font-semibold gap-1 shrink-0 ${isSplitCompare ? "bg-cyan-600 border-cyan-500 text-white shadow-sm hover:bg-cyan-700" : btnInactive}`} title="Сравнить (До / После)" data-testid="rvg-toggle-split-btn">
-						<Eye className="w-3.5 h-3.5 shrink-0" /> <span>До/После</span>
+					<DenteButton variant={isSplitCompare ? "primary" : "secondary"} size="sm" disabled={disabled} onClick={() => onToggleSplitCompare(!isSplitCompare)} className={`px-2 py-1 h-7 min-h-[28px] max-h-[30px] rounded text-xs font-semibold gap-1 shrink-0 ${isSplitCompare ? "bg-cyan-600 border-cyan-500 text-white shadow-sm hover:bg-cyan-700" : btnInactive}`} title="Сравнить (До / После)" data-testid="rvg-toggle-split-btn" leftIcon={<Eye className="w-3.5 h-3.5 shrink-0" />}>
+						<span>До/После</span>
 					</DenteButton>
 				)}
 				{layout === "dock" && (
-					<DenteButton variant="secondary" size="sm" onClick={() => setShowFineTuning((prev) => !prev)} className="px-2 py-1 h-7 min-h-[28px] max-h-[30px] rounded text-xs font-medium border-[var(--line,#334155)] bg-[var(--paper-strong,#0f172a)] text-[var(--muted,#94a3b8)] hover:text-[var(--ink,#c9d1d9)] gap-1 shrink-0" title="Тонкая настройка слайдеров" data-testid="rvg-toggle-fine-tuning-btn">
+					<DenteButton variant="secondary" size="sm" onClick={() => setShowFineTuning((prev) => !prev)} className="px-2 py-1 h-7 min-h-[28px] max-h-[30px] rounded text-xs font-medium border-[var(--line,#334155)] bg-[var(--paper-strong,#0f172a)] text-[var(--muted,#94a3b8)] hover:text-[var(--ink,#c9d1d9)] gap-1 shrink-0" title="Тонкая настройка слайдеров" data-testid="rvg-toggle-fine-tuning-btn" rightIcon={showFineTuning ? <ChevronUp className="w-3 h-3 shrink-0" /> : <ChevronDown className="w-3 h-3 shrink-0" />}>
 						<span>Слайдеры</span>
-						{showFineTuning ? <ChevronUp className="w-3 h-3 shrink-0" /> : <ChevronDown className="w-3 h-3 shrink-0" />}
 					</DenteButton>
 				)}
 			</div>

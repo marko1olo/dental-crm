@@ -103,8 +103,8 @@ export const ShiftJournalList: React.FC<ShiftJournalListProps> = ({
 									size="sm"
 									onClick={() => (onPrintZReport ? onPrintZReport(shift) : window.print())}
 									title="Распечатать Z-отчёт смены"
+									leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
 								>
-									<Printer className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 									<span>Z-отчёт</span>
 								</DenteButton>
 							)}

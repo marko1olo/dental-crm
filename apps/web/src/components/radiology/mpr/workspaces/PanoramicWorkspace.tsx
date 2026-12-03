@@ -152,8 +152,8 @@ export const PanoramicWorkspace: React.FC<PanoramicWorkspaceProps> = ({
 								}`}
 								data-testid="cbct-pano-unsharp-toggle-btn"
 								title="Контурная резкость ОПТГ (Unsharp Masking)"
+								leftIcon={<Sparkles className="w-3 h-3 text-amber-400/80 shrink-0" />}
 							>
-								<Sparkles className="w-3 h-3 text-amber-400/80 shrink-0" />
 								<span className="hidden md:inline">Резкость:</span>
 								<span className="font-mono text-[9px]">
 									{isUnsharpActive ? "SHARP" : "RAW"}

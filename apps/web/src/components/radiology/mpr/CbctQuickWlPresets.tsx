@@ -171,8 +171,8 @@ export const CbctQuickWlBar: React.FC<CbctQuickWlBarProps> = ({
 						}`}
 						title={preset.descriptionRu}
 						data-testid={preset.testId}
+						leftIcon={isCurrent ? <Check className="w-3 h-3 text-cyan-200 shrink-0" /> : undefined}
 					>
-						{isCurrent && <Check className="w-3 h-3 text-cyan-200 shrink-0" />}
 						<span className="truncate">{preset.shortLabel}</span>
 					</DenteButton>
 				);
@@ -307,8 +307,8 @@ export const CbctQuickColormapBar: React.FC<CbctQuickColormapBarProps> = ({
 						}`}
 						title={preset.descriptionRu}
 						data-testid={preset.testId}
+						leftIcon={isCurrent ? <Check className="w-3 h-3 text-purple-200 shrink-0" /> : undefined}
 					>
-						{isCurrent && <Check className="w-3 h-3 text-purple-200 shrink-0" />}
 						<span>{preset.shortLabel}</span>
 					</DenteButton>
 				);
@@ -331,8 +331,8 @@ export const CbctQuickColormapBar: React.FC<CbctQuickColormapBarProps> = ({
 				}`}
 				title={`Резкость балочек кости (Лапласиан): ${currentSharpen <= 0.05 ? "Выкл" : currentSharpen <= 0.55 ? "50%" : "100%"}`}
 				data-testid="cbct-quick-sharpen-toggle"
+				leftIcon={<Sparkles className={`w-3 h-3 shrink-0 ${currentSharpen > 0 ? "text-emerald-200" : "text-zinc-400"}`} />}
 			>
-				<Sparkles className={`w-3 h-3 shrink-0 ${currentSharpen > 0 ? "text-emerald-200" : "text-zinc-400"}`} />
 				<span>
 					Резкость: {currentSharpen <= 0.05 ? "Выкл" : currentSharpen <= 0.55 ? "50%" : "100%"}
 				</span>

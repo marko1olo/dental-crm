@@ -38,7 +38,8 @@ export const MobileShiftBottomBar: React.FC<MobileShiftBottomBarProps> = ({
 					<DenteButton
 						type="button"
 						variant="secondary"
-						className="mobile-shift-btn-secondary cash-ops !w-full"
+						fullWidth
+						className="mobile-shift-btn-secondary cash-ops"
 						onClick={handleCashOpsClick}
 						leftIcon={<Banknote className="w-4 h-4 shrink-0" aria-hidden="true" />}
 						data-testid="btn-mobile-cash-ops"
@@ -50,7 +51,8 @@ export const MobileShiftBottomBar: React.FC<MobileShiftBottomBarProps> = ({
 				<DenteButton
 					type="button"
 					variant="secondary"
-					className="mobile-shift-btn-secondary consumables !w-full"
+					fullWidth
+					className="mobile-shift-btn-secondary consumables"
 					onClick={onOpenConsumablesSheet}
 					leftIcon={<Package className="w-4 h-4 shrink-0" aria-hidden="true" />}
 					data-testid="btn-mobile-consumables"

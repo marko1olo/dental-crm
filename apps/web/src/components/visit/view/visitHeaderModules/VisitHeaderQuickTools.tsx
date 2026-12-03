@@ -40,8 +40,8 @@ export function VisitHeaderQuickTools({
 				className="h-9 min-h-[36px] px-2.5 rounded-none text-xs font-semibold text-[var(--ink)] whitespace-nowrap"
 				title="Оформить заказ-наряд в зуботехническую лабораторию (ЗТЛ)"
 				aria-label="Наряд в ЗТЛ"
+				leftIcon={<FlaskConical className="w-4 h-4 text-[var(--ink-muted)] shrink-0" aria-hidden="true" />}
 			>
-				<FlaskConical className="w-4 h-4 text-[var(--ink-muted)] shrink-0" aria-hidden="true" />
 				<span className="hidden 2xl:inline">Наряд ЗТЛ</span>
 				<span className="2xl:hidden">ЗТЛ</span>
 			</DenteButton>
@@ -56,8 +56,8 @@ export function VisitHeaderQuickTools({
 				className="h-9 min-h-[36px] px-2.5 rounded-none text-xs font-semibold text-[var(--ink)] whitespace-nowrap"
 				title="Открыть клинический ассистент у кресла"
 				aria-label="Ассистент у кресла"
+				leftIcon={<Sparkles className="w-4 h-4 text-[var(--ink-muted)] shrink-0" aria-hidden="true" />}
 			>
-				<Sparkles className="w-4 h-4 text-[var(--ink-muted)] shrink-0" aria-hidden="true" />
 				<span>Ассистент</span>
 			</DenteButton>
 
@@ -71,8 +71,8 @@ export function VisitHeaderQuickTools({
 				className="h-9 min-h-[36px] px-2.5 rounded-none text-xs font-semibold text-[var(--ink)] !hidden md:!inline-flex whitespace-nowrap"
 				title="Открыть очередь смены и список пациентов"
 				aria-label="Очередь смены"
+				leftIcon={<UserCheck className="w-4 h-4 text-[var(--ink-muted)] shrink-0" aria-hidden="true" />}
 			>
-				<UserCheck className="w-4 h-4 text-[var(--ink-muted)] shrink-0" aria-hidden="true" />
 				<span className="hidden 2xl:inline">Очередь смены</span>
 				<span className="2xl:hidden">Очередь</span>
 			</DenteButton>

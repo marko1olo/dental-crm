@@ -34,8 +34,8 @@ export const DoctorPrescriptions107Card: React.FC<
 					onClick={onCopyLatin}
 					className="self-start sm:self-auto"
 					title="Скопировать латинскую пропись"
+					leftIcon={<Copy size={12} className="text-[var(--teal)]" />}
 				>
-					<Copy size={12} className="text-[var(--teal)]" />
 					<span>Копировать Rp.:</span>
 				</DenteButton>
 			</div>

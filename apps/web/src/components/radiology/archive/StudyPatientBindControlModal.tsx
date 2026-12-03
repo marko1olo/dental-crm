@@ -355,8 +355,8 @@ export const StudyPatientBindControlModal: React.FC<StudyPatientBindControlModal
 								className="bg-transparent border-[var(--danger-soft)] text-[var(--danger)] hover:bg-[var(--danger-soft)]"
 								data-testid="btn-unbind-patient"
 								title="Отвязать исследование от текущего пациента"
+								leftIcon={<Unlink className="w-4 h-4 shrink-0" />}
 							>
-								<Unlink className="w-4 h-4 shrink-0" />
 								<span>Отвязать</span>
 							</DenteButton>
 						)}
@@ -380,8 +380,8 @@ export const StudyPatientBindControlModal: React.FC<StudyPatientBindControlModal
 							onClick={handleConfirmBinding}
 							className="px-4 text-[13px] font-semibold"
 							data-testid="btn-confirm-binding"
+							leftIcon={<Check className="w-3.5 h-3.5" />}
 						>
-							<Check className="w-3.5 h-3.5" />
 							<span>
 								{selectedPatient
 									? "Привязать к выбранному"

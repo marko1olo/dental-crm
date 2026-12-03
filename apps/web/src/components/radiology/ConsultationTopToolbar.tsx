@@ -183,8 +183,8 @@ export const ConsultationTopToolbar: React.FC<ConsultationTopToolbarProps> = ({
 						}`}
 						data-testid="btn-tool-pan"
 						title="Панорамирование снимка (Рука)"
+						leftIcon={<Move size={12} />}
 					>
-						<Move size={12} />
 						<span>Рука</span>
 					</DenteButton>
 
@@ -200,8 +200,8 @@ export const ConsultationTopToolbar: React.FC<ConsultationTopToolbarProps> = ({
 						}`}
 						data-testid="btn-tool-laser"
 						title="Лазерная указка для демонстрации пациенту"
+						leftIcon={<Flame size={12} className="text-rose-500 animate-pulse" />}
 					>
-						<Flame size={12} className="text-rose-500 animate-pulse" />
 						<span>Лазер</span>
 					</DenteButton>
 
@@ -217,8 +217,8 @@ export const ConsultationTopToolbar: React.FC<ConsultationTopToolbarProps> = ({
 						}`}
 						data-testid="btn-tool-arrow"
 						title="Векторная стрелка патологии"
+						leftIcon={<ArrowUpRight size={12} />}
 					>
-						<ArrowUpRight size={12} />
 						<span>Стрелка</span>
 					</DenteButton>
 
@@ -234,8 +234,8 @@ export const ConsultationTopToolbar: React.FC<ConsultationTopToolbarProps> = ({
 						}`}
 						data-testid="btn-tool-pencil"
 						title="Карандаш (свободное рисование)"
+						leftIcon={<Pencil size={12} />}
 					>
-						<Pencil size={12} />
 						<span>Маркер</span>
 					</DenteButton>
 
@@ -269,8 +269,8 @@ export const ConsultationTopToolbar: React.FC<ConsultationTopToolbarProps> = ({
 							? "Синхронная навигация обоих окон включена"
 							: "Раздельная навигация окон"
 					}
+					leftIcon={isSyncNav ? <Link2 size={12} /> : <Link2Off size={12} />}
 				>
-					{isSyncNav ? <Link2 size={12} /> : <Link2Off size={12} />}
 					<span>{isSyncNav ? "Синхронно: ВКЛ" : "Раздельно"}</span>
 				</DenteButton>
 
@@ -309,8 +309,8 @@ export const ConsultationTopToolbar: React.FC<ConsultationTopToolbarProps> = ({
 					className="h-auto px-2 py-0.5 rounded text-[var(--ink-muted)] hover:text-[var(--ink)] text-[11px] gap-1 shadow-none"
 					data-testid="btn-consultation-snapshot"
 					title="Сохранить снимок сплит-сравнения в карту пациента"
+					leftIcon={<Camera size={12} className="text-emerald-500" />}
 				>
-					<Camera size={12} className="text-emerald-500" />
 					<span>Снимок</span>
 				</DenteButton>
 			</div>
@@ -325,8 +325,8 @@ export const ConsultationTopToolbar: React.FC<ConsultationTopToolbarProps> = ({
 					className="h-auto px-2.5 py-1 rounded font-bold text-[11px] bg-[var(--teal-surface)] border-[var(--primary)]/40 text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white gap-1 shadow-none"
 					data-testid="btn-insert-consultation-note"
 					title="Внести факт проведения визуальной консультации в медицинскую карту"
+					leftIcon={<Zap size={12} />}
 				>
-					<Zap size={12} />
 					<span>Внести в карту</span>
 				</DenteButton>
 

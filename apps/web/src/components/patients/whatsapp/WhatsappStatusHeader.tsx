@@ -50,8 +50,8 @@ export function WhatsappStatusHeader({
 								role="radio"
 								aria-checked={channel === "whatsapp"}
 								title="Отправить через WhatsApp"
+								leftIcon={<MessageSquare className="w-3.5 h-3.5 shrink-0" />}
 							>
-								<MessageSquare className="w-3.5 h-3.5 shrink-0" />
 								<span>WA</span>
 							</DenteButton>
 							<DenteButton
@@ -67,8 +67,8 @@ export function WhatsappStatusHeader({
 								role="radio"
 								aria-checked={channel === "telegram"}
 								title="Отправить через Telegram"
+								leftIcon={<Send className="w-3.5 h-3.5 shrink-0" />}
 							>
-								<Send className="w-3.5 h-3.5 shrink-0" />
 								<span>TG</span>
 							</DenteButton>
 							<DenteButton
@@ -84,8 +84,8 @@ export function WhatsappStatusHeader({
 								role="radio"
 								aria-checked={channel === "max"}
 								title="Отправить через MAX (VK Max)"
+								leftIcon={<Bot className="w-3.5 h-3.5 shrink-0" />}
 							>
-								<Bot className="w-3.5 h-3.5 shrink-0" />
 								<span>MAX</span>
 							</DenteButton>
 						</div>

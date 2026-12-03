@@ -200,8 +200,8 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 						size="md"
 						onClick={() => setReloadTrigger((n) => n + 1)}
 						className="max-sm:min-h-[44px] rounded-xl shadow-xs"
+						leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<RefreshCw className="w-3.5 h-3.5 shrink-0" />
 						<span>Повторить попытку</span>
 					</DenteButton>
 				</div>
@@ -231,8 +231,8 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 						onClick={() => handleOpenPresenter(undefined, "optimum")}
 						className="max-sm:min-h-[44px] px-6 rounded-xl shadow-sm"
 						data-testid="btn-create-treatment-plan"
+						leftIcon={<Plus className="w-4 h-4 shrink-0" />}
 					>
-						<Plus className="w-4 h-4 shrink-0" />
 						<span>+ Составить план лечения</span>
 					</DenteButton>
 				</div>
@@ -284,8 +284,8 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 									className="max-sm:min-h-[44px] rounded-xl bg-[var(--paper-soft)]"
 									data-testid="btn-open-doctor-discounts"
 									title="Скидка врача от 0% до 100%"
+									leftIcon={<Percent className="w-3.5 h-3.5 shrink-0 text-[var(--success)]" />}
 								>
-									<Percent className="w-3.5 h-3.5 shrink-0 text-[var(--success)]" />
 									<span>
 										{doctorDiscountPercent > 0 ? `Скидка ${doctorDiscountPercent}%` : "Скидка врача"}
 									</span>
@@ -299,8 +299,8 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 									className="max-sm:min-h-[44px] rounded-xl bg-[var(--paper-soft)]"
 									data-testid="btn-copy-plan-summary"
 									title="Скопировать смету для мессенджера"
+									leftIcon={<Copy className="w-3.5 h-3.5 shrink-0 text-[var(--muted)]" />}
 								>
-									<Copy className="w-3.5 h-3.5 shrink-0 text-[var(--muted)]" />
 									<span>{copiedFeedback ? "Скопировано!" : "В мессенджер"}</span>
 								</DenteButton>
 							</div>
@@ -349,8 +349,8 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 									className="max-sm:min-h-[44px] rounded-xl bg-[var(--paper-soft)]"
 									data-testid="btn-print-treatment-plan"
 									title="Печать плана лечения и сметы"
+									leftIcon={<Printer className="w-4 h-4 shrink-0 text-[var(--muted)]" />}
 								>
-									<Printer className="w-4 h-4 shrink-0 text-[var(--muted)]" />
 									<span>Печать сметы</span>
 								</DenteButton>
 
@@ -374,8 +374,8 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 									className="max-sm:min-h-[44px] rounded-xl bg-[var(--paper-soft)]"
 									data-testid="btn-print-act"
 									title="Печать акта сдачи-приемки выполненных работ и списания материалов"
+									leftIcon={<ClipboardList className="w-4 h-4 shrink-0 text-[var(--muted)]" />}
 								>
-									<ClipboardList className="w-4 h-4 shrink-0 text-[var(--muted)]" />
 									<span>Акт работ</span>
 								</DenteButton>
 
@@ -388,8 +388,8 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 										className="max-sm:min-h-[44px] rounded-xl bg-[var(--paper-soft)]"
 										data-testid="btn-send-to-checkout"
 										title="Передать смету в кассу для формирования чека"
+										leftIcon={<CreditCard className="w-4 h-4 shrink-0 text-[var(--muted)]" />}
 									>
-										<CreditCard className="w-4 h-4 shrink-0 text-[var(--muted)]" />
 										<span>В кассу</span>
 									</DenteButton>
 								)}
@@ -402,10 +402,10 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 									onClick={() => handleOpenPresenter(activePlan?.id, selectedTier)}
 									className="max-sm:min-h-[44px] px-5 rounded-xl shadow-sm"
 									data-testid="btn-primary-plan-action"
+									leftIcon={<Calendar className="w-4 h-4 shrink-0" />}
+									rightIcon={<ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-80" />}
 								>
-									<Calendar className="w-4 h-4 shrink-0" />
 									<span>Открыть презентацию</span>
-									<ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-80" />
 								</DenteButton>
 							</div>
 						</div>
@@ -425,8 +425,8 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 							onClick={() => handleOpenPresenter(activePlan?.id, selectedTier)}
 							className="bg-[var(--teal)]/10 text-[var(--teal,var(--brand-primary))] hover:bg-[var(--teal)]/20"
 							data-testid="btn-open-interactive-presenter"
+							leftIcon={<Calendar className="w-3.5 h-3.5 shrink-0" />}
 						>
-							<Calendar className="w-3.5 h-3.5 shrink-0" />
 							<span>Интерактивная студия планов</span>
 						</DenteButton>
 					</div>

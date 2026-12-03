@@ -8,6 +8,7 @@
 import { type AccessLevel, type PermissionDefinition, getAccessLevelBadge } from "@dental/shared";
 import { AlertTriangle, Check, Lock } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../../ui";
 import { HUMAN_PERM_TITLES, SUPER_PERMISSIONS_MAP } from "./roleMatrixConstants";
 
 interface PermissionRowItemProps {
@@ -38,15 +39,15 @@ export const PermissionRowItem: React.FC<PermissionRowItemProps> = ({
 			<div className="flex-1 min-w-0">
 				<div className="flex items-center gap-2 flex-wrap">
 					<span className="font-bold text-xs text-[var(--ink)] leading-snug">{title}</span>
-					<span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[var(--paper-soft)] text-[var(--muted)] border border-[var(--line)]">
+					<span className="px-1.5 py-0.5 rounded text-xs font-mono bg-[var(--paper-soft)] text-[var(--muted)]">
 						{permission.module}
 					</span>
 					{superInfo && (
 						<span
-							className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+							className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-bold ${
 								superInfo.isCritical
-									? "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30"
-									: "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/30"
+									? "bg-rose-500/10 text-rose-700 dark:text-rose-300"
+									: "bg-amber-500/10 text-amber-800 dark:text-amber-300"
 							}`}
 							title={superInfo.hint}
 						>
@@ -59,25 +60,29 @@ export const PermissionRowItem: React.FC<PermissionRowItemProps> = ({
 			</div>
 
 			<div className="flex items-center gap-2.5 self-end sm:self-center shrink-0">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => onCycleLevel(permission.key)}
-					className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border shadow-2xs cursor-pointer touch-manipulation min-h-[36px] ${badge.badgeClass} ${badge.borderClass}`}
+					className={`text-[11px] font-bold touch-manipulation ${badge.badgeClass} ${badge.borderClass}`}
 					data-testid={`perm-badge-${permission.key}-${level}`}
 					title="Нажмите для смены уровня доступа (Чтение / Полный / Закрыто)"
+					leftIcon={isGranted ? <Check size={12} className="stroke-[3]" /> : <Lock size={12} />}
 				>
-					{isGranted ? <Check size={12} className="stroke-[3]" /> : <Lock size={12} />}
 					<span>{badge.label}</span>
-				</button>
+				</DenteButton>
 
 				{/* Apple HIG 44x24px Switch Toggle with >= 44x44px touch area */}
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					role="switch"
 					aria-checked={isGranted}
 					aria-label={`Переключить доступ для ${title}`}
 					onClick={() => onToggle(permission.key)}
-					className="w-11 h-11 flex items-center justify-center cursor-pointer touch-manipulation rounded-lg hover:bg-[var(--paper-soft)]"
+					className="w-11 h-11 min-h-[44px] p-0 touch-manipulation"
 					data-testid={`perm-switch-${permission.key}`}
 				>
 					<div
@@ -89,7 +94,7 @@ export const PermissionRowItem: React.FC<PermissionRowItemProps> = ({
 					>
 						<div className="w-5 h-5 rounded-full bg-[var(--paper)] shadow-xs pointer-events-none" />
 					</div>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

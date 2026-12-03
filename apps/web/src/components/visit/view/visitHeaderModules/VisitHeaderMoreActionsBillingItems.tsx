@@ -33,8 +33,8 @@ export function VisitHeaderMoreActionsBillingItems({
 				data-testid="visit-more-action-doctor-shift"
 				className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
 				role="menuitem"
+				leftIcon={<Clock className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />}
 			>
-				<Clock className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />
 				<span className="font-semibold">Смена врача</span>
 			</DenteButton>
 			<DenteButton
@@ -48,8 +48,8 @@ export function VisitHeaderMoreActionsBillingItems({
 				data-testid="visit-more-action-price-lock"
 				className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
 				role="menuitem"
+				leftIcon={<Lock className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />}
 			>
-				<Lock className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />
 				<span className="font-semibold">Контроль цен</span>
 			</DenteButton>
 			<DenteButton
@@ -63,8 +63,8 @@ export function VisitHeaderMoreActionsBillingItems({
 				data-testid="visit-more-action-stage-payment"
 				className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
 				role="menuitem"
+				leftIcon={<CheckCircle2 className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />}
 			>
-				<CheckCircle2 className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />
 				<span className="font-semibold">Поэтапная оплата</span>
 			</DenteButton>
 			<DenteButton
@@ -81,8 +81,8 @@ export function VisitHeaderMoreActionsBillingItems({
 				data-testid="visit-more-action-treatment-presenter"
 				className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
 				role="menuitem"
+				leftIcon={<Tablet className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />}
 			>
-				<Tablet className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />
 				<span className="flex flex-col">
 					<span className="font-semibold">Презентация планов лечения</span>
 					<span className="text-[10px] font-normal text-[var(--muted)]">Студия у кресла: 3 тарифа, одонтограмма, смета</span>
@@ -99,8 +99,8 @@ export function VisitHeaderMoreActionsBillingItems({
 				data-testid="visit-more-action-prescription"
 				className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
 				role="menuitem"
+				leftIcon={<Pill className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />}
 			>
-				<Pill className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />
 				<span className="flex flex-col">
 					<span className="font-semibold">Выписать рецепт</span>
 					<span className="text-[10px] font-normal text-[var(--muted)]">Рецептурные бланки, антибиотики, НПВС</span>

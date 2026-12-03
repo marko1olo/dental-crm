@@ -1,5 +1,6 @@
 import React from "react";
 import { Activity, RotateCcw, Trash2 } from "lucide-react";
+import { DenteButton } from "../../ui";
 import type { HardwareDeviceConfig, HardwareProtocolType } from "../../../services/hardware/hardwarePresets.js";
 
 interface Props {
@@ -79,15 +80,15 @@ export const HardwareDeviceEditor: React.FC<Props> = ({
 				</div>
 
 				<div className="hw-editor-footer-actions">
-					<button type="button" className="hw-btn-compact" onClick={() => onResetDefaults(dev.id, dev.name)} title="Восстановить стандартные пути Windows">
-						<RotateCcw size={13} />
+					<DenteButton type="button" variant="secondary" size="sm" className="hw-btn-compact" onClick={() => onResetDefaults(dev.id, dev.name)} title="Восстановить стандартные пути Windows" leftIcon={<RotateCcw size={13} />}>
 						Сбросить пути к стандарту Windows
-					</button>
+					
+					</DenteButton>
 
-					<button type="button" className="hw-btn-compact text-red-600 hover:text-red-700" onClick={(e) => onRemove(dev.id, dev.name, e)} title="Удалить аппарат">
-						<Trash2 size={13} />
+					<DenteButton type="button" variant="destructive" size="sm" className="hw-btn-compact" onClick={(e) => onRemove(dev.id, dev.name, e)} title="Удалить аппарат" leftIcon={<Trash2 size={13} />}>
 						Удалить
-					</button>
+					
+					</DenteButton>
 				</div>
 			</div>
 		</div>

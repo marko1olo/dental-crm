@@ -21,6 +21,7 @@ import {
 	type BotPreset,
 	type BotTone,
 } from "./telegramBotPresets";
+import { DenteButton } from "../../ui";
 
 export interface TelegramBotSettingsStudioProps {
 	customTab: "presets" | "tone" | "texts" | "features" | "webapp";
@@ -128,56 +129,66 @@ export function TelegramBotSettingsStudio(
 			</div>
 
 			<div className="tg-config-tabs" role="tablist">
-				<button
+				<DenteButton
 					type="button"
+					variant={customTab === "presets" ? "secondary" : "ghost"}
+					size="sm"
 					role="tab"
 					aria-selected={customTab === "presets"}
 					onClick={() => onCustomTabChange("presets")}
 					className={`tg-tab-btn ${customTab === "presets" ? "active" : ""}`}
+					leftIcon={<Sparkles size={14} />}
 				>
-					<Sparkles size={14} />
 					<span>Готовые пресеты</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant={customTab === "tone" ? "secondary" : "ghost"}
+					size="sm"
 					role="tab"
 					aria-selected={customTab === "tone"}
 					onClick={() => onCustomTabChange("tone")}
 					className={`tg-tab-btn ${customTab === "tone" ? "active" : ""}`}
+					leftIcon={<MessageSquare size={14} />}
 				>
-					<MessageSquare size={14} />
 					<span>Тон общения</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant={customTab === "texts" ? "secondary" : "ghost"}
+					size="sm"
 					role="tab"
 					aria-selected={customTab === "texts"}
 					onClick={() => onCustomTabChange("texts")}
 					className={`tg-tab-btn ${customTab === "texts" ? "active" : ""}`}
+					leftIcon={<Sliders size={14} />}
 				>
-					<Sliders size={14} />
 					<span>Тексты и кнопки</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant={customTab === "features" ? "secondary" : "ghost"}
+					size="sm"
 					role="tab"
 					aria-selected={customTab === "features"}
 					onClick={() => onCustomTabChange("features")}
 					className={`tg-tab-btn ${customTab === "features" ? "active" : ""}`}
+					leftIcon={<Zap size={14} />}
 				>
-					<Zap size={14} />
 					<span>Клинические модули</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant={customTab === "webapp" ? "secondary" : "ghost"}
+					size="sm"
 					role="tab"
 					aria-selected={customTab === "webapp"}
 					onClick={() => onCustomTabChange("webapp")}
 					className={`tg-tab-btn ${customTab === "webapp" ? "active" : ""}`}
+					leftIcon={<Globe size={14} />}
 				>
-					<Globe size={14} />
 					<span>Онлайн-запись WebApp</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			{customTab === "presets" && (
@@ -186,11 +197,12 @@ export function TelegramBotSettingsStudio(
 						{Object.values(CLINICAL_BOT_PRESETS).map((p) => {
 							const isSelected = p.id === selectedPresetId;
 							return (
-								<button
+								<DenteButton
 									key={p.id}
 									type="button"
+									variant={isSelected ? "secondary" : "ghost"}
 									onClick={() => onSelectPreset(p.id)}
-									className={`tg-preset-card ${isSelected ? "tg-preset-selected" : ""}`}
+									className={`tg-preset-card !h-auto flex-col items-stretch text-left whitespace-normal ${isSelected ? "tg-preset-selected" : ""}`}
 								>
 									<div className="tg-preset-head">
 										<div className="tg-preset-icon-box">
@@ -214,10 +226,10 @@ export function TelegramBotSettingsStudio(
 
 									<div className="tg-preset-footer">
 										<span className="tg-preset-cta-hint">
-											{isSelected ? "Активный пресет" : "Выбрать этот пресет →"}
+											{isSelected ? "Активный пресет" : "Выбрать этот пресет"}
 										</span>
 									</div>
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>

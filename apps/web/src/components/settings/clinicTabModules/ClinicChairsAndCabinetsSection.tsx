@@ -112,9 +112,9 @@ export const ClinicChairsAndCabinetsSection: React.FC<ClinicChairsAndCabinetsSec
 						className="secondary-button compact-button whitespace-nowrap"
 						onClick={onNavigateToStaffTab}
 						aria-label="Добавить сотрудника"
+						rightIcon={<ChevronRight size={14} aria-hidden="true" />}
 					>
 						<span>Вкладка «Сотрудники»</span>
-						<ChevronRight size={14} aria-hidden="true" />
 					</DenteButton>
 				</div>
 			</article>

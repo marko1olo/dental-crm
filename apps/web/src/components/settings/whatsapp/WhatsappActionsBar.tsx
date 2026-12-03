@@ -1,5 +1,6 @@
 import React from "react";
 import { Check, RefreshCw, Send, Shield } from "lucide-react";
+import { DenteButton } from "../../ui";
 import { isWhatsappSettingsSaveDisabled } from "./utils.js";
 
 export interface WhatsappActionsBarProps {
@@ -81,36 +82,38 @@ export function WhatsappActionsBar({
 					)}
 				</div>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={onReload}
 					disabled={loading}
-					className="btn-secondary"
 					aria-label="Обновить данные"
 					title="Обновить"
 				>
 					<RefreshCw size={14} />
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					clinicalAutonomy={false}
 					onClick={onSave}
 					/* canSave — разрешение хука: настройки прочитаны и сохранение не
 					   затрёт живые значения. Кнопка не блокируется при !dirty,
 					   позволяя повторное сохранение для синхронизации настроек
 					   или принудительного обновления вебхука. */
 					disabled={isWhatsappSettingsSaveDisabled(canSave, saveState)}
-					className="btn-primary"
 				>
 					{saveState === "saving" && "Сохранение..."}
 					{saveState === "saved" && (
 						<>
-							<Check size={14} /> Сохранено
+							<Check size={14} /> <span>Сохранено</span>
 						</>
 					)}
 					{saveState === "error" && "Ошибка"}
 					{saveState === "idle" && "Сохранить"}
-				</button>
+				</DenteButton>
 			</div>
 
 			{saveError && (

@@ -18,8 +18,8 @@ export const MobileStaffFloatingBottomBar: React.FC<MobileStaffFloatingBottomBar
 				onClick={onOpenAddStaff}
 				className="w-full min-h-[52px] rounded-xl text-base font-semibold shadow-md gap-2"
 				data-testid="btn-mobile-add-staff-bottom"
+				leftIcon={<UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />}
 			>
-				<UserPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
 				<span>Добавить нового сотрудника</span>
 			</DenteButton>
 		</div>

@@ -44,16 +44,16 @@ export const DoctorShiftInChairHero: React.FC<DoctorShiftInChairHeroProps> = ({
 				variant="secondary"
 				type="button"
 				onClick={() => onOpenVisit(currentPatient.id)}
+				leftIcon={<ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />}
 			>
-				<ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
 				<span>Открыть приём / ЭМК</span>
 			</DenteButton>
 			<DenteButton
 				variant="secondary"
 				type="button"
 				onClick={() => onOpenImaging(currentPatient.id)}
+				leftIcon={<ImageIcon className="w-4 h-4 shrink-0" aria-hidden="true" />}
 			>
-				<ImageIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
 				<span>Снимки</span>
 			</DenteButton>
 			<DenteButton
@@ -64,6 +64,7 @@ export const DoctorShiftInChairHero: React.FC<DoctorShiftInChairHeroProps> = ({
 				aria-disabled={!currentPatientHasCallablePhone}
 				title={currentPatientHasCallablePhone ? "Позвонить пациенту" : "В карточке пациента нет телефона"}
 				style={{ opacity: !currentPatientHasCallablePhone ? 0.6 : 1 }}
+				leftIcon={<Phone className="w-4 h-4 shrink-0" aria-hidden="true" />}
 				onClick={() => {
 					if (!currentPatientHasCallablePhone) {
 						onCallPatientError?.("В карточке пациента нет телефона. Добавьте номер в разделе «Пациенты», чтобы позвонить.");
@@ -72,7 +73,6 @@ export const DoctorShiftInChairHero: React.FC<DoctorShiftInChairHeroProps> = ({
 					window.location.href = `tel:${currentPatientCallablePhone}`;
 				}}
 			>
-				<Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
 				<span>Позвонить</span>
 			</DenteButton>
 		</div>

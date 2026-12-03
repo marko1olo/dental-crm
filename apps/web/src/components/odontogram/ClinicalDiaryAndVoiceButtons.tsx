@@ -36,10 +36,10 @@ export const ClinicalDiaryAndVoiceButtons: React.FC<
 					className={itemCls}
 					title="Перенести статус формулы в дневник приёма"
 					data-testid="btn-hotpath-sync-all-to-diary"
-				>
-					<FileText
+					leftIcon={<FileText
 						className="w-4 h-4 text-[var(--primary,#0d9488)] shrink-0"
-					/>
+					/>}
+				>
 					<div className="flex flex-col min-w-0">
 						<span className="font-bold text-xs leading-tight text-[var(--ink,#0f172a)]">
 							В дневник приёма
@@ -62,14 +62,14 @@ export const ClinicalDiaryAndVoiceButtons: React.FC<
 				className={itemCls}
 				title="Голосовая диктовка формулы"
 				data-testid="odontogram-voice-dictation-btn"
-			>
-				<Mic
+				leftIcon={<Mic
 					className={`w-4 h-4 shrink-0 ${
 						isVoiceListening
 							? "text-current"
 							: "text-[var(--primary,#0d9488)]"
 					}`}
-				/>
+				/>}
+			>
 				<div className="flex flex-col min-w-0">
 					<span className="font-bold text-xs leading-tight">
 						{isVoiceListening ? "Остановить диктовку" : "Голосовая диктовка"}

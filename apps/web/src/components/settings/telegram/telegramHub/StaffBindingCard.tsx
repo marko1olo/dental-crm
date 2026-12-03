@@ -7,6 +7,7 @@ import {
 	UserCheck,
 } from "lucide-react";
 import { showToast } from "../../../GlobalToast";
+import { DenteButton } from "../../../ui";
 import { getDenteAuthHeaders } from "../../../../lib/denteRequestHeaders";
 import { PhoneAuthForm } from "./PhoneAuthForm";
 import { QrAuthCard } from "./QrAuthCard";
@@ -109,18 +110,19 @@ export function StaffBindingCard({
 
 				{/* Кнопка отключения подключенного аккаунта */}
 				{accountStatus?.connected && (
-					<button
+					<DenteButton
 						type="button"
-						className="tg-btn-danger"
+						variant="destructive"
+						size="sm"
 						onClick={handleDisconnectAccount}
 						disabled={isDisconnectingAccount}
 						data-testid="tg-account-disconnect-btn"
+						leftIcon={<Unlink size={14} />}
 					>
-						<Unlink size={14} />
 						<span>
 							{isDisconnectingAccount ? "Отключение..." : "Отвязать аккаунт"}
 						</span>
-					</button>
+					</DenteButton>
 				)}
 			</div>
 
@@ -206,37 +208,29 @@ export function StaffBindingCard({
 					}}
 				>
 					{/* Переключатель телефон / QR */}
-					<div
-						style={{
-							display: "flex",
-							gap: "8px",
-							background: "var(--paper-soft)",
-							padding: "4px",
-							borderRadius: "10px",
-							border: "1px solid var(--line)",
-							width: "fit-content",
-						}}
-					>
-						<button
+					<div className="flex gap-2 bg-[var(--paper-soft)] p-1 rounded-[10px] border border-[var(--line)] w-fit">
+						<DenteButton
 							type="button"
+							variant={accountAuthMode === "phone" ? "secondary" : "ghost"}
+							size="sm"
 							className={`tg-hub-tab-btn ${accountAuthMode === "phone" ? "active" : ""}`}
-							style={{ minHeight: "36px", padding: "6px 14px", fontSize: "13px" }}
 							onClick={() => setAccountAuthMode("phone")}
 							data-testid="tg-account-tab-phone"
+							leftIcon={<Phone size={14} />}
 						>
-							<Phone size={14} />
 							<span>По номеру телефона</span>
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant={accountAuthMode === "qr" ? "secondary" : "ghost"}
+							size="sm"
 							className={`tg-hub-tab-btn ${accountAuthMode === "qr" ? "active" : ""}`}
-							style={{ minHeight: "36px", padding: "6px 14px", fontSize: "13px" }}
 							onClick={() => setAccountAuthMode("qr")}
 							data-testid="tg-account-tab-qr"
+							leftIcon={<QrCode size={14} />}
 						>
-							<QrCode size={14} />
 							<span>По QR-коду</span>
-						</button>
+						</DenteButton>
 					</div>
 
 					{accountAuthMode === "phone" && (

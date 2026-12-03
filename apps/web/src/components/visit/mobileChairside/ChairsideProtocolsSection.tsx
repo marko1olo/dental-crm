@@ -363,8 +363,8 @@ export const ChairsideProtocolsSection: React.FC<ChairsideProtocolsSectionProps>
             className="mobile-chairside-primary-cta w-full"
             onClick={() => onConfirmCheckout(selectedPaymentMethod)}
             data-testid={`${testId}-confirm-checkout-btn`}
+          	leftIcon={<CheckCircle2 className="w-5 h-5 shrink-0" />}
           >
-            <CheckCircle2 className="w-5 h-5 shrink-0" />
             <span>Оплатить {totalBillingAmountRub.toLocaleString("ru-RU")} ₽ и закрыть</span>
           </DenteButton>
         }

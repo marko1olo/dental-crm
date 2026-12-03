@@ -73,8 +73,8 @@ export const ChairsideDiagnosisPackageCard: React.FC<ChairsideDiagnosisPackageCa
 						data-testid="apply-diagnosis-bundle-btn"
 						className="flex-1 sm:flex-initial max-sm:min-h-[44px] shadow-sm shrink-0"
 						title="Дописать выбранный пакет в карту приёма и передать в счёт"
+						leftIcon={<Check className="w-4 h-4 shrink-0" />}
 					>
-						<Check className="w-4 h-4 shrink-0" />
 						<span>Внести в карту и счёт ({money(p.customized.totalRub)})</span>
 					</DenteButton>
 
@@ -86,8 +86,8 @@ export const ChairsideDiagnosisPackageCard: React.FC<ChairsideDiagnosisPackageCa
 						data-testid="export-diagnosis-bundle-cashier-btn"
 						className="secondary-button flex-1 sm:flex-initial max-sm:min-h-[44px] shadow-2xs shrink-0"
 						title="Передать пакет услуг в кассу с точным расчётом в копейках"
+						leftIcon={<Receipt className="w-4 h-4 shrink-0 text-[var(--ink-muted)]" />}
 					>
-						<Receipt className="w-4 h-4 shrink-0 text-[var(--ink-muted)]" />
 						<span>В кассу</span>
 					</DenteButton>
 				</div>

@@ -91,8 +91,8 @@ export const CtSelectorRecentStudiesSection: React.FC<CtSelectorRecentStudiesSec
 								className="px-3 hover:bg-teal-600 hover:text-white hover:border-teal-600 font-semibold gap-1 shadow-2xs"
 								data-testid={`btn-open-recent-study-${study.id}`}
 								title="Открыть в выбранном режиме"
+								leftIcon={<ChevronRight size={14} />}
 							>
-								<ChevronRight size={14} />
 								<span>Открыть</span>
 							</DenteButton>
 						</div>

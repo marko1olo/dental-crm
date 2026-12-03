@@ -1,5 +1,6 @@
 import React from "react";
 import { Volume2 } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import type { ProceduralSignalType } from "../../../../services/audio/clinicalProceduralAudio.js";
 import { SIGNAL_LABELS } from "./audioConstants.js";
 
@@ -59,19 +60,17 @@ export const AudioSignalsMatrix: React.FC<Props> = ({ activeSignal, onTestSignal
 								<span className="text-[10.5px] text-[var(--muted)]">
 									{isPlaying ? "Воспроизведение..." : "Готов к синтезу"}
 								</span>
-								<button
+								<DenteButton
 									type="button"
+									size="sm"
+									variant={isPlaying ? "primary" : "secondary"}
 									onClick={() => onTestSignal(signalKey)}
-									className={`min-h-[30px] px-3 py-1 rounded-lg text-xs font-bold transition-all inline-flex items-center gap-1.5 cursor-pointer ${
-										isPlaying
-											? "bg-[var(--teal)] text-white shadow-xs"
-											: "bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--ink)] border border-[var(--line)]"
-									}`}
+									className="font-bold"
 									data-testid={`hw-audio-btn-test-${signalKey}`}
+									leftIcon={<Volume2 size={13} className={isPlaying ? "animate-bounce" : ""} />}
 								>
-									<Volume2 size={13} className={isPlaying ? "animate-bounce" : ""} />
 									<span>Воспроизвести</span>
-								</button>
+								</DenteButton>
 							</div>
 						</div>
 					);

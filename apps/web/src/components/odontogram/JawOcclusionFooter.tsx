@@ -50,8 +50,8 @@ export const JawOcclusionFooter: React.FC<JawOcclusionFooterProps> = ({
 				variant="primary"
 				onClick={handleApply}
 				data-testid="jaw-modal-apply-btn"
+				leftIcon={selectedPreset ? <Check className="w-4 h-4 shrink-0" /> : <Zap className="w-4 h-4 shrink-0" />}
 			>
-				{selectedPreset ? <Check className="w-4 h-4 shrink-0" /> : <Zap className="w-4 h-4 shrink-0" />}
 				<span>
 					{selectedPreset ? "Внести в карту" : "Физиологическая норма"}
 				</span>

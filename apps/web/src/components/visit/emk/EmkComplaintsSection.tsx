@@ -45,8 +45,8 @@ export function EmkComplaintsSection({
 							onClick={handleFillComplaintsNorm}
 							className="emk-norm-button"
 							title="Заполнить жалобы нормой: Жалоб нет"
+							leftIcon={<CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
 						>
-							<CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
 							<span>Жалоб нет</span>
 						</DenteButton>
 					</div>
@@ -85,8 +85,8 @@ export function EmkComplaintsSection({
 							onClick={handleFillAnamnesisNorm}
 							className="emk-norm-button"
 							title="Заполнить анамнез нормой: Соматически здоров"
+							leftIcon={<CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
 						>
-							<CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
 							<span>Соматически здоров</span>
 						</DenteButton>
 					</div>

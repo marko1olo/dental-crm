@@ -83,8 +83,8 @@ export const ImplantGridToolbar: React.FC<ImplantGridToolbarProps> = ({
 					}`}
 					title={showMorphometryLines ? "Скрыть замеры W2/W4/W6" : "Показать замеры гребня W2/W4/W6"}
 					data-testid="cbct-grid-toggle-calipers"
+					leftIcon={<Ruler className="w-3 h-3 text-cyan-400 shrink-0" />}
 				>
-					<Ruler className="w-3 h-3 text-cyan-400 shrink-0" />
 					<span className="hidden lg:inline">W2/W4/W6</span>
 				</DenteButton>
 

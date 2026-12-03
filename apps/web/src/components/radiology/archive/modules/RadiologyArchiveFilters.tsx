@@ -47,8 +47,8 @@ export const RadiologyArchiveFilters: React.FC<RadiologyArchiveFiltersProps> = (
 					type="button" variant="secondary" size="sm" data-testid="btn-open-tactile-matrix" onClick={onOpenTactileMatrix}
 					className="h-7 px-2.5 bg-teal-600/10 text-teal-600 dark:text-teal-400 hover:bg-teal-600/20 border-teal-500/30 whitespace-nowrap"
 					title="Тактильная матрица поиска"
+					leftIcon={<Search className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<Search className="w-3.5 h-3.5 shrink-0" />
 					<span>Матрица поиска</span>
 				</DenteButton>
 
@@ -98,13 +98,13 @@ export const RadiologyArchiveFilters: React.FC<RadiologyArchiveFiltersProps> = (
 						type="button" variant="secondary" size="sm" data-testid="btn-auto-bind-scan"
 						className="h-7 px-2.5 whitespace-nowrap"
 						title="Запустить алгоритм автопривязки неразобранных КТ по ФИО и дате рождения"
+						leftIcon={<Sparkles className="w-3 h-3 shrink-0" />}
 					>
-						<Sparkles className="w-3 h-3 shrink-0" />
 						<span>Автопривязка по ФИО</span>
 					</DenteButton>
 					{onUploadNew && (
-						<DenteButton type="button" variant="primary" size="sm" data-testid="btn-archive-upload-new" onClick={onUploadNew} className="h-7 px-2.5">
-							<Plus className="w-3 h-3 shrink-0" /><span>Загрузить</span>
+						<DenteButton type="button" variant="primary" size="sm" data-testid="btn-archive-upload-new" onClick={onUploadNew} className="h-7 px-2.5" leftIcon={<Plus className="w-3 h-3 shrink-0" />}>
+							<span>Загрузить</span>
 						</DenteButton>
 					)}
 				</div>

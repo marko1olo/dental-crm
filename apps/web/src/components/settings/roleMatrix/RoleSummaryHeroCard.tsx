@@ -8,6 +8,7 @@
 import type { GranularStaffRole } from "@dental/shared";
 import { Check, Lock, Shield, ShieldAlert, ShieldCheck, Sparkles } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../../ui";
 import { CANONICAL_ROLE_PROFILES, ROLE_DISPLAY_NAMES } from "./roleMatrixConstants";
 
 interface RoleSummaryHeroCardProps {
@@ -63,43 +64,43 @@ export const RoleSummaryHeroCard: React.FC<RoleSummaryHeroCardProps> = ({ role, 
 		<div className="flex flex-col gap-2.5 min-w-0" data-testid="role-summary-hero-card">
 			<div className="p-3.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
 				<div className="flex items-center gap-2.5 min-w-0">
-					<div className="w-8 h-8 rounded-lg bg-[var(--teal-soft)] text-[var(--teal-dark)] flex items-center justify-center shrink-0 border border-[var(--teal)]/20">
+					<div className="w-8 h-8 rounded-lg bg-[var(--teal-soft)] text-[var(--teal-dark)] flex items-center justify-center shrink-0">
 						<ShieldCheck size={18} />
 					</div>
 					<div className="min-w-0">
 						<div className="flex items-center gap-2 flex-wrap">
 							<span className="font-bold text-xs sm:text-sm text-[var(--ink)]">{roleTitle}</span>
 							{canonical && (
-								<span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--teal-soft)] text-[var(--teal-dark)] font-semibold border border-[var(--line-subtle)]">
+								<span className="text-xs px-2 py-0.5 rounded-full bg-[var(--teal-soft)] text-[var(--teal-dark)] font-semibold">
 									{canonical.badge}
 								</span>
 							)}
 						</div>
-						<p className="text-[11px] text-[var(--muted)] m-0 leading-normal line-clamp-1">{canonical?.summary}</p>
+						<p className="text-xs text-[var(--muted)] m-0 leading-normal whitespace-normal">{canonical?.summary}</p>
 					</div>
 				</div>
 
 				{role === "doctor" && onApplyDoctorPreset && (
-					<button
-						type="button" onClick={onApplyDoctorPreset}
-						className="dente-btn dente-btn-secondary min-h-[44px] h-11 sm:min-h-[36px] sm:h-9 px-3 rounded-xl sm:rounded-lg text-xs font-medium bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] border border-[var(--line)] inline-flex items-center gap-1.5 cursor-pointer touch-manipulation transition-colors shrink-0 whitespace-nowrap"
+					<DenteButton
+						type="button" variant="secondary" onClick={onApplyDoctorPreset}
+						className="min-h-[44px] h-11 sm:min-h-[36px] sm:h-9 rounded-xl sm:rounded-lg text-xs touch-manipulation shrink-0 whitespace-nowrap [&>span.truncate]:inline-flex [&>span.truncate]:items-center [&>span.truncate]:gap-1.5"
 						title="Применить клинический пресет: скидки до 100%, ЭМК без блокировок"
+						leftIcon={<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
 					>
-						<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary)]" />
 						<span>Автономия врача (100% скидки)</span>
-					</button>
+					</DenteButton>
 				)}
 			</div>
 
 			{barriers && (
-				<div className="p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs flex flex-col gap-2" data-testid={barriers.testId}>
-					<div className="font-bold text-[11px] text-[var(--ink)] flex items-center gap-1.5">
+				<div className="hidden sm:flex p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] text-xs flex-col gap-2" data-testid={barriers.testId}>
+					<div className="font-bold text-xs text-[var(--ink)] flex items-center gap-1.5">
 						<ShieldCheck size={15} className={barriers.color} />
 						<span>{barriers.title}</span>
 					</div>
-					<div className={`grid grid-cols-1 sm:grid-cols-2 ${barriers.items.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"} gap-2 text-[11px]`}>
+					<div className={`grid grid-cols-1 sm:grid-cols-2 ${barriers.items.length === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"} gap-2 text-xs`}>
 						{barriers.items.map(([hdr, desc]) => (
-							<div key={hdr} className="p-2 rounded-lg bg-[var(--paper)] border border-[var(--line)]">
+							<div key={hdr} className="p-2 rounded-lg bg-[var(--paper)]">
 								<strong className="block text-[var(--ink)]">{hdr}</strong>
 								<span className="text-[var(--muted)]">{desc}</span>
 							</div>

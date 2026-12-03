@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Activity, Check, Copy } from "lucide-react";
 import { generateQrCodeSvg } from "@dental/shared";
 import { showToast } from "../../../GlobalToast";
+import { DenteButton } from "../../../ui";
 
 interface ModalDiagnosticsCardProps {
 	botUsername: string;
@@ -97,23 +98,16 @@ export const ModalDiagnosticsCard: React.FC<ModalDiagnosticsCardProps> = ({
 				</div>
 			</div>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="secondary"
+				size="sm"
 				onClick={handleCopyBotLink}
-				className="secondary-button compact-button"
-				style={{
-					width: "100%",
-					fontSize: "12px",
-					minHeight: "32px",
-					display: "flex",
-					alignItems: "center",
-					justifyContent: "center",
-					gap: "6px",
-				}}
+				className="w-full"
+				leftIcon={copiedLink ? <Check size={13} color="#10b981" /> : <Copy size={13} />}
 			>
-				{copiedLink ? <Check size={13} color="#10b981" /> : <Copy size={13} />}
 				<span>{copiedLink ? "Ссылка скопирована!" : "Скопировать ссылку для пациентов"}</span>
-			</button>
+			</DenteButton>
 		</div>
 	);
 };

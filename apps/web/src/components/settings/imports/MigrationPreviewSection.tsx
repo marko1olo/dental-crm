@@ -15,6 +15,7 @@ import {
 	UploadCloud,
 } from "lucide-react";
 import { SmartMicrophoneButton } from "../../SmartMicrophoneButton";
+import { DenteButton } from "../../ui";
 import { importRowStatusLabels } from "./constants";
 import { humanizeMigrationText, patientImportRowWarningText } from "./helpers";
 import type { InputChangeEvent, TextInputChangeEvent } from "./types";
@@ -120,8 +121,9 @@ export function MigrationPreviewSection({
 				aria-label="Источник импорта"
 			>
 				{(typedImportSourceKinds ?? []).map((kind) => (
-					<button
-						className={`source-card ${importSourceKind === kind ? "active" : ""}`}
+					<DenteButton
+						variant="secondary"
+						className={`h-auto source-card flex-col items-start text-left whitespace-normal ${importSourceKind === kind ? "active" : ""}`}
 						type="button"
 						key={kind}
 						aria-pressed={importSourceKind === kind}
@@ -132,8 +134,8 @@ export function MigrationPreviewSection({
 						}}
 					>
 						<strong>{importSourceLabels[kind]?.title ?? kind}</strong>
-						<span>{importSourceLabels[kind]?.detail ?? ""}</span>
-					</button>
+						<span className="font-normal">{importSourceLabels[kind]?.detail ?? ""}</span>
+					</DenteButton>
 				))}
 			</div>
 
@@ -156,7 +158,9 @@ export function MigrationPreviewSection({
 					aria-label="Куда отправить извлеченный текст"
 				>
 					{(typedDocumentIngestionTargets ?? []).map((target) => (
-						<button
+						<DenteButton
+							variant={documentIngestionTarget === target ? "primary" : "secondary"}
+							size="sm"
 							className={documentIngestionTarget === target ? "active" : ""}
 							key={target}
 							type="button"
@@ -164,7 +168,7 @@ export function MigrationPreviewSection({
 							onClick={() => setDocumentIngestionTarget(target)}
 						>
 							{ingestionTargetLabels[target] ?? target}
-						</button>
+						</DenteButton>
 					))}
 				</section>
 				<label className="document-file-upload">
@@ -302,7 +306,9 @@ export function MigrationPreviewSection({
 							);
 						}}
 					/>
-					<button
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						className="secondary-button"
 						type="button"
 						onClick={() => {
@@ -312,19 +318,25 @@ export function MigrationPreviewSection({
 							setImportIntake(null);
 						}}
 						title="Режим распознавания фото бумажного журнала (OCR)"
+						leftIcon={<ImageIcon aria-hidden="true" />}
 					>
-						<ImageIcon aria-hidden="true" /> Фото журнала
-					</button>
-					<button
+						Фото журнала
+					
+					</DenteButton>
+					<DenteButton
+						variant="primary"
+						clinicalAutonomy={false}
+						size="sm"
 						className="primary-button"
 						type="button"
 						onClick={previewImport}
 						disabled={isImportLoading || !patientImportInputReady}
 						aria-busy={isImportLoading || undefined}
+						leftIcon={<UploadCloud aria-hidden="true" />}
 					>
-						<UploadCloud aria-hidden="true" />{" "}
+						{" "}
 						{isImportLoading ? "Проверяю" : "Проверить"}
-					</button>
+					</DenteButton>
 				</div>
 				{!patientImportInputReady ? (
 					<div
@@ -338,8 +350,10 @@ export function MigrationPreviewSection({
 								: "Вставьте список пациентов или загрузите готовый шаблон:"}
 						</span>
 						<div className="flex flex-wrap items-center gap-2 shrink-0">
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								data-testid="load-standard-patients-btn"
 								className="secondary-button text-xs font-medium shrink-0"
 								onClick={() => {
@@ -350,10 +364,12 @@ export function MigrationPreviewSection({
 								}}
 							>
 								✓ Загрузить шаблон пациентов
-							</button>
+							</DenteButton>
 							{documentIngestionTarget === "pricelist" && (
-								<button
+								<DenteButton
 									type="button"
+									variant="secondary"
+									size="sm"
 									data-testid="load-standard-pricelists-btn"
 									className="secondary-button text-xs font-medium shrink-0"
 									onClick={() => {
@@ -364,7 +380,7 @@ export function MigrationPreviewSection({
 									}}
 								>
 									✓ Загрузить типовой прейскурант
-								</button>
+								</DenteButton>
 							)}
 						</div>
 					</div>
@@ -388,7 +404,9 @@ export function MigrationPreviewSection({
 						<span>{typedImportPreview.blockedRows} к исправлению</span>
 					</div>
 					<div className="import-actions">
-						<button
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							className="secondary-button"
 							type="button"
 							onClick={commitImport}
@@ -398,10 +416,11 @@ export function MigrationPreviewSection({
 								typedImportPreview.readyRows === 0
 							}
 							aria-busy={isImportCommitting || undefined}
+							leftIcon={<CheckCircle2 aria-hidden="true" />}
 						>
-							<CheckCircle2 aria-hidden="true" />{" "}
+							{" "}
 							{isImportCommitting ? "Записываю" : "Импортировать готовые"}
-						</button>
+						</DenteButton>
 						{importCommit ? (
 							<span>
 								Записано: {importCommit.importedCount}. Пропущено:{" "}

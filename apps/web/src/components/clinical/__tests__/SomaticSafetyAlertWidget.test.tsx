@@ -38,7 +38,7 @@ describe("SomaticSafetyAlertWidget (Mandates 8e, 8i, 8k, 8s, 8d)", () => {
 		it("renders calm green 1-click norm button when patient has no inputs (null/undefined)", () => {
 			const htmlNull = renderToString(<SomaticSafetyAlertWidget patient={null} />);
 			assert.ok(htmlNull.includes('data-testid="btn-somatic-norm-one-click"'));
-			assert.ok(htmlNull.includes("Соматически здоров / норма"));
+			assert.ok(htmlNull.includes("Соматически здоров (норма)"));
 			assert.ok(htmlNull.includes("text-emerald-700"));
 			assert.ok(!htmlNull.includes("somatic-safety-alert-badge"));
 			assert.ok(!htmlNull.includes("somatic-safety-alert-popover"));

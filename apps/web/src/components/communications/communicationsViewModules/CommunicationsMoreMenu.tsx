@@ -27,8 +27,8 @@ export function CommunicationsMoreMenu({
 				className="!w-full !justify-start !px-3"
 				data-testid="communications-recalls-hub-btn"
 				role="menuitem"
+				leftIcon={<Calendar className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 			>
-				<Calendar className="w-4 h-4 text-[var(--primary)] shrink-0" />
 				<span>Профосмотры и реколлы</span>
 			</DenteButton>
 			<DenteButton
@@ -38,8 +38,8 @@ export function CommunicationsMoreMenu({
 				onClick={() => { onClose(); onGoToSchedule(); }}
 				className="!w-full !justify-start !px-3"
 				role="menuitem"
+				leftIcon={<Calendar className="w-4 h-4 shrink-0" />}
 			>
-				<Calendar className="w-4 h-4 shrink-0" />
 				<span>Перейти в расписание</span>
 			</DenteButton>
 		</div>

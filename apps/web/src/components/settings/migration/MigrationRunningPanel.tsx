@@ -9,6 +9,7 @@
  */
 
 import { AlertCircle, RotateCcw } from "lucide-react";
+import { DenteButton } from "../../ui";
 import type { RunStatus } from "./migrationTypes";
 
 export function MigrationRunningPanel(props: {
@@ -68,14 +69,17 @@ export function MigrationRunningPanel(props: {
 			{/* Кнопка безопасного выхода при затяжном ожидании (Zero Dead-Ends) */}
 			{props.onCancel && (
 				<div className="mt-4 flex justify-center">
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						className="mw-btn mw-btn-ghost text-xs text-[var(--ink-muted)] hover:text-[var(--ink)]"
 						onClick={props.onCancel}
+						leftIcon={<RotateCcw size={14} className="inline mr-1" />}
 					>
-						<RotateCcw size={14} className="inline mr-1" />
 						Остановить ожидание и вернуться к сопоставлению
-					</button>
+					
+					</DenteButton>
 				</div>
 			)}
 		</div>

@@ -397,8 +397,8 @@ export function VisitEmkOdontogramBar({
 						data-testid="btn-mark-all-teeth-intact"
 						className="border-teal-500/40 bg-teal-500/10 text-teal-700 dark:text-teal-300 hover:bg-teal-500/20 hover:border-teal-500"
 						title="Отметить все зубы интактными и заполнить протокол нормы (Дневник визита)"
+						leftIcon={<ShieldCheck className="w-3.5 h-3.5 shrink-0 text-teal-600 dark:text-teal-400" />}
 					>
-						<ShieldCheck className="w-3.5 h-3.5 shrink-0 text-teal-600 dark:text-teal-400" />
 						<span>Санирован</span>
 					</DenteButton>
 					<DenteButton
@@ -410,9 +410,9 @@ export function VisitEmkOdontogramBar({
 						}}
 						data-testid="btn-open-odontogram-tab"
 						title="Перейти во вкладку полной зубной формулы"
+						rightIcon={<ArrowUpRight className="w-3.5 h-3.5 shrink-0" />}
 					>
 						<span className="hidden md:inline">Зубная формула</span>
-						<ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
 					</DenteButton>
 					<DenteButton
 						type="button"
@@ -423,8 +423,8 @@ export function VisitEmkOdontogramBar({
 						}}
 						data-testid="btn-open-perio-modal"
 						title="Открыть подробную пародонтограмму и скрининг карманов"
+						leftIcon={<Activity className="w-3.5 h-3.5 shrink-0 text-teal-600 dark:text-teal-400" />}
 					>
-						<Activity className="w-3.5 h-3.5 shrink-0 text-teal-600 dark:text-teal-400" />
 						<span className="hidden sm:inline">Пародонтограмма</span>
 					</DenteButton>
 					<DenteButton
@@ -436,8 +436,8 @@ export function VisitEmkOdontogramBar({
 						}}
 						data-testid="btn-open-hygiene-studio"
 						title="Открыть студию профессиональной гигиены и индекса OHI-S"
+						leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0 text-teal-600 dark:text-teal-400" />}
 					>
-						<Sparkles className="w-3.5 h-3.5 shrink-0 text-teal-600 dark:text-teal-400" />
 						<span className="hidden sm:inline">Профгигиена</span>
 					</DenteButton>
 					<DenteButton

@@ -120,8 +120,8 @@ export const ShiftDrawerActions: React.FC<ShiftDrawerActionsProps> = ({
 								? "!border-[var(--primary)] !bg-[var(--primary)]/10 !text-[var(--primary-text,var(--primary))]"
 								: ""
 						}
+						leftIcon={<CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
 						<span>{isTerminalReconciled ? "Терминал сверен ✓" : "Подтвердить сверку"}</span>
 					</DenteButton>
 				</div>
@@ -194,8 +194,8 @@ export const ShiftDrawerActions: React.FC<ShiftDrawerActionsProps> = ({
 							variant="secondary"
 							onClick={onPrintXReport || (() => window.print())}
 							title="Печать промежуточного X-отчёта без гашения"
+							leftIcon={<Printer className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 						>
-							<Printer className="w-4 h-4 text-[var(--primary)] shrink-0" />
 							<span>Промежуточный X-отчёт</span>
 						</DenteButton>
 
@@ -204,8 +204,8 @@ export const ShiftDrawerActions: React.FC<ShiftDrawerActionsProps> = ({
 							variant="secondary"
 							onClick={onExportJournal || (() => window.print())}
 							title="Экспорт ведомости смены"
+							leftIcon={<Download className="w-4 h-4 shrink-0" />}
 						>
-							<Download className="w-4 h-4 shrink-0" />
 							<span>Экспорт</span>
 						</DenteButton>
 					</div>

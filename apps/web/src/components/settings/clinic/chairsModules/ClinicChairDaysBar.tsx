@@ -57,8 +57,8 @@ export const ClinicChairDaysBar: React.FC<ClinicChairDaysBarProps> = ({
 					className="text-teal-600 hover:text-teal-700 hover:bg-teal-50 dark:hover:bg-teal-950/30"
 					onClick={() => applyChairHoursToAll(chairId)}
 					title="Скопировать часы кресла ко всем выбранным дням"
+					leftIcon={<Clock size={12} />}
 				>
-					<Clock size={12} />
 					<span>Часы ко всем дням</span>
 				</DenteButton>
 			</div>

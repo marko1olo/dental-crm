@@ -64,8 +64,8 @@ export const DoctorShiftCashHeader: React.FC<DoctorShiftCashHeaderProps> = ({
 				onClick={onPrintStatement}
 				title="Распечатать сменную ведомость инкассации"
 				data-testid="btn-print-cash-statement"
+				leftIcon={<Printer className="w-4 h-4 shrink-0" aria-hidden="true" />}
 			>
-				<Printer className="w-4 h-4 shrink-0" aria-hidden="true" />
 				<span>Ведомость смены</span>
 			</DenteButton>
 		</div>

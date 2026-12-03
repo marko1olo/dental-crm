@@ -29,8 +29,8 @@ export const ExtractionComplexitySelector: React.FC<ExtractionComplexitySelector
 					className="text-[var(--primary)] max-md:min-h-[44px]"
 					data-testid="btn-extraction-add-to-invoice"
 					title="Добавить хирургические услуги в смету визита"
+					leftIcon={<Plus className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<Plus className="w-3.5 h-3.5 shrink-0" />
 					<span>В смету</span>
 				</DenteButton>
 			</div>
@@ -45,13 +45,13 @@ export const ExtractionComplexitySelector: React.FC<ExtractionComplexitySelector
 							onClick={() => onComplexityChange(opt.id)}
 							className="h-auto max-md:min-h-[44px] px-3 py-2.5 text-xs justify-between text-left"
 							data-testid={`btn-extraction-complexity-${opt.id}`}
+							rightIcon={isSel ? <CheckCircle2 className="w-4 h-4 text-white shrink-0 ml-1" /> : undefined}
 						>
 							<span className="flex flex-col min-w-0">
 								<span className="font-semibold whitespace-normal break-words leading-tight text-xs">
 									{opt.labelRu.split("(")[0]?.trim()}
 								</span>
 							</span>
-							{isSel && <CheckCircle2 className="w-4 h-4 text-white shrink-0 ml-1" />}
 						</DenteButton>
 					);
 				})}

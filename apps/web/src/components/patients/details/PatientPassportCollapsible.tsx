@@ -70,8 +70,8 @@ export function PatientPassportCollapsible({
 						onClick={savePatientAdministrativeProfile}
 						disabled={patientAdministrativeProfileSaveState === "saving"}
 						data-testid="patient-admin-save-btn"
+						leftIcon={<ShieldCheck size={16} aria-hidden="true" />}
 					>
-						<ShieldCheck size={16} aria-hidden="true" />
 						<span>Сохранить реквизиты</span>
 					</DenteButton>
 				</div>

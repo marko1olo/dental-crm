@@ -124,8 +124,8 @@ export const PediatricResorptionTimeline: React.FC<PediatricResorptionTimelinePr
 												className="min-h-[44px] sm:min-h-[32px] px-3.5 text-xs font-bold gap-1.5 shadow-2xs touch-manipulation"
 												title={`Применить формулу «${preset.labelRu}»`}
 												data-testid={`pediatric-timeline-apply-${preset.id}`}
+												leftIcon={<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary,#0d9488)]" />}
 											>
-												<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary,#0d9488)]" />
 												<span>Применить</span>
 											</DenteButton>
 										)}

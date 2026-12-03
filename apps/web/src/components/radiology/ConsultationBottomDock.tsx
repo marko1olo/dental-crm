@@ -303,12 +303,12 @@ export const ConsultationBottomDock: React.FC<ConsultationBottomDockProps> = ({
 									onClick={() => setDisciplineDropdownOpen((prev) => !prev)}
 									className="h-auto px-2 py-0.5 rounded bg-[var(--paper-soft)] hover:bg-[var(--line)] text-slate-200 text-[11px] font-semibold gap-1 shadow-none"
 									data-testid="btn-discipline-selector"
+									rightIcon={<ChevronDown size={11} />}
 								>
 									<span>Дисциплина:</span>
 									<strong className="text-[#38bdf8] font-mono">
 										{activeDisciplineMeta.shortLabelRu}
 									</strong>
-									<ChevronDown size={11} />
 								</DenteButton>
 
 								{disciplineDropdownOpen && (

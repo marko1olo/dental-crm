@@ -41,8 +41,8 @@ export const ImplantWorkspaceTopBar: React.FC<ImplantWorkspaceTopBarProps> = ({
 					}`}
 					data-testid="cbct-implant-submode-grid-btn"
 					title="Плитка поперечных сечений вдоль зубной дуги с шагом 1/2/3 мм"
+					leftIcon={<Grid2X2 className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<Grid2X2 className="w-3.5 h-3.5 shrink-0" />
 					<span>Плитка срезов ({crossSectionStepMm} мм)</span>
 				</DenteButton>
 				<DenteButton
@@ -56,8 +56,8 @@ export const ImplantWorkspaceTopBar: React.FC<ImplantWorkspaceTopBarProps> = ({
 					}`}
 					data-testid="cbct-implant-submode-panocross-btn"
 					title="Панорама ОПТГ + Активный поперечный срез гребня"
+					leftIcon={<Layers className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<Layers className="w-3.5 h-3.5 shrink-0" />
 					<span>ОПТГ + Срез</span>
 				</DenteButton>
 				<DenteButton

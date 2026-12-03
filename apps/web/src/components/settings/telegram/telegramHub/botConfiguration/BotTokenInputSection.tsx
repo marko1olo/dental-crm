@@ -1,5 +1,6 @@
 import React from "react";
 import { Eye, EyeOff, Key, RefreshCw, ShieldCheck } from "lucide-react";
+import { DenteButton } from "../../../../ui";
 
 interface BotTokenInputSectionProps {
 	botTokenInput: string;
@@ -47,39 +48,38 @@ export function BotTokenInputSection({
 						style={{ minHeight: "44px", fontSize: "14px" }}
 						data-testid="tg-bot-token-input"
 					/>
-					<button
+					<DenteButton
 						type="button"
-						className="tg-input-icon-btn"
+						variant="ghost"
+						size="sm"
+						className="tg-input-icon-btn min-w-[44px] min-h-[44px] sm:min-w-[32px] sm:min-h-[32px]"
 						onClick={() => setShowBotToken((prev) => !prev)}
 						title={showBotToken ? "Скрыть токен" : "Показать токен"}
-						style={{ minWidth: "44px", minHeight: "44px" }}
+						aria-label={showBotToken ? "Скрыть токен" : "Показать токен"}
 					>
 						{showBotToken ? <EyeOff size={18} /> : <Eye size={18} />}
-					</button>
+					</DenteButton>
 				</div>
 				<div style={{ fontSize: "12px", color: "var(--muted)" }}>
 					Токен шифруется персональным мастер-ключом клиники по стандарту AES-256-GCM.
 				</div>
 			</div>
 
-			<div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-				<button
+			<div className="flex gap-2.5 items-center">
+				<DenteButton
 					type="button"
-					className="tg-btn-primary"
+					variant="primary"
+					clinicalAutonomy={false}
 					onClick={onConnectBot}
 					disabled={isConnectingBot}
-					style={{ minHeight: "44px", padding: "10px 20px", fontSize: "14px" }}
+					className="min-h-[44px] sm:min-h-[36px]"
 					data-testid="tg-bot-connect-btn"
+					leftIcon={isConnectingBot ? <RefreshCw size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
 				>
-					{isConnectingBot ? (
-						<RefreshCw size={16} className="animate-spin" />
-					) : (
-						<ShieldCheck size={16} />
-					)}
 					<span>
 						{isConnectingBot ? "Проверка и подключение..." : "Проверить и подключить бота"}
 					</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

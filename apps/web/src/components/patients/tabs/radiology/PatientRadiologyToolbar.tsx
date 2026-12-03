@@ -46,8 +46,8 @@ export const PatientRadiologyToolbar: React.FC<PatientRadiologyToolbarProps> = (
 					onClick={onOpenTactileSearch}
 					data-testid="btn-patient-tactile-search"
 					title="Тактильная матрица поиска исследований по датам и аппаратам"
+					leftIcon={<Filter className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<Filter className="w-3.5 h-3.5 shrink-0" />
 					<span>Матрица поиска</span>
 				</DenteButton>
 
@@ -58,8 +58,8 @@ export const PatientRadiologyToolbar: React.FC<PatientRadiologyToolbarProps> = (
 					onClick={onOpenCtSelector}
 					data-testid="btn-patient-open-ct-selector"
 					title="Клинический КТ-селектор"
+					leftIcon={<Scan className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<Scan className="w-3.5 h-3.5 shrink-0" />
 					<span>КТ-селектор</span>
 				</DenteButton>
 
@@ -70,8 +70,8 @@ export const PatientRadiologyToolbar: React.FC<PatientRadiologyToolbarProps> = (
 					onClick={onOpenHotFolder}
 					data-testid="btn-patient-upload-ct"
 					title="Импорт снимка из горячей папки томографа или загрузка файла"
+					leftIcon={<Plus className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<Plus className="w-3.5 h-3.5 shrink-0" />
 					<span>Загрузить КТ</span>
 				</DenteButton>
 

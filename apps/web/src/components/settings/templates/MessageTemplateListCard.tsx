@@ -1,6 +1,7 @@
 import type { MessageTemplate, MessageTemplateChannel } from "@dental/shared";
 import { Edit3, Plus, Trash2 } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 import { CHANNEL_BADGES, SCENARIO_LABELS } from "./templateConstants";
 
 interface Props {
@@ -31,27 +32,32 @@ export const MessageTemplateListCard: React.FC<Props> = ({
 			<div className="flex items-center justify-between flex-wrap gap-2">
 				<div className="flex items-center gap-1 overflow-x-auto pb-1 max-w-full">
 					{(["all", "telegram", "whatsapp", "sms"] as const).map((ch) => (
-						<button
+						<DenteButton
 							key={ch}
 							type="button"
+							variant={channelFilter === ch ? "secondary" : "ghost"}
+							size="sm"
 							onClick={() => onChannelFilterChange(ch)}
-							className={`px-3.5 py-2 min-h-[44px] text-xs rounded-xl border font-medium cursor-pointer transition-colors inline-flex items-center justify-center shrink-0 ${
+							className={`min-h-[44px] sm:min-h-[36px] shrink-0 ${
 								channelFilter === ch
 									? "bg-[var(--teal-soft)] border-[var(--teal)] text-[var(--teal)] font-semibold shadow-xs"
-									: "bg-[var(--paper)] border-[var(--line)] text-[var(--muted)] hover:border-[var(--line-strong)]"
+									: "bg-[var(--paper)] border-[var(--line)] text-[var(--muted)]"
 							}`}
 						>
 							{ch === "all" ? "Все каналы" : CHANNEL_BADGES[ch]?.label || ch}
-						</button>
+						</DenteButton>
 					))}
 				</div>
-				<button
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="sm"
 					onClick={onAddNew}
-					className="h-8 min-h-[44px] px-3 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+					className="min-h-[44px] sm:min-h-[36px]"
+					leftIcon={<Plus size={14} />}
 				>
-					<Plus size={14} /> <span>Шаблон</span>
-				</button>
+					<span>Шаблон</span>
+				</DenteButton>
 			</div>
 
 			<div className="space-y-2 max-h-[500px] overflow-y-auto pr-1">
@@ -85,24 +91,28 @@ export const MessageTemplateListCard: React.FC<Props> = ({
 									</span>
 								</div>
 								<div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
-									<button
+									<DenteButton
 										type="button"
+										variant="ghost"
+										size="sm"
 										onClick={() => onEdit(tpl)}
 										title="Редактировать"
 										aria-label={`Редактировать шаблон ${tpl.title}`}
-										className="p-2 min-w-[44px] min-h-[44px] rounded-lg hover:bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)] inline-flex items-center justify-center cursor-pointer transition-colors"
+										className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px]"
 									>
 										<Edit3 size={16} />
-									</button>
-									<button
+									</DenteButton>
+									<DenteButton
 										type="button"
+										variant="destructive-ghost"
+										size="sm"
 										onClick={() => onDelete(tpl.id)}
 										title="Удалить"
 										aria-label={`Удалить шаблон ${tpl.title}`}
-										className="p-2 min-w-[44px] min-h-[44px] rounded-lg hover:bg-rose-500/10 text-[var(--muted)] hover:text-rose-600 inline-flex items-center justify-center cursor-pointer transition-colors"
+										className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px]"
 									>
 										<Trash2 size={16} />
-									</button>
+									</DenteButton>
 								</div>
 							</div>
 						);

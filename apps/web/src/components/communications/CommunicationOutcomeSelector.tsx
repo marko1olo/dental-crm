@@ -79,8 +79,9 @@ export function CommunicationOutcomeSelector({
 				disabled={disabled}
 				clinicalAutonomy={false}
 				className="min-h-[44px]"
+				leftIcon={<CheckCircle2 aria-hidden="true" className="w-4 h-4 shrink-0" />}
 			>
-				<CheckCircle2 aria-hidden="true" className="w-4 h-4 shrink-0" /> {isTaskSaving ? "Закрываю" : "Закрыть"}
+				{isTaskSaving ? "Закрываю" : "Закрыть"}
 			</DenteButton>
 		</div>
 	);

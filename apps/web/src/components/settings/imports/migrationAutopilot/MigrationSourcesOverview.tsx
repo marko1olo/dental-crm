@@ -4,6 +4,7 @@ import type {
 	MigrationLocalSourceDiscoveryCandidate,
 } from "@dental/shared";
 import { ClipboardCheck, FileCheck2, ScanSearch, UploadCloud } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import {
 	migrationAdapterStatusLabels,
 	migrationBridgeKitKindLabels,
@@ -87,18 +88,22 @@ export function MigrationSourcesOverview({
 							<small key={flag}>{humanizeMigrationText(flag)}</small>
 						))}
 						<div className="migration-source-card-actions">
-							<button className="text-button" type="button" onClick={() => onPlanCandidate(source.candidate)} disabled={isWorkupLoading} aria-label={`Открыть план переноса: ${name}`}>
-								<ClipboardCheck aria-hidden="true" /> План переноса
-							</button>
-							<button className="text-button" type="button" onClick={() => onProbeCandidate(source.candidate)} disabled={isProbeLoading} aria-label={`Проверить источник: ${name}`}>
-								<ScanSearch aria-hidden="true" /> Проверить
-							</button>
-							<button className="text-button" type="button" onClick={() => onAddToSmartImport(source.candidate)} aria-label={`Отправить источник в разбор: ${name}`}>
-								<UploadCloud aria-hidden="true" /> В разбор
-							</button>
-							<button className="text-button" type="button" onClick={() => onPreviewCandidate(source.candidate)} disabled={isSmartImportLoading || !isReady} title={candidatePreviewHint(source.candidate)} aria-label={`Построить предпросмотр: ${name}`}>
-								<FileCheck2 aria-hidden="true" /> Предпросмотр
-							</button>
+							<DenteButton variant="ghost" size="sm" className="text-button" type="button" onClick={() => onPlanCandidate(source.candidate)} disabled={isWorkupLoading} aria-label={`Открыть план переноса: ${name}`} leftIcon={<ClipboardCheck aria-hidden="true" />}>
+								План переноса
+							
+							</DenteButton>
+							<DenteButton variant="ghost" size="sm" className="text-button" type="button" onClick={() => onProbeCandidate(source.candidate)} disabled={isProbeLoading} aria-label={`Проверить источник: ${name}`} leftIcon={<ScanSearch aria-hidden="true" />}>
+								Проверить
+							
+							</DenteButton>
+							<DenteButton variant="ghost" size="sm" className="text-button" type="button" onClick={() => onAddToSmartImport(source.candidate)} aria-label={`Отправить источник в разбор: ${name}`} leftIcon={<UploadCloud aria-hidden="true" />}>
+								В разбор
+							
+							</DenteButton>
+							<DenteButton variant="ghost" size="sm" className="text-button" type="button" onClick={() => onPreviewCandidate(source.candidate)} disabled={isSmartImportLoading || !isReady} title={candidatePreviewHint(source.candidate)} aria-label={`Построить предпросмотр: ${name}`} leftIcon={<FileCheck2 aria-hidden="true" />}>
+								Предпросмотр
+							
+							</DenteButton>
 							{!isReady && <small className="migration-action-hint">{candidatePreviewHint(source.candidate)}</small>}
 						</div>
 					</article>

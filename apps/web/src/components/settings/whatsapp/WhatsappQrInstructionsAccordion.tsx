@@ -1,5 +1,6 @@
 import React from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 export interface WhatsappQrInstructionsAccordionProps {
 	openQrStep: number | null;
@@ -22,45 +23,22 @@ export function WhatsappQrInstructionsAccordion({
 				overflow: "hidden",
 			}}
 		>
-			<div style={{ borderBottom: "1px solid var(--line)" }}>
-				<button
+			<div className="border-b border-[var(--line)]">
+				<DenteButton
 					type="button"
-					className="whatsapp-instruction-header"
+					variant="ghost"
+					size="sm"
+					className="whatsapp-instruction-header !h-auto w-full justify-between px-3.5 py-2.5 bg-[var(--paper-soft)] rounded-none"
 					onClick={() => onToggleQrStep(1)}
-					style={{
-						width: "100%",
-						display: "flex",
-						alignItems: "center",
-						justifyContent: "space-between",
-						padding: "10px 14px",
-						background: "var(--paper-soft)",
-						border: "none",
-						cursor: "pointer",
-						fontWeight: 600,
-						fontSize: "13px",
-					}}
+					rightIcon={openQrStep === 1 ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
 				>
-					<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-						<span
-							style={{
-								width: "20px",
-								height: "20px",
-								borderRadius: "50%",
-								background: "var(--teal)",
-								color: "white",
-								fontSize: "11px",
-								fontWeight: 700,
-								display: "inline-flex",
-								alignItems: "center",
-								justifyContent: "center",
-							}}
-						>
+					<div className="flex items-center gap-2">
+						<span className="w-5 h-5 rounded-full bg-[var(--primary)] text-white text-[11px] font-bold inline-flex items-center justify-center shrink-0">
 							1
 						</span>
 						<span>Откройте WhatsApp на рабочем смартфоне клиники</span>
 					</div>
-					{openQrStep === 1 ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-				</button>
+				</DenteButton>
 				{openQrStep === 1 && (
 					<div
 						style={{
@@ -76,45 +54,22 @@ export function WhatsappQrInstructionsAccordion({
 				)}
 			</div>
 
-			<div style={{ borderBottom: "1px solid var(--line)" }}>
-				<button
+			<div className="border-b border-[var(--line)]">
+				<DenteButton
 					type="button"
-					className="whatsapp-instruction-header"
+					variant="ghost"
+					size="sm"
+					className="whatsapp-instruction-header !h-auto w-full justify-between px-3.5 py-2.5 bg-[var(--paper-soft)] rounded-none"
 					onClick={() => onToggleQrStep(2)}
-					style={{
-						width: "100%",
-						display: "flex",
-						alignItems: "center",
-						justifyContent: "space-between",
-						padding: "10px 14px",
-						background: "var(--paper-soft)",
-						border: "none",
-						cursor: "pointer",
-						fontWeight: 600,
-						fontSize: "13px",
-					}}
+					rightIcon={openQrStep === 2 ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
 				>
-					<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-						<span
-							style={{
-								width: "20px",
-								height: "20px",
-								borderRadius: "50%",
-								background: "var(--teal)",
-								color: "white",
-								fontSize: "11px",
-								fontWeight: 700,
-								display: "inline-flex",
-								alignItems: "center",
-								justifyContent: "center",
-							}}
-						>
+					<div className="flex items-center gap-2">
+						<span className="w-5 h-5 rounded-full bg-[var(--primary)] text-white text-[11px] font-bold inline-flex items-center justify-center shrink-0">
 							2
 						</span>
 						<span>Перейдите в «Связанные устройства»</span>
 					</div>
-					{openQrStep === 2 ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-				</button>
+				</DenteButton>
 				{openQrStep === 2 && (
 					<div
 						style={{
@@ -132,44 +87,21 @@ export function WhatsappQrInstructionsAccordion({
 			</div>
 
 			<div>
-				<button
+				<DenteButton
 					type="button"
-					className="whatsapp-instruction-header"
+					variant="ghost"
+					size="sm"
+					className="whatsapp-instruction-header !h-auto w-full justify-between px-3.5 py-2.5 bg-[var(--paper-soft)] rounded-none"
 					onClick={() => onToggleQrStep(3)}
-					style={{
-						width: "100%",
-						display: "flex",
-						alignItems: "center",
-						justifyContent: "space-between",
-						padding: "10px 14px",
-						background: "var(--paper-soft)",
-						border: "none",
-						cursor: "pointer",
-						fontWeight: 600,
-						fontSize: "13px",
-					}}
+					rightIcon={openQrStep === 3 ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
 				>
-					<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-						<span
-							style={{
-								width: "20px",
-								height: "20px",
-								borderRadius: "50%",
-								background: "var(--teal)",
-								color: "white",
-								fontSize: "11px",
-								fontWeight: 700,
-								display: "inline-flex",
-								alignItems: "center",
-								justifyContent: "center",
-							}}
-						>
+					<div className="flex items-center gap-2">
+						<span className="w-5 h-5 rounded-full bg-[var(--primary)] text-white text-[11px] font-bold inline-flex items-center justify-center shrink-0">
 							3
 						</span>
 						<span>Нажмите «Привязка устройства» и наведите камеру</span>
 					</div>
-					{openQrStep === 3 ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-				</button>
+				</DenteButton>
 				{openQrStep === 3 && (
 					<div
 						style={{

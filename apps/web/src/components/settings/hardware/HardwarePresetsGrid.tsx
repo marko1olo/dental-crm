@@ -26,8 +26,10 @@ export const HardwarePresetsGrid: React.FC<Props> = ({
 					size="sm"
 					className="hw-btn-compact"
 					onClick={() => onAddDevice(selectedPresetId)}
+					leftIcon={<Plus size={13} />}
 				>
-					<Plus size={13} /> Добавить выбранный
+					Добавить выбранный
+				
 				</DenteButton>
 			</div>
 

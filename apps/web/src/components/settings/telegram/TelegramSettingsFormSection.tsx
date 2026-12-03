@@ -2,6 +2,7 @@ import type { DenteTelegramFeature } from "@dental/shared";
 import { ExternalLink } from "lucide-react";
 import React, { type ChangeEvent, useState } from "react";
 import { PatientCabinetModal } from "../../portal/patientCabinet/PatientCabinetModal";
+import { DenteButton } from "../../ui";
 
 type TextInputChangeEvent = ChangeEvent<HTMLInputElement | HTMLTextAreaElement>;
 
@@ -186,9 +187,11 @@ export function TelegramSettingsFormSection({
 									"Собственный бот клиники",
 							},
 						].map((option) => (
-							<button
+							<DenteButton
 								key={option.value}
 								type="button"
+								variant={telegramModeDraft === option.value ? "secondary" : "ghost"}
+								size="sm"
 								onClick={() => {
 									const resolvedMode =
 										typeof normalizedTelegramBotMode === "function"
@@ -197,14 +200,14 @@ export function TelegramSettingsFormSection({
 									setTelegramModeDraft?.(resolvedMode);
 									markTelegramSettingsDirty?.();
 								}}
-								className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+								className={`rounded-full text-xs ${
 									telegramModeDraft === option.value
-										? "bg-[var(--teal)] text-white border-[var(--teal-dark)]"
-										: "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700"
+										? "border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--teal-dark)] font-semibold"
+										: "bg-[var(--paper-soft)] text-[var(--ink-muted)] border-[var(--line)]"
 								}`}
 							>
 								{option.label}
-							</button>
+							</DenteButton>
 						))}
 					</div>
 					<small className="field-note">
@@ -284,14 +287,16 @@ export function TelegramSettingsFormSection({
 								markTelegramSettingsDirty?.();
 							}}
 						/>
-						<button
+						<DenteButton
 							type="button"
-							className="secondary-button"
-							style={{ whiteSpace: "nowrap" }}
+							variant="secondary"
+							size="sm"
+							className="whitespace-nowrap"
 							onClick={() => setShowPatientPortalPreview(true)}
+							leftIcon={<ExternalLink size={14} />}
 						>
-							<ExternalLink size={14} /> Предпросмотр
-						</button>
+							<span>Предпросмотр</span>
+						</DenteButton>
 					</div>
 				</label>
 
@@ -453,10 +458,16 @@ export function TelegramSettingsFormSection({
 							const isActive = telegramPrivacyModeDraft === option.value;
 							const isConsented = option.value === "consented_phi_templates";
 							return (
-								<button
+								<DenteButton
 									key={option.value}
 									type="button"
-									className={`quick-chip ${isActive ? "active" : ""}`}
+									variant={isActive ? "secondary" : "ghost"}
+									size="sm"
+									className={`rounded-full text-xs ${
+										isActive
+											? "border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--teal-dark)] font-semibold"
+											: "bg-[var(--paper-soft)] text-[var(--ink-muted)] border-[var(--line)]"
+									}`}
 									onClick={() => {
 										if (isConsented) return;
 										const resolvedPrivacy =
@@ -467,23 +478,9 @@ export function TelegramSettingsFormSection({
 										markTelegramSettingsDirty?.();
 									}}
 									disabled={isConsented}
-									style={{
-										background: isActive
-											? "var(--brand-500)"
-											: "var(--slate-100)",
-										color: isActive
-											? "var(--on-teal, #ffffff)"
-											: "var(--slate-700)",
-										padding: "6px 12px",
-										borderRadius: "16px",
-										border: "none",
-										cursor: isConsented ? "not-allowed" : "pointer",
-										fontSize: "14px",
-										opacity: isConsented ? 0.5 : 1,
-									}}
 								>
 									{option.label}
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>
@@ -605,15 +602,17 @@ export function TelegramSettingsFormSection({
 						}}
 					/>
 				</label>
-				<button
-					className="secondary-button"
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					type="button"
 					onClick={() => void saveTelegramSettings?.()}
 					disabled={isTelegramSettingsSaving}
+					leftIcon={<ExternalLink aria-hidden="true" />}
 				>
-					<ExternalLink aria-hidden="true" />{" "}
-					{isTelegramSettingsSaving ? "..." : "Сохранить"}
-				</button>
+					{" "}
+					<span>{isTelegramSettingsSaving ? "..." : "Сохранить"}</span>
+				</DenteButton>
 			</div>
 
 			<p className={`telegram-save-state save-${telegramSettingsSaveState}`}>

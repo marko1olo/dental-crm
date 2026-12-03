@@ -16,6 +16,7 @@ import {
 	QUICK_CLINICAL_CHIPS,
 } from "../pricelistEditorHelpers";
 import type { PricesFilterToolbarProps } from "./types";
+import { DenteButton } from "../../ui";
 
 export function PricesFilterToolbar({
 	selectedCategoryFilter,
@@ -55,15 +56,17 @@ export function PricesFilterToolbar({
 			{/* Category Quick Filter Strip — Canonical Apple-style Filter Chips (Mandate 8zf) */}
 			<div className="dente-filter-chips overflow-x-auto pb-2 mb-3 scrollbar-none border-b border-[var(--line)]">
 				{CATEGORY_TABS.map((cat) => (
-					<button
+					<DenteButton
 						key={cat.id}
 						type="button"
+						variant={selectedCategoryFilter === cat.id ? "secondary" : "ghost"}
+						size="sm"
 						onClick={() => onSelectCategoryFilter(cat.id)}
 						className={`dente-filter-chip ${selectedCategoryFilter === cat.id ? "active" : ""}`}
 						data-active={selectedCategoryFilter === cat.id ? "true" : undefined}
 					>
 						{cat.label}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 
@@ -80,15 +83,17 @@ export function PricesFilterToolbar({
 						className="dente-search-input"
 					/>
 					{searchQuery && (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={() => onSearchChange("")}
-							className="dente-search-clear"
+							className="dente-search-clear !h-6 !min-h-0 !px-1"
 							title="Очистить поиск"
 							aria-label="Очистить поиск"
 						>
 							<X size={13} />
-						</button>
+						</DenteButton>
 					)}
 				</div>
 
@@ -99,26 +104,28 @@ export function PricesFilterToolbar({
 						className="relative inline-flex items-center shrink-0"
 						ref={menuRef}
 					>
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={toggleMenu}
-							className={`secondary-button shrink-0 ${
+							className={`shrink-0 ${
 								isMenuOpen ||
 								(searchQuery && searchQuery.startsWith("A"))
-									? "active"
+									? "border-[var(--primary)] bg-[var(--teal-soft)]"
 									: ""
 							}`}
 							title="Выбрать типовую услугу из каталога процедур"
 							aria-expanded={isMenuOpen}
-						>
-							<Tag size={13} className="text-[var(--teal)] shrink-0" />
-							<span className="hidden sm:inline">Справочник услуг</span>
-							<span className="sm:hidden">Услуги</span>
-							<ChevronDown
+							leftIcon={<Tag size={13} className="text-[var(--teal)] shrink-0" />}
+							rightIcon={<ChevronDown
 								size={11}
 								className={`shrink-0 transition-transform ${isMenuOpen ? "rotate-180" : ""}`}
-							/>
-						</button>
+							/>}
+						>
+							<span className="hidden sm:inline">Справочник услуг</span>
+							<span className="sm:hidden">Услуги</span>
+						</DenteButton>
 
 						{isMenuOpen && (
 							<div
@@ -130,17 +137,19 @@ export function PricesFilterToolbar({
 								</div>
 								<div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
 									{QUICK_CLINICAL_CHIPS.map((chip) => (
-										<button
+										<DenteButton
 											key={chip.code}
 											type="button"
+											variant={searchQuery === chip.code ? "secondary" : "ghost"}
+											size="sm"
 											onClick={() => {
 												onSearchChange(chip.code);
 												closeMenu();
 											}}
-											className={`w-full text-left px-2 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer flex items-center justify-between ${
+											className={`w-full justify-between text-left ${
 												searchQuery === chip.code
-													? "bg-[var(--primary)] text-white font-bold"
-													: "hover:bg-[var(--teal-soft)] text-[var(--ink)]"
+													? "border-[var(--primary)] bg-[var(--teal-soft)] font-semibold"
+													: ""
 											}`}
 											role="menuitem"
 										>
@@ -148,32 +157,30 @@ export function PricesFilterToolbar({
 											<span className="text-[10px] opacity-60 font-mono ml-1.5 shrink-0">
 												{chip.code}
 											</span>
-										</button>
+										</DenteButton>
 									))}
 								</div>
 								<div className="mt-1.5 pt-1.5 border-t border-[var(--line)]">
-									<button
+									<DenteButton
 										type="button"
+										variant="secondary"
+										size="sm"
 										data-testid="pricelist-seed-standard-catalog-btn"
 										data-testid-alias="pricelist-seed-baseline-804n-btn"
 										onClick={() => {
 											if (!isSeedingBaseline) seedCatalog?.(false);
 										}}
-										className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)]/10 hover:bg-[var(--primary)]/20 text-[var(--primary)] transition-all cursor-pointer flex items-center gap-2 group ${
+										className={`w-full h-auto py-1.5 justify-start text-left text-[var(--primary)] ${
 											isSeedingBaseline ? "pointer-events-none opacity-70" : ""
 										}`}
-									>
-										{isSeedingBaseline ? (
-											<Loader2
+										leftIcon={isSeedingBaseline ? <Loader2
 												size={14}
 												className="shrink-0 text-[var(--primary)] animate-spin"
-											/>
-										) : (
-											<Sparkles
+											/> : <Sparkles
 												size={14}
 												className="shrink-0 text-[var(--primary)]"
-											/>
-										)}
+											/>}
+									>
 										<div className="flex flex-col min-w-0">
 											<span className="font-bold truncate">
 												{isSeedingBaseline
@@ -184,19 +191,21 @@ export function PricesFilterToolbar({
 												Добавить недостающие типовые услуги с рекомендованными ценами
 											</span>
 										</div>
-									</button>
+									</DenteButton>
 								</div>
 								{searchQuery && (
-									<button
+									<DenteButton
 										type="button"
+										variant="ghost"
+										size="sm"
 										onClick={() => {
 											onSearchChange("");
 											closeMenu();
 										}}
-										className="w-full text-center px-2 py-1.5 mt-1 rounded-lg text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer transition-colors border-t border-[var(--line)]"
+										className="w-full mt-1 text-rose-600 dark:text-rose-400 border-t border-[var(--line)]"
 									>
 										Сбросить фильтр поиска
-									</button>
+									</DenteButton>
 								)}
 							</div>
 						)}
@@ -205,55 +214,63 @@ export function PricesFilterToolbar({
 
 				{/* Right: Actions with Standardized Dente Button Styles */}
 				<div className="flex items-center gap-1.5 shrink-0 ml-auto sm:ml-0">
-					<button
+					<DenteButton
 						type="button"
-						className="secondary-button shrink-0"
+						variant="secondary"
+						size="sm"
+						className="shrink-0"
 						onClick={onExportCsv}
 						data-testid="export-pricelist-csv-btn"
 						title="Экспортировать прайс-лист в Excel CSV (RFC 4180)"
+						leftIcon={<Download size={13} className="text-[var(--teal)] shrink-0" />}
 					>
-						<Download size={13} className="text-[var(--teal)] shrink-0" />
 						<span className="hidden lg:inline">Экспорт CSV</span>
 						<span className="lg:hidden">CSV</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
-						className={`secondary-button shrink-0 ${
-							isNativeScannerDropzoneOpen ? "active" : ""
+						variant="secondary"
+						size="sm"
+						className={`shrink-0 ${
+							isNativeScannerDropzoneOpen ? "border-[var(--primary)] bg-[var(--teal-soft)]" : ""
 						}`}
 						onClick={onToggleNativeScannerDropzone}
 						data-testid="btn-native-pricelist-import"
 						title="Импорт прейскуранта клиники (Excel / CSV / Текст) со сканером номенклатуры услуг"
+						leftIcon={<UploadCloud size={13} className="text-[var(--teal)] shrink-0" />}
 					>
-						<UploadCloud size={13} className="text-[var(--teal)] shrink-0" />
 						<span className="hidden 2xl:inline">
 							Импорт прейскуранта (Excel/CSV/Текст)
 						</span>
 						<span className="hidden sm:inline 2xl:hidden">Импорт</span>
 						<span className="sm:hidden">Импорт</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
-						className="secondary-button shrink-0"
+						variant="secondary"
+						size="sm"
+						className="shrink-0"
 						onClick={onPrintPricelist ?? onOpenServicePricelistModal}
 						data-testid="open-service-pricelist-modal-btn"
 						title="Печать официального прейскуранта клиники (А4)"
+						leftIcon={<Printer size={14} className="text-[var(--teal)] shrink-0" />}
 					>
-						<Printer size={14} className="text-[var(--teal)] shrink-0" />
 						<span className="hidden sm:inline">Печать А4</span>
 						<span className="sm:hidden">Печать</span>
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
-						className="primary-button shrink-0"
+						variant="primary"
+						size="sm"
+						className="shrink-0"
 						onClick={onOpenNewServiceModal}
 						data-testid="btn-add-service-catalog"
 						title="Добавить услугу в прейскурант клиники"
+						leftIcon={<Plus size={15} className="shrink-0" />}
 					>
-						<Plus size={15} className="shrink-0" />
 						<span className="hidden sm:inline">Добавить услугу</span>
 						<span className="sm:hidden">Услуга</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</>

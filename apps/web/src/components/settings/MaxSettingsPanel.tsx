@@ -22,6 +22,7 @@ import {
 	MessengerRoutingRules,
 	messengerRoutingChanged,
 } from "./MessengerRoutingRules.js";
+import { DenteButton } from "../ui";
 
 export const MAX_FEATURE_LABELS: Record<string, string> = {
 	chat: "Входящие сообщения и чат",
@@ -278,15 +279,17 @@ export function MaxSettingsPanel({
 					<span>Webhook URL для MAX</span>
 					<div className="webhook-url-row">
 						<code className="webhook-url-code">{myWebhookUrl}</code>
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={copyWebhook}
 							className="btn-icon"
 							aria-label="Скопировать webhook URL"
 							title="Скопировать"
 						>
 							<Copy size={14} />
-						</button>
+						</DenteButton>
 						<a
 							href="https://business.max.ru"
 							target="_blank"
@@ -371,8 +374,10 @@ export function MaxSettingsPanel({
 						className="messenger-panel-actions-left"
 						style={{ display: "flex", alignItems: "center", gap: "10px" }}
 					>
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={() => void reload()}
 							disabled={loading}
 							className="btn-secondary"
@@ -380,7 +385,7 @@ export function MaxSettingsPanel({
 							title="Обновить"
 						>
 							<RefreshCw size={14} />
-						</button>
+						</DenteButton>
 						{dirty ? (
 							<span
 								className="messenger-dirty-badge"
@@ -426,8 +431,10 @@ export function MaxSettingsPanel({
 							</span>
 						)}
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						clinicalAutonomy={false}
 						onClick={handleSave}
 						/* canSave — разрешение хука: настройки прочитаны и сохранение не
 						   затрёт живые значения. Кнопка не блокируется при !dirty,
@@ -443,7 +450,7 @@ export function MaxSettingsPanel({
 						)}
 						{saveState === "error" && "Ошибка"}
 						{saveState === "idle" && "Сохранить"}
-					</button>
+					</DenteButton>
 				</div>
 
 				{saveError && (

@@ -230,8 +230,8 @@ export const IntraoralScan3DViewerModal: React.FC<IntraoralScan3DViewerModalProp
 										fontSize: "12px",
 										fontWeight: 600,
 									}}
+									leftIcon={<ExternalLink size={13} />}
 								>
-									<ExternalLink size={13} />
 									<span>На 2-й монитор</span>
 								</DenteButton>
 								<DenteButton

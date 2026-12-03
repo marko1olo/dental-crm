@@ -75,8 +75,8 @@ export const VisitSurgeryFooterActions: React.FC<VisitSurgeryFooterActionsProps>
 					className="max-md:min-h-[48px] text-xs font-bold hover:border-[var(--primary)]"
 					data-testid="btn-tab-print-ids"
 					title="Печать комплекта ИДС и памятки пациента (3 бланка)"
+					leftIcon={<FileCheck className="w-4 h-4 shrink-0" />}
 				>
-					<FileCheck className="w-4 h-4 shrink-0" />
 					<span>Печать ИДС</span>
 				</DenteButton>
 
@@ -107,8 +107,8 @@ export const VisitSurgeryFooterActions: React.FC<VisitSurgeryFooterActionsProps>
 					className="max-md:min-h-[48px] text-xs font-bold hover:border-[var(--primary)]"
 					data-testid="btn-tab-print-protocol"
 					title="Печать протокола операции"
+					leftIcon={<Printer className="w-4 h-4 shrink-0" />}
 				>
-					<Printer className="w-4 h-4 shrink-0" />
 					<span>Печать протокола</span>
 				</DenteButton>
 
@@ -123,8 +123,8 @@ export const VisitSurgeryFooterActions: React.FC<VisitSurgeryFooterActionsProps>
 					}`}
 					data-testid="btn-tab-deduct-materials"
 					title="Списание материалов операции со склада"
+					leftIcon={<PackageMinus className="w-4 h-4 shrink-0" />}
 				>
-					<PackageMinus className="w-4 h-4 shrink-0" />
 					<span>{s.isMaterialsDeducted ? "Материалы списаны" : "Списать со склада"}</span>
 				</DenteButton>
 
@@ -136,8 +136,8 @@ export const VisitSurgeryFooterActions: React.FC<VisitSurgeryFooterActionsProps>
 						className="max-md:min-h-[48px] text-xs font-bold hover:border-[var(--primary)]"
 						data-testid="btn-open-implant-passport-modal open-implant-passport-modal-btn"
 						title="Открыть хирургический паспорт имплантата"
+						leftIcon={<DentalImplant className="w-4 h-4 shrink-0" />}
 					>
-						<DentalImplant className="w-4 h-4 shrink-0" />
 						<span>Паспорт имплантата</span>
 					</DenteButton>
 				)}
@@ -149,8 +149,8 @@ export const VisitSurgeryFooterActions: React.FC<VisitSurgeryFooterActionsProps>
 					className="max-md:min-h-[48px] text-xs font-bold hover:border-[var(--primary)]"
 					data-testid="btn-tab-add-to-invoice-surgery"
 					title="Добавить хирургические услуги в смету визита"
+					leftIcon={<Plus className="w-4 h-4 shrink-0" />}
 				>
-					<Plus className="w-4 h-4 shrink-0" />
 					<span>В смету</span>
 				</DenteButton>
 
@@ -173,8 +173,8 @@ export const VisitSurgeryFooterActions: React.FC<VisitSurgeryFooterActionsProps>
 					}
 					className="visit-surgery-btn-action max-md:min-h-[48px]"
 					data-testid="btn-apply-to-visit-diary"
+					leftIcon={<FileText className="w-4 h-4 shrink-0" />}
 				>
-					<FileText className="w-4 h-4 shrink-0" />
 					<span>Внести в карту</span>
 				</DenteButton>
 			</div>

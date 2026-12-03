@@ -115,8 +115,8 @@ export const TreatmentPlansToolbar: React.FC<TreatmentPlansToolbarProps> = React
 						onClick={onNewPlanItem}
 						className="px-3 text-xs font-semibold gap-1 shrink-0"
 						data-testid="btn-add-plan-position"
+						leftIcon={<Plus size={14} />}
 					>
-						<Plus size={14} />
 						<span>Добавить</span>
 					</DenteButton>
 				)}

@@ -1,4 +1,5 @@
 import React from "react";
+import { DenteButton } from "../../ui";
 import type { BotPreset } from "./telegramBotPresets.js";
 
 export type BotChannelType = "telegram" | "vk" | "whatsapp" | "max";
@@ -83,7 +84,7 @@ export function BotMessagePreviewCard(props: BotMessagePreviewCardProps) {
 		buttons = [
 			[{ text: "Терапия / Осмотр (Смирнова Е.А.)", action: "action:select_service", isPrimary: true }],
 			[
-				{ text: "Эстетика & Виниры (Барабаш С.В.)", action: "action:select_service" },
+				{ text: "Эстетика и Виниры (Барабаш С.В.)", action: "action:select_service" },
 				{ text: "Детское отделение (адаптация)", action: "action:select_service" },
 			],
 			[{ text: "Ближайший слот: Завтра 14:00", action: "action:confirm_slot", isPrimary: true }],
@@ -147,14 +148,12 @@ export function BotMessagePreviewCard(props: BotMessagePreviewCardProps) {
 						{buttons.map((row, rIdx) => (
 							<div key={rIdx} className="flex gap-1.5">
 								{row.map((btn, bIdx) => (
-									<button
+									<DenteButton
 										key={bIdx}
 										type="button"
-										className={
-											btn.isPrimary
-												? "h-8 px-3 rounded-md bg-[var(--primary)] text-white text-xs font-medium flex-1 cursor-pointer hover:bg-[var(--primary-hover)] transition-colors"
-												: "h-8 px-3 rounded-md bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] text-xs font-medium flex-1 cursor-pointer hover:bg-[var(--paper-soft)] transition-colors"
-										}
+										variant={btn.isPrimary ? "primary" : "secondary"}
+										size="sm"
+										className="flex-1"
 										onClick={() => {
 											if (btn.action.startsWith("screen:") && onScreenChange) {
 												onScreenChange(btn.action.replace("screen:", ""));
@@ -162,7 +161,7 @@ export function BotMessagePreviewCard(props: BotMessagePreviewCardProps) {
 										}}
 									>
 										{btn.text}
-									</button>
+									</DenteButton>
 								))}
 							</div>
 						))}
@@ -171,12 +170,14 @@ export function BotMessagePreviewCard(props: BotMessagePreviewCardProps) {
 
 				{customPrimaryActionLabel && (
 					<div className="pt-2">
-						<button
+						<DenteButton
 							type="button"
-							className="h-8 px-3 rounded-md bg-[var(--primary)] text-white text-xs font-medium w-full cursor-pointer hover:bg-[var(--primary-hover)] transition-colors"
+							variant="primary"
+							size="sm"
+							className="w-full"
 						>
 							{customPrimaryActionLabel}
-						</button>
+						</DenteButton>
 					</div>
 				)}
 			</div>

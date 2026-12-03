@@ -1,4 +1,5 @@
 import { Layers3 } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import {
 	dicomSeriesDisplayText,
 	dicomSeriesWarningText,
@@ -29,15 +30,15 @@ export function DicomSeriesLabPanel({
 					снимков не сохраняются в CRM.
 				</p>
 			</div>
-			<button
-				className="secondary-button"
+			<DenteButton
+				variant="secondary"
 				type="button"
 				onClick={() => void previewDicomSeries()}
 				disabled={isDicomSeriesPreviewLoading}
+				leftIcon={<Layers3 aria-hidden="true" />}
 			>
-				<Layers3 aria-hidden="true" />
-				{isDicomSeriesPreviewLoading ? "Группирую" : "Проверить серии"}
-			</button>
+				<span>{isDicomSeriesPreviewLoading ? "Группирую" : "Проверить серии"}</span>
+			</DenteButton>
 			{dicomSeriesPreview ? (
 				<div className="dicom-series-result">
 					<div className="dicom-series-stats">

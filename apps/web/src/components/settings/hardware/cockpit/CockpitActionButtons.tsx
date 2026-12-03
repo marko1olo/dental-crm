@@ -36,8 +36,8 @@ export const CockpitActionButtons: React.FC<Props> = ({
 				onClick={onTestKkt}
 				title="Проверить связь с кассовым аппаратом по локальной сети"
 				data-testid="cockpit-btn-kkt"
+				leftIcon={<RefreshCw size={13} className={kktLoading ? "animate-spin" : ""} />}
 			>
-				<RefreshCw size={13} className={kktLoading ? "animate-spin" : ""} />
 				<Printer size={13} />
 				<span>Тест связи с ККТ</span>
 			</DenteButton>
@@ -50,8 +50,8 @@ export const CockpitActionButtons: React.FC<Props> = ({
 				onClick={onTestHotFolder}
 				title="Тестовый опрос папки снимков: Проверить доступность папки автозахвата"
 				data-testid="cockpit-btn-hotfolder"
+				leftIcon={<RefreshCw size={13} className={hotFolderLoading ? "animate-spin" : ""} />}
 			>
-				<RefreshCw size={13} className={hotFolderLoading ? "animate-spin" : ""} />
 				<HardDrive size={13} />
 				<span>Тест папки автозахвата</span>
 			</DenteButton>
@@ -64,8 +64,8 @@ export const CockpitActionButtons: React.FC<Props> = ({
 				onClick={onTestTelephony}
 				title="Проверить сетевой пинг и регистрацию SIP-транка АТС"
 				data-testid="cockpit-btn-telephony"
+				leftIcon={<RefreshCw size={13} className={telephonyLoading ? "animate-spin" : ""} />}
 			>
-				<RefreshCw size={13} className={telephonyLoading ? "animate-spin" : ""} />
 				<PhoneCall size={13} />
 				<span>Проверка пинга АТС</span>
 			</DenteButton>
@@ -78,8 +78,8 @@ export const CockpitActionButtons: React.FC<Props> = ({
 				onClick={onTestPrint}
 				title="Отправить тестовую страницу на принтер (TCP 9100 / ESC/POS)"
 				data-testid="cockpit-btn-test-print"
+				leftIcon={<RefreshCw size={13} className={testPrintLoading ? "animate-spin" : ""} />}
 			>
-				<RefreshCw size={13} className={testPrintLoading ? "animate-spin" : ""} />
 				<Printer size={13} />
 				<span>Тест печати (9100)</span>
 			</DenteButton>
@@ -92,8 +92,8 @@ export const CockpitActionButtons: React.FC<Props> = ({
 				onClick={onOpenLanQr}
 				title="Подключить планшет врача или медсестры по локальной сети через PIN-код или QR"
 				data-testid="cockpit-btn-lan-qr"
+				leftIcon={<QrCode size={13} />}
 			>
-				<QrCode size={13} />
 				<span>LAN планшет (PIN/QR)</span>
 			</DenteButton>
 		</div>

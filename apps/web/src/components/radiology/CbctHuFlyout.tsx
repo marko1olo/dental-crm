@@ -56,6 +56,7 @@ export const CbctHuFlyout: React.FC<CbctHuFlyoutProps> = ({
 									: "bg-zinc-900 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 border-zinc-800"
 							}`}
 							data-testid={`cbct-hu-preset-option-${p.id}`}
+							rightIcon={isActive ? <Check className="w-4 h-4 text-cyan-400 shrink-0" /> : undefined}
 						>
 							<span className="flex flex-col min-w-0 font-normal">
 								<span className="text-xs font-semibold truncate text-zinc-100">
@@ -65,9 +66,6 @@ export const CbctHuFlyout: React.FC<CbctHuFlyoutProps> = ({
 									W: {p.windowWidth} / L: {p.windowLevel}
 								</span>
 							</span>
-							{isActive && (
-								<Check className="w-4 h-4 text-cyan-400 shrink-0" />
-							)}
 						</DenteButton>
 					);
 				})}

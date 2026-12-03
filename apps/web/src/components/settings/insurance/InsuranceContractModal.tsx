@@ -16,6 +16,7 @@ import { Building2, FileCheck2, Percent, ShieldCheck, X } from "lucide-react";
 import type React from "react";
 import { DMS_INSURANCE_COMPANIES_CATALOG } from "@dental/shared";
 import type { InsuranceContract } from "../insuranceContractsPanelData";
+import { DenteButton } from "../../ui";
 
 export interface ContractFormData {
 	companyName: string;
@@ -169,41 +170,34 @@ export const InsuranceContractModal: React.FC<InsuranceContractModalProps> = ({
 							</span>
 						</div>
 					</div>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={onClose}
-						style={{
-							background: "none",
-							border: "none",
-							fontSize: 20,
-							cursor: "pointer",
-							color: "var(--muted)",
-							padding: 4,
-							borderRadius: 6,
-							display: "flex",
-							alignItems: "center",
-							justifyContent: "center",
-						}}
+						className="text-[var(--muted)] p-1 h-7 min-h-0"
 						aria-label="Закрыть"
 					>
 						<X size={20} />
-					</button>
+					</DenteButton>
 				</div>
 
 				<form
 					onSubmit={onSave}
 					style={{ display: "flex", flexDirection: "column", gap: 16 }}
 				>
-					{/* 1-клик шаблоны договоров топ-страховщиков */}
+					{/* Шаблоны договоров топ-страховщиков */}
 					<div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
 						<span style={{ fontSize: 12, color: "var(--muted)", fontWeight: 600 }}>
 							Быстрые шаблоны договоров ДМС:
 						</span>
 						<div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
 							{TOP_INSURERS_PRESETS.map((tmpl) => (
-								<button
+								<DenteButton
 									key={tmpl.name}
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() => {
 										setFormData((prev) => ({
 											...prev,
@@ -218,10 +212,9 @@ export const InsuranceContractModal: React.FC<InsuranceContractModalProps> = ({
 											requiresGuaranteeLetter: tmpl.requiresLetter,
 										}));
 									}}
-									className="dente-btn-secondary text-xs h-7 px-2.5 rounded-md font-medium inline-flex items-center justify-center shrink-0 cursor-pointer"
 								>
 									+ {tmpl.name}
-								</button>
+								</DenteButton>
 							))}
 						</div>
 					</div>
@@ -352,13 +345,14 @@ export const InsuranceContractModal: React.FC<InsuranceContractModalProps> = ({
 							{STANDARD_FRANCHISE_OPTIONS.map((opt) => {
 								const isSelected = formData.patientFranchisePct === opt.value;
 								return (
-									<button
+									<DenteButton
 										key={opt.value}
 										type="button"
+										variant={isSelected ? "secondary" : "ghost"}
 										onClick={() =>
 											setFormData({ ...formData, patientFranchisePct: opt.value })
 										}
-										className="p-2.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between"
+										className="h-auto p-2.5 rounded-xl border text-left flex-col items-start justify-between whitespace-normal"
 										style={{
 											background: isSelected
 												? "var(--teal-surface, rgba(13, 148, 136, 0.12))"
@@ -370,10 +364,10 @@ export const InsuranceContractModal: React.FC<InsuranceContractModalProps> = ({
 										}}
 									>
 										<span className="font-bold text-xs">{opt.label}</span>
-										<span className="text-[10px] text-[var(--muted)] mt-0.5 leading-tight">
+										<span className="text-[10px] text-[var(--muted)] font-normal mt-0.5 leading-tight">
 											{opt.desc}
 										</span>
-									</button>
+									</DenteButton>
 								);
 							})}
 						</div>
@@ -498,16 +492,17 @@ export const InsuranceContractModal: React.FC<InsuranceContractModalProps> = ({
 
 					{/* Footer: Cancel left, Primary CTA right (Mandate 8am & 8d) */}
 					<div className="flex items-center justify-end gap-3 mt-4 pt-4 border-t border-[var(--line)]">
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
 							onClick={onClose}
-							className="dente-btn-secondary h-9 px-3.5 rounded-lg text-sm font-medium inline-flex items-center justify-center shrink-0 cursor-pointer"
 						>
 							Отмена
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="submit"
-							className="dente-btn-primary h-9 px-3.5 rounded-lg text-sm font-medium inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+							variant="primary"
+							clinicalAutonomy={false}
 							disabled={isSaving}
 						>
 							{isSaving
@@ -515,7 +510,7 @@ export const InsuranceContractModal: React.FC<InsuranceContractModalProps> = ({
 								: editingContract
 									? "Сохранить изменения"
 									: "Добавить договор"}
-						</button>
+						</DenteButton>
 					</div>
 				</form>
 			</div>

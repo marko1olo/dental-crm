@@ -31,7 +31,7 @@ describe("Role Matrix Behavioral Render & Doctor Autonomy", () => {
 				blockedCount: 3,
 			}),
 		);
-		assert.equal(/<button[^>]*\bdisabled\b/i.test(html), false);
+		assert.equal(/<button\b[^>]*\sdisabled(?:=|\s|>)/i.test(html), false);
 		assert.ok(html.includes("min-h-[44px]"));
 		assert.ok(html.includes("12 разрешено"));
 		assert.ok(html.includes("3 закрыто"));

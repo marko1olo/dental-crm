@@ -87,8 +87,8 @@ export function EmkProtocolsDropdownMenu({
 							}}
 							data-testid={`btn-doctor-macro-${macro.id}`}
 							className="w-full justify-start px-2.5 text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+							leftIcon={<Star className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />}
 						>
-							<Star className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />
 							<span className="truncate">{macro.title}</span>
 						</DenteButton>
 					))}
@@ -110,8 +110,8 @@ export function EmkProtocolsDropdownMenu({
 					onClose();
 				}}
 				className="w-full justify-start px-2.5 text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+				leftIcon={<Activity className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />}
 			>
-				<Activity className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
 				<span>Пародонтограмма и скрининг</span>
 			</DenteButton>
 
@@ -125,8 +125,8 @@ export function EmkProtocolsDropdownMenu({
 					onClose();
 				}}
 				className="w-full justify-start px-2.5 text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+				leftIcon={<Pill className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />}
 			>
-				<Pill className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
 				<span>Выписать рецепт на лекарства</span>
 			</DenteButton>
 
@@ -140,8 +140,8 @@ export function EmkProtocolsDropdownMenu({
 					onClose();
 				}}
 				className="w-full justify-start px-2.5 text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+				leftIcon={<FileText className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />}
 			>
-				<FileText className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
 				<span>Паспорт имплантата</span>
 			</DenteButton>
 
@@ -162,8 +162,8 @@ export function EmkProtocolsDropdownMenu({
 						onClose();
 					}}
 					className="w-full justify-start px-2.5 text-[var(--primary)] hover:bg-[var(--paper-soft)]"
+					leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<Sparkles className="w-3.5 h-3.5 shrink-0" />
 					<span>Клинические протоколы</span>
 				</DenteButton>
 			)}
@@ -179,8 +179,8 @@ export function EmkProtocolsDropdownMenu({
 						onClose();
 					}}
 					className="w-full justify-start px-2.5 text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+					leftIcon={<ShieldCheck className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />}
 				>
-					<ShieldCheck className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
 					<span>Согласие пациента</span>
 				</DenteButton>
 			)}
@@ -196,8 +196,8 @@ export function EmkProtocolsDropdownMenu({
 						onClose();
 					}}
 					className="w-full justify-start px-2.5 text-[var(--ink)] hover:bg-[var(--paper-soft)]"
+					leftIcon={<Printer className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />}
 				>
-					<Printer className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
 					<span>Печать медицинской карты</span>
 				</DenteButton>
 			)}

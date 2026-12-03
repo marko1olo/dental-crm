@@ -13,6 +13,7 @@ import {
 	ExternalLink,
 	ShieldCheck,
 } from "lucide-react";
+import { DenteButton } from "../../ui";
 import {
 	clinicPublicLookupBoundaryText,
 	clinicPublicLookupFieldLabels,
@@ -347,7 +348,9 @@ export function MigrationProbeSection({
 										<small className="clinic-public-apply-summary">
 											{clinicLookupSuggestionApplySummary(suggestion.fields)}
 										</small>
-										<button
+										<DenteButton
+											variant="ghost"
+											size="sm"
 											className="text-button"
 											type="button"
 											disabled={
@@ -359,7 +362,7 @@ export function MigrationProbeSection({
 											}
 										>
 											Подставить в профиль
-										</button>
+										</DenteButton>
 									</article>
 								))}
 						</div>
@@ -385,16 +388,19 @@ export function MigrationProbeSection({
 						</small>
 					))}
 					<div className="clinic-public-save-row">
-						<button
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							className="secondary-button"
 							type="button"
 							data-testid="save-imports-clinic-profile"
 							disabled={clinicProfileSaveState === "saving"}
 							aria-busy={clinicProfileSaveState === "saving" || undefined}
 							onClick={() => void saveClinicProfileFromDraft()}
+							leftIcon={<ShieldCheck aria-hidden="true" />}
 						>
-							<ShieldCheck aria-hidden="true" /> {clinicProfileSaveButtonText}
-						</button>
+							{clinicProfileSaveButtonText}
+						</DenteButton>
 						<small>
 							После подстановки сохраните профиль, иначе реквизиты не попадут в
 							документы и платежные формы.
@@ -434,7 +440,9 @@ export function MigrationProbeSection({
 						</span>
 					</div>
 					<div className="import-actions">
-						<button
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							className="secondary-button"
 							type="button"
 							onClick={commitSmartImport}
@@ -447,10 +455,11 @@ export function MigrationProbeSection({
 										0)
 							}
 							aria-busy={isSmartImportCommitting || undefined}
+							leftIcon={<CheckCircle2 aria-hidden="true" />}
 						>
-							<CheckCircle2 aria-hidden="true" />{" "}
+							{" "}
 							{isSmartImportCommitting ? "Записываю" : "Записать готовые"}
-						</button>
+						</DenteButton>
 						{smartImportCommit ? (
 							<span>
 								Пациенты: {smartImportCommit.patientCommit?.importedCount ?? 0}.
@@ -559,7 +568,9 @@ export function MigrationProbeSection({
 											{clinicPublicLookupWarningText(warning)}
 										</small>
 									))}
-								<button
+								<DenteButton
+									variant="ghost"
+									size="sm"
 									className="text-button"
 									type="button"
 									data-testid="apply-smart-import-clinic-profile"
@@ -575,19 +586,22 @@ export function MigrationProbeSection({
 									}
 								>
 									Подставить в профиль
-								</button>
+								</DenteButton>
 								<div className="clinic-public-save-row">
-									<button
+									<DenteButton
+										variant="secondary"
+										size="sm"
 										className="secondary-button"
 										type="button"
 										data-testid="save-smart-import-clinic-profile"
 										disabled={clinicProfileSaveState === "saving"}
 										aria-busy={clinicProfileSaveState === "saving" || undefined}
 										onClick={() => void saveClinicProfileFromDraft()}
+										leftIcon={<ShieldCheck aria-hidden="true" />}
 									>
-										<ShieldCheck aria-hidden="true" />{" "}
+										{" "}
 										{clinicProfileSaveButtonText}
-									</button>
+									</DenteButton>
 									<small>
 										Подстановка меняет черновик. Для документов и оплат
 										сохраните профиль клиники.

@@ -158,8 +158,8 @@ export function EmkDiagnosisAndProtocolSection(
 								className="text-[11px]"
 								data-testid={`emk-ssot-diag-${entry.id}`}
 								title={`${entry.icd10} — ${entry.title}`}
+								leftIcon={isSelected ? <Check className="w-3 h-3 shrink-0" /> : undefined}
 							>
-								{isSelected && <Check className="w-3 h-3 shrink-0" />}
 								<span>
 									{entry.icd10} {entry.shortTitle}
 								</span>
@@ -175,8 +175,8 @@ export function EmkDiagnosisAndProtocolSection(
 							onClick={onOpenTemplatesModal}
 							className="text-[11px] font-bold text-[var(--teal,#0d9488)]"
 							data-testid="btn-open-ssot-protocols-catalog"
+							leftIcon={<BookOpen className="w-3 h-3 shrink-0" />}
 						>
-							<BookOpen className="w-3 h-3 shrink-0" />
 							<span>Все шаблоны</span>
 						</DenteButton>
 					)}

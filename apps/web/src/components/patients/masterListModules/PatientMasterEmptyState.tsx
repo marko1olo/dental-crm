@@ -31,25 +31,25 @@ export const PatientMasterEmptyState: React.FC<PatientMasterEmptyStateProps> = (
 					<div className="patient-empty-actions flex flex-col sm:flex-row flex-wrap gap-2 justify-center mt-2 w-full">
 						<DenteButton
 							type="button"
-							variant="primary"
-							className="min-h-[44px] sm:min-h-[36px] px-4 font-bold gap-1.5 shadow-sm"
+							variant="secondary"
+							className="min-h-[44px] sm:min-h-[36px] px-4 font-bold shadow-xs"
+							leftIcon={<Plus size={16} aria-hidden="true" />}
 							onClick={onOpenCreatePatient}
 							data-testid="empty-state-create-patient-btn"
 						>
-							<Plus size={16} aria-hidden="true" />
 							<span>Создать карту</span>
 						</DenteButton>
 						<DenteButton
 							type="button"
 							variant="secondary"
-							className="min-h-[44px] sm:min-h-[36px] px-4 font-semibold gap-1.5"
+							className="min-h-[44px] sm:min-h-[36px] px-4 font-semibold"
+							leftIcon={<Upload size={16} aria-hidden="true" />}
 							onClick={() => {
 								window.location.hash = "#settings";
 								showToast("Переход в настройки клиники: раздел «Импорт баз данных из Excel / 1C»", "info", 4000);
 							}}
 							data-testid="empty-state-import-patients-btn"
 						>
-							<Upload size={16} aria-hidden="true" />
 							<span>Импорт базы из Excel / 1С</span>
 						</DenteButton>
 					</div>
@@ -57,12 +57,12 @@ export const PatientMasterEmptyState: React.FC<PatientMasterEmptyStateProps> = (
 					<div className="patient-empty-actions flex flex-wrap gap-2 justify-center mt-2">
 						<DenteButton
 							type="button"
-							variant="primary"
-							className="min-h-[44px] sm:min-h-[36px] px-4 font-bold gap-1.5"
+							variant="secondary"
+							className="min-h-[44px] sm:min-h-[36px] px-4 font-bold"
+							leftIcon={<Plus size={16} aria-hidden="true" />}
 							onClick={onOpenCreatePatient}
 							data-testid="empty-state-create-patient-btn"
 						>
-							<Plus size={16} aria-hidden="true" />
 							<span>Создать карту</span>
 						</DenteButton>
 						<DenteButton

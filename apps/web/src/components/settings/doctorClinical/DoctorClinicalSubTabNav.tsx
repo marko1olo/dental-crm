@@ -39,8 +39,8 @@ export function DoctorClinicalSubTabNav({ activeTab, onTabChange }: DoctorClinic
 							isActive ? "" : "bg-[var(--paper-card)] text-[var(--muted)] hover:text-[var(--ink)]"
 						}`}
 						{...("testId" in tab ? { "data-testid": tab.testId } : {})}
+						leftIcon={<Icon size={14} />}
 					>
-						<Icon size={14} />
 						<span>{tab.label}</span>
 					</DenteButton>
 				);

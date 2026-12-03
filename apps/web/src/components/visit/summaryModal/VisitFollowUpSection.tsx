@@ -25,8 +25,8 @@ export const VisitFollowUpSection: React.FC<VisitFollowUpSectionProps> = ({
 					onClick={onScheduleNextStage}
 					title="Записать пациента на следующий этап через 5-7 дней"
 					data-testid="ribbon-schedule-next-stage-btn"
+					leftIcon={<Calendar className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<Calendar className="w-3.5 h-3.5 shrink-0" />
 					<span>Записать на след. этап (+5 дней)</span>
 				</DenteButton>
 				<div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[var(--muted)] text-xs font-medium">

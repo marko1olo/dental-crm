@@ -276,8 +276,8 @@ export function EmkPerioMeasurements({
 					className="min-h-[38px] px-4 font-bold shadow-xs ml-auto"
 					data-testid="emk-perio-apply-treatment-plan-btn"
 					title="Автоматически сформировать план лечения, назначить закрытый кюретаж и внести в смету"
+					leftIcon={<Stethoscope className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<Stethoscope className="w-3.5 h-3.5 shrink-0" />
 					<span>Назначить кюретаж и план лечения</span>
 				</DenteButton>
 			</div>

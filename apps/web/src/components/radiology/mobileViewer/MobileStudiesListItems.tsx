@@ -55,6 +55,10 @@ export const MobileStudiesListItems: React.FC<MobileStudiesListItemsProps> = ({
 								: "hover:border-teal-500/40"
 						}`}
 						data-testid={`mobile-study-item-${study.id}`}
+						rightIcon={<ChevronRight
+							size={16}
+							className={`text-[var(--muted)] shrink-0 ml-2 ${isSelected ? "text-teal-400" : ""}`}
+						/>}
 					>
 						<div className="flex items-center gap-3 min-w-0 flex-1">
 							<div className="w-12 h-12 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] overflow-hidden shrink-0 flex items-center justify-center">
@@ -91,10 +95,6 @@ export const MobileStudiesListItems: React.FC<MobileStudiesListItemsProps> = ({
 								</div>
 							</div>
 						</div>
-						<ChevronRight
-							size={16}
-							className={`text-[var(--muted)] shrink-0 ml-2 ${isSelected ? "text-teal-400" : ""}`}
-						/>
 					</DenteButton>
 				);
 			})}

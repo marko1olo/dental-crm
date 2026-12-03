@@ -53,6 +53,7 @@ import { StaffCommissionsPanel } from "./StaffCommissionsPanel";
 import { OwnerPriceListSection } from "./owner/OwnerPriceListSection";
 import { DeepClinicalSettingsSection } from "./DeepClinicalSettingsSection";
 import { SovereignScalePresetsCard } from "../onboarding/SovereignScalePresetsCard";
+import { DenteButton } from "../ui";
 
 export type OwnerSubTab =
 	| "clinic"
@@ -258,19 +259,21 @@ export const OwnerSettingsSection: React.FC<OwnerSettingsSectionProps> = ({
 					const Icon = tab.icon;
 					const isSelected = activeSubTab === tab.id;
 					return (
-						<button
+						<DenteButton
 							key={tab.id}
 							type="button"
+							variant={isSelected ? "secondary" : "ghost"}
+							size="sm"
 							role="tab"
 							aria-selected={isSelected}
 							onClick={() => handleTabChange(tab.id)}
 							title={tab.description}
 							className={`settings-subnav-btn ${isSelected ? "active" : ""}`}
 							data-testid={`owner-tab-${tab.id}`}
+							leftIcon={<Icon size={14} className="shrink-0" />}
 						>
-							<Icon size={14} className="shrink-0" />
 							<span>{tab.label}</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 				<select

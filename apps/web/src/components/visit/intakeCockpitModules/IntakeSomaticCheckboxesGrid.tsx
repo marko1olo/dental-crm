@@ -214,8 +214,8 @@ export function IntakeSomaticCheckboxesGrid({
 							: "text-emerald-700 dark:text-emerald-300 border-emerald-500/40"
 					}`}
 					data-testid="btn-intake-somatic-norm-one-click"
+					leftIcon={<Check className="w-4 h-4 shrink-0" />}
 				>
-					<Check className="w-4 h-4 shrink-0" />
 					<span>Соматически здоров / Норма</span>
 				</DenteButton>
 			</div>
@@ -273,8 +273,8 @@ export function IntakeSomaticCheckboxesGrid({
 							}`}
 							data-testid={`intake-allergen-toggle-${allergen.id}`}
 							title={allergen.tradeNamesHint || allergen.name}
+							leftIcon={isSelected ? <AlertTriangle className="w-3 h-3 shrink-0" /> : undefined}
 						>
-							{isSelected && <AlertTriangle className="w-3 h-3 shrink-0" />}
 							<span>{allergen.name}</span>
 						</DenteButton>
 					);
@@ -296,8 +296,8 @@ export function IntakeSomaticCheckboxesGrid({
 							}`}
 							data-testid={`intake-stop-factor-toggle-${factor.id}`}
 							title={factor.hint || factor.label}
+							leftIcon={isSelected ? <AlertTriangle className="w-3 h-3 shrink-0" /> : undefined}
 						>
-							{isSelected && <AlertTriangle className="w-3 h-3 shrink-0" />}
 							<span>{factor.shortBadge || factor.label}</span>
 						</DenteButton>
 					);

@@ -174,8 +174,8 @@ export const CbctNerveSidebarSection: React.FC<CbctNerveSidebarSectionProps> = (
 					data-testid="cbct-delete-nerve-node-btn"
 					disabled={selectedNerveNodeIdx === null}
 					title="Удалить выбранный или последний узел (Backspace)"
+					leftIcon={<Trash2 className="w-3.5 h-3.5 mr-1 text-rose-400" />}
 				>
-					<Trash2 className="w-3.5 h-3.5 mr-1 text-rose-400" />
 					<span>Удалить узел</span>
 				</DenteButton>
 
@@ -188,8 +188,8 @@ export const CbctNerveSidebarSection: React.FC<CbctNerveSidebarSectionProps> = (
 					data-testid="cbct-reset-nerve-trace-btn"
 					disabled={nervePoints.length === 0}
 					title="Очистить все точки канала нерва"
+					leftIcon={<RotateCcw className="w-3.5 h-3.5 mr-1 text-amber-400" />}
 				>
-					<RotateCcw className="w-3.5 h-3.5 mr-1 text-amber-400" />
 					<span>Сброс трассы</span>
 				</DenteButton>
 			</div>

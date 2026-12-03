@@ -514,6 +514,7 @@ export async function fetchToothStatesFromServer(
 
 		return { states: incomingStates, status, rawBody };
 	} catch (err: unknown) {
+		if (err instanceof Error && err.name === "AbortError") throw err;
 		const rawStatus = typeof err === "object" && err !== null ? Reflect.get(err, "status") : null;
 		const status = typeof rawStatus === "number" ? rawStatus : null;
 		return { states: null, status, rawBody: String(err) };

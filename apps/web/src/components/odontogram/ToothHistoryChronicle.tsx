@@ -181,8 +181,8 @@ export function ToothHistoryChronicle({
 						onClick={() => setIsDirectRvgOpen(true)}
 						className="text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10 gap-1.5"
 						title={`Сделать снимок RVG датчиком для зуба #${toothNumber}`}
+						leftIcon={<Radio className="w-3.5 h-3.5 text-emerald-500" />}
 					>
-						<Radio className="w-3.5 h-3.5 text-emerald-500" />
 						<span>Снимок RVG (#{toothNumber})</span>
 					</DenteButton>
 					<DenteButton

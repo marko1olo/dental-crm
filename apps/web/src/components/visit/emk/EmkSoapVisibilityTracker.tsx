@@ -135,12 +135,8 @@ export const EmkSoapVisibilityTracker: React.FC<
 					}`}
 					title={visitNoteForm?.complaint || "Жалобы не заполнены"}
 					data-testid="chip-soap-status-complaint"
+					leftIcon={hasComplaint ? <CheckCircle2 className="w-3 h-3 text-[var(--success-ink)] shrink-0" /> : <Circle className="w-3 h-3 text-[var(--ink-muted)] shrink-0 opacity-60" />}
 				>
-					{hasComplaint ? (
-						<CheckCircle2 className="w-3 h-3 text-[var(--success-ink)] shrink-0" />
-					) : (
-						<Circle className="w-3 h-3 text-[var(--ink-muted)] shrink-0 opacity-60" />
-					)}
 					<span className="font-semibold hidden sm:inline">
 						{hasComplaint ? "Жалобы заполнены" : "Жалобы: нет"}
 					</span>
@@ -162,12 +158,8 @@ export const EmkSoapVisibilityTracker: React.FC<
 					}`}
 					title={visitNoteForm?.objectiveStatus || "Объективный статус не заполнен"}
 					data-testid="chip-soap-status-objective"
+					leftIcon={hasObjective ? <CheckCircle2 className="w-3 h-3 text-[var(--success-ink)] shrink-0" /> : <Circle className="w-3 h-3 text-[var(--ink-muted)] shrink-0 opacity-60" />}
 				>
-					{hasObjective ? (
-						<CheckCircle2 className="w-3 h-3 text-[var(--success-ink)] shrink-0" />
-					) : (
-						<Circle className="w-3 h-3 text-[var(--ink-muted)] shrink-0 opacity-60" />
-					)}
 					<span className="font-semibold hidden sm:inline">
 						{hasObjective ? "Осмотр заполнен" : "Осмотр: нет"}
 					</span>
@@ -189,12 +181,8 @@ export const EmkSoapVisibilityTracker: React.FC<
 					}`}
 					title={visitNoteForm?.diagnosis || "Диагноз не указан"}
 					data-testid="chip-soap-status-diagnosis"
+					leftIcon={hasDiagnosis ? <CheckCircle2 className="w-3 h-3 text-[var(--success-ink)] shrink-0" /> : <Circle className="w-3 h-3 text-[var(--ink-muted)] shrink-0 opacity-60" />}
 				>
-					{hasDiagnosis ? (
-						<CheckCircle2 className="w-3 h-3 text-[var(--success-ink)] shrink-0" />
-					) : (
-						<Circle className="w-3 h-3 text-[var(--ink-muted)] shrink-0 opacity-60" />
-					)}
 					<span className="font-semibold hidden sm:inline">Диагноз: {diagnosisText}</span>
 					<span className="font-semibold sm:hidden">
 						{hasDiagnosis ? (diagnosisText.startsWith("K") ? `${diagnosisText.split(" ")[0]}` : "Диагноз") : "Диагноз"}
@@ -218,12 +206,8 @@ export const EmkSoapVisibilityTracker: React.FC<
 						"Лечение не заполнено"
 					}
 					data-testid="chip-soap-status-treatment"
+					leftIcon={hasTreatment ? <CheckCircle2 className="w-3 h-3 text-[var(--success-ink)] shrink-0" /> : <Circle className="w-3 h-3 text-[var(--ink-muted)] shrink-0 opacity-60" />}
 				>
-					{hasTreatment ? (
-						<CheckCircle2 className="w-3 h-3 text-[var(--success-ink)] shrink-0" />
-					) : (
-						<Circle className="w-3 h-3 text-[var(--ink-muted)] shrink-0 opacity-60" />
-					)}
 					<span className="font-semibold hidden sm:inline">Лечение: {treatmentText}</span>
 					<span className="font-semibold sm:hidden">
 						{hasTreatment ? "План" : "План"}
@@ -242,8 +226,8 @@ export const EmkSoapVisibilityTracker: React.FC<
 						data-testid="continue-endo-btn"
 						className="h-6 min-h-[24px] px-2 sm:px-2.5 rounded-md text-[10.5px] sm:text-[11px] font-bold shadow-xs whitespace-nowrap"
 						title={`Продолжить 2-й этап эндодонтического лечения зуба ${effectiveSnapshot.toothNumber} с визита от ${effectiveSnapshot.date}`}
+						leftIcon={<RotateCw className="w-3 h-3 shrink-0" />}
 					>
-						<RotateCw className="w-3 h-3 shrink-0" />
 						<span className="hidden sm:inline">Продолжить лечение зуба {effectiveSnapshot.toothNumber} с визита от {effectiveSnapshot.date}</span>
 						<span className="sm:hidden">Зуб {effectiveSnapshot.toothNumber}</span>
 					</DenteButton>

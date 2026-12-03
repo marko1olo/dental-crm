@@ -48,8 +48,7 @@ export const PatientHeaderActionsMenu: React.FC<PatientHeaderActionsMenuProps> =
 	return (
 		<div className="absolute right-0 top-full mt-1.5 w-64 p-1.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-xl z-50 flex flex-col gap-0.5 text-xs animate-in fade-in zoom-95 duration-100" data-testid="header-actions-menu-popover">
 			{items.map((it) => (
-				<DenteButton key={it.testId} type="button" variant="ghost" size="sm" onClick={it.action} data-testid={it.testId} className="w-full px-2.5 font-medium justify-start gap-2 text-left">
-					<it.Icon size={14} className={`${it.cls} shrink-0`} />
+				<DenteButton key={it.testId} type="button" variant="ghost" size="sm" onClick={it.action} data-testid={it.testId} className="w-full px-2.5 font-medium justify-start gap-2 text-left" leftIcon={<it.Icon size={14} className={`${it.cls} shrink-0`} />}>
 					<span className="truncate">{it.label}</span>
 				</DenteButton>
 			))}

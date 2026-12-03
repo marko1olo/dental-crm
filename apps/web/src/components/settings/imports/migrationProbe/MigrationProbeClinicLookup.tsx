@@ -5,6 +5,7 @@ import type {
 	SmartImportPublicLookupTarget,
 } from "@dental/shared";
 import { ExternalLink, ShieldCheck } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import {
 	clinicPublicLookupBoundaryText,
 	clinicPublicLookupFieldLabels,
@@ -78,14 +79,16 @@ export function MigrationProbeClinicLookup({
 								<small className="clinic-public-apply-summary">
 									{clinicLookupSuggestionApplySummary(suggestion.fields)}
 								</small>
-								<button
+								<DenteButton
+									variant="ghost"
+									size="sm"
 									className="text-button"
 									type="button"
 									disabled={!fieldEntries.length}
 									onClick={() => applyClinicLookupSuggestion(suggestion.fields)}
 								>
 									Подставить в профиль
-								</button>
+								</DenteButton>
 							</article>
 						);
 					})}
@@ -110,16 +113,19 @@ export function MigrationProbeClinicLookup({
 				<small key={warning}>{clinicPublicLookupWarningText(warning)}</small>
 			))}
 			<div className="clinic-public-save-row">
-				<button
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					className="secondary-button"
 					type="button"
 					data-testid="save-imports-clinic-profile"
 					disabled={clinicProfileSaveState === "saving"}
 					aria-busy={clinicProfileSaveState === "saving" || undefined}
 					onClick={() => void saveClinicProfileFromDraft()}
+					leftIcon={<ShieldCheck aria-hidden="true" />}
 				>
-					<ShieldCheck aria-hidden="true" /> {clinicProfileSaveButtonText}
-				</button>
+					{clinicProfileSaveButtonText}
+				</DenteButton>
 				<small>
 					После подстановки сохраните профиль, иначе реквизиты не попадут в документы и платежные формы.
 				</small>

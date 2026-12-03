@@ -2,6 +2,7 @@ import { Activity, CheckCircle2, Database, Server } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { auth } from "../../../../AppConstants";
 import { showToast } from "../../../GlobalToast";
+import { DenteButton } from "../../../ui";
 import { DEFAULT_DICOM_PORTS, DICOM_DEVICE_PRESETS } from "./constants";
 import type { DicomServerConfigPreset, TextInputChangeEvent } from "./types";
 
@@ -60,14 +61,20 @@ export function DicomServerConfigPanel({
 					}),
 				});
 				if (res.ok) {
-					const data = (await res.json()) as {
-						ok?: boolean;
-						latencyMs?: number;
-						message?: string;
-					};
+					const rawData: unknown = await res.json();
+					const dataObj =
+						typeof rawData === "object" && rawData !== null ? rawData : null;
+					const customMessage =
+						dataObj && "message" in dataObj && typeof dataObj.message === "string"
+							? dataObj.message
+							: undefined;
+					const latencyMs =
+						dataObj && "latencyMs" in dataObj && typeof dataObj.latencyMs === "number"
+							? dataObj.latencyMs
+							: 12;
 					const msg =
-						data.message ??
-						`Связь с узлом PACS (${aeTitle} @ ${endpointUrl}) подтверждена (${data.latencyMs ?? 12} мс)`;
+						customMessage ??
+						`Связь с узлом PACS (${aeTitle} @ ${endpointUrl}) подтверждена (${latencyMs} мс)`;
 					setPingMessage(msg);
 					if (!silent) {
 						showToast(msg, "success");
@@ -160,26 +167,16 @@ export function DicomServerConfigPanel({
 				{DICOM_DEVICE_PRESETS.map((preset) => {
 					const isActive = selectedPreset === preset.id;
 					return (
-						<button
+						<DenteButton
 							key={preset.id}
 							type="button"
-							style={{
-								height: 32,
-								padding: "0 10px",
-								borderRadius: 8,
-								fontSize: 11,
-								fontWeight: 600,
-								cursor: "pointer",
-								border: isActive
-									? "1px solid var(--teal, #0d9488)"
-									: "1px solid var(--line)",
-								background: isActive ? "var(--paper-soft)" : "var(--surface)",
-								color: isActive ? "var(--teal, #0d9488)" : "var(--ink)",
-							}}
+							variant={isActive ? "secondary" : "ghost"}
+							size="sm"
+							className={isActive ? "border-[var(--primary)] text-[var(--primary)] bg-[var(--paper-soft)]" : ""}
 							onClick={() => handleApplyPreset(preset)}
 						>
 							{preset.vendor} ({preset.model})
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>
@@ -298,57 +295,26 @@ export function DicomServerConfigPanel({
 				<span>{pingMessage}</span>
 			</div>
 
-			<div
-				style={{
-					display: "flex",
-					alignItems: "center",
-					justifyContent: "flex-end",
-					gap: 8,
-					marginTop: 12,
-					flexWrap: "wrap",
-				}}
-			>
-				<button
+			<div className="flex items-center justify-end gap-2 mt-3 flex-wrap">
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => void handlePingPacs(false)}
 					disabled={isPinging}
-					style={{
-						height: 36,
-						padding: "0 14px",
-						borderRadius: 8,
-						fontSize: 12,
-						fontWeight: 600,
-						display: "inline-flex",
-						alignItems: "center",
-						gap: 6,
-						cursor: "pointer",
-						border: "1px solid var(--line)",
-						background: "var(--paper-soft)",
-						color: "var(--ink)",
-					}}
+					leftIcon={<Activity size={15} className="text-[var(--primary)]" aria-hidden="true" />}
 				>
-					<Activity size={15} style={{ color: "var(--teal, #0d9488)" }} aria-hidden="true" />
-					{isPinging ? "Проверка связи…" : "Проверить связь с PACS"}
-				</button>
-				<button
+					<span>{isPinging ? "Проверка связи…" : "Проверить связь с PACS"}</span>
+				</DenteButton>
+				<DenteButton
 					type="button"
-					className="primary-button"
+					variant="primary"
+					size="sm"
 					onClick={handleSave}
-					style={{
-						height: 36,
-						padding: "0 14px",
-						borderRadius: 8,
-						fontSize: 12,
-						fontWeight: 600,
-						display: "inline-flex",
-						alignItems: "center",
-						gap: 6,
-						cursor: "pointer",
-					}}
+					leftIcon={<Database size={15} aria-hidden="true" />}
 				>
-					<Database size={15} aria-hidden="true" />
-					Сохранить параметры PACS
-				</button>
+					<span>Сохранить параметры PACS</span>
+				</DenteButton>
 			</div>
 		</section>
 	);

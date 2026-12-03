@@ -31,17 +31,10 @@ export const ChairsidePatientQuickBar: React.FC<ChairsidePatientQuickBarProps> =
 					variant="ghost"
 					onClick={onPrevStep}
 					className="mobile-chairside-icon-btn shrink-0 !p-0"
+					leftIcon={<ChevronLeft className="w-5 h-5 shrink-0" aria-hidden="true" />}
 					aria-label="Назад"
 					data-testid={`${testId}-back-btn`}
-				>
-					<ChevronLeft className="w-6 h-6 shrink-0" aria-hidden="true" />
-				</DenteButton>
-
-				<div className="mobile-chairside-patient-title-box">
-					<div className="mobile-chairside-patient-name" title={patientName}>
-						{patientName}
-					</div>
-				</div>
+				/>
 
 				<ChairsidePatientHeaderActions
 					handlePrintMedicalCardFast={onPrintMedicalCard}
@@ -53,6 +46,12 @@ export const ChairsidePatientQuickBar: React.FC<ChairsidePatientQuickBarProps> =
 					onClose={onClose}
 					testId={testId}
 				/>
+			</div>
+
+			<div className="mobile-chairside-patient-title-box">
+				<div className="mobile-chairside-patient-name" title={patientName}>
+					{patientName}
+				</div>
 			</div>
 
 			{(patientAge || activePatient?.phone) && (

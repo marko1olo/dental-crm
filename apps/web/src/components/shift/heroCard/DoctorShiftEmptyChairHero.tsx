@@ -53,8 +53,8 @@ export const DoctorShiftEmptyChairHero: React.FC<DoctorShiftEmptyChairHeroProps>
 				type="button"
 				variant="secondary"
 				onClick={onOpenSchedule}
+				leftIcon={<CalendarPlus className="w-4 h-4 shrink-0" aria-hidden="true" />}
 			>
-				<CalendarPlus className="w-4 h-4 shrink-0" aria-hidden="true" />
 				<span>Записать пациента</span>
 			</DenteButton>
 		</div>

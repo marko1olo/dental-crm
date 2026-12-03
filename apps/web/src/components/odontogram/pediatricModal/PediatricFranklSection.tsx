@@ -42,8 +42,8 @@ export const PediatricFranklSection: React.FC<PediatricFranklSectionProps> = ({
 						variant="secondary"
 						onClick={onOpenParentMemo}
 						className="shrink-0"
+						leftIcon={<Printer className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 					>
-						<Printer className="w-4 h-4 text-[var(--primary)] shrink-0" />
 						<span>Открыть генератор памятки</span>
 					</DenteButton>
 				</div>

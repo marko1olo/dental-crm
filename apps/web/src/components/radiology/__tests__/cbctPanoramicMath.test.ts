@@ -17,6 +17,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
 import {
 	DEFAULT_MANDIBULAR_ARCH_ANCHORS,
 	DEFAULT_MAXILLARY_ARCH_ANCHORS,
@@ -110,7 +111,7 @@ describe("CBCT Panoramic Reconstruction (OPG) & Occlusal Z MIP Engine", () => {
 
 			const pano = reconstructPanoramicView(volume, curve, { projectionMode: "ray_sum" });
 			assert.equal(pano.projectionMode, "ray_sum");
-			assert.equal(pano.pixelData.length, pano.widthPx * pano.heightPx);
+			assert.equal(pano.pixelData.length, pano.widthPx * pano.heightPx * 4);
 			assert.equal(pano.toothMarkersOnPano.length, 16);
 		});
 
@@ -120,7 +121,7 @@ describe("CBCT Panoramic Reconstruction (OPG) & Occlusal Z MIP Engine", () => {
 
 			const pano = reconstructPanoramicView(volume, curve, { projectionMode: "minip" });
 			assert.equal(pano.projectionMode, "minip");
-			assert.equal(pano.pixelData.length, pano.widthPx * pano.heightPx);
+			assert.equal(pano.pixelData.length, pano.widthPx * pano.heightPx * 4);
 			assert.equal(pano.toothMarkersOnPano.length, 16);
 		});
 
@@ -139,17 +140,21 @@ describe("CBCT Panoramic Reconstruction (OPG) & Occlusal Z MIP Engine", () => {
 
 	// ─── 3. REAL CLINICAL DATASET VERIFICATION (ZAKHAROV I.D. CBCT) ──────────
 	describe("3. Real Clinical CBCT Dataset Verification (Zakharov I.D.)", () => {
-		const demoDir = path.resolve(process.cwd(), "apps/web/public/radiology/demo_cbct");
+		const testDir = path.dirname(fileURLToPath(import.meta.url));
+		const demoDirCandidates = [
+			path.resolve(testDir, "../../../../../api/data/radiology/demo_cbct"),
+			path.resolve(testDir, "../../../../public/radiology/demo_cbct"),
+		];
+		const demoDir =
+			demoDirCandidates.find((dir) => fs.existsSync(path.join(dir, "manifest.json"))) ??
+			demoDirCandidates[0]!;
 		const hasDemoData = fs.existsSync(demoDir) && fs.existsSync(path.join(demoDir, "manifest.json"));
 
 		it(
 			"reconstructs real Zakharov CBCT panorama with crisp Quadrant 4 tooth voxels (> 200 brightness)",
 			{ timeout: 35000 },
 			async () => {
-			if (!hasDemoData) {
-				console.log("Demo CBCT directory not found, skipping real dataset test.");
-				return;
-			}
+			assert.ok(hasDemoData, `Demo CBCT directory (${demoDir}/manifest.json) must exist`);
 
 			const manifestRaw = fs.readFileSync(path.join(demoDir, "manifest.json"), "utf-8");
 			const manifest = JSON.parse(manifestRaw) as { slices: string[] };

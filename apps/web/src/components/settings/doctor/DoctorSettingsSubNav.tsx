@@ -32,8 +32,8 @@ export const DoctorSettingsSubNav: React.FC<DoctorSettingsSubNavProps> = ({
 						title={tab.description}
 						className={`settings-subnav-btn ${isSelected ? "active" : ""}`}
 						data-testid={`doctor-tab-${tab.id}`}
+						leftIcon={<Icon size={14} className="shrink-0" />}
 					>
-						<Icon size={14} className="shrink-0" />
 						<span className="whitespace-nowrap">{tab.label}</span>
 					</DenteButton>
 				);

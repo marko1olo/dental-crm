@@ -77,11 +77,9 @@ export function DoctorSpecialtyPresetsCard({
 							}`}
 							title={spec.title || spec.label}
 							data-testid={`doctor-specialty-preset-${spec.key}`}
+							rightIcon={isSelected ? <Check size={13} className="stroke-[3] shrink-0" /> : undefined}
 						>
 							<span className="whitespace-nowrap">{displayText}</span>
-							{isSelected && (
-								<Check size={13} className="stroke-[3] shrink-0" />
-							)}
 						</DenteButton>
 					);
 				})}

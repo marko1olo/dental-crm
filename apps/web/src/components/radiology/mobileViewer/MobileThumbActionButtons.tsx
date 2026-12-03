@@ -38,8 +38,8 @@ export const MobileThumbActionButtons: React.FC<
 				data-testid="btn-mobile-thumb-invert"
 				aria-label="Инвертировать рентген (Негатив/Позитив)"
 				title="Инверсия (Негатив)"
+				leftIcon={<Contrast size={19} />}
 			>
-				<Contrast size={19} />
 				<span>Негатив</span>
 			</DenteButton>
 
@@ -56,8 +56,8 @@ export const MobileThumbActionButtons: React.FC<
 				data-testid="btn-mobile-thumb-contrast"
 				aria-label="Усиление контраста деталей"
 				title="Контраст"
+				leftIcon={<Sparkles size={19} />}
 			>
-				<Sparkles size={19} />
 				<span>
 					{p.contrast > 1.0 ? `${Math.round(p.contrast * 100)}%` : "Контраст"}
 				</span>
@@ -72,8 +72,8 @@ export const MobileThumbActionButtons: React.FC<
 				data-testid="btn-mobile-thumb-ruler"
 				aria-label="Клиническая линейка (мм)"
 				title="Линейка (мм)"
+				leftIcon={<Ruler size={19} />}
 			>
-				<Ruler size={19} />
 				<span>Линейка</span>
 			</DenteButton>
 
@@ -86,8 +86,8 @@ export const MobileThumbActionButtons: React.FC<
 				data-testid="btn-mobile-thumb-zoom"
 				aria-label="Шаг масштаба 1x / 1.5x / 2.0x"
 				title="Масштаб"
+				leftIcon={<ZoomIn size={19} />}
 			>
-				<ZoomIn size={19} />
 				<span>{p.zoom > 1.0 ? `${p.zoom.toFixed(1)}x` : "Зум"}</span>
 			</DenteButton>
 
@@ -100,8 +100,8 @@ export const MobileThumbActionButtons: React.FC<
 				data-testid="btn-mobile-thumb-rotate"
 				aria-label="Повернуть на 90 градусов"
 				title="Поворот"
+				leftIcon={<RotateCw size={19} />}
 			>
-				<RotateCw size={19} />
 				<span>{p.rotationDeg !== 0 ? `${p.rotationDeg}°` : "90°"}</span>
 			</DenteButton>
 
@@ -114,8 +114,8 @@ export const MobileThumbActionButtons: React.FC<
 				data-testid="btn-mobile-thumb-sliders"
 				aria-label="Тонкие фильтры (Яркость, Контраст, CLAHE)"
 				title="Фильтры"
+				leftIcon={<Sliders size={19} />}
 			>
-				<Sliders size={19} />
 				<span>Фильтры</span>
 			</DenteButton>
 		</>

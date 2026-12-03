@@ -44,8 +44,8 @@ export const StaffChatInput: React.FC<StaffChatInputProps> = ({
 				disabled={isSending}
 				clinicalAutonomy={false}
 				data-testid="staff-chat-send-btn"
+				leftIcon={<Send className="w-4 h-4 shrink-0" />}
 			>
-				<Send className="w-4 h-4 shrink-0" />
 				<span className="hidden sm:inline">Отправить</span>
 			</DenteButton>
 		</form>

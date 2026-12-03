@@ -47,8 +47,8 @@ export function CommunicationsChannelFilterBar({
 						onClick={onOpenOmnichannelHub}
 						data-testid="communications-omnichannel-hub-btn"
 						title="Диалог с пациентом"
+						leftIcon={<MessageSquare className="w-4 h-4 shrink-0" aria-hidden="true" />}
 					>
-						<MessageSquare className="w-4 h-4 shrink-0" aria-hidden="true" />
 						<span>Диалог с пациентом</span>
 					</DenteButton>
 				)}

@@ -54,8 +54,8 @@ export const PatientHeaderBalanceBadge: React.FC<
 			className={`px-3 rounded-xl text-xs font-mono font-bold shrink-0 whitespace-nowrap gap-1.5 shadow-2xs ${badgeColorClasses}`}
 			title={tooltip}
 			data-testid="header-balance-badge"
+			leftIcon={<Wallet size={14} className="shrink-0 opacity-80" />}
 		>
-			<Wallet size={14} className="shrink-0 opacity-80" />
 			<span>{balanceText}</span>
 		</DenteButton>
 	);

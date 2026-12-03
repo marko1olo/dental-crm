@@ -88,8 +88,8 @@ export function VisitConsentsTab(props: VisitConsentsTabProps) {
 						onClick={onOpenInformedConsentModal}
 						data-testid="btn-visit-open-consent-modal"
 						title="Открыть каталог бланков согласий (печать А4 и архив)"
+						leftIcon={<FileText className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<FileText className="w-3.5 h-3.5 shrink-0" />
 						<span>Бланки согласий ИДС</span>
 					</DenteButton>
 					<DenteButton
@@ -99,8 +99,8 @@ export function VisitConsentsTab(props: VisitConsentsTabProps) {
 						onClick={onOpenWarrantyModal}
 						data-testid="btn-visit-warranty-passport"
 						title="Открыть гарантийный паспорт пациента"
+						leftIcon={<Award className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<Award className="w-3.5 h-3.5 shrink-0" />
 						<span>Гарантийный паспорт</span>
 					</DenteButton>
 				</div>
@@ -130,8 +130,8 @@ export function VisitConsentsTab(props: VisitConsentsTabProps) {
 						size="sm"
 						className={`vct-tab-trigger ${activeSubTab === "current" ? "active" : ""}`}
 						onClick={() => setActiveSubTab("current")}
+						leftIcon={<FileCheck className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<FileCheck className="w-3.5 h-3.5 shrink-0" />
 						<span>Актуальные согласия приёма</span>
 						<span className="vct-counter-badge">{itemsWithStatus.length}</span>
 					</DenteButton>
@@ -141,8 +141,8 @@ export function VisitConsentsTab(props: VisitConsentsTabProps) {
 						size="sm"
 						className={`vct-tab-trigger ${activeSubTab === "archive" ? "active" : ""}`}
 						onClick={() => setActiveSubTab("archive")}
+						leftIcon={<History className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<History className="w-3.5 h-3.5 shrink-0" />
 						<span>Архив и гарантии</span>
 						<span className="vct-counter-badge">{archiveList.length}</span>
 					</DenteButton>
@@ -199,8 +199,8 @@ export function VisitConsentsTab(props: VisitConsentsTabProps) {
 						data-legacy-testid="btn-visit-consents-print-043u"
 						title="Печать полного дневника приёма (медицинская карта)"
 						aria-label="Печать медицинской карты"
+						leftIcon={<Printer className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<Printer className="w-3.5 h-3.5 shrink-0" />
 						<span>Печать дневника</span>
 					</DenteButton>
 					<DenteButton
@@ -209,8 +209,8 @@ export function VisitConsentsTab(props: VisitConsentsTabProps) {
 						size="sm"
 						onClick={onOpenWarrantyModal}
 						title="Гарантийный талон и паспорт"
+						leftIcon={<Award className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<Award className="w-3.5 h-3.5 shrink-0" />
 						<span>Гарантии</span>
 					</DenteButton>
 					<DenteButton
@@ -219,8 +219,8 @@ export function VisitConsentsTab(props: VisitConsentsTabProps) {
 						size="sm"
 						onClick={onOpenInformedConsentModal}
 						title="Открыть каталог всех бланков информированных добровольных согласий (ИДС)"
+						leftIcon={<FileText className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<FileText className="w-3.5 h-3.5 shrink-0" />
 						<span>Все бланки ИДС</span>
 					</DenteButton>
 				</div>

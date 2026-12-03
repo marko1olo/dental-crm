@@ -51,12 +51,8 @@ export const MobilePricesEmptyState: React.FC<MobilePricesEmptyStateProps> = ({
 					}}
 					className="w-full min-h-[44px] h-11 px-4 rounded-xl text-sm font-bold shadow-xs gap-2 mt-1"
 					data-testid="btn-mobile-seed-baseline"
+					leftIcon={isSeeding ? <Loader2 className="w-4 h-4 shrink-0 animate-spin" /> : <Sparkles className="w-4 h-4 shrink-0" />}
 				>
-					{isSeeding ? (
-						<Loader2 className="w-4 h-4 shrink-0 animate-spin" />
-					) : (
-						<Sparkles className="w-4 h-4 shrink-0" />
-					)}
 					<span>
 						{isSeeding ? "Наполнение каталога..." : "Заполнить прейскурант (30 услуг)"}
 					</span>

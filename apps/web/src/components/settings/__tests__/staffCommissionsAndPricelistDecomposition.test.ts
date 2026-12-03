@@ -68,8 +68,8 @@ describe("Staff Commissions & Price List Decomposition Invariants", () => {
 
 		for (const role of STAFF_ROLE_BENCHMARKS) {
 			it(`Бенчмарк персонала ${role.roleKey} не содержит эмодзи`, () => {
-				assert.equal(EMOJI_REGEX.test(`${role.roleTitle} ${role.payModel}`), false);
-				assert.ok(role.roleTitle.length > 0);
+				assert.equal(EMOJI_REGEX.test(`${role.title} ${role.payModel}`), false);
+				assert.ok(role.title.length > 0);
 			});
 		}
 	});

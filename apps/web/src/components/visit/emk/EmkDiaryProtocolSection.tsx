@@ -104,8 +104,8 @@ export function EmkDiaryProtocolSection({
 								className="emk-toolbar-btn"
 								data-testid="btn-open-protocols-catalog-diary"
 								title="Открыть полный каталог клинических протоколов (1 142 шаблона)"
+								leftIcon={<BookOpen className="w-3.5 h-3.5 shrink-0 text-[var(--teal)]" />}
 							>
-								<BookOpen className="w-3.5 h-3.5 shrink-0 text-[var(--teal)]" />
 								<span>Каталог протоколов (1 142)</span>
 							</DenteButton>
 						)}

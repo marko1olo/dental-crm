@@ -175,7 +175,7 @@ describe("Red Team Inquisitor 2: Mobile HIG & Touch Ergonomics (Apple HIG & Mand
 				html.includes('data-testid="mobile-tooth-quick-status-sheet-healthy-norm-btn"'),
 				"Must include norm button in sheet footer",
 			);
-			assert.ok(html.includes("✓ Здоров / Интактный (Норма)"), "Must include norm text");
+			assert.ok(html.includes("Здоров / Интактный (Норма)"), "Must include norm text");
 		});
 	});
 });

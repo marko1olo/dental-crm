@@ -1,5 +1,6 @@
 import React, { type ChangeEvent, type KeyboardEvent } from "react";
 import { Bot, Lock, ShieldCheck } from "lucide-react";
+import { DenteButton } from "../../ui";
 
 type TextInputChangeEvent = ChangeEvent<HTMLInputElement | HTMLTextAreaElement>;
 
@@ -169,25 +170,26 @@ export function TelegramConnectionHeaderSection({
 								Telegram-настройки и отправки.
 							</p>
 						) : null}
-						<button
-							className="secondary-button"
+						<DenteButton
+							variant="secondary"
 							type="button"
 							onClick={() => unlockTelegramAdminSession?.(telegramAdminSecretDraft ?? "")}
 							aria-describedby={
 								!adminSecretReady ? "settings-admin-unlock-guidance" : undefined
 							}
 							disabled={!adminSecretReady}
+							leftIcon={<ShieldCheck aria-hidden="true" />}
 						>
-							<ShieldCheck aria-hidden="true" /> Разблокировать
-						</button>
-						<button
-							className="secondary-button"
+							<span>Разблокировать</span>
+						</DenteButton>
+						<DenteButton
+							variant="secondary"
 							type="button"
 							onClick={() => lockTelegramAdminSession?.()}
 							disabled={!telegramAdminSecretSession}
 						>
 							Забыть секрет
-						</button>
+						</DenteButton>
 					</div>
 					<p>
 						{telegramAdminSecretSession

@@ -40,7 +40,7 @@ export function ClinicSignatoryInputs({
 						onChange={(e) => updateClinicProfileDraft("signatoryName", e.target.value)}
 						className="w-full px-3 py-2 rounded-lg border border-[var(--line)] text-sm bg-[var(--paper)] text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-teal-500/30"
 					/>
-					<small className="text-[10px] text-[var(--muted)]">Выводится в блоке «Исполнитель» договоров</small>
+					<small className="text-xs text-[var(--muted)]">Выводится в блоке «Исполнитель» договоров</small>
 				</label>
 
 				<label className="flex flex-col gap-1 text-xs font-medium text-[var(--ink)]">
@@ -50,7 +50,7 @@ export function ClinicSignatoryInputs({
 						value={signatoryTitle} onChange={(e) => updateClinicProfileDraft("signatoryTitle", e.target.value)}
 						className="w-full px-3 py-2 rounded-lg border border-[var(--line)] text-sm bg-[var(--paper)] text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-teal-500/30"
 					/>
-					<small className="text-[10px] text-[var(--muted)]">Действует на основании Устава или листа записи ЕГРИП</small>
+					<small className="text-xs text-[var(--muted)]">Действует на основании Устава или листа записи ЕГРИП</small>
 				</label>
 			</div>
 		</div>

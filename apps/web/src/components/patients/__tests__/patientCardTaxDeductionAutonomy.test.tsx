@@ -24,16 +24,16 @@ describe("PatientCardModal & TaxDeduction Autonomy (FNS Form KND 1151156)", () =
 		);
 
 		assert.ok(
-			html.includes('data-testid="btn-patient-tax-deduction"'),
-			"Must render data-testid='btn-patient-tax-deduction' in header",
+			html.includes('data-testid="btn-patient-header-more"') || html.includes('data-testid="btn-patient-tax-deduction"'),
+			"Must render header 'Ещё' menu trigger or direct tax deduction button in PatientCardModal header",
 		);
 		assert.ok(
-			html.includes("Справка для вычета (13%)"),
-			"Must render button label 'Справка для вычета (13%)'",
+			html.includes("Ещё") || html.includes("Справка для вычета (13%)"),
+			"Must render accessible menu trigger or tax deduction label",
 		);
 		assert.ok(
-			!html.includes('data-testid="btn-patient-tax-deduction" disabled'),
-			"Tax deduction button must never be disabled",
+			!/<button[^>]*data-testid="btn-patient-(?:header-more|tax-deduction)"[^>]*\sdisabled(?:=|\s|>)/.test(html),
+			"Tax deduction / header menu trigger must never be disabled",
 		);
 	});
 

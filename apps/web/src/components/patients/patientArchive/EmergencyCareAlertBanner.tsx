@@ -27,8 +27,8 @@ export const EmergencyCareAlertBanner: React.FC = () => {
 					}}
 					className="min-h-[44px] sm:min-h-[32px] px-3 bg-amber-600 hover:bg-amber-700 border-amber-600 text-white font-bold text-xs gap-1.5 shadow-xs"
 					title="Разрешить запись пациента с острой болью"
+					leftIcon={<Zap size={14} className="text-white shrink-0" aria-hidden="true" />}
 				>
-					<Zap size={14} className="text-white shrink-0" aria-hidden="true" />
 					<span>Экстренная запись (Острая боль / Неотложный приём)</span>
 				</DenteButton>
 			</div>

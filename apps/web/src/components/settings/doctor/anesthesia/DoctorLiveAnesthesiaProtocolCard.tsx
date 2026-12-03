@@ -27,8 +27,8 @@ export function DoctorLiveAnesthesiaProtocolCard({
 					onClick={onCopy}
 					className="text-teal-700 dark:text-teal-300 hover:underline p-0 h-auto min-h-0"
 					title="Скопировать готовый текст для медицинской карты"
+					leftIcon={<Copy size={13} />}
 				>
-					<Copy size={13} />
 					<span>Копировать в карту</span>
 				</DenteButton>
 			</div>

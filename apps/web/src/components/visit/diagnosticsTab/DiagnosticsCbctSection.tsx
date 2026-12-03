@@ -63,8 +63,8 @@ export function DiagnosticsCbctSection({
 							onClick={onOpenRadiologyReferral}
 							className="diag-btn"
 							title="Выписать направление на КЛКТ / ОПТГ / ТРГ"
+							leftIcon={<Scan className="w-3.5 h-3.5 shrink-0 text-[var(--teal)]" />}
 						>
-							<Scan className="w-3.5 h-3.5 shrink-0 text-[var(--teal)]" />
 							<span>Направление на снимок</span>
 						</DenteButton>
 					</div>
@@ -93,8 +93,8 @@ export function DiagnosticsCbctSection({
 							data-testid="btn-add-cbct-service-to-visit"
 							className="diag-btn-teal-soft"
 							title="Добавить услугу КЛКТ (3 800 ₽) в смету приёма"
+							leftIcon={<Receipt className="w-3.5 h-3.5 shrink-0" />}
 						>
-							<Receipt className="w-3.5 h-3.5 shrink-0" />
 							<span>+ КЛКТ в смету (3 800 ₽)</span>
 						</DenteButton>
 
@@ -105,8 +105,8 @@ export function DiagnosticsCbctSection({
 							onClick={onOpenDicomViewer}
 							className="diag-btn"
 							title="Просмотр DICOM / КТ-серии"
+							leftIcon={<ImageIcon className="w-3.5 h-3.5 shrink-0 text-[var(--teal)]" />}
 						>
-							<ImageIcon className="w-3.5 h-3.5 shrink-0 text-[var(--teal)]" />
 							<span>Просмотр DICOM</span>
 						</DenteButton>
 
@@ -118,8 +118,8 @@ export function DiagnosticsCbctSection({
 							data-testid="btn-open-ct-selector"
 							className="diag-btn"
 							title="Клинический КТ-селектор: забор из Загрузок, 2-й монитор, запуск Picasso/Ez3D"
+							leftIcon={<Scan className="w-3.5 h-3.5 shrink-0 text-[var(--teal)]" />}
 						>
-							<Scan className="w-3.5 h-3.5 shrink-0 text-[var(--teal)]" />
 							<span>КТ-селектор</span>
 						</DenteButton>
 
@@ -132,8 +132,8 @@ export function DiagnosticsCbctSection({
 							id="open-visit-cbct-studio-btn"
 							className="diag-btn-teal"
 							title="3D КЛКТ (MPR-срезы и имплантация)"
+							leftIcon={<Activity className="w-3.5 h-3.5 shrink-0" />}
 						>
-							<Activity className="w-3.5 h-3.5 shrink-0" />
 							<span>Открыть 3D КЛКТ</span>
 						</DenteButton>
 
@@ -156,8 +156,8 @@ export function DiagnosticsCbctSection({
 							className="diag-btn"
 							title="Вынести 3D КЛКТ в отдельное окно (второй монитор)"
 							aria-label="В отдельное окно"
+							leftIcon={<ExternalLink className="w-3.5 h-3.5 shrink-0 text-cyan-500" />}
 						>
-							<ExternalLink className="w-3.5 h-3.5 shrink-0 text-cyan-500" />
 							<span>В окно</span>
 						</DenteButton>
 					</div>

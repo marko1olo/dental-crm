@@ -1,5 +1,6 @@
 import { CheckCircle2, RefreshCw } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../../ui";
 
 interface DoctorSnilsInputFormProps {
 	readonly snils: string;
@@ -37,19 +38,16 @@ export const DoctorSnilsInputForm: React.FC<DoctorSnilsInputFormProps> = ({
 					placeholder="000-000-000 00"
 					className="flex-1 text-xs px-2.5 py-1.5 h-9 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] focus:outline-none focus:border-[var(--teal)] transition-colors"
 				/>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={onValidate}
-					className="secondary-button shrink-0 h-9 min-h-[36px] px-3 text-xs font-medium rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer shadow-xs inline-flex items-center gap-1.5"
+					className="shrink-0"
 					data-testid="doctor-snils-validate-btn"
+					leftIcon={isValidating ? <RefreshCw className="w-3.5 h-3.5 animate-spin text-[var(--teal)]" /> : <CheckCircle2 className="w-3.5 h-3.5 text-[var(--teal)]" />}
 				>
-					{isValidating ? (
-						<RefreshCw className="w-3.5 h-3.5 animate-spin text-[var(--teal)]" />
-					) : (
-						<CheckCircle2 className="w-3.5 h-3.5 text-[var(--teal)]" />
-					)}
 					<span>{isValidating ? "Проверка..." : "Проверить"}</span>
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

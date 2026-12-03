@@ -31,8 +31,8 @@ export function EmkScheduleAndAutosaveBadges({
 					className="font-bold shadow-2xs hover:border-[var(--teal)]"
 					data-testid="btn-schedule-next-stage"
 					title="Выбрать ближайшее свободное окно для повторного визита"
+					leftIcon={<Calendar className="w-3.5 h-3.5 shrink-0 text-blue-500" />}
 				>
-					<Calendar className="w-3.5 h-3.5 shrink-0 text-blue-500" />
 					<span className="hidden sm:inline">След. визит</span>
 					<span className="sm:hidden">Окна</span>
 				</DenteButton>

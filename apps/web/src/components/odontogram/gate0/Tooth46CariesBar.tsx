@@ -75,8 +75,8 @@ export const Tooth46CariesBar: React.FC<Tooth46CariesBarProps> = ({
 								title={loc.title}
 								className={
 									active
-										? "!bg-amber-600 !text-white !border-amber-500 shadow-xs"
-										: ""
+										? "max-md:min-w-[44px] bg-amber-600 text-white border-amber-500 shadow-xs"
+										: "max-md:min-w-[44px]"
 								}
 							>
 								{loc.label}

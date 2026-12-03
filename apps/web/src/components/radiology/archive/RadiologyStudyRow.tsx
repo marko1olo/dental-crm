@@ -159,8 +159,8 @@ export const RadiologyStudyRow: React.FC<RadiologyStudyRowProps> = ({
 					className="px-3 text-[13px] hover:border-teal-500 hover:text-teal-600 dark:hover:text-teal-400"
 					data-testid={`btn-control-binding-${study.id}`}
 					title="Контроль привязки к пациенту / смена / отвязка"
+					leftIcon={<Settings className="w-3.5 h-3.5 text-[var(--muted)]" />}
 				>
-					<Settings className="w-3.5 h-3.5 text-[var(--muted)]" />
 					<span>Контроль</span>
 				</DenteButton>
 
@@ -173,8 +173,8 @@ export const RadiologyStudyRow: React.FC<RadiologyStudyRowProps> = ({
 						className="px-3.5 text-[13px] font-semibold"
 						data-testid={`btn-open-studio-${study.id}`}
 						title="Запустить 3D КЛКТ Студию планирования имплантации"
+						leftIcon={<Box className="w-3.5 h-3.5" />}
 					>
-						<Box className="w-3.5 h-3.5" />
 						<span>3D Студия</span>
 					</DenteButton>
 				)}
@@ -188,8 +188,8 @@ export const RadiologyStudyRow: React.FC<RadiologyStudyRowProps> = ({
 						className="px-3 text-[13px] border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
 						data-testid={`btn-open-sensor-${study.id}`}
 						title="Открыть снимок в 2D Рентген-просмотрщике с калибровкой и фильтрами"
+						leftIcon={<Sparkles className="w-3.5 h-3.5 text-emerald-500" />}
 					>
-						<Sparkles className="w-3.5 h-3.5 text-emerald-500" />
 						<span>2D Сенсор</span>
 					</DenteButton>
 				)}
@@ -203,8 +203,8 @@ export const RadiologyStudyRow: React.FC<RadiologyStudyRowProps> = ({
 						className="px-3 text-[13px] hover:border-teal-500"
 						data-testid={`btn-open-viewer-${study.id}`}
 						title="Открыть снимок в просмотрщике"
+						leftIcon={<Eye className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />}
 					>
-						<Eye className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
 						<span>Просмотр</span>
 					</DenteButton>
 				)}

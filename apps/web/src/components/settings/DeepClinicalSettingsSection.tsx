@@ -145,8 +145,8 @@ export function DeepClinicalSettingsSection() {
 					variant={activeSubTab === "protocols" ? "primary" : "ghost"}
 					size="sm"
 					onClick={() => setActiveSubTab("protocols")}
+					leftIcon={<FileText size={15} aria-hidden="true" />}
 				>
-					<FileText size={15} aria-hidden="true" />
 					<span>Протоколы ЭМК и ИДС</span>
 				</DenteButton>
 				<DenteButton
@@ -154,8 +154,8 @@ export function DeepClinicalSettingsSection() {
 					variant={activeSubTab === "warehouse" ? "primary" : "ghost"}
 					size="sm"
 					onClick={() => setActiveSubTab("warehouse")}
+					leftIcon={<Package size={15} aria-hidden="true" />}
 				>
-					<Package size={15} aria-hidden="true" />
 					<span>Склад и техкарты</span>
 				</DenteButton>
 				<DenteButton
@@ -163,8 +163,8 @@ export function DeepClinicalSettingsSection() {
 					variant={activeSubTab === "intercom" ? "primary" : "ghost"}
 					size="sm"
 					onClick={() => setActiveSubTab("intercom")}
+					leftIcon={<Radio size={15} aria-hidden="true" />}
 				>
-					<Radio size={15} aria-hidden="true" />
 					<span>Интерком и ассистенты</span>
 				</DenteButton>
 				<DenteButton
@@ -172,8 +172,8 @@ export function DeepClinicalSettingsSection() {
 					variant={activeSubTab === "fiscal" ? "primary" : "ghost"}
 					size="sm"
 					onClick={() => setActiveSubTab("fiscal")}
+					leftIcon={<ShieldCheck size={15} aria-hidden="true" />}
 				>
-					<ShieldCheck size={15} aria-hidden="true" />
 					<span>Касса и автономия</span>
 				</DenteButton>
 			</div>

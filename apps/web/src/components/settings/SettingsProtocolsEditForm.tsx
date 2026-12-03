@@ -1,6 +1,7 @@
 import type React from "react";
 import type { ProtocolTemplate } from "@dental/shared";
 import { Check, ClipboardCheck } from "lucide-react";
+import { DenteButton } from "../ui";
 import {
 	ICD10_CLINICAL_PRESETS,
 	PROTOCOL_CLINICAL_SNIPPETS,
@@ -116,23 +117,25 @@ export const SettingsProtocolsEditForm: React.FC<
 						/>
 						<div className="flex items-center gap-1 flex-wrap">
 							{[15, 30, 45, 60, 90, 120].map((mins) => (
-								<button
+								<DenteButton
 									key={mins}
 									type="button"
+									variant={editForm.defaultDurationMinutes === mins ? "secondary" : "ghost"}
+									size="sm"
 									onClick={() =>
 										setEditForm((prev) => ({
 											...prev,
 											defaultDurationMinutes: mins,
 										}))
 									}
-									className={`px-2 py-0.5 rounded text-[11px] font-bold border transition-all cursor-pointer ${
+									className={`!h-7 !min-h-0 px-2 py-0.5 text-[11px] font-bold ${
 										editForm.defaultDurationMinutes === mins
-											? "bg-[var(--teal)] text-white border-[var(--teal)]"
-											: "bg-[var(--paper-soft)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--teal)]"
+											? "border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--teal-dark)]"
+											: ""
 									}`}
 								>
 									{mins} мин
-								</button>
+								</DenteButton>
 							))}
 						</div>
 					</div>
@@ -140,7 +143,7 @@ export const SettingsProtocolsEditForm: React.FC<
 			</div>
 
 			<div style={{ marginTop: "1rem" }} className="space-y-4">
-				{/* МКБ-10 автоподстановка (быстрый выбор в 1 клик) */}
+				{/* МКБ-10 автоподстановка */}
 				<label className="dente-label">
 					<div className="flex items-center justify-between flex-wrap gap-1 mb-1.5">
 						<span className="font-bold">
@@ -155,28 +158,30 @@ export const SettingsProtocolsEditForm: React.FC<
 							const currentHints = editForm.diagnosisHints || [];
 							const isSelected = currentHints.includes(icd.code);
 							return (
-								<button
+								<DenteButton
 									key={icd.code}
 									type="button"
+									variant={isSelected ? "secondary" : "ghost"}
+									size="sm"
 									onClick={() => {
 										const next = isSelected
 											? currentHints.filter((c) => c !== icd.code)
 											: [...currentHints, icd.code];
 										setEditForm((prev) => ({ ...prev, diagnosisHints: next }));
 									}}
-									className={`min-h-[30px] px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+									className={`!h-auto min-h-[30px] px-2.5 py-1 text-xs ${
 										isSelected
-											? "bg-[var(--teal)] text-white border-[var(--teal)] shadow-2xs font-bold"
-											: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--teal)]"
+											? "border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--teal-dark)] font-bold"
+											: "bg-[var(--paper)] border-[var(--line)]"
 									}`}
 									title={`${icd.code}: ${icd.title}`}
+									rightIcon={isSelected ? <Check size={12} className="stroke-[3]" /> : undefined}
 								>
 									<span className="font-mono">{icd.code}</span>
 									<span className="text-[10px] opacity-90 hidden sm:inline">
 										{icd.title}
 									</span>
-									{isSelected && <Check size={12} className="stroke-[3]" />}
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>
@@ -190,15 +195,17 @@ export const SettingsProtocolsEditForm: React.FC<
 							{PROTOCOL_CLINICAL_SNIPPETS.filter(
 								(s) => s.targetField === "complaintPrompt",
 							).map((s) => (
-								<button
+								<DenteButton
 									key={s.id}
 									type="button"
+									variant="secondary"
+									size="sm"
 									onClick={() => onAppendSnippet(s)}
-									className="px-2 py-0.5 rounded text-[10px] font-semibold bg-[var(--paper-soft)] border border-[var(--line)] hover:border-[var(--teal)] text-[var(--ink)] cursor-pointer"
+									className="!h-6 !min-h-0 px-2 py-0.5 text-[10px] font-semibold"
 									title="Добавить готовый текст жалоб"
 								>
 									+ {s.label}
-								</button>
+								</DenteButton>
 							))}
 						</div>
 					</div>
@@ -243,15 +250,17 @@ export const SettingsProtocolsEditForm: React.FC<
 						{PROTOCOL_CLINICAL_SNIPPETS.filter(
 							(s) => s.targetField === "treatmentPlanTemplate",
 						).map((s) => (
-							<button
+							<DenteButton
 								key={s.id}
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={() => onAppendSnippet(s)}
-								className="px-2 py-1 rounded text-[10px] font-semibold bg-[var(--paper)] border border-[var(--line)] hover:border-[var(--teal)] text-[var(--ink)] cursor-pointer shadow-2xs"
+								className="!h-6 !min-h-0 px-2 py-0.5 text-[10px] font-semibold"
 								title={`Вставить: ${s.text}`}
 							>
 								+ {s.label}
-							</button>
+							</DenteButton>
 						))}
 					</div>
 					<textarea
@@ -268,23 +277,24 @@ export const SettingsProtocolsEditForm: React.FC<
 				</label>
 			</div>
 
-			<div style={{ marginTop: "2rem", display: "flex", gap: "1rem" }}>
-				<button
+			<div className="mt-8 flex gap-4">
+				<DenteButton
 					type="button"
-					className="primary-button"
+					variant="primary"
+					clinicalAutonomy={false}
 					onClick={onSave}
 					disabled={loading}
 				>
 					{loading ? "Сохранение..." : "Сохранить"}
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
-					className="secondary-button"
+					variant="secondary"
 					onClick={onCancel}
 					disabled={loading}
 				>
 					Отмена
-				</button>
+				</DenteButton>
 			</div>
 		</section>
 	);

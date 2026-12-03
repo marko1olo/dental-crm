@@ -69,8 +69,8 @@ export const ChairsideBillingItemRow: React.FC<ChairsideBillingItemRowProps> = (
 							title="Оформить по 100% гарантии (0 ₽)"
 							className={`h-7 px-2.5 text-xs font-bold ${item.isWarranty ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs" : "hover:border-emerald-400 text-emerald-700 dark:text-emerald-300"}`}
 							data-testid={`btn-warranty-toggle-${item.id}`}
+							leftIcon={<ShieldCheck className="w-3 h-3 shrink-0" />}
 						>
-							<ShieldCheck className="w-3 h-3 shrink-0" />
 							<span>{item.isWarranty ? "Гарантия 100% (0 ₽)" : "По гарантии"}</span>
 						</DenteButton>
 						{(item.labOrderNumber || item.code804n?.startsWith("A16.07.004")) && (
@@ -81,8 +81,8 @@ export const ChairsideBillingItemRow: React.FC<ChairsideBillingItemRowProps> = (
 								onClick={() => setIsFittingDone((p) => !p)}
 								className={`h-7 px-2.5 text-xs font-bold ${isFittingDone ? "bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs" : "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700 hover:bg-emerald-100"}`}
 								data-testid={`chairside-confirm-fitting-btn-${item.id}`}
+								leftIcon={<Check className="w-3 h-3 shrink-0" />}
 							>
-								<Check className="w-3 h-3 shrink-0" />
 								<span>{isFittingDone ? "✓ Примерка выполнена" : "Подтвердить примерку"}</span>
 							</DenteButton>
 						)}

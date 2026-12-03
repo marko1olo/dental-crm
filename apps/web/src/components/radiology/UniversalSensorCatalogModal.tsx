@@ -244,8 +244,8 @@ export const UniversalSensorCatalogModal: React.FC<UniversalSensorCatalogModalPr
 											className="px-2.5 text-xs font-semibold gap-1.5"
 											title="Проверить отклик сенсора"
 											data-testid={`btn-test-sensor-${sensor.id}`}
+											leftIcon={<Activity size={13} className={`shrink-0 ${isTesting ? "animate-spin text-teal-400" : "text-emerald-400"}`} />}
 										>
-											<Activity size={13} className={`shrink-0 ${isTesting ? "animate-spin text-teal-400" : "text-emerald-400"}`} />
 											<span>{isTesting ? "Проверка..." : "Тест"}</span>
 										</DenteButton>
 

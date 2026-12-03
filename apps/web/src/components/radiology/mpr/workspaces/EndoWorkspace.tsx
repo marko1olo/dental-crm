@@ -249,8 +249,8 @@ export const EndoWorkspace: React.FC<EndoWorkspaceProps> = ({
 						}`}
 						title="Открыть/скрыть 3D Эндодонтический Компас (фоновый воркер-расчет)"
 						data-testid="cbct-endo-compass-toggle-btn"
+						leftIcon={<Compass className="w-3.5 h-3.5 text-cyan-400 shrink-0" />}
 					>
-						<Compass className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
 						<span>Компас 3D</span>
 						<span className="text-[10px] px-1 py-0.2 rounded bg-zinc-900 border border-zinc-700/80 text-zinc-300 font-mono">
 							{compassData ? `${compassData.canals.length} к.` : "Воркер"}
@@ -264,8 +264,8 @@ export const EndoWorkspace: React.FC<EndoWorkspaceProps> = ({
 						className="h-7 min-h-0 px-2.5 py-0.5 rounded text-xs font-medium gap-1.5 bg-emerald-950/70 hover:bg-emerald-900 text-emerald-300 hover:text-emerald-200 border-emerald-700/60"
 						title="Добавить услуги эндодонтии в план лечения пациента"
 						data-testid="cbct-endo-export-plan-btn"
+						leftIcon={isPlanAdded ? <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> : <FilePlus className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
 					>
-						{isPlanAdded ? <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> : <FilePlus className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
 						<span>{isPlanAdded ? "В плане" : "+ В план"}</span>
 					</DenteButton>
 
@@ -276,8 +276,8 @@ export const EndoWorkspace: React.FC<EndoWorkspaceProps> = ({
 						className="h-7 min-h-0 px-2.5 py-0.5 rounded text-xs font-medium gap-1.5"
 						title="Перенести данные срезов эндодонтии в медицинскую карту приёма"
 						data-testid="cbct-endo-copy-emr-btn"
+						leftIcon={isCopied ? <Check className="w-3.5 h-3.5 shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
 					>
-						{isCopied ? <Check className="w-3.5 h-3.5 shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
 						<span>{isCopied ? "Перенесено" : "В медкарту"}</span>
 					</DenteButton>
 				</div>
@@ -373,8 +373,8 @@ export const EndoWorkspace: React.FC<EndoWorkspaceProps> = ({
 							}`}
 							data-testid="cbct-endo-mode-volume3d"
 							title="3D куб зуба: высокоточный трехмерный воксельный зум верхушки корня"
+							leftIcon={<Box className="w-3 h-3 text-zinc-400 shrink-0" />}
 						>
-							<Box className="w-3 h-3 text-zinc-400 shrink-0" />
 							<span>3D Куб</span>
 						</DenteButton>
 						<DenteButton
@@ -388,8 +388,8 @@ export const EndoWorkspace: React.FC<EndoWorkspaceProps> = ({
 							}`}
 							data-testid="cbct-endo-mode-crosssection"
 							title="Кросс-секция: ортогональный поперечный срез канала зуба"
+							leftIcon={<Layers className="w-3 h-3 text-zinc-400 shrink-0" />}
 						>
-							<Layers className="w-3 h-3 text-zinc-400 shrink-0" />
 							<span>Кросс-секция</span>
 						</DenteButton>
 					</div>

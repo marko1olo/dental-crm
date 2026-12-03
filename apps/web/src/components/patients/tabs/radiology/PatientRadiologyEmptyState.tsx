@@ -28,8 +28,8 @@ export const PatientRadiologyEmptyState: React.FC<PatientRadiologyEmptyStateProp
 				size="sm"
 				onClick={onUpload}
 				className="mt-1"
+				leftIcon={<UploadCloud className="w-4 h-4 shrink-0" />}
 			>
-				<UploadCloud className="w-4 h-4 shrink-0" />
 				<span>Загрузить исследование</span>
 			</DenteButton>
 		</div>

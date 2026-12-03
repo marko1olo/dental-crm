@@ -63,13 +63,11 @@ export function ClinicalProcedureCard({
 			</div>
 
 			<div className="flex items-center gap-1.5 pt-2 border-t border-[var(--glass-border)] mt-auto">
-				<DenteButton type="button" variant="secondary" size="sm" onClick={() => onApplyFull(proc)} className="dark:bg-white/5 flex-1" title="Вставка всех этапов" data-testid={`btn-apply-full-proc-${proc.id}`}>
-					<Zap className="w-3.5 h-3.5 shrink-0" />
+				<DenteButton type="button" variant="secondary" size="sm" onClick={() => onApplyFull(proc)} className="dark:bg-white/5 flex-1" title="Вставка всех этапов" data-testid={`btn-apply-full-proc-${proc.id}`} leftIcon={<Zap className="w-3.5 h-3.5 shrink-0" />}>
 					<span>Применить</span>
 				</DenteButton>
-				<DenteButton type="button" variant="secondary" size="sm" onClick={() => onToggleExpand(proc.id)} className={`font-semibold gap-1 shrink-0 ${isExpanded ? "border-[var(--teal)] bg-[var(--teal-soft)] text-[var(--teal-dark)]" : "border-[var(--glass-border)] bg-[var(--paper-soft)] hover:bg-[var(--paper)]"}`} title="Посмотреть текст разделов" aria-label={isExpanded ? "Свернуть" : "Развернуть детали"}>
+				<DenteButton type="button" variant="secondary" size="sm" onClick={() => onToggleExpand(proc.id)} className={`font-semibold gap-1 shrink-0 ${isExpanded ? "border-[var(--teal)] bg-[var(--teal-soft)] text-[var(--teal-dark)]" : "border-[var(--glass-border)] bg-[var(--paper-soft)] hover:bg-[var(--paper)]"}`} title="Посмотреть текст разделов" aria-label={isExpanded ? "Свернуть" : "Развернуть детали"} rightIcon={isExpanded ? <ChevronUp className="w-3.5 h-3.5 shrink-0" /> : <ChevronDown className="w-3.5 h-3.5 shrink-0" />}>
 					<span>{isExpanded ? "Свернуть" : "Детали"}</span>
-					{isExpanded ? <ChevronUp className="w-3.5 h-3.5 shrink-0" /> : <ChevronDown className="w-3.5 h-3.5 shrink-0" />}
 				</DenteButton>
 			</div>
 

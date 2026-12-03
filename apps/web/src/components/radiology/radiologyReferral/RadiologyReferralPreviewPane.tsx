@@ -47,8 +47,8 @@ export function RadiologyReferralPreviewPane({
 						className="h-7 min-h-0 gap-1 px-2.5 py-1 text-xs font-semibold hover:border-[var(--teal)]"
 						title="Копировать текст направления"
 						data-testid="btn-copy-referral-text"
+						leftIcon={<Copy className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<Copy className="w-3.5 h-3.5 shrink-0" />
 						<span>Текст</span>
 					</DenteButton>
 					<span className="text-xs font-mono font-bold text-[var(--teal)]">{referralNumber}</span>

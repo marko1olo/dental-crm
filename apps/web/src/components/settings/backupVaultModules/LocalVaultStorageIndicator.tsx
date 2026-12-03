@@ -128,11 +128,11 @@ export const LocalVaultStorageIndicator: React.FC<
 					disabled={isCheckingIntegrity}
 					className="touch-manipulation"
 					data-testid="refresh-storage-quota-btn"
-				>
-					<RefreshCw
+					leftIcon={<RefreshCw
 						size={14}
 						className={isCheckingIntegrity ? "spin-animation" : ""}
-					/>
+					/>}
+				>
 					<span>{isCheckingIntegrity ? "Сверка..." : "Сверить квоту"}</span>
 				</DenteButton>
 			</div>

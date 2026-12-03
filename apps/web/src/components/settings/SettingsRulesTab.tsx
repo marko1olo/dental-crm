@@ -22,6 +22,7 @@ import "./SettingsRulesTab.css";
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
 import { useWorkspaceProfile } from "../../hooks/useWorkspaceProfile";
 import { useSettingsDerivations } from "../../useSettingsDerivations";
+import { DenteButton } from "../ui";
 import { SettingsModuleDisabled } from "./SettingsModuleDisabled";
 import { CLINICAL_RULES_GATE } from "./settingsModuleGate";
 
@@ -323,14 +324,16 @@ export function SettingsRulesTab() {
 							Действие правила
 							<div className="rules-chip-group">
 								{typedClinicalRuleActions.map((action) => (
-									<button
+									<DenteButton
 										key={action}
 										type="button"
+										variant={newRuleAction === action ? "secondary" : "ghost"}
+										size="sm"
 										className={`rules-chip ${newRuleAction === action ? "active" : ""}`}
 										onClick={() => setNewRuleAction?.(action)}
 									>
 										{typedClinicalRuleActionLabels[action]}
-									</button>
+									</DenteButton>
 								))}
 							</div>
 						</div>
@@ -341,14 +344,16 @@ export function SettingsRulesTab() {
 							Уровень строгости
 							<div className="rules-chip-group">
 								{typedClinicalRuleSeverities.map((severity) => (
-									<button
+									<DenteButton
 										key={severity}
 										type="button"
+										variant={newRuleSeverity === severity ? "secondary" : "ghost"}
+										size="sm"
 										className={`rules-chip ${newRuleSeverity === severity ? "active" : ""}`}
 										onClick={() => setNewRuleSeverity?.(severity)}
 									>
 										{typedClinicalRuleSeverityLabels[severity]}
-									</button>
+									</DenteButton>
 								))}
 							</div>
 						</div>
@@ -474,14 +479,16 @@ export function SettingsRulesTab() {
 								"Проверьте аллергию",
 								"Требуется согласие",
 							].map((chip) => (
-								<button
+								<DenteButton
 									key={chip}
 									type="button"
+									variant="ghost"
+									size="sm"
 									className="rules-chip"
 									onClick={() => setNewRuleWarningText?.(chip)}
 								>
 									{chip}
-								</button>
+								</DenteButton>
 							))}
 						</div>
 					</div>
@@ -503,36 +510,32 @@ export function SettingsRulesTab() {
 								"Без этого нет гарантии",
 								"Для вашей безопасности",
 							].map((chip) => (
-								<button
+								<DenteButton
 									key={chip}
 									type="button"
+									variant="ghost"
+									size="sm"
 									className="rules-chip"
 									onClick={() => setNewRulePatientText?.(chip)}
 								>
 									{chip}
-								</button>
+								</DenteButton>
 							))}
 						</div>
 					</div>
 
-					<div
-						className="rules-builder-group full-width"
-						style={{ marginTop: "12px" }}
-					>
-						<button
-							className="primary-button"
-							style={{
-								alignSelf: "flex-start",
-								padding: "0 24px",
-								height: "44px",
-							}}
+					<div className="rules-builder-group full-width mt-3">
+						<DenteButton
+							variant="primary"
+							clinicalAutonomy={false}
+							className="self-start px-6 min-h-[44px] sm:min-h-[36px]"
 							type="button"
 							onClick={createClinicalRuleFromSettings}
 							disabled={isClinicalRuleSaving}
+							leftIcon={<ShieldCheck size={18} />}
 						>
-							<ShieldCheck size={18} style={{ marginRight: "8px" }} />
-							{isClinicalRuleSaving ? "Сохраняю..." : "Создать правило"}
-						</button>
+							<span>{isClinicalRuleSaving ? "Сохраняю..." : "Создать правило"}</span>
+						</DenteButton>
 					</div>
 				</div>
 			</section>
@@ -606,33 +609,36 @@ export function SettingsRulesTab() {
 							</div>
 
 							<div className="premium-rule-actions">
-								<button
-									className="secondary-button btn--sm"
+								<DenteButton
+									variant="secondary"
+									size="sm"
 									type="button"
 									onClick={() => toggleClinicalRule?.(rule.id, !rule.active)}
 									disabled={isClinicalRuleSaving}
 								>
 									{rule.active ? (
 										<>
-											<PowerOff size={14} style={{ marginRight: "6px" }} />{" "}
-											Выключить
+											<PowerOff size={14} />
+											<span>Выключить</span>
 										</>
 									) : (
 										<>
-											<Power size={14} style={{ marginRight: "6px" }} />{" "}
-											Включить
+											<Power size={14} />
+											<span>Включить</span>
 										</>
 									)}
-								</button>
-								<button
-									className="icon-button text-rose-500 hover:text-rose-600 dark:text-rose-400"
+								</DenteButton>
+								<DenteButton
+									variant="destructive-ghost"
+									size="sm"
 									type="button"
 									onClick={() => removeClinicalRule?.(rule.id)}
 									disabled={isClinicalRuleSaving}
 									title="Удалить правило"
+									aria-label="Удалить правило"
 								>
 									<Trash2 size={16} />
-								</button>
+								</DenteButton>
 							</div>
 						</article>
 					))}

@@ -56,8 +56,8 @@ export const FormulaHeaderBar: React.FC<FormulaHeaderBarProps> = React.memo(
 										? "bg-[var(--paper-strong)] text-[var(--ink)] shadow-2xs font-bold"
 										: "text-[var(--muted)] hover:text-[var(--ink)]"
 								}`}
+								leftIcon={mode === "pediatric" ? <ToothDeciduous className="w-3.5 h-3.5 text-amber-500" /> : undefined}
 							>
-								{mode === "pediatric" && <ToothDeciduous className="w-3.5 h-3.5 text-amber-500" />}
 								<span>
 									{mode === "adult"
 										? "Взрослая (11–48)"
@@ -112,8 +112,8 @@ export const FormulaHeaderBar: React.FC<FormulaHeaderBarProps> = React.memo(
 						onClick={onMarkIntact}
 						className="border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/10 gap-1.5 whitespace-nowrap"
 						title="Физиологическая норма: отметить всю зубную формулу санированной (интактной)"
+						leftIcon={<ShieldCheck className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<ShieldCheck className="w-3.5 h-3.5 shrink-0" />
 						<span>✓ Все интактны / норма</span>
 					</DenteButton>
 

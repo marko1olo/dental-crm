@@ -25,8 +25,8 @@ export function DoctorMaterialsLiveSnippetCard({
 					onClick={onCopy}
 					className="text-teal-700 dark:text-teal-300 hover:underline h-auto min-h-0 p-0"
 					title="Скопировать готовый текст для медкарты"
+					leftIcon={<Copy size={12} />}
 				>
-					<Copy size={12} />
 					<span>Копировать</span>
 				</DenteButton>
 			</div>

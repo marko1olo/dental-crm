@@ -23,6 +23,7 @@ import {
 	ZoomIn,
 	ZoomOut,
 } from "lucide-react";
+import { DenteButton } from "../../ui";
 import { importRowStatusLabels } from "./constants";
 import "../../../styles/modules/dicom-capabilities.css";
 import "../../../styles/modules/dicom-workstation.css";
@@ -170,7 +171,9 @@ export function MigrationDicomViewerSection({
 								className="dicom-first-frame-tools"
 								aria-label="Инструменты предпросмотра первого среза"
 							>
-								<button
+								<DenteButton
+									variant="ghost"
+									size="sm"
 									className="viewer-tool-button"
 									type="button"
 									title="Повернуть влево"
@@ -183,8 +186,10 @@ export function MigrationDicomViewerSection({
 									}
 								>
 									<RotateCcw aria-hidden="true" />
-								</button>
-								<button
+								</DenteButton>
+								<DenteButton
+									variant="ghost"
+									size="sm"
 									className="viewer-tool-button"
 									type="button"
 									title="Повернуть вправо"
@@ -197,8 +202,10 @@ export function MigrationDicomViewerSection({
 									}
 								>
 									<RotateCw aria-hidden="true" />
-								</button>
-								<button
+								</DenteButton>
+								<DenteButton
+									variant="ghost"
+									size="sm"
 									className={`viewer-tool-button ${typedDicomFirstFrameViewerState.flipHorizontal ? "active" : ""}`}
 									type="button"
 									title="Отразить"
@@ -212,8 +219,10 @@ export function MigrationDicomViewerSection({
 									}
 								>
 									<FlipHorizontal aria-hidden="true" />
-								</button>
-								<button
+								</DenteButton>
+								<DenteButton
+									variant="ghost"
+									size="sm"
 									className={`viewer-tool-button ${typedDicomFirstFrameViewerState.inverted ? "active" : ""}`}
 									type="button"
 									title="Инвертировать"
@@ -227,8 +236,10 @@ export function MigrationDicomViewerSection({
 									}
 								>
 									+/-
-								</button>
-								<button
+								</DenteButton>
+								<DenteButton
+									variant="ghost"
+									size="sm"
 									className="viewer-tool-button"
 									type="button"
 									title="Уменьшить"
@@ -241,8 +252,10 @@ export function MigrationDicomViewerSection({
 									}
 								>
 									<ZoomOut aria-hidden="true" />
-								</button>
-								<button
+								</DenteButton>
+								<DenteButton
+									variant="ghost"
+									size="sm"
 									className="viewer-tool-button"
 									type="button"
 									title="Увеличить"
@@ -255,8 +268,10 @@ export function MigrationDicomViewerSection({
 									}
 								>
 									<ZoomIn aria-hidden="true" />
-								</button>
-								<button
+								</DenteButton>
+								<DenteButton
+									variant="ghost"
+									size="sm"
 									className="viewer-tool-button"
 									type="button"
 									title="Сбросить"
@@ -268,7 +283,7 @@ export function MigrationDicomViewerSection({
 									}
 								>
 									<RefreshCw aria-hidden="true" />
-								</button>
+								</DenteButton>
 							</div>
 							{dicomFirstFrameSelectableCount > 1 &&
 							typeof dicomFirstFrameCurrentIndex === "number" ? (
@@ -276,7 +291,9 @@ export function MigrationDicomViewerSection({
 									className="dicom-first-frame-slice-controls"
 									data-testid="dicom-first-frame-slice-controls"
 								>
-									<button
+									<DenteButton
+										variant="ghost"
+										size="sm"
 										className="viewer-tool-button"
 										type="button"
 										title="Предыдущий срез"
@@ -289,7 +306,7 @@ export function MigrationDicomViewerSection({
 										}
 									>
 										<ChevronLeft aria-hidden="true" />
-									</button>
+									</DenteButton>
 									<label>
 										<span>
 											Срез {dicomFirstFrameCurrentIndex + 1} /{" "}
@@ -308,7 +325,9 @@ export function MigrationDicomViewerSection({
 											}
 										/>
 									</label>
-									<button
+									<DenteButton
+										variant="ghost"
+										size="sm"
 										className="viewer-tool-button"
 										type="button"
 										title="Следующий срез"
@@ -321,7 +340,7 @@ export function MigrationDicomViewerSection({
 										}
 									>
 										<ChevronRight aria-hidden="true" />
-									</button>
+									</DenteButton>
 									{dicomFirstFrameLandmarkSlices.length ? (
 										<div
 											role="toolbar"
@@ -331,7 +350,9 @@ export function MigrationDicomViewerSection({
 										>
 											{dicomFirstFrameLandmarkSlices.map(
 												({ label, targetIndex }) => (
-													<button
+													<DenteButton
+														variant={dicomFirstFrameCurrentIndex === targetIndex ? "primary" : "secondary"}
+														size="sm"
 														className={
 															dicomFirstFrameCurrentIndex === targetIndex
 																? "active"
@@ -351,7 +372,7 @@ export function MigrationDicomViewerSection({
 													>
 														{label}
 														<small>{targetIndex + 1}</small>
-													</button>
+													</DenteButton>
 												),
 											)}
 										</div>
@@ -444,7 +465,9 @@ export function MigrationDicomViewerSection({
 			/>
 
 			<div className="import-tool-row">
-				<button
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					className="secondary-button"
 					type="button"
 					onClick={() => {
@@ -458,28 +481,37 @@ export function MigrationDicomViewerSection({
 						setDicomFolderSeriesScan(null);
 						setDicomFolderWorkupPlan(null);
 					}}
+					leftIcon={<FileCheck2 aria-hidden="true" />}
 				>
-					<FileCheck2 aria-hidden="true" /> Пример КТ/ОПТГ/ТРГ
-				</button>
-				<button
+					Пример КТ/ОПТГ/ТРГ
+				
+				</DenteButton>
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					className="secondary-button"
 					type="button"
 					onClick={() => void previewDicomSeries()}
 					disabled={isDicomSeriesPreviewLoading || !imagingImportInputReady}
+					leftIcon={<Layers3 aria-hidden="true" />}
 				>
-					<Layers3 aria-hidden="true" />{" "}
+					{" "}
 					{isDicomSeriesPreviewLoading ? "Группирую" : "Проверить серии"}
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
+					variant="primary"
+					clinicalAutonomy={false}
+					size="sm"
 					className="primary-button"
 					type="button"
 					onClick={previewImagingImport}
 					disabled={isImagingImportLoading || !imagingImportInputReady}
 					aria-busy={isImagingImportLoading || undefined}
+					leftIcon={<UploadCloud aria-hidden="true" />}
 				>
-					<UploadCloud aria-hidden="true" />{" "}
+					{" "}
 					{isImagingImportLoading ? "Проверяю" : "Проверить снимки"}
-				</button>
+				</DenteButton>
 			</div>
 
 			{!imagingImportInputReady ? (
@@ -573,7 +605,9 @@ export function MigrationDicomViewerSection({
 						<span>{typedImagingImportPreview.blockedRows} к исправлению</span>
 					</div>
 					<div className="import-actions">
-						<button
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							className="secondary-button"
 							type="button"
 							onClick={commitImagingImport}
@@ -583,10 +617,11 @@ export function MigrationDicomViewerSection({
 								typedImagingImportPreview.readyRows === 0
 							}
 							aria-busy={isImagingImportCommitting || undefined}
+							leftIcon={<CheckCircle2 aria-hidden="true" />}
 						>
-							<CheckCircle2 aria-hidden="true" />{" "}
+							{" "}
 							{isImagingImportCommitting ? "Записываю" : "Привязать готовые"}
-						</button>
+						</DenteButton>
 						{imagingImportCommit ? (
 							<span>
 								Привязано: {imagingImportCommit.importedCount}. Пропущено:{" "}

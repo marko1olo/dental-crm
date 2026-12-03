@@ -154,8 +154,8 @@ export const PatientPhotosTab: React.FC<PatientPhotosTabProps> = ({
 						onClick={onOpenPhotoStudio}
 						className="rounded-xl shadow-xs"
 						data-testid="open-photo-protocol-modal-btn"
+						leftIcon={<Camera className="w-4 h-4 shrink-0" />}
 					>
-						<Camera className="w-4 h-4 shrink-0" />
 						<span>Открыть студию фотопротокола</span>
 					</DenteButton>
 				</div>
@@ -185,8 +185,8 @@ export const PatientPhotosTab: React.FC<PatientPhotosTabProps> = ({
 							size="md"
 							onClick={onOpenPhotoStudio}
 							className="rounded-xl shadow-xs"
+							leftIcon={<Sparkles className="w-4 h-4 shrink-0" />}
 						>
-							<Sparkles className="w-4 h-4 shrink-0" />
 							<span>Загрузить первые снимки</span>
 						</DenteButton>
 					</div>

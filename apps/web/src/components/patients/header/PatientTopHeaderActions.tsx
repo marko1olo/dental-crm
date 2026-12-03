@@ -54,8 +54,8 @@ export function PatientTopHeaderActions({
 				className="min-h-[44px] sm:min-h-[34px] sm:h-8.5 px-3.5 text-xs font-semibold gap-1.5 shrink-0"
 				title="Записать пациента в расписание приёма"
 				data-testid="patient-card-book-appointment-btn"
+				leftIcon={<Plus size={13} className="text-[var(--primary)] shrink-0" />}
 			>
-				<Plus size={13} className="text-[var(--primary)] shrink-0" />
 				<span>Записать на приём</span>
 			</DenteButton>
 
@@ -67,8 +67,8 @@ export function PatientTopHeaderActions({
 				className="min-h-[44px] sm:min-h-[34px] sm:h-8.5 px-3 font-bold text-xs gap-1.5 shrink-0"
 				title="Начать амбулаторный приём пациента"
 				data-testid="patient-card-open-visit-btn"
+				leftIcon={<Stethoscope size={13} className="text-[var(--teal)] shrink-0" />}
 			>
-				<Stethoscope size={13} className="text-[var(--teal)] shrink-0" />
 				<span>Начать приём</span>
 			</DenteButton>
 
@@ -80,8 +80,8 @@ export function PatientTopHeaderActions({
 				className="min-h-[44px] sm:min-h-[34px] sm:h-8.5 px-2.5 font-bold text-xs gap-1.5 hover:border-[var(--teal)] shrink-0"
 				title="Открыть чат WhatsApp с пациентом"
 				data-testid="patient-card-whatsapp-btn"
+				leftIcon={<MessageSquare size={13} className="text-emerald-600 dark:text-emerald-400 shrink-0" />}
 			>
-				<MessageSquare size={13} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
 				<span>WhatsApp</span>
 			</DenteButton>
 

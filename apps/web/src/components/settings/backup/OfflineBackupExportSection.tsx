@@ -194,8 +194,8 @@ export const OfflineBackupExportSection: React.FC<
 						disabled={isExporting}
 						data-testid="btn-create-backup"
 						className="touch-manipulation whitespace-nowrap"
+						leftIcon={<Download size={15} />}
 					>
-						<Download size={15} />
 						<span>
 							{isExporting ? "Создание архива..." : "Создать резервную копию"}
 						</span>
@@ -207,8 +207,8 @@ export const OfflineBackupExportSection: React.FC<
 						onClick={() => handleExport(true)}
 						disabled={isExporting}
 						className="touch-manipulation whitespace-nowrap"
+						leftIcon={<HardDrive size={14} />}
 					>
-						<HardDrive size={14} />
 						<span>Сохранить на диск / USB (.dente)</span>
 					</DenteButton>
 				</div>

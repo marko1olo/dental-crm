@@ -47,16 +47,16 @@ export const DoctorShiftNextAppointmentHero: React.FC<DoctorShiftNextAppointment
 						onStartNextAppointment(nextAppointmentPatient.id);
 					}
 				}}
+				leftIcon={<ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />}
 			>
-				<ClipboardCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
 				<span>Начать приём</span>
 			</DenteButton>
 			<DenteButton
 				variant="secondary"
 				type="button"
 				onClick={onOpenSchedule}
+				leftIcon={<Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />}
 			>
-				<Calendar className="w-4 h-4 shrink-0" aria-hidden="true" />
 				<span>Все записи дня</span>
 			</DenteButton>
 		</div>

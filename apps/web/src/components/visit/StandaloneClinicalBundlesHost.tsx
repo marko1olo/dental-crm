@@ -29,8 +29,8 @@ export const StandaloneClinicalBundlesHost: React.FC<StandaloneClinicalBundlesHo
 					variant="secondary"
 					onClick={onClose}
 					aria-label="Закрыть пакеты клинических услуг"
+					leftIcon={<X className="w-4 h-4 shrink-0" />}
 				>
-					<X className="w-4 h-4 shrink-0" />
 					<span>Закрыть</span>
 				</DenteButton>
 			</div>

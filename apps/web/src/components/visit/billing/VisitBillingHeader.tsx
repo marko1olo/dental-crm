@@ -56,8 +56,8 @@ export const VisitBillingHeader: React.FC<VisitBillingHeaderProps> = ({
 						title="Открыть прейскурант и готовые комплексы под ключ"
 						className="rounded-xl bg-[var(--paper-soft)]"
 						data-testid="btn-open-pricelist-catalog"
+						leftIcon={<Tag className="w-3.5 h-3.5 shrink-0 text-teal-600" />}
 					>
-						<Tag className="w-3.5 h-3.5 shrink-0 text-teal-600" />
 						<span>Прейскурант</span>
 					</DenteButton>
 				)}
@@ -70,8 +70,8 @@ export const VisitBillingHeader: React.FC<VisitBillingHeaderProps> = ({
 						title="Добавить позицию медицинской услуги в список визита"
 						className="rounded-xl bg-teal-50 dark:bg-teal-950/40 border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300 hover:bg-teal-100 font-bold"
 						data-testid="btn-add-service-chairside"
+						leftIcon={<Plus className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<Plus className="w-3.5 h-3.5 shrink-0" />
 						<span>Добавить услугу</span>
 					</DenteButton>
 				)}
@@ -84,8 +84,8 @@ export const VisitBillingHeader: React.FC<VisitBillingHeaderProps> = ({
 						title="Проверить списание расходных материалов по услугам визита (BOM по FEFO)"
 						className="rounded-xl bg-[var(--paper-soft)]"
 						data-testid="btn-open-visit-bom-deduction"
+						leftIcon={<Boxes className="w-3.5 h-3.5 shrink-0 text-indigo-600" />}
 					>
-						<Boxes className="w-3.5 h-3.5 shrink-0 text-indigo-600" />
 						<span>Расходники ({servicesCount})</span>
 					</DenteButton>
 				)}
@@ -97,8 +97,8 @@ export const VisitBillingHeader: React.FC<VisitBillingHeaderProps> = ({
 					title="Печать сметы оказанных стоматологических услуг для пациента"
 					className="rounded-xl bg-[var(--paper-soft)]"
 					data-testid="btn-print-visit-estimate"
+					leftIcon={<Printer className="w-3.5 h-3.5 shrink-0 text-blue-600" />}
 				>
-					<Printer className="w-3.5 h-3.5 shrink-0 text-blue-600" />
 					<span>Смета</span>
 				</DenteButton>
 			</div>

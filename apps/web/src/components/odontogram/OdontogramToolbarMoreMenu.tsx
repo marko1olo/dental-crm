@@ -119,9 +119,19 @@ export const OdontogramToolbarMoreMenu: React.FC<OdontogramToolbarMoreMenuProps>
 					variant="secondary"
 					size="sm"
 					onClick={() => props.setIsMoreMenuOpen((prev) => !prev)}
-					className={`odontogram-tools-trigger-btn ${
+					leftIcon={
+						<SlidersHorizontal
+							className={`w-4 h-4 shrink-0 ${props.isMoreMenuOpen ? "text-[var(--primary,#0d9488)]" : "text-[var(--ink-muted,#64748b)]"}`}
+						/>
+					}
+					rightIcon={
+						<ChevronDown
+							className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${props.isMoreMenuOpen ? "rotate-180 text-[var(--primary,#0d9488)]" : "text-[var(--ink-muted,#64748b)]"}`}
+						/>
+					}
+					className={`odontogram-tools-trigger-btn h-7 min-h-[28px] max-md:h-11 max-md:min-h-[44px] [&>span.truncate]:inline-flex [&>span.truncate]:items-center [&>span.truncate]:gap-1 ${
 						props.isMoreMenuOpen || isActiveIndicator
-							? "odontogram-tools-trigger-btn--active !border-[var(--primary)]/40"
+							? "odontogram-tools-trigger-btn--active [&.dente-ui-btn]:border-[var(--primary)]/40"
 							: ""
 					}`}
 					title="Дополнительные инструменты, модули анализа и настройки"
@@ -129,13 +139,7 @@ export const OdontogramToolbarMoreMenu: React.FC<OdontogramToolbarMoreMenuProps>
 					aria-expanded={props.isMoreMenuOpen}
 					aria-haspopup="true"
 				>
-					<SlidersHorizontal
-						className={`w-4 h-4 shrink-0 ${props.isMoreMenuOpen ? "text-[var(--primary,#0d9488)]" : "text-[var(--ink-muted,#64748b)]"}`}
-					/>
 					<span className="font-bold">Инструменты</span>
-					<ChevronDown
-						className={`w-3.5 h-3.5 shrink-0 transition-transform duration-200 ${props.isMoreMenuOpen ? "rotate-180 text-[var(--primary,#0d9488)]" : "text-[var(--ink-muted,#64748b)]"}`}
-					/>
 					{isActiveIndicator && (
 						<span className="w-1.5 h-1.5 rounded-full bg-[var(--primary,#0d9488)] animate-pulse shrink-0 ml-0.5" />
 					)}

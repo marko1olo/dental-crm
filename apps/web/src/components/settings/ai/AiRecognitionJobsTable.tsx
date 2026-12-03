@@ -47,7 +47,7 @@ export const AiRecognitionJobsTable: React.FC<AiRecognitionJobsTableProps> = ({
 			header: "Статус",
 			render: (job) => (
 				<DenteBadge
-					tone={job.status === "done" ? "success" : job.status === "failed" ? "danger" : "info"}
+					tone={job.status === "accepted" ? "success" : job.status === "failed" ? "danger" : "info"}
 					data-testid={`ai-recognition-job-status-${job.id}`}
 				>
 					{STATUS_LABELS[job.status] ?? job.status}
@@ -119,7 +119,7 @@ export const AiRecognitionJobsTable: React.FC<AiRecognitionJobsTableProps> = ({
 					>
 						<div className="flex items-center justify-between gap-2">
 							<span className="font-semibold text-[var(--ink)]">{aiJobKindLabels[job.kind] ?? job.kind}</span>
-							<DenteBadge tone={job.status === "done" ? "success" : job.status === "failed" ? "danger" : "info"}>
+							<DenteBadge tone={job.status === "accepted" ? "success" : job.status === "failed" ? "danger" : "info"}>
 								{STATUS_LABELS[job.status] ?? job.status}
 							</DenteBadge>
 						</div>

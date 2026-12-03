@@ -58,8 +58,8 @@ export const MobilePatientPlansTab: React.FC<MobilePatientPlansTabProps> = ({
 					}}
 					className="min-h-[44px] h-11 px-4 rounded-xl text-base font-bold gap-2 shadow-xs"
 					data-testid="mobile-btn-create-plan"
+					leftIcon={<Plus size={13} />}
 				>
-					<Plus size={13} />
 					<span>Новый план</span>
 				</DenteButton>
 			</div>
@@ -112,9 +112,9 @@ export const MobilePatientPlansTab: React.FC<MobilePatientPlansTabProps> = ({
 											else showToast(`Открыт план: ${plan.title || "План"}`, "info");
 										}}
 										className="text-[var(--teal)] hover:underline font-bold gap-0.5"
+										rightIcon={<ChevronRight className="w-3.5 h-3.5 shrink-0" />}
 									>
 										<span>Подробнее</span>
-										<ChevronRight className="w-3.5 h-3.5 shrink-0" />
 									</DenteButton>
 								</div>
 							</div>

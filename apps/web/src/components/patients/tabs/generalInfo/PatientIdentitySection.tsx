@@ -28,7 +28,7 @@ export const PatientIdentitySection: React.FC<PatientIdentitySectionProps> = Rea
 					type="button"
 					variant="ghost"
 					onClick={onToggle}
-					className="w-full h-auto justify-between p-3 sm:p-3.5 text-left rounded-none min-h-[44px]"
+					className="w-full h-auto justify-between p-2.5 sm:px-3.5 sm:py-2.5 text-left rounded-none min-h-[44px] [&>span.truncate]:w-full [&>span.truncate]:flex [&>span.truncate]:items-center [&>span.truncate]:justify-between [&>span.truncate]:gap-2"
 					data-testid="accordion-toggle-passport"
 					aria-expanded={isOpen}
 				>
@@ -40,14 +40,14 @@ export const PatientIdentitySection: React.FC<PatientIdentitySectionProps> = Rea
 							<span className="text-xs sm:text-sm font-bold text-[var(--ink)] block truncate">
 								Паспортные данные и адреса
 							</span>
-							<span className="text-[11px] text-[var(--muted)] block truncate font-normal sm:hidden">
+							<span className="text-xs text-[var(--muted)] block truncate font-normal sm:hidden">
 								{summary}
 							</span>
 						</div>
 					</div>
 					<div className="flex items-center gap-2.5 shrink-0 ml-2">
 						<span
-							className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold hidden sm:inline-block truncate max-w-[260px] md:max-w-xs transition-colors ${
+							className={`px-2.5 py-0.5 rounded-full text-xs font-semibold hidden sm:inline-block truncate max-w-[260px] md:max-w-xs transition-colors ${
 								summary === "Не заполнено"
 									? "bg-[var(--paper-soft)] border border-[var(--glass-border)] text-[var(--muted)]"
 									: "bg-teal-500/10 text-[var(--teal)] border border-teal-500/20 font-bold"

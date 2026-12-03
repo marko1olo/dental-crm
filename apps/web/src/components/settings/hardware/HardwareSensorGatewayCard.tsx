@@ -1,5 +1,6 @@
 import React from "react";
 import { Activity, AlertCircle, CheckCircle2, Scan } from "lucide-react";
+import { DenteButton } from "../../ui";
 import { UNIVERSAL_SENSOR_CATALOG, type DentalSensorModel } from "../../radiology/sensorGateway/index.js";
 
 interface Props {
@@ -35,28 +36,30 @@ export const HardwareSensorGatewayCard: React.FC<Props> = ({
 				</div>
 
 				<div className="flex items-center gap-2 flex-wrap">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onAutoDetect}
 						disabled={isDetectingSensor}
-						className="min-h-[32px] px-3 py-1 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
 						data-testid="hw-btn-auto-detect-sensor"
 						title="Автоматическое сканирование подключенных USB-датчиков и TWAIN DSM"
+						leftIcon={<Scan size={13} className={isDetectingSensor ? "animate-spin" : ""} />}
 					>
-						<Scan size={13} className={isDetectingSensor ? "animate-spin" : ""} />
 						<span>{isDetectingSensor ? "Сканирование..." : "Авто-детект сенсора"}</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={onTestHealth}
-						className="min-h-[32px] px-3 py-1 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-[var(--paper-hover)]"
 						data-testid="hw-btn-test-sensor-connection"
 						title="Диагностический пинг сенсора (<20 мс)"
+						leftIcon={<Activity size={13} className="text-emerald-500" />}
 					>
-						<Activity size={13} className="text-emerald-500" />
 						<span>Проверить связь</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 

@@ -108,7 +108,7 @@ export function VisitEmkModals({
 									<div className="text-xs text-[var(--ink-muted)] font-medium p-4 flex flex-col items-center justify-center gap-1">
 										<Zap className="w-6 h-6 text-[var(--primary)] mb-1" />
 										<span>QR-код формируется платёжным шлюзом</span>
-										<span className="text-[10px] text-[var(--ink-muted)]">Перейдите в кассу для чекаута</span>
+										<span className="text-xs text-[var(--ink-muted)]">Перейдите в кассу для чекаута</span>
 									</div>
 								)}
 							</div>
@@ -152,8 +152,8 @@ export function VisitEmkModals({
 								}}
 								className="flex-1 min-h-[48px]"
 								data-testid="btn-confirm-sbp-paid"
+								leftIcon={<Check className="w-4 h-4 shrink-0" />}
 							>
-								<Check className="w-4 h-4 shrink-0" />
 								<span>Подтвердить оплату в кассе</span>
 							</DenteButton>
 						</div>
@@ -163,7 +163,7 @@ export function VisitEmkModals({
 
 			{/* Полный промышленный каталог клинических протоколов (1 142 шаблона) */}
 			<ClinicalProtocolsCatalogModal
-				key={activePatient?.id || "clinical_protocols_catalog"}
+				key={`clinical_protocols_catalog-${activePatient?.id || "draft"}`}
 				isOpen={isSoapTemplatesModalOpen || isStarProtocolsOpen}
 				onClose={() => {
 					setIsSoapTemplatesModalOpen(false);
@@ -187,7 +187,7 @@ export function VisitEmkModals({
 
 			{/* Информированное добровольное согласие (ИДС) */}
 			<InformedConsentModal
-				key={activePatient?.id || "informed_consent"}
+				key={`informed_consent-${activePatient?.id || "draft"}`}
 				isOpen={isConsentModalOpen}
 				onClose={() => setIsConsentModalOpen(false)}
 				patientId={activePatient?.id}
@@ -241,7 +241,7 @@ export function VisitEmkModals({
 
 			{/* Интерактивное модальное окно медицинской карты */}
 			<MedicalRecordStudioModal
-				key={activePatient?.id || "empty-patient"}
+				key={`medical_record-${activePatient?.id || "empty-patient"}`}
 				isOpen={isPrintModalOpen}
 				onClose={() => setIsPrintModalOpen(false)}
 				visitId={dashboard?.activeVisit?.id ?? undefined}

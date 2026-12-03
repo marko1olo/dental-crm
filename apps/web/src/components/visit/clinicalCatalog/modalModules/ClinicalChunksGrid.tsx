@@ -60,8 +60,8 @@ export function ClinicalChunksGrid({
 								onClick={() => onApplySingleChunk(chunk)}
 								className="w-full font-bold bg-[var(--teal-soft)] hover:bg-[var(--teal-fill)] hover:text-[var(--on-teal)] text-[var(--teal-dark)] border-transparent"
 								title="Вставить блок в соответствующий раздел карты"
+								leftIcon={<Zap className="w-3.5 h-3.5 shrink-0" />}
 							>
-								<Zap className="w-3.5 h-3.5 shrink-0" />
 								<span>Вставить в дневник</span>
 							</DenteButton>
 						</div>

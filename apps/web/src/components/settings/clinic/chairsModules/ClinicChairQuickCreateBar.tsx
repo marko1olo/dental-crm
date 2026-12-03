@@ -63,8 +63,8 @@ export const ClinicChairQuickCreateBar: React.FC<ClinicChairQuickCreateBarProps>
 					variant="secondary"
 					className="compact-button secondary-button border-[var(--primary)] bg-[var(--teal-surface)] text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white"
 					onClick={() => handleAddChair(`Кресло / Кабинет ${typedChairsCount + 1}`)}
+					leftIcon={<Plus size={14} />}
 				>
-					<Plus size={14} />
 					<span>Кресло / Кабинет {typedChairsCount + 1}</span>
 				</DenteButton>
 				<DenteButton

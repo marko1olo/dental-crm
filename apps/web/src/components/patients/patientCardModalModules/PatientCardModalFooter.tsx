@@ -79,8 +79,8 @@ export const PatientCardModalFooter: React.FC<PatientCardModalFooterProps> = Rea
 							disabled={false}
 							data-testid="patient-creation-submit-and-book-btn"
 							title="Создать карту и сразу открыть расписание"
+							leftIcon={<Calendar size={15} aria-hidden="true" />}
 						>
-							<Calendar size={15} aria-hidden="true" />
 							<span>Создать и записать</span>
 						</DenteButton>
 						<DenteButton
@@ -91,8 +91,8 @@ export const PatientCardModalFooter: React.FC<PatientCardModalFooterProps> = Rea
 							disabled={false}
 							data-testid="patient-creation-submit-and-visit-btn"
 							title="Создать карту и сразу открыть приём"
+							leftIcon={<Stethoscope size={15} aria-hidden="true" />}
 						>
-							<Stethoscope size={15} aria-hidden="true" />
 							<span>Создать и начать приём</span>
 						</DenteButton>
 						{/* Ровно ОДНА Primary CTA кнопка var(--primary) */}
@@ -104,8 +104,8 @@ export const PatientCardModalFooter: React.FC<PatientCardModalFooterProps> = Rea
 							disabled={false}
 							data-testid="patient-creation-submit-btn"
 							title="Создать медицинскую карту пациента"
+							leftIcon={<Plus size={16} aria-hidden="true" />}
 						>
-							<Plus size={16} aria-hidden="true" />
 							<span data-testid="patient-studio-primary-cta">
 								{creationForm.isPatientCreating ? "Создание..." : "Создать пациента"}
 							</span>
@@ -119,7 +119,7 @@ export const PatientCardModalFooter: React.FC<PatientCardModalFooterProps> = Rea
 							onClick={onClose}
 							className="flex-1 sm:flex-none rounded-xl sm:rounded-lg px-5 shadow-xs min-h-[44px] h-11 sm:min-h-[36px] sm:h-9 text-xs sm:text-sm whitespace-nowrap min-w-[100px]"
 						>
-							{isDirty ? "Отмена" : "Закрыть"}
+							Отмена
 						</DenteButton>
 						{/* Ровно ОДНА Primary CTA кнопка var(--primary) (Мандат 8e, Мандат 8am) */}
 						<DenteButton

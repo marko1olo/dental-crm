@@ -22,8 +22,8 @@ export const MobileProfileFloatingBar: React.FC<MobileProfileFloatingBarProps> =
 				onClick={onBookAppointment}
 				className="flex-1 min-h-[44px] h-11 rounded-xl font-bold text-sm gap-2 shadow-sm"
 				data-testid="mobile-floating-book-btn"
+				leftIcon={<Plus size={18} />}
 			>
-				<Plus size={18} />
 				<span>Записать на приём</span>
 			</DenteButton>
 			<DenteButton
@@ -32,8 +32,8 @@ export const MobileProfileFloatingBar: React.FC<MobileProfileFloatingBarProps> =
 				onClick={onStartVisit}
 				className="min-h-[44px] h-11 px-4 rounded-xl font-semibold text-sm gap-1.5"
 				data-testid="mobile-floating-start-visit-btn"
+				leftIcon={<Stethoscope size={18} className="text-[var(--primary)]" />}
 			>
-				<Stethoscope size={18} className="text-[var(--primary)]" />
 				<span>Начать приём</span>
 			</DenteButton>
 		</div>

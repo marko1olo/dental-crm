@@ -18,8 +18,8 @@ export const MobilePricesFloatingBottomBar: React.FC<MobilePricesFloatingBottomB
 				onClick={onAddService}
 				className="w-full min-h-[52px] rounded-xl text-base font-semibold shadow-md gap-2"
 				data-testid="btn-mobile-add-price-bottom"
+				leftIcon={<Plus className="w-4 h-4 shrink-0" aria-hidden="true" />}
 			>
-				<Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
 				<span>Добавить новую услугу</span>
 			</DenteButton>
 		</div>

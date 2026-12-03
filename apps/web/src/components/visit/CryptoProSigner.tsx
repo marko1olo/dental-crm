@@ -51,8 +51,8 @@ export const CryptoProSigner: React.FC<CryptoProSignerProps> = (props) => {
 				}}
 				className="rounded-xl shadow-2xs min-h-[44px]"
 				title="Добровольное подписание дневника приёма ЭЦП (КЭП / ГОСТ)"
+				leftIcon={<Lock className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />}
 			>
-				<Lock className="w-4 h-4 text-[var(--ink-muted)] shrink-0" />
 				<span>Подписать ЭЦП</span>
 			</DenteButton>
 

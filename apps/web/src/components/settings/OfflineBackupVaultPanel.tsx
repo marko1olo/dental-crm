@@ -20,6 +20,7 @@ import {
 import React, { useEffect, useRef, useState } from "react";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui";
 import { OfflineSyncGuardModal } from "../sync/OfflineSyncGuardModal";
 import {
 	type ExportBackupResult,
@@ -321,13 +322,12 @@ export const OfflineBackupVaultPanel: React.FC<OfflineBackupVaultPanelProps> = (
 				</div>
 
 				<div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
-					<button type="button" onClick={() => runIntegrityCheck(false)} disabled={isCheckingIntegrity} style={{ minHeight: "36px", padding: "0 12px", borderRadius: "8px", background: "var(--paper-soft)", color: "var(--ink)", border: "1px solid var(--line)", fontWeight: 600, fontSize: "12.5px", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
-						<RefreshCw size={14} className={isCheckingIntegrity ? "spin-animation" : ""} />
+					<DenteButton type="button" variant="secondary" size="sm" onClick={() => runIntegrityCheck(false)} disabled={isCheckingIntegrity} leftIcon={<RefreshCw size={14} className={isCheckingIntegrity ? "spin-animation" : ""} />}>
 						<span>{isCheckingIntegrity ? "Сверка..." : "Сверить буфер"}</span>
-					</button>
-					<button type="button" onClick={() => setIsSyncGuardOpen(true)} data-testid="open-sync-guard-modal-btn" style={{ minHeight: "36px", padding: "0 12px", borderRadius: "8px", background: "var(--paper-soft)", color: "var(--ink)", border: "1px solid var(--line)", fontWeight: 600, fontSize: "12.5px", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px" }}>
-						<Activity size={14} /> <span>Очередь офлайн-синхронизации</span>
-					</button>
+					</DenteButton>
+					<DenteButton type="button" variant="secondary" size="sm" onClick={() => setIsSyncGuardOpen(true)} data-testid="open-sync-guard-modal-btn" leftIcon={<Activity size={14} />}>
+						<span>Очередь офлайн-синхронизации</span>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -339,10 +339,10 @@ export const OfflineBackupVaultPanel: React.FC<OfflineBackupVaultPanelProps> = (
 				{SECTIONS.map((tab) => {
 					const isActive = activeSection === tab.id;
 					return (
-						<button key={tab.id} type="button" role="tab" aria-selected={isActive} onClick={() => setActiveSection(tab.id)} style={{ flex: "1 1 auto", minHeight: "34px", padding: "6px 12px", borderRadius: "7px", border: isActive ? "1px solid var(--teal)" : "1px solid var(--line)", background: isActive ? "var(--teal-surface, rgba(13, 148, 136, 0.14))" : "var(--paper)", color: isActive ? "var(--ink)" : "var(--muted)", fontWeight: isActive ? 600 : 500, fontSize: "12.5px", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "6px" }}>
+						<DenteButton key={tab.id} type="button" variant={isActive ? "secondary" : "ghost"} size="sm" role="tab" aria-selected={isActive} onClick={() => setActiveSection(tab.id)} className={`flex-1 ${isActive ? "border-[var(--teal)] bg-[var(--teal-surface,rgba(13,148,136,0.14))] text-[var(--ink)] font-semibold" : "border border-[var(--line)] bg-[var(--paper)] text-[var(--muted)]"}`}>
 							<span style={{ color: isActive ? "var(--teal)" : "var(--muted)" }}>{tab.icon}</span>
 							<span>{tab.label}</span>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>

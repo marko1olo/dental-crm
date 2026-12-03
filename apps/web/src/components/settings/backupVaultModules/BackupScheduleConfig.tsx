@@ -101,8 +101,8 @@ export const BackupScheduleConfig: React.FC<BackupScheduleConfigProps> = ({
 					onClick={handleToggleScheduler}
 					className="min-h-[38px] px-4 font-semibold text-xs gap-2 touch-manipulation"
 					data-testid="toggle-auto-backup-btn"
+					leftIcon={isRunning ? <Square size={15} className="shrink-0" /> : <Play size={15} className="shrink-0" />}
 				>
-					{isRunning ? <Square size={15} className="shrink-0" /> : <Play size={15} className="shrink-0" />}
 					<span>{isRunning ? "Остановить расписание" : "Запустить расписание"}</span>
 				</DenteButton>
 			</div>

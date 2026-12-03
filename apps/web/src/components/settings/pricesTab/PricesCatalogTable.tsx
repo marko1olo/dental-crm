@@ -1,5 +1,6 @@
 import { FolderTree, Loader2, Plus, Sparkles, UploadCloud } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../../ui";
 import { SettingsPricesCategoryGroup } from "../SettingsPricesCategoryGroup";
 import type { PricesCatalogTableProps } from "./types";
 
@@ -48,13 +49,15 @@ export function PricesCatalogTable({
 						<small style={{ color: "var(--muted)", marginTop: "4px" }}>
 							Проверьте критерии поиска или очистите фильтры.
 						</small>
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="sm"
 							onClick={onResetFilters}
-							className="secondary-button min-h-[32px] px-3 py-1.5 text-xs font-medium rounded-lg mt-2 cursor-pointer"
+							className="mt-2"
 						>
 							Сбросить фильтры
-						</button>
+						</DenteButton>
 					</div>
 				) : (
 					<div className="empty-catalog-state p-6 max-w-lg mx-auto my-6 bg-[var(--paper)] border border-[var(--line)] rounded-2xl shadow-sm text-center flex flex-col items-center gap-3">
@@ -70,47 +73,48 @@ export function PricesCatalogTable({
 							</p>
 						</div>
 						<div className="flex flex-col sm:flex-row items-center gap-2 mt-2 w-full justify-center">
-							<button
+							<DenteButton
 								type="button"
+								variant="primary"
 								data-testid="pricelist-seed-standard-catalog-btn"
 								data-testid-alias="pricelist-seed-baseline-804n-btn"
 								title="Заполнить рекомендованный прейскурант (30 базовых услуг)"
 								onClick={() => {
 									if (!isSeedingBaseline) onSeedBaseline?.();
 								}}
-								className={`primary-button min-h-[36px] w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white shadow-xs inline-flex items-center justify-center gap-2 cursor-pointer transition-all ${
+								className={`w-full sm:w-auto ${
 									isSeedingBaseline ? "pointer-events-none opacity-70" : ""
 								}`}
+								leftIcon={isSeedingBaseline ? <Loader2 size={15} className="shrink-0 animate-spin" /> : <Sparkles size={15} className="shrink-0" />}
 							>
-								{isSeedingBaseline ? (
-									<Loader2 size={15} className="shrink-0 animate-spin" />
-								) : (
-									<Sparkles size={15} className="shrink-0" />
-								)}
 								<span>
 									{isSeedingBaseline
 										? "Наполнение каталога..."
 										: "Заполнить базовый прейскурант (30 услуг)"}
 								</span>
-							</button>
+							</DenteButton>
 						</div>
 						<div className="flex flex-wrap items-center justify-center gap-2 mt-2">
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={onAddNewService}
-								className="secondary-button h-8 px-3 text-[13px] font-medium rounded-lg cursor-pointer"
+								leftIcon={<Plus size={14} className="text-[var(--primary)] mr-1 inline" />}
 							>
-								<Plus size={14} className="text-[var(--primary)] mr-1 inline" />
 								Добавить вручную
-							</button>
-							<button
+							
+							</DenteButton>
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="sm"
 								onClick={onOpenScannerDropzone}
-								className="secondary-button h-8 px-3 text-[13px] font-medium rounded-lg cursor-pointer"
+								leftIcon={<UploadCloud size={14} className="text-[var(--primary)] mr-1 inline" />}
 							>
-								<UploadCloud size={14} className="text-[var(--primary)] mr-1 inline" />
 								Импорт прейскуранта
-							</button>
+							
+							</DenteButton>
 						</div>
 					</div>
 				))}

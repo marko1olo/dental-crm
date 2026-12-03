@@ -84,8 +84,8 @@ export const CbctTunerHeader: React.FC<CbctTunerHeaderProps> = ({
 							: "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
 					}`}
 					data-testid="cbct-tuner-tab-slices"
+					leftIcon={<Eye className="w-3.5 h-3.5 text-cyan-400 shrink-0" />}
 				>
-					<Eye className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
 					<span>Срезы</span>
 				</DenteButton>
 				<DenteButton
@@ -97,8 +97,8 @@ export const CbctTunerHeader: React.FC<CbctTunerHeaderProps> = ({
 							: "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
 					}`}
 					data-testid="cbct-tuner-tab-controls"
+					leftIcon={<Sliders className="w-3.5 h-3.5 text-cyan-400 shrink-0" />}
 				>
-					<Sliders className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
 					<span>Настройки</span>
 				</DenteButton>
 			</div>
@@ -112,8 +112,8 @@ export const CbctTunerHeader: React.FC<CbctTunerHeaderProps> = ({
 					className="hidden md:flex px-2 py-1.5 rounded-md text-xs font-semibold gap-1.5 bg-zinc-900 border-zinc-700 text-zinc-300 hover:text-zinc-200 hover:border-cyan-400 hover:bg-zinc-800"
 					data-testid="cbct-tuner-layout-toggle"
 					title="Переключить компоновку: ОПТГ снизу во всю ширину или две колонки рядом"
+					leftIcon={<Layers className="w-3.5 h-3.5 text-cyan-400 shrink-0" />}
 				>
-					<Layers className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
 					<span className="hidden lg:inline">
 						{viewLayout === "stacked" ? "⊟ ОПТГ снизу" : "⊞ Две колонки"}
 					</span>
@@ -130,12 +130,8 @@ export const CbctTunerHeader: React.FC<CbctTunerHeaderProps> = ({
 					}`}
 					data-testid="cbct-tuner-copy-params-btn"
 					title="Скопировать параметры калибровки"
+					leftIcon={copiedFeedback ? <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> : <Copy className="w-3.5 h-3.5 text-zinc-400 shrink-0" />}
 				>
-					{copiedFeedback ? (
-						<Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-					) : (
-						<Copy className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-					)}
 					<span className="hidden sm:inline">
 						{copiedFeedback ? "Скопировано!" : "Калибровка"}
 					</span>
@@ -152,12 +148,8 @@ export const CbctTunerHeader: React.FC<CbctTunerHeaderProps> = ({
 					}`}
 					data-testid="cbct-tuner-attach-visit-btn"
 					title="Прикрепить текущий срез и параметры к визиту пациента"
+					leftIcon={attachFeedback ? <Check className="w-3.5 h-3.5 shrink-0" /> : <Paperclip className="w-3.5 h-3.5 shrink-0" />}
 				>
-					{attachFeedback ? (
-						<Check className="w-3.5 h-3.5 shrink-0" />
-					) : (
-						<Paperclip className="w-3.5 h-3.5 shrink-0" />
-					)}
 					<span className="hidden sm:inline">
 						{attachFeedback ? "Срез прикреплен!" : "Прикрепить к визиту"}
 					</span>

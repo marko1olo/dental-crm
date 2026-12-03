@@ -59,7 +59,7 @@ export const TUNER_PATIENTS: readonly TunerPatientOption[] = [
 	},
 ];
 
-export function useCbctTunerData(initialPatientId = "zakharov") {
+export function useCbctTunerData(initialPatientId = "zakharov", enabled = true) {
 	const [selectedPatientId, setSelectedPatientId] = useState<string>(initialPatientId);
 	const [volume, setVolume] = useState<CbctVoxelVolume | null>(() => {
 		if (typeof window !== "undefined") {
@@ -198,8 +198,9 @@ export function useCbctTunerData(initialPatientId = "zakharov") {
 	}, []);
 
 	useEffect(() => {
+		if (!enabled) return;
 		loadPatientVolume(selectedPatientId);
-	}, [selectedPatientId, loadPatientVolume]);
+	}, [selectedPatientId, loadPatientVolume, enabled]);
 
 	return {
 		selectedPatientId,

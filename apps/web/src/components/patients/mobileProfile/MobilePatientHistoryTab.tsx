@@ -36,8 +36,8 @@ export const MobilePatientHistoryTab: React.FC<MobilePatientHistoryTabProps> = (
 					onClick={onBookAppointment}
 					className="min-h-[44px] h-11 sm:min-h-[32px] sm:h-8 px-3 rounded-xl sm:rounded-lg text-xs font-bold gap-1 shadow-xs"
 					data-testid="mobile-btn-book-visit"
+					leftIcon={<Plus size={13} />}
 				>
-					<Plus size={13} />
 					<span>Записать</span>
 				</DenteButton>
 			</div>
@@ -51,8 +51,8 @@ export const MobilePatientHistoryTab: React.FC<MobilePatientHistoryTabProps> = (
 						variant="primary"
 						onClick={onBookAppointment}
 						className="mt-2 min-h-[44px] h-11 px-4 rounded-xl font-bold text-xs gap-1.5 shadow-xs"
+						leftIcon={<Plus size={14} />}
 					>
-						<Plus size={14} />
 						<span>Создать запись</span>
 					</DenteButton>
 				</div>
@@ -86,9 +86,9 @@ export const MobilePatientHistoryTab: React.FC<MobilePatientHistoryTabProps> = (
 										size="sm"
 										onClick={() => { if (onOpenVisit) onOpenVisit(appt.id); else onStartVisit(); }}
 										className="text-xs font-bold text-[var(--teal)] gap-0.5 px-2 hover:underline"
+										rightIcon={<ChevronRight size={13} />}
 									>
 										<span>К приёму</span>
-										<ChevronRight size={13} />
 									</DenteButton>
 								</div>
 							</div>

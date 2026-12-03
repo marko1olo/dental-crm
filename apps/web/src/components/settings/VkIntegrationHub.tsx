@@ -25,6 +25,7 @@ import { useVkSettings } from "../../hooks/useVkSettings.js";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
 import { showToast } from "../GlobalToast.js";
+import { DenteButton } from "../ui";
 
 interface VkIntegrationHubProps {
 	serverBaseUrl?: string | undefined;
@@ -145,21 +146,30 @@ export function VkIntegrationHub({ serverBaseUrl }: VkIntegrationHubProps) {
 					message: testMessageText.trim(),
 				}),
 			});
-			let data: { ok?: boolean; message?: string } = {};
+			let dataOk = false;
+			let dataMessage: string | undefined;
 			try {
-				data = (await res.json()) as { ok?: boolean; message?: string };
+				const rawData: unknown = await res.json();
+				if (typeof rawData === "object" && rawData !== null) {
+					if ("ok" in rawData && typeof rawData.ok === "boolean") {
+						dataOk = rawData.ok;
+					}
+					if ("message" in rawData && typeof rawData.message === "string") {
+						dataMessage = rawData.message;
+					}
+				}
 			} catch (parseErr) {
 				clientLogger.warn("VkIntegrationHub response parse failed", { error: String(parseErr) });
 			}
-			if (res.ok && data.ok) {
+			if (res.ok && dataOk) {
 				setTestSendResult({ ok: true, message: "Тестовое сообщение успешно отправлено!" });
 				showToast("Тестовое сообщение отправлено в VK", "success");
 			} else {
 				setTestSendResult({
 					ok: false,
-					message: data.message || "Ошибка отправки: проверьте права сообщества или диалог с пользователем",
+					message: dataMessage || "Ошибка отправки: проверьте права сообщества или диалог с пользователем",
 				});
-				showToast(data.message || "Ошибка отправки в VK", "error");
+				showToast(dataMessage || "Ошибка отправки в VK", "error");
 			}
 		} catch (err) {
 			setTestSendResult({ ok: false, message: `Ошибка сети: ${String(err)}` });
@@ -187,29 +197,33 @@ export function VkIntegrationHub({ serverBaseUrl }: VkIntegrationHubProps) {
 		<div className="vk-hub-container" aria-label="Центр интеграции ВКонтакте">
 			{/* Переключатель подвкладок */}
 			<div className="vk-subtabs-nav" role="tablist">
-				<button
+				<DenteButton
 					type="button"
+					variant={activeSubTab === "community" ? "secondary" : "ghost"}
+					size="sm"
 					role="tab"
 					aria-selected={activeSubTab === "community"}
 					className={`vk-subtab-btn ${activeSubTab === "community" ? "active" : ""}`}
 					onClick={() => setActiveSubTab("community")}
+					leftIcon={<Users size={16} className="shrink-0" />}
 				>
-					<Users size={16} className="shrink-0" />
 					<span className="truncate">Сообщество<span className="hidden sm:inline"> / Бот ВК</span></span>
 					{isCommunityConnected && <span className="w-2 h-2 rounded-full bg-emerald-500 ml-1 shrink-0" />}
-				</button>
+				</DenteButton>
 
-				<button
+				<DenteButton
 					type="button"
+					variant={activeSubTab === "account" ? "secondary" : "ghost"}
+					size="sm"
 					role="tab"
 					aria-selected={activeSubTab === "account"}
 					className={`vk-subtab-btn ${activeSubTab === "account" ? "active" : ""}`}
 					onClick={() => setActiveSubTab("account")}
+					leftIcon={<User size={16} className="shrink-0" />}
 				>
-					<User size={16} className="shrink-0" />
 					<span className="truncate">Личная страница<span className="hidden sm:inline"> ВК</span></span>
 					{isAccountConnected && <span className="w-2 h-2 rounded-full bg-emerald-500 ml-1 shrink-0" />}
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* =========================================================================
@@ -235,30 +249,35 @@ export function VkIntegrationHub({ serverBaseUrl }: VkIntegrationHubProps) {
 							<span className={`vk-status-pill ${isCommunityConnected ? "connected" : "unconfigured"}`}>
 								{isCommunityConnected ? "● Подключено" : "○ Не настроено"}
 							</span>
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={refresh}
 								className="vk-copy-btn"
 								title="Обновить настройки"
+								aria-label="Обновить настройки"
 							>
 								<RefreshCw size={15} className={loading ? "animate-spin" : ""} />
-							</button>
+							</DenteButton>
 						</div>
 					</div>
 
 					{/* Пошаговая инструкция */}
 					<div className="vk-guide-accordion">
-						<button
+						<DenteButton
 							type="button"
-							className="vk-guide-trigger"
+							variant="ghost"
+							size="sm"
+							className="vk-guide-trigger !h-auto w-full justify-between"
 							onClick={() => setGuideOpen(!guideOpen)}
+							rightIcon={guideOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
 						>
 							<div className="flex items-center gap-2">
 								<HelpCircle size={16} className="text-blue-500" />
 								<span>Как подключить сообщество ВКонтакте за 3 шага</span>
 							</div>
-							{guideOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-						</button>
+						</DenteButton>
 
 						{guideOpen && (
 							<div className="vk-guide-content">
@@ -285,14 +304,17 @@ export function VkIntegrationHub({ serverBaseUrl }: VkIntegrationHubProps) {
 										<span className="vk-copy-label">Адрес сервера (Webhook URL для ВК):</span>
 										<div className="vk-copy-row">
 											<span className="vk-copy-value">{community?.webhookUrl || "Генерируется..."}</span>
-											<button
+											<DenteButton
 												type="button"
+												variant="ghost"
+												size="sm"
 												className="vk-copy-btn"
 												onClick={() => copyToClipboard(community?.webhookUrl || "", "webhookUrl")}
 												title="Скопировать URL"
+												aria-label="Скопировать URL"
 											>
 												{copiedField === "webhookUrl" ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
-											</button>
+											</DenteButton>
 										</div>
 									</div>
 
@@ -300,14 +322,17 @@ export function VkIntegrationHub({ serverBaseUrl }: VkIntegrationHubProps) {
 										<span className="vk-copy-label">Код подтверждения (Confirmation Code):</span>
 										<div className="vk-copy-row">
 											<span className="vk-copy-value">{confirmationCodeInput || community?.confirmationCode || "—"}</span>
-											<button
+											<DenteButton
 												type="button"
+												variant="ghost"
+												size="sm"
 												className="vk-copy-btn"
 												onClick={() => copyToClipboard(confirmationCodeInput || community?.confirmationCode || "", "confirmationCode")}
 												title="Скопировать код"
+												aria-label="Скопировать код"
 											>
 												{copiedField === "confirmationCode" ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
-											</button>
+											</DenteButton>
 										</div>
 									</div>
 
@@ -315,14 +340,17 @@ export function VkIntegrationHub({ serverBaseUrl }: VkIntegrationHubProps) {
 										<span className="vk-copy-label">Секретный ключ (Secret Key):</span>
 										<div className="vk-copy-row">
 											<span className="vk-copy-value">{secretKeyInput || community?.secretKey || "—"}</span>
-											<button
+											<DenteButton
 												type="button"
+												variant="ghost"
+												size="sm"
 												className="vk-copy-btn"
 												onClick={() => copyToClipboard(secretKeyInput || community?.secretKey || "", "secretKey")}
 												title="Скопировать секретный ключ"
+												aria-label="Скопировать секретный ключ"
 											>
 												{copiedField === "secretKey" ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
-											</button>
+											</DenteButton>
 										</div>
 									</div>
 								</div>
@@ -370,14 +398,17 @@ export function VkIntegrationHub({ serverBaseUrl }: VkIntegrationHubProps) {
 									value={groupTokenInput}
 									onChange={(e) => setGroupTokenInput(e.target.value)}
 								/>
-								<button
+								<DenteButton
 									type="button"
-									className="vk-input-action-btn"
+									variant="ghost"
+									size="sm"
+									className="vk-input-action-btn !h-7 !min-h-0 !px-1.5"
 									onClick={() => setShowGroupToken(!showGroupToken)}
 									title={showGroupToken ? "Скрыть токен" : "Показать токен"}
+									aria-label={showGroupToken ? "Скрыть токен" : "Показать токен"}
 								>
 									{showGroupToken ? <EyeOff size={16} /> : <Eye size={16} />}
-								</button>
+								</DenteButton>
 							</div>
 							<p className="vk-form-hint">
 								{community?.tokenMasked ? `Сохранён токен: ${community.tokenMasked}` : "Токен шифруется по стандарту AES-256-GCM и не хранится в открытом виде"}
@@ -386,37 +417,41 @@ export function VkIntegrationHub({ serverBaseUrl }: VkIntegrationHubProps) {
 
 						{/* Кнопки действий */}
 						<div className="vk-actions-row">
-							<button
+							<DenteButton
 								type="submit"
+								variant="primary"
+								clinicalAutonomy={false}
 								className="vk-btn-primary"
 								disabled={saving}
+								leftIcon={saving ? <RefreshCw size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
 							>
-								{saving ? <RefreshCw size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
 								<span>Сохранить и подключить</span>
-							</button>
+							</DenteButton>
 
 							{isCommunityConnected && (
-								<button
+								<DenteButton
 									type="button"
+									variant="secondary"
 									className="vk-btn-secondary"
 									onClick={() => verifyCommunity()}
 									disabled={verifying}
+									leftIcon={<RefreshCw size={16} className={verifying ? "animate-spin" : ""} />}
 								>
-									<RefreshCw size={16} className={verifying ? "animate-spin" : ""} />
 									<span>Проверить связь</span>
-								</button>
+								</DenteButton>
 							)}
 
 							{isCommunityConnected && (
-								<button
+								<DenteButton
 									type="button"
+									variant="destructive"
 									className="vk-btn-danger"
 									onClick={disconnectCommunity}
 									disabled={saving}
+									leftIcon={<Unlink size={16} />}
 								>
-									<Unlink size={16} />
 									<span>Отключить сообщество</span>
-								</button>
+								</DenteButton>
 							)}
 						</div>
 					</form>
@@ -474,15 +509,16 @@ export function VkIntegrationHub({ serverBaseUrl }: VkIntegrationHubProps) {
 								className="vk-form-input text-xs flex-1"
 								aria-label="Текст тестового сообщения"
 							/>
-							<button
+							<DenteButton
 								type="submit"
+								variant="secondary"
 								disabled={isSendingTest || !isCommunityConnected}
-								className="vk-btn-primary min-h-[44px] px-4 text-xs font-semibold shrink-0 cursor-pointer"
+								className="min-h-[44px] sm:min-h-[36px] shrink-0"
 								title={!isCommunityConnected ? "Сначала сохраните токен сообщества" : "Отправить тестовое сообщение"}
+								leftIcon={isSendingTest ? <RefreshCw size={14} className="animate-spin" /> : <Send size={14} />}
 							>
-								{isSendingTest ? <RefreshCw size={14} className="animate-spin" /> : <Send size={14} />}
 								<span>Отправить тест</span>
-							</button>
+							</DenteButton>
 						</form>
 						{testSendResult && (
 							<p className={`text-xs mt-2 flex items-center gap-1.5 font-medium ${testSendResult.ok ? "text-emerald-600" : "text-red-600"}`}>
@@ -546,15 +582,16 @@ export function VkIntegrationHub({ serverBaseUrl }: VkIntegrationHubProps) {
 								</p>
 							</div>
 
-							<button
+							<DenteButton
 								type="button"
+								variant="destructive"
 								className="vk-btn-danger"
 								onClick={disconnectPersonalAccount}
 								disabled={saving}
+								leftIcon={<Unlink size={16} />}
 							>
-								<Unlink size={16} />
 								<span>Отвязать страницу</span>
-							</button>
+							</DenteButton>
 						</div>
 					)}
 
@@ -594,14 +631,17 @@ export function VkIntegrationHub({ serverBaseUrl }: VkIntegrationHubProps) {
 										value={userTokenInput}
 										onChange={(e) => setUserTokenInput(e.target.value)}
 									/>
-									<button
+									<DenteButton
 										type="button"
-										className="vk-input-action-btn"
+										variant="ghost"
+										size="sm"
+										className="vk-input-action-btn !h-7 !min-h-0 !px-1.5"
 										onClick={() => setShowUserToken(!showUserToken)}
 										title={showUserToken ? "Скрыть" : "Показать"}
+										aria-label={showUserToken ? "Скрыть" : "Показать"}
 									>
 										{showUserToken ? <EyeOff size={16} /> : <Eye size={16} />}
-									</button>
+									</DenteButton>
 								</div>
 								<p className="vk-form-hint">
 									Токен сохраняется в крипто-хранилище AES-256-GCM с изоляцией по клинике
@@ -609,14 +649,16 @@ export function VkIntegrationHub({ serverBaseUrl }: VkIntegrationHubProps) {
 							</div>
 
 							<div className="vk-actions-row">
-								<button
+								<DenteButton
 									type="submit"
+									variant="primary"
+									clinicalAutonomy={false}
 									className="vk-btn-primary"
 									disabled={saving}
+									leftIcon={saving ? <RefreshCw size={16} className="animate-spin" /> : <Key size={16} />}
 								>
-									{saving ? <RefreshCw size={16} className="animate-spin" /> : <Key size={16} />}
 									<span>Подключить личную страницу</span>
-								</button>
+								</DenteButton>
 							</div>
 						</form>
 					)}

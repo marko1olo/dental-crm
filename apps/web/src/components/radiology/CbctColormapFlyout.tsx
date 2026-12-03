@@ -117,6 +117,7 @@ export const CbctColormapFlyout: React.FC<CbctColormapFlyoutProps> = ({
 									: "bg-zinc-900 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 border-zinc-800"
 							}`}
 							data-testid={p.testId}
+							rightIcon={isActive ? <Check className="w-4 h-4 text-purple-400 shrink-0" /> : undefined}
 						>
 							<div className="flex flex-col min-w-0">
 								<div className="flex items-center gap-2">
@@ -139,9 +140,6 @@ export const CbctColormapFlyout: React.FC<CbctColormapFlyoutProps> = ({
 									{p.descriptionRu}
 								</span>
 							</div>
-							{isActive && (
-								<Check className="w-4 h-4 text-purple-400 shrink-0" />
-							)}
 						</DenteButton>
 					);
 				})}

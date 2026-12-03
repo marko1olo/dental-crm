@@ -14,7 +14,7 @@ import React, { useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { kopecksToRubles, rublesToKopecks, type WorkspaceOverlayStudio } from "@dental/shared";
 import {
-	Activity, Camera, ChevronRight, ClipboardList, FileCheck, FileText, FlaskConical,
+	Activity, Camera, ClipboardList, FileCheck, FileText, FlaskConical,
 	HeartPulse, History, Scan, ShieldAlert, ShieldCheck, Users, Wallet,
 } from "lucide-react";
 import { emitClinicEvent, navigateToStudio } from "../../lib/clinicEventBus";
@@ -127,7 +127,6 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 		handleUpdatePatientField, handleApplyNorm, handlePrint, handleSave, resetLocalDraft,
 	} = cardState;
 
-	const tabsScrollRef = useRef<HTMLDivElement | null>(null);
 	const navigatingFlatRef = useRef(false);
 
 	const clearPersistedDraft = React.useCallback(() => {
@@ -291,14 +290,28 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 						<PatientCardSomaticAlert safetyEvaluation={safetyEvaluation} onOpenAnamnesis={setActiveTab} />
 					)}
 
-					{/* ── ТАБЫ НАВИГАЦИИ КАРТОЧКИ (СТРОГО 1 СТРОКА БЕЗ ПЕРЕНОСА И КЛИППИНГА) ── */}
+					{/* ── ТАБЫ НАВИГАЦИИ КАРТОЧКИ (ПК: табы в строку, Мобайл: компактный нативный select 44px) ── */}
 					{!isCreateMode && (
-						<div className="flex items-center gap-2 px-3 sm:px-4 py-1.5 border-b border-[var(--glass-border)] bg-[var(--paper-soft)]/60 flex-nowrap overflow-hidden print:hidden">
+						<div className="flex items-center gap-2 px-3 sm:px-4 py-1.5 border-b border-[var(--glass-border)] bg-[var(--paper-soft)]/60 print:hidden">
+							<div className="sm:hidden flex-1 min-w-0">
+								<select
+									aria-label="Раздел карты пациента"
+									data-testid="patient-card-mobile-tab-select"
+									value={activeTab}
+									onChange={(e) => setActiveTab(e.target.value as PatientCardTab)}
+									className="w-full min-h-[44px] h-11 px-3 rounded-xl text-sm font-semibold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)]"
+								>
+									{visibleTabs.map((tab) => (
+										<option key={tab.id} value={tab.id}>
+											{tab.label}
+										</option>
+									))}
+								</select>
+							</div>
 							<div
-								ref={tabsScrollRef}
 								role="tablist"
 								aria-label="Разделы карты пациента"
-								className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto flex-nowrap scrollbar-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden scroll-smooth pr-4 [mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)]"
+								className="hidden sm:flex flex-1 min-w-0 items-center flex-wrap gap-1.5 py-0.5"
 							>
 								{visibleTabs.map((tab) => {
 									const isActive = activeTab === tab.id;
@@ -312,36 +325,21 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 											role="tab"
 											aria-selected={isActive}
 											data-testid={tab.testId}
-											className={`min-h-[44px] sm:min-h-[32px] h-8 px-2.5 text-xs rounded-lg gap-1.5 shrink-0 whitespace-nowrap border ${
+											className={`min-h-[32px] h-8 px-2.5 text-xs rounded-lg gap-1.5 shrink-0 whitespace-nowrap border ${
 												isActive
 													? "border-[var(--primary)]/40 bg-[var(--paper)] text-[var(--primary)] shadow-2xs font-semibold"
 													: "border-transparent bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/70 font-medium"
 											}`}
-											onClick={(e) => {
+											onClick={() => {
 												setActiveTab(tab.id as PatientCardTab);
-												e.currentTarget.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
 											}}
+											leftIcon={<Icon className="w-3.5 h-3.5 shrink-0" />}
 										>
-											<Icon className="w-3.5 h-3.5 shrink-0" />
 											<span>{tab.label}</span>
 										</DenteButton>
 									);
 								})}
 							</div>
-
-							<DenteButton
-								type="button"
-								variant="secondary"
-								size="sm"
-								onClick={() => {
-									tabsScrollRef.current?.scrollBy({ left: 220, behavior: "smooth" });
-								}}
-								className="hidden sm:inline-flex h-8 w-8 p-0 shrink-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
-								title="Прокрутить вкладки"
-								aria-label="Прокрутить вкладки вправо"
-							>
-								<ChevronRight className="w-4 h-4 shrink-0" />
-							</DenteButton>
 
 							{/* Физиологическая норма */}
 							<DenteButton
@@ -349,11 +347,11 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 								variant="secondary"
 								size="sm"
 								data-testid="btn-somatic-healthy-norm"
-								className="px-2.5 shadow-2xs min-h-[44px] sm:min-h-[32px] h-8 text-xs gap-1.5 shrink-0 whitespace-nowrap"
+								className="px-2.5 shadow-2xs min-h-[44px] h-11 sm:min-h-[32px] sm:h-8 text-xs gap-1.5 shrink-0 whitespace-nowrap"
 								onClick={handleApplyNorm}
 								title="Зафиксировать физиологическую норму: соматически здоров / интактные зубы"
+								leftIcon={<ShieldCheck className="w-4 h-4 text-current shrink-0" />}
 							>
-								<ShieldCheck className="w-4 h-4 text-current shrink-0" />
 								<span className="shrink-0 whitespace-nowrap">Норма</span>
 							</DenteButton>
 						</div>
@@ -362,7 +360,7 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 					{/* ── ТЕЛО МОДАЛКИ (ОСНОВНОЙ КОНТЕНТ) ── */}
 					<div
 						data-testid={isCreateMode ? "patient-express-registration-form" : "patient-studio-detail-view"}
-						className="p-3 sm:p-5 pb-[calc(100px+env(safe-area-inset-bottom,0px))] sm:pb-5 overflow-y-auto flex-1"
+						className="p-3 sm:p-4 pb-[calc(100px+env(safe-area-inset-bottom,0px))] sm:pb-4 overflow-y-auto flex-1"
 					>
 						{isCreateMode ? (
 							<PatientCreationModalBody

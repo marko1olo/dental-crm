@@ -9,6 +9,7 @@ import {
 	Unlink,
 } from "lucide-react";
 import { showToast } from "../../GlobalToast.js";
+import { DenteButton } from "../../ui";
 import { WhatsappQrInstructionsAccordion } from "./WhatsappQrInstructionsAccordion.js";
 import type { QrProvider } from "./types.js";
 
@@ -168,18 +169,15 @@ export function WhatsappInstanceConnectionCard({
 						</div>
 					</div>
 
-					<button
+					<DenteButton
 						type="button"
-						className="btn-secondary"
+						variant="destructive"
+						size="sm"
 						onClick={onDisconnectQr}
-						style={{
-							color: "var(--danger, #ef4444)",
-							borderColor: "rgba(239, 68, 68, 0.3)",
-						}}
+						leftIcon={<Unlink size={13} />}
 					>
-						<Unlink size={13} />
 						<span>Отвязать устройство</span>
-					</button>
+					</DenteButton>
 				</div>
 			) : (
 				/* Сетка QR и инструкций */
@@ -250,34 +248,28 @@ export function WhatsappInstanceConnectionCard({
 									<span>Обновление через {secondsLeft} сек</span>
 								</div>
 
-								<div style={{ display: "flex", gap: "6px", width: "100%" }}>
-									<button
+								<div className="flex gap-1.5 w-full">
+									<DenteButton
 										type="button"
-										className="btn-secondary compact-button"
+										variant="secondary"
+										size="sm"
+										className="flex-1"
 										onClick={onRefreshQr}
 										data-testid="qr-btn-generate"
-										style={{
-											flex: 1,
-											justifyContent: "center",
-											fontSize: "12px",
-										}}
+										leftIcon={<RefreshCw size={12} />}
 									>
-										<RefreshCw size={12} />
 										<span>Обновить QR</span>
-									</button>
-									<button
+									</DenteButton>
+									<DenteButton
 										type="button"
-										className="btn-secondary compact-button"
+										variant="secondary"
+										size="sm"
+										className="flex-1"
 										onClick={() => onTogglePairingMode(true)}
-										style={{
-											flex: 1,
-											justifyContent: "center",
-											fontSize: "12px",
-										}}
+										leftIcon={<Key size={12} />}
 									>
-										<Key size={12} />
 										<span>Код привязки</span>
-									</button>
+									</DenteButton>
 								</div>
 							</>
 						) : (
@@ -307,22 +299,19 @@ export function WhatsappInstanceConnectionCard({
 								>
 									{pairingCode || "7A4K-9M2N"}
 								</div>
-								<button
+								<DenteButton
 									type="button"
-									className="btn-secondary compact-button"
+									variant="secondary"
+									size="sm"
+									className="w-full"
 									onClick={() => {
 										void navigator.clipboard.writeText(pairingCode || "7A4K-9M2N");
 										showToast("Код скопирован", "info");
 									}}
-									style={{
-										width: "100%",
-										justifyContent: "center",
-										fontSize: "12px",
-									}}
+									leftIcon={<Copy size={12} />}
 								>
-									<Copy size={12} />
 									<span>Скопировать код</span>
-								</button>
+								</DenteButton>
 
 								<input
 									type="text"
@@ -339,20 +328,16 @@ export function WhatsappInstanceConnectionCard({
 									}}
 								/>
 
-								<button
+								<DenteButton
 									type="button"
-									className="btn-secondary compact-button"
+									variant="secondary"
+									size="sm"
+									className="w-full mt-1"
 									onClick={() => onTogglePairingMode(false)}
-									style={{
-										width: "100%",
-										justifyContent: "center",
-										fontSize: "11px",
-										marginTop: "4px",
-									}}
+									leftIcon={<QrCode size={12} />}
 								>
-									<QrCode size={12} />
 									<span>Вернуться к QR-коду</span>
-								</button>
+								</DenteButton>
 							</div>
 						)}
 					</div>

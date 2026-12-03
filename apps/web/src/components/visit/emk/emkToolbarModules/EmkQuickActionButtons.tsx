@@ -73,8 +73,8 @@ export function EmkQuickActionButtons(props: EmkQuickActionButtonsProps) {
 						}}
 						className="secondary-button rounded-md shrink-0"
 						title="Заполнить дневник физиологической нормой («Соматически здоров»)"
+						leftIcon={<ShieldCheck className="w-3.5 h-3.5 text-[var(--success-ink,var(--primary))] shrink-0" />}
 					>
-						<ShieldCheck className="w-3.5 h-3.5 text-[var(--success-ink,var(--primary))] shrink-0" />
 						<span className="hidden sm:inline">Соматически здоров / Норма</span>
 						<span className="sm:hidden">Норма</span>
 					</DenteButton>
@@ -88,8 +88,8 @@ export function EmkQuickActionButtons(props: EmkQuickActionButtonsProps) {
 					onClick={() => emitClinicEvent("studio:open", { studio: { kind: "prescriptions" } })}
 					className="secondary-button rounded-md shrink-0"
 					title="Выписать рецепты и назначения на лекарства"
+					leftIcon={<Pill className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />}
 				>
-					<Pill className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
 					<span>Рецепты</span>
 				</DenteButton>
 
@@ -103,8 +103,8 @@ export function EmkQuickActionButtons(props: EmkQuickActionButtonsProps) {
 							onClick={onOpenProtocolsCatalog}
 							className="rounded-none rounded-l-md"
 							title="Открыть каталог клинических протоколов"
+							leftIcon={<BookOpen className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />}
 						>
-							<BookOpen className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
 							<span>Протоколы</span>
 						</DenteButton>
 					)}
@@ -123,11 +123,11 @@ export function EmkQuickActionButtons(props: EmkQuickActionButtonsProps) {
 						aria-haspopup="menu"
 						aria-expanded={isExtraMenuOpen}
 						aria-label="Макросы и разделы приёма"
+						rightIcon={<ChevronDown
+							className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${isExtraMenuOpen ? "rotate-180" : ""}`}
+						/>}
 					>
 						{!onOpenProtocolsCatalog && <span>Макросы</span>}
-						<ChevronDown
-							className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${isExtraMenuOpen ? "rotate-180" : ""}`}
-						/>
 					</DenteButton>
 				</div>
 

@@ -1,4 +1,5 @@
 import type React from "react";
+import { DenteButton } from "../../ui";
 
 interface CredentialsFormProps {
 	mode: "phone" | "pin" | "password";
@@ -32,20 +33,23 @@ export const StaffMemberCredentialsForm: React.FC<CredentialsFormProps> = ({
 					onChange={(e) => onChangeDraft(e.target.value)}
 					className="min-w-[7rem] flex-1 h-8 px-2.5 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]"
 				/>
-				<button
+				<DenteButton
 					type="submit"
-					className="h-8 px-3 rounded-lg text-xs font-semibold bg-[var(--primary)] text-white hover:opacity-90 cursor-pointer"
+					variant="primary"
+					size="sm"
+					clinicalAutonomy={false}
 					disabled={loading}
 				>
 					ОК
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
-					className="h-8 px-3 rounded-lg text-xs font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] cursor-pointer"
+					variant="secondary"
+					size="sm"
 					onClick={onCancel}
 				>
 					Отмена
-				</button>
+				</DenteButton>
 			</form>
 		);
 	}
@@ -60,20 +64,23 @@ export const StaffMemberCredentialsForm: React.FC<CredentialsFormProps> = ({
 				onChange={(e) => onChangeDraft(e.target.value)}
 				className={`${mode === "pin" ? "w-20 text-center" : "w-full"} h-8 px-2.5 text-xs rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)]`}
 			/>
-			<button
+			<DenteButton
 				type="submit"
-				className="h-8 px-3 rounded-lg text-xs font-semibold bg-[var(--primary)] text-white hover:opacity-90 cursor-pointer"
+				variant="primary"
+				size="sm"
+				clinicalAutonomy={false}
 				disabled={loading}
 			>
 				ОК
-			</button>
-			<button
+			</DenteButton>
+			<DenteButton
 				type="button"
-				className="h-8 px-3 rounded-lg text-xs font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] cursor-pointer"
+				variant="secondary"
+				size="sm"
 				onClick={onCancel}
 			>
 				Отмена
-			</button>
+			</DenteButton>
 		</form>
 	);
 };

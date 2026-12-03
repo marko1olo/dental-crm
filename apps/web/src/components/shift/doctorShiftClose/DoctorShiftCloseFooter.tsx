@@ -28,8 +28,8 @@ export const DoctorShiftCloseFooter: React.FC<DoctorShiftCloseFooterProps> = ({
 						onClick={onPrintShiftStatement}
 						data-testid="btn-print-shift-statement"
 						title="Распечатать сводку смены врача и фискальные итоги"
+						leftIcon={<Printer className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 					>
-						<Printer className="w-4 h-4 text-[var(--primary)] shrink-0" />
 						<span>Печать сводки смены</span>
 					</DenteButton>
 
@@ -44,8 +44,8 @@ export const DoctorShiftCloseFooter: React.FC<DoctorShiftCloseFooterProps> = ({
 							aria-busy={isSendingTelegram}
 							data-testid="btn-send-telegram-shift-summary"
 							title="Отправить сводный отчёт смены руководству в Telegram"
+							leftIcon={<Send className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 						>
-							<Send className="w-4 h-4 text-[var(--primary)] shrink-0" />
 							<span>{isSendingTelegram ? "Отправка..." : "Отправить в Telegram"}</span>
 						</DenteButton>
 					)}
@@ -67,8 +67,8 @@ export const DoctorShiftCloseFooter: React.FC<DoctorShiftCloseFooterProps> = ({
 						data-testid="btn-confirm-close-shift-1click"
 						onClick={onConfirmClose}
 						title="Завершить смену врача, рассчитать заработок и сформировать Z-отчёт"
+						leftIcon={<CheckCircle2 className="w-4 h-4 shrink-0" />}
 					>
-						<CheckCircle2 className="w-4 h-4 shrink-0" />
 						<span>Завершить смену и рассчитать</span>
 					</DenteButton>
 				</div>
@@ -83,8 +83,8 @@ export const DoctorShiftCloseFooter: React.FC<DoctorShiftCloseFooterProps> = ({
 					data-testid="btn-confirm-close-shift-1click-mobile"
 					onClick={onConfirmClose}
 					className="w-full"
+					leftIcon={<CheckCircle2 className="w-4 h-4 shrink-0" />}
 				>
-					<CheckCircle2 className="w-4 h-4 shrink-0" />
 					<span>Завершить смену и сформировать отчёт</span>
 				</DenteButton>
 
@@ -94,8 +94,8 @@ export const DoctorShiftCloseFooter: React.FC<DoctorShiftCloseFooterProps> = ({
 						variant="secondary"
 						onClick={onPrintShiftStatement}
 						className="flex-1"
+						leftIcon={<Printer className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 					>
-						<Printer className="w-4 h-4 text-[var(--primary)] shrink-0" />
 						<span>Печать</span>
 					</DenteButton>
 					{onSendTelegramSummary && (
@@ -109,8 +109,8 @@ export const DoctorShiftCloseFooter: React.FC<DoctorShiftCloseFooterProps> = ({
 							aria-busy={isSendingTelegram}
 							className="flex-1"
 							data-testid="btn-send-telegram-shift-summary-mobile"
+							leftIcon={<Send className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 						>
-							<Send className="w-4 h-4 text-[var(--primary)] shrink-0" />
 							<span>В Telegram</span>
 						</DenteButton>
 					)}

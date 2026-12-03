@@ -77,6 +77,7 @@
 	line-height: 1;
 }
 
+.settings-heading .dente-segmented-bar span,
 .settings-heading .settings-segment-btn span,
 .settings-segment-btn span {
 	background: transparent !important;

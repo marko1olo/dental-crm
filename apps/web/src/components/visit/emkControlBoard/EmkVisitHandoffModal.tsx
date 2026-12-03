@@ -251,8 +251,8 @@ export function EmkVisitHandoffModal({
 						variant="destructive"
 						onClick={handleSend}
 						loading={isSubmitting}
+						leftIcon={<Send className="w-4 h-4 shrink-0" />}
 					>
-						<Send className="w-4 h-4 shrink-0" />
 						{isSubmitting ? "Отправка..." : "Отправить на доработку"}
 					</DenteButton>
 				</div>

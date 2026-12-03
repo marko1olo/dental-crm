@@ -1,5 +1,6 @@
 import type { MprWindowPreset } from "@dental/shared";
 import { History, RefreshCw, RotateCcw } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import type { DicomMprControlPanelProps, InputChangeEvent } from "./types";
 
 export function DicomMprControlPanel({
@@ -83,7 +84,9 @@ export function DicomMprControlPanel({
 		<div className="mpr-control-panel">
 			<div className="mpr-toggle-row">
 				{safeProjections.map((projection) => (
-					<button
+					<DenteButton
+						variant={mprProjection === projection ? "secondary" : "ghost"}
+						size="sm"
 						className={mprProjection === projection ? "active" : ""}
 						key={projection}
 						type="button"
@@ -92,7 +95,7 @@ export function DicomMprControlPanel({
 						aria-pressed={mprProjection === projection}
 					>
 						{mprProjectionLabels?.[projection] ?? projection}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 			<label>
@@ -117,15 +120,17 @@ export function DicomMprControlPanel({
 				aria-label="Точная правка угла КТ-срезов"
 			>
 				{safeAxisNudge.map((delta) => (
-					<button
+					<DenteButton
 						key={delta}
+						variant="secondary"
+						size="sm"
 						type="button"
 						onClick={() => setMprAxisDeg(clampMprAxisDeg(mprAxisDeg + delta))}
 						disabled={!mprControlsReady}
 						aria-label={`Изменить угол оси КТ-среза на ${formatSignedMprStep(delta, "°")}`}
 					>
 						{formatSignedMprStep(delta, "°")}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 			<div
@@ -134,7 +139,9 @@ export function DicomMprControlPanel({
 				aria-label="Быстрые углы КТ-срезов"
 			>
 				{safeAxisPresets.map((angle) => (
-					<button
+					<DenteButton
+						variant={mprAxisDeg === angle ? "secondary" : "ghost"}
+						size="sm"
 						className={mprAxisDeg === angle ? "active" : ""}
 						key={angle}
 						type="button"
@@ -144,7 +151,7 @@ export function DicomMprControlPanel({
 						aria-label={`Установить угол оси КТ-срезов ${angle > 0 ? `+${angle}` : angle}°`}
 					>
 						{angle > 0 ? `+${angle}°` : `${angle}°`}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 			<label>
@@ -169,15 +176,17 @@ export function DicomMprControlPanel({
 				aria-label="Точная правка толщины слоя КТ-срезов"
 			>
 				{safeSlabNudge.map((delta) => (
-					<button
+					<DenteButton
 						key={delta}
+						variant="secondary"
+						size="sm"
 						type="button"
 						onClick={() => setMprSlabMm(clampMprSlabMm(mprSlabMm + delta))}
 						disabled={!mprControlsReady}
 						aria-label={`Изменить толщину слоя КТ-срезов на ${formatSignedMprStep(delta, " мм")}`}
 					>
 						{formatSignedMprStep(delta, " мм")}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 			<div
@@ -186,7 +195,9 @@ export function DicomMprControlPanel({
 				aria-label="Быстрая толщина слоя КТ-срезов"
 			>
 				{safeSlabPresets.map((slab) => (
-					<button
+					<DenteButton
+						variant={mprSlabMm === slab ? "secondary" : "ghost"}
+						size="sm"
 						className={mprSlabMm === slab ? "active" : ""}
 						key={slab}
 						type="button"
@@ -196,17 +207,21 @@ export function DicomMprControlPanel({
 						aria-label={`Установить толщину слоя КТ-срезов ${slab} мм`}
 					>
 						{slab} мм
-					</button>
+					</DenteButton>
 				))}
-				<button
+				<DenteButton
+					variant="ghost"
+					size="sm"
 					type="button"
 					onClick={() => setMprAxisDeg(0)}
 					disabled={!mprControlsReady}
 					aria-pressed={mprAxisDeg === 0}
 					aria-label="Вернуть ось КТ-срезов к 0°"
+					leftIcon={<RotateCcw aria-hidden="true" />}
 				>
-					<RotateCcw aria-hidden="true" /> ось 0°
-				</button>
+					ось 0°
+				
+				</DenteButton>
 			</div>
 			<label>
 				Положение среза: {mprSliceLabel}
@@ -292,8 +307,10 @@ export function DicomMprControlPanel({
 				aria-label="Точная навигация по КТ-срезам"
 			>
 				{safeSliceNudge.map((delta) => (
-					<button
+					<DenteButton
 						key={delta}
+						variant="secondary"
+						size="sm"
 						type="button"
 						onClick={() =>
 							setMprSliceIndex(
@@ -307,7 +324,7 @@ export function DicomMprControlPanel({
 						aria-label={`Перейти по КТ-срезам на ${formatSignedMprStep(delta, " срез")}`}
 					>
 						{formatSignedMprStep(delta, " срез")}
-					</button>
+					</DenteButton>
 				))}
 			</div>
 			<div
@@ -321,7 +338,9 @@ export function DicomMprControlPanel({
 						mprSliceMaxIndex,
 					);
 					return (
-						<button
+						<DenteButton
+							variant={mprSafeSliceIndex === targetIndex ? "secondary" : "ghost"}
+							size="sm"
 							className={
 								mprSafeSliceIndex === targetIndex ? "active" : ""
 							}
@@ -333,18 +352,22 @@ export function DicomMprControlPanel({
 							aria-label={`Перейти на опорный КТ-срез: ${preset.label}`}
 						>
 							{preset.label}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>
-			<button
+			<DenteButton
+				variant="secondary"
+				size="sm"
 				className="mpr-reset-button"
 				type="button"
 				onClick={resetMprControls}
 				disabled={!mprControlsReady}
+				leftIcon={<RefreshCw aria-hidden="true" />}
 			>
-				<RefreshCw aria-hidden="true" /> Сбросить КТ-срезы
-			</button>
+				Сбросить КТ-срезы
+			
+			</DenteButton>
 			<div className="mpr-memory-strip" data-testid="ct-mpr-memory-strip">
 				<div>
 					<strong>
@@ -358,13 +381,17 @@ export function DicomMprControlPanel({
 							: "Ось, толщина слоя, окно, курсор и связанные плоскости запоминаются для этой КТ-серии."}
 					</span>
 				</div>
-				<button
+				<DenteButton
+					variant="secondary"
+					size="sm"
 					type="button"
 					onClick={restoreMprWorkbenchLocalDraft}
 					disabled={!mprControlsReady || !mprWorkbenchLocalSavedAt}
+					leftIcon={<History aria-hidden="true" />}
 				>
-					<History aria-hidden="true" /> Вернуть вид
-				</button>
+					Вернуть вид
+				
+				</DenteButton>
 			</div>
 			<div
 				role="toolbar"
@@ -382,8 +409,10 @@ export function DicomMprControlPanel({
 								)
 							: null;
 					return (
-						<button
-							className={mprClinicalPresetButtonClass(preset)}
+						<DenteButton
+							variant="ghost"
+							size="sm"
+							className={`!h-auto flex-col items-start text-left whitespace-normal ${mprClinicalPresetButtonClass(preset)}`}
 							key={preset.id}
 							type="button"
 							onClick={() => applyMprClinicalPreset(preset)}
@@ -400,14 +429,16 @@ export function DicomMprControlPanel({
 							{projectionFallbackNote ? (
 								<small>{projectionFallbackNote}</small>
 							) : null}
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>
 			<div className="mpr-toggle-row">
 				{(Object.keys(safeWindowLabels) as MprWindowPreset[]).map(
 					(preset) => (
-						<button
+						<DenteButton
+							variant={mprWindowPreset === preset ? "secondary" : "ghost"}
+							size="sm"
 							className={mprWindowPreset === preset ? "active" : ""}
 							key={preset}
 							type="button"
@@ -416,7 +447,7 @@ export function DicomMprControlPanel({
 							aria-pressed={mprWindowPreset === preset}
 						>
 							{safeWindowLabels[preset]}
-						</button>
+						</DenteButton>
 					),
 				)}
 			</div>

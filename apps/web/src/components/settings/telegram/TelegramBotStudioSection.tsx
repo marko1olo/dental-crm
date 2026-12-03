@@ -26,6 +26,7 @@ import {
 import { BotOnboardingWizard } from "./BotOnboardingWizard";
 import { BotStudioModal } from "./BotStudioModal";
 import { downloadBotSourceZip } from "./botZipGenerator";
+import { DenteButton } from "../../ui";
 import { TelegramBotSettingsStudio } from "./TelegramBotSettingsStudio";
 
 export interface TelegramBotStudioProps {
@@ -202,14 +203,15 @@ export function TelegramBotStudioSection({
 
 					{/* Hero Quick Action Buttons */}
 					<div className="tg-hero-actions-row mt-4 flex items-center gap-3 flex-wrap">
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
 							onClick={() => setIsModalOpen(true)}
-							className="primary-button tg-hero-btn"
+							className="tg-hero-btn"
+							leftIcon={<Sparkles size={16} />}
 						>
-							<Sparkles size={16} />
 							<span>Мастер быстрой настройки бота</span>
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 			</div>
@@ -217,39 +219,45 @@ export function TelegramBotStudioSection({
 			{/* Studio Sub-Header: Mode Switcher */}
 			<div className="tg-mode-switch-bar">
 				<div className="tg-mode-switch-group" role="tablist">
-					<button
+					<DenteButton
 						type="button"
+						variant={studioMode === "wizard" ? "secondary" : "ghost"}
+						size="sm"
 						role="tab"
 						aria-selected={studioMode === "wizard"}
 						onClick={() => setStudioMode("wizard")}
 						className={`tg-mode-btn ${studioMode === "wizard" ? "active" : ""}`}
+						leftIcon={<Compass size={15} />}
 					>
-						<Compass size={15} />
 						<span>Пошаговый мастер запуска (4 шага)</span>
-					</button>
+					</DenteButton>
 
-					<button
+					<DenteButton
 						type="button"
+						variant={studioMode === "advanced" ? "secondary" : "ghost"}
+						size="sm"
 						role="tab"
 						aria-selected={studioMode === "advanced"}
 						onClick={() => setStudioMode("advanced")}
 						className={`tg-mode-btn ${studioMode === "advanced" ? "active" : ""}`}
+						leftIcon={<Sliders size={15} />}
 					>
-						<Sliders size={15} />
 						<span>Тонкие настройки и пресеты</span>
-					</button>
+					</DenteButton>
 				</div>
 
 				<div className="tg-mode-meta-actions">
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={() => setIsModalOpen(true)}
-						className="tg-fullscreen-btn secondary-button compact-button"
+						className="tg-fullscreen-btn"
 						title="Развернуть студию на весь экран"
+						leftIcon={<Maximize2 size={13} />}
 					>
-						<Maximize2 size={13} />
 						<span>На весь экран</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 

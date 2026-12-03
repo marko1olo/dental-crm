@@ -75,8 +75,8 @@ export function DiagnosticsPhotoSection({
 							data-testid="btn-visit-photo-lan-qr"
 							className="diag-btn-teal"
 							title="Снять фото с телефона по Wi-Fi (LAN QR)"
+							leftIcon={<QrCode className="w-3.5 h-3.5 shrink-0" />}
 						>
-							<QrCode className="w-3.5 h-3.5 shrink-0" />
 							<span>Снять фото с телефона по Wi-Fi</span>
 						</DenteButton>
 
@@ -88,8 +88,8 @@ export function DiagnosticsPhotoSection({
 							data-testid="open-visit-photo-protocol-modal-btn"
 							className="diag-btn-teal"
 							title="Сетка фотопротокола (12 слотов)"
+							leftIcon={<Camera className="w-3.5 h-3.5 shrink-0" />}
 						>
-							<Camera className="w-3.5 h-3.5 shrink-0" />
 							<span>Сетка протокола (12 слотов)</span>
 						</DenteButton>
 					</div>
@@ -147,8 +147,8 @@ export function DiagnosticsPhotoSection({
 						size="sm"
 						onClick={onAddPhoto}
 						className="diag-btn-teal"
+						leftIcon={<Plus className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<Plus className="w-3.5 h-3.5 shrink-0" />
 						<span>Привязать</span>
 					</DenteButton>
 				</div>

@@ -288,9 +288,15 @@ export function viewFromHash(customHash?: string): AppView {
 		: "shift";
 }
 
-export function settingsTabFromHash(): SettingsTab {
-	if (typeof window === "undefined") return "clinic";
-	const cleanHash = window.location.hash.replace("#", "").split("?")[0] ?? "";
+export function settingsTabFromHash(hashOverride?: string): SettingsTab {
+	const rawHash =
+		hashOverride !== undefined
+			? hashOverride
+			: typeof window === "undefined"
+				? ""
+				: window.location.hash;
+	if (!rawHash) return "clinic";
+	const cleanHash = rawHash.replace("#", "").split("?")[0] ?? "";
 	const hashParts = cleanHash
 		.split("/")
 		.filter(Boolean);

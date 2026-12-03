@@ -34,7 +34,7 @@ export const AiRecognitionJobRow: React.FC<AiRecognitionJobRowProps> = ({
 				<span className="font-mono text-[var(--muted)]">{formatWhen(job.createdAt)}</span>
 				<span>{aiJobKindLabels[job.kind] ?? job.kind} · {recognitionTargetLabels[job.target] ?? job.target}</span>
 				<DenteBadge
-					tone={job.status === "done" ? "success" : job.status === "failed" ? "danger" : "info"}
+					tone={job.status === "accepted" ? "success" : job.status === "failed" ? "danger" : "info"}
 					data-testid={`ai-recognition-job-status-${job.id}`}
 				>
 					{STATUS_LABELS[job.status] ?? job.status}

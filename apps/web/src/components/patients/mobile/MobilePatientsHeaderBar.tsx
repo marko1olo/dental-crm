@@ -46,7 +46,7 @@ export function MobilePatientsHeaderBar({
 						className="mobile-patients-search-input"
 						value={query}
 						onChange={(e) => onQueryChange(e.target.value)}
-						placeholder="ФИО или телефон..."
+						placeholder="Поиск"
 						aria-label="Поиск пациента"
 						data-testid="mobile-patients-search-input"
 					/>

@@ -16,6 +16,7 @@ import {
 	type PricelistStudioItem,
 } from "../../catalog/pricelistCatalogData";
 import type { PriceItemEditModalProps, ServiceEditFormData } from "./types";
+import { DenteButton } from "../../ui";
 import "./styles/catalogStyles/pricesModalEditor.css";
 
 export interface DrawerModeProps {
@@ -144,15 +145,17 @@ export function PriceItemEditModal(props: Partial<UnifiedPriceItemModalProps> & 
 							</p>
 						</div>
 					</div>
-					<button
+					<DenteButton
 						type="button"
-						className="premium-modal-close p-1.5 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--line)] transition-colors cursor-pointer min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] flex items-center justify-center"
+						variant="ghost"
+						size="sm"
+						className="premium-modal-close min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] p-1.5"
 						onClick={onClose}
 						title="Закрыть окно"
 						aria-label="Закрыть окно"
 					>
 						<X size={18} />
-					</button>
+					</DenteButton>
 				</header>
 
 				<form onSubmit={handleFormSubmit} className="premium-modal-body p-5 space-y-4 overflow-y-auto flex flex-col">
@@ -334,19 +337,21 @@ export function PriceItemEditModal(props: Partial<UnifiedPriceItemModalProps> & 
 
 					{/* Единый подвал: ровно 1 Primary CTA кнопка (Мандат 8e — кнопка НИКОГДА не disabled) */}
 					<div className="premium-modal-footer px-5 py-3.5 border-t border-[var(--line)] flex flex-col sm:flex-row items-center justify-end gap-2.5 bg-[var(--paper-soft)]">
-						<button
+						<DenteButton
 							type="button"
-							className="secondary-button w-full sm:w-auto min-h-[44px] sm:min-h-[36px] h-11 sm:h-9"
+							variant="secondary"
+							className="w-full sm:w-auto min-h-[44px] sm:min-h-[36px] h-11 sm:h-9"
 							onClick={onClose}
 						>
 							Отмена
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="submit"
-							className="primary-button w-full sm:w-auto min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 inline-flex items-center justify-center gap-1.5 font-semibold text-white bg-[var(--primary)] hover:bg-[var(--primary-hover)] transition-colors rounded-xl border-none cursor-pointer"
+							variant="primary"
+							className="w-full sm:w-auto min-h-[44px] sm:min-h-[36px] h-11 sm:h-9"
 							aria-busy={Boolean(isSaving)}
+							leftIcon={<Check size={16} />}
 						>
-							<Check size={16} />
 							<span>
 								{isSaving
 									? "Сохранение..."
@@ -354,7 +359,7 @@ export function PriceItemEditModal(props: Partial<UnifiedPriceItemModalProps> & 
 										? "Добавить услугу"
 										: "Сохранить"}
 							</span>
-						</button>
+						</DenteButton>
 					</div>
 				</form>
 			</div>

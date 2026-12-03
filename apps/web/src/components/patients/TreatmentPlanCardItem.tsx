@@ -99,9 +99,9 @@ export const TreatmentPlanCardItem: React.FC<TreatmentPlanCardItemProps> = React
 								onOpenPlan(planId);
 							}}
 							className="text-[var(--teal)] hover:underline font-bold"
+							rightIcon={<ArrowRight className="w-3.5 h-3.5 shrink-0" />}
 						>
 							<span>Открыть план</span>
-							<ArrowRight className="w-3.5 h-3.5 shrink-0" />
 						</DenteButton>
 					) : null}
 				</div>

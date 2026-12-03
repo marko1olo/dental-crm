@@ -89,8 +89,8 @@ export const MobileShiftCashOutSheet: React.FC<MobileShiftCashOutSheetProps> = (
 						onClick={handleConfirmCashOutAndZReport}
 						aria-busy={isSubmittingCashOut}
 						data-testid="btn-confirm-cash-out-z"
+						leftIcon={<Printer className="w-4 h-4 shrink-0" />}
 					>
-						<Printer className="w-4 h-4 shrink-0" />
 						<span>Снять Z-отчет и закрыть смену</span>
 					</DenteButton>
 				</div>

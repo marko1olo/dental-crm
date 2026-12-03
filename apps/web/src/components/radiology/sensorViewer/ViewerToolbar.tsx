@@ -110,8 +110,8 @@ export const ViewerToolbar: React.FC<ViewerToolbarProps> = ({ state, props }) =>
 								: "bg-[#064e3b] border-[#10b981] text-[#a7f3d0] hover:bg-[#047857]"
 						}`}
 						title="Внести норму патологии в медицинскую карту"
+						leftIcon={isNormaApplied ? <CheckCircle2 size={11} className="shrink-0" /> : <Zap size={11} className="text-[#34d399] shrink-0" />}
 					>
-						{isNormaApplied ? <CheckCircle2 size={11} className="shrink-0" /> : <Zap size={11} className="text-[#34d399] shrink-0" />}
 						<span>Норма</span>
 					</DenteButton>
 					{/* Fullscreen toggle */}
@@ -167,8 +167,8 @@ export const ViewerToolbar: React.FC<ViewerToolbarProps> = ({ state, props }) =>
 						className={`dente-segmented-item ${activeTool === "pan" ? "active" : ""}`}
 						data-testid="btn-tool-pan"
 						title="Панорамирование (Рука)"
+						leftIcon={<Move size={12} className="shrink-0" />}
 					>
-						<Move size={12} className="shrink-0" />
 						<span>Рука</span>
 					</DenteButton>
 					<DenteButton
@@ -178,8 +178,8 @@ export const ViewerToolbar: React.FC<ViewerToolbarProps> = ({ state, props }) =>
 						className={`dente-segmented-item ${activeTool === "ruler" ? "active" : ""}`}
 						data-testid="btn-tool-ruler"
 						title="Измерительная калибровочная линейка"
+						leftIcon={<Ruler size={12} className="shrink-0" />}
 					>
-						<Ruler size={12} className="shrink-0" />
 						<span>Линейка</span>
 					</DenteButton>
 					<DenteButton
@@ -189,8 +189,8 @@ export const ViewerToolbar: React.FC<ViewerToolbarProps> = ({ state, props }) =>
 						className={`dente-segmented-item ${activeTool === "curved_canal" ? "active" : ""}`}
 						data-testid="btn-tool-curved-canal"
 						title="Эндо-линейка искривленных каналов (Working Length / Апекс)"
+						leftIcon={<Activity size={12} className="shrink-0" />}
 					>
-						<Activity size={12} className="shrink-0" />
 						<span>Канал (WL)</span>
 					</DenteButton>
 					<DenteButton
@@ -200,8 +200,8 @@ export const ViewerToolbar: React.FC<ViewerToolbarProps> = ({ state, props }) =>
 						className={`dente-segmented-item ${activeTool === "magnifier" ? "active" : ""}`}
 						data-testid="btn-tool-magnifier"
 						title="Интерактивная 2.5x лупа для поиска микротрещин и апексов"
+						leftIcon={<Search size={12} className="shrink-0" />}
 					>
-						<Search size={12} className="shrink-0" />
 						<span>Лупа 2.5x</span>
 					</DenteButton>
 					<DenteButton
@@ -211,8 +211,8 @@ export const ViewerToolbar: React.FC<ViewerToolbarProps> = ({ state, props }) =>
 						className={`dente-segmented-item ${activeTool === "lesion_contour" ? "active" : ""}`}
 						data-testid="btn-tool-lesion"
 						title="Контур периапикального очага или кисты (площадь по формуле Гаусса в мм²)"
+						leftIcon={<Sparkles size={12} className="shrink-0" />}
 					>
-						<Sparkles size={12} className="shrink-0" />
 						<span>Очаг (мм²)</span>
 					</DenteButton>
 				</div>
@@ -297,8 +297,8 @@ export const ViewerToolbar: React.FC<ViewerToolbarProps> = ({ state, props }) =>
 					}`}
 					data-testid="btn-sensor-norma"
 					title="Внести заключение о норме в медицинскую карту"
+					leftIcon={isNormaApplied ? <CheckCircle2 size={12} className="shrink-0" /> : <Zap size={12} className="text-[#34d399] shrink-0" />}
 				>
-					{isNormaApplied ? <CheckCircle2 size={12} className="shrink-0" /> : <Zap size={12} className="text-[#34d399] shrink-0" />}
 					<span>{isNormaApplied ? "Норма внесена" : "Норма: патологии нет"}</span>
 				</DenteButton>
 
@@ -310,10 +310,10 @@ export const ViewerToolbar: React.FC<ViewerToolbarProps> = ({ state, props }) =>
 						onClick={() => setIsProtocolsOpen((prev) => !prev)}
 						className="px-2.5 text-xs font-medium gap-1.5"
 						data-testid="btn-sensor-protocols"
+						leftIcon={<FileText size={12} className="text-[#2dd4bf] shrink-0" />}
+						rightIcon={<ChevronDown size={11} className="shrink-0" />}
 					>
-						<FileText size={12} className="text-[#2dd4bf] shrink-0" />
 						<span>Протоколы</span>
-						<ChevronDown size={11} className="shrink-0" />
 					</DenteButton>
 
 					{isProtocolsOpen && (
@@ -358,8 +358,8 @@ export const ViewerToolbar: React.FC<ViewerToolbarProps> = ({ state, props }) =>
 					className="px-2.5 text-xs font-medium gap-1.5"
 					data-testid="btn-sensor-export-png"
 					title="Экспортировать снимок с калибровочной шкалой 5 мм и метаданными клиники (PNG)"
+					leftIcon={<Download size={12} className="text-[var(--teal,#0d9488)] shrink-0" />}
 				>
-					<Download size={12} className="text-[var(--teal,#0d9488)] shrink-0" />
 					<span>{isExporting ? "Экспорт..." : "Экспорт"}</span>
 				</DenteButton>
 
@@ -371,8 +371,8 @@ export const ViewerToolbar: React.FC<ViewerToolbarProps> = ({ state, props }) =>
 					className="px-2.5 text-xs font-medium gap-1.5"
 					data-testid="btn-sensor-open-consultation"
 					title="Перейти в режим сплит-консультации и библиотеки 8 дисциплин"
+					leftIcon={<SplitSquareHorizontal size={12} className="text-[var(--teal,#0d9488)] shrink-0" />}
 				>
-					<SplitSquareHorizontal size={12} className="text-[var(--teal,#0d9488)] shrink-0" />
 					<span>Консультация</span>
 				</DenteButton>
 

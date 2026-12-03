@@ -80,8 +80,8 @@ export function EmkVisitCard({
 							onClick={() => onApprove(visit.id)}
 							loading={submittingId === visit.id}
 							className="min-h-[44px] md:min-h-0"
+							leftIcon={<CheckCircle2 className="w-4 h-4 shrink-0" />}
 						>
-							<CheckCircle2 className="w-4 h-4 shrink-0" />
 							{submittingId === visit.id ? "Сохранение..." : "Утвердить"}
 						</DenteButton>
 					)}
@@ -94,9 +94,10 @@ export function EmkVisitCard({
 							onClick={() => onReject(visit)}
 							disabled={submittingId === visit.id}
 							className="border border-[var(--bad-line)] min-h-[44px] md:min-h-0"
+							leftIcon={<AlertTriangle className="w-4 h-4 shrink-0" />}
 						>
-							<AlertTriangle className="w-4 h-4 shrink-0" />
 							На доработку
+						
 						</DenteButton>
 					)}
 

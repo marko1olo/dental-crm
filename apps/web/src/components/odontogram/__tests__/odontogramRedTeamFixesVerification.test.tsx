@@ -20,11 +20,12 @@ import {
 
 describe("Odontogram Wheeler 2.5D Red Team Fixes Verification Suite", () => {
 	describe("ДЕФЕКТ 1 [SEV-2]: Инверсия координаты бейджа статуса для верхних зубов", () => {
-		it("рассчитывает cy = 24.0 для верхней челюсти (зуб 11) и cy = 176.0 для нижней (зуб 46)", () => {
+		it("рассчитывает cy = 16.0 для верхней челюсти (зуб 11) и cy = 176.0 для нижней (зуб 46)", () => {
 			const upperHtml = renderToStaticMarkup(
 				React.createElement(AnatomicalTooth, { toothNumber: 11, showBadge: true, badgeRadius: 14 })
 			);
-			assert.ok(upperHtml.includes('cy="24"'), "Верхний зуб 11 должен иметь бейдж вверху cy=24");
+			assert.ok(upperHtml.includes('cy="16"'), "Верхний зуб 11 должен иметь бейдж над корнями cy=16");
+			assert.ok(upperHtml.includes("translate(0, 32)"), "Анатомия верхнего зуба 11 должна быть сдвинута на +32px вниз от бейджа");
 
 			const lowerHtml = renderToStaticMarkup(
 				React.createElement(AnatomicalTooth, { toothNumber: 46, showBadge: true, badgeRadius: 14 })
@@ -32,11 +33,11 @@ describe("Odontogram Wheeler 2.5D Red Team Fixes Verification Suite", () => {
 			assert.ok(lowerHtml.includes('cy="176"'), "Нижний зуб 46 при r=14 должен иметь cy=176");
 		});
 
-		it("Tooth11Container рендерит бейдж с cy = 24.0 при r > 10", () => {
+		it("Tooth11Container рендерит бейдж с cy = 16.0 при r > 10", () => {
 			const html = renderToStaticMarkup(
 				React.createElement(Tooth11Container, { toothNumber: 11, showBadge: true, badgeRadius: 14 })
 			);
-			assert.ok(html.includes('cy="24"'), "Tooth11Container должен рендерить cy=24 для верхней челюсти");
+			assert.ok(html.includes('cy="16"'), "Tooth11Container должен рендерить cy=16 для верхней челюсти над корнями");
 		});
 	});
 

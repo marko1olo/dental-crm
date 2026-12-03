@@ -346,8 +346,8 @@ export function VisitSecondaryPanelsInner({
 							className="max-md:min-h-[44px] font-semibold"
 							onClick={() => setIsPriceValidatorModalOpen(true)}
 							title="Проверить актуальность цен прайса / Price Lock"
+							leftIcon={<ShieldCheck className="w-4 h-4 shrink-0" />}
 						>
-							<ShieldCheck className="w-4 h-4 shrink-0" />
 							<span>Проверить актуальность цен прайса / Price Lock</span>
 						</DenteButton>
 
@@ -358,8 +358,8 @@ export function VisitSecondaryPanelsInner({
 							className="max-md:min-h-[44px]"
 							onClick={() => setIsStagePaymentModalOpen(true)}
 							title="График оплаты и этапы (Escrow / Рассрочка)"
+							leftIcon={<Lock className="w-4 h-4 shrink-0" />}
 						>
-							<Lock className="w-4 h-4 shrink-0" />
 							<span>График этапов</span>
 						</DenteButton>
 					</div>
@@ -406,8 +406,8 @@ export function VisitSecondaryPanelsInner({
 									key={task.id}
 									type="button"
 									onClick={() => openCloseChecklistSection?.(task)}
+									leftIcon={<CheckCircle2 aria-hidden="true" className="w-4 h-4 shrink-0" />}
 								>
-									<CheckCircle2 aria-hidden="true" className="w-4 h-4 shrink-0" />
 									<span className="min-w-0 font-normal">
 										<strong className="break-words leading-tight">
 											{task.title}

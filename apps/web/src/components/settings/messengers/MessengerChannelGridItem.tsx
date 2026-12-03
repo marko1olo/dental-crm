@@ -1,6 +1,7 @@
 import { ArrowRight, Bot, CheckCircle2, Clock, RefreshCw, Smartphone, User } from "lucide-react";
 import React from "react";
 import { CHANNEL_THEMES, type MessengerChannelItem } from "./messengerChannelTypes";
+import { DenteButton } from "../../ui";
 
 interface Props {
 	channel: MessengerChannelItem;
@@ -64,23 +65,26 @@ export const MessengerChannelGridItem: React.FC<Props> = ({ channel, isTesting, 
 			</div>
 
 			<div className="flex items-center gap-2 pt-2 border-t border-[var(--line-subtle)]">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => onTest(channel)}
 					disabled={isTesting}
-					className="h-8 min-h-[36px] px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line)] text-xs text-[var(--ink)] inline-flex items-center gap-1 cursor-pointer transition-colors"
+					leftIcon={<RefreshCw size={12} className={isTesting ? "animate-spin" : ""} />}
 				>
-					<RefreshCw size={12} className={isTesting ? "animate-spin" : ""} />
 					<span>Проверить</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
 					onClick={() => onSelectTab(channel.configTab)}
-					className="h-8 min-h-[36px] px-3 rounded-lg bg-[var(--primary)] text-white text-xs font-semibold inline-flex items-center gap-1 ml-auto cursor-pointer"
+					className="ml-auto border-[var(--primary)] text-[var(--primary)]"
+					rightIcon={<ArrowRight size={12} />}
 				>
 					<span>Настроить</span>
-					<ArrowRight size={12} />
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

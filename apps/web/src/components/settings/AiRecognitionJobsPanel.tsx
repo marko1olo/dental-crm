@@ -31,8 +31,8 @@ export const AiRecognitionJobsPanel: React.FC = () => {
 					data-testid="ai-recognition-jobs-refresh"
 					onClick={() => void fetchJobs()}
 					disabled={loadState.phase === "loading"}
+					leftIcon={loadState.phase === "loading" ? <Loader2 size={14} className="animate-spin shrink-0" aria-hidden="true" /> : <RefreshCw size={14} className="shrink-0" aria-hidden="true" />}
 				>
-					{loadState.phase === "loading" ? <Loader2 size={14} className="animate-spin shrink-0" aria-hidden="true" /> : <RefreshCw size={14} className="shrink-0" aria-hidden="true" />}
 					<span>Обновить</span>
 				</DenteButton>
 			</div>

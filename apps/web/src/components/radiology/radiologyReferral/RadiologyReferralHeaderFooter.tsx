@@ -77,11 +77,11 @@ export function RadiologyReferralFooter({ onClose, onInsertToDiary, onPrint }: R
 				<DenteButton variant="secondary" onClick={onClose} className="px-4 text-[13px] font-medium text-[var(--muted)] hover:text-[var(--ink)]">
 					Отмена
 				</DenteButton>
-				<DenteButton variant="secondary" onClick={onInsertToDiary} className="gap-1.5 px-4 text-[13px] font-semibold border-[var(--teal)] text-[var(--teal)] hover:bg-[var(--teal-surface)] shadow-2xs" data-testid="btn-insert-referral-to-043" title="Внести текст направления в дневник приёма">
-					<FileText className="w-4 h-4 shrink-0" /> <span>Внести в дневник</span>
+				<DenteButton variant="secondary" onClick={onInsertToDiary} className="gap-1.5 px-4 text-[13px] font-semibold border-[var(--teal)] text-[var(--teal)] hover:bg-[var(--teal-surface)] shadow-2xs" data-testid="btn-insert-referral-to-043" title="Внести текст направления в дневник приёма" leftIcon={<FileText className="w-4 h-4 shrink-0" />}>
+					<span>Внести в дневник</span>
 				</DenteButton>
-				<DenteButton variant="primary" onClick={onPrint} className="gap-2 px-5 text-[13px] font-semibold shadow-xs" data-testid="print-referral-btn">
-					<Printer className="w-4 h-4 shrink-0" /> <span>Печать направления (КЛКТ)</span>
+				<DenteButton variant="primary" onClick={onPrint} className="gap-2 px-5 text-[13px] font-semibold shadow-xs" data-testid="print-referral-btn" leftIcon={<Printer className="w-4 h-4 shrink-0" />}>
+					<span>Печать направления (КЛКТ)</span>
 				</DenteButton>
 			</div>
 		</footer>

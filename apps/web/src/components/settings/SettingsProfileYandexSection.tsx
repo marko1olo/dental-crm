@@ -4,6 +4,7 @@ import { Calendar } from "lucide-react";
 import { readDenteStaffToken } from "../../lib/safeLocalStorage";
 import { logger } from "../../utils/logger";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui";
 import type { StaffProfile } from "./settingsProfileLoad";
 
 interface SettingsProfileYandexSectionProps {
@@ -127,30 +128,31 @@ export function SettingsProfileYandexSection({
 					/>
 				</div>
 				<div className="md:col-span-2 pt-2 flex items-center gap-3 flex-wrap">
-					<button
+					<DenteButton
 						type="submit"
+						variant="primary"
+						clinicalAutonomy={false}
 						disabled={yandexLoading}
-						className="px-4 py-2.5 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs active:scale-[0.98] cursor-pointer disabled:opacity-50"
 					>
 						{yandexLoading ? "Сохранение..." : "Сохранить настройки"}
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={handleSyncYandexCalendar}
 						disabled={yandexSyncLoading || !yandexCalendarId}
-						className="px-4 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--ink)] text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs active:scale-[0.98] cursor-pointer disabled:opacity-50"
 					>
 						{yandexSyncLoading ? "Запуск..." : "Запустить синхронизацию"}
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant="secondary"
 						onClick={() => {
 							window.location.href = "/api/integrations/yandex-calendar/auth";
 						}}
-						className="px-4 py-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--ink)] text-sm font-semibold flex items-center justify-center gap-2 transition-all shadow-xs active:scale-[0.98] cursor-pointer"
 					>
 						Подключить Яндекс.Календарь
-					</button>
+					</DenteButton>
 				</div>
 			</form>
 		</section>

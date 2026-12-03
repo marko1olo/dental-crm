@@ -39,8 +39,8 @@ export function RadiologyQuickFiltersVertical({
 						disabled={disabled}
 						className="h-auto min-h-0 px-1 py-0 text-[10px] text-[#00C853] hover:underline gap-0.5"
 						data-testid="quick-filter-reset-top"
+						leftIcon={<RotateCcw size={10} className="shrink-0" />}
 					>
-						<RotateCcw size={10} className="shrink-0" />
 						<span>Сброс</span>
 					</DenteButton>
 				)}
@@ -103,8 +103,8 @@ export function RadiologyQuickFiltersVertical({
 					isAnyActive ? "bg-[#1e293b] hover:bg-[#334155] border-[#475569] text-slate-200" : "bg-[#0f172a] border-[#1e293b] text-slate-500"
 				}`}
 				data-testid="quick-filter-reset"
+				leftIcon={<RotateCcw size={12} className="shrink-0" />}
 			>
-				<RotateCcw size={12} className="shrink-0" />
 				<span>Сбросить</span>
 			</DenteButton>
 		</div>

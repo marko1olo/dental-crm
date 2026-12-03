@@ -17,6 +17,7 @@ import {
 	UploadCloud,
 } from "lucide-react";
 import React, { useState } from "react";
+import { DenteButton } from "../../ui";
 
 interface VendorGuide {
 	id: string;
@@ -106,15 +107,17 @@ export function MigrationSourcePanel(props: {
 							Поддерживаются DBF (FoxPro, dBASE), SQLite, XLSX, XLS, CSV и TSV в
 							любой кодировке (UTF-8, Windows-1251, CP866), JSON, XML
 						</p>
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
+							clinicalAutonomy={false}
+							size="sm"
 							className="mw-btn mw-btn-primary"
-							style={{ minHeight: "34px", padding: "5px 14px", fontSize: "12.5px" }}
 							disabled={props.busy}
 							onClick={() => props.fileInputRef.current?.click()}
 						>
 							{props.busy ? "Загрузка…" : "Выбрать файл на компьютере"}
-						</button>
+						</DenteButton>
 						<input
 							ref={props.fileInputRef}
 							type="file"
@@ -162,29 +165,20 @@ export function MigrationSourcePanel(props: {
 							{VENDOR_GUIDES.map((vendor) => {
 								const isSelected = selectedVendor === vendor.id;
 								return (
-									<button
+									<DenteButton
 										key={vendor.id}
 										type="button"
-										style={{
-											padding: "2px 7px",
-											minHeight: "26px",
-											borderRadius: "6px",
-											border: isSelected
-												? "1px solid var(--teal)"
-												: "1px solid var(--line)",
-											background: isSelected
-												? "var(--teal-surface)"
-												: "var(--paper)",
-											color: isSelected ? "var(--ink)" : "var(--muted)",
-											fontWeight: isSelected ? 600 : 500,
-											fontSize: "11px",
-											cursor: "pointer",
-											transition: "all 0.15s ease",
-										}}
+										variant={isSelected ? "secondary" : "ghost"}
+										size="sm"
+										className={`h-6 min-h-0 px-2 text-[11px] ${
+											isSelected
+												? "border-[var(--teal)] bg-[var(--teal-surface)] text-[var(--ink)] font-semibold"
+												: "border border-[var(--line)] bg-[var(--paper)] text-[var(--muted)]"
+										}`}
 										onClick={() => setSelectedVendor(vendor.id)}
 									>
 										{vendor.title}
-									</button>
+									</DenteButton>
 								);
 							})}
 						</div>

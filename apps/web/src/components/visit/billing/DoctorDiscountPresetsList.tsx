@@ -42,12 +42,12 @@ export const DoctorDiscountPresetsList: React.FC<DoctorDiscountPresetsListProps>
 								: "bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--ink)]"
 						}`}
 						data-testid={`btn-discount-preset-${preset.percent}`}
+						rightIcon={isSelected ? <Check className="w-3 h-3 shrink-0" /> : undefined}
 					>
 						<span className="flex items-center gap-1.5">
 							{preset.percent === 100 ? <ShieldCheck className="w-3 h-3 shrink-0" /> : <Zap className="w-3 h-3 shrink-0" />}
 							<span>{preset.label}</span>
 						</span>
-						{isSelected && <Check className="w-3 h-3 shrink-0" />}
 					</DenteButton>
 				);
 			})}

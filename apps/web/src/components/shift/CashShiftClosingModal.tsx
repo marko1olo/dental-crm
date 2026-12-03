@@ -564,8 +564,8 @@ export const CashShiftClosingModal: React.FC<CashShiftClosingModalProps> = ({
 											? "!border-[var(--primary)] !bg-[var(--primary)]/10 !text-[var(--primary-text,var(--primary))]"
 											: ""
 									}
+									leftIcon={<CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
 								>
-									<CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
 									<span>{isTerminalReconciled ? "Терминал сверен" : "Подтвердить сверку"}</span>
 								</DenteButton>
 							</div>

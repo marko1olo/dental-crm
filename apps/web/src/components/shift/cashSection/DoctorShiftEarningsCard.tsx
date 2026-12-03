@@ -97,8 +97,8 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 							onClick={onPrintStatement}
 							data-testid="btn-doctor-statement"
 							title="Печать расчётного листа за смену"
+							leftIcon={<FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 						>
-							<FileText className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
 							<span>Ведомость смены</span>
 						</DenteButton>
 					)}
@@ -205,9 +205,9 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 						size="sm"
 						onClick={onPrintStatement}
 						className="text-[var(--primary-text,var(--primary))]"
+						rightIcon={<ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 					>
 						<span>Расчётный лист</span>
-						<ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
 					</DenteButton>
 				)}
 			</div>

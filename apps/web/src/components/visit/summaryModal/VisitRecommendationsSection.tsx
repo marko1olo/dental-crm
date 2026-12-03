@@ -110,8 +110,8 @@ export const VisitRecommendationsSection: React.FC<VisitRecommendationsSectionPr
 						className="max-md:min-h-[44px] text-xs font-bold whitespace-nowrap"
 						title="Записать пациента на следующий этап лечения через 5-7 дней"
 						data-testid="summary-schedule-next-stage-btn"
+						leftIcon={<Calendar className="w-4 h-4 text-[var(--teal)] shrink-0" />}
 					>
-						<Calendar className="w-4 h-4 text-[var(--teal)] shrink-0" />
 						<span>След. этап (+5 дней)</span>
 					</DenteButton>
 					<DenteButton
@@ -120,8 +120,8 @@ export const VisitRecommendationsSection: React.FC<VisitRecommendationsSectionPr
 						onClick={onOpenProtocolGenerator}
 						className="max-md:min-h-[44px] text-xs font-bold whitespace-nowrap"
 						data-testid="summary-synthesize-protocol-btn"
+						leftIcon={<Sparkles className="w-4 h-4 shrink-0" />}
 					>
-						<Sparkles className="w-4 h-4 shrink-0" />
 						<span>Заполнить дневник</span>
 					</DenteButton>
 					<DenteButton
@@ -131,8 +131,8 @@ export const VisitRecommendationsSection: React.FC<VisitRecommendationsSectionPr
 						className="max-md:min-h-[44px] text-xs font-bold whitespace-nowrap"
 						data-testid="summary-quick-memo-btn"
 						title="Открыть памятку пациенту с рекомендациями после приёма"
+						leftIcon={<FileText className="w-4 h-4 text-[var(--teal)] shrink-0" />}
 					>
-						<FileText className="w-4 h-4 text-[var(--teal)] shrink-0" />
 						<span>Памятка пациенту</span>
 					</DenteButton>
 				</div>

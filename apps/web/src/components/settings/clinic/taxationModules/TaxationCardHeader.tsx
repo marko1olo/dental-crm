@@ -57,12 +57,8 @@ export const TaxationCardHeader: React.FC<TaxationCardHeaderProps> = ({
 				disabled={isSaving}
 				data-testid="btn-save-fiscal-settings"
 				className="shrink-0 self-start sm:self-auto"
+				leftIcon={isSaving ? <Loader2 size={16} className="w-4 h-4 animate-spin shrink-0" /> : <CheckCircle2 size={16} className="w-4 h-4 shrink-0" />}
 			>
-				{isSaving ? (
-					<Loader2 size={16} className="w-4 h-4 animate-spin shrink-0" />
-				) : (
-					<CheckCircle2 size={16} className="w-4 h-4 shrink-0" />
-				)}
 				<span>{isSaving ? "Сохранение..." : "Применить СНО и ККТ"}</span>
 			</DenteButton>
 		</div>

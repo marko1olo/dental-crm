@@ -5,7 +5,7 @@
  */
 
 .mobile-chairside-textarea {
-  width: 100%; min-height: 120px; padding: 14px 16px;
+  width: 100%; min-height: 68px; padding: 12px 14px;
   font-size: 15px; line-height: 1.45; box-sizing: border-box;
   border: none; background: transparent; color: var(--ink, #0f172a);
   resize: none; outline: none; font-family: inherit;
@@ -34,8 +34,9 @@
 }
 
 .mobile-smart-mic-btn.is-idle {
-  background: color-mix(in srgb, var(--teal, #0d9488) 12%, transparent);
-  color: var(--teal, #0d9488); border-color: color-mix(in srgb, var(--teal, #0d9488) 25%, transparent);
+  background: var(--paper-soft, #f8fafc);
+  color: var(--ink, #0f172a);
+  border-color: color-mix(in srgb, var(--primary, #0d9488) 40%, var(--line, #cbd5e1));
 }
 
 .mobile-smart-mic-btn.is-listening {

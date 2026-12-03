@@ -18,6 +18,7 @@ import {
 	migrationSourceKindLabel,
 } from "./helpers";
 import { MigrationStreamProgress } from "./MigrationStreamProgress";
+import { DenteButton } from "../../ui";
 
 export interface MigrationKickstartProgressItem {
 	id?: string;
@@ -126,7 +127,10 @@ export function MigrationKickstartPanel({
 								? `Найдено ${(migrationSourceDiscovery?.candidates ?? []).length}, папок проверено ${migrationSourceDiscovery?.scannedFolders ?? 0}.`
 								: "CRM сам ищет старые базы, выгрузки, снимки и следы стоматологических программ."}
 						</span>
-						<button
+						<DenteButton
+							variant="primary"
+							clinicalAutonomy={false}
+							size="sm"
 							className="primary-button"
 							type="button"
 							onClick={() => void discoverMigrationSources()}
@@ -134,14 +138,15 @@ export function MigrationKickstartPanel({
 								isMigrationSourceDiscovering || isMigrationAutopilotLoading
 							}
 							data-testid="discover-migration-sources"
+							leftIcon={<ScanSearch aria-hidden="true" />}
 						>
-							<ScanSearch aria-hidden="true" />{" "}
+							{" "}
 							{isMigrationSourceDiscovering
 								? "Ищу источники"
 								: isMigrationAutopilotLoading
 									? "Строю план"
-									: "Найти на ПК + план"}
-						</button>
+									: "Найти на ПК и собрать план"}
+						</DenteButton>
 					</article>
 					<article>
 						<strong>Папка, диск или архив</strong>
@@ -152,31 +157,36 @@ export function MigrationKickstartPanel({
 									? "Админ выбирает папку старой МИС, диск выгрузки, КТ/снимки или архив снимков."
 									: "Если браузер не дает выбрать папку, можно выбрать файлы старой МИС и снимков."}
 						</span>
-						<button
-							className="primary-button"
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							className="secondary-button"
 							type="button"
 							onClick={() => void pickBrowserMigrationSource()}
 							disabled={
 								isBrowserMigrationScanning || isMigrationAutopilotLoading
 							}
 							data-testid="pick-browser-migration-source"
+							leftIcon={<Database aria-hidden="true" />}
 						>
-							<Database aria-hidden="true" />{" "}
+							{" "}
 							{isBrowserMigrationScanning
 								? "Сканирую папку"
 								: isMigrationAutopilotLoading
 									? "Строю план"
-									: "Папка/диск + план"}
-						</button>
+									: "Папка/диск и план"}
+						</DenteButton>
 						{isBrowserMigrationScanning && browserMigrationScanProgress ? (
-							<button
+							<DenteButton
+								variant="secondary"
+								size="sm"
 								className="secondary-button browser-scan-stop-button"
 								type="button"
 								data-testid="browser-cancel-migration-source-scan"
 								onClick={cancelBrowserMigrationScan}
 							>
 								Остановить сканирование
-							</button>
+							</DenteButton>
 						) : null}
 					</article>
 					<article>
@@ -185,13 +195,17 @@ export function MigrationKickstartPanel({
 							Вставьте пациентов, приемы, оплаты, услуги или строки старой базы
 							— CRM сам определит колонки и покажет предпросмотр.
 						</span>
-						<button
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							className="secondary-button"
 							type="button"
 							onClick={focusSmartImportWorkbench}
+							leftIcon={<FileText aria-hidden="true" />}
 						>
-							<FileText aria-hidden="true" /> Вставить в окно ниже
-						</button>
+							Вставить в окно ниже
+						
+						</DenteButton>
 					</article>
 					<article>
 						<strong>Собрать план по всем источникам</strong>
@@ -199,7 +213,9 @@ export function MigrationKickstartPanel({
 							CRM объединит найденные базы, выгрузки, снимки и подскажет
 							следующий безопасный шаг без перезаписи данных.
 						</span>
-						<button
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							className="secondary-button"
 							type="button"
 							onClick={() => void runMigrationAutopilot()}
@@ -209,12 +225,13 @@ export function MigrationKickstartPanel({
 								isBrowserMigrationScanning
 							}
 							data-testid="run-migration-autopilot"
+							leftIcon={<Sparkles aria-hidden="true" />}
 						>
-							<Sparkles aria-hidden="true" />{" "}
+							{" "}
 							{isMigrationAutopilotLoading
 								? "Строю автоплан..."
 								: "Собрать автоплан"}
-						</button>
+						</DenteButton>
 					</article>
 					<article>
 						<strong>Реквизиты клиники онлайн</strong>
@@ -222,18 +239,21 @@ export function MigrationKickstartPanel({
 							Подставить юрлицо, адрес, КПП, ОГРН и лицензию по ИНН клиники без
 							ручного заполнения карточек.
 						</span>
-						<button
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							className="secondary-button"
 							type="button"
 							onClick={() => void lookupClinicPublicProfile()}
 							disabled={isClinicPublicLookupLoading}
 							data-testid="lookup-clinic-public-profile"
+							leftIcon={<Search aria-hidden="true" />}
 						>
-							<Search aria-hidden="true" />{" "}
+							{" "}
 							{isClinicPublicLookupLoading
 								? "Ищу реквизиты..."
 								: "Найти по ИНН/ОГРН"}
-						</button>
+						</DenteButton>
 					</article>
 				</div>
 				<input
@@ -256,19 +276,21 @@ export function MigrationKickstartPanel({
 					</div>
 					<div className="migration-handoff-report-actions">
 						<div className="dente-segmented-bar" role="toolbar" aria-label="Скачать акты и чек-листы">
-							<button
+							<DenteButton
+								variant="ghost"
+								size="sm"
 								className="dente-segmented-item"
 								type="button"
 								onClick={() => void downloadSmartImportSafeHandoffReport()}
 								disabled={isSmartSafeReportLoading}
 								data-testid="download-smart-safe-handoff-report"
+								leftIcon={isSmartSafeReportLoading ? <RefreshCw className="spinning" size={13} aria-hidden="true" /> : undefined}
 							>
-								{isSmartSafeReportLoading ? (
-									<RefreshCw className="spinning" size={13} aria-hidden="true" />
-								) : null}
 								<span>Акт переноса (CSV)</span>
-							</button>
-							<button
+							</DenteButton>
+							<DenteButton
+								variant="ghost"
+								size="sm"
 								className="dente-segmented-item"
 								type="button"
 								onClick={() => void downloadMigrationHandoffReport()}
@@ -276,12 +298,10 @@ export function MigrationKickstartPanel({
 									!migrationHandoffReportReady || isSmartReportLoading
 								}
 								data-testid="download-migration-handoff-report"
+								leftIcon={isSmartReportLoading ? <RefreshCw className="spinning" size={13} aria-hidden="true" /> : undefined}
 							>
-								{isSmartReportLoading ? (
-									<RefreshCw className="spinning" size={13} aria-hidden="true" />
-								) : null}
 								<span>Чек-лист переноса</span>
-							</button>
+							</DenteButton>
 						</div>
 					</div>
 				</div>
@@ -307,14 +327,16 @@ export function MigrationKickstartPanel({
 							</small>
 						</div>
 					</div>
-					<button
+					<DenteButton
+						variant="secondary"
+						size="sm"
 						className="secondary-button browser-scan-stop-button"
 						type="button"
 						data-testid="browser-cancel-migration-source-scan-inline"
 						onClick={cancelBrowserMigrationScan}
 					>
 						Остановить
-					</button>
+					</DenteButton>
 				</section>
 			) : null}
 
@@ -376,18 +398,22 @@ export function MigrationKickstartPanel({
 							</span>
 							<div className="migration-source-card-actions">
 								<div className="dente-segmented-bar" role="toolbar" aria-label="Варианты выбора папки">
-									<button
+									<DenteButton
+										variant="ghost"
+										size="sm"
 										className="dente-segmented-item"
 										type="button"
 										onClick={() => void pickBrowserMigrationSource()}
 										disabled={
 											isBrowserMigrationScanning || isMigrationAutopilotLoading
 										}
+										leftIcon={<Database size={13} aria-hidden="true" />}
 									>
-										<Database size={13} aria-hidden="true" />
 										<span>Выбрать другую папку</span>
-									</button>
-									<button
+									</DenteButton>
+									<DenteButton
+										variant="ghost"
+										size="sm"
 										className="dente-segmented-item"
 										type="button"
 										onClick={() => void discoverMigrationSources()}
@@ -395,18 +421,20 @@ export function MigrationKickstartPanel({
 											isMigrationSourceDiscovering ||
 											isMigrationAutopilotLoading
 										}
+										leftIcon={<ScanSearch size={13} aria-hidden="true" />}
 									>
-										<ScanSearch size={13} aria-hidden="true" />
 										<span>Найти на ПК</span>
-									</button>
-									<button
+									</DenteButton>
+									<DenteButton
+										variant="ghost"
+										size="sm"
 										className="dente-segmented-item"
 										type="button"
 										onClick={focusSmartImportWorkbench}
+										leftIcon={<FileText size={13} aria-hidden="true" />}
 									>
-										<FileText size={13} aria-hidden="true" />
 										<span>Вставить выгрузку</span>
-									</button>
+									</DenteButton>
 								</div>
 							</div>
 						</div>

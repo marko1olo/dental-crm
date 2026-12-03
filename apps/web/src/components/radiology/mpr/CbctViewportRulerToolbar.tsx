@@ -263,8 +263,8 @@ export const CbctViewportRulerToolbar: React.FC<CbctViewportRulerToolbarProps> =
 					title={`Резкость балочек кости (Лапласиан): ${activeSharpen <= 0.05 ? "0%" : activeSharpen <= 0.55 ? "50%" : "100%"}`}
 					aria-label="Резкость балочек"
 					data-testid={`cbct-viewport-sharpen-btn-${viewportType}`}
+					leftIcon={<Sparkles className={`w-3.5 h-3.5 shrink-0 ${activeSharpen > 0 ? "text-emerald-300" : "text-zinc-400"}`} />}
 				>
-					<Sparkles className={`w-3.5 h-3.5 shrink-0 ${activeSharpen > 0 ? "text-emerald-300" : "text-zinc-400"}`} />
 					<span className="sr-only">
 						Резкость {activeSharpen <= 0.05 ? "0%" : activeSharpen <= 0.55 ? "50%" : "100%"}
 					</span>

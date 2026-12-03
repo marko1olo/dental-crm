@@ -6,6 +6,7 @@
  */
 
 import React from "react";
+import { DenteButton } from "../../../ui";
 import type {
 	ChairDayHours,
 	ChairScheduleDraft,
@@ -98,22 +99,24 @@ export const ClinicChairCard: React.FC<ClinicChairCardProps> = ({
 					</span>
 
 					<div className="flex items-center gap-2">
-						<button
-							className="h-8 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs font-semibold text-[var(--ink)] hover:bg-[var(--line)] cursor-pointer inline-flex items-center"
+						<DenteButton
+							variant="secondary"
+							size="sm"
 							type="button"
 							onClick={() => void saveChairSchedule(chair.id)}
 							disabled={scheduleSaving}
 						>
 							{scheduleSaving ? "Сохраняю…" : "Сохранить график"}
-						</button>
-						<button
-							className="h-8 px-3 rounded-lg border border-rose-300 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/20 text-xs font-semibold text-rose-600 hover:bg-rose-100 dark:hover:bg-rose-950/50 cursor-pointer inline-flex items-center"
+						</DenteButton>
+						<DenteButton
+							variant="destructive"
+							size="sm"
 							type="button"
 							onClick={() => void deleteChair(chair.id)}
 							title="Мягкое отключение: приёмы сохраняются, кресло скрывается из выборщиков новых записей"
 						>
 							Отключить
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 			</div>

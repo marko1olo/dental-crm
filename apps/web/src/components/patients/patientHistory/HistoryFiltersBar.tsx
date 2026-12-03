@@ -75,8 +75,8 @@ export const HistoryFiltersBar: React.FC<HistoryFiltersBarProps> = React.memo(
 							className="clinical-timeline-toggle-btn clinical-timeline-expand-all-btn"
 							title="Развернуть протоколы всех визитов"
 							data-testid="btn-timeline-expand-all"
+							leftIcon={<SquarePlus className="clinical-toggle-icon text-teal-600 dark:text-teal-400" />}
 						>
-							<SquarePlus className="clinical-toggle-icon text-teal-600 dark:text-teal-400" />
 							<span>Развернуть всё</span>
 						</DenteButton>
 						<DenteButton
@@ -87,8 +87,8 @@ export const HistoryFiltersBar: React.FC<HistoryFiltersBarProps> = React.memo(
 							className="clinical-timeline-toggle-btn clinical-timeline-collapse-all-btn"
 							title="Свернуть все визиты в компактные строки"
 							data-testid="btn-timeline-collapse-all"
+							leftIcon={<SquareMinus className="clinical-toggle-icon text-slate-500 dark:text-slate-400" />}
 						>
-							<SquareMinus className="clinical-toggle-icon text-slate-500 dark:text-slate-400" />
 							<span>Свернуть всё</span>
 						</DenteButton>
 					</div>
@@ -101,8 +101,8 @@ export const HistoryFiltersBar: React.FC<HistoryFiltersBarProps> = React.memo(
 							onClick={() => onNewAppointment(patientId || undefined)}
 							className="clinical-timeline-primary-btn"
 							data-testid="btn-timeline-new-appointment"
+							leftIcon={<Plus className="w-3.5 h-3.5" />}
 						>
-							<Plus className="w-3.5 h-3.5" />
 							<span>+ Приём</span>
 						</DenteButton>
 					)}

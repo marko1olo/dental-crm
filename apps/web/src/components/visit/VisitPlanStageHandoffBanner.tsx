@@ -93,8 +93,8 @@ export function VisitPlanStageHandoffBanner(props: VisitPlanStageHandoffBannerPr
 						onClick={h.handleExecuteTakeStage}
 						className="max-md:min-h-[44px] flex-1 sm:flex-none font-bold shrink-0"
 						title="Перенести выбранный этап плана лечения в текущий визит и счет"
+						leftIcon={<CheckCircle2 className="w-4 h-4 shrink-0" />}
 					>
-						<CheckCircle2 className="w-4 h-4 shrink-0" />
 						<span>
 							{h.activeStage?.isCompleted
 								? (typeof h.selectedStageKey === "number" ? `Повторить Этап ${h.selectedStageKey} в визите` : "Повторить этап в визите")
@@ -109,8 +109,8 @@ export function VisitPlanStageHandoffBanner(props: VisitPlanStageHandoffBannerPr
 						onClick={h.handleOpenLabOrderForStage}
 						className="max-md:min-h-[44px] shrink-0 border-[var(--teal,#0d9488)]/40 text-[var(--teal-dark,#0f766e)] dark:text-teal-300 hover:bg-[var(--teal,#0d9488)]/10"
 						title="Сформировать наряд-заказ в зуботехническую лабораторию (ЗТЛ)"
+						leftIcon={<FlaskConical className="w-4 h-4 shrink-0" />}
 					>
-						<FlaskConical className="w-4 h-4 shrink-0" />
 						<span>Заказ в ЗТЛ</span>
 					</DenteButton>
 				</div>

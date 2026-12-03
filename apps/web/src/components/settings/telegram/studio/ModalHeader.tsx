@@ -1,5 +1,6 @@
 import React from "react";
 import { Bot, ShieldCheck, X } from "lucide-react";
+import { DenteButton } from "../../../ui";
 
 interface ModalHeaderProps {
 	onClose: () => void;
@@ -28,14 +29,16 @@ export const ModalHeader: React.FC<ModalHeaderProps> = ({ onClose }) => {
 				</div>
 			</div>
 
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				onClick={onClose}
 				className="bot-modal-close-btn"
 				aria-label="Закрыть окно мастера"
 			>
 				<X size={20} />
-			</button>
+			</DenteButton>
 		</div>
 	);
 };

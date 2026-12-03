@@ -48,7 +48,7 @@ export const PatientGeneralAccordionsGroup: React.FC<PatientGeneralAccordionsGro
 	onAppendDoctorTag,
 }) => {
 	return (
-		<div className="flex flex-col gap-4">
+		<div className="flex flex-col gap-2.5 sm:gap-3">
 			<PatientDemographicsBasicCard
 				patient={patient}
 				currentProfile={currentProfile}

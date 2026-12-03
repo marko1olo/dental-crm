@@ -24,8 +24,8 @@ export const DoctorShiftPrimaryButtons: React.FC<DoctorShiftPrimaryButtonsProps>
 				onClick={onToggleShift}
 				title={isShiftOpen ? "Завершить рабочую смену врача" : "Открыть рабочую смену врача"}
 				data-testid="shift-toggle-btn"
+				leftIcon={<Zap className={`w-3.5 h-3.5 shrink-0 ${isShiftOpen ? "text-[var(--ink-muted)]" : "text-[var(--primary)]"}`} aria-hidden="true" />}
 			>
-				<Zap className={`w-3.5 h-3.5 shrink-0 ${isShiftOpen ? "text-[var(--ink-muted)]" : "text-[var(--primary)]"}`} aria-hidden="true" />
 				<span>{isShiftOpen ? "Завершить смену" : "Открыть смену"}</span>
 			</DenteButton>
 
@@ -43,8 +43,8 @@ export const DoctorShiftPrimaryButtons: React.FC<DoctorShiftPrimaryButtonsProps>
 					}}
 					title="Перейти к настройке тарифа и условий субаренды кресла"
 					data-testid="btn-shift-rental-terms"
+					leftIcon={<Calculator className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<Calculator className="w-3.5 h-3.5 shrink-0" />
 					<span>Условия аренды</span>
 				</DenteButton>
 			) : (
@@ -55,8 +55,8 @@ export const DoctorShiftPrimaryButtons: React.FC<DoctorShiftPrimaryButtonsProps>
 					onClick={onOpenPayrollModal}
 					title="Расчёт зарплаты врачей: детализированный расчёт за смену"
 					data-testid="btn-shift-open-payroll"
+					leftIcon={<Calculator className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<Calculator className="w-3.5 h-3.5 shrink-0" />
 					<span>Расчёт зарплаты</span>
 				</DenteButton>
 			)}

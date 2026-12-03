@@ -18,13 +18,13 @@ export function SpecialtyFocusBarCompact({
 	return (
 		<div
 			data-testid="visit-specialty-focus"
-			className="specialty-focus-bar-compact flex flex-nowrap items-center justify-between gap-1.5 px-2.5 py-1 mb-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-2xs min-h-[30px] h-[30px] overflow-x-auto scrollbar-none"
+			className="specialty-focus-bar-compact flex flex-nowrap items-center justify-between gap-2 px-3 py-1 mb-1.5 rounded-xl sm:rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] shadow-2xs min-h-[44px] sm:min-h-[34px] box-border max-w-full overflow-hidden"
 		>
-			<div className="flex items-center gap-1.5 shrink-0">
+			<div className="flex items-center gap-1.5 min-w-0 flex-1">
 				<span className="text-[11px] font-semibold text-[var(--muted)] shrink-0 hidden sm:inline">
 					Фокус:
 				</span>
-				<span className="text-xs font-semibold text-[var(--ink)] shrink-0">
+				<span className="text-xs font-semibold text-[var(--ink)] truncate">
 					{specialtyName}
 				</span>
 				<span className="text-xs font-mono text-[var(--teal)] font-bold shrink-0">
@@ -32,22 +32,24 @@ export function SpecialtyFocusBarCompact({
 				</span>
 			</div>
 
-			<div className="flex items-center gap-1.5 shrink-0 ml-auto">
+			<div className="flex items-center shrink-0">
 				<DenteButton
 					type="button"
-					variant="secondary"
+					variant="ghost"
 					size="sm"
 					data-testid="toggle-specialty-protocol-drawer"
 					onClick={() => setIsProtocolDrawerOpen((prev: boolean) => !prev)}
-					className="h-6 px-2.5 font-bold hover:border-[var(--teal)] hover:text-[var(--teal)]"
+					className="px-2.5 font-bold hover:text-[var(--teal)] shrink-0"
+					leftIcon={<FileText className="w-3.5 h-3.5 text-[var(--teal)] shrink-0" />}
+					rightIcon={<ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${isProtocolDrawerOpen ? "rotate-180" : ""}`} />}
 					title="Развернуть специализированный бланк приема"
 					aria-expanded={isProtocolDrawerOpen}
 					aria-label="Специализированный клинический бланк"
 				>
-					<FileText className="w-3 h-3 text-[var(--teal)] shrink-0" />
-					<span className="hidden sm:inline">Бланк: {specialtyName}</span>
-					<span className="sm:hidden">Бланк</span>
-					<ChevronDown className={`w-3 h-3 shrink-0 transition-transform duration-150 ${isProtocolDrawerOpen ? "rotate-180" : ""}`} />
+					<span>
+						<span className="hidden sm:inline">Бланк: {specialtyName}</span>
+						<span className="sm:hidden">Бланк</span>
+					</span>
 				</DenteButton>
 			</div>
 		</div>

@@ -27,8 +27,8 @@ export const SpeechGatewayStatusCard: React.FC<SpeechGatewayStatusCardProps> = (
 					variant="secondary"
 					className="secondary-button h-11 sm:h-9 px-3.5 rounded-xl sm:rounded-lg gap-2 text-sm font-medium shrink-0"
 					onClick={() => void refreshSpeechRuntime({ silent: false })}
+					leftIcon={<Activity className="w-4 h-4 shrink-0" />}
 				>
-					<Activity className="w-4 h-4 shrink-0" />
 					<span>Проверить шлюз</span>
 				</DenteButton>
 			</div>

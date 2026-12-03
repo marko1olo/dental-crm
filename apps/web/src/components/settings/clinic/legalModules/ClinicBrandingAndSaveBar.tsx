@@ -78,8 +78,8 @@ export const ClinicBrandingAndSaveBar: React.FC<ClinicBrandingAndSaveBarProps> =
 					data-testid="btn-save-clinic-profile"
 					onClick={() => void saveClinicProfileFromDraft()}
 					disabled={clinicProfileSaveState === "saving"}
+					leftIcon={<ShieldCheck aria-hidden="true" size={16} className="w-4 h-4 shrink-0" />}
 				>
-					<ShieldCheck aria-hidden="true" size={16} className="w-4 h-4 shrink-0" />
 					<span>{clinicProfileSaveState === "saving" ? "Сохраняю…" : "Сохранить реквизиты"}</span>
 				</DenteButton>
 			</div>

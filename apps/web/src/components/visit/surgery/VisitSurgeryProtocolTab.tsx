@@ -170,8 +170,8 @@ export const VisitSurgeryProtocolTab: React.FC<VisitSurgeryProtocolTabProps> = (
 									}}
 									className="border-[var(--primary)] text-[var(--primary)] hover:bg-[var(--primary)] hover:text-white max-md:min-h-[44px]"
 									data-testid="btn-passport-add-to-invoice"
+									leftIcon={<Plus className="w-4 h-4 shrink-0" />}
 								>
-									<Plus className="w-4 h-4 shrink-0" />
 									<span>В смету</span>
 								</DenteButton>
 								<DenteButton
@@ -186,8 +186,8 @@ export const VisitSurgeryProtocolTab: React.FC<VisitSurgeryProtocolTabProps> = (
 									}}
 									className="max-md:min-h-[44px]"
 									data-testid="btn-passport-apply-diary"
+									leftIcon={<FileText className="w-4 h-4 shrink-0" />}
 								>
-									<FileText className="w-4 h-4 shrink-0" />
 									<span>Внести в карту</span>
 								</DenteButton>
 							</div>

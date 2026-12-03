@@ -33,8 +33,8 @@ export function DiagnosticsSegmentedModes({
 						? "bg-[var(--paper)] text-[var(--teal)] shadow-2xs border border-[var(--line-subtle)]"
 						: "bg-transparent border border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
 				}`}
+				leftIcon={<Camera className="w-3.5 h-3.5 shrink-0" />}
 			>
-				<Camera className="w-3.5 h-3.5 shrink-0" />
 				<span>RVG визиограф</span>
 			</DenteButton>
 
@@ -51,8 +51,8 @@ export function DiagnosticsSegmentedModes({
 						? "bg-[var(--paper)] text-[var(--teal)] shadow-2xs border border-[var(--line-subtle)]"
 						: "bg-transparent border border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
 				}`}
+				leftIcon={<ImageIcon className="w-3.5 h-3.5 shrink-0" />}
 			>
-				<ImageIcon className="w-3.5 h-3.5 shrink-0" />
 				<span>Фотопротокол</span>
 				{photoAttachmentsCount > 0 ? (
 					<span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[var(--teal)] text-white leading-none">
@@ -74,8 +74,8 @@ export function DiagnosticsSegmentedModes({
 						? "bg-[var(--paper)] text-[var(--teal)] shadow-2xs border border-[var(--line-subtle)]"
 						: "bg-transparent border border-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
 				}`}
+				leftIcon={<Activity className="w-3.5 h-3.5 shrink-0" />}
 			>
-				<Activity className="w-3.5 h-3.5 shrink-0" />
 				<span>КЛКТ и ОПТГ</span>
 			</DenteButton>
 		</div>

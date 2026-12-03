@@ -1,5 +1,6 @@
 import React from "react";
 import { Bot, ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
+import { DenteButton } from "../../../../ui";
 
 interface BotSetupGuideAccordionProps {
 	isBotGuideOpen: boolean;
@@ -35,23 +36,15 @@ export function BotSetupGuideAccordion({
 					<Bot size={18} color="var(--teal)" />
 					<span>Как создать бота в Telegram за 1 минуту</span>
 				</div>
-				<button
+				<DenteButton
 					type="button"
-					style={{
-						background: "none",
-						border: "none",
-						color: "var(--muted)",
-						cursor: "pointer",
-						minWidth: "44px",
-						minHeight: "44px",
-						display: "flex",
-						alignItems: "center",
-						justifyContent: "center",
-					}}
+					variant="ghost"
+					size="sm"
+					className="min-w-[44px] min-h-[44px] sm:min-w-[36px] sm:min-h-[36px] text-[var(--muted)]"
 					aria-label={isBotGuideOpen ? "Свернуть инструкцию" : "Развернуть инструкцию"}
 				>
 					{isBotGuideOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-				</button>
+				</DenteButton>
 			</div>
 
 			{isBotGuideOpen && (

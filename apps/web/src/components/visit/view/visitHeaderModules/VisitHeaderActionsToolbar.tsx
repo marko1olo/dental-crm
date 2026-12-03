@@ -98,8 +98,8 @@ export function VisitHeaderActionsToolbar(props: VisitViewHeaderProps) {
 				data-testid="btn-complete-visit-header"
 				className="primary-button h-9 px-3.5 text-xs font-semibold !hidden sm:!inline-flex rounded-xl whitespace-nowrap shadow-xs"
 				title="Завершить приём и сформировать чек"
+				leftIcon={<CheckCircle2 className="w-4 h-4 shrink-0 text-white" aria-hidden="true" />}
 			>
-				<CheckCircle2 className="w-4 h-4 shrink-0 text-white" aria-hidden="true" />
 				<span className="hidden 2xl:inline">Завершить приём и чек</span>
 				<span className="hidden sm:inline 2xl:hidden">Завершить приём</span>
 			</DenteButton>

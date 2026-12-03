@@ -67,8 +67,8 @@ export function VisitEmkCompletionSection({
 							onClick={() => setIsSbpQrModalOpen(true)}
 							data-testid="btn-reopen-sbp-qr"
 							title="Показать QR-код СБП"
+							leftIcon={<QrCode className="w-4 h-4 shrink-0" />}
 						>
-							<QrCode className="w-4 h-4 shrink-0" />
 							<span>QR-код СБП</span>
 						</DenteButton>
 						<DenteButton
@@ -83,9 +83,9 @@ export function VisitEmkCompletionSection({
 								}
 							}}
 							data-testid="btn-goto-cashbox"
+							rightIcon={<ChevronRight className="w-4 h-4 shrink-0" />}
 						>
 							<span>Перейти в кассу</span>
-							<ChevronRight className="w-4 h-4 shrink-0" />
 						</DenteButton>
 					</div>
 				</div>
@@ -110,12 +110,8 @@ export function VisitEmkCompletionSection({
 						disabled={false}
 						aria-busy={isCompletingVisit}
 						data-testid="btn-retry-visit-estimate"
+						leftIcon={isCompletingVisit ? <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5 shrink-0" />}
 					>
-						{isCompletingVisit ? (
-							<Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" />
-						) : (
-							<RefreshCw className="w-3.5 h-3.5 shrink-0" />
-						)}
 						<span>Повторить расчёт сметы</span>
 					</DenteButton>
 				</div>
@@ -192,12 +188,8 @@ export function VisitEmkCompletionSection({
 								aria-busy={isDraftAccepting}
 								className="bg-[var(--warning)] hover:opacity-90 text-white border-[var(--warning)]/30 shadow-xs"
 								data-testid="btn-save-revision-note"
+								leftIcon={isDraftAccepting ? <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" /> : <FileCheck className="w-3.5 h-3.5 shrink-0" />}
 							>
-								{isDraftAccepting ? (
-									<Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" />
-								) : (
-									<FileCheck className="w-3.5 h-3.5 shrink-0" />
-								)}
 								<span>Сохранить («Исправленному верить»)</span>
 							</DenteButton>
 						</div>
@@ -209,8 +201,8 @@ export function VisitEmkCompletionSection({
 							onClick={() => setIsRevisingVisitNote(true)}
 							className="bg-[var(--warning)]/10 hover:bg-[var(--warning)]/20 border-[var(--warning)]/30"
 							data-testid="btn-begin-revision-note"
+							leftIcon={<FileCheck className="w-3.5 h-3.5 shrink-0" />}
 						>
-							<FileCheck className="w-3.5 h-3.5 shrink-0" />
 							<span>Внести исправление («Исправленному верить»)</span>
 						</DenteButton>
 					))}
@@ -223,12 +215,8 @@ export function VisitEmkCompletionSection({
 					aria-busy={isDraftAccepting}
 					className="secondary-button"
 					data-testid="btn-save-visit-note"
+					leftIcon={isDraftAccepting ? <Loader2 className="w-4 h-4 shrink-0 text-[var(--primary)] animate-spin" /> : <FileCheck className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
 				>
-					{isDraftAccepting ? (
-						<Loader2 className="w-4 h-4 shrink-0 text-[var(--primary)] animate-spin" />
-					) : (
-						<FileCheck className="w-4 h-4 shrink-0 text-[var(--primary)]" />
-					)}
 					<span>Сохранить запись приёма</span>
 				</DenteButton>
 
@@ -240,8 +228,8 @@ export function VisitEmkCompletionSection({
 					aria-busy={isCompletingVisit}
 					className="primary-button"
 					data-testid="btn-complete-visit-emk"
+					leftIcon={!isCompletingVisit ? <Check className="w-4 h-4 shrink-0" /> : undefined}
 				>
-					{!isCompletingVisit && <Check className="w-4 h-4 shrink-0" />}
 					<span>Завершить приём</span>
 				</DenteButton>
 
@@ -253,8 +241,8 @@ export function VisitEmkCompletionSection({
 						className="bg-[var(--success-soft)] text-[var(--success)] border-[var(--success)]/40 hover:bg-[var(--success-soft)] shadow-xs"
 						data-testid="btn-reopen-sbp-qr"
 						title="Показать чек и QR-код СБП для оплаты"
+						leftIcon={<QrCode className="w-4 h-4 shrink-0" />}
 					>
-						<QrCode className="w-4 h-4 shrink-0" />
 						<span>СБП QR и чек ({completionResult.receiptNumber})</span>
 					</DenteButton>
 				)}
@@ -280,9 +268,9 @@ export function VisitEmkCompletionSection({
 							}}
 							className="mobile-bottom-cta-primary w-full rounded-xl"
 							data-testid="btn-mobile-goto-cashbox"
+							rightIcon={<ChevronRight className="w-4 h-4 shrink-0" />}
 						>
 							<span>Перейти в кассу (Счёт №{completionResult.receiptNumber || completionResult.invoiceId})</span>
-							<ChevronRight className="w-4 h-4 shrink-0" />
 						</DenteButton>
 						<div className="mobile-bottom-secondary-strip">
 							<DenteButton
@@ -292,8 +280,8 @@ export function VisitEmkCompletionSection({
 								onClick={() => setIsSbpQrModalOpen(true)}
 								className="flex-1 rounded-xl text-xs font-bold"
 								data-testid="btn-mobile-reopen-sbp"
+								leftIcon={<QrCode className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 							>
-								<QrCode className="w-4 h-4 text-[var(--primary)] shrink-0" />
 								<span>СБП QR</span>
 							</DenteButton>
 							<DenteButton
@@ -305,12 +293,8 @@ export function VisitEmkCompletionSection({
 								aria-busy={isDraftAccepting}
 								className="flex-1 rounded-xl text-xs font-bold"
 								data-testid="btn-mobile-sticky-save"
+								leftIcon={isDraftAccepting ? <Loader2 className="w-4 h-4 text-[var(--primary)] shrink-0 animate-spin" /> : <FileCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 							>
-								{isDraftAccepting ? (
-									<Loader2 className="w-4 h-4 text-[var(--primary)] shrink-0 animate-spin" />
-								) : (
-									<FileCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />
-								)}
 								<span>Сохранить в карте</span>
 							</DenteButton>
 						</div>
@@ -328,9 +312,9 @@ export function VisitEmkCompletionSection({
 								onClick={() => setActiveEmkTab("objectiveStatus")}
 								className="mobile-bottom-cta-next w-full rounded-xl"
 								data-testid="btn-mobile-next-step"
+								rightIcon={<ChevronRight className="w-4 h-4 shrink-0" />}
 							>
 								<span>Далее: Осмотр и статус</span>
-								<ChevronRight className="w-4 h-4 shrink-0" />
 							</DenteButton>
 						)}
 
@@ -344,9 +328,9 @@ export function VisitEmkCompletionSection({
 								onClick={() => setActiveEmkTab("diagnosis")}
 								className="mobile-bottom-cta-next w-full rounded-xl"
 								data-testid="btn-mobile-next-step"
+								rightIcon={<ChevronRight className="w-4 h-4 shrink-0" />}
 							>
 								<span>Далее: Диагноз (МКБ-10)</span>
-								<ChevronRight className="w-4 h-4 shrink-0" />
 							</DenteButton>
 						)}
 
@@ -358,9 +342,9 @@ export function VisitEmkCompletionSection({
 								onClick={() => setActiveEmkTab("treatmentPlan")}
 								className="mobile-bottom-cta-next w-full rounded-xl"
 								data-testid="btn-mobile-next-step"
+								rightIcon={<ChevronRight className="w-4 h-4 shrink-0" />}
 							>
 								<span>Далее: Лечение и протокол</span>
-								<ChevronRight className="w-4 h-4 shrink-0" />
 							</DenteButton>
 						)}
 
@@ -377,10 +361,10 @@ export function VisitEmkCompletionSection({
 								aria-busy={isCompletingVisit}
 								className="mobile-bottom-cta-primary w-full rounded-xl"
 								data-testid="btn-mobile-primary-complete"
+								leftIcon={!isCompletingVisit ? <Check className="w-4 h-4 shrink-0" /> : undefined}
+								rightIcon={<ChevronRight className="w-4 h-4 shrink-0" />}
 							>
-								{!isCompletingVisit && <Check className="w-4 h-4 shrink-0" />}
 								<span>Завершить приём и сформировать счёт</span>
-								<ChevronRight className="w-4 h-4 shrink-0" />
 							</DenteButton>
 						)}
 
@@ -395,12 +379,8 @@ export function VisitEmkCompletionSection({
 								aria-busy={isDraftAccepting}
 								className="flex-1 rounded-xl text-xs font-bold"
 								data-testid="btn-mobile-sticky-save"
+								leftIcon={isDraftAccepting ? <Loader2 className="w-4 h-4 text-[var(--primary)] shrink-0 animate-spin" /> : <FileCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 							>
-								{isDraftAccepting ? (
-									<Loader2 className="w-4 h-4 text-[var(--primary)] shrink-0 animate-spin" />
-								) : (
-									<FileCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />
-								)}
 								<span>Сохранить черновик</span>
 							</DenteButton>
 						</div>

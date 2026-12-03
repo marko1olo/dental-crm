@@ -191,8 +191,8 @@ export const CbctNerveTracingHud: React.FC<CbctNerveTracingHudProps> = ({
 							style={{ whiteSpace: "nowrap" }}
 							title={`Удалить выбранный узел #${selectedNerveNodeIdx + 1} (Backspace)`}
 							data-testid="cbct-nerve-hud-delete-node-btn"
+							leftIcon={<Trash2 className="w-3 h-3" />}
 						>
-							<Trash2 className="w-3 h-3" />
 							<span>Узел #{selectedNerveNodeIdx + 1}</span>
 						</DenteButton>
 					)}
@@ -206,8 +206,8 @@ export const CbctNerveTracingHud: React.FC<CbctNerveTracingHudProps> = ({
 					style={{ whiteSpace: "nowrap" }}
 					title="Сбросить трассировку канала"
 					data-testid="cbct-nerve-hud-reset-btn"
+					leftIcon={<RotateCcw className="w-3 h-3 text-amber-400" />}
 				>
-					<RotateCcw className="w-3 h-3 text-amber-400" />
 					<span>Сбросить</span>
 				</DenteButton>
 			</div>

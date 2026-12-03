@@ -3,6 +3,7 @@ import { Edit3, Trash2 } from "lucide-react";
 import { kopecksToRubles, rublesToKopecks, type ServiceCatalogItem } from "@dental/shared";
 import { money } from "../../AppHelpers";
 import { sliceDomList } from "../../utils/domVirtualizationHelper";
+import { DenteButton } from "../ui";
 
 export interface SettingsPricesCategoryGroupProps {
 	readonly category: string;
@@ -159,23 +160,26 @@ export const SettingsPricesCategoryGroup: React.FC<
 						{/* Bottom: Actions */}
 						<div className="pt-2 border-t border-[var(--line)] flex items-center justify-end gap-1">
 							<div className="flex items-center gap-1 shrink-0">
-								<button
+								<DenteButton
 									type="button"
-									className="icon-button"
+									variant="ghost"
+									size="sm"
 									onClick={() => onEditService(item)}
 									aria-label={`Редактировать услугу ${item.title}`}
 								>
 									<Edit3 size={15} />
-								</button>
-								<button
+								</DenteButton>
+								<DenteButton
 									type="button"
-									className={`icon-button danger ${deletingServiceId === item.id ? "opacity-60" : ""}`}
+									variant="destructive-ghost"
+									size="sm"
+									className={deletingServiceId === item.id ? "opacity-60" : ""}
 									aria-busy={deletingServiceId === item.id}
 									onClick={() => onDeleteService(item.id)}
 									aria-label={`Удалить услугу ${item.title}`}
 								>
 									<Trash2 size={15} />
-								</button>
+								</DenteButton>
 							</div>
 						</div>
 					</div>
@@ -188,9 +192,10 @@ export const SettingsPricesCategoryGroup: React.FC<
 						Показано {visibleItems.length} из {items.length} услуг
 					</span>
 					<div className="flex items-center gap-2">
-						<button
+						<DenteButton
 							type="button"
-							className="secondary-button h-8 min-h-[32px] px-2.5 text-xs font-semibold rounded-lg cursor-pointer"
+							variant="secondary"
+							size="sm"
 							onClick={() =>
 								setCategoryLimits((prev) => ({
 									...prev,
@@ -199,10 +204,12 @@ export const SettingsPricesCategoryGroup: React.FC<
 							}
 						>
 							Загрузить ещё 40
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
-							className="secondary-button h-8 min-h-[32px] px-2.5 text-xs font-semibold rounded-lg text-[var(--teal)] cursor-pointer"
+							variant="secondary"
+							size="sm"
+							className="text-[var(--teal)]"
 							onClick={() =>
 								setCategoryLimits((prev) => ({
 									...prev,
@@ -211,7 +218,7 @@ export const SettingsPricesCategoryGroup: React.FC<
 							}
 						>
 							Все ({items.length})
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 			)}

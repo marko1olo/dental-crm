@@ -37,8 +37,8 @@ export const ChairsideIntercomBar: React.FC<ChairsideIntercomBarProps> = ({
 						className="!rounded-r-none !border-0"
 						title="Срочно вызвать ассистента к установке"
 						data-testid="chairside-call-assistant-btn"
+						leftIcon={<User className="w-4 h-4 shrink-0" />}
 					>
-						<User className="w-4 h-4 shrink-0" />
 						<span>Нужен ассистент</span>
 					</DenteButton>
 					<DenteButton
@@ -64,8 +64,8 @@ export const ChairsideIntercomBar: React.FC<ChairsideIntercomBarProps> = ({
 				onClick={() => pingState.handlePing("invite_next_patient")}
 				title="Оповестить ресепшен: приём завершён, пригласите следующего пациента"
 				data-testid="chairside-invite-next-btn"
+				leftIcon={<UserPlus className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
 			>
-				<UserPlus className="w-4 h-4 shrink-0 text-[var(--primary)]" />
 				<span>Пригласите следующего</span>
 			</DenteButton>
 
@@ -76,8 +76,8 @@ export const ChairsideIntercomBar: React.FC<ChairsideIntercomBarProps> = ({
 				onClick={() => pingState.handlePing("doctor_delay_10m")}
 				title="Предупредить ресепшен о задержке текущего приёма на 10 минут"
 				data-testid="chairside-delay-btn"
+				leftIcon={<Clock className="w-4 h-4 shrink-0 text-amber-500" />}
 			>
-				<Clock className="w-4 h-4 shrink-0 text-amber-500" />
 				<span>Задержка 10 мин</span>
 			</DenteButton>
 
@@ -88,8 +88,8 @@ export const ChairsideIntercomBar: React.FC<ChairsideIntercomBarProps> = ({
 				onClick={() => pingState.handlePing("prepare_sterilization")}
 				title="Запрос в ЦСО / стерилизационную на подготовку стерильного набора"
 				data-testid="chairside-sterilization-btn"
+				leftIcon={<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
 			>
-				<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary)]" />
 				<span>Стерилизация</span>
 			</DenteButton>
 
@@ -100,8 +100,8 @@ export const ChairsideIntercomBar: React.FC<ChairsideIntercomBarProps> = ({
 				onClick={() => pingState.handlePing("xray_ready")}
 				className="hidden md:inline-flex"
 				title="Запросить готовность снимка КТ / ОПТГ"
+				leftIcon={<Camera className="w-4 h-4 shrink-0" />}
 			>
-				<Camera className="w-4 h-4 shrink-0" />
 				<span>Снимок КТ</span>
 			</DenteButton>
 
@@ -112,8 +112,8 @@ export const ChairsideIntercomBar: React.FC<ChairsideIntercomBarProps> = ({
 				onClick={() => pingState.handlePing("lab_work_ready")}
 				className="hidden lg:inline-flex"
 				title="Уточнить поступление конструкции из зуботехнической лаборатории"
+				leftIcon={<Stethoscope className="w-4 h-4 shrink-0" />}
 			>
-				<Stethoscope className="w-4 h-4 shrink-0" />
 				<span>ЗТЛ</span>
 			</DenteButton>
 
@@ -124,8 +124,8 @@ export const ChairsideIntercomBar: React.FC<ChairsideIntercomBarProps> = ({
 				onClick={() => pingState.handlePing("urgent_doctor_call")}
 				title="Экстренный вызов дежурного врача в кабинет!"
 				data-testid="chairside-sos-btn"
+				leftIcon={<ShieldAlert className="w-4 h-4 shrink-0" />}
 			>
-				<ShieldAlert className="w-4 h-4 shrink-0" />
 				<span>SOS</span>
 			</DenteButton>
 

@@ -25,8 +25,8 @@ export const DrawerFooter: React.FC<DrawerFooterProps> = ({
 				onClick={() => handleExtract?.(visit)}
 				className="clinical-btn-print"
 				title="Сформировать медицинскую выписку из карты"
+				leftIcon={<Printer className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />}
 			>
-				<Printer className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
 				<span>Выписка из карты</span>
 			</DenteButton>
 
@@ -37,8 +37,8 @@ export const DrawerFooter: React.FC<DrawerFooterProps> = ({
 				onClick={() => onAddToTreatmentPlan(visit)}
 				className="clinical-btn-plan"
 				title="Включить в план лечения"
+				leftIcon={<ClipboardList className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />}
 			>
-				<ClipboardList className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
 				<span>В план лечения</span>
 			</DenteButton>
 
@@ -52,9 +52,9 @@ export const DrawerFooter: React.FC<DrawerFooterProps> = ({
 				}}
 				className="clinical-btn-goto"
 				title="Перейти в полный интерфейс приёма"
+				rightIcon={<ExternalLink className="w-3.5 h-3.5 shrink-0" />}
 			>
 				<span>К визиту</span>
-				<ExternalLink className="w-3.5 h-3.5 shrink-0" />
 			</DenteButton>
 		</div>
 	);

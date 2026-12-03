@@ -27,8 +27,8 @@ export const TherapyFooterActions: React.FC<TherapyFooterActionsProps> = ({
 					onClick={onInsertToClinicalDiary}
 					className="min-h-[44px] h-11 sm:h-9 sm:min-h-0"
 					data-testid="therapy-btn-apply-diary"
+					leftIcon={<FileText className="h-4 w-4 shrink-0" />}
 				>
-					<FileText className="h-4 w-4 shrink-0" />
 					<span>Внести в дневник</span>
 				</DenteButton>
 
@@ -38,8 +38,8 @@ export const TherapyFooterActions: React.FC<TherapyFooterActionsProps> = ({
 					onClick={onAddServicesToInvoice}
 					className="min-h-[44px] h-11 sm:h-9 sm:min-h-0"
 					data-testid="therapy-btn-add-invoice"
+					leftIcon={<Coins className="h-4 w-4 shrink-0" />}
 				>
-					<Coins className="h-4 w-4 shrink-0" />
 					<span>В смету ({servicesCount})</span>
 				</DenteButton>
 			</div>

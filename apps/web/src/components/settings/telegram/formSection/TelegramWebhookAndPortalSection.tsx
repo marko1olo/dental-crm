@@ -1,5 +1,6 @@
 import React, { type ChangeEvent, useState } from "react";
 import { ExternalLink } from "lucide-react";
+import { DenteButton } from "../../../ui";
 import { PatientCabinetModal } from "../../../portal/patientCabinet/PatientCabinetModal";
 
 export type TelegramWebhookAndPortalPropsBag = {
@@ -65,14 +66,15 @@ export function TelegramWebhookAndPortalSection({ props }: TelegramWebhookAndPor
 							markTelegramSettingsDirty?.();
 						}}
 					/>
-					<button
+					<DenteButton
 						type="button"
-						className="secondary-button min-h-[44px] cursor-pointer"
-						style={{ whiteSpace: "nowrap" }}
+						variant="secondary"
+						className="min-h-[44px] sm:min-h-[36px] whitespace-nowrap"
 						onClick={() => setShowPatientPortalPreview(true)}
+						leftIcon={<ExternalLink size={14} />}
 					>
-						<ExternalLink size={14} /> Предпросмотр
-					</button>
+						<span>Предпросмотр</span>
+					</DenteButton>
 				</div>
 			</label>
 

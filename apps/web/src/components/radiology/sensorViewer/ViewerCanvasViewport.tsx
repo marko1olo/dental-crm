@@ -120,8 +120,8 @@ export const ViewerCanvasViewport: React.FC<ViewerCanvasViewportProps> = ({ stat
 							onClick={() => uploadInputRef.current?.click()}
 							className="px-3.5 text-xs font-medium gap-2 shadow-sm"
 							data-testid="btn-empty-upload-image"
+							leftIcon={<UploadCloud size={14} className="shrink-0" />}
 						>
-							<UploadCloud size={14} className="shrink-0" />
 							<span>+ Загрузить снимок или DICOM</span>
 						</DenteButton>
 						<DenteButton

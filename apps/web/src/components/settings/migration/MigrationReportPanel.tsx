@@ -15,6 +15,7 @@ import {
 } from "../../../lib/authedApiFile";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { showToast } from "../../GlobalToast";
+import { DenteButton } from "../../ui";
 import {
 	REASON_TITLES,
 	type ReconciliationResponse,
@@ -43,8 +44,10 @@ export function ReconciliationActDownloadButton(props: { runId: string }) {
 
 	return (
 		<>
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
+				size="sm"
 				className="mw-btn mw-btn-ghost"
 				disabled={busy}
 				onClick={async () => {
@@ -78,7 +81,7 @@ export function ReconciliationActDownloadButton(props: { runId: string }) {
 				}}
 			>
 				{busy ? "Готовим акт…" : "Скачать акт сверки"}
-			</button>
+			</DenteButton>
 			{failure !== null && <span className="mw-error">{failure}</span>}
 		</>
 	);
@@ -205,35 +208,41 @@ export function MigrationReportPanel(props: {
 
 			<div className="mw-actions">
 				{props.dryRun && report.balanced && (
-					<button
+					<DenteButton
 						type="button"
+						variant="destructive"
+						size="sm"
 						className="mw-btn mw-btn-danger"
 						onClick={props.onLiveRun}
 						disabled={props.busy}
 					>
 						Перенести в базу
-					</button>
+					</DenteButton>
 				)}
 				{!props.dryRun && (
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						className="mw-btn mw-btn-ghost"
 						onClick={props.onRollback}
 						disabled={props.busy}
 					>
 						Откатить перенос
-					</button>
+					</DenteButton>
 				)}
 				{props.downloadButton ?? (
 					<ReconciliationActDownloadButton runId={props.runId} />
 				)}
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					className="mw-btn mw-btn-ghost"
 					onClick={props.onRestart}
 				>
 					Перенести ещё файл
-				</button>
+				</DenteButton>
 			</div>
 		</div>
 	);

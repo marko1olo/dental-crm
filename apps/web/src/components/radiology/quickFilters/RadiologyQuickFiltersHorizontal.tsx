@@ -66,8 +66,8 @@ export function RadiologyQuickFiltersHorizontal({
 				}`}
 				data-testid="quick-filter-reset"
 				title="Сбросить фильтры (0)"
+				leftIcon={<RotateCcw size={11} className="shrink-0" />}
 			>
-				<RotateCcw size={11} className="shrink-0" />
 				<span>Сброс</span>
 			</DenteButton>
 		</div>

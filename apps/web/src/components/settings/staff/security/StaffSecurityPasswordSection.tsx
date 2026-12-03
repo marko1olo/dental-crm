@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import { denteAdminSecretRequestHeaders } from "../../../../lib/denteRequestHeaders";
 import { useSettingsStore } from "../../../../store/settings";
 import { showToast } from "../../../GlobalToast";
+import { DenteButton } from "../../../ui";
 
 interface Props {
 	staffMember: StaffProfileExtended;
@@ -65,13 +66,16 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({ staffMember, onS
 						onChange={(e) => setPasswordDraft(e.target.value)}
 						className="w-full h-9 px-3 pr-10 text-xs rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)]"
 					/>
-					<button
+					<DenteButton
 						type="button"
+						variant="ghost"
+						size="sm"
 						onClick={() => setShowPassword(!showPassword)}
-						className="absolute right-2.5 top-2 text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+						aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"}
+						className="!absolute right-1.5 top-1/2 -translate-y-1/2 !h-7 !min-h-0 !px-1.5"
 					>
 						{showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-					</button>
+					</DenteButton>
 				</div>
 				{passwordDraft && (
 					<div className="text-[11px] text-[var(--muted)] flex items-center justify-between">
@@ -79,14 +83,16 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({ staffMember, onS
 						<span>{entropy.effectiveEntropyBits} бит</span>
 					</div>
 				)}
-				<button
+				<DenteButton
 					type="submit"
+					variant="primary"
+					clinicalAutonomy={false}
 					disabled={isSaving || !passwordDraft}
-					className="h-9 min-h-[44px] px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+					className="min-h-[44px] sm:min-h-[36px]"
+					leftIcon={<ShieldCheck size={14} />}
 				>
-					<ShieldCheck size={14} />
 					<span>{isSaving ? "Сохранение..." : "Сменить пароль"}</span>
-				</button>
+				</DenteButton>
 			</form>
 		</div>
 	);

@@ -78,8 +78,8 @@ export function DoctorCbctHardwareBar({
 					onClick={onReevaluate}
 					disabled={isReevaluating}
 					data-testid="button-reevaluate-hardware"
+					leftIcon={<RotateCw size={12} className={isReevaluating ? "animate-spin" : ""} />}
 				>
-					<RotateCw size={12} className={isReevaluating ? "animate-spin" : ""} />
 					<span>Переоценить</span>
 				</DenteButton>
 				<div className="inline-flex rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] p-1 text-[11px] gap-0.5">

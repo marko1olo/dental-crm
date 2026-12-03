@@ -67,8 +67,8 @@ export function RadiologyReferralGoalPartnerSection({
 									isSelected ? "bg-[var(--teal-surface)] border-[var(--primary)] text-[var(--ink)] font-bold shadow-sm hover:bg-[var(--teal-surface)]" : "bg-[var(--paper-soft)] text-[var(--muted)] hover:text-[var(--ink)]"
 								}`}
 								data-testid={`referral-partner-${partner.id}`}
+								leftIcon={<Building2 className={`w-4 h-4 shrink-0 ${isSelected ? "text-[var(--primary)]" : "text-[var(--muted)]"}`} />}
 							>
-								<Building2 className={`w-4 h-4 shrink-0 ${isSelected ? "text-[var(--primary)]" : "text-[var(--muted)]"}`} />
 								<div className="min-w-0">
 									<div className="text-xs font-bold truncate">{partner.nameRu}</div>
 									<div className="text-xs text-[var(--muted)] truncate font-medium">{partner.integrationNote}</div>

@@ -20,8 +20,8 @@ export function VisitMainTabButton({ tab, isActive, onSelect }: VisitMainTabButt
 			aria-selected={isActive}
 			className={`shrink-0 whitespace-nowrap ${tab.minHeightClass || "max-md:min-h-[38px] sm:h-8"} ${isActive ? "active" : ""}`}
 			onClick={() => onSelect(tab.id)}
+			leftIcon={<Icon className="w-3.5 h-3.5 shrink-0" />}
 		>
-			<Icon className="w-3.5 h-3.5 shrink-0" />
 			<span className="whitespace-nowrap flex-shrink-0 min-w-max">
 				{tab.shortLabel === tab.fullLabel ? (
 					tab.shortLabel

@@ -81,8 +81,7 @@ export const AiRecognitionWorkbench: React.FC<AiRecognitionWorkbenchProps> = ({
 					<span style={{ fontSize: "13px", color: "var(--muted)" }}>
 						Цель: <strong>{recognitionTargetLabels[recognitionTarget]}</strong>
 					</span>
-					<DenteButton variant="primary" className="primary-button gap-2" onClick={onRunJob} disabled={isLoading || !inputReady}>
-						<Sparkles size={16} className="shrink-0" />
+					<DenteButton variant="primary" className="primary-button gap-2" onClick={onRunJob} disabled={isLoading || !inputReady} leftIcon={<Sparkles size={16} className="shrink-0" />}>
 						<span>{isLoading ? "Генерация ответа..." : "Распознать текст"}</span>
 					</DenteButton>
 				</div>
@@ -106,8 +105,7 @@ export const AiRecognitionWorkbench: React.FC<AiRecognitionWorkbenchProps> = ({
 						</div>
 					)}
 					{(recognitionJob.target === "patient_import" || recognitionJob.target === "visit_note") && (
-						<DenteButton variant="secondary" className="secondary-button self-start mt-2 gap-2" onClick={onSendToImport}>
-							<UploadCloud size={16} className="shrink-0" />
+						<DenteButton variant="secondary" className="secondary-button self-start mt-2 gap-2" onClick={onSendToImport} leftIcon={<UploadCloud size={16} className="shrink-0" />}>
 							<span>Передать в карту</span>
 						</DenteButton>
 					)}

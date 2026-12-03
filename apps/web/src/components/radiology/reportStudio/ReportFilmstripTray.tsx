@@ -42,8 +42,8 @@ export const ReportFilmstripTray: React.FC<ReportFilmstripTrayProps> = ({
 					className="px-3.5 text-sm font-medium gap-2 shrink-0"
 					title="Поместить снимок в активную рамку отчета"
 					data-testid="btn-filmstrip-insert"
+					leftIcon={<ImageIcon className="w-4 h-4 shrink-0" />}
 				>
-					<ImageIcon className="w-4 h-4 shrink-0" />
 					<span>Вставить в макет</span>
 				</DenteButton>
 

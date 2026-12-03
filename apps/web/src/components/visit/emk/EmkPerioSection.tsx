@@ -222,8 +222,8 @@ export function EmkPerioSection({
 						className="secondary-button bg-[var(--paper-soft)] hover:bg-[var(--paper-strong)] font-semibold"
 						title="Открыть подробную пародонтограмму (6 точек на зуб)"
 						data-testid="emk-perio-open-chart-btn"
+						leftIcon={<BarChart2 className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
 					>
-						<BarChart2 className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />
 						<span className="hidden sm:inline">Подробная карта</span>
 					</DenteButton>
 

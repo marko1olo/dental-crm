@@ -66,7 +66,7 @@ export const PediatricToothContainer: React.FC<
 
 	const isUpperMolar = isTop && (num % 10 === 4 || num % 10 === 5);
 	const r = badgeRadius ?? (isUpperMolar ? 8.0 : 14);
-	const cy = badgeCy ?? (isUpperMolar ? 8.0 : isTop ? (r > 10 ? 24.0 : 20.0) : (r > 10 ? 176.0 : 160.0));
+	const cy = badgeCy ?? (isUpperMolar ? 8.0 : isTop ? (r > 10 ? 16.0 : 14.0) : (r > 10 ? 176.0 : 160.0));
 	const baseHeight = 218;
 	const viewBox = "0 0 100 218";
 
@@ -105,7 +105,7 @@ export const PediatricToothContainer: React.FC<
 				onClick={onClick}
 			>
 			<Tooth46ShaderDefs toothNumber={num} />
-			<g transform={isFlipped ? "translate(100, 0) scale(-1, 1)" : undefined}>
+			<g transform={isTop ? (isFlipped ? "translate(100, 32) scale(-1, 1)" : "translate(0, 32)") : (isFlipped ? "translate(100, 0) scale(-1, 1)" : undefined)}>
 				{/* 1. Периапикальная зона / верхушечные очаги */}
 				{a.periapicalHalo && (
 					<g data-testid="pediatric-periapical-halo">

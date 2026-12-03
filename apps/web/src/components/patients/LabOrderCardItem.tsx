@@ -223,10 +223,10 @@ export const LabOrderCardItem: React.FC<LabOrderCardItemProps> = ({
 							}}
 							className="w-full sm:w-auto px-3 text-xs font-semibold rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--primary-soft)] text-[var(--primary)] hover:border-[var(--primary)] gap-1.5 shadow-2xs"
 							title={`Перевести статус наряд-заказа: ${statusMeta.nextActionLabel}`}
+							leftIcon={<CheckCircle2 className="w-3.5 h-3.5" />}
+							rightIcon={<ChevronRight className="w-3 h-3 opacity-60" />}
 						>
-							<CheckCircle2 className="w-3.5 h-3.5" />
 							<span>{statusMeta.nextActionLabel}</span>
-							<ChevronRight className="w-3 h-3 opacity-60" />
 						</DenteButton>
 					</div>
 				)}
@@ -244,8 +244,8 @@ export const LabOrderCardItem: React.FC<LabOrderCardItemProps> = ({
 							className="px-2.5 text-xs font-medium gap-1"
 							title="Печать заказа (Бланк ЗТЛ-1)"
 							aria-label="Печать заказа (Бланк ЗТЛ-1)"
+							leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--muted)]" />}
 						>
-							<Printer className="w-3.5 h-3.5 text-[var(--muted)]" />
 							<span>Печать заказа</span>
 						</DenteButton>
 					)}
@@ -258,8 +258,8 @@ export const LabOrderCardItem: React.FC<LabOrderCardItemProps> = ({
 							onClick={() => onCopyPortalLink(order.secureToken)}
 							className="px-2.5 text-xs font-medium gap-1"
 							title="Скопировать ссылку для лаборатории"
+							leftIcon={<ExternalLink className="w-3.5 h-3.5 text-[var(--muted)]" />}
 						>
-							<ExternalLink className="w-3.5 h-3.5 text-[var(--muted)]" />
 							<span className="hidden sm:inline">Ссылка технику</span>
 							<span className="sm:hidden">Технику</span>
 						</DenteButton>
@@ -273,8 +273,8 @@ export const LabOrderCardItem: React.FC<LabOrderCardItemProps> = ({
 							onClick={() => onOpenTracking(order)}
 							className="px-2.5 text-xs font-medium gap-1"
 							title="Открыть этапы и таймлайн заказа"
+							leftIcon={<Eye className="w-3.5 h-3.5 text-[var(--muted)]" />}
 						>
-							<Eye className="w-3.5 h-3.5 text-[var(--muted)]" />
 							<span>Этапы</span>
 						</DenteButton>
 					)}
@@ -288,8 +288,8 @@ export const LabOrderCardItem: React.FC<LabOrderCardItemProps> = ({
 						onClick={() => onOpenEditOrder(order)}
 						className="px-2.5 text-xs font-medium gap-1 ml-auto"
 						title="Редактировать заказ в лабораторию"
+						leftIcon={<Edit2 className="w-3 h-3 text-[var(--muted)]" />}
 					>
-						<Edit2 className="w-3 h-3 text-[var(--muted)]" />
 						<span>Изменить</span>
 					</DenteButton>
 				)}

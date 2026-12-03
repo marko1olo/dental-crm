@@ -9,7 +9,15 @@ import {
 	Radio,
 } from "lucide-react";
 import type { BotChannelType } from "../BotMessagePreviewCard";
+import { DenteButton } from "../../../ui";
 import type { BotTokenStepProps } from "./types";
+
+const CHANNEL_LABELS: Record<BotChannelType, string> = {
+	telegram: "Telegram",
+	vk: "VK",
+	whatsapp: "WhatsApp",
+	max: "MAX",
+};
 
 export function BotTokenStep({
 	activeChannel,
@@ -67,11 +75,12 @@ export function BotTokenStep({
 				].map((ch) => {
 					const isSelected = activeChannel === ch.id;
 					return (
-						<button
+						<DenteButton
 							key={ch.id}
 							type="button"
+							variant={isSelected ? "secondary" : "ghost"}
 							onClick={() => onSelectChannel(ch.id)}
-							className={`bot-channel-card ${isSelected ? "selected" : ""}`}
+							className={`bot-channel-card !h-auto flex-col items-stretch text-left whitespace-normal ${isSelected ? "selected" : ""}`}
 							style={{
 								borderColor: isSelected ? ch.color : undefined,
 							}}
@@ -90,7 +99,7 @@ export function BotTokenStep({
 							</div>
 							<h4 className="bot-channel-name">{ch.name}</h4>
 							<p className="bot-channel-desc">{ch.desc}</p>
-						</button>
+						</DenteButton>
 					);
 				})}
 			</div>
@@ -98,7 +107,7 @@ export function BotTokenStep({
 			{/* Channel Specific 2-Step Visual Instructions */}
 			<div className="bot-channel-guide-card">
 				<h4 className="bot-guide-title">
-					Инструкция подключения для {({ telegram: "Telegram", vk: "VK", whatsapp: "WhatsApp", max: "MAX" } as Record<string, string>)[activeChannel] ?? activeChannel}
+					Инструкция подключения для {CHANNEL_LABELS[activeChannel] ?? activeChannel}
 				</h4>
 
 				{activeChannel === "telegram" && (
@@ -206,7 +215,7 @@ export function BotTokenStep({
 				{/* Token Input Row */}
 				<div className="bot-token-box">
 					<label htmlFor={tokenInputId} className="bot-field-label">
-						Ключ доступа / Токен бота ({({ telegram: "Telegram", vk: "VK", whatsapp: "WhatsApp", max: "MAX" } as Record<string, string>)[activeChannel] ?? activeChannel}):
+						Ключ доступа / Токен бота ({CHANNEL_LABELS[activeChannel] ?? activeChannel}):
 					</label>
 					<div className="bot-token-input-row">
 						<div className="bot-token-field-group">
@@ -226,28 +235,28 @@ export function BotTokenStep({
 								autoComplete="off"
 								spellCheck="false"
 							/>
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={onToggleShowToken}
-								className="bot-icon-btn"
+								className="bot-icon-btn !h-7 !min-h-0 !px-1.5"
 								title={showToken ? "Скрыть" : "Показать"}
+								aria-label={showToken ? "Скрыть" : "Показать"}
 							>
 								{showToken ? <EyeOff size={15} /> : <Eye size={15} />}
-							</button>
+							</DenteButton>
 						</div>
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
 							onClick={onVerifyConnection}
 							aria-busy={connectionStatus === "verifying"}
-							className="bot-verify-btn primary-button"
+							className="bot-verify-btn"
+							leftIcon={connectionStatus === "verifying" ? <Radio size={14} className="animate-pulse" /> : <CheckCircle2 size={14} />}
 						>
-							{connectionStatus === "verifying" ? (
-								<Radio size={14} className="animate-pulse" />
-							) : (
-								<CheckCircle2 size={14} />
-							)}
 							<span>{connectionStatus === "verifying" ? "Проверка..." : "Проверить токен"}</span>
-						</button>
+						</DenteButton>
 					</div>
 
 					{/* Status Feedback */}

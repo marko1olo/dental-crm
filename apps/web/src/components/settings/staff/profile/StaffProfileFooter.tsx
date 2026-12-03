@@ -1,5 +1,6 @@
 import { RefreshCw, Save, Shield } from "lucide-react";
 import type React from "react";
+import { DenteButton } from "../../../ui";
 
 interface FooterProps {
 	onClose: () => void;
@@ -16,22 +17,25 @@ export const StaffProfileFooter: React.FC<FooterProps> = ({ onClose, onSave, isS
 			</div>
 
 			<div className="staff-profile-footer-actions flex items-center gap-2">
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
 					onClick={onClose}
-					className="h-9 min-h-[44px] px-4 rounded-xl text-xs font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] cursor-pointer"
+					className="min-h-[44px] sm:min-h-[36px]"
 				>
 					Отмена
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="primary"
+					clinicalAutonomy={false}
 					onClick={onSave}
 					disabled={isSaving}
-					className="h-9 min-h-[44px] px-4 rounded-xl text-xs font-semibold bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white inline-flex items-center gap-2 cursor-pointer shadow-xs disabled:opacity-50"
+					className="min-h-[44px] sm:min-h-[36px]"
+					leftIcon={isSaving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
 				>
-					{isSaving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
 					<span>Сохранить карточку</span>
-				</button>
+				</DenteButton>
 			</div>
 		</footer>
 	);

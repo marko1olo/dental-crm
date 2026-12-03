@@ -67,8 +67,8 @@ export function MobilePatientCommGrid({ phone, cleanPhone, fullName }: MobilePat
 				className="mobile-comm-btn bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border-emerald-500/20"
 				title="Написать в WhatsApp"
 				data-testid="mobile-btn-whatsapp"
+				leftIcon={<MessageSquare size={17} className="text-emerald-600 dark:text-emerald-400" />}
 			>
-				<MessageSquare size={17} className="text-emerald-600 dark:text-emerald-400" />
 				<span>WhatsApp</span>
 			</DenteButton>
 
@@ -79,8 +79,8 @@ export function MobilePatientCommGrid({ phone, cleanPhone, fullName }: MobilePat
 				className="mobile-comm-btn bg-sky-500/10 hover:bg-sky-500/20 text-sky-800 dark:text-sky-300 border-sky-500/20"
 				title="Написать в Telegram"
 				data-testid="mobile-btn-telegram"
+				leftIcon={<Send size={17} className="text-sky-600 dark:text-sky-400" />}
 			>
-				<Send size={17} className="text-sky-600 dark:text-sky-400" />
 				<span>Telegram</span>
 			</DenteButton>
 
@@ -91,8 +91,8 @@ export function MobilePatientCommGrid({ phone, cleanPhone, fullName }: MobilePat
 				className="mobile-comm-btn bg-[var(--paper-soft)] hover:bg-[var(--line)] text-[var(--ink)]"
 				title="Скопировать номер телефона"
 				data-testid="mobile-btn-copy-phone"
+				leftIcon={<Copy size={17} className="text-[var(--muted)]" />}
 			>
-				<Copy size={17} className="text-[var(--muted)]" />
 				<span>Копия</span>
 			</DenteButton>
 		</div>

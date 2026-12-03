@@ -199,8 +199,8 @@ export const PediatricResorptionTab: React.FC<PediatricResorptionTabProps> = ({
 							variant="secondary"
 							onClick={handleApplyPhysiologicalNorm}
 							className="min-h-[44px] h-10 px-4 rounded-xl text-xs sm:text-sm font-bold gap-2"
+							leftIcon={<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
 						>
-							<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary)]" />
 							<span>Физиологическая норма ({currentAge.toFixed(1)} лет)</span>
 						</DenteButton>
 
@@ -210,8 +210,8 @@ export const PediatricResorptionTab: React.FC<PediatricResorptionTabProps> = ({
 							onClick={handleApplyAllZero}
 							className="min-h-[44px] h-10 px-4 rounded-xl text-xs sm:text-sm font-bold gap-1.5"
 							title="Установить 0% для всех 20 зубов (интактные корни)"
+							leftIcon={<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />}
 						>
-							<ShieldCheck className="w-4 h-4 text-[var(--primary)] shrink-0" />
 							<span>Все 0% (Интактные)</span>
 						</DenteButton>
 					</div>
@@ -282,8 +282,8 @@ export const PediatricResorptionTab: React.FC<PediatricResorptionTabProps> = ({
 							variant="secondary"
 							onClick={handleApplyExpectedForSelected}
 							className="min-h-[44px] sm:min-h-[36px] px-4 rounded-xl text-xs sm:text-sm font-bold gap-1.5"
+							leftIcon={<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
 						>
-							<Sparkles className="w-4 h-4 shrink-0 text-[var(--primary)]" />
 							<span>Норма ({expectedForSelected}%) к зубу {selectedPrimaryTooth}</span>
 						</DenteButton>
 						{Boolean(onUpdateToothResorption) && (
@@ -292,8 +292,8 @@ export const PediatricResorptionTab: React.FC<PediatricResorptionTabProps> = ({
 								variant="primary"
 								onClick={handleApplyCurrent}
 								className="min-h-[44px] sm:min-h-[36px] px-5 rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-[var(--primary)]/20 gap-2 shrink-0"
+								leftIcon={<Check className="w-4 h-4 shrink-0" />}
 							>
-								<Check className="w-4 h-4 shrink-0" />
 								<span>Применить {selectedResorptionStage}% к зубу {selectedPrimaryTooth}</span>
 							</DenteButton>
 						)}

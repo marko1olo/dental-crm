@@ -187,8 +187,8 @@ export const SensorStudyMobileStudiesDrawer: React.FC<SensorStudyMobileStudiesDr
 						onClick={() => fileInputRef.current?.click()}
 						className="w-full text-sm font-semibold gap-2 shadow-md"
 						data-testid="mobile-btn-upload-dicom"
+						leftIcon={<UploadCloud size={17} className="shrink-0" />}
 					>
-						<UploadCloud size={17} className="shrink-0" />
 						<span>+ Загрузить снимок или DICOM</span>
 					</DenteButton>
 				</div>

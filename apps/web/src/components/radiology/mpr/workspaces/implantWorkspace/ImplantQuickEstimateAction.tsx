@@ -24,8 +24,8 @@ export const ImplantQuickEstimateAction: React.FC<ImplantQuickEstimateActionProp
 					onClick={handleExportToPlan}
 					className="gap-1.5 shadow-sm"
 					title="Добавить выбранный имплантат в смету приёма"
+					leftIcon={<Receipt className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<Receipt className="w-3.5 h-3.5 shrink-0" />
 					<span>Добавить в смету</span>
 				</DenteButton>
 			)}
@@ -36,8 +36,8 @@ export const ImplantQuickEstimateAction: React.FC<ImplantQuickEstimateActionProp
 				onClick={handleExportToEmr}
 				className="gap-1.5"
 				title="Внести протокол примерки в медицинскую карту"
+				leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0 text-[var(--warning,orange)]" />}
 			>
-				<Sparkles className="w-3.5 h-3.5 shrink-0 text-[var(--warning,orange)]" />
 				<span className="hidden sm:inline">В карту</span>
 			</DenteButton>
 		</div>

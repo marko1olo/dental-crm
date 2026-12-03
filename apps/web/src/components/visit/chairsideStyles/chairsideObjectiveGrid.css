@@ -80,28 +80,28 @@
   font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px;
 }
 
-/* ── Dark Mode Overrides ── */
+/* ── Dark Mode Overrides (neutral canonical tokens, zero navy blue) ── */
 [data-theme="dark"] .mobile-chairside-norm-btn,
 .dark .mobile-chairside-norm-btn {
-  background: #0f172a; border-color: rgba(45, 212, 191, 0.35); color: #f8fafc;
+  background: var(--paper-soft); border-color: var(--line-strong, var(--line)); color: var(--ink);
 }
 [data-theme="dark"] .mobile-chairside-norm-btn.is-applied,
 .dark .mobile-chairside-norm-btn.is-applied {
-  background: rgba(13, 148, 136, 0.18); border-color: #2dd4bf; color: #2dd4bf;
+  background: var(--success-soft); border-color: var(--primary); color: var(--ink);
 }
 
 [data-theme="dark"] .mobile-chairside-teeth-norm-action,
 .dark .mobile-chairside-teeth-norm-action {
-  background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.35); color: #34d399;
+  background: var(--success-soft); border-color: var(--primary); color: var(--ink);
 }
 
 [data-theme="dark"] .mobile-quadrant-tabs,
-.dark .mobile-quadrant-tabs { background: #1e293b; }
+.dark .mobile-quadrant-tabs { background: var(--paper-soft); }
 
 [data-theme="dark"] .mobile-quadrant-tab.is-active,
-.dark .mobile-quadrant-tab.is-active { background: #0f172a; color: #f8fafc; }
+.dark .mobile-quadrant-tab.is-active { background: var(--paper); color: var(--ink); }
 
 [data-theme="dark"] .mobile-tooth-tile,
 .dark .mobile-tooth-tile {
-  background: #0f172a; border-color: rgba(255, 255, 255, 0.08); color: #f8fafc;
+  background: var(--paper); border-color: var(--line); color: var(--ink);
 }

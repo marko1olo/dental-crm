@@ -38,7 +38,7 @@ export const ClinicEgiszBindingCard: React.FC<ClinicEgiszBindingCardProps> = ({
 
 	return (
 		<article
-			className="p-4 sm:p-5 rounded-2xl bg-[var(--paper)] border border-[var(--line)] space-y-4"
+			className="p-4 sm:p-5 rounded-2xl bg-[var(--paper-soft)]/50 space-y-4"
 			data-testid="clinic-egisz-binding-card"
 		>
 			<ClinicEgiszHeader

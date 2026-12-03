@@ -82,8 +82,8 @@ export const ReportStudioToolbar: React.FC<ReportStudioToolbarProps> = ({
 						onClick={() => onApplyLayout("single")}
 						className={`radiology-segment-btn h-auto min-h-0 ${activeLayout === "single" ? "active" : ""}`}
 						title="1 снимок на лист"
+						leftIcon={<Square className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<Square className="w-3.5 h-3.5 shrink-0" />
 						<span>1 снимок</span>
 					</DenteButton>
 					<DenteButton
@@ -93,8 +93,8 @@ export const ReportStudioToolbar: React.FC<ReportStudioToolbarProps> = ({
 						className={`radiology-segment-btn h-auto min-h-0 ${activeLayout === "two_vertical" ? "active" : ""}`}
 						title="2 снимка вертикально"
 						data-testid="btn-layout-two-vert"
+						leftIcon={<Rows2 className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<Rows2 className="w-3.5 h-3.5 shrink-0" />
 						<span>2 верт.</span>
 					</DenteButton>
 					<DenteButton
@@ -103,8 +103,8 @@ export const ReportStudioToolbar: React.FC<ReportStudioToolbarProps> = ({
 						onClick={() => onApplyLayout("two_horizontal")}
 						className={`radiology-segment-btn h-auto min-h-0 ${activeLayout === "two_horizontal" ? "active" : ""}`}
 						title="2 снимка рядом (сплит)"
+						leftIcon={<Columns2 className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<Columns2 className="w-3.5 h-3.5 shrink-0" />
 						<span>2 гориз.</span>
 					</DenteButton>
 					<DenteButton
@@ -113,8 +113,8 @@ export const ReportStudioToolbar: React.FC<ReportStudioToolbarProps> = ({
 						onClick={() => onApplyLayout("grid_four")}
 						className={`radiology-segment-btn h-auto min-h-0 ${activeLayout === "grid_four" ? "active" : ""}`}
 						title="Сетка 4 снимка"
+						leftIcon={<Grid2X2 className="w-3.5 h-3.5 shrink-0" />}
 					>
-						<Grid2X2 className="w-3.5 h-3.5 shrink-0" />
 						<span>4 снимка</span>
 					</DenteButton>
 				</div>
@@ -128,8 +128,8 @@ export const ReportStudioToolbar: React.FC<ReportStudioToolbarProps> = ({
 					className="px-3.5 text-sm font-medium gap-2 shrink-0"
 					data-testid="btn-add-image-frame"
 					title="Добавить снимок в макет"
+					leftIcon={<ImageIcon className="w-4 h-4 shrink-0" />}
 				>
-					<ImageIcon className="w-4 h-4 shrink-0" />
 					<span>+ Снимок</span>
 				</DenteButton>
 
@@ -139,8 +139,8 @@ export const ReportStudioToolbar: React.FC<ReportStudioToolbarProps> = ({
 					className="px-3.5 text-sm font-medium gap-2 shrink-0"
 					data-testid="btn-add-text-frame"
 					title="Добавить текстовый блок описания"
+					leftIcon={<Type className="w-4 h-4 shrink-0" />}
 				>
-					<Type className="w-4 h-4 shrink-0" />
 					<span>+ Текст</span>
 				</DenteButton>
 
@@ -149,8 +149,8 @@ export const ReportStudioToolbar: React.FC<ReportStudioToolbarProps> = ({
 					onClick={onResetFrames}
 					className="px-3.5 text-sm font-medium gap-2 shrink-0"
 					title="Сбросить макет к стандарту"
+					leftIcon={<RotateCcw className="w-4 h-4 shrink-0" />}
 				>
-					<RotateCcw className="w-4 h-4 shrink-0" />
 					<span>Сброс</span>
 				</DenteButton>
 
@@ -161,8 +161,8 @@ export const ReportStudioToolbar: React.FC<ReportStudioToolbarProps> = ({
 						className="px-3.5 text-sm font-medium gap-2 shrink-0 border border-[var(--danger-soft)]"
 						data-testid="btn-delete-frame"
 						title="Удалить выбранную рамку"
+						leftIcon={<Trash2 className="w-4 h-4 shrink-0" />}
 					>
-						<Trash2 className="w-4 h-4 shrink-0" />
 						<span>Удалить</span>
 					</DenteButton>
 				)}
@@ -200,8 +200,8 @@ export const ReportStudioToolbar: React.FC<ReportStudioToolbarProps> = ({
 					className="px-3.5 text-sm font-medium gap-2 shrink-0"
 					data-testid="btn-open-print-settings"
 					title="Настройки параметров листа и колонтитулов"
+					leftIcon={<Settings className="w-4 h-4 shrink-0" />}
 				>
-					<Settings className="w-4 h-4 shrink-0" />
 					<span>Параметры</span>
 				</DenteButton>
 
@@ -210,8 +210,8 @@ export const ReportStudioToolbar: React.FC<ReportStudioToolbarProps> = ({
 					onClick={onExportPdf}
 					className="px-3.5 text-sm font-medium gap-2 shrink-0"
 					title="Экспорт отчета в PDF"
+					leftIcon={<Download className="w-4 h-4 shrink-0" />}
 				>
-					<Download className="w-4 h-4 shrink-0" />
 					<span>Экспорт PDF</span>
 				</DenteButton>
 
@@ -221,8 +221,8 @@ export const ReportStudioToolbar: React.FC<ReportStudioToolbarProps> = ({
 					className="px-3.5 text-sm font-medium gap-2 shrink-0 shadow-sm"
 					data-testid="btn-execute-print"
 					title="Печать отчета (Ctrl+P)"
+					leftIcon={<Printer className="w-4 h-4 shrink-0" />}
 				>
-					<Printer className="w-4 h-4 shrink-0" />
 					<span>Печать (Ctrl+P)</span>
 				</DenteButton>
 

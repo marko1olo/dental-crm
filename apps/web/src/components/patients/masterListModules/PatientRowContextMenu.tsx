@@ -39,8 +39,8 @@ export const PatientRowContextMenu: React.FC<PatientRowContextMenuProps> = ({
 			title={`Открыть приём и карту: ${patient.fullName}`}
 			data-testid={`patient-row-chart-btn-${patient.id}`}
 			onClick={() => { onClose(); onSelectPatient(patient.id); onOpenVisit(patient); }}
+			leftIcon={<FileText size={14} className="text-[var(--teal,var(--brand-primary))] shrink-0" />}
 		>
-			<FileText size={14} className="text-[var(--teal,var(--brand-primary))] shrink-0" />
 			<span>В карту (Приём)</span>
 		</DenteButton>
 
@@ -53,8 +53,8 @@ export const PatientRowContextMenu: React.FC<PatientRowContextMenuProps> = ({
 			title={`Записать на приём в расписание: ${patient.fullName}`}
 			data-testid={`patient-row-book-btn-${patient.id}`}
 			onClick={() => { onClose(); onSelectPatient(patient.id); onBookAppointment(patient); }}
+			leftIcon={<Calendar size={14} className="text-teal-600 dark:text-teal-400 shrink-0" />}
 		>
-			<Calendar size={14} className="text-teal-600 dark:text-teal-400 shrink-0" />
 			<span>Записать на приём</span>
 		</DenteButton>
 
@@ -65,8 +65,8 @@ export const PatientRowContextMenu: React.FC<PatientRowContextMenuProps> = ({
 			className="w-full justify-start text-left px-2.5 text-xs font-medium hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] gap-2"
 			role="menuitem"
 			onClick={() => { onClose(); onSelectPatient(patient.id); onOpenPatientCard(patient); }}
+			leftIcon={<UserCheck size={14} className="text-[var(--teal)] shrink-0" />}
 		>
-			<UserCheck size={14} className="text-[var(--teal)] shrink-0" />
 			<span>Паспортная карточка</span>
 		</DenteButton>
 
@@ -82,8 +82,8 @@ export const PatientRowContextMenu: React.FC<PatientRowContextMenuProps> = ({
 				useAppStore.getState().setCurrentView("finance");
 				showToast(`Касса: расчёт ${patient.fullName}`, "info");
 			}}
+			leftIcon={<Receipt size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />}
 		>
-			<Receipt size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
 			<span>Касса / Оплата</span>
 		</DenteButton>
 
@@ -94,8 +94,8 @@ export const PatientRowContextMenu: React.FC<PatientRowContextMenuProps> = ({
 			className="w-full justify-start text-left px-2.5 text-xs font-medium hover:bg-[var(--teal-soft)] hover:text-[var(--teal-dark)] gap-2"
 			role="menuitem"
 			onClick={() => { onClose(); void printBlankMedicalContract(patient); }}
+			leftIcon={<FileText size={14} className="text-blue-600 dark:text-blue-400 shrink-0" />}
 		>
-			<FileText size={14} className="text-blue-600 dark:text-blue-400 shrink-0" />
 			<span>Печать договора на лечение</span>
 		</DenteButton>
 
@@ -107,8 +107,8 @@ export const PatientRowContextMenu: React.FC<PatientRowContextMenuProps> = ({
 			role="menuitem"
 			onClick={() => { onClose(); void printBlankMedicalConsent(patient); }}
 			data-testid="row-print-blank-consent"
+			leftIcon={<ShieldCheck size={14} className="text-teal-600 dark:text-teal-400 shrink-0" />}
 		>
-			<ShieldCheck size={14} className="text-teal-600 dark:text-teal-400 shrink-0" />
 			<span>Печать согласия на лечение</span>
 		</DenteButton>
 
@@ -127,8 +127,8 @@ export const PatientRowContextMenu: React.FC<PatientRowContextMenuProps> = ({
 					}
 				}}
 				data-testid="row-call-patient-btn"
+				leftIcon={<Phone size={14} className="text-teal-600 dark:text-teal-400 shrink-0" />}
 			>
-				<Phone size={14} className="text-teal-600 dark:text-teal-400 shrink-0" />
 				<span>Позвонить ({patient.phone})</span>
 			</DenteButton>
 		) : null}

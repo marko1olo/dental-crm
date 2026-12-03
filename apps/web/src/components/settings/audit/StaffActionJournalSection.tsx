@@ -211,12 +211,12 @@ export function StaffActionJournalSection(): React.JSX.Element {
 						disabled={isLoading}
 						className="secondary-button gap-1.5 text-xs min-h-[44px] sm:min-h-0"
 						aria-label="Обновить журнал действий"
-					>
-						<RefreshCw
+						leftIcon={<RefreshCw
 							size={14}
 							className={`shrink-0 ${isLoading ? "animate-spin" : ""}`}
 							aria-hidden="true"
-						/>
+						/>}
+					>
 						<span>{isLoading ? "Загрузка…" : "Обновить"}</span>
 					</DenteButton>
 				</div>

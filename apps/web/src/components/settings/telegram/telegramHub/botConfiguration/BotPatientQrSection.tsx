@@ -1,6 +1,7 @@
 import React from "react";
 import { Check, Copy, Download, Printer, QrCode } from "lucide-react";
 import { generateQrCodeSvg } from "@dental/shared";
+import { DenteButton } from "../../../../ui";
 
 interface BotPatientQrSectionProps {
 	patientBotLink: string;
@@ -54,32 +55,35 @@ export function BotPatientQrSection({
 					{patientBotLink}
 				</div>
 
-				<div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
-					<button
-						type="button" className="tg-btn-primary"
-						style={{ minHeight: "44px", padding: "8px 16px", fontSize: "13px" }}
+				<div className="flex gap-2.5 flex-wrap items-center">
+					<DenteButton
+						type="button"
+						variant="primary"
+						className="min-h-[44px] sm:min-h-[36px]"
 						onClick={onOpenTableTent} title="Открыть макет тейбл-тента для печати"
 						data-testid="tg-print-table-tent-btn"
+						leftIcon={<Printer size={16} />}
 					>
-						<Printer size={16} />
 						<span>Печать тейбл-тента (А5 / А6)</span>
-					</button>
-					<button
-						type="button" className="tg-btn-secondary"
-						style={{ minHeight: "44px", padding: "8px 14px", fontSize: "13px" }}
+					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						className="min-h-[44px] sm:min-h-[36px]"
 						onClick={onCopyPatientLink} title="Скопировать ссылку для отправки пациенту"
+						leftIcon={copiedLink ? <Check size={16} color="#10b981" /> : <Copy size={16} />}
 					>
-						{copiedLink ? <Check size={16} color="#10b981" /> : <Copy size={16} />}
 						<span>{copiedLink ? "Скопировано!" : "Копировать ссылку"}</span>
-					</button>
-					<button
-						type="button" className="tg-btn-secondary"
-						style={{ minHeight: "44px", padding: "8px 14px", fontSize: "13px" }}
+					</DenteButton>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						className="min-h-[44px] sm:min-h-[36px]"
 						onClick={onDownloadQrSvg} title="Скачать векторный QR-код в формате SVG"
+						leftIcon={<Download size={16} />}
 					>
-						<Download size={16} />
 						<span>Скачать SVG</span>
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 		</div>

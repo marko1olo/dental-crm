@@ -14,6 +14,7 @@ import {
 	UploadCloud,
 	X,
 } from "lucide-react";
+import { DenteButton } from "../../ui";
 import {
 	humanizeMigrationText,
 	migrationSourceDisplayName,
@@ -164,14 +165,16 @@ export function MigrationDiscoverySection({
 							data-testid="input-search-migration-sources"
 						/>
 						{searchQuery && (
-							<button
+							<DenteButton
 								type="button"
+								variant="ghost"
+								size="sm"
 								onClick={() => setSearchQuery("")}
-								className="dente-search-clear"
+								className="dente-search-clear px-1.5 h-7 min-h-0"
 								aria-label="Очистить поиск"
 							>
 								<X size={13} />
-							</button>
+							</DenteButton>
 						)}
 					</div>
 					<div className="dente-filter-chips" role="group" aria-label="Фильтр источников импорта">
@@ -188,16 +191,18 @@ export function MigrationDiscoverySection({
 											matchesSourceKindFilter(c.sourceKind, filter.key),
 										).length;
 							return (
-								<button
+								<DenteButton
 									key={filter.key}
 									type="button"
+									size="sm"
+									variant={sourceKindFilter === filter.key ? "secondary" : "ghost"}
 									onClick={() => setSourceKindFilter(filter.key)}
 									className={`dente-filter-chip ${sourceKindFilter === filter.key ? "active" : ""}`}
 									data-active={sourceKindFilter === filter.key}
 								>
 									<span>{filter.label}</span>
 									{count > 0 && <span className="opacity-70 text-[10px] ml-1 font-mono">({count})</span>}
-								</button>
+								</DenteButton>
 							);
 						})}
 					</div>
@@ -244,38 +249,46 @@ export function MigrationDiscoverySection({
 									))}
 								<div className="migration-source-card-actions">
 									<div className="dente-segmented-bar w-full" role="group" aria-label={`Действия для ${candidateDisplayName}`}>
-										<button
+										<DenteButton
+											variant="ghost"
+											size="sm"
 											className="dente-segmented-item"
 											type="button"
 											onClick={() => planMigrationDiscoveryCandidate(candidate)}
 											disabled={isMigrationSourceWorkupLoading}
 											aria-label={`Открыть план переноса: ${candidateDisplayName}`}
+											leftIcon={<ClipboardCheck size={13} aria-hidden="true" />}
 										>
-											<ClipboardCheck size={13} aria-hidden="true" />
 											<span>План</span>
-										</button>
-										<button
+										</DenteButton>
+										<DenteButton
+											variant="ghost"
+											size="sm"
 											className="dente-segmented-item"
 											type="button"
 											onClick={() => probeMigrationDiscoveryCandidate(candidate)}
 											disabled={isMigrationSourceProbeLoading}
 											aria-label={`Проверить источник: ${candidateDisplayName}`}
+											leftIcon={<ScanSearch size={13} aria-hidden="true" />}
 										>
-											<ScanSearch size={13} aria-hidden="true" />
 											<span>Проверить</span>
-										</button>
-										<button
+										</DenteButton>
+										<DenteButton
+											variant="ghost"
+											size="sm"
 											className="dente-segmented-item"
 											type="button"
 											onClick={() =>
 												addMigrationDiscoveryCandidateToSmartImport(candidate)
 											}
 											aria-label={`Отправить источник в разбор: ${candidateDisplayName}`}
+											leftIcon={<UploadCloud size={13} aria-hidden="true" />}
 										>
-											<UploadCloud size={13} aria-hidden="true" />
 											<span>В разбор</span>
-										</button>
-										<button
+										</DenteButton>
+										<DenteButton
+											variant="secondary"
+											size="sm"
 											className="dente-segmented-item active"
 											type="button"
 											onClick={() =>
@@ -287,10 +300,10 @@ export function MigrationDiscoverySection({
 											}
 											title={migrationCandidatePreviewHint(candidate)}
 											aria-label={`Построить предпросмотр: ${candidateDisplayName}`}
+											leftIcon={<FileCheck2 size={13} aria-hidden="true" />}
 										>
-											<FileCheck2 size={13} aria-hidden="true" />
 											<span>Предпросмотр</span>
-										</button>
+										</DenteButton>
 									</div>
 									{!migrationCandidatePreviewReady(candidate) ? (
 										<small className="migration-action-hint">
@@ -316,34 +329,40 @@ export function MigrationDiscoverySection({
 					</span>
 					<div className="migration-source-card-actions">
 						<div className="dente-segmented-bar" role="toolbar" aria-label="Варианты восстановления">
-							<button
+							<DenteButton
+								variant="ghost"
+								size="sm"
 								className="dente-segmented-item"
 								type="button"
 								onClick={() => void pickBrowserMigrationSource()}
 								disabled={
 									isBrowserMigrationScanning || isMigrationAutopilotLoading
 								}
+								leftIcon={<Database size={13} aria-hidden="true" />}
 							>
-								<Database size={13} aria-hidden="true" />
 								<span>Папка/диск</span>
-							</button>
-							<button
+							</DenteButton>
+							<DenteButton
+								variant="ghost"
+								size="sm"
 								className="dente-segmented-item"
 								type="button"
 								onClick={focusSmartImportWorkbench}
+								leftIcon={<FileText size={13} aria-hidden="true" />}
 							>
-								<FileText size={13} aria-hidden="true" />
 								<span>Вставить текст</span>
-							</button>
-							<button
+							</DenteButton>
+							<DenteButton
+								variant="ghost"
+								size="sm"
 								className="dente-segmented-item"
 								type="button"
 								onClick={() => void lookupClinicPublicProfile()}
 								disabled={isClinicPublicLookupLoading}
+								leftIcon={<Search size={13} aria-hidden="true" />}
 							>
-								<Search size={13} aria-hidden="true" />
 								<span>Реквизиты</span>
-							</button>
+							</DenteButton>
 						</div>
 					</div>
 				</div>

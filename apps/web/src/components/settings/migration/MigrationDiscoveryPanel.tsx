@@ -8,6 +8,7 @@
  */
 
 import type { DiscoveryResponse } from "./migrationTypes";
+import { DenteButton } from "../../ui";
 
 export function MigrationDiscoveryPanel(props: {
 	discovery: DiscoveryResponse;
@@ -22,14 +23,16 @@ export function MigrationDiscoveryPanel(props: {
 					просмотрено {discovery.scan.filesScanned} файлов за{" "}
 					{(discovery.scan.elapsedMs / 1000).toFixed(1)} с
 				</span>
-				<button
+				<DenteButton
 					type="button"
+					variant="ghost"
+					size="sm"
 					className="mw-alert-close"
 					onClick={props.onClose}
 					aria-label="Закрыть"
 				>
 					×
-				</button>
+				</DenteButton>
 			</header>
 
 			{discovery.readySources.length > 0 && (

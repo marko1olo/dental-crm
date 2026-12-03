@@ -103,9 +103,9 @@ export function CephMeasurementTable({
 					variant="primary"
 					onClick={onNavigateToReport}
 					className="w-full h-10 py-2 font-bold text-xs sm:text-sm"
+					rightIcon={<ArrowRight size={16} />}
 				>
 					<span>Сформировать протокол для карты</span>
-					<ArrowRight size={16} />
 				</DenteButton>
 			</div>
 		</div>

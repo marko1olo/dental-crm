@@ -290,13 +290,13 @@ export function IntakeQueueListColumn({
 										variant="primary"
 										onClick={() => onSelectPatient(apt.patientId || "", apt.id)}
 										data-testid={`btn-start-visit-apt-${apt.id}`}
+										rightIcon={<ArrowRight className="w-4 h-4 shrink-0" />}
 									>
 										<span>
 											{apt.status === "in_treatment"
 												? "Вернуться в приём"
 												: "Начать приём"}
 										</span>
-										<ArrowRight className="w-4 h-4 shrink-0" />
 									</DenteButton>
 								</div>
 							</div>

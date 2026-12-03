@@ -62,8 +62,8 @@ export const StudyPatientBindSearchSection: React.FC<StudyPatientBindSearchSecti
 				onClick={() => setShowSearchBox(true)}
 				className="border-dashed text-[var(--muted)] hover:text-[var(--ink)] hover:border-teal-500"
 				data-testid="btn-open-patient-search"
+				leftIcon={<Search className="w-3.5 h-3.5 shrink-0" />}
 			>
-				<Search className="w-3.5 h-3.5 shrink-0" />
 				<span>Сменить пациента (поиск по картотеке)</span>
 			</DenteButton>
 		);

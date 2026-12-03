@@ -34,8 +34,8 @@ export const AllergenChipItem: React.FC<AllergenChipItemProps> = ({
 				className="anamnesis-chip"
 				title={item.tradeNamesHint}
 				data-testid={`toggle-allergy-${item.id}`}
+				leftIcon={<Plus className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />}
 			>
-				<Plus className="w-3.5 h-3.5 shrink-0 text-[var(--ink-muted)]" />
 				<span>{item.name}</span>
 			</DenteButton>
 		);
@@ -51,8 +51,8 @@ export const AllergenChipItem: React.FC<AllergenChipItemProps> = ({
 				className="anamnesis-chip anamnesis-chip--active-danger"
 				title={item.tradeNamesHint}
 				data-testid={`toggle-allergy-${item.id}`}
+				leftIcon={<Check className="w-3.5 h-3.5 shrink-0 text-[var(--danger)]" />}
 			>
-				<Check className="w-3.5 h-3.5 shrink-0 text-[var(--danger)]" />
 				<span>{item.name}</span>
 			</DenteButton>
 			<div className="anamnesis-reaction-selector" title="Тип аллергической реакции">

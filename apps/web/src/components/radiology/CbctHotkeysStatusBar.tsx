@@ -206,8 +206,8 @@ export const CbctHotkeysStatusBar: React.FC<CbctHotkeysStatusBarProps> = ({
 						className="h-auto px-2 py-0.5 rounded bg-[var(--paper-soft,rgba(255,255,255,0.06))] hover:bg-[var(--paper,rgba(255,255,255,0.1))] text-[var(--primary)] border border-[var(--primary)]/60 font-mono text-[10px] font-bold gap-1 whitespace-nowrap shrink-0"
 						title="Показать полную справку горячих клавиш (? / F1)"
 						data-testid="cbct-status-bar-help-btn"
+						leftIcon={<HelpCircle className="w-3 h-3" />}
 					>
-						<HelpCircle className="w-3 h-3" />
 						<span>? Справка</span>
 					</DenteButton>
 				</div>

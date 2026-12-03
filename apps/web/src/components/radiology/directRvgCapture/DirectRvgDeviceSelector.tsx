@@ -34,8 +34,8 @@ export const DirectRvgDeviceSelector: React.FC<DirectRvgDeviceSelectorProps> = (
 				className="rvg-trigger-btn rvg-trigger-btn-secondary"
 				data-testid="rvg-upload-file-btn"
 				title="Загрузить снимок с диска (DICOM, TIFF, PNG, JPG)"
+				leftIcon={<UploadCloud className="w-3.5 h-3.5 text-[var(--muted)]" />}
 			>
-				<UploadCloud className="w-3.5 h-3.5 text-[var(--muted)]" />
 				<span>Загрузить</span>
 			</DenteButton>
 			<input

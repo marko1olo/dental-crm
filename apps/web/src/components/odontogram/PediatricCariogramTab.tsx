@@ -69,6 +69,7 @@ export const PediatricCariogramTab: React.FC<PediatricCariogramTabProps> = ({
 								? "bg-[var(--success-soft)] border-[var(--success)] ring-2 ring-[var(--success)]/30 text-[var(--success)] font-bold"
 								: "bg-[var(--odontogram-paper,var(--paper,#ffffff))] border-[var(--odontogram-border-subtle,var(--line,#e2e8f0))] hover:border-[var(--success)]/50 text-[var(--odontogram-ink,var(--ink,#0f172a))]"
 						}`}
+						rightIcon={currentLevel === "low" ? <Check className="w-5 h-5 text-[var(--success)] shrink-0" /> : undefined}
 					>
 						<div className="flex items-center gap-3">
 							<span className="w-4 h-4 rounded-full bg-[var(--success)] shrink-0" />
@@ -81,9 +82,6 @@ export const PediatricCariogramTab: React.FC<PediatricCariogramTabProps> = ({
 								</div>
 							</div>
 						</div>
-						{currentLevel === "low" && (
-							<Check className="w-5 h-5 text-[var(--success)] shrink-0" />
-						)}
 					</DenteButton>
 
 					{/* 2. Moderate Risk */}
@@ -97,6 +95,7 @@ export const PediatricCariogramTab: React.FC<PediatricCariogramTabProps> = ({
 								? "bg-[var(--warning-soft)] border-[var(--warning)] ring-2 ring-[var(--warning)]/30 text-[var(--warning)] font-bold"
 								: "bg-[var(--odontogram-paper,var(--paper,#ffffff))] border-[var(--odontogram-border-subtle,var(--line,#e2e8f0))] hover:border-[var(--warning)]/50 text-[var(--odontogram-ink,var(--ink,#0f172a))]"
 						}`}
+						rightIcon={currentLevel === "moderate" ? <Check className="w-5 h-5 text-[var(--warning)] shrink-0" /> : undefined}
 					>
 						<div className="flex items-center gap-3">
 							<span className="w-4 h-4 rounded-full bg-[var(--warning)] shrink-0" />
@@ -109,9 +108,6 @@ export const PediatricCariogramTab: React.FC<PediatricCariogramTabProps> = ({
 								</div>
 							</div>
 						</div>
-						{currentLevel === "moderate" && (
-							<Check className="w-5 h-5 text-[var(--warning)] shrink-0" />
-						)}
 					</DenteButton>
 
 					{/* 3. High Risk */}
@@ -125,6 +121,7 @@ export const PediatricCariogramTab: React.FC<PediatricCariogramTabProps> = ({
 								? "bg-[var(--danger-soft)] border-[var(--danger)] ring-2 ring-[var(--danger)]/30 text-[var(--danger)] font-bold"
 								: "bg-[var(--odontogram-paper,var(--paper,#ffffff))] border-[var(--odontogram-border-subtle,var(--line,#e2e8f0))] hover:border-[var(--danger)]/50 text-[var(--odontogram-ink,var(--ink,#0f172a))]"
 						}`}
+						rightIcon={currentLevel === "high" ? <Check className="w-5 h-5 text-[var(--danger)] shrink-0" /> : undefined}
 					>
 						<div className="flex items-center gap-3">
 							<span className="w-4 h-4 rounded-full bg-[var(--danger)] shrink-0" />
@@ -137,9 +134,6 @@ export const PediatricCariogramTab: React.FC<PediatricCariogramTabProps> = ({
 								</div>
 							</div>
 						</div>
-						{currentLevel === "high" && (
-							<Check className="w-5 h-5 text-[var(--danger)] shrink-0" />
-						)}
 					</DenteButton>
 				</div>
 			</div>
@@ -196,8 +190,8 @@ export const PediatricCariogramTab: React.FC<PediatricCariogramTabProps> = ({
 							variant="secondary"
 							onClick={handleInsert}
 							className="min-h-[44px] px-5 rounded-xl font-semibold text-sm shadow-2xs"
+							leftIcon={<Check className="w-4 h-4 shrink-0 text-[var(--primary,#0d9488)]" />}
 						>
-							<Check className="w-4 h-4 shrink-0 text-[var(--primary,#0d9488)]" />
 							<span>Вставить протокол Cariogram в карту</span>
 						</DenteButton>
 					</div>

@@ -76,8 +76,8 @@ export const MobileStaffList: React.FC<MobileStaffListProps> = ({
 							variant="secondary"
 							onClick={() => onOpenPinModal(member)}
 							className="flex-1 min-h-[44px] h-11 px-3 rounded-lg text-xs font-semibold gap-1.5"
+							leftIcon={<KeyRound className="w-4 h-4 shrink-0 text-[var(--teal)]" />}
 						>
-							<KeyRound className="w-4 h-4 shrink-0 text-[var(--teal)]" />
 							<span>PIN-код планшета</span>
 						</DenteButton>
 

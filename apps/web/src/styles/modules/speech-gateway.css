@@ -386,7 +386,7 @@
 	margin: 0;
 }
 
-.settings-heading span {
+.settings-heading > span {
 	background: var(--teal-soft);
 	border-radius: 999px;
 	color: var(--teal-dark);

@@ -27,8 +27,8 @@ export function VisitHeaderMoreActionsPrintFinanceItems({
 				data-testid="visit-more-action-print-act"
 				className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
 				role="menuitem"
+				leftIcon={<FileText className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />}
 			>
-				<FileText className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />
 				<span className="flex flex-col">
 					<span className="font-semibold">Печать Акта выполненных работ</span>
 					<span className="text-[10px] font-normal text-[var(--muted)]">Реестр оказанных медицинских услуг</span>
@@ -45,8 +45,8 @@ export function VisitHeaderMoreActionsPrintFinanceItems({
 				data-testid="visit-more-action-print-estimate"
 				className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
 				role="menuitem"
+				leftIcon={<Calculator className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />}
 			>
-				<Calculator className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />
 				<span className="flex flex-col">
 					<span className="font-semibold">Печать Сметы и плана лечения</span>
 					<span className="text-[10px] font-normal text-[var(--muted)]">Финансовый расчёт и гарантийные сроки</span>
@@ -64,8 +64,8 @@ export function VisitHeaderMoreActionsPrintFinanceItems({
 					data-testid="visit-more-action-warranty-passport"
 					className="group w-full h-auto justify-start text-left px-3 py-2 text-xs font-medium"
 					role="menuitem"
+					leftIcon={<ShieldCheck className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />}
 				>
-					<ShieldCheck className="w-4 h-4 text-[var(--ink-muted)] group-hover:text-[var(--ink)] shrink-0" aria-hidden="true" />
 					<span className="flex flex-col">
 						<span className="font-semibold">Гарантийный паспорт</span>
 						<span className="text-[10px] font-normal text-[var(--muted)]">Оформить гарантию на лечение</span>

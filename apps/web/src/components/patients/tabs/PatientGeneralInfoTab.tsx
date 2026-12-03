@@ -37,7 +37,7 @@ export const PatientGeneralInfoTab: React.FC<PatientGeneralInfoTabProps> = React
 		const canonicalPatient = React.useMemo(() => toCanonicalPatient(patient ?? {}), [patient]);
 
 		return (
-			<div className="patient-general-info-tab flex flex-col gap-6 text-[var(--ink)]">
+			<div className="patient-general-info-tab flex flex-col gap-4 text-[var(--ink)]">
 				{(activeSection === "all" || activeSection === "general") && (
 					<PatientGeneralAccordionsGroup
 						patient={patient}

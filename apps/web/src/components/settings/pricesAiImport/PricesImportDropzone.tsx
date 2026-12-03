@@ -7,6 +7,7 @@ import {
 	X,
 } from "lucide-react";
 import React from "react";
+import { DenteButton } from "../../ui";
 import type { PricesImportDropzoneProps } from "./types";
 
 export const PricesImportDropzone: React.FC<PricesImportDropzoneProps> = ({
@@ -31,39 +32,45 @@ export const PricesImportDropzone: React.FC<PricesImportDropzoneProps> = ({
 		<div className="pricelist-upload-area">
 			{/* Mode Switcher — Canonical Dente Segmented Bar */}
 			<div className="dente-segmented-bar mb-3 shrink-0" role="tablist">
-				<button
+				<DenteButton
 					type="button"
+					variant={activeSourceMode === "excel_csv" ? "secondary" : "ghost"}
+					size="sm"
 					className={`dente-segmented-item ${activeSourceMode === "excel_csv" ? "active" : ""}`}
 					data-active={activeSourceMode === "excel_csv"}
 					onClick={() => setActiveSourceMode("excel_csv")}
+					leftIcon={<FileSpreadsheet size={15} />}
 				>
-					<FileSpreadsheet size={15} />
 					<span>Excel (.xlsx, .xls) и CSV (.csv)</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant={activeSourceMode === "text" ? "secondary" : "ghost"}
+					size="sm"
 					className={`dente-segmented-item ${activeSourceMode === "text" ? "active" : ""}`}
 					data-active={activeSourceMode === "text"}
 					onClick={() => {
 						setActiveSourceMode("text");
 						setPricelistSourceKind?.("text");
 					}}
+					leftIcon={<FileText size={15} />}
 				>
-					<FileText size={15} />
 					<span>Вставка текста</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant={activeSourceMode === "photo" ? "secondary" : "ghost"}
+					size="sm"
 					className={`dente-segmented-item ${activeSourceMode === "photo" ? "active" : ""}`}
 					data-active={activeSourceMode === "photo"}
 					onClick={() => {
 						setActiveSourceMode("photo");
 						setPricelistSourceKind?.("photo");
 					}}
+					leftIcon={<ImageIcon size={15} />}
 				>
-					<ImageIcon size={15} />
 					<span>Фото / Скан (ИИ-распознавание)</span>
-				</button>
+				</DenteButton>
 			</div>
 
 			{/* 1. Excel / CSV Dropzone Mode */}
@@ -163,16 +170,18 @@ export const PricesImportDropzone: React.FC<PricesImportDropzoneProps> = ({
 						value={pricelistText}
 						onChange={(e) => setPricelistText?.(e.target.value)}
 					/>
-					<div style={{ marginTop: "8px", display: "flex", justifyContent: "flex-end" }}>
-						<button
-							className="primary-button"
+					<div className="mt-2 flex justify-end">
+						<DenteButton
+							variant="primary"
+							size="sm"
 							type="button"
+							clinicalAutonomy={false}
 							disabled={isPricelistAnalyzing || !pricelistText.trim()}
 							onClick={analyzePricelist}
+							leftIcon={<Sparkles size={16} className="mr-1 inline" />}
 						>
-							<Sparkles size={16} className="mr-1 inline" />
 							{isPricelistAnalyzing ? "Анализ..." : "Распознать текст"}
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 			)}
@@ -195,16 +204,18 @@ export const PricesImportDropzone: React.FC<PricesImportDropzoneProps> = ({
 							<div className="file-attached">
 								<ImageIcon size={32} />
 								<span>{pricelistImageName}</span>
-								<button
+								<DenteButton
 									type="button"
-									className="icon-button danger"
+									variant="destructive-ghost"
+									size="sm"
+									aria-label="Удалить изображение"
 									onClick={(e) => {
 										e.preventDefault();
 										clearPricelistImage?.();
 									}}
 								>
 									<X size={16} />
-								</button>
+								</DenteButton>
 							</div>
 						) : (
 							<div className="dropzone-placeholder">

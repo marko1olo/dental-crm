@@ -9,6 +9,7 @@ import type { PermissionDefinition } from "@dental/shared";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type React from "react";
 import { useState } from "react";
+import { DenteButton } from "../../ui";
 import { PermissionRowItem } from "./PermissionRowItem";
 import type { RolePermissionsMap } from "./roleMatrixTypes";
 
@@ -44,14 +45,15 @@ export const PermissionCategorySection: React.FC<PermissionCategorySectionProps>
 
 	return (
 		<div className="border border-[var(--line)] rounded-xl bg-[var(--paper)] overflow-hidden shadow-2xs">
-			<button
+			<DenteButton
 				type="button"
+				variant="ghost"
 				onClick={() => setIsOpen(!isOpen)}
-				className="w-full p-3 sm:px-4 sm:py-3 flex items-center justify-between gap-2.5 bg-[var(--paper-soft)] hover:bg-[var(--paper-soft)]/80 transition-colors text-left cursor-pointer touch-manipulation min-h-[48px]"
+				className="w-full h-auto p-3 sm:px-4 sm:py-3 justify-between gap-2.5 bg-[var(--paper-soft)] hover:bg-[var(--paper-soft)]/80 text-left rounded-none touch-manipulation min-h-[48px]"
 				aria-expanded={isOpen}
 			>
 				<div className="flex items-center gap-2.5 min-w-0">
-					<div className="w-6 h-6 rounded-md bg-[var(--paper)] text-[var(--teal)] flex items-center justify-center shrink-0 border border-[var(--line)]">
+					<div className="w-6 h-6 rounded-md bg-[var(--paper)] text-[var(--teal)] flex items-center justify-center shrink-0">
 						<Icon size={14} />
 					</div>
 					<div className="min-w-0">
@@ -68,10 +70,10 @@ export const PermissionCategorySection: React.FC<PermissionCategorySectionProps>
 
 				<div className="flex items-center gap-2 shrink-0">
 					<span
-						className={`text-[11px] px-2 py-0.5 rounded-full font-bold border ${
+						className={`text-[11px] px-2 py-0.5 rounded-full font-bold ${
 							grantedCount > 0
-								? "bg-[var(--teal-soft)] text-[var(--teal-dark)] border-[var(--line-subtle)]"
-								: "bg-[var(--paper)] text-[var(--muted)] border-[var(--line)]"
+								? "bg-[var(--teal-soft)] text-[var(--teal-dark)]"
+								: "bg-[var(--paper)] text-[var(--muted)]"
 						}`}
 					>
 						{grantedCount} из {permissions.length}
@@ -82,7 +84,7 @@ export const PermissionCategorySection: React.FC<PermissionCategorySectionProps>
 						<ChevronRight size={16} className="text-[var(--muted)]" />
 					)}
 				</div>
-			</button>
+			</DenteButton>
 
 			{isOpen && (
 				<div className="divide-y divide-[var(--line-subtle)] bg-[var(--paper)]">

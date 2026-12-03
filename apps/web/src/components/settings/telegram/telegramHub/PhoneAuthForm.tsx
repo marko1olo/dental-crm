@@ -9,6 +9,7 @@ import {
 	ShieldCheck,
 } from "lucide-react";
 import { showToast } from "../../../GlobalToast";
+import { DenteButton } from "../../../ui";
 import { getDenteAuthHeaders } from "../../../../lib/denteRequestHeaders";
 
 export interface PhoneAuthFormProps {
@@ -230,23 +231,20 @@ export function PhoneAuthForm({
 						Telegram отправит 5-значный проверочный код в приложение.
 					</div>
 
-					<button
+					<DenteButton
 						type="button"
-						className="tg-btn-primary"
-						style={{ marginTop: "8px" }}
+						variant="primary"
+						clinicalAutonomy={false}
+						className="mt-2 min-h-[44px] sm:min-h-[36px]"
 						onClick={handleRequestCode}
 						disabled={isRequestingCode}
 						data-testid="tg-account-request-code-btn"
+						leftIcon={isRequestingCode ? <RefreshCw size={16} className="animate-spin" /> : <Send size={16} />}
 					>
-						{isRequestingCode ? (
-							<RefreshCw size={16} className="animate-spin" />
-						) : (
-							<Send size={16} />
-						)}
 						<span>
 							{isRequestingCode ? "Отправка кода..." : "Получить код"}
 						</span>
-					</button>
+					</DenteButton>
 				</div>
 			)}
 
@@ -338,53 +336,41 @@ export function PhoneAuthForm({
 								: "Код истек"}
 						</span>
 						{codeTimerSeconds <= 0 && (
-							<button
+							<DenteButton
 								type="button"
-								style={{
-									background: "none",
-									border: "none",
-									color: "var(--teal)",
-									fontWeight: 600,
-									cursor: "pointer",
-								}}
+								variant="ghost"
+								size="sm"
+								className="text-[var(--teal)] font-semibold"
 								onClick={handleRequestCode}
 							>
 								Отправить повторно
-							</button>
+							</DenteButton>
 						)}
 					</div>
 
-					<div
-						style={{
-							display: "flex",
-							gap: "10px",
-							marginTop: "14px",
-						}}
-					>
-						<button
+					<div className="flex gap-2.5 mt-3.5">
+						<DenteButton
 							type="button"
-							className="tg-btn-primary"
-							style={{ width: "100%" }}
+							variant="primary"
+							clinicalAutonomy={false}
+							className="w-full min-h-[44px] sm:min-h-[36px]"
 							onClick={() => handleVerifyCode()}
 							disabled={isVerifyingCode}
 							data-testid="tg-account-verify-code-btn"
+							leftIcon={isVerifyingCode ? <RefreshCw size={16} className="animate-spin" /> : <Check size={16} />}
 						>
-							{isVerifyingCode ? (
-								<RefreshCw size={16} className="animate-spin" />
-							) : (
-								<Check size={16} />
-							)}
 							<span>
 								{isVerifyingCode ? "Проверка кода..." : "Подтвердить код"}
 							</span>
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
-							className="tg-btn-secondary"
+							variant="secondary"
+							className="min-h-[44px] sm:min-h-[36px]"
 							onClick={() => setPhoneCodeHash(null)}
 						>
 							Назад
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 			)}
@@ -432,47 +418,42 @@ export function PhoneAuthForm({
 							onChange={(e) => setPassword2fa(e.target.value)}
 							data-testid="tg-account-2fa-input"
 						/>
-						<button
+						<DenteButton
 							type="button"
-							className="tg-input-icon-btn"
+							variant="ghost"
+							size="sm"
+							className="tg-input-icon-btn !h-7 !min-h-0 !px-1.5"
 							onClick={() => setShowPassword2fa(!showPassword2fa)}
 							title={showPassword2fa ? "Скрыть" : "Показать"}
+							aria-label={showPassword2fa ? "Скрыть" : "Показать"}
 						>
 							{showPassword2fa ? <EyeOff size={16} /> : <Eye size={16} />}
-						</button>
+						</DenteButton>
 					</div>
 
-					<div
-						style={{
-							display: "flex",
-							gap: "10px",
-							marginTop: "14px",
-						}}
-					>
-						<button
+					<div className="flex gap-2.5 mt-3.5">
+						<DenteButton
 							type="button"
-							className="tg-btn-primary"
-							style={{ width: "100%" }}
+							variant="primary"
+							clinicalAutonomy={false}
+							className="w-full min-h-[44px] sm:min-h-[36px]"
 							onClick={handleVerify2fa}
 							disabled={isVerifying2fa}
 							data-testid="tg-account-verify-2fa-btn"
+							leftIcon={isVerifying2fa ? <RefreshCw size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
 						>
-							{isVerifying2fa ? (
-								<RefreshCw size={16} className="animate-spin" />
-							) : (
-								<ShieldCheck size={16} />
-							)}
 							<span>
 								{isVerifying2fa ? "Проверка пароля..." : "Войти с 2FA"}
 							</span>
-						</button>
-						<button
+						</DenteButton>
+						<DenteButton
 							type="button"
-							className="tg-btn-secondary"
+							variant="secondary"
+							className="min-h-[44px] sm:min-h-[36px]"
 							onClick={() => setRequires2fa(false)}
 						>
 							Отмена
-						</button>
+						</DenteButton>
 					</div>
 				</div>
 			)}

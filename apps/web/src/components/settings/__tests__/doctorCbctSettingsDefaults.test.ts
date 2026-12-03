@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { onClinicEvent } from "../../../lib/clinicEventBus";
 import {
 	CANONICAL_CBCT_SETTINGS,
 	DOCTOR_CBCT_SETTINGS_STORAGE_KEY,
@@ -50,16 +51,15 @@ test("Doctor CBCT Defaults — canonical fallback when storage empty or malforme
 test("Doctor CBCT Defaults — saves and reloads personal preferences with DOM dispatch", () => {
 	const storage = new Map<string, string>();
 	let dispatchedEvent: unknown = null;
+	const unsubscribe = onClinicEvent("radiology:cbct-defaults-updated", (payload) => {
+		dispatchedEvent = payload;
+	});
 	const prevWindow = (globalThis as { window?: unknown }).window;
 	(globalThis as { window?: unknown }).window = {
 		localStorage: {
 			getItem: (k: string) => storage.get(k) ?? null,
 			setItem: (k: string, v: string) => storage.set(k, v),
 			removeItem: (k: string) => storage.delete(k),
-		},
-		dispatchEvent: (event: unknown) => {
-			dispatchedEvent = event;
-			return true;
 		},
 	};
 
@@ -84,8 +84,9 @@ test("Doctor CBCT Defaults — saves and reloads personal preferences with DOM d
 		assert.ok(storedRaw, "Settings must be persisted in localStorage");
 		const loaded = loadDoctorCbctSettings();
 		assert.deepStrictEqual(loaded, updated, "Loaded settings must match saved settings");
-		assert.ok(dispatchedEvent, "A CustomEvent must be dispatched on save");
+		assert.ok(dispatchedEvent, "A clinicEventBus event must be emitted on save");
 	} finally {
+		unsubscribe();
 		(globalThis as { window?: unknown }).window = prevWindow;
 	}
 });

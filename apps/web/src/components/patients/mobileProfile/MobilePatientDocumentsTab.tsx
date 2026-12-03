@@ -67,6 +67,7 @@ export const MobilePatientDocumentsTab: React.FC<MobilePatientDocumentsTabProps>
 							onClick={item.onClick}
 							className="w-full h-auto p-3.5 rounded-2xl hover:border-[var(--teal)] justify-between text-left shadow-2xs"
 							data-testid={item.testId}
+							rightIcon={<ChevronRight size={16} className="text-[var(--muted)]" />}
 						>
 							<div className="flex items-center gap-3">
 								<div className={`w-10 h-10 rounded-xl ${item.iconBg} flex items-center justify-center shrink-0`}>
@@ -77,7 +78,6 @@ export const MobilePatientDocumentsTab: React.FC<MobilePatientDocumentsTabProps>
 									<p className="text-[11px] text-[var(--muted)] m-0">{item.desc}</p>
 								</div>
 							</div>
-							<ChevronRight size={16} className="text-[var(--muted)]" />
 						</DenteButton>
 					);
 				})}

@@ -154,8 +154,8 @@ export function EmkPerioSummary({
 						}`}
 						data-testid="emk-perio-norm-btn"
 						title="Отметить пародонт интактным и зафиксировать норму в дневнике"
+						leftIcon={<ShieldCheck className="w-4 h-4 shrink-0" />}
 					>
-						<ShieldCheck className="w-4 h-4 shrink-0" />
 						<span>✓ Пародонт в норме / Интактен</span>
 					</DenteButton>
 
@@ -172,8 +172,8 @@ export function EmkPerioSummary({
 					className="secondary-button min-h-[44px] rounded-xl hover:border-[var(--primary)] font-bold"
 					data-testid="emk-hygiene-prophy-btn"
 					title="Назначить профессиональную гигиену полости рта и пародонтологический протокол"
+					leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />}
 				>
-					<Sparkles className="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" />
 					<span>Назначить пародонтологический протокол</span>
 				</DenteButton>
 			</div>

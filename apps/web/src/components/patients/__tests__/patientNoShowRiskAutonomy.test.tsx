@@ -48,7 +48,7 @@ describe("Clinical Workspace Fixer A — Regressions Verification (VAP-R1-*)", (
 		const btnMatch = html.match(/<button[^>]*data-testid="widget-open-family-wallet-btn"[^>]*>[\s\S]*?<\/button>/);
 		assert.ok(btnMatch, "Must render widget-open-family-wallet-btn");
 		assert.ok(btnMatch[0].includes("Семейный кошелёк"));
-		assert.equal(btnMatch[0].includes("whitespace-nowrap"), false, "Button must wrap cleanly instead of clipping at 101px");
+		assert.ok(btnMatch[0].includes("whitespace-normal"), "Button must pass whitespace-normal to wrap cleanly without clipping at 101px");
 	});
 
 	it("VAP-R1-0042 & VAP-R1-0049: PatientTopHeader omits fake UUID card number and formats Russian phone", () => {

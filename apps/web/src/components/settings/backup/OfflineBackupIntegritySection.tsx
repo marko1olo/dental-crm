@@ -84,8 +84,8 @@ export const OfflineBackupIntegritySection: React.FC<
 						onClick={() => runIntegrityCheck(false)}
 						disabled={isCheckingIntegrity}
 						className="min-h-[40px] px-4 text-xs font-medium gap-1.5"
+						leftIcon={<RefreshCw size={16} className="shrink-0" />}
 					>
-						<RefreshCw size={16} className="shrink-0" />
 						<span>{isCheckingIntegrity ? "Проверка..." : "Проверить целостность"}</span>
 					</DenteButton>
 
@@ -95,8 +95,8 @@ export const OfflineBackupIntegritySection: React.FC<
 							onClick={() => runIntegrityCheck(true)}
 							disabled={isCheckingIntegrity}
 							className="min-h-[40px] px-4 text-xs font-semibold bg-[var(--warn-fg)] text-white border-transparent gap-1.5"
+							leftIcon={<ShieldAlert size={16} className="shrink-0" />}
 						>
-							<ShieldAlert size={16} className="shrink-0" />
 							<span>Автовосстановление базы</span>
 						</DenteButton>
 					)}

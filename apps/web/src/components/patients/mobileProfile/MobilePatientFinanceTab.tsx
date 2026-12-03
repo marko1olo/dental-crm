@@ -114,8 +114,8 @@ export const MobilePatientFinanceTab: React.FC<MobilePatientFinanceTabProps> = (
 						onClick={handleOpenCashier}
 						className="flex-1 min-h-[44px] h-11 px-4 rounded-xl font-medium text-sm gap-2 shadow-xs"
 						data-testid="mobile-btn-open-cashier"
+						leftIcon={<Receipt size={16} className="shrink-0" />}
 					>
-						<Receipt size={16} className="shrink-0" />
 						<span>Касса и оплата</span>
 					</DenteButton>
 				</div>

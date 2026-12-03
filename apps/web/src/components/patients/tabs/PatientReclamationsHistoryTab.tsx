@@ -258,8 +258,8 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 							onClick={handleOpenWarranty}
 							className="max-sm:min-h-[44px] hover:border-[var(--teal)] shadow-2xs"
 							title="Открыть студию Гарантийного паспорта и актов переделки"
+							leftIcon={<Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />}
 						>
-							<Sparkles className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400 shrink-0" />
 							<span>Гарантийный паспорт</span>
 						</DenteButton>
 
@@ -271,8 +271,8 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 								onClick={() => setIsCreateFormOpen(true)}
 								className="max-sm:min-h-[44px] border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300"
 								title="Зафиксировать новое клиническое осложнение или жалобу пациента"
+								leftIcon={<Plus className="w-3.5 h-3.5 shrink-0" />}
 							>
-								<Plus className="w-3.5 h-3.5 shrink-0" />
 								<span>Зафиксировать претензию</span>
 							</DenteButton>
 						)}
@@ -484,8 +484,8 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 							size="sm"
 							onClick={() => setIsCreateFormOpen(true)}
 							className="mt-1 hover:border-[var(--teal)] shadow-2xs"
+							leftIcon={<Plus className="w-3.5 h-3.5 shrink-0 text-amber-600" />}
 						>
-							<Plus className="w-3.5 h-3.5 shrink-0 text-amber-600" />
 							<span>Зафиксировать обращение по гарантии</span>
 						</DenteButton>
 					</div>
@@ -571,8 +571,8 @@ export const PatientReclamationsHistoryTab: React.FC<PatientReclamationsHistoryT
 												onClick={handleOpenWarranty}
 												className="h-7 px-2.5 text-[11px] hover:border-[var(--teal)]"
 												title="Открыть акт гарантийной переделки 0 ₽"
+												leftIcon={<Sparkles className="w-3 h-3 shrink-0 text-teal-600" />}
 											>
-												<Sparkles className="w-3 h-3 shrink-0 text-teal-600" />
 												<span>Акт (0 ₽)</span>
 											</DenteButton>
 										</div>

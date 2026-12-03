@@ -50,20 +50,18 @@ export const ClinicInnSearchBlock: React.FC<ClinicInnSearchBlockProps> = ({
 						</DenteButton>
 					)}
 				</div>
-				<div className="dente-segmented-bar shrink-0">
-					<DenteButton
-						variant="secondary"
-						size="sm"
-						className="dente-segmented-item active"
-						type="button"
-						onClick={() => void lookupClinicPublicProfile()}
-						disabled={isClinicPublicLookupLoading || !clinicProfileDraft.inn}
-						data-testid="btn-lookup-clinic-profile"
-					>
-						<Search aria-hidden="true" size={14} />
-						<span>{isClinicPublicLookupLoading ? "Ищу в ЕГРЮЛ..." : "Найти в ЕГРЮЛ"}</span>
-					</DenteButton>
-				</div>
+				<DenteButton
+					variant="secondary"
+					size="sm"
+					className="shrink-0"
+					type="button"
+					onClick={() => void lookupClinicPublicProfile()}
+					disabled={isClinicPublicLookupLoading || !clinicProfileDraft.inn}
+					data-testid="btn-lookup-clinic-profile"
+					leftIcon={<Search aria-hidden="true" size={14} />}
+				>
+					<span>{isClinicPublicLookupLoading ? "Ищу в ЕГРЮЛ..." : "Найти в ЕГРЮЛ"}</span>
+				</DenteButton>
 			</div>
 
 			<div className="clinic-profile-form-grid settings-essential-block">

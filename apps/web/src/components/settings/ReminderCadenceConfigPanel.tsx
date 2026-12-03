@@ -28,6 +28,7 @@ import {
 	safeLocalStorageSetItem,
 } from "../../lib/safeLocalStorage";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui";
 
 export interface ReminderCadenceSettings {
 	remind24hEnabled: boolean;
@@ -128,15 +129,17 @@ export const ReminderCadenceConfigPanel: React.FC = () => {
 							<Check size={14} /> Сохранено
 						</span>
 					)}
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="sm"
 						onClick={handleReset}
-						className="px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer flex items-center gap-1.5 transition-colors"
 						title="Вернуть стандартные интервалы"
+						leftIcon={<RefreshCw size={13} />}
 					>
-						<RefreshCw size={13} />
 						Сбросить
-					</button>
+					
+					</DenteButton>
 				</div>
 			</div>
 

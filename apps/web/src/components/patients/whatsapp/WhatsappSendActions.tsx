@@ -34,8 +34,8 @@ export function WhatsappSendActions({
 					disabled={busy}
 					onClick={onSend}
 					className="max-sm:min-h-[44px] rounded-xl shadow-sm"
+					leftIcon={<Send className="w-3.5 h-3.5 shrink-0" />}
 				>
-					<Send className="w-3.5 h-3.5 shrink-0" />
 					<span>{busy ? "Отправляю…" : `Отправить в ${channelLabel}`}</span>
 				</DenteButton>
 
@@ -48,10 +48,10 @@ export function WhatsappSendActions({
 							onClick={onOpenWebWhatsApp}
 							className="max-sm:min-h-[44px] rounded-xl"
 							title="Открыть в веб-версии WhatsApp"
+							leftIcon={<MessageSquare className="w-3.5 h-3.5 shrink-0" />}
+							rightIcon={<ExternalLink className="w-3 h-3 shrink-0 opacity-60" />}
 						>
-							<MessageSquare className="w-3.5 h-3.5 shrink-0" />
 							<span>wa.me</span>
-							<ExternalLink className="w-3 h-3 shrink-0 opacity-60" />
 						</DenteButton>
 
 						<a
