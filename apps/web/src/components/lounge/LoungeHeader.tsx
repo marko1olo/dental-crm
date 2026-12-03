@@ -1,5 +1,6 @@
 import React from "react";
 import { LogOut, Maximize2, Minimize2, Sparkles, Stethoscope, Volume2, VolumeX } from "lucide-react";
+import { useClinicBranding } from "../../providers/ClinicBrandingProvider";
 import { DenteButton } from "../ui/DenteButton";
 import "./loungeHeader.css";
 
@@ -20,15 +21,28 @@ export const LoungeHeader: React.FC<LoungeHeaderProps> = ({
 	onToggleFullscreen,
 	onExit,
 }) => {
+	const { branding } = useClinicBranding();
+	const displayClinicName = branding.clinicName || clinicName;
+
 	return (
 		<header className="lounge-header lounge-glass-card" data-testid="lounge-header">
 			<div className="lounge-header-brand">
 				<div className="lounge-brand-logo-wrap" aria-hidden="true">
-					<Stethoscope className="lounge-brand-logo-icon" />
+					{branding.showClinicLogo && branding.logoUrl ? (
+						<img
+							src={branding.logoUrl}
+							alt={displayClinicName}
+							className="w-7 h-7 object-contain rounded"
+						/>
+					) : (
+						<Stethoscope className="lounge-brand-logo-icon" />
+					)}
 				</div>
 				<div className="lounge-brand-titles">
-					<span className="lounge-brand-name">{clinicName}</span>
-					<span className="lounge-brand-subtitle">Зона ожидания • Электронное табло</span>
+					<span className="lounge-brand-name">{displayClinicName}</span>
+					<span className="lounge-brand-subtitle">
+						{branding.slogan || "Зона ожидания • Электронное табло"}
+					</span>
 				</div>
 			</div>
 

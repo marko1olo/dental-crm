@@ -31,6 +31,10 @@ import { denteClinicalMutationHeaders } from '../../../lib/denteRequestHeaders';
 import { DenteButton } from '../../ui/DenteButton';
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
+import {
+	loadDsdLandmarksFromServer,
+	persistDsdLandmarksToServerOrOutbox,
+} from "./dsdServerSync";
 
 // Канонический экспорт константы фото-слота (без карикатурных моков)
 export const DEFAULT_CLINICAL_SMILE_PHOTO = '';
@@ -161,69 +165,79 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 		calibration: true,
 	});
 
-	// Гидратация состояния: ориентиры (localStorage -> initialLandmarks -> дефолт)
-	const [landmarks, setLandmarks] = useState<DsdFacialLandmarks>(() => {
-		if (typeof window !== 'undefined' && patientId) {
-			try {
-				const cached = localStorage.getItem(`dente_dsd_landmarks_${patientId}`);
-				if (cached) {
-					const parsed = JSON.parse(cached);
-					if (parsed && typeof parsed.leftPupil?.x === 'number') {
-						return { ...DEFAULT_LANDMARKS, ...parsed };
-					}
-				}
-			} catch (storageErr) {
-				clientLogger.warn('Failed reading cached landmarks', storageErr, { module: 'DsdAestheticStudioModal' });
-			}
-		}
-		return { ...DEFAULT_LANDMARKS, ...initialLandmarks };
-	});
+	// Гидратация состояния: серверный фотопротокол -> initialLandmarks -> дефолт
+	const [landmarks, setLandmarks] = useState<DsdFacialLandmarks>(() => ({
+		...DEFAULT_LANDMARKS,
+		...initialLandmarks,
+	}));
 
-	// Автосейв ориентиров в localStorage для исключения амнезии (Мандат 8d)
+	// Калибровочная линейка (10 мм)
+	const [calibration, setCalibration] = useState<DsdCalibrationState>(() => ({
+		...DEFAULT_CALIBRATION,
+		...initialCalibration,
+	}));
+
+	const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const activePhotoUrlRef = useRef<string>(activePhotoUrl);
+	activePhotoUrlRef.current = activePhotoUrl;
+
+	useEffect(() => {
+		if (!isOpen || !patientId) return;
+		const controller = new AbortController();
+		void loadDsdLandmarksFromServer(patientId, slotId, controller.signal).then((hydrated) => {
+			if (!hydrated || controller.signal.aborted) return;
+			if (hydrated.landmarks) {
+				setLandmarks((prev) => ({ ...prev, ...hydrated.landmarks }));
+			}
+			if (hydrated.calibration) {
+				setCalibration((prev) => ({ ...prev, ...hydrated.calibration }));
+			}
+		});
+		return () => {
+			controller.abort();
+		};
+	}, [isOpen, patientId, slotId]);
+
+	const scheduleServerSave = useCallback(
+		(nextLandmarks: DsdFacialLandmarks, nextCalib: DsdCalibrationState) => {
+			if (autoSaveTimerRef.current) {
+				clearTimeout(autoSaveTimerRef.current);
+			}
+			autoSaveTimerRef.current = setTimeout(() => {
+				void persistDsdLandmarksToServerOrOutbox({
+					patientId,
+					slotId,
+					photoUrl: activePhotoUrlRef.current,
+					landmarks: nextLandmarks,
+					calibration: nextCalib,
+				});
+			}, 600);
+		},
+		[patientId, slotId],
+	);
+
+	useEffect(() => {
+		return () => {
+			if (autoSaveTimerRef.current) {
+				clearTimeout(autoSaveTimerRef.current);
+			}
+		};
+	}, []);
+
 	const handleLandmarksChange = useCallback(
 		(nextLandmarks: DsdFacialLandmarks) => {
 			setLandmarks(nextLandmarks);
-			if (typeof window !== 'undefined' && patientId) {
-				try {
-					localStorage.setItem(`dente_dsd_landmarks_${patientId}`, JSON.stringify(nextLandmarks));
-				} catch (storageErr) {
-					clientLogger.warn('Failed saving landmarks', storageErr, { module: 'DsdAestheticStudioModal' });
-				}
-			}
+			scheduleServerSave(nextLandmarks, calibration);
 		},
-		[patientId],
+		[calibration, scheduleServerSave],
 	);
-
-	// Калибровочная линейка (10 мм)
-	const [calibration, setCalibration] = useState<DsdCalibrationState>(() => {
-		if (typeof window !== 'undefined' && patientId) {
-			try {
-				const cached = localStorage.getItem(`dente_dsd_calibration_${patientId}`);
-				if (cached) {
-					const parsed = JSON.parse(cached);
-					if (parsed && typeof parsed.p1?.x === 'number') {
-						return { ...DEFAULT_CALIBRATION, ...parsed };
-					}
-				}
-			} catch (storageErr) {
-				clientLogger.warn('Failed reading cached calibration', storageErr, { module: 'DsdAestheticStudioModal' });
-			}
-		}
-		return { ...DEFAULT_CALIBRATION, ...initialCalibration };
-	});
 
 	const handleCalibrationChange = useCallback(
 		(nextCalib: DsdCalibrationState) => {
 			setCalibration(nextCalib);
-			if (typeof window !== 'undefined' && patientId) {
-				try {
-					localStorage.setItem(`dente_dsd_calibration_${patientId}`, JSON.stringify(nextCalib));
-				} catch (storageErr) {
-					clientLogger.warn('Failed saving calibration', storageErr, { module: 'DsdAestheticStudioModal' });
-				}
-			}
+			scheduleServerSave(landmarks, nextCalib);
 		},
-		[patientId],
+		[landmarks, scheduleServerSave],
 	);
 
 	const handleToggleGuide = useCallback((key: keyof DsdCanvasGuideFlags) => {
@@ -248,16 +262,9 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 		setLandmarks(DEFAULT_LANDMARKS);
 		setCalibration(DEFAULT_CALIBRATION);
 		setRotationDegrees(0);
-		if (typeof window !== 'undefined' && patientId) {
-			try {
-				localStorage.removeItem(`dente_dsd_landmarks_${patientId}`);
-				localStorage.removeItem(`dente_dsd_calibration_${patientId}`);
-			} catch (storageErr) {
-				clientLogger.warn('Failed resetting stored landmarks', storageErr, { module: 'DsdAestheticStudioModal' });
-			}
-		}
+		scheduleServerSave(DEFAULT_LANDMARKS, DEFAULT_CALIBRATION);
 		showToast('Направляющие DSD возвращены к канонической норме Wheeler', 'info');
-	}, [patientId]);
+	}, [scheduleServerSave]);
 
 	// Загрузка собственного фото пациента с WebP сжатием до 1920x1080 (PHO-04)
 	const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -265,11 +272,18 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 		if (!file) return;
 
 		try {
-			const comp = await compressChairsidePhotoToBlobUrl(file, {
-				maxDimension: 1920,
-				quality: 0.85,
-				targetMime: 'image/webp',
-			}).catch(() => null);
+			let comp: { blobUrl: string; blob: Blob } | null = null;
+			try {
+				comp = await compressChairsidePhotoToBlobUrl(file, {
+					maxDimension: 1920,
+					quality: 0.85,
+					targetMime: 'image/webp',
+				});
+			} catch (compressErr) {
+				clientLogger.warn('WebP compression skipped, using original file', compressErr, {
+					module: 'DsdAestheticStudioModal',
+				});
+			}
 
 			const blobUrl = comp ? comp.blobUrl : URL.createObjectURL(file);
 			const uploadBlob = comp ? comp.blob : file;
@@ -377,39 +391,19 @@ export const DsdAestheticStudioModal: React.FC<DsdAestheticStudioModalProps> = (
 				}
 			}
 
-			// 1. Отправляем на бэкенд в фотопротокол пациента
+			// 1. Отправляем на бэкенд в фотопротокол пациента (с офлайн-очередью при сбое сети)
 			if (patientId && patientId !== 'chairside') {
-				try {
-					const res = await fetch(`/api/patients/${patientId}/photo-protocol`, {
-						method: 'POST',
-						headers: denteClinicalMutationHeaders({
-							'Content-Type': 'application/json',
-							'Idempotency-Key': generateUuidV7(),
-						}),
-						body: JSON.stringify({
-							presetId: 'dsd_aesthetic_protocol',
-							slots: { [slotId]: { imageUrl: persistedPhotoUrl, dsdAnalysis: fullAnalysisPayload, landmarks } },
-							stage: 'before',
-							notes: `DSD анализ: материал ${fullAnalysisPayload.recommendedMaterial}, оттенок ${fullAnalysisPayload.recommendedVitaShade}, дуга ${fullAnalysisPayload.smileArcCurvature}`,
-							dsdAnalysis: fullAnalysisPayload,
-						}),
-					});
-
-					if (!res.ok) {
-						let errMsg = `Ошибка сохранения фотопротокола (${res.status})`;
-						try {
-							const errData = (await res.json()) as { message?: string };
-							if (errData?.message) errMsg = errData.message;
-						} catch (parseErr) {
-							clientLogger.warn('Failed parsing photo-protocol error JSON', parseErr, { module: 'DsdAestheticStudioModal' });
-						}
-						showToast(errMsg, 'error');
-						return;
-					}
-				} catch (networkErr: unknown) {
-					const msg = networkErr instanceof Error ? networkErr.message : 'Сетевой сбой при отправке данных DSD на сервер';
-					showToast(msg, 'error');
-					return;
+				const syncRes = await persistDsdLandmarksToServerOrOutbox({
+					patientId,
+					slotId,
+					photoUrl: persistedPhotoUrl,
+					landmarks,
+					calibration,
+					dsdAnalysis: fullAnalysisPayload,
+					notes: `DSD анализ: материал ${fullAnalysisPayload.recommendedMaterial}, оттенок ${fullAnalysisPayload.recommendedVitaShade}, дуга ${fullAnalysisPayload.smileArcCurvature}`,
+				});
+				if (syncRes.mode === 'outbox') {
+					showToast('Нет сети — анализ сохранён в очередь и отправится автоматически', 'info');
 				}
 			}
 

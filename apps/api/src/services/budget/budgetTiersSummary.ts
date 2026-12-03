@@ -5,7 +5,8 @@ import {
 	splitKopecks,
 	toExactKopecks,
 } from "@dental/shared";
-import { withTenantCtx } from "../../db/rls.js";
+import type { TenantDb } from "../../db/client.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import { treatmentPlans } from "../../db/schema.js";
 import type { PublicBudgetTierSummary } from "../portalBudget/types.js";
 
@@ -149,11 +150,12 @@ export async function loadPublicBudgetTiersSummary(params: {
 	readonly planId: string | null | undefined;
 	readonly baseNetTotalKopecks: number;
 	readonly baseDiscountKopecks: number;
+	readonly tx?: TenantDb | undefined;
 }): Promise<{
 	readonly tiersSummary: PublicBudgetTierSummary[];
 	readonly selectedTierId: TierKey;
 }> {
-	const { organizationId, planId, baseNetTotalKopecks, baseDiscountKopecks } = params;
+	const { organizationId, planId, baseNetTotalKopecks, baseDiscountKopecks, tx: outerTx } = params;
 	if (!planId) {
 		const built = buildDerived3TierSummary(
 			baseNetTotalKopecks,
@@ -166,7 +168,7 @@ export async function loadPublicBudgetTiersSummary(params: {
 		};
 	}
 
-	return withTenantCtx(organizationId, async (tx) => {
+	const queryInTx = async (tx: TenantDb) => {
 		const [anchorPlan] = await tx
 			.select({
 				id: treatmentPlans.id,
@@ -226,5 +228,10 @@ export async function loadPublicBudgetTiersSummary(params: {
 			tiersSummary: built.tiersSummary,
 			selectedTierId: built.defaultSelectedTierId,
 		};
-	});
+	};
+
+	if (outerTx) {
+		return queryInTx(outerTx);
+	}
+	return withTenantReadCtx(organizationId, queryInTx);
 }

@@ -21,6 +21,12 @@ import { DEMO_PATIENT_CABINET } from "../components/portal/patientCabinet/patien
 import type { PatientPersonalCabinetData } from "../components/portal/patientCabinet/patientCabinetEngine";
 import { generateUuidV7 } from "@dental/shared";
 import { isDemoShowcaseMode } from "../lib/demoMode";
+import { isPlainRecord } from "../lib/apiResponseHandler";
+import {
+	ClinicBrandingProvider,
+	normalizeClinicBrandingConfig,
+	type ClinicBrandingConfig,
+} from "../providers/ClinicBrandingProvider";
 import { clientLogger } from "../services/logging/clientLogger";
 import { AuthArtBackground } from "../components/auth/AuthArtBackground";
 import "./PublicBookingWidget.css";
@@ -115,6 +121,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 	const [authError, setAuthError] = useState<string | null>(null);
 	const phoneInputRef = useRef<HTMLInputElement | null>(null);
 
+	const [clinicBranding, setClinicBranding] = useState<ClinicBrandingConfig | null>(null);
 	const [effectiveOrgId, setEffectiveOrgId] = useState<string | null>(organizationId);
 	const [isResolvingClinic, setIsResolvingClinic] = useState(!organizationId);
 
@@ -152,6 +159,9 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 						phone: json.phone || prev.phone,
 						license: json.licenseNumber || null,
 					}));
+				}
+				if (isPlainRecord(json?.branding)) {
+					setClinicBranding(normalizeClinicBrandingConfig(json.branding, json.name));
 				}
 				setIsResolvingClinic(false);
 			})
@@ -335,6 +345,12 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 	}
 
 	return (
+		<ClinicBrandingProvider
+			initialBranding={clinicBranding}
+			organizationId={effectiveOrgId}
+			mode="public"
+			scopeToContainer
+		>
 		<div className="PublicBookingWidget-root min-h-screen relative overflow-hidden flex flex-col items-center justify-start sm:justify-center p-0 sm:p-6 md:p-8">
 			{/* Shared Atmospheric Art Background Layer (Mandates 8p, 8n) */}
 			<AuthArtBackground overlayAlpha={0.4} />
@@ -380,16 +396,24 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 						>
 							{/* Бренд клиники */}
 							<div className="flex items-center gap-3.5">
-								<div className="w-12 h-12 rounded-2xl bg-[var(--primary-soft,rgba(13,148,136,0.12))] border border-[var(--primary)]/20 text-[var(--primary)] flex items-center justify-center font-bold text-xl tracking-tight shadow-sm shrink-0">
-									D
+								<div className="w-12 h-12 rounded-2xl bg-[var(--primary-soft,rgba(13,148,136,0.12))] border border-[var(--primary)]/20 text-[var(--primary)] flex items-center justify-center font-bold text-xl tracking-tight shadow-sm shrink-0 overflow-hidden">
+									{clinicBranding?.showClinicLogo && clinicBranding.logoUrl ? (
+										<img
+											src={clinicBranding.logoUrl}
+											alt={clinicBranding.clinicName}
+											className="w-full h-full object-contain p-1"
+										/>
+									) : (
+										<span>{(clinicBranding?.clinicName || clinicInfo.name).slice(0, 1).toUpperCase() || "D"}</span>
+									)}
 								</div>
 								<div className="min-w-0">
 									<h2 className="text-base font-bold leading-tight text-[var(--ink)] break-words">
-										{clinicInfo.name}
+										{clinicBranding?.clinicName || clinicInfo.name}
 									</h2>
 									<p className="text-xs text-[var(--ink-muted)] mt-0.5 flex items-center gap-1">
-										<Sparkles className="w-3 h-3 text-teal-600 dark:text-teal-400" />
-										<span>Цифровая стоматология</span>
+										<Sparkles className="w-3 h-3 text-[var(--primary)] shrink-0" />
+										<span>{clinicBranding?.slogan || "Цифровая стоматология"}</span>
 									</p>
 								</div>
 							</div>
@@ -614,6 +638,7 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 				)}
 			</div>
 		</div>
+		</ClinicBrandingProvider>
 	);
 };
 

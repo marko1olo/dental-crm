@@ -19,7 +19,13 @@ import {
 	verifyBodySchema,
 } from "../services/budget/budgetSchemas.js";
 import { completeBudgetSigning } from "../services/budget/budgetSigningService.js";
+import { loadPublicBudgetShowcaseData } from "../services/budget/publicBudgetShowcaseService.js";
 import { loadPublicBudgetTiersSummary } from "../services/budget/budgetTiersSummary.js";
+import {
+	resolveClinicBrandingInTx,
+	toPublicBrandingSummary,
+} from "../services/settings/clinicBrandingService.js";
+import { isPlainRecord } from "../lib/safeHttpJson.js";
 import { wsBroker } from "../services/websocketBroker.js";
 
 export { maskPhone };
@@ -99,14 +105,18 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 
 			const masked = maskPhone(budget.patientPhone);
 
-			// ЕСЛИ ЛИЧНОСТЬ НЕ ВЕРИФИЦИРОВАНА — НОЛЬ УТЕЧЕК!
+			// ЕСЛИ ЛИЧНОСТЬ НЕ ВЕРИФИЦИРОВАНА — НОЛЬ УТЕЧЕК! (отдаём только не-PII брендинг клиники)
 			if (!isVerified) {
+				const publicBranding = await withTenantReadCtx(budget.organizationId, async (tx) =>
+					toPublicBrandingSummary(await resolveClinicBrandingInTx(tx, budget.organizationId)),
+				);
 				return reply.code(200).send({
 					token: budget.token,
 					status: budget.status,
 					clinicName: budget.clinicName,
 					clinicPhone: budget.clinicPhone,
 					clinicAddress: budget.clinicAddress,
+					branding: publicBranding,
 					requiresVerification: true,
 					isVerified: false,
 					maskedPhone: masked,
@@ -117,36 +127,53 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 				});
 			}
 
-			// ВЕРИФИЦИРОВАННЫЙ ДОСТУП — ПОЛНАЯ РАСШИФРОВКА СМЕТЫ
-			const rawItems = Array.isArray(budget.items)
-				? (budget.items as Array<Record<string, unknown>>).map((it) => {
-						const priceKopecks =
-							typeof it.priceKopecks === "number" || typeof it.priceKopecks === "bigint"
-								? Number(it.priceKopecks)
-								: rublesToKopecks(Number(it.priceRub) || 0);
-						const discountKopecks =
-							typeof it.discountKopecks === "number" || typeof it.discountKopecks === "bigint"
-								? Number(it.discountKopecks)
-								: rublesToKopecks(Number(it.discountRub) || 0);
-						return {
-							...it,
-							priceKopecks,
-							discountKopecks,
-						};
-					})
-				: [];
+			// ВЕРИФИЦИРОВАННЫЙ ДОСТУП — ПОЛНАЯ РАСШИФРОВКА СМЕТЫ И ВИТРИНЫ
+			const rawItems: Array<Record<string, unknown>> = [];
+			if (Array.isArray(budget.items)) {
+				for (const rawEntry of budget.items) {
+					if (!isPlainRecord(rawEntry)) continue;
+					const priceKopecks =
+						typeof rawEntry.priceKopecks === "number" || typeof rawEntry.priceKopecks === "bigint"
+							? Number(rawEntry.priceKopecks)
+							: rublesToKopecks(Number(rawEntry.priceRub) || 0);
+					const discountKopecks =
+						typeof rawEntry.discountKopecks === "number" || typeof rawEntry.discountKopecks === "bigint"
+							? Number(rawEntry.discountKopecks)
+							: rublesToKopecks(Number(rawEntry.discountRub) || 0);
+					rawItems.push({
+						...rawEntry,
+						...(typeof rawEntry.toothNumber === "number" && Number.isFinite(rawEntry.toothNumber)
+							? { fdiZone: Math.trunc(rawEntry.toothNumber) }
+							: {}),
+						priceKopecks,
+						discountKopecks,
+					});
+				}
+			}
 
 			const totalPriceKopecks = Number(budget.totalPriceKopecks ?? 0);
 			const discountKopecks = Number(budget.discountKopecks ?? 0);
 			const netTotalKopecks = Number(budget.netTotalKopecks ?? 0);
 
-			const { tiersSummary, selectedTierId } =
-				await loadPublicBudgetTiersSummary({
-					organizationId: budget.organizationId,
-					planId: budget.planId,
-					baseNetTotalKopecks: netTotalKopecks,
-					baseDiscountKopecks: discountKopecks,
-				});
+			const [{ tiersSummary, selectedTierId }, showcase] = await withTenantReadCtx(
+				budget.organizationId,
+				async (tx) => {
+					const tiers = await loadPublicBudgetTiersSummary({
+						organizationId: budget.organizationId,
+						planId: budget.planId,
+						baseNetTotalKopecks: netTotalKopecks,
+						baseDiscountKopecks: discountKopecks,
+						tx,
+					});
+					const showcaseData = await loadPublicBudgetShowcaseData(tx, {
+						organizationId: budget.organizationId,
+						patientId: budget.patientId,
+						planId: budget.planId,
+						rawBudgetItems: rawItems,
+					});
+					return [tiers, showcaseData] as const;
+				},
+			);
 
 			return reply.code(200).send({
 				token: budget.token,
@@ -155,10 +182,16 @@ export const publicBudgetRoutes: FastifyPluginAsync = async (server) => {
 				clinicName: budget.clinicName,
 				clinicPhone: budget.clinicPhone,
 				clinicAddress: budget.clinicAddress,
+				branding: showcase.branding,
 				doctorName: budget.doctorName,
 				patientFirstName: budget.patientFirstName,
 				maskedPhone: masked,
 				items: rawItems,
+				beforeAfterPhotos: showcase.beforeAfterPhotos,
+				timelineVisits: showcase.timelineVisits,
+				timelineSummary: showcase.timelineSummary,
+				guarantees: showcase.guarantees,
+				priceFrozenUntil: showcase.priceFrozenUntil,
 				totalPriceRub: kopecksToRubles(totalPriceKopecks),
 				discountRub: kopecksToRubles(discountKopecks),
 				netTotalRub: kopecksToRubles(netTotalKopecks),

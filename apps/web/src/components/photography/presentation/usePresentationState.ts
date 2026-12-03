@@ -16,6 +16,7 @@ import {
 import { clamp } from '../photoProtocolMath';
 import { PatientPresentationStandaloneViewProps } from '../PatientPresentationStandaloneView';
 import { logger } from '../../../utils/logger';
+import type { PatientShowcasePayload } from '../../../features/treatment-plans/showcase/types';
 import { PatientPresentationState, PresentationColors } from './types';
 
 function isObjectRecord(value: unknown): value is Record<string, unknown> {
@@ -37,6 +38,7 @@ export function usePresentationState(props: PatientPresentationStandaloneViewPro
 	const [clinicName, setClinicName] = useState(props.initialClinicName || 'Стоматологическая клиника');
 	const [patientName, setPatientName] = useState(props.initialPatientName || '');
 	const [clinicalStages, setClinicalStages] = useState<readonly PresentationClinicalStage[]>(props.initialClinicalStages ?? []);
+	const [showcasePayload, setShowcasePayload] = useState<PatientShowcasePayload | undefined>(props.initialShowcasePayload);
 	const [mode, setMode] = useState<PresentationComparisonMode>(props.initialMode || 'split');
 	const [splitDirection, setSplitDirection] = useState<PresentationSplitDirection>('vertical');
 	const [splitPercent, setSplitPercent] = useState<number>(50);
@@ -73,6 +75,7 @@ export function usePresentationState(props: PatientPresentationStandaloneViewPro
 		clinicName,
 		patientName,
 		clinicalStages,
+		showcasePayload,
 		mode,
 		splitDirection,
 		splitPercent,
@@ -117,6 +120,7 @@ export function usePresentationState(props: PatientPresentationStandaloneViewPro
 				if (p.clinicName) setClinicName(p.clinicName);
 				if (p.patientName) setPatientName(p.patientName);
 				if (Array.isArray(p.clinicalStages)) setClinicalStages(p.clinicalStages);
+				if (p.showcasePayload) setShowcasePayload(p.showcasePayload);
 				if (p.mode) setMode(p.mode);
 				if (p.splitDirection) setSplitDirection(p.splitDirection);
 				if (p.theme === 'light' || p.theme === 'dark') setTheme(p.theme);
@@ -146,6 +150,7 @@ export function usePresentationState(props: PatientPresentationStandaloneViewPro
 			if (p.clinicName !== undefined) setClinicName(p.clinicName);
 			if (p.patientName !== undefined) setPatientName(p.patientName);
 			if (Array.isArray(p.clinicalStages)) setClinicalStages(p.clinicalStages);
+			if (p.showcasePayload !== undefined) setShowcasePayload(p.showcasePayload);
 			if (p.mode !== undefined) setMode(p.mode);
 			if (p.splitDirection !== undefined) setSplitDirection(p.splitDirection);
 			if (p.theme === 'light' || p.theme === 'dark') setTheme(p.theme);
@@ -214,7 +219,7 @@ export function usePresentationState(props: PatientPresentationStandaloneViewPro
 
 	const state: PatientPresentationState = {
 		beforeImageUrl, afterImageUrl, beforeLabel, afterLabel, beforeShade, afterShade,
-		clinicName, patientName, clinicalStages, theme, mode, splitDirection, splitPercent, blendOpacity, isFullscreen, colors,
+		clinicName, patientName, clinicalStages, theme, mode, splitDirection, splitPercent, blendOpacity, isFullscreen, colors, showcasePayload,
 	};
 
 	return {

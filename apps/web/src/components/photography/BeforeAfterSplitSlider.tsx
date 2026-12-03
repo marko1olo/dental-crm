@@ -3,6 +3,7 @@ import { MoveHorizontal, MoveVertical, RefreshCw, Camera, Upload, X, RotateCcw, 
 import { calculateSplitClipPath, calculateWiperWheelDelta, calculateKeyboardWiperDelta } from './photoProtocolMath';
 import { DEMO_BEFORE_SMILE_SVG, DEMO_AFTER_SMILE_SVG } from './patientPresentationDemoData';
 import { DenteButton } from '../ui/DenteButton';
+import { DenteSegmented } from '../ui/DenteSegmented';
 
 export interface BeforeAfterPhotoItem {
 	id: string;
@@ -46,6 +47,8 @@ export interface BeforeAfterSplitSliderProps {
 	onUpload?: (() => void) | undefined;
 	/** Показывать ли тулбар управления шторкой */
 	showControls?: boolean | undefined;
+	/** Слот оверлея строго поверх области изображений (например, пины зубов) */
+	overlaySlot?: React.ReactNode | undefined;
 }
 
 /**
@@ -73,6 +76,7 @@ export const BeforeAfterSplitSlider: React.FC<BeforeAfterSplitSliderProps> = ({
 	setSliderPosition,
 	onUpload,
 	showControls = true,
+	overlaySlot,
 }) => {
 	const [internalSplit, setInternalSplit] = useState<number>(50);
 	const [orientation, setOrientation] = useState<'vertical' | 'horizontal'>('vertical');
@@ -156,95 +160,88 @@ export const BeforeAfterSplitSlider: React.FC<BeforeAfterSplitSliderProps> = ({
 		>
 			{/* Верхний тулбар управления */}
 			{showControls && (
-				<div className="flex justify-between items-center gap-2 flex-wrap pb-1">
-					<div className="flex items-center gap-2">
-						<span className="text-xs sm:text-sm font-bold text-[var(--ink)]">
+				<div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1.5 sm:gap-2 px-0.5 pt-0.5 pb-1">
+					<div className="flex items-center justify-between sm:justify-start gap-2 min-w-0">
+						<span className="text-xs sm:text-sm font-bold text-[var(--ink)] whitespace-nowrap">
 							Сплит До/После: {effectiveSplit}%
 						</span>
 						{beforeShade && afterShade && (
-							<span className="text-[11px] sm:text-xs px-2 py-0.5 rounded-md bg-[var(--paper-soft)] font-semibold text-[var(--ink)] border border-[var(--line)]">
+							<span className="text-[11px] sm:text-xs px-2 py-0.5 rounded-md bg-[var(--paper-soft)] font-semibold text-[var(--ink)] border border-[var(--line)] whitespace-nowrap">
 								VITA {beforeShade} → {afterShade}
 							</span>
 						)}
 					</div>
 
-					<div className="flex items-center gap-1.5">
-						<DenteButton
-							type="button"
-							variant="secondary"
+					<div className="flex flex-nowrap items-center justify-between sm:justify-end gap-1.5 w-full sm:w-auto min-w-0">
+						<DenteSegmented
+							ariaLabel="Ориентация сплита"
 							size="sm"
-							className={`photo-touch-btn min-w-[44px] px-2.5 text-xs font-semibold ${
-								orientation === 'vertical' ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]' : ''
-							}`}
-							onClick={() => setOrientation('vertical')}
-							title="Вертикальный сплит"
-							aria-label="Вертикальный сплит"
-							leftIcon={<MoveHorizontal size={14} />}
-						>
-							<span className="hidden sm:inline">Вертикально</span>
-						</DenteButton>
-						<DenteButton
-							type="button"
-							variant="secondary"
-							size="sm"
-							className={`photo-touch-btn min-w-[44px] px-2.5 text-xs font-semibold ${
-								orientation === 'horizontal' ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)]' : ''
-							}`}
-							onClick={() => setOrientation('horizontal')}
-							title="Горизонтальный сплит"
-							aria-label="Горизонтальный сплит"
-							leftIcon={<MoveVertical size={14} />}
-						>
-							<span className="hidden sm:inline">Горизонтально</span>
-						</DenteButton>
-						<DenteButton
-							type="button"
-							variant="secondary"
-							size="sm"
-							className="photo-touch-btn min-w-[44px] px-2"
-							onClick={() => updateSplit(50)}
-							title="Сброс шторки на 50%"
-							aria-label="Сброс шторки"
-						>
-							<RotateCcw size={14} />
-						</DenteButton>
-						{onSwap && (
+							value={orientation}
+							onChange={setOrientation}
+							className="flex-1 sm:flex-initial min-w-0 [&_[role=tab]]:flex-1 [&_[role=tab]]:sm:flex-initial [&_[role=tab]]:px-1.5 [&_[role=tab]]:sm:px-2.5 [&_[role=tab]]:text-xs [&_[role=tab]]:gap-1 [&_[role=tab]>[aria-hidden=true]]:max-sm:hidden [&_[role=tab]]:min-h-[36px] [&_[role=tab]]:max-md:min-h-[44px]"
+							options={[
+								{
+									value: 'vertical',
+									label: 'Вертикально',
+									icon: <MoveHorizontal size={14} />,
+								},
+								{
+									value: 'horizontal',
+									label: 'Горизонтально',
+									icon: <MoveVertical size={14} />,
+								},
+							]}
+						/>
+						<div className="flex flex-nowrap items-center gap-1 shrink-0">
 							<DenteButton
 								type="button"
 								variant="secondary"
 								size="sm"
-								className="photo-touch-btn min-w-[44px] px-2"
-								onClick={handleSwap}
-								title="Поменять местами До и После"
-								aria-label="Поменять местами"
+								className="photo-touch-btn min-w-[36px] max-md:min-w-[44px] max-md:min-h-[44px] px-2 shrink-0"
+								onClick={() => updateSplit(50)}
+								title="Сброс шторки на 50%"
+								aria-label="Сброс шторки"
 							>
-								<RefreshCw size={14} />
+								<RotateCcw size={14} />
 							</DenteButton>
-						)}
-						<DenteButton
-							type="button"
-							variant="secondary"
-							size="sm"
-							className="photo-touch-btn min-w-[44px] px-2"
-							onClick={() => setIsFullscreen((prev) => !prev)}
-							title={isFullscreen ? 'Свернуть' : 'На весь экран'}
-							aria-label="Режим презентации"
-						>
-							{isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-						</DenteButton>
-						{onClose && (
+							{onSwap && (
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									className="photo-touch-btn min-w-[36px] max-md:min-w-[44px] max-md:min-h-[44px] px-2 shrink-0"
+									onClick={handleSwap}
+									title="Поменять местами До и После"
+									aria-label="Поменять местами"
+								>
+									<RefreshCw size={14} />
+								</DenteButton>
+							)}
 							<DenteButton
 								type="button"
-								variant="ghost"
+								variant="secondary"
 								size="sm"
-								className="photo-touch-btn min-w-[44px] px-2 text-[var(--ink-muted)] hover:text-[var(--ink)]"
-								onClick={onClose}
-								title="Закрыть"
-								aria-label="Закрыть"
+								className="photo-touch-btn min-w-[36px] max-md:min-w-[44px] max-md:min-h-[44px] px-2 shrink-0"
+								onClick={() => setIsFullscreen((prev) => !prev)}
+								title={isFullscreen ? 'Свернуть' : 'На весь экран'}
+								aria-label="Режим презентации"
 							>
-								<X size={16} />
+								{isFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
 							</DenteButton>
-						)}
+							{onClose && (
+								<DenteButton
+									type="button"
+									variant="ghost"
+									size="sm"
+									className="photo-touch-btn min-w-[36px] max-md:min-w-[44px] max-md:min-h-[44px] px-2 shrink-0 text-[var(--ink-muted)] hover:text-[var(--ink)]"
+									onClick={onClose}
+									title="Закрыть"
+									aria-label="Закрыть"
+								>
+									<X size={16} />
+								</DenteButton>
+							)}
+						</div>
 					</div>
 				</div>
 			)}
@@ -285,7 +282,13 @@ export const BeforeAfterSplitSlider: React.FC<BeforeAfterSplitSliderProps> = ({
 			) : (
 				<div
 					ref={containerRef}
-					className="ba-slider-container relative w-full rounded-2xl overflow-hidden bg-[var(--paper-strong)] shadow-inner"
+					className={`ba-slider-container relative w-full rounded-2xl overflow-hidden bg-[var(--paper-strong)] shadow-inner ${
+						compact
+							? `ba-slider-compact ${isFullscreen ? 'h-[70vh]' : 'h-[145px] sm:h-[190px] lg:h-[195px] xl:h-[275px]'}`
+							: isFullscreen
+								? 'h-[70vh]'
+								: 'h-[280px] sm:h-[460px]'
+					}`}
 					tabIndex={0}
 					role="slider"
 					aria-valuenow={effectiveSplit}
@@ -296,7 +299,6 @@ export const BeforeAfterSplitSlider: React.FC<BeforeAfterSplitSliderProps> = ({
 					onWheel={(e) => updateSplit(calculateWiperWheelDelta(effectiveSplit, e.deltaY))}
 					onKeyDown={handleKeyDown}
 					style={{
-						height: compact ? '280px' : isFullscreen ? '70vh' : '460px',
 						cursor: orientation === 'vertical' ? 'ew-resize' : 'ns-resize',
 						userSelect: 'none',
 						touchAction: 'none',
@@ -307,7 +309,9 @@ export const BeforeAfterSplitSlider: React.FC<BeforeAfterSplitSliderProps> = ({
 						<img
 							src={effectiveBefore}
 							alt={beforeLabel}
-							className="absolute inset-0 w-full h-full object-contain pointer-events-none"
+							className={`absolute inset-0 w-full h-full pointer-events-none ${
+								compact ? 'object-cover object-center' : 'object-contain'
+							}`}
 							loading="lazy"
 						/>
 					) : (
@@ -315,7 +319,10 @@ export const BeforeAfterSplitSlider: React.FC<BeforeAfterSplitSliderProps> = ({
 							Ожидает снимок ДО
 						</div>
 					)}
-					<div className="absolute top-3 left-3 bg-black/75 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg backdrop-blur-xs shadow-xs pointer-events-none">
+					<div
+						className="absolute top-2.5 left-2.5 text-white text-[10px] sm:text-[11px] font-bold px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg shadow-xs pointer-events-none"
+						style={{ backgroundColor: 'rgba(18, 18, 20, 0.86)', color: '#ffffff', border: '1px solid rgba(255, 255, 255, 0.16)' }}
+					>
 						{beforeLabel} {beforeShade ? `(${beforeShade})` : ''}
 					</div>
 
@@ -324,7 +331,9 @@ export const BeforeAfterSplitSlider: React.FC<BeforeAfterSplitSliderProps> = ({
 						<img
 							src={effectiveAfter}
 							alt={afterLabel}
-							className="absolute inset-0 w-full h-full object-contain pointer-events-none"
+							className={`absolute inset-0 w-full h-full pointer-events-none ${
+								compact ? 'object-cover object-center' : 'object-contain'
+							}`}
 							style={{ clipPath: clipPathStyle }}
 							loading="lazy"
 						/>
@@ -336,7 +345,10 @@ export const BeforeAfterSplitSlider: React.FC<BeforeAfterSplitSliderProps> = ({
 							Ожидает снимок ПОСЛЕ
 						</div>
 					)}
-					<div className="absolute bottom-3 right-3 bg-black/75 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg backdrop-blur-xs shadow-xs pointer-events-none">
+					<div
+						className="absolute bottom-2.5 right-2.5 text-white text-[10px] sm:text-[11px] font-bold px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg shadow-xs pointer-events-none"
+						style={{ backgroundColor: 'rgba(18, 18, 20, 0.86)', color: '#ffffff', border: '1px solid rgba(255, 255, 255, 0.16)' }}
+					>
 						{afterLabel} {afterShade ? `(${afterShade})` : ''}
 					</div>
 
@@ -381,6 +393,7 @@ export const BeforeAfterSplitSlider: React.FC<BeforeAfterSplitSliderProps> = ({
 						aria-label="Ползунок шторки сравнения"
 						className="absolute inset-0 opacity-0 cursor-ew-resize w-full h-full z-10"
 					/>
+					{overlaySlot}
 				</div>
 			)}
 		</div>

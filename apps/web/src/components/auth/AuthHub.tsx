@@ -4,6 +4,7 @@ import {
 	UserPlus,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { ClinicBrandingProvider } from "../../providers/ClinicBrandingProvider";
 import { DenteSegmented } from "../ui/DenteSegmented";
 import { AcceptInvite } from "./AcceptInvite";
 import { AuthArtBackground } from "./AuthArtBackground";
@@ -78,6 +79,7 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 				: "login";
 
 	return (
+		<ClinicBrandingProvider mode="public" scopeToContainer>
 		<div style={{ position: "fixed", inset: 0, overflow: "hidden" }}>
 			<AuthArtBackground />
 
@@ -156,5 +158,6 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 				</div>
 			</div>
 		</div>
+		</ClinicBrandingProvider>
 	);
 }

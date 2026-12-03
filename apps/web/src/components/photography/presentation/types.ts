@@ -2,6 +2,7 @@
  * Patient Presentation Screen Types & Color Palette
  */
 
+import type { PatientShowcasePayload } from '../../../features/treatment-plans/showcase/types';
 import {
 	PresentationClinicalStage,
 	PresentationComparisonMode,
@@ -44,4 +45,5 @@ export interface PatientPresentationState {
 	blendOpacity: number;
 	isFullscreen: boolean;
 	colors: PresentationColors;
+	showcasePayload?: PatientShowcasePayload | undefined;
 }

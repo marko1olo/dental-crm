@@ -5,6 +5,7 @@
 
 import React, { memo } from "react";
 import "./telegramMiniApp.css";
+import { ClinicBrandingProvider } from "../../../providers/ClinicBrandingProvider";
 import { TelegramInteractiveToothPicker } from "./TelegramInteractiveToothPicker";
 import { TelegramMiniAppBooking } from "./TelegramMiniAppBooking";
 import { TelegramPatientPortalCabinet, type TelegramCabinetTab } from "./TelegramPatientPortalCabinet";
@@ -51,18 +52,21 @@ export const TelegramMiniAppView: React.FC<TelegramMiniAppViewProps> = memo(({
 
 	if (["cabinet", "teeth", "appointments", "imaging", "tax", "finance"].includes(state.activeTab)) {
 		return (
-			<TelegramPatientPortalCabinet
-				organizationId={propOrgId}
-				patientId={propPatientId}
-				telegramBotUsername={state.telegramBotUsername}
-				initialTab={state.activeTab === "cabinet" ? "appointments" : (state.activeTab as TelegramCabinetTab)}
-				initialTaxSheetOpen={state.isTaxSheetRequested}
-				onBack={() => state.setActiveTab("odontogram")}
-			/>
+			<ClinicBrandingProvider organizationId={propOrgId} mode="public" scopeToContainer>
+				<TelegramPatientPortalCabinet
+					organizationId={propOrgId}
+					patientId={propPatientId}
+					telegramBotUsername={state.telegramBotUsername}
+					initialTab={state.activeTab === "cabinet" ? "appointments" : (state.activeTab as TelegramCabinetTab)}
+					initialTaxSheetOpen={state.isTaxSheetRequested}
+					onBack={() => state.setActiveTab("odontogram")}
+				/>
+			</ClinicBrandingProvider>
 		);
 	}
 
 	return (
+		<ClinicBrandingProvider organizationId={propOrgId} mode="public" scopeToContainer>
 		<div className="tg-app-container">
 			<TelegramMiniAppTopHeader
 				patientName={state.patientName}
@@ -129,6 +133,7 @@ export const TelegramMiniAppView: React.FC<TelegramMiniAppViewProps> = memo(({
 				onSelectTab={(tab) => { state.setActiveTab(tab); state.triggerHaptic("light"); }}
 			/>
 		</div>
+		</ClinicBrandingProvider>
 	);
 });
 

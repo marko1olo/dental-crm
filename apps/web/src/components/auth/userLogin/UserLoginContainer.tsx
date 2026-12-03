@@ -1,5 +1,6 @@
 import React from "react";
 import { Shield } from "lucide-react";
+import { DEFAULT_CLINIC_BRANDING, useClinicBranding } from "../../../providers/ClinicBrandingProvider";
 import { UserLoginFooter } from "./UserLoginFooter";
 import { UserLoginFormFields } from "./UserLoginFormFields";
 import { UserLoginQuickResume } from "./UserLoginQuickResume";
@@ -18,16 +19,32 @@ export function UserLogin({
 		loading, isOnline, greeting, quickResume, detectedType, handleSubmit, handleQuickResumeLogin,
 	} = useUserLogin(onSuccess);
 
+	const { branding } = useClinicBranding();
+	const hasCustomClinic =
+		Boolean(branding.logoUrl) || branding.clinicName !== DEFAULT_CLINIC_BRANDING.clinicName;
+
 	return (
 		<div className="auth-view-content animate-fade-in-up">
 			<UserLoginTelemetry isOnline={isOnline} greeting={greeting} />
 
 			<div className="auth-header-center">
 				<div className="auth-logo-box">
-					<Shield size={34} />
+					{branding.showClinicLogo && branding.logoUrl ? (
+						<img
+							src={branding.logoUrl}
+							alt={branding.clinicName}
+							className="w-9 h-9 object-contain rounded-lg"
+						/>
+					) : (
+						<Shield size={34} />
+					)}
 				</div>
-				<h2 className="auth-logo-title">DENTE</h2>
-				<p className="auth-logo-subtitle">Универсальная стоматологическая платформа</p>
+				<h2 className="auth-logo-title">{hasCustomClinic ? branding.clinicName : "DENTE"}</h2>
+				<p className="auth-logo-subtitle">
+					{hasCustomClinic && branding.slogan
+						? branding.slogan
+						: "Универсальная стоматологическая платформа"}
+				</p>
 			</div>
 
 			<UserLoginQuickResume quickResume={quickResume} onResume={handleQuickResumeLogin} />

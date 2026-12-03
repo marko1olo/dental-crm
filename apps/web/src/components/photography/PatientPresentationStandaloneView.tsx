@@ -1,5 +1,8 @@
 import React, { useEffect } from 'react';
 import { Camera, CheckCircle2, Clock, Sparkles } from 'lucide-react';
+import { ClinicBrandingProvider } from '../../providers/ClinicBrandingProvider';
+import { PatientShowcaseStudio } from '../../features/treatment-plans/showcase';
+import type { PatientShowcasePayload } from '../../features/treatment-plans/showcase/types';
 import { logger } from '../../utils/logger';
 import { PresentationClinicalStage, PresentationComparisonMode } from './presentationSyncProtocol';
 import { usePresentationState } from './presentation/usePresentationState';
@@ -15,6 +18,7 @@ export interface PatientPresentationStandaloneViewProps {
 	initialBeforeShade?: string; initialAfterShade?: string;
 	initialClinicName?: string; initialPatientName?: string;
 	initialClinicalStages?: readonly PresentationClinicalStage[];
+	initialShowcasePayload?: PatientShowcasePayload | undefined;
 	initialMode?: PresentationComparisonMode; onClose?: () => void;
 }
 
@@ -47,7 +51,39 @@ export const PatientPresentationStandaloneView: React.FC<PatientPresentationStan
 		}
 	};
 
+	if (state.showcasePayload) {
+		return (
+			<ClinicBrandingProvider
+				initialBranding={
+					state.showcasePayload.branding ??
+					(state.clinicName ? { clinicName: state.clinicName } : undefined)
+				}
+				mode="standalone"
+				scopeToContainer
+			>
+				<div
+					data-testid="patient-presentation-view"
+					className="dente-patient-presentation-root fixed inset-0 z-[100] overflow-y-auto p-4 sm:p-6"
+					style={{
+						backgroundColor: state.colors.bg,
+						color: state.colors.text,
+					}}
+				>
+					<PatientShowcaseStudio
+						payload={state.showcasePayload}
+						showSecondDisplayControl={false}
+					/>
+				</div>
+			</ClinicBrandingProvider>
+		);
+	}
+
 	return (
+		<ClinicBrandingProvider
+			initialBranding={state.clinicName ? { clinicName: state.clinicName } : undefined}
+			mode="standalone"
+			scopeToContainer
+		>
 		<div
 			data-testid="patient-presentation-view"
 			className="dente-patient-presentation-root fixed inset-0 z-[100] flex flex-col overflow-hidden select-none"
@@ -180,6 +216,7 @@ export const PatientPresentationStandaloneView: React.FC<PatientPresentationStan
 				)}
 			</main>
 		</div>
+		</ClinicBrandingProvider>
 	);
 };
 

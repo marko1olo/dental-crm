@@ -13,8 +13,6 @@
 .ba-slider-container {
 	position: relative;
 	width: 100%;
-	max-width: 900px;
-	height: 540px;
 	border-radius: 14px;
 	overflow: hidden;
 	border: 1px solid var(--line, #cbd5e1);
@@ -23,6 +21,10 @@
 	touch-action: none;
 	cursor: ew-resize;
 	box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15);
+}
+
+.ba-slider-container:not(.ba-slider-compact) {
+	height: 540px;
 }
 
 .ba-image-layer {

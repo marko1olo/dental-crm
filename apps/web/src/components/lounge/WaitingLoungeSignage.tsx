@@ -1,5 +1,6 @@
 import React from "react";
 import { Calendar } from "lucide-react";
+import { ClinicBrandingProvider } from "../../providers/ClinicBrandingProvider";
 import { useLoungeQueueState } from "./useLoungeQueueState";
 import { LoungeHeader } from "./LoungeHeader";
 import { LoungeClockCard } from "./LoungeClockCard";
@@ -31,6 +32,11 @@ export function WaitingLoungeSignage({
 	};
 
 	return (
+		<ClinicBrandingProvider
+			initialBranding={effectiveClinicName ? { clinicName: effectiveClinicName } : undefined}
+			mode="staff"
+			scopeToContainer
+		>
 		<div className="lounge-signage-root" data-testid="waiting-lounge-signage">
 			<div className="lounge-bg-container" aria-hidden="true">
 				<div className="lounge-bg-scrim" />
@@ -116,6 +122,7 @@ export function WaitingLoungeSignage({
 				) : null}
 			</footer>
 		</div>
+		</ClinicBrandingProvider>
 	);
 }
 

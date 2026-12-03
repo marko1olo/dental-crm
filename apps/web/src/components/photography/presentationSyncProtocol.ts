@@ -8,6 +8,8 @@
  * - Real-time synchronization via BroadcastChannel across browser tabs and secondary monitors
  */
 
+import type { PatientShowcasePayload } from '../../features/treatment-plans/showcase/types';
+
 export const DENTE_PATIENT_DISPLAY_CHANNEL = 'dente-patient-display';
 export const DENTE_PRESENTATION_SYNC_CHANNEL = 'dente_presentation_sync';
 export const DENTE_PRESENTATION_STORAGE_KEY = 'dente_presentation_cached_state';
@@ -38,6 +40,7 @@ export interface PresentationSyncPayload {
 	patientName?: string | undefined;
 	clinicalStages?: readonly PresentationClinicalStage[] | undefined;
 	zoomScale?: number | undefined;
+	showcasePayload?: PatientShowcasePayload | undefined;
 	timestamp?: number | undefined;
 	senderId?: string | undefined;
 }

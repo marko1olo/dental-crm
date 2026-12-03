@@ -11,6 +11,7 @@
 
 import React from "react";
 import "./selfCheckin.css";
+import { ClinicBrandingProvider } from "../../../providers/ClinicBrandingProvider";
 import { AuthArtBackground } from "../../auth/AuthArtBackground";
 import { MobileCheckinHeader } from "./MobileCheckinHeader";
 import {
@@ -96,6 +97,12 @@ export const MobileSelfCheckinModal: React.FC<MobileSelfCheckinModalProps> = ({
 	if (!isOpen) return null;
 
 	return (
+		<ClinicBrandingProvider
+			initialBranding={clinicName ? { clinicName } : undefined}
+			organizationId={organizationId}
+			mode="public"
+			scopeToContainer
+		>
 		<div className="selfcheckin-modal-backdrop" onClick={handleModalClose}>
 			<AuthArtBackground overlayAlpha={0.35} />
 			<div
@@ -189,6 +196,7 @@ export const MobileSelfCheckinModal: React.FC<MobileSelfCheckinModalProps> = ({
 				</div>
 			</div>
 		</div>
+		</ClinicBrandingProvider>
 	);
 };
 

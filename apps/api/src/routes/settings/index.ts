@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { registerBackupRoutes } from "./backupRoutes.js";
 import { registerBranchesRoutes } from "./branchesRoutes.js";
+import { registerBrandingRoutes } from "./brandingRoutes.js";
 import { registerChairsRoutes } from "./chairsRoutes.js";
 import { registerClinicProfileRoutes } from "./clinicProfileRoutes.js";
 import { registerProtocolTemplatesRoutes } from "./protocolTemplatesRoutes.js";
@@ -34,4 +35,5 @@ export async function registerSettingsRoutes(
 	registerProtocolTemplatesRoutes(app);
 	registerBackupRoutes(app);
 	registerBranchesRoutes(app);
+	registerBrandingRoutes(app);
 }

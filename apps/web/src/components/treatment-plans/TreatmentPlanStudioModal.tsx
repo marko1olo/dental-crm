@@ -9,12 +9,20 @@
  * Apple HIG: Сенсорная зона >= 44x44px, Drag Handle 36x5px, нативный Segmented Switcher на смартфонах (390x844).
  */
 
-import React, { useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
 	BarChart3, Package, UserCheck,
 	ShieldCheck, Camera, Save, CreditCard, AlertCircle,
-	CheckCircle2, FileText,
+	CheckCircle2, FileText, Presentation,
 } from "lucide-react";
+import { ClinicBrandingProvider } from "../../providers/ClinicBrandingProvider";
+import { PatientShowcaseStudio } from "../../features/treatment-plans/showcase";
+import {
+	buildShowcasePayloadFromStudio,
+	fetchShowcasePhotosForPatient,
+} from "../../features/treatment-plans/showcase/buildShowcasePayloadFromStudio";
+import type { PatientShowcasePhoto } from "../../features/treatment-plans/showcase/types";
 import type { TreatmentPlanTier, TreatmentPlanTierId, TreatmentPlanStage } from "./treatmentPlanTypes";
 import type { ToothData } from "./types";
 import { CANONICAL_CLINICAL_STAGES, buildAdaptiveCanonicalStages } from "./treatmentPlanCatalogData";
@@ -158,9 +166,31 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 		mainRef,
 	});
 
+	const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
+	const [showcasePhotos, setShowcasePhotos] = useState<readonly PatientShowcasePhoto[]>([]);
+
+	useEffect(() => {
+		if (typeof document !== "undefined" && document.body) {
+			setPortalTarget(document.body);
+		}
+	}, []);
+
+	useEffect(() => {
+		if (!isOpen || activeTab !== "showcase" || !patientId || patientId === "anonymous") {
+			return;
+		}
+		const controller = new AbortController();
+		void fetchShowcasePhotosForPatient(patientId, controller.signal).then((loaded) => {
+			if (!controller.signal.aborted) {
+				setShowcasePhotos(loaded);
+			}
+		});
+		return () => controller.abort();
+	}, [activeTab, isOpen, patientId]);
+
 	if (!isOpen) return null;
 
-	return (
+	const modalContent = (
 		<div
 			className={`tp-studio-overlay fixed inset-0 z-[100] flex flex-col justify-end sm:items-center sm:justify-center bg-black/65 backdrop-blur-xs p-0 sm:p-4 overflow-x-clip max-w-[100vw] h-full ${className}`}
 			data-testid="treatment-plan-studio-modal"
@@ -189,22 +219,32 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 				/>
 
 				{/* 1.1. Вкладки студии (в режиме Эксперт — полная палитра; в Экспресс — всегда доступно) */}
-				<div className="px-3 sm:px-6 py-1.5 bg-[var(--paper-soft)] border-b border-[var(--line)] shrink-0 overflow-x-auto no-scrollbar">
+				<div className="px-3 sm:px-6 py-1.5 bg-[var(--paper-soft)] border-b border-[var(--line)] shrink-0 overflow-x-clip">
 					<DenteSegmented<StudioTab>
 						size="sm"
 						value={activeTab}
 						onChange={setActiveTab}
 						ariaLabel="Разделы студии планов лечения"
+						className="max-sm:flex-wrap max-sm:w-full"
 						options={([
 							{
 								value: "tiers",
 								label: "Тарифы и этапы",
+								shortLabel: "Тарифы",
 								icon: <BarChart3 className="w-3.5 h-3.5 shrink-0" />,
 								testId: "tab-tiers-stages",
 							},
 							{
+								value: "showcase",
+								label: "Витрина пациента",
+								shortLabel: "Витрина",
+								icon: <Presentation className="w-3.5 h-3.5 shrink-0" />,
+								testId: "tab-patient-showcase",
+							},
+							{
 								value: "installment",
 								label: "Рассрочка 0% и вычет",
+								shortLabel: "Рассрочка",
 								icon: <CreditCard className="w-3.5 h-3.5 shrink-0" />,
 								testId: "tab-installment-calculator",
 							},
@@ -213,12 +253,14 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 									{
 										value: "warranty" as const,
 										label: "Гарантийный паспорт",
+										shortLabel: "Гарантия",
 										icon: <ShieldCheck className="w-3.5 h-3.5 shrink-0" />,
 										testId: "tab-warranty-passport",
 									},
 									{
 										value: "photo" as const,
 										label: "Фотопротокол До/После",
+										shortLabel: "Фото",
 										icon: <Camera className="w-3.5 h-3.5 shrink-0" />,
 										testId: "tab-photo-protocol",
 									},
@@ -227,6 +269,7 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 							{
 								value: "bundles",
 								label: "Клинические пакеты",
+								shortLabel: "Пакеты",
 								icon: <Package className="w-3.5 h-3.5 shrink-0" />,
 								testId: "tab-clinical-bundles",
 							},
@@ -242,7 +285,7 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 				</div>
 
 				{/* 2. ОСНОВНОЕ ТЕЛО СТУДИИ */}
-				<main ref={mainRef} className="flex-1 overflow-y-auto p-4 sm:p-5 pb-28 sm:pb-5 space-y-4">
+				<main ref={mainRef} className="flex-1 min-h-0 overflow-y-auto p-2.5 sm:p-4 pb-24 sm:pb-5 space-y-2.5 sm:space-y-4">
 					{/* Индикатор успеха утверждения */}
 					{approvedSuccessMessage && (
 						<div className="p-3 rounded-xl bg-[var(--teal-soft,rgba(13,148,136,0.15))] border border-[var(--teal,#0d9488)] text-[var(--teal,#0d9488)] text-xs font-bold flex items-center gap-2">
@@ -315,6 +358,29 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 						/>
 					)}
 
+					{/* Вкладка 1.5: Витрина пациента (PatientShowcaseStudio) */}
+					{activeTab === "showcase" && (
+						<ClinicBrandingProvider
+							initialBranding={propClinicName ? { clinicName: propClinicName } : undefined}
+							mode="staff"
+							scopeToContainer
+						>
+							<PatientShowcaseStudio
+								payload={buildShowcasePayloadFromStudio({
+									computedTiers,
+									selectedTierId,
+									stages: activeTier.stages,
+									patientName,
+									doctorFullName,
+									clinicName: propClinicName,
+									photos: showcasePhotos,
+								})}
+								onSelectTier={(tierKey) => setSelectedTierId(tierKey)}
+								showTabletHandoffControl
+							/>
+						</ClinicBrandingProvider>
+					)}
+
 					{/* Вкладка 2: Рассрочка 0% и налоговый вычет 13% НДФЛ */}
 					{activeTab === "installment" && (
 						<StudioInstallmentTab
@@ -363,6 +429,8 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 			</div>
 		</div>
 	);
+
+	return portalTarget ? createPortal(modalContent, portalTarget) : modalContent;
 };
 
 export default TreatmentPlanStudioModal;
