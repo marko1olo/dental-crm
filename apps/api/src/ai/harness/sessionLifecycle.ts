@@ -6,15 +6,11 @@ import {
 	type TaskPlan,
 	sanitizeClinicalAiOutput,
 	stripReasoning,
-	maskRussianPhone,
-	maskRussianPassport,
-	maskRussianSnils,
 } from "@dental/shared";
 import {
 	type AgentRouterChatMessage,
 	type AgentRouterChatResponse,
 	agentRouterClient,
-	maskApiKey,
 	maskKeysInText,
 	AgentRouterAllKeysExhaustedError,
 	AgentRouterModelOverloadedError,
@@ -23,8 +19,7 @@ import {
 } from "../agentRouterClient.js";
 import {
 	type DentalToolContext,
-	getDentalTools,
-	isDestructiveDentalTool,
+	selectRelevantDentalTools,
 } from "../dentalTools.js";
 import {
 	compactConversationHistory,
@@ -36,14 +31,17 @@ import {
 	estimateTextTokens,
 } from "../tokenCounter.js";
 import {
+	type AgentHarnessEvent,
 	type AgentHarnessParams,
 	type AgentHarnessResult,
 	MAX_REACT_ITERATIONS,
 } from "./harnessTypes.js";
-import { buildAgentSystemPrompt } from "./systemPromptBuilder.js";
+import { buildSplitAgentSystemPrompt } from "./systemPromptBuilder.js";
 import { ToolDispatcher } from "./toolDispatcher.js";
 import { runDeterministicClinicalFallback } from "./reactFallbackRunner.js";
 import { routeClinicalTask } from "../clinicalModelRouter.js";
+import { AiPrivacySession, getActiveAiPrivacyContext } from "../privacy/index.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 
 /**
  * Robustly matches all model overload, key exhaustion, rate limit, quota,
@@ -57,7 +55,8 @@ export function isCloudLlmFailoverError(turnErr: unknown): boolean {
 	) {
 		return true;
 	}
-	const errName = (turnErr as { name?: string })?.name || "";
+	const errRecord = isPlainRecord(turnErr) ? turnErr : undefined;
+	const errName = typeof errRecord?.name === "string" ? errRecord.name : "";
 	if (
 		errName === "AgentRouterAllKeysExhaustedError" ||
 		errName === "AgentRouterModelOverloadedError" ||
@@ -66,8 +65,11 @@ export function isCloudLlmFailoverError(turnErr: unknown): boolean {
 		return true;
 	}
 	const statusCode =
-		(turnErr as { status?: number; statusCode?: number })?.status ||
-		(turnErr as { status?: number; statusCode?: number })?.statusCode;
+		typeof errRecord?.status === "number"
+			? errRecord.status
+			: typeof errRecord?.statusCode === "number"
+				? errRecord.statusCode
+				: undefined;
 	if (statusCode === 429 || statusCode === 402 || statusCode === 503) {
 		return true;
 	}
@@ -90,29 +92,38 @@ export function isCloudLlmFailoverError(turnErr: unknown): boolean {
 	);
 }
 
-/**
- * Маскирует персональные данные пациента (152-ФЗ) в тексте сообщения перед отправкой в LLM.
- */
-function maskPhiInText(text: string): string {
-	if (!text || typeof text !== "string") return "";
-	let masked = text;
-	masked = masked.replace(/(?:\+7|8)[\s(-]*\d{3}[\s)-]*\d{3}[\s-]*\d{2}[\s-]*\d{2}/g, (m) => maskRussianPhone(m));
-	masked = masked.replace(/\b\d{3}-\d{3}-\d{3}[\s-]*\d{2}\b/g, (m) => maskRussianSnils(m));
-	masked = masked.replace(/\b\d{2}[\s-]*\d{2}[\s-]*\d{6}\b/g, (m) => maskRussianPassport(m));
-	return masked;
+function createHarnessPrivacySession(params: AgentHarnessParams): AiPrivacySession | null {
+	const activePrivacy = getActiveAiPrivacyContext();
+	const shouldEnable =
+		params.maskPhiData === true ||
+		(params.maskPhiData !== false &&
+			(activePrivacy?.privacyMode === "anonymized_cloud" ||
+				(params.knownPiiNames?.length ?? 0) > 0));
+	if (!shouldEnable) {
+		return null;
+	}
+	const session = new AiPrivacySession(
+		activePrivacy?.privacyMode ?? "anonymized_cloud",
+		true,
+	);
+	session.registerKnownNames([
+		...(activePrivacy?.knownPiiNames ?? []),
+		...(params.knownPiiNames ?? []),
+	]);
+	return session;
 }
 
-/**
- * Маскирует ПДн во всех текстовых полях и аргументах вызовов инструментов сообщения перед передачей в LLM.
- */
-function maskChatMessagePhi(message: AgentRouterChatMessage): AgentRouterChatMessage {
+function scrubChatMessageWithSession(
+	session: AiPrivacySession,
+	message: AgentRouterChatMessage,
+): AgentRouterChatMessage {
 	return {
 		...message,
 		...(typeof message.content === "string"
-			? { content: maskPhiInText(message.content) }
+			? { content: session.sanitizeText(message.content) }
 			: {}),
 		...(typeof message.reasoning_content === "string"
-			? { reasoning_content: maskPhiInText(message.reasoning_content) }
+			? { reasoning_content: session.sanitizeText(message.reasoning_content) }
 			: {}),
 		...(Array.isArray(message.tool_calls)
 			? {
@@ -120,12 +131,23 @@ function maskChatMessagePhi(message: AgentRouterChatMessage): AgentRouterChatMes
 						...tc,
 						function: {
 							...tc.function,
-							arguments: maskPhiInText(tc.function.arguments),
+							arguments: session.sanitizeText(tc.function.arguments),
 						},
 					})),
 				}
 			: {}),
 	};
+}
+
+function restoreRecordUnknown(
+	session: AiPrivacySession | null,
+	value: unknown,
+): Record<string, unknown> {
+	if (!session) {
+		return isPlainRecord(value) ? value : {};
+	}
+	const restored = session.restoreUnknownValue(value);
+	return isPlainRecord(restored) ? restored : {};
 }
 
 function runContextCompactionPass(
@@ -136,9 +158,9 @@ function runContextCompactionPass(
 		| "contextLimitTokens"
 		| "compactThresholdTokens"
 		| "slidingWindowRetainedTurns"
-		| "maskPhiData"
 		| "onEvent"
 	>,
+	privacySession: AiPrivacySession | null,
 ): { compacted: boolean; history: AgentRouterChatMessage[]; summary: string } {
 	const compactorOpts: TokenCompactorOptions = {
 		...(params.contextLimitTokens !== undefined ||
@@ -160,12 +182,12 @@ function runContextCompactionPass(
 		return { compacted: false, history, summary: currentSummary };
 	}
 
-	const nextSummary = params.maskPhiData
-		? maskPhiInText(compactResult.summary)
+	const nextSummary = privacySession
+		? privacySession.sanitizeText(compactResult.summary)
 		: compactResult.summary;
 	const compactedMessages = compactResult.compactedMessages as AgentRouterChatMessage[];
-	const nextHistory = params.maskPhiData
-		? compactedMessages.map(maskChatMessagePhi)
+	const nextHistory = privacySession
+		? compactedMessages.map((msg) => scrubChatMessageWithSession(privacySession, msg))
 		: compactedMessages;
 
 	params.onEvent?.({
@@ -215,7 +237,6 @@ export async function runAgentHarness(
 	};
 
 	const interactionMode = params.interactionMode ?? "agent";
-	const tools = interactionMode === "chat" ? undefined : getDentalTools(runtimeMode);
 	const normalizedTrustLevel: "confirm_all" | "balanced" | "autonomous" | undefined =
 		!params.trustLevel
 			? undefined
@@ -225,7 +246,8 @@ export async function runAgentHarness(
 					? "confirm_all"
 					: "balanced";
 
-	const systemPrompt = buildAgentSystemPrompt(
+	const privacySession = createHarnessPrivacySession(params);
+	const splitPrompt = buildSplitAgentSystemPrompt(
 		runtimeMode,
 		effectiveToolContext,
 		activePlan,
@@ -240,31 +262,42 @@ export async function runAgentHarness(
 		interactionMode,
 	);
 
-	// 152-ФЗ: маскирование ПДн во всех сообщениях и системном промпте перед отправкой в LLM
-	const effectiveSystemPrompt = params.maskPhiData
-		? maskPhiInText(systemPrompt)
-		: systemPrompt;
+	// 152-ФЗ: обратимое маскирование ПДн и разделение промпта на кэшируемый статический префикс и динамический контекст
+	const effectiveStaticPrompt = privacySession
+		? privacySession.sanitizeText(splitPrompt.staticPrefix)
+		: splitPrompt.staticPrefix;
+	const effectiveDynamicPrompt = privacySession
+		? privacySession.sanitizeText(splitPrompt.dynamicContext)
+		: splitPrompt.dynamicContext;
 
-	const effectiveMessages = params.maskPhiData
-		? messages.map(maskChatMessagePhi)
+	const effectiveMessages = privacySession
+		? messages.map((msg) => scrubChatMessageWithSession(privacySession, msg))
 		: messages;
 
 	// Working history for this ReAct execution turn
 	let history: AgentRouterChatMessage[] = [
-		{ role: "system", content: effectiveSystemPrompt },
+		{ role: "system", content: effectiveStaticPrompt },
+		...(effectiveDynamicPrompt.trim().length > 0
+			? [{ role: "system" as const, content: effectiveDynamicPrompt }]
+			: []),
 		...effectiveMessages,
 	];
 
 	let hasCompacted = false;
 	let currentSummary =
-		params.maskPhiData && params.initialSummary
-			? maskPhiInText(params.initialSummary)
+		privacySession && params.initialSummary
+			? privacySession.sanitizeText(params.initialSummary)
 			: params.initialSummary || "";
 	let lastRecordedUsage: AgentHarnessResult["tokenUsage"] | undefined;
 
 	// Level 1 + Level 2 initial check: compact before the first inference turn if dialogue exceeds threshold
 	if (params.enableAutoCompaction !== false) {
-		const initialCompact = runContextCompactionPass(history, currentSummary, params);
+		const initialCompact = runContextCompactionPass(
+			history,
+			currentSummary,
+			params,
+			privacySession,
+		);
 		if (initialCompact.compacted) {
 			hasCompacted = true;
 			history = initialCompact.history;
@@ -272,10 +305,35 @@ export async function runAgentHarness(
 		}
 	}
 
+	const emitHarnessEvent = onEvent
+		? (event: AgentHarnessEvent): void => {
+				if (!privacySession) {
+					onEvent(event);
+					return;
+				}
+				if (event.type === "token" || event.type === "reasoning") {
+					onEvent({ ...event, text: privacySession.restoreText(event.text) });
+					return;
+				}
+				if (event.type === "tool_start" || event.type === "confirmation_required") {
+					onEvent({
+						...event,
+						args: restoreRecordUnknown(privacySession, event.args),
+					});
+					return;
+				}
+				if (event.type === "done") {
+					onEvent({ ...event, text: privacySession.restoreText(event.text) });
+					return;
+				}
+				onEvent(event);
+			}
+		: undefined;
+
 	const toolDispatcher = new ToolDispatcher(
 		effectiveToolContext,
 		Boolean(params.requireConfirmationForDestructive),
-		onEvent,
+		emitHarnessEvent,
 		params.trustLevel || "balanced",
 		params.granularPermissions,
 	);
@@ -312,7 +370,12 @@ export async function runAgentHarness(
 
 		// Mid-execution compaction check if tool outputs swelled context during multi-step ReAct
 		if (params.enableAutoCompaction !== false && iteration > 1) {
-			const midCompact = runContextCompactionPass(history, currentSummary, params);
+			const midCompact = runContextCompactionPass(
+				history,
+				currentSummary,
+				params,
+				privacySession,
+			);
 			if (midCompact.compacted) {
 				hasCompacted = true;
 				history = midCompact.history;
@@ -332,6 +395,15 @@ export async function runAgentHarness(
 				byokBaseUrl: params.byokBaseUrl,
 			});
 
+			const turnTools =
+				interactionMode === "chat"
+					? undefined
+					: selectRelevantDentalTools(runtimeMode, messages, effectiveToolContext, {
+							includeAllOnMultiStep: iteration > 1,
+						});
+			const effectiveTurnTools =
+				turnTools && turnTools.length > 0 ? turnTools : undefined;
+
 			const isStreamingRequested =
 				params.stream !== false &&
 				typeof client.createStreamingChatCompletion === "function";
@@ -342,46 +414,72 @@ export async function runAgentHarness(
 					? DEFAULT_CHAIRSIDE_TIMEOUT_MS
 					: DEFAULT_TIMEOUT_MS);
 
+			const commonChatParams = {
+				messages: history,
+				model: routing.model,
+				provider: routing.provider,
+				apiKey: routing.apiKey,
+				baseUrl: routing.baseUrl,
+				isByok: routing.tier === "custom_byok",
+				organizationId: effectiveToolContext.organizationId,
+				userId: effectiveToolContext.doctorId,
+				feature: "agent_copilot",
+				knownPiiNames: params.knownPiiNames,
+				...(effectiveTurnTools
+					? { tools: effectiveTurnTools, tool_choice: "auto" as const }
+					: {}),
+				temperature: params.temperature ?? 0.2,
+				signal,
+				timeoutMs: effectiveTimeoutMs,
+			};
+
 			let completion: AgentRouterChatResponse;
 			let streamEmittedTokens = false;
+			let pendingStreamTail = "";
 
 			if (isStreamingRequested) {
 				completion = await client.createStreamingChatCompletion(
-					{
-						messages: history,
-						model: routing.model,
-						apiKey: routing.apiKey,
-						baseUrl: routing.baseUrl,
-						...(tools ? { tools, tool_choice: "auto" as const } : {}),
-						temperature: params.temperature ?? 0.2,
-						signal,
-						timeoutMs: effectiveTimeoutMs,
-					},
+					commonChatParams,
 					{
 						onChunk: (chunk) => {
 							streamEmittedTokens = true;
-							onEvent?.({ type: "token", text: chunk });
+							if (!privacySession) {
+								onEvent?.({ type: "token", text: chunk });
+								return;
+							}
+							const combined = pendingStreamTail + chunk;
+							const openBracket = combined.lastIndexOf("[");
+							const tailCandidate = openBracket >= 0 ? combined.slice(openBracket) : "";
+							const hasUnclosedTag =
+								openBracket >= 0 &&
+								!tailCandidate.includes("]") &&
+								/^\[(?:[А-ЯЁA-Z0-9_]*)$/.test(tailCandidate);
+							if (hasUnclosedTag) {
+								const emitPart = combined.slice(0, openBracket);
+								pendingStreamTail = combined.slice(openBracket);
+								if (emitPart) {
+									emitHarnessEvent?.({ type: "token", text: emitPart });
+								}
+							} else {
+								pendingStreamTail = "";
+								emitHarnessEvent?.({ type: "token", text: combined });
+							}
 						},
 						onReasoningChunk: (reasoningChunk) => {
-							onEvent?.({ type: "reasoning", text: reasoningChunk });
+							emitHarnessEvent?.({ type: "reasoning", text: reasoningChunk });
 						},
 					},
 				);
+				if (pendingStreamTail) {
+					emitHarnessEvent?.({ type: "token", text: pendingStreamTail });
+					pendingStreamTail = "";
+				}
 			} else {
-				completion = await client.createChatCompletion({
-					messages: history,
-					model: routing.model,
-					apiKey: routing.apiKey,
-					baseUrl: routing.baseUrl,
-					...(tools ? { tools, tool_choice: "auto" as const } : {}),
-					temperature: params.temperature ?? 0.2,
-					signal,
-					timeoutMs: effectiveTimeoutMs,
-				});
+				completion = await client.createChatCompletion(commonChatParams);
 
 				const reasoning = completion.choices[0]?.message?.reasoning_content;
 				if (reasoning) {
-					onEvent?.({ type: "reasoning", text: reasoning });
+					emitHarnessEvent?.({ type: "reasoning", text: reasoning });
 				}
 			}
 
@@ -414,12 +512,14 @@ export async function runAgentHarness(
 
 			// CASE 1: Model returned text without tool calls -> Final Answer reached
 			if (!toolCalls || toolCalls.length === 0) {
-				const rawContent = content || "";
+				const rawContent = privacySession
+					? privacySession.restoreText(content || "")
+					: content || "";
 				finalResponseText = sanitizeClinicalAiOutput(stripReasoning(rawContent));
 				if (finalResponseText && !streamEmittedTokens) {
-					onEvent?.({ type: "token", text: finalResponseText });
+					emitHarnessEvent?.({ type: "token", text: finalResponseText });
 				}
-				onEvent?.({
+				emitHarnessEvent?.({
 					type: "done",
 					text: finalResponseText,
 					toolCallsCount: recordedToolCalls.length,
@@ -440,33 +540,43 @@ export async function runAgentHarness(
 			}
 
 			// CASE 2: Model returned tool_calls -> Execute tools in ReAct loop
+			const restoredToolCalls = privacySession
+				? toolCalls.map((tc) => ({
+						...tc,
+						function: {
+							...tc.function,
+							arguments: privacySession.restoreText(tc.function.arguments),
+						},
+					}))
+				: toolCalls;
+
 			const assistantToolMessage: AgentRouterChatMessage = {
 				role: "assistant",
 				content: content
-					? params.maskPhiData
-						? maskPhiInText(content)
+					? privacySession
+						? privacySession.sanitizeText(content)
 						: content
 					: null,
-				tool_calls: params.maskPhiData
-					? toolCalls.map((tc) => ({
+				tool_calls: privacySession
+					? restoredToolCalls.map((tc) => ({
 							...tc,
 							function: {
 								...tc.function,
-								arguments: maskPhiInText(tc.function.arguments),
+								arguments: privacySession.sanitizeText(tc.function.arguments),
 							},
 						}))
-					: toolCalls,
+					: restoredToolCalls,
 			};
 			history.push(assistantToolMessage);
 
 			if (content && !streamEmittedTokens) {
-				onEvent?.({ type: "token", text: content });
+				emitHarnessEvent?.({ type: "token", text: content });
 			}
 
 			let shouldAbortRepeatedConfirmationLoop = false;
 			let repeatedConfirmationMessage = "";
 
-			for (const call of toolCalls) {
+			for (const call of restoredToolCalls) {
 				const dispatch = await toolDispatcher.dispatchToolCall(call, activePlan);
 				activePlan = dispatch.activePlan;
 
@@ -477,8 +587,8 @@ export async function runAgentHarness(
 				});
 
 				const serializedResult = JSON.stringify(dispatch.result) ?? "null";
-				const toolMessageContent = params.maskPhiData
-					? maskPhiInText(serializedResult)
+				const toolMessageContent = privacySession
+					? privacySession.sanitizeText(serializedResult)
 					: serializedResult;
 
 				// Append tool execution result message for model's next turn
@@ -506,25 +616,20 @@ export async function runAgentHarness(
 					};
 				}
 
+				const resultRecord = isPlainRecord(dispatch.result)
+					? dispatch.result
+					: undefined;
 				const isConfirmationRequiredResult =
 					dispatch.isConfirmationRequired === true ||
-					(dispatch.result !== null &&
-						typeof dispatch.result === "object" &&
-						"status" in dispatch.result &&
-						(dispatch.result as { status?: unknown }).status ===
-							"confirmation_required");
+					resultRecord?.status === "confirmation_required";
 
 				if (isConfirmationRequiredResult) {
 					const signature = `${call.function.name}::${call.function.arguments ?? ""}`;
 					if (seenConfirmationCalls.has(signature)) {
 						shouldAbortRepeatedConfirmationLoop = true;
 						repeatedConfirmationMessage =
-							dispatch.result !== null &&
-							typeof dispatch.result === "object" &&
-							"message" in dispatch.result &&
-							typeof (dispatch.result as { message?: unknown }).message ===
-								"string"
-								? (dispatch.result as { message: string }).message
+							typeof resultRecord?.message === "string"
+								? resultRecord.message
 								: "Действие требует подтверждения врача.";
 						break;
 					}
@@ -544,9 +649,12 @@ export async function runAgentHarness(
 			if (iteration >= maxIterations) {
 				const fallbackNotice =
 					"\n\n[Достигнут предел клинических итераций (maxIterations = 6). Все промежуточные вызовы инструментов сохранены.]";
-				finalResponseText += fallbackNotice;
-				onEvent?.({ type: "token", text: fallbackNotice });
-				onEvent?.({
+				const restoredFinal = privacySession
+					? privacySession.restoreText(finalResponseText)
+					: finalResponseText;
+				finalResponseText = `${restoredFinal}${fallbackNotice}`;
+				emitHarnessEvent?.({ type: "token", text: fallbackNotice });
+				emitHarnessEvent?.({
 					type: "done",
 					text: finalResponseText,
 					toolCallsCount: recordedToolCalls.length,
@@ -612,9 +720,12 @@ export async function runAgentHarness(
 		}
 	}
 
-	finalResponseText = sanitizeClinicalAiOutput(stripReasoning(finalResponseText));
+	const restoredLoopText = privacySession
+		? privacySession.restoreText(finalResponseText)
+		: finalResponseText;
+	finalResponseText = sanitizeClinicalAiOutput(stripReasoning(restoredLoopText));
 
-	onEvent?.({
+	emitHarnessEvent?.({
 		type: "done",
 		text: finalResponseText,
 		toolCallsCount: recordedToolCalls.length,

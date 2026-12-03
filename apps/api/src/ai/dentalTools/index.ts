@@ -110,6 +110,155 @@ export function getDentalTools(
 		.map((entry) => entry.definition);
 }
 
+const SIMPLE_GREETING_PATTERN =
+	/^(привет|здравствуй|здравствуйте|доброе утро|добрый день|добрый вечер|спасибо|благодарю|ок|окей|хорошо|понятно|ясно|принял)[!.,\s]*$/i;
+
+const TOOL_DOMAIN_MAP: Record<string, readonly string[]> = {
+	schedule: [
+		"get_available_slots",
+		"create_appointment",
+		"get_patient_emr_and_odontogram",
+	],
+	billing: [
+		"search_clinic_services_and_prices",
+		"create_invoice_draft",
+		"get_patient_emr_and_odontogram",
+		"print_document",
+	],
+	pharma: [
+		"calculate_anesthesia",
+		"check_somatic_risks_and_contraindications",
+		"chairside_emergency_rescue",
+		"get_patient_emr_and_odontogram",
+	],
+	clinical: [
+		"get_patient_emr_and_odontogram",
+		"update_tooth_status",
+		"record_treatment",
+		"generate_clinical_protocol_entry",
+		"search_clinic_services_and_prices",
+		"print_document",
+		"translate_patient_complaint",
+		"compare_dental_materials",
+		"multidisciplinary_concilium",
+	],
+	setup: [
+		"configure_clinic_setup",
+		"import_clinic_data_file",
+		"manage_task_plan",
+	],
+	desktop_files: [
+		"search_workstation_files",
+		"read_clinical_file",
+		"read_local_clinical_file",
+		"write_clinical_file",
+		"replace_file_content",
+		"list_patient_study_directory",
+		"open_patient_dropzone_folder",
+	],
+	desktop_hw: [
+		"launch_workstation_app",
+		"capture_workstation_screen",
+		"call_local_mcp_tool",
+		"list_local_mcp_tools",
+		"read_local_mcp_resource",
+		"run_workstation_command",
+		"manage_task",
+		"schedule",
+	],
+};
+
+/**
+ * Dynamic Tool Subset Routing: подбирает компактный релевантный набор схем
+ * инструментов по домену запроса, чтобы не перегружать контекст на каждом шаге.
+ */
+export function selectRelevantDentalTools(
+	runtimeMode: AgentRuntimeMode = "web_browser",
+	messages: ReadonlyArray<{ role?: string; content?: string | null; tool_calls?: ReadonlyArray<{ function?: { name?: string } }> }> = [],
+	_context?: Pick<DentalToolContext, "patientId" | "activeTooth" | "activeVisitId">,
+	options?: { includeAllOnMultiStep?: boolean | undefined },
+): OpenAIToolDefinition[] {
+	const available = dentalToolsRegistry.filter((entry) =>
+		entry.supportedModes.includes(runtimeMode),
+	);
+	if (options?.includeAllOnMultiStep) {
+		return available.map((entry) => entry.definition);
+	}
+
+	const userTexts = messages
+		.filter((m) => m.role === "user" && typeof m.content === "string")
+		.slice(-4)
+		.map((m) => (m.content ?? "").trim())
+		.filter((t) => t.length > 0);
+
+	const latestUserText = userTexts[userTexts.length - 1] ?? "";
+	const hasPriorToolCalls = messages.some(
+		(m) => m.role === "tool" || (Array.isArray(m.tool_calls) && m.tool_calls.length > 0),
+	);
+
+	if (
+		!hasPriorToolCalls &&
+		userTexts.length <= 1 &&
+		latestUserText.length > 0 &&
+		latestUserText.length <= 60 &&
+		SIMPLE_GREETING_PATTERN.test(latestUserText)
+	) {
+		return [];
+	}
+
+	const combinedText = userTexts.join(" ").toLowerCase();
+	const matchedDomains = new Set<string>();
+
+	if (/распис|запис|слот|окн|при[её]м|перенес|время|календар|визит/i.test(combinedText)) {
+		matchedDomains.add("schedule");
+	}
+	if (/сч[её]т|смет|оплат|касс|прайс|прейскурант|стоимост|цен[аеуы]|рубл|копе|скидк|услуг/i.test(combinedText)) {
+		matchedDomains.add("billing");
+	}
+	if (/анестез|артикаин|убистез|ультракаин|лидокаин|мепивакаин|дозиров|вес|аллерг|сомат|противопоказ|гипертон|давлен|диабет|бисфосфонат|антикоагулянт|экстрен|анафилак|обморок/i.test(combinedText)) {
+		matchedDomains.add("pharma");
+	}
+	if (/зуб|кариес|пульпит|периодонтит|одонтограмм|формул|медкарт|эмк|дневник|протокол|жалоб|лечен|пломб|канал|удален|коронк|имплант|сним|рентген|материал|консилиум|печат|согласи|\b[1-8][1-8]\b/i.test(combinedText)) {
+		matchedDomains.add("clinical");
+	}
+	if (/настро|кресл|кабинет|импорт|csv|баз[уы]|загруз/i.test(combinedText)) {
+		matchedDomains.add("setup");
+	}
+	if (/файл|папк|диск|проводник|dicom|rvg|dropzone|лог|прочит|запиш|редакт/i.test(combinedText)) {
+		matchedDomains.add("desktop_files");
+	}
+	if (/romexis|vatech|ezdent|sidexis|3shape|exocad|датчик|визиограф|скрин|экран|ккт|атол|штрих|mcp|прилож|программ|команд|задач|таймер|напомин/i.test(combinedText)) {
+		matchedDomains.add("desktop_hw");
+	}
+
+	if (matchedDomains.size === 0) {
+		return available.map((entry) => entry.definition);
+	}
+
+	const selectedNames = new Set<string>();
+	for (const domain of matchedDomains) {
+		for (const toolName of TOOL_DOMAIN_MAP[domain] ?? []) {
+			selectedNames.add(toolName);
+		}
+	}
+	if (matchedDomains.size > 1 || /план|шаг|этап|сначала|потом/i.test(combinedText)) {
+		selectedNames.add("manage_task_plan");
+	}
+	for (const msg of messages) {
+		if (!Array.isArray(msg.tool_calls)) continue;
+		for (const tc of msg.tool_calls) {
+			if (tc.function?.name) {
+				selectedNames.add(normalizeToolName(tc.function.name));
+			}
+		}
+	}
+
+	const subset = available
+		.filter((entry) => selectedNames.has(entry.name))
+		.map((entry) => entry.definition);
+	return subset.length > 0 ? subset : available.map((entry) => entry.definition);
+}
+
 /**
  * Нормализует общепринятые псевдонимы системных инструментов (Cline/Antigravity/OpenHands)
  * в канонические системные имена реестра DENTE.

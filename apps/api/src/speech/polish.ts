@@ -7,7 +7,6 @@ import {
 	type SpeechTranscriptPolishResponse,
 } from "@dental/shared";
 import {
-	fetchWithProviderTimeout,
 	getProviderKeyPoolSummary,
 	keyRetryLimit,
 	providerHttpError,
@@ -21,19 +20,27 @@ import {
 import {
 	AiPrivacyBlockedError,
 	AiQuotaExceededError,
-	prepareAiOutboundGuard,
-	recordAiUsage,
+	getActiveAiPrivacyContext,
 } from "../ai/privacy/index.js";
+import { agentRouterClient } from "../ai/agentRouterClient.js";
 import {
-	extractResponseErrorMessage,
-	isPlainRecord,
-	parseResponseJsonSafe,
-} from "../lib/safeHttpJson.js";
+	extractHttpStatusFromError,
+	resolveConfiguredRfFallbackTarget,
+} from "../ai/router/rfProviderAdapters.js";
+import { isPlainRecord } from "../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 
 const logger = createApiLogger("speechPolish");
 
-type SpeechPolishProvider = "none" | "openai" | "groq" | "gemini" | "custom";
+type SpeechPolishProvider =
+	| "none"
+	| "openai"
+	| "groq"
+	| "gemini"
+	| "custom"
+	| "yandexgpt"
+	| "gigachat"
+	| "ollama";
 
 type SpeechPolishConfig = {
 	deterministicEnabled: true;
@@ -52,8 +59,11 @@ const polishProviderLabels: Record<SpeechPolishProvider, string> = {
 	none: "Только локальный парсер правил",
 	openai: "серверная очистка диктовки",
 	groq: "быстрая серверная очистка диктовки",
-	gemini: "очистка диктовки через Google Gemini",
+	gemini: "очистка диктовки",
 	custom: "очистка диктовки через сервер клиники",
+	yandexgpt: "очистка диктовки (РФ контур)",
+	gigachat: "очистка диктовки (РФ контур)",
+	ollama: "локальная очистка диктовки",
 };
 
 function booleanFromEnv(value: string | undefined): boolean {
@@ -118,7 +128,7 @@ function modelForProvider(provider: SpeechPolishProvider): string | null {
 	if (provider === "groq") {
 		return (
 			process.env.DENTAL_SPEECH_POLISH_GROQ_MODEL?.trim() ||
-			"qwen/qwen3.8-27b"
+			"qwen/qwen3.6-27b"
 		);
 	}
 	if (provider === "openai") {
@@ -377,91 +387,66 @@ async function callOpenAiCompatiblePolish(input: {
 		throw new Error("Дополнительная очистка диктовки не настроена.");
 	}
 
-	const guard = await prepareAiOutboundGuard({
-		provider: input.config.provider,
-		model: input.config.modelName,
-		baseUrl: input.config.baseUrl,
-		feature: "speech_polish",
-		isByok: Boolean(input.config.explicitApiKey),
-	});
-	const sanitizedTranscript = guard.session.sanitizeText(input.transcript);
-
-	const requestBody = {
-		model: input.config.modelName,
-		temperature: 0,
-		response_format: { type: "json_object" },
-		messages: [
-			{
-				role: "system",
-				content: [
-					"You are a cautious dental transcription editor for Russian dental dictation. Return strict JSON only.",
-					"Fix punctuation, casing, obvious speech-to-text dental spelling errors, and layout formatting. Do NOT add new clinical facts, diagnoses, teeth, or treatments.",
-					"Apply these corrections for common STT errors:",
-					"- коффердам (not кофе дам or кофердам)",
-					"- перкуссия (not дискуссия or экскурсия)",
-					"- фиссуры / фиссура (not фигуры or фисуры)",
-					"- рецессия (not репрессия)",
-					"- депульпация / депульпирование (not депопуляция)",
-					"- периодонтит, пульпит, кариес, зондирование, орально, вестибулярно, дистально, медиально.",
-					"- КЛКТ, ОПТГ, RVG, ЭОД.",
-					"Convert spoken Russian FDI tooth forms to digits when clear (e.g., 'три шесть' near tooth mentions becomes '36', 'зуб один один' becomes 'зуб 11').",
-					"Ensure section headers like 'Жалобы:', 'Анамнез:', 'Объективно:', 'Диагноз:', 'Проведено:' or 'Лечение:', 'Рекомендации:' are on new lines if dictated.",
-				].join(" "),
-			},
-			{
-				role: "user",
-				content: [
-					`Dental specialty: ${input.specialty}.`,
-					"Return JSON with keys normalizedTranscript and warnings.",
-					"Rewrite only the text below:",
-					sanitizedTranscript,
-				].join("\n\n"),
-			},
-		],
-	};
-
-	const response = await fetchWithProviderTimeout(
-		`${input.config.baseUrl}/chat/completions`,
-		{
-			method: "POST",
-			headers: {
-				Authorization: `Bearer ${input.apiKey}`,
-				"Content-Type": "application/json",
-			},
-			body: JSON.stringify(requestBody),
-		},
-		numberFromEnv("DENTAL_SPEECH_POLISH_TIMEOUT_MS", 30_000),
-	);
-	const parsedJson = await parseResponseJsonSafe(response, {
-		logger,
-		provider: input.config.providerLabel,
-		model: input.config.modelName,
-		operation: "polishTranscript",
-	});
-	const payload = isPlainRecord(parsedJson.data) ? parsedJson.data : null;
-	if (!response.ok) {
-		throw providerHttpError(
-			response.status,
-			response.statusText,
-			extractResponseErrorMessage(parsedJson.data, parsedJson.rawText),
-		);
-	}
-	if (parsedJson.parseFailed || !payload) {
-		throw new SpeechProviderRequestError(
-			"Сервис очистки диктовки вернул некорректный JSON-ответ.",
-			{ statusCode: 502, retryable: true },
-		);
+	let content = "";
+	try {
+		const completion = await agentRouterClient.createChatCompletion({
+			model: input.config.modelName,
+			provider: input.config.provider,
+			baseUrl: input.config.baseUrl,
+			apiKey: input.apiKey,
+			temperature: 0,
+			response_format: { type: "json_object" },
+			feature: "speech_polish",
+			isByok: Boolean(input.config.explicitApiKey),
+			timeoutMs: numberFromEnv("DENTAL_SPEECH_POLISH_TIMEOUT_MS", 30_000),
+			messages: [
+				{
+					role: "system",
+					content: [
+						"You are a cautious dental transcription editor for Russian dental dictation. Return strict JSON only.",
+						"Fix punctuation, casing, obvious speech-to-text dental spelling errors, and layout formatting. Do NOT add new clinical facts, diagnoses, teeth, or treatments.",
+						"Apply these corrections for common STT errors:",
+						"- коффердам (not кофе дам or кофердам)",
+						"- перкуссия (not дискуссия or экскурсия)",
+						"- фиссуры / фиссура (not фигуры or фисуры)",
+						"- рецессия (not репрессия)",
+						"- депульпация / депульпирование (not депопуляция)",
+						"- периодонтит, пульпит, кариес, зондирование, орально, вестибулярно, дистально, медиально.",
+						"- КЛКТ, ОПТГ, RVG, ЭОД.",
+						"Convert spoken Russian FDI tooth forms to digits when clear (e.g., 'три шесть' near tooth mentions becomes '36', 'зуб один один' becomes 'зуб 11').",
+						"Ensure section headers like 'Жалобы:', 'Анамнез:', 'Объективно:', 'Диагноз:', 'Проведено:' or 'Лечение:', 'Рекомендации:' are on new lines if dictated.",
+					].join(" "),
+				},
+				{
+					role: "user",
+					content: [
+						`Dental specialty: ${input.specialty}.`,
+						"Return JSON with keys normalizedTranscript and warnings.",
+						"Rewrite only the text below:",
+						input.transcript,
+					].join("\n\n"),
+				},
+			],
+		});
+		content = contentToString(completion.choices[0]?.message?.content);
+	} catch (err: unknown) {
+		if (
+			err instanceof AiPrivacyBlockedError ||
+			err instanceof AiQuotaExceededError
+		) {
+			throw err;
+		}
+		const httpStatus = extractHttpStatusFromError(err);
+		if (httpStatus !== undefined) {
+			throw providerHttpError(
+				httpStatus,
+				"Provider Error",
+				err instanceof Error ? err.message : String(err),
+			);
+		}
+		throw err;
 	}
 
-	const firstChoice =
-		Array.isArray(payload.choices) && isPlainRecord(payload.choices[0])
-			? payload.choices[0]
-			: null;
-	const choiceMessage =
-		firstChoice && isPlainRecord(firstChoice.message)
-			? firstChoice.message
-			: null;
-	const content = contentToString(choiceMessage?.content);
 	const parsed = safeParseJsonObject(content);
 	if (typeof parsed.normalizedTranscript !== "string") {
 		throw new Error(
@@ -469,25 +454,9 @@ async function callOpenAiCompatiblePolish(input: {
 		);
 	}
 
-	await recordAiUsage({
-		organizationId: guard.organizationId,
-		userId: guard.userId,
-		provider: guard.provider,
-		model: input.config.modelName,
-		feature: "speech_polish",
-		privacyMode: guard.policy.privacyMode,
-		isByok: guard.isByok,
-		promptTokens: Math.ceil(sanitizedTranscript.length / 4),
-		completionTokens: Math.ceil(content.length / 4),
-	});
-
 	return {
-		normalizedTranscript: guard.session.restoreText(
-			parsed.normalizedTranscript.trim(),
-		),
-		warnings: guard.session.restoreUnknownValue(
-			normalizeWarnings(parsed.warnings),
-		),
+		normalizedTranscript: parsed.normalizedTranscript.trim(),
+		warnings: normalizeWarnings(parsed.warnings),
 	};
 }
 
@@ -510,6 +479,29 @@ async function callOpenAiCompatiblePolishWithKeyRotation(input: {
 	transcript: string;
 	specialty: DentalSpecialty;
 }): Promise<{ normalizedTranscript: string; warnings: string[] }> {
+	if (getActiveAiPrivacyContext()?.privacyMode === "rf_only") {
+		const rfTarget = resolveConfiguredRfFallbackTarget();
+		if (rfTarget) {
+			return await callOpenAiCompatiblePolish({
+				config: {
+					deterministicEnabled: true,
+					neuralEnabled: true,
+					provider: rfTarget.provider,
+					providerLabel: polishProviderLabels[rfTarget.provider],
+					baseUrl: rfTarget.baseUrl,
+					explicitApiKey: rfTarget.apiKey,
+					keyProviderId: null,
+					modelName: rfTarget.model,
+					maxTranscriptChars: input.config.maxTranscriptChars,
+					warnings: [],
+				},
+				transcript: input.transcript,
+				specialty: input.specialty,
+				apiKey: rfTarget.apiKey,
+			});
+		}
+	}
+
 	let primaryError: unknown = null;
 	// Попытка 1: Используем основную настроенную конфигурацию
 	try {

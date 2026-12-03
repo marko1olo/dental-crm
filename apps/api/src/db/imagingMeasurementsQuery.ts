@@ -1,5 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { and, eq, ne } from "drizzle-orm";
+import {
+	normalizeVisionBox,
+	type NormalizedVisionBox,
+	type VisionAttentionZone,
+} from "../ai/vision/visionTypes.js";
 import { toPlainRecord, toPlainRecordOrNull } from "../lib/safeHttpJson.js";
 import { db, type TenantDb } from "./client.js";
 import * as schema from "./schema.js";
@@ -126,9 +131,12 @@ export async function saveImagingAiAnnotationsForStudy(
 		state: string;
 		diagnosisOrFinding?: string | undefined;
 		notes?: string | undefined;
+		bbox?: NormalizedVisionBox | undefined;
+		zoneBox?: NormalizedVisionBox | undefined;
 	}>,
+	txOverride?: TenantDb | undefined,
 ): Promise<ImagingMeasurementRecord[]> {
-	return withTenantCtx(organizationId, async (tx) => {
+	const runSave = async (tx: TenantDb): Promise<ImagingMeasurementRecord[]> => {
 		// Only delete existing AI findings for this study, preserving doctor's manual annotations!
 		await tx
 			.delete(schema.imagingAnnotations)
@@ -146,24 +154,85 @@ export async function saveImagingAiAnnotationsForStudy(
 		const inserted = await tx
 			.insert(schema.imagingAnnotations)
 			.values(
-				toothUpdates.map((u) => ({
-					id: randomUUID(),
-					organizationId,
-					studyId,
-					patientId,
-					toothCode: u.code,
-					annotationType: "ai_finding",
-					coordinates: { source: "ai_vision_analysis", toothCode: u.code },
-					measurements: { state: u.state, finding: u.diagnosisOrFinding ?? u.state },
-					notes: u.diagnosisOrFinding
-						? `${u.diagnosisOrFinding}${u.notes ? ` (${u.notes})` : ""}`
-						: (u.notes ?? null),
-					createdAt: now,
-					updatedAt: now,
-				})),
+				toothUpdates.map((u) => {
+					const box = normalizeVisionBox(u.bbox ?? u.zoneBox);
+					return {
+						id: randomUUID(),
+						organizationId,
+						studyId,
+						patientId,
+						toothCode: u.code,
+						annotationType: "ai_finding",
+						coordinates: {
+							source: "ai_vision_analysis",
+							toothCode: u.code,
+							...(box ? { bbox: box, zoneBox: box } : {}),
+						},
+						measurements: { state: u.state, finding: u.diagnosisOrFinding ?? u.state },
+						notes: u.diagnosisOrFinding
+							? `${u.diagnosisOrFinding}${u.notes ? ` (${u.notes})` : ""}`
+							: (u.notes ?? null),
+						createdAt: now,
+						updatedAt: now,
+					};
+				}),
 			)
 			.returning();
 
 		return inserted.map(mapImagingAnnotationRow);
-	});
+	};
+
+	if (txOverride) {
+		return runSave(txOverride);
+	}
+	return withTenantCtx(organizationId, runSave);
+}
+
+export async function saveRadiologyAiFindingsForStudy(
+	input: {
+		organizationId: string;
+		studyId: string;
+		patientId?: string | null | undefined;
+		summary: string;
+		toothUpdates: Array<{
+			code: string;
+			state: string;
+			diagnosisOrFinding?: string | undefined;
+			notes?: string | undefined;
+			bbox?: NormalizedVisionBox | undefined;
+			zoneBox?: NormalizedVisionBox | undefined;
+		}>;
+		attentionZones?: VisionAttentionZone[] | undefined;
+		confidenceScore?: string | undefined;
+	},
+	txOverride?: TenantDb | undefined,
+): Promise<void> {
+	const runPersist = async (tx: TenantDb): Promise<void> => {
+		await tx
+			.delete(schema.radiologyAiFindings)
+			.where(
+				and(
+					eq(schema.radiologyAiFindings.organizationId, input.organizationId),
+					eq(schema.radiologyAiFindings.imagingStudyId, input.studyId),
+				),
+			);
+
+		await tx.insert(schema.radiologyAiFindings).values({
+			organizationId: input.organizationId,
+			imagingStudyId: input.studyId,
+			patientId: input.patientId ?? null,
+			findingsJson: {
+				summary: input.summary,
+				toothUpdates: input.toothUpdates,
+				attentionZones: input.attentionZones ?? [],
+			},
+			confidenceScore: input.confidenceScore ?? "0.850",
+		});
+	};
+
+	if (txOverride) {
+		await runPersist(txOverride);
+		return;
+	}
+	await withTenantCtx(input.organizationId, runPersist);
 }

@@ -11,12 +11,19 @@ import { defineStreamRoute } from "../../core/routeFactories.js";
 import { sendImagingStudyNotFound } from "./imagingHelpers.js";
 import { analyzeVisiographImage } from "../../ai/visiograph.js";
 import { analyzeImagingStudy } from "../../ai/visionAnalyzer.js";
-import type { ToothFindingUpdate } from "../../ai/vision/visionTypes.js";
+import type {
+	ToothFindingUpdate,
+	VisionAttentionZone,
+} from "../../ai/vision/visionTypes.js";
+import { runWithAiPrivacyContext } from "../../ai/privacy/index.js";
 import {
 	getImagingStudyById,
 	updateImagingStudyAiSummaryInDb,
 } from "../../db/imagingQuery.js";
-import { saveImagingAiAnnotationsForStudy } from "../../db/imagingMeasurementsQuery.js";
+import {
+	saveImagingAiAnnotationsForStudy,
+	saveRadiologyAiFindingsForStudy,
+} from "../../db/imagingMeasurementsQuery.js";
 import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
@@ -120,7 +127,7 @@ export async function registerAiAnalysisRoutes(app: FastifyInstance) {
 		),
 		authOptions: imagingAuthOptions,
 		bodyLimit: 34 * 1024 * 1024,
-		handler: async ({ organizationId, runReadTx, runWriteTx, request, reply }) => {
+		handler: async ({ principal, organizationId, runReadTx, runWriteTx, request, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({
 					error: "Unauthorized",
@@ -208,62 +215,87 @@ export async function registerAiAnalysisRoutes(app: FastifyInstance) {
 				let summary = "";
 				let toothStates: Record<string, string> = {};
 				let toothUpdates: ToothFindingUpdate[] = [];
+				let attentionZones: VisionAttentionZone[] = [];
 				let warnings: string[] = [];
 
-				try {
-					const analysis = await analyzeImagingStudy(imageBase64, {
-						toothCode: toothCode || undefined,
-					});
-					summary = analysis.summary;
-					report = `### Клиническое заключение ИИ по снимку\n\n${summary}`;
-					toothUpdates = analysis.toothUpdates;
-					for (const u of analysis.toothUpdates) {
-						toothStates[u.code] = u.state;
-					}
-				} catch (primaryErr: unknown) {
-					// Secondary attempt: analyzeVisiographImage
-					try {
-						const visioRes = await analyzeVisiographImage(imageBase64);
-						report = visioRes.report;
-						summary = visioRes.report.slice(0, 300);
-						toothStates = visioRes.toothStates;
-						warnings = visioRes.warnings;
-						for (const [code, state] of Object.entries(toothStates)) {
-							toothUpdates.push({
-								code,
-								state,
-								diagnosisOrFinding:
-									state === "sound" ? "Норма" : `Выявлено изменение: ${state}`,
+				await runWithAiPrivacyContext(
+					{
+						organizationId: orgId,
+						...(principal?.userId ? { userId: principal.userId } : {}),
+						feature: "vision_radiograph_analysis",
+					},
+					async () => {
+						try {
+							const analysis = await analyzeImagingStudy(imageBase64, {
+								toothCode: toothCode || undefined,
 							});
+							summary = analysis.summary;
+							report = `### Клиническое заключение ИИ по снимку\n\n${summary}`;
+							toothUpdates = analysis.toothUpdates;
+							attentionZones = analysis.attentionZones ?? [];
+							for (const u of analysis.toothUpdates) {
+								toothStates[u.code] = u.state;
+							}
+						} catch (primaryErr: unknown) {
+							// Secondary attempt: analyzeVisiographImage
+							try {
+								const visioRes = await analyzeVisiographImage(imageBase64);
+								report = visioRes.report;
+								summary = visioRes.report.slice(0, 300);
+								toothStates = visioRes.toothStates;
+								warnings = visioRes.warnings;
+								attentionZones = visioRes.attentionZones ?? [];
+								if (visioRes.toothUpdates && visioRes.toothUpdates.length > 0) {
+									toothUpdates = visioRes.toothUpdates;
+								} else {
+									for (const [code, state] of Object.entries(toothStates)) {
+										toothUpdates.push({
+											code,
+											state,
+											diagnosisOrFinding:
+												state === "sound" ? "Норма" : `Выявлено изменение: ${state}`,
+										});
+									}
+								}
+							} catch (fallbackErr: unknown) {
+								request.log.warn(
+									{ primaryErr, fallbackErr },
+									"AI analysis models unavailable",
+								);
+								throw Object.assign(new Error("AI_ANALYSIS_FAILED"), {
+									isAiUnavailable: true,
+								});
+							}
 						}
-					} catch (fallbackErr: unknown) {
-						request.log.warn(
-							{ primaryErr, fallbackErr },
-							"AI analysis models unavailable",
-						);
-						return reply.code(503).send({
-							ok: false,
-							error: "AI_ANALYSIS_FAILED",
-							message:
-								"Сервис искусственного интеллекта временно недоступен или ключи API не настроены. Повторите попытку позже.",
-						});
-					}
-				}
+					},
+				);
 
 				// If studyId is present, persist aiSummary and toothUpdates annotations to db
 				if (studyId) {
-					await runWriteTx((tx) =>
-						updateImagingStudyAiSummaryInDb(orgId, studyId, summary || report, tx),
-					);
 					const targetPatientId = patientId ?? loadedStudyPatientId;
-					if (targetPatientId && toothUpdates.length > 0) {
-						await saveImagingAiAnnotationsForStudy(
-							orgId,
-							studyId,
-							targetPatientId,
-							toothUpdates,
+					await runWriteTx(async (tx) => {
+						await updateImagingStudyAiSummaryInDb(orgId, studyId, summary || report, tx);
+						if (targetPatientId && toothUpdates.length > 0) {
+							await saveImagingAiAnnotationsForStudy(
+								orgId,
+								studyId,
+								targetPatientId,
+								toothUpdates,
+								tx,
+							);
+						}
+						await saveRadiologyAiFindingsForStudy(
+							{
+								organizationId: orgId,
+								studyId,
+								patientId: targetPatientId,
+								summary: summary || report,
+								toothUpdates,
+								attentionZones,
+							},
+							tx,
 						);
-					}
+					});
 				}
 
 				return reply.send({
@@ -272,9 +304,18 @@ export async function registerAiAnalysisRoutes(app: FastifyInstance) {
 					summary,
 					toothStates,
 					toothUpdates,
+					attentionZones,
 					warnings,
 				});
 			} catch (err: unknown) {
+				if (err instanceof Error && "isAiUnavailable" in err) {
+					return reply.code(503).send({
+						ok: false,
+						error: "AI_ANALYSIS_FAILED",
+						message:
+							"Сервис искусственного интеллекта временно недоступен или ключи API не настроены. Повторите попытку позже.",
+					});
+				}
 				request.log.error({ err }, "Imaging AI analysis failed");
 				return reply.code(500).send({
 					error: "AiAnalysisFailed",
@@ -292,7 +333,7 @@ export async function registerAiAnalysisRoutes(app: FastifyInstance) {
 			"запуске ИИ-анализа снимка",
 		),
 		authOptions: imagingAuthOptions,
-		handler: async ({ organizationId, runReadTx, runWriteTx, request, reply }) => {
+		handler: async ({ principal, organizationId, runReadTx, runWriteTx, request, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({
 					error: "Unauthorized",
@@ -399,22 +440,41 @@ export async function registerAiAnalysisRoutes(app: FastifyInstance) {
 			}
 
 			try {
-				const analysisResult = await analyzeImagingStudy(imageBase64);
-				await runWriteTx((tx) =>
-					updateImagingStudyAiSummaryInDb(orgId, id, analysisResult.summary, tx),
+				const analysisResult = await runWithAiPrivacyContext(
+					{
+						organizationId: orgId,
+						...(principal?.userId ? { userId: principal.userId } : {}),
+						feature: "vision_radiograph_analysis",
+					},
+					() => analyzeImagingStudy(imageBase64),
 				);
-				if (
-					study.patientId &&
-					Array.isArray(analysisResult.toothUpdates) &&
-					analysisResult.toothUpdates.length > 0
-				) {
-					await saveImagingAiAnnotationsForStudy(
-						orgId,
-						id,
-						study.patientId,
-						analysisResult.toothUpdates,
+				await runWriteTx(async (tx) => {
+					await updateImagingStudyAiSummaryInDb(orgId, id, analysisResult.summary, tx);
+					if (
+						study.patientId &&
+						Array.isArray(analysisResult.toothUpdates) &&
+						analysisResult.toothUpdates.length > 0
+					) {
+						await saveImagingAiAnnotationsForStudy(
+							orgId,
+							id,
+							study.patientId,
+							analysisResult.toothUpdates,
+							tx,
+						);
+					}
+					await saveRadiologyAiFindingsForStudy(
+						{
+							organizationId: orgId,
+							studyId: id,
+							patientId: study.patientId,
+							summary: analysisResult.summary,
+							toothUpdates: analysisResult.toothUpdates,
+							attentionZones: analysisResult.attentionZones,
+						},
+						tx,
 					);
-				}
+				});
 				return reply.code(200).send({ ok: true, analysisResult });
 			} catch (err: unknown) {
 				request.log.error(

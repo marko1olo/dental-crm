@@ -80,10 +80,13 @@ export const PASS1_PROMPT = `Ты — ведущий челюстно-лицев
       "code": "36",
       "state": "caries",
       "diagnosisOrFinding": "Кариес дентина на дистальной поверхности",
-      "notes": "Глубина поражения — до пульпарной камеры"
+      "notes": "Глубина поражения — до пульпарной камеры",
+      "bbox": { "x": 0.42, "y": 0.35, "width": 0.14, "height": 0.22 }
     }
   ]
 }
+
+Координаты 'bbox' указывай в нормализованном диапазоне 0..1 от левого верхнего угла снимка ('x', 'y', 'width', 'height'), выделяя область конкретного зуба или патологического очага.
 
 Допустимые значения для state (используй строго одно):
 "sound" | "watch" | "caries" | "pulpitis_periodontitis" | "periodontal" | "missing" | "implant" | "prosthetic" | "orthodontic"
@@ -133,5 +136,13 @@ export const PASS2_PROMPT = `Ты — главный редактор медиц
 Ответ — СТРОГО в формате JSON, без markdown-блоков:
 {
   "summary": "Улучшенный клинический отчёт.",
-  "toothUpdates": [ { "code": "...", "state": "...", "diagnosisOrFinding": "...", "notes": "..." } ]
+  "toothUpdates": [
+    {
+      "code": "...",
+      "state": "...",
+      "diagnosisOrFinding": "...",
+      "notes": "...",
+      "bbox": { "x": 0.42, "y": 0.35, "width": 0.14, "height": 0.22 }
+    }
+  ]
 }`;

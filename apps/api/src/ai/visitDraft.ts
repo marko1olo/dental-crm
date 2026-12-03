@@ -5,7 +5,6 @@ import type {
 } from "@dental/shared";
 import { buildRuleBasedVisitDraftFromTranscript } from "@dental/shared";
 import {
-	fetchWithProviderTimeout,
 	getProviderKeyPoolSummary,
 	keyRetryLimit,
 	numberFromEnv,
@@ -18,20 +17,27 @@ import {
 import {
 	AiPrivacyBlockedError,
 	AiQuotaExceededError,
-	prepareAiOutboundGuard,
-	recordAiUsage,
+	getActiveAiPrivacyContext,
 } from "./privacy/index.js";
-import { createApiLogger, safeLogError } from "../observability/logger.js";
+import { agentRouterClient } from "./agentRouterClient.js";
 import {
-	extractResponseErrorMessage,
-	isPlainRecord,
-	parseJsonStringSafe,
-	parseResponseJsonSafe,
-} from "../lib/safeHttpJson.js";
+	extractHttpStatusFromError,
+	resolveConfiguredRfFallbackTarget,
+} from "./router/rfProviderAdapters.js";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
+import { isPlainRecord, parseJsonStringSafe } from "../lib/safeHttpJson.js";
 
 const logger = createApiLogger("aiVisitDraft");
 
-type SpeechPolishProvider = "none" | "openai" | "groq" | "gemini" | "custom";
+type SpeechPolishProvider =
+	| "none"
+	| "openai"
+	| "groq"
+	| "gemini"
+	| "custom"
+	| "yandexgpt"
+	| "gigachat"
+	| "ollama";
 
 type VisitDraftNeuralConfig = {
 	neuralEnabled: boolean;
@@ -49,20 +55,6 @@ type ToothState =
 	| "done"
 	| "missing"
 	| "treatment";
-
-interface OpenAiErrorResponse {
-	error?: {
-		message?: string;
-	};
-}
-
-interface OpenAiCompletionResponse {
-	choices?: Array<{
-		message?: {
-			content?: string;
-		};
-	}>;
-}
 
 interface ParsedDraft {
 	complaint?: unknown;
@@ -204,23 +196,22 @@ async function callOpenAiCompatibleVisitDraft(input: {
 		universal: "Общий осмотр",
 	};
 
-	const guard = await prepareAiOutboundGuard({
-		provider: input.config.provider,
-		model: input.config.modelName,
-		baseUrl: input.config.baseUrl,
-		feature: "visit_draft",
-		isByok: Boolean(input.config.explicitApiKey),
-	});
-	const sanitizedTranscript = guard.session.sanitizeText(input.transcript);
-
-	const requestBody = {
-		model: input.config.modelName,
-		temperature: 0.1,
-		response_format: { type: "json_object" },
-		messages: [
-			{
-				role: "system",
-				content: `Вы — профессиональный стоматолог-ассистент клиники DENTE.
+	let content = "";
+	try {
+		const completion = await agentRouterClient.createChatCompletion({
+			model: input.config.modelName,
+			provider: input.config.provider,
+			baseUrl: input.config.baseUrl ?? undefined,
+			apiKey: input.apiKey,
+			temperature: 0.1,
+			response_format: { type: "json_object" },
+			feature: "visit_draft",
+			isByok: Boolean(input.config.explicitApiKey),
+			timeoutMs: numberFromEnv("DENTAL_SPEECH_POLISH_TIMEOUT_MS", 30_000),
+			messages: [
+				{
+					role: "system",
+					content: `Вы — профессиональный стоматолог-ассистент клиники DENTE.
 Ваша задача — преобразовать разговорную диктовку врача по результатам приема в структурированную запись медицинской карты приёма пациента (дневник приёма).
 
 Верните ответ строго в формате JSON со следующими строковыми ключами:
@@ -235,62 +226,37 @@ async function callOpenAiCompatibleVisitDraft(input: {
 1. Пишите на грамотном медицинском русском языке.
 2. Не придумывайте процедуры, зубы или диагнозы, которых не было в диктовке врача.
 3. Сохраняйте все номера зубов (FDI), дозировки анестетиков и названия материалов.`,
-			},
-			{
-				role: "user",
-				content: [
-					`Специальность врача: ${specialtyLabels[input.specialty] || input.specialty}.`,
-					"Преобразуй диктовку приема ниже:",
-					sanitizedTranscript,
-				].join("\n\n"),
-			},
-		],
-	};
-
-	const response = await fetchWithProviderTimeout(
-		`${input.config.baseUrl}/chat/completions`,
-		{
-			method: "POST",
-			headers: {
-				Authorization: `Bearer ${input.apiKey}`,
-				"Content-Type": "application/json",
-			},
-			body: JSON.stringify(requestBody),
-		},
-		numberFromEnv("DENTAL_SPEECH_POLISH_TIMEOUT_MS", 30_000),
-	);
-
-	const { data: payload, rawText, parseFailed } = await parseResponseJsonSafe(
-		response,
-		{
-			logger,
-			provider: input.config.provider,
-			model: input.config.modelName,
-			operation: "callOpenAiCompatibleVisitDraft",
-		},
-	);
-	if (!response.ok) {
-		throw providerHttpError(
-			response.status,
-			response.statusText,
-			extractResponseErrorMessage(payload, rawText),
-		);
-	}
-	if (parseFailed || !isPlainRecord(payload)) {
-		throw new Error(
-			"ИИ-генератор черновика вернул пустой или некорректный ответ.",
-		);
+				},
+				{
+					role: "user",
+					content: [
+						`Специальность врача: ${specialtyLabels[input.specialty] || input.specialty}.`,
+						"Преобразуй диктовку приема ниже:",
+						input.transcript,
+					].join("\n\n"),
+				},
+			],
+		});
+		content = completion.choices[0]?.message?.content ?? "";
+	} catch (err: unknown) {
+		if (
+			err instanceof AiPrivacyBlockedError ||
+			err instanceof AiQuotaExceededError
+		) {
+			throw err;
+		}
+		const httpStatus = extractHttpStatusFromError(err);
+		if (httpStatus !== undefined) {
+			throw providerHttpError(
+				httpStatus,
+				"Provider Error",
+				err instanceof Error ? err.message : String(err),
+			);
+		}
+		throw err;
 	}
 
-	const firstChoice = Array.isArray(payload.choices)
-		? payload.choices[0]
-		: undefined;
-	const message =
-		isPlainRecord(firstChoice) && isPlainRecord(firstChoice.message)
-			? firstChoice.message
-			: undefined;
-	const content = message?.content;
-	if (typeof content !== "string") {
+	if (typeof content !== "string" || !content.trim()) {
 		throw new Error(
 			"ИИ-генератор черновика вернул пустой или некорректный ответ.",
 		);
@@ -324,20 +290,8 @@ async function callOpenAiCompatibleVisitDraft(input: {
 
 	const parsed: ParsedDraft = isPlainRecord(parsedUnknown) ? parsedUnknown : {};
 
-	await recordAiUsage({
-		organizationId: guard.organizationId,
-		userId: guard.userId,
-		provider: guard.provider,
-		model: input.config.modelName,
-		feature: "visit_draft",
-		privacyMode: guard.policy.privacyMode,
-		isByok: guard.isByok,
-		promptTokens: Math.ceil(sanitizedTranscript.length / 4),
-		completionTokens: Math.ceil(content.length / 4),
-	});
-
 	const restoreOpt = (v: unknown): string | null =>
-		typeof v === "string" ? guard.session.restoreText(v.trim()) : null;
+		typeof v === "string" ? v.trim() : null;
 
 	return {
 		complaint: restoreOpt(parsed.complaint),
@@ -346,7 +300,7 @@ async function callOpenAiCompatibleVisitDraft(input: {
 		diagnosis: restoreOpt(parsed.diagnosis),
 		treatmentPlan: restoreOpt(parsed.treatmentPlan),
 		_rawToothStates: isPlainRecord(parsed.toothStates)
-			? guard.session.restoreUnknownValue(parsed.toothStates)
+			? parsed.toothStates
 			: null,
 	};
 }
@@ -376,6 +330,26 @@ async function callOpenAiCompatibleVisitDraftWithKeyRotation(input: {
 }): Promise<
 	Partial<VisitNoteDraft> & { _rawToothStates?: Record<string, unknown> | null }
 > {
+	if (getActiveAiPrivacyContext()?.privacyMode === "rf_only") {
+		const rfTarget = resolveConfiguredRfFallbackTarget();
+		if (rfTarget) {
+			return await callOpenAiCompatibleVisitDraft({
+				config: {
+					neuralEnabled: true,
+					provider: rfTarget.provider,
+					baseUrl: rfTarget.baseUrl,
+					explicitApiKey: rfTarget.apiKey,
+					keyProviderId: null,
+					modelName: rfTarget.model,
+					maxTranscriptChars: input.config.maxTranscriptChars,
+				},
+				transcript: input.transcript,
+				specialty: input.specialty,
+				apiKey: rfTarget.apiKey,
+			});
+		}
+	}
+
 	// Попытка 1: Используем основную настроенную конфигурацию
 	try {
 		if (input.config.neuralEnabled) {

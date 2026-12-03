@@ -20,10 +20,29 @@ import {
 	stripImageDataUrlMetadata,
 } from "./privacy/index.js";
 
+import {
+	GEMINI_VISION_MODEL,
+	GROQ_VISION_MODEL,
+	type ToothFindingUpdate,
+	type VisionAttentionZone,
+	normalizeVisionBox,
+	sanitizeVisionClinicalText,
+} from "./vision/visionTypes.js";
+import { createApiLogger } from "../observability/logger.js";
+import {
+	isPlainRecord,
+	parseJsonStringSafe,
+	parseResponseJsonSafe,
+} from "../lib/safeHttpJson.js";
+
+const logger = createApiLogger("aiVisiograph");
+
 export interface VisiographAiResult {
 	report: string;
 	toothStates: Record<string, string>;
 	warnings: string[];
+	toothUpdates?: ToothFindingUpdate[] | undefined;
+	attentionZones?: VisionAttentionZone[] | undefined;
 }
 
 const DEFAULT_TIMEOUT_MS = 8_000;
@@ -31,8 +50,8 @@ const DEFAULT_TIMEOUT_MS = 8_000;
 export async function analyzeVisiographImage(imageBase64: string): Promise<VisiographAiResult> {
 	const warnings: string[] = [];
 	const providers: readonly SpeechGatewayProvider[] = [
-		"groq_whisper",
 		"google_speech",
+		"groq_whisper",
 	];
 	let lastError: unknown;
 	let rawContent = "";
@@ -62,7 +81,7 @@ export async function analyzeVisiographImage(imageBase64: string): Promise<Visio
 			try {
 				const isGroq = provider === "groq_whisper";
 				const endpoint = isGroq ? "https://api.groq.com/openai/v1/chat/completions" : "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
-				const model = isGroq ? (process.env.GROQ_VISION_MODEL || "llama-3.2-11b-vision-preview") : (process.env.GEMINI_VISION_MODEL || "gemini-3.6-flash");
+				const model = isGroq ? GROQ_VISION_MODEL : GEMINI_VISION_MODEL;
 
 				const guard = await prepareAiOutboundGuard({
 					provider: isGroq ? "groq" : "google",
@@ -93,8 +112,14 @@ export async function analyzeVisiographImage(imageBase64: string): Promise<Visio
 					throw new Error(`[${model}] API Error ${response.status}: ${text}`);
 				}
 
-				const data = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
-				rawContent = data.choices?.[0]?.message?.content || "";
+				const parsedData = await parseResponseJsonSafe(response);
+				const dataRec = isPlainRecord(parsedData) ? parsedData : undefined;
+				const firstChoice = Array.isArray(dataRec?.choices) ? dataRec.choices[0] : undefined;
+				const firstMessage =
+					isPlainRecord(firstChoice) && isPlainRecord(firstChoice.message)
+						? firstChoice.message
+						: undefined;
+				rawContent = typeof firstMessage?.content === "string" ? firstMessage.content : "";
 				if (!rawContent) throw new Error("Пустой ответ модели анализа визиограммы");
 
 				recordProviderKeySuccess(provider, candidate);
@@ -130,38 +155,76 @@ export async function analyzeVisiographImage(imageBase64: string): Promise<Visio
 	}
 
 	let resultObj: Record<string, unknown> = {};
-	try {
-		resultObj = JSON.parse(rawContent.trim());
-	} catch {
-		try {
-			const match = rawContent.match(/\{[\s\S]*\}/);
-			if (match?.[0]) resultObj = JSON.parse(match[0]);
-		} catch {
+	const directParsed = parseJsonStringSafe(rawContent.trim());
+	if (isPlainRecord(directParsed)) {
+		resultObj = directParsed;
+	} else {
+		const match = rawContent.match(/\{[\s\S]*\}/);
+		const extractedParsed = match?.[0] ? parseJsonStringSafe(match[0]) : undefined;
+		if (isPlainRecord(extractedParsed)) {
+			resultObj = extractedParsed;
+		} else {
+			logger.warn(
+				{ contentPreview: rawContent.slice(0, 120) },
+				"Failed to parse structured JSON from visiograph response",
+			);
 			warnings.push("Не удалось распарсить JSON-структуру ответа, возвращен сырой текст ответа.");
 		}
 	}
 
 	let toothStates: Record<string, string> = {};
-	if (
-		resultObj.toothStates &&
-		typeof resultObj.toothStates === "object" &&
-		!Array.isArray(resultObj.toothStates)
-	) {
+	if (isPlainRecord(resultObj.toothStates)) {
 		toothStates = Object.fromEntries(
-			Object.entries(resultObj.toothStates as Record<string, unknown>).map(
+			Object.entries(resultObj.toothStates).map(
 				([key, val]) => [key, String(val ?? "")],
 			),
 		);
 	}
+
+	const attentionZones: VisionAttentionZone[] = [];
+	const toothUpdates: ToothFindingUpdate[] = [];
+	if (Array.isArray(resultObj.attentionZones)) {
+		for (const item of resultObj.attentionZones) {
+			if (!isPlainRecord(item)) continue;
+			const box = normalizeVisionBox(item.bbox ?? item.zoneBox ?? item.box);
+			if (!box) continue;
+			const toothCode = String(item.toothCode ?? item.code ?? "unknown");
+			const state = String(item.state ?? toothStates[toothCode] ?? "watch");
+			const label = sanitizeVisionClinicalText(
+				String(item.label ?? item.diagnosisOrFinding ?? `Зуб ${toothCode}`),
+			);
+			attentionZones.push({ toothCode, state, label, box });
+			toothUpdates.push({
+				code: toothCode,
+				state,
+				diagnosisOrFinding: label,
+				bbox: box,
+				zoneBox: box,
+			});
+			if (!(toothCode in toothStates)) {
+				toothStates[toothCode] = state;
+			}
+		}
+	}
+
 	let report = rawContent;
 	if (report.includes("```json")) {
 		report = report.split("```json")[0]?.trim() || report;
 	} else if (report.includes("{") && report.includes("toothStates")) {
 		report = report.substring(0, report.indexOf("{")).trim();
 	}
+	report = sanitizeVisionClinicalText(report);
+
+	const payload: VisiographAiResult = {
+		report,
+		toothStates,
+		warnings,
+		...(toothUpdates.length > 0 ? { toothUpdates } : {}),
+		...(attentionZones.length > 0 ? { attentionZones } : {}),
+	};
 
 	if (usedSession) {
-		return usedSession.restoreUnknownValue({ report, toothStates, warnings });
+		return usedSession.restoreUnknownValue(payload);
 	}
-	return { report, toothStates, warnings };
+	return payload;
 }

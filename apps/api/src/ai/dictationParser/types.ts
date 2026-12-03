@@ -29,7 +29,7 @@ export interface EmkUpdates {
 	diagnosisIcd10?: string | undefined;
 	treatmentPlan?: string | undefined;
 	recommendations?: string | undefined;
-	costRub?: number | undefined;
+	costKopecks?: number | undefined;
 	anesthesia?: AnesthesiaResult | undefined;
 	procedures?: ClinicalProcedureResult[] | undefined;
 }

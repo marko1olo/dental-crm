@@ -7,22 +7,21 @@ import type {
 	TreatmentPlanValidateAndCommentRequest,
 } from "@dental/shared";
 import {
-	fetchWithProviderTimeout,
 	numberFromEnv,
 	providerHttpError,
 } from "../../speech/keyPool.js";
 import type { DeterministicClinicalValidationResult } from "./clinicalValidator.js";
 import type { calculateDeterministicFinancialArgumentation } from "./financialArgumentation.js";
 import {
-	prepareAiOutboundGuard,
-	recordAiUsage,
+	AiPrivacyBlockedError,
+	AiQuotaExceededError,
 } from "../privacy/index.js";
+import { agentRouterClient } from "../agentRouterClient.js";
+import { extractHttpStatusFromError } from "../router/rfProviderAdapters.js";
 import { createApiLogger } from "../../observability/logger.js";
 import {
-	extractResponseErrorMessage,
 	isPlainRecord,
 	parseJsonStringSafe,
-	parseResponseJsonSafe,
 } from "../../lib/safeHttpJson.js";
 
 const logger = createApiLogger("neuralCommentaryCascade");
@@ -33,10 +32,10 @@ export const AI_MODEL_CASCADE: Array<{
 	keyProviderId: SpeechGatewayProvider;
 	baseUrl: string;
 }> = [
-	// 1. Primary: Qwen 3.8 27B on Groq
+	// 1. Primary: Qwen 3.6 27B on Groq
 	{
 		provider: "groq",
-		model: "qwen/qwen3.8-27b",
+		model: "qwen/qwen3.6-27b",
 		keyProviderId: "groq_whisper",
 		baseUrl: "https://api.groq.com/openai/v1",
 	},
@@ -278,68 +277,76 @@ function toNeuralTreatmentPlanLlmResponse(
 export async function callLlmJson(
 	systemPrompt: string,
 	userPrompt: string,
-	providerInfo: (typeof AI_MODEL_CASCADE)[0],
+	providerInfo: {
+		provider: string;
+		model: string;
+		baseUrl?: string | undefined;
+		keyProviderId?: SpeechGatewayProvider | undefined;
+	},
 	apiKey: string,
+	knownPiiNames?: readonly (string | null | undefined)[] | undefined,
 ): Promise<NeuralTreatmentPlanLlmResponse> {
-	const guard = await prepareAiOutboundGuard({
-		provider: providerInfo.provider,
-		model: providerInfo.model,
-		baseUrl: providerInfo.baseUrl,
-		feature: "treatment_plan_commentary",
-	});
-	const sanitizedSystem = guard.session.sanitizeText(systemPrompt);
-	const sanitizedUser = guard.session.sanitizeText(userPrompt);
-
-	const requestBody = {
-		model: providerInfo.model,
-		temperature: 0.2,
-		response_format: { type: "json_object" },
-		messages: [
-			{ role: "system", content: sanitizedSystem },
-			{ role: "user", content: sanitizedUser },
-		],
-	};
-
-	const response = await fetchWithProviderTimeout(
-		`${providerInfo.baseUrl}/chat/completions`,
-		{
-			method: "POST",
-			headers: {
-				Authorization: `Bearer ${apiKey}`,
-				"Content-Type": "application/json",
-			},
-			body: JSON.stringify(requestBody),
-		},
-		numberFromEnv("DENTAL_SPEECH_POLISH_TIMEOUT_MS", 45_000),
-	);
-
-	const { data, rawText, parseFailed } = await parseResponseJsonSafe(
-		response,
-		{
-			logger,
-			provider: providerInfo.provider,
+	let content = "";
+	try {
+		const completion = await agentRouterClient.createChatCompletion({
 			model: providerInfo.model,
-			operation: "callLlmJson",
-		},
-	);
-	if (!response.ok) {
-		throw providerHttpError(
-			response.status,
-			response.statusText,
-			extractResponseErrorMessage(data, rawText),
-		);
-	}
-	if (parseFailed || !isPlainRecord(data)) {
-		throw new Error("ИИ вернул пустой или некорректный ответ.");
+			provider: providerInfo.provider,
+			baseUrl: providerInfo.baseUrl,
+			apiKey,
+			temperature: 0.2,
+			response_format: { type: "json_object" },
+			feature: "treatment_plan_commentary",
+			knownPiiNames,
+			timeoutMs: numberFromEnv("DENTAL_SPEECH_POLISH_TIMEOUT_MS", 45_000),
+			messages: [
+				{ role: "system", content: systemPrompt },
+				{ role: "user", content: userPrompt },
+			],
+		});
+		content = completion.choices[0]?.message?.content ?? "";
+	} catch (err: unknown) {
+		if (
+			err instanceof AiPrivacyBlockedError ||
+			err instanceof AiQuotaExceededError
+		) {
+			throw err;
+		}
+		const httpStatus = extractHttpStatusFromError(err);
+		if (httpStatus !== undefined) {
+			logger.warn(
+				{
+					statusCode: httpStatus,
+					provider: providerInfo.provider,
+					model: providerInfo.model,
+					operation: "callLlmJson:httpError",
+				},
+				"Failed to parse HTTP response JSON",
+			);
+			throw providerHttpError(
+				httpStatus,
+				"Provider Error",
+				err instanceof Error ? err.message : String(err),
+			);
+		}
+		if (
+			err instanceof Error &&
+			err.message.toLowerCase().includes("invalid json chat completion payload")
+		) {
+			logger.warn(
+				{
+					err,
+					provider: providerInfo.provider,
+					model: providerInfo.model,
+					operation: "callLlmJson:responseJson",
+				},
+				"Malformed JSON chat completion payload from AI provider",
+			);
+			throw new Error("ИИ вернул пустой или некорректный ответ.");
+		}
+		throw err;
 	}
 
-	const firstChoice = Array.isArray(data.choices) ? data.choices[0] : undefined;
-	const message =
-		isPlainRecord(firstChoice) && isPlainRecord(firstChoice.message)
-			? firstChoice.message
-			: undefined;
-	const content = message?.content;
-	if (typeof content !== "string") {
+	if (typeof content !== "string" || !content.trim()) {
 		throw new Error("ИИ вернул пустой или некорректный ответ.");
 	}
 
@@ -373,20 +380,5 @@ export async function callLlmJson(
 		throw new Error("Ответ модели не содержит валидного JSON.");
 	}
 
-	await recordAiUsage({
-		organizationId: guard.organizationId,
-		userId: guard.userId,
-		provider: guard.provider,
-		model: providerInfo.model,
-		feature: "treatment_plan_commentary",
-		privacyMode: guard.policy.privacyMode,
-		isByok: guard.isByok,
-		promptTokens: Math.ceil((sanitizedSystem.length + sanitizedUser.length) / 4),
-		completionTokens: Math.ceil(content.length / 4),
-	});
-
-	const restored = guard.session.restoreUnknownValue(parsedValue);
-	return toNeuralTreatmentPlanLlmResponse(
-		isPlainRecord(restored) ? restored : parsedValue,
-	);
+	return toNeuralTreatmentPlanLlmResponse(parsedValue);
 }

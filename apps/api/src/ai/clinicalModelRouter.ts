@@ -111,9 +111,38 @@ const VISION_KEYWORDS = [
 const REASONING_KEYWORDS = [
 	"протокол операции", "синус-лифтинг", "остеоинтеграция",
 	"имплантация", "план лечения", "дифференциальн", "осложнени",
-	"взаимодействи", "аллерги", "смета", "касса", "54-фз",
+	"взаимодействи", "аллерги", "смета", "касса", "фискальн",
 	"surgery", "osteointegration", "differential", "treatment plan",
 ];
+
+function isClinicallyComplexQuery(
+	text: string,
+	messages: AgentRouterChatMessage[],
+): boolean {
+	if (REASONING_KEYWORDS.some((kw) => text.includes(kw))) {
+		return true;
+	}
+	const fdiMatches = text.match(/\b[1-8][1-8]\b/g);
+	if (fdiMatches && new Set(fdiMatches).size >= 2) {
+		return true;
+	}
+	if (/k0[0-8]\.\d/i.test(text)) {
+		return true;
+	}
+	const toolTurns = messages.filter((m) => m.role === "tool").length;
+	if (toolTurns >= 2) {
+		return true;
+	}
+	const clauses = text
+		.split(/[.;?!\n]+/)
+		.filter((part) => part.trim().length > 12);
+	return (
+		clauses.length >= 3 &&
+		/(зуб|канал|коронк|имплант|анестез|кариес|пульпит|периодонт|протокол|жалоб|статус)/i.test(
+			text,
+		)
+	);
+}
 
 /**
  * Classifies clinical dialogue and returns optimal model, tier and endpoint config.
@@ -140,8 +169,12 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 	}
 
 	// 1. Custom BYOK Routing (Advanced doctor mode)
-	if (modelRoutingMode === "custom_byok" && byokApiKey && byokApiKey.trim().length > 0) {
-		const provider = (byokProvider || "gemini").toLowerCase();
+	const normalizedByokProvider = (byokProvider || "gemini").toLowerCase();
+	const isKeylessLocalByok =
+		normalizedByokProvider === "ollama" || normalizedByokProvider === "local_ollama";
+	const hasByokKey = Boolean(byokApiKey && byokApiKey.trim().length > 0);
+	if (modelRoutingMode === "custom_byok" && (hasByokKey || isKeylessLocalByok)) {
+		const provider = normalizedByokProvider;
 		let effectiveModel = byokModel || "gemini-3.6-flash";
 		let effectiveBaseUrl = byokBaseUrl;
 
@@ -162,6 +195,10 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 		} else if (provider === "gigachat") {
 			effectiveModel = byokModel || "GigaChat-Pro";
 			effectiveBaseUrl = byokBaseUrl || "https://gigachat.devices.sberbank.ru/api/v1";
+		} else if (provider === "ollama" || provider === "local_ollama") {
+			effectiveModel = byokModel || process.env.LOCAL_LLM_MODEL?.trim() || "llama3.1:8b";
+			effectiveBaseUrl =
+				byokBaseUrl || process.env.LOCAL_LLM_BASE_URL?.trim() || "http://127.0.0.1:11434/v1";
 		} else if (provider === "gemini") {
 			effectiveModel = byokModel || "gemini-3.6-flash";
 		}
@@ -182,28 +219,35 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 			model: effectiveModel,
 			tier: "custom_byok",
 			provider,
-			apiKey: byokApiKey.trim(),
+			...(hasByokKey ? { apiKey: byokApiKey?.trim() } : {}),
 			baseUrl: effectiveBaseUrl,
-			rationale: `Пользовательский API-ключ (${provider}: ${effectiveModel})`,
+			rationale: `Пользовательский ключ (${provider}: ${effectiveModel})`,
 		};
 	}
 
 	// 1.5. RF-Only Local / Sovereign Provider Cascade (152-ФЗ)
 	if (effectivePrivacyMode === "rf_only") {
 		const localBaseUrl = process.env.LOCAL_LLM_BASE_URL?.trim();
+		const byokRfProvider =
+			byokProvider && isRfOrLocalAiTarget(byokProvider, byokBaseUrl)
+				? byokProvider.toLowerCase()
+				: undefined;
 		const rfProvider =
 			params.rfProvider ??
+			byokRfProvider ??
 			(localBaseUrl ? "ollama" : process.env.GIGACHAT_API_KEY?.trim() ? "gigachat" : "yandexgpt");
 		const rfModel =
 			params.rfModel ??
-			(rfProvider === "ollama"
+			(byokRfProvider && byokModel ? byokModel : undefined) ??
+			(rfProvider === "ollama" || rfProvider === "local_ollama"
 				? process.env.LOCAL_LLM_MODEL?.trim() || "llama3.1:8b"
 				: rfProvider === "gigachat"
 					? process.env.GIGACHAT_MODEL?.trim() || "GigaChat-Pro"
 					: process.env.YANDEX_GPT_MODEL?.trim() || "yandexgpt");
 		const rfBaseUrl =
 			params.rfBaseUrl ??
-			(rfProvider === "ollama"
+			(byokRfProvider && byokBaseUrl ? byokBaseUrl : undefined) ??
+			(rfProvider === "ollama" || rfProvider === "local_ollama"
 				? localBaseUrl || "http://127.0.0.1:11434/v1"
 				: rfProvider === "gigachat"
 					? "https://gigachat.devices.sberbank.ru/api/v1"
@@ -238,9 +282,7 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 
 	// Tier B: Clinical Deep Reasoning
 	const isReasoningTask =
-		speedMode === "deep_reasoning" ||
-		REASONING_KEYWORDS.some((kw) => text.includes(kw)) ||
-		text.length > 300;
+		speedMode === "deep_reasoning" || isClinicallyComplexQuery(text, messages);
 
 	if (isReasoningTask) {
 		const selected = resolveCascadeModel(SOTA_SMART_CASCADE, params.isModelBanned);
@@ -251,11 +293,11 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 			baseUrl: selected.baseUrl,
 			rationale: selected.isFallback
 				? `Каскад SOTA: резервный выбор ${selected.model} (основная модель на кулдауне)`
-				: "Глубокое клиническое мышление, хирургические протоколы и фискальные расчеты",
+				: "Глубокое клиническое мышление, хирургические протоколы и расчёты",
 		};
 	}
 
-	// Tier C: Ultra-Fast Chairside (<300ms, 500 RPD)
+	// Tier C: Fast Chairside
 	const selected = resolveCascadeModel(SOTA_FAST_CASCADE, params.isModelBanned);
 	return {
 		model: selected.model,
@@ -264,6 +306,6 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 		baseUrl: selected.baseUrl,
 		rationale: selected.isFallback
 			? `Каскад SOTA: резервный выбор ${selected.model} (основная модель на кулдауне)`
-			: "Сверхбыстрый chairside-отклик (<300 мс, 500 RPD) у кресла врача",
+			: "Быстрый отклик у кресла (chairside)",
 	};
 }

@@ -52,6 +52,11 @@ import {
 	resolveEffectiveKeys,
 	resolveRequestEndpoint,
 } from "./modelAdapters.js";
+import {
+	executeRfOrLocalChatCompletion,
+	executeRfOrLocalStreamingChatCompletion,
+	normalizeRfOrLocalChatProvider,
+} from "./rfProviderAdapters.js";
 import { readSseStream } from "./streamParser.js";
 
 function sanitizeMessagesWithPrivacy(
@@ -134,7 +139,7 @@ function isAgentRouterChatResponse(
 export class AgentRouterClient {
 	private readonly baseUrl: string;
 	private readonly defaultModel: string;
-	private readonly fetchFn: typeof fetch;
+	private readonly customFetchFn: typeof fetch | undefined;
 	private readonly keyPool: KeyPoolManager;
 	private readonly hasExplicitApiKeys: boolean;
 
@@ -157,7 +162,11 @@ export class AgentRouterClient {
 			: parseAllConfiguredApiKeys();
 
 		this.keyPool = new KeyPoolManager(keys);
-		this.fetchFn = config?.fetchFn || globalThis.fetch;
+		this.customFetchFn = config?.fetchFn;
+	}
+
+	private get fetchFn(): typeof fetch {
+		return this.customFetchFn ?? globalThis.fetch;
 	}
 
 	getKeys(): readonly string[] {
@@ -202,28 +211,45 @@ export class AgentRouterClient {
 			);
 		}
 
+		const effectiveBaseUrl = params.baseUrl || this.baseUrl;
+		const rfProviderKind = normalizeRfOrLocalChatProvider(
+			params.provider,
+			targetModel,
+			params.baseUrl,
+		);
+		const isAuthOptionalLocal = rfProviderKind === "ollama";
 		const effectiveKeys = params.apiKey
 			? [params.apiKey]
-			: this.hasExplicitApiKeys
-				? [...this.keyPool.getKeys()]
-				: resolveEffectiveKeys(targetModel, this.keyPool.getKeys());
+			: isAuthOptionalLocal
+				? resolveEffectiveKeys(targetModel, [], params.provider, params.baseUrl)
+				: this.hasExplicitApiKeys
+					? [...this.keyPool.getKeys()]
+					: resolveEffectiveKeys(
+							targetModel,
+							this.keyPool.getKeys(),
+							params.provider,
+							params.baseUrl,
+						);
 
-		const attemptsLimit = params.apiKey ? 1 : Math.max(1, effectiveKeys.length);
+		const attemptsLimit =
+			params.apiKey || isAuthOptionalLocal
+				? 1
+				: Math.max(1, effectiveKeys.length);
 		const errors: string[] = [];
 		const isFastModel = targetModel.includes("lite") || targetModel.includes("fast");
 		const defaultTimeout = isFastModel ? DEFAULT_CHAIRSIDE_TIMEOUT_MS : DEFAULT_TIMEOUT_MS;
 		const timeoutMs = params.timeoutMs ?? defaultTimeout;
-		const effectiveBaseUrl = params.baseUrl || this.baseUrl;
 
 		const guard = await prepareAiOutboundGuard({
 			organizationId: params.organizationId,
 			userId: params.userId,
-			provider: params.provider,
+			provider: params.provider ?? rfProviderKind ?? undefined,
 			model: targetModel,
 			baseUrl: effectiveBaseUrl,
 			feature: params.feature,
 			privacyModeOverride: params.privacyMode,
 			isByok: params.isByok || Boolean(params.apiKey),
+			knownPiiNames: params.knownPiiNames,
 		});
 		const sanitizedMessages = sanitizeMessagesWithPrivacy(
 			params.messages,
@@ -238,6 +264,8 @@ export class AgentRouterClient {
 			let key: string;
 			if (params.apiKey) {
 				key = params.apiKey;
+			} else if (isAuthOptionalLocal) {
+				key = effectiveKeys[0] ?? "ollama";
 			} else {
 				try {
 					const selected = this.keyPool.selectNextKey(effectiveKeys);
@@ -267,6 +295,49 @@ export class AgentRouterClient {
 			}
 
 			try {
+				if (rfProviderKind) {
+					const circuitKey = `llm:${rfProviderKind}`;
+					const rawRfResponse = await outboundCircuitBreakerRegistry.execute(
+						circuitKey,
+						() =>
+							executeRfOrLocalChatCompletion({
+								providerKind: rfProviderKind,
+								params: outboundParams,
+								defaultModel: this.defaultModel,
+								apiKey: key,
+								fetchFn: this.fetchFn,
+								signal: linkedSignal,
+							}),
+						{
+							requestTimeoutMs: timeoutMs,
+							signal: linkedSignal,
+						},
+					);
+					clearTimeout(timer);
+					const data = restoreResponseWithPrivacy(rawRfResponse, guard.session);
+					if (!params.apiKey && !isAuthOptionalLocal) {
+						this.keyPool.noteKeySuccess(key);
+					}
+					const promptTokens =
+						data.usage?.prompt_tokens ??
+						Math.ceil(JSON.stringify(outboundParams.messages).length / 4);
+					const completionTokens =
+						data.usage?.completion_tokens ??
+						Math.ceil((data.choices?.[0]?.message?.content?.length ?? 0) / 4);
+					await recordAiUsage({
+						organizationId: guard.organizationId,
+						userId: guard.userId,
+						provider: guard.provider,
+						model: data.model || targetModel,
+						feature: guard.feature,
+						privacyMode: guard.policy.privacyMode,
+						isByok: guard.isByok,
+						promptTokens,
+						completionTokens,
+					});
+					return data;
+				}
+
 				const body = JSON.stringify(
 					buildChatPayload(outboundParams, this.defaultModel, false),
 				);
@@ -477,28 +548,45 @@ export class AgentRouterClient {
 			throw err;
 		}
 
+		const effectiveBaseUrl = params.baseUrl || this.baseUrl;
+		const rfProviderKind = normalizeRfOrLocalChatProvider(
+			params.provider,
+			targetModel,
+			params.baseUrl,
+		);
+		const isAuthOptionalLocal = rfProviderKind === "ollama";
 		const effectiveKeys = params.apiKey
 			? [params.apiKey]
-			: this.hasExplicitApiKeys
-				? [...this.keyPool.getKeys()]
-				: resolveEffectiveKeys(targetModel, this.keyPool.getKeys());
+			: isAuthOptionalLocal
+				? resolveEffectiveKeys(targetModel, [], params.provider, params.baseUrl)
+				: this.hasExplicitApiKeys
+					? [...this.keyPool.getKeys()]
+					: resolveEffectiveKeys(
+							targetModel,
+							this.keyPool.getKeys(),
+							params.provider,
+							params.baseUrl,
+						);
 
-		const attemptsLimit = params.apiKey ? 1 : Math.max(1, effectiveKeys.length);
+		const attemptsLimit =
+			params.apiKey || isAuthOptionalLocal
+				? 1
+				: Math.max(1, effectiveKeys.length);
 		const errors: string[] = [];
 		const isFastModel = targetModel.includes("lite") || targetModel.includes("fast");
 		const defaultTimeout = isFastModel ? DEFAULT_CHAIRSIDE_TIMEOUT_MS : DEFAULT_TIMEOUT_MS;
 		const timeoutMs = params.timeoutMs ?? defaultTimeout;
-		const effectiveBaseUrl = params.baseUrl || this.baseUrl;
 
 		const guard = await prepareAiOutboundGuard({
 			organizationId: params.organizationId,
 			userId: params.userId,
-			provider: params.provider,
+			provider: params.provider ?? rfProviderKind ?? undefined,
 			model: targetModel,
 			baseUrl: effectiveBaseUrl,
 			feature: params.feature,
 			privacyModeOverride: params.privacyMode,
 			isByok: params.isByok || Boolean(params.apiKey),
+			knownPiiNames: params.knownPiiNames,
 		});
 		const sanitizedMessages = sanitizeMessagesWithPrivacy(
 			params.messages,
@@ -513,6 +601,8 @@ export class AgentRouterClient {
 			let key: string;
 			if (params.apiKey) {
 				key = params.apiKey;
+			} else if (isAuthOptionalLocal) {
+				key = effectiveKeys[0] ?? "ollama";
 			} else {
 				try {
 					const selected = this.keyPool.selectNextKey(effectiveKeys);
@@ -545,6 +635,97 @@ export class AgentRouterClient {
 			}
 
 			try {
+				if (rfProviderKind) {
+					const streamChunkRestorer = guard.session.createStreamingRestorer();
+					const streamCallbacks: AgentRouterStreamCallbacks = {
+						...(callbacks.onError ? { onError: callbacks.onError } : {}),
+						...(callbacks.onChunk
+							? {
+									onChunk: (chunk: string) => {
+										const restored = streamChunkRestorer.push(chunk);
+										if (restored) callbacks.onChunk?.(restored);
+									},
+								}
+							: {}),
+						...(callbacks.onReasoningChunk
+							? {
+									onReasoningChunk: (chunk: string) => {
+										callbacks.onReasoningChunk?.(guard.session.restoreText(chunk));
+									},
+								}
+							: {}),
+						...(callbacks.onToolCallDelta
+							? {
+									onToolCallDelta: (delta) => {
+										if (delta.function?.arguments) {
+											callbacks.onToolCallDelta?.({
+												...delta,
+												function: {
+													...delta.function,
+													arguments: guard.session.restoreText(
+														delta.function.arguments,
+													),
+												},
+											});
+											return;
+										}
+										callbacks.onToolCallDelta?.(delta);
+									},
+								}
+							: {}),
+					};
+					const rawFullResponse = await outboundCircuitBreakerRegistry.execute(
+						`llm:${rfProviderKind}`,
+						() =>
+							executeRfOrLocalStreamingChatCompletion({
+								providerKind: rfProviderKind,
+								params: outboundParams,
+								defaultModel: this.defaultModel,
+								apiKey: key,
+								fetchFn: this.fetchFn,
+								signal: linkedSignal,
+								callbacks: streamCallbacks,
+							}),
+						{
+							requestTimeoutMs: timeoutMs,
+							signal: linkedSignal,
+						},
+					);
+					clearTimeout(timer);
+					const trailingChunk = streamChunkRestorer.flush();
+					if (trailingChunk) {
+						callbacks.onChunk?.(trailingChunk);
+					}
+					const fullResponse = restoreResponseWithPrivacy(
+						rawFullResponse,
+						guard.session,
+					);
+					if (!params.apiKey && !isAuthOptionalLocal) {
+						this.keyPool.noteKeySuccess(key);
+					}
+					const promptTokens =
+						fullResponse.usage?.prompt_tokens ??
+						Math.ceil(JSON.stringify(outboundParams.messages).length / 4);
+					const completionTokens =
+						fullResponse.usage?.completion_tokens ??
+						Math.ceil(
+							(fullResponse.choices?.[0]?.message?.content?.length ?? 0) / 4,
+						);
+					await recordAiUsage({
+						organizationId: guard.organizationId,
+						userId: guard.userId,
+						provider: guard.provider,
+						model: fullResponse.model || targetModel,
+						feature: guard.feature,
+						privacyMode: guard.policy.privacyMode,
+						isByok: guard.isByok,
+						promptTokens,
+						completionTokens,
+					});
+					callbacks.onComplete?.(fullResponse);
+					return fullResponse;
+				}
+
 				const body = JSON.stringify(
 					buildChatPayload(outboundParams, this.defaultModel, true),
 				);

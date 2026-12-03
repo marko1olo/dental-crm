@@ -92,7 +92,15 @@ export const visiographSystemPrompt = `Ты — ведущий челюстно-
     "46": "treatment",
     "47": "watch",
     "31": "missing"
-  }
+  },
+  "attentionZones": [
+    {
+      "toothCode": "46",
+      "state": "treatment",
+      "label": "Кариес дистальной поверхности коронки",
+      "bbox": { "x": 0.44, "y": 0.32, "width": 0.16, "height": 0.24 }
+    }
+  ]
 }
 \`\`\`
 

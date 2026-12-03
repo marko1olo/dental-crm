@@ -16,7 +16,7 @@ import {
 	extractTime,
 	extractDate,
 	extractPatientName,
-	extractCost,
+	extractCostKopecks,
 	extractEmkSections,
 } from "./clinicalFieldsExtractor.js";
 import { expandToothRanges } from "./fdiToothGrammar.js";
@@ -125,8 +125,8 @@ export function parseDictationLocally(
 		const emkUpdates: EmkUpdates = {};
 		let hasValidMatch = false;
 
-		const cost = extractCost(text);
-		if (cost) emkUpdates.costRub = cost;
+		const costKopecks = extractCostKopecks(text);
+		if (costKopecks) emkUpdates.costKopecks = costKopecks;
 
 		const anesthesia = extractDentalAnesthesia(text);
 		const firstToothCode = teethCodes[0];
@@ -227,7 +227,7 @@ export function parseDictationLocally(
 			hasValidMatch = true;
 		}
 
-		if (hasValidMatch || cost || hasStructuredEmk) {
+		if (hasValidMatch || costKopecks || hasStructuredEmk) {
 			if (emkUpdates.complaint && !hasStructuredEmk)
 				emkUpdates.complaint =
 					emkUpdates.complaint.charAt(0).toUpperCase() +

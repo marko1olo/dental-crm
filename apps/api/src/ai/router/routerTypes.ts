@@ -105,6 +105,7 @@ export interface AgentRouterChatParams {
 	privacyMode?: "disabled" | "rf_only" | "anonymized_cloud" | undefined;
 	isByok?: boolean | undefined;
 	provider?: string | undefined;
+	knownPiiNames?: readonly (string | null | undefined)[] | undefined;
 }
 
 export interface AgentRouterChoice {

@@ -3,6 +3,7 @@
  * Мандаты: 8b (<= 120 строк), 8n (соло-практика), 8x (живой клинический язык).
  */
 
+import { kopecksToRubles } from "@dental/shared";
 import { and, eq, ilike, or } from "drizzle-orm";
 import { z } from "zod";
 import { serviceCatalogItems } from "../../../db/schema.js";
@@ -73,7 +74,7 @@ export async function handleSearchServices(args: SearchServicesInput, context: D
 				regulatoryCode: item.order804nCode || item.code,
 				title: item.title,
 				category: item.category,
-				priceRub: Number(item.basePriceKopecks ?? item.priceKopecks ?? 0) / 100,
+				priceRub: kopecksToRubles(Number(item.basePriceKopecks ?? item.priceKopecks ?? 0)),
 				priceKopecks: item.priceKopecks != null ? Number(item.priceKopecks) : null,
 				basePriceKopecks: item.basePriceKopecks != null ? Number(item.basePriceKopecks) : null,
 				source: "clinic_pricelist" as const,

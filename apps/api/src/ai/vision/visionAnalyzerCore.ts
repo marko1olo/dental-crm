@@ -22,8 +22,12 @@ import {
 	type RadiographAnalysisOptions,
 	type RadiographAnalysisResult,
 	type ToothFindingUpdate,
+	type VisionAttentionZone,
+	normalizeVisionBox,
+	sanitizeVisionClinicalText,
 } from "./visionTypes.js";
 import { createApiLogger } from "../../observability/logger.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import {
 	prepareAiOutboundGuard,
 	stripBinaryPiiMetadata,
@@ -67,10 +71,10 @@ export async function analyzeImagingStudy(
 			? `Контекст клинического запроса:\n${contextLines.join("\n")}`
 			: undefined;
 
-	// 2. PASS 1: Primary analysis
+	// 2. PASS 1: Primary analysis (Gemini vision first, Groq Llama 4 Scout fallback)
 	const pass1Slots: ProviderSlot[] = [
-		{ provider: "groq", model: GROQ_VISION_MODEL },
 		{ provider: "gemini", model: GEMINI_VISION_MODEL },
+		{ provider: "groq", model: GROQ_VISION_MODEL },
 	];
 
 	const pass1 = await runCascade(
@@ -158,34 +162,50 @@ export async function analyzeImagingStudy(
 		}
 	}
 
-	// 4. Normalise output
+	// 4. Normalise output & attention zone bounding boxes
 	const rawToothUpdates = Array.isArray(finalResult.toothUpdates)
 		? finalResult.toothUpdates
 		: [];
+	const attentionZones: VisionAttentionZone[] = [];
 	const toothUpdates: ToothFindingUpdate[] = rawToothUpdates.map(
 		(item: unknown) => {
-			const u =
-				item && typeof item === "object"
-					? (item as Record<string, unknown>)
-					: {};
+			const u = isPlainRecord(item) ? item : {};
+			const code = String(u.code ?? "unknown");
+			const state = String(u.state ?? "watch");
+			const diagnosisOrFinding = sanitizeVisionClinicalText(
+				String(u.diagnosisOrFinding ?? ""),
+			);
+			const box = normalizeVisionBox(u.bbox ?? u.zoneBox ?? u.box);
 			const finding: ToothFindingUpdate = {
-				code: String(u.code ?? "unknown"),
-				state: String(u.state ?? "watch"),
-				diagnosisOrFinding: String(u.diagnosisOrFinding ?? ""),
+				code,
+				state,
+				diagnosisOrFinding,
+				...(box ? { bbox: box, zoneBox: box } : {}),
 			};
 			if (typeof u.notes === "string" && u.notes.trim()) {
-				finding.notes = u.notes.trim();
+				finding.notes = sanitizeVisionClinicalText(u.notes.trim());
+			}
+			if (box) {
+				attentionZones.push({
+					toothCode: code,
+					state,
+					label: diagnosisOrFinding || `Зуб ${code}`,
+					box,
+				});
 			}
 			return finding;
 		},
 	);
 
+	const rawSummary =
+		typeof finalResult.summary === "string"
+			? finalResult.summary
+			: JSON.stringify(finalResult);
+
 	return guard.session.restoreUnknownValue({
-		summary:
-			typeof finalResult.summary === "string"
-				? finalResult.summary
-				: JSON.stringify(finalResult),
+		summary: sanitizeVisionClinicalText(rawSummary),
 		toothUpdates,
+		...(attentionZones.length > 0 ? { attentionZones } : {}),
 		_meta: {
 			pass1Model: pass1ModelName ?? "unknown",
 			pass2Model: pass2ModelName,

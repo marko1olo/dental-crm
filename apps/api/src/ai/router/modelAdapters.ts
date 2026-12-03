@@ -15,6 +15,14 @@ import {
 	SUPPORTED_GEMINI_MODELS,
 } from "./routerTypes.js";
 import { maskApiKey } from "./keyPoolManager.js";
+import {
+	normalizeRfOrLocalChatProvider,
+	resolveGigaChatAccessToken,
+	resolveGigaChatEndpoint,
+	resolveOllamaEndpoint,
+	resolveYandexGptEndpoint,
+	resolveYandexModelUri,
+} from "./rfProviderAdapters.js";
 import { isForbiddenPrivateIp } from "../../services/telephony/telephonySecurity.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
@@ -168,6 +176,11 @@ export interface SsrfBaseUrlValidationResult {
 	normalizedUrl?: string | undefined;
 }
 
+export interface ValidateSsrfAiBaseUrlOptions {
+	readonly provider?: string | undefined;
+	readonly deploymentMode?: "cloud_saas" | "on_prem" | undefined;
+}
+
 const FORBIDDEN_HOSTNAMES = new Set([
 	"localhost",
 	"localhost.localdomain",
@@ -178,12 +191,91 @@ const FORBIDDEN_HOSTNAMES = new Set([
 	"0.0.0.0",
 ]);
 
+const CLOUD_METADATA_HOSTNAMES = new Set([
+	"metadata.google.internal",
+	"metadata.goog",
+	"metadata",
+	"0.0.0.0",
+]);
+
+const ON_PREM_LOCAL_PROVIDERS = new Set([
+	"ollama",
+	"local_ollama",
+	"whisper_local",
+	"local_whisper",
+	"local_vllm",
+	"lmstudio",
+	"llamacpp",
+	"vosk_local",
+]);
+
+const DEFAULT_ON_PREM_AI_PORTS = new Set<number>([
+	80,
+	443,
+	8000,
+	8080,
+	8178,
+	11434,
+	1234,
+]);
+
+function isOnPremDeploymentMode(explicit?: "cloud_saas" | "on_prem"): boolean {
+	if (explicit === "on_prem") return true;
+	if (explicit === "cloud_saas") return false;
+	return (
+		process.env.IS_DESKTOP_EXE === "true" ||
+		process.env.DENTE_DEPLOYMENT_MODE === "on_prem"
+	);
+}
+
+function isCloudMetadataIp(ip: string): boolean {
+	const normalized = ip.trim().toLowerCase();
+	const v4 = normalized.startsWith("::ffff:") ? normalized.slice(7) : normalized;
+	// 169.254.0.0/16 (AWS/GCP/Azure IMDS), 0.0.0.0/8
+	if (/^169\.254\./.test(v4) || /^0\./.test(v4)) return true;
+	// IPv6 EC2 metadata fd00:ec2::254 & link-local fe80::/10
+	if (
+		normalized === "fd00:ec2::254" ||
+		normalized.startsWith("fe80:") ||
+		normalized === "::"
+	) {
+		return true;
+	}
+	return false;
+}
+
+function resolveAllowedOnPremPorts(): Set<number> {
+	const allowed = new Set(DEFAULT_ON_PREM_AI_PORTS);
+	const rawExtra = process.env.DENTE_ONPREM_AI_ALLOWED_PORTS?.trim();
+	if (rawExtra) {
+		for (const token of rawExtra.split(",")) {
+			const port = Number.parseInt(token.trim(), 10);
+			if (Number.isInteger(port) && port > 0 && port <= 65535) {
+				allowed.add(port);
+			}
+		}
+	}
+	return allowed;
+}
+
+function resolveEffectivePort(parsed: URL): number {
+	if (parsed.port) {
+		const n = Number.parseInt(parsed.port, 10);
+		if (Number.isInteger(n) && n > 0) return n;
+	}
+	return parsed.protocol === "https:" ? 443 : 80;
+}
+
 /**
- * Validates that a custom BYOK AI provider baseUrl is safe against SSRF
- * (blocks loopback, link-local cloud metadata, RFC1918 private networks, and non-HTTPS in production).
+ * Validates that an AI provider baseUrl is safe against SSRF.
+ * In cloud SaaS mode: blocks loopback, RFC1918 LAN, link-local metadata, and non-HTTPS in production.
+ * In on-prem/desktop mode (`IS_DESKTOP_EXE=true` / `DENTE_DEPLOYMENT_MODE=on_prem`) for local providers
+ * (`ollama`, `local_ollama`, `whisper_local`, `local_whisper`, `local_vllm`): allows localhost/LAN on
+ * verified AI ports while strictly blocking cloud metadata (`169.254.169.254`, `fd00:ec2::254`, `0.0.0.0`).
  */
 export async function validateSsrfSafeAiBaseUrl(
 	rawUrl: string,
+	options?: ValidateSsrfAiBaseUrlOptions,
 ): Promise<SsrfBaseUrlValidationResult> {
 	const trimmed = typeof rawUrl === "string" ? rawUrl.trim() : "";
 	if (!trimmed) {
@@ -205,17 +297,22 @@ export async function validateSsrfSafeAiBaseUrl(
 		};
 	}
 
-	if (process.env.NODE_ENV === "production") {
-		if (parsed.protocol !== "https:") {
-			return {
-				valid: false,
-				error: "В production разрешены только HTTPS URL провайдеров ИИ",
-			};
-		}
-	} else if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+	const normalizedProvider = (options?.provider ?? "").trim().toLowerCase();
+	const allowOnPremLocal =
+		isOnPremDeploymentMode(options?.deploymentMode) &&
+		ON_PREM_LOCAL_PROVIDERS.has(normalizedProvider);
+
+	if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
 		return {
 			valid: false,
 			error: "Поддерживаются только протоколы HTTP и HTTPS",
+		};
+	}
+
+	if (process.env.NODE_ENV === "production" && !allowOnPremLocal && parsed.protocol !== "https:") {
+		return {
+			valid: false,
+			error: "В production разрешены только HTTPS URL провайдеров ИИ",
 		};
 	}
 
@@ -225,12 +322,54 @@ export async function validateSsrfSafeAiBaseUrl(
 			? rawHost.slice(1, -1)
 			: rawHost;
 
+	if (!host || CLOUD_METADATA_HOSTNAMES.has(host) || host.endsWith(".internal")) {
+		return {
+			valid: false,
+			error: "Служебные адреса метаданных и внутренние домены запрещены политикой SSRF",
+		};
+	}
+
+	if (allowOnPremLocal) {
+		const effectivePort = resolveEffectivePort(parsed);
+		const allowedPorts = resolveAllowedOnPremPorts();
+		if (!allowedPorts.has(effectivePort)) {
+			return {
+				valid: false,
+				error: `Порт ${effectivePort} не входит в разрешённый список локальных ИИ-портов (допустимо: ${Array.from(allowedPorts).join(", ")})`,
+			};
+		}
+
+		if (net.isIP(host) !== 0) {
+			if (isCloudMetadataIp(host)) {
+				return {
+					valid: false,
+					error: "Адреса облачных метаданных (169.254.169.254 / fd00:ec2::254) запрещены",
+				};
+			}
+			return { valid: true, normalizedUrl: trimmed.replace(/\/+$/, "") };
+		}
+
+		try {
+			const resolved = await dns.lookup(host, { all: true });
+			for (const entry of resolved) {
+				if (isCloudMetadataIp(entry.address)) {
+					return {
+						valid: false,
+						error: "Домен разрешается в адрес облачных метаданных (SSRF)",
+					};
+				}
+			}
+		} catch (err) {
+			logger.debug({ err: safeLogError(err), host }, "[aiModelAdapters] DNS lookup skipped for on-prem AI baseUrl");
+		}
+
+		return { valid: true, normalizedUrl: trimmed.replace(/\/+$/, "") };
+	}
+
 	if (
-		!host ||
 		FORBIDDEN_HOSTNAMES.has(host) ||
 		host.endsWith(".localhost") ||
-		host.endsWith(".local") ||
-		host.endsWith(".internal")
+		host.endsWith(".local")
 	) {
 		return {
 			valid: false,
@@ -287,10 +426,17 @@ export async function validateUniversalApiKeyLive(
 	fetchFn: typeof fetch = globalThis.fetch,
 ): Promise<UniversalKeyValidationResult> {
 	const prov = (provider || "gemini").toLowerCase();
-	const keyMask = maskApiKey(apiKey);
+	const isLocalProv = ON_PREM_LOCAL_PROVIDERS.has(prov);
+	const effectiveKey =
+		typeof apiKey === "string" && apiKey.trim().length > 0
+			? apiKey.trim()
+			: isLocalProv
+				? "ollama"
+				: "";
+	const keyMask = isLocalProv && effectiveKey === "ollama" ? "local" : maskApiKey(effectiveKey);
 	const start = Date.now();
 
-	if (!apiKey || typeof apiKey !== "string" || !apiKey.trim()) {
+	if (!effectiveKey) {
 		return {
 			valid: false,
 			provider: prov,
@@ -303,7 +449,9 @@ export async function validateUniversalApiKeyLive(
 	}
 
 	if (customBaseUrl && customBaseUrl.trim()) {
-		const ssrfCheck = await validateSsrfSafeAiBaseUrl(customBaseUrl);
+		const ssrfCheck = await validateSsrfSafeAiBaseUrl(customBaseUrl, {
+			provider: prov,
+		});
 		if (!ssrfCheck.valid) {
 			return {
 				valid: false,
@@ -314,6 +462,97 @@ export async function validateUniversalApiKeyLive(
 				baseUrl: customBaseUrl,
 				error: ssrfCheck.error ?? "URL заблокирован политикой SSRF",
 			};
+		}
+	}
+
+	const rfKind = normalizeRfOrLocalChatProvider(prov, targetModel, customBaseUrl);
+	if (rfKind === "yandexgpt") {
+		const endpoint = resolveYandexGptEndpoint(customBaseUrl);
+		const model = targetModel || "yandexgpt/latest";
+		const folderId = process.env.YANDEX_FOLDER_ID?.trim() || null;
+		const modelUri = resolveYandexModelUri(model, folderId);
+		const isBearer = effectiveKey.startsWith("t1.") || effectiveKey.startsWith("y0_");
+		try {
+			const response = await fetchFn(endpoint, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					Authorization: isBearer ? `Bearer ${effectiveKey}` : `Api-Key ${effectiveKey}`,
+					...(folderId ? { "x-folder-id": folderId } : {}),
+				},
+				body: JSON.stringify(
+					endpoint.endsWith("/chat/completions")
+						? { model: modelUri, messages: [{ role: "user", content: "ping" }], max_tokens: 1 }
+						: {
+								modelUri,
+								completionOptions: { stream: false, temperature: 0.1, maxTokens: "1" },
+								messages: [{ role: "user", text: "ping" }],
+							},
+				),
+				signal: AbortSignal.timeout(8000),
+			});
+			const latencyMs = Date.now() - start;
+			if (response.ok) {
+				return { valid: true, provider: "yandexgpt", model, keyMask, latencyMs, baseUrl: endpoint };
+			}
+			const errBody = await safeReadErrorBody(response, "validateUniversalApiKeyLive:yandexgpt");
+			return { valid: false, provider: "yandexgpt", model, keyMask, latencyMs, baseUrl: endpoint, error: `HTTP ${response.status}: ${errBody.slice(0, 150)}` };
+		} catch (err) {
+			return { valid: false, provider: "yandexgpt", model, keyMask, latencyMs: Date.now() - start, baseUrl: endpoint, error: err instanceof Error ? err.message : String(err) };
+		}
+	}
+
+	if (rfKind === "gigachat") {
+		const endpoint = resolveGigaChatEndpoint(customBaseUrl);
+		const model = targetModel || "GigaChat-Pro";
+		try {
+			const token = await resolveGigaChatAccessToken(
+				effectiveKey,
+				fetchFn,
+				AbortSignal.timeout(8000),
+			);
+			const response = await fetchFn(endpoint, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					Authorization: `Bearer ${token}`,
+				},
+				body: JSON.stringify({ model, messages: [{ role: "user", content: "ping" }], max_tokens: 1 }),
+				signal: AbortSignal.timeout(8000),
+			});
+			const latencyMs = Date.now() - start;
+			if (response.ok) {
+				return { valid: true, provider: "gigachat", model, keyMask, latencyMs, baseUrl: endpoint };
+			}
+			const errBody = await safeReadErrorBody(response, "validateUniversalApiKeyLive:gigachat");
+			return { valid: false, provider: "gigachat", model, keyMask, latencyMs, baseUrl: endpoint, error: `HTTP ${response.status}: ${errBody.slice(0, 150)}` };
+		} catch (err) {
+			return { valid: false, provider: "gigachat", model, keyMask, latencyMs: Date.now() - start, baseUrl: endpoint, error: err instanceof Error ? err.message : String(err) };
+		}
+	}
+
+	if (rfKind === "ollama") {
+		const { url, isNativeApiChat } = resolveOllamaEndpoint(customBaseUrl);
+		const model = targetModel || process.env.LOCAL_LLM_MODEL?.trim() || "llama3.1:8b";
+		try {
+			const response = await fetchFn(url, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify(
+					isNativeApiChat
+						? { model, messages: [{ role: "user", content: "ping" }], stream: false, options: { num_predict: 1 } }
+						: { model, messages: [{ role: "user", content: "ping" }], max_tokens: 1, stream: false },
+				),
+				signal: AbortSignal.timeout(8000),
+			});
+			const latencyMs = Date.now() - start;
+			if (response.ok) {
+				return { valid: true, provider: prov, model, keyMask, latencyMs, baseUrl: url };
+			}
+			const errBody = await safeReadErrorBody(response, `validateUniversalApiKeyLive:${prov}`);
+			return { valid: false, provider: prov, model, keyMask, latencyMs, baseUrl: url, error: `HTTP ${response.status}: ${errBody.slice(0, 150)}` };
+		} catch (err) {
+			return { valid: false, provider: prov, model, keyMask, latencyMs: Date.now() - start, baseUrl: url, error: err instanceof Error ? err.message : String(err) };
 		}
 	}
 
@@ -508,7 +747,38 @@ export function getGroqApiKeyCandidates(explicitKey?: string | null): string[] {
 export function resolveEffectiveKeys(
 	targetModel: string,
 	configuredKeys: readonly string[],
+	explicitProvider?: string | null,
+	explicitBaseUrl?: string | null,
 ): string[] {
+	const rfKind = normalizeRfOrLocalChatProvider(
+		explicitProvider,
+		targetModel,
+		explicitBaseUrl,
+	);
+	if (rfKind === "ollama") {
+		const localKey = process.env.LOCAL_LLM_API_KEY?.trim();
+		return [localKey || "ollama"];
+	}
+	if (rfKind === "yandexgpt") {
+		const yandexKeys = [
+			process.env.YANDEX_GPT_API_KEY,
+			process.env.YANDEX_CLOUD_API_KEY,
+			process.env.YANDEX_SPEECHKIT_API_KEY,
+		]
+			.filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+			.map((v) => v.trim());
+		if (yandexKeys.length > 0) return yandexKeys;
+	}
+	if (rfKind === "gigachat") {
+		const gcKeys = [
+			process.env.GIGACHAT_API_KEY,
+			process.env.GIGACHAT_CREDENTIALS,
+			process.env.GIGACHAT_ACCESS_TOKEN,
+		]
+			.filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+			.map((v) => v.trim());
+		if (gcKeys.length > 0) return gcKeys;
+	}
 	if (isGeminiModel(targetModel)) {
 		const geminiKeys = getGeminiApiKeyCandidates();
 		if (geminiKeys.length > 0) return geminiKeys;

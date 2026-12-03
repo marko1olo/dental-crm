@@ -1,3 +1,4 @@
+import { rublesToKopecks } from "@dental/shared";
 import type { DateExtractionResult, EmkUpdates } from "./types.js";
 
 export const MONTHS: Record<string, number> = {
@@ -297,7 +298,7 @@ export function extractPatientName(
 	return null;
 }
 
-export function extractCost(text: string): number | null {
+export function extractCostKopecks(text: string): number | null {
 	const m = text.match(
 		/(?:стоимость|цена|оплата|взяли|с пациента|оплатила|оплатил)\s*(\d+(?:[.,]\d+)?)\s*(тысяч|тыс|руб|р|₽)?/i,
 	);
@@ -305,9 +306,10 @@ export function extractCost(text: string): number | null {
 		const rawVal = m[1];
 		if (rawVal) {
 			let val = parseFloat(rawVal.replace(",", "."));
+			if (!Number.isFinite(val)) return null;
 			if (m[2]?.startsWith("тыс")) val *= 1000;
 			if (val < 100 && !m[2]) val *= 1000;
-			return val;
+			return rublesToKopecks(val);
 		}
 	}
 
@@ -334,7 +336,7 @@ export function extractCost(text: string): number | null {
 				) {
 					sum *= 1000;
 				}
-				return sum;
+				return rublesToKopecks(sum);
 			}
 		}
 	}
@@ -342,7 +344,7 @@ export function extractCost(text: string): number | null {
 	const standalone = text.match(/\b([1-9]\d{2,5})\b/);
 	if (standalone) {
 		const rawDigits = standalone[1];
-		return rawDigits ? parseInt(rawDigits, 10) : null;
+		return rawDigits ? rublesToKopecks(parseInt(rawDigits, 10)) : null;
 	}
 	return null;
 }

@@ -131,6 +131,7 @@ export interface AgentHarnessParams {
 	speedMode?: "turbo" | "deep_reasoning" | undefined;
 	timeoutMs?: number | undefined;
 	activeTooth?: number | null | undefined;
+	knownPiiNames?: readonly (string | null | undefined)[] | undefined;
 	fallbackToDeterministicAgent?: boolean | undefined;
 	modelRoutingMode?: "server_managed" | "custom_byok" | undefined;
 	byokProvider?: string | undefined;

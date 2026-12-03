@@ -19,7 +19,9 @@ import {
 import {
 	AiPrivacyBlockedError,
 	AiQuotaExceededError,
+	getActiveAiPrivacyContext,
 } from "../privacy/index.js";
+import { resolveConfiguredRfFallbackTarget } from "../router/rfProviderAdapters.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
 const logger = createApiLogger("aiTreatmentPlanSuite");
@@ -237,6 +239,98 @@ export async function validateAndCommentTreatmentPlan(
 		deterministicFinance,
 	);
 
+	const knownPiiNames = request.patientContext?.patientName
+		? [request.patientContext.patientName]
+		: undefined;
+
+	const mergeNeuralResponse = (
+		parsedJson: Awaited<ReturnType<typeof callLlmJson>>,
+		modelUsed: string,
+		providerUsed: string,
+	): TreatmentPlanValidateAndCommentResponse => {
+		const responseObj: TreatmentPlanValidateAndCommentResponse = {
+			clinicalValidation: {
+				...deterministicValidation,
+				criticalWarnings:
+					Array.isArray(parsedJson.clinicalValidation?.criticalWarnings) &&
+					parsedJson.clinicalValidation.criticalWarnings.length > 0
+						? parsedJson.clinicalValidation.criticalWarnings
+						: deterministicValidation.criticalWarnings,
+				clinicalRecommendations:
+					Array.isArray(
+						parsedJson.clinicalValidation?.clinicalRecommendations,
+					) &&
+					parsedJson.clinicalValidation.clinicalRecommendations.length > 0
+						? parsedJson.clinicalValidation.clinicalRecommendations
+						: deterministicValidation.clinicalRecommendations,
+			},
+			chairsideCommentary: {
+				patientFriendlySummary: String(
+					parsedJson.chairsideCommentary?.patientFriendlySummary ||
+						defaultResult.chairsideCommentary.patientFriendlySummary,
+				).trim(),
+				urgencyArgument: String(
+					parsedJson.chairsideCommentary?.urgencyArgument ||
+						defaultResult.chairsideCommentary.urgencyArgument,
+				).trim(),
+				hygieneAndCareAdvice: String(
+					parsedJson.chairsideCommentary?.hygieneAndCareAdvice ||
+						defaultResult.chairsideCommentary.hygieneAndCareAdvice,
+				).trim(),
+				stageByStageExplanation:
+					Array.isArray(
+						parsedJson.chairsideCommentary?.stageByStageExplanation,
+					) &&
+					parsedJson.chairsideCommentary.stageByStageExplanation.length > 0
+						? parsedJson.chairsideCommentary.stageByStageExplanation
+						: defaultResult.chairsideCommentary.stageByStageExplanation,
+			},
+			financialArgumentation: deterministicFinance,
+			copilotSuggestions: {
+				budgetOptimizationAdvice:
+					parsedJson.copilotSuggestions?.budgetOptimizationAdvice ||
+					defaultResult.copilotSuggestions.budgetOptimizationAdvice,
+				suggestedModifications:
+					Array.isArray(
+						parsedJson.copilotSuggestions?.suggestedModifications,
+					) && parsedJson.copilotSuggestions.suggestedModifications.length > 0
+						? parsedJson.copilotSuggestions.suggestedModifications
+						: defaultResult.copilotSuggestions.suggestedModifications,
+			},
+			modelUsed,
+			providerUsed,
+			validatedAtIso,
+		};
+		return treatmentPlanValidateAndCommentResponseSchema.parse(responseObj);
+	};
+
+	if (getActiveAiPrivacyContext()?.privacyMode === "rf_only") {
+		const rfTarget = resolveConfiguredRfFallbackTarget();
+		if (rfTarget) {
+			try {
+				const parsedJson = await callLlmJson(
+					system,
+					user,
+					rfTarget,
+					rfTarget.apiKey,
+					knownPiiNames,
+				);
+				return mergeNeuralResponse(parsedJson, rfTarget.model, rfTarget.provider);
+			} catch (rfError) {
+				if (
+					rfError instanceof AiPrivacyBlockedError ||
+					rfError instanceof AiQuotaExceededError
+				) {
+					throw rfError;
+				}
+				logger.warn(
+					{ err: safeLogError(rfError), provider: rfTarget.provider, model: rfTarget.model },
+					"TreatmentPlan RF/Local AI Validator Error",
+				);
+			}
+		}
+	}
+
 	// Try Cascade across LLM providers
 	for (const cascadeItem of AI_MODEL_CASCADE) {
 		try {
@@ -268,64 +362,14 @@ export async function validateAndCommentTreatmentPlan(
 				user,
 				cascadeItem,
 				candidateApiKey,
+				knownPiiNames,
 			);
 			if (parsedJson && typeof parsedJson === "object") {
-				// Safely merge neural enrichment into deterministic math
-				const responseObj: TreatmentPlanValidateAndCommentResponse = {
-					clinicalValidation: {
-						...deterministicValidation,
-						criticalWarnings:
-							Array.isArray(parsedJson.clinicalValidation?.criticalWarnings) &&
-							parsedJson.clinicalValidation.criticalWarnings.length > 0
-								? parsedJson.clinicalValidation.criticalWarnings
-								: deterministicValidation.criticalWarnings,
-						clinicalRecommendations:
-							Array.isArray(
-								parsedJson.clinicalValidation?.clinicalRecommendations,
-							) &&
-							parsedJson.clinicalValidation.clinicalRecommendations.length > 0
-								? parsedJson.clinicalValidation.clinicalRecommendations
-								: deterministicValidation.clinicalRecommendations,
-					},
-					chairsideCommentary: {
-						patientFriendlySummary: String(
-							parsedJson.chairsideCommentary?.patientFriendlySummary ||
-								defaultResult.chairsideCommentary.patientFriendlySummary,
-						).trim(),
-						urgencyArgument: String(
-							parsedJson.chairsideCommentary?.urgencyArgument ||
-								defaultResult.chairsideCommentary.urgencyArgument,
-						).trim(),
-						hygieneAndCareAdvice: String(
-							parsedJson.chairsideCommentary?.hygieneAndCareAdvice ||
-								defaultResult.chairsideCommentary.hygieneAndCareAdvice,
-						).trim(),
-						stageByStageExplanation:
-							Array.isArray(
-								parsedJson.chairsideCommentary?.stageByStageExplanation,
-							) &&
-							parsedJson.chairsideCommentary.stageByStageExplanation.length > 0
-								? parsedJson.chairsideCommentary.stageByStageExplanation
-								: defaultResult.chairsideCommentary.stageByStageExplanation,
-					},
-					financialArgumentation: deterministicFinance, // Guaranteed exact kopecks & rubles
-					copilotSuggestions: {
-						budgetOptimizationAdvice:
-							parsedJson.copilotSuggestions?.budgetOptimizationAdvice ||
-							defaultResult.copilotSuggestions.budgetOptimizationAdvice,
-						suggestedModifications:
-							Array.isArray(
-								parsedJson.copilotSuggestions?.suggestedModifications,
-							) && parsedJson.copilotSuggestions.suggestedModifications.length > 0
-								? parsedJson.copilotSuggestions.suggestedModifications
-								: defaultResult.copilotSuggestions.suggestedModifications,
-					},
-					modelUsed: cascadeItem.model,
-					providerUsed: cascadeItem.provider,
-					validatedAtIso,
-				};
-
-				return treatmentPlanValidateAndCommentResponseSchema.parse(responseObj);
+				return mergeNeuralResponse(
+					parsedJson,
+					cascadeItem.model,
+					cascadeItem.provider,
+				);
 			}
 		} catch (llmError) {
 			if (

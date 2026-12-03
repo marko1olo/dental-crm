@@ -17,9 +17,15 @@ import { defaultCopilotActionManager } from "../../ai/copilotActionManager.js";
 import { getDoctorPreferencesFromDb } from "../../db/doctorPreferencesQuery.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { copilotMessages, copilotSessions } from "../../db/schema/copilot.js";
+import { patients } from "../../db/schema/patients.js";
 import { addMessageToDb } from "../../ai/session/copilotMessageDb.js";
 import { getOrCreateSessionInDb } from "../../ai/session/copilotSessionDb.js";
 import { ensureValidUuid, UUID_REGEX } from "../../ai/session/copilotSessionTypes.js";
+import { isPlainRecord, toPlainRecord } from "../../lib/safeHttpJson.js";
+import {
+	migrateLegacyCopilotByokToVault,
+	resolveCopilotByokKeyFromVault,
+} from "./copilotByokVault.js";
 
 const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const tolerantUuid = z.string().optional().transform((val) => {
@@ -198,8 +204,8 @@ function extractMemoryFactStrings(rawFacts: unknown): string[] | undefined {
 	for (const item of rawFacts) {
 		if (typeof item === "string" && item.trim()) {
 			facts.push(item.trim());
-		} else if (item && typeof item === "object" && "fact" in item && typeof (item as { fact?: unknown }).fact === "string") {
-			const factText = (item as { fact: string }).fact.trim();
+		} else if (isPlainRecord(item) && typeof item.fact === "string") {
+			const factText = item.fact.trim();
 			if (factText) facts.push(factText);
 		}
 	}
@@ -210,6 +216,7 @@ async function loadAgentChatContextFromDb(params: {
 	organizationId: string;
 	doctorId: string | undefined;
 	sessionId: string | undefined;
+	patientId?: string | undefined;
 	incomingMessages: AgentRouterChatMessage[];
 	logger: FastifyRequest["log"];
 	runReadTx?: (<T>(fn: (tx: TenantDb) => Promise<T>) => Promise<T>) | undefined;
@@ -226,6 +233,8 @@ async function loadAgentChatContextFromDb(params: {
 	defaultModelRoutingMode: "server_managed" | "custom_byok" | undefined;
 	defaultByokProvider: string | undefined;
 	defaultByokApiKey: string | undefined;
+	legacyByokToMigrate: string | undefined;
+	patientFullName: string | undefined;
 	defaultByokModel: string | undefined;
 	defaultByokBaseUrl: string | undefined;
 	defaultTemperature: number | undefined;
@@ -247,6 +256,8 @@ async function loadAgentChatContextFromDb(params: {
 		defaultModelRoutingMode: "server_managed" | "custom_byok" | undefined;
 		defaultByokProvider: string | undefined;
 		defaultByokApiKey: string | undefined;
+		legacyByokToMigrate: string | undefined;
+		patientFullName: string | undefined;
 		defaultByokModel: string | undefined;
 		defaultByokBaseUrl: string | undefined;
 		defaultTemperature: number | undefined;
@@ -267,6 +278,8 @@ async function loadAgentChatContextFromDb(params: {
 		defaultModelRoutingMode: undefined,
 		defaultByokProvider: undefined,
 		defaultByokApiKey: undefined,
+		legacyByokToMigrate: undefined,
+		patientFullName: undefined,
 		defaultByokModel: undefined,
 		defaultByokBaseUrl: undefined,
 		defaultTemperature: undefined,
@@ -287,11 +300,19 @@ async function loadAgentChatContextFromDb(params: {
 				params.doctorId ?? null,
 				tx,
 			);
-			const prefs = (prefRecord?.preferences || {}) as Record<string, unknown>;
-			const copilotSettings =
-				prefs.copilotSettings && typeof prefs.copilotSettings === "object"
-					? (prefs.copilotSettings as Record<string, unknown>)
-					: undefined;
+			const prefs = toPlainRecord(prefRecord?.preferences);
+			const copilotSettings = isPlainRecord(prefs.copilotSettings)
+				? prefs.copilotSettings
+				: undefined;
+
+			const vaultSecret = await resolveCopilotByokKeyFromVault({
+				organizationId: params.organizationId,
+				userId: params.doctorId ?? null,
+				tx,
+			});
+			if (vaultSecret) {
+				result.defaultByokApiKey = vaultSecret.plaintext;
+			}
 
 			if (copilotSettings) {
 				if (
@@ -326,7 +347,11 @@ async function loadAgentChatContextFromDb(params: {
 					result.defaultByokProvider = copilotSettings.byokProvider.trim();
 				}
 				if (typeof copilotSettings.byokApiKey === "string" && copilotSettings.byokApiKey.trim()) {
-					result.defaultByokApiKey = copilotSettings.byokApiKey.trim();
+					const legacyKey = copilotSettings.byokApiKey.trim();
+					if (!result.defaultByokApiKey) {
+						result.defaultByokApiKey = legacyKey;
+					}
+					result.legacyByokToMigrate = legacyKey;
 				}
 				if (typeof copilotSettings.byokModel === "string" && copilotSettings.byokModel.trim()) {
 					result.defaultByokModel = copilotSettings.byokModel.trim();
@@ -368,6 +393,22 @@ async function loadAgentChatContextFromDb(params: {
 			}
 
 			result.defaultMemoryFacts = extractMemoryFactStrings(prefs.copilotMemoryFacts);
+
+			if (params.patientId && UUID_REGEX.test(params.patientId)) {
+				const [patientRow] = await tx
+					.select({ fullName: patients.fullName })
+					.from(patients)
+					.where(
+						and(
+							eq(patients.id, params.patientId),
+							eq(patients.organizationId, params.organizationId),
+						),
+					)
+					.limit(1);
+				if (patientRow?.fullName && patientRow.fullName.trim().length > 0) {
+					result.patientFullName = patientRow.fullName.trim();
+				}
+			}
 
 			if (params.sessionId && UUID_REGEX.test(params.sessionId)) {
 				const [existingSession] = await tx
@@ -476,10 +517,26 @@ export async function registerAgentChatRoutes(
 				organizationId,
 				doctorId,
 				sessionId: effectiveSessionId,
+				patientId: body.patientId,
 				incomingMessages: body.messages as AgentRouterChatMessage[],
 				logger: request.log,
 				runReadTx,
 			});
+			if (hydratedContext.legacyByokToMigrate) {
+				await migrateLegacyCopilotByokToVault({
+					organizationId,
+					userId: doctorId ?? null,
+					legacyApiKey: hydratedContext.legacyByokToMigrate,
+				}).catch((err: unknown) => {
+					request.log.warn(
+						{ err, organizationId },
+						"[agentChatRoutes] Legacy BYOK auto-migration to Vault failed",
+					);
+				});
+			}
+			const knownPiiNames = hydratedContext.patientFullName
+				? [hydratedContext.patientFullName]
+				: undefined;
 			const runtimeMode = resolveRuntimeMode(request, body.runtimeMode ?? hydratedContext.defaultRuntimeMode);
 			const effectiveLocalDropzonePath = body.localDropzonePath ?? hydratedContext.defaultLocalDropzonePath;
 
@@ -567,6 +624,7 @@ export async function registerAgentChatRoutes(
 						doctorSpecialization: effectiveDoctorSpecialization,
 						speedMode: effectiveSpeedMode,
 						activeTooth: body.activeTooth,
+						knownPiiNames,
 						fallbackToDeterministicAgent: body.fallbackToDeterministicAgent,
 						modelRoutingMode: effectiveModelRoutingMode,
 						byokProvider: effectiveByokProvider,
@@ -681,6 +739,7 @@ export async function registerAgentChatRoutes(
 					doctorSpecialization: effectiveDoctorSpecialization,
 					speedMode: effectiveSpeedMode,
 					activeTooth: body.activeTooth,
+					knownPiiNames,
 					fallbackToDeterministicAgent: body.fallbackToDeterministicAgent,
 					modelRoutingMode: effectiveModelRoutingMode,
 					byokProvider: effectiveByokProvider,

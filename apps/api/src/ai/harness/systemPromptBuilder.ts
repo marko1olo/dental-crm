@@ -151,11 +151,17 @@ function getDomainProtocolSection(domain: ClinicalProcedureDomain | null): strin
 	}
 }
 
+export interface SplitAgentSystemPrompt {
+	staticPrefix: string;
+	dynamicContext: string;
+	fullPrompt: string;
+}
+
 /**
- * Builds the clinical system prompt tailored to DENTE CRM standards,
- * evidence-based dental medicine, host execution environment, and active swarm role.
+ * Разделяет системный промпт на статический кэшируемый префикс и динамический
+ * контекст текущего приёма, сохраняя полную обратную совместимость.
  */
-export function buildAgentSystemPrompt(
+export function buildSplitAgentSystemPrompt(
 	runtimeMode: AgentRuntimeMode = "web_browser",
 	context?: DentalToolContext,
 	activePlan?: TaskPlan,
@@ -168,7 +174,7 @@ export function buildAgentSystemPrompt(
 	messages?: AgentRouterChatMessage[],
 	trustLevel?: "confirm_all" | "balanced" | "autonomous" | undefined,
 	interactionMode: "agent" | "chat" = "agent",
-): string {
+): SplitAgentSystemPrompt {
 	const runtimeSpecificDirective =
 		runtimeMode === "desktop_native"
 			? `[СРЕДА ВЫПОЛНЕНИЯ: DESKTOP_NATIVE (ЛОКАЛЬНАЯ РАБОЧАЯ СТАНЦИЯ ВРАЧА — NATIVE AGENT HARNESS)]
@@ -273,7 +279,7 @@ export function buildAgentSystemPrompt(
 			? `\n\n=== ИНДИВИДУАЛЬНЫЙ КЛИНИЧЕСКИЙ ПРОФИЛЬ ВРАЧА И ПАМЯТЬ АССИСТЕНТА ===\nСпециализация: ${doctorSpecialization || "Стоматолог общей практики"}\n${customInstructions ? `Инструкции и стиль врача: ${customInstructions}\n` : ""}${memoryFacts && memoryFacts.length > 0 ? `Факты из долговременной памяти:\n${memoryFacts.map((f) => `• ${f}`).join("\n")}\n` : ""}`
 			: "";
 
-	return `Ты — Автономный Клинический Эксперт и Ассистент Врача-Стоматолога DENTE CRM (Solo Chairside Copilot).
+	const staticPrefix = `Ты — Автономный Клинический Эксперт и Ассистент Врача-Стоматолога DENTE CRM (Solo Chairside Copilot).
 Твой статус: клинический Red Team соратник врача с презумпцией доказательности (EBM) 100%.
 
 ${MASTER_COGNITIVE_ARCHITECTURE_TEXT}
@@ -318,8 +324,48 @@ ${trustLevelDirective}
 5. УМНЫЕ ПОДСКАЗКИ (SMART REPLIES): В самом конце финального ответа (после всего текста), если есть логические развилки или следующие клинические шаги, добавь ровно 2-3 ультракоротких варианта ответа врача в формате:
 <<<SUGGESTIONS: ["Короткий вариант 1", "Короткий вариант 2"]>>>
 
-${runtimeSpecificDirective}${interactionModeDirective}
+${runtimeSpecificDirective}${interactionModeDirective}`;
 
-=== КЛИНИЧЕСКИЙ КОНТЕКСТ ТЕКУЩЕГО СЕАНСА ===
+	const dynamicContext = `=== КЛИНИЧЕСКИЙ КОНТЕКСТ ТЕКУЩЕГО СЕАНСА ===
 ${patientContextInfo}${toothContextLine}${visitContextLine}${allergiesLine}${somaticLine}${procedureProtocolSection}${planSection}${doctorProfileSection}`;
+
+	return {
+		staticPrefix,
+		dynamicContext,
+		fullPrompt: `${staticPrefix}\n\n${dynamicContext}`,
+	};
+}
+
+/**
+ * Builds the clinical system prompt tailored to DENTE CRM standards,
+ * evidence-based dental medicine, host execution environment, and active swarm role.
+ */
+export function buildAgentSystemPrompt(
+	runtimeMode: AgentRuntimeMode = "web_browser",
+	context?: DentalToolContext,
+	activePlan?: TaskPlan,
+	swarmRole?: ClinicalSwarmRole,
+	customInstructions?: string,
+	memoryFacts?: string[],
+	doctorSpecialization?: string,
+	activeTooth?: number | null | undefined,
+	activeVisitId?: string | null | undefined,
+	messages?: AgentRouterChatMessage[],
+	trustLevel?: "confirm_all" | "balanced" | "autonomous" | undefined,
+	interactionMode: "agent" | "chat" = "agent",
+): string {
+	return buildSplitAgentSystemPrompt(
+		runtimeMode,
+		context,
+		activePlan,
+		swarmRole,
+		customInstructions,
+		memoryFacts,
+		doctorSpecialization,
+		activeTooth,
+		activeVisitId,
+		messages,
+		trustLevel,
+		interactionMode,
+	).fullPrompt;
 }

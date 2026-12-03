@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import dicomParser from "dicom-parser";
 import { eq } from "drizzle-orm";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 
 export type AiPrivacyMode = "disabled" | "rf_only" | "anonymized_cloud";
 
@@ -21,6 +22,7 @@ export interface AiPrivacyContextValue {
 	readonly privacyMode?: AiPrivacyMode | undefined;
 	readonly feature?: string | undefined;
 	readonly isByok?: boolean | undefined;
+	readonly knownPiiNames?: readonly (string | null | undefined)[] | undefined;
 }
 
 const aiPrivacyContextStorage = new AsyncLocalStorage<AiPrivacyContextValue>();
@@ -185,8 +187,10 @@ const RF_OR_LOCAL_PROVIDER_IDS = new Set<string>([
 	"vosk_local",
 	"vosk",
 	"ollama",
+	"local_ollama",
 	"lmstudio",
 	"vllm",
+	"local_vllm",
 	"llamacpp",
 	"browser_fallback",
 	"rf_custom",
@@ -396,6 +400,25 @@ const SURNAME_ENDING_RE =
 	/(?:ов|ова|ев|ева|ёв|ёва|ин|ина|ын|ына|ский|ская|цкий|цкая|ой|ая|енко|ко|ук|юк|чук|ич|ян|идзе|швили|овский|евская)$/i;
 const PATRONYMIC_RE = /(?:ович|евич|ич|овна|евна|ична|инична)$/i;
 
+function escapeRegExp(value: string): string {
+	return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+const KNOWN_NAME_STOPWORDS = new Set<string>([
+	"пациент",
+	"пациентка",
+	"пациента",
+	"пациенту",
+	"врач",
+	"доктор",
+	"ассистент",
+	"клиника",
+	"стоматолог",
+	"неизвестно",
+	"не указан",
+	"не указана",
+]);
+
 /**
  * Эфемерная per-request сессия псевдонимизации ПДн в RAM.
  * НИКОГДА не логируется и не сохраняется в БД (152-ФЗ ст. 10/12, 323-ФЗ ст. 13).
@@ -409,6 +432,7 @@ export class AiPrivacySession {
 		maxEntries: 1000,
 		ttlMs: 10 * 60_000,
 	});
+	private readonly knownPiiNamesList: string[] = [];
 	private readonly counters: Record<AiPrivacyCategory, number> = {
 		ФИО: 0,
 		ТЕЛ: 0,
@@ -444,9 +468,62 @@ export class AiPrivacySession {
 		return this.tokenToValue.size;
 	}
 
+	private addKnownName(name: string): void {
+		if (
+			this.knownPiiNamesList.length < 128 &&
+			!this.knownPiiNamesList.includes(name)
+		) {
+			this.knownPiiNamesList.push(name);
+		}
+	}
+
+	registerKnownNames(names: readonly (string | null | undefined)[]): void {
+		for (const rawName of names) {
+			if (typeof rawName !== "string") continue;
+			const trimmed = rawName.trim().replace(/\s+/g, " ");
+			if (trimmed.length < 2) continue;
+			const lowerFull = trimmed.toLowerCase();
+			if (
+				!KNOWN_NAME_STOPWORDS.has(lowerFull) &&
+				!CLINICAL_CAPITALIZED_NON_NAMES.has(lowerFull)
+			) {
+				this.addKnownName(trimmed);
+			}
+			const parts = trimmed.split(/\s+/);
+			for (const part of parts) {
+				const cleanPart = part.replace(/[.,;:!?()"]/g, "");
+				if (cleanPart.length < 3) continue;
+				const lowerPart = cleanPart.toLowerCase();
+				if (
+					KNOWN_NAME_STOPWORDS.has(lowerPart) ||
+					CLINICAL_CAPITALIZED_NON_NAMES.has(lowerPart)
+				) {
+					continue;
+				}
+				this.addKnownName(cleanPart);
+			}
+		}
+	}
+
 	sanitizeText(input: string): string {
 		if (!this.enabled || !input) return input;
 		let out = input;
+
+		// 0. Известные ФИО/имена из контекста карты (включая однословные и редкие фамилии)
+		if (this.knownPiiNamesList.length > 0) {
+			const sortedNames = [...this.knownPiiNamesList].sort(
+				(a, b) => b.length - a.length,
+			);
+			for (const knownName of sortedNames) {
+				const pattern = new RegExp(
+					`(?<![А-ЯЁа-яёA-Za-z0-9])${escapeRegExp(knownName)}(?![А-ЯЁа-яёA-Za-z0-9])`,
+					"gi",
+				);
+				out = out.replace(pattern, (match) =>
+					this.registerReplacement("ФИО", match),
+				);
+			}
+		}
 
 		// 1. E-mail
 		out = out.replace(
@@ -472,9 +549,9 @@ export class AiPrivacySession {
 			(match) => this.registerReplacement("ПАСПОРТ", match),
 		);
 
-		// 5. Дата рождения (с явным контекстом г.р. / д.р. / дата рождения / рожд.)
+		// 5. Дата рождения (с контекстом г.р. / д.р. / дата рождения / рожд. или ISO дата рождения YYYY-MM-DD)
 		out = out.replace(
-			/(?:(?:д\.?\s*р\.?|дата\s+рождения|рожд(?:ён|ен|ена|ённая|ённый)?|родился|родилась)\s*[:\-]?\s*)?\b\d{2}\.\d{2}\.\d{4}\s*(?:г\.?\s*р\.?|года\s+рождения)(?![А-ЯЁа-яё0-9])|(?:д\.?\s*р\.?|дата\s+рождения|рожд(?:ён|ен|ена|ённая|ённый)?|родился|родилась)\s*[:\-]?\s*\b\d{2}\.\d{2}\.\d{4}(?:\s*г\.?)?/gi,
+			/(?:(?:д\.?\s*р\.?|дата\s+рождения|рожд(?:ён|ен|ена|ённая|ённый)?|родился|родилась|birthDate)\s*[:\-]?\s*)?(?:\b\d{2}\.\d{2}\.\d{4}\s*(?:г\.?\s*р\.?|года\s+рождения)(?![А-ЯЁа-яё0-9]))|(?:д\.?\s*р\.?|дата\s+рождения|рожд(?:ён|ен|ена|ённая|ённый)?|родился|родилась|birthDate)\s*[:\-]?\s*\b(?:\d{2}\.\d{2}\.\d{4}|\d{4}-\d{2}-\d{2})(?:\s*г\.?)?|(?<![\d.-])(?:19\d{2}|20[0-2]\d)-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?![\d.-])/gi,
 			(match) => this.registerReplacement("ДР", match),
 		);
 
@@ -523,12 +600,18 @@ export class AiPrivacySession {
 			},
 		);
 
-		// 8c. ФИО по контексту маркера (пациент/больной/ФИО: Имя Фамилия)
+		// 8c. ФИО по контексту маркера (пациент/больной/ФИО: Имя [Фамилия] [Отчество]) — без /i, чтобы имя начиналось строго с заглавной!
 		out = out.replace(
-			/((?:пациент(?:ка|у|а|ом)?|больно(?:й|го|му)|ФИО|Ф\.И\.О\.|граждан(?:ин|ка|ки)|клиент(?:а|у)?)\s*[:\-]?\s+)([А-ЯЁ][а-яё-]{1,30}(?:\s+[А-ЯЁ][а-яё-]{1,30}){1,2})/gi,
+			/((?:[Пп]ациент(?:ка|у|а|ом)?|[Бб]ольно(?:й|го|му)|ФИО|Ф\.И\.О\.|[Гг]раждан(?:ин|ка|ки)|[Кк]лиент(?:а|у)?)\s*[:\-]?\s+)([А-ЯЁ][а-яё-]{1,30}(?:\s+[А-ЯЁ][а-яё-]{1,30}){0,2})/g,
 			(match, prefix: string, namePart: string) => {
 				const words = namePart.trim().split(/\s+/);
 				if (looksLikeClinicalTermPair(words)) return match;
+				if (
+					words.length === 1 &&
+					KNOWN_NAME_STOPWORDS.has((words[0] ?? "").toLowerCase())
+				) {
+					return match;
+				}
 				const replaced = this.registerReplacement("ФИО", namePart);
 				return `${prefix}${replaced}`;
 			},
@@ -567,10 +650,9 @@ export class AiPrivacySession {
 		if (Array.isArray(value)) {
 			return value.map((item) => this.restoreUnknownValue(item)) as T;
 		}
-		if (typeof value === "object") {
-			const record = value as Record<string, unknown>;
+		if (isPlainRecord(value)) {
 			const out: Record<string, unknown> = {};
-			for (const [k, v] of Object.entries(record)) {
+			for (const [k, v] of Object.entries(value)) {
 				out[k] = this.restoreUnknownValue(v);
 			}
 			return out as T;

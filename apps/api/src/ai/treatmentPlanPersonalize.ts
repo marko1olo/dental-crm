@@ -1,7 +1,6 @@
 import type { TreatmentPlanPayload } from "@dental/shared";
 
 import {
-	fetchWithProviderTimeout,
 	getProviderKeyPoolSummary,
 	keyRetryLimit,
 	numberFromEnv,
@@ -14,16 +13,15 @@ import {
 import {
 	AiPrivacyBlockedError,
 	AiQuotaExceededError,
-	prepareAiOutboundGuard,
-	recordAiUsage,
+	getActiveAiPrivacyContext,
 } from "./privacy/index.js";
-import { createApiLogger, safeLogError } from "../observability/logger.js";
+import { agentRouterClient } from "./agentRouterClient.js";
 import {
-	extractResponseErrorMessage,
-	isPlainRecord,
-	parseJsonStringSafe,
-	parseResponseJsonSafe,
-} from "../lib/safeHttpJson.js";
+	extractHttpStatusFromError,
+	resolveConfiguredRfFallbackTarget,
+} from "./router/rfProviderAdapters.js";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
+import { isPlainRecord, parseJsonStringSafe } from "../lib/safeHttpJson.js";
 
 const logger = createApiLogger("treatmentPlanPersonalize");
 
@@ -32,7 +30,10 @@ export type SpeechPolishProvider =
 	| "openai"
 	| "groq"
 	| "gemini"
-	| "custom";
+	| "custom"
+	| "yandexgpt"
+	| "gigachat"
+	| "ollama";
 
 export type AIPlanNeuralConfig = {
 	neuralEnabled: boolean;
@@ -392,14 +393,6 @@ async function callOpenAiCompatiblePlanPersonalize(input: {
 		throw new Error("ИИ-сервер персонализации планов не настроен.");
 	}
 
-	const guard = await prepareAiOutboundGuard({
-		provider: input.config.provider,
-		model: input.config.modelName,
-		baseUrl: input.config.baseUrl,
-		feature: "treatment_plan_personalize",
-		isByok: Boolean(input.config.explicitApiKey),
-	});
-
 	const rawUserContent = `Клинический план лечения:
 - Повод обращения: ${input.payload.clinicalReason}
 - Диагноз: ${input.payload.diagnosisSummary}
@@ -411,66 +404,49 @@ ${input.payload.plannedStages.map((s) => `  * ${s.stageName}: ${s.plannedService
 - Прогноз: ${input.payload.prognosisAndLimits}
 - Ориентировочная общая стоимость: ${input.payload.estimatedTotalRub ? `${input.payload.estimatedTotalRub} руб.` : "не указана"}`;
 
-	const sanitizedUserContent = guard.session.sanitizeText(rawUserContent);
-
-	const requestBody = {
-		model: input.config.modelName,
-		temperature: 0.25,
-		response_format: { type: "json_object" },
-		messages: [
-			{
-				role: "system",
-				content: guard.session.sanitizeText(buildSystemPrompt()),
-			},
-			{
-				role: "user",
-				content: sanitizedUserContent,
-			},
-		],
-	};
-
-	const response = await fetchWithProviderTimeout(
-		`${input.config.baseUrl}/chat/completions`,
-		{
-			method: "POST",
-			headers: {
-				Authorization: `Bearer ${input.apiKey}`,
-				"Content-Type": "application/json",
-			},
-			body: JSON.stringify(requestBody),
-		},
-		numberFromEnv("DENTAL_SPEECH_POLISH_TIMEOUT_MS", 45_000),
-	);
-
-	const { data: rawData, rawText, parseFailed } = await parseResponseJsonSafe(
-		response,
-		{
-			logger,
-			provider: input.config.provider,
+	let content = "";
+	try {
+		const completion = await agentRouterClient.createChatCompletion({
 			model: input.config.modelName,
-			operation: "callOpenAiCompatiblePlanPersonalize",
-		},
-	);
-	if (!response.ok) {
-		throw providerHttpError(
-			response.status,
-			response.statusText,
-			extractResponseErrorMessage(rawData, rawText),
-		);
-	}
-	if (parseFailed || !isPlainRecord(rawData)) {
-		throw new Error("ИИ-модель вернула неожиданный ответ.");
+			provider: input.config.provider,
+			baseUrl: input.config.baseUrl ?? undefined,
+			apiKey: input.apiKey,
+			temperature: 0.25,
+			response_format: { type: "json_object" },
+			feature: "treatment_plan_personalize",
+			isByok: Boolean(input.config.explicitApiKey),
+			timeoutMs: numberFromEnv("DENTAL_SPEECH_POLISH_TIMEOUT_MS", 45_000),
+			messages: [
+				{
+					role: "system",
+					content: buildSystemPrompt(),
+				},
+				{
+					role: "user",
+					content: rawUserContent,
+				},
+			],
+		});
+		content = completion.choices[0]?.message?.content ?? "";
+	} catch (err: unknown) {
+		if (
+			err instanceof AiPrivacyBlockedError ||
+			err instanceof AiQuotaExceededError
+		) {
+			throw err;
+		}
+		const httpStatus = extractHttpStatusFromError(err);
+		if (httpStatus !== undefined) {
+			throw providerHttpError(
+				httpStatus,
+				"Provider Error",
+				err instanceof Error ? err.message : String(err),
+			);
+		}
+		throw err;
 	}
 
-	const firstChoice = Array.isArray(rawData.choices)
-		? rawData.choices[0]
-		: undefined;
-	const message =
-		isPlainRecord(firstChoice) && isPlainRecord(firstChoice.message)
-			? firstChoice.message
-			: undefined;
-	const content = message?.content;
-	if (typeof content !== "string") {
+	if (typeof content !== "string" || !content.trim()) {
 		throw new Error("ИИ-модель вернула неожиданный ответ.");
 	}
 
@@ -518,23 +494,11 @@ ${input.payload.plannedStages.map((s) => `  * ${s.stageName}: ${s.plannedService
 				extractPlanContextSummary(input.payload),
 			);
 
-	await recordAiUsage({
-		organizationId: guard.organizationId,
-		userId: guard.userId,
-		provider: guard.provider,
-		model: input.config.modelName,
-		feature: "treatment_plan_personalize",
-		privacyMode: guard.policy.privacyMode,
-		isByok: guard.isByok,
-		promptTokens: Math.ceil(sanitizedUserContent.length / 4),
-		completionTokens: Math.ceil(content.length / 4),
-	});
-
-	return guard.session.restoreUnknownValue({
+	return {
 		patientFriendlyExplanation: explanation,
 		patientHygieneAdvice: hygieneAdvice,
 		scenarios,
-	});
+	};
 }
 
 const DENTAL_AI_CASCADING_MODELS: Array<{
@@ -563,6 +527,37 @@ export async function personalizeTreatmentPlan(
 				extractPlanContextSummary(payload),
 			),
 		};
+	}
+
+	if (getActiveAiPrivacyContext()?.privacyMode === "rf_only") {
+		const rfTarget = resolveConfiguredRfFallbackTarget();
+		if (rfTarget) {
+			try {
+				return await callOpenAiCompatiblePlanPersonalize({
+					config: {
+						neuralEnabled: true,
+						provider: rfTarget.provider,
+						baseUrl: rfTarget.baseUrl,
+						explicitApiKey: rfTarget.apiKey,
+						keyProviderId: null,
+						modelName: rfTarget.model,
+					},
+					payload,
+					apiKey: rfTarget.apiKey,
+				});
+			} catch (rfErr) {
+				if (
+					rfErr instanceof AiPrivacyBlockedError ||
+					rfErr instanceof AiQuotaExceededError
+				) {
+					throw rfErr;
+				}
+				logger.warn(
+					{ err: safeLogError(rfErr), provider: rfTarget.provider, model: rfTarget.model },
+					"AI Plan Personalize RF/Local Failed",
+				);
+			}
+		}
 	}
 
 	// Primary provider attempt with key pool

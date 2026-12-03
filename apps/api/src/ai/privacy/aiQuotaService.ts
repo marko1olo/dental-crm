@@ -272,7 +272,15 @@ export function inferProviderTargetForPrivacy(
 	const lowerModel = (model ?? "").toLowerCase();
 	if (lowerModel.includes("yandex")) return "yandexgpt";
 	if (lowerModel.includes("gigachat")) return "gigachat";
-	if (lowerModel.includes("ollama") || lowerModel.startsWith("local/")) return "ollama";
+	if (
+		lowerModel.includes("ollama") ||
+		lowerModel.startsWith("local/") ||
+		lowerModel.startsWith("llama3") ||
+		lowerModel.startsWith("qwen3:") ||
+		lowerModel.startsWith("mistral")
+	) {
+		return "ollama";
+	}
 	if (lowerModel.includes("gemini")) return "google";
 	if (lowerModel.includes("llama") || lowerModel.includes("qwen")) return "groq";
 	if (lowerModel.includes("claude")) return "anthropic";
@@ -301,6 +309,7 @@ export async function prepareAiOutboundGuard(input: {
 	readonly privacyModeOverride?: AiPrivacyMode | undefined;
 	readonly isByok?: boolean | undefined;
 	readonly estimatedRequestedTokens?: number | undefined;
+	readonly knownPiiNames?: readonly (string | null | undefined)[] | undefined;
 }): Promise<PreparedAiOutboundGuard> {
 	const ctx = getActiveAiPrivacyContext();
 	const organizationId = resolveCurrentOrganizationId(input.organizationId);
@@ -331,6 +340,15 @@ export async function prepareAiOutboundGuard(input: {
 	const maskEnabled =
 		policy.privacyMode === "anonymized_cloud" && policy.maskPatientPhi;
 	const session = new AiPrivacySession(policy.privacyMode, maskEnabled);
+	if (maskEnabled) {
+		const mergedKnownNames = [
+			...(ctx?.knownPiiNames ?? []),
+			...(input.knownPiiNames ?? []),
+		];
+		if (mergedKnownNames.length > 0) {
+			session.registerKnownNames(mergedKnownNames);
+		}
+	}
 
 	return {
 		organizationId,

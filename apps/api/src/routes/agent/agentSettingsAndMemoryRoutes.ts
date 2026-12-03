@@ -20,25 +20,38 @@ import {
 	getDoctorPreferencesFromDb,
 	saveDoctorPreferencesInDb,
 } from "../../db/doctorPreferencesQuery.js";
-
-function asPlainRecord(value: unknown): Record<string, unknown> {
-	if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-	const out: Record<string, unknown> = {};
-	for (const [k, v] of Object.entries(value)) {
-		out[k] = v;
-	}
-	return out;
-}
+import { toPlainRecord } from "../../lib/safeHttpJson.js";
+import {
+	getCopilotByokStatusFromVault,
+	saveCopilotByokKeyInVault,
+} from "./copilotByokVault.js";
 
 function sanitizeCopilotSettingsForClient(
 	rawSettings: unknown,
+	vaultStatus?: { configured: boolean; apiKeyMasked: string | null },
 ): Record<string, unknown> | null {
-	if (!rawSettings || typeof rawSettings !== "object" || Array.isArray(rawSettings)) return null;
-	const source = asPlainRecord(rawSettings);
+	if (!rawSettings || typeof rawSettings !== "object" || Array.isArray(rawSettings)) {
+		if (vaultStatus?.configured) {
+			return {
+				hasByokApiKey: true,
+				apiKeyMasked: vaultStatus.apiKeyMasked,
+			};
+		}
+		return null;
+	}
+	const source = toPlainRecord(rawSettings);
 	const { byokApiKey, ...rest } = source;
 	const result: Record<string, unknown> = { ...rest };
-	if (typeof byokApiKey === "string" && byokApiKey.trim().length > 0) {
+	if (vaultStatus?.configured) {
+		result.hasByokApiKey = true;
+		if (vaultStatus.apiKeyMasked) {
+			result.apiKeyMasked = vaultStatus.apiKeyMasked;
+		}
+	} else if (typeof byokApiKey === "string" && byokApiKey.trim().length > 0) {
+		result.hasByokApiKey = true;
 		result.apiKeyMasked = maskApiKey(byokApiKey.trim());
+	} else {
+		result.hasByokApiKey = false;
 	}
 	return result;
 }
@@ -68,10 +81,10 @@ const granularPermissionsPatchSchema = z
 const copilotSettingsPatchSchema = z
 	.object({
 		trustLevel: z.enum(["confirm_all", "balanced", "autonomous"]).optional(),
-		provider: z.enum(["gemini", "openai", "anthropic", "deepseek", "custom", "groq"]).optional(),
+		provider: z.enum(["gemini", "openai", "anthropic", "deepseek", "custom", "groq", "yandexgpt", "gigachat", "ollama", "local_ollama"]).optional(),
 		model: z.string().max(200).optional(),
 		modelRoutingMode: z.enum(["server_managed", "custom_byok"]).optional(),
-		byokProvider: z.enum(["gemini", "openai", "anthropic", "deepseek", "custom", "groq"]).optional(),
+		byokProvider: z.enum(["gemini", "openai", "anthropic", "deepseek", "custom", "groq", "yandexgpt", "gigachat", "ollama", "local_ollama"]).optional(),
 		byokApiKey: z.string().max(500).optional(),
 		byokModel: z.string().max(200).optional(),
 		byokBaseUrl: z.string().max(500).optional(),
@@ -90,7 +103,8 @@ const copilotSettingsPatchSchema = z
 		autoSaveDrafts: z.boolean().optional(),
 		webSpeechSensitivity: z.enum(["high", "normal", "low"]).optional(),
 		maskPhiData: z.boolean().optional(),
-		apiKeyMasked: z.string().max(200).optional(),
+		hasByokApiKey: z.boolean().optional(),
+		apiKeyMasked: z.string().max(200).nullable().optional(),
 		globalDictationHotkey: z.string().max(100).optional(),
 		autoMicOnAppointmentOpen: z.boolean().optional(),
 		localDropzonePath: z.string().max(500).optional(),
@@ -115,8 +129,8 @@ export async function registerAgentSettingsAndMemoryRoutes(
 		handler: async ({ request, reply }) => {
 			const bodySchema = z
 				.object({
-					provider: z.enum(["gemini", "openai", "anthropic", "deepseek", "custom", "groq"]),
-					apiKey: z.string().min(1, "API-ключ обязателен"),
+					provider: z.enum(["gemini", "openai", "anthropic", "deepseek", "custom", "groq", "yandexgpt", "gigachat", "ollama", "local_ollama"]),
+					apiKey: z.string().optional().default(""),
 					model: z.string().optional(),
 					baseUrl: z.string().optional(),
 				})
@@ -132,8 +146,15 @@ export async function registerAgentSettingsAndMemoryRoutes(
 			}
 
 			const { provider, apiKey, model, baseUrl } = parseResult.data;
+			const isLocalKeylessProvider = provider === "ollama" || provider === "local_ollama";
+			if (!isLocalKeylessProvider && apiKey.trim().length === 0) {
+				return reply.code(400).send({
+					valid: false,
+					message: "API-ключ обязателен для выбранного провайдера",
+				});
+			}
 			if (baseUrl) {
-				const ssrfCheck = await validateSsrfSafeAiBaseUrl(baseUrl);
+				const ssrfCheck = await validateSsrfSafeAiBaseUrl(baseUrl, { provider });
 				if (!ssrfCheck.valid) {
 					return reply.code(400).send({
 						valid: false,
@@ -168,7 +189,7 @@ export async function registerAgentSettingsAndMemoryRoutes(
 					principal.userId || null,
 					tx,
 				);
-				const prefs = asPlainRecord(record?.preferences);
+				const prefs = toPlainRecord(record?.preferences);
 				const memoryFacts = Array.isArray(prefs.copilotMemoryFacts)
 					? prefs.copilotMemoryFacts
 					: [];
@@ -215,7 +236,7 @@ export async function registerAgentSettingsAndMemoryRoutes(
 					principal.userId || null,
 					tx,
 				);
-				const existingPrefs = asPlainRecord(current?.preferences);
+				const existingPrefs = toPlainRecord(current?.preferences);
 				const nextPrefs = {
 					...existingPrefs,
 					copilotMemoryFacts: parseResult.data.memoryFacts,
@@ -256,8 +277,13 @@ export async function registerAgentSettingsAndMemoryRoutes(
 				principal.userId || null,
 				tx,
 			);
-			const prefs = asPlainRecord(record?.preferences);
-			const settings = sanitizeCopilotSettingsForClient(prefs.copilotSettings);
+			const vaultStatus = await getCopilotByokStatusFromVault({
+				organizationId: principal.organizationId,
+				userId: principal.userId || null,
+				tx,
+			});
+			const prefs = toPlainRecord(record?.preferences);
+			const settings = sanitizeCopilotSettingsForClient(prefs.copilotSettings, vaultStatus);
 
 			return {
 				ok: true,
@@ -293,10 +319,32 @@ export async function registerAgentSettingsAndMemoryRoutes(
 				});
 			}
 
-			const { byokApiKey: incomingByokApiKey, apiKeyMasked: _ignoredMasked, ...incomingRest } =
-				parseResult.data.settings;
+			const {
+				byokApiKey: incomingByokApiKey,
+				apiKeyMasked: _ignoredMasked,
+				hasByokApiKey: _ignoredHasKey,
+				...incomingRest
+			} = parseResult.data.settings;
+
+			const current = await getDoctorPreferencesFromDb(
+				principal.organizationId,
+				principal.userId || null,
+				tx,
+			);
+			const existingPrefs = toPlainRecord(current?.preferences);
+			const currentSettings = toPlainRecord(existingPrefs.copilotSettings);
+			const existingProvider =
+				typeof currentSettings.byokProvider === "string"
+					? currentSettings.byokProvider
+					: typeof currentSettings.provider === "string"
+						? currentSettings.provider
+						: undefined;
+			const ssrfProvider = incomingRest.byokProvider ?? incomingRest.provider ?? existingProvider;
+
 			if (typeof incomingRest.byokBaseUrl === "string" && incomingRest.byokBaseUrl.trim().length > 0) {
-				const ssrfCheck = await validateSsrfSafeAiBaseUrl(incomingRest.byokBaseUrl.trim());
+				const ssrfCheck = await validateSsrfSafeAiBaseUrl(incomingRest.byokBaseUrl.trim(), {
+					provider: ssrfProvider,
+				});
 				if (!ssrfCheck.valid) {
 					return reply.code(400).send({
 						error: "ValidationError",
@@ -305,27 +353,39 @@ export async function registerAgentSettingsAndMemoryRoutes(
 				}
 			}
 
-			const current = await getDoctorPreferencesFromDb(
-				principal.organizationId,
-				principal.userId || null,
-				tx,
-			);
-			const existingPrefs = asPlainRecord(current?.preferences);
-			const currentSettings = asPlainRecord(existingPrefs.copilotSettings);
 			const nextCopilotSettings: Record<string, unknown> = {
 				...currentSettings,
 				...incomingRest,
 			};
+			// Гарантия BYOK Vault SSOT: plaintext ключ никогда не остаётся в JSONB doctor_preferences
+			delete nextCopilotSettings.byokApiKey;
+
 			if (typeof incomingByokApiKey === "string") {
-				const trimmedKey = incomingByokApiKey.trim();
-				if (trimmedKey.length > 0) {
-					nextCopilotSettings.byokApiKey = trimmedKey;
-					nextCopilotSettings.apiKeyMasked = maskApiKey(trimmedKey);
+				const vaultSave = await saveCopilotByokKeyInVault({
+					organizationId: principal.organizationId,
+					userId: principal.userId || null,
+					apiKey: incomingByokApiKey,
+					tx,
+				});
+				nextCopilotSettings.hasByokApiKey = vaultSave.configured;
+				if (vaultSave.apiKeyMasked) {
+					nextCopilotSettings.apiKeyMasked = vaultSave.apiKeyMasked;
 				} else {
-					delete nextCopilotSettings.byokApiKey;
 					delete nextCopilotSettings.apiKeyMasked;
 				}
+			} else if (typeof currentSettings.byokApiKey === "string" && currentSettings.byokApiKey.trim().length > 0) {
+				const migrated = await saveCopilotByokKeyInVault({
+					organizationId: principal.organizationId,
+					userId: principal.userId || null,
+					apiKey: currentSettings.byokApiKey,
+					tx,
+				});
+				nextCopilotSettings.hasByokApiKey = migrated.configured;
+				if (migrated.apiKeyMasked) {
+					nextCopilotSettings.apiKeyMasked = migrated.apiKeyMasked;
+				}
 			}
+
 			const nextPrefs = {
 				...existingPrefs,
 				copilotSettings: nextCopilotSettings,
@@ -339,10 +399,15 @@ export async function registerAgentSettingsAndMemoryRoutes(
 				tx,
 			);
 
-			const savedPrefs = asPlainRecord(saved.preferences);
+			const vaultStatus = await getCopilotByokStatusFromVault({
+				organizationId: principal.organizationId,
+				userId: principal.userId || null,
+				tx,
+			});
+			const savedPrefs = toPlainRecord(saved.preferences);
 			return {
 				ok: true,
-				settings: sanitizeCopilotSettingsForClient(savedPrefs.copilotSettings),
+				settings: sanitizeCopilotSettingsForClient(savedPrefs.copilotSettings, vaultStatus),
 			};
 		},
 	});
