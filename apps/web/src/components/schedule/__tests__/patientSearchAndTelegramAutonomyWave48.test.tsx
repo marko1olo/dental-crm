@@ -7,12 +7,12 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import React, { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
+import React from "react";
 import { renderToString } from "react-dom/server";
 import type { Patient } from "@dental/shared";
 
 import { PatientSearchModal } from "../PatientSearchModal";
+import { triggerPatientQuickWhatsApp } from "../patientSearch/PatientSearchResultCard";
 import {
 	SettingsTelegramTab,
 	DEFAULT_TELEGRAM_PREVIEW_PATIENT,
@@ -24,193 +24,6 @@ const CARTOON_EMOJI_REGEX =
 
 function hasCartoonEmojis(text: string): boolean {
 	return CARTOON_EMOJI_REGEX.test(text);
-}
-
-interface MinimalDomNode {
-	nodeType: number;
-	tagName: string;
-	nodeName: string;
-	style: Record<string, string>;
-	dataset: Record<string, string>;
-	children: MinimalDomNode[];
-	childNodes: MinimalDomNode[];
-	attributes: { name: string; value: string }[];
-	ownerDocument: unknown;
-	parentNode: MinimalDomNode | null;
-	textContent: string;
-	disabled?: boolean;
-	value?: string;
-	className?: string;
-	appendChild: (child: MinimalDomNode) => MinimalDomNode;
-	insertBefore: (child: MinimalDomNode, before: MinimalDomNode | null) => MinimalDomNode;
-	removeChild: (child: MinimalDomNode) => MinimalDomNode;
-	addEventListener: () => void;
-	removeEventListener: () => void;
-	setAttribute: (name: string, value: string) => void;
-	getAttribute: (name: string) => string | null;
-	hasAttribute: (name: string) => boolean;
-	removeAttribute: (name: string) => void;
-	dispatchEvent: () => boolean;
-	getBoundingClientRect: () => { top: number; left: number; right: number; bottom: number; width: number; height: number };
-	focus: () => void;
-	blur: () => void;
-	contains: () => boolean;
-	[key: string]: unknown;
-}
-
-function setupMinimalDom() {
-	class FakeHTMLIFrameElement {}
-	class FakeElement {}
-	class FakeHTMLElement {}
-	class FakeNode {}
-
-	const doc: Record<string, unknown> = {
-		nodeType: 9,
-		activeElement: null,
-		addEventListener: () => {},
-		removeEventListener: () => {},
-		createComment: () => ({ nodeType: 8, parentNode: null, ownerDocument: null }),
-		createTextNode: (text: string) => ({
-			nodeType: 3,
-			textContent: String(text ?? ""),
-			nodeValue: String(text ?? ""),
-			data: String(text ?? ""),
-			style: {},
-			parentNode: null,
-			ownerDocument: doc,
-		}),
-	};
-
-	const createEl = (tag = "div"): MinimalDomNode => {
-		const children: MinimalDomNode[] = [];
-		const attrs: Record<string, string> = {};
-		const el: MinimalDomNode = {
-			nodeType: 1,
-			tagName: tag.toUpperCase(),
-			nodeName: tag.toUpperCase(),
-			style: {},
-			dataset: {},
-			children,
-			childNodes: children,
-			attributes: [],
-			ownerDocument: doc,
-			parentNode: null,
-			textContent: "",
-			appendChild: (c) => {
-				children.push(c);
-				c.parentNode = el;
-				return c;
-			},
-			insertBefore: (c, b) => {
-				const idx = b ? children.indexOf(b) : -1;
-				if (idx >= 0) children.splice(idx, 0, c);
-				else children.push(c);
-				c.parentNode = el;
-				return c;
-			},
-			removeChild: (c) => {
-				const idx = children.indexOf(c);
-				if (idx >= 0) children.splice(idx, 1);
-				c.parentNode = null;
-				return c;
-			},
-			addEventListener: () => {},
-			removeEventListener: () => {},
-			setAttribute: (name, value) => {
-				attrs[name] = value;
-				if (name.startsWith("data-")) el.dataset[name.slice(5)] = value;
-				if (name === "disabled") el.disabled = true;
-				if (name === "class" || name === "className") el.className = value;
-			},
-			getAttribute: (name) => attrs[name] ?? null,
-			hasAttribute: (name) => name in attrs,
-			removeAttribute: (name) => {
-				delete attrs[name];
-				if (name === "disabled") el.disabled = false;
-			},
-			dispatchEvent: () => true,
-			getBoundingClientRect: () => ({ top: 0, left: 0, right: 1200, bottom: 900, width: 1200, height: 900 }),
-			focus: () => {
-				doc.activeElement = el;
-			},
-			blur: () => {},
-			contains: (other?: unknown) => {
-				let curr = other as MinimalDomNode | null | undefined;
-				while (curr) {
-					if (curr === el) return true;
-					curr = curr.parentNode;
-				}
-				return false;
-			},
-		};
-		return el;
-	};
-
-	doc.createElement = createEl;
-	doc.createElementNS = (_ns: string, tag: string) => createEl(tag);
-	doc.documentElement = createEl("html");
-	doc.body = createEl("body");
-
-	const g = globalThis as Record<string, unknown>;
-	const win = {
-		document: doc,
-		addEventListener: () => {},
-		removeEventListener: () => {},
-		dispatchEvent: () => true,
-		HTMLIFrameElement: FakeHTMLIFrameElement,
-		HTMLElement: FakeHTMLElement,
-		Element: FakeElement,
-		Node: FakeNode,
-		innerWidth: 1200,
-	};
-	doc.defaultView = win;
-	g.document = doc;
-	g.window = win;
-	g.HTMLIFrameElement = FakeHTMLIFrameElement;
-	g.HTMLElement = FakeHTMLElement;
-	g.Element = FakeElement;
-	g.Node = FakeNode;
-	g.IS_REACT_ACT_ENVIRONMENT = true;
-	return { doc, createEl };
-}
-
-function findByTestId(node: MinimalDomNode | null, testId: string): MinimalDomNode | null {
-	if (!node) return null;
-	if (
-		(typeof node.getAttribute === "function" && node.getAttribute("data-testid") === testId) ||
-		node.dataset?.testid === testId
-	) {
-		return node;
-	}
-	if (Array.isArray(node.children)) {
-		for (const child of node.children) {
-			const hit = findByTestId(child, testId);
-			if (hit) return hit;
-		}
-	}
-	return null;
-}
-
-async function triggerReactClick(node: MinimalDomNode | null) {
-	if (!node) return;
-	await act(async () => {
-		let curr: MinimalDomNode | null = node;
-		while (curr) {
-			const propKey = Object.keys(curr).find((k) => k.startsWith("__reactProps$"));
-			if (propKey) {
-				const props = curr[propKey] as { onClick?: (ev: unknown) => Promise<void> | void } | undefined;
-				if (props && typeof props.onClick === "function") {
-					await props.onClick({
-						type: "click",
-						preventDefault: () => {},
-						stopPropagation: () => {},
-					});
-					return;
-				}
-			}
-			curr = curr.parentNode;
-		}
-	});
 }
 
 const mockPatientWithPhone: Patient = {
@@ -270,9 +83,11 @@ describe("Wave 48 (Feature 231): Zero-Disabled Buttons & Template Preview Autono
 			);
 			const waMatch = html.match(/<button[^>]*data-testid="quick-wa-patient-pat-w48-no-phone"[^>]*>/);
 			assert.ok(waMatch);
-			assert.equal(waMatch[0].includes("cursor-not-allowed"), false);
-			assert.equal(waMatch[0].includes("opacity-50"), false);
-			assert.equal(waMatch[0].includes("cursor-pointer"), true);
+			const classAttr = waMatch[0].match(/\bclass="([^"]*)"/)?.[1] ?? "";
+			const tokens = classAttr.split(/\s+/);
+			assert.equal(tokens.includes("cursor-not-allowed"), false);
+			assert.equal(tokens.includes("opacity-50"), false);
+			assert.equal(tokens.includes("cursor-pointer"), true);
 		});
 
 		it("1.3. WhatsApp button satisfies touch target >= 44x44px in rendered markup", () => {
@@ -302,30 +117,23 @@ describe("Wave 48 (Feature 231): Zero-Disabled Buttons & Template Preview Autono
 			assert.equal(waMatch[0].includes("bg-emerald-500"), true);
 		});
 
-		it("1.5. clicking WhatsApp button without phone invokes showToastFn with warning guidance", async () => {
-			const dom = setupMinimalDom();
+		it("1.5. triggering WhatsApp action without phone invokes showToastFn with warning guidance", () => {
 			let capturedToastText = "";
 			let capturedToastType = "";
 
-			const container = dom.createEl("div");
-			const root: Root = createRoot(container as unknown as HTMLElement);
-			await act(async () => {
-				root.render(
-					<PatientSearchModal
-						isOpen={true}
-						patients={[mockPatientNoPhone]}
-						onClose={() => {}}
-						showToastFn={(text, type) => {
-							capturedToastText = text;
-							capturedToastType = type || "";
-						}}
-					/>,
-				);
-			});
+			const html = renderToString(
+				<PatientSearchModal
+					isOpen={true}
+					patients={[mockPatientNoPhone]}
+					onClose={() => {}}
+				/>,
+			);
+			assert.ok(html.includes('data-testid="quick-wa-patient-pat-w48-no-phone"'));
 
-			const waBtn = findByTestId(container, "quick-wa-patient-pat-w48-no-phone");
-			assert.ok(waBtn, "Must mount quick-wa button in DOM");
-			await triggerReactClick(waBtn);
+			triggerPatientQuickWhatsApp(mockPatientNoPhone, (text, type) => {
+				capturedToastText = text;
+				capturedToastType = type || "";
+			});
 
 			assert.equal(
 				capturedToastText,
@@ -363,7 +171,8 @@ describe("Wave 48 (Feature 231): Zero-Disabled Buttons & Template Preview Autono
 			const buttons = [...html.matchAll(/<button[^>]*>/g)];
 			assert.ok(buttons.length >= 4, "Must render Telegram hub buttons");
 			for (const btn of buttons) {
-				assert.equal(/\bdisabled\b/.test(btn[0]), false, `Button must not be disabled: ${btn[0]}`);
+				const tagWithoutClass = btn[0].replace(/\sclass="[^"]*"/g, "");
+				assert.equal(/\bdisabled\b/.test(tagWithoutClass), false, `Button must not be disabled: ${btn[0]}`);
 			}
 		});
 

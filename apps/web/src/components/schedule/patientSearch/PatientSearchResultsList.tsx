@@ -3,6 +3,7 @@ import { CalendarPlus, Plus, UserX } from "lucide-react";
 import type { Patient } from "@dental/shared";
 import type { QuickPatientSearchResult } from "../patientSearchEngine";
 import { PatientSearchResultCard } from "./PatientSearchResultCard";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface Props {
 	searchResults: QuickPatientSearchResult[];
@@ -35,26 +36,30 @@ export const PatientSearchResultsList: React.FC<Props> = ({
 							{rawQuery ? `По запросу «${rawQuery}» ничего не найдено` : "Проверьте номер телефона или напишите первые буквы фамилии"}
 						</p>
 						<div className="pt-2 flex items-center justify-center gap-2 flex-wrap">
-							<button
+							<DenteButton
 								type="button"
+								variant="secondary"
+								size="md"
 								data-testid="search-modal-empty-quick-btn"
 								onClick={onQuickCreate}
-								className="h-9 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-all shadow-xs cursor-pointer active:scale-95"
+								leftIcon={<Plus className="w-4 h-4" />}
+								className="rounded-xl text-xs font-bold"
 							>
-								<Plus className="w-4 h-4" />
-								<span>Зарегистрировать за 5 сек: «{rawQuery.trim() || "Новый пациент"}»</span>
-							</button>
+								Зарегистрировать за 5 сек: «{rawQuery.trim() || "Новый пациент"}»
+							</DenteButton>
 							{rawQuery.trim() && (
-								<button
+								<DenteButton
 									type="button"
+									variant="primary"
+									size="md"
 									data-testid="search-modal-instant-book-enter-btn"
 									onClick={() => onQuickSubmit()}
-									className="h-9 px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-bold inline-flex items-center gap-1.5 transition-all shadow-xs cursor-pointer active:scale-95"
+									leftIcon={<CalendarPlus className="w-4 h-4" />}
+									className="rounded-xl text-xs font-bold"
 									title="Записать сразу по нажатию клавиши Enter"
 								>
-									<CalendarPlus className="w-4 h-4" />
-									<span>Записать сразу [Enter]</span>
-								</button>
+									Записать сразу [Enter]
+								</DenteButton>
 							)}
 						</div>
 					</div>

@@ -65,7 +65,14 @@ export function useWarrantyExportActions({
 				}),
 			});
 			if (!res.ok) {
-				const errText = await res.text().catch(() => "");
+				let errText = "";
+				try {
+					errText = await res.text();
+				} catch (readErr: unknown) {
+					clientLogger.warn("[useWarrantyExportActions] Не удалось прочитать текст ошибки сервера", readErr, {
+						module: "Warranty",
+					});
+				}
 				clientLogger.error("[useWarrantyExportActions] Не удалось сохранить гарантийный паспорт", {
 					status: res.status,
 					errText,

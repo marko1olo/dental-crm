@@ -5,39 +5,71 @@ import { getDenteAuthHeaders, denteClinicalMutationHeaders } from "../../lib/den
 import { actionFailureToast } from "../../lib/panelStateText";
 import { logger } from "../../utils/logger";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui/DenteButton";
 
 export interface UrgentScheduleRequestsWidgetProps {
 	readonly onBookUrgentRequest?: ((request: UrgentScheduleRequest) => void) | undefined;
+	readonly initialRequests?: readonly UrgentScheduleRequest[] | undefined;
+}
+
+export async function fetchUrgentScheduleRequests(): Promise<UrgentScheduleRequest[]> {
+	const res = await fetch("/api/schedule/urgent-schedule-requests", {
+		credentials: "include",
+		headers: getDenteAuthHeaders(),
+	});
+	if (!res.ok) {
+		throw new Error(`HTTP ${res.status}`);
+	}
+	const data: unknown = await res.json();
+	if (!Array.isArray(data)) {
+		throw new Error("Ответ сервера не является списком обращений");
+	}
+	return data as UrgentScheduleRequest[];
+}
+
+export async function resolveUrgentScheduleRequest(id: string): Promise<Response> {
+	return fetch(`/api/schedule/urgent-schedule-requests/${id}/resolve`, {
+		method: "PATCH",
+		credentials: "include",
+		headers: denteClinicalMutationHeaders({
+			"Idempotency-Key": generateUuidV7(),
+		}),
+	});
+}
+
+export function removeResolvedUrgentRequest(
+	requests: readonly UrgentScheduleRequest[],
+	id: string,
+): UrgentScheduleRequest[] {
+	return requests.filter((r) => r.id !== id);
+}
+
+function readErrorStatus(err: unknown): number | null {
+	if (typeof err !== "object" || err === null) return null;
+	const status = Reflect.get(err, "status");
+	return typeof status === "number" ? status : null;
 }
 
 export function UrgentScheduleRequestsWidget({
 	onBookUrgentRequest,
+	initialRequests,
 }: UrgentScheduleRequestsWidgetProps = {}) {
-	const [requests, setRequests] = useState<UrgentScheduleRequest[]>([]);
-	const [loading, setLoading] = useState(true);
+	const [requests, setRequests] = useState<UrgentScheduleRequest[]>(() =>
+		initialRequests ? [...initialRequests] : [],
+	);
+	const [loading, setLoading] = useState<boolean>(initialRequests === undefined);
 	const [error, setError] = useState<string | null>(null);
 	const [reloadToken, setReloadToken] = useState(0);
 
 	useEffect(() => {
+		if (initialRequests !== undefined) return;
 		let active = true;
 		setLoading(true);
 		setError(null);
-		fetch("/api/schedule/urgent-schedule-requests", {
-			credentials: "include",
-			headers: getDenteAuthHeaders(),
-		})
-			.then(async (res) => {
-				if (!res.ok) {
-					throw new Error(`HTTP ${res.status}`);
-				}
-				return res.json();
-			})
-			.then((data: unknown) => {
+		fetchUrgentScheduleRequests()
+			.then((data) => {
 				if (!active) return;
-				if (!Array.isArray(data)) {
-					throw new Error("Ответ сервера не является списком обращений");
-				}
-				setRequests(data as UrgentScheduleRequest[]);
+				setRequests(data);
 				setLoading(false);
 			})
 			.catch((err) => {
@@ -50,22 +82,13 @@ export function UrgentScheduleRequestsWidget({
 		return () => {
 			active = false;
 		};
-	}, [reloadToken]);
+	}, [reloadToken, initialRequests]);
 
 	const handleResolve = async (id: string) => {
 		try {
-			const res = await fetch(
-				`/api/schedule/urgent-schedule-requests/${id}/resolve`,
-				{
-					method: "PATCH",
-					credentials: "include",
-					headers: denteClinicalMutationHeaders({
-						"Idempotency-Key": generateUuidV7(),
-					}),
-				},
-			);
+			const res = await resolveUrgentScheduleRequest(id);
 			if (res.ok) {
-				setRequests((prev) => prev.filter((r) => r.id !== id));
+				setRequests((prev) => removeResolvedUrgentRequest(prev, id));
 			} else {
 				showToast(
 					actionFailureToast("Ошибка отметки обращения", res.status),
@@ -76,7 +99,7 @@ export function UrgentScheduleRequestsWidget({
 			showToast(
 				actionFailureToast(
 					"Ошибка выполнения операции",
-					(err as { status?: number })?.status ?? null,
+					readErrorStatus(err),
 				),
 				"error",
 			);
@@ -163,8 +186,10 @@ export function UrgentScheduleRequestsWidget({
 						</div>
 					</div>
 					<div className="flex items-center gap-2 pt-1">
-						<button
+						<DenteButton
 							type="button"
+							variant="primary"
+							size="md"
 							onClick={() => {
 								if (onBookUrgentRequest) {
 									onBookUrgentRequest(r);
@@ -172,23 +197,25 @@ export function UrgentScheduleRequestsWidget({
 									showToast(`Срочная запись для «${r.patientName}»`, "info");
 								}
 							}}
-							className="flex-1 min-h-[44px] px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 active:brightness-95 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-xs cursor-pointer"
+							leftIcon={<Flame size={15} className="animate-pulse shrink-0" />}
+							className="flex-1 min-h-[44px] bg-rose-600 hover:bg-rose-700"
 							data-testid={`urgent-request-book-btn-${r.id}`}
 							title="Назначить в расписание (срочно / острая боль)"
 						>
-							<Flame size={15} className="animate-pulse shrink-0" />
-							<span>Записать срочно (острая боль)</span>
-						</button>
-						<button
+							Записать срочно (острая боль)
+						</DenteButton>
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="md"
 							onClick={() => handleResolve(r.id)}
-							className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] font-semibold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0"
+							leftIcon={<Check size={14} className="text-[var(--teal)] shrink-0" />}
+							className="min-h-[44px]"
 							data-testid={`urgent-request-resolve-btn-${r.id}`}
 							title="Отметить обращение решенным"
 						>
-							<Check size={14} className="text-[var(--teal)] shrink-0" />
-							<span>Решено</span>
-						</button>
+							Решено
+						</DenteButton>
 					</div>
 				</div>
 			))}

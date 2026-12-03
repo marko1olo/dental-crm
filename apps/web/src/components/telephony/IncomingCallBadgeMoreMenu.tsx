@@ -40,14 +40,12 @@ export function BadgeMenuBookingActions({
 					type="button"
 					onClick={() => { onCaptureLead(); onClose(); }}
 					aria-busy={isCapturingLead}
+					leftIcon={<UserPlus size={14} className="text-[var(--primary)] shrink-0" />}
 					className="w-full justify-start text-left bg-[var(--primary-soft)] text-[var(--primary)] font-bold border-[var(--line)] mb-1"
 					data-testid="badge-action-capture-lead"
 					title={`Захват в лиды с авторазметкой канала (${callAttribution.channelLabel})`}
 				>
-					<UserPlus size={14} className="text-[var(--primary)] shrink-0" />
-					<span className="truncate">
-						{currentCall?.isLeadCaptured ? "Лид захвачен" : isCapturingLead ? "Захват лида..." : `В лиды: ${callAttribution.channelLabel}`}
-					</span>
+					{currentCall?.isLeadCaptured ? "Лид захвачен" : isCapturingLead ? "Захват лида..." : `В лиды: ${callAttribution.channelLabel}`}
 				</DenteButton>
 			)}
 
@@ -56,11 +54,11 @@ export function BadgeMenuBookingActions({
 				size="sm"
 				type="button"
 				onClick={() => { onQuickBook("today_urgent"); onClose(); }}
+				leftIcon={<Zap size={13} className="text-amber-500" />}
 				className="w-full justify-start text-left hover:bg-amber-50 dark:hover:bg-amber-950/40 text-amber-800 dark:text-amber-200 font-medium"
 				data-testid="badge-action-cito"
 			>
-				<Zap size={13} className="text-amber-500" />
-				<span>Запись: Острая боль ({urgentTime})</span>
+				Запись: Острая боль ({urgentTime})
 			</DenteButton>
 
 			<DenteButton
@@ -68,10 +66,10 @@ export function BadgeMenuBookingActions({
 				size="sm"
 				type="button"
 				onClick={() => { onQuickBook("tomorrow"); onClose(); }}
+				leftIcon={<Calendar size={13} className="text-[var(--primary)]" />}
 				className="w-full justify-start text-left text-[var(--ink)] font-medium"
 			>
-				<Calendar size={13} className="text-[var(--primary)]" />
-				<span>Запись на завтра ({tomorrowTime})</span>
+				Запись на завтра ({tomorrowTime})
 			</DenteButton>
 
 			{upcomingAppointment && (
@@ -81,10 +79,10 @@ export function BadgeMenuBookingActions({
 						size="sm"
 						type="button"
 						onClick={() => { onSendWhatsApp(); onClose(); }}
+						leftIcon={<Send size={13} className="text-emerald-500" />}
 						className="w-full justify-start text-left text-emerald-700 dark:text-emerald-400 font-medium"
 					>
-						<Send size={13} className="text-emerald-500" />
-						<span>Подтвердить визит в WhatsApp</span>
+						Подтвердить визит в WhatsApp
 					</DenteButton>
 
 					<DenteButton
@@ -92,10 +90,10 @@ export function BadgeMenuBookingActions({
 						size="sm"
 						type="button"
 						onClick={() => { onCopySms(); onClose(); }}
+						leftIcon={smsCopied ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} className="text-[var(--muted)]" />}
 						className="w-full justify-start text-left text-[var(--ink)] font-medium"
 					>
-						{smsCopied ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} className="text-[var(--muted)]" />}
-						<span>{smsCopied ? "Текст скопирован" : "Скопировать SMS визита"}</span>
+						{smsCopied ? "Текст скопирован" : "Скопировать SMS визита"}
 					</DenteButton>
 				</>
 			)}
@@ -126,34 +124,74 @@ export function BadgeMenuTelephonyActions({
 }: BadgeMenuTelephonyActionsProps) {
 	return (
 		<>
-			<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onCopyPhone(); onClose(); }} className="w-full justify-start text-left text-[var(--ink)] font-medium">
-				<Copy size={13} className="text-[var(--muted)]" /><span>Копировать номер</span>
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				type="button"
+				onClick={() => { onCopyPhone(); onClose(); }}
+				leftIcon={<Copy size={13} className="text-[var(--muted)]" />}
+				className="w-full justify-start text-left text-[var(--ink)] font-medium"
+			>
+				Копировать номер
 			</DenteButton>
 
 			{isCallAnswered && (
-				<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onToggleTransferPanel(); onClose(); }} className="w-full justify-start text-left text-[var(--ink)] font-medium">
-					<PhoneForwarded size={13} className="text-[var(--primary)]" /><span>Перевод на врача</span>
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					type="button"
+					onClick={() => { onToggleTransferPanel(); onClose(); }}
+					leftIcon={<PhoneForwarded size={13} className="text-[var(--primary)]" />}
+					className="w-full justify-start text-left text-[var(--ink)] font-medium"
+				>
+					Перевод на врача
 				</DenteButton>
 			)}
 
 			{!isKnownPatient && (
-				<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onQuickCreatePatient(); onClose(); }} className="w-full justify-start text-left hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-medium">
-					<UserCheck size={13} className="text-emerald-600" /><span>+ Новый пациент</span>
+				<DenteButton
+					variant="ghost"
+					size="sm"
+					type="button"
+					onClick={() => { onQuickCreatePatient(); onClose(); }}
+					leftIcon={<UserCheck size={13} className="text-emerald-600" />}
+					className="w-full justify-start text-left hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-medium"
+				>
+					+ Новый пациент
 				</DenteButton>
 			)}
 
-			<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onToggleMute(); onClose(); }} className="w-full justify-start text-left text-[var(--ink)] font-medium">
-				{isMuted ? <Volume2 size={13} className="text-[var(--primary)]" /> : <VolumeX size={13} className="text-rose-500" />}
-				<span>{isMuted ? "Включить звук звонка" : "Заглушить звук звонка"}</span>
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				type="button"
+				onClick={() => { onToggleMute(); onClose(); }}
+				leftIcon={isMuted ? <Volume2 size={13} className="text-[var(--primary)]" /> : <VolumeX size={13} className="text-rose-500" />}
+				className="w-full justify-start text-left text-[var(--ink)] font-medium"
+			>
+				{isMuted ? "Включить звук звонка" : "Заглушить звук звонка"}
 			</DenteButton>
 
-			<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onToggleDnd(); onClose(); }} className="w-full justify-start text-left text-[var(--ink)] font-medium">
-				{isDndActive ? <Bell size={13} className="text-[var(--primary)]" /> : <BellOff size={13} className="text-rose-500" />}
-				<span>{isDndActive ? "Выключить режим DND" : "Включить «Не беспокоить» (DND)"}</span>
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				type="button"
+				onClick={() => { onToggleDnd(); onClose(); }}
+				leftIcon={isDndActive ? <Bell size={13} className="text-[var(--primary)]" /> : <BellOff size={13} className="text-rose-500" />}
+				className="w-full justify-start text-left text-[var(--ink)] font-medium"
+			>
+				{isDndActive ? "Выключить режим DND" : "Включить «Не беспокоить» (DND)"}
 			</DenteButton>
 
-			<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onToggleOutcomePanel(); onClose(); }} className="w-full justify-start text-left text-[var(--ink)] font-medium">
-				<Check size={13} className="text-[var(--primary)]" /><span>Фиксация исхода</span>
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				type="button"
+				onClick={() => { onToggleOutcomePanel(); onClose(); }}
+				leftIcon={<Check size={13} className="text-[var(--primary)]" />}
+				className="w-full justify-start text-left text-[var(--ink)] font-medium"
+			>
+				Фиксация исхода
 			</DenteButton>
 
 			{onRecordOutcome && (
@@ -162,18 +200,26 @@ export function BadgeMenuTelephonyActions({
 					size="sm"
 					type="button"
 					onClick={() => { onRecordOutcome("callback_15m"); onClose(); }}
+					leftIcon={<Clock size={13} className="text-amber-500" />}
 					className="w-full justify-start text-left hover:bg-amber-50 dark:hover:bg-amber-950/40 text-amber-700 dark:text-amber-300 font-medium"
 					data-testid="badge-action-callback-15m"
 					title="Перезвонить через 15 минут (быстрая фиксация)"
 				>
-					<Clock size={13} className="text-amber-500" /><span>Перезвонить через 15 мин</span>
+					Перезвонить через 15 мин
 				</DenteButton>
 			)}
 
 			<div className="my-1 border-t border-[var(--line,#e2e8f0)]" />
 
-			<DenteButton variant="ghost" size="sm" type="button" onClick={() => { onOpenFullPatientView(); onClose(); }} className="w-full justify-start text-left text-[var(--primary)] font-medium">
-				<ExternalLink size={13} /><span>Открыть в общем списке</span>
+			<DenteButton
+				variant="ghost"
+				size="sm"
+				type="button"
+				onClick={() => { onOpenFullPatientView(); onClose(); }}
+				leftIcon={<ExternalLink size={13} />}
+				className="w-full justify-start text-left text-[var(--primary)] font-medium"
+			>
+				Открыть в общем списке
 			</DenteButton>
 		</>
 	);

@@ -22,7 +22,7 @@ export interface OverdraftValidationItem {
 
 function readOptionalStringProp(obj: object, key: string): string | null {
 	if (!(key in obj)) return null;
-	const value = (obj as Record<string, unknown>)[key];
+	const value: unknown = Reflect.get(obj, key);
 	return typeof value === "string" ? value : null;
 }
 

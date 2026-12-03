@@ -174,11 +174,10 @@ export const PediatricBraveryDiplomaModal: React.FC<PediatricBraveryDiplomaModal
 						variant="ghost"
 						size="sm"
 						onClick={onClose}
+						leftIcon={<X className="h-5 w-5" />}
 						className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] h-8 w-8 rounded-full p-0"
 						aria-label="Закрыть"
-					>
-						<X className="h-5 w-5" />
-					</DenteButton>
+					/>
 				</div>
 
 				<PediatricBraveryDiplomaPreview

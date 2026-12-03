@@ -4,6 +4,7 @@
 
 import { useCallback } from "react";
 import type { Appointment, Dashboard } from "@dental/shared";
+import { clientLogger } from "../../../../services/logging/clientLogger";
 import { showToast } from "../../../GlobalToast";
 import {
   checkAppointmentResourceCollision,
@@ -132,7 +133,9 @@ export function useAppointmentDurationAndShift(
 
       const messageText = `Здравствуйте, ${pName}! Ваш прием в клинике перенесен на ${formattedNewStart}. Ждем Вас!`;
       if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-        void navigator.clipboard.writeText(messageText).catch(() => {});
+        void navigator.clipboard.writeText(messageText).catch((err: unknown) => {
+          clientLogger.warn("[useAppointmentDurationAndShift] Clipboard write failed", err);
+        });
       }
 
       if (typeof onAppointmentMove === "function") {

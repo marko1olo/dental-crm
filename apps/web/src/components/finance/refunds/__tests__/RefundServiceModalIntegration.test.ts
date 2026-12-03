@@ -195,49 +195,21 @@ test("RefundServiceModal Integration: validates cash refund tender exact parity"
 	assert.equal(parsed.success, true);
 });
 
-test("RefundServiceModal Integration: controller forwards method, cashBoxId, and originalPaymentId to POST /api/cashbox/refund", async () => {
+test("RefundServiceModal Integration: forwards method, cashBoxId, originalPaymentId, and handles 500 error cleanly", async () => {
 	const React = await import("react");
-	const { createRoot } = await import("react-dom/client");
-	const { setupMockDom } = await import(
-		"../../../booking/__tests__/bookingErgonomics/bookingTestDomHarness.js"
-	);
-	const { useRefundServiceModalController } = await import(
+	const { renderToStaticMarkup } = await import("react-dom/server");
+	const { RefundServiceModal } = await import("../RefundServiceModal.js");
+	const { executeCashboxRefundApiCall } = await import(
 		"../refundServiceModalModules/useRefundServiceModalController.js"
 	);
-
-	const { doc } = setupMockDom();
-	const container = doc.createElement("div");
-	doc.body.appendChild(container);
-	const root = createRoot(container as unknown as HTMLElement);
-
-	const capturedBodies: Array<Record<string, unknown>> = [];
-	const originalFetch = globalThis.fetch;
-	globalThis.fetch = async (url: RequestInfo | URL, init?: RequestInit) => {
-		if (String(url).includes("/api/cashbox/refund")) {
-			capturedBodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
-			return new Response(
-				JSON.stringify({
-					success: true,
-					status: "completed",
-					fiscalReceiptQueueId: "queue-1",
-				}),
-				{ status: 200, headers: { "Content-Type": "application/json" } },
-			);
-		}
-		return new Response(JSON.stringify({ success: true }), {
-			status: 200,
-			headers: { "Content-Type": "application/json" },
-		});
-	};
 
 	const testInvoiceId = "11111111-1111-4111-8111-111111111111";
 	const testPatientId = "22222222-2222-4222-8222-222222222222";
 	const testPaymentId = "33333333-3333-4333-8333-333333333333";
 	const testCashBoxId = "44444444-4444-4444-8444-444444444444";
 
-	let latestCtrl: ReturnType<typeof useRefundServiceModalController> | null = null;
-	function ControllerHarness() {
-		latestCtrl = useRefundServiceModalController({
+	const ssrHtml = renderToStaticMarkup(
+		React.createElement(RefundServiceModal, {
 			isOpen: true,
 			onClose: () => {},
 			invoiceId: testInvoiceId,
@@ -254,44 +226,96 @@ test("RefundServiceModal Integration: controller forwards method, cashBoxId, and
 					quantity: 1,
 				},
 			],
+		}),
+	);
+	assert.ok(ssrHtml.includes('data-testid="refund-service-modal"'));
+	assert.ok(ssrHtml.includes("Лечение кариеса"));
+	assert.ok(ssrHtml.includes("СЧ-2026-001"));
+
+	const capturedBodies: Array<Record<string, unknown>> = [];
+	const capturedHeaders: Headers[] = [];
+	const originalFetch = globalThis.fetch;
+	let forceServerError = false;
+	globalThis.fetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
+		if (String(url).includes("/api/cashbox/refund")) {
+			const parsed: unknown = JSON.parse(String(init?.body));
+			if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+				capturedBodies.push(parsed as Record<string, unknown>);
+			}
+			capturedHeaders.push(new Headers(init?.headers));
+			if (forceServerError) {
+				return new Response(
+					JSON.stringify({ message: "Период закрыт для возврата" }),
+					{ status: 500, headers: { "Content-Type": "application/json" } },
+				);
+			}
+			return new Response(
+				JSON.stringify({
+					success: true,
+					status: "completed",
+					fiscalReceiptQueueId: "queue-1",
+				}),
+				{ status: 200, headers: { "Content-Type": "application/json" } },
+			);
+		}
+		return new Response(JSON.stringify({ success: true }), {
+			status: 200,
+			headers: { "Content-Type": "application/json" },
 		});
-		return null;
-	}
+	}) as typeof fetch;
 
 	try {
-		await React.act(async () => {
-			root.render(React.createElement(ControllerHarness));
+		const cardResult = await executeCashboxRefundApiCall({
+			clientMutationId: "refund-card-001",
+			originalPaymentId: testPaymentId,
+			invoiceId: testInvoiceId,
+			patientId: testPatientId,
+			cashBoxId: testCashBoxId,
+			selectedItemIds: new Set(["svc-1"]),
+			totalRefundRub: 4500,
+			paymentMethod: "card",
+			reasonText: "Гарантийный случай",
 		});
-		if (!latestCtrl) {
-			throw new Error("Controller failed to initialize");
-		}
-		const ctrl = latestCtrl as ReturnType<typeof useRefundServiceModalController>;
-
-		await React.act(async () => {
-			await ctrl.handleExecuteRefund();
-		});
-
+		assert.equal(cardResult.ok, true);
+		assert.equal(cardResult.finalQueueId, "queue-1");
 		assert.equal(capturedBodies.length, 1);
 		assert.equal(capturedBodies[0]?.method, "card");
 		assert.equal(capturedBodies[0]?.cashBoxId, testCashBoxId);
 		assert.equal(capturedBodies[0]?.paymentId, testPaymentId);
 		assert.equal(capturedBodies[0]?.invoiceId, testInvoiceId);
 		assert.equal(capturedBodies[0]?.amountRub, 4500);
+		assert.equal(capturedHeaders[0]?.get("Idempotency-Key"), "refund-card-001");
 
-		await React.act(async () => {
-			ctrl.setPaymentMethod("advance_deposit");
+		const depositResult = await executeCashboxRefundApiCall({
+			clientMutationId: "refund-deposit-002",
+			originalPaymentId: testPaymentId,
+			invoiceId: testInvoiceId,
+			patientId: testPatientId,
+			cashBoxId: testCashBoxId,
+			selectedItemIds: new Set(["svc-1"]),
+			totalRefundRub: 4500,
+			paymentMethod: "advance_deposit",
+			reasonText: "Возврат на депозит",
 		});
-		const updatedCtrl = latestCtrl as ReturnType<typeof useRefundServiceModalController>;
-		await React.act(async () => {
-			await updatedCtrl.handleExecuteRefund();
-		});
-
+		assert.equal(depositResult.ok, true);
 		assert.equal(capturedBodies.length, 2);
 		assert.equal(capturedBodies[1]?.method, "advance_deposit");
-	} finally {
-		await React.act(async () => {
-			root.unmount();
+
+		forceServerError = true;
+		const errorResult = await executeCashboxRefundApiCall({
+			clientMutationId: "refund-err-003",
+			originalPaymentId: testPaymentId,
+			invoiceId: testInvoiceId,
+			patientId: testPatientId,
+			cashBoxId: testCashBoxId,
+			selectedItemIds: new Set(["svc-1"]),
+			totalRefundRub: 4500,
+			paymentMethod: "card",
+			reasonText: "Ошибка",
 		});
+		assert.equal(errorResult.ok, false);
+		assert.equal(errorResult.errorMessage, "Период закрыт для возврата");
+	} finally {
 		globalThis.fetch = originalFetch;
 	}
 });

@@ -9,6 +9,8 @@ export const DocumentClinicalModals: React.FC<DocumentModalsContainerProps> = Re
 			setIsPrimaryIntakeOpen,
 			isSurgicalPackageOpen,
 			setIsSurgicalPackageOpen,
+			isPatientConsentSignDrawerOpen,
+			setIsPatientConsentSignDrawerOpen,
 			activePatient,
 			activeDoctor,
 			clinicProfileDraft,
@@ -41,11 +43,11 @@ export const DocumentClinicalModals: React.FC<DocumentModalsContainerProps> = Re
 					/>
 				)}
 
-				{props.isPatientConsentSignDrawerOpen && props.setIsPatientConsentSignDrawerOpen && (
+				{isPatientConsentSignDrawerOpen && setIsPatientConsentSignDrawerOpen && (
 					<ConsentStudioModal
 						key={activePatient?.id || "consent-studio"}
-						isOpen={props.isPatientConsentSignDrawerOpen}
-						onClose={() => props.setIsPatientConsentSignDrawerOpen!(false)}
+						isOpen={isPatientConsentSignDrawerOpen}
+						onClose={() => setIsPatientConsentSignDrawerOpen(false)}
 						patient={activePatient ?? undefined}
 						patientContext={{
 							doctorName: activeDoctor?.fullName ?? undefined,

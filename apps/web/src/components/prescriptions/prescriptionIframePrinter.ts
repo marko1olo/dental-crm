@@ -37,7 +37,9 @@ export function printHtmlViaDetachedIframe(printHtml: string): void {
 							if (document.body.contains(printFrame)) {
 								document.body.removeChild(printFrame);
 							}
-						} catch {}
+						} catch (cleanupErr: unknown) {
+							clientLogger.warn("[PrescriptionPrint] iframe cleanup notice:", cleanupErr);
+						}
 					}, 1000);
 				}
 			}, 250);

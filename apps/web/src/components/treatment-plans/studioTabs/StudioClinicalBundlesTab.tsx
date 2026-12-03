@@ -169,24 +169,24 @@ export const StudioClinicalBundlesTab: React.FC<StudioClinicalBundlesTabProps> =
 									variant="ghost"
 									size="sm"
 									onClick={() => toggleExpand(bundle.id)}
+									rightIcon={isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
 									className="!px-1 text-xs text-[var(--muted)] hover:text-[var(--ink)]"
 								>
-									<span>{isExpanded ? "Скрыть состав" : "Состав пакета"}</span>
-									{isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+									{isExpanded ? "Скрыть состав" : "Состав пакета"}
 								</DenteButton>
 
 								<DenteButton
 									variant="secondary"
 									size="sm"
 									onClick={() => handleAdd(bundle)}
+									leftIcon={isRecent ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5 text-[var(--primary)]" />}
 									className={
 										isRecent
 											? "!bg-[var(--primary-soft)] !text-[var(--primary)] !border-[var(--primary)]/40 font-bold"
 											: "font-bold"
 									}
 								>
-									{isRecent ? <Check className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5 text-[var(--primary)]" />}
-									<span>{isRecent ? "Добавлено" : "+ Включить в план"}</span>
+									{isRecent ? "Добавлено" : "+ Включить в план"}
 								</DenteButton>
 							</div>
 						</div>

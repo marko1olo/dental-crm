@@ -22,15 +22,13 @@ export function CallAudioTranscriptView({
 					type="button"
 					onClick={onToggleShowTranscript}
 					data-testid="audio-transcript-toggle"
+					leftIcon={<Sparkles size={14} className="text-[var(--warning,#f59e0b)]" />}
 					className="min-h-[44px] sm:min-h-[32px] text-xs font-bold text-[var(--ink)] hover:text-[var(--primary)]"
 					aria-expanded={showTranscript}
 				>
-					<Sparkles size={14} className="text-[var(--warning,#f59e0b)]" />
-					<span>
-						{showTranscript
-							? "Скрыть расшифровку речи"
-							: "Показать расшифровку речи (AI STT)"}
-					</span>
+					{showTranscript
+						? "Скрыть расшифровку речи"
+						: "Показать расшифровку речи (AI STT)"}
 				</DenteButton>
 
 				{showTranscript && transcriptUtterances.length > 0 && (
@@ -39,15 +37,11 @@ export function CallAudioTranscriptView({
 						size="sm"
 						type="button"
 						onClick={onCopyTranscript}
+						leftIcon={copiedTranscript ? <Check size={14} className="text-[var(--primary)]" /> : <Copy size={14} />}
 						className="min-h-[44px] sm:min-h-[32px] text-xs font-bold"
 						title="Скопировать текст диалога"
 					>
-						{copiedTranscript ? (
-							<Check size={14} className="text-[var(--primary)]" />
-						) : (
-							<Copy size={14} />
-						)}
-						<span>{copiedTranscript ? "Скопировано" : "Копировать"}</span>
+						{copiedTranscript ? "Скопировано" : "Копировать"}
 					</DenteButton>
 				)}
 			</div>

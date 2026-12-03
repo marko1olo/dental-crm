@@ -37,16 +37,19 @@ export const PrescriptionWorkspaceFooter: React.FC<PrescriptionWorkspaceFooterPr
 					data-testid="med-rx-copy-patient-btn"
 					title="Скопировать схему приёма и памятку для отправки пациенту в WhatsApp/Telegram"
 					onClick={onCopyPatientMemo}
+					leftIcon={
+						isMemoCopied ? (
+							<Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+						) : (
+							<Copy className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
+						)
+					}
 					className="min-h-[44px] px-2.5 sm:px-3.5 rounded-xl text-xs font-semibold shadow-2xs active:scale-[0.98]"
 				>
 					{isMemoCopied ? (
-						<>
-							<Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-							<span className="text-emerald-600 truncate">Скопировано</span>
-						</>
+						<span className="text-emerald-600 truncate">Скопировано</span>
 					) : (
 						<>
-							<Copy className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
 							<span className="hidden sm:inline">Скопировать для пациента</span>
 							<span className="sm:hidden text-[11px]">Копия</span>
 						</>
@@ -58,9 +61,9 @@ export const PrescriptionWorkspaceFooter: React.FC<PrescriptionWorkspaceFooterPr
 					size="md"
 					data-testid="print-prescription-btn"
 					onClick={onPrint}
+					leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />}
 					className="min-h-[44px] px-2.5 sm:px-3.5 rounded-xl text-xs font-semibold shadow-2xs active:scale-[0.98]"
 				>
-					<Printer className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
 					<span className="hidden sm:inline">Печать рецепта (А5)</span>
 					<span className="sm:hidden text-[11px]">Рецепт</span>
 				</DenteButton>
@@ -70,9 +73,9 @@ export const PrescriptionWorkspaceFooter: React.FC<PrescriptionWorkspaceFooterPr
 					size="md"
 					data-testid="print-patient-memo-btn"
 					onClick={onPrint}
+					leftIcon={<Printer className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />}
 					className="min-h-[44px] px-2.5 sm:px-3.5 rounded-xl text-xs font-semibold shadow-2xs active:scale-[0.98]"
 				>
-					<Printer className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
 					<span className="hidden sm:inline">Печать памятки</span>
 					<span className="sm:hidden text-[11px]">Памятка</span>
 				</DenteButton>
@@ -86,20 +89,13 @@ export const PrescriptionWorkspaceFooter: React.FC<PrescriptionWorkspaceFooterPr
 					size="lg"
 					data-testid="insert-to-diary-btn"
 					onClick={onIssueAndInsert}
+					leftIcon={<Check className="w-4 h-4 shrink-0" />}
+					rightIcon={!isInsertedToDiary ? <ChevronRight className="w-3.5 h-3.5 opacity-80 shrink-0" /> : undefined}
 					className="w-full sm:w-auto min-h-[48px] sm:min-h-[44px] px-6 py-2.5 rounded-xl font-bold text-xs active:scale-[0.98] shadow-sm"
 				>
-					{isInsertedToDiary ? (
-						<>
-							<Check className="w-4 h-4 shrink-0" />
-							<span>Рецепт внесен в карту приёма</span>
-						</>
-					) : (
-						<>
-							<Check className="w-4 h-4 shrink-0" />
-							<span>Выписать рецепт и внести в карту приёма</span>
-							<ChevronRight className="w-3.5 h-3.5 opacity-80 shrink-0" />
-						</>
-					)}
+					{isInsertedToDiary
+						? "Рецепт внесен в карту приёма"
+						: "Выписать рецепт и внести в карту приёма"}
 				</DenteButton>
 			</div>
 		</footer>

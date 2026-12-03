@@ -4,6 +4,7 @@
  */
 
 import { useEffect, useRef } from "react";
+import { clientLogger } from "../../services/logging/clientLogger";
 import type { PrescriptionModalProps } from "./PrescriptionModal";
 import { fetchPatientPrescriptions } from "./prescriptionApiClient";
 import { usePrescriptionActions } from "./usePrescriptionActions";
@@ -100,7 +101,11 @@ export function usePrescriptionCockpit(props: PrescriptionModalProps) {
 		}
 		if (!prevIsOpenRef.current) {
 			meta.resetFormMeta(meta.activeForm);
-			if (patient?.id) fetchPatientPrescriptions(patient.id).catch(() => {});
+			if (patient?.id) {
+				fetchPatientPrescriptions(patient.id).catch((err: unknown) => {
+					clientLogger.warn("[usePrescriptionCockpit] Failed to fetch patient prescriptions", err);
+				});
+			}
 		}
 		prevIsOpenRef.current = true;
 	}, [

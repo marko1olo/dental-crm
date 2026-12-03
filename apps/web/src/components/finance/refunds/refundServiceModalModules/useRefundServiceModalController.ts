@@ -23,6 +23,158 @@ import type {
 import { DEFAULT_CLINIC_INFO, DEFAULT_FALLBACK_SERVICES } from "./refundConstants";
 import { buildRefundFiscalPayload, mapServicesToRefundableItems } from "./refundUtils";
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readOptionalString(record: Record<string, unknown>, key: string): string | undefined {
+	const value = Reflect.get(record, key);
+	return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+function readOptionalStringOrNumber(record: Record<string, unknown>, key: string): string | undefined {
+	const value = Reflect.get(record, key);
+	if (typeof value === "string" && value.length > 0) return value;
+	if (typeof value === "number" && Number.isFinite(value)) return String(value);
+	return undefined;
+}
+
+export interface BuildCashboxRefundRequestBodyParams {
+	readonly clientMutationId: string;
+	readonly originalPaymentId?: string | undefined;
+	readonly invoiceId: string;
+	readonly patientId: string;
+	readonly cashBoxId?: string | undefined;
+	readonly selectedItemIds: ReadonlySet<string>;
+	readonly totalRefundRub: number;
+	readonly paymentMethod: RefundPaymentMethod;
+	readonly reasonText: string;
+}
+
+export function buildCashboxRefundRequestBody(params: BuildCashboxRefundRequestBodyParams) {
+	const {
+		clientMutationId,
+		originalPaymentId,
+		invoiceId,
+		patientId,
+		cashBoxId,
+		selectedItemIds,
+		totalRefundRub,
+		paymentMethod,
+		reasonText,
+	} = params;
+
+	const isPaymentUuid = UUID_REGEX.test(originalPaymentId || "");
+	const isInvoiceUuid = UUID_REGEX.test(invoiceId || "");
+	const isPatientUuid = UUID_REGEX.test(patientId || "");
+	const isCashBoxUuid = UUID_REGEX.test(cashBoxId || "");
+	const selectedUuidItemIds = Array.from(selectedItemIds).filter((id) => UUID_REGEX.test(id));
+	const methodLabel =
+		paymentMethod === "cash"
+			? "наличные"
+			: paymentMethod === "sbp"
+				? "СБП (QR)"
+				: paymentMethod === "advance_deposit"
+					? "авансовый депозит"
+					: "безналично (карта)";
+
+	return {
+		...(isPaymentUuid && originalPaymentId ? { paymentId: originalPaymentId } : {}),
+		...(isInvoiceUuid && invoiceId ? { invoiceId } : {}),
+		...(isPatientUuid && patientId ? { patientId } : {}),
+		...(isCashBoxUuid && cashBoxId ? { cashBoxId } : {}),
+		...(selectedUuidItemIds.length > 0 ? { refundedItemIds: selectedUuidItemIds } : {}),
+		amountRub: totalRefundRub,
+		method: paymentMethod,
+		reasonText: `${reasonText} [Способ возврата: ${methodLabel}]`.slice(0, 500),
+		cashierFullName: "Кассир-администратор",
+		clientMutationId,
+	};
+}
+
+export interface ExecuteCashboxRefundResult {
+	readonly ok: boolean;
+	readonly isOffline: boolean;
+	readonly finalFnSerial?: string | undefined;
+	readonly finalDocNumber?: string | undefined;
+	readonly finalFiscalSign?: string | undefined;
+	readonly finalOfdUrl?: string | undefined;
+	readonly finalQueueId?: string | undefined;
+	readonly errorMessage?: string | undefined;
+}
+
+export async function executeCashboxRefundApiCall(
+	params: BuildCashboxRefundRequestBodyParams & { readonly fnSerial?: string | undefined },
+): Promise<ExecuteCashboxRefundResult> {
+	const headers = denteClinicalMutationHeaders({
+		"Content-Type": "application/json",
+		"Idempotency-Key": params.clientMutationId,
+	});
+	const refundCashboxPayload = buildCashboxRefundRequestBody(params);
+
+	const res = await fetch("/api/cashbox/refund", {
+		method: "POST",
+		headers,
+		body: JSON.stringify(refundCashboxPayload),
+	});
+
+	if (res.ok) {
+		const rawData: unknown = await res.json();
+		const resData = isPlainRecord(rawData) ? rawData : {};
+		const status = readOptionalString(resData, "status");
+		const isOffline = status === "hardware_offline";
+		const finalQueueId =
+			readOptionalString(resData, "fiscalReceiptQueueId") ||
+			readOptionalString(resData, "refundQueueId") ||
+			readOptionalString(resData, "queueId") ||
+			params.clientMutationId;
+		const finalFnSerial = readOptionalString(resData, "fnSerial") || params.fnSerial || undefined;
+		const finalDocNumber =
+			readOptionalStringOrNumber(resData, "fiscalDocumentNumber") ||
+			readOptionalString(resData, "fiscalReceiptNumber");
+		const finalFiscalSign = readOptionalString(resData, "fiscalSign");
+		const finalOfdUrl = readOptionalString(resData, "ofdVerificationUrl");
+		return {
+			ok: true,
+			isOffline,
+			finalFnSerial,
+			finalDocNumber,
+			finalFiscalSign,
+			finalOfdUrl,
+			finalQueueId,
+		};
+	}
+
+	let errData: Record<string, unknown> = {};
+	try {
+		const parsedErr: unknown = await res.json();
+		if (isPlainRecord(parsedErr)) {
+			errData = parsedErr;
+		}
+	} catch (parseErr) {
+		clientLogger.warn("[useRefundServiceModalController] Error JSON parse failed", {
+			status: res.status,
+			error: String(parseErr),
+		}, { module: "Finance" });
+	}
+	clientLogger.warn("[useRefundServiceModalController] /api/cashbox/refund returned error status", {
+		status: res.status,
+		errData,
+	}, { module: "Finance" });
+	const rawMessage = Reflect.get(errData, "message");
+	const errMsg =
+		typeof rawMessage === "string" && rawMessage.trim()
+			? rawMessage
+			: `Не удалось оформить возврат (HTTP ${res.status})`;
+	return {
+		ok: false,
+		isOffline: false,
+		errorMessage: errMsg,
+	};
+}
+
 export function useRefundServiceModalController(props: RefundServiceModalProps) {
 	const {
 		invoiceId,
@@ -141,79 +293,27 @@ export function useRefundServiceModalController(props: RefundServiceModalProps) 
 		let refundSucceeded = false;
 
 		try {
-			const headers = denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-				"Idempotency-Key": clientMutationId,
-			});
-
-			const isPaymentUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(originalPaymentId || "");
-			const isInvoiceUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(invoiceId || "");
-			const isPatientUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(patientId || "");
-			const isCashBoxUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cashBoxId || "");
-			const selectedUuidItemIds = Array.from(selectedItemIds).filter((id) =>
-				/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id),
-			);
-			const methodLabel =
-				paymentMethod === "cash"
-					? "наличные"
-					: paymentMethod === "sbp"
-						? "СБП (QR)"
-						: paymentMethod === "advance_deposit"
-							? "авансовый депозит"
-							: "безналично (карта)";
-
-			const refundCashboxPayload = {
-				...(isPaymentUuid && originalPaymentId ? { paymentId: originalPaymentId } : {}),
-				...(isInvoiceUuid && invoiceId ? { invoiceId } : {}),
-				...(isPatientUuid && patientId ? { patientId } : {}),
-				...(isCashBoxUuid && cashBoxId ? { cashBoxId } : {}),
-				...(selectedUuidItemIds.length > 0 ? { refundedItemIds: selectedUuidItemIds } : {}),
-				amountRub: calculation.totalRefundRub,
-				method: paymentMethod,
-				reasonText: `${reasonText} [Способ возврата: ${methodLabel}]`.slice(0, 500),
-				cashierFullName: "Кассир-администратор",
+			const apiResult = await executeCashboxRefundApiCall({
 				clientMutationId,
-			};
-
-			const res = await fetch("/api/cashbox/refund", {
-				method: "POST",
-				headers,
-				body: JSON.stringify(refundCashboxPayload),
+				originalPaymentId,
+				invoiceId,
+				patientId,
+				cashBoxId,
+				selectedItemIds,
+				totalRefundRub: calculation.totalRefundRub,
+				paymentMethod,
+				reasonText,
+				fnSerial,
 			});
 
-			if (res.ok) {
+			if (apiResult.ok) {
 				refundSucceeded = true;
-				const resData = (await res.json()) as {
-					success?: boolean;
-					replayed?: boolean;
-					refundQueueId?: string;
-					fiscalReceiptQueueId?: string;
-					queueId?: string;
-					status?: string;
-					originalReceiptNumber?: string;
-					fnSerial?: string;
-					fiscalDocumentNumber?: string | number;
-					fiscalReceiptNumber?: string;
-					fiscalSign?: string;
-					ofdVerificationUrl?: string;
-					totalRefundRub?: string;
-				};
-				isOffline = resData.status === "hardware_offline";
-				finalQueueId = resData.fiscalReceiptQueueId || resData.refundQueueId || resData.queueId || clientMutationId;
-				if (resData.fnSerial) {
-					finalFnSerial = resData.fnSerial;
-				}
-				if (resData.fiscalDocumentNumber != null) {
-					finalDocNumber = String(resData.fiscalDocumentNumber);
-				} else if (resData.fiscalReceiptNumber != null) {
-					finalDocNumber = String(resData.fiscalReceiptNumber);
-				}
-				if (resData.fiscalSign != null) {
-					finalFiscalSign = String(resData.fiscalSign);
-				}
-				if (resData.ofdVerificationUrl) {
-					finalOfdUrl = resData.ofdVerificationUrl;
-				}
+				isOffline = apiResult.isOffline;
+				finalQueueId = apiResult.finalQueueId;
+				finalFnSerial = apiResult.finalFnSerial;
+				finalDocNumber = apiResult.finalDocNumber;
+				finalFiscalSign = apiResult.finalFiscalSign;
+				finalOfdUrl = apiResult.finalOfdUrl;
 
 				if (isOffline) {
 					showToast("ККТ временно офлайн: чек возврата поставлен в серверную очередь ОФД", "warning");
@@ -228,24 +328,7 @@ export function useRefundServiceModalController(props: RefundServiceModalProps) 
 					paymentMethod,
 				});
 			} else {
-				let errData: Record<string, unknown> = {};
-				try {
-					errData = (await res.json()) as Record<string, unknown>;
-				} catch (parseErr) {
-					clientLogger.warn("[useRefundServiceModalController] Error JSON parse failed", {
-						status: res.status,
-						error: String(parseErr),
-					}, { module: "Finance" });
-				}
-				clientLogger.warn("[useRefundServiceModalController] /api/cashbox/refund returned error status", {
-					status: res.status,
-					errData,
-				}, { module: "Finance" });
-				const errMsg =
-					typeof errData.message === "string" && errData.message.trim()
-						? errData.message
-						: `Не удалось оформить возврат (HTTP ${res.status})`;
-				showToast(errMsg, "error");
+				showToast(apiResult.errorMessage || "Не удалось оформить возврат", "error");
 			}
 		} catch (fetchErr) {
 			clientLogger.warn("[useRefundServiceModalController] Network error during refund fiscalization", fetchErr, {

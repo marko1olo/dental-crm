@@ -112,12 +112,11 @@ export const PerioStudioHeader: React.FC<PerioStudioHeaderProps> = React.memo(({
 						size="md"
 						onClick={onClose}
 						data-testid="perio-modal-close-btn"
+						leftIcon={<X className="w-4 h-4" />}
 						className="min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] sm:h-9 sm:w-9 !px-0 shrink-0 rounded-xl text-[var(--muted)] hover:text-[var(--ink)] ml-auto sm:ml-0 perio-close-btn"
 						aria-label={isModal ? "Закрыть" : "Свернуть перио-карту"}
 						title={isModal ? "Закрыть" : "Свернуть перио-карту"}
-					>
-						<X className="w-4 h-4" />
-					</DenteButton>
+					/>
 				)}
 			</div>
 		</div>

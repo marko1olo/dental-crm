@@ -6,7 +6,9 @@ import {
 	Filter,
 	X,
 } from "lucide-react";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
 import { useWebsocket } from "../../hooks/useWebsocket";
@@ -38,13 +40,17 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
 }) => {
 	const [isOpen, setIsOpen] = useState(false);
 	const [livePlanEvents, setLivePlanEvents] = useState<PatientNotificationItem[]>([]);
+	const [popoverPos, setPopoverPos] = useState<{ top: number; right: number } | null>(null);
 	const seenWsKeysRef = useRef<Set<string>>(new Set());
 	const popoverRef = useRef<HTMLDivElement | null>(null);
+	const portalRef = useRef<HTMLDivElement | null>(null);
 
 	const wsUrl = useMemo(() => {
 		if (typeof window === "undefined" || isDemoShowcaseMode()) return "";
-		const viteMeta = import.meta as { env?: Record<string, string | undefined> };
-		const configured = viteMeta.env?.VITE_WS_URL;
+		const viteEnv: unknown = Reflect.get(import.meta, "env");
+		const configured = isPlainRecord(viteEnv) && typeof viteEnv.VITE_WS_URL === "string"
+			? viteEnv.VITE_WS_URL
+			: undefined;
 		if (configured) return configured;
 		const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
 		return `${protocol}//${window.location.host}/api/ws/schedule`;
@@ -59,7 +65,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
 		) {
 			return;
 		}
-		const payload = (lastMessage.payload ?? {}) as Record<string, unknown>;
+		const payload = isPlainRecord(lastMessage.payload) ? lastMessage.payload : {};
 		const token = typeof payload.token === "string" ? payload.token : "";
 		const dedupKey = `${lastMessage.type}:${token}`;
 		if (token && seenWsKeysRef.current.has(dedupKey)) {
@@ -147,6 +153,21 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
 		return count;
 	}, [callHistory, appointments, patients, livePlanEvents]);
 
+	const updatePopoverPos = useCallback(() => {
+		const el = popoverRef.current;
+		if (!el || typeof window === "undefined") return;
+		const rect = el.getBoundingClientRect();
+		setPopoverPos({
+			top: Math.min(window.innerHeight - 24, Math.max(8, rect.bottom + 6)),
+			right: Math.max(8, window.innerWidth - rect.right),
+		});
+	}, []);
+
+	useLayoutEffect(() => {
+		if (!isOpen) return;
+		updatePopoverPos();
+	}, [isOpen, updatePopoverPos]);
+
 	// Закрытие по клику вне компонента и Escape
 	useEffect(() => {
 		if (!isOpen) return;
@@ -158,21 +179,27 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
 		};
 
 		const handlePointerDown = (e: MouseEvent | TouchEvent) => {
-			if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
-				setIsOpen(false);
+			if (!(e.target instanceof Node)) return;
+			if (popoverRef.current?.contains(e.target) || portalRef.current?.contains(e.target)) {
+				return;
 			}
+			setIsOpen(false);
 		};
 
 		document.addEventListener("keydown", handleKeyDown);
 		document.addEventListener("mousedown", handlePointerDown);
 		document.addEventListener("touchstart", handlePointerDown);
+		window.addEventListener("resize", updatePopoverPos);
+		window.addEventListener("scroll", updatePopoverPos, true);
 
 		return () => {
 			document.removeEventListener("keydown", handleKeyDown);
 			document.removeEventListener("mousedown", handlePointerDown);
 			document.removeEventListener("touchstart", handlePointerDown);
+			window.removeEventListener("resize", updatePopoverPos);
+			window.removeEventListener("scroll", updatePopoverPos, true);
 		};
-	}, [isOpen]);
+	}, [isOpen, updatePopoverPos]);
 
 	return (
 		<div className={`relative inline-block ${className}`} ref={popoverRef}>
@@ -206,10 +233,17 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
 				</div>
 			</button>
 
-			{/* Всплывающее компактное окно центра уведомлений (глубина <= 1) */}
-			{isOpen && (
+			{/* Всплывающее компактное окно центра уведомлений (глубина <= 1, createPortal против обрезания/перекрытия) */}
+			{isOpen && typeof document !== "undefined" && createPortal(
 				<div
-					className="absolute right-0 top-full mt-1.5 w-[360px] sm:w-[440px] max-w-[calc(100vw-2rem)] h-[480px] max-h-[calc(100vh-4.5rem)] z-[60] rounded-xl shadow-xl border border-[var(--line,#e2e8f0)] bg-[var(--paper-strong,var(--paper,#ffffff))] overflow-hidden flex flex-col"
+					ref={portalRef}
+					style={{
+						position: "fixed",
+						top: `${popoverPos?.top ?? 56}px`,
+						right: `${popoverPos?.right ?? 16}px`,
+						zIndex: 50,
+					}}
+					className="w-[360px] sm:w-[440px] max-w-[calc(100vw-1rem)] h-[480px] max-h-[calc(100vh-4.5rem)] rounded-xl shadow-xl border border-[var(--line,#e2e8f0)] bg-[var(--paper-strong,var(--paper,#ffffff))] overflow-hidden flex flex-col"
 					data-testid="notification-bell-popover"
 				>
 					<PatientNotificationCenter
@@ -218,7 +252,8 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({
 						onClose={() => setIsOpen(false)}
 						className="border-none shadow-none rounded-none"
 					/>
-				</div>
+				</div>,
+				document.body,
 			)}
 		</div>
 	);

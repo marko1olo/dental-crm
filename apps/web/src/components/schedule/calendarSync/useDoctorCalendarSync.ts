@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
 import { auth } from "../../../AppConstants";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import type { CalendarFeedData } from "./DoctorCalendarSyncLinks";
 
@@ -39,10 +41,12 @@ export function useDoctorCalendarSync(
 				let errMessage = "";
 				try {
 					const errRaw: unknown = await res.json();
-					if (errRaw && typeof errRaw === "object" && "message" in errRaw && typeof (errRaw as { message?: unknown }).message === "string") {
-						errMessage = (errRaw as { message: string }).message;
+					const msgVal = isPlainRecord(errRaw) ? Reflect.get(errRaw, "message") : undefined;
+					if (typeof msgVal === "string") {
+						errMessage = msgVal;
 					}
-				} catch {
+				} catch (parseErr: unknown) {
+					clientLogger.warn("[useDoctorCalendarSync] Failed to parse feed-url error JSON", parseErr);
 					errMessage = `Ошибка сервера (${res.status})`;
 				}
 				throw new Error(errMessage || `Ошибка сервера (${res.status})`);
@@ -76,7 +80,8 @@ export function useDoctorCalendarSync(
 				setCopiedKey(null);
 				copyTimerRef.current = null;
 			}, 2500);
-		} catch {
+		} catch (err: unknown) {
+			clientLogger.warn("[useDoctorCalendarSync] Clipboard write failed", err);
 			showToast("Ошибка копирования в буфер обмена", "error");
 		}
 	};
@@ -100,10 +105,12 @@ export function useDoctorCalendarSync(
 				let errMessage = "";
 				try {
 					const errRaw: unknown = await res.json();
-					if (errRaw && typeof errRaw === "object" && "message" in errRaw && typeof (errRaw as { message?: unknown }).message === "string") {
-						errMessage = (errRaw as { message: string }).message;
+					const msgVal = isPlainRecord(errRaw) ? Reflect.get(errRaw, "message") : undefined;
+					if (typeof msgVal === "string") {
+						errMessage = msgVal;
 					}
-				} catch {
+				} catch (parseErr: unknown) {
+					clientLogger.warn("[useDoctorCalendarSync] Failed to parse rotate error JSON", parseErr);
 					errMessage = `Не удалось отозвать токен (HTTP ${res.status})`;
 				}
 				throw new Error(errMessage || "Не удалось отозвать токен");

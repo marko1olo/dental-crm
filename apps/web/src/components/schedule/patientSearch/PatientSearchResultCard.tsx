@@ -1,8 +1,9 @@
 import React from "react";
 import { CalendarPlus, CreditCard, FileText, MessageSquare, Phone, Sparkles, User } from "lucide-react";
-import type { QuickPatientSearchResult, SearchablePatient } from "../patientSearchEngine";
+import type { QuickPatientSearchResult } from "../patientSearchEngine";
 import { RenderHighlightedParts } from "./PatientSearchHighlightedParts";
 import { openWhatsAppChat } from "../../../store/telephonyStore";
+import { DenteButton } from "../../ui/DenteButton";
 
 interface Props {
 	item: QuickPatientSearchResult;
@@ -13,13 +14,35 @@ interface Props {
 	notify: (msg: string, type: "info" | "warning" | "error" | "success") => void;
 }
 
+export function triggerPatientQuickWhatsApp(
+	patient: { readonly phone?: string | null | undefined },
+	notify: (msg: string, type: "info" | "warning" | "error" | "success") => void,
+): void {
+	if (patient.phone) {
+		openWhatsAppChat(patient.phone, "Здравствуйте! Напоминаем о записи в стоматологию.");
+	} else {
+		notify("У пациента не указан номер телефона. Заполните телефон в карточке пациента.", "warning");
+	}
+}
+
+function readOptionalBalance(patient: object): number {
+	const balanceRub = Reflect.get(patient, "balanceRub");
+	if (typeof balanceRub === "number") return balanceRub;
+	const balance = Reflect.get(patient, "balance");
+	return typeof balance === "number" ? balance : 0;
+}
+
+function readOptionalCardNumber(patient: object): string | undefined {
+	const cardNumber = Reflect.get(patient, "cardNumber");
+	return typeof cardNumber === "string" && cardNumber ? cardNumber : undefined;
+}
+
 export const PatientSearchResultCard: React.FC<Props> = ({
 	item, isSelected, onSelect, onHover, onOpenCard, notify,
 }) => {
 	const { patient } = item;
-	const searchable = patient as SearchablePatient;
-	const balance = typeof searchable.balanceRub === "number" ? searchable.balanceRub : typeof searchable.balance === "number" ? searchable.balance : 0;
-	const cardNum = searchable.cardNumber;
+	const balance = readOptionalBalance(patient);
+	const cardNum = readOptionalCardNumber(patient);
 
 	return (
 		<div
@@ -70,43 +93,45 @@ export const PatientSearchResultCard: React.FC<Props> = ({
 				</div>
 			</div>
 			<div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					data-testid={`quick-wa-patient-${patient.id}`}
-					onClick={() => {
-						if (patient.phone) openWhatsAppChat(patient.phone, "Здравствуйте! Напоминаем о записи в стоматологию.");
-						else notify("У пациента не указан номер телефона. Заполните телефон в карточке пациента.", "warning");
-					}}
-					className={`h-9 min-h-[44px] min-w-[44px] px-2.5 rounded-xl border flex items-center justify-center transition-all shrink-0 cursor-pointer active:scale-95 ${
+					onClick={() => triggerPatientQuickWhatsApp(patient, notify)}
+					leftIcon={<MessageSquare className="w-4 h-4" />}
+					className={`min-h-[44px] min-w-[44px] px-2.5 rounded-xl ${
 						patient.phone ? "border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300" : "border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 dark:text-amber-300"
 					}`}
 					title={patient.phone ? "WhatsApp напоминание" : "Номер телефона не указан (нажмите для подсказки)"}
 					aria-label="WhatsApp напоминание"
-				>
-					<MessageSquare className="w-4 h-4" />
-				</button>
-				<button
+				/>
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="md"
 					data-testid={`quick-open-card-${patient.id}`}
 					onClick={() => onOpenCard?.(patient.id)}
-					className="h-9 min-h-[36px] min-w-[44px] px-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-2xs shrink-0"
+					leftIcon={<FileText className="w-4 h-4" />}
+					className="min-w-[44px] rounded-xl text-xs font-semibold"
 					title="Открыть карту"
 					aria-label="Открыть карту"
 				>
-					<FileText className="w-4 h-4" />
 					<span className="hidden sm:inline">Открыть карту</span>
-				</button>
-				<button
+				</DenteButton>
+				<DenteButton
 					type="button"
+					variant="primary"
+					size="md"
 					data-testid={`quick-book-patient-${patient.id}`}
 					onClick={onSelect}
-					className="h-9 min-h-[36px] min-w-[44px] px-4 rounded-xl bg-[var(--primary)] hover:bg-[var(--primary-hover)] active:scale-95 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all shadow-xs cursor-pointer shrink-0"
+					leftIcon={<CalendarPlus className="w-4 h-4 shrink-0" />}
+					className="min-w-[44px] rounded-xl text-xs font-bold"
 					title="Записать на приём"
 					aria-label="Записать на приём"
 				>
-					<CalendarPlus className="w-4 h-4 shrink-0" />
-					<span>Записать на приём</span>
-				</button>
+					Записать на приём
+				</DenteButton>
 			</div>
 		</div>
 	);

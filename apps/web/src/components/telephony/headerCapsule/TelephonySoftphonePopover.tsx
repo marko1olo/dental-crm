@@ -1,5 +1,6 @@
 import React, { useRef, useState, useEffect } from "react";
 import { Headphones, PhoneCall, PhoneOff, Volume2, VolumeX, X } from "lucide-react";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import { useTelephonyStore, formatDurationTimer } from "../../../store/telephonyStore";
 import { DenteButton } from "../../ui/DenteButton";
@@ -44,8 +45,8 @@ export function TelephonySoftphonePopover({ onClose, isMobile, isStandalone, cla
 			if (!useTelephonyStore.getState().activeCall) {
 				try {
 					getSharedTelephonyAudioStreamManager().dispose();
-				} catch {
-					// Safe unmount cleanup
+				} catch (disposeErr: unknown) {
+					clientLogger.warn("[TelephonySoftphonePopover] Failed to dispose audio stream manager", disposeErr);
 				}
 			}
 		};
@@ -72,15 +73,29 @@ export function TelephonySoftphonePopover({ onClose, isMobile, isStandalone, cla
 					<span className="text-xs font-bold text-[var(--ink)]">{`АТС · Л${tel.activeLineId}`}</span>
 				</div>
 				<div className="flex items-center gap-1">
-					<DenteButton variant="secondary" size="sm" type="button" onClick={() => tel.switchLine(tel.activeLineId === 1 ? 2 : 1)} className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8 px-2 py-0.5 text-[11px] font-mono" title="Переключить линию">
+					<DenteButton variant="secondary" size="sm" type="button" onClick={() => tel.switchLine(tel.activeLineId === 1 ? 2 : 1)} className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-[36px] sm:h-8 sm:w-auto px-2.5 py-0.5 text-[11px] font-mono shrink-0" title="Переключить линию">
 						Л{tel.activeLineId}
 					</DenteButton>
-					<DenteButton variant="secondary" size="sm" type="button" onClick={tel.toggleMute} className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8 px-0" title={tel.isMuted ? "Включить звук" : "Выключить звук"} aria-label={tel.isMuted ? "Включить звук" : "Выключить звук"}>
-						{tel.isMuted ? <VolumeX size={14} className="text-[var(--danger)]" /> : <Volume2 size={14} />}
-					</DenteButton>
-					<DenteButton variant="secondary" size="sm" type="button" onClick={onClose} className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8 px-0 hover:bg-[var(--danger-soft)] text-[var(--ink-muted)] hover:text-[var(--danger)]" title="Закрыть софтфон" aria-label="Закрыть">
-						<X size={16} />
-					</DenteButton>
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						type="button"
+						onClick={tel.toggleMute}
+						leftIcon={tel.isMuted ? <VolumeX size={14} className="text-[var(--danger)]" /> : <Volume2 size={14} />}
+						className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8 px-0"
+						title={tel.isMuted ? "Включить звук" : "Выключить звук"}
+						aria-label={tel.isMuted ? "Включить звук" : "Выключить звук"}
+					/>
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						type="button"
+						onClick={onClose}
+						leftIcon={<X size={16} />}
+						className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8 px-0 hover:bg-[var(--danger-soft)] text-[var(--ink-muted)] hover:text-[var(--danger)]"
+						title="Закрыть софтфон"
+						aria-label="Закрыть"
+					/>
 				</div>
 			</div>
 
@@ -92,14 +107,14 @@ export function TelephonySoftphonePopover({ onClose, isMobile, isStandalone, cla
 						size="sm"
 						type="button"
 						onClick={() => tel.setAgentState(st.id)}
+						leftIcon={<span className={`w-2 h-2 rounded-full ${st.dot}`} />}
 						className={`min-h-[48px] sm:min-h-[32px] px-2 py-1 text-xs font-bold ${
 							tel.agentState === st.id
 								? st.active
 								: "bg-[var(--paper-soft)] border-[var(--line)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-subtle)]"
 						}`}
 					>
-						<span className={`w-2 h-2 rounded-full ${st.dot}`} />
-						<span>{st.label}</span>
+						{st.label}
 					</DenteButton>
 				))}
 			</div>
@@ -115,6 +130,7 @@ export function TelephonySoftphonePopover({ onClose, isMobile, isStandalone, cla
 							variant="destructive-ghost"
 							size="sm"
 							type="button"
+							leftIcon={<PhoneOff size={13} />}
 							onClick={() => {
 								const call = tel.activeCall;
 								const isAnswered = Boolean(
@@ -131,7 +147,7 @@ export function TelephonySoftphonePopover({ onClose, isMobile, isStandalone, cla
 							title="Завершить звонок"
 							aria-label="Завершить звонок"
 						>
-							<PhoneOff size={13} /><span>Завершить звонок</span>
+							Завершить звонок
 						</DenteButton>
 					</div>
 					<LiveCallAudioVisualizer isCallActive={Boolean(tel.activeCall)} isMuted={tel.isMuted} volume={1.0} />

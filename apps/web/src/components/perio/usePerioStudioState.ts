@@ -21,6 +21,7 @@ import { showToast } from "../GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { useVisitStore } from "../../store/visitStore";
 import { denteQueryClient } from "../../lib/queryClient";
+import { unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
 import {
 	safeLocalStorageGetItem, safeLocalStorageRemoveItem, safeLocalStorageSetItem,
@@ -70,6 +71,200 @@ const DEFAULT_SEXTANTS_MAP: PsrScreeningMap = {
 	S1: { code: 0, asterisk: false }, S2: { code: 0, asterisk: false }, S3: { code: 0, asterisk: false },
 	S4: { code: 0, asterisk: false }, S5: { code: 0, asterisk: false }, S6: { code: 0, asterisk: false },
 };
+
+function isPerioPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function normalizePsrEntry(
+	raw: unknown,
+	fallbackEntry: { code: PsrCode; asterisk?: boolean | undefined },
+): { code: PsrCode; asterisk: boolean } {
+	if (!isPerioPlainRecord(raw)) {
+		return { code: fallbackEntry.code, asterisk: Boolean(fallbackEntry.asterisk) };
+	}
+	const codeVal = Reflect.get(raw, "code");
+	const codeNum = typeof codeVal === "number" ? codeVal : Number(codeVal);
+	const validCode: PsrCode =
+		codeNum === 0 || codeNum === 1 || codeNum === 2 || codeNum === 3 || codeNum === 4
+			? codeNum
+			: fallbackEntry.code;
+	return { code: validCode, asterisk: Boolean(Reflect.get(raw, "asterisk")) };
+}
+
+function parsePsrScreeningMap(raw: unknown, fallback: PsrScreeningMap): PsrScreeningMap {
+	if (!isPerioPlainRecord(raw)) return fallback;
+	return {
+		S1: normalizePsrEntry(Reflect.get(raw, "S1"), fallback.S1),
+		S2: normalizePsrEntry(Reflect.get(raw, "S2"), fallback.S2),
+		S3: normalizePsrEntry(Reflect.get(raw, "S3"), fallback.S3),
+		S4: normalizePsrEntry(Reflect.get(raw, "S4"), fallback.S4),
+		S5: normalizePsrEntry(Reflect.get(raw, "S5"), fallback.S5),
+		S6: normalizePsrEntry(Reflect.get(raw, "S6"), fallback.S6),
+	};
+}
+
+export function hydratePerioDraftForPatient(
+	patientId: string | undefined,
+	initialTeeth?: UsePerioStudioStateProps["initialTeeth"],
+): {
+	teeth: PerioToothRecord[];
+	screeningMap: PsrScreeningMap;
+	selectedProtocolId: string | null;
+} {
+	const fallback = {
+		teeth: normalizePerioDentition(initialTeeth),
+		screeningMap: { ...DEFAULT_SEXTANTS_MAP },
+		selectedProtocolId: "prophy_airflow_ultrasound" as string | null,
+	};
+	const cleanPatientId = patientId?.trim();
+	if (!cleanPatientId) return fallback;
+
+	try {
+		const draftV2 = safeLocalStorageGetItem(`dente_perio_draft_v2_${cleanPatientId}`);
+		const draftV1 = !draftV2 ? safeLocalStorageGetItem(`dente_perio_draft_${cleanPatientId}`) : null;
+		const draft = draftV2 || draftV1;
+		if (draft) {
+			const parsed: unknown = JSON.parse(draft);
+			if (isPerioPlainRecord(parsed)) {
+				const rawTeeth = Reflect.get(parsed, "teeth");
+				const rawScreening = Reflect.get(parsed, "screeningMap");
+				const rawProtocol = Reflect.get(parsed, "selectedProtocolId");
+				return {
+					teeth: Array.isArray(rawTeeth) && rawTeeth.length > 0
+						? normalizePerioDentition(rawTeeth as PerioToothRecord[])
+						: fallback.teeth,
+					screeningMap: parsePsrScreeningMap(rawScreening, fallback.screeningMap),
+					selectedProtocolId: typeof rawProtocol === "string" && rawProtocol ? rawProtocol : fallback.selectedProtocolId,
+				};
+			}
+		} else {
+			const cached = safeLocalStorageGetItem(`dente_perio_cache_${cleanPatientId}`);
+			if (cached) {
+				const parsed: unknown = JSON.parse(cached);
+				if (isPerioPlainRecord(parsed)) {
+					const rawTeeth = Reflect.get(parsed, "teeth");
+					const rawScreening = Reflect.get(parsed, "screeningMap");
+					return {
+						teeth: Array.isArray(rawTeeth) && rawTeeth.length > 0
+							? normalizePerioDentition(rawTeeth as PerioToothRecord[])
+							: fallback.teeth,
+						screeningMap: parsePsrScreeningMap(rawScreening, fallback.screeningMap),
+						selectedProtocolId: fallback.selectedProtocolId,
+					};
+				}
+			}
+		}
+	} catch (err) {
+		clientLogger.warn("Failed to read from local draft/cache", err, { module: "usePerioStudioState" });
+	}
+	return fallback;
+}
+
+export function persistPerioDraftLocally(
+	patientId: string | undefined,
+	teeth: readonly PerioToothRecord[],
+	screeningMap: PsrScreeningMap,
+	selectedProtocolId: string | null,
+): void {
+	const cleanPatientId = patientId?.trim();
+	if (!cleanPatientId) return;
+	safeLocalStorageSetItem(
+		`dente_perio_draft_v2_${cleanPatientId}`,
+		JSON.stringify({ teeth, screeningMap, selectedProtocolId, updatedAt: new Date().toISOString() }),
+	);
+}
+
+export function applyPerioSextantChange(
+	teeth: PerioToothRecord[],
+	screeningMap: PsrScreeningMap,
+	id: PsrSextantId,
+	code: PsrCode,
+	asterisk?: boolean,
+): {
+	teeth: PerioToothRecord[];
+	screeningMap: PsrScreeningMap;
+	shouldExpandDetailed: boolean;
+} {
+	const targetAsterisk = asterisk ?? screeningMap[id]?.asterisk ?? false;
+	return {
+		screeningMap: { ...screeningMap, [id]: { code, asterisk: targetAsterisk } },
+		teeth: applyPsrSextantCode(teeth, id, code, targetAsterisk),
+		shouldExpandDetailed: code >= 3 || targetAsterisk,
+	};
+}
+
+export function buildIntactPerioResetState(): {
+	teeth: PerioToothRecord[];
+	screeningMap: PsrScreeningMap;
+	selectedProtocolId: null;
+} {
+	return {
+		teeth: normalizePerioDentition(null),
+		screeningMap: { ...DEFAULT_SEXTANTS_MAP },
+		selectedProtocolId: null,
+	};
+}
+
+export async function savePerioSnapshotRequest(params: {
+	readonly patientId?: string | undefined;
+	readonly visitId?: string | undefined;
+	readonly teeth: PerioToothRecord[];
+	readonly screeningMap: PsrScreeningMap;
+	readonly psrSummary: ReturnType<typeof computePsrSummary>;
+	readonly summary: PerioChartSummary;
+	readonly selectedProtocolId: string | null;
+}): Promise<{ ok: true } | { ok: false; error: unknown }> {
+	const { patientId, visitId, teeth, screeningMap, psrSummary, summary, selectedProtocolId } = params;
+	try {
+		const cleanPatientId = patientId?.trim();
+		if (cleanPatientId) {
+			const sepaTeeth = convertPerioDentitionToSepa(teeth);
+			const allSites = sepaTeeth.flatMap((t) =>
+				(t.sites || []).map((s) => ({
+					toothNumber: t.toothNumber,
+					siteCode: s.siteCode,
+					probingDepthMm: s.probingDepthMm,
+					gingivalMarginMm: s.gingivalMarginMm,
+					calMm: Math.max(0, (s.probingDepthMm ?? 0) + (s.gingivalMarginMm ?? 0)),
+					bleedingOnProbing: Boolean(s.bleedingOnProbing),
+					plaque: Boolean(s.plaque),
+					calculus: Boolean(s.calculus),
+					suppuration: Boolean(s.suppuration),
+				})),
+			);
+			const res = await fetch(`/api/periodontogram/${encodeURIComponent(cleanPatientId)}`, {
+				method: "POST",
+				headers: getDenteAuthHeaders({
+					"Content-Type": "application/json",
+					"Idempotency-Key": generateUuidV7(),
+				}),
+				body: JSON.stringify({
+					teeth: sepaTeeth.map((t) => ({
+						toothNumber: t.toothNumber,
+						isPresent: t.isPresent,
+						isImplant: t.isImplant,
+						mobility: t.mobility,
+						furcationBuccal: t.furcationBuccal,
+						furcationLingual: t.furcationLingual,
+					})),
+					sites: allSites,
+					notes: `PSR: ${psrSummary.psrFormula} (${psrSummary.suggestedDiagnosisRu})`,
+					visitId: visitId || undefined,
+					status: "closed",
+					autoClose: true,
+					indices: { psrData: screeningMap, psrSummary },
+				}),
+			});
+			if (!res.ok) throw new Error(`Ошибка сервера ${res.status}`);
+		}
+		await deductPeriodontalConsumablesSoftOverdraft(summary.deepPocketsCount > 0 ? "vector" : "hygiene", visitId);
+		return { ok: true };
+	} catch (err) {
+		persistPerioDraftLocally(patientId, teeth, screeningMap, selectedProtocolId);
+		return { ok: false, error: err };
+	}
+}
 
 export function usePerioStudioState({
 	isOpen = true,
@@ -178,10 +373,7 @@ export function usePerioStudioState({
 		if (!cleanPatientId || hydratedPatientIdRef.current !== cleanPatientId) return;
 		const timer = setTimeout(() => {
 			if (activePatientIdRef.current !== cleanPatientId || hydratedPatientIdRef.current !== cleanPatientId) return;
-			safeLocalStorageSetItem(
-				`dente_perio_draft_v2_${cleanPatientId}`,
-				JSON.stringify({ teeth, screeningMap, selectedProtocolId, updatedAt: new Date().toISOString() }),
-			);
+			persistPerioDraftLocally(cleanPatientId, teeth, screeningMap, selectedProtocolId);
 		}, 600);
 		return () => clearTimeout(timer);
 	}, [patientId, teeth, screeningMap, selectedProtocolId]);
@@ -191,33 +383,14 @@ export function usePerioStudioState({
 		const cleanPatientId = patientId?.trim();
 		hydratedPatientIdRef.current = null;
 		pendingPsrSyncRef.current = false;
-		setTeeth(normalizePerioDentition(initialTeeth));
-		setScreeningMap({ ...DEFAULT_SEXTANTS_MAP });
-		setSelectedProtocolId("prophy_airflow_ultrasound");
+		const hydrated = hydratePerioDraftForPatient(cleanPatientId, initialTeeth);
+		setTeeth(hydrated.teeth);
+		setScreeningMap(hydrated.screeningMap);
+		setSelectedProtocolId(hydrated.selectedProtocolId);
 		setSyncStatus("idle");
 		if (!cleanPatientId) return;
 		const safePatientId = cleanPatientId;
 		let isCancelled = false;
-		try {
-			const draftV2 = safeLocalStorageGetItem(`dente_perio_draft_v2_${safePatientId}`);
-			const draftV1 = !draftV2 ? safeLocalStorageGetItem(`dente_perio_draft_${safePatientId}`) : null;
-			const draft = draftV2 || draftV1;
-			if (draft) {
-				const parsed = JSON.parse(draft);
-				if (Array.isArray(parsed.teeth) && parsed.teeth.length > 0) setTeeth(normalizePerioDentition(parsed.teeth));
-				if (parsed.screeningMap && typeof parsed.screeningMap === "object") setScreeningMap(parsed.screeningMap);
-				if (parsed.selectedProtocolId) setSelectedProtocolId(parsed.selectedProtocolId);
-			} else {
-				const cached = safeLocalStorageGetItem(`dente_perio_cache_${safePatientId}`);
-				if (cached) {
-					const parsed = JSON.parse(cached);
-					if (Array.isArray(parsed.teeth) && parsed.teeth.length > 0) setTeeth(normalizePerioDentition(parsed.teeth));
-					if (parsed.screeningMap && typeof parsed.screeningMap === "object") setScreeningMap(parsed.screeningMap);
-				}
-			}
-		} catch (err) {
-			clientLogger.warn("Failed to read from local draft/cache", err, { module: "usePerioStudioState" });
-		}
 		hydratedPatientIdRef.current = safePatientId;
 
 		async function fetchPerio() {
@@ -229,20 +402,30 @@ export function usePerioStudioState({
 					clientLogger.warn("Server responded with error status", { status: res.status }, { module: "usePerioStudioState" });
 					return;
 				}
-				const json = await res.json();
-				if (isCancelled || !json.success || !json.data) return;
-				if (Array.isArray(json.data.teeth) && json.data.teeth.length > 0) {
-					const converted = convertSepaDentitionToPerio(json.data.teeth);
+				const json: unknown = await res.json();
+				if (isCancelled || !isPerioPlainRecord(json) || !Reflect.get(json, "success")) return;
+				const data = unwrapApiEnvelope(json);
+				if (!isPerioPlainRecord(data)) return;
+				const rawTeeth = Reflect.get(data, "teeth");
+				if (Array.isArray(rawTeeth) && rawTeeth.length > 0) {
+					const converted = convertSepaDentitionToPerio(rawTeeth);
 					if (converted?.length) setTeeth(normalizePerioDentition(converted));
 				}
-				if (json.data.indices?.psrData && typeof json.data.indices.psrData === "object") {
-					const rawPsr = json.data.indices.psrData as Record<string, unknown>;
+				const indices = Reflect.get(data, "indices");
+				const rawPsr = isPerioPlainRecord(indices) ? Reflect.get(indices, "psrData") : undefined;
+				if (isPerioPlainRecord(rawPsr)) {
 					const validMap: Partial<PsrScreeningMap> = {};
 					const validSextants: PsrSextantId[] = ["S1", "S2", "S3", "S4", "S5", "S6"];
 					for (const sId of validSextants) {
-						const item = rawPsr[sId] as Record<string, unknown> | undefined;
-						if (item && [0, 1, 2, 3, 4].includes(Number(item.code))) {
-							validMap[sId] = { code: Number(item.code) as PsrCode, asterisk: Boolean(item.asterisk) };
+						const item = Reflect.get(rawPsr, sId);
+						if (isPerioPlainRecord(item)) {
+							const itemCode = Reflect.get(item, "code");
+							if ([0, 1, 2, 3, 4].includes(Number(itemCode))) {
+								validMap[sId] = {
+									code: Number(itemCode) as PsrCode,
+									asterisk: Boolean(Reflect.get(item, "asterisk")),
+								};
+							}
 						}
 					}
 					if (Object.keys(validMap).length === 6) setScreeningMap(validMap as PsrScreeningMap);
@@ -279,9 +462,10 @@ export function usePerioStudioState({
 	}, [screeningMap]);
 
 	const handleSetAllIntact = useCallback(() => {
-		setTeeth(normalizePerioDentition(null));
-		setScreeningMap({ ...DEFAULT_SEXTANTS_MAP });
-		setSelectedProtocolId(null);
+		const intact = buildIntactPerioResetState();
+		setTeeth(intact.teeth);
+		setScreeningMap(intact.screeningMap);
+		setSelectedProtocolId(intact.selectedProtocolId);
 		showToast("✓ Все секстанты интактны (PSR 0 во всех 6 секстантах)", "success");
 	}, []);
 
@@ -353,7 +537,9 @@ export function usePerioStudioState({
 				const existing = prev.objectiveStatus?.trim() || "";
 				return { ...prev, objectiveStatus: existing ? `${existing}\n\n${text}` : text };
 			});
-		} catch { /* safe */ }
+		} catch (err) {
+			clientLogger.warn("[usePerioStudioState] VisitStore SOAP sync skipped outside active visit", err, { module: "usePerioStudioState" });
+		}
 		if (typeof window !== "undefined") {
 			emitClinicEvent("soap:apply-protocol", { statusLocalis: text, objectiveStatus: text, mode: "smart_append" });
 		}
@@ -389,62 +575,22 @@ export function usePerioStudioState({
 			}
 		};
 
-		try {
-			const cleanPatientId = patientId?.trim();
-			if (cleanPatientId) {
-				const sepaTeeth = convertPerioDentitionToSepa(teeth);
-				const allSites = sepaTeeth.flatMap((t) =>
-					(t.sites || []).map((s) => ({
-						toothNumber: t.toothNumber,
-						siteCode: s.siteCode,
-						probingDepthMm: s.probingDepthMm,
-						gingivalMarginMm: s.gingivalMarginMm,
-						calMm: Math.max(0, (s.probingDepthMm ?? 0) + (s.gingivalMarginMm ?? 0)),
-						bleedingOnProbing: Boolean(s.bleedingOnProbing),
-						plaque: Boolean(s.plaque),
-						calculus: Boolean(s.calculus),
-						suppuration: Boolean(s.suppuration),
-					})),
-				);
-				const res = await fetch(`/api/periodontogram/${encodeURIComponent(cleanPatientId)}`, {
-					method: "POST",
-					headers: getDenteAuthHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify({
-						teeth: sepaTeeth.map((t) => ({
-							toothNumber: t.toothNumber,
-							isPresent: t.isPresent,
-							isImplant: t.isImplant,
-							mobility: t.mobility,
-							furcationBuccal: t.furcationBuccal,
-							furcationLingual: t.furcationLingual,
-						})),
-						sites: allSites,
-						notes: `PSR: ${psrSummary.psrFormula} (${psrSummary.suggestedDiagnosisRu})`,
-						visitId: visitId || undefined,
-						status: "closed",
-						autoClose: true,
-						indices: { psrData: screeningMap, psrSummary },
-					}),
-				});
-				if (!res.ok) throw new Error(`Ошибка сервера ${res.status}`);
-			}
-			await deductPeriodontalConsumablesSoftOverdraft(summary.deepPocketsCount > 0 ? "vector" : "hygiene", visitId);
+		const result = await savePerioSnapshotRequest({
+			patientId,
+			visitId,
+			teeth,
+			screeningMap,
+			psrSummary,
+			summary,
+			selectedProtocolId,
+		});
+		if (result.ok) {
 			syncPerioState();
 			if (onSave) onSave(teeth, summary);
 			showToast("✓ Пародонтограмма сохранена в ЭМК", "success");
 			if (isModal) handleClose();
-		} catch (err) {
-			clientLogger.error("Save failed", err, { module: "usePerioStudioState" });
-			const cleanPatientId = patientId?.trim();
-			if (cleanPatientId) {
-				safeLocalStorageSetItem(
-					`dente_perio_draft_v2_${cleanPatientId}`,
-					JSON.stringify({ teeth, screeningMap, selectedProtocolId, updatedAt: new Date().toISOString() }),
-				);
-			}
+		} else {
+			clientLogger.error("Save failed", result.error, { module: "usePerioStudioState" });
 			setSyncStatus("idle");
 			showToast("Ошибка сохранения на сервере. Черновик сохранён локально, повторите отправку.", "error", 6000, {
 				label: "Повторить",

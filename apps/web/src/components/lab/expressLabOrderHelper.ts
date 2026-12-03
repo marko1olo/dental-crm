@@ -7,6 +7,7 @@
  */
 
 import { generateUuidV7, kopecksToRubles } from "@dental/shared";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
@@ -94,15 +95,17 @@ export async function submitExpressLabOrder({
 		if (!res.ok) {
 			let msg = "Ошибка создания наряда ЗТЛ на сервере";
 			try {
-				const err = (await res.json()) as { message?: string };
-				if (err?.message) msg = err.message;
+				const errRaw: unknown = await res.json();
+				const errMsg = isPlainRecord(errRaw) ? Reflect.get(errRaw, "message") : undefined;
+				if (typeof errMsg === "string" && errMsg.trim()) msg = errMsg;
 			} catch (parseErr) {
 				clientLogger.warn("[expressLabOrderHelper] Non-JSON error response:", parseErr);
 			}
 			throw new Error(msg);
 		}
 
-		const savedOrder = (await res.json()) as Record<string, unknown>;
+		const rawSaved: unknown = await res.json();
+		const savedOrder = isPlainRecord(rawSaved) ? rawSaved : {};
 
 		showToast(
 			`Наряд ЗТЛ успешно оформлен для зубов ${toothFdiStr} (Цирконий A2, срок до ${dueDateFormatted})!`,

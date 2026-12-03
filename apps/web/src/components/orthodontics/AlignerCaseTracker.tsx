@@ -327,11 +327,11 @@ export const AlignerCaseTracker: React.FC<AlignerCaseTrackerProps> = ({
 						size="sm"
 						data-testid="toggle-ipr-table-btn"
 						onClick={() => setIsIprTableOpen((v) => !v)}
-						className="h-auto min-h-0 px-1 py-0.5 text-[10px] text-[var(--primary)] hover:underline hover:bg-transparent border-0 gap-0.5"
+						leftIcon={<Scissors className="w-3 h-3" />}
+						rightIcon={isIprTableOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+						className="h-auto min-h-0 px-1 py-0.5 text-[10px] text-[var(--primary)] hover:underline hover:bg-transparent border-0 gap-1"
 					>
-						<Scissors className="w-3 h-3" />
-						<span>{isIprTableOpen ? "Скрыть карту IPR" : "Карта контактов IPR"}</span>
-						{isIprTableOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+						{isIprTableOpen ? "Скрыть карту IPR" : "Карта контактов IPR"}
 					</DenteButton>
 				</div>
 

@@ -5,6 +5,7 @@
  */
 
 import { useEffect, useState } from "react";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { createDefaultOrthoProtocolState, type AngleClass, type OrthoProtocolState, type VerticalBite } from "./orthodonticsCatalogData";
 import { subscribeCephSyncChannel, getActiveCephStudy } from "./cephStudioSyncChannel";
 import { clientLogger } from "../../services/logging/clientLogger";
@@ -12,8 +13,8 @@ import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import type { CephalometricSavedStudy } from "./cephalometricPersistence";
 
 function toCephalometricSavedStudy(raw: unknown, fallbackPatientId: string): CephalometricSavedStudy | null {
-	if (!raw || typeof raw !== "object") return null;
-	const obj = raw as Record<string, unknown>;
+	if (!isPlainRecord(raw)) return null;
+	const obj = raw;
 	const id = typeof obj.id === "string" && obj.id.length > 0
 		? obj.id
 		: `ceph-${typeof obj.patientId === "string" ? obj.patientId : fallbackPatientId}`;

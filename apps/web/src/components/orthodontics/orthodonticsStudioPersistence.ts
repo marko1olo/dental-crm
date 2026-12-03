@@ -41,8 +41,8 @@ async function postOrthoEndpoint(url: string, payload: unknown, idempotencyKey: 
 			} else if (errJson?.error) {
 				message = errJson.error;
 			}
-		} catch {
-			// не-JSON ответ
+		} catch (err: unknown) {
+			clientLogger.warn("[orthodonticsStudioPersistence] Non-JSON error response body", err);
 		}
 		throw new Error(message);
 	}

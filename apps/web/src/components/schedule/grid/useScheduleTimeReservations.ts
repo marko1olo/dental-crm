@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import type { ChairMaintenanceBlock } from "../../../utils/scheduleCollisionUtils";
 import { showToast } from "../../GlobalToast";
 import type { ScheduleTimeReservationItem } from "../ScheduleTimeReservationModal";
@@ -86,8 +87,8 @@ export function useScheduleTimeReservations(
 			if (Array.isArray(json?.data)) {
 				setReservations(json.data);
 			}
-		} catch (err) {
-			void err;
+		} catch (err: unknown) {
+			clientLogger.warn("[useScheduleTimeReservations] Failed to fetch reservations", err);
 		}
 	}, [dateKey]);
 
@@ -129,8 +130,8 @@ export function useScheduleTimeReservations(
 			if (typeof window !== "undefined") {
 				window.dispatchEvent(new CustomEvent(RESERVATIONS_UPDATED_EVENT));
 			}
-		} catch (err) {
-			void err;
+		} catch (err: unknown) {
+			clientLogger.warn("[useScheduleTimeReservations] Failed to delete reservation", err);
 			showToast("Ошибка сети при снятии резерва", "error");
 		}
 	}, []);

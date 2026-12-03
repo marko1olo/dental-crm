@@ -29,6 +29,8 @@ export const LeadFormFooterActions: React.FC<LeadFormFooterActionsProps> = ({
 	onCreatePatient,
 	onDelete,
 }) => {
+	const existingPatient = currentLead?.existingPatient;
+
 	return (
 		<div className="flex gap-2.5 mt-2 items-stretch flex-wrap">
 			<DenteButton
@@ -42,15 +44,15 @@ export const LeadFormFooterActions: React.FC<LeadFormFooterActionsProps> = ({
 			</DenteButton>
 
 			{!isNew && currentLead ? (
-				currentLead.existingPatient ? (
+				existingPatient ? (
 					<DenteButton
 						variant="secondary"
 						size="md"
 						data-testid="open-patient-modal-btn"
 						aria-busy={isDeleting}
-						onClick={() => onOpenPatient(currentLead.existingPatient!.id)}
+						onClick={() => onOpenPatient(existingPatient.id)}
 						leftIcon={<UserCheck className="w-4 h-4 text-[var(--primary)]" />}
-						title={`Открыть карту постоянного пациента ${currentLead.existingPatient.fullName}`}
+						title={`Открыть карту постоянного пациента ${existingPatient.fullName}`}
 					>
 						Карточка пациента
 					</DenteButton>

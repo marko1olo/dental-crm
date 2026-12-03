@@ -222,7 +222,9 @@ export function useMedicalRecordSave({
 					if (typeof sessionStorage !== "undefined") {
 						try {
 							sessionStorage.removeItem(`dente:medical_card_autosave:${effectivePatientId}`);
-						} catch { /* ignore storage error */ }
+						} catch (storageErr: unknown) {
+							clientLogger.warn("[useMedicalRecordSave] Failed to remove autosave draft from sessionStorage", storageErr);
+						}
 					}
 				}
 

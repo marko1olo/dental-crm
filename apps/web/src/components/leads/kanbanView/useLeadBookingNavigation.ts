@@ -4,6 +4,7 @@
  */
 
 import { useAppStore } from "../../../store/appStore";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { usePatientStore } from "../../../store/patientStore";
 import { useScheduleStore } from "../../../store/scheduleStore";
 
@@ -40,8 +41,8 @@ export function useLeadBookingNavigation() {
 			});
 			useAppStore.getState().setCurrentView("schedule");
 			if (typeof window !== "undefined") window.location.hash = "schedule";
-		} catch {
-			// fallback
+		} catch (err: unknown) {
+			clientLogger.warn("[useLeadBookingNavigation] Failed to navigate to schedule booking", err);
 		}
 	};
 

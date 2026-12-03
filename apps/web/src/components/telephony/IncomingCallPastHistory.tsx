@@ -1,5 +1,7 @@
 import { ChevronDown, History, PhoneForwarded } from "lucide-react";
 import React from "react";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
+import { clientLogger } from "../../services/logging/clientLogger";
 import { CallAudioPlayer } from "./CallAudioPlayer";
 import { DenteButton } from "../ui/DenteButton";
 import type { CallOutcome, SpeechTranscriptUtterance } from "../../store/telephonyStore";
@@ -26,16 +28,25 @@ export function resolveActiveClinicExtensions(custom?: TransferExtension[]): Tra
 		if (typeof window !== "undefined") {
 			const rawShift = localStorage.getItem("dente_active_shift");
 			if (rawShift) {
-				const shift = JSON.parse(rawShift);
-				if (Array.isArray(shift.activeDoctors) && shift.activeDoctors.length > 0) {
-					return shift.activeDoctors.map((doc: { ext?: string; name?: string; cabinet?: string }, idx: number) => ({
-						ext: doc.ext || String(101 + idx),
-						label: doc.cabinet ? `${doc.ext || String(101 + idx)} Каб. ${doc.cabinet}` : `${doc.ext || String(101 + idx)} ${doc.name || "Врач"}`,
-					}));
+				const shift: unknown = JSON.parse(rawShift);
+				const activeDoctors = isPlainRecord(shift) ? Reflect.get(shift, "activeDoctors") : undefined;
+				if (Array.isArray(activeDoctors) && activeDoctors.length > 0) {
+					return activeDoctors.map((docItem: unknown, idx: number) => {
+						const doc = isPlainRecord(docItem) ? docItem : {};
+						const ext = typeof doc.ext === "string" ? doc.ext : String(101 + idx);
+						const cabinet = typeof doc.cabinet === "string" ? doc.cabinet : "";
+						const name = typeof doc.name === "string" ? doc.name : "Врач";
+						return {
+							ext,
+							label: cabinet ? `${ext} Каб. ${cabinet}` : `${ext} ${name}`,
+						};
+					});
 				}
 			}
 		}
-	} catch {}
+	} catch (err: unknown) {
+		clientLogger.warn("[IncomingCallPastHistory] Failed to parse active shift extensions", err);
+	}
 
 	return DEFAULT_TRANSFER_EXTENSIONS;
 }
@@ -78,13 +89,11 @@ export function IncomingCallTransferPanel({
 				size="md"
 				type="button"
 				onClick={onToggleTransferPanel}
+				leftIcon={<PhoneForwarded size={15} className="text-[var(--primary)]" />}
+				rightIcon={<ChevronDown size={16} className={`transition-transform duration-200 ${showTransferPanel ? "rotate-180" : ""}`} />}
 				className="w-full min-h-[40px] justify-between text-xs font-bold text-[var(--primary)]"
 			>
-				<div className="flex items-center gap-2">
-					<PhoneForwarded size={15} className="text-[var(--primary)]" />
-					<span>{showTransferPanel ? "Скрыть перевод" : "Перевод на врача"}</span>
-				</div>
-				<ChevronDown size={16} className={`transition-transform duration-200 ${showTransferPanel ? "rotate-180" : ""}`} />
+				{showTransferPanel ? "Скрыть перевод" : "Перевод на врача"}
 			</DenteButton>
 
 			{showTransferPanel && (
@@ -154,13 +163,11 @@ export function IncomingCallOutcomePanel({
 				size="sm"
 				type="button"
 				onClick={onToggleOutcomePanel}
+				leftIcon={<History size={13} className="text-[var(--primary)]" />}
+				rightIcon={<ChevronDown size={14} className={`transition-transform duration-200 ${showOutcomePanel ? "rotate-180" : ""}`} />}
 				className="w-full min-h-[40px] px-3 py-2 justify-between text-[11px] font-bold text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)]"
 			>
-				<span className="font-semibold text-xs flex items-center gap-1.5">
-					<History size={13} className="text-[var(--primary)]" />
-					Фиксация исхода звонка
-				</span>
-				<ChevronDown size={14} className={`transition-transform duration-200 ${showOutcomePanel ? "rotate-180" : ""}`} />
+				Фиксация исхода звонка
 			</DenteButton>
 			{showOutcomePanel && (
 				<div className="p-2.5 pt-0 grid grid-cols-2 gap-1.5 animate-in fade-in">

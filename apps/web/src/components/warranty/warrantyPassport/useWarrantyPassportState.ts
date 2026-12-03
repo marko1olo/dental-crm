@@ -9,6 +9,7 @@ import { useWarrantyItemsSelection } from "./hooks/useWarrantyItemsSelection";
 import { useWarrantyRemediationState } from "./hooks/useWarrantyRemediationState";
 import { useWarrantyCertificateBuild } from "./hooks/useWarrantyCertificateBuild";
 import { useWarrantyExportActions } from "./hooks/useWarrantyExportActions";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
@@ -20,8 +21,8 @@ function parseHistoricalCertificateItems(rawItems: unknown): WarrantyItem[] {
 	const parsed: WarrantyItem[] = [];
 	for (let i = 0; i < rawItems.length; i++) {
 		const entry = rawItems[i];
-		if (!entry || typeof entry !== "object") continue;
-		const rec = entry as Record<string, unknown>;
+		if (!isPlainRecord(entry)) continue;
+		const rec = entry;
 		const toothNumber =
 			typeof rec.toothNumber === "string"
 				? rec.toothNumber

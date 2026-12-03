@@ -90,7 +90,14 @@ export function useWarrantyRemediationState({
 				if (deductRes.ok) {
 					stockDeductedOnServer = true;
 				} else {
-					const errText = await deductRes.text().catch(() => "");
+					let errText = "";
+					try {
+						errText = await deductRes.text();
+					} catch (readErr: unknown) {
+						clientLogger.warn("[useWarrantyRemediationState] Не удалось прочитать текст ошибки списания", readErr, {
+							module: "Warranty",
+						});
+					}
 					clientLogger.warn("[useWarrantyRemediationState] Ошибка списания расходников по гарантии", {
 						status: deductRes.status,
 						errText,

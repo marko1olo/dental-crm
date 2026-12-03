@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Headphones, PhoneCall, PhoneIncoming, PhoneOff } from "lucide-react";
 import { useAppStore } from "../../../store/appStore";
 import { formatDurationTimer, useTelephonyStore, type IncomingCallPayload } from "../../../store/telephonyStore";
@@ -21,7 +22,9 @@ export function TelephonyHeaderCapsule({
 	const [isOpen, setIsOpen] = useState(false);
 	const [isMobile, setIsMobile] = useState(false);
 	const [hash, setHash] = useState(() => (typeof window !== "undefined" ? window.location.hash : ""));
+	const [popoverPos, setPopoverPos] = useState<{ top: number; right: number } | null>(null);
 	const capsuleRef = useRef<HTMLDivElement | null>(null);
+	const portalRef = useRef<HTMLDivElement | null>(null);
 
 	const selectedWorkspaceRoleHook = useAppStore((s) => s.selectedWorkspaceRole);
 	const selectedWorkspaceRole =
@@ -55,23 +58,47 @@ export function TelephonyHeaderCapsule({
 		return () => window.removeEventListener("resize", checkMobile);
 	}, []);
 
+	const updatePopoverPos = useCallback(() => {
+		const el = capsuleRef.current;
+		if (!el || typeof window === "undefined") return;
+		const rect = el.getBoundingClientRect();
+		setPopoverPos({
+			top: Math.min(window.innerHeight - 16, Math.max(8, rect.bottom + 8)),
+			right: Math.max(8, window.innerWidth - rect.right),
+		});
+	}, []);
+
+	useLayoutEffect(() => {
+		if (!isOpen || isMobile) return;
+		updatePopoverPos();
+	}, [isOpen, isMobile, updatePopoverPos]);
+
 	useEffect(() => {
 		if (!isOpen) return;
 		const handleClickOutside = (e: MouseEvent) => {
-			if (capsuleRef.current && e.target instanceof Node && !capsuleRef.current.contains(e.target)) {
-				setIsOpen(false);
+			if (!(e.target instanceof Node)) return;
+			if (capsuleRef.current?.contains(e.target) || portalRef.current?.contains(e.target)) {
+				return;
 			}
+			setIsOpen(false);
 		};
 		const handleKeyDown = (e: KeyboardEvent) => {
 			if (e.key === "Escape") setIsOpen(false);
 		};
+		const handleReposition = () => {
+			if (!isMobile) updatePopoverPos();
+		};
 		window.addEventListener("mousedown", handleClickOutside);
 		window.addEventListener("keydown", handleKeyDown);
+		window.addEventListener("resize", handleReposition);
+		window.addEventListener("scroll", handleReposition, true);
 		return () => {
 			window.removeEventListener("mousedown", handleClickOutside);
 			window.removeEventListener("keydown", handleKeyDown);
+			window.removeEventListener("resize", handleReposition);
+			window.removeEventListener("scroll", handleReposition, true);
 		};
-	}, [isOpen]);
+	}, [isOpen, isMobile, updatePopoverPos]);
 
 	// Streamline Header Capsule & Prevent UI competition:
 	// When full-sized IncomingCallPopup banner is expanded on screen, do not duplicate
@@ -122,23 +149,25 @@ export function TelephonyHeaderCapsule({
 					onClick={() => setIsOpen((prev) => !prev)}
 					aria-expanded={isOpen}
 					aria-haspopup="dialog"
+					leftIcon={
+						<span className="inline-flex items-center gap-1.5 shrink-0">
+							<span className="relative flex h-2 w-2 shrink-0">
+								{isRinging && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />}
+								<span className={`relative inline-flex rounded-full h-2 w-2 ${dotClass}`} />
+							</span>
+							{activeCall ? (
+								isRinging ? (
+									<PhoneIncoming className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 animate-pulse shrink-0" aria-hidden="true" />
+								) : (
+									<PhoneCall className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
+								)
+							) : (
+								<Headphones className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />
+							)}
+						</span>
+					}
 					className="h-8 min-h-[32px] px-2.5 rounded-full bg-transparent border-none text-inherit font-inherit outline-hidden"
 				>
-					<span className="relative flex h-2 w-2 shrink-0">
-						{isRinging && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />}
-						<span className={`relative inline-flex rounded-full h-2 w-2 ${dotClass}`} />
-					</span>
-
-					{activeCall ? (
-						isRinging ? (
-							<PhoneIncoming className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 animate-pulse shrink-0" aria-hidden="true" />
-						) : (
-							<PhoneCall className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
-						)
-					) : (
-						<Headphones className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />
-					)}
-
 					<span
 						className={`truncate font-medium transition-all ${
 							isFullBannerActive
@@ -180,12 +209,11 @@ export function TelephonyHeaderCapsule({
 								rejectCall();
 							}}
 							data-testid="header-capsule-reject-btn"
-							className="h-6 min-h-0 px-1 rounded-md text-rose-500 hover:bg-rose-500/10"
+							leftIcon={<PhoneOff className="w-3.5 h-3.5" />}
+							className="h-6 w-6 min-w-0 min-h-0 px-1 rounded-md text-rose-500 hover:bg-rose-500/10"
 							title="Сбросить вызов"
 							aria-label="Сбросить вызов"
-						>
-							<PhoneOff className="w-3.5 h-3.5" />
-						</DenteButton>
+						/>
 					</div>
 				)}
 
@@ -200,21 +228,41 @@ export function TelephonyHeaderCapsule({
 								endCall();
 							}}
 							data-testid="header-capsule-end-btn"
-							className="h-6 min-h-0 px-1 rounded-md text-rose-500 hover:bg-rose-500/10"
+							leftIcon={<PhoneOff className="w-3.5 h-3.5" />}
+							className="h-6 w-6 min-w-0 min-h-0 px-1 rounded-md text-rose-500 hover:bg-rose-500/10"
 							title="Завершить вызов"
 							aria-label="Завершить вызов"
-						>
-							<PhoneOff className="w-3.5 h-3.5" />
-						</DenteButton>
+						/>
 					</div>
 				)}
 			</div>
 
-			{isOpen && (
-				<TelephonySoftphonePopover
-					onClose={() => setIsOpen(false)}
-					isMobile={isMobile}
-				/>
+			{isOpen && typeof document !== "undefined" && createPortal(
+				isMobile ? (
+					<div ref={portalRef}>
+						<TelephonySoftphonePopover
+							onClose={() => setIsOpen(false)}
+							isMobile={true}
+						/>
+					</div>
+				) : (
+					<div
+						ref={portalRef}
+						style={{
+							position: "fixed",
+							top: `${popoverPos?.top ?? 56}px`,
+							right: `${popoverPos?.right ?? 16}px`,
+							zIndex: 50,
+						}}
+					>
+						<TelephonySoftphonePopover
+							onClose={() => setIsOpen(false)}
+							isMobile={false}
+							isStandalone={true}
+						/>
+					</div>
+				),
+				document.body,
 			)}
 		</div>
 	);

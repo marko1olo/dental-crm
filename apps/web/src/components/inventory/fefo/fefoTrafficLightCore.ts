@@ -130,9 +130,13 @@ export function getFefoTrafficLight(
 	let dateStr = trimmed;
 
 	if (/^\d{4}-\d{2}$/.test(trimmed)) {
-		const [y, m] = trimmed.split("-").map(Number);
-		const lastDay = new Date(Date.UTC(y!, m!, 0)).getUTCDate();
-		dateStr = `${trimmed}-${String(lastDay).padStart(2, "0")}`;
+		const [yStr, mStr] = trimmed.split("-");
+		const y = Number(yStr);
+		const m = Number(mStr);
+		if (Number.isFinite(y) && Number.isFinite(m) && m >= 1 && m <= 12) {
+			const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+			dateStr = `${trimmed}-${String(lastDay).padStart(2, "0")}`;
+		}
 	} else if (/^\d{2}\.\d{2}\.\d{4}$/.test(trimmed)) {
 		const [dd, mm, yyyy] = trimmed.split(".");
 		dateStr = `${yyyy}-${mm}-${dd}`;

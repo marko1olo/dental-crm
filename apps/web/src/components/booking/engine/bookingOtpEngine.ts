@@ -67,7 +67,8 @@ export async function sendOtpVerificationRequest(
 			cooldownSeconds: data.cooldownSeconds ?? 60,
 			challengeId: data.challengeId,
 		};
-	} catch {
+	} catch (networkErr: unknown) {
+		clientLogger.warn("[bookingOtpEngine] send-otp network failure", networkErr);
 		return {
 			success: false,
 			message: "Сбой сети при отправке кода подтверждения. Пожалуйста, проверьте подключение.",

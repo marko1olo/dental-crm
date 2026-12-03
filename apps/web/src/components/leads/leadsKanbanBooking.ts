@@ -1,4 +1,6 @@
 import { isValidUuid } from "@dental/shared";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
+import { clientLogger } from "../../services/logging/clientLogger";
 
 /**
  * DENTE Dental CRM — Leads Kanban Booking Autonomy Helpers
@@ -63,20 +65,25 @@ export function isLeadBookingDisabled(isBooking: boolean): boolean {
 export async function bookingFailureMessage(
 	response: Response,
 ): Promise<string> {
-	let payload: { error?: unknown; message?: unknown } = {};
+	let payloadMessage: unknown;
+	let payloadError: unknown;
 	try {
-		payload = (await response.json()) as typeof payload;
-	} catch {
-		// no body
+		const rawPayload: unknown = await response.json();
+		if (isPlainRecord(rawPayload)) {
+			payloadMessage = Reflect.get(rawPayload, "message");
+			payloadError = Reflect.get(rawPayload, "error");
+		}
+	} catch (err: unknown) {
+		clientLogger.warn("[leadsKanbanBooking] Failed to parse booking error JSON", err);
 	}
 	if (
-		typeof payload.message === "string" &&
-		payload.message.trim() &&
-		payload.message !== "Internal Server Error"
+		typeof payloadMessage === "string" &&
+		payloadMessage.trim() &&
+		payloadMessage !== "Internal Server Error"
 	) {
-		return payload.message;
+		return payloadMessage;
 	}
-	const code = typeof payload.error === "string" ? payload.error : "";
+	const code = typeof payloadError === "string" ? payloadError : "";
 	if (code === "DoctorNotFound") {
 		return "Выбранный врач больше не работает в клинике: выберите другого в списке.";
 	}

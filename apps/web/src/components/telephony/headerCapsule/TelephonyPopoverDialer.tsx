@@ -52,12 +52,11 @@ export function TelephonyPopoverDialer({
 						size="sm"
 						type="button"
 						onClick={handleBackspace}
+						leftIcon={<Delete size={16} />}
 						className="min-h-[48px] min-w-[48px] sm:min-h-[36px] sm:min-w-[36px] px-0 rounded-lg text-[var(--ink-muted)] hover:text-[var(--danger)]"
 						title="Стереть"
 						aria-label="Стереть цифру"
-					>
-						<Delete size={16} />
-					</DenteButton>
+					/>
 				)}
 			</div>
 
@@ -82,11 +81,11 @@ export function TelephonyPopoverDialer({
 				size="lg"
 				type="submit"
 				data-testid="btn-start-outgoing-call"
+				leftIcon={<PhoneCall size={15} />}
 				className="primary-button min-h-[48px] sm:min-h-[40px] w-full rounded-xl text-xs font-bold shadow-md mt-0.5"
 				title="Позвонить"
 			>
-				<PhoneCall size={15} />
-				<span>Вызов</span>
+				Вызов
 			</DenteButton>
 		</form>
 	);

@@ -4,6 +4,7 @@
  */
 
 import { useCallback, useState } from "react";
+import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import { formatPatientPrescriptionMemo } from "./generator";
 import type { PrescriptionDrugItem } from "./PrescriptionPrintModal";
@@ -67,7 +68,9 @@ export function usePrescriptionPrintActions(p: PrescriptionPrintActionsParams) {
 			medications: presets,
 		});
 		if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-			navigator.clipboard.writeText(memoText).catch(() => {});
+			navigator.clipboard.writeText(memoText).catch((err: unknown) => {
+				clientLogger.warn("[usePrescriptionPrintActions] Clipboard write failed", err);
+			});
 		}
 		setIsMemoCopied(true);
 		setTimeout(() => setIsMemoCopied(false), 2000);

@@ -24,6 +24,7 @@ import {
 	useTelephonyStore,
 } from "../../store/telephonyStore";
 import { showToast } from "../GlobalToast";
+import { DenteButton } from "../ui/DenteButton";
 
 export type NotificationCategory =
 	| "all"
@@ -56,6 +57,175 @@ export interface PatientNotificationCenterProps {
 	extraNotifications?: readonly PatientNotificationItem[] | undefined;
 }
 
+export interface BuildNotificationsInput {
+	readonly callHistory?: readonly {
+		readonly id: string;
+		readonly timestamp?: string | undefined;
+		readonly status?: string | undefined;
+		readonly acutePain?: boolean | undefined;
+		readonly phone: string;
+		readonly patientName?: string | null | undefined;
+	}[] | undefined;
+	readonly appointments?: readonly {
+		readonly id: string;
+		readonly startsAt?: string | undefined;
+		readonly patientId?: string | null | undefined;
+		readonly status?: string | undefined;
+		readonly confirmationStatus?: string | undefined;
+	}[] | undefined;
+	readonly patients?: readonly {
+		readonly id: string;
+		readonly fullName: string;
+		readonly balanceRub?: number | string | null | undefined;
+		readonly updatedAt?: string | undefined;
+	}[] | undefined;
+	readonly extraNotifications?: readonly PatientNotificationItem[] | undefined;
+	readonly readIds: ReadonlySet<string>;
+	readonly clearedAt?: number | undefined;
+}
+
+export function buildAndSortNotifications({
+	callHistory,
+	appointments,
+	patients,
+	extraNotifications = [],
+	readIds,
+	clearedAt = 0,
+}: BuildNotificationsInput): PatientNotificationItem[] {
+	const items: PatientNotificationItem[] = [];
+
+	// 1. Звонки из callHistory (пропущенные вызовы и экстренная острая боль)
+	if (callHistory && callHistory.length > 0) {
+		for (const c of callHistory) {
+			const callTs = c.timestamp ? new Date(c.timestamp).getTime() : 0;
+			if (callTs < clearedAt) continue;
+
+			if (c.status === "missed" || c.acutePain) {
+				const isCritical = Boolean(c.acutePain);
+				items.push({
+					id: `call-${c.id}`,
+					category: "call",
+					title: isCritical ? "Экстренный вызов (Острая боль)" : "Пропущенный вызов",
+					description: `Входящий звонок: ${c.phone}${c.patientName ? ` (${c.patientName})` : ""}`,
+					timestamp: c.timestamp || new Date().toISOString(),
+					isRead: readIds.has(`call-${c.id}`),
+					phone: c.phone,
+					patientName: c.patientName || "Пациент",
+					priority: isCritical ? "critical" : "urgent",
+					actionType: "call",
+				});
+			}
+		}
+	}
+
+	// 2. Расписание из dashboard?.appointments (критические отмены и подтверждения)
+	const patientsMap = new Map((patients ?? []).map((p) => [p.id, p.fullName]));
+	if (Array.isArray(appointments) && appointments.length > 0) {
+		for (const apt of appointments) {
+			const aptTs = apt.startsAt ? new Date(apt.startsAt).getTime() : 0;
+			if (aptTs < clearedAt) continue;
+
+			const patientName = apt.patientId ? (patientsMap.get(apt.patientId) || "Пациент") : "Пациент";
+			const timeStr = apt.startsAt ? new Date(apt.startsAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : "";
+			const timestamp = apt.startsAt || new Date().toISOString();
+
+			if (apt.status === "cancelled") {
+				items.push({
+					id: `appt-cancel-${apt.id}`,
+					category: "appointment",
+					title: "Отмена визита",
+					description: `${patientName}: отмена приёма на ${timeStr}`,
+					timestamp,
+					isRead: readIds.has(`appt-cancel-${apt.id}`),
+					patientId: apt.patientId,
+					patientName,
+					priority: "critical",
+					actionType: "schedule",
+				});
+			} else if (
+				apt.status === "confirmed" ||
+				("confirmationStatus" in apt && apt.confirmationStatus === "confirmed")
+			) {
+				items.push({
+					id: `appt-confirm-${apt.id}`,
+					category: "appointment",
+					title: "Приём подтверждён",
+					description: `${patientName}: подтверждение визита на ${timeStr}`,
+					timestamp,
+					isRead: readIds.has(`appt-confirm-${apt.id}`),
+					patientId: apt.patientId,
+					patientName,
+					priority: "normal",
+					actionType: "schedule",
+				});
+			}
+		}
+	}
+
+	// 3. Задолженности из dashboard?.patients
+	if (Array.isArray(patients) && patients.length > 0) {
+		for (const p of patients) {
+			const balance = Number(p.balanceRub) || 0;
+			if (balance < 0) {
+				const debtRub = Math.abs(balance);
+				items.push({
+					id: `debt-${p.id}`,
+					category: "financial",
+					title: "Задолженность по счёту",
+					description: `${p.fullName}: долг ${debtRub.toLocaleString("ru-RU")} ₽`,
+					timestamp: p.updatedAt || new Date().toISOString(),
+					isRead: readIds.has(`debt-${p.id}`),
+					patientId: p.id,
+					patientName: p.fullName,
+					priority: debtRub >= 10000 ? "critical" : "urgent",
+					actionType: "patient_card",
+				});
+			}
+		}
+	}
+
+	// 4. Живые события из WS (просмотр и подпись планов лечения)
+	for (const ext of extraNotifications) {
+		const ts = ext.timestamp ? new Date(ext.timestamp).getTime() : 0;
+		if (ts < clearedAt) continue;
+		items.push({
+			...ext,
+			isRead: ext.isRead || readIds.has(ext.id),
+		});
+	}
+
+	// Сортировка: сначала непрочитанные, затем по времени поступления
+	return items.sort((a, b) => {
+		if (a.isRead !== b.isRead) return a.isRead ? 1 : -1;
+		return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
+	});
+}
+
+export function filterNotificationsByCategory(
+	notifications: readonly PatientNotificationItem[],
+	activeCategory: NotificationCategory,
+): PatientNotificationItem[] {
+	if (activeCategory === "all") return [...notifications];
+	if (activeCategory === "critical") return notifications.filter((n) => n.priority === "critical");
+	if (activeCategory === "confirmed") {
+		return notifications.filter(
+			(n) => n.category === "appointment" && n.title.includes("подтвержд"),
+		);
+	}
+	return notifications.filter((n) => n.category === activeCategory);
+}
+
+export function markAllNotificationIdsRead(
+	prevReadIds: ReadonlySet<string>,
+	notifications: readonly PatientNotificationItem[],
+): Set<string> {
+	const next = new Set(prevReadIds);
+	for (const n of notifications) {
+		next.add(n.id);
+	}
+	return next;
+}
+
 /**
  * Центр уведомлений клиники (Patient & Clinical Notification Center).
  *
@@ -65,7 +235,7 @@ export interface PatientNotificationCenterProps {
  * 3. 0 мультяшных эмодзи (Мандат 8d п. 7) — строго векторные иконки Lucide.
  * 4. Клиническая плотность UI (тулбары и кнопки 32–36px на десктопе).
  * 5. Без матрешек (глубина карточек <= 1): плоский список со строгими разделителями.
- * 6. 1-клик «Прочитать всё» и фильтрация по критичности (отмены / подтверждения).
+ * 6. Пакетное действие «Прочитать все» и фильтрация по критичности (отмены / подтверждения).
  */
 export function PatientNotificationCenter({
 	className = "",
@@ -85,149 +255,36 @@ export function PatientNotificationCenter({
 	const [readIds, setReadIds] = useState<Set<string>>(() => new Set());
 	const [clearedAt, setClearedAt] = useState<number>(0);
 
-	// Реактивная агрегация уведомлений из живых источников данных
-	const notifications = useMemo<PatientNotificationItem[]>(() => {
-		const items: PatientNotificationItem[] = [];
-
-		// 1. Звонки из callHistory (пропущенные вызовы и экстренная острая боль)
-		if (callHistory && callHistory.length > 0) {
-			for (const c of callHistory) {
-				const callTs = c.timestamp ? new Date(c.timestamp).getTime() : 0;
-				if (callTs < clearedAt) continue;
-
-				if (c.status === "missed" || c.acutePain) {
-					const isCritical = Boolean(c.acutePain);
-					items.push({
-						id: `call-${c.id}`,
-						category: "call",
-						title: isCritical ? "Экстренный вызов (Острая боль)" : "Пропущенный вызов",
-						description: `Входящий звонок: ${c.phone}${c.patientName ? ` (${c.patientName})` : ""}`,
-						timestamp: c.timestamp || new Date().toISOString(),
-						isRead: readIds.has(`call-${c.id}`),
-						phone: c.phone,
-						patientName: c.patientName || "Пациент",
-						priority: isCritical ? "critical" : "urgent",
-						actionType: "call",
-					});
-				}
-			}
-		}
-
-		// 2. Расписание из dashboard?.appointments (критические отмены и подтверждения)
-		const appointments = dashboard?.appointments;
-		const patientsMap = new Map((dashboard?.patients ?? []).map((p) => [p.id, p.fullName]));
-		if (Array.isArray(appointments) && appointments.length > 0) {
-			for (const apt of appointments) {
-				const aptTs = apt.startsAt ? new Date(apt.startsAt).getTime() : 0;
-				if (aptTs < clearedAt) continue;
-
-				const patientName = apt.patientId ? (patientsMap.get(apt.patientId) || "Пациент") : "Пациент";
-				const timeStr = apt.startsAt ? new Date(apt.startsAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : "";
-				const timestamp = apt.startsAt || new Date().toISOString();
-
-				if (apt.status === "cancelled") {
-					items.push({
-						id: `appt-cancel-${apt.id}`,
-						category: "appointment",
-						title: "Отмена визита",
-						description: `${patientName}: отмена приёма на ${timeStr}`,
-						timestamp,
-						isRead: readIds.has(`appt-cancel-${apt.id}`),
-						patientId: apt.patientId,
-						patientName,
-						priority: "critical",
-						actionType: "schedule",
-					});
-				} else if (
-					apt.status === "confirmed" ||
-					("confirmationStatus" in apt && apt.confirmationStatus === "confirmed")
-				) {
-					items.push({
-						id: `appt-confirm-${apt.id}`,
-						category: "appointment",
-						title: "Приём подтверждён",
-						description: `${patientName}: подтверждение визита на ${timeStr}`,
-						timestamp,
-						isRead: readIds.has(`appt-confirm-${apt.id}`),
-						patientId: apt.patientId,
-						patientName,
-						priority: "normal",
-						actionType: "schedule",
-					});
-				}
-			}
-		}
-
-		// 3. Задолженности из dashboard?.patients
-		const patients = dashboard?.patients;
-		if (Array.isArray(patients) && patients.length > 0) {
-			for (const p of patients) {
-				const balance = Number(p.balanceRub) || 0;
-				if (balance < 0) {
-					const debtRub = Math.abs(balance);
-					items.push({
-						id: `debt-${p.id}`,
-						category: "financial",
-						title: "Задолженность по счёту",
-						description: `${p.fullName}: долг ${debtRub.toLocaleString("ru-RU")} ₽`,
-						timestamp: p.updatedAt || new Date().toISOString(),
-						isRead: readIds.has(`debt-${p.id}`),
-						patientId: p.id,
-						patientName: p.fullName,
-						priority: debtRub >= 10000 ? "critical" : "urgent",
-						actionType: "patient_card",
-					});
-				}
-			}
-		}
-
-		// 4. Живые события из WS (просмотр и подпись планов лечения)
-		for (const ext of extraNotifications) {
-			const ts = ext.timestamp ? new Date(ext.timestamp).getTime() : 0;
-			if (ts < clearedAt) continue;
-			items.push({
-				...ext,
-				isRead: ext.isRead || readIds.has(ext.id),
-			});
-		}
-
-		// Сортировка: сначала непрочитанные, затем по времени поступления
-		return items.sort((a, b) => {
-			if (a.isRead !== b.isRead) return a.isRead ? 1 : -1;
-			return new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime();
-		});
-	}, [callHistory, dashboard?.appointments, dashboard?.patients, extraNotifications, readIds, clearedAt]);
+	const notifications = useMemo<PatientNotificationItem[]>(
+		() =>
+			buildAndSortNotifications({
+				callHistory,
+				appointments: dashboard?.appointments,
+				patients: dashboard?.patients,
+				extraNotifications,
+				readIds,
+				clearedAt,
+			}),
+		[callHistory, dashboard?.appointments, dashboard?.patients, extraNotifications, readIds, clearedAt],
+	);
 
 	const unreadCount = useMemo(
 		() => notifications.filter((n) => !n.isRead).length,
 		[notifications],
 	);
 
-	const filteredNotifications = useMemo(() => {
-		if (activeCategory === "all") return notifications;
-		if (activeCategory === "critical") return notifications.filter((n) => n.priority === "critical");
-		if (activeCategory === "confirmed") {
-			return notifications.filter(
-				(n) => n.category === "appointment" && n.title.includes("подтвержд"),
-			);
-		}
-		return notifications.filter((n) => n.category === activeCategory);
-	}, [notifications, activeCategory]);
+	const filteredNotifications = useMemo(
+		() => filterNotificationsByCategory(notifications, activeCategory),
+		[notifications, activeCategory],
+	);
 
 	// Отметить единичное уведомление как прочитанное
 	const handleMarkRead = (id: string) => {
 		setReadIds((prev) => new Set(prev).add(id));
 	};
 
-	// 1-клик «Прочитать все»
 	const handleMarkAllRead = () => {
-		setReadIds((prev) => {
-			const next = new Set(prev);
-			for (const n of notifications) {
-				next.add(n.id);
-			}
-			return next;
-		});
+		setReadIds((prev) => markAllNotificationIdsRead(prev, notifications));
 		showToast("Все уведомления прочитаны", "info");
 	};
 
@@ -296,39 +353,43 @@ export function PatientNotificationCenter({
 
 				<div className="flex items-center gap-1 shrink-0">
 					{unreadCount > 0 && (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={handleMarkAllRead}
-							className="h-8 px-2.5 rounded-lg text-xs font-semibold text-[var(--teal,#0d9488)] hover:bg-[var(--teal-soft,rgba(13,148,136,0.1))] transition-colors inline-flex items-center gap-1 cursor-pointer"
+							leftIcon={<CheckCheck size={13} aria-hidden="true" />}
+							className="text-[var(--teal,#0d9488)] hover:bg-[var(--teal-soft,rgba(13,148,136,0.1))]"
 							title="Отметить все как прочитанные"
 						>
-							<CheckCheck size={13} aria-hidden="true" />
 							<span className="hidden sm:inline">Прочитать все</span>
-						</button>
+						</DenteButton>
 					)}
 
 					{notifications.length > 0 && (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={handleClearAll}
-							className="h-8 px-2 rounded-lg text-xs font-semibold text-[var(--muted,#64748b)] hover:text-rose-500 hover:bg-rose-500/10 transition-colors inline-flex items-center gap-1 cursor-pointer"
+							leftIcon={<Trash2 size={13} aria-hidden="true" />}
+							className="text-[var(--muted,#64748b)] hover:text-rose-500 hover:bg-rose-500/10"
 							title="Очистить все уведомления"
 							aria-label="Очистить все уведомления"
 						>
-							<Trash2 size={13} aria-hidden="true" />
 							<span className="hidden sm:inline">Очистить</span>
-						</button>
+						</DenteButton>
 					)}
 
 					{onClose && (
-						<button
+						<DenteButton
 							type="button"
+							variant="ghost"
+							size="sm"
 							onClick={onClose}
-							className="w-8 h-8 rounded-lg text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] hover:bg-[var(--paper-soft,#f1f5f9)] inline-flex items-center justify-center transition-colors cursor-pointer"
+							leftIcon={<X size={15} aria-hidden="true" />}
 							aria-label="Закрыть уведомления"
-						>
-							<X size={15} aria-hidden="true" />
-						</button>
+						/>
 					)}
 				</div>
 			</div>
@@ -345,19 +406,21 @@ export function PatientNotificationCenter({
 						{ id: "financial", label: "Финансы", icon: <CreditCard size={11} /> },
 					] as const
 				).map((cat) => (
-					<button
+					<DenteButton
 						key={cat.id}
 						type="button"
+						variant={activeCategory === cat.id ? "secondary" : "ghost"}
+						size="sm"
 						onClick={() => setActiveCategory(cat.id)}
-						className={`h-7 px-2.5 rounded-lg text-xs font-semibold transition-all inline-flex items-center gap-1 flex-shrink-0 cursor-pointer ${
+						leftIcon={cat.icon}
+						className={`h-7 min-h-[28px] px-2.5 flex-shrink-0 ${
 							activeCategory === cat.id
-								? "bg-[var(--primary)] text-white shadow-xs"
-								: "bg-[var(--paper-strong,var(--paper,#ffffff))] text-[var(--muted,#64748b)] hover:text-[var(--ink,#0f172a)] hover:bg-[var(--paper-soft,#f1f5f9)] border border-[var(--line,#e2e8f0)]"
+								? "bg-[var(--paper)] text-[var(--ink)] border border-[var(--line)] shadow-xs"
+								: "text-[var(--muted,#64748b)]"
 						}`}
 					>
-						{cat.icon}
-						<span>{cat.label}</span>
-					</button>
+						{cat.label}
+					</DenteButton>
 				))}
 			</div>
 
@@ -455,55 +518,59 @@ export function PatientNotificationCenter({
 							{/* Кнопки действий (плотность 32–36px на десктопе) */}
 							<div className="flex items-center gap-1 shrink-0">
 								{item.actionType === "call" && (
-									<button
+									<DenteButton
 										type="button"
+										variant="secondary"
+										size="sm"
 										onClick={() => handleNotificationAction(item)}
-										className="h-8 px-2.5 rounded-lg bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] inline-flex items-center gap-1 text-xs font-semibold transition-all border border-[var(--line)] hover:border-[var(--primary)] shadow-xs cursor-pointer"
+										leftIcon={<Phone size={13} aria-hidden="true" />}
 										title="Набрать номер"
 										aria-label="Набрать номер"
 									>
-										<Phone size={13} aria-hidden="true" />
 										<span className="hidden sm:inline">Звонок</span>
-									</button>
+									</DenteButton>
 								)}
 
 								{item.actionType === "whatsapp" && (
-									<button
+									<DenteButton
 										type="button"
+										variant="secondary"
+										size="sm"
 										onClick={() => handleNotificationAction(item)}
-										className="h-8 px-2.5 rounded-lg bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] inline-flex items-center gap-1 text-xs font-semibold transition-all border border-[var(--line)] hover:border-[var(--primary)] shadow-xs cursor-pointer"
+										leftIcon={<MessageSquare size={13} aria-hidden="true" />}
 										title="Открыть диалог WhatsApp"
 										aria-label="Открыть диалог WhatsApp"
 									>
-										<MessageSquare size={13} aria-hidden="true" />
 										<span className="hidden sm:inline">Чат</span>
-									</button>
+									</DenteButton>
 								)}
 
 								{item.actionType === "schedule" && (
-									<button
+									<DenteButton
 										type="button"
+										variant="secondary"
+										size="sm"
 										onClick={() => handleNotificationAction(item)}
-										className="h-8 px-2.5 rounded-lg bg-[var(--paper-soft,#f1f5f9)] hover:bg-[var(--paper-subtle,#e2e8f0)] text-[var(--ink,#0f172a)] text-xs font-semibold inline-flex items-center gap-1 transition-all border border-[var(--line,#e2e8f0)] shadow-xs cursor-pointer active:scale-95"
+										leftIcon={<Calendar size={13} className="text-[var(--teal,#0d9488)]" aria-hidden="true" />}
 										title="Открыть расписание"
 										aria-label="Открыть расписание"
 									>
-										<Calendar size={13} className="text-[var(--teal,#0d9488)]" aria-hidden="true" />
 										<span className="hidden sm:inline">Расписание</span>
-									</button>
+									</DenteButton>
 								)}
 
 								{item.actionType === "patient_card" && (
-									<button
+									<DenteButton
 										type="button"
+										variant="secondary"
+										size="sm"
 										onClick={() => handleNotificationAction(item)}
-										className="h-8 px-2.5 rounded-lg bg-[var(--paper-soft,#f1f5f9)] hover:bg-[var(--paper-subtle,#e2e8f0)] text-[var(--ink,#0f172a)] text-xs font-semibold inline-flex items-center gap-1 transition-all border border-[var(--line,#e2e8f0)] shadow-xs cursor-pointer active:scale-95"
+										leftIcon={<UserCheck size={13} className="text-[var(--teal,#0d9488)]" aria-hidden="true" />}
 										title="Открыть карту пациента"
 										aria-label="Открыть карту пациента"
 									>
-										<UserCheck size={13} className="text-[var(--teal,#0d9488)]" aria-hidden="true" />
 										<span className="hidden sm:inline">Карта</span>
-									</button>
+									</DenteButton>
 								)}
 							</div>
 						</div>

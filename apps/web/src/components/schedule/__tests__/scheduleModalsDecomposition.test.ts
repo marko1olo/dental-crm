@@ -4,6 +4,8 @@ import { registerHooks } from "node:module";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
 if (typeof registerHooks === "function") {
   try {
@@ -78,7 +80,67 @@ describe("Schedule Modals & Appointment Monolith Decomposition Suite (/decompose
     assert.equal(catalogMod.isTechnicalBreakAppointment({ reason: "Консультация" }), false);
   });
 
-  it("6. preserves ScheduleViewModals public runtime exports", () => {
+  it("6. renders ScheduleViewModals cleanly when all modal flags are closed", () => {
     assert.equal(ScheduleViewModals.name, "ScheduleViewModals");
+    const html = renderToStaticMarkup(
+      React.createElement(ScheduleViewModals, {
+        quickBookingOpen: false,
+        setQuickBookingOpen: () => {},
+        quickBookingSlot: null,
+        setQuickBookingSlot: () => {},
+        modalAppointment: null,
+        setModalAppointment: () => {},
+        doctorFreeSlotsOpen: false,
+        setDoctorFreeSlotsOpen: () => {},
+        isRosterModalOpen: false,
+        setIsRosterModalOpen: () => {},
+        isQuickAddChairOpen: false,
+        setIsQuickAddChairOpen: () => {},
+        isCalendarSyncModalOpen: false,
+        setIsCalendarSyncModalOpen: () => {},
+        isPatientSearchOpen: false,
+        setIsPatientSearchOpen: () => {},
+        isTomorrowRemindersOpen: false,
+        setIsTomorrowRemindersOpen: () => {},
+        waitlistOpen: false,
+        setWaitlistOpen: () => {},
+        waitlistQuickFillSlot: null,
+        setWaitlistQuickFillSlot: () => {},
+        editingChairData: null,
+        setEditingChairData: () => {},
+        dashboard: null,
+        scheduleDoctorFilterId: null,
+        scheduleChairFilterId: null,
+        scheduleDateFilter: "2026-08-24",
+        clinicToday: "2026-08-24",
+        todayScheduleDate: () => "2026-08-24",
+        computedChairDoctorAssignments: {},
+        savedDoctorShifts: [],
+        rosterStaffList: [],
+        rosterCabinets: [],
+        rosterAppointments: [],
+        scheduleDoctors: [],
+        currentDateKey: "2026-08-24",
+        formatTime: (iso) => iso,
+        patientName: () => "Пациент",
+        toDateTimeLocalValue: (iso) => iso,
+        fromDateTimeLocalValue: (val) => val,
+        appointmentLabels: {},
+        activeVisitLockedAppointmentStatuses: new Set(),
+        appointmentReadinessById: new Map(),
+        updateAppointmentScheduleDraft: () => {},
+        saveAppointmentSchedule: async () => true,
+        repeatAppointment: () => {},
+        copyAppointmentToBuffer: async () => {},
+        handleOpenWaitlistForSlot: () => {},
+        updateNewAppointmentDraft: () => {},
+        focusNewAppointmentEditor: () => {},
+        createAppointmentFromDraft: async () => true,
+        handleSaveDoctorShifts: async () => {},
+        handleAddChairFromSchedule: async () => {},
+        showToast: () => {},
+      }),
+    );
+    assert.equal(html, "");
   });
 });

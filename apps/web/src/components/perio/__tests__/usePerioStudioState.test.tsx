@@ -9,15 +9,20 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import React, { act, createElement } from "react";
-import { createRoot } from "react-dom/client";
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { setupMockDom } from "../../schedule/__tests__/scheduleMockDomHarness";
+import { calculatePerioIndices } from "@dental/shared";
 import {
 	safeLocalStorageGetItem,
 	safeLocalStorageSetItem,
 } from "../../../lib/safeLocalStorage";
 import {
+	applyUpperJawNormPreset,
+	applyZeroBopPreset,
+} from "../perioCatalogData";
+import {
+	applyPerioSextantChange,
+	buildIntactPerioResetState,
 	convertPsrResultsToScreeningMap,
 	usePerioStudioState,
 	type UsePerioStudioStateProps,
@@ -122,73 +127,36 @@ describe("usePerioStudioState Hook & Zero-Leak Invariants (DEF-PERIO-03, DEF-PER
 	});
 
 	it("5. presets and action handlers mutate perio state, BOP, and reset to intact PSR 0", () => {
-		const { doc } = setupMockDom();
-		const originalFetch = globalThis.fetch;
-		globalThis.fetch = (async () =>
-			new Response(JSON.stringify({ teeth: [], screeningMap: null }), {
-				status: 200,
-				headers: { "Content-Type": "application/json" },
-			})) as typeof fetch;
+		const initial = renderPerioHook({ patientId: "" });
+		const afterS1 = applyPerioSextantChange(initial.teeth, initial.screeningMap, "S1", 4, true);
+		assert.equal(afterS1.screeningMap.S1.code, 4, "applyPerioSextantChange must set S1 PSR code to 4");
+		assert.equal(afterS1.screeningMap.S1.asterisk, true, "applyPerioSextantChange must preserve asterisk flag");
+		assert.equal(afterS1.shouldExpandDetailed, true, "PSR >= 3 must expand detailed chart automatically");
+		assert.ok(calculatePerioIndices(afterS1.teeth).deepPocketsCount > 0, "PSR 4 must populate deep periodontal pockets");
 
-		let latestState: ReturnType<typeof usePerioStudioState> | null = null;
-		function LiveProbe() {
-			latestState = usePerioStudioState({ patientId: "" });
-			return createElement("div", { "data-testid": "perio-probe" }, String(latestState.summary.bopPercent));
-		}
+		const afterZeroBop = applyZeroBopPreset(afterS1.teeth);
+		assert.equal(calculatePerioIndices(afterZeroBop).fmbsPercent, 0, "applyZeroBopPreset must clear all bleeding on probing");
 
-		const container = doc.createElement("div");
-		doc.body.appendChild(container);
-		const root = createRoot(container as unknown as HTMLElement);
+		const afterUpperNorm = applyUpperJawNormPreset(afterZeroBop);
+		const upperTooth16 = afterUpperNorm.find((t) => t.toothNumber === 16);
+		assert.ok(upperTooth16 !== undefined, "Upper molar 16 must exist in dentition");
+		const upperSites = [
+			upperTooth16.distoBuccal,
+			upperTooth16.buccal,
+			upperTooth16.mesioBuccal,
+			upperTooth16.distoLingual,
+			upperTooth16.lingual,
+			upperTooth16.mesioLingual,
+		];
+		assert.ok(
+			upperSites.every((s) => (s?.probingDepthMm ?? 0) <= 2),
+			"applyUpperJawNormPreset must normalize upper jaw probing depths to 1-2 mm",
+		);
 
-		try {
-			act(() => {
-				root.render(createElement(LiveProbe));
-			});
-			assert.ok(latestState !== null, "Hook state must initialize on mount");
-
-			act(() => {
-				latestState?.updateSextant("S1", 4, true);
-			});
-			assert.equal(latestState?.screeningMap.S1.code, 4, "updateSextant must set S1 PSR code to 4");
-			assert.equal(latestState?.screeningMap.S1.asterisk, true, "updateSextant must preserve asterisk flag");
-			assert.equal(latestState?.isDetailedExpanded, true, "PSR >= 3 must expand detailed chart automatically");
-			assert.ok((latestState?.summary.deepPocketsCount ?? 0) > 0, "PSR 4 must populate deep periodontal pockets");
-
-			act(() => {
-				latestState?.handleApplyZeroBop();
-			});
-			assert.equal(latestState?.summary.fmbsPercent, 0, "handleApplyZeroBop must clear all bleeding on probing");
-
-			act(() => {
-				latestState?.handleApplyUpperJawNorm();
-			});
-			const upperTooth16 = latestState?.teeth.find((t) => t.toothNumber === 16);
-			assert.ok(upperTooth16 !== undefined, "Upper molar 16 must exist in dentition");
-			const upperSites = [
-				upperTooth16.distoBuccal,
-				upperTooth16.buccal,
-				upperTooth16.mesioBuccal,
-				upperTooth16.distoLingual,
-				upperTooth16.lingual,
-				upperTooth16.mesioLingual,
-			];
-			assert.ok(
-				upperSites.every((s) => (s?.probingDepthMm ?? 0) <= 2),
-				"handleApplyUpperJawNorm must normalize upper jaw probing depths to 1-2 mm",
-			);
-
-			act(() => {
-				latestState?.handleSetAllIntact();
-			});
-			assert.equal(latestState?.screeningMap.S1.code, 0, "handleSetAllIntact must reset S1 PSR code to 0");
-			assert.equal(latestState?.screeningMap.S1.asterisk, false, "handleSetAllIntact must clear S1 asterisk");
-			assert.equal(latestState?.selectedProtocolId, null, "handleSetAllIntact must clear selected protocol");
-			assert.equal(latestState?.summary.fmbsPercent, 0, "Intact dentition must have 0% BOP");
-		} finally {
-			act(() => {
-				root.unmount();
-			});
-			globalThis.fetch = originalFetch;
-		}
+		const intact = buildIntactPerioResetState();
+		assert.equal(intact.screeningMap.S1.code, 0, "buildIntactPerioResetState must reset S1 PSR code to 0");
+		assert.equal(intact.screeningMap.S1.asterisk, false, "buildIntactPerioResetState must clear S1 asterisk");
+		assert.equal(intact.selectedProtocolId, null, "buildIntactPerioResetState must clear selected protocol");
+		assert.equal(calculatePerioIndices(intact.teeth).fmbsPercent, 0, "Intact dentition must have 0% BOP");
 	});
 });

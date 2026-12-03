@@ -3,6 +3,7 @@ import { generateUuidV7 } from "@dental/shared";
 import { showToast } from "../../GlobalToast";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
 import { actionFailureToast } from "../../../lib/panelStateText";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { logger } from "../../../utils/logger";
 import { executeClinicalPresetTaskAutonomy, saveLocalTask, updateLocalTaskStatus } from "../clinicalTasksPresets";
 import { OPEN_STATUSES, type ClinicalPhaseCode, type ClinicalTask, type ClinicalTaskPreset, type ClinicalTaskStatus } from "../clinicalTasksTypes";
@@ -157,7 +158,12 @@ export function useClinicalTasksState({ patientId, assignedDoctorId = null, trea
 				}),
 			});
 			if (!res.ok) {
-				const errText = await res.text().catch(() => "");
+				let errText = "";
+				try {
+					errText = await res.text();
+				} catch (readErr: unknown) {
+					logger.warn("[ClinicalTasks] Failed to read error response text", readErr);
+				}
 				logger.warn("[ClinicalTasks] POST /api/tasks failed", { status: res.status, errText });
 				showToast(actionFailureToast("Не удалось создать задачу", res.status), "error");
 				return;
@@ -168,15 +174,14 @@ export function useClinicalTasksState({ patientId, assignedDoctorId = null, trea
 			} catch (jsonErr: unknown) {
 				logger.warn("[ClinicalTasks] POST /api/tasks invalid JSON", jsonErr);
 			}
-			const created = (
-				raw && typeof raw === "object" && "data" in raw
-					? (raw as { data: Partial<ClinicalTask> }).data
-					: raw
-			) as Partial<ClinicalTask> | null;
+			const unwrappedRaw = unwrapApiEnvelope(raw);
+			const createdRecord = isPlainRecord(unwrappedRaw) ? unwrappedRaw : null;
+			const createdId = createdRecord ? Reflect.get(createdRecord, "id") : undefined;
+			const createdAt = createdRecord ? Reflect.get(createdRecord, "createdAt") : undefined;
 			const savedTask: ClinicalTask = {
 				...newTask,
-				...(created?.id ? { id: created.id } : {}),
-				...(created?.createdAt ? { createdAt: created.createdAt } : {}),
+				...(typeof createdId === "string" && createdId.length > 0 ? { id: createdId } : {}),
+				...(typeof createdAt === "string" && createdAt.length > 0 ? { createdAt } : {}),
 			};
 			saveLocalTask(patientId, savedTask);
 			setTasks((prev) => [savedTask, ...(prev ?? []).filter((t) => t.id !== savedTask.id)]);

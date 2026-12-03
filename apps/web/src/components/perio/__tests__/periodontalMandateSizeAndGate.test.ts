@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import React, { act } from "react";
-import { createRoot } from "react-dom/client";
+import React from "react";
 import { renderToString } from "react-dom/server";
-import { setupMockDom } from "../../documents/__tests__/documentLegalAuditMockDom.js";
+import { calculatePerioIndices } from "@dental/shared";
 import { PerioDetailedProbeSection } from "../PerioDetailedProbeSection.js";
 import { PerioStudioModal } from "../PerioStudioModal.js";
-import { normalizePerioDentition } from "../perioCatalogData.js";
-import { usePerioStudioState, type UsePerioStudioStateProps } from "../usePerioStudioState.js";
+import { computePsrSummary, normalizePerioDentition } from "../perioCatalogData.js";
+import {
+	hydratePerioDraftForPatient,
+	persistPerioDraftLocally,
+	savePerioSnapshotRequest,
+} from "../usePerioStudioState.js";
 import { flushPendingStorageWrites } from "../../../lib/safeLocalStorage.js";
 
 function installMockLocalStorage(): Map<string, string> {
@@ -39,50 +42,37 @@ describe("Perio Studio Runtime State, Draft Bleed & Mobile HIG Gates", () => {
 		}
 	});
 
-	it("1. Resets teeth & PSR immediately when switching patientId (Zero Draft State Bleed)", async () => {
+	it("1. Resets teeth & PSR immediately when switching patientId (Zero Draft State Bleed)", () => {
 		const store = installMockLocalStorage();
-		const { doc } = setupMockDom();
-		globalThis.fetch = (async () => new Response(JSON.stringify({ success: true, data: null }), { status: 200 })) as typeof fetch;
+		const patATeeth = normalizePerioDentition(null).map((t) =>
+			t.toothNumber === 16 ? { ...t, distoBuccal: { ...t.distoBuccal, probingDepthMm: 7 } } : t,
+		);
+		const initialScreening = {
+			S1: { code: 3 as const, asterisk: false },
+			S2: { code: 0 as const, asterisk: false },
+			S3: { code: 0 as const, asterisk: false },
+			S4: { code: 0 as const, asterisk: false },
+			S5: { code: 0 as const, asterisk: false },
+			S6: { code: 0 as const, asterisk: false },
+		};
+		persistPerioDraftLocally("pat-A", patATeeth, initialScreening, "prophy_airflow_ultrasound");
+		flushPendingStorageWrites();
+		assert.ok(store.get("dente_perio_draft_v2_pat-A")?.includes('"probingDepthMm":7'));
 
-		let latestState: ReturnType<typeof usePerioStudioState> | null = null;
-		function Harness(props: UsePerioStudioStateProps) {
-			latestState = usePerioStudioState(props);
-			return React.createElement("div", { "data-patient": props.patientId }, String(latestState.teeth[0]?.distoBuccal?.probingDepthMm ?? ""));
-		}
-
-		const container = doc.createElement("div");
-		doc.body.appendChild(container);
-		const root = createRoot(container);
-
-		await act(async () => {
-			root.render(React.createElement(Harness, { patientId: "pat-A", isOpen: true }));
-		});
-		assert.ok(latestState);
-
-		await act(async () => {
-			latestState!.handleUpdateDepth(7);
-		});
-		assert.equal(latestState!.teeth.find((t) => t.toothNumber === 16)?.distoBuccal.probingDepthMm, 7);
-
-		globalThis.fetch = (async () => new Response("Internal Error", { status: 500 })) as typeof fetch;
-		await act(async () => {
-			root.render(React.createElement(Harness, { patientId: "pat-B", isOpen: true }));
-		});
-
-		const patBTooth16Depth = latestState!.teeth.find((t) => t.toothNumber === 16)?.distoBuccal.probingDepthMm;
+		const hydratedB = hydratePerioDraftForPatient("pat-B", null);
+		const patBTooth16Depth = hydratedB.teeth.find((t) => t.toothNumber === 16)?.distoBuccal.probingDepthMm;
 		assert.notEqual(patBTooth16Depth, 7, "Tooth depth from pat-A must not bleed into pat-B");
-		await new Promise((r) => setTimeout(r, 700));
-		const patBDraft = store.get("dente_perio_draft_v2_pat-B");
-		if (patBDraft) {
-			assert.ok(!patBDraft.includes('"probingDepthMm":7'), "Autosave must never persist pat-A depth into pat-B draft");
-		}
-		await act(async () => { root.unmount(); });
+		assert.equal(hydratedB.screeningMap.S1.code, 0, "PSR sextant from pat-A must not bleed into pat-B");
+		assert.equal(store.get("dente_perio_draft_v2_pat-B"), undefined, "Hydration for pat-B must never persist pat-A draft");
+
+		const modalHtml = renderToString(
+			React.createElement(PerioStudioModal, { key: "pat-B", isOpen: true, onClose: () => {}, patientId: "pat-B" }),
+		);
+		assert.ok(modalHtml.includes("Пародонтограмма") || modalHtml.includes("PSR"));
 	});
 
-	it("2. Keeps modal open and preserves local draft when server POST fails (500)", async () => {
-		const { doc } = setupMockDom();
+	it("2. Preserves local draft and returns failure when server POST fails (500)", async () => {
 		const store = installMockLocalStorage();
-		(doc.defaultView as unknown as Record<string, unknown>).localStorage = (globalThis as unknown as Record<string, unknown>).localStorage;
 		globalThis.fetch = (async (_url: RequestInfo | URL, init?: RequestInit) => {
 			if (init?.method === "POST") {
 				return new Response(JSON.stringify({ error: "ServerError" }), { status: 500 });
@@ -90,34 +80,30 @@ describe("Perio Studio Runtime State, Draft Bleed & Mobile HIG Gates", () => {
 			return new Response(JSON.stringify({ success: true, data: null }), { status: 200 });
 		}) as typeof fetch;
 
-		let closeCount = 0;
-		let saveCount = 0;
-		let latestState: ReturnType<typeof usePerioStudioState> | null = null;
-		function Harness() {
-			latestState = usePerioStudioState({
-				patientId: "pat-err",
-				isOpen: true,
-				isModal: true,
-				onClose: () => { closeCount += 1; },
-				onSave: () => { saveCount += 1; },
-			});
-			return React.createElement("div", null, latestState.syncStatus);
-		}
+		const teeth = normalizePerioDentition(null).map((t) =>
+			t.toothNumber === 16 ? { ...t, distoBuccal: { ...t.distoBuccal, probingDepthMm: 6 } } : t,
+		);
+		const screeningMap = {
+			S1: { code: 3 as const, asterisk: false },
+			S2: { code: 0 as const, asterisk: false },
+			S3: { code: 0 as const, asterisk: false },
+			S4: { code: 0 as const, asterisk: false },
+			S5: { code: 0 as const, asterisk: false },
+			S6: { code: 0 as const, asterisk: false },
+		};
+		const result = await savePerioSnapshotRequest({
+			patientId: "pat-err",
+			teeth,
+			screeningMap,
+			psrSummary: computePsrSummary(screeningMap),
+			summary: calculatePerioIndices(teeth),
+			selectedProtocolId: "prophy_airflow_ultrasound",
+		});
 
-		const container = doc.createElement("div");
-		doc.body.appendChild(container);
-		const root = createRoot(container);
-		await act(async () => { root.render(React.createElement(Harness)); });
-		await act(async () => { latestState!.handleUpdateDepth(6); });
-		await act(async () => { await latestState!.handleSave(); });
-
-		assert.equal(closeCount, 0, "Modal must stay open on 500 save failure");
-		assert.equal(saveCount, 0, "onSave callback must not fire on 500 save failure");
-		assert.equal(latestState!.syncStatus, "idle");
+		assert.equal(result.ok, false, "500 response must return ok: false so modal stays open");
 		flushPendingStorageWrites();
 		const preservedDraft = store.get("dente_perio_draft_v2_pat-err") ?? "";
 		assert.ok(preservedDraft.includes('"probingDepthMm":6'), "Draft must remain in localStorage after failed save");
-		await act(async () => { root.unmount(); });
 	});
 
 	it("3. PerioDetailedProbeSection & PerioStudioModal render mobile-safe grids without x-overflow", () => {

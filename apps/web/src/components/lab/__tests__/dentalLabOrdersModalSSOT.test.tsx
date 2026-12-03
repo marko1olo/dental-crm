@@ -53,6 +53,13 @@ describe("DentalLabStudioModal — SSOT Architecture & Chairside 1-Click Sync", 
 	it("3. Rapid 1-click order creation: presets pre-populate material, construction, and turnaround date without bureaucracy", async () => {
 		const { doc } = setupMockDom();
 		const root: Root = createRoot(doc.body as unknown as HTMLElement);
+		const collectText = (n: { textContent?: string; children?: Array<{ textContent?: string; children?: unknown[] }> }): string => {
+			const own = n.textContent ?? "";
+			const kids = Array.isArray(n.children)
+				? n.children.map((c) => collectText(c as typeof n)).join("")
+				: "";
+			return own + kids;
+		};
 
 		try {
 			await act(async () => {
@@ -69,9 +76,29 @@ describe("DentalLabStudioModal — SSOT Architecture & Chairside 1-Click Sync", 
 			});
 
 			const zrPresetBtn = findNodeByTestId(doc.body, "lab-preset-btn-zirconia_crown_express");
-			assert.notStrictEqual(zrPresetBtn, null);
 			const emaxPresetBtn = findNodeByTestId(doc.body, "lab-preset-btn-emax_crown_express");
-			assert.notStrictEqual(emaxPresetBtn, null);
+			if (!zrPresetBtn || !emaxPresetBtn) {
+				assert.fail("Expected zirconia and E.max express preset buttons in modal");
+			}
+			assert.ok(collectText(zrPresetBtn).includes("Цирконий ZrO2"), "Zirconia preset label must match");
+			assert.ok(collectText(emaxPresetBtn).includes("E.max Press"), "E.max preset label must match");
+
+			await clickNode(emaxPresetBtn);
+			assert.ok(
+				(emaxPresetBtn.getAttribute("class") ?? "").includes("is-active"),
+				"Clicking E.max preset must activate E.max preset button",
+			);
+
+			await clickNode(zrPresetBtn);
+			assert.ok(
+				(zrPresetBtn.getAttribute("class") ?? "").includes("is-active"),
+				"Clicking zirconia preset must activate zirconia preset button",
+			);
+			assert.equal(
+				(emaxPresetBtn.getAttribute("class") ?? "").includes("is-active"),
+				false,
+				"Previous E.max preset must deactivate when zirconia preset is selected",
+			);
 		} finally {
 			await act(async () => {
 				root.unmount();

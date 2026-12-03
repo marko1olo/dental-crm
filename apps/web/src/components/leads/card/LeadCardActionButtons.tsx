@@ -25,6 +25,8 @@ export const LeadCardActionButtons: React.FC<LeadCardActionButtonsProps> = ({
 	onCreatePatient,
 	onOpenPatient,
 }) => {
+	const existingPatient = lead.existingPatient;
+
 	return (
 		<div
 			className="flex flex-col gap-1.5 mt-2"
@@ -67,16 +69,16 @@ export const LeadCardActionButtons: React.FC<LeadCardActionButtonsProps> = ({
 			)}
 
 			{/* Действие 2: Создать амбулаторную карту пациента или открыть существующую (Secondary CTA) */}
-			{lead.existingPatient ? (
+			{existingPatient ? (
 				<DenteButton
 					variant="secondary"
 					size="sm"
 					fullWidth
-					onClick={(e) => onOpenPatient(e, lead.existingPatient!.id)}
+					onClick={(e) => onOpenPatient(e, existingPatient.id)}
 					leftIcon={<UserCheck className="w-3.5 h-3.5 text-[var(--primary)]" />}
 					className="font-bold hover:!border-[var(--primary)]"
 					data-testid={`open-patient-btn-${lead.id}`}
-					title={`Открыть карту постоянного пациента ${lead.existingPatient.fullName}`}
+					title={`Открыть карту постоянного пациента ${existingPatient.fullName}`}
 				>
 					<span className="truncate">Карточка пациента</span>
 				</DenteButton>

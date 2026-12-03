@@ -80,13 +80,13 @@ export interface UseDocumentsStudioModelOptions {
 	readonly effectivePatientId?: string | undefined;
 }
 
-function asPlainObject(value: unknown): Record<string, unknown> {
+function asPlainObject(value: unknown): object {
 	return typeof value === "object" && value !== null && !Array.isArray(value)
-		? (value as Record<string, unknown>)
+		? value
 		: {};
 }
 
-function readStrField(obj: Record<string, unknown>, key: string): string | undefined {
+function readStrField(obj: object, key: string): string | undefined {
 	const val = Reflect.get(obj, key);
 	return typeof val === "string" ? val : undefined;
 }

@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { globalCircuitBreaker } from "../../../lib/resilience/apiClientResilience.js";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { useOfflineStore } from "../../../store/offlineStore.js";
 import { useTelephonyStore } from "../../../store/telephonyStore.js";
 import { useL2StorageStatus } from "../../../services/storage/clinicalIndexedDbL2.js";
@@ -81,11 +82,20 @@ export function useClinicSystemStatus(): ClinicSystemStatus {
 		});
 		try {
 			const raw = localStorage.getItem(SHIFT_STORAGE_KEY);
-			const parsed = raw ? JSON.parse(raw) : null;
-			if (parsed?.isOpen && parsed.openedAtMs) {
-				setIsShiftOpen(true); setShiftNumber(parsed.shiftNumber || 1); setShiftOpenedAtMs(parsed.openedAtMs);
+			const parsed: unknown = raw ? JSON.parse(raw) : null;
+			if (parsed && typeof parsed === "object") {
+				const isOpenVal = Reflect.get(parsed, "isOpen");
+				const openedAtVal = Reflect.get(parsed, "openedAtMs");
+				const shiftNumVal = Reflect.get(parsed, "shiftNumber");
+				if (isOpenVal === true && typeof openedAtVal === "number" && Number.isFinite(openedAtVal)) {
+					setIsShiftOpen(true);
+					setShiftNumber(typeof shiftNumVal === "number" && Number.isFinite(shiftNumVal) ? shiftNumVal : 1);
+					setShiftOpenedAtMs(openedAtVal);
+				}
 			}
-		} catch { /* storage fallback */ }
+		} catch (err: unknown) {
+			clientLogger.warn("[useClinicSystemStatus] Failed to restore active shift from localStorage", err);
+		}
 		return () => {
 			clearInterval(heartbeatTimer);
 			unsubscribeBreaker();

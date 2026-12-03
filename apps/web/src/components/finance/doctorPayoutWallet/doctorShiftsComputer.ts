@@ -64,7 +64,8 @@ export function computeDoctorShifts(
 		let shiftLabKop = unlinkedLabKop;
 
 		for (let i = 0; i < rawVList.length; i++) {
-			const v = rawVList[i]!;
+			const v = rawVList[i];
+			if (!v) continue;
 			const revKop = rublesToKopecks(v.revenueRub);
 			let matKop = 0;
 			if (Array.isArray(v.materials)) {

@@ -38,7 +38,8 @@ export function localDayOf(value: string): string {
  * готово.
  */
 export function inventoryItemFromServer(raw: unknown): InventoryItem {
-	const row = (raw ?? {}) as Record<string, unknown>;
+	const row: object = typeof raw === "object" && raw !== null ? raw : {};
+	const readProp = (key: string): unknown => Reflect.get(row, key);
 	const asNumber = (value: unknown) => {
 		const parsed = typeof value === "number" ? value : Number(value);
 		return Number.isFinite(parsed) ? parsed : 0;
@@ -50,23 +51,23 @@ export function inventoryItemFromServer(raw: unknown): InventoryItem {
 	 */
 	const asText = (value: unknown) =>
 		typeof value === "string" ? value.trim() : "";
-	const sku = asText(row.sku);
-	const barcode = asText(row.barcode);
-	const lotNumber = asText(row.lotNumber ?? row.lot_number ?? row.batchNumber ?? row.batch_number);
-	const expiration = asText(row.expirationDate ?? row.expiration_date);
-	const category = asText(row.category);
-	const supplier = asText(row.supplier);
-	const unit = asText(row.unit || row.unitOfMeasure);
+	const sku = asText(readProp("sku"));
+	const barcode = asText(readProp("barcode"));
+	const lotNumber = asText(readProp("lotNumber") ?? readProp("lot_number") ?? readProp("batchNumber") ?? readProp("batch_number"));
+	const expiration = asText(readProp("expirationDate") ?? readProp("expiration_date"));
+	const category = asText(readProp("category"));
+	const supplier = asText(readProp("supplier"));
+	const unit = asText(readProp("unit") || readProp("unitOfMeasure"));
 	const rawKopecks =
-		row.unitCostKopecks ??
-		row.unit_cost_kopecks ??
-		row.pricePerUnitKopecks ??
-		row.price_per_unit_kopecks;
+		readProp("unitCostKopecks") ??
+		readProp("unit_cost_kopecks") ??
+		readProp("pricePerUnitKopecks") ??
+		readProp("price_per_unit_kopecks");
 	const rawLegacyRub =
-		row.unitCostRub ??
-		row.unit_cost_rub ??
-		row.pricePerUnit ??
-		row.price_per_unit;
+		readProp("unitCostRub") ??
+		readProp("unit_cost_rub") ??
+		readProp("pricePerUnit") ??
+		readProp("price_per_unit");
 	const parsedKopecks =
 		rawKopecks !== null && rawKopecks !== undefined ? asNumber(rawKopecks) : null;
 	const parsedLegacyRub =
@@ -76,19 +77,22 @@ export function inventoryItemFromServer(raw: unknown): InventoryItem {
 		(parsedKopecks !== 0 || parsedLegacyRub === null || parsedLegacyRub === 0)
 			? Math.round(parsedKopecks)
 			: rublesToKopecks(parsedLegacyRub ?? 0);
+	const rawId = readProp("id");
+	const rawName = readProp("name");
+	const rawUpdatedAt = readProp("updatedAt");
 	return {
-		id: String(row.id ?? ""),
-		name: typeof row.name === "string" ? row.name : "",
+		id: String(rawId ?? ""),
+		name: typeof rawName === "string" ? rawName : "",
 		stockQuantity: asNumber(
-			row.stockQuantity ?? row.stock_quantity ?? row.currentQty ?? row.current_qty,
+			readProp("stockQuantity") ?? readProp("stock_quantity") ?? readProp("currentQty") ?? readProp("current_qty"),
 		),
 		criticalThreshold: asNumber(
-			row.criticalThreshold ?? row.critical_threshold ?? row.minQty ?? row.min_qty,
+			readProp("criticalThreshold") ?? readProp("critical_threshold") ?? readProp("minQty") ?? readProp("min_qty"),
 		),
 		unitCostKopecks: resolvedUnitCostKopecks,
 		// Цена остаётся строкой: так объявлен тип, и её везде читают через Number().
 		unitCostRub: String(kopecksToRubles(resolvedUnitCostKopecks)),
-		updatedAt: typeof row.updatedAt === "string" ? row.updatedAt : "",
+		updatedAt: typeof rawUpdatedAt === "string" ? rawUpdatedAt : "",
 		...(unit ? { unit } : {}),
 		...(sku ? { sku } : {}),
 		...(barcode ? { barcode } : {}),

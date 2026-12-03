@@ -52,17 +52,15 @@ export function TelephonyDrawerLeadAndPatientCreate({
 						type="button"
 						onClick={onCaptureLead}
 						aria-busy={isCapturingLead}
+						leftIcon={currentCall.isLeadCaptured ? <Check size={15} /> : <UserPlus size={15} />}
 						className="w-full min-h-[44px]"
 						data-testid="drawer-action-capture-lead"
 					>
-						{currentCall.isLeadCaptured ? <Check size={15} /> : <UserPlus size={15} />}
-						<span>
-							{currentCall.isLeadCaptured
-								? `Лид захвачен (${callAttribution.channelLabel})`
-								: isCapturingLead
-									? "Сохранение лида..."
-									: `Захватить в лиды (${callAttribution.channelLabel})`}
-						</span>
+						{currentCall.isLeadCaptured
+							? `Лид захвачен (${callAttribution.channelLabel})`
+							: isCapturingLead
+								? "Сохранение лида..."
+								: `Захватить в лиды (${callAttribution.channelLabel})`}
 					</DenteButton>
 				</div>
 			)}
@@ -89,14 +87,12 @@ export function TelephonyDrawerLeadAndPatientCreate({
 						type="button"
 						onClick={onQuickCreatePatient}
 						aria-busy={isCreatingPatient}
+						leftIcon={<UserCheck size={15} />}
 						className="w-full min-h-[44px]"
 						data-testid="drawer-quick-create-patient-btn"
 						data-legacy-testid="popup-drawer-quick-create-patient-btn"
 					>
-						<UserCheck size={15} />
-						<span>
-							{isCreatingPatient ? "Создание карты..." : "+ Создать карту пациента"}
-						</span>
+						{isCreatingPatient ? "Создание карты..." : "+ Создать карту пациента"}
 					</DenteButton>
 				</div>
 			</div>

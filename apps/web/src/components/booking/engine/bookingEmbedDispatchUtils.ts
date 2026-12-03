@@ -33,7 +33,8 @@ export function resolveBookingOrganizationId(
 		}
 		const storedOrgId = safeLocalStorageGetItem("dente_organization_id");
 		if (storedOrgId && isValidUuid(storedOrgId)) return storedOrgId;
-	} catch {
+	} catch (storageErr: unknown) {
+		clientLogger.warn("[bookingEmbedDispatchUtils] Failed to read organizationId from localStorage", storageErr);
 		return null;
 	}
 	return null;

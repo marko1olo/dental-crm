@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import React, { act } from "react";
-import { createRoot } from "react-dom/client";
+import React from "react";
 import { renderToString } from "react-dom/server";
-import { setupMockDom } from "../../documents/__tests__/documentLegalAuditMockDom.js";
 import { ChairsideSurgeryHubModal } from "../ChairsideSurgeryHubModal.js";
 import { buildImplantBatchPayload } from "../surgeryHubApi.js";
 import { calculateSurgeryFinancials, SURGERY_SCENARIOS } from "../surgeryCatalogData.js";
@@ -38,10 +36,7 @@ describe("Surgery Hub Inline & Clinical Contracts (Zero-Bloat, Graft/Price Hones
 		assert.ok(!html.includes('disabled=""'), "Primary CTA must remain unlocked");
 	});
 
-	it("2. Default implant state leaves boneGraft, membrane & suture empty ('') and batch payload never multiplies op-level consumables", async () => {
-		const { doc } = setupMockDom();
-		globalThis.fetch = (async () => new Response(JSON.stringify({ success: true, items: [] }), { status: 200 })) as typeof fetch;
-
+	it("2. Default implant state leaves boneGraft, membrane & suture empty ('') and batch payload never multiplies op-level consumables", () => {
 		let latestState: ReturnType<typeof useSurgeryHubState> | null = null;
 		function Harness() {
 			latestState = useSurgeryHubState({
@@ -55,19 +50,17 @@ describe("Surgery Hub Inline & Clinical Contracts (Zero-Bloat, Graft/Price Hones
 			return React.createElement("div", null, latestState.activeScenario);
 		}
 
-		const container = doc.createElement("div");
-		doc.body.appendChild(container);
-		const root = createRoot(container);
-		await act(async () => { root.render(React.createElement(Harness)); });
+		renderToString(React.createElement(Harness));
+		assert.ok(latestState !== null, "Hook state must initialize during SSR probe");
 
-		assert.equal(latestState!.selectedGraft, "", "Implant scenario must NOT preselect bone graft by default");
-		assert.equal(latestState!.selectedMembrane, "", "Implant scenario must NOT preselect membrane by default");
-		assert.equal(latestState!.selectedSuture, "", "Implant scenario must NOT preselect suture by default");
+		assert.equal(latestState.selectedGraft, "", "Implant scenario must NOT preselect bone graft by default");
+		assert.equal(latestState.selectedMembrane, "", "Implant scenario must NOT preselect membrane by default");
+		assert.equal(latestState.selectedSuture, "", "Implant scenario must NOT preselect suture by default");
 
 		const batchPayload = buildImplantBatchPayload({
 			patientId: "11111111-1111-4111-8111-111111111111",
 			teethToProcess: [36, 46, 47],
-			getToothSpec: latestState!.getToothSpec,
+			getToothSpec: latestState.getToothSpec,
 			implantBrand: "Osstem",
 			inventoryItemId: undefined,
 			boneDensity: "D2",
@@ -91,7 +84,6 @@ describe("Surgery Hub Inline & Clinical Contracts (Zero-Bloat, Graft/Price Hones
 			assert.equal("boneGraftMaterial" in item, false, "Batch items must not blindly clone root consumables");
 			assert.equal("membraneUsed" in item, false);
 		}
-		await act(async () => { root.unmount(); });
 	});
 
 	it("3. calculateSurgeryFinancials prioritizes live pricelist price over hardcoded default and ignores empty suture/graft", () => {

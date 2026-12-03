@@ -74,20 +74,27 @@ export function calculatePlanNdflDeduction(
 	items: readonly TreatmentPlanItem[] | readonly { readonly code804n?: string; readonly serviceName?: string; readonly priceRub?: number; readonly unitPriceRub?: number; readonly quantity?: number; readonly name?: string }[],
 ) {
 	const taxItems: PlanServiceItemForTax[] = items.map((it) => {
-		const itemRecord = it as Record<string, unknown>;
-		const code804n = typeof itemRecord["code804n"] === "string" ? itemRecord["code804n"] : undefined;
-		const serviceName = typeof itemRecord["serviceName"] === "string"
-			? itemRecord["serviceName"]
-			: typeof itemRecord["name"] === "string"
-				? itemRecord["name"]
+		const readItem = (key: string): unknown => Reflect.get(it, key);
+		const rawCode = readItem("code804n");
+		const code804n = typeof rawCode === "string" ? rawCode : undefined;
+		const rawServiceName = readItem("serviceName");
+		const rawName = readItem("name");
+		const serviceName = typeof rawServiceName === "string"
+			? rawServiceName
+			: typeof rawName === "string"
+				? rawName
 				: "";
-		const priceRub = typeof itemRecord["priceRub"] === "number"
-			? itemRecord["priceRub"]
-			: typeof itemRecord["unitPriceRub"] === "number"
-				? itemRecord["unitPriceRub"]
+		const rawPriceRub = readItem("priceRub");
+		const rawUnitPriceRub = readItem("unitPriceRub");
+		const priceRub = typeof rawPriceRub === "number"
+			? rawPriceRub
+			: typeof rawUnitPriceRub === "number"
+				? rawUnitPriceRub
 				: 0;
-		const quantity = typeof itemRecord["quantity"] === "number" ? itemRecord["quantity"] : 1;
-		const id = typeof itemRecord["id"] === "string" ? itemRecord["id"] : undefined;
+		const rawQty = readItem("quantity");
+		const quantity = typeof rawQty === "number" ? rawQty : 1;
+		const rawId = readItem("id");
+		const id = typeof rawId === "string" ? rawId : undefined;
 		return {
 			id,
 			code804n,

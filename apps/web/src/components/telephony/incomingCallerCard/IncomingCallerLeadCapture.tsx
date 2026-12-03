@@ -68,18 +68,16 @@ export const IncomingCallerLeadCapture: React.FC<IncomingCallerLeadCaptureProps>
 					type="button"
 					onClick={onCaptureLead}
 					aria-busy={isCapturingLead}
+					leftIcon={isLeadCaptured ? <Check size={15} /> : <UserPlus size={15} />}
 					className="w-full h-9 min-h-[36px] max-sm:min-h-[44px]"
 					data-testid="drawer-action-capture-lead"
 					title="Захват звонящего в лиды с автоматической разметкой рекламного канала"
 				>
-					{isLeadCaptured ? <Check size={15} /> : <UserPlus size={15} />}
-					<span>
-						{isLeadCaptured
-							? `Лид захвачен (${callAttribution.channelLabel})`
-							: isCapturingLead
-								? "Сохранение лида..."
-								: `Захватить в лиды (${callAttribution.channelLabel})`}
-					</span>
+					{isLeadCaptured
+						? `Лид захвачен (${callAttribution.channelLabel})`
+						: isCapturingLead
+							? "Сохранение лида..."
+							: `Захватить в лиды (${callAttribution.channelLabel})`}
 				</DenteButton>
 			)}
 		</div>

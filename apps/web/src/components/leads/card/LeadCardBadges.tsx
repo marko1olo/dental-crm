@@ -26,6 +26,8 @@ export const LeadCardBadges: React.FC<LeadCardBadgesProps> = ({
 	onOpenPatient,
 	formatTimestamp,
 }) => {
+	const existingPatient = lead.existingPatient;
+
 	return (
 		<>
 			<div className="flex items-center gap-1.5 flex-wrap mb-1.5">
@@ -60,7 +62,7 @@ export const LeadCardBadges: React.FC<LeadCardBadgesProps> = ({
 				)}
 			</div>
 
-			{lead.existingPatient && (
+			{existingPatient && (
 				<div
 					style={{
 						background: "var(--amber-soft, rgba(245, 158, 11, 0.15))",
@@ -77,12 +79,12 @@ export const LeadCardBadges: React.FC<LeadCardBadgesProps> = ({
 						width: "fit-content",
 						cursor: "pointer",
 					}}
-					onClick={(e) => onOpenPatient(e, lead.existingPatient!.id)}
-					title={`Номер телефона совпадает с базой пациентов: ${lead.existingPatient.fullName}. Нажмите, чтобы открыть карту пациента.`}
+					onClick={(e) => onOpenPatient(e, existingPatient.id)}
+					title={`Номер телефона совпадает с базой пациентов: ${existingPatient.fullName}. Нажмите, чтобы открыть карту пациента.`}
 					data-testid={`lead-existing-patient-badge-${lead.id}`}
 				>
 					<UserCheck size={11} className="shrink-0 text-[var(--amber)]" />
-					<span>Постоянный пациент: {lead.existingPatient.fullName}</span>
+					<span>Постоянный пациент: {existingPatient.fullName}</span>
 				</div>
 			)}
 

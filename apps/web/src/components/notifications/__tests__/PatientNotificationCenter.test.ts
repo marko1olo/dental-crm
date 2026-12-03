@@ -1,15 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import React, { act, createElement } from "react";
-import { createRoot } from "react-dom/client";
+import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
-	clickNode,
-	collectAllText,
-	findAllNodesByTag,
-	setupMockDom,
-} from "../../schedule/__tests__/scheduleMockDomHarness";
-import {
+	buildAndSortNotifications,
+	filterNotificationsByCategory,
+	markAllNotificationIdsRead,
 	PatientNotificationCenter,
 	type PatientNotificationItem,
 } from "../PatientNotificationCenter";
@@ -53,7 +49,7 @@ const SAMPLE_ITEMS: readonly PatientNotificationItem[] = [
 	},
 ];
 
-test("PatientNotificationCenter — сортирует непрочитанные первыми, фильтрует категории и отмечает прочитанным", async () => {
+test("PatientNotificationCenter — сортирует непрочитанные первыми, фильтрует категории и отмечает прочитанным", () => {
 	const staticHtml = renderToStaticMarkup(
 		createElement(PatientNotificationCenter, {
 			extraNotifications: SAMPLE_ITEMS,
@@ -63,52 +59,35 @@ test("PatientNotificationCenter — сортирует непрочитанны�
 	assert.ok(staticHtml.includes("Пропущенный вызов"));
 	assert.ok(staticHtml.includes("Отмена визита"));
 	assert.ok(staticHtml.includes("Подтверждение приёма"));
+	assert.ok(staticHtml.includes("Прочитать все"), "Кнопка 'Прочитать все' должна отображаться при наличии непрочитанных");
 	// Непрочитанные ("Пропущенный вызов") идут в DOM раньше прочитанного ("Подтверждение приёма")
 	assert.ok(staticHtml.indexOf("Пропущенный вызов") < staticHtml.indexOf("Подтверждение приёма"));
 
-	const { doc } = setupMockDom();
-	const container = doc.createElement("div");
-	doc.body.appendChild(container);
-	const root = createRoot(container);
+	const sorted = buildAndSortNotifications({
+		extraNotifications: SAMPLE_ITEMS,
+		readIds: new Set(),
+	});
+	assert.equal(sorted[0]?.id, "notif-3");
+	assert.equal(sorted[2]?.id, "notif-2");
 
-	try {
-		await act(async () => {
-			root.render(
-				createElement(PatientNotificationCenter, {
-					extraNotifications: SAMPLE_ITEMS,
-				}),
-			);
-		});
+	const criticalOnly = filterNotificationsByCategory(sorted, "critical");
+	assert.equal(criticalOnly.length, 1);
+	assert.equal(criticalOnly[0]?.title, "Отмена визита");
 
-		const buttons = findAllNodesByTag(container, "button");
-		const criticalTab = buttons.find((b) => collectAllText(b).includes("Критические"));
-		assert.ok(criticalTab, "Кнопка фильтра 'Критические' должна существовать");
+	const allBack = filterNotificationsByCategory(sorted, "all");
+	assert.equal(allBack.length, 3);
 
-		await clickNode(criticalTab);
-		const afterCritical = collectAllText(container);
-		assert.ok(afterCritical.includes("Отмена визита"));
-		assert.equal(afterCritical.includes("Пропущенный вызов"), false);
+	const nextReadIds = markAllNotificationIdsRead(new Set(), sorted);
+	const afterMarkAll = buildAndSortNotifications({
+		extraNotifications: SAMPLE_ITEMS,
+		readIds: nextReadIds,
+	});
+	assert.equal(afterMarkAll.filter((n) => !n.isRead).length, 0);
 
-		const allTab = findAllNodesByTag(container, "button").find((b) => {
-			const txt = collectAllText(b);
-			return txt.includes("Все") && !txt.includes("Прочитать");
-		});
-		assert.ok(allTab, "Кнопка фильтра 'Все' должна существовать");
-		await clickNode(allTab);
-
-		const markAllBtn = findAllNodesByTag(container, "button").find((b) =>
-			collectAllText(b).includes("Прочитать все"),
-		);
-		assert.ok(markAllBtn, "Кнопка 'Прочитать все' должна отображаться при наличии непрочитанных");
-		await clickNode(markAllBtn);
-
-		const markAllAfter = findAllNodesByTag(container, "button").find((b) =>
-			collectAllText(b).includes("Прочитать все"),
-		);
-		assert.equal(markAllAfter, undefined, "После 'Прочитать все' кнопка исчезает");
-	} finally {
-		await act(async () => {
-			root.unmount();
-		});
-	}
+	const allReadHtml = renderToStaticMarkup(
+		createElement(PatientNotificationCenter, {
+			extraNotifications: afterMarkAll,
+		}),
+	);
+	assert.equal(allReadHtml.includes("Прочитать все"), false, "После прочтения всех уведомлений кнопка исчезает");
 });

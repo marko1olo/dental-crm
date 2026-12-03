@@ -53,7 +53,7 @@ export function resolveFefoDeductionBatches<
 		if (!validation.isAllowed) {
 			blockedExpiredBatches.push({
 				batch: b,
-				alertMessage: validation.alertMessage!,
+				alertMessage: validation.alertMessage ?? "Срок годности партии истёк — отпуск заблокирован",
 			});
 			continue;
 		}

@@ -241,7 +241,7 @@ describe("Wave 45: Patient Check-in & Reception Search Autonomy (Feature 224)", 
 			}
 		});
 
-		it("3.2. quick-book button contains label '+ Записать на приём'", () => {
+		it("3.2. quick-book button contains label 'Записать на приём'", () => {
 			const html = renderToString(
 				<PatientSearchModal
 					isOpen={true}
@@ -250,7 +250,7 @@ describe("Wave 45: Patient Check-in & Reception Search Autonomy (Feature 224)", 
 					onSelectPatientForBooking={() => {}}
 				/>,
 			);
-			assert.equal(html.includes("+ Записать на приём"), true);
+			assert.equal(html.includes("Записать на приём"), true);
 		});
 
 		it("3.3. WhatsApp button remains active with guidance title when patient has no phone", () => {
@@ -263,7 +263,8 @@ describe("Wave 45: Patient Check-in & Reception Search Autonomy (Feature 224)", 
 			);
 			const btnMatch = html.match(/<button[^>]*data-testid="quick-wa-patient-patient-103"[^>]*>/);
 			assert.ok(btnMatch, "WhatsApp button must render for phone-less patient");
-			assert.equal(btnMatch[0].includes("disabled"), false);
+			const tagWithoutClass = btnMatch[0].replace(/\sclass="[^"]*"/g, "");
+			assert.equal(/\bdisabled\b/.test(tagWithoutClass), false);
 			assert.equal(html.includes("Номер телефона не указан"), true);
 		});
 
