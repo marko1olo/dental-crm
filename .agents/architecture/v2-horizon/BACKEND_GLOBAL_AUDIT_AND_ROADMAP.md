@@ -922,7 +922,7 @@ flowchart TD
 
 ---
 
-#### Волна B8 — Коммерческая экосистема: ДМС-реестры, Hybrid Cloud Edge Relay, SaaS Licensing и OpenAPI 3.1 SDK [Tier 3 / P2 — `CloudRelay/SAX/OpenAPI` + `DmsClaimsRegistry/Licensing` ✅ DONE `03.12.2026`; остаётся финальная уборка `/api/v1` дублей]
+#### Волна B8 — Коммерческая экосистема: ДМС-реестры, Hybrid Cloud Edge Relay, SaaS Licensing и OpenAPI 3.1 SDK [Tier 3 / P2 — `✅ DONE` `03.12.2026`: `CloudRelay/SAX`, `DmsClaimsRegistry/Licensing` & `B8-Part3` `/api/v1` Cleanup]
 - **Связанные дефекты:** `FIN-4` (ДМС реестры и акты сверки — ✅ DONE), `CloudRelay` Base64 OOM + нет серверной части (`✅ DONE`), `SaaS Control Plane / Licensing` (✅ DONE), `API Surface -> OpenAPI 3.1` (`✅ генерируется SDK`), `CommerceML XML regex -> SAX` (`✅ DONE`).
 - **Граница владения файлами:**
   - ✅ `apps/cloud-relay/` + `apps/api/src/services/cloudRelayClient.ts` (`DCR1` `64 KiB` streaming + Ed25519)
@@ -933,12 +933,12 @@ flowchart TD
   1. ✅ Спроектирован и реализован `DmsClaimsRegistry` (`dms_billing_registries` + `dms_registry_items` + дефектура МЭЭ + привязка выписок `bank_statement_transactions` + экспорт XML/CSV/HTML).
   2. ✅ Создать легковесный stateless `apps/cloud-relay` (РФ-контур) и переписать `cloudRelayClient.ts` на потоковый чанковый протокол (`DCR1` `64 KiB` чанки, 0 Base64 в RAM, Ed25519, backpressure, `BoundedTtlMap`, `AbortSignal.timeout`).
   3. ✅ Реализован `LicensingService` (`organization_subscriptions` + офлайн Ed25519 сертификат с 14-дневным Grace Period без блокировки ЭМК и кассы).
-  4. 🟡 **Частично DONE (`✅ OpenAPI 3.1 + SDK`):** включена автогенерация OpenAPI 3.1 из Zod/TS AST (`npm run openapi:generate`: `1504` операций, `1272` путей, `0` предупреждений) + `@dental/shared/api-client`; выявлены **`214`** дублей `/api/v1/X <-> /api/X` (`deprecated: true`) — ⏳ физическое удаление дублей/мёртвых эндпоинтов.
+  4. ✅ **`OpenAPI 3.1 + SDK + /api/v1 Cleanup (B8-Part3 DONE)`:** автогенерация OpenAPI 3.1 (`1304` операций, `1107` путей, `0` предупреждений) + `@dental/shared/api-client`; физически снесено **`211`** из `214` дублей `/api/v1/X <-> /api/X` (`routeRegistrar.ts`, `commerceMl.ts`, `intraoralScansRoutes.ts`, `managerReportsRoutes.ts`, `payroll.ts`, `speechLive.ts`, `visitConsumablesRoutes.ts`, `publicBookingLegacyDoctors.ts`), оставлены строго **`3`** алиаса с живыми вызовами в `apps/web/src`; закрыты 2 ROT-015 теста страховой (`dmsGuaranteePersistence.test.ts`, `insuranceRegistry.test.ts`).
   5. ✅ Заменить самописный регэксп-парсер XML в `routes/commerceMl.ts:154-170` на потоковый SAX-парсер (`sax` strict mode, XXE guard).
 - **Машинные DoD-гейты волны B8:**
   - ✅ Тест потоковой передачи `50 MiB` через `apps/cloud-relay` + `cloudRelayClient`: пик V8 `heapUsed` **`+1.03 MiB`** (`< +15 МБ`), `16/16 + 5/5 + 35/35 PASS`.
   - ✅ Тест оффлайн-лицензии & ДМС (`waveB8DmsAndLicensing.test.ts` `2/2 PASS` + `31/31` shared): при истёкшем Ed25519 сертификате и отсутствии интернета врач свободно открывает медкарты, сохраняет приём и пробивает чек в кассе в течение Grace Period и после него (`canReadClinical/canWriteClinical/canCheckoutCashbox: true`).
-  - 🟡 `npm run openapi:generate -- --check` выдаёт валидный OpenAPI 3.1 (`0` предупреждений, ✅); ⏳ физически удалить помеченные `214` `/api/v1/X <-> /api/X` дублей.
+  - ✅ `npm run openapi:generate -- --check` выдаёт валидный OpenAPI 3.1 (`0` предупреждений, `1304` ops / `1107` paths, `3` живых алиаса после удаления `211` дублей); `120+` регрессионных и страховых ROT-015 тестов + `check:doors` + `check:route-factories` + `check:backend-rot = 0/3409` PASS.
 
 ---
 

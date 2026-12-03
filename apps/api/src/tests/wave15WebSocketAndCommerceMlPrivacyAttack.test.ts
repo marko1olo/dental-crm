@@ -315,7 +315,7 @@ test("RED-TEAM HAMMER: WAVE 15 — WebSocket Channels, Speech Dictation & Commer
 	await suite.test("ATTACK 2: Marketer and staff granted access to live speech dictation WebSocket (Mandate 8e, 8n)", async (t) => {
 		if (!databaseReady || !serverPort) return t.skip("Сервер или БД недоступны");
 
-		const wsUrl = `ws://127.0.0.1:${serverPort}/api/v1/speech/live`;
+		const wsUrl = `ws://127.0.0.1:${serverPort}/api/speech/live`;
 
 		// Маркетолог подключается к речевому сокету диктовки
 		const marketerWs = new WebSocket(wsUrl, {

@@ -249,16 +249,14 @@ export async function registerSpeechLiveRoutes(
 		};
 	};
 
-	for (const ticketPath of ["/api/v1/speech/live/ticket", "/api/speech/live/ticket"]) {
-		defineStreamRoute(app, {
-			method: "POST",
-			path: ticketPath,
-			permission: { anyOf: ["clinical.read", "agent.read", "schedule.read"] },
-			authOptions: { allowClinicTokenWithoutStaff: true },
-			handler: async ({ organizationId, principal, request, reply }) =>
-				issueWsTicket({ organizationId, principal, request, reply }),
-		});
-	}
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/v1/speech/live/ticket",
+		permission: { anyOf: ["clinical.read", "agent.read", "schedule.read"] },
+		authOptions: { allowClinicTokenWithoutStaff: true },
+		handler: async ({ organizationId, principal, request, reply }) =>
+			issueWsTicket({ organizationId, principal, request, reply }),
+	});
 
 	// WebSocket Live Transcription Handler
 	const liveWsHandler = (clientSocket: WebSocket, request: FastifyRequest) => {
@@ -292,7 +290,7 @@ export async function registerSpeechLiveRoutes(
 				closedByAuthFailure = true;
 				clearAuthTimer();
 				request.log.warn(
-					{ route: "/api/v1/speech/live", reason: reasonLog },
+					{ route: "/api/speech/live", reason: reasonLog },
 					"[speechLive] Rejected unauthenticated WebSocket connection",
 				);
 				if (
@@ -323,7 +321,7 @@ export async function registerSpeechLiveRoutes(
 						orgId: session.organizationId,
 						specialty,
 						sampleRate,
-						route: "/api/v1/speech/live",
+						route: "/api/speech/live",
 						hasQueryKeyRejected: Boolean(query.key),
 					},
 					"[speechLive] Inbound client WebSocket connected to Gemini 3.5 Transcribe Live BiDi",
@@ -626,6 +624,5 @@ export async function registerSpeechLiveRoutes(
 			});
 	};
 
-	app.get("/api/v1/speech/live", { websocket: true }, liveWsHandler);
 	app.get("/api/speech/live", { websocket: true }, liveWsHandler);
 }

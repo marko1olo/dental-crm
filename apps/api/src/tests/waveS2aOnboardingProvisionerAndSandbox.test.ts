@@ -591,7 +591,7 @@ describe("Wave S2-A: AI Provisioner v2, Onboarding v2 & Training Sandbox Isolati
 
 		const payrollRes = await app.inject({
 			method: "GET",
-			url: `/api/payroll/calculations?doctorId=${DOCTOR_SB_ID}`,
+			url: `/api/v1/payroll/calculations?doctorId=${DOCTOR_SB_ID}`,
 			headers: {
 				"x-dente-clinic-token": clinicTokenSb,
 				"x-dente-staff-token": staffTokenSb,

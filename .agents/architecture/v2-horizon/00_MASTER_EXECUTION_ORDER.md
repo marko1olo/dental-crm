@@ -85,7 +85,7 @@ flowchart TD
 
 ### ЭШЕЛОН 5 — Финальный Иммунитет, Burn-Down 0 и Релиз 1.0+ / v2
 - **`F7` + `F8`**: единый `visual-harness.mjs` по всем ~70 целям `SCREEN_TARGETS`, 10+ золотых E2E на PG18, снос 1 047 ручных скриптов, дожиг оставшихся 6Г/долгов до 0, финальный прогон всех 15 DoD-гейтов + `?perf_tier=potato`.
-- **`B8`** (`CloudRelay` + SAX `commerceMl` + OpenAPI 3.1 SDK **`✅ DONE`**; `DDL 0315` `DmsClaimsRegistry` + `LicensingService` Ed25519 Grace Period **`✅ DONE`**; **финальный шаг Бэкенда:** физическая уборка `214` legacy `/api/v1` дублей + OpenAPI sync).
+- **`B8`** (`CloudRelay` + SAX `commerceMl` + OpenAPI 3.1 SDK **`✅ DONE`**; `DDL 0315` `DmsClaimsRegistry` + `LicensingService` Ed25519 Grace Period **`✅ DONE`**; **`B8-Part3` ✅ DONE**: физически удалено **`211`** legacy `/api/v1/X <-> /api/X` дублей + перегенерирован OpenAPI 3.1 SDK [`1304` ops / `1107` paths / `0` warnings, остаток `3` дубля в активном `apps/web/src`]).
 
 ---
 

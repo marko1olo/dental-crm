@@ -18,6 +18,8 @@ describe("Manager Reports Routes (SSOT & 54-FZ Fastify Endpoints)", () => {
 			"/api/v1/manager/reports/financial",
 			"/api/v1/manager/reports/chair-occupancy",
 			"/api/v1/manager/reports/kpi",
+		];
+		const removedLegacyPaths = [
 			"/api/manager/reports/financial",
 			"/api/manager/reports/chair-occupancy",
 			"/api/manager/reports/kpi",
@@ -27,6 +29,12 @@ describe("Manager Reports Routes (SSOT & 54-FZ Fastify Endpoints)", () => {
 			assert.ok(
 				registeredRoutes.includes(path),
 				`Expected route ${path} to be registered in Fastify`,
+			);
+		}
+		for (const path of removedLegacyPaths) {
+			assert.ok(
+				!registeredRoutes.includes(path),
+				`Deprecated duplicate route ${path} must not be registered`,
 			);
 		}
 

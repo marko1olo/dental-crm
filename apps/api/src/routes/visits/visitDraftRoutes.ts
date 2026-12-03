@@ -76,6 +76,8 @@ export function registerVisitDraftRoutes(app: FastifyInstance) {
 		handler: async ({ principal, organizationId, runReadTx, runWriteTx, request, reply }) =>
 			handleCompleteVisit(principal, organizationId, runReadTx, runWriteTx, request, reply),
 	});
+	// Retained temporarily alongside /api/visits/:visitId/complete because apps/web
+	// (visitCompletionPipeline.ts) still calls both URLs sequentially.
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/v1/visits/:visitId/complete",

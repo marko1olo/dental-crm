@@ -59,5 +59,6 @@ export {
 
 export {
 	handleSlotsQuery,
+	registerPublicBookingDoctorListRoutes,
 	registerPublicBookingRoutes,
 } from "./publicBookingHandlers.js";

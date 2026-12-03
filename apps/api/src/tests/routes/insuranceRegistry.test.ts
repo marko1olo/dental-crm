@@ -99,7 +99,7 @@ describe("DMS Claims Registry API & Export Engine", () => {
 					coverageSurgeryPct: 80,
 					coverageOrthoPct: 0,
 					coverageHygienePct: 100,
-					annualLimitRub: 150000,
+					annualLimitKopecks: 15000000,
 					isActive: true,
 				});
 
@@ -134,11 +134,11 @@ describe("DMS Claims Registry API & Export Engine", () => {
 					issueDate: todayIso,
 					validFrom: todayIso,
 					validUntil: nextYearIso,
-					maxCoverageRub: 50000,
-					usedAmountRub: 8500,
+					maxCoverageKopecks: 5000000,
+					usedAmountKopecks: 850000,
 					franchisePct: 10,
 					franchiseType: "percent",
-					franchiseFixedRub: 0,
+					franchiseFixedKopecks: 0,
 					programExclusions: ["Отбеливание", "Виниры"],
 					approvedServiceCodes: ["A16.07.002.001", "A16.07.030.001"],
 					approvedTeethFdi: ["16", "26"],

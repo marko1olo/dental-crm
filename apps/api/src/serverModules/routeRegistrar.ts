@@ -78,6 +78,7 @@ import { clinicalBundlesRoutes } from "../routes/clinicalBundlesRoutes.js";
 import { registerPricelistRoutes } from "../routes/pricelist.js";
 import { registerPublicAppointmentActionRoutes } from "../routes/publicAppointmentActions.js";
 import { registerPublicBookingRoutes } from "../routes/publicBooking/index.js";
+import { registerPublicBookingLegacyDoctorsRoutes } from "../routes/publicBookingLegacyDoctors.js";
 import { registerReportRoutes } from "../routes/reports.js";
 import { registerManagerReportsRoutes } from "../routes/managerReportsRoutes.js";
 import { registerSberbankRoutes } from "../routes/sberbankRoutes/index.js";
@@ -249,14 +250,8 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 	// apps/web обращается к /api/templates, а маршрута не существовало.
 	await registerTemplateRoutes(app);
 	await app.register(inventoryRoutes, { prefix: "/api/inventory" });
-	await app.register(inventoryRoutes, { prefix: "/api/v1/inventory" });
-	await app.register(inventoryRoutes, { prefix: "/api/warehouse" });
-	await app.register(inventoryRoutes, { prefix: "/api/v1/warehouse" });
 	await app.register(treatmentConsumablesRoutes, {
 		prefix: "/api/treatment-consumables",
-	});
-	await app.register(treatmentConsumablesRoutes, {
-		prefix: "/api/v1/treatment-consumables",
 	});
 	await app.register(portalRoutes, { prefix: "/api/portal" });
 	await app.register(publicBudgetRoutes);
@@ -271,11 +266,10 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 	await app.register(registerPublicBookingRoutes, {
 		prefix: "/api/public/booking",
 	});
-	await app.register(registerPublicBookingRoutes, {
+	await app.register(registerPublicBookingLegacyDoctorsRoutes, {
 		prefix: "/api/public-booking",
 	});
 	await app.register(telephonyRoutes, { prefix: "/api/telephony" });
-	await app.register(telephonyRoutes, { prefix: "/api/v1/telephony" });
 
 	// Сообщения пациентам: справочник шаблонов, очередь отправки, согласия,
 	// настройки рассылки и состояние шлюзов.

@@ -542,14 +542,6 @@ export async function registerIntraoralScansRoutes(app: FastifyInstance): Promis
 		bodyLimit: 64 * 1024 * 1024,
 		handler: handleCreateScanSession,
 	});
-	defineStreamRoute(app, {
-		method: "POST",
-		path: "/api/scans/session",
-		permission: uploadScanPermission,
-		authOptions: scanAuthOptions,
-		bodyLimit: 64 * 1024 * 1024,
-		handler: handleCreateScanSession,
-	});
 
 	/**
 	 * GET /api/v1/scans/sessions/patient/:patientId (and /api/scans/sessions/patient/:patientId)
@@ -594,13 +586,6 @@ export async function registerIntraoralScansRoutes(app: FastifyInstance): Promis
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/v1/scans/sessions/patient/:patientId",
-		permission: listScanPermission,
-		authOptions: scanAuthOptions,
-		handler: handleListPatientScans,
-	});
-	defineStreamRoute(app, {
-		method: "GET",
-		path: "/api/scans/sessions/patient/:patientId",
 		permission: listScanPermission,
 		authOptions: scanAuthOptions,
 		handler: handleListPatientScans,
@@ -659,13 +644,6 @@ export async function registerIntraoralScansRoutes(app: FastifyInstance): Promis
 		authOptions: scanAuthOptions,
 		handler: handleGetScanSession,
 	});
-	defineStreamRoute(app, {
-		method: "GET",
-		path: "/api/scans/sessions/:id",
-		permission: getSessionPermission,
-		authOptions: scanAuthOptions,
-		handler: handleGetScanSession,
-	});
 
 	/**
 	 * GET /api/v1/scans/files/:sessionId/:fileName (and /api/scans/files/:sessionId/:fileName)
@@ -719,13 +697,6 @@ export async function registerIntraoralScansRoutes(app: FastifyInstance): Promis
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/v1/scans/files/:sessionId/:fileName",
-		permission: downloadScanPermission,
-		authOptions: scanAuthOptions,
-		handler: handleGetScanFile,
-	});
-	defineStreamRoute(app, {
-		method: "GET",
-		path: "/api/scans/files/:sessionId/:fileName",
 		permission: downloadScanPermission,
 		authOptions: scanAuthOptions,
 		handler: handleGetScanFile,

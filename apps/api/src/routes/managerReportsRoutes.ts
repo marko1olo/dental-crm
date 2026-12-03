@@ -274,9 +274,4 @@ export async function registerManagerReportsRoutes(app: FastifyInstance): Promis
 	defineTenantQuery(app, { method: "GET", path: "/api/v1/manager/reports/financial", permission: executivePermission, authOptions: EXECUTIVE_AUTH_OPTIONS, handler: getFinancialReport });
 	defineTenantQuery(app, { method: "GET", path: "/api/v1/manager/reports/chair-occupancy", permission: executivePermission, authOptions: EXECUTIVE_AUTH_OPTIONS, handler: getChairOccupancyReport });
 	defineTenantQuery(app, { method: "GET", path: "/api/v1/manager/reports/kpi", permission: executivePermission, authOptions: EXECUTIVE_AUTH_OPTIONS, handler: getKpiReport });
-
-	// Обратная совместимость без v1
-	defineTenantQuery(app, { method: "GET", path: "/api/manager/reports/financial", permission: executivePermission, authOptions: EXECUTIVE_AUTH_OPTIONS, handler: getFinancialReport });
-	defineTenantQuery(app, { method: "GET", path: "/api/manager/reports/chair-occupancy", permission: executivePermission, authOptions: EXECUTIVE_AUTH_OPTIONS, handler: getChairOccupancyReport });
-	defineTenantQuery(app, { method: "GET", path: "/api/manager/reports/kpi", permission: executivePermission, authOptions: EXECUTIVE_AUTH_OPTIONS, handler: getKpiReport });
 }

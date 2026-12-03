@@ -713,20 +713,6 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 		authOptions: { requireStaffToken: true },
 		handler: handlePostExport,
 	});
-	defineStreamRoute(app, {
-		method: "GET",
-		path: "/api/commerceml/export",
-		permission: commerceMlPermission("integrations.commerceml.export"),
-		authOptions: { requireStaffToken: true },
-		handler: handleGetExport,
-	});
-	defineStreamRoute(app, {
-		method: "POST",
-		path: "/api/commerceml/export",
-		permission: commerceMlPermission("integrations.commerceml.export"),
-		authOptions: { requireStaffToken: true },
-		handler: handlePostExport,
-	});
 
 	// ═════════════════════════════════════════════════════════════════════════
 	// 2. CATALOG (import.xml) & OFFERS (offers.xml) ENDPOINTS
@@ -814,21 +800,7 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 	});
 	defineStreamRoute(app, {
 		method: "GET",
-		path: "/api/commerceml/catalog",
-		permission: commerceMlPermission("integrations.commerceml.export"),
-		authOptions: { requireStaffToken: true },
-		handler: handleGetCatalog,
-	});
-	defineStreamRoute(app, {
-		method: "GET",
 		path: "/api/v1/integrations/1c/commerceml/offers",
-		permission: commerceMlPermission("integrations.commerceml.export"),
-		authOptions: { requireStaffToken: true },
-		handler: handleGetOffers,
-	});
-	defineStreamRoute(app, {
-		method: "GET",
-		path: "/api/commerceml/offers",
 		permission: commerceMlPermission("integrations.commerceml.export"),
 		authOptions: { requireStaffToken: true },
 		handler: handleGetOffers,
@@ -961,13 +933,6 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 		authOptions: { requireStaffToken: true },
 		handler: handleSync,
 	});
-	defineStreamRoute(app, {
-		method: "POST",
-		path: "/api/commerceml/sync",
-		permission: commerceMlPermission("integrations.commerceml.sync"),
-		authOptions: { requireStaffToken: true },
-		handler: handleSync,
-	});
 
 	// ═════════════════════════════════════════════════════════════════════════
 	// 4. VALIDATION ENDPOINT
@@ -1020,13 +985,6 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 		authOptions: { requireStaffToken: true },
 		handler: handleValidate,
 	});
-	defineStreamRoute(app, {
-		method: "POST",
-		path: "/api/commerceml/validate",
-		permission: commerceMlPermission("integrations.commerceml.validate"),
-		authOptions: { requireStaffToken: true },
-		handler: handleValidate,
-	});
 
 	// ═════════════════════════════════════════════════════════════════════════
 	// 5. CHECK DOUBLE POSTING ENDPOINT
@@ -1068,13 +1026,6 @@ export async function registerCommerceMlRoutes(app: FastifyInstance): Promise<vo
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/v1/integrations/1c/commerceml/check-double-posting",
-		permission: commerceMlPermission("integrations.commerceml.export"),
-		authOptions: { requireStaffToken: true },
-		handler: handleCheckDoublePosting,
-	});
-	defineStreamRoute(app, {
-		method: "POST",
-		path: "/api/commerceml/check-double-posting",
 		permission: commerceMlPermission("integrations.commerceml.export"),
 		authOptions: { requireStaffToken: true },
 		handler: handleCheckDoublePosting,

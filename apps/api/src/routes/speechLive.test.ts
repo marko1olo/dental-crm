@@ -73,7 +73,7 @@ describe("SpeechLive Fastify Routes (/api/v1/speech/live)", () => {
 			secret,
 		);
 
-		const wsUrl = `ws://127.0.0.1:${port}/api/v1/speech/live`;
+		const wsUrl = `ws://127.0.0.1:${port}/api/speech/live`;
 		const ws = new WebSocket(wsUrl, {
 			headers: {
 				"x-dente-clinic-token": clinicToken,
@@ -182,7 +182,7 @@ describe("SpeechLive Fastify Routes (/api/v1/speech/live)", () => {
 		await app.close();
 	});
 
-	it("closes unauthenticated WebSocket /api/v1/speech/live with code 4001 Unauthorized", async () => {
+	it("closes unauthenticated WebSocket /api/speech/live with code 4001 Unauthorized", async () => {
 		const app = fastify({ logger: false });
 		await registerSpeechLiveRoutes(app);
 		await app.ready();
@@ -190,7 +190,7 @@ describe("SpeechLive Fastify Routes (/api/v1/speech/live)", () => {
 		const addr = app.server.address();
 		const port = typeof addr === "object" && addr ? addr.port : 0;
 
-		const ws = new WebSocket(`ws://127.0.0.1:${port}/api/v1/speech/live`);
+		const ws = new WebSocket(`ws://127.0.0.1:${port}/api/speech/live`);
 		let closedCode = 0;
 
 		await new Promise<void>((resolve) => {
@@ -251,7 +251,7 @@ describe("SpeechLive Fastify Routes (/api/v1/speech/live)", () => {
 			assert.ok(ticketBody.ticket.length > 10);
 
 			// 1. Connect via query ticket
-			const wsTicket = new WebSocket(`ws://127.0.0.1:${port}/api/v1/speech/live?ticket=${encodeURIComponent(ticketBody.ticket)}`);
+			const wsTicket = new WebSocket(`ws://127.0.0.1:${port}/api/speech/live?ticket=${encodeURIComponent(ticketBody.ticket)}`);
 			let ticketOpened = false;
 			let ticketClosedCode = 0;
 			await new Promise<void>((resolve) => {

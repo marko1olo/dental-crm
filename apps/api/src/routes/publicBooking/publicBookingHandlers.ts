@@ -84,6 +84,46 @@ function formatClinicWorkHours(schedule: unknown): string | null {
 	return null;
 }
 
+export function registerPublicBookingDoctorListRoutes(server: FastifyInstance): void {
+	// 1a. Get doctors with organization query
+	definePublicRoute(server, {
+		method: "GET",
+		path: "/doctors",
+		handler: async ({ request, reply }) => {
+			if (isRateLimited(request.ip ?? "unknown")) {
+				return reply.status(429).send({ error: "Слишком много запросов." });
+			}
+			const queryCheck = slotsParamSchema.safeParse(request.query ?? {});
+			if (!queryCheck.success) {
+				return reply.status(404).send({
+					error: "ClinicNotFound",
+					message: "Клиника не найдена. Пожалуйста, перейдите по ссылке с сайта вашей клиники.",
+				});
+			}
+			return handleDoctorList(queryCheck.data.organizationId, reply);
+		},
+	});
+
+	// 1. Get doctors for an organization
+	definePublicRoute(server, {
+		method: "GET",
+		path: "/:organizationId/doctors",
+		handler: async ({ request, reply }) => {
+			if (isRateLimited(request.ip ?? "unknown")) {
+				return reply.status(429).send({ error: "Слишком много запросов." });
+			}
+			const paramCheck = slotsParamSchema.safeParse(request.params);
+			if (!paramCheck.success) {
+				return reply.status(404).send({
+					error: "ClinicNotFound",
+					message: "Клиника не найдена. Пожалуйста, перейдите по ссылке с сайта вашей клиники.",
+				});
+			}
+			return handleDoctorList(paramCheck.data.organizationId, reply);
+		},
+	});
+}
+
 export const registerPublicBookingRoutes = async (
 	server: FastifyInstance,
 	routeConfig?: PublicBookingRouteConfig,
@@ -723,43 +763,7 @@ export const registerPublicBookingRoutes = async (
 		handler: async ({ request, reply }) => publicWaitlistHandler(request, reply),
 	});
 
-	// 1a. Get doctors with organization query
-	definePublicRoute(server, {
-		method: "GET",
-		path: "/doctors",
-		handler: async ({ request, reply }) => {
-			if (isRateLimited(request.ip ?? "unknown")) {
-				return reply.status(429).send({ error: "Слишком много запросов." });
-			}
-			const queryCheck = slotsParamSchema.safeParse(request.query ?? {});
-			if (!queryCheck.success) {
-				return reply.status(404).send({
-					error: "ClinicNotFound",
-					message: "Клиника не найдена. Пожалуйста, перейдите по ссылке с сайта вашей клиники.",
-				});
-			}
-			return handleDoctorList(queryCheck.data.organizationId, reply);
-		},
-	});
-
-	// 1. Get doctors for an organization
-	definePublicRoute(server, {
-		method: "GET",
-		path: "/:organizationId/doctors",
-		handler: async ({ request, reply }) => {
-			if (isRateLimited(request.ip ?? "unknown")) {
-				return reply.status(429).send({ error: "Слишком много запросов." });
-			}
-			const paramCheck = slotsParamSchema.safeParse(request.params);
-			if (!paramCheck.success) {
-				return reply.status(404).send({
-					error: "ClinicNotFound",
-					message: "Клиника не найдена. Пожалуйста, перейдите по ссылке с сайта вашей клиники.",
-				});
-			}
-			return handleDoctorList(paramCheck.data.organizationId, reply);
-		},
-	});
+	registerPublicBookingDoctorListRoutes(server);
 
 	// 2a. Unified slots endpoint: GET /api/public/booking/:organizationId/slots?date=YYYY-MM-DD[&doctorId=UUID]
 	definePublicRoute(server, {

@@ -153,12 +153,21 @@ describe("Canonical Doctor Payroll & Wallet Real DB Suite", () => {
 		assert.equal(typeof data.summary.totalDoctorEarnedKop, "number");
 	});
 
-	it("2. GET /api/v1/doctor/my-earnings alias works symmetrically with integer kopecks", async (ctx: TestContext) => {
+	it("2. GET /api/v1/doctor/my-earnings duplicate alias is removed (404) while canonical route keeps integer kopecks", async (ctx: TestContext) => {
 		if (!dbAvailable) return ctx.skip();
+
+		const resV1 = await app.inject({
+			method: "GET",
+			url: `/api/v1/doctor/my-earnings?doctorId=${DOCTOR_1_ID}`,
+			headers: {
+				Authorization: `Bearer ${token}`,
+			},
+		});
+		assert.equal(resV1.statusCode, 404);
 
 		const res = await app.inject({
 			method: "GET",
-			url: `/api/v1/doctor/my-earnings?doctorId=${DOCTOR_1_ID}`,
+			url: `/api/doctor/my-earnings?doctorId=${DOCTOR_1_ID}`,
 			headers: {
 				Authorization: `Bearer ${token}`,
 			},

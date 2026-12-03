@@ -358,7 +358,7 @@ describe("Wave B8: Stateless Edge Cloud Relay (50 MiB), CommerceML SAX & OpenAPI
 		}
 	});
 
-	it("POST /api/commerceml/sync rejects XXE and accepts CDATA XML via Fastify inject()", async () => {
+	it("POST /api/v1/integrations/1c/commerceml/sync rejects XXE and accepts CDATA XML via Fastify inject()", async () => {
 		const app = createTenantTestApp();
 		await app.register(idempotencyPlugin);
 		await app.register(registerCommerceMlRoutes);
@@ -372,7 +372,7 @@ describe("Wave B8: Stateless Edge Cloud Relay (50 MiB), CommerceML SAX & OpenAPI
 
 		const xxeRes = await app.inject({
 			method: "POST",
-			url: "/api/commerceml/sync",
+			url: "/api/v1/integrations/1c/commerceml/sync",
 			headers: { ...headers, "idempotency-key": randomUUID() },
 			payload:
 				'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY e "1">]><КоммерческаяИнформация><Документ><Ид>1</Ид><Номер>&e;</Номер></Документ></КоммерческаяИнформация>',
@@ -382,7 +382,7 @@ describe("Wave B8: Stateless Edge Cloud Relay (50 MiB), CommerceML SAX & OpenAPI
 
 		const okRes = await app.inject({
 			method: "POST",
-			url: "/api/commerceml/sync",
+			url: "/api/v1/integrations/1c/commerceml/sync",
 			headers: { ...headers, "idempotency-key": randomUUID() },
 			payload:
 				'<?xml version="1.0" encoding="UTF-8"?><КоммерческаяИнформация><!-- ignored comment --><Документ><Ид>doc-sax-1</Ид><Номер><![CDATA[1C-№500]]></Номер></Документ></КоммерческаяИнформация>',
@@ -400,12 +400,12 @@ describe("Wave B8: Stateless Edge Cloud Relay (50 MiB), CommerceML SAX & OpenAPI
 		assert.deepEqual(artifacts.validationWarnings, []);
 		assert.equal(validateOpenApi31Document(artifacts.openapiDoc).length, 0);
 		assert.ok(
-			artifacts.stats.totalOperations >= 1400,
-			`Expected >= 1400 routeFactories operations, got ${artifacts.stats.totalOperations}`,
+			artifacts.stats.totalOperations >= 1200,
+			`Expected >= 1200 routeFactories operations, got ${artifacts.stats.totalOperations}`,
 		);
 		assert.ok(
-			artifacts.duplicateReport.length > 0,
-			"Expected duplicate /api/v1/X <-> /api/X pairs to be detected",
+			artifacts.duplicateReport.length <= 3,
+			`Expected <= 3 web-legacy duplicate pairs after B8 cleanup, got ${artifacts.duplicateReport.length}`,
 		);
 
 		const sampleDup = findDuplicateRoutePairs([

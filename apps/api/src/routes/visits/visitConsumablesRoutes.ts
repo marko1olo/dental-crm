@@ -428,27 +428,10 @@ export function registerVisitConsumablesRoutes(app: FastifyInstance) {
 		handler: async ({ principal, organizationId, runWriteTx, request, reply }) =>
 			handlePostVisitConsumables(principal, organizationId, runWriteTx, request, reply),
 	});
-	defineStreamRoute(app, {
-		method: "POST",
-		path: "/api/v1/visits/:visitId/consumables",
-		permission: "clinical.write",
-		authOptions: VISIT_CONSUMABLES_AUTH_OPTIONS,
-		schema: consumablesMutationSchema,
-		handler: async ({ principal, organizationId, runWriteTx, request, reply }) =>
-			handlePostVisitConsumables(principal, organizationId, runWriteTx, request, reply),
-	});
 
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/visits/:visitId/consumables",
-		permission: "clinical.read",
-		authOptions: VISIT_CONSUMABLES_AUTH_OPTIONS,
-		handler: async ({ organizationId, tx, request, reply }) =>
-			handleGetVisitConsumables(organizationId, tx, request.params, reply),
-	});
-	defineTenantQuery(app, {
-		method: "GET",
-		path: "/api/v1/visits/:visitId/consumables",
 		permission: "clinical.read",
 		authOptions: VISIT_CONSUMABLES_AUTH_OPTIONS,
 		handler: async ({ organizationId, tx, request, reply }) =>

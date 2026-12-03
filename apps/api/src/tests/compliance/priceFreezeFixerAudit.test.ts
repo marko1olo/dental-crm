@@ -232,7 +232,7 @@ describe("RED TEAM FIXER AUDIT [FIXER-PRICEFREEZE-01]", () => {
 
 		const response = await app.inject({
 			method: "POST",
-			url: "/api/commerceml/sync",
+			url: "/api/v1/integrations/1c/commerceml/sync",
 			headers: {
 				"content-type": "application/xml",
 				"x-dente-staff-token": token,

@@ -46,7 +46,7 @@ test("DoctorTodayEarningsSummary schema validates integer kopecks contract", () 
 	assert.equal(floatRejected.success, false);
 });
 
-test("registerPayrollRoutes exposes GET /api/doctor-portal/today-summary & /api/v1/doctor-portal/today-summary", async () => {
+test("registerPayrollRoutes exposes GET /api/doctor-portal/today-summary and removes /api/v1/doctor-portal/today-summary duplicate", async () => {
 	const app = Fastify();
 	await registerPayrollRoutes(app);
 
@@ -60,7 +60,7 @@ test("registerPayrollRoutes exposes GET /api/doctor-portal/today-summary & /api/
 		method: "GET",
 		url: "/api/v1/doctor-portal/today-summary",
 	});
-	assert.notEqual(resV1.statusCode, 404, "v1 doctor-portal today-summary route must be registered");
+	assert.equal(resV1.statusCode, 404, "deprecated v1 doctor-portal today-summary duplicate must be removed");
 	await app.close();
 });
 

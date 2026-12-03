@@ -48,24 +48,10 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 		authOptions: { requireStaffToken: true },
 		handler: ({ request, reply }) => getPayrollCalculationsHandler(request, reply),
 	});
-	defineStreamRoute(app, {
-		method: "GET",
-		path: "/api/payroll/calculations",
-		permission: { anyOf: ["payroll.read", "payroll.read.own"] },
-		authOptions: { requireStaffToken: true },
-		handler: ({ request, reply }) => getPayrollCalculationsHandler(request, reply),
-	});
 
 	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/v1/payroll/close-settlement",
-		permission: { anyOf: ["payroll.read", "payroll.read.own"] },
-		authOptions: { requireStaffToken: true },
-		handler: ({ request, reply }) => closeSettlementHandler(request, reply),
-	});
-	defineStreamRoute(app, {
-		method: "POST",
-		path: "/api/payroll/close-settlement",
 		permission: { anyOf: ["payroll.read", "payroll.read.own"] },
 		authOptions: { requireStaffToken: true },
 		handler: ({ request, reply }) => closeSettlementHandler(request, reply),
@@ -120,13 +106,6 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 	});
 	defineStreamRoute(app, {
 		method: "GET",
-		path: "/api/v1/doctor/my-earnings",
-		permission: { anyOf: ["payroll.read", "payroll.read.own"] },
-		authOptions: { requireStaffToken: true },
-		handler: ({ request, reply }) => handleGetDoctorMyEarnings(request, reply),
-	});
-	defineStreamRoute(app, {
-		method: "GET",
 		path: "/api/my-earnings",
 		permission: { anyOf: ["payroll.read", "payroll.read.own"] },
 		authOptions: { requireStaffToken: true },
@@ -137,16 +116,6 @@ export async function registerPayrollRoutes(app: FastifyInstance): Promise<void>
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/doctor-portal/today-summary",
-		permission: { anyOf: ["payroll.read", "payroll.read.own", "clinical.read"] },
-		authOptions: {
-			allowClinicTokenWithoutStaff: true,
-			allowAdminSecretBypass: true,
-		},
-		handler: ({ request, reply }) => handleGetDoctorTodaySummary(request, reply),
-	});
-	defineStreamRoute(app, {
-		method: "GET",
-		path: "/api/v1/doctor-portal/today-summary",
 		permission: { anyOf: ["payroll.read", "payroll.read.own", "clinical.read"] },
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,

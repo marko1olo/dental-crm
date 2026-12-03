@@ -137,8 +137,8 @@ describe("DMS Guarantee Letters — PostgreSQL Persistence & ACID Limits", () =>
 			.from(dmsGuaranteeLetters)
 			.where(eq(dmsGuaranteeLetters.id, letterId));
 		assert.ok(dbRow, "Letter must exist in DB");
-		assert.equal(dbRow.maxCoverageKopecks, 10000000n, "maxCoverageKopecks must be 10000000n in DB");
-		assert.equal(dbRow.usedAmountKopecks, 0n, "usedAmountKopecks must be 0n on creation in DB");
+		assert.equal(dbRow.maxCoverageKopecks, 10000000, "maxCoverageKopecks must be 10000000 in DB");
+		assert.equal(dbRow.usedAmountKopecks, 0, "usedAmountKopecks must be 0 on creation in DB");
 
 		// 3. Query via GET /api/insurance/guarantee-letters
 		const listRes = await app.inject({
@@ -184,7 +184,7 @@ describe("DMS Guarantee Letters — PostgreSQL Persistence & ACID Limits", () =>
 				.select()
 				.from(dmsGuaranteeLetters)
 				.where(and(eq(dmsGuaranteeLetters.id, letterId), eq(dmsGuaranteeLetters.organizationId, orgId)));
-			assert.equal(dbAfterUsage1?.usedAmountKopecks, 4000000n, "DB usedAmountKopecks must persist 4000000n");
+			assert.equal(dbAfterUsage1?.usedAmountKopecks, 4000000, "DB usedAmountKopecks must persist 4000000");
 		});
 		const listAfterUsage1 = await app.inject({
 			method: "GET",
