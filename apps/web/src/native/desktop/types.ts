@@ -51,7 +51,103 @@ export interface DesktopFiscalPrintResult {
 	userFriendlyMessageRu?: string | undefined;
 }
 
+export type WorkstationNodeRole =
+	| "server_host"
+	| "client_workstation"
+	| "kiosk"
+	| "lounge_display"
+	| "second_monitor";
+
+export type LowSpecOverrideMode = "auto" | "force_low_spec" | "force_full";
+
+export interface DesktopWorkstationIdentity {
+	deviceFingerprint: string;
+	workstationId: string | null;
+	hostname: string;
+	osPlatform?: string | undefined;
+	platform: "electron_win" | "electron_mac" | "electron_linux";
+	arch?: string | undefined;
+	displayName: string;
+	nodeRole: WorkstationNodeRole;
+	lowSpecOverride: LowSpecOverrideMode;
+	clinicId?: string | null | undefined;
+	chairId?: string | null | undefined;
+	clinicServerUrl?: string | null | undefined;
+	peripherals?: Record<string, unknown> | undefined;
+	localBridges?: Record<string, unknown> | undefined;
+	updatedAt?: string | undefined;
+}
+
+export interface DesktopWorkstationLocalConfigPatch {
+	workstationId?: string | null | undefined;
+	displayName?: string | undefined;
+	nodeRole?: WorkstationNodeRole | undefined;
+	lowSpecOverride?: LowSpecOverrideMode | undefined;
+	clinicId?: string | null | undefined;
+	chairId?: string | null | undefined;
+	clinicServerUrl?: string | null | undefined;
+	peripherals?: Record<string, unknown> | undefined;
+	localBridges?: Record<string, unknown> | undefined;
+}
+
+export interface DesktopDetectedLegacyCrm {
+	id?: string | undefined;
+	vendor: string;
+	crmVendor?: string | undefined;
+	titleRu?: string | undefined;
+	connectorKind?: string | undefined;
+	detectionMethod?: string | undefined;
+	detectedPath: string;
+	estimatedSizeMb: number;
+	databaseFiles?: string[] | undefined;
+	imagingFileCount?: number | undefined;
+	confidence?: number | undefined;
+	requiresAuth?: boolean | undefined;
+}
+
+export interface DesktopRecoveryKeySheetResult {
+	ok: boolean;
+	alreadyExported?: boolean | undefined;
+	recoveryExportedAt?: string | null | undefined;
+	vaultId?: string | undefined;
+	exportedAt?: string | undefined;
+	checksum?: string | undefined;
+	recoveryPhraseMasked: string;
+	groupedKey?: string | undefined;
+	recoveryPayload?: string | undefined;
+	printableText?: string | undefined;
+	printableHtml?: string | undefined;
+	printableHtmlReady: boolean;
+	error?: string | undefined;
+}
+
+export interface DesktopDentalHardwarePreset {
+	id: string;
+	vendor: string;
+	family: string;
+	name: string;
+	description?: string | undefined;
+	defaultPaths: string[];
+	protocol: string;
+	filePatterns: string[];
+	exchangeFileName: string;
+	defaultModality: string;
+	cliTemplate: string;
+}
+
+export interface DesktopDetectedDentalHardware {
+	presetId: string;
+	vendor: string;
+	family: string;
+	name: string;
+	detectedPath: string;
+	protocol: string;
+	exchangeFileName: string;
+	defaultModality: string;
+}
+
 export interface DesktopDicomFileEvent {
+	callbackId?: string | undefined;
 	filePath: string;
 	fileName: string;
 	fileSize: number;
@@ -59,8 +155,11 @@ export interface DesktopDicomFileEvent {
 	patientName?: string | undefined;
 	patientId?: string | undefined;
 	toothCode?: string | undefined;
+	vendor?: string | undefined;
 	modality?: string | undefined;
-	thumbnailDataUri?: string | undefined;
+	thumbnailDataUri?: string | null | undefined;
+	previewStatus?: string | undefined;
+	hasRawData?: boolean | undefined;
 }
 
 export interface DesktopKktStatusResult {
@@ -221,7 +320,32 @@ export interface DesktopNativeApi {
 	version: string;
 	listSerialPorts: () => Promise<DesktopSerialPortInfo[]>;
 	listTwainDevices: () => Promise<DesktopTwainDevice[]>;
-	acquireTwainImage: (deviceId: string) => Promise<{ success: boolean; dataBase64?: string; error?: string }>;
+	acquireTwainImage: (deviceId: string) => Promise<{ success: boolean; dataBase64?: string; status?: string; filePath?: string; error?: string }>;
+	validateHotFolder?: (folderPath: string) => Promise<{ valid: boolean; exists: boolean; writable: boolean; path?: string; vendor?: string; error?: string }>;
+	detectDentalHardware?: () => Promise<DesktopDetectedDentalHardware[]>;
+	getDentalHardwarePresets?: () => Promise<DesktopDentalHardwarePreset[]>;
+	launchSlidaExport?: (params: Record<string, unknown>) => Promise<{ success: boolean; filePath?: string; content?: string; vendor?: string; error?: string }>;
+	launchVddsExport?: (params: Record<string, unknown>) => Promise<{ success: boolean; filePath?: string; returnFilePath?: string; content?: string; systemName?: string; error?: string }>;
+	launchCliBridge?: (params: {
+		vendor?: string | undefined;
+		exePath?: string | undefined;
+		patient?: Record<string, unknown> | undefined;
+		outputDir?: string | undefined;
+		extraArgs?: string[] | undefined;
+	}) => Promise<{ success: boolean; pid?: number; code?: string; exePath?: string; args?: string[]; commandLine?: string; vendor?: string; launchedAt?: string; error?: string }>;
+	parseSlidaResponse?: (content: string) => Promise<{ success: boolean; status: string; patientId?: string; toothCode?: string; modality?: string; imagePaths: string[]; error?: string }>;
+	parseVddsResponse?: (content: string) => Promise<{ success: boolean; status: string; patientId?: string; toothCode?: string; modality?: string; imagePaths: string[]; error?: string }>;
+	getPhotoProtocolSlots?: () => Promise<Array<{ index: number; id: string; titleRu: string; descriptionRu: string; category: string }>>;
+	matchPhotoProtocolSlot?: (fileName: string) => Promise<{ index: number; id: string; titleRu: string; category: string } | undefined>;
+	parseHotFolderMetadata?: (params: { fileName?: string; targetPath?: string }) => Promise<{
+		fileName: string;
+		fullPath?: string;
+		toothCode?: string;
+		patientId?: string;
+		vendor: string;
+		modality: string;
+		fileCategory: string;
+	}>;
 	listPrinters?: () => Promise<DesktopPrinterInfo[]>;
 	printThermalLabel?: (params: DesktopThermalPrintParams) => Promise<DesktopThermalPrintResult>;
 	printEscPosReceipt?: (params: DesktopEscPosPrintParams) => Promise<DesktopEscPosPrintResult>;
@@ -266,6 +390,7 @@ export interface DesktopNativeApi {
 	watchLocalDicomFolder: (folderPath: string, callbackId: string) => Promise<{ success: boolean; error?: string }>;
 	unwatchLocalDicomFolder: (folderPath: string) => Promise<{ success: boolean }>;
 	onDicomFileDetected?: (callback: (event: DesktopDicomFileEvent) => void) => () => void;
+	onHardwareFileDetected?: (callback: (event: DesktopDicomFileEvent) => void) => () => void;
 	toggleFullScreen?: (flag?: boolean | undefined) => Promise<DesktopWindowState>;
 	toggleKioskMode?: (flag?: boolean | undefined) => Promise<DesktopWindowState>;
 	getWindowState?: () => Promise<DesktopWindowState>;
@@ -317,6 +442,28 @@ export interface DesktopNativeApi {
 	detectExternalCtViewers?: () => Promise<DesktopExternalViewerInfo[]>;
 	openInExternalViewer?: (params: { viewerId: string; filePath?: string | undefined; archivePath?: string | undefined }) => Promise<{ success: boolean; error?: string | undefined; canFallbackToInternalStudio?: boolean | undefined }>;
 	openInNewWindow?: (params: { url: string; title?: string | undefined; studyId?: string | undefined; patientId?: string | undefined }) => Promise<{ success: boolean; error?: string | undefined }>;
+	getLoopbackUrl?: () => Promise<{ loopbackUrl: string | null }>;
+	getStartupProgress?: () => Promise<{ stage: string; progressPercent: number; messageRu: string }>;
+	onStartupProgress?: (callback: (payload: { stage: string; progressPercent: number; messageRu: string }) => void) => () => void;
+	getVaultStatus?: () => Promise<Record<string, unknown>>;
+	exportRecoveryKey?: (options?: { forceReexport?: boolean }) => Promise<Record<string, unknown>>;
+	restoreRecoveryKey?: (recoveryInput: string | Record<string, unknown>) => Promise<{ ok: boolean; vaultId?: string; error?: string }>;
+	discoverLanServers?: (options?: Record<string, unknown>) => Promise<{ servers: unknown[]; interfaces: unknown[] }>;
+	probeLanServer?: (baseUrl: string) => Promise<Record<string, unknown>>;
+	runVaultBackup?: (options?: Record<string, unknown>) => Promise<Record<string, unknown>>;
+	listVaultBackups?: (options?: Record<string, unknown>) => Promise<Record<string, unknown>>;
+	getUpdateRecoveryStatus?: () => Promise<Record<string, unknown> | null>;
+	onUpdateStatus?: (callback: (status: Record<string, unknown>) => void) => () => void;
+	migrationDiscoverLocalCrms?: (options?: Record<string, unknown>) => Promise<Record<string, unknown>>;
+	migrationProbeConnection?: (params: Record<string, unknown>) => Promise<Record<string, unknown>>;
+	migrationRestoreBakLocaldb?: (params: Record<string, unknown>) => Promise<Record<string, unknown>>;
+	migrationExtractToLocalNdjson?: (params: Record<string, unknown>) => Promise<Record<string, unknown>>;
+	migrationScanImagingRoot?: (params: Record<string, unknown>) => Promise<Record<string, unknown>>;
+	pickDirectoryDialog?: (options?: { title?: string | undefined; defaultPath?: string | undefined }) => Promise<{ canceled: boolean; path: string | null; error?: string | undefined }>;
+	getWorkstationIdentity?: () => Promise<DesktopWorkstationIdentity>;
+	saveWorkstationLocalConfig?: (patch: DesktopWorkstationLocalConfigPatch) => Promise<{ ok: boolean; config?: DesktopWorkstationIdentity | undefined; error?: string | undefined }>;
+	detectLocalLegacyCrms?: (options?: Record<string, unknown>) => Promise<DesktopDetectedLegacyCrm[]>;
+	exportRecoveryKeySheet?: (options?: { forceReexport?: boolean | undefined }) => Promise<DesktopRecoveryKeySheetResult>;
 	openCbctPopoutWindow?: (params: {
 		url?: string | undefined;
 		studyId?: string | undefined;

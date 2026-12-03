@@ -12,14 +12,15 @@ import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull, or } from "drizzle-orm";
 import {
 	definePublicRoute,
 	defineStreamRoute,
 	defineTenantMutation,
 } from "../core/routeFactories.js";
-import { withTenantReadCtx } from "../db/rls.js";
+import { type TenantDb, withTenantReadCtx } from "../db/rls.js";
 import { clinicHardwareDevices } from "../db/schema/hardware.js";
+import { workstationProfiles } from "../db/schema/settingsV2.js";
 
 import {
 	deviceInterfaceSchema,
@@ -41,6 +42,11 @@ import {
 const getDevicesQuerySchema = z
 	.object({
 		scope: z.string().optional(),
+		workstationId: z.string().uuid("Некорректный UUID рабочего места.").optional(),
+		includeClinicShared: z
+			.union([z.boolean(), z.string()])
+			.optional()
+			.transform((v) => v !== false && v !== "false" && v !== "0"),
 		probeNetwork: z
 			.union([z.boolean(), z.string()])
 			.optional()
@@ -121,6 +127,9 @@ const HARDWARE_DEVICE_ID_SCHEMA = z.string().uuid("Некорректный ID �
 
 const hardwareDeviceCreateSchema = z
 	.object({
+		workstationId: z.string().uuid().nullable().optional(),
+		clinicId: z.string().uuid().nullable().optional(),
+		chairId: z.string().uuid().nullable().optional(),
 		presetId: z.string().trim().max(120).optional(),
 		name: z.string().trim().max(200).optional(),
 		vendor: z.string().trim().max(120).optional(),
@@ -143,6 +152,7 @@ const hardwareDeviceUpdateSchema = hardwareDeviceCreateSchema;
 
 const hardwareDevicesSyncBodySchema = z
 	.object({
+		workstationId: z.string().uuid("Некорректный UUID рабочего места.").nullable().optional(),
 		devices: z.array(hardwareDeviceCreateSchema).max(100),
 	})
 	.strict();
@@ -156,11 +166,26 @@ const BLOCKED_HOT_FOLDER_ROOTS = [
 	"/root",
 	"/var/run",
 	"C:\\Windows",
+	"C:\\System Volume Information",
+].map((p) => path.resolve(p).toLowerCase());
+
+const RESTRICTED_WINDOWS_APP_ROOTS = [
 	"C:\\ProgramData",
 	"C:\\Program Files",
 	"C:\\Program Files (x86)",
-	"C:\\System Volume Information",
 ].map((p) => path.resolve(p).toLowerCase());
+
+const BLOCKED_WINDOWS_SYSTEM_SUBDIRS = [
+	"microsoft",
+	"windows defender",
+	"windowsapps",
+	"package cache",
+	"windows nt",
+	"windows mail",
+	"windows media player",
+	"windows photo viewer",
+	"windows sidebar",
+];
 
 function isBlockedSsrfIp(rawIp: string): boolean {
 	const ip = rawIp.trim().toLowerCase();
@@ -219,10 +244,27 @@ function isSafeHotFolderPath(rawPath: string): boolean {
 	const realResolved = resolveRealHotFolderTarget(resolved);
 	const normTarget = process.platform === "win32" ? realResolved.toLowerCase() : realResolved;
 	for (const blocked of BLOCKED_HOT_FOLDER_ROOTS) {
-		const normBlocked = process.platform === "win32" ? blocked : blocked;
-		const sep = normBlocked.endsWith(path.sep) ? "" : path.sep;
-		if (normTarget === normBlocked || normTarget.startsWith(`${normBlocked}${sep}`)) {
+		const sep = blocked.endsWith(path.sep) ? "" : path.sep;
+		if (normTarget === blocked || normTarget.startsWith(`${blocked}${sep}`)) {
 			return false;
+		}
+	}
+	if (process.platform === "win32") {
+		for (const appRoot of RESTRICTED_WINDOWS_APP_ROOTS) {
+			if (normTarget === appRoot) {
+				return false;
+			}
+			const sep = appRoot.endsWith(path.sep) ? "" : path.sep;
+			if (normTarget.startsWith(`${appRoot}${sep}`)) {
+				const relative = normTarget.slice(appRoot.length + sep.length);
+				const firstSegment = relative.split(path.sep)[0] ?? "";
+				if (
+					!firstSegment ||
+					BLOCKED_WINDOWS_SYSTEM_SUBDIRS.some((sysDir) => firstSegment === sysDir)
+				) {
+					return false;
+				}
+			}
 		}
 	}
 	const allowedRaw = process.env.DENTE_RVG_ALLOWED_ROOTS?.trim();
@@ -241,6 +283,24 @@ function isSafeHotFolderPath(rawPath: string): boolean {
 		}
 	}
 	return true;
+}
+
+async function assertWorkstationBelongsToOrg(
+	tx: TenantDb,
+	organizationId: string,
+	workstationId: string,
+): Promise<boolean> {
+	const [found] = await tx
+		.select({ id: workstationProfiles.id })
+		.from(workstationProfiles)
+		.where(
+			and(
+				eq(workstationProfiles.id, workstationId),
+				eq(workstationProfiles.organizationId, organizationId),
+			),
+		)
+		.limit(1);
+	return Boolean(found);
 }
 
 export interface RegisterHardwareRoutesOptions {
@@ -263,7 +323,6 @@ export async function registerHardwareRoutes(
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
-			allowUnverifiedHeaderRead: true,
 		},
 		handler: async ({ organizationId, request, reply }) => {
 			const parsedQuery = getDevicesQuerySchema.safeParse(request.query);
@@ -277,16 +336,28 @@ export async function registerHardwareRoutes(
 			const query = parsedQuery.data;
 
 			if (query.scope === "configured") {
-				const devices = await withTenantReadCtx(organizationId, async (tx) =>
-					tx
+				const devices = await withTenantReadCtx(organizationId, async (tx) => {
+					const filterCondition = query.workstationId
+						? and(
+								eq(clinicHardwareDevices.organizationId, organizationId),
+								query.includeClinicShared
+									? or(
+											eq(clinicHardwareDevices.workstationId, query.workstationId),
+											isNull(clinicHardwareDevices.workstationId),
+										)
+									: eq(clinicHardwareDevices.workstationId, query.workstationId),
+							)
+						: eq(clinicHardwareDevices.organizationId, organizationId);
+					return tx
 						.select()
 						.from(clinicHardwareDevices)
-						.where(eq(clinicHardwareDevices.organizationId, organizationId))
-						.orderBy(desc(clinicHardwareDevices.createdAt)),
-				);
+						.where(filterCondition)
+						.orderBy(desc(clinicHardwareDevices.createdAt));
+				});
 
 				return reply.status(200).send({
 					success: true,
+					workstationId: query.workstationId ?? null,
 					devices,
 				});
 			}
@@ -337,7 +408,6 @@ export async function registerHardwareRoutes(
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
-			allowUnverifiedHeaderRead: true,
 		},
 		handler: async ({ request, reply }) => {
 			const parsedQuery = probeTcpQuerySchema.safeParse(request.query ?? {});
@@ -459,7 +529,6 @@ export async function registerHardwareRoutes(
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
-			allowUnverifiedHeaderRead: true,
 		},
 		handler: async ({ request, reply }) => {
 			const parsedQuery = sensorStatusQuerySchema.safeParse(request.query ?? {});
@@ -550,10 +619,26 @@ export async function registerHardwareRoutes(
 					message: "Недопустимый путь к сетевой папке (Hot Folder).",
 				});
 			}
+			if (body.workstationId) {
+				const exists = await assertWorkstationBelongsToOrg(
+					tx,
+					organizationId,
+					body.workstationId,
+				);
+				if (!exists) {
+					return reply.status(404).send({
+						error: "WorkstationNotFound",
+						message: "Рабочее место не найдено в текущей клинике.",
+					});
+				}
+			}
 			const inserted = await tx
 				.insert(clinicHardwareDevices)
 				.values({
 					organizationId,
+					workstationId: body.workstationId ?? null,
+					clinicId: body.clinicId ?? null,
+					chairId: body.chairId ?? null,
 					presetId: body.presetId || "custom",
 					name: body.name || "Новое устройство",
 					vendor: body.vendor || "Универсальный",
@@ -617,10 +702,28 @@ export async function registerHardwareRoutes(
 					message: "Недопустимый путь к сетевой папке (Hot Folder).",
 				});
 			}
+			if (body.workstationId) {
+				const exists = await assertWorkstationBelongsToOrg(
+					tx,
+					organizationId,
+					body.workstationId,
+				);
+				if (!exists) {
+					return reply.status(404).send({
+						error: "WorkstationNotFound",
+						message: "Рабочее место не найдено в текущей клинике.",
+					});
+				}
+			}
 
-			const patch: Record<string, unknown> = {
+			const patch: Partial<typeof clinicHardwareDevices.$inferInsert> = {
 				updatedAt: new Date(),
 			};
+			if (body.workstationId !== undefined) patch.workstationId = body.workstationId;
+			if (body.clinicId !== undefined) patch.clinicId = body.clinicId;
+			if (body.chairId !== undefined) patch.chairId = body.chairId;
+			if (body.presetId !== undefined) patch.presetId = body.presetId;
+			if (body.category !== undefined) patch.category = body.category;
 			if (body.name !== undefined) patch.name = body.name;
 			if (body.vendor !== undefined) patch.vendor = body.vendor;
 			if (body.executablePath !== undefined) patch.executablePath = body.executablePath;
@@ -722,7 +825,12 @@ export async function registerHardwareRoutes(
 					issues: parsed.error.issues,
 				});
 			}
+			const targetWorkstationId = parsed.data.workstationId;
 			const rawDevices = parsed.data.devices;
+			const workstationIdsToVerify = new Set<string>();
+			if (typeof targetWorkstationId === "string") {
+				workstationIdsToVerify.add(targetWorkstationId);
+			}
 			for (const dev of rawDevices) {
 				if (dev.hotFolderPath && !isSafeHotFolderPath(dev.hotFolderPath)) {
 					return reply.status(400).send({
@@ -730,15 +838,60 @@ export async function registerHardwareRoutes(
 						message: "Недопустимый путь к сетевой папке (Hot Folder) в конфигурации устройства.",
 					});
 				}
+				if (
+					typeof targetWorkstationId === "string" &&
+					dev.workstationId &&
+					dev.workstationId !== targetWorkstationId
+				) {
+					return reply.status(400).send({
+						error: "ValidationError",
+						message: "Нельзя передавать устройства другого рабочего места при пакетной синхронизации.",
+					});
+				}
+				if (typeof dev.workstationId === "string") {
+					workstationIdsToVerify.add(dev.workstationId);
+				}
 			}
 
-			await tx
-				.delete(clinicHardwareDevices)
-				.where(eq(clinicHardwareDevices.organizationId, organizationId));
+			for (const wsId of workstationIdsToVerify) {
+				const exists = await assertWorkstationBelongsToOrg(tx, organizationId, wsId);
+				if (!exists) {
+					return reply.status(404).send({
+						error: "WorkstationNotFound",
+						message: "Рабочее место не найдено в текущей клинике.",
+					});
+				}
+			}
+
+			if (typeof targetWorkstationId === "string") {
+				await tx
+					.delete(clinicHardwareDevices)
+					.where(
+						and(
+							eq(clinicHardwareDevices.organizationId, organizationId),
+							eq(clinicHardwareDevices.workstationId, targetWorkstationId),
+						),
+					);
+			} else {
+				await tx
+					.delete(clinicHardwareDevices)
+					.where(
+						and(
+							eq(clinicHardwareDevices.organizationId, organizationId),
+							isNull(clinicHardwareDevices.workstationId),
+						),
+					);
+			}
 
 			if (rawDevices.length > 0) {
 				const values = rawDevices.map((dev) => ({
 					organizationId,
+					workstationId:
+						typeof targetWorkstationId === "string"
+							? targetWorkstationId
+							: (dev.workstationId ?? null),
+					clinicId: dev.clinicId ?? null,
+					chairId: dev.chairId ?? null,
 					presetId: dev.presetId || "custom",
 					name: dev.name || "Устройство",
 					vendor: dev.vendor || "Универсальный",
@@ -758,14 +911,29 @@ export async function registerHardwareRoutes(
 				await tx.insert(clinicHardwareDevices).values(values);
 			}
 
+			const selectFilter =
+				typeof targetWorkstationId === "string"
+					? and(
+							eq(clinicHardwareDevices.organizationId, organizationId),
+							or(
+								eq(clinicHardwareDevices.workstationId, targetWorkstationId),
+								isNull(clinicHardwareDevices.workstationId),
+							),
+						)
+					: and(
+							eq(clinicHardwareDevices.organizationId, organizationId),
+							isNull(clinicHardwareDevices.workstationId),
+						);
+
 			const updated = await tx
 				.select()
 				.from(clinicHardwareDevices)
-				.where(eq(clinicHardwareDevices.organizationId, organizationId))
+				.where(selectFilter)
 				.orderBy(desc(clinicHardwareDevices.createdAt));
 
 			return reply.status(200).send({
 				success: true,
+				workstationId: targetWorkstationId ?? null,
 				devices: updated,
 			});
 		},

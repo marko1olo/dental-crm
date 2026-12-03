@@ -275,49 +275,6 @@ function detectInstalledDentalHardware(presets = DENTAL_HARDWARE_PRESETS) {
 	return detected;
 }
 
-function getAnatomicalDentalPreviewDataUri(toothCode = "16") {
-	const safeTooth = String(toothCode || "16").replace(/[^0-9A-Za-z-]/g, "");
-	const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400" width="300" height="400">
-  <defs>
-    <radialGradient id="xrayGlow" cx="50%" cy="40%" r="60%">
-      <stop offset="0%" stop-color="#1c2430" />
-      <stop offset="70%" stop-color="#0a0e14" />
-      <stop offset="100%" stop-color="#020408" />
-    </radialGradient>
-    <linearGradient id="boneTexture" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#2a3545" stop-opacity="0.8" />
-      <stop offset="50%" stop-color="#1e2633" stop-opacity="0.9" />
-      <stop offset="100%" stop-color="#141a24" stop-opacity="0.95" />
-    </linearGradient>
-    <linearGradient id="enamelRadiopacity" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#e8edf5" />
-      <stop offset="40%" stop-color="#c5d1e0" />
-      <stop offset="100%" stop-color="#8ba1b8" />
-    </linearGradient>
-    <linearGradient id="dentinGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#94a3b8" />
-      <stop offset="100%" stop-color="#64748b" />
-    </linearGradient>
-    <linearGradient id="pulpRadiolucency" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#0f172a" />
-      <stop offset="100%" stop-color="#1e293b" />
-    </linearGradient>
-  </defs>
-  <rect width="300" height="400" fill="url(#xrayGlow)" rx="8" />
-  <path d="M 10 220 Q 80 200 150 215 T 290 225 L 290 390 L 10 390 Z" fill="url(#boneTexture)" />
-  <path d="M 68 180 Q 75 270 95 345 Q 115 350 125 310 Q 150 250 155 240 Q 160 250 185 310 Q 195 350 215 345 Q 235 270 242 180 Z" fill="#090d14" opacity="0.6" />
-  <path d="M 72 180 Q 78 265 98 340 Q 112 344 122 305 Q 148 245 155 235 Q 162 245 188 305 Q 198 344 212 340 Q 232 265 238 180 Z" fill="url(#dentinGradient)" />
-  <path d="M 130 140 Q 150 135 170 140 Q 165 175 160 210 Q 170 260 178 300 Q 175 305 170 300 Q 155 250 155 210 Q 155 250 140 300 Q 135 305 132 300 Q 140 260 150 210 Q 145 175 130 140 Z" fill="url(#pulpRadiolucency)" />
-  <path d="M 65 180 Q 60 110 100 80 Q 150 70 200 80 Q 240 110 245 180 Q 200 175 155 178 Q 110 175 65 180 Z" fill="url(#enamelRadiopacity)" />
-  <path d="M 90 85 Q 105 105 125 90 Q 150 85 175 90 Q 195 105 210 85" stroke="#f8fafc" stroke-width="2" fill="none" opacity="0.8" />
-  <text x="15" y="25" fill="#94a3b8" font-family="monospace" font-size="11" font-weight="bold">RVG INTRAORAL [IO]</text>
-  <text x="15" y="42" fill="#38bdf8" font-family="monospace" font-size="12" font-weight="bold">FDI #${safeTooth}</text>
-  <text x="15" y="380" fill="#64748b" font-family="monospace" font-size="10">DENTE DENTAL PACS • 35µm</text>
-  <text x="210" y="380" fill="#64748b" font-family="monospace" font-size="10">70kV 7mA</text>
-</svg>`;
-	return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
-}
-
 module.exports = {
 	DENTAL_HARDWARE_PRESETS,
 	DENTAL_PHOTO_PROTOCOL_12,
@@ -326,5 +283,4 @@ module.exports = {
 	parseHotFolderFilenameMetadata,
 	parseDicomFilenameMetadata,
 	detectInstalledDentalHardware,
-	getAnatomicalDentalPreviewDataUri,
 };

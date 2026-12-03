@@ -2,9 +2,13 @@
  * DENTE Dental CRM — SLIDA, VDDS-Media & CLI Imaging Exchange Protocols
  */
 
+const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { createDesktopLogger } = require("./desktopLogger.cjs");
+
+const logger = createDesktopLogger("ImagingExchangeProtocols");
 
 const VENDOR_CLI_TEMPLATES = {
 	vatech: '"{exePath}" -c {patientId}',
@@ -330,20 +334,182 @@ function formatCommandLineBridge(template, patient, options = {}) {
 	return result;
 }
 
-async function launchCliBridge({ vendor, exePath, patient, outputDir, extraArgs } = {}) {
-	const template = getVendorCliTemplate(vendor || "generic");
-	const commandLine = formatCommandLineBridge(
-		template,
-		patient || { patientId: "P-001", lastName: "Пациент", firstName: "Тест" },
-		{ exePath, outputDir, extraArgs },
-	);
+function splitCliArguments(argString) {
+	const args = [];
+	let current = "";
+	let inQuotes = false;
+	for (let i = 0; i < argString.length; i += 1) {
+		const ch = argString[i];
+		if (ch === '"') {
+			inQuotes = !inQuotes;
+			continue;
+		}
+		if (!inQuotes && /\s/.test(ch)) {
+			if (current.length > 0) {
+				args.push(current);
+				current = "";
+			}
+			continue;
+		}
+		current += ch;
+	}
+	if (current.length > 0) {
+		args.push(current);
+	}
+	return args;
+}
 
-	return {
-		success: true,
-		commandLine,
-		vendor: vendor || "generic",
-		launchedAt: new Date().toISOString(),
-	};
+function buildCliArgsFromTemplate(template, patient, options = {}) {
+	const rawBirth = (patient?.birthDate || "19800101").replace(/[-.]/g, "");
+	const birthDate = rawBirth.slice(0, 8);
+	const outputDir = options.outputDir || "C:\\Scans";
+
+	const substituted = template
+		.replace(/^"\{exePath\}"\s*/i, "")
+		.replace(/^\{exePath\}\s*/i, "")
+		.replace(/\{patientId\}/g, String(patient?.patientId || ""))
+		.replace(/\{lastName\}/g, String(patient?.lastName || ""))
+		.replace(/\{firstName\}/g, String(patient?.firstName || ""))
+		.replace(/\{middleName\}/g, String(patient?.middleName || ""))
+		.replace(/\{birthDateRaw\}/g, rawBirth)
+		.replace(/\{birthDate\}/g, birthDate)
+		.replace(/\{gender\}/g, String(patient?.gender || "U"))
+		.replace(/\{toothCode\}/g, String(patient?.toothCode || ""))
+		.replace(/\{modality\}/g, String(patient?.modality || "IO"))
+		.replace(/\{outputDir\}/g, String(outputDir));
+
+	const parsedArgs = splitCliArguments(substituted);
+	if (Array.isArray(options.extraArgs) && options.extraArgs.length > 0) {
+		for (const extra of options.extraArgs) {
+			if (typeof extra === "string" && extra.length > 0 && !/[\r\n\0]/.test(extra)) {
+				parsedArgs.push(extra);
+			}
+		}
+	}
+	return parsedArgs;
+}
+
+async function launchCliBridge({ vendor, exePath, patient, outputDir, extraArgs } = {}, deps = {}) {
+	const activeVendor = vendor || "generic";
+	const template = getVendorCliTemplate(activeVendor);
+	const patientPayload = patient || {};
+	const commandLine = formatCommandLineBridge(template, patientPayload, {
+		exePath,
+		outputDir,
+		extraArgs,
+	});
+
+	if (!exePath || typeof exePath !== "string" || !exePath.trim()) {
+		return {
+			success: false,
+			code: "EXECUTABLE_PATH_REQUIRED",
+			error: "Не указан путь к исполняемому файлу рентген-ПО.",
+			commandLine,
+			vendor: activeVendor,
+		};
+	}
+
+	const rawExe = exePath.trim();
+	if (/[\r\n\0]/.test(rawExe)) {
+		return {
+			success: false,
+			code: "INVALID_EXECUTABLE_PATH",
+			error: "Недопустимые символы в пути к исполняемому файлу.",
+			commandLine,
+			vendor: activeVendor,
+		};
+	}
+
+	const resolvedExe = path.resolve(rawExe);
+	const fileExists = typeof deps.existsSyncFn === "function"
+		? deps.existsSyncFn(resolvedExe)
+		: fs.existsSync(resolvedExe);
+	if (!fileExists) {
+		return {
+			success: false,
+			code: "EXECUTABLE_NOT_FOUND",
+			error: `Исполняемый файл рентген-ПО не найден: ${resolvedExe}`,
+			exePath: resolvedExe,
+			commandLine,
+			vendor: activeVendor,
+		};
+	}
+
+	const args = buildCliArgsFromTemplate(template, patientPayload, { outputDir, extraArgs });
+	const spawnFn = typeof deps.spawnFn === "function" ? deps.spawnFn : spawn;
+
+	return await new Promise((resolve) => {
+		let settled = false;
+		const settle = (payload) => {
+			if (settled) return;
+			settled = true;
+			resolve(payload);
+		};
+
+		try {
+			const child = spawnFn(resolvedExe, args, {
+				detached: true,
+				stdio: "ignore",
+				shell: false,
+				windowsHide: false,
+			});
+
+			child.once("error", (err) => {
+				logger.warn("CLI bridge process spawn error", {
+					exePath: resolvedExe,
+					vendor: activeVendor,
+					error: err instanceof Error ? err.message : String(err),
+				});
+				settle({
+					success: false,
+					code: err && typeof err === "object" && "code" in err ? String(err.code) : "SPAWN_FAILED",
+					error: err instanceof Error ? err.message : String(err),
+					exePath: resolvedExe,
+					args,
+					commandLine,
+					vendor: activeVendor,
+				});
+			});
+
+			const confirmTimer = setTimeout(() => {
+				if (typeof child.unref === "function") {
+					child.unref();
+				}
+				if (!child.pid || child.pid <= 0) {
+					settle({
+						success: false,
+						code: "SPAWN_NO_PID",
+						error: "Процесс рентген-ПО не вернул PID при запуске.",
+						exePath: resolvedExe,
+						args,
+						commandLine,
+						vendor: activeVendor,
+					});
+					return;
+				}
+				settle({
+					success: true,
+					pid: child.pid,
+					exePath: resolvedExe,
+					args,
+					commandLine,
+					vendor: activeVendor,
+					launchedAt: new Date().toISOString(),
+				});
+			}, 25);
+			if (typeof confirmTimer.unref === "function") confirmTimer.unref();
+		} catch (err) {
+			settle({
+				success: false,
+				code: "SPAWN_EXCEPTION",
+				error: err instanceof Error ? err.message : String(err),
+				exePath: resolvedExe,
+				args,
+				commandLine,
+				vendor: activeVendor,
+			});
+		}
+	});
 }
 
 module.exports = {

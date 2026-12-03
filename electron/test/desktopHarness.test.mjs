@@ -17,7 +17,6 @@ import {
 	extractPatientHint,
 	formatCommandLineBridge,
 	generateVddsMediaContent,
-	getAnatomicalDentalPreviewDataUri,
 	getLocalServerStatus,
 	getSystemPrinters,
 	getTwainDevices,
@@ -342,19 +341,42 @@ test("Desktop Standalone Windows Runtime Harness", async (t) => {
 			assert.ok(vddsRes.content.includes("ID=PID-500"));
 			assert.equal(parseVddsMediaResponse("[VDDS]\nStatus=SUCCESS\nID=PID-500\nZAHN=46").patientId, "PID-500");
 
-			const cliRes = await launchCliBridge({
+			const missingCliRes = await launchCliBridge({
 				vendor: "eighteeth",
 				patient: { patientId: "P-303", lastName: "Сидоров", firstName: "Олег" },
-				exePath: "C:\\NanoPix\\NanoPix.exe",
+				exePath: "C:\\NonExistentPath\\NanoPix_DoesNotExist.exe",
 			});
-			assert.equal(cliRes.success, true);
-			assert.ok(cliRes.commandLine.includes("P-303"));
+			assert.equal(missingCliRes.success, false);
+			assert.equal(missingCliRes.code, "EXECUTABLE_NOT_FOUND");
+			assert.ok(missingCliRes.commandLine.includes("P-303"));
+
+			const spawnedCalls = [];
+			const fakeExePath = path.join(tempDir, "NanoPix.exe");
+			fs.writeFileSync(fakeExePath, "MZ", "utf8");
+			const realCliRes = await launchCliBridge(
+				{
+					vendor: "eighteeth",
+					patient: { patientId: "P-303", lastName: "Сидоров", firstName: "Олег" },
+					exePath: fakeExePath,
+				},
+				{
+					spawnFn: (exe, args, opts) => {
+						spawnedCalls.push({ exe, args, opts });
+						return { pid: 4242, once() {}, unref() {} };
+					},
+				},
+			);
+			assert.equal(realCliRes.success, true);
+			assert.equal(realCliRes.pid, 4242);
+			assert.equal(spawnedCalls.length, 1);
+			assert.equal(spawnedCalls[0].exe, path.resolve(fakeExePath));
+			assert.equal(spawnedCalls[0].opts.shell, false);
 		} finally {
 			fs.rmSync(tempDir, { recursive: true, force: true });
 		}
 	});
 
-	await t.test("Hot folder metadata parser, 12-slot photo protocol and anatomical SVG preview", () => {
+	await t.test("Hot folder metadata parser and 12-slot photo protocol work without SVG dental stub", () => {
 		const dcmMeta = parseHotFolderFilenameMetadata("VATECH_patient-102_tooth-16.dcm");
 		assert.equal(dcmMeta.fileCategory, "dicom");
 		assert.equal(dcmMeta.toothCode, "16");
@@ -362,10 +384,6 @@ test("Desktop Standalone Windows Runtime Harness", async (t) => {
 
 		assert.equal(DENTAL_PHOTO_PROTOCOL_12.length, 12);
 		assert.equal(matchPhotoProtocolSlot("IMG_0001_portrait_rest.jpg")?.id, "extraoral_portrait_rest");
-
-		const preview = getAnatomicalDentalPreviewDataUri("16");
-		assert.ok(preview.startsWith("data:image/svg+xml;utf8,"));
-		assert.ok(preview.includes("FDI%20%2316"));
 	});
 
 	await t.test("CT viewer detection, download scan and popout window launch", async () => {

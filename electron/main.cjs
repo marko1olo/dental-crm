@@ -33,7 +33,6 @@ const {
 const {
 	DENTAL_HARDWARE_PRESETS, DENTAL_PHOTO_PROTOCOL_12, detectHardwareVendorFromPath, matchPhotoProtocolSlot,
 	parseHotFolderFilenameMetadata, parseDicomFilenameMetadata, detectInstalledDentalHardware,
-	getAnatomicalDentalPreviewDataUri,
 } = require("./src/dentalHardwareCatalog.cjs");
 const {
 	VENDOR_CLI_TEMPLATES, launchSlidaExport, parseSlidaIniResponse, parseSlidaXmlResponse,
@@ -54,6 +53,13 @@ const {
 	runPgDumpStreamBackup, runVaultBackupCycle, createAutoBackupScheduler,
 } = require("./src/autoBackupVaultRunner.cjs");
 const { registerIpcHandlers } = require("./src/ipcHandlers.cjs");
+const {
+	detectLocalLegacyCrms,
+	exportRecoveryKeySheet,
+	getWorkstationIdentity,
+	pickDirectoryDialog,
+	saveWorkstationLocalConfig,
+} = require("./src/workstationIdentityBridge.cjs");
 const lifecycle = require("./src/windowLifecycleAndUpdater.cjs");
 
 const logger = createDesktopLogger("DesktopMain");
@@ -274,6 +280,7 @@ if (app && app.whenReady) {
 
 			registerIpcHandlers({
 				ipcMain,
+				dialog,
 				getMainWindow,
 				toggleFullScreen,
 				toggleKioskMode,
@@ -353,7 +360,6 @@ module.exports = {
 	parseHotFolderFilenameMetadata,
 	parseDicomFilenameMetadata,
 	detectInstalledDentalHardware,
-	getAnatomicalDentalPreviewDataUri,
 	VENDOR_CLI_TEMPLATES,
 	launchSlidaExport,
 	parseSlidaIniResponse,
@@ -391,4 +397,9 @@ module.exports = {
 	getVaultStatus,
 	exportOneTimeRecoveryKey,
 	restoreClinicEncryptionKeyFromRecovery,
+	getWorkstationIdentity,
+	saveWorkstationLocalConfig,
+	pickDirectoryDialog,
+	detectLocalLegacyCrms,
+	exportRecoveryKeySheet,
 };

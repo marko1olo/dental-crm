@@ -73,8 +73,17 @@ const {
 	scanImagingRoot,
 } = require("./migrationLocalBridge.cjs");
 
+const {
+	detectLocalLegacyCrms,
+	exportRecoveryKeySheet,
+	getWorkstationIdentity,
+	pickDirectoryDialog,
+	saveWorkstationLocalConfig,
+} = require("./workstationIdentityBridge.cjs");
+
 function registerIpcHandlers({
 	ipcMain,
+	dialog,
 	getMainWindow,
 	toggleFullScreen,
 	toggleKioskMode,
@@ -187,6 +196,25 @@ function registerIpcHandlers({
 	});
 	ipcMain.handle("dente:migration-scan-imaging-root", async (_event, params) => {
 		return await scanImagingRoot(params || {});
+	});
+
+	ipcMain.handle("dente:pick-directory-dialog", async (_event, options) => {
+		return await pickDirectoryDialog(options || {}, { dialog, getMainWindow });
+	});
+	ipcMain.handle("dente:get-workstation-identity", async () => {
+		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+		return await getWorkstationIdentity({ userDataDir });
+	});
+	ipcMain.handle("dente:save-workstation-local-config", async (_event, patch) => {
+		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+		return await saveWorkstationLocalConfig(patch || {}, { userDataDir });
+	});
+	ipcMain.handle("dente:detect-local-legacy-crms", async (_event, options) => {
+		return await detectLocalLegacyCrms(options || {});
+	});
+	ipcMain.handle("dente:export-recovery-key-sheet", async (_event, options) => {
+		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+		return exportRecoveryKeySheet(options || {}, { userDataDir });
 	});
 }
 

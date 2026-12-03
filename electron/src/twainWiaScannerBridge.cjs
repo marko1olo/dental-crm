@@ -14,7 +14,6 @@ const { createDesktopLogger } = require("./desktopLogger.cjs");
 const {
 	detectHardwareVendorFromPath,
 	detectInstalledDentalHardware,
-	getAnatomicalDentalPreviewDataUri,
 	parseHotFolderFilenameMetadata,
 } = require("./dentalHardwareCatalog.cjs");
 
@@ -303,17 +302,20 @@ function setupDicomFolderWatch(folderPath, callbackId, getMainWindow) {
 					const meta = parseHotFolderFilenameMetadata(fileName, fullPath);
 					const { toothCode, patientId, vendor, modality, fileCategory, photoProtocolSlot } = meta;
 					let thumbnailDataUri = null;
+					let previewStatus = "preview_unavailable";
 					const isStandardImage = [".jpg", ".jpeg", ".png", ".bmp", ".webp"].includes(ext);
 
 					if (isStandardImage && stats.size <= 4 * 1024 * 1024) {
 						const imgBuf = await fs.promises.readFile(fullPath);
 						const mime = ext === ".jpg" || ext === ".jpeg" ? "image/jpeg" : `image/${ext.slice(1)}`;
 						thumbnailDataUri = `data:${mime};base64,${imgBuf.toString("base64")}`;
+						previewStatus = "ready";
 					} else if ((ext === ".dcm" || ext === ".dicom" || ext === ".ima") && stats.size <= 4 * 1024 * 1024) {
 						const dcmBuf = await fs.promises.readFile(fullPath);
 						thumbnailDataUri = `data:application/dicom;base64,${dcmBuf.toString("base64")}`;
-					} else if (fileCategory === "dicom" || modality === "IO") {
-						thumbnailDataUri = getAnatomicalDentalPreviewDataUri(toothCode || "16");
+						previewStatus = "raw_dicom_buffer";
+					} else if (stats.size > 4 * 1024 * 1024) {
+						previewStatus = "requires_streaming_decode";
 					}
 
 					const mainWindow = typeof getMainWindow === "function" ? getMainWindow() : null;
@@ -329,6 +331,7 @@ function setupDicomFolderWatch(folderPath, callbackId, getMainWindow) {
 							modality,
 							detectedAt: new Date().toISOString(),
 							thumbnailDataUri,
+							previewStatus,
 							hasRawData: Boolean(thumbnailDataUri),
 						};
 						mainWindow.webContents.send("dente:dicom-file-detected", basePayload);

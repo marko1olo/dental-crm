@@ -1,0 +1,320 @@
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs";
+import Module, { createRequire } from "node:module";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import dentalCatalog from "../src/dentalHardwareCatalog.cjs";
+import secretVault from "../src/desktopSecretVault.cjs";
+import { launchCliBridge } from "../src/imagingExchangeProtocols.cjs";
+import { registerIpcHandlers } from "../src/ipcHandlers.cjs";
+import { setupDicomFolderWatch, unwatchDicomFolder } from "../src/twainWiaScannerBridge.cjs";
+import workstationBridge from "../src/workstationIdentityBridge.cjs";
+
+const require = createRequire(import.meta.url);
+
+test("Wave S5-A Electron Preload exposes 1:1 parity for all ipcHandlers.cjs channels via contextBridge", async () => {
+	const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "dente-s5a-parity-"));
+	const registeredHandlers = new Map();
+	const invokedChannels = new Set();
+	const subscribedEvents = new Set();
+	let exposedKey = null;
+	let exposedApi = null;
+
+	const mockElectron = {
+		contextBridge: {
+			exposeInMainWorld(key, api) {
+				exposedKey = key;
+				exposedApi = api;
+			},
+		},
+		ipcRenderer: {
+			async invoke(channel, ...args) {
+				invokedChannels.add(channel);
+				const handler = registeredHandlers.get(channel);
+				assert.equal(typeof handler, "function", `Preload invoked unregistered IPC channel: ${channel}`);
+				return await handler({}, ...args);
+			},
+			on(channel, _listener) {
+				subscribedEvents.add(channel);
+			},
+			removeListener() {},
+		},
+	};
+
+	const mockIpcMain = {
+		handle(channel, fn) {
+			registeredHandlers.set(channel, fn);
+		},
+	};
+
+	const mockDialog = {
+		async showOpenDialog() {
+			return { canceled: false, filePaths: [tmpDir] };
+		},
+	};
+
+	registerIpcHandlers({
+		ipcMain: mockIpcMain,
+		dialog: mockDialog,
+		getMainWindow: () => null,
+		toggleFullScreen: () => ({ isFullScreen: false, isKiosk: false }),
+		toggleKioskMode: () => ({ isFullScreen: false, isKiosk: false }),
+		getWindowState: () => ({ isFullScreen: false, isKiosk: false }),
+		checkForDesktopUpdates: async () => ({ updateAvailable: false, currentVersion: "0.1.0" }),
+		installDesktopUpdate: async () => ({ success: false }),
+		getUserDataDir: () => tmpDir,
+	});
+
+	const preloadPath = require.resolve("../preload.cjs");
+	const originalLoad = Module._load;
+	delete require.cache[preloadPath];
+	Module._load = function patchedLoad(request, parent, isMain) {
+		if (request === "electron") {
+			return mockElectron;
+		}
+		return originalLoad.call(this, request, parent, isMain);
+	};
+
+	try {
+		require(preloadPath);
+	} finally {
+		Module._load = originalLoad;
+		delete require.cache[preloadPath];
+	}
+
+	try {
+		assert.equal(exposedKey, "denteDesktopNative");
+		assert.ok(exposedApi && typeof exposedApi === "object");
+
+		// Invoke live contextBridge API methods and confirm 1:1 channel parity
+		await exposedApi.getWindowState();
+		await exposedApi.toggleFullScreen();
+		await exposedApi.toggleKioskMode();
+		await exposedApi.getLocalServerStatus();
+		await exposedApi.getLoopbackUrl();
+		await exposedApi.getStartupProgress();
+		await exposedApi.getVaultStatus();
+		await exposedApi.checkForUpdates();
+		const pickedDir = await exposedApi.pickDirectoryDialog({ title: "Выбор папки снимков" });
+		assert.equal(pickedDir.canceled, false);
+		assert.equal(pickedDir.path, tmpDir);
+		const initialIdentity = await exposedApi.getWorkstationIdentity();
+		assert.ok(initialIdentity.deviceFingerprint.length >= 16);
+		assert.equal(initialIdentity.workstationId, null);
+		const savedConfig = await exposedApi.saveWorkstationLocalConfig({
+			workstationId: "01950000-0000-7000-8000-000000000001",
+			displayName: "Кабинет 1 — Терапия",
+			nodeRole: "client_workstation",
+			lowSpecOverride: "force_low_spec",
+		});
+		assert.equal(savedConfig.ok, true);
+		const legacyCrms = await exposedApi.detectLocalLegacyCrms({ skipServices: true, skipPortScan: true, programRoots: [], imagingRoots: [] });
+		assert.ok(Array.isArray(legacyCrms));
+		const sheetRes = await exposedApi.exportRecoveryKeySheet();
+		assert.equal(sheetRes.ok, false);
+		assert.equal(sheetRes.printableHtmlReady, false);
+		await exposedApi.detectDentalHardware();
+		await exposedApi.getDentalHardwarePresets();
+		await exposedApi.launchSlidaExport({ vendor: "sirona", targetDir: path.join(tmpDir, "slida"), patient: { patientId: "P-1" } });
+		await exposedApi.launchVddsExport({ targetDir: path.join(tmpDir, "vdds"), patient: { patientId: "P-1" } });
+		const missingCli = await exposedApi.launchCliBridge({ vendor: "vatech", exePath: path.join(tmpDir, "missing.exe") });
+		assert.equal(missingCli.success, false);
+		await exposedApi.parseSlidaResponse("Status=OK\nId=P-1");
+		await exposedApi.parseVddsResponse("STATUS=OK\nID=P-1");
+		await exposedApi.getPhotoProtocolSlots();
+		await exposedApi.matchPhotoProtocolSlot("01_portrait_rest.jpg");
+		await exposedApi.parseHotFolderMetadata({ fileName: "tooth_16.dcm" });
+		await exposedApi.validateHotFolder(tmpDir);
+
+		const requiredS5aChannels = [
+			"dente:detect-dental-hardware",
+			"dente:get-dental-hardware-presets",
+			"dente:launch-slida-export",
+			"dente:launch-vdds-export",
+			"dente:launch-cli-bridge",
+			"dente:parse-slida-response",
+			"dente:parse-vdds-response",
+			"dente:get-photo-protocol-slots",
+			"dente:match-photo-protocol-slot",
+			"dente:parse-hot-folder-metadata",
+			"dente:pick-directory-dialog",
+			"dente:get-workstation-identity",
+			"dente:save-workstation-local-config",
+			"dente:detect-local-legacy-crms",
+			"dente:export-recovery-key-sheet",
+		];
+		for (const ch of requiredS5aChannels) {
+			assert.equal(registeredHandlers.has(ch), true, `Missing ipcMain handler: ${ch}`);
+			assert.equal(invokedChannels.has(ch), true, `Channel was not invoked via preload API: ${ch}`);
+		}
+
+		const identity = await exposedApi.getWorkstationIdentity();
+		assert.ok(identity.deviceFingerprint.length >= 16);
+		assert.equal(identity.workstationId, "01950000-0000-7000-8000-000000000001");
+		assert.equal(identity.lowSpecOverride, "force_low_spec");
+
+		// Subscribe checks
+		const unsubDicom = exposedApi.onDicomFileDetected(() => {});
+		const unsubHw = exposedApi.onHardwareFileDetected(() => {});
+		assert.equal(subscribedEvents.has("dente:dicom-file-detected"), true);
+		assert.equal(subscribedEvents.has("dente:hardware-file-detected"), true);
+		unsubDicom();
+		unsubHw();
+	} finally {
+		fs.rmSync(tmpDir, { recursive: true, force: true });
+	}
+});
+
+test("Wave S5-A removes SVG tooth stub from scanner bridge and enforces real binary execution in launchCliBridge", async () => {
+	assert.equal("getAnatomicalDentalPreviewDataUri" in dentalCatalog, false);
+
+	const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "dente-s5a-stubs-"));
+	const watchDir = path.join(tmpDir, "watch");
+	fs.mkdirSync(watchDir, { recursive: true });
+
+	const sentPayloads = [];
+	const mockWindow = {
+		isDestroyed: () => false,
+		webContents: {
+			send(channel, payload) {
+				sentPayloads.push({ channel, payload });
+			},
+		},
+	};
+
+	try {
+		const watchRes = setupDicomFolderWatch(watchDir, "cb-s5a", () => mockWindow);
+		assert.equal(watchRes.success, true);
+
+		// Write >4MB DICOM file so direct inline buffer is skipped -> MUST NOT emit SVG stub
+		const largeDcmPath = path.join(watchDir, "tooth_16_large.dcm");
+		fs.writeFileSync(largeDcmPath, Buffer.alloc(4 * 1024 * 1024 + 1024, 0x41));
+
+		await new Promise((resolve) => setTimeout(resolve, 650));
+		const dicomEvent = sentPayloads.find((e) => e.channel === "dente:dicom-file-detected");
+		assert.ok(dicomEvent, "Expected hot-folder watcher to detect large .dcm file");
+		assert.equal(dicomEvent.payload.thumbnailDataUri, null);
+		assert.equal(dicomEvent.payload.hasRawData, false);
+		assert.equal(dicomEvent.payload.previewStatus, "requires_streaming_decode");
+
+		// launchCliBridge fails honestly when exePath missing or not found
+		const noPathRes = await launchCliBridge({ vendor: "vatech" });
+		assert.equal(noPathRes.success, false);
+		assert.equal(noPathRes.code, "EXECUTABLE_PATH_REQUIRED");
+
+		const missingBinRes = await launchCliBridge({
+			vendor: "vatech",
+			exePath: path.join(tmpDir, "nonexistent.exe"),
+			patient: { patientId: "P-99" },
+		});
+		assert.equal(missingBinRes.success, false);
+		assert.equal(missingBinRes.code, "EXECUTABLE_NOT_FOUND");
+
+		// Real process spawn via node executable running a short no-op script
+		const helperScript = path.join(tmpDir, "noop-viewer.cjs");
+		fs.writeFileSync(helperScript, "process.exit(0);\n", "utf8");
+		const realSpawnRes = await launchCliBridge({
+			vendor: "generic",
+			exePath: process.execPath,
+			extraArgs: [helperScript],
+			patient: { patientId: "P-77" },
+		});
+		assert.equal(realSpawnRes.success, true, realSpawnRes.error);
+		assert.ok(typeof realSpawnRes.pid === "number" && realSpawnRes.pid > 0);
+	} finally {
+		unwatchDicomFolder(watchDir);
+		fs.rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+	}
+});
+
+test("Wave S5-A workstation.json persistence, legacy CRM estimation and recovery sheet generation work end-to-end", async () => {
+	const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "dente-s5a-ws-"));
+	const crmDir = path.join(tmpDir, "IDENT");
+	fs.mkdirSync(crmDir, { recursive: true });
+	const bakFile = path.join(crmDir, "ident.bak");
+	fs.writeFileSync(bakFile, Buffer.alloc(1024 * 1024, 0x55));
+
+	const backend = secretVault.createAesGcmStorageBackend(crypto.randomBytes(32));
+
+	try {
+		secretVault.clearDesktopSecretVaultCache();
+		const firstIdentity = await workstationBridge.getWorkstationIdentity({
+			userDataDir: tmpDir,
+			machineIdOverride: "WIN-GUID-TEST-001",
+			hostname: "RECEPTION-PC",
+			platform: "win32",
+		});
+		const secondIdentity = await workstationBridge.getWorkstationIdentity({
+			userDataDir: tmpDir,
+			machineIdOverride: "WIN-GUID-TEST-001",
+			hostname: "RECEPTION-PC",
+			platform: "win32",
+		});
+		assert.equal(firstIdentity.deviceFingerprint, secondIdentity.deviceFingerprint);
+		assert.equal(firstIdentity.platform, "electron_win");
+		assert.equal(firstIdentity.nodeRole, "client_workstation");
+		assert.equal(firstIdentity.lowSpecOverride, "auto");
+
+		const invalidSave = await workstationBridge.saveWorkstationLocalConfig(
+			{ nodeRole: "invalid_role" },
+			{ userDataDir: tmpDir },
+		);
+		assert.equal(invalidSave.ok, false);
+
+		const saved = await workstationBridge.saveWorkstationLocalConfig(
+			{
+				workstationId: "01950000-0000-7000-8000-000000000099",
+				displayName: "Ресепшен №1",
+				nodeRole: "server_host",
+				lowSpecOverride: "force_full",
+			},
+			{ userDataDir: tmpDir },
+		);
+		assert.equal(saved.ok, true);
+		assert.equal(saved.config.workstationId, "01950000-0000-7000-8000-000000000099");
+		assert.equal(saved.config.nodeRole, "server_host");
+
+		const reloadedIdentity = await workstationBridge.getWorkstationIdentity({
+			userDataDir: tmpDir,
+			machineIdOverride: "WIN-GUID-TEST-001",
+			hostname: "RECEPTION-PC",
+			platform: "win32",
+		});
+		assert.equal(reloadedIdentity.workstationId, "01950000-0000-7000-8000-000000000099");
+		assert.equal(reloadedIdentity.displayName, "Ресепшен №1");
+		assert.equal(reloadedIdentity.nodeRole, "server_host");
+		assert.equal(reloadedIdentity.lowSpecOverride, "force_full");
+
+		const detectedCrms = await workstationBridge.detectLocalLegacyCrms({
+			skipServices: true,
+			skipPortScan: true,
+			programRoots: [{ vendor: "ident", titleRu: "IDENT", connectorKind: "mssql_ro", dirs: [crmDir] }],
+			imagingRoots: [],
+		});
+		assert.equal(detectedCrms.length, 1);
+		assert.equal(detectedCrms[0].vendor, "ident");
+		assert.equal(detectedCrms[0].detectedPath, crmDir);
+		assert.equal(detectedCrms[0].estimatedSizeMb, 1);
+
+		const sheet = workstationBridge.exportRecoveryKeySheet(
+			{},
+			{ userDataDir: tmpDir, cryptoBackend: backend },
+		);
+		assert.equal(sheet.ok, true);
+		assert.equal(sheet.printableHtmlReady, true);
+		assert.match(sheet.recoveryPhraseMasked, /\*{4}/);
+		assert.equal(sheet.printableHtml.indexOf(sheet.checksum) >= 0, true);
+
+		const secondSheet = workstationBridge.exportRecoveryKeySheet(
+			{},
+			{ userDataDir: tmpDir, cryptoBackend: backend },
+		);
+		assert.equal(secondSheet.ok, false);
+		assert.equal(secondSheet.alreadyExported, true);
+	} finally {
+		secretVault.clearDesktopSecretVaultCache();
+		fs.rmSync(tmpDir, { recursive: true, force: true });
+	}
+});

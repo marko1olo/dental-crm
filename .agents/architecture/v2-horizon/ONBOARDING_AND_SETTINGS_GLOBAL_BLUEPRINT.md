@@ -1034,9 +1034,11 @@ flowchart LR
 
 #### Волна `S5` — Electron IPC Bridge, Паспорта рабочих мест (`workstation`) и 100% Mobile Apple HIG
 
-- **Пакет `S5-A` (Electron IPC + Workstation Scope Hardware):**
-  - **Поправить `electron/preload.cjs`:** пробросить все 12 уже существующих каналов из `ipcHandlers.cjs:79-90` (`detectDentalHardware`, `getDentalHardwarePresets`, `launchSlidaExport`, `launchVddsExport`, `launchCliBridge` и др.) + добавить в `ipcHandlers.cjs` и `preload.cjs`: `dente:pick-directory-dialog`, `dente:get-workstation-identity`, `dente:save-workstation-local-config`, `dente:detect-local-legacy-crms`, `dente:export-recovery-key-sheet`.
-  - **Поправить `apps/api/src/routes/hardware.ts` и `apps/web/src/hooks/useHardwareSettings.ts`:** фильтровать и сохранять устройства строго с `workstationId` (закрытие `GAP-05`), убрать тихое проглатывание ошибок в `syncDevicesToServer` (честный тост + retry), добавить в Раздел 6 переключатель `.low-spec-mode` (`auto` / `force_low_spec` / `force_full`) и выбор роли узла (`server_host` / `client_workstation` / `kiosk` / `lounge_display`).
+- **Пакет `S5-A` (Electron IPC + Workstation Scope Hardware — ✅ DONE (`03.12.2026`)):**
+  - Проброшены все каналы автодетекта и мостов оборудования в `electron/preload.cjs` (1:1 паритет с `ipcHandlers.cjs`) + добавлены 5 S5-A каналов (`dente:pick-directory-dialog`, `dente:get-workstation-identity` с `userData/workstation.json`, `dente:save-workstation-local-config`, `dente:detect-local-legacy-crms`, `dente:export-recovery-key-sheet`) в `electron/src/workstationIdentityBridge.cjs` и синхронизированы типы в `apps/web/src/native/desktop/types.ts`.
+  - Удалены заглушки `getAnatomicalDentalPreviewDataUri` (`dentalHardwareCatalog.cjs`/`twainWiaScannerBridge.cjs`) и симуляция `launchCliBridge` (`imagingExchangeProtocols.cjs` переведён на реальный `spawn` с честным отказом).
+  - В `apps/api/src/routes/hardware.ts` и `apps/web/src/hooks/useHardwareSettings.ts` внедрён явный скоуп `workstationId` (`GAP-05` закрыт, без стирания соседних кресел при `/sync`), убрано тихое глушение ошибок синхронизации (`syncStatus`/`syncError`/`retrySync` + toast), добавлены переключатели `.low-spec-mode` (`auto | force_low_spec | force_full`) и `nodeRole`.
+  - Приёмка: Electron `48/48 PASS` (`waveS5aPreloadParityAndWorkstation.test.mjs`), живой PG18 `35/35 PASS` (`hardwareWorkstationIsolation.test.ts`), Web `43/43 PASS` (`useHardwareSettingsWorkstation.test.ts`), `check:backend-rot = 0/3394`, `check:route-factories = 0`, `check:doors = 0`, `tsc` scope = `0`.
 - **Пакет `S5-B` (100% Mobile Apple HIG `390×844` & Tablet `1024×768` на всех 9 разделах):**
   - Заменить костыльный `MobileSettingsViewWrapper.tsx` (который кидает 20 вкладок в десктопную вёрстку!) на единую адаптивную систему карточек `DenteCard` + `ResponsiveModalSurface` во всех 9 разделах (`>= 44×44px` на `<= 768px`, `0px` x-scroll, без `text-[var(--teal)]`, 100% работающий поиск по настройкам на телефоне и планшете).
 

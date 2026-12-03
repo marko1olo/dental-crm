@@ -33,6 +33,17 @@ contextBridge.exposeInMainWorld("denteDesktopNative", {
 	acquireTwainImage: async (deviceId) => await ipcRenderer.invoke("dente:acquire-twain-image", deviceId),
 	validateHotFolder: async (folderPath) => await ipcRenderer.invoke("dente:validate-hot-folder", folderPath),
 
+	detectDentalHardware: async () => await ipcRenderer.invoke("dente:detect-dental-hardware"),
+	getDentalHardwarePresets: async () => await ipcRenderer.invoke("dente:get-dental-hardware-presets"),
+	launchSlidaExport: async (params) => await ipcRenderer.invoke("dente:launch-slida-export", params),
+	launchVddsExport: async (params) => await ipcRenderer.invoke("dente:launch-vdds-export", params),
+	launchCliBridge: async (params) => await ipcRenderer.invoke("dente:launch-cli-bridge", params),
+	parseSlidaResponse: async (content) => await ipcRenderer.invoke("dente:parse-slida-response", content),
+	parseVddsResponse: async (content) => await ipcRenderer.invoke("dente:parse-vdds-response", content),
+	getPhotoProtocolSlots: async () => await ipcRenderer.invoke("dente:get-photo-protocol-slots"),
+	matchPhotoProtocolSlot: async (fileName) => await ipcRenderer.invoke("dente:match-photo-protocol-slot", fileName),
+	parseHotFolderMetadata: async (params) => await ipcRenderer.invoke("dente:parse-hot-folder-metadata", params),
+
 	listPrinters: async () => await ipcRenderer.invoke("dente:list-printers"),
 	printThermalLabel: async (params) => await ipcRenderer.invoke("dente:print-thermal-label", params),
 	printEscPosReceipt: async (params) => await ipcRenderer.invoke("dente:print-escpos-receipt", params),
@@ -49,6 +60,7 @@ contextBridge.exposeInMainWorld("denteDesktopNative", {
 		return await ipcRenderer.invoke("dente:unwatch-dicom-folder", { folderPath });
 	},
 	onDicomFileDetected: (callback) => subscribeChannel("dente:dicom-file-detected", callback),
+	onHardwareFileDetected: (callback) => subscribeChannel("dente:hardware-file-detected", callback),
 
 	toggleFullScreen: async (flag) => await ipcRenderer.invoke("dente:toggle-fullscreen", flag),
 	toggleKioskMode: async (flag) => await ipcRenderer.invoke("dente:toggle-kiosk", flag),
@@ -96,4 +108,15 @@ contextBridge.exposeInMainWorld("denteDesktopNative", {
 		await ipcRenderer.invoke("dente:migration-extract-to-local-ndjson", params),
 	migrationScanImagingRoot: async (params) =>
 		await ipcRenderer.invoke("dente:migration-scan-imaging-root", params),
+
+	pickDirectoryDialog: async (options) =>
+		await ipcRenderer.invoke("dente:pick-directory-dialog", options),
+	getWorkstationIdentity: async () =>
+		await ipcRenderer.invoke("dente:get-workstation-identity"),
+	saveWorkstationLocalConfig: async (patch) =>
+		await ipcRenderer.invoke("dente:save-workstation-local-config", patch),
+	detectLocalLegacyCrms: async (options) =>
+		await ipcRenderer.invoke("dente:detect-local-legacy-crms", options),
+	exportRecoveryKeySheet: async (options) =>
+		await ipcRenderer.invoke("dente:export-recovery-key-sheet", options),
 });
