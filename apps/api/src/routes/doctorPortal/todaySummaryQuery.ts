@@ -13,6 +13,10 @@ import {
 	pricelistDoctorPayrolls,
 	treatmentPlans,
 } from "../../db/schema.js";
+import {
+	isNotSandboxAppointmentSql,
+	isNotSandboxTreatmentPlanSql,
+} from "../../services/finance/trainingSandboxIsolation.js";
 import { fetchDoctorPayrollDataset } from "../doctorPayrollDbQueries.js";
 
 const PLANNED_APPOINTMENT_STATUSES = new Set([
@@ -121,6 +125,7 @@ export async function computeDoctorTodayEarningsInTx(
 						eq(appointments.doctorUserId, doctorId),
 						gte(appointments.startsAt, fromDate),
 						lte(appointments.startsAt, toDate),
+						isNotSandboxAppointmentSql(),
 					),
 				),
 		]);
@@ -220,14 +225,13 @@ export async function computeDoctorTodayEarningsInTx(
 
 	const plannedPlanIds = Array.from(
 		new Set(
-			todayAppointments
-				.filter(
-					(a) =>
-						PLANNED_APPOINTMENT_STATUSES.has(a.status) &&
-						typeof a.treatmentPlanId === "string" &&
-						a.treatmentPlanId.length > 0,
-				)
-				.map((a) => a.treatmentPlanId as string),
+			todayAppointments.flatMap((a) =>
+				PLANNED_APPOINTMENT_STATUSES.has(a.status) &&
+				typeof a.treatmentPlanId === "string" &&
+				a.treatmentPlanId.length > 0
+					? [a.treatmentPlanId]
+					: [],
+			),
 		),
 	);
 
@@ -244,6 +248,7 @@ export async function computeDoctorTodayEarningsInTx(
 				and(
 					eq(treatmentPlans.organizationId, organizationId),
 					inArray(treatmentPlans.id, plannedPlanIds),
+					isNotSandboxTreatmentPlanSql(),
 				),
 			);
 

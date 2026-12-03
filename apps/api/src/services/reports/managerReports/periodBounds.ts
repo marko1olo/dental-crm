@@ -3,7 +3,10 @@
  * Защита от Daylight Saving сдвигов.
  */
 
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import type { ReportPeriod } from "./types.js";
+
+const logger = createApiLogger("managerReportsPeriodBounds");
 
 /**
  * Смещение пояса в миллисекундах для заданного мгновения. `null` — пояса не
@@ -46,7 +49,11 @@ function zoneOffsetMsAt(timeZone: string, instantMs: number): number | null {
 			Date.UTC(year, month - 1, day, hour, minute, second, 0) -
 			Math.floor(instantMs / 1000) * 1000
 		);
-	} catch {
+	} catch (err: unknown) {
+		logger.warn(
+			{ err: safeLogError(err), timeZone },
+			"Invalid timeZone in zoneOffsetMsAt; falling back to server period bounds",
+		);
 		return null;
 	}
 }
@@ -94,7 +101,11 @@ function calendarMonthInTimeZone(
 		const month = Number(parts.get("month"));
 		if (!Number.isFinite(year) || !Number.isFinite(month)) return null;
 		return { year, month };
-	} catch {
+	} catch (err: unknown) {
+		logger.warn(
+			{ err: safeLogError(err), timeZone },
+			"Invalid timeZone in calendarMonthInTimeZone; falling back to server period bounds",
+		);
 		return null;
 	}
 }

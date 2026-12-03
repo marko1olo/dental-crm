@@ -80,8 +80,9 @@ describe("Treatment Remote Budget Signing & Verification Security", () => {
 					name: "План терапевтического лечения",
 					title: "План терапевтического лечения",
 					status: "Draft",
-					totalPriceRub: "15000",
-					planDiscountRub: 1500,
+					totalPrice: "13500.00",
+					totalPriceKopecks: 1_350_000,
+					planDiscountKopecks: 150_000,
 				});
 			});
 
@@ -122,8 +123,8 @@ describe("Treatment Remote Budget Signing & Verification Security", () => {
 		try {
 			await db.delete(portalBudgetTokens).where(eq(portalBudgetTokens.organizationId, ORG_ID));
 			await purgeFixtureOrganizations([ORG_ID]);
-		} catch {
-			// clean-up
+		} catch (cleanupErr) {
+			console.error("Fixture cleanup failure:", cleanupErr);
 		}
 		await app.close();
 	});

@@ -1,6 +1,7 @@
 import { and, eq, gte, lte, ne, sql } from "drizzle-orm";
-import { withTenantCtx, type TenantDb } from "../../../db/rls.js";
+import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
 import { appointments, chairs, organizations } from "../../../db/schema.js";
+import { isNotSandboxAppointmentSql } from "../../finance/trainingSandboxIsolation.js";
 import {
 	calculateWorkingMinutesInPeriod,
 	resolveClinicScheduleWorkHours,
@@ -81,6 +82,7 @@ export async function chairLoad(
 					ne(appointments.status, "no_show"),
 					gte(appointments.startsAt, scope.from),
 					lte(appointments.startsAt, scope.to),
+					isNotSandboxAppointmentSql(),
 				),
 			)
 			.groupBy(appointments.chairId);
@@ -153,5 +155,5 @@ export async function chairLoad(
 	};
 
 	if (executor) return runQuery(executor);
-	return withTenantCtx(scope.organizationId, runQuery);
+	return withTenantReadCtx(scope.organizationId, runQuery);
 }

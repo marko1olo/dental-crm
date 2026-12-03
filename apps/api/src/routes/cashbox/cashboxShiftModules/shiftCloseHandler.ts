@@ -307,8 +307,8 @@ export async function handleCloseCashShift(
 
 			let activeVisitsInChair: {
 				id: string;
-				patientId: string;
-				doctorUserId: string;
+				patientId: string | null;
+				doctorUserId: string | null;
 				startsAt: Date;
 			}[] = [];
 

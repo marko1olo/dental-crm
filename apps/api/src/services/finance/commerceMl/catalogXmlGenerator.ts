@@ -12,7 +12,7 @@ import {
 	computeCommerceMlSha256,
 	escapeXml,
 } from "@dental/shared";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantReadCtx } from "../../../db/rls.js";
 import { organizations, serviceCatalogItems, warehouses } from "../../../db/schema.js";
 import type { ExportCatalogParams, OneCCatalogXmlResult } from "./types.js";
 
@@ -59,7 +59,7 @@ export async function buildCatalogXml(params: ExportCatalogParams): Promise<OneC
 	const orgId = params.organizationId;
 	const generatedAtIso = new Date().toISOString();
 
-	const { org, catalogItems, warehouseRows } = await withTenantCtx(orgId, async (tx) => {
+	const { org, catalogItems, warehouseRows } = await withTenantReadCtx(orgId, async (tx) => {
 		const [foundOrg] = await tx
 			.select()
 			.from(organizations)

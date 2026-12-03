@@ -13,6 +13,7 @@ import {
 	type OneCPayrollEmployeeItem,
 	percentageOfKopecks,
 	rublesToKopecks,
+	toExactKopecks,
 } from "@dental/shared";
 import type { TenantDb } from "../../../../db/rls.js";
 import {
@@ -22,6 +23,7 @@ import {
 	users,
 } from "../../../../db/schema.js";
 import { parseClosedPeriodRange } from "../../../../routes/payrollModules/payrollTypesAndQueries.js";
+import { isNotSandboxInventoryTransactionSql } from "../../trainingSandboxIsolation.js";
 
 const WRITEOFF_DEDUCTION_TYPES = new Set([
 	"auto_deduct",
@@ -67,6 +69,7 @@ export async function fetchAndBuildWriteoffDocument(
 					eq(inventoryTransactions.organizationId, orgId),
 					gte(inventoryTransactions.createdAt, startTimestamp),
 					lte(inventoryTransactions.createdAt, endTimestamp),
+					isNotSandboxInventoryTransactionSql(),
 				),
 			),
 		tx.select().from(inventoryItems).where(eq(inventoryItems.organizationId, orgId)),
@@ -123,7 +126,7 @@ export async function fetchAndBuildWriteoffDocument(
 		if (entry.netQty <= 0) continue;
 		const roundedQty = Math.round(entry.netQty * 1000) / 1000;
 		if (roundedQty <= 0) continue;
-		const totalCostKop = multiplyKopecksFractional(entry.unitCostKop as Kopecks, roundedQty);
+		const totalCostKop = multiplyKopecksFractional(toExactKopecks(entry.unitCostKop), roundedQty);
 
 		writeoffItems.push({
 			id: entry.id,

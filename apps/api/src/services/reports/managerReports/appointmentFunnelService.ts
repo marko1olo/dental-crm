@@ -1,6 +1,7 @@
 import { and, eq, gte, lte, sql } from "drizzle-orm";
-import { withTenantCtx, type TenantDb } from "../../../db/rls.js";
+import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
 import { appointments } from "../../../db/schema.js";
+import { isNotSandboxAppointmentSql } from "../../finance/trainingSandboxIsolation.js";
 import type { AppointmentFunnelReport, ReportScope } from "./types.js";
 
 /**
@@ -19,6 +20,7 @@ export async function appointmentFunnel(
 					eq(appointments.organizationId, scope.organizationId),
 					gte(appointments.startsAt, scope.from),
 					lte(appointments.startsAt, scope.to),
+					isNotSandboxAppointmentSql(),
 				),
 			)
 			.groupBy(appointments.status);
@@ -51,5 +53,5 @@ export async function appointmentFunnel(
 	};
 
 	if (executor) return runQuery(executor);
-	return withTenantCtx(scope.organizationId, runQuery);
+	return withTenantReadCtx(scope.organizationId, runQuery);
 }

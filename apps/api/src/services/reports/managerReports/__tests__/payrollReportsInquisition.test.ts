@@ -23,7 +23,6 @@ import { registerDoctorPerformancePayrollRoutes } from "../../../../routes/repor
 import { authTokenSecret } from "../../../../security/authSecret.js";
 import {
 	fixtureUuid,
-	isDatabaseUnavailable,
 	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../../../../tests/support/fixtureOrganizations.js";
@@ -37,62 +36,50 @@ const DOC_A_ID = fixtureUuid("payrollReportsInquisition", 4);
 const DOC_B_ID = fixtureUuid("payrollReportsInquisition", 5);
 
 describe("Red Team Inquisition: Doctor & Assistant Payroll (Real SUT + PG18)", () => {
-	let dbAvailable = true;
-
 	before(async () => {
-		try {
-			await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
-			await withFixtureTenant(ORG_A_ID, async (tx) => {
-				await tx
-					.insert(organizations)
-					.values({ id: ORG_A_ID, name: "Клиника ЗП А", clinicMode: "small_clinic" })
-					.onConflictDoNothing();
-				await tx.insert(users).values([
-					{
-						id: OWNER_A_ID,
-						organizationId: ORG_A_ID,
-						email: "owner-pay@test.local",
-						fullName: "Владелец ЗП",
-						role: "owner",
-						passwordHash: "hash",
-					},
-					{
-						id: DOC_A_ID,
-						organizationId: ORG_A_ID,
-						email: "doca-pay@test.local",
-						fullName: "Врач А.",
-						role: "doctor",
-						passwordHash: "hash",
-					},
-				]);
-			});
-			await withFixtureTenant(ORG_B_ID, async (tx) => {
-				await tx
-					.insert(organizations)
-					.values({ id: ORG_B_ID, name: "Клиника ЗП Б", clinicMode: "small_clinic" })
-					.onConflictDoNothing();
-				await tx.insert(users).values({
-					id: DOC_B_ID,
-					organizationId: ORG_B_ID,
-					email: "docb-pay@test.local",
-					fullName: "Чужой Врач Б.",
+		await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
+		await withFixtureTenant(ORG_A_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: ORG_A_ID, name: "Клиника ЗП А", clinicMode: "small_clinic" })
+				.onConflictDoNothing();
+			await tx.insert(users).values([
+				{
+					id: OWNER_A_ID,
+					organizationId: ORG_A_ID,
+					email: "owner-pay@test.local",
+					fullName: "Владелец ЗП",
+					role: "owner",
+					passwordHash: "hash",
+				},
+				{
+					id: DOC_A_ID,
+					organizationId: ORG_A_ID,
+					email: "doca-pay@test.local",
+					fullName: "Врач А.",
 					role: "doctor",
 					passwordHash: "hash",
-				});
+				},
+			]);
+		});
+		await withFixtureTenant(ORG_B_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: ORG_B_ID, name: "Клиника ЗП Б", clinicMode: "small_clinic" })
+				.onConflictDoNothing();
+			await tx.insert(users).values({
+				id: DOC_B_ID,
+				organizationId: ORG_B_ID,
+				email: "docb-pay@test.local",
+				fullName: "Чужой Врач Б.",
+				role: "doctor",
+				passwordHash: "hash",
 			});
-		} catch (err) {
-			if (isDatabaseUnavailable(err)) {
-				dbAvailable = false;
-				return;
-			}
-			throw err;
-		}
+		});
 	});
 
 	after(async () => {
-		if (dbAvailable) {
-			await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
-		}
+		await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
 	});
 
 	describe("[PAY-03] Custom Doctor Rates Preservation", () => {
@@ -211,8 +198,7 @@ describe("Red Team Inquisition: Doctor & Assistant Payroll (Real SUT + PG18)", (
 	});
 
 	describe("[PAY-06] Real Fastify.inject BOLA Isolation & PG18 doctorPayrollReport", () => {
-		test("отсекает чужого врача из другой клиники (404 DoctorNotFound), ограничивает скоуп врача и считает ведомость в PG18", async (t) => {
-			if (!dbAvailable) return t.skip("Database not available");
+		test("отсекает чужого врача из другой клиники (404 DoctorNotFound), ограничивает скоуп врача и считает ведомость в PG18", async () => {
 
 			process.env.AUTH_TOKEN_SECRET =
 				process.env.AUTH_TOKEN_SECRET || "test-only-synthetic-secret-32chars-min";

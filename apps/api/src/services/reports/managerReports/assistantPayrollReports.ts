@@ -29,6 +29,11 @@ import {
 	users,
 	visits,
 } from "../../../db/schema.js";
+import {
+	isNotSandboxAppointmentSql,
+	isNotSandboxTreatmentItemSql,
+	isNotSandboxVisitSql,
+} from "../../finance/trainingSandboxIsolation.js";
 import type { ReportScope } from "./types.js";
 
 export type AssistantPayrollRow = {
@@ -113,6 +118,7 @@ export async function assistantPayrollReport(
 					ne(appointments.status, "cancelled"),
 					gte(appointments.startsAt, scope.from),
 					lte(appointments.startsAt, scope.to),
+					isNotSandboxAppointmentSql(),
 				),
 			);
 
@@ -185,6 +191,7 @@ export async function assistantPayrollReport(
 						and(
 							eq(visits.organizationId, scope.organizationId),
 							inArray(visits.appointmentId, allApptIds),
+							isNotSandboxVisitSql(),
 						),
 					)
 			: [];
@@ -213,6 +220,7 @@ export async function assistantPayrollReport(
 					and(
 						eq(treatmentItems.organizationId, scope.organizationId),
 						inArray(treatmentItems.visitId, visitIds),
+						isNotSandboxTreatmentItemSql(),
 					),
 				);
 

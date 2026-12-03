@@ -1,8 +1,9 @@
 import { and, eq, sql } from "drizzle-orm";
 import { computeCommerceMlSha256, kopecksToNumericString, rublesToKopecks } from "@dental/shared";
 import { createApiLogger, safeLogError } from "../../../../observability/logger.js";
-import { withTenantCtx } from "../../../../db/rls.js";
+import { withTenantWriteCtx } from "../../../../db/rls.js";
 import { auditEvents, inventoryItems, inventoryTransactions, payments, users } from "../../../../db/schema.js";
+import { isNotSandboxPaymentSql } from "../../trainingSandboxIsolation.js";
 import { oneCSyncPayloadSchema, type OneCSyncPayload, type OneCSyncResult } from "../types.js";
 import {
 	getSyncJournalEntryTx,
@@ -23,7 +24,7 @@ export async function syncFrom1C(payload: OneCSyncPayload, actorUserId?: string)
 	let existingLog: SyncJournalEntrySummary | null = null;
 
 	try {
-		await withTenantCtx(orgId, async (tx) => {
+		await withTenantWriteCtx(orgId, async (tx) => {
 			await tx.execute(
 				sql`SELECT pg_advisory_xact_lock(hashtext(${orgId}), hashtext(${hash}))`,
 			);
@@ -101,7 +102,7 @@ export async function syncFrom1C(payload: OneCSyncPayload, actorUserId?: string)
 				const [p] = await tx
 					.select()
 					.from(payments)
-					.where(and(eq(payments.id, rec.paymentId), eq(payments.organizationId, orgId)))
+					.where(and(eq(payments.id, rec.paymentId), eq(payments.organizationId, orgId), isNotSandboxPaymentSql()))
 					.limit(1);
 				if (p) {
 					await tx

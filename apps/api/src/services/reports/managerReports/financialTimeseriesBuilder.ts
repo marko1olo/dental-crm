@@ -10,6 +10,7 @@ import {
 import { and, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/rls.js";
 import { cashOperations, payments } from "../../../db/schema.js";
+import { isNotSandboxPaymentSql } from "../../finance/trainingSandboxIsolation.js";
 
 export type FinancialTimeseriesGranularity = "day" | "week" | "month";
 
@@ -144,6 +145,7 @@ export async function buildFinancialTimeseries(
 					inArray(payments.status, ["paid", "refunded"]),
 					gte(paymentTimestamp, prevFrom),
 					lte(paymentTimestamp, to),
+					isNotSandboxPaymentSql(),
 					sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${organizationId} and pi.status in ('voided', 'cancelled')))`,
 				),
 			),

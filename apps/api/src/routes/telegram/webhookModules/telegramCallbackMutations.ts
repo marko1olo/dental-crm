@@ -168,7 +168,7 @@ export async function updateAppointmentStatusFromTelegram(
 			)
 			.limit(1);
 
-		if (!appt) {
+		if (!appt || !appt.patientId) {
 			return false;
 		}
 

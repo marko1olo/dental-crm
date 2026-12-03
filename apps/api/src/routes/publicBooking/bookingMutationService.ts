@@ -56,9 +56,9 @@ export type BookingMutationResult =
 	  }
 	| {
 			conflict: false;
-			blocked?: false;
+			blocked?: false | undefined;
 			appointment: typeof appointments.$inferSelect;
-			patientId?: string;
+			patientId?: string | undefined;
 	  };
 
 export type BookingTx =
@@ -124,7 +124,7 @@ export async function executeBookingTransaction(
 				return {
 					conflict: false as const,
 					appointment: cachedAppt,
-					patientId: cachedAppt.patientId ?? undefined,
+					...(cachedAppt.patientId ? { patientId: cachedAppt.patientId } : {}),
 				};
 			}
 		}
@@ -448,18 +448,33 @@ export async function executeBookingTransaction(
 			.where(and(eq(patients.organizationId, organizationId), eq(patients.id, patientId)))
 			.limit(1);
 
-		const existingProfile =
-			(existingPatient?.administrativeProfile as Record<string, unknown> | null) || {};
-		if (existingPatient && !existingProfile.utmSource) {
+		const existingProfile = existingPatient?.administrativeProfile ?? null;
+		const existingUtmSource =
+			existingProfile && typeof existingProfile.utmSource === "string"
+				? existingProfile.utmSource
+				: undefined;
+		if (existingPatient && !existingUtmSource) {
+			const existingLeadSource =
+				existingProfile && typeof existingProfile.leadSource === "string"
+					? existingProfile.leadSource
+					: undefined;
+			const existingUtmCampaign =
+				existingProfile && typeof existingProfile.utmCampaign === "string"
+					? existingProfile.utmCampaign
+					: undefined;
+			const existingUtmMedium =
+				existingProfile && typeof existingProfile.utmMedium === "string"
+					? existingProfile.utmMedium
+					: undefined;
 			await tx
 				.update(patients)
 				.set({
 					administrativeProfile: {
-						...existingProfile,
-						leadSource: (existingProfile.leadSource as string | undefined) || params.utmSource || params.source || "online_booking",
-						utmSource: (existingProfile.utmSource as string | undefined) || params.utmSource || null,
-						utmCampaign: (existingProfile.utmCampaign as string | undefined) || params.utmCampaign || null,
-						utmMedium: (existingProfile.utmMedium as string | undefined) || params.utmMedium || null,
+						...(existingProfile ?? {}),
+						leadSource: existingLeadSource || params.utmSource || params.source || "online_booking",
+						utmSource: existingUtmSource || params.utmSource || null,
+						utmCampaign: existingUtmCampaign || params.utmCampaign || null,
+						utmMedium: existingUtmMedium || params.utmMedium || null,
 					},
 					updatedAt: new Date(),
 				})

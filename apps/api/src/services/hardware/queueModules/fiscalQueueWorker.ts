@@ -6,9 +6,10 @@
 import { randomInt } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../../../db/client.js";
-import { withSavepoint, withTenantCtx } from "../../../db/rls.js";
+import { withSavepoint, withTenantWriteCtx } from "../../../db/rls.js";
 import { fiscalReceiptQueue, payments } from "../../../db/schema.js";
 import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
+import { isNotSandboxFiscalQueueSql } from "../../finance/trainingSandboxIsolation.js";
 import { LanKktDriverService } from "../lanKktDriverService.js";
 import type { KktDeviceStatus, KktLanConfig, KktPrintResult } from "../types.js";
 import {
@@ -32,6 +33,13 @@ function isNextRetryDue(payloadJson: unknown, nowMs: number): boolean {
 	return ts <= nowMs;
 }
 
+function toPlainPayloadRecord(raw: unknown): Record<string, unknown> {
+	if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+		return {};
+	}
+	return Object.fromEntries(Object.entries(raw));
+}
+
 function buildRetryFailurePatch(
 	payloadJson: unknown,
 	currentRetryCount: number,
@@ -53,10 +61,7 @@ function buildRetryFailurePatch(
 						true,
 					),
 			).toISOString();
-	const basePayload =
-		typeof payloadJson === "object" && payloadJson !== null
-			? (payloadJson as Record<string, unknown>)
-			: {};
+	const basePayload = toPlainPayloadRecord(payloadJson);
 	return {
 		status: isDeadLetter ? "dead_letter" : "hardware_offline",
 		payloadJson: {
@@ -119,7 +124,7 @@ export class FiscalQueueRetryWorker {
 		error?: string | null | undefined;
 	}> {
 		const claimTime = new Date();
-		const claimResult = await withTenantCtx(organizationId, async (tx) => {
+		const claimResult = await withTenantWriteCtx(organizationId, async (tx) => {
 			const targetDb = tx ?? db;
 			const selectQuery = targetDb
 				.select()
@@ -128,6 +133,7 @@ export class FiscalQueueRetryWorker {
 					and(
 						eq(fiscalReceiptQueue.id, queueItemId),
 						eq(fiscalReceiptQueue.organizationId, organizationId),
+						isNotSandboxFiscalQueueSql(),
 					),
 				)
 				.limit(1);
@@ -214,7 +220,7 @@ export class FiscalQueueRetryWorker {
 				queueItem.retryCount ?? 0,
 				now,
 			);
-			const updated = await withTenantCtx(organizationId, async (tx) => {
+			const updated = await withTenantWriteCtx(organizationId, async (tx) => {
 				const targetDb = tx ?? db;
 				const [row] = await targetDb
 					.update(fiscalReceiptQueue)
@@ -259,7 +265,7 @@ export class FiscalQueueRetryWorker {
 			};
 		}
 
-		return await withTenantCtx(organizationId, async (tx) => {
+		return await withTenantWriteCtx(organizationId, async (tx) => {
 			const targetDb = tx ?? db;
 
 			if (!printResult.success || printResult.status === "hardware_offline") {
@@ -382,7 +388,7 @@ export class FiscalQueueRetryWorker {
 		deviceStatus: KktDeviceStatus;
 	}> {
 		const claimTime = new Date();
-		const pendingItems = await withTenantCtx(organizationId, async (tx) => {
+		const pendingItems = await withTenantWriteCtx(organizationId, async (tx) => {
 			const targetDb = tx ?? db;
 			const selectQuery = targetDb
 				.select()
@@ -390,6 +396,7 @@ export class FiscalQueueRetryWorker {
 				.where(
 					and(
 						eq(fiscalReceiptQueue.organizationId, organizationId),
+						isNotSandboxFiscalQueueSql(),
 						inArray(fiscalReceiptQueue.status, [
 							"pending_print",
 							"hardware_offline",
@@ -486,7 +493,7 @@ export class FiscalQueueRetryWorker {
 					now,
 				);
 
-				await withTenantCtx(organizationId, async (tx) => {
+				await withTenantWriteCtx(organizationId, async (tx) => {
 					const targetDb = tx ?? db;
 					await targetDb
 						.update(fiscalReceiptQueue)
@@ -523,7 +530,7 @@ export class FiscalQueueRetryWorker {
 				};
 			}
 
-			await withTenantCtx(organizationId, async (tx) => {
+			await withTenantWriteCtx(organizationId, async (tx) => {
 				const targetDb = tx ?? db;
 				if (!printResult.success || printResult.status === "hardware_offline") {
 					const failurePatch = buildRetryFailurePatch(

@@ -4,13 +4,18 @@
 
 import { kopecksToRubles, sumKopecks } from "@dental/shared";
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
-import { withTenantCtx, type TenantDb } from "../../../db/rls.js";
+import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
 import {
 	patients,
 	payments,
 	treatmentItems,
 	visits,
 } from "../../../db/schema.js";
+import {
+	isNotSandboxPatientSql,
+	isNotSandboxPaymentSql,
+	isNotSandboxTreatmentItemSql,
+} from "../../finance/trainingSandboxIsolation.js";
 import {
 	type Kopecks,
 	rublesFromKopecks,
@@ -168,6 +173,7 @@ export async function receivables(
 				and(
 					eq(treatmentItems.organizationId, organizationId),
 					ne(treatmentItems.status, "cancelled"),
+					isNotSandboxTreatmentItemSql(),
 				),
 			)
 			.groupBy(treatmentItems.patientId);
@@ -212,6 +218,7 @@ export async function receivables(
 				and(
 					eq(payments.organizationId, organizationId),
 					inArray(payments.status, ["paid", "refunded"]),
+					isNotSandboxPaymentSql(),
 					sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${organizationId} and pi.status in ('voided', 'cancelled')))`,
 				),
 			)
@@ -289,6 +296,7 @@ export async function receivables(
 					and(
 						eq(patients.organizationId, organizationId),
 						inArray(patients.id, neededPatientIds),
+						isNotSandboxPatientSql(),
 					),
 				);
 			for (const row of nameRows) names.set(row.id, row.fullName);
@@ -368,5 +376,5 @@ export async function receivables(
 	};
 
 	if (executor) return runQuery(executor);
-	return withTenantCtx(organizationId, runQuery);
+	return withTenantReadCtx(organizationId, runQuery);
 }

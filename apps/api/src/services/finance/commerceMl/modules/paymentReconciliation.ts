@@ -7,6 +7,7 @@ import {
 } from "@dental/shared";
 import type { TenantDb } from "../../../../db/rls.js";
 import { payments } from "../../../../db/schema.js";
+import { isNotSandboxPaymentSql } from "../../trainingSandboxIsolation.js";
 
 export interface ReconciledPaymentsResult {
 	readonly paymentBreakdowns: OneCPaymentBreakdownItem[];
@@ -41,6 +42,7 @@ export async function fetchAndReconcilePayments(
 				inArray(payments.status, ["paid", "refunded"]),
 				gte(payments.paidAt, startTimestamp),
 				lte(payments.paidAt, endTimestamp),
+				isNotSandboxPaymentSql(),
 			),
 		);
 

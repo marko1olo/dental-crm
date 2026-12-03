@@ -41,6 +41,11 @@ import {
 	formatDateIsoInTimeZone,
 	resolveClinicTimeZone,
 } from "../../../routes/payrollModules/payrollTypesAndQueries.js";
+import {
+	isNotSandboxAppointmentSql,
+	isNotSandboxInvoiceSql,
+	isNotSandboxPaymentSql,
+} from "../../finance/trainingSandboxIsolation.js";
 import type { ReportScope } from "./types.js";
 
 export type PaymentMethodBreakdown = {
@@ -183,6 +188,7 @@ export async function financialExecutiveSummary(
 					inArray(payments.status, ["paid", "refunded"]),
 					gte(paymentTimestamp, scope.from),
 					lte(paymentTimestamp, scope.to),
+					isNotSandboxPaymentSql(),
 					sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${scope.organizationId} and pi.status in ('voided', 'cancelled')))`,
 				),
 			);
@@ -214,6 +220,7 @@ export async function financialExecutiveSummary(
 					eq(invoices.organizationId, scope.organizationId),
 					gte(invoices.createdAt, scope.from),
 					lte(invoices.createdAt, scope.to),
+					isNotSandboxInvoiceSql(),
 				),
 			);
 
@@ -240,6 +247,7 @@ export async function financialExecutiveSummary(
 					eq(appointments.status, "completed"),
 					gte(appointments.startsAt, scope.from),
 					lte(appointments.startsAt, scope.to),
+					isNotSandboxAppointmentSql(),
 				),
 			);
 
@@ -254,6 +262,7 @@ export async function financialExecutiveSummary(
 					incomePaymentPred,
 					gte(paymentTimestamp, scope.from),
 					lte(paymentTimestamp, scope.to),
+					isNotSandboxPaymentSql(),
 					sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${scope.organizationId} and pi.status in ('voided', 'cancelled')))`,
 				),
 			);
@@ -385,7 +394,8 @@ export async function doctorPayrollReport(
 				tx,
 			});
 
-			const docPayoutModel = doc.payoutModel as "percentage" | "chair_rental";
+			const docPayoutModel: "percentage" | "chair_rental" =
+				doc.payoutModel === "chair_rental" ? "chair_rental" : "percentage";
 			const isRental = docPayoutModel === "chair_rental";
 
 			const payrollResult = calculateDoctorPeriodPayroll({

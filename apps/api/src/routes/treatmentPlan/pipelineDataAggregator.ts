@@ -9,6 +9,7 @@ import {
 	treatmentPlans,
 	users,
 } from "../../db/schema.js";
+import { isNotSandboxTreatmentPlanSql } from "../../services/finance/trainingSandboxIsolation.js";
 import type { PipelineCard, PipelineStage, TreatmentPlanQuery } from "./pipelineTypes.js";
 
 function safeIso(d: unknown, fallback: string): string {
@@ -22,13 +23,18 @@ function safeNum(val: unknown): number {
 	return Number.isFinite(n) ? n : 0;
 }
 
-const VALID_PIPELINE_STAGES = new Set<PipelineStage>([
-	"requires_budget",
-	"awaiting_decision",
-	"no_appointment",
-	"in_progress_abandoned",
-	"completed",
-]);
+function resolveStoredPipelineStage(value: string | null | undefined): PipelineStage | null {
+	switch (value) {
+		case "requires_budget":
+		case "awaiting_decision":
+		case "no_appointment":
+		case "in_progress_abandoned":
+		case "completed":
+			return value;
+		default:
+			return null;
+	}
+}
 
 function classifyStage(
 	curatorFunnelStage: string | null | undefined,
@@ -37,8 +43,9 @@ function classifyStage(
 	hasFuture: boolean,
 	daysInactive: number,
 ): PipelineStage {
-	if (curatorFunnelStage && VALID_PIPELINE_STAGES.has(curatorFunnelStage as PipelineStage)) {
-		return curatorFunnelStage as PipelineStage;
+	const explicitStage = resolveStoredPipelineStage(curatorFunnelStage);
+	if (explicitStage) {
+		return explicitStage;
 	}
 	if (status === "Completed") return "completed";
 	if (status === "Approved" || budgetStatus === "accepted") return hasFuture ? "awaiting_decision" : "no_appointment";
@@ -57,7 +64,10 @@ export async function aggregatePipelineData(
 	tx?: TenantDb,
 ) {
 	const run = async (executor: TenantDb) => {
-		const conditions = [eq(treatmentPlans.organizationId, organizationId)];
+		const conditions = [
+			eq(treatmentPlans.organizationId, organizationId),
+			isNotSandboxTreatmentPlanSql(),
+		];
 		if (filter.doctorId) conditions.push(eq(treatmentPlans.doctorId, filter.doctorId));
 
 		const plans = await executor
@@ -94,10 +104,13 @@ export async function aggregatePipelineData(
 				summary: {
 					counts: { requires_budget: 0, awaiting_decision: 0, no_appointment: 0, in_progress_abandoned: 0, completed: 0, total: 0 },
 					totalsRub: { requires_budget: 0, awaiting_decision: 0, no_appointment: 0, in_progress_abandoned: 0, completed: 0, total: 0 },
+					totalsKopecks: { requires_budget: 0, awaiting_decision: 0, no_appointment: 0, in_progress_abandoned: 0, completed: 0, total: 0 },
 					analytics: {
 						acceptanceRatePercent: 0,
 						averagePlanRub: 0,
+						averagePlanKopecks: 0,
 						totalPipelineRub: 0,
+						totalPipelineKopecks: 0,
 						totalPlansCount: 0,
 						dropoutRiskCount: 0,
 					},
@@ -225,6 +238,9 @@ export async function aggregatePipelineData(
 				totalPriceRub: kopecksToRubles(grossKopecks),
 				discountRub: kopecksToRubles(discKopecks),
 				netTotalRub: kopecksToRubles(netKopecks),
+				totalPriceKopecks: grossKopecks,
+				discountKopecks: discKopecks,
+				netTotalKopecks: netKopecks,
 				itemsCount: itemsCountMap.get(p.id) ?? 0,
 				createdAt: safeIso(p.createdAt, now.toISOString()),
 				updatedAt: safeIso(p.updatedAt, now.toISOString()),
@@ -256,6 +272,15 @@ export async function aggregatePipelineData(
 			]),
 		);
 
+		const totalsKopecks = {
+			requires_budget: columnTotalsKopecks.requires_budget,
+			awaiting_decision: columnTotalsKopecks.awaiting_decision,
+			no_appointment: columnTotalsKopecks.no_appointment,
+			in_progress_abandoned: columnTotalsKopecks.in_progress_abandoned,
+			completed: columnTotalsKopecks.completed,
+			total: totalPipelineKopecks,
+		};
+
 		const totalsRub = {
 			requires_budget: kopecksToRubles(columnTotalsKopecks.requires_budget),
 			awaiting_decision: kopecksToRubles(columnTotalsKopecks.awaiting_decision),
@@ -277,10 +302,9 @@ export async function aggregatePipelineData(
 		const acceptedCount = columns.no_appointment.length + columns.completed.length;
 		const acceptanceRatePercent =
 			totalFilteredCount > 0 ? Math.round((acceptedCount / totalFilteredCount) * 100) : 0;
-		const averagePlanRub =
-			totalFilteredCount > 0
-				? kopecksToRubles(Math.round(totalPipelineKopecks / totalFilteredCount))
-				: 0;
+		const averagePlanKopecks =
+			totalFilteredCount > 0 ? Math.round(totalPipelineKopecks / totalFilteredCount) : 0;
+		const averagePlanRub = kopecksToRubles(averagePlanKopecks);
 		const dropoutRiskCount = Object.values(columns)
 			.flat()
 			.filter((c) => c.isDropoutRisk).length;
@@ -290,10 +314,13 @@ export async function aggregatePipelineData(
 			summary: {
 				counts,
 				totalsRub,
+				totalsKopecks,
 				analytics: {
 					acceptanceRatePercent,
 					averagePlanRub,
+					averagePlanKopecks,
 					totalPipelineRub: totalsRub.total,
+					totalPipelineKopecks,
 					totalPlansCount: totalFilteredCount,
 					dropoutRiskCount,
 				},

@@ -634,7 +634,7 @@ export class MigrationLinkResolver {
 
 	registerAppointment(input: {
 		id: string;
-		patientId: string;
+		patientId?: string | null | undefined;
 		startsAt: Date;
 		externalId?: string | null | undefined;
 		naturalKey?: string | null | undefined;
@@ -651,10 +651,12 @@ export class MigrationLinkResolver {
 				input.id,
 			);
 		}
-		this.appointmentByPatientStartsAt.set(
-			`${input.patientId}|${input.startsAt.toISOString()}`,
-			input.id,
-		);
+		if (input.patientId) {
+			this.appointmentByPatientStartsAt.set(
+				`${input.patientId}|${input.startsAt.toISOString()}`,
+				input.id,
+			);
+		}
 	}
 
 	registerVisit(input: {

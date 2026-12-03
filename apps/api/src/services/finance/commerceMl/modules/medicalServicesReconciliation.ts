@@ -16,6 +16,10 @@ import {
 	users,
 	visits,
 } from "../../../../db/schema.js";
+import {
+	isNotSandboxPatientSql,
+	isNotSandboxTreatmentItemSql,
+} from "../../trainingSandboxIsolation.js";
 
 export interface MedicalServicesResult {
 	readonly retailSaleItems: OneCRetailSaleItem[];
@@ -62,6 +66,7 @@ export async function fetchAndReconcileMedicalServices(
 				eq(treatmentItems.organizationId, orgId),
 				eq(treatmentItems.status, "completed"),
 				dateFilter,
+				isNotSandboxTreatmentItemSql(),
 			),
 		);
 
@@ -86,7 +91,7 @@ export async function fetchAndReconcileMedicalServices(
 				administrativeProfile: patients.administrativeProfile,
 			})
 			.from(patients)
-			.where(eq(patients.organizationId, orgId)),
+			.where(and(eq(patients.organizationId, orgId), isNotSandboxPatientSql())),
 	]);
 
 	const catalogMap = new Map(catalogRows.map((c) => [c.id, c]));

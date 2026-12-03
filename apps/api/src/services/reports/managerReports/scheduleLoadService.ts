@@ -1,6 +1,7 @@
 import { and, eq, gte, lte, ne, sql } from "drizzle-orm";
-import { withTenantCtx, type TenantDb } from "../../../db/rls.js";
+import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
 import { appointments } from "../../../db/schema.js";
+import { isNotSandboxAppointmentSql } from "../../finance/trainingSandboxIsolation.js";
 import { inClinicZone, postgresKnowsTimeZone } from "./timezone.js";
 import type { ReportScope, ScheduleLoadCell, ScheduleLoadReport } from "./types.js";
 
@@ -29,6 +30,7 @@ export async function scheduleLoad(
 					ne(appointments.status, "cancelled"),
 					gte(appointments.startsAt, scope.from),
 					lte(appointments.startsAt, scope.to),
+					isNotSandboxAppointmentSql(),
 				),
 			)
 			.groupBy(
@@ -78,5 +80,5 @@ export async function scheduleLoad(
 	};
 
 	if (executor) return runQuery(executor);
-	return withTenantCtx(scope.organizationId, runQuery);
+	return withTenantReadCtx(scope.organizationId, runQuery);
 }

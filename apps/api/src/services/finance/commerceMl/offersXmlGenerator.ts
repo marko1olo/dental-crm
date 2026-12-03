@@ -14,7 +14,7 @@ import {
 	kopecksToNumericString,
 	rublesToKopecks,
 } from "@dental/shared";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantReadCtx } from "../../../db/rls.js";
 import { inventoryItems, organizations, warehouses } from "../../../db/schema.js";
 import type { ExportOffersParams, OneCOffersXmlResult } from "./types.js";
 
@@ -25,7 +25,7 @@ export async function buildOffersXml(params: ExportOffersParams): Promise<OneCOf
 	const orgId = params.organizationId;
 	const generatedAtIso = new Date().toISOString();
 
-	const { org, items, defaultWarehouse } = await withTenantCtx(orgId, async (tx) => {
+	const { org, items, defaultWarehouse } = await withTenantReadCtx(orgId, async (tx) => {
 		const [foundOrg] = await tx
 			.select()
 			.from(organizations)

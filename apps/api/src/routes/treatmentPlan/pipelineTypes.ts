@@ -21,6 +21,9 @@ export interface PipelineCard {
 	totalPriceRub: number;
 	discountRub: number;
 	netTotalRub: number;
+	totalPriceKopecks: number;
+	discountKopecks: number;
+	netTotalKopecks: number;
 	itemsCount: number;
 	createdAt: string;
 	updatedAt: string;
@@ -37,7 +40,9 @@ export interface PipelineCard {
 export interface PipelineAnalytics {
 	acceptanceRatePercent: number;
 	averagePlanRub: number;
+	averagePlanKopecks: number;
 	totalPipelineRub: number;
+	totalPipelineKopecks: number;
 	totalPlansCount: number;
 	dropoutRiskCount: number;
 }
@@ -45,6 +50,7 @@ export interface PipelineAnalytics {
 export interface PipelineResponseSummary {
 	counts: Record<PipelineStage | "total", number>;
 	totalsRub: Record<PipelineStage | "total", number>;
+	totalsKopecks: Record<PipelineStage | "total", number>;
 	analytics: PipelineAnalytics;
 }
 

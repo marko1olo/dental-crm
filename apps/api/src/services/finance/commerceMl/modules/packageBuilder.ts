@@ -9,7 +9,7 @@ import {
 	generateCommerceMl209PackageXml,
 	validatePackageIntegrity,
 } from "@dental/shared";
-import { withTenantCtx } from "../../../../db/rls.js";
+import { withTenantWriteCtx } from "../../../../db/rls.js";
 import { clinics, organizations, warehouses } from "../../../../db/schema.js";
 import { resolvePeriodDateBoundsInTimeZone } from "../../../../routes/payrollModules/payrollTypesAndQueries.js";
 import { exportCommerceMlParamsSchema, type CommerceMlPackageResult, type ExportCommerceMlParams } from "../types.js";
@@ -43,7 +43,7 @@ export async function buildCommerceMlPackage(params: ExportCommerceMlParams): Pr
 		accountSocialTaxes: coaOverrides?.accountSocialTaxes ?? DEFAULT_1C_CHART_OF_ACCOUNTS.accountSocialTaxes,
 	};
 
-	return withTenantCtx(orgId, async (tx) => {
+	return withTenantWriteCtx(orgId, async (tx) => {
 		const [orgRecord] = await tx
 			.select()
 			.from(organizations)

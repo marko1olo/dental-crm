@@ -6,7 +6,7 @@
 
 import { eq, sql } from "drizzle-orm";
 import { db } from "../../../db/client.js";
-import { withTenantCtx, type TenantDb } from "../../../db/rls.js";
+import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
 import { clinics } from "../../../db/schema.js";
 import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
@@ -82,7 +82,7 @@ export async function clinicTimeZone(
 				.limit(1);
 			return clinic?.timezone ?? null;
 		};
-		return executor ? await run(executor) : await withTenantCtx(organizationId, run);
+		return executor ? await run(executor) : await withTenantReadCtx(organizationId, run);
 	} catch (err: unknown) {
 		logger.warn(
 			{ err: safeLogError(err), organizationId },

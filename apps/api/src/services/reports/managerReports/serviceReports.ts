@@ -4,8 +4,9 @@
 
 import { and, eq, gte, lte, ne, sql } from "drizzle-orm";
 import { kopecksToRubles, sumKopecks, toExactKopecks } from "@dental/shared";
-import { withTenantCtx, type TenantDb } from "../../../db/rls.js";
+import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
 import { treatmentItems, visits } from "../../../db/schema.js";
+import { isNotSandboxTreatmentItemSql } from "../../finance/trainingSandboxIsolation.js";
 import type {
 	ReportScope,
 	ServiceSalesReport,
@@ -42,6 +43,7 @@ export async function serviceSales(
 					ne(treatmentItems.status, "cancelled"),
 					gte(visits.createdAt, scope.from),
 					lte(visits.createdAt, scope.to),
+					isNotSandboxTreatmentItemSql(),
 				),
 			)
 			.groupBy(treatmentItems.title)
@@ -84,5 +86,5 @@ export async function serviceSales(
 	};
 
 	if (executor) return runQuery(executor);
-	return withTenantCtx(scope.organizationId, runQuery);
+	return withTenantReadCtx(scope.organizationId, runQuery);
 }

@@ -1,6 +1,7 @@
 import { and, eq, gte, lte, sql } from "drizzle-orm";
-import { withTenantCtx, type TenantDb } from "../../../db/rls.js";
+import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
 import { appointments, communicationOutbox } from "../../../db/schema.js";
+import { isNotSandboxAppointmentSql } from "../../finance/trainingSandboxIsolation.js";
 import type { ReminderEffectGroup, ReminderEffectReport, ReportScope } from "./types.js";
 
 const RELIABLE_GROUP_SIZE = 30;
@@ -51,6 +52,7 @@ export async function reminderEffect(
 					eq(appointments.organizationId, scope.organizationId),
 					gte(appointments.startsAt, scope.from),
 					lte(appointments.startsAt, scope.to),
+					isNotSandboxAppointmentSql(),
 				),
 			)
 			.groupBy(sql`was_reminded`, appointments.status);
@@ -118,5 +120,5 @@ export async function reminderEffect(
 	};
 
 	if (executor) return runQuery(executor);
-	return withTenantCtx(scope.organizationId, runQuery);
+	return withTenantReadCtx(scope.organizationId, runQuery);
 }

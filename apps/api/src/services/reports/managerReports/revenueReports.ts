@@ -4,7 +4,11 @@
 
 import { and, eq, gte, inArray, isNotNull, lte, sql } from "drizzle-orm";
 import { kopecksToRubles, rublesToKopecks, sumKopecks, toExactKopecks } from "@dental/shared";
-import { withTenantCtx, type TenantDb } from "../../../db/rls.js";
+import { withTenantReadCtx, type TenantDb } from "../../../db/rls.js";
+import {
+	isNotSandboxAppointmentSql,
+	isNotSandboxPaymentSql,
+} from "../../finance/trainingSandboxIsolation.js";
 import {
 	isIncomePaymentRowSql,
 	paymentSignedExactFlowKopecksSql,
@@ -57,6 +61,7 @@ export async function revenueTimeline(
 					inArray(payments.status, ["paid", "refunded"]),
 					gte(paymentTimestamp, scope.from),
 					lte(paymentTimestamp, scope.to),
+					isNotSandboxPaymentSql(),
 					sql`(${payments.documentId} is null or not exists (select 1 from patient_invoices pi where pi.id = ${payments.documentId} and pi.organization_id = ${scope.organizationId} and pi.status in ('voided', 'cancelled')))`,
 				),
 			)
@@ -87,7 +92,7 @@ export async function revenueTimeline(
 	};
 
 	if (executor) return runQuery(executor);
-	return withTenantCtx(scope.organizationId, runQuery);
+	return withTenantReadCtx(scope.organizationId, runQuery);
 }
 
 /**
@@ -116,6 +121,7 @@ export async function patientFlow(
 					eq(appointments.organizationId, scope.organizationId),
 					eq(appointments.status, "completed"),
 					isNotNull(appointments.patientId),
+					isNotSandboxAppointmentSql(),
 				),
 			)
 			.groupBy(appointments.patientId);
@@ -134,6 +140,7 @@ export async function patientFlow(
 					isNotNull(appointments.patientId),
 					gte(appointments.startsAt, scope.from),
 					lte(appointments.startsAt, scope.to),
+					isNotSandboxAppointmentSql(),
 				),
 			)
 			.groupBy(monthBucket, appointments.patientId);
@@ -186,5 +193,5 @@ export async function patientFlow(
 	};
 
 	if (executor) return runQuery(executor);
-	return withTenantCtx(scope.organizationId, runQuery);
+	return withTenantReadCtx(scope.organizationId, runQuery);
 }

@@ -121,8 +121,9 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 					name: "План терапевтического лечения",
 					title: "План терапевтического лечения",
 					status: "Approved",
-					totalPriceRub: "15000",
-					planDiscountRub: 1500,
+					totalPrice: "13500.00",
+					totalPriceKopecks: 1_350_000,
+					planDiscountKopecks: 150_000,
 				});
 
 				// Plan 2: Approved plan (no_appointment initially)
@@ -133,8 +134,9 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 					name: "План ортопедического лечения",
 					title: "План ортопедического лечения",
 					status: "Approved",
-					totalPriceRub: "45000",
-					planDiscountRub: 0,
+					totalPrice: "45000.00",
+					totalPriceKopecks: 4_500_000,
+					planDiscountKopecks: 0,
 				});
 			});
 		} catch (err) {
@@ -147,8 +149,8 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 		try {
 			await db.delete(patientRecalls).where(eq(patientRecalls.organizationId, ORG_ID));
 			await purgeFixtureOrganizations([ORG_ID]);
-		} catch {
-			// clean-up
+		} catch (cleanupErr) {
+			console.error("Fixture cleanup failure:", cleanupErr);
 		}
 		await app.close();
 	});
@@ -172,9 +174,11 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 
 		// Both Plan 1 (approved) and Plan 2 (approved) have no appointments booked yet
 		// So they should be categorized in 'no_appointment'
-		assert.ok(body.pipeline.no_appointment.length >= 1);
+		assert.ok(body.pipeline.no_appointment.length >= 2);
 		assert.ok(body.summary.counts.total >= 2);
-		assert.ok(body.summary.totalsRub.total > 0);
+		assert.equal(body.summary.totalsKopecks.no_appointment, 5_850_000);
+		assert.equal(body.summary.totalsKopecks.total, 5_850_000);
+		assert.equal(body.summary.totalsRub.total, 58_500);
 	});
 
 	test("5. Reactive Visit <-> Recall Synchronization", async () => {
@@ -359,8 +363,9 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 			approvedAt: pastDate,
 			updatedAt: pastDate,
 			createdAt: pastDate,
-			totalPriceRub: "85000",
-			planDiscountRub: 0,
+			totalPrice: "85000.00",
+			totalPriceKopecks: 8_500_000,
+			planDiscountKopecks: 0,
 		});
 
 		// Trigger batch dropout check (threshold = 14 days)
@@ -412,8 +417,9 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 			name: "Ортодонтическое лечение",
 			title: "Ортодонтическое лечение",
 			status: "Approved",
-			totalPriceRub: "120000",
-			planDiscountRub: 5000,
+			totalPrice: "115000.00",
+			totalPriceKopecks: 11_500_000,
+			planDiscountKopecks: 500_000,
 		});
 
 		// First creation: success 200
@@ -478,17 +484,19 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 
 		assert.equal(typeof analytics.averagePlanRub, "number");
 		assert.equal(Number.isNaN(analytics.averagePlanRub), false);
-		assert.ok(analytics.averagePlanRub >= 0);
+		assert.equal(analytics.averagePlanKopecks, Math.round(25_850_000 / 4));
+		assert.ok(analytics.averagePlanRub > 0);
 
 		assert.equal(typeof analytics.totalPipelineRub, "number");
 		assert.equal(Number.isNaN(analytics.totalPipelineRub), false);
-		assert.ok(analytics.totalPipelineRub > 0);
+		assert.equal(analytics.totalPipelineKopecks, 25_850_000);
+		assert.equal(analytics.totalPipelineRub, 258_500);
 
 		assert.equal(typeof analytics.dropoutRiskCount, "number");
 		assert.equal(typeof analytics.totalPlansCount, "number");
-		assert.ok(analytics.totalPlansCount >= 3);
+		assert.equal(analytics.totalPlansCount, 4);
 
-		// Verify cards have boolean isDropoutRisk and sanitized numbers
+		// Verify cards have boolean isDropoutRisk and sanitized numbers + exact *Kopecks
 		const allCards = [
 			...body.pipeline.requires_budget,
 			...body.pipeline.awaiting_decision,
@@ -497,11 +505,15 @@ describe("Treatment Pipeline Coordinator & Reactive Recall Synchronization", () 
 			...body.pipeline.completed,
 		];
 
-		assert.ok(allCards.length > 0);
+		assert.equal(allCards.length, 4);
 		for (const card of allCards) {
 			assert.equal(typeof card.isDropoutRisk, "boolean");
 			assert.equal(Number.isNaN(card.totalPriceRub), false);
 			assert.equal(Number.isNaN(card.daysSinceLastActivity), false);
+			assert.equal(Number.isInteger(card.totalPriceKopecks), true);
+			assert.equal(Number.isInteger(card.discountKopecks), true);
+			assert.equal(Number.isInteger(card.netTotalKopecks), true);
+			assert.equal(card.netTotalKopecks, card.totalPriceKopecks - card.discountKopecks);
 		}
 	});
 });

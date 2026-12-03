@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { withTenantCtx, type TenantDb } from "../../../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../../../db/rls.js";
 import { commercemlExportedPackages, commercemlSyncJournal } from "../../../../db/schema.js";
 import type { DoublePostingCheckResult } from "../types.js";
 
@@ -48,7 +48,7 @@ export async function isSyncHashProcessed(
 	organizationId: string,
 	hash: string,
 ): Promise<boolean> {
-	return withTenantCtx(organizationId, (tx) => isSyncHashProcessedTx(tx, organizationId, hash));
+	return withTenantReadCtx(organizationId, (tx) => isSyncHashProcessedTx(tx, organizationId, hash));
 }
 
 export async function markSyncHashProcessedTx(
@@ -85,7 +85,7 @@ export async function markSyncHashProcessed(
 	organizationId: string,
 	hash: string,
 ): Promise<void> {
-	await withTenantCtx(organizationId, (tx) => markSyncHashProcessedTx(tx, organizationId, hash));
+	await withTenantWriteCtx(organizationId, (tx) => markSyncHashProcessedTx(tx, organizationId, hash));
 }
 
 export async function registerExportedPackageTx(
@@ -131,7 +131,7 @@ export async function registerExportedPackage(
 		exportedByUserId?: string | undefined;
 	},
 ): Promise<void> {
-	await withTenantCtx(organizationId, (tx) =>
+	await withTenantWriteCtx(organizationId, (tx) =>
 		registerExportedPackageTx(tx, organizationId, sha256, info),
 	);
 }
@@ -140,7 +140,7 @@ export async function checkDoublePosting(
 	organizationId: string,
 	sha256Hash: string,
 ): Promise<DoublePostingCheckResult> {
-	const [existing] = await withTenantCtx(organizationId, (tx) =>
+	const [existing] = await withTenantReadCtx(organizationId, (tx) =>
 		tx
 			.select({
 				packageId: commercemlExportedPackages.packageId,
@@ -173,7 +173,7 @@ export async function checkDoublePosting(
 
 export async function clearReconciliationStoreForTests(organizationId?: string): Promise<void> {
 	if (!organizationId) return;
-	await withTenantCtx(organizationId, async (tx) => {
+	await withTenantWriteCtx(organizationId, async (tx) => {
 		await tx
 			.delete(commercemlSyncJournal)
 			.where(eq(commercemlSyncJournal.organizationId, organizationId));

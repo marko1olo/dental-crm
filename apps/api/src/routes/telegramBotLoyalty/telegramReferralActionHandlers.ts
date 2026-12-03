@@ -221,6 +221,10 @@ async function resolveAuthorizedOrg(
 			if (!isDbConnectionError(err)) {
 				throw err;
 			}
+			logger.warn(
+				{ err: safeLogError(err), orgId },
+				"Telegram bot config lookup skipped due to DB connection error",
+			);
 		}
 
 		const botToken =
@@ -517,6 +521,7 @@ export async function registerTelegramReferralActionRoutes(
 					)
 					.limit(1);
 				if (!appt) return { found: false as const, allowed: false as const };
+				if (!appt.patientId) return { found: true as const, allowed: false as const };
 
 				const [apptPatient] = await tx
 					.select({
