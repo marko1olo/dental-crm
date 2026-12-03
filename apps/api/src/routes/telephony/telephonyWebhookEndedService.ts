@@ -5,6 +5,7 @@ import { onTenantTxCommit, withTenantWriteCtx } from "../../db/rls.js";
 import { communicationEvents, crmLeads, uisCallSpeechTranscripts, type patients } from "../../db/schema.js";
 import {
 	type NormalizedPhone,
+	type ValidateSsrfRecordingUrlOptions,
 	detectMarketingAttribution,
 	validateSsrfSafeRecordingUrl,
 } from "../../services/telephony/telephonySecurity.js";
@@ -26,6 +27,7 @@ export interface HandleEndedParams {
 	callId: string;
 	recordingUrl: string;
 	preVerifiedRecordingUrl?: string | null | undefined;
+	ssrfValidationOptions?: ValidateSsrfRecordingUrlOptions | undefined;
 	durationSeconds: number;
 	transcriptionSnippet: string | null;
 	fullTranscript?: string | null | undefined;
@@ -440,7 +442,7 @@ export async function handleEndedEvent(p: HandleEndedParams) {
 	if (p.preVerifiedRecordingUrl !== undefined) {
 		verifiedRecUrl = p.preVerifiedRecordingUrl;
 	} else if (p.recordingUrl) {
-		const ssrf = await validateSsrfSafeRecordingUrl(p.recordingUrl);
+		const ssrf = await validateSsrfSafeRecordingUrl(p.recordingUrl, p.ssrfValidationOptions);
 		if (ssrf.valid) {
 			verifiedRecUrl = p.recordingUrl;
 		} else {

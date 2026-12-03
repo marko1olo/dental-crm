@@ -131,6 +131,42 @@ test("runDomXrayProbeInPage + evaluateDomXrayReport detect card overflow, text c
 		const cleanMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
 		const cleanReport = evaluateDomXrayReport(cleanMetrics, { state: "pc_light" });
 		assert.deepEqual(cleanReport.blockers, [], `Clean card should have 0 blockers, got: ${JSON.stringify(cleanReport.blockers)}`);
+
+		// 3. Active aria-modal="true" ignores background text behind backdrop, while still catching collisions INSIDE the modal
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;padding:24px;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<div style="position:relative;z-index:1;min-height:100vh;display:flex;align-items:center;justify-content:center;">
+					<span>Фоновый текст за модалкой</span>
+				</div>
+				<div class="dente-modal-backdrop" style="position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.5);">
+					<div role="dialog" aria-modal="true" data-dente-modal-surface="true" style="width:360px;padding:16px;background:#ffffff;border-radius:16px;">
+						<h2 style="margin:0 0 8px 0;font-size:16px;line-height:1.35;">Ортопедия и зуботехническая лаборатория</h2>
+						<p style="margin:0;font-size:14px;line-height:1.45;">Контент активного диалога без наезда.</p>
+					</div>
+				</div>
+			</body>
+			</html>
+		`);
+		const modalCleanMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.equal(modalCleanMetrics.textCollisionsCount, 0, "Background text behind z-100 modal must not collide with dialog text");
+
+		await page.setContent(`
+			<!doctype html>
+			<html lang="ru">
+			<body style="margin:0;padding:24px;background:#ffffff;color:#0f172a;font-family:sans-serif;">
+				<div class="dente-modal-backdrop" style="position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.5);">
+					<div role="dialog" aria-modal="true" data-dente-modal-surface="true" style="position:relative;width:360px;height:120px;padding:16px;background:#ffffff;border-radius:16px;">
+						<span style="position:absolute;left:16px;top:16px;font-size:14px;">Левый текст внутри модалки</span>
+						<span style="position:absolute;left:40px;top:18px;font-size:14px;">Правый текст внутри модалки</span>
+					</div>
+				</div>
+			</body>
+			</html>
+		`);
+		const modalDirtyMetrics = await page.evaluate(runDomXrayProbeInPage, { isMobile: false, theme: "light" });
+		assert.ok(modalDirtyMetrics.textCollisionsCount >= 1, "Text overlap inside active modal must still be caught");
 	} finally {
 		await browser.close();
 	}

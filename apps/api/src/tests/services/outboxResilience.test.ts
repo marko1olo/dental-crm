@@ -11,15 +11,10 @@
  */
 
 import assert from "node:assert/strict";
-import * as fs from "node:fs";
-import * as os from "node:os";
-import * as path from "node:path";
 import { after, before, beforeEach, describe, it } from "node:test";
 import { and, eq } from "drizzle-orm";
-import { db } from "../../db/client.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import {
-	auditEvents,
 	clinics,
 	communicationEvents,
 	crmLeads,
@@ -30,17 +25,14 @@ import {
 } from "../../db/schema.js";
 import { TaskQueueService } from "../../services/tasks/TaskQueueService.js";
 import {
-	TelephonyOutboxService,
 	telephonyOutboxService,
-	TELEPHONY_OUTBOX_TOPIC,
 	TELEPHONY_RETRY_SCHEDULE_MS,
 } from "../../services/telephonyOutboxService.js";
 import {
 	FiscalResilienceService,
 	type FiscalCheckoutInput,
 } from "../../services/fiscalResilienceService.js";
-import { LanKktDriverService } from "../../services/hardware/lanKktDriverService.js";
-import { wsBroker } from "../../services/websocketBroker.js";
+import { wsBroker, type WsClientSocket } from "../../services/websocketBroker.js";
 import {
 	fixtureUuid,
 	isDatabaseUnavailable,
@@ -238,16 +230,40 @@ describe("Bulletproof Outbox & Hardware Resilience Architecture", () => {
 		});
 
 		it("asynchronously processes ringing webhook: notifies via WebSocket and updates CRM leads", async () => {
-			if (!dbAvailable) return;
-
-			let wsReceivedEvent: any = null;
-			const mockWs = {
+			assert.ok(dbAvailable, "PostgreSQL 18 must be available for outboxResilience suite");
+			const readOptionalString = (obj: object, key: string): string | undefined => {
+				const value = Reflect.get(obj, key);
+				return typeof value === "string" ? value : undefined;
+			};
+			const wsReceivedEvents: Array<{
+				type?: string | undefined;
+				payload?: {
+					phone?: string | undefined;
+					advertisingChannel?: string | undefined;
+				} | undefined;
+			}> = [];
+			const mockWs: WsClientSocket = {
 				readyState: 1,
+				terminate() {},
 				send(data: string) {
-					wsReceivedEvent = JSON.parse(data);
+					const parsed: unknown = JSON.parse(data);
+					if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+						const rawPayload = Reflect.get(parsed, "payload");
+						const payload =
+							rawPayload && typeof rawPayload === "object" && !Array.isArray(rawPayload)
+								? {
+										phone: readOptionalString(rawPayload, "phone"),
+										advertisingChannel: readOptionalString(rawPayload, "advertisingChannel"),
+									}
+								: undefined;
+						wsReceivedEvents.push({
+							type: readOptionalString(parsed, "type"),
+							...(payload !== undefined ? { payload } : {}),
+						});
+					}
 				},
 			};
-			wsBroker.addClient(mockWs as any, ORG_ID);
+			wsBroker.addClient(mockWs, ORG_ID);
 
 			const newCallerPhone = "+79165554433";
 			await telephonyOutboxService.processTelephonyWebhook({
@@ -284,13 +300,14 @@ describe("Bulletproof Outbox & Hardware Resilience Architecture", () => {
 			});
 
 			// Verify WebSocket push
+			const wsReceivedEvent = wsReceivedEvents[0];
 			assert.ok(wsReceivedEvent, "WebSocket event must be received");
 			assert.equal(wsReceivedEvent.type, "TELEPHONY_INCOMING_CALL");
-			assert.equal(wsReceivedEvent.payload.phone, newCallerPhone);
-			assert.equal(wsReceivedEvent.payload.advertisingChannel, "yandex_direct");
+			assert.equal(wsReceivedEvent.payload?.phone, newCallerPhone);
+			assert.equal(wsReceivedEvent.payload?.advertisingChannel, "yandex_direct");
 
 			// Verify zero spam leads on ringing, then lead creation upon answered
-			await withTenantCtx(ORG_ID, async (tx) => {
+			await withTenantReadCtx(ORG_ID, async (tx) => {
 				const ringingLeads = await tx
 					.select()
 					.from(crmLeads)
@@ -337,7 +354,7 @@ describe("Bulletproof Outbox & Hardware Resilience Architecture", () => {
 			});
 
 			// Verify CRM Lead was created in DB
-			await withTenantCtx(ORG_ID, async (tx) => {
+			await withTenantReadCtx(ORG_ID, async (tx) => {
 				const leads = await tx
 					.select()
 					.from(crmLeads)
@@ -353,43 +370,50 @@ describe("Bulletproof Outbox & Hardware Resilience Architecture", () => {
 		});
 
 		it("asynchronously processes ended call: attaches audio recording and logs communication event", async () => {
-			if (!dbAvailable) return;
+			assert.ok(dbAvailable, "PostgreSQL 18 must be available for outboxResilience suite");
 
 			const callId = "call-cdr-777";
 			const safeAudioUrl = "https://pbx.example.com/recordings/call-777.mp3";
 
-			await telephonyOutboxService.processTelephonyWebhook({
-				organizationId: ORG_ID,
-				rawPayload: {},
-				normalizedCallerPhone: {
-					e164: "+79161112233", // Matched patient
-					national10: "9161112233",
-					cleanDigits: "79161112233",
-					raw: "+79161112233",
-					isValid: true,
+			await telephonyOutboxService.processTelephonyWebhook(
+				{
+					organizationId: ORG_ID,
+					rawPayload: {},
+					normalizedCallerPhone: {
+						e164: "+79161112233", // Matched patient
+						national10: "9161112233",
+						cleanDigits: "79161112233",
+						raw: "+79161112233",
+						isValid: true,
+					},
+					normalizedTargetPhone: {
+						e164: "+74959998877",
+						national10: "4959998877",
+						cleanDigits: "74959998877",
+						raw: "+74959998877",
+						isValid: true,
+					},
+					event: "ended",
+					rawEvent: "cdr",
+					callId,
+					recordingUrl: safeAudioUrl,
+					transcriptionSnippet: "Пациент подтвердил приём на чистку зубов.",
+					durationSeconds: 125,
+					detectedProvider: "uis",
+					detectedMarketingChannel: "telephony",
+					detectedChannelLabel: "Прямой звонок",
+					virtualTrunkNumber: "+74959998877",
+					receivedAtIso: new Date().toISOString(),
 				},
-				normalizedTargetPhone: {
-					e164: "+74959998877",
-					national10: "4959998877",
-					cleanDigits: "74959998877",
-					raw: "+74959998877",
-					isValid: true,
+				{
+					ssrfValidationOptions: {
+						dnsLookup: async () => [{ address: "93.184.216.34" }],
+					},
 				},
-				event: "ended",
-				rawEvent: "cdr",
-				callId,
-				recordingUrl: safeAudioUrl,
-				transcriptionSnippet: "Пациент подтвердил приём на чистку зубов.",
-				durationSeconds: 125,
-				detectedProvider: "uis",
-				detectedMarketingChannel: "telephony",
-				detectedChannelLabel: "Прямой звонок",
-				virtualTrunkNumber: "+74959998877",
-				receivedAtIso: new Date().toISOString(),
-			});
+			);
 
 			// Verify communicationEvents entry
-			await withTenantCtx(ORG_ID, async (tx) => {
+			await withTenantReadCtx(ORG_ID, async (tx) => {
 				const events = await tx
 					.select()
 					.from(communicationEvents)
@@ -447,7 +471,7 @@ describe("Bulletproof Outbox & Hardware Resilience Architecture", () => {
 			assert.equal(result.amountRub, 3500.5);
 
 			// 2. Verify payment exists in database with status 'paid'
-			await withTenantCtx(ORG_ID, async (tx) => {
+			await withTenantReadCtx(ORG_ID, async (tx) => {
 				const [pay] = await tx
 					.select()
 					.from(payments)
@@ -456,7 +480,7 @@ describe("Bulletproof Outbox & Hardware Resilience Architecture", () => {
 
 				assert.ok(pay, "Payment MUST exist in DB (no rollback)");
 				assert.equal(pay.status, "paid");
-				assert.equal(pay.amountRub, 3500.5);
+				assert.equal(pay.amountKopecks, 350050);
 				assert.ok(pay.note?.includes("fiscalization_pending"));
 
 				// 3. Verify item in fiscalReceiptQueue has hardware_offline status
@@ -503,7 +527,7 @@ describe("Bulletproof Outbox & Hardware Resilience Architecture", () => {
 			assert.ok(retryResult.ofdUrl, "Must have OFD URL");
 
 			// 4. Verify database synchronized
-			await withTenantCtx(ORG_ID, async (tx) => {
+			await withTenantReadCtx(ORG_ID, async (tx) => {
 				const [updatedPayment] = await tx
 					.select()
 					.from(payments)
@@ -511,9 +535,10 @@ describe("Bulletproof Outbox & Hardware Resilience Architecture", () => {
 					.limit(1);
 
 				assert.ok(updatedPayment);
+				assert.equal(updatedPayment.amountKopecks, 120000);
 				assert.equal(updatedPayment.fiscalReceiptNumber, retryResult.fiscalReceiptNumber);
 				assert.equal(updatedPayment.fiscalReceiptUrl, retryResult.ofdUrl);
-				assert.ok((updatedPayment.fiscalReceipt as any)?.fpd);
+				assert.ok(updatedPayment.fiscalReceipt?.fpd);
 
 				const [updatedQueue] = await tx
 					.select()
@@ -570,7 +595,7 @@ describe("Bulletproof Outbox & Hardware Resilience Architecture", () => {
 			assert.ok(checkout.error?.includes("лента") || checkout.error?.includes("Paper"));
 
 			// Payment exists safely in database
-			await withTenantCtx(ORG_ID, async (tx) => {
+			await withTenantReadCtx(ORG_ID, async (tx) => {
 				const [pay] = await tx
 					.select()
 					.from(payments)
@@ -578,6 +603,7 @@ describe("Bulletproof Outbox & Hardware Resilience Architecture", () => {
 					.limit(1);
 				assert.ok(pay);
 				assert.equal(pay.status, "paid");
+				assert.equal(pay.amountKopecks, 250000);
 			});
 		});
 	});

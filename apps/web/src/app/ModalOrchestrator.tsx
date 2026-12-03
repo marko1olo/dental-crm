@@ -16,7 +16,6 @@
 
 import React, { Suspense, useCallback, useEffect, useMemo } from "react";
 import { UserCheck, Users } from "lucide-react";
-import { rublesToKopecks, type DentalSpecialty, type WorkspaceOverlayStudio } from "@dental/shared";
 import { lazyWithRetry } from "../lib/lazyWithRetry.js";
 import { isDemoShowcaseMode } from "../lib/demoMode.js";
 import { pushModalBackHandler } from "../native/mobile/modalBackStack.js";
@@ -29,28 +28,32 @@ import { usePatientStore } from "../store/patientStore.js";
 import { useVisitStore } from "../store/visitStore.js";
 import { useImagingStore } from "../store/imagingStore.js";
 import { useDocumentBrandingStore } from "../store/documentBrandingStore.js";
-import { useUiSurfaceStore, type PrimaryModalState } from "../store/uiSurfaceStore.js";
+import { useUiSurfaceStore } from "../store/uiSurfaceStore.js";
 import {
 	ORCHESTRATED_PRIMARY_MODAL_IDS,
 	useModalOrchestratorStore,
-	type DicomViewerModalPayload,
-	type LabOrderModalPayload,
-	type LoyaltyModalContext,
 	type OrchestratedModalSurface,
 } from "../store/modalOrchestratorStore.js";
 import { DenteButton, ResponsiveModalSurface } from "../components/ui/index.js";
 import { normalizeToothState } from "../components/treatment-plans/tierStages/toothStateHelpers.js";
 import { normalizeConsentDocId } from "../components/consents/consentCatalogData.js";
 import type { ToothData } from "../components/odontogram/ToothChart.js";
-import type { DocumentTemplateKey } from "../components/documents/types.js";
-import type { PatientCardTab } from "../components/patients/patientCardModalModules/patientCardModalTypes.js";
-import type { RecordTabType } from "../components/emr/types/recordDataTypes.js";
-import type { ClinicalGuideTab } from "../components/help/index.js";
-import type { DentalLabStudioModalProps } from "../components/lab/DentalLabStudioModal.js";
-import type { PayrollServiceOrder } from "../components/payroll/payrollCatalogData.js";
-import type { OnboardingWizardModalProps } from "../components/onboarding/wizard/types.js";
 import type { ImagingStudy } from "../components/imaging/types.js";
-import type { EgiszHubActiveDocType, EgiszHubModalTab } from "../components/egisz/EgiszRemdHubModal.js";
+import {
+	buildDoctorPayrollDetailProps,
+	extractDentalLabModalProps,
+	extractLoyaltyPayload,
+	hasOnboardingWizardProps,
+	mapPrimaryModalToSurface,
+	normalizeClinicalGuideTab,
+	normalizeDentalSpecialty,
+	normalizeEgiszDocType,
+	normalizeEgiszModalTab,
+	normalizePatientCardTab,
+	normalizeRecordTab,
+	resolveExportStudy,
+	withSurfacePatientId,
+} from "./modalOrchestratorHelpers.js";
 
 const PatientCardModal = lazyWithRetry(() =>
 	import("../components/patients/PatientCardModal.js").then((m) => ({ default: m.PatientCardModal })),
@@ -227,115 +230,6 @@ const PATIENT_BOUND_STUDIOS = new Set<OrchestratedModalSurface["kind"]>([
 	"loyalty",
 ]);
 
-function readPayloadString(payload: unknown, key: string): string | undefined {
-	if (!payload || typeof payload !== "object" || !(key in payload)) return undefined;
-	const value = (payload as { readonly [k: string]: unknown })[key];
-	return typeof value === "string" ? value : undefined;
-}
-
-function mapPrimaryModalToSurface(primaryModal: PrimaryModalState | null): OrchestratedModalSurface | null {
-	if (!primaryModal || !ORCHESTRATED_PRIMARY_MODAL_IDS.has(primaryModal.id)) {
-		return null;
-	}
-	const payload =
-		primaryModal.payload && typeof primaryModal.payload === "object"
-			? primaryModal.payload
-			: undefined;
-
-	switch (primaryModal.id) {
-		case "loyalty":
-			return {
-				kind: "loyalty",
-				patientId: readPayloadString(payload, "patientId"),
-			};
-		case "emergency_rescue":
-			return { kind: "emergency_rescue" };
-		case "doctor_payroll":
-		case "payroll":
-			return { kind: "doctor_payroll" };
-		case "lab_order":
-		case "dental_lab":
-		case "lab":
-		case "lab_hub":
-			return {
-				kind: "lab_order",
-				payload: payload as LabOrderModalPayload | undefined,
-			};
-		case "dicom_viewer":
-			return {
-				kind: "dicom_viewer",
-				payload: payload as DicomViewerModalPayload | undefined,
-			};
-		case "cbct_implant_studio":
-			return {
-				kind: "cbct_direct",
-				patientId: readPayloadString(payload, "patientId"),
-				studyId: readPayloadString(payload, "studyId"),
-			};
-		case "medical_record":
-			return {
-				kind: "emr_record",
-				patientId: readPayloadString(payload, "patientId"),
-			};
-		default:
-			return null;
-	}
-}
-
-function normalizePayrollCategory(value: string | undefined): PayrollServiceOrder["category"] {
-	switch (value) {
-		case "therapy":
-		case "endo":
-			return "therapy";
-		case "hygiene":
-			return "hygiene";
-		case "surgery":
-		case "implant":
-			return "surgery";
-		case "ortho":
-		case "orthopedics":
-			return "orthopedics";
-		case "orthodontics":
-			return "orthodontics";
-		default:
-			return "therapy";
-	}
-}
-
-function normalizeEgiszDocType(value: string | undefined): EgiszHubActiveDocType {
-	return value === "fns_tax" ? "fns_tax" : "cda_semd";
-}
-
-function normalizeEgiszModalTab(value: string | undefined): EgiszHubModalTab {
-	switch (value) {
-		case "clinical":
-		case "tax_deduction":
-		case "preflight":
-		case "signature":
-		case "xml_preview":
-		case "journal":
-		case "xml":
-		case "signing":
-			return value;
-		default:
-			return "signature";
-	}
-}
-
-function hasOnboardingWizardProps(
-	logic: unknown,
-): logic is OnboardingWizardModalProps {
-	if (!logic || typeof logic !== "object") return false;
-	const candidate = logic as {
-		currentOnboardingIndex?: unknown;
-		onboardingSteps?: unknown;
-	};
-	return (
-		typeof candidate.currentOnboardingIndex === "number" &&
-		Array.isArray(candidate.onboardingSteps)
-	);
-}
-
 const OverlayLoadingFallback: React.FC = () => (
 	<div
 		className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40"
@@ -504,46 +398,16 @@ export const ModalOrchestrator: React.FC = () => {
 		"Клиника ДЕНТЕ";
 	const allStudies = dashboard?.imagingStudies ?? [];
 
-	const exportStudy: ImagingStudy | undefined = useMemo(() => {
-		if (selectedImagingStudyId) {
-			const found = allStudies.find((st) => String(st.id) === String(selectedImagingStudyId));
-			if (found) {
-				return {
-					...found,
-					kind: found.kind,
-					title: found.title || "Снимок",
-					capturedAt: found.capturedAt || new Date().toISOString(),
-				};
-			}
-		}
-		if (resolvedPatientId) {
-			const patientStudies = allStudies.filter((st) => String(st.patientId) === String(resolvedPatientId));
-			const matched =
-				(activeToothNumber
-					? patientStudies.find((st) => String(st.toothCode) === String(activeToothNumber))
-					: undefined) ?? patientStudies[0];
-			if (matched) {
-				return {
-					...matched,
-					kind: matched.kind,
-					title: matched.title || "Снимок",
-					capturedAt: matched.capturedAt || new Date().toISOString(),
-				};
-			}
-			return {
-				id: `study-patient-${resolvedPatientId}`,
-				patientId: resolvedPatientId,
-				title: activeToothNumber
-					? `Прицельный снимок визиографа (зуб ${activeToothNumber})`
-					: "Прицельный снимок визиографа",
-				toothCode: activeToothNumber ? String(activeToothNumber) : undefined,
-				capturedAt: new Date().toISOString(),
-				date: new Date().toISOString(),
-				kind: "rvg",
-			};
-		}
-		return undefined;
-	}, [activeToothNumber, allStudies, resolvedPatientId, selectedImagingStudyId]);
+	const exportStudy: ImagingStudy | undefined = useMemo(
+		() =>
+			resolveExportStudy({
+				allStudies,
+				selectedImagingStudyId,
+				resolvedPatientId,
+				activeToothNumber,
+			}),
+		[activeToothNumber, allStudies, resolvedPatientId, selectedImagingStudyId],
+	);
 
 	if (!effectiveSurface) return null;
 
@@ -558,7 +422,7 @@ export const ModalOrchestrator: React.FC = () => {
 				onSelectPatient={(patientId) => {
 					usePatientStore.getState().setSelectedPatientId(patientId);
 					useAppStore.getState().setActivePatientId(patientId);
-					openSurface({ ...effectiveSurface, patientId } as OrchestratedModalSurface, {
+					openSurface(withSurfacePatientId(effectiveSurface, patientId), {
 						patientId,
 					});
 				}}
@@ -568,9 +432,7 @@ export const ModalOrchestrator: React.FC = () => {
 
 	const remountKey = `${effectiveSurface.kind}:${resolvedPatientId ?? "none"}:${draftResetNonce}`;
 	const loyaltyPayload =
-		primaryModal?.id === "loyalty" && primaryModal.payload && typeof primaryModal.payload === "object"
-			? (primaryModal.payload as LoyaltyModalContext)
-			: null;
+		primaryModal?.id === "loyalty" ? extractLoyaltyPayload(primaryModal.payload) : null;
 	const resolvedToothNum =
 		(effectiveSurface.kind === "tooth_context" ? effectiveSurface.toothNumber : undefined) ??
 		activeToothNumber ??
@@ -596,7 +458,7 @@ export const ModalOrchestrator: React.FC = () => {
 					patientId={resolvedPatientId ?? null}
 					patient={resolvedPatient ?? null}
 					mode={effectiveSurface.mode ?? "view"}
-					initialTab={(effectiveSurface.initialTab as PatientCardTab | undefined) ?? "general"}
+					initialTab={normalizePatientCardTab(effectiveSurface.initialTab)}
 				/>
 			)}
 			{effectiveSurface.kind === "cashbox" && (
@@ -640,7 +502,7 @@ export const ModalOrchestrator: React.FC = () => {
 					backLabel={backStackCount > 0 ? "Назад" : undefined}
 					patientId={resolvedPatientId}
 					visitId={effectiveSurface.visitId}
-					initialTab={(effectiveSurface.initialTab as RecordTabType | undefined) ?? "overview"}
+					initialTab={normalizeRecordTab(effectiveSurface.initialTab)}
 				/>
 			)}
 			{effectiveSurface.kind === "odontogram_fullscreen" && resolvedPatientId && (
@@ -648,7 +510,8 @@ export const ModalOrchestrator: React.FC = () => {
 					key={remountKey}
 					open={true}
 					onClose={handleClose}
-					title={`Зубная формула${resolvedPatientName ? ` · ${resolvedPatientName}` : ""}`}
+					title="Зубная формула"
+					subtitle={resolvedPatientName}
 					size="studio"
 					mobilePresentation="fullscreen-sheet"
 					testId="odontogram-fullscreen-studio"
@@ -700,6 +563,8 @@ export const ModalOrchestrator: React.FC = () => {
 					open={true}
 					onClose={handleClose}
 					title="Ортопедия и зуботехническая лаборатория"
+					mobileTitle="Ортопедия и лаборатория"
+					subtitle={resolvedPatientName}
 					size="xl"
 					testId="orthopedics-studio-modal"
 				>
@@ -878,7 +743,7 @@ export const ModalOrchestrator: React.FC = () => {
 								patientId: candidate.patientId,
 								...(candidate.attendingDoctorId ? { doctorId: candidate.attendingDoctorId } : {}),
 								...(candidate.dueDate ? { slotIso: `${candidate.dueDate}T10:00:00` } : {}),
-							} as WorkspaceOverlayStudio,
+							},
 							{ pushBack: { kind: "recalls" } },
 						);
 					}}
@@ -922,7 +787,7 @@ export const ModalOrchestrator: React.FC = () => {
 						patientId={resolvedPatientId}
 						patientName={resolvedPatientName}
 						patientBirthDate={resolvedPatient?.birthDate ?? undefined}
-						initialTemplate={(isTaxDoc ? "tax_deduction" : "informed_consent") as DocumentTemplateKey}
+						initialTemplate={isTaxDoc ? "tax_deduction" : "informed_consent"}
 						initialTab={taxTab}
 						initialDocId={
 							isTaxDoc ? undefined : effectiveSurface.docId ? normalizeConsentDocId(effectiveSurface.docId) : "therapy"
@@ -981,7 +846,7 @@ export const ModalOrchestrator: React.FC = () => {
 					key={remountKey}
 					isOpen={true}
 					onClose={handleClose}
-					initialTab={(effectiveSurface.initialTab as ClinicalGuideTab | undefined) ?? "schedule"}
+					initialTab={normalizeClinicalGuideTab(effectiveSurface.initialTab)}
 				/>
 			)}
 			{effectiveSurface.kind === "waitlist_matches" && (
@@ -1022,48 +887,16 @@ export const ModalOrchestrator: React.FC = () => {
 				/>
 			)}
 			{effectiveSurface.kind === "doctor_payroll_detail" && (() => {
-				const detail = effectiveSurface.detail;
-				const doc = detail?.doctor;
-				const initialServices: readonly PayrollServiceOrder[] | undefined = doc?.visits
-					? doc.visits.map((v, idx) => ({
-							id: v.visitId || `srv-${idx}`,
-							orderNumber: v.orderNumber || `ОРТ-${idx + 100}`,
-							dateIso: v.closedAt?.slice(0, 10) || new Date().toISOString().slice(0, 10),
-							patientName: v.patientName || "Пациент",
-							medicalCardNumber: v.patientCardNumber || "Карта пациента",
-							serviceNameRu: v.serviceName || "Стоматологическая услуга",
-							category: normalizePayrollCategory(v.serviceCategory),
-							categoryLabelRu: v.categoryLabelRu || "Терапия",
-							grossKopecks:
-								v.patientPaidKopecks ?? v.grossRevenueKop ?? rublesToKopecks(v.patientPaidRub || 0),
-							labCostKopecks:
-								v.labCostKopecks ?? v.labCostKop ?? rublesToKopecks(v.withheldLabRub || 0),
-							materialCostKopecks:
-								v.materialCostKopecks ?? v.materialCostKop ?? rublesToKopecks(v.withheldMaterialRub || 0),
-							isPaid54Fz: Boolean(v.isPaid54Fz ?? true),
-							paidKopecks:
-								v.patientPaidKopecks ?? v.grossRevenueKop ?? rublesToKopecks(v.patientPaidRub || 0),
-							doctorId: doc?.doctorUserId || detail?.doctorId || "",
-					  }))
-					: ((detail?.orders ?? detail?.services) as readonly PayrollServiceOrder[] | undefined);
-				const doctorsList = doc
-					? [
-							{
-								id: doc.doctorUserId || "",
-								name: doc.doctorName || "Врач",
-								specialtyId: doc.specialtyId || (doc.role === "doctor" ? "solo-doctor" : doc.role || "doctor"),
-							},
-					  ].filter((d) => Boolean(d.id && d.name))
-					: undefined;
+				const payrollDetail = buildDoctorPayrollDetailProps(effectiveSurface.detail);
 				return (
 					<DoctorPayrollStudioModal
-						key={`${remountKey}:${doc?.doctorUserId || detail?.doctorId || "detail"}`}
+						key={`${remountKey}:${payrollDetail.initialDoctorId || "detail"}`}
 						isOpen={true}
 						onClose={handleClose}
 						clinicName={clinicName}
-						initialDoctorId={doc?.doctorUserId || detail?.doctorId}
-						doctorsList={doctorsList}
-						orders={initialServices}
+						initialDoctorId={payrollDetail.initialDoctorId}
+						doctorsList={payrollDetail.doctorsList}
+						orders={payrollDetail.orders}
 					/>
 				);
 			})()}
@@ -1092,7 +925,7 @@ export const ModalOrchestrator: React.FC = () => {
 					key={`${remountKey}:${effectiveSurface.payload?.orderId ?? "new"}`}
 					isOpen={true}
 					onClose={handleClose}
-					{...((effectiveSurface.payload ?? {}) as Partial<DentalLabStudioModalProps>)}
+					{...extractDentalLabModalProps(effectiveSurface.payload)}
 				/>
 			)}
 			{effectiveSurface.kind === "dicom_viewer" && (
@@ -1184,9 +1017,7 @@ export const ModalOrchestrator: React.FC = () => {
 						key={remountKey}
 						{...effectiveAppLogic}
 						initialShowRapidWizard={true}
-						selectedSpecialty={
-							(effectiveAppLogic.selectedSpecialty as DentalSpecialty | undefined) ?? "universal"
-						}
+						selectedSpecialty={normalizeDentalSpecialty(effectiveAppLogic.selectedSpecialty)}
 					/>
 				)}
 			{effectiveSurface.kind === "emergency_rescue" && (

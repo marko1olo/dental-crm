@@ -8,6 +8,12 @@ import { useAppStore } from "./store/appStore";
 import { useThemeStore } from "./store/themeStore";
 import { ModalOrchestrator } from "./app/ModalOrchestrator";
 import {
+	ORCHESTRATED_PRIMARY_MODAL_IDS,
+	resolveModalSurfaceFromLocation,
+	useModalOrchestratorStore,
+} from "./store/modalOrchestratorStore";
+import { useUiSurfaceStore } from "./store/uiSurfaceStore";
+import {
 	extractHashRouteToken,
 	isStandaloneActive,
 	isStandalonePatientCardActive,
@@ -87,6 +93,16 @@ function GlobalKeyboardShortcuts() {
 
 export function AppShell() {
 	const [isBootstrapped, setIsBootstrapped] = useState(false);
+	const activeOrchestratedSurface = useModalOrchestratorStore((s) => s.active);
+	const primaryModalId = useUiSurfaceStore((s) => s.primaryModal?.id ?? null);
+	const hasInitialRouteSurface =
+		typeof window !== "undefined" &&
+		resolveModalSurfaceFromLocation(window.location.search, window.location.hash) !== null;
+	const hasActiveModalOverlay = Boolean(
+		activeOrchestratedSurface ||
+			(primaryModalId && ORCHESTRATED_PRIMARY_MODAL_IDS.has(primaryModalId)) ||
+			hasInitialRouteSurface,
+	);
 
 	useEffect(() => {
 		setIsBootstrapped(true);
@@ -103,9 +119,11 @@ export function AppShell() {
 			<GlobalKeyboardShortcuts />
 			<Suspense
 				fallback={
-					<div className="min-h-screen bg-[var(--paper)] text-[var(--ink-muted)] flex items-center justify-center text-sm font-medium">
-						Загрузка рабочего места…
-					</div>
+					hasActiveModalOverlay ? null : (
+						<div className="min-h-screen bg-[var(--paper)] text-[var(--ink-muted)] flex items-center justify-center text-sm font-medium">
+							Загрузка рабочего места…
+						</div>
+					)
 				}
 			>
 				<DentalWorkspace />

@@ -41,8 +41,8 @@ import {
 	normalizePhoneNumber,
 	type NormalizedPhone,
 	type TelephonyWebhookPayload,
+	type ValidateSsrfRecordingUrlOptions,
 	UUID_REGEX,
-	validateSsrfSafeRecordingUrl,
 } from "./telephony/telephonySecurity.js";
 import { wsBroker } from "./websocketBroker.js";
 
@@ -117,11 +117,14 @@ export interface InstantAckResult {
 
 export class TelephonyOutboxService {
 	public logger?: { info: (obj: unknown, msg?: string) => void; warn: (obj: unknown, msg?: string) => void; error: (obj: unknown, msg?: string) => void } | undefined;
+	private readonly defaultSsrfOptions?: ValidateSsrfRecordingUrlOptions | undefined;
 
 	constructor(
 		logger?: { info: (obj: unknown, msg?: string) => void; warn: (obj: unknown, msg?: string) => void; error: (obj: unknown, msg?: string) => void },
+		options?: { ssrfValidationOptions?: ValidateSsrfRecordingUrlOptions | undefined },
 	) {
 		this.logger = logger;
+		this.defaultSsrfOptions = options?.ssrfValidationOptions;
 		this.registerOutboxWorker();
 	}
 
@@ -408,6 +411,7 @@ export class TelephonyOutboxService {
 	 */
 	public async processTelephonyWebhook(
 		payload: TelephonyWebhookJobPayload,
+		options?: { ssrfValidationOptions?: ValidateSsrfRecordingUrlOptions | undefined },
 	): Promise<void> {
 		const {
 			organizationId,
@@ -583,6 +587,7 @@ export class TelephonyOutboxService {
 					callerPhone,
 					callId: callId || "",
 					recordingUrl: recordingUrl || "",
+					ssrfValidationOptions: options?.ssrfValidationOptions ?? this.defaultSsrfOptions,
 					durationSeconds,
 					transcriptionSnippet: transcriptionSnippet || null,
 					matchedPatient: matchedPatient || null,

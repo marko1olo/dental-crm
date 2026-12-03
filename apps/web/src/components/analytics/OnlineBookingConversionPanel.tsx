@@ -30,20 +30,33 @@ export function OnlineBookingConversionPanel() {
 	} = useOnlineBookingData();
 
 	return (
-		<div className="space-y-4" data-testid="online-booking-conversion-panel">
+		<div className="space-y-4 max-md:pb-24" data-testid="online-booking-conversion-panel">
 			<OnlineBookingHeader period={period} onPeriodChange={setPeriod} />
 
 			<OnlineBookingKpiCards onlineSummary={onlineSummary} comparison={comparison} />
 
 			<DenteSegmented
 				options={[
-					{ value: "self_booking", label: `Каналы онлайн-самозаписи (${channels.length})` },
-					{ value: "admin_comparison", label: "Онлайн и Администраторы (АТС)" },
-					{ value: "funnel", label: "Воронка конверсии виджета" },
+					{
+						value: "self_booking",
+						label: `Каналы онлайн-самозаписи (${channels.length})`,
+						shortLabel: `Каналы (${channels.length})`,
+					},
+					{
+						value: "admin_comparison",
+						label: "Онлайн и Администраторы (АТС)",
+						shortLabel: "Онлайн и АТС",
+					},
+					{
+						value: "funnel",
+						label: "Воронка конверсии виджета",
+						shortLabel: "Воронка",
+					},
 				]}
 				value={activeTab}
 				onChange={setActiveTab}
 				size="sm"
+				className="max-md:flex-wrap max-md:w-full"
 				ariaLabel="Разделы онлайн-записи"
 			/>
 

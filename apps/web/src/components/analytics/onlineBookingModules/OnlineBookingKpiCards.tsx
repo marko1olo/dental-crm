@@ -16,13 +16,13 @@ export function OnlineBookingKpiCards({
 	comparison,
 }: OnlineBookingKpiCardsProps) {
 	return (
-		<div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-			<div className="p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-1">
+		<div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3">
+			<div className="p-2.5 sm:p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-1">
 				<div className="flex items-center justify-between text-xs text-[var(--muted)]">
 					<span>Доля самозаписи</span>
-					<Bot size={16} className="text-[var(--teal)]" />
+					<Bot size={16} className="text-[var(--teal)] shrink-0" />
 				</div>
-				<div className="text-2xl font-extrabold text-[var(--ink)]">
+				<div className="text-xl sm:text-2xl font-extrabold text-[var(--ink)] tabular-nums">
 					{comparison.onlineSharePercent}%
 				</div>
 				<p className="text-xs text-[var(--muted)] m-0">
@@ -30,12 +30,12 @@ export function OnlineBookingKpiCards({
 				</p>
 			</div>
 
-			<div className="p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-1">
+			<div className="p-2.5 sm:p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-1">
 				<div className="flex items-center justify-between text-xs text-[var(--muted)]">
 					<span>Конверсия виджета</span>
-					<TrendingUp size={16} className="text-[var(--teal)]" />
+					<TrendingUp size={16} className="text-[var(--teal)] shrink-0" />
 				</div>
-				<div className="text-2xl font-extrabold text-[var(--teal)]">
+				<div className="text-xl sm:text-2xl font-extrabold text-[var(--teal)] tabular-nums">
 					{Number.isFinite(onlineSummary.conversionRatePercent)
 						? onlineSummary.conversionRatePercent.toFixed(1)
 						: "0.0"}%
@@ -45,12 +45,12 @@ export function OnlineBookingKpiCards({
 				</p>
 			</div>
 
-			<div className="p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-1">
+			<div className="p-2.5 sm:p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-1">
 				<div className="flex items-center justify-between text-xs text-[var(--muted)]">
 					<span>Доходимость (Явка)</span>
-					<UserCheck size={16} className="text-[var(--teal)]" />
+					<UserCheck size={16} className="text-[var(--teal)] shrink-0" />
 				</div>
-				<div className="text-2xl font-extrabold text-[var(--ink)]">
+				<div className="text-xl sm:text-2xl font-extrabold text-[var(--ink)] tabular-nums">
 					{Number.isFinite(onlineSummary.attendanceRatePercent)
 						? onlineSummary.attendanceRatePercent.toFixed(1)
 						: "0.0"}%
@@ -62,12 +62,12 @@ export function OnlineBookingKpiCards({
 				</p>
 			</div>
 
-			<div className="p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-1">
+			<div className="p-2.5 sm:p-3.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] space-y-1">
 				<div className="flex items-center justify-between text-xs text-[var(--muted)]">
 					<span>Выручка от самозаписи</span>
-					<DollarSign size={16} className="text-[var(--teal)]" />
+					<DollarSign size={16} className="text-[var(--teal)] shrink-0" />
 				</div>
-				<div className="text-2xl font-extrabold text-[var(--ink)]">
+				<div className="text-xl sm:text-2xl font-extrabold text-[var(--ink)] tabular-nums">
 					{formatKopecksRu(onlineSummary.totalRevenueKopecks)}
 				</div>
 				<p className="text-xs text-[var(--muted)] m-0">

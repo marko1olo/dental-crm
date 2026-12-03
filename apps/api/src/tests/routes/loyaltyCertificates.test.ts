@@ -193,8 +193,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 				id: INVOICE_ID,
 				organizationId: ORG_ID,
 				patientId: PATIENT_ID,
-				totalAmountRub: 2000,
-				totalRub: "2000",
+				totalPriceKopecks: 200000,
 				status: "issued",
 			});
 		});
@@ -441,9 +440,7 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 				id: spoofInvoiceId,
 				organizationId: ORG_ID,
 				patientId: PATIENT_ID,
-				totalPriceKopecks: 120000n, // 1 200 ₽
-				totalAmountRub: 1200,
-				totalRub: "1200.00",
+				totalPriceKopecks: 120000, // 1 200 ₽
 				status: "issued",
 			});
 		});
@@ -467,5 +464,42 @@ describe("Loyalty Gift Certificates — Statutory 54-FZ & Luhn Modulo-10 Integra
 		assert.equal(redeemSpoofBody.redeemedAmountRub, 1200, "Сервер обязан списать сумму реального счета (1200), игнорируя invoiceAmountRub");
 		assert.equal(redeemSpoofBody.newBalanceRub, 2800);
 		assert.equal(redeemSpoofBody.invoicePaid, true);
+	});
+
+	test("8. GET /api/loyalty/family/:patientId возвращает 200 OK { group: null, members: [] } при отсутствии семьи и 404 для чужого/несуществующего пациента", async () => {
+		if (!databaseAvailable) return;
+
+		const soloPatientId = fixtureUuid(NAMESPACE, 88);
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(patients)
+				.values({
+					id: soloPatientId,
+					organizationId: ORG_ID,
+					fullName: "Одиночный Пациент Без Семьи",
+					phone: "+79050008899",
+					status: "active",
+				})
+				.onConflictDoNothing();
+		});
+
+		const emptyFamilyRes = await app.inject({
+			method: "GET",
+			url: `/api/loyalty/family/${soloPatientId}`,
+			headers: ORG_HEADERS,
+		});
+		assert.equal(emptyFamilyRes.statusCode, 200, emptyFamilyRes.body);
+		const emptyFamilyBody = emptyFamilyRes.json();
+		assert.equal(emptyFamilyBody.hasFamilyGroup, false);
+		assert.equal(emptyFamilyBody.group, null);
+		assert.deepEqual(emptyFamilyBody.members, []);
+
+		const missingPatientId = fixtureUuid(NAMESPACE, 999);
+		const missingRes = await app.inject({
+			method: "GET",
+			url: `/api/loyalty/family/${missingPatientId}`,
+			headers: ORG_HEADERS,
+		});
+		assert.equal(missingRes.statusCode, 404);
 	});
 });

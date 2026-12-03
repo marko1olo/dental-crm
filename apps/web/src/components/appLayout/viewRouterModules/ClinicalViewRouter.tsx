@@ -107,12 +107,12 @@ export function ClinicalViewRouter({
 			<WorkspaceRouteErrorBoundary view="visit" label={viewLabels.visit} panelClassName="visit-panel border-0 bg-transparent p-0 shadow-none" panelId="visit">
 				{perspective === "orthodontic" ? (
 					<Suspense fallback={<ClinicalViewSkeleton title="Ортодонтическая карта" />}>
-						<OrthodonticsStudioModal key={targetPatientId || "empty"} {...orthoProps} />
+						<OrthodonticsStudioModal key={`ortho:${targetPatientId || "empty"}`} {...orthoProps} />
 					</Suspense>
 				) : perspective === "presentation" ? (
 					<Suspense fallback={<ClinicalViewSkeleton title="План лечения" />}>
 						<TreatmentPlanStudioModal
-							key={patientId || "draft"}
+							key={`tp:${patientId || "draft"}`}
 							isOpen={true}
 							onClose={() => {
 								if (typeof window !== "undefined") {

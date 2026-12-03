@@ -56,9 +56,13 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 			if (!patient) return reply.status(404).send({ message: "Пациент не найден" });
 
 			if (!patient.familyGroupId) {
-				return reply.status(404).send({
+				return reply.status(200).send({
 					hasFamilyGroup: false,
-					message: "Пациент не состоит в семейной группе",
+					group: null,
+					familyGroupId: null,
+					familyName: null,
+					totalPooledPoints: 0,
+					members: [],
 				});
 			}
 
@@ -67,6 +71,17 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 				.from(familyGroups)
 				.where(and(eq(familyGroups.organizationId, orgId), eq(familyGroups.id, patient.familyGroupId)))
 				.limit(1);
+
+			if (!family) {
+				return reply.status(200).send({
+					hasFamilyGroup: false,
+					group: null,
+					familyGroupId: null,
+					familyName: null,
+					totalPooledPoints: 0,
+					members: [],
+				});
+			}
 
 			const membersList = await tx
 				.select({
@@ -104,10 +119,15 @@ export async function registerLoyaltyFamilyRoutes(app: FastifyInstance) {
 
 			return reply.send({
 				hasFamilyGroup: true,
-				familyGroupId: family?.id ?? patient.familyGroupId,
-				familyName: family?.name ?? `Семья (${patient.fullName})`,
+				group: {
+					id: family.id,
+					name: family.name,
+					headPatientId: family.headPatientId,
+				},
+				familyGroupId: family.id,
+				familyName: family.name ?? `Семья (${patient.fullName})`,
 				totalPooledPoints: totalPoints,
-				sponsorPatientId: family?.headPatientId ?? cleanPatientId,
+				sponsorPatientId: family.headPatientId ?? cleanPatientId,
 				sponsorFullName: patient.fullName,
 				members,
 			});

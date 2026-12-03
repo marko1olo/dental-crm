@@ -34,6 +34,43 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		return rect.width > 2 && rect.height > 2 && rect.bottom > 0 && rect.right > 0 && rect.top < vh && rect.left < vw;
 	};
 
+	const getEffectiveZIndex = (el) => {
+		let cur = el;
+		let maxZ = 0;
+		while (cur && cur instanceof Element) {
+			const st = window.getComputedStyle(cur);
+			const z = Number.parseInt(st.zIndex, 10);
+			if (st.position !== "static" && Number.isFinite(z) && z > maxZ) {
+				maxZ = z;
+			}
+			cur = cur.parentElement;
+		}
+		return maxZ;
+	};
+
+	const activeDialogCandidates = [...document.querySelectorAll("[role='dialog'], .modal-card, .studio-modal, .bottom-sheet-surface")].filter(isVisible);
+	const topDialogCandidates = activeDialogCandidates.filter((d) => !activeDialogCandidates.some((other) => other !== d && other.contains(d)));
+	const activeAriaModal =
+		[...topDialogCandidates]
+			.reverse()
+			.find(
+				(d) =>
+					d.getAttribute("aria-modal") === "true" ||
+					d.matches("[data-dente-modal-surface='true'], .studio-modal, .bottom-sheet-surface"),
+			) || null;
+	const activeModalZIndex = activeAriaModal ? Math.max(40, getEffectiveZIndex(activeAriaModal)) : 0;
+
+	const isOccludedByModal = (el) => {
+		if (!activeAriaModal || !el || !(el instanceof Element)) return false;
+		if (el === activeAriaModal || activeAriaModal.contains(el) || el.contains(activeAriaModal)) return false;
+		if (el.closest(".dente-popover-panel, [role='listbox'], [role='menu'], .dente-toast, .toast, [role='alert'], [role='status']")) {
+			return false;
+		}
+		return getEffectiveZIndex(el) < activeModalZIndex;
+	};
+
+	const isVisibleInActiveSurface = (el) => isVisible(el) && !isOccludedByModal(el);
+
 	const shortSelector = (el) => {
 		const tag = el.tagName.toLowerCase();
 		const id = el.id ? `#${el.id}` : "";
@@ -99,11 +136,12 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		return base;
 	};
 
-	const bodyText = document.body ? document.body.innerText : "";
+	const activeModalText = activeAriaModal ? (activeAriaModal.innerText || "") : "";
+	const bodyText = activeAriaModal ? activeModalText : (document.body ? document.body.innerText : "");
 
 	// 0. Splash / boot screen check (true splash blocking workspace, not hidden fallback text)
 	const bootEl = document.querySelector(".boot-state");
-	const bootVisible = bootEl ? isVisible(bootEl) : false;
+	const bootVisible = bootEl ? isVisibleInActiveSurface(bootEl) : false;
 	const hasMountedWorkspace = Boolean(document.querySelector("main, .workspace, [role='dialog'], .studio-modal, .auth-hub-card"));
 	const splashMatch = bodyText.match(/Загрузка системы\.\.\.|Загружаем рабочее место|Загрузка рабочего места|Инициализация DENTE/i);
 	const splashScreenDetected = Boolean(bootVisible || (splashMatch && (!hasMountedWorkspace || bodyText.trim().length < 220)));
@@ -113,7 +151,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 	const headerCandidates = document.querySelectorAll("header, nav, [role='tablist'], .topbar, .app-topbar, .page-header, .toolbar");
 	let maxTopChromeBottom = 0;
 	for (const el of headerCandidates) {
-		if (!isVisible(el)) continue;
+		if (!isVisibleInActiveSurface(el)) continue;
 		const rect = el.getBoundingClientRect();
 		if (rect.top < 260 && rect.width > vw * 0.4 && rect.height >= 24 && rect.height < 320) {
 			topChromeElements.push({
@@ -130,7 +168,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 	const textCandidates = document.querySelectorAll("button, a, span, div, p, h1, h2, h3, th, td, label");
 	for (const el of textCandidates) {
 		if (clippedTexts.length >= 25) break;
-		if (!isVisible(el)) continue;
+		if (!isVisibleInActiveSurface(el)) continue;
 		if (el.children.length > 2) continue;
 		const text = (el.textContent || "").replace(/\s+/g, " ").trim();
 		if (!text || text.length < 2) continue;
@@ -172,7 +210,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 
 	const interactiveEls = document.querySelectorAll("button, a[href], [role='button'], [role='tab'], input, select");
 	for (const el of interactiveEls) {
-		if (!isVisible(el)) continue;
+		if (!isVisibleInActiveSurface(el)) continue;
 		const rect = el.getBoundingClientRect();
 		const text = (el.textContent || el.getAttribute("aria-label") || el.getAttribute("placeholder") || "").replace(/\s+/g, " ").trim();
 		const style = window.getComputedStyle(el);
@@ -304,7 +342,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 	const inputIconOverlaps = [];
 	const inputs = document.querySelectorAll("input[type='text'], input[type='search'], input:not([type])");
 	for (const input of inputs) {
-		if (!isVisible(input)) continue;
+		if (!isVisibleInActiveSurface(input)) continue;
 		const parent = input.parentElement;
 		if (!parent) continue;
 		const svgs = parent.querySelectorAll("svg");
@@ -376,7 +414,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		}
 		const panels = document.querySelectorAll("div, section, aside, main, article, table, ul, form");
 		for (const el of panels) {
-			if (!isVisible(el)) continue;
+			if (!isVisibleInActiveSurface(el)) continue;
 			const style = window.getComputedStyle(el);
 			const bg = parseRgb(style.backgroundColor);
 			if (!bg) continue;
@@ -406,12 +444,12 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 	// 6b. Blank vertical top void above main table/list container
 	let blankTopVoidPx = 0;
 	const firstTable = document.querySelector("main table, .workspace table");
-	if (firstTable && isVisible(firstTable) && maxTopChromeBottom > 0) {
+	if (firstTable && isVisibleInActiveSurface(firstTable) && maxTopChromeBottom > 0) {
 		const tRect = firstTable.getBoundingClientRect();
 		const gap = Math.round(tRect.top - maxTopChromeBottom);
 		if (gap > 180) {
 			const hasContentBetween = [...document.querySelectorAll("main button, main h1, main h2, main input, main [role='tablist']")]
-				.filter(isVisible)
+				.filter(isVisibleInActiveSurface)
 				.some((el) => {
 					const r = el.getBoundingClientRect();
 					return r.top >= maxTopChromeBottom && r.bottom <= tRect.top - 10;
@@ -426,7 +464,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		"PIN", "FDI", "DSD", "MPR", "RVG", "XML", "СБП", "НДФЛ", "ДМС", "ДНЕЙ", "ККТ", "SMS",
 	]);
 	for (const labelEl of document.querySelectorAll("label, h1, h2, h3, th, p, span")) {
-		if (allCapsViolations.length >= 20 || !isVisible(labelEl)) continue;
+		if (allCapsViolations.length >= 20 || !isVisibleInActiveSurface(labelEl)) continue;
 		if (labelEl.children.length > 0) continue;
 		const txt = (labelEl.textContent || "").replace(/\s+/g, " ").trim();
 		if (txt.length < 6) continue;
@@ -456,7 +494,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 
 	const brokenImages = [];
 	for (const img of document.querySelectorAll("img")) {
-		if (!isVisible(img)) continue;
+		if (!isVisibleInActiveSurface(img)) continue;
 		if (img.complete && img.naturalWidth === 0 && brokenImages.length < 10) {
 			brokenImages.push({ src: (img.getAttribute("src") || "").slice(0, 80), selector: shortSelector(img) });
 		}
@@ -532,7 +570,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 	const codeOwners = new Map();
 	const rowSelectors = "tbody tr, .invoice-card, .order-card, [data-testid*='order-card'], [data-testid*='invoice-card']";
 	for (const row of document.querySelectorAll(rowSelectors)) {
-		if (!isVisible(row)) continue;
+		if (!isVisibleInActiveSurface(row)) continue;
 		const txt = (row.innerText || "").replace(/\s+/g, " ").trim();
 		const codes = txt.match(/\b(?:ЗТЛ|СЧ|АКТ|ДОГ)-[A-ZА-Я0-9-]{4,}\b/g);
 		if (!codes) continue;
@@ -548,9 +586,9 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 
 	const toolbarHeightMismatches = [];
 	for (const bar of document.querySelectorAll(".toolbar, .page-header, .modal-footer, [role='tablist']")) {
-		if (!isVisible(bar)) continue;
+		if (!isVisibleInActiveSurface(bar)) continue;
 		const btns = [...bar.querySelectorAll(":scope > button, :scope > div > button")].filter((b) => {
-			if (!isVisible(b)) return false;
+			if (!isVisibleInActiveSurface(b)) return false;
 			const r = b.getBoundingClientRect();
 			return r.height >= 20 && r.width >= 20;
 		});
@@ -568,7 +606,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 	}
 
 	for (const pill of document.querySelectorAll(".badge, [class*='chip'], [class*='pill'], span[class*='rounded-full']")) {
-		if (lowContrastControls.length >= 25 || !isVisible(pill)) continue;
+		if (lowContrastControls.length >= 25 || !isVisibleInActiveSurface(pill)) continue;
 		const txt = (pill.textContent || "").replace(/\s+/g, " ").trim();
 		if (txt.length < 2) continue;
 		const style = window.getComputedStyle(pill);
@@ -664,7 +702,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		const raw = (textNode.textContent || "").replace(/\s+/g, " ").trim();
 		if (raw.length < 2) continue;
 		const parentEl = textNode.parentElement;
-		if (!parentEl || !isVisible(parentEl) || parentEl.closest("svg, script, style, .sr-only")) continue;
+		if (!parentEl || !isVisibleInActiveSurface(parentEl) || parentEl.closest("svg, script, style, .sr-only")) continue;
 		try {
 			const range = document.createRange();
 			range.selectNodeContents(textNode);
@@ -712,7 +750,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 	const seenTypoKey = new Set();
 	const leafTypoBlocks = document.querySelectorAll("h1, h2, h3, h4, p, span, label, button, a, td, th");
 	for (const el of leafTypoBlocks) {
-		if (!isVisible(el) || el.closest("svg, .recharts-wrapper")) continue;
+		if (!isVisibleInActiveSurface(el) || el.closest("svg, .recharts-wrapper")) continue;
 		const txt = (el.textContent || "").replace(/\s+/g, " ").trim();
 		if (txt.length < 2) continue;
 		const hasChildTextEl = [...el.children].some((ch) => (ch.textContent || "").trim().length > 0);
@@ -773,7 +811,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		return Math.floor(deg / 30);
 	};
 	const cardRoots = [...document.querySelectorAll("section, article, [class*='card'], [class*='panel'], .rounded-2xl")].filter((el) => {
-		if (!isVisible(el)) return false;
+		if (!isVisibleInActiveSurface(el)) return false;
 		const r = el.getBoundingClientRect();
 		return r.width >= 160 && r.width <= vw * 0.85 && r.height >= 80;
 	});
@@ -783,7 +821,7 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 		let maxBorderNest = 0;
 		const innerEls = card.querySelectorAll("div, button, a, span");
 		for (const inner of innerEls) {
-			if (!isVisible(inner)) continue;
+			if (!isVisibleInActiveSurface(inner)) continue;
 			const st = window.getComputedStyle(inner);
 			const bg = parseRgba(st.backgroundColor);
 			if (bg && bg.a >= 0.45) {

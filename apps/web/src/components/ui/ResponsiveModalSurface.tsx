@@ -20,6 +20,7 @@ export interface ResponsiveModalSurfaceProps {
 	readonly open: boolean;
 	readonly onClose: () => void;
 	readonly title: string;
+	readonly mobileTitle?: string | undefined;
 	readonly subtitle?: string | undefined;
 	readonly size?: ResponsiveModalSize | undefined;
 	readonly mobilePresentation?: "bottom-sheet" | "fullscreen-sheet" | undefined;
@@ -56,6 +57,7 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 	open,
 	onClose,
 	title,
+	mobileTitle,
 	subtitle,
 	size = "md",
 	mobilePresentation = "bottom-sheet",
@@ -247,18 +249,25 @@ export const ResponsiveModalSurface: React.FC<ResponsiveModalSurfaceProps> = ({
 				</div>
 
 				{/* Single-row modal header with strictly ONE [X] close button */}
-				<div className="h-14 px-6 border-b border-[var(--line)] shrink-0 flex items-center justify-between gap-3 max-md:px-4">
+				<div className="min-h-14 py-2.5 px-6 border-b border-[var(--line)] shrink-0 flex items-center justify-between gap-3 max-md:px-4">
 					<div className="min-w-0 flex-1 order-1">
 						<h2
 							id={titleId}
-							className="m-0 text-base font-semibold leading-snug text-[var(--ink)] truncate"
+							className="m-0 text-base max-md:text-[15px] font-semibold leading-snug text-[var(--ink)] break-words"
 						>
-							{title}
+							{mobileTitle ? (
+								<>
+									<span className="max-md:hidden">{title}</span>
+									<span className="hidden max-md:inline">{mobileTitle}</span>
+								</>
+							) : (
+								title
+							)}
 						</h2>
 						{subtitle ? (
 							<p
 								id={subtitleId}
-								className="m-0 text-xs leading-4 text-[var(--ink-muted)] truncate"
+								className="m-0 text-xs leading-4 text-[var(--ink-muted)] break-words"
 							>
 								{subtitle}
 							</p>
