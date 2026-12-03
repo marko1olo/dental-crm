@@ -17,7 +17,7 @@ export function TreatmentPlanSheetPage2({
 				<div className="a4-running-header">
 					<span>{cl.legalName || cl.name} · План лечения</span>
 					<span>
-						Пациент: {treatmentPlanData.patient.fullName} · Лист 2 из 2
+						Пациент: {treatmentPlanData.patient.fullName} · Раздел 2
 					</span>
 				</div>
 
@@ -39,7 +39,7 @@ export function TreatmentPlanSheetPage2({
 						}}
 					>
 						<div>ВСЕГО ПО ПЛАНУ ЛЕЧЕНИЯ:</div>
-						<div>
+						<div className="dente-print-money">
 							{formatRubles(treatmentPlanData.totalCostWithDiscountRub)} руб.
 						</div>
 					</div>
@@ -104,7 +104,7 @@ export function TreatmentPlanSheetPage2({
 					План комплексного лечения — Пациент:{" "}
 					{treatmentPlanData.patient.fullName}
 				</span>
-				<span>Лист 2 из 2</span>
+				<span>Раздел 2 · Итоги и согласование</span>
 			</div>
 		</section>
 	);

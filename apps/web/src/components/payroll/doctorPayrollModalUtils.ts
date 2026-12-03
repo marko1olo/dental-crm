@@ -6,6 +6,7 @@ import {
 	type DoctorPayrollSummary,
 	type PayrollServiceOrder,
 } from "./payrollCatalogData";
+import { DentePrintEngine } from "../print/DentePrintEngine";
 import {
 	basisPointsFromPercent,
 	computeEffectiveDoctorBaseAfterRefund,
@@ -78,13 +79,10 @@ export function printDoctorPayslip(
 	clinicName: string
 ): void {
 	const html = generateDoctorPayslipA5Html(calc, doctor, clinicName);
-	const win = window.open("", "_blank");
-	if (win) {
-		win.document.write(html);
-		win.document.close();
-		win.focus();
-		setTimeout(() => win.print(), 250);
-	}
+	DentePrintEngine.printHtml(html, {
+		iframeId: "dente-doctor-payslip-print-iframe",
+		title: `Расчётный лист — ${doctor.name}`,
+	});
 }
 
 export function copyPayslipToClipboard(

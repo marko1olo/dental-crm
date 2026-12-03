@@ -6,6 +6,7 @@
 
 import { type ChairsideShiftEarningsSummary, generateDoctorEarningsPayslipHtml } from "@dental/shared";
 import { showToast } from "../../GlobalToast.js";
+import { DentePrintEngine } from "../../print/DentePrintEngine.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 
 export function printShiftPayslip(
@@ -35,15 +36,10 @@ export function printShiftPayslip(
 			netPayoutRub: Math.round(summary.totalEarnedPayoutRub * 0.87),
 		});
 
-		const printWin = window.open("", "_blank");
-		if (printWin) {
-			printWin.document.write(html);
-			printWin.document.close();
-			printWin.focus();
-			setTimeout(() => {
-				printWin.print();
-			}, 250);
-		}
+		DentePrintEngine.printHtml(html, {
+			iframeId: "dente-shift-payslip-print-iframe",
+			title: "Расчётный лист за смену",
+		});
 		showToast("Расчет зарплаты за смену отправлен на печать", "info");
 	} catch (err: unknown) {
 		clientLogger.error("[shiftPrintUtils] Print payslip error:", err);

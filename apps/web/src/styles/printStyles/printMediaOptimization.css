@@ -6,12 +6,21 @@
 @media print {
 	@page {
 		size: A4 portrait;
-		margin: 15mm 10mm 15mm 20mm;
+		margin: 14mm 14mm 16mm 18mm;
 	}
 
 	html, body, #root {
+		--bg: #ffffff;
+		--paper: #ffffff;
+		--paper-strong: #ffffff;
+		--paper-soft: #f9fafb;
+		--ink: #111827;
+		--ink-2: #374151;
+		--ink-muted: #4b5563;
+		--muted: #4b5563;
+		--line: #d1d5db;
 		background: #ffffff !important;
-		color: #000000 !important;
+		color: #111827 !important;
 		color-scheme: light !important;
 		height: auto !important;
 		min-height: 0 !important;
@@ -80,19 +89,19 @@
 		gap: 0 !important;
 	}
 
-	/* 4. Листы формата А4 (210×297 мм) */
+	/* 4. Листы формата А4 (210×297 мм, нулевые двойные поля: поля задаёт @page) */
 	.pro-a4-physical-sheet, .pro-a4-page-sheet, .dente-a4-paper-sheet,
 	.fast-print-a4-sheet, .partisan-insert-sheet, .premium-doc-sheet {
 		width: 100% !important;
-		min-height: 297mm !important;
+		min-height: 0 !important;
 		height: auto !important;
 		max-width: none !important;
 		box-shadow: none !important;
 		margin: 0 !important;
-		padding: 15mm 10mm 15mm 20mm !important;
+		padding: 0 !important;
 		border: none !important;
 		background: #ffffff !important;
-		color: #000000 !important;
+		color: #111827 !important;
 		page-break-after: always !important;
 		break-after: page !important;
 		box-sizing: border-box !important;

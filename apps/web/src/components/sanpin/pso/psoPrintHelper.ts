@@ -2,6 +2,7 @@ import type { PsoCleaningLog } from "@dental/shared";
 import { generateStatutoryPsoForm366PrintHtml, STATUTORY_PSO_REAGENTS } from "../sanpinAzopyramEngine";
 import { showToast } from "../../GlobalToast";
 import type { SanpinAppLogicContext } from "../sanpinConsolidatedExportHelpers";
+import { DentePrintEngine } from "../../print/DentePrintEngine";
 
 export function printPsoJournal(
 	logs: readonly PsoCleaningLog[],
@@ -40,11 +41,9 @@ export function printPsoJournal(
 		records: recordsToPrint,
 	});
 
-	const printWin = window.open("", "_blank");
-	if (printWin) {
-		printWin.document.write(html);
-		printWin.document.close();
-		setTimeout(() => printWin.print(), 500);
-	}
+	DentePrintEngine.printHtml(html, {
+		iframeId: "dente-sanpin-pso-print-iframe",
+		title: "Журнал контроля предстерилизационной очистки",
+	});
 	showToast("Сформирован журнал контроля предстерилизационной очистки для печати", "success");
 }

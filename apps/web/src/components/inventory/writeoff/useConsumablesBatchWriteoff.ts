@@ -16,6 +16,7 @@ import {
 	type MaterialWriteoffTier,
 } from "@dental/shared";
 import { showToast } from "../../GlobalToast.js";
+import { DentePrintEngine } from "../../print/DentePrintEngine.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { useInventoryStore } from "../../../store/inventoryStore.js";
 import { useShallow } from "zustand/react/shallow";
@@ -327,8 +328,6 @@ export function useConsumablesBatchWriteoff({
 	};
 
 	const handlePrintAct = () => {
-		const printWin = window.open("", "_blank");
-		if (!printWin) return;
 		const actText = formatClinicalMaterialWriteoffAct(twoLevelWriteoff);
 		const rowsHtml = data.consumablesSummary.map((c, i) => `
 			<tr>
@@ -339,10 +338,13 @@ export function useConsumablesBatchWriteoff({
 				<td style="border:1px solid #cbd5e1;padding:6px;text-align:center;">${c.currentStock}</td>
 				<td style="border:1px solid #cbd5e1;padding:6px;text-align:center;color:${c.isOverdraft ? "#b45309" : "#0f172a"};">${c.projectedStock}${c.isOverdraft ? " (овердрафт)" : ""}</td>
 			</tr>`).join("");
-		printWin.document.write(`<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"/><title>Акт списания материалов — ${data.date}</title>
+		const html = `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"/><title>Акт списания материалов — ${data.date}</title>
 			<style>body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;padding:24px;color:#0f172a}table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13px}th{background:#f8fafc;border:1px solid #cbd5e1;padding:8px}pre{background:#f8fafc;border:1px solid #e2e8f0;padding:12px;border-radius:8px;font-size:11px;white-space:pre-wrap}.footer{margin-top:32px;display:flex;justify-content:space-between;font-size:13px}</style>
-			</head><body><h2>Акт 2-уровневого списания материалов смены (${data.date})</h2><p style="font-size:13px;color:#64748b">Завершено приёмов: <strong>${data.shiftStats.completedVisitsCount}</strong></p><table><thead><tr><th>№</th><th>Материал</th><th>Ед.</th><th>Списано</th><th>Было</th><th>Остаток</th></tr></thead><tbody>${rowsHtml}</tbody></table><pre>${actText}</pre><div class="footer"><div>Отпустил со склада: _________</div><div>Принял в кабинете: _________</div></div><script>window.onload=function(){window.print();};</script></body></html>`);
-		printWin.document.close();
+			</head><body><h2>Акт 2-уровневого списания материалов смены (${data.date})</h2><p style="font-size:13px;color:#64748b">Завершено приёмов: <strong>${data.shiftStats.completedVisitsCount}</strong></p><table><thead><tr><th>№</th><th>Материал</th><th>Ед.</th><th>Списано</th><th>Было</th><th>Остаток</th></tr></thead><tbody>${rowsHtml}</tbody></table><pre>${actText}</pre><div class="footer"><div>Отпустил со склада: _________</div><div>Принял в кабинете: _________</div></div></body></html>`;
+		DentePrintEngine.printHtml(html, {
+			iframeId: "dente-writeoff-act-print-iframe",
+			title: `Акт списания материалов — ${data.date}`,
+		});
 	};
 
 	const handleQuickCarpules = async () => {

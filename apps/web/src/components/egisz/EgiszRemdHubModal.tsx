@@ -10,6 +10,7 @@ import React from "react";
 import { createPortal } from "react-dom";
 import { AlertCircle } from "lucide-react";
 import { showToast } from "../GlobalToast";
+import { DentePrintEngine } from "../print/DentePrintEngine";
 import { generateEgiszXmlFilename, generateFnsTaxXmlFilename, validateXmlStructure } from "./egiszRemdEngine";
 import type { RemdDocumentRecord } from "./egiszJournalData";
 import { useEgiszRemdState } from "./useEgiszRemdState";
@@ -51,8 +52,10 @@ export const EgiszRemdHubModal: React.FC<EgiszRemdHubModalProps> = ({
 	};
 
 	const handlePrint = () => {
-		const win = window.open("", "_blank");
-		if (win) { win.document.write(state.printableHtml); win.document.close(); win.focus(); setTimeout(() => win.print(), 300); }
+		DentePrintEngine.printHtml(state.printableHtml, {
+			iframeId: "dente-egisz-remd-print-iframe",
+			title: "Медицинский документ",
+		});
 	};
 
 	const handleDownloadXml = () => {

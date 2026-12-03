@@ -1,7 +1,8 @@
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import React from "react";
 import { renderToString } from "react-dom/server";
+import { denteQueryClient, resetDenteQueryPersistenceForTests } from "../../../lib/queryClient.js";
 import {
 	ProfessionalDocumentA4Sheet,
 	type ProfessionalA4DocumentTab,
@@ -271,8 +272,45 @@ describe("Professional A4 Document Sheet & Preview Modal (SSR Safe Tests)", () =
 		assert.ok(html.includes("Блок информированного согласования плана лечения пациентом"));
 		assert.ok(html.includes("ПЛАН СОГЛАСОВАЛ (ПАЦИЕНТ)"));
 		assert.ok(html.includes("с планом, сроками и стоимостью согласен"));
-		assert.ok(html.includes("Лист 1 из 2"));
-		assert.ok(html.includes("Лист 2 из 2"));
+		assert.ok(html.includes("Раздел 1 · Этапы и калькуляция"));
+		assert.ok(html.includes("Раздел 2 · Итоги и согласование"));
+		assert.ok(!html.includes("Лист 1 из 2"), "Multi-page treatment plan must not hardcode Лист 1 из 2");
+	});
+
+	it("renders all 32 services across 4 stages without stages.slice truncation", () => {
+		const largeStages = Array.from({ length: 4 }, (_, stageIdx) => ({
+			stageNumber: stageIdx + 1,
+			stageName: `Этап ${stageIdx + 1}. Расширенная реабилитация`,
+			stageTiming: `${stageIdx + 1} неделя`,
+			plannedServices: Array.from({ length: 8 }, (__, srvIdx) => ({
+				name: `Клиническая процедура #${stageIdx * 8 + srvIdx + 1}`,
+				toothOrArea: String(11 + srvIdx),
+				timing: `${srvIdx + 1}-й визит`,
+				priceRub: 4500,
+			})),
+			stageTotalRub: 36000,
+		}));
+		const largePlan: A4DocumentTreatmentPlanData = {
+			...mockTreatmentPlanData,
+			approvedVariantName: "",
+			stages: largeStages,
+			totalCostWithoutDiscountRub: 144000,
+			totalCostWithDiscountRub: 144000,
+		};
+		const html = renderToString(
+			<ProfessionalDocumentA4Sheet
+				activeTab="treatment_plan"
+				contractData={mockContractData}
+				actData={mockActData}
+				treatmentPlanData={largePlan}
+				consentData={mockConsentData}
+				personalDataConsent={mockPersonalDataConsent}
+				medicalCardData={mockMedicalCardData}
+			/>,
+		);
+		assert.ok(html.includes("Этап 4. Расширенная реабилитация"));
+		assert.ok(html.includes("Клиническая процедура #32"));
+		assert.ok(html.includes("ЧЕРНОВИК"));
 	});
 
 	it("renders Tab 4 (Informed Consent) with exactly 2 discrete A4 sheets and art. 20 323-FZ", () => {
@@ -385,5 +423,10 @@ describe("Professional A4 Document Sheet & Preview Modal (SSR Safe Tests)", () =
 
 		assert.ok(html.includes("documents-studio-modal"));
 		assert.ok(html.includes("Распечатать") || html.includes("Печать бланка А4"));
+	});
+
+	after(() => {
+		denteQueryClient.clear();
+		resetDenteQueryPersistenceForTests();
 	});
 });

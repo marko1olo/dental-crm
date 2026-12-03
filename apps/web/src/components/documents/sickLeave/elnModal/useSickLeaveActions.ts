@@ -7,6 +7,7 @@ import {
 	generateEmrDiarySnippet
 } from "../sickLeaveElnEngine";
 import { showToast } from "../../../GlobalToast";
+import { DentePrintEngine } from "../../../print/DentePrintEngine";
 
 interface UseSickLeaveActionsParams {
 	formState: SickLeaveFormState;
@@ -55,13 +56,10 @@ export function useSickLeaveActions({
 
 	const handlePrintMemo = () => {
 		const html = generateSickLeavePatientMemoHtml(formState, patientData);
-		const printWin = window.open('', '_blank');
-		if (printWin) {
-			printWin.document.write(html);
-			printWin.document.close();
-			printWin.focus();
-			setTimeout(() => printWin.print(), 300);
-		}
+		DentePrintEngine.printHtml(html, {
+			iframeId: "dente-sick-leave-print-iframe",
+			title: "Справка о временной нетрудоспособности",
+		});
 		showToast("Справка о временной нетрудоспособности отправлена на печать", "success");
 	};
 

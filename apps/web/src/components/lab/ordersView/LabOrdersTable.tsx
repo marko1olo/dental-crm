@@ -2,6 +2,7 @@ import React, { useState, useMemo, useCallback } from "react";
 import { Truck, Printer, X, CheckSquare, Loader2, CheckCircle2, FlaskConical } from "lucide-react";
 import { escapeHtml, parseKopecks, rublesToKopecks, toExactKopecks } from "@dental/shared";
 import { DenteButton, DenteCard, DenteEmptyState, DenteMoney, DenteVirtualTable, type DenteVirtualColumn } from "../../ui/index.js";
+import { DentePrintEngine } from "../../print/DentePrintEngine.js";
 import { formatLabConstructionTitle, formatLabMaterial } from "../../../pages/LabOrdersPage";
 import { SHADE_SWATCH_MAP, type DentalLabOrderData } from "../labMath";
 import { formatLabOrderDisplayNumber } from "./constants";
@@ -130,13 +131,10 @@ export function LabOrdersTable(props: LabOrdersTableProps): React.JSX.Element {
 		const selectedOrders = orders.filter((o) => o.id && selectedIds.has(o.id));
 		if (selectedOrders.length === 0) return;
 		const html = generateBatchRegistryPrintHtml(selectedOrders);
-		const printWin = window.open("", "_blank");
-		if (printWin) {
-			printWin.document.write(html);
-			printWin.document.close();
-			printWin.focus();
-			setTimeout(() => printWin.print(), 250);
-		}
+		DentePrintEngine.printHtml(html, {
+			iframeId: "dente-lab-orders-print-iframe",
+			title: "Реестр заказ-нарядов в лабораторию",
+		});
 	}, [orders, selectedIds]);
 
 	const checkboxRef = React.useRef<HTMLInputElement>(null);

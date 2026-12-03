@@ -4,6 +4,7 @@
  */
 
 import { showToast } from "../../GlobalToast.js";
+import { DentePrintEngine } from "../../print/DentePrintEngine.js";
 
 export interface PrintStudyParams {
 	imageUrl: string;
@@ -19,12 +20,6 @@ export interface PrintStudyParams {
 export function printStudyForPatient(params: PrintStudyParams): void {
 	if (typeof window === "undefined" || !params.imageUrl) return;
 
-	const printWindow = window.open("", "_blank", "width=800,height=900");
-	if (!printWindow) {
-		showToast("Всплывающее окно заблокировано браузером", "error");
-		return;
-	}
-
 	const dateStr = new Date().toLocaleDateString("ru-RU", {
 		day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
 	});
@@ -35,8 +30,8 @@ export function printStudyForPatient(params: PrintStudyParams): void {
 	const html = `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8">
 <title>Рентген-снимок — ${patientText}</title>
 <style>
-  @page { size: A4 portrait; margin: 15mm; }
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; background: #ffffff; margin: 0; padding: 0; }
+  @page { size: A4 portrait; margin: 14mm 14mm 16mm 18mm; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111827; background: #ffffff; margin: 0; padding: 0; }
   .header { border-bottom: 2px solid #0d9488; padding-bottom: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-end; }
   .clinic-title { font-size: 18px; font-weight: 800; color: #0f766e; }
   .clinic-sub { font-size: 11px; color: #64748b; margin-top: 2px; }
@@ -55,11 +50,11 @@ export function printStudyForPatient(params: PrintStudyParams): void {
   <div class="patient-card"><div><strong>Пациент:</strong> ${patientText}</div><div><strong>Область:</strong> <span style="color:#0f766e;font-weight:bold;">${toothText}</span></div></div>
   <div class="image-wrapper"><img src="${params.imageUrl}" class="xray-img" alt="Рентген-снимок"></div>
   <div class="footer"><div>Медицинская карта приёма амбулаторного стоматологического пациента</div><div>Врач: <span class="signature-line"></span></div></div>
-  <script>window.onload = function() { setTimeout(function() { window.print(); }, 300); };</script>
 </body></html>`;
 
-	printWindow.document.open();
-	printWindow.document.write(html);
-	printWindow.document.close();
+	DentePrintEngine.printHtml(html, {
+		iframeId: "dente-imaging-study-print-iframe",
+		title: `Рентген-снимок — ${patientText}`,
+	});
 	showToast("Подготовка листа печати...", "info");
 }

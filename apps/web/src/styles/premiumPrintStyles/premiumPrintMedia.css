@@ -7,7 +7,7 @@
 @media print {
 	@page {
 		size: A4 portrait;
-		margin: 10mm 12mm;
+		margin: 14mm 14mm 16mm 18mm;
 	}
 
 	body > *:not(.print-layer) {
@@ -16,8 +16,11 @@
 
 	html,
 	body {
+		--bg: #ffffff;
+		--paper: #ffffff;
+		--ink: #111827;
 		background: #ffffff !important;
-		color: #000000 !important;
+		color: #111827 !important;
 		color-scheme: light !important;
 		height: auto !important;
 		overflow: visible !important;

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { rublesToKopecks } from "@dental/shared";
 import { showToast } from "../../GlobalToast.js";
+import { DentePrintEngine } from "../../print/DentePrintEngine.js";
 import type { InventoryItem } from "../useInventoryLogic.js";
 import {
 	type InventoryAuditTotals, type WarehouseAuditItemLine, type WarehouseInventoryAuditDocument,
@@ -60,9 +61,25 @@ export function useWarehouseInventoryState(
 		items: auditLines, organizationNameRu: "ООО «ДЕНТЕ КЛИНИК»", organizationOkpo: "", organizationInn: "7701987654",
 	}), [todayDate, organizationId, auditLines]);
 
-	const handlePrintStockCountSheet = () => { const w = window.open("", "_blank"); if (w) { w.document.write(generateInventoryAuditStatementHtml(currentDoc)); w.document.close(); w.focus(); setTimeout(() => w.print(), 300); } };
-	const handlePrintDiscrepancySheet = () => { const w = window.open("", "_blank"); if (w) { w.document.write(generateInventoryDiscrepancyStatementHtml(currentDoc)); w.document.close(); w.focus(); setTimeout(() => w.print(), 300); } };
-	const handlePrintWriteoffAct = () => { const a = generateTorg16ActFromInventory(currentDoc, `Списание ${currentDoc.documentNumber}`); const w = window.open("", "_blank"); if (w) { w.document.write(generateWarehouseWriteoffActHtml(a)); w.document.close(); w.focus(); setTimeout(() => w.print(), 300); } };
+	const handlePrintStockCountSheet = () => {
+		DentePrintEngine.printHtml(generateInventoryAuditStatementHtml(currentDoc), {
+			iframeId: "dente-inventory-audit-sheet-iframe",
+			title: "Инвентаризационная опись",
+		});
+	};
+	const handlePrintDiscrepancySheet = () => {
+		DentePrintEngine.printHtml(generateInventoryDiscrepancyStatementHtml(currentDoc), {
+			iframeId: "dente-inventory-discrepancy-sheet-iframe",
+			title: "Сличительная ведомость",
+		});
+	};
+	const handlePrintWriteoffAct = () => {
+		const a = generateTorg16ActFromInventory(currentDoc, `Списание ${currentDoc.documentNumber}`);
+		DentePrintEngine.printHtml(generateWarehouseWriteoffActHtml(a), {
+			iframeId: "dente-inventory-writeoff-act-iframe",
+			title: "Акт списания материалов",
+		});
+	};
 
 	// Клинические алиасы вместо советских форм Госкомстата ИНВ-3/ИНВ-19/ТОРГ-16
 	const handlePrintInv3 = handlePrintStockCountSheet;

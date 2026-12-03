@@ -134,12 +134,15 @@ export function downloadFnsTaxXmlFile(params: TaxDeductionCertificateParams): vo
 	const blob = new Blob([xmlContent], { type: "application/xml;charset=utf-8" });
 	const url = URL.createObjectURL(blob);
 	const a = document.createElement("a");
-	a.href = url;
-	a.download = fileName;
-	document.body.appendChild(a);
-	a.click();
-	document.body.removeChild(a);
-	URL.revokeObjectURL(url);
+	try {
+		a.href = url;
+		a.download = fileName;
+		document.body.appendChild(a);
+		a.click();
+	} finally {
+		a.remove();
+		URL.revokeObjectURL(url);
+	}
 }
 
 /**
@@ -150,12 +153,15 @@ export function downloadFnsNoMedoplXmlFile(params: TaxDeductionCertificateParams
 	const blob = new Blob([xmlContent], { type: "application/xml;charset=utf-8" });
 	const url = URL.createObjectURL(blob);
 	const a = document.createElement("a");
-	a.href = url;
-	a.download = fileName;
-	document.body.appendChild(a);
-	a.click();
-	document.body.removeChild(a);
-	URL.revokeObjectURL(url);
+	try {
+		a.href = url;
+		a.download = fileName;
+		document.body.appendChild(a);
+		a.click();
+	} finally {
+		a.remove();
+		URL.revokeObjectURL(url);
+	}
 }
 
 /**
@@ -166,12 +172,15 @@ export function downloadFnsBatchTaxXmlFile(batch: TaxDeductionBatchParams): void
 	const blob = new Blob([xmlContent], { type: "application/xml;charset=utf-8" });
 	const url = URL.createObjectURL(blob);
 	const a = document.createElement("a");
-	a.href = url;
-	a.download = fileName;
-	document.body.appendChild(a);
-	a.click();
-	document.body.removeChild(a);
-	URL.revokeObjectURL(url);
+	try {
+		a.href = url;
+		a.download = fileName;
+		document.body.appendChild(a);
+		a.click();
+	} finally {
+		a.remove();
+		URL.revokeObjectURL(url);
+	}
 }
 
 /**
@@ -182,12 +191,15 @@ export function downloadFnsBatchNoMedoplXmlFile(batch: TaxDeductionBatchParams):
 	const blob = new Blob([xmlContent], { type: "application/xml;charset=utf-8" });
 	const url = URL.createObjectURL(blob);
 	const a = document.createElement("a");
-	a.href = url;
-	a.download = fileName;
-	document.body.appendChild(a);
-	a.click();
-	document.body.removeChild(a);
-	URL.revokeObjectURL(url);
+	try {
+		a.href = url;
+		a.download = fileName;
+		document.body.appendChild(a);
+		a.click();
+	} finally {
+		a.remove();
+		URL.revokeObjectURL(url);
+	}
 }
 
 /**

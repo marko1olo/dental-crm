@@ -7,8 +7,9 @@
  * На смартфонах закреплен в нижней трети экрана (Apple HIG Natural Thumb Zone).
  */
 
-import React from "react";
-import { Download, Printer, Send, Zap, FileText, CheckCircle2 } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Download, MoreHorizontal, Printer, Send, Zap, FileText, CheckCircle2 } from "lucide-react";
 import { DenteButton } from "../../ui/index.js";
 import type { DocumentPackageKey } from "../../consents/consentCatalogData";
 
@@ -37,36 +38,56 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 }) => {
 	const isTax = activePackage === "tax_certificate";
 	const isConsent = activePackage === "informed_consent";
+	const [isMoreOpen, setIsMoreOpen] = useState(false);
+	const [menuAnchorRect, setMenuAnchorRect] = useState<{ bottom: number; right: number } | null>(null);
+	const moreButtonRef = useRef<HTMLButtonElement | null>(null);
+	const moreMenuRef = useRef<HTMLDivElement | null>(null);
+
+	const hasMobileMoreActions = Boolean(
+		onDownloadTxt || onSendMessenger || (isTax && (onDownloadXml || onDownloadNoMedopl)),
+	);
+
+	useEffect(() => {
+		if (!isMoreOpen) return;
+		const handlePointerDown = (event: MouseEvent) => {
+			const target = event.target as Node | null;
+			if (
+				target &&
+				!moreButtonRef.current?.contains(target) &&
+				!moreMenuRef.current?.contains(target)
+			) {
+				setIsMoreOpen(false);
+			}
+		};
+		const handleKeyDown = (event: KeyboardEvent) => {
+			if (event.key === "Escape") {
+				setIsMoreOpen(false);
+			}
+		};
+		document.addEventListener("mousedown", handlePointerDown);
+		document.addEventListener("keydown", handleKeyDown);
+		return () => {
+			document.removeEventListener("mousedown", handlePointerDown);
+			document.removeEventListener("keydown", handleKeyDown);
+		};
+	}, [isMoreOpen]);
+
+	const handleToggleMore = () => {
+		if (!isMoreOpen && moreButtonRef.current) {
+			const rect = moreButtonRef.current.getBoundingClientRect();
+			setMenuAnchorRect({
+				bottom: window.innerHeight - rect.top + 8,
+				right: Math.max(12, window.innerWidth - rect.right),
+			});
+		}
+		setIsMoreOpen((prev) => !prev);
+	};
+
+	const portalTarget = typeof document !== "undefined" ? document.body : null;
 
 	return (
 		<footer className="dente-docs-footer-bar" data-testid="documents-studio-footer">
 			<div className="dente-docs-footer-secondary-actions flex items-center gap-2 sm:flex-wrap">
-				{onDownloadTxt && (
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="md"
-						onClick={onDownloadTxt}
-						leftIcon={<Download className="w-4 h-4" />}
-						title="Экспорт текста документа"
-					>
-						Экспорт
-					</DenteButton>
-				)}
-
-				{onSendMessenger && (
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="md"
-						onClick={onSendMessenger}
-						leftIcon={<Send className="w-4 h-4" />}
-						title="Отправить в мессенджер"
-					>
-						Мессенджер
-					</DenteButton>
-				)}
-
 				{isTax && onPrintBlank && (
 					<DenteButton
 						type="button"
@@ -77,7 +98,8 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 						leftIcon={<FileText className="w-4 h-4" />}
 						title="Распечатать чистый бланк справки для заполнения от руки"
 					>
-						Чистый бланк («________»)
+						<span className="hidden sm:inline">Чистый бланк («________»)</span>
+						<span className="sm:hidden">Чистый бланк</span>
 					</DenteButton>
 				)}
 
@@ -86,6 +108,7 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 						type="button"
 						variant="secondary"
 						size="md"
+						className="dente-docs-desktop-only-action"
 						onClick={onDownloadXml}
 						leftIcon={<Download className="w-4 h-4" />}
 						title="Выгрузить XML для отправки через оператора ТКС"
@@ -99,6 +122,7 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 						type="button"
 						variant="secondary"
 						size="md"
+						className="dente-docs-desktop-only-action"
 						onClick={onDownloadNoMedopl}
 						leftIcon={<Download className="w-4 h-4" />}
 						title="Скачать файл электронного реестра NO_MEDOPL (5.01)"
@@ -118,7 +142,7 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 						title="Распечатать чистый бланк согласия"
 					>
 						<span className="hidden sm:inline">Печать бланка А4 (Чистый бланк)</span>
-						<span className="sm:hidden">Чистый бланк А4</span>
+						<span className="sm:hidden">Чистый бланк</span>
 					</DenteButton>
 				)}
 
@@ -132,10 +156,111 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 						leftIcon={<CheckCircle2 className="w-4 h-4 text-[var(--primary)]" />}
 						title="Подтвердить наличие физического бумажного оригинала с подписью"
 					>
-						Подпись на бумаге
+						<span className="hidden sm:inline">Подпись на бумаге</span>
+						<span className="sm:hidden">На бумаге</span>
+					</DenteButton>
+				)}
+
+				{hasMobileMoreActions && (
+					<DenteButton
+						ref={moreButtonRef}
+						type="button"
+						variant="secondary"
+						size="md"
+						className="dente-docs-mobile-more-btn"
+						data-testid="btn-docs-mobile-more"
+						aria-haspopup="menu"
+						aria-expanded={isMoreOpen}
+						onClick={handleToggleMore}
+						leftIcon={<MoreHorizontal className="w-4 h-4" />}
+						title="Дополнительные действия"
+					>
+						Ещё
 					</DenteButton>
 				)}
 			</div>
+
+			{isMoreOpen &&
+				menuAnchorRect &&
+				portalTarget &&
+				createPortal(
+					<div
+						ref={moreMenuRef}
+						role="menu"
+						data-testid="docs-mobile-more-menu"
+						className="fixed z-[140] min-w-[210px] rounded-xl border border-[var(--line)] bg-[var(--paper-strong)] p-1.5 shadow-xl flex flex-col gap-1"
+						style={{
+							bottom: `${menuAnchorRect.bottom}px`,
+							right: `${menuAnchorRect.right}px`,
+						}}
+					>
+						{onDownloadTxt && (
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="md"
+								role="menuitem"
+								className="w-full justify-start min-h-[44px]"
+								leftIcon={<Download className="w-4 h-4" />}
+								onClick={() => {
+									setIsMoreOpen(false);
+									onDownloadTxt();
+								}}
+							>
+								Экспорт
+							</DenteButton>
+						)}
+						{onSendMessenger && (
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="md"
+								role="menuitem"
+								className="w-full justify-start min-h-[44px]"
+								leftIcon={<Send className="w-4 h-4" />}
+								onClick={() => {
+									setIsMoreOpen(false);
+									onSendMessenger();
+								}}
+							>
+								В мессенджер
+							</DenteButton>
+						)}
+						{isTax && onDownloadXml && (
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="md"
+								role="menuitem"
+								className="w-full justify-start min-h-[44px]"
+								leftIcon={<Download className="w-4 h-4" />}
+								onClick={() => {
+									setIsMoreOpen(false);
+									onDownloadXml();
+								}}
+							>
+								Выгрузить XML (ТКС)
+							</DenteButton>
+						)}
+						{isTax && onDownloadNoMedopl && (
+							<DenteButton
+								type="button"
+								variant="ghost"
+								size="md"
+								role="menuitem"
+								className="w-full justify-start min-h-[44px]"
+								leftIcon={<Download className="w-4 h-4" />}
+								onClick={() => {
+									setIsMoreOpen(false);
+									onDownloadNoMedopl();
+								}}
+							>
+								NO_MEDOPL (5.01)
+							</DenteButton>
+						)}
+					</div>,
+					portalTarget,
+				)}
 
 			<div className="dente-docs-footer-cta-container">
 				<DenteButton

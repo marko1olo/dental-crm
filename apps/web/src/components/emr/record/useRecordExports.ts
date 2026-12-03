@@ -42,24 +42,30 @@ export function useRecordExports({ formData, effectiveIsDraft, setCopiedToast }:
 		const blob = new Blob([generateMedicalRecordXmlCda(formData)], { type: "application/xml;charset=utf-8" });
 		const url = URL.createObjectURL(blob);
 		const link = document.createElement("a");
-		link.href = url;
-		link.download = `MedicalRecord_${formData.passport.medicalCardNumber}_EGISZ.xml`;
-		document.body.appendChild(link);
-		link.click();
-		document.body.removeChild(link);
-		URL.revokeObjectURL(url);
+		try {
+			link.href = url;
+			link.download = `MedicalRecord_${formData.passport.medicalCardNumber}_EGISZ.xml`;
+			document.body.appendChild(link);
+			link.click();
+		} finally {
+			link.remove();
+			URL.revokeObjectURL(url);
+		}
 	}, [formData]);
 
 	const handleExportJson = useCallback(() => {
 		const blob = new Blob([generateMedicalRecordJsonExport(formData)], { type: "application/json;charset=utf-8" });
 		const url = URL.createObjectURL(blob);
 		const link = document.createElement("a");
-		link.href = url;
-		link.download = `MedicalRecord_${formData.passport.medicalCardNumber}.json`;
-		document.body.appendChild(link);
-		link.click();
-		document.body.removeChild(link);
-		URL.revokeObjectURL(url);
+		try {
+			link.href = url;
+			link.download = `MedicalRecord_${formData.passport.medicalCardNumber}.json`;
+			document.body.appendChild(link);
+			link.click();
+		} finally {
+			link.remove();
+			URL.revokeObjectURL(url);
+		}
 	}, [formData]);
 
 	const handleCopyText = useCallback(() => {

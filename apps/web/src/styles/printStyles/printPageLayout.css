@@ -12,11 +12,11 @@
 	padding: 24px 16px 48px;
 	overflow-x: auto;
 	box-sizing: border-box;
-	background-color: var(--slate-100, #f1f5f9);
+	background-color: var(--paper-soft, #f6faf8);
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .pro-a4-paper-container {
-	background-color: #0b1120 !important;
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .pro-a4-paper-container {
+	background-color: var(--paper-soft, #172220);
 }
 
 .pro-a4-sheet-stack {
@@ -52,10 +52,10 @@
 .pro-a4-page-sheet {
 	width: 210mm;
 	min-height: 297mm;
-	height: 297mm;
+	height: auto;
 	max-width: 100%;
 	background: #ffffff !important;
-	color: #000000 !important;
+	color: #111827 !important;
 	color-scheme: light !important;
 	box-sizing: border-box;
 	margin: 0 auto 28px auto;

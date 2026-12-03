@@ -1,0 +1,503 @@
+/* ==========================================================================
+   DENTE SWISS PRINT KIT — A4 PRINTING & DARK MODE SHIELD (Wave F11-A)
+   CSS Layer 6: @layer overrides (imported in styles/index.css via layer(overrides))
+   - Zero double margins: @page owns physical margins; sheet padding = 0 in @media print
+   - Dark Mode Shield: 100% white paper (#ffffff) & ink (#111827) in screen preview and print
+   - Multi-page table pagination: height: auto, thead { display: table-header-group; }
+   - Draft watermark behind content (z-index: 0 vs z-index: 1) so sums stay readable
+   ========================================================================== */
+
+/* ── 1. SCREEN PREVIEW STAGE (NO #0b1120 BLUE IN DARK MODE) ──────────────── */
+
+.dente-a4-preview-stage,
+.pro-a4-viewport,
+.pro-a4-paper-container,
+.dente-docs-preview-area {
+	background-color: var(--paper-soft, #f6faf8);
+	color: var(--ink, #0f1e1b);
+}
+
+:is(
+	[data-theme="dark"],
+	[data-theme="night"],
+	[data-theme="oled"],
+	[data-theme="ocean"],
+	[data-theme="emerald"],
+	[data-theme="cyber_xray"],
+	html.dark,
+	.dark
+) :is(.dente-a4-preview-stage, .pro-a4-viewport, .pro-a4-paper-container, .dente-docs-preview-area) {
+	background-color: var(--paper-soft, #172220);
+	color: var(--ink, #e9f2ef);
+}
+
+/* ── 2. PHYSICAL WHITE A4 SHEET IN BOTH LIGHT & DARK THEMES ──────────────── */
+
+.dente-a4-doc,
+.print-paper-sheet,
+.pro-a4-physical-sheet,
+.pro-a4-page-sheet,
+.dente-a4-paper-sheet,
+.dente-a4-paper,
+.premium-doc-sheet,
+[data-paper-sheet] {
+	--paper: #ffffff;
+	--paper-strong: #ffffff;
+	--paper-soft: #f9fafb;
+	--elev: #ffffff;
+	--ink: #111827;
+	--ink-2: #374151;
+	--ink-muted: #4b5563;
+	--ink-secondary: #374151;
+	--muted: #4b5563;
+	--line: #d1d5db;
+	--line-strong: #9ca3af;
+	--print-brand: #0f766e;
+	background: #ffffff;
+	background-color: #ffffff;
+	color: #111827;
+	color-scheme: light;
+	box-sizing: border-box;
+	position: relative;
+}
+
+.dente-a4-doc,
+.pro-a4-page-sheet,
+.pro-a4-physical-sheet {
+	width: 210mm;
+	max-width: 100%;
+	min-height: 297mm;
+	height: auto;
+	margin: 0 auto 24px auto;
+	padding: 14mm 14mm 16mm 18mm;
+	box-shadow: 0 8px 28px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.08);
+	font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+	font-size: 9pt;
+	line-height: 1.4;
+}
+
+.dente-a4-doc--serif {
+	font-family: "PT Serif", "Merriweather", Georgia, "Times New Roman", serif;
+}
+
+.dente-a4-doc:last-child,
+.pro-a4-page-sheet:last-child {
+	margin-bottom: 0;
+}
+
+/* ── 3. SWISS HEADER, TYPOGRAPHY, TABLES & BLANK PLACEHOLDERS ────────────── */
+
+.dente-print-content,
+.dente-print-body,
+.a4-sheet-body {
+	position: relative;
+	z-index: 1;
+}
+
+.dente-print-header {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 12px;
+	align-items: start;
+	border-bottom: 1pt solid #d1d5db;
+	padding-bottom: 4mm;
+	margin-bottom: 5mm;
+}
+
+.dente-print-header-brand {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+}
+
+.dente-print-logo {
+	max-height: 11mm;
+	max-width: 36mm;
+	width: auto;
+	object-fit: contain;
+	flex-shrink: 0;
+}
+
+.dente-print-clinic-name {
+	font-size: 11pt;
+	font-weight: 600;
+	color: #111827;
+	line-height: 1.25;
+}
+
+.dente-print-clinic-slogan {
+	font-size: 7.5pt;
+	color: #4b5563;
+	margin-top: 1px;
+}
+
+.dente-print-requisites {
+	font-size: 7.5pt;
+	color: #4b5563;
+	text-align: right;
+	line-height: 1.35;
+}
+
+.dente-print-title {
+	font-size: 13pt;
+	font-weight: 700;
+	color: #111827;
+	line-height: 1.25;
+	margin: 0 0 2mm 0;
+	break-after: avoid;
+	page-break-after: avoid;
+}
+
+.dente-print-subtitle {
+	font-size: 8.5pt;
+	color: #4b5563;
+	margin: 0 0 4mm 0;
+	line-height: 1.35;
+}
+
+.dente-print-section-title {
+	font-size: 9.5pt;
+	font-weight: 600;
+	color: #111827;
+	border-left: 2pt solid var(--print-brand, #0f766e);
+	padding-left: 2.5mm;
+	margin: 4mm 0 2.5mm 0;
+	break-after: avoid;
+	page-break-after: avoid;
+}
+
+.dente-print-meta-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 2mm 6mm;
+	padding: 2.5mm 3mm;
+	background: #f9fafb;
+	border: 0.5pt solid #e5e7eb;
+	border-radius: 2px;
+	margin-bottom: 4mm;
+	font-size: 8.5pt;
+}
+
+.dente-print-meta-label {
+	color: #4b5563;
+	font-size: 7.5pt;
+}
+
+.dente-print-meta-value {
+	color: #111827;
+	font-weight: 600;
+}
+
+.dente-print-blank-line {
+	display: inline-block;
+	min-width: 34mm;
+	border-bottom: 0.75pt solid #4b5563;
+	line-height: 1;
+	padding: 0 2px;
+	color: #111827;
+}
+
+.dente-print-table,
+.a4-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 8.5pt;
+	page-break-inside: auto;
+	background: transparent;
+	color: #111827;
+}
+
+.dente-print-table thead,
+.a4-table thead {
+	display: table-header-group;
+}
+
+.dente-print-table tfoot,
+.a4-table tfoot {
+	display: table-footer-group;
+}
+
+.dente-print-table tr,
+.a4-table tr {
+	break-inside: avoid;
+	page-break-inside: avoid;
+}
+
+.dente-print-table th {
+	background: #f3f4f6;
+	color: #111827;
+	font-weight: 600;
+	font-size: 8pt;
+	text-align: left;
+	padding: 2mm 2.5mm;
+	border-top: 1pt solid #111827;
+	border-bottom: 0.75pt solid #9ca3af;
+}
+
+.dente-print-table td {
+	border-bottom: 0.5pt solid #e5e7eb;
+	padding: 1.8mm 2.5mm;
+	color: #111827;
+	vertical-align: top;
+}
+
+.dente-print-table .dente-print-stage-row td {
+	background: #f8fafc;
+	font-weight: 600;
+	border-top: 0.75pt solid #cbd5e1;
+	border-bottom: 0.5pt solid #cbd5e1;
+}
+
+.dente-print-table .dente-print-total-row td {
+	background: #f9fafb;
+	font-weight: 700;
+	border-top: 1pt solid #111827;
+	border-bottom: 1pt solid #111827;
+}
+
+.dente-print-money,
+.dente-print-num,
+.dente-print-table th.dente-print-money,
+.dente-print-table td.dente-print-money,
+.dente-print-table th.dente-print-num,
+.dente-print-table td.dente-print-num {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.dente-print-totals,
+.dente-print-signature-block,
+.dente-print-qr-footer {
+	break-inside: avoid;
+	page-break-inside: avoid;
+	position: relative;
+	z-index: 1;
+}
+
+.dente-print-signature-block {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8mm;
+	margin-top: 6mm;
+	padding-top: 4mm;
+	border-top: 0.5pt solid #d1d5db;
+	font-size: 8.5pt;
+}
+
+.dente-print-signature-line {
+	border-bottom: 0.75pt solid #111827;
+	height: 8mm;
+	margin: 2mm 0 1mm 0;
+}
+
+.dente-print-qr-footer {
+	margin-top: 5mm;
+	padding-top: 3mm;
+	border-top: 0.5pt solid #e5e7eb;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 4mm;
+	font-size: 7.5pt;
+	color: #4b5563;
+}
+
+/* ── 4. WATERMARK LAYER (BEHIND CONTENT & SUMS) ──────────────────────────── */
+
+.dente-print-watermark {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	pointer-events: none;
+	user-select: none;
+	z-index: 2;
+	overflow: hidden;
+}
+
+.dente-print-watermark-text {
+	transform: rotate(-32deg);
+	font-size: 52pt;
+	font-weight: 700;
+	letter-spacing: 0.16em;
+	color: rgba(71, 85, 105, 0.085);
+	white-space: nowrap;
+}
+
+/* ── 5. @MEDIA PRINT: 100% DARK MODE RESET & ZERO DOUBLE MARGINS ─────────── */
+
+@media print {
+	@page {
+		size: A4 portrait;
+		margin: 14mm 14mm 16mm 18mm;
+		@bottom-right {
+			content: "Стр. " counter(page) " из " counter(pages);
+			font-size: 7.5pt;
+			color: #4b5563;
+		}
+	}
+
+	:root,
+	:root[data-theme],
+	html,
+	html.dark,
+	body,
+	body.dark,
+	#root {
+		--bg: #ffffff;
+		--paper: #ffffff;
+		--paper-strong: #ffffff;
+		--paper-soft: #f9fafb;
+		--elev: #ffffff;
+		--ink: #111827;
+		--ink-2: #374151;
+		--ink-muted: #4b5563;
+		--muted: #4b5563;
+		--line: #d1d5db;
+		--line-strong: #9ca3af;
+		color-scheme: light !important;
+		background: #ffffff !important;
+		background-color: #ffffff !important;
+		background-image: none !important;
+		color: #111827 !important;
+		height: auto !important;
+		min-height: 0 !important;
+		overflow: visible !important;
+		margin: 0 !important;
+		padding: 0 !important;
+	}
+
+	.no-print,
+	.print\:hidden,
+	[data-no-print],
+	.pro-a4-toolbar,
+	.dente-docs-studio-header,
+	.dente-docs-studio-sidebar,
+	.dente-docs-mobile-tabs,
+	.dente-mobile-drag-handle,
+	.dente-docs-footer-bar,
+	.sidebar,
+	.topbar,
+	.app-sidebar,
+	.app-header,
+	.app-navbar,
+	.mobile-tab-bar,
+	.dnt-bottom-nav,
+	.global-toast,
+	[role="tooltip"],
+	aside,
+	nav {
+		display: none !important;
+	}
+
+	[role="dialog"],
+	[role="dialog"] > div,
+	.pro-a4-viewport,
+	.pro-a4-paper-container,
+	.pro-a4-sheet-stack,
+	.dente-a4-preview-stage,
+	.dente-docs-studio-backdrop,
+	.dente-docs-studio-container,
+	.dente-docs-studio-body,
+	.dente-docs-preview-area,
+	.print-layer,
+	.printable-area {
+		position: static !important;
+		inset: auto !important;
+		width: 100% !important;
+		max-width: none !important;
+		height: auto !important;
+		max-height: none !important;
+		padding: 0 !important;
+		margin: 0 !important;
+		border: 0 !important;
+		border-radius: 0 !important;
+		box-shadow: none !important;
+		background: transparent !important;
+		backdrop-filter: none !important;
+		-webkit-backdrop-filter: none !important;
+		overflow: visible !important;
+		display: block !important;
+		transform: none !important;
+	}
+
+	/* Zero double margins: @page owns the physical margins */
+	.dente-a4-doc,
+	.print-paper-sheet,
+	.pro-a4-physical-sheet,
+	.pro-a4-page-sheet,
+	.dente-a4-paper-sheet,
+	.dente-a4-paper,
+	.premium-doc-sheet,
+	[data-paper-sheet] {
+		position: relative !important;
+		width: 100% !important;
+		max-width: none !important;
+		min-height: 0 !important;
+		height: auto !important;
+		margin: 0 !important;
+		padding: 0 !important;
+		border: 0 !important;
+		box-shadow: none !important;
+		background: #ffffff !important;
+		background-color: #ffffff !important;
+		color: #111827 !important;
+	}
+
+	.pro-a4-page-sheet:not(:last-child),
+	.dente-a4-doc--page-break:not(:last-child) {
+		page-break-after: always !important;
+		break-after: page !important;
+	}
+
+	.pro-a4-page-sheet:last-child,
+	.dente-a4-doc:last-child {
+		page-break-after: auto !important;
+		break-after: auto !important;
+	}
+
+	.dente-print-watermark {
+		position: fixed !important;
+		inset: 0 !important;
+		z-index: 2 !important;
+	}
+
+	.dente-print-table thead,
+	.a4-table thead,
+	table thead {
+		display: table-header-group !important;
+	}
+
+	.dente-print-table tr,
+	.a4-table tr,
+	table tr {
+		break-inside: avoid !important;
+		page-break-inside: avoid !important;
+	}
+
+	.dente-print-signature-block,
+	.dente-print-qr-footer,
+	.dente-print-totals,
+	.a4-sign-grid {
+		break-inside: avoid !important;
+		page-break-inside: avoid !important;
+	}
+
+	.dente-print-title,
+	.dente-print-section-title,
+	.a4-section-heading,
+	h1,
+	h2,
+	h3 {
+		break-after: avoid !important;
+		page-break-after: avoid !important;
+	}
+
+	* {
+		-webkit-print-color-adjust: exact !important;
+		print-color-adjust: exact !important;
+	}
+}

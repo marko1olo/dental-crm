@@ -52,6 +52,18 @@ export const DocumentsA4Preview: React.FC<DocumentsA4PreviewProps> = ({
 		[renderedDocumentText],
 	);
 
+	const clinicContactsLine = React.useMemo(
+		() =>
+			[
+				clinic.address.trim(),
+				clinic.phone.trim() ? `Тел: ${clinic.phone.trim()}` : "",
+			]
+				.filter(Boolean)
+				.join(" · "),
+		[clinic.address, clinic.phone],
+	);
+	const clinicLicenseLine = clinic.license.trim();
+
 	return (
 		<main className={`dente-docs-preview-area ${className}`.trim()}>
 			<div
@@ -61,20 +73,24 @@ export const DocumentsA4Preview: React.FC<DocumentsA4PreviewProps> = ({
 				data-testid="dente-a4-paper-sheet"
 			>
 				{/* Шапка бланка А4 */}
-				<div className="dente-a4-sheet-header">
-					<div>
+				<div className="dente-a4-sheet-header gap-3">
+					<div className="min-w-0">
 						<div className="dente-a4-clinic-name">
 							{clinic.name}
 						</div>
-						<div className="dente-a4-clinic-sub">
-							{clinic.address} · Тел: {clinic.phone}
-						</div>
-						<div className="dente-a4-clinic-sub">
-							Лицензия: {clinic.license}
-						</div>
+						{clinicContactsLine ? (
+							<div className="dente-a4-clinic-sub">
+								{clinicContactsLine}
+							</div>
+						) : null}
+						{clinicLicenseLine ? (
+							<div className="dente-a4-clinic-sub">
+								Лицензия: {clinicLicenseLine}
+							</div>
+						) : null}
 					</div>
-					<div className="dente-a4-date-badge">
-						<div>Дата: {currentDate}</div>
+					<div className="dente-a4-date-badge whitespace-nowrap shrink-0">
+						<div className="whitespace-nowrap">Дата: {currentDate}</div>
 						<div className="text-teal-900 font-semibold mt-1 whitespace-nowrap">
 							Сумма: {formatKopecksToRubles(totalDisplayAmountKopecks)}
 						</div>

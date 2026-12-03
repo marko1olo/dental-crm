@@ -6,6 +6,7 @@
 
 import type { CombinedFamilyBillingResult } from "@dental/shared";
 import { generateQrCodeSvg } from "@dental/shared/fiscal/qrGenerator";
+import { DentePrintEngine } from "../print/DentePrintEngine.js";
 
 export interface PrintSbpQrOptions {
 	readonly sbp: NonNullable<CombinedFamilyBillingResult["defaultSplit"]["sbpQr"]>;
@@ -54,11 +55,10 @@ export function printSbpQrReceipt(options: PrintSbpQrOptions): void {
 </html>
 	`;
 
-	const w = window.open("", "_blank");
-	if (w) {
-		w.document.write(html);
-		w.document.close();
-	}
+	DentePrintEngine.printHtml(html, {
+		iframeId: "dente-sbp-qr-print-iframe",
+		title: "Памятка оплаты по СБП",
+	});
 }
 
 export interface PrintTaxCertificatesOptions {
@@ -180,11 +180,10 @@ ${certs
 </html>
 	`;
 
-	const w = window.open("", "_blank");
-	if (w) {
-		w.document.write(html);
-		w.document.close();
-	}
+	DentePrintEngine.printHtml(html, {
+		iframeId: "dente-family-tax-print-iframe",
+		title: "Справки об оплате медицинских услуг",
+	});
 }
 
 export interface PrintFamilyLedgerOptions {
@@ -310,10 +309,9 @@ export function printFamilyLedgerStatement(options: PrintFamilyLedgerOptions): v
 </html>
 	`;
 
-	const w = window.open("", "_blank");
-	if (w) {
-		w.document.write(html);
-		w.document.close();
-	}
+	DentePrintEngine.printHtml(html, {
+		iframeId: "dente-family-ledger-print-iframe",
+		title: "Выписка по семейному счёту",
+	});
 }
 

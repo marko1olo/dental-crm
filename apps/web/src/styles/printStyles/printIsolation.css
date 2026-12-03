@@ -4,15 +4,15 @@
  * Mandate 8b SSOT <= 120 lines
  */
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) :is(.pro-a4-physical-sheet, .pro-a4-page-sheet),
-:is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) :is(.pro-a4-physical-sheet, .pro-a4-page-sheet) * {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) :is(.pro-a4-physical-sheet, .pro-a4-page-sheet),
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) :is(.pro-a4-physical-sheet, .pro-a4-page-sheet) * {
 	color-scheme: light !important;
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) :is(.pro-a4-physical-sheet, .pro-a4-page-sheet) {
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) :is(.pro-a4-physical-sheet, .pro-a4-page-sheet) {
 	background: #ffffff !important;
 	background-color: #ffffff !important;
-	color: #000000 !important;
+	color: #111827 !important;
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) :is(.pro-a4-physical-sheet, .pro-a4-page-sheet) :is(

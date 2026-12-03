@@ -24,14 +24,14 @@ export function TreatmentPlanStagesTable({
 						{st.stageName}{" "}
 						{st.stageTiming ? `(Ориентировочный срок: ${st.stageTiming})` : ""}
 					</div>
-					<table className="a4-table" style={{ marginTop: 0 }}>
+					<table className="a4-table dente-print-table" style={{ marginTop: 0 }}>
 						<thead>
 							<tr>
 								<th style={{ width: "25px" }}>№</th>
 								<th>Наименование медицинской процедуры</th>
 								<th style={{ width: "65px" }}>Зуб / область</th>
 								<th style={{ width: "90px" }}>Сроки</th>
-								<th style={{ width: "85px" }}>Стоимость (руб.)</th>
+								<th className="dente-print-money" style={{ width: "95px" }}>Стоимость (руб.)</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -49,7 +49,7 @@ export function TreatmentPlanStagesTable({
 										<td style={{ textAlign: "center" }}>
 											{srv.timing || st.stageTiming || "по плану"}
 										</td>
-										<td style={{ textAlign: "right", fontWeight: "bold" }}>
+										<td className="dente-print-money" style={{ textAlign: "right", fontWeight: "bold", fontVariantNumeric: "tabular-nums" }}>
 											{formatRubles(srv.priceRub)}
 										</td>
 									</tr>
@@ -61,7 +61,7 @@ export function TreatmentPlanStagesTable({
 								<td colSpan={4} style={{ textAlign: "right" }}>
 									Итого по этапу:
 								</td>
-								<td style={{ textAlign: "right" }}>
+								<td className="dente-print-money" style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
 									{formatRubles(st.stageTotalRub)}
 								</td>
 							</tr>

@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import "../../styles/professional-a4-print.css";
+import { DentePrintEngine } from "../print/DentePrintEngine";
 import { ProfessionalA4PaperContent } from "./professionalA4/ProfessionalA4PaperContent";
 import { ProfessionalA4Toolbar } from "./professionalA4/ProfessionalA4Toolbar";
 import {
@@ -39,12 +40,16 @@ export const ProfessionalDocumentA4Sheet: React.FC<
 	className = "",
 }) => {
 	const [zoom, setZoom] = useState<A4ZoomMode>(initialZoom);
+	const paperContainerRef = useRef<HTMLDivElement>(null);
 
 	const handlePrint = () => {
 		if (onPrint) {
 			onPrint();
 		} else {
-			window.print();
+			DentePrintEngine.printElement(paperContainerRef.current, {
+				iframeId: "dente-pro-a4-print-iframe",
+				title: "Медицинский документ",
+			});
 		}
 	};
 
@@ -120,20 +125,22 @@ export const ProfessionalDocumentA4Sheet: React.FC<
 				isInformedConsentTab={isInformedConsentTab}
 			/>
 
-			<ProfessionalA4PaperContent
-				activeTab={activeTab}
-				contractData={fullContractData}
-				actData={fullActData}
-				treatmentPlanData={fullTreatmentPlanData}
-				medicalCardData={fullMedicalCardData}
-				effectiveConsentData={fullConsentData}
-				effectivePersonalDataConsent={fullPersonalDataConsent}
-				isInformedConsentTab={isInformedConsentTab}
-				zoomClass={zoomClass}
-				cl={cl}
-				pt={pt}
-				doctor={doctor}
-			/>
+			<div ref={paperContainerRef}>
+				<ProfessionalA4PaperContent
+					activeTab={activeTab}
+					contractData={fullContractData}
+					actData={fullActData}
+					treatmentPlanData={fullTreatmentPlanData}
+					medicalCardData={fullMedicalCardData}
+					effectiveConsentData={fullConsentData}
+					effectivePersonalDataConsent={fullPersonalDataConsent}
+					isInformedConsentTab={isInformedConsentTab}
+					zoomClass={zoomClass}
+					cl={cl}
+					pt={pt}
+					doctor={doctor}
+				/>
+			</div>
 		</div>
 	);
 };

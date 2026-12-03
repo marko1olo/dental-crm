@@ -62,11 +62,19 @@ export function MedicalCardSheetPage1({
 						{medicalCardData.clinic.legalName || medicalCardData.clinic.name}
 					</div>
 					<div className="a4-clinic-requisites">
-						Адрес:{" "}
-						{medicalCardData.clinic.actualAddress ||
-							medicalCardData.clinic.address}{" "}
-						· Тел: {medicalCardData.clinic.phone} · ИНН:{" "}
-						{medicalCardData.clinic.inn}
+						{[
+							(medicalCardData.clinic.actualAddress || medicalCardData.clinic.address)?.trim()
+								? `Адрес: ${(medicalCardData.clinic.actualAddress || medicalCardData.clinic.address)?.trim()}`
+								: "",
+							medicalCardData.clinic.phone?.trim()
+								? `Тел: ${medicalCardData.clinic.phone.trim()}`
+								: "",
+							medicalCardData.clinic.inn?.trim()
+								? `ИНН: ${medicalCardData.clinic.inn.trim()}`
+								: "",
+						]
+							.filter(Boolean)
+							.join(" · ")}
 						<br />
 						Лицензия на осуществление медицинской деятельности: №{" "}
 						{medicalCardData.clinic.licenseNumber}

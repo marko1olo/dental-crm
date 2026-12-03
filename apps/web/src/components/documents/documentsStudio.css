@@ -30,7 +30,7 @@
 	position: relative;
 	width: 100%;
 	max-width: 1200px;
-	height: 90vh;
+	height: 92vh;
 	max-height: 900px;
 	display: flex;
 	flex-direction: column;
@@ -215,8 +215,8 @@
 	border-right: 1px solid var(--line, #e2e8f0);
 	background: var(--paper-strong, #f8fafc);
 	overflow-y: auto;
-	padding: 16px;
-	gap: 16px;
+	padding: 10px 14px 16px 14px;
+	gap: 6px;
 }
 
 .dente-docs-section-label {
@@ -225,21 +225,21 @@
 	text-transform: uppercase;
 	letter-spacing: 0.05em;
 	color: var(--ink-muted, #64748b);
-	margin-bottom: 8px;
+	margin-bottom: 4px;
 }
 
 .dente-docs-package-list {
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
+	gap: 5px;
 }
 
 .dente-docs-package-card {
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
-	padding: 12px 14px;
-	border-radius: 14px;
+	padding: 7px 11px;
+	border-radius: 12px;
 	border: 1px solid var(--line, #e2e8f0);
 	background: var(--paper, #ffffff);
 	text-align: left;
@@ -289,38 +289,53 @@
 }
 
 .dente-docs-package-desc {
-	font-size: 12px;
+	font-size: 11.5px;
 	color: var(--ink-muted, #64748b);
-	margin-top: 4px;
-	line-height: 1.35;
+	margin-top: 2px;
+	line-height: 1.25;
 }
 
 .dente-docs-subkind-chips {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 6px;
-	margin-top: 8px;
+	gap: 5px;
+	margin-top: 5px;
 }
 
 .dente-subkind-chip {
 	font-size: 12px;
 	font-weight: 500;
-	padding: 4px 10px;
+	padding: 2px 9px;
 	border-radius: 8px;
 	border: 1px solid var(--line, #cbd5e1);
 	background: var(--paper, #ffffff);
 	color: var(--ink, #0f172a);
 	cursor: pointer;
-	min-height: 32px;
+	min-height: 28px;
 	display: inline-flex;
 	align-items: center;
 }
 
 .dente-subkind-chip.is-active {
-	background: var(--primary-soft, rgba(13, 148, 136, 0.12));
+	background: var(--primary-soft, rgba(13, 148, 136, 0.14));
 	color: var(--primary, #0f766e);
 	border-color: var(--primary, #0f766e);
 	font-weight: 600;
+}
+
+.dark .dente-subkind-chip.is-active,
+[data-theme="dark"] .dente-subkind-chip.is-active {
+	background: rgba(13, 148, 136, 0.32);
+	color: #ecfdf5;
+	border-color: #14b8a6;
+}
+
+.dark .dente-docs-package-card.is-active .dente-docs-package-badge,
+[data-theme="dark"] .dente-docs-package-card.is-active .dente-docs-package-badge,
+.dark .dente-docs-header-badge,
+[data-theme="dark"] .dente-docs-header-badge {
+	background: rgba(13, 148, 136, 0.24);
+	color: #a7f3d0;
 }
 
 /* ==========================================================================
@@ -371,6 +386,8 @@
 	text-transform: uppercase;
 	letter-spacing: 0.02em;
 	color: #0f172a;
+	max-width: 100%;
+	overflow: hidden;
 }
 
 .dente-a4-clinic-sub {
@@ -427,8 +444,8 @@
 
 .dark .dente-a4-paper-sheet[data-preserve-white="true"],
 [data-theme="dark"] .dente-a4-paper-sheet[data-preserve-white="true"] {
-	background: #c4cbc7;
-	color: #0f172a;
+	background: #ffffff;
+	color: #111827;
 	border: 1px solid var(--line);
 	box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
 }
@@ -484,14 +501,14 @@
    ========================================================================== */
 
 .dente-signature-pad-box {
-	margin-top: 16px;
-	padding: 12px;
+	margin-top: 4px;
+	padding: 10px 12px;
 	background: var(--paper, #ffffff);
 	border: 1px dashed var(--line-strong, #94a3b8);
 	border-radius: 12px;
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
+	gap: 6px;
 }
 
 .dente-signature-canvas {
@@ -530,6 +547,10 @@
 	align-items: center;
 	gap: 12px;
 	margin-left: auto;
+}
+
+.dente-docs-mobile-more-btn {
+	display: none !important;
 }
 
 /* ==========================================================================
@@ -571,38 +592,52 @@
 	}
 
 	.dente-docs-studio-header .dente-btn-secondary,
-	.dente-docs-studio-header .dente-docs-header-badge {
+	.dente-docs-studio-header .dente-docs-header-badge,
+	.dente-docs-studio-header .dente-docs-header-actions > button:not([aria-label="Закрыть"]) {
 		display: none !important;
 	}
 
 	.dente-docs-footer-bar {
 		position: relative;
-		padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+		padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
 		background: var(--paper-strong, #f8fafc);
 		border-top: 1px solid var(--line, #e2e8f0);
 		z-index: 80;
 		display: flex;
 		flex-direction: column;
-		gap: 8px;
+		gap: 6px;
 		flex-shrink: 0;
 	}
 
 	.dente-docs-footer-secondary-actions {
 		display: flex;
-		flex-wrap: wrap;
+		flex-wrap: nowrap;
 		width: 100%;
 		gap: 6px;
 		padding: 0;
 	}
 
-	.dente-docs-footer-secondary-actions .dente-btn-secondary {
-		flex: 1 1 auto;
+	.dente-docs-desktop-only-action {
+		display: none !important;
+	}
+
+	.dente-docs-mobile-more-btn {
+		display: inline-flex !important;
+		flex: 0 0 auto !important;
+		padding: 0 12px !important;
+	}
+
+	.dente-docs-footer-secondary-actions .dente-btn-secondary,
+	.dente-docs-footer-secondary-actions > button {
+		flex: 1 1 0;
+		min-width: 0;
 		height: 44px;
 		min-height: 44px;
-		padding: 0 12px;
-		font-size: 13px;
+		padding: 0 10px;
+		font-size: 12.5px;
 		border-radius: 10px;
 		justify-content: center;
+		white-space: nowrap;
 	}
 
 	.dente-docs-footer-cta-container {
@@ -611,8 +646,8 @@
 
 	.dente-docs-footer-cta-container .dente-btn-primary-cta {
 		width: 100%;
-		height: 48px;
-		min-height: 48px;
+		height: 46px;
+		min-height: 46px;
 		font-size: 14px;
 		border-radius: 12px;
 		justify-content: center;
@@ -706,7 +741,7 @@
 @media print {
 	@page {
 		size: A4 portrait;
-		margin: 10mm 12mm;
+		margin: 14mm 14mm 16mm 18mm;
 	}
 
 	.dente-docs-studio-backdrop,
@@ -741,13 +776,15 @@
 	}
 
 	.dente-a4-paper-sheet {
-		position: absolute !important;
-		left: 0 !important;
-		top: 0 !important;
+		position: static !important;
 		width: 100% !important;
-		min-height: auto !important;
+		min-height: 0 !important;
+		height: auto !important;
 		padding: 0 !important;
+		margin: 0 !important;
 		box-shadow: none !important;
 		border: 0 !important;
+		background: #ffffff !important;
+		color: #111827 !important;
 	}
 }

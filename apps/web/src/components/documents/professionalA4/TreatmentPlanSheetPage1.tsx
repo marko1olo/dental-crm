@@ -7,8 +7,15 @@ export function TreatmentPlanSheetPage1({
 }: {
 	treatmentPlanData: A4DocumentTreatmentPlanData;
 }): React.JSX.Element {
+	const isDraft = !treatmentPlanData.approvedVariantName;
+
 	return (
 		<section className="pro-a4-page-sheet print-paper-sheet" data-testid="pro-a4-physical-sheet">
+			{isDraft ? (
+				<div className="dente-print-watermark" aria-hidden="true" data-testid="dente-print-watermark">
+					<span className="dente-print-watermark-text">ЧЕРНОВИК</span>
+				</div>
+			) : null}
 			<div className="a4-sheet-body">
 				<header className="a4-header">
 					<div className="a4-clinic-name">
@@ -16,11 +23,19 @@ export function TreatmentPlanSheetPage1({
 							treatmentPlanData.clinic.name}
 					</div>
 					<div className="a4-clinic-requisites">
-						Адрес:{" "}
-						{treatmentPlanData.clinic.actualAddress ||
-							treatmentPlanData.clinic.address}{" "}
-						· Тел: {treatmentPlanData.clinic.phone} · ИНН:{" "}
-						{treatmentPlanData.clinic.inn}
+						{[
+							(treatmentPlanData.clinic.actualAddress || treatmentPlanData.clinic.address)?.trim()
+								? `Адрес: ${(treatmentPlanData.clinic.actualAddress || treatmentPlanData.clinic.address)?.trim()}`
+								: "",
+							treatmentPlanData.clinic.phone?.trim()
+								? `Тел: ${treatmentPlanData.clinic.phone.trim()}`
+								: "",
+							treatmentPlanData.clinic.inn?.trim()
+								? `ИНН: ${treatmentPlanData.clinic.inn.trim()}`
+								: "",
+						]
+							.filter(Boolean)
+							.join(" · ")}
 						<br />
 						Лицензия на медицинскую деятельность: №{" "}
 						{treatmentPlanData.clinic.licenseNumber}
@@ -104,7 +119,7 @@ export function TreatmentPlanSheetPage1({
 					План комплексного лечения — Пациент:{" "}
 					{treatmentPlanData.patient.fullName}
 				</span>
-				<span>Лист 1 из 2</span>
+				<span>Раздел 1 · Этапы и калькуляция</span>
 			</div>
 		</section>
 	);

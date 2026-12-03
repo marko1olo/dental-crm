@@ -11,6 +11,7 @@ import { formatKopecksToRubles } from "@dental/shared";
 import { TaxDeductionCertificateModal } from "../documents/DocumentsStudioModal";
 import { isDemoShowcaseMode } from "../../lib/demoMode.js";
 import { DenteButton, DenteSegmented, ResponsiveModalSurface } from "../ui";
+import { DentePrintEngine } from "../print/DentePrintEngine";
 import "./egiszRemd.css";
 
 export interface TaxDeductionCertificateDrawerProps {
@@ -195,10 +196,10 @@ export const EgiszCertificatesHubModal: React.FC<EgiszCertificatesHubModalProps>
 	const effectivePayments = payments ?? (isDemoShowcaseMode() ? SAMPLE_FNS_TAX_1151156_PRESET.payments : []);
 
 	const openPrint = (html: string) => {
-		const w = window.open("", "_blank");
-		w?.document.write(html);
-		w?.document.close();
-		w?.print();
+		DentePrintEngine.printHtml(html, {
+			iframeId: "dente-egisz-cert-print-iframe",
+			title: "Справка об оплате медицинских услуг",
+		});
 	};
 
 	const handlePrintFns = (taxYear: number) => {

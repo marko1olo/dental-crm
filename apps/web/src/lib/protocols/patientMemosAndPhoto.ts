@@ -100,7 +100,12 @@ export interface PatientMemoRenderOptions {
 /** Получить структурированную памятку по идентификатору */
 export function getPostOpPatientMemo(id: PostOpMemoId | string): PostOpPatientMemo {
 	const found = POST_OP_PATIENT_MEMOS.find((m) => m.id === id);
-	return found ?? POST_OP_PATIENT_MEMOS[0]!;
+	if (found) return found;
+	const fallback = POST_OP_PATIENT_MEMOS[0];
+	if (!fallback) {
+		throw new Error("POST_OP_PATIENT_MEMOS catalog must not be empty");
+	}
+	return fallback;
 }
 
 /** Генерация форматированного текста памятки для мессенджеров и дневника */

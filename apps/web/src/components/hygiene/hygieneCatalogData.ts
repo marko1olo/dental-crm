@@ -7,6 +7,7 @@
  */
 
 import { showToast } from "../GlobalToast";
+import { DentePrintEngine } from "../print/DentePrintEngine";
 import { useVisitStore } from "../../store/visitStore";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
@@ -435,54 +436,10 @@ export function commitHygieneVisitProtocol(params: CommitHygieneProtocolParams):
 }
 
 export function printHtmlViaIframe(htmlContent: string): void {
-	if (typeof window === "undefined" || typeof document === "undefined") return;
-	try {
-		const existing = document.getElementById("dente-print-iframe");
-		if (existing) {
-			existing.remove();
-		}
-		const iframe = document.createElement("iframe");
-		iframe.id = "dente-print-iframe";
-		iframe.style.position = "fixed";
-		iframe.style.right = "0";
-		iframe.style.bottom = "0";
-		iframe.style.width = "0";
-		iframe.style.height = "0";
-		iframe.style.border = "0";
-		iframe.style.visibility = "hidden";
-		document.body.appendChild(iframe);
-
-		const doc = iframe.contentWindow?.document || iframe.contentDocument;
-		if (!doc) {
-			throw new Error("Unable to access print iframe document");
-		}
-		doc.open();
-		doc.write(htmlContent);
-		doc.close();
-
-		setTimeout(() => {
-			try {
-				iframe.contentWindow?.focus();
-				iframe.contentWindow?.print();
-			} catch (printErr) {
-				clientLogger.warn("Iframe print trigger failed", printErr, { module: "HygienePrint" });
-			} finally {
-				setTimeout(() => {
-					iframe.remove();
-				}, 2000);
-			}
-		}, 250);
-	} catch (err) {
-		clientLogger.warn("Direct iframe print failed, falling back to popup window", err, { module: "HygienePrint" });
-		const w = window.open("", "_blank");
-		if (w) {
-			w.document.open();
-			w.document.write(htmlContent);
-			w.document.close();
-		} else {
-			showToast("Окно печати заблокировано браузером", "warning", 3000);
-		}
-	}
+	DentePrintEngine.printHtml(htmlContent, {
+		iframeId: "dente-hygiene-print-iframe",
+		title: "Памятка гигиены полости рта",
+	});
 }
 
 export function printHygieneHomeCareMemo(params: {

@@ -1,4 +1,4 @@
-import { showToast } from "../../GlobalToast";
+import { DentePrintEngine } from "../../print/DentePrintEngine";
 
 export interface PrintBraveryDiplomaOptions {
 	readonly heroName: string;
@@ -54,13 +54,10 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helv
 }
 
 export function printBraveryDiploma(options: PrintBraveryDiplomaOptions): void {
-	const printWindow = window.open("", "_blank");
-	if (!printWindow) {
-		showToast("Разрешите всплывающие окна в браузере для печати диплома", "error");
-		return;
-	}
-	printWindow.document.write(generateBraveryDiplomaHtml(options));
-	printWindow.document.close();
+	DentePrintEngine.printHtml(generateBraveryDiplomaHtml(options), {
+		iframeId: "dente-bravery-diploma-print-iframe",
+		title: `Диплом за храбрость — ${options.heroName || "Юный пациент"}`,
+	});
 }
 
 export type HeroDiplomaPrintOptions = PrintBraveryDiplomaOptions;

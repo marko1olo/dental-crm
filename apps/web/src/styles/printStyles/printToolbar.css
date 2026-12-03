@@ -9,14 +9,14 @@
 	flex-direction: column;
 	width: 100%;
 	min-height: 100%;
-	background-color: var(--slate-100, #f1f5f9);
+	background-color: var(--paper-soft, #f6faf8);
 	color: var(--ink, #0f172a);
 	box-sizing: border-box;
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .pro-a4-viewport {
-	background-color: #0b1120 !important;
-	color: #f8fafc;
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .pro-a4-viewport {
+	background-color: var(--paper-soft, #172220);
+	color: var(--ink, #e9f2ef);
 }
 
 .pro-a4-toolbar {
@@ -40,9 +40,9 @@
 	white-space: nowrap;
 }
 
-:is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], .dark) .pro-a4-toolbar {
-	background-color: #1e293b;
-	border-bottom-color: #334155;
+:is([data-theme="dark"], [data-theme="night"], [data-theme="oled"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark, .dark) .pro-a4-toolbar {
+	background-color: var(--paper, #111918);
+	border-bottom-color: var(--line, rgba(150, 180, 172, 0.14));
 }
 
 .pro-a4-tab-selector {

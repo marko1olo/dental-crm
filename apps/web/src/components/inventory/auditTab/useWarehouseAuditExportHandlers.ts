@@ -1,4 +1,5 @@
 import { useCallback } from "react";
+import { DentePrintEngine } from "../../print/DentePrintEngine.js";
 import { formatKopecksToRub } from "@dental/shared";
 import {
 	type WarehouseInventoryAuditDocument,
@@ -31,15 +32,10 @@ export function useWarehouseAuditExportHandlers({
 	showToast: (msg: string) => void;
 }) {
 	const handlePrintDocument = useCallback((html: string) => {
-		if (typeof window === "undefined") return;
-		const printWin = window.open("", "_blank");
-		if (printWin) {
-			printWin.document.open();
-			printWin.document.write(html);
-			printWin.document.close();
-			printWin.focus();
-			printWin.print();
-		}
+		DentePrintEngine.printHtml(html, {
+			iframeId: "dente-warehouse-audit-print-iframe",
+			title: "Инвентаризационная опись",
+		});
 	}, []);
 
 	const handleExportCsv = useCallback(() => {
@@ -47,10 +43,13 @@ export function useWarehouseAuditExportHandlers({
 		const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
 		const url = URL.createObjectURL(blob);
 		const a = document.createElement("a");
-		a.href = url;
-		a.download = `Инвентаризация_${currentDocument.documentNumber.replace(/[\/\\]/g, "_")}.csv`;
-		a.click();
-		URL.revokeObjectURL(url);
+		try {
+			a.href = url;
+			a.download = `Инвентаризация_${currentDocument.documentNumber.replace(/[\/\\]/g, "_")}.csv`;
+			a.click();
+		} finally {
+			URL.revokeObjectURL(url);
+		}
 		showToast("Опись экспортирована в формате CSV (Excel UTF-8 BOM).");
 	}, [currentDocument, showToast]);
 
@@ -59,10 +58,13 @@ export function useWarehouseAuditExportHandlers({
 		const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
 		const url = URL.createObjectURL(blob);
 		const a = document.createElement("a");
-		a.href = url;
-		a.download = `Сличительная_${currentDocument.documentNumber.replace(/[\/\\]/g, "_")}.csv`;
-		a.click();
-		URL.revokeObjectURL(url);
+		try {
+			a.href = url;
+			a.download = `Сличительная_${currentDocument.documentNumber.replace(/[\/\\]/g, "_")}.csv`;
+			a.click();
+		} finally {
+			URL.revokeObjectURL(url);
+		}
 		showToast("Сличительная ведомость расхождений выгружена в CSV.");
 	}, [currentDocument, showToast]);
 
@@ -73,10 +75,13 @@ export function useWarehouseAuditExportHandlers({
 		const blob = new Blob([xml], { type: "application/xml;charset=utf-8;" });
 		const url = URL.createObjectURL(blob);
 		const a = document.createElement("a");
-		a.href = url;
-		a.download = `Инвентаризация_1C_${currentDocument.documentNumber.replace(/[\/\\]/g, "_")}.xml`;
-		a.click();
-		URL.revokeObjectURL(url);
+		try {
+			a.href = url;
+			a.download = `Инвентаризация_1C_${currentDocument.documentNumber.replace(/[\/\\]/g, "_")}.xml`;
+			a.click();
+		} finally {
+			URL.revokeObjectURL(url);
+		}
 		showToast("Документ инвентаризации выгружен в формате XML CommerceML.");
 	}, [currentDocument, showToast]);
 

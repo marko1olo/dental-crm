@@ -4,6 +4,7 @@ import {
 	generateDoseSheetHtml,
 } from "./doseSheet/radiationDoseEngine.js";
 import type { RadiationSafetyRecord } from "./radiationSafetyTypes.js";
+import { DentePrintEngine } from "../print/DentePrintEngine.js";
 
 function mapRecords(records: RadiationSafetyRecord[]) {
 	return records.map((r) => ({
@@ -57,11 +58,8 @@ export function printRadiationDoseSanpin(
 		patientBirthDate,
 		reportingYear: currentYear,
 	});
-	const printWindow = window.open("", "_blank");
-	if (printWindow) {
-		printWindow.document.write(html);
-		printWindow.document.close();
-		printWindow.focus();
-		setTimeout(() => printWindow.print(), 300);
-	}
+	DentePrintEngine.printHtml(html, {
+		iframeId: "dente-radiation-dose-print-iframe",
+		title: `Лист учёта доз лучевой нагрузки — ${patientName}`,
+	});
 }

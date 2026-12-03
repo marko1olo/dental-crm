@@ -574,11 +574,14 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 		const blob = new Blob([options.renderedDocumentText], { type: "text/plain;charset=utf-8" });
 		const url = URL.createObjectURL(blob);
 		const a = document.createElement("a");
-		a.href = url;
-		const nameSlug = options.patient.fullName ? options.patient.fullName.replace(/\s+/g, "_") : "unspecified_patient";
-		a.download = `${options.activePackage}_${nameSlug}.txt`;
-		a.click();
-		URL.revokeObjectURL(url);
+		try {
+			a.href = url;
+			const nameSlug = options.patient.fullName ? options.patient.fullName.replace(/\s+/g, "_") : "unspecified_patient";
+			a.download = `${options.activePackage}_${nameSlug}.txt`;
+			a.click();
+		} finally {
+			URL.revokeObjectURL(url);
+		}
 		options.showToast("Документ экспортирован в файл");
 	}, [options]);
 
@@ -784,12 +787,15 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 				const blob = new Blob([xmlContent], { type: "application/xml;charset=utf-8" });
 				const url = URL.createObjectURL(blob);
 				const a = document.createElement("a");
-				a.href = url;
-				a.download = fileName;
-				document.body.appendChild(a);
-				a.click();
-				document.body.removeChild(a);
-				URL.revokeObjectURL(url);
+				try {
+					a.href = url;
+					a.download = fileName;
+					document.body.appendChild(a);
+					a.click();
+				} finally {
+					a.remove();
+					URL.revokeObjectURL(url);
+				}
 
 				options.showToast(
 					filePrefix === "NO_MEDOPL"

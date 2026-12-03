@@ -13,6 +13,7 @@ import { denteClinicalReadHeaders } from "../../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { useAppStore } from "../../../../store/appStore";
 import { showToast } from "../../../GlobalToast";
+import { DentePrintEngine } from "../../../print/DentePrintEngine";
 import type { FamilyGroupDetails } from "./types";
 
 export interface FamilyTaxCertificateItem {
@@ -67,11 +68,6 @@ function printTaxCertificateHtml(
 	clinicProfile?: { signatoryName?: string | null | undefined } | null | undefined,
 ) {
 	try {
-		const printWin = window.open("", "_blank");
-		if (!printWin) {
-			showToast("Разрешите всплывающие окна для печати справки", "error");
-			return;
-		}
 		const signatoryName = cert.signatoryName ?? clinicProfile?.signatoryName ?? "Главный врач";
 		const html = `<!DOCTYPE html>
 <html lang="ru">
@@ -139,10 +135,12 @@ function printTaxCertificateHtml(
 	<script>window.onload = function() { window.print(); };</script>
 </body>
 </html>`;
-		printWin.document.write(html);
-		printWin.document.close();
-		printWin.focus();
+		DentePrintEngine.printHtml(html, {
+			iframeId: "dente-family-wallet-tax-print-iframe",
+			title: `Справка об оплате медицинских услуг ${cert.certificateNumber}`,
+		});
 	} catch (err) {
+		clientLogger.warn("[FamilyWalletTaxSection] Print tax certificate failed", err);
 		showToast("Не удалось открыть окно печати", "error");
 	}
 }

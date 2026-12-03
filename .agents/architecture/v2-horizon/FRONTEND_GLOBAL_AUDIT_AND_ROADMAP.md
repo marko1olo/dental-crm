@@ -1292,7 +1292,7 @@ flowchart LR
   - **Сайдбар и Логин:** перевести `WorkspaceSidebar` на `232px` / `60px` Icon Rail без `296 !important` и градиента на логотипе; сжать `public/auth-art/` с `78.5 МБ` (`699` файлов) до `< 250 КБ` (Light+Dark) и удалить `setInterval(60_000)` в `AuthArtBackground.tsx:244`; объединить 25 `*EmptyState*.tsx` вокруг 1 `<DenteEmptyState>` (0 `backdropFilter`).
 - **Критерий приёмки:** `check:ui-purity` = 0, `check:ui-xray` = 0, 4-State PNG 6 визитных экранов проходят 3-Second Squint Test и Portfolio Test; `0` вечных `animate-pulse` в расписании.
 
-#### Пакет `F10-B` — Единый White-Label `<ClinicBrandingProvider>` & Продающий `PatientShowcaseStudio` (3-Tier + Фото «До/После» + DSD)
+#### Пакет `F10-B` — Единый White-Label `<ClinicBrandingProvider>` & Продающий `PatientShowcaseStudio` (3-Tier + Фото «До/После» + DSD) — `🔒 IN PROGRESS`
 - **Файлы создания:** `apps/web/src/providers/ClinicBrandingProvider.tsx` (синхронизация с `GET/PATCH /api/settings/branding`, WCAG-проверенные 5 бренд-палитр на 6 клиентских поверхностях), `apps/web/src/features/treatment-plans/showcase/PatientShowcaseStudio.tsx` (единый люксовый режим презентации для Планшета, 2-го монитора и Публичной ссылки), `PhotoToothPinOverlay.tsx` (интерактивные пины зубов на фото ↔ этапы плана), `PatientVisitTimelineStrip.tsx` («Всего 3 визита за 2 недели»).
 - **Файлы правки/удаления:**
   - Подключить `ClinicBrandingProvider` в Экран входа, Портал пациента, `PublicBudgetSignPage`, Kiosk, Reception Lounge TV и DENTE Print Kit.
@@ -1300,7 +1300,7 @@ flowchart LR
   - Декомпозировать `PublicBudgetSignPage.tsx` (806L → модули `<= 300L`), удалить хардкодный `PROCEDURE_TITLE_MAP` с `price_implant_straumann` (:101-109) и все `*Rub`-поля, подключить Фото «До/После» + таймлайн + рассрочку + гарантии + QR/подпись.
 - **Критерий приёмки:** 0 врачебного шума/себестоимости/микро-расходников в Showcase; 4-State + `1024×768` Tablet PNG; 0 хардкодных брендов имплантов.
 
-#### Пакет `F11-A` — Швейцарская Полиграфия A4 (`DENTE Swiss Print Kit`)
+#### Пакет `F11-A` — Швейцарская Полиграфия A4 (`DENTE Swiss Print Kit`) — `✅ DONE (03.12.2026, VisualQA R2 6/6 ACCEPT, 14/14 PASS)`
 - **Файлы создания:** `apps/web/src/styles/layers/06-print-a4.css` (единый `@media print` в `@layer overrides` с 100% сбросом Dark Mode в `#ffffff`/`#111827`), `apps/web/src/components/print/DentePrintEngine.ts` (печать через скрытый `iframe` без pop-up блокера и с Capacitor-адаптером), `DentePrintDocument.tsx`, `DentePrintHeader.tsx` (логотип + реквизиты из `ClinicBrandingProvider`), `DentePrintTable.tsx` (`tabular-nums`, `thead { display: table-header-group }`), `DentePrintSignatureBlock.tsx` (`break-inside: avoid`), `DentePrintQrFooter.tsx` (векторный SVG QR СБП / гарантии + водяной знак `ЧЕРНОВИК` для незакрытых приёмов).
 - **Файлы правки/удаления:** исправить двойные поля в `printMediaOptimization.css:9,92` и жёсткий `height: 297mm` в `printPageLayout.css:55`; убрать синий `#0b1120` в Dark Mode превью (`printPageLayout.css:19`); убрать обрезку `stages.slice(0, 2)` и хардкод `Лист 1 из 2` в `TreatmentPlanSheetPage1.tsx:98,107`; заменить `window.open("", "_blank"); document.write()` (в т.ч. `useDoctorWalletLogic.ts:166`) на `<DentePrintEngine>`; схлопнуть 83 разрозненных `@media print`.
 - **Критерий приёмки:** Playwright `page.pdf({ format: "A4" })` тест из Light И Dark Mode доказывает: белый лист `#ffffff`, 0 двойных полей, многостраничный план из 30 услуг не обрезается и повторяет шапку таблицы, водяной знак `ЧЕРНОВИК` виден на незакрытом визите.

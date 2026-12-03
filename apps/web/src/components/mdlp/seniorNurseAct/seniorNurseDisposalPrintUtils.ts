@@ -1,12 +1,10 @@
+import { DentePrintEngine } from "../../print/DentePrintEngine.js";
+
 export function printHtmlInNewWindow(htmlContent: string) {
-	if (typeof window === "undefined") return;
-	const printWin = window.open("", "_blank");
-	if (printWin) {
-		printWin.document.write(htmlContent);
-		printWin.document.close();
-		printWin.focus();
-		setTimeout(() => printWin.print(), 250);
-	}
+	DentePrintEngine.printHtml(htmlContent, {
+		iframeId: "dente-mdlp-disposal-print-iframe",
+		title: "Акт списания и утилизации",
+	});
 }
 
 export function downloadHtmlFile(htmlContent: string, fileName: string) {

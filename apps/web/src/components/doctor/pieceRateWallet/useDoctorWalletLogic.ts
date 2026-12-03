@@ -13,6 +13,7 @@ import {
 	type IdentSalaryModel,
 } from "@dental/shared";
 import { showToast } from "../../GlobalToast.js";
+import { DentePrintEngine } from "../../print/DentePrintEngine.js";
 import { useDocumentBrandingStore } from "../../../store/documentBrandingStore";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { isPlainRecord, parseJsonEnvelope } from "../../../lib/apiResponseHandler";
@@ -79,10 +80,13 @@ export function useDoctorWalletLogic(
 
 			if (controller.signal.aborted) return;
 			if (!lastRes || !lastRes.ok) {
-				let errJson: { message?: string } | null = null;
+				let errMessage = "";
 				if (lastRes) {
 					try {
-						errJson = (await lastRes.json()) as { message?: string } | null;
+						const parsedErr: unknown = await lastRes.json();
+						if (isPlainRecord(parsedErr) && typeof parsedErr.message === "string") {
+							errMessage = parsedErr.message;
+						}
 					} catch (parseErr) {
 						clientLogger.warn("[DoctorWalletLogic] Error JSON parse failed", {
 							status: lastRes.status,
@@ -90,7 +94,7 @@ export function useDoctorWalletLogic(
 						});
 					}
 				}
-				throw new Error(errJson?.message || `Ошибка сервера (${lastRes?.status || 500})`);
+				throw new Error(errMessage || `Ошибка сервера (${lastRes?.status || 500})`);
 			}
 			const isEarningsState = (value: unknown): value is EarningsDataState =>
 				isPlainRecord(value) &&
@@ -169,15 +173,10 @@ export function useDoctorWalletLogic(
 				netPayoutRub: kopecksToRubles(netPayoutKop),
 			});
 
-			const printWindow = window.open("", "_blank");
-			if (printWindow) {
-				printWindow.document.write(html);
-				printWindow.document.close();
-				printWindow.focus();
-				setTimeout(() => printWindow.print(), 250);
-			} else {
-				showToast("Всплывающее окно заблокировано браузером", "error");
-			}
+			DentePrintEngine.printHtml(html, {
+				iframeId: "dente-doctor-wallet-print-iframe",
+				title: "Расчётный лист врача",
+			});
 		} catch (e: unknown) {
 			clientLogger.error("Print error:", e);
 			showToast("Ошибка формирования ведомости зарплаты", "error");
