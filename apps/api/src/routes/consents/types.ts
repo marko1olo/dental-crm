@@ -8,6 +8,8 @@ export const consentKindSchema = z.enum([
 	"minor_legal_representative_consent",
 	"photo_video_consent",
 	"medical_intervention_refusal",
+	"marketing_communications_consent",
+	"personal_data_dissemination_consent",
 	"general_treatment",
 	"sedation",
 	"implantology",
@@ -58,26 +60,38 @@ export const shareConsentLinkSchema = z
 		kind: consentKindSchema.default("informed_consent"),
 		title: z.string().optional(),
 		visitId: z.string().uuid().optional(),
-		channel: z.enum(["whatsapp", "sms", "telegram", "qr"]).default("whatsapp"),
+		channel: z.enum(["sms", "telegram", "vk", "max", "whatsapp", "qr"]).default("sms"),
 		phone: z.string().optional(),
 	})
 	.strict();
 
 export type ShareConsentLinkInput = z.infer<typeof shareConsentLinkSchema>;
 
+export const sendPublicConsentOtpSchema = z
+	.object({
+		token: z.string().min(1),
+		phone: z.string().min(5).max(32).optional(),
+	})
+	.strict();
+
+export type SendPublicConsentOtpInput = z.infer<typeof sendPublicConsentOtpSchema>;
+
 export const publicSignConsentSchema = z
 	.object({
 		token: z.string().min(1),
 		signatureSvg: z.string().optional(),
 		integrityHash: z.string().optional(),
-		signatureType: z.enum([
-			"digital_canvas",
-			"paper_scanned",
-			"tablet_stylus",
-			"paper_signed",
-			"sms_otp",
-			"patient_portal",
-		]).optional(),
+		signatureType: z
+			.enum([
+				"digital_canvas",
+				"paper_scanned",
+				"tablet_stylus",
+				"paper_signed",
+				"sms_otp",
+				"patient_portal",
+			])
+			.optional(),
+		pepCode: z.string().trim().min(4).max(12).optional(),
 		notes: z.string().optional(),
 	})
 	.strict();

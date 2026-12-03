@@ -1,19 +1,45 @@
 import { z } from "zod";
 
+function readOptionalText(record: Record<string, unknown>, keys: readonly string[]): string | undefined {
+	for (const key of keys) {
+		const candidate = record[key];
+		if (typeof candidate === "string" && candidate.trim().length > 0) {
+			return candidate;
+		}
+	}
+	return undefined;
+}
+
+function readOptionalTooth(record: Record<string, unknown>, keys: readonly string[]): string | number | undefined {
+	for (const key of keys) {
+		const candidate = record[key];
+		if (typeof candidate === "string" || typeof candidate === "number") {
+			return candidate;
+		}
+	}
+	return undefined;
+}
+
 export const warrantyCertificateItemSchema = z
 	.preprocess((val) => {
-		if (typeof val === "object" && val !== null) {
-			const obj = { ...(val as Record<string, unknown>) };
-			const title = (obj.clinicalWorkTitle || obj.name || obj.restorationType || "Стоматологическая работа") as string;
+		if (typeof val === "object" && val !== null && !Array.isArray(val)) {
+			const obj: Record<string, unknown> = Object.fromEntries(Object.entries(val));
+			const title =
+				readOptionalText(obj, ["clinicalWorkTitle", "name", "restorationType"]) ??
+				"Стоматологическая работа";
 			if (!obj.name) obj.name = title;
 			if (!obj.clinicalWorkTitle) obj.clinicalWorkTitle = title;
-			if (!obj.toothNumber && obj.tooth !== undefined) obj.toothNumber = obj.tooth as string | number;
-			if (!obj.tooth && obj.toothNumber !== undefined) obj.tooth = obj.toothNumber as string | number;
-			if (!obj.material && obj.materialName) obj.material = obj.materialName as string;
-			if (!obj.materialName && obj.material) obj.materialName = obj.material as string;
-			if (!obj.color && (obj.shade || obj.vitaShade)) obj.color = (obj.shade || obj.vitaShade) as string;
-			if (!obj.shade && (obj.color || obj.vitaShade)) obj.shade = (obj.color || obj.vitaShade) as string;
-			if (!obj.lot && (obj.lotNumber || obj.batchCode)) obj.lot = (obj.lotNumber || obj.batchCode) as string;
+			const tooth = readOptionalTooth(obj, ["toothNumber", "tooth"]);
+			if (!obj.toothNumber && tooth !== undefined) obj.toothNumber = tooth;
+			if (!obj.tooth && tooth !== undefined) obj.tooth = tooth;
+			const material = readOptionalText(obj, ["material", "materialName"]);
+			if (!obj.material && material) obj.material = material;
+			if (!obj.materialName && material) obj.materialName = material;
+			const shade = readOptionalText(obj, ["color", "shade", "vitaShade"]);
+			if (!obj.color && shade) obj.color = shade;
+			if (!obj.shade && shade) obj.shade = shade;
+			const lot = readOptionalText(obj, ["lot", "lotNumber", "batchCode"]);
+			if (!obj.lot && lot) obj.lot = lot;
 			return obj;
 		}
 		return val;

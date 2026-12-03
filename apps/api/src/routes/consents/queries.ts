@@ -22,7 +22,7 @@ export class ConsentDocumentNotFoundError extends Error {
 
 type DocumentKindEnum = typeof generatedDocuments.kind.enumValues[number];
 
-function mapConsentKindToDocumentKind(kind: string): DocumentKindEnum {
+export function mapConsentKindToDocumentKind(kind: string): DocumentKindEnum {
 	switch (kind) {
 		case "informed_consent":
 		case "intake":
@@ -49,10 +49,12 @@ function mapConsentKindToDocumentKind(kind: string): DocumentKindEnum {
 		case "sedation":
 			return "anesthesia_consent_log";
 		case "personal_data_processing_consent":
+		case "marketing_communications_consent":
 			return "personal_data_processing_consent";
 		case "minor_legal_representative_consent":
 			return "minor_legal_representative_consent";
 		case "photo_video_consent":
+		case "personal_data_dissemination_consent":
 			return "photo_video_consent";
 		case "medical_intervention_refusal":
 		case "refusal":
@@ -106,8 +108,13 @@ export async function recordPatientConsentEntry(
 	const effectiveDoctorName = body.doctorFullName || "Лечащий врач";
 	const isDigital =
 		body.signatureType === "digital_canvas" ||
+		body.signatureType === "tablet_stylus" ||
+		body.signatureType === "sms_otp" ||
+		body.signatureType === "patient_portal" ||
 		body.verificationMethod === "tablet_stylus" ||
-		body.verificationMethod === "digital_canvas";
+		body.verificationMethod === "digital_canvas" ||
+		body.verificationMethod === "sms_otp" ||
+		body.verificationMethod === "patient_portal";
 
 	const attestationNote =
 		body.notes ||

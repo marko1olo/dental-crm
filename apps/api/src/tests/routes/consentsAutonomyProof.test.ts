@@ -88,7 +88,7 @@ describe("Consents & Legal Contracts Red Team Autonomy API Proof", () => {
 		assert.ok(Array.isArray(body.consents), "Consents field must be an array");
 	});
 
-	it("2. POST /api/patients/:patientId/consents/share-link generates QR and WhatsApp link for smartphone", async () => {
+	it("2. POST /api/patients/:patientId/consents/share-link generates QR and RF-safe share links (SMS/TG/VK/MAX) without forced WhatsApp", async () => {
 		const app = Fastify();
 		await registerConsentRoutes(app);
 
@@ -112,7 +112,12 @@ describe("Consents & Legal Contracts Red Team Autonomy API Proof", () => {
 		const body = res.json();
 		assert.ok(body.signUrl.includes("/portal/consents/sign"), "Must contain portal signing URL");
 		assert.ok(body.qrSvg.includes("<svg"), "Must return valid vector SVG QR code");
-		assert.ok(body.whatsappUrl.includes("wa.me"), "Must generate direct WhatsApp dispatch URL");
+		assert.strictEqual(body.recommendedChannel, "sms", "Default share channel must be RF-safe SMS");
+		assert.ok(body.smsUrl.startsWith("sms:+79991234567?body="), "Must generate SMS share link");
+		assert.ok(body.telegramUrl.includes("t.me/share/url"), "Must generate Telegram share link");
+		assert.ok(body.vkUrl.includes("vk.com/share.php"), "Must generate VK share link");
+		assert.ok(body.maxUrl.includes("max.ru/"), "Must generate MAX share link");
+		assert.strictEqual("whatsappUrl" in body, false, "Must not leak wa.me URL when WhatsApp channel is not requested");
 	});
 
 	it("3. Rejects unauthorized access with 401 when no auth header is provided", async () => {

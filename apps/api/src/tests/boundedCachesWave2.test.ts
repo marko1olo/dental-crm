@@ -9,7 +9,7 @@ import {
 	recordStaffPinFailure,
 	resetStaffPinRateLimit,
 } from "../routes/auth/loginModules/loginRateLimiter.js";
-import { activeOtpCache } from "../routes/treatmentPlan/pep/pepTypes.js";
+import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import {
 	clearMatcherCache,
 	getCachedMatch,
@@ -19,9 +19,14 @@ import type { NomenclatureMatchResult } from "../services/ai/pricelistIngest/typ
 import { BotSessionRouter } from "../services/bots/omnichannel/botSessionRouter.js";
 
 describe("Wave 2 Bounded Cache & Rate Limiter Guarantees", () => {
+	const otpCache = new BoundedTtlMap<string, { code: string; expiresAt: number }>({
+		maxEntries: 5000,
+		ttlMs: 30 * 60_000,
+	});
+
 	afterEach(() => {
 		clearAllStaffPinRateLimitsForTesting();
-		activeOtpCache.clear();
+		otpCache.clear();
 		clearMatcherCache();
 	});
 
@@ -62,9 +67,9 @@ describe("Wave 2 Bounded Cache & Rate Limiter Guarantees", () => {
 		assert.equal(getCachedMatch("Пломба", "пломба"), undefined);
 	});
 
-	it("activeOtpCache enforces TTL expiration cleanly", () => {
-		activeOtpCache.set("plan-1", { code: "123456", expiresAt: Date.now() + 5000 }, 1);
-		assert.ok(activeOtpCache.size <= 1);
+	it("BoundedTtlMap for OTP tokens enforces TTL expiration cleanly", () => {
+		otpCache.set("plan-1", { code: "123456", expiresAt: Date.now() + 5000 }, 1);
+		assert.ok(otpCache.size <= 1);
 	});
 
 	it("BotSessionRouter registers, lists, intercepts, and unregisters cleanly with BoundedTtlMap", () => {

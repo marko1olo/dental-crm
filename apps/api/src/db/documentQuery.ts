@@ -346,6 +346,7 @@ export async function issueGeneratedDocumentInDb(
 		snapshotHtml?: string;
 		signatureAttestation?: DocumentIssueSignatureAttestation;
 		signatureSvg?: string | null;
+		signatureType?: "pep_canvas" | "pep_sms" | "ukep_cryptopro" | "paper_scanned" | undefined;
 		taxPaymentSnapshot?: TaxPaymentSnapshot | null;
 		taxXmlSourceSnapshot?: TaxXmlSourceSnapshot | null;
 		taxXmlSnapshot?: TaxXmlSnapshot | null;
@@ -437,7 +438,9 @@ export async function issueGeneratedDocumentInDb(
 				signerName:
 					options.signatureAttestation?.recipientFullName ||
 					"Пациент (ПЭП 63-ФЗ)",
-				signatureType: options.signatureSvg ? "pep_canvas" : "pep_sms",
+				signatureType:
+					options.signatureType ??
+					(options.signatureSvg ? "pep_canvas" : "pep_sms"),
 				signatureSvg: options.signatureSvg ?? updated.signatureSvg ?? null,
 				documentSha256:
 					updated.issuedSnapshotSha256 ||

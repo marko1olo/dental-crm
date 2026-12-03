@@ -62,6 +62,19 @@ import {
 	paymentReceiptRows,
 } from "./taxHelpers.js";
 
+function resolvePaidMedicalCareDecreeCitation(dateCandidate?: string | null): string {
+	const raw = (dateCandidate ?? "").trim();
+	const isoMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+	if (isoMatch && `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}` < "2026-09-01") {
+		return "Постановлением Правительства РФ от 11.05.2023 № 736 (действовавшим до 01.09.2026) и Постановлением Правительства РФ от 30.05.2026 № 659";
+	}
+	const ruMatch = raw.match(/^(\d{2})\.(\d{2})\.(\d{4})/);
+	if (ruMatch && `${ruMatch[3]}-${ruMatch[2]}-${ruMatch[1]}` < "2026-09-01") {
+		return "Постановлением Правительства РФ от 11.05.2023 № 736 (действовавшим до 01.09.2026) и Постановлением Правительства РФ от 30.05.2026 № 659";
+	}
+	return "Постановлением Правительства РФ от 30.05.2026 № 659 «Об утверждении Правил предоставления медицинскими организациями платных медицинских услуг»";
+}
+
 export function treatmentCostEstimate(
 	document: GeneratedDocument,
 	context: DocumentRenderContext,
@@ -89,9 +102,12 @@ export function treatmentCostEstimate(
 			)
 			.join("");
 
+		const decreeCitation = resolvePaidMedicalCareDecreeCitation(
+			payload.estimateDate || payload.signedAt || document.issuedAt,
+		);
 		return `<h2>Предварительная смета на оказание медицинских услуг № ${escapeHtml(payload.estimateNumber)}</h2>
       <div class="notice">
-        Смета составлена в соответствии с Постановлением Правительства РФ от 11.05.2023 № 736. Смета фиксирует предварительный расчет объема и стоимости стоматологических услуг и материалов. Окончательный расчет производится по фактически оказанным услугам с оформлением акта и выдачей кассового чека.
+        Смета составлена в соответствии с ${escapeHtml(decreeCitation)}. Смета фиксирует предварительный расчет объема и стоимости стоматологических услуг и материалов. Окончательный расчет производится по фактически оказанным услугам с оформлением акта и выдачей кассового чека.
       </div>
 
       <table>
@@ -164,9 +180,12 @@ export function treatmentCostEstimate(
       ${signatureBlock("Пациент / Плательщик", signatureParty("Ответственный врач / представитель клиники", payload.responsibleDoctorFullName || signatory))}`;
 	}
 
+	const fallbackDecreeCitation = resolvePaidMedicalCareDecreeCitation(
+		document.issuedAt,
+	);
 	return `<h2>Предварительная смета на лечение</h2>
     <div class="notice">
-      Предварительный расчет стоимости услуг по плану лечения (Постановление Правительства РФ от 11.05.2023 № 736).
+      Предварительный расчет стоимости услуг по плану лечения (${escapeHtml(fallbackDecreeCitation)}).
     </div>
     <h2>Перечень услуг и материалов</h2>
     ${financialServiceTable(document, context, true)}

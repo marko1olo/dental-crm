@@ -48,7 +48,7 @@ export function registerInviteRoutes(app: FastifyInstance) {
 				patientId,
 				channel,
 				intent: "recall",
-				scope: "marketing",
+				scope: "service",
 				body,
 				dedupeKey: `recall:${patientId}:${period}`,
 			},

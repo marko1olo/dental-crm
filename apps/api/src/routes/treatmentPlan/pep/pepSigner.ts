@@ -18,8 +18,8 @@ import {
 	createInvoiceForApprovedPlan,
 	type CreatedInvoiceSummary,
 } from "../handlers/mutations/statusTreatmentPlanHandler.js";
-import { handleOtpRequest, verifyOtpCode } from "./pepOtpService.js";
-import { activeOtpCache, signTreatmentPlanPepSchema } from "./pepTypes.js";
+import { handleOtpRequest, verifyOtpCodeDetailed } from "./pepOtpService.js";
+import { signTreatmentPlanPepSchema } from "./pepTypes.js";
 import { isValidUuid, kopecksToRubles } from "@dental/shared";
 
 export async function handleSignTreatmentPlanPep(
@@ -102,9 +102,20 @@ export async function handleSignTreatmentPlanPep(
 		}
 
 		if (data.method === "sms") {
-			const otpValid = await verifyOtpCode(planId, data.code, organizationId, planToLock.patientId, executor);
-			if (!otpValid) {
-				return { kind: "invalid_code" as const };
+			const otpOutcome = await verifyOtpCodeDetailed(
+				planId,
+				data.code,
+				organizationId,
+				planToLock.patientId,
+				executor,
+			);
+			if (!otpOutcome.ok) {
+				return {
+					kind:
+						otpOutcome.reason === "attempts_exceeded"
+							? ("attempts_exceeded" as const)
+							: ("invalid_code" as const),
+				};
 			}
 		}
 
@@ -247,7 +258,6 @@ export async function handleSignTreatmentPlanPep(
 
 		const targetPatientId = planToLock.patientId;
 		onTenantTxCommit(() => {
-			activeOtpCache.delete(planId);
 			wsBroker.broadcastToOrganization(organizationId, {
 				type: "TREATMENT_PLAN_PEP_SIGNED",
 				payload: { planId, patientId: targetPatientId, signature: pepRecord },
@@ -285,6 +295,12 @@ export async function handleSignTreatmentPlanPep(
 
 	if (txResult.kind === "not_found") {
 		return reply.code(404).send({ error: "TreatmentPlanNotFound", message: "План лечения не найден." });
+	}
+	if (txResult.kind === "attempts_exceeded") {
+		return reply.code(429).send({
+			error: "OtpAttemptsExceeded",
+			message: "Превышено допустимое число попыток ввода СМС-кода. Запросите новый код.",
+		});
 	}
 	if (txResult.kind === "invalid_code") {
 		return reply.code(400).send({

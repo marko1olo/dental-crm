@@ -155,7 +155,7 @@ export const fnsClinicSchema = z.object({
 	inn: z.string().min(10).max(12),
 	kpp: z.string().optional().nullable(),
 	ogrn: z.string().min(13).max(15),
-	name: z.string().default("ООО СТОМАТОЛОГИЯ ДЕНТЕ"),
+	name: z.string().default(""),
 	organizationName: z.string().optional().nullable(),
 	isIndividualEntrepreneur: z.boolean().optional(),
 	ipFullName: fnsFullNameSchema.optional().nullable(),
@@ -222,7 +222,7 @@ export const fnsTaxPayloadSchema = z.object({
 	certificateNumber: z.string().min(1).optional().nullable(),
 	documentDate: z.union([z.string(), z.date()]),
 	taxYear: z.union([z.number(), z.string()]),
-	taxInspectionCode: z.string().length(4).default("7701"),
+	taxInspectionCode: z.string().length(4).default("0000"),
 	certificateKind: z.enum(["1", "2", "3"]).default("1"), // 1 = Первичная, 2 = Корректирующая, 3 = Аннулирующая
 	correctionNumber: z.number().int().nonnegative().default(0),
 	filePrefix: z.enum(["NO_MEDOPL", "UT_SVOPLMEDUSL"]).optional().nullable(),

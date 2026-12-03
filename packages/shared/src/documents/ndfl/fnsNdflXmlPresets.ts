@@ -71,14 +71,14 @@ export const FNS_IDENTITY_DOC_TYPES = [
 ] as const;
 
 export const DEFAULT_FNS_CLINIC_PRESET = {
-	clinicName: "ООО Стоматологическая клиника «ДЕНТЕ»",
+	clinicName: "",
 	inn: "",
 	kpp: "",
 	ogrn: "",
-	taxOfficeCode: "7701",
-	licenseNumber: "ЛО-77-01-019842",
-	licenseDate: "2021-04-12",
-	directorName: "Смирнов Алексей Владимирович",
-	directorSnils: "123-456-789 01",
-	phone: "+7 (495) 789-20-20",
+	taxOfficeCode: "",
+	licenseNumber: "",
+	licenseDate: "",
+	directorName: "",
+	directorSnils: "",
+	phone: "",
 } as const;

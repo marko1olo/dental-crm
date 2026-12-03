@@ -9,3 +9,4 @@ export * from "./personalDataConsentTemplate.js";
 export * from "./minorRepresentativeConsentTemplate.js";
 export * from "./photoVideoConsentTemplate.js";
 export * from "./medicalRefusalTemplate.js";
+export * from "./marketingAndDisseminationConsents.js";

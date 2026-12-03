@@ -125,9 +125,14 @@ export function mapCertificateParamsToFnsTaxPayload(
 	const docDate = params.issueDateIso.slice(0, 10);
 	const isIp = params.clinic.isSoleProprietor ?? (params.clinic.inn.replace(/\D/g, "").length === 12);
 
+	const cleanClinicInnDigits = params.clinic.inn.replace(/\D/g, "");
+	const derivedTaxOfficeCode =
+		params.taxOfficeCode?.trim() ||
+		(cleanClinicInnDigits.length >= 4 ? cleanClinicInnDigits.slice(0, 4) : "0000");
+
 	return {
 		filePrefix,
-		taxInspectionCode: params.taxOfficeCode || "7701",
+		taxInspectionCode: derivedTaxOfficeCode,
 		documentDate: docDate,
 		taxYear: params.taxYear,
 		documentNumber: params.certificateNumber || "1",
@@ -135,8 +140,8 @@ export function mapCertificateParamsToFnsTaxPayload(
 		clinic: {
 			inn: params.clinic.inn,
 			kpp: params.clinic.kpp,
-			ogrn: params.clinic.ogrn || "1027700132195",
-			name: params.clinic.legalName || "ООО СТОМАТОЛОГИЯ ДЕНТЕ",
+			ogrn: params.clinic.ogrn || "",
+			name: params.clinic.legalName || "",
 			isIndividualEntrepreneur: isIp,
 			ipFullName: isIp ? parseFioParts(params.clinic.chiefDoctorName || params.clinic.legalName) : undefined,
 			license: params.clinic.licenseNumber
@@ -149,7 +154,7 @@ export function mapCertificateParamsToFnsTaxPayload(
 		payer: {
 			inn: params.payer.inn,
 			snils: params.payer.snils,
-			birthDate: params.payer.birthDate ? params.payer.birthDate.slice(0, 10) : "1980-01-01",
+			birthDate: params.payer.birthDate ? params.payer.birthDate.slice(0, 10) : "",
 			fullName: payerFio,
 			identityDocument: params.payer.identityDocumentNumber
 				? {

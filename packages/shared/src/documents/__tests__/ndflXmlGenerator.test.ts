@@ -424,4 +424,33 @@ describe("FNS Form KND 1151156 & Electronic Format KND 1184043 XML Generator Sui
 		// Проверяем, что синий штамп нанесен в блоке подписи (.sign-col)
 		assert.ok(signedHtml.includes('<div class="sign-col">\n<!-- BEGIN_GOST_SIGNATURE_STAMP -->'));
 	});
+
+	test("7.1 RF MedLegal Shield: strict b/w 2-page KND 1151156 layout, zero mock defaults, and windows-1251 XML encoding", () => {
+		const cp1251Res = buildFnsKnd1151156Xml(validLegalClinicPayload, "a1b2c3d4-e5f6-4a5b-8c9d-0e1f2a3b4c5d", {
+			encoding: "windows-1251",
+		});
+		assert.ok(cp1251Res.xmlContent.startsWith('<?xml version="1.0" encoding="windows-1251"?>'));
+		const validation = validateFnsNdflXmlStructure(cp1251Res.xmlContent);
+		assert.strictEqual(validation.isValid, true, `Validation errors: ${validation.errors.join("; ")}`);
+
+		const blankClinicHtml = generateFnsNdflPrintHtml({
+			...validLegalClinicPayload,
+			clinic: {
+				inn: "7701234560",
+				ogrn: "1027700132195",
+				name: "ООО «Стоматология Свет»",
+				directorName: "",
+			},
+		});
+		assert.ok(blankClinicHtml.includes('class="knd-page page-1"'));
+		assert.ok(blankClinicHtml.includes('class="knd-page page-2"'));
+		assert.ok(blankClinicHtml.includes("page-break-before: always"));
+		assert.ok(blankClinicHtml.includes("Стр. 002"));
+		assert.ok(blankClinicHtml.includes("____________________"), "Empty directorName must render blank underline");
+		assert.strictEqual(blankClinicHtml.includes("Смирнов"), false, "Must not inject mock director surname");
+		assert.strictEqual(blankClinicHtml.includes("ООО СТОМАТОЛОГИЯ ДЕНТЕ"), false, "Must not inject mock clinic name");
+		assert.strictEqual(blankClinicHtml.includes("#0d9488"), false, "Print form must not contain teal color badges");
+		assert.strictEqual(blankClinicHtml.includes("#f0fdf4"), false, "Print form must not contain green background cards");
+		assert.strictEqual(blankClinicHtml.includes("#166534"), false, "Print form must not contain green text");
+	});
 });

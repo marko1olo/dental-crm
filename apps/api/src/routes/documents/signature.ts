@@ -1,10 +1,9 @@
 import crypto from "node:crypto";
-import { and, asc, desc, eq, gte, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { recordAuditEvent } from "../../audit.js";
 import { defineStreamRoute } from "../../core/routeFactories.js";
-import { type TenantDb } from "../../db/client.js";
 import {
 	getDocumentById,
 	issueGeneratedDocumentInDb,
@@ -15,69 +14,46 @@ import * as schema from "../../db/schema.js";
 import { renderDocumentHtml } from "../../documents/renderDocument.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
-import { verifyCredential, hashCredential } from "../../utils/cryptoHelper.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import { syncDocumentToPatientConsent } from "../consents/queries.js";
+import {
+	issuePepSmsOtpInTx,
+	maskPhoneForLog,
+	normalizeOtpPhone,
+	type VerifyPepOtpOutcome,
+	verifyPepOtpInTx,
+} from "./pepOtpCore.js";
 import { clinicalDocKinds, isReceptionistAllowedPrimaryDoc } from "./query.js";
 import { apiError, resolveDocumentRenderContext } from "./shared.js";
 
-const PEP_OTP_MAX_ATTEMPTS = 5;
-
-function maskPhoneForLog(rawPhone: string): string {
-	const digits = rawPhone.replace(/\D/g, "");
-	if (digits.length < 4) return "***";
-	return `${digits.slice(0, 2)}***${digits.slice(-2)}`;
+function readHeaderString(value: string | string[] | undefined): string | undefined {
+	if (typeof value === "string") {
+		const trimmed = value.trim();
+		return trimmed.length > 0 ? trimmed : undefined;
+	}
+	if (Array.isArray(value) && typeof value[0] === "string") {
+		const trimmed = value[0].trim();
+		return trimmed.length > 0 ? trimmed : undefined;
+	}
+	return undefined;
 }
 
-async function verifyAndConsumePepOtpInTx(
-	tx: TenantDb,
-	orgId: string,
-	patientId: string,
-	enteredCode: string,
-	now: Date,
-): Promise<
-	| { ok: true }
-	| { ok: false; statusCode: number; error: string; message: string }
-> {
-	const [candidate] = await tx
-		.select({
-			id: schema.portalOtpCodes.id,
-			codeHash: schema.portalOtpCodes.codeHash,
-			attemptCount: schema.portalOtpCodes.attemptCount,
-		})
-		.from(schema.portalOtpCodes)
-		.where(
-			and(
-				eq(schema.portalOtpCodes.organizationId, orgId),
-				eq(schema.portalOtpCodes.patientId, patientId),
-				eq(schema.portalOtpCodes.deliveryStatus, "sent"),
-				isNull(schema.portalOtpCodes.consumedAt),
-				gte(schema.portalOtpCodes.expiresAt, now),
-			),
-		)
-		.orderBy(desc(schema.portalOtpCodes.createdAt))
-		.limit(1)
-		.for("update");
+function buildPepSmsSignatureSvg(signerName: string, signedAtIso: string, phoneMasked: string): string {
+	const escapeSvgText = (v: string) =>
+		v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+	const safeName = escapeSvgText(signerName);
+	const safeDate = escapeSvgText(signedAtIso);
+	const safePhone = escapeSvgText(phoneMasked);
+	return `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="72" viewBox="0 0 320 72"><rect x="1" y="1" width="318" height="70" rx="6" fill="none" stroke="#000000" stroke-width="1.2"/><text x="12" y="24" font-size="11" font-family="serif" fill="#000000">ПРОСТАЯ ЭЛЕКТРОННАЯ ПОДПИСЬ (SMS)</text><text x="12" y="42" font-size="10" font-family="serif" fill="#000000">${safeName}${safePhone ? ` (${safePhone})` : ""}</text><text x="12" y="58" font-size="9" font-family="monospace" fill="#000000">${safeDate}</text></svg>`;
+}
 
-	if (!candidate) {
-		return {
-			ok: false,
-			statusCode: 400,
-			error: "OtpNotFoundOrExpired",
-			message: "Код не запрашивался или срок его действия истек.",
-		};
-	}
-
-	if (candidate.attemptCount >= PEP_OTP_MAX_ATTEMPTS) {
-		await tx
-			.update(schema.portalOtpCodes)
-			.set({ consumedAt: now })
-			.where(
-				and(
-					eq(schema.portalOtpCodes.id, candidate.id),
-					eq(schema.portalOtpCodes.organizationId, orgId),
-				),
-			);
+function mapOtpFailureToHttp(outcome: Extract<VerifyPepOtpOutcome, { ok: false }>): {
+	ok: false;
+	statusCode: number;
+	error: string;
+	message: string;
+} {
+	if (outcome.reason === "attempts_exceeded") {
 		return {
 			ok: false,
 			statusCode: 429,
@@ -85,22 +61,15 @@ async function verifyAndConsumePepOtpInTx(
 			message: "Превышено число попыток ввода СМС-кода. Запросите новый код.",
 		};
 	}
-
-	const isMatch = await verifyCredential(enteredCode, candidate.codeHash);
-	if (!isMatch) {
-		const nextAttempts = candidate.attemptCount + 1;
-		await tx
-			.update(schema.portalOtpCodes)
-			.set({
-				attemptCount: nextAttempts,
-				...(nextAttempts >= PEP_OTP_MAX_ATTEMPTS ? { consumedAt: now } : {}),
-			})
-			.where(
-				and(
-					eq(schema.portalOtpCodes.id, candidate.id),
-					eq(schema.portalOtpCodes.organizationId, orgId),
-				),
-			);
+	if (outcome.reason === "wrong_document") {
+		return {
+			ok: false,
+			statusCode: 400,
+			error: "OtpWrongDocument",
+			message: "СМС-код ПЭП выдан для другого документа. Запросите код для текущего документа.",
+		};
+	}
+	if (outcome.reason === "invalid_code") {
 		return {
 			ok: false,
 			statusCode: 400,
@@ -108,29 +77,12 @@ async function verifyAndConsumePepOtpInTx(
 			message: "Неверный код подтверждения.",
 		};
 	}
-
-	const [consumed] = await tx
-		.update(schema.portalOtpCodes)
-		.set({ consumedAt: now })
-		.where(
-			and(
-				eq(schema.portalOtpCodes.id, candidate.id),
-				eq(schema.portalOtpCodes.organizationId, orgId),
-				isNull(schema.portalOtpCodes.consumedAt),
-			),
-		)
-		.returning({ id: schema.portalOtpCodes.id });
-
-	if (!consumed) {
-		return {
-			ok: false,
-			statusCode: 409,
-			error: "OtpAlreadyConsumed",
-			message: "Одноразовый СМС-код уже использован.",
-		};
-	}
-
-	return { ok: true };
+	return {
+		ok: false,
+		statusCode: 400,
+		error: "OtpNotFoundOrExpired",
+		message: "Код не запрашивался или срок его действия истек.",
+	};
 }
 
 const documentSignatureParamsSchema = z
@@ -141,7 +93,7 @@ const documentSignatureParamsSchema = z
 
 const submitDocumentSignatureSchema = z
 	.object({
-		signatureSvg: z.string().min(1, "Подпись пациента обязательна"),
+		signatureSvg: z.string().optional(),
 		mode: z
 			.enum([
 				"simple_electronic_signature",
@@ -158,6 +110,15 @@ const submitDocumentSignatureSchema = z
 		staffRole: z.string().optional(),
 		pepCode: z.string().optional(),
 		phoneNumber: z.string().optional(),
+		signingChannelOrigin: z
+			.enum([
+				"clinic_tablet",
+				"patient_sms_link",
+				"patient_portal",
+				"reception_kiosk",
+				"doctor_desktop",
+			])
+			.optional(),
 		auditContext: z
 			.object({
 				ipAddress: z.string().optional(),
@@ -176,6 +137,13 @@ const submitDocumentSignatureSchema = z
 				message: "Для ПЭП по СМС обязателен одноразовый код подтверждения.",
 			});
 		}
+		if (val.mode !== "pep_sms" && (!val.signatureSvg || val.signatureSvg.trim().length === 0)) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				path: ["signatureSvg"],
+				message: "Подпись пациента обязательна",
+			});
+		}
 	});
 
 const sendPepSmsSchema = z
@@ -190,6 +158,7 @@ const verifyPepSmsSchema = z
 	.object({
 		patientId: z.string().uuid("Идентификатор пациента должен быть валидным UUID"),
 		phone: z.string().trim().min(6).max(32).optional(),
+		documentId: z.string().uuid().optional(),
 		code: z.string().trim().min(4).max(8),
 	})
 	.strict();
@@ -222,8 +191,8 @@ export async function register(app: FastifyInstance) {
 			}
 
 			const { patientId, phone, documentId } = parseResult.data;
-			const cleanPhone = phone.replace(/\D/g, "");
-			if (cleanPhone.length < 6) {
+			const cleanPhone = normalizeOtpPhone(phone);
+			if (cleanPhone.replace(/\D/g, "").length < 6) {
 				return reply.code(400).send(apiError("Некорректный номер телефона пациента"));
 			}
 
@@ -238,7 +207,7 @@ export async function register(app: FastifyInstance) {
 						return { kind: "doc_not_found" as const };
 					}
 				}
-				return { kind: "ok" as const };
+				return { kind: "ok" as const, clinicId: undefined };
 			});
 
 			if (readCheck.kind === "patient_not_found") {
@@ -249,66 +218,41 @@ export async function register(app: FastifyInstance) {
 			}
 
 			const now = new Date();
-			const otpNumber = crypto.randomInt(100000, 1000000);
-			const otpCode = String(otpNumber);
-			const codeHash = await hashCredential(otpCode);
-			const expiresAt = new Date(now.getTime() + 180_000); // 3 минуты TTL
-
-			const sendOutcome = await runWriteTx(async (tx) => {
-				const [recentOtp] = await tx
-					.select({ createdAt: schema.portalOtpCodes.createdAt })
-					.from(schema.portalOtpCodes)
-					.where(
-						and(
-							eq(schema.portalOtpCodes.organizationId, orgId),
-							eq(schema.portalOtpCodes.patientId, patientId),
-							isNull(schema.portalOtpCodes.consumedAt),
-						),
-					)
-					.orderBy(desc(schema.portalOtpCodes.createdAt))
-					.limit(1)
-					.for("update");
-
-				if (recentOtp && now.getTime() - recentOtp.createdAt.getTime() < 60_000) {
-					const remainingSeconds = Math.ceil((60_000 - (now.getTime() - recentOtp.createdAt.getTime())) / 1000);
-					return { rateLimited: true as const, remainingSeconds };
-				}
-
-				await tx
-					.update(schema.portalOtpCodes)
-					.set({ consumedAt: now })
-					.where(
-						and(
-							eq(schema.portalOtpCodes.organizationId, orgId),
-							eq(schema.portalOtpCodes.patientId, patientId),
-							isNull(schema.portalOtpCodes.consumedAt),
-						),
-					);
-
-				await tx.insert(schema.portalOtpCodes).values({
+			const sendOutcome = await runWriteTx((tx) =>
+				issuePepSmsOtpInTx({
+					tx,
 					organizationId: orgId,
 					patientId,
 					phone: cleanPhone,
-					codeHash,
-					channel: "sms",
-					deliveryStatus: "sent",
-					expiresAt,
-				});
+					clinicId: readCheck.clinicId,
+					documentId,
+					dedupeScopeKey: documentId || patientId,
+					enforceCooldown: true,
+					cooldownMs: 60_000,
+					ttlMs: 180_000,
+					now,
+					smsBody: (otpCode) =>
+						`Код ПЭП DENTE для подписания документа: ${otpCode}. Действителен 3 минуты.`,
+				}),
+			);
 
-				return { rateLimited: false as const };
-			});
-
-			if (sendOutcome.rateLimited) {
+			if (sendOutcome.status === "rate_limited") {
 				return reply.code(429).send({
 					error: "RateLimitExceeded",
-					message: `Повторная отправка кода возможна через ${sendOutcome.remainingSeconds} сек.`,
-					cooldownSeconds: sendOutcome.remainingSeconds,
+					message: `Повторная отправка кода возможна через ${sendOutcome.retryAfterSec} сек.`,
+					cooldownSeconds: sendOutcome.retryAfterSec,
 				});
 			}
 
 			request.log.info(
-				{ orgId, patientId, phoneMasked: maskPhoneForLog(cleanPhone) },
-				"[PEP-SMS] Сгенерирован защищенный серверный код ПЭП в portal_otp_codes",
+				{
+					orgId,
+					patientId,
+					documentId: documentId ?? null,
+					phoneMasked: sendOutcome.maskedPhone,
+					outboxId: sendOutcome.outboxId,
+				},
+				"[PEP-SMS] Код ПЭП сохранён в portal_otp_codes и поставлен в communication_outbox",
 			);
 
 			if (idempotencyKey) {
@@ -317,14 +261,16 @@ export async function register(app: FastifyInstance) {
 
 			return reply.send({
 				success: true,
+				smsSent: true,
 				cooldownSeconds: 60,
 				expiresInSeconds: 180,
+				targetPhone: sendOutcome.maskedPhone,
 			});
 		},
 	});
 
 	/**
-	 * [DOC-06] Серверная валидация одноразового СМС-кода ПЭП в PostgreSQL 18
+	 * [DOC-06] Серверная валидация одноразового СМС-кода ПЭП в PostgreSQL 18 (без преждевременного сжигания consumedAt)
 	 */
 	defineStreamRoute(app, {
 		method: "POST",
@@ -342,18 +288,27 @@ export async function register(app: FastifyInstance) {
 				return reply.code(400).send(apiError("Некорректный формат кода"));
 			}
 
-			const { patientId, code } = parseResult.data;
+			const { patientId, documentId, code } = parseResult.data;
 			const enteredCode = code.trim();
 			const now = new Date();
 
 			const verifyOutcome = await runWriteTx((tx) =>
-				verifyAndConsumePepOtpInTx(tx, orgId, patientId, enteredCode, now),
+				verifyPepOtpInTx({
+					tx,
+					organizationId: orgId,
+					patientId,
+					enteredCode,
+					consume: false,
+					documentId,
+					now,
+				}),
 			);
 
 			if (!verifyOutcome.ok) {
-				return reply.code(verifyOutcome.statusCode).send({
-					error: verifyOutcome.error,
-					message: verifyOutcome.message,
+				const mapped = mapOtpFailureToHttp(verifyOutcome);
+				return reply.code(mapped.statusCode).send({
+					error: mapped.error,
+					message: mapped.message,
 				});
 			}
 
@@ -364,6 +319,7 @@ export async function register(app: FastifyInstance) {
 			return reply.send({
 				verified: true,
 				verifiedAt: now.toISOString(),
+				otpId: verifyOutcome.otpId,
 			});
 		},
 	});
@@ -412,6 +368,7 @@ export async function register(app: FastifyInstance) {
 				staffRole,
 				pepCode,
 				phoneNumber,
+				signingChannelOrigin,
 				auditContext,
 			} = parseResult.data;
 
@@ -421,7 +378,7 @@ export async function register(app: FastifyInstance) {
 				return reply.code(400).send(apiError("Для ПЭП по СМС обязателен одноразовый код подтверждения."));
 			}
 
-			const prep = await runReadTx(async () => {
+			const prep = await runReadTx(async (tx) => {
 				const existing = await getDocumentById(orgId, id);
 				if (!existing) {
 					return { ok: false as const, status: 404, body: apiError("Документ не найден") };
@@ -476,33 +433,73 @@ export async function register(app: FastifyInstance) {
 					};
 				}
 
+				// Неблокирующий аудит наличия соглашения о ПЭП / ПДн (ст. 6 63-ФЗ, без блокировки CTA 8e)
+				const [pepAgreementConsent] = await tx
+					.select({ id: schema.patientConsents.id })
+					.from(schema.patientConsents)
+					.where(
+						and(
+							eq(schema.patientConsents.organizationId, orgId),
+							eq(schema.patientConsents.patientId, existing.patientId),
+							isNull(schema.patientConsents.revokedAt),
+							inArray(schema.patientConsents.kind, [
+								"personal_data_processing_consent",
+								"informed_consent",
+							]),
+						),
+					)
+					.limit(1);
+
+				const protoHeader = readHeaderString(request.headers["x-forwarded-proto"]) ?? "http";
+				const hostHeader = readHeaderString(request.headers.host) ?? "127.0.0.1:4100";
 				const renderContext = {
 					...(await resolveDocumentRenderContext(orgId, existing.patientId)),
-					origin: `http://${request.headers.host ?? "127.0.0.1:4100"}`,
+					origin: `${protoHeader}://${hostHeader}`,
 				};
 
-				return { ok: true as const, existing, patient, renderContext };
+				return {
+					ok: true as const,
+					existing,
+					patient,
+					renderContext,
+					hasPepAgreement: Boolean(pepAgreementConsent),
+				};
 			});
 
 			if (!prep.ok) {
 				return reply.code(prep.status).send(prep.body);
 			}
 
-			const { existing, patient, renderContext } = prep;
+			const { existing, patient, renderContext, hasPepAgreement } = prep;
 
 			const effectiveSignedAt = signedAt || new Date().toISOString();
 			const effectiveRecipientName =
 				recipientFullName || signedByName || patient.fullName || "Пациент";
 			const effectiveStaffName = staffFullName || identity.fullName || "Врач клиники";
 
+			const effectiveSignatureSvg =
+				signatureSvg && signatureSvg.trim().length > 0
+					? signatureSvg
+					: buildPepSmsSignatureSvg(
+							effectiveRecipientName,
+							effectiveSignedAt,
+							phoneNumber || patient.phone ? maskPhoneForLog(phoneNumber || patient.phone || "") : "",
+						);
+			const effectiveSignatureType =
+				mode === "pep_sms"
+					? ("pep_sms" as const)
+					: signatureSvg
+						? ("pep_canvas" as const)
+						: ("pep_sms" as const);
+
 			const clientIp =
 				auditContext?.ipAddress ||
 				request.ip ||
-				(request.headers["x-forwarded-for"] as string) ||
+				readHeaderString(request.headers["x-forwarded-for"]) ||
 				"127.0.0.1";
 			const userAgent =
 				auditContext?.userAgent ||
-				(request.headers["user-agent"] as string) ||
+				readHeaderString(request.headers["user-agent"]) ||
 				"Dente-Client";
 			const sessionId = auditContext?.sessionId || crypto.randomUUID();
 
@@ -517,7 +514,7 @@ export async function register(app: FastifyInstance) {
 				documentOpenedAndChecked: true as const,
 				recipientSigned: true as const,
 				clinicRepresentativeSigned: true as const,
-				note: `Подписано ПЭП 63-ФЗ. IP: ${clientIp}, Сессия: ${sessionId}${requiresSmsOtp ? ", Подтверждено СМС ПЭП (63-ФЗ)" : ""}`,
+				note: `Подписано ПЭП 63-ФЗ. IP: ${clientIp}, Сессия: ${sessionId}${requiresSmsOtp ? ", Подтверждено СМС ПЭП (63-ФЗ)" : ""}${signingChannelOrigin ? `, Канал: ${signingChannelOrigin}` : ""}${hasPepAgreement ? ", Соглашение ПЭП зафиксировано" : ""}`,
 			};
 
 			const txResult = await runWriteTx(async (tx) => {
@@ -548,17 +545,21 @@ export async function register(app: FastifyInstance) {
 					};
 				}
 
+				let verifiedOtpPhone: string | null = null;
 				if (requiresSmsOtp) {
-					const otpOutcome = await verifyAndConsumePepOtpInTx(
+					const otpOutcome = await verifyPepOtpInTx({
 						tx,
-						orgId,
-						existing.patientId,
-						trimmedPepCode,
-						new Date(),
-					);
+						organizationId: orgId,
+						patientId: existing.patientId,
+						enteredCode: trimmedPepCode,
+						consume: true,
+						documentId: existing.id,
+						now: new Date(),
+					});
 					if (!otpOutcome.ok) {
-						return otpOutcome;
+						return mapOtpFailureToHttp(otpOutcome);
 					}
+					verifiedOtpPhone = otpOutcome.phone;
 				}
 
 				let stampedHtmlToWrite: string | null = null;
@@ -568,7 +569,7 @@ export async function register(app: FastifyInstance) {
 						status: "issued" as const,
 						issuedAt: effectiveSignedAt,
 						signatureAttestation,
-						signatureSvg,
+						signatureSvg: effectiveSignatureSvg,
 					};
 					const issuedHtml = renderDocumentHtml(
 						issuedDocumentCandidate,
@@ -581,14 +582,15 @@ export async function register(app: FastifyInstance) {
 						issuedAt: effectiveSignedAt,
 						snapshotHtml: issuedHtml,
 						signatureAttestation,
-						signatureSvg,
+						signatureSvg: effectiveSignatureSvg,
+						signatureType: effectiveSignatureType,
 						tx,
 					});
 				} else {
 					const signedDocumentCandidate = {
 						...existing,
 						signatureAttestation,
-						signatureSvg,
+						signatureSvg: effectiveSignatureSvg,
 					};
 					const signedHtml = renderDocumentHtml(
 						signedDocumentCandidate,
@@ -603,7 +605,7 @@ export async function register(app: FastifyInstance) {
 					const [updatedIssued] = await tx
 						.update(schema.generatedDocuments)
 						.set({
-							signatureSvg,
+							signatureSvg: effectiveSignatureSvg,
 							signatureAttestation,
 						})
 						.where(
@@ -633,8 +635,8 @@ export async function register(app: FastifyInstance) {
 						patientId: existing.patientId,
 						signerRole: recipientRole || "patient",
 						signerName: effectiveRecipientName || "Пациент (ПЭП 63-ФЗ)",
-						signatureType: signatureSvg ? "pep_canvas" : "pep_sms",
-						signatureSvg: signatureSvg ?? null,
+						signatureType: effectiveSignatureType,
+						signatureSvg: effectiveSignatureSvg,
 						documentSha256: docSha256,
 						signedAt: new Date(effectiveSignedAt),
 					});
@@ -661,11 +663,13 @@ export async function register(app: FastifyInstance) {
 						signedAt: effectiveSignedAt,
 						patientId: existing.patientId,
 						patientName: effectiveRecipientName,
-						phone: phoneNumber || patient.phone || null,
+						phone: verifiedOtpPhone || phoneNumber || patient.phone || null,
 						clientIp,
 						userAgent,
 						sessionId,
 						pepCodeVerified: requiresSmsOtp,
+						hasPepAgreement,
+						signingChannelOrigin: signingChannelOrigin ?? null,
 					}),
 					tx,
 				});
@@ -698,7 +702,7 @@ export async function register(app: FastifyInstance) {
 				documentId: existing.id,
 				status: "issued",
 				signedAt: effectiveSignedAt,
-				signatureSvg,
+				signatureSvg: effectiveSignatureSvg,
 			});
 		},
 	});

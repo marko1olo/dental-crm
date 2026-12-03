@@ -7,6 +7,13 @@ import { patientRecalls, warrantyCertificates } from "../../db/schema.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { createCertificateBodySchema } from "./types.js";
 
+class CrossTenantCertificateConflictError extends Error {
+	constructor() {
+		super("CertificateNumberConflict");
+		this.name = "CrossTenantCertificateConflictError";
+	}
+}
+
 export function registerCreateCertificateRoute(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "POST",
@@ -41,15 +48,41 @@ export function registerCreateCertificateRoute(app: FastifyInstance) {
 
 			const normalizedItems = data.items.map((it) => {
 				const title = it.clinicalWorkTitle || it.name || it.restorationType || "Стоматологическая работа";
+				const lowerTitle = title.toLowerCase();
+				const explicitCategory = it.category?.trim();
+				const isOrthopedicOrImplantTitle =
+					/(коронк|винир|протез|вкладк|имплант|мост|абатмент|cad\/cam|циркон|e\.max|ортопед)/i.test(
+						lowerTitle,
+					);
+				const isTherapyTitle =
+					/(пломб|кариес|реставрац|эндодонт|канал|терап|гигиен|чистк)/i.test(lowerTitle);
+				const effectiveCategory =
+					explicitCategory ||
+					(isOrthopedicOrImplantTitle
+						? /(имплант|абатмент)/i.test(lowerTitle)
+							? "implantology"
+							: "orthopedics"
+						: isTherapyTitle
+							? "therapy"
+							: "therapy");
+				const requiresLabAndCementation =
+					effectiveCategory === "orthopedics" ||
+					effectiveCategory === "prosthetics" ||
+					effectiveCategory === "implantology" ||
+					isOrthopedicOrImplantTitle;
+
 				const tooth = it.toothNumber !== undefined ? String(it.toothNumber) : (it.tooth !== undefined ? String(it.tooth) : "—");
-				const mat = it.material || it.materialName || "Конструкционный материал";
+				const mat =
+					it.material ||
+					it.materialName ||
+					(requiresLabAndCementation ? "Конструкционный материал" : "Композитный / пломбировочный материал");
 				const shade = it.color || it.shade || it.vitaShade || "По прейскуранту";
 				const lot = it.lot || it.lotNumber || it.batchCode || data.certificateNumber;
 				return {
 					id: it.id || generateUuidV7(),
 					name: title,
 					clinicalWorkTitle: title,
-					category: it.category || "orthopedics",
+					category: effectiveCategory,
 					tooth,
 					toothNumber: tooth,
 					surface: it.surface,
@@ -63,84 +96,129 @@ export function registerCreateCertificateRoute(app: FastifyInstance) {
 					lotNumber: lot,
 					batchCode: lot,
 					restorationType: it.restorationType || title,
-					laboratoryName: it.laboratoryName || "Цифровая зуботехническая лаборатория CAD/CAM",
-					cementationProtocol: it.cementationProtocol || "Адгезивный протокол двойного отверждения (композитный цемент)",
+					laboratoryName:
+						it.laboratoryName ??
+						(requiresLabAndCementation
+							? "Цифровая зуботехническая лаборатория CAD/CAM"
+							: null),
+					cementationProtocol:
+						it.cementationProtocol ??
+						(requiresLabAndCementation
+							? "Адгезивный протокол двойного отверждения (композитный цемент)"
+							: null),
 					warrantyMonths: it.warrantyMonths ?? data.warrantyMonths,
 					serviceLifeMonths: it.serviceLifeMonths ?? data.serviceLifeMonths,
 					notes: it.notes,
 				};
 			});
 
-			const { createdCert, createdRecall } = await runWriteTx(async (tx) => {
-				const [cert] = await tx
-					.insert(warrantyCertificates)
-					.values({
-						organizationId,
-						patientId: data.patientId,
-						visitId: data.visitId || null,
-						certificateNumber: data.certificateNumber,
-						status: data.status,
-						itemsJson: normalizedItems,
-						warrantyMonths: data.warrantyMonths,
-						serviceLifeMonths: data.serviceLifeMonths,
-						issuedAt: issuedAtDate,
-						expiresAt: expiresAtDate,
-						nextRecallDate,
-						integritySha256: data.integritySha256,
-						notes: data.notes || null,
-						createdAt: new Date(),
-						updatedAt: new Date(),
-					})
-					.onConflictDoUpdate({
-						target: warrantyCertificates.certificateNumber,
-						setWhere: eq(warrantyCertificates.organizationId, organizationId),
-						set: {
+			const hasLabItems = normalizedItems.some(
+				(item) =>
+					item.category === "orthopedics" ||
+					item.category === "prosthetics" ||
+					item.category === "implantology",
+			);
+
+			let txOutcome: {
+				createdCert: typeof warrantyCertificates.$inferSelect | undefined;
+				createdRecall: typeof patientRecalls.$inferSelect | null;
+			};
+			try {
+				txOutcome = await runWriteTx(async (tx) => {
+					const [cert] = await tx
+						.insert(warrantyCertificates)
+						.values({
+							organizationId,
+							patientId: data.patientId,
+							visitId: data.visitId || null,
+							certificateNumber: data.certificateNumber,
 							status: data.status,
 							itemsJson: normalizedItems,
 							warrantyMonths: data.warrantyMonths,
 							serviceLifeMonths: data.serviceLifeMonths,
+							issuedAt: issuedAtDate,
 							expiresAt: expiresAtDate,
 							nextRecallDate,
 							integritySha256: data.integritySha256,
 							notes: data.notes || null,
+							createdAt: new Date(),
 							updatedAt: new Date(),
-						},
-					})
-					.returning();
-
-				const [rec] = await tx
-					.insert(patientRecalls)
-					.values({
-						organizationId,
-						patientId: data.patientId,
-						doctorId: principal.userId || null,
-						reason: `Контрольный осмотр по гарантийному паспорту ${data.certificateNumber}`,
-						cohortType: "orthopedic_warranty",
-						status: "pending",
-						dueDate: nextRecallDate,
-						notes: `Автоматически запланирован при выдаче гарантийного паспорта ${data.certificateNumber}`,
-						createdAt: new Date(),
-						updatedAt: new Date(),
-					})
-					.returning();
-
-				if (rec) {
-					onTenantTxCommit(() => {
-						wsBroker.broadcastToOrganization(organizationId, {
-							type: "PATIENT_RECALL_UPDATED",
-							payload: {
-								recallId: rec.id,
-								patientId: data.patientId,
-								status: "pending",
-								dueDate: nextRecallDate.toISOString(),
-								updatedAt: new Date().toISOString(),
+						})
+						.onConflictDoUpdate({
+							target: warrantyCertificates.certificateNumber,
+							setWhere: eq(warrantyCertificates.organizationId, organizationId),
+							set: {
+								status: data.status,
+								itemsJson: normalizedItems,
+								warrantyMonths: data.warrantyMonths,
+								serviceLifeMonths: data.serviceLifeMonths,
+								expiresAt: expiresAtDate,
+								nextRecallDate,
+								integritySha256: data.integritySha256,
+								notes: data.notes || null,
+								updatedAt: new Date(),
 							},
+						})
+						.returning();
+
+					if (!cert) {
+						throw new CrossTenantCertificateConflictError();
+					}
+
+					const [rec] = await tx
+						.insert(patientRecalls)
+						.values({
+							organizationId,
+							patientId: data.patientId,
+							doctorId: principal.userId || null,
+							reason: `Контрольный осмотр по гарантийному паспорту ${data.certificateNumber}`,
+							cohortType: hasLabItems ? "orthopedic_warranty" : "clinical_warranty",
+							status: "pending",
+							dueDate: nextRecallDate,
+							notes: `Автоматически запланирован при выдаче гарантийного паспорта ${data.certificateNumber}`,
+							createdAt: new Date(),
+							updatedAt: new Date(),
+						})
+						.returning();
+
+					if (rec) {
+						onTenantTxCommit(() => {
+							wsBroker.broadcastToOrganization(organizationId, {
+								type: "PATIENT_RECALL_UPDATED",
+								payload: {
+									recallId: rec.id,
+									patientId: data.patientId,
+									status: "pending",
+									dueDate: nextRecallDate.toISOString(),
+									updatedAt: new Date().toISOString(),
+								},
+							});
 						});
+					}
+
+					return { createdCert: cert, createdRecall: rec ?? null };
+				});
+			} catch (err) {
+				if (err instanceof CrossTenantCertificateConflictError) {
+					return reply.code(409).send({
+						error: "CertificateNumberConflict",
+						message: "Гарантийный сертификат с таким номером уже зарегистрирован.",
 					});
 				}
+				const pgCode =
+					typeof err === "object" && err !== null && "code" in err
+						? String(err.code)
+						: "";
+				if (pgCode === "23505") {
+					return reply.code(409).send({
+						error: "CertificateNumberConflict",
+						message: "Гарантийный сертификат с таким номером уже зарегистрирован.",
+					});
+				}
+				throw err;
+			}
 
-				return { createdCert: cert, createdRecall: rec ?? null };
-			});
+			const { createdCert, createdRecall } = txOutcome;
 
 			const responsePayload = {
 				success: true,

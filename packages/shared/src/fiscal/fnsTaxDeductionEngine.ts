@@ -108,13 +108,13 @@ export function renderOfficialTaxCertificateKnd1151156Html(params: TaxDeductionC
 		.header-container { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1.5px solid #000; }
 		.header-qr-block { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 		.qr-box { width: 96px; height: 96px; }
-		.qr-label { font-size: 7pt; font-weight: bold; letter-spacing: 0.5px; color: #1e293b; text-align: center; }
+		.qr-label { font-size: 7pt; font-weight: bold; letter-spacing: 0.5px; color: #000; text-align: center; }
 		.header-barcode-block { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 10px; }
 		.barcode-svg-wrap { display: flex; align-items: center; justify-content: center; }
-		.barcode-subtext { font-size: 7.5pt; font-weight: bold; letter-spacing: 0.5px; color: #334155; margin-top: 3px; text-align: center; }
+		.barcode-subtext { font-size: 7.5pt; font-weight: bold; letter-spacing: 0.5px; color: #000; margin-top: 3px; text-align: center; }
 		.header-right { text-align: right; font-size: 8.5pt; line-height: 1.25; }
 		.knd-badge { font-weight: bold; font-size: 10.5pt; margin-top: 3px; font-family: 'Courier New', Courier, monospace; }
-		.format-badge { font-size: 7.5pt; color: #64748b; margin-top: 2px; }
+		.format-badge { font-size: 7.5pt; color: #000; margin-top: 2px; }
 		.title { text-align: center; font-weight: bold; font-size: 13pt; margin: 5px 0 2px; text-transform: uppercase; letter-spacing: 0.5px; }
 		.subtitle { text-align: center; font-size: 10pt; margin-bottom: 8px; font-style: italic; }
 		.doc-number { text-align: center; font-weight: bold; font-size: 11.5pt; margin-bottom: 12px; }
@@ -123,16 +123,16 @@ export function renderOfficialTaxCertificateKnd1151156Html(params: TaxDeductionC
 		.underline-val { border-bottom: 1px solid #000; padding-bottom: 1px; }
 		.table-summary { width: 100%; border-collapse: collapse; margin: 10px 0; }
 		.table-summary th, .table-summary td { border: 1px solid #000; padding: 4px 6px; font-size: 10pt; }
-		.table-summary th { background-color: #f2f2f2; text-align: center; font-weight: bold; }
+		.table-summary th { background-color: #fff; text-align: center; font-weight: bold; }
 		.table-checks { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 8.5pt; }
-		.table-checks th, .table-checks td { border: 1px solid #666; padding: 3px 5px; text-align: left; }
-		.table-checks th { background-color: #f8f8f8; text-align: center; }
+		.table-checks th, .table-checks td { border: 1px solid #000; padding: 3px 5px; text-align: left; }
+		.table-checks th { background-color: #fff; text-align: center; }
 		.num-cell { text-align: right; font-family: 'Courier New', Courier, monospace; font-weight: bold; }
 		.signatures-row { margin-top: 25px; display: flex; justify-content: space-between; align-items: flex-end; page-break-inside: avoid; }
 		.stamp-container { display: flex; gap: 15px; align-items: center; }
-		.stamp-circle { width: 100px; height: 100px; border: 1.5px dashed #444; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 9pt; color: #666; text-align: center; }
-		.paid-stamp { border: 2.5px solid #047857; color: #047857; font-weight: 900; font-size: 11pt; padding: 4px 10px; border-radius: 4px; transform: rotate(-6deg); text-transform: uppercase; letter-spacing: 2px; }
-		.footnote { font-size: 8pt; color: #555; margin-top: 8px; line-height: 1.2; }
+		.stamp-circle { width: 100px; height: 100px; border: 1px dashed #000; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 9pt; color: #000; text-align: center; }
+		.paid-stamp { border: 2px solid #000; color: #000; font-weight: 900; font-size: 11pt; padding: 4px 10px; transform: rotate(-6deg); letter-spacing: 2px; }
+		.footnote { font-size: 8pt; color: #000; margin-top: 8px; line-height: 1.2; }
 		@media print { body { padding: 0; } .no-print { display: none; } }
 	</style>
 </head>

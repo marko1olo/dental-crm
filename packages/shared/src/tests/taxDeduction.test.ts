@@ -436,7 +436,7 @@ describe("Tax Deduction & FNS Registry Engine (Order EA-7-11/824@, КНД 115115
 
 		const batchGen = generateFnsTaxDeductionBatchXml(batchParams);
 		assert.equal(batchGen.certificatesCount, 2);
-		assert.ok(batchGen.fileName.startsWith("UT_SVOPLMEDUSL_7701_"));
+		assert.ok(batchGen.fileName.startsWith("UT_SVOPLMEDUSL_7707_"));
 		assert.ok(batchGen.xmlContent.includes('НомСпр="101"'));
 		assert.ok(batchGen.xmlContent.includes('НомСпр="102"'));
 		assert.ok(batchGen.xmlContent.includes('ПризнПац="4"'));
