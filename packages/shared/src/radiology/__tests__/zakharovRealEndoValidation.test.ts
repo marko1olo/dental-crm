@@ -126,6 +126,9 @@ function parseRealDicomSlice(filePath: string): {
 describe("RED TEAM AUDIT: Real Clinical CBCT Validation (Zakharov I.D. 312 Slices)", () => {
 	function findDemoDir(): string {
 		const candidates = [
+			path.resolve(process.cwd(), "apps/api/data/radiology/demo_cbct"),
+			path.resolve(process.cwd(), "../../apps/api/data/radiology/demo_cbct"),
+			path.resolve(process.cwd(), "../apps/api/data/radiology/demo_cbct"),
 			path.resolve(process.cwd(), "apps/web/public/radiology/demo_cbct"),
 			path.resolve(process.cwd(), "../../apps/web/public/radiology/demo_cbct"),
 			path.resolve(process.cwd(), "../apps/web/public/radiology/demo_cbct"),
@@ -133,7 +136,7 @@ describe("RED TEAM AUDIT: Real Clinical CBCT Validation (Zakharov I.D. 312 Slice
 		for (const cand of candidates) {
 			if (fs.existsSync(cand)) return cand;
 		}
-		return candidates[0]!;
+		return candidates[0] ?? path.resolve(process.cwd(), "apps/api/data/radiology/demo_cbct");
 	}
 	const demoDir = findDemoDir();
 	const manifestPath = path.join(demoDir, "manifest.json");
@@ -142,21 +145,24 @@ describe("RED TEAM AUDIT: Real Clinical CBCT Validation (Zakharov I.D. 312 Slice
 		assert.ok(fs.existsSync(demoDir), `CBCT directory must exist: ${demoDir}`);
 		assert.ok(fs.existsSync(manifestPath), "manifest.json must exist");
 
-		const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf-8")) as {
-			patientName: string;
-			sliceCount: number;
-			slices: string[];
-			voxelSpacing: [number, number, number];
-		};
-
-		assert.equal(manifest.patientName, "Захаров Иван Дмитриевич");
-		assert.equal(manifest.sliceCount, 312);
-		assert.equal(manifest.slices.length, 312);
-		assert.deepEqual(manifest.voxelSpacing, [0.25, 0.25, 0.25]);
+		const parsedManifest: unknown = JSON.parse(fs.readFileSync(manifestPath, "utf-8"));
+		assert.ok(parsedManifest && typeof parsedManifest === "object" && !Array.isArray(parsedManifest));
+		const patientName = Reflect.get(parsedManifest, "patientName");
+		const sliceCount = Reflect.get(parsedManifest, "sliceCount");
+		const slicesRaw = Reflect.get(parsedManifest, "slices");
+		const voxelSpacing = Reflect.get(parsedManifest, "voxelSpacing");
+		assert.equal(patientName, "Захаров Иван Дмитриевич");
+		assert.equal(sliceCount, 312);
+		assert.ok(Array.isArray(slicesRaw) && slicesRaw.every((item): item is string => typeof item === "string"));
+		assert.equal(slicesRaw.length, 312);
+		assert.deepEqual(voxelSpacing, [0.25, 0.25, 0.25]);
 
 		// Verify first and last slice exist
-		assert.ok(fs.existsSync(path.join(demoDir, manifest.slices[0]!)));
-		assert.ok(fs.existsSync(path.join(demoDir, manifest.slices[311]!)));
+		const firstSlice = slicesRaw[0];
+		const lastSlice = slicesRaw[311];
+		assert.ok(firstSlice && lastSlice);
+		assert.ok(fs.existsSync(path.join(demoDir, firstSlice)));
+		assert.ok(fs.existsSync(path.join(demoDir, lastSlice)));
 	});
 
 	it("2. Real Clinical HU Calibration: parses real slices and proves authentic Hounsfield Units", () => {

@@ -25,6 +25,7 @@ const requiredAndroidFiles = [
 	"android/app/src/main/AndroidManifest.xml",
 	"android/app/src/main/java/ru/dente/crm/MainActivity.java",
 	"android/app/src/main/res/xml/file_paths.xml",
+	"android/app/src/main/res/xml/network_security_config.xml",
 	"android/app/src/main/res/values/strings.xml",
 	"android/app/src/main/res/values/styles.xml",
 ];
@@ -43,6 +44,11 @@ const requiredCapacitorPackages = [
 	"@capacitor/core",
 	"@capacitor/cli",
 	"@capacitor/android",
+	"@capacitor/app",
+	"@capacitor/haptics",
+	"@capacitor/status-bar",
+	"@capacitor/keyboard",
+	"@capacitor/splash-screen",
 	"@capacitor/camera",
 	"@capacitor/network",
 	"@capacitor/preferences",
@@ -75,9 +81,27 @@ for (const perm of requiredPermissions) {
 
 const webDistDir = path.join(projectRoot, "apps/web/dist");
 const androidAssetsDir = path.join(projectRoot, "android/app/src/main/assets/public");
+
+function dirSizeBytes(dirPath) {
+	if (!fs.existsSync(dirPath)) return 0;
+	let total = 0;
+	for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
+		const full = path.join(dirPath, entry.name);
+		if (entry.isDirectory()) {
+			total += dirSizeBytes(full);
+		} else if (entry.isFile()) {
+			total += fs.statSync(full).size;
+		}
+	}
+	return total;
+}
+
 if (fs.existsSync(webDistDir)) {
+	fs.rmSync(androidAssetsDir, { recursive: true, force: true });
+	fs.mkdirSync(androidAssetsDir, { recursive: true });
 	fs.cpSync(webDistDir, androidAssetsDir, { recursive: true, force: true });
-	console.log(`[Mobile Packaging] Synced built web bundle (${webDistDir}) -> ${androidAssetsDir}`);
+	const mb = (dirSizeBytes(androidAssetsDir) / (1024 * 1024)).toFixed(2);
+	console.log(`[Mobile Packaging] Synced built web bundle (${webDistDir}) -> ${androidAssetsDir} (${mb} MB)`);
 } else {
 	console.log("[Mobile Packaging] INFO: apps/web/dist not built yet — run `npm run build -w @dental/web` before APK bundling.");
 }

@@ -16,14 +16,12 @@ import {
   findOcclusalZPlane,
 } from "../components/radiology/dentalCurveEngine";
 
-const KAVO_FIXTURE_LOC = path.resolve(
-  import.meta.dirname,
-  "../../public/radiology/kavo_op300_cbct_slice.dcm",
-);
-const DEMO_CBCT_ROOT = path.resolve(
-  import.meta.dirname,
-  "../../public/radiology/demo_cbct",
-);
+const KAVO_FIXTURE_LOC = fs.existsSync(path.resolve(import.meta.dirname, "../../../api/data/radiology/kavo_op300_cbct_slice.dcm"))
+  ? path.resolve(import.meta.dirname, "../../../api/data/radiology/kavo_op300_cbct_slice.dcm")
+  : path.resolve(import.meta.dirname, "../../public/radiology/kavo_op300_cbct_slice.dcm");
+const DEMO_CBCT_ROOT = fs.existsSync(path.resolve(import.meta.dirname, "../../../api/data/radiology/demo_cbct"))
+  ? path.resolve(import.meta.dirname, "../../../api/data/radiology/demo_cbct")
+  : path.resolve(import.meta.dirname, "../../public/radiology/demo_cbct");
 
 function readBinaryAsArrayBuffer(location: string): ArrayBuffer {
   const buf = fs.readFileSync(location);
@@ -67,7 +65,7 @@ describe("Real DICOM Series Volume Loader & Ingestion Engine", () => {
   });
 
   it("parses live KaVo OP300 CBCT slice fixture (kavo_op300_cbct_slice.dcm)", () => {
-    const fixturePath = "C:/Clinic_MVP/dental-crm/apps/web/public/radiology/kavo_op300_cbct_slice.dcm";
+    const fixturePath = KAVO_FIXTURE_LOC;
     assert.ok(fs.existsSync(fixturePath), "Fixture must exist on disk");
 
     const buf = fs.readFileSync(fixturePath);

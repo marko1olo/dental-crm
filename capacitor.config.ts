@@ -21,6 +21,7 @@ export interface CapacitorAppConfig {
 	appName: string;
 	webDir: string;
 	bundledWebRuntime: boolean;
+	includePlugins?: string[];
 	server?: CapacitorServerConfig;
 	android?: CapacitorAndroidConfig;
 	plugins?: Record<string, unknown>;
@@ -31,25 +32,35 @@ const config: CapacitorAppConfig = {
 	appName: "DENTE Dental CRM",
 	webDir: "dist",
 	bundledWebRuntime: false,
+	includePlugins: [
+		"@capacitor/app",
+		"@capacitor/camera",
+		"@capacitor/filesystem",
+		"@capacitor/haptics",
+		"@capacitor/keyboard",
+		"@capacitor/network",
+		"@capacitor/preferences",
+		"@capacitor/splash-screen",
+		"@capacitor/status-bar",
+	],
 	server: {
 		androidScheme: "https",
-		cleartext: true,
 	},
 	android: {
-		allowMixedContent: true,
+		allowMixedContent: false,
 		captureInput: true,
 		webContentsDebuggingEnabled: process.env.CAPACITOR_DEBUG_WEBVIEW === "1",
-		backgroundColor: "#0f172a",
+		backgroundColor: "#0b1110",
 	},
 	plugins: {
 		SplashScreen: {
 			launchShowDuration: 1500,
-			backgroundColor: "#0f172a",
+			backgroundColor: "#0b1110",
 			showSpinner: false,
 		},
 		StatusBar: {
 			style: "DARK",
-			backgroundColor: "#0f172a",
+			backgroundColor: "#0b1110",
 		},
 		Keyboard: {
 			resize: "body",

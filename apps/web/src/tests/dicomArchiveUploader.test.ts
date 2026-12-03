@@ -204,10 +204,16 @@ describe("DicomArchiveUploader - DICOM filter and format validation", () => {
 			"C:/Users/Admin/Downloads/_Organized_Downloads/08_Проекты_и_Папки/Медицина_и_Снимки/клкт 1/клкт 1/Data/2ae71j14j10i03011000.dcm",
 		];
 
-		const fallbackFixture = path.resolve(
+		const apiFixture = path.resolve(
 			import.meta.dirname,
-			"../../public/radiology/kavo_op300_cbct_slice.dcm",
+			"../../../api/data/radiology/kavo_op300_cbct_slice.dcm",
 		);
+		const fallbackFixture = fs.existsSync(apiFixture)
+			? apiFixture
+			: path.resolve(
+					import.meta.dirname,
+					"../../public/radiology/kavo_op300_cbct_slice.dcm",
+				);
 		const targetPath = candidatePaths.find((p) => fs.existsSync(p)) ?? fallbackFixture;
 		assert.equal(fs.existsSync(targetPath), true, "DICOM slice fixture must exist");
 

@@ -4,6 +4,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { onClinicEvent } from "../lib/clinicEventBus";
 import {
 	createLanFailoverFetch,
 	DEFAULT_LAN_BEACON_PORT,
@@ -212,18 +213,18 @@ test("Local Clinic Server Discovery & Offline Failover Suite", async (t) => {
 		assert.ok(candidates.includes(`http://192.168.5.100:4100`));
 	});
 
-	await t.test("9. Event notification: dispatches dente:api-base-url-changed on failover", async () => {
-		let receivedEventDetail: { url: string } | null = null;
-		globalThis.window.dispatchEvent = ((evt: CustomEvent<{ url: string }>) => {
-			if (evt.type === "dente:api-base-url-changed") {
-				receivedEventDetail = evt.detail;
-			}
-			return true;
-		}) as unknown as typeof window.dispatchEvent;
-
-		setActiveApiBaseUrl("http://192.168.1.100:4100/api");
-		assert.ok(receivedEventDetail);
-		assert.equal((receivedEventDetail as { url: string })?.url, "http://192.168.1.100:4100/api");
+	await t.test("9. Event notification: emits desktop:api-base-url-changed on failover", async () => {
+		let receivedEventDetail: { url?: string } | null = null;
+		const unsub = onClinicEvent("desktop:api-base-url-changed", (detail) => {
+			receivedEventDetail = detail as { url?: string };
+		});
+		try {
+			setActiveApiBaseUrl("http://192.168.1.100:4100/api");
+			assert.ok(receivedEventDetail);
+			assert.equal((receivedEventDetail as { url?: string })?.url, "http://192.168.1.100:4100/api");
+		} finally {
+			unsub();
+		}
 	});
 
 	await t.test("10. Fast non-blocking subnet probe: respects 300ms timeout via AbortSignal", async () => {

@@ -15,10 +15,16 @@ const getWebRoot = () =>
 		? path.resolve(process.cwd(), "apps/web")
 		: process.cwd();
 
+const getRadiologyDataDir = () => {
+	const apiDataPath = path.resolve(getWebRoot(), "../api/data/radiology");
+	if (fs.existsSync(apiDataPath)) return apiDataPath;
+	return path.resolve(getWebRoot(), "public/radiology");
+};
+
 describe("Radiology Clinical Autonomy & Demo Isolation Mandate (8c, 8e, 8n)", () => {
 	it("verifies physical DICOM and RVG assets exist on disk without demo patient confusion", () => {
 		assert.equal(isDemoPatientId("real-patient-uuid"), false);
-		const radiologyDir = path.resolve(getWebRoot(), "public/radiology");
+		const radiologyDir = getRadiologyDataDir();
 		assert.equal(fs.existsSync(radiologyDir), true, "radiology directory exists");
 
 		const requiredFiles = [
