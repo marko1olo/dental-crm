@@ -5,7 +5,7 @@
 
 import type { MigrationEntityKind } from "@dental/shared";
 import { and, eq, inArray } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { type TenantDb, withTenantCtx } from "../../db/rls.js";
 import {
 	migrationQuarantineRecords,
 	migrationStagingRecords,
@@ -34,6 +34,7 @@ export async function stageRows(input: {
 	firstRowNumber: number;
 	transform: (row: string[], rowNumber: number) => TransformedRow;
 	naturalKeyOf: (transformed: TransformedRow) => string | null;
+	existingTx?: TenantDb | undefined;
 }): Promise<StageResult> {
 	const seenHashes = new Map<string, number>();
 	const duplicateRowNumbers: number[] = [];
@@ -77,104 +78,100 @@ export async function stageRows(input: {
 	// ------------------------------------------------------------------
 	const staged: StagedRow[] = [];
 
-	for (let offset = 0; offset < pending.length; offset += LOAD_BATCH_SIZE) {
-		const batch = pending.slice(offset, offset + LOAD_BATCH_SIZE);
-		/*
-		 * БЫЛО: голый `db` — вне обработчика маршрута это соединение без
-		 * тенант-контекста, и INSERT в migration_staging_records под FORCE RLS падал
-		 * с 42501 (единственная операция, которая под RLS отказывает ГРОМКО).
-		 * СТАЛО: партия укладывается в своей короткой транзакции с арендатором.
-		 * Границы — одна партия, чтобы не держать длинную транзакцию на весь прогон.
-		 */
-		const inserted = await withTenantCtx(input.organizationId, async (tx) =>
-			tx
-				.insert(migrationStagingRecords)
-				.values(
-					batch.map((item) => ({
-						runId: input.runId,
-						organizationId: input.organizationId,
-						entityKind: input.entityKind,
-						sourceTable: input.sourceTable,
-						sourceRowNumber: item.sourceRowNumber,
-						rawJson: item.raw,
-						rawHash: item.rawHash,
-						naturalKey: item.naturalKey,
-						normalizedJson: item.transformed.values,
-						lineageJson: item.transformed.lineage,
-						status: item.isDuplicate
-							? ("duplicate" as const)
-							: item.transformed.issues.some((issue) => issue.blocking)
-								? ("quarantined" as const)
-								: ("ready" as const),
-						confidence: item.transformed.confidence,
-					})),
-				)
-				/**
-				 * Повторный вызов укладки (например, после обрыва связи и повторной
-				 * отправки запроса) не должен создавать вторые копии строк. Уникальный
-				 * индекс по (run_id, source_table, source_row_number) это гарантирует, а
-				 * onConflictDoNothing превращает гонку в безобидную.
-				 */
-				.onConflictDoNothing({
-					target: [
-						migrationStagingRecords.runId,
-						migrationStagingRecords.sourceTable,
-						migrationStagingRecords.sourceRowNumber,
-					],
-				})
-				.returning({
-					id: migrationStagingRecords.id,
-					sourceRowNumber: migrationStagingRecords.sourceRowNumber,
-				}),
-		);
-
-		const idByRowNumber = new Map(
-			inserted.map((record) => [record.sourceRowNumber, record.id]),
-		);
-
-		// Строки, которые уже были уложены ранее, нужно прочитать: их идентификаторы
-		// необходимы для привязки карантина.
-		const missingRowNumbers = batch
-			.map((item) => item.sourceRowNumber)
-			.filter((rowNumber) => !idByRowNumber.has(rowNumber));
-		if (missingRowNumbers.length > 0) {
-			const existing = await withTenantCtx(input.organizationId, async (tx) =>
-				tx
-					.select({
+	const TX_GROUP_ROWS = LOAD_BATCH_SIZE * 10;
+	const runInTx = async (
+		fn: (tx: TenantDb) => Promise<void>,
+	): Promise<void> => {
+		if (input.existingTx) {
+			await fn(input.existingTx);
+			return;
+		}
+		await withTenantCtx(input.organizationId, fn);
+	};
+	for (let groupOffset = 0; groupOffset < pending.length; groupOffset += TX_GROUP_ROWS) {
+		const group = pending.slice(groupOffset, groupOffset + TX_GROUP_ROWS);
+		await runInTx(async (tx) => {
+			for (let offset = 0; offset < group.length; offset += LOAD_BATCH_SIZE) {
+				const batch = group.slice(offset, offset + LOAD_BATCH_SIZE);
+				const inserted = await tx
+					.insert(migrationStagingRecords)
+					.values(
+						batch.map((item) => ({
+							runId: input.runId,
+							organizationId: input.organizationId,
+							entityKind: input.entityKind,
+							sourceTable: input.sourceTable,
+							sourceRowNumber: item.sourceRowNumber,
+							rawJson: item.raw,
+							rawHash: item.rawHash,
+							naturalKey: item.naturalKey,
+							normalizedJson: item.transformed.values,
+							lineageJson: item.transformed.lineage,
+							status: item.isDuplicate
+								? ("duplicate" as const)
+								: item.transformed.issues.some((issue) => issue.blocking)
+									? ("quarantined" as const)
+									: ("ready" as const),
+							confidence: item.transformed.confidence,
+						})),
+					)
+					.onConflictDoNothing({
+						target: [
+							migrationStagingRecords.runId,
+							migrationStagingRecords.sourceTable,
+							migrationStagingRecords.sourceRowNumber,
+						],
+					})
+					.returning({
 						id: migrationStagingRecords.id,
 						sourceRowNumber: migrationStagingRecords.sourceRowNumber,
-					})
-					.from(migrationStagingRecords)
-					.where(
-						and(
-							eq(migrationStagingRecords.runId, input.runId),
-							eq(migrationStagingRecords.organizationId, input.organizationId),
-							eq(migrationStagingRecords.sourceTable, input.sourceTable),
-							inArray(
-								migrationStagingRecords.sourceRowNumber,
-								missingRowNumbers,
-							),
-						),
-					),
-			);
-			for (const record of existing)
-				idByRowNumber.set(record.sourceRowNumber, record.id);
-		}
+					});
 
-		for (const item of batch) {
-			const stagingId = idByRowNumber.get(item.sourceRowNumber);
-			if (!stagingId) continue;
-			staged.push({
-				stagingId,
-				sourceRowNumber: item.sourceRowNumber,
-				sourceTable: input.sourceTable,
-				raw: item.raw,
-				rawHash: item.rawHash,
-				transformed: item.transformed,
-				naturalKey: item.naturalKey,
-				issues: item.transformed.issues,
-			});
-		}
+				const idByRowNumber = new Map(
+					inserted.map((record) => [record.sourceRowNumber, record.id]),
+				);
+
+				const missingRowNumbers = batch
+					.map((item) => item.sourceRowNumber)
+					.filter((rowNumber) => !idByRowNumber.has(rowNumber));
+				if (missingRowNumbers.length > 0) {
+					const existing = await tx
+						.select({
+							id: migrationStagingRecords.id,
+							sourceRowNumber: migrationStagingRecords.sourceRowNumber,
+						})
+						.from(migrationStagingRecords)
+						.where(
+							and(
+								eq(migrationStagingRecords.runId, input.runId),
+								eq(migrationStagingRecords.organizationId, input.organizationId),
+								eq(migrationStagingRecords.sourceTable, input.sourceTable),
+								inArray(
+									migrationStagingRecords.sourceRowNumber,
+									missingRowNumbers,
+								),
+							),
+						);
+					for (const record of existing)
+						idByRowNumber.set(record.sourceRowNumber, record.id);
+				}
+
+				for (const item of batch) {
+					const stagingId = idByRowNumber.get(item.sourceRowNumber);
+					if (!stagingId) continue;
+					staged.push({
+						stagingId,
+						sourceRowNumber: item.sourceRowNumber,
+						sourceTable: input.sourceTable,
+						raw: item.raw,
+						rawHash: item.rawHash,
+						transformed: item.transformed,
+						naturalKey: item.naturalKey,
+						issues: item.transformed.issues,
+					});
+				}
+			}
+		});
 	}
 
 	return { rows: staged, duplicateRowNumbers };

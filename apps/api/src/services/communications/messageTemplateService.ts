@@ -13,6 +13,9 @@ import {
 import { and, asc, eq, type SQL, sql } from "drizzle-orm";
 import { type TenantDb, withTenantCtx } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const logger = createApiLogger("messageTemplateService");
 import { detectMedicalSecrecyLeaks } from "./templateEngine/secrecyDetector.js";
 import { resolveContextVariables } from "./templateEngine/templateContextResolver.js";
 import { checkChannelFit, describeSmsPayload } from "./templateEngine/templateRenderer.js";
@@ -41,7 +44,8 @@ function parseVariablesJson(raw: string | null | undefined): string[] {
 	try {
 		const parsed = JSON.parse(raw || "[]");
 		return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : [];
-	} catch {
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err) }, "Failed to parse template variablesJson");
 		return [];
 	}
 }

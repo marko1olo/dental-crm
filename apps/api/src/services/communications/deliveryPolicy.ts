@@ -12,11 +12,14 @@
  * тестом, а диспетчер остаётся тонким.
  */
 
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import type {
 	CommunicationChannelCode,
 	CommunicationConsentScope,
 	DeliveryErrorClass,
 } from "./types.js";
+
+const logger = createApiLogger("deliveryPolicy");
 
 export type { DeliveryErrorClass };
 
@@ -38,8 +41,9 @@ export function minuteOfDayInTimeZone(date: Date, timeZone: string): number {
 			minute: "2-digit",
 			hour12: false,
 		}).formatToParts(date);
-	} catch {
+	} catch (err: unknown) {
 		// Неизвестный пояс в настройках не должен останавливать рассылку.
+		logger.debug({ err: safeLogError(err), timeZone }, "Invalid quiet-hours timeZone, falling back to UTC");
 		parts = new Intl.DateTimeFormat("en-GB", {
 			timeZone: "UTC",
 			hour: "2-digit",

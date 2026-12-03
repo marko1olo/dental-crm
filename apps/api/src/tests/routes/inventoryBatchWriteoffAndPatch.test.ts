@@ -89,7 +89,9 @@ describe("POST /api/v1/inventory/batch-writeoff & PATCH items (Mandates 8e, 8n)"
 					unit: "шпр.",
 					currentQty: "5.000",
 					stockQuantity: "5.000",
-					unitCostRub: "2400.00",
+					pricePerUnit: "2400.00",
+					unitCostKopecks: 240000,
+					pricePerUnitKopecks: 240000,
 					criticalThreshold: "2.000",
 				});
 
@@ -101,7 +103,9 @@ describe("POST /api/v1/inventory/batch-writeoff & PATCH items (Mandates 8e, 8n)"
 					unit: "фл.",
 					currentQty: "0.000",
 					stockQuantity: "0.000",
-					unitCostRub: "3800.00",
+					pricePerUnit: "3800.00",
+					unitCostKopecks: 380000,
+					pricePerUnitKopecks: 380000,
 					criticalThreshold: "1.000",
 				});
 			});
@@ -128,7 +132,9 @@ describe("POST /api/v1/inventory/batch-writeoff & PATCH items (Mandates 8e, 8n)"
 		if (databaseReady) {
 			try {
 				await purgeFixtureOrganizations([ORG_ID]);
-			} catch {}
+			} catch (err) {
+				console.warn("[inventoryBatchWriteoffAndPatch] fixture cleanup failed:", err);
+			}
 		}
 	});
 
@@ -155,7 +161,9 @@ describe("POST /api/v1/inventory/batch-writeoff & PATCH items (Mandates 8e, 8n)"
 		assert.equal(body.isOverdraft, true, "Должен быть зафиксирован мягкий овердрафт");
 		assert.equal(body.deductedItems.length, 2);
 
-		const bondDeducted = body.deductedItems.find((d: any) => d.itemId === ITEM_BOND_ID);
+		const bondDeducted = (
+			body.deductedItems as Array<{ itemId: string; remainingStock: number; isOverdraft: boolean }>
+		).find((d) => d.itemId === ITEM_BOND_ID);
 		assert.ok(bondDeducted);
 		assert.equal(bondDeducted.remainingStock, -1);
 		assert.equal(bondDeducted.isOverdraft, true);
@@ -215,7 +223,8 @@ describe("POST /api/v1/inventory/batch-writeoff & PATCH items (Mandates 8e, 8n)"
 		assert.equal(body.name, "Композит Filtek Ultimate A2", "Имя должно сохраниться неизменным");
 		assert.equal(Number(body.stockQuantity), 15);
 		assert.equal(Number(body.criticalThreshold), 4);
-		assert.equal(Number(body.unitCostRub), 2550);
+		assert.equal(Number(body.unitCostKopecks), 255000);
+		assert.equal(Number(body.pricePerUnit), 2550);
 	});
 
 	it("4. PATCH /api/inventory/:orgId/items/:itemId alias parity", async () => {
@@ -259,7 +268,8 @@ describe("POST /api/v1/inventory/batch-writeoff & PATCH items (Mandates 8e, 8n)"
 		assert.equal(body.unit, "мл");
 		assert.equal(body.category, "anesthesia");
 		assert.equal(body.purchasePriceKopecks, 14500);
-		assert.equal(Number(body.unitCostRub), 145);
+		assert.equal(Number(body.unitCostKopecks), 14500);
+		assert.equal(Number(body.pricePerUnit), 145);
 		assert.equal(Number(body.stockQuantity), 100);
 	});
 
@@ -285,7 +295,8 @@ describe("POST /api/v1/inventory/batch-writeoff & PATCH items (Mandates 8e, 8n)"
 		const body = JSON.parse(res.body);
 		assert.equal(body.unit, "упак");
 		assert.equal(body.purchasePriceKopecks, 380000);
-		assert.equal(Number(body.unitCostRub), 3800);
+		assert.equal(Number(body.unitCostKopecks), 380000);
+		assert.equal(Number(body.pricePerUnit), 3800);
 	});
 
 	it("7. PATCH /api/inventory/:orgId/items/:itemId обновляет unit на 'шт' и purchasePriceKopecks", async () => {
@@ -305,6 +316,7 @@ describe("POST /api/v1/inventory/batch-writeoff & PATCH items (Mandates 8e, 8n)"
 		const body = JSON.parse(res.body);
 		assert.equal(body.unit, "шт");
 		assert.equal(body.purchasePriceKopecks, 260000);
-		assert.equal(Number(body.unitCostRub), 2600);
+		assert.equal(Number(body.unitCostKopecks), 260000);
+		assert.equal(Number(body.pricePerUnit), 2600);
 	});
 });

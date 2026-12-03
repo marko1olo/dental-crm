@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { type TenantDb, withTenantCtx } from "../../../db/rls.js";
 import { communicationTemplates } from "../../../db/schema.js";
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { calculateSmsSegments, checkChannelLimits } from "./channelLimits.js";
 import { MACRO_KEY_ALIASES } from "./macroAliases.js";
 import {
@@ -322,8 +323,8 @@ function isAsyncRenderOptions(
 	arg3?: unknown,
 ): arg2 is RenderTemplateOptions {
 	if (arg3 !== undefined) return false;
-	if (!arg2 || typeof arg2 !== "object") return false;
-	const obj = arg2 as Record<string, unknown>;
+	if (!isPlainRecord(arg2)) return false;
+	const obj = arg2;
 	if (
 		"templateId" in obj ||
 		"templateText" in obj ||

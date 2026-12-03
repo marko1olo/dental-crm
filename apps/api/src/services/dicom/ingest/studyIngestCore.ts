@@ -8,6 +8,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { and, eq, inArray, sql } from "drizzle-orm";
+import type { TenantDb } from "../../../db/client.js";
 import { withTenantCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
 import {
@@ -32,54 +33,83 @@ import {
 	mirrorIntraoralXrayScan,
 } from "../dicomPatientAutoBinder.js";
 import type {
+	DicomIngestMetadata,
 	IngestBatchResult,
 	IngestDicomOptions,
 	IngestDicomResult,
+	PatientBindingResult,
 } from "./types.js";
 
 export class DicomStudyIngestService {
-	/**
-	 * Прием и обработка единичного DICOM-среза из бинарного буфера (сеть C-STORE или загрузка файла).
-	 * С полной защитой от дублирования по SOPInstanceUID и автопривязкой к пациенту.
-	 */
-	async ingestBuffer(buffer: Buffer, options: IngestDicomOptions): Promise<IngestDicomResult> {
+	private async resolvePatientBindingForIngest(
+		tx: TenantDb,
+		organizationId: string,
+		metadata: DicomIngestMetadata,
+		options: IngestDicomOptions,
+	): Promise<PatientBindingResult> {
+		const resolvedId = options.resolvedPatientId?.trim();
+		if (resolvedId) {
+			const [matchedPatient] = await tx
+				.select({
+					id: schema.patients.id,
+					fullName: schema.patients.fullName,
+					mergedIntoPatientId: schema.patients.mergedIntoPatientId,
+				})
+				.from(schema.patients)
+				.where(
+					and(
+						eq(schema.patients.organizationId, organizationId),
+						eq(schema.patients.id, resolvedId),
+					),
+				)
+				.limit(1);
+			if (matchedPatient) {
+				return {
+					patientId: matchedPatient.mergedIntoPatientId ?? matchedPatient.id,
+					patientFullName: matchedPatient.fullName,
+					isNewPatientCreated: false,
+					bindingStatus: "manual_bound",
+					bindingConfidence: 100,
+					matchMethod: "migration_resolver",
+					matchDetails: "Привязано по идентификатору пациента из внешней CRM.",
+				};
+			}
+		}
+		return bindPatientFromDicomMetadata(
+			organizationId,
+			metadata,
+			options.autoCreateDraftIfNotFound ?? true,
+			tx,
+		);
+	}
+
+	private async persistSingleSliceMetadataAndDb(params: {
+		organizationId: string;
+		metadata: DicomIngestMetadata;
+		fullFilePath: string;
+		relativeStoragePath: string;
+		fileSizeBytes: number;
+		options: IngestDicomOptions;
+	}): Promise<IngestDicomResult> {
 		const {
 			organizationId,
+			metadata,
+			fullFilePath,
+			relativeStoragePath,
+			fileSizeBytes,
+			options,
+		} = params;
+		const {
 			visitId = null,
 			doctorId = null,
 			sourceKind = "pacs",
 			sourceName = "Vatech DICOM Receiver",
-			autoCreateDraftIfNotFound = true,
 			toothCode = null,
 			region = null,
 		} = options;
-
-		if (!organizationId) {
-			throw new Error("Не передан обязательный organizationId для изоляции хранилища PACS.");
-		}
-
-		// 1. Быстрый разбор метаданных DICOM
-		const metadata = parseDicomIngestBuffer(buffer);
-
-		// 2. Сохранение файла на диск в изолированный tenant-каталог
-		const tenantDir = getPacsTenantStorageDir(organizationId);
-		const safeStudyUid = sanitizeDicomUidForPath(metadata.studyInstanceUid);
-		const safeSeriesUid = sanitizeDicomUidForPath(metadata.seriesInstanceUid);
-		const safeSopUid = sanitizeDicomUidForPath(metadata.sopInstanceUid);
-
-		const targetDir = path.join(tenantDir, safeStudyUid, safeSeriesUid);
-		await fs.mkdir(targetDir, { recursive: true });
-
-		const fullFilePath = path.join(targetDir, `${safeSopUid}.dcm`);
-		await fs.writeFile(fullFilePath, buffer);
-
-		const relativeStoragePath = toNormalizedRelativePacsStoragePath(organizationId, fullFilePath, "pacs");
-
-		// 3. Определение модальности для базы
 		const studyKind = mapModalityKindToStudyKind(metadata.modalityKind);
 
-		// ACID Транзакция внутри RLS tenant context
-		let patientBinding;
+		let patientBinding: PatientBindingResult;
 		let studyId: string;
 		let seriesId: string;
 		let instanceId: string;
@@ -87,32 +117,39 @@ export class DicomStudyIngestService {
 		let xrayScanId: string | null;
 		try {
 			const txResult = await withTenantCtx(organizationId, async (tx) => {
-				const binding = await bindPatientFromDicomMetadata(
+				const binding = await this.resolvePatientBindingForIngest(
+					tx,
 					organizationId,
 					metadata,
-					autoCreateDraftIfNotFound,
+					options,
+				);
+
+				const { studyId: currentStudyId, isNewStudy } = await ensureStudyRecord(
+					{
+						organizationId,
+						visitId,
+						doctorId,
+						sourceKind,
+						sourceName,
+						toothCode,
+						region,
+						studyKind,
+						storagePath: relativeStoragePath,
+						initialSliceCount: 1,
+						initialFileSizeBytes: fileSizeBytes,
+						metadata,
+						patientBinding: binding,
+					},
 					tx,
 				);
 
-				const { studyId: currentStudyId, isNewStudy } = await ensureStudyRecord({
+				const currentSeriesId = await ensureSeriesRecord(
 					organizationId,
-					visitId,
-					doctorId,
-					sourceKind,
-					sourceName,
-					toothCode,
-					region,
-					studyKind,
-					storagePath: relativeStoragePath,
-					initialSliceCount: 1,
-					initialFileSizeBytes: buffer.length,
+					currentStudyId,
 					metadata,
-					patientBinding: binding,
-				}, tx);
+					tx,
+				);
 
-				const currentSeriesId = await ensureSeriesRecord(organizationId, currentStudyId, metadata, tx);
-
-				// 4. СТРОГАЯ ДЕДУПЛИКАЦИЯ: Поиск существующего экземпляра (imaging_instances)
 				const [existingInstance] = await tx
 					.select()
 					.from(schema.imagingInstances)
@@ -142,7 +179,7 @@ export class DicomStudyIngestService {
 							instanceNumber: metadata.instanceNumber ?? 1,
 							sopClassUid: metadata.sopClassUid,
 							storagePath: relativeStoragePath,
-							fileSizeBytes: buffer.length,
+							fileSizeBytes,
 							sliceLocation: metadata.sliceLocation,
 							windowCenter: metadata.windowCenter,
 							windowWidth: metadata.windowWidth,
@@ -162,7 +199,7 @@ export class DicomStudyIngestService {
 							.update(schema.imagingStudies)
 							.set({
 								sliceCount: sql`COALESCE(${schema.imagingStudies.sliceCount}, 0) + 1`,
-								fileSizeBytes: sql`COALESCE(${schema.imagingStudies.fileSizeBytes}, 0) + ${buffer.length}`,
+								fileSizeBytes: sql`COALESCE(${schema.imagingStudies.fileSizeBytes}, 0) + ${fileSizeBytes}`,
 							})
 							.where(
 								and(
@@ -173,21 +210,29 @@ export class DicomStudyIngestService {
 					}
 
 					if (binding.patientId) {
-						await recordSanpinRadiationDose(organizationId, binding.patientId, metadata, doctorId, tx);
+						await recordSanpinRadiationDose(
+							organizationId,
+							binding.patientId,
+							metadata,
+							doctorId,
+							tx,
+						);
 					}
 				}
 
-				// 5. Зеркалирование для визиографов (modality = intraoral) в xray_scans
-				const mirroredXrayScanId = await mirrorIntraoralXrayScan({
-					organizationId,
-					patientId: binding.patientId,
-					visitId,
-					studyId: currentStudyId,
-					relativeStoragePath,
-					fileSizeBytes: buffer.length,
-					toothCode,
-					metadata,
-				}, tx);
+				const mirroredXrayScanId = await mirrorIntraoralXrayScan(
+					{
+						organizationId,
+						patientId: binding.patientId,
+						visitId,
+						studyId: currentStudyId,
+						relativeStoragePath,
+						fileSizeBytes,
+						toothCode,
+						metadata,
+					},
+					tx,
+				);
 
 				return {
 					patientBinding: binding,
@@ -198,15 +243,18 @@ export class DicomStudyIngestService {
 					xrayScanId: mirroredXrayScanId,
 				};
 			});
-			({ patientBinding, studyId, seriesId, instanceId, isDuplicate, xrayScanId } = txResult);
+			({ patientBinding, studyId, seriesId, instanceId, isDuplicate, xrayScanId } =
+				txResult);
 		} catch (txErr) {
 			await fs.unlink(fullFilePath).catch((unlinkErr) => {
-				dicomIngestLogger.warn(`Не удалось удалить DICOM-файл при откате: ${fullFilePath}`, unlinkErr);
+				dicomIngestLogger.warn(
+					`Не удалось удалить DICOM-файл при откате: ${fullFilePath}`,
+					unlinkErr,
+				);
 			});
 			throw txErr;
 		}
 
-		// 7. Оповещение WebSocket брокера для мгновенного обновления интерфейса врача
 		wsBroker.broadcastToOrganization(organizationId, {
 			type: "IMAGING_STUDY_INGESTED",
 			payload: {
@@ -239,13 +287,52 @@ export class DicomStudyIngestService {
 			modalityKind: metadata.modalityKind,
 			studyKind,
 			storagePath: relativeStoragePath,
-			fileSizeBytes: buffer.length,
+			fileSizeBytes,
 			bindingStatus: patientBinding.bindingStatus,
 			bindingConfidence: patientBinding.bindingConfidence,
 			isNewPatientCreated: patientBinding.isNewPatientCreated,
 			isDuplicate,
 			metadata,
 		};
+	}
+
+	/**
+	 * Прием и обработка единичного DICOM-среза из бинарного буфера (сеть C-STORE или загрузка файла).
+	 * С полной защитой от дублирования по SOPInstanceUID и автопривязкой к пациенту.
+	 */
+	async ingestBuffer(buffer: Buffer, options: IngestDicomOptions): Promise<IngestDicomResult> {
+		const { organizationId } = options;
+
+		if (!organizationId) {
+			throw new Error("Не передан обязательный organizationId для изоляции хранилища PACS.");
+		}
+
+		const metadata = parseDicomIngestBuffer(buffer);
+		const tenantDir = getPacsTenantStorageDir(organizationId);
+		const safeStudyUid = sanitizeDicomUidForPath(metadata.studyInstanceUid);
+		const safeSeriesUid = sanitizeDicomUidForPath(metadata.seriesInstanceUid);
+		const safeSopUid = sanitizeDicomUidForPath(metadata.sopInstanceUid);
+
+		const targetDir = path.join(tenantDir, safeStudyUid, safeSeriesUid);
+		await fs.mkdir(targetDir, { recursive: true });
+
+		const fullFilePath = path.join(targetDir, `${safeSopUid}.dcm`);
+		await fs.writeFile(fullFilePath, buffer);
+
+		const relativeStoragePath = toNormalizedRelativePacsStoragePath(
+			organizationId,
+			fullFilePath,
+			"pacs",
+		);
+
+		return this.persistSingleSliceMetadataAndDb({
+			organizationId,
+			metadata,
+			fullFilePath,
+			relativeStoragePath,
+			fileSizeBytes: buffer.length,
+			options,
+		});
 	}
 
 	/**
@@ -298,11 +385,11 @@ export class DicomStudyIngestService {
 		let finalFileSizeBytes: number;
 		try {
 			const txResult = await withTenantCtx(organizationId, async (tx) => {
-				const binding = await bindPatientFromDicomMetadata(
+				const binding = await this.resolvePatientBindingForIngest(
+					tx,
 					organizationId,
 					baseMeta,
-					autoCreateDraftIfNotFound,
-					tx,
+					options,
 				);
 
 				const { studyId: currentStudyId } = await ensureStudyRecord({
@@ -511,12 +598,15 @@ export class DicomStudyIngestService {
 			) {
 				return { filePath, fileSizeBytes: st.size, metadata: meta };
 			}
-		} catch {
-			// Если заголовок > 64 КБ (крупные private tags) — безопасный fallback на полное чтение одного файла
+		} catch (prefixErr) {
+			dicomIngestLogger.warn(
+				`[studyIngestCore] Заголовок DICOM > 64 КБ для ${filePath}, расширяем префикс до 512 КБ`,
+				prefixErr,
+			);
 		}
 
-		const fullBuf = await fs.readFile(filePath);
-		const metadata = parseDicomIngestBuffer(fullBuf);
+		const extendedPrefix = await readFilePrefixAsync(filePath, 512 * 1024);
+		const metadata = parseDicomIngestBuffer(extendedPrefix);
 		return { filePath, fileSizeBytes: st.size, metadata };
 	}
 
@@ -612,11 +702,11 @@ export class DicomStudyIngestService {
 		let finalFileSizeBytes: number;
 		try {
 			const txResult = await withTenantCtx(organizationId, async (tx) => {
-				const binding = await bindPatientFromDicomMetadata(
+				const binding = await this.resolvePatientBindingForIngest(
+					tx,
 					organizationId,
 					baseMeta,
-					autoCreateDraftIfNotFound,
-					tx,
+					options,
 				);
 
 				const { studyId: currentStudyId } = await ensureStudyRecord(
@@ -661,7 +751,7 @@ export class DicomStudyIngestService {
 				const pendingSlices = Array.from(uniqueSliceFiles.entries()).filter(
 					([sopUid]) => !existingUidSet.has(sopUid),
 				);
-				const COPY_CONCURRENCY = 4;
+				const COPY_CONCURRENCY = Math.max(1, Math.min(4, options.copyConcurrency ?? 4));
 				for (let i = 0; i < pendingSlices.length; i += COPY_CONCURRENCY) {
 					const chunk = pendingSlices.slice(i, i + COPY_CONCURRENCY);
 					await Promise.all(
@@ -797,12 +887,57 @@ export class DicomStudyIngestService {
 	}
 
 	/**
-	 * Прием DICOM-файла с диска
+	 * Потоковый прием одного DICOM-файла с диска: читает только 64..512 КБ заголовка,
+	 * копирует пиксельные данные через stream pipeline (highWaterMark 64 КБ, 0 RAM-буфера на весь снимок).
+	 */
+	async ingestFileStream(filePath: string, options: IngestDicomOptions): Promise<IngestDicomResult> {
+		const { organizationId } = options;
+		if (!organizationId) {
+			throw new Error("Не передан обязательный organizationId для изоляции хранилища PACS.");
+		}
+
+		const safeFile = await fs.realpath(this.validateIngestFilesystemPath(filePath));
+		const parsed = await this.parseHeaderMetadataFromFile(safeFile);
+		if (!parsed) {
+			throw new Error(`Файл ${filePath} не содержит валидного DICOM-заголовка (>= 132 байт).`);
+		}
+
+		const { metadata, fileSizeBytes } = parsed;
+		const tenantDir = getPacsTenantStorageDir(organizationId);
+		const safeStudyUid = sanitizeDicomUidForPath(metadata.studyInstanceUid);
+		const safeSeriesUid = sanitizeDicomUidForPath(metadata.seriesInstanceUid);
+		const safeSopUid = sanitizeDicomUidForPath(metadata.sopInstanceUid);
+
+		const targetDir = path.join(tenantDir, safeStudyUid, safeSeriesUid);
+		await fs.mkdir(targetDir, { recursive: true });
+
+		const fullFilePath = path.join(targetDir, `${safeSopUid}.dcm`);
+		await pipeline(
+			fsSync.createReadStream(safeFile, { highWaterMark: 64 * 1024 }),
+			fsSync.createWriteStream(fullFilePath),
+		);
+
+		const relativeStoragePath = toNormalizedRelativePacsStoragePath(
+			organizationId,
+			fullFilePath,
+			"pacs",
+		);
+
+		return this.persistSingleSliceMetadataAndDb({
+			organizationId,
+			metadata,
+			fullFilePath,
+			relativeStoragePath,
+			fileSizeBytes,
+			options,
+		});
+	}
+
+	/**
+	 * Прием DICOM-файла с диска (потоковый без загрузки файла целиком в RAM).
 	 */
 	async ingestFile(filePath: string, options: IngestDicomOptions): Promise<IngestDicomResult> {
-		const safeFile = await fs.realpath(this.validateIngestFilesystemPath(filePath));
-		const buffer = await fs.readFile(safeFile);
-		return this.ingestBuffer(buffer, options);
+		return this.ingestFileStream(filePath, options);
 	}
 }
 

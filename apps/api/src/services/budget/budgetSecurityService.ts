@@ -1,5 +1,8 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { requireAuthTokenSecret } from "../../accessGuard.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const logger = createApiLogger("budgetSecurityService");
 
 export const MAX_VERIFY_ATTEMPTS = 5;
 export const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 минут
@@ -43,7 +46,8 @@ export function validateSessionToken(sessionToken: string, patientId: string, to
 		if (tokenPatientId !== patientId || tokenBdgToken !== token || !expStr) return false;
 		const exp = Number.parseInt(expStr, 10);
 		return !Number.isNaN(exp) && exp > Date.now();
-	} catch {
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err) }, "Budget session token validation failed");
 		return false;
 	}
 }

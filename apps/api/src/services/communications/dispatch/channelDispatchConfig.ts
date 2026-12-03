@@ -7,6 +7,9 @@
 import { eq } from "drizzle-orm";
 import { withTenantCtx } from "../../../db/rls.js";
 import { clinics, communicationSettings } from "../../../db/schema.js";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
+
+const logger = createApiLogger("channelDispatchConfig");
 import {
 	type CommunicationChannelCode,
 	isMachineDeliverableChannel,
@@ -29,7 +32,8 @@ export function parseChannelFallback(raw: string): CommunicationChannelCode[] {
 		return channels.length > 0
 			? channels
 			: DEFAULT_COMMUNICATION_SETTINGS.channelFallback;
-	} catch {
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err), raw }, "Invalid channelFallbackJson, using defaults");
 		return DEFAULT_COMMUNICATION_SETTINGS.channelFallback;
 	}
 }
@@ -47,7 +51,8 @@ export function parseLeadHours(raw: string): number[] {
 		return hours.length > 0
 			? [...new Set(hours)].sort((left, right) => right - left)
 			: [24];
-	} catch {
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err), raw }, "Invalid appointmentReminderLeadHoursJson, using [24]");
 		return [24];
 	}
 }

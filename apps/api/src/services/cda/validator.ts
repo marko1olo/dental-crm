@@ -56,44 +56,85 @@ export interface LegacyFlatCdaParams {
 
 export type CdaValidationInput = LegacyFlatCdaParams | Record<string, unknown> | unknown;
 
+function isRecordObject(value: unknown): value is Record<string, unknown> {
+	return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function readStr(obj: Record<string, unknown>, key: string): string | undefined {
+	const v = obj[key];
+	return typeof v === "string" ? v : undefined;
+}
+
+function readNum(obj: Record<string, unknown>, key: string): number | undefined {
+	const v = obj[key];
+	return typeof v === "number" && Number.isFinite(v) ? v : undefined;
+}
+
+function readDateOrStr(obj: Record<string, unknown>, key: string): string | Date | undefined {
+	const v = obj[key];
+	return typeof v === "string" || v instanceof Date ? v : undefined;
+}
+
+function readPersonName(value: unknown): FlatCdaPersonName {
+	if (!isRecordObject(value)) return { first: "", last: "" };
+	return {
+		first: typeof value.first === "string" ? value.first : "",
+		last: typeof value.last === "string" ? value.last : "",
+		middle: typeof value.middle === "string" ? value.middle : undefined,
+	};
+}
+
 export function validateCdaParams(p: CdaValidationInput): CdaValidationResult {
-	if (!p || typeof p !== "object") return canonicalValidateCdaParams(p);
-	const obj = p as Record<string, unknown>;
+	if (!isRecordObject(p)) return canonicalValidateCdaParams(p);
+	const obj = Object.fromEntries(Object.entries(p));
 	if (obj["patient"] && obj["doctor"]) {
 		return canonicalValidateCdaParams(obj);
 	}
-	const flat = obj as LegacyFlatCdaParams;
+	const visitDateRaw = readDateOrStr(obj, "visitDate");
+	const patientBirthDateRaw = readDateOrStr(obj, "patientBirthDate");
+	const genderRaw = readStr(obj, "patientGender");
+	const patientGender: "1" | "2" | undefined =
+		genderRaw === "1" || genderRaw === "2" ? genderRaw : undefined;
+	const icd10Code = readStr(obj, "icd10Code");
 	const c = {
-		docKind: flat.docKind || "108",
-		documentId: flat.documentId || "00000000-0000-0000-0000-000000000000",
-		visitDate: flat.visitDate ? new Date(flat.visitDate) : new Date(),
+		docKind: readStr(obj, "docKind") || "108",
+		documentId: readStr(obj, "documentId") || "00000000-0000-0000-0000-000000000000",
+		visitDate: visitDateRaw ? new Date(visitDateRaw) : new Date(),
 		patient: {
-			patientId: flat.patientId,
-			name: flat.patientName || { first: "", last: "" },
-			snils: flat.patientSnils,
+			patientId: readStr(obj, "patientId"),
+			name: readPersonName(obj["patientName"]),
+			snils: readStr(obj, "patientSnils"),
 			birthDate:
-				typeof flat.patientBirthDate === "string"
-					? flat.patientBirthDate
-					: flat.patientBirthDate
-						? formatDateKeyInTimeZone(flat.patientBirthDate, "Europe/Samara")
+				typeof patientBirthDateRaw === "string"
+					? patientBirthDateRaw
+					: patientBirthDateRaw
+						? formatDateKeyInTimeZone(patientBirthDateRaw, "Europe/Samara")
 						: "1980-01-01",
-			gender: flat.patientGender,
+			gender: patientGender,
 		},
 		doctor: {
-			name: flat.doctorName || { first: "", last: "" },
-			snils: flat.doctorSnils,
-			position: flat.doctorPosition,
-			positionCode: flat.doctorPositionCode,
+			name: readPersonName(obj["doctorName"]),
+			snils: readStr(obj, "doctorSnils"),
+			position: readStr(obj, "doctorPosition"),
+			positionCode: readStr(obj, "doctorPositionCode"),
 		},
 		clinic: {
-			oid: flat.clinicOid,
-			name: flat.clinicName || "",
-			ogrn: flat.clinicOgrn,
-			inn: flat.clinicInn,
+			oid: readStr(obj, "clinicOid"),
+			name: readStr(obj, "clinicName") || "",
+			ogrn: readStr(obj, "clinicOgrn"),
+			inn: readStr(obj, "clinicInn"),
 		},
-		diagnoses: flat.icd10Code ? [{ icd10Code: flat.icd10Code, diagnosisText: flat.diagnosisText || "", tooth: flat.diagnosisTooth }] : [],
-		dentalStatus: flat.dentalStatus || flat.odontogram,
-		services: flat.services || flat.servicesRendered,
+		diagnoses: icd10Code
+			? [
+					{
+						icd10Code,
+						diagnosisText: readStr(obj, "diagnosisText") || "",
+						tooth: readNum(obj, "diagnosisTooth"),
+					},
+				]
+			: [],
+		dentalStatus: obj["dentalStatus"] || obj["odontogram"],
+		services: obj["services"] || obj["servicesRendered"],
 	};
 	return canonicalValidateCdaParams(c);
 }

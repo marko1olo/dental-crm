@@ -45,6 +45,10 @@ export interface IngestDicomOptions {
 	autoCreateDraftIfNotFound?: boolean | undefined;
 	toothCode?: string | null | undefined;
 	region?: string | null | undefined;
+	/** Предварительно сопоставленный patientId (например, из мигратора по внешнему коду карты). */
+	resolvedPatientId?: string | null | undefined;
+	/** Ограничение параллельности потокового копирования файлов (по умолчанию 4; для HDD-миграции 1). */
+	copyConcurrency?: number | undefined;
 }
 
 export interface IngestDicomResult {

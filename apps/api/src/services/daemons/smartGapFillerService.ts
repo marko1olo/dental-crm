@@ -25,6 +25,7 @@ import {
 	slotFitsRanges,
 } from "../schedule/waitlistMatching.js";
 import { utcToLocalWallTime } from "../../routes/publicBooking/index.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
 
 const logger = createApiLogger("smartGapFillerService");
@@ -179,8 +180,8 @@ export async function triggerSmartGapFiller(
 			if (Array.isArray(entry.preferredTimeRanges)) {
 				const dayEntries = entry.preferredTimeRanges
 					.map((item) =>
-						item && typeof item === "object"
-							? parsePreferredWeekday((item as Record<string, unknown>).day)
+						isPlainRecord(item)
+							? parsePreferredWeekday(item.day)
 							: null,
 					)
 					.filter((d): d is number => d !== null);

@@ -130,7 +130,7 @@ describe("Chairside Clinical Protocol & Inventory Pipeline E2E Integration (FEFO
 					currentQty: "0.520",
 					stockQuantity: "0.520",
 					criticalThreshold: "0.100",
-					unitCostRub: "14500.00", // 145 руб за карпулу = 14500 руб за пачку 100 шт
+					unitCostKopecks: 1450000, // 145 руб за карпулу = 14500 руб за пачку 100 шт
 				});
 
 				// Early Batch: Expires 2026-06-01, remaining 0.02 pack (2 carpules)
@@ -168,7 +168,7 @@ describe("Chairside Clinical Protocol & Inventory Pipeline E2E Integration (FEFO
 					currentQty: "2.000",
 					stockQuantity: "2.000",
 					criticalThreshold: "0.500",
-					unitCostRub: "1300.00",
+					unitCostKopecks: 130000,
 				});
 
 				await tx.insert(stockBatches).values({
@@ -193,7 +193,7 @@ describe("Chairside Clinical Protocol & Inventory Pipeline E2E Integration (FEFO
 					currentQty: "0.000",
 					stockQuantity: "0.000",
 					criticalThreshold: "10.000",
-					unitCostRub: "120.00",
+					unitCostKopecks: 12000,
 				});
 			});
 
@@ -217,7 +217,9 @@ describe("Chairside Clinical Protocol & Inventory Pipeline E2E Integration (FEFO
 		if (databaseReady) {
 			try {
 				await purgeFixtureOrganizations([ORG_ID]);
-			} catch {}
+			} catch (cleanupErr) {
+				console.warn("[chairsideVisitBomFefoIntegration] cleanup purge failed:", cleanupErr);
+			}
 		}
 	});
 

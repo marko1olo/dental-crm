@@ -7,6 +7,9 @@
 
 import path from "node:path";
 import yauzl from "yauzl";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const logger = createApiLogger("scannerZipExtractor");
 
 export interface ScanFileInput {
 	name: string;
@@ -92,8 +95,8 @@ async function extractFromYauzlZip(zipfile: yauzl.ZipFile): Promise<ScanFileInpu
 	} finally {
 		try {
 			zipfile.close();
-		} catch {
-			// игнорируем повторное закрытие yauzl
+		} catch (closeErr: unknown) {
+			logger.debug({ err: safeLogError(closeErr) }, "yauzl zipfile already closed");
 		}
 	}
 

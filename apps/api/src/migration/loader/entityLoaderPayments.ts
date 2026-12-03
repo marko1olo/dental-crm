@@ -10,7 +10,7 @@ import {
 	type MigrationSyncMode,
 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { type TenantDb, withTenantCtx } from "../../db/rls.js";
 import {
 	advanceDepositTaggings,
 	auditEvents,
@@ -34,9 +34,10 @@ import {
 import { PAYMENT_DEFAULT_MINUTES } from "./constants.js";
 import { MigrationLinkResolver } from "./linkResolver.js";
 import { migrationTimeZone, transferredMoment } from "./timezonePolicy.js";
-import type { DbTransaction, LoadOutcome, StagedRow } from "./types.js";
+import type { DbTransaction, LoadOutcome, MigrationTimeZone, StagedRow } from "./types.js";
 import {
 	chunkRows,
+	groupBatches,
 	parseKopecksField,
 	readNumber,
 	readString,
@@ -94,6 +95,10 @@ export async function loadPayments(input: {
 	syncMode?: MigrationSyncMode | undefined;
 	resolver?: MigrationLinkResolver | undefined;
 	onHeartbeat?: ((processedInPhase: number) => Promise<void>) | undefined;
+	timeZone?: MigrationTimeZone | undefined;
+	skipBatchAudit?: boolean | undefined;
+	skipPaymentLinkCache?: boolean | undefined;
+	existingTx?: TenantDb | undefined;
 }): Promise<LoadOutcome> {
 	const outcome: LoadOutcome = {
 		created: 0,
@@ -106,10 +111,8 @@ export async function loadPayments(input: {
 	const resolver =
 		input.resolver ??
 		(await MigrationLinkResolver.create(input.organizationId, input.sourceSystem));
-	const { readingZone: timeZone } = await migrationTimeZone(
-		input.organizationId,
-		"платёж",
-	);
+	const { readingZone: timeZone } =
+		input.timeZone ?? (await migrationTimeZone(input.organizationId, "платёж"));
 
 	const loadable = input.rows.filter(
 		(row) => !row.issues.some((issue) => issue.blocking),
@@ -250,92 +253,101 @@ export async function loadPayments(input: {
 	}
 
 	if (invalidIds.length > 0 && !input.dryRun) {
-		await withTenantCtx(input.organizationId, async (tx) => {
-			await markStagingBatchStatus(tx, invalidIds, "quarantined");
-		});
+		if (input.existingTx) {
+			await markStagingBatchStatus(input.existingTx, invalidIds, "quarantined");
+		} else {
+			await withTenantCtx(input.organizationId, async (tx) => {
+				await markStagingBatchStatus(tx, invalidIds, "quarantined");
+			});
+		}
 	}
 
 	let processed = 0;
-	for (const batch of chunkRows(prepared)) {
-		const byStaging = new Map(batch.map((item) => [item.row.stagingId, item]));
-		const paymentOrAdvanceItems = batch.filter(
-			(item) => item.kind !== "opening_debt",
-		);
-		const debtItems = batch.filter((item) => item.kind === "opening_debt");
+	for (const batchGroup of groupBatches(chunkRows(prepared), 10)) {
+		const runPaymentGroup = async (tx: TenantDb) => {
+			let groupBulkCreated = 0;
+			let groupFirstCreatedId: string | null = null;
+			let groupFirstRowNumber = 0;
+			let groupLastRowNumber = 0;
+			for (const batch of batchGroup) {
+				const byStaging = new Map(batch.map((item) => [item.row.stagingId, item]));
+				const paymentOrAdvanceItems = batch.filter(
+					(item) => item.kind !== "opening_debt",
+				);
+				const debtItems = batch.filter((item) => item.kind === "opening_debt");
 
-		const deltaPlan = await evaluateThreeWayDeltaPlan({
-			organizationId: input.organizationId,
-			sourceSystem: input.sourceSystem,
-			entityKind: "payment",
-			targetTable: "payments",
-			items: paymentOrAdvanceItems.map((p) => ({
-				row: p.row,
-				sourceEntityId: p.sourceEntityId,
-			})),
-		});
+				const deltaPlan = await evaluateThreeWayDeltaPlan({
+					organizationId: input.organizationId,
+					sourceSystem: input.sourceSystem,
+					entityKind: "payment",
+					targetTable: "payments",
+					items: paymentOrAdvanceItems.map((p) => ({
+						row: p.row,
+						sourceEntityId: p.sourceEntityId,
+					})),
+					existingTx: tx,
+					skipDbLookupIfNoLinksIn:
+						input.syncMode === "delta_cutover" ? undefined : resolver,
+				});
 
-		const debtDeltaPlan = await evaluateThreeWayDeltaPlan({
-			organizationId: input.organizationId,
-			sourceSystem: input.sourceSystem,
-			entityKind: "unknown",
-			targetTable: "patient_invoices",
-			items: debtItems.map((p) => ({
-				row: p.row,
-				sourceEntityId: prefixedLinkKey("invoice", `debt:${p.sourceEntityId}`),
-			})),
-		});
+				const debtDeltaPlan = await evaluateThreeWayDeltaPlan({
+					organizationId: input.organizationId,
+					sourceSystem: input.sourceSystem,
+					entityKind: "unknown",
+					targetTable: "patient_invoices",
+					items: debtItems.map((p) => ({
+						row: p.row,
+						sourceEntityId: prefixedLinkKey("invoice", `debt:${p.sourceEntityId}`),
+					})),
+					existingTx: tx,
+					skipDbLookupIfNoLinksIn:
+						input.syncMode === "delta_cutover" ? undefined : resolver,
+				});
 
-		const allSkipped = [...deltaPlan.skipped, ...debtDeltaPlan.skipped];
-		if (allSkipped.length > 0) {
-			outcome.duplicates += allSkipped.length;
-			if (!input.dryRun) {
-				await withTenantCtx(input.organizationId, async (tx) => {
-					for (const skip of allSkipped) {
-						await tx
-							.update(migrationStagingRecords)
-							.set({
-								status: "duplicate",
+				const allSkipped = [...deltaPlan.skipped, ...debtDeltaPlan.skipped];
+				if (allSkipped.length > 0) {
+					outcome.duplicates += allSkipped.length;
+					if (!input.dryRun) {
+						await markStagingLoadedPairs(
+							tx,
+							allSkipped.map((skip) => ({
+								stagingId: skip.row.stagingId,
 								targetEntityId: skip.targetEntityId,
-								updatedAt: new Date(),
-							})
-							.where(eq(migrationStagingRecords.id, skip.row.stagingId));
+							})),
+							"duplicate",
+						);
 					}
-				});
-			}
-		}
+				}
 
-		const allConflicts = [...deltaPlan.conflicts, ...debtDeltaPlan.conflicts];
-		if (allConflicts.length > 0) {
-			for (const c of allConflicts) {
-				recordRowIssue(outcome, c.row, {
-					reason: "duplicate_conflict",
-					blocking: true,
-					fieldPath: "delta_conflict",
-					message: `[delta_conflict] Финансовая операция изменена и в источнике, и в DENTE.`,
-					suggestedFix: "Разрешите дельта-конфликт вручную.",
-				});
-			}
-			if (!input.dryRun) {
-				await withTenantCtx(input.organizationId, async (tx) => {
-					await recordDeltaConflicts(tx, {
-						runId: input.runId,
-						organizationId: input.organizationId,
-						entityKind: "payment",
-						conflicts: allConflicts,
-					});
-				});
-			}
-		}
+				const allConflicts = [...deltaPlan.conflicts, ...debtDeltaPlan.conflicts];
+				if (allConflicts.length > 0) {
+					for (const c of allConflicts) {
+						recordRowIssue(outcome, c.row, {
+							reason: "duplicate_conflict",
+							blocking: true,
+							fieldPath: "delta_conflict",
+							message: `[delta_conflict] Финансовая операция изменена и в источнике, и в DENTE.`,
+							suggestedFix: "Разрешите дельта-конфликт вручную.",
+						});
+					}
+					if (!input.dryRun) {
+						await recordDeltaConflicts(tx, {
+							runId: input.runId,
+							organizationId: input.organizationId,
+							entityKind: "payment",
+							conflicts: allConflicts,
+						});
+					}
+				}
 
-		if (input.dryRun) {
-			outcome.created +=
-				deltaPlan.inserts.length + debtDeltaPlan.inserts.length;
-			outcome.updated +=
-				deltaPlan.updates.length + debtDeltaPlan.updates.length;
-			processed += batch.length;
-			await commitHeartbeatOutsideTx(input.onHeartbeat, processed);
-			continue;
-		}
+				if (input.dryRun) {
+					outcome.created +=
+						deltaPlan.inserts.length + debtDeltaPlan.inserts.length;
+					outcome.updated +=
+						deltaPlan.updates.length + debtDeltaPlan.updates.length;
+					processed += batch.length;
+					continue;
+				}
 
 		const buildPaymentInsert = (
 			item: PreparedPayment,
@@ -502,7 +514,7 @@ export async function loadPayments(input: {
 			outcome.created += 1;
 		};
 
-		await withTenantCtx(input.organizationId, async (tx) => {
+		{
 			if (deltaPlan.inserts.length > 0) {
 				await executeOptimisticBatch(
 					tx,
@@ -526,7 +538,7 @@ export async function loadPayments(input: {
 							typeof advanceDepositTaggings.$inferInsert
 						> = [];
 						const linksToWrite: Parameters<typeof upsertEntityLinksBatch>[1] = [];
-						const auditRows: Array<typeof auditEvents.$inferInsert> = [];
+						const stagingPairs: Array<{ stagingId: string; targetEntityId: string }> = [];
 
 						for (let idx = 0; idx < items.length; idx += 1) {
 							const item = items[idx];
@@ -543,11 +555,13 @@ export async function loadPayments(input: {
 									allocationStatus: "unallocated",
 								});
 							}
-							resolver.registerPayment({
-								id: created.id,
-								externalId: item.sourceEntityId,
-								clientMutationId: item.clientMutationId,
-							});
+							if (!input.skipPaymentLinkCache) {
+								resolver.registerPayment({
+									id: created.id,
+									externalId: item.sourceEntityId,
+									clientMutationId: item.clientMutationId,
+								});
+							}
 							linksToWrite.push({
 								organizationId: input.organizationId,
 								runId: input.runId,
@@ -558,28 +572,28 @@ export async function loadPayments(input: {
 								naturalKey: item.row.naturalKey,
 								lastSyncedHash: item.row.rawHash,
 							});
-							auditRows.push({
-								organizationId: input.organizationId,
-								entityType: "payment",
-								entityId: created.id,
-								action: "payment_migrated",
-								reason: `${item.kind} из «${input.sourceName}», строка ${item.row.sourceRowNumber}.`,
+							stagingPairs.push({
+								stagingId: item.row.stagingId,
+								targetEntityId: created.id,
 							});
-							await sp
-								.update(migrationStagingRecords)
-								.set({
-									status: "loaded",
-									targetEntityId: created.id,
-									updatedAt: new Date(),
-								})
-								.where(eq(migrationStagingRecords.id, item.row.stagingId));
 						}
 
 						if (advanceRows.length > 0) {
 							await sp.insert(advanceDepositTaggings).values(advanceRows);
 						}
 						await upsertEntityLinksBatch(sp, linksToWrite);
-						await sp.insert(auditEvents).values(auditRows);
+						const firstInserted = inserted[0];
+						const firstItem = items[0];
+						const lastItem = items[items.length - 1];
+						if (firstInserted && firstItem && lastItem) {
+							groupBulkCreated += inserted.length;
+							if (!groupFirstCreatedId) {
+								groupFirstCreatedId = firstInserted.id;
+								groupFirstRowNumber = firstItem.row.sourceRowNumber;
+							}
+							groupLastRowNumber = lastItem.row.sourceRowNumber;
+						}
+						await markStagingLoadedPairs(sp, stagingPairs, "loaded");
 						outcome.created += inserted.length;
 					},
 					async (sp, row) => {
@@ -689,9 +703,25 @@ export async function loadPayments(input: {
 					},
 				);
 			}
-		});
+		}
 
 		processed += batch.length;
+			}
+			if (!input.skipBatchAudit && groupBulkCreated > 0 && groupFirstCreatedId) {
+				await tx.insert(auditEvents).values({
+					organizationId: input.organizationId,
+					entityType: "payment",
+					entityId: groupFirstCreatedId,
+					action: "payments_batch_migrated",
+					reason: `Пакетный перенос платежей из «${input.sourceName}» (${groupBulkCreated} записей, строки ${groupFirstRowNumber}..${groupLastRowNumber}). Прогон ${input.runId}.`,
+				});
+			}
+		};
+		if (input.existingTx) {
+			await runPaymentGroup(input.existingTx);
+		} else {
+			await withTenantCtx(input.organizationId, runPaymentGroup);
+		}
 		await commitHeartbeatOutsideTx(input.onHeartbeat, processed);
 	}
 

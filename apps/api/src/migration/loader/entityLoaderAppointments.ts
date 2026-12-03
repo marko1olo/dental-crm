@@ -6,7 +6,7 @@
 
 import type { MigrationSyncMode } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { type TenantDb, withTenantCtx } from "../../db/rls.js";
 import {
 	appointments,
 	egiszMultipleDiagnoses,
@@ -37,9 +37,10 @@ import {
 } from "./constants.js";
 import { MigrationLinkResolver } from "./linkResolver.js";
 import { migrationTimeZone, transferredMoment } from "./timezonePolicy.js";
-import type { DbTransaction, LoadOutcome, StagedRow } from "./types.js";
+import type { DbTransaction, LoadOutcome, MigrationTimeZone, StagedRow } from "./types.js";
 import {
 	chunkRows,
+	groupBatches,
 	readInt,
 	readNumber,
 	readString,
@@ -422,6 +423,7 @@ export async function loadAppointments(input: {
 							.returning({ id: appointments.id });
 
 						const linksToWrite: Parameters<typeof upsertEntityLinksBatch>[1] = [];
+						const stagingPairs: Array<{ stagingId: string; targetEntityId: string }> = [];
 						for (let idx = 0; idx < items.length; idx += 1) {
 							const item = items[idx];
 							const created = inserted[idx];
@@ -443,16 +445,13 @@ export async function loadAppointments(input: {
 								naturalKey: item.row.naturalKey,
 								lastSyncedHash: item.row.rawHash,
 							});
-							await sp
-								.update(migrationStagingRecords)
-								.set({
-									status: "loaded",
-									targetEntityId: created.id,
-									updatedAt: new Date(),
-								})
-								.where(eq(migrationStagingRecords.id, item.row.stagingId));
+							stagingPairs.push({
+								stagingId: item.row.stagingId,
+								targetEntityId: created.id,
+							});
 						}
 						await upsertEntityLinksBatch(sp, linksToWrite);
+						await markStagingLoadedPairs(sp, stagingPairs, "loaded");
 						outcome.created += inserted.length;
 					},
 					async (sp, row) => {
@@ -611,6 +610,8 @@ export async function loadVisits(input: {
 	syncMode?: MigrationSyncMode | undefined;
 	resolver?: MigrationLinkResolver | undefined;
 	onHeartbeat?: ((processedInPhase: number) => Promise<void>) | undefined;
+	timeZone?: MigrationTimeZone | undefined;
+	existingTx?: TenantDb | undefined;
 }): Promise<LoadOutcome> {
 	const outcome: LoadOutcome = {
 		created: 0,
@@ -623,10 +624,8 @@ export async function loadVisits(input: {
 	const resolver =
 		input.resolver ??
 		(await MigrationLinkResolver.create(input.organizationId, input.sourceSystem));
-	const { readingZone: timeZone } = await migrationTimeZone(
-		input.organizationId,
-		"приём",
-	);
+	const { readingZone: timeZone } =
+		input.timeZone ?? (await migrationTimeZone(input.organizationId, "приём"));
 
 	const loadable = input.rows.filter(
 		(row) => !row.issues.some((issue) => issue.blocking),
@@ -724,72 +723,74 @@ export async function loadVisits(input: {
 	}
 
 	if (unlinkedQuarantineIds.length > 0 && !input.dryRun) {
-		await withTenantCtx(input.organizationId, async (tx) => {
-			await markStagingBatchStatus(tx, unlinkedQuarantineIds, "quarantined");
-		});
+		if (input.existingTx) {
+			await markStagingBatchStatus(input.existingTx, unlinkedQuarantineIds, "quarantined");
+		} else {
+			await withTenantCtx(input.organizationId, async (tx) => {
+				await markStagingBatchStatus(tx, unlinkedQuarantineIds, "quarantined");
+			});
+		}
 	}
 
 	let processed = 0;
-	for (const batch of chunkRows(prepared)) {
-		const byStaging = new Map(batch.map((item) => [item.row.stagingId, item]));
-		const deltaPlan = await evaluateThreeWayDeltaPlan({
-			organizationId: input.organizationId,
-			sourceSystem: input.sourceSystem,
-			entityKind: "visit",
-			targetTable: "visits",
-			items: batch.map((p) => ({
-				row: p.row,
-				sourceEntityId: p.sourceEntityId,
-			})),
-		});
+	for (const batchGroup of groupBatches(chunkRows(prepared), 10)) {
+		const runVisitGroup = async (tx: TenantDb) => {
+			for (const batch of batchGroup) {
+				const byStaging = new Map(batch.map((item) => [item.row.stagingId, item]));
+				const deltaPlan = await evaluateThreeWayDeltaPlan({
+					organizationId: input.organizationId,
+					sourceSystem: input.sourceSystem,
+					entityKind: "visit",
+					targetTable: "visits",
+					items: batch.map((p) => ({
+						row: p.row,
+						sourceEntityId: p.sourceEntityId,
+					})),
+					existingTx: tx,
+					skipDbLookupIfNoLinksIn:
+						input.syncMode === "delta_cutover" ? undefined : resolver,
+				});
 
-		if (deltaPlan.skipped.length > 0) {
-			outcome.duplicates += deltaPlan.skipped.length;
-			if (!input.dryRun) {
-				await withTenantCtx(input.organizationId, async (tx) => {
-					for (const skip of deltaPlan.skipped) {
-						await tx
-							.update(migrationStagingRecords)
-							.set({
-								status: "duplicate",
+				if (deltaPlan.skipped.length > 0) {
+					outcome.duplicates += deltaPlan.skipped.length;
+					if (!input.dryRun) {
+						await markStagingLoadedPairs(
+							tx,
+							deltaPlan.skipped.map((skip) => ({
+								stagingId: skip.row.stagingId,
 								targetEntityId: skip.targetEntityId,
-								updatedAt: new Date(),
-							})
-							.where(eq(migrationStagingRecords.id, skip.row.stagingId));
+							})),
+							"duplicate",
+						);
 					}
-				});
-			}
-		}
+				}
 
-		if (deltaPlan.conflicts.length > 0) {
-			for (const c of deltaPlan.conflicts) {
-				recordRowIssue(outcome, c.row, {
-					reason: "duplicate_conflict",
-					blocking: true,
-					fieldPath: "delta_conflict",
-					message: `[delta_conflict] Приём изменён и в источнике, и в DENTE.`,
-					suggestedFix: "Разрешите дельта-конфликт вручную.",
-				});
-			}
-			if (!input.dryRun) {
-				await withTenantCtx(input.organizationId, async (tx) => {
-					await recordDeltaConflicts(tx, {
-						runId: input.runId,
-						organizationId: input.organizationId,
-						entityKind: "visit",
-						conflicts: deltaPlan.conflicts,
-					});
-				});
-			}
-		}
+				if (deltaPlan.conflicts.length > 0) {
+					for (const c of deltaPlan.conflicts) {
+						recordRowIssue(outcome, c.row, {
+							reason: "duplicate_conflict",
+							blocking: true,
+							fieldPath: "delta_conflict",
+							message: `[delta_conflict] Приём изменён и в источнике, и в DENTE.`,
+							suggestedFix: "Разрешите дельта-конфликт вручную.",
+						});
+					}
+					if (!input.dryRun) {
+						await recordDeltaConflicts(tx, {
+							runId: input.runId,
+							organizationId: input.organizationId,
+							entityKind: "visit",
+							conflicts: deltaPlan.conflicts,
+						});
+					}
+				}
 
-		if (input.dryRun) {
-			outcome.created += deltaPlan.inserts.length;
-			outcome.updated += deltaPlan.updates.length;
-			processed += batch.length;
-			await commitHeartbeatOutsideTx(input.onHeartbeat, processed);
-			continue;
-		}
+				if (input.dryRun) {
+					outcome.created += deltaPlan.inserts.length;
+					outcome.updated += deltaPlan.updates.length;
+					processed += batch.length;
+					continue;
+				}
 
 		const buildDiaryInsert = (
 			visitId: string,
@@ -897,7 +898,7 @@ export async function loadVisits(input: {
 			outcome.created += 1;
 		};
 
-		await withTenantCtx(input.organizationId, async (tx) => {
+		{
 			if (deltaPlan.inserts.length > 0) {
 				await executeOptimisticBatch(
 					tx,
@@ -934,6 +935,7 @@ export async function loadVisits(input: {
 						const diaryRows: Array<typeof visitDiaries.$inferInsert> = [];
 						const diagRows: Array<typeof egiszMultipleDiagnoses.$inferInsert> = [];
 						const linksToWrite: Parameters<typeof upsertEntityLinksBatch>[1] = [];
+						const stagingPairs: Array<{ stagingId: string; targetEntityId: string }> = [];
 
 						for (let idx = 0; idx < items.length; idx += 1) {
 							const item = items[idx];
@@ -966,14 +968,10 @@ export async function loadVisits(input: {
 								naturalKey: item.row.naturalKey,
 								lastSyncedHash: item.row.rawHash,
 							});
-							await sp
-								.update(migrationStagingRecords)
-								.set({
-									status: "loaded",
-									targetEntityId: created.id,
-									updatedAt: new Date(),
-								})
-								.where(eq(migrationStagingRecords.id, item.row.stagingId));
+							stagingPairs.push({
+								stagingId: item.row.stagingId,
+								targetEntityId: created.id,
+							});
 						}
 
 						if (diaryRows.length > 0) {
@@ -983,6 +981,7 @@ export async function loadVisits(input: {
 							await sp.insert(egiszMultipleDiagnoses).values(diagRows);
 						}
 						await upsertEntityLinksBatch(sp, linksToWrite);
+						await markStagingLoadedPairs(sp, stagingPairs, "loaded");
 						outcome.created += inserted.length;
 					},
 					async (sp, row) => {
@@ -1077,9 +1076,16 @@ export async function loadVisits(input: {
 					},
 				);
 			}
-		});
+		}
 
 		processed += batch.length;
+			}
+		};
+		if (input.existingTx) {
+			await runVisitGroup(input.existingTx);
+		} else {
+			await withTenantCtx(input.organizationId, runVisitGroup);
+		}
 		await commitHeartbeatOutsideTx(input.onHeartbeat, processed);
 	}
 

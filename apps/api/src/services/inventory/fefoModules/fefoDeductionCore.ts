@@ -13,6 +13,9 @@ import { flushInventoryTransactions, type InventoryTransactionInsert } from "./a
 import { deductFromActiveBatches } from "./fefoBatchDeductor.js";
 import { resolveDeficitAndOverdraft } from "./fefoDeficitResolver.js";
 import { wsBroker } from "../../websocketBroker.js";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
+
+const logger = createApiLogger("fefoDeductionCore");
 
 export async function deductFefo(
 	tx: DbTransaction,
@@ -114,8 +117,9 @@ export async function deductFefo(
 						purchaseOrder: purchaseOrderDraft ?? null,
 					},
 				});
-			} catch {
+			} catch (wsErr: unknown) {
 				// Неблокирующий алерт снабженца (Мандат 8aa)
+				logger.warn({ err: safeLogError(wsErr), organizationId, inventoryItemId: inv.id }, "Non-blocking inventory deficit broadcast failed");
 			}
 		});
 	}

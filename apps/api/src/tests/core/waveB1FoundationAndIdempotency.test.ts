@@ -169,7 +169,9 @@ describe("Wave B1: PG18 Session Timeouts, Migrate Advisory Lock, 2 MiB bodyLimit
 		const idemKey = generateUuidV7();
 		let rollbackCount = 0;
 		const txBatches: string[][] = [];
-		let activeBatch: string[] | null = null;
+		const activeBatchByClient = new WeakMap<object, string[] | null>();
+		const originalQueryByClient = new WeakMap<object, (...qArgs: unknown[]) => unknown>();
+		const patchedClients: object[] = [];
 
 		const origConnect = pool.connect.bind(pool);
 		Reflect.set(pool, "connect", async (...args: unknown[]) => {
@@ -178,11 +180,14 @@ describe("Wave B1: PG18 Session Timeouts, Migrate Advisory Lock, 2 MiB bodyLimit
 				client &&
 				typeof client === "object" &&
 				"query" in client &&
-				typeof Reflect.get(client, "query") === "function"
+				typeof Reflect.get(client, "query") === "function" &&
+				!originalQueryByClient.has(client)
 			) {
 				const origClientQuery = Reflect.get(client, "query") as (
 					...qArgs: unknown[]
 				) => unknown;
+				originalQueryByClient.set(client, origClientQuery);
+				patchedClients.push(client);
 				Reflect.set(client, "query", (...qArgs: unknown[]) => {
 					const first = qArgs[0];
 					const sqlText =
@@ -192,15 +197,17 @@ describe("Wave B1: PG18 Session Timeouts, Migrate Advisory Lock, 2 MiB bodyLimit
 								? String(Reflect.get(first, "text"))
 								: "";
 					if (/^\s*BEGIN\b/i.test(sqlText)) {
-						activeBatch = [sqlText];
-						txBatches.push(activeBatch);
+						const batch = [sqlText];
+						activeBatchByClient.set(client, batch);
+						txBatches.push(batch);
 					} else {
-						activeBatch?.push(sqlText);
+						const currentBatch = activeBatchByClient.get(client);
+						currentBatch?.push(sqlText);
 						if (/^\s*COMMIT\b/i.test(sqlText)) {
-							activeBatch = null;
+							activeBatchByClient.set(client, null);
 						} else if (/^\s*ROLLBACK\b/i.test(sqlText)) {
 							rollbackCount++;
-							activeBatch = null;
+							activeBatchByClient.set(client, null);
 						}
 					}
 					return Reflect.apply(origClientQuery, client, qArgs);
@@ -305,6 +312,12 @@ describe("Wave B1: PG18 Session Timeouts, Migrate Advisory Lock, 2 MiB bodyLimit
 				);
 			});
 		} finally {
+			for (const client of patchedClients) {
+				const origQuery = originalQueryByClient.get(client);
+				if (origQuery) {
+					Reflect.set(client, "query", origQuery);
+				}
+			}
 			Reflect.set(pool, "connect", origConnect);
 			await app.close();
 		}

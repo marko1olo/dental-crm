@@ -17,6 +17,7 @@ import { and, eq } from "drizzle-orm";
 import { db, type TenantDb } from "../../../db/client.js";
 import { withSavepoint, withTenantCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { clinicTimeZone } from "../../reports/managerReports/timezone.js";
 import {
 	classifyDicomModality,
@@ -190,7 +191,9 @@ export async function recordSanpinRadiationDose(
 			? Number.parseInt(metadata.studyDate.slice(0, 4), 10) || new Date().getFullYear()
 			: new Date().getFullYear();
 
-		const adminProfile = (patient.administrativeProfile ?? {}) as Record<string, unknown>;
+		const adminProfile: Record<string, unknown> = isPlainRecord(patient.administrativeProfile)
+			? { ...patient.administrativeProfile }
+			: {};
 		const cardNum =
 			(typeof adminProfile.chartNumber === "string" && adminProfile.chartNumber.trim()) ||
 			(typeof adminProfile.medicalCardNumber === "string" && adminProfile.medicalCardNumber.trim()) ||
@@ -248,14 +251,22 @@ export async function recordSanpinRadiationDose(
 		if (targetDoc && targetDoc.payloadJson) {
 			let currentPayload: Record<string, unknown> = {};
 			try {
-				currentPayload = JSON.parse(targetDoc.payloadJson);
-			} catch {
+				const parsedPayload: unknown = JSON.parse(targetDoc.payloadJson);
+				currentPayload = isPlainRecord(parsedPayload) ? parsedPayload : {};
+			} catch (parseErr: unknown) {
+				dicomIngestLogger.warn("Некорректный JSON в журнале лучевой нагрузки, сброс к пустому объекту", parseErr);
 				currentPayload = {};
 			}
 
-			const currentEntries: RadiationExposureEntry[] = Array.isArray(currentPayload.exposureEntries)
-				? (currentPayload.exposureEntries as RadiationExposureEntry[])
+			const rawEntries = Array.isArray(currentPayload.exposureEntries)
+				? currentPayload.exposureEntries
 				: [];
+			const currentEntries = rawEntries.filter(
+				(entry): entry is RadiationExposureEntry =>
+					isPlainRecord(entry) &&
+					typeof entry.id === "string" &&
+					typeof entry.studyDate === "string",
+			);
 
 			// Защита от дубликатов по studyInstanceUid в примечании
 			const isAlreadyLogged = currentEntries.some((e) =>

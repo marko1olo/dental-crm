@@ -11,8 +11,20 @@ import { egiszLogs, egiszOutbox } from "../../../db/schema.js";
 import type { OiisGatewayClient } from "../OiisGatewayClient.js";
 import type { EgiszRemdRegistrationReceipt } from "./types.js";
 import { createEgiszRemdReceipt } from "./egiszGatewayClient.js";
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isEgiszRemdRegistrationReceipt(
+	value: unknown,
+): value is EgiszRemdRegistrationReceipt {
+	return (
+		isPlainRecord(value) &&
+		typeof value.receiptId === "string" &&
+		typeof value.remdDocumentId === "string" &&
+		typeof value.transactionId === "string"
+	);
+}
 
 /**
  * Retrieves the formal REMD Registration Receipt by outbox package ID.
@@ -56,9 +68,11 @@ export async function getReceiptByOutboxId(
 
 	if (!row) return null;
 
-	const json = row.gatewayResponseJson as Record<string, unknown> | null;
-	if (json?.receipt && typeof json.receipt === "object") {
-		return json.receipt as EgiszRemdRegistrationReceipt;
+	const json = isPlainRecord(row.gatewayResponseJson)
+		? row.gatewayResponseJson
+		: null;
+	if (json && isEgiszRemdRegistrationReceipt(json.receipt)) {
+		return json.receipt;
 	}
 
 	if (row.status === "registered_in_remd" && row.remdDocumentId && row.remdTransactionId) {
@@ -128,9 +142,11 @@ export async function getReceiptByVisitId(
 			.orderBy(desc(egiszLogs.createdAt))
 			.limit(1);
 
-		const details = logRow?.errorDetails as Record<string, unknown> | null;
-		if (details?.receipt && typeof details.receipt === "object") {
-			return details.receipt as EgiszRemdRegistrationReceipt;
+		const details = isPlainRecord(logRow?.errorDetails)
+			? logRow.errorDetails
+			: null;
+		if (details && isEgiszRemdRegistrationReceipt(details.receipt)) {
+			return details.receipt;
 		}
 
 		return null;

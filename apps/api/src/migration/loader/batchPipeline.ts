@@ -265,22 +265,19 @@ export async function markStagingLoadedPairs(
 	status: "loaded" | "updated" | "duplicate",
 ): Promise<void> {
 	if (pairs.length === 0) return;
-	const ids = pairs.map((p) => p.stagingId);
-	const cases = sql.join(
-		pairs.map(
-			(p) =>
-				sql`WHEN ${migrationStagingRecords.id} = ${p.stagingId} THEN ${p.targetEntityId}`,
-		),
-		sql` `,
-	);
-	await dbOrSp
-		.update(migrationStagingRecords)
-		.set({
-			status,
-			targetEntityId: sql`CASE ${cases} ELSE ${migrationStagingRecords.targetEntityId} END`,
-			updatedAt: new Date(),
-		})
-		.where(inArray(migrationStagingRecords.id, ids));
+	const idsCsv = pairs.map((p) => p.stagingId).join(",");
+	const targetsCsv = pairs.map((p) => p.targetEntityId).join(",");
+	await dbOrSp.execute(sql`
+		UPDATE "migration_staging_records" AS m
+		SET "status" = ${status},
+			"target_entity_id" = v."target_id",
+			"updated_at" = now()
+		FROM unnest(
+			string_to_array(${idsCsv}, ',')::uuid[],
+			string_to_array(${targetsCsv}, ',')::uuid[]
+		) AS v("staging_id", "target_id")
+		WHERE m."id" = v."staging_id"
+	`);
 }
 
 export interface EntityLinkUpsertInput {

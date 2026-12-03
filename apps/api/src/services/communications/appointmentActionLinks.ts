@@ -8,6 +8,9 @@ import {
 	withTenantReadCtx,
 } from "../../db/rls.js";
 import { resolveAppointmentActionCodeTenant } from "../../security/publicTokenResolver.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const logger = createApiLogger("appointmentActionLinks");
 
 type AppointmentAction = "confirm" | "cancel" | "reschedule";
 
@@ -43,7 +46,8 @@ export function readPublicBaseUrl(
 		if (parsed.protocol !== "https:" && parsed.protocol !== "http:")
 			return null;
 		return `${parsed.protocol}//${parsed.host}`;
-	} catch {
+	} catch (err: unknown) {
+		logger.debug({ err: safeLogError(err), raw }, "Invalid DENTE_PUBLIC_BASE_URL");
 		return null;
 	}
 }

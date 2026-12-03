@@ -106,8 +106,8 @@ describe("Frontend-Backend API Wiring & Orphan Discovery Verification", () => {
 						stockQuantity: "5.000",
 						minQty: "2.000",
 						criticalThreshold: "1.000",
-						pricePerUnit: "120.00",
-						unitCostRub: "120.00",
+						pricePerUnitKopecks: 12000,
+						unitCostKopecks: 12000,
 					});
 
 					// Seed sterilizer equipment for SanPiN
@@ -202,7 +202,9 @@ describe("Frontend-Backend API Wiring & Orphan Discovery Verification", () => {
 		if (!databaseReady) return;
 		try {
 			await purgeFixtureOrganizations([ORG_ID]);
-		} catch {}
+		} catch (cleanupErr) {
+			console.warn("[outpatientTemplatesAndBomSanpinWiring] cleanup purge failed:", cleanupErr);
+		}
 	});
 
 	// =========================================================================

@@ -40,7 +40,18 @@ export function normalizePhoneValue(
 	if (segments.length > 1) transforms.push("multiple-numbers-first-taken");
 	const candidate = segments[0] ?? working;
 
-	const digits = candidate.replace(/\D/g, "");
+	// Excel экспортирует длинные номера в научной нотации: «7.9161234567E+10» или «7,9161234567e+10».
+	let normalizedCandidate = candidate;
+	const sciMatch = /^\s*([+-]?\d+(?:[.,]\d+)?)[eE]\+?(\d{1,2})\s*$/.exec(candidate);
+	if (sciMatch?.[1] && sciMatch[2]) {
+		const expanded = Number(`${sciMatch[1].replace(",", ".")}e+${sciMatch[2]}`);
+		if (Number.isSafeInteger(expanded) && expanded > 0) {
+			normalizedCandidate = String(expanded);
+			transforms.push("excel-scientific-phone");
+		}
+	}
+
+	const digits = normalizedCandidate.replace(/\D/g, "");
 	if (!digits) {
 		return bad(
 			`В значении «${truncateForMessage(text)}» нет ни одной цифры телефона.`,

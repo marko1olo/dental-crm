@@ -8,7 +8,9 @@ import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
+const logger = createApiLogger("scannerLodGenerator");
 const execFileAsync = promisify(execFile);
 
 const MESH_SIMPLIFY_CANDIDATES = [
@@ -23,8 +25,8 @@ async function findMeshSimplifyBin(): Promise<string | null> {
 		try {
 			await fs.access(candidate);
 			return candidate;
-		} catch {
-			// Not accessible
+		} catch (err: unknown) {
+			logger.debug({ err: safeLogError(err), candidate }, "MeshSimplify candidate not accessible");
 		}
 	}
 	return null;
@@ -51,7 +53,8 @@ export async function generateLod1Mesh(
 
 		const stats = await fs.stat(outputPath);
 		return stats.size > 0;
-	} catch {
+	} catch (err: unknown) {
+		logger.warn({ err: safeLogError(err), inputPath, outputPath }, "LOD1 mesh generation failed");
 		return false;
 	}
 }

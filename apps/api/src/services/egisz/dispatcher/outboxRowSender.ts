@@ -34,6 +34,7 @@ import {
 	readGenderFromProfile,
 	splitFullName,
 } from "../../../routes/egisz/helpers.js";
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 
 export type OutboxRowResultItem = OutboxProcessResult["results"][number];
 
@@ -74,8 +75,8 @@ export async function processOutboxRow(
 		});
 
 		let snils = patientRow ? extractSnils(patientRow.administrativeProfile) : "";
-		const adminProfile = (patientRow?.administrativeProfile && typeof patientRow.administrativeProfile === "object")
-			? (patientRow.administrativeProfile as Record<string, unknown>)
+		const adminProfile = isPlainRecord(patientRow?.administrativeProfile)
+			? patientRow.administrativeProfile
 			: null;
 		let identityDoc = typeof adminProfile?.identityDocument === "string" ? adminProfile.identityDocument.trim() : "";
 
@@ -303,10 +304,14 @@ export async function processOutboxRow(
 			const resolvedRemdDocId = submissionRes.remdDocumentId ?? `REMD-DOC-${row.id.slice(0, 8)}`;
 
 			let receipt: EgiszRemdRegistrationReceipt | null = null;
+			const rawResponseRecord = isPlainRecord(submissionRes.rawResponse)
+				? submissionRes.rawResponse
+				: {};
 			if (isRegistered) {
-				const rawObj = (submissionRes.rawResponse as Record<string, unknown>) ?? {};
 				const serverReceiptId =
-					typeof rawObj.receiptId === "string" ? rawObj.receiptId : undefined;
+					typeof rawResponseRecord.receiptId === "string"
+						? rawResponseRecord.receiptId
+						: undefined;
 				receipt = createEgiszRemdReceipt({
 					receiptId: serverReceiptId,
 					remdDocumentId: resolvedRemdDocId,
@@ -328,7 +333,7 @@ export async function processOutboxRow(
 			}
 
 			const responsePayload: Record<string, unknown> = {
-				...((submissionRes.rawResponse as Record<string, unknown>) ?? {}),
+				...rawResponseRecord,
 				...(receipt ? { receipt } : {}),
 			};
 

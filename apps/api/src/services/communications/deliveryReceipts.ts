@@ -24,6 +24,7 @@ import { eq } from "drizzle-orm";
 import { withTenantCtx } from "../../db/rls.js";
 import { forEachActiveOrganization } from "../../db/tenantIterator.js";
 import { communicationOutbox } from "../../db/schema.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 
 type ReceiptState = "delivered" | "failed" | "in_transit" | "unknown";
 
@@ -179,8 +180,8 @@ export function parseWhatsappStatuses(rawStatuses: unknown): ParsedReceipt[] {
 
 	const receipts: ParsedReceipt[] = [];
 	for (const item of rawStatuses) {
-		if (!item || typeof item !== "object") continue;
-		const entry = item as Record<string, unknown>;
+		if (!isPlainRecord(item)) continue;
+		const entry = item;
 
 		const providerMessageId =
 			typeof entry.id === "string" ? entry.id.trim() : "";
@@ -192,10 +193,8 @@ export function parseWhatsappStatuses(rawStatuses: unknown): ParsedReceipt[] {
 		// Расшифровка ошибки берётся из первой записи errors: Meta присылает их
 		// массивом, но для одного сообщения причина одна.
 		const errors = Array.isArray(entry.errors) ? entry.errors : [];
-		const firstError =
-			errors.length > 0 && errors[0] && typeof errors[0] === "object"
-				? (errors[0] as Record<string, unknown>)
-				: null;
+		const firstErrorRaw = errors.length > 0 ? errors[0] : null;
+		const firstError = isPlainRecord(firstErrorRaw) ? firstErrorRaw : null;
 		const errorCode =
 			typeof firstError?.code === "number" ? firstError.code : null;
 		const errorTitle =

@@ -15,7 +15,7 @@ import {
 	patients,
 	users,
 } from "../../db/schema.js";
-import { createApiLogger } from "../../observability/logger.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { issueAppointmentActionLinks } from "./appointmentActionLinks.js";
 import type { CommunicationChannelCode } from "./channelRouter.js";
 import { loadConsentsByPatient } from "./consentLoader.js";
@@ -78,7 +78,8 @@ function formatInTimeZone(
 		return new Intl.DateTimeFormat("ru-RU", { ...options, timeZone }).format(
 			date,
 		);
-	} catch {
+	} catch (err: unknown) {
+		remindersLogger.debug({ err: safeLogError(err), timeZone }, "Invalid reminder timeZone, falling back to UTC");
 		return new Intl.DateTimeFormat("ru-RU", {
 			...options,
 			timeZone: "UTC",

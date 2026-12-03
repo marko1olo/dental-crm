@@ -5,6 +5,9 @@ import {
 } from "@dental/shared";
 import type { z } from "zod";
 import type { signUkepBodySchema } from "./prescriptionSchemas.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const logger = createApiLogger("prescriptionUkepValidator");
 
 type SignUkepBody = z.infer<typeof signUkepBodySchema>;
 
@@ -65,8 +68,11 @@ export function validateUkepSignaturePayload(data: SignUkepBody): UkepValidation
 			if (meta.certificateSerialNumber) certSerial = meta.certificateSerialNumber;
 			if (!certValidFrom && meta.validFromIso) certValidFrom = meta.validFromIso;
 			if (!certValidTo && meta.validToIso) certValidTo = meta.validToIso;
-		} catch {
-			// DER parsing fallback
+		} catch (err) {
+			logger.debug(
+				{ err: safeLogError(err) },
+				"Failed to parse PKCS#7 DER metadata during UKEP signature validation",
+			);
 		}
 	}
 

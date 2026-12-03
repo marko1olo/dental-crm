@@ -97,8 +97,8 @@ describe("Inventory Red Team: BOM SSOT, Relational Invoices & Idempotency", () =
 					code: "A16.07.002.011",
 					title: "Лечение кариеса нанокомпозитом",
 					category: "therapy",
-					basePriceRub: 4500,
-					priceRub: 4500,
+					basePriceKopecks: 450000,
+					priceKopecks: 450000,
 				});
 
 				await tx.insert(inventoryItems).values({
@@ -109,7 +109,9 @@ describe("Inventory Red Team: BOM SSOT, Relational Invoices & Idempotency", () =
 					unit: "г",
 					stockQuantity: "10.000",
 					currentQty: "10.000",
-					unitCostRub: "1300.00",
+					pricePerUnit: "1300.00",
+					unitCostKopecks: 130000,
+					pricePerUnitKopecks: 130000,
 				});
 
 				await tx.insert(inventoryItems).values({
@@ -120,7 +122,9 @@ describe("Inventory Red Team: BOM SSOT, Relational Invoices & Idempotency", () =
 					unit: "пар",
 					stockQuantity: "50.000",
 					currentQty: "50.000",
-					unitCostRub: "35.00",
+					pricePerUnit: "35.00",
+					unitCostKopecks: 3500,
+					pricePerUnitKopecks: 3500,
 				});
 			});
 		}
@@ -144,8 +148,8 @@ describe("Inventory Red Team: BOM SSOT, Relational Invoices & Idempotency", () =
 		if (databaseReady) {
 			try {
 				await purgeFixtureOrganizations([ORG_ID]);
-			} catch {
-				// Ignore
+			} catch (err) {
+				console.warn("[inventoryRedTeamBOMAndInvoices] fixture cleanup failed:", err);
 			}
 		}
 	});
@@ -186,8 +190,10 @@ describe("Inventory Red Team: BOM SSOT, Relational Invoices & Idempotency", () =
 				.from(procedureTechCardItems)
 				.where(eq(procedureTechCardItems.techCardId, techCard.id));
 			assert.equal(items.length, 1);
-			assert.equal(items[0]!.inventoryItemId, ITEM_ID);
-			assert.equal(Number(items[0]!.quantity), 0.35);
+			const firstTechItem = items[0];
+			assert.ok(firstTechItem);
+			assert.equal(firstTechItem.inventoryItemId, ITEM_ID);
+			assert.equal(Number(firstTechItem.quantity), 0.35);
 		});
 
 		// Проверяем получение через эндпоинт GET /:orgId/tech-cards
@@ -272,12 +278,20 @@ describe("Inventory Red Team: BOM SSOT, Relational Invoices & Idempotency", () =
 		assert.equal(getWbRes.statusCode, 200);
 		const wbData = JSON.parse(getWbRes.body);
 		assert.equal(wbData.success, true);
-		const foundWb = wbData.waybills.find((w: any) => w.waybillNumber === WAYBILL_NUM);
+		const foundWb = (
+			wbData.waybills as Array<{
+				waybillNumber: string;
+				supplier: { name: string; inn: string };
+				items: Array<{ name: string }>;
+			}>
+		).find((w) => w.waybillNumber === WAYBILL_NUM);
 		assert.ok(foundWb, "Накладная должна возвращаться в реестре");
 		assert.equal(foundWb.supplier.name, SUPPLIER_NAME);
 		assert.equal(foundWb.supplier.inn, "7701234567");
 		assert.equal(foundWb.items.length, 1);
-		assert.equal(foundWb.items[0].name, "Перчатки нитриловые");
+		const firstWbItem = foundWb.items[0];
+		assert.ok(firstWbItem, "Первая позиция накладной должна присутствовать");
+		assert.equal(firstWbItem.name, "Перчатки нитриловые");
 	});
 
 	it("3. Defect 4: Idempotency-Key предотвращает повторные списания расходников за смену", async (t) => {
@@ -330,7 +344,13 @@ describe("Inventory Red Team: BOM SSOT, Relational Invoices & Idempotency", () =
 		assert.equal(res2.statusCode, 200, res2.body);
 		const data2 = JSON.parse(res2.body);
 		assert.equal(data2.success, true);
-		assert.ok(data2.message.includes("дедуплицирована") || data2.message.includes("Повторный запрос"));
+		const isSingleTxReplay = res2.headers["x-idempotency-replayed"] === "true";
+		assert.ok(
+			isSingleTxReplay ||
+				(typeof data2.message === "string" &&
+					(data2.message.includes("дедуплицирована") || data2.message.includes("Повторный запрос"))),
+			`Expected idempotent replay header or dedup message, got headers=${JSON.stringify(res2.headers)}, body=${res2.body}`,
+		);
 
 		// Остаток в БД обязан остаться 65 (ноль двойных списаний!)
 		await withFixtureTenant(ORG_ID, async (tx) => {

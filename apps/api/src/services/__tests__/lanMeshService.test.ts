@@ -25,7 +25,11 @@ describe("LanMeshService Orchestrator", () => {
 	let service: LanMeshService | null = null;
 
 	before(async () => {
-		await purgeFixtureOrganizations([LAN_MESH_TEST_ORG_ID]).catch(() => {});
+		try {
+			await purgeFixtureOrganizations([LAN_MESH_TEST_ORG_ID]);
+		} catch (err) {
+			console.warn("[lanMeshService.test] pre-test purge failed:", err);
+		}
 		await withFixtureTenant(LAN_MESH_TEST_ORG_ID, async (tx) => {
 			await tx
 				.insert(organizations)
@@ -35,7 +39,11 @@ describe("LanMeshService Orchestrator", () => {
 	});
 
 	after(async () => {
-		await purgeFixtureOrganizations([LAN_MESH_TEST_ORG_ID]).catch(() => {});
+		try {
+			await purgeFixtureOrganizations([LAN_MESH_TEST_ORG_ID]);
+		} catch (err) {
+			console.warn("[lanMeshService.test] post-test purge failed:", err);
+		}
 	});
 
 	afterEach(() => {

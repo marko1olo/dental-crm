@@ -127,8 +127,8 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 					stockQuantity: "10.000",
 					minQty: "5.000",
 					criticalThreshold: "5.000",
-					pricePerUnit: "80.00",
-					unitCostRub: "80.00",
+					pricePerUnitKopecks: 8000,
+					unitCostKopecks: 8000,
 				});
 
 				// 2. Gloves (low stock: 2, 90d usage = 30)
@@ -142,8 +142,8 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 					stockQuantity: "2.000",
 					minQty: "0.000",
 					criticalThreshold: "0.000",
-					pricePerUnit: "25.50",
-					unitCostRub: "25.50",
+					pricePerUnitKopecks: 2550,
+					unitCostKopecks: 2550,
 				});
 
 				// 3. Composite (zero stock: 0)
@@ -157,8 +157,8 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 					stockQuantity: "0.000",
 					minQty: "2.000",
 					criticalThreshold: "2.000",
-					pricePerUnit: "450.00",
-					unitCostRub: "450.00",
+					pricePerUnitKopecks: 45000,
+					unitCostKopecks: 45000,
 				});
 
 				// Insert historical consumption for Gloves: 30 units over past 90 days
@@ -207,7 +207,9 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 					.delete(treatmentConsumables)
 					.where(eq(treatmentConsumables.organizationId, ORG_ID));
 			});
-		} catch {}
+		} catch (cleanupErr) {
+			console.warn("[treatmentConsumables] cleanup failed:", cleanupErr);
+		}
 		await purgeFixtureOrganizations([ORG_ID]);
 	});
 
@@ -492,7 +494,7 @@ describe("Treatment Consumables & Predictive Reorder Engine API", () => {
 
 		// 5.2 Rejects mismatched organization header with 403
 		const otherOrgToken = signToken(
-			{ organizationId: "other-org-id", userId: "usr-admin-2", role: "admin" },
+			{ organizationId: fixtureUuid(NAMESPACE, 99), userId: fixtureUuid(NAMESPACE, 98), role: "admin" },
 			authTokenSecret(),
 		);
 		const res2 = await app.inject({

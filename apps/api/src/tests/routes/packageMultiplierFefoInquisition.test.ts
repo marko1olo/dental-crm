@@ -30,7 +30,8 @@ const VISIT_ID = fixtureUuid(NAMESPACE, 3);
 
 function isDbDown(error: unknown): boolean {
 	if (isDatabaseUnavailable(error)) return true;
-	const cause = (error as { cause?: unknown })?.cause;
+	const cause =
+		error && typeof error === "object" && "cause" in error ? Reflect.get(error, "cause") : undefined;
 	if (cause && isDatabaseUnavailable(cause)) return true;
 	const message = error instanceof Error ? error.message : String(error);
 	return /ECONNREFUSED|connect|5432/i.test(message);
@@ -96,7 +97,9 @@ describe("Red Team [WH-04]: Package Multiplier Inbound & Consumption Invariant",
 		if (databaseReady) {
 			try {
 				await purgeFixtureOrganizations([ORG_ID]);
-			} catch {}
+			} catch (err) {
+				console.warn("[packageMultiplierFefoInquisition] fixture cleanup failed:", err);
+			}
 		}
 	});
 

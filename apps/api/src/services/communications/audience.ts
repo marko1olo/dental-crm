@@ -42,6 +42,7 @@ import {
 	treatmentItems,
 } from "../../db/schema.js";
 import { isValidEmailAddress } from "../../emailTransport.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { normalizeRussianMsisdn } from "../../smsTransport.js";
 import { normalizeWhatsappRecipient } from "../../whatsappTransport.js";
 /*
@@ -65,6 +66,8 @@ import { resolveTelegramChatId } from "./channelRouter.js";
 import { loadConsentsByPatient } from "./consentLoader.js";
 import { type ConsentRecord, decideConsent } from "./deliveryPolicy.js";
 import { describeSmsPayload } from "./templateEngine/templateRenderer.js";
+
+const logger = createApiLogger("communicationsAudience");
 
 /**
  * Признаки отбора. Все необязательные; заданные складываются по «и».
@@ -202,8 +205,9 @@ function calendarPartsIn(
 			) {
 				return { year, month: month - 1, day };
 			}
-		} catch {
+		} catch (err: unknown) {
 			// Имени пояса не существует — это не повод не отобрать получателей.
+			logger.debug({ err: safeLogError(err), timeZone }, "Invalid clinic timeZone in audience filter");
 		}
 	}
 	return {

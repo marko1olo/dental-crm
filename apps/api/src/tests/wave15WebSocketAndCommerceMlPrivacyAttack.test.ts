@@ -342,7 +342,9 @@ test("RED-TEAM HAMMER: WAVE 15 — WebSocket Channels, Speech Dictation & Commer
 					} else {
 						receivedError = msg;
 					}
-				} catch {}
+				} catch (parseErr) {
+					receivedError = { parseError: String(parseErr) };
+				}
 			});
 			marketerWs.on("close", (code) => {
 				closedWithCode = code;

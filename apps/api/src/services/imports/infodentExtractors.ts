@@ -3,6 +3,7 @@
  */
 import { InfodentCsvParser } from "./infodentParser.js";
 import { kopecksToRubles, todayDateKeyInTimeZone } from "@dental/shared";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import {
   PATIENT_HEADER_ALIASES,
   VISIT_HEADER_ALIASES,
@@ -16,6 +17,8 @@ import type {
   InfodentPaymentItem,
   InfodentPriceItem
 } from "./infodentParser.js";
+
+const logger = createApiLogger("infodentExtractors");
 
 export class InfodentExtractors {
 	public static extractPatients(
@@ -169,8 +172,8 @@ export class InfodentExtractors {
 							endsAt = `${date}T${endHh}:${endMm}:00Z`;
 						}
 					}
-				} catch {
-					// Игнорируем ошибку сборки ISO даты
+				} catch (err: unknown) {
+					logger.debug({ err: safeLogError(err), date, time }, "Failed to compose Infodent visit ISO timestamp");
 				}
 			}
 

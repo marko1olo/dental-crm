@@ -44,6 +44,7 @@ import { getPaymentsByPatientIdInDb } from "../../db/billingQuery.js";
 import { getDocumentsByPatientId } from "../../db/documentQuery.js";
 import { alreadyRefundedKopecksForPayment } from "../../documents/documentGuards/index.js";
 import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { clinicTimeZone } from "../reports/managerReports/timezone.js";
 export class TaxPayerRequisitesRequiredError extends Error {
 	readonly statusCode = 422;
@@ -77,8 +78,8 @@ export class NdflInvalidDateRangeError extends Error {
 }
 
 function isEntityAnonymous(entity: unknown): boolean {
-	if (!entity || typeof entity !== "object") return false;
-	return Boolean((entity as Record<string, unknown>).isAnonymous);
+	if (!isPlainRecord(entity)) return false;
+	return Boolean(entity.isAnonymous);
 }
 
 export interface NdflTaxPreviewOptions {
@@ -145,9 +146,8 @@ export class NdflTaxService {
 			Boolean(patient.fullName?.startsWith("UUID_ANON")) ||
 			Boolean(patient.fullName?.toLowerCase().includes("аноним")) ||
 			Boolean(
-				(
-					patient.administrativeProfile as Record<string, unknown> | undefined
-				)?.["isAnonymous"],
+				isPlainRecord(patient.administrativeProfile) &&
+					patient.administrativeProfile.isAnonymous,
 			);
 
 		if (isPatientAnonymous) {

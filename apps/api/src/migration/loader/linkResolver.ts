@@ -184,16 +184,28 @@ export class MigrationLinkResolver {
 	private readonly invoiceByPatientVisit = new Map<string, string>();
 	private readonly paymentByMutationId = new Map<string, string>();
 
-	private constructor(organizationId: string, sourceSystem: string) {
+	private readonly fastExternalIdOnly: boolean;
+
+	private constructor(
+		organizationId: string,
+		sourceSystem: string,
+		fastExternalIdOnly = false,
+	) {
 		this.organizationId = organizationId;
 		this.sourceSystem = sourceSystem;
+		this.fastExternalIdOnly = fastExternalIdOnly;
 	}
 
 	static async create(
 		organizationId: string,
 		sourceSystem: string,
+		options?: { fastExternalIdOnly?: boolean | undefined },
 	): Promise<MigrationLinkResolver> {
-		const resolver = new MigrationLinkResolver(organizationId, sourceSystem);
+		const resolver = new MigrationLinkResolver(
+			organizationId,
+			sourceSystem,
+			options?.fastExternalIdOnly ?? false,
+		);
 		await resolver.hydrate();
 		return resolver;
 	}
@@ -217,6 +229,19 @@ export class MigrationLinkResolver {
 			this.extendedLinks.set(prefix, map);
 		}
 		return map;
+	}
+
+	/** Проверяет в памяти наличие хотя бы одной сохранённой ссылки без запроса к БД. */
+	hasAnyEntityLink(
+		entityKind: MigrationEntityKind,
+		sourceEntityIds: readonly string[],
+	): boolean {
+		const map = this.linkByKind.get(entityKind);
+		if (!map || map.size === 0) return false;
+		for (const id of sourceEntityIds) {
+			if (map.has(id)) return true;
+		}
+		return false;
 	}
 
 	private async hydrate(): Promise<void> {
@@ -597,8 +622,10 @@ export class MigrationLinkResolver {
 		if (input.externalId?.trim()) {
 			const trimmed = input.externalId.trim();
 			this.getKindMap(this.linkByKind, "patient").set(trimmed, input.id);
+			if (this.fastExternalIdOnly) return;
 			this.patientByLegacyExt.set(trimmed, input.id);
 		}
+		if (this.fastExternalIdOnly) return;
 		if (input.naturalKey?.trim()) {
 			this.getKindMap(this.naturalByKind, "patient").set(
 				input.naturalKey.trim(),
@@ -671,6 +698,7 @@ export class MigrationLinkResolver {
 				input.id,
 			);
 		}
+		if (this.fastExternalIdOnly) return;
 		if (input.naturalKey?.trim()) {
 			this.getKindMap(this.naturalByKind, "visit").set(
 				input.naturalKey.trim(),

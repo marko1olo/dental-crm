@@ -8,6 +8,7 @@ import {
 	type MdlpOutboxRecord,
 } from "../mdlp/mdlpOutboxService.js";
 import { mdlpLogger } from "../mdlp/logger.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { outboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker.js";
 
 export interface MdlpTransportResult {
@@ -194,9 +195,9 @@ export async function defaultCrptTransport(
 
 	let responseData: Record<string, unknown> = {};
 	try {
-		const parsed = (await response.json()) as unknown;
-		if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-			responseData = parsed as Record<string, unknown>;
+		const parsed: unknown = await response.json();
+		if (isPlainRecord(parsed)) {
+			responseData = parsed;
 		}
 	} catch (jsonErr: unknown) {
 		mdlpLogger.debug(
@@ -204,9 +205,11 @@ export async function defaultCrptTransport(
 			"[mdlpOutboxDaemon] Не удалось распарсить JSON-ответ шлюза ЦРПТ",
 		);
 	}
+	const opId = responseData.operation_id;
+	const docId = responseData.document_id;
 	const crptOperationId =
-		(responseData.operation_id as string | undefined) ||
-		(responseData.document_id as string | undefined) ||
+		(typeof opId === "string" && opId) ||
+		(typeof docId === "string" && docId) ||
 		`CRPT-${generateUuidV7()}`;
 
 	return {

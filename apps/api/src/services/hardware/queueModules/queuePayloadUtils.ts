@@ -50,11 +50,18 @@ function resolveOpTypeCode(raw: Record<string, unknown>): number {
 	return 1;
 }
 
+function asPlainRecord(value: unknown): Record<string, unknown> {
+	if (!value || typeof value !== "object" || Array.isArray(value)) {
+		return {};
+	}
+	return Object.fromEntries(Object.entries(value));
+}
+
 function normalizeLegacyItem(rawItem: unknown): Ffd12ItemPayload | null {
 	if (!rawItem || typeof rawItem !== "object" || Array.isArray(rawItem)) {
 		return null;
 	}
-	const item = rawItem as Record<string, unknown>;
+	const item = Object.fromEntries(Object.entries(rawItem));
 	const quantityRaw = Number(item.tag1023_quantity ?? item.quantity ?? 1);
 	const quantity = Number.isFinite(quantityRaw) && quantityRaw > 0 ? quantityRaw : 1;
 	const priceKopecks = rubOrKopecks(item.priceKopecks, item.priceRub ?? item.tag1079_unitPriceRub);
@@ -103,15 +110,8 @@ function normalizeLegacyItem(rawItem: unknown): Ffd12ItemPayload | null {
  * Fiscal54FzService (`tag1020_totalKopecks`) historical queue rows into `Ffd12ReceiptPayload`.
  */
 export function parseFfd12Payload(val: unknown): Ffd12ReceiptPayload {
-	const raw: Record<string, unknown> =
-		val && typeof val === "object" && !Array.isArray(val)
-			? (val as Record<string, unknown>)
-			: {};
-
-	const rawPayments =
-		raw.payments && typeof raw.payments === "object" && !Array.isArray(raw.payments)
-			? (raw.payments as Record<string, unknown>)
-			: {};
+	const raw: Record<string, unknown> = asPlainRecord(val);
+	const rawPayments: Record<string, unknown> = asPlainRecord(raw.payments);
 
 	const cashKopecks = rubOrKopecks(
 		rawPayments.cashKopecks ?? rawPayments.tag1031_cashKopecks ?? raw.cashKopecks,

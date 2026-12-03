@@ -87,7 +87,9 @@ describe("Направление 7: Telegram Integration & Bot Core Invariants",
 			let parsedBody = {};
 			try {
 				parsedBody = JSON.parse(bodyText);
-			} catch {}
+			} catch (parseErr) {
+				console.warn("[telegramDirection7] mock fetch invalid JSON body:", parseErr);
+			}
 			fetchCalls.push({ url: String(url), body: parsedBody });
 			return {
 				ok: true,
@@ -617,6 +619,7 @@ describe("Направление 7: Telegram Integration & Bot Core Invariants",
 			assert.ok(app);
 			resetTelegramDialogSessions();
 
+			const uniqueUpdateId = (Date.now() % 1_000_000_000) + 100_000;
 			const validRes = await app.inject({
 				method: "POST",
 				url: "/api/telegram/webhook",
@@ -624,7 +627,7 @@ describe("Направление 7: Telegram Integration & Bot Core Invariants",
 					"x-telegram-bot-api-secret-token": WEBHOOK_SECRET,
 				},
 				payload: {
-					update_id: 99001,
+					update_id: uniqueUpdateId,
 					message: {
 						message_id: 55,
 						chat: { id: 770100999, type: "private" },
@@ -637,6 +640,7 @@ describe("Направление 7: Telegram Integration & Bot Core Invariants",
 			assert.equal(validRes.statusCode, 200);
 			const body = validRes.json() as Record<string, unknown>;
 			assert.equal(body.ok, true);
+			assert.equal(body.duplicate, false);
 
 			// Проверяем, что в telegramLegacyMemoryStore зафиксировалась сессия
 			const sessionCount = countTelegramDialogSessions();

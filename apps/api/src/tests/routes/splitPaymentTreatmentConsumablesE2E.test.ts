@@ -131,8 +131,8 @@ describe("E2E Integration: Split Payment (Card + SBP + Family Deposit) -> 54-FZ 
 				code: "A16.07.001.001",
 				order804nCode: "A16.07.001.001",
 				title: "Хирургическое удаление постоянного зуба 48 с ревизией лунки",
-				basePriceRub: 9000,
-				priceRub: 9000,
+				basePriceKopecks: 900000,
+				priceKopecks: 900000,
 				category: "surgery",
 			});
 
@@ -147,7 +147,9 @@ describe("E2E Integration: Split Payment (Card + SBP + Family Deposit) -> 54-FZ 
 					stockQuantity: "10.000",
 					currentQty: "10.000",
 					criticalThreshold: "2.000",
-					unitCostRub: "220.00",
+					pricePerUnit: "220.00",
+					unitCostKopecks: 22000,
+					pricePerUnitKopecks: 22000,
 				},
 				{
 					id: ITEM_SUTURE_ID,
@@ -158,7 +160,9 @@ describe("E2E Integration: Split Payment (Card + SBP + Family Deposit) -> 54-FZ 
 					stockQuantity: "10.000",
 					currentQty: "10.000",
 					criticalThreshold: "2.000",
-					unitCostRub: "340.00",
+					pricePerUnit: "340.00",
+					unitCostKopecks: 34000,
+					pricePerUnitKopecks: 34000,
 				},
 				{
 					id: ITEM_PPE_ID,
@@ -169,7 +173,9 @@ describe("E2E Integration: Split Payment (Card + SBP + Family Deposit) -> 54-FZ 
 					stockQuantity: "20.000",
 					currentQty: "20.000",
 					criticalThreshold: "4.000",
-					unitCostRub: "35.00",
+					pricePerUnit: "35.00",
+					unitCostKopecks: 3500,
+					pricePerUnitKopecks: 3500,
 				},
 			]);
 
@@ -191,9 +197,9 @@ describe("E2E Integration: Split Payment (Card + SBP + Family Deposit) -> 54-FZ 
 				toothCode: "48",
 				title: "Хирургическое удаление постоянного зуба 48 с ревизией лунки",
 				quantity: "1",
-				unitPriceRub: 9000,
-				priceRub: 9000,
-				discountRub: 0,
+				unitPriceKopecks: 900000,
+				priceKopecks: 900000,
+				discountKopecks: 0,
 				status: "in_progress",
 			});
 		});
@@ -259,10 +265,10 @@ describe("E2E Integration: Split Payment (Card + SBP + Family Deposit) -> 54-FZ 
 			const depositPayment = recordedPayments.find((p) => p.method === "family_wallet");
 
 			assert.ok(electronicPayment, "Должна быть электронная оплата (card / SBP)");
-			assert.strictEqual(electronicPayment.amountRub, 8000, "Сумма по карте + СБП должна быть 8 000 ₽");
+			assert.strictEqual(electronicPayment.amountKopecks, 800000, "Сумма по карте + СБП должна быть 8 000 ₽ (800 000 коп.)");
 
 			assert.ok(depositPayment, "Должна быть оплата с семейного депозита (family_wallet)");
-			assert.strictEqual(depositPayment.amountRub, 1000, "Сумма с семейного депозита должна быть 1 000 ₽");
+			assert.strictEqual(depositPayment.amountKopecks, 100000, "Сумма с семейного депозита должна быть 1 000 ₽ (100 000 коп.)");
 
 			// 3. Проверяем дебетование баланса семьи
 			const [updatedFamily] = await tx
@@ -294,10 +300,14 @@ describe("E2E Integration: Split Payment (Card + SBP + Family Deposit) -> 54-FZ 
 				);
 
 			assert.ok(queuedReceipt, "Чек 54-ФЗ должен быть поставлен в очередь печати");
-			const payload = queuedReceipt.payloadJson as Record<string, unknown>;
-			assert.strictEqual(payload.electronicKopecks, 800000, "Тег 1081 (безнал): 800 000 копеек");
-			assert.strictEqual(payload.advanceOffsetKopecks, 100000, "Тег 1215 (зачет аванса): 100 000 копеек");
-			assert.strictEqual(payload.amountRub, 9000, "Общая сумма чека: 9 000 ₽");
+			assert.ok(
+				queuedReceipt.payloadJson && typeof queuedReceipt.payloadJson === "object",
+				"payloadJson чека должен быть объектом",
+			);
+			const payload = queuedReceipt.payloadJson;
+			assert.strictEqual(Reflect.get(payload, "electronicKopecks"), 800000, "Тег 1081 (безнал): 800 000 копеек");
+			assert.strictEqual(Reflect.get(payload, "advanceOffsetKopecks"), 100000, "Тег 1215 (зачет аванса): 100 000 копеек");
+			assert.strictEqual(Reflect.get(payload, "amountRub"), 9000, "Общая сумма чека: 9 000 ₽");
 
 			// 5. Проверяем статус визита: переведен в signed
 			const [updatedVisit] = await tx

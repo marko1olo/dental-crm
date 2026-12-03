@@ -18,9 +18,6 @@ import {
 	migrationQuarantineRecords,
 	migrationReconciliations,
 	migrationStagingRecords,
-	patientInvoices,
-	patients,
-	payments,
 } from "../db/schema.js";
 
 /**
@@ -36,7 +33,7 @@ export interface ReconcileInput {
 	 * Точная сумма платежей источника в КОПЕЙКАХ (signed net: поступления минус возвраты),
 	 * посчитанная потоково ДО загрузки.
 	 */
-	sourceMoneyTotalKopecks: number | null;
+	sourceMoneyTotalKopecks?: number | null | undefined;
 	dryRun: boolean;
 }
 
@@ -175,6 +172,9 @@ async function computeMoneyAndBalanceTotals(
 	const paymentStreamCond = sql`not (${debtCond})`;
 
 	return withTenantReadCtx(organizationId, async (tx) => {
+		await tx.execute(sql`SET LOCAL work_mem = '32MB'`);
+		// Исключаем деградацию Nested Loop при устаревшей статистике после bulk INSERT в одной TX.
+		await tx.execute(sql`SET LOCAL enable_nestloop = off`);
 		const [stagingAgg] = await tx
 			.select({
 				stagedKopecks: sql<string>`coalesce(sum(case when ${paymentStreamCond} then ${signedKopExpr} else 0 end), 0)`,
@@ -223,49 +223,58 @@ async function computeMoneyAndBalanceTotals(
 			};
 		}
 
-		// Прямой запрос в живую таблицу `payments` (копейка в копейку).
-		const [dbPayments] = await tx
-			.select({
-				totalNetKopecks: sql<string>`coalesce(sum(${payments.amountKopecks}), 0)`,
-				refundsAbsKopecks: sql<string>`coalesce(sum(case when ${payments.status} = 'refunded' then abs(${payments.amountKopecks}) else 0 end), 0)`,
-			})
-			.from(payments)
-			.where(
-				and(
-					eq(payments.organizationId, organizationId),
-					sql`${payments.id} in (
-						select distinct target_entity_id
-						from migration_staging_records
-						where run_id = ${runId}
-							and organization_id = ${organizationId}
-							and entity_kind = 'payment'
-							and status in ('loaded', 'updated')
-							and target_entity_id is not null
-							and coalesce(normalized_json ->> 'paymentKind', '') not in ('opening_debt', 'debt')
-					)`,
-				),
-			);
-
-		const [dbAdvances] = await tx
-			.select({
-				totalAdvancesKopecks: sql<string>`coalesce(sum(${payments.amountKopecks}), 0)`,
-			})
-			.from(payments)
-			.where(
-				and(
-					eq(payments.organizationId, organizationId),
-					sql`${payments.id} in (
-						select distinct target_entity_id
-						from migration_staging_records
-						where run_id = ${runId}
-							and organization_id = ${organizationId}
-							and entity_kind = 'payment'
-							and status in ('loaded', 'updated')
-							and target_entity_id is not null
-							and coalesce(normalized_json ->> 'paymentKind', '') in ('opening_advance', 'advance_writeoff')
-					)`,
-				),
-			);
+		// Прямой запрос в живую таблицу `payments` через MATERIALIZED CTE + Hash JOIN (без IN-подзапросов и JSONB-сортировки).
+		const needsKindFilter =
+			loadedAdvancesKopecks > 0 || loadedDebtsKopecks > 0;
+		const dbPaymentsRes = await tx.execute<{
+			totalNetKopecks: string;
+			refundsAbsKopecks: string;
+			totalAdvancesKopecks: string;
+		}>(
+			needsKindFilter
+				? sql`
+					WITH staged AS MATERIALIZED (
+						SELECT
+							target_entity_id,
+							max(coalesce(normalized_json ->> 'paymentKind', '')) AS payment_kind
+						FROM migration_staging_records
+						WHERE run_id = ${runId}
+							AND organization_id = ${organizationId}
+							AND entity_kind = 'payment'
+							AND status in ('loaded', 'updated')
+							AND target_entity_id is not null
+						GROUP BY target_entity_id
+					)
+					SELECT
+						coalesce(sum(case when s.payment_kind not in ('opening_debt', 'debt') then p.amount_kopecks else 0 end), 0)::text AS "totalNetKopecks",
+						coalesce(sum(case when s.payment_kind not in ('opening_debt', 'debt') and p.status = 'refunded' then abs(p.amount_kopecks) else 0 end), 0)::text AS "refundsAbsKopecks",
+						coalesce(sum(case when s.payment_kind in ('opening_advance', 'advance_writeoff') then p.amount_kopecks else 0 end), 0)::text AS "totalAdvancesKopecks"
+					FROM staged s
+					JOIN payments p
+						ON p.id = s.target_entity_id
+						AND p.organization_id = ${organizationId}
+				`
+				: sql`
+					WITH staged AS MATERIALIZED (
+						SELECT DISTINCT target_entity_id
+						FROM migration_staging_records
+						WHERE run_id = ${runId}
+							AND organization_id = ${organizationId}
+							AND entity_kind = 'payment'
+							AND status in ('loaded', 'updated')
+							AND target_entity_id is not null
+					)
+					SELECT
+						coalesce(sum(p.amount_kopecks), 0)::text AS "totalNetKopecks",
+						coalesce(sum(case when p.status = 'refunded' then abs(p.amount_kopecks) else 0 end), 0)::text AS "refundsAbsKopecks",
+						'0'::text AS "totalAdvancesKopecks"
+					FROM staged s
+					JOIN payments p
+						ON p.id = s.target_entity_id
+						AND p.organization_id = ${organizationId}
+				`,
+		);
+		const dbPayRow = dbPaymentsRes.rows[0];
 
 		let dbTaggedAdvanceCount = 0;
 		if (loadedAdvancesKopecks > 0) {
@@ -278,27 +287,34 @@ async function computeMoneyAndBalanceTotals(
 			dbTaggedAdvanceCount = Math.round(Number(tagged?.taggedSum ?? 0));
 		}
 
-		const [dbDebts] = await tx
-			.select({
-				totalDebtsKopecks: sql<string>`coalesce(sum(${patientInvoices.totalPriceKopecks}), 0)`,
-			})
-			.from(patientInvoices)
-			.where(
-				and(
-					eq(patientInvoices.organizationId, organizationId),
-					eq(patientInvoices.status, "unpaid"),
-					sql`${patientInvoices.id} in (
-						select distinct target_entity_id
-						from migration_staging_records
-						where run_id = ${runId}
-							and organization_id = ${organizationId}
-							and entity_kind = 'payment'
-							and status in ('loaded', 'updated')
-							and target_entity_id is not null
-							and coalesce(normalized_json ->> 'paymentKind', '') in ('opening_debt', 'debt')
-					)`,
-				),
+		let actualDbDebtsKopecks = 0;
+		if (loadedDebtsKopecks > 0) {
+			const dbDebtsRes = await tx.execute<{ totalDebtsKopecks: string }>(sql`
+				WITH staged_debts AS MATERIALIZED (
+					SELECT DISTINCT target_entity_id
+					FROM migration_staging_records
+					WHERE run_id = ${runId}
+						AND organization_id = ${organizationId}
+						AND entity_kind = 'payment'
+						AND status in ('loaded', 'updated')
+						AND target_entity_id is not null
+						AND coalesce(normalized_json ->> 'paymentKind', '') in ('opening_debt', 'debt')
+				)
+				SELECT coalesce(sum(pi.total_price_kopecks), 0)::text AS "totalDebtsKopecks"
+				FROM staged_debts sd
+				JOIN patient_invoices pi
+					ON pi.id = sd.target_entity_id
+					AND pi.organization_id = ${organizationId}
+					AND pi.status = 'unpaid'
+			`);
+			actualDbDebtsKopecks = Math.round(
+				Number(dbDebtsRes.rows[0]?.totalDebtsKopecks ?? 0),
 			);
+		}
+
+		const dbAdvancesSum = Math.round(
+			Number(dbPayRow?.totalAdvancesKopecks ?? 0),
+		);
 
 		return {
 			stagedKopecks,
@@ -308,18 +324,16 @@ async function computeMoneyAndBalanceTotals(
 			loadedAdvancesKopecks,
 			loadedDebtsKopecks,
 			actualDbPaymentsSumKopecks: Math.round(
-				Number(dbPayments?.totalNetKopecks ?? 0),
+				Number(dbPayRow?.totalNetKopecks ?? 0),
 			),
 			actualDbRefundsAbsKopecks: Math.round(
-				Number(dbPayments?.refundsAbsKopecks ?? 0),
+				Number(dbPayRow?.refundsAbsKopecks ?? 0),
 			),
 			actualDbAdvancesKopecks:
 				loadedAdvancesKopecks > 0 && dbTaggedAdvanceCount < loadedAdvancesKopecks
 					? dbTaggedAdvanceCount
-					: Math.round(Number(dbAdvances?.totalAdvancesKopecks ?? 0)),
-			actualDbDebtsKopecks: Math.round(
-				Number(dbDebts?.totalDebtsKopecks ?? 0),
-			),
+					: dbAdvancesSum,
+			actualDbDebtsKopecks,
 		};
 	});
 }
@@ -450,7 +464,7 @@ export async function reconcileRun(
 	const paymentTally = byEntity.get("payment");
 
 	if (paymentTally && paymentTally.total > 0) {
-		if (input.sourceMoneyTotalKopecks !== null) {
+		if (input.sourceMoneyTotalKopecks !== null && input.sourceMoneyTotalKopecks !== undefined) {
 			const parseDiff = input.sourceMoneyTotalKopecks - money.stagedKopecks;
 			checks.push({
 				code: "money_parse_completeness_kopecks",
@@ -541,27 +555,28 @@ export async function reconcileRun(
 	// 7. patient_identity_completeness (0 пациентов с пустым ФИО или U+FFFD)
 	const patientTally = byEntity.get("patient");
 	if (patientTally && patientTally.loaded + patientTally.updated > 0 && !input.dryRun) {
-		const [badIdentity] = await withTenantReadCtx(input.organizationId, async (tx) =>
-			tx
-				.select({ badCount: count() })
-				.from(patients)
-				.where(
-					and(
-						eq(patients.organizationId, input.organizationId),
-						sql`${patients.id} in (
-							select distinct target_entity_id
-							from migration_staging_records
-							where run_id = ${input.runId}
-								and organization_id = ${input.organizationId}
-								and entity_kind = 'patient'
-								and status in ('loaded', 'updated')
-								and target_entity_id is not null
-						)`,
-						sql`(trim(${patients.fullName}) = '' or position(chr(65533) in ${patients.fullName}) > 0)`,
-					),
-				),
-		);
-		const badIdentityCount = Number(badIdentity?.badCount ?? 0);
+		const badIdentityRes = await withTenantReadCtx(input.organizationId, async (tx) => {
+			await tx.execute(sql`SET LOCAL work_mem = '32MB'`);
+			await tx.execute(sql`SET LOCAL enable_nestloop = off`);
+			return tx.execute<{ badCount: number }>(sql`
+				WITH staged_patients AS MATERIALIZED (
+					SELECT DISTINCT target_entity_id
+					FROM migration_staging_records
+					WHERE run_id = ${input.runId}
+						AND organization_id = ${input.organizationId}
+						AND entity_kind = 'patient'
+						AND status in ('loaded', 'updated')
+						AND target_entity_id is not null
+				)
+				SELECT count(*)::int AS "badCount"
+				FROM staged_patients sp
+				JOIN patients p
+					ON p.id = sp.target_entity_id
+					AND p.organization_id = ${input.organizationId}
+				WHERE trim(p.full_name) = '' OR position(chr(65533) in p.full_name) > 0
+			`);
+		});
+		const badIdentityCount = Number(badIdentityRes.rows[0]?.badCount ?? 0);
 		checks.push({
 			code: "patient_identity_completeness",
 			title: "Полнота и кодировка ФИО перенесённых пациентов (0 битых символов)",
@@ -607,8 +622,15 @@ export async function reconcileRun(
 		for (const r of imagingRows) {
 			const c = Number(r.cnt);
 			discoveredStudiesCount += c;
-			if (r.bindingStatus === "matched") linkedStudiesCount += c;
-			else unassignedStudiesCount += c;
+			if (
+				r.bindingStatus === "matched" ||
+				r.bindingStatus === "auto_bound" ||
+				r.bindingStatus === "manual_bound"
+			) {
+				linkedStudiesCount += c;
+			} else {
+				unassignedStudiesCount += c;
+			}
 		}
 		if (discoveredStudiesCount > 0) {
 			checks.push({
@@ -666,7 +688,8 @@ export async function reconcileRun(
 		checks,
 		entityBreakdown,
 		sourceMoneyTotalRub:
-			input.sourceMoneyTotalKopecks === null
+			input.sourceMoneyTotalKopecks === null ||
+			input.sourceMoneyTotalKopecks === undefined
 				? null
 				: rublesFromKopecks(input.sourceMoneyTotalKopecks),
 		loadedMoneyTotalRub:
@@ -702,7 +725,8 @@ export async function reconcileRun(
 			checksJson: checks,
 			entityBreakdownJson: entityBreakdown,
 			sourceMoneyTotalKopecks:
-				input.sourceMoneyTotalKopecks === null
+				input.sourceMoneyTotalKopecks === null ||
+				input.sourceMoneyTotalKopecks === undefined
 					? null
 					: BigInt(input.sourceMoneyTotalKopecks),
 			loadedMoneyTotalKopecks:

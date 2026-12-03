@@ -1,6 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { withTenantCtx } from "../../../db/rls.js";
 import { denteTelegramBotConfigs } from "../../../db/schema.js";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { TelegramBotPresetsEngine } from "../TelegramBotPresets.js";
 import { TelegramTokenCrypto } from "./tokenCrypto.js";
 import { TelegramWebhookLifecycle } from "./webhookLifecycle.js";
@@ -11,6 +12,8 @@ import {
 } from "./clinicalCareInstructions.js";
 import { TelegramStaffScheduleFormatter } from "./staffScheduleFormatter.js";
 import { TelegramIntercomStaffNotifier } from "./intercomStaffNotifier.js";
+
+const logger = createApiLogger("telegramHostingCore");
 import {
 	DEFAULT_PATIENT_BOT_COMMANDS,
 	type ApplyPresetParams,
@@ -215,8 +218,8 @@ export class TelegramHostingCoreService {
 		// 3. Настройка команд бота (внешний HTTP-вызов Telegram API строго вне PG TX)
 		try {
 			await this.setBotCommands(trimmedToken, DEFAULT_PATIENT_BOT_COMMANDS);
-		} catch {
-			// Не блокируем подключение при сбое установки команд
+		} catch (cmdErr: unknown) {
+			logger.warn({ err: safeLogError(cmdErr), organizationId: params.organizationId }, "Non-blocking setBotCommands failure during bot connect");
 		}
 
 		// 4. Настройка вебхука при наличии базового URL (внешний HTTP-вызов Telegram API строго вне PG TX)
@@ -343,7 +346,8 @@ export class TelegramHostingCoreService {
 				params.organizationId,
 			);
 			maskedToken = TelegramTokenCrypto.maskToken(rawToken);
-		} catch {
+		} catch (decryptErr: unknown) {
+			logger.debug({ err: safeLogError(decryptErr), organizationId: params.organizationId }, "Fallback to masked tokenSecretRef in getBotStatus");
 			maskedToken = TelegramTokenCrypto.maskToken(config.tokenSecretRef);
 		}
 

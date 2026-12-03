@@ -452,8 +452,8 @@ function clinicLocalToUtc(value: NormalizedDateTime, timeZone: string): Date {
 		value.seconds,
 	);
 
-	// Явный пояс в источнике — значение уже абсолютное.
-	if (value.absolute) return new Date(naive);
+	// Явный пояс в источнике или безсдвиговая политика "UTC" — смещение не требуется.
+	if (value.absolute || timeZone === "UTC") return new Date(naive);
 
 	try {
 		const firstOffset = timeZoneOffsetMs(naive, timeZone);

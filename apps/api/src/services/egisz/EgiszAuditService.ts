@@ -66,7 +66,7 @@ export function canonicalizeJson(obj: unknown): string {
 	if (Array.isArray(obj)) {
 		return `[${obj.map((item) => canonicalizeJson(item)).join(",")}]`;
 	}
-	const record = obj as Record<string, unknown>;
+	const record = Object.fromEntries(Object.entries(obj));
 	const sortedKeys = Object.keys(record)
 		.filter((k) => record[k] !== undefined)
 		.sort();

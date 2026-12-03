@@ -10,6 +10,9 @@ import {
 	shiftCalendarDay,
 } from "@dental/shared";
 import type { electronicPrescriptionItems, electronicPrescriptions, organizations } from "../../db/schema.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const logger = createApiLogger("prescriptionPrintPayloadBuilder");
 
 type Presc = typeof electronicPrescriptions.$inferSelect;
 type Item = typeof electronicPrescriptionItems.$inferSelect;
@@ -45,8 +48,11 @@ export function buildPrescriptionPrintPayload(params: {
 			const der = Buffer.from(presc.cryptoSignaturePkcs7, "base64");
 			const meta = extractGostCmsMetadata(der);
 			if (meta.certificateSerialNumber) certSerial = meta.certificateSerialNumber;
-		} catch {
-			// DER fallback
+		} catch (err) {
+			logger.debug(
+				{ err: safeLogError(err), prescriptionId: presc.id },
+				"Failed to parse PKCS#7 DER certificate metadata for prescription print",
+			);
 		}
 	}
 	if (presc.cryptoSignaturePkcs7 && !certSerial) certSerial = "СЕРТИФИКАТ_УКЭП_ДЕЙСТВИТЕЛЕН";

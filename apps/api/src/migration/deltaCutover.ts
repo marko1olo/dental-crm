@@ -86,12 +86,13 @@ export async function fetchTargetUpdatedAtMap(
 	organizationId: string,
 	targetTable: DeltaTargetTable,
 	targetIds: readonly string[],
+	existingTx?: TenantDb | undefined,
 ): Promise<Map<string, Date>> {
 	const result = new Map<string, Date>();
 	if (targetIds.length === 0) return result;
 
 	const uniqueIds = Array.from(new Set(targetIds));
-	await withTenantReadCtx(organizationId, async (tx) => {
+	const runQuery = async (tx: TenantDb) => {
 		for (let i = 0; i < uniqueIds.length; i += LOAD_BATCH_SIZE) {
 			const batch = uniqueIds.slice(i, i + LOAD_BATCH_SIZE);
 			const selectRows = async (): Promise<
@@ -261,7 +262,12 @@ export async function fetchTargetUpdatedAtMap(
 				if (row.updatedAt) result.set(row.id, row.updatedAt);
 			}
 		}
-	});
+	};
+	if (existingTx) {
+		await runQuery(existingTx);
+	} else {
+		await withTenantReadCtx(organizationId, runQuery);
+	}
 	return result;
 }
 
@@ -274,6 +280,8 @@ export async function evaluateThreeWayDeltaPlan(input: {
 	entityKind: MigrationEntityKind;
 	targetTable: DeltaTargetTable;
 	items: ReadonlyArray<{ row: StagedRow; sourceEntityId: string }>;
+	existingTx?: TenantDb | undefined;
+	skipDbLookupIfNoLinksIn?: { hasAnyEntityLink: (kind: MigrationEntityKind, ids: readonly string[]) => boolean } | undefined;
 }): Promise<ThreeWayDeltaPlan> {
 	const plan: ThreeWayDeltaPlan = {
 		inserts: [],
@@ -283,8 +291,19 @@ export async function evaluateThreeWayDeltaPlan(input: {
 	};
 	if (input.items.length === 0) return plan;
 
+	if (
+		input.skipDbLookupIfNoLinksIn &&
+		!input.skipDbLookupIfNoLinksIn.hasAnyEntityLink(
+			input.entityKind,
+			input.items.map((item) => item.sourceEntityId),
+		)
+	) {
+		plan.inserts.push(...input.items);
+		return plan;
+	}
+
 	const linkMap = new Map<string, StoredLinkMeta>();
-	await withTenantReadCtx(input.organizationId, async (tx) => {
+	const loadLinks = async (tx: TenantDb) => {
 		for (let i = 0; i < input.items.length; i += LOAD_BATCH_SIZE) {
 			const batchIds = input.items
 				.slice(i, i + LOAD_BATCH_SIZE)
@@ -313,7 +332,12 @@ export async function evaluateThreeWayDeltaPlan(input: {
 				});
 			}
 		}
-	});
+	};
+	if (input.existingTx) {
+		await loadLinks(input.existingTx);
+	} else {
+		await withTenantReadCtx(input.organizationId, loadLinks);
+	}
 
 	const candidateUpdateTargetIds: string[] = [];
 	for (const item of input.items) {
@@ -327,6 +351,7 @@ export async function evaluateThreeWayDeltaPlan(input: {
 		input.organizationId,
 		input.targetTable,
 		candidateUpdateTargetIds,
+		input.existingTx,
 	);
 
 	// 1 секунда допуска против микросекундной разницы между insert/link timestamps.

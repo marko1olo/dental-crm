@@ -275,14 +275,16 @@ describe("Wave M2 — 152-FZ Zero-PII Barrier & 3-Level Built-in LLM (D-19)", ()
 	it("works cleanly offline with allowLlm: false", async () => {
 		const cols = ["ID", "FIO", "Phone", "BirthDate"];
 		const rows = [["1", "Петров Пётр", "+79990001122", "1990-01-02"]];
+		const profiles = profileTable(cols, rows);
 		const mapping = resolveDeterministicMapping({
 			tableName: "patients.csv",
 			columns: cols,
-			profiles: profileTable(cols, rows),
+			rows,
+			profiles,
 		});
 		const llmOutcome = await mapColumnsWithLlm({
 			entityKind: mapping.entityKind,
-			profiles: mapping.profiles,
+			profiles,
 			takenFields: new Set(),
 			allowLlm: false,
 		});

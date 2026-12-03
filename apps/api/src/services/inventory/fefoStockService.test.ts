@@ -47,9 +47,8 @@ describe("FEFO Stock Service, Cost Resolution & Post-Commit WS Invariants", () =
 					stockQuantity: "10",
 					currentQty: "10",
 					criticalThreshold: "2",
-					unitCostRub: "450.00",
-					unitCostKopecks: 0n,
-					pricePerUnitKopecks: 0n,
+					unitCostKopecks: 0,
+					pricePerUnitKopecks: 0,
 				});
 				await db.insert(stockBatches).values([
 					{
@@ -143,7 +142,7 @@ describe("FEFO Stock Service, Cost Resolution & Post-Commit WS Invariants", () =
 			);
 			assert.equal(broadcasts.length, 0, "Rolled back transaction must never emit WS alert");
 
-			// 2. Committed overdraft deducts early batch then late batch, records 42000n cost, and emits WS post-commit
+			// 2. Committed overdraft deducts early batch then late batch, records 42000 cost, and emits WS post-commit
 			const res = await withTenantCtx(ORG_ID, async (tx) =>
 				fefoStockService.deductFefo(tx, {
 					organizationId: ORG_ID,
@@ -178,7 +177,7 @@ describe("FEFO Stock Service, Cost Resolution & Post-Commit WS Invariants", () =
 					);
 				const batchTx = txs.find((t) => t.batchId === fixtureUuid(NS, 10));
 				assert.ok(batchTx, "Batch transaction must exist");
-				assert.equal(batchTx.unitCostKopecks, 42000n, "0n batch kopecks must fall back to 420.00 rub = 42000n");
+				assert.equal(batchTx.unitCostKopecks, 42000, "0n batch kopecks must fall back to 420.00 rub = 42000");
 			});
 		} finally {
 			wsBroker.broadcastToOrganization = originalBroadcast;

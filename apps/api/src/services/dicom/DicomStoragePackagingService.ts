@@ -18,6 +18,9 @@ import {
 	type DicomStudyManifest,
 	type DicomStorageResolutionResult,
 } from "@dental/shared";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const logger = createApiLogger("dicomStoragePackaging");
 
 export interface PackageDicomStudyOptions {
 	studyInstanceUid: string;
@@ -84,7 +87,8 @@ export class DicomStoragePackagingService {
 			fs.writeFileSync(testFile, "test", "utf8");
 			fs.unlinkSync(testFile);
 			return true;
-		} catch {
+		} catch (err: unknown) {
+			logger.debug({ err: safeLogError(err), dirPath }, "Directory write check failed");
 			return false;
 		}
 	}
@@ -108,7 +112,8 @@ export class DicomStoragePackagingService {
 			}
 			this.cachedStorageDir = resolution.storageDir;
 			return resolution.storageDir;
-		} catch {
+		} catch (err: unknown) {
+			logger.warn({ err: safeLogError(err), storageDir: resolution.storageDir }, "Primary DICOM storage dir unavailable, using local fallback");
 			// Аварийный локальный фоллбэк
 			const fallback = path.resolve(process.cwd(), ".data", "dicom_cache");
 			if (!fs.existsSync(fallback)) {
@@ -279,8 +284,8 @@ export class DicomStoragePackagingService {
 		if (os.platform() !== "win32") {
 			try {
 				await fsp.chmod(macCommandPath, 0o755);
-			} catch {
-				// игнорируем ошибку chmod
+			} catch (err: unknown) {
+				logger.debug({ err: safeLogError(err), macCommandPath }, "chmod 0755 skipped on macCommandPath");
 			}
 		}
 

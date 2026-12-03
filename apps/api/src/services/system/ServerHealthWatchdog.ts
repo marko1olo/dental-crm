@@ -158,8 +158,8 @@ export class ServerHealthWatchdog {
 			if (heapStats.heap_size_limit && heapStats.heap_size_limit > 0) {
 				return heapStats.heap_size_limit;
 			}
-		} catch {
-			// Fallback if v8.getHeapStatistics() fails
+		} catch (err: unknown) {
+			logger.debug({ err: safeLogError(err) }, "v8.getHeapStatistics unavailable, falling back to totalmem");
 		}
 
 		// Fallback к расчету по системной памяти или 4 ГБ

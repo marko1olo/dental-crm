@@ -136,6 +136,16 @@ export function chunkRows<T>(
 	return batches;
 }
 
+/** Группирует батчи <= 250 строк в транзакционные окна (по умолчанию 10 батчей = 2500 строк на 1 COMMIT). */
+export function groupBatches<T>(batches: readonly T[], groupSize = 10): T[][] {
+	const groups: T[][] = [];
+	const safeGroup = Math.max(1, groupSize);
+	for (let i = 0; i < batches.length; i += safeGroup) {
+		groups.push(batches.slice(i, i + safeGroup));
+	}
+	return groups;
+}
+
 export function recordRowIssue(
 	outcome: LoadOutcome,
 	row: StagedRow,
