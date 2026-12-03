@@ -42,6 +42,9 @@ import {
 	getAllowedTenantPacsDirectories,
 	validateAndResolvePacsLocalFilePath,
 } from "../../services/imaging/localPacsSanitizer.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const localFolderDiscoveryLog = createApiLogger("localFolderDiscovery");
 
 export function defaultDicomDiscoveryRoots(organizationId?: string) {
 	const configured =
@@ -186,7 +189,11 @@ export async function discoverLocalDicomFolders(
 			try {
 				await stat(root);
 				return true;
-			} catch (_err) {
+			} catch (err: unknown) {
+				localFolderDiscoveryLog.warn(
+					{ err: safeLogError(err), root },
+					"DICOM discovery root unavailable",
+				);
 				return false;
 			}
 		}),
@@ -281,7 +288,13 @@ export async function discoverLocalDicomFolders(
 			statPromises.push(
 				stat(fullPath)
 					.then((s) => s.mtime.toISOString())
-					.catch(() => null),
+					.catch((err: unknown) => {
+						localFolderDiscoveryLog.warn(
+							{ err: safeLogError(err), fullPath },
+							"Failed to stat file during DICOM folder discovery",
+						);
+						return null;
+					}),
 			);
 		}
 

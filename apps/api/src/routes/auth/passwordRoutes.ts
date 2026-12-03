@@ -19,6 +19,7 @@ import {
 	verifyCredential,
 } from "../../utils/cryptoHelper.js";
 import { timingSafeSecretEqual } from "../../utils/timingSafeSecretEqual.js";
+import { safeLogError } from "../../observability/logger.js";
 import {
 	authAdminKeyFromRecord,
 	authBodyRecord,
@@ -329,7 +330,11 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 			let payload: Record<string, unknown> | null = null;
 			try {
 				payload = staffToken ? verifyTokenWithKeyRing(staffToken) : null;
-			} catch {
+			} catch (err: unknown) {
+				request.log.warn(
+					{ err: safeLogError(err) },
+					"Failed to verify staff token on password update",
+				);
 				payload = null;
 			}
 
@@ -435,7 +440,11 @@ export function registerPasswordRoutes(app: FastifyInstance): void {
 			let payload: Record<string, unknown> | null = null;
 			try {
 				payload = staffToken ? verifyTokenWithKeyRing(staffToken) : null;
-			} catch {
+			} catch (err: unknown) {
+				request.log.warn(
+					{ err: safeLogError(err) },
+					"Failed to verify staff token on PIN update",
+				);
 				payload = null;
 			}
 

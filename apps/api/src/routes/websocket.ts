@@ -44,6 +44,9 @@ import {
 	revokedPortalTokens,
 } from "./portal/portalAuthStore.js";
 import { PORTAL_TOKEN_KIND } from "./portal/types.js";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
+
+const wsRoutesLog = createApiLogger("websocketRoutes");
 
 /** Сколько ждать кадр AUTH перед закрытием соединения. */
 const AUTH_TIMEOUT_MS = 10_000;
@@ -103,7 +106,11 @@ async function verifyPortalAuthToken(token: unknown): Promise<{ organizationId: 
 	let payload: Record<string, unknown> | null = null;
 	try {
 		payload = verifyTokenWithKeyRing(trimmed);
-	} catch {
+	} catch (err: unknown) {
+		wsRoutesLog.warn(
+			{ err: safeLogError(err) },
+			"Failed to verify portal WebSocket auth token",
+		);
 		return null;
 	}
 	if (

@@ -10,6 +10,9 @@ import type {
 	treatmentPlanItemsNew,
 	treatmentPlans,
 } from "../../db/schema.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const odontogramTypesLog = createApiLogger("odontogramTypes");
 
 export { CLINICAL_TOOTH_STATE_VALUES, type ClinicalToothState };
 
@@ -276,8 +279,11 @@ export function parseClinicalDataFromNotes(
 			}
 			return parsed as EndoToothClinicalData;
 		}
-	} catch (err) {
-		void err;
+	} catch (err: unknown) {
+		odontogramTypesLog.warn(
+			{ err: safeLogError(err) },
+			"Failed to parse clinicalData JSON from tooth notes",
+		);
 	}
 	return null;
 }

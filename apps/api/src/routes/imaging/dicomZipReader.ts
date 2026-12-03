@@ -30,6 +30,9 @@ import {
 	dicomMetadataManifestHeader,
 	dicomMetadataManifestRow,
 } from "./dicomPreview.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const dicomZipReaderLog = createApiLogger("dicomZipReader");
 
 export async function readExactFileRange(
 	fileHandle: FileHandle,
@@ -72,7 +75,11 @@ export async function readZipCentralDirectoryDetailed(
 	let stats: Stats;
 	try {
 		stats = await stat(filePath);
-	} catch (_err) {
+	} catch (err: unknown) {
+		dicomZipReaderLog.warn(
+			{ err: safeLogError(err), filePath },
+			"ZIP archive unavailable for central directory preview",
+		);
 		return {
 			entries: [],
 			warnings: [

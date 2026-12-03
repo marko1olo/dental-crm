@@ -296,16 +296,21 @@ export function applyDoctorUkepSignature(
 		referenceDate: options?.signingTime,
 	});
 
-	if (!certValidation.valid) {
+	if (!certValidation.valid || !certValidation.certificate) {
 		return {
 			...session,
 			status: "INVALID",
-			errors: [...session.errors, ...certValidation.errors],
+			errors: [
+				...session.errors,
+				...(certValidation.errors.length > 0
+					? certValidation.errors
+					: ["Сертификат лечащего врача не прошёл проверку."]),
+			],
 			warnings: [...session.warnings, ...certValidation.warnings],
 		};
 	}
 
-	const cert = certValidation.certificate!;
+	const cert = certValidation.certificate;
 	const doctorSig = createCadesBesDetachedSignature({
 		canonicalXml: session.canonicalXml,
 		certificate: cert,
@@ -345,16 +350,21 @@ export function applyClinicUkepSignature(
 		referenceDate: options?.signingTime,
 	});
 
-	if (!certValidation.valid) {
+	if (!certValidation.valid || !certValidation.certificate) {
 		return {
 			...session,
 			status: "INVALID",
-			errors: [...session.errors, ...certValidation.errors],
+			errors: [
+				...session.errors,
+				...(certValidation.errors.length > 0
+					? certValidation.errors
+					: ["Сертификат медицинской организации не прошёл проверку."]),
+			],
 			warnings: [...session.warnings, ...certValidation.warnings],
 		};
 	}
 
-	const cert = certValidation.certificate!;
+	const cert = certValidation.certificate;
 	const clinicSig = createCadesBesDetachedSignature({
 		canonicalXml: session.canonicalXml,
 		certificate: cert,

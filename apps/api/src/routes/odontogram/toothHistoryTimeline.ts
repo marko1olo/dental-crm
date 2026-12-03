@@ -16,6 +16,9 @@ import {
 	xrayScans,
 } from "../../db/schema.js";
 import { fetchToothPeriodontalEvents } from "../periodontogram/index.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const toothHistoryLog = createApiLogger("toothHistoryTimeline");
 
 const canalDataSchema = z
 	.object({
@@ -432,8 +435,11 @@ export async function fetchToothHistoryTimeline(
 							.join(", ");
 						endoDetail = ` (Каналы: ${canalSummaries})`;
 					}
-				} catch (err) {
-					void err;
+				} catch (err: unknown) {
+					(log ?? toothHistoryLog).warn(
+						{ err: safeLogError(err), patientId, toothNum },
+						"[toothHistory] Failed to parse tooth state notes JSON",
+					);
 				}
 			}
 			events.push({

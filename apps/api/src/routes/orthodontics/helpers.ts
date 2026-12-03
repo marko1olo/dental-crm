@@ -1,5 +1,8 @@
 import { shiftCalendarDay, todayDateKeyInTimeZone } from "@dental/shared";
 import type { OrthodonticProgressRecord } from "./types.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const orthoHelpersLog = createApiLogger("orthodonticsHelpers");
 
 /**
  * Парсит ортодонтические данные из профиля пациента.
@@ -9,19 +12,31 @@ import type { OrthodonticProgressRecord } from "./types.js";
 export function parseOrthoData(raw: unknown): OrthodonticProgressRecord | null {
 	if (!raw) return null;
 
-	let parsed: Record<string, unknown> = {};
+	const parsed: Record<string, unknown> = {};
 	if (typeof raw === "string") {
 		const trimmed = raw.trim();
 		if (!trimmed || trimmed === "null" || trimmed === "{}" || trimmed === '""') {
 			return null;
 		}
 		try {
-			parsed = JSON.parse(trimmed);
-		} catch {
+			const rawJson: unknown = JSON.parse(trimmed);
+			if (!rawJson || typeof rawJson !== "object" || Array.isArray(rawJson)) {
+				return null;
+			}
+			for (const [k, v] of Object.entries(rawJson)) {
+				parsed[k] = v;
+			}
+		} catch (err: unknown) {
+			orthoHelpersLog.warn(
+				{ err: safeLogError(err) },
+				"Failed to parse orthodontic progress JSON",
+			);
 			return null;
 		}
-	} else if (typeof raw === "object" && raw !== null) {
-		parsed = raw as Record<string, unknown>;
+	} else if (typeof raw === "object" && raw !== null && !Array.isArray(raw)) {
+		for (const [k, v] of Object.entries(raw)) {
+			parsed[k] = v;
+		}
 	} else {
 		return null;
 	}

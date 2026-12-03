@@ -72,6 +72,9 @@ import {
 	buildDentalModelWorkbenchManifest,
 	normalizeOrganizerText,
 } from "./dentalModelWorkbench.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const localImagingOrganizerLog = createApiLogger("localImagingOrganizer");
 
 export async function organizeLocalImagingSources(
 	input: LocalImagingOrganizerRequest,
@@ -110,7 +113,11 @@ export async function organizeLocalImagingSources(
 				try {
 					await access(root);
 					return root;
-				} catch (_err) {
+				} catch (err: unknown) {
+					localImagingOrganizerLog.warn(
+						{ err: safeLogError(err), root },
+						"Local imaging organizer root inaccessible",
+					);
 					return null;
 				}
 			}),

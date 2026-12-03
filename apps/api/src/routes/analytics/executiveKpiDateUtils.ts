@@ -1,6 +1,9 @@
 import { type ExecutivePeriod, rublesToKopecks } from "@dental/shared";
 import { instantOfLocalTime } from "../../services/reports/managerReports/periodBounds.js";
 import { DEFAULT_CLINIC_TIME_ZONE } from "../../services/reports/managerReports/timezone.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const executiveDateLog = createApiLogger("executiveKpiDateUtils");
 
 function extractLocalCalendarParts(
 	date: Date,
@@ -35,8 +38,11 @@ function extractLocalCalendarParts(
 		if (Number.isFinite(year) && Number.isFinite(month) && Number.isFinite(day)) {
 			return { year, month, day, dayOfWeekMon0 };
 		}
-	} catch {
-		// Fallback to UTC below
+	} catch (err: unknown) {
+		executiveDateLog.warn(
+			{ err: safeLogError(err), timeZone },
+			"Invalid timeZone in extractLocalCalendarParts, falling back to UTC",
+		);
 	}
 	const utcDow = date.getUTCDay() === 0 ? 6 : date.getUTCDay() - 1;
 	return {
@@ -173,13 +179,13 @@ export function resolveClinicScheduleWorkHours(scheduleRaw: unknown): ClinicWork
 		return defaultSpec;
 	}
 
-	const raw = scheduleRaw as Record<string, unknown>;
 	let startMins = defaultSpec.workdayStartMinutes;
 	let endMins = defaultSpec.workdayEndMinutes;
 	let days = defaultSpec.workingDays;
 
-	if (typeof raw.workdayStart === "string") {
-		const parts = raw.workdayStart.split(":");
+	const workdayStart = Reflect.get(scheduleRaw, "workdayStart");
+	if (typeof workdayStart === "string") {
+		const parts = workdayStart.split(":");
 		const hStr = parts[0];
 		const mStr = parts[1];
 		if (hStr !== undefined && mStr !== undefined) {
@@ -190,8 +196,9 @@ export function resolveClinicScheduleWorkHours(scheduleRaw: unknown): ClinicWork
 			}
 		}
 	}
-	if (typeof raw.workdayEnd === "string") {
-		const parts = raw.workdayEnd.split(":");
+	const workdayEnd = Reflect.get(scheduleRaw, "workdayEnd");
+	if (typeof workdayEnd === "string") {
+		const parts = workdayEnd.split(":");
 		const hStr = parts[0];
 		const mStr = parts[1];
 		if (hStr !== undefined && mStr !== undefined) {
@@ -206,8 +213,9 @@ export function resolveClinicScheduleWorkHours(scheduleRaw: unknown): ClinicWork
 		endMins = startMins + 8 * 60;
 	}
 
-	if (Array.isArray(raw.workingDays) && raw.workingDays.length > 0) {
-		const validDays = raw.workingDays
+	const workingDaysRaw = Reflect.get(scheduleRaw, "workingDays");
+	if (Array.isArray(workingDaysRaw) && workingDaysRaw.length > 0) {
+		const validDays = workingDaysRaw
 			.map(Number)
 			.filter((d) => !isNaN(d) && d >= 0 && d <= 6);
 		if (validDays.length > 0) {
@@ -280,16 +288,18 @@ export function resolveExecutiveRevenuePlanKopecks(params: {
 	readonly daysCount: number;
 	readonly execPeriod: ExecutivePeriod;
 }): number {
-	const raw =
+	const rawObj =
 		params.clinicScheduleRaw && typeof params.clinicScheduleRaw === "object"
-			? (params.clinicScheduleRaw as Record<string, unknown>)
+			? params.clinicScheduleRaw
 			: null;
 
+	const rawRevenuePlanKopecks = rawObj ? Reflect.get(rawObj, "revenuePlanKopecks") : undefined;
+	const rawRevenuePlanRub = rawObj ? Reflect.get(rawObj, "revenuePlanRub") : undefined;
 	const explicitPlanKopecks =
-		typeof raw?.revenuePlanKopecks === "number" && raw.revenuePlanKopecks > 0
-			? raw.revenuePlanKopecks
-			: typeof raw?.revenuePlanRub === "number" && raw.revenuePlanRub > 0
-				? rublesToKopecks(raw.revenuePlanRub)
+		typeof rawRevenuePlanKopecks === "number" && rawRevenuePlanKopecks > 0
+			? rawRevenuePlanKopecks
+			: typeof rawRevenuePlanRub === "number" && rawRevenuePlanRub > 0
+				? rublesToKopecks(rawRevenuePlanRub)
 				: null;
 
 	if (explicitPlanKopecks !== null) {
@@ -311,11 +321,13 @@ export function resolveExecutiveRevenuePlanKopecks(params: {
 		}
 	}
 
+	const rawHourlyKopecks = rawObj ? Reflect.get(rawObj, "targetHourlyRevenueKopecks") : undefined;
+	const rawHourlyRub = rawObj ? Reflect.get(rawObj, "targetHourlyRevenueRub") : undefined;
 	const hourlyTargetKopecks =
-		typeof raw?.targetHourlyRevenueKopecks === "number" && raw.targetHourlyRevenueKopecks > 0
-			? raw.targetHourlyRevenueKopecks
-			: typeof raw?.targetHourlyRevenueRub === "number" && raw.targetHourlyRevenueRub > 0
-				? rublesToKopecks(raw.targetHourlyRevenueRub)
+		typeof rawHourlyKopecks === "number" && rawHourlyKopecks > 0
+			? rawHourlyKopecks
+			: typeof rawHourlyRub === "number" && rawHourlyRub > 0
+				? rublesToKopecks(rawHourlyRub)
 				: 350_000; // 3 500 ₽/час доступного фонда кресла
 
 	const availableHours = Math.max(1, params.totalAvailableMinutes / 60);

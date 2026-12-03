@@ -18,6 +18,9 @@ import {
 	row,
 	compactParts,
 } from "./baseRenderUtils.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const signatureRenderLog = createApiLogger("signatureRenderUtils");
 
 export function bulletList(items: string[]) {
 	return `<ul>${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`;
@@ -72,8 +75,11 @@ export function resolveDocumentDigitalSignatureStamp(
 				if (meta.certificateSerialNumber) {
 					certSerial = meta.certificateSerialNumber;
 				}
-			} catch {
-				// DER parsing fallback
+			} catch (err: unknown) {
+				signatureRenderLog.warn(
+					{ err: safeLogError(err), documentId: document.id },
+					"Failed to parse PKCS#7 CMS metadata for digital signature stamp",
+				);
 			}
 		}
 	}
@@ -84,14 +90,21 @@ export function resolveDocumentDigitalSignatureStamp(
 
 	if (!certSerial) return null;
 
+	const clinicChiefDoctor =
+		clinicProfile && typeof clinicProfile === "object"
+			? Reflect.get(clinicProfile, "chiefDoctor")
+			: undefined;
 	const certSubject =
 		document.doctorCertSubject ||
 		attestation?.staffFullName ||
-		((clinicProfile as Record<string, unknown> | null | undefined)?.chiefDoctor as string | undefined) ||
+		(typeof clinicChiefDoctor === "string" && clinicChiefDoctor ? clinicChiefDoctor : undefined) ||
 		"Врач-стоматолог клиники";
 
+	const docCreatedAt = Reflect.get(document, "createdAt");
 	const validFrom =
-		document.issuedAt || ((document as Record<string, unknown>)?.createdAt as string | undefined) || new Date().toISOString();
+		document.issuedAt ||
+		(typeof docCreatedAt === "string" && docCreatedAt ? docCreatedAt : undefined) ||
+		new Date().toISOString();
 	const validToDate = new Date(validFrom);
 	validToDate.setFullYear(validToDate.getFullYear() + 1);
 

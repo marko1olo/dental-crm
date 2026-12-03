@@ -43,8 +43,10 @@ export function calculateDynamicWorkerPoolSize(cores?: number): number {
 	return 4;
 }
 
-interface NavigatorWithDeviceMemory extends Navigator {
-	readonly deviceMemory?: number | undefined;
+function readNavigatorDeviceMemory(nav: Navigator | null): number {
+	if (!nav || !("deviceMemory" in nav)) return 8;
+	const raw: unknown = Reflect.get(nav, "deviceMemory");
+	return typeof raw === "number" && Number.isFinite(raw) ? raw : 8;
 }
 
 /**
@@ -59,10 +61,7 @@ export function detectCbctHardwareCapabilities(
 	const windowObj = win ?? (typeof window !== "undefined" ? window : null);
 
 	const hardwareConcurrency = navigatorObj?.hardwareConcurrency ?? 4;
-	const deviceMemoryGb =
-		navigatorObj && "deviceMemory" in navigatorObj && typeof (navigatorObj as NavigatorWithDeviceMemory).deviceMemory === "number"
-			? (navigatorObj as NavigatorWithDeviceMemory).deviceMemory ?? 8
-			: 8;
+	const deviceMemoryGb = readNavigatorDeviceMemory(navigatorObj);
 	const devicePixelRatio = windowObj?.devicePixelRatio ?? 1.0;
 
 	let max3DTextureSize = 2048;
@@ -73,7 +72,7 @@ export function detectCbctHardwareCapabilities(
 		try {
 			if (typeof gl.getParameter === "function") {
 				if (gl.MAX_3D_TEXTURE_SIZE !== undefined) {
-					const max3D = gl.getParameter(gl.MAX_3D_TEXTURE_SIZE) as number;
+					const max3D: unknown = gl.getParameter(gl.MAX_3D_TEXTURE_SIZE);
 					if (typeof max3D === "number" && max3D > 0) {
 						max3DTextureSize = max3D;
 					}
@@ -96,8 +95,8 @@ export function detectCbctHardwareCapabilities(
 					if (typeof v === "string") gpuVendor = v;
 				}
 			}
-		} catch {
-			// WebGL parameter read fallback
+		} catch (err: unknown) {
+			console.warn("[CbctTierEvaluator] WebGL capability probe failed, using defaults:", err);
 		}
 	}
 

@@ -1,3 +1,4 @@
+import type { LookupAddress } from "node:dns";
 import dns from "node:dns/promises";
 import net from "node:net";
 import type {
@@ -6,6 +7,9 @@ import type {
 	TargetSafety,
 } from "./dicomwebTypes.js";
 import { safeJoinUrl } from "./dicomwebQueryEngine.js";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
+
+const dicomwebWadoProxyLog = createApiLogger("dicomwebWadoProxy");
 
 export function ipv4ToUint32(ip: string): number | null {
 	const parts = ip.split(".");
@@ -228,7 +232,11 @@ export async function isSafeTarget(urlString: string): Promise<TargetSafety> {
 	let url: URL;
 	try {
 		url = new URL(urlString);
-	} catch (_err) {
+	} catch (err: unknown) {
+		dicomwebWadoProxyLog.warn(
+			{ err: safeLogError(err) },
+			"Invalid DICOMweb WADO target URL",
+		);
 		return { ok: false, reason: "адрес архива снимков не разбирается как URL" };
 	}
 
@@ -248,7 +256,16 @@ export async function isSafeTarget(urlString: string): Promise<TargetSafety> {
 		return { ok: false, reason: "адрес указывает на сам сервер клиники" };
 	}
 
-	const addresses = await dns.lookup(hostname, { all: true }).catch(() => null);
+	let addresses: LookupAddress[] | null = null;
+	try {
+		addresses = await dns.lookup(hostname, { all: true });
+	} catch (err: unknown) {
+		dicomwebWadoProxyLog.warn(
+			{ err: safeLogError(err), hostname },
+			"DNS lookup failed for DICOMweb target",
+		);
+		addresses = null;
+	}
 	if (addresses === null) {
 		return {
 			ok: false,

@@ -16,6 +16,7 @@ import {
 	DEMO_SHOWCASE_ORG_ID,
 } from "../../../../services/demo/deepDemoSeeder.js";
 import { verifyCredential } from "../../../../utils/cryptoHelper.js";
+import { safeLogError } from "../../../../observability/logger.js";
 import { demoLoginAllowed } from "../../tokenHelpers.js";
 import {
 	checkStaffPinRateLimit,
@@ -48,7 +49,11 @@ export function extractClinicPayload(request: FastifyRequest): {
 	let verified: Record<string, unknown> | null = null;
 	try {
 		verified = verifyTokenWithKeyRing(clinicToken);
-	} catch {
+	} catch (err: unknown) {
+		request.log.warn(
+			{ err: safeLogError(err) },
+			"Failed to verify clinic token on PIN verification",
+		);
 		verified = null;
 	}
 	if (verified && typeof verified.organizationId === "string") {

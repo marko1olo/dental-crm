@@ -35,6 +35,9 @@ import { defineStreamRoute } from "../core/routeFactories.js";
 import { authTokenSecret } from "../security/authSecret.js";
 import { getRequestIdentity, resolveIdentityFromTokens } from "../security/identity.js";
 import { signToken, verifyToken } from "../utils/cryptoHelper.js";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
+
+const speechLiveLog = createApiLogger("speechLive");
 
 const wsAuthPayloadSchema = z.record(z.string(), z.unknown());
 
@@ -69,7 +72,11 @@ function verifySpeechWsTicket(ticket: unknown): VerifiedWsSession | null {
 	let secret: string;
 	try {
 		secret = authTokenSecret();
-	} catch {
+	} catch (err: unknown) {
+		speechLiveLog.warn(
+			{ err: safeLogError(err) },
+			"Auth token secret unavailable while verifying speech WS ticket",
+		);
 		return null;
 	}
 	const payload = verifyToken(ticket.trim(), secret);
@@ -118,7 +125,11 @@ function resolveInitialWsSession(request: FastifyRequest): VerifiedWsSession | n
 	if (typeof request.url === "string" && request.url.includes("ticket=")) {
 		try {
 			urlTicket = new URL(request.url, "http://127.0.0.1").searchParams.get("ticket");
-		} catch {
+		} catch (err: unknown) {
+			request.log.warn(
+				{ err: safeLogError(err) },
+				"Malformed request URL while parsing speech WS ticket",
+			);
 			urlTicket = null;
 		}
 	}

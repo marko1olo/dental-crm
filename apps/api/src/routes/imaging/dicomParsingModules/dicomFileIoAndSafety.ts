@@ -10,6 +10,15 @@ import { dicomArchiveExtensions, dicomPixelFileExtensions } from "../imagingCons
 
 const logger = createApiLogger("dicomFileIoAndSafety");
 
+function isEnoentError(err: unknown): boolean {
+	return (
+		typeof err === "object" &&
+		err !== null &&
+		"code" in err &&
+		Reflect.get(err, "code") === "ENOENT"
+	);
+}
+
 export function isDicomArchivePath(filePath: string | null): boolean {
 	if (!filePath) return false;
 	if (filePath.includes("::")) return false;
@@ -64,7 +73,13 @@ export async function hasDicomMagicAsync(filePath: string): Promise<boolean> {
 		handle = await open(filePath, "r");
 		await handle.read(buffer, 0, 132, 0);
 		return buffer.toString("latin1", 128, 132) === "DICM";
-	} catch {
+	} catch (err: unknown) {
+		if (!isEnoentError(err)) {
+			logger.warn(
+				{ err: safeLogError(err), filePath },
+				"Failed to inspect async DICOM magic preamble",
+			);
+		}
 		return false;
 	} finally {
 		if (handle) {
@@ -96,7 +111,13 @@ export function hasDicomMagic(filePath: string): boolean {
 		} finally {
 			closeSync(handle);
 		}
-	} catch {
+	} catch (err: unknown) {
+		if (!isEnoentError(err)) {
+			logger.warn(
+				{ err: safeLogError(err), filePath },
+				"Failed to inspect sync DICOM magic preamble",
+			);
+		}
 		return false;
 	}
 }

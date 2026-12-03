@@ -1,6 +1,18 @@
 import { open, stat } from "node:fs/promises";
 import path from "node:path";
 import { TextDecoder } from "node:util";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const dbfMemoLog = createApiLogger("dbfMemo");
+
+function isEnoentError(err: unknown): boolean {
+	return (
+		typeof err === "object" &&
+		err !== null &&
+		"code" in err &&
+		Reflect.get(err, "code") === "ENOENT"
+	);
+}
 
 /**
  * Чтение memo-файлов DBF: .FPT (FoxPro) и .DBT (dBASE).
@@ -58,8 +70,13 @@ export async function findMemoFile(dbfPath: string): Promise<string | null> {
 			try {
 				const info = await stat(candidate);
 				if (info.isFile() && info.size > 0) return candidate;
-			} catch {
-				// Файла нет — пробуем следующее написание.
+			} catch (err: unknown) {
+				if (!isEnoentError(err)) {
+					dbfMemoLog.warn(
+						{ err: safeLogError(err), candidate },
+						"Unexpected stat failure while probing DBF memo file",
+					);
+				}
 			}
 		}
 	}

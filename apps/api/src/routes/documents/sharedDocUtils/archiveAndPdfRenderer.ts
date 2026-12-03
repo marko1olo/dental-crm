@@ -10,6 +10,9 @@ import {
 	injectVisualSignatureStampIntoHtml,
 	renderDigitalSignatureStampHtml,
 } from "@dental/shared";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
+
+const archivePdfLog = createApiLogger("archiveAndPdfRenderer");
 
 export function documentAttachmentFileName(
 	document: GeneratedDocument,
@@ -85,7 +88,11 @@ async function readValidPdfFile(pdfPath: string): Promise<Buffer | null> {
 		const pdf = await readFile(pdfPath);
 		if (pdf.length >= 512 && pdf.subarray(0, 4).equals(Buffer.from("%PDF")))
 			return pdf;
-	} catch {
+	} catch (err: unknown) {
+		archivePdfLog.warn(
+			{ err: safeLogError(err), pdfPath },
+			"Rendered PDF file could not be read",
+		);
 		return null;
 	}
 	return null;
@@ -197,7 +204,11 @@ export async function renderIssuedHtmlToPdf(
 		}
 
 		return { ok: false, error: lastFailure };
-	} catch {
+	} catch (err: unknown) {
+		archivePdfLog.warn(
+			{ err: safeLogError(err) },
+			"PDF export failed unexpectedly",
+		);
 		return {
 			ok: false,
 			error:
@@ -244,8 +255,11 @@ export function applySignatureStampIfSigned(
 				if (meta.certificateSerialNumber) {
 					certSerial = meta.certificateSerialNumber;
 				}
-			} catch {
-				// DER parsing fallback
+			} catch (err: unknown) {
+				archivePdfLog.warn(
+					{ err: safeLogError(err), documentId: document.id },
+					"Failed to parse PKCS#7 CMS metadata for signature stamp",
+				);
 			}
 		}
 	}

@@ -15,6 +15,9 @@ import {
 	TenantIsolationError,
 	validateAndResolvePacsLocalFilePath,
 } from "../services/imaging/localPacsSanitizer.js";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
+
+const dicomwebLog = createApiLogger("dicomwebHelpers");
 
 
 /** DICOM Standard Data Dictionary Tags */
@@ -183,7 +186,14 @@ export async function readDicomIdentity(
 		return null;
 	} finally {
 		if (handle) {
-			await handle.close().catch(() => undefined);
+			try {
+				await handle.close();
+			} catch (closeErr: unknown) {
+				dicomwebLog.warn(
+					{ err: safeLogError(closeErr), filePath },
+					"Failed to close DICOM file handle after header inspection",
+				);
+			}
 		}
 	}
 }
@@ -232,10 +242,18 @@ export function resolveTenantOrSampleDicomPath(
 	}
 	try {
 		return validateAndResolvePacsLocalFilePath(organizationId, trimmed);
-	} catch (err) {
+	} catch (err: unknown) {
 		if (err instanceof PathTraversalError || err instanceof TenantIsolationError) {
+			dicomwebLog.warn(
+				{ err: safeLogError(err), organizationId },
+				"Blocked unsafe PACS path resolution",
+			);
 			return null;
 		}
+		dicomwebLog.warn(
+			{ err: safeLogError(err), organizationId },
+			"Failed to resolve tenant PACS path",
+		);
 		return null;
 	}
 }
@@ -506,7 +524,11 @@ export function parseDicomBufferForStow(buffer: Buffer): {
 			rows: dataSet.uint16(TAG_ROWS) ?? null,
 			columns: dataSet.uint16(TAG_COLUMNS) ?? null,
 		};
-	} catch {
+	} catch (err: unknown) {
+		dicomwebLog.warn(
+			{ err: safeLogError(err) },
+			"Failed to parse DICOM buffer during STOW ingestion",
+		);
 		return {
 			studyUid: null,
 			seriesUid: null,

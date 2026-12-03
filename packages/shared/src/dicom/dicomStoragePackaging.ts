@@ -283,10 +283,12 @@ export function formatPatientNameForFolder(rawName?: string | null): string {
 	// Если формат DICOM с кареткой: Last^First^Middle
 	if (trimmed.includes("^")) {
 		const parts = trimmed.split("^").map((p) => p.trim()).filter(Boolean);
-		if (parts.length >= 2) {
-			trimmed = `${parts[0]}_${parts[1]}`;
-		} else if (parts.length === 1) {
-			trimmed = parts[0]!;
+		const first = parts[0];
+		const second = parts[1];
+		if (first && second) {
+			trimmed = `${first}_${second}`;
+		} else if (first) {
+			trimmed = first;
 		}
 	} else {
 		// Обычные пробелы: Иванов Иван -> Иванов_Иван

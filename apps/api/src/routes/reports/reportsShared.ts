@@ -15,6 +15,9 @@ import {
 	instantOfLocalTime,
 	type ReportScope,
 } from "../../services/reports/managerReports.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const reportsSharedLog = createApiLogger("reportsShared");
 
 /** Календарная дата: ровно то, что показывает и отдаёт `<input type="date">`. */
 export const CALENDAR_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -119,8 +122,11 @@ export function resolvePeriod(
 					const asUtc = new Date(Date.UTC(y, m - 1, d));
 					dayOfWeek = asUtc.getUTCDay() === 0 ? 6 : asUtc.getUTCDay() - 1;
 				}
-			} catch {
-				// fallback к серверному времени при неизвестном поясе
+			} catch (err: unknown) {
+				reportsSharedLog.warn(
+					{ err: safeLogError(err), timeZone },
+					"Invalid timeZone in resolvePeriod, falling back to server local time",
+				);
 			}
 		}
 

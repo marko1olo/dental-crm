@@ -9,6 +9,9 @@ import type { TenantDb } from "../../../db/client.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
 import { type N3HealthVipnetConfig, n3HealthVipnetConfigSchema } from "@dental/shared";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
+
+const n3ConfigLog = createApiLogger("n3Config");
 
 export const n3ConfigUpdateBodySchema = z.object({
 	authGuid: z.string().min(1).optional(),
@@ -40,14 +43,17 @@ export async function resolveN3HealthConfig(
 
 		const rawFlags = orgRows[0]?.flags;
 		if (rawFlags && typeof rawFlags === "object" && "n3HealthVipnetConfig" in rawFlags) {
-			const dbConfig = (rawFlags as Record<string, unknown>).n3HealthVipnetConfig;
+			const dbConfig: unknown = Reflect.get(rawFlags, "n3HealthVipnetConfig");
 			const parseResult = n3HealthVipnetConfigSchema.safeParse(dbConfig);
 			if (parseResult.success) {
 				return { config: parseResult.data, source: "database" };
 			}
 		}
-	} catch {
-		// Fallback to environment variables
+	} catch (err: unknown) {
+		n3ConfigLog.warn(
+			{ err: safeLogError(err), organizationId: orgId },
+			"Failed to load N3.Health ViPNet config from database, falling back to environment",
+		);
 	}
 
 	const pick = (name: string) => {

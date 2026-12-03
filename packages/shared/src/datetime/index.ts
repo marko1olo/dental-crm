@@ -233,8 +233,12 @@ export function resolveValidIanaTimeZone(
 		try {
 			new Intl.DateTimeFormat("en-US", { timeZone: candidate });
 			return candidate;
-		} catch {
-			// invalid IANA zone -> use fallback
+		} catch (err: unknown) {
+			console.warn(
+				"[datetime] Invalid IANA timeZone, using fallback:",
+				candidate,
+				err instanceof Error ? err.message : String(err),
+			);
 		}
 	}
 	return fallbackTimeZone;
@@ -265,8 +269,12 @@ export function formatDateKeyInTimeZone(
 			const m = parts.find((p) => p.type === "month")?.value;
 			const day = parts.find((p) => p.type === "day")?.value;
 			if (y && m && day) return `${y}-${m}-${day}`;
-		} catch {
-			// fallback to local calendar parts below
+		} catch (err: unknown) {
+			console.warn(
+				"[datetime] Failed to format dateKey in timeZone, falling back to local parts:",
+				trimmedZone,
+				err instanceof Error ? err.message : String(err),
+			);
 		}
 	}
 	const pad = (v: number) => String(v).padStart(2, "0");
@@ -355,8 +363,12 @@ export function extractWallTimePartsInTimeZone(
 				const hm = `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
 				return { dateKey, hours, minutes, hm, weekday };
 			}
-		} catch {
-			// fallback below
+		} catch (err: unknown) {
+			console.warn(
+				"[datetime] Failed to extract wall-clock parts in timeZone, falling back:",
+				trimmedZone,
+				err instanceof Error ? err.message : String(err),
+			);
 		}
 	}
 

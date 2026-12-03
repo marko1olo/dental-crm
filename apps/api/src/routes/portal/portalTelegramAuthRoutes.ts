@@ -10,7 +10,9 @@ import {
 	patients,
 	portalOtpCodes,
 } from "../../db/schema.js";
-import { safeLogError } from "../../observability/logger.js";
+import { safeLogError, createApiLogger } from "../../observability/logger.js";
+
+const portalTelegramAuthLog = createApiLogger("portalTelegramAuthRoutes");
 import { authTokenSecret } from "../../security/authSecret.js";
 import { TelegramTokenVault } from "../../services/telegram/TelegramTokenVault.js";
 import { bookingVerificationEngine } from "../publicBooking/smsVerificationAndSpamGate.js";
@@ -99,7 +101,11 @@ export function validateTelegramWebAppData(
 			...(user ? { user } : {}),
 			authDate,
 		};
-	} catch {
+	} catch (err: unknown) {
+		portalTelegramAuthLog.warn(
+			{ err: safeLogError(err) },
+			"Failed to validate Telegram WebApp initData",
+		);
 		return { isValid: false };
 	}
 }
@@ -205,8 +211,12 @@ export async function registerPortalTelegramAuthRoutes(server: FastifyInstance):
 					}
 
 					if (foundPatient) {
-						const adminProfile = (foundPatient.administrativeProfile as Record<string, unknown> | null) || {};
-						const boundTelegramId = adminProfile.telegramUserId ? String(adminProfile.telegramUserId) : null;
+						const rawBoundTelegramId =
+							foundPatient.administrativeProfile &&
+							typeof foundPatient.administrativeProfile === "object"
+								? Reflect.get(foundPatient.administrativeProfile, "telegramUserId")
+								: null;
+						const boundTelegramId = rawBoundTelegramId ? String(rawBoundTelegramId) : null;
 
 						if (boundTelegramId && boundTelegramId !== callerTelegramId) {
 							reply.status(403);

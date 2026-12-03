@@ -15,6 +15,9 @@ import {
 	revertTreatmentItemsOnFullRefundTx,
 } from "../billingRoutes/invoiceBalanceReconciler.js";
 import { reverseVisitConsumablesTx } from "../inventory/storno/stornoOperationHandlers.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const sberbankLog = createApiLogger("sberbankUtils");
 
 export function normalizeSberStatus(status: string | null | undefined): string {
 	return (status ?? "").trim().toLowerCase();
@@ -210,8 +213,12 @@ export async function reconcileAcquiringRefundInDb(
 						notes: "Авто-сторно расходников при полном возврате эквайринговой оплаты визита",
 					});
 				});
-			} catch {
+			} catch (err: unknown) {
 				// Non-blocking savepoint: payment refund and treatment rollback remain atomic
+				sberbankLog.warn(
+					{ err: safeLogError(err), organizationId, visitId: rawVisitId },
+					"Non-blocking consumables rollback savepoint failed during acquiring full refund",
+				);
 			}
 		}
 	}

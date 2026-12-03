@@ -1,12 +1,27 @@
 import type { SubnetCalculationResult } from "./subnetTypes.js";
 
+export function tryIpv4ToUint32(ip: string): number | null {
+	const trimmed = ip.trim();
+	if (!trimmed) return null;
+	const rawParts = trimmed.split(".");
+	if (rawParts.length !== 4) return null;
+	const octets: number[] = [];
+	for (const part of rawParts) {
+		if (!/^\d{1,3}$/.test(part)) return null;
+		const parsed = Number.parseInt(part, 10);
+		if (parsed < 0 || parsed > 255) return null;
+		octets.push(parsed);
+	}
+	const [p0 = 0, p1 = 0, p2 = 0, p3 = 0] = octets;
+	return (((p0 << 24) | (p1 << 16) | (p2 << 8) | p3) >>> 0);
+}
+
 export function ipv4ToUint32(ip: string): number {
-	const parts = ip.trim().split(".").map((part) => Number.parseInt(part, 10));
-	if (parts.length !== 4 || parts.some((p) => Number.isNaN(p) || p < 0 || p > 255)) {
+	const parsed = tryIpv4ToUint32(ip);
+	if (parsed === null) {
 		throw new Error(`Invalid IPv4 address: "${ip}"`);
 	}
-	const [p0, p1, p2, p3] = parts as [number, number, number, number];
-	return (((p0 << 24) | (p1 << 16) | (p2 << 8) | p3) >>> 0);
+	return parsed;
 }
 
 export function uint32ToIpv4(uint32: number): string {
@@ -20,20 +35,17 @@ export function uint32ToIpv4(uint32: number): string {
 }
 
 export function netmaskToCidrPrefix(netmask: string): number {
-	try {
-		const maskNum = ipv4ToUint32(netmask);
-		let prefix = 0;
-		for (let i = 31; i >= 0; i--) {
-			if ((maskNum & (1 << i)) !== 0) {
-				prefix++;
-			} else {
-				break;
-			}
+	const maskNum = tryIpv4ToUint32(netmask);
+	if (maskNum === null) return 24;
+	let prefix = 0;
+	for (let i = 31; i >= 0; i--) {
+		if ((maskNum & (1 << i)) !== 0) {
+			prefix++;
+		} else {
+			break;
 		}
-		return prefix;
-	} catch {
-		return 24;
 	}
+	return prefix;
 }
 
 export const netmaskToCidr = netmaskToCidrPrefix;
@@ -74,35 +86,30 @@ export function calculateSubnetDetails(ip: string, netmask: string): SubnetCalcu
 }
 
 export function isIpv4InSubnet(ip: string, networkAddress: string, cidrPrefix: number): boolean {
-	try {
-		const ipUint = ipv4ToUint32(ip);
-		const netUint = ipv4ToUint32(networkAddress);
-		const maskUint = (cidrPrefix === 0 ? 0 : (0xffffffff << (32 - cidrPrefix))) >>> 0;
-		return (ipUint & maskUint) === (netUint & maskUint);
-	} catch {
-		return false;
-	}
+	const ipUint = tryIpv4ToUint32(ip);
+	const netUint = tryIpv4ToUint32(networkAddress);
+	if (ipUint === null || netUint === null) return false;
+	const maskUint = (cidrPrefix === 0 ? 0 : (0xffffffff << (32 - cidrPrefix))) >>> 0;
+	return (ipUint & maskUint) === (netUint & maskUint);
 }
 
 export const isIpInSubnet = isIpv4InSubnet;
 
 export function isRfc1918PrivateIpv4(ip: string): boolean {
-	try {
-		const parts = ip.trim().split(".").map(Number);
-		if (parts.length !== 4 || parts.some((p) => Number.isNaN(p) || p < 0 || p > 255)) {
-			return false;
-		}
-		const [p0, p1] = parts as [number, number, number, number];
-		if (p0 === 127 || p0 === 0) return false;
-		if (p0 === 169 && p1 === 254) return false;
-		if (p0 === 100 && p1 >= 64 && p1 <= 127) return false;
-		if (p0 === 26 || p0 === 25) return false;
-		if (p0 === 10) return true;
-		if (p0 === 172 && p1 >= 16 && p1 <= 31) return true;
-		return p0 === 192 && p1 === 168;
-	} catch {
+	const rawParts = ip.trim().split(".");
+	if (rawParts.length !== 4) return false;
+	const parts = rawParts.map(Number);
+	if (parts.some((p) => Number.isNaN(p) || p < 0 || p > 255)) {
 		return false;
 	}
+	const [p0 = 0, p1 = 0] = parts;
+	if (p0 === 127 || p0 === 0) return false;
+	if (p0 === 169 && p1 === 254) return false;
+	if (p0 === 100 && p1 >= 64 && p1 <= 127) return false;
+	if (p0 === 26 || p0 === 25) return false;
+	if (p0 === 10) return true;
+	if (p0 === 172 && p1 >= 16 && p1 <= 31) return true;
+	return p0 === 192 && p1 === 168;
 }
 
 export const isPrivateRfc1918Ip = isRfc1918PrivateIpv4;

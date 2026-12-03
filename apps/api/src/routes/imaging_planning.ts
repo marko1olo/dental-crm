@@ -5,6 +5,9 @@ import { defineTenantMutation, defineTenantQuery } from "../core/routeFactories.
 import { patientCtPlannings, patients } from "../db/schema.js";
 import { clinicSessionMissingMessage } from "../utils/clinicSessionRefusal.js";
 import { extractIdempotencyKey, isValidUuid } from "../utils/httpIdempotency.js";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
+
+const imagingPlanningLog = createApiLogger("imagingPlanningRoutes");
 
 /**
  * РАЗМЕТКА ПЛАНИРОВАНИЯ ИМПЛАНТАЦИИ: ХРАНЕНИЕ.
@@ -74,7 +77,11 @@ function validateJsonPointsArray(value: string | undefined): boolean {
 			if (!item || typeof item !== "object") return false;
 		}
 		return true;
-	} catch {
+	} catch (err: unknown) {
+		imagingPlanningLog.warn(
+			{ err: safeLogError(err) },
+			"Invalid JSON points array in CT planning payload",
+		);
 		return false;
 	}
 }

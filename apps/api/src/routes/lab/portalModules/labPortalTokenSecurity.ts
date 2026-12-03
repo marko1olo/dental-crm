@@ -1,6 +1,9 @@
 import crypto from "node:crypto";
 import { z } from "zod";
 import { signToken, verifyToken } from "../../../utils/cryptoHelper.js";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
+
+const labPortalLog = createApiLogger("labPortalTokenSecurity");
 
 const LAB_TOKEN_TTL_SECONDS = 90 * 24 * 60 * 60;
 
@@ -79,8 +82,11 @@ export function validateLabGuestPortalToken(
 						return { valid: false, expired: true, reason: "TokenExpired" };
 					}
 				}
-			} catch {
-				// игнорируем ошибку парсинга
+			} catch (err: unknown) {
+				labPortalLog.warn(
+					{ err: safeLogError(err) },
+					"Failed to inspect expired lab guest portal token payload",
+				);
 			}
 			return { valid: false, reason: "InvalidSignature" };
 		}

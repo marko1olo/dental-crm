@@ -14,6 +14,14 @@ import {
 	MAX_SCAN_FILE_SIZE_BYTES,
 	SCAN_MIME_TYPES,
 } from "../../services/labScanDirectUpload.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const scansStorageLog = createApiLogger("scansLocalStorageHandlers");
+
+function isReadableStreamLike(value: unknown): value is Readable {
+	if (!value || typeof value !== "object") return false;
+	return typeof Reflect.get(value, "pipe") === "function";
+}
 
 const LOCAL_SCANS_DIR = path.resolve(process.cwd(), ".data", "lab_scans");
 
@@ -63,11 +71,13 @@ export interface LocalStorageQuery {
 function readLocalStorageQuery(request: FastifyRequest): LocalStorageQuery {
 	const raw = request.query;
 	if (!raw || typeof raw !== "object") return {};
-	const rec = raw as Record<string, unknown>;
+	const key = Reflect.get(raw, "key");
+	const exp = Reflect.get(raw, "exp");
+	const sig = Reflect.get(raw, "sig");
 	return {
-		key: typeof rec.key === "string" ? rec.key : undefined,
-		exp: typeof rec.exp === "string" ? rec.exp : undefined,
-		sig: typeof rec.sig === "string" ? rec.sig : undefined,
+		key: typeof key === "string" ? key : undefined,
+		exp: typeof exp === "string" ? exp : undefined,
+		sig: typeof sig === "string" ? sig : undefined,
 	};
 }
 
@@ -173,8 +183,11 @@ async function streamPayloadToDisk(
 			if (fs.existsSync(tempPath)) {
 				await fs.promises.unlink(tempPath);
 			}
-		} catch {
-			// ignore cleanup error
+		} catch (cleanupErr: unknown) {
+			scansStorageLog.warn(
+				{ err: safeLogError(cleanupErr), tempPath },
+				"Failed to remove temporary lab scan upload file after stream failure",
+			);
 		}
 		throw err;
 	}
@@ -211,9 +224,9 @@ export async function handleLocalStorageUpload(
 		const body = request.body;
 		let streamSource: Readable;
 
-		if (body && typeof (body as { pipe?: unknown }).pipe === "function") {
+		if (isReadableStreamLike(body)) {
 			// Fastify custom parser stream
-			streamSource = body as Readable;
+			streamSource = body;
 		} else if (Buffer.isBuffer(body)) {
 			if (body.length > MAX_SCAN_FILE_SIZE_BYTES) {
 				return reply.code(413).send({

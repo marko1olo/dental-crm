@@ -34,6 +34,18 @@ import {
 	hardwareDiscoveryService,
 	probeRawTcpPrinterStatus,
 } from "../services/hardwareDiscoveryService.js";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
+
+const hardwareRoutesLog = createApiLogger("hardwareRoutes");
+
+function isEnoentError(err: unknown): boolean {
+	return (
+		typeof err === "object" &&
+		err !== null &&
+		"code" in err &&
+		Reflect.get(err, "code") === "ENOENT"
+	);
+}
 
 // ============================================================================
 // REQUEST VALIDATION SCHEMAS
@@ -230,7 +242,13 @@ function resolveRealHotFolderTarget(resolvedPath: string): string {
 			try {
 				const realParent = realpathSync(parent);
 				return path.join(realParent, ...trailing);
-			} catch {
+			} catch (err: unknown) {
+				if (!isEnoentError(err)) {
+					hardwareRoutesLog.warn(
+						{ err: safeLogError(err), parent },
+						"Failed to resolve realpath for hot folder parent",
+					);
+				}
 				current = parent;
 			}
 		}

@@ -195,8 +195,8 @@ export class CbctRenderLifecycleManager {
 		for (const listener of this.listeners) {
 			try {
 				listener(newState);
-			} catch {
-				// Prevent subscriber error from breaking lifecycle transition
+			} catch (err: unknown) {
+				console.warn("[CbctRenderLifecycleManager] Lifecycle listener error:", err);
 			}
 		}
 	}

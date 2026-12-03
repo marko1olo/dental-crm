@@ -24,6 +24,9 @@
 import { randomUUID } from "node:crypto";
 import { createConnection, type Socket } from "node:net";
 import { connect as connectTls, type TLSSocket } from "node:tls";
+import { createApiLogger, safeLogError } from "./observability/logger.js";
+
+const emailTransportLog = createApiLogger("emailTransport");
 
 type EmailErrorClass =
 	| "not_configured"
@@ -555,8 +558,12 @@ export async function sendEmail(
 
 		try {
 			await conversation.command("QUIT", [221]);
-		} catch {
+		} catch (err: unknown) {
 			// Сервер вправе закрыть соединение молча — письмо уже принято.
+			emailTransportLog.warn(
+				{ err: safeLogError(err), host: credentials.host, port: credentials.port },
+				"SMTP server closed connection on QUIT after message acceptance",
+			);
 		}
 
 		return {

@@ -17,6 +17,9 @@ import type {
 	SoftOverdraftContext,
 	SoftOverdraftFallbackResponse,
 } from "./types.js";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
+
+const fefoAllocatorLog = createApiLogger("consumableFefoAllocator");
 
 /**
  * Converts a ruble amount (number or numeric string) into integer kopecks without IEEE-754 drift.
@@ -26,7 +29,11 @@ export function rubToKopecks(rub: number | string | null | undefined): number {
 	if (typeof rub === "string") {
 		try {
 			return parseKopecks(rub);
-		} catch {
+		} catch (err: unknown) {
+			fefoAllocatorLog.warn(
+				{ err: safeLogError(err), rub },
+				"Failed to parse ruble string in FEFO allocator, defaulting to 0",
+			);
 			return 0;
 		}
 	}
@@ -195,13 +202,12 @@ export function allocateFefoBatches(params: {
  * Checks if a caught error represents an InsufficientStockError from the warehouse layer.
  */
 export function isInsufficientStockError(err: unknown): boolean {
-	if (!err) return false;
-	const anyErr = err as Record<string, unknown>;
+	if (!err || typeof err !== "object") return false;
 	return (
 		err instanceof InsufficientStockError ||
-		anyErr.error === "InsufficientStock" ||
-		anyErr.name === "InsufficientStockError" ||
-		anyErr.code === "InsufficientStock"
+		Reflect.get(err, "error") === "InsufficientStock" ||
+		Reflect.get(err, "name") === "InsufficientStockError" ||
+		Reflect.get(err, "code") === "InsufficientStock"
 	);
 }
 
@@ -213,11 +219,15 @@ export function buildSoftOverdraftResponse(
 	err: unknown,
 	context: SoftOverdraftContext,
 ): SoftOverdraftFallbackResponse {
-	const itemErr = (err ?? {}) as Record<string, unknown>;
-	const invItemId = typeof itemErr.inventoryItemId === "string" ? itemErr.inventoryItemId : "unknown";
-	const invItemName = typeof itemErr.inventoryItemName === "string" ? itemErr.inventoryItemName : "Материал";
-	const avail = Number(itemErr.availableStock ?? 0);
-	const req = Number(itemErr.requiredStock ?? 1);
+	const itemErr = err && typeof err === "object" ? err : null;
+	const rawItemId = itemErr ? Reflect.get(itemErr, "inventoryItemId") : undefined;
+	const rawItemName = itemErr ? Reflect.get(itemErr, "inventoryItemName") : undefined;
+	const rawAvail = itemErr ? Reflect.get(itemErr, "availableStock") : undefined;
+	const rawReq = itemErr ? Reflect.get(itemErr, "requiredStock") : undefined;
+	const invItemId = typeof rawItemId === "string" ? rawItemId : "unknown";
+	const invItemName = typeof rawItemName === "string" ? rawItemName : "Материал";
+	const avail = Number(rawAvail ?? 0);
+	const req = Number(rawReq ?? 1);
 
 	let warning: string;
 	let itemWarningMessage: string;

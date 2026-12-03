@@ -6,6 +6,9 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { verifyWebhookSecret } from "../../../security/webhookAuth.js";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
+
+const hmacSignatureAuthLog = createApiLogger("hmacSignatureAuth");
 
 /**
  * Валидация криптографической подписи HMAC-SHA256 для вебхуков агрегаторов ПроДокторов / МедФлекс.
@@ -29,7 +32,11 @@ export function verifyHmacSha256Signature(
 		}
 
 		return timingSafeEqual(computedBuf, providedBuf);
-	} catch {
+	} catch (err: unknown) {
+		hmacSignatureAuthLog.warn(
+			{ err: safeLogError(err) },
+			"Failed to verify ProDoctorov/MedFlex HMAC-SHA256 signature",
+		);
 		return false;
 	}
 }
@@ -104,7 +111,11 @@ export function verifyClinicMedflexSignature(
 			if (expected.length === actual.length && timingSafeEqual(expected, actual)) {
 				return true;
 			}
-		} catch {
+		} catch (err: unknown) {
+			hmacSignatureAuthLog.warn(
+				{ err: safeLogError(err) },
+				"Failed to compare MedFlex direct webhook secret",
+			);
 			return false;
 		}
 	}

@@ -232,10 +232,10 @@ export function generateFnsTaxDeductionBatchXml(batch: TaxDeductionBatchParams):
 	xmlContent: string;
 	certificatesCount: number;
 } {
-	if (!batch.certificates || batch.certificates.length === 0) {
+	const primaryCert = batch.certificates?.[0];
+	if (!primaryCert) {
 		throw new Error("Пакет налоговых справок пуст");
 	}
-	const primaryCert = batch.certificates[0]!;
 	const primaryPayload = mapCertificateParamsToFnsTaxPayload(primaryCert, "UT_SVOPLMEDUSL");
 	const firstRes = baseBuildFnsKnd1151156Xml(primaryPayload);
 

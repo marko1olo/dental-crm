@@ -1,6 +1,9 @@
 import { createHash } from "node:crypto";
 import { SbpQrEngine, kopecksToRubles, parseKopecks } from "@dental/shared";
 import type { sberbankTransactions } from "../../db/schema.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const portalPaymentsLog = createApiLogger("portalPaymentsHelpers");
 
 export function readHeaderString(value: string | string[] | undefined): string | undefined {
 	if (typeof value === "string") {
@@ -35,32 +38,38 @@ export function extractBankRequisites(bankDetails?: string | null): {
 	sbpBankId?: string | undefined;
 } {
 	if (!bankDetails) return {};
-	try {
-		const parsed: unknown = JSON.parse(bankDetails);
-		if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-			const record: Record<string, unknown> = {};
-			for (const [k, v] of Object.entries(parsed)) {
-				record[k] = v;
+	const trimmedDetails = bankDetails.trimStart();
+	if (trimmedDetails.startsWith("{")) {
+		try {
+			const parsed: unknown = JSON.parse(trimmedDetails);
+			if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+				const record: Record<string, unknown> = {};
+				for (const [k, v] of Object.entries(parsed)) {
+					record[k] = v;
+				}
+				const account = readOptionalStringField(record, [
+					"account",
+					"recipientAccount",
+					"settlementAccount",
+				]);
+				const bic = readOptionalStringField(record, ["bic", "bankBic"]);
+				const sbpBankId = readOptionalStringField(record, [
+					"sbpBankId",
+					"bankMemberId",
+					"sbpMemberId",
+				]);
+				return {
+					...(account ? { account } : {}),
+					...(bic ? { bic } : {}),
+					...(sbpBankId ? { sbpBankId } : {}),
+				};
 			}
-			const account = readOptionalStringField(record, [
-				"account",
-				"recipientAccount",
-				"settlementAccount",
-			]);
-			const bic = readOptionalStringField(record, ["bic", "bankBic"]);
-			const sbpBankId = readOptionalStringField(record, [
-				"sbpBankId",
-				"bankMemberId",
-				"sbpMemberId",
-			]);
-			return {
-				...(account ? { account } : {}),
-				...(bic ? { bic } : {}),
-				...(sbpBankId ? { sbpBankId } : {}),
-			};
+		} catch (err: unknown) {
+			portalPaymentsLog.warn(
+				{ err: safeLogError(err) },
+				"Failed to parse JSON bankDetails, falling back to regex extraction",
+			);
 		}
-	} catch {
-		// Plain text regex extraction
 	}
 	const accountMatch = bankDetails.match(/\b(40[78]\d{17})\b/);
 	const bicMatch = bankDetails.match(/\b(04\d{7})\b/);

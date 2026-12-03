@@ -73,6 +73,7 @@ export function detectChairShiftConflicts(params: {
 	for (const [key, group] of chairGroups.entries()) {
 		if (group.length < 2) continue;
 		const [chairId, dateIso] = key.split("::");
+		if (!chairId || !dateIso) continue;
 
 		for (let i = 0; i < group.length; i++) {
 			for (let j = i + 1; j < group.length; j++) {
@@ -101,9 +102,9 @@ export function detectChairShiftConflicts(params: {
 					const overlapMins = Math.max(0, Math.round((endMin - startMax) / 60000));
 
 					conflicts.push({
-						chairId: chairId!,
+						chairId,
 						chairName: shiftA.chairName || shiftB.chairName,
-						dateIso: dateIso!,
+						dateIso,
 						overlappingShifts: [
 							{
 								shiftId: shiftA.id,
@@ -149,6 +150,7 @@ export function detectDoctorShiftCollisions(
 	for (const [key, group] of doctorGroups.entries()) {
 		if (group.length < 2) continue;
 		const [doctorId, dateIso] = key.split("::");
+		if (!doctorId || !dateIso) continue;
 
 		for (let i = 0; i < group.length; i++) {
 			for (let j = i + 1; j < group.length; j++) {
@@ -165,9 +167,9 @@ export function detectDoctorShiftCollisions(
 					)
 				) {
 					collisions.push({
-						doctorId: doctorId!,
+						doctorId,
 						doctorFullName: shiftA.doctorFullName,
-						dateIso: dateIso!,
+						dateIso,
 						conflictingShifts: [
 							{
 								shiftId: shiftA.id,
@@ -198,9 +200,11 @@ export function validateShiftIntervalsNoOverlap(
 	intervals: readonly { id: string; startsAtIso: string; endsAtIso: string }[],
 ): boolean {
 	for (let i = 0; i < intervals.length; i++) {
+		const a = intervals[i];
+		if (!a) continue;
 		for (let j = i + 1; j < intervals.length; j++) {
-			const a = intervals[i]!;
-			const b = intervals[j]!;
+			const b = intervals[j];
+			if (!b) continue;
 			if (isIsoIntervalOverlap(a.startsAtIso, a.endsAtIso, b.startsAtIso, b.endsAtIso)) {
 				return false;
 			}

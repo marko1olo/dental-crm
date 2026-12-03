@@ -36,7 +36,11 @@ function resolveValidTimeZone(rawTimeZone: string | null | undefined): string {
 	try {
 		new Intl.DateTimeFormat("en-US", { timeZone: candidate });
 		return candidate;
-	} catch {
+	} catch (err: unknown) {
+		slotsSyncLogger.warn(
+			{ err: safeLogError(err), candidate },
+			"[ProdoctorovSlotsSync] Invalid clinic timezone, falling back to Europe/Samara",
+		);
 		return "Europe/Samara";
 	}
 }
@@ -581,7 +585,7 @@ export async function calculateAvailableSlots(
 							const chairReserved = reservations.some((r) => {
 								const matchesChair =
 									isReservationMatchingChair(r.chairName, ch.name) ||
-									(r as { chairId?: string }).chairId === ch.id;
+									Reflect.get(r, "chairId") === ch.id;
 
 								if (!matchesChair) return false;
 
@@ -633,7 +637,7 @@ export async function calculateAvailableSlots(
 			externalDoctorId: mappingByStaffId.get(doctor.id) ?? null,
 			doctorName: doctor.fullName,
 			specialties: Array.isArray(doctor.specialties)
-				? (doctor.specialties as string[])
+				? doctor.specialties.filter((s): s is string => typeof s === "string")
 				: [],
 			availableSlotsCount: doctorSlots.length,
 			slots: doctorSlots,

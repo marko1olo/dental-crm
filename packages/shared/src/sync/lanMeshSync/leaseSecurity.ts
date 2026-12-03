@@ -132,15 +132,18 @@ export function createMeshLeaseHeartbeatPacket(lease: MasterLeaseHeartbeat): Buf
  * Parses and validates an incoming raw UDP lease heartbeat packet buffer.
  */
 export function parseMeshLeaseHeartbeatPacket(buffer: Buffer | string): MasterLeaseHeartbeat | null {
+	const rawString = (typeof buffer === "string" ? buffer : buffer.toString("utf8")).trimStart();
+	if (!rawString.startsWith("{")) {
+		return null;
+	}
 	try {
-		const rawString = typeof buffer === "string" ? buffer : buffer.toString("utf8");
-		const parsedJson = JSON.parse(rawString);
+		const parsedJson: unknown = JSON.parse(rawString);
 		const result = lanMeshLeaseHeartbeatPacketSchema.safeParse(parsedJson);
 		if (result.success) {
 			return result.data.lease;
 		}
-	} catch {
-		// Ignore malformed packets from other network services
+	} catch (err: unknown) {
+		console.warn("[LanMeshLease] Malformed JSON lease heartbeat packet:", err);
 	}
 	return null;
 }

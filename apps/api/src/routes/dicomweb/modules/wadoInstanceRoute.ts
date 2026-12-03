@@ -9,6 +9,7 @@ import {
 	streamDicomFileResponse,
 	UUID_SHAPE,
 } from "../../dicomwebHelpers.js";
+import { safeLogError } from "../../../observability/logger.js";
 
 export async function handleWadoRetrieveInstance(
 	request: FastifyRequest<{ Params: { studyUid: string; seriesUid: string; instanceUid: string } }>,
@@ -39,7 +40,11 @@ export async function handleWadoRetrieveInstance(
 		let organizationKnown: boolean;
 		try {
 			organizationKnown = await organizationExists(organizationId, tx);
-		} catch (lookupError) {
+		} catch (lookupError: unknown) {
+			request.log.warn(
+				{ err: safeLogError(lookupError), organizationId },
+				"Organization lookup failed while resolving WADO DICOM instance",
+			);
 			return { organizationCheckFailed: true as const, lookupError, organizationKnown: false, filePath: null };
 		}
 		if (!organizationKnown || !studyUid || !seriesUid || !instanceUid) {

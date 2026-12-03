@@ -30,6 +30,7 @@ import { isDemoOperationAllowed } from "../../demo/demoRoutes.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
 import { extractIdempotencyKey, isValidUuid } from "../../../utils/httpIdempotency.js";
 import { recordStudySanpinDose } from "../../../services/dicom/ingest/metadataParser.js";
+import { safeLogError } from "../../../observability/logger.js";
 
 const studyIdParamSchema = z.object({
 	id: z.string().uuid("Некорректный идентификатор снимка (ожидается UUID)."),
@@ -482,8 +483,11 @@ export async function cbctTunerVolumeHandler({ principal, organizationId: orgId,
 					dimX = meta.imageColumns;
 					dimY = meta.imageRows;
 				}
-			} catch {
-				// best-effort fallback
+			} catch (err: unknown) {
+				request.log.warn(
+					{ err: safeLogError(err), studyId: requestedStudyId },
+					"Failed to inspect DICOM dimensions header; falling back to default 512x512",
+				);
 			}
 		}
 

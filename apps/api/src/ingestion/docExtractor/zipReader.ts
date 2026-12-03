@@ -2,6 +2,9 @@ import { createHash } from "node:crypto";
 import { type Readable, Transform, type TransformCallback } from "node:stream";
 import yauzl from "yauzl";
 import type { ZipEntry } from "./types.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const zipReaderLog = createApiLogger("docExtractorZipReader");
 
 const textDecoder = new TextDecoder("utf-8", { fatal: false });
 const utf16LeDecoder = new TextDecoder("utf-16le", { fatal: false });
@@ -282,8 +285,11 @@ export async function iterateZipEntries(
 	} finally {
 		try {
 			zipfile?.close();
-		} catch {
-			// yauzl уже закрыт
+		} catch (err: unknown) {
+			zipReaderLog.warn(
+				{ err: safeLogError(err) },
+				"Failed to close yauzl archive handle cleanly",
+			);
 		}
 	}
 

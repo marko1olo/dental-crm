@@ -188,8 +188,9 @@ export function measureRootCanalWorkingLength(
 	let totalPx = 0;
 	const segments: number[] = [];
 	for (let i = 0; i < points.length - 1; i++) {
-		const p1 = points[i]!;
-		const p2 = points[i + 1]!;
+		const p1 = points[i];
+		const p2 = points[i + 1];
+		if (!p1 || !p2) continue;
 		const dx = p2.x - p1.x;
 		const dy = p2.y - p1.y;
 		const segDistPx = Math.sqrt(dx * dx + dy * dy);
@@ -304,14 +305,20 @@ export function apply2DConvolutionFilter(
 ): Uint8ClampedArray {
 	const dest = new Uint8ClampedArray(srcPixels.length);
 	const kRows = kernel.length;
-	const kCols = kernel[0]!.length;
+	const kCols = kernel[0]?.length ?? 0;
+	if (kRows === 0 || kCols === 0) {
+		dest.set(srcPixels);
+		return dest;
+	}
 	const rHalf = Math.floor(kRows / 2);
 	const cHalf = Math.floor(kCols / 2);
 
 	let kSum = 0;
 	for (let r = 0; r < kRows; r++) {
+		const kRow = kernel[r];
+		if (!kRow) continue;
 		for (let c = 0; c < kCols; c++) {
-			kSum += kernel[r]![c]!;
+			kSum += kRow[c] ?? 0;
 		}
 	}
 	const divisor = kSum > 0 ? kSum : 1.0;
@@ -323,15 +330,17 @@ export function apply2DConvolutionFilter(
 			let sumB = 0;
 
 			for (let kr = 0; kr < kRows; kr++) {
+				const kRow = kernel[kr];
+				if (!kRow) continue;
 				for (let kc = 0; kc < kCols; kc++) {
 					const sx = Math.min(width - 1, Math.max(0, x + kc - cHalf));
 					const sy = Math.min(height - 1, Math.max(0, y + kr - rHalf));
 					const sIdx = (sy * width + sx) * 4;
-					const weight = kernel[kr]![kc]!;
+					const weight = kRow[kc] ?? 0;
 
-					sumR += srcPixels[sIdx]! * weight;
-					sumG += srcPixels[sIdx + 1]! * weight;
-					sumB += srcPixels[sIdx + 2]! * weight;
+					sumR += (srcPixels[sIdx] ?? 0) * weight;
+					sumG += (srcPixels[sIdx + 1] ?? 0) * weight;
+					sumB += (srcPixels[sIdx + 2] ?? 0) * weight;
 				}
 			}
 
@@ -339,7 +348,7 @@ export function apply2DConvolutionFilter(
 			dest[dIdx] = Math.max(0, Math.min(255, Math.round(sumR / divisor + offset)));
 			dest[dIdx + 1] = Math.max(0, Math.min(255, Math.round(sumG / divisor + offset)));
 			dest[dIdx + 2] = Math.max(0, Math.min(255, Math.round(sumB / divisor + offset)));
-			dest[dIdx + 3] = srcPixels[dIdx + 3]!; // preserve alpha
+			dest[dIdx + 3] = srcPixels[dIdx + 3] ?? 255; // preserve alpha
 		}
 	}
 	return dest;
@@ -406,13 +415,16 @@ export function disposeWebGlRenderingContext(
 
 	// Trigger loose extension loseContext if available to release GPU VRAM immediately
 	try {
-		const loseExt = (gl.getExtension ? gl.getExtension("WEBGL_lose_context") : null) as { loseContext?: () => void } | null;
-		if (loseExt && typeof loseExt.loseContext === "function") {
-			loseExt.loseContext();
-			contextLostTriggered = true;
+		const loseExt: unknown = gl.getExtension ? gl.getExtension("WEBGL_lose_context") : null;
+		if (loseExt && typeof loseExt === "object" && "loseContext" in loseExt) {
+			const loseContextFn: unknown = Reflect.get(loseExt, "loseContext");
+			if (typeof loseContextFn === "function") {
+				Reflect.apply(loseContextFn, loseExt, []);
+				contextLostTriggered = true;
+			}
 		}
-	} catch {
-		// Ignore if loseContext not supported
+	} catch (err: unknown) {
+		console.warn("[dicomImaging] WEBGL_lose_context invocation failed:", err);
 	}
 
 	return {

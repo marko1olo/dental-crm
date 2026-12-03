@@ -43,15 +43,18 @@ export function createMeshDiscoveryBeacon(params: {
  * Parses and validates an incoming raw UDP beacon buffer.
  */
 export function parseMeshDiscoveryBeacon(buffer: Buffer | string): LanMeshDiscoveryBeaconPayload | null {
+	const rawString = (typeof buffer === "string" ? buffer : buffer.toString("utf8")).trimStart();
+	if (!rawString.startsWith("{")) {
+		return null;
+	}
 	try {
-		const rawString = typeof buffer === "string" ? buffer : buffer.toString("utf8");
-		const parsedJson = JSON.parse(rawString);
+		const parsedJson: unknown = JSON.parse(rawString);
 		const result = lanMeshDiscoveryBeaconPayloadSchema.safeParse(parsedJson);
 		if (result.success) {
 			return result.data;
 		}
-	} catch {
-		// Ignore malformed packets from other network services
+	} catch (err: unknown) {
+		console.warn("[LanMeshDiscovery] Malformed JSON discovery beacon:", err);
 	}
 	return null;
 }

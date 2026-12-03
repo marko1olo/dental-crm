@@ -122,6 +122,17 @@ export interface EnrichDiaryFrom804nOptions {
 	readonly doctorSpecialty?: string | null | undefined;
 }
 
+const ORDER_804N_PREFIX_FALLBACKS: ReadonlyArray<readonly [string, string]> = [
+	["A16.07.002", "A16.07.002.001"],
+	["A16.07.030", "A16.07.030.001"],
+	["A16.07.008", "A16.07.008.001"],
+	["A16.07.001", "A16.07.001.001"],
+	["A16.07.051", "A16.07.051"],
+	["A16.07.020", "A16.07.051"],
+	["A16.07.004", "A16.07.004"],
+	["B01.003.004", "B01.003.004.005"],
+];
+
 /**
  * Синтезирует структурированный клинический протокол и дневник на основе выбранной услуги Номенклатуры 804н
  */
@@ -136,26 +147,13 @@ export function synthesizeProtocolFromOrder804nService(
 	}
 
 	// Поиск по префиксу: например A16.07.030.* -> эндодонтия, A16.07.008.* -> обтурация, A16.07.001.* -> удаление, A16.07.002.* -> пломба
-	if (cleanCode.startsWith("A16.07.002")) {
-		return ORDER_804N_PROTOCOL_DEFINITIONS["A16.07.002.001"]!;
-	}
-	if (cleanCode.startsWith("A16.07.030")) {
-		return ORDER_804N_PROTOCOL_DEFINITIONS["A16.07.030.001"]!;
-	}
-	if (cleanCode.startsWith("A16.07.008")) {
-		return ORDER_804N_PROTOCOL_DEFINITIONS["A16.07.008.001"]!;
-	}
-	if (cleanCode.startsWith("A16.07.001")) {
-		return ORDER_804N_PROTOCOL_DEFINITIONS["A16.07.001.001"]!;
-	}
-	if (cleanCode.startsWith("A16.07.051") || cleanCode.startsWith("A16.07.020")) {
-		return ORDER_804N_PROTOCOL_DEFINITIONS["A16.07.051"]!;
-	}
-	if (cleanCode.startsWith("A16.07.004")) {
-		return ORDER_804N_PROTOCOL_DEFINITIONS["A16.07.004"]!;
-	}
-	if (cleanCode.startsWith("B01.003.004")) {
-		return ORDER_804N_PROTOCOL_DEFINITIONS["B01.003.004.005"]!;
+	for (const [prefix, targetKey] of ORDER_804N_PREFIX_FALLBACKS) {
+		if (cleanCode.startsWith(prefix)) {
+			const matched = ORDER_804N_PROTOCOL_DEFINITIONS[targetKey];
+			if (matched) {
+				return matched;
+			}
+		}
 	}
 
 	// Дефолтный ответ

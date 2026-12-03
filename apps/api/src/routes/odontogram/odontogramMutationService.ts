@@ -8,6 +8,18 @@ import {
 	type ToothStateTransitionInput,
 } from "./odontogramStateMerge.js";
 import { TOOTH_NUMBER_TO_JAW_CODE, parseClinicalDataFromNotes } from "./types.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const odontogramMutationLog = createApiLogger("odontogramMutationService");
+
+function toPlainClinicalRecord(value: unknown): Record<string, unknown> | null {
+	if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+	const rec: Record<string, unknown> = {};
+	for (const [k, v] of Object.entries(value)) {
+		rec[k] = v;
+	}
+	return rec;
+}
 
 export type { ToothStateTransitionInput };
 
@@ -35,7 +47,7 @@ export function formatToothStateRow(row: {
 	updatedAt: Date | null;
 }): FormattedToothStateRow {
 	const clin =
-		(row.clinicalData as Record<string, unknown> | null) ||
+		toPlainClinicalRecord(row.clinicalData) ||
 		parseClinicalDataFromNotes(row.notes);
 	const cleanNotes =
 		row.notes &&
@@ -67,7 +79,7 @@ function parseIncomingNotesAndClinical(
 	incomingDoctorNotes: string | null | undefined;
 } {
 	let incomingClinicalData: Record<string, unknown> | null =
-		(clinicalData as Record<string, unknown> | undefined) ?? null;
+		toPlainClinicalRecord(clinicalData);
 	let incomingDoctorNotes: string | null | undefined = notes;
 
 	if (
@@ -76,21 +88,25 @@ function parseIncomingNotesAndClinical(
 		incomingDoctorNotes.trim().endsWith("}")
 	) {
 		try {
-			const parsed = JSON.parse(incomingDoctorNotes);
-			if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+			const parsed: unknown = JSON.parse(incomingDoctorNotes);
+			const parsedRecord = toPlainClinicalRecord(parsed);
+			if (parsedRecord) {
 				if (!incomingClinicalData) {
-					incomingClinicalData = parsed as Record<string, unknown>;
+					incomingClinicalData = parsedRecord;
 				}
-				const innerNotes =
-					(parsed as { notes?: unknown; doctorNotes?: unknown }).doctorNotes ??
-					(parsed as { notes?: unknown; doctorNotes?: unknown }).notes;
+				const rawDoctorNotes = parsedRecord.doctorNotes;
+				const rawNotes = parsedRecord.notes;
+				const innerNotes = rawDoctorNotes ?? rawNotes;
 				incomingDoctorNotes =
 					typeof innerNotes === "string" && !innerNotes.trim().startsWith("{")
 						? innerNotes
 						: null;
 			}
-		} catch (err) {
-			void err;
+		} catch (err: unknown) {
+			odontogramMutationLog.warn(
+				{ err: safeLogError(err) },
+				"Failed to parse incoming JSON tooth notes in odontogram mutation",
+			);
 		}
 	}
 
@@ -176,7 +192,7 @@ export async function applyToothStateMutation(
 
 			if (incomingWins) {
 				const prevClinical =
-					(prev?.clinicalData as Record<string, unknown> | null) ||
+					toPlainClinicalRecord(prev?.clinicalData) ||
 					parseClinicalDataFromNotes(prev?.notes);
 				const merged = resolveMergedToothState({
 					toothNumber,
@@ -227,8 +243,7 @@ export async function applyToothStateMutation(
 					newState: data.state,
 					previousSurfaces: null,
 					newSurfaces: data.surfaces || null,
-					clinicalData:
-						(data.clinicalData as Record<string, unknown> | null) ?? null,
+					clinicalData: toPlainClinicalRecord(data.clinicalData),
 					canalMeasurements: effectiveCanalMeasurements,
 					changedByUserId: actorUserId,
 					reason: data.reason || "Оффлайн-синхронизация (LWW архив)",

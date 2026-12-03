@@ -16,6 +16,7 @@ import {
 } from "../../security/keyRing.js";
 import { issueStaffSession } from "../../security/staffSessionService.js";
 import { hashCredential } from "../../utils/cryptoHelper.js";
+import { safeLogError } from "../../observability/logger.js";
 import {
 	authSchemaMessage,
 	readUnderBypass,
@@ -39,7 +40,11 @@ export function registerInvitationRoutes(app: FastifyInstance): void {
 			let staffPayload: Record<string, unknown> | null = null;
 			try {
 				staffPayload = staffToken ? verifyTokenWithKeyRing(staffToken) : null;
-			} catch {
+			} catch (err: unknown) {
+				request.log.warn(
+					{ err: safeLogError(err) },
+					"Failed to verify staff token on invite create",
+				);
 				staffPayload = null;
 			}
 

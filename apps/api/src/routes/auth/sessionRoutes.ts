@@ -28,6 +28,9 @@ import {
 	DEMO_SHOWCASE_ORG_ID,
 } from "../../services/demo/deepDemoSeeder.js";
 import { demoLoginAllowed, readUnderBypass } from "./tokenHelpers.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const sessionRoutesLog = createApiLogger("sessionRoutes");
 
 const revokeAllBodySchema = z
 	.object({
@@ -87,7 +90,11 @@ function safeVerifyWithKeyRing(token: string | null): Record<string, unknown> | 
 	if (!token) return null;
 	try {
 		return verifyTokenWithKeyRing(token);
-	} catch {
+	} catch (err: unknown) {
+		sessionRoutesLog.warn(
+			{ err: safeLogError(err) },
+			"Failed to verify token with KeyRing",
+		);
 		return null;
 	}
 }

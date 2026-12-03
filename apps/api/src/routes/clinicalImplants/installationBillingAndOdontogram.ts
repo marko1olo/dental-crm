@@ -15,6 +15,9 @@ import {
 	toothStates,
 	treatmentItems,
 } from "../../db/schema.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+
+const implantBillingLog = createApiLogger("installationBillingAndOdontogram");
 
 type InstallationInput = ResolvedImplantInstallationInput;
 
@@ -78,7 +81,11 @@ export async function linkBillingAndOdontogram(
 	if (operationPriceKopecks === null && input.operationPriceKopecks !== undefined && input.operationPriceKopecks !== null) {
 		try {
 			operationPriceKopecks = BigInt(input.operationPriceKopecks);
-		} catch {
+		} catch (err: unknown) {
+			implantBillingLog.warn(
+				{ err: safeLogError(err), operationPriceKopecks: input.operationPriceKopecks },
+				"Invalid operationPriceKopecks for BigInt conversion, falling back",
+			);
 			operationPriceKopecks = null;
 		}
 	}
