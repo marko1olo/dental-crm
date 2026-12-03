@@ -11,7 +11,52 @@ import type { ClinicalProtocolCardData } from '../cards/types';
 
 type Obj = Record<string, unknown>;
 
+const TOOTH_STATE_LABELS_RU: Record<string, string> = {
+  healthy: "Здоров",
+  idle: "Интактный",
+  caries: "Кариес",
+  pulpitis: "Пульпит",
+  periodontitis: "Периодонтит",
+  filled: "Пломба",
+  filling: "Пломба",
+  crown: "Коронка",
+  implant: "Имплант",
+  missing: "Удалён",
+  root: "Корень",
+  mobility: "Подвижность",
+  treatment: "В лечении",
+  done: "Вылечен",
+};
+
 export function renderClinicalAndReActSection(tool: string, obj: Obj): React.ReactNode | null {
+  if (
+    (tool.includes('tooth') && (obj.toothNumber !== undefined || obj.newState !== undefined)) &&
+    !tool.includes('surgery') &&
+    !tool.includes('implant')
+  ) {
+    const toothNum = obj.toothNumber ?? obj.tooth ?? '—';
+    const rawState = typeof obj.newState === 'string'
+      ? obj.newState
+      : typeof obj.state === 'string'
+        ? obj.state
+        : 'updated';
+    const stateLabel = TOOTH_STATE_LABELS_RU[rawState.toLowerCase()] || rawState;
+    const isOk = obj.success !== false;
+    return (
+      <div className="p-2.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-1 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-bold text-[var(--ink)]">{`Зуб ${toothNum} · Одонтограмма`}</span>
+          <span className="px-2 py-0.5 rounded text-xs font-semibold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/25">
+            {isOk ? 'Выполнено' : 'Ошибка'}
+          </span>
+        </div>
+        <div className="text-[var(--ink)]">
+          {`Статус зафиксирован в карте: `}
+          <span className="font-semibold text-[var(--primary)]">{stateLabel}</span>
+        </div>
+      </div>
+    );
+  }
   // Surgery & Implant Passport Card
   if (
     tool.includes('surgery') ||

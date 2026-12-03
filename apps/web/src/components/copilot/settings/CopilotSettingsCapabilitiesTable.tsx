@@ -49,8 +49,10 @@ export function CopilotSettingsCapabilitiesTable({ runtimeMode }: CopilotSetting
 		runtimeMode === "web_browser"
 			? "Веб-браузер"
 			: runtimeMode === "desktop_native"
-			? "Десктоп ПК"
-			: "Планшет у кресла";
+				? "Десктоп ПК"
+				: runtimeMode === "android_capacitor"
+					? "Android-приложение"
+					: "Планшет у кресла";
 
 	const columns = useMemo<readonly DenteVirtualColumn<EnvironmentCapability>[]>(
 		() => [
@@ -78,7 +80,7 @@ export function CopilotSettingsCapabilitiesTable({ runtimeMode }: CopilotSetting
 			},
 			{
 				key: "mobile",
-				header: "Планшет",
+				header: "Android / Планшет",
 				align: "center",
 				render: (cap) => renderCapabilityStatusBadge(cap.mobile),
 			},
@@ -122,7 +124,7 @@ export function CopilotSettingsCapabilitiesTable({ runtimeMode }: CopilotSetting
 									{renderCapabilityStatusBadge(cap.desktop)}
 								</div>
 								<div className="flex flex-col items-center gap-1 text-center p-1.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)]/40">
-									<span className="text-xs font-semibold text-[var(--ink-muted)]">Планшет</span>
+									<span className="text-xs font-semibold text-[var(--ink-muted)]">Android</span>
 									{renderCapabilityStatusBadge(cap.mobile)}
 								</div>
 							</div>

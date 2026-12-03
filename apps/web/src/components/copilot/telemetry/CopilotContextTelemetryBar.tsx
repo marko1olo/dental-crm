@@ -48,15 +48,8 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 		telemetry.gatewayStatus === "local_deterministic";
 	const modelLabel =
 		settings.modelRoutingMode === "custom_byok"
-			? settings.byokModel || settings.model || "Кастомная модель"
-			: "DENTE Интеллект";
-	const latencyLabel = isLocal
-		? "<5мс"
-		: telemetry.latencyMs > 0
-			? `~${telemetry.latencyMs}мс`
-			: "<300мс";
-
-	// Threshold status
+			? settings.byokModel || settings.model || "Личный профиль"
+			: "Ассистент ДЕНТА";
 	const isSlidingWindow = tokenRatio >= 0.85;
 	const isPruning = tokenRatio >= 0.7 && !isSlidingWindow;
 	const progressColor = isSlidingWindow
@@ -127,14 +120,10 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 					"flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[var(--paper)]",
 					"border border-[var(--line)] text-xs font-semibold text-[var(--ink)] shrink-0 ml-auto sm:ml-0",
 				].join(" ")}
-				title={`Активная модель: ${
-					settings.modelRoutingMode === "custom_byok" ? settings.byokModel : "Google Gemini"
-				} • ${modelLabel}`}
+				title="Клинический ассистент"
 			>
 				<Sparkles size={11} className="text-[var(--primary)] shrink-0" />
-				<span className="hidden sm:inline">{modelLabel}</span>
-				<span className="sm:hidden">Gemini</span>
-				<span className="text-xs text-[var(--muted)] font-normal whitespace-nowrap">• {latencyLabel}</span>
+				<span>{modelLabel}</span>
 			</div>
 			{!compact && (
 				<>
@@ -172,12 +161,12 @@ export const CopilotContextTelemetryBar: React.FC<CopilotContextTelemetryBarProp
 						data-testid="copilot-gateway-status"
 					>
 						{isLocal ? (
-							<><HardDrive size={11} className="text-[var(--primary)] shrink-0" /><span className="text-[var(--ink)]">Локальный детерминированный (&lt;5мс)</span></>
+							<><HardDrive size={11} className="text-[var(--primary)] shrink-0" /><span className="text-[var(--ink)]">Локальный режим</span></>
 						) : (
 							<>
 								<Globe size={11} className="text-[var(--success)] shrink-0" />
 								<span className="text-[var(--ink)] flex items-center gap-1">
-									Облачный шлюз (Active)
+									Облачный режим
 									<span className="inline-block w-1.5 h-1.5 rounded-full bg-[var(--success)] animate-pulse" />
 								</span>
 							</>

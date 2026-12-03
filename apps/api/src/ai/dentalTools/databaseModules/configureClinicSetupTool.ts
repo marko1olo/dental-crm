@@ -228,7 +228,7 @@ export const configureClinicSetupTool: DentalToolEntry<typeof configureClinicSet
 	schema: configureClinicSetupSchema,
 	destructive: true,
 	titleRu: "Автономная настройка клиники под ключ",
-	supportedModes: ["web_browser", "desktop_native"],
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition(
 		"configure_clinic_setup",
 		"Автономная экспресс-настройка профиля клиники, кресел, врачей, смен, прайс-листа и кассы.",

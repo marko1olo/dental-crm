@@ -90,7 +90,7 @@ export const importClinicDataFileTool: DentalToolEntry<typeof importClinicDataFi
 	schema: importClinicDataFileSchema,
 	destructive: true,
 	titleRu: "Пакетный импорт данных клиники из файла",
-	supportedModes: ["web_browser", "desktop_native"],
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition("import_clinic_data_file", "Пакетная загрузка прейскуранта услуг или списка пациентов из файла CSV/JSON.", importClinicDataFileSchema),
 	handler: handleImportClinicDataFile,
 };

@@ -32,10 +32,10 @@ export const CopilotStudioToolProposalCard: React.FC<CopilotStudioToolProposalCa
       <div className="copilot-tool-execution-card mt-2.5 p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] space-y-1.5 text-[11px] opacity-80">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 font-bold text-[var(--ink)]">
-            <Check size={13} className="text-[var(--teal)]" />
+            <Check size={13} className="text-[var(--primary)]" />
             <span>{message.actionProposal.description}</span>
           </div>
-          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[var(--teal-soft)] text-[var(--teal)] border border-[var(--teal)]/25">
+          <span className="px-2 py-0.5 rounded text-xs font-bold bg-[var(--primary-soft)] text-[var(--primary)] border border-[var(--primary)]/25">
             Применено
           </span>
         </div>
@@ -54,24 +54,24 @@ export const CopilotStudioToolProposalCard: React.FC<CopilotStudioToolProposalCa
       : `Клинический протокол${toothSuffix}`;
 
   return (
-    <div className="copilot-tool-execution-card mt-2.5 p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--teal)]/30 space-y-2 text-[11px]">
-      <div className="flex items-center justify-between gap-2">
+    <div className="copilot-tool-execution-card mt-2 p-2.5 sm:p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--primary)]/30 space-y-1.5 sm:space-y-2 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 font-bold text-[var(--ink)]">
-          <Activity size={13} className="text-[var(--teal)]" />
+          <Activity size={13} className="text-[var(--primary)]" />
           <span>{actionTitle}</span>
         </div>
-        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-[var(--warn-soft)] text-[var(--warn)] border border-[var(--warn)]/25">
+        <span className="px-2 py-0.5 rounded text-xs font-bold bg-[var(--warn-soft)] text-[var(--warn)] border border-[var(--warn)]/25">
           Требуется подтверждение
         </span>
       </div>
       <div className="p-2.5 rounded-lg bg-[var(--paper)] border border-[var(--line)] text-xs space-y-1.5">
         <div className="flex items-center gap-2 text-[var(--muted)]">
-          <span className="text-[11px] font-medium text-[var(--muted)] w-14 shrink-0">Было:</span>
+          <span className="text-xs font-medium text-[var(--muted)] w-14 shrink-0">Было:</span>
           <span className="line-through opacity-75">{proposalTooth ? `Зуб ${proposalTooth}: Без патологии / Интактный` : "Без патологии / Интактный"}</span>
         </div>
         <div className="flex items-center gap-2 text-[var(--ink)] font-medium">
-          <span className="text-[11px] font-semibold text-[var(--teal)] w-14 shrink-0">Станет:</span>
-          <span className="text-[var(--teal)] font-semibold">{proposalTooth ? `Зуб ${proposalTooth}: ${message.actionProposal.description}` : message.actionProposal.description}</span>
+          <span className="text-xs font-semibold text-[var(--primary)] w-14 shrink-0">Станет:</span>
+          <span className="text-[var(--primary)] font-semibold">{proposalTooth ? `Зуб ${proposalTooth}: ${message.actionProposal.description}` : message.actionProposal.description}</span>
         </div>
       </div>
       {actionError && (
@@ -87,13 +87,13 @@ export const CopilotStudioToolProposalCard: React.FC<CopilotStudioToolProposalCa
           </DenteButton>
         </div>
       )}
-      <div className="flex items-center justify-end gap-2 pt-1">
+      <div className="flex items-center gap-2 pt-1">
         <DenteButton
           type="button"
           variant="secondary"
           size="md"
           onClick={onReject}
-          className="text-[var(--muted)] hover:text-[var(--danger)] hover:bg-[var(--danger-soft)]"
+          className="shrink-0 px-3 text-[var(--muted)] hover:text-[var(--danger)] hover:bg-[var(--danger-soft)]"
         >
           Отклонить
         </DenteButton>
@@ -103,7 +103,7 @@ export const CopilotStudioToolProposalCard: React.FC<CopilotStudioToolProposalCa
           size="md"
           data-testid="copilot-primary-apply-cta"
           onClick={() => onApply(message.actionProposal)}
-          className="copilot-primary-cta"
+          className="copilot-primary-cta flex-1 min-w-0 px-3"
           leftIcon={<Check size={14} />}
         >
           Применить в карту

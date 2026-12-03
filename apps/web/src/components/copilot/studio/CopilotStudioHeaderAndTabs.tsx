@@ -7,21 +7,32 @@ import React from "react";
 import {
   Activity,
   BookOpen,
+  Bot,
   Brain,
+  Globe,
   MessageSquare,
   Minimize2,
+  Monitor,
   Sliders,
+  Smartphone,
   Sparkles,
   X,
 } from "lucide-react";
 import { CopilotContextTelemetryBar } from "../telemetry/CopilotContextTelemetryBar";
 import type { CopilotStudioTab, StudioContextSnapshot } from "./copilotStudioHelpers";
+import type {
+  CopilotInteractionMode,
+  CopilotRuntimeEnvironment,
+} from "../../../store/copilotStore";
 import { DenteButton, DenteSegmented, type DenteSegmentedOption } from "../../ui/index.js";
 
 export interface CopilotStudioHeaderAndTabsProps {
   ctxSnapshot: StudioContextSnapshot;
   activeTab: CopilotStudioTab;
   setActiveTab: (tab: CopilotStudioTab) => void;
+  interactionMode?: CopilotInteractionMode | undefined;
+  onInteractionModeChange?: ((mode: CopilotInteractionMode) => void) | undefined;
+  runtimeMode?: CopilotRuntimeEnvironment | undefined;
   onOpenHistory: () => void;
   onOpenSettings: () => void;
   onCollapseToHud: () => void;
@@ -48,6 +59,9 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
   ctxSnapshot,
   activeTab,
   setActiveTab,
+  interactionMode = "agent",
+  onInteractionModeChange,
+  runtimeMode = "web_browser",
   onOpenHistory,
   onOpenSettings,
   onCollapseToHud,
@@ -59,6 +73,16 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
     shortLabel: tab.short,
     icon: renderTabIcon(tab.id),
   }));
+  const modeOptions: DenteSegmentedOption<CopilotInteractionMode>[] = [
+    { value: "agent", label: "Агент", icon: <Bot size={12} className="shrink-0" /> },
+    { value: "chat", label: "Чат", icon: <MessageSquare size={12} className="shrink-0" /> },
+  ];
+  const envBadge =
+    runtimeMode === "desktop_native"
+      ? { label: "ПК-станция", icon: <Monitor size={11} className="shrink-0 text-[var(--primary)]" /> }
+      : runtimeMode === "android_capacitor"
+        ? { label: "Android", icon: <Smartphone size={11} className="shrink-0 text-[var(--primary)]" /> }
+        : { label: "Браузер", icon: <Globe size={11} className="shrink-0 text-[var(--primary)]" /> };
 
   return (
     <>
@@ -68,7 +92,7 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
 
       <header
         className={[
-          "copilot-studio-header px-3 sm:px-6 py-2.5 border-b border-[var(--line)]",
+          "copilot-studio-header px-3 sm:px-6 py-2 sm:py-2.5 border-b border-[var(--line)]",
           "flex items-center justify-between gap-2 shrink-0",
         ].join(" ")}
       >
@@ -156,7 +180,7 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
         compact
       />
 
-      <div className="copilot-tabs-segmented-wrapper px-4 py-2 border-b border-[var(--line)] bg-[var(--paper)] shrink-0">
+      <div className="copilot-tabs-segmented-wrapper px-3 sm:px-4 py-1.5 sm:py-2 border-b border-[var(--line)] bg-[var(--paper)] shrink-0 space-y-1.5 sm:space-y-2">
         <DenteSegmented
           options={tabOptions}
           value={activeTab}
@@ -165,6 +189,25 @@ export const CopilotStudioHeaderAndTabs: React.FC<CopilotStudioHeaderAndTabsProp
           ariaLabel="Вкладки кабинета ДЕНТА Копайлот"
           className="copilot-tabs-segmented"
         />
+        {onInteractionModeChange && (
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <div data-testid="denta-interaction-mode-toggle" className="shrink-0">
+              <DenteSegmented
+                options={modeOptions}
+                value={interactionMode}
+                onChange={onInteractionModeChange}
+                ariaLabel="Режим работы ассистента"
+              />
+            </div>
+            <div
+              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[11px] font-medium text-[var(--ink-muted)] whitespace-nowrap shrink-0"
+              data-testid="denta-runtime-env-badge"
+            >
+              {envBadge.icon}
+              <span>{envBadge.label}</span>
+            </div>
+          </div>
+        )}
       </div>
     </>
   );

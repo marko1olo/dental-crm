@@ -109,7 +109,7 @@ export const searchServicesTool: DentalToolEntry<typeof searchServicesSchema> = 
 	name: "search_clinic_services_and_prices",
 	description: "Поиск стоматологических услуг в прейскуранте клиники и базовом каталоге процедур (коды A16.07.002, A16.07.030 и названия).",
 	schema: searchServicesSchema,
-	supportedModes: ["web_browser", "desktop_native"],
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition("search_clinic_services_and_prices", "Поиск услуг и прайса по кодам и каталогу клиники с мягким нормативным фолбеком.", searchServicesSchema),
 	handler: handleSearchServices,
 };

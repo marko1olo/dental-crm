@@ -82,7 +82,7 @@ describe("UnifiedAudioClient: State, Modes & Fallback Engine", () => {
 		client.dispose();
 	});
 
-	it("updates clinical context (patientId, visitId, adminSecret) dynamically", () => {
+	it("updates clinical context (patientId, visitId, specialty) dynamically without adminSecret", () => {
 		const client = new UnifiedAudioClient({
 			organizationId: "org-1",
 			patientId: "patient-1",
@@ -93,7 +93,6 @@ describe("UnifiedAudioClient: State, Modes & Fallback Engine", () => {
 			patientId: "patient-2",
 			visitId: "visit-2",
 			specialty: "surgery",
-			adminSecret: "secret-abc",
 		});
 		client.setDspProfile("endo_precision");
 
@@ -102,7 +101,7 @@ describe("UnifiedAudioClient: State, Modes & Fallback Engine", () => {
 		assert.strictEqual(Reflect.get(internalOptions, "patientId"), "patient-2");
 		assert.strictEqual(Reflect.get(internalOptions, "visitId"), "visit-2");
 		assert.strictEqual(Reflect.get(internalOptions, "specialty"), "surgery");
-		assert.strictEqual(Reflect.get(internalOptions, "adminSecret"), "secret-abc");
+		assert.strictEqual(Reflect.get(internalOptions, "adminSecret"), undefined);
 		assert.strictEqual(client.getDspProfile(), "endo_precision");
 
 		client.dispose();
@@ -267,7 +266,6 @@ describe("UnifiedAudioClient: State, Modes & Fallback Engine", () => {
 					resolveUnifiedAudioClientOptions({
 						preferredMode: "gemini_live",
 						specialty: "therapy",
-						adminSecret: "must-never-leak-over-ws",
 					}),
 				getState: () => "listening",
 				getMode: () => "gemini_live",

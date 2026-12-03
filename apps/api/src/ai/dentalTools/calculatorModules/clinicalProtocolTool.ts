@@ -98,7 +98,7 @@ export const generateClinicalProtocolEntryTool: DentalToolEntry<typeof generateC
 	name: "generate_clinical_protocol_entry",
 	description: "Формирование протокола приёма в Медицинской карте стоматологического пациента по стандартам СтАР, SOAP и МКБ-10 (Жалобы, Анамнез, Status Localis, Протокол лечения, Рекомендации).",
 	schema: generateClinicalProtocolSchema,
-	supportedModes: ["web_browser", "desktop_native"],
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition("generate_clinical_protocol_entry", "Генерация протокола приёма в Медицинской карте стоматологического пациента по стандартам СтАР, SOAP и МКБ-10.", generateClinicalProtocolSchema),
 	handler: handleGenerateClinicalProtocolEntry,
 };

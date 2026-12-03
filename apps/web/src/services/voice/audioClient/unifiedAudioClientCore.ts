@@ -58,7 +58,6 @@ export class UnifiedAudioClient {
 				patientId: options.patientId ?? undefined,
 				visitId: options.visitId ?? undefined,
 				specialty: options.specialty,
-				adminSecret: options.adminSecret,
 			});
 		}
 		return UnifiedAudioClient.instance;
@@ -221,7 +220,6 @@ export class UnifiedAudioClient {
 		if (context.patientId !== undefined) this.options.patientId = context.patientId;
 		if (context.visitId !== undefined) this.options.visitId = context.visitId;
 		if (context.specialty !== undefined) this.options.specialty = context.specialty;
-		if (context.adminSecret !== undefined) this.options.adminSecret = context.adminSecret ?? "";
 	}
 
 	public async start(): Promise<void> {

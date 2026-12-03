@@ -53,6 +53,31 @@ export async function runDeterministicClinicalFallback(
 		text: fallbackVerdict,
 	});
 
+	if (params.interactionMode === "chat") {
+		onEvent?.({ type: "token", text: fallbackVerdictText });
+		onEvent?.({
+			type: "done",
+			text: fallbackVerdictText,
+			toolCallsCount: recordedToolCalls.length,
+			iterations: 1,
+			compacted: hasCompacted,
+			plan: activePlan,
+		});
+		return {
+			text: fallbackVerdictText,
+			toolCalls: recordedToolCalls,
+			iterations: 1,
+			compacted: hasCompacted,
+			summary: currentSummary || undefined,
+			tokenUsage: {
+				promptTokens: 0,
+				completionTokens: estimateTextTokens(fallbackVerdictText),
+				totalTokens: estimateTextTokens(fallbackVerdictText),
+			},
+			plan: activePlan,
+		};
+	}
+
 	const toothMatch = promptText.match(/\b([1-4][1-8]|[5-8][1-5])\b/);
 	if (toothMatch?.[1]) {
 		const toothNum = parseInt(toothMatch[1], 10);

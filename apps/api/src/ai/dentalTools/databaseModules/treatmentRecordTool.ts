@@ -96,7 +96,7 @@ export const treatmentRecordTool: DentalToolEntry<typeof treatmentRecordSchema> 
 	schema: treatmentRecordSchema,
 	destructive: true,
 	titleRu: "Внесение выполненной процедуры в карту",
-	supportedModes: ["web_browser", "desktop_native"],
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition("record_treatment", "Фиксация выполненной процедуры в карте приёма.", treatmentRecordSchema),
 	handler: handleTreatmentRecord,
 };

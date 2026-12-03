@@ -67,7 +67,7 @@ export const translatePatientComplaintTool: DentalToolEntry<typeof translatePati
 	name: "translate_patient_complaint",
 	description: "Перевод просторечных жалоб пациента в клинические медицинские формулировки и вероятные коды МКБ-10.",
 	schema: translatePatientComplaintSchema,
-	supportedModes: ["web_browser", "desktop_native"],
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition("translate_patient_complaint", "Клинический переводчик жалоб пациента в медицинские формулировки и МКБ-10.", translatePatientComplaintSchema),
 	handler: handleTranslatePatientComplaint,
 };

@@ -96,7 +96,7 @@ export const getPatientEmrTool: DentalToolEntry<typeof getPatientEmrSchema> = {
 	name: "get_patient_emr_and_odontogram",
 	description: "Запрос реальной электронной медицинской карты (ЭМК), аллергостатуса и зубной формулы (FDI) пациента из PostgreSQL 18.",
 	schema: getPatientEmrSchema,
-	supportedModes: ["web_browser", "desktop_native"],
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition("get_patient_emr_and_odontogram", "Получение данных медицинской карты, аллергий и одонтограммы пациента.", getPatientEmrSchema),
 	handler: handleGetPatientEmr,
 };

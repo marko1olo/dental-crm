@@ -48,7 +48,6 @@ export interface UnifiedAudioContextUpdate {
 	patientId?: string | null | undefined;
 	visitId?: string | null | undefined;
 	specialty?: string | undefined;
-	adminSecret?: string | null | undefined;
 }
 
 export interface UnifiedAudioClientOptions {
@@ -58,7 +57,6 @@ export interface UnifiedAudioClientOptions {
 	visitId?: string | null | undefined;
 	specialty?: string | undefined;
 	language?: string | undefined;
-	adminSecret?: string | null | undefined;
 	source?: "visit" | "copilot" | "consultation" | "notes" | string | undefined;
 	filterOptions?: DentalNoiseFilterOptions | undefined;
 	vadOptions?: VadOptions | undefined;
@@ -98,7 +96,6 @@ export interface InternalUnifiedAudioClientOptions {
 	source: string;
 	specialty: string;
 	language: string;
-	adminSecret: string;
 	filterOptions: DentalNoiseFilterOptions;
 	vadOptions: VadOptions;
 	autoFallback: boolean;
@@ -138,7 +135,6 @@ export function resolveUnifiedAudioClientOptions(
 		source: options.source ?? (options.visitId ? "visit" : "copilot"),
 		specialty: options.specialty ?? "therapy",
 		language: options.language ?? "ru",
-		adminSecret: options.adminSecret ?? "",
 		filterOptions: options.filterOptions ?? {
 			...DEFAULT_UNIFIED_FILTER_OPTIONS,
 		},

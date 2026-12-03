@@ -77,6 +77,7 @@ export interface ChairsideCopilotHUDProps {
   readonly patientId?: string | undefined;
   readonly visitId?: string | undefined;
   readonly chairId?: string | undefined;
+  readonly cabinetNumber?: string | undefined;
   readonly patientName?: string | undefined;
   readonly patientAllergies?: readonly string[] | undefined;
   readonly patientSomaticHistory?: readonly string[] | undefined;

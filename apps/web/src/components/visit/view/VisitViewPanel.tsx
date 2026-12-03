@@ -3,6 +3,7 @@ import { VisitViewHeader } from "./VisitViewHeader";
 import { VisitTabNav } from "./VisitTabNav";
 import { VisitTabContent } from "./VisitTabContent";
 import { VisitActionFooter } from "./VisitActionFooter";
+import { AmbientVisitBar } from "../../copilot/AmbientVisitBar";
 import type { useVisitViewState } from "./useVisitViewState";
 
 export interface VisitViewPanelProps {
@@ -50,6 +51,13 @@ export function VisitViewPanel({ s }: VisitViewPanelProps) {
 					setIsPrescriptionModalOpen={s.setIsPrescriptionModalOpen}
 					onOpenVisiographComparison={() => s.setIsVisiographComparisonModalOpen(true)}
 					setIsVisiographComparisonModalOpen={s.setIsVisiographComparisonModalOpen}
+				/>
+				<AmbientVisitBar
+					patientId={s.activePatient?.id}
+					visitId={s.activeAppointment?.id}
+					specialty={s.activeDoctor?.specialty}
+					updateVisitNoteField={s.updateVisitNoteField}
+					setToothState={s.setToothState}
 				/>
 				<VisitTabNav activeTab={s.visitSubViewTab} onTabChange={s.handleTabChange} />
 			</header>

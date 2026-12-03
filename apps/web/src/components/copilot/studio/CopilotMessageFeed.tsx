@@ -36,6 +36,14 @@ export interface CopilotMessageFeedProps {
   messagesEndRef: React.RefObject<HTMLDivElement | null>;
 }
 
+function formatVisibleAssistantText(text: string): string {
+  if (!text) return "";
+  if (text.includes("[СУВЕРЕННЫЙ EBM КЛИНИЧЕСКИЙ ДВИЖОК")) {
+    return "Локальный ассистент приёма: изменения зубной формулы и протокола готовы к сохранению в карту пациента.";
+  }
+  return text.replace(/в локальной БД PostgreSQL 18/gi, "в электронной карте пациента");
+}
+
 export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
   messages,
   activeTooth,
@@ -61,7 +69,7 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
   const lastMsgId = messages[messages.length - 1]?.id;
 
   return (
-    <div className="copilot-chat-messages-container flex-1 overflow-y-auto px-5 py-3.5 space-y-3">
+    <div className="copilot-chat-messages-container flex-1 overflow-y-auto px-3 sm:px-5 py-2 sm:py-3.5 space-y-2 sm:space-y-2.5">
       <CopilotVisitClinicalDigest
         activeTooth={activeTooth}
         patientId={patientId}
@@ -79,7 +87,7 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
         <div key={m.id} className={`flex flex-col ${m.role === "user" ? "items-end" : "items-start"}`}>
           <div
             className={[
-              "copilot-message-bubble max-w-[92%] p-3.5 rounded-2xl text-xs leading-relaxed",
+              "copilot-message-bubble max-w-full sm:max-w-[92%] p-2.5 sm:p-3.5 rounded-2xl text-xs leading-relaxed",
               m.role === "user"
                 ? "copilot-message-user bg-[var(--paper-soft)] border border-[var(--line)] text-[var(--ink)]"
                 : "copilot-message-assistant bg-[var(--paper)] border border-[var(--line)] shadow-sm text-[var(--ink)]",
@@ -98,7 +106,7 @@ export const CopilotMessageFeed: React.FC<CopilotMessageFeedProps> = ({
               </div>
             )}
             <p className="whitespace-pre-wrap m-0">
-              {m.text || (isStreaming ? "Формирование ответа..." : "")}
+              {formatVisibleAssistantText(m.text) || (isStreaming ? "Формирование ответа..." : "")}
               {isStreaming && showTypingAnimation !== false && m.id === lastMsgId && m.role === "assistant" && (
                 <span className="copilot-typing-cursor inline-block w-1.5 h-3 bg-[var(--primary)] animate-pulse ml-1 align-middle" />
               )}

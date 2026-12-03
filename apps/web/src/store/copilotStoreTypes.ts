@@ -11,7 +11,13 @@ export type AiSpeedMode = "turbo" | "deep_reasoning";
 export type ModelRoutingMode = "server_managed" | "custom_byok";
 export type ClinicalSpecialization = "therapy" | "orthopedics" | "surgery" | "orthodontics" | "perio" | "pediatric";
 export type DiaryTemplate = "soap" | "treatment_diary" | "clinical_protocol" | "express";
-export type CopilotRuntimeEnvironment = "web_browser" | "desktop_native" | "chairside_tablet" | "mobile_tablet";
+export type CopilotRuntimeEnvironment =
+	| "web_browser"
+	| "desktop_native"
+	| "android_capacitor"
+	| "chairside_tablet"
+	| "mobile_tablet";
+export type CopilotInteractionMode = "agent" | "chat";
 export type WebSpeechSensitivity = "high" | "normal" | "low";
 export type SpeechEngine = "gemini_live" | "whisper" | "web_speech";
 
@@ -81,6 +87,7 @@ export interface CopilotSettings {
 	clinicalSpecialization: ClinicalSpecialization; diaryTemplate: DiaryTemplate;
 	customDoctorInstructions: string; granularPermissions: GranularAgentPermissions;
 	temperature: number; contextLimitTokens?: number | undefined; runtimeMode: CopilotRuntimeEnvironment;
+	interactionMode?: CopilotInteractionMode | undefined;
 	speechEngine?: SpeechEngine | undefined; autoSaveDrafts: boolean; webSpeechSensitivity: WebSpeechSensitivity;
 	maskPhiData: boolean; apiKeyMasked?: string | undefined; globalDictationHotkey: string;
 	autoMicOnAppointmentOpen: boolean; localDropzonePath: string; gloveModeTouchTarget: boolean;

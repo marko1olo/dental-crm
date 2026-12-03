@@ -211,6 +211,7 @@ describe("SOTA AI Agent System & Open-Source Architecture Parity", () => {
 		}));
 
 		const html = renderToString(<CopilotContextTelemetryBar activeTooth={16} />);
-		assert.ok(html.includes("DENTE Интеллект") && (html.includes("&lt;300мс") || html.includes("<300мс") || html.includes("300мс")), "Must render dynamic server-managed intelligence badge");
+		assert.ok(html.includes("Ассистент ДЕНТА"), "Must render clean human-readable assistant badge");
+		assert.ok(!/(300мс|50мс|Gemini|Speech-to-Text|ReAct|WebSocket)/i.test(html), "Must not leak internal engine/latency jargon");
 	});
 });

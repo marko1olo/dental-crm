@@ -19,9 +19,12 @@ import {
 import { useAppStore } from "../store/appStore";
 import { useCopilotStore } from "../store/copilotStore";
 import { fetchSpeechGatewayHealth } from "../store/copilotSessionApi";
-import { useSettingsStore } from "../store/settingsStore";
 import { showToast } from "../components/GlobalToast";
 import { logger } from "../utils/logger";
+
+function isSpeechProviderRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 export interface SpeechGatewayHealthSummary {
 	checked: boolean;
@@ -98,9 +101,6 @@ export function useUnifiedDictation(
 	const dashboard = useAppStore((state) => state.dashboard);
 	const copilotSpeechEngine = useCopilotStore((state) => state.settings.speechEngine);
 	const copilotSpeechSensitivity = useCopilotStore((state) => state.settings.webSpeechSensitivity);
-	const clinicalAdminSecretSession = useSettingsStore(
-		(state) => state.clinicalAdminSecretSession,
-	);
 	const effectivePreferredMode = options.preferredMode ?? mapCopilotEngineToAudioMode(copilotSpeechEngine);
 
 	const [state, setState] = useState<UnifiedAudioState>("idle");
@@ -128,7 +128,9 @@ export function useUnifiedDictation(
 		let cancelled = false;
 		void fetchSpeechGatewayHealth().then((report) => {
 			if (cancelled || !report) return;
-			const providers = Array.isArray(report.providers) ? (report.providers as Array<Record<string, unknown>>) : [];
+			const providers = Array.isArray(report.providers)
+				? report.providers.filter(isSpeechProviderRecord)
+				: [];
 			const gemini = providers.find((p) => String(p.providerId || "").includes("gemini"));
 			const whisper = providers.find((p) => String(p.providerId || "").includes("whisper") || String(p.providerId || "").includes("groq"));
 			const geminiReady = Boolean(gemini && (gemini.healthLevel === "ready" || gemini.safeToUseInVisit));
@@ -187,7 +189,6 @@ export function useUnifiedDictation(
 			patientId: targetPatientId,
 			visitId: targetVisitId,
 			specialty: options.specialty ?? "therapy",
-			adminSecret: clinicalAdminSecretSession.trim() || undefined,
 			vadOptions: mapSensitivityToVad(copilotSpeechSensitivity),
 			autoFallback: options.autoFallback ?? true,
 		};
@@ -251,7 +252,6 @@ export function useUnifiedDictation(
 		targetOrgId,
 		targetPatientId,
 		targetVisitId,
-		clinicalAdminSecretSession,
 		effectivePreferredMode,
 		copilotSpeechSensitivity,
 		options.specialty,
@@ -264,13 +264,11 @@ export function useUnifiedDictation(
 			clientRef.current.updateContext({
 				patientId: targetPatientId,
 				visitId: targetVisitId,
-				adminSecret: clinicalAdminSecretSession.trim() || undefined,
 			});
 		}
 	}, [
 		targetPatientId,
 		targetVisitId,
-		clinicalAdminSecretSession,
 	]);
 
 	const startDictation = useCallback(

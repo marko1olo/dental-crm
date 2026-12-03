@@ -107,7 +107,7 @@ export const chairsideEmergencyTool: DentalToolEntry<typeof chairsideEmergencySc
 	name: "chairside_emergency_rescue",
 	description: "Экспресс-протоколы экстренной помощи у кресла: анафилактический шок (адреналин 0.5 мг в/м в бедро), гипохлоритная авария, облом инструмента в канале, перфорация корня (МТА).",
 	schema: chairsideEmergencySchema,
-	supportedModes: ["web_browser", "desktop_native"],
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition("chairside_emergency_rescue", "Протоколы неотложной помощи: анафилаксия, гипохлоритная авария, облом эндофайла, перфорация корня.", chairsideEmergencySchema),
 	handler: handleChairsideEmergency,
 };

@@ -242,12 +242,18 @@ export async function executeDentalTool(
 
 	// Проверка доступности в текущем профиле рантайма
 	if (!entry.supportedModes.includes(currentMode)) {
+		const isAndroid = currentMode === "android_capacitor";
 		return {
 			success: false,
 			code: "DESKTOP_DENIED",
-			error: `Отказ: данная операция ('${toolName}') доступна только в режиме локальной станции врача (DENTE Desktop / EXE на Windows). В облачном браузере доступно управление CRM и клиническими протоколами.`,
-			suggestion: "В браузере используйте инструменты медицинской карты, одонтограммы и прейскуранта; системные операции ПК доступны в DENTE Desktop.",
+			error: isAndroid
+				? `Отказ: операция рабочей станции Windows ('${toolName}') недоступна в мобильном приложении Android. В Android доступны медкарта, одонтограмма, расписание и прейскурант.`
+				: `Отказ: данная операция ('${toolName}') доступна только в режиме локальной станции врача (DENTE Desktop / EXE на Windows). В облачном браузере доступно управление CRM и клиническими протоколами.`,
+			suggestion: isAndroid
+				? "На Android используйте клинические инструменты ЭМК, одонтограммы, расписания и счетов."
+				: "В браузере используйте инструменты медицинской карты, одонтограммы и прейскуранта; системные операции ПК доступны в DENTE Desktop.",
 			availableInWeb: false,
+			availableInAndroid: false,
 			recoverable: true,
 		};
 	}

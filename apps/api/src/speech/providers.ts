@@ -27,7 +27,7 @@ export const speechProviders: SpeechProvider[] = [
 	},
 	{
 		id: "google_speech",
-		title: "Google Cloud Speech-to-Text (Gemini Audio)",
+		title: "Google Gemini Live Audio",
 		status: "needs_server_key",
 		mode: "server_upload",
 		recommendedFor: [

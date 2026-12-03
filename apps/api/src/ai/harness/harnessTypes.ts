@@ -105,6 +105,7 @@ export interface AgentHarnessParams {
 	messages: AgentRouterChatMessage[];
 	context: DentalToolContext;
 	runtimeMode?: AgentRuntimeMode | undefined;
+	interactionMode?: "agent" | "chat" | undefined;
 	client?: AgentRouterClient | undefined;
 	maxIterations?: number | undefined;
 	stream?: boolean | undefined;

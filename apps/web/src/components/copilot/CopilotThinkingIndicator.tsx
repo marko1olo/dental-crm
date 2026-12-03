@@ -59,7 +59,7 @@ export function CopilotThinkingIndicator({
 	if (!isThinking) return null;
 
 	const elapsedSec = Number((elapsedMs / 1000).toFixed(1));
-	const durationText = elapsedMs < 1000 ? `${elapsedMs} мс` : `${elapsedSec} с`;
+	const durationText = `${elapsedSec} с`;
 	const phaseType: ClinicalPhaseType = currentToolName || (phaseOverride && phaseOverride.toLowerCase().includes("инструмент"))
 		? "tool_call"
 		: phaseOverride?.toLowerCase().includes("синтез")
@@ -91,48 +91,48 @@ export function CopilotThinkingIndicator({
 				</div>
 				<div className="flex items-center gap-1.5 shrink-0">
 					<span className="px-1.5 py-0.5 rounded text-xs font-bold bg-[var(--primary)]/15 text-[var(--primary)] border border-[var(--primary)]/20">
-						{speedMode === "turbo" ? "Турбо-поток" : "Консилиум CoT"}
+						{speedMode === "turbo" ? "Быстрый поток" : "Консилиум"}
 					</span>
 					<ChevronDown size={13} className={`text-[var(--muted)] transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}`} />
 				</div>
 			</DenteButton>
 
-			<div className="px-2.5 py-1 border-t border-[var(--line)]/40 bg-[var(--paper)]/60 flex items-center gap-1.5 text-[10px]">
-				<span className={`flex items-center gap-1 px-1.5 py-0.5 rounded ${phaseType === "thinking" ? "bg-[var(--teal,#0d9488)] text-white font-bold" : "text-[var(--teal,#0d9488)] font-semibold"}`}>{phaseType !== "thinking" ? <Check size={10} className="stroke-[2.5]" /> : <Brain size={10} />}<span>Размышление</span></span>
+			<div className="px-2.5 py-1 border-t border-[var(--line)]/40 bg-[var(--paper)]/60 flex items-center gap-1.5 text-xs">
+				<span className={`flex items-center gap-1 px-1.5 py-0.5 rounded ${phaseType === "thinking" ? "bg-[var(--primary)] text-[var(--primary-fg)] font-bold" : "text-[var(--primary)] font-semibold"}`}>{phaseType !== "thinking" ? <Check size={10} className="stroke-[2.5]" /> : <Brain size={10} />}<span>Размышление</span></span>
 				<span className="text-[var(--muted)]">›</span>
-				<span className={`flex items-center gap-1 px-1.5 py-0.5 rounded ${phaseType === "tool_call" ? "bg-[var(--teal,#0d9488)] text-white font-bold animate-pulse" : "text-[var(--teal,#0d9488)] font-semibold"}`}><Wrench size={10} /><span>Инструменты</span></span>
+				<span className={`flex items-center gap-1 px-1.5 py-0.5 rounded ${phaseType === "tool_call" ? "bg-[var(--primary)] text-[var(--primary-fg)] font-bold animate-pulse" : "text-[var(--primary)] font-semibold"}`}><Wrench size={10} /><span>Инструменты</span></span>
 				<span className="text-[var(--muted)]">›</span>
-				<span className={`flex items-center gap-1 px-1.5 py-0.5 rounded ${phaseType === "synthesis" ? "bg-[var(--teal,#0d9488)] text-white font-bold animate-pulse" : "text-[var(--muted)]"}`}><Sparkles size={10} /><span>Синтез</span></span>
-				<span className="ml-auto font-mono text-[9px] text-[var(--muted)] flex items-center gap-1"><Terminal size={9} /><span>{durationText}</span></span>
+				<span className={`flex items-center gap-1 px-1.5 py-0.5 rounded ${phaseType === "synthesis" ? "bg-[var(--primary)] text-[var(--primary-fg)] font-bold animate-pulse" : "text-[var(--muted)]"}`}><Sparkles size={10} /><span>Синтез</span></span>
+				<span className="ml-auto font-mono text-xs text-[var(--muted)] flex items-center gap-1"><Terminal size={9} /><span>{durationText}</span></span>
 			</div>
 
-			<div className="px-2.5 py-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[10px] border-t border-[var(--line)]/30">
+			<div className="px-2.5 py-1.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar text-xs border-t border-[var(--line)]/30">
 				{activeTooth ? (
-					<span className="px-1.5 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)] text-[var(--teal,#0d9488)] font-medium whitespace-nowrap flex items-center gap-1">
+					<span className="px-1.5 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)] text-[var(--primary)] font-medium whitespace-nowrap flex items-center gap-1">
 						<Check size={9} className="stroke-[2.5]" />
 						<span>{`FDI ${activeTooth}`}</span>
 					</span>
 				) : null}
 				{icd10Code ? (
-					<span className="px-1.5 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)] text-[var(--teal,#0d9488)] font-medium whitespace-nowrap flex items-center gap-1">
+					<span className="px-1.5 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)] text-[var(--primary)] font-medium whitespace-nowrap flex items-center gap-1">
 						<Check size={9} className="stroke-[2.5]" />
 						<span>{`МКБ-10 ${icd10Code}`}</span>
 					</span>
 				) : null}
-				<span className="ml-auto inline-flex items-center gap-1 text-[var(--teal,#0d9488)] shrink-0 font-medium text-[10px]">
+				<span className="ml-auto inline-flex items-center gap-1 text-[var(--primary)] shrink-0 font-medium text-xs">
 					<span>Печатает</span>
 					<span className="inline-flex gap-0.5 items-center">
-						<span className="w-1 h-1 rounded-full bg-[var(--teal,#0d9488)] animate-pulse" />
-						<span className="w-1 h-1 rounded-full bg-[var(--teal,#0d9488)] animate-pulse [animation-delay:150ms]" />
-						<span className="w-1 h-1 rounded-full bg-[var(--teal,#0d9488)] animate-pulse [animation-delay:300ms]" />
+						<span className="w-1 h-1 rounded-full bg-[var(--primary)] animate-pulse" />
+						<span className="w-1 h-1 rounded-full bg-[var(--primary)] animate-pulse [animation-delay:150ms]" />
+						<span className="w-1 h-1 rounded-full bg-[var(--primary)] animate-pulse [animation-delay:300ms]" />
 					</span>
 				</span>
 			</div>
 
 			<div className="sr-only" data-testid="copilot-thought-log">{resolvedThought}</div>
 			{showThinkingProcess && isExpanded && (
-				<div className="p-2.5 pt-2 border-t border-[var(--teal,#0d9488)]/15 bg-[var(--paper,#ffffff)]/80">
-					<div className="p-2 rounded bg-[var(--paper-soft,#f4f7f6)] border border-[var(--line)] text-[11px] font-mono leading-relaxed text-[var(--ink)] whitespace-pre-wrap max-h-40 overflow-y-auto">
+				<div className="p-2.5 pt-2 border-t border-[var(--primary)]/15 bg-[var(--paper)]/80">
+					<div className="p-2 rounded bg-[var(--paper-soft)] border border-[var(--line)] text-[11px] font-mono leading-relaxed text-[var(--ink)] whitespace-pre-wrap max-h-40 overflow-y-auto">
 						{resolvedThought}
 					</div>
 				</div>

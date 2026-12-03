@@ -47,6 +47,27 @@ export function detectRuntimeEnvironment(): CopilotRuntimeEnvironment {
 	) {
 		return "desktop_native";
 	}
+	const capObj = Reflect.get(window, "Capacitor");
+	const capIsNativeFn =
+		typeof capObj === "object" && capObj !== null
+			? Reflect.get(capObj, "isNativePlatform")
+			: undefined;
+	const capIsNative =
+		typeof capIsNativeFn === "function" ? Boolean(capIsNativeFn.call(capObj)) : false;
+	const capGetPlatformFn =
+		typeof capObj === "object" && capObj !== null
+			? Reflect.get(capObj, "getPlatform")
+			: undefined;
+	const capPlatform =
+		typeof capGetPlatformFn === "function" ? String(capGetPlatformFn.call(capObj)) : "";
+	if (
+		(capIsNative && (capPlatform === "android" || ua.includes("android"))) ||
+		hasFlag("denteAndroidApp") ||
+		ua.includes("capacitor") ||
+		(ua.includes("android") && ua.includes("; wv)"))
+	) {
+		return "android_capacitor";
+	}
 	const isCoarse = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
 	const isTouch = (typeof navigator !== "undefined" && Boolean(navigator.maxTouchPoints && navigator.maxTouchPoints > 0)) || ("ontouchstart" in window);
 	const viewportWidth = typeof window.innerWidth === "number" ? window.innerWidth : 0;
@@ -86,6 +107,7 @@ export const DEFAULT_SETTINGS: CopilotSettings = {
 	temperature: 0.2,
 	contextLimitTokens: 32768,
 	runtimeMode: detectRuntimeEnvironment(),
+	interactionMode: "agent",
 	// Браузер и Голос (Web Speech, 152-ФЗ)
 	speechEngine: "gemini_live",
 	autoSaveDrafts: true,
@@ -156,6 +178,7 @@ export function buildRemoteSettingsPayload(next: CopilotSettings): Record<string
 		screenWakeLock: next.screenWakeLock,
 		hapticFeedbackEnabled: next.hapticFeedbackEnabled,
 		runtimeMode: next.runtimeMode,
+		...(next.interactionMode ? { interactionMode: next.interactionMode } : {}),
 		...(next.pinnedThreadIds ? { pinnedThreadIds: next.pinnedThreadIds } : {}),
 	};
 }

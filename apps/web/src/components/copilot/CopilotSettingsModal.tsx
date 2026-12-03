@@ -208,6 +208,8 @@ export function CopilotSettingsModal({ isOpen, embedded = false, onClose, onOpen
 						<span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)]">
 							{runtimeMode === "desktop_native" ? (
 								<><Monitor size={13} className="text-[var(--primary)]" /><span>Рабочая станция ОС</span></>
+							) : runtimeMode === "android_capacitor" ? (
+								<><Smartphone size={13} className="text-[var(--primary)]" /><span>Android-приложение</span></>
 							) : runtimeMode === "mobile_tablet" ? (
 								<><Smartphone size={13} className="text-[var(--primary)]" /><span>Смартфон</span></>
 							) : isChairside ? (

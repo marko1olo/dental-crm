@@ -153,7 +153,7 @@ export const updateToothStatusTool: DentalToolEntry<typeof updateToothStatusSche
 	schema: updateToothStatusSchema,
 	destructive: true,
 	titleRu: "Обновление статуса зуба в одонтограмме",
-	supportedModes: ["web_browser", "desktop_native"],
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition("update_tooth_status", "Обновление клинического статуса зуба в одонтограмме пациента.", updateToothStatusSchema),
 	handler: handleUpdateToothStatus,
 };

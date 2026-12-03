@@ -17,6 +17,7 @@ import {
 import { VisitSpecialtyFocus } from "./VisitSpecialtyFocus";
 import { ClinicalTasksPanel } from "../../ClinicalTasksPanel";
 import { MobileBottomSheet } from "../mobile/MobileBottomSheet";
+import { AmbientVisitBar } from "../copilot/AmbientVisitBar";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui";
 import type {
@@ -52,8 +53,15 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
         onPrevStep={ws.handlePrevStep} testId={testId}
       />
 
-      <div className="px-3 pt-2">
+      <div className="px-3 pt-2 space-y-2">
         <VisitSpecialtyFocus compact activePatient={activePatient} activeDoctor={props.activeDoctor} />
+        <AmbientVisitBar
+          compactMobile
+          patientId={activePatient?.id}
+          visitId={activeAppointment?.id}
+          updateVisitNoteField={updateVisitNoteField}
+          setToothState={setToothState}
+        />
       </div>
 
       <ChairsideStepNav
@@ -63,29 +71,26 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
 
       <main className="mobile-chairside-content" data-testid={`${testId}-main-content`}>
         {ws.currentStep !== "checkout" && (
-          <>
-            <DenteButton
-              type="button"
-              variant="secondary"
-              size="lg"
-              onClick={ws.onApplyChairsideNorm}
-              className={`mobile-chairside-norm-btn w-full justify-between ${ws.isNormApplied ? "is-applied" : ""}`}
-              data-testid={`${testId}-norm-btn`}
-            >
-              <span className="flex items-center gap-2.5">
-                <CheckCircle2 className="w-5 h-5 shrink-0 text-[var(--primary)]" />
+          <DenteButton
+            type="button"
+            variant="secondary"
+            size="lg"
+            onClick={ws.onApplyChairsideNorm}
+            className={`mobile-chairside-norm-btn w-full justify-start text-left ${ws.isNormApplied ? "is-applied" : ""}`}
+            data-testid={`${testId}-norm-btn`}
+          >
+            <span className="flex items-center gap-3 w-full text-left min-w-0">
+              <CheckCircle2 className="w-5 h-5 shrink-0 text-[var(--primary)]" />
+              <span className="flex flex-col items-start text-left min-w-0 leading-tight">
                 <span className="text-[15px] font-bold">
                   {ws.isNormApplied ? "Норма внесена" : "Соматически здоров / Норма"}
                 </span>
+                <span className="text-[12px] text-[var(--muted)] font-medium mt-0.5">
+                  Внести в карту
+                </span>
               </span>
-              <span className="text-[12px] text-[var(--muted)] font-medium">Внести в карту</span>
-            </DenteButton>
-
-            <ChairsideSmartMicrophone
-              isRecording={ws.isRecording} onToggleRecording={ws.toggleVoiceRecording}
-              onAppendPhrase={ws.appendQuickPhrase} recognizedSnippet={ws.recognizedVoiceSnippet} testId={testId}
-            />
-          </>
+            </span>
+          </DenteButton>
         )}
 
         <ChairsideProtocolsSection
@@ -97,6 +102,13 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
           onRemoveBillingItem={ws.removeBillingItem} isCheckoutSheetOpen={ws.isCheckoutSheetOpen}
           onCloseCheckoutSheet={() => ws.setIsCheckoutSheetOpen(false)} onConfirmCheckout={ws.executeFinalCheckout} testId={testId}
         />
+
+        {ws.currentStep !== "checkout" && (
+          <ChairsideSmartMicrophone
+            isRecording={ws.isRecording} onToggleRecording={ws.toggleVoiceRecording}
+            onAppendPhrase={ws.appendQuickPhrase} recognizedSnippet={ws.recognizedVoiceSnippet} testId={testId}
+          />
+        )}
 
         {activePatient?.id ? (
           <div className="mt-4 pb-24 px-1" data-testid="mobile-chairside-tasks-section">
@@ -173,16 +185,20 @@ export const MobileChairsideVisitWorkspace: React.FC<MobileChairsideVisitWorkspa
             variant="secondary"
             size="lg"
             onClick={ws.onApplyChairsideNorm}
-            className={`mobile-chairside-norm-btn w-full justify-between ${ws.isNormApplied ? "is-applied" : ""}`}
+            className={`mobile-chairside-norm-btn w-full justify-start text-left ${ws.isNormApplied ? "is-applied" : ""}`}
             data-testid={`${testId}-diary-sheet-norm-btn`}
           >
-            <span className="flex items-center gap-2.5">
+            <span className="flex items-center gap-3 w-full text-left min-w-0">
               <CheckCircle2 className="w-5 h-5 shrink-0 text-[var(--primary)]" />
-              <span className="text-[14px] font-bold">
-                {ws.isNormApplied ? "Норма внесена" : "Соматически здоров / Норма"}
+              <span className="flex flex-col items-start text-left min-w-0 leading-tight">
+                <span className="text-[14px] font-bold">
+                  {ws.isNormApplied ? "Норма внесена" : "Соматически здоров / Норма"}
+                </span>
+                <span className="text-[11px] text-[var(--muted)] font-medium mt-0.5">
+                  Внести в карту
+                </span>
               </span>
             </span>
-            <span className="text-[11px] text-[var(--muted)] font-medium">Внести в карту</span>
           </DenteButton>
 
           {/* Passive Non-blocking Allergy Warning (Mandates 8e, 8y) */}

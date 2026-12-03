@@ -87,7 +87,7 @@ export const compareDentalMaterialsTool: DentalToolEntry<typeof compareDentalMat
 	name: "compare_dental_materials",
 	description: "Сравнительный доказательный анализ стоматологических материалов (Bulk Fill против послойного композита, биокерамика против AH Plus, диоксид циркония против e.max, СИЦ).",
 	schema: compareDentalMaterialsSchema,
-	supportedModes: ["web_browser", "desktop_native"],
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition("compare_dental_materials", "Сравнительный анализ стоматологических материалов под клинический случай.", compareDentalMaterialsSchema),
 	handler: handleCompareDentalMaterials,
 };

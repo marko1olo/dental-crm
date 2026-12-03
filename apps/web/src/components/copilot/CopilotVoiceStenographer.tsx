@@ -234,8 +234,8 @@ export const CopilotVoiceStenographer: React.FC<CopilotVoiceStenographerProps> =
               {patientName} {activeTooth ? `• Зуб ${activeTooth}` : ""}
               {" • "}
               {activeAudioMode === "browser_speech" || (speechHealth.checked && !speechHealth.cloudReady)
-                ? "Браузерный резерв"
-                : speechHealth.activeProviderLabel}
+                ? "Локальная диктовка"
+                : "Диктовка готова"}
             </p>
           </div>
         </div>

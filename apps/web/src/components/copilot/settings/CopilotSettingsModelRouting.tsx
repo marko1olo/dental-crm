@@ -14,7 +14,7 @@ import { DenteButton } from "../../ui/index.js";
 
 export const MODERN_BYOK_MODELS: Array<{ id: string; provider: AiProvider; label: string; note: string }> = [
 	{ id: "gemini-3.6-flash", provider: "gemini", label: "Gemini 3.6 Flash", note: "Основной клинический интеллект" },
-	{ id: "gemini-3.5-flash-lite", provider: "gemini", label: "Gemini 3.5 Flash-Lite", note: "Быстрый отклик у кресла (<300 мс)" },
+	{ id: "gemini-3.5-flash-lite", provider: "gemini", label: "Gemini 3.5 Flash-Lite", note: "Быстрый отклик у кресла" },
 	{ id: "gemini-3.8-flash", provider: "gemini", label: "Gemini 3.8 Flash", note: "Глубокий клинический анализ и КЛКТ" },
 	{ id: "gemini-3.5-flash", provider: "gemini", label: "Gemini 3.5 Flash", note: "Сбалансированный клинический анализ" },
 	{ id: "claude-3-5-sonnet", provider: "anthropic", label: "Claude 3.5 Sonnet", note: "Аналитическая модель Anthropic" },
@@ -23,8 +23,8 @@ export const MODERN_BYOK_MODELS: Array<{ id: string; provider: AiProvider; label
 ];
 
 export const SERVER_MANAGED_TIERS = [
-	{ id: "smart_flash", title: "Основной клинический профиль (Gemini)", badge: "Основной", note: "Глубокий клинический анализ, томография КЛКТ, дифдиагноз, хирургия, протоколы.", icon: Sparkles },
-	{ id: "chairside_lite", title: "Быстрый профиль у кресла (Gemini Lite)", badge: "<300 мс", note: "Мгновенный отклик у кресла врача для разметки зубной формулы и заметок.", icon: Zap },
+	{ id: "smart_flash", title: "Основной клинический профиль", badge: "Основной", note: "Глубокий клинический анализ, томография КЛКТ, дифдиагноз, хирургия, протоколы.", icon: Sparkles },
+	{ id: "chairside_lite", title: "Быстрый профиль у кресла", badge: "У кресла", note: "Мгновенный отклик у кресла врача для разметки зубной формулы и заметок.", icon: Zap },
 	{ id: "local_fallback", title: "Локальный клинический словарь", badge: "Офлайн 100%", note: "Автономная работа без интернета на базе клинических стандартов.", icon: HardDrive },
 ];
 

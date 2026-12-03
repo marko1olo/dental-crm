@@ -45,9 +45,9 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
   const analyserNode = streamManager?.getAnalyserNode() ?? null;
   const isFallback =
     audioMode === "browser_speech" || (speechHealth.checked && !speechHealth.cloudReady);
-  const engineLabel = isFallback
-    ? "Браузерный резерв (Web Speech)"
-    : speechHealth.activeProviderLabel || "Gemini Live";
+  const voiceStatusTitle = isFallback
+    ? "Голосовой ввод (локальный режим)"
+    : "Голосовой ввод (диктовка готова)";
 
   return (
     <>
@@ -59,7 +59,9 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
           <div className="copilot-voice-status flex items-center gap-2.5 text-[var(--primary)] font-semibold min-w-0">
             <Mic size={15} className="shrink-0" />
             <div className="min-w-0">
-              <div className="truncate">Идёт распознавание речи ({engineLabel})</div>
+              <div className="truncate">
+                {isFallback ? "Локальная голосовая запись..." : "Идёт голосовая запись..."}
+              </div>
               {speechHealth.fallbackReason && (
                 <div className="text-[10px] font-normal text-[var(--muted)] truncate">
                   {speechHealth.fallbackReason}
@@ -128,11 +130,7 @@ export const CopilotVoiceDock: React.FC<CopilotVoiceDockProps> = ({
             size="lg"
             onClick={onToggleListening}
             aria-label="Голосовой ввод"
-            title={
-              isFallback
-                ? "Голосовой ввод (крайний браузерный резерв)"
-                : `Голосовой ввод (${engineLabel})`
-            }
+            title={voiceStatusTitle}
             className={`copilot-icon-btn w-11 px-0 shrink-0 ${
               isListening
                 ? "recording"

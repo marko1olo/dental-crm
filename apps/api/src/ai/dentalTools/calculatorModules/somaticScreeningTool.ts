@@ -87,7 +87,7 @@ export const checkSomaticRisksTool: DentalToolEntry<typeof checkSomaticRisksSche
 	name: "check_somatic_risks_and_contraindications",
 	description: "Экспертный скрининг соматических заболеваний и лекарственных взаимодействий (антикоагулянты, бисфосфонаты/MRONJ, гипертония, аллергии на пенициллин и НПВС).",
 	schema: checkSomaticRisksSchema,
-	supportedModes: ["web_browser", "desktop_native"],
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition("check_somatic_risks_and_contraindications", "Скрининг соматических патологий, антикоагулянтов, бисфосфонатов и лекарственных аллергий перед приемом.", checkSomaticRisksSchema),
 	handler: handleCheckSomaticRisks,
 };
@@ -96,7 +96,7 @@ export const checkSomaticRisksShortTool: DentalToolEntry<typeof checkSomaticRisk
 	name: "check_somatic_risks",
 	description: "Экспертный скрининг соматических заболеваний и лекарственных взаимодействий (антикоагулянты, бисфосфонаты/MRONJ, гипертония, аллергии на пенициллин и НПВС).",
 	schema: checkSomaticRisksSchema,
-	supportedModes: ["web_browser", "desktop_native"],
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition("check_somatic_risks", "Скрининг соматических патологий, антикоагулянтов, бисфосфонатов и лекарственных аллергий перед приемом.", checkSomaticRisksSchema),
 	handler: handleCheckSomaticRisks,
 };

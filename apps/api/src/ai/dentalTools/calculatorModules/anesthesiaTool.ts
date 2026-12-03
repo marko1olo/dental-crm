@@ -153,7 +153,7 @@ export const calculateAnesthesiaTool: DentalToolEntry<typeof calculateAnesthesia
 	name: "calculate_anesthesia",
 	description: "Расчет клинически безопасной дозировки местного анестетика (артикаин 4%, мепивакаин 3%) по массе тела в кг и кардио-рискам. Лимиты EBM/СтАР: 7.0 мг/кг, потолок 500 мг, адреналин макс 0.04 мг при патологии ССС.",
 	schema: calculateAnesthesiaSchema,
-	supportedModes: ["web_browser", "desktop_native"],
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition("calculate_anesthesia", "Расчет дозировки местного анестетика по массе тела пациента и соматике (артикаин 4%, мепивакаин 3%). Соответствует стандартам СтАР.", calculateAnesthesiaSchema),
 	handler: handleCalculateAnesthesia,
 };

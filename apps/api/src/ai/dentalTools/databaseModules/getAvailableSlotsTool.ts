@@ -142,7 +142,7 @@ export const getAvailableSlotsTool: DentalToolEntry<typeof getAvailableSlotsSche
 	schema: getAvailableSlotsSchema,
 	destructive: false,
 	titleRu: "Поиск свободных окон в расписании",
-	supportedModes: ["web_browser", "desktop_native"],
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition(
 		"get_available_slots",
 		"Поиск свободных окон в расписании клиники на указанную дату с учетом существующих записей.",

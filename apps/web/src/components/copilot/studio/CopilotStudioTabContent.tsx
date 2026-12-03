@@ -126,7 +126,7 @@ export const CopilotStudioTabContent: React.FC<CopilotStudioTabContentProps> = (
     ) : (
       <>
         {activeTab === "dialog" && (
-          <div className="flex-1 flex flex-col min-h-0">
+          <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
             <CopilotMessageFeed
               messages={messages}
               activeTooth={ctxSnapshot.activeTooth}

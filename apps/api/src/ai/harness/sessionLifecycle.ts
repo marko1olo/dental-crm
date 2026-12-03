@@ -214,7 +214,8 @@ export async function runAgentHarness(
 		activeTooth: effectiveActiveTooth,
 	};
 
-	const tools = getDentalTools(runtimeMode);
+	const interactionMode = params.interactionMode ?? "agent";
+	const tools = interactionMode === "chat" ? undefined : getDentalTools(runtimeMode);
 	const normalizedTrustLevel: "confirm_all" | "balanced" | "autonomous" | undefined =
 		!params.trustLevel
 			? undefined
@@ -236,6 +237,7 @@ export async function runAgentHarness(
 		effectiveToolContext.activeVisitId,
 		messages,
 		normalizedTrustLevel,
+		interactionMode,
 	);
 
 	// 152-ФЗ: маскирование ПДн во всех сообщениях и системном промпте перед отправкой в LLM
@@ -350,8 +352,7 @@ export async function runAgentHarness(
 						model: routing.model,
 						apiKey: routing.apiKey,
 						baseUrl: routing.baseUrl,
-						tools,
-						tool_choice: "auto",
+						...(tools ? { tools, tool_choice: "auto" as const } : {}),
 						temperature: params.temperature ?? 0.2,
 						signal,
 						timeoutMs: effectiveTimeoutMs,
@@ -372,8 +373,7 @@ export async function runAgentHarness(
 					model: routing.model,
 					apiKey: routing.apiKey,
 					baseUrl: routing.baseUrl,
-					tools,
-					tool_choice: "auto",
+					...(tools ? { tools, tool_choice: "auto" as const } : {}),
 					temperature: params.temperature ?? 0.2,
 					signal,
 					timeoutMs: effectiveTimeoutMs,

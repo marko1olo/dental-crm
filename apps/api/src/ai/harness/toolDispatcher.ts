@@ -70,22 +70,26 @@ export class ToolDispatcher {
 			callId: call.id,
 		});
 
-		// 1. Desktop I/O Guard for web browser runtime: friendly clinical response
+		// 1. Desktop I/O Guard for non-desktop runtimes (web_browser / android_capacitor): friendly clinical response
 		const canonicalToolName = normalizeToolName(toolName);
 		const isDesktopIoTool = DESKTOP_IO_TOOLS.has(canonicalToolName);
-		const isWebMode =
-			this.effectiveToolContext.runtimeMode === "web_browser" ||
-			!this.effectiveToolContext.runtimeMode;
+		const effectiveRuntimeMode = this.effectiveToolContext.runtimeMode || "web_browser";
+		const isNonDesktopMode =
+			effectiveRuntimeMode === "web_browser" ||
+			effectiveRuntimeMode === "android_capacitor";
 
-		if (isWebMode && isDesktopIoTool && !this.effectiveToolContext.allowLocalExecution) {
-			const friendlyMessage =
-				"Файловые операции на локальном диске и команды ПК доступны в нативной Desktop-версии DENTE (.exe). В веб-браузере доступны функции электронной медкарты, одонтограммы, расписания и прейскуранта.";
+		if (isNonDesktopMode && isDesktopIoTool && !this.effectiveToolContext.allowLocalExecution) {
+			const isAndroid = effectiveRuntimeMode === "android_capacitor";
+			const friendlyMessage = isAndroid
+				? "Файловые операции на локальном диске ПК и запуск программ Windows недоступны на устройстве Android. В мобильном приложении доступны медкарта, одонтограмма, расписание и прейскурант."
+				: "Файловые операции на локальном диске и команды ПК доступны в нативной Desktop-версии DENTE (.exe). В веб-браузере доступны функции электронной медкарты, одонтограммы, расписания и прейскуранта.";
 			const desktopDeniedResult = {
 				success: false,
 				code: "DESKTOP_DENIED",
 				error: friendlyMessage,
 				message: friendlyMessage,
 				availableInWeb: false,
+				availableInAndroid: false,
 				recoverable: true,
 			};
 

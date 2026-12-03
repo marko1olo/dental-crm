@@ -357,7 +357,7 @@ export const manageTaskPlanTool: DentalToolEntry<typeof manageTaskPlanSchema> = 
 	description:
 		"Управление динамическим планом выполнения сложных задач (создание, обновление статуса шагов, просмотр следующих доступных действий с учетом зависимостей). Предотвращает потерю фокуса и зацикливание.",
 	schema: manageTaskPlanSchema,
-	supportedModes: ["web_browser", "desktop_native"],
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition(
 		"manage_task_plan",
 		"Создание и ведение динамического плана шагов задачи с контролем зависимостей (action: 'create', 'update_status', 'add_item', 'get_plan').",

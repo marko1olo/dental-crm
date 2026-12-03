@@ -200,7 +200,8 @@ describe("Copilot Auto-Detection & Logical Settings (Zero Hardware Cargo Cult)",
 		);
 
 		assert.ok(html.includes("Голосовое управление и безопасность данных"));
-		assert.ok(html.includes("Чувствительность распознавания речи Web Speech"));
+		assert.ok(html.includes("Чувствительность распознавания речи"));
+		assert.ok(!html.includes("Web Speech"));
 		assert.ok(html.includes("Автосохранение черновиков дневников приёма"));
 		assert.ok(html.includes("Защита персональных данных пациента"));
 		assert.ok(html.includes("Горячая клавиша быстрой диктовки"));
@@ -276,8 +277,9 @@ describe("Copilot Auto-Detection & Logical Settings (Zero Hardware Cargo Cult)",
 
 		assert.ok(html.includes("Интеллект и маршрутизация модели"));
 		assert.ok(html.includes("Режим клинического консилиума"));
-		assert.ok(html.includes("Турбо"));
+		assert.ok(html.includes("Быстрый режим"));
 		assert.ok(html.includes("Консилиум"));
+		assert.ok(!/(300мс|Турбо|CoT)/i.test(html));
 		assert.ok(html.includes("Клиническая строгость ответа (Температура: 0.2)"));
 	});
 

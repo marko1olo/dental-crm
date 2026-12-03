@@ -84,7 +84,7 @@ describe("AI Copilot Workstation Settings & History Inquisitor", () => {
 		assert.equal(current.byokModel, "claude-3-5-sonnet");
 	});
 
-	it("3. Voice engines: Gemini Live vs Whisper vs Web Speech with sensitivity options", () => {
+	it("3. Voice engines render human-readable options without internal cloud names", () => {
 		useCopilotStore.getState().updateSettings({
 			speechEngine: "gemini_live",
 			webSpeechSensitivity: "high",
@@ -106,10 +106,11 @@ describe("AI Copilot Workstation Settings & History Inquisitor", () => {
 			/>
 		);
 
-		assert.ok(html.includes("Gemini Live"));
-		assert.ok(html.includes("Whisper Cascade"));
-		assert.ok(html.includes("Web Speech"));
-		assert.ok(html.includes("Чувствительность распознавания речи Web Speech"));
+		assert.ok(html.includes("Потоковая диктовка"));
+		assert.ok(html.includes("Медицинская диктовка"));
+		assert.ok(html.includes("Встроенная диктовка"));
+		assert.ok(html.includes("Чувствительность распознавания речи"));
+		assert.ok(!/(Gemini Live|Whisper Cascade|Web Speech|500мс)/i.test(html));
 	});
 
 	it("4. Generation milestones: Stopwatch, phases [ Размышление... | Инструменты | Синтез ] and cursor", () => {

@@ -116,7 +116,7 @@ export const printDocumentTool: DentalToolEntry<typeof printDocumentSchema> = {
 	name: "print_document",
 	description: "Печать или экспорт в PDF медицинской карты приёма, информированных согласий и финансовых актов.",
 	schema: printDocumentSchema,
-	supportedModes: ["web_browser", "desktop_native"],
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition("print_document", "Печать и экспорт в PDF медицинской карты приёма, согласий и финансовых актов.", printDocumentSchema),
 	handler: handlePrintDocument,
 };

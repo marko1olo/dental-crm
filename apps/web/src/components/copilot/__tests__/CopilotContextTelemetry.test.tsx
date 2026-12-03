@@ -33,10 +33,10 @@ describe("DENTE Context Telemetry Bar (Antigravity Language Server Standard)", (
 		assert.ok(html.includes("Зуб 36"), "Зуб 36 по формуле FDI обязан отображаться");
 	});
 
-	it("2. отображает бейдж клинической модели с индикатором отклика (~450мс)", () => {
+	it("2. отображает бейдж ассистента без технических задержек и названий облаков", () => {
 		const html = renderToString(<CopilotContextTelemetryBar />);
-		assert.ok(html.includes("Gemini 2.5 Flash") || html.includes("Gemini"), "Клиническая модель обязана отображаться");
-		assert.ok(html.includes("мс"), "Индикатор отклика (мс) обязан отображаться");
+		assert.ok(html.includes("Ассистент ДЕНТА"), "Человеческий бейдж ассистента обязан отображаться");
+		assert.ok(!/(<300мс|<5мс|<50мс|Gemini|Speech-to-Text|ReAct|WebSocket)/i.test(html), "Дев-жаргон не должен утекать в видимый UI врача");
 	});
 
 	it("3. отображает бюджет токенов, прогресс-бар и мягкие маркеры сжатия (Pruning при 70%, Sliding Window при 85%)", () => {
@@ -63,15 +63,15 @@ describe("DENTE Context Telemetry Bar (Antigravity Language Server Standard)", (
 		useCopilotStore.getState().updateTelemetry({ activeTokens: 14250, maxTokens: 128000 });
 	});
 
-	it("4. отображает статус контура (Облачный шлюз vs Локальный детерминированный)", () => {
+	it("4. отображает статус контура (Облачный режим vs Локальный режим)", () => {
 		useCopilotStore.getState().updateSettings({ runtimeMode: "web_browser" });
 		useCopilotStore.getState().updateTelemetry({ gatewayStatus: "cloud_active" });
 		let html = renderToString(<CopilotContextTelemetryBar />);
-		assert.ok(html.includes("Облачный шлюз (Active)"), "В веб-режиме должен отображаться Облачный шлюз");
+		assert.ok(html.includes("Облачный режим"), "В веб-режиме должен отображаться Облачный режим");
 
 		useCopilotStore.getState().updateSettings({ runtimeMode: "desktop_native" });
 		html = renderToString(<CopilotContextTelemetryBar />);
-		assert.ok(html.includes("Локальный детерминированный"), "В desktop_native должен отображаться Локальный детерминированный");
+		assert.ok(html.includes("Локальный режим"), "В desktop_native должен отображаться Локальный режим");
 		useCopilotStore.getState().updateSettings({ runtimeMode: "web_browser" });
 	});
 });

@@ -103,7 +103,7 @@ export const createAppointmentTool: DentalToolEntry<typeof createAppointmentSche
 	schema: createAppointmentSchema,
 	destructive: true,
 	titleRu: "Создание записи на приём в расписании",
-	supportedModes: ["web_browser", "desktop_native"],
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition("create_appointment", "Создание записи пациента в расписании клиники.", createAppointmentSchema),
 	handler: handleCreateAppointment,
 };

@@ -80,10 +80,11 @@ export function useCopilotStudioLifecycle(params: {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const detected = detectRuntimeEnvironment();
-    if (detected === "desktop_native" && runtimeMode !== "desktop_native") {
-      setRuntimeMode("desktop_native");
-    } else if (
-      (detected === "chairside_tablet" || detected === "mobile_tablet") &&
+    if (
+      (detected === "desktop_native" ||
+        detected === "android_capacitor" ||
+        detected === "chairside_tablet" ||
+        detected === "mobile_tablet") &&
       runtimeMode !== detected
     ) {
       setRuntimeMode(detected);

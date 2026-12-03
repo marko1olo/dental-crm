@@ -250,6 +250,7 @@ export function useCopilotActions({
 				speedMode: settings.speedMode,
 				trustLevel: normalizedTrust,
 				runtimeMode: settings.runtimeMode,
+				interactionMode: settings.interactionMode ?? "agent",
 				maskPhiData: settings.maskPhiData ?? true,
 			});
 			setBusy(false);

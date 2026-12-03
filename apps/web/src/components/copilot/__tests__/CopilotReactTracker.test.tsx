@@ -5,9 +5,10 @@ import { renderToString } from 'react-dom/server';
 import { CopilotReactTracker } from '../cards/CopilotReactTracker';
 
 describe('Copilot ReAct Agentic Loop & Tracker', () => {
-  it('renders default canonical clinical ReAct steps', () => {
+  it('renders default canonical clinical step tracker without dev-jargon', () => {
     const html = renderToString(<CopilotReactTracker />);
-    assert.ok(html.includes('ReAct Цикл ДЕНТЫ') || html.includes('Автономное выполнение'));
+    assert.ok(html.includes('Ход выполнения задачи') || html.includes('Автономное выполнение'));
+    assert.ok(!html.includes('ReAct'));
     assert.ok(html.includes('Шаг 1') && html.includes('Шаг 2'));
   });
 

@@ -65,7 +65,7 @@ export function CopilotSettingsTrustTab({
 		<div className="space-y-4 text-xs" data-testid="copilot-settings-trust-tab">
 			<section className="space-y-2">
 				<label className="font-bold text-[var(--ink)] flex items-center gap-1.5">
-					<ShieldAlert size={14} className="text-[var(--teal,#0d9488)]" />
+					<ShieldAlert size={14} className="text-[var(--primary)]" />
 					<span>Уровень доверия к действиям ИИ</span>
 				</label>
 				<div className="grid grid-cols-1 gap-2">

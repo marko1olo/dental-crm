@@ -6,7 +6,7 @@ import { DEFAULT_DENTE_REACT_STEPS, getReactStepIcon } from "./reactTrackerPrese
 export { DEFAULT_DENTE_REACT_STEPS };
 
 export const CopilotReactTracker: React.FC<CopilotReactTrackerProps> = ({
-  title = "ReAct Цикл ДЕНТЫ: Автономное выполнение",
+  title = "Ход выполнения задачи",
   steps = DEFAULT_DENTE_REACT_STEPS,
   currentStepIndex,
   isComplete,
@@ -37,7 +37,7 @@ export const CopilotReactTracker: React.FC<CopilotReactTrackerProps> = ({
       className={`copilot-gen-card copilot-react-tracker ${allDone ? "all-done" : isIdle ? "idle" : "running"}`}
       data-testid="copilot-react-tracker"
       role="region"
-      aria-label="Живой пошаговый ReAct трекер ДЕНТЫ"
+      aria-label="Пошаговый ход выполнения задачи"
     >
       <div
         className="copilot-rt-header"

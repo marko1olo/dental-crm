@@ -81,7 +81,7 @@ export const multidisciplinaryConciliumTool: DentalToolEntry<typeof multidiscipl
 	name: "multidisciplinary_concilium",
 	description: "Междисциплинарный клинический консилиум: комплексный план лечения (Неотложный -> Пародонтология -> Терапия -> Хирургия -> Ортопедия -> Диспансеризация).",
 	schema: multidisciplinaryConciliumSchema,
-	supportedModes: ["web_browser", "desktop_native"],
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition("multidisciplinary_concilium", "Синтез комплексного междисциплинарного плана лечения по этапам клинического протокола СтАР.", multidisciplinaryConciliumSchema),
 	handler: handleMultidisciplinaryConcilium,
 };

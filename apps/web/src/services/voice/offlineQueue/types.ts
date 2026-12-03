@@ -18,7 +18,6 @@ export interface OfflineTranscriptionContext {
 	visitId?: string | null | undefined;
 	patientId?: string | null | undefined;
 	organizationId?: string | null | undefined;
-	adminSecret?: string | null | undefined;
 	[key: string]: unknown;
 }
 

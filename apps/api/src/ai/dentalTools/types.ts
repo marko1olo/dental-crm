@@ -1,16 +1,17 @@
 /**
  * types.ts — Типы данных, рантайм-матрица и сериализация JSON Schema для Dental Tool Arsenal.
  *
- * Поддерживает два профиля выполнения:
+ * Поддерживает три профиля выполнения:
  * - "web_browser": безопасный режим браузера (CRM, клинические расчеты, UI-триггеры).
  * - "desktop_native": режим локального десктопного приложения/ПК (запуск просмотрщиков VATECH/Planmeca, чтение файлов, порты).
+ * - "android_capacitor": мобильное приложение Android (Capacitor; CRM/клиника и мобильные возможности, но без ФС/процессов ПК).
  */
 
 import { z } from "zod";
 import type { db } from "../../db/client.js";
 import type { TenantDb } from "../../db/rls.js";
 
-export type AgentRuntimeMode = "web_browser" | "desktop_native";
+export type AgentRuntimeMode = "web_browser" | "desktop_native" | "android_capacitor";
 
 export interface OpenAIFunctionDefinition {
 	name: string;

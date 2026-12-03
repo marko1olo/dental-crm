@@ -70,10 +70,10 @@ export function CopilotSettingsIntelligenceTab({
 				<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
 					<div>
 						<span className="font-bold text-[var(--ink)] flex items-center gap-1.5">
-							<Brain size={14} className="text-[var(--teal,#0d9488)] shrink-0" />
+							<Brain size={14} className="text-[var(--primary)] shrink-0" />
 							<span>Режим клинического консилиума и скорость отклика</span>
 						</span>
-						<p className="text-[10px] text-[var(--muted)]">Быстрый Chairside Flash (&lt;300 мс) или глубокий CoT Reasoning</p>
+						<p className="text-[10px] text-[var(--muted)]">Быстрый отклик у кресла или глубокий клинический разбор</p>
 					</div>
 					<div className="grid grid-cols-2 sm:inline-flex items-center gap-1 p-1 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] w-full sm:w-auto shrink-0">
 						<DenteButton
@@ -82,9 +82,9 @@ export function CopilotSettingsIntelligenceTab({
 							size="sm"
 							onClick={() => setSpeedMode("turbo")}
 							className={speedMode === "turbo" ? "font-semibold" : "text-[var(--muted)]"}
-							title="Chairside Flash <300 мс"
+							title="Быстрый отклик у кресла"
 						>
-							Турбо (&lt;300 мс)
+							Быстрый режим
 						</DenteButton>
 						<DenteButton
 							type="button"
@@ -92,9 +92,9 @@ export function CopilotSettingsIntelligenceTab({
 							size="sm"
 							onClick={() => setSpeedMode("deep_reasoning")}
 							className={speedMode === "deep_reasoning" ? "font-semibold" : "text-[var(--muted)]"}
-							title="Экспертный CoT Reasoning"
+							title="Глубокий клинический разбор"
 						>
-							Консилиум CoT
+							Консилиум
 						</DenteButton>
 					</div>
 				</div>
@@ -103,9 +103,9 @@ export function CopilotSettingsIntelligenceTab({
 						type="checkbox"
 						checked={showThinkingProcess}
 						onChange={(e) => setShowThinkingProcess(e.target.checked)}
-						className="rounded text-[var(--teal,#0d9488)] focus:ring-[var(--teal,#0d9488)]"
+						className="rounded text-[var(--primary)] focus:ring-[var(--primary)]"
 					/>
-					<span>Показывать блок цепочки рассуждений (CoT) при формировании ответа</span>
+					<span>Показывать ход рассуждений при формировании ответа</span>
 				</label>
 				{setShowTypingAnimation && (
 					<label className="flex items-center gap-2 cursor-pointer select-none text-[11px] font-medium text-[var(--ink)]">
@@ -113,7 +113,7 @@ export function CopilotSettingsIntelligenceTab({
 							type="checkbox"
 							checked={showTypingAnimation}
 							onChange={(e) => setShowTypingAnimation(e.target.checked)}
-							className="rounded text-[var(--teal,#0d9488)] focus:ring-[var(--teal,#0d9488)]"
+							className="rounded text-[var(--primary)] focus:ring-[var(--primary)]"
 						/>
 						<span>Анимация набора текста (печатания) и фаз размышлений в реальном времени</span>
 					</label>
@@ -160,10 +160,10 @@ export function CopilotSettingsIntelligenceTab({
 			<section className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-2">
 				<div className="flex items-center justify-between">
 					<span className="font-bold text-[var(--ink)] flex items-center gap-1.5">
-						<Sparkles size={14} className="text-[var(--teal,#0d9488)]" />
+						<Sparkles size={14} className="text-[var(--primary)]" />
 						<span>{`Клиническая строгость ответа (Температура: ${temperature})`}</span>
 					</span>
-					<span className="text-[10px] text-[var(--teal,#0d9488)] font-semibold">
+					<span className="text-[10px] text-[var(--primary)] font-semibold">
 						{temperature <= 0.1 ? "Строгий EBM протокол" : temperature <= 0.3 ? "Оптимальный баланс" : "Клинический синтез"}
 					</span>
 				</div>
@@ -174,7 +174,7 @@ export function CopilotSettingsIntelligenceTab({
 					step={0.1}
 					value={temperature}
 					onChange={(e) => setTemperature(parseFloat(e.target.value))}
-					className="w-full accent-[var(--teal,#0d9488)] cursor-pointer"
+					className="w-full accent-[var(--primary)] cursor-pointer"
 				/>
 				<div className="flex justify-between text-[10px] text-[var(--muted)]">
 					<span>0.0 (Строгий регламент)</span>

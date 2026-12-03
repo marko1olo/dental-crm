@@ -70,7 +70,8 @@ export const agentChatBodySchema = z
 		sessionId: z.string().optional(),
 		conversationId: z.string().optional(),
 		stream: z.boolean().optional().default(false),
-		runtimeMode: z.enum(["web_browser", "desktop_native", "chairside_tablet", "mobile_tablet"]).optional(),
+		runtimeMode: z.enum(["web_browser", "desktop_native", "android_capacitor", "chairside_tablet", "mobile_tablet"]).optional(),
+		interactionMode: z.enum(["agent", "chat"]).optional().default("agent"),
 		maskPhiData: z.boolean().optional(),
 		enableAutoCompaction: z.boolean().optional(),
 		compactThresholdTokens: z.number().int().positive().optional(),
@@ -118,6 +119,19 @@ export function resolveRuntimeMode(
 	request: FastifyRequest,
 	bodyRuntimeMode?: string,
 ): AgentRuntimeMode {
+	const headerRuntime = request.headers["x-agent-runtime"];
+	const capacitorHeader = request.headers["x-capacitor-platform"];
+	const requestedMode =
+		bodyRuntimeMode ??
+		(typeof headerRuntime === "string" ? headerRuntime : undefined);
+
+	if (
+		requestedMode === "android_capacitor" ||
+		(typeof capacitorHeader === "string" && capacitorHeader.toLowerCase() === "android")
+	) {
+		return "android_capacitor";
+	}
+
 	const serverAllowsDesktop =
 		process.env.IS_DESKTOP_EXE === "true" ||
 		process.env.WORKSTATION_MODE === "true";
@@ -125,10 +139,6 @@ export function resolveRuntimeMode(
 	if (!serverAllowsDesktop || !isLoopbackIp(remoteIp)) {
 		return "web_browser";
 	}
-	const headerRuntime = request.headers["x-agent-runtime"];
-	const requestedMode =
-		bodyRuntimeMode ??
-		(typeof headerRuntime === "string" ? headerRuntime : undefined);
 	if (
 		requestedMode === "web_browser" ||
 		requestedMode === "chairside_tablet" ||
@@ -344,7 +354,8 @@ async function loadAgentChatContextFromDb(params: {
 				}
 				if (
 					copilotSettings.runtimeMode === "web_browser" ||
-					copilotSettings.runtimeMode === "desktop_native"
+					copilotSettings.runtimeMode === "desktop_native" ||
+					copilotSettings.runtimeMode === "android_capacitor"
 				) {
 					result.defaultRuntimeMode = copilotSettings.runtimeMode;
 				}
@@ -543,6 +554,7 @@ export async function registerAgentChatRoutes(
 							localDropzonePath: effectiveLocalDropzonePath,
 						},
 						runtimeMode,
+						interactionMode: body.interactionMode ?? "agent",
 						maskPhiData: effectiveMaskPhiData,
 						enableAutoCompaction: body.enableAutoCompaction,
 						compactThresholdTokens: body.compactThresholdTokens,
@@ -656,6 +668,7 @@ export async function registerAgentChatRoutes(
 						localDropzonePath: effectiveLocalDropzonePath,
 					},
 					runtimeMode,
+					interactionMode: body.interactionMode ?? "agent",
 					maskPhiData: effectiveMaskPhiData,
 					enableAutoCompaction: body.enableAutoCompaction,
 					compactThresholdTokens: body.compactThresholdTokens,

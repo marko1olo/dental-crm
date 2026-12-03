@@ -32,7 +32,7 @@ const agentActionBodySchema = z
 		args: z.record(z.unknown()).optional(),
 		arguments: z.record(z.unknown()).optional(),
 		runtimeMode: z
-			.enum(["web_browser", "desktop_native", "chairside_tablet", "mobile_tablet"])
+			.enum(["web_browser", "desktop_native", "android_capacitor", "chairside_tablet", "mobile_tablet"])
 			.optional(),
 		localDropzonePath: z.string().max(500).optional(),
 		patientId: z.string().uuid().nullish(),

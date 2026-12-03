@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { useCopilot } from './useCopilot';
-import { CopilotStudioModal } from './CopilotStudioModal';
+import { DentaAssistantDrawer } from './DentaAssistantDrawer';
 import { useCopilotContextSync } from './CopilotContextSync';
 import type { CopilotUiMessage, PendingConfirmation } from './copilotTypes';
 import type { VisitNoteFieldsPatch, SpecialtyCategoryKey } from '../visit/clinicalCatalog/clinicalProtocolsCatalog';
@@ -108,7 +108,7 @@ export const CopilotGlobalHost: React.FC = () => {
 
   return (
     <>
-      <CopilotStudioModal
+      <DentaAssistantDrawer
         isOpen={isStudioActive}
         onClose={handleCloseStudio}
         activeTooth={effectiveActiveTooth}

@@ -64,7 +64,8 @@ export interface StreamCopilotChatOptions {
   activeTooth?: number | null | undefined;
   tooth?: number | null | undefined;
   toothNumber?: number | null | undefined;
-  runtimeMode?: "web_browser" | "desktop_native" | "chairside_tablet" | "mobile_tablet" | undefined;
+  runtimeMode?: "web_browser" | "desktop_native" | "android_capacitor" | "chairside_tablet" | "mobile_tablet" | undefined;
+  interactionMode?: "agent" | "chat" | undefined;
   trustLevel?: "confirm_all" | "balanced" | "autonomous" | undefined;
   maskPhiData?: boolean | undefined;
   speedMode?: "turbo" | "deep_reasoning" | undefined;
@@ -168,6 +169,7 @@ export async function streamCopilotChat(
     activeTooth,
     stream: true,
     runtimeMode: options.runtimeMode ?? (raw.runtimeMode as string | undefined) ?? "web_browser",
+    interactionMode: options.interactionMode ?? (raw.interactionMode as string | undefined) ?? "agent",
     trustLevel: options.trustLevel ?? (raw.trustLevel as string | undefined) ?? "balanced",
     maskPhiData: options.maskPhiData ?? (raw.maskPhiData as boolean | undefined) ?? true,
     speedMode: options.speedMode ?? (raw.speedMode as string | undefined),

@@ -186,7 +186,7 @@ export const createInvoiceDraftTool: DentalToolEntry<typeof createInvoiceDraftSc
 	schema: createInvoiceDraftSchema,
 	destructive: true,
 	titleRu: "Формирование счёта на оплату",
-	supportedModes: ["web_browser", "desktop_native"],
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition("create_invoice_draft", "Создание счёта в кассу по перечню оказанных стоматологических услуг.", createInvoiceDraftSchema),
 	handler: handleCreateInvoiceDraft,
 };

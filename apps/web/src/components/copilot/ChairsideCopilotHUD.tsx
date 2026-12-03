@@ -145,7 +145,7 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
         if (result.thoughts && result.thoughts.length > 0) setThoughts(result.thoughts);
         if (result.activePresetIndex !== undefined) setActivePresetIndex(result.activePresetIndex);
         if (result.isLocalFallback) {
-          setFallbackBanner(result.fallbackMessage || "Локальный автономный режим (API-ключ не настроен)");
+          setFallbackBanner(result.fallbackMessage || "Автономный локальный режим");
         } else if (result.verdict || result.toothProposal || result.soapProposal) {
           setFallbackBanner(null);
         }
@@ -345,7 +345,7 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
           <div className="chairside-hud-expanded-body chairside-hud-body p-3 flex flex-col gap-3">
             {/* Chairside Intercom Bar (Mandates 8bj, 8aq) */}
             <ChairsideIntercomBar
-              cabinetNumber="1"
+              cabinetNumber={props.cabinetNumber ?? props.chairId}
               patientId={props.patientId || undefined}
               patientName={displayPatientName}
             />
@@ -389,7 +389,7 @@ export const ChairsideCopilotHUD: React.FC<ChairsideCopilotHUDProps> = (props) =
                 onClick={() => handleSelectPreset(0)}
                 className={`chairside-hud-preset-chip shrink-0 whitespace-nowrap btn-preset-caries-16 ${activePresetIndex === 0 ? "chairside-hud-preset-chip--active border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold" : ""}`}
               >
-                {activeTooth ? `Кариес ${activeTooth} (пломба и анестезия)` : "Кариес 16 (пломба и анестезия)"}
+                {activeTooth ? `Кариес ${activeTooth} (пломба и анестезия)` : "Кариес (пломба и анестезия)"}
               </DenteButton>
               <DenteButton
                 type="button"

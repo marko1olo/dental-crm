@@ -336,7 +336,6 @@ describe("VoiceOfflineQueue: IndexedDB / In-Memory Resilient Storage", () => {
 					organizationId: "non-uuid-org",
 					patientId: "01945000-0000-7000-8000-000000000002",
 					visitId: null,
-					adminSecret: "secret-leak-should-not-send",
 				},
 			};
 			const res = await executeDefaultSyncHandler(record, "/api/speech/transcribe-chunk");

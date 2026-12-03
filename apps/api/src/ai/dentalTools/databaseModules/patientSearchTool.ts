@@ -71,7 +71,7 @@ export const patientSearchTool: DentalToolEntry<typeof patientSearchSchema> = {
 	name: "patient_search",
 	description: "Поиск пациентов в базе данных клиники по ФИО или номеру телефона с учетом тенантной изоляции.",
 	schema: patientSearchSchema,
-	supportedModes: ["web_browser", "desktop_native"],
+	supportedModes: ["web_browser", "desktop_native", "android_capacitor"],
 	definition: createOpenAIToolDefinition("patient_search", "Поиск пациентов по имени, телефону или номеру карты.", patientSearchSchema),
 	handler: handlePatientSearch,
 };

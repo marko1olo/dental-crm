@@ -45,8 +45,8 @@ export function CopilotSettingsVoicePrivacyTab({
 }: CopilotSettingsVoicePrivacyTabProps) {
 	return (
 		<div className="space-y-4 text-xs" data-testid="copilot-settings-voice-privacy-tab">
-			<div className="p-3 rounded-xl border border-[var(--teal,#0d9488)]/30 bg-[var(--teal-soft,rgba(13,148,136,0.06))] flex items-start gap-2.5">
-				<Mic size={18} className="text-[var(--teal,#0d9488)] shrink-0 mt-0.5" />
+			<div className="p-3 rounded-xl border border-[var(--primary)]/30 bg-[var(--primary-soft)] flex items-start gap-2.5">
+				<Mic size={18} className="text-[var(--primary)] shrink-0 mt-0.5" />
 				<div>
 					<div className="font-bold text-[var(--ink)]">Голосовое управление и безопасность данных</div>
 					<p className="text-[11px] text-[var(--muted)] leading-relaxed">
@@ -58,14 +58,14 @@ export function CopilotSettingsVoicePrivacyTab({
 			{setSpeechEngine && (
 				<section className="space-y-1.5">
 					<label className="font-bold text-[var(--ink)] flex items-center gap-1.5">
-						<Radio size={14} className="text-[var(--teal,#0d9488)]" />
+						<Radio size={14} className="text-[var(--primary)]" />
 						<span>Движок распознавания речи</span>
 					</label>
 					<div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
 						{[
-							{ id: "gemini_live" as SpeechEngine, label: "Gemini Live", note: "Потоковый диалог" },
-							{ id: "whisper" as SpeechEngine, label: "Whisper Cascade", note: "Медицинский словарь" },
-							{ id: "web_speech" as SpeechEngine, label: "Web Speech", note: "Встроенный в браузер" },
+							{ id: "gemini_live" as SpeechEngine, label: "Потоковая диктовка", note: "Распознавание в реальном времени" },
+							{ id: "whisper" as SpeechEngine, label: "Медицинская диктовка", note: "Клинический словарь терминов" },
+							{ id: "web_speech" as SpeechEngine, label: "Встроенная диктовка", note: "Локальный резерв браузера" },
 						].map((item) => (
 							<DenteButton
 								key={item.id}
@@ -90,13 +90,13 @@ export function CopilotSettingsVoicePrivacyTab({
 
 			<section className="space-y-1.5">
 				<label className="font-bold text-[var(--ink)] flex items-center gap-1.5">
-					<Volume2 size={14} className="text-[var(--teal,#0d9488)]" />
-					<span>Чувствительность распознавания речи Web Speech</span>
+					<Volume2 size={14} className="text-[var(--primary)]" />
+					<span>Чувствительность распознавания речи</span>
 				</label>
 				<select
 					value={webSpeechSensitivity}
 					onChange={(e) => setSpeechSensitivity(e.target.value as WebSpeechSensitivity)}
-					className="w-full h-9 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs cursor-pointer focus:ring-1 focus:ring-[var(--teal,#0d9488)]"
+					className="w-full h-9 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xs cursor-pointer focus:ring-1 focus:ring-[var(--primary)]"
 				>
 					<option value="high">Высокая (у изголовья кресла, тихая диктовка)</option>
 					<option value="normal">Стандартная (сбалансированная фильтрация шума)</option>
@@ -107,7 +107,7 @@ export function CopilotSettingsVoicePrivacyTab({
 			{setGlobalHotkey && (
 				<section className="space-y-1.5">
 					<label className="font-bold text-[var(--ink)] flex items-center gap-1.5">
-						<Command size={14} className="text-[var(--teal,#0d9488)]" />
+						<Command size={14} className="text-[var(--primary)]" />
 						<span>Горячая клавиша быстрой диктовки</span>
 					</label>
 					<div className="flex gap-2">
@@ -116,7 +116,7 @@ export function CopilotSettingsVoicePrivacyTab({
 							value={globalDictationHotkey}
 							onChange={(e) => setGlobalHotkey(e.target.value)}
 							placeholder="F9"
-							className="w-32 h-9 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-mono text-xs focus:ring-1 focus:ring-[var(--teal,#0d9488)]"
+							className="w-32 h-9 px-3 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] font-mono text-xs focus:ring-1 focus:ring-[var(--primary)]"
 						/>
 						<span className="text-[10px] text-[var(--muted)] self-center">Нажатие {globalDictationHotkey || "F9"} мгновенно активирует микрофон</span>
 					</div>
@@ -156,7 +156,7 @@ export function CopilotSettingsVoicePrivacyTab({
 					<input type="checkbox" checked={autoSaveDrafts} onChange={(e) => setAutoSaveDrafts(e.target.checked)} className="rounded text-[var(--primary)]" />
 					<span>Автосохранение черновиков дневников приёма</span>
 				</label>
-				<p className="text-[10px] text-[var(--muted)] pl-5 m-0">Сохраняет набранный врачом текст при переключении вкладок с дебаунсом 500мс.</p>
+				<p className="text-[10px] text-[var(--muted)] pl-5 m-0">Сохраняет набранный врачом текст при переключении вкладок.</p>
 			</section>
 
 			<section className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-1.5">
@@ -164,7 +164,7 @@ export function CopilotSettingsVoicePrivacyTab({
 					<input type="checkbox" checked={maskPhiData} onChange={(e) => setMaskPhiData(e.target.checked)} className="rounded text-[var(--primary)]" />
 					<span className="flex items-center gap-1.5"><Shield size={13} className="text-[var(--primary)]" /><span>Защита персональных данных пациента (Маскирование PHI)</span></span>
 				</label>
-				<p className="text-[10px] text-[var(--muted)] pl-5 m-0">ФИО и телефоны заменяются псевдонимами перед отправкой промптов в облачные шлюзы.</p>
+				<p className="text-[10px] text-[var(--muted)] pl-5 m-0">ФИО и телефоны заменяются псевдонимами перед передачей данных.</p>
 			</section>
 
 			<section className="p-3 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-1.5">
