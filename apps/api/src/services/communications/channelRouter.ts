@@ -13,7 +13,7 @@
 
 import { and, eq } from "drizzle-orm";
 import { db } from "../../db/client.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
 	denteMaxBotConfigs,
 	denteTelegramBotConfigs,
@@ -21,7 +21,10 @@ import {
 	denteVkBotConfigs,
 	denteWhatsappBotConfigs,
 } from "../../db/schema.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { VkApiClient } from "../bots/VkApiClient.js";
+import { resolveOperationalVaultSecret } from "../settings/clinicSecretVaultService.js";
+import { TelegramTokenVault } from "../telegram/TelegramTokenVault.js";
 import {
 	readSmtpCredentialsFromEnv,
 	type SmtpCredentials,
@@ -46,6 +49,12 @@ import type {
 	CommunicationConsentScope,
 	DeliveryErrorClass,
 } from "./types.js";
+
+const logger = createApiLogger("channelRouter");
+
+export type TelegramReplyMarkup = {
+	inline_keyboard: Array<Array<{ text: string; callback_data?: string; url?: string }>>;
+};
 
 export type { CommunicationChannelCode, CommunicationConsentScope };
 
@@ -113,13 +122,30 @@ function readTelegramBotToken(
  * Учётные данные всех каналов организации — один раз на пачку сообщений, а не
  * на каждое: иначе на сотне напоминаний будет сотня лишних запросов к базе.
  */
+async function safeVaultSecret(
+	organizationId: string,
+	secretKey: string,
+	tx: TenantDb,
+): Promise<string | null> {
+	try {
+		const resolved = await resolveOperationalVaultSecret(organizationId, secretKey, { tx });
+		const val = resolved?.plaintext?.trim();
+		return val ? val : null;
+	} catch (err: unknown) {
+		logger.warn(
+			{ err: safeLogError(err), organizationId, secretKey },
+			"[channelRouter] Failed to decrypt clinic vault secret",
+		);
+		return null;
+	}
+}
+
 export async function resolveChannelCredentials(
 	organizationId: string,
 	env: NodeJS.ProcessEnv = process.env,
 ): Promise<ChannelCredentialSet> {
-	const { whatsappConfig, telegramConfig, maxConfig, vkConfig } = await withTenantCtx(
-		organizationId,
-		async (tx) => {
+	const { whatsappConfig, telegramConfig, maxConfig, vkConfig, vault } =
+		await withTenantReadCtx(organizationId, async (tx) => {
 			const [wa] = await tx
 				.select()
 				.from(denteWhatsappBotConfigs)
@@ -127,7 +153,11 @@ export async function resolveChannelCredentials(
 				.limit(1);
 
 			const [tg] = await tx
-				.select({ mode: denteTelegramBotConfigs.mode })
+				.select({
+					mode: denteTelegramBotConfigs.mode,
+					tokenSecretRef: denteTelegramBotConfigs.tokenSecretRef,
+					isActive: denteTelegramBotConfigs.isActive,
+				})
 				.from(denteTelegramBotConfigs)
 				.where(eq(denteTelegramBotConfigs.organizationId, organizationId))
 				.limit(1);
@@ -153,18 +183,131 @@ export async function resolveChannelCredentials(
 				.where(eq(denteVkBotConfigs.organizationId, organizationId))
 				.limit(1);
 
-			return { whatsappConfig: wa, telegramConfig: tg, maxConfig: max, vkConfig: vk };
-		},
-	);
+			const [
+				tgVaultToken,
+				smsProvider,
+				smsApiId,
+				smsLogin,
+				smsPassword,
+				smsSender,
+				smsBaseUrl,
+				smtpHost,
+				smtpPort,
+				smtpUsername,
+				smtpPassword,
+				smtpFrom,
+				waPhoneId,
+				waAccessToken,
+			] = await Promise.all([
+				safeVaultSecret(organizationId, "telegram.bot_token", tx),
+				safeVaultSecret(organizationId, "sms.provider", tx),
+				safeVaultSecret(organizationId, "sms.api_id", tx),
+				safeVaultSecret(organizationId, "sms.login", tx),
+				safeVaultSecret(organizationId, "sms.password", tx),
+				safeVaultSecret(organizationId, "sms.sender", tx),
+				safeVaultSecret(organizationId, "sms.base_url", tx),
+				safeVaultSecret(organizationId, "smtp.host", tx),
+				safeVaultSecret(organizationId, "smtp.port", tx),
+				safeVaultSecret(organizationId, "smtp.username", tx),
+				safeVaultSecret(organizationId, "smtp.password", tx),
+				safeVaultSecret(organizationId, "smtp.from", tx),
+				safeVaultSecret(organizationId, "whatsapp.phone_number_id", tx),
+				safeVaultSecret(organizationId, "whatsapp.access_token", tx),
+			]);
+
+			return {
+				whatsappConfig: wa,
+				telegramConfig: tg,
+				maxConfig: max,
+				vkConfig: vk,
+				vault: {
+					tgVaultToken,
+					smsProvider,
+					smsApiId,
+					smsLogin,
+					smsPassword,
+					smsSender,
+					smsBaseUrl,
+					smtpHost,
+					smtpPort,
+					smtpUsername,
+					smtpPassword,
+					smtpFrom,
+					waPhoneId,
+					waAccessToken,
+				},
+			};
+		});
+
+	let telegramBotToken: string | null = null;
+	if (telegramConfig?.mode !== "disabled" && telegramConfig?.isActive !== false) {
+		if (telegramConfig?.tokenSecretRef) {
+			try {
+				telegramBotToken = TelegramTokenVault.resolveOperationalToken(
+					telegramConfig.tokenSecretRef,
+					organizationId,
+				);
+			} catch (err: unknown) {
+				logger.warn(
+					{ err: safeLogError(err), organizationId },
+					"[channelRouter] Failed to resolve TelegramTokenVault secret",
+				);
+			}
+		}
+		if (!telegramBotToken) {
+			telegramBotToken = vault.tgVaultToken ?? readTelegramBotToken(telegramConfig?.mode ?? null, env);
+		}
+	}
+
+	let smsCredentials: SmsCredentials | null = null;
+	if (vault.smsApiId || (vault.smsLogin && vault.smsPassword)) {
+		const providerId = vault.smsProvider === "smsc" ? "smsc" : "smsru";
+		smsCredentials = {
+			provider: providerId,
+			apiId: vault.smsApiId,
+			login: vault.smsLogin,
+			password: vault.smsPassword,
+			sender: vault.smsSender,
+			baseUrl:
+				vault.smsBaseUrl?.replace(/[/]+$/, "") ??
+				(providerId === "smsc" ? "https://smsc.ru" : "https://sms.ru"),
+		};
+	} else {
+		smsCredentials = readSmsCredentialsFromEnv(env);
+	}
+
+	let smtpCredentials: SmtpCredentials | null = null;
+	if (vault.smtpHost && vault.smtpUsername && vault.smtpPassword) {
+		const parsedPort = Number.parseInt(vault.smtpPort ?? "", 10);
+		const port =
+			Number.isFinite(parsedPort) && parsedPort > 0 && parsedPort < 65_536
+				? parsedPort
+				: 465;
+		smtpCredentials = {
+			host: vault.smtpHost,
+			port,
+			secure: port === 465,
+			username: vault.smtpUsername,
+			password: vault.smtpPassword,
+			fromAddress: vault.smtpFrom ?? vault.smtpUsername,
+			fromName: null,
+			requireTls: true,
+		};
+	} else {
+		smtpCredentials = readSmtpCredentialsFromEnv(env);
+	}
+
+	const whatsappFromDb = whatsappConfig?.isActive ? readWhatsappCredentials(whatsappConfig) : null;
+	const whatsappFromVault: WhatsappCredentials | null =
+		!whatsappFromDb && whatsappConfig?.isActive !== false && vault.waPhoneId && vault.waAccessToken
+			? { phoneNumberId: vault.waPhoneId, accessToken: vault.waAccessToken }
+			: null;
 
 	return {
-		sms: readSmsCredentialsFromEnv(env),
-		smtp: readSmtpCredentialsFromEnv(env),
-		// Неактивная интеграция — это «не настроено», а не «настроено и молчит».
-		whatsapp: whatsappConfig?.isActive
-			? readWhatsappCredentials(whatsappConfig)
-			: null,
-		telegramBotToken: readTelegramBotToken(telegramConfig?.mode ?? null, env),
+		sms: smsCredentials,
+		smtp: smtpCredentials,
+		whatsapp: whatsappFromDb ?? whatsappFromVault,
+		telegramBotToken,
 		// Выключенная интеграция — это «не настроено», а не «настроено и молчит».
 		maxBotToken:
 			maxConfig?.isActive && (maxConfig.token || maxConfig.tokenSecretRef)
@@ -194,7 +337,7 @@ export async function resolveTelegramChatId(
 	organizationId: string,
 	patientId: string,
 ): Promise<string | null> {
-	const [link] = await withTenantCtx(organizationId, async (tx) =>
+	const [link] = await withTenantReadCtx(organizationId, async (tx) =>
 		tx
 			.select({ chatTransportRef: denteTelegramChatLinks.chatTransportRef })
 			.from(denteTelegramChatLinks)
@@ -222,6 +365,7 @@ export type ChannelSendRequest = {
 	readonly templateName?: string | null;
 	readonly languageCode?: string | null;
 	readonly templateParameters?: readonly string[] | null;
+	readonly replyMarkup?: TelegramReplyMarkup | undefined;
 };
 
 function notConfigured(message: string): ChannelSendResult {
@@ -346,6 +490,7 @@ export async function sendThroughChannel(
 				botToken: credentials.telegramBotToken,
 				chatId: request.recipientAddress,
 				text: request.body,
+				...(request.replyMarkup ? { replyMarkup: request.replyMarkup } : {}),
 			});
 			return result.ok
 				? {

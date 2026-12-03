@@ -599,11 +599,36 @@ describe("TelegramStaffCockpitService Suite — Staff Dispatcher & Doctor Chairs
 	// =========================================================================
 	// 5. ИНТЕРАКТИВНЫЕ 1-КЛИК CALLBACK-КНОПКИ
 	// =========================================================================
-	describe("5. Interactive 1-Click Callback Query Protocol", () => {
-		it("handles cockpit:ack:... button press and confirms receipt", async () => {
+	describe("5. Interactive 1-Click Callback Query Protocol & Strict RBAC", () => {
+		const chiefId = "00000000-0000-0000-0000-000000000010";
+		const adminId = "00000000-0000-0000-0000-000000000011";
+		const chiefChatId = "990001";
+		const doctorChatId = "990002";
+		const adminChatId = "990003";
+
+		async function linkStaff(staffUserId: string, role: string, fullName: string, chatId: string) {
+			const tok = await TelegramStaffCockpitService.generateStaffAuthToken({
+				organizationId: testOrgId,
+				clinicId: testClinicId,
+				staffUserId,
+				role,
+				fullName,
+			});
+			const auth = await TelegramStaffCockpitService.handleStaffAuthStart({
+				organizationId: testOrgId,
+				chatId,
+				chatFingerprint: `fp_${chatId}`,
+				startPayload: tok.token,
+				allowInMemoryChatLinkFallback: true,
+			});
+			assert.strictEqual(auth.success, true);
+		}
+
+		it("handles cockpit:ack:... button press for linked staff and confirms receipt", async () => {
+			await linkStaff(testDoctorId, "doctor", "Петрова Анна Сергеевна", doctorChatId);
 			const res = await TelegramStaffCockpitService.handleCockpitCallback({
 				organizationId: testOrgId,
-				chatId: "12345",
+				chatId: doctorChatId,
 				callbackData: "cockpit:ack:patient_arrived:app-101",
 			});
 
@@ -612,23 +637,26 @@ describe("TelegramStaffCockpitService Suite — Staff Dispatcher & Doctor Chairs
 			assert.match(res.responseText, /Подтверждено: статус обновлён в DENTE CRM/);
 		});
 
-		it("handles cockpit:doctor_schedule callback and loads schedule", async () => {
-			const res = await TelegramStaffCockpitService.handleCockpitCallback({
-				organizationId: testOrgId,
-				chatId: "12345",
-				callbackData: "cockpit:doctor_schedule",
-			});
-
-			assert.strictEqual(res.handled, true);
-			assert.strictEqual(res.ok, true);
-			assert.match(res.responseText, /Дайджест смены/);
-			assert.ok(res.replyMarkup?.inline_keyboard);
+		it("handles cockpit:doctor_schedule, doctor_digest, tomorrow with real UUID staffUserId", async () => {
+			await linkStaff(testDoctorId, "doctor", "Петрова Анна Сергеевна", doctorChatId);
+			for (const cb of ["cockpit:doctor_schedule", "cockpit:doctor_digest", "cockpit:tomorrow"]) {
+				const res = await TelegramStaffCockpitService.handleCockpitCallback({
+					organizationId: testOrgId,
+					chatId: doctorChatId,
+					callbackData: cb,
+				});
+				assert.strictEqual(res.handled, true);
+				assert.strictEqual(res.ok, true);
+				assert.ok(res.responseText.includes("Петрова Анна Сергеевна"));
+				assert.ok(res.replyMarkup?.inline_keyboard);
+			}
 		});
 
 		it("handles cockpit:shift_ack:... callback and confirms shift start", async () => {
+			await linkStaff(testDoctorId, "doctor", "Петрова Анна Сергеевна", doctorChatId);
 			const res = await TelegramStaffCockpitService.handleCockpitCallback({
 				organizationId: testOrgId,
-				chatId: "12345",
+				chatId: doctorChatId,
 				callbackData: "cockpit:shift_ack:2026-10-05",
 			});
 
@@ -637,28 +665,74 @@ describe("TelegramStaffCockpitService Suite — Staff Dispatcher & Doctor Chairs
 			assert.match(res.responseText, /Смена на 2026-10-05 принята/);
 		});
 
-		it("handles cockpit:executive_fin callback and returns evening report", async () => {
-			const res = await TelegramStaffCockpitService.handleCockpitCallback({
+		it("allows cockpit:executive_fin and chair_occupancy ONLY for owner/chief_doctor and blocks administrator/dentist/unlinked", async () => {
+			await linkStaff(chiefId, "owner", "Смирнов Алексей Викторович", chiefChatId);
+			await linkStaff(adminId, "administrator", "Регистратор Мария", adminChatId);
+			await linkStaff(testDoctorId, "doctor", "Петрова Анна Сергеевна", doctorChatId);
+
+			const ownerFin = await TelegramStaffCockpitService.handleCockpitCallback({
 				organizationId: testOrgId,
-				chatId: "12345",
+				chatId: chiefChatId,
 				callbackData: "cockpit:executive_fin",
 			});
+			assert.strictEqual(ownerFin.handled, true);
+			assert.strictEqual(ownerFin.ok, true);
+			assert.match(ownerFin.responseText, /ИТОГОВЫЙ ВЕЧЕРНИЙ ОТЧЕТ КЛИНИКИ/);
 
-			assert.strictEqual(res.handled, true);
-			assert.strictEqual(res.ok, true);
-			assert.match(res.responseText, /ИТОГОВЫЙ ВЕЧЕРНИЙ ОТЧЕТ КЛИНИКИ/);
+			const ownerChairs = await TelegramStaffCockpitService.handleCockpitCallback({
+				organizationId: testOrgId,
+				chatId: chiefChatId,
+				callbackData: "cockpit:chair_occupancy",
+			});
+			assert.strictEqual(ownerChairs.handled, true);
+			assert.strictEqual(ownerChairs.ok, true);
+			assert.match(ownerChairs.responseText, /ЗАГРУЗКА КРЕСЕЛ КЛИНИКИ/);
+
+			const adminDenied = await TelegramStaffCockpitService.handleCockpitCallback({
+				organizationId: testOrgId,
+				chatId: adminChatId,
+				callbackData: "cockpit:executive_fin",
+			});
+			assert.strictEqual(adminDenied.handled, true);
+			assert.strictEqual(adminDenied.ok, false);
+			assert.match(adminDenied.responseText, /Доступ ограничен/);
+
+			const doctorDenied = await TelegramStaffCockpitService.handleCockpitCallback({
+				organizationId: testOrgId,
+				chatId: doctorChatId,
+				callbackData: "cockpit:executive_fin",
+			});
+			assert.strictEqual(doctorDenied.handled, true);
+			assert.strictEqual(doctorDenied.ok, false);
+
+			const unlinkedDenied = await TelegramStaffCockpitService.handleCockpitCallback({
+				organizationId: testOrgId,
+				chatId: "unlinked-chat-777",
+				callbackData: "cockpit:executive_fin",
+			});
+			assert.strictEqual(unlinkedDenied.handled, true);
+			assert.strictEqual(unlinkedDenied.ok, false);
 		});
 
-		it("handles cockpit:stock_alert callback and returns inventory report", async () => {
-			const res = await TelegramStaffCockpitService.handleCockpitCallback({
+		it("handles cockpit:hall_patients and cockpit:stock_alert for linked staff", async () => {
+			await linkStaff(adminId, "administrator", "Регистратор Мария", adminChatId);
+			const hallRes = await TelegramStaffCockpitService.handleCockpitCallback({
 				organizationId: testOrgId,
-				chatId: "12345",
+				chatId: adminChatId,
+				callbackData: "cockpit:hall_patients",
+			});
+			assert.strictEqual(hallRes.handled, true);
+			assert.strictEqual(hallRes.ok, true);
+			assert.match(hallRes.responseText, /ПАЦИЕНТЫ В ХОЛЛЕ/);
+
+			const stockRes = await TelegramStaffCockpitService.handleCockpitCallback({
+				organizationId: testOrgId,
+				chatId: adminChatId,
 				callbackData: "cockpit:stock_alert",
 			});
-
-			assert.strictEqual(res.handled, true);
-			assert.strictEqual(res.ok, true);
-			assert.match(res.responseText, /склад/i);
+			assert.strictEqual(stockRes.handled, true);
+			assert.strictEqual(stockRes.ok, true);
+			assert.match(stockRes.responseText, /склад/i);
 		});
 
 		it("ignores non-cockpit callbacks gracefully", async () => {

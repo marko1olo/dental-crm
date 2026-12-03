@@ -17,6 +17,7 @@ export interface TreatmentPlanStageInfo {
 	stageIndex: number;
 	name: string;
 	description: string;
+	priceKopecks?: number;
 	priceRub: number;
 	estimatedVisits?: number;
 	timelineDays?: number;
@@ -53,7 +54,10 @@ export interface PendingTreatmentPlanSummary {
 	title: string;
 	name: string;
 	status: string;
+	totalPriceKopecks: number;
 	totalPriceRub: number;
+	clinicName?: string;
+	isSoloDoctor?: boolean;
 	teeth: number[];
 	createdAt: Date;
 	hoursSinceCreation: number;

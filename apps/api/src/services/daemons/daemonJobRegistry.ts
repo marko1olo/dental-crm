@@ -1,4 +1,25 @@
 import type { FastifyBaseLogger } from "fastify";
+import { and, eq, inArray } from "drizzle-orm";
+import { kopecksToRubles } from "@dental/shared";
+import { withTenantReadCtx } from "../../db/rls.js";
+import {
+	denteTelegramChatLinks,
+	organizations,
+	users,
+} from "../../db/schema.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import { resolveTelegramRuntimeContextWithDb } from "../../routes/telegram/telegramRuntimeResolver.js";
+import { sendTelegramTextMessage } from "../../telegramTransport.js";
+import { decryptTelegramChatId } from "../../utils/telegramChatRef.js";
+import {
+	dispatchDueMessages,
+	enqueueMessage,
+	isAutopilotMasterEnabled,
+} from "../communications/dispatcher.js";
+import {
+	buildDoctorMorningDigest,
+	buildExecutiveEveningReport,
+} from "../telegram/staffCockpit/digestBuilders.js";
 import {
 	runWeeklyRetentionScan,
 	type WeeklyRetentionSummary,
@@ -20,10 +41,16 @@ import {
 	type ZtlLookAheadAlert,
 } from "./ztlLookAheadDaemon.js";
 
+const registryLogger = createApiLogger("daemonJobRegistry");
+
 export type DaemonJobName =
 	| "somatic_radar_0730"
 	| "ztl_lookahead_0800"
+	| "owner_morning_forecast"
+	| "plan_hunter_tick"
+	| "nps_dispatch_tick"
 	| "emr_savior_2100"
+	| "owner_evening_digest"
 	| "sanpin_inventory_2130"
 	| "weekly_retention_sunday";
 
@@ -59,6 +86,7 @@ export interface DaemonSchedulerOptions {
 	enableSanpinAndInventory?: boolean | undefined;
 	enableWeeklyRetention?: boolean | undefined;
 	enableMdlpOutbox?: boolean | undefined;
+	enableRevenueAutopilot?: boolean | undefined;
 	advisoryLockPool?: AdvisoryLockPool | undefined;
 	logger?:
 		| FastifyBaseLogger
@@ -176,6 +204,222 @@ export function buildScheduledDaemonJobs(caches: {
 				const summaries = await runWeeklyRetentionScan(args);
 				caches.setRetentionSummaries(summaries);
 				return summaries;
+			},
+		},
+		{
+			name: "owner_morning_forecast",
+			description: "08:30 AM Clinic TZ Staff/Owner Morning Schedule Digest",
+			scheduledTime: "08:30",
+			runner: async (opts) => {
+				if (!opts?.organizationId) return null;
+				const orgId = opts.organizationId;
+				if (!(await isAutopilotMasterEnabled(orgId))) return { skipped: "autopilot_disabled" };
+				let runtimeRes: Awaited<ReturnType<typeof resolveTelegramRuntimeContextWithDb>> | null = null;
+				try {
+					runtimeRes = await resolveTelegramRuntimeContextWithDb(orgId);
+				} catch (err: unknown) {
+					registryLogger.warn(
+						{ err: safeLogError(err), orgId },
+						"[owner_morning_forecast] Failed to resolve Telegram runtime context",
+					);
+				}
+				const botToken =
+					runtimeRes &&
+					runtimeRes.ok &&
+					runtimeRes.context.settings.mode !== "disabled"
+						? runtimeRes.context.botToken
+						: null;
+				if (!botToken) return { skipped: "bot_token_missing" };
+
+				// Read linked staff outside any network send
+				const staffLinks = await withTenantReadCtx(orgId, async (tx) => {
+					const links = await tx
+						.select({
+							subjectId: denteTelegramChatLinks.subjectId,
+							chatTransportRef: denteTelegramChatLinks.chatTransportRef,
+						})
+						.from(denteTelegramChatLinks)
+						.where(
+							and(
+								eq(denteTelegramChatLinks.organizationId, orgId),
+								eq(denteTelegramChatLinks.subjectType, "staff"),
+								eq(denteTelegramChatLinks.status, "active"),
+							),
+						);
+					const userIds = links.map((l) => l.subjectId);
+					if (userIds.length === 0) return [];
+					const staffUsers = await tx
+						.select({ id: users.id, role: users.role, fullName: users.fullName })
+						.from(users)
+						.where(and(eq(users.organizationId, orgId), inArray(users.id, userIds)));
+					const userMap = new Map(staffUsers.map((u) => [u.id, u]));
+					return links
+						.map((l) => ({ link: l, user: userMap.get(l.subjectId) }))
+						.filter((e): e is { link: typeof e.link; user: NonNullable<typeof e.user> } => Boolean(e.user));
+				}).catch((err: unknown) => {
+					registryLogger.warn({ err: safeLogError(err), orgId }, "[owner_morning_forecast] DB read failed");
+					return [];
+				});
+
+				let sentCount = 0;
+				for (const entry of staffLinks) {
+					const chatId = decryptTelegramChatId(entry.link.chatTransportRef);
+					if (!chatId) continue;
+					const digest = await buildDoctorMorningDigest({
+						organizationId: orgId,
+						doctorUserId: entry.user.id,
+						doctorName: entry.user.fullName,
+						includeAllDoctors: entry.user.role === "owner" || entry.user.role === "administrator",
+					});
+					const res = await sendTelegramTextMessage({
+						botToken,
+						chatId,
+						text: digest.text,
+						replyMarkup: digest.replyMarkup,
+						timeoutMs: 5000,
+					});
+					if (res.ok) sentCount += 1;
+				}
+				return { sentCount };
+			},
+		},
+		{
+			name: "owner_evening_digest",
+			description: "21:15 PM Clinic TZ Owner/Chief Doctor Financial Evening Digest",
+			scheduledTime: "21:15",
+			runner: async (opts) => {
+				if (!opts?.organizationId) return null;
+				const orgId = opts.organizationId;
+				if (!(await isAutopilotMasterEnabled(orgId))) return { skipped: "autopilot_disabled" };
+				let runtimeRes: Awaited<ReturnType<typeof resolveTelegramRuntimeContextWithDb>> | null = null;
+				try {
+					runtimeRes = await resolveTelegramRuntimeContextWithDb(orgId);
+				} catch (err: unknown) {
+					registryLogger.warn(
+						{ err: safeLogError(err), orgId },
+						"[owner_evening_digest] Failed to resolve Telegram runtime context",
+					);
+				}
+				const botToken =
+					runtimeRes &&
+					runtimeRes.ok &&
+					runtimeRes.context.settings.mode !== "disabled"
+						? runtimeRes.context.botToken
+						: null;
+				if (!botToken) return { skipped: "bot_token_missing" };
+
+				const executives = await withTenantReadCtx(orgId, async (tx) => {
+					const [orgRow] = await tx
+						.select({ clinicMode: organizations.clinicMode })
+						.from(organizations)
+						.where(eq(organizations.id, orgId))
+						.limit(1);
+					const links = await tx
+						.select({
+							subjectId: denteTelegramChatLinks.subjectId,
+							chatTransportRef: denteTelegramChatLinks.chatTransportRef,
+						})
+						.from(denteTelegramChatLinks)
+						.where(
+							and(
+								eq(denteTelegramChatLinks.organizationId, orgId),
+								eq(denteTelegramChatLinks.subjectType, "staff"),
+								eq(denteTelegramChatLinks.status, "active"),
+							),
+						);
+					if (links.length === 0) return [];
+					const staffUsers = await tx
+						.select({ id: users.id, role: users.role })
+						.from(users)
+						.where(
+							and(
+								eq(users.organizationId, orgId),
+								inArray(users.id, links.map((l) => l.subjectId)),
+							),
+						);
+					const roleMap = new Map(staffUsers.map((u) => [u.id, u.role.toLowerCase()]));
+					const isSolo = orgRow?.clinicMode === "solo_doctor";
+					return links.filter((l) => {
+						const r = roleMap.get(l.subjectId) ?? "";
+						return (
+							r === "owner" ||
+							r === "chief_doctor" ||
+							r === "admin" ||
+							r === "manager" ||
+							(isSolo && r === "doctor")
+						);
+					});
+				}).catch((err: unknown) => {
+					registryLogger.warn({ err: safeLogError(err), orgId }, "[owner_evening_digest] DB read failed");
+					return [];
+				});
+
+				if (executives.length === 0) return { sentCount: 0 };
+				// Build report via READ ONLY TX first, then send outside TX
+				const report = await buildExecutiveEveningReport({ organizationId: orgId });
+				let sentCount = 0;
+				for (const execLink of executives) {
+					const chatId = decryptTelegramChatId(execLink.chatTransportRef);
+					if (!chatId) continue;
+					const res = await sendTelegramTextMessage({
+						botToken,
+						chatId,
+						text: report.text,
+						replyMarkup: report.replyMarkup,
+						timeoutMs: 5000,
+					});
+					if (res.ok) sentCount += 1;
+				}
+				return { sentCount };
+			},
+		},
+		{
+			name: "plan_hunter_tick",
+			description: "11:00 AM Clinic TZ Daily Unclosed Treatment Plan Follow-Up Scan",
+			scheduledTime: "11:00",
+			runner: async (opts) => {
+				if (!opts?.organizationId) return null;
+				const orgId = opts.organizationId;
+				if (!(await isAutopilotMasterEnabled(orgId))) return { skipped: "autopilot_disabled" };
+				const summaries = await runWeeklyRetentionScan({
+					organizationId: orgId,
+					now: opts.now,
+				});
+				caches.setRetentionSummaries(summaries);
+				let queuedCount = 0;
+				for (const s of summaries) {
+					for (const candidate of s.topPriorityPatients) {
+						if (!candidate.planId) continue;
+						const enq = await enqueueMessage({
+							organizationId: orgId,
+							patientId: candidate.patientId,
+							channel: "telegram",
+							intent: "recall",
+							scope: "service",
+							body: candidate.draftWhatsAppMessage,
+							dedupeKey: `plan_hunter:${candidate.planId}:${s.scanDate}`,
+							scheduledAt: opts.now ?? new Date(),
+						});
+						if (enq.ok && !enq.duplicate) queuedCount += 1;
+					}
+				}
+				return { summariesCount: summaries.length, queuedCount, estimatedLostRub: kopecksToRubles(summaries.reduce((a, b) => a + b.totalEstimatedLostRevenueKopecks, 0)) };
+			},
+		},
+		{
+			name: "nps_dispatch_tick",
+			description: "12:00 PM Clinic TZ Post-Visit NPS & Outbox Dispatch Tick",
+			scheduledTime: "12:00",
+			runner: async (opts) => {
+				if (!opts?.organizationId) return null;
+				if (!(await isAutopilotMasterEnabled(opts.organizationId))) {
+					return { skipped: "autopilot_disabled" };
+				}
+				return dispatchDueMessages({
+					organizationId: opts.organizationId,
+					batchSize: 25,
+					...(opts.now ? { now: opts.now } : {}),
+				});
 			},
 		},
 	];

@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { MessageTemplateEngine } from "../services/communications/MessageTemplateEngine.js";
 import {
 	BANK_PROVIDERS,
+	type PendingTreatmentPlanSummary,
 	TelegramTreatmentPlanCloserService,
 } from "../services/telegram/TelegramTreatmentPlanCloserService.js";
 import { fixtureUuid } from "./support/fixtureOrganizations.js";
@@ -10,7 +11,49 @@ import { fixtureUuid } from "./support/fixtureOrganizations.js";
 describe("Telegram Treatment Plan Closer: Installment Calculator & Patient Screens", () => {
 	const TEST_ORG_ID = fixtureUuid("tg-plan-closer-calc", 1);
 	const PLAN_ID = fixtureUuid("tg-plan-closer-calc", 4);
-	const samplePlan = TelegramTreatmentPlanCloserService.getSyntheticFallbackPlan(PLAN_ID, TEST_ORG_ID);
+	const allInstallments = TelegramTreatmentPlanCloserService.calculateAllInstallmentOptions(207000);
+	const samplePlan: PendingTreatmentPlanSummary = {
+		planId: PLAN_ID,
+		organizationId: TEST_ORG_ID,
+		patientId: fixtureUuid("tg-plan-closer-calc", 3),
+		patientName: "Пациент",
+		patientPhone: "+7 999 123-45-67",
+		doctorId: fixtureUuid("tg-plan-closer-calc", 2),
+		doctorName: "Лечащий врач",
+		doctorTitle: "Врач-стоматолог",
+		clinicName: "Стоматология",
+		isSoloDoctor: false,
+		title: "Комплексный план лечения",
+		name: "Комплексный план лечения",
+		status: "Draft",
+		totalPriceKopecks: 20700000,
+		totalPriceRub: 207000,
+		teeth: [16, 26, 46],
+		createdAt: new Date(Date.now() - 49 * 3600 * 1000),
+		hoursSinceCreation: 49,
+		followUpEligible: true,
+		telegramChatLinked: true,
+		telegramChatId: "987654321",
+		stages: TelegramTreatmentPlanCloserService.buildDefaultStages(207000),
+		installments: {
+			3: {
+				monthlyPaymentRub: allInstallments[3].monthlyPaymentRub,
+				monthlyPaymentFormatted: allInstallments[3].monthlyPaymentRu,
+			},
+			6: {
+				monthlyPaymentRub: allInstallments[6].monthlyPaymentRub,
+				monthlyPaymentFormatted: allInstallments[6].monthlyPaymentRu,
+			},
+			12: {
+				monthlyPaymentRub: allInstallments[12].monthlyPaymentRub,
+				monthlyPaymentFormatted: allInstallments[12].monthlyPaymentRu,
+			},
+			24: {
+				monthlyPaymentRub: allInstallments[24].monthlyPaymentRub,
+				monthlyPaymentFormatted: allInstallments[24].monthlyPaymentRu,
+			},
+		},
+	};
 
 	// ========================================================================
 	// 1. ФИНАНСОВЫЙ КАЛЬКУЛЯТОР БАНКОВСКИХ РАССРОЧЕК 0%
@@ -71,7 +114,7 @@ describe("Telegram Treatment Plan Closer: Installment Calculator & Patient Scree
 			assert.ok(BANK_PROVIDERS.tinkoff.nameRu.includes("Т-Банк"));
 			assert.ok(BANK_PROVIDERS.sberbank.nameRu.includes("Сбербанк"));
 			assert.ok(BANK_PROVIDERS.otp.nameRu.includes("ОТП"));
-			assert.ok(BANK_PROVIDERS.clinic_internal.nameRu.includes("DENTE"));
+			assert.ok(BANK_PROVIDERS.clinic_internal.nameRu.includes("рассрочка"));
 		});
 
 		it("calculates all terms concurrently (3, 6, 12, 24 months)", () => {
@@ -120,8 +163,8 @@ describe("Telegram Treatment Plan Closer: Installment Calculator & Patient Scree
 			);
 			assert.deepStrictEqual(fromString, [16, 26, 46]);
 
-			const fallback = TelegramTreatmentPlanCloserService.parseTeethNumbers(null);
-			assert.deepStrictEqual(fallback, [16, 26, 46]);
+			const emptyTeeth = TelegramTreatmentPlanCloserService.parseTeethNumbers(null);
+			assert.deepStrictEqual(emptyTeeth, []);
 		});
 	});
 
@@ -200,8 +243,8 @@ describe("Telegram Treatment Plan Closer: Installment Calculator & Patient Scree
 
 			const fear = TelegramTreatmentPlanCloserService.getObjectionFearScreen(samplePlan);
 			assert.ok(fear.text.includes("Компьютерная анестезия STA"));
-			assert.ok(fear.text.includes("микроскоп Karl Kaps"));
-			assert.ok(fear.text.includes("dente.clinic/video/safe-care"));
+			assert.ok(fear.text.includes("дентальное увеличение"));
+			assert.strictEqual(fear.text.includes("Karl Kaps"), false);
 
 			const cost = TelegramTreatmentPlanCloserService.getObjectionCostScreen(samplePlan);
 			assert.ok(cost.text.includes("Поэтапная оплата"));
@@ -209,12 +252,12 @@ describe("Telegram Treatment Plan Closer: Installment Calculator & Patient Scree
 			assert.ok(cost.text.includes("Налоговый вычет 13%"));
 
 			const family = TelegramTreatmentPlanCloserService.getObjectionFamilyScreen(samplePlan);
-			assert.ok(family.text.includes("Интерактивная презентация плана"));
-			assert.ok(family.text.includes("Семейный баланс DENTE"));
+			assert.ok(family.text.includes("Наглядная смета по этапам"));
+			assert.ok(family.text.includes("Семейное обслуживание"));
 
 			const delay = TelegramTreatmentPlanCloserService.getObjectionDelayScreen(samplePlan);
 			assert.ok(delay.text.includes("Коварство зубов"));
-			assert.ok(delay.text.includes("сохраняет собственный живой зуб на 15–20 лет"));
+			assert.ok(delay.text.includes("сохранить собственные зубы"));
 
 			const curator = TelegramTreatmentPlanCloserService.getCuratorCallBookedScreen(samplePlan);
 			assert.ok(curator.text.includes("Звонок куратора заботы забронирован!"));

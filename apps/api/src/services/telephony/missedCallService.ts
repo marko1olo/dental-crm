@@ -23,6 +23,8 @@ import {
 	DEFAULT_CLINIC_TIME_ZONE,
 } from "../reports/managerReports/timezone.js";
 import { normalizePhoneNumber } from "./telephonySecurity.js";
+import { isGlobalAutopilotKillSwitchActive } from "../communications/dispatcher.js";
+import { TaskQueueService } from "../tasks/TaskQueueService.js";
 import { wsBroker } from "../websocketBroker.js";
 
 const missedCallLogger = createApiLogger("missedCallService");
@@ -434,6 +436,31 @@ export class MissedCallService {
 						wsBroker.broadcastToOrganization(organizationId, {
 							type: "LEAD_CREATED",
 							payload: { lead: createdLeadRecord },
+						});
+					}
+
+					if (!isGlobalAutopilotKillSwitchActive()) {
+						const interceptScheduledFor = new Date(Date.now() + 60_000);
+						const interceptKey = `missed_call_intercept:${organizationId}:${callId || taskId || callerPhoneE164}`;
+						void TaskQueueService.enqueue({
+							organizationId,
+							queueName: "revenue_autopilot",
+							taskName: "revenue.missed_call_intercept",
+							payload: {
+								organizationId,
+								taskId: taskId ?? null,
+								leadId: leadId ?? null,
+								patientId,
+								callerPhone: callerPhoneE164,
+								callId: callId || null,
+							},
+							scheduledFor: interceptScheduledFor,
+							idempotencyKey: interceptKey,
+						}).catch((queueErr: unknown) => {
+							missedCallLogger.warn(
+								{ err: queueErr, organizationId, callId },
+								"[missedCallService] Failed to enqueue 60s missed-call intercept task",
+							);
 						});
 					}
 				});

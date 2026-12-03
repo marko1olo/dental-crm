@@ -1,12 +1,18 @@
-import { and, desc, eq, lte, or, sql } from "drizzle-orm";
-import { withTenantCtx } from "../../../db/rls.js";
+import { and, desc, eq, inArray, lte } from "drizzle-orm";
+import { todayDateKeyInTimeZone } from "@dental/shared";
+import { withTenantReadCtx } from "../../../db/rls.js";
 import { forEachActiveOrganization } from "../../../db/tenantIterator.js";
-import { treatmentPlans } from "../../../db/schema.js";
-import { sendTelegramTextMessage } from "../../../telegramTransport.js";
+import { communicationOutbox, treatmentPlans } from "../../../db/schema.js";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
+import {
+	dispatchDueMessages,
+	enqueueMessage,
+	isAutopilotMasterEnabled,
+} from "../../communications/dispatcher.js";
+import { clinicTimeZone, DEFAULT_CLINIC_TIME_ZONE } from "../../reports/managerReports/timezone.js";
 import { DEFAULT_FOLLOW_UP_MIN_HOURS } from "./constants.js";
 import { getPendingPlanById } from "./planCallbackProcessor.js";
 import { getPlanCloserRootScreen } from "./planMessagePresenter.js";
-import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import type { PendingTreatmentPlanSummary } from "./types.js";
 
 const logger = createApiLogger("telegramPlanCloserEscalation");
@@ -22,10 +28,7 @@ export async function findFollowUpCandidates(
 		const thresholdDate = new Date(Date.now() - minHoursSinceCreation * 3600 * 1000);
 
 		const conditions = [
-			or(
-				eq(treatmentPlans.status, "Draft"),
-				sql`${treatmentPlans.status}::text IN ('Draft', 'Proposed', 'draft', 'proposed')`,
-			),
+			inArray(treatmentPlans.status, ["Draft", "Active"]),
 			lte(treatmentPlans.createdAt, thresholdDate),
 		];
 
@@ -34,8 +37,8 @@ export async function findFollowUpCandidates(
 		}
 
 		const candidates = await (organizationId
-			? withTenantCtx(organizationId, async (tx) => {
-					return tx
+			? withTenantReadCtx(organizationId, async (tx) =>
+					tx
 						.select({
 							id: treatmentPlans.id,
 							patientId: treatmentPlans.patientId,
@@ -44,8 +47,8 @@ export async function findFollowUpCandidates(
 						.from(treatmentPlans)
 						.where(and(...conditions))
 						.orderBy(desc(treatmentPlans.createdAt))
-						.limit(50);
-				})
+						.limit(50),
+				)
 			: forEachActiveOrganization(
 					async (orgId, tx) =>
 						tx
@@ -77,14 +80,16 @@ export async function findFollowUpCandidates(
 }
 
 /**
- * Отправляет автоматический follow-up через Telegram пациенту.
+ * Ставит и диспетчеризует follow-up через communicationOutbox + deliveryPolicy
+ * (строго с проверкой STOP-согласий, тихих часов и kill-switch автопилота).
  */
 export async function sendPlanFollowUpMessage(options: {
 	planId: string;
-	botToken: string;
+	botToken?: string;
 	organizationId?: string | undefined;
 	force?: boolean | undefined;
-}): Promise<{ ok: boolean; messageId?: number | null; error?: string }> {
+	now?: Date | undefined;
+}): Promise<{ ok: boolean; messageId?: number | null; outboxId?: string; deferred?: boolean; error?: string }> {
 	const plan = await getPendingPlanById(options.planId, options.organizationId);
 	if (!plan) {
 		return { ok: false, error: "Treatment plan not found" };
@@ -98,17 +103,97 @@ export async function sendPlanFollowUpMessage(options: {
 		return { ok: false, error: "Patient does not have a linked Telegram chat" };
 	}
 
-	const screen = getPlanCloserRootScreen(plan);
-	const sendResult = await sendTelegramTextMessage({
-		botToken: options.botToken,
-		chatId: plan.telegramChatId,
-		text: screen.text,
-		replyMarkup: screen.replyMarkup,
-	});
-
-	if (!sendResult.ok) {
-		return { ok: false, error: sendResult.details || "Failed to send Telegram message" };
+	const enabled = await isAutopilotMasterEnabled(plan.organizationId);
+	if (!enabled) {
+		return { ok: false, error: "Autopilot is disabled for this clinic" };
 	}
 
-	return { ok: true, messageId: sendResult.telegramMessageId };
+	const now = options.now ?? new Date();
+	let tz = DEFAULT_CLINIC_TIME_ZONE;
+	try {
+		const resolvedTz = await withTenantReadCtx(plan.organizationId, (tx) =>
+			clinicTimeZone(plan.organizationId, tx),
+		);
+		if (resolvedTz) tz = resolvedTz;
+	} catch (err: unknown) {
+		logger.warn(
+			{ err: safeLogError(err), organizationId: plan.organizationId },
+			"[sendPlanFollowUpMessage] Failed to resolve clinic timezone, using default",
+		);
+	}
+	const dateKey = todayDateKeyInTimeZone(tz || DEFAULT_CLINIC_TIME_ZONE);
+	const dedupeKey = options.force
+		? `plan_closer:${plan.planId}:${dateKey}:manual:${now.getTime()}`
+		: `plan_closer:${plan.planId}:${dateKey}`;
+
+	const screen = getPlanCloserRootScreen(plan);
+	const enqueueRes = await enqueueMessage({
+		organizationId: plan.organizationId,
+		patientId: plan.patientId,
+		channel: "telegram",
+		intent: "recall",
+		scope: "service",
+		recipientAddress: plan.telegramChatId,
+		body: screen.text,
+		replyMarkup: screen.replyMarkup,
+		dedupeKey,
+		scheduledAt: now,
+	});
+
+	if (!enqueueRes.ok) {
+		return { ok: false, error: enqueueRes.reason };
+	}
+
+	// Диспетчеризация проходит через единое ядро (consent + quietHours + rate limit)
+	await dispatchDueMessages({
+		organizationId: plan.organizationId,
+		batchSize: 25,
+		now,
+	});
+
+	const outboxRow = await withTenantReadCtx(plan.organizationId, async (tx) => {
+		const [row] = await tx
+			.select({
+				status: communicationOutbox.status,
+				providerMessageId: communicationOutbox.providerMessageId,
+				lastErrorMessage: communicationOutbox.lastErrorMessage,
+			})
+			.from(communicationOutbox)
+			.where(
+				and(
+					eq(communicationOutbox.organizationId, plan.organizationId),
+					eq(communicationOutbox.id, enqueueRes.outboxId),
+				),
+			)
+			.limit(1);
+		return row ?? null;
+	});
+
+	if (!outboxRow) {
+		return { ok: false, outboxId: enqueueRes.outboxId, error: "Outbox entry disappeared" };
+	}
+
+	if (outboxRow.status === "sent" || outboxRow.status === "delivered") {
+		const parsedMsgId = outboxRow.providerMessageId ? Number(outboxRow.providerMessageId) : null;
+		return {
+			ok: true,
+			outboxId: enqueueRes.outboxId,
+			messageId: Number.isFinite(parsedMsgId) ? parsedMsgId : null,
+		};
+	}
+
+	if (outboxRow.status === "queued") {
+		return {
+			ok: true,
+			deferred: true,
+			outboxId: enqueueRes.outboxId,
+			messageId: null,
+		};
+	}
+
+	return {
+		ok: false,
+		outboxId: enqueueRes.outboxId,
+		error: outboxRow.lastErrorMessage || `Outbox status: ${outboxRow.status}`,
+	};
 }

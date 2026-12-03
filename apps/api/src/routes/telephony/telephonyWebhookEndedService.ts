@@ -9,6 +9,7 @@ import {
 	detectMarketingAttribution,
 	validateSsrfSafeRecordingUrl,
 } from "../../services/telephony/telephonySecurity.js";
+import { TaskQueueService } from "../../services/tasks/TaskQueueService.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { escapeLikePattern } from "./types.js";
 
@@ -259,6 +260,27 @@ async function runEndedInTx(
 					timestamp: new Date().toISOString(),
 				},
 			});
+
+			if (verifiedRecUrl && !p.fullTranscript) {
+				void TaskQueueService.enqueue({
+					organizationId: p.resolvedOrgId,
+					queueName: "telephony_stt",
+					taskName: "telephony.transcribe_recording",
+					payload: {
+						organizationId: p.resolvedOrgId,
+						callId: cleanCallId,
+						recordingUrl: verifiedRecUrl,
+						callerPhone: p.callerPhone.e164,
+						durationSeconds: p.durationSeconds,
+					},
+					idempotencyKey: `telephony_stt:${p.resolvedOrgId}:${cleanCallId}`,
+				}).catch((sttErr: unknown) => {
+					p.request.log.warn(
+						{ err: sttErr, callId: cleanCallId, orgId: p.resolvedOrgId },
+						"[Telephony] Failed to enqueue background STT job",
+					);
+				});
+			}
 		});
 
 		return { success: true, event: "ended", durationSeconds: p.durationSeconds };
@@ -422,6 +444,28 @@ async function runEndedInTx(
 				timestamp: new Date().toISOString(),
 			},
 		});
+
+		if (verifiedRecUrl && !p.fullTranscript) {
+			const fallbackKey = p.callId || verifiedRecUrl;
+			void TaskQueueService.enqueue({
+				organizationId: p.resolvedOrgId,
+				queueName: "telephony_stt",
+				taskName: "telephony.transcribe_recording",
+				payload: {
+					organizationId: p.resolvedOrgId,
+					callId: p.callId,
+					recordingUrl: verifiedRecUrl,
+					callerPhone: p.callerPhone.e164,
+					durationSeconds: p.durationSeconds,
+				},
+				idempotencyKey: `telephony_stt:${p.resolvedOrgId}:${fallbackKey}`,
+			}).catch((sttErr: unknown) => {
+				p.request.log.warn(
+					{ err: sttErr, callId: p.callId, orgId: p.resolvedOrgId },
+					"[Telephony] Failed to enqueue background STT job (fallback)",
+				);
+			});
+		}
 	});
 
 	return { success: true, event: "ended", durationSeconds: p.durationSeconds };

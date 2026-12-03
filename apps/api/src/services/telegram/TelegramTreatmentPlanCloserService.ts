@@ -22,6 +22,7 @@ export { BANK_PROVIDERS } from "./planCloser/constants.js";
 
 export class TelegramTreatmentPlanCloserService {
 	static calculateInstallmentOption = closer.calculateInstallmentOption;
+	static calculateInstallmentOptionFromKopecks = closer.calculateInstallmentOptionFromKopecks;
 	static calculateAllInstallmentOptions = closer.calculateAllInstallmentOptions;
 	static buildDefaultStages = closer.buildDefaultStages;
 	static parseTeethNumbers = closer.parseTeethNumbers;
@@ -37,7 +38,6 @@ export class TelegramTreatmentPlanCloserService {
 	static getCuratorCallBookedScreen = closer.getCuratorCallBookedScreen;
 	static getPendingTreatmentPlansForPatient = closer.getPendingTreatmentPlansForPatient;
 	static getPendingPlanById = closer.getPendingPlanById;
-	static getSyntheticFallbackPlan = closer.getSyntheticFallbackPlan;
 	static createInstallmentLead = closer.createInstallmentLead;
 	static createCuratorCallRequest = closer.createCuratorCallRequest;
 	static findFollowUpCandidates = closer.findFollowUpCandidates;

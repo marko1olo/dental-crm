@@ -11,6 +11,7 @@ import {
 	users,
 } from "../../../db/schema.js";
 import { DEFAULT_CLINIC_TIME_ZONE } from "../../reports/managerReports/timezone.js";
+import { scheduleOnAppointmentSlotFreedInTx } from "../../revenue/gapFiller/onAppointmentSlotFreed.js";
 import { hashTelegramChatFingerprint } from "../../../utils/telegramChatHash.js";
 import { wsBroker } from "../../websocketBroker.js";
 import type {
@@ -203,6 +204,7 @@ export class ServiceReminderPlugin implements BotPlugin {
 			const [existingApp] = await tx
 				.select({
 					id: appointments.id,
+					status: appointments.status,
 					startsAt: appointments.startsAt,
 					patientId: appointments.patientId,
 					patientName: patients.fullName,
@@ -357,6 +359,14 @@ export class ServiceReminderPlugin implements BotPlugin {
 							channel: msg.channel,
 						},
 					});
+				});
+
+				scheduleOnAppointmentSlotFreedInTx({
+					organizationId: orgId,
+					appointmentId,
+					previousStatus: existingApp.status,
+					nextStatus: "cancelled",
+					source: "bot_reschedule",
 				});
 
 				return {

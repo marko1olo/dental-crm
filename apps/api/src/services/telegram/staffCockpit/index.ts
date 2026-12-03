@@ -14,6 +14,8 @@ export type {
 	DoctorEventPushResult,
 	DoctorMorningDigestResult,
 	ExecutiveEveningReportResult,
+	HallPatientsReportResult,
+	ChairOccupancyReportResult,
 	InventoryShortageItem,
 	LowInventoryAlertResult,
 } from "./types.js";
@@ -33,6 +35,8 @@ export {
 	buildDoctorMorningDigest,
 	buildDoctorEventPush,
 	buildExecutiveEveningReport,
+	buildChairOccupancyReport,
+	buildHallPatientsReport,
 	buildLowInventoryAlert,
 } from "./digestBuilders.js";
 

@@ -5,15 +5,21 @@
  */
 
 import { and, eq, inArray, lt, or, sql } from "drizzle-orm";
-import { type TenantDb, withTenantCtx } from "../../../db/rls.js";
+import { type TenantDb, withTenantCtx, withTenantReadCtx } from "../../../db/rls.js";
 import { forEachActiveOrganization } from "../../../db/tenantIterator.js";
+import { getDailySmsQuota } from "../../../db/uisSmsChatQuotasQuery.js";
 import { communicationOutbox, communicationTasks } from "../../../db/schema.js";
+import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
+import { createApiLogger, safeLogError } from "../../../observability/logger.js";
+import { resolveEffectiveSettings } from "../../settings/clinicSettingsEngine.js";
 import {
+	type ChannelCredentialSet,
 	type CommunicationChannelCode,
 	type CommunicationConsentScope,
 	isMachineDeliverableChannel,
 	resolveChannelCredentials,
 	sendThroughChannel,
+	type TelegramReplyMarkup,
 } from "../channelRouter.js";
 import {
 	type DeliveryErrorClass,
@@ -43,6 +49,65 @@ import type {
 	ProcessRowContext,
 	RowOutcome,
 } from "./types.js";
+
+const logger = createApiLogger("communicationsDispatcherCore");
+
+const outboxReplyMarkupStore = new BoundedTtlMap<string, TelegramReplyMarkup>({
+	maxEntries: 2000,
+	ttlMs: 24 * 60 * 60 * 1000,
+});
+
+export function isGlobalAutopilotKillSwitchActive(
+	env: NodeJS.ProcessEnv = process.env,
+): boolean {
+	const raw = env.DENTE_AUTOPILOT_GLOBAL_KILL?.trim().toLowerCase();
+	return raw === "1" || raw === "true" || raw === "yes" || raw === "on";
+}
+
+export async function isAutopilotMasterEnabled(
+	organizationId: string,
+	options?: { tx?: TenantDb; env?: NodeJS.ProcessEnv },
+): Promise<boolean> {
+	if (isGlobalAutopilotKillSwitchActive(options?.env ?? process.env)) {
+		return false;
+	}
+	try {
+		const effective = await resolveEffectiveSettings(organizationId, {
+			keys: ["autopilot.master_enabled"],
+			...(options?.tx ? { tx: options.tx } : {}),
+		});
+		const val = effective["autopilot.master_enabled"]?.value;
+		return val !== false;
+	} catch (err: unknown) {
+		logger.warn(
+			{ err: safeLogError(err), organizationId },
+			"[isAutopilotMasterEnabled] Failed to resolve autopilot.master_enabled, defaulting enabled",
+		);
+		return true;
+	}
+}
+
+function hasChannelCredentialsConfigured(
+	channel: CommunicationChannelCode,
+	credentials: ChannelCredentialSet,
+): boolean {
+	switch (channel) {
+		case "telegram":
+			return Boolean(credentials.telegramBotToken);
+		case "whatsapp":
+			return Boolean(credentials.whatsapp);
+		case "sms":
+			return Boolean(credentials.sms);
+		case "email":
+			return Boolean(credentials.smtp);
+		case "max":
+			return Boolean(credentials.maxBotToken);
+		case "vk":
+			return Boolean(credentials.vkGroupToken);
+		default:
+			return false;
+	}
+}
 
 async function insertOutboxEntry(
 	targetTx: TenantDb,
@@ -149,6 +214,10 @@ export async function enqueueMessage(
 
 	const scheduledAt = input.scheduledAt ?? new Date();
 
+	if (input.replyMarkup && input.channel === "telegram") {
+		outboxReplyMarkupStore.set(`${input.organizationId}:${input.dedupeKey}`, input.replyMarkup);
+	}
+
 	// Если передана внешняя транзакция tx, пишем напрямую в неё,
 	// предотвращая Dual-Write разрыв при откате бизнес-транзакции.
 	if (tx) {
@@ -209,6 +278,15 @@ export async function processRow(
 	 */
 	const isTransactionalReply = row.intent === "transactional_reply";
 
+	if (context.autopilotEnabled === false && !isTransactionalReply) {
+		await markSuppressed(
+			row,
+			"Автопилот коммуникаций отключён (autopilot.master_enabled=false / kill-switch).",
+			now,
+		);
+		return "suppressed";
+	}
+
 	// Согласие проверяется здесь, а не при постановке: за время ожидания в
 	// очереди пациент мог отказаться, и отправить после отказа — нарушение.
 	if (row.patientId) {
@@ -261,6 +339,10 @@ export async function processRow(
 	}
 
 	const attempt = row.attempts + 1;
+	const cachedReplyMarkup =
+		channel === "telegram"
+			? outboxReplyMarkupStore.get(`${row.organizationId}:${row.dedupeKey}`)
+			: undefined;
 	const result = await sendThroughChannel(
 		{
 			channel,
@@ -268,6 +350,8 @@ export async function processRow(
 			subject: row.subject,
 			body: row.body,
 			idempotencyKey: row.dedupeKey,
+			intent: row.intent,
+			...(cachedReplyMarkup ? { replyMarkup: cachedReplyMarkup } : {}),
 		},
 		credentials,
 	);
@@ -339,11 +423,13 @@ export async function processRow(
 	}
 
 	// Динамический каскадный переход на резервный канал (Dynamic Channel Fallback Cascade)
-	// Если отправка в текущий канал завершилась неустранимой ошибкой (блокировка чата,
-	// отсутствие аккаунта или ненастроенный транспорт), проверяем следующие каналы
-	// в цепочке настроек (напр. Telegram -> WhatsApp -> SMS).
+	// Запускается при окончательном отказе канала И при `not_configured`, проверяя
+	// наличие настроенного транспорта, согласие пациента и дневную SMS-квоту.
+	const canCascade =
+		outcome.kind === "failed" ||
+		(outcome.kind === "suppressed" && outcome.errorClass === "not_configured");
 	if (
-		outcome.kind !== "suppressed" &&
+		canCascade &&
 		row.patientId &&
 		Array.isArray(settings.channelFallback) &&
 		settings.channelFallback.length > 1
@@ -357,6 +443,20 @@ export async function processRow(
 			) {
 				const nextChannel = settings.channelFallback[nextIdx];
 				if (!nextChannel || !isMachineDeliverableChannel(nextChannel)) continue;
+				if (!hasChannelCredentialsConfigured(nextChannel, credentials)) continue;
+
+				if (!isTransactionalReply) {
+					const nextConsent = decideConsent(
+						context.consents.get(row.patientId) ?? [],
+						nextChannel,
+						scope,
+					);
+					if (!nextConsent.allowed) continue;
+				}
+
+				if (nextChannel === "sms" && (context.smsQuotaRemaining ?? 1) <= 0) {
+					continue;
+				}
 
 				const nextAddr = await resolveRecipientAddress(
 					row.organizationId,
@@ -367,6 +467,9 @@ export async function processRow(
 				if (fallbackAddress) {
 					const fit = checkChannelFit(nextChannel, row.body);
 					if (fit.ok) {
+						if (nextChannel === "sms" && context.smsQuotaRemaining !== undefined) {
+							context.smsQuotaRemaining = Math.max(0, context.smsQuotaRemaining - 1);
+						}
 						await withTenantCtx(row.organizationId, (tx) =>
 							tx
 								.update(communicationOutbox)
@@ -522,9 +625,19 @@ export async function dispatchForOrganization(input: {
 	}
 
 	for (const [organizationId, rows] of byOrganization) {
-		const [credentials, settings] = await Promise.all([
+		const [credentials, settings, autopilotEnabled, smsQuota] = await Promise.all([
 			resolveChannelCredentials(organizationId),
 			resolveCommunicationSettings(organizationId),
+			isAutopilotMasterEnabled(organizationId),
+			withTenantReadCtx(organizationId, (tx) =>
+				getDailySmsQuota(organizationId, tx, now),
+			).catch((err: unknown) => {
+				logger.warn(
+					{ err: safeLogError(err), organizationId },
+					"[dispatchForOrganization] Failed to load daily SMS quota, defaulting to limit",
+				);
+				return { remaining: 300 };
+			}),
 		]);
 		const patientIds = [
 			...new Set(
@@ -538,16 +651,20 @@ export async function dispatchForOrganization(input: {
 			countSentToday(organizationId, patientIds, now),
 		]);
 
+		const context: ProcessRowContext = {
+			credentials,
+			settings,
+			consents,
+			sentToday,
+			now,
+			smsQuotaRemaining: smsQuota.remaining,
+			autopilotEnabled,
+		};
+
 		const unknownFailures = new Map<string, string[]>();
 		for (const row of rows) {
 			try {
-				const outcome = await processRow(row, {
-					credentials,
-					settings,
-					consents,
-					sentToday,
-					now,
-				});
+				const outcome = await processRow(row, context);
 
 				switch (outcome) {
 					case "sent":

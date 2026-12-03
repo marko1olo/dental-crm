@@ -8,8 +8,9 @@
 
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantCtx, withTenantReadCtx } from "../../../db/rls.js";
 import {
+	denteTelegramChatLinks,
 	denteTelegramLinkCodes,
 	organizations,
 	users,
@@ -20,35 +21,60 @@ import {
 } from "../../../telegram/chatLinks.js";
 import { createTelegramQrSvg } from "../../../telegramQr.js";
 import { answerTelegramCallbackQuery } from "../../../telegramTransport.js";
-import { encryptTelegramChatId } from "../../../utils/telegramChatRef.js";
+import { decryptTelegramChatId, encryptTelegramChatId } from "../../../utils/telegramChatRef.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { wsBroker } from "../../websocketBroker.js";
 
 const logger = createApiLogger("telegramStaffCockpit");
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 import {
+	buildChairOccupancyReport,
 	buildDoctorEventPush,
 	buildDoctorMorningDigest,
 	buildExecutiveEveningReport,
+	buildHallPatientsReport,
 	buildLowInventoryAlert,
 	buildStaffRoleMenuKeyboard,
 } from "./digestBuilders.js";
 import { dispatchDoctorPush } from "./pushDispatcher.js";
 import {
 	formatStaffRoleLabel,
+	inMemoryStaffChatLinks,
 	inMemoryStaffTokens,
 	mapUserRoleToStaffCockpitRole,
 } from "./sanitizers.js";
 import type {
+	ChairOccupancyReportResult,
 	DoctorEventPushParams,
 	DoctorEventPushResult,
 	DoctorMorningDigestResult,
 	ExecutiveEveningReportResult,
+	HallPatientsReportResult,
 	InventoryShortageItem,
 	LowInventoryAlertResult,
 	StaffAuthTokenRecord,
 	StaffCockpitRole,
 } from "./types.js";
+
+interface ResolvedCockpitStaff {
+	staffUserId: string;
+	role: string;
+	fullName: string;
+	clinicMode: string;
+}
+
+function isExecutiveStaffRole(role: string, clinicMode?: string): boolean {
+	const normalized = role.trim().toLowerCase();
+	if (
+		normalized === "owner" ||
+		normalized === "chief_doctor" ||
+		normalized === "admin" ||
+		normalized === "manager"
+	) {
+		return true;
+	}
+	return normalized === "doctor" && clinicMode === "solo_doctor";
+}
 
 export class TelegramStaffCockpitService {
 	// ==========================================================================
@@ -353,6 +379,46 @@ export class TelegramStaffCockpitService {
 			}
 		}
 
+		let resolvedClinicMode = "small_clinic";
+		if (UUID_REGEX.test(params.organizationId)) {
+			try {
+				await withTenantReadCtx(params.organizationId, async (tx) => {
+					const [orgMeta] = await tx
+						.select({ clinicMode: organizations.clinicMode })
+						.from(organizations)
+						.where(eq(organizations.id, params.organizationId))
+						.limit(1);
+					if (orgMeta?.clinicMode) {
+						resolvedClinicMode = orgMeta.clinicMode;
+					}
+				});
+			} catch (err: unknown) {
+				logger.warn(
+					{ err: safeLogError(err), organizationId: params.organizationId },
+					"[handleStaffAuthStart] Failed to read clinicMode",
+				);
+			}
+		}
+
+		if (allowInMemoryFallback) {
+			const staffLinkPayload = {
+				organizationId: params.organizationId,
+				staffUserId: tokenRecord.staffUserId,
+				role: tokenRecord.role,
+				fullName: tokenRecord.fullName,
+				clinicMode: resolvedClinicMode,
+			};
+			if (params.chatId) {
+				inMemoryStaffChatLinks.set(`${params.organizationId}:chat:${params.chatId}`, staffLinkPayload);
+			}
+			if (params.chatFingerprint) {
+				inMemoryStaffChatLinks.set(
+					`${params.organizationId}:fp:${params.chatFingerprint}`,
+					staffLinkPayload,
+				);
+			}
+		}
+
 		const cockpitRole = mapUserRoleToStaffCockpitRole(tokenRecord.role);
 		const roleLabel = formatStaffRoleLabel(tokenRecord.role);
 		const crmBaseUrl = params.crmBaseUrl || "https://dente.clinic";
@@ -367,7 +433,9 @@ export class TelegramStaffCockpitService {
 			`🔒 В соответствии со ст. 13 323-ФЗ персональные паспортные данные и полные диагнозы в Telegram не передаются.`,
 		].join("\n");
 
-		const replyMarkup = this.buildStaffRoleMenuKeyboard(cockpitRole, crmBaseUrl);
+		const replyMarkup = this.buildStaffRoleMenuKeyboard(cockpitRole, crmBaseUrl, {
+			isSoloDoctor: resolvedClinicMode === "solo_doctor",
+		});
 
 		return {
 			success: true,
@@ -386,8 +454,9 @@ export class TelegramStaffCockpitService {
 	static buildStaffRoleMenuKeyboard(
 		role: StaffCockpitRole,
 		crmBaseUrl: string,
+		options?: { isSoloDoctor?: boolean },
 	): { inline_keyboard: Array<Array<{ text: string; url?: string; callback_data?: string }>> } {
-		return buildStaffRoleMenuKeyboard(role, crmBaseUrl);
+		return buildStaffRoleMenuKeyboard(role, crmBaseUrl, options);
 	}
 
 	// ==========================================================================
@@ -403,6 +472,8 @@ export class TelegramStaffCockpitService {
 		doctorName?: string;
 		dateKey?: string;
 		crmBaseUrl?: string;
+		isTomorrow?: boolean;
+		includeAllDoctors?: boolean;
 	}): Promise<DoctorMorningDigestResult> {
 		return buildDoctorMorningDigest(params);
 	}
@@ -457,6 +528,116 @@ export class TelegramStaffCockpitService {
 		return buildLowInventoryAlert(params);
 	}
 
+	static async buildChairOccupancyReport(params: {
+		organizationId: string;
+		dateKey?: string;
+		crmBaseUrl?: string;
+	}): Promise<ChairOccupancyReportResult> {
+		return buildChairOccupancyReport(params);
+	}
+
+	static async buildHallPatientsReport(params: {
+		organizationId: string;
+		dateKey?: string;
+		crmBaseUrl?: string;
+	}): Promise<HallPatientsReportResult> {
+		return buildHallPatientsReport(params);
+	}
+
+	private static async resolveStaffForCallback(params: {
+		organizationId: string;
+		chatId: string;
+		chatFingerprint?: string | undefined;
+	}): Promise<ResolvedCockpitStaff | null> {
+		if (UUID_REGEX.test(params.organizationId)) {
+			try {
+				const resolvedFromDb = await withTenantReadCtx(params.organizationId, async (tx) => {
+					const activeLinks = await tx
+						.select({
+							subjectId: denteTelegramChatLinks.subjectId,
+							chatFingerprint: denteTelegramChatLinks.chatFingerprint,
+							chatTransportRef: denteTelegramChatLinks.chatTransportRef,
+						})
+						.from(denteTelegramChatLinks)
+						.where(
+							and(
+								eq(denteTelegramChatLinks.organizationId, params.organizationId),
+								eq(denteTelegramChatLinks.subjectType, "staff"),
+								eq(denteTelegramChatLinks.status, "active"),
+							),
+						);
+
+					const matched = activeLinks.find((link) => {
+						if (params.chatFingerprint && link.chatFingerprint === params.chatFingerprint) {
+							return true;
+						}
+						if (params.chatId && link.chatTransportRef) {
+							return decryptTelegramChatId(link.chatTransportRef) === params.chatId;
+						}
+						return false;
+					});
+
+					if (!matched || !UUID_REGEX.test(matched.subjectId)) {
+						return null;
+					}
+
+					const [[staffUser], [orgMeta]] = await Promise.all([
+						tx
+							.select({
+								id: users.id,
+								role: users.role,
+								fullName: users.fullName,
+							})
+							.from(users)
+							.where(
+								and(
+									eq(users.organizationId, params.organizationId),
+									eq(users.id, matched.subjectId),
+								),
+							)
+							.limit(1),
+						tx
+							.select({ clinicMode: organizations.clinicMode })
+							.from(organizations)
+							.where(eq(organizations.id, params.organizationId))
+							.limit(1),
+					]);
+
+					if (!staffUser) return null;
+					return {
+						staffUserId: staffUser.id,
+						role: staffUser.role,
+						fullName: staffUser.fullName || "Сотрудник",
+						clinicMode: orgMeta?.clinicMode || "small_clinic",
+					};
+				});
+				if (resolvedFromDb) {
+					return resolvedFromDb;
+				}
+			} catch (err: unknown) {
+				logger.warn(
+					{ err: safeLogError(err), organizationId: params.organizationId },
+					"[resolveStaffForCallback] DB staff link lookup failed",
+				);
+			}
+		}
+
+		const byChat = params.chatId
+			? inMemoryStaffChatLinks.get(`${params.organizationId}:chat:${params.chatId}`)
+			: undefined;
+		const byFp = params.chatFingerprint
+			? inMemoryStaffChatLinks.get(`${params.organizationId}:fp:${params.chatFingerprint}`)
+			: undefined;
+		const fallback = byChat ?? byFp;
+		if (!fallback) return null;
+		return {
+			staffUserId: fallback.staffUserId,
+			role: fallback.role,
+			fullName: fallback.fullName,
+			clinicMode: fallback.clinicMode || "small_clinic",
+		};
+	}
+
 	// ==========================================================================
 	// 4. ОБРАБОТЧИК 1-КЛИК CALLBACK-КНОПОК В TELEGRAM
 	// ==========================================================================
@@ -484,11 +665,73 @@ export class TelegramStaffCockpitService {
 			return { handled: false, ok: false, responseText: "" };
 		}
 
+		const staff = await this.resolveStaffForCallback({
+			organizationId: params.organizationId,
+			chatId: params.chatId,
+			chatFingerprint: params.chatFingerprint,
+		});
+
+		if (!staff) {
+			if (params.callbackQueryId && params.botToken) {
+				await answerTelegramCallbackQuery({
+					botToken: params.botToken,
+					callbackQueryId: params.callbackQueryId,
+					text: "🔒 Профиль сотрудника не привязан",
+				}).catch((err: unknown) => {
+					logger.warn(
+						{ err: safeLogError(err), organizationId: params.organizationId },
+						"[handleCockpitCallback] answerTelegramCallbackQuery failed",
+					);
+				});
+			}
+			return {
+				handled: true,
+				ok: false,
+				responseText:
+					"🔒 Доступ закрыт: ваш Telegram-чат не привязан к активному профилю сотрудника DENTE CRM. Авторизуйтесь через QR-код в профиле.",
+			};
+		}
+
+		const denyExecutive = async () => {
+			logger.warn(
+				{
+					organizationId: params.organizationId,
+					staffUserId: staff.staffUserId,
+					role: staff.role,
+					callbackData: data,
+				},
+				"[handleCockpitCallback] RBAC denied executive cockpit callback",
+			);
+			if (params.callbackQueryId && params.botToken) {
+				await answerTelegramCallbackQuery({
+					botToken: params.botToken,
+					callbackQueryId: params.callbackQueryId,
+					text: "⛔ Доступ ограничен",
+				}).catch((err: unknown) => {
+					logger.warn(
+						{ err: safeLogError(err), organizationId: params.organizationId },
+						"[handleCockpitCallback] answerTelegramCallbackQuery failed",
+					);
+				});
+			}
+			return {
+				handled: true,
+				ok: false,
+				responseText:
+					"⛔ Доступ ограничен: финансовая и управленческая статистика доступна только владельцу, главному врачу или управляющему.",
+			};
+		};
+
 		// 1. Кнопка [✓ Принято] / подтверждение события
 		if (data.startsWith("cockpit:ack:")) {
 			const actionId = data.replace(/^cockpit:ack:/, "");
+			if (
+				(actionId.startsWith("exec_fin:") || actionId.startsWith("chair_occupancy:")) &&
+				!isExecutiveStaffRole(staff.role, staff.clinicMode)
+			) {
+				return denyExecutive();
+			}
 
-			// Отвечаем всплывающим уведомлением в Telegram
 			if (params.callbackQueryId && params.botToken) {
 				await answerTelegramCallbackQuery({
 					botToken: params.botToken,
@@ -502,12 +745,11 @@ export class TelegramStaffCockpitService {
 				});
 			}
 
-			// Транслируем событие подтверждения через WebSocket в CRM
 			try {
 				wsBroker.broadcastToOrganization(params.organizationId, {
 					type: "staff_cockpit_ack",
 					actionId,
-					chatId: params.chatId,
+					staffUserId: staff.staffUserId,
 					timestamp: new Date().toISOString(),
 				});
 			} catch (err: unknown) {
@@ -524,8 +766,12 @@ export class TelegramStaffCockpitService {
 			};
 		}
 
-		// 2. Расписание врача на сегодня
-		if (data === "cockpit:doctor_schedule") {
+		// 2. Расписание врача / Утренний дайджест / Расписание на завтра
+		if (
+			data === "cockpit:doctor_schedule" ||
+			data === "cockpit:doctor_digest" ||
+			data === "cockpit:tomorrow"
+		) {
 			if (params.callbackQueryId && params.botToken) {
 				await answerTelegramCallbackQuery({
 					botToken: params.botToken,
@@ -539,9 +785,14 @@ export class TelegramStaffCockpitService {
 				});
 			}
 
+			const roleLower = staff.role.toLowerCase();
+			const includeAllDoctors = roleLower === "administrator" || roleLower === "reception";
 			const digest = await this.buildDoctorMorningDigest({
 				organizationId: params.organizationId,
-				doctorUserId: "current",
+				doctorUserId: staff.staffUserId,
+				doctorName: staff.fullName,
+				isTomorrow: data === "cockpit:tomorrow",
+				includeAllDoctors,
 			});
 
 			return {
@@ -575,8 +826,12 @@ export class TelegramStaffCockpitService {
 			};
 		}
 
-		// 4. Вечерний финансовый отчет для Главврача
+		// 4. Вечерний финансовый отчет (строго RBAC: owner / chief_doctor / admin / manager / solo_doctor)
 		if (data === "cockpit:executive_fin") {
+			if (!isExecutiveStaffRole(staff.role, staff.clinicMode)) {
+				return denyExecutive();
+			}
+
 			if (params.callbackQueryId && params.botToken) {
 				await answerTelegramCallbackQuery({
 					botToken: params.botToken,
@@ -602,7 +857,65 @@ export class TelegramStaffCockpitService {
 			};
 		}
 
-		// 5. Алерт остатков на складе
+		// 5. Загрузка кресел (строго RBAC для руководства и solo_doctor)
+		if (data === "cockpit:chair_occupancy") {
+			if (!isExecutiveStaffRole(staff.role, staff.clinicMode)) {
+				return denyExecutive();
+			}
+
+			if (params.callbackQueryId && params.botToken) {
+				await answerTelegramCallbackQuery({
+					botToken: params.botToken,
+					callbackQueryId: params.callbackQueryId,
+					text: "Расчёт загрузки кресел...",
+				}).catch((err: unknown) => {
+					logger.warn(
+						{ err: safeLogError(err), organizationId: params.organizationId },
+						"[handleCockpitCallback] answerTelegramCallbackQuery failed",
+					);
+				});
+			}
+
+			const report = await this.buildChairOccupancyReport({
+				organizationId: params.organizationId,
+			});
+
+			return {
+				handled: true,
+				ok: true,
+				responseText: report.text,
+				replyMarkup: report.replyMarkup,
+			};
+		}
+
+		// 6. Пациенты в холле и на приёме
+		if (data === "cockpit:hall_patients") {
+			if (params.callbackQueryId && params.botToken) {
+				await answerTelegramCallbackQuery({
+					botToken: params.botToken,
+					callbackQueryId: params.callbackQueryId,
+					text: "Проверка холла...",
+				}).catch((err: unknown) => {
+					logger.warn(
+						{ err: safeLogError(err), organizationId: params.organizationId },
+						"[handleCockpitCallback] answerTelegramCallbackQuery failed",
+					);
+				});
+			}
+
+			const report = await this.buildHallPatientsReport({
+				organizationId: params.organizationId,
+			});
+
+			return {
+				handled: true,
+				ok: true,
+				responseText: report.text,
+				replyMarkup: report.replyMarkup,
+			};
+		}
+
+		// 7. Алерт остатков на складе
 		if (data === "cockpit:stock_alert") {
 			if (params.callbackQueryId && params.botToken) {
 				await answerTelegramCallbackQuery({
@@ -631,8 +944,8 @@ export class TelegramStaffCockpitService {
 
 		return {
 			handled: true,
-			ok: true,
-			responseText: `Команда ${data} обработана.`,
+			ok: false,
+			responseText: `⚠️ Неизвестная команда кокпита: ${data}`,
 		};
 	}
 }

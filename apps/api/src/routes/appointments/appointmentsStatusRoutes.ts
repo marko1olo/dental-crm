@@ -3,7 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import { db } from "../../db/client.js";
 import { onTenantTxCommit, runDetachedInTenantCtx, withSavepoint } from "../../db/rls.js";
-import { visits } from "../../db/schema.js";
+import { denteTelegramBotConfigs, visits } from "../../db/schema.js";
 import {
 	ensureDefaultStaffChannels,
 	insertStaffMessage,
@@ -11,6 +11,7 @@ import {
 import { openVisitForAppointmentInDb } from "../../db/visitsQuery.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { syncRecallOnAppointmentCompleted } from "../../services/patients/recallSyncService.js";
+import { TaskQueueService } from "../../services/tasks/TaskQueueService.js";
 import { executeAutoBomWriteoff } from "../../services/treatmentConsumables/autoBomWriteoffService.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import {
@@ -162,13 +163,35 @@ export async function applyAppointmentStatusTransitions(
 
 			const isTransitionToCompleted = previousStatus !== "completed";
 			if (isTransitionToCompleted || updatedVisits.length > 0) {
+				let reviewDelayHours = 2;
+				const [botCfg] = await tx
+					.select({ reviewRequestDelayHours: denteTelegramBotConfigs.reviewRequestDelayHours })
+					.from(denteTelegramBotConfigs)
+					.where(eq(denteTelegramBotConfigs.organizationId, orgId))
+					.limit(1);
+				if (botCfg && Number.isFinite(botCfg.reviewRequestDelayHours) && botCfg.reviewRequestDelayHours >= 0) {
+					reviewDelayHours = botCfg.reviewRequestDelayHours;
+				}
+				const npsScheduledFor = new Date(Date.now() + reviewDelayHours * 3600_000);
+
 				onTenantTxCommit(() => {
 					void runDetachedInTenantCtx(orgId, async () => {
 						await syncRecallOnAppointmentCompleted(orgId, appointmentId);
+						await TaskQueueService.enqueue({
+							organizationId: orgId,
+							queueName: "revenue_autopilot",
+							taskName: "revenue.nps_prompt_dispatch",
+							payload: {
+								organizationId: orgId,
+								appointmentId,
+							},
+							scheduledFor: npsScheduledFor,
+							idempotencyKey: `nps_prompt:${orgId}:${appointmentId}`,
+						});
 					}).catch((err) => {
 						request.log.warn(
 							{ err, appointmentId, orgId },
-							"[scheduleRoutes] Фоновая синхронизация recall завершилась с ошибкой",
+							"[scheduleRoutes] Фоновая синхронизация recall/NPS завершилась с ошибкой",
 						);
 					});
 				});

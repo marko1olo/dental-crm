@@ -8,6 +8,7 @@ import type {
 	ChannelCredentialSet,
 	CommunicationChannelCode,
 	CommunicationConsentScope,
+	TelegramReplyMarkup,
 } from "../channelRouter.js";
 import type {
 	ConsentRecord,
@@ -92,6 +93,7 @@ export type EnqueueMessageInput = {
 	readonly dedupeKey: string;
 	readonly scheduledAt?: Date | null;
 	readonly maxAttempts?: number | null;
+	readonly replyMarkup?: TelegramReplyMarkup | undefined;
 };
 
 export type EnqueueMessageResult =
@@ -166,6 +168,8 @@ export type ProcessRowContext = {
 	readonly consents: Map<string, ConsentRecord[]>;
 	readonly sentToday: Map<string, number>;
 	readonly now: Date;
+	smsQuotaRemaining?: number | undefined;
+	readonly autopilotEnabled?: boolean | undefined;
 };
 
 export type MessageChannel = CommunicationChannelCode;

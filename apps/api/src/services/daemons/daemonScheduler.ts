@@ -4,10 +4,16 @@
  * Job definitions and option contracts live in `./daemonJobRegistry.ts`.
  */
 
+import { extractWallTimePartsInTimeZone } from "@dental/shared";
 import { pool } from "../../db/client.js";
+import { withTenantReadCtx } from "../../db/rls.js";
+import { listActiveOrganizationIds } from "../../db/tenantIterator.js";
 import { backgroundTaskGovernor } from "../../lib/backgroundTaskGovernor.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
+import { isGlobalAutopilotKillSwitchActive } from "../communications/dispatcher.js";
+import { clinicTimeZone, DEFAULT_CLINIC_TIME_ZONE } from "../reports/managerReports/timezone.js";
+import { registerRevenueTaskHandlers } from "./revenueTaskHandlers.js";
 import {
 	isEmrSaviorDraftAlertPayload,
 	isSanpinAuditDigestPayload,
@@ -150,9 +156,13 @@ export class DaemonScheduler {
 	private timer: NodeJS.Timeout | null = null;
 	private isRunning = false;
 	private isChecking = false;
-	private lastExecutedDateHourMinute = new BoundedTtlMap<DaemonJobName, string>({
-		maxEntries: 64,
+	private lastExecutedDateHourMinute = new BoundedTtlMap<string, string>({
+		maxEntries: 4096,
 		ttlMs: 48 * 60 * 60_000,
+	});
+	private orgTimeZoneCache = new BoundedTtlMap<string, string>({
+		maxEntries: 2048,
+		ttlMs: 5 * 60_000,
 	});
 	private options: DaemonSchedulerOptions;
 	private nowProvider: () => Date;
@@ -179,6 +189,7 @@ export class DaemonScheduler {
 			enableSanpinAndInventory: options?.enableSanpinAndInventory ?? true,
 			enableWeeklyRetention: options?.enableWeeklyRetention ?? true,
 			enableMdlpOutbox: options?.enableMdlpOutbox ?? true,
+			enableRevenueAutopilot: options?.enableRevenueAutopilot ?? true,
 			advisoryLockPool: options?.advisoryLockPool,
 			logger: options?.logger ?? defaultDaemonLogger,
 		};
@@ -234,6 +245,7 @@ export class DaemonScheduler {
 		if (startOptions?.logger !== undefined) {
 			this.options.logger = startOptions.logger;
 		}
+		registerRevenueTaskHandlers();
 		if (this.isRunning) return;
 		this.isRunning = true;
 		this.log("Starting daemon scheduler background loop...");
@@ -301,12 +313,40 @@ export class DaemonScheduler {
 		if (name === "weekly_retention_sunday") {
 			return this.options.enableWeeklyRetention !== false;
 		}
+		if (
+			name === "owner_morning_forecast" ||
+			name === "owner_evening_digest" ||
+			name === "plan_hunter_tick" ||
+			name === "nps_dispatch_tick"
+		) {
+			if (isGlobalAutopilotKillSwitchActive()) return false;
+			return this.options.enableRevenueAutopilot !== false;
+		}
 		return true;
 	}
 
+	private async resolveOrgTimeZone(organizationId: string): Promise<string> {
+		const cached = this.orgTimeZoneCache.get(organizationId);
+		if (cached) return cached;
+		try {
+			const tz = await withTenantReadCtx(organizationId, (tx) =>
+				clinicTimeZone(organizationId, tx),
+			);
+			const resolved = tz || DEFAULT_CLINIC_TIME_ZONE;
+			this.orgTimeZoneCache.set(organizationId, resolved);
+			return resolved;
+		} catch (err: unknown) {
+			defaultDaemonLogger.debug(
+				{ err: safeLogError(err), organizationId },
+				"[DaemonScheduler] Failed to resolve clinic timezone, using default",
+			);
+			return DEFAULT_CLINIC_TIME_ZONE;
+		}
+	}
+
 	/**
-	 * Evaluates current time against registered jobs and executes matching tasks
-	 * with a dedicated-connection session advisory lock (preventing cross-connection unlock mismatch).
+	 * Evaluates current time against each organization's `clinics.timezone`
+	 * and executes matching tasks under a dedicated-connection session advisory lock.
 	 */
 	public async checkAndRunJobs(now?: Date): Promise<DaemonJobName[]> {
 		if (this.isChecking) return [];
@@ -314,19 +354,48 @@ export class DaemonScheduler {
 		try {
 			const currentNow = now ?? this.nowProvider();
 			const executedJobs: DaemonJobName[] = [];
-			const currentHour = String(currentNow.getHours()).padStart(2, "0");
-			const currentMin = String(currentNow.getMinutes()).padStart(2, "0");
-			const currentTimeStr = `${currentHour}:${currentMin}`;
-			const currentDayOfWeek = currentNow.getDay();
-			const dateKey = `${currentNow.getFullYear()}-${currentNow.getMonth() + 1}-${currentNow.getDate()}_${currentTimeStr}`;
+
+			let orgIds: string[];
+			if (this.options.organizationId) {
+				orgIds = [this.options.organizationId];
+			} else {
+				try {
+					orgIds = await listActiveOrganizationIds();
+				} catch (err: unknown) {
+					defaultDaemonLogger.warn(
+						{ err: safeLogError(err) },
+						"[DaemonScheduler] Failed to list active organizations",
+					);
+					orgIds = [];
+				}
+			}
+
+			const orgWallTimes = new Map<
+				string,
+				{ dateKey: string; hm: string; weekday: number }
+			>();
+			for (const orgId of orgIds) {
+				const tz = await this.resolveOrgTimeZone(orgId);
+				const parts = extractWallTimePartsInTimeZone(currentNow, tz);
+				if (parts) {
+					orgWallTimes.set(orgId, parts);
+				}
+			}
 
 			for (const job of this.jobs) {
 				if (!this.isJobEnabled(job.name)) continue;
-				if (job.daysOfWeek && !job.daysOfWeek.includes(currentDayOfWeek)) continue;
-				if (job.scheduledTime !== currentTimeStr) continue;
 
-				const lastRun = this.lastExecutedDateHourMinute.get(job.name);
-				if (lastRun === dateKey) continue;
+				const dueOrgs: Array<{ orgId: string; dedupeValue: string }> = [];
+				for (const [orgId, wall] of orgWallTimes.entries()) {
+					if (job.daysOfWeek && !job.daysOfWeek.includes(wall.weekday)) continue;
+					if (job.scheduledTime !== wall.hm) continue;
+					const dedupeKey = `${job.name}:${orgId}`;
+					const dedupeValue = `${wall.dateKey}_${wall.hm}`;
+					if (this.lastExecutedDateHourMinute.get(dedupeKey) === dedupeValue) continue;
+					dueOrgs.push({ orgId, dedupeValue });
+				}
+
+				if (dueOrgs.length === 0) continue;
 
 				const lock = await acquireSessionAdvisoryLock(
 					job.name,
@@ -340,29 +409,35 @@ export class DaemonScheduler {
 				}
 
 				this.log(
-					`Executing scheduled job «${job.name}» (${job.description})...`,
+					`Executing scheduled job «${job.name}» for ${dueOrgs.length} clinic(s) (${job.description})...`,
 				);
-				this.lastExecutedDateHourMinute.set(job.name, dateKey);
+				for (const item of dueOrgs) {
+					this.lastExecutedDateHourMinute.set(`${job.name}:${item.orgId}`, item.dedupeValue);
+				}
 
 				try {
-					const runOpts: { organizationId?: string; now?: Date } = {
-						now: currentNow,
-					};
-					if (this.options.organizationId) {
-						runOpts.organizationId = this.options.organizationId;
+					let ranAny = false;
+					for (const item of dueOrgs) {
+						const semResult = await backgroundTaskGovernor.runWithSemaphore(
+							`daemon:${job.name}`,
+							() =>
+								job.runner({
+									organizationId: item.orgId,
+									now: currentNow,
+								}),
+							{ skipIfPoolBusy: true },
+						);
+						if (semResult.executed) {
+							ranAny = true;
+						} else {
+							this.log(
+								`Job «${job.name}» deferred for org ${item.orgId}: PG pool has waiting HTTP queries.`,
+							);
+						}
 					}
-					const semResult = await backgroundTaskGovernor.runWithSemaphore(
-						`daemon:${job.name}`,
-						() => job.runner(runOpts),
-						{ skipIfPoolBusy: true },
-					);
-					if (semResult.executed) {
+					if (ranAny) {
 						executedJobs.push(job.name);
 						this.log(`Successfully completed job «${job.name}».`);
-					} else {
-						this.log(
-							`Job «${job.name}» deferred: PG pool has waiting HTTP queries.`,
-						);
 					}
 				} catch (err: unknown) {
 					const errorMsg = err instanceof Error ? err.message : String(err);

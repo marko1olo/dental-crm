@@ -5,10 +5,16 @@
  * вечернего отчета руководству и оповещений о дефиците на складе.
  */
 
-import { and, eq, gte, lte } from "drizzle-orm";
-import { todayDateKeyInTimeZone } from "@dental/shared";
+import { and, eq, gte, inArray, lt, lte } from "drizzle-orm";
+import {
+	kopecksToRubles,
+	shiftCalendarDay,
+	todayDateKeyInTimeZone,
+	tomorrowDateKeyInTimeZone,
+	wallClockToUtcInTimeZone,
+} from "@dental/shared";
 import { isDemoShowcaseMode } from "../../../accessGuard.js";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantReadCtx } from "../../../db/rls.js";
 import {
 	appointments,
 	chairs,
@@ -28,16 +34,31 @@ import {
 	sanitizeStaffPushFor323FZ,
 } from "./sanitizers.js";
 import type {
+	ChairOccupancyReportResult,
 	DoctorEventPushParams,
 	DoctorEventPushResult,
 	DoctorMorningDigestResult,
 	ExecutiveEveningReportResult,
+	HallPatientsReportResult,
 	InventoryShortageItem,
 	LowInventoryAlertResult,
 	StaffCockpitRole,
 } from "./types.js";
 
+function mustWallClockUtc(
+	dateKey: string,
+	hours: number,
+	minutes: number,
+	timeZone: string,
+): Date {
+	return (
+		wallClockToUtcInTimeZone(dateKey, hours, minutes, timeZone) ??
+		new Date(`${dateKey}T00:00:00.000Z`)
+	);
+}
+
 const logger = createApiLogger("telegramStaffCockpitDigest");
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function formatTimeInZone(dateInput: Date | string, timeZone: string): string {
 	const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
@@ -61,7 +82,26 @@ function formatTimeInZone(dateInput: Date | string, timeZone: string): string {
 export function buildStaffRoleMenuKeyboard(
 	role: StaffCockpitRole,
 	crmBaseUrl: string,
+	options?: { isSoloDoctor?: boolean },
 ): { inline_keyboard: Array<Array<{ text: string; url?: string; callback_data?: string }>> } {
+	if (options?.isSoloDoctor && (role === "chief_doctor" || role === "dentist")) {
+		return {
+			inline_keyboard: [
+				[
+					{ text: "📅 Расписание на сегодня", callback_data: "cockpit:doctor_schedule" },
+					{ text: "📊 Итоги дня", callback_data: "cockpit:executive_fin" },
+				],
+				[
+					{ text: "📆 На завтра", callback_data: "cockpit:tomorrow" },
+					{ text: "📦 Остатки на складе", callback_data: "cockpit:stock_alert" },
+				],
+				[
+					{ text: "🖥️ Открыть DENTE CRM", url: crmBaseUrl },
+				],
+			],
+		};
+	}
+
 	switch (role) {
 		case "chief_doctor":
 			return {
@@ -145,10 +185,16 @@ export async function buildDoctorMorningDigest(params: {
 	doctorName?: string;
 	dateKey?: string;
 	crmBaseUrl?: string;
+	isTomorrow?: boolean;
+	includeAllDoctors?: boolean;
 }): Promise<DoctorMorningDigestResult> {
 	const crmBaseUrl = params.crmBaseUrl || "https://dente.clinic";
 	let resolvedZone = DEFAULT_CLINIC_TIME_ZONE;
-	let targetDate = params.dateKey || todayDateKeyInTimeZone(resolvedZone);
+	let targetDate =
+		params.dateKey ||
+		(params.isTomorrow
+			? tomorrowDateKeyInTimeZone(resolvedZone)
+			: todayDateKeyInTimeZone(resolvedZone));
 
 	let doctorName = params.doctorName || "Доктор";
 	let dbUnavailable = false;
@@ -162,17 +208,21 @@ export async function buildDoctorMorningDigest(params: {
 		status?: string;
 	}> = [];
 
-	// Запрос расписания врача на день
+	// Запрос расписания врача на день (READ ONLY + IANA TZ клиники)
 	try {
-		await withTenantCtx(params.organizationId, async (tx) => {
+		await withTenantReadCtx(params.organizationId, async (tx) => {
 			resolvedZone = (await clinicTimeZone(params.organizationId, tx)) || DEFAULT_CLINIC_TIME_ZONE;
 			if (!params.dateKey) {
-				targetDate = todayDateKeyInTimeZone(resolvedZone);
+				targetDate = params.isTomorrow
+					? tomorrowDateKeyInTimeZone(resolvedZone)
+					: todayDateKeyInTimeZone(resolvedZone);
 			}
-			const dayStart = new Date(`${targetDate}T00:00:00.000Z`);
-			const dayEnd = new Date(`${targetDate}T23:59:59.999Z`);
+			const dayStart = mustWallClockUtc(targetDate, 0, 0, resolvedZone);
+			const nextDayKey = shiftCalendarDay(targetDate, 1);
+			const dayEndExclusive = mustWallClockUtc(nextDayKey, 0, 0, resolvedZone);
 
-			if (!params.doctorName) {
+			const hasValidDoctorUuid = UUID_REGEX.test(params.doctorUserId);
+			if (!params.doctorName && hasValidDoctorUuid) {
 				const [docUser] = await tx
 					.select({ fullName: users.fullName })
 					.from(users)
@@ -181,37 +231,41 @@ export async function buildDoctorMorningDigest(params: {
 				if (docUser?.fullName) doctorName = docUser.fullName;
 			}
 
-			const rows = await tx
-				.select({
-					id: appointments.id,
-					startsAt: appointments.startsAt,
-					patientFullName: patients.fullName,
-					chairName: chairs.name,
-					status: appointments.status,
-					comment: appointments.comment,
-					reason: appointments.reason,
-				})
-				.from(appointments)
-				.leftJoin(patients, eq(appointments.patientId, patients.id))
-				.leftJoin(chairs, eq(appointments.chairId, chairs.id))
-				.where(
-					and(
-						eq(appointments.organizationId, params.organizationId),
-						eq(appointments.doctorUserId, params.doctorUserId),
-						gte(appointments.startsAt, dayStart),
-						lte(appointments.startsAt, dayEnd),
-					),
-				)
-				.orderBy(appointments.startsAt);
+			if (hasValidDoctorUuid || params.includeAllDoctors) {
+				const rows = await tx
+					.select({
+						id: appointments.id,
+						startsAt: appointments.startsAt,
+						patientFullName: patients.fullName,
+						chairName: chairs.name,
+						status: appointments.status,
+						comment: appointments.comment,
+						reason: appointments.reason,
+					})
+					.from(appointments)
+					.leftJoin(patients, eq(appointments.patientId, patients.id))
+					.leftJoin(chairs, eq(appointments.chairId, chairs.id))
+					.where(
+						and(
+							eq(appointments.organizationId, params.organizationId),
+							...(!params.includeAllDoctors && hasValidDoctorUuid
+								? [eq(appointments.doctorUserId, params.doctorUserId)]
+								: []),
+							gte(appointments.startsAt, dayStart),
+							lt(appointments.startsAt, dayEndExclusive),
+						),
+					)
+					.orderBy(appointments.startsAt);
 
-			appointmentList = rows.map((r) => ({
-				id: r.id,
-				time: formatTimeInZone(r.startsAt, resolvedZone),
-				patientName: r.patientFullName || "Пациент",
-				chairName: r.chairName || "Кабинет 1",
-				notes: [r.reason, r.comment].filter(Boolean).join(". "),
-				status: r.status,
-			}));
+				appointmentList = rows.map((r) => ({
+					id: r.id,
+					time: formatTimeInZone(r.startsAt, resolvedZone),
+					patientName: r.patientFullName || "Пациент",
+					chairName: r.chairName || "Кабинет 1",
+					notes: [r.reason, r.comment].filter(Boolean).join(". "),
+					status: r.status,
+				}));
+			}
 		});
 	} catch (err) {
 		dbUnavailable = true;
@@ -283,21 +337,31 @@ export async function buildDoctorMorningDigest(params: {
 	});
 
 	const formattedDate = targetDate.split("-").reverse().join(".");
-	const lines: string[] = [
-		`🌅 Доброе утро, ${doctorName}!`,
-		`📅 Дайджест смены на ${formattedDate}`,
-		``,
-	];
+	const lines: string[] = params.isTomorrow
+		? [
+				`📆 Расписание на завтра (${formattedDate})`,
+				`🩺 Специалист: ${doctorName}`,
+				``,
+			]
+		: [
+				`🌅 Доброе утро, ${doctorName}!`,
+				`📅 Дайджест смены на ${formattedDate}`,
+				``,
+			];
 
 	if (dbUnavailable && appointmentList.length === 0) {
 		lines.push(`⚠️ База данных временно недоступна — расписание на смену не загружено.`);
 	} else {
-		lines.push(`👥 Пациентов на сегодня: ${patientCount}`);
+		lines.push(
+			params.isTomorrow
+				? `👥 Запланировано пациентов: ${patientCount}`
+				: `👥 Пациентов на сегодня: ${patientCount}`,
+		);
 		if (firstApp) {
 			const safeFirstPatient = formatPatientInitials(firstApp.patientName);
 			lines.push(`⏰ Первый приём: ${firstApp.time} — ${safeFirstPatient} (${firstApp.chairName})`);
 		} else {
-			lines.push(`⏰ На сегодня записей нет.`);
+			lines.push(params.isTomorrow ? `⏰ На завтра записей нет.` : `⏰ На сегодня записей нет.`);
 		}
 	}
 
@@ -449,15 +513,16 @@ export async function buildExecutiveEveningReport(params: {
 	let dbUnavailable = false;
 
 	try {
-		await withTenantCtx(params.organizationId, async (tx) => {
+		await withTenantReadCtx(params.organizationId, async (tx) => {
 			resolvedZone = (await clinicTimeZone(params.organizationId, tx)) || DEFAULT_CLINIC_TIME_ZONE;
 			if (!params.dateKey) {
 				targetDate = todayDateKeyInTimeZone(resolvedZone);
 			}
-			const dayStart = new Date(`${targetDate}T00:00:00.000Z`);
-			const dayEnd = new Date(`${targetDate}T23:59:59.999Z`);
+			const dayStart = mustWallClockUtc(targetDate, 0, 0, resolvedZone);
+			const nextDayKey = shiftCalendarDay(targetDate, 1);
+			const dayEndExclusive = mustWallClockUtc(nextDayKey, 0, 0, resolvedZone);
 
-			// 1. Считаем платежи за день
+			// 1. Считаем платежи за день в копейках (BIGINT) без потери точности
 			const paymentRows = await tx
 				.select({
 					amountKopecks: payments.amountKopecks,
@@ -471,22 +536,31 @@ export async function buildExecutiveEveningReport(params: {
 						eq(payments.organizationId, params.organizationId),
 						eq(payments.status, "paid"),
 						gte(payments.paidAt, dayStart),
-						lte(payments.paidAt, dayEnd),
+						lt(payments.paidAt, dayEndExclusive),
 					),
 				);
 
+			let totalKopecks = 0;
+			let cashKopecks = 0;
+			let cardKopecks = 0;
+			let sbpKopecks = 0;
 			for (const p of paymentRows) {
-				const amount = (Number(p.amountKopecks) || 0) / 100;
-				totalRevenue += amount;
+				const kopecks = Math.trunc(Number(p.amountKopecks ?? 0));
+				if (!Number.isFinite(kopecks)) continue;
+				totalKopecks += kopecks;
 				const noteLower = (p.note || "").toLowerCase();
 				if (p.method === "cash") {
-					cashRevenue += amount;
+					cashKopecks += kopecks;
 				} else if (p.method === "online" || noteLower.includes("сбп") || noteLower.includes("qr")) {
-					sbpRevenue += amount;
+					sbpKopecks += kopecks;
 				} else {
-					cardRevenue += amount;
+					cardKopecks += kopecks;
 				}
 			}
+			totalRevenue = kopecksToRubles(totalKopecks);
+			cashRevenue = kopecksToRubles(cashKopecks);
+			cardRevenue = kopecksToRubles(cardKopecks);
+			sbpRevenue = kopecksToRubles(sbpKopecks);
 
 			// 2. Считаем количество кресел
 			const chairRows = await tx
@@ -495,7 +569,7 @@ export async function buildExecutiveEveningReport(params: {
 				.where(eq(chairs.organizationId, params.organizationId));
 			if (chairRows.length > 0) totalChairs = chairRows.length;
 
-			// 3. Анализируем расписание
+			// 3. Анализируем расписание в часовом поясе клиники
 			const appRows = await tx
 				.select({
 					id: appointments.id,
@@ -508,7 +582,7 @@ export async function buildExecutiveEveningReport(params: {
 					and(
 						eq(appointments.organizationId, params.organizationId),
 						gte(appointments.startsAt, dayStart),
-						lte(appointments.startsAt, dayEnd),
+						lt(appointments.startsAt, dayEndExclusive),
 					),
 				);
 
@@ -632,7 +706,7 @@ export async function buildLowInventoryAlert(params: {
 
 	if (!hasExplicitItems) {
 		try {
-			await withTenantCtx(params.organizationId, async (tx) => {
+			await withTenantReadCtx(params.organizationId, async (tx) => {
 				const rows = await tx
 					.select({
 						name: inventoryItems.name,
@@ -764,5 +838,221 @@ export async function buildLowInventoryAlert(params: {
 		anestheticsCount: anesthetics.length,
 		consumablesCount: consumables.length,
 		replyMarkup,
+	};
+}
+
+// ============================================================================
+// ЗАГРУЗКА КРЕСЕЛ (READ ONLY ПО ЧАСОВОМУ ПОЯСУ КЛИНИКИ)
+// ============================================================================
+
+export async function buildChairOccupancyReport(params: {
+	organizationId: string;
+	dateKey?: string;
+	crmBaseUrl?: string;
+}): Promise<ChairOccupancyReportResult> {
+	const crmBaseUrl = params.crmBaseUrl || "https://dente.clinic";
+	let resolvedZone = DEFAULT_CLINIC_TIME_ZONE;
+	let targetDate = params.dateKey || todayDateKeyInTimeZone(resolvedZone);
+	let dbUnavailable = false;
+	const perChair = new Map<string, { name: string; minutes: number; count: number }>();
+	let totalChairs = 0;
+	let totalBookedMinutes = 0;
+
+	try {
+		await withTenantReadCtx(params.organizationId, async (tx) => {
+			resolvedZone = (await clinicTimeZone(params.organizationId, tx)) || DEFAULT_CLINIC_TIME_ZONE;
+			if (!params.dateKey) {
+				targetDate = todayDateKeyInTimeZone(resolvedZone);
+			}
+			const dayStart = mustWallClockUtc(targetDate, 0, 0, resolvedZone);
+			const nextDayKey = shiftCalendarDay(targetDate, 1);
+			const dayEndExclusive = mustWallClockUtc(nextDayKey, 0, 0, resolvedZone);
+
+			const chairRows = await tx
+				.select({ id: chairs.id, name: chairs.name })
+				.from(chairs)
+				.where(eq(chairs.organizationId, params.organizationId));
+			totalChairs = chairRows.length;
+			for (const c of chairRows) {
+				perChair.set(c.id, { name: c.name, minutes: 0, count: 0 });
+			}
+
+			const appRows = await tx
+				.select({
+					chairId: appointments.chairId,
+					startsAt: appointments.startsAt,
+					endsAt: appointments.endsAt,
+					status: appointments.status,
+				})
+				.from(appointments)
+				.where(
+					and(
+						eq(appointments.organizationId, params.organizationId),
+						gte(appointments.startsAt, dayStart),
+						lt(appointments.startsAt, dayEndExclusive),
+					),
+				);
+
+			for (const a of appRows) {
+				if (a.status === "cancelled" || a.status === "no_show") continue;
+				const mins = Math.max(0, Math.round((new Date(a.endsAt).getTime() - new Date(a.startsAt).getTime()) / 60000));
+				totalBookedMinutes += mins;
+				const stat = a.chairId ? perChair.get(a.chairId) : undefined;
+				if (stat) {
+					stat.minutes += mins;
+					stat.count += 1;
+				}
+			}
+		});
+	} catch (err: unknown) {
+		dbUnavailable = true;
+		logger.warn(
+			{ err: safeLogError(err), organizationId: params.organizationId, targetDate },
+			"[buildChairOccupancyReport] Failed to load chair occupancy from PG18",
+		);
+	}
+
+	const availableMinutes = Math.max(1, totalChairs) * 600;
+	const occupancyPercent = totalChairs > 0
+		? Math.min(100, Math.round((totalBookedMinutes / availableMinutes) * 100))
+		: 0;
+	const formattedDate = targetDate.split("-").reverse().join(".");
+
+	const lines: string[] = [
+		`🪑 ЗАГРУЗКА КРЕСЕЛ КЛИНИКИ`,
+		`📅 Дата: ${formattedDate}`,
+		``,
+	];
+
+	if (dbUnavailable) {
+		lines.push(`⚠️ Не удалось загрузить расписание кресел из базы данных.`);
+	} else if (totalChairs === 0) {
+		lines.push(`Кресла пока не настроены в DENTE CRM.`);
+	} else {
+		lines.push(`📊 Общая загрузка: ${occupancyPercent}% (${Math.round(totalBookedMinutes / 60)} ч из ${totalChairs * 10} ч)`);
+		lines.push(``);
+		for (const c of perChair.values()) {
+			const pct = Math.min(100, Math.round((c.minutes / 600) * 100));
+			lines.push(`• ${c.name}: ${pct}% (${c.count} виз., ${c.minutes} мин)`);
+		}
+	}
+
+	return {
+		text: lines.join("\n"),
+		totalChairs,
+		bookedMinutes: totalBookedMinutes,
+		occupancyPercent,
+		replyMarkup: {
+			inline_keyboard: [
+				[{ text: "🖥️ Открыть сетку в CRM", url: `${crmBaseUrl}/#/schedule` }],
+				[{ text: "✓ Принято", callback_data: `cockpit:ack:chair_occupancy:${targetDate}` }],
+			],
+		},
+	};
+}
+
+// ============================================================================
+// ПАЦИЕНТЫ В ХОЛЛЕ И НА ПРИЁМЕ (323-ФЗ СТ. 13)
+// ============================================================================
+
+export async function buildHallPatientsReport(params: {
+	organizationId: string;
+	dateKey?: string;
+	crmBaseUrl?: string;
+}): Promise<HallPatientsReportResult> {
+	const crmBaseUrl = params.crmBaseUrl || "https://dente.clinic";
+	let resolvedZone = DEFAULT_CLINIC_TIME_ZONE;
+	let targetDate = params.dateKey || todayDateKeyInTimeZone(resolvedZone);
+	let dbUnavailable = false;
+	const waiting: Array<{ time: string; patient: string; doctor: string; chair: string }> = [];
+	const inChair: Array<{ time: string; patient: string; doctor: string; chair: string }> = [];
+
+	try {
+		await withTenantReadCtx(params.organizationId, async (tx) => {
+			resolvedZone = (await clinicTimeZone(params.organizationId, tx)) || DEFAULT_CLINIC_TIME_ZONE;
+			if (!params.dateKey) {
+				targetDate = todayDateKeyInTimeZone(resolvedZone);
+			}
+			const dayStart = mustWallClockUtc(targetDate, 0, 0, resolvedZone);
+			const nextDayKey = shiftCalendarDay(targetDate, 1);
+			const dayEndExclusive = mustWallClockUtc(nextDayKey, 0, 0, resolvedZone);
+
+			const rows = await tx
+				.select({
+					startsAt: appointments.startsAt,
+					status: appointments.status,
+					patientFullName: patients.fullName,
+					doctorFullName: users.fullName,
+					chairName: chairs.name,
+				})
+				.from(appointments)
+				.leftJoin(patients, eq(appointments.patientId, patients.id))
+				.leftJoin(users, eq(appointments.doctorUserId, users.id))
+				.leftJoin(chairs, eq(appointments.chairId, chairs.id))
+				.where(
+					and(
+						eq(appointments.organizationId, params.organizationId),
+						inArray(appointments.status, ["arrived", "in_treatment"]),
+						gte(appointments.startsAt, dayStart),
+						lt(appointments.startsAt, dayEndExclusive),
+					),
+				)
+				.orderBy(appointments.startsAt);
+
+			for (const r of rows) {
+				const entry = {
+					time: formatTimeInZone(r.startsAt, resolvedZone),
+					patient: formatPatientInitials(r.patientFullName || "Пациент"),
+					doctor: r.doctorFullName || "Врач",
+					chair: r.chairName || "Кабинет",
+				};
+				if (r.status === "arrived") waiting.push(entry);
+				else inChair.push(entry);
+			}
+		});
+	} catch (err: unknown) {
+		dbUnavailable = true;
+		logger.warn(
+			{ err: safeLogError(err), organizationId: params.organizationId, targetDate },
+			"[buildHallPatientsReport] Failed to load hall patients from PG18",
+		);
+	}
+
+	const formattedDate = targetDate.split("-").reverse().join(".");
+	const lines: string[] = [
+		`🛎️ ПАЦИЕНТЫ В ХОЛЛЕ И В КРЕСЛАХ (${formattedDate})`,
+		``,
+	];
+
+	if (dbUnavailable) {
+		lines.push(`⚠️ База данных временно недоступна.`);
+	} else if (waiting.length === 0 && inChair.length === 0) {
+		lines.push(`Сейчас в холле и на активном приёме пациентов нет.`);
+	} else {
+		if (waiting.length > 0) {
+			lines.push(`⏳ Ожидают в холле (${waiting.length}):`);
+			for (const w of waiting) {
+				lines.push(`• ${w.time} — ${w.patient} → ${w.doctor} (${w.chair})`);
+			}
+			lines.push(``);
+		}
+		if (inChair.length > 0) {
+			lines.push(`🦷 На приёме сейчас (${inChair.length}):`);
+			for (const c of inChair) {
+				lines.push(`• ${c.time} — ${c.patient} (${c.doctor}, ${c.chair})`);
+			}
+		}
+	}
+
+	return {
+		text: lines.join("\n"),
+		waitingCount: waiting.length,
+		inChairCount: inChair.length,
+		replyMarkup: {
+			inline_keyboard: [
+				[{ text: "🖥️ Открыть регистратуру в CRM", url: `${crmBaseUrl}/#/schedule` }],
+				[{ text: "✓ Обновлено", callback_data: `cockpit:ack:hall_patients:${targetDate}` }],
+			],
+		},
 	};
 }

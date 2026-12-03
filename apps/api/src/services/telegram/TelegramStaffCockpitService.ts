@@ -15,6 +15,8 @@ export type {
 	DoctorEventPushResult,
 	DoctorMorningDigestResult,
 	ExecutiveEveningReportResult,
+	ChairOccupancyReportResult,
+	HallPatientsReportResult,
 	InventoryShortageItem,
 	LowInventoryAlertResult,
 } from "./staffCockpit/index.js";
@@ -31,6 +33,8 @@ export {
 	buildDoctorMorningDigest,
 	buildDoctorEventPush,
 	buildExecutiveEveningReport,
+	buildChairOccupancyReport,
+	buildHallPatientsReport,
 	buildLowInventoryAlert,
 	dispatchDoctorPush,
 	TelegramStaffCockpitService,

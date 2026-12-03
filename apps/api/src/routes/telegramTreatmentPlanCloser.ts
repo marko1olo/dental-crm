@@ -230,8 +230,12 @@ export async function registerTelegramTreatmentPlanCloserRoutes(app: FastifyInst
 
 			return reply.code(200).send({
 				ok: true,
-				messageId: result.messageId,
-				message: "Сообщение follow-up успешно отправлено пациенту в Telegram.",
+				outboxId: result.outboxId,
+				deferred: Boolean(result.deferred),
+				messageId: result.messageId ?? null,
+				message: result.deferred
+					? "Сообщение follow-up поставлено в очередь (будет отправлено после тихих часов)."
+					: "Сообщение follow-up успешно отправлено пациенту в Telegram.",
 			});
 		},
 	});

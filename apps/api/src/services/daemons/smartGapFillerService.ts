@@ -8,13 +8,14 @@
  * 4. Prepares a structured Generative UI card for reception with top candidates and 1-click SMS/WhatsApp booking proposal.
  */
 
-import { and, eq, isNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { findInActiveOrganizations } from "../../db/tenantIterator.js";
 import {
 	appointmentWaitlists,
 	appointments,
+	organizations,
 	patients,
 	treatmentPlans,
 	users,
@@ -27,6 +28,10 @@ import {
 import { utcToLocalWallTime } from "../../routes/publicBooking/index.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
+import {
+	clinicTimeZone,
+	DEFAULT_CLINIC_TIME_ZONE,
+} from "../reports/managerReports/timezone.js";
 
 const logger = createApiLogger("smartGapFillerService");
 
@@ -59,11 +64,15 @@ export interface GapFillerAlert {
  */
 export async function triggerSmartGapFiller(
 	cancelledAppointmentId: string,
-	options?: { organizationId?: string | undefined; maxCandidates?: number | undefined; timezone?: string | undefined },
+	options?: {
+		organizationId?: string | undefined;
+		maxCandidates?: number | undefined;
+		timezone?: string | undefined;
+		excludePatientId?: string | undefined;
+	},
 ): Promise<GapFillerAlert | null> {
 	try {
 		const maxCandidates = options?.maxCandidates ?? 3;
-		const effectiveTimeZone = options?.timezone || "Europe/Samara";
 
 		// 1. Fetch details of the cancelled appointment
 		const selectAppointment = async (tx: TenantDb, scopeOrgId: string) => {
@@ -103,20 +112,29 @@ export async function triggerSmartGapFiller(
 		}
 
 		const doctorName = appt.doctorFullName || "Врач клиники";
+		const excludedPatientId = options?.excludePatientId ?? appt.patientId ?? null;
 
 		const durationMinutes = Math.max(
 			15,
 			Math.round((appt.endsAt.getTime() - appt.startsAt.getTime()) / (1000 * 60)),
 		);
 
-		const timeFormatted = `${appt.startsAt.toLocaleDateString("ru-RU", { timeZone: effectiveTimeZone })} в ${appt.startsAt.toLocaleTimeString("ru-RU", { timeZone: effectiveTimeZone, hour: "2-digit", minute: "2-digit" })}`;
-
 		const candidates: GapFillerCandidate[] = [];
 
-		// 2. Scan appointment waitlist and approved treatment plans inside single read TX
-		const { waitlistEntries, planPatients } = await withTenantReadCtx(
-			appt.organizationId,
-			async (tx) => {
+		// 2. Scan appointment waitlist, approved treatment plans & clinic metadata inside single read TX
+		const { waitlistEntries, planPatients, clinicName, effectiveTimeZone } =
+			await withTenantReadCtx(appt.organizationId, async (tx) => {
+				const [orgRow] = await tx
+					.select({ name: organizations.name })
+					.from(organizations)
+					.where(eq(organizations.id, appt.organizationId))
+					.limit(1);
+
+				const resolvedTz =
+					options?.timezone ||
+					(await clinicTimeZone(appt.organizationId, tx)) ||
+					DEFAULT_CLINIC_TIME_ZONE;
+
 				const waitlistRows = await tx
 					.select({
 						waitlistId: appointmentWaitlists.id,
@@ -136,13 +154,18 @@ export async function triggerSmartGapFiller(
 								eq(appointmentWaitlists.status, "waiting"),
 								eq(appointmentWaitlists.status, "active"),
 							),
+							...(excludedPatientId
+								? [ne(appointmentWaitlists.patientId, excludedPatientId)]
+								: []),
 							or(
 								isNull(appointmentWaitlists.preferredDoctorId),
-								appt.doctorUserId ? eq(appointmentWaitlists.preferredDoctorId, appt.doctorUserId) : sql`true`,
+								appt.doctorUserId
+									? eq(appointmentWaitlists.preferredDoctorId, appt.doctorUserId)
+									: sql`true`,
 							),
 						),
 					)
-					.limit(10);
+					.limit(20);
 
 				const planRows = await tx
 					.select({
@@ -156,14 +179,21 @@ export async function triggerSmartGapFiller(
 					.where(
 						and(
 							eq(treatmentPlans.organizationId, appt.organizationId),
-							eq(treatmentPlans.status, "Approved"),
+							inArray(treatmentPlans.status, ["Approved", "Active"]),
+							...(excludedPatientId ? [ne(treatmentPlans.patientId, excludedPatientId)] : []),
 						),
 					)
-					.limit(10);
+					.limit(20);
 
-				return { waitlistEntries: waitlistRows, planPatients: planRows };
-			},
-		);
+				return {
+					waitlistEntries: waitlistRows,
+					planPatients: planRows,
+					clinicName: orgRow?.name?.trim() || "нашей клинике",
+					effectiveTimeZone: resolvedTz,
+				};
+			});
+
+		const timeFormatted = `${appt.startsAt.toLocaleDateString("ru-RU", { timeZone: effectiveTimeZone })} в ${appt.startsAt.toLocaleTimeString("ru-RU", { timeZone: effectiveTimeZone, hour: "2-digit", minute: "2-digit" })}`;
 
 		const localSlot = utcToLocalWallTime(appt.startsAt, effectiveTimeZone);
 		const slotStartMinute = localSlot.hours * 60 + localSlot.minutes;
@@ -171,6 +201,7 @@ export async function triggerSmartGapFiller(
 
 		for (const entry of waitlistEntries) {
 			if (!entry.patientId) continue;
+			if (excludedPatientId && entry.patientId === excludedPatientId) continue;
 			const name = entry.patientFullName || "Пациент";
 
 			const preferredRanges = parsePreferredRanges(entry.preferredTimeRanges);
@@ -226,7 +257,7 @@ export async function triggerSmartGapFiller(
 				reasonParts.push("к этому же врачу");
 			}
 
-			const draftMessage = `Здравствуйте, ${name}! В клинике DENTE освободилось окно на прием к доктору (${doctorName}) на ${timeFormatted}. Сможете подойти?`;
+			const draftMessage = `Здравствуйте, ${name}! В ${clinicName} освободилось окно на прием к доктору (${doctorName}) на ${timeFormatted}. Сможете подойти?`;
 
 			candidates.push({
 				patientId: entry.patientId,
@@ -245,7 +276,11 @@ export async function triggerSmartGapFiller(
 		// 3. Complement with patients having approved treatment plans
 		if (candidates.length < maxCandidates) {
 			for (const p of planPatients) {
-				if (!p.patientId || candidates.some((c) => c.patientId === p.patientId)) {
+				if (
+					!p.patientId ||
+					(excludedPatientId && p.patientId === excludedPatientId) ||
+					candidates.some((c) => c.patientId === p.patientId)
+				) {
 					continue;
 				}
 				const name = p.patientFullName || "Пациент";

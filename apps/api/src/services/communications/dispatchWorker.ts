@@ -31,6 +31,8 @@ import {
 	type DispatchReport,
 	dispatchDueMessages,
 	enqueueMessage,
+	isAutopilotMasterEnabled,
+	isGlobalAutopilotKillSwitchActive,
 } from "./dispatcher.js";
 
 const VALID_CHANNELS: ReadonlySet<string> = new Set<CommunicationChannelCode>([
@@ -117,6 +119,7 @@ export async function dispatchDueCareTasks(
 		await forEachActiveOrganization(
 			async (orgId, tx) => {
 				if (claimedTasks.length >= 50) return;
+				if (!(await isAutopilotMasterEnabled(orgId, { tx }))) return;
 				const due = await tx
 					.select()
 					.from(communicationTasks)
@@ -233,6 +236,15 @@ export async function dispatchDueCareTasks(
 export function describeAutomaticSending(
 	env: NodeJS.ProcessEnv = process.env,
 ): AutomaticSendingState {
+	if (isGlobalAutopilotKillSwitchActive(env)) {
+		return {
+			enabled: false,
+			intervalSeconds: null,
+			batchSize: null,
+			detail: "Автоматическая рассылка остановлена аварийным kill-switch (DENTE_AUTOPILOT_GLOBAL_KILL=1).",
+			enableWith: "Снимите DENTE_AUTOPILOT_GLOBAL_KILL и включите DENTE_COMMUNICATION_WORKER_ENABLED=1",
+		};
+	}
 	const enabled = parseBoolean(env.DENTE_COMMUNICATION_WORKER_ENABLED);
 	if (!enabled) {
 		return {
@@ -356,6 +368,7 @@ export function startCommunicationDispatchWorker(
 
 	const runOnce = async (): Promise<DispatchReport | null> => {
 		if (stopped || inFlight) return null;
+		if (isGlobalAutopilotKillSwitchActive()) return null;
 		inFlight = true;
 		try {
 			return await dispatchDueMessages({
@@ -370,12 +383,17 @@ export function startCommunicationDispatchWorker(
 
 	const scheduleRemindersOnce =
 		async (): Promise<ReminderScheduleReport | null> => {
-			if (stopped) return null;
+			if (stopped || isGlobalAutopilotKillSwitchActive()) return null;
 			return scheduleAppointmentReminders();
 		};
 
 	const tick = async () => {
 		if (stopped) return;
+		if (isGlobalAutopilotKillSwitchActive()) {
+			logger?.warn({}, "DENTE_AUTOPILOT_GLOBAL_KILL активен: тик фоновой рассылки пропущен");
+			schedule(intervalMs);
+			return;
+		}
 		if (inFlight) {
 			logger?.warn(
 				{},

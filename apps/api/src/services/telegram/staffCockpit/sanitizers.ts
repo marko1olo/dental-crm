@@ -145,11 +145,25 @@ export function sanitizeStaffPushFor323FZ(text: string): MedicalSecrecySanitizeR
 // ХРАНИЛИЩЕ ОДНОРАЗОВЫХ ТОКЕНОВ В ПАМЯТИ (ДЛЯ ТЕСТОВ И АВТОНОМНОГО ОФЛАЙНА)
 // ============================================================================
 
+export interface InMemoryStaffChatLinkRecord {
+	organizationId: string;
+	staffUserId: string;
+	role: string;
+	fullName: string;
+	clinicMode?: string | undefined;
+}
+
 export const inMemoryStaffTokens = new BoundedTtlMap<string, StaffAuthTokenRecord>({
+	maxEntries: 1000,
+	ttlMs: 24 * 60 * 60 * 1000,
+});
+
+export const inMemoryStaffChatLinks = new BoundedTtlMap<string, InMemoryStaffChatLinkRecord>({
 	maxEntries: 1000,
 	ttlMs: 24 * 60 * 60 * 1000,
 });
 
 export function clearInMemoryStaffTokensForTest(): void {
 	inMemoryStaffTokens.clear();
+	inMemoryStaffChatLinks.clear();
 }

@@ -18,7 +18,7 @@ import {
 import { labOrders } from "../../db/schema/clinical/clinicalRulesModules/clinicalProtocolsTables.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { invalidateAppointmentReminders } from "../../services/communications/appointmentReminders.js";
-import { triggerSmartGapFiller } from "../../services/daemons/smartGapFillerService.js";
+import { scheduleOnAppointmentSlotFreedInTx } from "../../services/revenue/gapFiller/onAppointmentSlotFreed.js";
 import { syncRecallOnAppointmentCreated } from "../../services/patients/recallSyncService.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import {
@@ -489,24 +489,12 @@ export const updateAppointmentHandler = async (
 			});
 
 			if (input.status === "cancelled" || input.status === "no_show") {
-				onTenantTxCommit(() => {
-					void runDetachedInTenantCtx(orgId, async () =>
-						triggerSmartGapFiller(appointmentId, { organizationId: orgId }),
-					)
-						.then((alert) => {
-							if (alert && alert.candidates.length > 0) {
-								wsBroker.broadcastToOrganization(orgId, {
-									type: "HOT_SLOT_FREED",
-									payload: alert,
-								});
-							}
-						})
-						.catch((gapErr: unknown) => {
-							request.log.warn(
-								{ err: gapErr, appointmentId, orgId },
-								"[appointments] Не удалось выполнить анализ smartGapFiller при отмене приёма",
-							);
-						});
+				scheduleOnAppointmentSlotFreedInTx({
+					organizationId: orgId,
+					appointmentId,
+					previousStatus,
+					nextStatus: input.status,
+					source: "crm_mutation",
 				});
 			}
 

@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it, mock } from "node:test";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { db } from "../db/client.js";
 import {
+	communicationOutbox,
 	crmLeads,
 	denteTelegramChatLinks,
 	organizations,
@@ -13,7 +14,9 @@ import {
 	users,
 } from "../db/schema.js";
 import { registerTelegramRoutes } from "../routes/telegram.js";
+import { authTokenSecret } from "../security/authSecret.js";
 import { TelegramTreatmentPlanCloserService } from "../services/telegram/TelegramTreatmentPlanCloserService.js";
+import { signToken } from "../utils/cryptoHelper.js";
 import { encryptTelegramChatId } from "../utils/telegramChatRef.js";
 import { fixtureUuid, withFixtureTenant } from "./support/fixtureOrganizations.js";
 import { createTenantTestApp } from "./support/tenantTestApp.js";
@@ -26,6 +29,17 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 
 	const BOT_TOKEN = "123456789:AAFakeTokenForPlanCloserTesting";
 	const TG_CHAT_ID = "987654321";
+	const signedHeadersFor = (orgId: string) => {
+		const secret = authTokenSecret();
+		return {
+			"x-dente-clinic-token": signToken({ organizationId: orgId }, secret, 3600),
+			"x-dente-staff-token": signToken(
+				{ userId: DOCTOR_ID, organizationId: orgId, role: "owner" },
+				secret,
+				3600,
+			),
+		};
+	};
 	let app: FastifyInstance;
 	let isDbAvailable = false;
 	const originalFetch = globalThis.fetch;
@@ -62,6 +76,9 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 
 		if (isDbAvailable) {
 			await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+				await tx
+					.delete(communicationOutbox)
+					.where(eq(communicationOutbox.organizationId, TEST_ORG_ID));
 				await tx.insert(organizations).values({ id: TEST_ORG_ID, name: "Клиника DENTE Дожим Планов" }).onConflictDoNothing();
 				await tx.insert(users).values({
 					id: DOCTOR_ID,
@@ -100,7 +117,7 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 					name: "Комплексная реабилитация (позиции 16, 26, 46)",
 					status: "Draft",
 					totalPrice: "207000.00",
-					totalPriceRub: "207000.00",
+					totalPriceKopecks: 20700000,
 					createdAt: twoDaysAgo,
 					updatedAt: twoDaysAgo,
 				}).onConflictDoNothing();
@@ -117,6 +134,13 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 
 	after(async () => {
 		globalThis.fetch = originalFetch;
+		if (isDbAvailable) {
+			await withFixtureTenant(TEST_ORG_ID, async (tx) => {
+				await tx
+					.delete(communicationOutbox)
+					.where(eq(communicationOutbox.organizationId, TEST_ORG_ID));
+			});
+		}
 		if (typeof (mock as any).restoreAll === "function") {
 			(mock as any).restoreAll();
 		} else if (typeof mock.reset === "function") {
@@ -217,16 +241,18 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 			}
 		});
 
-		it("sends follow-up message via Telegram Bot API", async () => {
+		it("sends follow-up message via communicationOutbox + deliveryPolicy", async () => {
 			const sendRes = await TelegramTreatmentPlanCloserService.sendPlanFollowUpMessage({
 				planId: PLAN_ID,
 				botToken: BOT_TOKEN,
 				organizationId: TEST_ORG_ID,
 				force: true,
+				now: new Date("2026-10-05T10:00:00.000Z"),
 			});
 
 			assert.strictEqual(sendRes.ok, true);
 			assert.strictEqual(sendRes.messageId, 88801);
+			assert.ok(sendRes.outboxId);
 		});
 	});
 
@@ -363,7 +389,7 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 				method: "POST",
 				url: `/api/telegram/treatment-plans/${PLAN_ID}/installment-calc`,
 				headers: {
-					"x-organization-id": TEST_ORG_ID,
+					...signedHeadersFor(TEST_ORG_ID),
 					"content-type": "application/json",
 				},
 				body: JSON.stringify({
@@ -390,7 +416,7 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 				method: "POST",
 				url: `/api/telegram/treatment-plans/${PLAN_ID}/send-followup`,
 				headers: {
-					"x-organization-id": TEST_ORG_ID,
+					...signedHeadersFor(TEST_ORG_ID),
 					"content-type": "application/json",
 				},
 				body: JSON.stringify({
@@ -402,7 +428,9 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 			assert.strictEqual(response.statusCode, 200);
 			const body = JSON.parse(response.body);
 			assert.strictEqual(body.ok, true);
-			assert.strictEqual(body.messageId, 88801);
+			if (!body.deferred) {
+				assert.strictEqual(body.messageId, 88801);
+			}
 		});
 
 		it("returns 404 PlanNotFound for non-existent treatment plan (Mandate 8z)", async () => {
@@ -410,7 +438,7 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 				method: "POST",
 				url: `/api/telegram/treatment-plans/00000000-0000-0000-0000-ffffffffffff/installment-calc`,
 				headers: {
-					"x-organization-id": TEST_ORG_ID,
+					...signedHeadersFor(TEST_ORG_ID),
 					"content-type": "application/json",
 				},
 				body: JSON.stringify({
@@ -430,7 +458,7 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 				method: "POST",
 				url: `/api/telegram/treatment-plans/${PLAN_ID}/installment-calc`,
 				headers: {
-					"x-organization-id": TEST_ORG_ID,
+					...signedHeadersFor(TEST_ORG_ID),
 					"content-type": "application/json",
 				},
 				body: JSON.stringify({
@@ -474,7 +502,7 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 				method: "POST",
 				url: `/api/telegram/treatment-plans/${PLAN_ID}/installment-calc`,
 				headers: {
-					"x-organization-id": FOREIGN_ORG_ID,
+					...signedHeadersFor(FOREIGN_ORG_ID),
 					"content-type": "application/json",
 				},
 				body: JSON.stringify({ monthsCount: 12 }),
@@ -493,7 +521,7 @@ describe("Telegram Treatment Plan Closer: Routes, Webhooks & Leads Integration",
 					method: "POST",
 					url: `/api/telegram/treatment-plans/${PLAN_ID}/send-followup`,
 					headers: {
-						"x-organization-id": TEST_ORG_ID,
+						...signedHeadersFor(TEST_ORG_ID),
 						"content-type": "application/json",
 					},
 					body: JSON.stringify({

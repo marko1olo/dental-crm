@@ -119,3 +119,22 @@ export interface LowInventoryAlertResult {
 		inline_keyboard: Array<Array<{ text: string; url?: string; callback_data?: string }>>;
 	};
 }
+
+export interface ChairOccupancyReportResult {
+	text: string;
+	totalChairs: number;
+	bookedMinutes: number;
+	occupancyPercent: number;
+	replyMarkup: {
+		inline_keyboard: Array<Array<{ text: string; url?: string; callback_data?: string }>>;
+	};
+}
+
+export interface HallPatientsReportResult {
+	text: string;
+	waitingCount: number;
+	inChairCount: number;
+	replyMarkup: {
+		inline_keyboard: Array<Array<{ text: string; url?: string; callback_data?: string }>>;
+	};
+}

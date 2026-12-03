@@ -7,6 +7,7 @@ import {
 	type ProactiveClinicalAlertStatus,
 } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import { TaskQueueService } from "../tasks/TaskQueueService.js";
 import type { WeeklyRetentionSummary } from "./abandonedTreatmentHunterDaemon.js";
 import type { EmrSaviorDraftAlert } from "./emrSaviorDaemon.js";
 import type { SanpinAndInventoryAuditDigest } from "./sanpinDaemon/types.js";
@@ -196,7 +197,7 @@ export async function persistSanpinDigests(
 export async function persistRetentionSummaries(
 	summaries: readonly WeeklyRetentionSummary[],
 ): Promise<number> {
-	return persistGroupedItems(
+	const count = await persistGroupedItems(
 		summaries.map((s) => ({
 			organizationId: s.organizationId,
 			alertDomain: "weekly_retention",
@@ -207,6 +208,40 @@ export async function persistRetentionSummaries(
 			payloadJson: { ...s },
 		})),
 	);
+
+	// Постановка задач дожима в персистентную очередь PG18 system_background_jobs (без RAM-кэша)
+	for (const summary of summaries) {
+		if (!isUuid(summary.organizationId)) continue;
+		for (const candidate of summary.topPriorityPatients) {
+			if (!candidate.planId) continue;
+			try {
+				await TaskQueueService.enqueue({
+					organizationId: summary.organizationId,
+					queueName: "revenue_autopilot",
+					taskName: "revenue.plan_followup_candidate",
+					payload: {
+						planId: candidate.planId,
+						patientId: candidate.patientId,
+						funnelKind: candidate.funnelKind,
+						estimatedLostRevenueKopecks: candidate.estimatedLostRevenueKopecks,
+						scanDate: summary.scanDate,
+					},
+					idempotencyKey: `retention:${summary.organizationId}:${candidate.planId}:${summary.scanDate}`,
+				});
+			} catch (err: unknown) {
+				logger.warn(
+					{
+						err: safeLogError(err),
+						organizationId: summary.organizationId,
+						planId: candidate.planId,
+					},
+					"[persistRetentionSummaries] Failed to enqueue plan follow-up job",
+				);
+			}
+		}
+	}
+
+	return count;
 }
 
 export async function listProactiveClinicalAlerts(

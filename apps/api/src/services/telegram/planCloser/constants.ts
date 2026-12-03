@@ -22,7 +22,7 @@ export const BANK_PROVIDERS = {
 	},
 	clinic_internal: {
 		id: "clinic_internal" as const,
-		nameRu: "Внутренняя рассрочка DENTE",
+		nameRu: "Внутренняя рассрочка клиники",
 		badge: "Рассрочка клиники 0%",
 		approvalSpeedRu: "Мгновенное одобрение у администратора",
 		description: "Оплата равными частями по факту выполнения этапов",
@@ -31,5 +31,3 @@ export const BANK_PROVIDERS = {
 
 export const DEFAULT_FOLLOW_UP_MIN_HOURS = 48;
 export const DEFAULT_CURATOR_ESCALATION_MIN_HOURS = 24;
-export const CLINICAL_BENCHMARK_TOTAL_RUB = 207000;
-export const DEFAULT_TEETH_PRESET = [16, 26, 46];

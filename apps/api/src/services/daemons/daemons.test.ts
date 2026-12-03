@@ -253,18 +253,22 @@ describe("Background Daemons & Scheduler Architecture", () => {
 	// 4. DAEMON SCHEDULER IN-PROCESS ENGINE & TIME SHIFTING
 	// =========================================================================
 	describe("4. DaemonScheduler Engine & Deterministic Time Shifting", () => {
-		it("initializes with default options and 5 registered jobs", () => {
+		it("initializes with default options and 9 registered jobs (clinical + revenue autopilot)", () => {
 			const scheduler = new DaemonScheduler({
 				organizationId: TEST_ORG_ID,
 				pollIntervalMs: 1000,
 			});
 
-			assert.equal(scheduler.jobs.length, 5);
+			assert.equal(scheduler.jobs.length, 9);
 			assert.ok(scheduler.jobs.some((j) => j.name === "ztl_lookahead_0800"));
 			assert.ok(scheduler.jobs.some((j) => j.name === "emr_savior_2100"));
 			assert.ok(scheduler.jobs.some((j) => j.name === "weekly_retention_sunday"));
 			assert.ok(scheduler.jobs.some((j) => j.name === "somatic_radar_0730"));
 			assert.ok(scheduler.jobs.some((j) => j.name === "sanpin_inventory_2130"));
+			assert.ok(scheduler.jobs.some((j) => j.name === "owner_morning_forecast"));
+			assert.ok(scheduler.jobs.some((j) => j.name === "owner_evening_digest"));
+			assert.ok(scheduler.jobs.some((j) => j.name === "plan_hunter_tick"));
+			assert.ok(scheduler.jobs.some((j) => j.name === "nps_dispatch_tick"));
 			assert.equal(scheduler.getActiveStatus(), false);
 		});
 

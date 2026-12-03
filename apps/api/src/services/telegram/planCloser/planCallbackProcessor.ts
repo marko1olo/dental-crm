@@ -1,13 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { and, desc, eq, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
-import { withTenantCtx } from "../../../db/rls.js";
+import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	crmLeads,
 	denteTelegramChatLinks,
+	organizations,
 	patients,
 	treatmentPlanItemsNew,
 	treatmentPlans,
+	treatmentPlanStages,
 	users,
 } from "../../../db/schema.js";
 import {
@@ -23,7 +25,7 @@ const logger = createApiLogger("telegramPlanCloser");
 import {
 	buildDefaultStages,
 	calculateAllInstallmentOptions,
-	calculateInstallmentOption,
+	calculateInstallmentOptionFromKopecks,
 	formatRub,
 	getCuratorCallBookedScreen,
 	getInstallmentCalcScreen,
@@ -45,6 +47,7 @@ import type {
 	CreateCuratorCallInput,
 	CreateInstallmentLeadInput,
 	PendingTreatmentPlanSummary,
+	TreatmentPlanStageInfo,
 } from "./types.js";
 
 /**
@@ -60,43 +63,49 @@ export async function getPendingTreatmentPlansForPatient(
 		}
 		const resolvedOrgId = organizationId;
 
-		return await withTenantCtx(resolvedOrgId, async (tx) => {
-			// Загружаем пациента
-			const [patient] = await tx
-				.select({
-					id: patients.id,
-					fullName: patients.fullName,
-					phone: patients.phone,
-				})
-				.from(patients)
-				.where(and(eq(patients.id, patientId), eq(patients.organizationId, resolvedOrgId)))
-				.limit(1);
+		return await withTenantReadCtx(resolvedOrgId, async (tx) => {
+			const [[patient], [orgRow], [chatLink]] = await Promise.all([
+				tx
+					.select({
+						id: patients.id,
+						fullName: patients.fullName,
+						phone: patients.phone,
+					})
+					.from(patients)
+					.where(and(eq(patients.id, patientId), eq(patients.organizationId, resolvedOrgId)))
+					.limit(1),
+				tx
+					.select({
+						name: organizations.name,
+						clinicMode: organizations.clinicMode,
+					})
+					.from(organizations)
+					.where(eq(organizations.id, resolvedOrgId))
+					.limit(1),
+				tx
+					.select({
+						id: denteTelegramChatLinks.id,
+						chatTransportRef: denteTelegramChatLinks.chatTransportRef,
+						chatFingerprint: denteTelegramChatLinks.chatFingerprint,
+						status: denteTelegramChatLinks.status,
+					})
+					.from(denteTelegramChatLinks)
+					.where(
+						and(
+							eq(denteTelegramChatLinks.organizationId, resolvedOrgId),
+							eq(denteTelegramChatLinks.subjectId, patientId),
+							eq(denteTelegramChatLinks.status, "active"),
+						),
+					)
+					.limit(1),
+			]);
 
 			if (!patient) return [];
-
-			// Проверяем наличие привязанного Telegram-чата
-			const [chatLink] = await tx
-				.select({
-					id: denteTelegramChatLinks.id,
-					chatTransportRef: denteTelegramChatLinks.chatTransportRef,
-					chatFingerprint: denteTelegramChatLinks.chatFingerprint,
-					status: denteTelegramChatLinks.status,
-				})
-				.from(denteTelegramChatLinks)
-				.where(
-					and(
-						eq(denteTelegramChatLinks.organizationId, resolvedOrgId),
-						eq(denteTelegramChatLinks.subjectId, patientId),
-						eq(denteTelegramChatLinks.status, "active"),
-					),
-				)
-				.limit(1);
 
 			const decryptedChatId = chatLink?.chatTransportRef
 				? decryptTelegramChatId(chatLink.chatTransportRef)
 				: null;
 
-			// Ищем открытые планы лечения (Draft, Proposed и др., не завершенные и не отклоненные)
 			const rawPlans = await tx
 				.select({
 					id: treatmentPlans.id,
@@ -108,6 +117,7 @@ export async function getPendingTreatmentPlansForPatient(
 					status: treatmentPlans.status,
 					totalPrice: treatmentPlans.totalPrice,
 					totalPriceKopecks: treatmentPlans.totalPriceKopecks,
+					planDiscountKopecks: treatmentPlans.planDiscountKopecks,
 					createdAt: treatmentPlans.createdAt,
 				})
 				.from(treatmentPlans)
@@ -115,74 +125,139 @@ export async function getPendingTreatmentPlansForPatient(
 					and(
 						eq(treatmentPlans.organizationId, resolvedOrgId),
 						eq(treatmentPlans.patientId, patientId),
-						or(
-							eq(treatmentPlans.status, "Draft"),
-							sql`${treatmentPlans.status}::text IN ('Draft', 'Proposed', 'draft', 'proposed')`,
-						),
+						inArray(treatmentPlans.status, ["Draft", "Active"]),
 					),
 				)
 				.orderBy(desc(treatmentPlans.createdAt))
 				.limit(10);
 
-			const summaries: PendingTreatmentPlanSummary[] = [];
+			if (rawPlans.length === 0) return [];
 
-			for (const plan of rawPlans) {
-				// Загружаем имя доктора
-				let doctorName = "Лечащий врач";
-				let doctorTitle = "Стоматологическая клиника";
-				if (plan.doctorId) {
-					const [docUser] = await tx
-						.select({
-							fullName: users.fullName,
-							role: users.role,
-						})
-						.from(users)
-						.where(and(eq(users.id, plan.doctorId), eq(users.organizationId, resolvedOrgId)))
-						.limit(1);
-					if (docUser?.fullName) {
-						doctorName = docUser.fullName;
-						doctorTitle = docUser.role === "doctor" ? "Врач-стоматолог" : "Специалист клиники";
-					}
-				}
+			const planIds = rawPlans.map((p) => p.id);
+			const doctorIds = Array.from(
+				new Set(rawPlans.map((p) => p.doctorId).filter((id): id is string => Boolean(id))),
+			);
 
-				// Загружаем позиции плана для зубов
-				const items = await tx
+			const [docRows, itemRows, stageRows] = await Promise.all([
+				doctorIds.length > 0
+					? tx
+							.select({ id: users.id, fullName: users.fullName, role: users.role })
+							.from(users)
+							.where(and(eq(users.organizationId, resolvedOrgId), inArray(users.id, doctorIds)))
+					: Promise.resolve([] as Array<{ id: string; fullName: string; role: string }>),
+				tx
 					.select({
+						planId: treatmentPlanItemsNew.planId,
+						stageId: treatmentPlanItemsNew.stageId,
 						toothNumber: treatmentPlanItemsNew.toothNumber,
-						price: treatmentPlanItemsNew.price,
+						priceKopecks: treatmentPlanItemsNew.priceKopecks,
+						quantity: treatmentPlanItemsNew.quantity,
 						phase: treatmentPlanItemsNew.phase,
 					})
 					.from(treatmentPlanItemsNew)
 					.where(
 						and(
 							eq(treatmentPlanItemsNew.organizationId, resolvedOrgId),
-							eq(treatmentPlanItemsNew.planId, plan.id),
+							inArray(treatmentPlanItemsNew.planId, planIds),
 						),
-					);
+					),
+				tx
+					.select({
+						id: treatmentPlanStages.id,
+						planId: treatmentPlanStages.planId,
+						stageOrder: treatmentPlanStages.stageOrder,
+						stageName: treatmentPlanStages.stageName,
+						completionPercentage: treatmentPlanStages.completionPercentage,
+						autoArchived: treatmentPlanStages.autoArchived,
+					})
+					.from(treatmentPlanStages)
+					.where(
+						and(
+							eq(treatmentPlanStages.organizationId, resolvedOrgId),
+							inArray(treatmentPlanStages.planId, planIds),
+						),
+					),
+			]);
 
+			const doctorMap = new Map(docRows.map((d) => [d.id, d]));
+			const itemsByPlan = new Map<string, typeof itemRows>();
+			for (const item of itemRows) {
+				const arr = itemsByPlan.get(item.planId) ?? [];
+				arr.push(item);
+				itemsByPlan.set(item.planId, arr);
+			}
+			const stagesByPlan = new Map<string, typeof stageRows>();
+			for (const st of stageRows) {
+				const arr = stagesByPlan.get(st.planId) ?? [];
+				arr.push(st);
+				stagesByPlan.set(st.planId, arr);
+			}
+
+			const clinicName = orgRow?.name?.trim() || "клиники";
+			const isSoloDoctor = orgRow?.clinicMode === "solo_doctor";
+			const summaries: PendingTreatmentPlanSummary[] = [];
+
+			for (const plan of rawPlans) {
+				const docUser = plan.doctorId ? doctorMap.get(plan.doctorId) : undefined;
+				const doctorName = docUser?.fullName || "Лечащий врач";
+				const doctorTitle = docUser
+					? docUser.role === "doctor"
+						? "Врач-стоматолог"
+						: "Специалист клиники"
+					: "Стоматологическая клиника";
+
+				const items = itemsByPlan.get(plan.id) ?? [];
 				const teeth = parseTeethNumbers(items);
 
-				// Сумма плана (приоритет totalPriceKopecks)
-				const kopecksValue =
-					plan.totalPriceKopecks !== null && plan.totalPriceKopecks !== undefined
-						? Number(plan.totalPriceKopecks)
-						: 0;
-				const priceFromNumeric = plan.totalPrice ? Number.parseFloat(plan.totalPrice) : 0;
-				const finalTotalRub =
-					kopecksValue > 0
-						? kopecksToRubles(kopecksValue)
-						: Math.max(priceFromNumeric, 0);
+				const itemsSumKopecks = items.reduce(
+					(acc, it) => acc + Math.max(0, Number(it.priceKopecks ?? 0)) * Math.max(1, it.quantity ?? 1),
+					0,
+				);
+				const planRawKopecks = Math.max(0, Math.trunc(Number(plan.totalPriceKopecks ?? 0)));
+				const grossKopecks =
+					planRawKopecks > 0
+						? planRawKopecks
+						: itemsSumKopecks > 0
+							? itemsSumKopecks
+							: rublesToKopecks(Math.max(0, Number.parseFloat(plan.totalPrice || "0") || 0));
+				const netKopecks = Math.max(
+					0,
+					grossKopecks - Math.max(0, Math.trunc(Number(plan.planDiscountKopecks ?? 0))),
+				);
+				const totalPriceRub = kopecksToRubles(netKopecks);
 
-				// Этапы
-				const stages = buildDefaultStages(finalTotalRub);
+				const dbStages = (stagesByPlan.get(plan.id) ?? [])
+					.filter((st) => !st.autoArchived)
+					.sort((a, b) => a.stageOrder - b.stageOrder);
 
-				// Часы с момента составления
+				let stages: TreatmentPlanStageInfo[];
+				if (dbStages.length > 0) {
+					stages = dbStages.map((st) => {
+						const stageItemsKop = items
+							.filter((it) => it.stageId === st.id)
+							.reduce(
+								(acc, it) => acc + Math.max(0, Number(it.priceKopecks ?? 0)) * Math.max(1, it.quantity ?? 1),
+								0,
+							);
+						return {
+							stageIndex: st.stageOrder,
+							name: st.stageName,
+							description: `Выполнено: ${st.completionPercentage}%`,
+							priceKopecks: stageItemsKop,
+							priceRub: kopecksToRubles(stageItemsKop),
+							isCompleted: st.completionPercentage >= 100,
+						};
+					});
+				} else {
+					stages = buildDefaultStages(totalPriceRub);
+				}
+
 				const nowMs = Date.now();
 				const createdMs = plan.createdAt ? new Date(plan.createdAt).getTime() : nowMs;
 				const hoursSinceCreation = Math.max(0, (nowMs - createdMs) / (3600 * 1000));
 				const followUpEligible = hoursSinceCreation >= 48;
 
-				const installments = calculateAllInstallmentOptions(finalTotalRub);
+				const installments = calculateAllInstallmentOptions(totalPriceRub);
 
 				summaries.push({
 					planId: plan.id,
@@ -193,10 +268,13 @@ export async function getPendingTreatmentPlansForPatient(
 					doctorId: plan.doctorId,
 					doctorName,
 					doctorTitle,
+					clinicName,
+					isSoloDoctor,
 					title: plan.title || plan.name || "Комплексный план лечения",
 					name: plan.name || plan.title || "Комплексный план лечения",
 					status: String(plan.status),
-					totalPriceRub: finalTotalRub,
+					totalPriceKopecks: netKopecks,
+					totalPriceRub,
 					teeth,
 					createdAt: plan.createdAt ? new Date(plan.createdAt) : new Date(),
 					hoursSinceCreation: Math.round(hoursSinceCreation * 10) / 10,
@@ -233,59 +311,6 @@ export async function getPendingTreatmentPlansForPatient(
 	}
 }
 
-/**
- * Возвращает эталонный безопасный план для тестов или фоллбека.
- */
-export function getSyntheticFallbackPlan(
-	planId: string,
-	organizationId?: string,
-): PendingTreatmentPlanSummary {
-	const total = 207000;
-	const installments = calculateAllInstallmentOptions(total);
-	return {
-		planId,
-		organizationId: organizationId || "org-test-default",
-		patientId: "patient-sample-default",
-		patientName: "Пациент",
-		patientPhone: "+7 999 123-45-67",
-		doctorId: "doc-sample-default",
-		doctorName: "Лечащий врач",
-		doctorTitle: "Врач-стоматолог",
-		title: "Комплексный план лечения",
-		name: "Комплексный план лечения",
-		status: "Draft",
-		totalPriceRub: total,
-		teeth: [16, 26, 46],
-		createdAt: new Date(Date.now() - 49 * 3600 * 1000), // 49 часов назад
-		hoursSinceCreation: 49,
-		followUpEligible: true,
-		telegramChatLinked: true,
-		telegramChatId: "987654321",
-		stages: buildDefaultStages(total),
-		installments: {
-			3: {
-				monthlyPaymentRub: installments[3]?.monthlyPaymentRub ?? 0,
-				monthlyPaymentFormatted: installments[3]?.monthlyPaymentRu ?? "0 ₽/мес",
-			},
-			6: {
-				monthlyPaymentRub: installments[6]?.monthlyPaymentRub ?? 0,
-				monthlyPaymentFormatted: installments[6]?.monthlyPaymentRu ?? "0 ₽/мес",
-			},
-			12: {
-				monthlyPaymentRub: installments[12]?.monthlyPaymentRub ?? 0,
-				monthlyPaymentFormatted: installments[12]?.monthlyPaymentRu ?? "0 ₽/мес",
-			},
-			24: {
-				monthlyPaymentRub: installments[24]?.monthlyPaymentRub ?? 0,
-				monthlyPaymentFormatted: installments[24]?.monthlyPaymentRu ?? "0 ₽/мес",
-			},
-		},
-	};
-}
-
-/**
- * Получает единичный план лечения по идентификатору со всеми клиническими и финансовыми атрибутами.
- */
 export async function getPendingPlanById(
 	planId: string,
 	organizationId?: string,
@@ -296,7 +321,7 @@ export async function getPendingPlanById(
 			return null;
 		}
 
-		const planRow = await withTenantCtx(organizationId, async (tx) => {
+		const planRow = await withTenantReadCtx(organizationId, async (tx) => {
 			const [row] = await tx
 				.select()
 				.from(treatmentPlans)
@@ -338,19 +363,20 @@ export async function createInstallmentLead(input: CreateInstallmentLeadInput): 
 	const provider = input.bankProvider || "tinkoff";
 	const bankMeta = BANK_PROVIDERS[provider as keyof typeof BANK_PROVIDERS] ?? BANK_PROVIDERS.tinkoff;
 	const providerName = bankMeta?.nameRu ?? "Банк-партнер";
-	const option = calculateInstallmentOption(
-		plan.totalPriceRub,
+	const totalKopecks = plan.totalPriceKopecks ?? rublesToKopecks(plan.totalPriceRub);
+	const option = calculateInstallmentOptionFromKopecks(
+		totalKopecks,
 		input.monthsCount,
-		input.downPaymentRub ?? 0,
+		rublesToKopecks(input.downPaymentRub ?? 0),
 		provider,
 	);
 
 	const noteText = [
 		`[ЗАЯВКА НА РАССРОЧКУ 0% ИЗ TELEGRAM]`,
 		`План лечения: ${plan.title || plan.name} (${plan.planId})`,
-		`Зубы: ${plan.teeth.join(", ")}`,
+		...(plan.teeth.length > 0 ? [`Позиции: ${plan.teeth.join(", ")}`] : []),
 		`Врач: ${plan.doctorName}`,
-		`Сумма лечения: ${formatRub(plan.totalPriceRub)} ₽`,
+		`Сумма лечения: ${formatRub(kopecksToRubles(totalKopecks))} ₽`,
 		`Срок рассрочки: ${input.monthsCount} месяцев (${option.monthlyPaymentRu})`,
 		`Банк-партнер: ${providerName}`,
 		`Первый взнос: ${formatRub(input.downPaymentRub ?? 0)} ₽`,
@@ -361,7 +387,7 @@ export async function createInstallmentLead(input: CreateInstallmentLeadInput): 
 		.join("\n");
 
 	try {
-		await withTenantCtx(orgId, async (tx) => {
+		await withTenantWriteCtx(orgId, async (tx) => {
 			await tx.insert(crmLeads).values({
 				id: leadId,
 				organizationId: orgId,
@@ -370,8 +396,8 @@ export async function createInstallmentLead(input: CreateInstallmentLeadInput): 
 				phone: plan.patientPhone || "+7 000 000-00-00",
 				source: "telegram_plan_closer",
 				status: "INSTALLMENT_REQUEST",
-				expectedRevenue: String(plan.totalPriceRub),
-				expectedRevenueKopecks: BigInt(rublesToKopecks(plan.totalPriceRub)),
+				expectedRevenue: String(kopecksToRubles(totalKopecks)),
+				expectedRevenueKopecks: BigInt(totalKopecks),
 				notes: noteText,
 				clinicalTags: [
 					"installment_request",
@@ -383,20 +409,21 @@ export async function createInstallmentLead(input: CreateInstallmentLeadInput): 
 				stageEnteredAt: new Date(),
 				createdAt: new Date(),
 			});
-		});
 
-		// Оповещаем операторов клиники через WebSocket
-		wsBroker.broadcastToOrganization(orgId, {
-			type: "LEAD_CREATED",
-			payload: {
-				id: leadId,
-				patientName: plan.patientName,
-				phone: plan.patientPhone,
-				status: "INSTALLMENT_REQUEST",
-				expectedRevenue: plan.totalPriceRub,
-				source: "telegram_plan_closer",
-				notes: noteText,
-			},
+			onTenantTxCommit(() => {
+				wsBroker.broadcastToOrganization(orgId, {
+					type: "LEAD_CREATED",
+					payload: {
+						id: leadId,
+						patientName: plan.patientName,
+						phone: plan.patientPhone,
+						status: "INSTALLMENT_REQUEST",
+						expectedRevenue: kopecksToRubles(totalKopecks),
+						source: "telegram_plan_closer",
+						notes: noteText,
+					},
+				});
+			});
 		});
 	} catch (err) {
 		logger.error({ err: safeLogError(err), planId: input.planId, orgId }, "createInstallmentLead error");
@@ -421,20 +448,23 @@ export async function createCuratorCallRequest(input: CreateCuratorCallInput): P
 
 	const orgId = input.organizationId || plan.organizationId;
 	const leadId = randomUUID();
+	const totalKopecks = plan.totalPriceKopecks ?? rublesToKopecks(plan.totalPriceRub);
 	const noteText = [
-		`[ЗАКАЗ ЗВОНКА КУРАТОРА ИЗ TELEGRAM]`,
+		`[ЗАКАЗ ЗВОНКА ИЗ TELEGRAM]`,
 		`Пациент изучает план лечения: ${plan.title || plan.name} (${plan.planId})`,
-		`Зубы: ${plan.teeth.join(", ")}`,
+		...(plan.teeth.length > 0 ? [`Позиции: ${plan.teeth.join(", ")}`] : []),
 		`Врач: ${plan.doctorName}`,
-		`Сумма плана: ${plan.totalPriceRub.toLocaleString("ru-RU")} ₽`,
-		`Требуется обратный звонок куратора заботы в течение 10–15 минут.`,
+		`Сумма плана: ${formatRub(kopecksToRubles(totalKopecks))} ₽`,
+		plan.isSoloDoctor
+			? `Требуется обратный звонок пациенту от клиники/врача.`
+			: `Требуется обратный звонок куратора заботы в течение 10–15 минут.`,
 		input.notes ? `Примечание: ${input.notes}` : "",
 	]
 		.filter(Boolean)
 		.join("\n");
 
 	try {
-		await withTenantCtx(orgId, async (tx) => {
+		await withTenantWriteCtx(orgId, async (tx) => {
 			await tx.insert(crmLeads).values({
 				id: leadId,
 				organizationId: orgId,
@@ -443,27 +473,29 @@ export async function createCuratorCallRequest(input: CreateCuratorCallInput): P
 				phone: plan.patientPhone || "+7 000 000-00-00",
 				source: "telegram_plan_closer",
 				status: "CURATOR_CALL_REQUEST",
-				expectedRevenue: String(plan.totalPriceRub),
-				expectedRevenueKopecks: BigInt(rublesToKopecks(plan.totalPriceRub)),
+				expectedRevenue: String(kopecksToRubles(totalKopecks)),
+				expectedRevenueKopecks: BigInt(totalKopecks),
 				notes: noteText,
 				clinicalTags: ["curator_call_request", "telegram_plan_closer"],
 				priority: "high",
 				stageEnteredAt: new Date(),
 				createdAt: new Date(),
 			});
-		});
 
-		wsBroker.broadcastToOrganization(orgId, {
-			type: "LEAD_CREATED",
-			payload: {
-				id: leadId,
-				patientName: plan.patientName,
-				phone: plan.patientPhone,
-				status: "CURATOR_CALL_REQUEST",
-				expectedRevenue: plan.totalPriceRub,
-				source: "telegram_plan_closer",
-				notes: noteText,
-			},
+			onTenantTxCommit(() => {
+				wsBroker.broadcastToOrganization(orgId, {
+					type: "LEAD_CREATED",
+					payload: {
+						id: leadId,
+						patientName: plan.patientName,
+						phone: plan.patientPhone,
+						status: "CURATOR_CALL_REQUEST",
+						expectedRevenue: kopecksToRubles(totalKopecks),
+						source: "telegram_plan_closer",
+						notes: noteText,
+					},
+				});
+			});
 		});
 	} catch (err) {
 		logger.error({ err: safeLogError(err), planId: input.planId, orgId }, "createCuratorCallRequest error");

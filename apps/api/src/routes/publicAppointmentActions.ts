@@ -16,6 +16,7 @@ import {
 	resolveActionCode,
 } from "../services/communications/appointmentActionLinks.js";
 import { invalidateAppointmentReminders } from "../services/communications/appointmentReminders.js";
+import { scheduleOnAppointmentSlotFreedInTx } from "../services/revenue/gapFiller/onAppointmentSlotFreed.js";
 import { wsBroker } from "../services/websocketBroker.js";
 
 const RATE_LIMIT_WINDOW_MS = 60_000;
@@ -447,6 +448,14 @@ export async function registerPublicAppointmentActionRoutes(
 						source: "patient_cancellation",
 					},
 				});
+			});
+
+			scheduleOnAppointmentSlotFreedInTx({
+				organizationId: payload.organizationId,
+				appointmentId: appointment.id,
+				previousStatus: appointment.status,
+				nextStatus: "cancelled",
+				source: "public_action",
 			});
 
 			return {

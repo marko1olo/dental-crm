@@ -10,7 +10,11 @@ import type {
 export function buildRootScreenKeyboard(
 	planId: string,
 	installment12Formatted: string,
+	options?: { isSoloDoctor?: boolean },
 ): TelegramInlineKeyboard {
+	const callButtonText = options?.isSoloDoctor
+		? "📞 Связаться с клиникой"
+		: "📞 Заказать звонок куратора лечения";
 	return {
 		inline_keyboard: [
 			[
@@ -33,7 +37,7 @@ export function buildRootScreenKeyboard(
 			],
 			[
 				{
-					text: "📞 Заказать звонок куратора лечения",
+					text: callButtonText,
 					callback_data: `closer:call_curator:${planId}`,
 				},
 			],
@@ -47,7 +51,11 @@ export function buildRootScreenKeyboard(
 export function buildStagesScreenKeyboard(
 	planId: string,
 	installment12Formatted: string,
+	options?: { isSoloDoctor?: boolean },
 ): TelegramInlineKeyboard {
+	const callButtonText = options?.isSoloDoctor
+		? "📞 Связаться с врачом"
+		: "📞 Забронировать звонок куратора";
 	return {
 		inline_keyboard: [
 			[
@@ -64,7 +72,7 @@ export function buildStagesScreenKeyboard(
 			],
 			[
 				{
-					text: "📞 Забронировать звонок куратора",
+					text: callButtonText,
 					callback_data: `closer:call_curator:${planId}`,
 				},
 			],
@@ -85,13 +93,14 @@ export function buildInstallmentCalcKeyboard(
 	planId: string,
 	selectedMonths: InstallmentMonths,
 	termButtons: TelegramInlineButton[],
+	options?: { isSoloDoctor?: boolean },
 ): TelegramInlineKeyboard {
 	return {
 		inline_keyboard: [
 			termButtons,
 			[
 				{
-					text: "📝 Подать заявку на рассрочку в 1 клик",
+					text: "📝 Оформить заявку на рассрочку",
 					callback_data: `closer:apply_installment:${planId}:${selectedMonths}`,
 				},
 			],
@@ -103,7 +112,9 @@ export function buildInstallmentCalcKeyboard(
 			],
 			[
 				{
-					text: "📞 Консультация с куратором по рассрочке",
+					text: options?.isSoloDoctor
+						? "📞 Консультация по рассрочке"
+						: "📞 Консультация с куратором по рассрочке",
 					callback_data: `closer:call_curator:${planId}`,
 				},
 				{
@@ -118,12 +129,17 @@ export function buildInstallmentCalcKeyboard(
 /**
  * Строит inline-клавиатуру подтверждения заявки на рассрочку.
  */
-export function buildInstallmentSubmittedKeyboard(planId: string): TelegramInlineKeyboard {
+export function buildInstallmentSubmittedKeyboard(
+	planId: string,
+	options?: { isSoloDoctor?: boolean },
+): TelegramInlineKeyboard {
 	return {
 		inline_keyboard: [
 			[
 				{
-					text: "📞 Связаться с куратором прямо сейчас",
+					text: options?.isSoloDoctor
+						? "📞 Связаться с клиникой"
+						: "📞 Связаться с куратором прямо сейчас",
 					callback_data: `closer:call_curator:${planId}`,
 				},
 			],
@@ -218,6 +234,7 @@ export function buildObjectionCostKeyboard(
 	planId: string,
 	stage1Formatted: string,
 	installment12Formatted: string,
+	options?: { isSoloDoctor?: boolean },
 ): TelegramInlineKeyboard {
 	return {
 		inline_keyboard: [
@@ -235,7 +252,7 @@ export function buildObjectionCostKeyboard(
 			],
 			[
 				{
-					text: "📞 Обсудить бюджет с куратором",
+					text: options?.isSoloDoctor ? "📞 Обсудить бюджет с клиникой" : "📞 Обсудить бюджет с куратором",
 					callback_data: `closer:call_curator:${planId}`,
 				},
 			],
@@ -252,12 +269,17 @@ export function buildObjectionCostKeyboard(
 /**
  * Строит клавиатуру отработки вопроса семьи.
  */
-export function buildObjectionFamilyKeyboard(planId: string): TelegramInlineKeyboard {
+export function buildObjectionFamilyKeyboard(
+	planId: string,
+	options?: { isSoloDoctor?: boolean },
+): TelegramInlineKeyboard {
 	return {
 		inline_keyboard: [
 			[
 				{
-					text: "📞 Звонок куратора для семейной консультации",
+					text: options?.isSoloDoctor
+						? "📞 Консультация врача для семьи"
+						: "📞 Звонок куратора для семейной консультации",
 					callback_data: `closer:call_curator:${planId}`,
 				},
 			],
@@ -280,7 +302,10 @@ export function buildObjectionFamilyKeyboard(planId: string): TelegramInlineKeyb
 /**
  * Строит клавиатуру отработки откладывания визита.
  */
-export function buildObjectionDelayKeyboard(planId: string): TelegramInlineKeyboard {
+export function buildObjectionDelayKeyboard(
+	planId: string,
+	options?: { isSoloDoctor?: boolean },
+): TelegramInlineKeyboard {
 	return {
 		inline_keyboard: [
 			[
@@ -291,7 +316,9 @@ export function buildObjectionDelayKeyboard(planId: string): TelegramInlineKeybo
 			],
 			[
 				{
-					text: "📞 Задать вопрос доктору через куратора",
+					text: options?.isSoloDoctor
+						? "📞 Задать вопрос доктору"
+						: "📞 Задать вопрос доктору через куратора",
 					callback_data: `closer:call_curator:${planId}`,
 				},
 			],
