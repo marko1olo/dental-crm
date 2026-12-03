@@ -6,7 +6,6 @@
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import {
-  clinicPublicLookupRequestSchema,
   migrationAutopilotRequestSchema,
   migrationLocalSourceDiscoveryRequestSchema,
   migrationLocalSourceProbeRequestSchema,
@@ -16,6 +15,7 @@ import {
 } from "@dental/shared";
 import { defineStreamRoute } from "../core/routeFactories.js";
 import { extractIdempotencyKey, isValidUuid } from "../utils/httpIdempotency.js";
+import { registerClinicPublicLookupRoutes } from "./clinicPublicLookupRoutes.js";
 import { commitImagingImport } from "./imaging.js";
 import { commitPatientImport } from "./imports.js";
 
@@ -23,7 +23,6 @@ import { discoverLocalMigrationSources } from "../services/imports/smartImportsD
 import { buildMigrationLocalSourceWorkup } from "../services/imports/smartImportsWorkup.js";
 import { buildMigrationLocalSourceProbe } from "../services/imports/smartImportsProbe.js";
 import { buildMigrationAutopilot } from "../services/imports/smartImportsAutopilot.js";
-import { buildClinicPublicLookup } from "../services/imports/smartImportsClinicLookup.js";
 import { buildSmartImportPreview } from "../services/imports/smartImportsPipeline.js";
 import {
   buildSmartImportReportCsv,
@@ -304,26 +303,7 @@ export async function registerSmartImportRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
-		method: "POST",
-		path: "/api/imports/smart/clinic-public-lookup",
-		permission: SMART_IMPORTS_READ_PERMISSIONS,
-		authOptions: SMART_IMPORTS_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => {
-			try {
-				const parsed = parseSmartImportPayload(
-					clinicPublicLookupRequestSchema,
-					request.body,
-					"Поиск реквизитов не выполнен: передайте ИНН, ОГРН, КПП, название, адрес или лицензию клиники.",
-				);
-				if (!parsed.ok) return reply.code(400).send(parsed.response);
-				return await buildClinicPublicLookup(parsed.data);
-			} catch (error) {
-				request.log.error(error);
-				return reply.code(500).send({ error: "Internal Server Error" });
-			}
-		},
-	});
+	await registerClinicPublicLookupRoutes(app);
 
 	defineStreamRoute(app, {
 		method: "POST",

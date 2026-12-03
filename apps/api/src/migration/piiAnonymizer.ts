@@ -244,12 +244,18 @@ export function renderClarificationTemplateLocally(
 		.replace(/\{\{tableName\}\}/g, vars.tableName)
 		.replace(/\{\{columnName\}\}/g, vars.columnName ?? "");
 
-	const samples = vars.samples ?? [];
+	const samples = (vars.samples ?? [])
+		.map((s) => s.trim())
+		.filter(Boolean);
 	for (let idx = 0; idx < 5; idx++) {
 		const placeholder = new RegExp(`\\{\\{sample${idx + 1}\\}\\}`, "g");
 		rendered = rendered.replace(placeholder, samples[idx] ?? "");
 	}
-	return rendered.trim();
+	return rendered
+		.replace(/,\s*(?=[.,;:]|\s*$)/g, "")
+		.replace(/\s{2,}/g, " ")
+		.replace(/\s+\./g, ".")
+		.trim();
 }
 
 /**

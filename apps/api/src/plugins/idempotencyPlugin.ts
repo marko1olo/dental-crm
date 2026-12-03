@@ -218,7 +218,24 @@ const idempotencyPluginAsync: FastifyPluginAsync<IdempotencyPluginOptions> = asy
 				});
 			}
 
-			const payloadHash = computePayloadHash(request.body ?? {});
+			const bodyObj: unknown = request.body;
+			const isStreamPayload =
+				typeof bodyObj === "object" &&
+				bodyObj !== null &&
+				"pipe" in bodyObj &&
+				typeof bodyObj.pipe === "function";
+			const payloadHash = Buffer.isBuffer(bodyObj)
+				? computePayloadHash({
+						__binaryBytes: bodyObj.byteLength,
+						contentType: request.headers["content-type"] ?? "",
+					})
+				: isStreamPayload
+					? computePayloadHash({
+							__streamUpload: true,
+							contentType: request.headers["content-type"] ?? "",
+							contentLength: request.headers["content-length"] ?? "",
+						})
+					: computePayloadHash(bodyObj ?? {});
 			const tenantId = extractTenantId(request);
 			const useDatabase =
 				process.env.DENTAL_STATE_PERSISTENCE !== "off" &&

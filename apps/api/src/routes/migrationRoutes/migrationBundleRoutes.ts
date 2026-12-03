@@ -1,3 +1,9 @@
+/**
+ * apps/api/src/routes/migrationRoutes/migrationBundleRoutes.ts
+ *
+ * Core multi-table bundle routes + delegation to migrationBundleInteractiveRoutes.ts.
+ */
+
 import {
 	createMigrationBundleBodySchema,
 	executeBundleBodySchema,
@@ -31,6 +37,7 @@ import {
 } from "../../migration/uploadStore.js";
 import { safeLogError } from "../../observability/logger.js";
 import { decodeHeaderText } from "../migrationRunRoutes/types.js";
+import { registerMigrationBundleInteractiveRoutes } from "./migrationBundleInteractiveRoutes.js";
 import {
 	MIGRATION_BODY_LIMIT,
 	errorMessageOf,
@@ -87,13 +94,14 @@ export async function registerMigrationBundleRoutes(
 		permission: "settings.read",
 		authOptions: MIGRATION_AUTH_OPTIONS,
 		querySchema: listBundlesQuerySchema,
-		handler: async ({ organizationId, query }) => {
+		handler: async ({ tx, organizationId, query }) => {
 			if (!organizationId) {
 				throw new Error("Требуется контекст клиники.");
 			}
 			const bundles = await listMigrationBundles(
 				organizationId,
 				query.limit ?? 50,
+				tx,
 			);
 			return { bundles };
 		},
@@ -105,7 +113,7 @@ export async function registerMigrationBundleRoutes(
 		permission: "settings.write",
 		authOptions: MIGRATION_AUTH_OPTIONS,
 		bodySchema: createMigrationBundleBodySchema,
-		handler: async ({ organizationId, principal, body, reply }) => {
+		handler: async ({ tx, organizationId, principal, body, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({
 					error: "AuthRequired",
@@ -116,6 +124,7 @@ export async function registerMigrationBundleRoutes(
 				organizationId,
 				startedByUserId: principal.userId,
 				...body,
+				tx,
 			});
 			return reply.code(201).send({ bundle });
 		},
@@ -127,7 +136,7 @@ export async function registerMigrationBundleRoutes(
 		permission: "settings.read",
 		authOptions: MIGRATION_AUTH_OPTIONS,
 		paramsSchema: migrationBundleIdParamsSchema,
-		handler: async ({ organizationId, params, reply }) => {
+		handler: async ({ tx, organizationId, params, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({
 					error: "AuthRequired",
@@ -137,6 +146,7 @@ export async function registerMigrationBundleRoutes(
 			const detail = await getMigrationBundleDetail(
 				params.bundleId,
 				organizationId,
+				tx,
 			);
 			if (!detail) {
 				return reply.code(404).send({
@@ -148,7 +158,7 @@ export async function registerMigrationBundleRoutes(
 		},
 	});
 
-	defineTenantMutation(app, {
+	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/migration/bundles/:bundleId/sources",
 		permission: "settings.write",
@@ -175,7 +185,8 @@ export async function registerMigrationBundleRoutes(
 				const msg = errorMessageOf(error);
 				const statusCode = msg.includes("не найден") ? 404 : 400;
 				return reply.code(statusCode).send({
-					error: statusCode === 404 ? "MigrationBundleNotFound" : "BundleSourceError",
+					error:
+						statusCode === 404 ? "MigrationBundleNotFound" : "BundleSourceError",
 					message: msg,
 				});
 			}
@@ -210,6 +221,7 @@ export async function registerMigrationBundleRoutes(
 
 		const rawHeader = rawHeaderFirst(
 			request.headers["x-migration-file-name"] ??
+				request.headers["x-migration-filename"] ??
 				request.headers["x-file-name"] ??
 				request.headers["x-migration-source-key"],
 		);
@@ -327,7 +339,7 @@ export async function registerMigrationBundleRoutes(
 		},
 	});
 
-	defineTenantMutation(app, {
+	defineStreamRoute(app, {
 		method: "POST",
 		path: "/api/migration/bundles/:bundleId/rollback",
 		permission: "settings.write",
@@ -368,7 +380,7 @@ export async function registerMigrationBundleRoutes(
 		permission: "settings.read",
 		authOptions: MIGRATION_AUTH_OPTIONS,
 		querySchema: listWatermarksQuerySchema,
-		handler: async ({ organizationId, query, reply }) => {
+		handler: async ({ tx, organizationId, query, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({
 					error: "AuthRequired",
@@ -378,8 +390,11 @@ export async function registerMigrationBundleRoutes(
 			const watermarks = await listDeltaWatermarks(
 				organizationId,
 				query.sourceSystem,
+				tx,
 			);
 			return { watermarks };
 		},
 	});
+
+	await registerMigrationBundleInteractiveRoutes(app);
 }

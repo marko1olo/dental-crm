@@ -191,11 +191,15 @@ test("SettingsView: encapsulates legacy imports inside collapsible details spoil
 	);
 
 	assert.ok(
-		html.includes('<details class="group rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] overflow-hidden">'),
-		"SettingsImportsTab must be wrapped in a collapsible details spoiler",
+		html.includes('class="migration-wizard'),
+		"SettingsOperationsTabContent imports tab must render canonical MigrationWizard",
 	);
 	assert.ok(
-		html.includes("Расширенный режим: Индивидуальный импорт и ручные утилиты (legacy)"),
-		"SettingsImportsTab summary must label the legacy developer mode",
+		html.includes("Перенос базы клиники"),
+		"MigrationWizard must display clinical migration heading",
+	);
+	assert.ok(
+		!html.includes("Расширенный режим: Индивидуальный импорт и ручные утилиты (legacy)"),
+		"Legacy SettingsImportsTab spoiler must not be rendered in SettingsOperationsTabContent",
 	);
 });

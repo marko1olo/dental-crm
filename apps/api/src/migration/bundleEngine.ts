@@ -14,7 +14,7 @@ import type {
 	RegisterBundleSourceInput,
 } from "@dental/shared";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
-import { withTenantCtx } from "../db/rls.js";
+import { withTenantCtx, withTenantReadCtx, type TenantDb } from "../db/rls.js";
 import {
 	migrationBundles,
 	migrationBundleSources,
@@ -22,6 +22,7 @@ import {
 	migrationRuns,
 } from "../db/schema.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
+import { emitBundleProgress } from "./bundleProgressBus.js";
 import { MigrationLinkResolver } from "./loader/linkResolver.js";
 import {
 	buildAnonymizedSourceProfile,
@@ -109,9 +110,10 @@ export async function createMigrationBundle(
 	input: CreateMigrationBundleBody & {
 		organizationId: string;
 		startedByUserId: string | null;
+		tx?: TenantDb | undefined;
 	},
 ): Promise<MigrationBundleSummary> {
-	const created = await withTenantCtx(input.organizationId, async (tx) => {
+	const runInsert = async (tx: TenantDb) => {
 		const [row] = await tx
 			.insert(migrationBundles)
 			.values({
@@ -129,31 +131,38 @@ export async function createMigrationBundle(
 			throw new Error("Не удалось создать пакет миграции.");
 		}
 		return row;
-	});
+	};
+	const created = input.tx
+		? await runInsert(input.tx)
+		: await withTenantCtx(input.organizationId, runInsert);
 	return serializeBundle(created);
 }
 
 export async function listMigrationBundles(
 	organizationId: string,
 	limit = 50,
+	tx?: TenantDb,
 ): Promise<MigrationBundleSummary[]> {
-	const rows = await withTenantCtx(organizationId, async (tx) =>
-		tx
+	const runSelect = (dbTx: TenantDb) =>
+		dbTx
 			.select()
 			.from(migrationBundles)
 			.where(eq(migrationBundles.organizationId, organizationId))
 			.orderBy(desc(migrationBundles.createdAt))
-			.limit(limit),
-	);
+			.limit(limit);
+	const rows = tx
+		? await runSelect(tx)
+		: await withTenantReadCtx(organizationId, runSelect);
 	return rows.map(serializeBundle);
 }
 
 export async function getMigrationBundleDetail(
 	bundleId: string,
 	organizationId: string,
+	tx?: TenantDb,
 ): Promise<MigrationBundleDetailResponse | null> {
-	return withTenantCtx(organizationId, async (tx) => {
-		const [bundle] = await tx
+	const runDetail = async (dbTx: TenantDb): Promise<MigrationBundleDetailResponse | null> => {
+		const [bundle] = await dbTx
 			.select()
 			.from(migrationBundles)
 			.where(
@@ -164,7 +173,7 @@ export async function getMigrationBundleDetail(
 			);
 		if (!bundle) return null;
 
-		const sources = await tx
+		const sources = await dbTx
 			.select()
 			.from(migrationBundleSources)
 			.where(
@@ -183,7 +192,7 @@ export async function getMigrationBundleDetail(
 			.filter((id): id is string => typeof id === "string");
 		const runsMap = new Map<string, typeof migrationRuns.$inferSelect>();
 		if (runIds.length > 0) {
-			const runRows = await tx
+			const runRows = await dbTx
 				.select()
 				.from(migrationRuns)
 				.where(
@@ -197,7 +206,7 @@ export async function getMigrationBundleDetail(
 			}
 		}
 
-		const watermarkRows = await tx
+		const watermarkRows = await dbTx
 			.select()
 			.from(migrationDeltaWatermarks)
 			.where(
@@ -218,7 +227,8 @@ export async function getMigrationBundleDetail(
 			),
 			watermarks: watermarkRows.map(serializeDeltaWatermark),
 		};
-	});
+	};
+	return tx ? runDetail(tx) : withTenantReadCtx(organizationId, runDetail);
 }
 
 function resolveConfidenceRouting(
@@ -603,6 +613,19 @@ export async function executeMigrationBundle(
 	}
 	const effectiveSyncMode = input.syncMode ?? detail.bundle.syncMode;
 
+	const bundleSpecRow = await withTenantCtx(input.organizationId, async (tx) => {
+		const [row] = await tx
+			.select({ specJson: migrationBundles.specJson })
+			.from(migrationBundles)
+			.where(
+				and(
+					eq(migrationBundles.id, input.bundleId),
+					eq(migrationBundles.organizationId, input.organizationId),
+				),
+			);
+		return row?.specJson ?? null;
+	});
+
 	await setBundleStatus(
 		input.bundleId,
 		input.organizationId,
@@ -616,6 +639,32 @@ export async function executeMigrationBundle(
 			? a.loadOrder - b.loadOrder
 			: a.sourceKey.localeCompare(b.sourceKey),
 	);
+	const tableSources = orderedSources.filter(
+		(s) => Boolean(s.runId) && s.sourceKind === "table",
+	);
+	const totalTables = tableSources.length;
+	const totalRows = tableSources.reduce(
+		(sum, s) => sum + Math.max(0, s.estimatedRows),
+		0,
+	);
+	let completedTables = 0;
+	let processedRows = 0;
+
+	emitBundleProgress({
+		bundleId: input.bundleId,
+		type: "phase",
+		status: "running",
+		phaseTitle: "Подготовка таблиц к переносу",
+		completedTables: 0,
+		totalTables,
+		processedRows: 0,
+		totalRows,
+		currentSourceKey: null,
+		percent: 2,
+		balanced: null,
+		errorMessage: null,
+		emittedAtIso: new Date().toISOString(),
+	});
 
 	const executedRunIds: string[] = [];
 	let anyQuarantined = false;
@@ -626,8 +675,9 @@ export async function executeMigrationBundle(
 		input.organizationId,
 		bundleSourceSystem,
 	);
+	const allowLlmForBundle = bundleSpecRow?.allowLlm ?? false;
 
-	for (const source of orderedSources) {
+	for (const source of tableSources) {
 		if (!source.runId || source.sourceKind !== "table") continue;
 
 		try {
@@ -646,10 +696,32 @@ export async function executeMigrationBundle(
 			if (!runDetails || !runDetails.uploadPath) continue;
 
 			const sourceSystem = bundleSourceSystem;
-			const requestedEntityKind = toRunEntityKind(source.detectedEntityKind);
+			const sourceOverride = bundleSpecRow?.tableOverrides?.find(
+				(o) => o.sourceKey === source.sourceKey,
+			);
+			const requestedEntityKind = sourceOverride?.entityKind
+				? toRunEntityKind(sourceOverride.entityKind)
+				: toRunEntityKind(source.detectedEntityKind);
+			const mappingOverrides = sourceOverride?.columns ?? [];
 			const hashIdx = source.sourceKey.indexOf("#");
 			const preferredTable =
 				hashIdx >= 0 ? source.sourceKey.slice(hashIdx + 1) : undefined;
+
+			emitBundleProgress({
+				bundleId: input.bundleId,
+				type: "table_progress",
+				status: "running",
+				phaseTitle: `Разбор и сопоставление: ${source.sourceKey}`,
+				completedTables,
+				totalTables,
+				processedRows,
+				totalRows,
+				currentSourceKey: source.sourceKey,
+				percent: totalTables > 0 ? Math.min(95, Math.round((completedTables / totalTables) * 90) + 5) : 10,
+				balanced: null,
+				errorMessage: null,
+				emittedAtIso: new Date().toISOString(),
+			});
 
 			const mapped = await mapRunPhase({
 				runId: runDetails.id,
@@ -659,16 +731,16 @@ export async function executeMigrationBundle(
 				requestedEntityKind:
 					requestedEntityKind === "unknown" ? undefined : requestedEntityKind,
 				requestedVendorProfile: detail.bundle.detectedVendorCode ?? undefined,
-				allowLlm: false,
-				mappingOverrides: [],
+				allowLlm: allowLlmForBundle,
+				mappingOverrides,
 			});
 
 			const staged = await stageRunPhase({
 				runId: runDetails.id,
 				organizationId: input.organizationId,
 				sourceSystem,
-				allowLlm: false,
-				mappingOverrides: [],
+				allowLlm: allowLlmForBundle,
+				mappingOverrides,
 			});
 
 			await updateRun(runDetails.id, input.organizationId, {
@@ -682,9 +754,9 @@ export async function executeMigrationBundle(
 				sourceSystem,
 				sourceName: runDetails.sourceName,
 				dryRun: input.dryRun,
-				allowLlm: false,
-				mappingOverrides: [],
-				bundleEntityKind: source.detectedEntityKind,
+				allowLlm: allowLlmForBundle,
+				mappingOverrides,
+				bundleEntityKind: sourceOverride?.entityKind ?? source.detectedEntityKind,
 				resolver: sharedResolver,
 			});
 
@@ -698,6 +770,24 @@ export async function executeMigrationBundle(
 			executedRunIds.push(runDetails.id);
 			if (staged.quarantinedRows > 0) anyQuarantined = true;
 			if (!reconciliation.balanced) anyFailed = true;
+			completedTables += 1;
+			processedRows += Math.max(0, staged.stagedRows);
+
+			emitBundleProgress({
+				bundleId: input.bundleId,
+				type: "table_progress",
+				status: "running",
+				phaseTitle: `Обработана таблица: ${source.sourceKey}`,
+				completedTables,
+				totalTables,
+				processedRows,
+				totalRows,
+				currentSourceKey: source.sourceKey,
+				percent: totalTables > 0 ? Math.min(96, Math.round((completedTables / totalTables) * 92) + 4) : 95,
+				balanced: null,
+				errorMessage: null,
+				emittedAtIso: new Date().toISOString(),
+			});
 
 			if (!input.dryRun) {
 				await upsertDeltaWatermark({
@@ -712,6 +802,22 @@ export async function executeMigrationBundle(
 			}
 		} catch (error) {
 			anyFailed = true;
+			completedTables += 1;
+			emitBundleProgress({
+				bundleId: input.bundleId,
+				type: "error",
+				status: "running",
+				phaseTitle: `Ошибка в таблице ${source.sourceKey}`,
+				completedTables,
+				totalTables,
+				processedRows,
+				totalRows,
+				currentSourceKey: source.sourceKey,
+				percent: totalTables > 0 ? Math.min(95, Math.round((completedTables / totalTables) * 90) + 4) : 50,
+				balanced: false,
+				errorMessage: error instanceof Error ? error.message : String(error),
+				emittedAtIso: new Date().toISOString(),
+			});
 			logger.error(
 				{
 					err: safeLogError(error),
@@ -740,6 +846,29 @@ export async function executeMigrationBundle(
 	if (!finalDetail) {
 		throw new Error("Пакет миграции не найден после выполнения.");
 	}
+
+	emitBundleProgress({
+		bundleId: input.bundleId,
+		type: "completed",
+		status: finalStatus,
+		phaseTitle:
+			finalStatus === "completed"
+				? "Перенос завершён, сверка сошлась"
+				: finalStatus === "completed_with_quarantine"
+					? "Перенос завершён, есть записи для разбора"
+					: finalStatus === "ready_for_commit"
+						? "Пробный прогон завершён"
+						: "Перенос завершён с замечаниями",
+		completedTables,
+		totalTables,
+		processedRows,
+		totalRows,
+		currentSourceKey: null,
+		percent: 100,
+		balanced: !anyFailed,
+		errorMessage: anyFailed ? "Часть проверок сверки не сошлась." : null,
+		emittedAtIso: new Date().toISOString(),
+	});
 	return { detail: finalDetail, executedRunIds };
 }
 

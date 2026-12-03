@@ -67,7 +67,7 @@ export interface LlmResponse<T> {
 	privacyAudit?: LlmPrivacyBarrierAudit | undefined;
 }
 
-const DEFAULT_LLM_TIMEOUT_MS = 25_000;
+const DEFAULT_LLM_TIMEOUT_MS = 4_500;
 
 // Bounded LRU+TTL cache prevents duplicate LLM calls on re-analyzed identical anonymized schemas.
 const responseCache = new BoundedTtlMap<string, LlmResponse<unknown>>({
@@ -255,6 +255,13 @@ export async function requestLlmJson<T>(
 				{ err: safeLogError(err), modelId, level },
 				"Migration LLM cascade attempt failed; trying next model or fallback",
 			);
+			if (
+				!request.gateway &&
+				err instanceof Error &&
+				(err.name === "TimeoutError" || err.name === "AbortError")
+			) {
+				break;
+			}
 		}
 	}
 

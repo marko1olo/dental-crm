@@ -1,492 +1,498 @@
 /**
  * apps/web/src/components/settings/migrationModules/useMigrationWizardController.ts
  *
- * State and API orchestration hook for MigrationWizard.
+ * Canonical Omni-Migrator 2.0 React state controller:
+ * - Bounded 64 KB file.slice preview (no full file.text() into RAM)
+ * - Orchestrates 3 seamless paths (Autopilot / Quiz / Expert)
+ * - Live SSE progress stream cleanup via AbortController
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useAppLogicContext } from "../../../contexts/AppLogicContext";
-import { actionFailureToast } from "../../../lib/panelStateText";
-import { clientLogger } from "../../../services/logging/clientLogger";
-import { showToast } from "../../GlobalToast";
+import type {
+	BundleProbeResponse,
+	BundleProgressEvent,
+	BundleQuarantineItem,
+	BundleReconciliationResponse,
+	BundleTableMappingOverride,
+	MigrationBundleDetailResponse,
+	MigrationOpeningBalancesPolicy,
+} from "@dental/shared";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
-	autoDetectColumnMappings,
-	buildMigrationPreviewAndDeduplication,
-	parseCsvOrTsvText,
-	readResponse,
-	type DiscoveryResponse,
-	type MapResponse,
-	type MigrationFieldTarget,
-	type ReconciliationResponse,
-	type RunStatus,
-	type UploadResponse,
-	type WizardStep,
+	type BundleQuarantineResolutionInput,
+	type DetectedLocalCrmSummary,
+	MIGRATION_PREVIEW_SLICE_BYTES,
+	clarifyAnswerApi,
+	executeBundleApi,
+	loadQuarantineApi,
+	openPrintableActApi,
+	resolveQuarantineApi,
+	rollbackBundleApi,
+	runLocalDiscoveryApi,
+	saveExpertSpecApi,
+	subscribeBundleEventsSse,
+	uploadAndProbeBundleApi,
+} from "./migrationWizardApi";
+import type {
+	MigratorScreenStep,
+	MigratorSourceChannel,
 } from "./migrationWizardTypes";
 
+export {
+	MIGRATION_PREVIEW_SLICE_BYTES,
+	type BundleQuarantineResolutionInput,
+	type DetectedLocalCrmSummary,
+};
+
 export function useMigrationWizardController() {
-	const [step, setStep] = useState<WizardStep>("source");
+	const [step, setStep] = useState<MigratorScreenStep>("source");
+	const [sourceChannel, setSourceChannel] =
+		useState<MigratorSourceChannel>("files");
+	const [allowSmartAssist, setAllowSmartAssist] = useState(true);
+	const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+	const [filePreviewHead, setFilePreviewHead] = useState<string>("");
 	const [busy, setBusy] = useState(false);
-	const [error, setError] = useState<{ code: string; message: string } | null>(
-		null,
-	);
+	const [busyLabel, setBusyLabel] = useState<string>("");
+	const [errorMessage, setErrorMessage] = useState<string | null>(null);
+	const [noticeMessage, setNoticeMessage] = useState<string | null>(null);
+	const [deductionToast, setDeductionToast] = useState<string | null>(null);
 
-	const [upload, setUpload] = useState<UploadResponse | null>(null);
-	const [mapping, setMapping] = useState<MapResponse | null>(null);
-	const [status, setStatus] = useState<RunStatus | null>(null);
-	const [report, setReport] = useState<ReconciliationResponse | null>(null);
-	const [discovery, setDiscovery] = useState<DiscoveryResponse | null>(null);
-	const [allowLlm, setAllowLlm] = useState(true);
-	const [lastRunWasDry, setLastRunWasDry] = useState(true);
+	const [bundleDetail, setBundleDetail] =
+		useState<MigrationBundleDetailResponse | null>(null);
+	const [probeData, setProbeData] = useState<BundleProbeResponse | null>(null);
+	const [progressEvent, setProgressEvent] =
+		useState<BundleProgressEvent | null>(null);
+	const [reconciliation, setReconciliation] =
+		useState<BundleReconciliationResponse | null>(null);
+	const [quarantineItems, setQuarantineItems] = useState<
+		BundleQuarantineItem[]
+	>([]);
+	const [quarantineOpenCount, setQuarantineOpenCount] = useState(0);
+	const [quarantineCursor, setQuarantineCursor] = useState<string | null>(null);
+	const [detectedLocalCrms, setDetectedLocalCrms] = useState<
+		DetectedLocalCrmSummary[]
+	>([]);
+	const [discoveryLoading, setDiscoveryLoading] = useState(false);
+	const [expertDrawerOpen, setExpertDrawerOpen] = useState(false);
+	const [quarantineDrawerOpen, setQuarantineDrawerOpen] = useState(false);
 
-	const [csvHeaders, setCsvHeaders] = useState<string[]>([]);
-	const [csvRows, setCsvRows] = useState<string[][]>([]);
-	const [columnMap, setColumnMap] = useState<Record<string, MigrationFieldTarget>>(
-		{},
-	);
+	const sseAbortRef = useRef<AbortController | null>(null);
 
-	const fileInputRef = useRef<HTMLInputElement | null>(null);
-	const pollTimerRef = useRef<number | null>(null);
-	const pollAttemptsRef = useRef<number>(0);
+	const isDesktopNative =
+		typeof window !== "undefined" && Boolean(window.denteDesktopNative);
 
-	const appLogic = useAppLogicContext();
-	const authRef = useRef(appLogic?.auth);
-	authRef.current = appLogic?.auth;
-
-	const clinicalReadHeaders = useCallback(
-		(extra?: Record<string, string>): Record<string, string> => {
-			const auth = authRef.current;
-			if (auth && typeof auth.denteClinicalReadHeaders === "function") {
-				return auth.denteClinicalReadHeaders(extra ?? {});
-			}
-			return { ...(extra ?? {}) };
-		},
-		[],
-	);
-
-	const clinicalMutationHeaders = useCallback(
-		(extra?: Record<string, string>): Record<string, string> => {
-			const auth = authRef.current;
-			if (auth && typeof auth.denteClinicalMutationHeaders === "function") {
-				return auth.denteClinicalMutationHeaders(extra ?? {});
-			}
-			return { ...(extra ?? {}) };
-		},
-		[],
-	);
+	const stopStreams = useCallback(() => {
+		if (sseAbortRef.current) {
+			sseAbortRef.current.abort();
+			sseAbortRef.current = null;
+		}
+	}, []);
 
 	useEffect(() => {
 		return () => {
-			if (pollTimerRef.current !== null) {
-				window.clearInterval(pollTimerRef.current);
-				pollTimerRef.current = null;
-			}
+			stopStreams();
 		};
+	}, [stopStreams]);
+
+	const runLocalDiscovery = useCallback(async () => {
+		setDiscoveryLoading(true);
+		setErrorMessage(null);
+		try {
+			setDetectedLocalCrms(await runLocalDiscoveryApi());
+		} catch (err: unknown) {
+			console.warn("[MigrationWizard] Local CRM discovery failed:", err);
+			setErrorMessage(
+				err instanceof Error
+					? err.message
+					: "Не удалось проверить программы клиники на этом компьютере.",
+			);
+		} finally {
+			setDiscoveryLoading(false);
+		}
 	}, []);
 
-	const resetError = useCallback(() => setError(null), []);
+	const previewFilesSlice = useCallback(async (files: File[]) => {
+		setSelectedFiles(files);
+		setErrorMessage(null);
+		const first = files[0];
+		if (!first) {
+			setFilePreviewHead("");
+			return;
+		}
+		const lower = first.name.toLowerCase();
+		const isTextLike =
+			lower.endsWith(".csv") ||
+			lower.endsWith(".tsv") ||
+			lower.endsWith(".txt") ||
+			lower.endsWith(".sql");
+		if (!isTextLike) {
+			setFilePreviewHead("");
+			return;
+		}
+		try {
+			const headText = await first
+				.slice(0, MIGRATION_PREVIEW_SLICE_BYTES)
+				.text();
+			setFilePreviewHead(headText);
+		} catch (err: unknown) {
+			console.warn("[MigrationWizard] File slice preview failed:", err);
+			setFilePreviewHead("");
+		}
+	}, []);
 
-	const handleColumnTargetChange = useCallback(
-		(header: string, target: MigrationFieldTarget) => {
-			setColumnMap((prev) => ({ ...prev, [header]: target }));
-		},
-		[],
-	);
-
-	const previewResult = useMemo(
-		() => buildMigrationPreviewAndDeduplication(csvRows, csvHeaders, columnMap),
-		[csvRows, csvHeaders, columnMap],
-	);
-
-	const runMapping = useCallback(
-		async (runId: string, useLlm: boolean, mapOverrides?: Record<string, MigrationFieldTarget>) => {
+	const uploadAndProbeFiles = useCallback(
+		async (
+			files: File[],
+			opts?: {
+				preferredVendorCode?: string | null | undefined;
+				syncMode?: "initial" | "delta_cutover" | undefined;
+				parentBundleId?: string | null | undefined;
+			},
+		) => {
+			if (files.length === 0) {
+				setErrorMessage("Выберите файл или архив из старой программы.");
+				return;
+			}
 			setBusy(true);
-			setError(null);
-			try {
-				const activeMap = mapOverrides ?? columnMap;
-				const overrides = Object.entries(activeMap)
-					.filter(([_, target]) => target && target !== "ignore")
-					.map(([sourceColumn, targetField]) => ({
-						sourceColumn,
-						targetField,
-					}));
-				const response = await fetch(`/api/migration/${runId}/map`, {
-					method: "POST",
-					headers: clinicalMutationHeaders({
-						"content-type": "application/json",
-					}),
-					body: JSON.stringify({
-						allowLlm: useLlm,
-						mappingOverrides: overrides,
-					}),
-				});
-				const result = await readResponse<MapResponse>(response);
-				if (!result.ok) {
-					setError({ code: result.code, message: result.message });
-					return;
-				}
-				setMapping(result.data);
-			} catch (caught) {
-				showToast(
-					actionFailureToast(
-						"Ошибка выполнения сопоставления",
-						(caught as { status?: number })?.status ?? null,
-					),
-					"error",
-				);
-				setError({
-					code: "NetworkError",
-					message:
-						caught instanceof Error
-							? caught.message
-							: "Сопоставление колонок не выполнено.",
-				});
-			} finally {
-				setBusy(false);
-			}
-		},
-		[clinicalMutationHeaders],
-	);
-
-	const handleFile = useCallback(
-		async (file: File) => {
-			setBusy(true);
-			setError(null);
-			setMapping(null);
-			setStatus(null);
-			setReport(null);
-
-			const lowerName = (file.name || "").toLowerCase();
-			if (
-				(lowerName.endsWith(".csv") ||
-					lowerName.endsWith(".tsv") ||
-					lowerName.endsWith(".txt")) &&
-				typeof file.text === "function"
-			) {
-				try {
-					const rawText = await file.text();
-					const parsed = parseCsvOrTsvText(rawText);
-					setCsvHeaders(parsed.headers);
-					setCsvRows(parsed.rows);
-					setColumnMap(autoDetectColumnMappings(parsed.headers));
-				} catch {
-					// Игнорируем ошибку локального предпросмотра, если файл бинарный
-				}
-			} else {
-				setCsvHeaders([]);
-				setCsvRows([]);
-				setColumnMap({});
-			}
+			setBusyLabel("Загружаем и разбираем структуру выгрузки...");
+			setErrorMessage(null);
+			setNoticeMessage(null);
 
 			try {
-				const response = await fetch("/api/migration/upload", {
-					method: "POST",
-					headers: clinicalMutationHeaders({
-						"content-type": "application/octet-stream",
-						"x-migration-file-name": encodeURIComponent(file.name),
-						"x-migration-source-name": encodeURIComponent(file.name),
-					}),
-					body: file,
+				const { detail, probed } = await uploadAndProbeBundleApi({
+					files,
+					allowSmartAssist,
+					preferredVendorCode: opts?.preferredVendorCode,
+					syncMode: opts?.syncMode,
+					parentBundleId: opts?.parentBundleId,
+					onProgressLabel: setBusyLabel,
 				});
+				setBundleDetail(detail);
+				setProbeData(probed);
 
-				const result = await readResponse<UploadResponse>(response);
-				if (!result.ok) {
-					setError({ code: result.code, message: result.message });
-					return;
-				}
-				setUpload(result.data);
-				setStep("mapping");
-				await runMapping(result.data.runId, allowLlm);
-			} catch (caught) {
-				showToast(
-					actionFailureToast(
-						"Ошибка отправки файла",
-						(caught as { status?: number })?.status ?? null,
-					),
-					"error",
-				);
-				setError({
-					code: "NetworkError",
-					message:
-						caught instanceof Error ? caught.message : "Файл не отправлен.",
-				});
-			} finally {
-				setBusy(false);
-			}
-		},
-		[allowLlm, clinicalMutationHeaders, runMapping],
-	);
-
-	const pollStatus = useCallback(
-		async (runId: string) => {
-			const auth = authRef.current;
-			const headers =
-				auth && typeof auth.denteClinicalReadHeaders === "function"
-					? auth.denteClinicalReadHeaders()
-					: clinicalReadHeaders();
-			try {
-				const response = await fetch(`/api/migration/${runId}`, { headers });
-				const result = await readResponse<RunStatus>(response);
-				if (!result.ok) return null;
-				setStatus(result.data);
-				return result.data;
-			} catch {
-				return null;
-			}
-		},
-		[clinicalReadHeaders],
-	);
-
-	const loadReport = useCallback(
-		async (runId: string) => {
-			const auth = authRef.current;
-			const headers =
-				auth && typeof auth.denteClinicalReadHeaders === "function"
-					? auth.denteClinicalReadHeaders()
-					: clinicalReadHeaders();
-			try {
-				const response = await fetch(`/api/migration/${runId}/reconciliation`, {
-					headers,
-				});
-				const result = await readResponse<ReconciliationResponse>(response);
-				if (result.ok) {
-					setReport(result.data);
-					setStep("report");
+				if (
+					probed.confidenceRoute === "human_quiz" &&
+					probed.clarificationSession.pendingQuestions.length > 0
+				) {
+					setStep("quiz");
+				} else if (probed.confidenceRoute === "expert_table") {
+					setStep("autopilot");
+					setExpertDrawerOpen(true);
 				} else {
-					setError({ code: result.code, message: result.message });
-					showToast(
-						result.message || "Не удалось загрузить отчёт миграции",
-						"error",
-					);
+					setStep("autopilot");
 				}
-			} catch (e) {
-				clientLogger.error("[migration] failed to load report:", e);
-				const msg =
-					e instanceof Error
-						? e.message
-						: "Не удалось загрузить отчёт миграции.";
-				setError({ code: "NetworkError", message: msg });
-				showToast(
-					actionFailureToast(
-						"Ошибка загрузки отчёта миграции",
-						(e as { status?: number })?.status ?? null,
-					),
-					"error",
+			} catch (err: unknown) {
+				console.warn("[MigrationWizard] Upload & probe failed:", err);
+				setErrorMessage(
+					err instanceof Error
+						? err.message
+						: "Не удалось разобрать выбранные файлы.",
 				);
+			} finally {
+				setBusy(false);
+				setBusyLabel("");
 			}
 		},
-		[clinicalReadHeaders],
+		[allowSmartAssist],
 	);
 
-	const stopPolling = useCallback(() => {
-		if (pollTimerRef.current !== null) {
-			window.clearInterval(pollTimerRef.current);
-			pollTimerRef.current = null;
-		}
-		pollAttemptsRef.current = 0;
-	}, []);
-
-	const startRun = useCallback(
-		async (dryRun: boolean) => {
-			if (!upload) return;
+	const answerClarificationQuestion = useCallback(
+		async (
+			questionId: string,
+			selectedOptionId: string,
+			customTargetField?: string,
+		) => {
+			const bundleId = probeData?.bundle.id ?? bundleDetail?.bundle.id;
+			if (!bundleId) return;
 			setBusy(true);
-			setError(null);
-			setReport(null);
-			setLastRunWasDry(dryRun);
-			pollAttemptsRef.current = 0;
+			setBusyLabel("Применяем ваш ответ...");
+			setErrorMessage(null);
+			try {
+				const res = await clarifyAnswerApi({
+					bundleId,
+					questionId,
+					selectedOptionId,
+					customTargetField,
+				});
+				setProbeData((prev) =>
+					prev
+						? {
+								...prev,
+								bundle: res.bundle,
+								confidenceRoute: res.bundle.confidenceRoute,
+								clarificationSession: res.clarificationSession,
+							}
+						: prev,
+				);
+				setDeductionToast(
+					res.deducedCount > 0
+						? `Готово: ещё ${res.deducedCount} похожих вопросов определились автоматически.`
+						: null,
+				);
+				if (res.readyForAutopilot) {
+					setStep("autopilot");
+				}
+			} catch (err: unknown) {
+				console.warn("[MigrationWizard] Clarify failed:", err);
+				setErrorMessage(
+					err instanceof Error
+						? err.message
+						: "Не удалось сохранить ответ. Попробуйте ещё раз.",
+				);
+			} finally {
+				setBusy(false);
+				setBusyLabel("");
+			}
+		},
+		[bundleDetail?.bundle.id, probeData?.bundle.id],
+	);
+
+	const saveExpertSpec = useCallback(
+		async (input: {
+			tableOverrides: BundleTableMappingOverride[];
+			openingBalancesPolicy: MigrationOpeningBalancesPolicy;
+			vendorCode?: string | null | undefined;
+			notes?: string | null | undefined;
+		}) => {
+			const bundleId = probeData?.bundle.id ?? bundleDetail?.bundle.id;
+			if (!bundleId) return;
+			setBusy(true);
+			setBusyLabel("Сохраняем настройки сопоставления...");
+			setErrorMessage(null);
+			try {
+				const reprobed = await saveExpertSpecApi({
+					bundleId,
+					allowSmartAssist,
+					...input,
+				});
+				setProbeData(reprobed);
+				setExpertDrawerOpen(false);
+				setStep("autopilot");
+				setNoticeMessage("Настройка полей сохранена.");
+			} catch (err: unknown) {
+				console.warn("[MigrationWizard] Save expert spec failed:", err);
+				setErrorMessage(
+					err instanceof Error
+						? err.message
+						: "Не удалось сохранить соответствие полей.",
+				);
+			} finally {
+				setBusy(false);
+				setBusyLabel("");
+			}
+		},
+		[allowSmartAssist, bundleDetail?.bundle.id, probeData?.bundle.id],
+	);
+
+	const loadBundleQuarantine = useCallback(
+		async (bundleIdOverride?: string, cursor?: string) => {
+			const bundleId =
+				bundleIdOverride ?? probeData?.bundle.id ?? bundleDetail?.bundle.id;
+			if (!bundleId) return;
+			try {
+				const data = await loadQuarantineApi(bundleId, cursor);
+				setQuarantineItems((prev) =>
+					cursor ? [...prev, ...data.items] : data.items,
+				);
+				setQuarantineOpenCount(data.openCount);
+				setQuarantineCursor(data.nextCursor);
+			} catch (err: unknown) {
+				console.warn("[MigrationWizard] Quarantine load failed:", err);
+			}
+		},
+		[bundleDetail?.bundle.id, probeData?.bundle.id],
+	);
+
+	const executeCurrentBundle = useCallback(
+		async (dryRun: boolean) => {
+			const bundleId = probeData?.bundle.id ?? bundleDetail?.bundle.id;
+			if (!bundleId) return;
+			setStep("running");
+			setBusy(true);
+			setBusyLabel(
+				dryRun
+					? "Выполняем пробную проверку без записи в базу..."
+					: "Переносим карты пациентов, визиты и оплаты...",
+			);
+			setErrorMessage(null);
+			stopStreams();
+			const controller = new AbortController();
+			sseAbortRef.current = controller;
+			void subscribeBundleEventsSse(bundleId, controller.signal, setProgressEvent);
 
 			try {
-				const overrides = Object.entries(columnMap)
-					.filter(([_, target]) => target && target !== "ignore")
-					.map(([sourceColumn, targetField]) => ({
-						sourceColumn,
-						targetField,
-					}));
-				if (overrides.length > 0) {
-					const mapResponse = await fetch(`/api/migration/${upload.runId}/map`, {
-						method: "POST",
-						headers: clinicalMutationHeaders({
-							"content-type": "application/json",
-						}),
-						body: JSON.stringify({
-							allowLlm: false,
-							mappingOverrides: overrides,
-						}),
-					});
-					const mapResult = await readResponse<unknown>(mapResponse);
-					if (!mapResult.ok) {
-						setError({ code: mapResult.code, message: mapResult.message });
-						setBusy(false);
-						return;
-					}
-				}
+				const clarificationAnswers =
+					probeData?.clarificationSession.resolvedQuestions.reduce<
+						Record<string, string>
+					>((acc, item) => {
+						acc[item.questionId] = item.selectedOptionId;
+						return acc;
+					}, {}) ?? {};
 
-				const response = await fetch(`/api/migration/${upload.runId}/execute`, {
-					method: "POST",
-					headers: clinicalMutationHeaders({
-						"content-type": "application/json",
-					}),
-					body: JSON.stringify({
-						dryRun,
-						sourceSystem: "legacy",
-					}),
+				const { detail, reconciliation: recReport } = await executeBundleApi({
+					bundleId,
+					dryRun,
+					clarificationAnswers,
 				});
-				const result = await readResponse<{
-					accepted: boolean;
-					status: string;
-				}>(response);
-				if (!result.ok) {
-					setError({ code: result.code, message: result.message });
-					setBusy(false);
-					return;
-				}
-
-				setStep("running");
-				stopPolling();
-
-				pollTimerRef.current = window.setInterval(() => {
-					void (async () => {
-						pollAttemptsRef.current += 1;
-						if (pollAttemptsRef.current > 180) {
-							stopPolling();
-							setBusy(false);
-							setError({
-								code: "PollTimeout",
-								message:
-									"Превышено время ожидания ответа сервера. Прогон может выполняться в фоне.",
-							});
-							return;
-						}
-
-						const state = await pollStatus(upload.runId);
-						if (!state) return;
-						const finished = [
-							"completed",
-							"completed_with_quarantine",
-							"failed",
-							"validated",
-							"rolled_back",
-						].includes(state.run.status);
-						if (finished) {
-							stopPolling();
-							setBusy(false);
-							await loadReport(upload.runId);
-						}
-					})();
-				}, 1000);
-			} catch (caught) {
-				showToast(
-					actionFailureToast(
-						"Ошибка запуска прогона",
-						(caught as { status?: number })?.status ?? null,
-					),
-					"error",
+				setBundleDetail(detail);
+				setReconciliation(recReport);
+				await loadBundleQuarantine(bundleId);
+				setStep("report");
+			} catch (err: unknown) {
+				console.warn("[MigrationWizard] Bundle execute failed:", err);
+				setErrorMessage(
+					err instanceof Error
+						? err.message
+						: "Во время переноса произошёл сбой. Проверьте детали.",
 				);
-				setError({
-					code: "NetworkError",
-					message:
-						caught instanceof Error ? caught.message : "Прогон не запущен.",
-				});
+			} finally {
 				setBusy(false);
+				setBusyLabel("");
+				stopStreams();
 			}
 		},
-		[upload, pollStatus, loadReport, clinicalMutationHeaders, stopPolling, columnMap],
+		[
+			bundleDetail?.bundle.id,
+			loadBundleQuarantine,
+			probeData?.bundle.id,
+			probeData?.clarificationSession.resolvedQuestions,
+			stopStreams,
+		],
 	);
 
-	const rollback = useCallback(async () => {
-		if (!upload) return;
-		setBusy(true);
-		setError(null);
-		try {
-			const auth = authRef.current;
-			const headers =
-				auth && typeof auth.denteClinicalMutationHeaders === "function"
-					? auth.denteClinicalMutationHeaders({
-							"content-type": "application/json",
-						})
-					: clinicalMutationHeaders({ "content-type": "application/json" });
-			const response = await fetch("/api/migration/rollback", {
-				method: "POST",
-				headers,
-				body: JSON.stringify({ runId: upload.runId, confirm: true }),
-			});
-			const result = await readResponse<{ message: string }>(response);
-			if (!result.ok) {
-				setError({ code: result.code, message: result.message });
-				return;
+	const resolveQuarantineBatch = useCallback(
+		async (items: readonly BundleQuarantineResolutionInput[]) => {
+			const bundleId = probeData?.bundle.id ?? bundleDetail?.bundle.id;
+			if (!bundleId || items.length === 0) return;
+			setBusy(true);
+			setBusyLabel("Догружаем исправленные записи...");
+			setErrorMessage(null);
+			try {
+				const { resolution, reconciliation: recReport } =
+					await resolveQuarantineApi({ bundleId, items });
+				setQuarantineOpenCount(resolution.remainingOpenCount);
+				await loadBundleQuarantine(bundleId);
+				setReconciliation(recReport);
+				setNoticeMessage(
+					`Обработано записей: ${resolution.resolvedCount}. Осталось на разбор: ${resolution.remainingOpenCount}.`,
+				);
+			} catch (err: unknown) {
+				console.warn("[MigrationWizard] Quarantine resolve failed:", err);
+				setErrorMessage(
+					err instanceof Error
+						? err.message
+						: "Не удалось применить исправление записи.",
+				);
+			} finally {
+				setBusy(false);
+				setBusyLabel("");
 			}
-			await pollStatus(upload.runId);
-			setReport(null);
-			setStep("mapping");
+		},
+		[bundleDetail?.bundle.id, loadBundleQuarantine, probeData?.bundle.id],
+	);
+
+	const rollbackCurrentBundle = useCallback(async () => {
+		const bundleId = probeData?.bundle.id ?? bundleDetail?.bundle.id;
+		if (!bundleId) return;
+		setBusy(true);
+		setBusyLabel("Отменяем этот перенос и восстанавливаем прежнее состояние...");
+		setErrorMessage(null);
+		try {
+			await rollbackBundleApi(bundleId);
+			setStep("source");
+			setBundleDetail(null);
+			setProbeData(null);
+			setReconciliation(null);
+			setQuarantineItems([]);
+			setQuarantineOpenCount(0);
+			setSelectedFiles([]);
+			setNoticeMessage("Перенос полностью отменён.");
+		} catch (err: unknown) {
+			console.warn("[MigrationWizard] Bundle rollback failed:", err);
+			setErrorMessage(
+				err instanceof Error
+					? err.message
+					: "Не удалось выполнить откат переноса.",
+			);
 		} finally {
 			setBusy(false);
+			setBusyLabel("");
 		}
-	}, [upload, pollStatus, clinicalMutationHeaders]);
+	}, [bundleDetail?.bundle.id, probeData?.bundle.id]);
 
-	const runDiscovery = useCallback(async () => {
-		setBusy(true);
-		setError(null);
+	const openPrintableAct = useCallback(async () => {
+		const bundleId = probeData?.bundle.id ?? bundleDetail?.bundle.id;
+		if (!bundleId) return;
 		try {
-			const auth = authRef.current;
-			const headers =
-				auth && typeof auth.denteClinicalMutationHeaders === "function"
-					? auth.denteClinicalMutationHeaders({
-							"content-type": "application/json",
-						})
-					: clinicalMutationHeaders({ "content-type": "application/json" });
-			const response = await fetch("/api/migration/discover", {
-				method: "POST",
-				headers,
-				body: JSON.stringify({ roots: [], maxDepth: 5, timeBudgetMs: 30000 }),
-			});
-			const result = await readResponse<DiscoveryResponse>(response);
-			if (!result.ok) {
-				setError({ code: result.code, message: result.message });
-				return;
-			}
-			setDiscovery(result.data);
-		} finally {
-			setBusy(false);
+			await openPrintableActApi(bundleId);
+		} catch (err: unknown) {
+			console.warn("[MigrationWizard] Open printable act failed:", err);
+			setErrorMessage(
+				err instanceof Error
+					? err.message
+					: "Не удалось сформировать печатный акт сверки.",
+			);
 		}
-	}, [clinicalMutationHeaders]);
+	}, [bundleDetail?.bundle.id, probeData?.bundle.id]);
 
-	const resetToSource = useCallback(() => {
-		setUpload(null);
-		setMapping(null);
-		setStatus(null);
-		setReport(null);
-		setCsvHeaders([]);
-		setCsvRows([]);
-		setColumnMap({});
+	const resetWizard = useCallback(() => {
+		stopStreams();
 		setStep("source");
-	}, []);
+		setSelectedFiles([]);
+		setFilePreviewHead("");
+		setBundleDetail(null);
+		setProbeData(null);
+		setProgressEvent(null);
+		setReconciliation(null);
+		setQuarantineItems([]);
+		setQuarantineOpenCount(0);
+		setQuarantineCursor(null);
+		setExpertDrawerOpen(false);
+		setQuarantineDrawerOpen(false);
+		setDeductionToast(null);
+		setErrorMessage(null);
+		setNoticeMessage(null);
+	}, [stopStreams]);
 
 	return {
 		step,
 		setStep,
+		sourceChannel,
+		setSourceChannel,
+		allowSmartAssist,
+		setAllowSmartAssist,
+		selectedFiles,
+		filePreviewHead,
 		busy,
-		setBusy,
-		error,
-		resetError,
-		upload,
-		mapping,
-		status,
-		report,
-		discovery,
-		setDiscovery,
-		allowLlm,
-		setAllowLlm,
-		lastRunWasDry,
-		fileInputRef,
-		csvHeaders,
-		columnMap,
-		handleColumnTargetChange,
-		previewResult,
-		runMapping,
-		handleFile,
-		startRun,
-		stopPolling,
-		rollback,
-		runDiscovery,
-		resetToSource,
+		busyLabel,
+		errorMessage,
+		setErrorMessage,
+		noticeMessage,
+		setNoticeMessage,
+		deductionToast,
+		bundleDetail,
+		probeData,
+		progressEvent,
+		reconciliation,
+		quarantineItems,
+		quarantineOpenCount,
+		quarantineCursor,
+		detectedLocalCrms,
+		discoveryLoading,
+		isDesktopNative,
+		expertDrawerOpen,
+		setExpertDrawerOpen,
+		quarantineDrawerOpen,
+		setQuarantineDrawerOpen,
+		runLocalDiscovery,
+		previewFilesSlice,
+		uploadAndProbeFiles,
+		answerClarificationQuestion,
+		saveExpertSpec,
+		executeCurrentBundle,
+		loadBundleQuarantine,
+		resolveQuarantineBatch,
+		rollbackCurrentBundle,
+		openPrintableAct,
+		resetWizard,
 	};
 }

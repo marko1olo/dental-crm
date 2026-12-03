@@ -70,6 +70,8 @@ export interface DeduplicationReport {
 	invalidCount: number;
 	totalPositiveBalanceRub: number;
 	totalDebtBalanceRub: number;
+	totalPositiveBalanceKopecks?: number | undefined;
+	totalDebtBalanceKopecks?: number | undefined;
 }
 
 /**
@@ -356,6 +358,31 @@ export function buildMigrationPreviewAndDeduplication(
 			invalidCount,
 			totalPositiveBalanceRub: kopecksToRubles(rublesToKopecks(totalPositiveBalanceRub)),
 			totalDebtBalanceRub: kopecksToRubles(rublesToKopecks(totalDebtBalanceRub)),
+			totalPositiveBalanceKopecks: rublesToKopecks(totalPositiveBalanceRub),
+			totalDebtBalanceKopecks: rublesToKopecks(totalDebtBalanceRub),
 		},
 	};
 }
+
+// ---------------------------------------------------------------------------
+// M5 Omni-Migrator 2.0 UI Types & Clean Clinical Russian Labels (8zg)
+// ---------------------------------------------------------------------------
+
+export {
+	BUNDLE_ENTITY_HUMAN_LABELS,
+	CLOUD_CRM_OPTIONS,
+	TARGET_FIELD_HUMAN_LABELS,
+	labelForBundleEntity,
+	labelForTargetField,
+	type CloudCrmOption,
+} from "./migrationWizardLabels";
+
+export type MigratorSourceChannel = "files" | "local_db" | "cloud";
+
+export type MigratorScreenStep =
+	| "source"
+	| "autopilot"
+	| "quiz"
+	| "expert"
+	| "running"
+	| "report";

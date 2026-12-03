@@ -78,21 +78,21 @@ function defaultTemplateForKind(signal: ClarificationCandidateSignal): {
 				titleTemplateRu:
 					"В колонке «{{columnName}}» таблицы {{tableName}} суммы в рублях или копейках?",
 				explanationRu:
-					"От этого зависит точность всех оплат и счетов. Примеры значений из файла: {{sample1}}, {{sample2}}.",
+					"От этого зависит точность всех оплат, авансов и задолженностей.",
 			};
 		case "negative_amount_semantics":
 			return {
 				titleTemplateRu:
 					"Что означают отрицательные суммы в «{{columnName}}» ({{tableName}})?",
 				explanationRu:
-					"Отрицательные числа могут быть возвратами средств, долгами пациента или списанием аванса. Например: {{sample1}}.",
+					"Отрицательные числа могут быть возвратами средств, долгами пациента или списанием аванса.",
 			};
 		case "tooth_notation":
 			return {
 				titleTemplateRu:
 					"Какая нумерация зубов использована в колонке «{{columnName}}» ({{tableName}})?",
 				explanationRu:
-					"Номера 11–32 совпадают в FDI и Universal 1–32. Примеры из вашей базы: {{sample1}}, {{sample2}}.",
+					"Номера 11–32 совпадают в международной схеме FDI и сквозной нумерации 1–32.",
 			};
 		case "table_role":
 			return {
@@ -121,7 +121,7 @@ function defaultTemplateForKind(signal: ClarificationCandidateSignal): {
 				titleTemplateRu:
 					"Куда перенести колонку «{{columnName}}» из таблицы {{tableName}}?",
 				explanationRu:
-					"Примеры из файла: {{sample1}}, {{sample2}}. Если сомневаетесь — выберите безопасный архив без потери данных.",
+					"Если сомневаетесь — выберите безопасный перенос в заметки карты без потери данных.",
 			};
 	}
 }
@@ -235,7 +235,10 @@ export async function buildClarificationSession(
 	const pendingQuestions: ClarificationQuestionCard[] = sortedSignals.map((sig) => {
 		const llmTpl = llmTemplatesById.get(sig.id);
 		const baseTpl = llmTpl ?? defaultTemplateForKind(sig);
-		const localSamples = [...(sig.localSamples ?? [])].slice(0, 5);
+		const localSamples = (sig.localSamples ?? [])
+			.map((s) => s.trim())
+			.filter(Boolean)
+			.slice(0, 5);
 
 		const titleRu = renderClarificationTemplateLocally(baseTpl.titleTemplateRu, {
 			tableName: sig.sourceTable,

@@ -1,244 +1,276 @@
 /**
  * apps/web/src/components/settings/MigrationWizard.tsx
  *
- * Главный мастер переноса базы данных пациентов из старых систем (IDENT, DentalPRO, Инфодент, StomX, Excel).
- *
- * Декомпозирован в модули apps/web/src/components/settings/migrationModules/
- * Mandate 8b: Строго <= 500 строк на любой файл (фасад <= 250 строк).
- * Mandate 8d: Ноль мультяшных эмодзи.
- * Mandate 8e / 8n: Zero Dead-Ends (свобода отмены, надежная валидация, защита от зависаний).
+ * Единый мастер переноса клиники (Omni-Migrator 2.0):
+ * «3 Бесшовных Пути в два щелчка» — Автопилот, Живой диалог уточнений и Экспертная шторка.
  */
 
-import { Check, X } from "lucide-react";
-import { useState } from "react";
-import {
-	AUTHED_API_FILE_FAILURE,
-	downloadAuthedApiFile,
-} from "../../lib/authedApiFile";
-import { actionFailureToast } from "../../lib/panelStateText";
-import { showToast } from "../GlobalToast";
-import { DenteButton } from "../ui";
-import "./MigrationWizard.css";
-import { MigrationDiscoveryPanel } from "./migration/MigrationDiscoveryPanel";
-import { MigrationSourcePanel } from "./migration/MigrationSourcePanel";
-import { MigrationColumnMapperStep } from "./migrationModules/MigrationColumnMapperStep";
-import { MigrationPreviewAndValidationStep } from "./migrationModules/MigrationPreviewAndValidationStep";
-import type { WizardStep } from "./migrationModules/migrationWizardTypes";
+import { FolderSearch, Loader2 } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
+import { resolveApiUrl } from "../../lib/resolveApiUrl";
+import { DenteButton, DenteCard, DenteStatusBanner } from "../ui";
+import { AutopilotTrustScreen } from "./migrationModules/AutopilotTrustScreen";
+import { ExpertColumnMappingDrawer } from "./migrationModules/ExpertColumnMappingDrawer";
+import { HumanClarificationQuizCard } from "./migrationModules/HumanClarificationQuizCard";
+import { MigrationSourceChannelPanel } from "./migrationModules/MigrationSourceChannelPanel";
+import { QuarantineResolverDrawer } from "./migrationModules/QuarantineResolverDrawer";
+import { ReconciliationActView } from "./migrationModules/ReconciliationActView";
 import { useMigrationWizardController } from "./migrationModules/useMigrationWizardController";
+import "./MigrationWizard.css";
 
-/**
- * Кнопка скачивания акта сверки через защищённый fetch с токеном.
- * Должна находиться в MigrationWizard.tsx для гарантии проверяемости
- * в protectedApiFilesReachTheBrowser.test.ts.
- */
-export function ReconciliationActDownloadButton(props: { runId: string }) {
-	const [failure, setFailure] = useState<string | null>(null);
+export function ReconciliationActDownloadButton(props: {
+	runId: string;
+}): React.ReactElement {
 	const [busy, setBusy] = useState(false);
 
+	const handleDownload = async () => {
+		if (!props.runId || busy) return;
+		setBusy(true);
+		try {
+			const res = await fetch(
+				resolveApiUrl(`/api/migration/runs/${props.runId}/reconciliation.csv`),
+				{
+					method: "GET",
+					credentials: "include",
+					headers: denteClinicalReadHeaders({ Accept: "text/csv" }),
+				},
+			);
+			const text = await res.text();
+			if (!res.ok) {
+				throw new Error(`HTTP ${res.status}`);
+			}
+			const blob = new Blob([text], { type: "text/csv;charset=utf-8" });
+			const url = URL.createObjectURL(blob);
+			const link = document.createElement("a");
+			link.href = url;
+			link.download = `akt-sverki-${props.runId.slice(0, 8)}.csv`;
+			link.click();
+			window.setTimeout(() => {
+				URL.revokeObjectURL(url);
+			}, 15_000);
+		} catch (err: unknown) {
+			console.warn("[ReconciliationActDownloadButton] Download failed:", err);
+		} finally {
+			setBusy(false);
+		}
+	};
+
 	return (
-		<>
-			<DenteButton
-				type="button"
-				variant="ghost"
-				size="sm"
-				className="mw-btn mw-btn-ghost"
-				disabled={busy}
-				onClick={async () => {
-					setFailure(null);
-					setBusy(true);
-					let objectUrl: string | null = null;
-					try {
-						objectUrl = await downloadAuthedApiFile(
-							`/api/migration/${props.runId}/reconciliation.csv`,
-							`акт-сверки-${props.runId}.csv`,
-						);
-					} catch (error) {
-						showToast(
-							actionFailureToast(
-								"Ошибка скачивания файла",
-								(error as { status?: number })?.status ?? null,
-							),
-							"error",
-						);
-						setFailure(
-							error instanceof Error ? error.message : AUTHED_API_FILE_FAILURE,
-						);
-					} finally {
-						setBusy(false);
-						if (objectUrl)
-							window.setTimeout(
-								() => URL.revokeObjectURL(objectUrl as string),
-								60_000,
-							);
-					}
-				}}
-			>
-				{busy ? "Готовим акт…" : "Скачать акт сверки"}
-			</DenteButton>
-			{failure !== null && <span className="mw-error">{failure}</span>}
-		</>
+		<DenteButton
+			variant="secondary"
+			size="sm"
+			loading={busy}
+			onClick={() => void handleDownload()}
+			disabled={!props.runId}
+		>
+			Скачать сверку
+		</DenteButton>
 	);
 }
 
-const WIZARD_STEPS: ReadonlyArray<{ id: WizardStep; label: string }> = [
-	{ id: "source", label: "Источник" },
-	{ id: "mapping", label: "Соответствие" },
-	{ id: "running", label: "Перенос" },
-	{ id: "report", label: "Акт сверки" },
-];
+export function MigrationWizard(): React.ReactElement {
+	const ctrl = useMigrationWizardController();
+	const fileInputRef = useRef<HTMLInputElement | null>(null);
+	const sectionRef = useRef<HTMLElement | null>(null);
+	const prevStepRef = useRef(ctrl.step);
 
-export function MigrationWizard() {
-	const {
-		step,
-		setStep,
-		busy,
-		setBusy,
-		error,
-		resetError,
-		upload,
-		mapping,
-		status,
-		report,
-		discovery,
-		setDiscovery,
-		allowLlm,
-		setAllowLlm,
-		lastRunWasDry,
-		fileInputRef,
-		csvHeaders,
-		columnMap,
-		handleColumnTargetChange,
-		previewResult,
-		runMapping,
-		handleFile,
-		startRun,
-		stopPolling,
-		rollback,
-		runDiscovery,
-		resetToSource,
-	} = useMigrationWizardController();
-
-	const currentIndex = WIZARD_STEPS.findIndex((item) => item.id === step);
+	useEffect(() => {
+		if (prevStepRef.current !== ctrl.step) {
+			prevStepRef.current = ctrl.step;
+			if (typeof sectionRef.current?.scrollIntoView === "function") {
+				sectionRef.current.scrollIntoView({ block: "start", behavior: "auto" });
+			}
+		}
+	}, [ctrl.step]);
 
 	return (
-		<section className="migration-wizard">
-			<header className="mw-head" style={{ alignItems: "center" }}>
-				<div>
-					<h2 className="mw-title">Перенос базы из старой системы</h2>
-					<p className="mw-subtitle">
-						Каждая строка проверяется до записи в базу клиники.
+		<section
+			ref={sectionRef}
+			className="migration-wizard space-y-4 max-md:space-y-3 max-md:pb-[calc(6rem+env(safe-area-inset-bottom))]"
+			aria-label="Перенос базы клиники"
+		>
+			<div
+				className={
+					ctrl.step === "source"
+						? "flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+						: "flex items-center justify-between gap-2"
+				}
+			>
+				<div className="min-w-0">
+					<h2 className="text-base font-semibold text-[var(--ink)]">
+						Перенос базы клиники
+					</h2>
+					<p className="text-xs text-[var(--muted)] mt-0.5 max-md:hidden">
+						Подходят архивы и таблицы из iDent, Инфодент, DentalPRO, 1С, YCLIENTS и других программ.
 					</p>
 				</div>
-				<div
-					style={{
-						display: "flex",
-						alignItems: "center",
-						gap: "10px",
-						flexWrap: "wrap",
-					}}
-				>
-					<ol className="mw-steps" aria-label="Этапы переноса">
-						{WIZARD_STEPS.map((item, index) => (
-							<li
-								key={item.id}
-								className={`mw-step ${index === currentIndex ? "is-current" : ""} ${index < currentIndex ? "is-done" : ""}`}
-							>
-								<span className="mw-step-dot">
-									{index < currentIndex ? <Check size={12} /> : index + 1}
-								</span>
-								<span className="mw-step-label">{item.label}</span>
-							</li>
-						))}
-					</ol>
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						className="mw-btn mw-btn-ghost"
-						onClick={() => void runDiscovery()}
-						disabled={busy}
-					>
-						Найти базы на сервере
-					</DenteButton>
+
+				<div className="flex flex-wrap items-center gap-2 shrink-0">
+					{ctrl.step === "source" && (
+						<DenteButton
+							variant="secondary"
+							size="md"
+							loading={ctrl.discoveryLoading}
+							leftIcon={<FolderSearch className="w-4 h-4" />}
+							onClick={() => void ctrl.runLocalDiscovery()}
+							data-testid="m5-discover-btn"
+						>
+							Найти программы на ПК
+						</DenteButton>
+					)}
+					{ctrl.step !== "source" && (
+						<DenteButton
+							variant="ghost"
+							size="md"
+							onClick={ctrl.resetWizard}
+						>
+							В начало
+						</DenteButton>
+					)}
 				</div>
-			</header>
+			</div>
 
-			{error !== null && (
-				<div className="mw-alert mw-alert-bad" role="alert">
-					<strong>{error.message}</strong>
-					<span className="mw-alert-code">{error.code}</span>
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						className="mw-alert-close"
-						onClick={resetError}
-						aria-label="Закрыть"
-					>
-						<X size={16} />
-					</DenteButton>
-				</div>
-			)}
+			<DenteStatusBanner
+				visible={Boolean(ctrl.errorMessage)}
+				tone="warning"
+				message={ctrl.errorMessage}
+				actionLabel="Закрыть"
+				onAction={() => ctrl.setErrorMessage(null)}
+			/>
 
-			{discovery !== null && (
-				<MigrationDiscoveryPanel
-					discovery={discovery}
-					onClose={() => setDiscovery(null)}
-				/>
-			)}
+			<DenteStatusBanner
+				visible={Boolean(ctrl.noticeMessage)}
+				tone="info"
+				message={ctrl.noticeMessage}
+				actionLabel="Ок"
+				onAction={() => ctrl.setNoticeMessage(null)}
+			/>
 
-			{step === "source" && (
-				<MigrationSourcePanel
-					busy={busy}
-					allowLlm={allowLlm}
-					onAllowLlmChange={setAllowLlm}
+			{ctrl.step === "source" && (
+				<MigrationSourceChannelPanel
+					sourceChannel={ctrl.sourceChannel}
+					onChangeSourceChannel={ctrl.setSourceChannel}
+					selectedFiles={ctrl.selectedFiles}
+					filePreviewHead={ctrl.filePreviewHead}
+					allowSmartAssist={ctrl.allowSmartAssist}
+					onChangeAllowSmartAssist={ctrl.setAllowSmartAssist}
+					detectedLocalCrms={ctrl.detectedLocalCrms}
+					discoveryLoading={ctrl.discoveryLoading}
+					busy={ctrl.busy}
+					busyLabel={ctrl.busyLabel}
 					fileInputRef={fileInputRef}
-					onFile={(file) => void handleFile(file)}
-				/>
-			)}
-
-			{step === "mapping" && upload !== null && (
-				<MigrationColumnMapperStep
-					upload={upload}
-					mapping={mapping}
-					busy={busy}
-					allowLlm={allowLlm}
-					onAllowLlmChange={(value) => {
-						setAllowLlm(value);
-						void runMapping(upload.runId, value);
+					onPickFiles={(fileList) => {
+						if (!fileList || fileList.length === 0) return;
+						void ctrl.previewFilesSlice(Array.from(fileList));
 					}}
-					onDryRun={() => void startRun(true)}
-					onLiveRun={() => void startRun(false)}
-					onRestart={resetToSource}
-					csvHeaders={csvHeaders}
-					columnMap={columnMap}
-					onColumnTargetChange={handleColumnTargetChange}
+					onRunLocalDiscovery={() => void ctrl.runLocalDiscovery()}
+					onUploadAndProbe={(files) => void ctrl.uploadAndProbeFiles(files)}
+					onShowNotice={ctrl.setNoticeMessage}
+					onShowError={ctrl.setErrorMessage}
 				/>
 			)}
 
-			{(step === "mapping" || step === "running" || step === "report") && (
-				<MigrationPreviewAndValidationStep
-					step={step}
-					previewRows={previewResult.records}
-					dedupReport={previewResult.report}
-					status={status}
-					report={report}
-					dryRun={lastRunWasDry}
-					runId={upload?.runId ?? ""}
-					busy={busy}
-					downloadButton={
-						<ReconciliationActDownloadButton runId={upload?.runId ?? ""} />
+			{ctrl.step === "autopilot" && ctrl.probeData && (
+				<AutopilotTrustScreen
+					probe={ctrl.probeData}
+					busy={ctrl.busy}
+					onStartMigration={() => void ctrl.executeCurrentBundle(false)}
+					onStartDryRun={() => void ctrl.executeCurrentBundle(true)}
+					onOpenExpert={() => ctrl.setExpertDrawerOpen(true)}
+					onOpenQuiz={() => ctrl.setStep("quiz")}
+					onChangeFiles={ctrl.resetWizard}
+				/>
+			)}
+
+			{ctrl.step === "quiz" && ctrl.probeData && (
+				<HumanClarificationQuizCard
+					session={ctrl.probeData.clarificationSession}
+					sourcesPreview={ctrl.probeData.sourcesPreview}
+					deductionToast={ctrl.deductionToast}
+					busy={ctrl.busy}
+					onAnswer={(qId, optId) =>
+						void ctrl.answerClarificationQuestion(qId, optId)
 					}
-					onCancelRun={() => {
-						stopPolling();
-						setBusy(false);
-						setStep("mapping");
-					}}
-					onLiveRun={() => void startRun(false)}
-					onRollback={() => void rollback()}
-					onRestart={resetToSource}
+					onOpenExpert={() => ctrl.setExpertDrawerOpen(true)}
+					onSkipToAutopilot={() => ctrl.setStep("autopilot")}
 				/>
 			)}
+
+			{ctrl.step === "running" && (
+				<DenteCard title="Выполняем перенос данных">
+					<div className="py-6 flex flex-col items-center text-center gap-3">
+						<Loader2 className="w-8 h-8 text-[var(--primary)] animate-spin" />
+						<div className="text-2xl font-bold text-[var(--ink)] tabular-nums">
+							{Math.round(ctrl.progressEvent?.percent ?? 12)}%
+						</div>
+						<div className="text-sm font-medium text-[var(--ink-2)]">
+							{ctrl.progressEvent?.phaseTitle ??
+								(ctrl.busyLabel || "Переносим таблицы и проверяем связи...")}
+						</div>
+						<div className="w-full max-w-md h-2 rounded-full bg-[var(--line)] overflow-hidden">
+							<div
+								className="h-full bg-[var(--primary)] transition-all duration-300"
+								style={{
+									width: `${Math.min(100, Math.max(6, Math.round(ctrl.progressEvent?.percent ?? 12)))}%`,
+								}}
+							/>
+						</div>
+						{ctrl.progressEvent && (
+							<div className="text-xs text-[var(--muted)] tabular-nums">
+								Таблиц: {ctrl.progressEvent.completedTables} из{" "}
+								{ctrl.progressEvent.totalTables} · Строк обработано:{" "}
+								{ctrl.progressEvent.processedRows}
+							</div>
+						)}
+					</div>
+				</DenteCard>
+			)}
+
+			{ctrl.step === "report" && ctrl.reconciliation && (
+				<ReconciliationActView
+					bundleDetail={ctrl.bundleDetail}
+					reconciliation={ctrl.reconciliation}
+					quarantineOpenCount={ctrl.quarantineOpenCount}
+					busy={ctrl.busy}
+					onOpenPrintableAct={() => void ctrl.openPrintableAct()}
+					onOpenQuarantine={() => {
+						void ctrl.loadBundleQuarantine();
+						ctrl.setQuarantineDrawerOpen(true);
+					}}
+					onStartDelta={() => {
+						ctrl.setStep("source");
+						ctrl.setNoticeMessage(
+							"Выберите свежую выгрузку — ранее перенесённые пациенты и оплаты автоматически обновятся без дублей.",
+						);
+					}}
+					onRollback={() => void ctrl.rollbackCurrentBundle()}
+					onReset={ctrl.resetWizard}
+				/>
+			)}
+
+			<ExpertColumnMappingDrawer
+				key={`expert-${ctrl.bundleDetail?.bundle.id ?? "none"}`}
+				open={ctrl.expertDrawerOpen}
+				probe={ctrl.probeData}
+				busy={ctrl.busy}
+				onClose={() => ctrl.setExpertDrawerOpen(false)}
+				onSaveSpec={(specInput) => void ctrl.saveExpertSpec(specInput)}
+			/>
+
+			<QuarantineResolverDrawer
+				key={`quarantine-${ctrl.bundleDetail?.bundle.id ?? "none"}`}
+				open={ctrl.quarantineDrawerOpen}
+				items={ctrl.quarantineItems}
+				openCount={ctrl.quarantineOpenCount}
+				nextCursor={ctrl.quarantineCursor}
+				busy={ctrl.busy}
+				onClose={() => ctrl.setQuarantineDrawerOpen(false)}
+				onLoadMore={(cursor) =>
+					void ctrl.loadBundleQuarantine(undefined, cursor)
+				}
+				onResolveBatch={(items) => void ctrl.resolveQuarantineBatch(items)}
+			/>
 		</section>
 	);
 }

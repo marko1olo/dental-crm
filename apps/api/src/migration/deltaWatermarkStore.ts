@@ -4,7 +4,7 @@ import type {
 	MigrationEntityKind,
 } from "@dental/shared";
 import { and, asc, eq, inArray } from "drizzle-orm";
-import { withTenantCtx, type TenantDb } from "../db/rls.js";
+import { withTenantCtx, withTenantReadCtx, type TenantDb } from "../db/rls.js";
 import {
 	migrationDeltaWatermarks,
 	migrationEntityLinks,
@@ -44,9 +44,10 @@ export function serializeDeltaWatermark(
 export async function listDeltaWatermarks(
 	organizationId: string,
 	sourceSystem?: string,
+	tx?: TenantDb,
 ): Promise<MigrationDeltaWatermarkSummary[]> {
-	const rows = await withTenantCtx(organizationId, async (tx) =>
-		tx
+	const runSelect = (dbTx: TenantDb) =>
+		dbTx
 			.select()
 			.from(migrationDeltaWatermarks)
 			.where(
@@ -60,8 +61,10 @@ export async function listDeltaWatermarks(
 			.orderBy(
 				asc(migrationDeltaWatermarks.sourceSystem),
 				asc(migrationDeltaWatermarks.sourceTable),
-			),
-	);
+			);
+	const rows = tx
+		? await runSelect(tx)
+		: await withTenantReadCtx(organizationId, runSelect);
 	return rows.map(serializeDeltaWatermark);
 }
 

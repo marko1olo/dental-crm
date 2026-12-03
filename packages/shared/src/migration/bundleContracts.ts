@@ -1,9 +1,17 @@
 import { z } from "zod";
 import {
 	migrationEntityKindSchema,
+	migrationQuarantineReasonSchema,
+	migrationQuarantineResolutionSchema,
+	migrationReconciliationReportSchema,
 	migrationRunStatusSchema,
 	migrationSourceKindSchema,
+	migrationTargetFieldSchema,
 } from "../migration.js";
+import {
+	clarificationAnswerSubmissionSchema,
+	clarificationSessionStateSchema,
+} from "./humanClarification.js";
 
 export const migrationConnectorKindSchema = z.enum([
 	"file_bundle",
@@ -142,12 +150,44 @@ export type AnonymizedTableProfile = z.infer<
 	typeof anonymizedTableProfileSchema
 >;
 
+export const bundleColumnOverrideSchema = z
+	.object({
+		sourceColumn: z.string().min(1).max(200),
+		targetField: migrationTargetFieldSchema,
+	})
+	.strict();
+export type BundleColumnOverride = z.infer<typeof bundleColumnOverrideSchema>;
+
+export const bundleTableMappingOverrideSchema = z
+	.object({
+		sourceKey: z.string().min(1).max(500),
+		entityKind: migrationBundleEntityKindSchema.optional(),
+		columns: z.array(bundleColumnOverrideSchema).max(250),
+	})
+	.strict();
+export type BundleTableMappingOverride = z.infer<
+	typeof bundleTableMappingOverrideSchema
+>;
+
+export const migrationOpeningBalancesPolicySchema = z.enum([
+	"import_as_deposit_and_debt",
+	"skip_balances",
+	"notes_only",
+]);
+export type MigrationOpeningBalancesPolicy = z.infer<
+	typeof migrationOpeningBalancesPolicySchema
+>;
+
 export const migrationBundleSpecSchema = z
 	.object({
 		version: z.literal(2),
 		vendorCode: z.string().nullable(),
 		sourceOrder: z.array(z.string()).default([]),
 		notes: z.string().nullable().optional(),
+		allowLlm: z.boolean().optional(),
+		openingBalancesPolicy: migrationOpeningBalancesPolicySchema.optional(),
+		tableOverrides: z.array(bundleTableMappingOverrideSchema).optional(),
+		clarificationSession: clarificationSessionStateSchema.optional(),
 	})
 	.strict();
 export type MigrationBundleSpec = z.infer<typeof migrationBundleSpecSchema>;
@@ -345,3 +385,239 @@ export const deltaSyncCheckItemSchema = z
 	})
 	.strict();
 export type DeltaSyncCheckItem = z.infer<typeof deltaSyncCheckItemSchema>;
+
+// ---------------------------------------------------------------------------
+// M5 Interactive Bundle Contracts: Probe, Clarify, Spec, SSE, Quarantine, Act
+// ---------------------------------------------------------------------------
+
+export const bundleProbeBodySchema = z
+	.object({
+		allowLlm: z.boolean().default(true),
+		preferredVendorCode: z.string().trim().min(1).max(80).nullable().optional(),
+	})
+	.strict();
+export type BundleProbeBody = z.infer<typeof bundleProbeBodySchema>;
+
+export const bundlePreviewColumnMappingSchema = z
+	.object({
+		sourceColumn: z.string(),
+		targetField: migrationTargetFieldSchema,
+		confidence: z.number().min(0).max(1),
+		decidedBy: z.enum([
+			"vendor_profile",
+			"deterministic",
+			"inferred",
+			"llm",
+			"manual",
+		]),
+		sampleValues: z.array(z.string()).max(5).default([]),
+	})
+	.strict();
+export type BundlePreviewColumnMapping = z.infer<
+	typeof bundlePreviewColumnMappingSchema
+>;
+
+export const bundlePreviewSourceSchema = z
+	.object({
+		sourceKey: z.string(),
+		runId: z.string().uuid().nullable(),
+		detectedEntityKind: migrationBundleEntityKindSchema,
+		estimatedRows: z.number().int().nonnegative(),
+		columns: z.array(bundlePreviewColumnMappingSchema),
+		sampleRows: z.array(z.record(z.string(), z.string())).max(10).default([]),
+	})
+	.strict();
+export type BundlePreviewSource = z.infer<typeof bundlePreviewSourceSchema>;
+
+export const bundleProbeDryRunSummarySchema = z
+	.object({
+		estimatedPatients: z.number().int().nonnegative(),
+		estimatedDoctors: z.number().int().nonnegative(),
+		estimatedServices: z.number().int().nonnegative(),
+		estimatedVisits: z.number().int().nonnegative(),
+		estimatedInvoicesAndPayments: z.number().int().nonnegative(),
+		estimatedDocumentsAndImages: z.number().int().nonnegative(),
+		sourceMoneyTotalKopecks: kopecksStringSchema,
+		sourceAdvancesKopecks: kopecksStringSchema,
+		sourceDebtsKopecks: kopecksStringSchema,
+	})
+	.strict();
+export type BundleProbeDryRunSummary = z.infer<
+	typeof bundleProbeDryRunSummarySchema
+>;
+
+export const bundleProbeResponseSchema = z
+	.object({
+		bundle: migrationBundleSummarySchema,
+		detectedVendorName: z.string().nullable(),
+		confidenceRoute: migrationConfidenceRouteSchema,
+		overallConfidence: z.number().min(0).max(1),
+		dryRunPreview: bundleProbeDryRunSummarySchema,
+		clarificationSession: clarificationSessionStateSchema,
+		sourcesPreview: z.array(bundlePreviewSourceSchema),
+		spec: migrationBundleSpecSchema,
+	})
+	.strict();
+export type BundleProbeResponse = z.infer<typeof bundleProbeResponseSchema>;
+
+export const bundleClarifyBodySchema = z
+	.object({
+		answer: clarificationAnswerSubmissionSchema,
+	})
+	.strict();
+export type BundleClarifyBody = z.infer<typeof bundleClarifyBodySchema>;
+
+export const bundleClarifyResponseSchema = z
+	.object({
+		bundle: migrationBundleSummarySchema,
+		clarificationSession: clarificationSessionStateSchema,
+		deducedCount: z.number().int().nonnegative(),
+		readyForAutopilot: z.boolean(),
+	})
+	.strict();
+export type BundleClarifyResponse = z.infer<typeof bundleClarifyResponseSchema>;
+
+export const bundleSpecUpdateBodySchema = z
+	.object({
+		vendorCode: z.string().trim().min(1).max(80).nullable().optional(),
+		allowLlm: z.boolean().optional(),
+		openingBalancesPolicy: migrationOpeningBalancesPolicySchema.optional(),
+		notes: z.string().max(1000).nullable().optional(),
+		tableOverrides: z.array(bundleTableMappingOverrideSchema).max(200),
+	})
+	.strict();
+export type BundleSpecUpdateBody = z.infer<typeof bundleSpecUpdateBodySchema>;
+
+export const bundleQuarantineListQuerySchema = z
+	.object({
+		limit: z.coerce.number().int().min(1).max(100).default(50),
+		cursor: z.string().max(200).optional(),
+		onlyOpen: z.coerce.boolean().default(true),
+	})
+	.strict();
+export type BundleQuarantineListQuery = z.infer<
+	typeof bundleQuarantineListQuerySchema
+>;
+
+export const bundleQuarantineItemSchema = z
+	.object({
+		id: z.string().uuid(),
+		runId: z.string().uuid(),
+		stagingRecordId: z.string().uuid().nullable(),
+		entityKind: migrationEntityKindSchema,
+		reason: migrationQuarantineReasonSchema,
+		blocking: z.boolean(),
+		fieldPath: z.string().nullable(),
+		message: z.string(),
+		suggestedFix: z.string().nullable(),
+		resolution: migrationQuarantineResolutionSchema,
+		sourceRowNumber: z.number().int().nullable(),
+		sourceTable: z.string().nullable(),
+		rawPreview: z.record(z.string(), z.string()).nullable(),
+	})
+	.strict();
+export type BundleQuarantineItem = z.infer<
+	typeof bundleQuarantineItemSchema
+>;
+
+export const bundleQuarantineListResponseSchema = z
+	.object({
+		bundleId: z.string().uuid(),
+		items: z.array(bundleQuarantineItemSchema),
+		nextCursor: z.string().nullable(),
+		openCount: z.number().int().nonnegative(),
+	})
+	.strict();
+export type BundleQuarantineListResponse = z.infer<
+	typeof bundleQuarantineListResponseSchema
+>;
+
+export const bundleQuarantineResolveActionSchema = z.enum([
+	"patch_and_retry",
+	"keep_dente",
+	"accept_source",
+	"discard",
+]);
+export type BundleQuarantineResolveAction = z.infer<
+	typeof bundleQuarantineResolveActionSchema
+>;
+
+export const bundleQuarantineResolveBodySchema = z
+	.object({
+		items: z
+			.array(
+				z
+					.object({
+						quarantineId: z.string().uuid(),
+						action: bundleQuarantineResolveActionSchema,
+						patchedFields: z
+							.record(z.string().min(1).max(120), z.string().max(1000))
+							.optional(),
+					})
+					.strict(),
+			)
+			.min(1)
+			.max(100),
+	})
+	.strict();
+export type BundleQuarantineResolveBody = z.infer<
+	typeof bundleQuarantineResolveBodySchema
+>;
+
+export const bundleQuarantineResolveResponseSchema = z
+	.object({
+		bundleId: z.string().uuid(),
+		resolvedCount: z.number().int().nonnegative(),
+		importedCount: z.number().int().nonnegative(),
+		discardedCount: z.number().int().nonnegative(),
+		remainingOpenCount: z.number().int().nonnegative(),
+		bundleStatus: migrationBundleStatusSchema,
+	})
+	.strict();
+export type BundleQuarantineResolveResponse = z.infer<
+	typeof bundleQuarantineResolveResponseSchema
+>;
+
+export const bundleReconciliationResponseSchema = z
+	.object({
+		bundleId: z.string().uuid(),
+		balanced: z.boolean(),
+		sourceMoneyTotalKopecks: kopecksStringSchema,
+		loadedMoneyTotalKopecks: kopecksStringSchema,
+		quarantinedMoneyTotalKopecks: kopecksStringSchema,
+		sourceAdvancesKopecks: kopecksStringSchema,
+		sourceDebtsKopecks: kopecksStringSchema,
+		loadedAdvancesKopecks: kopecksStringSchema,
+		loadedDebtsKopecks: kopecksStringSchema,
+		runReports: z.array(migrationReconciliationReportSchema),
+	})
+	.strict();
+export type BundleReconciliationResponse = z.infer<
+	typeof bundleReconciliationResponseSchema
+>;
+
+export const bundleProgressEventSchema = z
+	.object({
+		bundleId: z.string().uuid(),
+		type: z.enum([
+			"snapshot",
+			"phase",
+			"table_progress",
+			"reconciliation_ready",
+			"completed",
+			"error",
+		]),
+		status: migrationBundleStatusSchema,
+		phaseTitle: z.string(),
+		completedTables: z.number().int().nonnegative(),
+		totalTables: z.number().int().nonnegative(),
+		processedRows: z.number().int().nonnegative(),
+		totalRows: z.number().int().nonnegative(),
+		currentSourceKey: z.string().nullable().optional(),
+		percent: z.number().min(0).max(100),
+		balanced: z.boolean().nullable().optional(),
+		errorMessage: z.string().nullable().optional(),
+		emittedAtIso: z.string(),
+	})
+	.strict();
+export type BundleProgressEvent = z.infer<typeof bundleProgressEventSchema>;

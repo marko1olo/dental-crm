@@ -1,4 +1,5 @@
 import type {
+	BundleReconciliationResponse,
 	MigrationEntityBreakdown,
 	MigrationEntityKind,
 	MigrationReconciliationCheck,
@@ -7,16 +8,18 @@ import type {
 import {
 	formatKopecksRu,
 	kopecksToNumericString,
+	migrationEntityKindTitles,
 	parseKopecks,
 } from "@dental/shared";
 import { and, count, eq, inArray, sql } from "drizzle-orm";
-import { withTenantCtx, withTenantReadCtx } from "../db/rls.js";
+import { type TenantDb, withTenantCtx, withTenantReadCtx } from "../db/rls.js";
 import {
 	advanceDepositTaggings,
 	imagingStudies,
 	migrationBundleSources,
 	migrationQuarantineRecords,
 	migrationReconciliations,
+	migrationRuns,
 	migrationStagingRecords,
 } from "../db/schema.js";
 
@@ -747,13 +750,10 @@ export async function reconcileRun(
 export async function reconcileBundle(input: {
 	bundleId: string;
 	organizationId: string;
-}): Promise<{
-	bundleId: string;
-	balanced: boolean;
-	runReports: MigrationReconciliationReport[];
-}> {
-	const sources = await withTenantReadCtx(input.organizationId, async (tx) =>
-		tx
+	tx?: TenantDb | undefined;
+}): Promise<BundleReconciliationResponse> {
+	const loadSources = (dbTx: TenantDb) =>
+		dbTx
 			.select({ runId: migrationBundleSources.runId })
 			.from(migrationBundleSources)
 			.where(
@@ -761,17 +761,30 @@ export async function reconcileBundle(input: {
 					eq(migrationBundleSources.bundleId, input.bundleId),
 					eq(migrationBundleSources.organizationId, input.organizationId),
 				),
-			),
-	);
+			);
+	const sources = input.tx
+		? await loadSources(input.tx)
+		: await withTenantReadCtx(input.organizationId, loadSources);
 	const runIds = sources
 		.map((s) => s.runId)
 		.filter((id): id is string => Boolean(id));
 	if (runIds.length === 0) {
-		return { bundleId: input.bundleId, balanced: true, runReports: [] };
+		return {
+			bundleId: input.bundleId,
+			balanced: true,
+			sourceMoneyTotalKopecks: "0",
+			loadedMoneyTotalKopecks: "0",
+			quarantinedMoneyTotalKopecks: "0",
+			sourceAdvancesKopecks: "0",
+			sourceDebtsKopecks: "0",
+			loadedAdvancesKopecks: "0",
+			loadedDebtsKopecks: "0",
+			runReports: [],
+		};
 	}
 
-	const rows = await withTenantReadCtx(input.organizationId, async (tx) =>
-		tx
+	const loadReportRows = async (dbTx: TenantDb) => {
+		const reconciliations = await dbTx
 			.select()
 			.from(migrationReconciliations)
 			.where(
@@ -779,8 +792,39 @@ export async function reconcileBundle(input: {
 					eq(migrationReconciliations.organizationId, input.organizationId),
 					inArray(migrationReconciliations.runId, runIds),
 				),
-			),
-	);
+			);
+		const runs = await dbTx
+			.select({
+				id: migrationRuns.id,
+				sourceAdvancesKopecks: migrationRuns.sourceAdvancesKopecks,
+				sourceDebtsKopecks: migrationRuns.sourceDebtsKopecks,
+			})
+			.from(migrationRuns)
+			.where(
+				and(
+					eq(migrationRuns.organizationId, input.organizationId),
+					inArray(migrationRuns.id, runIds),
+				),
+			);
+		const staged = await dbTx
+			.select({
+				normalizedJson: migrationStagingRecords.normalizedJson,
+			})
+			.from(migrationStagingRecords)
+			.where(
+				and(
+					eq(migrationStagingRecords.organizationId, input.organizationId),
+					inArray(migrationStagingRecords.runId, runIds),
+					eq(migrationStagingRecords.entityKind, "payment"),
+					inArray(migrationStagingRecords.status, ["loaded", "updated"]),
+				),
+			);
+		return { rows: reconciliations, runMoneyRows: runs, stagedPaymentRows: staged };
+	};
+
+	const { rows, runMoneyRows, stagedPaymentRows } = input.tx
+		? await loadReportRows(input.tx)
+		: await withTenantReadCtx(input.organizationId, loadReportRows);
 
 	const latestByRun = new Map<string, (typeof rows)[number]>();
 	for (const r of rows) {
@@ -790,8 +834,60 @@ export async function reconcileBundle(input: {
 		}
 	}
 
+	let sourceMoneyTotalKop = 0n;
+	let loadedMoneyTotalKop = 0n;
+	let quarantinedMoneyTotalKop = 0n;
+	let sourceAdvancesKop = 0n;
+	let sourceDebtsKop = 0n;
+	let loadedAdvancesKop = 0n;
+	let loadedDebtsKop = 0n;
+
+	for (const r of runMoneyRows) {
+		if (r.sourceAdvancesKopecks !== null) {
+			sourceAdvancesKop += r.sourceAdvancesKopecks;
+		}
+		if (r.sourceDebtsKopecks !== null) {
+			sourceDebtsKop += r.sourceDebtsKopecks;
+		}
+	}
+	for (const staged of stagedPaymentRows) {
+		const norm = staged.normalizedJson;
+		if (!norm) continue;
+		const pKind = typeof norm.paymentKind === "string" ? norm.paymentKind : "";
+		if (
+			pKind !== "advance_deposit" &&
+			pKind !== "opening_advance" &&
+			pKind !== "opening_debt" &&
+			pKind !== "debt"
+		) {
+			continue;
+		}
+		const kopVal =
+			typeof norm.amountKopecks === "number" || typeof norm.amountKopecks === "string"
+				? BigInt(Math.round(Number(norm.amountKopecks)))
+				: typeof norm.amountRub === "number" || typeof norm.amountRub === "string"
+					? BigInt(Math.round(Number(norm.amountRub) * 100))
+					: 0n;
+		const absKop = kopVal < 0n ? -kopVal : kopVal;
+		if (pKind === "advance_deposit" || pKind === "opening_advance") {
+			loadedAdvancesKop += absKop;
+		} else {
+			loadedDebtsKop += absKop;
+		}
+	}
+
 	const runReports: MigrationReconciliationReport[] = [];
 	for (const rec of latestByRun.values()) {
+		if (rec.sourceMoneyTotalKopecks !== null) {
+			sourceMoneyTotalKop += rec.sourceMoneyTotalKopecks;
+		}
+		if (rec.loadedMoneyTotalKopecks !== null) {
+			loadedMoneyTotalKop += rec.loadedMoneyTotalKopecks;
+		}
+		if (rec.quarantinedMoneyTotalKopecks !== null) {
+			quarantinedMoneyTotalKop += rec.quarantinedMoneyTotalKopecks;
+		}
+
 		runReports.push({
 			runId: rec.runId,
 			generatedAt: rec.generatedAt.toISOString(),
@@ -810,14 +906,177 @@ export async function reconcileBundle(input: {
 				rec.quarantinedMoneyTotalKopecks === null
 					? null
 					: rublesFromKopecks(Number(rec.quarantinedMoneyTotalKopecks)),
+			...(rec.sourceMoneyTotalKopecks !== null
+				? { sourceMoneyTotalKopecks: rec.sourceMoneyTotalKopecks.toString() }
+				: {}),
+			...(rec.loadedMoneyTotalKopecks !== null
+				? { loadedMoneyTotalKopecks: rec.loadedMoneyTotalKopecks.toString() }
+				: {}),
+			...(rec.quarantinedMoneyTotalKopecks !== null
+				? {
+						quarantinedMoneyTotalKopecks:
+							rec.quarantinedMoneyTotalKopecks.toString(),
+					}
+				: {}),
 		});
 	}
 
 	return {
 		bundleId: input.bundleId,
 		balanced: runReports.every((r) => r.balanced),
+		sourceMoneyTotalKopecks: sourceMoneyTotalKop.toString(),
+		loadedMoneyTotalKopecks: loadedMoneyTotalKop.toString(),
+		quarantinedMoneyTotalKopecks: quarantinedMoneyTotalKop.toString(),
+		sourceAdvancesKopecks: sourceAdvancesKop.toString(),
+		sourceDebtsKopecks: sourceDebtsKop.toString(),
+		loadedAdvancesKopecks: loadedAdvancesKop.toString(),
+		loadedDebtsKopecks: loadedDebtsKop.toString(),
 		runReports,
 	};
+}
+
+function escapeHtml(value: string): string {
+	return value
+		.replace(/&/g, "&amp;")
+		.replace(/</g, "&lt;")
+		.replace(/>/g, "&gt;")
+		.replace(/"/g, "&quot;");
+}
+
+function formatBigIntKopecksRu(kopecksRaw: string): string {
+	const kop = BigInt(kopecksRaw || "0");
+	const negative = kop < 0n;
+	const abs = negative ? -kop : kop;
+	const rub = abs / 100n;
+	const frac = (abs % 100n).toString().padStart(2, "0");
+	const rubStr = rub.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+	return `${negative ? "-" : ""}${rubStr},${frac} ₽`;
+}
+
+/** Печатный HTML-акт сверки переноса (А4) по пакету миграции. */
+export function buildBundleReconciliationHtml(input: {
+	bundleTitle: string;
+	vendorName: string | null;
+	generatedAtIso: string;
+	report: BundleReconciliationResponse;
+}): string {
+	const title = escapeHtml(input.bundleTitle);
+	const vendor = escapeHtml(input.vendorName ?? "Выгрузка клиники");
+	const verdictText = input.report.balanced
+		? "Перенос полностью сошёлся до копейки"
+		: "Обнаружены расхождения — часть записей требует разбора";
+	const verdictColor = input.report.balanced ? "#0d9488" : "#b91c1c";
+
+	const entityTotals = new Map<
+		MigrationEntityKind,
+		{ source: number; created: number; updated: number; dup: number; quar: number }
+	>();
+	const allChecks: MigrationReconciliationCheck[] = [];
+	for (const runRep of input.report.runReports) {
+		for (const check of runRep.checks) {
+			allChecks.push(check);
+		}
+		for (const eb of runRep.entityBreakdown) {
+			const prev = entityTotals.get(eb.entityKind) ?? {
+				source: 0,
+				created: 0,
+				updated: 0,
+				dup: 0,
+				quar: 0,
+			};
+			prev.source += eb.sourceRows;
+			prev.created += eb.created;
+			prev.updated += eb.updated;
+			prev.dup += eb.duplicates;
+			prev.quar += eb.quarantined;
+			entityTotals.set(eb.entityKind, prev);
+		}
+	}
+
+	const entityRowsHtml = Array.from(entityTotals.entries())
+		.map(([kind, counts]) => {
+			const label = escapeHtml(migrationEntityKindTitles[kind] ?? kind);
+			return `<tr>
+				<td>${label}</td>
+				<td class="num">${counts.source}</td>
+				<td class="num">${counts.created}</td>
+				<td class="num">${counts.updated}</td>
+				<td class="num">${counts.dup}</td>
+				<td class="num">${counts.quar}</td>
+			</tr>`;
+		})
+		.join("\n");
+
+	const checksHtml = allChecks
+		.slice(0, 32)
+		.map((check) => {
+			const mark = check.passed ? "✓" : "!";
+			const cls = check.passed ? "ok" : "bad";
+			return `<tr class="${cls}">
+				<td>${mark} ${escapeHtml(check.title)}</td>
+				<td>${escapeHtml(String(check.expected))}</td>
+				<td>${escapeHtml(String(check.actual))}</td>
+				<td>${escapeHtml(check.detail)}</td>
+			</tr>`;
+		})
+		.join("\n");
+
+	return `<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<title>Акт сверки переноса данных — ${title}</title>
+<style>
+	@page { size: A4; margin: 16mm; }
+	body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #0f172a; margin: 0; padding: 24px; background: #f8fafc; }
+	.sheet { max-width: 820px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 28px 32px; }
+	h1 { font-size: 20px; margin: 0 0 6px; }
+	.meta { color: #64748b; font-size: 13px; margin-bottom: 18px; }
+	.verdict { border-left: 4px solid ${verdictColor}; background: #f1f5f9; padding: 12px 16px; border-radius: 8px; margin-bottom: 20px; font-weight: 600; color: ${verdictColor}; }
+	.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 22px; }
+	.kpi { border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; }
+	.kpi-label { font-size: 11px; color: #64748b; }
+	.kpi-val { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 4px; }
+	h2 { font-size: 15px; margin: 20px 0 8px; }
+	table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 16px; }
+	th, td { border-bottom: 1px solid #e2e8f0; padding: 7px 8px; text-align: left; }
+	th { color: #475569; font-weight: 600; background: #f8fafc; }
+	.num { text-align: right; font-variant-numeric: tabular-nums; }
+	tr.bad td { color: #b91c1c; }
+	.sign { display: flex; justify-content: space-between; margin-top: 28px; padding-top: 16px; border-top: 1px solid #e2e8f0; font-size: 12px; color: #475569; }
+	@media print { body { background: #fff; padding: 0; } .sheet { border: none; padding: 0; } }
+</style>
+</head>
+<body>
+<div class="sheet">
+	<h1>Акт сверки переноса данных в DENTE CRM</h1>
+	<div class="meta">Пакет: ${title} · Источник: ${vendor} · Дата: ${escapeHtml(input.generatedAtIso.slice(0, 16).replace("T", " "))}</div>
+	<div class="verdict">${escapeHtml(verdictText)}</div>
+	<div class="kpis">
+		<div class="kpi"><div class="kpi-label">Сумма оплат в источнике</div><div class="kpi-val">${escapeHtml(formatBigIntKopecksRu(input.report.sourceMoneyTotalKopecks))}</div></div>
+		<div class="kpi"><div class="kpi-label">Перенесено в DENTE</div><div class="kpi-val">${escapeHtml(formatBigIntKopecksRu(input.report.loadedMoneyTotalKopecks))}</div></div>
+		<div class="kpi"><div class="kpi-label">В списке на разбор</div><div class="kpi-val">${escapeHtml(formatBigIntKopecksRu(input.report.quarantinedMoneyTotalKopecks))}</div></div>
+		<div class="kpi"><div class="kpi-label">Авансы в источнике / перенесено</div><div class="kpi-val">${escapeHtml(formatBigIntKopecksRu(input.report.sourceAdvancesKopecks))} / ${escapeHtml(formatBigIntKopecksRu(input.report.loadedAdvancesKopecks))}</div></div>
+		<div class="kpi"><div class="kpi-label">Долги пациентов / перенесено</div><div class="kpi-val">${escapeHtml(formatBigIntKopecksRu(input.report.sourceDebtsKopecks))} / ${escapeHtml(formatBigIntKopecksRu(input.report.loadedDebtsKopecks))}</div></div>
+		<div class="kpi"><div class="kpi-label">Таблиц в сверке</div><div class="kpi-val">${input.report.runReports.length}</div></div>
+	</div>
+	<h2>Итоги по разделам клиники</h2>
+	<table>
+		<thead><tr><th>Раздел</th><th class="num">В файле</th><th class="num">Создано</th><th class="num">Обновлено</th><th class="num">Совпадений</th><th class="num">На разбор</th></tr></thead>
+		<tbody>${entityRowsHtml || '<tr><td colspan="6">Нет табличных данных</td></tr>'}</tbody>
+	</table>
+	<h2>Контрольные проверки сохранности</h2>
+	<table>
+		<thead><tr><th>Проверка</th><th>Ожидалось</th><th>Факт</th><th>Комментарий</th></tr></thead>
+		<tbody>${checksHtml || '<tr><td colspan="4">Проверки ещё не выполнялись</td></tr>'}</tbody>
+	</table>
+	<div class="sign">
+		<span>Руководитель клиники: _____________________</span>
+		<span>Ответственный за перенос: _____________________</span>
+	</div>
+</div>
+</body>
+</html>`;
 }
 
 /** Отчёт сверки в CSV — для передачи клинике вместе с актом о переносе. */
