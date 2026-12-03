@@ -1021,13 +1021,13 @@ flowchart LR
 
 #### Волна `S4` — Тотальная консолидация 652 файлов → 9 чистых разделов + RBAC 12 + 10 Живых Тестеров
 
-- **Пакет `S4-A` (Домены 1–5: Профиль, Клиника/Филиалы/Брендинг, Команда/RBAC 12, Прайс/Приём, Финансы/IDENT):**
+- **Пакет `S4-A` (Домены 1–5: Профиль, Клиника/Филиалы/Брендинг, Команда/RBAC 12, Прайс/Приём, Финансы/IDENT) 🔒 IN PROGRESS [Horizon-S4A, 03.12]:**
   - Перевести `SettingsClinicTab` → `ClinicAndBranchesSection.tsx` (добавить CRUD филиалов, КПП/лицензию филиала, загрузку логотипа/печати/подписи, честную модалку подтверждения смены масштаба в `SovereignScalePresetsCard.tsx` вместо молчаливого `confirmResetExtraChairs: true`!).
   - Расширить `GranularRoleMatrixView` → все **12 ролей** + 3 пресета + индивидуальные allow/deny overrides + убрать `&` и `var(--teal-soft)`.
   - Ликвидировать потёмкинский `deepClinicalSettingsStore.ts` (перевести все 20 настроек на `PATCH /api/settings/v2/batch` в PG18, убрать запрещённый `allowSoftNegativeStock: false` из пресетов) и удалить `git rm` запрещённый `DoctorAnesthesiaToxicityCalculator.tsx`!
   - Убрать дубль `StaffCommissionsPanel` из `SettingsStaffTab` (оставить только в Разделе 5 «Финансы и касса» с прямой ссылкой из карточки врача) и убрать статический импорт `DoctorPayrollStudioModal` из `SettingsStaffTab.tsx:4`.
 - **Пакет `S4-B` (Домены 7–9: Связь/Интеграции, Единый Центр ИИ 152-ФЗ, Данные/Бэкапы + 10 Живых Тестеров):**
-  - Создать бэкенд-роутер `apps/api/src/routes/settingsV2/connectionTestersRoutes.ts` (все 10 живых тестеров с `AbortSignal.timeout(5000)` и человеческими `summaryRu`/`remediationHintRu`).
+  - ✅ Создать бэкенд-роутер `apps/api/src/routes/settingsV2/connectionTestersRoutes.ts` (все 10 живых тестеров с `AbortSignal.timeout(5000)`, TX-Split `defineStreamRoute`, SSRF-защитой, сохранением `lastVerifiedAt` и человеческими `summaryRu`/`remediationHintRu` — `DONE 03.12`).
   - Консолидировать 163 файла мессенджеров (`telegram/` 111 файлов + `whatsapp/` + `vk` + `max` + `templates/`) в чистый модульный `IntegrationsSection` (~18 файлов + 1 CSS в `@layer`), подключив `publicWebhookBaseUrl` (Cloud Relay / домен вместо `window.location.origin`) и `ClinicSecretVault`.
   - Перестроить `SettingsAiTab` → `AiAndVoiceSection.tsx` (слить с `CopilotSettingsMemoryTab.tsx`: 152-ФЗ политика, BYOK ключи с тестером, приоритет STT, уровень доверия, память протоколов, квоты).
   - Слить 3 разбросанных бэкап-места (`imports`, `backup`, `access`) и 2 аудита (`AuditLogsPanel` + `SettingsAuditTab`) в единый `DataBackupAuditSection.tsx` (подвкладки: `Миграция (Omni-Migrator 2.0)` | `Бэкапы DENTETB2` | `Аудит действий` | `История настроек и Undo`).

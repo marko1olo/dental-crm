@@ -5,11 +5,18 @@ export interface PatientKeysetCursor {
 	id: string;
 }
 
+export interface PatientUpdatedAtCursor {
+	updatedAt: Date | string;
+	id: string;
+}
+
 export interface GetPatientsOptions {
 	includeMerged?: boolean | undefined;
 	search?: string | undefined;
 	limit?: number | undefined;
 	cursor?: PatientKeysetCursor | undefined;
+	updatedAtCursor?: PatientUpdatedAtCursor | undefined;
+	sortBy?: "createdAt" | "updatedAt" | undefined;
 }
 
 export interface PatientConsentRecordInput {

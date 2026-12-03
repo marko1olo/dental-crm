@@ -12,6 +12,7 @@ import { withTenantCtx } from "../../db/rls.js";
 import { forEachActiveOrganization } from "../../db/tenantIterator.js";
 import { clinics, mdlpItems } from "../../db/schema.js";
 import { mdlpOutboxTable } from "../../db/schema/inventory/mdlpOutboxTable.js";
+import { isTrainingSandboxRecordInTx } from "../finance/trainingSandboxIsolation.js";
 import type { DbExecutor } from "../treatmentConsumables/types.js";
 import { mdlpLogger } from "./logger.js";
 
@@ -90,6 +91,10 @@ export class MdlpOutboxService {
 			mdlpItems: explicitMdlpItems = [],
 			clientMutationId = null,
 		} = params;
+
+		if (await isTrainingSandboxRecordInTx(tx, organizationId, { visitId, patientId })) {
+			return { enqueued: false, reason: "TRAINING_SANDBOX_SKIPPED" };
+		}
 
 		// 1. Проверяем, есть ли уже привязанные к этому визиту маркированные препараты в mdlp_items
 		const attachedMdlpRows = await tx

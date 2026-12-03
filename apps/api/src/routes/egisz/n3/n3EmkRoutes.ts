@@ -8,6 +8,7 @@ import { and, eq, or, sql } from "drizzle-orm";
 import { defineStreamRoute } from "../../../core/routeFactories.js";
 import { egiszOutbox, patients, visits } from "../../../db/schema.js";
 import { appendEgiszAuditLog } from "../../../services/egisz/EgiszAuditService.js";
+import { isTrainingSandboxRecordInTx } from "../../../services/finance/trainingSandboxIsolation.js";
 import {
 	buildEmkAddDocumentSoapXml,
 	buildEmkCloseCaseSoapXml,
@@ -55,7 +56,7 @@ export function registerN3EmkRoutes(app: FastifyInstance): void {
 			// IDOR / Tenant Guard: проверка принадлежности пациента текущей клинике при боевой регистрации
 			const [patient] = await runReadTx(async (tx) =>
 				tx
-					.select({ id: patients.id })
+					.select({ id: patients.id, isTrainingSandbox: patients.isTrainingSandbox })
 					.from(patients)
 					.where(
 						and(
@@ -72,6 +73,14 @@ export function registerN3EmkRoutes(app: FastifyInstance): void {
 					success: false,
 					error: "PatientNotFound",
 					message: "Пациент не найден или не принадлежит текущей организации.",
+				});
+			}
+			if (patient.isTrainingSandbox) {
+				return reply.status(403).send({
+					ok: false,
+					success: false,
+					error: "TrainingSandboxBlocked",
+					message: "Учебный пациент песочницы не подлежит регистрации в ЕГИСЗ.",
 				});
 			}
 
@@ -104,11 +113,12 @@ export function registerN3EmkRoutes(app: FastifyInstance): void {
 			}
 
 			// IDOR / Outbox Guard: проверка владения документом через egiszOutbox при боевой отправке
-			const [existingDoc] = await runReadTx(async (tx) =>
-				tx
+			const docPreflight = await runReadTx(async (tx) => {
+				const [existingDoc] = await tx
 					.select({
 						id: egiszOutbox.id,
 						patientId: egiszOutbox.patientId,
+						visitId: egiszOutbox.visitId,
 					})
 					.from(egiszOutbox)
 					.where(
@@ -122,10 +132,17 @@ export function registerN3EmkRoutes(app: FastifyInstance): void {
 							),
 						),
 					)
-					.limit(1),
-			);
+					.limit(1);
+				if (!existingDoc) return { kind: "not_found" as const };
+				const isSandbox = await isTrainingSandboxRecordInTx(tx, organizationId, {
+					patientId: existingDoc.patientId,
+					visitId: existingDoc.visitId,
+				});
+				if (isSandbox) return { kind: "sandbox" as const };
+				return { kind: "ok" as const, doc: existingDoc };
+			});
 
-			if (!existingDoc) {
+			if (docPreflight.kind === "not_found") {
 				return reply.status(404).send({
 					ok: false,
 					success: false,
@@ -133,6 +150,15 @@ export function registerN3EmkRoutes(app: FastifyInstance): void {
 					message: "Документ не найден или не принадлежит текущей организации.",
 				});
 			}
+			if (docPreflight.kind === "sandbox") {
+				return reply.status(403).send({
+					ok: false,
+					success: false,
+					error: "TrainingSandboxBlocked",
+					message: "Учебный документ песочницы не подлежит отправке в ЕГИСЗ.",
+				});
+			}
+			const existingDoc = docPreflight.doc;
 			const gateway = new N3HealthVipnetGateway(config);
 			const result = await gateway.emkSendDocument(payload);
 
@@ -184,7 +210,7 @@ export function registerN3EmkRoutes(app: FastifyInstance): void {
 			// IDOR / Tenant Guard: проверка принадлежности idCaseMis (визита или случая из outbox) текущей организации
 			const ownedCase = await runReadTx(async (tx) => {
 				const [visitRow] = await tx
-					.select({ id: visits.id, patientId: visits.patientId })
+					.select({ id: visits.id, patientId: visits.patientId, isTrainingSandbox: visits.isTrainingSandbox })
 					.from(visits)
 					.where(
 						and(
@@ -194,11 +220,16 @@ export function registerN3EmkRoutes(app: FastifyInstance): void {
 					)
 					.limit(1);
 				if (visitRow) {
-					return { entityId: visitRow.id, patientId: visitRow.patientId };
+					const sandbox =
+						visitRow.isTrainingSandbox ||
+						(await isTrainingSandboxRecordInTx(tx, organizationId, {
+							patientId: visitRow.patientId,
+						}));
+					return { entityId: visitRow.id, patientId: visitRow.patientId, isSandbox: sandbox };
 				}
 
 				const [outboxRow] = await tx
-					.select({ id: egiszOutbox.id, patientId: egiszOutbox.patientId })
+					.select({ id: egiszOutbox.id, patientId: egiszOutbox.patientId, visitId: egiszOutbox.visitId })
 					.from(egiszOutbox)
 					.where(
 						and(
@@ -211,7 +242,11 @@ export function registerN3EmkRoutes(app: FastifyInstance): void {
 					)
 					.limit(1);
 				if (outboxRow) {
-					return { entityId: outboxRow.id, patientId: outboxRow.patientId };
+					const sandbox = await isTrainingSandboxRecordInTx(tx, organizationId, {
+						patientId: outboxRow.patientId,
+						visitId: outboxRow.visitId,
+					});
+					return { entityId: outboxRow.id, patientId: outboxRow.patientId, isSandbox: sandbox };
 				}
 				return null;
 			});
@@ -222,6 +257,14 @@ export function registerN3EmkRoutes(app: FastifyInstance): void {
 					success: false,
 					error: "CaseNotFound",
 					message: "Случай лечения не найден или не принадлежит текущей организации.",
+				});
+			}
+			if (ownedCase.isSandbox) {
+				return reply.status(403).send({
+					ok: false,
+					success: false,
+					error: "TrainingSandboxBlocked",
+					message: "Учебный случай песочницы не подлежит закрытию в ЕГИСЗ.",
 				});
 			}
 

@@ -9,6 +9,7 @@ import { z } from "zod";
 import { defineStreamRoute } from "../../core/routeFactories.js";
 import * as schema from "../../db/schema.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
+import { isTrainingSandboxRecordInTx } from "../../services/finance/trainingSandboxIsolation.js";
 import { generateDentalCdaXml } from "../../services/egiszCdaGenerator.js";
 import { extractIcd10, readGatewayConfig, readGenderFromProfile, readSnilsFromProfile, splitFullName } from "./helpers.js";
 import { fetchDiaryRow, fetchVisitRow, resolveDoctorFromAppointmentOrDiary } from "./visitCda/fetchVisitCdaData.js";
@@ -53,6 +54,13 @@ export function registerVisitCdaExportRoute(app: FastifyInstance): void {
 				return { row, diaryRow, doctorRes, clinicRow };
 			});
 			if (!dbData) return reply.status(404).send({ error: "VisitNotFound", message: "Приём не найден." });
+			if (dbData.row.visit.isTrainingSandbox || dbData.row.patient.isTrainingSandbox) {
+				return reply.status(403).send({
+					ok: false,
+					error: "TrainingSandboxBlocked",
+					message: "Учебный визит песочницы не может быть выгружен в СЭМД CDA / ЕГИСЗ.",
+				});
+			}
 
 			const { row, diaryRow, doctorRes, clinicRow } = dbData;
 			const diaryIcd = typeof diaryRow?.diagnosisIcd10 === "string" ? diaryRow.diagnosisIcd10.trim() : "";

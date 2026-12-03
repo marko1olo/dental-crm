@@ -8,6 +8,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { type TenantDb } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
+import { isNotSandboxEgiszOutboxSql } from "../../../services/finance/trainingSandboxIsolation.js";
 import { formatOutboxRowForJournal } from "./outboxRowFormatter.js";
 
 const egiszJournalQuerySchema = z
@@ -36,7 +37,10 @@ export async function handleEgiszJournalQuery(
 	const query = queryParsed.data;
 	const limit = Math.min(100, Math.max(1, query.limit ?? 50));
 
-	const conditions = [eq(schema.egiszOutbox.organizationId, orgId)];
+	const conditions = [
+		eq(schema.egiszOutbox.organizationId, orgId),
+		isNotSandboxEgiszOutboxSql(),
+	];
 	if (query.status && query.status !== "all") {
 		if (query.status === "registered" || query.status === "accepted_by_egisz") {
 			conditions.push(eq(schema.egiszOutbox.status, "registered_in_remd"));

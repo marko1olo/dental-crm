@@ -349,6 +349,7 @@ export const updatePatientSchema = z.object({
 	clinicalSafetyProfile: z.record(z.unknown()).nullable().optional(),
 	administrativeProfile: patientAdministrativeProfileBaseSchema.partial().nullable().optional(),
 	snils: z.string().trim().max(32).nullable().optional(),
+	expectedUpdatedAt: z.string().trim().min(1).max(80).optional(),
 }).strict();
 
 export type UpdatePatientInput = z.infer<typeof updatePatientSchema>;

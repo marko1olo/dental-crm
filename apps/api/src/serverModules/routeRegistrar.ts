@@ -7,6 +7,8 @@ import { registerAnesthesiaRoutes } from "../routes/anesthesia.js";
 import { registerAuditRoutes } from "../routes/audit.js";
 import { registerAuthRoutes } from "../routes/auth.js";
 import { registerBillingRoutes } from "../routes/billingRoutes/index.js";
+import { registerBootstrapRoutes } from "../routes/bootstrapRoutes.js";
+import { registerCatalogsRoutes } from "../routes/catalogsRoutes.js";
 import { registerCommerceMlRoutes } from "../routes/commerceMl.js";
 import { registerChatRoutes } from "../routes/chat.js";
 import { registerClinicalRoutes } from "../routes/clinical.js";
@@ -214,6 +216,8 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 	await registerScheduleRoutes(app);
 	await registerSettingsRoutes(app);
 	await registerSettingsV2Routes(app);
+	registerBootstrapRoutes(app);
+	registerCatalogsRoutes(app);
 	await registerDoctorPreferencesRoutes(app);
 	await registerPayrollRoutes(app);
 	await registerStaffRoutes(app);

@@ -13,6 +13,7 @@ import { generateDentalCdaXml } from "../../services/egiszCdaGenerator.js";
 import { assembleVisitCdaParams } from "../egisz/visitCda/buildVisitCdaParams.js";
 import { fetchDiaryRow, fetchVisitRow, resolveDoctorFromAppointmentOrDiary } from "../egisz/visitCda/fetchVisitCdaData.js";
 import { EgiszOutboxDispatcher } from "../../services/egisz/EgiszOutboxDispatcher.js";
+import { isTrainingSandboxRecordInTx } from "../../services/finance/trainingSandboxIsolation.js";
 import { extractIcd10, readGatewayConfig, readGenderFromProfile, readSnilsFromProfile, splitFullName } from "../egisz/helpers.js";
 import { registerN3HealthRoutes } from "../egisz/n3HealthRoutes.js";
 import { resolveN3HealthConfig } from "../egisz/n3/n3Config.js";
@@ -469,6 +470,9 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 				const row = await fetchVisitRow(body.visitId, organizationId, tx);
 				if (!row) return { kind: "err" as const, status: 404, payload: { error: "VisitNotFound", message: "Приём не найден в текущей клинике." } };
 				if (row.visit.patientId !== body.patientId) return { kind: "err" as const, status: 400, payload: { error: "VisitPatientMismatch", message: "Указанный приём принадлежит другому пациенту." } };
+				if (await isTrainingSandboxRecordInTx(tx, organizationId, { patientId: body.patientId, visitId: body.visitId })) {
+					return { kind: "err" as const, status: 403, payload: { error: "TrainingSandboxBlocked", message: "Учебная карточка песочницы не подлежит отправке в ЕГИСЗ." } };
+				}
 
 				const permissionCheck = await checkEgiszBlankPermissionsAndOptOut({
 					orgId: organizationId,
@@ -685,6 +689,9 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 			const pkgPreflight = await runReadTx(async (tx) => {
 				const [visit] = await tx.select({ id: schema.visits.id, patientId: schema.visits.patientId }).from(schema.visits).where(and(eq(schema.visits.id, rawVisitId), eq(schema.visits.organizationId, organizationId))).limit(1);
 				if (!visit) return { kind: "err" as const, status: 404, payload: { error: "VisitNotFound", message: "Приём не найден в текущей клинике." } };
+				if (await isTrainingSandboxRecordInTx(tx, organizationId, { patientId: visit.patientId, visitId: visit.id })) {
+					return { kind: "err" as const, status: 403, payload: { error: "TrainingSandboxBlocked", message: "Учебная карточка песочницы не подлежит отправке в ЕГИСЗ." } };
+				}
 
 				const pkgPermissionCheck = await checkEgiszBlankPermissionsAndOptOut({
 					orgId: organizationId,

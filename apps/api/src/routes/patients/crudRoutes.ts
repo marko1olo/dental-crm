@@ -3,9 +3,10 @@ import {
 	patientSchema,
 	updatePatientSchema,
 } from "@dental/shared";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { sql } from "drizzle-orm";
 import { defineStreamRoute } from "../../core/routeFactories.js";
+import type { TenantDb } from "../../db/rls.js";
 import {
 	createPatientSafeInDb,
 	getPatientByIdFromDb,
@@ -102,6 +103,46 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 				: searchRaw
 					? 50
 					: undefined;
+		const cursorUpdatedAtVal = readQueryField(request.query, "cursorUpdatedAt");
+		const cursorIdVal = readQueryField(request.query, "cursorId");
+		let updatedAtCursor: { updatedAt: Date; id: string } | undefined;
+		if (cursorUpdatedAtVal !== undefined || cursorIdVal !== undefined) {
+			if (
+				typeof cursorUpdatedAtVal !== "string" ||
+				typeof cursorIdVal !== "string" ||
+				!PATIENT_ID_UUID_PATTERN.test(cursorIdVal.trim())
+			) {
+				return reply.code(400).send({
+					error: "ValidationError",
+					message: "Для курсорной пагинации требуются валидные cursorUpdatedAt и cursorId.",
+				});
+			}
+			const parsedUpdatedAt = new Date(cursorUpdatedAtVal);
+			if (Number.isNaN(parsedUpdatedAt.getTime())) {
+				return reply.code(400).send({
+					error: "ValidationError",
+					message: "Некорректный формат даты в параметре cursorUpdatedAt.",
+				});
+			}
+			updatedAtCursor = {
+				updatedAt: parsedUpdatedAt,
+				id: cursorIdVal.trim(),
+			};
+		}
+
+		const sortByVal = readQueryField(request.query, "sortBy");
+		const envelopeVal = readQueryField(request.query, "envelope");
+		const paginatedVal = readQueryField(request.query, "paginated");
+		const wantsEnvelope =
+			envelopeVal === true ||
+			envelopeVal === "true" ||
+			paginatedVal === true ||
+			paginatedVal === "true";
+		const sortBy =
+			sortByVal === "updatedAt" || Boolean(updatedAtCursor) || wantsEnvelope
+				? "updatedAt"
+				: undefined;
+
 		const queryCursorVal = readQueryField(request.query, "cursor");
 		const parsedCursor =
 			typeof queryCursorVal === "string"
@@ -111,6 +152,7 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 			? { createdAt: parsedCursor.ts, id: parsedCursor.id }
 			: undefined;
 		const includeMergedVal = readQueryField(request.query, "includeMerged");
+		const fetchLimit = limit !== undefined ? limit + 1 : undefined;
 
 		try {
 			let dbPatients = await runReadTx((tx) =>
@@ -120,8 +162,10 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 						includeMerged:
 							includeMergedVal === true || includeMergedVal === "true",
 						search: searchRaw || undefined,
-						limit,
+						limit: fetchLimit,
 						cursor,
+						updatedAtCursor,
+						sortBy,
 					},
 					tx,
 				),
@@ -131,19 +175,39 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 				dbPatients = filterPatientsBySearchQuery(dbPatients, searchRaw);
 			}
 
+			const hasMore = limit !== undefined && dbPatients.length > limit;
+			const pagePatients = limit !== undefined ? dbPatients.slice(0, limit) : dbPatients;
+			const lastPatient = pagePatients[pagePatients.length - 1];
+			const nextCursorUpdatedAt = hasMore && lastPatient ? lastPatient.updatedAt : null;
+			const nextCursorId = hasMore && lastPatient ? lastPatient.id : null;
+
+			if (limit !== undefined) {
+				reply.header("X-Has-More", String(hasMore));
+				if (nextCursorUpdatedAt && nextCursorId) {
+					reply.header("X-Next-Cursor-Updated-At", nextCursorUpdatedAt);
+					reply.header("X-Next-Cursor-Id", nextCursorId);
+				}
+			}
+
 			if (shouldStripMedicalData(request)) {
-				const stripped = stripDiagnosisPayload(dbPatients);
-				return stripped.map((patient) => patientSchema.parse(patient));
+				const stripped = stripDiagnosisPayload(pagePatients);
+				const items = stripped.map((patient) => patientSchema.parse(patient));
+				return wantsEnvelope
+					? { ok: true, items, hasMore, nextCursorUpdatedAt, nextCursorId }
+					: items;
 			}
 
 			await auditMedicalAccessFromRequest(request, {
 				organizationId: orgId,
 				action: "VIEW_PATIENT_LIST",
 				diagnosis: "Реестр пациентов клиники (152-ФЗ)",
-				metadata: { count: dbPatients.length },
+				metadata: { count: pagePatients.length },
 			});
 
-			return dbPatients.map((patient) => patientSchema.parse(patient));
+			const items = pagePatients.map((patient) => patientSchema.parse(patient));
+			return wantsEnvelope
+				? { ok: true, items, hasMore, nextCursorUpdatedAt, nextCursorId }
+				: items;
 		} catch (e) {
 			request.log.error({ err: e }, "[Patients] Error fetching from DB");
 			return reply.code(500).send({
@@ -361,12 +425,17 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
-		method: "PUT",
-		path: "/api/patients/:patientId",
-		permission: "patients.write",
-		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
-		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) => {
+	const handlePatientUpdate = async ({
+		organizationId: orgId,
+		runWriteTx,
+		request,
+		reply,
+	}: {
+		organizationId: string;
+		runWriteTx: <T>(fn: (tx: TenantDb) => Promise<T>) => Promise<T>;
+		request: FastifyRequest;
+		reply: FastifyReply;
+	}) => {
 		const targetPatientId = readPatientRouteParam(request.params, "patientId").trim();
 		if (
 			!targetPatientId ||
@@ -380,6 +449,22 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 				error: "PatientValidationError",
 				message: patientUpdateValidationMessage,
 			});
+		}
+
+		const expectedUpdatedAtRaw =
+			input.expectedUpdatedAt ??
+			readHeaderString(request.headers, "if-unmodified-since")?.trim() ??
+			undefined;
+		let expectedUpdatedAtMs: number | null = null;
+		if (expectedUpdatedAtRaw !== undefined && expectedUpdatedAtRaw.length > 0) {
+			const parsedMs = Date.parse(expectedUpdatedAtRaw);
+			if (Number.isNaN(parsedMs)) {
+				return reply.code(400).send({
+					error: "PatientValidationError",
+					message: "Некорректная отметка времени expectedUpdatedAt.",
+				});
+			}
+			expectedUpdatedAtMs = parsedMs;
 		}
 
 		const isAnonUpdate =
@@ -446,6 +531,25 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 					sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', ${orgId}::text, 'patient', ${targetPatientId}::text)))`,
 				);
 
+				if (expectedUpdatedAtMs !== null) {
+					const currentPatient = await getPatientByIdFromDb(
+						orgId,
+						targetPatientId,
+						tx,
+					);
+					if (!currentPatient) {
+						return { kind: "not_found" as const };
+					}
+					const currentMs = Date.parse(currentPatient.updatedAt);
+					if (Number.isFinite(currentMs) && currentMs !== expectedUpdatedAtMs) {
+						return {
+							kind: "conflict" as const,
+							serverEntity: patientSchema.parse(currentPatient),
+							serverUpdatedAt: currentPatient.updatedAt,
+						};
+					}
+				}
+
 				const candidatePatients = await queryPatientDuplicateCandidates(
 					orgId,
 					inputWithSnils,
@@ -468,6 +572,17 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 				return { kind: "ok" as const, patient };
 			});
 
+			if (txResult.kind === "conflict") {
+				return reply.code(409).send({
+					ok: false,
+					code: "CONFLICT",
+					error: "CONFLICT",
+					message:
+						"Карточка пациента была изменена другим пользователем. Обновите данные перед сохранением.",
+					serverEntity: txResult.serverEntity,
+					serverUpdatedAt: txResult.serverUpdatedAt,
+				});
+			}
 			if (txResult.kind === "duplicate") {
 				return sendPatientDuplicate(reply, txResult.duplicate);
 			}
@@ -494,6 +609,23 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 					"Не удалось сохранить изменения. Данные могли быть записаны — обновите карточку перед повторным вводом.",
 			});
 		}
-		},
+	};
+
+	defineStreamRoute(app, {
+		method: "PUT",
+		path: "/api/patients/:patientId",
+		permission: "patients.write",
+		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) =>
+			handlePatientUpdate({ organizationId: orgId ?? "", runWriteTx, request, reply }),
+	});
+
+	defineStreamRoute(app, {
+		method: "PATCH",
+		path: "/api/patients/:patientId",
+		permission: "patients.write",
+		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
+		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) =>
+			handlePatientUpdate({ organizationId: orgId ?? "", runWriteTx, request, reply }),
 	});
 }

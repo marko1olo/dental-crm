@@ -7,6 +7,8 @@ import {
 import type { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { defineStreamRoute } from "../core/routeFactories.js";
+import { withTenantReadCtx } from "../db/rls.js";
+import { isTrainingSandboxRecordInTx } from "../services/finance/trainingSandboxIsolation.js";
 import { mdlpDisposalService, mdlpQueueService } from "../services/mdlp/index.js";
 
 // ─── Input Validation Schemas ───────────────────────────────────────────────
@@ -220,6 +222,20 @@ export async function registerMdlpRoutes(
 		}
 
 		try {
+			const isSandbox = await withTenantReadCtx(orgId, (tx) =>
+				isTrainingSandboxRecordInTx(tx, orgId, {
+					patientId: parsedBody.data.patientId,
+					visitId: parsedBody.data.visitId,
+				}),
+			);
+			if (isSandbox) {
+				return reply.status(403).send({
+					success: false,
+					error: "TrainingSandboxBlocked",
+					message: "Учебная карточка песочницы не подлежит выбытию в системе маркировки МДЛП.",
+				});
+			}
+
 			const disposePayload = {
 				...parsedBody.data,
 				costRub: parsedBody.data.costRub ?? null,
@@ -262,6 +278,36 @@ export async function registerMdlpRoutes(
 		}
 
 		try {
+			const batchTargets: Array<{
+				patientId?: string | null | undefined;
+				visitId?: string | null | undefined;
+			}> = [
+				{
+					patientId: parsedBody.data.patientId,
+					visitId: parsedBody.data.visitId,
+				},
+				...(parsedBody.data.items ?? []).map((item) => ({
+					patientId: item.patientId ?? parsedBody.data.patientId,
+					visitId: item.visitId ?? parsedBody.data.visitId,
+				})),
+			];
+			const isSandbox = await withTenantReadCtx(orgId, async (tx) => {
+				for (const target of batchTargets) {
+					if (!target.patientId && !target.visitId) continue;
+					if (await isTrainingSandboxRecordInTx(tx, orgId, target)) {
+						return true;
+					}
+				}
+				return false;
+			});
+			if (isSandbox) {
+				return reply.status(403).send({
+					success: false,
+					error: "TrainingSandboxBlocked",
+					message: "Учебная карточка песочницы не подлежит пакетному выбытию в МДЛП.",
+				});
+			}
+
 			const batchPayload = {
 				...parsedBody.data,
 				items: parsedBody.data.items?.map((item) => ({

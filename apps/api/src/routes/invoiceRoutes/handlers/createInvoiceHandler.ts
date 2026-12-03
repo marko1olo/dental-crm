@@ -389,6 +389,7 @@ export async function handleCreateInvoice(
 			totalAmountKopecks: Number(finalNetKopecks),
 			status: invoiceStatus,
 			issuedAt: now.toISOString(),
+			updatedAt: now.toISOString(),
 			createdAt: now.toISOString(),
 			items: returnedItems,
 		},

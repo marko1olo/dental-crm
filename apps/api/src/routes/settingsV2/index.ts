@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { registerAuditRollbackRoutes } from "./auditRollbackRoutes.js";
+import { registerConnectionTestersRoutes } from "./connectionTestersRoutes.js";
 import { registerResolvedAndBatchRoutes } from "./resolvedAndBatchRoutes.js";
 import { registerSecretsVaultRoutes } from "./secretsVaultRoutes.js";
 import { registerWorkstationsRoutes } from "./workstationsRoutes.js";
@@ -9,4 +10,5 @@ export function registerSettingsV2Routes(app: FastifyInstance): void {
 	registerSecretsVaultRoutes(app);
 	registerAuditRollbackRoutes(app);
 	registerWorkstationsRoutes(app);
+	registerConnectionTestersRoutes(app);
 }

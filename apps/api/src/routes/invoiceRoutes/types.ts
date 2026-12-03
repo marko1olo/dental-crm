@@ -107,8 +107,39 @@ export const invoiceListQuerySchema = z
 		patientId: z.string().uuid().optional(),
 		status: z.string().optional(),
 		limit: z.coerce.number().int().min(1).max(500).optional().default(100),
+		cursorUpdatedAt: z.string().trim().min(1).max(80).optional(),
+		cursorId: z.string().uuid().optional(),
+		sortBy: z.enum(["createdAt", "updatedAt"]).optional(),
+	})
+	.strict()
+	.superRefine((val, ctx) => {
+		const hasTs = val.cursorUpdatedAt !== undefined;
+		const hasId = val.cursorId !== undefined;
+		if (hasTs !== hasId) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				message: "cursorUpdatedAt и cursorId должны передаваться вместе.",
+			});
+		}
+		if (hasTs && val.cursorUpdatedAt && Number.isNaN(Date.parse(val.cursorUpdatedAt))) {
+			ctx.addIssue({
+				code: z.ZodIssueCode.custom,
+				path: ["cursorUpdatedAt"],
+				message: "Некорректный формат даты cursorUpdatedAt.",
+			});
+		}
+	});
+
+export const updateInvoiceSchema = z
+	.object({
+		status: z.enum(["draft", "issued", "cancelled", "voided"]).optional(),
+		visitId: z.string().uuid().nullable().optional(),
+		totalPriceKopecks: z.number().int().nonnegative().optional(),
+		expectedUpdatedAt: z.string().trim().min(1).max(80).optional(),
 	})
 	.strict();
+
+export type UpdateInvoiceInput = z.infer<typeof updateInvoiceSchema>;
 
 export const createInvoiceItemSchema = z.object({
 	serviceId: z.string().optional().nullable(),

@@ -6,6 +6,7 @@ import {
 } from "@dental/shared";
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { buildDescTimestampIdKeysetCondition } from "../../../db/keysetPagination.js";
 import { requireClinicalReadContext } from "../../../security/tenantContext.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { invoiceItems, patientInvoices, payments } from "../../../db/schema/billing.js";
@@ -28,7 +29,18 @@ export async function handleListInvoices(request: FastifyRequest, reply: Fastify
 			details: parsedQuery.error.issues,
 		});
 	}
-	const { patientId, status, limit = 100 } = parsedQuery.data;
+	const { patientId, status, limit = 100, cursorUpdatedAt, cursorId, sortBy } = parsedQuery.data;
+	const parsedCursorTs = cursorUpdatedAt ? new Date(cursorUpdatedAt) : null;
+	const useUpdatedAtKeyset =
+		(parsedCursorTs !== null && Boolean(cursorId)) || sortBy === "updatedAt";
+	const keysetCondition =
+		parsedCursorTs && cursorId
+			? buildDescTimestampIdKeysetCondition(
+					patientInvoices.updatedAt,
+					patientInvoices.id,
+					{ ts: parsedCursorTs, id: cursorId },
+				)
+			: undefined;
 
 	const statusCondition = status
 		? status === "pending" || status === "unpaid"
@@ -36,7 +48,7 @@ export async function handleListInvoices(request: FastifyRequest, reply: Fastify
 			: eq(patientInvoices.status, status)
 		: sql`TRUE`;
 
-	const { invoiceRows, rawItems, paidRows, incomeOps, orgCashBoxes } = await withTenantReadCtx(orgId, async (tx) => {
+	const { invoiceRows: rawFetchedRows, rawItems, paidRows, incomeOps, orgCashBoxes } = await withTenantReadCtx(orgId, async (tx) => {
 		const invRows = await tx
 			.select({
 				id: patientInvoices.id,
@@ -47,6 +59,7 @@ export async function handleListInvoices(request: FastifyRequest, reply: Fastify
 				status: patientInvoices.status,
 				issuedAt: patientInvoices.issuedAt,
 				paidAt: patientInvoices.paidAt,
+				updatedAt: patientInvoices.updatedAt,
 				createdAt: patientInvoices.createdAt,
 				patientName: patients.fullName,
 				patientPhone: patients.phone,
@@ -58,14 +71,20 @@ export async function handleListInvoices(request: FastifyRequest, reply: Fastify
 					eq(patientInvoices.organizationId, orgId),
 					patientId ? eq(patientInvoices.patientId, patientId) : sql`TRUE`,
 					statusCondition,
+					keysetCondition ?? sql`TRUE`,
 				),
 			)
-			.orderBy(desc(patientInvoices.createdAt))
-			.limit(limit);
+			.orderBy(
+				...(useUpdatedAtKeyset
+					? [desc(patientInvoices.updatedAt), desc(patientInvoices.id)]
+					: [desc(patientInvoices.createdAt), desc(patientInvoices.id)]),
+			)
+			.limit(limit + 1);
 
-		const invoiceIds = invRows.map((inv) => inv.id);
+		const pageRows = invRows.slice(0, limit);
+		const invoiceIds = pageRows.map((inv) => inv.id);
 		const visitIds = Array.from(
-			new Set(invRows.map((inv) => inv.visitId).filter((v): v is string => Boolean(v))),
+			new Set(pageRows.map((inv) => inv.visitId).filter((v): v is string => Boolean(v))),
 		);
 
 		const invItems =
@@ -184,7 +203,8 @@ export async function handleListInvoices(request: FastifyRequest, reply: Fastify
 
 	const items = rawItems.map(projectInvoiceItem);
 
-	const invoices = invoiceRows.map((inv) => {
+	const pageInvoiceRows = rawFetchedRows.slice(0, limit);
+	const invoices = pageInvoiceRows.map((inv) => {
 		const totalAmountKopecks = Number(inv.totalPriceKopecks ?? 0);
 		const matchingPayments = paidRows.filter(
 			(p) =>
@@ -238,11 +258,31 @@ export async function handleListInvoices(request: FastifyRequest, reply: Fastify
 			status: inv.status,
 			issuedAt: inv.issuedAt?.toISOString() || null,
 			paidAt: inv.paidAt?.toISOString() || null,
+			updatedAt: inv.updatedAt.toISOString(),
 			createdAt: inv.createdAt?.toISOString() || new Date().toISOString(),
 			date: inv.createdAt ? new Date(inv.createdAt).toLocaleDateString("ru-RU") : new Date().toLocaleDateString("ru-RU"),
 			items: matchingItems,
 		};
 	});
 
-	return reply.code(200).send({ success: true, data: invoices, invoices, items });
+	const hasMore = rawFetchedRows.length > limit;
+	const lastInvoice = invoices[invoices.length - 1];
+	const nextCursorUpdatedAt = hasMore && lastInvoice ? lastInvoice.updatedAt : null;
+	const nextCursorId = hasMore && lastInvoice ? lastInvoice.id : null;
+
+	reply.header("X-Has-More", String(hasMore));
+	if (nextCursorUpdatedAt && nextCursorId) {
+		reply.header("X-Next-Cursor-Updated-At", nextCursorUpdatedAt);
+		reply.header("X-Next-Cursor-Id", nextCursorId);
+	}
+
+	return reply.code(200).send({
+		success: true,
+		data: invoices,
+		invoices,
+		items,
+		hasMore,
+		nextCursorUpdatedAt,
+		nextCursorId,
+	});
 }

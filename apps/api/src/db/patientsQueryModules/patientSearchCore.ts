@@ -292,12 +292,25 @@ export async function getPatientsFromDb(
 				return Boolean(nameMatch || phoneMatch || emailMatch || birthMatch || snilsMatch || omsMatch || cardMatch);
 			});
 		}
+		const useUpdatedAtOrder =
+			Boolean(options.updatedAtCursor) || options.sortBy === "updatedAt";
 		list = [...list].sort((a, b) => {
-			const tsDiff = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+			const aTs = useUpdatedAtOrder ? a.updatedAt : a.createdAt;
+			const bTs = useUpdatedAtOrder ? b.updatedAt : b.createdAt;
+			const tsDiff = new Date(bTs).getTime() - new Date(aTs).getTime();
 			if (tsDiff !== 0) return tsDiff;
 			return b.id.localeCompare(a.id);
 		});
-		if (options.cursor) {
+		if (options.updatedAtCursor) {
+			const cursorMs = new Date(options.updatedAtCursor.updatedAt).getTime();
+			if (!Number.isNaN(cursorMs)) {
+				const cursorId = options.updatedAtCursor.id;
+				list = list.filter((p) => {
+					const rowMs = new Date(p.updatedAt).getTime();
+					return rowMs < cursorMs || (rowMs === cursorMs && p.id < cursorId);
+				});
+			}
+		} else if (options.cursor) {
 			const cursorMs = new Date(options.cursor.createdAt).getTime();
 			if (!Number.isNaN(cursorMs)) {
 				const cursorId = options.cursor.id;
@@ -318,7 +331,22 @@ export async function getPatientsFromDb(
 		if (!options.includeMerged) {
 			conditions.push(isNull(schema.patients.mergedIntoPatientId));
 		}
-		if (options.cursor) {
+		if (options.updatedAtCursor) {
+			const cursorTs =
+				options.updatedAtCursor.updatedAt instanceof Date
+					? options.updatedAtCursor.updatedAt
+					: new Date(options.updatedAtCursor.updatedAt);
+			if (!Number.isNaN(cursorTs.getTime())) {
+				const cursorCond = buildDescTimestampIdKeysetCondition(
+					schema.patients.updatedAt,
+					schema.patients.id,
+					{ ts: cursorTs, id: options.updatedAtCursor.id },
+				);
+				if (cursorCond) {
+					conditions.push(cursorCond);
+				}
+			}
+		} else if (options.cursor) {
 			const cursorTs =
 				options.cursor.createdAt instanceof Date
 					? options.cursor.createdAt
@@ -375,11 +403,18 @@ export async function getPatientsFromDb(
 			.where(whereClause)
 			.$dynamic();
 
-		if (options.limit !== undefined || options.search || options.cursor) {
-			ptsQuery = ptsQuery.orderBy(
-				desc(schema.patients.createdAt),
-				desc(schema.patients.id),
-			);
+		const sortByUpdatedAt =
+			Boolean(options.updatedAtCursor) || options.sortBy === "updatedAt";
+		if (options.limit !== undefined || options.search || options.cursor || options.updatedAtCursor || sortByUpdatedAt) {
+			ptsQuery = sortByUpdatedAt
+				? ptsQuery.orderBy(
+						desc(schema.patients.updatedAt),
+						desc(schema.patients.id),
+					)
+				: ptsQuery.orderBy(
+						desc(schema.patients.createdAt),
+						desc(schema.patients.id),
+					);
 		}
 		if (options.limit !== undefined && options.limit > 0) {
 			ptsQuery = ptsQuery.limit(options.limit);

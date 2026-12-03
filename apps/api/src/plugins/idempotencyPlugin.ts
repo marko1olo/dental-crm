@@ -109,6 +109,7 @@ export const DEFAULT_IDEMPOTENCY_EXEMPT_PATHS: RegExp[] = [
 	/^\/api\/sbp\/webhook$/,
 	/^\/api\/billing\/sbp\/webhook$/,
 	/^\/api\/fiscal\/validate$/,
+	/^\/api\/settings\/v2\/test-connection\/[^/]+$/,
 	/^\/api\/sync\/(?:gateway|push|pull|mesh\/exchange)$/,
 ];
 

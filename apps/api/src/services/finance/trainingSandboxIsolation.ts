@@ -12,6 +12,7 @@ import type { TenantDb } from "../../db/rls.js";
 import {
 	appointments,
 	cashOperations,
+	egiszOutbox,
 	fiscalReceiptQueue,
 	inventoryTransactions,
 	labOrders,
@@ -91,8 +92,15 @@ export function isNotSandboxFiscalQueueSql(): SQL {
 	)`;
 }
 
+export function isNotSandboxEgiszOutboxSql(): SQL {
+	return sql`(
+		(${egiszOutbox.patientId} is null or not exists (select 1 from patients p_sb where p_sb.id = ${egiszOutbox.patientId} and p_sb.is_training_sandbox = true))
+		and (${egiszOutbox.visitId} is null or not exists (select 1 from visits v_sb where v_sb.id = ${egiszOutbox.visitId} and v_sb.is_training_sandbox = true))
+	)`;
+}
+
 export async function isTrainingSandboxRecordInTx(
-	tx: TenantDb,
+	tx: Pick<TenantDb, "select">,
 	orgId: string,
 	target: {
 		patientId?: string | null | undefined;

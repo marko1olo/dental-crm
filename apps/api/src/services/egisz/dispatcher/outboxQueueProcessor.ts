@@ -32,6 +32,7 @@ import { processOutboxRow } from "./outboxRowSender.js";
 import { resolveN3HealthConfig } from "../../../routes/egisz/n3/n3Config.js";
 import { calculateEgiszRetryDelayMs } from "./egiszGatewayClient.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
+import { isNotSandboxEgiszOutboxSql } from "../../finance/trainingSandboxIsolation.js";
 
 const logger = createApiLogger("egiszOutboxDispatcher");
 
@@ -327,6 +328,7 @@ export class EgiszOutboxDispatcher {
 						inArray(egiszOutbox.status, ["queued", "ready_for_dispatch", "failed"]),
 						or(isNull(egiszOutbox.nextAttemptAt), lte(egiszOutbox.nextAttemptAt, claimNow)),
 						sql`${egiszOutbox.attempts} < ${egiszOutbox.maxAttempts}`,
+						isNotSandboxEgiszOutboxSql(),
 					),
 				)
 				.orderBy(asc(egiszOutbox.nextAttemptAt), asc(egiszOutbox.createdAt))

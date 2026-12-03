@@ -149,6 +149,7 @@ export async function handleGetInvoiceById(
 				fiscalReceiptId: actualFiscalReceiptNumber,
 				patientId: invoiceRow.patientId,
 				visitId: invoiceRow.visitId,
+				updatedAt: invoiceRow.updatedAt.toISOString(),
 				createdAt: invoiceRow.createdAt.toISOString(),
 				items,
 			};

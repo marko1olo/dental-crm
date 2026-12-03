@@ -795,7 +795,7 @@ flowchart TD
   - `apps/api/src/security/{unifiedAuthPerimeter.ts,identity.ts,medicalSecrecyWarden.ts,bypass.ts,permissionsModules/permissionGuards.ts}`
   - `apps/api/src/accessGuard.ts`, `apps/api/src/serverModules/corsAndSecurity.ts`
   - Все 70 файлов сырых маршрутов (`340` роутов) + пакетный перевод `651` `defineStreamRoute(public)` (разбивается на 4–5 субагентов по доменным папкам: `auth/staff/telephony/messengers` [Batch 1], `cashbox/fiscal`, `imaging/dicomweb`, `clinical/patients/settings`, `audit/sync/onboarding`).
-  - Контракты поддержки `F1`/`F3`/`F10`: лёгкий `GET /api/bootstrap` (`<15 KB`), keyset `(updated_at, id)` на `/api/patients` & `/api/invoices`, честный `409 Conflict { serverEntity, serverUpdatedAt }`, `GET /api/catalogs/*` с `ETag` (304), `GET/PATCH /api/settings/branding`, `POST /api/pricelist/bulk-adjust`.
+  - Контракты поддержки `F1`/`F3`/`F10`: лёгкий `GET /api/bootstrap` (`<15 KB` ✅ DONE `bootstrapRoutes.ts`), keyset `(updated_at, id)` на `/api/patients` & `/api/invoices` (✅ DONE), честный `409 Conflict { serverEntity, serverUpdatedAt }` (✅ DONE), `GET /api/catalogs/*` с `ETag` (304) (✅ DONE `catalogsRoutes.ts`), `GET/PATCH /api/settings/branding`, `POST /api/pricelist/bulk-adjust`.
 - **Точный порядок шагов:**
   1. Устранить уязвимость `accessGuard.ts` (`owner -> superadmin`) и убрать `x-dente-admin-secret` из `corsAndSecurity.ts` (**`✅ DONE B2 Phase 1`**).
   2. Оптимизировать `medicalSecrecyWarden.ts` через `WeakSet<FastifyRequest>`, консолидировать dev-секреты в `security/bypass.ts`, добавить `isMedicalWorker` для `owner` (**`✅ DONE B2 Phase 1`**).

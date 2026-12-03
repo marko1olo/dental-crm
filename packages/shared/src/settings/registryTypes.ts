@@ -232,9 +232,18 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionMeta[] = [
 	},
 ] as const;
 
+export const connectionTestStatusSchema = z.enum([
+	"ok",
+	"not_configured",
+	"offline",
+	"error",
+]);
+export type ConnectionTestStatus = z.infer<typeof connectionTestStatusSchema>;
+
 export const connectionTestResultSchema = z
 	.object({
 		ok: z.boolean(),
+		status: connectionTestStatusSchema.optional(),
 		latencyMs: z.number().int().nonnegative(),
 		checkedAt: z.string(),
 		summaryRu: z.string(),
