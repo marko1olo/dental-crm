@@ -115,6 +115,7 @@ import { registerLanNetworkRoutes } from "../routes/lanNetwork.js";
 import { registerYandexCalendarRoutes } from "../routes/yandexCalendar.js";
 import { registerWarrantyRoutes } from "../routes/warranty/index.js";
 import { registerShiftRoutes } from "../routes/shifts/index.js";
+import { registerLicensingRoutes } from "../routes/licensingRoutes.js";
 
 /**
  * Регистрация всех доменных групп маршрутов Dente API.
@@ -310,4 +311,7 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 
 	// Смена врача и авто-закрытие по расписанию (Mandates 8e, 8n)
 	await registerShiftRoutes(app);
+
+	// SaaS подписки и офлайн-лицензирование Ed25519 (без блокировки врачебной работы и кассы)
+	await registerLicensingRoutes(app);
 }

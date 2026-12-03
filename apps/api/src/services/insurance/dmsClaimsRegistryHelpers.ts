@@ -1,0 +1,342 @@
+import {
+	computeDmsRegistryReconciliationSummary,
+	type DmsBillingRegistryStatus,
+	type DmsRegistryClinicInfo,
+	type DmsRegistryData,
+	type DmsRegistryInsuranceCompanyInfo,
+	type DmsRegistryReconciliationSummary,
+	type DmsRegistryRecord,
+	formatDateKeyInTimeZone,
+	generateDmsAcceptanceActA4Html,
+	generateDmsRegistryCsv,
+	generateDmsRegistryXml,
+	resolveValidIanaTimeZone,
+} from "@dental/shared";
+import { and, eq } from "drizzle-orm";
+import type { TenantDb } from "../../db/client.js";
+import {
+	clinics,
+	type DmsBillingRegistryRow,
+	type DmsRegistryItemRow,
+	insuranceContracts,
+	organizations,
+} from "../../db/schema.js";
+import { clinicTimeZone } from "../reports/managerReports/timezone.js";
+
+export class DmsClaimsRegistryError extends Error {
+	constructor(
+		public readonly statusCode: 400 | 404 | 409,
+		public readonly code: string,
+		message: string,
+	) {
+		super(message);
+		this.name = "DmsClaimsRegistryError";
+	}
+}
+
+export interface SerializedDmsBillingRegistry {
+	readonly id: string;
+	readonly organizationId: string;
+	readonly clinicId: string | null;
+	readonly contractId: string | null;
+	readonly insurerKey: string;
+	readonly insurerName: string;
+	readonly insurerInn: string;
+	readonly registryNumber: string;
+	readonly periodStart: string;
+	readonly periodEnd: string;
+	readonly status: DmsBillingRegistryStatus;
+	readonly itemsCount: number;
+	readonly totalGrossKopecks: number;
+	readonly totalPatientPaidKopecks: number;
+	readonly totalInsurerClaimedKopecks: number;
+	readonly totalMeeDeductedKopecks: number;
+	readonly totalInsurerAcceptedKopecks: number;
+	readonly totalPaidKopecks: number;
+	readonly bankStatementId: string | null;
+	readonly bankStatementTxId: string | null;
+	readonly paymentOrderNumber: string | null;
+	readonly paymentReceivedAt: string | null;
+	readonly reconciliationActNumber: string | null;
+	readonly reconciliationActDate: string | null;
+	readonly reconciliationNotes: string;
+	readonly submittedAt: string | null;
+	readonly reconciledAt: string | null;
+	readonly createdByUserId: string | null;
+	readonly createdAt: string;
+	readonly updatedAt: string;
+}
+
+export interface SerializedDmsRegistryItem {
+	readonly id: string;
+	readonly organizationId: string;
+	readonly registryId: string;
+	readonly patientId: string | null;
+	readonly treatmentItemId: string | null;
+	readonly invoiceId: string | null;
+	readonly guaranteeLetterId: string | null;
+	readonly doctorUserId: string | null;
+	readonly sourceKey: string;
+	readonly serviceDate: string;
+	readonly patientFullName: string;
+	readonly policyNumber: string;
+	readonly letterNumber: string;
+	readonly serviceCode804n: string;
+	readonly serviceName: string;
+	readonly diagnosisMkb10: string;
+	readonly toothCode: string | null;
+	readonly quantity: number;
+	readonly unitPriceKopecks: number;
+	readonly totalGrossKopecks: number;
+	readonly patientPaidKopecks: number;
+	readonly insurerClaimedKopecks: number;
+	readonly meeDeductedKopecks: number;
+	readonly insurerAcceptedKopecks: number;
+	readonly status: DmsRegistryItemRow["status"];
+	readonly meeDefectCode: DmsRegistryItemRow["meeDefectCode"];
+	readonly meeDefectReason: string;
+	readonly meeRecordedAt: string | null;
+	readonly createdAt: string;
+	readonly updatedAt: string;
+}
+
+export interface DmsBillingRegistryDetailResult {
+	readonly registry: SerializedDmsBillingRegistry;
+	readonly items: readonly SerializedDmsRegistryItem[];
+	readonly reconciliation: DmsRegistryReconciliationSummary;
+}
+
+export function serializeDmsBillingRegistry(
+	row: DmsBillingRegistryRow,
+): SerializedDmsBillingRegistry {
+	return {
+		id: row.id,
+		organizationId: row.organizationId,
+		clinicId: row.clinicId ?? null,
+		contractId: row.contractId ?? null,
+		insurerKey: row.insurerKey,
+		insurerName: row.insurerName,
+		insurerInn: row.insurerInn,
+		registryNumber: row.registryNumber,
+		periodStart: row.periodStart,
+		periodEnd: row.periodEnd,
+		status: row.status,
+		itemsCount: row.itemsCount,
+		totalGrossKopecks: Number(row.totalGrossKopecks),
+		totalPatientPaidKopecks: Number(row.totalPatientPaidKopecks),
+		totalInsurerClaimedKopecks: Number(row.totalInsurerClaimedKopecks),
+		totalMeeDeductedKopecks: Number(row.totalMeeDeductedKopecks),
+		totalInsurerAcceptedKopecks: Number(row.totalInsurerAcceptedKopecks),
+		totalPaidKopecks: Number(row.totalPaidKopecks),
+		bankStatementId: row.bankStatementId ?? null,
+		bankStatementTxId: row.bankStatementTxId ?? null,
+		paymentOrderNumber: row.paymentOrderNumber ?? null,
+		paymentReceivedAt: row.paymentReceivedAt
+			? row.paymentReceivedAt.toISOString()
+			: null,
+		reconciliationActNumber: row.reconciliationActNumber ?? null,
+		reconciliationActDate: row.reconciliationActDate ?? null,
+		reconciliationNotes: row.reconciliationNotes,
+		submittedAt: row.submittedAt ? row.submittedAt.toISOString() : null,
+		reconciledAt: row.reconciledAt ? row.reconciledAt.toISOString() : null,
+		createdByUserId: row.createdByUserId ?? null,
+		createdAt: row.createdAt.toISOString(),
+		updatedAt: row.updatedAt.toISOString(),
+	};
+}
+
+export function serializeDmsRegistryItem(
+	row: DmsRegistryItemRow,
+): SerializedDmsRegistryItem {
+	return {
+		id: row.id,
+		organizationId: row.organizationId,
+		registryId: row.registryId,
+		patientId: row.patientId ?? null,
+		treatmentItemId: row.treatmentItemId ?? null,
+		invoiceId: row.invoiceId ?? null,
+		guaranteeLetterId: row.guaranteeLetterId ?? null,
+		doctorUserId: row.doctorUserId ?? null,
+		sourceKey: row.sourceKey,
+		serviceDate: row.serviceDate,
+		patientFullName: row.patientFullName,
+		policyNumber: row.policyNumber,
+		letterNumber: row.letterNumber,
+		serviceCode804n: row.serviceCode804n,
+		serviceName: row.serviceName,
+		diagnosisMkb10: row.diagnosisMkb10,
+		toothCode: row.toothCode ?? null,
+		quantity: row.quantity,
+		unitPriceKopecks: Number(row.unitPriceKopecks),
+		totalGrossKopecks: Number(row.totalGrossKopecks),
+		patientPaidKopecks: Number(row.patientPaidKopecks),
+		insurerClaimedKopecks: Number(row.insurerClaimedKopecks),
+		meeDeductedKopecks: Number(row.meeDeductedKopecks),
+		insurerAcceptedKopecks: Number(row.insurerAcceptedKopecks),
+		status: row.status,
+		meeDefectCode: row.meeDefectCode,
+		meeDefectReason: row.meeDefectReason,
+		meeRecordedAt: row.meeRecordedAt ? row.meeRecordedAt.toISOString() : null,
+		createdAt: row.createdAt.toISOString(),
+		updatedAt: row.updatedAt.toISOString(),
+	};
+}
+
+export function buildSummaryFromItems(
+	items: readonly DmsRegistryItemRow[],
+	totalPaidKopecks: number,
+): DmsRegistryReconciliationSummary {
+	return computeDmsRegistryReconciliationSummary(
+		items.map((item) => ({
+			totalGrossKopecks: Number(item.totalGrossKopecks),
+			patientPaidKopecks: Number(item.patientPaidKopecks),
+			insurerClaimedKopecks: Number(item.insurerClaimedKopecks),
+			meeDeductedKopecks: Number(item.meeDeductedKopecks),
+		})),
+		totalPaidKopecks,
+	);
+}
+
+export async function renderDmsRegistryExport(
+	tx: TenantDb,
+	orgId: string,
+	registry: DmsBillingRegistryRow,
+	items: readonly DmsRegistryItemRow[],
+	format: "xml" | "csv" | "act_html",
+): Promise<{ contentType: string; filename: string; body: string }> {
+	const [[orgRow], [clinicRow], tz] = await Promise.all([
+		tx
+			.select()
+			.from(organizations)
+			.where(eq(organizations.id, orgId))
+			.limit(1),
+		tx
+			.select()
+			.from(clinics)
+			.where(
+				registry.clinicId
+					? and(
+							eq(clinics.id, registry.clinicId),
+							eq(clinics.organizationId, orgId),
+						)
+					: eq(clinics.organizationId, orgId),
+			)
+			.limit(1),
+		clinicTimeZone(orgId, tx),
+	]);
+
+	let contractRow: typeof insuranceContracts.$inferSelect | undefined;
+	if (registry.contractId) {
+		const [found] = await tx
+			.select()
+			.from(insuranceContracts)
+			.where(
+				and(
+					eq(insuranceContracts.id, registry.contractId),
+					eq(insuranceContracts.organizationId, orgId),
+				),
+			)
+			.limit(1);
+		contractRow = found;
+	}
+
+	const validTz = resolveValidIanaTimeZone(tz);
+	const clinicInfo: DmsRegistryClinicInfo = {
+		nameRu: orgRow?.name || clinicRow?.name || "Стоматологическая клиника",
+		inn: orgRow?.inn || "0000000000",
+		kpp: orgRow?.kpp || clinicRow?.kpp || "",
+		ogrn: orgRow?.ogrn || "0000000000000",
+		addressRu: clinicRow?.address || orgRow?.legalAddress || "Не указан",
+		phone: clinicRow?.phone || orgRow?.website || "Не указан",
+		...(orgRow?.email ? { email: orgRow.email } : {}),
+		medicalLicenseNumber: orgRow?.medicalLicenseNumber || "Не указана",
+		chiefDoctorNameRu: orgRow?.signatoryName || "Главный врач",
+		chiefAccountantNameRu: orgRow?.signatoryName || "Главный бухгалтер",
+	};
+
+	const contractDate = contractRow?.createdAt
+		? formatDateKeyInTimeZone(contractRow.createdAt, validTz)
+		: registry.periodStart;
+
+	const insuranceCompany: DmsRegistryInsuranceCompanyInfo = {
+		companyId: registry.contractId || registry.insurerKey,
+		nameRu: registry.insurerName,
+		inn: registry.insurerInn || "0000000000",
+		contractNumber: registry.contractId
+			? `ДМС-${registry.contractId.slice(0, 8).toUpperCase()}`
+			: "Б/Н",
+		contractDate,
+	};
+
+	const records: DmsRegistryRecord[] = items.map((item) => {
+		const grossKop = Number(item.totalGrossKopecks);
+		const patKop = Number(item.patientPaidKopecks);
+		const acceptedKop = Number(item.insurerAcceptedKopecks);
+		const toothNum = item.toothCode
+			? Number(item.toothCode.replace(/\D/g, ""))
+			: undefined;
+		const franchisePercent =
+			grossKop > 0
+				? Number(
+						(BigInt(patKop) * 100n + BigInt(grossKop) / 2n) /
+							BigInt(grossKop),
+					)
+				: 0;
+
+		return {
+			recordId: item.id,
+			serviceDate: item.serviceDate,
+			patientFullName: item.patientFullName,
+			patientBirthDate: "",
+			patientGender: "М",
+			policyNumber: item.policyNumber || "—",
+			guaranteeLetterNumber: item.letterNumber || "—",
+			icd10Code: item.diagnosisMkb10 || "K02.9",
+			icd10DescriptionRu: item.diagnosisMkb10 || "Стоматологическое лечение",
+			...(toothNum && toothNum > 0 ? { toothNumberFdi: toothNum } : {}),
+			serviceCode804n: item.serviceCode804n || "A16.07.002",
+			serviceNameRu: item.serviceName,
+			doctorFullName: "Врач-стоматолог",
+			quantity: item.quantity,
+			unitPriceKopecks: Number(item.unitPriceKopecks),
+			totalGrossKopecks: grossKop,
+			franchisePercent,
+			patientPaidKopecks: patKop,
+			insurerClaimKopecks: acceptedKop,
+		};
+	});
+
+	const registryDate =
+		registry.reconciliationActDate ||
+		formatDateKeyInTimeZone(registry.createdAt, validTz);
+
+	const registryData: DmsRegistryData = {
+		registryNumber: registry.registryNumber,
+		registryDate,
+		periodStart: registry.periodStart,
+		periodEnd: registry.periodEnd,
+		clinic: clinicInfo,
+		insuranceCompany,
+		records,
+	};
+
+	if (format === "xml") {
+		return {
+			contentType: "application/xml; charset=utf-8",
+			filename: `${registry.registryNumber}.xml`,
+			body: generateDmsRegistryXml(registryData),
+		};
+	}
+	if (format === "csv") {
+		return {
+			contentType: "text/csv; charset=utf-8",
+			filename: `${registry.registryNumber}.csv`,
+			body: generateDmsRegistryCsv(registryData),
+		};
+	}
+	return {
+		contentType: "text/html; charset=utf-8",
+		filename: `${registry.registryNumber}-act.html`,
+		body: generateDmsAcceptanceActA4Html(registryData),
+	};
+}

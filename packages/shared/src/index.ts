@@ -332,4 +332,5 @@ export {
 } from "./schemas/installmentAndLabOrderSchemas.js";
 export * from "./navigation/workspaceRoutes.js";
 export * from "./settings/index.js";
+export * from "./licensing/index.js";
 

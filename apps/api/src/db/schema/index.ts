@@ -30,3 +30,5 @@ export * from "./hardware.js";
 export * from "./settingsV2.js";
 export * from "./integrations/medflexSchema.js";
 export * from "./aiOps.js";
+export * from "./dmsClaimsRegistry.js";
+export * from "./licensing.js";

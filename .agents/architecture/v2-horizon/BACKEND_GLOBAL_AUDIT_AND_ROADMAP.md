@@ -922,22 +922,22 @@ flowchart TD
 
 ---
 
-#### Волна B8 — Коммерческая экосистема: ДМС-реестры, Hybrid Cloud Edge Relay, SaaS Licensing и OpenAPI 3.1 SDK [Tier 3 / P2 — Подволна CloudRelay/SAX/OpenAPI ✅ DONE `03.12.2026`]
-- **Связанные дефекты:** `FIN-4` (ДМС реестры и акты сверки — *остаётся*), `CloudRelay` Base64 OOM + нет серверной части (`✅ DONE`), `SaaS Control Plane / Licensing` (*остаётся*), `API Surface -> OpenAPI 3.1` (`✅ генерируется SDK`), `CommerceML XML regex -> SAX` (`✅ DONE`).
+#### Волна B8 — Коммерческая экосистема: ДМС-реестры, Hybrid Cloud Edge Relay, SaaS Licensing и OpenAPI 3.1 SDK [Tier 3 / P2 — `CloudRelay/SAX/OpenAPI` + `DmsClaimsRegistry/Licensing` ✅ DONE `03.12.2026`; остаётся финальная уборка `/api/v1` дублей]
+- **Связанные дефекты:** `FIN-4` (ДМС реестры и акты сверки — ✅ DONE), `CloudRelay` Base64 OOM + нет серверной части (`✅ DONE`), `SaaS Control Plane / Licensing` (✅ DONE), `API Surface -> OpenAPI 3.1` (`✅ генерируется SDK`), `CommerceML XML regex -> SAX` (`✅ DONE`).
 - **Граница владения файлами:**
   - ✅ `apps/cloud-relay/` + `apps/api/src/services/cloudRelayClient.ts` (`DCR1` `64 KiB` streaming + Ed25519)
-  - ⏳ `apps/api/src/db/schema/licensing.ts`, `apps/api/src/services/licensing/*`, `apps/api/src/routes/insuranceRoutes/dmsRegistries/*` *(ждут финала `DDL 0314` / `B7`)*
+  - ✅ `apps/api/drizzle/0315_b8_dms_claims_and_licensing.sql`, `apps/api/src/db/schema/{licensing,dmsClaimsRegistry}.ts`, `apps/api/src/services/licensing/*`, `apps/api/src/services/insurance/dmsClaimsRegistry*.ts`, `apps/api/src/routes/licensingRoutes.ts`, `apps/api/src/routes/insuranceRoutes/dmsRegistries/*`
   - ✅ `apps/api/src/routes/commerceMl.ts` (переведён на потоковый `sax`)
   - ✅ `scripts/generate-openapi.mjs` (`openapi.generated.json`) + `packages/shared/src/apiClient/*` (`@dental/shared/api-client`).
 - **Точный порядок шагов:**
-  1. ⏳ Спроектировать и реализовать `DmsClaimsRegistry` (`dms_billing_registries` + `dms_registry_items` + дефектура МЭЭ + привязка выписок).
+  1. ✅ Спроектирован и реализован `DmsClaimsRegistry` (`dms_billing_registries` + `dms_registry_items` + дефектура МЭЭ + привязка выписок `bank_statement_transactions` + экспорт XML/CSV/HTML).
   2. ✅ Создать легковесный stateless `apps/cloud-relay` (РФ-контур) и переписать `cloudRelayClient.ts` на потоковый чанковый протокол (`DCR1` `64 KiB` чанки, 0 Base64 в RAM, Ed25519, backpressure, `BoundedTtlMap`, `AbortSignal.timeout`).
-  3. ⏳ Реализовать `LicensingService` (`organization_subscriptions` + офлайн Ed25519 сертификат с 14-дневным Grace Period без блокировки существующих карт и кассы).
-  4. 🟡 **Частично DONE (`✅ OpenAPI 3.1 + SDK`):** включена автогенерация OpenAPI 3.1 из Zod/TS AST (`npm run openapi:generate`: `1504` операций, `1272` путей, `0` предупреждений) + `@dental/shared/api-client`; выявлены **`214`** дублей `/api/v1/X <-> /api/X` (`deprecated: true`) — ⏳ физическое удаление дублей/мёртвых эндпоинтов после цикла Deprecation.
+  3. ✅ Реализован `LicensingService` (`organization_subscriptions` + офлайн Ed25519 сертификат с 14-дневным Grace Period без блокировки ЭМК и кассы).
+  4. 🟡 **Частично DONE (`✅ OpenAPI 3.1 + SDK`):** включена автогенерация OpenAPI 3.1 из Zod/TS AST (`npm run openapi:generate`: `1504` операций, `1272` путей, `0` предупреждений) + `@dental/shared/api-client`; выявлены **`214`** дублей `/api/v1/X <-> /api/X` (`deprecated: true`) — ⏳ физическое удаление дублей/мёртвых эндпоинтов.
   5. ✅ Заменить самописный регэксп-парсер XML в `routes/commerceMl.ts:154-170` на потоковый SAX-парсер (`sax` strict mode, XXE guard).
 - **Машинные DoD-гейты волны B8:**
   - ✅ Тест потоковой передачи `50 MiB` через `apps/cloud-relay` + `cloudRelayClient`: пик V8 `heapUsed` **`+1.03 MiB`** (`< +15 МБ`), `16/16 + 5/5 + 35/35 PASS`.
-  - ⏳ Тест оффлайн-лицензии: при истёкшем сертификате и отсутствии интернета врач свободно открывает медкарты, сохраняет приём и пробивает чек в кассе в течение Grace Period.
+  - ✅ Тест оффлайн-лицензии & ДМС (`waveB8DmsAndLicensing.test.ts` `2/2 PASS` + `31/31` shared): при истёкшем Ed25519 сертификате и отсутствии интернета врач свободно открывает медкарты, сохраняет приём и пробивает чек в кассе в течение Grace Period и после него (`canReadClinical/canWriteClinical/canCheckoutCashbox: true`).
   - 🟡 `npm run openapi:generate -- --check` выдаёт валидный OpenAPI 3.1 (`0` предупреждений, ✅); ⏳ физически удалить помеченные `214` `/api/v1/X <-> /api/X` дублей.
 
 ---

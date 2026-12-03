@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { registerClaimApprovalRoutes } from "./claimApprovalHandlers.js";
+import { registerDmsRegistryRoutes } from "./dmsRegistries/index.js";
 import { registerGuaranteeLetterRoutes } from "./guaranteeLetterHandlers.js";
 import { registerInsuranceAnalyticsRoutes } from "./insuranceAnalyticsHandlers.js";
 import { registerPolicyManagementRoutes } from "./policyModules/index.js";
@@ -13,6 +14,7 @@ export async function registerInsuranceRoutes(app: FastifyInstance) {
 	await registerGuaranteeLetterRoutes(app);
 	await registerClaimApprovalRoutes(app);
 	await registerInsuranceAnalyticsRoutes(app);
+	await registerDmsRegistryRoutes(app);
 }
 
 export const insuranceRoutes = registerInsuranceRoutes;
@@ -23,3 +25,4 @@ export { registerPolicyManagementRoutes } from "./policyModules/index.js";
 export { registerGuaranteeLetterRoutes } from "./guaranteeLetterHandlers.js";
 export { registerClaimApprovalRoutes } from "./claimApprovalHandlers.js";
 export { registerInsuranceAnalyticsRoutes } from "./insuranceAnalyticsHandlers.js";
+export { registerDmsRegistryRoutes } from "./dmsRegistries/index.js";
