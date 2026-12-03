@@ -1,10 +1,10 @@
 .clinic-legal-form {
-	background: #fbfefd;
-	border: 1px solid var(--line);
-	border-radius: 8px;
+	background: transparent;
+	border: none;
+	border-radius: 0;
 	display: grid;
 	gap: 13px;
-	padding: 14px;
+	padding: 0;
 }
 
 .clinic-legal-summary {

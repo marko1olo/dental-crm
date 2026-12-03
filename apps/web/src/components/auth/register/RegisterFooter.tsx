@@ -19,12 +19,9 @@ export function RegisterFooter({ onSwitchToLogin, onSwitchToDemoTour }: Register
 					Войти в систему
 				</DenteButton>
 				{onSwitchToDemoTour && (
-					<>
-						<span className="auth-footer-dot">·</span>
-						<DenteButton variant="ghost" size="sm" onClick={onSwitchToDemoTour} className="auth-link-btn">
-							Попробовать демо-тур
-						</DenteButton>
-					</>
+					<DenteButton variant="ghost" size="sm" onClick={onSwitchToDemoTour} className="auth-link-btn">
+						Попробовать демо-тур
+					</DenteButton>
 				)}
 			</div>
 		</div>

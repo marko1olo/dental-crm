@@ -217,6 +217,9 @@
 	overflow: hidden;
 	transition: box-shadow 0.2s ease;
 }
+.settings-advanced-block:not([open]) > *:not(summary) {
+	display: none;
+}
 .settings-advanced-block:hover {
 	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 }
@@ -265,6 +268,24 @@
 	color: var(--text-muted, #718096);
 	transition: transform 0.25s ease;
 	display: inline-block;
+	margin-left: auto;
+	flex-shrink: 0;
+}
+@media (max-width: 700px) {
+	.settings-advanced-label {
+		order: 1;
+		min-width: 0;
+		flex: 1 1 auto;
+	}
+	.settings-advanced-chevron {
+		order: 2;
+		margin-left: auto;
+	}
+	.settings-advanced-hint {
+		order: 3;
+		flex-basis: 100%;
+		margin-left: 0;
+	}
 }
 .settings-advanced-block[open] .settings-advanced-chevron {
 	transform: rotate(180deg);
@@ -280,13 +301,13 @@
 
 [data-theme="dark"] .settings-advanced-toggle,
 [data-theme="night"] .settings-advanced-toggle {
-	background: var(--glass-panel, rgba(15, 23, 42, 0.7));
-	color: var(--ink, #f8fafc);
+	background: var(--paper-soft);
+	color: var(--ink);
 }
 
 [data-theme="dark"] .settings-advanced-toggle:hover,
 [data-theme="night"] .settings-advanced-toggle:hover {
-	background: rgba(30, 41, 59, 0.9);
+	background: var(--paper);
 }
 
 [data-theme="dark"] .settings-advanced-label,

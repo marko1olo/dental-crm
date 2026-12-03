@@ -2,7 +2,11 @@
  * Patient Presentation Screen Types & Color Palette
  */
 
-import { PresentationComparisonMode, PresentationSplitDirection } from '../presentationSyncProtocol';
+import {
+	PresentationClinicalStage,
+	PresentationComparisonMode,
+	PresentationSplitDirection,
+} from '../presentationSyncProtocol';
 
 export interface PresentationColors {
 	bg: string;
@@ -32,6 +36,7 @@ export interface PatientPresentationState {
 	afterShade?: string | undefined;
 	clinicName: string;
 	patientName: string;
+	clinicalStages: readonly PresentationClinicalStage[];
 	theme: 'dark' | 'light';
 	mode: PresentationComparisonMode;
 	splitDirection: PresentationSplitDirection;

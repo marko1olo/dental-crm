@@ -7,6 +7,7 @@
  */
 
 export * from "./types";
+export * from "./capacitorPlugins";
 export * from "./platform";
 export * from "./gs1Scanner";
 export * from "./hapticsAndAudio";

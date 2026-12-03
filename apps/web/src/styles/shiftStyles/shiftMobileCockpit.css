@@ -4,7 +4,7 @@
 	flex-direction: column;
 	width: 100%;
 	max-width: 100vw;
-	min-height: calc(100dvh - 130px);
+	min-height: auto;
 	overflow-x: clip;
 	box-sizing: border-box;
 	background: var(--bg, var(--paper));
@@ -48,7 +48,7 @@
 }
 
 .mobile-shift-body {
-	padding: 4px 12px 12px; display: flex; flex-direction: column; gap: 12px; width: 100%; flex: 1 1 auto; box-sizing: border-box;
+	padding: 4px 12px 12px; display: flex; flex-direction: column; gap: 12px; width: 100%; flex: 0 0 auto; box-sizing: border-box;
 }
 
 .mobile-shift-bottom-bar {
@@ -64,11 +64,17 @@
 }
 
 body:has(.dnt-bottom-nav, .mobile-tab-bar, .dente-mobile-tab-bar) .mobile-shift-cockpit {
-	padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+	padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
 }
 
 body:has(.dnt-bottom-nav, .mobile-tab-bar, .dente-mobile-tab-bar) .mobile-shift-bottom-bar {
-	bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+	position: relative;
+	left: auto;
+	right: auto;
+	bottom: auto;
+	z-index: 10;
+	margin-top: 8px;
+	margin-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
 	padding-bottom: 10px;
 }
 

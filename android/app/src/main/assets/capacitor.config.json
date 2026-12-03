@@ -1,0 +1,61 @@
+{
+	"appId": "ru.dente.crm",
+	"appName": "DENTE Dental CRM",
+	"webDir": "dist",
+	"bundledWebRuntime": false,
+	"includePlugins": [
+		"@capacitor/app",
+		"@capacitor/camera",
+		"@capacitor/filesystem",
+		"@capacitor/haptics",
+		"@capacitor/keyboard",
+		"@capacitor/network",
+		"@capacitor/preferences",
+		"@capacitor/splash-screen",
+		"@capacitor/status-bar"
+	],
+	"server": {
+		"androidScheme": "https"
+	},
+	"android": {
+		"allowMixedContent": false,
+		"captureInput": true,
+		"webContentsDebuggingEnabled": false,
+		"backgroundColor": "#0b1110"
+	},
+	"plugins": {
+		"SplashScreen": {
+			"launchShowDuration": 1500,
+			"backgroundColor": "#0b1110",
+			"showSpinner": false
+		},
+		"StatusBar": {
+			"style": "DARK",
+			"backgroundColor": "#0b1110"
+		},
+		"Keyboard": {
+			"resize": "body",
+			"style": "DARK"
+		},
+		"PushNotifications": {
+			"presentationOptions": [
+				"badge",
+				"sound",
+				"alert"
+			]
+		},
+		"LocalNotifications": {
+			"smallIcon": "ic_stat_dente",
+			"iconColor": "#0284c7",
+			"sound": "custom_ringtone.wav"
+		},
+		"BluetoothLe": {
+			"displayStrings": {
+				"scanning": "Поиск Bluetooth-принтеров чеков...",
+				"cancel": "Отмена",
+				"availableDevices": "Доступные термопринтеры",
+				"noDeviceFound": "Термопринтеры не найдены"
+			}
+		}
+	}
+}

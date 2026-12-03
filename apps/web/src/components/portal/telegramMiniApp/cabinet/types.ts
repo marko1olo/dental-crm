@@ -44,6 +44,7 @@ export interface PatientImagingScan {
 export interface TelegramPatientPortalCabinetProps {
 	readonly organizationId?: string | null | undefined;
 	readonly patientId?: string | null | undefined;
+	readonly telegramBotUsername?: string | null | undefined;
 	readonly initialTab?: TelegramCabinetTab;
 	readonly initialTaxSheetOpen?: boolean;
 	readonly initialInvoices?: PatientPersonalCabinetData["invoices"] | undefined;

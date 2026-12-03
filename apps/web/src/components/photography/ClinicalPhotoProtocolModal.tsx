@@ -12,6 +12,7 @@ import { ClinicalPhotoProtocolHeader } from './ClinicalPhotoProtocolHeader';
 import { usePhotoProtocolUpload } from './modal/usePhotoProtocolUpload';
 import { compressChairsidePhotoToBlobUrl } from './chairsidePhotoCompressor';
 import { openPatientPresentationWindow } from './presentationSyncProtocol';
+import { captureAndAttachPatientPhoto } from '../../native/mobile/cameraScannerBridge';
 import { ChairsidePhotoQrBridgeModal } from './ChairsidePhotoQrBridgeModal';
 import { DsdCanvasOverlay, type DsdCanvasGuideFlags, type DsdFacialLandmarks, type DsdCalibrationState } from './dsd/DsdCanvasOverlay';
 import { DsdMetricsSidebar } from './dsd/DsdMetricsSidebar';
@@ -132,6 +133,76 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 	});
 
 	// Интеллектуальный маппинг файлов при пакетной загрузке без сдвига всей сетки (PHO-08)
+	const resolvePhotoViewCategory = (slotId: string) => {
+		if (slotId.startsWith('portrait_') || slotId.startsWith('profile_')) return 'portrait' as const;
+		if (slotId === 'intraoral_frontal_occlusion') return 'occlusion' as const;
+		if (slotId === 'intraoral_maxillary_occlusal') return 'upper_arch' as const;
+		if (slotId === 'intraoral_mandibular_occlusal') return 'lower_arch' as const;
+		return 'intraoral_macro' as const;
+	};
+
+	const handleNativeCameraCapture = useCallback(async (explicitSlotId?: string) => {
+		const targetSlotId =
+			explicitSlotId ||
+			selectedSlotForEdit ||
+			activePreset.slots.find((s) => !slotsData[s.id]?.imageUrl)?.id ||
+			activePreset.slots[0]?.id ||
+			'intraoral_frontal_occlusion';
+
+		const result = await captureAndAttachPatientPhoto({
+			patientId: patientId || 'chairside',
+			...(toothCode ? { toothCode: String(toothCode) } : {}),
+			viewCategory: resolvePhotoViewCategory(targetSlotId),
+			resolution: 'macro',
+		});
+
+		if (!result.success || !result.dataUrl) {
+			showToast(result.error || 'Съёмка фото отменена или камера недоступна', 'warning');
+			return;
+		}
+
+		try {
+			const dataResponse = await fetch(result.dataUrl);
+			const rawBlob = await dataResponse.blob();
+			const compressed = await compressChairsidePhotoToBlobUrl(rawBlob, { maxDimension: 1920, quality: 0.85 });
+			createdBlobUrlsRef.current.add(compressed.blobUrl);
+
+			updateSlotRecord(targetSlotId, {
+				previewUrl: compressed.blobUrl,
+				isUploading: true,
+				uploadedAt: result.capturedAt,
+				...(toothCode ? { toothCode } : {}),
+			});
+
+			const fileName = `camera_${targetSlotId}_${Date.now()}.webp`;
+			const serverUrl = await uploadPhotoToBackend(targetSlotId, compressed.blob, fileName);
+			updateSlotRecord(targetSlotId, {
+				...(serverUrl ? { imageUrl: serverUrl } : {}),
+				isUploading: false,
+			});
+			onPhotoSaved?.({ slotId: targetSlotId, fileName, ...(toothCode ? { toothCode } : {}) });
+			onPhotoProcessed?.({ slotId: targetSlotId, fileName, ...(toothCode ? { toothCode } : {}) });
+			showToast(
+				`Снимок с камеры сохранён в ракурс «${getSlotDefinitionById(targetSlotId)?.shortLabelRu || targetSlotId}»`,
+				'success',
+			);
+		} catch (err: unknown) {
+			updateSlotRecord(targetSlotId, { isUploading: false });
+			showToast(err instanceof Error ? err.message : 'Ошибка обработки фото с камеры', 'error');
+		}
+	}, [
+		activePreset.slots,
+		createdBlobUrlsRef,
+		onPhotoProcessed,
+		onPhotoSaved,
+		patientId,
+		selectedSlotForEdit,
+		slotsData,
+		toothCode,
+		updateSlotRecord,
+		uploadPhotoToBackend,
+	]);
+
 	const handleFilesSelected = (files: File[]) => {
 		if (files.length === 0) return;
 
@@ -182,7 +253,7 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 	}
 
 	const modalContent = (
-		<div className="photo-protocol-modal-backdrop" role="dialog" aria-modal="true">
+		<div className="photo-protocol-modal-backdrop fixed inset-0">
 			<input
 				type="file"
 				ref={fileInputRef}
@@ -194,7 +265,13 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 					if (fileInputRef.current) fileInputRef.current.value = '';
 				}}
 			/>
-			<div className="photo-protocol-modal" data-testid="clinical-photo-protocol-modal">
+			<div
+				className="photo-protocol-modal"
+				role="dialog"
+				aria-modal="true"
+				aria-label="Клинический фотопротокол"
+				data-testid="clinical-photo-protocol-modal"
+			>
 				<div className="photo-mobile-drag-handle" aria-hidden="true" />
 				<ClinicalPhotoProtocolHeader
 					patientName={patientName}
@@ -223,6 +300,9 @@ export const ClinicalPhotoProtocolModal: React.FC<ClinicalPhotoProtocolModalProp
 							onBatchUploadClick={() => {
 								currentSlotRef.current = null;
 								fileInputRef.current?.click();
+							}}
+							onNativeCameraCapture={() => {
+								void handleNativeCameraCapture();
 							}}
 							onTriggerUploadSlot={(id) => {
 								currentSlotRef.current = id;

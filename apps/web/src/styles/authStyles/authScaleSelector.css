@@ -93,7 +93,7 @@
 	align-items: center;
 	justify-content: center;
 	flex-wrap: wrap;
-	gap: 8px;
+	gap: 6px 14px;
 }
 
 .auth-footer-dot {

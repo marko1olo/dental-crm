@@ -11,6 +11,16 @@
 	gap: 8px;
 	justify-content: flex-end;
 }
+.settings-heading-actions > button {
+	padding-inline: 0 !important;
+	min-width: 36px;
+}
+.settings-heading-actions > button > span.truncate {
+	overflow: visible;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
 
 .compact-top-button {
 	min-height: 38px;
@@ -173,11 +183,14 @@
 }
 
 [data-theme="dark"] .mode-readiness > div,
-[data-theme="night"] .mode-readiness > div,
-[data-theme="dark"] .clinic-legal-form,
-[data-theme="night"] .clinic-legal-form {
+[data-theme="night"] .mode-readiness > div {
 	background: var(--glass-panel, rgba(15, 23, 42, 0.7));
 	border-color: var(--glass-border, rgba(255, 255, 255, 0.1));
+}
+[data-theme="dark"] .clinic-legal-form,
+[data-theme="night"] .clinic-legal-form {
+	background: transparent;
+	border-color: transparent;
 }
 
 .mode-readiness strong {
@@ -404,12 +417,10 @@
 }
 
 .access-settings {
-	background:
-		linear-gradient(135deg, rgba(15, 118, 110, 0.08), rgba(184, 120, 31, 0.06)),
-		var(--paper-strong);
-	border: 1px solid var(--line);
-	border-radius: 8px;
+	background: transparent;
+	border: none;
+	border-radius: 0;
 	display: grid;
 	gap: 14px;
-	padding: 16px;
+	padding: 0;
 }

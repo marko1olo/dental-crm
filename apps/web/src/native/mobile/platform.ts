@@ -5,6 +5,24 @@
  */
 
 import type { MobileNativeApi } from "./types";
+import { loadCapacitorCore } from "./capacitorPlugins";
+
+let cachedNativePlatformFlag: boolean | null = null;
+let cachedMobilePlatformName: "android" | "ios" | "web" | null = null;
+
+/**
+ * Warms up synchronous platform cache from @capacitor/core without blocking render.
+ */
+export async function hydrateCapacitorPlatform(): Promise<"android" | "ios" | "web"> {
+	const core = await loadCapacitorCore();
+	if (core) {
+		cachedNativePlatformFlag = core.isNativePlatform();
+		const plat = core.getPlatform();
+		cachedMobilePlatformName = plat === "android" || plat === "ios" ? plat : "web";
+		return cachedMobilePlatformName;
+	}
+	return getMobilePlatform();
+}
 
 /**
  * Returns true if the app is running in native Capacitor shell (Android / iOS)
@@ -14,6 +32,7 @@ export function isNativePlatform(): boolean {
 	if (typeof window === "undefined") return false;
 	if (window.Capacitor?.isNativePlatform?.()) return true;
 	if (window.denteMobileNative?.isMobileApp === true) return true;
+	if (cachedNativePlatformFlag === true) return true;
 	return false;
 }
 
@@ -107,6 +126,9 @@ export function getMobilePlatform(): "android" | "ios" | "web" {
 	if (window.Capacitor?.getPlatform) {
 		const plat = window.Capacitor.getPlatform();
 		if (plat === "android" || plat === "ios") return plat;
+	}
+	if (cachedMobilePlatformName && cachedMobilePlatformName !== "web") {
+		return cachedMobilePlatformName;
 	}
 	if (typeof navigator !== "undefined") {
 		const ua = navigator.userAgent || "";

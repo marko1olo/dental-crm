@@ -48,8 +48,8 @@
 
 [data-theme="dark"] .photo-slot-actions,
 .dark .photo-slot-actions {
-	background: var(--paper-strong, #1e293b);
-	border-color: var(--line, #334155);
+	background: var(--paper-strong, var(--paper));
+	border-color: var(--line);
 }
 
 .photo-touch-btn {
@@ -73,8 +73,8 @@
 
 [data-theme="dark"] .photo-touch-btn,
 .dark .photo-touch-btn {
-	background: var(--surface, #1e293b);
-	border-color: var(--line, #334155);
+	background: var(--paper-soft);
+	border-color: var(--line);
 	color: var(--ink);
 }
 

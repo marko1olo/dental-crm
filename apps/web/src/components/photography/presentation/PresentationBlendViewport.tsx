@@ -22,11 +22,11 @@ export const PresentationBlendViewport: React.FC<{ state: PatientPresentationSta
 			/>
 			<div style={{
 				position: 'absolute', bottom: '20px', left: '50%', transform: 'translateX(-50%)',
-				padding: '8px 18px', borderRadius: '10px', backgroundColor: 'rgba(15, 23, 42, 0.85)',
-				backdropFilter: 'blur(10px)', border: '1px solid rgba(255, 255, 255, 0.1)',
-				fontSize: '13px', color: '#e2e8f0',
+				padding: '8px 18px', borderRadius: '10px', backgroundColor: 'rgba(11, 17, 16, 0.85)',
+				backdropFilter: 'blur(10px)', border: '1px solid rgba(255, 255, 255, 0.12)',
+				fontSize: '13px', color: '#e9f2ef',
 			}}>
-				Наложение: <strong style={{ color: '#38bdf8' }}>{Math.round(blendOpacity * 100)}%</strong> ({afterLabel})
+				Наложение: <strong style={{ color: 'var(--accent-text, #2dd4bf)' }}>{Math.round(blendOpacity * 100)}%</strong> ({afterLabel})
 			</div>
 		</div>
 	);

@@ -28,9 +28,9 @@ export const PresentationSplitViewport: React.FC<PresentationSplitViewportProps>
 			onPointerUp={onPointerUp}
 			style={{
 				position: 'relative', width: '100%', height: '100%', maxWidth: '1360px', maxHeight: '820px',
-				borderRadius: '16px', overflow: 'hidden', boxShadow: '0 20px 50px rgba(0, 0, 0, 0.6)',
+				borderRadius: '16px', overflow: 'hidden', boxShadow: '0 20px 50px rgba(0, 0, 0, 0.35)',
 				border: `1px solid ${colors.frameBorder}`, cursor: splitDirection === 'vertical' ? 'col-resize' : 'row-resize',
-				backgroundColor: colors.cardBg,
+				backgroundColor: '#0b1110',
 			}}
 		>
 			<img
@@ -50,34 +50,40 @@ export const PresentationSplitViewport: React.FC<PresentationSplitViewportProps>
 			<div style={{
 				position: 'absolute', pointerEvents: 'none',
 				...(splitDirection === 'vertical'
-					? { left: `${splitPercent}%`, top: 0, bottom: 0, width: '2px', backgroundColor: '#ffffff', boxShadow: '0 0 16px rgba(14, 165, 233, 0.8)' }
-					: { top: `${splitPercent}%`, left: 0, right: 0, height: '2px', backgroundColor: '#ffffff', boxShadow: '0 0 16px rgba(14, 165, 233, 0.8)' }),
+					? { left: `${splitPercent}%`, top: 0, bottom: 0, width: '2px', backgroundColor: '#ffffff', boxShadow: '0 0 12px rgba(13, 148, 136, 0.7)' }
+					: { top: `${splitPercent}%`, left: 0, right: 0, height: '2px', backgroundColor: '#ffffff', boxShadow: '0 0 12px rgba(13, 148, 136, 0.7)' }),
 			}}>
 				<div style={{
 					position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)',
-					width: '44px', height: '44px', borderRadius: '50%', backgroundColor: '#0ea5e9',
-					border: '3px solid #ffffff', boxShadow: '0 4px 16px rgba(0, 0, 0, 0.5), 0 0 12px rgba(14, 165, 233, 0.6)',
+					width: '44px', height: '44px', borderRadius: '50%', backgroundColor: 'var(--primary, #0d9488)',
+					border: '3px solid #ffffff', boxShadow: '0 4px 16px rgba(0, 0, 0, 0.45), 0 0 12px rgba(13, 148, 136, 0.5)',
 					display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#ffffff',
 				}}>
 					{splitDirection === 'vertical' ? <MoveHorizontal size={18} /> : <MoveVertical size={18} />}
 				</div>
 			</div>
 
-			<div style={{
-				position: 'absolute', bottom: '20px', left: '20px', pointerEvents: 'none',
-				padding: '8px 16px', borderRadius: '10px', backgroundColor: 'rgba(15, 23, 42, 0.85)',
-				backdropFilter: 'blur(10px)', border: '1px solid rgba(255, 255, 255, 0.1)',
-				fontSize: '13px', fontWeight: 700, color: '#f8fafc',
-			}}>
+			<div
+				className="max-sm:top-3 max-sm:left-3 max-sm:bottom-auto sm:bottom-4 sm:left-4 max-sm:px-2.5 max-sm:py-1 sm:px-3.5 sm:py-1.5 max-sm:text-[11px] sm:text-xs"
+				style={{
+					position: 'absolute', pointerEvents: 'none',
+					borderRadius: '10px', backgroundColor: 'rgba(11, 17, 16, 0.85)',
+					backdropFilter: 'blur(10px)', border: '1px solid rgba(255, 255, 255, 0.14)',
+					fontWeight: 700, color: '#f3f6f5',
+				}}
+			>
 				{beforeLabel} {beforeShade ? `(${beforeShade})` : ''}
 			</div>
 
-			<div style={{
-				position: 'absolute', bottom: '20px', right: '20px', pointerEvents: 'none',
-				padding: '8px 16px', borderRadius: '10px', backgroundColor: 'rgba(14, 165, 233, 0.9)',
-				backdropFilter: 'blur(10px)', border: '1px solid rgba(255, 255, 255, 0.2)',
-				fontSize: '13px', fontWeight: 700, color: '#ffffff', boxShadow: '0 4px 12px rgba(14, 165, 233, 0.3)',
-			}}>
+			<div
+				className="bottom-3 right-3 sm:bottom-4 sm:right-4 max-sm:px-2.5 max-sm:py-1 sm:px-3.5 sm:py-1.5 max-sm:text-[11px] sm:text-xs"
+				style={{
+					position: 'absolute', pointerEvents: 'none',
+					borderRadius: '10px', backgroundColor: 'var(--primary, #0d9488)',
+					backdropFilter: 'blur(10px)', border: '1px solid rgba(255, 255, 255, 0.2)',
+					fontWeight: 700, color: '#ffffff', boxShadow: '0 4px 12px rgba(13, 148, 136, 0.3)',
+				}}
+			>
 				{afterLabel} {afterShade ? `(${afterShade})` : ''}
 			</div>
 		</div>

@@ -11,7 +11,7 @@ export interface TelegramEmrTabProps {
 	npsScore: number | null;
 	npsSubmitted: boolean;
 	onRateNps: (score: number) => void;
-	onShareReferral: () => void;
+	onShareReferral?: (() => void) | undefined;
 }
 
 export const TelegramEmrTab: React.FC<TelegramEmrTabProps> = ({
@@ -67,15 +67,21 @@ export const TelegramEmrTab: React.FC<TelegramEmrTabProps> = ({
 			<p className="text-xs text-[var(--tg-text-muted)] leading-relaxed mb-3">
 				Сертификат на 1 000 ₽ другу, а вам — 500 бонусов DENTE сразу после его записи.
 			</p>
-			<DenteButton
-				variant="primary"
-				size="md"
-				fullWidth
-				onClick={onShareReferral}
-				leftIcon={<Share2 className="w-4 h-4 shrink-0" />}
-			>
-				Отправить приглашение другу в Telegram
-			</DenteButton>
+			{onShareReferral ? (
+				<DenteButton
+					variant="primary"
+					size="md"
+					fullWidth
+					onClick={onShareReferral}
+					leftIcon={<Share2 className="w-4 h-4 shrink-0" />}
+				>
+					Отправить приглашение другу в Telegram
+				</DenteButton>
+			) : (
+				<div className="text-xs text-[var(--tg-text-muted)] rounded-xl bg-[var(--tg-card-inner)] px-3 py-2">
+					Реферальная ссылка появится после настройки Telegram-бота клиники.
+				</div>
+			)}
 		</div>
 
 		<div className="bg-[var(--tg-card-bg)] border border-[var(--tg-border)] rounded-2xl p-4 shadow-sm">

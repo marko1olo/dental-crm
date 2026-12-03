@@ -8,9 +8,12 @@ import type { ModalBackHandlerEntry } from "./types";
 import { triggerHaptic } from "./hapticsAndAudio";
 import { onClinicEvent } from "../../lib/clinicEventBus";
 import { logger } from "../../utils/logger";
+import { loadCapacitorApp } from "./capacitorPlugins";
+import { isNativePlatform } from "./platform";
 
 const modalBackStack: ModalBackHandlerEntry[] = [];
 let isHardwareBackListenerInitialized = false;
+let activeCleanupFn: (() => void) | null = null;
 
 /**
  * Registers a dismiss/close callback on the global LIFO Modal Back Stack.
@@ -100,17 +103,22 @@ export function handleHardwareBackAction(): boolean {
 
 /**
  * Initializes global Android hardware back button and Escape key listeners.
+ * Uses typed @capacitor/app plugin on native shells with window fallback for tests.
  */
 export function initHardwareBackButtonListener(): () => void {
-	if (typeof window === "undefined" || isHardwareBackListenerInitialized) {
+	if (typeof window === "undefined") {
 		return () => {};
+	}
+	if (isHardwareBackListenerInitialized && activeCleanupFn) {
+		return activeCleanupFn;
 	}
 
 	isHardwareBackListenerInitialized = true;
+	let disposed = false;
 
-	// 1. Capacitor Native App backButton Event (Android .APK)
+	// 1. Capacitor Native App backButton Event (Android .APK) via injected plugin or @capacitor/app
 	const capacitorApp = window.Capacitor?.Plugins?.App;
-	let capacitorListener: { remove: () => void } | undefined;
+	let capacitorListener: { remove: () => void | Promise<void> } | undefined;
 	if (capacitorApp?.addListener) {
 		try {
 			capacitorListener = capacitorApp.addListener("backButton", ({ canGoBack }: { canGoBack: boolean }) => {
@@ -120,8 +128,27 @@ export function initHardwareBackButtonListener(): () => void {
 				}
 			});
 		} catch (err) {
-			logger.warn("[HardwareBack] Capacitor listener attachment failed:", err);
+			logger.warn("[HardwareBack] Capacitor window listener attachment failed:", err);
 		}
+	} else if (isNativePlatform()) {
+		void loadCapacitorApp().then(async (App) => {
+			if (!App || disposed) return;
+			try {
+				const handle = await App.addListener("backButton", ({ canGoBack }) => {
+					const consumed = handleHardwareBackAction();
+					if (!consumed && !canGoBack) {
+						void App.exitApp();
+					}
+				});
+				if (disposed) {
+					await handle.remove();
+				} else {
+					capacitorListener = handle;
+				}
+			} catch (err) {
+				logger.warn("[HardwareBack] @capacitor/app backButton listener attachment failed:", err);
+			}
+		});
 	}
 
 	// 2. Keyboard Escape / Android keycode 4 (Back)
@@ -149,11 +176,24 @@ export function initHardwareBackButtonListener(): () => void {
 		handleHardwareBackAction();
 	});
 
-	return () => {
+	const cleanup = () => {
+		disposed = true;
 		isHardwareBackListenerInitialized = false;
-		if (capacitorListener?.remove) capacitorListener.remove();
+		activeCleanupFn = null;
+		if (capacitorListener?.remove) {
+			void capacitorListener.remove();
+		}
 		window.removeEventListener("keydown", keydownHandler, true);
 		window.removeEventListener("ionBackButton", customBackHandler, true);
 		unsubHardwareBack();
 	};
+	activeCleanupFn = cleanup;
+	return cleanup;
+}
+
+/**
+ * Canonical entry point for mounting LIFO Capacitor hardware back stack in AppNavigationShell / ModalHost.
+ */
+export function initCapacitorHardwareBackStack(): () => void {
+	return initHardwareBackButtonListener();
 }

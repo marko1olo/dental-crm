@@ -15,29 +15,40 @@
 
 	.auth-segmented-nav {
 		margin-bottom: 16px;
-		gap: 3px;
+	}
+
+	.auth-segmented-nav .dente-segmented-bar {
+		gap: 4px;
 		padding: 3px;
 	}
 
-	.auth-segmented-btn {
-		font-size: 11.5px;
-		padding: 6px 6px;
-		gap: 4px;
+	.auth-segmented-nav .dente-segmented-bar [role="tab"] {
+		flex: 1 1 auto;
+		min-width: 0;
+		padding-left: 8px;
+		padding-right: 8px;
+		gap: 5px;
+		font-size: 12px;
+	}
+
+	.auth-segmented-nav .dente-segmented-bar [role="tab"] svg {
+		width: 14px;
+		height: 14px;
 	}
 
 	.auth-telemetry-bar {
 		margin-bottom: 12px;
 		padding-bottom: 8px;
-		font-size: 10.5px;
+		font-size: 11px;
 	}
 
 	.auth-status-chip {
-		font-size: 10px;
+		font-size: 11px;
 		padding: 2px 8px;
 	}
 
 	.auth-greeting-chip {
-		font-size: 10.5px;
+		font-size: 11px;
 	}
 
 	.auth-logo-box {

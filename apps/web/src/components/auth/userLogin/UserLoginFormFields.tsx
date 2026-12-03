@@ -103,10 +103,12 @@ export function UserLoginFormFields({
 				variant="primary"
 				size="lg"
 				type="submit"
+				loading={loading}
 				disabled={loading}
 				className="auth-submit-btn auth-submit-btn--glow"
+				rightIcon={<ArrowRight size={18} />}
 			>
-				{loading ? <div className="auth-spinner" /> : <>Войти в систему <ArrowRight size={18} /></>}
+				Войти в систему
 			</DenteButton>
 
 			<DenteButton
@@ -116,8 +118,9 @@ export function UserLoginFormFields({
 				onClick={onSwitchToDemoTour}
 				disabled={loading}
 				className="auth-demo-btn"
+				leftIcon={<Compass size={16} />}
 			>
-				<Compass size={16} /> Быстрый вход в Демо-тур (Без пароля)
+				Демо-тур без пароля
 			</DenteButton>
 		</form>
 	);

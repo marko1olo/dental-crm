@@ -32,10 +32,10 @@ export const PresentationHeader: React.FC<PresentationHeaderProps> = ({
 				<div style={{
 					display: 'flex', alignItems: 'center', justifyContent: 'center',
 					width: '36px', height: '36px', borderRadius: '10px',
-					background: 'linear-gradient(135deg, #0ea5e9 0%, #3b82f6 100%)',
-					boxShadow: '0 4px 12px rgba(14, 165, 233, 0.35)',
+					backgroundColor: 'var(--primary, #0d9488)',
+					color: 'var(--primary-fg, #ffffff)',
 				}}>
-					<Sparkles size={20} color="#ffffff" />
+					<Sparkles size={20} />
 				</div>
 				<div>
 					<h1 style={{ fontSize: '16px', fontWeight: 700, margin: 0, letterSpacing: '0.02em', color: colors.titleColor }}>

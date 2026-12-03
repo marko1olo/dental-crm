@@ -3,10 +3,76 @@
  * WCAG 2.1 touch target standards (>= 44x44px)
  */
 
+.photo-grid-six-container {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	width: 100%;
+	min-width: 0;
+}
+
+.photo-grid-toolbar {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	width: 100%;
+	min-width: 0;
+}
+
+.photo-grid-controls-left {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+	min-width: 0;
+	max-width: 100%;
+}
+
+.photo-grid-presets-row {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	max-width: 100%;
+}
+
+.photo-grid-presets-label {
+	font-size: 12px;
+	font-weight: 700;
+	color: var(--ink-muted);
+	flex-shrink: 0;
+}
+
+.photo-grid-presets-scroll {
+	display: flex;
+	gap: 4px;
+	background: var(--paper-soft);
+	padding: 2px;
+	border-radius: 8px;
+	flex-wrap: wrap;
+	max-width: 100%;
+}
+
+.photo-grid-upload-actions {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-wrap: wrap;
+}
+
+.photo-grid-filters {
+	display: flex;
+	gap: 4px;
+	flex-shrink: 0;
+}
+
 .photo-slots-grid {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
 	gap: 16px;
+	width: 100%;
 }
 
 @media (min-width: 1200px) {
@@ -80,25 +146,105 @@
 }
 
 .photo-category-pill.extraoral {
-	background: rgba(59, 130, 246, 0.15);
-	color: var(--brand-500, #2563eb);
+	background: var(--info-bg, #e0f2fe);
+	color: var(--info-fg, #0369a1);
+	border: 1px solid color-mix(in srgb, var(--info-fg, #0369a1) 24%, transparent);
 }
 
 [data-theme="dark"] .photo-category-pill.extraoral,
 .dark .photo-category-pill.extraoral {
-	background: rgba(30, 58, 138, 0.5);
-	color: var(--brand-200, #93c5fd);
+	background: var(--info-bg, rgba(56, 189, 248, 0.16));
+	color: var(--info-fg, #38bdf8);
+	border: 1px solid color-mix(in srgb, var(--info-fg, #38bdf8) 32%, transparent);
 }
 
 .photo-category-pill.intraoral {
-	background: rgba(16, 185, 129, 0.15);
-	color: var(--primary, #059669);
+	background: var(--ok-bg, #dcfce7);
+	color: var(--ok-fg, #15803d);
+	border: 1px solid color-mix(in srgb, var(--ok-fg, #15803d) 24%, transparent);
 }
 
 [data-theme="dark"] .photo-category-pill.intraoral,
 .dark .photo-category-pill.intraoral {
-	background: rgba(6, 78, 59, 0.5);
-	color: var(--teal-light, #6ee7b7);
+	background: var(--ok-bg, rgba(34, 197, 94, 0.15));
+	color: var(--ok-fg, #4ade80);
+	border: 1px solid color-mix(in srgb, var(--ok-fg, #4ade80) 32%, transparent);
+}
+
+@media (max-width: 768px) {
+	.photo-grid-six-container {
+		gap: 8px;
+	}
+
+	.photo-grid-toolbar {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 6px;
+	}
+
+	.photo-grid-controls-left {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 6px;
+	}
+
+	.photo-grid-presets-row {
+		width: 100%;
+	}
+
+	.photo-grid-presets-scroll {
+		flex: 1 1 auto;
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		scrollbar-width: none;
+		padding: 2px;
+	}
+
+	.photo-grid-presets-scroll::-webkit-scrollbar {
+		display: none;
+	}
+
+	.photo-preset-btn {
+		white-space: nowrap;
+		flex-shrink: 0;
+		min-height: 36px;
+		padding: 0 10px;
+	}
+
+	.photo-grid-upload-actions {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 6px;
+		width: 100%;
+	}
+
+	.photo-grid-upload-actions .photo-touch-btn {
+		min-width: 0;
+		min-height: 44px;
+		padding: 0 8px;
+		white-space: nowrap;
+	}
+
+	.photo-grid-filters {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 4px;
+		width: 100%;
+	}
+
+	.photo-filter-btn {
+		min-width: 0;
+		min-height: 40px;
+		padding: 0 8px;
+	}
+
+	.photo-slot-card {
+		min-height: 268px;
+	}
+
+	.photo-slot-viewport {
+		min-height: 162px;
+	}
 }
 
 .photo-slot-viewport {

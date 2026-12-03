@@ -3,6 +3,13 @@
 	gap: 14px;
 }
 
+.panel.communications-panel {
+	background: transparent;
+	border: none;
+	box-shadow: none;
+	padding: 0;
+}
+
 .communications-summary-grid {
 	display: grid;
 	gap: 10px;

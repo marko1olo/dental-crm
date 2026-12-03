@@ -488,6 +488,16 @@ export default defineConfig({
 					});
 				}
 			},
+			"/radiology": {
+				target: apiProxyTarget,
+				changeOrigin: true,
+				rewrite: (assetPath: string) => `/api${assetPath}`,
+			},
+			"/models": {
+				target: apiProxyTarget,
+				changeOrigin: true,
+				rewrite: (assetPath: string) => `/api${assetPath}`,
+			},
 		},
 	},
 	worker: {

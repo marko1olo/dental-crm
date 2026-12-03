@@ -54,11 +54,11 @@
 }
 .settings-tab-panel {
 	position: relative;
-	background: var(--paper);
-	border-radius: 16px;
-	padding: 32px 32px 96px;
-	box-shadow: 0 2px 24px rgba(0, 0, 0, 0.03);
-	border: 1px solid var(--line);
+	background: transparent;
+	border-radius: 0;
+	padding: 0 0 96px;
+	box-shadow: none;
+	border: none;
 }
 /* SIDEBAR LEGACY OVERRIDES - moved to @layer legacy */
 @layer legacy {

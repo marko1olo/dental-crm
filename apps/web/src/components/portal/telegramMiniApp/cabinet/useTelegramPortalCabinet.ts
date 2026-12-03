@@ -8,7 +8,14 @@ import {
 import { isDemoShowcaseMode } from "../../../../lib/demoMode";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { showToast } from "../../../GlobalToast";
-import type { ToothComplaint } from "../TelegramInteractiveToothPicker";
+import {
+	applyTelegramThemeParams,
+	buildTelegramReferralLink,
+	getTelegramWebAppInstance,
+	normalizeTelegramBotUsername,
+	syncTelegramBackButton,
+	syncTelegramMainButton,
+} from "../telegramBotLink";
 import { downloadPatientTaxCertificate1151156 } from "../../patientCabinet/documents/documentsTaxCertificate";
 import type { PatientPersonalCabinetData } from "../../patientCabinet/patientCabinetEngine";
 import {
@@ -21,6 +28,8 @@ import {
 	type PatientImagingScan,
 	type TelegramCabinetTab,
 } from "./types";
+
+import type { ToothComplaint } from "../TelegramInteractiveToothPicker";
 
 export interface SubmitTelegramConfirmParams {
 	readonly organizationId: string;
@@ -68,6 +77,7 @@ interface RawApiFamilyMember {
 export interface UseTelegramPortalCabinetOptions {
 	readonly organizationId?: string | null | undefined;
 	readonly patientId?: string | null | undefined;
+	readonly telegramBotUsername?: string | null | undefined;
 	readonly initialTab?: TelegramCabinetTab;
 	readonly initialTaxSheetOpen?: boolean;
 	readonly initialInvoices?: PatientPersonalCabinetData["invoices"] | undefined;
@@ -78,6 +88,7 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 	const {
 		organizationId: propOrganizationId,
 		patientId: propPatientId,
+		telegramBotUsername: propBotUsername,
 		initialTab = "appointments",
 		initialTaxSheetOpen = false,
 	} = options;
@@ -107,6 +118,9 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 	const [clinicInn, setClinicInn] = useState<string>(() => (isDemo ? "7701234567" : ""));
 	const [clinicKpp, setClinicKpp] = useState<string>(() => (isDemo ? "770101001" : ""));
 	const [clinicLicense, setClinicLicense] = useState<string>(() => (isDemo ? "ЛО41-01137-77/00368142" : ""));
+	const [telegramBotUsername, setTelegramBotUsername] = useState<string | null>(() =>
+		normalizeTelegramBotUsername(propBotUsername),
+	);
 
 	// Записи пациента
 	const [appointments, setAppointments] = useState<PatientAppointment[]>(() =>
@@ -284,6 +298,10 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 					if (data.clinic.inn) setClinicInn(data.clinic.inn);
 					if (data.clinic.kpp) setClinicKpp(data.clinic.kpp);
 					if (data.clinic.license) setClinicLicense(data.clinic.license);
+					const resolvedBot = normalizeTelegramBotUsername(
+						data.clinic.telegramBotUsername || data.clinic.botUsername,
+					);
+					if (resolvedBot) setTelegramBotUsername(resolvedBot);
 				}
 
 				const combinedAppointments: PatientAppointment[] = [];
@@ -453,20 +471,52 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 		setToothComplaints((prev) => prev.filter((c) => c.toothNumber !== toothNumber));
 	}, []);
 
-	// Поделиться реферальной ссылкой
+	useEffect(() => {
+		const tg = getTelegramWebAppInstance();
+		return applyTelegramThemeParams(tg);
+	}, []);
+
+	useEffect(() => {
+		const tg = getTelegramWebAppInstance();
+		const showBack = isTaxSheetOpen || activeTab !== "appointments";
+		const onBack = () => {
+			if (isTaxSheetOpen) {
+				setIsTaxSheetOpen(false);
+			} else {
+				setActiveTab("appointments");
+			}
+		};
+		return syncTelegramBackButton(tg, showBack, onBack);
+	}, [isTaxSheetOpen, activeTab]);
+
+	useEffect(() => {
+		const tg = getTelegramWebAppInstance();
+		const showMain = activeTab === "teeth" && toothComplaints.length > 0;
+		return syncTelegramMainButton(tg, {
+			visible: showMain,
+			text: `Перейти к записи (${toothComplaints.length})`,
+			onClick: () => setActiveTab("booking"),
+		});
+	}, [activeTab, toothComplaints.length]);
+
+	// Поделиться реферальной ссылкой (без хардкода имени бота)
 	const handleShareReferral = useCallback(() => {
 		triggerHaptic("medium");
-		const refSuffix = propPatientId ? `?start=ref_${encodeURIComponent(propPatientId)}` : "";
-		const link = `https://t.me/DenteClinicBot${refSuffix}`;
-		const shareText = "Дарю сертификат 1 000 ₽ на лечение и чистку в клинике DENTE! Запись на приём:";
-		const tgUrl = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(shareText)}`;
-
-		if (window.Telegram?.WebApp?.openTelegramLink) {
-			window.Telegram.WebApp.openTelegramLink(tgUrl);
-		} else {
-			window.open(tgUrl, "_blank");
+		const referral = buildTelegramReferralLink({
+			botUsername: telegramBotUsername,
+			patientId: propPatientId,
+			shareText: `Дарю сертификат 1 000 ₽ на лечение в клинике «${clinicName}»! Запись на приём:`,
+		});
+		if (!referral) {
+			showToast("Telegram-бот клиники не настроен", "info");
+			return;
 		}
-	}, [propPatientId, triggerHaptic]);
+		if (window.Telegram?.WebApp?.openTelegramLink) {
+			window.Telegram.WebApp.openTelegramLink(referral.shareUrl);
+		} else {
+			window.open(referral.shareUrl, "_blank");
+		}
+	}, [telegramBotUsername, propPatientId, clinicName, triggerHaptic]);
 
 	const handleAddBookedAppointment = useCallback((newAppt: PatientAppointment) => {
 		setAppointments((prev) => [newAppt, ...prev]);
@@ -596,6 +646,7 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 		clinicInn,
 		clinicKpp,
 		clinicLicense,
+		telegramBotUsername,
 		certificateNumber: `СПР-${taxYear}/${propPatientId ? propPatientId.slice(0, 6).toUpperCase() : (payerInn ? payerInn.slice(-4) : "001")}`,
 		issueDate: new Date().toLocaleDateString("ru-RU"),
 		invoices,

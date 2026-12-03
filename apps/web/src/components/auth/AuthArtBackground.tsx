@@ -16,10 +16,37 @@ export interface AuthArtSettingsState {
 	dynamicByTimeOfDay: boolean;
 }
 
-export interface AuthArtBackgroundProps {
-	readonly settings?: Partial<AuthArtSettingsState> | undefined;
-	readonly overlayAlpha?: number | undefined;
-	readonly className?: string | undefined;
+function isObjectRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null;
+}
+
+function parseAuthArtSettingsPatch(raw: string): Partial<AuthArtSettingsState> | null {
+	const parsed: unknown = JSON.parse(raw);
+	if (!isObjectRecord(parsed)) return null;
+	const patch: Partial<AuthArtSettingsState> = {};
+	if (typeof parsed.enabled === "boolean") patch.enabled = parsed.enabled;
+	if (typeof parsed.pack === "string") patch.pack = parsed.pack;
+	if (typeof parsed.dynamicByTimeOfDay === "boolean") patch.dynamicByTimeOfDay = parsed.dynamicByTimeOfDay;
+	return patch;
+}
+
+function isAuthArtItem(value: unknown): value is AuthArtItem {
+	return (
+		isObjectRecord(value) &&
+		typeof value.pack === "string" &&
+		typeof value.slot === "string" &&
+		typeof value.avif === "string" &&
+		typeof value.webp === "string" &&
+		typeof value.lqip === "string" &&
+		typeof value.dominantColor === "string"
+	);
+}
+
+function extractErrorStatus(err: unknown): number | null {
+	if (isObjectRecord(err) && typeof err.status === "number") {
+		return err.status;
+	}
+	return null;
 }
 
 export function calculateAdaptiveScrimAlpha(
@@ -80,6 +107,12 @@ function resolveInitialThemeIsLight(): boolean {
 	return false;
 }
 
+export interface AuthArtBackgroundProps {
+	settings?: Partial<AuthArtSettingsState> | undefined;
+	overlayAlpha?: number | undefined;
+	className?: string | undefined;
+}
+
 export function AuthArtBackground({
 	settings: propSettings,
 	overlayAlpha = 0.25,
@@ -132,15 +165,18 @@ export function AuthArtBackground({
 		const saved = safeLocalStorageGetItem("dente_auth_art_settings");
 		if (saved) {
 			try {
-				setArtSettings((prev) => ({
-					...prev,
-					...JSON.parse(saved),
-				}));
+				const parsedPatch = parseAuthArtSettingsPatch(saved);
+				if (parsedPatch) {
+					setArtSettings((prev) => ({
+						...prev,
+						...parsedPatch,
+					}));
+				}
 			} catch (e) {
 				showToast(
 					actionFailureToast(
 						"Ошибка выполнения операции",
-						(e as { status?: number })?.status ?? null,
+						extractErrorStatus(e),
 					),
 					"error",
 				);
@@ -152,15 +188,15 @@ export function AuthArtBackground({
 		const handleStorage = (e: StorageEvent) => {
 			if (e.key === "dente_auth_art_settings" && e.newValue) {
 				try {
-					const parsed = JSON.parse(e.newValue);
-					if (isMounted) {
+					const parsedPatch = parseAuthArtSettingsPatch(e.newValue);
+					if (isMounted && parsedPatch) {
 						setArtSettings((prev) => ({
 							...prev,
-							...parsed,
+							...parsedPatch,
 						}));
 					}
-				} catch {
-					// ignore
+				} catch (storageErr) {
+					logger.warn("Failed to parse synced auth art settings from storage event", storageErr);
 				}
 			}
 		};
@@ -176,14 +212,15 @@ export function AuthArtBackground({
 				 * получал мусор вместо списка.
 				 */
 				if (!res.ok) throw new Error(`HTTP ${res.status}`);
-				return res.json();
+				return res.json() as Promise<unknown>;
 			})
-			.then((data) => {
+			.then((data: unknown) => {
 				if (!Array.isArray(data)) {
 					throw new Error("Манифест оформления не является списком");
 				}
+				const validItems = data.filter(isAuthArtItem);
 				if (isMounted) {
-					setManifest(data);
+					setManifest(validItems);
 				}
 			})
 			.catch((e) => logger.error("Failed to load auth art manifest", e));
@@ -240,10 +277,16 @@ export function AuthArtBackground({
 
 		pickArt();
 
-		if (effectiveSettings.dynamicByTimeOfDay) {
-			const interval = setInterval(pickArt, 60_000);
-			return () => clearInterval(interval);
+		if (effectiveSettings.dynamicByTimeOfDay && typeof document !== "undefined") {
+			const handleVisibilityChange = () => {
+				if (document.visibilityState === "visible") {
+					pickArt();
+				}
+			};
+			document.addEventListener("visibilitychange", handleVisibilityChange);
+			return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
 		}
+		return undefined;
 	}, [manifest, effectiveSettings, isLight]);
 
 	useEffect(() => {

@@ -23,24 +23,23 @@
 	font-size: 11px;
 }
 
-/* Link buttons (previously unstyled) */
+/* Link buttons */
 .auth-link-btn {
 	background: none;
 	border: none;
 	color: var(--teal, #0d9488);
 	font-size: inherit;
 	font-family: inherit;
+	font-weight: 500;
 	cursor: pointer;
-	padding: 0;
-	text-decoration: underline;
-	text-decoration-style: dotted;
-	text-underline-offset: 3px;
-	transition: color 0.2s ease, text-decoration-color 0.2s ease;
+	padding: 2px 6px;
+	text-decoration: none;
+	transition: color 0.2s ease, background-color 0.2s ease;
 }
 
 .auth-link-btn:hover {
 	color: var(--teal-light, #14b8a6);
-	text-decoration-style: solid;
+	text-decoration: none;
 }
 
 .auth-link-btn--muted {

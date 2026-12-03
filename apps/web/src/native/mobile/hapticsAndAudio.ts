@@ -12,7 +12,8 @@ import type {
 	HapticFeedbackType,
 	ClinicalAudioFeedbackType,
 } from "./types";
-import { getMobileNativeApi } from "./platform";
+import { getMobileNativeApi, isNativePlatform } from "./platform";
+import { loadCapacitorHaptics } from "./capacitorPlugins";
 import { logger } from "../../utils/logger";
 
 /**
@@ -34,8 +35,50 @@ export function triggerHaptic(type: HapticFeedbackType = "light"): void {
 			return;
 		} catch (err: unknown) {
 			logger.warn("[mobileBridge] native hapticFeedback failed, falling back:", err);
-			// Fall through to Web Vibration API
+			// Fall through to Capacitor / Web Vibration API
 		}
+	}
+
+	if (isNativePlatform()) {
+		void loadCapacitorHaptics()
+			.then(async (mod) => {
+				if (!mod) return;
+				const { Haptics, ImpactStyle, NotificationType } = mod;
+				try {
+					switch (type) {
+						case "selection":
+							await Haptics.selectionChanged();
+							break;
+						case "light":
+							await Haptics.impact({ style: ImpactStyle.Light });
+							break;
+						case "medium":
+						case "impact":
+							await Haptics.impact({ style: ImpactStyle.Medium });
+							break;
+						case "heavy":
+							await Haptics.impact({ style: ImpactStyle.Heavy });
+							break;
+						case "success":
+							await Haptics.notification({ type: NotificationType.Success });
+							break;
+						case "warning":
+							await Haptics.notification({ type: NotificationType.Warning });
+							break;
+						case "error":
+							await Haptics.notification({ type: NotificationType.Error });
+							break;
+						default:
+							await Haptics.impact({ style: ImpactStyle.Light });
+					}
+				} catch (err: unknown) {
+					logger.debug("[mobileBridge] @capacitor/haptics failed:", err);
+				}
+			})
+			.catch((err: unknown) => {
+				logger.debug("[mobileBridge] @capacitor/haptics import failed:", err);
+			});
+		return;
 	}
 
 	// Web Vibration API fallback

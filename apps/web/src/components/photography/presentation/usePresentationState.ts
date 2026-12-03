@@ -4,8 +4,10 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import {
+	DENTE_PATIENT_DISPLAY_CHANNEL,
 	DENTE_PRESENTATION_SYNC_CHANNEL,
 	DENTE_PRESENTATION_STORAGE_KEY,
+	PresentationClinicalStage,
 	PresentationComparisonMode,
 	PresentationSplitDirection,
 	PresentationSyncMessage,
@@ -16,6 +18,15 @@ import { PatientPresentationStandaloneViewProps } from '../PatientPresentationSt
 import { logger } from '../../../utils/logger';
 import { PatientPresentationState, PresentationColors } from './types';
 
+function isObjectRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null;
+}
+
+function isPresentationSyncMessage(value: unknown): value is PresentationSyncMessage {
+	if (!isObjectRecord(value)) return false;
+	return value.type === 'UPDATE_STATE' || value.type === 'REQUEST_SYNC' || value.type === 'SYNC_RESPONSE';
+}
+
 export function usePresentationState(props: PatientPresentationStandaloneViewProps) {
 	const [beforeImageUrl, setBeforeImageUrl] = useState(props.initialBeforeImageUrl || '');
 	const [afterImageUrl, setAfterImageUrl] = useState(props.initialAfterImageUrl || '');
@@ -25,6 +36,7 @@ export function usePresentationState(props: PatientPresentationStandaloneViewPro
 	const [afterShade, setAfterShade] = useState(props.initialAfterShade);
 	const [clinicName, setClinicName] = useState(props.initialClinicName || 'Стоматологическая клиника');
 	const [patientName, setPatientName] = useState(props.initialPatientName || '');
+	const [clinicalStages, setClinicalStages] = useState<readonly PresentationClinicalStage[]>(props.initialClinicalStages ?? []);
 	const [mode, setMode] = useState<PresentationComparisonMode>(props.initialMode || 'split');
 	const [splitDirection, setSplitDirection] = useState<PresentationSplitDirection>('vertical');
 	const [splitPercent, setSplitPercent] = useState<number>(50);
@@ -36,19 +48,66 @@ export function usePresentationState(props: PatientPresentationStandaloneViewPro
 		return q === 'light' || q === 'dark' ? q : window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
 	});
 
-	const channelRef = useRef<BroadcastChannel | null>(null);
+	useEffect(() => {
+		if (typeof document === 'undefined') return;
+		const root = document.documentElement;
+		root.classList.remove(theme === 'dark' ? 'light' : 'dark');
+		root.classList.add(theme);
+		root.setAttribute('data-theme', theme);
+		root.style.colorScheme = theme;
+	}, [theme]);
+
+	const channelsRef = useRef<BroadcastChannel[]>([]);
+	const senderIdRef = useRef<string>(`disp-${Math.random().toString(36).slice(2, 10)}`);
+	const latestSnapshotRef = useRef<PresentationSyncPayload>({});
 	const sliderContainerRef = useRef<HTMLDivElement | null>(null);
 	const isDraggingRef = useRef(false);
 
+	latestSnapshotRef.current = {
+		beforeImageUrl,
+		afterImageUrl,
+		beforeLabel,
+		afterLabel,
+		beforeShade,
+		afterShade,
+		clinicName,
+		patientName,
+		clinicalStages,
+		mode,
+		splitDirection,
+		splitPercent,
+		blendOpacity,
+		theme,
+	};
+
 	const broadcastLocalState = useCallback((updates: Partial<PresentationSyncPayload>) => {
-		channelRef.current?.postMessage({ type: 'UPDATE_STATE', payload: updates } satisfies PresentationSyncMessage);
+		const msg: PresentationSyncMessage = {
+			type: 'UPDATE_STATE',
+			payload: { ...updates, timestamp: Date.now(), senderId: senderIdRef.current },
+			senderId: senderIdRef.current,
+		};
+		for (const ch of channelsRef.current) {
+			try {
+				ch.postMessage(msg);
+			} catch (err) {
+				logger.warn('[usePresentationState] BroadcastChannel postMessage failed:', err);
+			}
+		}
+		try {
+			const merged = { ...latestSnapshotRef.current, ...updates };
+			sessionStorage.setItem(DENTE_PRESENTATION_STORAGE_KEY, JSON.stringify(merged));
+		} catch (err) {
+			logger.debug('[usePresentationState] sessionStorage persist skipped:', err);
+		}
 	}, []);
 
 	useEffect(() => {
 		try {
 			const saved = sessionStorage.getItem(DENTE_PRESENTATION_STORAGE_KEY);
 			if (saved) {
-				const p = JSON.parse(saved) as Partial<PresentationSyncPayload>;
+				const parsedRaw: unknown = JSON.parse(saved);
+				if (!isObjectRecord(parsedRaw)) return;
+				const p = parsedRaw as Partial<PresentationSyncPayload>;
 				if (p.beforeImageUrl) setBeforeImageUrl(p.beforeImageUrl);
 				if (p.afterImageUrl) setAfterImageUrl(p.afterImageUrl);
 				if (p.beforeLabel) setBeforeLabel(p.beforeLabel);
@@ -57,8 +116,10 @@ export function usePresentationState(props: PatientPresentationStandaloneViewPro
 				if (p.afterShade) setAfterShade(p.afterShade);
 				if (p.clinicName) setClinicName(p.clinicName);
 				if (p.patientName) setPatientName(p.patientName);
+				if (Array.isArray(p.clinicalStages)) setClinicalStages(p.clinicalStages);
 				if (p.mode) setMode(p.mode);
 				if (p.splitDirection) setSplitDirection(p.splitDirection);
+				if (p.theme === 'light' || p.theme === 'dark') setTheme(p.theme);
 				if (typeof p.splitPercent === 'number') setSplitPercent(p.splitPercent);
 				if (typeof p.blendOpacity === 'number') setBlendOpacity(p.blendOpacity);
 			}
@@ -69,12 +130,13 @@ export function usePresentationState(props: PatientPresentationStandaloneViewPro
 
 	useEffect(() => {
 		if (typeof BroadcastChannel === 'undefined') return;
-		const channel = new BroadcastChannel(DENTE_PRESENTATION_SYNC_CHANNEL);
-		channelRef.current = channel;
-		channel.addEventListener('message', (e: MessageEvent<PresentationSyncMessage>) => {
-			const msg = e.data;
-			if (!msg || (msg.type !== 'UPDATE_STATE' && msg.type !== 'SYNC_RESPONSE')) return;
-			const p = msg.payload;
+		const selfId = senderIdRef.current;
+		const channels = [DENTE_PATIENT_DISPLAY_CHANNEL, DENTE_PRESENTATION_SYNC_CHANNEL].map(
+			(name) => new BroadcastChannel(name),
+		);
+		channelsRef.current = channels;
+
+		const applyPayload = (p: PresentationSyncPayload) => {
 			if (p.beforeImageUrl !== undefined) setBeforeImageUrl(p.beforeImageUrl);
 			if (p.afterImageUrl !== undefined) setAfterImageUrl(p.afterImageUrl);
 			if (p.beforeLabel !== undefined) setBeforeLabel(p.beforeLabel);
@@ -83,13 +145,46 @@ export function usePresentationState(props: PatientPresentationStandaloneViewPro
 			if (p.afterShade !== undefined) setAfterShade(p.afterShade);
 			if (p.clinicName !== undefined) setClinicName(p.clinicName);
 			if (p.patientName !== undefined) setPatientName(p.patientName);
+			if (Array.isArray(p.clinicalStages)) setClinicalStages(p.clinicalStages);
 			if (p.mode !== undefined) setMode(p.mode);
 			if (p.splitDirection !== undefined) setSplitDirection(p.splitDirection);
+			if (p.theme === 'light' || p.theme === 'dark') setTheme(p.theme);
 			if (typeof p.splitPercent === 'number') setSplitPercent(p.splitPercent);
 			if (typeof p.blendOpacity === 'number') setBlendOpacity(p.blendOpacity);
-		});
-		channel.postMessage({ type: 'REQUEST_SYNC' } satisfies PresentationSyncMessage);
-		return () => { channel.close(); channelRef.current = null; };
+		};
+
+		const handleMessage = (sourceChannel: BroadcastChannel) => (e: MessageEvent<unknown>) => {
+			const msg = e.data;
+			if (!isPresentationSyncMessage(msg)) return;
+			const msgSender = msg.senderId ?? (msg.type !== 'REQUEST_SYNC' ? msg.payload.senderId : undefined);
+			if (msgSender && msgSender === selfId) return;
+
+			if (msg.type === 'REQUEST_SYNC') {
+				try {
+					sourceChannel.postMessage({
+						type: 'SYNC_RESPONSE',
+						payload: { ...latestSnapshotRef.current, senderId: selfId },
+						senderId: selfId,
+					} satisfies PresentationSyncMessage);
+				} catch (err) {
+					logger.debug('[usePresentationState] SYNC_RESPONSE failed:', err);
+				}
+				return;
+			}
+
+			applyPayload(msg.payload);
+		};
+
+		for (const ch of channels) {
+			ch.addEventListener('message', handleMessage(ch));
+			ch.postMessage({ type: 'REQUEST_SYNC', senderId: selfId } satisfies PresentationSyncMessage);
+		}
+		return () => {
+			for (const ch of channels) {
+				ch.close();
+			}
+			channelsRef.current = [];
+		};
 	}, []);
 
 	const updateSplit = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
@@ -103,23 +198,23 @@ export function usePresentationState(props: PatientPresentationStandaloneViewPro
 
 	const isLight = theme === 'light';
 	const colors: PresentationColors = {
-		bg: isLight ? '#f1f5f9' : '#090d16', cardBg: isLight ? '#ffffff' : '#090d16',
-		viewportBg: isLight ? '#e2e8f0' : '#020617', text: isLight ? '#0f172a' : '#f8fafc',
-		titleColor: isLight ? '#0f172a' : '#ffffff', mutedText: isLight ? '#64748b' : '#94a3b8',
-		headerBg: isLight ? 'rgba(255, 255, 255, 0.95)' : 'var(--paper, #111918)',
-		headerBorder: isLight ? 'rgba(0, 0, 0, 0.08)' : 'var(--line, rgba(255, 255, 255, 0.1))',
-		subBarBg: isLight ? 'rgba(248, 250, 252, 0.9)' : 'var(--paper-soft, #182220)',
-		subBarBorder: isLight ? 'rgba(0, 0, 0, 0.06)' : 'var(--line, rgba(255, 255, 255, 0.08))',
-		controlsBg: isLight ? 'rgba(226, 232, 240, 0.8)' : 'var(--paper-soft, #182220)',
-		controlsBorder: isLight ? 'rgba(0, 0, 0, 0.08)' : 'var(--line, rgba(255, 255, 255, 0.1))',
-		ghostBg: isLight ? 'rgba(241, 245, 249, 0.8)' : 'var(--paper-soft, #182220)',
-		ghostBorder: isLight ? 'rgba(0, 0, 0, 0.1)' : 'rgba(255, 255, 255, 0.12)',
-		ghostColor: isLight ? '#334155' : '#cbd5e1', frameBorder: isLight ? 'rgba(0, 0, 0, 0.1)' : 'rgba(255, 255, 255, 0.1)',
+		bg: isLight ? '#f4f7f6' : '#0b1110', cardBg: isLight ? '#ffffff' : '#111918',
+		viewportBg: isLight ? '#e6ecea' : '#0b1110', text: isLight ? '#111918' : '#f3f6f5',
+		titleColor: isLight ? '#111918' : '#ffffff', mutedText: isLight ? '#4b5563' : '#9eb3ad',
+		headerBg: isLight ? 'rgba(255, 255, 255, 0.96)' : '#111918',
+		headerBorder: isLight ? 'rgba(15, 30, 27, 0.1)' : 'rgba(233, 242, 239, 0.12)',
+		subBarBg: isLight ? '#f6faf8' : '#15211f',
+		subBarBorder: isLight ? 'rgba(15, 30, 27, 0.08)' : 'rgba(233, 242, 239, 0.1)',
+		controlsBg: isLight ? '#eef4f2' : '#15211f',
+		controlsBorder: isLight ? 'rgba(15, 30, 27, 0.1)' : 'rgba(233, 242, 239, 0.12)',
+		ghostBg: isLight ? '#f1f5f4' : '#172220',
+		ghostBorder: isLight ? 'rgba(15, 30, 27, 0.12)' : 'rgba(233, 242, 239, 0.14)',
+		ghostColor: isLight ? '#3f544f' : '#b9c9c4', frameBorder: isLight ? 'rgba(15, 30, 27, 0.12)' : 'rgba(233, 242, 239, 0.14)',
 	};
 
 	const state: PatientPresentationState = {
 		beforeImageUrl, afterImageUrl, beforeLabel, afterLabel, beforeShade, afterShade,
-		clinicName, patientName, theme, mode, splitDirection, splitPercent, blendOpacity, isFullscreen, colors,
+		clinicName, patientName, clinicalStages, theme, mode, splitDirection, splitPercent, blendOpacity, isFullscreen, colors,
 	};
 
 	return {

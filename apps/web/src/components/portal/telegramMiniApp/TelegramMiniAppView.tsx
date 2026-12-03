@@ -14,6 +14,8 @@ import { TelegramEmrTab } from "./TelegramEmrTab";
 import type { FamilyMember } from "./TelegramMiniAppTopHeader";
 import type { ToothComplaint } from "./TelegramInteractiveToothPicker";
 import { useTelegramMiniAppState } from "./useTelegramMiniAppState";
+import { buildTelegramReferralLink } from "./telegramBotLink";
+import { showToast } from "../../GlobalToast";
 
 export type TelegramTab = "teeth" | "odontogram" | "booking" | "emr" | "cabinet" | "appointments" | "imaging" | "tax" | "finance";
 
@@ -25,6 +27,7 @@ export interface TelegramMiniAppViewProps {
 	readonly initialComplaints?: ToothComplaint[] | undefined;
 	readonly initialPatientName?: string | undefined;
 	readonly initialFamilyMembers?: readonly FamilyMember[] | undefined;
+	readonly telegramBotUsername?: string | null | undefined;
 }
 
 export const TelegramMiniAppView: React.FC<TelegramMiniAppViewProps> = memo(({
@@ -35,12 +38,15 @@ export const TelegramMiniAppView: React.FC<TelegramMiniAppViewProps> = memo(({
 	initialComplaints,
 	initialPatientName,
 	initialFamilyMembers,
+	telegramBotUsername: propBotUsername,
 }) => {
 	const state = useTelegramMiniAppState(initialTab, {
+		organizationId: propOrgId,
 		initialComplaints,
 		initialPatientName,
 		initialFamilyMembers,
 		initialBonusPoints: propBonusPoints,
+		telegramBotUsername: propBotUsername,
 	});
 
 	if (["cabinet", "teeth", "appointments", "imaging", "tax", "finance"].includes(state.activeTab)) {
@@ -48,6 +54,7 @@ export const TelegramMiniAppView: React.FC<TelegramMiniAppViewProps> = memo(({
 			<TelegramPatientPortalCabinet
 				organizationId={propOrgId}
 				patientId={propPatientId}
+				telegramBotUsername={state.telegramBotUsername}
 				initialTab={state.activeTab === "cabinet" ? "appointments" : (state.activeTab as TelegramCabinetTab)}
 				initialTaxSheetOpen={state.isTaxSheetRequested}
 				onBack={() => state.setActiveTab("odontogram")}
@@ -92,16 +99,27 @@ export const TelegramMiniAppView: React.FC<TelegramMiniAppViewProps> = memo(({
 					npsScore={state.npsScore}
 					npsSubmitted={state.npsSubmitted}
 					onRateNps={(s) => { state.setNpsScore(s); state.setNpsSubmitted(true); state.triggerHaptic("light"); }}
-					onShareReferral={() => {
-						state.triggerHaptic("medium");
-						const link = `https://t.me/DenteClinicBot?start=ref_${propPatientId || "friend"}`;
-						const url = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent("Дарю 1000 ₽ в DENTE")}`;
-						if (window.Telegram?.WebApp?.openTelegramLink) {
-							window.Telegram.WebApp.openTelegramLink(url);
-						} else {
-							window.open(url, "_blank");
-						}
-					}}
+					onShareReferral={
+						state.telegramBotUsername
+							? () => {
+									state.triggerHaptic("medium");
+									const referral = buildTelegramReferralLink({
+										botUsername: state.telegramBotUsername,
+										patientId: propPatientId,
+										shareText: `Дарю 1 000 ₽ в клинике «${state.clinicName}»`,
+									});
+									if (!referral) {
+										showToast("Telegram-бот клиники не настроен", "info");
+										return;
+									}
+									if (window.Telegram?.WebApp?.openTelegramLink) {
+										window.Telegram.WebApp.openTelegramLink(referral.shareUrl);
+									} else {
+										window.open(referral.shareUrl, "_blank");
+									}
+								}
+							: undefined
+					}
 				/>
 			)}
 

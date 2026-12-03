@@ -6,7 +6,13 @@
  */
 
 import type { DeviceFormFactor } from "./types";
-import { getMobileNativeApi } from "./platform";
+import { getMobileNativeApi, hydrateCapacitorPlatform, isNativePlatform } from "./platform";
+import {
+	loadCapacitorKeyboard,
+	loadCapacitorNetwork,
+	loadCapacitorSplashScreen,
+	loadCapacitorStatusBar,
+} from "./capacitorPlugins";
 import { logger } from "../../utils/logger";
 
 // Re-export core platform classifications
@@ -18,6 +24,7 @@ export {
 	isWebApp,
 	getMobilePlatform,
 	getMobileNativeApi,
+	hydrateCapacitorPlatform,
 } from "./platform";
 
 // Re-export modal back stack mechanics
@@ -28,6 +35,7 @@ export {
 	clearModalBackStack,
 	handleHardwareBackAction,
 	initHardwareBackButtonListener,
+	initCapacitorHardwareBackStack,
 } from "./modalBackStack";
 
 // Re-export deep linking and document share mechanics
@@ -237,6 +245,75 @@ export function getSafeAreaInsets(): { top: number; bottom: number; left: number
 }
 
 /**
+ * Synchronizes StatusBar, SplashScreen, Keyboard, and Network listeners with Capacitor v8 plugins.
+ */
+export async function initCapacitorShellPlugins(themeMode: "light" | "dark" = "dark"): Promise<() => void> {
+	if (typeof window === "undefined") return () => {};
+	await hydrateCapacitorPlatform();
+	if (!isNativePlatform()) return () => {};
+
+	const cleanups: Array<() => void> = [];
+
+	const statusBarMod = await loadCapacitorStatusBar();
+	if (statusBarMod) {
+		try {
+			const { StatusBar, Style } = statusBarMod;
+			await StatusBar.setStyle({ style: themeMode === "light" ? Style.Light : Style.Dark });
+			await StatusBar.setBackgroundColor({ color: themeMode === "light" ? "#ffffff" : "#0b1110" });
+		} catch (err: unknown) {
+			logger.debug("[CapacitorShell] StatusBar sync skipped:", err);
+		}
+	}
+
+	const splash = await loadCapacitorSplashScreen();
+	if (splash) {
+		try {
+			await splash.hide();
+		} catch (err: unknown) {
+			logger.debug("[CapacitorShell] SplashScreen.hide skipped:", err);
+		}
+	}
+
+	const keyboardMod = await loadCapacitorKeyboard();
+	if (keyboardMod) {
+		try {
+			const showHandle = await keyboardMod.Keyboard.addListener("keyboardWillShow", () => {
+				document.documentElement.classList.add("native-keyboard-open");
+			});
+			const hideHandle = await keyboardMod.Keyboard.addListener("keyboardWillHide", () => {
+				document.documentElement.classList.remove("native-keyboard-open");
+			});
+			cleanups.push(() => {
+				void showHandle.remove();
+				void hideHandle.remove();
+			});
+		} catch (err: unknown) {
+			logger.debug("[CapacitorShell] Keyboard listeners skipped:", err);
+		}
+	}
+
+	const network = await loadCapacitorNetwork();
+	if (network) {
+		try {
+			const status = await network.getStatus();
+			document.documentElement.setAttribute("data-online", status.connected ? "true" : "false");
+			const netHandle = await network.addListener("networkStatusChange", (nextStatus) => {
+				document.documentElement.setAttribute("data-online", nextStatus.connected ? "true" : "false");
+			});
+			cleanups.push(() => {
+				void netHandle.remove();
+			});
+		} catch (err: unknown) {
+			logger.debug("[CapacitorShell] Network listener skipped:", err);
+		}
+	}
+
+	return () => {
+		for (const fn of cleanups) fn();
+	};
+}
+
+/**
  * Регистрация слушателей перехода мобильного приложения в фоновый режим / скрытия экрана
  * для гарантированного сброса черновиков и мутаций у кресла врача (Mandate 8e).
  */
@@ -246,21 +323,26 @@ export function setupMobileLifecycleProtection(onBackgroundCallback?: () => void
 	const handleBackground = () => {
 		try {
 			onBackgroundCallback?.();
-		} catch (err) {
-			// Silent in background
+		} catch (err: unknown) {
+			logger.warn("[mobileBridge] Background lifecycle callback failed:", err);
+		}
+	};
+
+	const handleVisibilityChange = () => {
+		if (document.visibilityState === "hidden") {
+			handleBackground();
 		}
 	};
 
 	window.addEventListener("pagehide", handleBackground);
 	if (typeof document !== "undefined") {
-		document.addEventListener("visibilitychange", () => {
-			if (document.visibilityState === "hidden") {
-				handleBackground();
-			}
-		});
+		document.addEventListener("visibilitychange", handleVisibilityChange);
 	}
 
 	return () => {
 		window.removeEventListener("pagehide", handleBackground);
+		if (typeof document !== "undefined") {
+			document.removeEventListener("visibilitychange", handleVisibilityChange);
+		}
 	};
 }

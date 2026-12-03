@@ -3,12 +3,12 @@
  */
 
 .photo-protocol-header {
-	padding: 16px 24px;
+	padding: 14px 20px;
 	border-bottom: 1px solid var(--line, #e2e8f0);
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 16px;
+	gap: 12px;
 	flex-wrap: wrap;
 	background: var(--surface, #f8fafc);
 }
@@ -23,6 +23,24 @@
 	display: flex;
 	align-items: center;
 	gap: 12px;
+	min-width: 0;
+}
+
+.photo-protocol-title-text {
+	min-width: 0;
+}
+
+.photo-protocol-title {
+	font-size: 18px;
+	font-weight: 700;
+	margin: 0;
+	line-height: 1.25;
+}
+
+.photo-protocol-subtitle {
+	font-size: 13px;
+	color: var(--ink-muted);
+	line-height: 1.3;
 }
 
 .photo-protocol-badge-icon {
@@ -34,13 +52,25 @@
 	display: flex;
 	align-items: center;
 	justify-content: center;
+	flex-shrink: 0;
+}
+
+.photo-protocol-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.photo-protocol-close-btn {
+	flex-shrink: 0;
 }
 
 .photo-protocol-tabs {
 	display: flex;
 	flex-wrap: wrap;
 	max-width: 100%;
-	gap: 8px;
+	gap: 6px;
 	background: var(--paper, #ffffff);
 	padding: 4px;
 	border-radius: 10px;
@@ -54,11 +84,11 @@
 }
 
 .photo-protocol-tab-btn {
-	min-height: 44px;
+	min-height: 40px;
 	min-width: 44px;
-	padding: 8px 16px;
+	padding: 6px 14px;
 	border-radius: 8px;
-	font-size: 14px;
+	font-size: 13px;
 	font-weight: 600;
 	border: none;
 	background: transparent;
@@ -66,7 +96,8 @@
 	cursor: pointer;
 	display: inline-flex;
 	align-items: center;
-	gap: 8px;
+	gap: 6px;
+	white-space: nowrap;
 	transition: all 0.15s ease;
 	touch-action: manipulation;
 }
@@ -76,4 +107,91 @@
 	color: var(--ink, #0f172a);
 	border: 1px solid var(--line, #e2e8f0);
 	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+@media (max-width: 768px) {
+	.photo-protocol-header {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		padding: 8px 12px;
+		gap: 8px;
+	}
+
+	.photo-protocol-title-group {
+		grid-column: 1;
+		grid-row: 1;
+		gap: 8px;
+	}
+
+	.photo-protocol-badge-icon {
+		width: 32px;
+		height: 32px;
+		border-radius: 8px;
+	}
+
+	.photo-protocol-title {
+		font-size: 15px;
+		line-height: 1.2;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.photo-protocol-subtitle {
+		font-size: 11px;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.photo-protocol-close-btn {
+		grid-column: 2;
+		grid-row: 1;
+		justify-self: end;
+		align-self: center;
+		min-width: 44px;
+		min-height: 44px;
+		padding: 0;
+	}
+
+	.photo-protocol-tabs {
+		grid-column: 1 / -1;
+		grid-row: 2;
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		scrollbar-width: none;
+		gap: 4px;
+		padding: 3px;
+		width: 100%;
+	}
+
+	.photo-protocol-tabs::-webkit-scrollbar {
+		display: none;
+	}
+
+	.photo-protocol-tab-btn {
+		min-height: 38px;
+		padding: 4px 10px;
+		font-size: 12px;
+		gap: 5px;
+		flex-shrink: 0;
+	}
+
+	.photo-protocol-actions {
+		grid-column: 1 / -1;
+		grid-row: 3;
+		display: grid;
+		grid-template-columns: auto auto minmax(0, 1fr);
+		gap: 6px;
+		width: 100%;
+	}
+
+	.photo-protocol-actions .photo-touch-btn {
+		min-width: 0;
+		min-height: 44px;
+		padding: 0 10px;
+		font-size: 12px;
+		white-space: nowrap;
+	}
 }

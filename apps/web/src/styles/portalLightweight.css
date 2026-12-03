@@ -1,0 +1,59 @@
+/* ==========================================================================
+   DENTE CRM — LIGHTWEIGHT CSS ENTRY FOR PUBLIC PORTALS (< 25 KB)
+   Used exclusively by PublicSurfaceRouter (booking, cabinet, kiosk, tgapp,
+   budget, consent-sign, warranty, lab-order, photo-upload).
+   Zero admin/CBCT/SanPiN/legacy CSS bloat on 4G mobile patient screens.
+   ========================================================================== */
+
+@layer tokens, theme, base, components, utilities, overrides;
+
+@import "./layers/01-tokens.css" layer(tokens);
+@import "./layers/02-base.css";
+@import "../components/ui/uiPrimitives.css" layer(components);
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+@source "../router/PublicPortalSurfaceContainer.tsx";
+@source "../components/ui";
+@source "../components/portal";
+@source "../components/booking";
+@source "../pages/Public*";
+@source "../pages/public";
+@source "../GuestLabPortal.tsx";
+@source "../components/photography/mobileBridge";
+
+@custom-variant dark (
+	&:where(
+		[data-theme="dark"],
+		[data-theme="dark"] *,
+		[data-theme="night"],
+		[data-theme="night"] *,
+		[data-theme="oled"],
+		[data-theme="oled"] *,
+		[data-theme="ocean"],
+		[data-theme="ocean"] *,
+		[data-theme="emerald"],
+		[data-theme="emerald"] *,
+		[data-theme="cyber_xray"],
+		[data-theme="cyber_xray"] *,
+		.dark,
+		.dark *
+	)
+);
+
+@layer overrides {
+	html,
+	body {
+		max-width: 100vw;
+		overflow-x: clip;
+	}
+
+	@media (max-width: 768px) {
+		.dente-ui-btn,
+		.tg-nav-btn,
+		.pc-action-btn {
+			min-height: 44px;
+		}
+	}
+}

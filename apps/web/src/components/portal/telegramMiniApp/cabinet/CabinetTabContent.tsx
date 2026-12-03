@@ -81,7 +81,7 @@ export const CabinetTabContent: React.FC<CabinetTabContentProps> = ({ c }) => {
 					bonusBalance={c.bonusBalance}
 					depositBalance={c.depositBalance}
 					isDemo={c.isDemo}
-					onShareReferral={c.handleShareReferral}
+					onShareReferral={c.telegramBotUsername ? c.handleShareReferral : undefined}
 				/>
 			);
 		default:

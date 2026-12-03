@@ -8,11 +8,19 @@
  * - Real-time synchronization via BroadcastChannel across browser tabs and secondary monitors
  */
 
+export const DENTE_PATIENT_DISPLAY_CHANNEL = 'dente-patient-display';
 export const DENTE_PRESENTATION_SYNC_CHANNEL = 'dente_presentation_sync';
 export const DENTE_PRESENTATION_STORAGE_KEY = 'dente_presentation_cached_state';
 
 export type PresentationComparisonMode = 'split' | 'side_by_side' | 'blend';
 export type PresentationSplitDirection = 'vertical' | 'horizontal';
+
+export interface PresentationClinicalStage {
+	readonly id: string;
+	readonly title: string;
+	readonly status: 'done' | 'active' | 'planned';
+	readonly durationLabel?: string | undefined;
+}
 
 export interface PresentationSyncPayload {
 	beforeImageUrl?: string | undefined;
@@ -25,16 +33,40 @@ export interface PresentationSyncPayload {
 	blendOpacity?: number | undefined;
 	mode?: PresentationComparisonMode | undefined;
 	splitDirection?: PresentationSplitDirection | undefined;
+	theme?: 'dark' | 'light' | undefined;
 	clinicName?: string | undefined;
 	patientName?: string | undefined;
+	clinicalStages?: readonly PresentationClinicalStage[] | undefined;
 	zoomScale?: number | undefined;
 	timestamp?: number | undefined;
+	senderId?: string | undefined;
 }
 
 export type PresentationSyncMessage =
-	| { type: 'UPDATE_STATE'; payload: PresentationSyncPayload }
-	| { type: 'REQUEST_SYNC' }
-	| { type: 'SYNC_RESPONSE'; payload: PresentationSyncPayload };
+	| { type: 'UPDATE_STATE'; payload: PresentationSyncPayload; senderId?: string | undefined }
+	| { type: 'REQUEST_SYNC'; senderId?: string | undefined }
+	| { type: 'SYNC_RESPONSE'; payload: PresentationSyncPayload; senderId?: string | undefined };
+
+export function broadcastPatientDisplayPayload(
+	payload: Partial<PresentationSyncPayload>,
+	senderId?: string,
+): void {
+	if (typeof BroadcastChannel === 'undefined') return;
+	const message: PresentationSyncMessage = {
+		type: 'UPDATE_STATE',
+		payload: { ...payload, timestamp: payload.timestamp ?? Date.now(), ...(senderId ? { senderId } : {}) },
+		...(senderId ? { senderId } : {}),
+	};
+	for (const channelName of [DENTE_PATIENT_DISPLAY_CHANNEL, DENTE_PRESENTATION_SYNC_CHANNEL]) {
+		try {
+			const channel = new BroadcastChannel(channelName);
+			channel.postMessage(message);
+			channel.close();
+		} catch {
+			// Ignore BroadcastChannel unavailability in restricted browser contexts
+		}
+	}
+}
 
 /**
  * Checks whether current URL is requesting the patient presentation screen.
@@ -82,20 +114,9 @@ export function openPatientPresentationWindow(
 		'width=1440,height=900,menubar=no,toolbar=no,location=no,status=no,resizable=yes',
 	);
 
-	// Also immediately broadcast via channel if channel is available
+	// Broadcast across both canonical "dente-patient-display" and legacy "dente_presentation_sync" channels
 	if (initialState && typeof BroadcastChannel !== 'undefined') {
-		try {
-			const channel = new BroadcastChannel(DENTE_PRESENTATION_SYNC_CHANNEL);
-			channel.postMessage({
-				type: 'UPDATE_STATE',
-				payload: initialState,
-			} satisfies PresentationSyncMessage);
-			setTimeout(() => {
-				channel.close();
-			}, 500);
-		} catch {
-			// ignore broadcast fallback
-		}
+		broadcastPatientDisplayPayload(initialState);
 	}
 
 	return win;

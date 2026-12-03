@@ -10,7 +10,8 @@ import {
 	safeSessionStorageRemoveItem,
 } from "../../lib/safeLocalStorage";
 import { logger } from "../../utils/logger";
-import { getMobileNativeApi } from "./platform";
+import { getMobileNativeApi, isNativePlatform } from "./platform";
+import { loadCapacitorPreferences } from "./capacitorPlugins";
 
 /**
  * Secure token storage backed by Android Keystore / Capacitor Preferences in native mobile app,
@@ -23,6 +24,17 @@ export async function saveSecureToken(
 	const api = getMobileNativeApi();
 	if (api?.setSecureSecret) {
 		return api.setSecureSecret(key, value);
+	}
+	if (isNativePlatform()) {
+		const prefs = await loadCapacitorPreferences();
+		if (prefs) {
+			try {
+				await prefs.set({ key: `dente_sec_${key}`, value });
+				return { success: true };
+			} catch (err: unknown) {
+				logger.warn("[offlineStorageBridge] @capacitor/preferences set failed:", err);
+			}
+		}
 	}
 	try {
 		safeSessionStorageSetItem(`dente_sec_${key}`, value);
@@ -44,6 +56,19 @@ export async function getSecureToken(
 	if (api?.getSecureSecret) {
 		return api.getSecureSecret(key);
 	}
+	if (isNativePlatform()) {
+		const prefs = await loadCapacitorPreferences();
+		if (prefs) {
+			try {
+				const res = await prefs.get({ key: `dente_sec_${key}` });
+				if (res.value !== null) {
+					return { success: true, value: res.value };
+				}
+			} catch (err: unknown) {
+				logger.warn("[offlineStorageBridge] @capacitor/preferences get failed:", err);
+			}
+		}
+	}
 	const val = safeSessionStorageGetItem(`dente_sec_${key}`);
 	if (val !== null) {
 		return { success: true, value: val };
@@ -60,6 +85,17 @@ export async function removeSecureToken(
 	const api = getMobileNativeApi();
 	if (api?.removeSecureSecret) {
 		return api.removeSecureSecret(key);
+	}
+	if (isNativePlatform()) {
+		const prefs = await loadCapacitorPreferences();
+		if (prefs) {
+			try {
+				await prefs.remove({ key: `dente_sec_${key}` });
+				return { success: true };
+			} catch (err: unknown) {
+				logger.warn("[offlineStorageBridge] @capacitor/preferences remove failed:", err);
+			}
+		}
 	}
 	safeSessionStorageRemoveItem(`dente_sec_${key}`);
 	return { success: true };

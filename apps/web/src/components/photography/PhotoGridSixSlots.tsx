@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { UploadCloud } from 'lucide-react';
+import { Camera, UploadCloud } from 'lucide-react';
 import { PhotoProtocolPreset, PhotoSlotRecord, CLINICAL_PROTOCOLS_REGISTRY } from './photoGridPresets';
 import { PhotoSlotCard } from './PhotoSlotCard';
 import { DenteButton } from '../ui/DenteButton';
@@ -12,6 +12,7 @@ export interface PhotoGridSixSlotsProps {
 	onSelectPreset: (preset: PhotoProtocolPreset) => void;
 	onFilterChange: (filter: 'all' | 'extraoral' | 'intraoral') => void;
 	onBatchUploadClick: () => void;
+	onNativeCameraCapture?: () => void;
 	onTriggerUploadSlot: (slotId: string) => void;
 	onEditSlot: (slotId: string) => void;
 	onDeleteSlot: (slotId: string, e: React.MouseEvent) => void;
@@ -28,6 +29,7 @@ export const PhotoGridSixSlots: React.FC<PhotoGridSixSlotsProps> = ({
 	onSelectPreset,
 	onFilterChange,
 	onBatchUploadClick,
+	onNativeCameraCapture,
 	onTriggerUploadSlot,
 	onEditSlot,
 	onDeleteSlot,
@@ -42,46 +44,64 @@ export const PhotoGridSixSlots: React.FC<PhotoGridSixSlotsProps> = ({
 	}, [preset.slots, activeFilter]);
 
 	return (
-		<div className="photo-grid-six-container" style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '100%' }}>
-			<div className="photo-grid-toolbar" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-				<div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-					<span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--ink-muted)' }}>Пресет:</span>
-					<div style={{ display: 'flex', gap: '4px', background: 'var(--paper-soft)', padding: '2px', borderRadius: '8px', flexWrap: 'wrap' }}>
-						{CLINICAL_PROTOCOLS_REGISTRY.map((p) => (
+		<div className="photo-grid-six-container">
+			<div className="photo-grid-toolbar">
+				<div className="photo-grid-controls-left">
+					<div className="photo-grid-presets-row">
+						<span className="photo-grid-presets-label">Пресет:</span>
+						<div className="photo-grid-presets-scroll">
+							{CLINICAL_PROTOCOLS_REGISTRY.map((p) => (
+								<DenteButton
+									key={p.id}
+									type="button"
+									variant="secondary"
+									size="sm"
+									data-testid={`btn-preset-${p.id}`}
+									className={`photo-touch-btn photo-preset-btn text-xs ${preset.id === p.id ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold' : ''}`}
+									onClick={() => onSelectPreset(p)}
+								>
+									{p.shortNameRu}
+								</DenteButton>
+							))}
+						</div>
+					</div>
+					<div className="photo-grid-upload-actions">
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							className="photo-touch-btn text-xs font-semibold"
+							data-testid="btn-batch-photo-upload"
+							onClick={onBatchUploadClick}
+							title="Пакетная загрузка снимков"
+							leftIcon={<UploadCloud size={15} />}
+						>
+							Пакетная загрузка
+						</DenteButton>
+						{onNativeCameraCapture && (
 							<DenteButton
-								key={p.id}
 								type="button"
 								variant="secondary"
 								size="sm"
-								data-testid={`btn-preset-${p.id}`}
-								className={`photo-touch-btn min-w-[44px] px-2.5 text-xs ${preset.id === p.id ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold' : ''}`}
-								onClick={() => onSelectPreset(p)}
+								className="photo-touch-btn text-xs font-semibold"
+								data-testid="btn-native-camera-capture"
+								onClick={onNativeCameraCapture}
+								title="Снять снимок камерой устройства"
+								leftIcon={<Camera size={15} />}
 							>
-								{p.shortNameRu}
+								Снять камерой
 							</DenteButton>
-						))}
+						)}
 					</div>
-					<DenteButton
-						type="button"
-						variant="secondary"
-						size="sm"
-						className="photo-touch-btn min-w-[44px] text-xs font-semibold"
-						data-testid="btn-batch-photo-upload"
-						onClick={onBatchUploadClick}
-						title="Пакетная загрузка снимков"
-						leftIcon={<UploadCloud size={16} />}
-					>
-						Пакетная загрузка
-					</DenteButton>
 				</div>
-				<div style={{ display: 'flex', gap: '4px' }}>
+				<div className="photo-grid-filters">
 					{(['all', 'extraoral', 'intraoral'] as const).map((filter) => (
 						<DenteButton
 							key={filter}
 							type="button"
 							variant="secondary"
 							size="sm"
-							className={`photo-touch-btn min-w-[44px] px-2 text-[11px] ${activeFilter === filter ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold' : ''}`}
+							className={`photo-touch-btn photo-filter-btn text-xs ${activeFilter === filter ? 'border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] font-semibold' : ''}`}
 							onClick={() => onFilterChange(filter)}
 						>
 							{filter === 'all' ? 'Все' : filter === 'extraoral' ? 'Лицо' : 'Окклюзия'}
@@ -90,7 +110,7 @@ export const PhotoGridSixSlots: React.FC<PhotoGridSixSlotsProps> = ({
 				</div>
 			</div>
 
-			<div className="photo-slots-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', width: '100%' }}>
+			<div className="photo-slots-grid">
 				{visibleSlots.map((slotDef) => (
 					<PhotoSlotCard
 						key={slotDef.id}

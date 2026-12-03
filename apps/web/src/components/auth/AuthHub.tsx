@@ -94,6 +94,7 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 							ariaLabel="Способ авторизации"
 							fullWidth
 							size="md"
+							className="[&_[role=tab]]:max-sm:flex-auto [&_[role=tab]]:max-sm:px-2 [&_[role=tab]]:max-sm:text-xs [&_[role=tab]]:max-sm:gap-1"
 							value={activeTab}
 							onChange={(tab) => {
 								if (tab === "register") setView("register");

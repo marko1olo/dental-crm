@@ -375,7 +375,7 @@ export const ChairsidePhotoQrBridgeModal: React.FC<ChairsidePhotoQrBridgeModalPr
 					)}
 				</div>
 
-				{/* Footer with STRICTLY ONE Primary CTA Button (Mandate 8am: #0d9488) */}
+				{/* Нижняя панель с одной основной кнопкой завершения */}
 				<footer className="flex items-center justify-between px-5 py-3 border-t border-[var(--line)] bg-[var(--paper)] shrink-0">
 					<span className="text-xs text-[var(--muted)]">
 						{receivedPhotos.length > 0 ? `Загружено: ${receivedPhotos.length} снимка` : "Ожидание снимков..."}

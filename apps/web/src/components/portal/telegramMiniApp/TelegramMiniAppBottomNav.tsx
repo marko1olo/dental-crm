@@ -22,10 +22,10 @@ export const TelegramMiniAppBottomNav: React.FC<TelegramMiniAppBottomNavProps> =
 		<DenteButton
 			variant="ghost"
 			size="sm"
-			className={`tg-nav-btn ${activeTab === "odontogram" ? "active" : ""}`}
+			className={`tg-nav-btn !px-1 !gap-0.5 !min-w-0 !h-full !text-[11px] ${activeTab === "odontogram" ? "active" : ""}`}
+			leftIcon={<Zap size={20} />}
 			onClick={() => onSelectTab("odontogram")}
 		>
-			<Zap size={20} />
 			<span>Зубная формула</span>
 			{complaintsCount > 0 && <span className="tg-nav-badge">{complaintsCount}</span>}
 		</DenteButton>
@@ -33,30 +33,30 @@ export const TelegramMiniAppBottomNav: React.FC<TelegramMiniAppBottomNavProps> =
 		<DenteButton
 			variant="ghost"
 			size="sm"
-			className={`tg-nav-btn ${activeTab === "booking" ? "active" : ""}`}
+			className={`tg-nav-btn !px-1 !gap-0.5 !min-w-0 !h-full !text-[11px] ${activeTab === "booking" ? "active" : ""}`}
+			leftIcon={<Calendar size={20} />}
 			onClick={() => onSelectTab("booking")}
 		>
-			<Calendar size={20} />
 			<span>Онлайн-запись</span>
 		</DenteButton>
 
 		<DenteButton
 			variant="ghost"
 			size="sm"
-			className={`tg-nav-btn ${activeTab === "emr" ? "active" : ""}`}
+			className={`tg-nav-btn !px-1 !gap-0.5 !min-w-0 !h-full !text-[11px] ${activeTab === "emr" ? "active" : ""}`}
+			leftIcon={<Activity size={20} />}
 			onClick={() => onSelectTab("emr")}
 		>
-			<Activity size={20} />
 			<span>Моё здоровье</span>
 		</DenteButton>
 
 		<DenteButton
 			variant="ghost"
 			size="sm"
-			className={`tg-nav-btn ${activeTab === "cabinet" ? "active" : ""}`}
+			className={`tg-nav-btn !px-1 !gap-0.5 !min-w-0 !h-full !text-[11px] ${activeTab === "cabinet" ? "active" : ""}`}
+			leftIcon={<ShieldCheck size={20} />}
 			onClick={() => onSelectTab("cabinet")}
 		>
-			<ShieldCheck size={20} />
 			<span>Кабинет</span>
 		</DenteButton>
 	</nav>

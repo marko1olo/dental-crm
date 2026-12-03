@@ -5,7 +5,7 @@
  *
  * Invariants:
  * - 152-ФЗ / HIPAA Invariant: Zero patient data or model request egress to external servers.
- * - Multi-level Local Cache: CacheStorage (Primary) -> IndexedDB (Secondary) -> Local Fetch.
+ * - Multi-level Local Cache: CacheStorage (Primary) -> Local IDB (Secondary) -> Local Fetch.
  * - Cryptographic Integrity: SHA-256 verification against local models_manifest.json.
  * - Zero Memory Leaks: Explicit ArrayBuffer eviction and lifecycle telemetry.
  */
@@ -52,6 +52,62 @@ const IDB_STORE = "model_blobs";
 
 export type OpgModelId = "liodon_detector_yolo11n" | "abychkov_fdi_transformer" | (string & {});
 
+export const OPG_MODELS_API_PREFIX = "/api/models/";
+export const OPG_MODELS_MANIFEST_ENDPOINT = "/api/models/opg/models_manifest.json";
+export const OPG_MODELS_LEGACY_MANIFEST_ENDPOINT = "/models/opg/models_manifest.json";
+
+function isAllowedModelPathname(pathname: string): boolean {
+	return pathname.startsWith(OPG_MODELS_API_PREFIX) || pathname.startsWith("/models/");
+}
+
+function isObjectRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null;
+}
+
+function isOpgModelMetadata(value: unknown): value is OpgModelMetadata {
+	return (
+		isObjectRecord(value) &&
+		typeof value.id === "string" &&
+		typeof value.filename === "string" &&
+		typeof value.localUrl === "string" &&
+		typeof value.fileSize === "number" &&
+		typeof value.sha256 === "string"
+	);
+}
+
+function parseOpgModelsManifest(raw: unknown): OpgModelsManifest | null {
+	if (!isObjectRecord(raw) || !isObjectRecord(raw.models)) return null;
+	const validModels: Record<string, OpgModelMetadata> = {};
+	for (const [key, item] of Object.entries(raw.models)) {
+		if (isOpgModelMetadata(item)) {
+			validModels[key] = item;
+		}
+	}
+	return {
+		schemaVersion: typeof raw.schemaVersion === "string" ? raw.schemaVersion : "1.0.0",
+		generatedAt: typeof raw.generatedAt === "string" ? raw.generatedAt : "",
+		securityStandard: typeof raw.securityStandard === "string" ? raw.securityStandard : "152-ФЗ",
+		networkEgressAllowed: raw.networkEgressAllowed === true,
+		hardwareAccelerationTiers: Array.isArray(raw.hardwareAccelerationTiers)
+			? raw.hardwareAccelerationTiers.filter((x): x is string => typeof x === "string")
+			: [],
+		models: validModels,
+	};
+}
+
+export function resolveModelApiEndpoint(meta: Pick<OpgModelMetadata, "filename" | "localUrl">): string {
+	if (meta.localUrl.startsWith(OPG_MODELS_API_PREFIX)) {
+		return meta.localUrl;
+	}
+	if (meta.localUrl.startsWith("/models/")) {
+		return `${OPG_MODELS_API_PREFIX}${meta.localUrl.slice("/models/".length)}`;
+	}
+	if (meta.localUrl.startsWith("models/")) {
+		return `${OPG_MODELS_API_PREFIX}${meta.localUrl.slice("models/".length)}`;
+	}
+	return `${OPG_MODELS_API_PREFIX}${encodeURIComponent(meta.filename)}`;
+}
+
 /**
  * 152-ФЗ / HIPAA Security Assertion.
  * Rejects any external or unauthenticated network egress.
@@ -61,8 +117,8 @@ export function assertLocalUrl(url: string): void {
 		throw new Error("[152-ФЗ Security Violation] Model URL cannot be empty.");
 	}
 
-	// Relative paths starting with /models/ or models/ are strictly local
-	if (url.startsWith("/models/") || url.startsWith("models/")) {
+	// Relative paths starting with /api/models/ or /models/ are strictly local
+	if (isAllowedModelPathname(url) || url.startsWith("models/")) {
 		return;
 	}
 
@@ -74,9 +130,9 @@ export function assertLocalUrl(url: string): void {
 					`[152-ФЗ / HIPAA Violation] Egress forbidden! Attempted to fetch model from external host: ${parsed.origin}`,
 				);
 			}
-			if (!parsed.pathname.startsWith("/models/")) {
+			if (!isAllowedModelPathname(parsed.pathname)) {
 				throw new Error(
-					`[152-ФЗ Security Violation] Model path must be isolated in /models/: ${parsed.pathname}`,
+					`[152-ФЗ Security Violation] Model path must be isolated in /api/models/ or /models/: ${parsed.pathname}`,
 				);
 			}
 			return;
@@ -90,7 +146,7 @@ export function assertLocalUrl(url: string): void {
 
 	// In Node.js / SSR / Unit test environment
 	if (
-		!url.startsWith("/models/") &&
+		!isAllowedModelPathname(url) &&
 		!url.startsWith("models/") &&
 		!url.startsWith("http://127.0.0.1") &&
 		!url.startsWith("http://localhost")
@@ -103,31 +159,34 @@ export function assertLocalUrl(url: string): void {
  * Computes SHA-256 hex string of an ArrayBuffer.
  */
 export async function calculateSha256(buffer: ArrayBuffer): Promise<string> {
-	if (typeof crypto !== "undefined" && crypto.subtle) {
-		const hashBuf = await crypto.subtle.digest("SHA-256", buffer);
+	const subtle = typeof globalThis !== "undefined" ? globalThis.crypto?.subtle : undefined;
+	if (subtle) {
+		const hashBuf = await subtle.digest("SHA-256", buffer);
 		const hashArr = Array.from(new Uint8Array(hashBuf));
 		return hashArr.map((b) => b.toString(16).padStart(2, "0")).join("");
 	}
-
-	// Node.js fallback for test runner
-	try {
-		const nodeCrypto = await import("node:crypto");
-		return nodeCrypto.createHash("sha256").update(Buffer.from(buffer)).digest("hex");
-	} catch (err) {
-		logger.debug("[OpgModelStorage] SHA-256 node:crypto fallback unavailable:", err);
-		return "";
-	}
+	logger.debug("[OpgModelStorage] Web Crypto subtle.digest unavailable in current environment");
+	return "";
 }
 
 export class OpgModelStorage {
 	private static instance: OpgModelStorage | null = null;
 	private manifestCache: OpgModelsManifest | null = null;
+	private readonly fetchFn: typeof fetch;
+
+	constructor(fetchFn: typeof fetch = (input, init) => fetch(input, init)) {
+		this.fetchFn = fetchFn;
+	}
 
 	public static getInstance(): OpgModelStorage {
 		if (!OpgModelStorage.instance) {
 			OpgModelStorage.instance = new OpgModelStorage();
 		}
 		return OpgModelStorage.instance;
+	}
+
+	public clearMemoryCache(): void {
+		this.manifestCache = null;
 	}
 
 	/**
@@ -139,51 +198,85 @@ export class OpgModelStorage {
 	}
 
 	/**
-	 * Retrieves the cryptographic manifest of packaged models.
+	 * Retrieves the cryptographic manifest of packaged models on-demand from /api/models/.
+	 * Checks CacheStorage first, then fetches from server API with honest fallback message if route is not mounted.
 	 */
 	public async getManifest(): Promise<OpgModelsManifest> {
 		if (this.manifestCache) {
 			return this.manifestCache;
 		}
 
-		const manifestUrl = "/models/opg/models_manifest.json";
-		this.assertLocalUrl(manifestUrl);
-
-		const response = await fetch(manifestUrl, { cache: "no-cache" });
-		if (!response.ok) {
-			throw new Error(`Не удалось загрузить манифест нейросетевых моделей (${response.status})`);
+		const candidateUrls = [OPG_MODELS_MANIFEST_ENDPOINT, OPG_MODELS_LEGACY_MANIFEST_ENDPOINT];
+		for (const candidate of candidateUrls) {
+			this.assertLocalUrl(candidate);
 		}
 
-		const manifest: OpgModelsManifest = await response.json();
-		if (!manifest.networkEgressAllowed) {
-			// Double check security standard
+		if (typeof caches !== "undefined") {
+			try {
+				const cache = await caches.open(CACHE_NAME);
+				for (const candidate of candidateUrls) {
+					const cached = await cache.match(candidate);
+					if (cached && cached.ok) {
+						const parsed = parseOpgModelsManifest(await cached.json());
+						if (parsed) {
+							this.manifestCache = parsed;
+							return parsed;
+						}
+					}
+				}
+			} catch (err) {
+				logger.debug("[OpgModelStorage] CacheStorage manifest read failed:", err);
+			}
 		}
-		this.manifestCache = manifest;
-		return manifest;
+
+		let lastStatus: number | null = null;
+		for (const manifestUrl of candidateUrls) {
+			try {
+				const response = await this.fetchFn(manifestUrl, { cache: "no-cache" });
+				if (!response.ok) {
+					lastStatus = response.status;
+					continue;
+				}
+				const parsed = parseOpgModelsManifest(await response.json());
+				if (!parsed) {
+					throw new Error("Некорректный формат манифеста нейросетевых моделей.");
+				}
+				if (typeof caches !== "undefined") {
+					try {
+						const cache = await caches.open(CACHE_NAME);
+						await cache.put(
+							manifestUrl,
+							new Response(JSON.stringify(parsed), {
+								headers: { "Content-Type": "application/json" },
+							}),
+						);
+					} catch (cacheErr) {
+						logger.debug("[OpgModelStorage] CacheStorage manifest write failed:", cacheErr);
+					}
+				}
+				this.manifestCache = parsed;
+				return parsed;
+			} catch (err) {
+				logger.warn(`[OpgModelStorage] Manifest fetch failed for ${manifestUrl}:`, err);
+			}
+		}
+
+		throw new Error(
+			lastStatus === 404 || lastStatus === 501 || lastStatus === 503
+				? `Сервис локальных ИИ-моделей (/api/models/:name) ещё не развёрнут на сервере (HTTP ${lastStatus}). Базовая работа клиники доступна без ограничений.`
+				: `Не удалось загрузить манифест нейросетевых моделей${lastStatus ? ` (HTTP ${lastStatus})` : " (сеть или маршрут недоступны)"}.`,
+		);
 	}
 
 	/**
 	 * Computes SHA-256 hex string of an ArrayBuffer.
 	 */
 	public async computeSha256(buffer: ArrayBuffer): Promise<string> {
-		if (typeof crypto !== "undefined" && crypto.subtle) {
-			const hashBuf = await crypto.subtle.digest("SHA-256", buffer);
-			const hashArr = Array.from(new Uint8Array(hashBuf));
-			return hashArr.map((b) => b.toString(16).padStart(2, "0")).join("");
-		}
-
-		// Node.js fallback for test runner
-		try {
-			const nodeCrypto = await import("node:crypto");
-			return nodeCrypto.createHash("sha256").update(Buffer.from(buffer)).digest("hex");
-		} catch (err) {
-			logger.debug("[OpgModelStorage] SHA-256 node:crypto fallback unavailable:", err);
-			return "";
-		}
+		return calculateSha256(buffer);
 	}
 
 	/**
-	 * Checks if model is already stored in CacheStorage or IndexedDB.
+	 * Checks if model is already stored in CacheStorage or local IDB store.
 	 */
 	public async isModelCached(modelId: string): Promise<boolean> {
 		const manifest = await this.getManifest().catch((err) => {
@@ -191,26 +284,30 @@ export class OpgModelStorage {
 			return null;
 		});
 		const modelMeta = manifest?.models[modelId];
-		const targetUrl = modelMeta?.localUrl || `/models/opg/${modelId}`;
+		const candidateUrls = modelMeta
+			? [resolveModelApiEndpoint(modelMeta), modelMeta.localUrl]
+			: [`${OPG_MODELS_API_PREFIX}${encodeURIComponent(modelId)}`, `/models/opg/${modelId}`];
 
 		// 1. Check CacheStorage
 		if (typeof caches !== "undefined") {
 			try {
 				const cache = await caches.open(CACHE_NAME);
-				const matched = await cache.match(targetUrl);
-				if (matched) return true;
+				for (const targetUrl of candidateUrls) {
+					const matched = await cache.match(targetUrl);
+					if (matched) return true;
+				}
 			} catch (err) {
 				logger.debug("[OpgModelStorage] CacheStorage unavailable during check:", err);
 			}
 		}
 
-		// 2. Check IndexedDB
-		if (typeof indexedDB !== "undefined") {
+		// 2. Check local IDB store
+		if (typeof globalThis.indexedDB !== "undefined") {
 			try {
 				const inIdb = await this.getFromIdb(modelId);
 				if (inIdb) return true;
 			} catch (err) {
-				logger.debug("[OpgModelStorage] IndexedDB unavailable during check:", err);
+				logger.debug("[OpgModelStorage] Local IDB unavailable during check:", err);
 			}
 		}
 
@@ -230,7 +327,10 @@ export class OpgModelStorage {
 			throw new Error(`Модель [${modelId}] не найдена в официальном манифесте DENTE CRM.`);
 		}
 
+		const apiEndpoint = resolveModelApiEndpoint(meta);
 		this.assertLocalUrl(meta.localUrl);
+		this.assertLocalUrl(apiEndpoint);
+		const cacheUrls = apiEndpoint === meta.localUrl ? [apiEndpoint] : [apiEndpoint, meta.localUrl];
 
 		onProgress?.({
 			modelId,
@@ -244,18 +344,20 @@ export class OpgModelStorage {
 		if (typeof caches !== "undefined") {
 			try {
 				const cache = await caches.open(CACHE_NAME);
-				const cachedResponse = await cache.match(meta.localUrl);
-				if (cachedResponse && cachedResponse.ok) {
-					const buf = await cachedResponse.arrayBuffer();
-					if (buf.byteLength === meta.fileSize) {
-						onProgress?.({
-							modelId,
-							loadedBytes: meta.fileSize,
-							totalBytes: meta.fileSize,
-							percent: 100,
-							stage: "ready",
-						});
-						return buf;
+				for (const urlKey of cacheUrls) {
+					const cachedResponse = await cache.match(urlKey);
+					if (cachedResponse && cachedResponse.ok) {
+						const buf = await cachedResponse.arrayBuffer();
+						if (buf.byteLength === meta.fileSize) {
+							onProgress?.({
+								modelId,
+								loadedBytes: meta.fileSize,
+								totalBytes: meta.fileSize,
+								percent: 100,
+								stage: "ready",
+							});
+							return buf;
+						}
 					}
 				}
 			} catch (err) {
@@ -263,8 +365,8 @@ export class OpgModelStorage {
 			}
 		}
 
-		// 2. Try IndexedDB
-		if (typeof indexedDB !== "undefined") {
+		// 2. Try local IDB store
+		if (typeof globalThis.indexedDB !== "undefined") {
 			try {
 				const idbBuf = await this.getFromIdb(modelId);
 				if (idbBuf && idbBuf.byteLength === meta.fileSize) {
@@ -278,11 +380,11 @@ export class OpgModelStorage {
 					return idbBuf;
 				}
 			} catch (err) {
-				logger.debug("[OpgModelStorage] IndexedDB read fallback to local fetch:", err);
+				logger.debug("[OpgModelStorage] Local IDB read fallback to local fetch:", err);
 			}
 		}
 
-		// 3. Fetch from local Vite/Fastify static server
+		// 3. Fetch on-demand from Fastify /api/models/:name (or local fallback if available)
 		onProgress?.({
 			modelId,
 			loadedBytes: 0,
@@ -291,9 +393,26 @@ export class OpgModelStorage {
 			stage: "fetching",
 		});
 
-		const response = await fetch(meta.localUrl);
-		if (!response.ok) {
-			throw new Error(`Не удалось загрузить файл весов ${meta.filename} (HTTP ${response.status})`);
+		let response: Response | null = null;
+		let lastHttpStatus: number | null = null;
+		for (const fetchUrl of cacheUrls) {
+			try {
+				const candidateRes = await this.fetchFn(fetchUrl);
+				if (candidateRes.ok) {
+					response = candidateRes;
+					break;
+				}
+				lastHttpStatus = candidateRes.status;
+			} catch (err) {
+				logger.warn(`[OpgModelStorage] Failed to fetch model from ${fetchUrl}:`, err);
+			}
+		}
+		if (!response) {
+			throw new Error(
+				lastHttpStatus === 404 || lastHttpStatus === 501 || lastHttpStatus === 503
+					? `Серверная раздача ИИ-модели ${meta.filename} (${apiEndpoint}) не развёрнута (HTTP ${lastHttpStatus}). Повторите позже.`
+					: `Не удалось загрузить файл весов ${meta.filename}${lastHttpStatus ? ` (HTTP ${lastHttpStatus})` : ""}`,
+			);
 		}
 
 		let arrayBuffer: ArrayBuffer;
@@ -360,7 +479,7 @@ export class OpgModelStorage {
 			try {
 				const cache = await caches.open(CACHE_NAME);
 				await cache.put(
-					meta.localUrl,
+					apiEndpoint,
 					new Response(arrayBuffer, {
 						headers: {
 							"Content-Type": "application/octet-stream",
@@ -373,11 +492,11 @@ export class OpgModelStorage {
 			}
 		}
 
-		if (typeof indexedDB !== "undefined") {
+		if (typeof globalThis.indexedDB !== "undefined") {
 			try {
 				await this.putToIdb(modelId, arrayBuffer);
 			} catch (err) {
-				logger.debug("[OpgModelStorage] IndexedDB write failed:", err);
+				logger.debug("[OpgModelStorage] Local IDB write failed:", err);
 			}
 		}
 
@@ -393,11 +512,11 @@ export class OpgModelStorage {
 	}
 
 	/**
-	 * IndexedDB Storage Helper (Get)
+	 * Local IDB Storage Helper (Get)
 	 */
 	private async getFromIdb(key: string): Promise<ArrayBuffer | null> {
 		return new Promise((resolve) => {
-			const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+			const req = globalThis.indexedDB.open(IDB_NAME, IDB_VERSION);
 			req.onupgradeneeded = () => {
 				const db = req.result;
 				if (!db.objectStoreNames.contains(IDB_STORE)) {
@@ -409,7 +528,10 @@ export class OpgModelStorage {
 				const tx = db.transaction(IDB_STORE, "readonly");
 				const store = tx.objectStore(IDB_STORE);
 				const getReq = store.get(key);
-				getReq.onsuccess = () => resolve((getReq.result as ArrayBuffer) || null);
+				getReq.onsuccess = () => {
+					const val: unknown = getReq.result;
+					resolve(val instanceof ArrayBuffer ? val : null);
+				};
 				getReq.onerror = () => resolve(null);
 			};
 			req.onerror = () => resolve(null);
@@ -417,11 +539,11 @@ export class OpgModelStorage {
 	}
 
 	/**
-	 * IndexedDB Storage Helper (Put)
+	 * Local IDB Storage Helper (Put)
 	 */
 	private async putToIdb(key: string, data: ArrayBuffer): Promise<void> {
 		return new Promise((resolve, reject) => {
-			const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+			const req = globalThis.indexedDB.open(IDB_NAME, IDB_VERSION);
 			req.onupgradeneeded = () => {
 				const db = req.result;
 				if (!db.objectStoreNames.contains(IDB_STORE)) {
@@ -441,7 +563,7 @@ export class OpgModelStorage {
 	}
 
 	/**
-	 * Clears model caches (CacheStorage + IndexedDB).
+	 * Clears model caches (CacheStorage + local IDB).
 	 */
 	public async clearCache(): Promise<void> {
 		if (typeof caches !== "undefined") {
@@ -451,15 +573,15 @@ export class OpgModelStorage {
 				logger.debug("[OpgModelStorage] Failed to clear CacheStorage:", err);
 			}
 		}
-		if (typeof indexedDB !== "undefined") {
+		if (typeof globalThis.indexedDB !== "undefined") {
 			try {
-				const req = indexedDB.deleteDatabase(IDB_NAME);
+				const req = globalThis.indexedDB.deleteDatabase(IDB_NAME);
 				await new Promise((resolve) => {
 					req.onsuccess = () => resolve(true);
 					req.onerror = () => resolve(false);
 				});
 			} catch (err) {
-				logger.debug("[OpgModelStorage] Failed to delete IndexedDB cache:", err);
+				logger.debug("[OpgModelStorage] Failed to delete local IDB cache:", err);
 			}
 		}
 	}

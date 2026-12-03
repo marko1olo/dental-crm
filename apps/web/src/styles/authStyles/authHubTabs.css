@@ -27,17 +27,15 @@
 	width: 100%;
 }
 
-/* Segmented Navigation Tab Bar (Apple / Mac HIG style) */
+/* Segmented Navigation Tab Bar container (delegates pill styling to DenteSegmented) */
 .auth-segmented-nav {
-	display: flex;
-	gap: 4px;
-	padding: 4px;
-	background: rgba(0, 0, 0, 0.35);
-	border: 1px solid rgba(255, 255, 255, 0.08);
-	border-radius: 14px;
-	margin-bottom: 22px;
+	margin-bottom: 20px;
 	width: 100%;
 	box-sizing: border-box;
+}
+
+.auth-segmented-nav .dente-segmented-bar {
+	width: 100%;
 }
 
 .auth-segmented-btn {

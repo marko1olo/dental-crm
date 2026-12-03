@@ -9,6 +9,7 @@ import type {
 	MobileCameraPhotoResult,
 } from "./types";
 import { isNativePlatform, getMobileNativeApi } from "./platform";
+import { loadCapacitorCamera } from "./capacitorPlugins";
 import { triggerHaptic } from "./hapticsAndAudio";
 import { logger } from "../../utils/logger";
 
@@ -24,6 +25,45 @@ export async function captureMobileCameraPhoto(
 
 	// 1. Check Capacitor Camera Plugin (Android APK / Tablet at chairside)
 	if (isNativePlatform()) {
+		const capacitorCameraMod = await loadCapacitorCamera();
+		if (capacitorCameraMod?.Camera) {
+			try {
+				const { Camera, CameraResultType, CameraSource, CameraDirection } = capacitorCameraMod;
+				const photo = await Camera.getPhoto({
+					quality: options.resolution === "macro" ? 95 : options.resolution === "high" ? 90 : 85,
+					allowEditing: false,
+					resultType: CameraResultType.DataUrl,
+					source: CameraSource.Camera,
+					direction: options.facingMode === "user" ? CameraDirection.Front : CameraDirection.Rear,
+				});
+
+				const dataUrl =
+					photo.dataUrl ||
+					(photo.base64String ? `data:image/${photo.format || "jpeg"};base64,${photo.base64String}` : undefined);
+				if (dataUrl) {
+					triggerHaptic("success");
+					return {
+						success: true,
+						dataUrl,
+						mimeType: photo.format ? `image/${photo.format}` : "image/jpeg",
+						capturedAt: now,
+						toothCode: options.toothCode,
+						viewCategory: options.viewCategory,
+					};
+				}
+			} catch (err: unknown) {
+				const errMsg = err instanceof Error ? err.message : String(err);
+				if (errMsg.toLowerCase().includes("cancel")) {
+					return {
+						success: false,
+						capturedAt: now,
+						error: "Съемка фото отменена пользователем",
+					};
+				}
+				logger.warn("[mobileBridge] @capacitor/camera failed, trying fallback:", err);
+			}
+		}
+
 		const cameraPlugin = window.Capacitor?.Plugins?.Camera;
 		if (cameraPlugin?.getPhoto) {
 			try {
@@ -56,6 +96,7 @@ export async function captureMobileCameraPhoto(
 						error: "Съемка фото отменена пользователем",
 					};
 				}
+				logger.warn("[mobileBridge] window Capacitor Camera failed:", err);
 			}
 		}
 

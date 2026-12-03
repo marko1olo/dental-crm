@@ -27,13 +27,13 @@ export const CabinetBottomNav: React.FC<CabinetBottomNavProps> = memo(({
 			<DenteButton
 				variant="ghost"
 				size="sm"
-				className={`tg-nav-btn ${activeTab === "teeth" ? "active" : ""}`}
+				className={`tg-nav-btn !px-1 !gap-0.5 !min-w-0 !h-full !text-[11px] ${activeTab === "teeth" ? "active" : ""}`}
+				leftIcon={<Zap size={18} />}
 				onClick={() => {
 					onSelectTab("teeth");
 					onTriggerHaptic?.("light");
 				}}
 			>
-				<Zap size={18} />
 				<span>Зубы</span>
 				{toothComplaintsCount > 0 && (
 					<span className="tg-nav-badge">{toothComplaintsCount}</span>
@@ -43,52 +43,52 @@ export const CabinetBottomNav: React.FC<CabinetBottomNavProps> = memo(({
 			<DenteButton
 				variant="ghost"
 				size="sm"
-				className={`tg-nav-btn ${activeTab === "appointments" || activeTab === "booking" ? "active" : ""}`}
+				className={`tg-nav-btn !px-1 !gap-0.5 !min-w-0 !h-full !text-[11px] ${activeTab === "appointments" || activeTab === "booking" ? "active" : ""}`}
+				leftIcon={<Calendar size={18} />}
 				onClick={() => {
 					onSelectTab("appointments");
 					onTriggerHaptic?.("light");
 				}}
 			>
-				<Calendar size={18} />
 				<span>Записи</span>
 			</DenteButton>
 
 			<DenteButton
 				variant="ghost"
 				size="sm"
-				className={`tg-nav-btn ${activeTab === "imaging" ? "active" : ""}`}
+				className={`tg-nav-btn !px-1 !gap-0.5 !min-w-0 !h-full !text-[11px] ${activeTab === "imaging" ? "active" : ""}`}
+				leftIcon={<Eye size={18} />}
 				onClick={() => {
 					onSelectTab("imaging");
 					onTriggerHaptic?.("light");
 				}}
 			>
-				<Eye size={18} />
 				<span>Снимки</span>
 			</DenteButton>
 
 			<DenteButton
 				variant="ghost"
 				size="sm"
-				className={`tg-nav-btn ${activeTab === "tax" ? "active" : ""}`}
+				className={`tg-nav-btn !px-1 !gap-0.5 !min-w-0 !h-full !text-[11px] ${activeTab === "tax" ? "active" : ""}`}
+				leftIcon={<FileText size={18} />}
 				onClick={() => {
 					onSelectTab("tax");
 					onTriggerHaptic?.("light");
 				}}
 			>
-				<FileText size={18} />
 				<span>Налог 13%</span>
 			</DenteButton>
 
 			<DenteButton
 				variant="ghost"
 				size="sm"
-				className={`tg-nav-btn ${activeTab === "finance" ? "active" : ""}`}
+				className={`tg-nav-btn !px-1 !gap-0.5 !min-w-0 !h-full !text-[11px] ${activeTab === "finance" ? "active" : ""}`}
+				leftIcon={<Wallet size={18} />}
 				onClick={() => {
 					onSelectTab("finance");
 					onTriggerHaptic?.("light");
 				}}
 			>
-				<Wallet size={18} />
 				<span>Финансы</span>
 			</DenteButton>
 		</nav>

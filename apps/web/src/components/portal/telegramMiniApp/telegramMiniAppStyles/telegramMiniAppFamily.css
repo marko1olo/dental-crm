@@ -22,11 +22,11 @@
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
-	padding: 6px 10px;
+	padding: 6px 12px;
 	font-size: 12px;
-	font-weight: 600;
-	border-radius: 20px;
-	background: var(--tg-card-bg);
+	font-weight: 500;
+	border-radius: 12px;
+	background: transparent;
 	color: var(--tg-text-muted);
 	border: 1px solid var(--tg-border);
 	cursor: pointer;
@@ -37,8 +37,17 @@
 }
 
 .tg-family-pill.active {
-	background: var(--tg-accent);
-	color: var(--tg-accent-text);
-	border-color: transparent;
-	box-shadow: 0 2px 8px rgba(13, 148, 136, 0.4);
+	background: var(--paper, #ffffff);
+	color: var(--ink, var(--tg-text));
+	border-color: var(--primary, #0f766e);
+	font-weight: 700;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+:root[data-theme="dark"] .tg-family-pill.active,
+html.dark .tg-family-pill.active {
+	background: var(--paper-strong, #172220);
+	color: var(--ink, #e9f2ef);
+	border-color: var(--primary, #0f766e);
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }

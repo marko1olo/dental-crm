@@ -1,5 +1,4 @@
-/* ========== LIGHT THEME OVERRIDES FOR NEW ELEMENTS ========== */
-
+/* Light theme delegates segmented colors to DenteSegmented */
 [data-theme="light"] .auth-glass-surface,
 html.light:not(.dark):not([data-theme="dark"]) .auth-glass-surface {
 	background: rgba(255, 255, 255, 0.86);
@@ -11,30 +10,6 @@ html.light:not(.dark):not([data-theme="dark"]) .auth-glass-surface {
 		inset 0 0 0 1px rgba(13, 148, 136, 0.14);
 	backdrop-filter: blur(24px) saturate(180%);
 	-webkit-backdrop-filter: blur(24px) saturate(180%);
-}
-
-[data-theme="light"] .auth-segmented-nav,
-html.light:not(.dark):not([data-theme="dark"]) .auth-segmented-nav {
-	background: rgba(15, 23, 42, 0.06);
-	border-color: rgba(15, 23, 42, 0.08);
-}
-
-[data-theme="light"] .auth-segmented-btn,
-html.light:not(.dark):not([data-theme="dark"]) .auth-segmented-btn {
-	color: #475569;
-}
-
-[data-theme="light"] .auth-segmented-btn:hover,
-html.light:not(.dark):not([data-theme="dark"]) .auth-segmented-btn:hover {
-	color: #0f172a;
-	background: rgba(15, 23, 42, 0.04);
-}
-
-[data-theme="light"] .auth-segmented-btn.active,
-html.light:not(.dark):not([data-theme="dark"]) .auth-segmented-btn.active {
-	color: #ffffff;
-	background: #0d9488;
-	box-shadow: 0 2px 8px rgba(13, 148, 136, 0.28);
 }
 
 [data-theme="light"] .auth-telemetry-bar,

@@ -12,6 +12,13 @@
 	overflow: visible;
 }
 
+section.patient-admin-panel:has([data-testid="patient-overview-tab"]) {
+	background: transparent;
+	border: none;
+	box-shadow: none;
+	padding: 0;
+}
+
 .patient-core-form-grid,
 .patient-admin-form-grid {
 	display: grid;

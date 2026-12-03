@@ -17,29 +17,45 @@
 	-webkit-backdrop-filter: blur(16px);
 	display: flex;
 	align-items: center;
-	justify-content: space-around;
+	justify-content: space-between;
 	z-index: 50;
-	padding-bottom: env(safe-area-inset-bottom, 0px);
+	padding: 0 4px env(safe-area-inset-bottom, 0px);
+	overflow-x: clip;
+	box-sizing: border-box;
 }
 
+.tg-bottom-nav .dente-ui-btn.tg-nav-btn,
 .tg-nav-btn {
-	flex: 1;
+	flex: 1 1 0%;
+	min-width: 0;
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	gap: 4px;
+	gap: 3px;
 	height: 100%;
+	padding: 4px 2px;
 	background: none;
 	border: none;
 	color: var(--tg-text-muted);
 	font-size: 11px;
+	line-height: 1.2;
 	font-weight: 600;
 	cursor: pointer;
 	transition: all 0.15s ease;
 	min-height: 48px;
 	touch-action: manipulation;
 	position: relative;
+}
+
+.tg-bottom-nav .tg-nav-btn > span.truncate {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 0;
+	max-width: 100%;
+	overflow: visible;
+	white-space: nowrap;
 }
 
 .tg-nav-btn.active {
