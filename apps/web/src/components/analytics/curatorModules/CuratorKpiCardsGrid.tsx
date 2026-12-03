@@ -1,14 +1,21 @@
 import React from "react";
 import type { CuratorConversionMetrics } from "@dental/shared";
 import { Coins, DollarSign, TrendingUp, Users } from "lucide-react";
+import { DenteMoney } from "../../ui";
 
 export interface CuratorKpiCardsGridProps {
 	readonly metrics: CuratorConversionMetrics;
 }
 
 export const CuratorKpiCardsGrid: React.FC<CuratorKpiCardsGridProps> = ({ metrics }) => {
-	const avgPlanPrice = metrics.totalPlansCount > 0 ? Math.round(metrics.totalPlansSumRub / metrics.totalPlansCount) : 0;
-	const remainingRub = Math.max(0, metrics.totalPlansSumRub - metrics.totalCollectedRevenueRub);
+	const avgPlanKopecks =
+		metrics.totalPlansCount > 0
+			? Math.round(metrics.totalPlansSumKopecks / metrics.totalPlansCount)
+			: 0;
+	const remainingKopecks = Math.max(
+		0,
+		metrics.totalPlansSumKopecks - metrics.totalCollectedRevenueKopecks,
+	);
 
 	return (
 		<div className="curator-kpi-grid">
@@ -32,8 +39,13 @@ export const CuratorKpiCardsGrid: React.FC<CuratorKpiCardsGridProps> = ({ metric
 						<DollarSign className="w-3 h-3" /> Портфель
 					</span>
 				</div>
-				<div className="curator-kpi-value">{metrics.totalPlansSumRub.toLocaleString("ru-RU")} ₽</div>
-				<div className="curator-kpi-subtext">Средний чек: {avgPlanPrice.toLocaleString("ru-RU")} ₽</div>
+				<div className="curator-kpi-value">
+					<DenteMoney kopecks={metrics.totalPlansSumKopecks} size="md" align="left" className="!text-xl !font-bold" />
+				</div>
+				<div className="curator-kpi-subtext flex items-center gap-1 flex-wrap">
+					<span>Средний чек:</span>
+					<DenteMoney kopecks={avgPlanKopecks} size="xs" align="left" />
+				</div>
 			</div>
 
 			<div className="curator-kpi-card">
@@ -44,10 +56,11 @@ export const CuratorKpiCardsGrid: React.FC<CuratorKpiCardsGridProps> = ({ metric
 					</span>
 				</div>
 				<div className="curator-kpi-value text-[var(--primary)]">
-					{metrics.totalCollectedRevenueRub.toLocaleString("ru-RU")} ₽
+					<DenteMoney kopecks={metrics.totalCollectedRevenueKopecks} size="md" align="left" className="!text-xl !font-bold !text-[var(--primary)]" />
 				</div>
-				<div className="curator-kpi-subtext">
-					Остаток к оплате: {remainingRub.toLocaleString("ru-RU")} ₽
+				<div className="curator-kpi-subtext flex items-center gap-1 flex-wrap">
+					<span>Остаток к оплате:</span>
+					<DenteMoney kopecks={remainingKopecks} size="xs" align="left" />
 				</div>
 			</div>
 
@@ -59,7 +72,7 @@ export const CuratorKpiCardsGrid: React.FC<CuratorKpiCardsGridProps> = ({ metric
 					</span>
 				</div>
 				<div className="curator-kpi-value text-[var(--accent)]">
-					{metrics.commissionEarnedRub.toLocaleString("ru-RU")} ₽
+					<DenteMoney kopecks={metrics.commissionEarnedKopecks} size="md" align="left" className="!text-xl !font-bold !text-[var(--accent)]" />
 				</div>
 				<div className="curator-kpi-subtext">Начислено по закрытым этапам</div>
 			</div>

@@ -9,7 +9,7 @@ import { type AdvertisingChannelMetric } from "@dental/shared";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteBadge } from "../ui/DenteBadge";
 
-export type RomiFieldKey = "spentRub" | "leads" | "patients" | "revenueRub" | "repeatVisits";
+export type RomiFieldKey = "spent" | "leads" | "patients" | "revenue" | "repeatVisits";
 
 export function getRomiBadgeTone(
 	romiStatus: AdvertisingChannelMetric["romiStatus"],

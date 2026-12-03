@@ -16,8 +16,8 @@
 }
 .curator-search-input-wrapper {
 	position: relative;
-	flex: 1;
-	min-width: 240px;
+	flex: 1 1 220px;
+	min-width: 200px;
 }
 .curator-search-input {
 	width: 100%;

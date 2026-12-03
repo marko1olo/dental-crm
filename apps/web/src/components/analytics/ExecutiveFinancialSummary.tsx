@@ -1,16 +1,15 @@
 /**
  * apps/web/src/components/analytics/ExecutiveFinancialSummary.tsx
  *
- * Сводный финансовый пульт руководителя клиники (SSOT).
- * Целочисленные копейки через DenteMoney, периоды на DenteSegmented, кнопки на DenteButton.
+ * Сводный финансовый пульт руководителя клиники (SSOT, F9-B).
+ * Интегрирует <DenteChartCard> + ленивый <DenteAreaChart> («Выручка vs Прошлый период»)
+ * и <DenteProportionBar> по способам оплаты без дублей селекторов и фейков вне демо-режима.
  */
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
-	CreditCard,
 	DollarSign,
 	FileText,
-	QrCode,
 	Receipt,
 	RefreshCw,
 	TrendingUp,
@@ -24,27 +23,48 @@ import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import { DenteButton, DenteCard, DenteMoney, DenteSegmented } from "../ui";
+import {
+	DenteAreaChart,
+	DenteChartCard,
+	DenteProportionBar,
+	type ChartDataRow,
+	type ChartDeltaBadge,
+	type ChartScrubPoint,
+	type ProportionSegment,
+} from "../ui/charts";
 
 export interface PaymentBreakdownItem {
 	readonly method: "cash" | "card" | "sbp" | "deposit";
 	readonly label: string;
-	readonly amountRub: number;
+	readonly amountRub?: number | undefined;
 	readonly amountKopecks: number;
 	readonly percent: number;
 	readonly count: number;
 }
 
+export interface FinancialTimeseriesPoint {
+	readonly bucketKey: string;
+	readonly label: string;
+	readonly revenueKopecks: number;
+	readonly cashInflowKopecks?: number | undefined;
+	readonly depositRealizedKopecks?: number | undefined;
+	readonly expensesKopecks?: number | undefined;
+	readonly netProfitKopecks?: number | undefined;
+	readonly previousPeriodKopecks: number;
+	readonly paymentsCount?: number | undefined;
+}
+
 export interface FinancialSummaryData {
-	readonly totalRevenueRub: number;
+	readonly totalRevenueRub?: number | undefined;
 	readonly totalRevenueKopecks: number;
 	readonly cashInflowRub?: number | undefined;
 	readonly cashInflowKopecks?: number | undefined;
 	readonly depositRealizedRub?: number | undefined;
 	readonly depositRealizedKopecks?: number | undefined;
 	readonly invoicesCount: number;
-	readonly totalInvoicedRub: number;
+	readonly totalInvoicedRub?: number | undefined;
 	readonly totalInvoicedKopecks: number;
-	readonly averageCheckRub: number;
+	readonly averageCheckRub?: number | undefined;
 	readonly averageCheckKopecks: number;
 	readonly paymentBreakdown: {
 		readonly cash: PaymentBreakdownItem;
@@ -52,6 +72,8 @@ export interface FinancialSummaryData {
 		readonly sbp: PaymentBreakdownItem;
 		readonly deposit: PaymentBreakdownItem;
 	};
+	readonly granularity?: "day" | "week" | "month" | undefined;
+	readonly timeseries?: readonly FinancialTimeseriesPoint[] | undefined;
 	readonly isEmpty: boolean;
 }
 
@@ -64,23 +86,35 @@ export interface ExecutiveFinancialSummaryProps {
 const paymentBreakdownItemSchema = z.object({
 	method: z.enum(["cash", "card", "sbp", "deposit"]),
 	label: z.string(),
-	amountRub: z.number(),
+	amountRub: z.number().optional(),
 	amountKopecks: z.number(),
 	percent: z.number(),
 	count: z.number(),
 });
 
+const financialTimeseriesPointSchema = z.object({
+	bucketKey: z.string(),
+	label: z.string(),
+	revenueKopecks: z.number(),
+	cashInflowKopecks: z.number().optional(),
+	depositRealizedKopecks: z.number().optional(),
+	expensesKopecks: z.number().optional(),
+	netProfitKopecks: z.number().optional(),
+	previousPeriodKopecks: z.number(),
+	paymentsCount: z.number().optional(),
+});
+
 const financialSummarySchema = z.object({
-	totalRevenueRub: z.number(),
+	totalRevenueRub: z.number().optional(),
 	totalRevenueKopecks: z.number(),
 	cashInflowRub: z.number().optional(),
 	cashInflowKopecks: z.number().optional(),
 	depositRealizedRub: z.number().optional(),
 	depositRealizedKopecks: z.number().optional(),
 	invoicesCount: z.number(),
-	totalInvoicedRub: z.number(),
+	totalInvoicedRub: z.number().optional(),
 	totalInvoicedKopecks: z.number(),
-	averageCheckRub: z.number(),
+	averageCheckRub: z.number().optional(),
 	averageCheckKopecks: z.number(),
 	paymentBreakdown: z.object({
 		cash: paymentBreakdownItemSchema,
@@ -88,35 +122,145 @@ const financialSummarySchema = z.object({
 		sbp: paymentBreakdownItemSchema,
 		deposit: paymentBreakdownItemSchema,
 	}),
+	granularity: z.enum(["day", "week", "month"]).optional(),
+	timeseries: z.array(financialTimeseriesPointSchema).optional(),
 	isEmpty: z.boolean(),
 });
 
 function resolveKopecks(kopecks?: number, rubFallback?: number): number {
 	if (typeof kopecks === "number" && !Number.isNaN(kopecks) && kopecks !== 0) {
-		return kopecks;
+		return Math.round(kopecks);
 	}
 	if (typeof rubFallback === "number" && !Number.isNaN(rubFallback)) {
 		return rublesToKopecks(rubFallback);
 	}
-	return kopecks ?? 0;
+	return Math.round(kopecks ?? 0);
 }
 
-const createEmptySummary = (): FinancialSummaryData => ({
-	totalRevenueRub: 0,
+export const createEmptySummary = (): FinancialSummaryData => ({
 	totalRevenueKopecks: 0,
 	invoicesCount: 0,
-	totalInvoicedRub: 0,
 	totalInvoicedKopecks: 0,
-	averageCheckRub: 0,
 	averageCheckKopecks: 0,
 	paymentBreakdown: {
-		cash: { method: "cash", label: "Наличные (Касса)", amountRub: 0, amountKopecks: 0, percent: 0, count: 0 },
-		card: { method: "card", label: "Банковские карты", amountRub: 0, amountKopecks: 0, percent: 0, count: 0 },
-		sbp: { method: "sbp", label: "Оплата по QR (СБП)", amountRub: 0, amountKopecks: 0, percent: 0, count: 0 },
-		deposit: { method: "deposit", label: "Списание с авансов/депозитов", amountRub: 0, amountKopecks: 0, percent: 0, count: 0 },
+		cash: { method: "cash", label: "Наличные (Касса)", amountKopecks: 0, percent: 0, count: 0 },
+		card: { method: "card", label: "Банковские карты", amountKopecks: 0, percent: 0, count: 0 },
+		sbp: { method: "sbp", label: "Оплата по QR (СБП)", amountKopecks: 0, percent: 0, count: 0 },
+		deposit: { method: "deposit", label: "Авансы и депозиты", amountKopecks: 0, percent: 0, count: 0 },
 	},
+	timeseries: [],
 	isEmpty: true,
 });
+
+function buildDemoFinancialSummary(): FinancialSummaryData {
+	return {
+		totalRevenueKopecks: 124_500_000,
+		cashInflowKopecks: 112_000_000,
+		depositRealizedKopecks: 12_500_000,
+		invoicesCount: 84,
+		totalInvoicedKopecks: 132_000_000,
+		averageCheckKopecks: 1_482_143,
+		paymentBreakdown: {
+			cash: { method: "cash", label: "Наличные (Касса)", amountKopecks: 26_145_000, percent: 21, count: 22 },
+			card: { method: "card", label: "Банковские карты", amountKopecks: 57_270_000, percent: 46, count: 38 },
+			sbp: { method: "sbp", label: "Оплата по QR (СБП)", amountKopecks: 28_585_000, percent: 23, count: 16 },
+			deposit: { method: "deposit", label: "Авансы и депозиты", amountKopecks: 12_500_000, percent: 10, count: 8 },
+		},
+		granularity: "week",
+		timeseries: [
+			{ bucketKey: "w1", label: "Нед. 1", revenueKopecks: 26_400_000, previousPeriodKopecks: 23_100_000, paymentsCount: 18 },
+			{ bucketKey: "w2", label: "Нед. 2", revenueKopecks: 31_200_000, previousPeriodKopecks: 27_800_000, paymentsCount: 21 },
+			{ bucketKey: "w3", label: "Нед. 3", revenueKopecks: 29_900_000, previousPeriodKopecks: 28_500_000, paymentsCount: 20 },
+			{ bucketKey: "w4", label: "Нед. 4", revenueKopecks: 37_000_000, previousPeriodKopecks: 31_600_000, paymentsCount: 25 },
+		],
+		isEmpty: false,
+	};
+}
+
+export interface ExecutiveFinancialChartModel {
+	readonly chartRows: readonly ChartDataRow[];
+	readonly scrubPoints: readonly ChartScrubPoint[];
+	readonly delta: ChartDeltaBadge | null;
+	readonly hasSeriesData: boolean;
+	readonly paymentSegments: readonly ProportionSegment[];
+	readonly totalRevenueKopecks: number;
+}
+
+/**
+ * Pure chart model builder for ExecutiveFinancialSummary (strictly in BIGINT/integer kopecks).
+ */
+export function buildExecutiveFinancialChartModel(
+	data: FinancialSummaryData | null,
+): ExecutiveFinancialChartModel {
+	const totalRevenueKopecks = resolveKopecks(data?.totalRevenueKopecks, data?.totalRevenueRub);
+	const rawSeries = data?.timeseries ?? [];
+
+	const chartRows: ChartDataRow[] = rawSeries.map((pt) => ({
+		label: pt.label,
+		revenueKopecks: Math.round(pt.revenueKopecks),
+		previousPeriodKopecks: Math.round(pt.previousPeriodKopecks),
+	}));
+
+	const scrubPoints: ChartScrubPoint[] = rawSeries.map((pt) => ({
+		label: pt.label,
+		valueKopecks: Math.round(pt.revenueKopecks),
+	}));
+
+	const hasSeriesData =
+		rawSeries.length > 0 &&
+		rawSeries.some((pt) => pt.revenueKopecks !== 0 || pt.previousPeriodKopecks !== 0);
+
+	const currSum = rawSeries.reduce((sum, pt) => sum + Math.round(pt.revenueKopecks), 0);
+	const prevSum = rawSeries.reduce((sum, pt) => sum + Math.round(pt.previousPeriodKopecks), 0);
+	const delta: ChartDeltaBadge | null =
+		hasSeriesData && prevSum > 0
+			? {
+					valuePct: Number((((currSum - prevSum) / prevSum) * 100).toFixed(1)),
+					comparisonLabel: "к прошлому периоду",
+				}
+			: null;
+
+	const pb = data?.paymentBreakdown;
+	const paymentSegments: ProportionSegment[] = [
+		{
+			key: "cash",
+			label: "Наличные (Касса)",
+			amountKopecks: resolveKopecks(pb?.cash.amountKopecks, pb?.cash.amountRub),
+			count: pb?.cash.count ?? 0,
+			colorVar: "var(--chart-series-1)",
+		},
+		{
+			key: "card",
+			label: "Банковские карты",
+			amountKopecks: resolveKopecks(pb?.card.amountKopecks, pb?.card.amountRub),
+			count: pb?.card.count ?? 0,
+			colorVar: "var(--chart-series-2)",
+		},
+		{
+			key: "sbp",
+			label: "Оплата по QR (СБП)",
+			amountKopecks: resolveKopecks(pb?.sbp.amountKopecks, pb?.sbp.amountRub),
+			count: pb?.sbp.count ?? 0,
+			colorVar: "var(--chart-series-3)",
+		},
+		{
+			key: "deposit",
+			label: "Авансы и депозиты",
+			amountKopecks: resolveKopecks(pb?.deposit.amountKopecks, pb?.deposit.amountRub),
+			count: pb?.deposit.count ?? 0,
+			colorVar: "var(--chart-series-4)",
+		},
+	];
+
+	return {
+		chartRows,
+		scrubPoints,
+		delta,
+		hasSeriesData,
+		paymentSegments,
+		totalRevenueKopecks,
+	};
+}
 
 const PERIOD_LABELS: Readonly<Record<string, string>> = {
 	day: "Сегодня",
@@ -134,6 +278,11 @@ const PERIOD_OPTIONS = [
 	{ value: "year", label: "Год" },
 ] as const;
 
+const CHART_LEGEND = [
+	{ key: "revenueKopecks", label: "Текущий период", colorVar: "var(--chart-series-1)" },
+	{ key: "previousPeriodKopecks", label: "Прошлый период", colorVar: "var(--chart-series-2)" },
+] as const;
+
 export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps> = ({
 	period = "month",
 	onPeriodChange,
@@ -142,6 +291,12 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 	const [activePeriod, setActivePeriod] = useState<string>(period);
 	const [loading, setLoading] = useState<boolean>(true);
 	const [summary, setSummary] = useState<FinancialSummaryData | null>(null);
+	const [hiddenSeries, setHiddenSeries] = useState<Set<string>>(() => new Set());
+	const [selectedMethod, setSelectedMethod] = useState<string | null>(null);
+
+	useEffect(() => {
+		setActivePeriod(period);
+	}, [period]);
 
 	const handlePeriodSelect = useCallback(
 		(p: string) => {
@@ -150,6 +305,15 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 		},
 		[onPeriodChange],
 	);
+
+	const handleToggleSeries = useCallback((key: string) => {
+		setHiddenSeries((prev) => {
+			const next = new Set(prev);
+			if (next.has(key)) next.delete(key);
+			else next.add(key);
+			return next;
+		});
+	}, []);
 
 	const fetchSummary = useCallback(async (p: string) => {
 		setLoading(true);
@@ -166,13 +330,12 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 				setSummary(parsed);
 				setLoading(false);
 				return;
-			} else {
-				clientLogger.warn(
-					"Failed to fetch executive financial summary",
-					{ status: res.status, period: p },
-					{ module: "ExecutiveFinancialSummary" },
-				);
 			}
+			clientLogger.warn(
+				"Failed to fetch executive financial summary",
+				{ status: res.status, period: p },
+				{ module: "ExecutiveFinancialSummary" },
+			);
 			if (!isDemoShowcaseMode()) {
 				showToast("Не удалось загрузить финансовую сводку", "warning");
 			}
@@ -187,7 +350,7 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 			}
 		}
 
-		setSummary(createEmptySummary());
+		setSummary(isDemoShowcaseMode() ? buildDemoFinancialSummary() : createEmptySummary());
 		setLoading(false);
 	}, []);
 
@@ -196,9 +359,10 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 	}, [activePeriod, fetchSummary]);
 
 	const data = summary;
+	const chartModel = useMemo(() => buildExecutiveFinancialChartModel(data), [data]);
 
 	return (
-		<div className="space-y-6" data-testid="executive-financial-summary">
+		<div className="space-y-5" data-testid="executive-financial-summary">
 			<div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-1.5 rounded-xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
 				<DenteSegmented
 					options={[...PERIOD_OPTIONS]}
@@ -220,15 +384,17 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 						aria-label="Обновить данные"
 					/>
 
-					<DenteButton
-						variant="secondary"
-						size="sm"
-						onClick={onPrint ?? (() => window.print())}
-						clinicalAutonomy
-						leftIcon={<Receipt className="w-3.5 h-3.5" />}
-					>
-						<span>Распечатать сводку</span>
-					</DenteButton>
+					{onPrint ? (
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							onClick={onPrint}
+							clinicalAutonomy
+							leftIcon={<Receipt className="w-3.5 h-3.5" />}
+						>
+							<span>Распечатать сводку</span>
+						</DenteButton>
+					) : null}
 				</div>
 			</div>
 
@@ -243,7 +409,7 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 							"..."
 						) : (
 							<DenteMoney
-								kopecks={resolveKopecks(data?.totalRevenueKopecks, data?.totalRevenueRub)}
+								kopecks={chartModel.totalRevenueKopecks}
 								size="hero"
 								align="left"
 							/>
@@ -294,145 +460,69 @@ export const ExecutiveFinancialSummary: React.FC<ExecutiveFinancialSummaryProps>
 				</DenteCard>
 			</div>
 
+			<DenteChartCard
+				title="Динамика выручки"
+				subtitle={`Текущий период (${PERIOD_LABELS[activePeriod]?.toLowerCase() || "месяц"}) против прошлого периода`}
+				primaryMetricKopecks={chartModel.totalRevenueKopecks}
+				delta={chartModel.delta}
+				legend={CHART_LEGEND}
+				hiddenSeriesKeys={hiddenSeries}
+				onToggleSeries={handleToggleSeries}
+				scrubPoints={chartModel.scrubPoints}
+				loading={loading}
+				isEmpty={!loading && !chartModel.hasSeriesData}
+				emptyState={{
+					title: "Нет движений по кассе за выбранный период",
+					description: "График сравнения с прошлым периодом появится после проведения оплат или возвратов.",
+				}}
+				heightDesktopPx={250}
+				heightMobilePx={200}
+			>
+				<DenteAreaChart
+					data={chartModel.chartRows}
+					xKey="label"
+					valueMode="kopecks"
+					hiddenKeys={hiddenSeries}
+					height={240}
+					series={[
+						{ dataKey: "revenueKopecks", label: "Текущий период", color: "var(--chart-series-1)" },
+						{
+							dataKey: "previousPeriodKopecks",
+							label: "Прошлый период",
+							color: "var(--chart-series-2)",
+							dashed: true,
+						},
+					]}
+				/>
+			</DenteChartCard>
+
 			<DenteCard padding="md">
-				<div className="flex items-center justify-between mb-4">
-					<h3 className="text-sm font-semibold text-[var(--ink)] flex items-center gap-2">
+				<div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+					<h3 className="text-sm font-semibold text-[var(--ink)] flex items-center gap-2 m-0">
 						<Wallet className="w-4 h-4 text-[var(--primary)]" />
 						<span>Разбивка оплат по способам расчёта</span>
 					</h3>
 					<div className="text-xs font-medium text-[var(--ink-muted)] flex items-center gap-1">
 						<span>Итого:</span>
 						<DenteMoney
-							kopecks={resolveKopecks(data?.totalRevenueKopecks, data?.totalRevenueRub)}
+							kopecks={chartModel.totalRevenueKopecks}
 							size="xs"
 						/>
 					</div>
 				</div>
 
-				<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-					<div className="p-3.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line-subtle)] space-y-2">
-						<div className="flex items-center justify-between">
-							<span className="text-xs font-medium text-[var(--ink)] flex items-center gap-1.5">
-								<Receipt className="w-3.5 h-3.5 text-[var(--primary)]" />
-								<span>Наличные (Касса)</span>
-							</span>
-							<span className="text-xs font-bold font-mono tabular-nums text-[var(--ink)]">
-								{data?.paymentBreakdown.cash.percent || 0}%
-							</span>
-						</div>
-						<div>
-							<DenteMoney
-								kopecks={resolveKopecks(
-									data?.paymentBreakdown.cash.amountKopecks,
-									data?.paymentBreakdown.cash.amountRub,
-								)}
-								size="md"
-								align="left"
-							/>
-						</div>
-						<div className="w-full bg-[var(--line)] h-1.5 rounded-full overflow-hidden">
-							<div
-								className="bg-[var(--primary)] h-full transition-all duration-300"
-								style={{ width: `${Math.min(100, data?.paymentBreakdown.cash.percent || 0)}%` }}
-							/>
-						</div>
-						<div className="text-[11px] text-[var(--ink-muted)]">
-							Чеков: {data?.paymentBreakdown.cash.count || 0}
-						</div>
-					</div>
+				<DenteProportionBar
+					segments={chartModel.paymentSegments}
+					activeKey={selectedMethod}
+					onSelectSegment={(seg) => setSelectedMethod(seg?.key ?? null)}
+					ariaLabel="Распределение оплат по способам расчёта"
+				/>
 
-					<div className="p-3.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line-subtle)] space-y-2">
-						<div className="flex items-center justify-between">
-							<span className="text-xs font-medium text-[var(--ink)] flex items-center gap-1.5">
-								<CreditCard className="w-3.5 h-3.5 text-[var(--primary)]" />
-								<span>Банковские карты</span>
-							</span>
-							<span className="text-xs font-bold font-mono tabular-nums text-[var(--ink)]">
-								{data?.paymentBreakdown.card.percent || 0}%
-							</span>
-						</div>
-						<div>
-							<DenteMoney
-								kopecks={resolveKopecks(
-									data?.paymentBreakdown.card.amountKopecks,
-									data?.paymentBreakdown.card.amountRub,
-								)}
-								size="md"
-								align="left"
-							/>
-						</div>
-						<div className="w-full bg-[var(--line)] h-1.5 rounded-full overflow-hidden">
-							<div
-								className="bg-[var(--primary)] h-full transition-all duration-300"
-								style={{ width: `${Math.min(100, data?.paymentBreakdown.card.percent || 0)}%` }}
-							/>
-						</div>
-						<div className="text-[11px] text-[var(--ink-muted)]">
-							Операций: {data?.paymentBreakdown.card.count || 0}
-						</div>
-					</div>
-
-					<div className="p-3.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line-subtle)] space-y-2">
-						<div className="flex items-center justify-between">
-							<span className="text-xs font-medium text-[var(--ink)] flex items-center gap-1.5">
-								<QrCode className="w-3.5 h-3.5 text-[var(--primary)]" />
-								<span>Оплата по QR (СБП)</span>
-							</span>
-							<span className="text-xs font-bold font-mono tabular-nums text-[var(--ink)]">
-								{data?.paymentBreakdown.sbp.percent || 0}%
-							</span>
-						</div>
-						<div>
-							<DenteMoney
-								kopecks={resolveKopecks(
-									data?.paymentBreakdown.sbp.amountKopecks,
-									data?.paymentBreakdown.sbp.amountRub,
-								)}
-								size="md"
-								align="left"
-							/>
-						</div>
-						<div className="w-full bg-[var(--line)] h-1.5 rounded-full overflow-hidden">
-							<div
-								className="bg-[var(--primary)] h-full transition-all duration-300"
-								style={{ width: `${Math.min(100, data?.paymentBreakdown.sbp.percent || 0)}%` }}
-							/>
-						</div>
-						<div className="text-[11px] text-[var(--ink-muted)]">
-							Транзакций: {data?.paymentBreakdown.sbp.count || 0}
-						</div>
-					</div>
-
-					<div className="p-3.5 rounded-lg bg-[var(--paper-soft)] border border-[var(--line-subtle)] space-y-2">
-						<div className="flex items-center justify-between">
-							<span className="text-xs font-medium text-[var(--ink)] flex items-center gap-1.5">
-								<Wallet className="w-3.5 h-3.5 text-[var(--primary)]" />
-								<span>Авансы и депозиты</span>
-							</span>
-							<span className="text-xs font-bold font-mono tabular-nums text-[var(--ink)]">
-								{data?.paymentBreakdown.deposit.percent || 0}%
-							</span>
-						</div>
-						<div>
-							<DenteMoney
-								kopecks={resolveKopecks(
-									data?.paymentBreakdown.deposit.amountKopecks,
-									data?.paymentBreakdown.deposit.amountRub,
-								)}
-								size="md"
-								align="left"
-							/>
-						</div>
-						<div className="w-full bg-[var(--line)] h-1.5 rounded-full overflow-hidden">
-							<div
-								className="bg-[var(--primary)] h-full transition-all duration-300"
-								style={{ width: `${Math.min(100, data?.paymentBreakdown.deposit.percent || 0)}%` }}
-							/>
-						</div>
-						<div className="text-[11px] text-[var(--ink-muted)]">
-							Списаний: {data?.paymentBreakdown.deposit.count || 0}
-						</div>
-					</div>
+				<div className="mt-3 pt-2.5 border-t border-[var(--line)] flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--ink-muted)]">
+					<span>Чеков (нал.): <strong className="font-mono tabular-nums text-[var(--ink)]">{data?.paymentBreakdown.cash.count ?? 0}</strong></span>
+					<span>Операций (карты): <strong className="font-mono tabular-nums text-[var(--ink)]">{data?.paymentBreakdown.card.count ?? 0}</strong></span>
+					<span>Транзакций (СБП): <strong className="font-mono tabular-nums text-[var(--ink)]">{data?.paymentBreakdown.sbp.count ?? 0}</strong></span>
+					<span>Списаний (авансы): <strong className="font-mono tabular-nums text-[var(--ink)]">{data?.paymentBreakdown.deposit.count ?? 0}</strong></span>
 				</div>
 			</DenteCard>
 		</div>

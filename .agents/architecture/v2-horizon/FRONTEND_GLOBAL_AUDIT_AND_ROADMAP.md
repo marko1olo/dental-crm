@@ -1275,7 +1275,7 @@ flowchart LR
 - **Файлы правки:** перенести `"recharts": "^3.10.1"` из корневого `package.json` в `apps/web/package.json` (убрать phantom dependency); добавить 5-цветную палитру `--chart-series-1..5`, `--chart-grid`, `--chart-heat-0..4` в `styles/layers/01-tokens.css`; закрепить `chunk-analytics-charts` в `apps/web/vite.config.ts`.
 - **Критерий приёмки:** `chunk-analytics-charts` не попадает в initial JS bundle; unit-тесты проверяют уникальность `useId()` в 2+ графиках, форматирование `BIGINT` копеек и отключение анимации при `.low-spec-mode`; 4-State PNG витрины всех 6 типов графиков без клиппинга осей на `390×844`.
 
-#### Пакет `F9-B` — Внедрение 6 клинических графиков в Дашборды и Личный экран врача
+#### Пакет `F9-B` — Внедрение 6 клинических графиков в Дашборды и Личный экран врача — `✅ DONE (03.12.2026, VisualQA R2 17/17 ACCEPT, 18/18 PASS)`
 - **Файлы правки/удаления:**
   - `ExecutiveFinancialSummary.tsx`: добавить Area+Line график «Выручка vs Прошлый период + План» и `<DenteProportionBar>` оплат; убрать дубли селектора периодов и заливку `bg-[var(--primary)]` с кнопок фильтра.
   - `ChairOccupancyReport.tsx` + `AnalyticsSubDashboards.tsx`: встроить `<DenteHeatmapGrid>` (`7×12`) с переключателем `Загрузка кресел | Неявки` (подключить сиротский парсер `NoShowHeatmapData`!) и сравнительный бар с целевой зоной `65–85%`.

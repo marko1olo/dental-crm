@@ -1,14 +1,23 @@
 /**
  * apps/web/src/components/analytics/ChairOccupancyReport.tsx
  *
- * Отчёт загрузки кресел клиники (SSOT) на <DenteVirtualTable>, <DenteSegmented>, <DenteButton>.
+ * Отчёт загрузки кресел клиники (SSOT, F9-B):
+ * - <DenteHeatmapGrid> (7×12) с переключателем «Загрузка кресел | Неявки» (подключён парсер NoShowHeatmapData);
+ * - Сравнительный бар загрузки кресел с целевой зоной 65–85% (<DenteBarChart>);
+ * - <DenteVirtualTable> с мобильными карточками.
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Armchair, Printer, RefreshCw } from "lucide-react";
+import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
 import { parseJsonEnvelope, isPlainRecord } from "../../lib/apiResponseHandler";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
+import type { NoShowHeatmapData } from "../../pages/analyticsDoctorMetricTypes";
+import {
+	mapNoShowHeatmapToGridCells,
+	parseNoShowHeatmapData,
+} from "../../pages/analyticsDoctorPayloadParser";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import {
@@ -20,6 +29,13 @@ import {
 	type DenteSegmentedOption,
 	type DenteVirtualColumn,
 } from "../ui";
+import {
+	DenteBarChart,
+	DenteChartCard,
+	DenteHeatmapGrid,
+	type ChartDataRow,
+	type HeatmapCellDatum,
+} from "../ui/charts";
 import { getOccupancyStatus } from "./analyticsCatalogData";
 import "./styles/analyticsStudio.css";
 
@@ -58,6 +74,14 @@ export interface ChairOccupancyReportProps {
 }
 
 type OccupancyPeriod = "day" | "week" | "month" | "quarter" | "year";
+type HeatmapViewMode = "occupancy" | "noshow";
+
+export interface AppointmentHeatmapInput {
+	readonly startsAt?: string | Date | null | undefined;
+	readonly endsAt?: string | Date | null | undefined;
+	readonly status?: string | null | undefined;
+	readonly chairId?: string | null | undefined;
+}
 
 const PERIOD_OPTIONS: readonly DenteSegmentedOption<OccupancyPeriod>[] = [
 	{ value: "day", label: "Сегодня" },
@@ -66,6 +90,13 @@ const PERIOD_OPTIONS: readonly DenteSegmentedOption<OccupancyPeriod>[] = [
 	{ value: "quarter", label: "Квартал" },
 	{ value: "year", label: "Год" },
 ];
+
+const HEATMAP_MODE_OPTIONS: readonly DenteSegmentedOption<HeatmapViewMode>[] = [
+	{ value: "occupancy", label: "Загрузка кресел" },
+	{ value: "noshow", label: "Неявки" },
+];
+
+const HEATMAP_HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] as const;
 
 function isOccupancyPeriod(value: string): value is OccupancyPeriod {
 	return value === "day" || value === "week" || value === "month" || value === "quarter" || value === "year";
@@ -99,6 +130,143 @@ function parseChairRows(raw: unknown): ChairLoadApiRow[] {
 	});
 }
 
+function resolvePeriodStartMs(period: OccupancyPeriod, nowMs: number): number {
+	const dt = new Date(nowMs);
+	if (period === "day") {
+		return new Date(dt.getFullYear(), dt.getMonth(), dt.getDate()).getTime();
+	}
+	if (period === "week") return nowMs - 7 * 24 * 60 * 60 * 1000;
+	if (period === "month") return nowMs - 30 * 24 * 60 * 60 * 1000;
+	if (period === "quarter") return nowMs - 90 * 24 * 60 * 60 * 1000;
+	return nowMs - 365 * 24 * 60 * 60 * 1000;
+}
+
+/**
+ * Pure builder for 7x12 hourly occupancy cells from real clinic appointments.
+ * Returns empty array if no appointments match the period (zero fake data).
+ */
+export function buildChairOccupancyHeatmapCells(
+	appointments: readonly AppointmentHeatmapInput[],
+	chairsCount: number,
+	period: OccupancyPeriod,
+	nowMs = Date.now(),
+): HeatmapCellDatum[] {
+	const safeChairs = Math.max(1, chairsCount);
+	const startMs = resolvePeriodStartMs(period, nowMs);
+	const slotMinutesMap = new Map<string, number>();
+	const slotActiveCountMap = new Map<string, number>();
+	const observedDaysByWeekday = new Map<number, Set<string>>();
+	let matchedAppointments = 0;
+
+	for (const appt of appointments) {
+		const status = (appt.status ?? "").toLowerCase();
+		if (status === "cancelled" || status === "no_show") continue;
+		if (!appt.startsAt) continue;
+
+		const start = new Date(appt.startsAt);
+		if (Number.isNaN(start.getTime())) continue;
+		const ms = start.getTime();
+		if (ms < startMs || ms > nowMs) continue;
+
+		const end = appt.endsAt ? new Date(appt.endsAt) : new Date(ms + 60 * 60 * 1000);
+		const durationMin = Math.max(
+			15,
+			Math.min(240, Math.round((end.getTime() - ms) / 60000) || 60),
+		);
+		const jsDay = start.getDay();
+		const dayIndex = jsDay === 0 ? 6 : jsDay - 1;
+		const dateKey = `${start.getFullYear()}-${start.getMonth() + 1}-${start.getDate()}`;
+		const daySet = observedDaysByWeekday.get(dayIndex) ?? new Set<string>();
+		daySet.add(dateKey);
+		observedDaysByWeekday.set(dayIndex, daySet);
+
+		const startHour = start.getHours();
+		if (startHour < 9 || startHour > 20) continue;
+
+		matchedAppointments += 1;
+		const key = `${dayIndex}:${startHour}`;
+		slotMinutesMap.set(key, (slotMinutesMap.get(key) ?? 0) + Math.min(60, durationMin));
+		slotActiveCountMap.set(key, (slotActiveCountMap.get(key) ?? 0) + 1);
+	}
+
+	if (matchedAppointments === 0) return [];
+
+	const cells: HeatmapCellDatum[] = [];
+	for (let dayIndex = 0; dayIndex < 7; dayIndex++) {
+		const weekdaySamples = Math.max(1, observedDaysByWeekday.get(dayIndex)?.size ?? 1);
+		const capacityMinutes = safeChairs * 60 * weekdaySamples;
+		for (const hour of HEATMAP_HOURS) {
+			const key = `${dayIndex}:${hour}`;
+			const bookedMin = slotMinutesMap.get(key) ?? 0;
+			const activeCount = slotActiveCountMap.get(key) ?? 0;
+			const valuePct = Math.min(100, Math.round((bookedMin / capacityMinutes) * 100));
+			cells.push({
+				dayIndex,
+				hour,
+				valuePct,
+				occupiedCount: Math.min(safeChairs, Math.ceil(activeCount / weekdaySamples)),
+				capacityCount: safeChairs,
+			});
+		}
+	}
+	return cells;
+}
+
+export function buildChairComparisonBarData(chairs: readonly ChairLoadItem[]): ChartDataRow[] {
+	return chairs.map((chair) => ({
+		chairName: chair.chairName,
+		utilizationPercent: chair.utilizationPercent,
+	}));
+}
+
+function buildDemoOccupancyHeatmapCells(chairsCount: number): HeatmapCellDatum[] {
+	const safeChairs = Math.max(1, chairsCount);
+	const cells: HeatmapCellDatum[] = [];
+	for (let dayIndex = 0; dayIndex < 7; dayIndex++) {
+		for (const hour of HEATMAP_HOURS) {
+			const isWeekend = dayIndex >= 5;
+			const isPeak = hour >= 10 && hour <= 13 || hour >= 16 && hour <= 19;
+			const basePct = isWeekend ? (isPeak ? 58 : 35) : isPeak ? 82 : 66;
+			const valuePct = Math.min(96, Math.max(18, basePct - ((dayIndex + hour) % 3) * 6));
+			cells.push({
+				dayIndex,
+				hour,
+				valuePct,
+				occupiedCount: Math.max(1, Math.round((valuePct / 100) * safeChairs)),
+				capacityCount: safeChairs,
+			});
+		}
+	}
+	return cells;
+}
+
+function buildDemoNoShowHeatmap(): NoShowHeatmapData {
+	const cells: NoShowHeatmapData["cells"][number][] = [];
+	const dayNames = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+	for (let dow = 1; dow <= 7; dow++) {
+		for (const hour of HEATMAP_HOURS) {
+			const isSpike = (dow === 1 && hour === 9) || (dow === 5 && hour >= 18);
+			const noShowCount = isSpike ? 2 : dow === 3 && hour === 14 ? 1 : 0;
+			const cancelledCount = dow === 2 && hour === 11 ? 1 : 0;
+			cells.push({
+				dayOfWeek: dow,
+				dayName: dayNames[dow - 1] ?? "Пн",
+				hour,
+				cancelledCount,
+				noShowCount,
+				totalLost: cancelledCount + noShowCount,
+			});
+		}
+	}
+	return {
+		totalCancelled: 1,
+		totalNoShow: 5,
+		peakDay: "Пятница",
+		peakHour: 18,
+		cells,
+	};
+}
+
 function getStatusBadgeMeta(status: ChairLoadItem["status"]): {
 	readonly tone: "success" | "warning" | "danger";
 	readonly label: string;
@@ -108,17 +276,32 @@ function getStatusBadgeMeta(status: ChairLoadItem["status"]): {
 	return { tone: "warning", label: "Резерв" };
 }
 
+function resolveBarColorVar(status: ChairLoadItem["status"]): string {
+	if (status === "optimal") return "var(--chart-series-1)";
+	if (status === "high") return "var(--bad-fg)";
+	return "var(--warn-fg)";
+}
+
 export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 	period = "month",
 	onPeriodChange,
 	onPrint,
 }) => {
+	const appLogic = useOptionalAppLogicContext();
 	const [activePeriod, setActivePeriod] = useState<OccupancyPeriod>(
 		isOccupancyPeriod(period) ? period : "month",
 	);
+	const [heatmapMode, setHeatmapMode] = useState<HeatmapViewMode>("occupancy");
 	const [loading, setLoading] = useState<boolean>(true);
 	const [chairs, setChairs] = useState<ChairLoadItem[]>([]);
 	const [basis, setBasis] = useState<ChairLoadBasis | null>(null);
+	const [noShowHeatmap, setNoShowHeatmap] = useState<NoShowHeatmapData | undefined>(undefined);
+
+	useEffect(() => {
+		if (isOccupancyPeriod(period)) {
+			setActivePeriod(period);
+		}
+	}, [period]);
 
 	const handlePeriodSelect = useCallback(
 		(p: OccupancyPeriod) => {
@@ -131,11 +314,44 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 	const fetchChairs = useCallback(async (p: string) => {
 		setLoading(true);
 		try {
-			const res = await fetch(`/api/v1/manager/reports/chair-occupancy?period=${encodeURIComponent(p)}`, {
-				headers: denteClinicalReadHeaders(),
-			});
-			if (res.ok) {
-				const payload = await parseJsonEnvelope(res, isPlainRecord, "Не удалось загрузить загрузку кресел");
+			const [occRes, kpiRes] = await Promise.allSettled([
+				fetch(`/api/v1/manager/reports/chair-occupancy?period=${encodeURIComponent(p)}`, {
+					headers: denteClinicalReadHeaders(),
+				}),
+				fetch(`/api/v1/manager/reports/kpi?period=${encodeURIComponent(p)}`, {
+					headers: denteClinicalReadHeaders(),
+				}),
+			]);
+
+			if (kpiRes.status === "fulfilled" && kpiRes.value.ok) {
+				try {
+					const kpiPayload = await parseJsonEnvelope(
+						kpiRes.value,
+						isPlainRecord,
+						"Не удалось разобрать теплокарту неявок",
+					);
+					setNoShowHeatmap(parseNoShowHeatmapData(kpiPayload.noShowHeatmap));
+				} catch (kpiParseErr: unknown) {
+					clientLogger.warn(
+						"Failed to parse KPI noShowHeatmap",
+						kpiParseErr,
+						{ module: "ChairOccupancyReport" },
+					);
+				}
+			} else if (kpiRes.status === "rejected" || (kpiRes.status === "fulfilled" && !kpiRes.value.ok)) {
+				clientLogger.warn(
+					"Optional KPI noShowHeatmap request unavailable",
+					kpiRes.status === "rejected" ? kpiRes.reason : { status: kpiRes.value.status },
+					{ module: "ChairOccupancyReport" },
+				);
+			}
+
+			if (occRes.status === "fulfilled" && occRes.value.ok) {
+				const payload = await parseJsonEnvelope(
+					occRes.value,
+					isPlainRecord,
+					"Не удалось загрузить загрузку кресел",
+				);
 				const b = parseChairBasis(payload.basis);
 				const plannedH = Math.round(b.totalMinutesPerChair / 60);
 				const rawRows = parseChairRows(payload.chairs ?? payload.rows);
@@ -162,9 +378,10 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 				setLoading(false);
 				return;
 			}
+
 			clientLogger.warn(
 				"Failed to fetch chair utilization from API",
-				{ status: res.status, period: p },
+				occRes.status === "fulfilled" ? { status: occRes.value.status, period: p } : occRes.reason,
 				{ module: "ChairOccupancyReport" },
 			);
 			if (!isDemoShowcaseMode()) {
@@ -227,9 +444,11 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 				totalMinutesPerChair: 10380,
 				note: "Знаменатель: 24 рабочих дн. × 12 ч. Отменённые приёмы в занятые часы не входят.",
 			});
+			setNoShowHeatmap(buildDemoNoShowHeatmap());
 		} else {
 			setChairs([]);
 			setBasis(null);
+			setNoShowHeatmap(undefined);
 		}
 		setLoading(false);
 	}, []);
@@ -245,6 +464,38 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 		totalPlanned > 0 ? Math.round((totalWorked / totalPlanned) * 100) : 0;
 	const clinicStatus = getOccupancyStatus(clinicAvgUtilization);
 	const clinicStatusMeta = getStatusBadgeMeta(clinicStatus);
+
+	const appointmentsSource = useMemo<readonly AppointmentHeatmapInput[]>(() => {
+		const list = appLogic?.dashboard?.appointments;
+		return Array.isArray(list) ? list : [];
+	}, [appLogic?.dashboard?.appointments]);
+
+	const chairsCountForGrid = Math.max(1, chairs.length);
+
+	const occupancyCells = useMemo(() => {
+		const liveCells = buildChairOccupancyHeatmapCells(
+			appointmentsSource,
+			chairsCountForGrid,
+			activePeriod,
+		);
+		if (liveCells.length > 0) return liveCells;
+		return isDemoShowcaseMode() ? buildDemoOccupancyHeatmapCells(chairsCountForGrid) : [];
+	}, [activePeriod, appointmentsSource, chairsCountForGrid]);
+
+	const noShowCells = useMemo(
+		() => mapNoShowHeatmapToGridCells(noShowHeatmap, chairsCountForGrid),
+		[chairsCountForGrid, noShowHeatmap],
+	);
+
+	const activeHeatmapCells = heatmapMode === "occupancy" ? occupancyCells : noShowCells;
+	const isHeatmapEmpty =
+		!loading &&
+		(heatmapMode === "occupancy"
+			? occupancyCells.length === 0
+			: noShowCells.length === 0 ||
+				((noShowHeatmap?.totalCancelled ?? 0) === 0 && (noShowHeatmap?.totalNoShow ?? 0) === 0));
+
+	const comparisonBarData = useMemo(() => buildChairComparisonBarData(chairs), [chairs]);
 
 	const columns = useMemo<readonly DenteVirtualColumn<ChairLoadItem>[]>(
 		() => [
@@ -287,7 +538,7 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 				header: "Загрузка",
 				align: "right",
 				render: (chair) => (
-					<span className="tabular-nums font-bold text-[var(--primary)]">
+					<span className="tabular-nums font-bold text-[var(--ink)]">
 						{chair.utilizationPercent}%
 					</span>
 				),
@@ -306,13 +557,21 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 			},
 			{
 				key: "bar",
-				header: "Шкала загрузки",
-				widthClass: "w-36",
+				header: "Шкала нормы 65–85%",
+				widthClass: "w-40",
 				render: (chair) => (
-					<div className="w-full bg-[var(--line)] h-2 rounded-full overflow-hidden">
+					<div className="relative w-full bg-[var(--line)] h-2.5 rounded-full overflow-hidden">
 						<div
-							className="bg-[var(--primary)] h-full transition-all duration-300"
-							style={{ width: `${Math.min(100, chair.utilizationPercent)}%` }}
+							aria-hidden="true"
+							className="absolute inset-y-0 bg-[var(--ok-bg)]/70 border-x border-[var(--ok-fg)]/40"
+							style={{ left: "65%", width: "20%" }}
+						/>
+						<div
+							className="relative h-full transition-all duration-300 rounded-full"
+							style={{
+								width: `${Math.min(100, chair.utilizationPercent)}%`,
+								backgroundColor: resolveBarColorVar(chair.status),
+							}}
 						/>
 					</div>
 				),
@@ -343,15 +602,17 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 						title="Обновить загрузку"
 						aria-label="Обновить загрузку"
 					/>
-					<DenteButton
-						variant="secondary"
-						size="sm"
-						clinicalAutonomy
-						leftIcon={<Printer className="w-3.5 h-3.5" strokeWidth={1.75} />}
-						onClick={onPrint || (() => window.print())}
-					>
-						Печать отчёта
-					</DenteButton>
+					{onPrint ? (
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							clinicalAutonomy
+							leftIcon={<Printer className="w-3.5 h-3.5" strokeWidth={1.75} />}
+							onClick={onPrint}
+						>
+							Печать отчёта
+						</DenteButton>
+					) : null}
 				</div>
 			</div>
 
@@ -363,7 +624,7 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 							{clinicStatus === "optimal" ? "Норма 65–85%" : clinicStatusMeta.label}
 						</DenteBadge>
 					</div>
-					<div className="text-xl font-bold text-[var(--primary)] tabular-nums">
+					<div className="text-xl font-bold text-[var(--ink)] tabular-nums">
 						{loading ? "..." : `${clinicAvgUtilization}%`}
 					</div>
 					<div className="text-[11px] text-[var(--ink-muted)] mt-0.5">
@@ -400,6 +661,83 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 						Резерв для дозаписи пациентов
 					</div>
 				</div>
+			</div>
+
+			<div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+				<DenteChartCard
+					title="Тепловая карта по дням и часам (7×12)"
+					subtitle={
+						heatmapMode === "occupancy"
+							? "Концентрация занятости кресел по часам (09:00–20:00)"
+							: noShowHeatmap?.peakDay && noShowHeatmap.peakHour !== null
+								? `Отмен: ${noShowHeatmap.totalCancelled} · Неявок: ${noShowHeatmap.totalNoShow} (пик: ${noShowHeatmap.peakDay}, ${String(noShowHeatmap.peakHour).padStart(2, "0")}:00)`
+								: "Отмены и неявки по дням недели и часам"
+					}
+					headerRightSlot={
+						<DenteSegmented
+							size="sm"
+							ariaLabel="Режим тепловой карты"
+							options={HEATMAP_MODE_OPTIONS}
+							value={heatmapMode}
+							onChange={setHeatmapMode}
+						/>
+					}
+					loading={loading}
+					isEmpty={isHeatmapEmpty}
+					emptyState={{
+						title:
+							heatmapMode === "occupancy"
+								? "Нет приёмов за выбранный период"
+								: "Отмен и неявок за период не зафиксировано",
+						description:
+							heatmapMode === "occupancy"
+								? "Теплокарта заполнится после появления приёмов в расписании."
+								: "Все записанные пациенты пришли на приём без отмен.",
+					}}
+					heightDesktopPx={260}
+					heightMobilePx={210}
+				>
+					<DenteHeatmapGrid
+						mode={heatmapMode}
+						cells={activeHeatmapCells}
+						ariaLabel={
+							heatmapMode === "occupancy"
+								? "Теплокарта загрузки кресел по дням и часам"
+								: "Теплокарта отмен и неявок по дням и часам"
+						}
+					/>
+				</DenteChartCard>
+
+				<DenteChartCard
+					title="Сравнение загрузки кресел"
+					subtitle="Фактическая занятость относительно целевой нормы 65–85%"
+					primaryMetricFormatted={`${clinicAvgUtilization}%`}
+					loading={loading}
+					isEmpty={!loading && comparisonBarData.length === 0}
+					emptyState={{
+						title: "Нет данных по креслам за период",
+						description: "График сравнения появится после появления смен или записей в креслах.",
+					}}
+					heightDesktopPx={260}
+					heightMobilePx={200}
+				>
+					<DenteBarChart
+						data={comparisonBarData}
+						xKey="chairName"
+						layout="vertical"
+						valueMode="percent"
+						referenceValue={75}
+						referenceLabel="Норма 65–85%"
+						height={Math.max(200, chairs.length * 46 + 44)}
+						series={[
+							{
+								dataKey: "utilizationPercent",
+								label: "Загрузка кресла",
+								color: "var(--chart-series-1)",
+							},
+						]}
+					/>
+				</DenteChartCard>
 			</div>
 
 			<DenteVirtualTable
@@ -441,10 +779,18 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 								</div>
 							</div>
 
-							<div className="w-full bg-[var(--line)] h-2 rounded-full overflow-hidden">
+							<div className="relative w-full bg-[var(--line)] h-2 rounded-full overflow-hidden">
 								<div
-									className="bg-[var(--primary)] h-full transition-all duration-300"
-									style={{ width: `${Math.min(100, chair.utilizationPercent)}%` }}
+									aria-hidden="true"
+									className="absolute inset-y-0 bg-[var(--ok-bg)]/70 border-x border-[var(--ok-fg)]/40"
+									style={{ left: "65%", width: "20%" }}
+								/>
+								<div
+									className="relative h-full transition-all duration-300 rounded-full"
+									style={{
+										width: `${Math.min(100, chair.utilizationPercent)}%`,
+										backgroundColor: resolveBarColorVar(chair.status),
+									}}
 								/>
 							</div>
 
@@ -468,7 +814,11 @@ export const ChairOccupancyReport: React.FC<ChairOccupancyReportProps> = ({
 			/>
 
 			<div className="text-[11px] text-[var(--ink-muted)] flex items-center gap-2 px-1">
-				<span className="w-2 h-2 rounded-full bg-[var(--primary)] shrink-0" />
+				<span
+					aria-hidden="true"
+					className="w-2 h-2 rounded-full shrink-0"
+					style={{ backgroundColor: "var(--chart-series-1)" }}
+				/>
 				<span>Оптимальная клиническая загрузка кресел: норма 65–85% от сменного фонда.</span>
 			</div>
 		</div>

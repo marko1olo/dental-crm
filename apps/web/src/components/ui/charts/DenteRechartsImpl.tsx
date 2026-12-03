@@ -120,6 +120,70 @@ function resolveMutableData(data: readonly ChartDataRow[]): ChartDataRow[] {
 	return [...data];
 }
 
+/**
+ * Computes numeric axis domain for bar charts, always anchoring 0 and including
+ * any reference threshold so negative bars grow downward and target lines remain visible.
+ */
+export function computeBarChartAxisDomain(params: {
+	readonly data: readonly ChartDataRow[];
+	readonly series: readonly ChartSeriesSpec[];
+	readonly hiddenKeys?: ReadonlySet<string> | undefined;
+	readonly referenceValue?: number | undefined;
+	readonly valueMode: "kopecks" | "number" | "percent";
+}): readonly [number, number] {
+	const { data, series, hiddenKeys, referenceValue, valueMode } = params;
+	let minVal = 0;
+	let maxVal = 0;
+	let hasNumeric = false;
+
+	for (const row of data) {
+		for (const s of series) {
+			if (hiddenKeys?.has(s.dataKey)) continue;
+			const raw = row[s.dataKey];
+			const num = typeof raw === "number" ? raw : Number(raw);
+			if (raw === null || raw === undefined || raw === "" || !Number.isFinite(num)) continue;
+			hasNumeric = true;
+			if (num < minVal) minVal = num;
+			if (num > maxVal) maxVal = num;
+		}
+	}
+
+	if (referenceValue !== undefined && Number.isFinite(referenceValue)) {
+		hasNumeric = true;
+		if (referenceValue < minVal) minVal = referenceValue;
+		if (referenceValue > maxVal) maxVal = referenceValue;
+	}
+
+	if (!hasNumeric) {
+		return valueMode === "percent" ? [0, 100] : [0, 1];
+	}
+
+	if (valueMode === "percent") {
+		const domainMin = minVal < 0 ? Math.floor((minVal - 10) / 20) * 20 : 0;
+		const domainMax = maxVal > 0 ? Math.ceil((maxVal + 15) / 20) * 20 : 0;
+		return [domainMin, domainMax === domainMin ? domainMin + 20 : domainMax];
+	}
+
+	const span = Math.max(1, maxVal - minVal);
+	const domainMin = minVal < 0 ? Math.floor(minVal - span * 0.1) : 0;
+	const domainMax = maxVal > 0 ? Math.ceil(maxVal + span * 0.1) : 0;
+	return [domainMin, domainMax === domainMin ? domainMin + 1 : domainMax];
+}
+
+export function resolveBarCellFill(rawValue: ChartDatumValue, defaultColor: string): string {
+	const num = typeof rawValue === "number" ? rawValue : Number(rawValue ?? 0);
+	return Number.isFinite(num) && num < 0 ? "var(--chart-negative)" : defaultColor;
+}
+
+export function resolveBarChartCategoryTickConfig(
+	categoryCount: number,
+): { readonly interval: 0 | "preserveStartEnd"; readonly minTickGap: number; readonly fontSize: number } {
+	if (categoryCount <= 6) {
+		return { interval: 0, minTickGap: 6, fontSize: 10 };
+	}
+	return { interval: "preserveStartEnd", minTickGap: 16, fontSize: 11 };
+}
+
 function mapTooltipPayload(
 	payload: readonly {
 		readonly dataKey?: unknown;
@@ -275,6 +339,15 @@ export const DenteBarChartInner: React.FC<DenteBarChartProps> = ({
 	const hidden = toHiddenSet(hiddenKeys);
 	const chartData = resolveMutableData(data);
 	const isVerticalBars = layout === "vertical";
+	const [domainMin, domainMax] = computeBarChartAxisDomain({
+		data: chartData,
+		series,
+		hiddenKeys: hidden,
+		referenceValue,
+		valueMode,
+	});
+	const hasNegativeValues = domainMin < 0;
+	const categoryTickConfig = resolveBarChartCategoryTickConfig(chartData.length);
 
 	return (
 		<div style={{ height }} className={`w-full min-w-0 ${className}`}>
@@ -282,7 +355,7 @@ export const DenteBarChartInner: React.FC<DenteBarChartProps> = ({
 				<BarChart
 					data={chartData}
 					layout={layout}
-					margin={{ top: 20, right: 16, left: isVerticalBars ? 8 : 0, bottom: 4 }}
+					margin={{ top: 24, right: isVerticalBars ? 20 : 12, left: isVerticalBars ? 8 : 0, bottom: 4 }}
 				>
 					<CartesianGrid
 						horizontal={!isVerticalBars}
@@ -294,6 +367,7 @@ export const DenteBarChartInner: React.FC<DenteBarChartProps> = ({
 						<>
 							<XAxis
 								type="number"
+								domain={[domainMin, domainMax]}
 								axisLine={false}
 								tickLine={false}
 								tickMargin={6}
@@ -316,15 +390,17 @@ export const DenteBarChartInner: React.FC<DenteBarChartProps> = ({
 								axisLine={false}
 								tickLine={false}
 								tickMargin={6}
-								minTickGap={20}
-								interval="preserveStartEnd"
-								tick={{ fill: "var(--chart-axis)", fontSize: 11 }}
+								padding={chartData.length <= 6 ? { left: 8, right: 8 } : { left: 0, right: 0 }}
+								minTickGap={categoryTickConfig.minTickGap}
+								interval={categoryTickConfig.interval}
+								tick={{ fill: "var(--chart-axis)", fontSize: categoryTickConfig.fontSize }}
 							/>
 							<YAxis
+								domain={[domainMin, domainMax]}
 								axisLine={false}
 								tickLine={false}
 								tickMargin={6}
-								width={60}
+								width={valueMode === "percent" ? 48 : 60}
 								tick={{ fill: "var(--chart-axis)", fontSize: 11 }}
 								tickFormatter={(val) => formatTickByMode(val, valueMode)}
 							/>
@@ -344,6 +420,12 @@ export const DenteBarChartInner: React.FC<DenteBarChartProps> = ({
 							/>
 						)}
 					/>
+					{hasNegativeValues ? (
+						<ReferenceLine
+							{...(isVerticalBars ? { x: 0 } : { y: 0 })}
+							stroke="var(--line-strong)"
+						/>
+					) : null}
 					{referenceValue !== undefined ? (
 						<ReferenceLine
 							{...(isVerticalBars ? { x: referenceValue } : { y: referenceValue })}
@@ -354,6 +436,7 @@ export const DenteBarChartInner: React.FC<DenteBarChartProps> = ({
 										label: {
 											value: referenceLabel,
 											position: isVerticalBars ? "top" : "insideTopRight",
+											dy: isVerticalBars ? 0 : -14,
 											fill: "var(--chart-positive)",
 											fontSize: 11,
 										},
@@ -371,11 +454,18 @@ export const DenteBarChartInner: React.FC<DenteBarChartProps> = ({
 								name={s.label}
 								{...(s.stackId !== undefined ? { stackId: s.stackId } : {})}
 								fill={color}
-								radius={isVerticalBars ? [0, 4, 4, 0] : [4, 4, 0, 0]}
+								radius={isVerticalBars ? [0, 4, 4, 0] : hasNegativeValues ? 4 : [4, 4, 0, 0]}
 								maxBarSize={28}
 								isAnimationActive={!disableAnimation}
 								animationDuration={220}
-							/>
+							>
+								{chartData.map((row, rowIdx) => (
+									<Cell
+										key={`${s.dataKey}-${rowIdx}`}
+										fill={resolveBarCellFill(row[s.dataKey], color)}
+									/>
+								))}
+							</Bar>
 						);
 					})}
 				</BarChart>

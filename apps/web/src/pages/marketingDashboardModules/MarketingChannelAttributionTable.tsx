@@ -7,6 +7,8 @@
 
 import React from "react";
 import { Globe } from "lucide-react";
+import { rublesToKopecks } from "@dental/shared";
+import { DenteMoney } from "../../components/ui";
 import type { MarketingChannelAttributionTableProps } from "./marketingDashboardTypes";
 
 export function MarketingChannelAttributionTable({
@@ -29,6 +31,8 @@ export function MarketingChannelAttributionTable({
 			<div className="marketing-channels-list">
 				{channels.map((ch) => {
 					const barPercent = Math.round((ch.leadsCount / maxLeads) * 100);
+					const spendKop = rublesToKopecks(ch.spendRub || 0);
+					const cacKop = rublesToKopecks(ch.cacRub || 0);
 
 					return (
 						<div
@@ -41,7 +45,7 @@ export function MarketingChannelAttributionTable({
 									className="marketing-channel-bullet"
 									style={{ background: ch.color || "var(--primary)" }}
 								/>
-								<div style={{ minWidth: 0, flex: 1 }}>
+								<div className="min-w-0 flex-1">
 									<div className="marketing-channel-name" title={ch.channelLabel}>
 										{ch.channelLabel}
 									</div>
@@ -67,12 +71,19 @@ export function MarketingChannelAttributionTable({
 									</span>
 								</div>
 
-								<div className="marketing-channel-metric" style={{ minWidth: 65 }}>
+								<div className="marketing-channel-metric min-w-[65px]">
 									<span className="marketing-channel-metric-val">
-										{ch.spendRub > 0 ? `${ch.spendRub.toLocaleString("ru-RU")} ₽` : "0 ₽"}
+										<DenteMoney kopecks={spendKop} size="xs" />
 									</span>
-									<span className="marketing-channel-metric-sub">
-										{ch.cacRub > 0 ? `Пациент: ${ch.cacRub.toLocaleString("ru-RU")} ₽` : "Расход: 0 ₽"}
+									<span className="marketing-channel-metric-sub inline-flex items-center gap-1 justify-end">
+										{cacKop > 0 ? (
+											<>
+												<span>Пациент:</span>
+												<DenteMoney kopecks={cacKop} size="xs" emphasize="muted" />
+											</>
+										) : (
+											<span>Расход: 0 ₽</span>
+										)}
 									</span>
 								</div>
 							</div>

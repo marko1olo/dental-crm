@@ -16,10 +16,10 @@ export interface CuratorQueueFiltersBarProps {
 }
 
 const PRICE_RANGE_OPTIONS = [
-	{ value: "all", label: "Все чеки" },
-	{ value: "low", label: "До 50 тыс." },
-	{ value: "medium", label: "50–150 тыс." },
-	{ value: "high", label: "От 150 тыс." },
+	{ value: "all", label: "Все" },
+	{ value: "low", label: "До 50 т." },
+	{ value: "medium", label: "50–150 т." },
+	{ value: "high", label: "От 150 т." },
 ] as const;
 
 const SORT_OPTIONS = [
@@ -45,7 +45,7 @@ export const CuratorQueueFiltersBar: React.FC<CuratorQueueFiltersBarProps> = ({
 				<Search className="w-4 h-4 curator-search-icon" />
 				<input
 					type="text"
-					placeholder="Поиск по ФИО, телефону или плану..."
+					placeholder="Поиск по ФИО или телефону…"
 					value={searchQuery}
 					onChange={(e) => onSearchChange(e.target.value)}
 					className="curator-search-input"
@@ -57,6 +57,7 @@ export const CuratorQueueFiltersBar: React.FC<CuratorQueueFiltersBarProps> = ({
 				value={selectedPriceRange}
 				onChange={onSelectPriceRange}
 				size="sm"
+				className="shrink-0 max-w-full [&_[role=tab]]:max-sm:px-2 [&_[role=tab]]:max-sm:text-xs"
 				ariaLabel="Фильтр по сумме плана лечения"
 			/>
 

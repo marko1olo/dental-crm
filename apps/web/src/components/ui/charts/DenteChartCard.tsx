@@ -276,7 +276,7 @@ export const DenteChartCard: React.FC<DenteChartCardProps> = ({
 				</div>
 			) : isEmpty ? (
 				<DenteEmptyState
-					icon={<BarChart3 className="w-10 h-10" strokeWidth={1.5} />}
+					icon={<BarChart3 className="w-10 h-10" strokeWidth={1.75} />}
 					title={emptyState?.title ?? "Недостаточно данных для графика"}
 					description={
 						emptyState?.description ??

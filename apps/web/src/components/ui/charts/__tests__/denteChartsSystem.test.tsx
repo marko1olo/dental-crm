@@ -23,6 +23,9 @@ import {
 	DenteBarChartInner,
 	DenteComposedPnlChartInner,
 	DenteDonutChartInner,
+	computeBarChartAxisDomain,
+	resolveBarCellFill,
+	resolveBarChartCategoryTickConfig,
 } from "../DenteRechartsImpl";
 
 function captureConsoleErrors(fn: () => void): string[] {
@@ -321,4 +324,77 @@ test("Recharts wrappers isolate gradient IDs across 2+ charts and disable animat
 			value: prevDoc,
 		});
 	}
+});
+
+test("DenteBarChart anchors 0 for negative ROMI, includes 100% reference in domain, colors negative bars, and keeps <=6 X-axis ticks", () => {
+	const romiData = [
+		{ channel: "2GIS", romiPercent: -100 },
+		{ channel: "Яндекс Карты", romiPercent: -100 },
+		{ channel: "ПроДокторов", romiPercent: -100 },
+	];
+	const domain = computeBarChartAxisDomain({
+		data: romiData,
+		series: [{ dataKey: "romiPercent", label: "ROMI %" }],
+		referenceValue: 100,
+		valueMode: "percent",
+	});
+	assert.deepEqual(domain, [-120, 120], "Domain for -100% ROMI with 100% reference must include both -100 and +100");
+
+	const chairsDomain = computeBarChartAxisDomain({
+		data: [{ chairName: "Кабинет 1", utilizationPercent: 8 }],
+		series: [{ dataKey: "utilizationPercent", label: "Загрузка" }],
+		referenceValue: 75,
+		valueMode: "percent",
+	});
+	assert.deepEqual(chairsDomain, [0, 100], "Domain for 8% occupancy with 75% norm must include reference 75%");
+
+	assert.equal(resolveBarCellFill(-100, "var(--chart-series-1)"), "var(--chart-negative)");
+	assert.equal(resolveBarCellFill(-0.1, "var(--chart-series-1)"), "var(--chart-negative)");
+	assert.equal(resolveBarCellFill(0, "var(--chart-series-1)"), "var(--chart-series-1)");
+	assert.equal(resolveBarCellFill(140, "var(--chart-series-1)"), "var(--chart-series-1)");
+
+	assert.deepEqual(resolveBarChartCategoryTickConfig(3), { interval: 0, minTickGap: 6, fontSize: 10 });
+	assert.deepEqual(resolveBarChartCategoryTickConfig(8), { interval: "preserveStartEnd", minTickGap: 16, fontSize: 11 });
+
+	const consoleErrors = captureConsoleErrors(() => {
+		const html = renderToStaticMarkup(
+			React.createElement(DenteBarChartInner, {
+				data: [
+					{ channel: "2GIS", romiPercent: -100 },
+					{ channel: "Яндекс Карты", romiPercent: -100 },
+					{ channel: "ПроДокторов", romiPercent: 140 },
+				],
+				xKey: "channel",
+				valueMode: "percent",
+				referenceValue: 100,
+				referenceLabel: "Окупаемость 100%",
+				disableAnimation: true,
+				series: [{ dataKey: "romiPercent", label: "ROMI %", color: "var(--chart-series-1)" }],
+			}),
+		);
+		assert.ok(html.includes("recharts-wrapper"), "DenteBarChartInner mounts Recharts wrapper cleanly");
+	});
+	assert.equal(consoleErrors.length, 0);
+});
+
+test("DenteHeatmapGrid in noshow mode uses rose palette in both grid cells and legend (0%..50%+)", () => {
+	const html = renderToStaticMarkup(
+		React.createElement(DenteHeatmapGrid, {
+			mode: "noshow",
+			cells: [
+				{ dayIndex: 0, hour: 9, valuePct: 0 },
+				{ dayIndex: 1, hour: 10, valuePct: 10 },
+				{ dayIndex: 2, hour: 11, valuePct: 25 },
+				{ dayIndex: 3, hour: 12, valuePct: 40 },
+				{ dayIndex: 4, hour: 13, valuePct: 75 },
+			],
+		}),
+	);
+	assert.ok(html.includes('data-testid="heatmap-legend-noshow"'));
+	assert.ok(html.includes("50%+"));
+	assert.ok(html.includes("var(--chart-noshow-1)") && html.includes("var(--chart-noshow-4)"));
+	const legendMatch = html.match(/data-testid="heatmap-legend-noshow"[\s\S]*?<\/div>/);
+	assert.ok(legendMatch, "Noshow legend container must render");
+	assert.equal(legendMatch[0].includes("--chart-heat-1"), false, "Noshow legend must not render green occupancy tokens");
+	assert.ok(legendMatch[0].includes("--chart-noshow-4"), "Noshow legend must render rose tokens");
 });

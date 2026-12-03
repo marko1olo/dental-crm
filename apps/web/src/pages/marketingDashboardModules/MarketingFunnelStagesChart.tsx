@@ -6,9 +6,10 @@
  * и соотношение самозаписи (онлайн/виджет) и ресепшена (телефон/АТС).
  */
 
-import React from "react";
+import React, { useMemo } from "react";
 import { BarChart3, ChevronRight, Globe, Users } from "lucide-react";
 import { DenteButton } from "../../components/ui/DenteButton";
+import { DenteFunnelChart, type FunnelStageItem } from "../../components/ui/charts";
 import type { MarketingFunnelStagesChartProps } from "./marketingDashboardTypes";
 
 export function MarketingFunnelStagesChart({
@@ -20,6 +21,16 @@ export function MarketingFunnelStagesChart({
 	const canonicalKeys = new Set(["new", "consult_booked", "showed_up", "treatment_plan_accepted", "paid"]);
 	const displayStages = stages.filter((st) => canonicalKeys.has(st.key));
 	const effectiveStages = displayStages.length >= 4 ? displayStages : stages.slice(0, 5);
+
+	const funnelItems = useMemo<readonly FunnelStageItem[]>(
+		() =>
+			effectiveStages.map((st) => ({
+				key: st.key,
+				label: st.label,
+				count: st.count,
+			})),
+		[effectiveStages],
+	);
 
 	return (
 		<div className="marketing-section-card" data-testid="marketing-funnel-section">
@@ -40,22 +51,10 @@ export function MarketingFunnelStagesChart({
 				</DenteButton>
 			</div>
 
-			<div className="marketing-funnel-steps">
-				{effectiveStages.map((st, idx) => (
-					<div key={st.key} className="marketing-funnel-step">
-						<div className="marketing-funnel-step-left">
-							<span className="marketing-funnel-num">{idx + 1}</span>
-							<span className="marketing-funnel-step-name">{st.label}</span>
-						</div>
-						<div className="marketing-funnel-step-right">
-							<span className="marketing-funnel-count">{st.count}</span>
-							<span className="marketing-funnel-cr">
-								{st.conversionFromFirstPercent}% от всех
-							</span>
-						</div>
-					</div>
-				))}
-			</div>
+			<DenteFunnelChart
+				stages={funnelItems}
+				ariaLabel="Конверсионная воронка первичных пациентов"
+			/>
 
 			{/* Intake Split: Self-booking vs Telephony */}
 			<div className="marketing-intake-split" data-testid="marketing-intake-split">

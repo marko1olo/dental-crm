@@ -99,7 +99,7 @@ export interface AnalyticsHeaderBarProps {
 	loading: boolean;
 	onExportCsv: () => void;
 	onRetry: () => void;
-	onOpenMarketingRoi: () => void;
+	onOpenMarketingRoi?: (() => void) | undefined;
 	onOpenFinancialAnalytics: () => void;
 	onOpenExecutiveStudio?: (() => void) | undefined;
 }
@@ -117,8 +117,8 @@ export interface AnalyticsSubDashboardsProps {
 	setAnalyticsSection: (section: AnalyticsSection) => void;
 	dateRange: string;
 	setDateRange: (range: string) => void;
-	isMarketingRoiOpen: boolean;
-	setIsMarketingRoiOpen: (open: boolean) => void;
+	isMarketingRoiOpen?: boolean | undefined;
+	setIsMarketingRoiOpen?: ((open: boolean) => void) | undefined;
 	isFinancialAnalyticsOpen: boolean;
 	setIsFinancialAnalyticsOpen: (open: boolean) => void;
 }

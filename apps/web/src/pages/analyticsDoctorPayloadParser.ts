@@ -4,6 +4,8 @@
  * Robust, exception-free parsing of `/api/analytics/dashboard` response payloads.
  */
 
+import { isPlainRecord } from "../lib/apiResponseHandler.js";
+import type { HeatmapCellDatum } from "../components/ui/charts/DenteHeatmapGrid.js";
 import {
 	EMPTY_BODY_MESSAGE,
 	MALFORMED_BODY_MESSAGE,
@@ -28,9 +30,7 @@ function statusMessage(status: number): string {
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
-	return typeof value === "object" && value !== null && !Array.isArray(value)
-		? (value as Record<string, unknown>)
-		: null;
+	return isPlainRecord(value) ? value : null;
 }
 
 function numberOr(value: unknown, fallback: number): number {
@@ -148,7 +148,7 @@ function toTierAcceptance(value: unknown): TierAcceptanceData | undefined {
 	};
 }
 
-function toNoShowHeatmap(value: unknown): NoShowHeatmapData | undefined {
+export function parseNoShowHeatmapData(value: unknown): NoShowHeatmapData | undefined {
 	const record = asRecord(value);
 	if (!record) return undefined;
 	const rawCells = Array.isArray(record.cells) ? record.cells : [];
@@ -173,6 +173,52 @@ function toNoShowHeatmap(value: unknown): NoShowHeatmapData | undefined {
 		peakHour: typeof record.peakHour === "number" ? record.peakHour : null,
 		cells,
 	};
+}
+
+const HEATMAP_DAY_NAMES = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"] as const;
+const HEATMAP_HOURS = [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] as const;
+
+/**
+ * Converts backend `NoShowHeatmapData` (`dayOfWeek: 1..7`, `hour: 8..21`)
+ * into normalized `7x12` `HeatmapCellDatum[]` for `<DenteHeatmapGrid mode="noshow">`.
+ */
+export function mapNoShowHeatmapToGridCells(
+	heatmap: NoShowHeatmapData | undefined,
+	chairsCount = 1,
+): HeatmapCellDatum[] {
+	if (!heatmap || heatmap.cells.length === 0) return [];
+	const safeChairs = Math.max(1, chairsCount);
+	const maxLost = Math.max(
+		safeChairs,
+		...heatmap.cells.map((c) => (Number.isFinite(c.totalLost) ? Math.max(0, c.totalLost) : 0)),
+	);
+	const byKey = new Map<string, NoShowHeatmapCell>();
+	for (const cell of heatmap.cells) {
+		const dayIdx = Math.max(0, Math.min(6, Math.round(cell.dayOfWeek) - 1));
+		byKey.set(`${dayIdx}:${Math.round(cell.hour)}`, cell);
+	}
+
+	const result: HeatmapCellDatum[] = [];
+	for (let dayIndex = 0; dayIndex < 7; dayIndex++) {
+		const dayLabel = HEATMAP_DAY_NAMES[dayIndex] ?? "Пн";
+		for (const hour of HEATMAP_HOURS) {
+			const cell = byKey.get(`${dayIndex}:${hour}`);
+			const lost = cell ? Math.max(0, cell.totalLost) : 0;
+			const cancelled = cell ? Math.max(0, cell.cancelledCount) : 0;
+			const noShow = cell ? Math.max(0, cell.noShowCount) : 0;
+			const valuePct = lost > 0 ? Math.max(10, Math.min(100, Math.round((lost / maxLost) * 100))) : 0;
+			result.push({
+				dayIndex,
+				hour,
+				valuePct,
+				label:
+					lost > 0
+						? `${dayLabel} ${String(hour).padStart(2, "0")}:00 · Отмены: ${cancelled}, неявки: ${noShow}`
+						: `${dayLabel} ${String(hour).padStart(2, "0")}:00 · Потерь не было`,
+			});
+		}
+	}
+	return result;
 }
 
 /**
@@ -239,7 +285,7 @@ export function parseDashboardPayload(
 	const chairUtilizationJson = toChairPoints(body.chairUtilizationJson);
 	const doctorProfitabilityJson = toDoctorRows(body.doctorProfitabilityJson);
 	const tierAcceptance = toTierAcceptance(body.tierAcceptance);
-	const noShowHeatmap = toNoShowHeatmap(body.noShowHeatmap);
+	const noShowHeatmap = parseNoShowHeatmapData(body.noShowHeatmap);
 
 	return {
 		ok: true,

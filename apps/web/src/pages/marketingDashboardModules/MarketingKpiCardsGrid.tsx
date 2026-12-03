@@ -10,6 +10,8 @@
 
 import React from "react";
 import { CheckCircle2, Sliders, TrendingUp, Users } from "lucide-react";
+import { rublesToKopecks } from "@dental/shared";
+import { DenteMoney } from "../../components/ui";
 import type { MarketingKpiCardsGridProps } from "./marketingDashboardTypes";
 
 export function MarketingKpiCardsGrid({ summary }: MarketingKpiCardsGridProps) {
@@ -17,6 +19,9 @@ export function MarketingKpiCardsGrid({ summary }: MarketingKpiCardsGridProps) {
 		summary.totalLeads > 0
 			? Math.round((summary.contactedLeads / summary.totalLeads) * 100)
 			: 0;
+	const spendKop = rublesToKopecks(summary.totalMarketingSpendRub || 0);
+	const cplKop = rublesToKopecks(summary.cplRub || 0);
+	const revKop = summary.totalRevenueKopecks ?? rublesToKopecks(summary.totalRevenueRub || 0);
 
 	return (
 		<div className="marketing-dashboard-kpis">
@@ -27,11 +32,11 @@ export function MarketingKpiCardsGrid({ summary }: MarketingKpiCardsGridProps) {
 					<Sliders size={16} className="marketing-kpi-icon" />
 				</div>
 				<div className="marketing-kpi-value">
-					{(summary.totalMarketingSpendRub || 0).toLocaleString("ru-RU")} ₽
+					<DenteMoney kopecks={spendKop} size="md" align="left" className="!text-xl !font-bold" />
 				</div>
-				<div className="marketing-kpi-sub">
-					<span>CPL: </span>
-					<strong>{(summary.cplRub || 0).toLocaleString("ru-RU")} ₽ / лид</strong>
+				<div className="marketing-kpi-sub flex items-center gap-1 flex-wrap">
+					<span>CPL:</span>
+					<strong><DenteMoney kopecks={cplKop} size="xs" align="left" /> / лид</strong>
 				</div>
 			</div>
 
@@ -73,9 +78,9 @@ export function MarketingKpiCardsGrid({ summary }: MarketingKpiCardsGridProps) {
 				<div className="marketing-kpi-value">
 					{summary.romiPercent > 0 ? `+${summary.romiPercent}%` : `${summary.romiPercent}%`}
 				</div>
-				<div className="marketing-kpi-sub">
-					<span>Выручка: </span>
-					<strong>{(summary.totalRevenueRub || 0).toLocaleString("ru-RU")} ₽</strong>
+				<div className="marketing-kpi-sub flex items-center gap-1 flex-wrap">
+					<span>Выручка:</span>
+					<strong><DenteMoney kopecks={revKop} size="xs" align="left" /></strong>
 				</div>
 			</div>
 		</div>

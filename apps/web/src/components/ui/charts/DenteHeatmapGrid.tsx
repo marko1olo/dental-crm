@@ -29,9 +29,10 @@ function resolveHeatColor(valuePct: number, mode: "occupancy" | "noshow"): strin
 	const clamped = Math.max(0, Math.min(100, Number.isFinite(valuePct) ? valuePct : 0));
 	if (mode === "noshow") {
 		if (clamped === 0) return "var(--chart-heat-0)";
-		if (clamped < 15) return "var(--chart-heat-1)";
-		if (clamped < 30) return "var(--chart-heat-overload)";
-		return "var(--chart-negative)";
+		if (clamped < 15) return "var(--chart-noshow-1)";
+		if (clamped < 30) return "var(--chart-noshow-2)";
+		if (clamped < 50) return "var(--chart-noshow-3)";
+		return "var(--chart-noshow-4)";
 	}
 	if (clamped === 0) return "var(--chart-heat-0)";
 	if (clamped < 40) return "var(--chart-heat-1)";
@@ -40,6 +41,20 @@ function resolveHeatColor(valuePct: number, mode: "occupancy" | "noshow"): strin
 	if (clamped <= 95) return "var(--chart-heat-4)";
 	return "var(--chart-heat-overload)";
 }
+
+const OCCUPANCY_LEGEND_VARS: readonly string[] = [
+	"var(--chart-heat-1)",
+	"var(--chart-heat-2)",
+	"var(--chart-heat-3)",
+	"var(--chart-heat-4)",
+];
+
+const NOSHOW_LEGEND_VARS: readonly string[] = [
+	"var(--chart-noshow-1)",
+	"var(--chart-noshow-2)",
+	"var(--chart-noshow-3)",
+	"var(--chart-noshow-4)",
+];
 
 /**
  * 7x12 CSS Grid heatmap for chair occupancy and no-show concentration.
@@ -209,14 +224,17 @@ export const DenteHeatmapGrid: React.FC<DenteHeatmapGridProps> = ({
 				<span>
 					{mode === "noshow" ? "Концентрация неявок по часам" : "Загрузка кресел: норма 65–85%"}
 				</span>
-				<div className="inline-flex items-center gap-1.5">
+				<div className="inline-flex items-center gap-1.5" data-testid={`heatmap-legend-${mode}`}>
 					<span>0%</span>
 					<span className="w-3.5 h-3.5 rounded-sm border border-[var(--line)]" style={{ backgroundColor: "var(--chart-heat-0)" }} />
-					<span className="w-3.5 h-3.5 rounded-sm" style={{ backgroundColor: "var(--chart-heat-1)" }} />
-					<span className="w-3.5 h-3.5 rounded-sm" style={{ backgroundColor: "var(--chart-heat-2)" }} />
-					<span className="w-3.5 h-3.5 rounded-sm" style={{ backgroundColor: "var(--chart-heat-3)" }} />
-					<span className="w-3.5 h-3.5 rounded-sm" style={{ backgroundColor: "var(--chart-heat-4)" }} />
-					<span>85%+</span>
+					{(mode === "noshow" ? NOSHOW_LEGEND_VARS : OCCUPANCY_LEGEND_VARS).map((colorVar, idx) => (
+						<span
+							key={idx}
+							className="w-3.5 h-3.5 rounded-sm"
+							style={{ backgroundColor: colorVar }}
+						/>
+					))}
+					<span>{mode === "noshow" ? "50%+" : "85%+"}</span>
 				</div>
 			</div>
 

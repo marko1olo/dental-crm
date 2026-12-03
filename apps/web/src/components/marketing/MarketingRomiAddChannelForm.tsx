@@ -22,11 +22,11 @@ export function MarketingRomiAddChannelForm({
 }: MarketingRomiAddChannelFormProps) {
 	const [name, setName] = useState("");
 	const [category, setCategory] = useState("Таргет / Медиа");
-	const [spentRub, setSpentRub] = useState("");
+	const [spentInput, setSpentInput] = useState("");
 	const [leads, setLeads] = useState("");
 	const [patients, setPatients] = useState("");
 	const [repeatVisits, setRepeatVisits] = useState("");
-	const [revenueRub, setRevenueRub] = useState("");
+	const [revenueInput, setRevenueInput] = useState("");
 
 	const handleAddPreset = (preset: QuickChannelPreset) => {
 		onSaveChannel({
@@ -45,11 +45,11 @@ export function MarketingRomiAddChannelForm({
 	const handleSubmit = (e: React.FormEvent) => {
 		e.preventDefault();
 		if (!name.trim()) return;
-		const spentVal = Math.max(0, parseFloat(spentRub) || 0);
+		const spentVal = Math.max(0, parseFloat(spentInput) || 0);
 		const patVal = Math.max(0, parseInt(patients, 10) || 0);
 		const leadVal = Math.max(patVal, parseInt(leads, 10) || Math.round(patVal * 1.25));
 		const repVal = Math.max(0, parseInt(repeatVisits, 10) || 0);
-		const revVal = Math.max(0, parseFloat(revenueRub) || 0);
+		const revVal = Math.max(0, parseFloat(revenueInput) || 0);
 
 		onSaveChannel({
 			id: `ch_custom_${Date.now()}`,
@@ -68,7 +68,7 @@ export function MarketingRomiAddChannelForm({
 		<form onSubmit={handleSubmit} className="romi-add-form" data-testid="romi-add-form">
 			<h4 className="romi-add-title">Добавление рекламного канала</h4>
 			<MarketingRomiQuickPresets onSelectPreset={handleAddPreset} />
-			<div className="romi-add-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))" }}>
+			<div className="romi-add-grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
 				<div>
 					<label className="romi-form-label">Название канала</label>
 					<input type="text" required placeholder="Например: Telegram-канал" value={name} onChange={(e) => setName(e.target.value)} className="romi-input" />
@@ -79,7 +79,7 @@ export function MarketingRomiAddChannelForm({
 				</div>
 				<div>
 					<label className="romi-form-label">Потрачено (₽)</label>
-					<input type="number" min="0" step="100" placeholder="0" value={spentRub} onChange={(e) => setSpentRub(e.target.value)} className="romi-input" />
+					<input type="number" min="0" step="100" placeholder="0" value={spentInput} onChange={(e) => setSpentInput(e.target.value)} className="romi-input" />
 				</div>
 				<div>
 					<label className="romi-form-label">Лидов (чел)</label>
@@ -95,7 +95,7 @@ export function MarketingRomiAddChannelForm({
 				</div>
 				<div>
 					<label className="romi-form-label">Выручка (₽)</label>
-					<input type="number" min="0" step="1000" placeholder="0" value={revenueRub} onChange={(e) => setRevenueRub(e.target.value)} className="romi-input" />
+					<input type="number" min="0" step="1000" placeholder="0" value={revenueInput} onChange={(e) => setRevenueInput(e.target.value)} className="romi-input" />
 				</div>
 			</div>
 			<div className="romi-add-actions">

@@ -1,3 +1,13 @@
+.curator-queue-section .curator-patient-card {
+	contain: none;
+	content-visibility: visible;
+}
+.curator-queue-section .curator-patient-card p,
+.curator-queue-section .curator-patient-card h4,
+.curator-queue-section .curator-patient-card span {
+	overflow-wrap: break-word;
+	word-break: normal;
+}
 .curator-patient-card {
 	display: flex;
 	flex-direction: column;
@@ -57,6 +67,28 @@
 	padding: 10px 14px;
 	border-radius: 10px;
 	border: 1px solid var(--line, rgba(0, 0, 0, 0.06));
+}
+@media (max-width: 640px) {
+	.curator-patient-financials {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 10px 14px;
+	}
+	.curator-patient-actions .curator-stage-action-btn {
+		width: 100%;
+		height: auto;
+		min-height: 44px;
+		padding-top: 8px;
+		padding-bottom: 8px;
+		white-space: normal;
+		text-align: left;
+		justify-content: flex-start;
+	}
+	.curator-patient-actions .curator-stage-action-btn > span {
+		white-space: normal;
+		overflow: visible;
+		text-overflow: clip;
+	}
 }
 .curator-fin-item {
 	display: flex;

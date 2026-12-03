@@ -12,7 +12,7 @@ export const MarketingAttributionHeader: React.FC<MarketingAttributionHeaderProp
 	onSelectSection,
 }) => {
 	return (
-		<header className="flex flex-wrap items-center justify-between gap-3 p-5 rounded-3xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
+		<header className="flex flex-wrap items-center justify-between gap-3 p-3.5 sm:p-5 rounded-3xl bg-[var(--paper)] border border-[var(--line)] shadow-sm">
 			<div className="space-y-1">
 				<div className="flex items-center gap-2.5">
 					<div className="p-2.5 rounded-2xl bg-[var(--primary)]/10 text-[var(--primary)]">
@@ -33,26 +33,27 @@ export const MarketingAttributionHeader: React.FC<MarketingAttributionHeaderProp
 				options={[
 					{
 						value: "attribution",
-						label: "Онлайн и Администраторы",
-						icon: <Bot className="w-4 h-4 text-[var(--primary)]" />,
+						label: "Онлайн",
+						icon: <Bot className="w-3.5 h-3.5 text-[var(--primary)]" />,
 						testId: "tab-online-vs-admin",
 					},
 					{
 						value: "romi",
-						label: "ROMI и Затраты",
-						icon: <DollarSign className="w-4 h-4 text-[var(--primary)]" />,
+						label: "Окупаемость",
+						icon: <DollarSign className="w-3.5 h-3.5 text-[var(--primary)]" />,
 						testId: "tab-romi-table",
 					},
 					{
 						value: "field_settings",
-						label: "Обязательность полей карты",
-						icon: <Settings className="w-4 h-4 text-[var(--primary)]" />,
+						label: "Поля карты",
+						icon: <Settings className="w-3.5 h-3.5 text-[var(--primary)]" />,
 						testId: "tab-field-requirements",
 					},
 				]}
 				value={activeSection}
 				onChange={onSelectSection}
 				size="sm"
+				className="max-w-full [&_[role=tab]]:max-sm:px-2 [&_[role=tab]]:max-sm:text-xs"
 				ariaLabel="Сквозная аналитика маркетинга"
 			/>
 		</header>

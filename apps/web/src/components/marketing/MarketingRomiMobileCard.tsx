@@ -9,6 +9,7 @@ import { type AdvertisingChannelMetric, kopecksToRubles } from "@dental/shared";
 import type { RomiFieldKey } from "./MarketingRomiTableRow.js";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteBadge } from "../ui/DenteBadge";
+import { DenteMoney } from "../ui/DenteMoney";
 
 export interface MarketingRomiMobileCardProps {
 	readonly metric: AdvertisingChannelMetric;
@@ -25,9 +26,9 @@ export function MarketingRomiMobileCard({
 	onInputBlur,
 	onRemoveChannel,
 }: MarketingRomiMobileCardProps) {
-	const spentVal = getInputValue(metric.id, "spentRub", kopecksToRubles(metric.spentKopecks).toString());
+	const spentVal = getInputValue(metric.id, "spent", kopecksToRubles(metric.spentKopecks).toString());
 	const patientsVal = getInputValue(metric.id, "patients", metric.primaryPatientsCount.toString());
-	const revVal = getInputValue(metric.id, "revenueRub", kopecksToRubles(metric.revenueKopecks).toString());
+	const revVal = getInputValue(metric.id, "revenue", kopecksToRubles(metric.revenueKopecks).toString());
 
 	const badgeTone =
 		metric.romiStatus === "organic"
@@ -67,9 +68,9 @@ export function MarketingRomiMobileCard({
 					<input
 						type="number"
 						value={spentVal}
-						onChange={(e) => onInputChange(metric.id, "spentRub", e.target.value)}
-						onBlur={() => onInputBlur(metric.id, "spentRub")}
-						className="romi-table-input w-full min-h-[40px]"
+						onChange={(e) => onInputChange(metric.id, "spent", e.target.value)}
+						onBlur={() => onInputBlur(metric.id, "spent")}
+						className="romi-table-input w-full min-h-[44px]"
 					/>
 				</div>
 				<div className="romi-mobile-field">
@@ -79,7 +80,7 @@ export function MarketingRomiMobileCard({
 						value={patientsVal}
 						onChange={(e) => onInputChange(metric.id, "patients", e.target.value)}
 						onBlur={() => onInputBlur(metric.id, "patients")}
-						className="romi-table-input w-full min-h-[40px]"
+						className="romi-table-input w-full min-h-[44px]"
 					/>
 				</div>
 				<div className="romi-mobile-field">
@@ -87,16 +88,22 @@ export function MarketingRomiMobileCard({
 					<input
 						type="number"
 						value={revVal}
-						onChange={(e) => onInputChange(metric.id, "revenueRub", e.target.value)}
-						onBlur={() => onInputBlur(metric.id, "revenueRub")}
-						className="romi-table-input w-full min-h-[40px]"
+						onChange={(e) => onInputChange(metric.id, "revenue", e.target.value)}
+						onBlur={() => onInputBlur(metric.id, "revenue")}
+						className="romi-table-input w-full min-h-[44px]"
 					/>
 				</div>
 				<div className="romi-mobile-field">
 					<span className="romi-mobile-field-lbl">CAC / LTV</span>
-					<div className="text-[12.5px] font-semibold text-[var(--ink)] pt-1.5">
-						CAC: {metric.cacFormatted} <br />
-						LTV: {metric.ltvFormatted}
+					<div className="text-[12.5px] font-semibold text-[var(--ink)] pt-1.5 space-y-0.5">
+						<div className="flex items-center gap-1">
+							<span>CAC:</span>
+							<DenteMoney kopecks={metric.cacKopecks} size="xs" align="left" />
+						</div>
+						<div className="flex items-center gap-1">
+							<span>LTV:</span>
+							<DenteMoney kopecks={metric.ltvKopecks} size="xs" align="left" />
+						</div>
 					</div>
 				</div>
 			</div>

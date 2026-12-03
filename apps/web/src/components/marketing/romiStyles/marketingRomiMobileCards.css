@@ -63,6 +63,7 @@
 
 .romi-mobile-card-header {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: flex-start;
 	justify-content: space-between;
 	gap: 8px;
@@ -83,6 +84,7 @@
 	border: 1px solid var(--line);
 	border-radius: 4px;
 	padding: 1px 6px;
+	white-space: nowrap;
 }
 
 .romi-mobile-card-grid {

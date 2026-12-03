@@ -37,7 +37,6 @@ export function AnalyticsDashboardView() {
 		}
 		return "executive";
 	});
-	const [isMarketingRoiOpen, setIsMarketingRoiOpen] = useState(false);
 	const [isFinancialAnalyticsOpen, setIsFinancialAnalyticsOpen] = useState(false);
 	const [isAnalyticsStudioOpen, setIsAnalyticsStudioOpen] = useState(false);
 
@@ -116,7 +115,7 @@ export function AnalyticsDashboardView() {
 				loading={loading}
 				onExportCsv={() => handleExportCsv("DENTE Dental CRM")}
 				onRetry={retry}
-				onOpenMarketingRoi={() => setIsMarketingRoiOpen(true)}
+				onOpenMarketingRoi={() => setAnalyticsSection("marketing")}
 				onOpenFinancialAnalytics={() => setIsFinancialAnalyticsOpen(true)}
 				onOpenExecutiveStudio={() => setIsAnalyticsStudioOpen(true)}
 			/>
@@ -126,8 +125,6 @@ export function AnalyticsDashboardView() {
 				setAnalyticsSection={setAnalyticsSection}
 				dateRange={dateRange}
 				setDateRange={setDateRange}
-				isMarketingRoiOpen={isMarketingRoiOpen}
-				setIsMarketingRoiOpen={setIsMarketingRoiOpen}
 				isFinancialAnalyticsOpen={isFinancialAnalyticsOpen}
 				setIsFinancialAnalyticsOpen={setIsFinancialAnalyticsOpen}
 			/>

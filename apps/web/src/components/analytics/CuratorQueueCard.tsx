@@ -77,6 +77,7 @@ export const CuratorQueueCard: React.FC<CuratorQueueCardProps> = ({
 							size="sm"
 							onClick={() => onAdvanceStage(item)}
 							clinicalAutonomy
+							className="curator-stage-action-btn"
 							leftIcon={<CheckCircle2 className="w-4 h-4 text-[var(--primary)]" />}
 						>
 							{stageDef.targetActionLabel}
@@ -86,6 +87,7 @@ export const CuratorQueueCard: React.FC<CuratorQueueCardProps> = ({
 							size="sm"
 							onClick={() => onOpenPatientPlan?.(item.patientId, item.treatmentPlanId)}
 							clinicalAutonomy
+							className="max-sm:flex-1"
 							leftIcon={<Layers className="w-4 h-4" />}
 						>
 							Смета и 3 тарифа
@@ -98,6 +100,7 @@ export const CuratorQueueCard: React.FC<CuratorQueueCardProps> = ({
 							size="sm"
 							onClick={() => onOpenPatientPlan?.(item.patientId, item.treatmentPlanId)}
 							clinicalAutonomy
+							className="max-sm:flex-1"
 							leftIcon={<Layers className="w-4 h-4" />}
 						>
 							Смета и 3 тарифа

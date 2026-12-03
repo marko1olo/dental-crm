@@ -8,9 +8,9 @@ export interface CuratorCardFinancialsProps {
 export const CuratorCardFinancials: React.FC<CuratorCardFinancialsProps> = ({ item }) => {
 	return (
 		<div className="curator-patient-financials">
-			<div className="curator-fin-item flex-1">
+			<div className="curator-fin-item col-span-2 sm:flex-1 min-w-0">
 				<span className="curator-fin-label">План лечения</span>
-				<span className="curator-fin-value text-[13px]">
+				<span className="curator-fin-value text-[13px] break-words">
 					{item.treatmentPlanTitle}
 				</span>
 			</div>

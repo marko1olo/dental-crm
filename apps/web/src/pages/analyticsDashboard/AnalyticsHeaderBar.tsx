@@ -48,7 +48,6 @@ export function AnalyticsHeaderBar({
 	loading,
 	onExportCsv,
 	onRetry,
-	onOpenMarketingRoi,
 	onOpenFinancialAnalytics,
 	onOpenExecutiveStudio,
 }: AnalyticsHeaderBarProps) {
@@ -107,7 +106,7 @@ export function AnalyticsHeaderBar({
 
 	return (
 		<header className="analytics-header flex flex-wrap items-center justify-between gap-2">
-			<div className="analytics-header-title-group flex flex-wrap max-sm:flex-nowrap items-center gap-2 max-w-full">
+			<div className="analytics-header-title-group flex flex-wrap items-center gap-2 max-w-full">
 				<h2
 					className="analytics-title max-sm:sr-only"
 					title={
@@ -120,11 +119,11 @@ export function AnalyticsHeaderBar({
 				</h2>
 
 				{/* Навигация по подразделам аналитики */}
-				<div className="flex flex-wrap max-sm:flex-nowrap items-center gap-1.5 max-w-full min-w-0">
+				<div className="flex flex-wrap items-center gap-1.5 max-w-full min-w-0">
 					<DenteSegmented
 						ariaLabel="Разделы аналитики"
 						size="sm"
-						className="[&_[role=tab]]:max-md:min-h-[44px] [&_[role=tab]]:max-md:h-11 [&_[role=tab]]:max-md:px-2.5"
+						className="[&_[role=tab]]:max-md:min-h-[44px] [&_[role=tab]]:max-md:h-11 [&_[role=tab]]:max-md:px-2.5 max-sm:[&_[role=tab]]:px-2"
 						value={analyticsSection}
 						onChange={(val) => {
 							setAnalyticsSection(val);
@@ -134,11 +133,11 @@ export function AnalyticsHeaderBar({
 					/>
 
 					{/* Контекстное меню «Ещё» для специализированных разделов */}
-					<div className="relative inline-flex items-center" ref={sectionMoreRef}>
+					<div className="relative inline-flex items-center shrink-0" ref={sectionMoreRef}>
 						<DenteButton
 							variant="secondary"
 							size="sm"
-							className={`max-md:min-h-[44px] max-md:h-11 ${
+							className={`shrink-0 max-md:min-h-[44px] max-md:h-11 max-sm:px-2.5 ${
 								isMoreSectionActive
 									? "border-[var(--primary)] text-[var(--primary)] bg-[var(--primary-soft)]"
 									: ""
@@ -313,25 +312,6 @@ export function AnalyticsHeaderBar({
 									Управленческая студия
 								</DenteButton>
 
-								{showMarketing && (
-									<DenteButton
-										variant="ghost"
-										size="sm"
-										fullWidth
-										className="justify-start text-[var(--primary)] font-semibold"
-										role="menuitem"
-										onClick={() => {
-											onOpenMarketingRoi();
-											setIsSectionMoreOpen(false);
-										}}
-										data-testid="btn-open-marketing-roi-modal"
-										title="Открыть сквозную аналитику ROI маркетинговых кампаний"
-										leftIcon={<TrendingUp size={14} className="text-[var(--primary)]" />}
-									>
-										ROI маркетинговых кампаний
-									</DenteButton>
-								)}
-
 								{showPnl && (
 									<DenteButton
 										variant="ghost"
@@ -494,9 +474,8 @@ export function AnalyticsHeaderBar({
 						title="Обновить данные аналитики"
 						aria-label="Обновить данные аналитики"
 						data-testid="analytics-refresh-btn"
-					>
-						<RefreshCw size={13} className={loading ? "animate-spin text-[var(--primary)]" : ""} aria-hidden="true" />
-					</DenteButton>
+						leftIcon={<RefreshCw size={13} className={loading ? "animate-spin text-[var(--primary)]" : ""} aria-hidden="true" />}
+					/>
 				</div>
 			</div>
 			)}

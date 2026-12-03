@@ -7,6 +7,8 @@
 
 import React from "react";
 import { Flame, TrendingUp } from "lucide-react";
+import { rublesToKopecks } from "@dental/shared";
+import { DenteMoney } from "../../components/ui";
 import type { MarketingMetricsSummary, ChannelFunnelMetric } from "./marketingDashboardTypes";
 
 interface MarketingRoiAdCardProps {
@@ -15,6 +17,10 @@ interface MarketingRoiAdCardProps {
 }
 
 export function MarketingRoiAdCard({ summary, topChannel }: MarketingRoiAdCardProps) {
+	const totalRevKop = summary.totalRevenueKopecks ?? rublesToKopecks(summary.totalRevenueRub || 0);
+	const cacKop = rublesToKopecks(summary.cacRub || 0);
+	const cplKop = rublesToKopecks(summary.cplRub || 0);
+
 	return (
 		<div className="marketing-section-card" data-testid="marketing-roi-section">
 			<div className="marketing-section-card-header">
@@ -34,11 +40,11 @@ export function MarketingRoiAdCard({ summary, topChannel }: MarketingRoiAdCardPr
 						Итоговая рентабельность инвестиций в маркетинг
 					</span>
 				</div>
-				<div style={{ textAlign: "right" }}>
-					<div style={{ fontSize: 13, fontWeight: 700, color: "var(--ink)" }}>
-						{(summary.totalRevenueRub || 0).toLocaleString("ru-RU")} ₽
+				<div className="text-right">
+					<div className="text-[13px] font-bold text-[var(--ink)]">
+						<DenteMoney kopecks={totalRevKop} size="sm" />
 					</div>
-					<div style={{ fontSize: 11, color: "var(--muted)" }}>
+					<div className="text-[11px] text-[var(--muted)]">
 						Привлеченная выручка
 					</div>
 				</div>
@@ -47,7 +53,7 @@ export function MarketingRoiAdCard({ summary, topChannel }: MarketingRoiAdCardPr
 			<div className="marketing-romi-details">
 				<div className="marketing-romi-detail-box">
 					<span className="marketing-romi-detail-val">
-						{summary.cacRub > 0 ? `${summary.cacRub.toLocaleString("ru-RU")} ₽` : "0 ₽"}
+						<DenteMoney kopecks={cacKop} size="sm" align="left" />
 					</span>
 					<span className="marketing-romi-detail-lbl">
 						CAC (Стоимость привлечения пациента)
@@ -56,7 +62,7 @@ export function MarketingRoiAdCard({ summary, topChannel }: MarketingRoiAdCardPr
 
 				<div className="marketing-romi-detail-box">
 					<span className="marketing-romi-detail-val">
-						{summary.cplRub > 0 ? `${summary.cplRub.toLocaleString("ru-RU")} ₽` : "0 ₽"}
+						<DenteMoney kopecks={cplKop} size="sm" align="left" />
 					</span>
 					<span className="marketing-romi-detail-lbl">
 						CPL (Стоимость входящей заявки)

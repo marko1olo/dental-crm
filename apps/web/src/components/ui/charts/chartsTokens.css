@@ -31,6 +31,11 @@
 	--chart-heat-4: #0f766e;
 	--chart-heat-overload: #d97706;
 
+	--chart-noshow-1: #ffe4e6;
+	--chart-noshow-2: #fda4af;
+	--chart-noshow-3: #fb7185;
+	--chart-noshow-4: #e11d48;
+
 	--chart-delta-pos-bg: rgba(5, 150, 105, 0.12);
 	--chart-delta-pos-fg: #047857;
 	--chart-delta-neg-bg: rgba(225, 29, 72, 0.12);
@@ -69,6 +74,11 @@
 	--chart-heat-3: #0d9488;
 	--chart-heat-4: #2dd4bf;
 	--chart-heat-overload: #fbbf24;
+
+	--chart-noshow-1: #3b1721;
+	--chart-noshow-2: #6b162d;
+	--chart-noshow-3: #be123c;
+	--chart-noshow-4: #fb7185;
 
 	--chart-delta-pos-bg: rgba(52, 211, 153, 0.16);
 	--chart-delta-pos-fg: #34d399;

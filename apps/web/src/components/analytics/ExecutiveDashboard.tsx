@@ -325,7 +325,6 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 					<ExecutiveFinancialSummary
 						period={currentPeriod}
 						onPeriodChange={handlePeriodSelect}
-						onPrint={handlePrint}
 					/>
 				)}
 
@@ -341,7 +340,6 @@ export const ExecutiveDashboard: React.FC<ExecutiveDashboardProps> = (props) => 
 					<ChairOccupancyReport
 						period={currentPeriod}
 						onPeriodChange={handlePeriodSelect}
-						onPrint={handlePrint}
 					/>
 				)}
 

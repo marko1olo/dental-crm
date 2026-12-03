@@ -37,14 +37,14 @@
 .marketing-source-card-revenue {
 	font-size: 1.15rem;
 	font-weight: 700;
-	color: var(--teal-dark, var(--teal));
+	color: var(--ink);
 	font-variant-numeric: tabular-nums;
 }
 
 .marketing-source-card-metrics {
 	display: grid;
-	grid-template-columns: repeat(2, 1fr);
-	gap: 6px;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 8px 12px;
 	font-size: 11px;
-	color: var(--muted);
+	color: var(--ink-muted, var(--muted));
 }

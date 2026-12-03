@@ -9,7 +9,7 @@ import { DenteButton } from "../ui/DenteButton";
 
 export interface MarketingRomiTableHeaderProps {
 	readonly onSyncWithCrm: () => void;
-	readonly onOpenRoiModal: () => void;
+	readonly onOpenRoiModal?: (() => void) | undefined;
 	readonly onResetDefaults: () => void;
 	readonly isAddingChannel: boolean;
 	readonly onToggleAddChannel: () => void;
@@ -48,17 +48,19 @@ export function MarketingRomiTableHeader({
 				>
 					Синхронизировать с CRM
 				</DenteButton>
-				<DenteButton
-					variant="secondary"
-					size="md"
-					className="romi-action-btn secondary"
-					onClick={onOpenRoiModal}
-					title="Открыть подробный сквозной аудит ROI и воронки"
-					data-testid="romi-open-roi-modal-btn"
-					leftIcon={<TrendingUp className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />}
-				>
-					Сквозной аудит
-				</DenteButton>
+				{onOpenRoiModal ? (
+					<DenteButton
+						variant="secondary"
+						size="md"
+						className="romi-action-btn secondary"
+						onClick={onOpenRoiModal}
+						title="Открыть подробный сквозной аудит ROI и воронки"
+						data-testid="romi-open-roi-modal-btn"
+						leftIcon={<TrendingUp className="w-3.5 h-3.5 text-[var(--primary)]" aria-hidden="true" />}
+					>
+						Сквозной аудит
+					</DenteButton>
+				) : null}
 				<DenteButton
 					variant="secondary"
 					size="md"
