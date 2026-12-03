@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import type { DesktopNativeApi } from "../../../native/desktopBridge.js";
+import type { DesktopDicomFileEvent, DesktopNativeApi } from "../../../native/desktopBridge.js";
 import type { RadiographyScanEvent } from "../hardwareTypes.js";
 import { VisiographPacsWatcherService } from "../visiographPacsWatcher.js";
 
@@ -174,6 +174,55 @@ describe("VisiographPacsWatcherService — Local Radiography Watch Folder & Inst
 		const softTissueWindow = VisiographPacsWatcherService.getDiagnosticWindowPresets("soft_tissue");
 		assert.equal(softTissueWindow.windowCenter, 40);
 		assert.equal(softTissueWindow.windowWidth, 400);
+	});
+
+	it("normalizes desktop DICM/RVG event with null thumbnailDataUri and parses WebSocket ingestion safely", async () => {
+		let registeredCb: ((ev: DesktopDicomFileEvent) => void) | undefined;
+
+		// @ts-expect-error test window stub
+		globalThis.window = {
+			denteDesktopNative: {
+				isDesktop: true,
+				platform: "win32",
+				version: "0.1.0",
+				listSerialPorts: async () => [],
+				listTwainDevices: async () => [],
+				acquireTwainImage: async () => ({ success: true }),
+				printFiscalReceiptTcp: async () => ({ success: true }),
+				watchLocalDicomFolder: async () => ({ success: true }),
+				unwatchLocalDicomFolder: async () => ({ success: true }),
+				onDicomFileDetected: (cb: (ev: DesktopDicomFileEvent) => void) => {
+					registeredCb = cb;
+					return () => {};
+				},
+			},
+		};
+
+		await VisiographPacsWatcherService.startWatching();
+		assert.ok(registeredCb);
+		registeredCb({
+			filePath: "C:\\DentalImages\\Incoming\\tooth_36.dcm",
+			fileName: "tooth_36.dcm",
+			fileSize: 4096,
+			detectedAt: "2026-12-03T07:10:00.000Z",
+			modality: "UNKNOWN_MODALITY",
+			thumbnailDataUri: null,
+		});
+		const latest = VisiographPacsWatcherService.getRecentScans()[0];
+		assert.equal(latest?.toothCode, "36");
+		assert.equal(latest?.modality, "IO");
+		assert.equal(latest?.thumbnailDataUri, undefined);
+		assert.equal(latest?.previewReady, false);
+
+		const wsEvent = VisiographPacsWatcherService.handleWebSocketImagingIngested({
+			modality: "rvg",
+			studyId: "study-99",
+			toothCode: "26",
+			patientFullName: "Сидоров А. А.",
+		});
+		assert.equal(wsEvent?.studyId, "study-99");
+		assert.equal(wsEvent?.toothCode, "26");
+		assert.equal(VisiographPacsWatcherService.handleWebSocketImagingIngested(null), null);
 	});
 });
 

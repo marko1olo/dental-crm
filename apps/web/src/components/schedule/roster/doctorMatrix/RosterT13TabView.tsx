@@ -133,7 +133,11 @@ export const RosterT13TabView: React.FC<RosterT13TabViewProps> = ({
 				<DenteVirtualTable
 					rows={t13Matrix}
 					columns={columns}
-					getRowKey={(row) => row.tabNumber}
+					getRowKey={(row) =>
+						row.tabNumber !== undefined && row.tabNumber !== ""
+							? String(row.tabNumber)
+							: `${row.staffName ?? "staff"}-${row.position ?? ""}`
+					}
 					rowHeightPx={56}
 					containerHeightPx={480}
 					ariaLabel="Табель учёта рабочего времени (форма Т-13)"

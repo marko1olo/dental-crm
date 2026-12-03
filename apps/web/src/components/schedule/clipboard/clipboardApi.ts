@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
@@ -12,12 +12,12 @@ import {
 
 const clipboardItemSchema = z.object({
 	id: z.string(),
-	patientId: z.string().nullable(),
+	appointmentId: z.string(),
 	patientName: z.string(),
-	doctorId: z.string().nullable(),
 	doctorName: z.string(),
 	serviceTitle: z.string(),
 	durationMinutes: z.number(),
+	clipboardStatus: z.string(),
 	copiedAt: z.string(),
 });
 
@@ -46,6 +46,7 @@ export async function fetchClipboardItems(
 			),
 			"error",
 		);
+		return { error: "Ответ с буфером расписания не прочитан" };
 	}
 
 	if (!response.ok) {
@@ -55,7 +56,8 @@ export async function fetchClipboardItems(
 				: null;
 		return { error: loadFailureText(response.status, msg) };
 	}
-	const parsed = z.array(clipboardItemSchema).safeParse(rawPayload);
+	const unwrapped = unwrapApiEnvelope(rawPayload);
+	const parsed = z.array(clipboardItemSchema).safeParse(unwrapped);
 	if (!parsed.success) {
 		return { error: "Сервер ответил, но списка буфера в ответе нет." };
 	}

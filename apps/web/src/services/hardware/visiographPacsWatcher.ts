@@ -20,8 +20,23 @@ import {
 import type { RadiographyScanEvent, VisiographWatchConfig } from "./hardwareTypes.js";
 import { logger } from "../../utils/logger.js";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 
 type RadiographyScanListener = (event: RadiographyScanEvent) => void;
+type RadiographyModality = RadiographyScanEvent["modality"];
+
+function parseRadiographyModality(value: string | undefined): RadiographyModality | undefined {
+	switch (value) {
+		case "IO":
+		case "DX":
+		case "PX":
+		case "CT":
+		case "CR":
+			return value;
+		default:
+			return undefined;
+	}
+}
 
 export class VisiographPacsWatcherService {
 	private static activeConfig: VisiographWatchConfig = {
@@ -232,20 +247,19 @@ export class VisiographPacsWatcherService {
 	 * Immediately (<50ms) maps into RadiographyScanEvent and dispatches to listeners for chairside doctor autonomy.
 	 */
 	public static handleWebSocketImagingIngested(payload: unknown): RadiographyScanEvent | null {
-		if (!payload || typeof payload !== "object") return null;
-		const p = payload as Record<string, unknown>;
-		const modalityStr = String(p.modality ?? "").toLowerCase();
+		if (!isPlainRecord(payload)) return null;
+		const modalityStr = String(payload.modality ?? "").toLowerCase();
 		const isIntraoral = modalityStr === "intraoral" || modalityStr === "io" || modalityStr === "rvg" || modalityStr === "periapical" || modalityStr === "bitewing";
 		if (!isIntraoral) return null;
 
-		const studyId = String(p.studyId ?? p.xrayScanId ?? "");
+		const studyId = String(payload.studyId ?? payload.xrayScanId ?? "");
 		if (!studyId) return null;
 
 		const fileUrl = `/api/imaging/studies/${encodeURIComponent(studyId)}/file`;
-		const patientId = typeof p.patientId === "string" ? p.patientId : this.activeConfig.activePatientId;
-		const patientName = typeof p.patientFullName === "string" ? p.patientFullName : undefined;
-		const title = typeof p.title === "string" ? p.title : `Снимок визиографа ${studyId.slice(0, 8)}`;
-		const toothCode = typeof p.toothCode === "string" ? p.toothCode : undefined;
+		const patientId = typeof payload.patientId === "string" ? payload.patientId : this.activeConfig.activePatientId;
+		const patientName = typeof payload.patientFullName === "string" ? payload.patientFullName : undefined;
+		const title = typeof payload.title === "string" ? payload.title : `Снимок визиографа ${studyId.slice(0, 8)}`;
+		const toothCode = typeof payload.toothCode === "string" ? payload.toothCode : undefined;
 
 		return this.dispatchScanEvent({
 			filePath: fileUrl,
@@ -284,6 +298,7 @@ export class VisiographPacsWatcherService {
 
 			if (!this.desktopUnsubscribe) {
 				this.desktopUnsubscribe = subscribeDesktopDicomFiles((desktopEvent: DesktopDicomFileEvent) => {
+					const parsedModality = parseRadiographyModality(desktopEvent.modality);
 					this.dispatchScanEvent({
 						filePath: desktopEvent.filePath,
 						fileName: desktopEvent.fileName,
@@ -292,8 +307,8 @@ export class VisiographPacsWatcherService {
 						patientName: desktopEvent.patientName,
 						patientId: desktopEvent.patientId,
 						toothCode: desktopEvent.toothCode,
-						modality: desktopEvent.modality as "IO" | "DX" | "PX" | "CT" | "CR",
-						thumbnailDataUri: desktopEvent.thumbnailDataUri,
+						...(parsedModality ? { modality: parsedModality } : {}),
+						thumbnailDataUri: desktopEvent.thumbnailDataUri ?? undefined,
 					});
 				});
 			}
