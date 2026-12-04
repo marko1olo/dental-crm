@@ -1,11 +1,11 @@
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineTenantQuery } from "../../core/routeFactories.js";
 import { handleDiaryVisitGet } from "./crud/diaryVisitGetHandler.js";
 import { registerDiaryUpsertRoute } from "./crud/diaryUpsertHandler.js";
 import { DIARY_CLINIC_UNKNOWN_READ_MESSAGE } from "./types.js";
 
 export async function registerDiaryCrudRoutes(app: FastifyInstance): Promise<void> {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/diaries/visit/:visitId",
 		permission: "clinical.read",

@@ -37,7 +37,7 @@ import { createApiLogger } from "../observability/logger.js";
  * текстов отказа по кабинету клиники (utils/clinicSessionRefusal.ts).
  */
 import { schemaIssueWords } from "../utils/schemaRefusalWords.js";
-import { withTenantCtx, type TenantDb } from "./rls.js";
+import { withTenantWriteCtx, type TenantDb } from "./rls.js";
 import * as schema from "./schema.js";
 
 const logger = createApiLogger("protocolTemplateQuery");
@@ -260,9 +260,10 @@ async function selectOwnedRow(
 export async function createProtocolTemplateInDb(
 	organizationId: string,
 	input: ProtocolTemplateInput,
+	externalTx?: TenantDb,
 ): Promise<ProtocolTemplate> {
 	if (useInMemory()) throw new ProtocolTemplateStorageDisabledError();
-	return withTenantCtx(organizationId, async (tx) => {
+	const runCreate = async (tx: TenantDb) => {
 		const [row] = await tx
 			.insert(schema.protocolTemplates)
 			.values({
@@ -284,7 +285,10 @@ export async function createProtocolTemplateInDb(
 		if (!row)
 			throw new Error("Шаблон не создан: база не вернула ни одной строки.");
 		return projectRow(row);
-	});
+	};
+	return externalTx
+		? runCreate(externalTx)
+		: withTenantWriteCtx(organizationId, runCreate);
 }
 
 /** Правка шаблона. Меняются только переданные поля. */
@@ -292,9 +296,10 @@ export async function updateProtocolTemplateInDb(
 	organizationId: string,
 	templateId: string,
 	patch: ProtocolTemplatePatch,
+	externalTx?: TenantDb,
 ): Promise<ProtocolTemplate> {
 	if (useInMemory()) throw new ProtocolTemplateStorageDisabledError();
-	return withTenantCtx(organizationId, async (tx) => {
+	const runUpdate = async (tx: TenantDb) => {
 		// Существование проверяется ДО обновления: drizzle на несовпавшем условии
 		// вернёт пустой массив, и «не найдено» стало бы неотличимо от «не изменилось».
 		const existing = await selectOwnedRow(tx, organizationId, templateId);
@@ -340,7 +345,10 @@ export async function updateProtocolTemplateInDb(
 			.returning();
 		if (!row) throw new ProtocolTemplateNotFoundError();
 		return projectRow(row);
-	});
+	};
+	return externalTx
+		? runUpdate(externalTx)
+		: withTenantWriteCtx(organizationId, runUpdate);
 }
 
 /**
@@ -352,9 +360,10 @@ export async function updateProtocolTemplateInDb(
 export async function deleteProtocolTemplateInDb(
 	organizationId: string,
 	templateId: string,
+	externalTx?: TenantDb,
 ): Promise<ProtocolTemplate> {
 	if (useInMemory()) throw new ProtocolTemplateStorageDisabledError();
-	return withTenantCtx(organizationId, async (tx) => {
+	const runDelete = async (tx: TenantDb) => {
 		const existing = await selectOwnedRow(tx, organizationId, templateId);
 		if (!existing) throw new ProtocolTemplateNotFoundError();
 		const [row] = await tx
@@ -368,5 +377,8 @@ export async function deleteProtocolTemplateInDb(
 			.returning();
 		if (!row) throw new ProtocolTemplateNotFoundError();
 		return projectRow(row);
-	});
+	};
+	return externalTx
+		? runDelete(externalTx)
+		: withTenantWriteCtx(organizationId, runDelete);
 }

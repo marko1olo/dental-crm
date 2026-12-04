@@ -1,5 +1,6 @@
 import type { CreatePaymentInput } from "@dental/shared";
 import type { FastifyReply } from "fastify";
+import type { TenantDb } from "../../../db/client.js";
 import {
 	ensureRetailPatientInDb,
 	getDocumentForBilling,
@@ -17,11 +18,12 @@ export async function preflightValidatePaymentEntities(
 	orgId: string,
 	input: CreatePaymentInput,
 	reply: FastifyReply,
+	tx?: TenantDb,
 ): Promise<PreflightResult> {
 	let paymentInput = input;
-	let patient = input.patientId ? await getPatientForBilling(orgId, input.patientId) : null;
+	let patient = input.patientId ? await getPatientForBilling(orgId, input.patientId, tx) : null;
 	if (!patient && (!input.patientId || input.patientId === "pat-walkin" || input.patientId === "retail" || !input.patientId.includes("-"))) {
-		const retail = await ensureRetailPatientInDb(orgId);
+		const retail = await ensureRetailPatientInDb(orgId, tx);
 		if (retail) {
 			patient = retail;
 			paymentInput = { ...input, patientId: retail.id };
@@ -32,7 +34,7 @@ export async function preflightValidatePaymentEntities(
 		return { ok: false };
 	}
 	if (input.visitId) {
-		const visit = await getVisitForBilling(orgId, input.visitId);
+		const visit = await getVisitForBilling(orgId, input.visitId, tx);
 		if (!visit) {
 			sendBillingPaymentScopeError(reply, 404, "Прием для оплаты не найден.");
 			return { ok: false };
@@ -43,7 +45,7 @@ export async function preflightValidatePaymentEntities(
 		}
 	}
 	if (input.documentId) {
-		const document = await getDocumentForBilling(orgId, input.documentId);
+		const document = await getDocumentForBilling(orgId, input.documentId, tx);
 		if (!document) {
 			sendBillingPaymentScopeError(reply, 404, "Документ для оплаты не найден.");
 			return { ok: false };
@@ -57,7 +59,7 @@ export async function preflightValidatePaymentEntities(
 			return { ok: false };
 		}
 		if (document.visitId && !input.visitId) {
-			const visit = await getVisitForBilling(orgId, document.visitId);
+			const visit = await getVisitForBilling(orgId, document.visitId, tx);
 			if (!visit) {
 				sendBillingPaymentScopeError(reply, 404, "Прием документа для оплаты не найден.");
 				return { ok: false };

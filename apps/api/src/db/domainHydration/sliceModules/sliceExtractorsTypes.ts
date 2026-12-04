@@ -1,6 +1,6 @@
 import type { DomainStateHydrationReport } from "../types.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
-import { type TenantDb, withTenantCtx } from "../../rls.js";
+import { type TenantDb, withTenantReadCtx } from "../../rls.js";
 import { eq, type Column } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 
@@ -139,7 +139,7 @@ export async function selectByOrganization<T>(
 				.from(table)
 				.where(eq(table.organizationId, organizationId))) as T[];
 		}
-		return (await withTenantCtx(organizationId, async (tx) =>
+		return (await withTenantReadCtx(organizationId, async (tx) =>
 			tx
 				.select()
 				.from(table)

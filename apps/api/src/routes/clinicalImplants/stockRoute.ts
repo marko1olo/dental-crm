@@ -1,18 +1,17 @@
 import { and, eq, ilike, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineTenantQuery } from "../../core/routeFactories.js";
 import { serializeInventoryItem } from "../../db/inventoryQuery.js";
 import { inventoryItems } from "../../db/schema.js";
 
 export function registerStockRoute(app: FastifyInstance) {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/clinical/implants/stock",
 		permission: { anyOf: ["clinical.read", "inventory.read"] },
 		authOptions: { allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
-		handler: async ({ organizationId: orgId, reply, runReadTx }) => {
-			const items = await runReadTx(async (tx) =>
-			tx
+		handler: async ({ organizationId: orgId, tx, reply }) => {
+			const items = await tx
 				.select()
 				.from(inventoryItems)
 				.where(
@@ -30,8 +29,7 @@ export function registerStockRoute(app: FastifyInstance) {
 							ilike(inventoryItems.name, "%монофиламент%"),
 						),
 					),
-				),
-		);
+				);
 
 		const serializedItems = items.map(serializeInventoryItem);
 

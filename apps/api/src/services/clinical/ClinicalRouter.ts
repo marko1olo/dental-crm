@@ -1,3 +1,4 @@
+import { type TenantDb } from "../../db/rls.js";
 import {
 	type ClinicalTaskRecord,
 	type ClinicalTaskStatus,
@@ -128,30 +129,36 @@ export class ClinicalRouter {
 	public async handlePhaseCompletion(
 		organizationId: string,
 		input: PhaseCompletionInput,
+		tx?: TenantDb,
 	): Promise<ClinicalTaskRecord | null> {
 		if (!isClinicalPhaseCode(input.completedPhaseCode)) return null;
 		const spec = PHASE_HANDOFFS[input.completedPhaseCode];
 
-		return await insertClinicalTaskInDb(organizationId, {
-			patientId: input.patientId,
-			taskType: spec.taskType,
-			title: spec.title,
-			description: buildHandoffDescription(
-				spec,
-				input.toothCodes ?? [],
-				input.notes ?? "",
-			),
-			treatmentPlanId: input.treatmentPlanId ?? null,
-			assignedDoctorId: input.assignedDoctorId ?? null,
-		});
+		return await insertClinicalTaskInDb(
+			organizationId,
+			{
+				patientId: input.patientId,
+				taskType: spec.taskType,
+				title: spec.title,
+				description: buildHandoffDescription(
+					spec,
+					input.toothCodes ?? [],
+					input.notes ?? "",
+				),
+				treatmentPlanId: input.treatmentPlanId ?? null,
+				assignedDoctorId: input.assignedDoctorId ?? null,
+			},
+			tx,
+		);
 	}
 
 	/** Задачи клиники; при указанном пациенте — только его. Это и есть то, что видит следующий врач. */
 	public async listTasks(
 		organizationId: string,
 		patientId?: string,
+		tx?: TenantDb,
 	): Promise<ClinicalTaskRecord[]> {
-		return await getClinicalTasksFromDb(organizationId, patientId);
+		return await getClinicalTasksFromDb(organizationId, patientId, tx);
 	}
 
 	/** Смена статуса клинической задачи (Мандаты 8e, 8k — закрытие в 1 клик). */
@@ -159,8 +166,9 @@ export class ClinicalRouter {
 		organizationId: string,
 		taskId: string,
 		status: ClinicalTaskStatus,
+		tx?: TenantDb,
 	): Promise<ClinicalTaskRecord | null> {
-		return await setClinicalTaskStatusInDb(organizationId, taskId, status);
+		return await setClinicalTaskStatusInDb(organizationId, taskId, status, tx);
 	}
 }
 

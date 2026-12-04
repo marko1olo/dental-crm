@@ -11,8 +11,12 @@ import {
 	requireResolvedOrganizationId,
 	requireResolvedStaffOrAdminOrganizationId,
 } from "../../security/tenantContext.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import {
+	defineStreamRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
+import type { TenantDb } from "../../db/client.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import {
 	cashBoxes,
@@ -59,23 +63,25 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
 		},
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(request, reply, "cash boxes read");
-			if (reply.sent) return reply;
-			if (!orgId) return reply;
-
-			const result = await withTenantWriteCtx(orgId, async (tx) => {
-				// Гарантируем, что 6 кассовых счетов инициализированы
-				await ensureOrganizationCashBoxes(tx, orgId);
-
-				const boxes = await tx
+		handler: async ({ organizationId: orgId, reply, runReadTx, runWriteTx }) => {
+			let result = await runReadTx((tx) =>
+				tx
 					.select()
 					.from(cashBoxes)
 					.where(eq(cashBoxes.organizationId, orgId))
-					.orderBy(cashBoxes.displayOrder);
+					.orderBy(cashBoxes.displayOrder),
+			);
 
-				return boxes;
-			});
+			if (result.length === 0) {
+				result = await runWriteTx(async (tx) => {
+					await ensureOrganizationCashBoxes(tx, orgId);
+					return tx
+						.select()
+						.from(cashBoxes)
+						.where(eq(cashBoxes.organizationId, orgId))
+						.orderBy(cashBoxes.displayOrder);
+				});
+			}
 
 			return reply.send({ data: result, total: result.length });
 		},
@@ -85,21 +91,13 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 	 * 1b. PATCH /api/cash/cash-box/:id
 	 * Обновление параметров кассового аппарата (модель, заводской номер, филиал, активность) в PostgreSQL.
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PATCH",
 		path: "/api/cash/cash-box/:id",
 		permission: "finance.write",
 		authOptions: { requireStaffToken: true },
-		handler: async ({ request, reply }) => {
-			// Idempotency-Key & organizationId tenant isolation in withTenantCtx db.transaction
-			const orgId = await requireResolvedStaffOrAdminOrganizationId(
-				request,
-				reply,
-				"cash box update",
-			);
-			if (reply.sent) return reply;
-			if (!orgId) return reply;
-
+		idempotency: "optional_header",
+		handler: async ({ organizationId: orgId, tx, request, reply }) => {
 			const parsedParams = patchCashBoxParamsSchema.safeParse(request.params);
 			if (!parsedParams.success) {
 				return reply.code(400).send({
@@ -120,30 +118,27 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 			const { id } = parsedParams.data;
 			const body = parsedBody.data;
 
-			const updated = await withTenantWriteCtx(orgId, async (tx) => {
-				const setFields: {
-					updatedAt: Date;
-					name?: string;
-					kkmModel?: string | null;
-					kkmSerialNumber?: string | null;
-					branchId?: string | null;
-					kkmActive?: boolean;
-				} = { updatedAt: new Date() };
-				if (body.name) setFields.name = body.name;
-				if (body.kkmModel !== undefined) setFields.kkmModel = body.kkmModel;
-				if (body.kkmSerialNumber !== undefined) {
-					setFields.kkmSerialNumber = body.kkmSerialNumber;
-				}
-				if (body.branchId !== undefined) setFields.branchId = body.branchId;
-				if (body.kkmActive !== undefined) setFields.kkmActive = body.kkmActive;
+			const setFields: {
+				updatedAt: Date;
+				name?: string;
+				kkmModel?: string | null;
+				kkmSerialNumber?: string | null;
+				branchId?: string | null;
+				kkmActive?: boolean;
+			} = { updatedAt: new Date() };
+			if (body.name) setFields.name = body.name;
+			if (body.kkmModel !== undefined) setFields.kkmModel = body.kkmModel;
+			if (body.kkmSerialNumber !== undefined) {
+				setFields.kkmSerialNumber = body.kkmSerialNumber;
+			}
+			if (body.branchId !== undefined) setFields.branchId = body.branchId;
+			if (body.kkmActive !== undefined) setFields.kkmActive = body.kkmActive;
 
-				const [row] = await tx
-					.update(cashBoxes)
-					.set(setFields)
-					.where(and(eq(cashBoxes.id, id), eq(cashBoxes.organizationId, orgId)))
-					.returning();
-				return row ?? null;
-			});
+			const [updated] = await tx
+				.update(cashBoxes)
+				.set(setFields)
+				.where(and(eq(cashBoxes.id, id), eq(cashBoxes.organizationId, orgId)))
+				.returning();
 
 			if (!updated) {
 				return reply
@@ -158,34 +153,6 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 	 * 2. GET /api/cash/expense-reasons & GET /api/cash/expense-reason
 	 * 12 регламентированных статей расхода клиники.
 	 */
-	const handleGetExpenseReasons = async ({
-		request,
-		reply,
-	}: {
-		request: FastifyRequest;
-		reply: FastifyReply;
-	}) => {
-		const orgId = await requireResolvedOrganizationId(
-			request,
-			reply,
-			"expense reasons read",
-		);
-		if (reply.sent) return reply;
-		if (!orgId) return reply;
-
-		const reasons = await withTenantWriteCtx(orgId, async (tx) => {
-			await ensureOrganizationExpenseReasons(tx, orgId);
-
-			return await tx
-				.select()
-				.from(cashExpenseReasons)
-				.where(eq(cashExpenseReasons.organizationId, orgId))
-				.orderBy(cashExpenseReasons.code);
-		});
-
-		return reply.send({ data: reasons, total: reasons.length });
-	};
-
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/cash/expense-reasons",
@@ -194,7 +161,28 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
 		},
-		handler: handleGetExpenseReasons,
+		handler: async ({ organizationId: orgId, reply, runReadTx, runWriteTx }) => {
+			let reasons = await runReadTx((tx) =>
+				tx
+					.select()
+					.from(cashExpenseReasons)
+					.where(eq(cashExpenseReasons.organizationId, orgId))
+					.orderBy(cashExpenseReasons.code),
+			);
+
+			if (reasons.length === 0) {
+				reasons = await runWriteTx(async (tx) => {
+					await ensureOrganizationExpenseReasons(tx, orgId);
+					return tx
+						.select()
+						.from(cashExpenseReasons)
+						.where(eq(cashExpenseReasons.organizationId, orgId))
+						.orderBy(cashExpenseReasons.code);
+				});
+			}
+
+			return reply.send({ data: reasons, total: reasons.length });
+		},
 	});
 
 	// 3. Регистрация модульных маршрутов ЗТЛ: оплата наряда и фиксация installed (Feature #36)
@@ -210,7 +198,7 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 	 * 5. GET /api/cash/operation-list
 	 * Журнал кассовых ордеров и проводок клиники.
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/cash/operation-list",
 		permission: "finance.read",
@@ -218,15 +206,7 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
 		},
-		handler: async ({ request, reply }) => {
-			const orgId = await requireResolvedOrganizationId(
-				request,
-				reply,
-				"cash operations read",
-			);
-			if (reply.sent) return reply;
-			if (!orgId) return reply;
-
+		handler: async ({ organizationId: orgId, tx, request, reply }) => {
 			const parsed = cashOperationListQuerySchema.safeParse(request.query || {});
 			if (!parsed.success) {
 				return reply.code(400).send({
@@ -257,29 +237,27 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 				}
 			}
 
-			const ops = await withTenantReadCtx(orgId, async (tx) => {
-				const conditions = [eq(cashOperations.organizationId, orgId)];
+			const conditions = [eq(cashOperations.organizationId, orgId)];
 
-				if (filters.cashBoxId) {
-					conditions.push(eq(cashOperations.cashBoxId, filters.cashBoxId));
-				}
-				if (filters.operationType) {
-					conditions.push(eq(cashOperations.operationType, filters.operationType));
-				}
-				if (fromDate) {
-					conditions.push(gte(cashOperations.createdAt, fromDate));
-				}
-				if (toDate) {
-					conditions.push(lte(cashOperations.createdAt, toDate));
-				}
+			if (filters.cashBoxId) {
+				conditions.push(eq(cashOperations.cashBoxId, filters.cashBoxId));
+			}
+			if (filters.operationType) {
+				conditions.push(eq(cashOperations.operationType, filters.operationType));
+			}
+			if (fromDate) {
+				conditions.push(gte(cashOperations.createdAt, fromDate));
+			}
+			if (toDate) {
+				conditions.push(lte(cashOperations.createdAt, toDate));
+			}
 
-				return await tx
-					.select()
-					.from(cashOperations)
-					.where(and(...conditions))
-					.orderBy(desc(cashOperations.createdAt))
-					.limit(100);
-			});
+			const ops = await tx
+				.select()
+				.from(cashOperations)
+				.where(and(...conditions))
+				.orderBy(desc(cashOperations.createdAt))
+				.limit(100);
 
 			return reply.send({ data: ops, total: ops.length });
 		},
@@ -325,20 +303,16 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 	 * проводка в кассовый журнал cashOperations, обновление баланса cashBoxes и кассовый чек.
 	 */
 	const handleCashboxPayment = async ({
+		organizationId: orgId,
+		tx,
 		request,
 		reply,
 	}: {
+		organizationId: string;
+		tx: TenantDb;
 		request: FastifyRequest;
 		reply: FastifyReply;
 	}) => {
-		const orgId = await requireResolvedStaffOrAdminOrganizationId(
-			request,
-			reply,
-			"cashbox payment process",
-		);
-		if (reply.sent) return reply;
-		if (!orgId) return reply;
-
 		const idempotencyKey = extractIdempotencyKey(request);
 		if (!idempotencyKey) {
 			return reply.code(400).send({
@@ -366,6 +340,7 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 			request.body,
 			idempotencyKey,
 			request.log,
+			tx,
 		);
 		if (
 			result.statusCode === 200 &&
@@ -381,30 +356,18 @@ export async function registerCashboxPaymentRoutes(app: FastifyInstance): Promis
 		return reply.code(result.statusCode).send(result.body);
 	};
 
-	const cashboxPaymentRouteSchema = {
-		description:
-			"Cashbox payment with mandatory RFC 9562 Idempotency-Key and organizationId tenant isolation",
-		headers: {
-			type: "object",
-			properties: {
-				"idempotency-key": { type: "string" },
-				"x-idempotency-key": { type: "string" },
-			},
-		},
-	};
-
 	for (const path of [
 		"/api/cashbox/payments",
 		"/api/cash/payments",
 		"/api/cashbox/receipt",
 		"/api/cash/receipt",
 	]) {
-		defineStreamRoute(app, {
+		defineTenantMutation(app, {
 			method: "POST",
 			path,
 			permission: "finance.write",
 			authOptions: { requireStaffToken: true },
-			schema: cashboxPaymentRouteSchema,
+			idempotency: "optional_header",
 			handler: handleCashboxPayment,
 		});
 	}

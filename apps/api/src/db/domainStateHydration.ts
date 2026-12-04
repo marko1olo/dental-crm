@@ -2,6 +2,7 @@
  * domainStateHydration.ts — канонический фасад наполнения доменного состояния клиники из PostgreSQL.
  * Архитектурно декомпозирован в директорию `./domainHydration/` (Types, Extractors, Validators, Pipeline).
  */
+import type { TenantDb } from "./rls.js";
 import {
 	type DomainState,
 	type DomainStateHydrationReport,
@@ -24,8 +25,10 @@ function inMemoryMode(): boolean {
  */
 export async function hydrateDomainStateFromDb(
 	organizationId: string,
+	tx?: TenantDb,
 ): Promise<HydratedDomainState> {
 	return hydrateDomainStateInternal(organizationId, {
 		isInMemory: inMemoryMode(),
+		...(tx ? { tx } : {}),
 	});
 }

@@ -16,6 +16,7 @@ import type { ZodTypeAny, z } from "zod";
 import type { TenantDb } from "../db/client.js";
 import { runWithStrictUnscopedDbTrap } from "../db/client.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
+import { extractIdempotencyKey } from "../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import {
 	type BufferedReplyTxExecution,
 	executeIdempotentMutationTx,
@@ -46,21 +47,26 @@ export interface FactoryRouteConfig {
 export interface TenantQueryContext<
 	TParams extends ZodTypeAny | undefined = undefined,
 	TQuery extends ZodTypeAny | undefined = undefined,
+	TBody extends ZodTypeAny | undefined = undefined,
 > {
 	tx: TenantDb;
 	principal: VerifiedPrincipal;
 	organizationId: string;
 	params: InferOrUndefined<TParams>;
 	query: InferOrUndefined<TQuery>;
+	body: InferOrUndefined<TBody>;
 	request: FastifyRequest;
 	req: FastifyRequest;
 	reply: FastifyReply;
+	/** Планирует асинхронный write-хук (например, аудит 152-ФЗ) строго ПОСЛЕ закрытия READ ONLY транзакции и ДО отправки HTTP-ответа. */
+	afterRead: (fn: () => Promise<void>) => void;
 }
 
 export interface TenantQueryRouteSpec<
 	TParams extends ZodTypeAny | undefined = undefined,
 	TQuery extends ZodTypeAny | undefined = undefined,
 	TResult = unknown,
+	TBody extends ZodTypeAny | undefined = undefined,
 > {
 	method?: "GET" | "HEAD" | "POST" | undefined;
 	path: string;
@@ -68,16 +74,17 @@ export interface TenantQueryRouteSpec<
 	authOptions?: PrincipalAuthOptions | undefined;
 	paramsSchema?: TParams | undefined;
 	querySchema?: TQuery | undefined;
+	bodySchema?: TBody | undefined;
 	validationErrorCode?: string | undefined;
 	validationErrorMessage?: string | undefined;
-	handler?: ((ctx: TenantQueryContext<TParams, TQuery>) => Promise<TResult>) | undefined;
-	query?: ((ctx: TenantQueryContext<TParams, TQuery>) => Promise<TResult>) | undefined;
+	handler?: ((ctx: TenantQueryContext<TParams, TQuery, TBody>) => Promise<TResult>) | undefined;
+	query?: ((ctx: TenantQueryContext<TParams, TQuery, TBody>) => Promise<TResult>) | undefined;
 }
 
 export interface TenantMutationContext<
-	TParams extends ZodTypeAny | undefined,
-	TQuery extends ZodTypeAny | undefined,
-	TBody extends ZodTypeAny | undefined,
+	TParams extends ZodTypeAny | undefined = undefined,
+	TQuery extends ZodTypeAny | undefined = undefined,
+	TBody extends ZodTypeAny | undefined = undefined,
 > {
 	tx: TenantDb;
 	principal: VerifiedPrincipal;
@@ -106,6 +113,7 @@ export interface TenantMutationRouteSpec<
 		| "required_header"
 		| "optional_header"
 		| "exempt_idempotent_put_or_delete"
+		| "domain_managed"
 		| undefined;
 	paramsSchema?: TParams | undefined;
 	querySchema?: TQuery | undefined;
@@ -312,9 +320,10 @@ export function defineTenantQuery<
 	TParams extends ZodTypeAny | undefined = undefined,
 	TQuery extends ZodTypeAny | undefined = undefined,
 	TResult = unknown,
+	TBody extends ZodTypeAny | undefined = undefined,
 >(
 	app: FastifyInstance,
-	spec: TenantQueryRouteSpec<TParams, TQuery, TResult>,
+	spec: TenantQueryRouteSpec<TParams, TQuery, TResult, TBody>,
 ): void {
 	app.route({
 		method: spec.method ?? "GET",
@@ -358,12 +367,22 @@ export function defineTenantQuery<
 				);
 				if (!queryRes.ok) return reply;
 
+				const bodyRes = parseSchemaOrReply(
+					spec.bodySchema,
+					request.body,
+					reply,
+					spec.validationErrorCode,
+					spec.validationErrorMessage,
+				);
+				if (!bodyRes.ok) return reply;
+
 				const queryFn = spec.handler ?? spec.query;
 				if (!queryFn) {
 					throw new Error(
 						`TenantQueryRouteSpec for ${spec.path} must define either handler or query`,
 					);
 				}
+				const afterReadHooks: Array<() => Promise<void>> = [];
 				const buffered = await withTenantReadCtx(
 					principal.organizationId,
 					(tx) =>
@@ -374,12 +393,20 @@ export function defineTenantQuery<
 								organizationId: principal.organizationId,
 								params: paramsRes.data,
 								query: queryRes.data,
+								body: bodyRes.data,
 								request,
 								req: request,
 								reply,
+								afterRead: (fn) => {
+									afterReadHooks.push(fn);
+								},
 							}),
 						),
 				);
+
+				for (const hook of afterReadHooks) {
+					await hook();
+				}
 
 				flushBufferedReplyAfterTx(reply, buffered, sendCalled);
 				return sendCalled || reply.sent ? reply : undefined;
@@ -462,6 +489,30 @@ export function defineTenantMutation<
 				}
 
 				try {
+					if (spec.idempotency === "domain_managed") {
+						const domainKey = extractIdempotencyKey(request) ?? null;
+						const buffered = await withTenantWriteCtx(
+							principal.organizationId,
+							(tx) =>
+								executeWithBufferedReplyInTx(reply, () =>
+									mutationFn({
+										tx,
+										principal,
+										organizationId: principal.organizationId,
+										idempotencyKey: domainKey,
+										params: paramsRes.data,
+										query: queryRes.data,
+										body: bodyRes.data,
+										request,
+										req: request,
+										reply,
+									}),
+								),
+						);
+						flushBufferedReplyAfterTx(reply, buffered, sendCalled);
+						return sendCalled || reply.sent ? reply : undefined;
+					}
+
 					await executeIdempotentMutationTx({
 						request,
 						reply,

@@ -2,7 +2,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { getPeriodStartInTimeZone } from "@dental/shared";
 import { getAppointmentByIdInDb } from "../../db/appointmentsQuery.js";
-import { withTenantReadCtx } from "../../db/rls.js";
+import { type TenantDb, withTenantReadCtx } from "../../db/rls.js";
 import { appointments, chairs, patients, users } from "../../db/schema.js";
 import {
 	DEFAULT_CLINIC_TIME_ZONE,
@@ -79,8 +79,9 @@ export async function handleGetAppointments(
 		Querystring: AppointmentQueryParams;
 	}>,
 	reply: FastifyReply,
+	externalCtx?: { organizationId: string; tx: TenantDb },
 ) {
-	const context = await requireScheduleReadContext(request, reply);
+	const context = externalCtx ?? (await requireScheduleReadContext(request, reply));
 	if (reply.sent) return reply;
 	if (!context) return reply;
 	const orgId = context.organizationId;
@@ -128,7 +129,7 @@ export async function handleGetAppointments(
 		'К-' || substring(${appointments.id}::text, 1, 8)
 	)`;
 
-	const rows = await withTenantReadCtx(orgId, async (tx) => {
+	const runQuery = async (tx: TenantDb) => {
 		const clinicZone = (await clinicTimeZone(orgId, tx)) ?? DEFAULT_CLINIC_TIME_ZONE;
 		if (cleanDateToResolve) {
 			const { dayStart, dayEnd } = resolveScheduleDateBounds(cleanDateToResolve, clinicZone);
@@ -181,7 +182,11 @@ export async function handleGetAppointments(
 			.where(and(...conditions))
 			.orderBy(asc(appointments.startsAt))
 			.limit(1000);
-	});
+	};
+
+	const rows = externalCtx
+		? await runQuery(externalCtx.tx)
+		: await withTenantReadCtx(orgId, runQuery);
 
 	const formatted = rows.map((r) => ({
 		id: r.appointment.id,
@@ -225,8 +230,9 @@ export async function handleGetAppointmentById(
 		Params: AppointmentOptionalIdParams;
 	}>,
 	reply: FastifyReply,
+	externalCtx?: { organizationId: string; tx: TenantDb },
 ) {
-	const auth = await requireScheduleReadContext(request, reply);
+	const auth = externalCtx ?? (await requireScheduleReadContext(request, reply));
 	if (!auth) return reply;
 	const orgId = auth.organizationId;
 
@@ -239,9 +245,11 @@ export async function handleGetAppointmentById(
 		});
 	}
 
-	const appt = await withTenantReadCtx(orgId, (tx) =>
-		getAppointmentByIdInDb(orgId, targetId, tx),
-	);
+	const appt = externalCtx
+		? await getAppointmentByIdInDb(orgId, targetId, externalCtx.tx)
+		: await withTenantReadCtx(orgId, (tx) =>
+				getAppointmentByIdInDb(orgId, targetId, tx),
+			);
 	if (!appt) {
 		return reply.code(404).send({
 			code: "AppointmentNotFound",

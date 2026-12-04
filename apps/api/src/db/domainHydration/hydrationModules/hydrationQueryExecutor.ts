@@ -1,7 +1,7 @@
 import { DEMO_SHOWCASE_ORG_ID } from "@dental/shared";
 import { eq } from "drizzle-orm";
 import type { ServiceCatalogRow } from "../../pricelistQuery.js";
-import { type TenantDb, withTenantCtx } from "../../rls.js";
+import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../rls.js";
 import * as schema from "../../schema.js";
 import { selectByOrganization } from "../sliceExtractors.js";
 import type { DomainStateHydrationReport } from "../types.js";
@@ -318,5 +318,9 @@ export async function executeHydrationQueries(
 		};
 	};
 
-	return externalTx ? run(externalTx) : withTenantCtx(organizationId, run);
+	return externalTx
+		? run(externalTx)
+		: organizationId === DEMO_SHOWCASE_ORG_ID
+			? withTenantWriteCtx(organizationId, run)
+			: withTenantReadCtx(organizationId, run);
 }

@@ -8,7 +8,8 @@
 import { kopecksToNumericString, rublesToKopecks } from "@dental/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { requireResolvedStaffOrAdminOrganizationId } from "../../security/tenantContext.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineTenantMutation } from "../../core/routeFactories.js";
+import type { TenantDb } from "../../db/client.js";
 import { isValidUuid } from "../../utils/httpIdempotency.js";
 import { cashRefundBodySchema } from "./cashboxSchemas.js";
 import { executeCashRefundTransaction } from "./refundModules/index.js";
@@ -17,12 +18,18 @@ import { executeCashRefundTransaction } from "./refundModules/index.js";
  * 1. POST /api/cash/refund & POST /api/cashbox/refund
  * Возврат денежных средств из кассы клиники (54-ФЗ возврат прихода / выдача наличных / возврат на депозит).
  */
-export async function handleCashRefund(request: FastifyRequest, reply: FastifyReply): Promise<void> {
-	const orgId = await requireResolvedStaffOrAdminOrganizationId(
-		request,
-		reply,
-		"cash refund payout",
-	);
+export async function handleCashRefund(
+	request: FastifyRequest,
+	reply: FastifyReply,
+	externalCtx?: { organizationId: string; tx: TenantDb },
+): Promise<void> {
+	const orgId =
+		externalCtx?.organizationId ??
+		(await requireResolvedStaffOrAdminOrganizationId(
+			request,
+			reply,
+			"cash refund payout",
+		));
 	if (reply.sent) return reply;
 	if (!orgId) return reply;
 
@@ -81,21 +88,25 @@ export async function handleCashRefund(request: FastifyRequest, reply: FastifyRe
 	reply.header("Idempotency-Key", effectiveMutationId);
 	reply.header("X-Idempotency-Key", effectiveMutationId);
 
-	const result = await executeCashRefundTransaction(orgId, {
-		cashBoxId,
-		refundKop,
-		amountRub,
-		method,
-		reasonText,
-		operatorId,
-		invoiceId,
-		paymentId,
-		patientId,
-		refundedItemIds,
-		cashierFullName,
-		refundDate,
-		effectiveMutationId,
-	});
+	const result = await executeCashRefundTransaction(
+		orgId,
+		{
+			cashBoxId,
+			refundKop,
+			amountRub,
+			method,
+			reasonText,
+			operatorId,
+			invoiceId,
+			paymentId,
+			patientId,
+			refundedItemIds,
+			cashierFullName,
+			refundDate,
+			effectiveMutationId,
+		},
+		externalCtx?.tx,
+	);
 
 	if (result.kind === "replay") {
 		reply.header("idempotency-replayed", "true");
@@ -177,32 +188,22 @@ export async function handleCashRefund(request: FastifyRequest, reply: FastifyRe
 }
 
 export async function registerCashboxRefundRoutes(app: FastifyInstance): Promise<void> {
-	const cashRefundRouteSchema = {
-		description:
-			"Cashbox refund with mandatory RFC 9562 Idempotency-Key and organizationId isolation",
-		headers: {
-			type: "object",
-			properties: {
-				"idempotency-key": { type: "string" },
-				"x-idempotency-key": { type: "string" },
-			},
-		},
-	};
-
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/cash/refund",
 		permission: "finance.write",
 		authOptions: { requireStaffToken: true },
-		schema: cashRefundRouteSchema,
-		handler: async ({ request, reply }) => handleCashRefund(request, reply),
+		idempotency: "optional_header",
+		handler: async ({ organizationId, tx, request, reply }) =>
+			handleCashRefund(request, reply, { organizationId, tx }),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/cashbox/refund",
 		permission: "finance.write",
 		authOptions: { requireStaffToken: true },
-		schema: cashRefundRouteSchema,
-		handler: async ({ request, reply }) => handleCashRefund(request, reply),
+		idempotency: "optional_header",
+		handler: async ({ organizationId, tx, request, reply }) =>
+			handleCashRefund(request, reply, { organizationId, tx }),
 	});
 }

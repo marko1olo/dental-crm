@@ -3,7 +3,7 @@ import { type GeneratedDocument, type Patient, patientAdministrativeProfileSchem
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { definePublicRoute, defineStreamRoute } from "../../core/routeFactories.js";
+import { definePublicRoute, defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { organizations, patients } from "../../db/schema.js";
 import {
@@ -142,12 +142,12 @@ const CONSENTS_AUTH = {
 } as const;
 
 export async function register(app: FastifyInstance) {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/patients/:patientId/consents",
 		permission: { anyOf: ["clinical.read", "patients.read"] },
 		authOptions: CONSENTS_AUTH,
-		handler: async ({ organizationId: orgId, request, reply }) => {
+		handler: async ({ organizationId: orgId, tx, request, reply }) => {
 			const parsedParams = consentPatientParamsSchema.safeParse(request.params);
 			if (!parsedParams.success) {
 				return reply.code(400).send({
@@ -155,17 +155,35 @@ export async function register(app: FastifyInstance) {
 					message: "Некорректный идентификатор пациента (ожидается UUID)",
 				});
 			}
-			const consents = await fetchPatientConsentsList(orgId, parsedParams.data.patientId);
+			const consents = await fetchPatientConsentsList(orgId, parsedParams.data.patientId, tx);
 			return reply.send({ consents });
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/consents",
 		permission: { anyOf: ["clinical.write", "patients.write"] },
 		authOptions: CONSENTS_AUTH,
-		handler: async ({ organizationId: orgId, request, reply }) => {
+		idempotency: "optional_header",
+		onHandlerError: (error, reply) => {
+			if (error instanceof PatientNotFoundError) {
+				reply.code(404).send({
+					error: "PatientNotFound",
+					message: error.message,
+				});
+				return true;
+			}
+			if (error instanceof ConsentDocumentNotFoundError) {
+				reply.code(404).send({
+					error: "DocumentNotFound",
+					message: error.message,
+				});
+				return true;
+			}
+			return false;
+		},
+		handler: async ({ organizationId: orgId, tx, request, reply }) => {
 			const parsedParams = consentPatientParamsSchema.safeParse(request.params);
 			if (!parsedParams.success) {
 				return reply.code(400).send({
@@ -191,31 +209,20 @@ export async function register(app: FastifyInstance) {
 				});
 			}
 
-			try {
-				const result = await recordPatientConsentEntry(orgId, patientId, {
+			const result = await recordPatientConsentEntry(
+				orgId,
+				patientId,
+				{
 					...parsed.data,
 					signatureSvg: safeSvg.value,
-				});
-				return reply.code(201).send(result);
-			} catch (error) {
-				if (error instanceof PatientNotFoundError) {
-					return reply.code(404).send({
-						error: "PatientNotFound",
-						message: error.message,
-					});
-				}
-				if (error instanceof ConsentDocumentNotFoundError) {
-					return reply.code(404).send({
-						error: "DocumentNotFound",
-						message: error.message,
-					});
-				}
-				throw error;
-			}
+				},
+				tx,
+			);
+			return reply.code(201).send(result);
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/consents/share-link",
 		permission: { anyOf: ["clinical.write", "patients.write"] },

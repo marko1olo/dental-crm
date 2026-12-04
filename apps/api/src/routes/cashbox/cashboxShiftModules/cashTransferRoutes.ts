@@ -16,7 +16,8 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { kopecksToNumericString, rublesToKopecks } from "@dental/shared";
 import { requireResolvedStaffOrAdminOrganizationId } from "../../../security/tenantContext.js";
-import { defineStreamRoute } from "../../../core/routeFactories.js";
+import { defineTenantMutation } from "../../../core/routeFactories.js";
+import type { TenantDb } from "../../../db/client.js";
 import { withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	cashBoxes,
@@ -40,12 +41,18 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 	 * 1. POST /api/cash/cash-introduction & POST /api/fiscal/cash-in
 	 * Служебное внесение наличных/разменной монеты в кассу.
 	 */
-	const handleCashIntroduction = async (request: FastifyRequest, reply: FastifyReply) => {
-		const orgId = await requireResolvedStaffOrAdminOrganizationId(
-			request,
-			reply,
-			"cash introduction",
-		);
+	const handleCashIntroduction = async (
+		request: FastifyRequest,
+		reply: FastifyReply,
+		externalCtx?: { organizationId: string; tx: TenantDb },
+	) => {
+		const orgId =
+			externalCtx?.organizationId ??
+			(await requireResolvedStaffOrAdminOrganizationId(
+				request,
+				reply,
+				"cash introduction",
+			));
 		if (reply.sent) return reply;
 		if (!orgId) return reply;
 
@@ -78,7 +85,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 
 		const { cashBoxId, amountRub, reasonText, operatorId } = parsed.data;
 
-		const result = await withTenantWriteCtx(orgId, async (tx) => {
+		const runIntro = async (tx: TenantDb) => {
 			await tx.execute(
 				sql`SELECT pg_advisory_xact_lock(hashtext(${orgId} || ':cash_transfer:' || ${idempotencyKey}))`,
 			);
@@ -196,7 +203,10 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 			}
 
 			return { kind: "ok" as const, operation, cashBox: updatedBox, isReplay: false };
-		});
+		};
+		const result = externalCtx
+			? await runIntro(externalCtx.tx)
+			: await withTenantWriteCtx(orgId, runIntro);
 
 		if (result.kind === "box_not_found" || !result.cashBox) {
 			return reply.code(404).send({
@@ -223,20 +233,6 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 		return reply.send(response);
 	};
 
-	const cashTransferRouteSchema = {
-		description:
-			"Cash transfer with mandatory RFC 9562 Idempotency-Key and organizationId isolation",
-		headers: {
-			type: "object",
-			properties: {
-				"idempotency-key": { type: "string" },
-				"x-idempotency-key": { type: "string" },
-				organizationid: { type: "string" },
-				"x-organization-id": { type: "string" },
-			},
-		},
-	};
-
 	for (const path of [
 		"/api/cash/cash-introduction",
 		"/api/fiscal/cash-in",
@@ -244,13 +240,14 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 		"/api/cashbox/operations/in",
 		"/api/billing/cash/in",
 	]) {
-		defineStreamRoute(app, {
+		defineTenantMutation(app, {
 			method: "POST",
 			path,
 			permission: "finance.write",
 			authOptions: { requireStaffToken: true },
-			schema: cashTransferRouteSchema,
-			handler: async ({ request, reply }) => handleCashIntroduction(request, reply),
+			idempotency: "optional_header",
+			handler: async ({ organizationId, tx, request, reply }) =>
+				handleCashIntroduction(request, reply, { organizationId, tx }),
 		});
 	}
 
@@ -258,12 +255,18 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 	 * 2. POST /api/cash/cash-withdrawal & POST /api/fiscal/cash-out
 	 * Служебное изъятие / инкассация наличных из кассы.
 	 */
-	const handleCashWithdrawal = async (request: FastifyRequest, reply: FastifyReply) => {
-		const orgId = await requireResolvedStaffOrAdminOrganizationId(
-			request,
-			reply,
-			"cash withdrawal",
-		);
+	const handleCashWithdrawal = async (
+		request: FastifyRequest,
+		reply: FastifyReply,
+		externalCtx?: { organizationId: string; tx: TenantDb },
+	) => {
+		const orgId =
+			externalCtx?.organizationId ??
+			(await requireResolvedStaffOrAdminOrganizationId(
+				request,
+				reply,
+				"cash withdrawal",
+			));
 		if (reply.sent) return reply;
 		if (!orgId) return reply;
 
@@ -296,7 +299,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 
 		const { cashBoxId, amountRub, reasonText, operatorId } = parsed.data;
 
-		const result = await withTenantWriteCtx(orgId, async (tx) => {
+		const runWithdrawal = async (tx: TenantDb) => {
 			await tx.execute(
 				sql`SELECT pg_advisory_xact_lock(hashtext(${orgId} || ':cash_transfer:' || ${idempotencyKey}))`,
 			);
@@ -418,7 +421,10 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 			}
 
 			return { kind: "ok" as const, operation, cashBox: updatedBox, isReplay: false };
-		});
+		};
+		const result = externalCtx
+			? await runWithdrawal(externalCtx.tx)
+			: await withTenantWriteCtx(orgId, runWithdrawal);
 
 		if (result.kind === "box_not_found") {
 			return reply.code(404).send({
@@ -466,13 +472,14 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 		"/api/cashbox/operations/out",
 		"/api/billing/cash/out",
 	]) {
-		defineStreamRoute(app, {
+		defineTenantMutation(app, {
 			method: "POST",
 			path,
 			permission: "finance.write",
 			authOptions: { requireStaffToken: true },
-			schema: cashTransferRouteSchema,
-			handler: async ({ request, reply }) => handleCashWithdrawal(request, reply),
+			idempotency: "optional_header",
+			handler: async ({ organizationId, tx, request, reply }) =>
+				handleCashWithdrawal(request, reply, { organizationId, tx }),
 		});
 	}
 
@@ -498,12 +505,18 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 		})
 		.strict();
 
-	const handleCashBoxTransfer = async (request: FastifyRequest, reply: FastifyReply) => {
-		const orgId = await requireResolvedStaffOrAdminOrganizationId(
-			request,
-			reply,
-			"cash box transfer",
-		);
+	const handleCashBoxTransfer = async (
+		request: FastifyRequest,
+		reply: FastifyReply,
+		externalCtx?: { organizationId: string; tx: TenantDb },
+	) => {
+		const orgId =
+			externalCtx?.organizationId ??
+			(await requireResolvedStaffOrAdminOrganizationId(
+				request,
+				reply,
+				"cash box transfer",
+			));
 		if (reply.sent) return reply;
 		if (!orgId) return reply;
 
@@ -558,7 +571,7 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 			});
 		}
 
-		const result = await withTenantWriteCtx(orgId, async (tx) => {
+		const runTransfer = async (tx: TenantDb) => {
 			await tx.execute(
 				sql`SELECT pg_advisory_xact_lock(hashtext(${orgId} || ':cash_box_transfer:' || ${idempotencyKey}))`,
 			);
@@ -729,7 +742,10 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 				fromCashBox: updatedFromBox,
 				toCashBox: updatedToBox,
 			};
-		});
+		};
+		const result = externalCtx
+			? await runTransfer(externalCtx.tx)
+			: await withTenantWriteCtx(orgId, runTransfer);
 
 		if (result.kind === "box_not_found") {
 			return reply.code(404).send({
@@ -760,12 +776,13 @@ export function registerCashTransferRoutes(app: FastifyInstance): void {
 		});
 	};
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/cash/cash-transfer",
 		permission: "finance.write",
 		authOptions: { requireStaffToken: true },
-		schema: cashTransferRouteSchema,
-		handler: async ({ request, reply }) => handleCashBoxTransfer(request, reply),
+		idempotency: "optional_header",
+		handler: async ({ organizationId, tx, request, reply }) =>
+			handleCashBoxTransfer(request, reply, { organizationId, tx }),
 	});
 }

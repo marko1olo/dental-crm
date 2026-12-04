@@ -29,7 +29,7 @@ import {
 	users,
 	visits,
 } from "../../../db/schema.js";
-import { withTenantWriteCtx } from "../../../db/rls.js";
+import { type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { normalizeTaxationSystem } from "../../../db/settings/clinicFiscalQueries.js";
 import { ensureOrganizationCashBoxes } from "../../../db/seeds/seed_cash_and_reasons.js";
 import { createApiLogger } from "../../../observability/logger.js";
@@ -56,6 +56,7 @@ function readTaxationSystemFromFlags(flags: unknown): unknown {
 export async function executeCashRefundTransaction(
 	orgId: string,
 	params: ExecuteCashRefundParams,
+	externalTx?: TenantDb,
 ): Promise<CashRefundTxResult> {
 	const {
 		cashBoxId,
@@ -73,7 +74,7 @@ export async function executeCashRefundTransaction(
 		effectiveMutationId,
 	} = params;
 
-	return withTenantWriteCtx(orgId, async (tx): Promise<CashRefundTxResult> => {
+	const runRefund = async (tx: TenantDb): Promise<CashRefundTxResult> => {
 		await tx.execute(
 			sql`SELECT pg_advisory_xact_lock(hashtext(${orgId} || ':cashbox_refund:' || ${effectiveMutationId}))`,
 		);
@@ -782,5 +783,7 @@ export async function executeCashRefundTransaction(
 			fiscalReceiptNumber: refundReceiptNumber,
 			payrollClawbackAdjustment,
 		};
-	});
+	};
+
+	return externalTx ? runRefund(externalTx) : withTenantWriteCtx(orgId, runRefund);
 }

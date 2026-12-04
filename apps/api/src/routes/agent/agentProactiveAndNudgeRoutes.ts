@@ -229,13 +229,12 @@ export async function registerAgentProactiveAndNudgeRoutes(
 		});
 	}
 
-	for (const endpoint of ["/api/agent/proactive/pending", "/api/v1/copilot/proactive/pending"]) {
-		defineTenantQuery(server, {
-			method: "GET",
-			path: endpoint,
-			permission: "agent.read",
-			authOptions: PROACTIVE_AUTH_OPTIONS,
-			handler: async ({ tx, principal, organizationId, request, reply }) => {
+	defineTenantQuery(server, {
+		method: "GET",
+		path: "/api/agent/proactive/pending",
+		permission: "agent.read",
+		authOptions: PROACTIVE_AUTH_OPTIONS,
+		handler: async ({ tx, principal, organizationId, request, reply }) => {
 				const parsedQuery = nudgesQuerySchema.safeParse(request.query ?? {});
 				if (!parsedQuery.success) {
 					return reply.code(400).send({
@@ -442,7 +441,6 @@ export async function registerAgentProactiveAndNudgeRoutes(
 				}
 			},
 		});
-	}
 
 	for (const endpoint of ["/api/agent/proactive/approve", "/api/v1/copilot/proactive/approve"]) {
 		defineTenantMutation(server, {
@@ -711,14 +709,13 @@ export async function registerAgentProactiveAndNudgeRoutes(
 		});
 	}
 
-	for (const endpoint of ["/api/agent/sentinel/analyze", "/api/v1/copilot/sentinel/analyze"]) {
-		defineTenantMutation(server, {
-			method: "POST",
-			path: endpoint,
-			permission: "agent.write",
-			authOptions: PROACTIVE_AUTH_OPTIONS,
-			idempotency: "optional_header",
-			execute: async ({ tx, organizationId, request, reply }) => {
+	defineTenantMutation(server, {
+		method: "POST",
+		path: "/api/agent/sentinel/analyze",
+		permission: "agent.write",
+		authOptions: PROACTIVE_AUTH_OPTIONS,
+		idempotency: "optional_header",
+		execute: async ({ tx, organizationId, request, reply }) => {
 				const parsedBody = sentinelAnalyzeBodySchema.safeParse(request.body ?? {});
 				if (!parsedBody.success) {
 					return reply.code(400).send({
@@ -756,5 +753,4 @@ export async function registerAgentProactiveAndNudgeRoutes(
 				return { ok: true, data: { alerts, analyzedPatientId: body.patientId, mode: body.mode || "supervised" } };
 			},
 		});
-	}
 }

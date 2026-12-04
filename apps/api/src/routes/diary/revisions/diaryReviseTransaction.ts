@@ -1,5 +1,5 @@
 import { and, asc, count, eq } from "drizzle-orm";
-import { withTenantWriteCtx } from "../../../db/rls.js";
+import { type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { visitDiaries, visitDiaryRevisions } from "../../../db/schema.js";
 import {
 	computeDiaryHash,
@@ -14,10 +14,11 @@ export async function executeDiaryReviseTx(params: {
 	userId: string | null;
 	role: string;
 	body: ReviseInputData;
+	tx?: TenantDb;
 }): Promise<ReviseTxResult> {
-	const { id, orgId, userId, role, body } = params;
+	const { id, orgId, userId, role, body, tx: externalTx } = params;
 
-	return await withTenantWriteCtx(orgId, async (tx) => {
+	const runWrite = async (tx: TenantDb): Promise<ReviseTxResult> => {
 		const [existing] = await tx
 			.select()
 			.from(visitDiaries)
@@ -85,5 +86,7 @@ export async function executeDiaryReviseTx(params: {
 
 		const [tally] = await tx.select({ total: count() }).from(visitDiaryRevisions).where(and(eq(visitDiaryRevisions.diaryId, existing.id), eq(visitDiaryRevisions.organizationId, orgId)));
 		return { kind: "ok" as const, hash: newHash, revisionCount: tally?.total ?? 0 };
-	});
+	};
+
+	return externalTx ? runWrite(externalTx) : withTenantWriteCtx(orgId, runWrite);
 }

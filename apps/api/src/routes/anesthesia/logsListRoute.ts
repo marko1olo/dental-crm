@@ -5,19 +5,19 @@
 
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineTenantQuery } from "../../core/routeFactories.js";
 import { anesthesiaLogs } from "../../db/schema.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { UUID_REGEX } from "./schemas.js";
 
 export function registerLogsListRoute(app: FastifyInstance): void {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/anesthesia/patients/:patientId/logs",
 		permission: "clinical.read",
 		authOptions: { allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
-		handler: async ({ organizationId: orgId, principal, request, reply, runReadTx }) => {
+		handler: async ({ organizationId: orgId, principal, tx, request, reply, afterRead }) => {
 			const staffRole = principal.role ?? null;
 			const evalAccess = evaluateClinicalAccess(staffRole);
 			if (!evalAccess.hasClinicalAccess) {
@@ -41,22 +41,22 @@ export function registerLogsListRoute(app: FastifyInstance): void {
 				});
 			}
 
-			const rows = await runReadTx((tx) =>
-				tx
-					.select()
-					.from(anesthesiaLogs)
-					.where(and(eq(anesthesiaLogs.organizationId, orgId), eq(anesthesiaLogs.patientId, patientId)))
-					.orderBy(desc(anesthesiaLogs.createdAt))
-					.limit(50),
-			);
+			const rows = await tx
+				.select()
+				.from(anesthesiaLogs)
+				.where(and(eq(anesthesiaLogs.organizationId, orgId), eq(anesthesiaLogs.patientId, patientId)))
+				.orderBy(desc(anesthesiaLogs.createdAt))
+				.limit(50);
 
 			if (rows.length > 0) {
-				await auditMedicalAccessFromRequest(request, {
-					organizationId: orgId,
-					patientId,
-					action: "VIEW_ANESTHESIA_LOGS",
-					diagnosis: "Журнал анестезиологического пособия",
-				});
+				afterRead(() =>
+					auditMedicalAccessFromRequest(request, {
+						organizationId: orgId,
+						patientId,
+						action: "VIEW_ANESTHESIA_LOGS",
+						diagnosis: "Журнал анестезиологического пособия",
+					}),
+				);
 			}
 
 			return reply.send({

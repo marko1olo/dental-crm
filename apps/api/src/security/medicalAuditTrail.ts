@@ -14,7 +14,8 @@
 import { randomUUID } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
-import { withSavepoint, withTenantCtx } from "../db/rls.js";
+import { type TenantDb, withSavepoint, withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
+import { isPlainRecord } from "../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 
 const logger = createApiLogger("medicalAuditTrail");
@@ -39,6 +40,7 @@ export interface MedicalAccessAuditInput {
 	ipAddress?: string | null | undefined;
 	userAgent?: string | null | undefined;
 	metadata?: Record<string, unknown> | undefined;
+	tx?: TenantDb | undefined;
 }
 
 export interface MedicalAuditRecord {
@@ -61,10 +63,11 @@ export interface MedicalAuditRecord {
 export async function getPatientActiveDiagnosisFromDb(
 	organizationId: string,
 	patientId: string,
+	tx?: TenantDb,
 ): Promise<string | null> {
 	try {
-		return await withTenantCtx(organizationId, async (tx) =>
-			withSavepoint(tx, async (spTx) => {
+		const runQuery = (executor: TenantDb) =>
+			withSavepoint(executor, async (spTx) => {
 				// 1. Проверяем последний дневник приема (visitDiaries)
 				const latestDiaries = await spTx
 					.select({
@@ -108,8 +111,8 @@ export async function getPatientActiveDiagnosisFromDb(
 				}
 
 				return null;
-			}),
-		);
+			});
+		return tx ? await runQuery(tx) : await withTenantReadCtx(organizationId, runQuery);
 	} catch (err) {
 		logger.warn(
 			{ err: safeLogError(err), organizationId, patientId },
@@ -139,7 +142,7 @@ export async function recordMedicalRecordAccessAudit(
 		const validPatientUuid =
 			input.patientId && UUID_SHAPE.test(input.patientId) ? input.patientId : null;
 
-		await withTenantCtx(input.organizationId, async (tx) =>
+		const persistAudit = async (tx: TenantDb) =>
 			withSavepoint(tx, async (spTx) => {
 				let validActorUserId: string | null = null;
 				let resolvedActorLogin: string | null = input.actorLogin ?? null;
@@ -192,8 +195,13 @@ export async function recordMedicalRecordAccessAudit(
 						...(input.metadata ?? {}),
 					},
 				});
-			}),
-		);
+			});
+
+		if (input.tx) {
+			await persistAudit(input.tx);
+		} else {
+			await withTenantWriteCtx(input.organizationId, persistAudit);
+		}
 	} catch (error) {
 		// Аварийный канал протоколирования: запись аудита не должна ронять клинический прием,
 		// но отказ должен быть зафиксирован с полным содержимым события
@@ -233,6 +241,7 @@ export async function auditMedicalAccessFromRequest(
 		diagnosis?: string | null;
 		action?: string;
 		metadata?: Record<string, unknown>;
+		tx?: TenantDb | undefined;
 	},
 ): Promise<void> {
 	const identity = getRequestIdentity(request);
@@ -260,6 +269,7 @@ export async function auditMedicalAccessFromRequest(
 		diagnosis = await getPatientActiveDiagnosisFromDb(
 			options.organizationId,
 			options.patientId,
+			options.tx,
 		);
 	}
 
@@ -274,6 +284,7 @@ export async function auditMedicalAccessFromRequest(
 		ipAddress,
 		userAgent,
 		metadata: options.metadata,
+		tx: options.tx,
 	});
 }
 
@@ -286,6 +297,7 @@ export async function getMedicalAccessAuditTrailFromDb(
 		patientId?: string | undefined;
 		actorUserId?: string | undefined;
 		limit?: number | undefined;
+		tx?: TenantDb | undefined;
 	},
 ): Promise<MedicalAuditRecord[]> {
 	const limit = Math.min(Math.max(options?.limit ?? 50, 1), 200);
@@ -311,7 +323,7 @@ export async function getMedicalAccessAuditTrailFromDb(
 		eventConditions.push(eq(auditEvents.actorUserId, options.actorUserId));
 	}
 
-	const { clinicalRows, eventRows } = await withTenantCtx(organizationId, async (tx) => {
+	const runQuery = async (tx: TenantDb) => {
 		const clinicalRowsInner = await tx
 			.select()
 			.from(clinicalAuditLogs)
@@ -327,15 +339,15 @@ export async function getMedicalAccessAuditTrailFromDb(
 			.limit(limit);
 
 		return { clinicalRows: clinicalRowsInner, eventRows: eventRowsInner };
-	});
+	};
+	const { clinicalRows, eventRows } = options?.tx
+		? await runQuery(options.tx)
+		: await withTenantReadCtx(organizationId, runQuery);
 
 	const mergedById = new Map<string, MedicalAuditRecord>();
 
 	for (const row of clinicalRows) {
-		const metaObj =
-			row.meta && typeof row.meta === "object"
-				? (row.meta as Record<string, unknown>)
-				: null;
+		const metaObj = isPlainRecord(row.meta) ? row.meta : null;
 		const diagFromMeta =
 			typeof metaObj?.diagnosis === "string" ? metaObj.diagnosis : null;
 		mergedById.set(row.id, {

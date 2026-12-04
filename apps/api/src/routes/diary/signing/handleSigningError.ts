@@ -1,6 +1,6 @@
 import type { FastifyReply } from "fastify";
 import { and, eq } from "drizzle-orm";
-import { withTenantReadCtx } from "../../../db/rls.js";
+import { type TenantDb, withTenantReadCtx } from "../../../db/rls.js";
 import { visitDiaries } from "../../../db/schema.js";
 import { DiarySigningError } from "../../../services/clinical/DiarySigningCeremonyService.js";
 
@@ -9,10 +9,11 @@ export async function handleDiarySigningError(
 	diaryId: string,
 	orgId: string,
 	reply: FastifyReply,
+	externalTx?: TenantDb,
 ): Promise<void> {
 	if (err instanceof DiarySigningError) {
 		if (err.code === "AlreadyLocked") {
-			const [lockedRow] = await withTenantReadCtx(orgId, (tx) =>
+			const queryLocked = (tx: TenantDb) =>
 				tx
 					.select({
 						diaryHash: visitDiaries.diaryHash,
@@ -20,8 +21,10 @@ export async function handleDiarySigningError(
 					})
 					.from(visitDiaries)
 					.where(and(eq(visitDiaries.id, diaryId), eq(visitDiaries.organizationId, orgId)))
-					.limit(1),
-			);
+					.limit(1);
+			const [lockedRow] = externalTx
+				? await queryLocked(externalTx)
+				: await withTenantReadCtx(orgId, queryLocked);
 			return reply.code(409).send({
 				error: "AlreadyLocked",
 				hash: lockedRow?.diaryHash ?? null,

@@ -64,9 +64,13 @@ export function mapConsentKindToDocumentKind(kind: string): DocumentKindEnum {
 	}
 }
 
-export async function fetchPatientConsentsList(orgId: string, patientId: string) {
-	return withTenantReadCtx(orgId, async (tx) => {
-		return tx
+export async function fetchPatientConsentsList(
+	orgId: string,
+	patientId: string,
+	tx?: TenantDb,
+) {
+	const runQuery = (executor: TenantDb) =>
+		executor
 			.select({
 				id: patientConsents.id,
 				organizationId: patientConsents.organizationId,
@@ -96,13 +100,15 @@ export async function fetchPatientConsentsList(orgId: string, patientId: string)
 				),
 			)
 			.orderBy(desc(patientConsents.grantedAt));
-	});
+
+	return tx ? runQuery(tx) : withTenantReadCtx(orgId, runQuery);
 }
 
 export async function recordPatientConsentEntry(
 	orgId: string,
 	patientId: string,
 	body: SaveConsentBody,
+	tx?: TenantDb,
 ) {
 	const now = body.signedAt ? new Date(body.signedAt) : new Date();
 	const effectiveDoctorName = body.doctorFullName || "Лечащий врач";
@@ -126,8 +132,8 @@ export async function recordPatientConsentEntry(
 	let effectiveDocId: string | null = body.documentId ?? null;
 
 	// ACID-транзакция с FORCE RLS (Мандаты 8bo, 8d/8zp): проверка пациента + generatedDocuments + patientConsents
-	const savedConsent = await withTenantWriteCtx(orgId, async (tx) => {
-		const patientRow = await tx
+	const runPersist = async (executor: TenantDb) => {
+		const patientRow = await executor
 			.select({ fullName: patients.fullName })
 			.from(patients)
 			.where(
@@ -150,7 +156,7 @@ export async function recordPatientConsentEntry(
 			const targetKind = mapConsentKindToDocumentKind(effectiveKind);
 			const docTitle = body.title || "Информированное добровольное согласие";
 
-			const [createdDoc] = await tx
+			const [createdDoc] = await executor
 				.insert(generatedDocuments)
 				.values({
 					organizationId: orgId,
@@ -184,7 +190,7 @@ export async function recordPatientConsentEntry(
 			}
 		} else {
 			// Если documentId уже передан, обновляем подпись и хеш целостности строго у этого пациента (BOLA-guard)
-			const [updatedDoc] = await tx
+			const [updatedDoc] = await executor
 				.update(generatedDocuments)
 				.set({
 					status: "issued",
@@ -219,7 +225,7 @@ export async function recordPatientConsentEntry(
 		}
 
 		// 3. Записываем / обновляем согласие в patientConsents со связью на documentId
-		const existing = await tx
+		const existing = await executor
 			.select({ id: patientConsents.id })
 			.from(patientConsents)
 			.where(
@@ -232,7 +238,7 @@ export async function recordPatientConsentEntry(
 			.limit(1);
 
 		if (existing.length > 0 && existing[0]) {
-			const [updated] = await tx
+			const [updated] = await executor
 				.update(patientConsents)
 				.set({
 					grantedAt: now,
@@ -249,7 +255,7 @@ export async function recordPatientConsentEntry(
 			return updated;
 		}
 
-		const [created] = await tx
+		const [created] = await executor
 			.insert(patientConsents)
 			.values({
 				organizationId: orgId,
@@ -260,7 +266,9 @@ export async function recordPatientConsentEntry(
 			})
 			.returning();
 		return created;
-	});
+	};
+
+	const savedConsent = tx ? await runPersist(tx) : await withTenantWriteCtx(orgId, runPersist);
 
 	return {
 		...savedConsent,

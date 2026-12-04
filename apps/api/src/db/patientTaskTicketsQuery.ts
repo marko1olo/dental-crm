@@ -18,7 +18,7 @@
  */
 import { and, desc, eq } from "drizzle-orm";
 import type { ClinicalTaskStatus } from "@dental/shared";
-import { withTenantCtx, type TenantDb } from "./rls.js";
+import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "./rls.js";
 import * as schema from "./schema.js";
 
 /** Ровно те состояния, которыми пользуются экран и бэкенд (SSOT: ClinicalTaskStatus). */
@@ -94,7 +94,7 @@ export async function getPatientTaskTicketsFromDb(
 			.orderBy(desc(schema.patientTaskTickets.createdAt));
 		return rows.map(toTicket);
 	};
-	return txDb ? await run(txDb) : await withTenantCtx(orgId, run);
+	return txDb ? await run(txDb) : await withTenantReadCtx(orgId, run);
 }
 
 export class PatientTaskAssigneeNotFoundError extends Error {
@@ -175,7 +175,7 @@ export async function createPatientTaskTicketInDb(
 		}
 		return toTicket(row);
 	};
-	return txDb ? await run(txDb) : await withTenantCtx(orgId, run);
+	return txDb ? await run(txDb) : await withTenantWriteCtx(orgId, run);
 }
 
 /**
@@ -208,7 +208,7 @@ export async function setPatientTaskTicketStatusInDb(
 			.returning();
 		return row ? toTicket(row) : null;
 	};
-	return txDb ? await run(txDb) : await withTenantCtx(orgId, run);
+	return txDb ? await run(txDb) : await withTenantWriteCtx(orgId, run);
 }
 
 /**
@@ -238,7 +238,7 @@ export async function deletePatientTaskTicketFromDb(
 			.returning({ id: schema.patientTaskTickets.id });
 		return rows.length > 0;
 	};
-	return txDb ? await run(txDb) : await withTenantCtx(orgId, run);
+	return txDb ? await run(txDb) : await withTenantWriteCtx(orgId, run);
 }
 
 /**
@@ -273,7 +273,7 @@ export async function getAllTaskTicketsFromDb(
 			.orderBy(desc(schema.patientTaskTickets.createdAt));
 		return rows.map(toTicket);
 	};
-	return txDb ? await run(txDb) : await withTenantCtx(orgId, run);
+	return txDb ? await run(txDb) : await withTenantReadCtx(orgId, run);
 }
 
 /**
@@ -298,7 +298,7 @@ export async function setTaskTicketStatusByIdInDb(
 			.returning();
 		return row ? toTicket(row) : null;
 	};
-	return txDb ? await run(txDb) : await withTenantCtx(orgId, run);
+	return txDb ? await run(txDb) : await withTenantWriteCtx(orgId, run);
 }
 
 /**
@@ -321,6 +321,6 @@ export async function deleteTaskTicketByIdInDb(
 			.returning({ id: schema.patientTaskTickets.id });
 		return rows.length > 0;
 	};
-	return txDb ? await run(txDb) : await withTenantCtx(orgId, run);
+	return txDb ? await run(txDb) : await withTenantWriteCtx(orgId, run);
 }
 

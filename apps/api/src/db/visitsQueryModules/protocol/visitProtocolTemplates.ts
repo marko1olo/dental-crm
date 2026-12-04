@@ -1,6 +1,6 @@
 import type { VisitDraftAutosave } from "@dental/shared";
 import { eq } from "drizzle-orm";
-import { withTenantCtx } from "../../rls.js";
+import { type TenantDb, withTenantReadCtx } from "../../rls.js";
 import * as schema from "../../schema.js";
 
 /**
@@ -102,13 +102,16 @@ function parseTemplateSpecialty(raw: unknown): ClinicalProtocolTemplate["special
 export async function getClinicalProtocolTemplatesFromDb(
 	organizationId: string,
 	specialty?: string,
+	tx?: TenantDb,
 ): Promise<ClinicalProtocolTemplate[]> {
-	const dbTemplates = await withTenantCtx(organizationId, (tx) =>
-		tx
+	const runQuery = (executor: TenantDb) =>
+		executor
 			.select()
 			.from(schema.protocolTemplates)
-			.where(eq(schema.protocolTemplates.organizationId, organizationId)),
-	);
+			.where(eq(schema.protocolTemplates.organizationId, organizationId));
+	const dbTemplates = tx
+		? await runQuery(tx)
+		: await withTenantReadCtx(organizationId, runQuery);
 
 	const mapped: ClinicalProtocolTemplate[] = dbTemplates.map((t) => ({
 		id: t.id,

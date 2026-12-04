@@ -7,8 +7,8 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
-	defineStreamRoute,
-	type StreamRouteContext,
+	defineTenantMutation,
+	type TenantMutationContext,
 } from "../../../core/routeFactories.js";
 import {
 	cashBoxes,
@@ -51,12 +51,12 @@ const payTrancheBodySchema = z
 export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void {
 	const handlePayTranche = async ({
 		organizationId,
-		runWriteTx,
+		tx,
 		params,
 		body: payData,
 		request,
 		reply,
-	}: StreamRouteContext<typeof trancheIdParamsSchema, undefined, typeof payTrancheBodySchema>) => {
+	}: TenantMutationContext<typeof trancheIdParamsSchema, undefined, typeof payTrancheBodySchema>) => {
 		if (!organizationId) {
 			return reply.code(401).send({ error: "AuthRequired", message: "Требуется авторизация." });
 		}
@@ -81,7 +81,7 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 		reply.header("Idempotency-Key", idempotencyKey);
 		reply.header("X-Idempotency-Key", idempotencyKey);
 
-		const result = await runWriteTx(async (tx) => {
+		const result = await (async () => {
 			await tx.execute(
 				sql`SELECT pg_advisory_xact_lock(hashtext(${orgId} || ':installment_tranche_pay:' || ${idempotencyKey}))`,
 			);
@@ -426,7 +426,7 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 				isTrancheFullyPaid,
 				isReplay: false,
 			};
-		});
+		})();
 
 		if (result.kind === "tranche_not_found") {
 			return reply.code(404).send({
@@ -485,7 +485,14 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 				: `Частичный платеж на сумму ${result.paymentRub} ₽ принят. Остаток долга по взносу: ${remainingTrancheDebtRub} ₽.`,
 			tranche: serializeInstallmentTrancheDto(result.tranche),
 			contract: serializeInstallmentContractDto(result.contract),
-			cashOperation: result.cashOperation,
+			cashOperation: result.cashOperation
+				? {
+						...result.cashOperation,
+						amountRub: kopecksToRubles(
+							Number(result.cashOperation.amountKopecks ?? 0),
+						),
+					}
+				: result.cashOperation,
 			payment: result.payment,
 			paymentRub: result.paymentRub,
 			isFullyPaid: result.isTrancheFullyPaid,
@@ -494,11 +501,12 @@ export function registerInstallmentTranchePayRoutes(app: FastifyInstance): void 
 	};
 
 	for (const path of ["/api/installments/tranches/:id/pay", "/api/installment-payments/:id/pay"] as const) {
-		defineStreamRoute(app, {
+		defineTenantMutation(app, {
 			method: "POST",
 			path,
 			permission: "finance.write",
 			authOptions: { requireStaffToken: true },
+			idempotency: "domain_managed",
 			paramsSchema: trancheIdParamsSchema,
 			bodySchema: payTrancheBodySchema,
 			validationErrorCode: "ValidationError",

@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray } from "drizzle-orm";
-import type { StreamRouteContext } from "../../../core/routeFactories.js";
+import type { TenantQueryContext } from "../../../core/routeFactories.js";
 import { users, visitDiaries, visitDiaryRevisions } from "../../../db/schema.js";
 import { auditMedicalAccessFromRequest } from "../../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
@@ -11,10 +11,11 @@ import {
 export async function handleDiaryRevisionsGet({
 	organizationId: orgId,
 	principal,
+	tx,
 	request: req,
 	reply,
-	runReadTx,
-}: StreamRouteContext): Promise<void> {
+	afterRead,
+}: TenantQueryContext): Promise<void> {
 	const parsedIdParams = diaryIdParamsSchema.safeParse(req.params);
 	if (!parsedIdParams.success) {
 		return reply.code(400).send({
@@ -37,16 +38,14 @@ export async function handleDiaryRevisionsGet({
 		}
 	}
 
-	const [diary] = await runReadTx((tx) =>
-		tx
-			.select({
-				id: visitDiaries.id,
-				patientId: visitDiaries.patientId,
-				diagnosisIcd10: visitDiaries.diagnosisIcd10,
-			})
-			.from(visitDiaries)
-			.where(and(eq(visitDiaries.id, id), eq(visitDiaries.organizationId, orgId))),
-	);
+	const [diary] = await tx
+		.select({
+			id: visitDiaries.id,
+			patientId: visitDiaries.patientId,
+			diagnosisIcd10: visitDiaries.diagnosisIcd10,
+		})
+		.from(visitDiaries)
+		.where(and(eq(visitDiaries.id, id), eq(visitDiaries.organizationId, orgId)));
 
 	if (!diary) {
 		return reply.code(404).send({
@@ -55,36 +54,35 @@ export async function handleDiaryRevisionsGet({
 		});
 	}
 
-	await auditMedicalAccessFromRequest(req, {
-		organizationId: orgId,
-		patientId: diary.patientId ?? "unknown",
-		action: "VIEW_DIARY_REVISIONS",
-		diagnosis: diary.diagnosisIcd10 ?? "Ревизии дневника приёма",
-	});
+	afterRead(() =>
+		auditMedicalAccessFromRequest(req, {
+			organizationId: orgId,
+			patientId: diary.patientId ?? "unknown",
+			action: "VIEW_DIARY_REVISIONS",
+			diagnosis: diary.diagnosisIcd10 ?? "Ревизии дневника приёма",
+		}),
+	);
 
-	const { revisions, reviserRows } = await runReadTx(async (tx) => {
-		const revRows = await tx
-			.select()
-			.from(visitDiaryRevisions)
-			.where(and(eq(visitDiaryRevisions.diaryId, id), eq(visitDiaryRevisions.organizationId, orgId)))
-			.orderBy(desc(visitDiaryRevisions.revisedAt));
+	const revisions = await tx
+		.select()
+		.from(visitDiaryRevisions)
+		.where(and(eq(visitDiaryRevisions.diaryId, id), eq(visitDiaryRevisions.organizationId, orgId)))
+		.orderBy(desc(visitDiaryRevisions.revisedAt));
 
-		const ids = Array.from(
-			new Set(
-				revRows
-					.map((r) => r.revisedByUserId)
-					.filter((uid): uid is string => typeof uid === "string" && uid.length > 0),
-			),
-		);
-		const authors =
-			ids.length > 0
-				? await tx
-						.select({ id: users.id, fullName: users.fullName })
-						.from(users)
-						.where(and(inArray(users.id, ids), eq(users.organizationId, orgId)))
-				: [];
-		return { revisions: revRows, reviserRows: authors };
-	});
+	const ids = Array.from(
+		new Set(
+			revisions
+				.map((r) => r.revisedByUserId)
+				.filter((uid): uid is string => typeof uid === "string" && uid.length > 0),
+		),
+	);
+	const reviserRows =
+		ids.length > 0
+			? await tx
+					.select({ id: users.id, fullName: users.fullName })
+					.from(users)
+					.where(and(inArray(users.id, ids), eq(users.organizationId, orgId)))
+			: [];
 
 	const reviserNameById = new Map<string, string>();
 	for (const row of reviserRows) {

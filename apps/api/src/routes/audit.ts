@@ -10,8 +10,8 @@ import { auditFromRequest } from "../clinicalAuditService.js";
 import type { TenantDb } from "../db/client.js";
 import {
 	definePublicRoute,
-	defineStreamRoute,
 	defineTenantMutation,
+	defineTenantQuery,
 } from "../core/routeFactories.js";
 import { ADMIN_ROLES } from "../security/identity.js";
 import type { VerifiedPrincipal } from "../security/unifiedAuthPerimeter.js";
@@ -107,12 +107,12 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 
 	// GET /api/audit/logs — Read audit trail
 	// Мандат 8v [SEC-08]: Журнал действий доступен СТРОГО владельцам и администраторам клиники (owner/admin/administrator).
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/audit/logs",
 		permission: requireAuditAdminPermission,
 		authOptions: staffOnlyAuthOptions,
-		handler: async ({ organizationId, principal, runReadTx, request, reply }) => {
+		handler: async ({ organizationId, principal, tx, request, reply, afterRead }) => {
 			if (!organizationId || !principal) {
 				return reply.status(401).send({ error: "Unauthorized" });
 			}
@@ -161,54 +161,38 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 				conditions.push(lte(auditEvents.createdAt, end));
 			}
 
-			const logs = await runReadTx(async (tx) =>
-				tx
-					.select()
-					.from(auditEvents)
-					.where(and(...conditions))
-					.orderBy(desc(auditEvents.createdAt))
-					.limit(query.limit),
-			);
+			const logs = await tx
+				.select()
+				.from(auditEvents)
+				.where(and(...conditions))
+				.orderBy(desc(auditEvents.createdAt))
+				.limit(query.limit);
 
 			/*
 			 * ЧТЕНИЕ ЖУРНАЛА — САМО ПО СЕБЕ СОБЫТИЕ, И ЕГО НАДО ЗАПИСАТЬ.
-			 *
-			 * ПП-1119 п.15 (УЗ-2) требует, чтобы доступ к содержанию электронного
-			 * журнала сообщений имели только те, кому он нужен по служебным
-			 * обязанностям. Ограничение доступа без записи о фактическом доступе не
-			 * проверяемо: нельзя ответить на вопрос «кто читал журнал», а значит нельзя
-			 * и доказать, что требование выполняется.
-			 *
-			 * Действие `VIEW_AUDIT_LOG` было объявлено в `clinicalAuditService.ts:23`
-			 * с самого начала и не использовалось нигде — сервис целиком не имел ни
-			 * одного вызова вне собственного теста. Это первый его боевой вызывающий.
-			 *
-			 * ПОЧЕМУ ЗДЕСЬ ОТКАЗ ЖУРНАЛА НЕ РОНЯЕТ ОТВЕТ, в отличие от `audit.ts`.
-			 * Чтение не меняет ни медицинских данных, ни денег: если мета-запись не
-			 * прошла, отменять нечего, а отказ в чтении журнала мешал бы разбору
-			 * инцидента ровно тогда, когда журнал нужнее всего. `writeClinicalAuditLog`
-			 * по построению не бросает (`clinicalAuditService.ts:39`), а её отказ уходит
-			 * в аварийный канал с полным содержимым события.
+			 * ...
 			 */
-			await auditFromRequest(request, {
-				organizationId: orgId,
-				userId: principal.userId ?? null,
-				action: "VIEW_AUDIT_LOG",
-				entityType: "audit_log",
-				entityId: auditScopeDescriptor(query),
-			});
+			afterRead(() =>
+				auditFromRequest(request, {
+					organizationId: orgId,
+					userId: principal.userId ?? null,
+					action: "VIEW_AUDIT_LOG",
+					entityType: "audit_log",
+					entityId: auditScopeDescriptor(query),
+				}),
+			);
 
 			return reply.status(200).send({ logs });
 		},
 	});
 
 	// GET /api/audit/medical-access — 152-ФЗ аудит доступа к медицинским картам и диагнозам
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/audit/medical-access",
 		permission: requireAuditAdminPermission,
 		authOptions: staffOnlyAuthOptions,
-		handler: async ({ organizationId, principal, request, reply }) => {
+		handler: async ({ organizationId, principal, tx, request, reply, afterRead }) => {
 			if (!organizationId || !principal) {
 				return reply.status(401).send({ error: "Unauthorized" });
 			}
@@ -227,15 +211,18 @@ export async function registerAuditRoutes(app: FastifyInstance) {
 				...(query.patientId ? { patientId: query.patientId } : {}),
 				...(query.actorUserId ? { actorUserId: query.actorUserId } : {}),
 				limit: query.limit,
+				tx,
 			});
 
-			await auditFromRequest(request, {
-				organizationId: orgId,
-				userId: principal.userId ?? null,
-				action: "VIEW_AUDIT_LOG",
-				entityType: "medical_access_audit",
-				entityId: query.patientId ?? "all",
-			});
+			afterRead(() =>
+				auditFromRequest(request, {
+					organizationId: orgId,
+					userId: principal.userId ?? null,
+					action: "VIEW_AUDIT_LOG",
+					entityType: "medical_access_audit",
+					entityId: query.patientId ?? "all",
+				}),
+			);
 
 			return reply.status(200).send({ logs });
 		},

@@ -8,7 +8,7 @@ import {
 	phoneKey as extractPhoneKey,
 	transliterateLatinToCyrillic,
 } from "../../services/patients/duplicateFuzzyMetrics.js";
-import { withTenantCtx, type TenantDb } from "../rls.js";
+import { withTenantWriteCtx, type TenantDb } from "../rls.js";
 import * as schema from "../schema.js";
 import {
 	createPatientInDb,
@@ -183,7 +183,7 @@ export async function createPatientSafeInDb<TDup = unknown>(
 		};
 	}
 
-	return await withTenantCtx(organizationId, async (tx) => {
+	return await withTenantWriteCtx(organizationId, async (tx) => {
 		const phoneDigits = (input.phone ?? "").replace(/\D/g, "");
 		const phoneKey = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : "";
 		const normalizedName = canonicalizeHomoglyphs(input.fullName ?? "")

@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
-import { db } from "../../db/client.js";
+import { defineTenantMutation } from "../../core/routeFactories.js";
+import { db, type TenantDb } from "../../db/client.js";
 import { onTenantTxCommit, runDetachedInTenantCtx, withSavepoint } from "../../db/rls.js";
 import { denteTelegramBotConfigs, visits } from "../../db/schema.js";
 import {
@@ -259,6 +259,7 @@ export function registerAppointmentStatusRoutes(
 	statusHandler: (
 		request: FastifyRequest<{ Params: AppointmentIdParams }>,
 		reply: FastifyReply,
+		externalCtx?: { organizationId: string; tx: TenantDb },
 	) => Promise<unknown>,
 ) {
 	const authOptions = {
@@ -272,15 +273,17 @@ export function registerAppointmentStatusRoutes(
 		{ method: "PUT" as const, path: "/api/schedule/appointments/:appointmentId/status" },
 		{ method: "PATCH" as const, path: "/api/schedule/appointments/:appointmentId/status" },
 	]) {
-		defineStreamRoute(app, {
+		defineTenantMutation(app, {
 			method: route.method,
 			path: route.path,
 			permission: "schedule.write",
 			authOptions,
-			handler: async ({ request, reply }) =>
+			idempotency: "optional_header",
+			handler: async ({ organizationId, tx, request, reply }) =>
 				statusHandler(
 					request as FastifyRequest<{ Params: AppointmentIdParams }>,
 					reply,
+					{ organizationId, tx },
 				),
 		});
 	}

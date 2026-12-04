@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
-import type { StreamRouteContext } from "../../../core/routeFactories.js";
+import type { TenantQueryContext } from "../../../core/routeFactories.js";
 import { users, visitDiaries, visits } from "../../../db/schema.js";
+import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { auditMedicalAccessFromRequest } from "../../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
 import {
@@ -12,10 +13,11 @@ import { diaryVisitParamsSchema } from "../types.js";
 export async function handleDiaryVisitGet({
 	organizationId: orgId,
 	principal,
+	tx,
 	request: req,
 	reply,
-	runReadTx,
-}: StreamRouteContext): Promise<void> {
+	afterRead,
+}: TenantQueryContext): Promise<void> {
 	const parsedVisitParams = diaryVisitParamsSchema.safeParse(req.params);
 	if (!parsedVisitParams.success) {
 		return reply.code(400).send({
@@ -28,12 +30,14 @@ export async function handleDiaryVisitGet({
 	const staffRole = principal.role ?? null;
 	const evalAccess = evaluateClinicalAccess(staffRole);
 	if (!evalAccess.hasClinicalAccess) {
-		await auditMedicalAccessFromRequest(req, {
-			organizationId: orgId,
-			patientId: "unknown",
-			action: "ACCESS_DENIED_DIARY",
-			diagnosis: "Попытка несанкционированного доступа к дневнику приёма",
-		});
+		afterRead(() =>
+			auditMedicalAccessFromRequest(req, {
+				organizationId: orgId,
+				patientId: "unknown",
+				action: "ACCESS_DENIED_DIARY",
+				diagnosis: "Попытка несанкционированного доступа к дневнику приёма",
+			}),
+		);
 		return reply.code(403).send({
 			error: "PermissionDenied",
 			permission: "clinical.diary.read",
@@ -42,21 +46,11 @@ export async function handleDiaryVisitGet({
 		});
 	}
 
-	const { visitRow, diary } = await runReadTx(async (tx) => {
-		const [loadedVisit] = await tx
-			.select()
-			.from(visits)
-			.where(and(eq(visits.id, visitId), eq(visits.organizationId, orgId)))
-			.limit(1);
-		if (!loadedVisit) {
-			return { visitRow: undefined, diary: undefined };
-		}
-		const [loadedDiary] = await tx
-			.select()
-			.from(visitDiaries)
-			.where(and(eq(visitDiaries.visitId, visitId), eq(visitDiaries.organizationId, orgId)));
-		return { visitRow: loadedVisit, diary: loadedDiary };
-	});
+	const [visitRow] = await tx
+		.select()
+		.from(visits)
+		.where(and(eq(visits.id, visitId), eq(visits.organizationId, orgId)))
+		.limit(1);
 	if (!visitRow) {
 		return reply.code(404).send({
 			error: "VisitNotFound",
@@ -64,12 +58,24 @@ export async function handleDiaryVisitGet({
 		});
 	}
 
-	const autosaveDraft = (((visitRow.draftAutosave as Record<string, unknown> | null)?.draft as Record<string, string | null | undefined> | undefined) ?? {});
-	const fallbackComplaint = visitRow.complaint || autosaveDraft.complaint || "";
-	const fallbackAnamnesis = visitRow.anamnesis || autosaveDraft.anamnesis || "";
-	const fallbackObjectiveStatus = visitRow.objectiveStatus || autosaveDraft.objectiveStatus || "";
-	const fallbackDiagnosis = visitRow.diagnosis || autosaveDraft.diagnosis || "";
-	const fallbackTreatmentPlan = visitRow.treatmentPlan || autosaveDraft.treatmentPlan || "";
+	const [diary] = await tx
+		.select()
+		.from(visitDiaries)
+		.where(and(eq(visitDiaries.visitId, visitId), eq(visitDiaries.organizationId, orgId)));
+
+	const autosaveObj = isPlainRecord(visitRow.draftAutosave)
+		? visitRow.draftAutosave
+		: null;
+	const autosaveDraft = autosaveObj && isPlainRecord(autosaveObj.draft)
+		? autosaveObj.draft
+		: null;
+	const readDraftStr = (key: string): string =>
+		autosaveDraft && typeof autosaveDraft[key] === "string" ? autosaveDraft[key] : "";
+	const fallbackComplaint = visitRow.complaint || readDraftStr("complaint");
+	const fallbackAnamnesis = visitRow.anamnesis || readDraftStr("anamnesis");
+	const fallbackObjectiveStatus = visitRow.objectiveStatus || readDraftStr("objectiveStatus");
+	const fallbackDiagnosis = visitRow.diagnosis || readDraftStr("diagnosis");
+	const fallbackTreatmentPlan = visitRow.treatmentPlan || readDraftStr("treatmentPlan");
 
 	if (!diary) {
 		if (fallbackAnamnesis || fallbackObjectiveStatus || fallbackDiagnosis || fallbackTreatmentPlan || fallbackComplaint) {
@@ -87,24 +93,24 @@ export async function handleDiaryVisitGet({
 		return reply.send({ diary: null });
 	}
 
-	await auditMedicalAccessFromRequest(req, {
-		organizationId: orgId,
-		patientId: visitRow.patientId ?? diary.patientId,
-		action: "VIEW_CLINICAL_DIARY",
-		diagnosis: diary.diagnosisIcd10 ? `${diary.diagnosisIcd10} (${diary.diagnosisTooth ? `зуб ${diary.diagnosisTooth}` : "без зуба"})` : "Дневник приёма",
-	});
+	afterRead(() =>
+		auditMedicalAccessFromRequest(req, {
+			organizationId: orgId,
+			patientId: visitRow.patientId ?? diary.patientId,
+			action: "VIEW_CLINICAL_DIARY",
+			diagnosis: diary.diagnosisIcd10 ? `${diary.diagnosisIcd10} (${diary.diagnosisTooth ? `зуб ${diary.diagnosisTooth}` : "без зуба"})` : "Дневник приёма",
+		}),
+	);
 
 	const signingUserId = diary.doctorId ?? diary.lockedByUserId ?? diary.authorId ?? diary.draftAuthorId ?? null;
 	let doctorFullName: string | null = null;
 	let doctorSpecialty: string | null = null;
 	if (typeof signingUserId === "string" && signingUserId.length > 0) {
-		const [docUser] = await runReadTx((tx) =>
-			tx
-				.select({ fullName: users.fullName, specialties: users.specialties })
-				.from(users)
-				.where(and(eq(users.id, signingUserId), eq(users.organizationId, orgId)))
-				.limit(1),
-		);
+		const [docUser] = await tx
+			.select({ fullName: users.fullName, specialties: users.specialties })
+			.from(users)
+			.where(and(eq(users.id, signingUserId), eq(users.organizationId, orgId)))
+			.limit(1);
 		if (docUser) {
 			doctorFullName = typeof docUser.fullName === "string" && docUser.fullName.trim() ? docUser.fullName.trim() : null;
 			doctorSpecialty = formatDoctorSpecialtyLabel(docUser.specialties);

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { handleDiaryRevisionsGet } from "./revisions/diaryRevisionsGetHandler.js";
 import { handleDiaryRevisePost } from "./revisions/diaryReviseHandler.js";
 import {
@@ -9,7 +9,7 @@ import {
 } from "./types.js";
 
 export function registerDiaryRevisionRoutes(app: FastifyInstance): void {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/diaries/:id/revisions",
 		permission: "clinical.read",
@@ -23,7 +23,7 @@ export function registerDiaryRevisionRoutes(app: FastifyInstance): void {
 		},
 		handler: async (ctx) => handleDiaryRevisionsGet(ctx),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/diaries/:id/revise",
 		permission: {
@@ -48,6 +48,7 @@ export function registerDiaryRevisionRoutes(app: FastifyInstance): void {
 				message: DIARY_CLINIC_UNKNOWN_REVISE_MESSAGE,
 			},
 		},
+		idempotency: "optional_header",
 		handler: async (ctx) => handleDiaryRevisePost(ctx),
 	});
 }

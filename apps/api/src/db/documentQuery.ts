@@ -19,7 +19,7 @@ import { getPaymentsByPatientIdInDb } from "./billing/index.js";
 import type { TenantDb } from "./client.js";
 import { getTreatmentPlanItemsForPatient } from "./clinicalQuery.js";
 import { getServiceCatalogForOrganization } from "./pricelistQuery.js";
-import { withTenantCtx } from "./rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "./rls.js";
 import * as schema from "./schema.js";
 import { getClinicSettingsFromDb } from "./settingsQuery.js";
 
@@ -161,7 +161,7 @@ export async function getDocumentsByPatientId(
 			.orderBy(desc(schema.generatedDocuments.createdAt));
 		return records.map(mapDocument);
 	};
-	return tx ? run(tx) : withTenantCtx(organizationId, run);
+	return tx ? run(tx) : withTenantReadCtx(organizationId, run);
 }
 
 const UUID_REGEX =
@@ -188,7 +188,7 @@ export async function getDocumentById(
 			);
 		return record ? mapDocument(record) : null;
 	};
-	return tx ? run(tx) : withTenantCtx(organizationId, run);
+	return tx ? run(tx) : withTenantReadCtx(organizationId, run);
 }
 
 const documentTitles: Record<string, string> = {
@@ -295,7 +295,7 @@ export async function createGeneratedDocumentInDb(
 
 		return mapDocument(record);
 	};
-	return input.tx ? run(input.tx) : withTenantCtx(organizationId, run);
+	return input.tx ? run(input.tx) : withTenantWriteCtx(organizationId, run);
 }
 
 const signerUserIdSchema = z.string().uuid();
@@ -463,7 +463,7 @@ export async function issueGeneratedDocumentInDb(
 
 		return mapDocument(updated);
 	};
-	return options.tx ? run(options.tx) : withTenantCtx(organizationId, run);
+	return options.tx ? run(options.tx) : withTenantWriteCtx(organizationId, run);
 }
 
 export async function voidGeneratedDocumentInDb(
@@ -530,7 +530,7 @@ export async function voidGeneratedDocumentInDb(
 
 		return mapDocument(updated);
 	};
-	return options.tx ? run(options.tx) : withTenantCtx(organizationId, run);
+	return options.tx ? run(options.tx) : withTenantWriteCtx(organizationId, run);
 }
 
 export async function storeTaxXmlSnapshotInDb(
@@ -560,7 +560,7 @@ export async function storeTaxXmlSnapshotInDb(
 			.returning();
 		return doc ? mapDocument(doc) : null;
 	};
-	return tx ? run(tx) : withTenantCtx(organizationId, run);
+	return tx ? run(tx) : withTenantWriteCtx(organizationId, run);
 }
 
 export function treatmentItemRubAmounts(item: {

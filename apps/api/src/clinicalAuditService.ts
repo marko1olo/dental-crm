@@ -6,7 +6,7 @@
  */
 import type { FastifyRequest } from "fastify";
 import type { TenantDb } from "./db/client.js";
-import { withTenantCtx } from "./db/rls.js";
+import { withTenantWriteCtx } from "./db/rls.js";
 import { clinicalAuditLogs } from "./db/schema.js";
 import { createApiLogger, safeLogError } from "./observability/logger.js";
 
@@ -83,7 +83,7 @@ async function writeClinicalAuditLog(input: ClinicalAuditInput): Promise<void> {
 			await input.tx.insert(clinicalAuditLogs).values(values);
 			return;
 		}
-		await withTenantCtx(input.organizationId, async (tx) => {
+		await withTenantWriteCtx(input.organizationId, async (tx) => {
 			await tx.insert(clinicalAuditLogs).values(values);
 		});
 	} catch (err) {

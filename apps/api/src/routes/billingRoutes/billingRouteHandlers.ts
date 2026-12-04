@@ -1,5 +1,7 @@
+import { createPaymentSchema } from "@dental/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { z } from "zod";
+import { defineStreamRoute, defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { handleCashRefund } from "../cashbox/cashboxRefundRoutes.js";
 import {
 	handleFiscalQueueList,
@@ -37,27 +39,36 @@ const BILLING_AUTH_OPTIONS = {
 	allowAdminSecretBypass: true,
 } as const;
 
+const billingInvoiceParamsSchema = z
+	.object({
+		id: z.string().uuid("Некорректный идентификатор счёта (ожидается UUID)."),
+	})
+	.strict();
+
 export async function registerBillingRoutes(app: FastifyInstance): Promise<void> {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/billing/payments",
 		permission: "finance.read",
 		authOptions: BILLING_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => handleGetBillingPayments(request, reply),
+		handler: async ({ organizationId, tx, request, reply }) =>
+			handleGetBillingPayments(request, reply, { organizationId, tx }),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/payments",
 		permission: "finance.read",
 		authOptions: BILLING_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => handleGetBillingPayments(request, reply),
+		handler: async ({ organizationId, tx, request, reply }) =>
+			handleGetBillingPayments(request, reply, { organizationId, tx }),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/billing/invoices",
 		permission: "finance.read",
 		authOptions: BILLING_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => handleGetBillingInvoices(request, reply),
+		handler: async ({ organizationId, tx, request, reply }) =>
+			handleGetBillingInvoices(request, reply, { organizationId, tx }),
 	});
 
 	for (const path of [
@@ -67,13 +78,16 @@ export async function registerBillingRoutes(app: FastifyInstance): Promise<void>
 		"/api/v1/billing/payments",
 		"/api/v1/finance/payments",
 	]) {
-		defineStreamRoute(app, {
+		defineTenantMutation(app, {
 			method: "POST",
 			path,
 			permission: "finance.write",
 			authOptions: BILLING_AUTH_OPTIONS,
-			schema: billingPaymentMutationSchema,
-			handler: async ({ request, reply }) => handleCreatePayment(request, reply),
+			idempotency: "optional_header",
+			bodySchema: createPaymentSchema,
+			validationErrorCode: "BillingValidationError",
+			handler: async ({ organizationId, tx, request, reply }) =>
+				handleCreatePayment(request, reply, undefined, { organizationId, tx }),
 		});
 	}
 
@@ -84,22 +98,27 @@ export async function registerBillingRoutes(app: FastifyInstance): Promise<void>
 		"/api/invoices/:id/payments",
 		"/api/v1/billing/invoices/:id/payments",
 	]) {
-		defineStreamRoute(app, {
+		defineTenantMutation(app, {
 			method: "POST",
 			path,
 			permission: "finance.write",
 			authOptions: BILLING_AUTH_OPTIONS,
-			schema: billingPaymentMutationSchema,
-			handler: async ({ request, reply }) => invoicePayHandler(request, reply),
+			idempotency: "optional_header",
+			paramsSchema: billingInvoiceParamsSchema,
+			validationErrorCode: "BillingValidationError",
+			validationErrorMessage: "Некорректный идентификатор счёта (ожидается UUID).",
+			handler: async ({ organizationId, tx, request, reply }) =>
+				invoicePayHandler(request, reply, { organizationId, tx }),
 		});
 	}
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/billing/fiscal-queue/pending",
 		permission: "finance.read",
 		authOptions: BILLING_AUTH_OPTIONS,
-		handler: async ({ request, reply }) => handleFiscalQueueList(request, reply),
+		handler: async ({ organizationId, tx, request, reply }) =>
+			handleFiscalQueueList(request, reply, { organizationId, tx }),
 	});
 	defineStreamRoute(app, {
 		method: "POST",

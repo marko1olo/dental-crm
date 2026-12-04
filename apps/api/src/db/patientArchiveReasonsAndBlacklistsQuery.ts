@@ -1,6 +1,6 @@
 import { and, eq, or } from "drizzle-orm";
 import { db } from "./client.js";
-import { withTenantCtx, type TenantDb } from "./rls.js";
+import { withTenantWriteCtx, type TenantDb } from "./rls.js";
 import { patientArchiveReasonsAndBlacklists, patients } from "./schema.js";
 import {
 	nameFuzzySimilarity,
@@ -262,7 +262,7 @@ export async function setPatientArchiveStatusInDb(
 	if (txOrDb) {
 		await execute(txOrDb);
 	} else {
-		await withTenantCtx(orgId, async (ctxTx) => {
+		await withTenantWriteCtx(orgId, async (ctxTx) => {
 			await execute(ctxTx);
 		});
 	}

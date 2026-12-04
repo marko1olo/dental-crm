@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute, defineTenantQuery, type TenantStreamHandlerContext } from "../../core/routeFactories.js";
+import { defineTenantMutation, defineTenantQuery, type TenantMutationContext } from "../../core/routeFactories.js";
 import { ClinicalTaskOwnershipError } from "../../db/clinicalTasksQuery.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import {
@@ -45,12 +45,13 @@ export async function registerClinicalTreatmentRoutes(app: FastifyInstance) {
 	/**
 	 * Завершение клинического этапа и передача пациента следующему врачу.
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/clinical/phase-completions",
 		permission: "clinical.write",
 		authOptions: CLINICAL_TREATMENT_AUTH,
-		handler: async ({ principal, organizationId: orgId, runWriteTx, request, reply }) => {
+		idempotency: "optional_header",
+		handler: async ({ principal, organizationId: orgId, tx, request, reply }) => {
 			const staffRole = principal?.role ?? resolveClinicalStaffRole(request);
 			const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
 			if (!evalAccess.hasClinicalAccess) {
@@ -83,15 +84,17 @@ export async function registerClinicalTreatmentRoutes(app: FastifyInstance) {
 			} = parsed.data;
 
 			try {
-				const task = await runWriteTx(() =>
-					new ClinicalRouter().handlePhaseCompletion(orgId, {
+				const task = await new ClinicalRouter().handlePhaseCompletion(
+					orgId,
+					{
 						patientId,
 						completedPhaseCode,
 						notes: notes ?? null,
 						toothCodes,
 						treatmentPlanId: treatmentPlanId ?? null,
 						assignedDoctorId: assignedDoctorId ?? null,
-					}),
+					},
+					tx,
 				);
 				if (!task) {
 					return reply.code(400).send({
@@ -114,12 +117,12 @@ export async function registerClinicalTreatmentRoutes(app: FastifyInstance) {
 	});
 
 	/** Задачи, созданные передачей между этапами. Это то, что видит следующий врач, открывая карту. */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/clinical/tasks",
 		permission: "clinical.read",
 		authOptions: CLINICAL_TREATMENT_AUTH,
-		handler: async ({ principal, organizationId: orgId, runReadTx, request, reply }) => {
+		handler: async ({ principal, organizationId: orgId, tx, request, reply }) => {
 			try {
 				const staffRole = principal?.role ?? request.user?.role ?? null;
 				const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
@@ -142,9 +145,7 @@ export async function registerClinicalTreatmentRoutes(app: FastifyInstance) {
 					});
 				}
 				const { patientId } = parsedQuery.data;
-				const tasks = await runReadTx(() =>
-					new ClinicalRouter().listTasks(orgId, patientId),
-				);
+				const tasks = await new ClinicalRouter().listTasks(orgId, patientId, tx);
 				return reply.code(200).send(tasks);
 			} catch (error: unknown) {
 				request.log.error(error);
@@ -159,10 +160,10 @@ export async function registerClinicalTreatmentRoutes(app: FastifyInstance) {
 	const handleClinicalTaskStatusUpdate = async ({
 		principal,
 		organizationId: orgId,
-		runWriteTx,
+		tx,
 		request,
 		reply,
-	}: TenantStreamHandlerContext) => {
+	}: TenantMutationContext) => {
 		const staffRole = principal?.role ?? resolveClinicalStaffRole(request);
 		const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
 		if (!evalAccess.hasClinicalAccess) {
@@ -198,12 +199,11 @@ export async function registerClinicalTreatmentRoutes(app: FastifyInstance) {
 		const { status } = parsedBody.data;
 
 		try {
-			const updated = await runWriteTx(() =>
-				new ClinicalRouter().updateTaskStatus(
-					orgId,
-					taskId,
-					status,
-				),
+			const updated = await new ClinicalRouter().updateTaskStatus(
+				orgId,
+				taskId,
+				status,
+				tx,
 			);
 			if (!updated) {
 				return reply.code(404).send({
@@ -221,18 +221,20 @@ export async function registerClinicalTreatmentRoutes(app: FastifyInstance) {
 		}
 	};
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PATCH",
 		path: "/api/clinical/tasks/:taskId",
 		permission: "clinical.write",
 		authOptions: CLINICAL_TREATMENT_AUTH,
+		idempotency: "optional_header",
 		handler: handleClinicalTaskStatusUpdate,
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/clinical/tasks/:taskId",
 		permission: "clinical.write",
 		authOptions: CLINICAL_TREATMENT_AUTH,
+		idempotency: "optional_header",
 		handler: handleClinicalTaskStatusUpdate,
 	});
 

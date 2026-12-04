@@ -1,8 +1,9 @@
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute, type StreamRouteContext } from "../../core/routeFactories.js";
+import { defineTenantQuery, type TenantQueryContext } from "../../core/routeFactories.js";
 import { patientImplantInstallations } from "../../db/schema.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { auditMedicalAccessFromRequest } from "../../security/medicalAuditTrail.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 
@@ -29,13 +30,14 @@ function mapInstallationRow(
 	let parsedNotes: Record<string, unknown> = {};
 	try {
 		if (inst.notes && inst.notes.startsWith("{")) {
-			parsedNotes = JSON.parse(inst.notes);
+			const rawParsed: unknown = JSON.parse(inst.notes);
+			parsedNotes = isPlainRecord(rawParsed) ? rawParsed : {};
 		}
 	} catch (err) {
 		logError?.(err);
 	}
 
-	const rawFinancials = (inst.financialsJsonb as Record<string, unknown> | null) ?? null;
+	const rawFinancials = isPlainRecord(inst.financialsJsonb) ? inst.financialsJsonb : null;
 	const financials =
 		rawFinancials && "financials" in rawFinancials
 			? rawFinancials.financials
@@ -61,12 +63,12 @@ function mapInstallationRow(
 }
 
 export function registerPatientImplantsRoute(app: FastifyInstance) {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/clinical/implants/patient/:patientId",
 		permission: "clinical.read",
 		authOptions: { allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
-		handler: async ({ organizationId: orgId, principal, request, reply, runReadTx }) => {
+		handler: async ({ organizationId: orgId, principal, tx, request, reply, afterRead }) => {
 			const staffRole = principal.role ?? null;
 			const evalAccess = evaluateClinicalAccess(staffRole);
 			if (!evalAccess.hasClinicalAccess) {
@@ -87,31 +89,31 @@ export function registerPatientImplantsRoute(app: FastifyInstance) {
 			}
 			const { patientId } = parsedParams.data;
 
-			const rawInstallations = await runReadTx(async (tx) =>
-				tx
-					.select()
-					.from(patientImplantInstallations)
-					.where(and(eq(patientImplantInstallations.patientId, patientId), eq(patientImplantInstallations.organizationId, orgId)))
-					.orderBy(desc(patientImplantInstallations.installedAt)),
-			);
+			const rawInstallations = await tx
+				.select()
+				.from(patientImplantInstallations)
+				.where(and(eq(patientImplantInstallations.patientId, patientId), eq(patientImplantInstallations.organizationId, orgId)))
+				.orderBy(desc(patientImplantInstallations.installedAt));
 
 			const installations = rawInstallations.map((inst) =>
 				mapInstallationRow(inst, (err) => request.log.warn({ err, installationId: inst.id }, "[patientImplantsRoute] Failed to parse legacy JSON notes")),
 			);
 
-			await auditMedicalAccessFromRequest(request, {
-				organizationId: orgId,
-				patientId,
-				action: "VIEW_IMPLANT_PASSPORT",
-				diagnosis: "Имплантологический паспорт",
-			});
+			afterRead(() =>
+				auditMedicalAccessFromRequest(request, {
+					organizationId: orgId,
+					patientId,
+					action: "VIEW_IMPLANT_PASSPORT",
+					diagnosis: "Имплантологический паспорт",
+				}),
+			);
 
 			return reply.send({ success: true, installations });
 		},
 	});
 
 	const handleSurgeryImplantsQuery = async (
-		{ organizationId: orgId, principal, request, reply, runReadTx }: StreamRouteContext,
+		{ organizationId: orgId, principal, tx, request, reply, afterRead }: TenantQueryContext,
 		explicitPatientId?: string,
 	) => {
 		const staffRole = principal.role ?? null;
@@ -169,26 +171,26 @@ export function registerPatientImplantsRoute(app: FastifyInstance) {
 
 		const limit = query.limit ?? 50;
 
-		const rawInstallations = await runReadTx(async (tx) =>
-			tx
-				.select()
-				.from(patientImplantInstallations)
-				.where(and(...conditions))
-				.orderBy(desc(patientImplantInstallations.installedAt))
-				.limit(limit),
-		);
+		const rawInstallations = await tx
+			.select()
+			.from(patientImplantInstallations)
+			.where(and(...conditions))
+			.orderBy(desc(patientImplantInstallations.installedAt))
+			.limit(limit);
 
 		const installations = rawInstallations.map((inst) =>
 			mapInstallationRow(inst, (err) => request.log.warn({ err, installationId: inst.id }, "[patientImplantsRoute] Failed to parse legacy JSON notes")),
 		);
 
 		if (effectivePatientId) {
-			await auditMedicalAccessFromRequest(request, {
-				organizationId: orgId,
-				patientId: effectivePatientId,
-				action: "VIEW_IMPLANT_PASSPORT",
-				diagnosis: "Имплантологический паспорт",
-			});
+			afterRead(() =>
+				auditMedicalAccessFromRequest(request, {
+					organizationId: orgId,
+					patientId: effectivePatientId,
+					action: "VIEW_IMPLANT_PASSPORT",
+					diagnosis: "Имплантологический паспорт",
+				}),
+			);
 		}
 
 		return reply.send({
@@ -199,7 +201,7 @@ export function registerPatientImplantsRoute(app: FastifyInstance) {
 		});
 	};
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/clinical/implants",
 		permission: "clinical.read",

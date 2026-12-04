@@ -13,7 +13,7 @@ import {
 import { recordAuditEventInDb } from "../../../db/auditQuery.js";
 import { findPaymentByClientMutationIdInDb } from "../../../db/billingQuery.js";
 import { narrowTaxDeductionCode } from "../../../db/billing/types.js";
-import { withSavepoint, withTenantWriteCtx } from "../../../db/rls.js";
+import { withSavepoint, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import { payments } from "../../../db/schema.js";
 import { processCashboxPayment } from "../../../routes/cashbox/cashboxPaymentProcessor.js";
 import { getRequestIdentity } from "../../../security/identity.js";
@@ -144,14 +144,17 @@ export async function handleCreatePayment(
 	request: FastifyRequest,
 	reply: FastifyReply,
 	overrideBody?: Record<string, unknown>,
+	externalCtx?: { organizationId: string; tx: TenantDb },
 ) {
-	if (!(await requireClinicalMutationAccess(request, reply, "billing payment create"))) {
-		if (reply.sent) return reply;
-		return reply;
-	}
-	if (!enforcePermissionWhenStaffKnown(request, reply, "finance.write")) {
-		if (reply.sent) return reply;
-		return reply;
+	if (!externalCtx) {
+		if (!(await requireClinicalMutationAccess(request, reply, "billing payment create"))) {
+			if (reply.sent) return reply;
+			return reply;
+		}
+		if (!enforcePermissionWhenStaffKnown(request, reply, "finance.write")) {
+			if (reply.sent) return reply;
+			return reply;
+		}
 	}
 	const parsedInput = createPaymentSchema.safeParse(overrideBody ?? request.body);
 	if (!parsedInput.success) {
@@ -160,7 +163,9 @@ export async function handleCreatePayment(
 			message: paymentValidationDetail(parsedInput.error.issues),
 		});
 	}
-	const orgId = await requireResolvedOrganizationId(request, reply, "billing payment create");
+	const orgId =
+		externalCtx?.organizationId ??
+		(await requireResolvedOrganizationId(request, reply, "billing payment create"));
 	if (reply.sent) return reply;
 	if (!orgId) return reply;
 
@@ -179,7 +184,11 @@ export async function handleCreatePayment(
 		});
 	}
 	const input: CreatePaymentInput = { ...rawInput, clientMutationId: effectiveMutationId };
-	const existingPayment = await findPaymentByClientMutationIdInDb(orgId, input.clientMutationId);
+	const existingPayment = await findPaymentByClientMutationIdInDb(
+		orgId,
+		input.clientMutationId,
+		externalCtx?.tx,
+	);
 	if (existingPayment?.patientId) {
 		if (!paymentRetryMatchesExisting(existingPayment, input)) {
 			return sendBillingPaymentScopeError(
@@ -193,19 +202,23 @@ export async function handleCreatePayment(
 		return reply.code(200).send(paymentSchema.parse(existingPayment));
 	}
 
-	const preflight = await preflightValidatePaymentEntities(orgId, input, reply);
+	const preflight = await preflightValidatePaymentEntities(
+		orgId,
+		input,
+		reply,
+		externalCtx?.tx,
+	);
 	if (!preflight.ok) return reply;
 	const paymentInput = preflight.paymentInput;
 
-	try {
-		const txBundle = await withTenantWriteCtx(orgId, async (tx) => {
-			const cashboxResult = await processCashboxPayment(
-				orgId,
-				buildCashboxPaymentPayload(paymentInput, effectiveMutationId),
-				effectiveMutationId,
-				request.log,
-				tx,
-			);
+	const runCreateTx = async (tx: TenantDb) => {
+		const cashboxResult = await processCashboxPayment(
+			orgId,
+			buildCashboxPaymentPayload(paymentInput, effectiveMutationId),
+			effectiveMutationId,
+			request.log,
+			tx,
+		);
 
 			if (cashboxResult.statusCode !== 200) {
 				return { kind: "error" as const, cashboxResult };
@@ -254,7 +267,12 @@ export async function handleCreatePayment(
 			}
 
 			return { kind: "ok" as const, paymentRow, resultData };
-		});
+	};
+
+	try {
+		const txBundle = externalCtx
+			? await runCreateTx(externalCtx.tx)
+			: await withTenantWriteCtx(orgId, runCreateTx);
 
 		if (txBundle.kind === "error") {
 			return reply.code(txBundle.cashboxResult.statusCode).send(txBundle.cashboxResult.body);
@@ -305,6 +323,6 @@ export async function handleCreatePayment(
 		}
 		return reply.code(201).send(paymentSchema.parse(formattedPayment));
 	} catch (error) {
-		return handlePaymentCreationError(error, orgId, paymentInput, reply);
+		return handlePaymentCreationError(error, orgId, paymentInput, reply, externalCtx?.tx);
 	}
 }

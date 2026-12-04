@@ -1,5 +1,6 @@
 import { type CreatePaymentInput, paymentSchema } from "@dental/shared";
 import type { FastifyReply } from "fastify";
+import type { TenantDb } from "../../../db/client.js";
 import {
 	BillingOverpaymentError,
 	findPaymentByClientMutationIdInDb,
@@ -15,6 +16,7 @@ export async function handlePaymentCreationError(
 	orgId: string,
 	paymentInput: CreatePaymentInput,
 	reply: FastifyReply,
+	tx?: TenantDb,
 ) {
 	if (
 		error &&
@@ -52,6 +54,7 @@ export async function handlePaymentCreationError(
 		const alreadyStored = await findPaymentByClientMutationIdInDb(
 			orgId,
 			paymentInput.clientMutationId,
+			tx,
 		);
 		if (alreadyStored) {
 			if (

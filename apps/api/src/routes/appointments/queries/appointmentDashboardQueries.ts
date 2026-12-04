@@ -1,6 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { db } from "../../../db/client.js";
+import { db, type TenantDb } from "../../../db/client.js";
 import { getDashboardFromDb } from "../../../db/dashboardQuery.js";
 import {
 	appointments,
@@ -88,10 +88,11 @@ export async function sendDashboardResponseAfterCreate(
 	orgId: string,
 	appointmentId: string,
 	createdRecord?: unknown,
+	tx?: TenantDb,
 ) {
 	let dashboard: Awaited<ReturnType<typeof getDashboardFromDb>> | null = null;
 	try {
-		dashboard = await getDashboardFromDb(orgId);
+		dashboard = await getDashboardFromDb(orgId, tx);
 	} catch (dashErr) {
 		request.log.error(
 			{ err: dashErr, appointmentId, orgId },
@@ -130,10 +131,11 @@ export async function buildDashboardResponseAfterUpdate(
 	orgId: string,
 	appointmentId: string,
 	updatedRecord?: unknown,
+	tx?: TenantDb,
 ) {
 	let dashboard: Awaited<ReturnType<typeof getDashboardFromDb>> | null = null;
 	try {
-		dashboard = await getDashboardFromDb(orgId);
+		dashboard = await getDashboardFromDb(orgId, tx);
 	} catch (dashErr) {
 		request.log.error(
 			{ err: dashErr, appointmentId, orgId },
@@ -169,10 +171,11 @@ export async function fetchDashboardAfterNextStage(
 	request: FastifyRequest,
 	orgId: string,
 	appointmentId: string,
+	tx?: TenantDb,
 ) {
 	let dashboard: Awaited<ReturnType<typeof getDashboardFromDb>> | null = null;
 	try {
-		dashboard = await getDashboardFromDb(orgId);
+		dashboard = await getDashboardFromDb(orgId, tx);
 	} catch (dashErr) {
 		request.log.error(
 			{ err: dashErr, appointmentId, orgId },

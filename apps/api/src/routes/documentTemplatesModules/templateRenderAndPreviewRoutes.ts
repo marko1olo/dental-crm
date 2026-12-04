@@ -8,7 +8,8 @@ import {
 } from "@dental/shared";
 import { type SQL, and, eq, isNull, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineTenantQuery } from "../../core/routeFactories.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import {
 	appointments,
 	documentTemplates,
@@ -37,12 +38,12 @@ export async function registerTemplateRenderAndPreviewRoutes(
 	 * POST /api/document-templates/:id/render
 	 * Рендеринг готового HTML бланка с подстановкой реальных данных пациента/визита
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/document-templates/:id/render",
 		permission: { anyOf: ["clinical.read", "patients.read"] },
 		authOptions: { allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
-		handler: async ({ organizationId, request, reply, runReadTx }) => {
+		handler: async ({ organizationId, tx, request, reply }) => {
 			const rawParams = request.params;
 			const rawId =
 				typeof rawParams === "object" && rawParams !== null && "id" in rawParams && typeof rawParams.id === "string"
@@ -66,55 +67,46 @@ export async function registerTemplateRenderAndPreviewRoutes(
 			}
 			const body = parseResult.data;
 
-			return await runReadTx(async (tx) => {
-				let org: typeof organizations.$inferSelect | undefined;
-				if (UUID_REGEX.test(organizationId)) {
-					const [foundOrg] = await tx
-						.select()
-						.from(organizations)
-						.where(eq(organizations.id, organizationId))
-						.limit(1);
-					org = foundOrg;
-				}
+			let org: typeof organizations.$inferSelect | undefined;
+			if (UUID_REGEX.test(organizationId)) {
+				const [foundOrg] = await tx
+					.select()
+					.from(organizations)
+					.where(eq(organizations.id, organizationId))
+					.limit(1);
+				org = foundOrg;
+			}
 
-				interface ClinicOverride {
-					name?: string;
-					inn?: string;
-					kpp?: string;
-					address?: string;
-					phone?: string;
-					licenseNumber?: string;
-				}
-				const rawClinicOverride = body.overrides?.clinic;
-				const clinicOverride: ClinicOverride =
-					typeof rawClinicOverride === "object" && rawClinicOverride !== null
-						? (rawClinicOverride as ClinicOverride)
-						: {};
+			const rawClinicOverride = isPlainRecord(body.overrides?.clinic)
+				? body.overrides.clinic
+				: null;
+			const readStr = (rec: Record<string, unknown> | null, key: string): string =>
+				rec && typeof rec[key] === "string" ? rec[key] : "";
 
-				type RenderOrgContext = Pick<
-					typeof organizations.$inferSelect,
-					| "id"
-					| "name"
-					| "inn"
-					| "kpp"
-					| "legalAddress"
-					| "email"
-					| "medicalLicenseNumber"
-					| "medicalLicenseIssuedAt"
-					| "medicalLicenseIssuer"
-				>;
+			type RenderOrgContext = Pick<
+				typeof organizations.$inferSelect,
+				| "id"
+				| "name"
+				| "inn"
+				| "kpp"
+				| "legalAddress"
+				| "email"
+				| "medicalLicenseNumber"
+				| "medicalLicenseIssuedAt"
+				| "medicalLicenseIssuer"
+			>;
 
-				const currentOrg: RenderOrgContext = org ?? {
-					id: organizationId,
-					name: clinicOverride.name || "Стоматологическая клиника",
-					inn: clinicOverride.inn || "",
-					kpp: clinicOverride.kpp || "",
-					legalAddress: clinicOverride.address || "",
-					email: clinicOverride.phone || "",
-					medicalLicenseNumber: clinicOverride.licenseNumber || "",
-					medicalLicenseIssuedAt: "",
-					medicalLicenseIssuer: "Департамент здравоохранения",
-				};
+			const currentOrg: RenderOrgContext = org ?? {
+				id: organizationId,
+				name: readStr(rawClinicOverride, "name") || "Стоматологическая клиника",
+				inn: readStr(rawClinicOverride, "inn"),
+				kpp: readStr(rawClinicOverride, "kpp"),
+				legalAddress: readStr(rawClinicOverride, "address"),
+				email: readStr(rawClinicOverride, "phone"),
+				medicalLicenseNumber: readStr(rawClinicOverride, "licenseNumber"),
+				medicalLicenseIssuedAt: "",
+				medicalLicenseIssuer: "Департамент здравоохранения",
+			};
 
 				// 2. Поиск шаблона с учетом изоляции тенанта (системные либо принадлежащие данной клинике)
 				const templateConditions: SQL[] = [];
@@ -196,10 +188,9 @@ export async function registerTemplateRenderAndPreviewRoutes(
 							adminProfile?.identityDocument,
 						);
 
-						const adminProfileRecord =
-							adminProfile && typeof adminProfile === "object"
-								? (adminProfile as Record<string, unknown>)
-								: null;
+						const adminProfileRecord = isPlainRecord(adminProfile)
+							? adminProfile
+							: null;
 
 						patientContextData = {
 							id: patientRecord.id,
@@ -566,7 +557,6 @@ export async function registerTemplateRenderAndPreviewRoutes(
 					variablesCount: Object.keys(appliedVariables).length,
 					appliedVariables,
 				});
-			});
 		},
 	});
 }

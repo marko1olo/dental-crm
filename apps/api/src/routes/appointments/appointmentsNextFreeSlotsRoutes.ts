@@ -2,7 +2,8 @@ import { formatDateKeyInTimeZone, shiftCalendarDay } from "@dental/shared";
 import { and, asc, eq, gt, lt, ne } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { withTenantReadCtx } from "../../db/rls.js";
+import { type TenantDb, withTenantReadCtx } from "../../db/rls.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { requireOrganizationId } from "../../security/identity.js";
 import {
 	appointments,
@@ -170,6 +171,7 @@ export async function handleGetNextFreeSlots(
 	request: FastifyRequest,
 	reply: FastifyReply,
 	resolvedOrgId?: string,
+	externalTx?: TenantDb,
 ) {
 	const orgId = resolvedOrgId ?? requireOrganizationId(request, reply);
 	if (!orgId) return reply;
@@ -195,7 +197,7 @@ export async function handleGetNextFreeSlots(
 		});
 	}
 
-	const outcome = await withTenantReadCtx(orgId, async (tx) => {
+	const runQuery = async (tx: TenantDb) => {
 		const [doctor] = await tx
 			.select({
 				id: users.id,
@@ -324,19 +326,20 @@ export async function handleGetNextFreeSlots(
 			}
 
 			if (Array.isArray(doctor.workingHours)) {
-				interface WorkingHourItem {
-					weekday?: number;
-					enabled?: boolean;
-					start?: string;
-					end?: string;
-				}
-				const dayConf = (doctor.workingHours as WorkingHourItem[]).find(
-					(d) => d && typeof d === "object" && d.weekday === dayOfWeek,
+				const dayConf = doctor.workingHours.find(
+					(d): d is Record<string, unknown> =>
+						isPlainRecord(d) && d.weekday === dayOfWeek,
 				);
 				if (dayConf) {
 					if (!dayConf.enabled) return [];
-					const sMin = parseHhMmToMinutes(dayConf.start) ?? 9 * 60;
-					const eMin = parseHhMmToMinutes(dayConf.end) ?? 20 * 60;
+					const sMin =
+						parseHhMmToMinutes(
+							typeof dayConf.start === "string" ? dayConf.start : undefined,
+						) ?? 9 * 60;
+					const eMin =
+						parseHhMmToMinutes(
+							typeof dayConf.end === "string" ? dayConf.end : undefined,
+						) ?? 20 * 60;
 					return eMin > sMin ? [{ startMin: sMin, endMin: eMin, preferredChairId: null }] : [];
 				}
 			}
@@ -486,7 +489,11 @@ export async function handleGetNextFreeSlots(
 			doctorName: doctor.fullName,
 			slots: foundSlots,
 		};
-	});
+	};
+
+	const outcome = externalTx
+		? await runQuery(externalTx)
+		: await withTenantReadCtx(orgId, runQuery);
 
 	if (outcome.kind === "doctor_not_found") {
 		return reply.code(404).send({

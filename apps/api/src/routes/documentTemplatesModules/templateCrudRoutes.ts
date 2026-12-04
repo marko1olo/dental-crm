@@ -1,6 +1,6 @@
 import { type SQL, and, asc, eq, ilike, isNull, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineTenantQuery } from "../../core/routeFactories.js";
 import {
 	documentTemplateCategories,
 	documentTemplates,
@@ -31,22 +31,20 @@ export async function registerTemplateCrudRoutes(
 	 * GET /api/document-templates/variables
 	 * Реестр доступных 74+ токенов подстановки для редактора шаблонов
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/document-templates/variables",
 		permission: { anyOf: ["clinical.read", "patients.read"] },
 		authOptions: DOC_TEMPLATES_READ_AUTH,
-		handler: async ({ reply, runReadTx }) => {
+		handler: async ({ tx, reply }) => {
 			// Чтение переменных из базы под tenant context
-			const dbVariables = await runReadTx(async (tx) =>
-				tx
-					.select()
-					.from(documentTemplateVariables)
-					.orderBy(
-						asc(documentTemplateVariables.domain),
-						asc(documentTemplateVariables.name),
-					),
-			);
+			const dbVariables = await tx
+				.select()
+				.from(documentTemplateVariables)
+				.orderBy(
+					asc(documentTemplateVariables.domain),
+					asc(documentTemplateVariables.name),
+				);
 
 			const list =
 				dbVariables.length > 0 ? dbVariables : ALL_DOCUMENT_TEMPLATE_VARIABLES;
@@ -78,12 +76,12 @@ export async function registerTemplateCrudRoutes(
 	 * GET /api/document-templates
 	 * Каталог шаблонов с группировкой по 10 рубрикaм Минздрава РФ
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/document-templates",
 		permission: { anyOf: ["clinical.read", "patients.read"] },
 		authOptions: DOC_TEMPLATES_READ_AUTH,
-		handler: async ({ organizationId, request, reply, runReadTx }) => {
+		handler: async ({ organizationId, tx, request, reply }) => {
 			const parsedQuery = documentTemplatesCatalogQuerySchema.safeParse(
 				request.query ?? {},
 			);
@@ -96,81 +94,79 @@ export async function registerTemplateCrudRoutes(
 			}
 			const query = parsedQuery.data;
 
-			return await runReadTx(async (tx) => {
-				// Загрузка 10 рубрик
-				const categories = await tx
-					.select()
-					.from(documentTemplateCategories)
-					.orderBy(asc(documentTemplateCategories.order));
+			// Загрузка 10 рубрик
+			const categories = await tx
+				.select()
+				.from(documentTemplateCategories)
+				.orderBy(asc(documentTemplateCategories.order));
 
-				// Построение условий фильтрации: системные (organizationId IS NULL) либо принадлежащие клинике
-				const conditions: SQL[] = [];
-				const orgOrSystem = or(
-					eq(documentTemplates.organizationId, organizationId),
-					isNull(documentTemplates.organizationId),
+			// Построение условий фильтрации: системные (organizationId IS NULL) либо принадлежащие клинике
+			const conditions: SQL[] = [];
+			const orgOrSystem = or(
+				eq(documentTemplates.organizationId, organizationId),
+				isNull(documentTemplates.organizationId),
+			);
+			if (orgOrSystem) conditions.push(orgOrSystem);
+
+			if (query.categoryId) {
+				const catIdNum = Number.parseInt(query.categoryId, 10);
+				if (!Number.isNaN(catIdNum)) {
+					conditions.push(eq(documentTemplates.categoryId, catIdNum));
+				}
+			}
+
+			if (query.systemAlias) {
+				conditions.push(
+					eq(documentTemplates.systemAlias, query.systemAlias.trim()),
 				);
-				if (orgOrSystem) conditions.push(orgOrSystem);
+			}
 
-				if (query.categoryId) {
-					const catIdNum = Number.parseInt(query.categoryId, 10);
-					if (!Number.isNaN(catIdNum)) {
-						conditions.push(eq(documentTemplates.categoryId, catIdNum));
-					}
-				}
+			if (query.type) {
+				conditions.push(eq(documentTemplates.type, query.type.trim()));
+			}
 
-				if (query.systemAlias) {
-					conditions.push(
-						eq(documentTemplates.systemAlias, query.systemAlias.trim()),
-					);
-				}
+			if (query.isEgisz !== undefined) {
+				const egiszBool = query.isEgisz === "true";
+				conditions.push(eq(documentTemplates.isEgisz, egiszBool));
+			}
 
-				if (query.type) {
-					conditions.push(eq(documentTemplates.type, query.type.trim()));
-				}
+			if (query.search && query.search.trim()) {
+				const searchTerm = `%${query.search.trim()}%`;
+				const searchCondition = or(
+					ilike(documentTemplates.name, searchTerm),
+					ilike(documentTemplates.systemAlias, searchTerm),
+				);
+				if (searchCondition) conditions.push(searchCondition);
+			}
 
-				if (query.isEgisz !== undefined) {
-					const egiszBool = query.isEgisz === "true";
-					conditions.push(eq(documentTemplates.isEgisz, egiszBool));
-				}
+			const whereClause =
+				conditions.length > 0 ? and(...conditions) : undefined;
 
-				if (query.search && query.search.trim()) {
-					const searchTerm = `%${query.search.trim()}%`;
-					const searchCondition = or(
-						ilike(documentTemplates.name, searchTerm),
-						ilike(documentTemplates.systemAlias, searchTerm),
-					);
-					if (searchCondition) conditions.push(searchCondition);
-				}
+			const templatesList = await tx
+				.select()
+				.from(documentTemplates)
+				.where(whereClause)
+				.orderBy(asc(documentTemplates.name));
 
-				const whereClause =
-					conditions.length > 0 ? and(...conditions) : undefined;
+			// Группировка по 10 категориям
+			const categoriesWithTemplates = categories.map((cat) => {
+				const catTemplates = templatesList.filter(
+					(t) => t.categoryId === cat.id,
+				);
+				return {
+					id: cat.id,
+					name: cat.name,
+					order: cat.order,
+					count: catTemplates.length,
+					templates: catTemplates,
+				};
+			});
 
-				const templatesList = await tx
-					.select()
-					.from(documentTemplates)
-					.where(whereClause)
-					.orderBy(asc(documentTemplates.name));
-
-				// Группировка по 10 категориям
-				const categoriesWithTemplates = categories.map((cat) => {
-					const catTemplates = templatesList.filter(
-						(t) => t.categoryId === cat.id,
-					);
-					return {
-						id: cat.id,
-						name: cat.name,
-						order: cat.order,
-						count: catTemplates.length,
-						templates: catTemplates,
-					};
-				});
-
-				return reply.send({
-					ok: true,
-					totalCount: templatesList.length,
-					categories: categoriesWithTemplates,
-					templates: templatesList,
-				});
+			return reply.send({
+				ok: true,
+				totalCount: templatesList.length,
+				categories: categoriesWithTemplates,
+				templates: templatesList,
 			});
 		},
 	});
@@ -179,12 +175,12 @@ export async function registerTemplateCrudRoutes(
 	 * GET /api/document-templates/:id
 	 * Получение одного шаблона по UUID, числовому externalTemplateId или systemAlias
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/document-templates/:id",
 		permission: { anyOf: ["clinical.read", "patients.read"] },
 		authOptions: DOC_TEMPLATES_READ_AUTH,
-		handler: async ({ organizationId, request, reply, runReadTx }) => {
+		handler: async ({ organizationId, tx, request, reply }) => {
 			const parsedParams = documentTemplateIdParamsSchema.safeParse(
 				request.params,
 			);
@@ -216,49 +212,47 @@ export async function registerTemplateCrudRoutes(
 					isNull(documentTemplates.organizationId),
 				) ?? eq(documentTemplates.organizationId, organizationId);
 
-			return await runReadTx(async (tx) => {
-				const [template] = await tx
-					.select()
-					.from(documentTemplates)
-					.where(and(or(...conditions), tenantFilter))
-					.limit(1);
+			const [template] = await tx
+				.select()
+				.from(documentTemplates)
+				.where(and(or(...conditions), tenantFilter))
+				.limit(1);
 
-				if (!template) {
-					const fallbackTemplate =
-						resolveFallbackStatutoryTemplateByIdentifier(identifier);
-					if (fallbackTemplate) {
-						return reply.send({
-							ok: true,
-							template: fallbackTemplate,
-						});
-					}
-
-					return reply.code(404).send({
-						error: "TemplateNotFound",
-						message: `Шаблон документа с идентификатором «${identifier}» не найден в библиотеке клиники.`,
+			if (!template) {
+				const fallbackTemplate =
+					resolveFallbackStatutoryTemplateByIdentifier(identifier);
+				if (fallbackTemplate) {
+					return reply.send({
+						ok: true,
+						template: fallbackTemplate,
 					});
 				}
 
-				// Получение названия категории
-				let categoryName = "Общее";
-				if (template.categoryId) {
-					const [cat] = await tx
-						.select()
-						.from(documentTemplateCategories)
-						.where(eq(documentTemplateCategories.id, template.categoryId))
-						.limit(1);
-					if (cat) categoryName = cat.name;
-				}
-
-				return reply.send({
-					ok: true,
-					template: {
-						...template,
-						externalTemplateId: template.externalTemplateId ?? null,
-						stomxId: template.externalTemplateId ?? null,
-						categoryName,
-					},
+				return reply.code(404).send({
+					error: "TemplateNotFound",
+					message: `Шаблон документа с идентификатором «${identifier}» не найден в библиотеке клиники.`,
 				});
+			}
+
+			// Получение названия категории
+			let categoryName = "Общее";
+			if (template.categoryId) {
+				const [cat] = await tx
+					.select()
+					.from(documentTemplateCategories)
+					.where(eq(documentTemplateCategories.id, template.categoryId))
+					.limit(1);
+				if (cat) categoryName = cat.name;
+			}
+
+			return reply.send({
+				ok: true,
+				template: {
+					...template,
+					externalTemplateId: template.externalTemplateId ?? null,
+					stomxId: template.externalTemplateId ?? null,
+					categoryName,
+				},
 			});
 		},
 	});

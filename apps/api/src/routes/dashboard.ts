@@ -29,7 +29,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 			allowAdminSecretBypass: true,
 			allowUnverifiedHeaderRead: true,
 		},
-		handler: async ({ request, reply }) => {
+		handler: async ({ request, reply, runReadTx, runWriteTx }) => {
 			// БЫЛО: без токена orgId молча становился "00000000-...-0001", и любой
 			// анонимный запрос получал финансовую сводку демо-организации. Плюс секрет
 			// подписи имел публичный фолбэк "dente_jwt_secret_demo" — токен можно было
@@ -39,7 +39,9 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 			if (!orgId) return reply;
 
 			try {
-				return await getDashboardFromDb(orgId);
+				return orgId === DEMO_SHOWCASE_ORG_ID
+					? await runWriteTx((tx) => getDashboardFromDb(orgId, tx))
+					: await runReadTx((tx) => getDashboardFromDb(orgId, tx));
 			} catch (error) {
 				/*
 				 * КЛИНИКИ ИЗ СЕССИИ В БАЗЕ НЕТ — ЭТО ОТКАЗ ПО ДОСТУПУ, А НЕ СБОЙ БАЗЫ.
@@ -65,7 +67,7 @@ export async function registerDashboardRoutes(app: FastifyInstance) {
 						);
 						try {
 							await ensureDemoShowcaseTenant(undefined, { forceReset: false });
-							return await getDashboardFromDb(orgId);
+							return await runWriteTx((tx) => getDashboardFromDb(orgId, tx));
 						} catch (seedErr) {
 							request.log.error(
 								{ err: seedErr },

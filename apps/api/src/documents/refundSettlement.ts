@@ -65,7 +65,7 @@ export type RefundSettlementOutcome = {
 };
 
 import type { TenantDb } from "../db/client.js";
-import { withTenantCtx } from "../db/rls.js";
+import { withTenantWriteCtx } from "../db/rls.js";
 
 export async function settleRefundedPaymentsForPatient(
 	organizationId: string,
@@ -102,5 +102,5 @@ export async function settleRefundedPaymentsForPatient(
 	if (tx) {
 		return run(tx);
 	}
-	return withTenantCtx(organizationId, run);
+	return withTenantWriteCtx(organizationId, run);
 }

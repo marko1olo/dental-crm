@@ -2,6 +2,7 @@ import { kopecksToRubles, rublesToKopecks, sumKopecks } from "@dental/shared";
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import type { TenantDb } from "../../../db/client.js";
 import { requireResolvedOrganizationId } from "../../../security/tenantContext.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { installmentContracts, patientInvoices, payments } from "../../../db/schema.js";
@@ -18,6 +19,7 @@ const invoicePayBodySchema = z.record(z.unknown());
 export async function invoicePayHandler(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	externalCtx?: { organizationId: string; tx: TenantDb },
 ) {
 	const paramsParsed = invoicePayParamsSchema.safeParse(request.params);
 	if (!paramsParsed.success) {
@@ -51,11 +53,13 @@ export async function invoicePayHandler(
 		});
 	}
 	const mutationId = rawMutationId;
-	const orgId = await requireResolvedOrganizationId(
-		request,
-		reply,
-		"billing invoice payment",
-	);
+	const orgId =
+		externalCtx?.organizationId ??
+		(await requireResolvedOrganizationId(
+			request,
+			reply,
+			"billing invoice payment",
+		));
 	if (reply.sent || !orgId) return reply;
 
 	let patientId = body.patientId;
@@ -74,7 +78,7 @@ export async function invoicePayHandler(
 				: undefined;
 
 	if (!patientId || (amountRub === undefined && amountKopecks === undefined)) {
-		const resolved = await withTenantReadCtx(orgId, async (tx) => {
+		const resolveInvoice = async (tx: TenantDb) => {
 			const [invRow] = await tx
 				.select({
 					id: patientInvoices.id,
@@ -164,7 +168,10 @@ export async function invoicePayHandler(
 				patientId: invRow.patientId,
 				remainingKopecks: Math.max(0, totalKop - netPaidKop),
 			};
-		});
+		};
+		const resolved = externalCtx
+			? await resolveInvoice(externalCtx.tx)
+			: await withTenantReadCtx(orgId, resolveInvoice);
 
 		if (resolved) {
 			if (!patientId) patientId = resolved.patientId;
@@ -183,5 +190,5 @@ export async function invoicePayHandler(
 		...(amountKopecks !== undefined ? { amountKopecks } : {}),
 		...(amountRub !== undefined ? { amountRub } : {}),
 	};
-	return handleCreatePayment(request, reply, paymentPayload);
+	return handleCreatePayment(request, reply, paymentPayload, externalCtx);
 }

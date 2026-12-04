@@ -9,7 +9,7 @@ import {
 	createAppointment as createAppointmentInMemory,
 } from "../../sampleData.js";
 import { db } from "../client.js";
-import { withTenantCtx } from "../rls.js";
+import { withTenantWriteCtx } from "../rls.js";
 import * as schema from "../schema.js";
 import {
 	assertPatientNotBlocked,
@@ -513,5 +513,5 @@ export async function createAppointmentInDb(
 	// открыл свою — работаем в ней, иначе открываем собственную, иначе
 	// проверка и вставка снова окажутся двумя независимыми операциями.
 	if (tx && tx !== db) return insertChecked(tx);
-	return withTenantCtx(organizationId, insertChecked);
+	return withTenantWriteCtx(organizationId, insertChecked);
 }

@@ -2,7 +2,7 @@ import type { Payment } from "@dental/shared";
 import { kopecksToRub, rublesToKopecks } from "@dental/shared";
 import { and, eq, or } from "drizzle-orm";
 import { db, type TenantDb } from "../client.js";
-import { withTenantCtx } from "../rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../rls.js";
 import * as schema from "../schema.js";
 import { narrowTaxDeductionCode } from "./types.js";
 
@@ -20,10 +20,11 @@ export interface BillingDocumentLookupResult {
 export async function findPaymentByClientMutationIdInDb(
 	organizationId: string,
 	clientMutationId: string | null | undefined,
+	tx?: TenantDb,
 ): Promise<Payment | null> {
 	if (!clientMutationId) return null;
-	const matchedPayments = await withTenantCtx(organizationId, async (tx) => {
-		return tx
+	const runQuery = (executor: TenantDb) =>
+		executor
 			.select()
 			.from(schema.payments)
 			.where(
@@ -43,7 +44,9 @@ export async function findPaymentByClientMutationIdInDb(
 					),
 				),
 			);
-	});
+	const matchedPayments = tx
+		? await runQuery(tx)
+		: await withTenantReadCtx(organizationId, runQuery);
 	if (matchedPayments.length === 0) return null;
 	const payment = matchedPayments[0];
 	if (!payment) return null;
@@ -82,10 +85,11 @@ const UUID_PATTERN =
 export async function getPatientForBilling(
 	organizationId: string,
 	patientId: string,
+	tx?: TenantDb,
 ) {
 	if (!patientId || !UUID_PATTERN.test(patientId.trim())) return null;
-	return withTenantCtx(organizationId, async (tx) => {
-		const [patient] = await tx
+	const runQuery = async (executor: TenantDb) => {
+		const [patient] = await executor
 			.select()
 			.from(schema.patients)
 			.where(
@@ -96,12 +100,16 @@ export async function getPatientForBilling(
 			)
 			.limit(1);
 		return patient || null;
-	});
+	};
+	return tx ? runQuery(tx) : withTenantReadCtx(organizationId, runQuery);
 }
 
-export async function ensureRetailPatientInDb(organizationId: string) {
-	return withTenantCtx(organizationId, async (tx) => {
-		const [existing] = await tx
+export async function ensureRetailPatientInDb(
+	organizationId: string,
+	tx?: TenantDb,
+) {
+	const runEnsure = async (executor: TenantDb) => {
+		const [existing] = await executor
 			.select()
 			.from(schema.patients)
 			.where(
@@ -113,7 +121,7 @@ export async function ensureRetailPatientInDb(organizationId: string) {
 			.limit(1);
 		if (existing) return existing;
 
-		const [created] = await tx
+		const [created] = await executor
 			.insert(schema.patients)
 			.values({
 				organizationId,
@@ -123,16 +131,18 @@ export async function ensureRetailPatientInDb(organizationId: string) {
 			})
 			.returning();
 		return created || null;
-	});
+	};
+	return tx ? runEnsure(tx) : withTenantWriteCtx(organizationId, runEnsure);
 }
 
 export async function getVisitForBilling(
 	organizationId: string,
 	visitId: string,
+	tx?: TenantDb,
 ) {
 	if (!visitId || !UUID_PATTERN.test(visitId.trim())) return null;
-	return withTenantCtx(organizationId, async (tx) => {
-		const [visit] = await tx
+	const runQuery = async (executor: TenantDb) => {
+		const [visit] = await executor
 			.select()
 			.from(schema.visits)
 			.where(
@@ -143,16 +153,18 @@ export async function getVisitForBilling(
 			)
 			.limit(1);
 		return visit || null;
-	});
+	};
+	return tx ? runQuery(tx) : withTenantReadCtx(organizationId, runQuery);
 }
 
 export async function getDocumentForBilling(
 	organizationId: string,
 	documentId: string,
+	tx?: TenantDb,
 ) {
 	if (!documentId || !UUID_PATTERN.test(documentId.trim())) return null;
-	return withTenantCtx(organizationId, async (tx) => {
-		const [doc] = await tx
+	const runQuery = async (executor: TenantDb) => {
+		const [doc] = await executor
 			.select()
 			.from(schema.generatedDocuments)
 			.where(
@@ -164,7 +176,7 @@ export async function getDocumentForBilling(
 			.limit(1);
 		if (doc) return doc;
 
-		const [inv] = await tx
+		const [inv] = await executor
 			.select()
 			.from(schema.patientInvoices)
 			.where(
@@ -187,7 +199,8 @@ export async function getDocumentForBilling(
 			return invoiceDoc;
 		}
 		return null;
-	});
+	};
+	return tx ? runQuery(tx) : withTenantReadCtx(organizationId, runQuery);
 }
 
 export async function getPaymentsByPatientIdInDb(
@@ -238,7 +251,7 @@ export async function getPaymentsByPatientIdInDb(
 		return runQuery(tx);
 	}
 
-	return withTenantCtx(organizationId, async (tenantTx) => {
+	return withTenantReadCtx(organizationId, async (tenantTx) => {
 		return runQuery(tenantTx);
 	});
 }

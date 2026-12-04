@@ -2,6 +2,7 @@ import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import type { TenantDb } from "../../../db/client.js";
 import { requireResolvedOrganizationId } from "../../../security/tenantContext.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { payments } from "../../../db/schema.js";
@@ -21,25 +22,30 @@ const billingPaymentsQuerySchema = z
 export async function handleGetBillingPayments(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	externalCtx?: { organizationId: string; tx: TenantDb },
 ) {
-	const orgId = await requireResolvedOrganizationId(
-		request,
-		reply,
-		"billing get payments",
-	);
+	const orgId =
+		externalCtx?.organizationId ??
+		(await requireResolvedOrganizationId(
+			request,
+			reply,
+			"billing get payments",
+		));
 	if (reply.sent) return reply;
 	if (!orgId) return reply;
 
-	const identity = getRequestIdentity(request);
-	if (identity.verified && identity.userId) {
-		const sessionOk = await verifyActiveStaffSession(
-			request,
-			reply,
-			orgId,
-			identity.userId,
-			identity.sessionId,
-		);
-		if (!sessionOk) return reply;
+	if (!externalCtx) {
+		const identity = getRequestIdentity(request);
+		if (identity.verified && identity.userId) {
+			const sessionOk = await verifyActiveStaffSession(
+				request,
+				reply,
+				orgId,
+				identity.userId,
+				identity.sessionId,
+			);
+			if (!sessionOk) return reply;
+		}
 	}
 
 	const parsedQuery = billingPaymentsQuerySchema.safeParse(request.query ?? {});
@@ -83,14 +89,16 @@ export async function handleGetBillingPayments(
 		conditions.push(sql`${payments.paidAt} >= ${dateThreshold}`);
 	}
 
-	const rows = await withTenantReadCtx(orgId, async (tx) =>
+	const queryPayments = (tx: TenantDb) =>
 		tx
 			.select()
 			.from(payments)
 			.where(and(...conditions))
 			.orderBy(desc(payments.paidAt))
-			.limit(500),
-	);
+			.limit(500);
+	const rows = externalCtx
+		? await queryPayments(externalCtx.tx)
+		: await withTenantReadCtx(orgId, queryPayments);
 
 	const data = rows.map((row) => {
 		const amountKopecks = Number(row.amountKopecks ?? 0);

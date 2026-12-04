@@ -4,6 +4,7 @@
 
 import { and, desc, eq, inArray } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
+import type { TenantDb } from "../../../db/client.js";
 import {
 	requireClinicalMutationContext,
 	requireClinicalReadContext,
@@ -113,8 +114,11 @@ export async function handleKktTestConnection(
 export async function handleFiscalQueueList(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	externalCtx?: { organizationId: string; tx: TenantDb },
 ): Promise<void> {
-	const ctx = await requireClinicalReadContext(request, reply, "fiscal queue read");
+	const ctx =
+		externalCtx ??
+		(await requireClinicalReadContext(request, reply, "fiscal queue read"));
 	if (!ctx) return;
 	const orgId = ctx.organizationId;
 
@@ -145,14 +149,16 @@ export async function handleFiscalQueueList(
 		conditions.push(statusFilter);
 	}
 
-	const items = await withTenantReadCtx(orgId, async (tx) => {
-		return tx
+	const queryQueue = (tx: TenantDb) =>
+		tx
 			.select()
 			.from(fiscalReceiptQueue)
 			.where(and(...conditions))
 			.orderBy(desc(fiscalReceiptQueue.createdAt))
 			.limit(limit);
-	});
+	const items = externalCtx
+		? await queryQueue(externalCtx.tx)
+		: await withTenantReadCtx(orgId, queryQueue);
 
 	return reply.status(200).send({
 		items,

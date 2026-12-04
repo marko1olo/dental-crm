@@ -7,6 +7,7 @@ import {
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { buildDescTimestampIdKeysetCondition } from "../../../db/keysetPagination.js";
+import type { TenantDb } from "../../../db/client.js";
 import { requireClinicalReadContext } from "../../../security/tenantContext.js";
 import { withTenantReadCtx } from "../../../db/rls.js";
 import { invoiceItems, patientInvoices, payments } from "../../../db/schema/billing.js";
@@ -15,9 +16,15 @@ import { patients } from "../../../db/schema/patients.js";
 import { invoiceListQuerySchema } from "../types.js";
 
 /** GET /api/invoices & /api/v1/billing/invoices */
-export async function handleListInvoices(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+export async function handleListInvoices(
+	request: FastifyRequest,
+	reply: FastifyReply,
+	externalCtx?: { organizationId: string; tx: TenantDb },
+): Promise<void> {
 	if (reply.sent) return;
-	const context = await requireClinicalReadContext(request, reply, "invoices list");
+	const context =
+		externalCtx ??
+		(await requireClinicalReadContext(request, reply, "invoices list"));
 	if (!context) return;
 	const orgId = context.organizationId;
 
@@ -48,7 +55,7 @@ export async function handleListInvoices(request: FastifyRequest, reply: Fastify
 			: eq(patientInvoices.status, status)
 		: sql`TRUE`;
 
-	const { invoiceRows: rawFetchedRows, rawItems, paidRows, incomeOps, orgCashBoxes } = await withTenantReadCtx(orgId, async (tx) => {
+	const runQuery = async (tx: TenantDb) => {
 		const invRows = await tx
 			.select({
 				id: patientInvoices.id,
@@ -165,7 +172,10 @@ export async function handleListInvoices(request: FastifyRequest, reply: Fastify
 			incomeOps: opsRows,
 			orgCashBoxes: boxesRows,
 		};
-	});
+	};
+	const { invoiceRows: rawFetchedRows, rawItems, paidRows, incomeOps, orgCashBoxes } = externalCtx
+		? await runQuery(externalCtx.tx)
+		: await withTenantReadCtx(orgId, runQuery);
 
 	const cashBoxByType = new Map<string, string>();
 	for (const box of orgCashBoxes) {

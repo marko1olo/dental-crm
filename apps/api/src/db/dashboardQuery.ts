@@ -1,6 +1,7 @@
 import { type Dashboard, dashboardSchema } from "@dental/shared";
 import { createApiLogger } from "../observability/logger.js";
 import { buildDashboard } from "../sampleData.js";
+import type { TenantDb } from "./rls.js";
 import {
 	assertCriticalSlicesAvailable,
 	hydrateDomainStateFromDb,
@@ -33,8 +34,9 @@ export class ClinicOrganizationMissingError extends Error {
  */
 export async function getDashboardFromDb(
 	organizationId: string,
+	tx?: TenantDb,
 ): Promise<Dashboard> {
-	const { state, report } = await hydrateDomainStateFromDb(organizationId);
+	const { state, report } = await hydrateDomainStateFromDb(organizationId, tx);
 
 	// Организации из сессии в базе нет — это 404/401, а не 5xx.
 	if (!report.organizationFound) {

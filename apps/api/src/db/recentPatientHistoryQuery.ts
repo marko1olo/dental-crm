@@ -1,5 +1,5 @@
 import { and, desc, eq, notInArray } from "drizzle-orm";
-import { withTenantCtx } from "./rls.js";
+import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "./rls.js";
 import { patients, recentPatientHistory } from "./schema.js";
 
 /**
@@ -22,9 +22,10 @@ const KEEP_PER_USER = 10;
 export async function getRecentPatientHistoryFromDb(
 	orgId: string,
 	userId: string,
+	tx?: TenantDb,
 ) {
-	return withTenantCtx(orgId, async (tx) => {
-		return tx
+	const runQuery = (executor: TenantDb) =>
+		executor
 			.select()
 			.from(recentPatientHistory)
 			.where(
@@ -35,7 +36,8 @@ export async function getRecentPatientHistoryFromDb(
 			)
 			.orderBy(desc(recentPatientHistory.lastViewedAt))
 			.limit(KEEP_PER_USER);
-	});
+
+	return tx ? runQuery(tx) : withTenantReadCtx(orgId, runQuery);
 }
 
 /**
@@ -55,9 +57,10 @@ export async function recordPatientViewInDb(
 	orgId: string,
 	userId: string,
 	patientId: string,
+	tx?: TenantDb,
 ): Promise<{ recorded: boolean }> {
-	return withTenantCtx(orgId, async (tx) => {
-		const [patient] = await tx
+	const runMutation = async (executor: TenantDb): Promise<{ recorded: boolean }> => {
+		const [patient] = await executor
 			.select({
 				id: patients.id,
 				fullName: patients.fullName,
@@ -68,7 +71,7 @@ export async function recordPatientViewInDb(
 			.limit(1);
 		if (!patient) return { recorded: false };
 
-		await tx
+		await executor
 			.delete(recentPatientHistory)
 			.where(
 				and(
@@ -78,7 +81,7 @@ export async function recordPatientViewInDb(
 				),
 			);
 
-		await tx.insert(recentPatientHistory).values({
+		await executor.insert(recentPatientHistory).values({
 			organizationId: orgId,
 			userId,
 			patientId,
@@ -93,7 +96,7 @@ export async function recordPatientViewInDb(
 		 * клиники превращается в журнал на сотни тысяч записей, который никто не
 		 * читает.
 		 */
-		const keep = await tx
+		const keep = await executor
 			.select({ id: recentPatientHistory.id })
 			.from(recentPatientHistory)
 			.where(
@@ -106,7 +109,7 @@ export async function recordPatientViewInDb(
 			.limit(KEEP_PER_USER);
 
 		if (keep.length === KEEP_PER_USER) {
-			await tx.delete(recentPatientHistory).where(
+			await executor.delete(recentPatientHistory).where(
 				and(
 					eq(recentPatientHistory.organizationId, orgId),
 					eq(recentPatientHistory.userId, userId),
@@ -119,5 +122,7 @@ export async function recordPatientViewInDb(
 		}
 
 		return { recorded: true };
-	});
+	};
+
+	return tx ? runMutation(tx) : withTenantWriteCtx(orgId, runMutation);
 }

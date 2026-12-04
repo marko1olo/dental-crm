@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
-import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute, type StreamRouteContext } from "../../core/routeFactories.js";
+import { defineTenantQuery } from "../../core/routeFactories.js";
 import {
 	implantIsqMeasurements,
 	organizations,
@@ -76,35 +76,33 @@ function resolveSafePublicOrigin(request: FastifyRequest, orgWebsite?: string | 
 }
 
 export function registerPassportRoute(app: FastifyInstance) {
-	const handlePassport = async ({
-		organizationId: orgId,
-		principal,
-		request,
-		reply,
-		runReadTx,
-	}: StreamRouteContext) => {
-		const staffRole = principal.role ?? null;
-		const evalAccess = evaluateClinicalAccess(staffRole);
-		if (!evalAccess.hasClinicalAccess) {
-			return reply.code(403).send({
-				error: "PermissionDenied",
-				permission: "clinical.implants.read",
-				role: staffRole,
-				message: `Отказ в доступе к паспорту имплантата: ${evalAccess.reason}`,
-			});
-		}
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/clinical/implants/:installationId/passport",
+		permission: "clinical.read",
+		authOptions: { allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
+		handler: async ({ organizationId: orgId, principal, tx, request, reply, afterRead }) => {
+			const staffRole = principal.role ?? null;
+			const evalAccess = evaluateClinicalAccess(staffRole);
+			if (!evalAccess.hasClinicalAccess) {
+				return reply.code(403).send({
+					error: "PermissionDenied",
+					permission: "clinical.implants.read",
+					role: staffRole,
+					message: `Отказ в доступе к паспорту имплантата: ${evalAccess.reason}`,
+				});
+			}
 
-		const parsedParams = paramsSchema.safeParse(request.params);
-		if (!parsedParams.success) {
-			return reply.code(400).send({
-				error: "ValidationError",
-				message: "Некорректный идентификатор установки имплантата (ожидается UUID).",
-				details: parsedParams.error.format(),
-			});
-		}
+			const parsedParams = paramsSchema.safeParse(request.params);
+			if (!parsedParams.success) {
+				return reply.code(400).send({
+					error: "ValidationError",
+					message: "Некорректный идентификатор установки имплантата (ожидается UUID).",
+					details: parsedParams.error.format(),
+				});
+			}
 
-		const { installationId } = parsedParams.data;
-		const passportDbResult = await runReadTx(async (tx) => {
+			const { installationId } = parsedParams.data;
 			const [installation] = await tx
 				.select()
 				.from(patientImplantInstallations)
@@ -112,7 +110,7 @@ export function registerPassportRoute(app: FastifyInstance) {
 				.limit(1);
 
 			if (!installation) {
-				return null;
+				return reply.code(404).send({ error: "ImplantInstallationNotFound", message: "Паспорт имплантата не найден." });
 			}
 
 			const [patient] = await tx
@@ -150,96 +148,82 @@ export function registerPassportRoute(app: FastifyInstance) {
 				)
 				.limit(1);
 
-			return { installation, patient, doctorName, org, isqHistory, canonicalPassportId, certificate };
-		});
-
-		if (!passportDbResult) {
-			return reply.code(404).send({ error: "ImplantInstallationNotFound", message: "Паспорт имплантата не найден." });
-		}
-
-		const { installation, patient, doctorName, org, isqHistory, canonicalPassportId, certificate } = passportDbResult;
-
-		await auditMedicalAccessFromRequest(request, {
-			organizationId: orgId,
-			patientId: installation.patientId,
-			action: "VIEW_IMPLANT_PASSPORT",
-			diagnosis: "Имплантологический паспорт",
-		});
-
-		let parsedNotes: Record<string, unknown> = {};
-		try {
-			if (installation.notes && installation.notes.startsWith("{")) {
-				const rawParsed: unknown = JSON.parse(installation.notes);
-				parsedNotes = asPlainRecord(rawParsed) ?? {};
+			let parsedNotes: Record<string, unknown> = {};
+			try {
+				if (installation.notes && installation.notes.startsWith("{")) {
+					const rawParsed: unknown = JSON.parse(installation.notes);
+					parsedNotes = asPlainRecord(rawParsed) ?? {};
+				}
+			} catch (err) {
+				request.log.warn({ err, installationId }, "[passportRoute] Failed to parse legacy JSON notes");
 			}
-		} catch (err) {
-			request.log.warn({ err, installationId }, "[passportRoute] Failed to parse legacy JSON notes");
-		}
 
-		const rawFinancials = asPlainRecord(installation.financialsJsonb);
-		const financialsObj =
-			rawFinancials && "financials" in rawFinancials
-				? rawFinancials.financials
-				: (rawFinancials ?? parsedNotes.financials ?? null);
-		const deductedMaterials =
-			rawFinancials && "deductedMaterials" in rawFinancials && Array.isArray(rawFinancials.deductedMaterials)
-				? rawFinancials.deductedMaterials
-				: (Array.isArray(parsedNotes.deductedMaterials) ? parsedNotes.deductedMaterials : []);
+			const rawFinancials = asPlainRecord(installation.financialsJsonb);
+			const financialsObj =
+				rawFinancials && "financials" in rawFinancials
+					? rawFinancials.financials
+					: (rawFinancials ?? parsedNotes.financials ?? null);
+			const deductedMaterials =
+				rawFinancials && "deductedMaterials" in rawFinancials && Array.isArray(rawFinancials.deductedMaterials)
+					? rawFinancials.deductedMaterials
+					: (Array.isArray(parsedNotes.deductedMaterials) ? parsedNotes.deductedMaterials : []);
 
-		const baseSite = resolveSafePublicOrigin(request, org?.website);
-		const qrVerificationUrl = `${baseSite}/#/portal/warranty?cert=${canonicalPassportId}`;
+			const baseSite = resolveSafePublicOrigin(request, org?.website);
+			const qrVerificationUrl = `${baseSite}/#/portal/warranty?cert=${canonicalPassportId}`;
 
-		const adminProf = asPlainRecord(patient?.administrativeProfile);
-		const rawCardNumber = typeof adminProf?.cardNumber === "string" ? adminProf.cardNumber.trim() : "";
-		const patientCardNumber = rawCardNumber || (patient?.id ? `ЭМК-${patient.id.slice(0, 8).toUpperCase()}` : "CARD-01");
+			const adminProf = asPlainRecord(patient?.administrativeProfile);
+			const rawCardNumber = typeof adminProf?.cardNumber === "string" ? adminProf.cardNumber.trim() : "";
+			const patientCardNumber = rawCardNumber || (patient?.id ? `ЭМК-${patient.id.slice(0, 8).toUpperCase()}` : "CARD-01");
 
-		const passportData = {
-			passportId: canonicalPassportId,
-			installationId: installation.id,
-			toothFdi: installation.toothNumberFdi,
-			installedAt: installation.installedAt,
-			implantBrand: installation.implantBrand,
-			connectionType: installation.connectionType ?? parsedNotes.connectionType ?? "internal_hex",
-			diameterMm: Number(installation.implantDiameterMm),
-			lengthMm: Number(installation.implantLengthMm),
-			lotNumber: installation.lotNumber,
-			serialNumber: installation.serialNumber,
-			catalogArticle: installation.catalogArticle ?? parsedNotes.sku ?? null,
-			sku: installation.catalogArticle ?? parsedNotes.sku ?? null,
-			expirationDate: installation.expirationDate ?? parsedNotes.expirationDate ?? null,
-			boneDensityClass: installation.boneDensityClass,
-			torqueNcm: Number(installation.finalInsertionTorqueNcm),
-			baselineIsq: installation.baselineIsq,
-			protocol: installation.initialProtocol,
-			graftMaterial: installation.boneGraftMaterial,
-			membraneUsed: installation.membraneUsed,
-			isGuidedSurgery: installation.isGuidedSurgery,
-			guidedSleeveDiameterMm: installation.guidedSleeveDiameterMm ? Number(installation.guidedSleeveDiameterMm) : null,
-			guidedSleeveOffsetMm: installation.guidedSleeveOffsetMm ? Number(installation.guidedSleeveOffsetMm) : null,
-			surgicalGuideTemplateId: installation.surgicalGuideTemplateId ?? null,
-			clinicName: org?.name ?? "Стоматологическая клиника DENTE",
-			patientName: patient?.fullName ?? "Пациент",
-			patientCardNumber,
-			doctorName,
-			qrVerificationUrl,
-			isqHistory,
-			warrantyCertificate: certificate ?? null,
-			financials: financialsObj,
-			deductedMaterials,
-			notes:
-				installation.notes && !installation.notes.startsWith("{")
-					? installation.notes
-					: (typeof parsedNotes.userNotes === "string" ? parsedNotes.userNotes : null),
-		};
+			const passportData = {
+				passportId: canonicalPassportId,
+				installationId: installation.id,
+				toothFdi: installation.toothNumberFdi,
+				installedAt: installation.installedAt,
+				implantBrand: installation.implantBrand,
+				connectionType: installation.connectionType ?? parsedNotes.connectionType ?? "internal_hex",
+				diameterMm: Number(installation.implantDiameterMm),
+				lengthMm: Number(installation.implantLengthMm),
+				lotNumber: installation.lotNumber,
+				serialNumber: installation.serialNumber,
+				catalogArticle: installation.catalogArticle ?? parsedNotes.sku ?? null,
+				sku: installation.catalogArticle ?? parsedNotes.sku ?? null,
+				expirationDate: installation.expirationDate ?? parsedNotes.expirationDate ?? null,
+				boneDensityClass: installation.boneDensityClass,
+				torqueNcm: Number(installation.finalInsertionTorqueNcm),
+				baselineIsq: installation.baselineIsq,
+				protocol: installation.initialProtocol,
+				graftMaterial: installation.boneGraftMaterial,
+				membraneUsed: installation.membraneUsed,
+				isGuidedSurgery: installation.isGuidedSurgery,
+				guidedSleeveDiameterMm: installation.guidedSleeveDiameterMm ? Number(installation.guidedSleeveDiameterMm) : null,
+				guidedSleeveOffsetMm: installation.guidedSleeveOffsetMm ? Number(installation.guidedSleeveOffsetMm) : null,
+				surgicalGuideTemplateId: installation.surgicalGuideTemplateId ?? null,
+				clinicName: org?.name ?? "Стоматологическая клиника DENTE",
+				patientName: patient?.fullName ?? "Пациент",
+				patientCardNumber,
+				doctorName,
+				qrVerificationUrl,
+				isqHistory,
+				warrantyCertificate: certificate ?? null,
+				financials: financialsObj,
+				deductedMaterials,
+				notes:
+					installation.notes && !installation.notes.startsWith("{")
+						? installation.notes
+						: (typeof parsedNotes.userNotes === "string" ? parsedNotes.userNotes : null),
+			};
 
-		return reply.send({ success: true, passport: passportData });
-	};
+			afterRead(() =>
+				auditMedicalAccessFromRequest(request, {
+					organizationId: orgId,
+					patientId: installation.patientId,
+					action: "VIEW_IMPLANT_PASSPORT",
+					diagnosis: "Имплантологический паспорт",
+				}),
+			);
 
-	defineStreamRoute(app, {
-		method: "GET",
-		path: "/api/clinical/implants/:installationId/passport",
-		permission: "clinical.read",
-		authOptions: { allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
-		handler: async (ctx) => handlePassport(ctx),
+			return reply.send({ success: true, passport: passportData });
+		},
 	});
 }

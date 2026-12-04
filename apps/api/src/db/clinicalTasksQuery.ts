@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { isPlainRecord } from "../lib/safeHttpJson.js";
 import { db } from "./client.js";
-import { type TenantDb, withTenantCtx } from "./rls.js";
+import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "./rls.js";
 
 /**
  * Доступ к таблице `clinical_tasks`.
@@ -197,9 +197,10 @@ async function assertBelongsToOrganization(
 export async function insertClinicalTaskInDb(
 	organizationId: string,
 	input: NewClinicalTask,
+	tx?: TenantDb,
 ): Promise<ClinicalTaskRecord> {
-	return withTenantCtx(organizationId, async (tx) => {
-		await tx.execute(
+	const runWrite = async (executor: TenantDb): Promise<ClinicalTaskRecord> => {
+		await executor.execute(
 			sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', 'clinical_task', ${organizationId}::text, ${input.patientId}::text, ${input.taskType}::text, ${input.title}::text)))`,
 		);
 
@@ -209,7 +210,7 @@ export async function insertClinicalTaskInDb(
 			input.patientId,
 			organizationId,
 			"Пациент",
-			tx,
+			executor,
 		);
 		if (input.treatmentPlanId) {
 			await assertBelongsToOrganization(
@@ -218,7 +219,7 @@ export async function insertClinicalTaskInDb(
 				input.treatmentPlanId,
 				organizationId,
 				"План лечения",
-				tx,
+				executor,
 			);
 		}
 		if (input.assignedDoctorId) {
@@ -228,7 +229,7 @@ export async function insertClinicalTaskInDb(
 				input.assignedDoctorId,
 				organizationId,
 				"Врач",
-				tx,
+				executor,
 			);
 		}
 
@@ -238,7 +239,7 @@ export async function insertClinicalTaskInDb(
 		const dueAt = toIsoOrNull(input.dueAt);
 		const status: ClinicalTaskStatus = input.status ?? "pending";
 
-		const inserted = await tx.execute(sql`
+		const inserted = await executor.execute(sql`
     INSERT INTO clinical_tasks (
       organization_id, patient_id, treatment_plan_id, assigned_doctor_id,
       task_type, status, title, description, due_at
@@ -262,7 +263,7 @@ export async function insertClinicalTaskInDb(
 		const insertedRow = (inserted.rows ?? [])[0];
 		if (insertedRow !== undefined) return mapClinicalTaskRow(insertedRow);
 
-		const existing = await tx.execute(sql`
+		const existing = await executor.execute(sql`
     SELECT * FROM clinical_tasks
     WHERE organization_id = ${organizationId}::uuid
       AND patient_id = ${input.patientId}::uuid
@@ -280,20 +281,24 @@ export async function insertClinicalTaskInDb(
 			);
 		}
 		return mapClinicalTaskRow(existingRow);
-	});
+	};
+
+	return tx ? runWrite(tx) : withTenantWriteCtx(organizationId, runWrite);
 }
 
 /** Читает задачи организации; при указанном пациенте — только его. */
 export async function getClinicalTasksFromDb(
 	organizationId: string,
 	patientId?: string,
+	tx?: TenantDb,
 ): Promise<ClinicalTaskRecord[]> {
-	const res = await withTenantCtx(organizationId, async (tx) => {
+	const runQuery = (executor: TenantDb) => {
 		const query = patientId
 			? sql`SELECT * FROM clinical_tasks WHERE organization_id = ${organizationId}::uuid AND patient_id = ${patientId}::uuid ORDER BY created_at DESC`
 			: sql`SELECT * FROM clinical_tasks WHERE organization_id = ${organizationId}::uuid ORDER BY created_at DESC`;
-		return tx.execute(query);
-	});
+		return executor.execute(query);
+	};
+	const res = tx ? await runQuery(tx) : await withTenantReadCtx(organizationId, runQuery);
 	return (res.rows ?? []).map((row: unknown) => mapClinicalTaskRow(row));
 }
 
@@ -317,9 +322,10 @@ export async function setClinicalTaskStatusInDb(
 	organizationId: string,
 	taskId: string,
 	status: ClinicalTaskStatus,
+	tx?: TenantDb,
 ): Promise<ClinicalTaskRecord | null> {
-	const res = await withTenantCtx(organizationId, async (tx) => {
-		const cols = await getClinicalTaskColumns(tx);
+	const runUpdate = async (executor: TenantDb) => {
+		const cols = await getClinicalTaskColumns(executor);
 		const setClauses = [sql`status = ${status}::clinical_task_status`];
 		if (cols.has("updated_at")) {
 			setClauses.push(sql`updated_at = NOW()`);
@@ -336,8 +342,9 @@ export async function setClinicalTaskStatusInDb(
 		  AND id = ${taskId}::uuid
 		RETURNING *
 	`;
-		return tx.execute(query);
-	});
+		return executor.execute(query);
+	};
+	const res = tx ? await runUpdate(tx) : await withTenantWriteCtx(organizationId, runUpdate);
 	const row = (res.rows ?? [])[0];
 	return row !== undefined ? mapClinicalTaskRow(row) : null;
 }

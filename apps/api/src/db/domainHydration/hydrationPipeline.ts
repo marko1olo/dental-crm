@@ -4,13 +4,14 @@
  * Строго соблюдает инвариант <= 250 строк.
  */
 
+import { DEMO_SHOWCASE_ORG_ID } from "@dental/shared";
 import { and, desc, eq } from "drizzle-orm";
 import { inMemoryDomainState } from "../../sampleData.js";
 import {
 	projectServiceCatalogRows,
 	SERVICE_CATALOG_EMPTY_MESSAGE,
 } from "../pricelistQuery.js";
-import { type TenantDb, withTenantCtx } from "../rls.js";
+import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../rls.js";
 import * as schema from "../schema.js";
 import {
 	extractAppointments,
@@ -167,9 +168,16 @@ export async function hydrateDomainStateFromDb(
 	if (report.mode === "in_memory") {
 		return { state: inMemoryDomainState, report };
 	}
-	return withTenantCtx(organizationId, async (tx) => {
-		return hydrateFromDatabase(organizationId, report, tx);
-	});
+	if (options?.tx) {
+		return hydrateFromDatabase(organizationId, report, options.tx);
+	}
+	return organizationId === DEMO_SHOWCASE_ORG_ID
+		? withTenantWriteCtx(organizationId, (tx) =>
+				hydrateFromDatabase(organizationId, report, tx),
+			)
+		: withTenantReadCtx(organizationId, (tx) =>
+				hydrateFromDatabase(organizationId, report, tx),
+			);
 }
 
 export async function _withHydratedDomainState<T>(
@@ -193,7 +201,7 @@ export async function _findLatestVisitIdForPatient(
 	options?: HydrationOptions,
 ): Promise<string | null> {
 	if (options?.isInMemory) return null;
-	return withTenantCtx(organizationId, async (tx) => {
+	return withTenantReadCtx(organizationId, async (tx) => {
 		const rows = await tx
 			.select({ id: schema.visits.id })
 			.from(schema.visits)

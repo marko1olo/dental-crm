@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { and, eq, notInArray, sql } from "drizzle-orm";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import {
 	createAppointmentInDb,
 	getAppointmentByIdInDb,
@@ -151,12 +151,15 @@ async function checkLabOrderScheduleCollision(
 export const createAppointmentHandler = async (
 	request: FastifyRequest,
 	reply: FastifyReply,
+	externalCtx?: { organizationId: string; tx: TenantDb },
 ) => {
-	const context = await requireScheduleMutationContext(
-		request,
-		reply,
-		"schedule appointment create",
-	);
+	const context =
+		externalCtx ??
+		(await requireScheduleMutationContext(
+			request,
+			reply,
+			"schedule appointment create",
+		));
 	if (!context) return reply;
 	const orgId = context.organizationId;
 
@@ -166,7 +169,7 @@ export const createAppointmentHandler = async (
 		| { kind: "created"; created: Awaited<ReturnType<typeof createAppointmentInDb>> }
 		| { kind: "rejected"; rejection: Awaited<ReturnType<typeof appointmentRejectionResponse>> };
 
-	const txOutcome = await withTenantWriteCtx(orgId, async (tx): Promise<CreateOutcome> => {
+	const runWrite = async (tx: TenantDb): Promise<CreateOutcome> => {
 		const zone = (await clinicTimeZone(orgId, tx)) || DEFAULT_SCHEDULE_TIMEZONE;
 		const rawBody = await prepareCreateAppointmentRawBody(
 			orgId,
@@ -213,36 +216,39 @@ export const createAppointmentHandler = async (
 
 		try {
 			const identity = getRequestIdentity(request);
-			const tenantTx = tx;
-			const created = await createAppointmentInDb(
-				orgId,
-				{
-					...input,
-					creatorUserId: identity.userId ?? null,
-				},
-				tenantTx,
-			);
-
-			try {
-				await withSavepoint(tx, async (spTx) => {
-					await recordAuditEventInDb(
-						orgId,
-						{
-							entityType: "appointment",
-							entityId: created.id,
-							action: "appointment_create",
-							reason: input.reason ?? null,
-							actorUserId: identity.userId ?? created.doctorUserId ?? null,
-						},
-						spTx,
-					);
-				});
-			} catch (auditErr) {
-				request.log.warn(
-					{ err: auditErr, appointmentId: created.id, orgId },
-					"[appointments] Не удалось записать событие создания приёма в журнал аудита",
+			const created = await withSavepoint(tx, async (spTx) => {
+				const createdRow = await createAppointmentInDb(
+					orgId,
+					{
+						...input,
+						creatorUserId: identity.userId ?? null,
+					},
+					spTx,
 				);
-			}
+
+				try {
+					await withSavepoint(spTx, async (auditTx) => {
+						await recordAuditEventInDb(
+							orgId,
+							{
+								entityType: "appointment",
+								entityId: createdRow.id,
+								action: "appointment_create",
+								reason: input.reason ?? null,
+								actorUserId: identity.userId ?? createdRow.doctorUserId ?? null,
+							},
+							auditTx,
+						);
+					});
+				} catch (auditErr) {
+					request.log.warn(
+						{ err: auditErr, appointmentId: createdRow.id, orgId },
+						"[appointments] Не удалось записать событие создания приёма в журнал аудита",
+					);
+				}
+
+				return createdRow;
+			});
 
 			onTenantTxCommit(() => {
 				wsBroker.broadcastToOrganization(orgId, {
@@ -277,7 +283,11 @@ export const createAppointmentHandler = async (
 				rejection: await appointmentRejectionResponse("create", error, conflictContext),
 			};
 		}
-	});
+	};
+
+	const txOutcome = externalCtx
+		? await runWrite(externalCtx.tx)
+		: await withTenantWriteCtx(orgId, runWrite);
 
 	if (txOutcome.kind === "validation_error") {
 		return reply.code(400).send({
@@ -304,6 +314,7 @@ export const createAppointmentHandler = async (
 		orgId,
 		txOutcome.created.id,
 		txOutcome.created,
+		externalCtx?.tx,
 	);
 };
 
@@ -312,6 +323,7 @@ export const updateAppointmentHandler = async (
 		Params: AppointmentOptionalIdParams;
 	}>,
 	reply: FastifyReply,
+	externalCtx?: { organizationId: string; tx: TenantDb },
 ) => {
 	const params = request.params;
 	const appointmentId = params?.appointmentId || params?.id;
@@ -331,11 +343,13 @@ export const updateAppointmentHandler = async (
 			message: appointmentUpdateValidationMessage,
 		});
 	}
-	const context = await requireScheduleMutationContext(
-		request,
-		reply,
-		"schedule appointment update",
-	);
+	const context =
+		externalCtx ??
+		(await requireScheduleMutationContext(
+			request,
+			reply,
+			"schedule appointment update",
+		));
 	if (!context) return reply;
 	const orgId = context.organizationId;
 
@@ -346,7 +360,7 @@ export const updateAppointmentHandler = async (
 		| { kind: "updated"; updatedAppt: Awaited<ReturnType<typeof updateAppointmentInDb>> }
 		| { kind: "rejected"; rejection: Awaited<ReturnType<typeof appointmentRejectionResponse>> };
 
-	const txOutcome = await withTenantWriteCtx(orgId, async (tx): Promise<UpdateOutcome> => {
+	const runWrite = async (tx: TenantDb): Promise<UpdateOutcome> => {
 		const zone = (await clinicTimeZone(orgId, tx)) || DEFAULT_SCHEDULE_TIMEZONE;
 		const rawBody =
 			(await prepareUpdateAppointmentRawBody(orgId, request.body, tx, zone)) ??
@@ -507,7 +521,11 @@ export const updateAppointmentHandler = async (
 				rejection: await appointmentRejectionResponse("update", error, conflictContext),
 			};
 		}
-	});
+	};
+
+	const txOutcome = externalCtx
+		? await runWrite(externalCtx.tx)
+		: await withTenantWriteCtx(orgId, runWrite);
 
 	if (txOutcome.kind === "validation_error") {
 		return reply.code(400).send({
@@ -539,6 +557,7 @@ export const updateAppointmentHandler = async (
 		orgId,
 		appointmentId,
 		txOutcome.updatedAppt,
+		externalCtx?.tx,
 	);
 };
 
@@ -547,12 +566,15 @@ export const createNextStageAppointmentHandler = async (
 		Params: AppointmentOptionalIdParams;
 	}>,
 	reply: FastifyReply,
+	externalCtx?: { organizationId: string; tx: TenantDb },
 ) => {
-	const context = await requireScheduleMutationContext(
-		request,
-		reply,
-		"schedule appointment create next-stage",
-	);
+	const context =
+		externalCtx ??
+		(await requireScheduleMutationContext(
+			request,
+			reply,
+			"schedule appointment create next-stage",
+		));
 	if (!context) return reply;
 	const orgId = context.organizationId;
 
@@ -564,7 +586,7 @@ export const createNextStageAppointmentHandler = async (
 		| { kind: "created"; created: Awaited<ReturnType<typeof createAppointmentInDb>> }
 		| { kind: "rejected"; rejection: Awaited<ReturnType<typeof appointmentRejectionResponse>> };
 
-	const txOutcome = await withTenantWriteCtx(orgId, async (tx): Promise<NextStageOutcome> => {
+	const runWrite = async (tx: TenantDb): Promise<NextStageOutcome> => {
 		const params = request.params;
 		const appointmentId = params?.appointmentId || params?.id;
 		if (!appointmentId || !APPOINTMENT_ID_UUID_PATTERN.test(appointmentId)) {
@@ -628,36 +650,39 @@ export const createNextStageAppointmentHandler = async (
 
 		try {
 			const identity = getRequestIdentity(request);
-			const tenantTx = tx;
-			const created = await createAppointmentInDb(
-				orgId,
-				{
-					...input,
-					creatorUserId: identity.userId ?? null,
-				},
-				tenantTx,
-			);
-
-			try {
-				await withSavepoint(tx, async (spTx) => {
-					await recordAuditEventInDb(
-						orgId,
-						{
-							entityType: "appointment",
-							entityId: created.id,
-							action: "appointment_create_next_stage",
-							reason: input.reason ?? null,
-							actorUserId: identity.userId ?? created.doctorUserId ?? null,
-						},
-						spTx,
-					);
-				});
-			} catch (auditErr) {
-				request.log.warn(
-					{ err: auditErr, appointmentId: created.id, orgId },
-					"[appointments] Не удалось записать событие создания след. этапа в журнал аудита",
+			const created = await withSavepoint(tx, async (spTx) => {
+				const createdRow = await createAppointmentInDb(
+					orgId,
+					{
+						...input,
+						creatorUserId: identity.userId ?? null,
+					},
+					spTx,
 				);
-			}
+
+				try {
+					await withSavepoint(spTx, async (auditTx) => {
+						await recordAuditEventInDb(
+							orgId,
+							{
+								entityType: "appointment",
+								entityId: createdRow.id,
+								action: "appointment_create_next_stage",
+								reason: input.reason ?? null,
+								actorUserId: identity.userId ?? createdRow.doctorUserId ?? null,
+							},
+							auditTx,
+						);
+					});
+				} catch (auditErr) {
+					request.log.warn(
+						{ err: auditErr, appointmentId: createdRow.id, orgId },
+						"[appointments] Не удалось записать событие создания след. этапа в журнал аудита",
+					);
+				}
+
+				return createdRow;
+			});
 
 			onTenantTxCommit(() => {
 				wsBroker.broadcastToOrganization(orgId, {
@@ -694,7 +719,11 @@ export const createNextStageAppointmentHandler = async (
 				rejection: await appointmentRejectionResponse("create", error, conflictContext),
 			};
 		}
-	});
+	};
+
+	const txOutcome = externalCtx
+		? await runWrite(externalCtx.tx)
+		: await withTenantWriteCtx(orgId, runWrite);
 
 	if (txOutcome.kind === "missing_parent_id") {
 		return reply.code(400).send({
@@ -731,6 +760,7 @@ export const createNextStageAppointmentHandler = async (
 		request,
 		orgId,
 		txOutcome.created.id,
+		externalCtx?.tx,
 	);
 
 	return reply.code(201).send({
@@ -746,122 +776,139 @@ export async function registerAppointmentsRoutes(app: FastifyInstance) {
 		allowAdminSecretBypass: true,
 	} as const;
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/appointments",
 		permission: "schedule.read",
 		authOptions,
-		handler: async ({ request, reply }) =>
+		handler: async ({ organizationId, tx, request, reply }) =>
 			handleGetAppointments(
 				request as FastifyRequest<{ Querystring: AppointmentQueryParams }>,
 				reply,
+				{ organizationId, tx },
 			),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/appointments/next-free-slots",
 		permission: "schedule.read",
 		authOptions,
-		handler: async ({ organizationId, request, reply }) =>
-			handleGetNextFreeSlots(request, reply, organizationId),
+		handler: async ({ organizationId, tx, request, reply }) =>
+			handleGetNextFreeSlots(request, reply, organizationId, tx),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/schedule",
 		permission: "schedule.read",
 		authOptions,
-		handler: async ({ request, reply }) =>
+		handler: async ({ organizationId, tx, request, reply }) =>
 			handleGetAppointments(
 				request as FastifyRequest<{ Querystring: AppointmentQueryParams }>,
 				reply,
+				{ organizationId, tx },
 			),
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/appointments/:appointmentId",
 		permission: "schedule.read",
 		authOptions,
-		handler: async ({ request, reply }) =>
+		handler: async ({ organizationId, tx, request, reply }) =>
 			handleGetAppointmentById(
 				request as FastifyRequest<{ Params: AppointmentOptionalIdParams }>,
 				reply,
+				{ organizationId, tx },
 			),
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/appointments",
 		permission: "schedule.write",
 		authOptions,
-		handler: async ({ request, reply }) => createAppointmentHandler(request, reply),
+		idempotency: "optional_header",
+		handler: async ({ organizationId, tx, request, reply }) =>
+			createAppointmentHandler(request, reply, { organizationId, tx }),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/appointments/:appointmentId/next-stage",
 		permission: "schedule.write",
 		authOptions,
-		handler: async ({ request, reply }) =>
+		idempotency: "optional_header",
+		handler: async ({ organizationId, tx, request, reply }) =>
 			createNextStageAppointmentHandler(
 				request as FastifyRequest<{ Params: AppointmentOptionalIdParams }>,
 				reply,
+				{ organizationId, tx },
 			),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/schedule/appointments/:appointmentId/next-stage",
 		permission: "schedule.write",
 		authOptions,
-		handler: async ({ request, reply }) =>
+		idempotency: "optional_header",
+		handler: async ({ organizationId, tx, request, reply }) =>
 			createNextStageAppointmentHandler(
 				request as FastifyRequest<{ Params: AppointmentOptionalIdParams }>,
 				reply,
+				{ organizationId, tx },
 			),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PATCH",
 		path: "/api/appointments/:appointmentId",
 		permission: "schedule.write",
 		authOptions,
-		handler: async ({ request, reply }) =>
+		idempotency: "optional_header",
+		handler: async ({ organizationId, tx, request, reply }) =>
 			updateAppointmentHandler(
 				request as FastifyRequest<{ Params: AppointmentOptionalIdParams }>,
 				reply,
+				{ organizationId, tx },
 			),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/appointments/:appointmentId",
 		permission: "schedule.write",
 		authOptions,
-		handler: async ({ request, reply }) =>
+		idempotency: "optional_header",
+		handler: async ({ organizationId, tx, request, reply }) =>
 			updateAppointmentHandler(
 				request as FastifyRequest<{ Params: AppointmentOptionalIdParams }>,
 				reply,
+				{ organizationId, tx },
 			),
 	});
 
 	registerAppointmentStatusRoutes(app, updateAppointmentHandler);
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/schedule/appointments/:appointmentId",
 		permission: "schedule.write",
 		authOptions,
-		handler: async ({ request, reply }) =>
+		idempotency: "optional_header",
+		handler: async ({ organizationId, tx, request, reply }) =>
 			updateAppointmentHandler(
 				request as FastifyRequest<{ Params: AppointmentOptionalIdParams }>,
 				reply,
+				{ organizationId, tx },
 			),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PATCH",
 		path: "/api/schedule/appointments/:appointmentId",
 		permission: "schedule.write",
 		authOptions,
-		handler: async ({ request, reply }) =>
+		idempotency: "optional_header",
+		handler: async ({ organizationId, tx, request, reply }) =>
 			updateAppointmentHandler(
 				request as FastifyRequest<{ Params: AppointmentOptionalIdParams }>,
 				reply,
+				{ organizationId, tx },
 			),
 	});
 }

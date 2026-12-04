@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { definePublicRoute, defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
+import { definePublicRoute, defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { recentPatientViewBodySchema } from "./types.js";
 
@@ -85,12 +85,12 @@ export async function registerClinicalDiagnosisRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/hr/recent-patients",
 		permission: { anyOf: ["clinical.read", "patients.read"] },
 		authOptions: { requireStaffToken: true },
-		handler: async ({ principal, organizationId, runReadTx, request, reply }) => {
+		handler: async ({ principal, organizationId, tx, request, reply }) => {
 			try {
 				const userId = principal?.userId;
 				if (!organizationId || !userId) {
@@ -102,9 +102,7 @@ export async function registerClinicalDiagnosisRoutes(app: FastifyInstance) {
 				const { getRecentPatientHistoryFromDb } = await import(
 					"../../db/recentPatientHistoryQuery.js"
 				);
-				const rows = await runReadTx(() =>
-					getRecentPatientHistoryFromDb(organizationId, userId),
-				);
+				const rows = await getRecentPatientHistoryFromDb(organizationId, userId, tx);
 				return reply.status(200).send(rows);
 			} catch (error: unknown) {
 				request.log.error(error);
@@ -116,12 +114,13 @@ export async function registerClinicalDiagnosisRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/hr/recent-patients",
 		permission: { anyOf: ["clinical.read", "patients.read", "patients.write"] },
 		authOptions: { requireStaffToken: true },
-		handler: async ({ principal, organizationId, runWriteTx, request, reply }) => {
+		idempotency: "optional_header",
+		handler: async ({ principal, organizationId, tx, request, reply }) => {
 			try {
 				const userId = principal?.userId;
 				if (!organizationId || !userId) {
@@ -152,9 +151,7 @@ export async function registerClinicalDiagnosisRoutes(app: FastifyInstance) {
 				const { recordPatientViewInDb } = await import(
 					"../../db/recentPatientHistoryQuery.js"
 				);
-				const result = await runWriteTx(() =>
-					recordPatientViewInDb(organizationId, userId, patientId),
-				);
+				const result = await recordPatientViewInDb(organizationId, userId, patientId, tx);
 				if (!result.recorded) {
 					return reply.status(404).send({
 						error: "PatientNotFound",

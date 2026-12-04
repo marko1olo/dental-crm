@@ -1,4 +1,4 @@
-import type { StreamRouteContext } from "../../../core/routeFactories.js";
+import type { TenantMutationContext } from "../../../core/routeFactories.js";
 import {
 	DIARY_NOT_FOUND_REVISE_MESSAGE,
 	diaryIdParamsSchema,
@@ -11,9 +11,10 @@ import type { ReviseInputData } from "./revisionsTypes.js";
 export async function handleDiaryRevisePost({
 	organizationId: orgId,
 	principal,
+	tx,
 	request: req,
 	reply,
-}: StreamRouteContext): Promise<void> {
+}: TenantMutationContext): Promise<void> {
 	const rawBody = req.body;
 	const bodyKey =
 		rawBody && typeof rawBody === "object"
@@ -66,7 +67,7 @@ export async function handleDiaryRevisePost({
 		revisionReason: typeof parsedReviseBody.data.revisionReason === "string" ? parsedReviseBody.data.revisionReason : undefined,
 	};
 
-	const reviseResult = await executeDiaryReviseTx({ id, orgId, userId, role, body });
+	const reviseResult = await executeDiaryReviseTx({ id, orgId, userId, role, body, tx });
 
 	if (reviseResult.kind === "not_found") {
 		return reply.code(404).send({ error: "NotFound", message: DIARY_NOT_FOUND_REVISE_MESSAGE });

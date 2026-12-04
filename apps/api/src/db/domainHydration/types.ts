@@ -1,3 +1,4 @@
+import type { TenantDb } from "../rls.js";
 import type { DomainState } from "../../types/domainState.js";
 
 export type { DomainState };
@@ -46,4 +47,5 @@ export interface HydratedDomainState {
 /** Опции гидратации доменного состояния. */
 export interface HydrationOptions {
 	isInMemory?: boolean;
+	tx?: TenantDb | undefined;
 }

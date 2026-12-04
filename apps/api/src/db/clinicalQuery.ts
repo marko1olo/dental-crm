@@ -15,7 +15,7 @@ import {
 	updateClinicalRule as updateClinicalRuleInMemory,
 } from "../sampleData.js";
 import { db, dbRaw, type TenantDb, transactionStorage } from "./client.js";
-import { withTenantCtx } from "./rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "./rls.js";
 import * as schema from "./schema.js";
 
 const logger = createApiLogger("clinicalQuery");
@@ -35,6 +35,7 @@ function hasDirectDbMocks(): boolean {
 
 async function withClinicalTenantExecutor<T>(
 	organizationId: string,
+	mode: "read" | "write",
 	tx: TenantDb | undefined,
 	fn: (executor: TenantDb) => Promise<T>,
 ): Promise<T> {
@@ -42,7 +43,9 @@ async function withClinicalTenantExecutor<T>(
 	const activeTx = transactionStorage.getStore();
 	if (activeTx) return fn(activeTx);
 	if (hasDirectDbMocks()) return fn(db);
-	return withTenantCtx(organizationId, fn);
+	return mode === "read"
+		? withTenantReadCtx(organizationId, fn)
+		: withTenantWriteCtx(organizationId, fn);
 }
 
 function parseJsonArray(jsonString: string | null | undefined): string[] {
@@ -95,7 +98,7 @@ export async function getClinicalRules(
 			(rule) => rule.organizationId === organizationId,
 		);
 	}
-	const records = await withClinicalTenantExecutor(organizationId, tx, (executor) =>
+	const records = await withClinicalTenantExecutor(organizationId, "read", tx, (executor) =>
 		executor
 			.select()
 			.from(schema.clinicalRules)
@@ -116,7 +119,7 @@ async function getClinicalRuleById(
 			) ?? null
 		);
 	}
-	const [record] = await withClinicalTenantExecutor(organizationId, tx, (executor) =>
+	const [record] = await withClinicalTenantExecutor(organizationId, "read", tx, (executor) =>
 		executor
 			.select()
 			.from(schema.clinicalRules)
@@ -237,7 +240,7 @@ export async function createClinicalRuleInDb(
 	if (useInMemory()) {
 		return createClinicalRuleInMemory(input);
 	}
-	const [record] = await withClinicalTenantExecutor(organizationId, tx, (executor) =>
+	const [record] = await withClinicalTenantExecutor(organizationId, "write", tx, (executor) =>
 		executor
 			.insert(schema.clinicalRules)
 			.values({
@@ -277,7 +280,7 @@ export async function updateClinicalRuleInDb(
 	if (useInMemory()) {
 		return updateClinicalRuleInMemory(input);
 	}
-	return withClinicalTenantExecutor(organizationId, tx, async (executor) => {
+	return withClinicalTenantExecutor(organizationId, "write", tx, async (executor) => {
 		const existing = await getClinicalRuleById(organizationId, input.id, executor);
 		if (!existing) {
 			throw new Error("Правило не найдено");
@@ -362,7 +365,7 @@ export async function deleteClinicalRuleInDb(
 		return true;
 	}
 
-	const deleted = await withClinicalTenantExecutor(organizationId, tx, (executor) =>
+	const deleted = await withClinicalTenantExecutor(organizationId, "write", tx, (executor) =>
 		executor
 			.delete(schema.clinicalRules)
 			.where(
@@ -388,7 +391,7 @@ export async function getTreatmentPlanItemsForPatient(
 		);
 	}
 
-	return withClinicalTenantExecutor(organizationId, tx, (executor) =>
+	return withClinicalTenantExecutor(organizationId, "read", tx, (executor) =>
 		executor
 			.select()
 			.from(schema.treatmentItems)

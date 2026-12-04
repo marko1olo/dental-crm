@@ -7,7 +7,7 @@ import {
 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
+import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import {
 	createClinicalRuleInDb,
 	deleteClinicalRuleInDb,
@@ -33,12 +33,12 @@ const CLINICAL_PROTOCOL_AUTH = {
  * Clinical protocols, statutory evaluation rules, EMR templates, and security enforcements.
  */
 export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/clinical/rules/evaluate",
 		permission: "clinical.read",
 		authOptions: CLINICAL_PROTOCOL_AUTH,
-		handler: async ({ organizationId: orgId, runReadTx, request, reply }) => {
+		handler: async ({ organizationId: orgId, tx, request, reply }) => {
 			try {
 				const input = parseClinicalPayload(
 					clinicalRuleEvaluationInputSchema,
@@ -50,9 +50,7 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 						message: clinicalRuleEvaluationValidationMessage,
 					});
 				}
-				const evaluation = await runReadTx((tx) =>
-					evaluateClinicalRulesInDb(orgId, input, tx),
-				);
+				const evaluation = await evaluateClinicalRulesInDb(orgId, input, tx);
 				const blockingRule = evaluation.evaluations.find(
 					(e) => !e.resolved && e.severity === "blocker",
 				);
@@ -101,12 +99,13 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/clinical/rules",
 		permission: "clinical.write",
 		authOptions: CLINICAL_PROTOCOL_AUTH,
-		handler: async ({ principal, organizationId: orgId, runWriteTx, request, reply }) => {
+		idempotency: "optional_header",
+		handler: async ({ principal, organizationId: orgId, tx, request, reply }) => {
 			try {
 				const staffRole = principal?.role ?? resolveClinicalStaffRole(request);
 				const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
@@ -129,9 +128,7 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 						message: clinicalRuleMutationValidationMessage,
 					});
 				}
-				const created = await runWriteTx((tx) =>
-					createClinicalRuleInDb(orgId, input, tx),
-				);
+				const created = await createClinicalRuleInDb(orgId, input, tx);
 				return reply.send(clinicalRuleSchema.parse(created));
 			} catch (error: unknown) {
 				request.log.error(error);
@@ -143,12 +140,13 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PATCH",
 		path: "/api/clinical/rules/:ruleId",
 		permission: "clinical.write",
 		authOptions: CLINICAL_PROTOCOL_AUTH,
-		handler: async ({ principal, organizationId: orgId, runWriteTx, request, reply }) => {
+		idempotency: "optional_header",
+		handler: async ({ principal, organizationId: orgId, tx, request, reply }) => {
 			try {
 				const staffRole = principal?.role ?? resolveClinicalStaffRole(request);
 				const evalAccess = evaluateClinicalAccess(staffRole, { isMedicalWorker: principal?.isMedicalWorker });
@@ -188,9 +186,7 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 						message: clinicalRuleMutationValidationMessage,
 					});
 				}
-				const updated = await runWriteTx((tx) =>
-					updateClinicalRuleInDb(orgId, input, tx),
-				);
+				const updated = await updateClinicalRuleInDb(orgId, input, tx);
 				return reply.send(clinicalRuleSchema.parse(updated));
 			} catch (error: unknown) {
 				request.log.error(error);
@@ -202,12 +198,13 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "DELETE",
 		path: "/api/clinical/rules/:ruleId",
 		permission: "clinical.write",
 		authOptions: CLINICAL_PROTOCOL_AUTH,
-		handler: async ({ principal, organizationId: orgId, runWriteTx, request, reply }) => {
+		idempotency: "optional_header",
+		handler: async ({ principal, organizationId: orgId, tx, request, reply }) => {
 			try {
 				const rawParams = request.params;
 				const ruleId =
@@ -236,9 +233,7 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 					});
 				}
 
-				const deleted = await runWriteTx((tx) =>
-					deleteClinicalRuleInDb(orgId, ruleId, tx),
-				);
+				const deleted = await deleteClinicalRuleInDb(orgId, ruleId, tx);
 				if (!deleted) {
 					return reply.code(404).send({
 						error: "ClinicalRuleNotFound",
@@ -263,7 +258,7 @@ export async function registerClinicalProtocolRoutes(app: FastifyInstance) {
 		})
 		.strict();
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/emr/templates",
 		permission: "clinical.read",

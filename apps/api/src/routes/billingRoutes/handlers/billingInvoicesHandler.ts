@@ -1,4 +1,5 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
+import type { TenantDb } from "../../../db/client.js";
 import { handleListInvoices } from "../../invoiceRoutes/handlers/listInvoicesHandler.js";
 
 /**
@@ -10,6 +11,7 @@ import { handleListInvoices } from "../../invoiceRoutes/handlers/listInvoicesHan
 export async function handleGetBillingInvoices(
 	request: FastifyRequest,
 	reply: FastifyReply,
+	externalCtx?: { organizationId: string; tx: TenantDb },
 ): Promise<void> {
-	return handleListInvoices(request, reply);
+	return handleListInvoices(request, reply, externalCtx);
 }
