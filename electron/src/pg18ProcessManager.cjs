@@ -17,6 +17,9 @@ const logger = createDesktopLogger("Pg18ProcessManager");
 const HDD_CONF_FILE_NAME = "dente-hdd.conf";
 const HDD_CONF_INCLUDE_LINE = "include_if_exists = 'dente-hdd.conf'";
 
+const CORE_PG_BINARIES_WIN = ["pg_ctl.exe", "initdb.exe", "postgres.exe"];
+const EXTENDED_PG_BINARIES_WIN = ["pg_dump.exe", "pg_restore.exe", "psql.exe"];
+
 function isExecutablePresent(filePath) {
 	return Boolean(filePath && fs.existsSync(filePath) && fs.statSync(filePath).isFile());
 }
@@ -35,51 +38,128 @@ function normalizeCandidateBinDir(rawPath) {
 function resolvePg18BinPaths(options = {}) {
 	const exeSuffix = process.platform === "win32" ? ".exe" : "";
 	const electronDir = path.resolve(__dirname, "..");
-	const repoRoot = path.resolve(electronDir, "..");
+	const repoRoot = path.resolve(options.repoRoot || path.resolve(electronDir, ".."));
+	const embeddedNativeBin = path.join(
+		repoRoot,
+		"node_modules",
+		"@embedded-postgres",
+		"windows-x64",
+		"native",
+		"bin",
+	);
 
-	const candidates = [
-		options.pgBinDir,
-		process.env.DENTE_PG18_BIN_DIR,
-		process.env.DENTE_PG18_DIR,
-		process.resourcesPath ? path.join(process.resourcesPath, "pg18", "bin") : null,
-		path.join(electronDir, "resources", "pg18", "bin"),
-		"C:\\Program Files\\PostgreSQL\\18\\bin",
-		"C:\\PostgreSQL\\18\\bin",
-		path.join(repoRoot, "node_modules", "@embedded-postgres", "windows-x64", "native", "bin"),
-	].filter(Boolean);
+	const explicitOverride =
+		options.pgBinDir ||
+		options.pg18Dir ||
+		process.env.DENTE_PG18_BIN_DIR ||
+		process.env.DENTE_PG18_DIR ||
+		null;
+
+	const rawEntries = [];
+	if (explicitOverride) {
+		rawEntries.push({ rawPath: explicitOverride, source: "explicit_override", explicit: true });
+	}
+	for (const extraPath of Array.isArray(options.searchPaths) ? options.searchPaths : []) {
+		if (extraPath) rawEntries.push({ rawPath: extraPath, source: "custom_search_path", explicit: false });
+	}
+	if (process.resourcesPath) {
+		rawEntries.push({
+			rawPath: path.join(process.resourcesPath, "pg18", "bin"),
+			source: "packaged_resources",
+			explicit: false,
+		});
+	}
+	rawEntries.push(
+		{
+			rawPath: path.join(electronDir, "resources", "pg18", "bin"),
+			source: "electron_staged_resources",
+			explicit: false,
+		},
+		{
+			rawPath: path.join(electronDir, "vendor", "pg18-win-x64", "bin"),
+			source: "portable_vendor_bundle",
+			explicit: false,
+		},
+		{
+			rawPath: path.join(repoRoot, "installer", "windows", "bin", "postgres", "bin"),
+			source: "installer_portable_bundle",
+			explicit: false,
+		},
+		{
+			rawPath: "C:\\Program Files\\PostgreSQL\\18\\bin",
+			source: "system_program_files",
+			explicit: false,
+		},
+		{
+			rawPath: "C:\\PostgreSQL\\18\\bin",
+			source: "system_root",
+			explicit: false,
+		},
+		{
+			rawPath: embeddedNativeBin,
+			source: "dev_embedded_fallback",
+			explicit: false,
+		},
+	);
 
 	const checked = [];
-	for (const rawCandidate of candidates) {
-		const binDir = normalizeCandidateBinDir(rawCandidate);
+	for (const entry of rawEntries) {
+		const binDir = normalizeCandidateBinDir(entry.rawPath);
 		if (!binDir) {
-			checked.push(String(rawCandidate));
+			checked.push(String(entry.rawPath));
+			if (entry.explicit) break;
 			continue;
 		}
 		checked.push(binDir);
+		const rootDir = path.dirname(binDir);
 		const pgCtlPath = path.join(binDir, `pg_ctl${exeSuffix}`);
 		const initDbPath = path.join(binDir, `initdb${exeSuffix}`);
 		const postgresPath = path.join(binDir, `postgres${exeSuffix}`);
-		if (isExecutablePresent(pgCtlPath) && isExecutablePresent(initDbPath) && isExecutablePresent(postgresPath)) {
+		const coreOk = isExecutablePresent(pgCtlPath) && isExecutablePresent(initDbPath) && isExecutablePresent(postgresPath);
+		const hasShare = fs.existsSync(path.join(rootDir, "share"));
+		const hasLib = fs.existsSync(path.join(rootDir, "lib"));
+		if (coreOk && (!options.requireShare || hasShare)) {
 			const pgDumpCandidate = path.join(binDir, `pg_dump${exeSuffix}`);
 			const pgRestoreCandidate = path.join(binDir, `pg_restore${exeSuffix}`);
 			const psqlCandidate = path.join(binDir, `psql${exeSuffix}`);
+			const pgDumpPath = isExecutablePresent(pgDumpCandidate) ? pgDumpCandidate : null;
+			const pgRestorePath = isExecutablePresent(pgRestoreCandidate) ? pgRestoreCandidate : null;
+			const psqlPath = isExecutablePresent(psqlCandidate) ? psqlCandidate : null;
+			const presentExtended = [
+				...(pgDumpPath ? [`pg_dump${exeSuffix}`] : []),
+				...(pgRestorePath ? [`pg_restore${exeSuffix}`] : []),
+				...(psqlPath ? [`psql${exeSuffix}`] : []),
+			];
+			const missingExtended = [
+				...(!pgDumpPath ? [`pg_dump${exeSuffix}`] : []),
+				...(!pgRestorePath ? [`pg_restore${exeSuffix}`] : []),
+				...(!psqlPath ? [`psql${exeSuffix}`] : []),
+			];
 			return {
 				found: true,
+				source: entry.source,
 				binDir,
-				rootDir: path.dirname(binDir),
+				rootDir,
 				pgCtlPath,
 				initDbPath,
 				postgresPath,
-				pgDumpPath: isExecutablePresent(pgDumpCandidate) ? pgDumpCandidate : null,
-				pgRestorePath: isExecutablePresent(pgRestoreCandidate) ? pgRestoreCandidate : null,
-				psqlPath: isExecutablePresent(psqlCandidate) ? psqlCandidate : null,
+				pgDumpPath,
+				pgRestorePath,
+				psqlPath,
+				hasFullBackupTools: Boolean(pgDumpPath && pgRestorePath),
+				presentExtended,
+				missingExtended,
+				hasShare,
+				hasLib,
 				checked,
 			};
 		}
+		if (entry.explicit) break;
 	}
 
 	return {
 		found: false,
+		source: null,
 		binDir: null,
 		rootDir: null,
 		pgCtlPath: null,
@@ -88,6 +168,11 @@ function resolvePg18BinPaths(options = {}) {
 		pgDumpPath: null,
 		pgRestorePath: null,
 		psqlPath: null,
+		hasFullBackupTools: false,
+		presentExtended: [],
+		missingExtended: [...EXTENDED_PG_BINARIES_WIN],
+		hasShare: false,
+		hasLib: false,
 		checked,
 	};
 }
@@ -329,6 +414,8 @@ async function ensureTargetDatabaseExists({
 }
 
 module.exports = {
+	CORE_PG_BINARIES_WIN,
+	EXTENDED_PG_BINARIES_WIN,
 	HDD_CONF_FILE_NAME,
 	HDD_CONF_INCLUDE_LINE,
 	resolvePg18BinPaths,

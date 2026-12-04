@@ -15,101 +15,66 @@
  */
 
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+
+const require = createRequire(import.meta.url);
+const {
+	CORE_PG_BINARIES_WIN,
+	EXTENDED_PG_BINARIES_WIN,
+	resolvePg18BinPaths,
+} = require("../src/pg18ProcessManager.cjs");
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DEFAULT_ELECTRON_DIR = path.resolve(__dirname, "..");
 const DEFAULT_REPO_ROOT = path.resolve(DEFAULT_ELECTRON_DIR, "..");
-
-const CORE_PG_BINARIES_WIN = ["pg_ctl.exe", "initdb.exe", "postgres.exe"];
-const EXTENDED_PG_BINARIES_WIN = ["pg_dump.exe", "pg_restore.exe", "psql.exe"];
-
-function normalizePg18Candidate(candidatePath) {
-	if (!candidatePath || typeof candidatePath !== "string") return null;
-	const resolved = path.resolve(candidatePath);
-	if (!fs.existsSync(resolved)) return null;
-	const baseName = path.basename(resolved).toLowerCase();
-	if (baseName === "bin") {
-		return { rootDir: path.dirname(resolved), binDir: resolved };
-	}
-	const nestedBin = path.join(resolved, "bin");
-	if (fs.existsSync(nestedBin)) {
-		return { rootDir: resolved, binDir: nestedBin };
-	}
-	return { rootDir: resolved, binDir: resolved };
-}
-
-function inspectPg18BinDir(candidate) {
-	if (!candidate) return null;
-	const missingCore = CORE_PG_BINARIES_WIN.filter(
-		(binName) => !fs.existsSync(path.join(candidate.binDir, binName)),
-	);
-	const presentExtended = EXTENDED_PG_BINARIES_WIN.filter((binName) =>
-		fs.existsSync(path.join(candidate.binDir, binName)),
-	);
-	const missingExtended = EXTENDED_PG_BINARIES_WIN.filter(
-		(binName) => !fs.existsSync(path.join(candidate.binDir, binName)),
-	);
-	const hasShare = fs.existsSync(path.join(candidate.rootDir, "share"));
-	const hasLib = fs.existsSync(path.join(candidate.rootDir, "lib"));
-	return {
-		...candidate,
-		validCore: missingCore.length === 0 && hasShare,
-		missingCore,
-		presentExtended,
-		missingExtended,
-		hasShare,
-		hasLib,
-	};
-}
+const REQUIRED_DESKTOP_DB_DRIVERS = ["pg", "tedious", "node-firebird", "mysql2", "sax"];
 
 export function discoverPg18BinaryRoot(options = {}) {
 	const repoRoot = path.resolve(options.repoRoot || DEFAULT_REPO_ROOT);
 	const explicitOverride =
 		options.pg18Dir ||
+		options.pgBinDir ||
 		process.env.DENTE_PG18_BIN_DIR ||
 		process.env.DENTE_PG18_DIR ||
 		null;
 
-	if (explicitOverride) {
-		const normalized = normalizePg18Candidate(explicitOverride);
-		const inspected = inspectPg18BinDir(normalized);
-		if (!inspected || !inspected.validCore) {
+	const resolved = resolvePg18BinPaths({
+		repoRoot,
+		pg18Dir: options.pg18Dir,
+		pgBinDir: options.pgBinDir,
+		searchPaths: options.searchPaths,
+		requireShare: true,
+	});
+
+	if (!resolved.found) {
+		if (explicitOverride) {
 			throw new Error(
-				`[stage-desktop-resources] Explicit PG18 directory '${explicitOverride}' is invalid. ` +
-					`Missing core binaries/share: ${
-						inspected
-							? [...inspected.missingCore, ...(inspected.hasShare ? [] : ["share/"])].join(", ")
-							: "directory does not exist"
-					}`,
+				`[stage-desktop-resources] Explicit PG18 directory '${explicitOverride}' is invalid or missing core binaries (${CORE_PG_BINARIES_WIN.join(", ")}) and share/.`,
 			);
 		}
-		return { ...inspected, source: "explicit_override" };
+		throw new Error(
+			`[stage-desktop-resources] PostgreSQL 18 Windows x64 binaries not found. ` +
+				`Searched: ${resolved.checked.join("; ")}. ` +
+				`Install Portable PostgreSQL 18 under electron/vendor/pg18-win-x64 or set DENTE_PG18_BIN_DIR to a directory containing pg_ctl.exe, initdb.exe, postgres.exe, pg_dump.exe, pg_restore.exe and ../share.`,
+		);
 	}
 
-	const searchCandidates = [
-		...(Array.isArray(options.searchPaths) ? options.searchPaths : []),
-		"C:\\Program Files\\PostgreSQL\\18",
-		"C:\\PostgreSQL\\18",
-		path.join(repoRoot, "node_modules", "@embedded-postgres", "windows-x64", "native"),
-	];
-
-	const checked = [];
-	for (const rawPath of searchCandidates) {
-		checked.push(rawPath);
-		const inspected = inspectPg18BinDir(normalizePg18Candidate(rawPath));
-		if (inspected && inspected.validCore) {
-			return { ...inspected, source: "auto_discovered", checked };
-		}
-	}
-
-	throw new Error(
-		`[stage-desktop-resources] PostgreSQL 18 Windows x64 binaries not found. ` +
-			`Searched: ${checked.join("; ")}. ` +
-			`Install PostgreSQL 18 or set DENTE_PG18_BIN_DIR to a directory containing pg_ctl.exe, initdb.exe, postgres.exe and ../share.`,
-	);
+	return {
+		rootDir: resolved.rootDir,
+		binDir: resolved.binDir,
+		validCore: true,
+		missingCore: [],
+		presentExtended: resolved.presentExtended,
+		missingExtended: resolved.missingExtended,
+		hasFullBackupTools: resolved.hasFullBackupTools,
+		hasShare: resolved.hasShare,
+		hasLib: resolved.hasLib,
+		source: resolved.source,
+		checked: resolved.checked,
+	};
 }
 
 function readJsonFile(filePath) {
@@ -130,16 +95,23 @@ function findInstalledPackageDir(pkgName, searchRoots) {
 export function collectProductionDependencies(options = {}) {
 	const repoRoot = path.resolve(options.repoRoot || DEFAULT_REPO_ROOT);
 	const apiDir = path.join(repoRoot, "apps", "api");
+	const electronDir = path.resolve(options.electronDir || path.join(repoRoot, "electron"));
 	const sharedDir = path.join(repoRoot, "packages", "shared");
 	const apiPkg = readJsonFile(path.join(apiDir, "package.json"));
 	const sharedPkg = readJsonFile(path.join(sharedDir, "package.json"));
+	const electronPkgPath = path.join(electronDir, "package.json");
+	const electronPkg = fs.existsSync(electronPkgPath) ? readJsonFile(electronPkgPath) : {};
 
-	const searchRoots = [apiDir, sharedDir, repoRoot];
+	const searchRoots = [apiDir, electronDir, sharedDir, repoRoot];
 	const resolved = new Map();
 	const missingRequired = [];
 	const queue = [];
 
 	for (const [depName, depSpec] of Object.entries(apiPkg.dependencies || {})) {
+		if (depName === "@dental/shared") continue;
+		queue.push({ name: depName, spec: depSpec, optional: false, parentDirs: [] });
+	}
+	for (const [depName, depSpec] of Object.entries(electronPkg.dependencies || {})) {
 		if (depName === "@dental/shared") continue;
 		queue.push({ name: depName, spec: depSpec, optional: false, parentDirs: [] });
 	}
@@ -237,14 +209,38 @@ export function validateStagingInputs(options = {}) {
 	}
 
 	const pg18 = discoverPg18BinaryRoot(options);
-	if (options.requirePgDump && pg18.missingExtended.includes("pg_dump.exe")) {
+	if ((options.requirePgDump || options.requirePortablePg18) && pg18.missingExtended.includes("pg_dump.exe")) {
 		throw new Error(
-			`[stage-desktop-resources] pg_dump.exe is required by --require-pg-dump, ` +
-				`but was not found in ${pg18.binDir}. Set DENTE_PG18_BIN_DIR to a full PostgreSQL 18 installation.`,
+			`[stage-desktop-resources] pg_dump.exe is required by --require-pg-dump / --require-portable-pg18, ` +
+				`but was not found in ${pg18.binDir}. Set DENTE_PG18_BIN_DIR to a full Portable PostgreSQL 18 installation.`,
+		);
+	}
+	if (options.requirePortablePg18) {
+		if (pg18.missingExtended.includes("pg_restore.exe")) {
+			throw new Error(
+				`[stage-desktop-resources] pg_restore.exe is required by --require-portable-pg18, ` +
+					`but was not found in ${pg18.binDir}.`,
+			);
+		}
+		if (pg18.source === "dev_embedded_fallback") {
+			throw new Error(
+				`[stage-desktop-resources] --require-portable-pg18 forbids dev @embedded-postgres fallback (${pg18.binDir}). Stage a full Portable PostgreSQL 18 bundle.`,
+			);
+		}
+	}
+
+	const deps = collectProductionDependencies({ repoRoot, electronDir: options.electronDir });
+	const resolvedPackageNames = new Set(deps.packages.map((p) => p.name));
+	const missingDrivers = REQUIRED_DESKTOP_DB_DRIVERS.filter((name) => !resolvedPackageNames.has(name));
+	const enforceDrivers =
+		options.requireDesktopDbDrivers === true ||
+		(options.requireDesktopDbDrivers !== false && repoRoot === DEFAULT_REPO_ROOT);
+	if (enforceDrivers && missingDrivers.length > 0) {
+		throw new Error(
+			`[stage-desktop-resources] Required desktop migration/PG drivers missing from staged dependencies: ${missingDrivers.join(", ")}`,
 		);
 	}
 
-	const deps = collectProductionDependencies({ repoRoot });
 	return {
 		repoRoot,
 		apiDistDir,
@@ -255,6 +251,7 @@ export function validateStagingInputs(options = {}) {
 		pg18,
 		dependencyCount: deps.packages.length,
 		dependencies: deps.packages,
+		requiredDriversVerified: [...REQUIRED_DESKTOP_DB_DRIVERS],
 		apiPkg: deps.apiPkg,
 		sharedPkg: deps.sharedPkg,
 	};
@@ -286,6 +283,7 @@ export function stageDesktopResources(options = {}) {
 			coreBinaries: CORE_PG_BINARIES_WIN,
 			presentExtended: validated.pg18.presentExtended,
 			missingExtended: validated.pg18.missingExtended,
+			hasFullBackupTools: validated.pg18.hasFullBackupTools,
 			hasLib: validated.pg18.hasLib,
 			hasShare: validated.pg18.hasShare,
 		},
@@ -294,6 +292,7 @@ export function stageDesktopResources(options = {}) {
 			drizzleDir: validated.apiDrizzleDir,
 			sqlMigrationsCount: validated.sqlCount,
 			productionPackagesCount: validated.dependencyCount + 1,
+			requiredDriversVerified: validated.requiredDriversVerified,
 		},
 		web: {
 			distDir: validated.webDistDir,
@@ -386,10 +385,11 @@ export function stageDesktopResources(options = {}) {
 }
 
 function parseCliArgs(argv) {
-	const opts = { dryRun: false, requirePgDump: false, json: false };
+	const opts = { dryRun: false, requirePgDump: false, requirePortablePg18: false, json: false };
 	for (const arg of argv) {
 		if (arg === "--dry-run") opts.dryRun = true;
 		else if (arg === "--require-pg-dump") opts.requirePgDump = true;
+		else if (arg === "--require-portable-pg18") opts.requirePortablePg18 = true;
 		else if (arg === "--json") opts.json = true;
 		else if (arg.startsWith("--pg18-dir=")) opts.pg18Dir = arg.slice("--pg18-dir=".length);
 		else if (arg.startsWith("--output=")) opts.outputDir = arg.slice("--output=".length);

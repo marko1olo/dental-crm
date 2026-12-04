@@ -1,9 +1,5 @@
-import { mkdtemp, rm, stat } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { decodeSourceBuffer } from "../encoding.js";
-import { extractZipEntryToFile, inspectZipArchive } from "../formats/archiveUnpacker.js";
 import {
 	findMemoFile,
 	type MemoFile,
@@ -30,6 +26,14 @@ import {
 } from "../parsers/structured.js";
 import { readUploadHead } from "../uploadStore.js";
 import { alignRow, applyDbfMemoFields } from "./batchTransformer.js";
+import {
+	detectAccessShape,
+	detectArchiveContainerShape,
+	detectOfficeOrPdfShape,
+	isSupportedArchiveContainer,
+	streamAccessOrOfficeRows,
+	streamArchiveContainerRows,
+} from "./binaryFormatStage.js";
 import {
 	asciiHead,
 	collectDbfSample,
@@ -146,20 +150,52 @@ export async function detectSourceShape(
 		};
 	}
 
-	// ---- ZIP-контейнеры: XLSX/XLSM, ODS или ZIP-архив выгрузок (yauzl, без OOM).
+	// ---- MS Access (.mdb / .accdb): постраничный разбор таблиц.
+	if (
+		input.forcedKind === undefined &&
+		(asciiHead(head, 4, 15).startsWith("Standard Jet") ||
+			asciiHead(head, 4, 15) === "Standard ACE DB")
+	) {
+		return await detectAccessShape(input);
+	}
+
+	// ---- Архивы 7-Zip (.7z) и RAR (.rar): безопасная инспекция и потоковое извлечение.
+	const headSig = identifyFormat(head, input.fileName);
+	if (
+		input.forcedKind === undefined &&
+		(headSig.id === "seven_zip" || headSig.id === "rar")
+	) {
+		return await detectArchiveContainerShape(headSig.id, input, detectSourceShape);
+	}
+
+	// ---- Документ PDF: текстовый слой + восстановление табличных столбцов.
+	if (input.forcedKind === undefined && headSig.id === "pdf") {
+		return await detectOfficeOrPdfShape("pdf", input);
+	}
+
+	// ---- ZIP-контейнеры: DOCX, XLSX/XLSM, ODS или ZIP-архив выгрузок (yauzl, без OOM).
 	const looksZip = head.length >= 2 && head[0] === 0x50 && head[1] === 0x4b;
 	const lowerFileName = input.fileName.toLowerCase();
-	const zipSig = looksZip ? identifyFormat(head, input.fileName) : null;
+	const zipSig = looksZip ? headSig : null;
 	const isOds =
 		looksZip &&
 		(lowerFileName.endsWith(".ods") ||
 			head.includes(Buffer.from("opendocument.spreadsheet")));
+	const isDocx =
+		looksZip &&
+		!isOds &&
+		zipSig?.id === "docx";
 	const isXlsx =
 		looksZip &&
 		!isOds &&
+		!isDocx &&
 		(lowerFileName.endsWith(".xlsx") ||
 			lowerFileName.endsWith(".xlsm") ||
 			zipSig?.id === "zip_ooxml");
+
+	if (isDocx) {
+		return await detectOfficeOrPdfShape("docx", input);
+	}
 
 	if (isXlsx) {
 		const sheetNames = await readXlsxSheetNames(input.filePath);
@@ -274,91 +310,7 @@ export async function detectSourceShape(
 	}
 
 	if (looksZip) {
-		const inspection = await inspectZipArchive(input.filePath);
-		const readableEntries = inspection.entries.filter(
-			(entry) => entry.format.readable && entry.format.id !== "dbf_memo",
-		);
-		const chosenEntry = input.preferredTable
-			? (readableEntries.find(
-					(entry) =>
-						entry.entryName === input.preferredTable ||
-						entry.baseName === input.preferredTable,
-				) ?? readableEntries[0])
-			: readableEntries[0];
-
-		if (!chosenEntry) {
-			const guidanceList = inspection.entries
-				.map((entry) => entry.format.guidance)
-				.filter((msg): msg is string => Boolean(msg));
-			const rejectedList = inspection.rejectedEntries.map((r) => r.reason);
-			const details = [...rejectedList, ...guidanceList].slice(0, 3).join(" ");
-			throw new Error(
-				details ||
-					"В ZIP-архиве не найдено ни одной поддерживаемой таблицы или выгрузки.",
-			);
-		}
-
-		const tempDir = await mkdtemp(path.join(tmpdir(), "dente-zip-shape-"));
-		try {
-			const extracted = await extractZipEntryToFile(
-				input.filePath,
-				chosenEntry.entryName,
-				tempDir,
-			);
-			if (!extracted) {
-				throw new Error(
-					`Не удалось потоково извлечь «${chosenEntry.entryName}» из ZIP-архива.`,
-				);
-			}
-			if (chosenEntry.format.id === "dbf") {
-				const baseStem = chosenEntry.baseName.replace(/\.dbf$/i, "").toLowerCase();
-				const memoEntry = inspection.entries.find((entry) => {
-					const lowerBase = entry.baseName.toLowerCase();
-					return (
-						lowerBase === `${baseStem}.fpt` || lowerBase === `${baseStem}.dbt`
-					);
-				});
-				if (memoEntry) {
-					await extractZipEntryToFile(input.filePath, memoEntry.entryName, tempDir);
-				}
-			}
-
-			const fileInfo = await stat(extracted.filePath);
-			const innerShape = await detectSourceShape({
-				filePath: extracted.filePath,
-				fileName: chosenEntry.baseName,
-				byteSize: fileInfo.size,
-				forcedKind: input.forcedKind,
-			});
-
-			return {
-				...innerShape,
-				containerFormat: "zip_archive",
-				selectedTable: chosenEntry.entryName,
-				availableTables: readableEntries.map((entry) => ({
-					name: entry.entryName,
-					rowCount:
-						entry.entryName === chosenEntry.entryName
-							? innerShape.sampleRows.length
-							: 0,
-					columns:
-						entry.entryName === chosenEntry.entryName
-							? innerShape.columns.length
-							: 0,
-				})),
-				warnings: Array.from(
-					new Set([...inspection.warnings, ...innerShape.warnings]),
-				),
-				streamable: true,
-			};
-		} finally {
-			await rm(tempDir, { recursive: true, force: true }).catch((rmErr: unknown) => {
-				logger.warn(
-					{ err: safeLogError(rmErr), tempDir },
-					"[stagePipeline] Failed to cleanup ZIP probe temp directory",
-				);
-			});
-		}
+		return await detectArchiveContainerShape("zip_archive", input, detectSourceShape);
 	}
 
 	// ---- Текстовые и закрытые СУБД-форматы по голове файла.
@@ -542,72 +494,30 @@ export async function* streamSourceRows(
 	const columnCount = input.shape.columns.length;
 	const containerFormat = input.shape.containerFormat;
 
-	// ---- ZIP-архив выгрузок: потоково извлекаем целевой файл и читаем внутренним стримером.
-	if (containerFormat === "zip_archive") {
-		const inspection = await inspectZipArchive(input.filePath);
-		const readableEntries = inspection.entries.filter(
-			(entry) => entry.format.readable && entry.format.id !== "dbf_memo",
+	// ---- Архив выгрузок (.zip / .7z / .rar): безопасное извлечение и чтение внутренним стримером.
+	if (isSupportedArchiveContainer(containerFormat)) {
+		yield* streamArchiveContainerRows(
+			containerFormat,
+			input,
+			batchRows,
+			detectSourceShape,
+			streamSourceRows,
 		);
-		const chosenEntry = input.shape.selectedTable
-			? (readableEntries.find(
-					(entry) =>
-						entry.entryName === input.shape.selectedTable ||
-						entry.baseName === input.shape.selectedTable,
-				) ?? readableEntries[0])
-			: readableEntries[0];
-
-		if (!chosenEntry) return;
-
-		const tempDir = await mkdtemp(path.join(tmpdir(), "dente-zip-stream-"));
-		try {
-			const extracted = await extractZipEntryToFile(
-				input.filePath,
-				chosenEntry.entryName,
-				tempDir,
-			);
-			if (!extracted) return;
-
-			if (chosenEntry.format.id === "dbf") {
-				const baseStem = chosenEntry.baseName.replace(/\.dbf$/i, "").toLowerCase();
-				const memoEntry = inspection.entries.find((entry) => {
-					const lowerBase = entry.baseName.toLowerCase();
-					return (
-						lowerBase === `${baseStem}.fpt` || lowerBase === `${baseStem}.dbt`
-					);
-				});
-				if (memoEntry) {
-					await extractZipEntryToFile(input.filePath, memoEntry.entryName, tempDir);
-				}
-			}
-
-			const fileInfo = await stat(extracted.filePath);
-			const innerShape = await detectSourceShape({
-				filePath: extracted.filePath,
-				fileName: chosenEntry.baseName,
-				byteSize: fileInfo.size,
-			});
-
-			yield* streamSourceRows({
-				filePath: extracted.filePath,
-				fileName: chosenEntry.baseName,
-				shape: innerShape,
-				batchRows,
-			});
-		} finally {
-			await rm(tempDir, { recursive: true, force: true }).catch((rmErr: unknown) => {
-				logger.warn(
-					{ err: safeLogError(rmErr), tempDir },
-					"[stagePipeline] Failed to cleanup ZIP stream temp directory",
-				);
-			});
-		}
 		return;
 	}
 
 	let rowNumber =
-		input.shape.sourceKind === "dbf" || containerFormat === "sqlite"
+		input.shape.sourceKind === "dbf" ||
+		containerFormat === "sqlite" ||
+		containerFormat === "access"
 			? 1
 			: 2;
+
+	// ---- MS Access (.mdb / .accdb), Word (.docx), PDF.
+	if (containerFormat === "access" || containerFormat === "docx" || containerFormat === "pdf") {
+		yield* streamAccessOrOfficeRows(containerFormat, input, batchRows);
+		return;
+	}
 
 	// ---- SQLite: keyset-курсор партиями <= 250 строк.
 	if (

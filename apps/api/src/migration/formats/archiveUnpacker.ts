@@ -5,7 +5,7 @@ import { Readable, Transform, type TransformCallback } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import yauzl from "yauzl";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
-import { type FormatSignature, identifyFormat } from "./signatures.js";
+import { type FormatSignature, type SourceFormatId, identifyFormat } from "./signatures.js";
 
 const logger = createApiLogger("migrationArchiveUnpacker");
 
@@ -13,8 +13,15 @@ export const DEFAULT_ARCHIVE_MAX_ENTRIES = 1000;
 export const DEFAULT_ARCHIVE_MAX_ENTRY_BYTES = 128 * 1024 * 1024;
 export const DEFAULT_ARCHIVE_MAX_TOTAL_BYTES = 512 * 1024 * 1024;
 export const DEFAULT_ARCHIVE_MAX_RATIO = 100;
-const RATIO_CHECK_MIN_UNCOMPRESSED_BYTES = 64 * 1024;
-const HEAD_PROBE_BYTES = 4096;
+export const DEFAULT_ARCHIVE_MAX_NESTING_DEPTH = 3;
+export const RATIO_CHECK_MIN_UNCOMPRESSED_BYTES = 64 * 1024;
+export const HEAD_PROBE_BYTES = 4096;
+
+export type SupportedArchiveFormat = "zip_archive" | "seven_zip" | "rar";
+
+export function isArchiveFormatId(formatId: SourceFormatId): formatId is SupportedArchiveFormat {
+	return formatId === "zip_archive" || formatId === "seven_zip" || formatId === "rar";
+}
 
 export type ArchiveSecurityErrorCode =
 	| "zip_slip_traversal"
@@ -51,6 +58,8 @@ export interface StreamZipOptions {
 	readonly maxEntryBytes?: number | undefined;
 	readonly maxTotalBytes?: number | undefined;
 	readonly maxCompressionRatio?: number | undefined;
+	readonly maxNestingDepth?: number | undefined;
+	readonly currentDepth?: number | undefined;
 	/** Если true — небезопасные записи отклоняются в rejectedEntries вместо выброса ошибки. */
 	readonly quarantineUnsafeEntries?: boolean | undefined;
 }
@@ -133,7 +142,7 @@ export function validateArchiveEntryPath(rawEntryName: string): string {
 	return clean;
 }
 
-function isIgnoredArchivePath(normalizedPath: string): boolean {
+export function isIgnoredArchivePath(normalizedPath: string): boolean {
 	if (normalizedPath.endsWith("/")) return true;
 	return (
 		normalizedPath.startsWith("__MACOSX/") ||

@@ -42,6 +42,29 @@ function resolvePgDumpBinary(options = {}) {
 	return "pg_dump";
 }
 
+function resolvePgRestoreBinary(options = {}) {
+	if (options.pgRestorePath) return options.pgRestorePath;
+	if (process.env.DENTE_PG_RESTORE_BIN) return process.env.DENTE_PG_RESTORE_BIN;
+	const pg18 = resolvePg18BinPaths(options);
+	if (pg18.pgRestorePath) return pg18.pgRestorePath;
+	return "pg_restore";
+}
+
+function verifyPg18BackupBinaries(options = {}) {
+	const pg18 = resolvePg18BinPaths(options);
+	return {
+		found: pg18.found,
+		source: pg18.source,
+		binDir: pg18.binDir,
+		pgDumpPath: options.pgDumpPath || process.env.DENTE_PG_DUMP_BIN || pg18.pgDumpPath || null,
+		pgRestorePath: options.pgRestorePath || process.env.DENTE_PG_RESTORE_BIN || pg18.pgRestorePath || null,
+		hasFullBackupTools: Boolean(
+			(options.pgDumpPath || process.env.DENTE_PG_DUMP_BIN || pg18.pgDumpPath) &&
+				(options.pgRestorePath || process.env.DENTE_PG_RESTORE_BIN || pg18.pgRestorePath),
+		),
+	};
+}
+
 function resolveVaultEncryptionKey(options = {}) {
 	const cachedVault = options.vaultSecrets || getCachedDesktopSecrets(options.userDataDir);
 	const raw =
@@ -160,7 +183,14 @@ async function runPgDumpStreamBackup(options = {}) {
 	const vaultDir = resolveVaultDirectory(options);
 	await fs.promises.mkdir(vaultDir, { recursive: true });
 
+	const pg18Check = verifyPg18BackupBinaries(options);
 	const pgDumpBin = resolvePgDumpBinary(options);
+	if (pg18Check.found && !pg18Check.pgDumpPath && !options.pgDumpPath && !process.env.DENTE_PG_DUMP_BIN) {
+		logger.warn("PG18 bundle lacks pg_dump.exe; falling back to PATH pg_dump", {
+			source: pg18Check.source,
+			binDir: pg18Check.binDir,
+		});
+	}
 	const host = options.pgHost || process.env.DENTE_PG_HOST || "127.0.0.1";
 	const port = String(options.pgPort || process.env.DENTE_PG_PORT || "5432");
 	const database = options.pgDatabase || process.env.DENTE_PG_DATABASE || "dental_crm";
@@ -344,6 +374,8 @@ module.exports = {
 	VAULT_GCM_TAG_BYTES,
 	resolveVaultDirectory,
 	resolvePgDumpBinary,
+	resolvePgRestoreBinary,
+	verifyPg18BackupBinaries,
 	resolveVaultEncryptionKey,
 	resolveVaultPgPassword,
 	listVaultBackups,

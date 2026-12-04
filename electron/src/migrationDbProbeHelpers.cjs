@@ -8,6 +8,7 @@
  * schemas are always discovered via INFORMATION_SCHEMA / RDB$RELATIONS / sqlite_master / $metadata.
  */
 
+const path = require("node:path");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 
 const logger = createDesktopLogger("MigrationDbProbeHelpers");
@@ -120,7 +121,20 @@ function pickWatermarkColumn(columns) {
 	return undefined;
 }
 
-function tryLoadOptionalModule(packageName, driverOverrides = {}) {
+function getDefaultDriverSearchRoots() {
+	const electronDir = path.resolve(__dirname, "..");
+	const repoRoot = path.resolve(electronDir, "..");
+	const roots = [
+		process.resourcesPath ? path.join(process.resourcesPath, "api", "node_modules") : null,
+		path.join(electronDir, "resources", "api", "node_modules"),
+		path.join(electronDir, "node_modules"),
+		path.join(repoRoot, "apps", "api", "node_modules"),
+		path.join(repoRoot, "node_modules"),
+	];
+	return roots.filter(Boolean);
+}
+
+function tryLoadOptionalModule(packageName, driverOverrides = {}, extraSearchPaths = []) {
 	if (driverOverrides && Object.prototype.hasOwnProperty.call(driverOverrides, packageName)) {
 		const overrideMod = driverOverrides[packageName];
 		if (!overrideMod) {
@@ -131,6 +145,25 @@ function tryLoadOptionalModule(packageName, driverOverrides = {}) {
 		}
 		return { ok: true, mod: overrideMod };
 	}
+
+	const searchRoots = [
+		...(Array.isArray(extraSearchPaths) ? extraSearchPaths : []),
+		...getDefaultDriverSearchRoots(),
+	];
+	for (const rootDir of searchRoots) {
+		try {
+			const candidateDir = path.join(path.resolve(rootDir), ...String(packageName).split("/"));
+			const resolvedEntry = require.resolve(candidateDir);
+			return { ok: true, mod: require(resolvedEntry), resolvedFrom: resolvedEntry };
+		} catch (searchErr) {
+			logger.debug("Optional driver lookup missed search root", {
+				packageName,
+				rootDir,
+				error: searchErr instanceof Error ? searchErr.message : String(searchErr),
+			});
+		}
+	}
+
 	try {
 		return { ok: true, mod: require(packageName) };
 	} catch (err) {
@@ -312,7 +345,7 @@ async function* streamSqliteKeyset(params) {
 }
 
 async function probePostgresReadOnly(params, deps = {}) {
-	const pgLoaded = tryLoadOptionalModule("pg", deps.driverOverrides);
+	const pgLoaded = tryLoadOptionalModule("pg", deps.driverOverrides, deps.moduleSearchPaths);
 	if (!pgLoaded.ok) {
 		return { ok: false, connectorKind: "postgres_ro", readOnlyVerified: true, error: pgLoaded.error, tables: [], foreignKeys: [], warnings: [] };
 	}
@@ -456,7 +489,7 @@ async function probeGenericSqlViaAdapter(kind, params, deps = {}) {
 	};
 	const pkgName = pkgByKind[kind];
 	if (pkgName) {
-		const loaded = tryLoadOptionalModule(pkgName, deps.driverOverrides);
+		const loaded = tryLoadOptionalModule(pkgName, deps.driverOverrides, deps.moduleSearchPaths);
 		if (!loaded.ok) {
 			return {
 				ok: false,

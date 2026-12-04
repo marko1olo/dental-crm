@@ -5,9 +5,11 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import {
 	discoverPg18BinaryRoot,
 	stageDesktopResources,
+	validateStagingInputs,
 } from "../scripts/stage-desktop-resources.mjs";
 import secretVault from "../src/desktopSecretVault.cjs";
 import pg18Manager from "../src/pg18ProcessManager.cjs";
@@ -528,6 +530,70 @@ test("Wave B6 GPU crash-loop fallback disables hardware acceleration after repea
 		const healthyState = updater.markGpuBootHealthy(tmpDir);
 		assert.equal(healthyState.pendingBoot, false);
 		assert.equal(healthyState.consecutiveCrashes, 0);
+	} finally {
+		fs.rmSync(tmpDir, { recursive: true, force: true });
+	}
+});
+
+test("Wave V2.9-D Portable PG18 locator validates pg_dump/pg_restore/postgres/initdb and rejects incomplete bundles", async () => {
+	const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "dente-v29d-pg18-"));
+
+	try {
+		const incompletePgDir = path.join(tmpDir, "incomplete-pg18");
+		const completePgDir = path.join(tmpDir, "complete-pg18");
+		for (const dir of [incompletePgDir, completePgDir]) {
+			fs.mkdirSync(path.join(dir, "bin"), { recursive: true });
+			fs.mkdirSync(path.join(dir, "share"), { recursive: true });
+			fs.mkdirSync(path.join(dir, "lib"), { recursive: true });
+			for (const coreBin of ["pg_ctl.exe", "initdb.exe", "postgres.exe"]) {
+				fs.writeFileSync(path.join(dir, "bin", coreBin), "stub", "utf8");
+			}
+		}
+		for (const extBin of ["pg_dump.exe", "pg_restore.exe", "psql.exe"]) {
+			fs.writeFileSync(path.join(completePgDir, "bin", extBin), "stub", "utf8");
+		}
+
+		// Unified PG18 manager detects complete portable bundle and missing backup tools on incomplete one
+		const resolvedIncomplete = pg18Manager.resolvePg18BinPaths({ pg18Dir: incompletePgDir, requireShare: true });
+		assert.equal(resolvedIncomplete.found, true);
+		assert.equal(resolvedIncomplete.hasFullBackupTools, false);
+		assert.equal(resolvedIncomplete.pgDumpPath, null);
+		assert.deepEqual(resolvedIncomplete.missingExtended, ["pg_dump.exe", "pg_restore.exe", "psql.exe"]);
+
+		const resolvedComplete = pg18Manager.resolvePg18BinPaths({ pg18Dir: completePgDir, requireShare: true });
+		assert.equal(resolvedComplete.found, true);
+		assert.equal(resolvedComplete.hasFullBackupTools, true);
+		assert.equal(resolvedComplete.pgDumpPath, path.join(completePgDir, "bin", "pg_dump.exe"));
+		assert.equal(resolvedComplete.pgRestorePath, path.join(completePgDir, "bin", "pg_restore.exe"));
+		assert.deepEqual(resolvedComplete.missingExtended, []);
+
+		// Backup vault helper resolves both pg_dump.exe and pg_restore.exe consistently
+		const backupCheck = autoBackup.verifyPg18BackupBinaries({ pg18Dir: completePgDir });
+		assert.equal(backupCheck.hasFullBackupTools, true);
+		assert.equal(autoBackup.resolvePgDumpBinary({ pg18Dir: completePgDir }), resolvedComplete.pgDumpPath);
+		assert.equal(autoBackup.resolvePgRestoreBinary({ pg18Dir: completePgDir }), resolvedComplete.pgRestorePath);
+
+		// Staging validation passes with --require-portable-pg18 on complete bundle and rejects incomplete one
+		const testDir = path.dirname(fileURLToPath(import.meta.url));
+		const repoRoot = path.resolve(testDir, "..", "..");
+		const discovered = discoverPg18BinaryRoot({ pg18Dir: completePgDir });
+		assert.equal(discovered.hasFullBackupTools, true);
+		assert.throws(
+			() =>
+				validateStagingInputs({
+					repoRoot,
+					pg18Dir: incompletePgDir,
+					requirePortablePg18: true,
+				}),
+			/pg_dump\.exe is required/,
+		);
+		const validated = validateStagingInputs({
+			repoRoot,
+			pg18Dir: completePgDir,
+			requirePortablePg18: true,
+		});
+		assert.equal(validated.pg18.hasFullBackupTools, true);
+		assert.deepEqual(validated.requiredDriversVerified, ["pg", "tedious", "node-firebird", "mysql2", "sax"]);
 	} finally {
 		fs.rmSync(tmpDir, { recursive: true, force: true });
 	}

@@ -6,9 +6,10 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import ipcHandlers from "../src/ipcHandlers.cjs";
 import bridge from "../src/migrationLocalBridge.cjs";
-import { assertReadOnlySql } from "../src/migrationDbProbeHelpers.cjs";
+import { assertReadOnlySql, tryLoadOptionalModule } from "../src/migrationDbProbeHelpers.cjs";
 
 function buildSyntheticDicomBuffer({ patientName, patientId, modality, studyUid }) {
 	const chunks = [Buffer.alloc(128, 0), Buffer.from("DICM", "ascii")];
@@ -331,6 +332,45 @@ test("Wave M4 scanImagingRoot reads strictly <=256KB DICOM headers without pixel
 		assert.ok(jpgEntry);
 		assert.equal(jpgEntry.toothCode, "16");
 		assert.equal(jpgEntry.capturedAt, "2025-11-20T14:15:00");
+	} finally {
+		fs.rmSync(tmpDir, { recursive: true, force: true });
+	}
+});
+
+test("Wave V2.9-D Electron production DB drivers are declared and resolvable in staged Electron node_modules", () => {
+	const testDir = path.dirname(fileURLToPath(import.meta.url));
+	const electronPkg = JSON.parse(
+		fs.readFileSync(path.resolve(testDir, "..", "package.json"), "utf8"),
+	);
+	for (const pkg of ["mysql2", "node-firebird", "pg", "sax", "tedious"]) {
+		assert.ok(electronPkg.dependencies?.[pkg], `electron/package.json must declare ${pkg}`);
+	}
+
+	const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "dente-v29d-drivers-"));
+	try {
+		const stagedNodeModules = path.join(tmpDir, "resources", "api", "node_modules");
+		fs.mkdirSync(stagedNodeModules, { recursive: true });
+		for (const pkg of ["tedious", "node-firebird", "mysql2", "sax", "pg"]) {
+			const realPkg = tryLoadOptionalModule(pkg);
+			assert.equal(realPkg.ok, true, `Real driver ${pkg} must load without mocks: ${realPkg.error || ""}`);
+			assert.ok(realPkg.mod);
+
+			const stagedPkgDir = path.join(stagedNodeModules, pkg);
+			fs.mkdirSync(stagedPkgDir, { recursive: true });
+			fs.writeFileSync(
+				path.join(stagedPkgDir, "package.json"),
+				JSON.stringify({ name: pkg, version: "1.0.0", main: "index.js" }),
+				"utf8",
+			);
+			fs.writeFileSync(
+				path.join(stagedPkgDir, "index.js"),
+				`module.exports = { stagedDriver: ${JSON.stringify(pkg)} };\n`,
+				"utf8",
+			);
+			const fromStaged = tryLoadOptionalModule(pkg, {}, [stagedNodeModules]);
+			assert.equal(fromStaged.ok, true);
+			assert.equal(fromStaged.mod.stagedDriver, pkg);
+		}
 	} finally {
 		fs.rmSync(tmpDir, { recursive: true, force: true });
 	}

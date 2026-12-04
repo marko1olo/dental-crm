@@ -31,7 +31,10 @@ export type SourceFormatId =
 	| "paradox"
 	| "dicom"
 	| "zip_ooxml"
+	| "docx"
 	| "zip_archive"
+	| "seven_zip"
+	| "rar"
 	| "pdf"
 	| "rtf"
 	| "sql_dump"
@@ -130,10 +133,9 @@ export function identifyFormat(head: Buffer, fileName = ""): FormatSignature {
 		return {
 			id: "access_jet4",
 			title: "База Microsoft Access (Jet 4, .mdb)",
-			readable: false,
+			readable: true,
 			version: "Jet 4 (Access 2000–2003)",
-			guidance:
-				"Формат закрытый и постранично зашифрованный. Откройте базу в Microsoft Access или в бесплатном MDB Viewer, выделите таблицы пациентов, приёмов и платежей и сохраните каждую как CSV в кодировке UTF-8. Полученные файлы переносятся полностью.",
+			guidance: null,
 			confidence: 1,
 		};
 	}
@@ -141,10 +143,9 @@ export function identifyFormat(head: Buffer, fileName = ""): FormatSignature {
 		return {
 			id: "access_ace",
 			title: "База Microsoft Access (ACE, .accdb)",
-			readable: false,
+			readable: true,
 			version: "ACE (Access 2007+)",
-			guidance:
-				"Откройте базу в Microsoft Access и экспортируйте нужные таблицы в CSV (UTF-8) либо в XLSX. Прямое чтение .accdb требует драйвера Microsoft, которого нет на сервере клиники.",
+			guidance: null,
 			confidence: 1,
 		};
 	}
@@ -152,10 +153,9 @@ export function identifyFormat(head: Buffer, fileName = ""): FormatSignature {
 		return {
 			id: "access_jet3",
 			title: "База Microsoft Access (Jet 3, .mdb)",
-			readable: false,
+			readable: true,
 			version: "Jet 3 (Access 97)",
-			guidance:
-				"Access 97 не открывается современными версиями Office. Используйте MDB Viewer Plus или mdbtools и выгрузите таблицы в CSV.",
+			guidance: null,
 			confidence: 1,
 		};
 	}
@@ -317,7 +317,39 @@ export function identifyFormat(head: Buffer, fileName = ""): FormatSignature {
 		};
 	}
 
-	// ---- ZIP-контейнеры: книги Excel/ODS и архивы-пакеты выгрузок.
+	// ---- Архивы 7-Zip (.7z) и RAR (.rar v4/v5).
+	if (matches(head, 0, [0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c])) {
+		return {
+			id: "seven_zip",
+			title: "Архив 7-Zip (.7z)",
+			readable: true,
+			version: null,
+			guidance: null,
+			confidence: 1,
+		};
+	}
+	if (matches(head, 0, [0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x01, 0x00])) {
+		return {
+			id: "rar",
+			title: "Архив RAR (.rar)",
+			readable: true,
+			version: "RAR5",
+			guidance: null,
+			confidence: 1,
+		};
+	}
+	if (matches(head, 0, [0x52, 0x61, 0x72, 0x21, 0x1a, 0x07, 0x00])) {
+		return {
+			id: "rar",
+			title: "Архив RAR (.rar)",
+			readable: true,
+			version: "RAR4",
+			guidance: null,
+			confidence: 1,
+		};
+	}
+
+	// ---- ZIP-контейнеры: книги Excel/ODS, документы Word (.docx) и архивы-пакеты выгрузок.
 	if (
 		matches(head, 0, [0x50, 0x4b, 0x03, 0x04]) ||
 		matches(head, 0, [0x50, 0x4b, 0x05, 0x06])
@@ -325,10 +357,23 @@ export function identifyFormat(head: Buffer, fileName = ""): FormatSignature {
 		const asText = head
 			.subarray(0, Math.min(head.length, 4096))
 			.toString("latin1");
+		const isDocx =
+			asText.includes("word/document.xml") ||
+			asText.includes("word/") ||
+			extension === "docx";
+		if (isDocx) {
+			return {
+				id: "docx",
+				title: "Документ Word (.docx)",
+				readable: true,
+				version: null,
+				guidance: null,
+				confidence: 0.95,
+			};
+		}
 		const ooxml =
 			asText.includes("[Content_Types].xml") ||
 			asText.includes("xl/") ||
-			asText.includes("word/") ||
 			asText.includes("opendocument.spreadsheet");
 		return {
 			id: ooxml ? "zip_ooxml" : "zip_archive",
@@ -344,10 +389,9 @@ export function identifyFormat(head: Buffer, fileName = ""): FormatSignature {
 		return {
 			id: "pdf",
 			title: "Документ PDF",
-			readable: false,
+			readable: true,
 			version: asciiAt(head, 5, 3),
-			guidance:
-				"PDF — это печатная форма, а не база. Если это распечатка списка пациентов, попросите выгрузку в CSV или XLSX: разбор таблицы из PDF даёт ошибки в каждой десятой строке.",
+			guidance: null,
 			confidence: 1,
 		};
 	}
@@ -465,8 +509,15 @@ export function identifyFormat(head: Buffer, fileName = ""): FormatSignature {
 const _READABLE_FORMATS: ReadonlySet<SourceFormatId> = new Set<SourceFormatId>([
 	"dbf",
 	"sqlite",
+	"access_jet3",
+	"access_jet4",
+	"access_ace",
 	"zip_ooxml",
+	"docx",
 	"zip_archive",
+	"seven_zip",
+	"rar",
+	"pdf",
 	"sql_dump",
 	"json",
 	"xml",

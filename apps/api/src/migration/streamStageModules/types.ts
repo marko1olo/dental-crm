@@ -31,6 +31,11 @@ export interface SourceShape {
 	 */
 	containerFormat?:
 		| "zip_archive"
+		| "seven_zip"
+		| "rar"
+		| "access"
+		| "docx"
+		| "pdf"
 		| "sql_dump"
 		| "ods"
 		| "xlsx"
@@ -96,6 +101,8 @@ export interface DetectSourceShapeInput {
 	forcedKind?: MigrationSourceKind | undefined;
 	/** Таблица базы, выбранная оператором. Для SQLite и прочих многотабличных. */
 	preferredTable?: string | undefined;
+	/** Текущий уровень вложенности архивов (для защиты от рекурсивных zip-бомб). */
+	archiveDepth?: number | undefined;
 }
 
 export interface StreamSourceRowsInput {

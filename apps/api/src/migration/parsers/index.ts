@@ -1,11 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { unlinkSync, writeFileSync } from "node:fs";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { MigrationSourceKind } from "@dental/shared";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { decodeSourceBuffer, normalizeDecodedText } from "../encoding.js";
-import { streamZipArchiveEntries } from "../formats/archiveUnpacker.js";
+import { parseAccessDatabase } from "../formats/accessReader.js";
+import { extractArchiveEntryToFile, inspectArchive } from "../formats/archiveContainers.js";
+import {
+	DEFAULT_ARCHIVE_MAX_ENTRY_BYTES,
+	isArchiveFormatId,
+	streamZipArchiveEntries,
+} from "../formats/archiveUnpacker.js";
+import { parseDocxSource, parsePdfSource } from "../formats/officeExtractors.js";
 import { identifyFormat } from "../formats/signatures.js";
 import { streamSqlDumpBatches } from "../formats/sqlDumpLexer.js";
 import {
@@ -59,6 +67,8 @@ export interface ParseSourceInput {
 	rawText?: string | undefined;
 	/** Явно указанный оператором формат. Отменяет определение по содержимому. */
 	forcedKind?: MigrationSourceKind | undefined;
+	/** Внутренний счётчик вложенности архивов (0..3). */
+	archiveDepth?: number | undefined;
 }
 
 function extensionOf(sourceName: string): string {
@@ -254,6 +264,119 @@ export async function parseSource(input: ParseSourceInput): Promise<ParsedSource
 			};
 		}
 
+		if (
+			input.forcedKind === undefined &&
+			buffer.length >= 19 &&
+			buffer.subarray(4, 19).toString("latin1").startsWith("Standard Jet") ||
+			(input.forcedKind === undefined &&
+				buffer.length >= 23 &&
+				buffer.subarray(4, 23).toString("latin1") === "Standard ACE DB")
+		) {
+			const parsedAccess = await parseAccessDatabase(buffer, input.sourceName);
+			const tables: ParsedTable[] = parsedAccess.tables.map((t) => ({
+				name: t.name,
+				columns: t.columns,
+				rows: t.rows,
+				suspectRowNumbers: t.suspectRowNumbers,
+			}));
+			return {
+				sourceKind: "api",
+				tables,
+				detectedEncoding: "utf-8",
+				encodingConfidence: 1,
+				delimiter: null,
+				warnings: parsedAccess.warnings,
+				totalRows: tables.reduce((sum, table) => sum + table.rows.length, 0),
+			};
+		}
+
+		const binaryHeadSig = identifyFormat(
+			buffer.subarray(0, Math.min(buffer.byteLength, 8192)),
+			input.sourceName,
+		);
+
+		if (
+			input.forcedKind === undefined &&
+			(binaryHeadSig.id === "seven_zip" || binaryHeadSig.id === "rar")
+		) {
+			const currentDepth = input.archiveDepth ?? 0;
+			const inspection = await inspectArchive(buffer, binaryHeadSig.id, {
+				currentDepth,
+			});
+			warnings.push(...inspection.warnings);
+			const archiveTables: ParsedTable[] = [];
+			const tempDir = await mkdtemp(path.join(tmpdir(), "dente-arc-parse-"));
+			try {
+				for (const entry of inspection.entries) {
+					if (!entry.format.readable || entry.format.id === "dbf_memo") {
+						warnings.push(
+							`Файл «${entry.entryName}» в архиве пропущен (${entry.format.title}).`,
+						);
+						continue;
+					}
+					if (isArchiveFormatId(entry.format.id) && currentDepth + 1 >= 3) {
+						warnings.push(
+							`Вложенный архив «${entry.entryName}» пропущен (превышена глубина вложенности).`,
+						);
+						continue;
+					}
+					const extracted = await extractArchiveEntryToFile(
+						buffer,
+						binaryHeadSig.id,
+						entry.entryName,
+						tempDir,
+						{ currentDepth },
+					);
+					if (!extracted) continue;
+					const contentBytes = await readFile(extracted.filePath);
+					if (contentBytes.byteLength > DEFAULT_ARCHIVE_MAX_ENTRY_BYTES) continue;
+					const innerParsed = await parseSource({
+						sourceName: entry.entryName,
+						content: contentBytes,
+						archiveDepth: currentDepth + 1,
+					});
+					warnings.push(...innerParsed.warnings);
+					archiveTables.push(...innerParsed.tables);
+				}
+			} finally {
+				await rm(tempDir, { recursive: true, force: true }).catch((rmErr: unknown) => {
+					logger.warn(
+						{ err: safeLogError(rmErr), tempDir },
+						"[migrationParsersIndex] Failed to cleanup temporary archive parse dir",
+					);
+				});
+			}
+
+			return {
+				sourceKind: "api",
+				tables: archiveTables,
+				detectedEncoding: "utf-8",
+				encodingConfidence: 1,
+				delimiter: null,
+				warnings,
+				totalRows: archiveTables.reduce((sum, table) => sum + table.rows.length, 0),
+			};
+		}
+
+		if (input.forcedKind === undefined && binaryHeadSig.id === "pdf") {
+			const pdfParsed = await parsePdfSource(buffer, input.sourceName);
+			const tables: ParsedTable[] = pdfParsed.tables.map((t) => ({
+				name: t.name,
+				columns: t.columns,
+				rows: t.rows,
+				suspectRowNumbers: t.suspectRowNumbers,
+			}));
+			return {
+				sourceKind: pdfParsed.isTabular ? "spreadsheet" : "free_text",
+				tables,
+				detectedEncoding: "utf-8",
+				encodingConfidence: 1,
+				delimiter: null,
+				warnings: pdfParsed.warnings,
+				totalRows: tables.reduce((sum, table) => sum + table.rows.length, 0),
+			};
+		}
+
 		if (looksLikeZipContainer(buffer)) {
 			const extension = extensionOf(input.sourceName);
 			const isOds =
@@ -264,12 +387,36 @@ export async function parseSource(input: ParseSourceInput): Promise<ParsedSource
 				input.sourceName,
 			);
 
+			if (format.id === "docx" && !isOds) {
+				const docxParsed = await parseDocxSource(buffer, input.sourceName);
+				const tables: ParsedTable[] = docxParsed.tables.map((t) => ({
+					name: t.name,
+					columns: t.columns,
+					rows: t.rows,
+					suspectRowNumbers: t.suspectRowNumbers,
+				}));
+				return {
+					sourceKind: docxParsed.isTabular ? "spreadsheet" : "free_text",
+					tables,
+					detectedEncoding: "utf-8",
+					encodingConfidence: 1,
+					delimiter: null,
+					warnings: docxParsed.warnings,
+					totalRows: tables.reduce((sum, table) => sum + table.rows.length, 0),
+				};
+			}
+
 			if (format.id === "zip_archive" && !isOds) {
+				const currentDepth = input.archiveDepth ?? 0;
 				const archiveTables: ParsedTable[] = [];
 				await streamZipArchiveEntries(buffer, async (entry) => {
 					const head = await entry.readHead(4096);
 					const innerFormat = identifyFormat(head, entry.baseName);
-					if (!innerFormat.readable || innerFormat.id === "zip_archive") {
+					if (
+						!innerFormat.readable ||
+						innerFormat.id === "dbf_memo" ||
+						(isArchiveFormatId(innerFormat.id) && currentDepth + 1 >= 3)
+					) {
 						warnings.push(
 							`Файл «${entry.entryName}» в архиве пропущен (${innerFormat.title}).`,
 						);
@@ -286,6 +433,7 @@ export async function parseSource(input: ParseSourceInput): Promise<ParsedSource
 					const innerParsed = await parseSource({
 						sourceName: entry.entryName,
 						content: Buffer.concat(chunks, total),
+						archiveDepth: currentDepth + 1,
 					});
 					warnings.push(...innerParsed.warnings);
 					archiveTables.push(...innerParsed.tables);

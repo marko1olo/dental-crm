@@ -1,6 +1,9 @@
 import type { Dirent, Stats } from "node:fs";
 import { open, readdir, stat } from "node:fs/promises";
 import path from "node:path";
+import { inspectAccessDatabase } from "./formats/accessReader.js";
+import { inspectArchive } from "./formats/archiveContainers.js";
+import { isArchiveFormatId } from "./formats/archiveUnpacker.js";
 import {
 	looksLikeDicom,
 	mayBeDicomFileName,
@@ -304,6 +307,45 @@ async function collectDetails(
 			);
 			if (metadata.manufacturer)
 				details.push(`Аппарат: ${metadata.manufacturer}`);
+			return details;
+		}
+
+		if (
+			format.id === "access_jet4" ||
+			format.id === "access_ace" ||
+			format.id === "access_jet3"
+		) {
+			const accessInfo = await inspectAccessDatabase(filePath);
+			const nonEmpty = accessInfo.tables.filter((t) => t.rowCount > 0);
+			if (nonEmpty.length === 0) {
+				details.push("В базе MS Access нет непустых таблиц.");
+			} else {
+				details.push(`Таблиц с данными: ${nonEmpty.length}.`);
+				for (const table of nonEmpty.slice(0, 6)) {
+					details.push(
+						`  ${table.name}: ${table.rowCount} строк, колонок ${table.columns.length}`,
+					);
+				}
+				if (nonEmpty.length > 6) {
+					details.push(`  …и ещё ${nonEmpty.length - 6}`);
+				}
+			}
+			details.push(...accessInfo.warnings);
+			return details;
+		}
+
+		if (isArchiveFormatId(format.id)) {
+			const archiveInfo = await inspectArchive(filePath, format.id, {
+				quarantineUnsafeEntries: true,
+			});
+			const readable = archiveInfo.entries.filter((e) => e.format.readable);
+			details.push(
+				`Файлов в архиве: ${archiveInfo.entries.length}, читаемых таблиц/источников: ${readable.length}.`,
+			);
+			for (const entry of readable.slice(0, 5)) {
+				details.push(`  ${entry.entryName} (${entry.format.title})`);
+			}
+			details.push(...archiveInfo.warnings.slice(0, 3));
 			return details;
 		}
 	} catch (error) {
