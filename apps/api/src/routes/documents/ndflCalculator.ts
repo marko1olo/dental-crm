@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute, type TenantTxRunner } from "../../core/routeFactories.js";
+import { defineTenantQuery } from "../../core/routeFactories.js";
+import type { TenantDb } from "../../db/client.js";
 import { NdflTaxService } from "../../services/documents/ndflTaxService.js";
 import { fnsTaxPayloadSchema } from "@dental/shared";
 
@@ -24,11 +25,23 @@ const ndflAuthOptions = {
 	allowAdminSecretBypass: true,
 } as const;
 
+function readErrorCode(err: unknown): string | undefined {
+	if (!err || typeof err !== "object" || !("code" in err)) return undefined;
+	const code = Reflect.get(err, "code");
+	return typeof code === "string" ? code : undefined;
+}
+
+function readErrorMessage(err: unknown): string | undefined {
+	if (!err || typeof err !== "object" || !("message" in err)) return undefined;
+	const message = Reflect.get(err, "message");
+	return typeof message === "string" ? message : undefined;
+}
+
 export async function register(app: FastifyInstance) {
 	// 1. GET /api/v1/documents/tax-deduction/preview/:patientId (Feature #5)
 	const handlePreview = async (
 		organizationId: string,
-		runReadTx: TenantTxRunner,
+		tx: TenantDb,
 		request: FastifyRequest,
 		reply: FastifyReply,
 	) => {
@@ -61,19 +74,15 @@ export async function register(app: FastifyInstance) {
 		if (query.endDate !== undefined) options.endDate = query.endDate;
 
 		try {
-			const preview = await runReadTx(() =>
-				NdflTaxService.calculatePreview(
-					organizationId,
-					patientId,
-					options,
-				),
+			const preview = await NdflTaxService.calculatePreview(
+				organizationId,
+				patientId,
+				options,
+				tx,
 			);
 			return reply.send(preview);
 		} catch (err: unknown) {
-			const errorCode =
-				err && typeof err === "object" && "code" in err
-					? (err as { code?: unknown }).code
-					: undefined;
+			const errorCode = readErrorCode(err);
 			if (
 				errorCode === "TaxPayerRequisitesRequiredError" ||
 				errorCode === "TaxDeductionIdentificationRequiredError"
@@ -81,7 +90,7 @@ export async function register(app: FastifyInstance) {
 				return reply.code(422).send({
 					error: "TaxPayerRequisitesRequiredError",
 					message:
-						(err as { message?: string }).message ??
+						readErrorMessage(err) ??
 						"Для оформления справки по форме КНД 1151156 в соответствии со ст. 219 НК РФ требуются паспортные данные и ИНН налогоплательщика.",
 				});
 			}
@@ -108,13 +117,13 @@ export async function register(app: FastifyInstance) {
 		}
 	};
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/documents/tax-deduction/preview/:patientId",
 		permission: { anyOf: ["clinical.read", "finance.read"] },
 		authOptions: ndflAuthOptions,
-		handler: async ({ organizationId, runReadTx, request, reply }) =>
-			handlePreview(organizationId, runReadTx, request, reply),
+		handler: async ({ organizationId, tx, req, reply }) =>
+			handlePreview(organizationId, tx, req, reply),
 	});
 
 function asPlainRecord(value: unknown): Record<string, unknown> | null {
@@ -174,17 +183,15 @@ function extractPersonFamilyText(personObj: Record<string, unknown> | null): str
 			const xmlResult = NdflTaxService.generateXml(parsed.data);
 			return reply.send(xmlResult);
 		} catch (err: unknown) {
+			const errorCode = readErrorCode(err);
 			if (
-				err &&
-				typeof err === "object" &&
-				"code" in err &&
-				((err as { code?: string }).code === "TaxPayerRequisitesRequiredError" ||
-				 (err as { code?: string }).code === "TaxDeductionIdentificationRequiredError")
+				errorCode === "TaxPayerRequisitesRequiredError" ||
+				errorCode === "TaxDeductionIdentificationRequiredError"
 			) {
 				return reply.code(422).send({
 					error: "TaxPayerRequisitesRequiredError",
 					message:
-						(err as { message?: string }).message ??
+						readErrorMessage(err) ??
 						"Для оформления справки по форме КНД 1151156 в соответствии со ст. 219 НК РФ требуются паспортные данные и ИНН налогоплательщика.",
 				});
 			}
@@ -200,12 +207,12 @@ function extractPersonFamilyText(personObj: Record<string, unknown> | null): str
 	};
 
 	// 2. POST /api/documents/tax-deduction/xml (Feature #33 - Каноническая генерация XML)
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/documents/tax-deduction/xml",
 		permission: { anyOf: ["clinical.read", "finance.read"] },
 		authOptions: ndflAuthOptions,
-		handler: async ({ organizationId, request, reply }) =>
-			handleGenerateXml(organizationId, request, reply),
+		handler: async ({ organizationId, req, reply }) =>
+			handleGenerateXml(organizationId, req, reply),
 	});
 }

@@ -3,12 +3,12 @@ import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import {
-	defineStreamRoute,
 	defineTenantMutation,
 	defineTenantQuery,
 } from "../../core/routeFactories.js";
 import { createAppointmentInDb } from "../../db/appointmentsQuery.js";
 import { getDashboardFromDb } from "../../db/dashboardQuery.js";
+import { onTenantTxCommit } from "../../db/rls.js";
 import {
 	appointments,
 	chairs,
@@ -33,6 +33,21 @@ const clipboardCopyValidationMessage =
 	"В буфер не скопировано: выберите запись расписания.";
 const clipboardPasteResourcesMissingMessage =
 	"Вставка не выполнена: у исходной записи не назначен врач или кресло.";
+
+class ClipboardPasteAppointmentError extends Error {
+	constructor(
+		readonly causeError: unknown,
+		readonly conflictContext: {
+			orgId: string;
+			doctorUserId: string;
+			chairId: string;
+			startsAt: string;
+			endsAt: string;
+		},
+	) {
+		super("ClipboardPasteAppointmentError");
+	}
+}
 
 const clipboardCopySchema = z
 	.object({
@@ -67,19 +82,6 @@ export async function registerScheduleClipboardRoutes(app: FastifyInstance) {
 	/**
 	 * Буфер обмена расписания — быстрый перенос приёма на другое время.
 	 */
-	const clipboardMutationSchema = {
-		description: "Schedule clipboard mutation with mandatory RFC 9562 Idempotency-Key and organizationId tenant isolation",
-		headers: {
-			type: "object",
-			properties: {
-				"idempotency-key": { type: "string" },
-				"x-idempotency-key": { type: "string" },
-				organizationid: { type: "string" },
-				"x-organization-id": { type: "string" },
-			},
-		},
-	} as const;
-
 	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/schedule/clipboard-items",
@@ -275,18 +277,32 @@ export async function registerScheduleClipboardRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/schedule/clipboard-items/:id/paste",
 		permission: "schedule.write",
+		idempotency: "optional_header",
 		authOptions: scheduleClipboardAuthOptions,
-		schema: clipboardMutationSchema,
-		handler: async ({ organizationId, runReadTx, runWriteTx, request, reply }) => {
+		onHandlerError: async (error, reply) => {
+			if (error instanceof ClipboardPasteAppointmentError) {
+				await sendAppointmentRejection(
+					reply,
+					await appointmentRejectionResponse(
+						"create",
+						error.causeError,
+						error.conflictContext,
+					),
+				);
+				return true;
+			}
+			return false;
+		},
+		handler: async ({ organizationId, tx, req, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({ error: "AuthRequired", message: "Требуется авторизация." });
 			}
 			const orgId = organizationId;
-			const parsedParams = clipboardParamsSchema.safeParse(request.params);
+			const parsedParams = clipboardParamsSchema.safeParse(req.params);
 			if (!parsedParams.success) {
 				return reply.code(400).send({
 					code: "ClipboardRouteValidationError",
@@ -295,7 +311,7 @@ export async function registerScheduleClipboardRoutes(app: FastifyInstance) {
 			}
 			const itemId = parsedParams.data.id.trim();
 
-			const parsedBody = clipboardPasteSchema.safeParse(request.body);
+			const parsedBody = clipboardPasteSchema.safeParse(req.body);
 			if (!parsedBody.success) {
 				return reply.code(400).send({
 					code: "ClipboardValidationError",
@@ -311,94 +327,82 @@ export async function registerScheduleClipboardRoutes(app: FastifyInstance) {
 				});
 			}
 
-			const lookup = await runReadTx(async (tx) => {
-				const [clipItem] = await tx
-					.select({
-						id: scheduleClipboardItems.id,
-						appointmentId: scheduleClipboardItems.appointmentId,
-						durationMinutes: scheduleClipboardItems.durationMinutes,
-						clipboardStatus: scheduleClipboardItems.clipboardStatus,
-					})
-					.from(scheduleClipboardItems)
-					.where(
-						and(
-							eq(scheduleClipboardItems.id, itemId),
-							eq(scheduleClipboardItems.organizationId, orgId),
-							eq(scheduleClipboardItems.clipboardStatus, "copied"),
-						),
-					)
-					.limit(1);
+			const [clipItem] = await tx
+				.select({
+					id: scheduleClipboardItems.id,
+					appointmentId: scheduleClipboardItems.appointmentId,
+					durationMinutes: scheduleClipboardItems.durationMinutes,
+					clipboardStatus: scheduleClipboardItems.clipboardStatus,
+				})
+				.from(scheduleClipboardItems)
+				.where(
+					and(
+						eq(scheduleClipboardItems.id, itemId),
+						eq(scheduleClipboardItems.organizationId, orgId),
+						eq(scheduleClipboardItems.clipboardStatus, "copied"),
+					),
+				)
+				.limit(1);
 
-				if (!clipItem) {
-					return { kind: "clip_missing" as const };
-				}
-
-				const [original] = await tx
-					.select({
-						id: appointments.id,
-						patientId: appointments.patientId,
-						doctorUserId: appointments.doctorUserId,
-						assistantUserId: appointments.assistantUserId,
-						chairId: appointments.chairId,
-						reason: appointments.reason,
-						comment: appointments.comment,
-					})
-					.from(appointments)
-					.where(
-						and(
-							eq(appointments.id, clipItem.appointmentId),
-							eq(appointments.organizationId, orgId),
-						),
-					)
-					.limit(1);
-
-				if (!original) {
-					return { kind: "appt_missing" as const };
-				}
-
-				let resolvedChairId =
-					typeof rawChairId === "string" && rawChairId.trim()
-						? rawChairId.trim()
-						: original.chairId;
-
-				if ((!resolvedChairId || resolvedChairId === "default-chair") && orgId) {
-					const [firstActiveChair] = await tx
-						.select({ id: chairs.id })
-						.from(chairs)
-						.where(
-							and(
-								eq(chairs.organizationId, orgId),
-								eq(chairs.isActive, true),
-							),
-						)
-						.limit(1);
-					if (firstActiveChair) {
-						resolvedChairId = firstActiveChair.id;
-					}
-				}
-
-				return { kind: "ok" as const, clipItem, original, resolvedChairId };
-			});
-
-			if (lookup.kind === "clip_missing") {
+			if (!clipItem) {
 				return reply.code(404).send({
 					code: "ClipboardItemNotFound",
 					message: clipboardItemMissingMessage,
 				});
 			}
-			if (lookup.kind === "appt_missing") {
+
+			const [original] = await tx
+				.select({
+					id: appointments.id,
+					patientId: appointments.patientId,
+					doctorUserId: appointments.doctorUserId,
+					assistantUserId: appointments.assistantUserId,
+					chairId: appointments.chairId,
+					reason: appointments.reason,
+					comment: appointments.comment,
+				})
+				.from(appointments)
+				.where(
+					and(
+						eq(appointments.id, clipItem.appointmentId),
+						eq(appointments.organizationId, orgId),
+					),
+				)
+				.limit(1);
+
+			if (!original) {
 				return reply.code(404).send({
 					code: "AppointmentNotFound",
 					message: clipboardAppointmentMissingMessage,
 				});
 			}
 
-			const { clipItem, original } = lookup;
+			let resolvedChairId =
+				typeof rawChairId === "string" && rawChairId.trim()
+					? rawChairId.trim()
+					: original.chairId;
+
+			if ((!resolvedChairId || resolvedChairId === "default-chair") && orgId) {
+				const [firstActiveChair] = await tx
+					.select({ id: chairs.id })
+					.from(chairs)
+					.where(
+						and(
+							eq(chairs.organizationId, orgId),
+							eq(chairs.isActive, true),
+						),
+					)
+					.limit(1);
+				if (firstActiveChair) {
+					resolvedChairId = firstActiveChair.id;
+				}
+			}
+
 			const doctorUserId =
 				typeof rawDoctorUserId === "string" && rawDoctorUserId.trim()
 					? rawDoctorUserId.trim()
 					: original.doctorUserId;
-			const chairId = lookup.resolvedChairId;
+			const chairId = resolvedChairId;
 
 			const patientId = original.patientId ?? null;
 			if (!doctorUserId || !chairId) {
@@ -418,38 +422,45 @@ export async function registerScheduleClipboardRoutes(app: FastifyInstance) {
 			).toISOString();
 			const startsAt = new Date(startsMs).toISOString();
 
+			let created: Awaited<ReturnType<typeof createAppointmentInDb>>;
 			try {
-				const created = await runWriteTx(async (tx) => {
-					const newAppt = await createAppointmentInDb(
-						orgId,
-						{
-							patientId,
-							doctorUserId,
-							assistantUserId: original.assistantUserId ?? null,
-							chairId,
-							status: "planned",
-							startsAt,
-							endsAt,
-							reason: original.reason ?? undefined,
-							comment: original.comment ?? undefined,
-						},
-						tx,
+				created = await createAppointmentInDb(
+					orgId,
+					{
+						patientId,
+						doctorUserId,
+						assistantUserId: original.assistantUserId ?? null,
+						chairId,
+						status: "planned",
+						startsAt,
+						endsAt,
+						reason: original.reason ?? undefined,
+						comment: original.comment ?? undefined,
+					},
+					tx,
+				);
+
+				await tx
+					.update(scheduleClipboardItems)
+					.set({ clipboardStatus: "pasted" })
+					.where(
+						and(
+							eq(scheduleClipboardItems.id, clipItem.id),
+							eq(scheduleClipboardItems.organizationId, orgId),
+						),
 					);
-
-					await tx
-						.update(scheduleClipboardItems)
-						.set({ clipboardStatus: "pasted" })
-						.where(
-							and(
-								eq(scheduleClipboardItems.id, clipItem.id),
-								eq(scheduleClipboardItems.organizationId, orgId),
-							),
-						);
-
-					return newAppt;
+			} catch (error) {
+				throw new ClipboardPasteAppointmentError(error, {
+					orgId,
+					doctorUserId,
+					chairId,
+					startsAt,
+					endsAt,
 				});
+			}
 
-				const dashboard = await getDashboardFromDb(orgId);
+			const dashboard = await getDashboardFromDb(orgId, tx);
+			onTenantTxCommit(() => {
 				wsBroker.broadcastToOrganization(orgId, {
 					type: "APPOINTMENT_CREATED",
 					payload: {
@@ -457,34 +468,22 @@ export async function registerScheduleClipboardRoutes(app: FastifyInstance) {
 						startsAt: created?.startsAt ?? null,
 					},
 				});
-				const parsed = dashboardSchema.safeParse(dashboard);
-				if (!parsed.success) {
-					request.log.warn(
-						{ appointmentId: created?.id, orgId, errors: parsed.error.errors },
-						"[Schedule/Clipboard] Приём создан, но сводка расписания не прошла валидацию контракта",
-					);
-					return reply.code(201).send({
-						success: true,
-						appointmentId: created?.id ?? null,
-						startsAt: created?.startsAt ?? null,
-						message:
-							"Запись создана из буфера обмена. Сводка обновляется — перезагрузите страницу при необходимости.",
-					});
-				}
-				return reply.code(201).send(parsed.data);
-			} catch (error) {
-				const conflictContext = {
-					orgId,
-					doctorUserId,
-					chairId,
-					startsAt,
-					endsAt,
-				};
-				return sendAppointmentRejection(
-					reply,
-					await appointmentRejectionResponse("create", error, conflictContext),
+			});
+			const parsed = dashboardSchema.safeParse(dashboard);
+			if (!parsed.success) {
+				req.log.warn(
+					{ appointmentId: created?.id, orgId, errors: parsed.error.errors },
+					"[Schedule/Clipboard] Приём создан, но сводка расписания не прошла валидацию контракта",
 				);
+				return reply.code(201).send({
+					success: true,
+					appointmentId: created?.id ?? null,
+					startsAt: created?.startsAt ?? null,
+					message:
+						"Запись создана из буфера обмена. Сводка обновляется — перезагрузите страницу при необходимости.",
+				});
 			}
+			return reply.code(201).send(parsed.data);
 		},
 	});
 }

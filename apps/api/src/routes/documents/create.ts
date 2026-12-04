@@ -1,6 +1,6 @@
 import { createDocumentSchema } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineTenantMutation } from "../../core/routeFactories.js";
 import { getPaymentsByPatientIdInDb } from "../../db/billingQuery.js";
 import { getTreatmentPlanItemsForPatient } from "../../db/clinicalQuery.js";
 import {
@@ -31,17 +31,18 @@ import {
 import { clinicalDocKinds, isReceptionistAllowedPrimaryDoc } from "./query.js";
 
 export async function register(app: FastifyInstance) {
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/documents",
 		permission: { anyOf: ["clinical.write", "patients.write"] },
+		idempotency: "optional_header",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
 		},
-		handler: async ({ principal, organizationId: orgId, runReadTx, runWriteTx, request, reply }) => {
+		handler: async ({ principal, organizationId: orgId, tx, req, reply }) => {
 			// 152-ФЗ / 323-ФЗ: Создание медицинских документов запрещено маркетологам
-			const staffRole = principal?.role ?? request.user?.role ?? null;
+			const staffRole = principal?.role ?? req.user?.role ?? null;
 			if (staffRole === "marketer" || staffRole === "marketing") {
 				return reply.code(403).send({
 					error: "PermissionDenied",
@@ -52,12 +53,12 @@ export async function register(app: FastifyInstance) {
 				});
 			}
 
-			const parsedInput = createDocumentSchema.safeParse(request.body);
+			const parsedInput = createDocumentSchema.safeParse(req.body);
 			if (!parsedInput.success) {
 				return reply.code(400).send({
 					error: "DocumentValidationFailed",
 					message: repairMojibakeText(
-						documentCreateValidationMessageForRequest(request.body),
+						documentCreateValidationMessageForRequest(req.body),
 					),
 				});
 			}
@@ -78,31 +79,25 @@ export async function register(app: FastifyInstance) {
 				});
 			}
 
-			const {
-				patient,
-				visit,
-				patientPayments,
-				patientPlanItems,
-				patientDocuments,
-			} = await runReadTx(async () => {
-				const p = await getPatientByIdFromDb(orgId, input.patientId);
-				const v = input.visitId
-					? await getVisitByIdInDb(orgId, input.visitId)
-					: null;
-				const pay = await getPaymentsByPatientIdInDb(orgId, input.patientId);
-				const planItems = await getTreatmentPlanItemsForPatient(
-					orgId,
-					input.patientId,
-				);
-				const docs = await getDocumentsByPatientId(orgId, input.patientId);
-				return {
-					patient: p,
-					visit: v,
-					patientPayments: pay,
-					patientPlanItems: planItems,
-					patientDocuments: docs,
-				};
-			});
+			const patient = await getPatientByIdFromDb(orgId, input.patientId, tx);
+			const visit = input.visitId
+				? await getVisitByIdInDb(orgId, input.visitId, tx)
+				: null;
+			const patientPayments = await getPaymentsByPatientIdInDb(
+				orgId,
+				input.patientId,
+				tx,
+			);
+			const patientPlanItems = await getTreatmentPlanItemsForPatient(
+				orgId,
+				input.patientId,
+				tx,
+			);
+			const patientDocuments = await getDocumentsByPatientId(
+				orgId,
+				input.patientId,
+				tx,
+			);
 
 			const validation = validateDocumentCreation(input, {
 				patient: patient
@@ -159,9 +154,10 @@ export async function register(app: FastifyInstance) {
 				return reply.code(validation.statusCode).send(apiError(validation.error));
 			}
 
-			const document = await runWriteTx(() =>
-				createGeneratedDocumentInDb(orgId, validation.input),
-			);
+			const document = await createGeneratedDocumentInDb(orgId, {
+				...validation.input,
+				tx,
+			});
 			return reply.code(201).send(toPublicGeneratedDocument(document));
 		},
 	});

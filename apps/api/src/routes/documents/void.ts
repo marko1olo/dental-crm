@@ -1,7 +1,7 @@
 import { voidDocumentSchema } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineTenantMutation } from "../../core/routeFactories.js";
 import {
 	getDocumentById,
 	voidGeneratedDocumentInDb,
@@ -13,7 +13,6 @@ import {
 	repairMojibakeDeep,
 	repairMojibakeText,
 } from "../../text/repairMojibake.js";
-import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
 import {
 	apiError,
 	documentVoidValidationMessage,
@@ -27,27 +26,17 @@ const documentIdParamsSchema = z
 	.strict();
 
 export async function register(app: FastifyInstance) {
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/documents/:id/void",
 		permission: { anyOf: ["clinical.write", "patients.write"] },
+		idempotency: "optional_header",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
 		},
-		handler: async ({ principal, organizationId: orgId, runReadTx, runWriteTx, request, reply }) => {
-			const idempotencyKey = extractIdempotencyKey(request);
-			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-				return reply.code(400).send({
-					error: "ValidationError",
-					message: "Заголовок Idempotency-Key должен содержать валидный UUID/UUIDv7.",
-				});
-			}
-			if (idempotencyKey) {
-				reply.header("Idempotency-Key", idempotencyKey);
-			}
-
-			const parsedParams = documentIdParamsSchema.safeParse(request.params);
+		handler: async ({ principal, organizationId: orgId, tx, req, reply }) => {
+			const parsedParams = documentIdParamsSchema.safeParse(req.params);
 			if (!parsedParams.success) {
 				return reply
 					.code(400)
@@ -56,14 +45,12 @@ export async function register(app: FastifyInstance) {
 					);
 			}
 			const { id } = parsedParams.data;
-			const existing = await runReadTx(() =>
-				getDocumentById(orgId, id),
-			);
+			const existing = await getDocumentById(orgId, id, tx);
 			if (!existing) {
 				return reply.code(404).send(apiError("Документ не найден"));
 			}
 
-			const staffRole = principal?.role ?? request.user?.role ?? null;
+			const staffRole = principal?.role ?? req.user?.role ?? null;
 			const evalAccess = evaluateClinicalAccess(staffRole);
 			if (clinicalDocKinds.has(existing.kind) && !evalAccess.hasClinicalAccess) {
 				return reply.code(403).send({
@@ -75,7 +62,7 @@ export async function register(app: FastifyInstance) {
 				});
 			}
 
-			const parsedVoidInput = voidDocumentSchema.safeParse(request.body);
+			const parsedVoidInput = voidDocumentSchema.safeParse(req.body);
 			if (!parsedVoidInput.success) {
 				return reply.code(400).send({
 					error: "DocumentVoidValidationFailed",
@@ -109,8 +96,10 @@ export async function register(app: FastifyInstance) {
 			}
 
 			if (correctionDocumentId) {
-				const correctionDocument = await runReadTx(() =>
-					getDocumentById(orgId, correctionDocumentId),
+				const correctionDocument = await getDocumentById(
+					orgId,
+					correctionDocumentId,
+					tx,
 				);
 				if (
 					!correctionDocument ||
@@ -129,34 +118,27 @@ export async function register(app: FastifyInstance) {
 			}
 
 			const voidedAt = new Date().toISOString();
-			const document = await runWriteTx(async (tx) => {
-				const voidedDoc = await voidGeneratedDocumentInDb(orgId, id, {
-					voidedByUserId: principal?.userId ?? null,
+			const voidedDoc = await voidGeneratedDocumentInDb(orgId, id, {
+				voidedByUserId: principal?.userId ?? null,
+				voidedAt,
+				voidAttestation: {
+					...voidAttestationInput,
 					voidedAt,
-					voidAttestation: {
-						...voidAttestationInput,
-						voidedAt,
-					},
-					tx,
-				});
-				if (!voidedDoc) {
-					return null;
-				}
-
-				if (voidedDoc.kind === "payment_refund_correction_request") {
-					const settlement = await settleRefundedPaymentsForPatient(
-						orgId,
-						voidedDoc.patientId,
-						tx,
-					);
-					request.log.info(
-						{ documentId: voidedDoc.id, restoredPaymentIds: settlement.restored },
-						"аннулирование заявления на возврат сведено с кассой",
-					);
-				}
-
-				return voidedDoc;
+				},
+				tx,
 			});
+			if (voidedDoc && voidedDoc.kind === "payment_refund_correction_request") {
+				const settlement = await settleRefundedPaymentsForPatient(
+					orgId,
+					voidedDoc.patientId,
+					tx,
+				);
+				req.log.info(
+					{ documentId: voidedDoc.id, restoredPaymentIds: settlement.restored },
+					"аннулирование заявления на возврат сведено с кассой",
+				);
+			}
+			const document = voidedDoc;
 
 			if (!document) {
 				return reply

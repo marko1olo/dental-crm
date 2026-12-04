@@ -198,7 +198,7 @@ async function checkEgiszBlankPermissionsAndOptOut(params: {
 export async function registerEgiszModularRoutes(app: FastifyInstance) {
 	await registerN3HealthRoutes(app);
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/clinical/egisz/integration-status",
 		permission: EGISZ_READ_PERMISSION,
@@ -208,13 +208,13 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/clinical/egisz/validate-doctor-snils",
 		permission: EGISZ_READ_PERMISSION,
 		authOptions: EGISZ_AUTH_OPTIONS,
-		handler: async ({ principal, organizationId, runReadTx, request, reply }) => {
-			const parsed = validateDoctorSnilsBodySchema.safeParse(request.body);
+		handler: async ({ principal, organizationId, tx, req, reply }) => {
+			const parsed = validateDoctorSnilsBodySchema.safeParse(req.body);
 			if (!parsed.success) {
 				return reply.status(400).send({ ok: false, error: "ValidationError", message: "Тело запроса должно быть JSON-объектом с полем snils или doctorId." });
 			}
@@ -227,7 +227,7 @@ export async function registerEgiszModularRoutes(app: FastifyInstance) {
 					snils: parsed.data.snils,
 					organizationId,
 				};
-				const profileRes = await runReadTx((tx) => verifyDoctorFrmrProfile(tx, verifyParams));
+				const profileRes = await verifyDoctorFrmrProfile(tx, verifyParams);
 				if (!profileRes.valid) {
 					return reply.status(200).send({
 						ok: false,

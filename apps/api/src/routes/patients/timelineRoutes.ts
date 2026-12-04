@@ -1,6 +1,6 @@
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
+import { defineTenantQuery } from "../../core/routeFactories.js";
 import {
 	appointments,
 	generatedDocuments,
@@ -25,20 +25,20 @@ export function registerPatientTimelineRoutes(app: FastifyInstance) {
 	/**
 	 * Журнал обращений пациента: звонки и сообщения, прошедшие через клинику.
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/patients/:patientId/communication-timelines",
 		permission: "patients.read",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
-		handler: async ({ organizationId: orgId, request, reply }) => {
-			const patientId = readPatientRouteParam(request.params, "patientId");
+		handler: async ({ organizationId: orgId, tx, req, reply }) => {
+			const patientId = readPatientRouteParam(req.params, "patientId");
 			if (!patientId || !PATIENT_ID_UUID_PATTERN.test(patientId.trim())) {
 				return sendPatientRouteValidationError(reply);
 			}
 
 			const requestedLimit =
-				typeof request.query === "object" && request.query !== null
-					? Reflect.get(request.query, "limit")
+				typeof req.query === "object" && req.query !== null
+					? Reflect.get(req.query, "limit")
 					: undefined;
 
 			try {
@@ -49,11 +49,12 @@ export function registerPatientTimelineRoutes(app: FastifyInstance) {
 					orgId,
 					patientId.trim(),
 					{ limit: requestedLimit },
+					tx,
 				);
 				if (!log) return sendPatientNotFound(reply);
 				return reply.status(200).send(log);
 			} catch (e) {
-				request.log.error(
+				req.log.error(
 					{ err: e },
 					"[Patients] Ошибка чтения журнала обращений пациента",
 				);

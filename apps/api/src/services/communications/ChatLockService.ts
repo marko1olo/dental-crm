@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 
 export interface ChatLockState {
 	id: string;
@@ -112,10 +112,11 @@ export class ChatLockService {
 		chatId: string;
 		agentName: string;
 		durationMinutes?: number;
+		tx?: TenantDb | undefined;
 	}): Promise<AcquireLockResult> {
-		const { organizationId, chatId, agentName, durationMinutes = 5 } = params;
+		const { organizationId, chatId, agentName, durationMinutes = 5, tx: passedTx } = params;
 
-		return await withTenantCtx(organizationId, async (tx) => {
+		const run = async (tx: TenantDb): Promise<AcquireLockResult> => {
 			// 1. Сериализация конкурентных запросов через транзакционную консультативную блокировку
 			await tx.execute(
 				sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', ${organizationId}::text, 'chat_lock', ${chatId}::text)))`,
@@ -203,7 +204,8 @@ export class ChatLockService {
 					expiresAtIso: expiresAt.toISOString(),
 				},
 			};
-		});
+		};
+		return passedTx ? run(passedTx) : withTenantWriteCtx(organizationId, run);
 	}
 
 	/**
@@ -214,10 +216,11 @@ export class ChatLockService {
 		chatId: string;
 		agentName: string;
 		durationMinutes?: number;
+		tx?: TenantDb | undefined;
 	}): Promise<HeartbeatResult> {
-		const { organizationId, chatId, agentName, durationMinutes = 5 } = params;
+		const { organizationId, chatId, agentName, durationMinutes = 5, tx: passedTx } = params;
 
-		return await withTenantCtx(organizationId, async (tx) => {
+		const run = async (tx: TenantDb): Promise<HeartbeatResult> => {
 			await tx.execute(
 				sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', ${organizationId}::text, 'chat_lock', ${chatId}::text)))`,
 			);
@@ -279,7 +282,8 @@ export class ChatLockService {
 				lockExpiresAt: newExpiresAt.toISOString(),
 				expiresAtIso: newExpiresAt.toISOString(),
 			};
-		});
+		};
+		return passedTx ? run(passedTx) : withTenantWriteCtx(organizationId, run);
 	}
 
 	/**
@@ -290,10 +294,11 @@ export class ChatLockService {
 		chatId: string;
 		agentName?: string | null;
 		force?: boolean;
+		tx?: TenantDb | undefined;
 	}): Promise<ReleaseLockResult> {
-		const { organizationId, chatId, agentName, force = false } = params;
+		const { organizationId, chatId, agentName, force = false, tx: passedTx } = params;
 
-		return await withTenantCtx(organizationId, async (tx) => {
+		const run = async (tx: TenantDb): Promise<ReleaseLockResult> => {
 			await tx.execute(
 				sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', ${organizationId}::text, 'chat_lock', ${chatId}::text)))`,
 			);
@@ -346,7 +351,8 @@ export class ChatLockService {
 			`);
 
 			return { success: true, chatId, released: true };
-		});
+		};
+		return passedTx ? run(passedTx) : withTenantWriteCtx(organizationId, run);
 	}
 
 	/**
@@ -355,10 +361,11 @@ export class ChatLockService {
 	static async getLockStatus(params: {
 		organizationId: string;
 		chatId: string;
+		tx?: TenantDb | undefined;
 	}): Promise<ChatLockStatus> {
-		const { organizationId, chatId } = params;
+		const { organizationId, chatId, tx: passedTx } = params;
 
-		return await withTenantCtx(organizationId, async (tx) => {
+		const run = async (tx: TenantDb): Promise<ChatLockStatus> => {
 			const existingResult = await tx.execute(sql`
 				SELECT id, organization_id, chat_id, processing_agent, lock_acquired_at, lock_expires_at
 				FROM collaborative_chat_processing_states
@@ -401,6 +408,7 @@ export class ChatLockService {
 				lockExpiresAt: isLocked ? expiresAt.toISOString() : null,
 				remainingSeconds,
 			};
-		});
+		};
+		return passedTx ? run(passedTx) : withTenantReadCtx(organizationId, run);
 	}
 }

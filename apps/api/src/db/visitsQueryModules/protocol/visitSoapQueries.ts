@@ -7,7 +7,7 @@ import {
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { computeDiaryHash } from "../../../services/clinical/signingModules/diaryHashCalculator.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../../rls.js";
+import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../rls.js";
 import * as schema from "../../schema.js";
 import type { VisitDraftAutosaveLookup } from "../types.js";
 
@@ -25,8 +25,9 @@ export function hashTranscript(value: string): string {
 export async function getVisitDraftAutosaveFromDb(
 	organizationId: string,
 	visitId: string,
+	passedTx?: TenantDb,
 ): Promise<VisitDraftAutosaveLookup> {
-	return withTenantReadCtx(organizationId, async (tx) => {
+	const run = async (tx: TenantDb): Promise<VisitDraftAutosaveLookup> => {
 		const [visit] = await tx
 			.select()
 			.from(schema.visits)
@@ -98,7 +99,8 @@ export async function getVisitDraftAutosaveFromDb(
 				transcriptHash: "",
 			},
 		};
-	});
+	};
+	return passedTx ? run(passedTx) : withTenantReadCtx(organizationId, run);
 }
 
 /** Семантический алиас для медицинской карты приёма (Мандат 8ap) */
@@ -112,8 +114,9 @@ export const getVisitDiaryAutosaveFromDb = getVisitDraftAutosaveFromDb;
 export async function upsertVisitDraftAutosaveInDb(
 	organizationId: string,
 	input: VisitDraftAutosaveRequest,
+	passedTx?: TenantDb,
 ): Promise<VisitDraftAutosave> {
-	return await withTenantWriteCtx(organizationId, async (tx) => {
+	const run = async (tx: TenantDb): Promise<VisitDraftAutosave> => {
 		const [visit] = await tx
 			.select()
 			.from(schema.visits)
@@ -339,7 +342,8 @@ export async function upsertVisitDraftAutosaveInDb(
 		}
 
 		return serverDraft;
-	});
+	};
+	return passedTx ? run(passedTx) : withTenantWriteCtx(organizationId, run);
 }
 
 /** Семантический алиас для медицинской карты приёма (Мандат 8ap) */

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
+import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
 import { PatientTaskAssigneeNotFoundError } from "../../db/patientTaskTicketsQuery.js";
 import {
@@ -63,19 +63,20 @@ export function registerPatientTicketRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/tickets",
 		permission: "patients.write",
+		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
-		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) => {
-		const patientId = readPatientRouteParam(request.params, "patientId");
+		handler: async ({ organizationId: orgId, tx, req, reply }) => {
+		const patientId = readPatientRouteParam(req.params, "patientId");
 		if (!patientId || !PATIENT_ID_UUID_PATTERN.test(patientId.trim())) {
 			return sendPatientRouteValidationError(reply);
 		}
 
 		const parsedBody = patientTaskTicketCreateBodySchema.safeParse(
-			request.body ?? {},
+			req.body ?? {},
 		);
 		if (!parsedBody.success) {
 			return reply.code(400).send({
@@ -115,21 +116,20 @@ export function registerPatientTicketRoutes(app: FastifyInstance) {
 			const {
 				createPatientTaskTicketInDb,
 			} = await import("../../db/patientTaskTicketsQuery.js");
-			const created = await runWriteTx(async (tx) => {
-				const patient = await getPatientByIdFromDb(orgId, patientId.trim(), tx);
-				if (!patient) return null;
-				return createPatientTaskTicketInDb(
-					orgId,
-					patientId.trim(),
-					{
-						title,
-						description,
-						assignedToId,
-						priority,
-					},
-					tx,
-				);
-			});
+			const patient = await getPatientByIdFromDb(orgId, patientId.trim(), tx);
+			const created = patient
+				? await createPatientTaskTicketInDb(
+						orgId,
+						patientId.trim(),
+						{
+							title,
+							description,
+							assignedToId,
+							priority,
+						},
+						tx,
+					)
+				: null;
 			if (!created) return sendPatientNotFound(reply);
 			return reply.status(201).send(created);
 		} catch (e) {
@@ -139,7 +139,7 @@ export function registerPatientTicketRoutes(app: FastifyInstance) {
 					message: e.message,
 				});
 			}
-			request.log.error(
+			req.log.error(
 				{ err: e },
 				"[Patients] Ошибка создания задачи по пациенту",
 			);
@@ -152,14 +152,15 @@ export function registerPatientTicketRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/patients/:patientId/tickets/:ticketId",
 		permission: "patients.write",
+		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
-		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) => {
-			const patientId = readPatientRouteParam(request.params, "patientId");
-			const ticketId = readPatientRouteParam(request.params, "ticketId");
+		handler: async ({ organizationId: orgId, tx, req, reply }) => {
+			const patientId = readPatientRouteParam(req.params, "patientId");
+			const ticketId = readPatientRouteParam(req.params, "ticketId");
 			if (
 				!patientId ||
 				!PATIENT_ID_UUID_PATTERN.test(patientId.trim()) ||
@@ -170,7 +171,7 @@ export function registerPatientTicketRoutes(app: FastifyInstance) {
 			}
 
 			const parsedBody = patientTaskTicketStatusBodySchema.safeParse(
-				request.body ?? {},
+				req.body ?? {},
 			);
 			if (!parsedBody.success) {
 				return reply.code(400).send({
@@ -198,14 +199,12 @@ export function registerPatientTicketRoutes(app: FastifyInstance) {
 				const { setPatientTaskTicketStatusInDb } = await import(
 					"../../db/patientTaskTicketsQuery.js"
 				);
-				const updated = await runWriteTx((tx) =>
-					setPatientTaskTicketStatusInDb(
-						orgId,
-						patientId.trim(),
-						ticketId.trim(),
-						status,
-						tx,
-					),
+				const updated = await setPatientTaskTicketStatusInDb(
+					orgId,
+					patientId.trim(),
+					ticketId.trim(),
+					status,
+					tx,
 				);
 				if (!updated) {
 					return reply.code(404).send({
@@ -216,7 +215,7 @@ export function registerPatientTicketRoutes(app: FastifyInstance) {
 				}
 				return reply.status(200).send(updated);
 			} catch (e) {
-				request.log.error(
+				req.log.error(
 					{ err: e },
 					"[Patients] Ошибка смены состояния задачи по пациенту",
 				);
@@ -229,14 +228,15 @@ export function registerPatientTicketRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "DELETE",
 		path: "/api/patients/:patientId/tickets/:ticketId",
 		permission: "patients.write",
+		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
-		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) => {
-			const patientId = readPatientRouteParam(request.params, "patientId");
-			const ticketId = readPatientRouteParam(request.params, "ticketId");
+		handler: async ({ organizationId: orgId, tx, req, reply }) => {
+			const patientId = readPatientRouteParam(req.params, "patientId");
+			const ticketId = readPatientRouteParam(req.params, "ticketId");
 			if (
 				!patientId ||
 				!PATIENT_ID_UUID_PATTERN.test(patientId.trim()) ||
@@ -250,13 +250,11 @@ export function registerPatientTicketRoutes(app: FastifyInstance) {
 				const { deletePatientTaskTicketFromDb } = await import(
 					"../../db/patientTaskTicketsQuery.js"
 				);
-				const removed = await runWriteTx((tx) =>
-					deletePatientTaskTicketFromDb(
-						orgId,
-						patientId.trim(),
-						ticketId.trim(),
-						tx,
-					),
+				const removed = await deletePatientTaskTicketFromDb(
+					orgId,
+					patientId.trim(),
+					ticketId.trim(),
+					tx,
 				);
 				if (!removed) {
 					return reply.code(404).send({
@@ -267,7 +265,7 @@ export function registerPatientTicketRoutes(app: FastifyInstance) {
 				}
 				return reply.status(200).send({ success: true });
 			} catch (e) {
-				request.log.error(
+				req.log.error(
 					{ err: e },
 					"[Patients] Ошибка удаления задачи по пациенту",
 				);

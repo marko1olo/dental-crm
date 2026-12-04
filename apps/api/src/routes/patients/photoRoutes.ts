@@ -2,9 +2,10 @@ import { and, desc, eq, like, or } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
-	defineStreamRoute,
+	defineTenantMutation,
 	defineTenantQuery,
-	type TenantTxRunner,
+	type TenantMutationContext,
+	type TenantQueryContext,
 } from "../../core/routeFactories.js";
 import {
 	attachments,
@@ -81,16 +82,11 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 	 */
 	const getPatientPhotosHandler = async ({
 		organizationId: orgId,
-		runReadTx,
-		request,
+		tx,
+		req,
 		reply,
-	}: {
-		organizationId: string;
-		runReadTx: TenantTxRunner;
-		request: FastifyRequest;
-		reply: FastifyReply;
-	}) => {
-		const patientId = readPatientRouteParam(request.params, "patientId");
+	}: TenantQueryContext) => {
+		const patientId = readPatientRouteParam(req.params, "patientId");
 
 		// Защита от краха PostgreSQL 22P02: валидация UUID перед запросом в БД (Мандат 8e / Дефект 2)
 		if (!patientId || !UUID_REGEX.test(patientId)) {
@@ -111,14 +107,15 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 		}
 
 		try {
-			const loaded = await runReadTx(async (tx) => {
-				const [patient] = await tx
+			const [patient] = await tx
 					.select({ id: patients.id, fullName: patients.fullName })
 					.from(patients)
 					.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
 					.limit(1);
 
-				if (!patient) return null;
+			if (!patient) {
+				return sendPatientNotFound(reply);
+			}
 
 				// 1. Получаем последний активный фотопротокол
 				const [latestProtocol] = await tx
@@ -177,13 +174,11 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 					)
 					.orderBy(desc(visitExaminationPhotoLinks.createdAt));
 
-				return { latestProtocol, imageAttachments, examLinks };
-			});
-
-			if (!loaded) {
-				return sendPatientNotFound(reply);
-			}
-			const { latestProtocol, imageAttachments, examLinks } = loaded;
+			const loaded = { latestProtocol, imageAttachments, examLinks };
+			const { latestProtocol: resolvedProtocol, imageAttachments: resolvedAttachments, examLinks: resolvedLinks } = loaded;
+			void resolvedProtocol;
+			void resolvedAttachments;
+			void resolvedLinks;
 
 			const photos = [
 				...imageAttachments.map((att) => ({
@@ -224,7 +219,7 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 				photos,
 			});
 		} catch (error) {
-			request.log.error(error, "Failed to fetch patient photo protocol");
+			req.log.error(error, "Failed to fetch patient photo protocol");
 			return reply.status(500).send({
 				error: "InternalServerError",
 				message: "Не удалось получить фотопротокол пациента.",
@@ -239,18 +234,11 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 	 */
 	const postPatientPhotosHandler = async ({
 		organizationId: orgId,
-		runReadTx,
-		runWriteTx,
-		request,
+		tx,
+		req,
 		reply,
-	}: {
-		organizationId: string;
-		runReadTx: TenantTxRunner;
-		runWriteTx: TenantTxRunner;
-		request: FastifyRequest;
-		reply: FastifyReply;
-	}) => {
-		const patientId = readPatientRouteParam(request.params, "patientId");
+	}: TenantMutationContext) => {
+		const patientId = readPatientRouteParam(req.params, "patientId");
 
 		// Защита от краха PostgreSQL 22P02: валидация UUID перед запросом в БД
 		if (!patientId || !UUID_REGEX.test(patientId)) {
@@ -261,20 +249,17 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 		}
 
 		// Проверка существования пациента (RLS-контекст клиники)
-		const patient = await runReadTx(async (tx) => {
-			const [row] = await tx
-				.select({ id: patients.id })
-				.from(patients)
-				.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
-				.limit(1);
-			return row ?? null;
-		});
+		const [patient] = await tx
+			.select({ id: patients.id })
+			.from(patients)
+			.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
+			.limit(1);
 
 		if (!patient) {
 			return sendPatientNotFound(reply);
 		}
 
-		const parseResult = photoProtocolPayloadSchema.safeParse(request.body);
+		const parseResult = photoProtocolPayloadSchema.safeParse(req.body);
 		if (!parseResult.success) {
 			return reply.status(400).send({
 				error: "ValidationError",
@@ -307,17 +292,19 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 
 		try {
 			const effectiveStage = stage || "before";
-			const txOutcome = await runWriteTx(async (tx) => {
-				if (visitId) {
-					const [visitRow] = await tx
-						.select({ id: visits.id })
-						.from(visits)
-						.where(and(eq(visits.id, visitId), eq(visits.organizationId, orgId)))
-						.limit(1);
-					if (!visitRow) {
-						return { kind: "visit_not_found" as const };
-					}
+			if (visitId) {
+				const [visitRow] = await tx
+					.select({ id: visits.id })
+					.from(visits)
+					.where(and(eq(visits.id, visitId), eq(visits.organizationId, orgId)))
+					.limit(1);
+				if (!visitRow) {
+					return reply.code(404).send({
+						error: "VisitNotFound",
+						message: "Указанный приём не найден в этой клинике.",
+					});
 				}
+			}
 
 				// Проверяем наличие существующего протокола той же стадии (stage) и визита для версионности (Мандат 8aq, D-12)
 				const conditions = [
@@ -371,22 +358,12 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 					savedProtocol = created;
 				}
 
-				return { kind: "saved" as const, savedProtocol };
-			});
-
-			if (txOutcome.kind === "visit_not_found") {
-				return reply.code(404).send({
-					error: "VisitNotFound",
-					message: "Указанный приём не найден в этой клинике.",
-				});
-			}
-
 			return reply.code(200).send({
 				success: true,
-				protocol: txOutcome.savedProtocol,
+				protocol: savedProtocol,
 			});
 		} catch (error) {
-			request.log.error(error, "Failed to persist patient photo protocol");
+			req.log.error(error, "Failed to persist patient photo protocol");
 			return reply.status(500).send({
 				error: "InternalServerError",
 				message: "Не удалось сохранить клинический фотопротокол.",
@@ -394,31 +371,33 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 		}
 	};
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/patients/:patientId/photos",
 		permission: "patients.read",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
 		handler: getPatientPhotosHandler,
 	});
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/patients/:patientId/photo-protocol",
 		permission: "patients.read",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
 		handler: getPatientPhotosHandler,
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/photos",
 		permission: "patients.write",
+		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
 		handler: postPatientPhotosHandler,
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/photo-protocol",
 		permission: "patients.write",
+		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
 		handler: postPatientPhotosHandler,
 	});
@@ -463,19 +442,20 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/visits/:visitId/photo-protocol",
 		permission: "clinical.write",
+		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
-		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) => {
-		const visitId = readPatientRouteParam(request.params, "visitId");
+		handler: async ({ organizationId: orgId, tx, req, reply }) => {
+		const visitId = readPatientRouteParam(req.params, "visitId");
 
 		if (!visitId || !UUID_REGEX.test(visitId)) {
 			return reply.code(404).send({ error: "VisitNotFound", message: "Приём не найден." });
 		}
 
-		const parseResult = photoProtocolPayloadSchema.safeParse(request.body);
+		const parseResult = photoProtocolPayloadSchema.safeParse(req.body);
 		if (!parseResult.success) {
 			return reply.status(400).send({
 				error: "ValidationError",
@@ -506,70 +486,62 @@ export function registerPatientPhotoRoutes(app: FastifyInstance) {
 		const effectiveSlots = dsdAnalysis ? { ...slots, dsdAnalysis } : slots;
 		const effectiveStage = stage || "during";
 
-		const txOutcome = await runWriteTx(async (tx) => {
-			const [visit] = await tx
-				.select({ id: visits.id, patientId: visits.patientId })
-				.from(visits)
-				.where(and(eq(visits.id, visitId), eq(visits.organizationId, orgId)))
-				.limit(1);
+		const [visit] = await tx
+			.select({ id: visits.id, patientId: visits.patientId })
+			.from(visits)
+			.where(and(eq(visits.id, visitId), eq(visits.organizationId, orgId)))
+			.limit(1);
 
-			if (!visit) {
-				return { kind: "visit_not_found" as const };
-			}
-
-			const [existing] = await tx
-				.select({ id: patientPhotoProtocols.id })
-				.from(patientPhotoProtocols)
-				.where(
-					and(
-						eq(patientPhotoProtocols.visitId, visitId),
-						eq(patientPhotoProtocols.organizationId, orgId),
-						eq(patientPhotoProtocols.stage, effectiveStage),
-					),
-				)
-				.orderBy(desc(patientPhotoProtocols.updatedAt))
-				.for("update")
-				.limit(1);
-
-			if (existing) {
-				const [updated] = await tx
-					.update(patientPhotoProtocols)
-					.set({
-						presetId,
-						slots: effectiveSlots,
-						notes: notes || null,
-						updatedAt: new Date(),
-					})
-					.where(
-						and(
-							eq(patientPhotoProtocols.id, existing.id),
-							eq(patientPhotoProtocols.organizationId, orgId),
-						),
-					)
-					.returning();
-				return { kind: "saved" as const, protocol: updated };
-			}
-
-			const [created] = await tx
-				.insert(patientPhotoProtocols)
-				.values({
-					organizationId: orgId,
-					patientId: visit.patientId,
-					visitId,
-					presetId,
-					slots: effectiveSlots,
-					stage: effectiveStage,
-					notes: notes || null,
-				})
-				.returning();
-			return { kind: "saved" as const, protocol: created };
-		});
-
-		if (txOutcome.kind === "visit_not_found") {
+		if (!visit) {
 			return reply.code(404).send({ error: "VisitNotFound", message: "Приём не найден." });
 		}
 
-		return reply.send({ success: true, protocol: txOutcome.protocol });
+		const [existing] = await tx
+			.select({ id: patientPhotoProtocols.id })
+			.from(patientPhotoProtocols)
+			.where(
+				and(
+					eq(patientPhotoProtocols.visitId, visitId),
+					eq(patientPhotoProtocols.organizationId, orgId),
+					eq(patientPhotoProtocols.stage, effectiveStage),
+				),
+			)
+			.orderBy(desc(patientPhotoProtocols.updatedAt))
+			.for("update")
+			.limit(1);
+
+		if (existing) {
+			const [updated] = await tx
+				.update(patientPhotoProtocols)
+				.set({
+					presetId,
+					slots: effectiveSlots,
+					notes: notes || null,
+					updatedAt: new Date(),
+				})
+				.where(
+					and(
+						eq(patientPhotoProtocols.id, existing.id),
+						eq(patientPhotoProtocols.organizationId, orgId),
+					),
+				)
+				.returning();
+			return reply.send({ success: true, protocol: updated });
+		}
+
+		const [created] = await tx
+			.insert(patientPhotoProtocols)
+			.values({
+				organizationId: orgId,
+				patientId: visit.patientId,
+				visitId,
+				presetId,
+				slots: effectiveSlots,
+				stage: effectiveStage,
+				notes: notes || null,
+			})
+			.returning();
+		return reply.send({ success: true, protocol: created });
 		},
 	});
 }

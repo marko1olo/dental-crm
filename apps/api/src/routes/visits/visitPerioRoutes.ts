@@ -2,9 +2,8 @@ import { and, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import {
-	defineStreamRoute,
+	defineTenantMutation,
 	defineTenantQuery,
-	type TenantTxRunner,
 	type VerifiedPrincipal,
 } from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/rls.js";
@@ -90,7 +89,7 @@ export function registerVisitPerioRoutes(app: FastifyInstance) {
 	const postHandler = async (
 		principal: VerifiedPrincipal | null,
 		organizationId: string,
-		runWriteTx: TenantTxRunner,
+		tx: TenantDb,
 		request: FastifyRequest,
 		reply: FastifyReply,
 	) => {
@@ -150,8 +149,7 @@ export function registerVisitPerioRoutes(app: FastifyInstance) {
 
 		const doctorUserId = principal?.userId ?? null;
 
-		const txResult = await runWriteTx(async (tx) => {
-			const [visit] = await tx
+		const [visit] = await tx
 				.select({
 					id: visits.id,
 					patientId: visits.patientId,
@@ -167,68 +165,60 @@ export function registerVisitPerioRoutes(app: FastifyInstance) {
 				)
 				.limit(1);
 
-			if (!visit) {
-				return { kind: "not_found" as const };
-			}
-
-			if (visit.status === "signed") {
-				return { kind: "locked" as const };
-			}
-
-			const [lockedDiary] = await tx
-				.select({ id: visitDiaries.id })
-				.from(visitDiaries)
-				.where(
-					and(
-						eq(visitDiaries.visitId, visitId),
-						eq(visitDiaries.organizationId, organizationId),
-						eq(visitDiaries.isLocked, true),
-					),
-				)
-				.limit(1);
-
-			if (lockedDiary) {
-				return { kind: "locked" as const };
-			}
-
-			// Сохраняем в единую каноническую систему periodontogram_snapshots / teeth / sites (ADR 0013)
-			const savedSnapshot = await upsertPatientFullPeriodontogram({
-				orgId: organizationId,
-				patientId: visit.patientId,
-				visitId: visit.id,
-				recordedByUserId: doctorUserId,
-				teeth: validData.teeth,
-				sites: validData.sites,
-				notes: validData.notes ?? null,
-				status: validData.status,
-				autoClose: validData.autoClose,
-				psrData: validData.psrData,
-				tx,
-			});
-
-			return { kind: "ok" as const, visit, savedSnapshot };
-		});
-
-		if (txResult.kind === "not_found") {
+		if (!visit) {
 			return reply.code(404).send({
 				error: "VisitNotFound",
 				message: "Приём не найден",
 			});
 		}
 
-		if (txResult.kind === "locked") {
+		if (visit.status === "signed") {
 			return reply.code(422).send({
 				error: "VISIT_PROTOCOL_LOCKED",
 				message: "Протокол приёма подписан и защищён от изменений.",
 			});
 		}
 
+		const [lockedDiary] = await tx
+			.select({ id: visitDiaries.id })
+			.from(visitDiaries)
+			.where(
+				and(
+					eq(visitDiaries.visitId, visitId),
+					eq(visitDiaries.organizationId, organizationId),
+					eq(visitDiaries.isLocked, true),
+				),
+			)
+			.limit(1);
+
+		if (lockedDiary) {
+			return reply.code(422).send({
+				error: "VISIT_PROTOCOL_LOCKED",
+				message: "Протокол приёма подписан и защищён от изменений.",
+			});
+		}
+
+		// Сохраняем в единую каноническую систему periodontogram_snapshots / teeth / sites (ADR 0013)
+		const savedSnapshot = await upsertPatientFullPeriodontogram({
+			orgId: organizationId,
+			patientId: visit.patientId,
+			visitId: visit.id,
+			recordedByUserId: doctorUserId,
+			teeth: validData.teeth,
+			sites: validData.sites,
+			notes: validData.notes ?? null,
+			status: validData.status,
+			autoClose: validData.autoClose,
+			psrData: validData.psrData,
+			tx,
+		});
+
 		return reply.send({
 			ok: true,
 			success: true,
-			visitId: txResult.visit.id,
-			patientId: txResult.visit.patientId,
-			data: txResult.savedSnapshot,
+			visitId: visit.id,
+			patientId: visit.patientId,
+			data: savedSnapshot,
 		});
 	};
 
@@ -250,37 +240,41 @@ export function registerVisitPerioRoutes(app: FastifyInstance) {
 			getHandler(organizationId, tx, request.params, reply),
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/visits/:visitId/perio",
 		permission: "clinical.write",
+		idempotency: "optional_header",
 		authOptions: VISIT_PERIO_AUTH_OPTIONS,
-		handler: async ({ principal, organizationId, runWriteTx, request, reply }) =>
-			postHandler(principal, organizationId, runWriteTx, request, reply),
+		handler: async ({ principal, organizationId, tx, req, reply }) =>
+			postHandler(principal, organizationId, tx, req, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/clinical/visits/:visitId/perio",
 		permission: "clinical.write",
+		idempotency: "optional_header",
 		authOptions: VISIT_PERIO_AUTH_OPTIONS,
-		handler: async ({ principal, organizationId, runWriteTx, request, reply }) =>
-			postHandler(principal, organizationId, runWriteTx, request, reply),
+		handler: async ({ principal, organizationId, tx, req, reply }) =>
+			postHandler(principal, organizationId, tx, req, reply),
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/visits/:visitId/perio",
 		permission: "clinical.write",
+		idempotency: "optional_header",
 		authOptions: VISIT_PERIO_AUTH_OPTIONS,
-		handler: async ({ principal, organizationId, runWriteTx, request, reply }) =>
-			postHandler(principal, organizationId, runWriteTx, request, reply),
+		handler: async ({ principal, organizationId, tx, req, reply }) =>
+			postHandler(principal, organizationId, tx, req, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/clinical/visits/:visitId/perio",
 		permission: "clinical.write",
+		idempotency: "optional_header",
 		authOptions: VISIT_PERIO_AUTH_OPTIONS,
-		handler: async ({ principal, organizationId, runWriteTx, request, reply }) =>
-			postHandler(principal, organizationId, runWriteTx, request, reply),
+		handler: async ({ principal, organizationId, tx, req, reply }) =>
+			postHandler(principal, organizationId, tx, req, reply),
 	});
 }

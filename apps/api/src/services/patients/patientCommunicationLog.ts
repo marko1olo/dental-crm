@@ -266,10 +266,11 @@ export async function findPatientCommunicationLog(
 	organizationId: string,
 	patientId: string,
 	options: PatientCommunicationLogOptions = {},
+	passedTx?: TenantDb,
 ): Promise<PatientCommunicationLog | null> {
 	const limit = parsePatientCommunicationLogLimit(options.limit);
 
-	const outcome = await withTenantReadCtx(organizationId, async (tx) => {
+	const run = async (tx: TenantDb) => {
 		if (!(await patientBelongsToOrganization(organizationId, patientId, tx)))
 			return null;
 
@@ -278,7 +279,10 @@ export async function findPatientCommunicationLog(
 			buildPatientCommunicationTotalsQuery(organizationId, patientId, tx),
 		]);
 		return { rows, totals };
-	});
+	};
+	const outcome = passedTx
+		? await run(passedTx)
+		: await withTenantReadCtx(organizationId, run);
 	if (!outcome) return null;
 	const { rows, totals } = outcome;
 

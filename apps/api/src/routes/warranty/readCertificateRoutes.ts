@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { and, desc, eq, or, sql } from "drizzle-orm";
-import { definePublicRoute, defineStreamRoute, type StreamRouteContext } from "../../core/routeFactories.js";
+import { definePublicRoute, defineTenantQuery, type TenantQueryContext } from "../../core/routeFactories.js";
 import { withTenantReadCtx } from "../../db/rls.js";
 import { resolveWarrantyCertificateTenant } from "../../security/publicTokenResolver.js";
 import {
@@ -13,6 +13,14 @@ import {
 	warrantyCertificates,
 } from "../../db/schema.js";
 import { isValidUuid, LAB_WORK_TYPE_LABELS_RU } from "@dental/shared";
+
+const LAB_WORK_TYPE_LABEL_MAP = new Map<string, string>(
+	Object.entries(LAB_WORK_TYPE_LABELS_RU),
+);
+
+function resolveLabWorkTypeLabel(rawType: string): string {
+	return LAB_WORK_TYPE_LABEL_MAP.get(rawType) ?? rawType;
+}
 
 interface PublicCertificateResolution {
 	organizationId: string;
@@ -145,7 +153,7 @@ async function resolvePublicCertificate(certNum: string): Promise<PublicCertific
 			const batchCode = `LOT-${baseYear}-${order.id.slice(0, 8).toUpperCase()}`;
 
 			const restorationType = items[0]?.restorationType
-				? (LAB_WORK_TYPE_LABELS_RU[items[0].restorationType as keyof typeof LAB_WORK_TYPE_LABELS_RU] || items[0].restorationType)
+				? resolveLabWorkTypeLabel(items[0].restorationType)
 				: "Анатомическая коронка / мостовидный протез";
 			const frameworkMaterial = order.material || "Конструкционный стоматологический материал";
 			const shade = order.colorVita || "По прейскуранту";
@@ -156,7 +164,7 @@ async function resolvePublicCertificate(certNum: string): Promise<PublicCertific
 						const matVal = it.material || frameworkMaterial;
 						const shadeVal = it.shadeFinal || shade;
 						const workType = it.restorationType
-							? (LAB_WORK_TYPE_LABELS_RU[it.restorationType as keyof typeof LAB_WORK_TYPE_LABELS_RU] || it.restorationType)
+							? resolveLabWorkTypeLabel(it.restorationType)
 							: restorationType;
 						return {
 							toothNumber: toothVal,
@@ -245,11 +253,11 @@ async function fetchPublicClinicInfo(organizationId: string) {
 export function registerReadCertificateRoutes(app: FastifyInstance) {
 	const handleGetPatientCertificates = async ({
 		organizationId,
-		request,
+		req,
 		reply,
-		runReadTx,
-	}: StreamRouteContext) => {
-		const rawParams = request.params;
+		tx,
+	}: TenantQueryContext) => {
+		const rawParams = req.params;
 		const rawPatientId =
 			typeof rawParams === "object" && rawParams !== null && "patientId" in rawParams && typeof rawParams.patientId === "string"
 				? rawParams.patientId
@@ -262,18 +270,16 @@ export function registerReadCertificateRoutes(app: FastifyInstance) {
 			});
 		}
 
-		const list = await runReadTx(async (tx) =>
-			tx
-				.select()
-				.from(warrantyCertificates)
-				.where(
-					and(
-						eq(warrantyCertificates.organizationId, organizationId),
-						eq(warrantyCertificates.patientId, patientId),
-					),
-				)
-				.orderBy(desc(warrantyCertificates.issuedAt)),
-		);
+		const list = await tx
+			.select()
+			.from(warrantyCertificates)
+			.where(
+				and(
+					eq(warrantyCertificates.organizationId, organizationId),
+					eq(warrantyCertificates.patientId, patientId),
+				),
+			)
+			.orderBy(desc(warrantyCertificates.issuedAt));
 
 		return reply.send({
 			success: true,
@@ -281,7 +287,7 @@ export function registerReadCertificateRoutes(app: FastifyInstance) {
 		});
 	};
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/warranty/certificates/:patientId",
 		permission: "clinical.read",
@@ -289,7 +295,7 @@ export function registerReadCertificateRoutes(app: FastifyInstance) {
 		handler: async (ctx) => handleGetPatientCertificates(ctx),
 	});
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/warranty/patient/:patientId",
 		permission: "clinical.read",

@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { eq } from "drizzle-orm";
 import { generateUuidV7 } from "@dental/shared";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineTenantMutation } from "../../core/routeFactories.js";
 import { onTenantTxCommit } from "../../db/rls.js";
 import { patientRecalls, warrantyCertificates } from "../../db/schema.js";
 import { wsBroker } from "../../services/websocketBroker.js";
@@ -15,13 +15,35 @@ class CrossTenantCertificateConflictError extends Error {
 }
 
 export function registerCreateCertificateRoute(app: FastifyInstance) {
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/warranty/certificates",
 		permission: "clinical.write",
+		idempotency: "optional_header",
 		authOptions: { allowClinicTokenWithoutStaff: true, allowAdminSecretBypass: true },
-		handler: async ({ organizationId, principal, request, reply, runWriteTx }) => {
-			const parsed = createCertificateBodySchema.safeParse(request.body);
+		onHandlerError: (err, reply) => {
+			if (err instanceof CrossTenantCertificateConflictError) {
+				reply.code(409).send({
+					error: "CertificateNumberConflict",
+					message: "Гарантийный сертификат с таким номером уже зарегистрирован.",
+				});
+				return true;
+			}
+			const pgCode =
+				typeof err === "object" && err !== null && "code" in err
+					? String(err.code)
+					: "";
+			if (pgCode === "23505") {
+				reply.code(409).send({
+					error: "CertificateNumberConflict",
+					message: "Гарантийный сертификат с таким номером уже зарегистрирован.",
+				});
+				return true;
+			}
+			return false;
+		},
+		handler: async ({ organizationId, principal, req, reply, tx }) => {
+			const parsed = createCertificateBodySchema.safeParse(req.body);
 			if (!parsed.success) {
 				return reply.code(400).send({
 					error: "ValidationError",
@@ -119,14 +141,8 @@ export function registerCreateCertificateRoute(app: FastifyInstance) {
 					item.category === "implantology",
 			);
 
-			let txOutcome: {
-				createdCert: typeof warrantyCertificates.$inferSelect | undefined;
-				createdRecall: typeof patientRecalls.$inferSelect | null;
-			};
-			try {
-				txOutcome = await runWriteTx(async (tx) => {
-					const [cert] = await tx
-						.insert(warrantyCertificates)
+			const [cert] = await tx
+				.insert(warrantyCertificates)
 						.values({
 							organizationId,
 							patientId: data.patientId,
@@ -196,29 +212,8 @@ export function registerCreateCertificateRoute(app: FastifyInstance) {
 						});
 					}
 
-					return { createdCert: cert, createdRecall: rec ?? null };
-				});
-			} catch (err) {
-				if (err instanceof CrossTenantCertificateConflictError) {
-					return reply.code(409).send({
-						error: "CertificateNumberConflict",
-						message: "Гарантийный сертификат с таким номером уже зарегистрирован.",
-					});
-				}
-				const pgCode =
-					typeof err === "object" && err !== null && "code" in err
-						? String(err.code)
-						: "";
-				if (pgCode === "23505") {
-					return reply.code(409).send({
-						error: "CertificateNumberConflict",
-						message: "Гарантийный сертификат с таким номером уже зарегистрирован.",
-					});
-				}
-				throw err;
-			}
-
-			const { createdCert, createdRecall } = txOutcome;
+			const createdCert = cert;
+			const createdRecall = rec ?? null;
 
 			const responsePayload = {
 				success: true,

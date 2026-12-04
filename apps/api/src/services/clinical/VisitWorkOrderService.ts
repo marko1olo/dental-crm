@@ -59,6 +59,7 @@ export interface ApplyPlanItemsInput {
 	readonly actorUserId?: string | null | undefined;
 	readonly autoDeductMaterials?: boolean | undefined;
 	readonly targetVisitStatus?: "signed" | "draft" | "voided" | "completed" | "in_progress" | undefined;
+	readonly tx?: DbExecutor | undefined;
 }
 
 export interface CompleteVisitWorkOrderInput {
@@ -135,7 +136,7 @@ export class VisitWorkOrderService {
 	static async applyPlanItemsToVisit(
 		params: ApplyPlanItemsInput,
 	): Promise<ApplyPlanItemsResult> {
-		const { organizationId, visitId, planId, itemIds, actorUserId } = params;
+		const { organizationId, visitId, planId, itemIds, actorUserId, tx: passedTx } = params;
 
 		if (!UUID_REGEX.test(visitId)) {
 			throw new VisitWorkOrderError(
@@ -168,7 +169,7 @@ export class VisitWorkOrderService {
 			}
 		}
 
-		return await withTenantWriteCtx(organizationId, async (tx) => {
+		const executeInTx = async (tx: DbExecutor) => {
 			// 1. Проверка существования и доступности визита с блокировкой FOR UPDATE
 			const [visit] = await tx
 				.select({
@@ -561,7 +562,10 @@ export class VisitWorkOrderService {
 				...(deductions.length > 0 ? { deductions } : {}),
 				...(hasOverdraft ? { isOverdraft: true, warning: "soft_overdraft" } : {}),
 			};
-		});
+		};
+		return passedTx
+			? executeInTx(passedTx)
+			: withTenantWriteCtx(organizationId, executeInTx);
 	}
 
 	/**

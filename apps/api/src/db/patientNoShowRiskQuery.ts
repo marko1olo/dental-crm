@@ -20,7 +20,7 @@
  * решение принимает человек, а не порог.
  */
 import { and, desc, eq, lt } from "drizzle-orm";
-import { withTenantReadCtx } from "./rls.js";
+import { type TenantDb, withTenantReadCtx } from "./rls.js";
 import * as schema from "./schema.js";
 
 /** Ровно те три значения, которые понимает экран. */
@@ -68,12 +68,13 @@ function timesWord(count: number): string {
 export async function computePatientNoShowRisk(
 	orgId: string,
 	patientId: string,
+	passedTx?: TenantDb,
 ): Promise<NoShowRiskOutcome> {
 	/*
 	 * Проверяем существование пациента в клинике под RLS-контекстом и берём только
 	 * ПРОШЕДШИЕ записи: запланированная на будущее ничего не говорит о том, придёт ли человек.
 	 */
-	const rows = await withTenantReadCtx(orgId, async (tx) => {
+	const run = async (tx: TenantDb) => {
 		const [patient] = await tx
 			.select({ id: schema.patients.id })
 			.from(schema.patients)
@@ -101,7 +102,8 @@ export async function computePatientNoShowRisk(
 				),
 			)
 			.orderBy(desc(schema.appointments.startsAt));
-	});
+	};
+	const rows = passedTx ? await run(passedTx) : await withTenantReadCtx(orgId, run);
 
 	if (!rows) {
 		return { kind: "patient_not_found" };

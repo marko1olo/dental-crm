@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../../core/routeFactories.js";
+import { defineTenantMutation } from "../../../core/routeFactories.js";
 import { ChatLockService } from "../../../services/communications/ChatLockService.js";
 import { chatIdParamSchema, lockChatBodySchema } from "../types.js";
 
@@ -9,13 +9,14 @@ const CHAT_LOCK_AUTH = {
 } as const;
 
 export function registerChatLockHandlers(app: FastifyInstance): void {
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/communications/chats/:chatId/lock",
 		permission: "communications.write",
+		idempotency: "optional_header",
 		authOptions: CHAT_LOCK_AUTH,
-		handler: async ({ principal, organizationId, request, reply }) => {
-			const paramResult = chatIdParamSchema.safeParse(request.params);
+		handler: async ({ principal, organizationId, tx, req, reply }) => {
+			const paramResult = chatIdParamSchema.safeParse(req.params);
 			if (!paramResult.success) {
 				return reply.code(400).send({
 					error: "InvalidChatIdError",
@@ -23,7 +24,7 @@ export function registerChatLockHandlers(app: FastifyInstance): void {
 				});
 			}
 
-			const bodyResult = lockChatBodySchema.safeParse(request.body ?? {});
+			const bodyResult = lockChatBodySchema.safeParse(req.body ?? {});
 			if (!bodyResult.success) {
 				return reply.code(400).send({
 					error: "ValidationError",
@@ -41,6 +42,7 @@ export function registerChatLockHandlers(app: FastifyInstance): void {
 				chatId: paramResult.data.chatId,
 				agentName,
 				durationMinutes: bodyResult.data?.durationMinutes ?? 5,
+				tx,
 			});
 
 			if (!result.success) {
@@ -63,13 +65,14 @@ export function registerChatLockHandlers(app: FastifyInstance): void {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/communications/chats/:chatId/heartbeat",
 		permission: "communications.write",
+		idempotency: "optional_header",
 		authOptions: CHAT_LOCK_AUTH,
-		handler: async ({ principal, organizationId, request, reply }) => {
-			const paramResult = chatIdParamSchema.safeParse(request.params);
+		handler: async ({ principal, organizationId, tx, req, reply }) => {
+			const paramResult = chatIdParamSchema.safeParse(req.params);
 			if (!paramResult.success) {
 				return reply.code(400).send({
 					error: "InvalidChatIdError",
@@ -77,7 +80,7 @@ export function registerChatLockHandlers(app: FastifyInstance): void {
 				});
 			}
 
-			const bodyResult = lockChatBodySchema.safeParse(request.body ?? {});
+			const bodyResult = lockChatBodySchema.safeParse(req.body ?? {});
 			if (!bodyResult.success) {
 				return reply.code(400).send({
 					error: "ValidationError",
@@ -95,6 +98,7 @@ export function registerChatLockHandlers(app: FastifyInstance): void {
 				chatId: paramResult.data.chatId,
 				agentName,
 				durationMinutes: bodyResult.data?.durationMinutes ?? 5,
+				tx,
 			});
 
 			if (!result.success) {

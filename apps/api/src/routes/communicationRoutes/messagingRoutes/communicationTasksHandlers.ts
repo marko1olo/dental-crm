@@ -4,24 +4,38 @@ import {
 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../../core/routeFactories.js";
+import { defineTenantMutation } from "../../../core/routeFactories.js";
 import { communicationEvents, communicationTasks } from "../../../db/schema.js";
 import {
 	communicationTaskNotFoundMessage,
 	communicationTaskValidationMessage,
 } from "../types.js";
 
+class CommunicationTaskNotFoundError extends Error {}
+
 export function registerCommunicationTasksHandlers(app: FastifyInstance): void {
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/communications/tasks/complete",
 		permission: "communications.write",
+		idempotency: "optional_header",
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
 		},
-		handler: async ({ organizationId, runWriteTx, request, reply }) => {
-			const parsedInput = completeCommunicationTaskSchema.safeParse(request.body);
+		onHandlerError: (error, reply) => {
+			if (error instanceof CommunicationTaskNotFoundError) {
+				reply.code(404).send({
+					error: "CommunicationTaskNotFound",
+					reason: "task_not_found",
+					message: communicationTaskNotFoundMessage,
+				});
+				return true;
+			}
+			return false;
+		},
+		handler: async ({ organizationId, tx, req, reply }) => {
+			const parsedInput = completeCommunicationTaskSchema.safeParse(req.body);
 			if (!parsedInput.success) {
 				return reply.code(400).send({
 					error: "CommunicationTaskValidationError",
@@ -29,22 +43,20 @@ export function registerCommunicationTasksHandlers(app: FastifyInstance): void {
 				});
 			}
 
-			try {
-				const result = await runWriteTx(async (tx) => {
-				const [task] = await tx
-					.select()
-					.from(communicationTasks)
-					.where(
-						and(
-							eq(communicationTasks.id, parsedInput.data.taskId),
-							eq(communicationTasks.organizationId, organizationId),
-						),
-					)
-					.limit(1);
+			const [task] = await tx
+				.select()
+				.from(communicationTasks)
+				.where(
+					and(
+						eq(communicationTasks.id, parsedInput.data.taskId),
+						eq(communicationTasks.organizationId, organizationId),
+					),
+				)
+				.limit(1);
 
-				if (!task) {
-					throw new Error("Задача коммуникации не найдена");
-				}
+			if (!task) {
+				throw new CommunicationTaskNotFoundError("Задача коммуникации не найдена");
+			}
 
 				const outcome = parsedInput.data.outcome ?? "completed";
 				const taskStatus: "completed" | "needs_call" =
@@ -66,9 +78,9 @@ export function registerCommunicationTasksHandlers(app: FastifyInstance): void {
 					)
 					.returning();
 
-				if (!updatedTask) {
-					throw new Error("Задача коммуникации не найдена");
-				}
+			if (!updatedTask) {
+				throw new CommunicationTaskNotFoundError("Задача коммуникации не найдена");
+			}
 
 				await tx.insert(communicationEvents).values({
 					organizationId,
@@ -84,8 +96,7 @@ export function registerCommunicationTasksHandlers(app: FastifyInstance): void {
 						`Задача переведена в статус ${outcome}`,
 				});
 
-				return updatedTask;
-			});
+			const result = updatedTask;
 
 			return communicationTaskSchema.parse({
 				...result,
@@ -104,19 +115,6 @@ export function registerCommunicationTasksHandlers(app: FastifyInstance): void {
 							? String(result.lastEventAt)
 							: null,
 			});
-		} catch (error) {
-			if (
-				error instanceof Error &&
-				error.message === "Задача коммуникации не найдена"
-			) {
-				return reply.code(404).send({
-					error: "CommunicationTaskNotFound",
-					reason: "task_not_found",
-					message: communicationTaskNotFoundMessage,
-				});
-			}
-			throw error;
-		}
-	},
-});
+		},
+	});
 }

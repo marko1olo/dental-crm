@@ -1,10 +1,10 @@
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../../core/routeFactories.js";
+import { defineTenantQuery } from "../../../core/routeFactories.js";
 import { MessageTemplateEngine } from "../../../services/communications/MessageTemplateEngine.js";
 import { renderTemplateRouteSchema } from "../types.js";
 
 export function registerTemplateRenderHandlers(app: FastifyInstance): void {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/communications/templates/render",
 		permission: { anyOf: ["clinical.read", "communications.read"] },
@@ -12,8 +12,8 @@ export function registerTemplateRenderHandlers(app: FastifyInstance): void {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
 		},
-		handler: async ({ organizationId, request, reply }) => {
-		const parsed = renderTemplateRouteSchema.safeParse(request.body);
+		handler: async ({ organizationId, tx, req, reply }) => {
+		const parsed = renderTemplateRouteSchema.safeParse(req.body);
 		if (!parsed.success) {
 			return reply.code(400).send({
 				error: "ValidationError",
@@ -22,17 +22,21 @@ export function registerTemplateRenderHandlers(app: FastifyInstance): void {
 			});
 		}
 
-		const result = await MessageTemplateEngine.render(organizationId, {
-			templateId: parsed.data.templateId ?? undefined,
-			templateText: parsed.data.templateText ?? undefined,
-			channel: parsed.data.channel,
-			patientId: parsed.data.patientId ?? undefined,
-			appointmentId: parsed.data.appointmentId ?? undefined,
-			visitId: parsed.data.visitId ?? undefined,
-			variables: parsed.data.variables ?? undefined,
-			allowPreviewFallback: parsed.data.allowPreviewFallback,
-			violationHandling: parsed.data.violationHandling,
-		});
+		const result = await MessageTemplateEngine.render(
+			organizationId,
+			{
+				templateId: parsed.data.templateId ?? undefined,
+				templateText: parsed.data.templateText ?? undefined,
+				channel: parsed.data.channel,
+				patientId: parsed.data.patientId ?? undefined,
+				appointmentId: parsed.data.appointmentId ?? undefined,
+				visitId: parsed.data.visitId ?? undefined,
+				variables: parsed.data.variables ?? undefined,
+				allowPreviewFallback: parsed.data.allowPreviewFallback,
+				violationHandling: parsed.data.violationHandling,
+			},
+			tx,
+		);
 
 		if (
 			result.hasMedicalSecrecyViolation &&

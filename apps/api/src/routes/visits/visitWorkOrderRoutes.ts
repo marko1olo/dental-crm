@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineStreamRoute, defineTenantMutation } from "../../core/routeFactories.js";
+import { VisitWorkOrderError } from "../../services/clinical/VisitWorkOrderService.js";
 import { handleApplyPlanItemsToVisit } from "./visitWorkOrderApplyPlanHandler.js";
 import { handleCompleteVisitWorkOrder } from "./visitWorkOrderCompleteHandler.js";
 
@@ -31,14 +32,24 @@ const workOrderRouteSchema: Record<string, unknown> = {
 
 export function registerVisitWorkOrderRoutes(app: FastifyInstance) {
 	// Перенос согласованных услуг из плана лечения в наряд / протокол приёма
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/visits/:visitId/apply-plan-items",
 		permission: "clinical.write",
+		idempotency: "optional_header",
 		authOptions: VISIT_WORK_ORDER_AUTH_OPTIONS,
-		schema: workOrderRouteSchema,
-		handler: async ({ principal, organizationId, runWriteTx, request, reply }) =>
-			handleApplyPlanItemsToVisit(principal, organizationId, runWriteTx, request, reply),
+		onHandlerError: (error, reply) => {
+			if (error instanceof VisitWorkOrderError) {
+				reply.code(error.statusCode).send({
+					error: error.code,
+					message: error.message,
+				});
+				return true;
+			}
+			return false;
+		},
+		handler: async ({ principal, organizationId, tx, req, reply }) =>
+			handleApplyPlanItemsToVisit(principal, organizationId, tx, req, reply),
 	});
 
 	// Атомарное завершение наряда приёма: списание материалов со склада и фиксация статуса визита

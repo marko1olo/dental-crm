@@ -4,8 +4,12 @@ import { withTenantReadCtx, withTenantWriteCtx } from "../rls.js";
 import * as schema from "../schema.js";
 import type { OpenVisitForAppointmentResult } from "./types.js";
 
-export async function getVisitByIdInDb(organizationId: string, id: string) {
-	return withTenantReadCtx(organizationId, async (tx) => {
+export async function getVisitByIdInDb(
+	organizationId: string,
+	id: string,
+	passedTx?: TenantDb,
+) {
+	const run = async (tx: TenantDb) => {
 		const [res] = await tx
 			.select()
 			.from(schema.visits)
@@ -17,7 +21,8 @@ export async function getVisitByIdInDb(organizationId: string, id: string) {
 			)
 			.limit(1);
 		return res || null;
-	});
+	};
+	return passedTx ? run(passedTx) : withTenantReadCtx(organizationId, run);
 }
 
 /**

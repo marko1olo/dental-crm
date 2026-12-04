@@ -5,7 +5,7 @@ import {
 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import type { TenantTxRunner } from "../../core/routeFactories.js";
+import type { TenantDb } from "../../db/rls.js";
 import { ensureClinicalStaffAccess } from "../../security/tenantContext.js";
 import * as schema from "../../db/schema.js";
 import {
@@ -35,7 +35,7 @@ function readVisitIdParam(request: FastifyRequest): string {
 
 export async function handleGetVisitDraft(
 	orgId: string,
-	runReadTx: TenantTxRunner,
+	tx: TenantDb,
 	request: FastifyRequest,
 	reply: FastifyReply,
 ) {
@@ -57,22 +57,20 @@ export async function handleGetVisitDraft(
 	}
 
 	try {
-		const lookup = await getVisitDraftAutosaveFromDb(orgId, trimmedVisitId);
+		const lookup = await getVisitDraftAutosaveFromDb(orgId, trimmedVisitId, tx);
 		const visit =
 			lookup.outcome === "no_draft"
-				? await runReadTx(async (tx) => {
-						const [row] = await tx
-							.select()
-							.from(schema.visits)
-							.where(
-								and(
-									eq(schema.visits.id, trimmedVisitId),
-									eq(schema.visits.organizationId, orgId),
-								),
-							)
-							.limit(1);
-						return row ?? null;
-					})
+				? await tx
+						.select()
+						.from(schema.visits)
+						.where(
+							and(
+								eq(schema.visits.id, trimmedVisitId),
+								eq(schema.visits.organizationId, orgId),
+							),
+						)
+						.limit(1)
+						.then((rows) => rows[0] ?? null)
 				: null;
 		if (lookup.outcome === "visit_absent") {
 			reply.code(404);
@@ -115,7 +113,12 @@ export async function handleGetVisitDraft(
 				clientSavedAt: null,
 				serverSavedAt: (visit.signedAt ?? visit.updatedAt ?? new Date()).toISOString(),
 				transcriptHash: "",
-				hygieneIndices: (visit.hygieneIndices as Record<string, unknown> | null) ?? null,
+				hygieneIndices:
+					typeof visit.hygieneIndices === "object" &&
+					visit.hygieneIndices !== null &&
+					!Array.isArray(visit.hygieneIndices)
+						? Object.fromEntries(Object.entries(visit.hygieneIndices))
+						: null,
 			};
 
 			return visitDraftAutosaveResponseSchema.parse({
@@ -143,6 +146,7 @@ export async function handleGetVisitDraft(
 
 export async function handlePutVisitDraft(
 	orgId: string,
+	tx: TenantDb,
 	request: FastifyRequest,
 	reply: FastifyReply,
 ) {
@@ -164,7 +168,11 @@ export async function handlePutVisitDraft(
 		if (process.env.DENTAL_MOCK_UPSERT_VISIT_DRAFT_AUTOSAVE_ERROR) {
 			throw new Error(process.env.DENTAL_MOCK_UPSERT_VISIT_DRAFT_AUTOSAVE_ERROR);
 		}
-		const serverDraft = await upsertVisitDraftAutosaveInDb(orgId, outcome.data);
+		const serverDraft = await upsertVisitDraftAutosaveInDb(
+			orgId,
+			outcome.data,
+			tx,
+		);
 		return visitDraftAutosaveResponseSchema.parse({ serverDraft });
 	} catch (error) {
 		return sendVisitDraftMutationError(error, reply, "autosave");

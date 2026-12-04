@@ -5,7 +5,7 @@ import {
 } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
-import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
+import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { visitDiaries, visits } from "../../db/schema.js";
 import { extractIdempotencyKey } from "../../utils/httpIdempotency.js";
 
@@ -68,26 +68,27 @@ export function registerVisitHygieneRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/visits/:visitId/hygiene-indices",
 		permission: "clinical.write",
+		idempotency: "optional_header",
 		authOptions: VISIT_HYGIENE_AUTH_OPTIONS,
-		handler: async ({ organizationId, runWriteTx, request, reply }) => {
-			const visitId = readVisitParam(request.params, "visitId");
+		handler: async ({ organizationId, tx, req, reply }) => {
+			const visitId = readVisitParam(req.params, "visitId");
 			if (!UUID_REGEX.test(visitId)) {
 				return reply.code(400).send({
 					error: "InvalidVisitId",
 					message: "Некорректный идентификатор приёма",
 				});
 			}
-			const parsed = hygieneIndicesSchema.safeParse(request.body);
+			const parsed = hygieneIndicesSchema.safeParse(req.body);
 			if (!parsed.success) {
 				reply.code(400);
 				return { error: "ValidationError", issues: parsed.error.issues };
 			}
 
-			const idempotencyKey = extractIdempotencyKey(request);
+			const idempotencyKey = extractIdempotencyKey(req);
 			if (idempotencyKey) {
 				if (!isValidUuid(idempotencyKey)) {
 					return reply.code(400).send({
@@ -99,8 +100,7 @@ export function registerVisitHygieneRoutes(app: FastifyInstance) {
 				reply.header("Idempotency-Key", idempotencyKey);
 			}
 
-			const txResult = await runWriteTx(async (tx) => {
-				const [visit] = await tx
+			const [visit] = await tx
 					.select({
 						id: visits.id,
 						status: visits.status,
@@ -116,67 +116,57 @@ export function registerVisitHygieneRoutes(app: FastifyInstance) {
 					.for("update")
 					.limit(1);
 
-				if (!visit) {
-					return { kind: "not_found" as const };
-				}
-
-				if (visit.status === "signed") {
-					return { kind: "locked" as const };
-				}
-
-				const [lockedDiary] = await tx
-					.select({ id: visitDiaries.id })
-					.from(visitDiaries)
-					.where(
-						and(
-							eq(visitDiaries.visitId, visitId),
-							eq(visitDiaries.organizationId, organizationId),
-							eq(visitDiaries.isLocked, true),
-						),
-					)
-					.limit(1);
-
-				if (lockedDiary) {
-					return { kind: "locked" as const };
-				}
-
-				const [updated] = await tx
-					.update(visits)
-					.set({
-						hygieneIndices: parsed.data,
-						updatedAt: new Date(),
-					})
-					.where(
-						and(
-							eq(visits.id, visitId),
-							eq(visits.organizationId, organizationId),
-						),
-					)
-					.returning({ id: visits.id, hygieneIndices: visits.hygieneIndices });
-
-				return {
-					kind: "ok" as const,
-					hygieneIndices: updated?.hygieneIndices ?? parsed.data,
-				};
-			});
-
-			if (txResult.kind === "not_found") {
+			if (!visit) {
 				return reply.code(404).send({
 					error: "VisitNotFound",
 					message: "Приём не найден",
 				});
 			}
-			if (txResult.kind === "locked") {
+
+			if (visit.status === "signed") {
 				return reply.code(422).send({
 					error: "VISIT_PROTOCOL_LOCKED",
 					message: "Протокол приёма подписан и защищён от изменений.",
 				});
 			}
 
+			const [lockedDiary] = await tx
+				.select({ id: visitDiaries.id })
+				.from(visitDiaries)
+				.where(
+					and(
+						eq(visitDiaries.visitId, visitId),
+						eq(visitDiaries.organizationId, organizationId),
+						eq(visitDiaries.isLocked, true),
+					),
+				)
+				.limit(1);
+
+			if (lockedDiary) {
+				return reply.code(422).send({
+					error: "VISIT_PROTOCOL_LOCKED",
+					message: "Протокол приёма подписан и защищён от изменений.",
+				});
+			}
+
+			const [updated] = await tx
+				.update(visits)
+				.set({
+					hygieneIndices: parsed.data,
+					updatedAt: new Date(),
+				})
+				.where(
+					and(
+						eq(visits.id, visitId),
+						eq(visits.organizationId, organizationId),
+					),
+				)
+				.returning({ id: visits.id, hygieneIndices: visits.hygieneIndices });
+
 			return {
 				ok: true,
 				visitId,
-				hygieneIndices: txResult.hygieneIndices,
+				hygieneIndices: updated?.hygieneIndices ?? parsed.data,
 			};
 		},
 	});

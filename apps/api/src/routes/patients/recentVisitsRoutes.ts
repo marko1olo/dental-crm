@@ -1,7 +1,7 @@
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineTenantQuery } from "../../core/routeFactories.js";
 import {
 	appointments,
 	invoiceItems,
@@ -55,23 +55,17 @@ function extractRecommendations(
 	doctorSummary: string | null,
 ): string | null {
 	if (draftAutosave && typeof draftAutosave === "object") {
-		const record = draftAutosave as {
-			draft?: { recommendations?: unknown } | null;
-			recommendations?: unknown;
-		};
-		if (
-			record.draft &&
-			typeof record.draft === "object" &&
-			typeof record.draft.recommendations === "string" &&
-			record.draft.recommendations.trim().length > 0
-		) {
-			return record.draft.recommendations.trim();
+		const nestedDraft = Reflect.get(draftAutosave, "draft");
+		const nestedRecs =
+			nestedDraft && typeof nestedDraft === "object"
+				? Reflect.get(nestedDraft, "recommendations")
+				: undefined;
+		if (typeof nestedRecs === "string" && nestedRecs.trim().length > 0) {
+			return nestedRecs.trim();
 		}
-		if (
-			typeof record.recommendations === "string" &&
-			record.recommendations.trim().length > 0
-		) {
-			return record.recommendations.trim();
+		const topRecs = Reflect.get(draftAutosave, "recommendations");
+		if (typeof topRecs === "string" && topRecs.trim().length > 0) {
+			return topRecs.trim();
 		}
 	}
 	if (typeof doctorSummary === "string" && doctorSummary.trim().length > 0) {
@@ -86,15 +80,15 @@ function extractRecommendations(
  * повторного приёма («Повторить как в прошлый раз»).
  */
 export function registerPatientRecentVisitsRoutes(app: FastifyInstance) {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/patients/:patientId/visits/recent-summary",
 		permission: "clinical.read",
 		authOptions: RECENT_VISITS_AUTH_OPTIONS,
-		handler: async ({ organizationId: orgId, runReadTx, request, reply }) => {
+		handler: async ({ organizationId: orgId, tx, req, reply, afterRead }) => {
 			if (
 				!ensureClinicalStaffAccess(
-					request,
+					req,
 					reply,
 					"сводке недавних приёмов пациента",
 				)
@@ -102,14 +96,13 @@ export function registerPatientRecentVisitsRoutes(app: FastifyInstance) {
 				return reply;
 			}
 
-			const parsedParams = recentVisitsParamsSchema.safeParse(request.params);
+			const parsedParams = recentVisitsParamsSchema.safeParse(req.params);
 			if (!parsedParams.success) {
 				return sendPatientRouteValidationError(reply);
 			}
 			const { patientId } = parsedParams.data;
 
-			const result = await runReadTx(async (tx) => {
-				const [patientRow] = await tx
+			const [patientRow] = await tx
 					.select({ id: patients.id })
 					.from(patients)
 					.where(
@@ -121,7 +114,7 @@ export function registerPatientRecentVisitsRoutes(app: FastifyInstance) {
 					.limit(1);
 
 				if (!patientRow) {
-					return { kind: "not_found" as const };
+					return sendPatientNotFound(reply);
 				}
 
 				const visitRows = await tx
@@ -165,9 +158,8 @@ export function registerPatientRecentVisitsRoutes(app: FastifyInstance) {
 					)
 					.limit(3);
 
-				if (visitRows.length === 0) {
-					return { kind: "ok" as const, items: [] as RecentVisitSummaryItem[] };
-				}
+				let items: RecentVisitSummaryItem[] = [];
+				if (visitRows.length > 0) {
 
 				const visitIds = visitRows.map((v) => v.id);
 
@@ -294,7 +286,7 @@ export function registerPatientRecentVisitsRoutes(app: FastifyInstance) {
 					}
 				}
 
-				const items: RecentVisitSummaryItem[] = visitRows.map((v) => {
+				items = visitRows.map((v) => {
 					const diary = diaryByVisitId.get(v.id);
 					const rawDate =
 						v.signedAt ??
@@ -322,25 +314,21 @@ export function registerPatientRecentVisitsRoutes(app: FastifyInstance) {
 						services: servicesByVisitId.get(v.id) ?? [],
 					};
 				});
-
-				return { kind: "ok" as const, items };
-			});
-
-			if (result.kind === "not_found") {
-				return sendPatientNotFound(reply);
 			}
 
-			await auditMedicalAccessFromRequest(request, {
-				organizationId: orgId,
-				patientId,
-				action: "VIEW_PATIENT_RECENT_VISITS_SUMMARY",
+			afterRead(async () => {
+				await auditMedicalAccessFromRequest(req, {
+					organizationId: orgId,
+					patientId,
+					action: "VIEW_PATIENT_RECENT_VISITS_SUMMARY",
+				});
 			});
 
 			return reply.code(200).send({
 				success: true,
 				patientId,
-				data: result.items,
-				visits: result.items,
+				data: items,
+				visits: items,
 			});
 		},
 	});

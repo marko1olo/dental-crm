@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
 import { warrantyCertificates } from "../../db/schema.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
@@ -20,13 +20,13 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 	/**
 	 * РЕКЛАМАЦИИ И ОСЛОЖНЕНИЯ ПО КАРТЕ. Четыре маршрута.
 	 */
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/patients/:patientId/reclamations",
 		permission: "patients.read",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
-		handler: async ({ principal, organizationId: orgId, runReadTx, request, reply }) => {
-			const patientId = readPatientRouteParam(request.params, "patientId");
+		handler: async ({ principal, organizationId: orgId, tx, req, reply }) => {
+			const patientId = readPatientRouteParam(req.params, "patientId");
 			if (!patientId || !PATIENT_ID_UUID_PATTERN.test(patientId.trim())) {
 				return sendPatientRouteValidationError(reply);
 			}
@@ -35,39 +35,30 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 				const { getPatientReclamationsFromDb } = await import(
 					"../../db/patientReclamationsQuery.js"
 				);
-				const readResult = await runReadTx(async (tx) => {
-					const patient = await getPatientByIdFromDb(orgId, patientId.trim(), tx);
-					if (!patient) return { kind: "not_found" as const };
-
-					if (patient.status === "archived") {
-						const staffRole =
-							principal?.authMode === "staff_token" ? principal.role : null;
-						const evalAccess = evaluateClinicalAccess(staffRole);
-						if (!evalAccess.hasClinicalAccess) {
-							return { kind: "forbidden" as const, staffRole };
-						}
-					}
-
-					const list = await getPatientReclamationsFromDb(orgId, patientId.trim(), tx);
-					return { kind: "ok" as const, list };
-				});
-
-				if (readResult.kind === "not_found") {
+				const patient = await getPatientByIdFromDb(orgId, patientId.trim(), tx);
+				if (!patient) {
 					return sendPatientNotFound(reply);
 				}
-				if (readResult.kind === "forbidden") {
-					return reply.code(403).send({
-						error: "PermissionDenied",
-						permission: "patients.archived.reclamations",
-						role: readResult.staffRole,
-						message:
-							"Отказ в доступе к рекламациям архивированного пациента (152-ФЗ / 323-ФЗ ст. 13): извлечение данных списанного в архив пациента неклиническим персоналом запрещено.",
-					});
+
+				if (patient.status === "archived") {
+					const staffRole =
+						principal?.authMode === "staff_token" ? principal.role : null;
+					const evalAccess = evaluateClinicalAccess(staffRole);
+					if (!evalAccess.hasClinicalAccess) {
+						return reply.code(403).send({
+							error: "PermissionDenied",
+							permission: "patients.archived.reclamations",
+							role: staffRole,
+							message:
+								"Отказ в доступе к рекламациям архивированного пациента (152-ФЗ / 323-ФЗ ст. 13): извлечение данных списанного в архив пациента неклиническим персоналом запрещено.",
+						});
+					}
 				}
 
-				return reply.status(200).send(readResult.list);
+				const list = await getPatientReclamationsFromDb(orgId, patientId.trim(), tx);
+				return reply.status(200).send(list);
 			} catch (e: unknown) {
-				request.log.error(
+				req.log.error(
 					{ err: e },
 					"[Patients] Ошибка чтения рекламаций пациента",
 				);
@@ -80,19 +71,20 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/reclamations",
 		permission: "patients.write",
+		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
-		handler: async ({ principal, organizationId: orgId, runWriteTx, request, reply }) => {
-			const patientId = readPatientRouteParam(request.params, "patientId");
+		handler: async ({ principal, organizationId: orgId, tx, req, reply }) => {
+			const patientId = readPatientRouteParam(req.params, "patientId");
 			if (!patientId || !PATIENT_ID_UUID_PATTERN.test(patientId.trim())) {
 				return sendPatientRouteValidationError(reply);
 			}
 
 			const parsedBody = patientReclamationCreateBodySchema.safeParse(
-				request.body ?? {},
+				req.body ?? {},
 			);
 			if (!parsedBody.success) {
 				return reply.code(400).send({
@@ -163,52 +155,47 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 				const { createPatientReclamationInDb } = await import(
 					"../../db/patientReclamationsQuery.js"
 				);
-				const createdResult = await runWriteTx(async (tx) => {
-					const patient = await getPatientByIdFromDb(orgId, patientId.trim(), tx);
-					if (!patient) return { kind: "not_found" as const };
-
-					let effectiveDetails = details;
-					if (!warrantyCertificateId && certificateNumber) {
-						const [matchedCert] = await tx
-							.select({ id: warrantyCertificates.id })
-							.from(warrantyCertificates)
-							.where(
-								and(
-									eq(warrantyCertificates.organizationId, orgId),
-									eq(warrantyCertificates.patientId, patientId.trim()),
-									eq(warrantyCertificates.certificateNumber, certificateNumber),
-								),
-							)
-							.limit(1);
-						if (matchedCert?.id) {
-							warrantyCertificateId = matchedCert.id;
-						} else if (!effectiveDetails.includes(certificateNumber)) {
-							effectiveDetails = `${effectiveDetails} [Паспорт: ${certificateNumber}]`;
-						}
-					}
-
-					const created = await createPatientReclamationInDb(
-						orgId,
-						patientId.trim(),
-						{
-							complicationDetails: effectiveDetails,
-							proposedAction,
-							doctorId,
-							toothNumber,
-							warrantyCertificateId,
-							defectType,
-						},
-						tx,
-					);
-					return { kind: "ok" as const, created };
-				});
-
-				if (createdResult.kind === "not_found") {
+				const patient = await getPatientByIdFromDb(orgId, patientId.trim(), tx);
+				if (!patient) {
 					return sendPatientNotFound(reply);
 				}
-				return reply.status(201).send(createdResult.created);
+
+				let effectiveDetails = details;
+				if (!warrantyCertificateId && certificateNumber) {
+					const [matchedCert] = await tx
+						.select({ id: warrantyCertificates.id })
+						.from(warrantyCertificates)
+						.where(
+							and(
+								eq(warrantyCertificates.organizationId, orgId),
+								eq(warrantyCertificates.patientId, patientId.trim()),
+								eq(warrantyCertificates.certificateNumber, certificateNumber),
+							),
+						)
+						.limit(1);
+					if (matchedCert?.id) {
+						warrantyCertificateId = matchedCert.id;
+					} else if (!effectiveDetails.includes(certificateNumber)) {
+						effectiveDetails = `${effectiveDetails} [Паспорт: ${certificateNumber}]`;
+					}
+				}
+
+				const created = await createPatientReclamationInDb(
+					orgId,
+					patientId.trim(),
+					{
+						complicationDetails: effectiveDetails,
+						proposedAction,
+						doctorId,
+						toothNumber,
+						warrantyCertificateId,
+						defectType,
+					},
+					tx,
+				);
+				return reply.status(201).send(created);
 			} catch (e: unknown) {
-				request.log.error({ err: e }, "[Patients] Ошибка фиксации рекламации");
+				req.log.error({ err: e }, "[Patients] Ошибка фиксации рекламации");
 				return reply.code(500).send({
 					error: "PatientReclamationCreateFailed",
 					message:
@@ -218,14 +205,15 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/patients/:patientId/reclamations/:reclamationId",
 		permission: "patients.write",
+		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
-		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) => {
-			const patientId = readPatientRouteParam(request.params, "patientId");
-			const reclamationId = readPatientRouteParam(request.params, "reclamationId");
+		handler: async ({ organizationId: orgId, tx, req, reply }) => {
+			const patientId = readPatientRouteParam(req.params, "patientId");
+			const reclamationId = readPatientRouteParam(req.params, "reclamationId");
 			if (
 				!patientId ||
 				!PATIENT_ID_UUID_PATTERN.test(patientId.trim()) ||
@@ -236,7 +224,7 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 			}
 
 			const parsedBody = patientReclamationStatusBodySchema.safeParse(
-				request.body ?? {},
+				req.body ?? {},
 			);
 			if (!parsedBody.success) {
 				return reply.code(400).send({
@@ -264,14 +252,12 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 				const { setPatientReclamationStatusInDb } = await import(
 					"../../db/patientReclamationsQuery.js"
 				);
-				const updated = await runWriteTx((tx) =>
-					setPatientReclamationStatusInDb(
-						orgId,
-						patientId.trim(),
-						reclamationId.trim(),
-						status,
-						tx,
-					),
+				const updated = await setPatientReclamationStatusInDb(
+					orgId,
+					patientId.trim(),
+					reclamationId.trim(),
+					status,
+					tx,
 				);
 				if (!updated) {
 					return reply.code(404).send({
@@ -282,7 +268,7 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 				}
 				return reply.status(200).send(updated);
 			} catch (e: unknown) {
-				request.log.error(
+				req.log.error(
 					{ err: e },
 					"[Patients] Ошибка смены состояния рекламации",
 				);
@@ -295,14 +281,15 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "DELETE",
 		path: "/api/patients/:patientId/reclamations/:reclamationId",
 		permission: "patients.write",
+		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
-		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) => {
-			const patientId = readPatientRouteParam(request.params, "patientId");
-			const reclamationId = readPatientRouteParam(request.params, "reclamationId");
+		handler: async ({ organizationId: orgId, tx, req, reply }) => {
+			const patientId = readPatientRouteParam(req.params, "patientId");
+			const reclamationId = readPatientRouteParam(req.params, "reclamationId");
 			if (
 				!patientId ||
 				!PATIENT_ID_UUID_PATTERN.test(patientId.trim()) ||
@@ -316,13 +303,11 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 				const { deletePatientReclamationFromDb } = await import(
 					"../../db/patientReclamationsQuery.js"
 				);
-				const removed = await runWriteTx((tx) =>
-					deletePatientReclamationFromDb(
-						orgId,
-						patientId.trim(),
-						reclamationId.trim(),
-						tx,
-					),
+				const removed = await deletePatientReclamationFromDb(
+					orgId,
+					patientId.trim(),
+					reclamationId.trim(),
+					tx,
 				);
 				if (!removed) {
 					return reply.code(404).send({
@@ -333,7 +318,7 @@ export function registerPatientReclamationRoutes(app: FastifyInstance) {
 				}
 				return reply.status(200).send({ success: true });
 			} catch (e: unknown) {
-				request.log.error({ err: e }, "[Patients] Ошибка удаления рекламации");
+				req.log.error({ err: e }, "[Patients] Ошибка удаления рекламации");
 				return reply.code(500).send({
 					error: "PatientReclamationDeleteFailed",
 					message:

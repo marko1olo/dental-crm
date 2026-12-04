@@ -1,9 +1,9 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import {
-	defineStreamRoute,
-	type TenantTxRunner,
+	defineTenantMutation,
 	type VerifiedPrincipal,
 } from "../../core/routeFactories.js";
+import type { TenantDb } from "../../db/rls.js";
 import { createPatientInDb } from "../../db/patientsQuery.js";
 import { createAppointmentInDb } from "../../db/appointmentsQuery.js";
 import { openVisitForAppointmentInDb } from "../../db/visitsQuery.js";
@@ -47,7 +47,7 @@ export function registerVisitQuickRoutes(app: FastifyInstance) {
 	const quickVisitHandler = async (
 		principal: VerifiedPrincipal | null,
 		orgId: string,
-		runWriteTx: TenantTxRunner,
+		tx: TenantDb,
 		request: FastifyRequest,
 		reply: FastifyReply,
 	) => {
@@ -63,95 +63,69 @@ export function registerVisitQuickRoutes(app: FastifyInstance) {
 
 		const startsAt = new Date().toISOString();
 		const endsAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
-		try {
-			const txResult = await runWriteTx(async (tx) => {
-				const chairId = await resolveDefaultChairForCreate(tx, orgId);
-				if (!chairId) {
-					return { kind: "no_chair" as const };
-				}
-
-				const patient = await createPatientInDb(
-					orgId,
-					{
-						fullName: "Быстрый прием",
-						isAnonymous: false,
-						phone: null,
-						birthDate: null,
-					},
-					tx,
-				);
-
-				const appointment = await createAppointmentInDb(
-					orgId,
-					{
-						patientId: patient.id,
-						doctorUserId,
-						chairId,
-						status: "in_treatment",
-						startsAt,
-						endsAt,
-						reason: "Быстрый прием",
-						comment: null,
-						assistantUserId: null,
-					},
-					tx,
-				);
-
-				await openVisitForAppointmentInDb(orgId, appointment.id, tx);
-
-				return {
-					kind: "created" as const,
-					patientId: patient.id,
-					appointmentId: appointment.id,
-				};
-			});
-
-			if (txResult.kind === "no_chair") {
-				reply.code(400);
-				return {
-					error: "QuickVisitValidationError",
-					message: "В клинике не настроены активные кресла",
-				};
-			}
-
-			reply.code(201);
+		const chairId = await resolveDefaultChairForCreate(tx, orgId);
+		if (!chairId) {
+			reply.code(400);
 			return {
-				patientId: txResult.patientId,
-				appointmentId: txResult.appointmentId,
+				error: "QuickVisitValidationError",
+				message: "В клинике не настроены активные кресла",
 			};
-		} catch (error: unknown) {
+		}
+
+		const patient = await createPatientInDb(
+			orgId,
+			{
+				fullName: "Быстрый прием",
+				isAnonymous: false,
+				phone: null,
+				birthDate: null,
+			},
+			tx,
+		);
+
+		const appointment = await createAppointmentInDb(
+			orgId,
+			{
+				patientId: patient.id,
+				doctorUserId,
+				chairId,
+				status: "in_treatment",
+				startsAt,
+				endsAt,
+				reason: "Быстрый прием",
+				comment: null,
+				assistantUserId: null,
+			},
+			tx,
+		);
+
+		await openVisitForAppointmentInDb(orgId, appointment.id, tx);
+
+		reply.code(201);
+		return {
+			patientId: patient.id,
+			appointmentId: appointment.id,
+		};
+	};
+
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/visits/quick",
+		permission: "clinical.write",
+		idempotency: "optional_header",
+		authOptions: VISIT_QUICK_AUTH_OPTIONS,
+		onHandlerError: (error, reply) => {
 			if (isOverlapError(error)) {
-				return reply.code(409).send({
+				reply.code(409).send({
 					code: "CHAIR_OVERBOOKING_COLLISION",
 					reason: "resource_overlap",
 					message: "Выбранное кресло или врач уже заняты в это время.",
 				});
+				return true;
 			}
-			throw error;
-		}
-	};
-
-	const quickVisitRouteSchema: Record<string, unknown> = {
-		description:
-			"Fast visit creation with mandatory RFC 9562 Idempotency-Key and organizationId tenant isolation",
-		headers: {
-			type: "object",
-			properties: {
-				"idempotency-key": { type: "string" },
-				"x-idempotency-key": { type: "string" },
-				organizationid: { type: "string" },
-				"x-organization-id": { type: "string" },
-			},
+			return false;
 		},
-	};
-
-	defineStreamRoute(app, {
-		method: "POST",
-		path: "/api/visits/quick",
-		permission: "clinical.write",
-		authOptions: VISIT_QUICK_AUTH_OPTIONS,
-		schema: quickVisitRouteSchema,
-		handler: async ({ principal, organizationId, runWriteTx, request, reply }) =>
-			quickVisitHandler(principal, organizationId, runWriteTx, request, reply),
+		handler: async ({ principal, organizationId, tx, req, reply }) =>
+			quickVisitHandler(principal, organizationId, tx, req, reply),
 	});
 }

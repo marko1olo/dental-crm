@@ -7,7 +7,7 @@ import {
 import { and, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { definePublicRoute, defineStreamRoute } from "../../core/routeFactories.js";
+import { definePublicRoute, defineTenantQuery } from "../../core/routeFactories.js";
 import { getDocumentById } from "../../db/documentQuery.js";
 import {
 	buildDescTimestampIdKeysetCondition,
@@ -365,13 +365,13 @@ export async function registerQuery(app: FastifyInstance) {
 	});
 
 	// 3. GET /api/documents/templates — список шаблонов документов
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/documents/templates",
 		permission: { anyOf: ["clinical.read", "patients.read"] },
 		authOptions: queryAuthOptions,
-		handler: async ({ request, reply }) => {
-			const identity = getRequestIdentity(request);
+		handler: async ({ req, reply }) => {
+			const identity = getRequestIdentity(req);
 			const access = evaluateClinicalAccess(identity.role, {
 				clinicalRole: identity.clinicalRole ?? null,
 				canSignMedicalRecords: identity.canSignMedicalRecords ?? false,
@@ -411,18 +411,18 @@ export async function registerQuery(app: FastifyInstance) {
 	});
 
 	// 4. GET /api/documents/templates/:kind — получение шаблона по типу
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/documents/templates/:kind",
 		permission: { anyOf: ["clinical.read", "patients.read"] },
 		authOptions: queryAuthOptions,
-		handler: async ({ request, reply }) => {
-			const paramsParsed = documentTemplateKindParamsSchema.safeParse(request.params);
+		handler: async ({ req, reply }) => {
+			const paramsParsed = documentTemplateKindParamsSchema.safeParse(req.params);
 			if (!paramsParsed.success) {
 				return reply.code(404).send(apiError("Шаблон документа не найден"));
 			}
 			const { kind } = paramsParsed.data;
-			const identity = getRequestIdentity(request);
+			const identity = getRequestIdentity(req);
 			const access = evaluateClinicalAccess(identity.role, {
 				clinicalRole: identity.clinicalRole ?? null,
 				canSignMedicalRecords: identity.canSignMedicalRecords ?? false,

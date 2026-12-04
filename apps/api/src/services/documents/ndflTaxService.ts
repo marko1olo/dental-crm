@@ -41,6 +41,7 @@ import {
 	validateRussianSnils,
 } from "@dental/shared";
 import { getPaymentsByPatientIdInDb } from "../../db/billingQuery.js";
+import type { TenantDb } from "../../db/client.js";
 import { getDocumentsByPatientId } from "../../db/documentQuery.js";
 import { alreadyRefundedKopecksForPayment } from "../../documents/documentGuards/index.js";
 import { getPatientByIdFromDb } from "../../db/patientsQuery.js";
@@ -135,8 +136,9 @@ export class NdflTaxService {
 		organizationId: string,
 		patientId: string,
 		options: NdflTaxPreviewOptions = {},
+		tx?: TenantDb,
 	): Promise<NdflTaxPreviewResult> {
-		const patient = await getPatientByIdFromDb(organizationId, patientId);
+		const patient = await getPatientByIdFromDb(organizationId, patientId, tx);
 		if (!patient) {
 			throw new NdflPatientNotFoundError();
 		}
@@ -209,9 +211,9 @@ export class NdflTaxService {
 
 		// 2. Получение оплат и выданных документов пациента (для учета частичных возвратов по ст. 219 НК РФ)
 		const [allPayments, patientDocuments, rawClinicTimeZone] = await Promise.all([
-			getPaymentsByPatientIdInDb(organizationId, patientId),
-			getDocumentsByPatientId(organizationId, patientId),
-			clinicTimeZone(organizationId),
+			getPaymentsByPatientIdInDb(organizationId, patientId, tx),
+			getDocumentsByPatientId(organizationId, patientId, tx),
+			clinicTimeZone(organizationId, tx),
 		]);
 		const resolvedClinicTimeZone = resolveValidIanaTimeZone(rawClinicTimeZone);
 

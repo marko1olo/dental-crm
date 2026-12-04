@@ -1,0 +1,605 @@
+import * as crypto from "node:crypto";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
+import { and, eq } from "drizzle-orm";
+import {
+	definePublicRoute,
+	defineStreamRoute,
+} from "../../core/routeFactories.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
+import { users } from "../../db/schema.js";
+import { authTokenSecret } from "../../security/authSecret.js";
+import { getRequestIdentity, invalidateStaffSessionCache } from "../../security/identity.js";
+import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
+import {
+	getLanServerDiscoveryMetadata,
+	getLocalLanAddresses,
+	getPrimaryLanIp,
+	getRankedLanInterfaces,
+} from "../../services/lanDiscoveryService.js";
+import { signToken, verifyToken } from "../../utils/cryptoHelper.js";
+
+export const lanAuthOptions = {
+	allowAdminSecretBypass: true,
+	allowClinicTokenWithoutStaff: true,
+} as const;
+
+export const lanReadPermission = {
+	anyOf: [
+		"workstation.read" as const,
+		"clinical.read" as const,
+		"schedule.read" as const,
+		"settings.read" as const,
+	],
+};
+
+export const lanWritePermission = {
+	anyOf: [
+		"workstation.write" as const,
+		"clinical.write" as const,
+		"schedule.write" as const,
+		"settings.write" as const,
+	],
+};
+
+const pairRoleSchema = z.enum(["doctor", "assistant"]);
+
+const generatePairSchema = z
+	.object({
+		role: pairRoleSchema.default("doctor"),
+		organizationId: z.string().uuid().optional(),
+		staffUserId: z.string().uuid().optional(),
+		targetIp: z.string().ip({ version: "v4" }).optional(),
+	})
+	.strict();
+
+const verifyPairSchema = z
+	.object({
+		token: z.string().min(1),
+		pin: z.string().optional(),
+		deviceName: z.string().optional(),
+	})
+	.strict();
+
+const lanPairingPayloadSchema = z
+	.object({
+		type: z.literal("dente_lan_pairing"),
+		role: z.enum(["doctor", "assistant"]).default("doctor"),
+		organizationId: z.string(),
+		staffUserId: z.string().optional(),
+		serverId: z.string().optional(),
+		nonce: z.string(),
+		pin: z.string().optional(),
+		issuedAt: z.number().optional(),
+	})
+	.strict();
+
+export interface LanPairingPayload {
+	type: "dente_lan_pairing";
+	role: "doctor" | "assistant";
+	organizationId: string;
+	staffUserId?: string | undefined;
+	serverId: string;
+	nonce: string;
+	pin: string;
+	issuedAt: number;
+}
+
+export interface ActivePairingNonceEntry {
+	nonce: string;
+	role: "doctor" | "assistant";
+	organizationId: string;
+	staffUserId?: string | undefined;
+	pin: string;
+	expiresAt: number;
+}
+
+const DEFAULT_PAIRING_TTL_SECONDS = 15 * 60; // 15 minutes fresh pairing window
+const AUTO_JOIN_ROUTE_MAX_FAILURES = 5;
+const AUTO_JOIN_ROUTE_WINDOW_MS = 5 * 60 * 1000;
+
+interface AutoJoinRouteRateLimitEntry {
+	failedAttempts: number;
+	lastFailedAt: number;
+	lockedUntil: number;
+}
+
+const activePairingNonces = new BoundedTtlMap<string, ActivePairingNonceEntry>({
+	maxEntries: 1024,
+	ttlMs: DEFAULT_PAIRING_TTL_SECONDS * 1000,
+});
+const usedPairingNonces = new BoundedTtlMap<string, true>({
+	maxEntries: 4096,
+	ttlMs: DEFAULT_PAIRING_TTL_SECONDS * 1000,
+});
+const autoJoinRouteRateLimits = new BoundedTtlMap<string, AutoJoinRouteRateLimitEntry>({
+	maxEntries: 2048,
+	ttlMs: AUTO_JOIN_ROUTE_WINDOW_MS * 2,
+});
+
+export function isPrivateOrLoopbackIp(rawIp: string): boolean {
+	const ip = rawIp.trim().replace(/^::ffff:/i, "");
+	if (!ip || ip === "127.0.0.1" || ip === "::1" || ip === "localhost") {
+		return true;
+	}
+	if (
+		ip.startsWith("127.") ||
+		ip.startsWith("10.") ||
+		ip.startsWith("192.168.") ||
+		ip.startsWith("169.254.")
+	) {
+		return true;
+	}
+	if (ip.startsWith("172.")) {
+		const secondOctet = Number.parseInt(ip.split(".")[1] ?? "", 10);
+		if (!Number.isNaN(secondOctet) && secondOctet >= 16 && secondOctet <= 31) {
+			return true;
+		}
+	}
+	const lower = ip.toLowerCase();
+	return lower.startsWith("fc") || lower.startsWith("fd") || lower.startsWith("fe80:");
+}
+
+export function checkAutoJoinRouteRateLimit(
+	clientIp: string,
+): { locked: boolean; retryAfterSeconds?: number | undefined } {
+	const now = Date.now();
+	const entry = autoJoinRouteRateLimits.get(clientIp);
+	if (!entry) return { locked: false };
+	if (entry.lockedUntil > now) {
+		return {
+			locked: true,
+			retryAfterSeconds: Math.max(1, Math.ceil((entry.lockedUntil - now) / 1000)),
+		};
+	}
+	if (now - entry.lastFailedAt > AUTO_JOIN_ROUTE_WINDOW_MS) {
+		autoJoinRouteRateLimits.delete(clientIp);
+	}
+	return { locked: false };
+}
+
+export function recordAutoJoinRouteFailure(
+	clientIp: string,
+): { locked: boolean; retryAfterSeconds?: number | undefined } {
+	const now = Date.now();
+	let entry = autoJoinRouteRateLimits.get(clientIp);
+	if (
+		!entry ||
+		(entry.lockedUntil <= now && now - entry.lastFailedAt > AUTO_JOIN_ROUTE_WINDOW_MS)
+	) {
+		entry = { failedAttempts: 0, lastFailedAt: now, lockedUntil: 0 };
+		autoJoinRouteRateLimits.set(clientIp, entry);
+	}
+	entry.failedAttempts++;
+	entry.lastFailedAt = now;
+	if (entry.failedAttempts >= AUTO_JOIN_ROUTE_MAX_FAILURES) {
+		entry.lockedUntil = now + AUTO_JOIN_ROUTE_WINDOW_MS;
+		return {
+			locked: true,
+			retryAfterSeconds: Math.ceil(AUTO_JOIN_ROUTE_WINDOW_MS / 1000),
+		};
+	}
+	return { locked: false };
+}
+
+export function resetAutoJoinRouteRateLimit(clientIp: string): void {
+	autoJoinRouteRateLimits.delete(clientIp);
+}
+
+export function clearAutoJoinRateLimitsForTest(): void {
+	autoJoinRouteRateLimits.clear();
+}
+
+export function purgeExpiredPairingNonces(): void {
+	activePairingNonces.pruneExpired();
+	usedPairingNonces.pruneExpired();
+	autoJoinRouteRateLimits.pruneExpired();
+}
+
+export function getActivePairingNoncesCount(): number {
+	return activePairingNonces.size;
+}
+
+export function clearPairingNoncesForTest(): void {
+	activePairingNonces.clear();
+	usedPairingNonces.clear();
+	autoJoinRouteRateLimits.clear();
+}
+
+function createPairingTokenRecord(options: {
+	role: "doctor" | "assistant";
+	organizationId: string;
+	staffUserId?: string | undefined;
+	serverId: string;
+	targetIp: string;
+	webPort: number;
+}): {
+	token: string;
+	url: string;
+	pin: string;
+	nonce: string;
+	expiresInSeconds: number;
+	expiresAt: string;
+} {
+	purgeExpiredPairingNonces();
+	const nonce = crypto.randomUUID();
+	const pin = crypto.randomInt(1000, 10000).toString();
+	const expiresAtMs = Date.now() + DEFAULT_PAIRING_TTL_SECONDS * 1000;
+
+	activePairingNonces.set(nonce, {
+		nonce,
+		role: options.role,
+		organizationId: options.organizationId,
+		staffUserId: options.staffUserId,
+		pin,
+		expiresAt: expiresAtMs,
+	});
+
+	// Compact pairing token: 128-bit CSPRNG UUID nonce stored in server memory.
+	// Generates a clean ~80-byte QR code for fast, high-contrast chairside scanning.
+	const token = nonce;
+	const url = `http://${options.targetIp}:${options.webPort}/?pair=${encodeURIComponent(token)}&role=${options.role}&pin=${pin}`;
+
+	return {
+		token,
+		url,
+		pin,
+		nonce,
+		expiresInSeconds: DEFAULT_PAIRING_TTL_SECONDS,
+		expiresAt: new Date(expiresAtMs).toISOString(),
+	};
+}
+
+/**
+ * Registers LAN info, QR pairing generation/verification, and ping heartbeat routes.
+ */
+export function registerLanInfoAndPairingRoutes(app: FastifyInstance): void {
+	const handleLanInfo = async ({
+		request,
+		reply,
+	}: {
+		request: FastifyRequest;
+		reply: FastifyReply;
+	}) => {
+		const metadata = getLanServerDiscoveryMetadata();
+		const rankedInterfaces = getRankedLanInterfaces();
+		const activeLanAddresses = getLocalLanAddresses();
+		const primaryIp = metadata.primaryIp;
+
+		// Check session identity: guests receive network topology, but no doctor tokens
+		const identity = getRequestIdentity(request);
+		const isAuthenticated = identity.verified && Boolean(identity.organizationId);
+
+		let pairingInfo: ReturnType<typeof createPairingTokenRecord> | null = null;
+		if (isAuthenticated && identity.organizationId) {
+			pairingInfo = createPairingTokenRecord({
+				role: "doctor",
+				organizationId: identity.organizationId,
+				staffUserId: identity.userId ?? undefined,
+				serverId: metadata.serverId,
+				targetIp: primaryIp,
+				webPort: metadata.webPort,
+			});
+		}
+
+		return reply.send({
+			ok: true,
+			serverName: metadata.serverName,
+			serverId: metadata.serverId,
+			hostname: metadata.hostname,
+			primaryIp,
+			lanAddresses: activeLanAddresses,
+			apiPort: metadata.apiPort,
+			webPort: metadata.webPort,
+			interfaces: rankedInterfaces,
+			requiresAuth: !isAuthenticated,
+			pairingToken: pairingInfo?.token ?? null,
+			pairingUrl: pairingInfo?.url ?? null,
+			pairingPin: pairingInfo?.pin ?? null,
+			pairingRole: pairingInfo ? "doctor" : null,
+			pairingExpiresInSeconds: pairingInfo?.expiresInSeconds ?? null,
+			pairingExpiresAt: pairingInfo?.expiresAt ?? null,
+			hotspotGuide: {
+				title: "Включение мобильной точки доступа Windows (Hotspot)",
+				apIsolationWarning:
+					"Если планшет врача или ассистента подключен к Wi-Fi клиники, но страница не открывается, на роутере включена изоляция клиентов (AP Isolation / Station Separation).",
+				solution:
+					"Включите мобильную точку доступа прямо на компьютере сервера клиники, чтобы планшеты подключались напрямую без ограничений роутера.",
+				steps: [
+					{
+						step: 1,
+						title: "Параметры мобильного хот-спота",
+						description:
+							"Нажмите Win+I -> 'Сеть и Интернет' -> 'Мобильный хот-спот' (или запустите 'ms-settings:network-mobilehotspot').",
+						command: "ms-settings:network-mobilehotspot",
+					},
+					{
+						step: 2,
+						title: "Включить раздачу Wi-Fi",
+						description:
+							"Включите тумблер 'Поделиться моим сетевым подключением'. Имя Wi-Fi сети и пароль отобразятся на экране.",
+					},
+					{
+						step: 3,
+						title: "Подключить планшет к хот-споту",
+						description:
+							"На iPad или планшете выберите Wi-Fi сеть компьютера сервера, введите пароль и отсканируйте обновленный QR-код.",
+					},
+				],
+			},
+		});
+	};
+
+	definePublicRoute(app, {
+		method: "GET",
+		path: "/api/network/lan-info",
+		handler: handleLanInfo,
+	});
+
+	const handlePairGenerate = async ({
+		request,
+		reply,
+	}: {
+		request: FastifyRequest;
+		reply: FastifyReply;
+	}) => {
+		const identity = getRequestIdentity(request);
+		if (!identity.verified || !identity.organizationId) {
+			return reply.code(401).send({
+				error: "Unauthorized",
+				message: "Для генерации QR-кода сопряжения требуется авторизованная сессия клиники.",
+			});
+		}
+
+		const parseRes = generatePairSchema.safeParse(request.body);
+		if (!parseRes.success) {
+			return reply.code(400).send({
+				error: "ValidationError",
+				message: "Некорректные параметры генерации QR-кода сопряжения.",
+				details: parseRes.error.format(),
+			});
+		}
+
+		const { role, organizationId: bodyOrgId, staffUserId, targetIp } = parseRes.data;
+		if (bodyOrgId && bodyOrgId !== identity.organizationId) {
+			return reply.code(403).send({
+				error: "Forbidden",
+				message: "Переданный organizationId не соответствует текущей организации клиники.",
+			});
+		}
+		const metadata = getLanServerDiscoveryMetadata();
+		const activeLanAddresses = getLocalLanAddresses();
+
+		if (targetIp && !activeLanAddresses.includes(targetIp) && targetIp !== "127.0.0.1") {
+			return reply.code(400).send({
+				error: "InvalidTargetIp",
+				message: `IP-адрес ${targetIp} не принадлежит сетевым интерфейсам сервера клиники. Допустимые адреса: ${activeLanAddresses.join(", ")}`,
+			});
+		}
+
+		const selectedIp = targetIp || getPrimaryLanIp();
+		const pairingInfo = createPairingTokenRecord({
+			role,
+			organizationId: identity.organizationId,
+			staffUserId: staffUserId || (identity.userId ?? undefined),
+			serverId: metadata.serverId,
+			targetIp: selectedIp,
+			webPort: metadata.webPort,
+		});
+
+		return reply.send({
+			ok: true,
+			role,
+			pairingToken: pairingInfo.token,
+			pairingUrl: pairingInfo.url,
+			pairingPin: pairingInfo.pin,
+			primaryIp: selectedIp,
+			webPort: metadata.webPort,
+			expiresInSeconds: pairingInfo.expiresInSeconds,
+			expiresAt: pairingInfo.expiresAt,
+		});
+	};
+
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/network/pair/generate",
+		permission: lanWritePermission,
+		authOptions: lanAuthOptions,
+		handler: handlePairGenerate,
+	});
+
+	definePublicRoute(app, {
+		method: "POST",
+		path: "/api/network/pair/verify",
+		handler: async ({ request, reply }) => {
+			const parseRes = verifyPairSchema.safeParse(request.body);
+			if (!parseRes.success) {
+				return reply.code(400).send({
+					error: "ValidationError",
+					message: "Токен сопряжения обязателен.",
+				});
+			}
+
+			const { token, pin, deviceName } = parseRes.data;
+			purgeExpiredPairingNonces();
+
+			if (usedPairingNonces.has(token)) {
+				return reply.code(401).send({
+					error: "PairingTokenExpiredOrUsed",
+					message:
+						"Данный QR-код уже был использован или срок его действия истек. Обновите QR-код на сервере.",
+				});
+			}
+
+			let nonce = "";
+			let orgId = "";
+			let role: "doctor" | "assistant" = "doctor";
+			let staffUserId: string | undefined = undefined;
+
+			// 1. Direct high-entropy nonce lookup
+			const directEntry = activePairingNonces.get(token);
+			if (directEntry) {
+				nonce = directEntry.nonce;
+				orgId = directEntry.organizationId;
+				role = directEntry.role;
+				staffUserId = directEntry.staffUserId;
+			} else {
+				// 2. Fallback to signed JWT pairing payload
+				const verified = verifyToken(token, authTokenSecret());
+				const parsedPayload = lanPairingPayloadSchema.safeParse(verified);
+				if (parsedPayload.success) {
+					nonce = parsedPayload.data.nonce;
+					orgId = parsedPayload.data.organizationId;
+					role = parsedPayload.data.role;
+					staffUserId = parsedPayload.data.staffUserId;
+				}
+			}
+
+			if (nonce && usedPairingNonces.has(nonce)) {
+				return reply.code(401).send({
+					error: "PairingTokenExpiredOrUsed",
+					message:
+						"Данный QR-код уже был использован или срок его действия истек. Обновите QR-код на сервере.",
+				});
+			}
+
+			if (!nonce || !orgId) {
+				return reply.code(401).send({
+					error: "InvalidPairingToken",
+					message:
+						"Недействительный или просроченный QR-код сопряжения. Обновите QR-код на сервере.",
+				});
+			}
+
+			// Anti-Replay: Verify single-use nonce exists and has not expired
+			const nonceEntry = activePairingNonces.get(nonce);
+			if (!nonceEntry || nonceEntry.expiresAt <= Date.now()) {
+				if (nonceEntry) activePairingNonces.delete(nonce);
+				usedPairingNonces.set(nonce, true);
+				return reply.code(401).send({
+					error: "PairingTokenExpiredOrUsed",
+					message:
+						"Данный QR-код уже был использован или срок его действия истек. Обновите QR-код на сервере.",
+				});
+			}
+
+			// Optional PIN verification check if client provides pin
+			if (pin && pin.trim() !== nonceEntry.pin) {
+				return reply.code(401).send({
+					error: "InvalidPairingPin",
+					message: "Неверный 4-значный ПИН-код подтверждения сопряжения.",
+				});
+			}
+
+			// SINGLE-USE GUARANTEE: Invalidate nonce immediately so token can NEVER be reused
+			activePairingNonces.delete(nonce);
+			usedPairingNonces.set(nonce, true);
+
+			// Issue valid clinic token
+			const clinicToken = signToken(
+				{
+					organizationId: orgId,
+					role: "clinic",
+					pairedDevice: deviceName || "Tablet Client",
+				},
+				authTokenSecret(),
+				60 * 60 * 24 * 7, // 7 days persistent tablet link
+			);
+
+			// Lookup explicitly bound staff user only (never pick arbitrary first user).
+			// Preserve an already-active desktop currentSessionId so LAN pairing does not
+			// log out the doctor's workstation PC; initialize one only when none exists yet.
+			let matchedUser: { id: string; fullName: string; role: string } | null = null;
+			let pairedSessionId: string | null = null;
+
+			if (staffUserId) {
+				const targetStaffId = staffUserId;
+				const nextSessionId = crypto.randomUUID();
+				const userWithSession = await withTenantWriteCtx(orgId, async (tx) => {
+					const [user] = await tx
+						.select({
+							id: users.id,
+							fullName: users.fullName,
+							role: users.role,
+							isActive: users.isActive,
+							currentSessionId: users.currentSessionId,
+						})
+						.from(users)
+						.where(
+							and(eq(users.id, targetStaffId), eq(users.organizationId, orgId)),
+						)
+						.limit(1);
+					if (!user || !user.isActive) return null;
+
+					const activeSessionId = user.currentSessionId ?? nextSessionId;
+					let initializedSession = false;
+					if (!user.currentSessionId) {
+						await tx
+							.update(users)
+							.set({ currentSessionId: activeSessionId })
+							.where(
+								and(eq(users.id, user.id), eq(users.organizationId, orgId)),
+							);
+						initializedSession = true;
+					}
+					return {
+						user: { id: user.id, fullName: user.fullName, role: user.role },
+						sessionId: activeSessionId,
+						initializedSession,
+					};
+				});
+				if (!userWithSession) {
+					return reply.code(403).send({
+						ok: false,
+						error: "StaffUserNotFound",
+						message: "Указанный сотрудник не найден или деактивирован в этой клинике.",
+					});
+				}
+				if (userWithSession.initializedSession) {
+					invalidateStaffSessionCache(userWithSession.user.id, orgId);
+				}
+				matchedUser = userWithSession.user;
+				pairedSessionId = userWithSession.sessionId;
+			}
+
+			// Issue signed staff token only for explicitly matched user with persisted CSPRNG sessionId
+			const staffToken =
+				matchedUser && pairedSessionId
+					? signToken(
+							{
+								userId: matchedUser.id,
+								fullName: matchedUser.fullName,
+								role: matchedUser.role,
+								organizationId: orgId,
+								sessionId: pairedSessionId,
+							},
+							authTokenSecret(),
+							60 * 60 * 12, // 12h shift
+						)
+					: null;
+
+			return reply.send({
+				ok: true,
+				valid: true,
+				role,
+				organizationId: orgId,
+				clinicToken,
+				staffToken,
+				user: matchedUser,
+				pairedAt: new Date().toISOString(),
+			});
+		},
+	});
+
+	definePublicRoute(app, {
+		method: "GET",
+		path: "/api/network/ping",
+		handler: async ({ reply }) => {
+			return reply.send({
+				ok: true,
+				service: "dental-crm-lan",
+				time: new Date().toISOString(),
+			});
+		},
+	});
+}

@@ -1,12 +1,16 @@
 import { and, eq, sql } from "drizzle-orm";
-import { db } from "../../db/client.js";
 import { inMemoryBlacklist } from "../../db/patientArchiveReasonsAndBlacklistsQuery.js";
 import {
 	patientArchiveReasons,
 	patientArchiveReasonsAndBlacklists,
 	patients,
 } from "../../db/schema.js";
-import { onTenantTxCommit, withTenantCtx } from "../../db/rls.js";
+import {
+	type TenantDb,
+	onTenantTxCommit,
+	withTenantReadCtx,
+	withTenantWriteCtx,
+} from "../../db/rls.js";
 
 export interface ArchiveReasonDto {
 	id: string;
@@ -117,8 +121,11 @@ export class PatientArchiveReasonService {
 	/**
 	 * Гарантирует наличие стандартных причин архивации по 323-ФЗ для клиники.
 	 */
-	static async ensureDefaultReasons(organizationId: string): Promise<void> {
-		await withTenantCtx(organizationId, async (tx) => {
+	static async ensureDefaultReasons(
+		organizationId: string,
+		passedTx?: TenantDb,
+	): Promise<void> {
+		const run = async (tx: TenantDb) => {
 			const existing = await tx
 				.select({ count: sql<number>`count(*)::int` })
 				.from(patientArchiveReasons)
@@ -140,7 +147,12 @@ export class PatientArchiveReasonService {
 
 				await tx.insert(patientArchiveReasons).values(values);
 			}
-		});
+		};
+		if (passedTx) {
+			await run(passedTx);
+		} else {
+			await withTenantWriteCtx(organizationId, run);
+		}
 	}
 
 	/**
@@ -148,11 +160,12 @@ export class PatientArchiveReasonService {
 	 */
 	static async listReasons(
 		organizationId: string,
-		options?: { includeInactive?: boolean },
+		options?: { includeInactive?: boolean; tx?: TenantDb | undefined },
 	): Promise<ArchiveReasonDto[]> {
-		await this.ensureDefaultReasons(organizationId);
+		const passedTx = options?.tx;
+		await this.ensureDefaultReasons(organizationId, passedTx);
 
-		return await withTenantCtx(organizationId, async (tx) => {
+		const run = async (tx: TenantDb) => {
 			const whereClause = options?.includeInactive
 				? eq(patientArchiveReasons.organizationId, organizationId)
 				: and(
@@ -170,7 +183,8 @@ export class PatientArchiveReasonService {
 				createdAt: new Date(r.createdAt),
 				updatedAt: new Date(r.updatedAt),
 			}));
-		});
+		};
+		return passedTx ? run(passedTx) : withTenantReadCtx(organizationId, run);
 	}
 
 	/**
@@ -179,10 +193,11 @@ export class PatientArchiveReasonService {
 	static async getReasonByCode(
 		organizationId: string,
 		code: string,
+		passedTx?: TenantDb,
 	): Promise<ArchiveReasonDto | null> {
-		await this.ensureDefaultReasons(organizationId);
+		await this.ensureDefaultReasons(organizationId, passedTx);
 
-		return await withTenantCtx(organizationId, async (tx) => {
+		const run = async (tx: TenantDb) => {
 			const rows = await tx
 				.select()
 				.from(patientArchiveReasons)
@@ -201,7 +216,8 @@ export class PatientArchiveReasonService {
 				createdAt: new Date(firstRow.createdAt),
 				updatedAt: new Date(firstRow.updatedAt),
 			};
-		});
+		};
+		return passedTx ? run(passedTx) : withTenantReadCtx(organizationId, run);
 	}
 
 	/**
@@ -217,8 +233,9 @@ export class PatientArchiveReasonService {
 			isBookingBlocked?: boolean;
 			requiresDocumentation?: boolean;
 		},
+		passedTx?: TenantDb,
 	): Promise<ArchiveReasonDto> {
-		return await withTenantCtx(organizationId, async (tx) => {
+		const run = async (tx: TenantDb) => {
 			const [inserted] = await tx
 				.insert(patientArchiveReasons)
 				.values({
@@ -252,7 +269,8 @@ export class PatientArchiveReasonService {
 				createdAt: new Date(inserted.createdAt),
 				updatedAt: new Date(inserted.updatedAt),
 			};
-		});
+		};
+		return passedTx ? run(passedTx) : withTenantWriteCtx(organizationId, run);
 	}
 
 	/**
@@ -269,6 +287,7 @@ export class PatientArchiveReasonService {
 			isBlacklisted?: boolean | undefined;
 			blacklistReason?: string | undefined;
 			actorUserId?: string | null | undefined;
+			tx?: TenantDb | undefined;
 		},
 	): Promise<{
 		success: boolean;
@@ -276,9 +295,9 @@ export class PatientArchiveReasonService {
 		legalBasis: string;
 		reasonName: string;
 	}> {
-		await this.ensureDefaultReasons(organizationId);
+		const run = async (tx: TenantDb) => {
+			await this.ensureDefaultReasons(organizationId, tx);
 
-		return await withTenantCtx(organizationId, async (tx) => {
 			// 1. Проверяем пациента
 			const [patient] = await tx
 				.select({ id: patients.id, fullName: patients.fullName })
@@ -298,7 +317,7 @@ export class PatientArchiveReasonService {
 			// 2. Ищем причину по коду или fallback
 			let reason: ArchiveReasonDto | null = null;
 			if (input.reasonCode) {
-				reason = await this.getReasonByCode(organizationId, input.reasonCode);
+				reason = await this.getReasonByCode(organizationId, input.reasonCode, tx);
 			}
 
 			const reasonCode = reason?.code ?? input.reasonCode ?? "OTHER";
@@ -353,7 +372,8 @@ export class PatientArchiveReasonService {
 				legalBasis,
 				reasonName,
 			};
-		});
+		};
+		return input.tx ? run(input.tx) : withTenantWriteCtx(organizationId, run);
 	}
 
 	/**
@@ -362,8 +382,9 @@ export class PatientArchiveReasonService {
 	static async unarchivePatient(
 		organizationId: string,
 		patientId: string,
+		passedTx?: TenantDb,
 	): Promise<{ success: boolean }> {
-		return await withTenantCtx(organizationId, async (tx) => {
+		const run = async (tx: TenantDb) => {
 			await tx
 				.update(patients)
 				.set({ status: "active" })
@@ -390,7 +411,8 @@ export class PatientArchiveReasonService {
 			});
 
 			return { success: true };
-		});
+		};
+		return passedTx ? run(passedTx) : withTenantWriteCtx(organizationId, run);
 	}
 
 	/**
@@ -399,6 +421,7 @@ export class PatientArchiveReasonService {
 	static async checkBookingBlock(
 		organizationId: string,
 		patientId: string,
+		passedTx?: TenantDb,
 	): Promise<{ isBlocked: boolean; reason?: string; legalBasis?: string }> {
 		if (inMemoryBlacklist.has(`${organizationId}:${patientId}`)) {
 			return {
@@ -408,7 +431,7 @@ export class PatientArchiveReasonService {
 			};
 		}
 
-		return await withTenantCtx(organizationId, async (tx) => {
+		const run = async (tx: TenantDb) => {
 			// Проверяем статус в patients
 			const [patient] = await tx
 				.select({ id: patients.id, status: patients.status })
@@ -462,6 +485,7 @@ export class PatientArchiveReasonService {
 			}
 
 			return { isBlocked: false };
-		});
+		};
+		return passedTx ? run(passedTx) : withTenantReadCtx(organizationId, run);
 	}
 }

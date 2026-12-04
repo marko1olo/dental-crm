@@ -5,7 +5,7 @@ import {
 import { saveImagingMeasurementsForStudy } from "../../../db/imagingMeasurementsQuery.js";
 import {
 	getImagingStudyById,
-	getOrCreateImagingViewerSession,
+	getImagingViewerSessionOrDefault,
 	saveImagingViewerSession,
 } from "../../../db/imagingQuery.js";
 import { evaluateClinicalAccess } from "../../../security/medicalSecrecyWarden.js";
@@ -36,7 +36,7 @@ export async function getViewerSessionHandler({ principal, organizationId: orgId
 	const session = await runReadTx(async (tx) => {
 		const study = await getImagingStudyById(orgId, id, tx);
 		if (!study) return null;
-		return getOrCreateImagingViewerSession(orgId, study, tx);
+		return getImagingViewerSessionOrDefault(orgId, study, tx);
 	});
 	if (!session) return sendImagingStudyNotFound(reply);
 	return imagingViewerSessionResponseSchema.parse({ session, warnings: session.warnings });

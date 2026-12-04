@@ -3,7 +3,7 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { recordAuditEvent } from "../../audit.js";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineStreamRoute, defineTenantMutation } from "../../core/routeFactories.js";
 import {
 	getDocumentById,
 	issueGeneratedDocumentInDb,
@@ -174,18 +174,14 @@ export async function register(app: FastifyInstance) {
 	 * [DOC-06] Защищенная серверная генерация одноразового СМС-кода ПЭП (63-ФЗ)
 	 * Персистентное сохранение в PostgreSQL 18 (portal_otp_codes)
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/documents/pep-sms/send",
 		permission: signaturePermission,
+		idempotency: "optional_header",
 		authOptions: signatureAuthOptions,
-		handler: async ({ organizationId: orgId, runReadTx, runWriteTx, request, reply }) => {
-			const idempotencyKey = extractIdempotencyKey(request);
-			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-				return reply.code(400).send(apiError("Некорректный заголовок Idempotency-Key (ожидается UUID)"));
-			}
-
-			const parseResult = sendPepSmsSchema.safeParse(request.body);
+		handler: async ({ organizationId: orgId, tx, req, reply }) => {
+			const parseResult = sendPepSmsSchema.safeParse(req.body);
 			if (!parseResult.success) {
 				return reply.code(400).send(apiError("Некорректные параметры запроса СМС-кода"));
 			}
@@ -196,45 +192,33 @@ export async function register(app: FastifyInstance) {
 				return reply.code(400).send(apiError("Некорректный номер телефона пациента"));
 			}
 
-			const readCheck = await runReadTx(async () => {
-				const patient = await getPatientByIdFromDb(orgId, patientId);
-				if (!patient) {
-					return { kind: "patient_not_found" as const };
-				}
-				if (documentId) {
-					const doc = await getDocumentById(orgId, documentId);
-					if (!doc || doc.patientId !== patientId) {
-						return { kind: "doc_not_found" as const };
-					}
-				}
-				return { kind: "ok" as const, clinicId: undefined };
-			});
-
-			if (readCheck.kind === "patient_not_found") {
+			const patient = await getPatientByIdFromDb(orgId, patientId, tx);
+			if (!patient) {
 				return reply.code(404).send(apiError("Пациент не найден"));
 			}
-			if (readCheck.kind === "doc_not_found") {
-				return reply.code(404).send(apiError("Документ пациента не найден"));
+			if (documentId) {
+				const doc = await getDocumentById(orgId, documentId, tx);
+				if (!doc || doc.patientId !== patientId) {
+					return reply.code(404).send(apiError("Документ пациента не найден"));
+				}
 			}
 
 			const now = new Date();
-			const sendOutcome = await runWriteTx((tx) =>
-				issuePepSmsOtpInTx({
-					tx,
-					organizationId: orgId,
-					patientId,
-					phone: cleanPhone,
-					clinicId: readCheck.clinicId,
-					documentId,
-					dedupeScopeKey: documentId || patientId,
-					enforceCooldown: true,
-					cooldownMs: 60_000,
-					ttlMs: 180_000,
-					now,
-					smsBody: (otpCode) =>
-						`Код ПЭП DENTE для подписания документа: ${otpCode}. Действителен 3 минуты.`,
-				}),
-			);
+			const sendOutcome = await issuePepSmsOtpInTx({
+				tx,
+				organizationId: orgId,
+				patientId,
+				phone: cleanPhone,
+				clinicId: undefined,
+				documentId,
+				dedupeScopeKey: documentId || patientId,
+				enforceCooldown: true,
+				cooldownMs: 60_000,
+				ttlMs: 180_000,
+				now,
+				smsBody: (otpCode) =>
+					`Код ПЭП DENTE для подписания документа: ${otpCode}. Действителен 3 минуты.`,
+			});
 
 			if (sendOutcome.status === "rate_limited") {
 				return reply.code(429).send({
@@ -244,7 +228,7 @@ export async function register(app: FastifyInstance) {
 				});
 			}
 
-			request.log.info(
+			req.log.info(
 				{
 					orgId,
 					patientId,
@@ -254,10 +238,6 @@ export async function register(app: FastifyInstance) {
 				},
 				"[PEP-SMS] Код ПЭП сохранён в portal_otp_codes и поставлен в communication_outbox",
 			);
-
-			if (idempotencyKey) {
-				reply.header("Idempotency-Key", idempotencyKey);
-			}
 
 			return reply.send({
 				success: true,
@@ -272,18 +252,14 @@ export async function register(app: FastifyInstance) {
 	/**
 	 * [DOC-06] Серверная валидация одноразового СМС-кода ПЭП в PostgreSQL 18 (без преждевременного сжигания consumedAt)
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/documents/pep-sms/verify",
 		permission: signaturePermission,
+		idempotency: "optional_header",
 		authOptions: signatureAuthOptions,
-		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) => {
-			const idempotencyKey = extractIdempotencyKey(request);
-			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
-				return reply.code(400).send(apiError("Некорректный заголовок Idempotency-Key (ожидается UUID)"));
-			}
-
-			const parseResult = verifyPepSmsSchema.safeParse(request.body);
+		handler: async ({ organizationId: orgId, tx, req, reply }) => {
+			const parseResult = verifyPepSmsSchema.safeParse(req.body);
 			if (!parseResult.success) {
 				return reply.code(400).send(apiError("Некорректный формат кода"));
 			}
@@ -292,17 +268,15 @@ export async function register(app: FastifyInstance) {
 			const enteredCode = code.trim();
 			const now = new Date();
 
-			const verifyOutcome = await runWriteTx((tx) =>
-				verifyPepOtpInTx({
-					tx,
-					organizationId: orgId,
-					patientId,
-					enteredCode,
-					consume: false,
-					documentId,
-					now,
-				}),
-			);
+			const verifyOutcome = await verifyPepOtpInTx({
+				tx,
+				organizationId: orgId,
+				patientId,
+				enteredCode,
+				consume: false,
+				documentId,
+				now,
+			});
 
 			if (!verifyOutcome.ok) {
 				const mapped = mapOtpFailureToHttp(verifyOutcome);
@@ -310,10 +284,6 @@ export async function register(app: FastifyInstance) {
 					error: mapped.error,
 					message: mapped.message,
 				});
-			}
-
-			if (idempotencyKey) {
-				reply.header("Idempotency-Key", idempotencyKey);
 			}
 
 			return reply.send({

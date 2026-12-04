@@ -21,12 +21,11 @@ import {
 	type TreatmentConsumableDeductionWarning,
 } from "@dental/shared";
 import {
-	defineStreamRoute,
+	defineTenantMutation,
 	defineTenantQuery,
-	type TenantTxRunner,
 	type VerifiedPrincipal,
 } from "../../core/routeFactories.js";
-import { onTenantTxCommit } from "../../db/rls.js";
+import { onTenantTxCommit, type TenantDb } from "../../db/rls.js";
 import {
 	inventoryTransactions,
 	treatmentConsumableDeductions,
@@ -110,7 +109,7 @@ function extractAndValidateIdempotencyKey(
 async function handlePostVisitConsumables(
 	principal: VerifiedPrincipal | null,
 	orgId: string,
-	runWriteTx: TenantTxRunner,
+	tx: TenantDb,
 	request: FastifyRequest,
 	reply: FastifyReply,
 ) {
@@ -149,48 +148,45 @@ async function handlePostVisitConsumables(
 	const doctorUserId = principal?.userId ?? request.user?.id ?? null;
 
 	try {
-		const outcome = await runWriteTx(async (tx) => {
-			if (effectiveIdemKey) {
-				const [existingDeduction] = await tx
-					.select()
-					.from(treatmentConsumableDeductions)
-					.where(
-						and(
-							eq(treatmentConsumableDeductions.organizationId, orgId),
-							eq(treatmentConsumableDeductions.treatmentReferenceId, effectiveIdemKey),
-						),
-					)
-					.limit(1);
+		if (effectiveIdemKey) {
+			const [existingDeduction] = await tx
+				.select()
+				.from(treatmentConsumableDeductions)
+				.where(
+					and(
+						eq(treatmentConsumableDeductions.organizationId, orgId),
+						eq(treatmentConsumableDeductions.treatmentReferenceId, effectiveIdemKey),
+					),
+				)
+				.limit(1);
 
-				if (existingDeduction) {
-					const prevDeductions = Array.isArray(existingDeduction.deductions)
-						? existingDeduction.deductions
-						: [];
-					const prevWarnings = Array.isArray(existingDeduction.warnings)
-						? existingDeduction.warnings
-						: [];
-					return {
-						kind: "replay" as const,
-						body: {
-							success: true,
-							visitId: targetVisitId,
-							alreadyProcessed: true,
-							isOverdraft: existingDeduction.isOverdraft,
-							hasOverdraft: existingDeduction.isOverdraft,
-							deductions: prevDeductions,
-							items: prevDeductions,
-							warnings: [
-								...prevWarnings,
-								{
-									type: "already_processed",
-									message: `Списание по ключу «${effectiveIdemKey}» уже было выполнено ранее (дедуплицировано).`,
-								},
-							],
-							message: `Списание материалов по ключу «${effectiveIdemKey}» уже проведено ранее.`,
+			if (existingDeduction) {
+				const prevDeductions = Array.isArray(existingDeduction.deductions)
+					? existingDeduction.deductions
+					: [];
+				const prevWarnings = Array.isArray(existingDeduction.warnings)
+					? existingDeduction.warnings
+					: [];
+				reply.header("X-Idempotency-Key", effectiveIdemKey);
+				return reply.status(200).send({
+					success: true,
+					visitId: targetVisitId,
+					alreadyProcessed: true,
+					isOverdraft: existingDeduction.isOverdraft,
+					hasOverdraft: existingDeduction.isOverdraft,
+					deductions: prevDeductions,
+					items: prevDeductions,
+					warnings: [
+						...prevWarnings,
+						{
+							type: "already_processed",
+							message: `Списание по ключу «${effectiveIdemKey}» уже было выполнено ранее (дедуплицировано).`,
 						},
-					};
-				}
+					],
+					message: `Списание материалов по ключу «${effectiveIdemKey}» уже проведено ранее.`,
+				});
 			}
+		}
 
 			const [visit] = await tx
 				.select({ id: visits.id })
@@ -199,7 +195,10 @@ async function handlePostVisitConsumables(
 				.limit(1);
 
 			if (!visit) {
-				return { kind: "not_found" as const };
+				return reply.status(404).send({
+					error: "VisitNotFound",
+					message: `Приём ${targetVisitId} не найден в текущей организации`,
+				});
 			}
 
 			let innerResult: unknown;
@@ -283,12 +282,16 @@ async function handlePostVisitConsumables(
 			// Регистрация в реестре treatment_consumable_deductions в той же атомарной транзакции (Мандат 8bo)
 			if (effectiveIdemKey) {
 				const resObj =
-					innerResult && typeof innerResult === "object"
-						? (innerResult as Record<string, unknown>)
-						: {};
-				const isOverdraftVal = Boolean(resObj.isOverdraft ?? resObj.hasOverdraft);
-				const rawDeductions = resObj.items ?? resObj.deductions ?? [];
-				const rawWarnings = resObj.warnings ?? [];
+					innerResult && typeof innerResult === "object" ? innerResult : null;
+				const isOverdraftVal = Boolean(
+					resObj
+						? (Reflect.get(resObj, "isOverdraft") ?? Reflect.get(resObj, "hasOverdraft"))
+						: false,
+				);
+				const rawDeductions = resObj
+					? (Reflect.get(resObj, "items") ?? Reflect.get(resObj, "deductions") ?? [])
+					: [];
+				const rawWarnings = resObj ? (Reflect.get(resObj, "warnings") ?? []) : [];
 				const savedDeductions: TreatmentConsumableDeductionRecord[] = Array.isArray(rawDeductions)
 					? rawDeductions
 							.map((d) => treatmentConsumableDeductionRecordSchema.safeParse(d))
@@ -324,38 +327,21 @@ async function handlePostVisitConsumables(
 					.onConflictDoNothing();
 			}
 
-			onTenantTxCommit(() => {
-				wsBroker.broadcastToOrganization(orgId, {
-					type: "INVENTORY_STOCK_CHANGED",
-					payload: {
-						visitId: targetVisitId,
-						action: "consumables_deducted",
-					},
-				});
+		onTenantTxCommit(() => {
+			wsBroker.broadcastToOrganization(orgId, {
+				type: "INVENTORY_STOCK_CHANGED",
+				payload: {
+					visitId: targetVisitId,
+					action: "consumables_deducted",
+				},
 			});
-
-			return { kind: "ok" as const, result: innerResult };
 		});
-
-		if (outcome.kind === "replay") {
-			if (effectiveIdemKey) {
-				reply.header("X-Idempotency-Key", effectiveIdemKey);
-			}
-			return reply.status(200).send(outcome.body);
-		}
-
-		if (outcome.kind === "not_found") {
-			return reply.status(404).send({
-				error: "VisitNotFound",
-				message: `Приём ${targetVisitId} не найден в текущей организации`,
-			});
-		}
 
 		if (effectiveIdemKey) {
 			reply.header("X-Idempotency-Key", effectiveIdemKey);
 		}
 
-		return reply.status(200).send(outcome.result);
+		return reply.status(200).send(innerResult);
 	} catch (error: unknown) {
 		request.log.error(
 			{ err: error, visitId: targetVisitId },
@@ -405,28 +391,15 @@ async function handleGetVisitConsumables(
 	};
 }
 
-const consumablesMutationSchema: Record<string, unknown> = {
-	description: "Visit consumables mutation with mandatory RFC 9562 Idempotency-Key and organizationId tenant isolation",
-	headers: {
-		type: "object",
-		properties: {
-			"idempotency-key": { type: "string" },
-			"x-idempotency-key": { type: "string" },
-			organizationid: { type: "string" },
-			"x-organization-id": { type: "string" },
-		},
-	},
-};
-
 export function registerVisitConsumablesRoutes(app: FastifyInstance) {
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/visits/:visitId/consumables",
 		permission: "clinical.write",
+		idempotency: "optional_header",
 		authOptions: VISIT_CONSUMABLES_AUTH_OPTIONS,
-		schema: consumablesMutationSchema,
-		handler: async ({ principal, organizationId, runWriteTx, request, reply }) =>
-			handlePostVisitConsumables(principal, organizationId, runWriteTx, request, reply),
+		handler: async ({ principal, organizationId, tx, req, reply }) =>
+			handlePostVisitConsumables(principal, organizationId, tx, req, reply),
 	});
 
 	defineTenantQuery(app, {

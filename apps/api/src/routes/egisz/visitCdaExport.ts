@@ -6,7 +6,7 @@
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineTenantQuery } from "../../core/routeFactories.js";
 import * as schema from "../../db/schema.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { isTrainingSandboxRecordInTx } from "../../services/finance/trainingSandboxIsolation.js";
@@ -19,7 +19,7 @@ import { assembleVisitCdaParams } from "./visitCda/buildVisitCdaParams.js";
 const visitCdaParamsSchema = z.object({ visitId: z.string().uuid() }).strict();
 
 export function registerVisitCdaExportRoute(app: FastifyInstance): void {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/egisz/visits/:visitId/cda",
 		permission: { anyOf: ["egisz.submit", "clinical.read"] },
@@ -29,7 +29,7 @@ export function registerVisitCdaExportRoute(app: FastifyInstance): void {
 		},
 		paramsSchema: visitCdaParamsSchema,
 		validationErrorMessage: "Идентификатор приёма должен быть UUID.",
-		handler: async ({ principal, organizationId, runReadTx, params, reply }) => {
+		handler: async ({ principal, organizationId, tx, params, reply }) => {
 			if (!organizationId || !principal) {
 				return reply.code(401).send({ ok: false, error: "AuthRequired", message: "Требуется авторизация." });
 			}
@@ -41,28 +41,22 @@ export function registerVisitCdaExportRoute(app: FastifyInstance): void {
 
 			const { visitId } = params;
 
-			const dbData = await runReadTx(async (tx) => {
-				const row = await fetchVisitRow(visitId, organizationId, tx);
-				if (!row) return null;
-				const diaryRow = await fetchDiaryRow(visitId, organizationId, tx);
-				const doctorRes = await resolveDoctorFromAppointmentOrDiary(row.visit.appointmentId, diaryRow, organizationId, tx);
-				const [clinicRow] = await tx
-					.select({ address: schema.clinics.address, phone: schema.clinics.phone })
-					.from(schema.clinics)
-					.where(eq(schema.clinics.organizationId, organizationId))
-					.limit(1);
-				return { row, diaryRow, doctorRes, clinicRow };
-			});
-			if (!dbData) return reply.status(404).send({ error: "VisitNotFound", message: "Приём не найден." });
-			if (dbData.row.visit.isTrainingSandbox || dbData.row.patient.isTrainingSandbox) {
+			const row = await fetchVisitRow(visitId, organizationId, tx);
+			if (!row) return reply.status(404).send({ error: "VisitNotFound", message: "Приём не найден." });
+			const diaryRow = await fetchDiaryRow(visitId, organizationId, tx);
+			const doctorRes = await resolveDoctorFromAppointmentOrDiary(row.visit.appointmentId, diaryRow, organizationId, tx);
+			const [clinicRow] = await tx
+				.select({ address: schema.clinics.address, phone: schema.clinics.phone })
+				.from(schema.clinics)
+				.where(eq(schema.clinics.organizationId, organizationId))
+				.limit(1);
+			if (row.visit.isTrainingSandbox || row.patient.isTrainingSandbox) {
 				return reply.status(403).send({
 					ok: false,
 					error: "TrainingSandboxBlocked",
 					message: "Учебный визит песочницы не может быть выгружен в СЭМД CDA / ЕГИСЗ.",
 				});
 			}
-
-			const { row, diaryRow, doctorRes, clinicRow } = dbData;
 			const diaryIcd = typeof diaryRow?.diagnosisIcd10 === "string" ? diaryRow.diagnosisIcd10.trim() : "";
 			const diaryTooth = typeof diaryRow?.diagnosisTooth === "string" ? diaryRow.diagnosisTooth.trim() : "";
 			const diaryDiagnosisParts = [diaryIcd, diaryTooth ? `Зуб ${diaryTooth}` : ""].filter(Boolean);

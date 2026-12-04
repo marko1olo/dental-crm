@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../../core/routeFactories.js";
+import { defineTenantMutation, defineTenantQuery } from "../../../core/routeFactories.js";
 import { ChatLockService } from "../../../services/communications/ChatLockService.js";
 import { chatIdParamSchema, unlockChatBodySchema } from "../types.js";
 
@@ -9,13 +9,14 @@ const CHAT_UNLOCK_AUTH = {
 } as const;
 
 export function registerChatUnlockHandlers(app: FastifyInstance): void {
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/communications/chats/:chatId/unlock",
 		permission: "communications.write",
+		idempotency: "optional_header",
 		authOptions: CHAT_UNLOCK_AUTH,
-		handler: async ({ principal, organizationId, request, reply }) => {
-			const paramResult = chatIdParamSchema.safeParse(request.params);
+		handler: async ({ principal, organizationId, tx, req, reply }) => {
+			const paramResult = chatIdParamSchema.safeParse(req.params);
 			if (!paramResult.success) {
 				return reply.code(400).send({
 					error: "InvalidChatIdError",
@@ -23,7 +24,7 @@ export function registerChatUnlockHandlers(app: FastifyInstance): void {
 				});
 			}
 
-			const bodyResult = unlockChatBodySchema.safeParse(request.body ?? {});
+			const bodyResult = unlockChatBodySchema.safeParse(req.body ?? {});
 			if (!bodyResult.success) {
 				return reply.code(400).send({
 					error: "ValidationError",
@@ -41,6 +42,7 @@ export function registerChatUnlockHandlers(app: FastifyInstance): void {
 				chatId: paramResult.data.chatId,
 				agentName,
 				force: bodyResult.data?.force ?? false,
+				tx,
 			});
 
 			if (!result.success) {
@@ -59,13 +61,13 @@ export function registerChatUnlockHandlers(app: FastifyInstance): void {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/communications/chats/:chatId/lock-status",
 		permission: "communications.read",
 		authOptions: CHAT_UNLOCK_AUTH,
-		handler: async ({ organizationId, request, reply }) => {
-			const paramResult = chatIdParamSchema.safeParse(request.params);
+		handler: async ({ organizationId, tx, req, reply }) => {
+			const paramResult = chatIdParamSchema.safeParse(req.params);
 			if (!paramResult.success) {
 				return reply.code(400).send({
 					error: "InvalidChatIdError",
@@ -76,6 +78,7 @@ export function registerChatUnlockHandlers(app: FastifyInstance): void {
 			const status = await ChatLockService.getLockStatus({
 				organizationId,
 				chatId: paramResult.data.chatId,
+				tx,
 			});
 
 			return reply.code(200).send(status);

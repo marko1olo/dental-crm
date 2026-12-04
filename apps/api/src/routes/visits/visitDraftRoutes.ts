@@ -1,5 +1,9 @@
 import type { FastifyInstance } from "fastify";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import {
+	defineStreamRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
 import { handleAcceptVisitDraft } from "./visitDraftAcceptHandler.js";
 import {
 	handleGetVisitDraft,
@@ -29,32 +33,32 @@ const VISIT_DRAFT_AUTH_OPTIONS = {
 } as const;
 
 export function registerVisitDraftRoutes(app: FastifyInstance) {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/visits/:visitId/draft/autosave",
 		permission: "clinical.read",
 		authOptions: VISIT_DRAFT_AUTH_OPTIONS,
-		handler: async ({ organizationId, runReadTx, request, reply }) =>
-			handleGetVisitDraft(organizationId, runReadTx, request, reply),
+		handler: async ({ organizationId, tx, req, reply }) =>
+			handleGetVisitDraft(organizationId, tx, req, reply),
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/visits/:visitId/draft/autosave",
 		permission: "clinical.write",
+		idempotency: "optional_header",
 		authOptions: VISIT_DRAFT_AUTH_OPTIONS,
-		schema: visitMutationRouteSchema,
-		handler: async ({ organizationId, request, reply }) =>
-			handlePutVisitDraft(organizationId, request, reply),
+		handler: async ({ organizationId, tx, req, reply }) =>
+			handlePutVisitDraft(organizationId, tx, req, reply),
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/visits/:visitId/draft/autosave",
 		permission: "clinical.write",
+		idempotency: "optional_header",
 		authOptions: VISIT_DRAFT_AUTH_OPTIONS,
-		schema: visitMutationRouteSchema,
-		handler: async ({ organizationId, request, reply }) =>
-			handlePutVisitDraft(organizationId, request, reply),
+		handler: async ({ organizationId, tx, req, reply }) =>
+			handlePutVisitDraft(organizationId, tx, req, reply),
 	});
 
 	defineStreamRoute(app, {

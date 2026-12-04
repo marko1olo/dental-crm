@@ -11,11 +11,20 @@
 
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
+import { imagingViewerSessionResponseSchema } from "@dental/shared";
+import { and, eq } from "drizzle-orm";
 import Fastify, { type FastifyInstance } from "fastify";
+import { createDefaultViewerSessionState } from "../../db/imaging/imagingViewerState.js";
+import * as schema from "../../db/schema.js";
 import { registerStudiesRoutes } from "../../routes/imaging/modules/studiesRegistration.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { STAFF_TOKEN_HEADER } from "../../security/identity.js";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
 
 process.env.NODE_ENV = "test";
 process.env.DENTE_CLINICAL_ALLOW_UNGUARDED_READS = "1";
@@ -24,11 +33,11 @@ delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
 
 const TEST_ORG_ID = "4a3420d1-6ffb-4459-bd8f-7f7087f5e191";
 
-function createAuthHeaders(): Record<string, string> {
+function createAuthHeaders(organizationId = TEST_ORG_ID): Record<string, string> {
 	const token = signToken(
 		{
 			userId: "11111111-1111-1111-1111-111111111111",
-			organizationId: TEST_ORG_ID,
+			organizationId,
 			role: "doctor",
 		},
 		authTokenSecret(),
@@ -36,7 +45,7 @@ function createAuthHeaders(): Record<string, string> {
 	return {
 		[STAFF_TOKEN_HEADER]: token,
 		authorization: `Bearer ${token}`,
-		"x-organization-id": TEST_ORG_ID,
+		"x-organization-id": organizationId,
 	};
 }
 
@@ -145,5 +154,100 @@ describe("Imaging Studies Binding & FDI Validation Suite", () => {
 		assert.equal(demoRes.statusCode, 200);
 		assert.equal(demoRes.headers["content-type"], "application/octet-stream");
 		assert.equal(demoRes.rawPayload.length, 512 * 512 * 2);
+	});
+});
+
+describe("Imaging Viewer Session GET/PUT (Real PostgreSQL 18)", () => {
+	const orgId = fixtureUuid("imagingStudiesBindingAndFdi", 1);
+	const patientId = fixtureUuid("imagingStudiesBindingAndFdi", 2);
+	const studyId = fixtureUuid("imagingStudiesBindingAndFdi", 3);
+	let app: FastifyInstance;
+
+	before(async () => {
+		await purgeFixtureOrganizations([orgId]);
+		await withFixtureTenant(orgId, async (tx) => {
+			await tx.insert(schema.organizations).values({
+				id: orgId,
+				name: "Клиника проверки сессии снимка",
+			});
+			await tx.insert(schema.patients).values({
+				id: patientId,
+				organizationId: orgId,
+				fullName: "Снимков Просмотр Тестович",
+			});
+			await tx.insert(schema.imagingStudies).values({
+				id: studyId,
+				organizationId: orgId,
+				patientId,
+				kind: "opg",
+				title: "OPG Read-Only Viewer Session Test",
+				status: "available",
+				capturedAt: new Date(),
+				sourceKind: "manual_upload",
+				sourceName: "OPG Sensor",
+			});
+		});
+		app = Fastify();
+		await registerStudiesRoutes(app);
+		await app.ready();
+	});
+
+	after(async () => {
+		await app.close();
+		await purgeFixtureOrganizations([orgId]);
+	});
+
+	it("6. GET /api/imaging/studies/:id/viewer-session returns 200 default state without INSERT inside READ ONLY TX, and PUT persists state", async () => {
+		const headers = createAuthHeaders(orgId);
+
+		const getInitialRes = await app.inject({
+			method: "GET",
+			url: `/api/imaging/studies/${studyId}/viewer-session`,
+			headers,
+		});
+		assert.equal(getInitialRes.statusCode, 200, getInitialRes.body);
+		const parsedInitial = imagingViewerSessionResponseSchema.parse(getInitialRes.json());
+		assert.equal(parsedInitial.session.studyId, studyId);
+		assert.equal(parsedInitial.session.patientId, patientId);
+		assert.deepEqual(parsedInitial.session.state, createDefaultViewerSessionState());
+
+		await withFixtureTenant(orgId, async (tx) => {
+			const rows = await tx
+				.select({ id: schema.imagingViewerSessions.id })
+				.from(schema.imagingViewerSessions)
+				.where(
+					and(
+						eq(schema.imagingViewerSessions.organizationId, orgId),
+						eq(schema.imagingViewerSessions.studyId, studyId),
+					),
+				);
+			assert.equal(rows.length, 0, "GET must stay read-only and never INSERT a viewer session");
+		});
+
+		const putRes = await app.inject({
+			method: "PUT",
+			url: `/api/imaging/studies/${studyId}/viewer-session`,
+			headers,
+			payload: {
+				patientId,
+				state: {
+					...createDefaultViewerSessionState(),
+					zoom: 1.75,
+					brightness: 1.2,
+				},
+				annotations: [],
+			},
+		});
+		assert.equal(putRes.statusCode, 200, putRes.body);
+
+		const getSavedRes = await app.inject({
+			method: "GET",
+			url: `/api/imaging/studies/${studyId}/viewer-session`,
+			headers,
+		});
+		assert.equal(getSavedRes.statusCode, 200, getSavedRes.body);
+		const parsedSaved = imagingViewerSessionResponseSchema.parse(getSavedRes.json());
+		assert.equal(parsedSaved.session.state.zoom, 1.75);
+		assert.equal(parsedSaved.session.state.brightness, 1.2);
 	});
 });

@@ -3,7 +3,8 @@ import {
 	isValidUuid,
 } from "@dental/shared";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import type { TenantTxRunner, VerifiedPrincipal } from "../../core/routeFactories.js";
+import type { VerifiedPrincipal } from "../../core/routeFactories.js";
+import type { TenantDb } from "../../db/rls.js";
 import {
 	VisitWorkOrderError,
 	VisitWorkOrderService,
@@ -16,7 +17,7 @@ const UUID_PATTERN =
 export async function handleApplyPlanItemsToVisit(
 	principal: VerifiedPrincipal | null,
 	organizationId: string,
-	runWriteTx: TenantTxRunner,
+	tx: TenantDb,
 	request: FastifyRequest,
 	reply: FastifyReply,
 ) {
@@ -55,31 +56,12 @@ export async function handleApplyPlanItemsToVisit(
 		reply.header("Idempotency-Key", idempotencyKey);
 	}
 
-	try {
-		const result = await runWriteTx(() =>
-			VisitWorkOrderService.applyPlanItemsToVisit({
-				organizationId,
-				visitId,
-				planId: parsed.data.planId,
-				itemIds: parsed.data.itemIds,
-				actorUserId: principal?.userId ?? null,
-			}),
-		);
-
-		return result;
-	} catch (error) {
-		if (error instanceof VisitWorkOrderError) {
-			reply.code(error.statusCode);
-			return { error: error.code, message: error.message };
-		}
-		request.log.error(
-			error,
-			"Непредвиденная ошибка переноса позиций плана лечения в наряд приёма",
-		);
-		reply.code(500);
-		return {
-			error: "InternalServerError",
-			message: "Не удалось перенести позиции плана лечения в наряд приёма.",
-		};
-	}
+	return VisitWorkOrderService.applyPlanItemsToVisit({
+		organizationId,
+		visitId,
+		planId: parsed.data.planId,
+		itemIds: parsed.data.itemIds,
+		actorUserId: principal?.userId ?? null,
+		tx,
+	});
 }

@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { isValidUuid } from "@dental/shared";
-import { defineStreamRoute, defineTenantQuery } from "../../core/routeFactories.js";
+import { defineTenantMutation, defineTenantQuery } from "../../core/routeFactories.js";
 import { onTenantTxCommit } from "../../db/rls.js";
 import { appointments, visits } from "../../db/schema.js";
 import { openVisitForAppointmentInDb } from "../../db/visitsQuery.js";
@@ -100,13 +100,18 @@ export function registerVisitOpenRoutes(app: FastifyInstance) {
 			},
 		});
 
-		defineStreamRoute(scope, {
+		defineTenantMutation(scope, {
 			method: "POST",
 			path: "/api/appointments/:appointmentId/visit",
 			permission: "clinical.write",
+			idempotency: "optional_header",
 			authOptions: VISIT_OPEN_AUTH_OPTIONS,
-			handler: async ({ organizationId: orgId, runWriteTx, request, reply }) => {
-				const parsedParams = appointmentIdParamsSchema.safeParse(request.params ?? {});
+			onHandlerError: (error, reply) => {
+				sendVisitOpenError(error, reply);
+				return true;
+			},
+			handler: async ({ organizationId: orgId, tx, req, reply }) => {
+				const parsedParams = appointmentIdParamsSchema.safeParse(req.params ?? {});
 
 				if (!parsedParams.success) {
 					reply.code(400);
@@ -118,7 +123,7 @@ export function registerVisitOpenRoutes(app: FastifyInstance) {
 				}
 				const trimmedAppointmentId = parsedParams.data.appointmentId;
 
-				const idempotencyKey = extractVisitOpenIdempotencyKey(request);
+				const idempotencyKey = extractVisitOpenIdempotencyKey(req);
 				if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 					reply.code(400);
 					return {
@@ -132,45 +137,37 @@ export function registerVisitOpenRoutes(app: FastifyInstance) {
 					reply.header("Idempotency-Key", idempotencyKey);
 				}
 
-				try {
-					const responsePayload = await runWriteTx(async (tx) => {
-						const res = await openVisitForAppointmentInDb(orgId, trimmedAppointmentId, tx);
-						await tx
-							.update(appointments)
-							.set({ status: "in_treatment" })
-							.where(
-								and(
-									eq(appointments.id, trimmedAppointmentId),
-									eq(appointments.organizationId, orgId),
-								),
-							);
+				const res = await openVisitForAppointmentInDb(orgId, trimmedAppointmentId, tx);
+				await tx
+					.update(appointments)
+					.set({ status: "in_treatment" })
+					.where(
+						and(
+							eq(appointments.id, trimmedAppointmentId),
+							eq(appointments.organizationId, orgId),
+						),
+					);
 
-						const responseBody = {
-							success: true,
-							created: res.created,
-							visit: res.visit,
-						};
-						const responseCode = res.created ? 201 : 200;
+				const responseBody = {
+					success: true,
+					created: res.created,
+					visit: res.visit,
+				};
+				const responseCode = res.created ? 201 : 200;
 
-						onTenantTxCommit(() => {
-							wsBroker.broadcastToOrganization(orgId, {
-								type: "APPOINTMENT_UPDATED",
-								payload: {
-									appointmentId: trimmedAppointmentId,
-									visitId: res.visit.id,
-									status: "in_treatment",
-								},
-							});
-						});
-
-						return { responseBody, responseCode };
+				onTenantTxCommit(() => {
+					wsBroker.broadcastToOrganization(orgId, {
+						type: "APPOINTMENT_UPDATED",
+						payload: {
+							appointmentId: trimmedAppointmentId,
+							visitId: res.visit.id,
+							status: "in_treatment",
+						},
 					});
+				});
 
-					reply.code(responsePayload.responseCode);
-					return responsePayload.responseBody;
-				} catch (error) {
-					return sendVisitOpenError(error, reply);
-				}
+				reply.code(responseCode);
+				return responseBody;
 			},
 		});
 	});

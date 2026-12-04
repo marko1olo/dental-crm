@@ -6,8 +6,9 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { and, asc, eq, sql } from "drizzle-orm";
 import {
 	defineStreamRoute,
+	defineTenantMutation,
 	defineTenantQuery,
-	type TenantTxRunner,
+	type TenantMutationContext,
 } from "../../core/routeFactories.js";
 import { patients } from "../../db/schema.js";
 import {
@@ -85,19 +86,20 @@ export function patientArchiveRowsBlockBooking(
 }
 
 export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/patients/:patientId/administrative-profile",
 		permission: "patients.write",
+		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
-		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) => {
-			const patientId = readPatientRouteParam(request.params, "patientId");
+		handler: async ({ organizationId: orgId, tx, req, reply }) => {
+			const patientId = readPatientRouteParam(req.params, "patientId");
 			if (!patientId || !PATIENT_ID_UUID_PATTERN.test(patientId)) {
 				return sendPatientRouteValidationError(reply);
 			}
 			const input = parsePatientPayload(
 				updatePatientAdministrativeProfileSchema,
-				request.body,
+				req.body,
 			);
 			if (!input) {
 				return reply.code(400).send({
@@ -127,64 +129,53 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 			}
 
 			try {
-				const txResult = await runWriteTx(async (tx) => {
-					const existingPatient = await getPatientByIdFromDb(
-						orgId,
-						patientId,
-						tx,
-					);
-					if (!existingPatient) return { kind: "not_found" as const };
-					const rawProfile = existingPatient.administrativeProfile;
-					const existingProfile =
-						typeof rawProfile === "object" && rawProfile !== null && !Array.isArray(rawProfile)
-							? rawProfile
-							: {};
-					const mergedProfile = { ...existingProfile, ...input };
+				const existingPatient = await getPatientByIdFromDb(
+					orgId,
+					patientId,
+					tx,
+				);
+				if (!existingPatient) return sendPatientNotFound(reply);
+				const rawProfile = existingPatient.administrativeProfile;
+				const existingProfile =
+					typeof rawProfile === "object" && rawProfile !== null && !Array.isArray(rawProfile)
+						? rawProfile
+						: {};
+				const mergedProfile = { ...existingProfile, ...input };
 
-					if (hasIncompleteRepresentativeIdentity(mergedProfile)) {
-						return { kind: "incomplete_representative" as const };
-					}
-
-					const isAnonProfile =
-						mergedProfile.isAnonymous === true ||
-						Boolean(existingPatient.fullName?.startsWith("UUID_ANON")) ||
-						Boolean(existingPatient.fullName?.toLowerCase().includes("аноним"));
-					const rawPolicy = Reflect.get(mergedProfile, "insurancePolicyNumber");
-					const policyProfile =
-						typeof rawPolicy === "string"
-							? rawPolicy.trim()
-							: "";
-					if (isAnonProfile && policyProfile.length > 0) {
-						return { kind: "anon_policy" as const };
-					}
-
-					const patient = await updatePatientAdministrativeProfileInDb(
-						orgId,
-						patientId,
-						mergedProfile,
-						tx,
-					);
-					if (!patient) return { kind: "not_found" as const };
-					return { kind: "ok" as const, patient };
-				});
-
-				if (txResult.kind === "not_found") return sendPatientNotFound(reply);
-				if (txResult.kind === "incomplete_representative") {
+				if (hasIncompleteRepresentativeIdentity(mergedProfile)) {
 					return reply.code(400).send({
 						error: "PatientValidationError",
 						message: patientRepresentativeValidationMessage,
 					});
 				}
-				if (txResult.kind === "anon_policy") {
+
+				const isAnonProfile =
+					mergedProfile.isAnonymous === true ||
+					Boolean(existingPatient.fullName?.startsWith("UUID_ANON")) ||
+					Boolean(existingPatient.fullName?.toLowerCase().includes("аноним"));
+				const rawPolicy = Reflect.get(mergedProfile, "insurancePolicyNumber");
+				const policyProfile =
+					typeof rawPolicy === "string"
+						? rawPolicy.trim()
+						: "";
+				if (isAnonProfile && policyProfile.length > 0) {
 					return reply.code(422).send({
 						error: "PatientValidationError",
 						message:
 							"Привязка полиса ОМС к анонимной карте не допускается. Для использования полиса ОМС требуется деанонимизация пациента с указанием паспортных данных и СНИЛС.",
 					});
 				}
-				return patientSchema.parse(txResult.patient);
+
+				const patient = await updatePatientAdministrativeProfileInDb(
+					orgId,
+					patientId,
+					mergedProfile,
+					tx,
+				);
+				if (!patient) return sendPatientNotFound(reply);
+				return patientSchema.parse(patient);
 			} catch (e: unknown) {
-				request.log.error(
+				req.log.error(
 					{ err: e },
 					"[Patients] Ошибка обновления профиля пациента",
 				);
@@ -252,22 +243,17 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 
 	const handleArchiveStatus = async ({
 		organizationId: orgId,
-		runWriteTx,
-		request,
+		tx,
+		req,
 		reply,
-	}: {
-		organizationId: string;
-		runWriteTx: TenantTxRunner;
-		request: FastifyRequest;
-		reply: FastifyReply;
-	}) => {
-		const patientId = readPatientRouteParam(request.params, "patientId");
+	}: TenantMutationContext) => {
+		const patientId = readPatientRouteParam(req.params, "patientId");
 		if (!patientId || !PATIENT_ID_UUID_PATTERN.test(patientId)) {
 			return sendPatientRouteValidationError(reply);
 		}
 
 		const parsedBody = patientArchiveStatusBodySchema.safeParse(
-			request.body ?? {},
+			req.body ?? {},
 		);
 		if (
 			!parsedBody.success ||
@@ -287,58 +273,52 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 				setPatientArchiveStatusInDb,
 			} = await import("../../db/patientArchiveReasonsAndBlacklistsQuery.js");
 
-			const txResult = await runWriteTx(async (tx) => {
-				await tx.execute(
-					sql`SELECT pg_advisory_xact_lock(hashtext(${`${orgId}:patient_archive_status:${patientId}`}))`,
-				);
-				const [patient] = await tx
-					.select({ id: patients.id, fullName: patients.fullName })
-					.from(patients)
-					.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
-					.orderBy(asc(patients.id))
-					.for("update")
-					.limit(1);
+			await tx.execute(
+				sql`SELECT pg_advisory_xact_lock(hashtext(${`${orgId}:patient_archive_status:${patientId}`}))`,
+			);
+			const [patient] = await tx
+				.select({ id: patients.id, fullName: patients.fullName })
+				.from(patients)
+				.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)))
+				.orderBy(asc(patients.id))
+				.for("update")
+				.limit(1);
 
-				if (!patient) return { kind: "not_found" as const };
-
-				const rowsBefore = selectPatientArchiveRows(
-					await getPatientArchiveReasonsAndBlacklistsFromDb(orgId, patientId, tx),
-					patientId,
-					patient.fullName,
-				);
-				if (patientArchiveRowsBlockBooking(rowsBefore) === requestedBlacklisted) {
-					if (!requestedBlacklisted) {
-						await tx
-							.update(patients)
-							.set({ status: "active", updatedAt: new Date() })
-							.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)));
-					}
-					return { kind: "ok" as const };
-				}
-
-				await setPatientArchiveStatusInDb(
-					orgId,
-					patientId,
-					requestedBlacklisted,
-					patient.fullName,
-					tx,
-				);
-
-				const rowsAfter = selectPatientArchiveRows(
-					await getPatientArchiveReasonsAndBlacklistsFromDb(orgId, patientId, tx),
-					patientId,
-					patient.fullName,
-				);
-				if (patientArchiveRowsBlockBooking(rowsAfter) !== requestedBlacklisted) {
-					return { kind: "not_saved" as const };
-				}
-				return { kind: "ok" as const };
-			});
-
-			if (txResult.kind === "not_found") {
+			if (!patient) {
 				return sendPatientNotFound(reply);
 			}
-			if (txResult.kind === "not_saved") {
+
+			const rowsBefore = selectPatientArchiveRows(
+				await getPatientArchiveReasonsAndBlacklistsFromDb(orgId, patientId, tx),
+				patientId,
+				patient.fullName,
+			);
+			if (patientArchiveRowsBlockBooking(rowsBefore) === requestedBlacklisted) {
+				if (!requestedBlacklisted) {
+					await tx
+						.update(patients)
+						.set({ status: "active", updatedAt: new Date() })
+						.where(and(eq(patients.id, patientId), eq(patients.organizationId, orgId)));
+				}
+				return reply
+					.status(200)
+					.send({ success: true, isBlacklisted: requestedBlacklisted });
+			}
+
+			await setPatientArchiveStatusInDb(
+				orgId,
+				patientId,
+				requestedBlacklisted,
+				patient.fullName,
+				tx,
+			);
+
+			const rowsAfter = selectPatientArchiveRows(
+				await getPatientArchiveReasonsAndBlacklistsFromDb(orgId, patientId, tx),
+				patientId,
+				patient.fullName,
+			);
+			if (patientArchiveRowsBlockBooking(rowsAfter) !== requestedBlacklisted) {
 				return reply.code(500).send({
 					error: "PatientArchiveStatusNotSaved",
 					message: requestedBlacklisted
@@ -351,7 +331,7 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 				.status(200)
 				.send({ success: true, isBlacklisted: requestedBlacklisted });
 		} catch (e: unknown) {
-			request.log.error(
+			req.log.error(
 				{ err: e },
 				"[Patients] Ошибка сохранения запрета записи",
 			);
@@ -363,27 +343,30 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 		}
 	};
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/archive-status",
 		permission: "patients.write",
+		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
 		handler: handleArchiveStatus,
 	});
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/patients/:patientId/archive-status",
 		permission: "patients.write",
+		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
 		handler: handleArchiveStatus,
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/archive",
 		permission: "patients.write",
+		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
-		handler: async ({ principal, organizationId: orgId, request, reply }) => {
+		handler: async ({ principal, organizationId: orgId, tx, req, reply }) => {
 		if (!principal?.userId) {
 			return reply.code(401).send({
 				error: "StaffAuthRequired",
@@ -412,12 +395,12 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 			});
 		}
 
-		const patientId = readPatientRouteParam(request.params, "patientId");
+		const patientId = readPatientRouteParam(req.params, "patientId");
 		if (!patientId || !PATIENT_ID_UUID_PATTERN.test(patientId)) {
 			return sendPatientRouteValidationError(reply);
 		}
 
-		const parsedBody = patientArchiveBodySchema.safeParse(request.body ?? {});
+		const parsedBody = patientArchiveBodySchema.safeParse(req.body ?? {});
 		if (!parsedBody.success) {
 			return reply.code(400).send({
 				error: "ValidationError",
@@ -449,6 +432,7 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 					blacklistReason: blacklistReason ?? undefined,
 					notes: notes ?? undefined,
 					actorUserId: userId ?? null,
+					tx,
 				},
 			);
 
@@ -459,7 +443,7 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 				reasonName: result.reasonName,
 			});
 		} catch (e: unknown) {
-			request.log.error({ err: e }, "[Patients] Ошибка при архивации пациента");
+			req.log.error({ err: e }, "[Patients] Ошибка при архивации пациента");
 			return reply.code(500).send({
 				error: "PatientArchiveError",
 				message:
@@ -489,30 +473,17 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 		},
 	});
 
-	const adminMutationSchema = {
-		description: "Patient administrative mutation with mandatory RFC 9562 Idempotency-Key and organizationId tenant isolation",
-		headers: {
-			type: "object",
-			properties: {
-				"idempotency-key": { type: "string" },
-				"x-idempotency-key": { type: "string" },
-				organizationid: { type: "string" },
-				"x-organization-id": { type: "string" },
-			},
-		},
-	};
-
 	/**
 	 * POST /api/patients/:patientId/unarchive
 	 * Восстановление пациента из архива (разархивация).
 	 */
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "POST",
 		path: "/api/patients/:patientId/unarchive",
 		permission: "patients.write",
+		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
-		schema: adminMutationSchema,
-		handler: async ({ principal, organizationId: orgId, request, reply }) => {
+		handler: async ({ principal, organizationId: orgId, tx, req, reply }) => {
 		if (!principal?.userId) {
 			return reply.code(401).send({
 				error: "StaffAuthRequired",
@@ -542,7 +513,7 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 			});
 		}
 
-		const patientId = readPatientRouteParam(request.params, "patientId");
+		const patientId = readPatientRouteParam(req.params, "patientId");
 		if (!patientId || !PATIENT_ID_UUID_PATTERN.test(patientId)) {
 			return sendPatientRouteValidationError(reply);
 		}
@@ -550,7 +521,7 @@ export function registerPatientAdministrativeRoutes(app: FastifyInstance) {
 		const { PatientArchiveReasonService } = await import(
 			"../../services/patients/PatientArchiveReasonService.js"
 		);
-		await PatientArchiveReasonService.unarchivePatient(orgId, patientId);
+		await PatientArchiveReasonService.unarchivePatient(orgId, patientId, tx);
 		return reply.send({ success: true });
 		},
 	});

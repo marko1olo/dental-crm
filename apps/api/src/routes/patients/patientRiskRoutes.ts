@@ -5,7 +5,7 @@
 
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import { defineTenantQuery } from "../../core/routeFactories.js";
 import { computePatientNoShowRisk } from "../../db/patientNoShowRiskQuery.js";
 import {
 	PATIENT_CLINIC_AUTH_OPTIONS,
@@ -21,18 +21,22 @@ const predictNoShowSchema = z
 	.strict();
 
 export function registerPatientRiskRoutes(app: FastifyInstance) {
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "POST",
 		path: "/api/ai/predict-no-show",
 		permission: "patients.read",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
-		handler: async ({ organizationId: orgId, request, reply }) => {
-			const parsed = predictNoShowSchema.safeParse(request.body);
+		handler: async ({ organizationId: orgId, tx, req, reply }) => {
+			const parsed = predictNoShowSchema.safeParse(req.body);
 			if (!parsed.success) {
 				return sendPatientRouteValidationError(reply);
 			}
 
-			const outcome = await computePatientNoShowRisk(orgId, parsed.data.patientId);
+			const outcome = await computePatientNoShowRisk(
+				orgId,
+				parsed.data.patientId,
+				tx,
+			);
 
 			if (outcome.kind === "patient_not_found") {
 				return sendPatientNotFound(reply);

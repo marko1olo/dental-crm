@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { type TenantDb, withTenantCtx } from "../../../db/rls.js";
+import { type TenantDb, withTenantReadCtx } from "../../../db/rls.js";
 import { communicationTemplates } from "../../../db/schema.js";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { calculateSmsSegments, checkChannelLimits } from "./channelLimits.js";
@@ -222,7 +222,7 @@ export async function renderTemplateAsync(
 		if (tx) {
 			await loadData(tx);
 		} else {
-			await withTenantCtx(organizationId, loadData);
+			await withTenantReadCtx(organizationId, loadData);
 		}
 	}
 

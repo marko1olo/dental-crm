@@ -5,7 +5,11 @@ import {
 } from "@dental/shared";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { sql } from "drizzle-orm";
-import { defineStreamRoute } from "../../core/routeFactories.js";
+import {
+	defineStreamRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
 import type { TenantDb } from "../../db/rls.js";
 import {
 	createPatientSafeInDb,
@@ -57,14 +61,14 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 	// Регистрация суб-маршрутов клинических записей медицинской карты приёма
 	registerPatientRecordsRoutes(app);
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/patients",
 		permission: "patients.read",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
-		handler: async ({ principal, organizationId: orgId, runReadTx, request, reply }) => {
-		const rawSearch = readQueryField(request.query, "search");
-		const rawQ = readQueryField(request.query, "q");
+		handler: async ({ principal, organizationId: orgId, tx, req, reply, afterRead }) => {
+		const rawSearch = readQueryField(req.query, "search");
+		const rawQ = readQueryField(req.query, "q");
 		const searchRaw = (
 			typeof rawSearch === "string"
 				? rawSearch
@@ -92,7 +96,7 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 			}
 		}
 
-		const queryLimitVal = readQueryField(request.query, "limit");
+		const queryLimitVal = readQueryField(req.query, "limit");
 		const rawLimit =
 			queryLimitVal !== undefined
 				? Number.parseInt(String(queryLimitVal), 10)
@@ -103,8 +107,8 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 				: searchRaw
 					? 50
 					: undefined;
-		const cursorUpdatedAtVal = readQueryField(request.query, "cursorUpdatedAt");
-		const cursorIdVal = readQueryField(request.query, "cursorId");
+		const cursorUpdatedAtVal = readQueryField(req.query, "cursorUpdatedAt");
+		const cursorIdVal = readQueryField(req.query, "cursorId");
 		let updatedAtCursor: { updatedAt: Date; id: string } | undefined;
 		if (cursorUpdatedAtVal !== undefined || cursorIdVal !== undefined) {
 			if (
@@ -130,9 +134,9 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 			};
 		}
 
-		const sortByVal = readQueryField(request.query, "sortBy");
-		const envelopeVal = readQueryField(request.query, "envelope");
-		const paginatedVal = readQueryField(request.query, "paginated");
+		const sortByVal = readQueryField(req.query, "sortBy");
+		const envelopeVal = readQueryField(req.query, "envelope");
+		const paginatedVal = readQueryField(req.query, "paginated");
 		const wantsEnvelope =
 			envelopeVal === true ||
 			envelopeVal === "true" ||
@@ -143,7 +147,7 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 				? "updatedAt"
 				: undefined;
 
-		const queryCursorVal = readQueryField(request.query, "cursor");
+		const queryCursorVal = readQueryField(req.query, "cursor");
 		const parsedCursor =
 			typeof queryCursorVal === "string"
 				? decodeTimestampIdCursor(queryCursorVal)
@@ -151,24 +155,22 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 		const cursor = parsedCursor
 			? { createdAt: parsedCursor.ts, id: parsedCursor.id }
 			: undefined;
-		const includeMergedVal = readQueryField(request.query, "includeMerged");
+		const includeMergedVal = readQueryField(req.query, "includeMerged");
 		const fetchLimit = limit !== undefined ? limit + 1 : undefined;
 
 		try {
-			let dbPatients = await runReadTx((tx) =>
-				getPatientsFromDb(
-					orgId,
-					{
-						includeMerged:
-							includeMergedVal === true || includeMergedVal === "true",
-						search: searchRaw || undefined,
-						limit: fetchLimit,
-						cursor,
-						updatedAtCursor,
-						sortBy,
-					},
-					tx,
-				),
+			let dbPatients = await getPatientsFromDb(
+				orgId,
+				{
+					includeMerged:
+						includeMergedVal === true || includeMergedVal === "true",
+					search: searchRaw || undefined,
+					limit: fetchLimit,
+					cursor,
+					updatedAtCursor,
+					sortBy,
+				},
+				tx,
 			);
 
 			if (searchRaw) {
@@ -189,7 +191,7 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 				}
 			}
 
-			if (shouldStripMedicalData(request)) {
+			if (shouldStripMedicalData(req)) {
 				const stripped = stripDiagnosisPayload(pagePatients);
 				const items = stripped.map((patient) => patientSchema.parse(patient));
 				return wantsEnvelope
@@ -197,11 +199,14 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 					: items;
 			}
 
-			await auditMedicalAccessFromRequest(request, {
-				organizationId: orgId,
-				action: "VIEW_PATIENT_LIST",
-				diagnosis: "Реестр пациентов клиники (152-ФЗ)",
-				metadata: { count: pagePatients.length },
+			const auditedCount = pagePatients.length;
+			afterRead(async () => {
+				await auditMedicalAccessFromRequest(req, {
+					organizationId: orgId,
+					action: "VIEW_PATIENT_LIST",
+					diagnosis: "Реестр пациентов клиники (152-ФЗ)",
+					metadata: { count: auditedCount },
+				});
 			});
 
 			const items = pagePatients.map((patient) => patientSchema.parse(patient));
@@ -209,7 +214,7 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 				? { ok: true, items, hasMore, nextCursorUpdatedAt, nextCursorId }
 				: items;
 		} catch (e) {
-			request.log.error({ err: e }, "[Patients] Error fetching from DB");
+			req.log.error({ err: e }, "[Patients] Error fetching from DB");
 			return reply.code(500).send({
 				error: "DatabaseError",
 				message:
@@ -219,13 +224,13 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 		},
 	});
 
-	defineStreamRoute(app, {
+	defineTenantQuery(app, {
 		method: "GET",
 		path: "/api/patients/:patientId",
 		permission: "patients.read",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
-		handler: async ({ principal, organizationId: orgId, runReadTx, request, reply }) => {
-		const rawPatientId = readPatientRouteParam(request.params, "patientId");
+		handler: async ({ principal, organizationId: orgId, tx, req, reply, afterRead }) => {
+		const rawPatientId = readPatientRouteParam(req.params, "patientId");
 		if (
 			!rawPatientId ||
 			!PATIENT_ID_UUID_PATTERN.test(rawPatientId.trim())
@@ -235,9 +240,7 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 		const patientId = rawPatientId.trim();
 
 		try {
-			const patient = await runReadTx((tx) =>
-				getPatientByIdFromDb(orgId, patientId, tx),
-			);
+			const patient = await getPatientByIdFromDb(orgId, patientId, tx);
 			if (!patient) {
 				return sendPatientNotFound(reply);
 			}
@@ -250,9 +253,9 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 				authenticatedRole === "system" ||
 				authenticatedRole === "owner" ||
 				authenticatedRole === "admin";
-			const headerUserRole = readHeaderString(request.headers, "x-user-role");
-			const headerStaffRole = readHeaderString(request.headers, "x-staff-role");
-			const headerClinicalRole = readHeaderString(request.headers, "x-clinical-role");
+			const headerUserRole = readHeaderString(req.headers, "x-user-role");
+			const headerStaffRole = readHeaderString(req.headers, "x-staff-role");
+			const headerClinicalRole = readHeaderString(req.headers, "x-clinical-role");
 			const staffRole = (isSuperAdmin ? (headerUserRole ?? headerStaffRole) : null) ?? authenticatedRole;
 
 			if (staffRole) {
@@ -262,21 +265,25 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 						(isSuperAdmin ? headerClinicalRole : null),
 					canSignMedicalRecords:
 						principal?.canSignMedicalRecords ??
-						(isSuperAdmin && request.headers["x-can-sign-medical-records"] === "true"),
+						(isSuperAdmin && req.headers["x-can-sign-medical-records"] === "true"),
 				});
 
 				if (evalAccess.hasClinicalAccess) {
-					await auditMedicalAccessFromRequest(request, {
-						organizationId: orgId,
-						patientId,
-						action: "VIEW_PATIENT_MEDICAL_RECORD",
+					afterRead(async () => {
+						await auditMedicalAccessFromRequest(req, {
+							organizationId: orgId,
+							patientId,
+							action: "VIEW_PATIENT_MEDICAL_RECORD",
+						});
 					});
 				} else {
-					await auditMedicalAccessFromRequest(request, {
-						organizationId: orgId,
-						patientId,
-						action: "DIAGNOSIS_ACCESS_STRIPPED",
-						diagnosis: "Врачебная тайна скрыта согласно 152-ФЗ",
+					afterRead(async () => {
+						await auditMedicalAccessFromRequest(req, {
+							organizationId: orgId,
+							patientId,
+							action: "DIAGNOSIS_ACCESS_STRIPPED",
+							diagnosis: "Врачебная тайна скрыта согласно 152-ФЗ",
+						});
 					});
 				}
 			}
@@ -289,16 +296,18 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 								(isSuperAdmin ? headerClinicalRole : null),
 							canSignMedicalRecords:
 								principal?.canSignMedicalRecords ??
-								(isSuperAdmin && request.headers["x-can-sign-medical-records"] === "true"),
+								(isSuperAdmin && req.headers["x-can-sign-medical-records"] === "true"),
 						})
 					: { hasClinicalAccess: false, reason: "Анонимный запрос без роли медработника" };
 
 				if (!evalAccess.hasClinicalAccess) {
-					await auditMedicalAccessFromRequest(request, {
-						organizationId: orgId,
-						patientId,
-						action: "ACCESS_DENIED_ARCHIVED_PATIENT",
-						diagnosis: "Попытка извлечения медицинской карты архивированного пациента неклиническим персоналом (152-ФЗ / 323-ФЗ ст. 13)",
+					afterRead(async () => {
+						await auditMedicalAccessFromRequest(req, {
+							organizationId: orgId,
+							patientId,
+							action: "ACCESS_DENIED_ARCHIVED_PATIENT",
+							diagnosis: "Попытка извлечения медицинской карты архивированного пациента неклиническим персоналом (152-ФЗ / 323-ФЗ ст. 13)",
+						});
 					});
 					return reply.code(403).send({
 						error: "PermissionDenied",
@@ -309,14 +318,14 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 				}
 			}
 
-			if (shouldStripMedicalData(request)) {
+			if (shouldStripMedicalData(req)) {
 				const stripped = stripDiagnosisPayload(patient);
 				return reply.send(patientSchema.parse(stripped));
 			}
 
 			return reply.send(patientSchema.parse(patient));
 		} catch (e) {
-			request.log.error({ err: e }, "[Patients] Error fetching patient by ID");
+			req.log.error({ err: e }, "[Patients] Error fetching patient by ID");
 			return reply.code(500).send({
 				error: "DatabaseError",
 				message: "Не удалось загрузить данные карточки пациента.",
@@ -427,12 +436,12 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 
 	const handlePatientUpdate = async ({
 		organizationId: orgId,
-		runWriteTx,
+		tx,
 		request,
 		reply,
 	}: {
 		organizationId: string;
-		runWriteTx: <T>(fn: (tx: TenantDb) => Promise<T>) => Promise<T>;
+		tx: TenantDb;
 		request: FastifyRequest;
 		reply: FastifyReply;
 	}) => {
@@ -496,8 +505,7 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 						: null,
 			};
 
-			const txResult = await runWriteTx(async (tx) => {
-				const phoneDigits = (input.phone ?? "").replace(/\D/g, "");
+			const phoneDigits = (input.phone ?? "").replace(/\D/g, "");
 				const phoneKey = phoneDigits.length >= 10 ? phoneDigits.slice(-10) : "";
 				const snilsDigits = String(inputWithSnils.snils ?? "").replace(/\D/g, "");
 				const normalizedName = canonicalizeHomoglyphs(input.fullName ?? "")
@@ -531,25 +539,49 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 					sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', ${orgId}::text, 'patient', ${targetPatientId}::text)))`,
 				);
 
-				if (expectedUpdatedAtMs !== null) {
-					const currentPatient = await getPatientByIdFromDb(
-						orgId,
-						targetPatientId,
-						tx,
-					);
-					if (!currentPatient) {
-						return { kind: "not_found" as const };
-					}
+			let txResult:
+				| { kind: "conflict"; serverEntity: ReturnType<typeof patientSchema.parse>; serverUpdatedAt: string }
+				| { kind: "duplicate"; duplicate: PatientDuplicateResult }
+				| { kind: "not_found" }
+				| { kind: "ok"; patient: NonNullable<Awaited<ReturnType<typeof updatePatientInDb>>> };
+
+			if (expectedUpdatedAtMs !== null) {
+				const currentPatient = await getPatientByIdFromDb(
+					orgId,
+					targetPatientId,
+					tx,
+				);
+				if (!currentPatient) {
+					txResult = { kind: "not_found" };
+				} else {
 					const currentMs = Date.parse(currentPatient.updatedAt);
 					if (Number.isFinite(currentMs) && currentMs !== expectedUpdatedAtMs) {
-						return {
-							kind: "conflict" as const,
+						txResult = {
+							kind: "conflict",
 							serverEntity: patientSchema.parse(currentPatient),
 							serverUpdatedAt: currentPatient.updatedAt,
 						};
+					} else {
+						const candidatePatients = await queryPatientDuplicateCandidates(
+							orgId,
+							inputWithSnils,
+							tx,
+							targetPatientId,
+						);
+						const duplicate = findPatientDuplicate(
+							candidatePatients,
+							inputWithSnils,
+							targetPatientId,
+						);
+						if (duplicate) {
+							txResult = { kind: "duplicate", duplicate };
+						} else {
+							const patient = await updatePatientInDb(orgId, targetPatientId, input, tx);
+							txResult = patient ? { kind: "ok", patient } : { kind: "not_found" };
+						}
 					}
 				}
-
+			} else {
 				const candidatePatients = await queryPatientDuplicateCandidates(
 					orgId,
 					inputWithSnils,
@@ -562,15 +594,12 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 					targetPatientId,
 				);
 				if (duplicate) {
-					return { kind: "duplicate" as const, duplicate };
+					txResult = { kind: "duplicate", duplicate };
+				} else {
+					const patient = await updatePatientInDb(orgId, targetPatientId, input, tx);
+					txResult = patient ? { kind: "ok", patient } : { kind: "not_found" };
 				}
-
-				const patient = await updatePatientInDb(orgId, targetPatientId, input, tx);
-				if (!patient) {
-					return { kind: "not_found" as const };
-				}
-				return { kind: "ok" as const, patient };
-			});
+			}
 
 			if (txResult.kind === "conflict") {
 				return reply.code(409).send({
@@ -611,21 +640,23 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 		}
 	};
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PUT",
 		path: "/api/patients/:patientId",
 		permission: "patients.write",
+		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
-		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) =>
-			handlePatientUpdate({ organizationId: orgId ?? "", runWriteTx, request, reply }),
+		handler: async ({ organizationId: orgId, tx, req, reply }) =>
+			handlePatientUpdate({ organizationId: orgId ?? "", tx, request: req, reply }),
 	});
 
-	defineStreamRoute(app, {
+	defineTenantMutation(app, {
 		method: "PATCH",
 		path: "/api/patients/:patientId",
 		permission: "patients.write",
+		idempotency: "optional_header",
 		authOptions: PATIENT_CLINIC_AUTH_OPTIONS,
-		handler: async ({ organizationId: orgId, runWriteTx, request, reply }) =>
-			handlePatientUpdate({ organizationId: orgId ?? "", runWriteTx, request, reply }),
+		handler: async ({ organizationId: orgId, tx, req, reply }) =>
+			handlePatientUpdate({ organizationId: orgId ?? "", tx, request: req, reply }),
 	});
 }

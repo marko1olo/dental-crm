@@ -2,9 +2,54 @@ import { randomUUID } from "node:crypto";
 import type { ImagingStudy, ImagingViewerSession, SaveImagingViewerSessionRequest } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import { db, type TenantDb } from "../client.js";
-import { withTenantCtx } from "../rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../rls.js";
 import { imagingViewerSessions } from "../schema.js";
 import { createDefaultViewerSessionState, mapViewerSessionRecord } from "./imagingViewerState.js";
+
+/**
+ * Read-only lookup of a DICOM/X-ray viewer session. When no customized session
+ * has been persisted yet, returns a deterministic default state in memory
+ * without executing INSERT inside READ ONLY transactions.
+ */
+export async function getImagingViewerSessionOrDefault(
+	organizationId: string,
+	study: ImagingStudy,
+	targetDb: TenantDb = db,
+): Promise<ImagingViewerSession> {
+	const runRead = async (tx: TenantDb): Promise<ImagingViewerSession> => {
+		const [session] = await tx
+			.select()
+			.from(imagingViewerSessions)
+			.where(
+				and(
+					eq(imagingViewerSessions.organizationId, organizationId),
+					eq(imagingViewerSessions.studyId, study.id),
+				),
+			)
+			.limit(1);
+
+		if (session) return mapViewerSessionRecord(session);
+
+		const nowIso = new Date().toISOString();
+		return {
+			id: study.id,
+			organizationId,
+			studyId: study.id,
+			patientId: study.patientId,
+			visitId: null,
+			state: createDefaultViewerSessionState(),
+			annotations: [],
+			clientSavedAt: null,
+			serverSavedAt: nowIso,
+			createdAt: nowIso,
+			updatedAt: nowIso,
+			warnings: [],
+		};
+	};
+
+	if (targetDb !== db) return runRead(targetDb);
+	return withTenantReadCtx(organizationId, async (tx) => runRead(tx));
+}
 
 export async function getOrCreateImagingViewerSession(
 	organizationId: string,
@@ -43,7 +88,7 @@ export async function getOrCreateImagingViewerSession(
 	};
 
 	if (targetDb !== db) return runOp(targetDb);
-	return withTenantCtx(organizationId, async (tx) => runOp(tx));
+	return withTenantWriteCtx(organizationId, async (tx) => runOp(tx));
 }
 
 export async function saveImagingViewerSession(
@@ -111,5 +156,5 @@ export async function saveImagingViewerSession(
 	};
 
 	if (targetDb !== db) return runSave(targetDb);
-	return withTenantCtx(organizationId, async (tx) => runSave(tx));
+	return withTenantWriteCtx(organizationId, async (tx) => runSave(tx));
 }
