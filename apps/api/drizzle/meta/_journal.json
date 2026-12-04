@@ -526,6 +526,13 @@
       "when": 1787400140000,
       "tag": "0284_crm_leads_kopecks_and_appointment_id",
       "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1787500140000,
+      "tag": "0318_v3_b2_dental_lab_b2b_exchange",
+      "breakpoints": true
     }
   ]
 }

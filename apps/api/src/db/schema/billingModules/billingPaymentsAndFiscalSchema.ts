@@ -20,7 +20,7 @@ import {
 	paymentMethod,
 	paymentStatus,
 } from "../_common.js";
-import { organizations, users } from "../auth.js";
+import { clinics, organizations, users } from "../auth.js";
 import { visits } from "../clinical.js";
 import {
 	accountingPeriods,
@@ -37,6 +37,9 @@ export const payments = pgTable(
 		organizationId: uuid("organization_id")
 			.notNull()
 			.references(() => organizations.id),
+		clinicId: uuid("clinic_id").references(() => clinics.id, {
+			onDelete: "set null",
+		}),
 		patientId: uuid("patient_id")
 			.notNull()
 			.references(() => patients.id),

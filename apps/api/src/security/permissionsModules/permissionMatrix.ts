@@ -284,6 +284,16 @@ export const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
 		"system.secrets.read",
 		"system.secrets.write",
 	],
+
+	// Оператор единого колл-центра сети: расписание филиалов и запись без доступа к врачебной тайне и финансам
+	network_callcenter: [
+		"schedule.read",
+		"schedule.write",
+		"patients.read",
+		"patients.write",
+		"communications.read",
+		"communications.write",
+	],
 };
 
 /**

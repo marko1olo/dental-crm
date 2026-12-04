@@ -290,6 +290,7 @@ export function registerBootstrapRoutes(app: FastifyInstance): void {
 						(Boolean(orgFlags.hasMultipleChairs) || clinicRows.length > 1),
 					multiBranch:
 						clinicMode === "network_clinic" || clinicRows.length > 1,
+					hasMultiBranchNetwork: clinicRows.length > 1,
 					hasAssistants: !isSoloDoctor,
 					hasCurators:
 						!isSoloDoctor &&

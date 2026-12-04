@@ -7,6 +7,7 @@ export type PublicRouteIndexKind =
 	| "budget_token"
 	| "warranty_certificate"
 	| "lab_order_token"
+	| "lab_partner_token"
 	| "appointment_action_code"
 	| "photo_bridge_session"
 	| "patient_id"

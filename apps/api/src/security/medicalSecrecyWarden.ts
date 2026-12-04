@@ -152,6 +152,7 @@ export const EXPLICIT_NON_CLINICAL_ROLES: ReadonlySet<string> = new Set([
 	"finance",
 	"bookkeeper",
 	"call_center",
+	"network_callcenter",
 	"curator",
 ]);
 
@@ -336,7 +337,8 @@ export function shouldStripMedicalData(request: FastifyRequest): boolean {
 			normalizedRole === "receptionist" ||
 			normalizedRole === "accountant" ||
 			normalizedRole === "finance" ||
-			normalizedRole === "call_center")
+			normalizedRole === "call_center" ||
+			normalizedRole === "network_callcenter")
 	) {
 		return true;
 	}
@@ -530,6 +532,8 @@ function isOperationalBillingOrScheduleRequest(request: FastifyRequest): boolean
 		urlPath.startsWith("/api/contracts") ||
 		urlPath.startsWith("/api/appointments") ||
 		urlPath.startsWith("/api/schedule") ||
+		urlPath.startsWith("/api/network/schedule") ||
+		urlPath.startsWith("/api/network/pricelist") ||
 		urlPath.startsWith("/api/export/pricelist")
 	);
 }

@@ -1,0 +1,466 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { Readable, Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import {
+	LAB_CAD_FORMAT_VALUES,
+	LAB_REVISION_STAGE_VALUES,
+	type LabCadFormat,
+	type LabRevisionStage,
+} from "@dental/shared";
+import { and, asc, desc, eq, isNotNull, max } from "drizzle-orm";
+import { recordAuditEventInDb } from "../../db/auditQuery.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { labOrderRevisions, labOrders } from "../../db/schema.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import { LabExchangeDomainError } from "./labExchangeErrors.js";
+
+const cadLog = createApiLogger("labCadStreamService");
+
+export const CAD_STREAM_CHUNK_BYTES = 64 * 1024;
+export const MAX_CAD_STREAM_BYTES = 250 * 1024 * 1024;
+
+const ALLOWED_CAD_FORMAT_SET = new Set<string>(LAB_CAD_FORMAT_VALUES);
+const ALLOWED_STAGE_SET = new Set<string>(LAB_REVISION_STAGE_VALUES);
+const SAFE_UUID_RE =
+	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const CAD_MIME_BY_FORMAT: Record<LabCadFormat, string> = {
+	stl: "model/stl",
+	ply: "model/ply",
+	obj: "model/obj",
+	dcm: "application/dicom",
+	zip: "application/zip",
+};
+
+function getCadStorageRoot(overrideRoot?: string | undefined): string {
+	return path.resolve(
+		overrideRoot ??
+			process.env.DENTE_LAB_CAD_DIR ??
+			path.join(process.cwd(), ".data", "lab_exchange_cad"),
+	);
+}
+
+function sanitizeCadFileName(rawName: string | undefined): {
+	safeFileName: string;
+	format: LabCadFormat;
+} {
+	const base = path.basename((rawName ?? "model.stl").trim());
+	const clean = base.replace(/[^a-zA-Z0-9._-]/g, "_");
+	const dotIdx = clean.lastIndexOf(".");
+	if (dotIdx <= 0 || dotIdx === clean.length - 1) {
+		throw new LabExchangeDomainError(
+			400,
+			"InvalidCadFile",
+			"Имя CAD-файла должно содержать допустимое расширение (.stl, .ply, .obj, .dcm, .zip).",
+		);
+	}
+	const ext = clean.slice(dotIdx + 1).toLowerCase();
+	if (!ALLOWED_CAD_FORMAT_SET.has(ext)) {
+		throw new LabExchangeDomainError(
+			400,
+			"InvalidCadFile",
+			`Неподдерживаемый формат CAD-файла .${ext}. Разрешены: stl, ply, obj, dcm, zip.`,
+		);
+	}
+	return {
+		safeFileName: clean.slice(0, 140),
+		format: ext as LabCadFormat,
+	};
+}
+
+function resolveCadPathInJail(
+	storageKey: string,
+	overrideRoot?: string | undefined,
+): string {
+	const normalized = storageKey.replace(/\\/g, "/").trim();
+	if (
+		!normalized ||
+		normalized.includes("..") ||
+		normalized.startsWith("/") ||
+		!/^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}_[a-zA-Z0-9._-]+$/i.test(
+			normalized,
+		)
+	) {
+		throw new LabExchangeDomainError(
+			400,
+			"InvalidCadFile",
+			"Некорректный ключ CAD-файла.",
+		);
+	}
+	const root = getCadStorageRoot(overrideRoot);
+	const resolved = path.resolve(root, normalized);
+	if (!resolved.startsWith(root + path.sep)) {
+		throw new LabExchangeDomainError(
+			403,
+			"InvalidCadFile",
+			"Доступ за пределы каталога CAD запрещён.",
+		);
+	}
+	return resolved;
+}
+
+export interface StreamCadUploadInput {
+	organizationId: string;
+	orderId: string;
+	partnerFilterId: string | null;
+	actorKind: "clinic_staff" | "lab_partner";
+	actorId: string | null;
+	fileName?: string | undefined;
+	stage?: string | undefined;
+	comment?: string | undefined;
+	sourceStream: Readable;
+	storageRootDir?: string | undefined;
+}
+
+export interface StreamCadUploadResult {
+	revisionId: string;
+	revisionNumber: number;
+	cadFileAssetId: string;
+	cadStorageKey: string;
+	cadFileName: string;
+	cadFileFormat: LabCadFormat;
+	cadFileSizeBytes: number;
+	cadSha256: string;
+}
+
+export async function streamCadUploadToOrder(
+	input: StreamCadUploadInput,
+): Promise<StreamCadUploadResult> {
+	if (!SAFE_UUID_RE.test(input.organizationId) || !SAFE_UUID_RE.test(input.orderId)) {
+		throw new LabExchangeDomainError(
+			400,
+			"BadRequest",
+			"Некорректный идентификатор клиники или наряда.",
+		);
+	}
+
+	const stageValue: LabRevisionStage =
+		input.stage && ALLOWED_STAGE_SET.has(input.stage)
+			? (input.stage as LabRevisionStage)
+			: "initial";
+	const { safeFileName, format } = sanitizeCadFileName(input.fileName);
+
+	// 1. Короткая READ ONLY транзакция проверки доступа до потоковой записи на диск
+	await withTenantReadCtx(input.organizationId, async (tx) => {
+		const conditions = [
+			eq(labOrders.organizationId, input.organizationId),
+			eq(labOrders.id, input.orderId),
+		];
+		if (input.partnerFilterId) {
+			conditions.push(eq(labOrders.labPartnerId, input.partnerFilterId));
+		}
+		const [order] = await tx
+			.select({ id: labOrders.id, status: labOrders.status })
+			.from(labOrders)
+			.where(and(...conditions))
+			.limit(1);
+
+		if (!order) {
+			throw new LabExchangeDomainError(
+				404,
+				"LabOrderNotFound",
+				"Наряд-заказ не найден или недоступен для партнёра.",
+			);
+		}
+		if (order.status === "completed" || order.status === "cancelled") {
+			throw new LabExchangeDomainError(
+				409,
+				"InvalidStageTransition",
+				"Нельзя загружать CAD-файл в закрытый или отменённый наряд.",
+			);
+		}
+	});
+
+	// 2. Потоковая запись 64 KiB чанками с SHA-256 вне PG-транзакции (без Buffer.concat и readFileSync)
+	const assetId = crypto.randomUUID();
+	const storageKey = `${input.organizationId}/${input.orderId}/${assetId}_${safeFileName}`;
+	const destinationPath = resolveCadPathInJail(storageKey, input.storageRootDir);
+	const tempPath = `${destinationPath}.part_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
+
+	await fs.promises.mkdir(path.dirname(destinationPath), { recursive: true });
+
+	const hash = crypto.createHash("sha256");
+	let bytesWritten = 0;
+
+	const sha256AndLimitTransform = new Transform({
+		highWaterMark: CAD_STREAM_CHUNK_BYTES,
+		transform(chunk: Buffer, _encoding, callback) {
+			bytesWritten += chunk.length;
+			if (bytesWritten > MAX_CAD_STREAM_BYTES) {
+				callback(
+					new LabExchangeDomainError(
+						413,
+						"CadFileTooLarge",
+						`Размер CAD-файла превышает лимит ${MAX_CAD_STREAM_BYTES} байт.`,
+					),
+				);
+				return;
+			}
+			hash.update(chunk);
+			callback(null, chunk);
+		},
+	});
+
+	const writeStream = fs.createWriteStream(tempPath, {
+		highWaterMark: CAD_STREAM_CHUNK_BYTES,
+	});
+
+	try {
+		await pipeline(input.sourceStream, sha256AndLimitTransform, writeStream);
+		if (bytesWritten === 0) {
+			throw new LabExchangeDomainError(
+				400,
+				"InvalidCadFile",
+				"Передан пустой CAD-файл.",
+			);
+		}
+		await fs.promises.rename(tempPath, destinationPath);
+	} catch (err: unknown) {
+		try {
+			await fs.promises.unlink(tempPath);
+		} catch (unlinkErr: unknown) {
+			cadLog.warn(
+				{ err: safeLogError(unlinkErr), tempPath },
+				"Failed to remove partial CAD temp file after upload failure",
+			);
+		}
+		throw err;
+	}
+
+	const sha256Hex = hash.digest("hex");
+
+	// 3. Короткая WRITE транзакция фиксации метаданных CAD-ревизии в PG18
+	try {
+		const revision = await withTenantWriteCtx(
+			input.organizationId,
+			async (tx) => {
+				const conditions = [
+					eq(labOrders.organizationId, input.organizationId),
+					eq(labOrders.id, input.orderId),
+				];
+				if (input.partnerFilterId) {
+					conditions.push(eq(labOrders.labPartnerId, input.partnerFilterId));
+				}
+
+				const [order] = await tx
+					.select({ id: labOrders.id, labPartnerId: labOrders.labPartnerId })
+					.from(labOrders)
+					.where(and(...conditions))
+					.orderBy(asc(labOrders.id))
+					.for("update");
+
+				if (!order) {
+					throw new LabExchangeDomainError(
+						404,
+						"LabOrderNotFound",
+						"Наряд-заказ не найден.",
+					);
+				}
+
+				const [revStats] = await tx
+					.select({ maxRev: max(labOrderRevisions.revisionNumber) })
+					.from(labOrderRevisions)
+					.where(
+						and(
+							eq(labOrderRevisions.organizationId, input.organizationId),
+							eq(labOrderRevisions.labOrderId, input.orderId),
+						),
+					);
+
+				const nextRevisionNumber = (revStats?.maxRev ?? 0) + 1;
+				const [inserted] = await tx
+					.insert(labOrderRevisions)
+					.values({
+						organizationId: input.organizationId,
+						labOrderId: input.orderId,
+						labPartnerId: order.labPartnerId ?? input.partnerFilterId ?? null,
+						revisionNumber: nextRevisionNumber,
+						stage: stageValue,
+						faultParty: "none",
+						deltaCostKopecks: 0,
+						cadFileAssetId: assetId,
+						cadStorageKey: storageKey,
+						cadFileName: safeFileName,
+						cadFileFormat: format,
+						cadFileSizeBytes: bytesWritten,
+						cadSha256: sha256Hex,
+						comment: input.comment ?? null,
+						actorKind: input.actorKind,
+						actorId: input.actorId,
+					})
+					.returning();
+
+				if (!inserted) {
+					throw new LabExchangeDomainError(
+						500,
+						"BadRequest",
+						"Не удалось записать CAD-ревизию в базу данных.",
+					);
+				}
+
+				await tx
+					.update(labOrders)
+					.set({ updatedAt: new Date() })
+					.where(
+						and(
+							eq(labOrders.organizationId, input.organizationId),
+							eq(labOrders.id, input.orderId),
+						),
+					);
+
+				await recordAuditEventInDb(
+					input.organizationId,
+					{
+						entityType: "lab_order_cad_stream",
+						entityId: assetId,
+						action: "upload",
+						actorUserId:
+							input.actorKind === "clinic_staff" ? input.actorId : null,
+						reason: `${safeFileName}:${bytesWritten}:${sha256Hex.slice(0, 12)}`,
+					},
+					tx,
+				);
+
+				return inserted;
+			},
+		);
+
+		return {
+			revisionId: revision.id,
+			revisionNumber: revision.revisionNumber,
+			cadFileAssetId: assetId,
+			cadStorageKey: storageKey,
+			cadFileName: safeFileName,
+			cadFileFormat: format,
+			cadFileSizeBytes: bytesWritten,
+			cadSha256: sha256Hex,
+		};
+	} catch (dbErr: unknown) {
+		try {
+			await fs.promises.unlink(destinationPath);
+		} catch (cleanupErr: unknown) {
+			cadLog.warn(
+				{ err: safeLogError(cleanupErr), destinationPath },
+				"Failed to rollback CAD file on disk after DB write failure",
+			);
+		}
+		throw dbErr;
+	}
+}
+
+export interface StreamCadDownloadResult {
+	stream: Readable;
+	fileName: string;
+	mimeType: string;
+	sizeBytes: number;
+	sha256: string;
+	cadFileAssetId: string;
+}
+
+export async function openCadDownloadStream(input: {
+	organizationId: string;
+	orderId: string;
+	partnerFilterId: string | null;
+	assetId?: string | undefined;
+	storageRootDir?: string | undefined;
+}): Promise<StreamCadDownloadResult> {
+	if (!SAFE_UUID_RE.test(input.organizationId) || !SAFE_UUID_RE.test(input.orderId)) {
+		throw new LabExchangeDomainError(
+			400,
+			"BadRequest",
+			"Некорректный идентификатор клиники или наряда.",
+		);
+	}
+
+	const metadata = await withTenantReadCtx(input.organizationId, async (tx) => {
+		const orderConditions = [
+			eq(labOrders.organizationId, input.organizationId),
+			eq(labOrders.id, input.orderId),
+		];
+		if (input.partnerFilterId) {
+			orderConditions.push(eq(labOrders.labPartnerId, input.partnerFilterId));
+		}
+
+		const [order] = await tx
+			.select({ id: labOrders.id })
+			.from(labOrders)
+			.where(and(...orderConditions))
+			.limit(1);
+
+		if (!order) {
+			throw new LabExchangeDomainError(
+				404,
+				"LabOrderNotFound",
+				"Наряд-заказ не найден или недоступен для партнёра.",
+			);
+		}
+
+		const revConditions = [
+			eq(labOrderRevisions.organizationId, input.organizationId),
+			eq(labOrderRevisions.labOrderId, input.orderId),
+			isNotNull(labOrderRevisions.cadStorageKey),
+		];
+		if (input.assetId) {
+			revConditions.push(eq(labOrderRevisions.cadFileAssetId, input.assetId));
+		}
+
+		const [rev] = await tx
+			.select({
+				cadFileAssetId: labOrderRevisions.cadFileAssetId,
+				cadStorageKey: labOrderRevisions.cadStorageKey,
+				cadFileName: labOrderRevisions.cadFileName,
+				cadFileFormat: labOrderRevisions.cadFileFormat,
+				cadFileSizeBytes: labOrderRevisions.cadFileSizeBytes,
+				cadSha256: labOrderRevisions.cadSha256,
+			})
+			.from(labOrderRevisions)
+			.where(and(...revConditions))
+			.orderBy(desc(labOrderRevisions.revisionNumber))
+			.limit(1);
+
+		if (!rev || !rev.cadStorageKey || !rev.cadFileAssetId) {
+			throw new LabExchangeDomainError(
+				404,
+				"CadFileNotFound",
+				"CAD-файл для этого наряда ещё не загружен.",
+			);
+		}
+
+		return rev;
+	});
+
+	const resolvedPath = resolveCadPathInJail(
+		metadata.cadStorageKey ?? "",
+		input.storageRootDir,
+	);
+	let statResult: fs.Stats;
+	try {
+		statResult = await fs.promises.stat(resolvedPath);
+	} catch (err: unknown) {
+		cadLog.warn(
+			{ err: safeLogError(err), resolvedPath },
+			"CAD file missing from disk storage",
+		);
+		throw new LabExchangeDomainError(
+			404,
+			"CadFileNotFound",
+			"Файл CAD не найден на диске.",
+		);
+	}
+
+	const format = (metadata.cadFileFormat ?? "stl") as LabCadFormat;
+	const mimeType = CAD_MIME_BY_FORMAT[format] ?? "application/octet-stream";
+
+	return {
+		stream: fs.createReadStream(resolvedPath, {
+			highWaterMark: CAD_STREAM_CHUNK_BYTES,
+		}),
+		fileName: metadata.cadFileName ?? "scan.stl",
+		mimeType,
+		sizeBytes: statResult.size,
+		sha256: metadata.cadSha256 ?? "",
+		cadFileAssetId: metadata.cadFileAssetId ?? "",
+	};
+}

@@ -333,4 +333,6 @@ export {
 export * from "./navigation/workspaceRoutes.js";
 export * from "./settings/index.js";
 export * from "./licensing/index.js";
+export * from "./network/networkContracts.js";
+export * from "./labExchange/index.js";
 

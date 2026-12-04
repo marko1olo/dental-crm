@@ -10,7 +10,7 @@ import {
 	timestamp,
 	uuid,
 } from "drizzle-orm/pg-core";
-import { organizations } from "../auth.js";
+import { clinics, organizations } from "../auth.js";
 
 /**
  * inventoryItems — Карточки номенклатуры склада (материалы, медикаменты, инструменты).
@@ -99,6 +99,9 @@ export const warehouses = pgTable(
 		organizationId: uuid("organization_id")
 			.notNull()
 			.references(() => organizations.id),
+		clinicId: uuid("clinic_id").references(() => clinics.id, {
+			onDelete: "set null",
+		}),
 		name: text("name").notNull(), // "Основной склад", "Кабинет №1 (Терапия)"
 		code: text("code"), // "1", "MAIN", "CAB-01"
 		mdlpId: text("mdlp_id"), // Идентификатор места деятельности МДЛП (14 цифр)

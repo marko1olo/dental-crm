@@ -120,6 +120,8 @@ import { registerYandexCalendarRoutes } from "../routes/yandexCalendar.js";
 import { registerWarrantyRoutes } from "../routes/warranty/index.js";
 import { registerShiftRoutes } from "../routes/shifts/index.js";
 import { registerLicensingRoutes } from "../routes/licensingRoutes.js";
+import { registerNetworkRoutes } from "../routes/network/index.js";
+import { registerLabExchangeRoutes } from "../routes/labExchange/index.js";
 import { registerPublicAssetsRoutes } from "../routes/publicAssetsRoutes.js";
 
 /**
@@ -318,4 +320,10 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 
 	// Потоковая отдача тяжёлых ONNX-моделей и демо-DICOM/RVG из apps/api/data/ (Волна F6)
 	await registerPublicAssetsRoutes(app);
+
+	// Multi-Branch Network & Franchise HQ (Волна V3-B1)
+	await registerNetworkRoutes(app);
+
+	// Digital Dental Lab B2B Exchange (Волна V3-B2, DDL 0318)
+	await registerLabExchangeRoutes(app);
 }

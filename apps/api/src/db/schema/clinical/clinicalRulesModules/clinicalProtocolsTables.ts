@@ -183,6 +183,13 @@ export const labOrders = pgTable(
 		isLockedInstalled: boolean("is_locked_installed").notNull().default(false),
 		installedAt: timestamp("installed_at", { withTimezone: true }),
 		paidFromCashOperationId: uuid("paid_from_cash_operation_id"),
+		/** Связь с B2B-партнёром ЗТЛ, приёмом-примеркой/фиксацией и актом сверки (Волна V3-B2, DDL 0318) */
+		labPartnerId: uuid("lab_partner_id"),
+		linkedAppointmentId: uuid("linked_appointment_id").references(
+			() => appointments.id,
+			{ onDelete: "set null" },
+		),
+		settledActId: uuid("settled_act_id"),
 		/** Временны́е метки жизненного цикла заказа для аудита. */
 		sentAt: timestamp("sent_at", { withTimezone: true }),
 		completedAt: timestamp("completed_at", { withTimezone: true }),
@@ -215,6 +222,17 @@ export const labOrders = pgTable(
 		),
 		doctorIdIdx: index("lab_orders_doctor_id_idx").on(t.doctorId),
 		laboratoryIdIdx: index("lab_orders_laboratory_id_idx").on(t.laboratoryId),
+		orgLabPartnerIdx: index("lab_orders_org_lab_partner_idx").on(
+			t.organizationId,
+			t.labPartnerId,
+		),
+		orgLinkedAppointmentIdx: index(
+			"lab_orders_org_linked_appointment_idx",
+		).on(t.organizationId, t.linkedAppointmentId),
+		orgSettledActIdx: index("lab_orders_org_settled_act_idx").on(
+			t.organizationId,
+			t.settledActId,
+		),
 		statusIdx: index("lab_orders_status_idx").on(t.organizationId, t.status),
 	}),
 );

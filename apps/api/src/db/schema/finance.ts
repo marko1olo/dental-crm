@@ -20,7 +20,7 @@ import {
 	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
-import { organizations, users } from "./auth.js";
+import { clinics, organizations, users } from "./auth.js";
 import { patientInvoices } from "./billingModules/billingInvoicesSchema.js";
 import { labOrders, treatmentPlans } from "./clinical.js";
 import { patients } from "./patients.js";
@@ -164,6 +164,9 @@ export const cashOperations = pgTable(
 		organizationId: uuid("organization_id")
 			.notNull()
 			.references(() => organizations.id),
+		clinicId: uuid("clinic_id").references(() => clinics.id, {
+			onDelete: "set null",
+		}),
 		cashBoxId: uuid("cash_box_id")
 			.notNull()
 			.references(() => cashBoxes.id),

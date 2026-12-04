@@ -6,6 +6,7 @@ export const bootstrapCapabilitiesSchema = z
 		isSoloDoctor: z.boolean(),
 		multiChair: z.boolean(),
 		multiBranch: z.boolean(),
+		hasMultiBranchNetwork: z.boolean().optional(),
 		hasAssistants: z.boolean(),
 		hasCurators: z.boolean(),
 		hasPayroll: z.boolean(),

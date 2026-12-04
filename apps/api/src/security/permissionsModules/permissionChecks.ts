@@ -161,6 +161,7 @@ const ROLE_LABELS: Record<string, string> = {
 	marketer: "маркетолог",
 	lab_technician: "зубной техник",
 	system_admin: "системный администратор",
+	network_callcenter: "оператор единого колл-центра",
 };
 
 /**

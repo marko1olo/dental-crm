@@ -32,3 +32,5 @@ export * from "./integrations/medflexSchema.js";
 export * from "./aiOps.js";
 export * from "./dmsClaimsRegistry.js";
 export * from "./licensing.js";
+export * from "./network.js";
+export * from "./labExchange.js";

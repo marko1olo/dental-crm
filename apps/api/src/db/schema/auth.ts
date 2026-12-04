@@ -84,6 +84,7 @@ export const clinics = pgTable(
 		address: text("address"),
 		phone: text("phone"),
 		timezone: text("timezone").notNull().default("Europe/Samara"),
+		legalInn: text("legal_inn"),
 		kpp: text("kpp"),
 		medicalLicenseAnnex: text("medical_license_annex"),
 		brandLogoUrl: text("brand_logo_url"),

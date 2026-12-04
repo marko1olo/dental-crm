@@ -10,7 +10,7 @@ import {
 	timestamp,
 	uuid,
 } from "drizzle-orm/pg-core";
-import { organizations, users } from "../auth.js";
+import { clinics, organizations, users } from "../auth.js";
 import { patients } from "../patients.js";
 import { visits } from "../clinical.js";
 import { treatmentPlans } from "../clinical/treatmentPlans/treatmentPlansTable.js";
@@ -23,6 +23,9 @@ export const patientInvoices = pgTable(
 		organizationId: uuid("organization_id")
 			.notNull()
 			.references(() => organizations.id),
+		clinicId: uuid("clinic_id").references(() => clinics.id, {
+			onDelete: "set null",
+		}),
 		patientId: uuid("patient_id")
 			.notNull()
 			.references(() => patients.id),
