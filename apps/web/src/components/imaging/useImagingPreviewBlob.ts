@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders.js";
 import { imagingStudyHasFile } from "./types";
 import type { ImagingStudy } from "./types";
 import { resolveStudyPreviewEndpoint } from "./studyPreviewResolver";
@@ -69,7 +70,7 @@ export function useImagingPreviewBlob({
 		const headers: Record<string, string> =
 			auth && typeof auth.denteClinicalReadHeaders === "function"
 				? auth.denteClinicalReadHeaders()
-				: {};
+				: denteClinicalReadHeaders();
 
 		setIsPreviewLoading(true);
 		setPreviewLoadError(false);

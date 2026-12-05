@@ -15,8 +15,8 @@ export const ImagingBrightnessContrastSliders: React.FC<ImagingBrightnessContras
 
 	return (
 		<div className="viewer-slider-grid flex flex-wrap sm:flex-nowrap items-center gap-3 w-full static pt-1 px-0.5">
-			<label className="text-xs font-medium text-[var(--ink-muted)] flex items-center gap-2 flex-1 min-w-[140px]">
-				<span className="shrink-0 font-semibold text-[var(--ink)]">Яркость:</span>
+			<label className="text-xs font-medium text-[#94a3b8] flex items-center gap-2 flex-1 min-w-[140px]">
+				<span className="shrink-0 font-semibold text-[#e2e8f0]">Яркость:</span>
 				<input
 					min="0.65"
 					max="1.45"
@@ -29,12 +29,12 @@ export const ImagingBrightnessContrastSliders: React.FC<ImagingBrightnessContras
 						setImagingViewerState((state) => ({ ...state, brightness: val }));
 					}}
 				/>
-				<span className="text-xs text-[var(--teal)] font-mono w-9 text-right font-bold">
+				<span className="text-xs text-[#5eead4] font-mono w-9 text-right font-bold">
 					{Math.round(brightness * 100)}%
 				</span>
 			</label>
-			<label className="text-xs font-medium text-[var(--ink-muted)] flex items-center gap-2 flex-1 min-w-[140px]">
-				<span className="shrink-0 font-semibold text-[var(--ink)]">Контраст:</span>
+			<label className="text-xs font-medium text-[#94a3b8] flex items-center gap-2 flex-1 min-w-[140px]">
+				<span className="shrink-0 font-semibold text-[#e2e8f0]">Контраст:</span>
 				<input
 					min="0.75"
 					max="1.85"
@@ -47,7 +47,7 @@ export const ImagingBrightnessContrastSliders: React.FC<ImagingBrightnessContras
 						setImagingViewerState((state) => ({ ...state, contrast: val }));
 					}}
 				/>
-				<span className="text-xs text-[var(--teal)] font-mono w-9 text-right font-bold">
+				<span className="text-xs text-[#5eead4] font-mono w-9 text-right font-bold">
 					{Math.round(contrast * 100)}%
 				</span>
 			</label>

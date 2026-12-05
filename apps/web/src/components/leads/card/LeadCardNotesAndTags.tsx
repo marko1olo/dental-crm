@@ -11,6 +11,33 @@ interface LeadCardNotesAndTagsProps {
 	lead: Lead;
 }
 
+const SERVICE_TAG_LABELS: Record<string, string> = {
+	bot_telegram: "Telegram",
+	bot_vk: "ВКонтакте",
+	bot_whatsapp: "WhatsApp",
+	bot_max: "MAX",
+};
+
+function formatLeadTagLabel(tag: string): string {
+	return SERVICE_TAG_LABELS[tag] ?? tag;
+}
+
+const RAW_CHANNEL_PREFIX_RE = /^(?:Диалог\s+)?(TELEGRAM|VK|WHATSAPP|MAX):[^:\s]+:\s*/i;
+const RAW_CHANNEL_NAMES: Record<string, string> = {
+	TELEGRAM: "Telegram",
+	VK: "ВКонтакте",
+	WHATSAPP: "WhatsApp",
+	MAX: "MAX",
+};
+
+function formatLeadNotesText(notes: string): string {
+	const match = notes.match(RAW_CHANNEL_PREFIX_RE);
+	if (!match) return notes;
+	const chKey = (match[1] ?? "").toUpperCase();
+	const humanChannel = RAW_CHANNEL_NAMES[chKey] ?? "Чат";
+	return `${humanChannel}: ${notes.slice(match[0].length)}`;
+}
+
 export const LeadCardNotesAndTags: React.FC<LeadCardNotesAndTagsProps> = ({ lead }) => {
 	return (
 		<>
@@ -22,9 +49,9 @@ export const LeadCardNotesAndTags: React.FC<LeadCardNotesAndTagsProps> = ({ lead
 							style={{
 								fontSize: 10.5,
 								fontWeight: 600,
-								background: "var(--teal-soft)",
-								color: "var(--teal-dark, var(--teal))",
-								border: "1px solid var(--teal)",
+								background: "var(--paper-soft)",
+								color: "var(--ink)",
+								border: "1px solid var(--line)",
 								padding: "1px 6px",
 								borderRadius: 4,
 								display: "inline-flex",
@@ -34,7 +61,7 @@ export const LeadCardNotesAndTags: React.FC<LeadCardNotesAndTagsProps> = ({ lead
 							title={`Желаемая услуга / направление: ${tag}`}
 						>
 							<Tag size={9} />
-							<span>Услуга: {tag}</span>
+							<span>Услуга: {formatLeadTagLabel(tag)}</span>
 						</span>
 					))}
 				</div>
@@ -44,28 +71,30 @@ export const LeadCardNotesAndTags: React.FC<LeadCardNotesAndTagsProps> = ({ lead
 				<div
 					style={{
 						display: "flex",
-						alignItems: "center",
+						alignItems: "flex-start",
 						gap: 5,
 						fontSize: 11.5,
-						color: "var(--muted)",
+						color: "var(--ink-muted, var(--muted))",
 						background: "var(--paper-soft)",
-						padding: "3px 7px",
+						padding: "4px 7px",
 						borderRadius: 6,
 						marginBottom: 6,
 						minWidth: 0,
 					}}
-					title={`Примечание: ${lead.notes}`}
+					title={`Примечание: ${formatLeadNotesText(lead.notes)}`}
 				>
-					<FileText size={11} className="shrink-0" style={{ color: "var(--teal)" }} />
+					<FileText size={11} className="shrink-0 mt-0.5 text-[var(--ink-muted,var(--muted))]" />
 					<span
 						style={{
+							display: "-webkit-box",
+							WebkitLineClamp: 2,
+							WebkitBoxOrient: "vertical",
 							overflow: "hidden",
-							textOverflow: "ellipsis",
-							whiteSpace: "nowrap",
+							lineHeight: 1.3,
 							minWidth: 0,
 						}}
 					>
-						{lead.notes}
+						{formatLeadNotesText(lead.notes)}
 					</span>
 				</div>
 			)}

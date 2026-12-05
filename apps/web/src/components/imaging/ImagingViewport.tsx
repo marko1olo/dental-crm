@@ -61,8 +61,9 @@ export function ImagingViewport({
 
 	return (
 		<div
-			className="imaging-viewer-stage min-h-[460px] max-h-[calc(100vh-220px)] flex-1 w-full flex flex-col bg-[var(--paper-deep,#090d16)] rounded-xl border border-[var(--line,#1e293b)] overflow-hidden"
-			style={{ position: "relative", minHeight: "460px" }}
+			className="imaging-viewer-stage min-h-[460px] max-h-[calc(100vh-220px)] flex-1 w-full flex flex-col bg-[#090d0c] text-[#f1f5f9] rounded-xl border border-[#1f2926] overflow-hidden"
+			data-radiology-darkroom="true"
+			style={{ position: "relative", minHeight: "460px", backgroundColor: "#090d0c" }}
 			onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
 			onDrop={handleDrop}
 			onWheel={handleWheel}

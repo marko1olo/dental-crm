@@ -4,7 +4,9 @@ import React from "react";
  * Mandate 8b (<= 120 lines)
  */
 
-import { DollarSign, Flame, TrendingUp } from "lucide-react";
+import { Flame, TrendingUp, Wallet } from "lucide-react";
+import { rublesToKopecks } from "@dental/shared";
+import { DenteMoney } from "../../ui/DenteMoney";
 import { resolveRomiToneColor } from "./funnelAnalyticsUtils";
 import type { FunnelSummaryMetrics } from "./types";
 
@@ -30,13 +32,14 @@ export function FunnelFinancialKpiCards({ summary }: { summary: FunnelSummaryMet
 		<>
 			<div style={cardStyle}>
 				<div style={titleStyle}>
-					<DollarSign size={13} color="var(--teal)" /> Выручка
+					<Wallet size={13} color="var(--teal)" /> Выручка
 				</div>
 				<div style={{ fontSize: 20, fontWeight: 700, color: "var(--ink)" }}>
-					{summary.totalRevenueRub.toLocaleString("ru-RU")} ₽
+					<DenteMoney kopecks={rublesToKopecks(summary.totalRevenueRub)} size="md" align="left" />
 				</div>
-				<div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>
-					Ср. чек: {summary.avgBillRub.toLocaleString("ru-RU")} ₽
+				<div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }} className="flex items-center gap-1">
+					<span>Ср. чек:</span>
+					<DenteMoney kopecks={rublesToKopecks(summary.avgBillRub)} size="xs" align="left" />
 				</div>
 			</div>
 
@@ -45,11 +48,13 @@ export function FunnelFinancialKpiCards({ summary }: { summary: FunnelSummaryMet
 					<TrendingUp size={13} color="var(--accent)" /> Стоимость привлечения (CAC)
 				</div>
 				<div style={{ fontSize: 20, fontWeight: 700, color: "var(--ink)" }}>
-					{summary.cacRub.toLocaleString("ru-RU")} ₽
+					<DenteMoney kopecks={rublesToKopecks(summary.cacRub)} size="md" align="left" />
 				</div>
-				<div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }}>
-					Заявка: {summary.cplRub.toLocaleString("ru-RU")} ₽ | Визит:{" "}
-					{summary.cpsRub.toLocaleString("ru-RU")} ₽
+				<div style={{ fontSize: 11, color: "var(--muted)", marginTop: 2 }} className="flex items-center gap-1 flex-wrap">
+					<span>Заявка:</span>
+					<DenteMoney kopecks={rublesToKopecks(summary.cplRub)} size="xs" align="left" />
+					<span>| Визит:</span>
+					<DenteMoney kopecks={rublesToKopecks(summary.cpsRub)} size="xs" align="left" />
 				</div>
 			</div>
 

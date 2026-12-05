@@ -1,6 +1,7 @@
 import { Calendar, ChevronRight } from "lucide-react";
 import React from "react";
 import { formatShortDate } from "../../../AppHelpers.js";
+import { ImagingStudyThumbnail } from "../../imaging/ImagingStudyThumbnail.js";
 import type { ImagingStudy } from "../../imaging/types.js";
 import { DenteButton } from "../../ui";
 
@@ -63,11 +64,7 @@ export const MobileStudiesListItems: React.FC<MobileStudiesListItemsProps> = ({
 						<div className="flex items-center gap-3 min-w-0 flex-1">
 							<div className="w-12 h-12 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] overflow-hidden shrink-0 flex items-center justify-center">
 								{study.previewUrl ? (
-									<img
-										src={study.previewUrl}
-										alt=""
-										className="w-full h-full object-cover"
-									/>
+									<ImagingStudyThumbnail study={study} fillContainer />
 								) : (
 									<span className="text-[10px] font-bold text-[var(--primary)]">
 										{study.kind.slice(0, 3)}

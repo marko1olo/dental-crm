@@ -35,43 +35,52 @@ export function RvgSensorVectorVisualizer({
 		? RVG_KIND_LABELS[study.kind] || kindLabels?.[study.kind] || "Прицельный снимок RVG"
 		: "Прицельный снимок RVG";
 
-	const studyMeta = study as Record<string, unknown> | undefined;
-	const resolution = studyMeta?.resolutionLpMm ? `Разрешение: ${studyMeta.resolutionLpMm} lp/mm` : null;
-	const exposure = studyMeta?.kvp && studyMeta?.exposureSeconds ? `${studyMeta.kvp} kV · ${studyMeta.exposureSeconds} s` : null;
-	const dose = studyMeta?.doseUsv ? `${studyMeta.doseUsv} µSv` : null;
+	const readMetaString = (key: "kvp" | "exposureSeconds" | "doseUsv" | "resolutionLpMm"): string | null => {
+		if (!study || typeof study !== "object" || !(key in study)) return null;
+		const val = Reflect.get(study, key);
+		return typeof val === "string" || typeof val === "number" ? String(val) : null;
+	};
+	const resolutionLpMm = readMetaString("resolutionLpMm");
+	const kvp = readMetaString("kvp");
+	const exposureSeconds = readMetaString("exposureSeconds");
+	const doseUsv = readMetaString("doseUsv");
+	const resolution = resolutionLpMm ? `Разрешение: ${resolutionLpMm} lp/mm` : null;
+	const exposure = kvp && exposureSeconds ? `${kvp} kV · ${exposureSeconds} s` : null;
+	const dose = doseUsv ? `${doseUsv} µSv` : null;
 	const hasAcquisitionMetadata = Boolean(resolution || exposure || dose);
 
 	return (
 		<div
-			className="rvg-sensor-visualizer rvg-clean-previewer w-full h-full flex flex-col items-center justify-center p-4 sm:p-6 select-none"
-			style={{ ...viewerStyle, minHeight: "240px", backgroundColor: "var(--paper)", color: "var(--ink)" }}
+			className="rvg-sensor-visualizer rvg-clean-previewer w-full h-full flex flex-col items-center justify-center p-4 sm:p-6 select-none bg-[#090d0c] text-[#f1f5f9]"
+			data-radiology-darkroom="true"
+			style={{ ...viewerStyle, minHeight: "240px", backgroundColor: "#090d0c", color: "#f1f5f9" }}
 		>
 			<div
 				className="w-full max-w-md p-5 sm:p-6 rounded-xl border border-dashed flex flex-col items-center text-center gap-3 transition-colors shadow-xs"
-				style={{ borderColor: "var(--line)", background: "var(--paper-soft)" }}
+				style={{ borderColor: "#24302c", background: "#111715" }}
 			>
-				<div className="w-12 h-12 rounded-xl flex items-center justify-center bg-teal-500/10 text-teal-500 border border-teal-500/20 shadow-inner">
+				<div className="w-12 h-12 rounded-xl flex items-center justify-center bg-teal-500/15 text-[#14b8a6] border border-teal-500/25 shadow-inner">
 					<UploadCloud className="w-6 h-6" />
 				</div>
 				<div className="flex flex-col gap-1">
 					<div className="flex items-center justify-center gap-2">
-						<h3 className="text-sm font-bold text-[var(--ink)]">{kindName}</h3>
+						<h3 className="text-sm font-bold text-[#f1f5f9]">{kindName}</h3>
 						{toothLabel && (
-							<span className="px-2 py-0.5 rounded text-xs font-mono font-bold bg-teal-500/20 text-teal-300 border border-teal-500/30">
+							<span className="px-2 py-0.5 rounded text-xs font-mono font-bold bg-[#0d9488]/20 text-[#5eead4] border border-[#0d9488]/40">
 								{toothLabel}
 							</span>
 						)}
 					</div>
-					<p className="text-xs text-[var(--muted)]">
+					<p className="text-xs text-[#94a3b8]">
 						{hasFile ? "Исследование готово к разбору" : "Файл визиографа или DICOM еще не прикреплен к карточке"}
 					</p>
 				</div>
 
 				{hasAcquisitionMetadata && (
-					<div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-[11px] font-mono text-[var(--muted)]">
-						{resolution && <span className="px-2 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)]">{resolution}</span>}
-						{exposure && <span className="px-2 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)]">{exposure}</span>}
-						{dose && <span className="px-2 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)]" title="Дозовая нагрузка">{dose}</span>}
+					<div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-[11px] font-mono text-[#94a3b8]">
+						{resolution && <span className="px-2 py-0.5 rounded bg-[#090d0c] border border-[#24302c]">{resolution}</span>}
+						{exposure && <span className="px-2 py-0.5 rounded bg-[#090d0c] border border-[#24302c]">{exposure}</span>}
+						{dose && <span className="px-2 py-0.5 rounded bg-[#090d0c] border border-[#24302c]" title="Дозовая нагрузка">{dose}</span>}
 					</div>
 				)}
 

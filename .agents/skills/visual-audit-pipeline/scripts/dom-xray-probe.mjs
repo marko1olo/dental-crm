@@ -422,7 +422,12 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 			const rect = el.getBoundingClientRect();
 			if (rect.width * rect.height <= 2500) continue;
 
-			if (lum > 205 && darkModeWhiteBlobs.length < 15) {
+			const isPrintPaperSheet = Boolean(
+				el.closest(
+					".print-paper-sheet, [data-preserve-white='true'], [data-paper-sheet], .pro-a4-page-sheet, .pro-a4-physical-sheet",
+				),
+			);
+			if (lum > 205 && !isPrintPaperSheet && darkModeWhiteBlobs.length < 15) {
 				darkModeWhiteBlobs.push({
 					backgroundColor: style.backgroundColor,
 					luminance: Math.round(lum),

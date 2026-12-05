@@ -19,12 +19,12 @@ export const ImagingToothVisitGroup: React.FC<ImagingToothVisitGroupProps> = ({
 
 	return (
 		<div className="flex items-center gap-1.5 shrink-0 flex-wrap">
-			<div className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] px-2.5 h-8 shadow-2xs text-xs shrink-0">
-				<span className="text-xs font-medium text-[var(--ink-muted)] shrink-0">Зуб:</span>
+			<div className="inline-flex items-center gap-1.5 rounded-xl border border-[#26332f] bg-[#141c19] px-2.5 h-8 shadow-2xs text-xs shrink-0">
+				<span className="text-xs font-medium text-[#94a3b8] shrink-0">Зуб:</span>
 				<select
 					data-testid="study-tooth-selector"
 					aria-label="Привязать снимок к зубу FDI"
-					className="bg-transparent font-bold text-xs text-[var(--primary)] cursor-pointer focus:outline-none"
+					className="bg-transparent font-bold text-xs text-[#5eead4] cursor-pointer focus:outline-none"
 					style={{
 						border: "none",
 						background: "transparent",

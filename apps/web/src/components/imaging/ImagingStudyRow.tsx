@@ -76,7 +76,11 @@ export const ImagingStudyRow: React.FC<ImagingStudyRowProps> = ({
 			</div>
 			<div className="imaging-row-actions">
 				<button
-					className="text-button imaging-row-select"
+					className={`imaging-row-select inline-flex items-center justify-center h-8 px-3 rounded-lg text-xs border transition-colors cursor-pointer shrink-0 ${
+						isSelected
+							? "bg-[var(--primary-soft,rgba(13,148,136,0.18))] border-[var(--primary,#0d9488)] text-[var(--ink)] font-semibold"
+							: "bg-[var(--paper)] border-[var(--line)] text-[var(--ink)] hover:bg-[var(--paper-soft)] font-medium"
+					}`}
 					type="button"
 					onClick={() => onSelectStudy(study.id)}
 					aria-pressed={selectedImagingStudy?.id === study.id}
@@ -86,7 +90,7 @@ export const ImagingStudyRow: React.FC<ImagingStudyRowProps> = ({
 					{isSelected ? "Выбрано" : "Выбрать"}
 				</button>
 				<a
-					className="doc-link"
+					className="doc-link inline-flex items-center justify-center h-8 px-3 rounded-lg text-xs font-medium border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-colors shrink-0 no-underline"
 					href={imagingViewerHref(study)}
 					target="_blank"
 					rel="noreferrer noopener"

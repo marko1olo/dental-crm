@@ -59,7 +59,7 @@ export function ImagingToolbar(props: ImagingToolbarProps) {
 	const previewSrc = effectivePreviewUrl || selectedImagingStudy?.previewUrl;
 
 	return (
-		<div className="imaging-viewer-toolbar flex flex-col gap-1.5 p-2 bg-[var(--paper-soft)] border-b border-[var(--line)]" role="toolbar" aria-label="Настройки снимка">
+		<div className="imaging-viewer-toolbar flex flex-col gap-1.5 p-2 bg-[#0e1412] border-b border-[#1f2926] text-[#f1f5f9]" role="toolbar" aria-label="Настройки снимка">
 			<div className="imaging-viewer-tools flex flex-wrap items-center justify-between gap-1.5 min-h-[36px]">
 				<div className="flex items-center gap-1.5 flex-wrap">
 					<ImagingOrientationGroup imagingViewerState={imagingViewerState} setImagingViewerState={setImagingViewerState} />

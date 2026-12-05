@@ -54,6 +54,8 @@ export interface PricesFilterToolbarProps {
 	onToggleNativeScannerDropzone: () => void;
 	onOpenServicePricelistModal: () => void;
 	onPrintPricelist?: (() => void) | undefined;
+	onOpenBulkAdjust?: (() => void) | undefined;
+	selectedCount?: number | undefined;
 	onOpenNewServiceModal: () => void;
 }
 

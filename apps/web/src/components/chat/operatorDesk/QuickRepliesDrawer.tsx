@@ -9,8 +9,8 @@ export interface QuickRepliesDrawerProps {
 
 export function QuickRepliesDrawer({ onSelectReply }: QuickRepliesDrawerProps) {
 	return (
-		<div className="px-3 py-2 border-t border-[var(--line)] bg-[var(--paper-soft)] flex items-center gap-2 overflow-x-auto scrollbar-none">
-			<span className="text-[11px] font-medium text-[var(--muted)] shrink-0 flex items-center gap-1">
+		<div className="px-3 py-1.5 border-t border-[var(--line)] bg-[var(--paper-soft)] flex flex-wrap items-center gap-1.5">
+			<span className="text-[11px] font-medium text-[var(--muted)] shrink-0 flex items-center gap-1 mr-0.5">
 				<Sparkles size={11} className="text-[var(--primary)]" />
 				<span>Шаблоны:</span>
 			</span>
@@ -21,7 +21,7 @@ export function QuickRepliesDrawer({ onSelectReply }: QuickRepliesDrawerProps) {
 					size="sm"
 					type="button"
 					onClick={() => onSelectReply(tpl.text)}
-					className="shrink-0 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-medium border-[var(--primary)]/25 bg-[var(--primary-soft)] text-[var(--primary)] hover:bg-[var(--primary-soft)] min-w-max"
+					className="shrink-0 h-7 min-h-[28px] max-md:min-h-[44px] px-2.5 py-1 rounded-lg text-xs font-medium border-[var(--primary)]/25 bg-[var(--primary-soft)] text-[var(--primary)] hover:bg-[var(--primary-soft)]"
 					title={tpl.text}
 				>
 					{tpl.label}

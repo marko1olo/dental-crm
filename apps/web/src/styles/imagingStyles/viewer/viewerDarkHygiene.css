@@ -5,18 +5,51 @@
    ========================================================================== */
 .imaging-viewer-stage,
 .imaging-viewer-canvas,
-.dicom-viewport-container {
-	background-color: #020617 !important;
-	border-color: #1e293b !important;
+.dicom-viewport-container,
+:root [data-radiology-darkroom="true"],
+[data-radiology-darkroom="true"][data-radiology-darkroom="true"] {
+	background-color: #090d0c !important;
+	border-color: #1f2926 !important;
+	color: #f1f5f9;
+	--paper: #111715;
+	--paper-soft: #161f1c;
+	--paper-strong: #0d1210;
+	--ink: #f1f5f9;
+	--ink-2: #cbd5e1;
+	--ink-muted: #94a3b8;
+	--muted: #94a3b8;
+	--line: #24312d;
+	--line-subtle: #1f2926;
+	--surface-l1: #1f2d29;
+	--surface-l2: #161f1c;
+	--shadow-1: 0 1px 2px rgba(0, 0, 0, 0.45);
+	--primary-soft: rgba(13, 148, 136, 0.22);
 }
 
-/* Semi-transparent dark HUD overlays with glassmorphism */
+:root [data-radiology-darkroom="true"] .dente-segmented-bar {
+	background: #111715;
+	border-color: #24312d;
+}
+
+:root [data-radiology-darkroom="true"] .dente-segmented-pill {
+	background: #1f2d29;
+	border: 1px solid #314640;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+:root [data-radiology-darkroom="true"] .imaging-viewer-toolbar,
+:root [data-radiology-darkroom="true"] .mobile-radiology-topbar {
+	background: #0e1412 !important;
+	border-color: #1f2926 !important;
+}
+
+/* Semi-transparent dark HUD overlays inside Darkroom */
 .imaging-hud-overlay,
-.imaging-viewer-hud {
-	background: rgba(15, 23, 42, 0.85) !important;
-	backdrop-filter: blur(12px) !important;
-	border: 1px solid rgba(51, 65, 85, 0.5) !important;
-	border-radius: 12px;
+.imaging-viewer-hud,
+.clinical-darkroom-hud {
+	background: rgba(9, 13, 12, 0.88) !important;
+	border: 1px solid rgba(255, 255, 255, 0.14) !important;
+	border-radius: 10px;
 	color: #f8fafc !important;
 }
 

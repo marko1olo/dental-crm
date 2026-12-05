@@ -1,11 +1,15 @@
-import React from "react";
+import React, { useState } from "react";
 import { MessageSquare } from "lucide-react";
 import { ChannelConversationList } from "./ChannelConversationList";
 import { LinkPatientModal } from "./LinkPatientModal";
 import { OperatorInputBar } from "./OperatorInputBar";
 import { OperatorMessageStream } from "./OperatorMessageStream";
+import { PatientChatContextPane } from "./PatientChatContextPane";
+import { QuickClinicalInsertBar } from "./QuickClinicalInsertBar";
 import { QuickBookingDrawer } from "../../schedule/QuickBookingDrawer";
 import { showToast } from "../../GlobalToast";
+import { DenteDrawer } from "../../ui/DenteDrawer";
+import { DenteEmptyState } from "../../ui/DenteEmptyState";
 import { QuickRepliesDrawer } from "./QuickRepliesDrawer";
 import type { OmnichannelOperatorDeskProps } from "./types";
 import type { UseOmnichannelOperatorDeskReturn } from "./useOmnichannelOperatorDesk";
@@ -72,10 +76,15 @@ export function OmnichannelOperatorDeskView({
 		setNewPatientPhone,
 		handleLinkPatientSubmit,
 	} = desk;
+	const [isContextDrawerOpen, setIsContextDrawerOpen] = useState(false);
+
+	const handleInsertText = (snippet: string) => {
+		setInputText(inputText.trim().length > 0 ? `${inputText.trimEnd()}\n${snippet}` : snippet);
+	};
 
 	return (
 		<div
-			className={`flex flex-col md:flex-row h-[calc(100vh-230px)] min-h-[520px] md:h-[780px] w-full rounded-2xl border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] shadow-sm overflow-hidden text-[var(--ink,#0f172a)] ${className}`}
+			className={`flex flex-col md:flex-row flex-1 h-full min-h-[480px] min-h-0 w-full rounded-2xl border border-[var(--line,#e2e8f0)] bg-[var(--paper,#ffffff)] shadow-sm overflow-hidden text-[var(--ink,#0f172a)] ${className}`}
 			data-testid="omnichannel-operator-desk"
 		>
 			{/* ════════════ LEFT COLUMN: CONVERSATION LIST ════════════ */}
@@ -98,9 +107,9 @@ export function OmnichannelOperatorDeskView({
 				onSetSearchQuery={setSearchQuery}
 			/>
 
-			{/* ════════════ RIGHT COLUMN: CHAT WINDOW ════════════ */}
+			{/* ════════════ CENTER COLUMN: CHAT WINDOW ════════════ */}
 			<div
-				className={`flex-1 min-h-0 flex flex-col bg-[var(--paper,#ffffff)] ${
+				className={`flex-1 min-w-0 min-h-0 flex flex-col bg-[var(--paper,#ffffff)] ${
 					!isMobileThreadOpen ? "hidden md:flex" : "flex"
 				} overflow-hidden`}
 			>
@@ -116,8 +125,16 @@ export function OmnichannelOperatorDeskView({
 							onOpenPatientCard={onOpenPatientCard}
 							onOpenQuickBooking={handleOpenQuickBooking}
 							onOpenLinkPatient={handleOpenLinkPatient}
+							onOpenContextDrawer={() => setIsContextDrawerOpen(true)}
 							onTakeover={handleTakeover}
 							onRelease={handleRelease}
+						/>
+
+						{/* Быстрая вставка: свободные окна, смета, СБП, адрес */}
+						<QuickClinicalInsertBar
+							patientId={activeConv.patientId}
+							patientName={activeConv.patientName}
+							onInsertText={handleInsertText}
 						/>
 
 						{/* Quick Response Clinical Templates */}
@@ -135,19 +152,51 @@ export function OmnichannelOperatorDeskView({
 					</>
 				) : (
 					/* No Active Conversation Selected */
-					<div className="h-full flex flex-col items-center justify-center p-8 text-center text-[var(--muted,#64748b)] gap-3">
-						<div className="w-16 h-16 rounded-2xl bg-teal-500/10 text-teal-600 flex items-center justify-center">
-							<MessageSquare size={32} />
-						</div>
-						<h3 className="font-bold text-base text-[var(--ink,#0f172a)]">
-							Выберите диалог из списка слева
-						</h3>
-						<p className="text-xs max-w-sm">
-							Все обращения пациентов из Telegram, ВКонтакте, WhatsApp и MAX попадают сюда в реальном времени. Вы можете перехватить диалог или позволить боту консультировать пациента автоматически.
-						</p>
+					<div className="h-full flex items-center justify-center p-6">
+						<DenteEmptyState
+							illustration="communications"
+							title="Выберите диалог из списка слева"
+							description="Обращения пациентов из Telegram, ВКонтакте, WhatsApp и MAX поступают сюда в единую ленту."
+						/>
 					</div>
 				)}
 			</div>
+
+			{/* ════════════ RIGHT COLUMN (>=1280px): PATIENT CONTEXT ════════════ */}
+			<div className="hidden xl:flex w-[264px] 2xl:w-[300px] shrink-0 border-l border-[var(--line)] min-h-0 flex-col">
+				<PatientChatContextPane
+					activeConv={activeConv ?? null}
+					onOpenPatientCard={onOpenPatientCard}
+					onOpenQuickBooking={handleOpenQuickBooking}
+					onOpenLinkPatient={handleOpenLinkPatient}
+					onInsertTextToComposer={handleInsertText}
+				/>
+			</div>
+
+			<DenteDrawer
+				open={isContextDrawerOpen}
+				onClose={() => setIsContextDrawerOpen(false)}
+				title="Контекст пациента"
+				widthPx={360}
+				testId="chat-context-drawer"
+			>
+				<PatientChatContextPane
+					activeConv={activeConv ?? null}
+					onOpenPatientCard={onOpenPatientCard}
+					onOpenQuickBooking={() => {
+						setIsContextDrawerOpen(false);
+						handleOpenQuickBooking();
+					}}
+					onOpenLinkPatient={() => {
+						setIsContextDrawerOpen(false);
+						handleOpenLinkPatient();
+					}}
+					onInsertTextToComposer={(text) => {
+						handleInsertText(text);
+						setIsContextDrawerOpen(false);
+					}}
+				/>
+			</DenteDrawer>
 
 			{/* ════════════ CANONICAL SSOT: QUICK APPOINTMENT BOOKING DRAWER (MANDATE 8e / 8aq) ════════════ */}
 			<QuickBookingDrawer

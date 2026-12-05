@@ -45,6 +45,7 @@ export const MobileChairsideRadiologyViewer: React.FC<
 	return (
 		<div
 			className="mobile-radiology-container"
+			data-radiology-darkroom="true"
 			data-testid="mobile-chairside-radiology-container"
 		>
 			<MobileRadiologyTopBar

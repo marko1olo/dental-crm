@@ -25,12 +25,15 @@ export const LeadMobileCardActionButtons: React.FC<
 		else onSchedule(lead.id);
 	};
 
+	const trimmedPhone = lead.phone?.trim() ?? "";
+	const hasPhone = trimmedPhone.length > 0;
+
 	return (
 		<div
-			className="leads-mobile-actions-bar"
+			className={`leads-mobile-actions-bar ${hasPhone ? "" : "leads-mobile-actions-bar--two"}`}
 			onClick={(e) => e.stopPropagation()}
 		>
-			{lead.phone ? (
+			{hasPhone && (
 				<a
 					href={`tel:${rawPhone}`}
 					className="leads-mobile-action-btn leads-mobile-action-btn--call"
@@ -40,24 +43,12 @@ export const LeadMobileCardActionButtons: React.FC<
 					<Phone size={15} />
 					<span>Звонок</span>
 				</a>
-			) : (
-				<DenteButton
-					variant="secondary"
-					size="md"
-					onClick={handleScheduleClick}
-					leftIcon={<Phone className="w-4 h-4" />}
-					className="leads-mobile-action-btn leads-mobile-action-btn--call opacity-85"
-					title="Указать номер телефона и записать"
-					data-testid={`quick-call-btn-${lead.id}`}
-				>
-					Звонок
-				</DenteButton>
 			)}
 
-			{lead.phone ? (
+			{hasPhone ? (
 				<a
 					href={formatWhatsAppUrl(
-						lead.phone,
+						trimmedPhone,
 						`Здравствуйте, ${lead.name}! Вас беспокоит стоматология DENTE.`,
 					)}
 					target="_blank"
@@ -75,8 +66,8 @@ export const LeadMobileCardActionButtons: React.FC<
 					size="md"
 					onClick={handleScheduleClick}
 					leftIcon={<MessageSquare className="w-4 h-4" />}
-					className="leads-mobile-action-btn leads-mobile-action-btn--whatsapp opacity-85"
-					title="Указать номер телефона для чата"
+					className="leads-mobile-action-btn leads-mobile-action-btn--whatsapp"
+					title="Открыть или продолжить диалог с пациентом"
 					data-testid={`quick-chat-btn-${lead.id}`}
 				>
 					Чат
@@ -92,7 +83,7 @@ export const LeadMobileCardActionButtons: React.FC<
 				title="Записать на приём в расписание"
 				data-testid={`quick-schedule-btn-${lead.id}`}
 			>
-				Записать на приём
+				Записать
 			</DenteButton>
 		</div>
 	);

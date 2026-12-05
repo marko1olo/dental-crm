@@ -14,6 +14,28 @@ interface LeadMobileCardBodyContentProps {
 	onOpenPatientCard?: ((patientId: string) => void) | undefined;
 }
 
+const MOBILE_SERVICE_TAG_LABELS: Record<string, string> = {
+	bot_telegram: "Telegram",
+	bot_vk: "ВКонтакте",
+	bot_whatsapp: "WhatsApp",
+	bot_max: "MAX",
+};
+
+const MOBILE_RAW_CHANNEL_PREFIX_RE = /^(?:Диалог\s+)?(TELEGRAM|VK|WHATSAPP|MAX):[^:\s]+:\s*/i;
+const MOBILE_CHANNEL_NAMES: Record<string, string> = {
+	TELEGRAM: "Telegram",
+	VK: "ВКонтакте",
+	WHATSAPP: "WhatsApp",
+	MAX: "MAX",
+};
+
+function formatMobileLeadNotes(notes: string): string {
+	const match = notes.match(MOBILE_RAW_CHANNEL_PREFIX_RE);
+	if (!match) return notes;
+	const chKey = (match[1] ?? "").toUpperCase();
+	return `${MOBILE_CHANNEL_NAMES[chKey] ?? "Чат"}: ${notes.slice(match[0].length)}`;
+}
+
 export const LeadMobileCardBodyContent: React.FC<
 	LeadMobileCardBodyContentProps
 > = ({ lead, onOpenPatientCard }) => {
@@ -35,7 +57,7 @@ export const LeadMobileCardBodyContent: React.FC<
 				<div className="leads-mobile-tags-row">
 					{lead.clinicalTags.map((tag) => (
 						<span key={tag} className="leads-mobile-tag">
-							Услуга: {tag}
+							Услуга: {MOBILE_SERVICE_TAG_LABELS[tag] ?? tag}
 						</span>
 					))}
 				</div>
@@ -61,12 +83,15 @@ export const LeadMobileCardBodyContent: React.FC<
 				</div>
 			)}
 
-			{lead.notes && (
-				<div className="leads-mobile-notes-snippet">
-					{lead.notes.slice(0, 95)}
-					{lead.notes.length > 95 ? "..." : ""}
-				</div>
-			)}
+			{lead.notes && (() => {
+				const formatted = formatMobileLeadNotes(lead.notes);
+				return (
+					<div className="leads-mobile-notes-snippet">
+						{formatted.slice(0, 95)}
+						{formatted.length > 95 ? "..." : ""}
+					</div>
+				);
+			})()}
 		</div>
 	);
 };

@@ -11,13 +11,13 @@ export const ImagingOrientationGroup: React.FC<ImagingOrientationGroupProps> = (
 	imagingViewerState,
 	setImagingViewerState,
 }) => {
-	const btnBase = "h-8 px-2.5 rounded-lg text-xs font-bold transition-colors inline-flex items-center justify-center cursor-pointer shrink-0";
+	const btnBase = "h-8 px-2.5 rounded-lg text-xs font-bold transition-colors inline-flex items-center justify-center cursor-pointer shrink-0 bg-transparent border border-transparent";
 	const isFlipped = Boolean(imagingViewerState.flipHorizontal);
 
 	return (
-		<div className="inline-flex items-center rounded-xl border border-[var(--line)] bg-[var(--paper)] p-0.5 shadow-2xs shrink-0 gap-0.5" role="group" aria-label="Ориентация и поворот">
+		<div className="inline-flex items-center rounded-xl border border-[#26332f] bg-[#141c19] p-0.5 shadow-2xs shrink-0 gap-0.5" role="group" aria-label="Ориентация и поворот">
 			<button
-				className={`${btnBase} text-[var(--ink)] hover:bg-[var(--paper-soft)] active:scale-95`}
+				className={`${btnBase} text-[#e2e8f0] hover:bg-[#1d2824] active:scale-95`}
 				type="button"
 				title="Повернуть влево"
 				aria-label="Повернуть снимок влево"
@@ -26,7 +26,7 @@ export const ImagingOrientationGroup: React.FC<ImagingOrientationGroupProps> = (
 				<RotateCcw size={14} aria-hidden="true" />
 			</button>
 			<button
-				className={`${btnBase} text-[var(--ink)] hover:bg-[var(--paper-soft)] active:scale-95`}
+				className={`${btnBase} text-[#e2e8f0] hover:bg-[#1d2824] active:scale-95`}
 				type="button"
 				title="Повернуть вправо"
 				aria-label="Повернуть снимок вправо"
@@ -35,7 +35,7 @@ export const ImagingOrientationGroup: React.FC<ImagingOrientationGroupProps> = (
 				<RotateCw size={14} aria-hidden="true" />
 			</button>
 			<button
-				className={`${btnBase} ${isFlipped ? "border border-[var(--teal)] bg-[var(--teal)] text-white shadow-2xs" : "text-[var(--ink)] hover:bg-[var(--paper-soft)]"}`}
+				className={`${btnBase} ${isFlipped ? "border border-[#0d9488] bg-[#143d38] text-[#ccfbf1] shadow-2xs" : "text-[#e2e8f0] hover:bg-[#1d2824]"}`}
 				type="button"
 				title="Зеркально"
 				aria-label="Зеркально отразить снимок"
@@ -45,7 +45,7 @@ export const ImagingOrientationGroup: React.FC<ImagingOrientationGroupProps> = (
 				<FlipHorizontal size={14} aria-hidden="true" />
 			</button>
 			<button
-				className={`${btnBase} text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] active:scale-95`}
+				className={`${btnBase} text-[#94a3b8] hover:text-[#f8fafc] hover:bg-[#1d2824] active:scale-95`}
 				type="button"
 				title="Повернуть на 180°"
 				aria-label="Повернуть снимок на 180 градусов"

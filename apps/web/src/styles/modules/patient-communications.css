@@ -256,3 +256,24 @@ html.dark .communication-side .panel-heading h3,
 	font-size: 14px;
 	line-height: 1.2;
 }
+
+/* --- De-nesting Subpanels inside CommunicationsView (0 NESTED_BORDER_SOUP) --- */
+.communications-panel .ops-panel {
+	border: none;
+	box-shadow: none;
+	background: var(--paper-soft);
+	border-radius: 12px;
+	padding: 16px;
+}
+
+.communications-panel .communication-side section {
+	border: none;
+	background: var(--paper-soft);
+}
+
+.communications-panel .ops-panel .ops-card,
+.communications-panel .ops-panel .dente-card,
+.communications-panel .ops-metric,
+.communications-panel .ops-table-wrap {
+	border: none;
+}

@@ -67,9 +67,9 @@
 }
 
 .imaging-row span {
-	color: var(--teal-dark, #0f766e);
+	color: var(--ink-muted, var(--muted));
 	font-size: 11.5px;
-	font-weight: 700;
+	font-weight: 600;
 }
 
 .imaging-row-actions {
@@ -85,12 +85,27 @@
 	white-space: nowrap;
 	padding: 0 12px;
 	border-radius: 8px;
+	color: var(--ink);
 }
 
 .imaging-row-select[aria-pressed="true"] {
-	background: var(--teal-soft, rgba(13, 148, 136, 0.15));
-	color: var(--teal, #0d9488);
+	background: var(--primary-soft, rgba(13, 148, 136, 0.18));
+	color: var(--ink);
+	border-color: var(--primary, #0d9488);
 	font-weight: 700;
+}
+
+[data-theme="dark"] .imaging-row .imaging-row-select,
+[data-theme="dark"] .imaging-row .doc-link {
+	color: #f1f5f9;
+	background: rgba(255, 255, 255, 0.06);
+	border-color: rgba(255, 255, 255, 0.16);
+}
+
+[data-theme="dark"] .imaging-row .imaging-row-select[aria-pressed="true"] {
+	background: rgba(13, 148, 136, 0.24);
+	border-color: #14b8a6;
+	color: #ffffff;
 }
 
 .imaging-needs_review {

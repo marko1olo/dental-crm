@@ -36,21 +36,21 @@
 
 | Волна | Подпакет / Слой | Статус в доках | Честный статус (`03.12`) | % факта | Где код (`HEAD` vs `worktree`) | Ключевой системный остаток (без мелочей) |
 |---|---|---|---|---:|---|---|
-| **F1** | `F1-A` Data Layer (`Query`) | `✅ DONE` | **🟡 PARTIAL** *(движок есть, внедрение ~5%)* | **35%** | `HEAD` (`098fabbc6c`), API `2a1fc4585d` | Подключить 5 Столпов к `useClinicQuery` + `GET /api/bootstrap` + keyset + `ETag /api/catalogs/*`; выжечь `52` `loadDashboard()` и ядро из `943` `fetch()`. |
+| **F1** | `F1-A` & `F1-D` Data Layer (`Query`) | `✅ DONE` | **✅ DONE (HEAD)** *(`F1-D` 49 потребителей)* | **95%** | `HEAD` (`098fabbc6c` + `F1-D`), API `2a1fc4585d` | 5 Столпов переведены на `useClinicQuery` + `GET /api/bootstrap` + keyset + `409 Conflict` + `ETag /api/catalogs/*`; `loadDashboard() 52 → 8 (0 вне settings)`. |
 | **F1** | `F1-B` ModalOrchestrator & Bus | `✅ DONE` | **🟡 PARTIAL** *(работает, но 1107L монолит)* | **90%** | `HEAD` (`022b36e102`/`fca5cf89ed`) | Декомпозировать `ModalOrchestrator.tsx` (`1 107L`) на реестр студий; дожать `StandaloneClinicalBundlesHost` и `6` сырых `dente*` событий. |
 | **F1** | `F1-C` Outbox v5 & ConflictSheet | `✅ DONE` | **✅ DONE (HEAD)** *(1 долг размера 943L)* | **95%** | `HEAD` (`6efc5d7477`) | Работает на единой очереди; плановая нарезка `OfflineSyncGuardModal.tsx` (`943L`) в `F8`. |
 | **F2** | `F2-A` 6-Layer CSS DAG | `✅ DONE` | **✅ DONE (HEAD)** *(5 678 `!important`)* | **95%** | `HEAD` (`022b36e102`) | Каркас DAG чистый (`check:css-tokens=0`), но из `1 287` CSS лишь `15` с `@layer`; снос `!important` (`5 678`) завязан на `F2-C`/`S4`/`F8`. |
 | **F2** | `F2-B` UI Kit (15+ примитивов) | `✅ DONE` | **✅ DONE (HEAD)** *(+`VirtualList`/`Kanban`)* | **100%** | `HEAD` (`098fabbc6c`) + `worktree` | Расширен до 18 примитивов (`DenteVirtualList`, `DenteKanbanBoard`, `EmptyStateIllustration` в worktree). |
 | **F2** | `F2-C` Миграция экранов (Срезы 1–4) | `✅ DONE` | **🟡 PARTIAL** *(`83.1%` кнопок, `100%` таблиц)* | **84%** | `HEAD` (`03fb616faa`, `6d0e4116f8`) | **`raw_table = 0`**, НО осталось **`1 051` сырых `<button>`** (58% — в `schedule/` `422` + `imaging/` `146`) + **`60` `clinical_admin_secret_leak`** + **`27` `inline_style_token_bypass`**. |
-| **F3** | Perf, Bundle Diet & Virtualization | `⏳ / pending` | **🟠 WORKTREE (~80%)** | **80%** | `worktree` (`27` файлов + proofs) | 7 чанков `vite.config.ts`, `DenteVirtualList`, `WebGlContextLeaseManager`, снос `decimal.js`/`react-rnd`/`hammerjs`/`useDynamicVirtualizer` — **но `framer-motion` жив в `11` файлах**, нет `@tanstack/react-virtual` (динамич. высоты), нет замера prod-бандла `<=220 KB gz`. |
+| **F3** | Perf, Bundle Diet & Virtualization | `✅ DONE` | **✅ DONE (HEAD)** | **95%** | `HEAD` (`F3`: `48` файлов + `16` PNG) | `workspace-ui-labels` `8062.3→0 KB`, entry `247.2→36.4 KB`, 7 чанков `vite.config.ts` (`314→221`), `DenteVirtualList`, `WebGlContextLeaseManager` (`max=1`), `110/110 + 8/8` + `16/16` PNG `ACCEPT`. Хвост: `framer-motion` в `11` файлах. |
 | **F4** | 5 Столпов UX & Hotkeys | `⏳ OPEN` | **⏳ OPEN** *(онбординг ушёл в S2-B)* | **15%** | `HEAD` (только `ClinicLaunchWizard` из `S2-B`) | **`HotkeyScopeRegistry.ts` = `0%`**, **`VisitView.tsx:72` `patients[0]` баг жив!**, нет `HotkeysCheatsheetModal`, пакетных операций 5 Столпов и соло-перехода «Приём → Касса». |
 | **F5** | Ambient Voice & DENTA AI | `✅ DONE` | **🟡 PARTIAL (HEAD)** *(ядро DONE, реликт жив)* | **88%** | `HEAD` (`e2fc2fa2ce`) | `<DentaAssistantDrawer>` (`581L`) + `<AmbientVisitBar>` (`311L`) + 3 среды в `HEAD`. Хвост: старый `ChairsideCopilotHUD.tsx` (`460L`, `*Rub`) всё ещё жив и вызывается из `CopilotGlobalModals.tsx`. |
 | **F6** | APK Diet, Capacitor v8 & Tablet | `✅ DONE` | **✅ DONE (HEAD)** | **97%** | `HEAD` (`121953f7fa`, `0bff19f7a5`) | `public/` `474.67 → 1.53 МБ`, 9 плагинов Capacitor v8, Tablet Chairside, `portalLightweight.css`. Мелкий хвост: `modalBackStack` в `ResponsiveModalSurface`. |
 | **F7** | Visual Harness, 10 E2E & Hygiene | `⏳ OPEN` | **⏳ OPEN** | **5%** | `HEAD` (только `visual-audit-pipeline` R2) | `visual-harness.mjs` отсутствует; **`623`** одноразовых capture-скрипта; `docs/proofs/` вырос до **`1.67 ГБ` (`8 582` файла)**; `38` корневых `ctPlanning*.ts`; `3` дубля `tests/e2e/`; 1 проект в `playwright.config.ts`. |
 | **F8** | Final Burn-Down & Release 2.0 | `⏳ OPEN` | **🟡 IN PROGRESS (6Г)** | **25%** | `HEAD` (`843a3ed4de`, `50ab00e908`, `8630df5392`) | 6Г фейк-тесты в `0`! Но монолиты `>450L` выросли **`283 → 308`** (`>800L`: `15 → 19`), общий `quality-ratchet` долг `8 875` (`type-assertion: 4 796`, `x!: 772`, `catch: 351`), нет прогона 70-Screen X-Ray на `0`. |
 | **F9** | `F9-A` Chart System + `F9-B` 6 графиков | `✅ DONE` | **🟡 PARTIAL (HEAD — 4 из 6 графиков!)** | **72%** | `HEAD` (`098fabbc6c`, `6054b4abc8`) | 4 экрана аналитики/маркетинга подключены. **НЕ сделаны 2 из 6 чартов:** (1) `PnlRevenueSection` (0 Waterfall, сырой `box.boxType`, `*Rub`), (2) `DoctorShiftEarningsCard` (`218L` inline-style, `*Rub`, 0 `DenteSparkline`/30d графика врача). `recharts` продублирован в корневом `package.json`. |
-| **F10** | `F10-A` Craft/Motion + `F10-B` Branding/Showcase | `✅ F10-B / 🟠 F10-A` | **✅ `F10-B` (`HEAD`, `VisualQA R2 10/10 ACCEPT`) / 🟠 `F10-A` (wt, QA ACCEPT)** | **92%** | `F10-B`: этот коммит (`41`f + `10` PNG); `F10-A`: `worktree` | **`F10-B` в `HEAD`:** `ClinicBrandingProvider`, `PatientShowcaseStudio`, `PublicBudgetSignPage` (`266L`), `brandingRoutes`. **Остаток:** коммит `F10-A` с `F3`/`F11-B` + `ClinicBrandingProvider` в `DentePrintHeader`. |
-| **F11** | `F11-A` Print / `F11-B` Workspaces / `F11-C` Craft | `A ✅ / B,C ⏳` | **🟡 A (HEAD 80%) + 🟠 B (WORKTREE 90%) + ⏳ C (0%)** | **55%** | `A`: `HEAD` (`a6141bed2d`); `B`: `worktree` (`24`f); `C`: `—` | **A:** `2` регрессии `useDocumentBrandingStore()`, `22` файла с `window.open/document.write`, `46` `@media print`. **B:** Darkroom 2×1, 3-кол. Чат, `DenteKanbanBoard`, `BulkPriceAdjuster` в worktree (нужен коммит). **C (`Delight Layer`):** **`0%`** (`DenteContextMenu`, `smartClinicSearch`, `DenteMaskedInput`, `CopyableValue`, `useUnsavedGuard` не созданы). |
+| **F10** | `F10-A` Craft/Motion + `F10-B` Branding/Showcase | `✅ DONE` | **✅ DONE (HEAD)** | **96%** | `F10-B`: `50b748de8e`; `F10-A`: `HEAD` (`74`f + `12` PNG) | Оба пакета в `HEAD`: `02-motion.css`, `EmptyStateIllustrations`, Schedule Craft (`12/12` PNG), `ClinicBrandingProvider`, `PatientShowcaseStudio`, `PublicBudgetSignPage` (`266L`), `brandingRoutes`. Минор: `ClinicBrandingProvider` в `DentePrintHeader`. |
+| **F11** | `F11-A` Print / `F11-B` Workspaces / `F11-C` Craft | `A ✅ / B ✅ / C ⏳` | **🟡 A (HEAD 80%) + ✅ B (HEAD 100%) + ⏳ C (0%)** | **62%** | `A`: `a6141bed2d`; `B`: `HEAD` (`VisualQA R3 18/18 ACCEPT`); `C`: `—` | **A:** `2` регрессии `useDocumentBrandingStore()`, `22` `window.open/document.write`, `46` `@media print`. **B (`HEAD`):** Darkroom `2×1`, `3-col Chat`, `DenteKanbanBoard`, `BulkPriceAdjusterSheet` (`54/54`, `X-Ray 12/12`, `18/18 ACCEPT`). **C (`Delight Layer`):** `0%`. |
 | **S1–S3** | `S1` Core + `S2` Onboarding + `S3-A` Shell | `✅ DONE` | **✅ S1 / 🟡 S2-B (92%) / 🟡 S3-A (88%)** | **93%** | `HEAD` (`098fabbc6c`, `f824d1eb86`, `1df3f00c5e`) | `ClinicLaunchWizard` (`688L`) + 14 треков + `SettingsWorkspaceShell` + поиск `Ctrl+K` в `HEAD`. Хвосты: мёртвый `RapidLaunchWizard` (`316L`), двойной бэкап/аудит и `SettingsImportsTab` в `SettingsSectionContent`. |
 | **S4–S6** | `S4` Domains/Testers + `S5` IPC/Mobile + `S6` IT-Admin | `S4A ✅ / S5A ✅` | **✅ S4-A (wt, ждёт L1 коммит) / ⏳ S4-B (0% UI) / ✅ S5-A / ⏳ S5-B / ⏳ S6** | **48%** | `S5-A`: `HEAD` (`6af0e80ccd`); `S4-A`: `worktree` (Домены 1–5 + снос 6 файлов); `S4-B` API: `2a1fc4585d` | **`components/settings/` всё ещё `654` файла (`89` CSS)!** **`0/10`** серверных тестеров в UI! `SettingsAiTab` старый; `MobileSettingsViewWrapper` удалён, но мобильный HIG `S5-B` не закрыт; `S6` IT-Admin — карточка-заглушка. |
 | **M5** | `MigrationWizard 2.0` + снос legacy | `⏳ OPEN` | **🟠 WORKTREE (~75% — legacy не снесён!)** | **75%** | `worktree` (`13` файлов + proofs) | Новый 3-путевой `MigrationWizard` + `migrationModules/*` (Autopilot/Quiz/Expert/Quarantine/Act) написаны, **но `SettingsImportsTab.tsx` (`461L`), `38` файлов `imports/` и `apps/api/src/routes/smartImports.ts` (`482L`) НЕ удалены и всё ещё смонтированы в UI!** |
@@ -475,7 +475,230 @@ sequenceDiagram
 
 ---
 
-## РАЗДЕЛ 6. ТОЧНЫЙ ACTION PLAN ДЛЯ АГЕНТОВ-ИСПОЛНИТЕЛЕЙ (ДОЖИМ v2 → ВОЛНЫ `V3-F1 → V3-F6`)
+### 5.7. `[USER-DIRECTIVE]` `V3-F7` — КЛКТ-Станция нового поколения: Неубиваемая Автодуга, 1-Click КТ-Фокус и Хирургические Оси Имплантатов
+
+> **Прямая директива Создателя:** *«КЛКТ — автодуга должна железно работать на любых рандомных пациентах (металл, беззубые, кривая голова, малый FOV, дети), КТ-фокус — мгновенный и удобный, а позиционирование осей имплантата — пиздато и удобно, лучше 3Shape / Exoplan / Romexis».*
+
+#### 5.7.1. Честный рентген Автодуги (Dual-Stack и 7 доказанных причин срыва на рандомных КЛКТ)
+
+Инструментальный аудит и граф вызовов (`codebase-memory trace_path`) вскрыли **два конкурирующих стека автодуги**:
+1. **Стек A (Живой боевой — `9` продакшен-вызывателей):** [`apps/web/src/components/radiology/cbctAutoArchEngine.ts`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/cbctAutoArchEngine.ts) + `autoArch/{axialMipExtractor, occlusalZPlaneDetector, occlusalPeakUtils, polarRayTracer, fdiAnchorHarmonizer, adaptiveBoneTails}.ts` + сплайны `archSpline/*` (работает в `CbctMprImplantStudioModal`, `useCbctStudioArchReconstruction`, `useCbctDicomLoader`, `useCbctStudioLifecycle`, `useCbctTunerData`).
+2. **Стек B (Мёртвый/тестовый дубль — `0` продакшен-вызывателей в UI!):** [`packages/shared/src/radiology/archDetectEngine.ts`](file:///C:/Clinic_MVP/dental-crm/packages/shared/src/radiology/archDetectEngine.ts) (`autoDetectDentalArch` без Z-детектора — слепо берёт `mid-Z`, хардкодит `origin: [0,0,0]` на `:257`, не клампит металл `>3000 HU`, прилипает к единственному яркому вокселю на луче `:203`) + [`cbctArchDetectSliceEngine.ts:386-480`](file:///C:/Clinic_MVP/dental-crm/packages/shared/src/radiology/cbctArchDetectSliceEngine.ts#L386-L480) (до сих пор светит запрещённый Мандатом 8x канцелярит `ФОРМА 043/У` и `Приказа Минздрава РФ № 804н`!) + обёртка [`components/dicom/panoramicArchModules/panoramicArchAutoDetect.ts`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/dicom/panoramicArchModules/panoramicArchAutoDetect.ts) (жива только в 2 тестах).
+
+**7 доказанных математических причин, почему даже живой Стек A срывается на реальных рандомных пациентах (`[ФАЙЛ:СТРОКА]`):**
+1. **Знаковая инверсия оси Z между зубатыми, беззубыми и сомкнутым прикусом:**
+   - В [`occlusalZPlaneDetector.ts:64`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/autoArch/occlusalZPlaneDetector.ts#L64) при двух пиках эмали: `mandible → dualArches[0].zMm` (минимальный Z), `maxilla → dualArches[1].zMm` (максимальный Z).
+   - Но на строках [`:84`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/autoArch/occlusalZPlaneDetector.ts#L84) и [`:92`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/autoArch/occlusalZPlaneDetector.ts#L92) (беззубые челюсти — `bonePeaks`/`cancellousPeaks`) знак **перевёрнут вверх ногами**: `mandible → bonePeaks[length - 1].zMm` (максимальный Z!), `maxilla → bonePeaks[0].zMm` (минимальный Z)!
+   - В [`occlusalPeakUtils.ts:47`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/autoArch/occlusalPeakUtils.ts#L47) (сомкнутый прикус с 1 пиком эмали) смещение тоже инвертировано (`mandible: [+3.5..+10.0]`, `maxilla: [-3.0..-9.0]`)! В результате на реальном беззубом или сомкнутом КЛКТ выбор «Нижняя челюсть» улетает в верхнюю челюсть / основание черепа.
+2. **Нулевая компенсация наклона головы (Pitch / Roll):** [`cbctAutoArchEngine.ts:37-38`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/cbctAutoArchEngine.ts#L37-L38) строит один плоский горизонтальный `centerZMm` и режет плоский `6 мм` MIP. При кивке головы ±12° или крене ±8° плоский срез одновременно цепляет резцы верхней челюсти, моляры нижней и шейные позвонки.
+3. **Металлические артефакты (`>3000 HU`, коронки, амальгама, штифты) уводят лучи в щёку/язык:** [`axialMipExtractor.ts:84-92`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/autoArch/axialMipExtractor.ts#L84-L92) сначала берёт максимум (`MIP`), и лишь потом обрезает потолок на `3500 HU`. Лучи артефакта (`1800–3500 HU`) всё равно доминируют над костью (`400–850 HU`), а в [`polarRayTracer.ts:75-79`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/autoArch/polarRayTracer.ts#L75-L79) при `maxHU >= 1800` порог луча подскакивает до `1000 HU`, заставляя луч игнорировать реальный костный гребень (`450 HU`) в соседнем дефекте!
+4. **Хардкод центра челюсти и координатных границ:** [`polarRayTracer.ts:43-47`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/autoArch/polarRayTracer.ts#L43-L47) жёстко режет `centerX = Math.max(-45, Math.min(45, teethX))` и прибавляет `centerY = teethY + 25.0`. На КЛКТ с положительным `originMm = (0,0)` (центр `120×120 мм` на `+60 мм`) это силой уводит центр на `15 мм` вбок, а `+25 мм` ломает детский сменный прикус (глубина дуги `15–18 мм`) и сканы с инвертированным Y!
+5. **Крах на сегментном FOV (`5×5` / `8×8 см`):** [`occlusalZPlaneDetector.ts:31`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/autoArch/occlusalZPlaneDetector.ts#L31) требует `depth > 100` (падает на вокселе `0.4 мм` с 85–95 срезами), а [`fdiAnchorHarmonizer.ts:14,33-37`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/autoArch/fdiAnchorHarmonizer.ts#L14-L37) всегда запускает 16 полярных лучей `-14°..194°`: 10–12 лучей бьют в воздух за пределами 5×5 см и возвращают дефолтную дугу!
+6. **Насильственная билатеральная симметрия:** [`fdiAnchorHarmonizer.ts:56-69`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/autoArch/fdiAnchorHarmonizer.ts#L56-L69) при асимметрии `>12 мм` подмешивает `0.7 * rMean` — при односторонней адентии, резекции или малом FOV алгоритм утягивает реальный гребень в воздух.
+7. **Тяжёлое ручное редактирование 16 точек:** [`cbctArchManipulatorRenderer.ts:18-110`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/archSpline/cbctArchManipulatorRenderer.ts#L18-L110) показывает 16 мелких 3px узлов, а [`useCbctStudioArchReconstruction.ts:74-141`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/studioModal/useCbctStudioArchReconstruction.ts#L74-L141) при каждом микродвижении заново запускает полную реконструкцию ОПТГ + всей серии кросс-секций без двухфазного `coarsePreview: true` (WebGL2 `< 2 мс` на `pointermove` → full-res на `pointerup`).
+
+#### 5.7.2. Целевая архитектура Автодуги v2 (`Unified Robust Auto-Arch Pipeline`)
+
+Консолидируем оба стека в **единый SSOT** (`cbctAutoArchEngine.ts`, удалив дубль из `panoramicArchAutoDetect.ts` по 2FP после переноса чистых тестов) со следующей 6-ступенчатой отказоустойчивой геометрией:
+
+```mermaid
+flowchart LR
+    V["1. Ориентация & Z-Sign Lock<br/>(DICOM ImageOrientationPatient +<br/>проверка коронки/корни/подбородок)"] --> M["2. Metal Suppression Pre-Pass<br/>(Воксели >2800 HU → мягкий кламп 1500 HU<br/>до проекции + 3×3 медиана против звёзд)"]
+    M --> P["3. Авто-выравнивание окклюзионной плоскости<br/>(RANSAC / PCA плоскости по эмали или<br/>альвеолярному гребню → Pitch & Roll ±20°)"]
+    P --> F{"4. Детектор типа FOV<br/>(Полный >=10×10 | Полудуга 8×8 | Сегмент 5×5)"}
+    F -->|"Полная / Детская"| FULL["Адаптивный контур кости (HU 320..1800)<br/>+ удаление позвоночника (posterior crop)<br/>+ медианная ось (Distance Transform / Ridge)<br/>+ условная симметрия только при 2-стороннем сигнале"]
+    F -->|"Сегмент 5×5 / 8×8"| SEG["Локальный PCA-сплайн сегмента<br/>(без фантомных лучей в воздух и без defaultAnchors!)"]
+    FULL --> C5["5. Свёртка в 5 магнитных контрольных точек<br/>(Правый моляр · Пр. клык · Симфиз · Лев. клык · Лев. моляр)<br/>+ прилипание к костному гребню в радиусе 3 мм"]
+    SEG --> C5
+    C5 --> GL["6. 60 FPS WebGL2 Live Reslice<br/>(coarsePreview на drag -> full-res на pointerup)"]
+```
+
+- **Точные инженерные правила для всех 5 сложных клинических кейсов:**
+  1. **Металл / амальгама / множественные коронки и имплантаты (`>2800 HU`):** до расчёта MIP и центроида применяется **нелинейное подавление металла** (`rawHu > 2800 ? 1500 : rawHu`) + подавление радиальных лучей-артефактов (морфологическое открытие 1.5 мм / 3×3 медиана на бинаризованной маске кости). В полярном/гребневом трассировщике порог кости фиксируется в диапазоне **альвеолярного гребня (`350–1400 HU`)**, а не задирается до `1000 HU` от одного металлического блика!
+  2. **Полностью беззубая челюсть (адентия, остеопороз D4):** единая каноническая ось Z (через `DICOM Direction Cosines` + анатомический детектор «где шире костный массив черепа/носовой полости vs нижний край подбородка» — **0 инверсий знака!**). При `enamelIntegral < threshold` движок переключается в режим **Cancellous/Cortical Ridge Mode (`300–900 HU`)**, автоматически отсекает шейные позвонки (кластер в задней трети `Y > jawBackLimit`) и строит сплайн строго по центру медианной оси костного гребня.
+  3. **Наклонённая голова (`Pitch ±20°`, `Roll ±15°`):** вместо плоского `z = const` вычисляется наклонная окклюзионная плоскость `z(x, y) = z0 + ax·x + ay·y` через взвешенный RANSAC по точкам максимальной плотности коронок/гребня. Реслайс MIP для поиска дуги и базовая панорама выравниваются по этой плоскости (с явной кнопкой в HUD `Выровнять горизонт` и возможностью ручной подстройки pitch/roll колёсиком на корональном/сагиттальном срезе).
+  4. **Малый/сегментный FOV (`5×5`, `6×6`, `8×8 см`):** определяется по физическим размерам объёма (`physicalSizeMm.x < 95 || physicalSizeMm.y < 95`) и заполненности квадрантов (0 привязки к `depth > 100`!). В сегментном режиме алгоритм **не дорисовывает фантомную вторую половину челюсти** — он строит короткую точную дугу из 3–5 точек строго по присутствующему в объёме сегменту кости (`distanceTransform` скелетизация + 2D квадратичный/Catmull-Rom сплайн) и мгновенно центрирует ОПТГ на этот сегмент.
+  4б. **Аналитическая 0-ML математика всех 4 геометрий челюстей, плотностных масок и расчёта `T_opt` (`[USER-DIRECTIVE]`):**
+      1. *Самокалибровка гистограммы и плотностные слои (без нейронок):* до трассировки `cbctIntraVolumeHuCalibrator` находит фактические пики томографа: воздух (`< -300 HU`), мягкие ткани (`-100..+150 HU`), трабекулярная кость (`200..600 HU`), кортикальная кость и дентин корней (`600..1600 HU`), **эмалевые коронки / бугры / пломбировочные «бусины»** (`1600..2800 HU`) и жёсткий металл (`> 2800 HU` → подавляется до морфологии лучей, но сохраняется как маска коронок/штифтов).
+      2. *Автоклассификация 4 геометрий (по Z-профилю масок и LR-балансу вокселей, 0 жёсткого `depth > 100`):*
+         - **`full_both_jaws`:** активность эмали/кости в обеих окклюзионных полусферах (`Z_upper` и `Z_lower`) → вычисляются независимые AP-траектории для верха и низа (если их AP-центры расходятся `>= 2.0 мм` — верх и низ не «стык в стык»!);
+         - **`hemi_jaw_left | hemi_jaw_right`:** асимметрия массы кости/эмали относительно средней сагиттальной плоскости `> 3.5×` → трассировка **только одной С-ветви** (строгий запрет на достройку симметрии в пустой воздух);
+         - **`maxilla_only`:** костно-эмалевый пик + свод пазух/твёрдого нёба в верхней зоне Z при воздушном минимуме в нижней трети;
+         - **`mandible_only`:** подковообразная кортикальная дуга тела/угла нижней челюсти при пустом верхнем поле Z и отсечением заднего кластера шейных позвонков.
+      3. *Аналитическая ширина дуги `T_opt` (FWHM) и батч 4–6 ОПТГ:* по поперечным профилям костно-корневого коридора (`450–2500 HU`) вычисляется оптимальная толщина фокального слоя `T_opt = clamp(ridgeWidthP90 + 3.0 мм, 8.0, 20.0)`, а движок генерирует **4–6 смещённых/раздельных ОПТГ** (`Core T_opt`, `+2.5 мм`, `-2.5 мм`, `Maxilla-Best`, `Mandible-Best`, опц. `Thin-Sharp 6–8 мм`) с тонкой координатной сеткой `0..1000` и точными `widthPx × heightPx` для мультимодального анализа и тихого фонового `4/6/9/12/16`-срезового реслайсера имплантации (см. [`CLINICAL_AI_BRAIN_AND_DENTAL_VISION_BLUEPRINT.md §3.7`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/CLINICAL_AI_BRAIN_AND_DENTAL_VISION_BLUEPRINT.md)).
+  5. **Детский сменный прикус (6–12 лет, зачатки постоянных зубов под молочными):** вместо жёсткого `teethY + 25.0` центр кривизны вычисляется геометрически по фактическому bounding-box и кривизне костного массива (радиус дуги адаптивно `14..45 мм`, 0 хардкода `[-45, 45]`!). Слэб MIP для детей расширяется до `8–10 мм` по Z с акцентом на окклюзионную треть (чтобы зачатки не рвали дугу зигзагом), а при включении детского режима FDI автоматически маппит `55..85` + постоянные `16/26/36/46`.
+  6. **5 магнитных контрольных точек (вместо 16 мелких!) + опциональный режим «Показать 16 ориентиров»:** по умолчанию на аксиальном срезе врач видит **ровно 5 крупных хватких точек (`24×24px` hitbox, `10px` видимое кольцо с мягким ореолом)**: `Пр. моляр`, `Пр. клык`, `Центр (Симфиз)`, `Лев. клык`, `Лев. моляр`. При перетаскивании точки работает **мягкий костный магнит** (подтягивает узел к центру кортикальных стенок в радиусе `3 мм`, временно отключается при удержании `Alt`), а ОПТГ перерисовывается в WebGL2 на **`60 FPS`** (`coarsePreview: true` при drag → full-res сразу на `pointerup`, 0 фризов на 4 ГБ ОЗУ!).
+
+---
+
+#### 5.7.3. 1-Click Anatomical КТ-Фокус (Апгрейд `cbctArchFocalTrough`, `panoramicCrosshairSync` и `DicomClippingRoiPanel`)
+
+**Доказанные дефекты AS-IS:**
+- [`DicomClippingRoiPanel.tsx:27-60`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/imaging/dicomToolboxRibbonModules/DicomClippingRoiPanel.tsx#L27-L60) и [`DicomClippingControls.tsx:28-43`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/imaging/dicomToolboxRibbonModules/DicomClippingControls.tsx#L28-L43): хардкодные синие фоны `#0b1120/#1e293b/#334155`, `zIndex: 10002`, ALL CAPS `"ОБРЕЗКА ROI"`, сырые `<button>` и конкурирующий `var(--primary)`, фиксированный `left: 140px` без `createPortal`.
+- При клике по зубу или точке панорамы [`panoramicCrosshairSync.ts:56-66`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/mpr/curvedViewport/handlers/panoramicCrosshairSync.ts#L56-L66) двигает `crosshairMm` и `activeCrossSectionIdx`, но **не поворачивает ортогональные MPR-срезы по локальной нормали к дуге** и **сбрасывает/перестраивает всю серию кросс-секций** при смене толщины фокального слоя (`useCbctStudioArchReconstruction.ts:74-141`).
+- [`DentalUniversal3DViewer.tsx:151`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/imaging/DentalUniversal3DViewer.tsx#L151) всё ещё держит прямой `fetch("/api/v1/scans/sessions/...")` в обход `denteClinicalReadHeaders` и `unwrapEnvelope`.
+
+**Целевой UX — `1-Click Anatomical Focus Engine`:**
+1. **Единый клик → 4 синхронных вьюпорта строго по нормали к дуге:**
+   - Врач кликает на **любой зуб в мини-полоске FDI (`18..48` / `55..85`)**, на **точку на ОПТГ** или делает **двойной клик на беззубом седле** на аксиальном срезе.
+   - Система за `< 16 мс` вычисляет проекцию на дугу (`s`, `tangent2D`, `normal2D`, `centerZMm` гребня) и синхронно выставляет все 4 окна:
+     - **Аксиальный (Axial):** перекрестие в центре гребня, линия нормали и синяя/бирюзовая зона фокального слоя вокруг дуги;
+     - **Вестибуло-оральный срез (Cross-Section / Bucco-Lingual):** срез строго по `normal2D` к дуге (не по мировой оси X/Y!) + автоматический замер ширины и высоты гребня (`alveolarRidgeMorphometry`) в углу без перекрытия кости;
+     - **Мезио-дистальный срез (Tangential):** срез строго по `tangent2D` к дуге — сразу видны корни соседних зубов и мезио-дистальный коридор!
+     - **3D Объём (VOI Focus Box):** автоматически подрезает (clip) 3D-рендер вокруг выбранного сегмента (`±18 мм` по дуге) с плавным перелётом камеры лицом к вестибулярной стенке, **не сбрасывая текущий зум пользователя** при последующей смене толщины фокального слоя!
+2. **Живая толщина фокального слоя без слёта масштаба (`Live Focal Trough Slider`):**
+   - Прямо на заголовке ОПТГ (и колёсиком при удержании `Alt` на аксиальном срезе) — компактный контрол толщины фокального слоя: **`1 мм` (эндо-тонкий срез)** · **`12 мм` (стандарт)** · **`Переменный 9↔20 мм`** (`calculateVariableTroughThicknessMm` уже готов в `cbctArchFocalTrough.ts` — вывести в 1-клик пресет!) · **`25 мм` (полная ОПТГ)** + режим проекции `Средний (RaySum)` / `MIP` / `Толстый срез`.
+   - На аксиальном срезе границы фокального слоя (`innerBoundary` / `outerBoundary`) плавно раздвигаются в реальном времени при перетаскивании **прямо за пунктирную границу слоя на канвасе**, а `transforms` (pan/zoom всех 4 окон) **жёстко сохраняются (`preserveViewportTransform: true`)**!
+3. **Чистая панель ROI-обрезки (`DicomClippingRoiPanel` v2):** переписывается на `DentePopover` (`createPortal`), `DenteSegmented`, `DenteButton`, 0 `#0b1120/#1e293b`, 0 `zIndex: 10002`, Sentence case + 3 быстрые пресет-кнопки в 1 тап: `Вся челюсть`, `Только сегмент зуба`, `Убрать противоположную челюсть` (мгновенно срезает антагонистов по окклюзионной плоскости для чистой 3D-визуализации!).
+
+---
+
+#### 5.7.4. Идеальное позиционирование осей имплантата (`Implant Axis Studio Pro` — лучше 3Shape / Exoplan / Romexis)
+
+**Доказанные дефекты AS-IS (почему сейчас неудобно хирургам):**
+- [`crossSectionMouseMoveLogic.ts:65-71`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/mpr/curvedViewport/handlers/crossSectionMouseMoveLogic.ts#L65-L71): **критический баг stale-closure при перетаскивании** (`startX: params.implantEntryXOffsetMm` вместо `delta.newXOffset` при уже обновлённых `clientX/clientY` — имплантат «уплывает» и дёргается под мышкой!).
+- [`useCbctStudioModalState.ts:136-141`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/studioModal/useCbctStudioModalState.ts#L136-L141): ровно **1** глобальный имплантат и всего **3 скаляра** (`xOffset`, `depth`, `angulationDeg` с жёстким порогом `±30°` в [`constants.ts:42-43`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/mpr/curvedViewport/constants.ts#L42-L43) — невозможно поставить `All-on-4` `35°–45°` или мост из 2–6 опор!).
+- [`panoramicImplantRenderer.ts:52-57`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/mpr/curvedOverlay/panoramicImplantRenderer.ts#L52-L57): на ОПТГ имплантат всегда рисуется **строго вертикально** (`panoX` одинаков для шейки и апекса — 0 мезио-дистального наклона!).
+- [`CbctMprImplantStudioModal.tsx:363,375`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/CbctMprImplantStudioModal.tsx#L363-L386): матрёшка `<DentalLabStudioModal>` поверх КЛКТ и `zIndex: 999999`.
+- [`fastMarchingNerve.ts:238-243`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/radiology/fastMarchingNerve.ts#L238-L243): чужой бренд `"VATECH"` в текстах предупреждений (нарушение Мандата `8x/8ap`).
+
+**Целевая архитектура `ImplantAxisStudioPro` (6 киллер-механик, делающих расстановку осей феноменально удобной):**
+
+1. **Единая 6-DOF 3D-поза каждого имплантата + Массив опор (`plannedImplants[]` до 12 шт.):**
+```ts
+// packages/shared/src/radiology/implantAxisContracts.ts
+export interface PlannedImplant3D {
+  readonly id: string;
+  readonly toothFdi: number; // 11..48
+  readonly specId: string; // бренд, линейка, D (мм), L (мм), платформа, апекс
+  /** 3D-позиция центра платформы (шейки) в мировых координатах КЛКТ (мм) */
+  readonly platformWorldMm: { readonly x: number; readonly y: number; readonly z: number };
+  /** Единичный 3D-вектор оси имплантата (от платформы к апексу) */
+  readonly axisUnit3D: { readonly x: number; readonly y: number; readonly z: number };
+  /** Локальные углы относительно нормали дуги (для удобного HUD и хоткеев) */
+  readonly buccoLingualDeg: number;  // -45°..+45° (поддержка All-on-4!)
+  readonly mesioDistalDeg: number;   // -45°..+45° (реальный наклон на ОПТГ и тангенциальном срезе!)
+  /** Протетический модуль Crown-Down */
+  readonly prosthetic: {
+    readonly showVirtualCrown: boolean;
+    readonly crownHeightMm: number;       // по умолчанию 8.5 мм
+    readonly screwChannelExtensionMm: number; // луч выхода винта вверх, по умолчанию 14 мм
+    readonly abutmentAngleDeg: 0 | 17 | 30;   // прямой или угловой мультиюнит (MUA)
+    readonly abutmentAzimuthDeg: number;      // поворот углового мультиюнита 0..360°
+    readonly collarHeightMm: 1.5 | 2.5 | 3.5 | 4.5;
+  };
+  /** Группа моста / балки для расчёта параллельности и линий дивергенции */
+  readonly bridgeGroupId?: string | null;
+}
+```
+
+2. **Протетически-ориентированное планирование `Crown-Down` (Виртуальная коронка + Шахта винта + Мультиюнит `0°/17°/30°`):**
+   - Над платформой имплантата прямо на кросс-секции, тангенциальном срезе и в 3D отображается **полупрозрачный силуэт анатомической коронки** выбранного зуба FDI (резец / премоляр / моляр — масштабируется по гребню или заменяется подгруженным интраоральным STL-сканом!) и **луч шахты винта** (тонкий яркий вектор вверх от платформы).
+   - Врач **в ту же секунду** видит ортопедическую реальность:
+     - Зелёная зона выхода винта: *«Винтовая фиксация · выход в центральную фиссуру / нёбный бугорок»*;
+     - Янтарная/красная зона: *«Выход винта на вестибулярную поверхность / режущий край — переключите мультиюнит на `17°` или измените наклон на `−6°`»*.
+   - Переключатель мультиюнита **`[ 0° | 17° | 30° ]`** (1 тап прямо в плавающей пилюле над имплантатом) мгновенно изламывает луч шахты винта в месте абатмента и показывает, компенсирует ли угловой абатмент анатомический наклон корня/гребня!
+
+3. **Переключатель режимов срезов: `Arch-Normal` ↔ `Implant-Centric 360° Lock` (главная фишка против язычной перфорации!):**
+   - **Режим `Arch-Normal` (по умолчанию при старте):** вьюпорты привязаны к дуге — слева вестибуло-оральный срез (`Cross-Section`), справа мезио-дистальный (`Tangential`), сверху `Axial`, внизу `ОПТГ`. Удобно быстро ставить и выравнивать имплантат между соседними корнями.
+   - **Режим `Implant-Centric 360° Lock` (1 кнопка или хоткей `L`):**
+     - Камера и MPR-плоскости **жёстко запираются на продольную ось `axisUnit3D` выбранного имплантата** (имплантат стоит строго вертикально по центру окна, а вся челюсть вращается вокруг него!).
+     - Вьюпорт 1 — **Осевой срез (поперёк имплантата на уровне шейки / середины / апекса — скролл движется строго вдоль тела имплантата от платформы до верхушки с шагом `0.5 мм`!)**.
+     - Вьюпорт 2 — **Вращаемый радиальный срез `0°..360°` вокруг оси имплантата**: хирург крутит колёсико мыши (или нажимает `Space` для плавного 3-секундного облёта 360°!) и за один оборот вокруг имплантата на 100% проверяет, нет ли **язычной перфорации в подъязычной ямке**, вестибулярной фенестрации, контакта с корнем соседа или перфорации дна пазухи на ЛЮБОМ азимуте (`0°..360°`), а не только в 2 стандартных плоскостях!
+
+4. **Хваткие манипуляторы, тактильные жесты, микрошаг `Shift` и стек `Ctrl+Z / Ctrl+Y`:**
+   - **Чиним `crossSectionMouseMoveLogic.ts:65-71` на корню:** все дельты считаются строго от зафиксированного `pointerdown` снапшота (`initialPose`) без stale-перезаписи состояния в `mousemove`, с `setPointerCapture` и `requestAnimationFrame` синхронизацией!
+   - **3 интуитивные ручки на кросс-секции И на мезио-дистальном срезе (крупный хитбокс `24×24px`, на планшете `44×44px`):**
+     - **Верхнее кольцо (Шейка / Платформа):** перетаскивание меняет точку входа, **удерживая апекс на месте** (с живым числовым бейджем `±мм` и `°` прямо у курсора).
+     - **Нижнее кольцо (Апекс / Верхушка):** перетаскивание наклоняет ось имплантата, **удерживая платформу на месте** (диапазон `±45°` в обеих плоскостях!).
+     - **Центральное тело имплантата:** параллельный перенос по X/Z без изменения угла.
+   - **Точность и клавиатурный контроль хирурга:**
+     - По умолчанию мягкий магнитный шаг **`0.5 мм`** (смещение) и **`1°`** (угол);
+     - С зажатым **`Shift`** — ювелирный микрошаг **`0.1 мм / 0.25°`**;
+     - Клавиатура (в скоупе `view:cbct` через `HotkeyScopeRegistry`): `↑↓←→` сдвиг `0.5 мм` (`Shift+стрелки` — `0.1 мм`), `Q / E` — наклон `±1°` (`Shift+Q/E` — `±0.25°`), `[` / `]` — переключение длины (`8.5 / 10 / 11.5 / 13 мм`), `-` / `=` — диаметра (`3.5 / 4.0 / 4.5 / 5.0 мм`), **`Ctrl+Z / Ctrl+Y`** — 50-шаговый Undo/Redo для всех осей и длин!
+
+5. **3D Ореол Безопасности (`Safety Halo`) и Линии Параллельности (`All-on-4 / Мосты`):**
+   - Вокруг каждого имплантата во всех проекциях (Axial, Cross-Section, Tangential, ОПТГ с реальным наклоном `mesioDistalDeg`!, 3D) рисуется тонкий пунктирный 3D-кокон:
+     - **`1.5 мм`** радиальный буфер до корней соседних зубов (при сближении `< 1.5 мм` зона подсвечивается янтарным/красным с точной цифрой `1.1 мм до корня #45`);
+     - **`3.0 мм`** минимальный межимплантатный шаг (если два имплантата ближе `3.0 мм` по платформам или `2.0 мм` по апексам — живая красная перемычка между ними с цифрой расстояния);
+     - **`2.0 мм`** апикальный и латеральный коридор до канала нерва (`fastMarchingNerve.ts` — полностью очищенный от чужого бренда `"VATECH"`!) и до дна гайморовой пазухи / полости носа;
+     - **Индикатор толщины кортикальной стенки** (`Вестиб.: 1.8 мм · Язычн.: 2.1 мм`, красный маркер при `< 1.0 мм` — риск резорбции/фенестрации!).
+   - **Инструмент Параллельности (для мостов и `All-on-4 / All-on-6`):**
+     - При наличии `>= 2` имплантатов в одной челюсти включаются пунктирные **направляющие параллельности** (проекция оси опорного имплантата на соседние срезы) и живой бейдж угла дивергенции (`∠ 3.4° · Параллельно`).
+     - Кнопка в 1 клик **`Выровнять параллельно #46`** (либо пресет **`All-on-4: 30° обход пазухи/ментального отверстия`**) мгновенно выставляет точную ось с сохранением точки входа и записью в стек `Ctrl+Z`.
+
+6. **Кнопка `[Проверить позицию]` (Имплант-Критик с Ghost-Осью + 1-клик Применение + `Ctrl+Z`):**
+   - Никаких дев-понтов `LLM / Gemini / <300мс` (Мандат `8zg`) — спокойная клиническая кнопка **`Проверить позицию`** (в правой панели планировщика имплантата).
+   - Формирует компактный обезличенный геометрический пакет (без ФИО/ПДн — 152-ФЗ!): либо (а) обзорный **батч 4–6 смещённых ОПТГ с тонкой координатной сеткой и точными `widthPx × heightPx`** → 2-ступенчатая фоновая нарезка **`4/6/9/12/16` кросс-секций с шагом `1–2 мм`** (`OffscreenBackgroundVoxelSlicer`, без скачков интерфейса и под лимитом `<= 64 МБ` `ResourceLeaseArbitrator`), либо (б) 3D-поза имплантата, толщина кортикальных стенок, HU по Misch (`D1–D4`), зазор до канала/пазухи/корней и выход шахты винта.
+   - Сервер/аналитический движок (детерминированный биомеханический оптимизатор + опциональный `implant_collage_reasoner` из `ModelManifestV2` через `Sealed AI Gateway Relay`, см. [`CLINICAL_AI_BRAIN §3.7 & §6.4`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/CLINICAL_AI_BRAIN_AND_DENTAL_VISION_BLUEPRINT.md) и `MINE-10` границу без РУ) возвращает:
+     1. Краткий навигационный обзор (например: *«Апекс в 1.2 мм от нижнечелюстного канала; вестибулярная стенка у шейки 0.7 мм; при сомнении из-за металла `confidence < 0.70` — уточнить на срезе `S7`»*).
+     2. **Пунктирную Ghost-ось** (полупрозрачный бирюзово-золотистый силуэт ориентировочного предложения поверх текущей оси на всех 4 срезах одновременно — строго `samd_research_mode` до РУ!).
+     3. Две кнопки прямо под вердиктом: **`[Применить поправку]`** (плавная 200ms интерполяция к Ghost-оси с обязательным пушем старой позы в `Ctrl+Z`!) и `[Скрыть подсказку]`.
+   - **Абсолютное правило автономии (Мандат 8e):** ассистент **никогда не блокирует** сохранение плана, экспорт в смету/ЗТЛ или печать хирургического отчёта — финальное решение всегда за хирургом!
+
+---
+
+### 5.8. Закрытие критичных фронтовых долгов (`MobileTabBar`, `ModalOrchestrator`, `F4`, `F10-A`) и Полные UI-спецификации под готовые бэкенды `0317` / `0318` / `WaitingLoungeSignage`
+
+#### 5.8.1. Корневой фикс `.mobile-tab-bar` (`390×844`) и нарезка `ModalOrchestrator.tsx` (`1 106L`)
+- **Корневой фикс `MobileTabBar.css` + `MobileTabBar.tsx` (корень наезда на скролл `.workspace` в `390×844`):**
+  - **Диагноз на диске (`[ФАЙЛ:СТРОКА]`):** [`MobileTabBar.css:12-160`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/layout/MobileTabBar.css#L12-L160) (`409L` целиком вне `@layer`!) вешает `!important` на каждое свойство `.mobile-tab-bar`, держит хрупкий список из **12** селекторов `body:has(...)` (`:49-74`) для прятания таббара под модалками, красит активный таб в кислотный **`#00f0ff`** (`:160`), а [`MobileTabBar.tsx:76-168,260,300,328`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/layout/MobileTabBar.tsx#L260-L328) содержит сырые `<button>` и радужный светофор иконок в шторке «Ещё». При этом `.workspace` и мобильные футеры не имеют единого резерва снизу, из-за чего фиксированный `56px + env(safe-area-inset-bottom)` таббар наезжает на нижние карточки и кнопки.
+  - **Решение TO-BE:**
+    1. Перенести `MobileTabBar.css` в `@layer components` с удалением всех `!important` и кислотного `#00f0ff` (использовать `--primary` в Light и `--accent-text: #2dd4bf` в Dark).
+    2. Ввести единую CSS-переменную `--mobile-tabbar-height: calc(56px + env(safe-area-inset-bottom, 0px))` и глобальное правило в `@layer base` для `@media (max-width: 840px)`: `.workspace, [data-scroll-container="workspace"] { padding-bottom: calc(var(--mobile-tabbar-height) + 12px); scroll-padding-bottom: calc(var(--mobile-tabbar-height) + 16px); }`.
+    3. Снести список из 12 `body:has(...)` — модалки `ResponsiveModalSurface` (`z-[var(--z-studio)] = 100`) естественным образом перекрывают таббар (`z-[var(--z-popover)] = 40`), плюс единый атрибут `body[data-modal-open="true"] .mobile-tab-bar { pointer-events: none; visibility: hidden; }`.
+    4. Перевести шторку «Ещё» в `MobileTabBar.tsx` на `<ResponsiveModalSurface mobilePresentation="bottom-sheet">` + `<DenteButton>` + монохромные иконки `strokeWidth={1.75} currentColor` (0 светофора `badgeBg`).
+- **Нарезка монолита `ModalOrchestrator.tsx` (`1 106L` → `<= 220L` + реестр):**
+  - Вынести все 45+ `lazyWithRetry` импортов и метаданных (`requiresPatient`, `mobilePresentation`) в [`apps/web/src/app/modalRegistry.ts`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/app/ModalOrchestrator.tsx) (`<= 240L`), а ветки рендера разделить на 4 модульных суб-рендерера по `<= 220L`: `clinicalStudiosRenderer.tsx`, `financeAndOpsRenderer.tsx`, `radiologyAndLabRenderer.tsx`, `onboardingAndTasksRenderer.tsx`.
+
+#### 5.8.2. Дожим открытых волн `F4` (15-сек CITO), `F10-A` (Split-Login + 1-сек PIN) и `F11-B/C`
+- **`F4` — 15-секундный приём острой боли (CITO) без визардов + `HotkeyScopeRegistry`:**
+  - Вместо бага [`VisitView.tsx:70-74`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/VisitView.tsx#L70-L74) (`patients?.[0]`): кнопка «Острая боль (CITO)» в `ScheduleView` и `VisitView` открывает компактный `<ResponsiveModalSurface size="sm">` с **2 полями** (`ФИО` + `Телефон` на `<DenteMaskedInput>`, оба с голосовой диктовкой!) и необязательным чипом `Зуб / Жалоба`. Primary CTA **`Начать приём`** никогда не `disabled`: 1 идемпотентный запрос создаёт/подбирает пациента + слот CITO + открытый визит за `< 15 сек` без 8-шаговых анкет и реквизитов!
+  - Сквозной `HotkeyScopeRegistry` (`global < view < modal/drawer < omnibar < text_input`) сносит 11 разрозненных `window.addEventListener("keydown")` и чинит конфликт `Ctrl+K` / `F1` / `Escape`.
+- **`F10-A` — Split-Login (`< 250 КБ`) + 1-секундное PIN-переключение врача/ассистента у кресла:**
+  - *Живой факт на диске:* `public/auth-art/` уже сжат в `F6` (`78.5 МБ → 163 КБ`), а [`ChairsideQuickSwitchModal.tsx`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/auth/ChairsideQuickSwitchModal.tsx) (`513L`) уже умеет переключать `staffToken` по PIN с кэшем сотрудников!
+  - *Дожим `AuthHub.tsx` (`163L`):* перевести вход на чистый 50/50 Split-Screen на ПК (`1440×900`, `ClinicBrandingProvider` логотип + бренд-палитра клиники слева, 1 статический WebP/SVG арт `< 120 КБ` Light/Dark справа, 0 `setInterval`) и вынести **1-сек PIN-панель смены** прямо на экран входа / блокировки кресла (`DoctorPrivacyShield` + `ChairsideQuickSwitchModal` на `ResponsiveModalSurface`): 1 тап по аватарке врача или ассистента + 4 цифры PIN → мгновенная смена `staffToken`, пересчёт RBAC-видимости **без сброса открытого черновика приёма (`Zero-Leak Draft` для текущего пациента и авто-сброс только при смене пациента!)** и 1-тап переход обратно к креслу.
+- **`F11-B/C`:** коммит готовых `ImagingDarkroomComparisonGrid` (`2×1`), 3-колоночного чата с `PatientChatContextPane`, `DenteKanbanBoard` (+ `LeadJourneyMatrixView` в `V3-F2`), `BulkPriceAdjusterSheet` + реализация `F11-C` Delight Layer (`DenteContextMenu`, `smartClinicSearch`, `DenteMaskedInput`, `CopyableValue`, `useUnsavedGuard`).
+
+#### 5.8.3. UI-спецификация `V3-F8A`: Мультифилиалка HQ и Межфилиальный Клиринг (поверх готового бэкенда `0317 V3-B1`)
+> **Жёсткий инвариант `8n` (Соло-суверенитет):** при `clinicMode === "solo_doctor"` ИЛИ `branches.length <= 1` весь слой мультифилиалки занимает строго **`0px`** на всех экранах!
+
+1. **Глобальный переключатель филиала в `AppTopBar` (`BranchContextSwitcher`):**
+   - Компактный дропдаун (`createPortal`, `h-8`, `0` клиппинга на `390px`): для `owner`/`head_doctor`/`accountant` показывает `[ Все филиалы (HQ) | Филиал 1 · Ленина | Филиал 2 · Московская ]`, для врача/админа — только разрешённые `allowedClinicIds`. Переключение обновляет `activeClinicId` в `clinicQueryKeys` (автоматическая перегидратация без `loadDashboard()`!).
+2. **Консолидированный HQ-дашборд (`GET /api/network/branches/pnl-consolidated`):**
+   - Матрица сравнения филиалов на `<DenteVirtualTable>` (Выручка, Расходы, Чистая прибыль EBITDA, Средний чек, Загрузка кресел, Долги — строго `<DenteMoney kopecks={...} />`) + сравнительный `DenteBarChart` + сводный P&L Waterfall по сети.
+3. **Филиальный прайс с оверрайдами (`GET/PUT /api/network/pricelist/overrides/:clinicId`):**
+   - В `PricelistStudioTableView` при выборе конкретного филиала в строке услуги показывается базовая цена сети и колонка «Цена филиала» с бейджем `Общий прайс` (серый) или `Цена филиала` (бирюзовый) + ghost-кнопка `Сбросить к общему`. Батч-сохранение 1 транзакцией с `Idempotency-Key`.
+4. **Межфилиальный клиринг авансов (`inter_branch_clearing_entries` + 54-ФЗ ИНН-щит):**
+   - В карточке пациента и в разделе Финансы: кнопка «Перевести аванс в другой филиал» показывает список филиалов с проверкой совпадения `legal_inn`. Если ИНН совпадает — перенос за 1 клик с проводкой в таблице клиринга (`advance_transfer`, `central_supply_charge`, `royalty_accrual`). Если ИНН разных юрлиц не совпадает — честная спокойная подсказка *«Филиалы относятся к разным юрлицам: по правилам кассового учёта аванс нужно вернуть на исходной кассе и принять заново в целевом филиале»* (0 канцелярита `54-ФЗ` / `chk_inter_branch_clearing_inn_54fz` в тексте!).
+5. **2-фазные FEFO-перемещения склада (`GET/POST /api/network/stock-transfers`):**
+   - В Складе вкладка «Межфилиальные перемещения»: `Черновик → Отгружено (В пути) → Принято / Расхождение`. При отправке — автовыбор партий по FEFO (`lot_number`, срок годности `expires_at`); при приёмке в филиале-получателе — чек-лист фактического количества с явной фиксацией недостачи (`discrepancy`) и автоматическим уведомлением главсестры/владельца.
+6. **Единый колл-центр сети (`networkAvailableSlots`) и 152-ФЗ Согласия ЭМК между франчайзи:**
+   - В `QuickBookingDrawer` / `ScheduleView` для роли `network_callcenter` / `senior_admin` — поиск «Ближайшее свободное окно по всей сети» с фильтром по филиалу и специальности; в карте пациента — блок `Межклинический доступ к карте` с выдачей и 1-клик отзывом согласия (`cross-org EMR consents`).
+
+#### 5.8.4. UI-спецификация `V3-F8B`: Цифровая Биржа и Наряды ЗТЛ (поверх готового бэкенда `0318 V3-B2`)
+1. **Умная карточка наряда ЗТЛ (`DentalLabStudioModal` + `/api/lab-exchange/*`):**
+   - **Визуальный селектор оттенков VITA (`VitaShadePicker`):** тактильная матрица `VITA Classical (A1–D4)` + `Bleach (BL1–BL4)` с картой по 3 зонам зуба (`Шейка | Тело | Режущий край`) и цветовой индикацией прозрачности — 0 текстового ввода «А2 в шейке, А1 к краю» вручную!
+   - **Встроенный 3D STL/PLY/OBJ просмотрщик модели коронки:** поверх `DentalUniversal3DViewer` с потоковой загрузкой/выгрузкой CAD-файлов (`64 KiB` стрим `/api/lab-exchange/orders/:id/cad`, `< 15 МБ` RAM, 0 OOM на 4 ГБ ОЗУ!) — ортопед открывает присланный техником STL-проект прямо в карте, крутит, проверяет контакты и нажимает **`Одобрить в фрезеровку`** или **`Вернуть на доработку`** с комментарием (`addLabOrderRevision`) в 1 тап (вкл. на смартфоне!).
+   - **Щит 152-ФЗ для внешней лаборатории (`anonymize_patient_fio: true`):** в партнёрском портале ЗТЛ (`lab_partner_access_tokens` с управлением сроком и отзывом в Настройках) техник никогда не видит ФИО/телефон пациента — только `Шифр заказа ЗТЛ-4821 · Жен. · 34 года · Зубы 11, 21`.
+2. **Киллер-индикатор «Коронка в клинике» прямо в Расписании (`AppointmentGridCard` + `scanLabExchangeSlaAlerts`):**
+   - На карточке ортопедического визита в сетке расписания и в мобильной ленте показывается компактный семантический бейдж (`0px` для визитов без наряда ЗТЛ!):
+     - 🟢 **`Коронка в клинике`** — работа принята регистратурой/ассистентом, можно спокойно проводить фиксацию;
+     - 🟡 **`В работе (ЗТЛ)`** — сдача по плану, до визита `> 24ч`;
+     - 🔴 **`Задержка ЗТЛ (< 24ч)`** — сработал детектор SLA `scanLabExchangeSlaAlerts`: клик по бейджу сразу открывает карточку наряда с телефоном техника и кнопкой «Перенести визит пациента», спасая клинику от пустого кресла и скандала!
+3. **Акты сверки с лабораториями (`lab_settlement_acts`):**
+   - Единая вкладка «Сверка и оплаты ЗТЛ» для бухгалтера/владельца: автогенерация акта за месяц (`period_ym`), прозрачный вычет гарантийных переделок (`gross_cost_kopecks − warranty_deduction_kopecks = net_payable_kopecks`, строго `<DenteMoney>`), статусы `Черновик → Отправлен в ЗТЛ → Спор → Утверждён → Оплачен` и привязка к банковской транзакции (`reconcileLabSettlementActPayment`).
+
+#### 5.8.5. UI-спецификация `V3-F8C`: Табло Очереди Холла TV (`WaitingLoungeSignage v3` — 152-ФЗ, Портфолио и QR)
+- **Доказанный риск на диске:** [`BillboardCabinetRow.tsx:39`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/lounge/BillboardCabinetRow.tsx#L39) выводит сырой `{item.patientName}` (риск утечки полного ФИО пациента на публичный ТВ в холле — прямое нарушение 152-ФЗ и ст. 13 323-ФЗ!), а [`WaitingLoungeSignage.tsx:37`](file:///C:/Clinic_MVP/dental-crm/apps/web/src/components/lounge/WaitingLoungeSignage.tsx#L37) монтирует `ClinicBrandingProvider` в `mode="staff"` без блока портфолио и QR.
+- **Спецификация `WaitingLoungeSignage v3` (16:9 TV `1920×1080` & портретный `1080×1920`, `.low-spec-mode` friendly для Android TV-стиков):**
+  1. **Жёсткий 152-ФЗ маскировщик очереди:** по умолчанию выводит **код вызова (`А-14`)** или **инициалы (`Иванов А.`)** — настраивается в Разделе 6 «Оборудование → ТВ-табло», **вывод полных ФИО и названия диагноза/процедуры физически заблокирован в проекции DTO!**
+  2. **2-колоночный TV-макет (`62%` Живая очередь кабинетов + `38%` Бренд-витрина клиники):** слева — крупные высококонтрастные строки кабинетов (`Кабинет 2 · Терапевт · Талон А-14 · Приглашаем` с мягким голосовым chime-объявлением при смене статуса на `calling` без навязчивой пульсации); справа — спокойная авто-смена обезличенного портфолио «До / После» клиники (из `PatientShowcase` с флагом согласия) + **2 чётких QR-кода** (`Гостевой Wi-Fi` и `Личный кабинет / Саморегистрация в холле`).
+  3. **Автономная живучесть:** при кратковременном обрыве Wi-Fi табло не показывает белый экран ошибки — держит последний валидный снимок очереди с тихой точкой статуса в углу и восстанавливает WS-подписку с exponential backoff.
+
+---
+
+## РАЗДЕЛ 6. ТОЧНЫЙ ACTION PLAN ДЛЯ АГЕНТОВ-ИСПОЛНИТЕЛЕЙ (ДОЖИМ v2 → ВОЛНЫ `V3-F1 → V3-F8`)
 
 ### 6.1. Сквозная последовательность исполнения (Dependency-Safe Roadmap)
 
@@ -483,11 +706,11 @@ sequenceDiagram
 flowchart TD
     P0["ФАЗА 0 (L1 Single-Writer):<br/>Разбор и атомарный коммит 319 dirty files<br/>(AI V1 → F3 → F10-A → F10-B → F11-B → S4-A → M5)"]
     P1["ФАЗА 1 (Закрытие системных разломов v2):<br/>• F1-D: Data Layer Cutover (5 Столпов на useClinicQuery + /api/bootstrap)<br/>• F2-C Slice 5: 1051 кнопок + 60 admin_secret + 3 файла Shell Foundation<br/>• Tail-Clean: F9-B (PnL+Врач) + F11-A (22 print + 2 Zustand) + F3 (-framer-motion) + F5/S2 реликт"]
-    P2["ФАЗА 2 (Дожим Settings, Migrator & UX Craft):<br/>• S4-B + M5-Cleanup: 10 тестеров UI + 654→~105 файлов + снос SettingsImportsTab/smartImports<br/>• F4 + F11-C: HotkeyScopeRegistry + VisitView фикс + Delight Craft (ContextMenu/Translit/Masks)<br/>• S5-B (Mobile HIG Settings 9/9) + S6 (IT-Admin Console & Branch Clone)"]
+    P2["ФАЗА 2 (Дожим Settings, Migrator & UX Craft):<br/>• S4-B Finish + M5-Cleanup: привязка AI skills/tasks к PG18 + снос 654→~105 файлов/smartImports<br/>• F4 + F10-A + F11-C: 15-сек CITO + HotkeyScopeRegistry + Split-Login PIN + Delight Craft<br/>• S5-B (Mobile HIG 9/9 + MobileTabBar safe-area) + S6 (IT-Admin: Branch Clone, MCP, DLP, Restore Drill)"]
     P3["ФАЗА 3 (Иммунитет v2 — F7 & F8):<br/>• visual-harness.mjs + Round 3 70-Screen X-Ray → 0 P0/P1<br/>• 4-проектный Playwright + 10 E2E + снос 623 capture-скриптов & вывод 1.67 ГБ proofs"]
-    V3A["HORIZON v3 — ВОЛНА A (Конверсия и Скорость):<br/>• V3-F1: Chairside Presentation Studio & Dual-Screen Sync<br/>• V3-F5: Action Omnibar 2.0 + Zero-Lag DnD + Solo Flow"]
-    V3B["HORIZON v3 — ВОЛНА B (Удержание и Автоматизация):<br/>• V3-F2: Patient Journey 360° (Wheeler Time-Machine) & Curator Board<br/>• V3-F3: Smart Reception (60s Check-in Kiosk + 152-ФЗ Lounge TV)"]
-    V3C["HORIZON v3 — ВОЛНА C (Владелец и Экосистема Пациента):<br/>• V3-F4: Executive Multi-Clinic Command Center & Cashflow Forecast<br/>• V3-F6: Patient Cabinet 2.0 (PWA + TG Mini App: Гарантии, Семья, ФНС)"]
+    V3A["HORIZON v3 — ВОЛНА A (Конверсия, КЛКТ 3D и Скорость):<br/>• V3-F7 (F11-D): КЛКТ Автодуга v2 + 1-Click КТ-Фокус + Оси Имплантатов Pro<br/>• V3-F1: Chairside Presentation Studio & Dual-Screen Sync<br/>• V3-F5: Action Omnibar 2.0 + Zero-Lag DnD + Solo Flow"]
+    V3B["HORIZON v3 — ВОЛНА B (Удержание, ЗТЛ, Сеть и Холл):<br/>• V3-F2: Patient Journey 360° (Wheeler Time-Machine) & LeadJourneyMatrixView<br/>• V3-F3 + V3-F8C: Smart Reception (60s Check-in Kiosk + 152-ФЗ WaitingLoungeSignage v3)<br/>• V3-F8B: Цифровая Биржа ЗТЛ (VITA, STL-превью, бейдж 'Коронка в клинике', Акты 0318)"]
+    V3C["HORIZON v3 — ВОЛНА C (Сеть HQ, Владелец и Экосистема Пациента):<br/>• V3-F4 + V3-F8A: Executive Command Center + Мультифилиалка HQ/Клиринг/FEFO (0317)<br/>• V3-F6: Patient Cabinet 2.0 (White-Label PWA/APK + TG Mini App: Гарантии, Семья, ФНС)"]
 
     P0 --> P1 --> P2 --> P3
     P2 --> V3A
@@ -517,12 +740,14 @@ flowchart TD
 | **`V3-F4` (Executive Multi-Clinic Command Center)** | **v3 Wave C** | `features/executive-pulse/**`, `components/analytics/**`, `components/shift/cashSection/**` | `GET /api/analytics/cashflow-forecast?days=30`, `GET /api/analytics/branches-matrix` | Прогноз кассовых разрывов, матрица филиалов, сквозной drill-down без вложенных модалок, `0px` для `registrar`/`admin`. |
 | **`V3-F5` (Action Omnibar 2.0 & Zero-Lag DnD)** | **v3 Wave A** | `components/Omnibar.tsx` (декомпозиция `<450L` + `omnibarActionParser.ts`), `components/schedule/grid/` (Pointer DnD), `components/ui/HoverPatientPreviewCard.tsx` | Быстрое бронирование и пакетный перенос слотов | Команды в `Ctrl+K` `< 15ms`, 60 FPS DnD на `transform` с `Ctrl+Z`, Hover Preview через `createPortal`, соло-поток «Приём → Касса». |
 | **`V3-F6` (Patient Cabinet 2.0 White-Label PWA/APK & TG Mini App)** | **v3 Wave C** | `features/patient-cabinet-v2/**`, `components/portal/patientCabinet/**`, `components/portal/telegramMiniApp/**`, `IosInstallGuideSheet` | Расширение `/api/portal/*` (динамический `manifest.webmanifest`, `push/subscribe`, абонементы/бонусы/сертификаты, гарантии, семейные профили, 1-тап ФНС КНД 1151156) | Единый `PatientAppShell` для White-Label PWA (iOS `16.4+` WebPush) + Android APK + TG Mini App в `ClinicBrandingProvider`, `< 25 КБ` CSS, СБП и справка ФНС без звонка в клинику. |
+| **`V3-F7` / `F11-D` (`[USER-DIRECTIVE]` КЛКТ Автодуга, КТ-Фокус, Оси Имплантатов Pro)** | **v3 Wave A (P1!)** | `components/radiology/{cbctAutoArchEngine,autoArch/*,archSpline/*,CbctMprImplantStudioModal,fastMarchingNerve,mpr/curvedViewport/*,mpr/curvedOverlay/*,implant/*}`, `components/imaging/{dicomToolboxRibbonModules/DicomClipping*,DentalUniversal3DViewer}.tsx`, `packages/shared/src/radiology/implantAxisContracts.ts` | Опциональный эндпоинт Имплант-Критика (обезличенный геометрический пакет, 152-ФЗ) | Единый SSOT автодуги (`0` Z-инверсий, 5/5 стресс-фантомов PASS, 5 магнитных точек 60 FPS WebGL2), 1-Click КТ-Фокус без сброса зума, 6-DOF `plannedImplants[]` с Crown-Down коронкой/MUA, `Implant-Centric 360° Lock`, `Shift` `0.1мм`, `Ctrl+Z`, Ghost-ось, 0 `VATECH`/`043/у`. |
+| **`V3-F8` (UI под `0317` Мультифилиалка HQ, `0318` ЗТЛ Биржа и `WaitingLoungeSignage v3`)** | **v3 Wave B–C** | `components/layout/MobileTabBar.{tsx,css}`, `app/ModalOrchestrator.tsx` (`<=220L` + `modalRegistry.ts`), `features/network-hq/**`, `components/lab/**` (`VitaShadePicker`, STL-превью, акты), `components/schedule/AppointmentGridCard.tsx` (бейдж ЗТЛ), `components/lounge/{WaitingLoungeSignage,BillboardCabinetRow}.tsx` | **Уже готовы в `HEAD`:** `0317 V3-B1` (`/api/network/*`), `0318 V3-B2` (`/api/lab-exchange/*`), `scanLabExchangeSlaAlerts` | `0px` сети в `solo_doctor`, клиринг 54-ФЗ, FEFO-приёмка, VITA + `64 KiB` STL-превью + бейдж `Коронка в клинике` в расписании, `0` полных ФИО на Lounge TV, `0` наезда `.mobile-tab-bar` на `390×844`. |
 
 ---
 
 ### 6.3. Чеклист анти-ошибок для будущих агентов-исполнителей (Железные инварианты приёмки)
 
-Любой агент, берущий волну дожима `v2` или новую волну `V3-F1 → V3-F6`, обязан проверить себя по этим 10 системным стоп-кранам **до сдачи L1**:
+Любой агент, берущий волну дожима `v2` или новую волну `V3-F1 → V3-F8`, обязан проверить себя по этим 10 системным стоп-кранам **до сдачи L1**:
 
 1. **Запрет на Dual-Stack (снёс старое в том же коммите!):** создаёшь новую секцию/мастер/HUD/печатник → по правилу 2FP переносишь всех живых потребителей и делаешь `git rm` старого модуля. Никаких новых обёрток поверх 654 микро-файлов и никаких забытых `ChairsideCopilotHUD`/`RapidLaunchWizard`/`SettingsImportsTab`!
 2. **Запрет «компонентов без потребителей» и «бэкенда без фронта»:** перед созданием нового `fetch()` проверь, есть ли уже канонический серверный контракт (`/api/bootstrap`, `/api/catalogs/*`, `/api/settings/v2/test-connection/:target`, `/api/settings/branding`, `/api/pricelist/bulk-adjust`) и используй строго `useClinicQuery` / `useClinicMutation` (0 новых `loadDashboard()`, 0 неселективных `use*Store()`!).

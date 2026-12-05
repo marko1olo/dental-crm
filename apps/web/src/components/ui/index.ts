@@ -65,6 +65,13 @@ export {
 } from "./DenteEmptyState";
 
 export {
+	EmptyStateIllustration,
+	EMPTY_STATE_ILLUSTRATION_KINDS,
+	type EmptyStateIllustrationKind,
+	type EmptyStateIllustrationProps,
+} from "./emptyStates/EmptyStateIllustrations";
+
+export {
 	DenteSkeleton,
 	type DenteSkeletonProps,
 	type DenteSkeletonVariant,
@@ -80,6 +87,26 @@ export {
 	type DenteVirtualTableProps,
 	type DenteVirtualColumn,
 } from "./DenteVirtualTable";
+
+export {
+	DenteVirtualList,
+	type DenteVirtualListProps,
+} from "./DenteVirtualList";
+
+export {
+	computeVirtualWindow,
+	MAX_RENDERED_WINDOW_ROWS,
+	type VirtualWindowInput,
+	type VirtualWindowResult,
+} from "./virtualWindowMath";
+
+export {
+	DenteKanbanBoard,
+	type DenteKanbanBoardProps,
+	type DenteKanbanColumnDef,
+	type DenteKanbanCardRenderHelpers,
+	type DenteKanbanColumnHeaderStats,
+} from "./DenteKanbanBoard";
 
 export {
 	DenteStatusBanner,

@@ -42,12 +42,12 @@ export function getLeadSlaStatus(
 		return {
 			urgency: "fresh",
 			minutesElapsed: 0,
-			label: "Свежий (< 15м)",
+			label: "Свежий (< 15 мин)",
 			badgeColor: "var(--ok-fg)",
 			badgeBg: "var(--ok-bg)",
 			badgeBorder: "var(--line)",
 			isBreached: false,
-			formattedDuration: "< 1м",
+			formattedDuration: "< 1 мин",
 		};
 	}
 
@@ -57,7 +57,7 @@ export function getLeadSlaStatus(
 	const breachThreshold = isNew ? 15 : 60;
 
 	if (minutesElapsed < warnThreshold) {
-		const dur = minutesElapsed > 0 ? `${minutesElapsed}м` : "< 1м";
+		const dur = minutesElapsed > 0 ? `${minutesElapsed} мин` : "< 1 мин";
 		return {
 			urgency: "fresh",
 			minutesElapsed,
@@ -71,7 +71,7 @@ export function getLeadSlaStatus(
 	}
 
 	if (minutesElapsed < breachThreshold) {
-		const dur = `${minutesElapsed}м`;
+		const dur = `${minutesElapsed} мин`;
 		return {
 			urgency: "warning",
 			minutesElapsed,

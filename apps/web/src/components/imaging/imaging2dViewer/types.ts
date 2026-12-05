@@ -90,4 +90,11 @@ export interface Imaging2dViewerSectionProps {
 	onCaptureCamera?: () => void;
 	onOpenRvgCapture?: () => void;
 	onStudyUploaded?: (study: ImagingStudy) => void;
+	visibleImagingStudies?: ImagingStudy[] | undefined;
+	activeImagingStudies?: ImagingStudy[] | undefined;
+	imagingPreviewSource?: ((study: ImagingStudy) => string | undefined) | undefined;
+	auth?: {
+		readonly denteClinicalReadHeaders?: () => Record<string, string>;
+		readonly [key: string]: unknown;
+	} | null | undefined;
 }

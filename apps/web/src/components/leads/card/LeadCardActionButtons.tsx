@@ -42,8 +42,8 @@ export const LeadCardActionButtons: React.FC<LeadCardActionButtonsProps> = ({
 							e.stopPropagation();
 							onSchedule(lead.id);
 						}}
-						leftIcon={<Calendar className="w-3.5 h-3.5" />}
-						className="flex-1 !border-[var(--primary)]/30 !bg-[var(--primary)]/10 !text-[var(--primary)] hover:!bg-[var(--primary)]/20 font-bold"
+						leftIcon={<Calendar className="w-3.5 h-3.5 text-[var(--ink-2,var(--ink))]" />}
+						className="flex-1 font-semibold hover:!border-[var(--primary)]"
 						data-testid={`schedule-lead-btn-${lead.id}`}
 						title="Выбрать слот в расписании и записать пациента"
 					>
@@ -57,12 +57,12 @@ export const LeadCardActionButtons: React.FC<LeadCardActionButtonsProps> = ({
 								e.stopPropagation();
 								void onQuickSchedule(lead.id);
 							}}
-							className="!w-8 !min-w-[32px] !px-0 !text-[var(--primary)] hover:!border-[var(--primary)] hover:!bg-[var(--primary-soft)] shrink-0"
+							className="!w-8 !min-w-[32px] !px-0 hover:!border-[var(--primary)] shrink-0"
 							data-testid={`quick-schedule-lead-btn-${lead.id}`}
 							title="Запись на завтра в 10:00"
 							aria-label="Записать на приём на завтра"
 						>
-							<Zap className="w-3.5 h-3.5 fill-current" />
+							<Zap className="w-3.5 h-3.5 text-[var(--ink)]" />
 						</DenteButton>
 					)}
 				</div>
@@ -75,8 +75,8 @@ export const LeadCardActionButtons: React.FC<LeadCardActionButtonsProps> = ({
 					size="sm"
 					fullWidth
 					onClick={(e) => onOpenPatient(e, existingPatient.id)}
-					leftIcon={<UserCheck className="w-3.5 h-3.5 text-[var(--primary)]" />}
-					className="font-bold hover:!border-[var(--primary)]"
+					leftIcon={<UserCheck className="w-3.5 h-3.5 text-[var(--ink-2,var(--ink))]" />}
+					className="font-semibold hover:!border-[var(--primary)]"
 					data-testid={`open-patient-btn-${lead.id}`}
 					title={`Открыть карту постоянного пациента ${existingPatient.fullName}`}
 				>
@@ -92,8 +92,8 @@ export const LeadCardActionButtons: React.FC<LeadCardActionButtonsProps> = ({
 						void onCreatePatient(lead);
 					}}
 					aria-busy={creatingPatientLeadId === lead.id}
-					leftIcon={<UserPlus className="w-3.5 h-3.5 text-[var(--primary)]" />}
-					className="font-bold hover:!border-[var(--primary)]"
+					leftIcon={<UserPlus className="w-3.5 h-3.5 text-[var(--ink-2,var(--ink))]" />}
+					className="font-semibold hover:!border-[var(--primary)]"
 					data-testid={`create-patient-btn-${lead.id}`}
 					title="Создать карту пациента из обращения"
 				>

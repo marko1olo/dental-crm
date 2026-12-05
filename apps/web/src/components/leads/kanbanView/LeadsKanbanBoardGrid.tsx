@@ -3,10 +3,16 @@
  * Mandate 8b (<= 120 lines)
  */
 
-import React from "react";
-import type { Lead } from "../../../store/leadsStore";
+import React, { useMemo } from "react";
+import { rublesToKopecks } from "@dental/shared";
+import { useLeadsStore, type Lead } from "../../../store/leadsStore";
+import { showToast } from "../../GlobalToast";
+import { DenteKanbanBoard, type DenteKanbanColumnDef } from "../../ui/DenteKanbanBoard";
+import { STAGE_DISPLAY_LABELS } from "../leadsKanbanConstants";
+import { getLeadSlaStatus } from "../leadsKanbanSla";
 import { type ColumnConfig, isLeadInKanbanColumn } from "../leadsKanbanTypes";
-import { LeadKanbanColumn } from "./LeadKanbanColumn";
+import { LeadCard } from "../LeadCard";
+import { LeadKanbanColumnHeader } from "./LeadKanbanColumnHeader";
 
 interface LeadsKanbanBoardGridProps {
 	activeColumns: readonly ColumnConfig[];
@@ -50,38 +56,101 @@ export const LeadsKanbanBoardGrid: React.FC<LeadsKanbanBoardGridProps> = ({
 	onQuickSchedule,
 	onOpenPatientCard,
 }) => {
-	const isFunnel = activeColumns.length <= 4;
-	return (
-		<div
-			className={`leads-kanban-board ${isFunnel ? "leads-kanban-board--funnel" : "leads-kanban-board--all"}`}
-			data-testid="leads-kanban-board"
-		>
-			{activeColumns.map((col) => {
-				const columnLeads = filteredLeads.filter((l) =>
+	const updateLeadStatus = useLeadsStore((s) => s.updateLeadStatus);
+
+	const boardColumns: DenteKanbanColumnDef<Lead["status"]>[] = useMemo(
+		() =>
+			activeColumns.map((col) => {
+				const colLeads = filteredLeads.filter((l) =>
 					isLeadInKanbanColumn(l.status, col.id, activeColumns),
 				);
+				return {
+					id: col.id,
+					title: col.label,
+					shortTitle: col.label,
+					accentColor: col.color,
+					slaBreachedCount: colLeads.filter((l) => getLeadSlaStatus(l).isBreached).length,
+				};
+			}),
+		[activeColumns, filteredLeads],
+	);
+
+	const itemsByStage = useMemo(() => {
+		const grouped = {} as Record<Lead["status"], Lead[]>;
+		for (const col of activeColumns) {
+			grouped[col.id] = filteredLeads.filter((l) =>
+				isLeadInKanbanColumn(l.status, col.id, activeColumns),
+			);
+		}
+		return grouped;
+	}, [activeColumns, filteredLeads]);
+
+	const handleMoveItem = async (
+		leadId: string,
+		_fromStage: Lead["status"],
+		targetStage: Lead["status"],
+	) => {
+		try {
+			const options = targetStage === "trash" ? { dropReason: "Отказ / Неактуально" } : undefined;
+			await updateLeadStatus(leadId, targetStage, options);
+			showToast(
+				`Обращение переведено в ${STAGE_DISPLAY_LABELS[targetStage] || targetStage}.`,
+				"success",
+			);
+		} catch (err: unknown) {
+			const text =
+				err instanceof Error && err.message.trim()
+					? err.message
+					: "Статус обращения не изменён.";
+			showToast(text, "error");
+		}
+	};
+
+	return (
+		<DenteKanbanBoard<Lead["status"], Lead>
+			columns={boardColumns}
+			itemsByStage={itemsByStage}
+			getItemId={(lead) => lead.id}
+			getItemAmountKopecks={(lead) => rublesToKopecks(Number(lead.expectedRevenue) || 0)}
+			draggedItemId={draggedLeadId}
+			emptyColumnText="Перетащите сюда"
+			desktopMinColumnWidthPx={activeColumns.length <= 4 ? 240 : 220}
+			testId="leads-kanban-board"
+			className="mt-3.5"
+			onMoveItem={handleMoveItem}
+			onDragOverColumn={(e) => onDragOver(e)}
+			onDropColumn={(e, stageId) => onDrop(e, stageId)}
+			renderColumnHeader={({ column, count, totalKopecks }) => {
+				const rawCol = activeColumns.find((c) => c.id === column.id) ?? activeColumns[0];
+				if (!rawCol) return null;
 				return (
-					<LeadKanbanColumn
-						key={col.id}
-						column={col}
-						columnLeads={columnLeads}
-						draggedLeadId={draggedLeadId}
-						creatingPatientLeadId={creatingPatientLeadId}
-						borderColor={borderColor}
-						cardBg={cardBg}
-						onDragOver={onDragOver}
-						onDrop={onDrop}
-						onExpandColumn={onExpandColumn}
-						onDragStart={onDragStart}
-						onEditLead={onEditLead}
-						onStatusChange={onStatusChange}
-						onCreatePatient={onCreatePatient}
-						onSchedule={onSchedule}
-						onQuickSchedule={onQuickSchedule}
-						onOpenPatientCard={onOpenPatientCard}
-					/>
+					<div className="p-3 pb-1" data-testid={`leads-kanban-column-${column.id}`}>
+						<LeadKanbanColumnHeader
+							column={rawCol}
+							count={count}
+							revenueKopecks={totalKopecks}
+							breachedCount={column.slaBreachedCount ?? 0}
+							onExpandColumn={onExpandColumn}
+						/>
+					</div>
 				);
-			})}
-		</div>
+			}}
+			renderCard={(lead) => (
+				<LeadCard
+					lead={lead}
+					isDragged={draggedLeadId === lead.id}
+					creatingPatientLeadId={creatingPatientLeadId}
+					borderColor={borderColor}
+					cardBg={cardBg}
+					onDragStart={onDragStart}
+					onEdit={onEditLead}
+					onStatusChange={onStatusChange}
+					onCreatePatient={onCreatePatient}
+					onSchedule={onSchedule}
+					onQuickSchedule={onQuickSchedule}
+					onOpenPatientCard={onOpenPatientCard}
+				/>
+			)}
+		/>
 	);
 };

@@ -6,7 +6,7 @@
  * 8x (живой русский язык без канцелярита и приказов 804н), 8am (ровно 1 Primary CTA), Apple HIG.
  */
 
-import React from "react";
+import React, { useState } from "react";
 import { createPortal } from "react-dom";
 import {
 	Package,
@@ -24,6 +24,7 @@ import {
 } from "./pricelistCatalogData";
 import { PriceItemEditModal } from "../settings/pricesTab/PriceItemEditModal";
 import { DenteButton, DenteMoney } from "../ui";
+import { BulkPriceAdjusterSheet } from "./pricelist/BulkPriceAdjusterSheet";
 import { PricelistStudioHeader } from "./pricelist/PricelistStudioHeader";
 import { PricelistStudioTableView } from "./pricelist/PricelistStudioTableView";
 import {
@@ -93,6 +94,7 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 		handleExportCsv,
 		handleImportFileChange,
 		handlePrintA4,
+		applyBulkAdjustedMap,
 	} = usePricelistStudioState({
 		isOpen,
 		initialItems,
@@ -106,7 +108,30 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 		chiefDoctorName,
 	});
 
+	const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+	const [isBulkAdjustOpen, setIsBulkAdjustOpen] = useState(false);
+
 	if (!isOpen) return null;
+
+	const handleToggleSelectItem = (id: string) => {
+		setSelectedIds((prev) => {
+			const next = new Set(prev);
+			if (next.has(id)) next.delete(id);
+			else next.add(id);
+			return next;
+		});
+	};
+
+	const handleToggleSelectAll = (selectAll: boolean) => {
+		setSelectedIds((prev) => {
+			const next = new Set(prev);
+			for (const it of filteredItems) {
+				if (selectAll) next.add(it.id);
+				else next.delete(it.id);
+			}
+			return next;
+		});
+	};
 
 	const modalContent = (
 		<div
@@ -125,6 +150,8 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 					onImportFileChange={handleImportFileChange}
 					onPrintA4={handlePrintA4}
 					onExportCsv={handleExportCsv}
+					onOpenBulkAdjust={() => setIsBulkAdjustOpen(true)}
+					selectedCount={selectedIds.size}
 					onOpenCreate={handleOpenCreate}
 					onClose={onClose}
 				/>
@@ -254,6 +281,9 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 							onCancelEditPrice={() => setEditingPriceId(null)}
 							onOpenEdit={handleOpenEdit}
 							onToggleActive={handleToggleActive}
+							selectedIds={selectedIds}
+							onToggleSelectItem={handleToggleSelectItem}
+							onToggleSelectAll={handleToggleSelectAll}
 						/>
 					</main>
 				</div>
@@ -311,6 +341,19 @@ export const PricelistStudioModal: React.FC<PricelistStudioModalProps> = ({
 				onDurationChange={setFormDuration}
 				onClose={() => setIsDrawerOpen(false)}
 				onSubmit={handleSaveForm}
+			/>
+
+			<BulkPriceAdjusterSheet
+				open={isBulkAdjustOpen}
+				onClose={() => setIsBulkAdjustOpen(false)}
+				allItems={items}
+				visibleCategoryItems={filteredItems}
+				selectedIds={Array.from(selectedIds)}
+				activeCategory={selectedCategory}
+				onApplied={(updatedMap) => {
+					applyBulkAdjustedMap(updatedMap);
+					setSelectedIds(new Set());
+				}}
 			/>
 		</div>
 	);

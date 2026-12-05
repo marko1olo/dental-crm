@@ -21,17 +21,23 @@
 }
 
 .leads-mobile-action-btn--schedule {
-	background: var(--teal, #0d9488);
-	color: #ffffff;
-	border-color: var(--teal, #0d9488);
-	font-weight: 700;
-	box-shadow: 0 1px 3px rgba(13, 148, 136, 0.25);
+	background: var(--paper);
+	color: var(--ink);
+	border-color: var(--line);
+	font-weight: 600;
+	box-shadow: none;
 }
 
 .leads-mobile-action-btn--schedule:hover {
-	background: var(--teal-dark, #0f766e);
-	border-color: var(--teal-dark, #0f766e);
-	color: #ffffff;
+	background: var(--paper-soft);
+	border-color: var(--primary, #0d9488);
+	color: var(--ink);
+}
+
+:is([data-theme="dark"], [data-theme="night"], [data-theme="ocean"], [data-theme="emerald"], [data-theme="cyber_xray"], html.dark) .leads-mobile-action-btn--schedule {
+	background: rgba(255, 255, 255, 0.06);
+	color: var(--ink);
+	border-color: var(--line);
 }
 
 

@@ -30,6 +30,17 @@
 
 .pricelist-search-wrapper { position: relative; display: flex; align-items: center; }
 
+.pricelist-monolithic-toolbar .pricelist-search-wrapper {
+	flex: 1 1 240px;
+	min-width: 240px;
+}
+
+@media (max-width: 640px) {
+	.pricelist-monolithic-toolbar .pricelist-search-wrapper {
+		min-width: 100%;
+	}
+}
+
 .pricelist-search-wrapper .dente-search-icon {
 	position: absolute; left: 12px; color: var(--muted); pointer-events: none;
 }

@@ -144,6 +144,15 @@ async function provisionLiveSession(withSeed = true) {
 
 	let patientId = null;
 	if (withSeed) {
+		const progressRes = await fetch(`${API_BASE}/api/onboarding/v2/my-progress`, {
+			method: "PATCH",
+			headers: { ...headers, "Idempotency-Key": makeUuidV7() },
+			body: JSON.stringify({ status: "completed" }),
+		});
+		if (!progressRes.ok) {
+			console.warn(`[check-ui-xray] onboarding/v2/my-progress failed (${progressRes.status})`);
+		}
+
 		const pRes = await fetch(`${API_BASE}/api/patients`, {
 			method: "POST",
 			headers,

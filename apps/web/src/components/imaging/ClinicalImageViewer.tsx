@@ -67,32 +67,33 @@ export function ClinicalImageViewer({
 
 	return (
 		<div
-			className="clinical-image-container relative w-full h-full min-h-[300px] max-h-full flex-1 flex items-center justify-center overflow-hidden bg-[var(--paper)] rounded-xl border border-[var(--line)] shadow-inner"
+			className="clinical-image-container relative w-full h-full min-h-[300px] max-h-full flex-1 flex items-center justify-center overflow-hidden bg-[#090d0c] text-[#f1f5f9] rounded-xl border border-[#1f2926] shadow-inner"
+			data-radiology-darkroom="true"
 			ref={containerRef}
 			role={isRulerActive || isPanActive ? "region" : "img"}
 			tabIndex={0}
 			aria-label={isRulerActive ? "Измерение длины корневого канала" : isPanActive ? "Панорамирование снимка" : "Просмотрщик снимка"}
 			onMouseDown={handleMouseDown}
 			style={{
-				backgroundColor: "var(--paper)",
+				backgroundColor: "#090d0c",
 				"--clinical-viewer-filter": viewerFilter,
 				"--clinical-viewer-transform": (viewerStyle?.transform as string) ?? "none",
 				cursor: cursorStyle,
 			} as CSSProperties}
 		>
 			{(toothCode || studyTitle) && (
-				<div className="absolute top-2 left-2 z-20 pointer-events-none px-2.5 py-1 rounded-md bg-[var(--paper-strong)]/90 backdrop-blur-xs border border-[var(--primary)]/30 text-[var(--ink)] text-xs font-semibold flex items-center gap-2 shadow-xs">
-					{toothCode && <span className="text-[var(--primary)] font-mono font-bold">Зуб #{toothCode}</span>}
-					<span className="text-[var(--ink-muted)] font-normal truncate max-w-[220px]">{studyTitle || "Рентген-снимок"}</span>
+				<div className="clinical-darkroom-hud absolute top-2 left-2 z-20 pointer-events-none px-2.5 py-1 rounded-md bg-[#090d0c]/88 border border-[var(--primary)]/40 text-[#f1f5f9] text-xs font-semibold flex items-center gap-2 shadow-xs">
+					{toothCode && <span className="text-[#5eead4] font-mono font-bold">Зуб #{toothCode}</span>}
+					<span className="text-[#cbd5e1] font-normal max-w-[260px]">{studyTitle || "Рентген-снимок"}</span>
 				</div>
 			)}
 
 			{isRulerActive && (
-				<div className="absolute top-2 right-2 z-20 pointer-events-none px-2.5 py-1 rounded-md bg-[var(--paper-strong)]/90 backdrop-blur-xs border border-[var(--line)] text-xs flex items-center gap-1.5 shadow-xs">
+				<div className="clinical-darkroom-hud absolute top-2 right-2 z-20 pointer-events-none px-2.5 py-1 rounded-md bg-[#090d0c]/88 border border-white/15 text-[#f1f5f9] text-xs flex items-center gap-1.5 shadow-xs">
 					{isCalibrated === false ? (
-						<span className="text-amber-500 font-medium">⚠️ Требуется калибровка ({pixelSpacingMm} мм/пкс)</span>
+						<span className="text-amber-400 font-medium">⚠️ Требуется калибровка ({pixelSpacingMm} мм/пкс)</span>
 					) : (
-						<span className="text-[var(--primary)] font-mono font-medium">DICOM: {pixelSpacingMm} мм/пкс</span>
+						<span className="text-[#5eead4] font-mono font-medium">Калибровка: {pixelSpacingMm} мм/пкс</span>
 					)}
 				</div>
 			)}

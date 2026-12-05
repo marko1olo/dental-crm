@@ -28,6 +28,7 @@ export { resolveTelephonyWsUrl } from "../../store/telephonyStore";
 export interface IncomingCallPopupProps {
 	defaultExpanded?: boolean;
 	suppressCallModal?: boolean;
+	hideCollapsedCapsule?: boolean;
 }
 
 export function IncomingCallPopup(props?: IncomingCallPopupProps): React.JSX.Element | null {
@@ -49,6 +50,7 @@ export function IncomingCallPopup(props?: IncomingCallPopupProps): React.JSX.Ele
 	if (typeof document === "undefined") return null;
 
 	const shouldShowCapsule = !isPopupExpanded;
+	if (shouldShowCapsule && props?.hideCollapsedCapsule) return null;
 
 	return createPortal(
 		<div

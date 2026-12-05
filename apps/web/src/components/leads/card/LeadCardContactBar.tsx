@@ -32,7 +32,7 @@ export const LeadCardContactBar: React.FC<LeadCardContactBarProps> = ({
 					<a
 						href={`tel:${lead.phone.replace(/[^\d+]/g, "")}`}
 						onClick={(e) => e.stopPropagation()}
-						className="icon-button h-8 w-8 min-h-[32px] min-w-[32px] rounded-lg text-[var(--teal)] hover:bg-[var(--teal-soft)] transition-colors inline-flex items-center justify-center shrink-0"
+						className="icon-button h-8 w-8 min-h-[32px] min-w-[32px] rounded-lg text-[var(--ink)] bg-[var(--paper-soft)] border border-[var(--line)] hover:border-[var(--primary)] transition-colors inline-flex items-center justify-center shrink-0"
 						title="Быстрый перезвон"
 						aria-label="Быстрый перезвон"
 						data-testid={`lead-callback-btn-${lead.id}`}
@@ -47,7 +47,7 @@ export const LeadCardContactBar: React.FC<LeadCardContactBarProps> = ({
 						target="_blank"
 						rel="noopener noreferrer"
 						onClick={(e) => e.stopPropagation()}
-						className="icon-button h-8 w-8 min-h-[32px] min-w-[32px] rounded-lg text-[var(--teal-dark,var(--teal))] bg-[var(--teal-soft)] border border-[var(--teal)] text-[12px] inline-flex items-center justify-center shrink-0 ml-0.5"
+						className="icon-button h-8 w-8 min-h-[32px] min-w-[32px] rounded-lg text-[var(--ink)] bg-[var(--paper-soft)] border border-[var(--line)] hover:border-[var(--primary)] inline-flex items-center justify-center shrink-0 ml-0.5"
 						title="Написать пациенту в WhatsApp"
 						aria-label="Написать пациенту в WhatsApp"
 						data-testid={`lead-whatsapp-btn-${lead.id}`}

@@ -23,6 +23,7 @@ export interface OperatorMessageStreamProps {
 	onOpenPatientCard?: ((patientId: string) => void) | undefined;
 	onOpenQuickBooking: () => void;
 	onOpenLinkPatient: () => void;
+	onOpenContextDrawer?: (() => void) | undefined;
 	onTakeover: () => void;
 	onRelease: () => void;
 }
@@ -37,6 +38,7 @@ export function OperatorMessageStream({
 	onOpenPatientCard,
 	onOpenQuickBooking,
 	onOpenLinkPatient,
+	onOpenContextDrawer,
 	onTakeover,
 	onRelease,
 }: OperatorMessageStreamProps) {
@@ -45,8 +47,8 @@ export function OperatorMessageStream({
 	return (
 		<>
 			{/* Chat Top Header */}
-			<div className="p-3.5 border-b border-[var(--line,#e2e8f0)] flex items-center justify-between gap-3 bg-[var(--paper-soft,#f8fafc)]/70">
-				<div className="flex items-center gap-3 min-w-0">
+			<div className="px-3.5 py-2.5 border-b border-[var(--line,#e2e8f0)] flex flex-wrap items-center justify-between gap-2 bg-[var(--paper-soft,#f8fafc)]/70">
+				<div className="flex items-center gap-2.5 min-w-0">
 					{/* Back button on mobile */}
 					<DenteButton
 						variant="ghost"
@@ -62,7 +64,7 @@ export function OperatorMessageStream({
 
 					{/* Patient avatar */}
 					<div
-						className="w-10 h-10 rounded-full flex items-center justify-center text-xs font-bold shrink-0 shadow-xs"
+						className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0 shadow-xs"
 						style={{
 							backgroundColor: getAvatarColor(activeConv.patientName).bg,
 							color: getAvatarColor(activeConv.patientName).text,
@@ -71,9 +73,9 @@ export function OperatorMessageStream({
 						{formatPatientInitials(activeConv.patientName)}
 					</div>
 
-					<div className="min-w-0 flex-1">
-						<div className="flex items-center gap-1.5 min-w-0">
-							<h4 className="font-bold text-sm truncate text-[var(--ink,#0f172a)]">
+					<div className="min-w-0">
+						<div className="flex items-center gap-1.5 flex-wrap">
+							<h4 className="font-bold text-sm text-[var(--ink,#0f172a)] leading-snug">
 								{activeConv.patientName}
 							</h4>
 							<span
@@ -88,21 +90,18 @@ export function OperatorMessageStream({
 								{activeSourceInfo.badge}
 							</span>
 						</div>
-						<div className="flex items-center gap-1.5 text-xs text-[var(--muted,#64748b)] flex-wrap">
+						<div className="flex items-center gap-2 text-xs text-[var(--muted,#64748b)] flex-wrap mt-0.5">
 							{activeConv.phone && (
-								<span>{formatPhoneDisplay(activeConv.phone)}</span>
+								<span className="whitespace-nowrap shrink-0 font-mono tabular-nums">{formatPhoneDisplay(activeConv.phone)}</span>
 							)}
-							<span>•</span>
-							<span className="font-mono text-[11px]">
-								ID: {activeConv.senderId}
-							</span>
+							<span className="whitespace-nowrap">{activeSourceInfo.name}</span>
 							{activeConv.patientId && onOpenPatientCard && (
 								<DenteButton
 									variant="ghost"
 									size="sm"
 									type="button"
 									onClick={() => onOpenPatientCard(activeConv.patientId || "")}
-									className="h-auto min-h-0 px-1 py-0 text-xs text-[var(--primary)] hover:underline font-semibold"
+									className="text-xs text-[var(--primary)] hover:underline font-semibold h-6 min-h-0 px-1.5"
 								>
 									Карточка
 								</DenteButton>
@@ -112,19 +111,20 @@ export function OperatorMessageStream({
 				</div>
 
 				{/* Action Buttons: Запись на приём / Привязать к карте / Перехватить диалог */}
-				<div className="flex items-center gap-1.5 shrink-0 flex-wrap sm:flex-nowrap">
+				<div className="flex items-center gap-1.5 shrink-0 flex-wrap">
 					{/* Быстрая запись на приём (Мандат 8e) */}
 					<DenteButton
 						variant="primary"
 						size="md"
 						type="button"
 						onClick={onOpenQuickBooking}
-						className="min-h-[44px] shrink-0"
+						leftIcon={<Calendar size={15} />}
+						className="shrink-0"
 						title="Записать пациента на приём"
 						data-testid="quick-book-chat-btn"
 					>
-						<Calendar size={15} />
-						<span className="hidden sm:inline">Записать на приём</span>
+						<span className="hidden 2xl:inline">Записать на приём</span>
+						<span className="hidden sm:inline 2xl:hidden">Записать</span>
 						<span className="sm:hidden text-[11px]">Запись</span>
 					</DenteButton>
 
@@ -135,15 +135,27 @@ export function OperatorMessageStream({
 							size="md"
 							type="button"
 							onClick={onOpenLinkPatient}
-							className="min-h-[44px] shrink-0"
+							leftIcon={<Plus size={14} className="text-[var(--primary)]" />}
+							className="shrink-0"
 							title="Создать или привязать карту пациента"
 							data-testid="link-patient-chat-btn"
 						>
-							<Plus size={14} className="text-[var(--primary)]" />
 							<span className="hidden md:inline">Создать карту</span>
 						</DenteButton>
 					)}
 
+					{onOpenContextDrawer && (
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							type="button"
+							onClick={onOpenContextDrawer}
+							className="xl:hidden shrink-0"
+							data-testid="open-chat-context-drawer-btn"
+						>
+							Контекст
+						</DenteButton>
+					)}
 					{/* Перехват диалога */}
 					{activeConv.isIntercepted ? (
 						<DenteButton
@@ -151,11 +163,11 @@ export function OperatorMessageStream({
 							size="md"
 							type="button"
 							onClick={onRelease}
-							className="min-h-[44px] border-[var(--primary)]/30 bg-[var(--primary-soft)] text-[var(--primary)] shrink-0"
+							leftIcon={<Bot size={15} />}
+							className="border-[var(--primary)]/30 bg-[var(--primary-soft)] text-[var(--primary)] shrink-0"
 							title="Возобновить автоматические ответы бота для этого чата"
 							data-testid="release-chat-btn"
 						>
-							<Bot size={15} />
 							<span className="hidden sm:inline">Вернуть боту</span>
 							<span className="sm:hidden text-[11px]">Боту</span>
 						</DenteButton>
@@ -165,11 +177,11 @@ export function OperatorMessageStream({
 							size="md"
 							type="button"
 							onClick={onTakeover}
-							className="min-h-[44px] border-amber-500/40 bg-amber-500 text-white hover:bg-amber-600 shrink-0"
+							leftIcon={<UserCheck size={15} />}
+							className="shrink-0"
 							title="Поставить автоответчик бота на паузу и вести диалог лично"
 							data-testid="takeover-chat-btn"
 						>
-							<UserCheck size={15} />
 							<span className="hidden sm:inline">Перехватить</span>
 							<span className="sm:hidden text-[11px]">Ручной</span>
 						</DenteButton>

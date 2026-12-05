@@ -10,6 +10,7 @@ import {
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { formatPatientInitials, formatPhoneDisplay, getAvatarColor } from "../../../store/telephonyStore";
 import { DenteButton } from "../../ui/DenteButton";
+import { DenteSegmented } from "../../ui/DenteSegmented";
 import { CHANNEL_CONFIGS, getSourceBadgeInfo } from "./constants";
 import type { BotChannel, InboxConversation } from "./types";
 
@@ -48,7 +49,7 @@ export function ChannelConversationList({
 }: ChannelConversationListProps) {
 	return (
 		<div
-			className={`w-full md:w-[380px] shrink-0 border-r border-[var(--line,#e2e8f0)] flex flex-col bg-[var(--paper-soft,#f8fafc)] ${
+			className={`w-full md:w-[252px] 2xl:w-[280px] shrink-0 border-r border-[var(--line,#e2e8f0)] flex flex-col bg-[var(--paper-soft,#f8fafc)] ${
 				isMobileThreadOpen ? "hidden md:flex" : "flex"
 			}`}
 		>
@@ -104,51 +105,46 @@ export function ChannelConversationList({
 				</div>
 
 				{/* Channel Filter (Segmented Control) */}
-				<div className="dente-segmented-bar w-full overflow-x-auto scrollbar-none">
-					{(["all", "telegram", "vk", "whatsapp", "max"] as const).map((ch) => {
-						const isSel = channelFilter === ch;
-						const cfg = ch === "all" ? null : CHANNEL_CONFIGS[ch];
-						return (
-							<DenteButton
-								key={ch}
-								variant={isSel ? "secondary" : "ghost"}
-								size="sm"
-								type="button"
-								onClick={() => onSetChannelFilter(ch)}
-								className={`dente-segmented-item flex-1 h-7 min-h-0 ${isSel ? "active" : ""}`}
-								data-active={isSel}
-							>
-								{ch === "all" ? "Все" : cfg?.name}
-							</DenteButton>
-						);
-					})}
-				</div>
+				<DenteSegmented
+					size="sm"
+					fullWidth
+					ariaLabel="Фильтр каналов диалогов"
+					options={[
+						{ value: "all", label: "Все" },
+						{ value: "telegram", label: "TG" },
+						{ value: "vk", label: "VK" },
+						{ value: "whatsapp", label: "WA" },
+						{ value: "max", label: "MAX" },
+					]}
+					value={channelFilter}
+					onChange={onSetChannelFilter}
+				/>
 
 				{/* Status Sub-filter: All / Intercepted / Bot */}
-				<div className="dente-filter-chips">
+				<div className="dente-filter-chips flex items-center flex-nowrap gap-1.5 overflow-x-auto scrollbar-none pb-0">
 					<DenteButton
 						variant={statusFilter === "all" ? "secondary" : "ghost"}
 						size="sm"
 						type="button"
 						onClick={() => onSetStatusFilter("all")}
-						className={`dente-filter-chip h-7 min-h-0 ${
+						className={`dente-filter-chip h-7 min-h-0 px-2.5 gap-1.5 text-xs shrink-0 ${
 							statusFilter === "all" ? "active" : ""
 						}`}
 						data-active={statusFilter === "all"}
 					>
-						Все ({conversations.length})
+						<span>Все ({conversations.length})</span>
 					</DenteButton>
 					<DenteButton
 						variant={statusFilter === "intercepted" ? "secondary" : "ghost"}
 						size="sm"
 						type="button"
 						onClick={() => onSetStatusFilter("intercepted")}
-						className={`dente-filter-chip h-7 min-h-0 ${
+						leftIcon={<UserCheck size={13} className="shrink-0" />}
+						className={`dente-filter-chip h-7 min-h-0 px-2.5 gap-1.5 text-xs shrink-0 ${
 							statusFilter === "intercepted" ? "active" : ""
 						}`}
 						data-active={statusFilter === "intercepted"}
 					>
-						<UserCheck size={13} />
 						<span>Перехвачен</span>
 					</DenteButton>
 					<DenteButton
@@ -156,13 +152,14 @@ export function ChannelConversationList({
 						size="sm"
 						type="button"
 						onClick={() => onSetStatusFilter("bot")}
-						className={`dente-filter-chip h-7 min-h-0 ${
+						title="Отвечает бот"
+						leftIcon={<Bot size={13} className="shrink-0" />}
+						className={`dente-filter-chip h-7 min-h-0 px-2.5 gap-1.5 text-xs shrink-0 ${
 							statusFilter === "bot" ? "active" : ""
 						}`}
 						data-active={statusFilter === "bot"}
 					>
-						<Bot size={13} />
-						<span>Отвечает бот</span>
+						<span>Бот</span>
 					</DenteButton>
 				</div>
 			</div>
@@ -226,19 +223,8 @@ export function ChannelConversationList({
 										</span>
 									</div>
 
-									{/* Phone, Source Badge and Intercept Pill */}
+									{/* Phone and Intercept Pill (source badge already shown on avatar) */}
 									<div className="flex items-center gap-1.5 mb-1 flex-wrap">
-										<span
-											className="inline-flex items-center px-1.5 py-0.2 rounded text-[9px] font-bold shadow-2xs border"
-											style={{
-												backgroundColor: sourceInfo.bgColor,
-												color: sourceInfo.color,
-												borderColor: sourceInfo.borderColor,
-											}}
-											title={`Источник сообщения: ${sourceInfo.name}`}
-										>
-											{sourceInfo.badge}
-										</span>
 										{conv.phone && (
 											<span className="text-[10px] font-mono text-[var(--muted,#64748b)]">
 												{formatPhoneDisplay(conv.phone)}

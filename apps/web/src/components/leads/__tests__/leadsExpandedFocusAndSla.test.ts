@@ -35,13 +35,13 @@ describe("Leads Kanban Focus Workspace & Clinical SLA Timers", () => {
 			assert.equal(status.urgency, "fresh");
 			assert.equal(status.isBreached, false);
 			assert.equal(status.minutesElapsed, 5);
-			assert.equal(status.label, "Свежий (5м)");
-			assert.equal(status.formattedDuration, "5м");
+			assert.equal(status.label, "Свежий (5 мин)");
+			assert.equal(status.formattedDuration, "5 мин");
 			assert.equal(status.badgeBg, "var(--ok-bg)");
 			assert.equal(status.badgeColor, "var(--ok-fg)");
 		});
 
-		it("detects brand new lead (< 1 min) as '< 1м'", () => {
+		it("detects brand new lead (< 1 min) as '< 1 мин'", () => {
 			const lead: Pick<Lead, "createdAt"> = {
 				createdAt: new Date("2026-09-28T11:59:45.000Z").toISOString(),
 			};
@@ -49,8 +49,8 @@ describe("Leads Kanban Focus Workspace & Clinical SLA Timers", () => {
 
 			assert.equal(status.urgency, "fresh");
 			assert.equal(status.minutesElapsed, 0);
-			assert.equal(status.label, "Свежий (< 1м)");
-			assert.equal(status.formattedDuration, "< 1м");
+			assert.equal(status.label, "Свежий (< 1 мин)");
+			assert.equal(status.formattedDuration, "< 1 мин");
 		});
 
 		it("detects warning urgency (15 to 59 mins) with amber badge", () => {
@@ -62,7 +62,7 @@ describe("Leads Kanban Focus Workspace & Clinical SLA Timers", () => {
 			assert.equal(status.urgency, "warning");
 			assert.equal(status.isBreached, false);
 			assert.equal(status.minutesElapsed, 35);
-			assert.equal(status.label, "Внимание (35м)");
+			assert.equal(status.label, "Внимание (35 мин)");
 			assert.equal(status.badgeBg, "var(--amber-soft)");
 			assert.equal(status.badgeColor.includes("var(--amber"), true);
 		});
@@ -103,7 +103,7 @@ describe("Leads Kanban Focus Workspace & Clinical SLA Timers", () => {
 			assert.equal(status.urgency, "fresh");
 			assert.equal(status.isBreached, false);
 			assert.equal(status.minutesElapsed, 10);
-			assert.equal(status.label, "Свежий (10м)");
+			assert.equal(status.label, "Свежий (10 мин)");
 		});
 
 		it("enforces strict 15-minute speed-to-lead SLA breach for inbound leads in status 'new'", () => {
@@ -116,7 +116,7 @@ describe("Leads Kanban Focus Workspace & Clinical SLA Timers", () => {
 			assert.equal(statusFresh.urgency, "fresh");
 			assert.equal(statusFresh.isBreached, false);
 			assert.equal(statusFresh.minutesElapsed, 3);
-			assert.equal(statusFresh.label, "Свежий (3м)");
+			assert.equal(statusFresh.label, "Свежий (3 мин)");
 
 			// At 10m: warning (5-15m for new leads)
 			const leadWarning: Pick<Lead, "createdAt" | "status"> = {
@@ -127,7 +127,7 @@ describe("Leads Kanban Focus Workspace & Clinical SLA Timers", () => {
 			assert.equal(statusWarning.urgency, "warning");
 			assert.equal(statusWarning.isBreached, false);
 			assert.equal(statusWarning.minutesElapsed, 10);
-			assert.equal(statusWarning.label, "Внимание (10м)");
+			assert.equal(statusWarning.label, "Внимание (10 мин)");
 
 			// At 16m: breached because status === "new" strictly breaches at >= 15m
 			const leadBreached: Pick<Lead, "createdAt" | "status"> = {

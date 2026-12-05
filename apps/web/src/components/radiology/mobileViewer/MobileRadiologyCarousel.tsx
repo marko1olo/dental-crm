@@ -1,5 +1,6 @@
 import React from "react";
 import type { ImagingStudy } from "../../imaging/types.js";
+import { ImagingStudyThumbnail } from "../../imaging/ImagingStudyThumbnail.js";
 import { kindShortMap, regionBadgeMap } from "./mobileRadiologyHelpers.js";
 import { DenteButton } from "../../ui";
 
@@ -33,9 +34,7 @@ export const MobileRadiologyCarousel: React.FC<
 					: study.region
 						? (regionBadgeMap[study.region] ?? study.region)
 						: (kindShortMap[study.kind] ?? "RVG");
-				const thumbCode = study.toothCode
-					? `#${study.toothCode}`
-					: (kindShortMap[study.kind] ?? "RVG");
+				const kindCode = kindShortMap[study.kind] ?? "RVG";
 				return (
 					<DenteButton
 						key={study.id}
@@ -51,18 +50,14 @@ export const MobileRadiologyCarousel: React.FC<
 						aria-current={isSelected ? "true" : undefined}
 					>
 						<div className="mobile-radiology-carousel-thumb">
-							<span className="text-[11px] font-bold text-teal-400 font-mono select-none">
-								{thumbCode}
-							</span>
-							{study.previewUrl && (
-								<img
-									src={study.previewUrl}
-									alt=""
-									className="absolute inset-0 w-full h-full object-cover"
-									onError={(e) => {
-										(e.target as HTMLElement).style.display = "none";
-									}}
-								/>
+							{study.previewUrl ? (
+								<div className="absolute inset-0">
+									<ImagingStudyThumbnail study={study} fillContainer />
+								</div>
+							) : (
+								<span className="text-[10px] font-semibold text-[#94a3b8] font-mono select-none">
+									{kindCode}
+								</span>
 							)}
 							<span className="mobile-radiology-carousel-badge">
 								{toothLabel}

@@ -5,7 +5,9 @@
 
 import { Globe } from "lucide-react";
 import React from "react";
+import { rublesToKopecks } from "@dental/shared";
 import type { Lead } from "../../../store/leadsStore";
+import { DenteMoney } from "../../ui/DenteMoney";
 import {
 	CHANNEL_BADGE_COLORS,
 	CHANNEL_DISPLAY_NAMES,
@@ -51,8 +53,8 @@ export const LeadCardSourceRevenue: React.FC<LeadCardSourceRevenueProps> = ({
 				<span className="truncate">{channelLabel || "Прямой звонок"}</span>
 			</div>
 			{lead.expectedRevenue ? (
-				<div className="text-[12px] font-semibold text-[var(--ink)] bg-[var(--paper-soft)] px-1.5 py-0.5 rounded shrink-0 font-mono">
-					{Number(lead.expectedRevenue).toLocaleString("ru-RU")} ₽
+				<div className="bg-[var(--paper-soft)] px-1.5 py-0.5 rounded shrink-0">
+					<DenteMoney kopecks={rublesToKopecks(Number(lead.expectedRevenue) || 0)} size="xs" />
 				</div>
 			) : null}
 		</div>

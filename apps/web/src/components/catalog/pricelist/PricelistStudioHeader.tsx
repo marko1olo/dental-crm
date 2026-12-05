@@ -6,7 +6,7 @@
  */
 
 import React from "react";
-import { Download, Layers, Plus, Printer, Upload, X } from "lucide-react";
+import { Download, Layers, Percent, Plus, Printer, Upload, X } from "lucide-react";
 import { DenteButton } from "../../ui";
 
 export interface PricelistStudioHeaderProps {
@@ -17,6 +17,8 @@ export interface PricelistStudioHeaderProps {
 	readonly onImportFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
 	readonly onPrintA4: () => void;
 	readonly onExportCsv: () => void;
+	readonly onOpenBulkAdjust?: (() => void) | undefined;
+	readonly selectedCount?: number | undefined;
 	readonly onOpenCreate: () => void;
 	readonly onClose: () => void;
 }
@@ -29,6 +31,8 @@ export const PricelistStudioHeader: React.FC<PricelistStudioHeaderProps> = ({
 	onImportFileChange,
 	onPrintA4,
 	onExportCsv,
+	onOpenBulkAdjust,
+	selectedCount = 0,
 	onOpenCreate,
 	onClose,
 }) => {
@@ -82,6 +86,20 @@ export const PricelistStudioHeader: React.FC<PricelistStudioHeaderProps> = ({
 				>
 					<span className="hidden sm:inline">Экспорт</span>
 				</DenteButton>
+				{onOpenBulkAdjust && (
+					<DenteButton
+						variant="secondary"
+						size="md"
+						onClick={onOpenBulkAdjust}
+						data-testid="studio-bulk-adjust-btn"
+						title="Массовая индексация цен"
+						leftIcon={<Percent className="w-4 h-4 text-[var(--primary)]" />}
+					>
+						<span className="hidden sm:inline">
+							{selectedCount > 0 ? `Индексация (${selectedCount})` : "Индексация цен"}
+						</span>
+					</DenteButton>
+				)}
 				<DenteButton
 					variant="primary"
 					size="md"

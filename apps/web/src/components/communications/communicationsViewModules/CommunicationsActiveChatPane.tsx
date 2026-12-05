@@ -15,8 +15,8 @@ export function CommunicationsActiveChatPane({ ctrl }: CommunicationsActiveChatP
 	return (
 		<>
 			{(ctrl.activeSection === "omnichannel" || ctrl.activeSection === "bot_inbox") && (
-				<div className="h-full min-h-[580px] min-h-0 overflow-hidden flex flex-col mb-5 w-full">
-					<Suspense fallback={null}><OmnichannelOperatorDesk /></Suspense>
+				<div className="flex-1 min-h-0 h-full overflow-hidden flex flex-col w-full">
+					<Suspense fallback={null}><OmnichannelOperatorDesk className="flex-1 min-h-0" /></Suspense>
 				</div>
 			)}
 			{ctrl.activeSection === "staff_chat" && (

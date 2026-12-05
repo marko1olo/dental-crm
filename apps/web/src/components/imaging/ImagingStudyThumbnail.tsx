@@ -1,25 +1,48 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { resolveThumbnailRasterUrl } from "./thumbnailRasterUrl.js";
 import { type ImagingStudy, imagingStudyHasFile } from "./types.js";
+import { useImagingPreviewBlob } from "./useImagingPreviewBlob.js";
 
 export * from "./thumbnailRasterUrl.js";
 
 export interface ImagingStudyThumbnailProps {
 	study: ImagingStudy;
 	previewSrc?: string | undefined;
+	fillContainer?: boolean | undefined;
 }
 
 export function ImagingStudyThumbnail({
 	study,
 	previewSrc,
+	fillContainer = false,
 }: ImagingStudyThumbnailProps) {
 	const [hasError, setHasError] = useState(false);
 	const rawSrc = previewSrc || study?.previewUrl;
-	const src = resolveThumbnailRasterUrl(study, rawSrc ?? undefined);
+	const resolvedRaster = resolveThumbnailRasterUrl(study, rawSrc ?? undefined);
+	const isDirectUrl =
+		typeof resolvedRaster === "string" &&
+		(resolvedRaster.startsWith("blob:") ||
+			resolvedRaster.startsWith("data:") ||
+			resolvedRaster.startsWith("/radiology/") ||
+			resolvedRaster.startsWith("/models/") ||
+			resolvedRaster.startsWith("/photos/"));
+	const stablePreviewSource = useCallback(() => resolvedRaster, [resolvedRaster]);
+	const { effectivePreviewUrl, previewLoadError } = useImagingPreviewBlob({
+		selectedImagingStudy: isDirectUrl ? null : study,
+		...(isDirectUrl ? {} : { imagingPreviewSource: stablePreviewSource }),
+	});
+	const src = isDirectUrl ? resolvedRaster : effectivePreviewUrl;
 	const isDirectBlob =
 		rawSrc?.startsWith("blob:") || rawSrc?.startsWith("data:");
 
-	if (hasError || !src || (!isDirectBlob && !imagingStudyHasFile(study))) {
+	if (hasError || previewLoadError || !src || (!isDirectBlob && !isDirectUrl && !imagingStudyHasFile(study))) {
+		if (fillContainer) {
+			return (
+				<span className="text-[10px] font-semibold text-[#94a3b8] font-mono select-none">
+					{(study?.kind || "RVG").slice(0, 4).toUpperCase()}
+				</span>
+			);
+		}
 		return (
 			<div
 				className="w-12 h-12 rounded-lg bg-[var(--paper-soft,#1e293b)] border border-[var(--line,#334155)] flex flex-col items-center justify-center text-[var(--teal,#0d9488)] shrink-0 select-none"
@@ -71,6 +94,19 @@ export function ImagingStudyThumbnail({
 					/>
 				</svg>
 			</div>
+		);
+	}
+
+	if (fillContainer) {
+		return (
+			<img
+				src={src}
+				alt=""
+				loading="lazy"
+				decoding="async"
+				className="w-full h-full object-cover"
+				onError={() => setHasError(true)}
+			/>
 		);
 	}
 

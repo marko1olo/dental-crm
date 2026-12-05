@@ -35,13 +35,6 @@ export const LeadsMobileTopBar: React.FC<LeadsMobileTopBarProps> = ({
 					>
 						Обращения
 					</h2>
-					<div
-						className="leads-mobile-telemetry"
-						title="Сквозная телеметрия обращений и телефонии активна"
-					>
-						<span className="leads-mobile-telemetry-dot" />
-						<span>CRM Live</span>
-					</div>
 				</div>
 
 				<div className="leads-mobile-header-actions">

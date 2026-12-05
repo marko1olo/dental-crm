@@ -77,24 +77,26 @@ export function SettingsPricesTab() {
 
 	return (
 		<div className="pricelist-studio-container animate-fade-in">
-			<div className="pricelist-tabs-header">
+			<div className="pricelist-tabs-header max-w-full overflow-x-auto scrollbar-none">
 				<DenteButton
 					type="button"
 					variant={prices.activeTab === "catalog" ? "secondary" : "ghost"}
-					className={`pricelist-tab-btn ${prices.activeTab === "catalog" ? "active" : ""}`}
+					className={`pricelist-tab-btn shrink-0 ${prices.activeTab === "catalog" ? "active" : ""}`}
 					onClick={() => prices.setActiveTab("catalog")}
-					leftIcon={<FolderTree size={18} />}
+					leftIcon={<FolderTree size={16} />}
 				>
-					<span>Каталог клиники</span>
+					<span className="hidden sm:inline">Каталог клиники</span>
+					<span className="sm:hidden">Каталог</span>
 				</DenteButton>
 				<DenteButton
 					type="button"
 					variant={prices.activeTab === "ai_import" ? "secondary" : "ghost"}
-					className={`pricelist-tab-btn ${prices.activeTab === "ai_import" ? "active" : ""}`}
+					className={`pricelist-tab-btn shrink-0 ${prices.activeTab === "ai_import" ? "active" : ""}`}
 					onClick={() => prices.setActiveTab("ai_import")}
-					leftIcon={<FileSpreadsheet size={18} />}
+					leftIcon={<FileSpreadsheet size={16} />}
 				>
-					<span>Импорт прайса (Excel / CSV / ИИ)</span>
+					<span className="hidden sm:inline">Импорт прайса (Excel / CSV / ИИ)</span>
+					<span className="sm:hidden">Импорт</span>
 				</DenteButton>
 			</div>
 

@@ -2,6 +2,7 @@ import {
 	ChevronDown,
 	Download,
 	Loader2,
+	Percent,
 	Plus,
 	Printer,
 	Search,
@@ -37,6 +38,8 @@ export function PricesFilterToolbar({
 	onToggleNativeScannerDropzone,
 	onOpenServicePricelistModal,
 	onPrintPricelist,
+	onOpenBulkAdjust,
+	selectedCount = 0,
 	onOpenNewServiceModal,
 }: PricesFilterToolbarProps) {
 	const isMenuOpen = isCodesMenuOpen ?? is804nCodesMenuOpen ?? false;
@@ -70,10 +73,10 @@ export function PricesFilterToolbar({
 				))}
 			</div>
 
-			{/* STRICTLY 1 COMPACT MONOLITHIC 36px TOOLBAR ROW (Mandates 8c, 8d, 8p) */}
-			<div className="pricelist-monolithic-toolbar min-h-[44px] sm:min-h-[36px] sm:h-9 sm:max-h-9 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 sm:py-1 border border-[var(--line)] bg-[var(--paper)] rounded-xl shadow-xs mb-3 overflow-visible shrink-0 select-none">
+			{/* FLEX-WRAP TOOLBAR (never crushes search icon against action buttons) */}
+			<div className="pricelist-monolithic-toolbar min-h-[44px] flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 border border-[var(--line)] bg-[var(--paper)] rounded-xl shadow-xs mb-3 overflow-visible shrink-0 select-none">
 				{/* Left: Canonical Dente Search Input (Zero overlap with search icon!) */}
-				<div className="dente-search-wrap pricelist-search-wrapper flex items-center min-w-0 w-full sm:w-auto flex-1 max-w-full sm:max-w-xs relative">
+				<div className="dente-search-wrap pricelist-search-wrapper flex items-center min-w-[200px] w-full sm:w-auto flex-1 max-w-full sm:max-w-[280px] relative">
 					<Search size={14} className="dente-search-icon" />
 					<input
 						type="text"
@@ -97,8 +100,8 @@ export function PricesFilterToolbar({
 					)}
 				</div>
 
-				{/* Right Actions & Codes Menu Group (Horizontally scrollable on mobile) */}
-				<div className="flex items-center gap-1.5 shrink-0 overflow-x-auto sm:overflow-visible pb-0.5 sm:pb-0 scrollbar-none w-full sm:w-auto ml-auto sm:ml-0">
+				{/* Right Actions & Codes Menu Group */}
+				<div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
 					{/* Standard Codes Dropdown Menu — Mandates 8e, 8x */}
 					<div
 						className="relative inline-flex items-center shrink-0"
@@ -210,10 +213,7 @@ export function PricesFilterToolbar({
 							</div>
 						)}
 					</div>
-				</div>
-
-				{/* Right: Actions with Standardized Dente Button Styles */}
-				<div className="flex items-center gap-1.5 shrink-0 ml-auto sm:ml-0">
+				{/* Actions moved cleanly inside the wrapped actions flex group */}
 					<DenteButton
 						type="button"
 						variant="secondary"
@@ -258,6 +258,25 @@ export function PricesFilterToolbar({
 						<span className="hidden sm:inline">Печать А4</span>
 						<span className="sm:hidden">Печать</span>
 					</DenteButton>
+					{onOpenBulkAdjust && (
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							className="shrink-0"
+							onClick={onOpenBulkAdjust}
+							data-testid="btn-bulk-price-adjust"
+							title="Массовая индексация цен"
+							leftIcon={<Percent size={13} className="text-[var(--teal)] shrink-0" />}
+						>
+							<span className="hidden sm:inline">
+								{selectedCount > 0 ? `Индексация (${selectedCount})` : "Индексация"}
+							</span>
+							<span className="sm:hidden">
+								{selectedCount > 0 ? `Цены (${selectedCount})` : "Цены"}
+							</span>
+						</DenteButton>
+					)}
 					<DenteButton
 						type="button"
 						variant="primary"

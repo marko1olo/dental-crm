@@ -8,7 +8,7 @@
 .pricelist-tabs-header {
 	display: inline-flex; align-items: center; gap: 3px; padding: 3px;
 	background: var(--paper-soft); border: 1px solid var(--line-subtle, var(--line));
-	border-radius: 10px; margin-bottom: 12px; box-sizing: border-box; user-select: none; width: fit-content;
+	border-radius: 10px; margin-bottom: 12px; box-sizing: border-box; user-select: none; width: fit-content; max-width: 100%; overflow-x: auto; scrollbar-width: none;
 }
 
 .pricelist-tab-btn {

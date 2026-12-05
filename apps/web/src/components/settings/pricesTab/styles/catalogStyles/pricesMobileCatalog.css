@@ -8,6 +8,7 @@
 		gap: 12px;
 		max-width: 100%;
 		overflow-x: clip;
+		padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
 	}
 
 	.pricelist-section-card {
@@ -30,6 +31,45 @@
 }
 
 @media (max-width: 768px) {
+	/* Compact single-row scrollable subtabs & category chips on mobile (no 3-row stack pushing pricelist cards off-screen) */
+	[data-testid^="settings-section-"] .dente-segmented-bar[aria-label="Подразделы настроек"],
+	[data-testid="settings-workspace-shell"] .dente-segmented-bar[role="tablist"] {
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		scrollbar-width: none;
+		padding: 3px;
+		gap: 2px;
+	}
+
+	[data-testid^="settings-section-"] .dente-segmented-bar[aria-label="Подразделы настроек"]::-webkit-scrollbar,
+	[data-testid="settings-workspace-shell"] .dente-segmented-bar[role="tablist"]::-webkit-scrollbar {
+		display: none;
+	}
+
+	[data-testid^="settings-section-"] .dente-segmented-bar[aria-label="Подразделы настроек"] [role="tab"],
+	[data-testid="settings-workspace-shell"] .dente-segmented-bar[role="tablist"] [role="tab"] {
+		min-height: 36px;
+		height: 36px;
+		padding: 0 10px;
+		font-size: 12px;
+	}
+
+	.pricelist-studio-container .dente-filter-chips {
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		scrollbar-width: none;
+		padding-bottom: 6px;
+		margin-bottom: 8px;
+	}
+
+	.pricelist-studio-container .dente-filter-chips::-webkit-scrollbar {
+		display: none;
+	}
+
+	.pricelist-tabs-header {
+		margin-bottom: 6px;
+	}
+
 	.pricelist-tab-btn,
 	.pricelist-studio-container .icon-button {
 		min-height: 44px !important;

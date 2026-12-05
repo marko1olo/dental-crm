@@ -112,7 +112,7 @@ export function useWebsocket(url: string, fallbackUrl?: string) {
 			// соединение неподписанным и закрывает по таймауту.
 			const { clinicToken, staffToken } = readAuthPayload();
 			const token = staffToken || clinicToken;
-			if (token) {
+			if (token && socket && socket.readyState === WebSocket.OPEN) {
 				socket.send(
 					JSON.stringify({
 						type: "AUTH",
@@ -187,16 +187,18 @@ export function useWebsocket(url: string, fallbackUrl?: string) {
 			if (typeof document !== "undefined" && document.hidden) {
 				return;
 			}
-			if (ws.current?.readyState === WebSocket.OPEN) {
-				ws.current.send("PING");
+			const activeSocket = ws.current;
+			if (activeSocket && activeSocket.readyState === WebSocket.OPEN) {
+				activeSocket.send("PING");
 				// Heartbeat Watchdog: если сервер не ответит PONG за 10 сек, переподключаем
 				if (pongWatchdogTimeout.current) {
 					clearTimeout(pongWatchdogTimeout.current);
 				}
 				pongWatchdogTimeout.current = setTimeout(() => {
-					if (ws.current?.readyState === WebSocket.OPEN) {
+					const currentSock = ws.current;
+					if (currentSock && currentSock.readyState === WebSocket.OPEN) {
 						try {
-							ws.current.close();
+							currentSock.close();
 						} catch (closeErr) {
 							logger.debug("WebSocket watchdog close failed", closeErr);
 						}
@@ -207,20 +209,22 @@ export function useWebsocket(url: string, fallbackUrl?: string) {
 
 		const handleOnline = () => {
 			// Мгновенный авто-реконнект при восстановлении сетевого подключения
-			if (!ws.current || ws.current.readyState === WebSocket.CLOSED || ws.current.readyState === WebSocket.CLOSING) {
+			const activeSocket = ws.current;
+			if (!activeSocket || activeSocket.readyState === WebSocket.CLOSED || activeSocket.readyState === WebSocket.CLOSING) {
 				attempts.current = 0;
 				connect();
-			} else if (ws.current.readyState === WebSocket.OPEN) {
-				ws.current.send("PING");
+			} else if (activeSocket.readyState === WebSocket.OPEN) {
+				activeSocket.send("PING");
 			}
 		};
 
 		const handleVisibilityChange = () => {
 			if (typeof document === "undefined" || document.hidden) return;
 			// При возвращении во вкладку немедленно проверяем статус сокета
-			if (ws.current?.readyState === WebSocket.OPEN) {
-				ws.current.send("PING");
-			} else if (!ws.current || ws.current.readyState === WebSocket.CLOSED) {
+			const activeSocket = ws.current;
+			if (activeSocket && activeSocket.readyState === WebSocket.OPEN) {
+				activeSocket.send("PING");
+			} else if (!activeSocket || activeSocket.readyState === WebSocket.CLOSED) {
 				attempts.current = 0;
 				connect();
 			}
@@ -270,8 +274,9 @@ export function useWebsocket(url: string, fallbackUrl?: string) {
 	}, [connect]);
 
 	const sendMessage = useCallback((type: string, payload: unknown) => {
-		if (ws.current?.readyState === WebSocket.OPEN) {
-			ws.current.send(JSON.stringify({ type, payload }));
+		const activeSocket = ws.current;
+		if (activeSocket && activeSocket.readyState === WebSocket.OPEN) {
+			activeSocket.send(JSON.stringify({ type, payload }));
 		}
 		// Silently drop message if socket not open — callers should handle reconnect state via isConnected
 	}, []);

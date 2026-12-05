@@ -19,20 +19,8 @@
 /* 1. SPEED-TO-LEAD SLA PULSE & COLUMN HEADER CONTROLS                        */
 /* ========================================================================== */
 
-@keyframes slaBreachPulse {
-	0%,
-	100% {
-		box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4);
-		transform: scale(1);
-	}
-	50% {
-		box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
-		transform: scale(1.02);
-	}
-}
-
 .lead-sla-breached-pulse {
-	animation: slaBreachPulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+	border-color: var(--rust);
 }
 
 .leads-kanban-column-expand-btn {

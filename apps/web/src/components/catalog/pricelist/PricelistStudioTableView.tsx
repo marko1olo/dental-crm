@@ -34,6 +34,9 @@ export interface PricelistStudioTableViewProps {
 	readonly onCancelEditPrice: () => void;
 	readonly onOpenEdit: (item: PricelistStudioItem) => void;
 	readonly onToggleActive: (itemId: string) => void;
+	readonly selectedIds?: ReadonlySet<string> | undefined;
+	readonly onToggleSelectItem?: ((itemId: string) => void) | undefined;
+	readonly onToggleSelectAll?: ((selectAll: boolean) => void) | undefined;
 }
 
 const HighlightMatch: React.FC<{ readonly text: string; readonly query: string }> = ({
@@ -71,11 +74,36 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 	onCancelEditPrice,
 	onOpenEdit,
 	onToggleActive,
+	selectedIds,
+	onToggleSelectItem,
+	onToggleSelectAll,
 }) => {
+	const allVisibleSelected = Boolean(
+		onToggleSelectAll && items.length > 0 && selectedIds && items.every((it) => selectedIds.has(it.id)),
+	);
+
 	const columns = useMemo<readonly DenteVirtualColumn<PricelistStudioItem>[]>(
-		() => [
-			{
-				key: "code",
+		() => {
+			const cols: DenteVirtualColumn<PricelistStudioItem>[] = [];
+			if (onToggleSelectItem) {
+				cols.push({
+					key: "select",
+					header: onToggleSelectAll ? (allVisibleSelected ? "✓ Все" : "Выбор") : "Выбор",
+					widthClass: "w-[56px]",
+					render: (item: PricelistStudioItem) => (
+						<input
+							type="checkbox"
+							aria-label={`Выбрать услугу ${item.title}`}
+							checked={Boolean(selectedIds?.has(item.id))}
+							onChange={() => onToggleSelectItem(item.id)}
+							className="w-4 h-4 accent-[var(--primary)] cursor-pointer"
+						/>
+					),
+				});
+			}
+			cols.push(
+				{
+					key: "code",
 				header: "Код",
 				widthClass: "w-[96px]",
 				render: (item) => (
@@ -215,8 +243,11 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 					</div>
 				),
 			},
-		],
+		);
+		return cols;
+		},
 		[
+			allVisibleSelected,
 			editingPriceId,
 			inlinePriceInput,
 			onCancelEditPrice,
@@ -225,7 +256,10 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 			onOpenEdit,
 			onStartEditPrice,
 			onToggleActive,
+			onToggleSelectAll,
+			onToggleSelectItem,
 			searchQuery,
+			selectedIds,
 		],
 	);
 
@@ -268,8 +302,8 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 							<HighlightMatch text={item.title} query={searchQuery} />
 						</div>
 
-						<div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--line)]">
-							<div className="flex items-center gap-2">
+						<div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--line)]">
+							<div className="flex flex-wrap items-center gap-1.5 min-w-0">
 								{isEditingPrice ? (
 									<input
 										type="text"
@@ -298,7 +332,7 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 								</DenteBadge>
 							</div>
 
-							<div className="flex items-center gap-1.5">
+							<div className="flex items-center gap-1.5 shrink-0 ml-auto">
 								<DenteButton
 									variant="secondary"
 									size="sm"

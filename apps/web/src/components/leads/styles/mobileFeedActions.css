@@ -86,19 +86,24 @@
 
 .leads-mobile-actions-bar {
 	display: grid;
-	grid-template-columns: 0.9fr 0.9fr 1.6fr;
+	grid-template-columns: 1fr 0.85fr 1.25fr;
 	gap: 6px;
 	padding-top: 6px;
 	border-top: 1px solid var(--line-subtle);
 }
 
+.leads-mobile-actions-bar--two {
+	grid-template-columns: 1fr 1.35fr;
+}
+
+.leads-mobile-actions-bar .leads-mobile-action-btn,
 .leads-mobile-action-btn {
 	min-height: 44px;
 	border-radius: 12px;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	gap: 6px;
+	gap: 5px;
 	font-size: 13px;
 	font-weight: 600;
 	text-decoration: none;
@@ -108,6 +113,6 @@
 	background: var(--paper-soft);
 	color: var(--ink);
 	white-space: nowrap;
-	padding: 0 6px;
+	padding: 0 8px;
 	box-sizing: border-box;
 }

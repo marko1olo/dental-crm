@@ -18,7 +18,7 @@ interface LeadsMobileSegmentedBarProps {
 const TABS: { id: LeadStatus | "all"; label: string; testId: string }[] = [
 	{ id: "all", label: "Все", testId: "mobile-tab-all" },
 	{ id: "new", label: "Новые", testId: "mobile-tab-new" },
-	{ id: "contacted", label: "В работе", testId: "mobile-tab-contacted" },
+	{ id: "contacted", label: "Работа", testId: "mobile-tab-contacted" },
 	{
 		id: "consult_booked",
 		label: "Записан",
@@ -33,14 +33,13 @@ export const LeadsMobileSegmentedBar: React.FC<
 > = ({ activeTab, setActiveTab, counts, breachedCount }) => {
 	return (
 		<>
-			<div className="leads-mobile-segmented-wrap">
+			<div className="leads-mobile-segmented-wrap overflow-x-auto scrollbar-none max-w-full">
 				<DenteSegmented
 					size="sm"
-					fullWidth
 					ariaLabel="Статусы воронки"
 					value={activeTab}
 					onChange={setActiveTab}
-					className="leads-mobile-segmented-scroller"
+					className="leads-mobile-segmented-scroller w-max min-w-full pr-6"
 					options={TABS.map((t) => ({
 						value: t.id,
 						label: t.label,

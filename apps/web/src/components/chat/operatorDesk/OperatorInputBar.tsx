@@ -54,15 +54,10 @@ export function OperatorInputBar({
 					type="button"
 					onClick={handleSend}
 					disabled={isSending}
-					className="min-h-[44px] min-w-[44px]"
+					leftIcon={isSending ? <RefreshCw size={15} className="animate-spin" /> : <Send size={15} />}
 					data-testid="operator-send-btn"
 					aria-label="Отправить сообщение"
 				>
-					{isSending ? (
-						<RefreshCw size={15} className="animate-spin" />
-					) : (
-						<Send size={15} />
-					)}
 					<span>Отправить</span>
 				</DenteButton>
 			</div>

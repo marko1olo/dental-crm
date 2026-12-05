@@ -51,7 +51,7 @@ export const ImagingToolbarRightActions: React.FC<Props> = ({
 	};
 
 	const actionBtnClass =
-		"h-8 px-2.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[var(--paper-soft)] active:scale-95 transition-all inline-flex items-center justify-center gap-1.5 text-xs font-semibold shrink-0 cursor-pointer shadow-2xs";
+		"h-8 px-2.5 rounded-xl border border-[#26332f] bg-[#141c19] text-[#f1f5f9] hover:bg-[#1d2824] active:scale-95 transition-all inline-flex items-center justify-center gap-1.5 text-xs font-semibold shrink-0 cursor-pointer shadow-2xs";
 
 	return (
 		<div className="flex items-center gap-1.5 shrink-0 flex-wrap">
@@ -88,7 +88,7 @@ export const ImagingToolbarRightActions: React.FC<Props> = ({
 				</>
 			)}
 			<button
-				className="viewer-tool-button h-8 px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-soft)] active:scale-95 transition-all inline-flex items-center justify-center gap-1.5 text-xs font-semibold shrink-0 cursor-pointer shadow-2xs"
+				className="viewer-tool-button h-8 px-3 rounded-xl border border-[#26332f] bg-[#141c19] text-[#cbd5e1] hover:text-[#f8fafc] hover:bg-[#1d2824] active:scale-95 transition-all inline-flex items-center justify-center gap-1.5 text-xs font-semibold shrink-0 cursor-pointer shadow-2xs"
 				type="button"
 				title="Сбросить все параметры просмотра"
 				aria-label="Сбросить настройки снимка"
