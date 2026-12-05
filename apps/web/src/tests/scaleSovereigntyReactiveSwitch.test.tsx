@@ -31,7 +31,7 @@ import {
 import { useClinicCapabilities } from "../hooks/useClinicCapabilities";
 import { useSettingsStore } from "../store/settingsStore";
 import { useOnboardingStore } from "../store/onboardingStore";
-import { useDeepClinicalSettingsStore } from "../store/deepClinicalSettingsStore";
+import { applyClinicalScalePreset } from "../features/settings-onboarding/sections/clinical/clinicalSettingsPresets";
 import { useWorkspaceProfileStore } from "../hooks/useWorkspaceProfile";
 
 describe("Mandate 8n: Scale Sovereignty Presets Specification", () => {
@@ -79,11 +79,9 @@ describe("Mandate 8n: Reactive Scale Switching (Zero-F5 Propagation)", () => {
 	beforeEach(() => {
 		useSettingsStore.getState().setClinicMode(null);
 		useOnboardingStore.getState().setOperationalMode("small_clinic");
-		useDeepClinicalSettingsStore.getState().resetToDefaults();
 	});
 
 	it("1-click switch to Solo Doctor (Частный кабинет / Субаренда)", () => {
-		// Simulate atomic 1-click application
 		useSettingsStore.getState().setClinicMode("solo_doctor");
 		useOnboardingStore.getState().setOperationalMode("solo_doctor");
 		useOnboardingStore.getState().updateSchedule({
@@ -91,17 +89,11 @@ describe("Mandate 8n: Reactive Scale Switching (Zero-F5 Propagation)", () => {
 			workdayEnd: "18:00",
 			defaultVisitMinutes: 30,
 		});
-		useDeepClinicalSettingsStore.getState().applyPreset("solo");
+		const deep = applyClinicalScalePreset("solo");
 
-		// Verify settingsStore
 		assert.equal(useSettingsStore.getState().clinicMode, "solo_doctor");
-
-		// Verify onboardingStore
 		assert.equal(useOnboardingStore.getState().profile.mode, "solo_doctor");
 		assert.equal(useOnboardingStore.getState().schedule.defaultVisitMinutes, 30);
-
-		// Verify deepClinicalSettingsStore
-		const deep = useDeepClinicalSettingsStore.getState().settings;
 		assert.equal(deep.autofillSoapNormalByDefault, true);
 		assert.equal(deep.allowSoftNegativeStock, true);
 
@@ -131,7 +123,8 @@ describe("Mandate 8n: Reactive Scale Switching (Zero-F5 Propagation)", () => {
 			workdayEnd: "20:30",
 			defaultVisitMinutes: 45,
 		});
-		useDeepClinicalSettingsStore.getState().applyPreset("standard");
+		const deep = applyClinicalScalePreset("standard");
+		assert.equal(deep.allowSoftNegativeStock, true);
 
 		assert.equal(useSettingsStore.getState().clinicMode, "small_clinic");
 		assert.equal(useOnboardingStore.getState().profile.mode, "small_clinic");
@@ -152,7 +145,7 @@ describe("Mandate 8n: Reactive Scale Switching (Zero-F5 Propagation)", () => {
 	it("1-click switch to Network Center (Сеть филиалов)", () => {
 		useSettingsStore.getState().setClinicMode("network_clinic");
 		useOnboardingStore.getState().setOperationalMode("network_clinic");
-		useDeepClinicalSettingsStore.getState().applyPreset("network");
+		const deep = applyClinicalScalePreset("network");
 
 		assert.equal(useSettingsStore.getState().clinicMode, "network_clinic");
 		assert.equal(useOnboardingStore.getState().profile.mode, "network_clinic");
@@ -163,8 +156,8 @@ describe("Mandate 8n: Reactive Scale Switching (Zero-F5 Propagation)", () => {
 		assert.ok(caps.includes("doctorBreakdown"));
 		assert.ok(caps.includes("marketingSection"));
 
-		const deep = useDeepClinicalSettingsStore.getState().settings;
 		assert.equal(deep.requireThermalTests, true);
+		assert.equal(deep.allowSoftNegativeStock, true);
 	});
 
 	it("useClinicCapabilities hook produces correct reactive values", () => {

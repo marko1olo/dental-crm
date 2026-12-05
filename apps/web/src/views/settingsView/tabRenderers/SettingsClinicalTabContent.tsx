@@ -9,7 +9,7 @@ import { DoctorClinicalPreferencesSection } from "../../../components/settings/D
 import { SettingsProtocolsTab } from "../../../components/settings/SettingsProtocolsTab";
 import { SettingsRulesTab } from "../../../components/settings/SettingsRulesTab";
 import { MaterialBomsSettingsPanel } from "../../../components/inventory/MaterialBomsSettingsPanel";
-import { DeepClinicalSettingsSection } from "../../../components/settings/DeepClinicalSettingsSection";
+import { ClinicalAutonomySection } from "../../../features/settings-onboarding/sections/clinical/ClinicalAutonomySection";
 
 export interface SettingsClinicalTabContentProps {
 	settingsTab: string;
@@ -94,7 +94,7 @@ export const SettingsClinicalTabContent: React.FC<SettingsClinicalTabContentProp
 	if (settingsTab === "deep-clinical") {
 		return (
 			<ErrorBoundary moduleName="Клинические протоколы и автономия">
-				<DeepClinicalSettingsSection />
+				<ClinicalAutonomySection />
 			</ErrorBoundary>
 		);
 	}

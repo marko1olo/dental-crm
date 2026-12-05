@@ -15,7 +15,12 @@ import {
 } from "../components/onboarding/SovereignScalePresetsCard";
 import { useOnboardingStore } from "../store/onboardingStore";
 import { useSettingsStore } from "../store/settingsStore";
-import { useDeepClinicalSettingsStore } from "../store/deepClinicalSettingsStore";
+import {
+	applyClinicalScalePreset,
+	SOLO_DOCTOR_CLINICAL_PRESET,
+	STANDARD_CLINIC_CLINICAL_PRESET,
+	NETWORK_CLINIC_CLINICAL_PRESET,
+} from "../features/settings-onboarding/sections/clinical/clinicalSettingsPresets";
 
 describe("SovereignScalePresetsCard Specification & Store Integrity", () => {
 	beforeEach(() => {
@@ -59,17 +64,20 @@ describe("SovereignScalePresetsCard Specification & Store Integrity", () => {
 		expect(network!.features.some((f) => f.includes("медицинские карты"))).toBe(true);
 	});
 
-	it("deepClinicalSettingsStore successfully applies matching presets without throws", () => {
-		useDeepClinicalSettingsStore.getState().applyPreset("solo");
-		expect(useDeepClinicalSettingsStore.getState().settings.autofillSoapNormalByDefault).toBe(true);
-		expect(useDeepClinicalSettingsStore.getState().settings.allowSoftNegativeStock).toBe(true);
+	it("clinicalSettingsPresets enforces non-blocking soft negative stock across all presets", () => {
+		const solo = applyClinicalScalePreset("solo");
+		expect(solo.autofillSoapNormalByDefault).toBe(true);
+		expect(solo.allowSoftNegativeStock).toBe(true);
+		expect(SOLO_DOCTOR_CLINICAL_PRESET.allowSoftNegativeStock).toBe(true);
 
-		useDeepClinicalSettingsStore.getState().applyPreset("standard");
-		expect(useDeepClinicalSettingsStore.getState().settings.autofillSoapNormalByDefault).toBe(true);
-		expect(useDeepClinicalSettingsStore.getState().settings.informedConsentTemplate).toBe("standard_1051n");
+		const standard = applyClinicalScalePreset("standard");
+		expect(standard.autofillSoapNormalByDefault).toBe(true);
+		expect(standard.informedConsentTemplate).toBe("standard_clinic");
+		expect(STANDARD_CLINIC_CLINICAL_PRESET.allowSoftNegativeStock).toBe(true);
 
-		useDeepClinicalSettingsStore.getState().applyPreset("network");
-		expect(useDeepClinicalSettingsStore.getState().settings.requireThermalTests).toBe(true);
+		const network = applyClinicalScalePreset("network");
+		expect(network.requireThermalTests).toBe(true);
+		expect(NETWORK_CLINIC_CLINICAL_PRESET.allowSoftNegativeStock).toBe(true);
 	});
 
 	it("onboardingStore correctly updates operational mode and schedule defaults", () => {

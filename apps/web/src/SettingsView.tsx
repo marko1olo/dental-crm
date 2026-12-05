@@ -8,7 +8,6 @@
 
 export * from "./views/settingsView/index.js";
 export { default } from "./views/settingsView/index.js";
-export type {} from "./ctPlanningTools";
 
 // Parity references for static source inspection tests (mounted live in ./views/settingsView/index.tsx):
 // SettingsStaffTab, SettingsPricesTab, SettingsClinicTab, SettingsAccessTab, SettingsMessengersTab

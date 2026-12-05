@@ -67,12 +67,7 @@ export const DECLARED_UNMOUNTED: ReadonlyArray<DeclaredUnmountedItem> = [
 		reason:
 			"Специализированная векторная SVG-пиктограмма рецессии десны и маргинального пародонтита для пародонтологической карты пациента. Входит в базовую библиотеку клинических стоматологических иконок DentalIcons.",
 	},
-	{
-		file: "components/settings/doctor/DoctorAnesthesiaToxicityCalculator.tsx",
-		name: "DoctorAnesthesiaToxicityCalculator",
-		reason:
-			"Устаревший калькулятор токсичности анестетиков, сохраненный как прокси-обертка для обратной совместимости тестов. Каноническим SSOT настроек анестезии является DoctorAnesthesiaDefaultsSection.tsx.",
-	},
+
 	{
 		file: "components/workspace/WorkspaceHeaderBar.tsx",
 		name: "WorkspaceHeaderBar",

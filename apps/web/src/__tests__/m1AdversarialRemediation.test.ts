@@ -8,12 +8,12 @@ import {
 } from "../browserContinuity.js";
 import { useDashboardLoaderLogic } from "../hooks/domains/useDashboardLoaderLogic.js";
 import { usePatientResource } from "../hooks/usePatientResource.js";
-import { useOnboardingLogic } from "../hooks/domains/useOnboardingLogic.js";
+import { parseClinicLaunchPrompt } from "../features/settings-onboarding/onboarding/wizardAiPreviewParser.js";
+import { inferRussianTimezoneFromClinicRequisites } from "../features/settings-onboarding/onboarding/onboardingV2Api.js";
 import { logger } from "../utils/logger.js";
 import { WorkflowResponseError } from "../AppHelpers.js";
 
-import type { Dashboard, UiPreferences } from "@dental/shared";
-import type { OnboardingLogicProps } from "../hooks/domains/useOnboardingLogic.js";
+import type { Dashboard } from "@dental/shared";
 
 function renderHookProbe<T>(hookFn: () => T): T {
 	let result!: T;
@@ -422,55 +422,18 @@ describe("Milestone M1 Adversarial Suite: usePatientResource dependency & reload
 	});
 });
 
-describe("Milestone M1 Adversarial Suite: useOnboardingLogic logger integration", () => {
-	it("executes useOnboardingLogic and logger diagnostics without throwing", () => {
-		const defaultPrefs: UiPreferences = {
-			version: 1,
-			onboardingDismissed: false,
-			onboardingDismissedAt: null,
-			onboardingDraftMode: true,
-			savedAt: null,
-		};
-		const props: OnboardingLogicProps = {
-			clinicSettings: { saveClinicProfileIfDirty: async () => true },
-			saveOnboardingSchedulesIfDirty: async () => true,
-			telegramBotUsernameDraft: "",
-			telegramOwnBotUsernameDraft: "",
-			telegramPatientPortalBaseUrlDraft: "",
-			telegramReviewUrlDraft: "",
-			telegramMapsUrlDraft: "",
-			telegramSettingsDirty: false,
-			saveTelegramSettings: async () => true,
-			setError: () => {},
-			currentUiPreferencesInput: () => defaultPrefs,
-			uiPreferencesServerReadyRef: { current: false },
-			saveServerUiPreferences: async () => ({}),
-			pendingUiPreferencesSyncRef: { current: null },
-			setUiPreferencesSyncError: () => {},
-			showToast: () => {},
-			actionFailureToast: (m) => m,
-			uiPreferencesSyncErrorMessage: () => "err",
-			persistUiPreferences: () => true,
-			saveOnboardingDismissed: (dismissed, savedAt, draftMode) => ({
-				dismissed,
-				savedAt: savedAt ?? null,
-				draftMode: Boolean(draftMode),
-			}),
-			setCurrentView: () => {},
-			setSettingsTab: () => {},
-			currentView: "schedule",
-			settingsTab: "clinic",
-			queueUiPreferencesServerSync: () => {},
-			uiPreferencesHydrated: true,
-			loadUiPreferences: () => defaultPrefs,
-		};
-		const onboarding = renderHookProbe(() => useOnboardingLogic(props));
-		assert.equal(onboarding.onboardingReadyToFinish, true);
-		assert.equal(onboarding.onboardingDocumentsReady, true);
-		assert.equal(onboarding.onboardingStaffCreateGuidanceId, "onboarding-staff-create-guidance");
-		assert.equal(onboarding.onboardingChairCreateGuidanceId, "onboarding-chair-create-guidance");
-		assert.equal(onboarding.currentOnboardingIndex >= 0, true);
-		assert.equal(onboarding.assertOnboardingReadyForFinish(), true);
-		logger.info("[m1AdversarialRemediation] onboarding probe verified");
+describe("Milestone M1 Adversarial Suite: S2-B onboarding parser & logger integration", () => {
+	it("executes S2-B prompt parser, INN timezone inference, and logger diagnostics without throwing", () => {
+		const parsed = parseClinicLaunchPrompt(
+			"Клиника ДентЛайн в Самаре, ИНН 6316000001, 3 кресла, терапия и хирургия, с 9 до 20",
+		);
+		assert.equal(parsed.mode, "small_clinic");
+		assert.equal(parsed.inn, "6316000001");
+		assert.equal(parsed.chairsCount, 3);
+		assert.equal(
+			inferRussianTimezoneFromClinicRequisites("6316000001", "г. Самара"),
+			"Europe/Samara",
+		);
+		logger.info("[m1AdversarialRemediation] onboarding v2 probe verified");
 	});
 });

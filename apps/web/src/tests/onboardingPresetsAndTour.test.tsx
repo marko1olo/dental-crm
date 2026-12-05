@@ -24,12 +24,14 @@ import {
 	SovereignScalePresetsCard,
 } from "../components/onboarding/SovereignScalePresetsCard";
 import {
-	DEFAULT_DEEP_CLINICAL_SETTINGS,
-	NETWORK_CLINIC_DEEP_SETTINGS,
-	SOLO_DOCTOR_DEEP_SETTINGS,
-	STANDARD_CLINIC_DEEP_SETTINGS,
-	useDeepClinicalSettingsStore,
-} from "../store/deepClinicalSettingsStore";
+	CLINICAL_V2_KEYS,
+	DEFAULT_CLINICAL_AUTONOMY_SETTINGS,
+	NETWORK_CLINIC_CLINICAL_PRESET,
+	SOLO_DOCTOR_CLINICAL_PRESET,
+	STANDARD_CLINIC_CLINICAL_PRESET,
+	applyClinicalScalePreset,
+	mapClinicalSettingsToBatchItems,
+} from "../features/settings-onboarding/sections/clinical/clinicalSettingsPresets";
 import {
 	CLINICAL_QUEST_TRACKS,
 	dismissQuestTourPermanently,
@@ -38,7 +40,8 @@ import {
 	startQuestTrack,
 } from "../components/workspace/ClinicalQuestTourEngine";
 import { DoctorClinicalTrainingTour } from "../components/workspace/DoctorClinicalTrainingTour";
-import { DeepClinicalSettingsSection } from "../components/settings/DeepClinicalSettingsSection";
+import { ClinicalAutonomySection } from "../features/settings-onboarding/sections/clinical/ClinicalAutonomySection";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 describe("Sovereign Scale Presets (Частный кабинет / Стандарт / Сеть)", () => {
 	it("defines exactly 3 sovereign scale presets matching clinic archetypes", () => {
@@ -107,24 +110,18 @@ describe("Sovereign Scale Presets (Частный кабинет / Станда�
 	});
 });
 
-describe("Deep Clinical Configurations Store (useDeepClinicalSettingsStore)", () => {
-	beforeEach(() => {
-		useDeepClinicalSettingsStore.getState().resetToDefaults();
-	});
-
+describe("Clinical Autonomy Settings Presets & PG18 Mapping", () => {
 	it("initializes with non-blocking physiological norm defaults (Mandate 8e)", () => {
-		const settings = useDeepClinicalSettingsStore.getState().settings;
+		const settings = DEFAULT_CLINICAL_AUTONOMY_SETTINGS;
 		assert.equal(settings.requireThermalTests, false, "Thermal tests must not block visits by default");
-		assert.equal(settings.autofillSoapNormalByDefault, true, "1-tap normal default enabled");
+		assert.equal(settings.autofillSoapNormalByDefault, true, "Normal default enabled");
 		assert.equal(settings.allowSoftNegativeStock, true, "Stock shortages must never block clinical visits");
 		assert.equal(settings.maxDoctorDiscountPercent, 100, "Solo doctors retain 100% discount autonomy");
 		assert.equal(settings.autoDeductAnestheticsPackage, true, "BOM auto deduction on by default");
 	});
 
 	it("applies solo doctor preset accurately", () => {
-		const store = useDeepClinicalSettingsStore.getState();
-		store.applyPreset("solo");
-		const s = useDeepClinicalSettingsStore.getState().settings;
+		const s = applyClinicalScalePreset("solo");
 
 		assert.equal(s.requireThermalTests, false);
 		assert.equal(s.intercomEnabled, false);
@@ -134,52 +131,51 @@ describe("Deep Clinical Configurations Store (useDeepClinicalSettingsStore)", ()
 	});
 
 	it("applies standard clinic preset accurately", () => {
-		const store = useDeepClinicalSettingsStore.getState();
-		store.applyPreset("standard");
-		const s = useDeepClinicalSettingsStore.getState().settings;
+		const s = applyClinicalScalePreset("standard");
 
 		assert.equal(s.requireThermalTests, false);
 		assert.equal(s.intercomEnabled, true);
-		assert.equal(s.maxDoctorDiscountPercent, 20);
+		assert.equal(s.maxDoctorDiscountPercent, 25);
 		assert.equal(s.allowSoftNegativeStock, true);
-		assert.equal(s.informedConsentTemplate, "standard_1051n");
+		assert.equal(s.informedConsentTemplate, "standard_clinic");
 	});
 
-	it("applies network clinic preset with strict clinical compliance", () => {
-		const store = useDeepClinicalSettingsStore.getState();
-		store.applyPreset("network");
-		const s = useDeepClinicalSettingsStore.getState().settings;
+	it("applies network clinic preset while keeping soft negative stock enabled (Mandate 8v)", () => {
+		const s = applyClinicalScalePreset("network");
 
 		assert.equal(s.requireThermalTests, true);
 		assert.equal(s.requirePercussionData, true);
-		assert.equal(s.allowSoftNegativeStock, false);
-		assert.equal(s.maxDoctorDiscountPercent, 10);
+		assert.equal(s.allowSoftNegativeStock, true);
+		assert.equal(s.maxDoctorDiscountPercent, 15);
 		assert.equal(s.informedConsentTemplate, "implant_extended");
 	});
 
-	it("allows atomic updates to specific clinical settings", () => {
-		const store = useDeepClinicalSettingsStore.getState();
-		store.updateSettings({
+	it("maps all 20+ clinical settings into settings_v2 batch payload items", () => {
+		const items = mapClinicalSettingsToBatchItems({
+			...DEFAULT_CLINICAL_AUTONOMY_SETTINGS,
 			xrayRetentionPeriodYears: 25,
 			soundVolume: 95,
 			intercomRooms: ["Кабинет 1", "Кабинет 2"],
 		});
 
-		const s = useDeepClinicalSettingsStore.getState().settings;
-		assert.equal(s.xrayRetentionPeriodYears, 25);
-		assert.equal(s.soundVolume, 95);
-		assert.deepEqual(s.intercomRooms, ["Кабинет 1", "Кабинет 2"]);
+		const retentionItem = items.find((i) => i.key === CLINICAL_V2_KEYS.xrayRetentionPeriodYears);
+		const volumeItem = items.find((i) => i.key === CLINICAL_V2_KEYS.soundVolume);
+		assert.equal(retentionItem?.value, 25);
+		assert.equal(volumeItem?.value, 95);
+		assert.ok(items.length >= 20);
 	});
 
-	it("renders DeepClinicalSettingsSection markup with all 4 tab panes", () => {
-		const html = renderToStaticMarkup(<DeepClinicalSettingsSection />);
-		assert.ok(html.includes("Расширенные клинические настройки"));
-		assert.ok(html.includes("Протоколы ЭМК и ИДС"));
-		assert.ok(html.includes("Склад и техкарты"));
-		assert.ok(html.includes("Интерком и ассистенты"));
-		assert.ok(html.includes("Касса и автономия"));
-		assert.ok(html.includes("data-testid=\"deep-preset-solo\""));
-		assert.ok(html.includes("data-testid=\"deep-settings-save-btn\""));
+	it("renders ClinicalAutonomySection markup with PG18 save CTA and presets", () => {
+		const qc = new QueryClient();
+		const html = renderToStaticMarkup(
+			<QueryClientProvider client={qc}>
+				<ClinicalAutonomySection />
+			</QueryClientProvider>,
+		);
+		assert.ok(html.includes("data-testid=\"clinical-autonomy-section\""));
+		assert.ok(html.includes("Клиническая автономия, техкарты и работа кресла"));
+		assert.ok(html.includes("data-testid=\"clinical-preset-solo\""));
+		assert.ok(html.includes("data-testid=\"btn-save-clinical-autonomy\""));
 	});
 });
 
@@ -246,12 +242,13 @@ describe("Interactive Role-Based Walkthrough (DoctorClinicalTrainingTour & Quest
 });
 
 describe("Mandates & Quality Invariants Verification (8b, 8d, 8e)", () => {
-	it("enforces Mandate 8e: deep clinical defaults keep solo discount at 100% and non-blocking workflow", () => {
-		assert.equal(DEFAULT_DEEP_CLINICAL_SETTINGS.maxDoctorDiscountPercent, 100);
-		assert.equal(SOLO_DOCTOR_DEEP_SETTINGS.maxDoctorDiscountPercent, 100);
-		assert.equal(SOLO_DOCTOR_DEEP_SETTINGS.allowSoftNegativeStock, true);
-		assert.equal(STANDARD_CLINIC_DEEP_SETTINGS.allowSoftNegativeStock, true);
-		assert.ok(NETWORK_CLINIC_DEEP_SETTINGS.maxDoctorDiscountPercent >= 0);
+	it("enforces Mandate 8e: clinical defaults keep solo discount at 100% and non-blocking workflow", () => {
+		assert.equal(DEFAULT_CLINICAL_AUTONOMY_SETTINGS.maxDoctorDiscountPercent, 100);
+		assert.equal(SOLO_DOCTOR_CLINICAL_PRESET.maxDoctorDiscountPercent, 100);
+		assert.equal(SOLO_DOCTOR_CLINICAL_PRESET.allowSoftNegativeStock, true);
+		assert.equal(STANDARD_CLINIC_CLINICAL_PRESET.allowSoftNegativeStock, true);
+		assert.equal(NETWORK_CLINIC_CLINICAL_PRESET.allowSoftNegativeStock, true);
+		assert.ok(NETWORK_CLINIC_CLINICAL_PRESET.maxDoctorDiscountPercent >= 0);
 	});
 
 	it("enforces Mandate 8d: zero cartoon emojis across presets and walkthrough tracks", () => {
