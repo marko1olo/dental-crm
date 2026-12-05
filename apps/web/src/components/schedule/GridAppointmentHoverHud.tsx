@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Appointment, AppointmentStatus, Dashboard, Patient, User } from "@dental/shared";
-import type { DoctorSpecialtyTheme } from "./appointmentCardHelpers";
+import type { DoctorSpecialtyTheme, LabOrderLookupMaps } from "./appointmentCardHelpers";
 import {
 	GridAppointmentHudClinicalActions,
 	GridAppointmentHudCommunication,
@@ -28,12 +29,20 @@ export interface GridAppointmentHoverHudProps {
 	isNearBottom: boolean;
 	dashboard: Dashboard;
 	staffLookupMap: Map<string, User>;
+	labOrderLookupMap?: LabOrderLookupMaps | undefined;
+	anchorRef?: React.RefObject<HTMLElement | null> | undefined;
 	onKeepHovered: (apptId: string) => void;
 	onMouseLeave: () => void;
 	onQuickStatusChange?: ((id: string, status: AppointmentStatus) => void) | undefined;
 	onAdjustDuration: (appt: Appointment, deltaMinutes: number) => void;
 	onShiftLateness: (appt: Appointment, deltaMinutes: number) => void;
 	onFreeSlotToWaitlist?: ((appt: Appointment) => void) | undefined;
+}
+
+interface PortalHudPosition {
+	readonly top: number;
+	readonly left: number;
+	readonly openUpward: boolean;
 }
 
 export function GridAppointmentHoverHud(props: GridAppointmentHoverHudProps) {
@@ -50,6 +59,8 @@ export function GridAppointmentHoverHud(props: GridAppointmentHoverHudProps) {
 		isNearRightEdge,
 		isNearBottom,
 		dashboard,
+		labOrderLookupMap,
+		anchorRef,
 		onKeepHovered,
 		onMouseLeave,
 		onQuickStatusChange,
@@ -58,10 +69,63 @@ export function GridAppointmentHoverHud(props: GridAppointmentHoverHudProps) {
 		onFreeSlotToWaitlist,
 	} = props;
 
-	return (
+	const hudRef = useRef<HTMLDivElement | null>(null);
+	const [portalPos, setPortalPos] = useState<PortalHudPosition | null>(null);
+
+	const updatePortalPosition = useCallback(() => {
+		const anchor = anchorRef?.current;
+		if (!anchor || typeof window === "undefined") {
+			setPortalPos(null);
+			return;
+		}
+		const rect = anchor.getBoundingClientRect();
+		const panelWidth = Math.min(360, Math.max(240, window.innerWidth - 16));
+		const measuredHeight = hudRef.current?.offsetHeight ?? 0;
+		const hudHeight = measuredHeight > 0 ? measuredHeight : 420;
+		const spaceBelow = window.innerHeight - rect.bottom;
+		const openUpward = isNearBottom || (spaceBelow < hudHeight + 12 && rect.top > spaceBelow);
+		const rawLeft = isNearRightEdge ? rect.right - panelWidth : rect.left;
+		const clampedLeft = Math.max(8, Math.min(window.innerWidth - panelWidth - 8, rawLeft));
+		const preferredTop = openUpward ? rect.top - hudHeight - 6 : rect.bottom + 6;
+		const clampedTop = Math.max(8, Math.min(window.innerHeight - hudHeight - 8, preferredTop));
+		setPortalPos({ top: clampedTop, left: clampedLeft, openUpward });
+	}, [anchorRef, isNearBottom, isNearRightEdge]);
+
+	useLayoutEffect(() => {
+		updatePortalPosition();
+	}, [updatePortalPosition, a.id]);
+
+	useEffect(() => {
+		if (!anchorRef || typeof window === "undefined") return;
+		const handleReposition = () => updatePortalPosition();
+		window.addEventListener("resize", handleReposition);
+		window.addEventListener("scroll", handleReposition, { passive: true, capture: true });
+		return () => {
+			window.removeEventListener("resize", handleReposition);
+			window.removeEventListener("scroll", handleReposition, true);
+		};
+	}, [anchorRef, updatePortalPosition]);
+
+	const useFixedPortal = Boolean(portalPos && typeof document !== "undefined" && document.body);
+	const positionClass = useFixedPortal
+		? "fixed"
+		: `absolute ${isNearRightEdge ? "right-0 left-auto" : "left-0"} ${isNearBottom ? "bottom-full mb-1.5 top-auto" : "top-full mt-1.5"}`;
+
+	const inlinePositionStyle: React.CSSProperties =
+		useFixedPortal && portalPos
+			? {
+					contain: "layout style",
+					position: "fixed",
+					top: portalPos.top,
+					left: portalPos.left,
+			  }
+			: { contain: "layout style" };
+
+	const hudNode = (
 		<div
-			className={`appointment-patient-hover-preview absolute ${isNearRightEdge ? "right-0 left-auto" : "left-0"} ${isNearBottom ? "bottom-full mb-1.5 top-auto" : "top-full mt-1.5"} w-[330px] max-w-[330px] p-4 rounded-2xl backdrop-blur-md bg-[var(--paper-strong)]/95 border border-[var(--line)] shadow-2xl space-y-3 animate-in fade-in zoom-in-95 duration-150 text-xs text-[var(--ink)] z-[100] pointer-events-auto`}
-			style={{ contain: "layout style" }}
+			ref={hudRef}
+			className={`appointment-patient-hover-preview ${positionClass} w-[360px] max-w-[calc(100vw-16px)] max-h-[calc(100dvh-16px)] overflow-y-auto p-4 rounded-2xl bg-[var(--surface-l3,var(--paper-strong))] border border-[var(--line)] shadow-2xl space-y-3 animate-soft-fade-in text-xs text-[var(--ink)] z-[var(--z-popover,40)] pointer-events-auto`}
+			style={inlinePositionStyle}
 			data-testid="schedule-grid-patient-hover-preview"
 			onMouseEnter={() => onKeepHovered(a.id)}
 			onMouseLeave={onMouseLeave}
@@ -80,6 +144,7 @@ export function GridAppointmentHoverHud(props: GridAppointmentHoverHudProps) {
 				aStart={aStart}
 				aEnd={aEnd}
 				dashboard={dashboard}
+				labOrderLookupMap={labOrderLookupMap}
 			/>
 
 			<GridAppointmentHudStatusActions
@@ -112,4 +177,10 @@ export function GridAppointmentHoverHud(props: GridAppointmentHoverHudProps) {
 			/>
 		</div>
 	);
+
+	if (typeof document !== "undefined" && document.body) {
+		return createPortal(hudNode, document.body);
+	}
+
+	return hudNode;
 }

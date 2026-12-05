@@ -1,5 +1,5 @@
 import React from "react";
-import { CheckCircle2, Sparkles, Thermometer } from "lucide-react";
+import { CheckCircle2, Sparkles } from "lucide-react";
 import { DenteButton, DenteEmptyState } from "../../ui/index.js";
 
 export interface SanPinTableEmptyStateProps {
@@ -15,7 +15,7 @@ export const SanPinTableEmptyState: React.FC<SanPinTableEmptyStateProps> = ({
 }) => {
 	return (
 		<DenteEmptyState
-			icon={<Thermometer className="w-10 h-10 text-[var(--primary)]" strokeWidth={1.5} />}
+			illustration="generic"
 			title="Нет зарегистрированных циклов за выбранный период"
 			description="Журнал автоклавирования: нормативный цикл 134°C / 2.15 бар / 5 мин с химическими индикаторами 5 класса, контролем предстерилизационной очистки и автоматическим списанием расходников со склада."
 		>

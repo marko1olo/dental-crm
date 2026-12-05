@@ -1,11 +1,11 @@
 /* ---------- 13. АДАПТИВ ---------- */
 @media (max-width: 1140px) {
 	:root {
-		--sidebar-width: 76px;
+		--sidebar-width: 60px;
 	}
 	.sidebar {
-		width: 76px;
-		padding: 16px 12px;
+		width: 60px;
+		padding: 16px 8px;
 	}
 	.nav-copy,
 	.brand-mark span {

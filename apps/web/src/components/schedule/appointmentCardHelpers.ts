@@ -18,6 +18,12 @@ export {
 	getPatientAllergyAlert,
 	getPatientSomaticAlert,
 	validateQuickBookingFields,
+	buildLabOrderLookupMaps,
+	findLabOrderO1,
+} from "./appointmentCard/index";
+export type {
+	LabOrderLookupMaps,
+	ScheduleLabOrderRecord,
 } from "./appointmentCard/index";
 
 export type { ClinicalBadgeItem } from "./clinicalBadges/index";

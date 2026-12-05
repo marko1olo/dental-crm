@@ -35,7 +35,7 @@ export const ScheduleInspectorHeaderAndChair: React.FC<ScheduleInspectorHeaderAn
             {`(${durationMin} мин)`}
           </span>
           {isCito && (
-            <span className="text-[9px] px-1.5 py-0.2 rounded bg-rose-600 text-white font-extrabold animate-pulse">
+            <span className="text-[9px] px-1.5 py-0.2 rounded bg-rose-600 text-white font-extrabold">
               СРОЧНО
             </span>
           )}

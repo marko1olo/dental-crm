@@ -1,0 +1,195 @@
+/* ==========================================================================
+   DENTE CRM — CANONICAL GPU MOTION KIT (apps/web/src/styles/layers/02-motion.css)
+   Compliance: Wave F10-A, Mandates 8t (4GB RAM / Low-Spec), 8al, 8am
+   - Zero framer-motion dependency for shell/UI primitives
+   - Pure GPU-composited transforms, opacity, and grid-template-rows accordions
+   - Instant 0.001ms degradation under .low-spec-mode and prefers-reduced-motion
+   ========================================================================== */
+
+@layer tokens {
+	:root {
+		--ease-ios-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+		--ease-snappy: cubic-bezier(0.2, 0.8, 0.2, 1);
+		--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+		--motion-fast: 150ms;
+		--motion-normal: 220ms;
+		--motion-sheet: 260ms;
+	}
+}
+
+@layer components {
+	.clinical-rule-panel {
+		display: none;
+	}
+
+	.animate-soft-fade-in {
+		animation: apple-soft-fade-in var(--motion-normal, 220ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
+	}
+
+	.tap-feedback {
+		transition: transform var(--motion-fast, 150ms) var(--ease-snappy, cubic-bezier(0.2, 0.8, 0.2, 1));
+	}
+
+	.tap-feedback:active {
+		transform: scale(0.97);
+	}
+
+	.card-lift {
+		transition:
+			transform var(--motion-normal, 220ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)),
+			box-shadow var(--motion-normal, 220ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+	}
+
+	.card-lift:hover {
+		transform: translateY(-2px);
+	}
+
+	/* ── Sliding Segmented Pill (DenteSegmented) ──────────────────────────── */
+	.dente-segmented-bar {
+		position: relative;
+		isolation: isolate;
+	}
+
+	.dente-segmented-pill {
+		position: absolute;
+		top: 0;
+		left: 0;
+		border-radius: 0.5rem;
+		background: var(--surface-l1, var(--paper));
+		box-shadow: var(--shadow-1), var(--surface-specular, inset 0 1px 0 rgba(255, 255, 255, 0.05));
+		pointer-events: none;
+		z-index: 0;
+		will-change: transform, width, height;
+		transition:
+			transform var(--motion-fast, 150ms) var(--ease-snappy, cubic-bezier(0.2, 0.8, 0.2, 1)),
+			width var(--motion-fast, 150ms) var(--ease-snappy, cubic-bezier(0.2, 0.8, 0.2, 1)),
+			height var(--motion-fast, 150ms) var(--ease-snappy, cubic-bezier(0.2, 0.8, 0.2, 1));
+	}
+
+	.dente-segmented-bar [role="tab"] {
+		position: relative;
+		z-index: 1;
+		transition:
+			color var(--motion-fast, 150ms) var(--ease-snappy, cubic-bezier(0.2, 0.8, 0.2, 1)),
+			background-color var(--motion-fast, 150ms) var(--ease-snappy, cubic-bezier(0.2, 0.8, 0.2, 1));
+	}
+
+	/* ── Smooth Accordion via grid-template-rows (0px CLS) ────────────────── */
+	.dente-accordion-content {
+		display: grid;
+		grid-template-rows: 0fr;
+		transition: grid-template-rows var(--motion-normal, 220ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+	}
+
+	.dente-accordion-content[data-open="true"],
+	.dente-accordion-content.dente-accordion-content--open {
+		grid-template-rows: 1fr;
+	}
+
+	.dente-accordion-inner {
+		overflow: hidden;
+		min-height: 0;
+	}
+
+	/* ── Instant Degradation for Low-Spec Hardware & Reduced Motion ───────── */
+	html.low-spec-mode .animate-soft-fade-in,
+	html.low-spec-mode .tap-feedback,
+	html.low-spec-mode .card-lift,
+	html.low-spec-mode .dente-segmented-pill,
+	html.low-spec-mode .dente-segmented-bar [role="tab"],
+	html.low-spec-mode .dente-accordion-content,
+	.low-spec-mode .animate-soft-fade-in,
+	.low-spec-mode .tap-feedback,
+	.low-spec-mode .card-lift,
+	.low-spec-mode .dente-segmented-pill,
+	.low-spec-mode .dente-segmented-bar [role="tab"],
+	.low-spec-mode .dente-accordion-content,
+	[data-low-spec-tier="true"] .dente-segmented-pill,
+	[data-low-spec-tier="true"] .dente-accordion-content,
+	[data-low-spec="true"] .dente-segmented-pill,
+	[data-low-spec="true"] .dente-accordion-content {
+		animation-duration: 0.001ms;
+		animation-iteration-count: 1;
+		transition-duration: 0.001ms;
+		will-change: auto;
+	}
+
+	html.low-spec-mode .card-lift:hover,
+	html.low-spec-mode .tap-feedback:active,
+	.low-spec-mode .card-lift:hover,
+	.low-spec-mode .tap-feedback:active {
+		transform: none;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.animate-soft-fade-in,
+		.tap-feedback,
+		.card-lift,
+		.dente-segmented-pill,
+		.dente-segmented-bar [role="tab"],
+		.dente-accordion-content {
+			animation-duration: 0.001ms;
+			animation-iteration-count: 1;
+			transition-duration: 0.001ms;
+			will-change: auto;
+		}
+
+		.card-lift:hover,
+		.tap-feedback:active {
+			transform: none;
+		}
+	}
+}
+
+@keyframes fade-up {
+	from {
+		opacity: 0;
+		transform: translateY(12px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+@keyframes fade-in {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes slide-in-left {
+	from {
+		opacity: 0;
+		transform: translateX(-16px);
+	}
+	to {
+		opacity: 1;
+		transform: translateX(0);
+	}
+}
+
+@keyframes apple-soft-fade-in {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+@keyframes apple-pulse-subtle {
+	0%, 100% {
+		opacity: 1;
+		transform: scale(1);
+	}
+	50% {
+		opacity: 0.85;
+		transform: scale(1.02);
+	}
+}

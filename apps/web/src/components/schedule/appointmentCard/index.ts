@@ -27,3 +27,9 @@ export {
 	getPatientSomaticAlert,
 } from "./patientAlerts";
 export { validateQuickBookingFields } from "./quickBookingValidator";
+export {
+	buildLabOrderLookupMaps,
+	findLabOrderO1,
+	type LabOrderLookupMaps,
+	type ScheduleLabOrderRecord,
+} from "./labOrderLookup";

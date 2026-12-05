@@ -271,7 +271,7 @@ export function AppointmentTimeSlotCell({
         >
           <Zap
             size={13}
-            className="text-amber-600 dark:text-amber-400 animate-pulse shrink-0"
+            className="text-amber-600 dark:text-amber-400 shrink-0"
           />
           <span className="text-[11px] font-bold whitespace-nowrap shrink-0">
             Острая боль • Резерв ({hour})

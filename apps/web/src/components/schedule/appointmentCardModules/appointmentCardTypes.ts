@@ -1,5 +1,5 @@
 import type { Appointment, AppointmentLabStatusInfo, Dashboard, Patient } from "@dental/shared";
-import type { ScheduleDensityMode, DoctorSpecialtyTheme } from "../appointmentCardHelpers";
+import type { ScheduleDensityMode, DoctorSpecialtyTheme, LabOrderLookupMaps } from "../appointmentCardHelpers";
 
 export type ScheduleStaffMember = NonNullable<Dashboard["clinicSettings"]>["staff"][number];
 
@@ -48,6 +48,7 @@ export interface GridAppointmentCardProps {
 	doctors: Array<{ id: string; fullName: string; specialties?: string[]; role?: string }>;
 	patientLookupMap: Map<string, Patient>;
 	staffLookupMap: Map<string, ScheduleStaffMember>;
+	labOrderLookupMap?: LabOrderLookupMaps | undefined;
 	collisionMap: Map<string, ScheduleGridCollision>;
 	patientNameFn?: ((patients: Dashboard["patients"], patientId: string | null) => string) | undefined;
 	getPatientName?: ((patients: Dashboard["patients"], patientId: string | null) => string) | undefined;
@@ -144,6 +145,7 @@ export function areGridAppointmentCardPropsEqual(
 	if (prev.doctors !== next.doctors) return false;
 	if (prev.patientLookupMap !== next.patientLookupMap) return false;
 	if (prev.staffLookupMap !== next.staffLookupMap) return false;
+	if (prev.labOrderLookupMap !== next.labOrderLookupMap) return false;
 	if (prev.collisionMap !== next.collisionMap) return false;
 	if (prev.appointmentLabels !== next.appointmentLabels) return false;
 	if (prev.timezone !== next.timezone) return false;

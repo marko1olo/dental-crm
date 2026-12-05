@@ -1,6 +1,7 @@
 import React from "react";
-import { Clock, CheckCircle2, Armchair, Users, Calendar } from "lucide-react";
+import { Clock, CheckCircle2, Armchair, Users } from "lucide-react";
 import type { Appointment, Dashboard, Patient, StaffMember } from "@dental/shared";
+import { EmptyStateIllustration } from "../../ui/emptyStates/EmptyStateIllustrations";
 import {
   formatDoctorShortName,
   formatPatientDisplayFio,
@@ -95,8 +96,8 @@ export const ScheduleInspectorEmptyState: React.FC<ScheduleInspectorEmptyStatePr
         </div>
 
         {dayAppointments.length === 0 ? (
-          <div className="p-4 rounded-xl border border-dashed border-[var(--line)] bg-[var(--paper-soft)]/30 text-center flex flex-col items-center justify-center gap-1.5 text-[var(--muted)]">
-            <Calendar size={18} className="opacity-40" />
+          <div className="p-4 rounded-xl border border-dashed border-[var(--line)] bg-[var(--surface-l2,var(--paper-soft))] text-center flex flex-col items-center justify-center gap-2 text-[var(--muted)]">
+            <EmptyStateIllustration kind="schedule" className="w-10 h-10 text-[var(--ink-muted)]" />
             <p className="text-xs leading-snug">На выбранный день записей нет</p>
           </div>
         ) : (

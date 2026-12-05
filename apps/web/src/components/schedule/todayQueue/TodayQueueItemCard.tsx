@@ -57,7 +57,7 @@ export function TodayQueueItemCard({
               <span
                 className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-medium ${
                   item.waitSeverity === "critical"
-                    ? "border border-[var(--danger-line)] bg-[var(--danger-soft)] text-[var(--danger-ink)] animate-pulse"
+                    ? "border border-[var(--danger-line)] bg-[var(--danger-soft)] text-[var(--danger-ink)]"
                     : item.waitSeverity === "warning"
                       ? "border border-[var(--warning-line)] bg-[var(--warning-soft)] text-[var(--warning-ink)]"
                       : "bg-[var(--paper-soft)] text-[var(--ink-muted)] border border-[var(--line)]"

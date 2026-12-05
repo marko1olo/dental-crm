@@ -81,7 +81,7 @@ export function QuickBookingDrawerHeader({
         <div
           className={`p-2.5 rounded-xl border shrink-0 transition-all ${
             isEmergencyMode
-              ? "bg-rose-500/20 text-rose-600 dark:text-rose-400 border-rose-500/50 ring-2 ring-rose-500/40 animate-pulse"
+              ? "bg-rose-500/20 text-rose-600 dark:text-rose-400 border-rose-500/50 ring-2 ring-rose-500/40"
               : "bg-[var(--primary-soft,var(--paper-soft))] text-[var(--primary)] border-[var(--primary)]/20"
           }`}
         >
@@ -102,7 +102,7 @@ export function QuickBookingDrawerHeader({
             </h3>
             {isEmergencyMode && (
               <span
-                className="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-bold tracking-normal animate-pulse shadow-xs shrink-0"
+                className="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-bold tracking-normal shadow-xs shrink-0"
                 data-testid="cito-header-badge"
               >
                 Острая боль

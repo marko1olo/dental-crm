@@ -13,7 +13,7 @@
  * - Event-bus decoupled integration (dente:open-shortcuts-overlay, dente:open-help, dente:close-modals)
  */
 
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { useAppStore } from "../../store/appStore";
 import { HelpDrawer } from "../common/HelpDrawer";
 import type { ClinicalGuideTab } from "../help";
@@ -21,6 +21,11 @@ import { DoctorClinicalTrainingTour } from "../workspace/DoctorClinicalTrainingT
 import { ClinicalGuidanceModal } from "./ClinicalGuidanceModal";
 import { useShallow } from "zustand/react/shallow";
 import { onClinicEvent } from "../../lib/clinicEventBus";
+import { isDemoShowcaseMode } from "../../lib/demoMode";
+import { DENTE_STAFF_TOKEN_KEY, safeLocalStorageGetItem } from "../../lib/safeLocalStorage";
+import { getCachedActiveStaffUser } from "../../lib/offlineStorage";
+import { useWorkspaceProfile } from "../../hooks/useWorkspaceProfile";
+import { useOnboardingMyProgressQuery } from "../../features/settings-onboarding/onboarding/useOnboardingV2Queries";
 import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
 
 export const ClinicalGuidanceHost: React.FC = React.memo(() => {
@@ -32,6 +37,39 @@ export const ClinicalGuidanceHost: React.FC = React.memo(() => {
 		activeHelpDrawerTab,
 		setActiveHelpDrawerTab,
 	} = useAppStore(useShallow((s) => ({ isShortcutsModalOpen: s.isShortcutsModalOpen, setShortcutsModalOpen: s.setShortcutsModalOpen, isHelpDrawerOpen: s.isHelpDrawerOpen, setHelpDrawerOpen: s.setHelpDrawerOpen, activeHelpDrawerTab: s.activeHelpDrawerTab, setActiveHelpDrawerTab: s.setActiveHelpDrawerTab })));
+
+	const welcomeCheckedRef = useRef(false);
+	const workspaceProfile = useWorkspaceProfile();
+	const hasStaffSession = Boolean(safeLocalStorageGetItem(DENTE_STAFF_TOKEN_KEY));
+	const isDemo = isDemoShowcaseMode();
+	const myProgressQuery = useOnboardingMyProgressQuery(hasStaffSession && !isDemo);
+
+	useEffect(() => {
+		if (welcomeCheckedRef.current || isDemo || !hasStaffSession) return;
+		const progress = myProgressQuery.data;
+		if (!progress || progress.status !== "not_started") return;
+		const cachedUser = getCachedActiveStaffUser();
+		const userRole =
+			cachedUser && typeof cachedUser === "object" && "role" in cachedUser && typeof cachedUser.role === "string"
+				? cachedUser.role
+				: "doctor";
+		const userName =
+			cachedUser && typeof cachedUser === "object" && "fullName" in cachedUser && typeof cachedUser.fullName === "string"
+				? cachedUser.fullName
+				: undefined;
+		if (userRole === "owner" && !workspaceProfile.onboardingCompleted) {
+			return;
+		}
+		const activeModal = useModalOrchestratorStore.getState().active;
+		if (activeModal) return;
+		welcomeCheckedRef.current = true;
+		useModalOrchestratorStore.getState().open({
+			kind: "role_welcome",
+			role: userRole,
+			clinicMode: workspaceProfile.workspacePreset,
+			...(userName ? { staffName: userName } : {}),
+		});
+	}, [hasStaffSession, isDemo, myProgressQuery.data, workspaceProfile.onboardingCompleted, workspaceProfile.workspacePreset]);
 
 	// Global event listeners (KnowledgeBaseHubModal is mounted once via DirectKnowledgeBaseLauncher in AppShell)
 	useEffect(() => {

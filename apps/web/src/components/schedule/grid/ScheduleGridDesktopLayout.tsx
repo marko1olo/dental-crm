@@ -200,6 +200,7 @@ export function ScheduleGridDesktopLayout({
             doctors={duty.doctors}
             patientLookupMap={gridData.patientLookupMap}
             staffLookupMap={gridData.staffLookupMap}
+            labOrderLookupMap={gridData.labOrderLookupMap}
             collisionMap={gridData.collisionMap}
             timezone={timezone}
             toDateTimeLocalValue={toDateTimeLocalValue}

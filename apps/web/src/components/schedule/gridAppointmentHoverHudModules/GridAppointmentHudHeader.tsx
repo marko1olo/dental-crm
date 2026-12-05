@@ -63,7 +63,7 @@ export function GridAppointmentHudHeader({
 			</div>
 
 			{pAllergyAlert && (
-				<div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 font-bold text-[11px] animate-pulse">
+				<div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 font-bold text-[11px]">
 					<AlertTriangle className="w-3.5 h-3.5 shrink-0" />
 					<span className="truncate">{pAllergyAlert}</span>
 				</div>

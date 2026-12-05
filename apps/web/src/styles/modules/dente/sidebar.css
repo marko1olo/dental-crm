@@ -1,6 +1,6 @@
 /* ---------- 5. САЙДБАР ---------- */
 .sidebar {
-	width: var(--sidebar-width, 200px);
+	width: var(--sidebar-width, 232px);
 	flex-shrink: 0;
 	display: flex;
 	flex-direction: column;
@@ -15,8 +15,8 @@
 	padding: 16px 12px;
 	box-sizing: border-box;
 	transition:
-		width 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-		padding 0.25s;
+		width var(--motion-normal, 220ms) var(--ease-snappy, cubic-bezier(0.2, 0.8, 0.2, 1)),
+		padding var(--motion-normal, 220ms) var(--ease-snappy, cubic-bezier(0.2, 0.8, 0.2, 1));
 }
 
 /* Принудительная тёмная боковая панель во всех тёмных темах */
@@ -84,9 +84,9 @@ html.dark .sidebar .nav-item.active,
 	box-sizing: border-box;
 	border-radius: 9px;
 	flex-shrink: 0;
-	background: linear-gradient(145deg, var(--teal), var(--teal-dark));
-	color: var(--on-teal);
-	box-shadow: 0 4px 12px -4px var(--teal-ring);
+	background: var(--primary);
+	color: var(--primary-fg, #ffffff);
+	box-shadow: var(--shadow-1);
 }
 .brand-mark span {
 	font-weight: 800;
@@ -97,7 +97,7 @@ html.dark .sidebar .nav-item.active,
 .sidebar nav {
 	display: flex;
 	flex-direction: column;
-	gap: 2px;
+	gap: 1px;
 	overflow-y: auto;
 	overflow-x: hidden;
 	scrollbar-width: thin;
@@ -105,25 +105,30 @@ html.dark .sidebar .nav-item.active,
 	flex: 1 1 auto;
 	width: 100%;
 	max-width: 100%;
+	padding-bottom: 10px;
+	margin-bottom: 4px;
 	box-sizing: border-box;
 }
 .nav-item {
 	display: flex;
 	align-items: center;
 	gap: 10px;
-	padding: 6px 10px;
+	padding: 5px 10px;
 	border-radius: 8px;
 	color: var(--ink-2);
 	font-weight: 500;
 	min-width: 0;
 	max-width: 100%;
 	width: calc(100% - 8px);
-	margin: 1px 4px;
+	margin: 0 4px;
 	overflow: hidden;
 	box-sizing: border-box;
 	transition:
 		background 0.15s,
 		color 0.15s;
+}
+.nav-item:last-child {
+	margin-bottom: 6px;
 }
 .nav-item > span {
 	width: 100%;
@@ -250,13 +255,18 @@ html.dark .sidebar .nav-item.active .nav-copy small,
 		padding: 2px 4px 6px;
 	}
 	.sidebar nav {
-		gap: 2px;
+		gap: 1px;
+		padding-bottom: 12px;
 	}
 	.nav-item {
-		padding: 5px 8px;
+		padding: 4px 8px;
 		gap: 8px;
 		font-size: 13px;
 		min-width: 0;
+	}
+	.nav-copy small {
+		margin-top: 0;
+		line-height: 1.15;
 	}
 	.nav-label {
 		font-size: 13px;
@@ -347,13 +357,13 @@ html.dark .sidebar .nav-item.active .nav-copy small,
 	transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* сворачивание: data-collapsed="true" на контейнере приложения */
+/* сворачивание: data-collapsed="true" на контейнере приложения (60px Icon Rail) */
 [data-collapsed="true"] {
-	--sidebar-width: 76px;
+	--sidebar-width: 60px;
 }
 [data-collapsed="true"] .sidebar {
-	width: 76px;
-	padding: 16px 12px;
+	width: 60px;
+	padding: 16px 8px;
 }
 [data-collapsed="true"] .nav-copy,
 [data-collapsed="true"] .brand-mark span {

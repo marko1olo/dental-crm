@@ -150,6 +150,20 @@ test("F2-A: реальный Vite/Tailwind CSS конвейер компилир
 		assert.match(transformed, new RegExp(zToken.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/: /, ":\\s*")), `Отсутствует z-index токен: ${zToken}`);
 	}
 
+	// F10-A Motion Kit, 4 surface levels & 232px/60px Icon Rail checks
+	for (const motionToken of ["--ease-ios-sheet", "--ease-snappy", "--ease-out-expo", "--surface-l0", "--surface-l1", "--surface-l2", "--surface-l3", "--surface-specular"]) {
+		assert.ok(transformed.includes(motionToken), `Отсутствует F10-A токен ${motionToken}`);
+	}
+	assert.match(transformed, /--surface-l0:\s*#f7f9f8/i, "Light surface L0 должен быть #f7f9f8");
+	assert.match(darkBlock, /--surface-l0:\s*#0a0f0e/i, "Dark surface L0 должен быть #0a0f0e");
+	assert.match(transformed, /\.dente-segmented-pill/, "В скомпилированный CSS должен быть включён .dente-segmented-pill из 02-motion.css");
+	assert.match(transformed, /\.dente-accordion-content/, "В скомпилированный CSS должен быть включён .dente-accordion-content из 02-motion.css");
+	assert.match(transformed, /--sidebar-width:\s*232px/, "Сайдбар должен быть 232px");
+	assert.match(transformed, /--sidebar-width:\s*60px/, "Свёрнутый сайдбар должен быть 60px Icon Rail");
+	const brandMarkSvgMatch = /\.brand-mark\s+svg\s*\{([^}]*)\}/.exec(transformed);
+	assert.ok(brandMarkSvgMatch, "Отсутствует правило .brand-mark svg");
+	assert.equal(/linear-gradient/i.test(brandMarkSvgMatch[1] ?? ""), false, ".brand-mark svg не должен содержать linear-gradient");
+
 	const baseLayerCss = await compileCssEntryWithVite("/src/styles/layers/02-base.css");
 	assert.match(baseLayerCss, /\.low-spec-mode/, "В 02-base.css должен присутствовать .low-spec-mode");
 	assert.match(baseLayerCss, /\.print-paper-sheet/, "В 02-base.css должен присутствовать .print-paper-sheet");

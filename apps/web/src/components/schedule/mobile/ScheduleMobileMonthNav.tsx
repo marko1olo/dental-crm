@@ -1,5 +1,6 @@
 import React from "react";
 import { ChevronLeft, ChevronRight, LayoutGrid, ListFilter } from "lucide-react";
+import { DenteSegmented } from "../../ui/DenteSegmented";
 
 const COMPACT_MONTH_NAMES: Record<string, string> = {
   Январь: "Янв",
@@ -79,40 +80,27 @@ export const ScheduleMobileMonthNav: React.FC<ScheduleMobileMonthNavProps> = ({
       </div>
 
       {onViewModeChange && (
-        <div
-          className="schedule-mobile-view-segmented p-0.5 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] inline-flex items-center gap-0.5 shrink-0"
-          role="group"
-          aria-label="Режим отображения расписания"
-        >
-          <button
-            type="button"
-            data-testid="schedule-mobile-view-mode-agenda"
-            aria-pressed={viewMode === "agenda"}
-            onClick={() => onViewModeChange("agenda")}
-            className={`min-h-[44px] h-11 px-2.5 rounded-lg text-xs font-medium border-0 inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all ${
-              viewMode === "agenda"
-                ? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
-                : "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
-            }`}
-          >
-            <ListFilter className="w-3.5 h-3.5 shrink-0" />
-            <span>Лента</span>
-          </button>
-          <button
-            type="button"
-            data-testid="schedule-mobile-view-mode-grid"
-            aria-pressed={viewMode === "grid"}
-            onClick={() => onViewModeChange("grid")}
-            className={`min-h-[44px] h-11 px-2.5 rounded-lg text-xs font-medium border-0 inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all ${
-              viewMode === "grid"
-                ? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
-                : "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
-            }`}
-          >
-            <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
-            <span>Сетка</span>
-          </button>
-        </div>
+        <DenteSegmented<"agenda" | "grid">
+          size="sm"
+          ariaLabel="Режим отображения расписания"
+          value={viewMode}
+          onChange={onViewModeChange}
+          className="shrink-0 [&_[role=tab]]:max-md:px-2.5"
+          options={[
+            {
+              value: "agenda",
+              label: "Лента",
+              icon: <ListFilter className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />,
+              testId: "schedule-mobile-view-mode-agenda",
+            },
+            {
+              value: "grid",
+              label: "Сетка",
+              icon: <LayoutGrid className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />,
+              testId: "schedule-mobile-view-mode-grid",
+            },
+          ]}
+        />
       )}
     </div>
   );

@@ -76,7 +76,7 @@ export function CardMicroDensityRow(props: CardMicroDensityRowProps) {
 					{appointment?.reason || "Осмотр"}
 				</span>
 				{isCito && (
-					<span className="text-[10px] px-1 py-0.2 rounded bg-rose-600 text-white font-extrabold shrink-0 animate-pulse inline-flex items-center gap-0.5" title="Срочный приём (острая боль)" data-testid="appointment-cito-badge">
+					<span className="text-[10px] px-1 py-0.2 rounded bg-rose-600 text-white font-extrabold shrink-0 inline-flex items-center gap-0.5" title="Срочный приём (острая боль)" data-testid="appointment-cito-badge">
 						<Zap size={10} className="shrink-0" aria-hidden="true" />
 						<span>Срочно</span>
 					</span>

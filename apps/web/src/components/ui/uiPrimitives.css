@@ -44,36 +44,39 @@
 
 	.dente-ui-card {
 		min-width: 0;
-		background: var(--paper);
+		background: var(--surface-l1, var(--paper));
 		border: 1px solid var(--line);
 		color: var(--ink);
+		box-shadow: var(--surface-specular, none);
 	}
 
 	.dente-modal-backdrop {
 		z-index: var(--z-studio, 100);
-		animation: denteUiFadeIn 160ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+		animation: denteUiFadeIn 160ms var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
 	}
 
 	.dente-modal-surface {
-		animation: denteUiModalIn 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+		box-shadow: var(--shadow-3), var(--surface-specular, none);
+		animation: denteUiModalIn 180ms var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
 	}
 
 	.dente-drawer-backdrop {
 		z-index: var(--z-sheet, 50);
-		animation: denteUiFadeIn 160ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+		animation: denteUiFadeIn 160ms var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
 	}
 
 	.dente-drawer-panel {
-		animation: denteUiDrawerRightIn 220ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+		animation: denteUiDrawerRightIn 220ms var(--ease-ios-sheet, cubic-bezier(0.32, 0.72, 0, 1)) forwards;
 	}
 
 	.dente-drawer-panel--left {
-		animation: denteUiDrawerLeftIn 220ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+		animation: denteUiDrawerLeftIn 220ms var(--ease-ios-sheet, cubic-bezier(0.32, 0.72, 0, 1)) forwards;
 	}
 
 	.dente-popover-panel {
 		z-index: var(--z-popover, 40);
-		animation: denteUiPopoverIn 140ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+		box-shadow: var(--shadow-lg), var(--surface-specular, none);
+		animation: denteUiPopoverIn 140ms var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)) forwards;
 	}
 
 	.dente-popover-panel--in-modal {

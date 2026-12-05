@@ -121,8 +121,8 @@ export function WorkspaceTopBarCommandHub() {
 			>
 				<span className="flex items-center gap-2 min-w-0 text-xs text-[var(--ink-muted)] font-medium">
 					<Search size={14} className="text-[var(--primary)] shrink-0 opacity-80" aria-hidden="true" />
-					<span className="hidden sm:inline whitespace-nowrap">Поиск или команда</span>
-					<span className="sm:hidden whitespace-nowrap">Поиск</span>
+					<span className="hidden 2xl:inline whitespace-nowrap">Поиск или команда</span>
+					<span className="2xl:hidden whitespace-nowrap">Поиск</span>
 				</span>
 			</DenteButton>
 

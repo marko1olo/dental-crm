@@ -6,6 +6,7 @@ import type {
   Patient,
 } from "@dental/shared";
 import type { ScheduleStaffMember, ScheduleGridCollision } from "../../appointmentCardModules/appointmentCardTypes";
+import type { LabOrderLookupMaps } from "../../appointmentCardHelpers";
 import type { ChairMaintenanceBlock } from "../../../../utils/scheduleCollisionUtils";
 import type { ChairDoctorShiftAssignment } from "../gridTypes";
 import type { QuickBookingSlotInfo } from "../../QuickBookingDrawer";
@@ -39,6 +40,7 @@ export interface ScheduleAppointmentTrackProps {
   doctors: Array<{ id: string; fullName: string; [key: string]: unknown }>;
   patientLookupMap: Map<string, Patient>;
   staffLookupMap: Map<string, ScheduleStaffMember>;
+  labOrderLookupMap?: LabOrderLookupMaps | undefined;
   collisionMap: Map<string, ScheduleGridCollision>;
   timezone: string;
   toDateTimeLocalValue: (iso: string, timezone?: string | null) => string;

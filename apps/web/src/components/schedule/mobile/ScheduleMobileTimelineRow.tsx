@@ -156,10 +156,10 @@ export const ScheduleMobileTimelineRow: React.FC<
 		<div className="schedule-mobile-appt-row flex gap-2 items-start w-full min-w-0 max-w-full">
 			{/* Left Time Column (Prominent 09:30 - 10:30) */}
 			<div className="schedule-mobile-time-col flex flex-col items-center justify-start shrink-0 w-12 pt-1 font-mono">
-				<span className="text-[13px] font-bold text-[var(--ink)] leading-none">
+				<span className="text-[13px] font-bold text-[var(--ink)] leading-snug">
 					{item.startsAtLocal}
 				</span>
-				<span className="text-[10px] font-medium text-[var(--muted)] mt-1 opacity-70 leading-none">
+				<span className="text-[11px] font-medium text-[var(--muted)] mt-0.5 opacity-75 leading-snug">
 					{item.endsAtLocal}
 				</span>
 			</div>
@@ -173,9 +173,9 @@ export const ScheduleMobileTimelineRow: React.FC<
 				tabIndex={0}
 				aria-label={`Приём: ${fullPatientName}, ${item.startsAtLocal}, статус: ${statusTheme.label}`}
 			>
-				{/* 4px Status Stripe */}
+				{/* 3px Status Stripe */}
 				<div
-					className={`schedule-mobile-status-stripe absolute top-0 left-0 bottom-0 w-1 ${statusTheme.stripe} rounded-l-2xl`}
+					className={`schedule-mobile-status-stripe absolute top-0 left-0 bottom-0 w-[3px] ${statusTheme.stripe} rounded-l-2xl`}
 				/>
 
 				<div
@@ -200,7 +200,7 @@ export const ScheduleMobileTimelineRow: React.FC<
 
 						<div className="flex items-center gap-1 shrink-0 pt-0.5">
 							<span
-								className={`schedule-mobile-status-badge text-[10px] font-bold px-2 py-0.5 rounded-lg ${statusTheme.badgeBg} whitespace-nowrap`}
+								className={`schedule-mobile-status-badge text-[11px] font-bold px-2 py-0.5 rounded-lg ${statusTheme.badgeBg} whitespace-nowrap`}
 							>
 								{statusTheme.label}
 							</span>

@@ -62,7 +62,7 @@ export const AppointmentPatientSummary: React.FC<AppointmentPatientSummaryProps>
 			{/* CITO / Urgent Pain Alert */}
 			{isCito && (
 				<span
-					className="text-[9px] px-1 py-0.5 rounded bg-rose-600 text-white font-black shrink-0 animate-pulse flex items-center gap-0.5"
+					className="text-[9px] px-1 py-0.5 rounded bg-rose-600 text-white font-black shrink-0 flex items-center gap-0.5"
 					title="Срочный приём (острая боль)"
 					data-testid="appointment-cito-overbooking-badge"
 				>

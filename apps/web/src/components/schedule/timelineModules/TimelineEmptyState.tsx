@@ -1,4 +1,6 @@
 import { Plus } from "lucide-react";
+import { DenteButton } from "../../ui/DenteButton";
+import { DenteEmptyState } from "../../ui/DenteEmptyState";
 
 interface TimelineEmptyStateProps {
 	onNewAppointmentClick?: (() => void) | undefined;
@@ -19,50 +21,51 @@ export function TimelineEmptyState({
 	clinicToday,
 }: TimelineEmptyStateProps) {
 	return (
-		<div className="rounded-3xl border border-[var(--line)] bg-[var(--paper)] p-8 text-center text-sm shadow-sm space-y-4 max-w-lg mx-auto my-8">
-			<div className="space-y-1">
-				<h3 className="font-bold text-base text-[var(--ink)]">
-					Записей пока нет ни одной
-				</h3>
-				<p className="text-xs text-[var(--muted)]">
-					{activeScheduleFilterCount && activeScheduleFilterCount > 0
-						? "Попробуйте сбросить фильтры или переключить дату"
-						: "Создайте новую запись или перейдите на другой день"}
-				</p>
-			</div>
-
+		<DenteEmptyState
+			illustration="schedule"
+			className="max-w-lg mx-auto my-8"
+			title="Записей пока нет ни одной"
+			description={
+				activeScheduleFilterCount && activeScheduleFilterCount > 0
+					? "Попробуйте сбросить фильтры или переключить дату"
+					: "Создайте новую запись или перейдите на другой день"
+			}
+		>
 			<div className="flex flex-wrap items-center justify-center gap-2 pt-2">
 				{onNewAppointmentClick && (
-					<button
+					<DenteButton
 						type="button"
+						variant="primary"
+						size="md"
+						leftIcon={<Plus className="w-4 h-4" strokeWidth={1.75} />}
 						onClick={onNewAppointmentClick}
-						className="h-9 px-3.5 rounded-lg text-sm font-medium gap-2 bg-[var(--primary)] text-white hover:bg-[var(--primary-hover)] shadow-sm inline-flex items-center justify-center cursor-pointer"
 					>
-						<Plus className="w-4 h-4" />
-						<span>Новая запись</span>
-					</button>
+						Новая запись
+					</DenteButton>
 				)}
 				{activeScheduleFilterCount &&
 					activeScheduleFilterCount > 0 &&
 					resetScheduleFilters && (
-						<button
+						<DenteButton
 							type="button"
+							variant="secondary"
+							size="md"
 							onClick={resetScheduleFilters}
-							className="h-9 px-3.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-all cursor-pointer inline-flex items-center justify-center"
 						>
 							Сбросить фильтры
-						</button>
+						</DenteButton>
 					)}
 				{todayScheduleDate && setScheduleDateFilter && (
-					<button
+					<DenteButton
 						type="button"
+						variant="secondary"
+						size="md"
 						onClick={() => setScheduleDateFilter(todayScheduleDate())}
-						className="h-9 px-3.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-sm font-medium text-[var(--ink)] hover:bg-[var(--paper-soft)] transition-all cursor-pointer inline-flex items-center justify-center"
 					>
 						Сегодня ({clinicToday || "текущий день"})
-					</button>
+					</DenteButton>
 				)}
 			</div>
-		</div>
+		</DenteEmptyState>
 	);
 }

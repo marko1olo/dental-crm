@@ -55,26 +55,25 @@ export function calculateAdaptiveScrimAlpha(
 	themeMode?: string,
 ): number {
 	if (!dominantColor) return Math.max(baseAlpha, 0.35);
-	try {
-		const clean = dominantColor.replace("#", "").trim();
-		const r = parseInt(clean.slice(0, 2), 16);
-		const g = parseInt(clean.slice(2, 4), 16);
-		const b = parseInt(clean.slice(4, 6), 16);
-		const lum = 0.2126 * (r / 255) + 0.7152 * (g / 255) + 0.0722 * (b / 255);
-		if (themeMode === "light") {
-			// In light theme, soft scrim preserves morning radiance while softening dark contrast
-			if (lum < 0.25) {
-				return Math.min(Math.max(baseAlpha, 0.3), 0.45);
-			}
-			return Math.min(Math.max(baseAlpha, 0.15), 0.25);
-		}
-		if (lum > 0.35) {
-			return Math.max(baseAlpha, 0.55);
-		}
-		return Math.max(baseAlpha, 0.35);
-	} catch {
+	const clean = dominantColor.replace("#", "").trim();
+	const r = parseInt(clean.slice(0, 2), 16);
+	const g = parseInt(clean.slice(2, 4), 16);
+	const b = parseInt(clean.slice(4, 6), 16);
+	if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) {
 		return Math.max(baseAlpha, 0.35);
 	}
+	const lum = 0.2126 * (r / 255) + 0.7152 * (g / 255) + 0.0722 * (b / 255);
+	if (themeMode === "light") {
+		// In light theme, soft scrim preserves morning radiance while softening dark contrast
+		if (lum < 0.25) {
+			return Math.min(Math.max(baseAlpha, 0.3), 0.45);
+		}
+		return Math.min(Math.max(baseAlpha, 0.15), 0.25);
+	}
+	if (lum > 0.35) {
+		return Math.max(baseAlpha, 0.55);
+	}
+	return Math.max(baseAlpha, 0.35);
 }
 
 export function isThemeLight(theme?: string | null): boolean {
@@ -256,14 +255,16 @@ export function AuthArtBackground({
 			const isReducedMotion =
 				typeof window !== "undefined" &&
 				window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-			const nav = typeof navigator !== "undefined"
-				? (navigator as Navigator & {
-						connection?: { saveData?: boolean; effectiveType?: string };
-				  })
-				: undefined;
-			const isSaveData = Boolean(
-				nav?.connection?.saveData || nav?.connection?.effectiveType?.includes("2g"),
-			);
+			const rawConnection =
+				typeof navigator !== "undefined" && "connection" in navigator
+					? Reflect.get(navigator, "connection")
+					: undefined;
+			const connSaveData = isObjectRecord(rawConnection) ? rawConnection.saveData === true : false;
+			const connEffectiveType =
+				isObjectRecord(rawConnection) && typeof rawConnection.effectiveType === "string"
+					? rawConnection.effectiveType
+					: "";
+			const isSaveData = connSaveData || connEffectiveType.includes("2g");
 
 			const art = selectAuthArt(manifest, {
 				pack: effectiveSettings.pack,

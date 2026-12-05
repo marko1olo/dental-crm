@@ -6,6 +6,8 @@
    - Preserves .low-spec-mode GPU suppression and .print-paper-sheet immunity
    ========================================================================== */
 
+@import "./02-motion.css";
+
 @layer base {
 	*,
 	*::before,

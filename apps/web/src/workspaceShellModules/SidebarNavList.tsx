@@ -13,12 +13,12 @@ export interface SidebarNavListProps {
 
 export function SidebarIcon({ section }: { section: AppView }) {
 	const Glyph: LucideIcon = sidebarIcons[section];
-	return Glyph ? <Glyph aria-hidden="true" /> : null;
+	return Glyph ? <Glyph aria-hidden="true" strokeWidth={1.75} /> : null;
 }
 
 export function ActionIcon({ section }: { section: AppView }) {
 	const Glyph: LucideIcon = sidebarIcons[section];
-	return Glyph ? <Glyph aria-hidden="true" /> : null;
+	return Glyph ? <Glyph aria-hidden="true" strokeWidth={1.75} /> : null;
 }
 
 export function SidebarNavList({

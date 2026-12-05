@@ -1,6 +1,6 @@
-import { type Appointment, type Dashboard, type MinimalLabOrderForSchedule } from "@dental/shared";
-import { AlertTriangle, ArrowUpRight, CheckCircle2, CreditCard, Stethoscope } from "lucide-react";
-import React, { memo, useCallback } from "react";
+import { type Appointment, type Dashboard } from "@dental/shared";
+import { AlertTriangle, ArrowUpRight } from "lucide-react";
+import React, { memo, useCallback, useMemo, useRef } from "react";
 import { useAppStore } from "../../store/appStore";
 import { usePatientStore } from "../../store/patientStore";
 import { showToast } from "../GlobalToast";
@@ -20,6 +20,8 @@ import {
 	isRedundantScheduleComment,
 	formatRussianAge,
 	getNormalizedAppointmentStatusLabel,
+	buildLabOrderLookupMaps,
+	findLabOrderO1,
 } from "./appointmentCardHelpers";
 import { openVisitWithBackendSync } from "./appointmentCardActions/visitSyncHelper";
 import { GridAppointmentHoverHud } from "./GridAppointmentHoverHud";
@@ -43,12 +45,8 @@ interface AppointmentWithGridMeta extends Appointment {
 	readonly serviceTitle?: string;
 }
 
-interface ScheduleLabOrderMatch extends MinimalLabOrderForSchedule {
-	readonly appointmentId?: string | null;
-}
-
 interface DashboardWithLabOrders extends Omit<Partial<Dashboard>, "labOrders"> {
-	readonly labOrders?: readonly ScheduleLabOrderMatch[] | undefined;
+	readonly labOrders?: readonly unknown[] | undefined;
 }
 
 /**
@@ -59,13 +57,14 @@ interface DashboardWithLabOrders extends Omit<Partial<Dashboard>, "labOrders"> {
 export const AppointmentGridCard = memo(function AppointmentGridCard(props: GridAppointmentCardProps) {
 	const {
 		densityMode, appointment: a, chair, effectiveChairs, doctors, patientLookupMap,
-		staffLookupMap, collisionMap, patientNameFn, getPatientName, dashboard, timezone,
+		staffLookupMap, labOrderLookupMap, collisionMap, patientNameFn, getPatientName, dashboard, timezone,
 		toDateTimeLocalValue, appointmentLabels, isHovered, isStatusPickerOpen, isMenuOpen,
 		isNearBottom, isNearRightEdge, onAppointmentClick, onAppointmentDoubleClick, onSelectMobileAppt, onQuickStatusChange,
 		onAdjustDuration, onShiftLateness, onReassignChair, onReassignDoctor, onFreeSlotToWaitlist,
 		onMouseEnter, onMouseLeave, onKeepHovered, onToggleStatusPicker, onToggleMenu,
 		onCloseStatusPicker, onCloseMenu,
 	} = props;
+	const cardRef = useRef<HTMLDivElement | null>(null);
 
 	const extAppt = a as AppointmentWithGridMeta;
 	const patObj = a.patientId ? patientLookupMap.get(a.patientId) : undefined;
@@ -103,13 +102,13 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 	const pBalance = resolvePatientBalance(patObj);
 	const pAllergyAlert = getPatientAllergyAlert(patObj, a?.reason);
 	const labOrders = (dashboard as DashboardWithLabOrders | undefined)?.labOrders;
-	const matchedLabOrder = Array.isArray(labOrders)
-		? labOrders.find(
-				(o: ScheduleLabOrderMatch) =>
-					(Boolean(o?.appointmentId) && o.appointmentId === a.id) ||
-					(Boolean(extAppt.labOrderId) && o?.id === extAppt.labOrderId) ||
-					(Boolean(a.patientId) && o?.patientId === a.patientId),
-			)
+	const fallbackLabMap = useMemo(
+		() => (labOrderLookupMap ? null : buildLabOrderLookupMaps(labOrders)),
+		[labOrderLookupMap, labOrders],
+	);
+	const effectiveLabMap = labOrderLookupMap ?? fallbackLabMap;
+	const matchedLabOrder = effectiveLabMap
+		? findLabOrderO1(effectiveLabMap, a.id, extAppt.labOrderId, a.patientId)
 		: undefined;
 	const labStatusInfo = resolveAppointmentLabStatus(a, matchedLabOrder);
 
@@ -164,6 +163,7 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 
 	return (
 		<div
+			ref={cardRef}
 			key={a.id}
 			data-testid={`appointment-card-${a.id}`}
 			data-appointment-id={a.id}
@@ -194,7 +194,7 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 				containIntrinsicSize: "1px 52px",
 				minHeight: isCancelledOrNoShow ? "auto" : `${proportionalHeight}px`,
 				willChange: "transform",
-				...(isHovered || isMenuOpen || isStatusPickerOpen || isCancelledOrNoShow
+				...(isMenuOpen || isStatusPickerOpen || isCancelledOrNoShow
 					? { zIndex: 60, position: "relative", contain: "none", contentVisibility: "visible", overflow: "visible" }
 					: { contentVisibility: "auto" }),
 			}}
@@ -212,7 +212,8 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 					appointment={a} pName={pName} pBalance={pBalance} patObj={patObj} docObj={docObj}
 					docTheme={docTheme} pAllergyAlert={pAllergyAlert} chair={chair} aStart={aStart} aEnd={aEnd}
 					appointmentLabels={appointmentLabels} isNearRightEdge={isNearRightEdge} isNearBottom={isNearBottom}
-					dashboard={dashboard} staffLookupMap={staffLookupMap} onKeepHovered={onKeepHovered}
+					dashboard={dashboard} staffLookupMap={staffLookupMap} labOrderLookupMap={effectiveLabMap ?? undefined}
+					anchorRef={cardRef} onKeepHovered={onKeepHovered}
 					onMouseLeave={onMouseLeave} onQuickStatusChange={onQuickStatusChange} onAdjustDuration={onAdjustDuration}
 					onShiftLateness={onShiftLateness} onFreeSlotToWaitlist={onFreeSlotToWaitlist}
 				/>
@@ -254,17 +255,17 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 				>
 					{/* ROW 1: HEADER (Slot Time 13px bold mono + 1-Click Action + Status Marker) */}
 					<div
-						className="appointment-card-row-header flex items-center justify-between gap-1.5 w-full min-w-0"
+						className="appointment-card-row-header flex items-center justify-between gap-1 w-full min-w-0"
 						data-testid={densityMode === "compact" || (!densityMode && durationMin <= 20)
 							? `appointment-card-grid-micro-${a.id}` : `appointment-card-header-${a.id}`}
 					>
-						<div className="flex items-center gap-1.5 min-w-0 shrink-0">
+						<div className="flex items-center gap-1 min-w-0 shrink-0">
 							<span className="font-mono text-[13px] font-bold text-[var(--ink)] tracking-tight shrink-0 select-text">
 								{aStart}
 							</span>
 							{isCito && (
 								<span
-									className="px-1 py-0.2 rounded text-[10px] font-black bg-rose-600 text-white shrink-0 shadow-2xs animate-pulse"
+									className="px-1 py-0.2 rounded text-[11px] font-black bg-rose-600 text-white shrink-0 shadow-2xs"
 									data-testid="appointment-cito-overbooking-badge"
 								>
 									CITO
@@ -272,12 +273,12 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 							)}
 						</div>
 
-						<div className="flex items-center gap-1 shrink-0">
+						<div className="flex items-center gap-0.5 min-w-0 shrink-0">
 							{/* Direct Jump to Medical Record / Diary */}
 							<button
 								type="button"
 								onClick={handleOpenVisitRecord}
-								className="p-1 min-w-[28px] min-h-[28px] flex items-center justify-center rounded-lg text-[var(--muted)] hover:text-[var(--primary)] hover:bg-[var(--paper-soft)] transition-colors shrink-0"
+								className="p-0 w-6 h-6 min-w-6 min-h-6 flex items-center justify-center rounded-lg text-[var(--muted)] hover:text-[var(--primary)] hover:bg-[var(--paper-soft)] transition-colors shrink-0"
 								title="Перейти в медицинскую карту приёма (/visit)"
 								data-testid={`appointment-open-visit-btn-${a.id}`}
 							>
@@ -309,7 +310,7 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 							{pName}
 						</span>
 						{patientAgeLabel && (
-							<span className="text-[10px] text-[var(--muted)] shrink-0 opacity-75">
+							<span className="text-[11px] text-[var(--muted)] shrink-0 opacity-75">
 								{patientAgeLabel}
 							</span>
 						)}
@@ -360,7 +361,7 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 			{/* Collision Alert Pill if overlapping */}
 			{collision && (
 				<div
-					className="px-2 py-1 rounded-lg bg-[var(--warning-soft)] border border-[var(--warning-line)] text-[var(--warning-ink)] text-xs font-bold flex items-center gap-1 shadow-xs animate-pulse"
+					className="px-2 py-1 rounded-lg bg-[var(--warning-soft)] border border-[var(--warning-line)] text-[var(--warning-ink)] text-xs font-bold flex items-center gap-1 shadow-xs"
 					data-testid="schedule-grid-collision-badge"
 					title={collision.sameDoctor && !collision.sameChair ? "Коллизия: врач записан в два кабинета одновременно" : collision.sameDoctor && collision.sameChair ? "Коллизия: двойная запись у врача в одном кабинете" : collision.sameChair ? "Коллизия: два пациента в одном кресле одновременно" : collision.sameAssistant ? "Коллизия: ассистент занят в другом приеме" : "Коллизия: пациент записан на два приема одновременно"}
 				>

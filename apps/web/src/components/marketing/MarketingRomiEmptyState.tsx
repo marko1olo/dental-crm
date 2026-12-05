@@ -3,7 +3,7 @@
  */
 
 import React from "react";
-import { BarChart3, Plus, RotateCcw, Sparkles } from "lucide-react";
+import { Plus, RotateCcw, Sparkles } from "lucide-react";
 import { DenteButton } from "../ui/DenteButton";
 import { DenteEmptyState } from "../ui/DenteEmptyState";
 
@@ -20,7 +20,7 @@ export function MarketingRomiEmptyState({
 }: MarketingRomiEmptyStateProps) {
 	return (
 		<DenteEmptyState
-			icon={<BarChart3 className="w-10 h-10 text-[var(--primary)]" strokeWidth={1.5} />}
+			illustration="finance"
 			title="Нет данных о расходах по рекламным каналам"
 			description="Добавьте используемые каналы привлечения пациентов клиники вручную, синхронизируйте показатели с визитами CRM или загрузите типовой справочник каналов с нулевым балансом."
 			actionLabel="Добавить первый канал"

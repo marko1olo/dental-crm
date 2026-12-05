@@ -14,8 +14,6 @@ import { useThemeStore } from "./store/themeStore";
 import { parseCbctStudioRoute, parseCephStudioRoute } from "./utils/runtimeRouter";
 import { logger } from "./utils/logger";
 
-import "./styles/index.css";
-
 const AppShell = lazyWithRetry(() => import("./AppShell").then((m) => ({ default: m.AppShell })));
 
 initHardwareCapabilities();
@@ -61,6 +59,9 @@ function resolveAuxDisplay(): AuxDisplayMode | null {
 }
 
 const auxDisplay = publicPortalRoute ? null : resolveAuxDisplay();
+if (!publicPortalRoute) {
+	void import("./styles/index.css");
+}
 const rootEl = document.getElementById("root");
 
 if (rootEl) {

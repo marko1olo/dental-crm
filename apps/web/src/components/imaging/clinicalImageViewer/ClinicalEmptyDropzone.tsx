@@ -12,7 +12,8 @@ export const ClinicalEmptyDropzone: React.FC<ClinicalEmptyDropzoneProps> = ({
 }) => {
 	return (
 		<div
-			className="clinical-image-container flex flex-col items-center justify-center p-8 text-center rounded-xl border border-dashed border-[var(--line)] bg-[var(--paper-soft)] text-[var(--muted)] min-h-[400px] h-[480px] max-h-[calc(100vh-280px)] flex-1 w-full"
+			className="clinical-image-container flex flex-col items-center justify-center p-8 text-center rounded-xl border border-dashed border-[#24302c] bg-[#090d0c] text-[#94a3b8] min-h-[400px] h-[480px] max-h-[calc(100vh-280px)] flex-1 w-full"
+			data-radiology-darkroom="true"
 			ref={containerRef}
 			data-testid="clinical-image-placeholder"
 		>

@@ -22,6 +22,9 @@
 @source "../pages/public";
 @source "../GuestLabPortal.tsx";
 @source "../components/photography/mobileBridge";
+@source "../components/photography/BeforeAfterSplitSlider.tsx";
+@source "../features/treatment-plans/showcase";
+@source "../providers";
 
 @custom-variant dark (
 	&:where(

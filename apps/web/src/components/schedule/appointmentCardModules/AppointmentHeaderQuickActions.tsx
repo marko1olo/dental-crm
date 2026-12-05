@@ -49,7 +49,7 @@ export const AppointmentHeaderQuickActions: React.FC<
 						e.stopPropagation();
 						onToggleMenu(a.id);
 					}}
-					className="icon-button secondary-button appointment-action-more h-[22px] w-[22px] min-h-[22px] min-w-[22px] p-0 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--muted)] hover:text-[var(--ink)] flex items-center justify-center transition-all cursor-pointer select-none shrink-0 touch-manipulation relative before:absolute before:-inset-2 before:content-[''] before:z-10 sm:before:hidden"
+					className="icon-button appointment-action-more h-6 w-6 min-h-6 min-w-6 p-0 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--paper)] text-[var(--muted)] hover:text-[var(--ink)] flex items-center justify-center transition-all cursor-pointer select-none shrink-0 touch-manipulation relative before:absolute before:-inset-2 before:content-[''] before:z-10 sm:before:hidden"
 					title="Все действия визита"
 					aria-label="Дополнительные действия визита"
 					aria-expanded={isMenuOpen}

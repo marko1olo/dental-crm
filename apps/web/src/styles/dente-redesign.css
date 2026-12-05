@@ -12,7 +12,7 @@
 @import "./modules/dente/documents.css";
 
 :root {
-	--sidebar-width: 200px;
+	--sidebar-width: 232px;
 }
 
 @media (max-width: 1140px) {

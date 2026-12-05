@@ -4,6 +4,8 @@ import { checkAppointmentResourceCollision } from "../../utils/scheduleCollision
 import { isTechnicalBreakAppointment } from "./scheduleCatalogData";
 import { isNegativeAllergyStatement } from "../../utils/somaticNorm";
 import {
+	buildLabOrderLookupMaps,
+	findLabOrderO1,
 	getAppointmentDurationMinutes,
 	calculateAppointmentSpan,
 	resolveAppointmentLabStatus,
@@ -174,14 +176,13 @@ export function useAppointmentCardState(props: AppointmentCardProps) {
 		return null;
 	}, [appointmentPatient, appointment?.reason]);
 
+	const labOrdersLookup = useMemo(() => {
+		const extDashboard = dashboard as (Dashboard & { readonly labOrders?: readonly unknown[] }) | undefined;
+		return buildLabOrderLookupMaps(extDashboard?.labOrders);
+	}, [dashboard]);
+
 	const labReadinessAlert = useMemo(() => {
-		const extDashboard = dashboard as (Dashboard & { readonly labOrders?: readonly LabOrderLookupItem[] }) | undefined;
-		const labOrders = Array.isArray(extDashboard?.labOrders) ? extDashboard.labOrders : [];
-		const matchedLabOrder = labOrders.find(
-			(lo: LabOrderLookupItem) =>
-				(appointment?.id && String(lo?.appointmentId) === String(appointment.id)) ||
-				(appointment?.patientId && String(lo?.patientId) === String(appointment.patientId)),
-		);
+		const matchedLabOrder = findLabOrderO1(labOrdersLookup, appointment?.id, undefined, appointment?.patientId);
 		const labStatus = resolveAppointmentLabStatus(appointment, matchedLabOrder);
 		if (labStatus?.state === "ready_in_clinic") {
 			return (
@@ -190,7 +191,7 @@ export function useAppointmentCardState(props: AppointmentCardProps) {
 			);
 		}
 		return null;
-	}, [appointment, dashboard]);
+	}, [appointment, labOrdersLookup]);
 
 	const {
 		isQuickStatusUpdating, optimisticStatus, setOptimisticStatus,

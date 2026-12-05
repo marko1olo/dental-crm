@@ -19,7 +19,7 @@ export function QuickAppointmentTypeSelector({
         </span>
         {appointmentType === "emergency" && (
           <span
-            className="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-bold tracking-normal animate-pulse"
+            className="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-bold tracking-normal"
             data-testid="cito-slot-priority-badge-secondary"
           >
             Приоритетный слот
@@ -53,7 +53,7 @@ export function QuickAppointmentTypeSelector({
                     size={15}
                     className={
                       isSelected
-                        ? "text-white animate-pulse"
+                        ? "text-white"
                         : "text-rose-600 dark:text-rose-400"
                     }
                   />

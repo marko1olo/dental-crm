@@ -129,7 +129,7 @@ export const ScheduleCurrentTimeIndicator: React.FC<ScheduleCurrentTimeIndicator
           className="bg-rose-500 hover:bg-rose-600 text-white font-mono font-bold text-[10px] px-1.5 py-0.5 rounded-full shadow-md flex items-center gap-1 transition-all"
           title={`Текущее время в клинике: ${indicatorLayout.timeFormatted}`}
         >
-          <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+          <span className="w-1.5 h-1.5 rounded-full bg-white" />
           <span>{indicatorLayout.timeFormatted}</span>
         </span>
       </div>

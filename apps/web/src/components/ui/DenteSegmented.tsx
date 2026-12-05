@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import "./uiPrimitives.css";
 
 export interface DenteSegmentedOption<T extends string> {
@@ -21,8 +21,15 @@ export interface DenteSegmentedProps<T extends string> {
 	readonly className?: string | undefined;
 }
 
+interface PillGeometry {
+	readonly left: number;
+	readonly top: number;
+	readonly width: number;
+	readonly height: number;
+}
+
 /**
- * Apple-style Segmented Control.
+ * Apple-style Segmented Control with GPU sliding indicator pill (02-motion.css).
  * Uses neutral elevated pill (`bg-[var(--paper)] shadow-xs`) on `bg-[var(--paper-soft)]`
  * and never competes with the screen's single Primary CTA.
  */
@@ -35,7 +42,52 @@ export function DenteSegmented<T extends string>({
 	ariaLabel = "Переключатель режимов",
 	className = "",
 }: DenteSegmentedProps<T>): React.ReactElement {
+	const barRef = useRef<HTMLDivElement | null>(null);
 	const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+	const [pill, setPill] = useState<PillGeometry | null>(null);
+
+	const activeIndex = options.findIndex((opt) => opt.value === value);
+
+	const measurePill = useCallback(() => {
+		const bar = barRef.current;
+		const activeTab = activeIndex >= 0 ? tabRefs.current[activeIndex] : null;
+		if (!bar || !activeTab) {
+			setPill(null);
+			return;
+		}
+		const width = activeTab.offsetWidth;
+		const height = activeTab.offsetHeight;
+		const left = activeTab.offsetLeft;
+		const top = activeTab.offsetTop;
+		if (width <= 0 || height <= 0) {
+			setPill(null);
+			return;
+		}
+		setPill((prev) =>
+			prev &&
+			prev.left === left &&
+			prev.top === top &&
+			prev.width === width &&
+			prev.height === height
+				? prev
+				: { left, top, width, height },
+		);
+	}, [activeIndex]);
+
+	useLayoutEffect(() => {
+		measurePill();
+	}, [measurePill, options.length]);
+
+	useEffect(() => {
+		const bar = barRef.current;
+		if (!bar || typeof ResizeObserver === "undefined") return;
+		const observer = new ResizeObserver(() => measurePill());
+		observer.observe(bar);
+		for (const tab of tabRefs.current) {
+			if (tab) observer.observe(tab);
+		}
+		return () => observer.disconnect();
+	}, [measurePill, options.length]);
 
 	const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
 		const enabledIndices = options
@@ -73,6 +125,7 @@ export function DenteSegmented<T extends string>({
 
 	return (
 		<div
+			ref={barRef}
 			role="tablist"
 			aria-label={ariaLabel}
 			className={[
@@ -84,6 +137,17 @@ export function DenteSegmented<T extends string>({
 				.filter(Boolean)
 				.join(" ")}
 		>
+			{pill ? (
+				<span
+					aria-hidden="true"
+					className="dente-segmented-pill"
+					style={{
+						width: `${pill.width}px`,
+						height: `${pill.height}px`,
+						transform: `translate3d(${pill.left}px, ${pill.top}px, 0)`,
+					}}
+				/>
+			) : null}
 			{options.map((opt, index) => {
 				const isActive = opt.value === value;
 				return (
@@ -108,7 +172,9 @@ export function DenteSegmented<T extends string>({
 							fullWidth ? "flex-1 min-w-0" : "",
 							tabSizeClass,
 							isActive
-								? "bg-[var(--paper)] text-[var(--ink)] font-semibold shadow-xs"
+								? pill
+									? "bg-transparent text-[var(--ink)] font-semibold"
+									: "bg-[var(--paper)] text-[var(--ink)] font-semibold shadow-xs"
 								: "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]",
 						]
 							.filter(Boolean)

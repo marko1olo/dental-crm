@@ -63,7 +63,7 @@ export function ChairMaintenanceCard({
   return (
     <div
       key={mBlock.id}
-      className="w-full p-2 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs text-[var(--ink)] flex items-center justify-between pointer-events-none select-none z-10"
+      className="w-full p-2 rounded-xl text-xs text-[var(--ink)] flex items-center justify-between pointer-events-none select-none z-10 schedule-reservation-hatched schedule-reservation-hatched--amber"
       data-testid={`chair-maintenance-block-${chairId}`}
     >
       <div className="flex items-center gap-1.5 truncate min-w-0">
@@ -117,6 +117,7 @@ export function TrackAppointmentCard({
       doctors={props.doctors}
       patientLookupMap={props.patientLookupMap}
       staffLookupMap={props.staffLookupMap}
+      labOrderLookupMap={props.labOrderLookupMap}
       collisionMap={props.collisionMap}
       patientNameFn={props.patientName}
       getPatientName={props.patientName}

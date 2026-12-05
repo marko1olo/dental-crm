@@ -27,7 +27,7 @@ export function QuickSegmentedStatusHeader({
         </span>
         {appointmentType === "emergency" && (
           <span
-            className="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-bold animate-pulse inline-flex items-center gap-1"
+            className="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-bold inline-flex items-center gap-1"
             data-testid="cito-slot-priority-badge"
           >
             <Zap size={11} className="shrink-0" aria-hidden="true" />
@@ -80,7 +80,7 @@ export function QuickSegmentedStatusHeader({
             size={15}
             className={
               appointmentType === "emergency"
-                ? "text-white animate-pulse shrink-0"
+                ? "text-white shrink-0"
                 : "text-rose-600 shrink-0"
             }
           />

@@ -113,9 +113,15 @@ export class BootErrorBoundary extends Component<
 		// то есть от props, до которых у статического метода доступа нет, и потому
 		// считается в render(). Подстановка текста через setState() в
 		// componentDidCatch() объявлена в документации React устаревшей.
+		const errorStack =
+			error instanceof Error
+				? error.stack
+				: typeof error === "object" && error !== null && "stack" in error && typeof error.stack === "string"
+					? error.stack
+					: undefined;
 		(
 			window as Window & typeof globalThis & { LAST_BOOT_ERROR?: string }
-		).LAST_BOOT_ERROR = String((error as { stack?: string })?.stack || error);
+		).LAST_BOOT_ERROR = String(errorStack || error);
 		return { failed: true, error };
 	}
 
@@ -155,6 +161,7 @@ export class BootErrorBoundary extends Component<
 					<p>{bootErrorDetail(this.props.audience, this.state.error)}</p>
 					<button
 						type="button"
+						className="inline-flex items-center justify-center min-h-9 h-9 px-3.5 rounded-lg text-sm font-medium max-md:min-h-[44px] max-md:h-11 max-md:px-4 bg-[var(--primary)] text-white"
 						onClick={() => requestBootRefresh(this.props.audience)}
 					>
 						{copy.actionLabel}

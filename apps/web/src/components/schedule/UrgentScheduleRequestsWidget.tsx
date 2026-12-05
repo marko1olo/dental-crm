@@ -197,7 +197,7 @@ export function UrgentScheduleRequestsWidget({
 									showToast(`Срочная запись для «${r.patientName}»`, "info");
 								}
 							}}
-							leftIcon={<Flame size={15} className="animate-pulse shrink-0" />}
+							leftIcon={<Flame size={15} className="shrink-0" />}
 							className="flex-1 min-h-[44px] bg-rose-600 hover:bg-rose-700"
 							data-testid={`urgent-request-book-btn-${r.id}`}
 							title="Назначить в расписание (срочно / острая боль)"

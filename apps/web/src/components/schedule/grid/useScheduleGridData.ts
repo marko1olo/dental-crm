@@ -15,6 +15,7 @@ import {
   deriveClinicWorkingHours,
 } from "../freeSlotsModules";
 import type { ChairMaintenanceBlock } from "../../../utils/scheduleCollisionUtils";
+import { buildLabOrderLookupMaps } from "../appointmentCardHelpers";
 
 export interface ExtendedAppointmentProps {
   readonly durationMinutes?: number | undefined;
@@ -408,6 +409,11 @@ export function useScheduleGridData({
     doctors,
   ]);
 
+	const labOrderLookupMap = useMemo(
+		() => buildLabOrderLookupMaps(dashboard?.labOrders),
+		[dashboard?.labOrders],
+	);
+
   return {
     dayAppointments,
     parsedDayAppointments,
@@ -418,6 +424,7 @@ export function useScheduleGridData({
     collisionMap,
     patientLookupMap,
     staffLookupMap,
+    labOrderLookupMap,
     dailyTally,
   };
 }

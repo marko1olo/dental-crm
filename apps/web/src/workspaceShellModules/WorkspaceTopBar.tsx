@@ -146,7 +146,7 @@ export function WorkspaceTopbar({
 			{/* Всплывающий звонок (в режиме врача деликатно сворачивается в капсулу) */}
 			{!isFullScreenStudioActive && isIncomingCall ? (
 				<Suspense fallback={null}>
-					<IncomingCallPopup />
+					<IncomingCallPopup hideCollapsedCapsule />
 				</Suspense>
 			) : null}
 

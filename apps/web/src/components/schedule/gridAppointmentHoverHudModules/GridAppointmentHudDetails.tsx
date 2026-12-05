@@ -1,9 +1,12 @@
-import React from "react";
+import React, { useMemo } from "react";
 import type { Appointment, Dashboard } from "@dental/shared";
 import { Clock, FileText, Stethoscope } from "lucide-react";
 import {
+	buildLabOrderLookupMaps,
 	extractTeethList,
+	findLabOrderO1,
 	resolveAppointmentLabStatus,
+	type LabOrderLookupMaps,
 } from "../appointmentCardHelpers";
 
 export interface GridAppointmentHudDoctor {
@@ -29,6 +32,7 @@ interface GridAppointmentHudDetailsProps {
 	aStart: string;
 	aEnd: string;
 	dashboard: Dashboard;
+	labOrderLookupMap?: LabOrderLookupMaps | undefined;
 }
 
 export function GridAppointmentHudDetails({
@@ -38,17 +42,17 @@ export function GridAppointmentHudDetails({
 	aStart,
 	aEnd,
 	dashboard,
+	labOrderLookupMap,
 }: GridAppointmentHudDetailsProps) {
 	const teeth = extractTeethList(a);
 	const labOrders = (dashboard as DashboardWithLabOrders).labOrders;
-	const matchedLabOrder = Array.isArray(labOrders)
-		? (labOrders.find((o) => {
-				const order = o as Record<string, unknown> | null | undefined;
-				return (
-					(Boolean(order?.appointmentId) && order?.appointmentId === a.id) ||
-					(Boolean(a.patientId) && order?.patientId === a.patientId)
-				);
-		  }) as Record<string, unknown> | null | undefined)
+	const fallbackLabMap = useMemo(
+		() => (labOrderLookupMap ? null : buildLabOrderLookupMaps(labOrders)),
+		[labOrderLookupMap, labOrders],
+	);
+	const effectiveLabMap = labOrderLookupMap ?? fallbackLabMap;
+	const matchedLabOrder = effectiveLabMap
+		? findLabOrderO1(effectiveLabMap, a.id, undefined, a.patientId)
 		: null;
 	const labStatus = resolveAppointmentLabStatus(a, matchedLabOrder);
 	const vitaShade = (a as HudAppointment).vitaShade;

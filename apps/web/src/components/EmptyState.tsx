@@ -17,13 +17,13 @@ export function EmptyState({
 	description,
 	action,
 	children,
-	glass = true,
+	glass: _glass = false,
 	className = "",
 	style,
 }: EmptyStateProps) {
 	return (
 		<div
-			className={`dnt-empty-state ${glass ? "mode-fit-card glass-panel" : ""} ${className}`.trim()}
+			className={`dnt-empty-state ${className}`.trim()}
 			style={{
 				display: "flex",
 				flexDirection: "column",
@@ -32,12 +32,8 @@ export function EmptyState({
 				textAlign: "center",
 				padding: "36px 24px",
 				borderRadius: "16px",
-				background: glass
-					? "var(--glass-panel, var(--paper-soft))"
-					: "var(--paper-soft)",
-				backdropFilter: glass ? "var(--glass-blur, blur(12px))" : "none",
-				WebkitBackdropFilter: glass ? "var(--glass-blur, blur(12px))" : "none",
-				border: "1px solid var(--glass-border, var(--line))",
+				background: "var(--surface-l2, var(--paper-soft))",
+				border: "1px solid var(--line)",
 				boxShadow: "var(--shadow-1)",
 				color: "var(--ink)",
 				width: "100%",
