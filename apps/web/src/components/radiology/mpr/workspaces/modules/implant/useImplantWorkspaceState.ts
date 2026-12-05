@@ -13,6 +13,19 @@ import {
 } from "../../implant/implantCatalog";
 import { measureCrossSectionRidgeWidths2_4_6 } from "../../../../cbctRidgeCaliperMath";
 
+function resolveClinicalImplantBrandKey(brand: string): ClinicalImplantBrandKey {
+	switch (brand) {
+		case "osstem":
+		case "straumann":
+		case "nobel_biocare":
+		case "dentium":
+		case "mis":
+			return brand;
+		default:
+			return "osstem";
+	}
+}
+
 export function useImplantWorkspaceState(props: ImplantWorkspaceProps) {
 	const {
 		volume, archCurve, patientDisplayName, activeCrossSection,
@@ -57,7 +70,7 @@ export function useImplantWorkspaceState(props: ImplantWorkspaceProps) {
 	};
 
 	const clinicalImplant: ClinicalImplantSpec = useMemo(() => {
-		return findClinicalImplant((selectedBrand as ClinicalImplantBrandKey) || "osstem", selectedDiameterMm, selectedLengthMm);
+		return findClinicalImplant(resolveClinicalImplantBrandKey(selectedBrand), selectedDiameterMm, selectedLengthMm);
 	}, [selectedBrand, selectedDiameterMm, selectedLengthMm]);
 
 	const clinicalPose: ClinicalImplantPose = useMemo(() => ({
@@ -85,19 +98,34 @@ export function useImplantWorkspaceState(props: ImplantWorkspaceProps) {
 				activeCrossSection.pixelData, activeCrossSection.widthPx, activeCrossSection.heightPx,
 				activeCrossSection.pixelSpacingMm || 0.25, jawType || "mandible", activeCrossSection.rawHuData,
 			);
-			if (res.isDetected && res.w2Valid && res.widthW2Mm >= 3.0 && res.widthW2Mm <= 11.5) {
+			if (res.isDetected && res.w2Valid && res.widthW2Mm > 0) {
+				const w2 = res.widthW2Mm;
+				const w4 = res.w4Valid && res.widthW4Mm > 0 ? res.widthW4Mm : null;
+				const w6 = res.w6Valid && res.widthW6Mm > 0 ? res.widthW6Mm : null;
+				const h = res.heightValid ? res.availableHeightMm : edentulousData.crestHeightH_Mm;
 				return {
-					w2: res.widthW2Mm, w4: res.w4Valid && res.widthW4Mm >= 3.0 ? res.widthW4Mm : res.widthW2Mm,
-					w6: res.w6Valid && res.widthW6Mm >= 3.0 ? res.widthW6Mm : res.widthW2Mm,
-					h: res.heightValid ? res.availableHeightMm : edentulousData.crestHeightH_Mm,
-					isAdequate: res.isAdequate, isDetected: true,
+					w2,
+					w4,
+					w6,
+					h,
+					isAdequate: res.isAdequate,
+					isDetected: true,
 				};
 			}
 		}
-		const w2 = Math.min(11.5, Math.max(3.0, edentulousData.crestWidthW2_Mm));
-		const w6 = Math.min(12.0, Math.max(3.5, edentulousData.basalWidthW6_Mm));
-		const w4 = Number(((w2 + w6) / 2).toFixed(1));
-		return { w2, w4, w6, h: edentulousData.crestHeightH_Mm, isAdequate: w2 >= selectedDiameterMm + 3.0 && edentulousData.crestHeightH_Mm >= selectedLengthMm + 2.0, isDetected: false };
+		const w2 = edentulousData.crestWidthW2_Mm;
+		const w6 = edentulousData.basalWidthW6_Mm;
+		const w4 = w2 !== null && w6 !== null ? Number(((w2 + w6) / 2).toFixed(1)) : null;
+		const h = edentulousData.crestHeightH_Mm;
+		return {
+			w2,
+			w4,
+			w6,
+			h,
+			isAdequate:
+				w2 !== null && h !== null && w2 >= selectedDiameterMm + 3.0 && h >= selectedLengthMm + 2.0,
+			isDetected: edentulousData.isMeasured,
+		};
 	}, [activeCrossSection, jawType, edentulousData, selectedDiameterMm, selectedLengthMm]);
 
 	return {

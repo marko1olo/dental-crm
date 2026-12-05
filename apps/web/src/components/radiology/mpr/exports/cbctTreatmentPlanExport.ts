@@ -26,6 +26,7 @@ import {
 } from "../../ctImplantIntegrationBridge";
 import { captureSliceFromDOMOrRef } from "./cbctCanvasCapture";
 import { emitClinicEvent } from "../../../../lib/clinicEventBus";
+import { clientLogger } from "../../../../services/logging/clientLogger";
 
 export interface CbctTreatmentPlanExportParams {
 	readonly patientId?: string | undefined;
@@ -135,8 +136,8 @@ export function executeExportToPlan(params: CbctTreatmentPlanExportParams): void
 				existingAttaches.push(planAttachment);
 				window.localStorage.setItem(attachKey, JSON.stringify(existingAttaches));
 				emitClinicEvent("treatment-plan:attachment-added", planAttachment);
-			} catch {
-				// Ignore localStorage write failures
+			} catch (err) {
+				clientLogger.warn("[cbctTreatmentPlanExport] Failed to save plan slice attachment", err);
 			}
 		}
 	}
@@ -152,8 +153,8 @@ export function executeExportToPlan(params: CbctTreatmentPlanExportParams): void
 							patientId,
 							sliceDataUrl,
 						});
-			} catch {
-				// Ignore custom event dispatch errors
+			} catch (err) {
+				clientLogger.warn("[cbctTreatmentPlanExport] Failed to emit treatment-plan:add-item", err);
 			}
 		}
 	}
@@ -252,21 +253,8 @@ export function executeExportToEmr(params: CbctTreatmentPlanExportParams): void 
 
 			emitClinicEvent("radiology:add-imaging-study", emrAttachment);
 			emitClinicEvent("emk:attachment", emrAttachment);
-		} catch {
-			// Ignore localStorage write failures
-		}
-	}
-
-	const isMaxillaZone = targetTooth < 30;
-	const isSinusZone = isMaxillaZone && targetTooth >= 14 && targetTooth <= 27;
-	let sinusRecommendation: string | null = null;
-	if (isSinusZone && typeof effectiveRidgeHeightMm === "number") {
-		if (effectiveRidgeHeightMm < 5.0) {
-			sinusRecommendation = `Выраженная вертикальная атрофия (H=${effectiveRidgeHeightMm.toFixed(1)} мм < 5 мм). Показан открытый (латеральный) синус-лифтинг с остеопластикой.`;
-		} else if (effectiveRidgeHeightMm < 10.0) {
-			sinusRecommendation = `Умеренный дефицит высоты кости (H=${effectiveRidgeHeightMm.toFixed(1)} мм). Показан закрытый (транскрестальный) синус-лифтинг.`;
-		} else {
-			sinusRecommendation = `Высота кости достаточна (H=${effectiveRidgeHeightMm.toFixed(1)} мм >= 10 мм). Синус-лифтинг не требуется.`;
+		} catch (err) {
+			clientLogger.warn("[cbctTreatmentPlanExport] Failed to save EMR slice attachment", err);
 		}
 	}
 
@@ -283,7 +271,6 @@ export function executeExportToEmr(params: CbctTreatmentPlanExportParams): void 
 			ridgeWidthMm: effectiveRidgeWidthMm,
 			ridgeW2Mm: activeCaliper?.crestWidthMm ?? effectiveRidgeWidthMm,
 			ridgeW6Mm: activeCaliper?.midWidthMm ?? null,
-			sinusLiftRecommendation: sinusRecommendation,
 			mischClass: displayBoneClass,
 			meanHU: Math.round(displayMeanHU ?? huSamplingResult.overallMeanHU),
 			nerveClearanceMm: displayNerveClearanceMm,

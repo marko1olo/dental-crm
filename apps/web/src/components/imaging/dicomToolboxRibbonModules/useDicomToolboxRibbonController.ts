@@ -5,6 +5,7 @@
 
 import { useState, useRef, useCallback } from "react";
 import { showToast } from "../../GlobalToast.js";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { calculateBoneDensityProfile, type HuProfileStats, type Point2D } from "../rvgViewerEngine.js";
 import type {
 	ClippingDir, ClippingPlane, ClippingRef,
@@ -50,8 +51,8 @@ export function useDicomToolboxRibbonController(
 		const canvas = document.querySelector<HTMLCanvasElement>("[data-testid='dicom-viewport-canvas']");
 		let p1: Point2D = { x: 100, y: 200 };
 		let p2: Point2D = { x: 300, y: 200 };
-		if (measurements.length > 0) {
-			const lastM = measurements[measurements.length - 1]!;
+		const lastM = measurements[measurements.length - 1];
+		if (lastM) {
 			p1 = lastM.p1; p2 = lastM.p2;
 		}
 		const stats = calculateBoneDensityProfile(
@@ -68,20 +69,37 @@ export function useDicomToolboxRibbonController(
 		const text = `Денситометрия костной ткани КЛКТ (шкала Хаунсфилда)${toothStr}: средняя плотность ${huProfileStats.meanHu} HU (Класс ${huProfileStats.dominantClass} по Misch). Диапазон: ${huProfileStats.minHu}..${huProfileStats.maxHu} HU на протяжении ${huProfileStats.lengthMm} мм. Костное ложе пригодно к дентальной имплантации.`;
 		if (onInsertToProtocol) onInsertToProtocol(text);
 		if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-			navigator.clipboard.writeText(text).catch(() => {});
+			void (async () => {
+				try {
+					await navigator.clipboard.writeText(text);
+				} catch (err) {
+					clientLogger.warn("[useDicomToolboxRibbonController] Clipboard write failed", err);
+				}
+			})();
 		}
 		showToast("Протокол плотности кости (HU) внесён в медицинскую карту", "success");
 		setIsHuModalOpen(false);
 	};
 
 	const toggleFullscreen = () => {
-		if (!document.fullscreenElement) {
-			document.documentElement.requestFullscreen?.().catch(() => {});
-			setIsFullscreen(true);
-		} else {
-			document.exitFullscreen?.().catch(() => {});
-			setIsFullscreen(false);
-		}
+		void (async () => {
+			try {
+				if (!document.fullscreenElement) {
+					if (document.documentElement.requestFullscreen) {
+						await document.documentElement.requestFullscreen();
+					}
+					setIsFullscreen(true);
+				} else {
+					if (document.exitFullscreen) {
+						await document.exitFullscreen();
+					}
+					setIsFullscreen(false);
+				}
+			} catch (err) {
+				clientLogger.warn("[useDicomToolboxRibbonController] Fullscreen toggle failed", err);
+				showToast("Не удалось переключить полноэкранный режим", "warning");
+			}
+		})();
 	};
 
 	const handleApplyClippingToggle = () => {

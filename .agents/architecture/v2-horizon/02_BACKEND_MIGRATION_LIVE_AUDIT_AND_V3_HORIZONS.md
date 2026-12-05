@@ -650,8 +650,8 @@ CREATE TABLE patient_implant_passports (
   surgeon_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
   prosthodontist_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
   tooth_fdi SMALLINT NOT NULL CHECK (tooth_fdi BETWEEN 11 AND 48),
-  gtin VARCHAR(14) NOT NULL,
-  lot_number TEXT NOT NULL,
+  gtin VARCHAR(14), -- nullable: при срочном вводе без штрихкода врач/ассистент не блокируется (8e)!
+  lot_number TEXT NOT NULL DEFAULT '',
   serial_number TEXT,
   udi_raw TEXT,
   manufacturer_name TEXT NOT NULL,
@@ -668,6 +668,7 @@ CREATE TABLE patient_implant_passports (
   expected_loading_date DATE,
   loaded_at DATE,
   status TEXT NOT NULL DEFAULT 'healing' CHECK (status IN ('healing', 'loaded', 'explanted', 'replaced_warranty')),
+  replaced_passport_id UUID REFERENCES patient_implant_passports(id) ON DELETE SET NULL, -- история повторного импланта в ту же позицию сохраняется навсегда
   explantation_reason TEXT,
   manufacturer_claim_ref TEXT,
   passport_public_token_hash TEXT UNIQUE, -- sync -> public_route_index (kind = 'implant_passport_qr')
@@ -706,6 +707,7 @@ CREATE TABLE ortho_treatment_courses (
   total_aligner_steps SMALLINT NOT NULL DEFAULT 0 CHECK (total_aligner_steps >= 0),
   issued_aligner_steps SMALLINT NOT NULL DEFAULT 0 CHECK (issued_aligner_steps >= 0),
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('planned', 'active', 'retention', 'completed', 'terminated_zozpp')),
+  -- При переходе в 'terminated_zozpp' в той же TX останавливаются активные орто-цепочки autopilot_sequences и считаются фактически сданные ortho_course_milestones + понесённый hardware_lab_cost_kopecks!
   started_at DATE NOT NULL,
   terminated_at DATE,
   termination_act_json JSONB, -- иммутабельный снимок расчёта ст. 32 ЗоЗПП!
@@ -1325,7 +1327,7 @@ CREATE TABLE dlp_export_approvals (
 | Очередь | Волна | DDL-слот (0 коллизий!) | Статус (`04.12.2026`) | Цель, границы файлов и жёсткие машинные DoD-гейты |
 |---:|---|---|---|---|
 | **0** | **`V2.9-B`, `V2.9-C (Batch-1+2)`, `V2.9-D`, `M5 Core`** | **`0316`** (`HEAD`) | **✅ DONE (`6b1ce82745`, `f91f2bd2c4`, `1cacea2afd`, `a8290c3294`, `03a86da32f`)** | Закрыто в `HEAD`: bilateral drift `0`, `public_route_index` (`superuserBypass 35→14`), `57014→504`, `0 .offset(`, Portable PG18 + prod DB драйверы + `D-08` экстракторы, `lanNetwork`/`streamingSnapshotRestorer` разбиты, `MigrationWizard 2.0`. |
-| **1 (Сейчас!)** | **`V2.9-E`: Live Mines (`MINE-03..12`/`8y`), ККТ/КНД, `M5-Prep` & 6Г** | `—` | **✅ DONE (`47f079df4e` + `9a8e1cdef5` + `Horizon-V29C4`, `V2.9-C3` + `V2.9-C4` закрыты; хвост: `alveolarRidgeMorphometry.ts` на вебе + `M5-Cleanup` 35 legacy `smartImports*` + остаточные `withTenantCtx`/стримы вне `V2.9-C4` + `openapi:generate` + `DENTE_STRICT_TENANT_DB_TRAP=1`)** | 1) Закоммичено в API: `HARD_LOCK_TOOLS`, 402/403 + advisory lock в `aiQuotaService.ts`, KV Byte-Lock, `shtrih_m` `totalKopecks`, запрет `.onnx` (403) + снос `anesthesiaTool.ts`, `"revenue_autopilot"` подключён, `GET→POST /api/p/:code`, `tag 1212` `32↔33` & `sellCorrection` & `clientMutationId`, фильтр розницы из КНД, `clinicPublicLookupService`, `withTenantCtx` в `bundle*`/`ai/` → `0`, починены `rlsRouteFactoriesAndPerimeter`/`egiszFixerSurgeon`/`visitConsumablesWriteoffIdempotency`/`dentalTools.test.ts:249` + `horizonV29eLiveMines6G.test.ts` (`7/7`).<br>2) **Закрыты `V2.9-C3` (`9a8e1cdef5`, `50` файлов, `withTenantCtx` `183→0`, `467/467`) и `V2.9-C4` (`43` файла `migration/**` + `portal/**` + `audit.ts` + `idempotencyStorageEngine.ts` + `dbTypes.ts` + 6 тестов, `withTenantCtx` `~150+→0`, `135/135 PASS`, `TOTAL DEBT 8713→8589`).** |
+| **1 (Сейчас!)** | **`V2.9-E`: Live Mines (`MINE-03..12`/`8y`), ККТ/КНД, `M5-Prep` & 6Г** | `—` | **✅ DONE (`47f079df4e` + `9a8e1cdef5` + `a6303c0f44` + `Sapper-Imaging`: `V2.9-C3`, `V2.9-C4` и `alveolarRidgeMorphometry.ts` `MINE-10` на вебе закрыты; хвост: `M5-Cleanup` 35 legacy `smartImports*` + `V2.9-C5` последние `withTenantCtx` в `telegram/telephony/sync` + `DENTE_STRICT_TENANT_DB_TRAP=1`)** | 1) Закоммичено в API: `HARD_LOCK_TOOLS`, 402/403 + advisory lock в `aiQuotaService.ts`, KV Byte-Lock, `shtrih_m` `totalKopecks`, запрет `.onnx` (403) + снос `anesthesiaTool.ts`, `"revenue_autopilot"` подключён, `GET→POST /api/p/:code`, `tag 1212` `32↔33` & `sellCorrection` & `clientMutationId`, фильтр розницы из КНД, `clinicPublicLookupService`, `withTenantCtx` в `bundle*`/`ai/` → `0`, починены `rlsRouteFactoriesAndPerimeter`/`egiszFixerSurgeon`/`visitConsumablesWriteoffIdempotency`/`dentalTools.test.ts:249` + `horizonV29eLiveMines6G.test.ts` (`7/7`).<br>2) **Закрыты `V2.9-C3` (`9a8e1cdef5`), `V2.9-C4` (`a6303c0f44`, `43` файла, `135/135`) и `Sapper-ImagingRadiology` (`29` файлов, `MINE-10` + `swallowed-promise 7→0`); в работе `V2.9-C5` (`telegram/telephony/sync/speech`).** |
 | **2 (v3 T1)** | **`V3-B1`: Multi-Branch HQ & Inter-Branch Clearing** | **`0317`** (`HEAD`) | **✅ DONE (`cecc8c26af`)** | В `HEAD` (`29` файлов, `7/7` PG18 PASS). Расширение `warranty_remake_recharge` для 3-филиального кейса (`§5.1.6`) идёт в `0320`. |
 | **3 (v3 T1)** | **`V3-B2`: Digital Dental Lab B2B Exchange** | **`0318`** (`HEAD`) | **✅ DONE (`cecc8c26af`)** | В `HEAD` (`21` файл, `5/5` PG18 PASS, `public_route_index`, `64 KiB` STL стрим). |
 | **4 (v3 T1)** | **`V3-B3A`: Real-Time Visit Unit Margin, Smart Supply & ЭДО/УПД** | **`0319`** (`HEAD`, `0f26cc95e3`) | **✅ DONE (`0f26cc95e3`, `Horizon-V3B3`)** | В `HEAD`: `0319_v3_b3_unit_margin_supply_and_edo.sql` + `supplyEdo.ts` (`inventory_suppliers`, `supplier_sku_mappings`, `purchase_orders`, `purchase_order_items`, `visit_unit_economics`, `idx_inventory_items_name_trgm`, SAX УПД 5.03, `4/4` PG18 PASS, `218` табл. `backupSchemaParity`). |

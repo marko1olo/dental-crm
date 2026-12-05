@@ -16,8 +16,8 @@ export const CbctSidebarRidgeCaliperPanel: React.FC<CbctSidebarRidgeCaliperPanel
 	ridgeHeightMm,
 	ridgeWidthMm,
 }) => {
-	const h = activeCaliper?.heightMm ?? ridgeHeightMm ?? 11.5;
-	const w = activeCaliper?.crestWidthMm ?? ridgeWidthMm ?? 6.8;
+	const h = activeCaliper?.heightMm ?? ridgeHeightMm ?? null;
+	const w = activeCaliper?.crestWidthMm ?? ridgeWidthMm ?? null;
 	const feasibility = activeCaliper?.implantFeasibility;
 
 	return (
@@ -30,11 +30,11 @@ export const CbctSidebarRidgeCaliperPanel: React.FC<CbctSidebarRidgeCaliperPanel
 			<div className="grid grid-cols-2 gap-2">
 				<div className="p-1.5 rounded bg-[var(--paper-strong)] border border-[var(--line)]">
 					<div className="text-[10px] text-[var(--text-muted)]">Высота гребня</div>
-					<div className="text-sm font-bold text-[var(--text)]">{h.toFixed(1)} мм</div>
+					<div className="text-sm font-bold text-[var(--text)]">{h !== null ? `${h.toFixed(1)} мм` : "—"}</div>
 				</div>
 				<div className="p-1.5 rounded bg-[var(--paper-strong)] border border-[var(--line)]">
 					<div className="text-[10px] text-[var(--text-muted)]">Ширина гребня</div>
-					<div className="text-sm font-bold text-[var(--text)]">{w.toFixed(1)} мм</div>
+					<div className="text-sm font-bold text-[var(--text)]">{w !== null ? `${w.toFixed(1)} мм` : "—"}</div>
 				</div>
 			</div>
 

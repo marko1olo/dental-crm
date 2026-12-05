@@ -8,7 +8,7 @@ import { DenteButton } from "../../../../../ui";
 
 export interface ImplantRidgeMorphometryCardProps {
 	readonly ridgeWidths: {
-		w2: number; w4: number; w6: number; h: number; isAdequate: boolean; isDetected: boolean;
+		w2: number | null; w4: number | null; w6: number | null; h: number | null; isAdequate: boolean; isDetected: boolean;
 	};
 	readonly selectedDiameterMm: number;
 	readonly selectedLengthMm: number;
@@ -49,7 +49,7 @@ export const ImplantRidgeMorphometryCard: React.FC<ImplantRidgeMorphometryCardPr
 				<span className="font-bold text-[var(--ink)] flex items-center gap-1.5">
 					<Activity className="w-3.5 h-3.5 text-[var(--primary)]" />
 					<span>Морфометрия гребня (W2 / W4 / W6 / H):</span>
-					{!ridgeWidths.isDetected && <span className="text-[10px] text-[var(--ink-muted)] font-normal ml-0.5 font-mono">(модель)</span>}
+					{!ridgeWidths.isDetected && <span className="text-[10px] text-[var(--ink-muted)] font-normal ml-0.5 font-mono">(не измерено)</span>}
 				</span>
 				<div className="flex items-center gap-1">
 					<DenteButton variant={edentulousTooth === 26 ? "primary" : "secondary"} size="sm" onClick={() => setEdentulousTooth(26)} className={`h-6 min-h-0 px-2 py-0.5 text-xs font-bold ${edentulousTooth === 26 ? "shadow-xs" : "text-[var(--ink-muted)] hover:text-[var(--ink)]"}`} data-testid="cbct-ridge-tooth-26-btn">#26</DenteButton>
@@ -75,20 +75,22 @@ export const ImplantRidgeMorphometryCard: React.FC<ImplantRidgeMorphometryCardPr
 			</div>
 
 			<div className="grid grid-cols-4 gap-1 text-xs font-mono text-center" data-testid="cbct-ridge-measurements-badge">
-				<div className="p-1 rounded bg-[var(--paper)] border border-[var(--line)]" title="Доступная высота"><span className="text-[10px] text-[var(--ink-muted)] block">H (высота)</span><span className="font-bold text-[var(--ink)]">{ridgeWidths.h.toFixed(1)} мм</span></div>
-				<div className="p-1 rounded bg-[var(--paper)] border border-[var(--line)]" title="Ширина -2мм"><span className="text-[10px] text-[var(--ink-muted)] block">W2 (-2мм)</span><span className="font-bold text-[var(--ink)]">{ridgeWidths.w2.toFixed(1)} мм</span></div>
-				<div className="p-1 rounded bg-[var(--paper)] border border-[var(--line)]" title="Ширина -4мм" data-testid="cbct-ridge-width-w4"><span className="text-[10px] text-[var(--ink-muted)] block">W4 (-4мм)</span><span className="font-bold text-[var(--ink)]">{ridgeWidths.w4.toFixed(1)} мм</span></div>
-				<div className="p-1 rounded bg-[var(--paper)] border border-[var(--line)]" title="Базальная ширина -6мм"><span className="text-[10px] text-[var(--ink-muted)] block">W6 (-6мм)</span><span className="font-bold text-[var(--ink)]">{ridgeWidths.w6.toFixed(1)} мм</span></div>
+				<div className="p-1 rounded bg-[var(--paper)] border border-[var(--line)]" title="Доступная высота"><span className="text-[10px] text-[var(--ink-muted)] block">H (высота)</span><span className="font-bold text-[var(--ink)]">{ridgeWidths.h !== null ? `${ridgeWidths.h.toFixed(1)} мм` : "—"}</span></div>
+				<div className="p-1 rounded bg-[var(--paper)] border border-[var(--line)]" title="Ширина -2мм"><span className="text-[10px] text-[var(--ink-muted)] block">W2 (-2мм)</span><span className="font-bold text-[var(--ink)]">{ridgeWidths.w2 !== null ? `${ridgeWidths.w2.toFixed(1)} мм` : "—"}</span></div>
+				<div className="p-1 rounded bg-[var(--paper)] border border-[var(--line)]" title="Ширина -4мм" data-testid="cbct-ridge-width-w4"><span className="text-[10px] text-[var(--ink-muted)] block">W4 (-4мм)</span><span className="font-bold text-[var(--ink)]">{ridgeWidths.w4 !== null ? `${ridgeWidths.w4.toFixed(1)} мм` : "—"}</span></div>
+				<div className="p-1 rounded bg-[var(--paper)] border border-[var(--line)]" title="Базальная ширина -6мм"><span className="text-[10px] text-[var(--ink-muted)] block">W6 (-6мм)</span><span className="font-bold text-[var(--ink)]">{ridgeWidths.w6 !== null ? `${ridgeWidths.w6.toFixed(1)} мм` : "—"}</span></div>
 			</div>
 
 			<div className="text-xs text-[var(--ink-muted)] flex items-center justify-between pt-0.5">
 				<span className="truncate">
-					{ridgeWidths.w2 < selectedDiameterMm + 3.0 ? (
-						<span className="text-[var(--warning)] font-bold">Дефицит ширины W2 (+{(selectedDiameterMm + 3.0 - ridgeWidths.w2).toFixed(1)} мм НКР)</span>
+					{ridgeWidths.w2 === null || ridgeWidths.h === null ? (
+						<span className="text-[var(--ink-muted)] font-medium">Замеры гребня на КЛКТ не выполнены</span>
+					) : ridgeWidths.w2 < selectedDiameterMm + 3.0 ? (
+						<span className="text-[var(--warning)] font-bold">Дефицит ширины W2 ({(selectedDiameterMm + 3.0 - ridgeWidths.w2).toFixed(1)} мм до цели)</span>
 					) : ridgeWidths.h < selectedLengthMm + 2.0 ? (
-						<span className="text-[var(--danger)] font-bold">Дефицит высоты H (синус-лифтинг)</span>
+						<span className="text-[var(--danger)] font-bold">Дефицит высоты H ({(selectedLengthMm + 2.0 - ridgeWidths.h).toFixed(1)} мм до цели)</span>
 					) : (
-						<span className="text-[var(--success)] font-bold">Параметры гребня достаточны</span>
+						<span className="text-[var(--success)] font-bold">Геометрический запас гребня достаточен</span>
 					)}
 				</span>
 				<div className="flex items-center gap-1">

@@ -1,18 +1,14 @@
 /**
- * DENTE CRM — Alveolar Ridge Morphometry & Clinical Surgery Protocol Bridge
- * Canonical clean domain service for alveolar ridge measurement (W2, W6, H)
- * and bone augmentation protocol recommendations (Carl Misch / ITI Consensus).
+ * DENTE CRM — Alveolar Ridge Morphometry Service
+ * Pure geometric alveolar ridge measurement (W2, W6, H, HU) from CBCT voxel volumes
+ * and structured objective documentation export.
  *
- * Clinical invariants:
- * 1. Anatomical ridge measurements:
+ * Clinical invariants (MINE-10 SaMD compliant):
+ * 1. Anatomical ridge measurements only from real CBCT voxel data (null when unmeasured):
  *    - W2: Crestal bone width at 2 mm apical to ridge crest.
  *    - W6: Basal bone width at 6 mm apical to ridge crest.
  *    - H: Residual vertical bone height to maxillary sinus floor / mandibular canal.
- * 2. Sinus lift surgical protocol (Carl Misch / ITI Consensus):
- *    - H >= 8.0 mm: Standard placement without grafting.
- *    - 5.0 <= H < 8.0 mm: Transcrestal / closed sinus floor elevation (Summers) with simultaneous placement.
- *    - H < 5.0 mm: Lateral window / open sinus lift with staged placement (6-month consolidation).
- * 3. 1-Click Medical Record Documentation Automation (No bureaucratic cipher clutter).
+ * 2. Zero hardcoded anatomical reference numbers and zero prescriptive surgical/drug text.
  */
 
 import type { CbctVoxelVolume, Point2D, Point3D } from "./cbctMprMath.js";
@@ -24,115 +20,40 @@ import type { AlveolarRidgeCaliperMeasurement } from "./cbctCaliperMeasureMath.j
 import { showToast } from "../GlobalToast.js";
 import { useVisitStore } from "../../store/visitStore.js";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { clientLogger } from "../../services/logging/clientLogger.js";
 
 export type EdentulousToothFdi = 26 | 27 | 16 | 17 | 36 | 37 | 46 | 47 | number;
 
 export interface AlveolarRidgeMeasurement {
 	readonly toothFdi: EdentulousToothFdi;
 	readonly toothTitleRu: string;
-	readonly crestHeightH_Mm: number; // H: высота до дна гайморовой пазухи или нижнечелюстного канала
-	readonly crestWidthW2_Mm: number;  // W2: ширина на 2 мм ниже вершины гребня
-	readonly basalWidthW6_Mm: number;  // W6: ширина на 6 мм ниже вершины гребня
-	readonly mischBoneClass: "D1" | "D2" | "D3" | "D4";
-	readonly meanHU: number;
-	readonly sinusFloorStatusRu: string;
-	readonly sinusLiftRecommendation: {
-		readonly required: boolean;
-		readonly technique: "open_lateral_window" | "closed_crestal_summers" | "none";
-		readonly techniqueRu: string;
-		readonly graftMaterialRu: string;
-		readonly membraneRu: string;
-		readonly clinicalRationaleRu: string;
+	readonly isMeasured: boolean;
+	readonly crestHeightH_Mm: number | null; // H: высота до дна гайморовой пазухи или нижнечелюстного канала
+	readonly crestWidthW2_Mm: number | null;  // W2: ширина на 2 мм ниже вершины гребня
+	readonly basalWidthW6_Mm: number | null;  // W6: ширина на 6 мм ниже вершины гребня
+	readonly mischBoneClass: "D1" | "D2" | "D3" | "D4" | null;
+	readonly meanHU: number | null;
+	readonly anatomicalBoundaryRu: string;
+	readonly caliperData: AlveolarRidgeCaliperMeasurement | null;
+}
+
+function buildUnmeasuredAlveolarRidgeMeasurement(toothFdi: EdentulousToothFdi): AlveolarRidgeMeasurement {
+	return {
+		toothFdi,
+		toothTitleRu: `Зуб #${toothFdi}`,
+		isMeasured: false,
+		crestHeightH_Mm: null,
+		crestWidthW2_Mm: null,
+		basalWidthW6_Mm: null,
+		mischBoneClass: null,
+		meanHU: null,
+		anatomicalBoundaryRu: "Замер анатомических границ по КЛКТ не выполнен.",
+		caliperData: null,
 	};
-	readonly caliperData: AlveolarRidgeCaliperMeasurement;
 }
 
 /**
- * Standard anatomical reference profiles for posterior maxillary teeth.
- */
-export const EDENTULOUS_REFERENCE_PROFILES: Record<number, AlveolarRidgeMeasurement> = {
-	26: {
-		toothFdi: 26,
-		toothTitleRu: "Зуб 26 (первый моляр верхней челюсти слева)",
-		crestHeightH_Mm: 5.8,
-		crestWidthW2_Mm: 6.4,
-		basalWidthW6_Mm: 8.2,
-		mischBoneClass: "D3",
-		meanHU: 385,
-		sinusFloorStatusRu: "Кортикальная пластинка дна гайморовой пазухи интактна, слизистая оболочка Шнайдера не утолщена (норма до 1.5 мм).",
-		sinusLiftRecommendation: {
-			required: true,
-			technique: "closed_crestal_summers",
-			techniqueRu: "Закрытый трансальвеолярный синус-лифтинг (метод Саммерса)",
-			graftMaterialRu: "Остеопластический ксеноматериал с медленной резорбцией (фракция 0.5–1.0 мм, 0.5 см³)",
-			membraneRu: "Коллагеновая резорбируемая мембрана (13×25 мм)",
-			clinicalRationaleRu: "Остаточная высота H=5.8 мм достаточна для закрытого поднятия дна пазухи на 3.5–4.0 мм с одновременной установкой имплантата Ø4.0x10.0 мм при достижении торка >= 25 Н·см.",
-		},
-		caliperData: {
-			id: "caliper-tooth-26",
-			fdiTooth: "26",
-			label: "Калибр гребня 26: H: 5.8, W2: 6.4, W6: 8.2 мм",
-			crestPoint: { x: 50.0, y: 15.0 },
-			basePoint: { x: 50.0, y: 55.0 },
-			crestWidthLeft: { x: 38.0, y: 22.0 },
-			crestWidthRight: { x: 62.0, y: 22.0 },
-			heightMm: 5.8,
-			crestWidthMm: 6.4,
-			midWidthMm: 8.2,
-			baseWidthMm: 9.5,
-			implantFeasibility: {
-				isAdequate: false,
-				recommendedDiameterMm: 4.0,
-				recommendedLengthMm: 10.0,
-				requiresBoneGrafting: true,
-				graftingType: "sinus_lift",
-				clinicalAdviceRu: "Высота гребня 5.8 мм требует трансальвеолярного синус-лифтинга. Ширина W2=6.4 мм достаточна для диаметра 4.0 мм.",
-			},
-		},
-	},
-	27: {
-		toothFdi: 27,
-		toothTitleRu: "Зуб 27 (второй моляр верхней челюсти слева)",
-		crestHeightH_Mm: 5.2,
-		crestWidthW2_Mm: 6.1,
-		basalWidthW6_Mm: 7.8,
-		mischBoneClass: "D4",
-		meanHU: 210,
-		sinusFloorStatusRu: "Выраженная пневматизация верхнечелюстного синуса, дно пазухи тонкое (< 0.8 мм), пристеночные изменения отсутствуют.",
-		sinusLiftRecommendation: {
-			required: true,
-			technique: "open_lateral_window",
-			techniqueRu: "Открытый синус-лифтинг (латеральное окно по Tatum)",
-			graftMaterialRu: "Комбинированный графт: аутокостная стружка 50% + ксеноматериал 50% (1.0 см³)",
-			membraneRu: "Барьерная резорбируемая коллагеновая мембрана перекрывает латеральное окно",
-			clinicalRationaleRu: "Критический вертикальный дефицит H=5.2 мм и низкая плотность губчатой кости D4 (210 HU). Рекомендована двухэтапная методика с отсроченной имплантацией через 6 месяцев для обеспечения стабильной остеоинтеграции.",
-		},
-		caliperData: {
-			id: "caliper-tooth-27",
-			fdiTooth: "27",
-			label: "Калибр гребня 27: H: 5.2, W2: 6.1, W6: 7.8 мм",
-			crestPoint: { x: 50.0, y: 18.0 },
-			basePoint: { x: 50.0, y: 52.0 },
-			crestWidthLeft: { x: 39.0, y: 24.0 },
-			crestWidthRight: { x: 61.0, y: 24.0 },
-			heightMm: 5.2,
-			crestWidthMm: 6.1,
-			midWidthMm: 7.8,
-			baseWidthMm: 8.9,
-			implantFeasibility: {
-				isAdequate: false,
-				recommendedDiameterMm: 4.0,
-				recommendedLengthMm: 10.0,
-				requiresBoneGrafting: true,
-				graftingType: "sinus_lift",
-				clinicalAdviceRu: "Высота гребня 5.2 мм и плотность D4 требуют латерального синус-лифтинга с периодом консолидации 6 мес.",
-			},
-		},
-	},
-};
-
-/**
- * Measures the alveolar ridge directly from 3D CBCT volume or falls back to reference profile.
+ * Measures the alveolar ridge directly from 3D CBCT volume. Returns null dimensions when no bone ridge is detected.
  */
 export function measureAlveolarRidgeFromVolume(
 	volume: CbctVoxelVolume,
@@ -141,24 +62,33 @@ export function measureAlveolarRidgeFromVolume(
 ): AlveolarRidgeMeasurement {
 	const toothStr = String(toothFdi);
 	const anchor = archCurve?.anchors?.find((a) => a.toothFdi === toothStr);
-	const centerZMm = archCurve?.planeZMm ?? 0.0;
+	const centerZMm = archCurve?.planeZMm ?? (volume.originMm.z + volume.physicalSizeMm.z / 2);
 	const normals = archCurve?.splinePointsMm ? calculateArchTangentsAndNormals(archCurve.splinePointsMm) : [];
 
-	let centerMm: Point3D = { x: toothFdi === 26 ? 27.4 : 30.0, y: toothFdi === 26 ? -18.2 : -9.7, z: centerZMm };
-	let normal2D: Point2D = { x: 0.95, y: 0.31 };
+	let centerMm: Point3D = {
+		x: volume.originMm.x + volume.physicalSizeMm.x / 2,
+		y: volume.originMm.y + volume.physicalSizeMm.y / 2,
+		z: centerZMm,
+	};
+	let normal2D: Point2D = { x: 1, y: 0 };
 
 	if (anchor && normals.length > 0) {
 		let bestIdx = 0;
 		let bestDist = 1e9;
 		for (let i = 0; i < normals.length; i++) {
-			const d = Math.hypot(normals[i]!.point.x - anchor.positionMm.x, normals[i]!.point.y - anchor.positionMm.y);
+			const candidate = normals[i];
+			if (!candidate) continue;
+			const d = Math.hypot(candidate.point.x - anchor.positionMm.x, candidate.point.y - anchor.positionMm.y);
 			if (d < bestDist) {
 				bestDist = d;
 				bestIdx = i;
 			}
 		}
-		centerMm = { x: normals[bestIdx]!.point.x, y: normals[bestIdx]!.point.y, z: centerZMm };
-		normal2D = normals[bestIdx]!.normal;
+		const bestNormal = normals[bestIdx];
+		if (bestNormal) {
+			centerMm = { x: bestNormal.point.x, y: bestNormal.point.y, z: centerZMm };
+			normal2D = bestNormal.normal;
+		}
 	}
 
 	const basis = computeCrossSectionAffineBasis(volume, centerMm, normal2D, {
@@ -189,48 +119,40 @@ export function measureAlveolarRidgeFromVolume(
 		toothStr,
 	);
 
-	const refProfile = EDENTULOUS_REFERENCE_PROFILES[toothFdi] || EDENTULOUS_REFERENCE_PROFILES[26]!;
-	const effectiveH = caliper.availableHeightMm >= 2.0 && caliper.availableHeightMm <= 20.0 ? caliper.availableHeightMm : refProfile.crestHeightH_Mm;
-	const effectiveW2 = caliper.widthAt2Mm >= 2.0 ? caliper.widthAt2Mm : refProfile.crestWidthW2_Mm;
-	const effectiveW6 = caliper.widthAt6Mm >= 2.0 ? caliper.widthAt6Mm : refProfile.basalWidthW6_Mm;
+	const measuredW2 = caliper.widthAt2Mm >= 2.0 ? caliper.widthAt2Mm : null;
+	const measuredW6 = caliper.widthAt6Mm >= 2.0 ? caliper.widthAt6Mm : null;
+	const hasRidgeWidth = measuredW2 !== null || measuredW6 !== null;
+	const measuredH =
+		hasRidgeWidth && caliper.availableHeightMm >= 2.0 && caliper.availableHeightMm <= 30.0
+			? caliper.availableHeightMm
+			: null;
 
-	const isHDeficit = effectiveH < 8.0;
-	const isSevereDeficit = effectiveH < 5.0;
+	if (!hasRidgeWidth && measuredH === null) {
+		return buildUnmeasuredAlveolarRidgeMeasurement(toothFdi);
+	}
+
+	const effectiveH = measuredH ?? 0;
+	const effectiveW2 = measuredW2 ?? 0;
+	const effectiveW6 = measuredW6 ?? 0;
+	const isMandible = toothFdi >= 30;
+	const boundaryLabel = isMandible
+		? "Дистанция до кортикальной пластинки нижнечелюстного канала измерена по КЛКТ."
+		: "Высота до кортикальной пластинки дна верхнечелюстного синуса измерена по КЛКТ.";
 
 	return {
 		toothFdi,
-		toothTitleRu: refProfile.toothTitleRu || `Зуб #${toothFdi}`,
-		crestHeightH_Mm: effectiveH,
-		crestWidthW2_Mm: effectiveW2,
-		basalWidthW6_Mm: effectiveW6,
-		mischBoneClass:
-			caliper.boneQualityMisch === "D1" || caliper.boneQualityMisch === "D2"
-				? "D3"
-				: (caliper.boneQualityMisch as "D3" | "D4"),
+		toothTitleRu: `Зуб #${toothFdi}`,
+		isMeasured: true,
+		crestHeightH_Mm: measuredH,
+		crestWidthW2_Mm: measuredW2,
+		basalWidthW6_Mm: measuredW6,
+		mischBoneClass: caliper.boneQualityMisch,
 		meanHU: caliper.meanDensityHU,
-		sinusFloorStatusRu: isHDeficit
-			? "Кортикальная пластинка дна пазухи интактна, умеренная пневматизация."
-			: "Кортикальная пластинка дна пазухи интактна, высота кости достаточна.",
-		sinusLiftRecommendation: {
-			required: isHDeficit,
-			technique: isSevereDeficit ? "open_lateral_window" : isHDeficit ? "closed_crestal_summers" : "none",
-			techniqueRu: isSevereDeficit
-				? "Открытый синус-лифтинг (латеральное окно по Tatum)"
-				: isHDeficit
-					? "Закрытый трансальвеолярный синус-лифтинг (метод Саммерса)"
-					: "Без костной пластики",
-			graftMaterialRu: "Остеопластический ксеноматериал (0.5 см³)",
-			membraneRu: "Коллагеновая резорбируемая мембрана",
-			clinicalRationaleRu: isSevereDeficit
-				? `Критический дефицит высоты H=${effectiveH.toFixed(1)} мм требует двухэтапного латерального синус-лифтинга.`
-				: isHDeficit
-					? `Высота H=${effectiveH.toFixed(1)} мм достаточна для закрытого остеотомного синус-лифтинга.`
-					: "Высота гребня достаточна для стандартной имплантации.",
-		},
+		anatomicalBoundaryRu: boundaryLabel,
 		caliperData: {
 			id: `caliper-tooth-${toothFdi}`,
 			fdiTooth: toothStr,
-			label: `Калибр гребня ${toothFdi}: H: ${effectiveH.toFixed(1)}, W2: ${effectiveW2.toFixed(1)}, W6: ${effectiveW6.toFixed(1)} мм`,
+			label: `Калибр гребня ${toothFdi}: H: ${measuredH !== null ? measuredH.toFixed(1) : "—"}, W2: ${measuredW2 !== null ? measuredW2.toFixed(1) : "—"}, W6: ${measuredW6 !== null ? measuredW6.toFixed(1) : "—"} мм`,
 			crestPoint: caliper.crestPointMm,
 			basePoint: caliper.measurementPoints.baseLimit,
 			crestWidthLeft: caliper.measurementPoints.w2Buccal,
@@ -238,23 +160,21 @@ export function measureAlveolarRidgeFromVolume(
 			heightMm: effectiveH,
 			crestWidthMm: effectiveW2,
 			midWidthMm: effectiveW6,
-			baseWidthMm: effectiveW6 + 1.5,
+			baseWidthMm: effectiveW6 > 0 ? effectiveW6 + 1.5 : 0,
 			implantFeasibility: {
-				isAdequate: !isHDeficit && effectiveW2 >= 5.0,
-				recommendedDiameterMm: 4.0,
-				recommendedLengthMm: isHDeficit ? 8.5 : 10.0,
-				requiresBoneGrafting: isHDeficit || effectiveW2 < 5.0,
-				graftingType: isHDeficit ? "sinus_lift" : (effectiveW2 < 5.0 ? "gbr_horizontal" : "none"),
-				clinicalAdviceRu: isHDeficit
-					? `Остаточная высота ${effectiveH.toFixed(1)} мм требует проведения синус-лифтинга.`
-					: "Анатомические параметры гребня адекватны для установки имплантата.",
+				isAdequate: measuredH !== null && measuredH >= 8.0 && measuredW2 !== null && measuredW2 >= 5.0,
+				recommendedDiameterMm: 0,
+				recommendedLengthMm: 0,
+				requiresBoneGrafting: false,
+				graftingType: "none",
+				clinicalAdviceRu: `Замеры по КЛКТ: H=${measuredH !== null ? measuredH.toFixed(1) : "—"} мм, W2=${measuredW2 !== null ? measuredW2.toFixed(1) : "—"} мм, W6=${measuredW6 !== null ? measuredW6.toFixed(1) : "—"} мм.`,
 			},
 		},
 	};
 }
 
 /**
- * Retrieves the edentulous ridge measurement.
+ * Retrieves the edentulous ridge measurement from volume, or returns an unmeasured placeholder with null dimensions.
  */
 export function getAlveolarRidgeMeasurement(
 	toothFdi: EdentulousToothFdi,
@@ -264,11 +184,15 @@ export function getAlveolarRidgeMeasurement(
 	if (volume && volume.data) {
 		return measureAlveolarRidgeFromVolume(volume, toothFdi, archCurve);
 	}
-	return EDENTULOUS_REFERENCE_PROFILES[toothFdi] || EDENTULOUS_REFERENCE_PROFILES[26]!;
+	return buildUnmeasuredAlveolarRidgeMeasurement(toothFdi);
+}
+
+function formatMm(value: number | null): string {
+	return value !== null ? `${value.toFixed(1)} мм` : "не измерялась (—)";
 }
 
 /**
- * Builds structured clinical documentation protocol.
+ * Builds structured objective morphometry protocol without automated surgical or drug prescriptions.
  */
 export function buildAlveolarRidgeSoapProtocol(
 	measurement: AlveolarRidgeMeasurement,
@@ -282,29 +206,29 @@ export function buildAlveolarRidgeSoapProtocol(
 	const isMandible = measurement.toothFdi >= 30;
 	const jawRu = isMandible ? "альвеолярной части нижней челюсти" : "альвеолярного отростка верхней челюсти";
 	const heightLabelRu = isMandible
-		? "H (остаточная высота над кортикальной пластинкой нижнечелюстного канала)"
-		: "H (остаточная высота до кортикальной пластинки дна верхнечелюстного синуса)";
-	const anatomyStatusRu = isMandible
-		? `Состояние нижнечелюстного канала: дистанция безопасности до N. alveolaris inferior: ${measurement.crestHeightH_Mm.toFixed(1)} мм.`
-		: `Состояние верхнечелюстного синуса: ${measurement.sinusFloorStatusRu}`;
+		? "H (высота до кортикальной пластинки нижнечелюстного канала)"
+		: "H (высота до кортикальной пластинки дна верхнечелюстного синуса)";
+	const densityLine =
+		measurement.mischBoneClass !== null && measurement.meanHU !== null
+			? `класс ${measurement.mischBoneClass} (средняя плотность: ${measurement.meanHU} HU)`
+			: "не измерялась (требуется КЛКТ-замер врачом)";
 
 	const statusLocalis =
-		`КЛКТ-диагностика ${jawRu} в области адентии зуба #${measurement.toothFdi} (${patientName}):\n` +
-		`1. Анатомические замеры костного гребня:\n` +
-		`   • ${heightLabelRu}: ${measurement.crestHeightH_Mm.toFixed(1)} мм.\n` +
-		`   • W2 (ширина гребня на 2 мм апикальнее вершины): ${measurement.crestWidthW2_Mm.toFixed(1)} мм.\n` +
-		`   • W6 (базальная ширина гребня на 6 мм апикальнее вершины): ${measurement.basalWidthW6_Mm.toFixed(1)} мм.\n` +
-		`2. Архитектоника костной ткани по Misch: класс ${measurement.mischBoneClass} (средняя плотность: ${measurement.meanHU} HU).\n` +
-		`3. ${anatomyStatusRu}\n` +
-		`4. Клиническое заключение: выраженная вертикальная атрофия альвеолярного отростка в зоне отсутствующего зуба #${measurement.toothFdi}, дефицит высоты кости для стандартной имплантации (H < 8.0 мм).`;
+		`КЛКТ-морфометрия ${jawRu} в области зуба #${measurement.toothFdi} (${patientName}):\n` +
+		`1. Объективные замеры костного гребня:\n` +
+		`   • ${heightLabelRu}: ${formatMm(measurement.crestHeightH_Mm)}.\n` +
+		`   • W2 (ширина гребня на 2 мм апикальнее вершины): ${formatMm(measurement.crestWidthW2_Mm)}.\n` +
+		`   • W6 (базальная ширина гребня на 6 мм апикальнее вершины): ${formatMm(measurement.basalWidthW6_Mm)}.\n` +
+		`2. Оптическая плотность костной ткани: ${densityLine}.\n` +
+		`3. Анатомическая справка: ${measurement.anatomicalBoundaryRu}`;
 
-	const treatmentDescription =
-		`План хирургического лечения и аугментации (зуб #${measurement.toothFdi}):\n` +
-		`1. Хирургическая методика: ${measurement.sinusLiftRecommendation.techniqueRu}.\n` +
-		`2. Костнопластический материал: ${measurement.sinusLiftRecommendation.graftMaterialRu}.\n` +
-		`3. Барьерная изоляция: ${measurement.sinusLiftRecommendation.membraneRu}.\n` +
-		`4. Тактика дентальной имплантации: ${measurement.sinusLiftRecommendation.clinicalRationaleRu}\n` +
-		`5. Предоперационная премедикация: антибиотикопрофилактика (Амоксиклав 1000 мг за 1 ч до операции), антигистаминные препараты, сосудосуживающие назальные спреи за 3 дня до вмешательства.`;
+	const treatmentDescription = measurement.isMeasured
+		? `Протокол замеров для планирования врачом (зуб #${measurement.toothFdi}):\n` +
+			`Зафиксированы линейные параметры гребня: H = ${formatMm(measurement.crestHeightH_Mm)}, ` +
+			`W2 = ${formatMm(measurement.crestWidthW2_Mm)}, W6 = ${formatMm(measurement.basalWidthW6_Mm)}.\n` +
+			`Клиническое решение и выбор хирургической тактики определяются лечащим врачом-имплантологом.`
+		: `Протокол для планирования врачом (зуб #${measurement.toothFdi}):\n` +
+			`Линейные замеры гребня по КЛКТ не выполнены; требуется ручное измерение врачом перед заполнением плана лечения.`;
 
 	return {
 		statusLocalis,
@@ -315,7 +239,7 @@ export function buildAlveolarRidgeSoapProtocol(
 }
 
 /**
- * Dispatches 1-click documentation into EMR and visit store.
+ * Dispatches objective morphometry documentation into EMR and visit store.
  */
 export function exportAlveolarRidgeToEmr(
 	measurement: AlveolarRidgeMeasurement,
@@ -338,34 +262,40 @@ export function exportAlveolarRidgeToEmr(
 				};
 			});
 		}
-	} catch {
-		// safe fallback
+	} catch (error) {
+		clientLogger.warn("[alveolarRidgeMorphometry] Failed to update visitStore note form", {
+			error: error instanceof Error ? error.message : String(error),
+		});
 	}
 
 	if (typeof window !== "undefined") {
 		try {
 			emitClinicEvent("soap:apply-protocol", {
-						soap: {
-							statusLocalis: soap.statusLocalis,
-							treatmentDescription: soap.treatmentDescription,
-							diagnosisIcd10: soap.diagnosisIcd10,
-							diagnosisTooth: soap.diagnosisTooth,
-						},
-						immediate: true,
-						mode: "smart_append",
-					});
-		} catch {
-			// ignore
+				soap: {
+					statusLocalis: soap.statusLocalis,
+					treatmentDescription: soap.treatmentDescription,
+					diagnosisIcd10: soap.diagnosisIcd10,
+					diagnosisTooth: soap.diagnosisTooth,
+				},
+				immediate: true,
+				mode: "smart_append",
+			});
+		} catch (error) {
+			clientLogger.warn("[alveolarRidgeMorphometry] Failed to emit soap:apply-protocol", {
+				error: error instanceof Error ? error.message : String(error),
+			});
 		}
 
 		try {
 			emitClinicEvent("emk:export-snapshot", {
-						toothFdi: measurement.toothFdi,
-						title: `Замеры гребня зуба ${measurement.toothFdi} (H: ${measurement.crestHeightH_Mm}, W2: ${measurement.crestWidthW2_Mm}, W6: ${measurement.basalWidthW6_Mm} мм)`,
-						caliper: measurement.caliperData,
-					});
-		} catch {
-			// ignore
+				toothFdi: measurement.toothFdi,
+				title: `Замеры гребня зуба ${measurement.toothFdi} (H: ${measurement.crestHeightH_Mm ?? "—"}, W2: ${measurement.crestWidthW2_Mm ?? "—"}, W6: ${measurement.basalWidthW6_Mm ?? "—"} мм)`,
+				caliper: measurement.caliperData,
+			});
+		} catch (error) {
+			clientLogger.warn("[alveolarRidgeMorphometry] Failed to emit emk:export-snapshot", {
+				error: error instanceof Error ? error.message : String(error),
+			});
 		}
 	}
 

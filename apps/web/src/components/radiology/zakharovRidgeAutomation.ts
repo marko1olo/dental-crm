@@ -6,7 +6,6 @@
 import {
 	type AlveolarRidgeMeasurement,
 	type EdentulousToothFdi,
-	EDENTULOUS_REFERENCE_PROFILES,
 	measureAlveolarRidgeFromVolume as measureAlveolarRidgeFromVolumeCanonical,
 	getAlveolarRidgeMeasurement as getAlveolarRidgeMeasurementCanonical,
 	buildAlveolarRidgeSoapProtocol,
@@ -18,11 +17,6 @@ import type { DentalArchCurve } from "./cbctArchSplineMath.js";
 
 export type ZakharovEdentulousToothFdi = EdentulousToothFdi;
 export type ZakharovRidgeMeasurement = AlveolarRidgeMeasurement;
-
-export const ZAKHAROV_EDENTULOUS_PROFILES = EDENTULOUS_REFERENCE_PROFILES as Record<
-	number,
-	ZakharovRidgeMeasurement
->;
 
 export function measureZakharovRidgeFromVolume(
 	volume: CbctVoxelVolume,

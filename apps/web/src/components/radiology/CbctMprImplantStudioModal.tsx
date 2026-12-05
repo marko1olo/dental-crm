@@ -43,9 +43,8 @@ export const CbctMprImplantStudioModal: React.FC<
 	const modalId = "cbct-studio-modal";
 	const modalContainerRef = useRef<HTMLDivElement | null>(null);
 
-	const studyRecord = study && typeof study === "object" ? (study as Record<string, unknown>) : null;
-	const studyDoctorId = typeof studyRecord?.doctorId === "string" ? studyRecord.doctorId : undefined;
-	const studyDoctorName = typeof studyRecord?.doctorName === "string" ? studyRecord.doctorName : undefined;
+	const studyDoctorId = study && typeof study === "object" && "doctorId" in study && typeof study.doctorId === "string" ? study.doctorId : undefined;
+	const studyDoctorName = study && typeof study === "object" && "doctorName" in study && typeof study.doctorName === "string" ? study.doctorName : undefined;
 	const consultationStudy = study && typeof study === "object" && "id" in study && typeof study.id === "string"
 		? {
 				id: study.id,

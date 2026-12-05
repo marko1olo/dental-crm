@@ -53,7 +53,7 @@ describe("ClinicalImageViewer — FDI Tooth Classification & Passport Protocol",
 		assert.equal(renderedHtml.includes('data-testid="clinical-image-placeholder"'), false);
 		assert.equal(renderedHtml.includes("Зуб #36"), true);
 		assert.equal(renderedHtml.includes("Vatech EzSensor"), true);
-		assert.equal(renderedHtml.includes("DICOM: 0.04 мм/пкс"), true);
+		assert.equal(renderedHtml.includes("Калибровка: 0.04 мм/пкс"), true);
 	});
 
 	it("plans radiology findings for dental formula without pseudo-AI delays", () => {

@@ -12,6 +12,7 @@ import {
 	isHostUnderHeavyLoad,
 	getAdaptiveDicomDownscaleFactor,
 } from "../../../utils/deviceDetection.js";
+import { clientLogger } from "../../../services/logging/clientLogger.js";
 
 export function updateDicomFilteredBuffer(
 	img: HTMLImageElement | null,
@@ -58,9 +59,12 @@ export function updateDicomFilteredBuffer(
 		});
 
 		for (let i = 0; i < imgData.data.length; i += 4) {
-			imgData.data[i] = lut[imgData.data[i]!]!;
-			imgData.data[i + 1] = lut[imgData.data[i + 1]!]!;
-			imgData.data[i + 2] = lut[imgData.data[i + 2]!]!;
+			const r = imgData.data[i] ?? 0;
+			const g = imgData.data[i + 1] ?? 0;
+			const b = imgData.data[i + 2] ?? 0;
+			imgData.data[i] = lut[r] ?? r;
+			imgData.data[i + 1] = lut[g] ?? g;
+			imgData.data[i + 2] = lut[b] ?? b;
 		}
 
 		const isWithinLimit = targetWidth <= 2600 && targetHeight <= 2600;
@@ -79,8 +83,8 @@ export function updateDicomFilteredBuffer(
 		}
 
 		offCtx.putImageData(imgData, 0, 0);
-	} catch {
-		// Fallback retains clean drawImage
+	} catch (err) {
+		clientLogger.warn("[dicomBufferFilter] Pixel filter fallback to clean drawImage", err);
 	}
 
 	return offscreen;

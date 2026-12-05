@@ -34,7 +34,7 @@ export const DicomAutoDetectStatusBadge: React.FC<DicomAutoDetectStatusBadgeProp
 				style={{
 					background: hasPending ? "var(--warn-soft, rgba(234, 179, 8, 0.12))" : "var(--paper, #ffffff)",
 					borderColor: hasPending ? "var(--warn, #eab308)" : "var(--line, #e2e8f0)",
-					color: hasPending ? "var(--warn-fg, #ca8a04)" : "var(--ink, #1e293b)",
+					color: hasPending ? "var(--warn-fg, #ca8a04)" : "var(--ink)",
 				}}
 				title={
 					isDaemonActive

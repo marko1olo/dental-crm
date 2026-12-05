@@ -31,6 +31,14 @@ import { OcclusionLegendHud } from "./dental3d/OcclusionLegendHud.js";
 export * from "./dental3d/dental3dTypes.js";
 export * from "./dental3d/dental3dMath.js";
 
+function inferMeshFormat(fileNameOrUrl: string, fallback: "ply" | "stl" | "obj" = "stl"): "ply" | "stl" | "obj" {
+	const clean = (fileNameOrUrl.split("?")[0] ?? fileNameOrUrl).toLowerCase();
+	if (clean.endsWith(".ply")) return "ply";
+	if (clean.endsWith(".obj")) return "obj";
+	if (clean.endsWith(".stl")) return "stl";
+	return fallback;
+}
+
 export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = ({
 	sessionId,
 	modelUrl,
@@ -159,7 +167,7 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 							if (session.files && Array.isArray(session.files)) {
 								for (const f of session.files) {
 									const fileUrl = f.url || `/api/v1/scans/files/${sessionId}/${encodeURIComponent(f.fileName)}`;
-									const ext = (f.fileName?.split(".").pop() || "ply").toLowerCase() as "ply" | "stl" | "obj";
+									const ext = inferMeshFormat(String(f.fileName || ""), "ply");
 									const role = String(f.role || "").toLowerCase();
 									if (role.includes("upper")) {
 										await engine.loadFromUrl(fileUrl, ext, "upper");
@@ -195,32 +203,32 @@ export const DentalUniversal3DViewer: React.FC<DentalUniversal3DViewerProps> = (
 
 				if (effectiveUpperUrl) {
 					setLoadingMessage("Загрузка верхнего зубного ряда...");
-					const ext = modelFormat ?? ((effectiveUpperUrl.split(".").pop() || "stl").toLowerCase() as "ply" | "stl" | "obj");
+					const ext = modelFormat ?? inferMeshFormat(effectiveUpperUrl, "stl");
 					await engine.loadFromUrl(effectiveUpperUrl, ext, "upper");
 					loadedAny = true;
 				}
 
 				if (effectiveLowerUrl) {
 					setLoadingMessage("Загрузка нижнего зубного ряда...");
-					const ext = modelFormat ?? ((effectiveLowerUrl.split(".").pop() || "stl").toLowerCase() as "ply" | "stl" | "obj");
+					const ext = modelFormat ?? inferMeshFormat(effectiveLowerUrl, "stl");
 					await engine.loadFromUrl(effectiveLowerUrl, ext, "lower");
 					loadedAny = true;
 				}
 
 				if (biteRegistrationUrl) {
-					const ext = (biteRegistrationUrl.split(".").pop() || "stl").toLowerCase() as "ply" | "stl" | "obj";
+					const ext = inferMeshFormat(biteRegistrationUrl, "stl");
 					await engine.loadFromUrl(biteRegistrationUrl, ext, "bite");
 					loadedAny = true;
 				}
 
 				if (prepUrl) {
-					const ext = (prepUrl.split(".").pop() || "stl").toLowerCase() as "ply" | "stl" | "obj";
+					const ext = inferMeshFormat(prepUrl, "stl");
 					await engine.loadFromUrl(prepUrl, ext, "prep");
 					loadedAny = true;
 				}
 
 				if (scanbodyUrl) {
-					const ext = (scanbodyUrl.split(".").pop() || "stl").toLowerCase() as "ply" | "stl" | "obj";
+					const ext = inferMeshFormat(scanbodyUrl, "stl");
 					await engine.loadFromUrl(scanbodyUrl, ext, "scanbody");
 					loadedAny = true;
 				}

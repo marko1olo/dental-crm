@@ -81,11 +81,11 @@ export function imagingDescriptionTemplate(
 
 export function imagingStudyHasFile(study: unknown): boolean {
 	if (!study || typeof study !== "object") return false;
-	const s = study as Record<string, unknown>;
+	const hasNonEmptyString = (val: unknown): boolean => typeof val === "string" && val.trim().length > 0;
 	return (
-		(typeof s.storagePath === "string" && s.storagePath.trim().length > 0) ||
-		(typeof s.previewUrl === "string" && s.previewUrl.trim().length > 0) ||
-		(typeof s.imageUrl === "string" && s.imageUrl.trim().length > 0) ||
-		(typeof s.id === "string" && s.id.trim().length > 0)
+		("storagePath" in study && hasNonEmptyString(study.storagePath)) ||
+		("previewUrl" in study && hasNonEmptyString(study.previewUrl)) ||
+		("imageUrl" in study && hasNonEmptyString(study.imageUrl)) ||
+		("id" in study && hasNonEmptyString(study.id))
 	);
 }

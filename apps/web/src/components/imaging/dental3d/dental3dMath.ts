@@ -152,7 +152,8 @@ export function generateOcclusionHeatmapColors(
 		// Find nearest antagonist vertex
 		let closestDistSq = Number.POSITIVE_INFINITY;
 		for (let s = 0; s < sampledPointsB.length; s++) {
-			const p = sampledPointsB[s]!;
+			const p = sampledPointsB[s];
+			if (!p) continue;
 			const dx = vA.x - p.x;
 			const dy = vA.y - p.y;
 			const dz = vA.z - p.z;
@@ -264,7 +265,7 @@ export function generateUndercutHighlightColors(
 export function extractDentalScansFromZip(
 	zipBuffer: ArrayBuffer,
 ): Array<{ name: string; layer: DentalArchLayer; format: "ply" | "stl" | "obj"; buffer: ArrayBuffer }> {
-	const unzipped = unzipSync(new Uint8Array(zipBuffer)) as Record<string, Uint8Array>;
+	const unzipped = unzipSync(new Uint8Array(zipBuffer));
 	const results: Array<{
 		name: string;
 		layer: DentalArchLayer;
@@ -321,7 +322,7 @@ export function extractDentalScansFromZip(
 			layer = "scanbody";
 		}
 
-		const bytes = fileBytes as Uint8Array;
+		const bytes = fileBytes;
 		const copyBuffer = new ArrayBuffer(bytes.byteLength);
 		new Uint8Array(copyBuffer).set(bytes);
 
@@ -375,17 +376,19 @@ export function createProceduralDentalArch(isUpper = true): THREE.BufferGeometry
 		toothGeom.translate(x, y, z);
 
 		// Paint enamel TrueColor: subtle ivory gradient
-		const pos = toothGeom.attributes.position!;
-		const colors = new Float32Array(pos.count * 3);
-		for (let v = 0; v < pos.count; v++) {
-			const py = pos.getY(v);
-			const ratio = (py + toothHeight / 2) / toothHeight;
-			// Incisal edge translucent ivory (#f8fafc) -> Cervical enamel (#fef08a tint)
-			colors[v * 3] = 0.96 + ratio * 0.03;
-			colors[v * 3 + 1] = 0.95 + ratio * 0.04;
-			colors[v * 3 + 2] = 0.91 + ratio * 0.08;
+		const pos = toothGeom.attributes.position;
+		if (pos) {
+			const colors = new Float32Array(pos.count * 3);
+			for (let v = 0; v < pos.count; v++) {
+				const py = pos.getY(v);
+				const ratio = (py + toothHeight / 2) / toothHeight;
+				// Incisal edge translucent ivory (#f8fafc) -> Cervical enamel (#fef08a tint)
+				colors[v * 3] = 0.96 + ratio * 0.03;
+				colors[v * 3 + 1] = 0.95 + ratio * 0.04;
+				colors[v * 3 + 2] = 0.91 + ratio * 0.08;
+			}
+			toothGeom.setAttribute("color", new THREE.BufferAttribute(colors, 3));
 		}
-		toothGeom.setAttribute("color", new THREE.BufferAttribute(colors, 3));
 		geometries.push(toothGeom);
 	}
 
@@ -402,14 +405,16 @@ export function createProceduralDentalArch(isUpper = true): THREE.BufferGeometry
 	const gingivaGeom = new THREE.TubeGeometry(curve, 32, 4.5, 12, false);
 
 	// Paint Gingiva TrueColor: healthy natural pink (#e27b88 / #f43f5e blend)
-	const gingivaPos = gingivaGeom.attributes.position!;
-	const gingivaColors = new Float32Array(gingivaPos.count * 3);
-	for (let v = 0; v < gingivaPos.count; v++) {
-		gingivaColors[v * 3] = 0.88; // Red
-		gingivaColors[v * 3 + 1] = 0.48; // Green
-		gingivaColors[v * 3 + 2] = 0.55; // Blue
+	const gingivaPos = gingivaGeom.attributes.position;
+	if (gingivaPos) {
+		const gingivaColors = new Float32Array(gingivaPos.count * 3);
+		for (let v = 0; v < gingivaPos.count; v++) {
+			gingivaColors[v * 3] = 0.88; // Red
+			gingivaColors[v * 3 + 1] = 0.48; // Green
+			gingivaColors[v * 3 + 2] = 0.55; // Blue
+		}
+		gingivaGeom.setAttribute("color", new THREE.BufferAttribute(gingivaColors, 3));
 	}
-	gingivaGeom.setAttribute("color", new THREE.BufferAttribute(gingivaColors, 3));
 	geometries.push(gingivaGeom);
 
 	// Merge into single cohesive BufferGeometry
@@ -441,8 +446,9 @@ function mergeBufferGeometries(geometries: THREE.BufferGeometry[]): THREE.Buffer
 
 	for (const g of geometries) {
 		g.computeVertexNormals();
-		const pos = g.attributes.position!;
-		const norm = g.attributes.normal!;
+		const pos = g.attributes.position;
+		const norm = g.attributes.normal;
+		if (!pos || !norm) continue;
 		const col = g.attributes.color;
 		const idx = g.index;
 

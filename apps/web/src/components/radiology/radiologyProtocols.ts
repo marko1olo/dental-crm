@@ -24,6 +24,7 @@
 import { showToast } from "../GlobalToast.js";
 import { useVisitStore } from "../../store/visitStore.js";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import { clientLogger } from "../../services/logging/clientLogger.js";
 
 export * from "./radiologyCatalogData.js";
 
@@ -145,16 +146,16 @@ export function applyRadiologyProtocolToDiary(
 				: statement;
 			return { ...prev, objectiveStatus: updated };
 		});
-	} catch {
-		// outside visit store context
+	} catch (err) {
+		clientLogger.warn("[radiologyProtocols] Failed to update visitStore objectiveStatus", err);
 	}
 
 	// 3. Вызов коллбека родительского компонента, если передан
 	if (params.onInsertToProtocol) {
 		try {
 			params.onInsertToProtocol(statement);
-		} catch {
-			// ignore
+		} catch (err) {
+			clientLogger.warn("[radiologyProtocols] onInsertToProtocol callback failed", err);
 		}
 	}
 
@@ -164,7 +165,13 @@ export function applyRadiologyProtocolToDiary(
 		typeof navigator !== "undefined" &&
 		navigator.clipboard?.writeText
 	) {
-		navigator.clipboard.writeText(statement).catch(() => {});
+		void (async () => {
+			try {
+				await navigator.clipboard.writeText(statement);
+			} catch (err) {
+				clientLogger.warn("[radiologyProtocols] Clipboard write failed", err);
+			}
+		})();
 	}
 
 	// 5. Тактильное уведомление врача
@@ -534,10 +541,12 @@ export function generateReferralQrCodeSvg(text: string, size = 96): string {
 	// Функция установки квадрата-метки (Finder Pattern 7x7)
 	const setFinder = (startX: number, startY: number) => {
 		for (let r = 0; r < 7; r++) {
+			const row = grid[startY + r];
+			if (!row) continue;
 			for (let c = 0; c < 7; c++) {
 				const isOuter = r === 0 || r === 6 || c === 0 || c === 6;
 				const isInner = r >= 2 && r <= 4 && c >= 2 && c <= 4;
-				grid[startY + r]![startX + c] = isOuter || isInner;
+				row[startX + c] = isOuter || isInner;
 			}
 		}
 	};
@@ -549,8 +558,10 @@ export function generateReferralQrCodeSvg(text: string, size = 96): string {
 
 	// Синхрополосы (Timing Patterns)
 	for (let i = 8; i < matrixSize - 8; i++) {
-		grid[6]![i] = i % 2 === 0;
-		grid[i]![6] = i % 2 === 0;
+		const timingRow = grid[6];
+		if (timingRow) timingRow[i] = i % 2 === 0;
+		const verticalRow = grid[i];
+		if (verticalRow) verticalRow[6] = i % 2 === 0;
 	}
 
 	// Заполнение области данных хэшем строки
@@ -560,6 +571,8 @@ export function generateReferralQrCodeSvg(text: string, size = 96): string {
 	}
 
 	for (let r = 0; r < matrixSize; r++) {
+		const row = grid[r];
+		if (!row) continue;
 		for (let c = 0; c < matrixSize; c++) {
 			// Пропускаем служебные метки
 			const isTopLeft = r < 8 && c < 8;
@@ -569,7 +582,7 @@ export function generateReferralQrCodeSvg(text: string, size = 96): string {
 
 			if (!isTopLeft && !isTopRight && !isBottomLeft && !isTiming) {
 				const cellHash = (hash ^ (r * 37 + c * 17)) & 0xff;
-				grid[r]![c] = cellHash % 3 === 0 || ((r + c) % 2 === 0 && cellHash % 5 !== 0);
+				row[c] = cellHash % 3 === 0 || ((r + c) % 2 === 0 && cellHash % 5 !== 0);
 			}
 		}
 	}
@@ -577,8 +590,10 @@ export function generateReferralQrCodeSvg(text: string, size = 96): string {
 	// Сборка SVG элементов
 	const rects: string[] = [];
 	for (let r = 0; r < matrixSize; r++) {
+		const row = grid[r];
+		if (!row) continue;
 		for (let c = 0; c < matrixSize; c++) {
-			if (grid[r]![c]) {
+			if (row[c]) {
 				rects.push(`<rect x="${(c * cellSize).toFixed(1)}" y="${(r * cellSize).toFixed(1)}" width="${cellSize.toFixed(1)}" height="${cellSize.toFixed(1)}" fill="#0f172a" />`);
 			}
 		}

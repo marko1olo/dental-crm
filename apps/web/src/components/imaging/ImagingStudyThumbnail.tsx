@@ -38,14 +38,14 @@ export function ImagingStudyThumbnail({
 	if (hasError || previewLoadError || !src || (!isDirectBlob && !isDirectUrl && !imagingStudyHasFile(study))) {
 		if (fillContainer) {
 			return (
-				<span className="text-[10px] font-semibold text-[#94a3b8] font-mono select-none">
+				<span className="text-[10px] font-semibold text-[var(--ink-muted)] font-mono select-none">
 					{(study?.kind || "RVG").slice(0, 4).toUpperCase()}
 				</span>
 			);
 		}
 		return (
 			<div
-				className="w-12 h-12 rounded-lg bg-[var(--paper-soft,#1e293b)] border border-[var(--line,#334155)] flex flex-col items-center justify-center text-[var(--teal,#0d9488)] shrink-0 select-none"
+				className="w-12 h-12 rounded-lg bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col items-center justify-center text-[var(--primary)] shrink-0 select-none"
 				style={{
 					width: "48px",
 					height: "48px",
@@ -116,7 +116,7 @@ export function ImagingStudyThumbnail({
 			alt=""
 			loading="lazy"
 			decoding="async"
-			className="w-12 h-12 object-cover rounded-lg shrink-0 aspect-square border border-[var(--line,#334155)] bg-[var(--paper-soft,#1e293b)]"
+			className="w-12 h-12 object-cover rounded-lg shrink-0 aspect-square border border-[var(--line)] bg-[var(--paper-soft)]"
 			style={{
 				width: "48px",
 				height: "48px",

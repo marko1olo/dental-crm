@@ -7,6 +7,7 @@
  * - Мандат 8n: Суверенитет соло-врача и малой клиники.
  */
 
+import { generateUuidV7 } from "@dental/shared";
 import { logger } from "../../utils/logger.js";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
 
@@ -277,7 +278,7 @@ export function buildForm043ProtocolText(payload: ClinicalSnapshotPayload): stri
 		if (expParts.length > 0) lines.push(`Параметры экспозиции: ${expParts.join(", ")}`);
 	}
 
-	const is3D = Boolean(payload.viewKind?.startsWith("mpr") || (payload.viewKind as string) === "cbct");
+	const is3D = Boolean(payload.viewKind?.startsWith("mpr") || String(payload.viewKind ?? "") === "cbct");
 	const preset = payload.preset ?? (is3D ? VISIOGRAPH_WINDOW_PRESETS.bone : undefined);
 	if (preset) {
 		lines.push(`Режим контрастирования: ${preset.label} (Окно WW: ${preset.windowWidth}, Уровень WL: ${preset.windowCenter})`);
@@ -364,7 +365,7 @@ export async function exportSnapshotToClinicalRecord(
 			method: "POST",
 			headers: denteClinicalMutationHeaders({
 				"Content-Type": "application/json",
-				"Idempotency-Key": crypto.randomUUID(),
+				"Idempotency-Key": generateUuidV7(),
 				...authHeaders,
 			}),
 			body: JSON.stringify({
@@ -380,7 +381,12 @@ export async function exportSnapshotToClinicalRecord(
 		});
 
 		if (!res.ok) {
-			const errText = await res.text().catch(() => "");
+			let errText = "";
+			try {
+				errText = await res.text();
+			} catch (readErr) {
+				logger.warn("[radiologyExportService] Не удалось прочитать тело ошибки ответа сервера:", readErr);
+			}
 			logger.error(`[radiologyExportService] Ошибка сохранения снимка в карту (${res.status}): ${errText}`);
 			return {
 				success: false,
@@ -389,10 +395,14 @@ export async function exportSnapshotToClinicalRecord(
 			};
 		}
 
-		const data = (await res.json()) as { id?: string };
+		const rawJson: unknown = await res.json();
+		const scanId =
+			rawJson && typeof rawJson === "object" && "id" in rawJson && typeof rawJson.id === "string"
+				? rawJson.id
+				: undefined;
 		return {
 			success: true,
-			scanId: data.id,
+			scanId,
 			message: "Снимок и протокол лучевого обследования успешно прикреплены к медицинской карте пациента.",
 			protocol043Text: protocol043,
 		};

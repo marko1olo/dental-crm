@@ -37,7 +37,6 @@ export interface CtImplantBridgeParams {
 	readonly ridgeWidthMm?: number | null | undefined;
 	readonly ridgeW2Mm?: number | null | undefined;
 	readonly ridgeW6Mm?: number | null | undefined;
-	readonly sinusLiftRecommendation?: string | null | undefined;
 	readonly mischClass?: string | null | undefined;
 	readonly meanHU: number | null;
 	readonly nerveClearanceMm: number | null;
@@ -94,7 +93,6 @@ export interface AddCbctSurgicalToFinanceParams {
 	readonly implantSpec: VirtualImplantSpec;
 	readonly ridgeHeightMm?: number | null | undefined;
 	readonly ridgeWidthMm?: number | null | undefined;
-	readonly sinusLiftRecommendation?: string | null | undefined;
 	readonly doctorName?: string | undefined;
 }
 

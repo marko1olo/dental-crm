@@ -5,6 +5,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { clientLogger } from "../../../services/logging/clientLogger";
 
 export interface DicomDaemonStatusPayload {
 	isRunning: boolean;
@@ -43,8 +44,8 @@ export function useDicomDaemonStatus() {
 					setPendingCount(pendingData.count);
 				}
 			}
-		} catch {
-			// Silent fallback for offline / mock mode
+		} catch (err) {
+			clientLogger.warn("[useDicomDaemonStatus] Daemon status poll failed (offline/unavailable)", err);
 		} finally {
 			setIsLoading(false);
 		}

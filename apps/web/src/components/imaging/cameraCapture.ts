@@ -46,8 +46,8 @@ export async function processCameraPhotoCapture({
 				};
 				storagePath = uploadData.attachment?.storagePath || uploadData.file?.url;
 			}
-		} catch {
-			// Офлайн режим
+		} catch (err) {
+			logger.warn("[cameraCapture] Attachment upload skipped in offline mode", err);
 		}
 
 		const studyRes = await fetch("/api/imaging/studies", {

@@ -5,10 +5,20 @@
 import { useState } from "react";
 import type { ImagingExportOptions } from "../types";
 import { showToast } from "../../GlobalToast";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { exportCanvasToJpeg } from "../../radiology/radiologyDicomExporter.js";
 import { exportSnapshotToClinicalRecord } from "../../radiology/radiologyExportService.js";
 import type { ImagingExportModalProps } from "./types";
 import { processCanvasDownload } from "./exportCanvasDownloadHelper";
+
+function countActiveTelegramLinks(raw: unknown): number {
+	if (!raw || typeof raw !== "object" || !("items" in raw) || !Array.isArray(raw.items)) {
+		return 0;
+	}
+	return raw.items.filter(
+		(item) => Boolean(item && typeof item === "object" && "status" in item && item.status === "active"),
+	).length;
+}
 
 export function useImagingExport(props: ImagingExportModalProps) {
 	const {
@@ -51,13 +61,23 @@ export function useImagingExport(props: ImagingExportModalProps) {
 						rulers, angles, lesions, scaleMmPerPx: calibration?.scaleMmPerPixel ?? 0.05,
 					});
 				} else if (patientId && patientId !== "pat_unknown") {
-					await exportSnapshotToClinicalRecord({
+					const recordOutcome = await exportSnapshotToClinicalRecord({
 						patientId, imageDataUri: exportCanvasToJpeg(outputCanvas, 0.92), toothCode: toothCode || undefined,
 						clinicalNote: `Экспорт визиографа (зуб ${toothCode || "н/д"})`, viewKind: "periapical_2d",
-					}).catch(() => {});
+					});
+					if (!recordOutcome.success) {
+						clientLogger.warn("[useImagingExport] Failed to attach exported snapshot to clinical record", {
+							patientId,
+							message: recordOutcome.message,
+						});
+						showToast(recordOutcome.message || "Снимок скачан, но не прикреплён к медкарте", "warning");
+					}
 				}
 				showToast(isArchive ? "Архив исследования сохранен" : `Снимок экспортирован (${isAnonymized ? "152-ФЗ обезличен" : "с данными"})`, "success");
 				onClose();
+			} catch (err) {
+				clientLogger.error("[useImagingExport] Failed to export imaging snapshot", err);
+				showToast("Не удалось экспортировать снимок", "error");
 			} finally {
 				setIsSaving(false);
 			}
@@ -103,10 +123,10 @@ export function useImagingExport(props: ImagingExportModalProps) {
 				showToast("Не удалось проверить статус привязки Telegram у пациента.", "error");
 				return;
 			}
-			const data = (await res.json()) as { items?: Array<{ status?: string }> };
-			const activeLinks = (data.items || []).filter((l) => l.status === "active");
+			const rawData: unknown = await res.json();
+			const activeLinkCount = countActiveTelegramLinks(rawData);
 
-			if (activeLinks.length === 0) {
+			if (activeLinkCount === 0) {
 				showToast("Telegram не привязан к карточке пациента. Привязка настраивается в карточке.", "warning");
 				return;
 			}

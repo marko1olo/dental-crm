@@ -39,7 +39,7 @@ export const DicomAiFindingsList: React.FC<Props> = ({
 				return (
 					<div
 						key={group.state}
-						style={{ backgroundColor: "var(--paper-soft, #1e293b)", borderRadius: "8px", padding: "10px", border: "1px solid var(--line, #334155)" }}
+						style={{ backgroundColor: "var(--paper-soft)", borderRadius: "8px", padding: "10px", border: "1px solid var(--line)" }}
 					>
 						<div style={{ fontSize: "13px", fontWeight: 700, color: "var(--ink, #f1f5f9)", marginBottom: "8px" }}>
 							{stateLabel}:

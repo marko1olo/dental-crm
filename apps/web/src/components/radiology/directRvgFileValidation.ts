@@ -28,6 +28,29 @@ export interface SensorModelSpec {
 	pixelSpacing: number;
 }
 
+function normalizeSensorBrand(brand: string): SensorModelSpec["brand"] {
+	switch (brand) {
+		case "vatech":
+		case "carestream":
+		case "kavo":
+		case "fona":
+		case "woodpecker":
+		case "planmeca":
+		case "sirona":
+		case "dexis":
+		case "acteon":
+		case "handy":
+		case "myray":
+		case "owandy":
+		case "eighteeth":
+		case "xpect_vision":
+		case "generic":
+			return brand;
+		default:
+			return "generic";
+	}
+}
+
 export const POPULAR_RVG_SENSORS: readonly SensorModelSpec[] = [
 	{
 		id: "vatech_ezsensor_hd",
@@ -48,7 +71,7 @@ export const POPULAR_RVG_SENSORS: readonly SensorModelSpec[] = [
 		.map((s) => ({
 			id: s.id,
 			name: s.name,
-			brand: (s.brand === "duerr" ? "generic" : s.brand) as SensorModelSpec["brand"],
+			brand: normalizeSensorBrand(s.brand),
 			resolution: s.resolution,
 			pixelSpacing: s.pixelSpacing,
 		})),
@@ -423,17 +446,29 @@ export async function persistRvgScanToServer({
 		});
 
 		if (!response.ok) {
-			const errorText = await response.text().catch(() => "");
-			let errorMessage = `HTTP ${response.status} ${response.statusText}`;
+			let errorText = "";
 			try {
-				const parsed = JSON.parse(errorText);
-				if (parsed && typeof parsed.message === "string") {
-					errorMessage = parsed.message;
-				} else if (parsed && typeof parsed.error === "string") {
-					errorMessage = parsed.error;
+				errorText = await response.text();
+			} catch (readErr) {
+				clientLogger.warn("[directRvgFileValidation] Failed to read HTTP error body", readErr, {
+					module: "directRvgFileValidation",
+					status: response.status,
+				});
+			}
+			let errorMessage = `HTTP ${response.status} ${response.statusText}`;
+			if (errorText) {
+				try {
+					const parsed: unknown = JSON.parse(errorText);
+					if (parsed && typeof parsed === "object") {
+						if ("message" in parsed && typeof parsed.message === "string") {
+							errorMessage = parsed.message;
+						} else if ("error" in parsed && typeof parsed.error === "string") {
+							errorMessage = parsed.error;
+						}
+					}
+				} catch {
+					errorMessage = errorText.slice(0, 150);
 				}
-			} catch {
-				if (errorText) errorMessage = errorText.slice(0, 150);
 			}
 			return { success: false, error: errorMessage };
 		}

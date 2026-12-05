@@ -36,7 +36,7 @@ export interface ImplantSurgeonStationPanelProps {
 	readonly displayDrillingProtocol: string;
 	readonly isNerveDanger: boolean;
 	readonly isNerveWarning: boolean;
-	readonly ridgeWidths: { w2: number; w4: number; w6: number; h: number; isAdequate: boolean; isDetected: boolean };
+	readonly ridgeWidths: { w2: number | null; w4: number | null; w6: number | null; h: number | null; isAdequate: boolean; isDetected: boolean };
 	readonly edentulousTooth: EdentulousToothFdi;
 	readonly setEdentulousTooth: (tooth: EdentulousToothFdi) => void;
 	readonly activeCrossSection?: { nearestToothFdi?: string | null } | null | undefined;
