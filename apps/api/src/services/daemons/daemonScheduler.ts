@@ -14,6 +14,7 @@ import { createApiLogger, safeLogError } from "../../observability/index.js";
 import { isGlobalAutopilotKillSwitchActive } from "../communications/dispatcher.js";
 import { clinicTimeZone, DEFAULT_CLINIC_TIME_ZONE } from "../reports/managerReports/timezone.js";
 import { registerRevenueTaskHandlers } from "./revenueTaskHandlers.js";
+import { registerSupplyEdoTaskHandlers } from "../supplyEdo/unitEconomicsMaterializer.js";
 import {
 	isEmrSaviorDraftAlertPayload,
 	isSanpinAuditDigestPayload,
@@ -252,6 +253,7 @@ export class DaemonScheduler {
 			this.options.logger = startOptions.logger;
 		}
 		registerRevenueTaskHandlers();
+		registerSupplyEdoTaskHandlers();
 		if (this.isRunning) return;
 		this.isRunning = true;
 		this.log("Starting daemon scheduler background loop...");

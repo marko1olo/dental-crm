@@ -29,10 +29,11 @@ import {
 	users,
 	visits,
 } from "../../../db/schema.js";
-import { type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
+import { onTenantTxCommit, type TenantDb, withTenantWriteCtx } from "../../../db/rls.js";
 import { normalizeTaxationSystem } from "../../../db/settings/clinicFiscalQueries.js";
 import { ensureOrganizationCashBoxes } from "../../../db/seeds/seed_cash_and_reasons.js";
 import { createApiLogger } from "../../../observability/logger.js";
+import { enqueueVisitUnitMarginRecompute } from "../../../services/supplyEdo/unitEconomicsMaterializer.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
 import {
 	assertAccountingPeriodOpen,
@@ -772,6 +773,17 @@ export async function executeCashRefundTransaction(
 						reasonText ||
 						"Корректировка удержания комиссии при возврате за закрытый период",
 				});
+		}
+
+		const refundVisitId = effectivePayment?.visitId ?? linkedInvoice?.visitId ?? null;
+		if (refundVisitId) {
+			onTenantTxCommit(() => {
+				void enqueueVisitUnitMarginRecompute(
+					orgId,
+					refundVisitId,
+					`cashbox_refund:${refundPaymentId ?? effectiveMutationId}`,
+				);
+			});
 		}
 
 		return {

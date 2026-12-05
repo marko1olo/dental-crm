@@ -122,6 +122,7 @@ import { registerShiftRoutes } from "../routes/shifts/index.js";
 import { registerLicensingRoutes } from "../routes/licensingRoutes.js";
 import { registerNetworkRoutes } from "../routes/network/index.js";
 import { registerLabExchangeRoutes } from "../routes/labExchange/index.js";
+import { registerSupplyEdoRoutes } from "../routes/supplyEdo/index.js";
 import { registerPublicAssetsRoutes } from "../routes/publicAssetsRoutes.js";
 
 /**
@@ -326,4 +327,7 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 
 	// Digital Dental Lab B2B Exchange (Волна V3-B2, DDL 0318)
 	await registerLabExchangeRoutes(app);
+
+	// Real-Time Visit Unit Margin, Smart Supply & ЭДО/УПД (Волна V3-B3, DDL 0319)
+	await registerSupplyEdoRoutes(app);
 }

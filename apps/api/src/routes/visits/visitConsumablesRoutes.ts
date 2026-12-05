@@ -32,6 +32,7 @@ import {
 	visits,
 } from "../../db/schema.js";
 import { TreatmentConsumablesService } from "../../services/treatmentConsumablesService.js";
+import { enqueueVisitUnitMarginRecompute } from "../../services/supplyEdo/unitEconomicsMaterializer.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { executeFefoBatchDeduction } from "../inventory/writeOffModules/writeOffFefoExecution.js";
 
@@ -328,6 +329,11 @@ async function handlePostVisitConsumables(
 			}
 
 		onTenantTxCommit(() => {
+			void enqueueVisitUnitMarginRecompute(
+				orgId,
+				targetVisitId,
+				"visit_consumables_deducted",
+			);
 			wsBroker.broadcastToOrganization(orgId, {
 				type: "INVENTORY_STOCK_CHANGED",
 				payload: {

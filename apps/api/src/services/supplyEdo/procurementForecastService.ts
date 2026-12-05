@@ -1,0 +1,468 @@
+import {
+	computeRopSuggestedOrderQuantity,
+	formatDateKeyInTimeZone,
+	type GenerateSuggestedPurchaseOrdersInput,
+} from "@dental/shared";
+import { and, asc, desc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
+import type { TenantDb } from "../../db/client.js";
+import {
+	appointments,
+	clinics,
+	inventoryItems,
+	inventorySuppliers,
+	inventoryTransactions,
+	purchaseOrderItems,
+	purchaseOrders,
+	supplierSkuMappings,
+	treatmentItems,
+} from "../../db/schema.js";
+import {
+	findDbProcedureItems,
+	resolveServiceMeta,
+} from "../inventory/fefoModules/procedureBomResolver.js";
+import { clinicTimeZone, DEFAULT_CLINIC_TIME_ZONE } from "../reports/managerReports/timezone.js";
+import { SupplyEdoDomainError } from "./supplyEdoErrors.js";
+
+const USAGE_LOOKBACK_DAYS = 30;
+const UPCOMING_BOM_HORIZON_DAYS = 14;
+const DEFAULT_LEAD_TIME_DAYS = 3;
+
+export interface ProcurementForecastRow {
+	inventoryItemId: string;
+	inventoryItemName: string;
+	sku: string | null;
+	unit: string;
+	currentStock: number;
+	criticalThreshold: number;
+	avgDailyUsage30d: number;
+	upcomingBom14d: number;
+	leadTimeDays: number;
+	reorderPointUnits: number;
+	deficitBaseUnits: number;
+	suggestedOrderPacks: number;
+	suggestedOrderBaseUnits: number;
+	preferredSupplierId: string | null;
+	preferredSupplierName: string | null;
+	preferredSupplierSku: string | null;
+	packMultiplier: number;
+	estimatedUnitCostKopecks: number;
+	estimatedLineTotalKopecks: number;
+}
+
+export async function computeProcurementForecast(
+	tx: TenantDb,
+	organizationId: string,
+	filters: {
+		clinicId?: string | undefined;
+		supplierId?: string | undefined;
+		onlyDeficit?: boolean | undefined;
+		limit?: number | undefined;
+	},
+): Promise<{
+	generatedAtIso: string;
+	items: ProcurementForecastRow[];
+}> {
+	const items = await tx
+		.select()
+		.from(inventoryItems)
+		.where(eq(inventoryItems.organizationId, organizationId))
+		.orderBy(asc(inventoryItems.name));
+
+	if (items.length === 0) {
+		return { generatedAtIso: new Date().toISOString(), items: [] };
+	}
+
+	const now = new Date();
+	const lookbackFrom = new Date(
+		now.getTime() - USAGE_LOOKBACK_DAYS * 24 * 60 * 60 * 1000,
+	);
+	const upcomingTo = new Date(
+		now.getTime() + UPCOMING_BOM_HORIZON_DAYS * 24 * 60 * 60 * 1000,
+	);
+
+	// 1. Исторический расход за последние 30 дней
+	const usageTxs = await tx
+		.select({
+			itemId: inventoryTransactions.itemId,
+			inventoryItemId: inventoryTransactions.inventoryItemId,
+			qty: inventoryTransactions.qty,
+			quantityChanged: inventoryTransactions.quantityChanged,
+		})
+		.from(inventoryTransactions)
+		.where(
+			and(
+				eq(inventoryTransactions.organizationId, organizationId),
+				inArray(inventoryTransactions.transactionType, [
+					"auto_deduct",
+					"manual_writeoff",
+					"emergency_overdraft",
+					"shift_batch_deduction",
+				]),
+				gte(inventoryTransactions.createdAt, lookbackFrom),
+			),
+		);
+
+	const usageByItemId = new Map<string, number>();
+	for (const u of usageTxs) {
+		const targetId = u.inventoryItemId ?? u.itemId;
+		if (!targetId) continue;
+		const parsedQty = Number.parseFloat(u.qty ?? u.quantityChanged ?? "0");
+		const absQty = Number.isFinite(parsedQty) ? Math.abs(parsedQty) : 0;
+		usageByItemId.set(targetId, (usageByItemId.get(targetId) ?? 0) + absQty);
+	}
+
+	// 2. Подтверждённые записи на ближайшие 14 дней + BOM запланированных услуг
+	const upcomingAppts = await tx
+		.select({
+			id: appointments.id,
+			patientId: appointments.patientId,
+		})
+		.from(appointments)
+		.where(
+			and(
+				eq(appointments.organizationId, organizationId),
+				inArray(appointments.status, ["planned", "confirmed", "arrived"]),
+				gte(appointments.startsAt, now),
+				lte(appointments.startsAt, upcomingTo),
+				eq(appointments.isTrainingSandbox, false),
+			),
+		);
+
+	const upcomingPatientIds = Array.from(
+		new Set(
+			upcomingAppts
+				.map((a) => a.patientId)
+				.filter((p): p is string => Boolean(p)),
+		),
+	);
+
+	const upcomingBomByItemId = new Map<string, number>();
+	if (upcomingPatientIds.length > 0) {
+		const plannedItems = await tx
+			.select({
+				patientId: treatmentItems.patientId,
+				serviceId: treatmentItems.serviceId,
+				quantity: treatmentItems.quantity,
+			})
+			.from(treatmentItems)
+			.where(
+				and(
+					eq(treatmentItems.organizationId, organizationId),
+					inArray(treatmentItems.patientId, upcomingPatientIds),
+					isNull(treatmentItems.visitId),
+					inArray(treatmentItems.status, ["proposed", "approved", "in_progress"]),
+				),
+			);
+
+		const serviceBomCache = new Map<
+			string,
+			Array<{ inventoryItemId: string; quantity: number }>
+		>();
+
+		for (const planned of plannedItems) {
+			if (!planned.serviceId) continue;
+			const svcQty = Math.max(1, Number.parseFloat(planned.quantity ?? "1") || 1);
+			let bom = serviceBomCache.get(planned.serviceId);
+			if (!bom) {
+				const meta = await resolveServiceMeta(
+					tx,
+					organizationId,
+					planned.serviceId,
+				);
+				const resolved = await findDbProcedureItems(
+					tx,
+					organizationId,
+					planned.serviceId,
+					meta,
+					1,
+				);
+				bom = resolved.map((r) => ({
+					inventoryItemId: r.inventoryItemId,
+					quantity: r.quantity,
+				}));
+				serviceBomCache.set(planned.serviceId, bom);
+			}
+			for (const b of bom) {
+				upcomingBomByItemId.set(
+					b.inventoryItemId,
+					(upcomingBomByItemId.get(b.inventoryItemId) ?? 0) + b.quantity * svcQty,
+				);
+			}
+		}
+	}
+
+	// 3. Предпочтительные поставщики и упаковка из supplier_sku_mappings
+	const [suppliers, mappings] = await Promise.all([
+		tx
+			.select()
+			.from(inventorySuppliers)
+			.where(
+				and(
+					eq(inventorySuppliers.organizationId, organizationId),
+					eq(inventorySuppliers.isActive, true),
+				),
+			),
+		tx
+			.select()
+			.from(supplierSkuMappings)
+			.where(eq(supplierSkuMappings.organizationId, organizationId))
+			.orderBy(desc(supplierSkuMappings.lastMatchedAt)),
+	]);
+
+	const supplierById = new Map(suppliers.map((s) => [s.id, s]));
+	const mappingByItemId = new Map<string, typeof supplierSkuMappings.$inferSelect>();
+	for (const m of mappings) {
+		if (filters.supplierId && m.supplierId !== filters.supplierId) continue;
+		if (!mappingByItemId.has(m.inventoryItemId)) {
+			mappingByItemId.set(m.inventoryItemId, m);
+		}
+	}
+
+	const rows: ProcurementForecastRow[] = [];
+	for (const item of items) {
+		const mapping = mappingByItemId.get(item.id);
+		if (filters.supplierId && !mapping) continue;
+
+		const supplier = mapping ? supplierById.get(mapping.supplierId) : undefined;
+		const leadTimeDays = supplier?.leadTimeDays ?? DEFAULT_LEAD_TIME_DAYS;
+		const packMultiplier =
+			mapping && mapping.packMultiplier > 0 ? mapping.packMultiplier : 1;
+
+		const currentStock = Number(item.currentQty ?? item.stockQuantity ?? 0);
+		const safeCurrentStock = Number.isFinite(currentStock) ? currentStock : 0;
+		const threshold = Number(item.criticalThreshold ?? 0);
+		const safetyStock = Number.isFinite(threshold) && threshold >= 0 ? threshold : 0;
+
+		const total30d = usageByItemId.get(item.id) ?? 0;
+		const avgDailyUsage30d = Number((total30d / USAGE_LOOKBACK_DAYS).toFixed(4));
+		const upcomingBom14d = upcomingBomByItemId.get(item.id) ?? 0;
+
+		const rop = computeRopSuggestedOrderQuantity({
+			currentStock: safeCurrentStock,
+			avgDailyUsage30d,
+			leadTimeDays,
+			upcomingBom14d,
+			safetyStock,
+			packMultiplier,
+		});
+
+		if (filters.onlyDeficit && rop.deficitBaseUnits <= 0) {
+			continue;
+		}
+
+		const estimatedUnitCostKopecks =
+			mapping && mapping.lastUnitCostKopecks > 0
+				? mapping.lastUnitCostKopecks
+				: Math.max(0, item.unitCostKopecks || item.pricePerUnitKopecks || 0);
+
+		const estimatedLineTotalKopecks =
+			rop.suggestedOrderBaseUnits * estimatedUnitCostKopecks;
+
+		rows.push({
+			inventoryItemId: item.id,
+			inventoryItemName: item.name,
+			sku: item.sku ?? null,
+			unit: item.unit ?? "шт.",
+			currentStock: safeCurrentStock,
+			criticalThreshold: safetyStock,
+			avgDailyUsage30d,
+			upcomingBom14d,
+			leadTimeDays,
+			reorderPointUnits: rop.reorderPointUnits,
+			deficitBaseUnits: rop.deficitBaseUnits,
+			suggestedOrderPacks: rop.suggestedOrderPacks,
+			suggestedOrderBaseUnits: rop.suggestedOrderBaseUnits,
+			preferredSupplierId: supplier?.id ?? null,
+			preferredSupplierName: supplier?.name ?? null,
+			preferredSupplierSku: mapping?.supplierSku ?? null,
+			packMultiplier,
+			estimatedUnitCostKopecks,
+			estimatedLineTotalKopecks,
+		});
+	}
+
+	rows.sort((a, b) => b.deficitBaseUnits - a.deficitBaseUnits);
+	const limited =
+		filters.limit !== undefined ? rows.slice(0, filters.limit) : rows;
+
+	return {
+		generatedAtIso: now.toISOString(),
+		items: limited,
+	};
+}
+
+export async function generateSuggestedPurchaseOrders(
+	tx: TenantDb,
+	organizationId: string,
+	actorUserId: string | null,
+	input: GenerateSuggestedPurchaseOrdersInput,
+): Promise<{
+	createdOrders: Array<{
+		id: string;
+		orderNumber: string;
+		supplierId: string;
+		supplierName: string;
+		status: string;
+		totalKopecks: number;
+		itemsCount: number;
+	}>;
+}> {
+	const forecast = await computeProcurementForecast(tx, organizationId, {
+		...(input.clinicId ? { clinicId: input.clinicId } : {}),
+		...(input.supplierId ? { supplierId: input.supplierId } : {}),
+		onlyDeficit: true,
+	});
+
+	const filterItemSet = input.itemIds?.length ? new Set(input.itemIds) : null;
+	const deficitRows = forecast.items.filter(
+		(row) => !filterItemSet || filterItemSet.has(row.inventoryItemId),
+	);
+
+	if (deficitRows.length === 0) {
+		return { createdOrders: [] };
+	}
+
+	let fallbackSupplierId = input.supplierId ?? null;
+	let fallbackSupplierName = "Основной поставщик";
+	if (!fallbackSupplierId) {
+		const [firstSupplier] = await tx
+			.select()
+			.from(inventorySuppliers)
+			.where(
+				and(
+					eq(inventorySuppliers.organizationId, organizationId),
+					eq(inventorySuppliers.isActive, true),
+				),
+			)
+			.orderBy(asc(inventorySuppliers.createdAt))
+			.limit(1);
+
+		if (firstSupplier) {
+			fallbackSupplierId = firstSupplier.id;
+			fallbackSupplierName = firstSupplier.name;
+		} else {
+			const [createdFallback] = await tx
+				.insert(inventorySuppliers)
+				.values({
+					organizationId,
+					name: "Поставщик по умолчанию",
+					edoOperator: "manual",
+				})
+				.returning();
+			if (!createdFallback) {
+				throw new SupplyEdoDomainError(500, "SupplierCreateFailed", "Не удалось создать поставщика по умолчанию.");
+			}
+			fallbackSupplierId = createdFallback.id;
+			fallbackSupplierName = createdFallback.name;
+		}
+	} else {
+		const [sup] = await tx
+			.select()
+			.from(inventorySuppliers)
+			.where(
+				and(
+					eq(inventorySuppliers.organizationId, organizationId),
+					eq(inventorySuppliers.id, fallbackSupplierId),
+				),
+			)
+			.limit(1);
+		if (!sup) {
+			throw new SupplyEdoDomainError(404, "SupplierNotFound", "Поставщик не найден.");
+		}
+		fallbackSupplierName = sup.name;
+	}
+
+	let clinicId = input.clinicId ?? null;
+	if (!clinicId) {
+		const [firstClinic] = await tx
+			.select({ id: clinics.id })
+			.from(clinics)
+			.where(eq(clinics.organizationId, organizationId))
+			.orderBy(asc(clinics.createdAt))
+			.limit(1);
+		clinicId = firstClinic?.id ?? null;
+	}
+
+	const groupedBySupplier = new Map<
+		string,
+		{ supplierName: string; rows: ProcurementForecastRow[] }
+	>();
+	for (const row of deficitRows) {
+		const supId = row.preferredSupplierId ?? fallbackSupplierId;
+		const supName = row.preferredSupplierName ?? fallbackSupplierName;
+		const bucket = groupedBySupplier.get(supId);
+		if (bucket) {
+			bucket.rows.push(row);
+		} else {
+			groupedBySupplier.set(supId, { supplierName: supName, rows: [row] });
+		}
+	}
+
+	const tz = (await clinicTimeZone(organizationId, tx)) ?? DEFAULT_CLINIC_TIME_ZONE;
+	const dateTag = formatDateKeyInTimeZone(new Date(), tz).replace(/-/g, "");
+	const createdOrders: Array<{
+		id: string;
+		orderNumber: string;
+		supplierId: string;
+		supplierName: string;
+		status: string;
+		totalKopecks: number;
+		itemsCount: number;
+	}> = [];
+
+	let seq = 1;
+	for (const [supId, group] of groupedBySupplier.entries()) {
+		const totalKopecks = group.rows.reduce(
+			(sum, r) => sum + r.estimatedLineTotalKopecks,
+			0,
+		);
+		const orderNumber = `PO-${dateTag}-${String(seq).padStart(2, "0")}-${supId.slice(0, 4).toUpperCase()}`;
+		seq += 1;
+
+		const [po] = await tx
+			.insert(purchaseOrders)
+			.values({
+				organizationId,
+				clinicId,
+				supplierId: supId,
+				orderNumber,
+				status: "suggested",
+				totalKopecks,
+				notes:
+					input.notes ??
+					"Автоматическая заявка по точке заказа (расход 30 дн. + подтверждённые приёмы 14 дн.)",
+				createdByUserId: actorUserId,
+			})
+			.returning();
+
+		if (!po) continue;
+
+		await tx.insert(purchaseOrderItems).values(
+			group.rows.map((r) => ({
+				organizationId,
+				purchaseOrderId: po.id,
+				inventoryItemId: r.inventoryItemId,
+				supplierSku: r.preferredSupplierSku,
+				itemTitle: r.inventoryItemName,
+				orderedPacks: r.suggestedOrderPacks,
+				packMultiplier: r.packMultiplier,
+				orderedBaseUnits: r.suggestedOrderBaseUnits,
+				receivedBaseUnits: 0,
+				unitCostKopecks: r.estimatedUnitCostKopecks,
+				lineTotalKopecks: r.estimatedLineTotalKopecks,
+			})),
+		);
+
+		createdOrders.push({
+			id: po.id,
+			orderNumber: po.orderNumber,
+			supplierId: supId,
+			supplierName: group.supplierName,
+			status: po.status,
+			totalKopecks,
+			itemsCount: group.rows.length,
+		});
+	}
+
+	return { createdOrders };
+}

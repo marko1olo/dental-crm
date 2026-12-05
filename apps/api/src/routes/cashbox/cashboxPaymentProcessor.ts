@@ -12,8 +12,9 @@
  */
 
 import type { FastifyBaseLogger } from "fastify";
-import { withSavepoint, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
+import { onTenantTxCommit, withSavepoint, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { assertAccountingPeriodOpen } from "../../services/finance/accountingPeriodsService.js";
+import { enqueueVisitUnitMarginRecompute } from "../../services/supplyEdo/unitEconomicsMaterializer.js";
 import {
 	acquireLockAndResolvePatient,
 	processCashboxLedgerStage,
@@ -89,6 +90,16 @@ export async function processCashboxPayment(
 				// Стадия 2: Гарантийное закрытие (100% скидка врача без чека 54-ФЗ)
 				const warrantyRes = await processWarrantyStage(spTx, ctx);
 				if ("outcome" in warrantyRes) {
+					if (ctx.effectiveVisitId) {
+						const visitIdForMargin = ctx.effectiveVisitId;
+						onTenantTxCommit(() => {
+							void enqueueVisitUnitMarginRecompute(
+								orgId,
+								visitIdForMargin,
+								"cashbox_warranty_settled",
+							);
+						});
+					}
 					logger?.info(
 						{ orgId, invoiceId: ctx.body.invoiceId },
 						"Warranty payment settled (100% doctor discount)",
@@ -143,6 +154,16 @@ export async function processCashboxPayment(
 
 				// Стадия 10: Формирование чека 54-ФЗ и spool в fiscalReceiptQueue
 				const finalOutcome = await processFiscalQueueStage(spTx, ctx);
+				if (ctx.effectiveVisitId) {
+					const visitIdForMargin = ctx.effectiveVisitId;
+					onTenantTxCommit(() => {
+						void enqueueVisitUnitMarginRecompute(
+							orgId,
+							visitIdForMargin,
+							`cashbox_payment:${ctx.newPayment?.id ?? ctx.effectiveMutationId}`,
+						);
+					});
+				}
 				logger?.info(
 					{
 						orgId,

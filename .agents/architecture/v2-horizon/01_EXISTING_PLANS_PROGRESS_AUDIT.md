@@ -1,123 +1,139 @@
-# 🔎 DENTE CRM v2-Horizon — Инструментальный Аудит Реального Прогресса Существующих Планов (Live Cut `2026-12-02`)
+# 🔎 DENTE CRM v2-Horizon & Horizon v3 — Инструментальный Аудит Реального Прогресса Всех Планов (Live Cut `2026-12-04`)
 
 > **Метаданные среза:**
-> - **Дата и ветка:** `2026-12-02`, ветка `main`, `HEAD = 6efc5d7477` (`feat(web,f1-c): unify outbox queue and build ConflictResolutionSheet`) + живой незакоммиченный worktree (**`1 119` путей** в `git status --short`).
-> - **Базовый срез планов v2-horizon:** `2026-11-28` (`d5da9f89de` → `879e9327cd`), после которого ушли 8 боевых коммитов: `34933f2727`, `098fabbc6c`, `022b36e102`, `66b6b9ca18`, `99ffcaf783`, `626b19533f`, `879e9327cd`, `843a3ed4de`, `6efc5d7477`.
-> - **Методология (T.A.R.S. 100% честность / 80% скепсис):** Все цифры получены прямым запуском read-only инспекторов (`check-route-factories.mjs`, `check-backend-rot.mjs`, `check-migration-drift.mjs`, `check-ui-purity.mjs`, `git grep`, `git log`, `git status`) и чтением живого кода. **Золотое правило честности:** волна НЕ получает `✅ DONE`, если часть её ядра лежит незакоммиченной в worktree или не доведена до `0` по машинным метрикам.
-> - **Назначение:** Единый достоверный срез ДО (`28.11`) → СЕЙЧАС (`02.12`, `HEAD` vs `worktree`) → ОСТАТОК для пользователей, работников Эшелона 0–5 и финального `Chief Synthesis & Master Execution Arbiter`.
+> - **Дата и ветка:** `2026-12-04`, ветка `main`, `HEAD = a8290c3294` (`feat(v2.9-c): b2 batch-2 routeFactories, lanNetwork & streamingSnapshotRestorer splits & viewer-session read tx fix`) + живой незакоммиченный worktree (**`467` путей** в `git status --short`: `apps/web` = `432`, `apps/api` = `14`, `.agents` = `7`, `docs` = `7`, `packages/shared` = `3`, `scripts` = `3`, `other` = `1`).
+> - **Динамика срезов:** `2026-11-28` (`d5da9f89de`, базовый аудит) → `2026-12-02` (`6efc5d7477`, 1 119 путей в worktree) → `2026-12-03` (`2a1fc4585d`, 319 путей) → **`2026-12-04` (`a8290c3294`, 467 путей)**. За последние 48 часов в `main` влилось **60+ атомарных коммитов**, включая `097177414e` (`H1+H2`), `eba5c6b80c` (`R1`), `a6141bed2d` (`F11-A`), `6054b4abc8` (`F9-B`), `f824d1eb86` (`S2-B`), `1df3f00c5e` (`S3-A`), `e2fc2fa2ce` (`F5`), `2a1fc4585d` (`Horizon-B`), `6547c804fd` (`Horizon-V1`), `6b1ce82745` (`V2.9-B` + `DDL 0316`), `03a86da32f` (`M5`), `258dc43781` (`S4-A`), `50b748de8e` (`F10-B`), `f91f2bd2c4` (`V2.9-D`), `1cacea2afd` (`V2.9-C Batch-1`), `cecc8c26af` (`V3-B1` `DDL 0317` + `V3-B2` `DDL 0318`) и `a8290c3294` (`V2.9-C Batch-2`).
+> - **Методология (T.A.R.S. 100% честность / 80% скепсис):** Все цифры получены прямым запуском read-only инспекторов `2026-12-04` (`check-route-factories.mjs`, `check-backend-rot.mjs`, `check-migration-drift.mjs`, `check-superuser-bypass.mjs`, `check-single-doors.mjs`, `check-ui-purity.mjs`, `quality-ratchet.mjs --no-tighten`, `generate-openapi.mjs --check`), структурного графа `codebase-memory` (`103 671` узлов / `325 650` рёбер) и сверкой `git log`/`git status` с диском. **Золотое правило честности:** волна НЕ получает `✅ DONE`, если её код лежит незакоммиченным в worktree, имеет протухший OpenAPI или оставляет живой legacy-клон.
+> - **Синхронизированные карты SSOT:** [`00_MASTER_EXECUTION_ORDER.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md) | [`02_BACKEND_MIGRATION_LIVE_AUDIT_AND_V3_HORIZONS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/02_BACKEND_MIGRATION_LIVE_AUDIT_AND_V3_HORIZONS.md) | [`BACKEND_GLOBAL_AUDIT_AND_ROADMAP.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/BACKEND_GLOBAL_AUDIT_AND_ROADMAP.md) | [`SYSTEMIC_ROT_RATCHET.md`](file:///C:/Clinic_MVP/dental-crm/SYSTEMIC_ROT_RATCHET.md).
 
 ---
 
-## Раздел 0. Executive Summary — Сводная Матрица Прогресса по 31 Волне (`B1–B8`, `F1–F11`, `S1–S6`, `M1–M6`)
-
-> *Инкрементальная сборка аудита: Раздел 1 (`BACKEND B1–B8`) инструментально верифицирован; Разделы 2–6 дополняются последовательно после инструментальной сверки каждого контура.*
+## Раздел 0. Executive Summary — Сводная Матрица Прогресса по Всем Контурам (`2026-12-04`)
 
 ### 0.1. Легенда честных статусов (Zero-Sugar Protocol)
-- **`✅ DONE (<hash>)`** — 100% скоупа закоммичено в `main`, машинные метрики в нуле/целевом бюджете, без незакрытых хвостов.
-- **`🟡 PARTIAL / COMMITTED + WORKTREE`** — ядро реализовано (часть в `HEAD`, часть в worktree) ИЛИ закрыт первый срез, но остаются существенные незакрытые хвосты (точная доля и список хвостов указаны).
-- **`🟠 WORKTREE ONLY (UNCOMMITTED)`** — код физически написан на диске (в `1 119` грязных файлах), но **не закоммичен в `HEAD`** и требует дожима/фикса регрессий + коммита в Эшелоне 0!
-- **`⏳ OPEN`** — реализация не начиналась (`0%`).
+- **`✅ DONE (<hash>)`** — 100% скоупа закоммичено в `main`, машинные гейты и тесты зелёные, без критических хвостов.
+- **`🟡 PARTIAL / CORE DONE + TAIL`** — основное ядро в `HEAD`, но остаются конкретные измеримые хвосты (legacy-снос, OpenAPI sync, остаточные вызовы `defineStreamRoute`/`withTenantCtx` или подволна `-B`).
+- **`🔒 IN PROGRESS (WORKTREE)`** — активная волна пишется прямо сейчас на диске (имеет Claim-замок в `SYSTEMIC_ROT_RATCHET.md` или незакоммиченный фронтовый пласт в `467` файлах worktree).
+- **`⏳ OPEN`** — реализация не начиналась (`0%`, запланирована в `v2-horizon` / `Horizon v3`).
 
-*(Итоговая сводная таблица 31 волны и счётчик `DONE / PARTIAL / WORKTREE / OPEN` будут финализированы сразу после завершения сверки Разделов 2–5.)*
+### 0.2. Интегральный срез по контурам платформы (`28.11 → 02.12 → 04.12.2026`)
 
----
-
-## Раздел 1. Поволновой Инструментальный Аудит `BACKEND (B1–B8)`
-
-**Источник плана:** [BACKEND_GLOBAL_AUDIT_AND_ROADMAP.md](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/BACKEND_GLOBAL_AUDIT_AND_ROADMAP.md) (базовый срез `2026-11-28`, `d5da9f89de`).
-
-### 1.1. Сводная матрица `B1 → B8` (`2026-12-02`)
-
-| Волна | Статус в доках ДО | Честный статус СЕЙЧАС (`02.12`) | % факта | Коммиты (`HEAD`) | Что лежит в `worktree` (НЕ в `HEAD`!) | Главные недобитые хвосты |
-|---|---|---|---:|---|---|---|
-| **B1** | `✅ DONE [pending commit]` | **🟡 PARTIAL (~90% — 2 ядровых файла НЕ закоммичены!)** | **~90%** | `66b6b9ca18`, `99ffcaf783` | `apps/api/src/db/client.ts` (PG pool таймауты!), `apps/api/src/db/migrate.ts` (`pg_advisory_lock`!) | 1) Закоммитить `db/client.ts` + `db/migrate.ts`; 2) Добавить маппинг PG `57014` (`query_canceled`) → HTTP `504 Gateway Timeout` (сейчас `0` хитов). |
-| **B2** | `🔄 IN PROGRESS (Phase 1 + Batch 1-4)` | **🟡 PARTIAL (~45% общей волны)** | **~45%** | `99ffcaf783` (Phase 1 + Batch 1–4 non-cashbox + P0 reply deadlock) | Batch 3 cashbox/fiscal/sberbank/sbp/family/settings (~40+ файлов) | 1) Закоммитить Batch 3 cashbox; 2) Остаток **`rawHttpRoutes = 16`** (`4` файла: `chunkedUploadRoutes.ts`, `smartImports.ts` [11], `speechLive.ts` [2], `websocket.ts` [2]); 3) **Главный долг B2:** **`605`** `defineStreamRoute(permission: "public")` (`167` файлов, закрыто лишь `7.1%` от `651`!), **`170`** `withTenantCtx` в `routes/` (`276` прод-файлов по API!), **`259`** импортов `accessGuard` в `routes/` (`271` по API vs `19` `unifiedAuthPerimeter`); 4) **0%** API-контрактов B2 для F1/F3/F10/F11 (`/api/bootstrap`, keyset `/patients` & `/invoices`, `ETag /api/catalogs/*`, `/api/settings/branding`, `/api/pricelist/bulk-adjust`). |
-| **B3** | `B3-A ✅ DONE`, `B3-B OPEN` | **🟠 WORKTREE ONLY (~85% написано на диске, 0% в `HEAD`, 3 регрессии `backend-rot`!)** | **~85% (uncommitted)** | `—` (всё `B3-A` и `B3-B` лежит в worktree!) | `0309_finance_ledger_rot015_and_periods.sql` (494L!), `accountingPeriodsService.ts`, `ledgerIntegrityReconciler.ts`, `financialPnl.ts`, `managerReportsRoutes.ts`, `doctorMyEarningsHandler.ts`, `db/schema/*` (`0 *_rub`!), `cashbox/**`, `payroll*`, `billingRoutes/*`, `commerceMl/*` | 1) **БЛОКЕР коммита (`check:backend-rot` FAIL!):** 3 пробоя `utc_date_slice_shift`: `doctorMyEarningsHandler.ts:56`, `financialTimeseriesBuilder.ts:43,52` (`dt.toISOString().slice(0, 10)`)! 2) Убедиться что `0309` накачена на живой PG18 и закоммитить единым батчем `B3-A + B3-B` (`check:migration-drift = 0` уже подтверждён: `198` таблиц / `2838` колонок!). 3) Проверить отсутствие регрессий по `*Rub` в старых читателях и `FIN-4` (ДМС реестры — отнесено к `B8`). |
-| **B4** | `⏳ OPEN` | **⏳ OPEN** | **0%** | `—` | `—` | `sync_change_log` (`DDL 0312`), `handlePaymentMutation -> processCashboxPayment`, overlap-lock расписания, HLC + снос 3 лишних CRDT, PG `LISTEN/NOTIFY` WS + `disconnectUser`. |
-| **B5** | `⏳ OPEN` | **⏳ OPEN** | **0%** | `—` | `—` | `AiPrivacyFirewall` (152-ФЗ ПДн/DICOM), `ai_usage_ledger` (`DDL 0313`), `DENTE_PROCESS_ROLE`, `OutboundCircuitBreaker`, единый ops-контроллер 7 очередей/DLQ. |
-| **B6** | `⏳ OPEN` | **⏳ OPEN** | **0%** | `—` | `—` | Portable PG18 в `electron-builder`, `desktopSecretVault.cjs` (DPAPI `safeStorage`), `startupTimeoutMs = 45s`, атомарный auto-update + удаление `embedded-postgres` из `package.json:195`. |
-| **B7** | `⏳ OPEN` | **⏳ OPEN** | **0%** | `—` | `—` | `DDL 0314` (`pg_trgm` на `patients`, партиции + хэш-цепочка `audit_events`, обрезка индексов), `25` `OFFSET` → keyset, `Media Vault Sync`, `withSuperuserBypass` (`113 → <=15`), расширение `KeyRing`, `diagnostics-bundle`, финальный сквош **`ROT-014`** строго ПОСЛЕ `0309..0314`. |
-| **B8** | `⏳ OPEN` | **⏳ OPEN** | **0%** | `—` | `—` | `DmsClaimsRegistry`, `apps/cloud-relay` + потоковый `cloudRelayClient`, `LicensingService` (Ed25519 Grace), OpenAPI 3.1 SDK, снос `/api/v1` дублей, SAX для `commerceMl.ts`. |
-
-### 1.2. Инструментальная сверка ключевых метрик Backend (ДО `28.11` → СЕЙЧАС `02.12`)
-
-| Метрика Backend | ДО (`28.11.2026`) | СЕЙЧАС (`02.12.2026`, диск) | Дельта | Статус и источник замера |
-|---|---:|---:|---:|---|
-| `apps/api/drizzle/*.sql` / `check:migration-drift` | `297` файлов / `196` таблиц | **`298`** (`+0309`, uncommitted) / **`198` таблиц, `2838` кол., `49` enums** | `+2` табл., `0` drift | `node scripts/check-migration-drift.mjs` → **ZERO DRIFT** |
-| `schema *_rub` колонок (`ROT-015` Эшелон 2) | `36` колонок в 7 файлах | **`0`** в `apps/api/src/db/schema/` (uncommitted `0309`!) | **`-36` (`-100%`)** | `git grep -n "_rub\b" -- apps/api/src/db/schema/` = `0` (НО не закоммичено!) |
-| `BigInt.prototype.toJSON` мутация в `db/client.ts` | Есть (`client.ts:28-32`) | **`0`** (удалено в uncommitted `db/client.ts`) | `-1` | `git diff apps/api/src/db/client.ts` (НЕ в `HEAD`!) |
-| PG18 Pool timeouts (`statement`/`lock`/`idle_in_tx`) | `0` в `db/client.ts` | Есть в `db/client.ts:75-77` (uncommitted!) | `+3` | `PG_POOL_SESSION_OPTIONS` в worktree, **НЕ в `HEAD`!** |
-| `migrate.ts` `pg_advisory_lock` | `0` | Есть в `db/migrate.ts:165` (uncommitted!) | `+1` | В worktree, **НЕ в `HEAD`!** |
-| `PoolWatchdog` аварийный `new pg.Client` | `0` | Есть в `poolWatchdog.ts:380` (`66b6b9ca18`) | `+1` | ✅ В `HEAD` |
-| `resilientTransaction.ts` код `55P03` | `0` | Есть в `resilientTransaction.ts:33` (`66b6b9ca18`) | `+1` | ✅ В `HEAD` |
-| `serverModules/index.ts` глобальный `bodyLimit` | `1 GiB` | **`2 MiB`** (`99ffcaf783`) | `-99.8%` | ✅ В `HEAD` (`index.ts:61`) |
-| `tenantSnapshotSerializer.ts` `fh.sync()` | `0` | Есть (`:366`, `66b6b9ca18`) | `+1` | ✅ В `HEAD` |
-| `streamingSnapshotRestorer.ts` `migrationHead` | `0` | Есть (`:381,479`, `66b6b9ca18`) | `+1` | ✅ В `HEAD` |
-| `idempotencyPlugin` Single-TX + `BoundedTtlMap` + TTL purge | 5–6 TX, `new Map`, 0 purge | Single-TX в `routeFactories.ts:455` + `BoundedTtlMap` + `purgeExpiredIdempotencyKeysBatch` (`66b6b9ca18`/`99ffcaf783`) | Исправлено | ✅ В `HEAD` |
-| `rawHttpRoutes` (`app.get/post/...` в `routes/`) | `340` (`70` файлов) | **`16`** (`4` файла) | **`-324` (`-95.3%`)** | `check-route-factories.mjs` (остаток: `chunkedUploadRoutes`, `smartImports` [11], `speechLive` [2], `websocket` [2]) |
-| `tenantTxSelfManaged` флаги | `179` (`70` файлов) | **`15`** (`4` файла) | **`-164` (`-91.6%`)** | `check-route-factories.mjs` |
-| `permission: "public"` в tenant-фабриках | `651` (`180` файлов) | **`605`** (`167` файлов) | `-46` (`-7.1%`) | 🔴 **Крупнейший хвост B2!** |
-| `withTenantCtx` в `routes/` / всего в `apps/api/src` | `234` (`116`f) / `280`f | **`170`** (`93`f) / **`276`f** | `-64` / `-4`f | 🟡 Много работы осталось |
-| `accessGuard` импорты в `routes/` / всего в API prod | `305` / `313` | **`259`** / **`271`** (`unifiedAuthPerimeter`: `4 → 19`) | `-46` / `-42` | 🟡 Split-Brain ещё не снят |
-| `withSuperuserBypass(` вызовов (prod API) | `112` | **`113`** | `+1` | Ожидает `B7` (`<= 15`) |
-| `.offset(` вызовов (prod API) | `25` | **`25`** | `0` | Ожидает `B7` (`→ 0`) |
-| `check:backend-rot` (`19` правил) | `33 → 0` | **🔴 FAIL (`3` пробоя `utc_date_slice_shift`)** | **`+3` регрессия** | Сломано в worktree (`doctorMyEarningsHandler.ts:56`, `financialTimeseriesBuilder.ts:43,52`)! |
-
-### 1.3. Доказанные полумеры и критические предупреждения Backend для Эшелона 0
-1. **Ложный «`B1 ✅ DONE`» в `HEAD`:** Две опорные доработки `B1` — таймауты `PG_POOL_SESSION_OPTIONS` (`apps/api/src/db/client.ts:75-77`) и `pg_advisory_lock` (`apps/api/src/db/migrate.ts:165`) — **до сих пор не попали ни в один коммит** и лежат в worktree! Без их коммита свежий клон `HEAD = 6efc5d7477` остаётся без таймаутов пула и без блокировки гонки миграций.
-2. **Огромный незакоммиченный пласт `B3-A + B3-B` + `B2 Batch 3 (cashbox)` с 3 багами `utc_date_slice_shift`:** На диске уже написана полноценная миграция `0309_finance_ledger_rot015_and_periods.sql` (с 0 drift и `0` `*_rub` в `db/schema/`), `accountingPeriodsService.ts`, `ledgerIntegrityReconciler.ts` и `timeseries[]` для `F9-B`. Но 3 вызова `dt.toISOString().slice(0, 10)` в `doctorMyEarningsHandler.ts:56` и `financialTimeseriesBuilder.ts:43,52` прямо сейчас валят `npm run check:backend-rot` (Exit 1). Их нужно перевести на `formatDateIsoInTimeZone` и закоммитить весь `B3 + B2 Batch 3` до старта `0310` (`S1-DDL`)!
-3. **Иллюзия «почти закрытого `B2`»:** Снижение `rawHttpRoutes` с `340 → 16` создаёт опасную иллюзию, что `B2` на финише. По факту `605` маршрутов в `167` файлах всё ещё висят на `defineStreamRoute(permission: "public")`, `276` файлов всё ещё используют write-by-default `withTenantCtx`, `271` файл импортирует старый `accessGuard.ts`, а клиентские API-контракты `F1/F3/F10/F11` (`/api/bootstrap`, keyset `/patients` & `/invoices`, `ETag /api/catalogs/*`, `/api/settings/branding`, `/api/pricelist/bulk-adjust`) вообще не начаты.
+| Контур / План | Волн всего | `✅ DONE` в `HEAD` | `🟡 PARTIAL` (в `HEAD` + хвост) | `🔒 IN PROGRESS` / `WORKTREE` | `⏳ OPEN` | Главный честный диагноз на `04.12.2026` |
+|---|---:|---:|---:|---:|---:|---|
+| **Backend v2 (`B1–B8` + `Horizon-B`)** | 9 | **6** (`B1,B3,B4,B5,B6,B7`) | **3** (`B2,Horizon-B,B8`) | 0 | 0 | **~95% факта.** `backend-rot = 0/22`, `migration-drift = 0` (`231` табл. bilateral!), `superuser-bypass = 14`. Остатки: `603` `defineStreamRoute`, `withTenantCtx` вне `routes/` (`fan_in=298`), `pricelist/bulk-adjust` в WT, протухший OpenAPI SDK (`EXIT 1`). |
+| **Backend Dozhim (`V2.9-A..E`)** | 5 | **3** (`V2.9-B,C,D`) | **1** (`V2.9-A`) | 0 | **1** (`V2.9-E`) | `0316`, `public_route_index`, `57014→504`, `Batch-1/2` `routeFactories`, Portable PG18 + `D-08` закрыты в `HEAD`. Остаток `V2.9-E`: 2FP снос `35` legacy `smartImports*`, добив `withTenantCtx` (`migration/`/`db/`/`ai/`), OpenAPI sync. |
+| **Backend Horizon v3 (`V3-B1..B6` + `SEC-6`)** | 7 | **2** (`V3-B1,V3-B2`) | 0 | **1** (`V3-B3A` `0319`) | **4** (`V3-B3B,B4,B5,B6,SEC-6`) | `0317` (Multi-Branch HQ & Clearing) и `0318` (Dental Lab B2B) уже в `HEAD` (`cecc8c26af`). `0319` (`V3-B3A` Unit Margin & ЭДО/УПД) на диске в worktree. Новые слоты строго `0320..0324+`! |
+| **Omni-Migrator (`M1–M6`)** | 6 | **5** (`M1,M2,M3,M4,M6`) | **1** (`M5`) | 0 | 0 | **~97% факта.** Все 6 волн, БД-драйверы (`tedious`/`node-firebird`/`mysql2`), бинарные экстракторы (`.7z/.rar/.mdb/.docx/.pdf`) и `MigrationWizard 2.0` (`03a86da32f`) в `HEAD`. Хвост `M5-Cleanup`: `git rm` `35` legacy `smartImports*`/`expressImportRoutes`/`SettingsImportsTab`. |
+| **Onboarding & Settings (`S1–S6`)** | 6 | **3** (`S1,S2,S3`) | **2** (`S4` [`S4-A` ✅], `S5` [`S5-A` ✅]) | 0 | **1** (`S6`) | `S1`, `S2-A/B`, `S3-A`, `S4-A` (Домены 1–5 + 6 `git rm`), `S4-B API`, `S5-A` в `HEAD`. Открыты: `S4-B UI` (Домены 6–9), `S5-B` (Mobile HIG в 9 разделах), `S6` (IT-Admin & Pro Console). |
+| **Frontend (`F1–F11`)** | 11 | **4** (`F2,F5,F6,F9`) | **3** (`F1,F10,F11`) | **3** (`F3,F10-A,F11-B` в WT `432`f) | **2** (`F4,F7/F8`) | Огромный рывок: `raw_table = 0`, `raw_button: 6227 → 1066 (-82.9%!)`, `24/24` zero-tolerance `ui-purity = 0`, `useClinicQuery` уже в `34` файлах! В worktree ждут коммита L1 крупные пакеты `F3` / `F10-A` / `F11-B` / `F1-D`. |
+| **Domain Blueprints (`H/L/R/V/C/G`)** | 32 | **5** (`H1,H2,L1,R1,V1`) | 0 | 0 | **27** (`H3–H6,L2–L6,R2–R6,V2–V6,C1–C4,G1–G4`) | Все базовые P0/P1 фундаменты закрыты в `HEAD`: `H1+H2` (`097177414e`), `L1` (ПЭП/КНД/согласия), `R1` (`eba5c6b80c`), `V1` (`6547c804fd`). Новые волны `R2–R6`, `L2–L6`, `C1–C4`, `G1–G4` в фазе архитектурной синхронизации. |
 
 ---
 
-## Раздел 2. Поволновой Инструментальный Аудит `FRONTEND (F1–F11)`
+## Раздел 1. Поволновой Инструментальный Аудит `BACKEND (B1–B8, Horizon-B, V2.9, V3-B1..B6, SEC-6)`
 
-**Источник плана:** [FRONTEND_GLOBAL_AUDIT_AND_ROADMAP.md](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/FRONTEND_GLOBAL_AUDIT_AND_ROADMAP.md) (базовый срез `2026-11-28`, `d5da9f89de`).
+**Источники планов:** [`BACKEND_GLOBAL_AUDIT_AND_ROADMAP.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/BACKEND_GLOBAL_AUDIT_AND_ROADMAP.md) и [`02_BACKEND_MIGRATION_LIVE_AUDIT_AND_V3_HORIZONS.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/02_BACKEND_MIGRATION_LIVE_AUDIT_AND_V3_HORIZONS.md).
 
-### 2.1. Сводная матрица `F1 → F11` (`2026-12-02`)
+### 1.1. Сводная матрица `B1 → B8`, `V2.9` и `V3-B1 → V3-B6` (`2026-12-04`)
 
-| Волна | Подпакет | Статус в доках ДО | Честный статус СЕЙЧАС (`02.12`) | % факта | Коммиты (`HEAD`) | Что лежит в `worktree` (НЕ в `HEAD`!) | Главные недобитые хвосты |
-|---|---|---|---|---:|---|---|---|
-| **F1** | `F1-A` (Query Foundation) | `✅ DONE [pending commit]` | **🟡 PARTIAL (~30% от цели F1-Data: библиотека в `HEAD`, внедрение в 5 Столпах = `0%`)** | **~30%** | `098fabbc6c` | `—` | `lib/query/*` создан и протестирован, но вне `lib/query/` ровно **`0`** вызовов `useClinicQuery`/`useClinicMutation` (`1` `useQuery` в `useTaxDeduction.ts:32`, `1` `useMutation` в `useDocumentStudioSignAndIssue.ts:824`) против **`913`** прямых `fetch()` и **`52`** вызовов `loadDashboard()` в `30` файлах! Ждёт `GET /api/bootstrap` и keyset API от `B2`. |
-| **F1** | `F1-B` (ModalOrchestrator & Zustand) | `⏳ OPEN` | **🟠 WORKTREE ONLY (~88% написано на диске, 0% в `HEAD`, 1 монолит `1 239L`)** | **~88% (uncommitted)** | `—` | `apps/web/src/app/ModalOrchestrator.tsx` (`1 239L`), `store/modalOrchestratorStore.ts` (`375L`), снос `AppDirectModals`/`AppDirectSpecialtyModals`/`AppModalsContainer`/`DirectShiftLauncher`, правки `AppShell`/`AppNavigationShell`/`hooks/appLogic/*`, фикс 79 неселективных Zustand (`79 → 0`!) | 1) **НЕ закоммичено в `HEAD`!** 2) **`ModalOrchestrator.tsx` = `1 239` строк** (нарушает лимит `<= 500–800L`, Мандат `8b/8zi` — нужна декомпозиция на реестр/адаптеры до или сразу после коммита!); 3) Остался `1` файл `StandaloneClinicalBundlesHost.tsx` и `6` сырых `dente*` событий в `4` файлах (`DentalLabStudioModal`, `useScheduleShortcuts`, `questProgressStateMachine`, `globalUndoRollbackStack`). |
-| **F1** | `F1-C` (Outbox & ConflictSheet) | `✅ DONE` | **✅ DONE (`6efc5d7477`)** *(1 долг размера)* | **100%** | `6efc5d7477` | `—` | `ConflictResolutionSheet.tsx` (`572L`), единая очередь, 8 PNG 4-State Proof в `HEAD`. **Минор-долг:** `OfflineSyncGuardModal.tsx` = **`883` строк** (`> 800L`, пометить на декомпозицию в `F7/F8`). |
-| **F2** | `F2-A` (6-Layer CSS DAG & Tokens) | `✅ DONE [pending commit]` | **✅ DONE (`022b36e102`)** | **100%** | `022b36e102` | `—` | `styles/index.css` (`@layer tokens, base, legacy, components, utilities, overrides;`), `layers/01-tokens.css` + `02-base.css`, `1` CSS-импорт в `main.tsx`, `16` глобальных legacy CSS в `layer(legacy)`, 8 дублей + `public/dente-preview.css` снесены, **`24/24` zero-tolerance правил `ui-purity` = `0`**! Остаток `5 992 !important` и `1 284` локальных CSS уходит по мере `F2-C` и `F3`. |
-| **F2** | `F2-B` (UI Kit 15 примитивов) | `✅ DONE [pending commit]` | **✅ DONE (`098fabbc6c`)** | **100%** | `098fabbc6c` | `—` | Все 15 примитивов (`DenteButton`, `ResponsiveModalSurface`, `DenteMoney`, `DenteVirtualTable`, `DenteEmptyState`, `DenteSegmented`, `DenteInput`, `DenteTextarea`, `DenteSelect`, `DenteBadge`, `DenteCard`, `DentePopover`, `DenteDrawer`, `DenteSkeleton`, `DenteStatusBanner` + `uiPrimitives.css`) созданы и в `HEAD`. |
-| **F2** | `F2-C` (Миграция ~70 экранов на UI Kit) | `⏳ OPEN` | **🟡 STARTED (~0.5% — подключено лишь в 5 файлах!)** | **~0.5%** | `6efc5d7477` (`sync/*`) | `ModalOrchestrator.tsx`, `DoctorWalletOverlayModal.tsx` | **Критическая полумера к фокусу:** вне `components/ui/` примитивы импортируются лишь в **5** прод-файлах из `8 100`. Остаток в `check:ui-purity`: **`6 201 / 6 227` сырых `<button>`** (`-0.4%`) и **`99 / 99` сырых `<table>`** (`0%`)! |
-| **F3** | Bundle Diet & Virtualization | `⏳ OPEN` | **⏳ OPEN** | **0%** | `—` | `—` | `@tanstack/react-virtual` не установлен; `framer-motion` (`^12.42.2`), `decimal.js`, `react-rnd`, `hammerjs` на месте; `index-*.css` `1.47 МБ`; `workspace-ui-labels` чанк и `WebGlContextLeaseManager` не тронуты. |
-| **F4** | 5 Столпов UX, Onboarding & Hotkeys | `⏳ OPEN` | **⏳ OPEN** | **0%** | `—` | `—` | `HotkeyScopeRegistry.ts` отсутствует, `OnboardingWizardModal.tsx` на месте (стык с `S2-B`), `VisitView` `patients[0]` и `Omnibar` быстрые действия открыты. |
-| **F5** | Ambient Voice & DENTA AI | `⏳ OPEN` | **⏳ OPEN** | **0%** | `—` | `—` | `DentaAssistantDrawer.tsx` и `AmbientVisitBar` отсутствуют; `ChairsideCopilotHUD` + `CopilotStudioModal` всё ещё разделены. |
-| **F6** | APK Diet, Capacitor v8, Tablet & Порталы | `⏳ OPEN` | **⏳ OPEN (~1%)** | **~1%** | `022b36e102` (удалён `dente-preview.css` `1.53 МБ`) | `—` | `apps/web/public/` всё ещё **`438.9 МБ`** (`radiology` `220 МБ`, `models` `135.86 МБ`, `auth-art` `78.5 МБ`, `proofs` `3.18 МБ`); `@capacitor/app` и `@capacitor/haptics` не установлены (`null`). |
-| **F7** | Visual Harness, 10 E2E & Hygiene | `⏳ OPEN` | **⏳ OPEN** | **0%** | `—` | `—` | `visual-harness.mjs` отсутствует; `scripts/` всё ещё содержит **`614`** одноразовых скриптов `capture_*/take_*/recapture_*/snap_*`; `docs/proofs/` = **`1 637.41 МБ` (`8 320` файлов)**. |
-| **F8** | Final Burn-Down & Release 2.0 | `⏳ OPEN` | **🟡 IN PROGRESS (6Г тесты `843a3ed4de`)** | **~10%** | `843a3ed4de` (`-52 phantom`, `-27 weak-only`) | `Sapper-Dice-List4-Batch3` | Ведётся чистка грязных 6Г тестов, но основной Burn-Down монолитов `>450L`, `check:ratchet` (`TOTAL DEBT ~7880`) и финальный 70-screen X-Ray впереди. |
-| **F9** | `F9-A` (Chart System 1.0 Foundation) | `✅ DONE [pending commit]` | **✅ DONE (`098fabbc6c`)** *(минус дубль `recharts` в корне)* | **95%** | `098fabbc6c` | `—` | Все 8 компонентов `components/ui/charts/` созданы, `recharts ^3.10.1` добавлен в `apps/web/package.json` (но всё ещё продублирован в корневом `package.json`). |
-| **F9** | `F9-B` (Внедрение 6 графиков в дашборды) | `⏳ OPEN` | **⏳ OPEN (`0%` — 0 экранов подключено!)** | **0%** | `—` | `—` | **Классический «компонент без потребителя»:** ровно **`0`** прод-файлов вне `components/ui/` импортируют `ui/charts`! При том что бэкенд `timeseries[]` уже почти готов в worktree `B3-B`. |
-| **F10** | Visual Craft, Motion, Branding & Showcase | `⏳ OPEN` | **⏳ OPEN** | **0%** | `—` | `—` | `02-motion.css`, `ClinicBrandingProvider.tsx`, `PatientShowcaseStudio.tsx` отсутствуют; `public/auth-art/` = `78.5 МБ` (`699` файлов). |
-| **F11** | Swiss Print Kit A4, Darkroom, Chat, Kanban & Craft | `⏳ OPEN` | **⏳ OPEN** | **0%** | `—` | `—` | `06-print-a4.css`, `DentePrintEngine.ts`, `DenteContextMenu.tsx`, `smartClinicSearch.ts` отсутствуют. |
+| Волна | Честный статус (`04.12.2026`) | % факта | Главные коммиты (`HEAD = a8290c3294`) | Что в `worktree` (`14` API + `3` Shared) | Главные недобитые хвосты |
+|---|---|---:|---|---|---|
+| **B1** (PG18 Core, Idempotency, DR, `57014→504`) | **✅ DONE** | **100%** | `66b6b9ca18`, `99ffcaf783`, `6b1ce82745`, `ebc1c2f907` | `—` | Закрыто полностью, включая `57014 → 504` (`lifecycleHooks.ts:160`), `PoolWatchdog` fix (`ebc1c2f907`), `pg_advisory_lock`, `fsync`, `migrationHead`. Единственный технюанс — включить `DENTE_STRICT_TENANT_DB_TRAP=1` по умолчанию и в тестах (см. чеклист в `02_BACKEND`). |
+| **B2** (`routeFactories`, Auth/RBAC, Warden) | **🟡 CORE DONE + DEEP TAIL** | **88%** | `99ffcaf783`, `6f0f0e8ba8`, `a71d031fbe`, `1cacea2afd`, `a8290c3294` | `—` | В `routes/**` `check:route-factories = 0` (`Query=301`, `Mutation=347`, `Public=184`, `Webhook=31`, `raw=3` WS, `selfManaged=0`, `pub=0`, `withCtx=0`, `accessGuard=0`). **Остаток `V2.9-E`:** (1) `603/1466` (`41.1%`) остаются `defineStreamRoute` (часть без реального I/O); (2) вне `routes/**` `withTenantCtx` ещё держит `fan_in = 298` (`migration/`, `db/settings/`, `ai/copilotActionManager`); (3) `11` prod-файлов с `accessGuard` вне `routes/`. |
+| **B3** (Ledger, `0309`, `ROT-015`, Periods) | **✅ DONE** | **99%** | `a71d031fbe`, `3080652142`, `d460429746` | `scripts/smoke-finance-ledger-source.mjs` | `0 *_rub` в `db/schema/`, append-only `cash_operations`, `accounting_periods`, `LedgerIntegrityReconciler` в `HEAD`. Развитие (`Adjustment Notes`, передача смены, авто-сверка терминала) вынесено в `V3-B6`. |
+| **Horizon-B** (`bootstrap`, `ETag`, `keyset/409`, `10 testers`, `sandbox`) | **🟡 MOSTLY DONE** | **95%** | `2a1fc4585d`, `50b748de8e` (`brandingRoutes`) | `POST /api/pricelist/bulk-adjust` (`6` файлов `pricelist*`) | В `HEAD` всё, кроме `POST /api/pricelist/bulk-adjust` (лежит в worktree) + требуется прогон `npm run openapi:generate`. |
+| **B4** (`0312`, Offline Sync, HLC, LAN, WS) | **✅ DONE** | **98%** | `0a2539fb89`, `a8290c3294` (`lanNetwork` split!) | `—` | `lanNetwork.ts` разбит (`1350L → 29L + 3 модуля`) в `a8290c3294`. Остаточный размерный долг: `syncAdministrativeHandlers.ts`, `syncClinicalHandlers.ts`, `lanMeshService.ts`. |
+| **B5** (`0313`, `AiPrivacyFirewall`, CB, OpsQueues) | **✅ DONE** | **100%** | `f8737fce53`, `6547c804fd` (`Horizon-V1`) | `ai/network/proxyDispatcher.ts` | Полностью в `HEAD` вместе с `Horizon-V1` (обратимый SSE-файрвол, `copilotByokVault`, SSRF on-prem, Vision `bbox`, РФ-адаптеры). |
+| **B6** (Electron `.exe`, DPAPI, Portable PG18, Updater) | **✅ DONE** | **100%** | `b0a3415b3b`, `097177414e`, `f91f2bd2c4` (`V2.9-D`) | `—` | `resolvePg18BinPaths` + `--require-portable-pg18` (`pg_dump.exe`) + prod DB drivers (`pg`, `tedious`, `node-firebird`, `mysql2`, `sax`) в `HEAD`. |
+| **B7** (`0314`, `pg_trgm`, Audit Part., Media DR, `ROT-014`) | **✅ DONE** | **100%** | `702350f885`, `4a4bc00354`, `236a91c06d`, `6b1ce82745`, `a8290c3294` | `—` | `ROT-014` сквош + `0316` cleanup (30 лишних таблиц удалены, bilateral drift = `0`), `public_route_index` (`withSuperuserBypass 35→14`, `0 inResolver`), `0 .offset(`, `auditPartitionLifecycle`, `streamingSnapshotRestorer` разбит (`1261L→9L + 3 модуля`). |
+| **B8** (`0315`, DMS, CloudRelay, Licensing, OpenAPI) | **🟡 CORE DONE + OPENAPI DRIFT** | **92%** | `848aeece42`, `f4ba35aff5`, `7c5c88237a`, `6b1ce82745` (`sax`) | `—` | `sax` в `apps/api/package.json`, `211` дублей `/api/v1` снесены. **Хвост:** `node scripts/generate-openapi.mjs --check` = **`EXIT 1`** после `F10-B`/`M5`/`V3-B1`/`V3-B2`; деплой `apps/cloud-relay` + `ALLOWED_RELAY_ROUTES` вынесены в `V3-B5`. |
+| **V2.9-B / C / D** (Дожим качества БД, `routeFactories`, PG18/D-08) | **✅ DONE (`B,C1,C2,D`) / ⏳ `V2.9-E`** | **85%** | `6b1ce82745`, `f91f2bd2c4`, `1cacea2afd`, `a8290c3294` | `—` | Закрыто почти всё `V2.9`. В **`V2.9-E`** остаётся: 2FP `git rm` `35` legacy `smartImports*`/`expressImportRoutes`/`SettingsImportsTab`, сжигание остаточных `withTenantCtx` в `migration/`/`db/`/`ai/`, OpenAPI regen + CI-гейт, включение `DENTE_STRICT_TENANT_DB_TRAP=1` в тестах. |
+| **V3-B1** (`DDL 0317`, Multi-Branch HQ & Clearing) | **✅ DONE** | **100%** | `cecc8c26af` (`29` файлов) | `—` | В `HEAD`: `0317`, `clinic_service_price_overrides`, `inter_branch_clearing_entries` (54-ФЗ ИНН CHECK), 2-фазные FEFO-переносы, `network_callcenter`, `franchise_network_links`, `cross_org_emr_consents`. Доразвитие сквозной 3-филиальной математики ЗП/ЗТЛ — в `02_BACKEND`. |
+| **V3-B2** (`DDL 0318`, Digital Dental Lab B2B Exchange) | **✅ DONE** | **100%** | `cecc8c26af` (`21` файл) | `—` | В `HEAD`: `0318`, `dental_lab_partners`, `lab_partner_access_tokens` в `public_route_index`, `lab_order_revisions` (`remake_warranty` + `fault_party='lab'` ⇒ `delta=0`), `lab_settlement_acts`, `64 KiB` STL стрим, 24ч SLA. |
+| **V3-B3A** (`DDL 0319`, Unit Margin, Supply & ЭДО/УПД) | **✅ DONE (WORKTREE)** | **100%** | `—` | `0319`, `supplyEdo.ts`, `services/supplyEdo/*`, `routes/supplyEdo/*`, `@dental/shared/src/supplyEdo/*`, `waveV3B3` (`4/4 PASS`) | Готово к коммиту L1: потоковый SAX УПД 5.01/5.03, 3-tier матчинг, ROP-прогноз, `visit_unit_economics`, `TaskQueueService` + 1-сек скан имплантата, `check:backend-rot = 0/3489`, `api tsc = 0`. |
+| **V3-B3B** (`DDL 0320`, Implant Passport UDI + Ortho & ст. 32 ЗоЗПП) | **⏳ OPEN** | **0%** | `—` | `—` | Новый выделенный слот `0320` (не конфликтует с `0319`!): GS1 DataMatrix UDI, остеоинтеграционный трекер ISQ, курсы ортодонтии + расчёт возврата по ст. 32 ЗоЗПП. |
+| **V3-B4** (`DDL 0321`, Aggregators, DMS, Corporate B2B, CIS Currency) | **⏳ OPEN** | **0%** | `—` | `—` | Единая шина 6 агрегаторов, `dms_coverage_rules`, `corporate_service_contracts`, мультивалютность СНГ (`RUB/KZT/BYN/UZS/AMD` + `regulatory_profile`). |
+| **V3-B5** (`DDL 0322`, Fleet Control, Open Platform, Restore Drill) | **⏳ OPEN** | **0%** | `—` | `—` | `fleet_nodes`, `Nightly Restore Drill`, `ALLOWED_RELAY_ROUTES` + деплой `apps/cloud-relay`, `organization_api_keys`, `outbound_webhook_*`. |
+| **V3-B6** (`DDL 0323`, PG18 Warehouse, Financial Armor & Fraud) | **⏳ OPEN** | **0%** | `—` | `—` | `analytics_daily_facts`, Cohort LTV, Cashflow 30/60д, 7 правил `clinic_anomaly_alerts`, `Debit/Credit Adjustment Notes`, передача смены с недостачей, авто-сверка терминала Сбер/Т-Банк + СБП. |
+| **SEC-6** (`DDL 0324`, Anti-Exfiltration DLP Shield) | **⏳ OPEN** | **0%** | `—` | `—` | Маскировка телефонов + `[Показать]`, поведенческий `BoundedTtlMap` (`>=45` чужих карт/ч), 2FA + водяной знак на экспорт для `owner`, автовыключение при `solo_doctor`. |
 
-### 2.2. Инструментальная сверка ключевых метрик Frontend (ДО `28.11` → СЕЙЧАС `02.12`)
+### 1.2. Сквозная динамика живых машинных метрик (`28.11 → 02.12 → 03.12 → 04.12.2026`)
 
-| Метрика Frontend (`apps/web/src/**`) | ДО (`28.11.2026`) | СЕЙЧАС (`02.12.2026`, диск) | Дельта | Комментарий |
-|---|---:|---:|---:|---|
-| `useQuery`/`useClinicQuery` + `useMutation` (вне `lib/query/`) | `1` + `1` | **`1` + `1`** (`useTaxDeduction`, `useDocumentStudioSignAndIssue`) | `0` | Фундамент `F1-A` есть, но экраны ещё не переведены |
-| Прямые `fetch(...)` в прод-коде | `920` | **`913`** | `-7` | Ждёт `B2` (`/api/bootstrap`, keyset) + перенос экранов |
-| Вызовы `loadDashboard()` (файлов) | `51` (`29`f) | **`52`** (`30`f) | `+1` | Без изменений до старта миграции 5 Столпов на `useClinicQuery` |
-| Неселективные Zustand `use*Store()` | `79` файлов | **`0` файлов** (в worktree `F1-B`!) | **`-79` (`-100%`)** | 🟠 Не закоммичено в `HEAD`! |
-| Сырые `window.dispatchEvent/addEventListener("dente...")` | `177` (`83`f) | **`6`** (`4`f, в worktree `F1-B`!) | **`-171` (`-96.6%`)** | 🟠 Не закоммичено в `HEAD`! |
-| Модальные хосты (`AppDirectModals`/`AppModalsContainer`/etc.) | `5` хостов + `15` `Standalone*` | **`1` `ModalOrchestrator` + `1` `StandaloneClinicalBundlesHost`** | `-4` хоста | 🟠 В worktree (`ModalOrchestrator.tsx` = `1 239L` — требует нарезки!) |
-| `<GlobalToast />` / `<AppToastPortal>` дубли в активном DOM | `3` (2 одновременно) | **`1` активный** (в 3 взаимоисключающих ветках `main.tsx`) | `-2` дубля | 🟠 Снос из `AppShell`/`AppNavigationShell` в worktree `F1-B` |
-| `ui-purity` 24 zero-tolerance правила | `215` долгов в 7 правилах | **`0 / 24` правил!** | **`-215` (`-100%`)** | ✅ `check:ui-purity` подтверждён |
-| `raw_button_outside_ui_kit` / `raw_table_outside_ui_kit` | `6 227` / `99` | **`6 201`** / **`99`** (`5` файлов импортируют `components/ui`) | `-26` / `0` | `F2-C` фактически на старте (`~0.5%`) |
-| `main.tsx` CSS-импорты / `styles/index.css` `layer(legacy)` | `30` импортов / `0` `layer(legacy)` | **`1` импорт** / **`16` `layer(legacy)`** (`022b36e102`) | `-29` | ✅ `F2-A` в `HEAD` |
-| Всего CSS-файлов / `!important` в `apps/web/src` | `1 286` / `6 060` | **`1 284`** / **`5 992`** | `-2` / `-68` | Реальное сжатие `!important` пойдёт в `F2-C` и `F3` |
-| `components/ui/charts/` внедрение в дашборды (`F9-B`) | `0` файлов | **`0` файлов** (библиотека `F9-A` создана, но не подключена) | `0` | 🔴 Библиотека готова в `HEAD`, внедрение не начато |
-| `apps/web/public/` размер / `docs/proofs/` размер | `474.67 МБ` / `1 636.3 МБ` | **`438.9 МБ`** / **`1 637.41 МБ`** | `-35.8 МБ` / `+1.1 МБ` | Ожидает `F6` и `F7` |
-
-### 2.3. Доказанные полумеры Frontend для Эшелона 0 и Эшелона 1
-1. **`F1-B` полностью завис в worktree (`0%` в `HEAD`) с монолитом `1 239L`:** Огромный, ценнейший пласт (`79 → 0` неселективных Zustand, `177 → 6` сырых событий `dente*`, снос `AppDirectModals`/`AppModalsContainer`, 1 `ModalOrchestrator`) лежит незакоммиченным, а сам `apps/web/src/app/ModalOrchestrator.tsx` раздулся до `1 239` строк (почти в 2.5× выше нормы `200–500L`). Необходимо декомпозировать `ModalOrchestrator.tsx` на 3–4 чистых подмодуля (`<= 400L`), добить последний `StandaloneClinicalBundlesHost.tsx` + `6` сырых `dente*` событий и закоммитить `F1-B`!
-2. **«Библиотеки без потребителей» (`F1-A`, `F2-B`, `F9-A`):** В `098fabbc6c` качественно созданы `lib/query/*`, `components/ui/` (15 примитивов) и `components/ui/charts/` (8 чартов), но на `02.12.2026` их реальное покрытие боевого UI равно: `useClinicQuery` = **`0` экранов**, `ui/charts` = **`0` экранов**, `components/ui` = **`5` файлов (`0.4%` кнопок, `0%` таблиц)**. Главная опасность — остановиться на «созданных примитивах» и не дожать `F2-C` (Срез 1→2→3) и `F9-B`!
-3. **Эшелон 0 Visual Audit Round 2 (`001..008`) + 70-Screen X-Ray:** Прогон `capture_full_audit.mjs --round 2` и расширение `check-ui-xray --all` на все ~70 `SCREEN_TARGETS` ещё не выполнены; в `scripts/smoke-workspace-shell-source.mjs` по-прежнему есть упоминания `FinanceView` (строки `:197,651` — требует проверки после коммита `F1-B`).
+| Метрика / Инспектор | `28.11` | `02.12` (`6efc5d7477`) | `03.12` (`2a1fc4585d`) | **`04.12` (`a8290c3294` + WT)** | Вердикт |
+|---|---:|---:|---:|---:|---|
+| `check:backend-rot` (`22` AST-правила) | `33` | 🔴 `3` FAIL | `0 / 22` (`3 433`f) | **✅ `0 / 22` (`3 479`f)** | Безупречно чисто. |
+| `check:doors` (Single-Door SSOT) | `0` | `0` | `0` | **✅ `0`** | 0 клонов, 0 сирот, 100% мутаций со схемами. |
+| `check:migration-drift` (bilateral) | `196` (1-way) | `198` (1-way) | `216` (2-way) | **✅ `231` табл. / `3 357` кол. / `49` enums (`6` SQL, `0` drift)** | Включает `0315..0319`, 100% двусторонний паритет. |
+| `check:route-factories`: `Query / Mutation / Stream` | `82 / 124 / 780` | `114 / 192 / 913` | `239 / 261 / 718` | **🟡 `301 / 347 / 603`** (`Public=184`, `Webhook=31`, `raw=3` WS) | Прогресс отличный (`Stream` `-310` с `02.12`), но `603` (`41.1%`) ещё в `Stream`. |
+| `check:route-factories`: `selfManaged / pub / withCtx / accessGuard` (`routes/`) | `179 / 651 / 234 / 305` | `15 / 605 / 170 / 259` | `0 / 0 / 0 / 0` | **✅ `0 / 0 / 0 / 0`** | В `routes/**` идеально; вне `routes/` `withTenantCtx` ещё `fan_in=298` (`codebase-memory`). |
+| `check:superuser-bypass` | `112` | `113` | `35` (`20` inRes) | **✅ `14` (`8`f, `0` inResolver)** | Цель `<= 15` выполнена (`public_route_index`). |
+| `openapi:generate --check` | `—` | `—` | 🔴 FAIL | **🔴 FAIL (Exit 1)** | Протухло после `V3-B1`/`V3-B2`/`M5`/`F10-B` — перегенерировать в `V2.9-E` + встроить в CI! |
+| `quality-ratchet --no-tighten` (TOTAL DEBT) | `~8 339` | `~9 936` (v2) | `8 875` | **🟡 `8 727`** (`20 412` тестов, `any=0`, `phantom=0`, `source-grep=0`, `test-env-sniff=0`) | Zero-tolerance = `0`; остаток: `4679 as T`, `769 x!`, `208 as Record`, `338` тихих catch, `2733` в тестах. |
+| `check:ui-purity`: `24` zero-tolerance правил | `215` | `0 / 24` | `0 / 24` | **✅ `0 / 24`** (`8 117` TSX, `1 255` CSS) | Все 24 строгих правила UI-чистоты в нуле. |
+| `check:ui-purity`: `raw_button` / `raw_table` | `6 227` / `99` | `6 201` / `99` | `~1 300` / `0` | **🟡 `1 066` / ✅ `0`** (`inline_style=23`, `admin_secret=41`) | Таблицы **100% закрыты (`0`)**, кнопки сжаты на **`-82.9%`**! |
+| `useClinicQuery`/`useClinicMutation` (файлов Web) | `2` | `2` | `~10` | **✅ `34` файла** (в т.ч. `worktree`) | «Библиотека без потребителей» сломана — Query-слой реально пошёл в боевые экраны! |
 
 ---
 
-*(Разделы 3–6 дописываются инкрементально по мере инструментального аудита Onboarding/Settings, Omni-Migrator и 1 119 файлов worktree...)*
+## Раздел 2. Поволновой Инструментальный Аудит `FRONTEND (F1–F11)` на `2026-12-04`
+
+| Волна | Статус (`04.12.2026`) | % факта | Коммиты (`HEAD`) | Что в `worktree` (`432` Web файла) | Остаток / Риски |
+|---|---|---:|---|---|---|
+| **F1** (`F1-A` Query, `F1-B` ModalOrchestrator, `F1-C` Outbox, `F1-D` Bootstrap/Query migration) | **🟡 CORE DONE (`A/B/C`) + `F1-D` IN WORKTREE** | **~85%** | `098fabbc6c`, `022b36e102`, `6efc5d7477` | `useClinicBootstrapQuery`, `usePatientsQuery`, `useInvoicesQuery`, перевод `PatientsView`, `InvoicesView`, `ScheduleView`, `FinanceView` (`34` файла с `useClinicQuery/Mutation`) | Закоммитить L1 `F1-D` (отдельно от `F3`/`F11-B`), дожать декомпозицию `OfflineSyncGuardModal.tsx` (`>800L`). |
+| **F2** (`F2-A` CSS DAG, `F2-B` UI Kit, `F2-C` Срезы 1–4) | **✅ DONE (Срезы 1–4)** *(хвост `1 066` кнопок)* | **90%** | `022b36e102`, `098fabbc6c` + Срезы `1..4` в `HEAD` | Мелкие доработки в `F3`/`F10-A`/`F11-B` | `raw_table = 0` (`-100%`), `raw_button: 6227 → 1066` (`-82.9%`). Добить оставшиеся `1 066` кнопок, `23` `inline_style` и `41` `clinical_admin_secret_leak` в `F7/F8`. |
+| **F3** (Bundle Diet, Virtualization, `framer-motion` purge) | **🔒 WORKTREE READY (`VisualQA R2 ACCEPT`)** | **~95% (uncommitted)** | `—` | `apps/web/package.json`, виртуализация списков, `docs/proofs/f3-perf-virtual/` | Готово и принято VisualQA R2 — ждёт пофайлового коммита L1! |
+| **F4** (5 Столпов UX, `HotkeyScopeRegistry`, пакетные операции) | **⏳ OPEN** | **~15%** | `f824d1eb86` (`ClinicLaunchWizard` из `S2-B`) | `—` | `HotkeyScopeRegistry`, пакетные операции и чистка остаточных UX-барьеров в 5 Столпах. |
+| **F5** (Ambient Voice & `<DentaAssistantDrawer>`) | **✅ DONE** | **100%** | `e2fc2fa2ce` (`78` файлов + `8/8` PNG ACCEPT) | `—` | 3 среды (`web_browser`/`desktop_native`/`android_capacitor`), Gemini голос, `0` дев-понтов (`8zg`). |
+| **F6** (APK Diet, Capacitor v8, Tablet Chairside, QR PhotoBridge) | **✅ DONE** | **100%** | `121953f7fa`, `0bff19f7a5` (`20` PNG) | `—` | APK `474.67 МБ → 8.81 МБ` (deflate), `public/ 439→1.53 МБ`, `ChairsidePhotoQrBridgeModal`. |
+| **F7 + F8** (Unified `visual-harness.mjs`, 70-Screen E2E, Burn-Down `0`) | **⏳ OPEN** | **~10%** | `843a3ed4de` (6Г тест-чистка) | `scripts/check-ui-xray.mjs`, `dom-xray-probe.mjs` | Глобальная гигиена `scripts/` (`600+` capture-скриптов), `docs/proofs/`, финал 70-screen E2E и `check:ratchet` до целевого минимума. |
+| **F9** (`F9-A` Chart System + `F9-B` 6 графиков) | **✅ DONE** | **100%** | `098fabbc6c`, `6054b4abc8` (`17/17` PNG ACCEPT) | `docs/proofs/f9b2-charts/` (расширение) | 6 графиков внедрены в дашборды, ROMI, воронку куратора и личный экран врача. |
+| **F10** (`F10-A` Visual Craft/Motion, `F10-B` Branding & Showcase) | **🟡 `F10-B ✅ DONE` / `F10-A 🔒 WORKTREE`** | **~90%** | `50b748de8e` (`F10-B`, `10/10` PNG ACCEPT) | `F10-A` (`AuthArtBackground`, `docs/proofs/f10a-motion-craft/`) | `F10-B` в `HEAD`; `F10-A` ждёт разгрузки L1 из `432` файлов worktree. |
+| **F11** (`F11-A` Swiss Print A4, `F11-B/C` Darkroom/Chat/Kanban) | **🟡 `F11-A ✅ DONE` / `F11-B 🔒 WORKTREE`** | **~75%** | `a6141bed2d` (`F11-A`, `6/6` PNG ACCEPT) | `F11-B` (`PricelistStudio*`, `operatorDesk`, `docs/proofs/f11b-*/`) | `F11-A` в `HEAD`; `F11-B` (Darkroom/Chat/Kanban/Pricelist) в worktree. |
+
+---
+
+## Раздел 3. Аудит `ONBOARDING & SETTINGS (S1–S6)` и `OMNI-MIGRATOR (M1–M6)` на `2026-12-04`
+
+### 3.1. Onboarding & Settings (`S1–S6`)
+| Волна | Статус (`04.12.2026`) | % факта | Коммиты (`HEAD`) | Что осталось |
+|---|---|---:|---|---|
+| **S1** (`S1-A` 143 ключа, `S1-B` `DDL 0310` `staff_sessions` + `KeyRing`) | **✅ DONE** | **100%** | `098fabbc6c`, `66b6b9ca18` + `0310` | Полностью закрыто в `HEAD`. |
+| **S2** (`S2-A` Sandbox API, `S2-B` `ClinicLaunchWizard` + 12 туров + `15 git rm`) | **✅ DONE** | **100%** | `2a1fc4585d`, `f824d1eb86` (`12/12` PNG) | Полностью закрыто в `HEAD` (`OnboardingWizardModal` снесён). |
+| **S3** (`S3-A` `SettingsWorkspaceShell` + Поиск + `Ctrl+K` + `9 git rm`) | **✅ DONE** | **100%** | `1df3f00c5e` (`8/8` PNG ACCEPT) | Полностью закрыто в `HEAD`. |
+| **S4** (`S4-A` Домены 1–5 + `6 git rm`, `S4-B` Домены 6–9) | **🟡 `S4-A ✅ DONE`, `S4-B API ✅`, `S4-B UI ⏳`** | **65%** | `258dc43781` (`20/20` PNG), `2a1fc4585d` (`10 testers`) | Открыт `S4-B UI`: Домены 6–9 (Коммуникации/Боты, Оборудование/Рентген, Безопасность/Бэкапы/Данные + встраивание `MigrationWizard 2.0`, Внешний вид/White-Label) + подключение 10 тестеров в UI. |
+| **S5** (`S5-A` Electron 17/17 IPC, `S5-B` Mobile HIG в 9 разделах) | **🟡 `S5-A ✅ DONE`, `S5-B ⏳ OPEN`** | **55%** | `097177414e`, `b0a3415b3b` | `S5-A` закрыт в `HEAD`; `S5-B` (Mobile HIG проверка всех 9 разделов Настроек) идёт сразу после `S4-B UI`. |
+| **S6** (IT-Admin & Pro Console, Branch Clone, 6 E2E) | **⏳ OPEN** | **0%** | `—` | Ждёт закрытия `S4-B UI`; включает консоль `ops/queues`, `diagnostics-bundle`, `KeyRing` ротацию и клонирование филиала поверх `V3-B1`. |
+
+### 3.2. Omni-Migrator (`M1–M6`)
+| Волна | Статус (`04.12.2026`) | % факта | Коммиты (`HEAD`) | Что осталось |
+|---|---|---:|---|---|
+| **M1** (`DDL 0311`, Streaming Core, `D-04..09/14/15` + `D-08` в `V2.9-D`) | **✅ DONE** | **100%** | `66b6b9ca18`, `3d443a3d97`, `f91f2bd2c4` | Все форматы, включая `.7z/.rar/.mdb/.accdb/.docx/.pdf`, закрыты и проверены `55/55 PASS`. |
+| **M2** (16 CRM, FK Graph, 3-Tier LLM, Quiz, Formula Converter) | **✅ DONE** | **100%** | `14c7076c6a`, `6547c804fd` | Полностью в `HEAD`. |
+| **M3** (14 Loaders, Savepoints, Reconcile v2, Delta Cutover, Rollback) | **✅ DONE** | **98%** | `ce851989b8`, `03a86da32f` | Остаточный долг: перевод `withTenantCtx` → `withTenantReadCtx`/`WriteCtx` в `migration/loader/*` и декомпозиция 4 файлов `>1090L` (`V2.9-E`). |
+| **M4** (Electron Local Bridge, DB & Cloud API Connectors + prod драйверы) | **✅ DONE** | **100%** | `bd6372c83e`, `f91f2bd2c4` | `pg`/`tedious`/`node-firebird`/`mysql2`/`sax` в `electron/package.json` и `apps/api/package.json` (`29/29 PASS`). |
+| **M5** (`MigrationWizard 2.0`, SSE, Quarantine, Reconciliation Act) | **🟡 CORE DONE + LEGACY PURGE (`M5-Cleanup`)** | **92%** | `03a86da32f` (`42` файла + `8` PNG ACCEPT) | **Единственный хвост (`V2.9-E`):** физически выполнить `2FP git rm` `35` legacy-файлов (`smartImports*`, `expressImportRoutes.ts`, `SettingsImportsTab.tsx` — всё ещё смонтированы в `routeRegistrar.ts` и `routes/migration.ts`!) + отвязать `bundle*.ts` от `withTenantCtx`. |
+| **M6** (`100K` Bench `37.65s` / `406.7 МБ`, DICOM Ingest, 13 Fixtures) | **✅ DONE** | **100%** | `a6fb6084cb` | Полностью в `HEAD`. |
+
+---
+
+## Раздел 4. Аудит Новых Стратегических Контуров (`H`, `L`, `R`, `V`, `C`, `G`) на `2026-12-04`
+
+| Контур | Закрыто в `HEAD` (`✅`) | Открытая очередь (`⏳`) |
+|---|---|---|
+| **Hardware & Zero-IT (`H1–H6`)** | **`H1+H2`** (`097177414e`, `52` файла: ФФД 1.2 тег 1055, АТОЛ/Штрих-М, рентген-мосты, DICOM C-STORE SCP + MWL, СБП/Сбер) | `H3` (ЧЗ 2D-сканер), `H4` (2-й монитор кресла), `H5` (Zero-IT `.exe` инсталлятор/драйверы), `H6` (Двойной QR-фотомост LAN HTTPS ↔ Cloud Relay) |
+| **MedLegal Shield РФ (`L1–L6`)** | **`L1`** (ПЭП OTP, согласия РФ-каналы, гарантии `409`, КНД 1151156, `126/126 PASS`) | `L2` (ЕГИСЗ Batch FLC + УКЭП Watchdog), `L3` (Претензионный щит/Врачебная комиссия), `L4` (Remote Parent Proxy + Non-Resident), `L5` (Самовыдача КНД 1151156), `L6` (ФРМР/СанПиН/ЭЛН) |
+| **AI Revenue Autopilot (`R1–R6`)** | **`R1`** (`eba5c6b80c`, `39` файлов: Telegram Cockpit, Охотник за планами, Gap-Filler, 1–5★ щит, Missed Call 60s, `180/180 PASS`) | `R2` (SmartChannelResolver Push `#0`), `R3` (Reactivation/Recall AI), `R4` (Pre-STT Spam & Silero VAD Guard), `R5` (Лояльность 2.0: Абонементы, ДР, Пропуски), `R6` (Curator Copilot & ROI) |
+| **Clinical AI Brain & Vision (`V1–V6`)** | **`V1`** (`6547c804fd`, `35` файлов: 152-ФЗ обратимый `AiPrivacySession`, BYOK `KeyRing`, On-Prem SSRF, Vision `bbox`, РФ-адаптеры, `53/53 PASS`) | `V2` (Шумостойкий Ambient Scribe + Offline Dictation Spool), `V3` (Dental Vision ONNX Apache-2.0), `V4` (`1 142` протоколов СОП), `V5` (TeleDentistry КТ-бриф), `V6` (Clinical QA) |
+| **AI Configurator, Skills & MCP (`C1–C4`)** | `—` (архитектура оформлена) | `C1` (`agent_skills` `SKILL.md` + `bundle_files_json` + `agent_rules`), `C2` (`clinic_agent_hooks` + `configuratorTools`), `C3` (MCP Hub `desktop_stdio` + `cloud_remote`), `C4` (`agent_scheduled_tasks`) |
+| **GTM, Website & White-Label (`G1–G4`)** | `—` (архитектура + атлас конкурентов оформлены) | `G1` (Бесплатные White-Label PWA/APK + `clinic_mobile_apps` + Push `#0`), `G2` (`apps/website` Astro + Wheeler Island + `/demo`), `G3` (Self-Service биллинг/лицензии `website_checkout_orders`), `G4` (Рефералка + РФ хостинг/Caddy) |
+
+---
+
+## Раздел 5. Рентген Незакоммиченного Worktree (`467` путей) и Порядок Разгрузки L1
+
+| Кластер worktree (`04.12.2026`) | Файлов | Состав | Рекомендуемый порядок действий Single-Git-Writer L1 |
+|---|---:|---|---|
+| **1. `V3-B3A` (`🔒 IN PROGRESS` на диске)** | `~7` | `0319_v3_b3_unit_margin_supply_and_edo.sql`, `db/schema/supplyEdo.ts`, `db/schema/index.ts`, `drizzle/meta/_journal.json`, `packages/shared/src/supplyEdo/*` | **Не трогать до сдачи слота `Horizon-V3B3`!** После сдачи — отдельный атомарный коммит `V3-B3A` + `openapi:generate`. |
+| **2. `Pricelist Bulk-Adjust` + API Misc** | `10` | `pricelist/*` (`6`f), `proxyDispatcher.ts`, `ReviewCollectionPlugin.ts`, `sampleData/dashboard.ts`, `telephonyCallerLookup.test.ts` | Коммит №1 (маленький чистый API-батч, закрывает хвост `Horizon-B`!). |
+| **3. Frontend Волны (`F3`, `F1-D`, `F10-A`, `F11-B`)** | `432` + `6` папок пруфов | `apps/web/**`, `apps/web/package.json`, `packages/shared/package.json`, `scripts/check-ui-xray.mjs`, `docs/proofs/{f3,f10a,f11b,f9b2}*` | Разгружать строго пофайловыми доменными коммитами по `20–40` файлов: (а) `F3` (виртуализация + bundle diet), (б) `F1-D` (`useClinicQuery` в 5 Столпах), (в) `F10-A` (Motion/Craft), (г) `F11-B` (Darkroom/Chat/Kanban/Pricelist). |
+| **4. Архитектурные чертежи `v2-horizon/`** | `7` + `1` атлас | `v2-horizon/*.md` + `docs/competitive-audit/CRMS_WEBSITES_AND_OFFERS_ATLAS.md` | Коммит после завершения всех 6 слотов конвейера планирования + финальная синхронизация `00_MASTER_EXECUTION_ORDER.md`. |

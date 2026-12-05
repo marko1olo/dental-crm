@@ -1,28 +1,25 @@
 # 🔬 DENTE Dental CRM — Живой Форензик-Аудит Backend (`B1–B8`, `Horizon-B`) & Omni-Migrator (`M1–M6`) и Архитектурная Стратегия `Horizon v3`
 
 > **Метаданные инструментального среза:**
-> - **Дата аудита и ветка:** `2026-12-03`, ветка `main`, `HEAD = 2a1fc4585d` (`feat(api,shared): land Horizon-B bootstrap, ETag catalogs, keyset/409 conflicts, 10 connection testers, and sandbox isolation`) + живой незакоммиченный worktree (**`319` путей** в `git status --porcelain`, из них **`62` файла** в контуре `apps/api` / `packages/shared` / `scripts` — без изменений боевого кода в рамках этого аудита).
-> - **Динамика репозитория (`02.12 → 03.12`):** после прошлого аудита [`01_EXISTING_PLANS_PROGRESS_AUDIT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/01_EXISTING_PLANS_PROGRESS_AUDIT.md) (`HEAD = 6efc5d7477`) в `main` влилось **45+ крупных коммитов** (`0a2539fb89`, `3d443a3d97`, `14c7076c6a`, `6f0f0e8ba8`, `f8737fce53`, `b0a3415b3b`, `a71d031fbe`, `ce851989b8`, `bd6372c83e`, `848aeece42`, `4a4bc00354`, `702350f885`, `236a91c06d`, `f4ba35aff5`, `7c5c88237a`, `e05df1ffe4`, `a6fb6084cb`, `097177414e`, `eba5c6b80c`, `2a1fc4585d`), закрывших ядро волн `B1–B8`, `Horizon-B`, `H1+H2`, `L1`, `R1`, `S1/S2-A/S5-A`, `M1–M4`, `M6` и сквош `ROT-014`.
-> - **Методология (T.A.R.S. 100% честность / 80% скепсис):** каждый вывод подтверждён прямым запуском read-only инспекторов (`check-route-factories.mjs`, `check-backend-rot.mjs`, `check-migration-drift.mjs`, `check-single-doors.mjs`, `quality-ratchet.mjs --no-tighten`, `check-superuser-bypass.mjs`, `generate-openapi.mjs --check`, `smoke-schema-duplicate-ddl.mjs`, `check-fetch-response-guard.mjs`, `check-dynamic-imports.mjs`, `check-encoding.mjs`), структурным графом `codebase-memory` (`103 671` узлов, `325 650` рёбер) и чтением живого кода `[ФАЙЛ:СТРОКА]`.
-> - **Архитектурная оптика:** фиксируются **системные разрывы, структурные полумеры и сквозные инварианты**, влияющие на коммерческую эксплуатацию клиник (4 ГБ ОЗУ / HDD, 152-ФЗ, 54-ФЗ, Multi-Branch SaaS), а не микроскопическая пыль.
+> - **Дата актуального среза и ветка:** `2026-12-04`, ветка `main`, `HEAD = a8290c3294` (`feat(v2.9-c): b2 batch-2 routeFactories, lanNetwork & streamingSnapshotRestorer splits & viewer-session read tx fix`) + живой незакоммиченный worktree (**`467` путей**: `apps/web` = `432`, `apps/api` = `14` [включая активный `V3-B3A` `0319` и `pricelist/bulk-adjust`], `.agents` = `7`, `docs` = `7`, `packages/shared` = `3`, `scripts` = `3`, `other` = `1`). Исторический базовый срез `2026-12-03` (`HEAD = 2a1fc4585d`) сохранён в разборах разрывов для прослеживаемости дельты.
+> - **Динамика репозитория (`02.12 → 03.12 → 04.12`):** в `main` влилось **60+ крупных коммитов**, полностью закрыв **`B1–B8`**, **`Horizon-B`**, **`Horizon-V1`** (`6547c804fd`), **`V2.9-B`** (`6b1ce82745`, `DDL 0316` + `public_route_index` + `57014→504`), **`V2.9-D`** (`f91f2bd2c4`, Portable PG18 + DB-драйверы + `D-08` бинарные экстракторы), **`V2.9-C Batch-1/2`** (`1cacea2afd`, `a8290c3294`), **`M1–M6`** (`03a86da32f` `M5` Core), **`H1+H2`** (`097177414e`), **`L1`**, **`R1`** (`eba5c6b80c`), а также первые две волны **`Horizon v3` Tier 1 — `V3-B1` (`DDL 0317`) и `V3-B2` (`DDL 0318`)** (`cecc8c26af`). На диске в worktree активно строится **`V3-B3A` (`DDL 0319_v3_b3_unit_margin_supply_and_edo.sql`)**.
+> - **Методология (T.A.R.S. 100% честность / 80% скепсис):** каждый вывод подтверждён прямым запуском read-only инспекторов `04.12.2026` (`check-route-factories.mjs`, `check-backend-rot.mjs`, `check-migration-drift.mjs`, `check-single-doors.mjs`, `quality-ratchet.mjs --no-tighten`, `check-superuser-bypass.mjs`, `generate-openapi.mjs --check`), графом `codebase-memory` (`103 671` узлов, `325 650` рёбер) и чтением живого кода `[ФАЙЛ:СТРОКА]`.
+> - **Архитектурная оптика:** фиксируются **системные разрывы, структурные полумеры и сквозные инварианты**, влияющие на коммерческую эксплуатацию клиник РФ и СНГ (4 ГБ ОЗУ / HDD, 152-ФЗ, 54-ФЗ, 323-ФЗ, ст. 32 ЗоЗПП, Multi-Branch SaaS), а не микроскопическая пыль.
 > - **Синхронизированные карты:** [`00_MASTER_EXECUTION_ORDER.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/00_MASTER_EXECUTION_ORDER.md) | [`BACKEND_GLOBAL_AUDIT_AND_ROADMAP.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/BACKEND_GLOBAL_AUDIT_AND_ROADMAP.md) | [`UNIVERSAL_CRM_MIGRATION_AND_SMART_IMPORT_BLUEPRINT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/UNIVERSAL_CRM_MIGRATION_AND_SMART_IMPORT_BLUEPRINT.md) | [`01_EXISTING_PLANS_PROGRESS_AUDIT.md`](file:///C:/Clinic_MVP/dental-crm/.agents/architecture/v2-horizon/01_EXISTING_PLANS_PROGRESS_AUDIT.md).
 
 ---
 
-## Раздел 0. Executive Summary — Беспощадная Сводка (`B1–B8`, `Horizon-B`, `M1–M6`) на `03.12.2026`
+## Раздел 0. Executive Summary — Беспощадная Сводка (`B1–B8`, `V2.9`, `M1–M6`, `V3-B1..B3A`) на `04.12.2026`
 
-За 48 часов серверная и миграционная платформа DENTE совершила **качественный рывок от сырого MVP к зрелому ядру Release 1.0**: все 22 AST-правила `check:backend-rot` выведены в **`0`** (`3 433` файлов), `check:doors` = **`0`**, `check:fetch-response` = **`0`**, `check:dynamic-imports` = **`0`**, `check:encoding` = **`0`** (`19 948` файлов), `withTenantCtx` / `accessGuard` / `permission: "public"` / `tenantTxSelfManaged` в `routes/**` выведены в **`0`**, закрыты `ROT-015` (`0 *_rub` колонок в Drizzle) и `ROT-014` (сквош `303` SQL → `2` файла), заработали `AiPrivacyFirewall`, `OutboundCircuitBreaker`, `sync_change_log`, `Media Vault DR`, `apps/cloud-relay` (`DCR1` `64 KiB`), `DmsClaimsRegistry`, `LicensingService` (Ed25519 Grace), `Horizon-B` (`bootstrap`, `ETag catalogs`, `keyset/409`, `10 testers`) и `100K` бенчмарк мигратора за `37.65s`.
+За 72 часа серверная и миграционная платформа DENTE закрыла **6 из 8 системных разрывов среза `03.12`** прямо в `main`:
+- **✅ Закрыто в `HEAD = a8290c3294`:** `check:backend-rot = 0 / 22` (`3 479` файлов), `check:doors = 0`, `check:migration-drift = 0` (**двусторонний паритет** по `231` таблице / `3 357` колонкам / `49` enum, `6` SQL-файлов `0000`, `0315..0319`!), `check:superuser-bypass = 14` (`0` inResolver — `public_route_index` работает!), `PG 57014 → 504`, `0` `.offset(`, `auditPartitionLifecycle`, `test-env-sniff = 0`, Portable PG18 (`--require-portable-pg18` с `pg_dump.exe`) + реальные npm-драйверы `pg`/`tedious`/`node-firebird`/`mysql2`/`sax` + `D-08` экстракторы (`.7z`/`.rar`/`.mdb`/`.docx`/`.pdf`), нарезка `lanNetwork.ts` и `streamingSnapshotRestorer.ts`, **`Horizon-V1`** (`6547c804fd`), **`M5` Core** (`03a86da32f`), **`V3-B1` (`0317`) и `V3-B2` (`0318`)** (`cecc8c26af`).
+- **⚠️ Реальные оставшиеся разрывы на `04.12.2026` (вынесены в `V2.9-E` и `V3-B3B..B6 + SEC-6`):**
+  1. **`openapi:generate --check` → `EXIT 1`:** OpenAPI 3.1 и `@dental/shared/api-client` снова протухли после коммитов `F10-B`, `M5`, `V3-B1`, `V3-B2` (нужен авто-гейт в `check:ready`!).
+  2. **Остаточный `defineStreamRoute = 603 / 1 466` (`41.1%`) и `withTenantCtx` вне `routes/` (`fan_in = 298`):** в `routes/**` счётчики `check:route-factories = 0`, но в `migration/**`, `db/settings/*`, `ai/copilotActionManager.ts` устаревший write-by-default `withTenantCtx` остаётся 3-м хотспотом всего API (`codebase-memory`), а `DENTE_STRICT_TENANT_DB_TRAP` в `db/client.ts:267` всё ещё отключается при `isAutomatedRun()`.
+  3. **`35` legacy-файлов `smartImports*` / `expressImportRoutes` / `SettingsImportsTab` (`14 441L`):** по-прежнему лежат на диске и смонтированы в `routeRegistrar.ts` и `routes/migration.ts` (хвост `M5-Cleanup` → `V2.9-E`).
+  4. **Незакоммиченные `14` API-файлов в worktree (`467` путей всего):** `V3-B3A` (`0319` на диске, в работе) + `POST /api/pricelist/bulk-adjust` (`6` файлов) + 4 мелких фикса.
 
-**Однако беспощадный инструментальный аудит вскрыл 8 системных «бумажных DONE» и структурных разрывов**, которые необходимо честно зафиксировать и закрыть перед промышленным масштабированием:
-
-1. **DDL-сквош `ROT-014` протащил `32` внесхемные таблицы (`18` мёртвых сирот + `14` неучтённых в Drizzle)** и **`11` лишних enum** прямо в `0000_canonical_baseline.sql` (`265` DDL-таблиц против `213` Drizzle + `18` партиций + `1` `_dente_migrations`), потому что `check:migration-drift` проверяет только одностороннее включение `Drizzle ⊆ DDL`, а не симметрию.
-2. **Коннекторы БД и парсеры `M1`/`M4` собраны без боевых npm-драйверов в поставке (`package.json = null`):** `mssqlConnector` (`tedious`), `firebirdConnector` (`node-firebird`), `mysqlConnector` (`mysql2`) работают в тестах через `executorFactory`/`driverLoader`, но в реальном `.exe`/API на ПК клиники упадут с ошибкой отсутствующего драйвера; форматы `.7z`, `.rar`, `.mdb`/`.accdb`, `.docx`, `.pdf` не реализованы (`accessReader.ts`/`officeExtractors.ts` не существуют).
-3. **Фантомная зависимость `require("sax")` в `commerceMl.ts:73` (`B8`) и протухший OpenAPI 3.1 SDK:** `sax` отсутствует в `apps/api/package.json` (берётся случайно из транзитивных `node_modules` — сломает pruned Electron build!); `node scripts/generate-openapi.mjs --check` **уже падает (Exit 1)** после `Horizon-B` и worktree-правок.
-4. **Недоделанная нормализация `routeFactories` (`B2`) и `withTenantCtx` вне `routes/`:** `718` из `1 428` (`50.3%`!) маршрутов API остаются обёртками `defineStreamRoute` (из них лишь `121` имеет реальный сетевой/файловый I/O, а `403` даже не используют `runReadTx`/`runWriteTx` — теряются автоматический `BEGIN READ ONLY` и Single-TX Idempotency!); при этом вне `routes/**` устаревший `withTenantCtx` (`READ WRITE` по умолчанию) всё ещё является **3-м главным хотспотом всего API (`fan_in = 298` по `codebase-memory`)**!
-5. **`withSuperuserBypass` (`B7`) переупакован, а не устранён:** вместо non-RLS индексной таблицы `public_route_index(token_hash, kind, org_id)` 20 вызовов просто перенесены в один фасад `publicTokenResolver.ts` (`total = 35`: `20 inResolver + 15 outsideResolver`), сохраняя прямые запросы без RLS по тенант-таблицам с ПДн.
-6. **14 441 строка Legacy-импортов (`35` файлов) всё ещё жива и смонтирована в боевом сервере:** `registerSmartImportRoutes` (`routeRegistrar.ts`) и `registerExpressImportRoutes` (`routes/migration.ts`) активны, `SettingsImportsTab.tsx` лежит на диске, а сама волна `M5` (~82% реализована в worktree, включая `file.slice(0, 65536)` и `fetch` SSE-стрим) имеет **`0%` в `HEAD`**, при этом новые сервисы `M5` (`bundleEngine.ts`, `bundleInteractiveService.ts`, `bundleQuarantineService.ts`) продолжают использовать write-by-default `withTenantCtx`.
-7. **Недобитые системные хвосты `B1`/`B6`/`B8`:** PG SQLSTATE `57014` (`query_canceled` от `statement_timeout`) до сих пор не маппится в HTTP `504` (`0` совпадений по API); корневой `package.json:197` и `electron/scripts/stage-desktop-resources.mjs:96` всё ещё завязаны на `@embedded-postgres/windows-x64` (в котором отсутствует `pg_dump.exe`); в `apps/api/src/routes/` остаётся смешанная адресация `/api/v1/*` vs `/api/*` и дублирующиеся маршруты `agentProactiveAndNudgeRoutes.ts`.
-8. **Незакоммиченный worktree из `319` путей (`62` бэкенд/shared/scripts файла):** в нём одновременно смешаны `4` незакоммиченных доменных пласта — **`Horizon-V1` (AI Brain/Vision/BYOK)**, **бэкенд+фронт `M5`**, **`F10-B` (`brandingRoutes.ts`, `publicBudgetShowcaseService.ts`)** и **`POST /api/pricelist/bulk-adjust`** — создавая высокий риск конфликтов и дрейфа OpenAPI/тестов до коммита.
+*(Ниже сохранена подробная таблица `03.12 → 04.12` с фиксацией прогресса по каждой волне.)*
 
 ### 0.1. Сводная матрица реального состояния волн (`28.11 → 02.12 → 03.12.2026`)
 
@@ -249,18 +246,21 @@ flowchart TB
     Core["routeFactories + Single-TX Idempotency + sync_change_log + AiPrivacyFirewall + CloudRelay DCR1"]
   end
 
-  subgraph V3["HORIZON v3 — 6 Платформенных Направлений (DDL 0317..0322)"]
-    B1["V3-B1: Multi-Branch Network & Franchise HQ<br/>Cross-branch EMR + Price Overrides + Inter-Branch Clearing"]
-    B2["V3-B2: B2B Digital Dental Lab Exchange<br/>External Lab Portal + STL/DICOM DCR1 + Acts & Margin Link"]
-    B3["V3-B3: Unit Margin, Smart Supply & ЭДО/УПД<br/>Real Visit Net Profit + Auto-PO + УПД XML/LLM Intake"]
-    B4["V3-B4: Aggregator Hub & DMS Clearinghouse<br/>ProDoctorov/Sber/Yandex/2GIS Slot Lease + e-Guarantees & MEE"]
-    B5["V3-B5: Hybrid Fleet Control & Open Platform<br/>Windows .exe Fleet Telemetry + Canary + Public API v2 / Webhooks"]
-    B6["V3-B6: PG18 Analytics Warehouse & Fraud Engine<br/>Cohort LTV + Cashflow Forecast + Clinic Leakage/Fraud Detector"]
+  subgraph V3["HORIZON v3 — 7 Платформенных Направлений + SEC-6 (DDL 0317..0324)"]
+    B1["V3-B1 (0317 ✅): Multi-Branch Network & Franchise HQ<br/>Cross-branch EMR + Price Overrides + Inter-Branch Clearing"]
+    B2["V3-B2 (0318 ✅): B2B Digital Dental Lab Exchange<br/>External Lab Portal + STL/DICOM DCR1 + Acts & Margin Link"]
+    B3A["V3-B3A (0319 🔒): Unit Margin, Smart Supply & ЭДО/УПД<br/>Real Visit Net Profit + Auto-PO + УПД XML/LLM Intake"]
+    B3B["V3-B3B (0320): Implant Passport UDI + Ortho ЗоЗПП<br/>GS1 DataMatrix + ISQ Tracker + ст. 32 ЗоЗПП Refund Engine"]
+    B4["V3-B4 (0321): Aggregator Hub, DMS, Corporate & CIS<br/>6 Aggregators + Corporate B2B + RUB/KZT/BYN/UZS/AMD"]
+    B5["V3-B5 (0322): Hybrid Fleet, Restore Drill & Open API<br/>Fleet Telemetry + Nightly DR Drill + CloudRelay + Webhooks"]
+    B6["V3-B6 (0323): PG18 Warehouse, Financial Armor & Fraud<br/>Adjustment Notes + Shift Handover + Terminal Z-Report Sync"]
+    SEC6["SEC-6 (0324): Anti-Exfiltration DLP Shield<br/>Phone Masking + >=45 Cards/h Guard + 2FA Watermarked Export"]
   end
 
-  Base --> B1 & B2 & B3 & B4 & B5
-  B1 & B2 & B3 & B4 --> B6
+  Base --> B1 & B2 & B3A & B3B & B4 & B5 & SEC6
+  B1 & B2 & B3A & B3B & B4 --> B6
   B5 -.->|"CloudRelay DCR1 & Fleet Ops"| B1 & B2 & B4
+  SEC6 -.->|"Exfiltration Incidents"| B6
 ```
 
 ---
@@ -368,6 +368,35 @@ CREATE TABLE franchise_network_links (
 - **Часовые пояса филиалов:** сеть с филиалами в Москве (`+03`) и Владивостоке (`+10`) обязана агрегировать дневные Z-отчёты и смены каждого филиала строго в `clinics.timezone`, а консолидированный HQ-отчёт приводить к выбранной HQ-зоне с явной пометкой.
 - **Соло-изоляция (Мандат `8n`):** при `clinics.length <= 1` все маршруты `/api/network/*` остаются доступными для API, но в `/api/bootstrap` флаг `capabilities.hasMultiBranchNetwork = false` — `0px` визуального шума для соло-врача.
 
+#### 6. `[ARCHITECT-ADDITIONS]` Сквозная копеечная математика (`BIGINT`): 3-филиальный клиринг (`0317`) × ЗП врачей (`B3`) × Гарантийные переделки ЗТЛ (`0318`)
+Ниже зафиксирован эталонный боевой расчёт, который обязан проходить 100% интеграционным тестом на PG18 без дрейфа в `1` копейку:
+
+**Эталонный клинический сценарий сети (1 юрлицо / 1 ИНН, 3 филиала `A`, `B`, `C`):**
+- **Шаг 1 (Аванс в Филиале A):** пациент вносит депозит `150 000 ₽` (`15_000_000` коп.) на карту в Филиале `A` (чек 54-ФЗ тег `1214 = 1` «Предоплата 100%», `payments.clinic_id = A`, `cash_operations.clinic_id = A`). Управленческая выручка `A = 0`, кассовый приток `Cash-In(A) = +15_000_000`, обязательство перед пациентом `AdvanceLiability(A) = +15_000_000`.
+- **Шаг 2 (Хирургия в Филиале B):** хирург в Филиале `B` устанавливает имплант на `85 000 ₽` (`8_500_000` коп., списание импланта и BOM со склада `B` по FIFO `1_400_000` коп., `salary_price_kopecks = 8_500_000`, ставка хирурга `2500 bps` = 25%, вычет аренды кресла `chairRentalKop = 0`).
+  - В **1 ACID-транзакции** (`ORDER BY id ASC FOR UPDATE` по балансу пациента и счёту `B`): создаётся `inter_branch_clearing_entries (kind = 'advance_transfer', from_clinic_id = A, to_clinic_id = B, amount_kopecks = 8_500_000, source_legal_inn = target_legal_inn)`.
+  - Пробивается чек 54-ФЗ зачёта аванса (`тег 1214 = 4` «Полный расчёт», способ оплаты «Встречное предоставление / Зачёт аванса», **НЕ** бьёт повторно в физический ящик `"main"` и эквайринг!).
+  - **Разнос по P&L:** `AccruedRevenue(B) = +8_500_000`, `COGS_Materials(B) = -1_400_000`, `Payroll(B, Surgeon) = -2_125_000` (`25%` от `8_500_000`). Остаток депозита у `A` = `6_500_000`.
+- **Шаг 3 (Ортопедия в Филиале C):** ортопед в Филиале `C` фиксирует коронку за `65 000 ₽` (`6_500_000` коп., наряд ЗТЛ `0318` `1_200_000` коп., ставка ортопеда `3000 bps` = 30% от базы после вычета ЗТЛ по IDENT-модели: `(6_500_000 - 1_200_000) * 3000 / 10000 = 1_590_000` коп.).
+  - Клиринг `A → C = 6_500_000` коп. (остаток депозита = `0`).
+  - **Тождество консолидации сети (0% задвоения выручки!):**
+    - `Cash-In`: `A = +15_000_000`, `B = 0`, `C = 0` ⇒ `Consolidated Cash-In = 15_000_000`.
+    - `Inter-Branch Clearing`: `A = -15_000_000`, `B = +8_500_000`, `C = +6_500_000` ⇒ **`Σ Clearing ≡ 0`** (строго элиминируется в `GET /api/network/branches/pnl-consolidated`!).
+    - `Accrued Revenue`: `A = 0`, `B = +8_500_000`, `C = +6_500_000` ⇒ **`Consolidated Revenue = 15_000_000`** (НИКОГДА `30_000_000`!).
+  - **Ветка разных ИНН (Франшиза `A.legal_inn ≠ B.legal_inn`):** constraint `chk_inter_branch_clearing_inn_54fz` аппаратно блокирует `advance_transfer`. API возвращает `422 CrossInnAdvanceTransferForbidden` и запускает легальный 2-шаговый сценарий: чек «Возврат прихода» (аванса) в ООО `A` на `85 000 ₽` + новый приход и чек в ООО `B`.
+
+**Шаг 4 (Гарантийная переделка коронки в Филиале C через 2 месяца — матрица 3 вариантов вины × закрытый период `accounting_periods` × `priorDebtCarryOverKop`):**
+Допустим, исходный месяц ортопедии (`2026-10`) уже **`hard_closed`**, а переделка происходит в `2026-12` (расходники кресла `C` = `150_000` коп., повторный наряд ЗТЛ = `1_200_000` коп.):
+
+| Вариант вины (`lab_order_revisions.fault_party`) | Счёт пациенту | Себестоимость ЗТЛ (`0318`) и материалов | Межфилиальный клиринг (`0317` + `0320`) | Влияние на ЗП врачей (`B3`) и `priorDebtCarryOverKop` |
+|---|---|---|---|---|
+| **1. `lab` (брак ЗТЛ)** | `0 ₽` (гарантия) | `delta_cost_kopecks = 0` (PG `CHECK 0318:175`); в `lab_settlement_acts` возможен `warranty_deduction_kopecks`; материалы `150_000` коп. → накладные Филиала `C` | `0` (хирург и Филиал `B` не затронуты) | **0 удержаний** с врачей; маржа визита `C` помечается `warranty_remake_lab`. |
+| **2. `clinic_doctor` — ошибся ортопед Филиала `C`** | `0 ₽` (гарантия) | Новая ревизия ЗТЛ `1_200_000` + материалы `150_000` = `1_350_000` коп. → COGS Филиала `C` в открытом периоде `2026-12` | `0` (остаётся внутри Филиала `C`) | Прошлая ведомость `2026-10` **не трогается!** В `2026-12` создаётся `payroll_clawback_adjustments` на ортопеда `C` (по политике клиники: доля ЗТЛ/ранее выплаченная премия, с учётом лимита удержаний ТК РФ). Если `netPayoutKop < 0` (напр., `-420_000` коп. после `chairRentalKop`), **запрещено** резать через `Math.max(0, net)` — в кассу уходит `0`, а `priorDebtCarryOverKop = +420_000` переносится в `2027-01`! |
+| **3. `clinic_doctor` — ошибся хирург Филиала `B` (ось импланта), переделывает Филиал `C`** | `0 ₽` (гарантия) | `C` фактически тратит `1_350_000` коп. (ЗТЛ + материалы), но экономическим виновником является Филиал `B` | Создаётся **`inter_branch_clearing_entries (kind = 'warranty_remake_recharge', from_clinic_id = B, to_clinic_id = C, amount_kopecks = 1_350_000)`** (`DDL 0320` расширяет `kind` + `lab_revision_id`!): P&L `C` получает компенсацию `+1_350_000` (не страдает за чужой брак), P&L `B` получает расход `-1_350_000`, а в Консолидированном P&L сети `Σ = -1_350_000` (чистый убыток сети на переделку без задвоения!). | `payroll_clawback_adjustments` вешается на `responsible_doctor_user_id` (хирург `B`) в открытом периоде `2026-12` с тем же жёстким сохранением `priorDebtCarryOverKop`! |
+| **4. `patient` (нарушение режима / смена цвета после примерки)** | Платный доп. счёт в `C` | Стандартная себестоимость нового визита `C` | `0` | Стандартное начисление ЗП ортопеду `C` по `salary_price_kopecks` нового оплаченного счёта. |
+
+- **Инвариант `LedgerIntegrityReconciler` №8 (Сетевое тождество):** для любой организации за любой период `SUM(clearing_out_kopecks) - SUM(clearing_in_kopecks) === 0` (при `status = 'posted'`), а сумма `patient_advances` по всем филиалам сети равна `Σ(payments[advance]) - Σ(payments[advance_offset]) - Σ(payments[advance_refund])` до 1 копейки.
+
 ---
 
 ### Направление 2 (`V3-B2` · DDL `0318`): Digital Dental Lab Exchange & CAD/CAM Portal (B2B-экосистема лабораторий)
@@ -457,7 +486,9 @@ CREATE TABLE lab_settlement_acts (
 
 ---
 
-### Направление 3 (`V3-B3` · DDL `0319`): Real-Time Visit Unit Margin, Smart Supply Chain & ЭДО/УПД Auto-Procurement
+### Направление 3A (`V3-B3A` · DDL `0319` — `✅ DONE` в worktree, готово к коммиту L1): Real-Time Visit Unit Margin, Smart Supply Chain & ЭДО/УПД Auto-Procurement
+
+> **Статус на `05.12.2026`:** Полностью реализовано в worktree (`Horizon-V3B3-UnitMarginSupplyAndEdo`): DDL `0319_v3_b3_unit_margin_supply_and_edo.sql` (`inventory_suppliers`, `supplier_sku_mappings`, `purchase_orders`, `purchase_order_items`, `visit_unit_economics`, `idx_inventory_items_name_trgm`, `FORCE RLS` + `dente_rls_tester`), `db/schema/supplyEdo.ts`, `@dental/shared/src/supplyEdo/*`, сервисы `services/supplyEdo/*`, маршруты `routes/supplyEdo/*`, хуки `TaskQueueService` и `onTenantTxCommit`; `check:migration-drift = 0`, `backupSchemaParity 3/3 PASS` (`218` табл.), `waveV3B3UnitMarginSupplyAndEdo 4/4 PASS`, `api tsc = 0`, `check:backend-rot = 0/3489`. Выделенное клиническое расширение вынесено в смежный слот **`V3-B3B` (`DDL 0320`)**.
 
 #### 1. Бизнес-рычаг и корневая боль
 95% стоматологий знают свою **выручку**, но **НЕ ЗНАЮТ реальную чистую прибыль по каждой услуге, врачу и креслу**! Клиника ставит имплант за 45 000 ₽: −12 000 ₽ сам имплант/абатмент (по реальной цене закупочной партии, а не устаревшей цифре из справочника!), −8 500 ₽ работа техника, −1 125 ₽ эквайринг 2.5%, −2 700 ₽ налог УСН 6%, −11 250 ₽ ЗП врача и ассистента = **9 425 ₽ (маржа 20.9%)**; а если дали скидку 15% + переделали абатмент — клиника **сработала в убыток на дорогом приёме!** Вторая боль — старшая медсестра 4 часа в неделю вручную перебивает 120-строчные накладные поставщиков (УПД) и заказывает расходники «когда композит уже кончился в середине приёма».
@@ -562,7 +593,159 @@ CREATE INDEX idx_visit_unit_econ_org_doctor ON visit_unit_economics (organizatio
 
 ---
 
-### Направление 4 (`V3-B4` · DDL `0320`): Omnichannel Aggregator Hub, Real-Time Online Booking & Automated DMS Clearinghouse
+### Направление 3B (`V3-B3B` · DDL `0320` `[ARCHITECT-ADDITIONS]`): Имплантационный Паспорт (GS1 UDI DataMatrix + Остеоинтеграционный трекер ISQ) и Ортодонтия (Курсы элайнеров/брекетов + Возврат по `ст. 32 ЗоЗПП`)
+
+#### 1. Бизнес-рычаг и корневая боль
+Два самых дорогих и длинных клинических цикла в стоматологии (средний чек `120 000 – 450 000 ₽`, длительность `6–24 месяца`) ломаются в обычных CRM по трём причинам:
+1. **Имплантология — потеря серийников, потеря 2-го этапа и провал рекламаций производителю:** ассистент клеит бумажный стикер от имплантата в бумажную карту (которая теряется), забывает вбить LOT/Serial в ЭМК, через 4 месяца пациент «забывает» прийти на установку коронки (клиника теряет `55%` маржи комплексного лечения!), а при редком отторжении имплантата производитель (`Straumann` / `Osstem` / `Nobel` / `Dentium` / `Anthogyr`) требует точный `(01) GTIN + (10) LOT + (21) Serial + дату установки + рентген` для бесплатной пожизненной замены.
+2. **Ортодонтия — налоговая мина 54-ФЗ (тег 1214/1215) и судебные проигрыши по `ст. 32 ЗоЗПП`:** клиника берёт аванс `240 000 ₽` за курс элайнеров «под ключ» на 18 месяцев, пробивает его как «полный расчёт» в 1-й день (нарушение 54-ФЗ!) или пытается удержать «штраф 30% за расторжение», когда пациент через 5 месяцев уезжает в другой город. По **ст. 16 и ст. 32 Закона РФ «О защите прав потребителей»** любая оговорка о «невозвратном авансе/штрафе» ничтожна — суд взыскивает с клиники возврат + 50% потребительский штраф + неустойку, если у клиники нет документального попозиционного расчёта **фактически понесённых расходов**!
+
+#### 2. Целевая системная архитектура и инварианты
+- **Модуль А: 1-секундный GS1 DataMatrix / UDI сканер + Остеоинтеграционный трекер:**
+  1. **Детерминированный GS1-парсер (`packages/shared/src/clinical/gs1UdiParser.ts`):** разбирает Application Identifiers `(01)` 14-цифровой GTIN, `(17)` срок годности `YYMMDD`, `(10)` номер партии LOT (переменной длины до разделителя `GS` `\x1d` или конца строки), `(21)` серийный номер Serial, `(240)` внутренний артикул. Работает одинаково с USB HID 2D-сканера на ПК и камеры телефона через `ChairsidePhotoQrBridgeModal` (`H6`) — **0 ручного ввода, 0 зашитых брендов в UI (`8zg`)!**
+  2. **1-секундная ACID-операция (`POST /api/clinical/implants/scan-install`, `defineTenantMutation` + `Idempotency-Key`):**
+     - Создаёт запись `patient_implant_passports` (`tooth_fdi`, `gtin`, `lot_number`, `serial_number`, `expires_at`, `diameter_mm`, `length_mm`, `platform_type`, `insertion_torque_ncm`, `primary_isq`, `bone_type` `D1|D2|D3|D4`, `sinus_lift_performed`, `expected_loading_date`).
+     - Автоматически обновляет статус зуба в одонтограмме Wheeler (`implant_healing`), списывает конкретную партию со склада (FEFO + постановка КИЗ в `mdlp_outbox` при наличии маркировки), ставит `recompute_visit_unit_margin` (`V3-B3A`) и регистрирует без-ПДн токен в `public_route_index (kind = 'implant_passport_qr')` для цифрового Паспорта имплантата в PWA пациента!
+  3. **Остеоинтеграционный трекер (`implant_osseointegration_checkpoints`):**
+     - Автоматически рассчитывает контрольное окно нагрузки по анатомии челюсти и плотности кости (`mandible D1/D2` = 10–12 нед., `maxilla D3/D4` = 16–20 нед., `+6–8 нед.` при синус-лифтинге — врач вправе изменить вручную, CTA не `disabled`!).
+     - Планирует 4 вехи: `suture_removal` (7–14д) → `control_xray` (6 нед.) → `isq_healing_abutment` (окно нагрузки: ввод `secondary_isq` для подтверждения стабильности `>= 65 ISQ`) → `prosthetic_handoff` (передача ортопеду). За 14 дней до окна нагрузки при отсутствии записи к ортопеду создаёт мягкий алерт в `proactive_clinical_alerts` + триггер реколла (`R1`/`R3`).
+     - При редком отторжении (`status = 'explanted'`, `explantation_reason`) в 1 действие формирует **Пакет рекламации производителю** (PDF + XML/CSV с GTIN/LOT/Serial, датами, `torque`/`ISQ`, снимком) и связывает с `warranty_claims` без ручного переписывания!
+- **Модуль Б: Ортодонтические курсы (элайнеры/брекеты 12–24 мес.) + Юридический калькулятор возврата по `ст. 32 ЗоЗПП`:**
+  1. **Модель курса (`ortho_treatment_courses` + `ortho_course_milestones`):** хранит тип системы (`aligners | self_ligating_brackets | ligature_brackets | lingual | functional`), план длительности (`planned_months`), число шагов кап (`total_aligner_steps`, `issued_aligner_steps`), стоимость диагностики/3D-сетапа (`diagnostics_setup_kopecks`), себестоимость заказанных аппаратов/кап (`hardware_lab_cost_kopecks`), плановую цену курса (`contract_total_kopecks`) и модель биллинга (`lump_sum_advance | staged_installments | per_activation`).
+  2. **54-ФЗ зачёт аванса (тег `1214 = 1/2 → 4`):** при оплате курса «под ключ» аванс фиксируется на счёте курса (чек «Предоплата 100%»); при закрытии каждой вехи (`diagnostics_completed`, `brackets_bonded`, `aligner_batch_issued`, `monthly_activation`, `retention_installed`) система в 1 клик формирует акт и **чек зачёта аванса** строго на `milestone_recognized_kopecks` — 0 налогового разрыва по НДС/УСН и честное помесячное признание выручки в P&L!
+  3. **Точный `BIGINT` алгоритм расторжения по `ст. 32 ЗоЗПП` (`calculateOrthoZozppTerminationKopecks`):**
+     ```ts
+     // Все суммы строго в целых BIGINT копейках (0 float, 0 "штрафов за отказ"!)
+     const actualIncurredKopecks =
+       course.diagnosticsCompletedKopecks +           // КТ, слепки/скан, 3D ClinCheck план (если подписан)
+       course.manufacturedHardwareKopecks +           // Заказанная брекет-система или фактически произведённые капы (с актом ЗТЛ!)
+       sumCompletedActivationVisitsKopecks +          // Все проведённые и подписанные визиты активации
+       course.deliveredRetentionKopecks;              // Ретейнеры/капы ретенции, если выданы
+
+     // Положительный результат -> возврат пациенту; отрицательный -> обоснованная доплата клинике
+     const refundDueToPatientKopecks = totalPaidByPatientKopecks - actualIncurredKopecks;
+     ```
+     - Система формирует **Акт расчёта фактически понесённых расходов по ст. 32 ЗоЗПП** (печатная форма через `F11-A` Swiss Print Kit A4 со ссылками на даты визитов и номера актов ЗТЛ), инициирует возврат через канонический `refundExecutionEngine` (безнал строго на карту/р/с, не из наличного ящика!) и автоматически создаёт `payroll_clawback_adjustments` по ортодонту, если его ЗП уже была авансово начислена с незакрытой части курса!
+
+#### 3. DDL-схема (`0320_v3_b3b_implant_passport_and_ortho_zozpp.sql`, `FORCE RLS`) и API-контракты
+```sql
+-- 1. Расширение межфилиального клиринга (0317) на переделки ЗТЛ между филиалами
+ALTER TABLE inter_branch_clearing_entries
+  DROP CONSTRAINT IF EXISTS inter_branch_clearing_entries_kind_check;
+ALTER TABLE inter_branch_clearing_entries
+  ADD CONSTRAINT inter_branch_clearing_entries_kind_check
+  CHECK (kind IN ('advance_transfer', 'central_supply_charge', 'royalty_accrual', 'warranty_remake_recharge'));
+ALTER TABLE inter_branch_clearing_entries
+  ADD COLUMN IF NOT EXISTS lab_revision_id UUID REFERENCES lab_order_revisions(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS responsible_doctor_user_id UUID REFERENCES users(id) ON DELETE SET NULL;
+
+-- 2. Имплантационный паспорт (GS1 UDI DataMatrix + Остеоинтеграция)
+CREATE TABLE patient_implant_passports (
+  id UUID PRIMARY KEY DEFAULT uuidv7(),
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  clinic_id UUID NOT NULL REFERENCES clinics(id),
+  patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  visit_id UUID REFERENCES visits(id) ON DELETE SET NULL,
+  surgeon_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  prosthodontist_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  tooth_fdi SMALLINT NOT NULL CHECK (tooth_fdi BETWEEN 11 AND 48),
+  gtin VARCHAR(14) NOT NULL,
+  lot_number TEXT NOT NULL,
+  serial_number TEXT,
+  udi_raw TEXT,
+  manufacturer_name TEXT NOT NULL,
+  model_name TEXT NOT NULL,
+  diameter_mm NUMERIC(4,2),
+  length_mm NUMERIC(4,2),
+  platform_type TEXT,
+  bone_type TEXT CHECK (bone_type IN ('D1', 'D2', 'D3', 'D4')),
+  insertion_torque_ncm SMALLINT CHECK (insertion_torque_ncm BETWEEN 0 AND 120),
+  primary_isq SMALLINT CHECK (primary_isq BETWEEN 1 AND 100),
+  secondary_isq SMALLINT CHECK (secondary_isq BETWEEN 1 AND 100),
+  sinus_lift_performed BOOLEAN NOT NULL DEFAULT false,
+  installed_at DATE NOT NULL,
+  expected_loading_date DATE,
+  loaded_at DATE,
+  status TEXT NOT NULL DEFAULT 'healing' CHECK (status IN ('healing', 'loaded', 'explanted', 'replaced_warranty')),
+  explantation_reason TEXT,
+  manufacturer_claim_ref TEXT,
+  passport_public_token_hash TEXT UNIQUE, -- sync -> public_route_index (kind = 'implant_passport_qr')
+  stock_batch_id UUID REFERENCES stock_batches(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE implant_osseointegration_checkpoints (
+  id UUID PRIMARY KEY DEFAULT uuidv7(),
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  implant_passport_id UUID NOT NULL REFERENCES patient_implant_passports(id) ON DELETE CASCADE,
+  checkpoint_kind TEXT NOT NULL CHECK (checkpoint_kind IN ('suture_removal', 'control_xray', 'isq_healing_abutment', 'prosthetic_handoff', 'annual_followup')),
+  target_date DATE NOT NULL,
+  completed_at TIMESTAMPTZ,
+  measured_isq SMALLINT CHECK (measured_isq BETWEEN 1 AND 100),
+  linked_appointment_id UUID REFERENCES appointments(id) ON DELETE SET NULL,
+  notes TEXT,
+  status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN ('planned', 'completed', 'overdue', 'skipped'))
+);
+
+-- 3. Ортодонтические курсы (элайнеры / брекеты) и ст. 32 ЗоЗПП
+CREATE TABLE ortho_treatment_courses (
+  id UUID PRIMARY KEY DEFAULT uuidv7(),
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  clinic_id UUID NOT NULL REFERENCES clinics(id),
+  patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  orthodontist_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  treatment_plan_id UUID REFERENCES treatment_plans(id) ON DELETE SET NULL,
+  appliance_kind TEXT NOT NULL CHECK (appliance_kind IN ('aligners', 'self_ligating_brackets', 'ligature_brackets', 'lingual', 'functional')),
+  billing_model TEXT NOT NULL CHECK (billing_model IN ('lump_sum_advance', 'staged_installments', 'per_activation')),
+  contract_total_kopecks BIGINT NOT NULL CHECK (contract_total_kopecks >= 0),
+  diagnostics_setup_kopecks BIGINT NOT NULL DEFAULT 0 CHECK (diagnostics_setup_kopecks >= 0),
+  hardware_lab_cost_kopecks BIGINT NOT NULL DEFAULT 0 CHECK (hardware_lab_cost_kopecks >= 0),
+  planned_months SMALLINT NOT NULL DEFAULT 18 CHECK (planned_months BETWEEN 1 AND 72),
+  total_aligner_steps SMALLINT NOT NULL DEFAULT 0 CHECK (total_aligner_steps >= 0),
+  issued_aligner_steps SMALLINT NOT NULL DEFAULT 0 CHECK (issued_aligner_steps >= 0),
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('planned', 'active', 'retention', 'completed', 'terminated_zozpp')),
+  started_at DATE NOT NULL,
+  terminated_at DATE,
+  termination_act_json JSONB, -- иммутабельный снимок расчёта ст. 32 ЗоЗПП!
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE ortho_course_milestones (
+  id UUID PRIMARY KEY DEFAULT uuidv7(),
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  course_id UUID NOT NULL REFERENCES ortho_treatment_courses(id) ON DELETE CASCADE,
+  milestone_no INTEGER NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('diagnostics_3d', 'hardware_manufacture', 'bonding', 'aligner_batch_issue', 'activation_visit', 'debonding', 'retention')),
+  title TEXT NOT NULL,
+  recognized_revenue_kopecks BIGINT NOT NULL DEFAULT 0 CHECK (recognized_revenue_kopecks >= 0),
+  incurred_lab_cost_kopecks BIGINT NOT NULL DEFAULT 0 CHECK (incurred_lab_cost_kopecks >= 0),
+  aligner_steps_from SMALLINT,
+  aligner_steps_to SMALLINT,
+  visit_id UUID REFERENCES visits(id) ON DELETE SET NULL,
+  lab_order_id UUID REFERENCES lab_orders(id) ON DELETE SET NULL,
+  fiscal_advance_offset_receipt_id UUID,
+  status TEXT NOT NULL DEFAULT 'planned' CHECK (status IN ('planned', 'completed', 'cancelled')),
+  completed_at TIMESTAMPTZ,
+  UNIQUE (organization_id, course_id, milestone_no)
+);
+-- + ENABLE & FORCE ROW LEVEL SECURITY + tenant_isolation + GRANT dente_rls_tester + public_route_index триггер на passport_public_token_hash!
+```
+- **API-контракты (`routeFactories.ts`):**
+  - `POST /api/clinical/implants/scan-install` (`defineTenantMutation`, `Idempotency-Key`, парсер GS1 DataMatrix + FEFO + `public_route_index`).
+  - `GET /api/clinical/implants/:patientId/passports` & `PATCH /api/clinical/implants/checkpoints/:id` (`defineTenantQuery`/`defineTenantMutation`).
+  - `GET /api/public/implant-passport/:token` (`definePublicRoute`, чтение через `public_route_index` без `withSuperuserBypass`, 0 утечки телефона/диагнозов!).
+  - `POST /api/ortho/courses`, `POST /api/ortho/courses/:id/milestones/:milestoneId/complete` (авто-зачёт аванса 54-ФЗ), `POST /api/ortho/courses/:id/terminate-zozpp/preview` (`defineTenantQuery` `READ ONLY`) & `POST .../terminate-zozpp/execute` (`defineTenantMutation`, `Idempotency-Key`, иммутабельный акт + возврат + clawback ЗП).
+
+#### 4. Краевые случаи и подводные камни `V3-B3B`
+- **Дублирующий скан одного серийника (2 раза пикнули сканером на коробку):** `UNIQUE (organization_id, gtin, lot_number, serial_number) WHERE serial_number IS NOT NULL AND status <> 'explanted'` + `Idempotency-Key` предотвращают двойное списание одного физического имплантата.
+- **Элайнеры уже напечатаны в ЗТЛ, но пациент их ещё не забрал и расторгает договор:** если наряд `lab_orders` уже в статусе `milling_sintering`/`final_delivered` с подтверждённым актом ЗТЛ (`incurred_lab_cost_kopecks > 0`), эти документально понесённые расходы законно включаются в `actualIncurredKopecks` по ст. 32 ЗоЗПП, а **неизготовленные будущие шаги** (например, 2-й этап коррекции) — строго **исключаются**!
+- **Запрет блокировки врача (`8e`):** ввод `ISQ` и `torque_ncm` опционален — если у хирурга нет Osstell-прибора, поле остаётся `null` (0px шума и 0 `disabled` CTA!).
+
+---
+
+### Направление 4 (`V3-B4` · DDL `0321`): Omnichannel Aggregator Hub, Real-Time Online Booking, Automated DMS Clearinghouse, Corporate B2B & СНГ-Мультивалютность
 
 #### 1. Бизнес-рычаг и корневая боль
 До 40–60% первичных пациентов частных стоматологий РФ приходят через внешние площадки: **ПроДокторов / МедФлекс, Яндекс.Карты, 2ГИС, СберЗдоровье, НаПоправку**, а в среднем/премиум сегменте — через **ДМС (СОГАЗ, АльфаСтрахование, РЕГ, Ингосстрах, ВСК, РЕСО)**. Главные потери клиник: (1) **овербукинг** (пациент записался на Яндекс.Картах на 14:00, а администратор 30 секунд назад отдал это окно по телефону); (2) **потери конверсии** из-за устаревших слотов; (3) **ручной ад с гарантийными письмами ДМС** — администратор переписывает PDF гарантийного письма с почты в карточку, забывает лимит/исключения (напр., «кроме имплантации и эстетики»), врач проводит услугу, а страховая через 45 дней выкатывает отказ по акту МЭЭ!
@@ -581,7 +764,7 @@ CREATE INDEX idx_visit_unit_econ_org_doctor ON visit_unit_economics (organizatio
   - Входящий пайплайн гарантийных писем (IMAP/почтовый вебхук/drag-and-drop PDF/API страховой): извлекает номер полиса, ФИО, срок действия, `limit_kopecks`, список разрешённых/исключённых кодов 804н/МКБ-10 (с локальным подтверждением администратором) → записывает в структурированные `dms_guarantee_letters` + `dms_coverage_rules`.
   - **Мягкая подсказка у кресла (Мандат `8e` — без `disabled` CTA!):** при добавлении услуги в приём пациента с активным ДМС система в реальном времени проверяет остаток лимита и стоп-лист программы страховой и показывает тихий бейдж: *«Остаток по ГП: 14 200 ₽ · Эстетическая реставрация не покрывается программой»* — врач и пациент узнают об этом **ДО** лечения, а не через 45 дней из акта дефектуры МЭЭ!
 
-#### 4. DDL-схема (`0320_v3_b4_aggregators_and_dms_clearinghouse.sql`, `FORCE RLS`) и API-контракты
+#### 4. DDL-схема (`0321_v3_b4_aggregators_dms_corporate_and_cis_currency.sql`, `FORCE RLS`) и API-контракты
 ```sql
 CREATE TABLE booking_channel_connections (
   id UUID PRIMARY KEY DEFAULT uuidv7(),
@@ -647,6 +830,30 @@ CREATE TABLE corporate_contract_members (
   is_active BOOLEAN NOT NULL DEFAULT true,
   UNIQUE (organization_id, contract_id, patient_id)
 );
+
+-- 5. СНГ-мультивалютность (RUB | KZT | BYN | UZS | AMD поверх BIGINT minorUnits) + Регуляторный профиль
+ALTER TABLE organizations
+  ADD COLUMN IF NOT EXISTS currency_code VARCHAR(3) NOT NULL DEFAULT 'RUB'
+    CHECK (currency_code IN ('RUB', 'KZT', 'BYN', 'UZS', 'AMD')),
+  ADD COLUMN IF NOT EXISTS minor_unit_digits SMALLINT NOT NULL DEFAULT 2
+    CHECK (minor_unit_digits IN (0, 2)),
+  ADD COLUMN IF NOT EXISTS display_fraction_digits SMALLINT NOT NULL DEFAULT 2
+    CHECK (display_fraction_digits IN (0, 2)),
+  ADD COLUMN IF NOT EXISTS regulatory_profile TEXT NOT NULL DEFAULT 'rf_323fz'
+    CHECK (regulatory_profile IN ('rf_323fz', 'kz_mz', 'by_mz', 'uz_mz', 'am_mz', 'custom'));
+
+CREATE TABLE currency_exchange_snapshots (
+  id UUID PRIMARY KEY DEFAULT uuidv7(),
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  base_currency VARCHAR(3) NOT NULL CHECK (base_currency IN ('RUB', 'KZT', 'BYN', 'UZS', 'AMD')),
+  quote_currency VARCHAR(3) NOT NULL CHECK (quote_currency IN ('RUB', 'KZT', 'BYN', 'UZS', 'AMD')),
+  rate_micros BIGINT NOT NULL CHECK (rate_micros > 0), -- 1.000000 = 1_000_000 (0 float!)
+  effective_date DATE NOT NULL,
+  source_code TEXT NOT NULL DEFAULT 'manual',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (organization_id, base_currency, quote_currency, effective_date)
+);
+-- + ENABLE & FORCE ROW LEVEL SECURITY + tenant_isolation + GRANT dente_rls_tester!
 ```
 - **API-контракты:**
   - `POST /api/webhooks/booking/:channelCode` (`defineWebhookRoute` с HMAC/signature верификацией, `public_route_index` резолв по `external_clinic_id`, 2-фазный lock без овербукинга).
@@ -657,11 +864,20 @@ CREATE TABLE corporate_contract_members (
 #### 5. Краевые случаи и подводные камни
 - **Дублирование пациентов с агрегаторов:** агрегаторы часто присылают только «Иван + телефон» без фамилии/ДР — использовать `resolvePatientLink` по E.164 телефону с аккуратным флагом `needsProfileCompletion` на ресепшене, не плодя 5 дублей одного человека.
 - **Шторм вебхуков при сбое агрегатора:** строгая дедупликация по `UNIQUE (organization_id, channel_code, external_booking_id)` + `OutboundCircuitBreaker` на обратные status-callback'и.
-- **Готовность к СНГ и мультивалютности (`RUB | KZT | BYN | UZS | AMD` — для миграций с MacDent KZ / DentApp KZ / Cliniccards и экспансии без переписывания ядра):** благодаря хранению 100% финансов в целых `BIGINT minorUnits` (`*Kopecks`), в `organizations` / `clinic_settings_v2` закладываются параметры `currency_code` (дефолт `'RUB'`, форматтеры UI и печати берут символ/делитель из `currency_code` через единый `money.ts`) и `regulatory_profile` (`'rf_323fz' | 'kz_mz' | 'by_mz' | 'custom'`), отключающие специфичные РФ-контроли (`ЕГИСЗ`/`МДЛП`/`КНД 1151156`) при работе клиники в Казахстане, Беларуси или Узбекистане с подключением локальных фискальных/e-health адаптеров через Скиллы и MCP Контура `C1`.
+- **Корпоративная сооплата vs 54-ФЗ (`corporate_service_contracts`):** если договор компании покрывает `7000 bps` (70%), а сотрудник доплачивает `30%`, кассовый чек 54-ФЗ пробивается **строго на долю физлица (`30%`)**, а `70%` списываются с `corporate_service_contracts.deposit_balance_kopecks` (`ORDER BY id ASC FOR UPDATE`) и закрываются ежемесячным безналичным актом B2B без попадания в физический ящик `"main"`!
+- **`[ARCHITECT-ADDITIONS]` Матрица СНГ-мультивалютности (`BIGINT minorUnits`) и `regulatory_profile`:**
+  - **Почему `BIGINT` (`mode: "number"`) безопасен для всех 5 валют СНГ без переписывания `*Kopecks`:** даже в узбекских сумах (самый крупный номинал: тотальная реабилитация `100 000 000 UZS = 10_000_000_000` тийинов при `minor_unit_digits = 2`) число в **`900 000` раз** меньше `Number.MAX_SAFE_INTEGER` (`9_007_199_254_740_991`)!
+  - **Единая таблица локалей в `@dental/shared/src/money.ts` (`formatMinorUnits(amount, currencyCode)`):**
+    - `RUB` (`₽`, `minor=2`, `display=2`, РФ `rf_323fz`: ЕГИСЗ/МДЛП/54-ФЗ ФФД 1.2/КНД 1151156 включены);
+    - `KZT` (`₸`, `minor=2`, `display=0`, Казахстан `kz_mz`: РФ ЕГИСЗ/МДЛП/КНД физически выключены, фискализация через ОФД РК / Webkassa адаптер);
+    - `BYN` (`Br`, `minor=2`, `display=2`, Беларусь `by_mz`: СКНО/СККО адаптер);
+    - `UZS` (`сўм`, `minor=2`, `display=0`, Узбекистан `uz_mz`: Soliq / OFD.uz адаптер);
+    - `AMD` (`֏`, `minor=2`, `display=0`, Армения `am_mz`: ККМ ГНК РА адаптер).
+  - **Запрет смены `currency_code` на лету после первого платежа:** как только в `payments` есть `>= 1` запись, смена `organizations.currency_code` жёстко блокируется (`409 CurrencyImmutableAfterTransactions`), чтобы не смешать сумы и рубли в одном леджере; консолидация мультивалютной франшизы (`HQ RUB` + `Филиал KZ KZT`) выполняется строго через `currency_exchange_snapshots.rate_micros` (целые `BIGINT`, 0 float!).
 
 ---
 
-### Направление 5 (`V3-B5` · DDL `0321`): Enterprise Hybrid Fleet Management, Remote Telemetry & Open Ecosystem Platform (Public API v2 / Webhooks)
+### Направление 5 (`V3-B5` · DDL `0322`): Enterprise Hybrid Fleet Management, `Nightly Restore Drill`, `ALLOWED_RELAY_ROUTES` & Open Ecosystem Platform (Public API v2 / Webhooks)
 
 #### 1. Бизнес-рычаг и корневая боль
 DENTE продаётся в гибридном мире: сотни клиник стоят на **локальных Windows `.exe` ПК** (с локальным PG18, ККТ, визиографами) + растущий облачный SaaS. Когда у DENTE становится 100–1 000+ клиник, ручная техподдержка через AnyDesk убивает юнит-экономику компании: никто не знает, что у клиники №47 в Новосибирске осталось 4 ГБ на диске, 5 дней не проходили бэкапы, зависла очередь МДЛП или упал фискальный накопитель ККТ! Одновременно крупные клиники и сети требуют подключать свои внешние инструменты — **Битрикс24, amoCRM, 1С:Бухгалтерия, коллтрекинг Calltouch/Roistat, PowerBI / Yandex DataLens** — без заказной доработки ядра DENTE под каждого клиента.
@@ -674,14 +890,47 @@ DENTE продаётся в гибридном мире: сотни клиник
 - **Hybrid Fleet Control Plane (Zero-PII Telemetry, 152-ФЗ Compliant):**
   - Каждый локальный сервер клиники раз в 5 минут шлёт компактный подписанный Ed25519 хартбит (`< 2 КБ`, **0 байт ПДн пациентов!**): версия приложения, `migrationHead`, свободное место на диске (МБ), RAM/uptime, счётчики DLQ по 8 очередям, время последнего успешного `DENTETB2` + результат автоматического **Restore Drill Verification**, статус ККТ/ФН (дней до истечения ФН!).
   - **Canary Rollout & Remote Kill-Switch:** управляющий реестр релизов (`canary` 5% → `early_access` 20% → `stable` 100% + `pinned` для корпоративных сетей). При всплеске `update-in-progress.flag` откатов на канарейках автовыпуск автоматически ставится на паузу!
-  - **Production Unified Edge Relay:** вывод устаревшего `deploy/services/cloud-relay/server.js` и деплой `apps/cloud-relay` в РФ-контуре (Caddy + TLS 1.3 + динамический реестр Ed25519 публичных ключей клиник с мгновенным отзывом), с обязательным расширением `ALLOWED_RELAY_ROUTES` (`apps/cloud-relay/src/chunkProtocol.ts`) под мобильный фотомост `/api/photo-bridge/*`, White-Label PWA манифест и WebPush (`/api/portal/*/manifest.webmanifest`, `/api/portal/push/*`), публичные сметы/рассрочки/согласия (`/api/public/budget/*`, `/api/public/consents/*`, `/api/installments/*`), ЗТЛ-обмен (`/api/lab-exchange/*`) и вебхуки Telegram/MAX/VK/агрегаторов.
+  - **Production Unified Edge Relay & Жёсткий контракт `ALLOWED_RELAY_ROUTES` (`apps/cloud-relay/src/chunkProtocol.ts`):** вывод устаревшего `deploy/services/cloud-relay/server.js` и деплой `apps/cloud-relay` в РФ-контуре (Caddy + TLS 1.3 + динамический реестр Ed25519 публичных ключей клиник с мгновенным отзывом). Точный allowlist маршрутов, допускаемых в `DCR1` `64 KiB` потоковый туннель:
+    1. **Мобильный фотомост (`H6`):** `/api/photo-bridge/*` (одноразовый токен из `public_route_index`, потоковая заливка фото/сканов `64 KiB` чанками без OOM).
+    2. **White-Label PWA & Push (`G1`):** `/api/portal/:clinicSlug/manifest.webmanifest`, `/api/portal/push/*`, `/api/portal/*` (строго с `portalToken` / `public_route_index`).
+    3. **Публичные клинические/финансовые ссылки (`L1`/`F10-B`/`V3-B3B`):** `/api/public/booking/*`, `/api/public/budget/*`, `/api/public/consents/*`, `/api/public/implant-passport/*`, `/api/warranty/verify/*`, `/api/installments/*`, `/api/p/:code` (только `GET` форма → `POST` подтверждение, защита от `Link Preview Bot Trap`!).
+    4. **ЗТЛ B2B-обмен (`V3-B2`):** `/api/lab-exchange/partner/*` (потоковый `.stl`/`.ply` CAD `64 KiB`).
+    5. **Входящие вебхуки с крипто-подписью (`R1`/`H2`/`V3-B4`):** `/api/webhooks/{telegram,max,vk,whatsapp,booking,sbp,sber}/*`.
+    6. **Жёсткий DENY по умолчанию:** `/api/system/*`, `/api/settings/*`, `/api/fleet/*`, `/api/accounting/*`, `/api/analytics/fraud-audit/*` **никогда** не проксируются без явного флага клиники `remoteStaffAccessEnabled` + mTLS/Ed25519 + `staffToken` 2FA!
+- **`[ARCHITECT-ADDITIONS]` Автоматический `Nightly Restore Drill` для `DENTETB2` + `Media Vault`:**
+  - Бэкап без проверки восстановления = иллюзия безопасности. Раз в неделю (или по расписанию клиники в `03:30` в `clinics.timezone`, строго при `pool.waitingCount === 0` и `maxBackgroundConcurrency = 1`) воркер `drRestoreDrillWorker.ts` выполняет 6-шаговый прогон:
+    1. Берёт самый свежий файл `DENTETB2` (локальный диск / NAS / S3) и потоково проверяет заголовок + **AEAD `AuthTag`** (0 `readFileSync`!).
+    2. Сверяет `frame.migrationHead` архива с текущей головой `_dente_migrations` и проверяет `schemaBackupRegistry` совместимость колонок.
+    3. Поднимает изолированную временную БД `dente_drill_<shortId>` (или прогон в откатываемой транзакции на чистой схеме) и реально прогоняет `restoreNdjsonSnapshotStreamToPg` с проверкой `0` нарушений FK-DAG (`deferredNullableColumns`) и совпадением `rowCount` по ключевым таблицам (`patients`, `visits`, `payments`, `cash_operations`).
+    4. Проверяет `Media Vault Sync` манифест: валидирует наличие и **SHA-256 контрольные суммы** случайной выборки `5%` (до `25` файлов) DICOM/PDF/фото блобов на резервном хранилище!
+    5. Удаляет временную БД `DROP DATABASE IF EXISTS dente_drill_<shortId>` в `finally` (0 утечек дискового пространства на 250 ГБ HDD!).
+    6. Записывает итог в `dr_restore_drill_runs` (`status: 'passed' | 'failed'`, `auth_tag_ok`, `migration_head_ok`, `fk_dag_ok`, `media_sample_ok`, `duration_ms`), обновляет `fleet_nodes.last_restore_drill_ok` и при `failed` немедленно шлёт критический алерт владельцу в «Настройки → Бэкапы» и Telegram Cockpit!
 - **DENTE Open Platform (Public API v2 + Outbound Webhooks):**
   - **Scoped API Keys (`dnt_live_<prefix>_<secret>`):** хранится только `SHA-256` хэш ключа + гранулярные скоупы (`patients:read`, `schedule:write`, `finance:read`, `analytics:read`, строгий запрет клинических диагнозов без явного флага `emr:read` по 152-ФЗ!) + per-key rate-limit (Token Bucket).
   - **Outbound Webhook Engine:** подписка клиники на доменные события (`appointment.created/status_changed`, `patient.created`, `payment.completed/refunded`, `treatment_plan.approved`, `lead.stage_changed`), генерация событий строго из `onTenantTxCommit` / `sync_change_log`, доставка через `TaskQueueService` + `OutboundCircuitBreaker` с подписью `X-Dente-Signature: sha256=<HMAC>`, экспоненциальными ретраями (`1m, 5m, 30m, 2h, 12h`), защитой от SSRF (`isPrivateBridgeHost` блок на `127.0.0.1`/`169.254.169.254`/`10.0.0.0/8`!) и журналом доставок для отладки интеграторами.
   - **BI Read-Only Export Views:** стабильный версионированный контракт keyset-выгрузки обезличенных финансовых и операционных фактов (`/api/open/v2/bi/facts/*`) для коннекторов PowerBI / Yandex DataLens / Metabase без прямого SQL-доступа к боевой БД клиники!
 
-#### 4. DDL-схема (`0321_v3_b5_fleet_and_open_platform.sql`, `FORCE RLS`) и API-контракты
+#### 4. DDL-схема (`0322_v3_b5_fleet_open_platform_and_restore_drill.sql`, `FORCE RLS`) и API-контракты
 ```sql
+-- 0. Журнал регулярных тренировочных восстановлений DR (Nightly Restore Drill: DENTETB2 + Media Vault)
+CREATE TABLE dr_restore_drill_runs (
+  id UUID PRIMARY KEY DEFAULT uuidv7(),
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  backup_file_name TEXT NOT NULL,
+  backup_migration_head TEXT NOT NULL,
+  auth_tag_verified BOOLEAN NOT NULL DEFAULT false,
+  schema_parity_verified BOOLEAN NOT NULL DEFAULT false,
+  fk_dag_restore_verified BOOLEAN NOT NULL DEFAULT false,
+  media_vault_sampled_count INTEGER NOT NULL DEFAULT 0,
+  media_vault_verified_count INTEGER NOT NULL DEFAULT 0,
+  restored_rows_total BIGINT NOT NULL DEFAULT 0,
+  duration_ms INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL CHECK (status IN ('passed', 'failed')),
+  failure_summary TEXT,
+  executed_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_dr_restore_drill_org_exec ON dr_restore_drill_runs (organization_id, executed_at DESC);
+
 -- 1. Fleet Registry (Control Plane / или локальный статус узла в single-tenant)
 CREATE TABLE fleet_nodes (
   id UUID PRIMARY KEY DEFAULT uuidv7(),
@@ -761,7 +1010,7 @@ CREATE INDEX idx_wh_deliveries_due ON outbound_webhook_deliveries (status, next_
 
 ---
 
-### Направление 6 (`V3-B6` · DDL `0322`): Native PG18 Analytics Warehouse, Predictive Cashflow & Clinic Fraud Detection Engine
+### Направление 6 (`V3-B6` · DDL `0323`): Native PG18 Analytics Warehouse, Финансовая Броня (`Adjustment Notes`, Передача смены, Авто-сверка терминала Сбер/Т-Банк + СБП) & Clinic Fraud Detection Engine
 
 #### 1. Бизнес-рычаг и корневая боль
 Две самые дорогие слепые зоны собственника стоматологической клиники:
@@ -795,8 +1044,25 @@ CREATE INDEX idx_wh_deliveries_due ON outbound_webhook_deliveries (status, next_
     6. **`ledger_drift_detected`:** любое ненулевое расхождение `LedgerIntegrityReconciler` (`>= 1 коп.`).
     7. **`price_override_abuse`:** ручное занижение цены услуги в счёте ниже прайса на `> 20%` без кода акции/скидки.
   - Каждому алерту присваивается `evidence_json` со ссылками на конкретные ID (запись, снимок, лог аудита) и статус разбора (`open → acknowledged_benign | confirmed_incident | resolved`) с обязательным комментарием руководителя — **ноль автоматических обвинений или блокировок работы врачей!**
+- **`[ARCHITECT-ADDITIONS]` Финансовая Броня (`V3-B6` — 3 боевых контура защиты денег на кассе и в закрытых периодах):**
+  1. **Корректировки закрытых `accounting_periods` строго через `Debit/Credit Adjustment Notes` (`accounting_adjustment_notes`):**
+     - В `hard_closed` периоде (`2026-10`) любые `UPDATE`/`DELETE` на `payments`, `patient_invoices`, `cash_operations`, `lab_settlement_acts` навсегда заблокированы.
+     - Любая выявленная ошибка прошлого месяца (ошибочная скидка ДМС, недоучтённый акт ЗТЛ, ретро-возврат, пересчёт налога) проводится **только** созданием иммутабельного корректировочного документа `accounting_adjustment_notes` (`note_kind: 'debit_note' | 'credit_note'`, `target_closed_period_ym: '2026-10'`, `posting_open_period_ym: '2026-12'`, `signed_delta_kopecks BIGINT`, `reference_entity_type`, `reference_entity_id`, `approved_by_user_id` строго `owner`/`director`, запись в WORM `audit_events`).
+     - Выгрузка 1С CommerceML забирает `Adjustment Note` как корректный документ открытого периода `2026-12` (не ломая сданную декларацию!), а P&L поддерживает два честных режима: `accounting_posting` (по дате проводки) и `economic_retro` (с ретро-аллокацией на исходный месяц `target_closed_period_ym`).
+  2. **Передача кассовой смены с недостачей/излишком (`cash_shift_handover_discrepancies`):**
+     - При закрытии/передаче смены между администраторами кассир вводит фактический пересчёт купюр (`counted_cash_kopecks` + опционально `denominations_json`).
+     - Если `delta_kopecks = counted_cash_kopecks - expected_cash_kopecks !== 0`: смена **не блокируется (`8e`)** и Z-отчёт **не подкручивается**! В 1 ACID-транзакции создаётся акт `cash_shift_handover_discrepancies` (`resolution_mode: 'pending_review' | 'writeoff_clinic' | 'staff_liability' | 'found_next_shift'`), а в append-only `cash_operations` пишется компенсирующая проводка (`shift_shortage_adjustment` / `shift_surplus_adjustment`), выравнивающая физический ящик к началу новой смены. При `|delta_kopecks| >= clinic_threshold_kopecks` автоматически поднимается алерт `shift_cash_discrepancy` в `clinic_anomaly_alerts`.
+  3. **Авто-сверка Z-отчёта банковского терминала Сбер/Т-Банк + реестра СБП с `payments` за смену (`acquiring_shift_reconciliations` + `acquiring_reconciliation_items`):**
+     - Решает 3 реальных боевых класса потерь на ресепшене:
+       - **`terminal_only_unrecorded_in_crm`** — *«провели по терминалу Сбер/Т-Банк или СБП, но забыли пробить в CRM»* (пациент числится должником, врач не получил ЗП, кассовый чек 54-ФЗ не пробит — риск штрафа ФНС!);
+       - **`crm_only_missing_on_terminal`** — *«пробили в CRM как оплату картой/СБП, но деньги на терминал не пришли или прошла отмена на пинпаде»* (бесплатное лечение + начисление ЗП с фантомных денег!);
+       - **`amount_mismatch`** — *«на автономном терминале ошиблись нулём: `4 500 ₽` вместо `45 000 ₽`»*!
+     - **Алгоритм 3-уровневого матчинга (строго в `clinics.timezone`, I/O парсинга реестра строго в `defineStreamRoute` вне PG TX!):**
+       1. *Уровень 1 (Точный RRN / SBP ID):* `terminal.rrn === payment.external_rrn` (или `sbp_operation_id`) И `terminal.amount_kopecks === payment.amount_kopecks`.
+       2. *Уровень 2 (Временное окно для автономных пинпадов без интеграции RRN):* жадный/венгерский 1:1 матч по `|terminal.transacted_at - payment.paid_at| <= 180s` + совпадение `amount_kopecks` + совпадение `payment_method` (`card` vs `sbp`).
+       3. *Уровень 3 (Несовпадения и действия):* несопоставленные строки попадают в `acquiring_reconciliation_items` с 1-клик действиями для управляющего («Допровести в CRM + чек коррекции 54-ФЗ» / «Оформить сторно ошибочного платежа»). Если расхождение не разобрано за **24 часа** — автоматический критический алерт `acquiring_zreport_mismatch` в `clinic_anomaly_alerts`!
 
-#### 4. DDL-схема (`0322_v3_b6_analytics_warehouse_and_fraud_engine.sql`, `FORCE RLS`) и API-контракты
+#### 4. DDL-схема (`0323_v3_b6_warehouse_financial_armor_and_fraud.sql`, `FORCE RLS`) и API-контракты
 ```sql
 CREATE TABLE analytics_daily_facts (
   id UUID PRIMARY KEY DEFAULT uuidv7(),
@@ -816,13 +1082,93 @@ CREATE TABLE analytics_daily_facts (
   UNIQUE (organization_id, clinic_id, fact_date, doctor_user_id)
 );
 
+-- Финансовая броня 1: Debit/Credit Adjustment Notes для закрытых accounting_periods
+CREATE TABLE accounting_adjustment_notes (
+  id UUID PRIMARY KEY DEFAULT uuidv7(),
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  clinic_id UUID NOT NULL REFERENCES clinics(id),
+  note_number TEXT NOT NULL,
+  note_kind TEXT NOT NULL CHECK (note_kind IN ('debit_note', 'credit_note')),
+  target_closed_period_ym TEXT NOT NULL CHECK (target_closed_period_ym ~ '^\d{4}-\d{2}$'),
+  posting_open_period_ym TEXT NOT NULL CHECK (posting_open_period_ym ~ '^\d{4}-\d{2}$'),
+  CHECK (posting_open_period_ym > target_closed_period_ym),
+  reference_entity_type TEXT NOT NULL CHECK (reference_entity_type IN ('payment', 'invoice', 'lab_settlement_act', 'payroll_statement', 'dms_registry', 'expense')),
+  reference_entity_id UUID NOT NULL,
+  signed_delta_kopecks BIGINT NOT NULL CHECK (signed_delta_kopecks <> 0),
+  reason_code TEXT NOT NULL,
+  reason_comment TEXT NOT NULL,
+  resulting_cash_operation_id UUID REFERENCES cash_operations(id) ON DELETE RESTRICT,
+  approved_by_user_id UUID NOT NULL REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (organization_id, note_number)
+);
+
+-- Финансовая броня 2: Акт передачи кассовой смены с недостачей / излишком
+CREATE TABLE cash_shift_handover_discrepancies (
+  id UUID PRIMARY KEY DEFAULT uuidv7(),
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  clinic_id UUID NOT NULL REFERENCES clinics(id),
+  cash_shift_id UUID NOT NULL REFERENCES cash_box_shifts(id) ON DELETE RESTRICT,
+  expected_cash_kopecks BIGINT NOT NULL,
+  counted_cash_kopecks BIGINT NOT NULL,
+  delta_kopecks BIGINT NOT NULL CHECK (delta_kopecks = counted_cash_kopecks - expected_cash_kopecks AND delta_kopecks <> 0),
+  denominations_json JSONB,
+  handover_from_user_id UUID NOT NULL REFERENCES users(id),
+  accepted_by_user_id UUID REFERENCES users(id),
+  adjusting_cash_operation_id UUID NOT NULL REFERENCES cash_operations(id) ON DELETE RESTRICT,
+  resolution_mode TEXT NOT NULL DEFAULT 'pending_review' CHECK (resolution_mode IN ('pending_review', 'writeoff_clinic', 'staff_liability', 'found_next_shift')),
+  liable_user_id UUID REFERENCES users(id),
+  resolution_note TEXT,
+  resolved_by_user_id UUID REFERENCES users(id),
+  resolved_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (organization_id, cash_shift_id)
+);
+
+-- Финансовая броня 3: Авто-сверка Z-отчёта терминала Сбер/Т-Банк + реестра СБП с payments
+CREATE TABLE acquiring_shift_reconciliations (
+  id UUID PRIMARY KEY DEFAULT uuidv7(),
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  clinic_id UUID NOT NULL REFERENCES clinics(id),
+  cash_shift_id UUID REFERENCES cash_box_shifts(id) ON DELETE SET NULL,
+  provider_code TEXT NOT NULL CHECK (provider_code IN ('sber_pos', 'tbank_pos', 'sbp_nspk', 'mixed_terminal')),
+  shift_date DATE NOT NULL,
+  terminal_total_kopecks BIGINT NOT NULL DEFAULT 0,
+  crm_total_kopecks BIGINT NOT NULL DEFAULT 0,
+  delta_kopecks BIGINT NOT NULL DEFAULT 0,
+  unmatched_terminal_count INTEGER NOT NULL DEFAULT 0,
+  unmatched_crm_count INTEGER NOT NULL DEFAULT 0,
+  amount_mismatch_count INTEGER NOT NULL DEFAULT 0,
+  source_file_sha256 TEXT,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('matched_clean', 'discrepancies_open', 'resolved')),
+  created_by_user_id UUID REFERENCES users(id),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE acquiring_reconciliation_items (
+  id UUID PRIMARY KEY DEFAULT uuidv7(),
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  reconciliation_id UUID NOT NULL REFERENCES acquiring_shift_reconciliations(id) ON DELETE CASCADE,
+  match_status TEXT NOT NULL CHECK (match_status IN ('matched', 'terminal_only_unrecorded_in_crm', 'crm_only_missing_on_terminal', 'amount_mismatch')),
+  terminal_rrn TEXT,
+  terminal_auth_code TEXT,
+  terminal_amount_kopecks BIGINT,
+  terminal_transacted_at TIMESTAMPTZ,
+  payment_id UUID REFERENCES payments(id) ON DELETE SET NULL,
+  crm_amount_kopecks BIGINT,
+  resolution_action TEXT CHECK (resolution_action IN ('pending', 'recorded_in_crm_with_correction_receipt', 'voided_crm_payment', 'bank_dispute_opened', 'ignored_benign')),
+  resolved_by_user_id UUID REFERENCES users(id),
+  resolved_at TIMESTAMPTZ
+);
+
 CREATE TABLE clinic_anomaly_alerts (
   id UUID PRIMARY KEY DEFAULT uuidv7(),
   organization_id UUID NOT NULL REFERENCES organizations(id),
   clinic_id UUID NOT NULL REFERENCES clinics(id),
   rule_code TEXT NOT NULL CHECK (rule_code IN (
     'ghost_visit_with_clinical_trace','completed_visit_zero_billing','cash_refund_spike',
-    'unattributed_implant_writeoff','off_hours_financial_mutation','ledger_drift_detected','price_override_abuse'
+    'unattributed_implant_writeoff','off_hours_financial_mutation','ledger_drift_detected',
+    'price_override_abuse','shift_cash_discrepancy','acquiring_zreport_mismatch'
   )),
   severity TEXT NOT NULL CHECK (severity IN ('medium','high','critical')),
   estimated_exposure_kopecks BIGINT NOT NULL DEFAULT 0,
@@ -840,11 +1186,15 @@ CREATE TABLE clinic_anomaly_alerts (
   UNIQUE (organization_id, dedupe_key)
 );
 CREATE INDEX idx_anomaly_alerts_org_status ON clinic_anomaly_alerts (organization_id, status, detected_at DESC);
+-- + ENABLE & FORCE ROW LEVEL SECURITY + tenant_isolation + GRANT dente_rls_tester на всех 6 таблицах!
 ```
-- **API-контракты:**
+- **API-контракты (`routeFactories.ts`):**
   - `GET /api/analytics/cohorts/ltv?fromYm=&toYm=&clinicId=` (`defineTenantQuery`, `analytics.pnl`).
   - `GET /api/analytics/cashflow/forecast?horizonDays=30|60&clinicId=` (`defineTenantQuery`, `analytics.pnl`).
   - `GET /api/analytics/fraud-audit/alerts` / `PATCH .../:id/resolve` (`defineTenantQuery`/`defineTenantMutation`, строгое право `analytics.fraud_audit` = только `owner`/`director`!).
+  - `POST /api/accounting/adjustment-notes` (`defineTenantMutation`, `Idempotency-Key`, строго `owner`/`director`, проверяет что `target_closed_period_ym` закрыт, а `posting_open_period_ym` открыт!).
+  - `POST /api/cashbox/shifts/:id/handover-discrepancy` (`defineTenantMutation`, `Idempotency-Key`, append-only `cash_operations`).
+  - `POST /api/cashbox/shifts/:id/acquiring-reconcile` (`defineStreamRoute` для парсинга файла/API Сбер/Т-Банк/СБП вне TX + короткая `runWriteTx` для сохранения результатов матчинга).
 
 #### 5. Краевые случаи и подводные камни
 - **Изоляция учебной песочницы:** все 3 движка (`analytics_daily_facts`, `cashflow/forecast`, `clinic_anomaly_alerts`) обязаны применять `trainingSandboxIsolation.ts` (`is_training_sandbox = false`), иначе тренировочный пациент вызовет ложный антифрод-алерт!
@@ -852,22 +1202,136 @@ CREATE INDEX idx_anomaly_alerts_org_status ON clinic_anomaly_alerts (organizatio
 
 ---
 
-## Раздел 6. Единый Action Plan для Агентов-Исполнителей (Эшелон Дожима `V2.9` + Волны `V3-B1 → V3-B6`)
+### Направление 7 (`SEC-6` · DDL `0324` `[ARCHITECT-ADDITIONS]`): `Anti-Exfiltration DLP Shield` (Защита Базы Пациентов от Увода Персоналом)
 
-### 6.1. Порядок исполнения, зависимости и реестр DDL-слотов (`0316 → 0322`)
+#### 1. Бизнес-рычаг и корневая боль
+Главный коммерческий страх любого владельца частной стоматологии в РФ и СНГ — **кража клиентской базы** (`patients`: телефоны + ФИО + планы лечения + депозиты) увольняющимся администратором, куратором или врачом. Базу уводят тремя способами: (а) массовый экспорт Excel/CSV/PDF; (б) скрейпинг/пролистывание всех карточек пациентов в браузере с фото экрана или скриптом по keyset-API; (в) копирование номеров телефонов из общих таблиц расписания/пациентов. При этом защита **не имеет права мешать врачу на приёме** (`8e`) и **не должна включаться у соло-врача (`8n`)**!
 
-| Очередь | Волна | DDL-слот (строго последовательно!) | Зависимости | Цель, границы файлов и жёсткие машинные DoD-гейты |
+#### 2. Целевая системная архитектура (4 эшелона без тормозов на 4 ГБ ОЗУ / HDD)
+1. **Автовыключатель для `solo_doctor` (Мандат `8n`):** при `clinicMode === 'solo_doctor'` ИЛИ `activeStaffCount <= 1` политика DLP автоматически переходит в `bypass_solo_mode = true` — владелец-врач видит все телефоны открыто, 0 лишних кликов и 0 ложных срабатываний!
+2. **Эшелон 1 — Серверное маскирование телефонов в списках + Аудируемый `[Показать номер]` / Click-to-Call:**
+   - Fastify-хук/сериализатор `dlpPhoneMaskingMiddleware` (включается политикой `dlp_clinic_policies.mask_phones_in_lists = true` для ролей `doctor`, `assistant`, `admin`, `registrar`, `curator`, `network_callcenter`): во всех списочных ответах (`/api/patients`, `/api/leads`, `/api/appointments`, `/api/waitlist`, `/api/recalls`) возвращает `phoneMasked: "+7 (9**) ***-45-67"`, `phoneRevealed: false` (сырой `phone` физически не отправляется в JSON — защита от DevTools Network tab!).
+   - Явное раскрытие `POST /api/patients/:id/reveal-phone` (`defineTenantMutation`, `reason`: `'callback' | 'whatsapp' | 'reception' | 'emergency'`): пишет строку в `dlp_phone_reveal_logs` + WORM `audit_events` и возвращает телефон ровно для 1 пациента (или инициирует звонок через АТС `POST /api/telephony/click-to-call` **вообще без передачи сырых цифр на экран сотрудника!**).
+3. **Эшелон 2 — Поведенческий `BoundedTtlMap` Анти-Скрейпинг (`BehavioralDlpGuard`):**
+   - Легковесный скользящий счётчик в `BoundedTtlMap` (TTL 60 мин, `maxEntries = 10_000`, 0 лишних `INSERT` в PG на каждый клик!) по ключу `${organizationId}:${userId}` отслеживает два вектора:
+     - **Вектор А (Чужие карты вне расписания):** количество уникальных `patientId`, открытых через `GET /api/patients/:id` или `reveal-phone`, которые **НЕ входят** в записи этого врача/смены за `[-7д .. +14д]`. Порог по умолчанию: **`>= 45` чужих карт за 1 час** (настраивается владельцем в `dlp_clinic_policies`).
+     - **Вектор Б (Автоматизированный прогон списка):** `>= 8` последовательных keyset-страниц `/api/patients` за `60 секунд` без поискового фильтра (классический признак парсера/скрипта!).
+   - **Реакция (Мягкий щит, без парализации приёма!):** при срабатывании порога: (1) в PG18 фиксируется `dlp_exfiltration_incidents` (`trigger_kind`, `unique_patients_count`, `sample_patient_ids`, `ip_address`, `user_agent`); (2) владельцу в Telegram Cockpit (`R1`) улетает мгновенный алерт; (3) для этой сессии сотрудника включается мягкий блок (`429 DlpForeignCardLimitReached`) **ТОЛЬКО на просмотр чужих карт и `reveal-phone`**, тогда как **собственные записанные пациенты врача на сегодня остаются полностью доступны** (`8e`)!
+4. **Эшелон 3 — 2FA Step-Up и Водяной Знак PDF на Массовый Экспорт (строго `owner`):**
+   - Любой массовый экспорт базы пациентов / должников / финансовых реестров (`CSV`/`XLSX`/`PDF`/ручной `DENTETB2`) доступен **строго роли `owner`** (даже `admin`/`director` получают `403 OwnerExportOnly`, если владелец явно не выдал разовое одобрение!).
+   - Перед выгрузкой требуется подтверждение `POST /api/security/dlp/export-approvals` (повторный ввод пароля или одноразовый OTP в Telegram владельца → токен `X-Dlp-Export-Approval` с TTL **5 минут** и `single_use = true`).
+   - В любой выгружаемый PDF-реестр (`F11-A` Swiss Print Kit A4) автоматически впечатывается диагональный полупрозрачный водяной знак: **`«Конфиденциально · Выгрузил: Иванов И.И. · 04.12.2026 14:22 (MSK) · IP 192.168.1.12»`** + неизменяемая запись в WORM `audit_events` (`entity_type = 'bulk_export'`, `rows_exported`, `sha256_file`).
+
+#### 3. DDL-схема (`0324_sec6_anti_exfiltration_dlp_shield.sql`, `FORCE RLS`) и API-контракты
+```sql
+CREATE TABLE dlp_clinic_policies (
+  organization_id UUID PRIMARY KEY REFERENCES organizations(id) ON DELETE CASCADE,
+  enabled BOOLEAN NOT NULL DEFAULT true,
+  auto_bypass_solo_doctor BOOLEAN NOT NULL DEFAULT true,
+  mask_phones_in_lists BOOLEAN NOT NULL DEFAULT true,
+  mask_exempt_roles TEXT[] NOT NULL DEFAULT ARRAY['owner']::text[],
+  foreign_cards_hourly_limit INTEGER NOT NULL DEFAULT 45 CHECK (foreign_cards_hourly_limit BETWEEN 10 AND 500),
+  keyset_pages_per_minute_limit INTEGER NOT NULL DEFAULT 8 CHECK (keyset_pages_per_minute_limit BETWEEN 3 AND 60),
+  require_owner_stepup_for_export BOOLEAN NOT NULL DEFAULT true,
+  watermark_pdf_exports BOOLEAN NOT NULL DEFAULT true,
+  notify_owner_telegram BOOLEAN NOT NULL DEFAULT true,
+  updated_by_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE dlp_phone_reveal_logs (
+  id UUID PRIMARY KEY DEFAULT uuidv7(),
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  clinic_id UUID REFERENCES clinics(id) ON DELETE SET NULL,
+  actor_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  patient_id UUID NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+  reason TEXT NOT NULL CHECK (reason IN ('callback', 'whatsapp', 'reception', 'emergency', 'click_to_call')),
+  was_in_actor_schedule BOOLEAN NOT NULL DEFAULT false,
+  ip_address TEXT,
+  revealed_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_dlp_phone_reveal_org_actor_time ON dlp_phone_reveal_logs (organization_id, actor_user_id, revealed_at DESC);
+
+CREATE TABLE dlp_exfiltration_incidents (
+  id UUID PRIMARY KEY DEFAULT uuidv7(),
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  actor_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  trigger_kind TEXT NOT NULL CHECK (trigger_kind IN ('foreign_cards_hourly_spike', 'keyset_scrape_burst', 'phone_reveal_spike', 'unauthorized_export_attempt')),
+  observed_count INTEGER NOT NULL,
+  threshold_value INTEGER NOT NULL,
+  sample_patient_ids UUID[] NOT NULL DEFAULT ARRAY[]::uuid[],
+  soft_blocked_until TIMESTAMPTZ,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'acknowledged_benign', 'confirmed_leak', 'resolved')),
+  resolved_by_user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  resolution_note TEXT,
+  ip_address TEXT,
+  user_agent TEXT,
+  detected_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_dlp_incidents_org_status ON dlp_exfiltration_incidents (organization_id, status, detected_at DESC);
+
+CREATE TABLE dlp_export_approvals (
+  id UUID PRIMARY KEY DEFAULT uuidv7(),
+  organization_id UUID NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  owner_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  export_scope TEXT NOT NULL CHECK (export_scope IN ('patients_csv', 'patients_xlsx', 'patients_pdf', 'finance_registry', 'full_backup_manual')),
+  verification_method TEXT NOT NULL CHECK (verification_method IN ('password_reauth', 'telegram_otp', 'totp')),
+  approval_token_hash TEXT NOT NULL UNIQUE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  consumed_at TIMESTAMPTZ,
+  rows_exported INTEGER,
+  export_sha256 TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+-- + ENABLE & FORCE ROW LEVEL SECURITY + tenant_isolation + GRANT dente_rls_tester на всех 4 таблицах!
+```
+- **API-контракты (`routeFactories.ts`):**
+  - `GET/PUT /api/security/dlp/policy` (`defineTenantQuery`/`defineTenantMutation`, строго `owner`).
+  - `POST /api/patients/:id/reveal-phone` (`defineTenantMutation`, `Idempotency-Key`, пишет `dlp_phone_reveal_logs` + обновляет `BehavioralDlpGuard`).
+  - `POST /api/security/dlp/export-approvals` (`defineTenantMutation`, 2FA/пароль, TTL 5 мин) + `GET/PATCH /api/security/dlp/incidents` (только `owner`).
+
+---
+
+## Раздел 6. Чеклист Финального Закрытия `onRoute` под `FORCE RLS` и Единый Action Plan (`V2.9-E` + `V3-B3A..B6` + `SEC-6`)
+
+### 6.0. `[ARCHITECT-ADDITIONS]` Точный Чеклист Финального Выключения Глобального `onRoute` под `FORCE RLS` + Fail-Fast Трап на Голом `db` Proxy
+
+**Текущий живой статус на `04.12.2026` (`HEAD = a8290c3294`):**
+- В `apps/api/src/serverModules/lifecycleHooks.ts:134-135` глобальный `onRoute` уже **физически отключён**, а в `apps/api/src/db/client.ts:263-305` уже реализован `db` Proxy с `UnscopedTenantDbAccessError` (`UNSCOPED_TENANT_DB_ACCESS`).
+- **НО обнаружены 4 скрытые мины**, которые необходимо дожать в `V2.9-E`, чтобы под `FORCE RLS` **0 маршрутов и 0 фоновых воркеров** никогда не вернули молчаливые `[]` на чтении:
+  1. **Мина №1 (`db/client.ts:267`):** `(!isAutomatedRun() && process.env.DENTE_STRICT_TENANT_DB_TRAP !== "0")` — в автоматических тестах (`node --test`) строгий трап **выключен по умолчанию** и лишь логирует `logger.error`, поэтому новый код без `withTenantReadCtx`/`withTenantWriteCtx` может пройти зелёным в тесте (просто получив `[]`!) и упасть только в production!
+  2. **Мина №2 (`withTenantCtx` `fan_in = 298` вне `routes/`):** в `migration/**`, `db/settings/*`, `ai/copilotActionManager.ts`, `audit.ts` вызовы write-by-default `withTenantCtx` ещё живы.
+  3. **Мина №3 (`defineStreamRoute = 603 / 1 466`):** часть маршрутов остаётся в `defineStreamRoute`, где разработчик может случайно сделать запрос к `db` до вызова `runReadTx`/`runWriteTx` (в тесте словит тихий `[]`, в проде — `500 UNSCOPED_TENANT_DB_ACCESS`).
+  4. **Мина №4 (Атавизм `tenantTxSelfManaged: true` в `core/routeFactories.ts:43`):** после 100% удаления глобального `onRoute` сам флаг `tenantTxSelfManaged` и ручная проверка в старых тестах превращаются в мёртвый атавизм.
+
+**7-шаговый железный чеклист закрытия (DoD для `V2.9-E`):**
+1. **Перевести `DENTE_STRICT_TENANT_DB_TRAP` в безусловный `ON` в CI и test-runner (`db/client.ts:264-270`):** убрать `!isAutomatedRun()`-послабление (разрешать отключение только точечно через `DENTE_STRICT_TENANT_DB_TRAP=0` в единственном тесте самого трапа!), чтобы **каждый** вызов `db.select/insert/update/delete/execute/transaction` вне `tenantAlsStorage` / `transactionStorage` мгновенно падал с `UnscopedTenantDbAccessError` ещё на стадии `node --test`!
+2. **Дожать `withTenantCtx` вне `routes/` (`298 → 0`) и удалить алиас `withTenantCtx` из `apps/api/src/db/rls.ts`:** перевести остаток в `migration/` (`bundle*.ts`, `loader/*.ts`, `runStore.ts`), `db/settings/*`, `db/imaging/*`, `ai/copilotActionManager.ts`, `audit.ts` на явные `withTenantReadCtx` (`BEGIN READ ONLY`) или `withTenantWriteCtx` (`BEGIN READ WRITE`) с пробросом `tx?`.
+3. **Завершить нормализацию `defineStreamRoute` (`603 → <=150`):** оставить `defineStreamRoute` **строго** за маршрутами с реальным сетевым `fetch`/ККТ/DICOM/SSE/multipart I/O; остальные перевести на `defineTenantQuery` (`READ ONLY` + `afterRead`) и `defineTenantMutation` (`READ WRITE` + Single-TX Idempotency). Добавить в `check-route-factories.mjs` правило `stream_route_without_io_or_tx_runner`!
+4. **Интеграционный non-superuser `dente_rls_tester` прогон 100% таблиц:** убедиться в `rlsRouteFactoriesAndPerimeter.test.ts`, что на реальной не-суперпользовательской роли `dente_rls_tester` (без `BYPASSRLS`!) запрос вне контекста: (а) на `db` Proxy бросает `UnscopedTenantDbAccessError` ДО отправки SQL в PG18; (б) на сыром `pg.Client` под `FORCE RLS` возвращает ровно `0` строк для всех `231+` тенант-таблиц (и `0` утечек чужого `organization_id` при подмене токена!).
+5. **Проверка `0` XID на `defineTenantQuery`:** проверить в тесте, что внутри `defineTenantQuery` `SHOW transaction_read_only` === `'on'` и `txid_current_if_assigned()` === `null` (0 нагрузки на `VACUUM`/WAL на 5400 RPM HDD!).
+6. **Верификация 3 оставшихся WS-upgrade маршрутов (`speechLive.ts:627`, `websocket.ts:633,638`):** подтвердить, что внутри WS-хендлеров каждый доступ к БД обёрнут в явный короткий `withTenantReadCtx`/`withTenantWriteCtx` и никогда не держит открытую TX на время жизни WebSocket!
+7. **Удалить мёртвый комментарий/атавизм `onRoute` и обновить `check-route-factories.mjs`:** зафиксировать в `lifecycleHooks.ts` явный запрет на добавление глобальных TX-хуков `onRoute` + включить `npm run openapi:generate -- --check` в `check:ready`.
+
+### 6.1. Порядок исполнения, зависимости и единый бесконфликтный реестр DDL-слотов (`0315 → 0324+`)
+
+> **Важно для Главного Арбитра Синтеза (`00_MASTER_EXECUTION_ORDER.md`):**
+> - Слоты **`0315..0318`** уже физически закоммичены в `HEAD = a8290c3294`.
+> - Слот **`0319`** уже физически создан на диске в worktree (`0319_v3_b3_unit_margin_supply_and_edo.sql`, `🔒 Horizon-V3B3`).
+> - Все новые бэкенд-слоты `Horizon v3` и `SEC-6` сдвинуты строго на **`0320..0324`** (0 коллизий с `0315..0319`!). При интеграции параллельных чертежей (`R2–R6`, `L2–L6`, `C1–C4`, `G1–G4`) их DDL размещаются далее начиная с **`0325+`**, причём Control-Plane SaaS таблицы (`website_checkout_orders`, `b2b_clinic_referrals`) отделяются от тенантной медБД с `FORCE RLS`.
+
+| Очередь | Волна | DDL-слот (0 коллизий!) | Статус (`04.12.2026`) | Цель, границы файлов и жёсткие машинные DoD-гейты |
 |---:|---|---|---|---|
-| **0 (Сначала!)** | **V2.9-A: Worktree Unload & Legacy Purge (`✅ V1 + M5 + V29B в main`, остался legacy cleanup)** | `—` | Закрыть хвосты worktree | 1) Закоммичены `Horizon-V1` (`6547c804fd`), `V2.9-B` (`6b1ce82745`), `M5` Core (`42`f); в очереди `S4-A`, `F10-A/B`, `F3`, `F11-B`, `F1-D`.<br>2) **2FP `git rm` 35 legacy-файлов (`14 441L`):** `routes/smartImports.ts`, `services/imports/smartImports*.ts`, `expressImportRoutes.ts`, `SettingsImportsTab.tsx`, старые парсеры + перевод `bundle*.ts` (`withTenantCtx → withTenantReadCtx/WriteCtx`).<br>3) `sax` уже в `apps/api/package.json` (`V2.9-B`), после `F10B` прогнать `npm run openapi:generate` + `--check` в `check:ready`.<br>**DoD:** `git status` чист, `openapi:generate -- --check` = `EXIT 0`, `check:doors/backend-rot/ratchet` = `0` регрессий. |
-| **1 (P0/P1)** | **V2.9-B (`✅ DONE`, `04.12.2026`, `Horizon-V29B`, `40` файлов): Baseline Cleanup, `public_route_index`, `57014→504`, Keyset, Partition Daemon & API DB Drivers** | **`0316_v29_cleanup_phantom_tables_and_public_route_index.sql`** | Закрыто на `main` | 1) Дроп 30 лишних таблиц + 11 enum + `appointments.source`, регистрация `appointment_action_codes` + `patient_duplicate_decisions`, `FORCE RLS` на 15 legacy-таблицах (`8az`), двусторонний `check:migration-drift = 0` (`216` Drizzle табл., `0` extra).<br>2) `public_route_index` (`security/publicRouteIndex.ts`, `withSuperuserBypass 35 → 14`, `0` inResolver).<br>3) `PG 57014 → HTTP 504`, `4 → 0` `.offset(`, `auditPartitionLifecycle` (`2028q1..q3`), `loadServerEnv` DI (`test-env-sniff 2→0` в API).<br>4) Установлены **`sax`, `@types/sax`, `tedious`, `node-firebird`, `mysql2`** в `apps/api/package.json` (`electron` CJS 6/6 PASS). |
-| **1B (P1)** | **V2.9-D (`✅ DONE`, `04.12.2026`, `Horizon-V29D`, `20` файлов): Portable PG18 (`pg_dump.exe`) & Binary Migration Extractors (`.7z`/`.rar`/`.mdb`/`.docx`/`.pdf`)** | `—` | Закрыто в `main` | Единый SSOT `resolvePg18BinPaths` + `--require-portable-pg18` (`pg_dump.exe`/`pg_restore.exe`, dev `@embedded-postgres` помечен fallback), `electron/package.json` prod драйверы (`pg`/`tedious`/`node-firebird`/`mysql2`/`sax`), `D-08` экстракторы `7zip-bin`/`node-unrar-js`/`mdb-reader`/`mammoth`/`unpdf` (`29/29` Electron + `55/55` migration tests PASS). |
-| **2 (P1)** | **V2.9-C (`✅ Batch-1 1cacea2afd`, `✅ Batch-2 DONE`): B2 Deep Normalization & Monolith Split** | `—` | Закрыто в `main` | **Batch-1 (`1cacea2afd`, `67` файлов):** `71→10` `defineStreamRoute`, `afterRead(fn)` + фикс `TS2314`, `292/292 PASS`. **Batch-2 (`Horizon-V29C2`, `52` файла):** `Query=282→301, Mutation=308→347, Stream=628→603`, разбит `lanNetwork.ts` (`1350L→29L + 3 модуля`) и `streamingSnapshotRestorer.ts` (`1261L→9L + 3 модуля`), `viewer-session` без `INSERT` в `READ ONLY` TX, `313/313` тестов PASS, `audit:dice 200/200`, `api tsc = 0`. *(Остаток `withTenantCtx` в `migration/bundle*.ts` / `communications/**` / `copilotActionManager` + снос 35 legacy `smartImports*` вынесен в `V2.9-E / M5-Cleanup`.)* |
-| **3 (v3 Tier 1)** | **`V3-B1` (`✅ DONE`, `04.12.2026`, `Horizon-V3B1`, `29` файлов): Multi-Branch Network & Franchise HQ** | **`0317_v3_b1_multi_branch_hq_and_clearing.sql`** | Закрыто в `main` | Филиальные оверрайды (`COALESCE`), межфилиальный клиринг (54-ФЗ щит ИНН), 2-фазные FEFO-перемещения, единый колл-центр `network_callcenter`, P&L сети + `hasMultiBranchNetwork` (`8n`). **DoD:** `7/7` PG18 6G PASS, `0` drift, `drizzle_for_update 3→0`. |
-| **4 (v3 Tier 1)** | **`V3-B2` (`✅ DONE`, `04.12.2026`, `Horizon-V3B2`, `21` файл): Digital Dental Lab Exchange & CAD/CAM** | **`0318_v3_b2_dental_lab_b2b_exchange.sql`** | Закрыто в `main` | Партнёры ЗТЛ, `lab_partner_access_tokens` в `public_route_index`, ревизии (`remake_warranty`/`fault_party='lab'` ⇒ `delta=0`), потоковый `64 KiB` STL стрим `<15 МБ`, 152-ФЗ обезличивание, `lab_settlement_acts` + 24ч SLA. **DoD:** `5/5` PG18 PASS, `213` табл. `backupSchemaParity`, `check:backend-rot = 0`. |
-| **5 (v3 Tier 1)** | **`V3-B3` (`🔒 IN PROGRESS` `Horizon-V3B3`): Unit Margin, Smart Supply & ЭДО/УПД** | **`0319_v3_b3_unit_margin_supply_and_edo.sql`** | После `V3-B2` (`0318` в `main`) | `visit_unit_economics` (Event-Driven Materializer через `TaskQueueService`), **1-сек контур сканирования имплантата** (`DataMatrix/UDI → ЭМК + Wheeler + списание FEFO/МДЛП + маржа визита + Паспорт имплантата в PWA`), поставщики + `supplier_sku_mappings` (`pack_multiplier`), автопрогноз ROP + `purchase_orders`, потоковый SAX-импорт ФНС УПД XML + Zero-PII LLM-матчер. **DoD:** тест схождения маржи визита до копейки с учётом эквайринга/СНО/BOM/ЗТЛ/ЗП, тест реального XML УПД 5.03. |
-| **6 (v3 Tier 2)** | **`V3-B4`: Aggregator Hub, DMS & Corporate B2B** | **`0320_v3_b4_aggregators_and_dms_clearinghouse.sql`** | После `V3-B1` (единый колл-центр/слоты) | Шина `BookingChannelAdapter` (ПроДокторов/Сбер/НаПоправку/Яндекс/2ГИС), дельта-публикация слотов по `sync_change_log`, 2-фазный lock без овербукинга, парсер ГП ДМС + `dms_coverage_rules` + мягкая подсказка у кресла, **прямые B2B-договоры предприятий (`corporate_service_contracts`)**. **DoD:** конкурентный стресс-тест 10 параллельных вебхуков на 1 слот → ровно 1 `201`, 9 `409`; тест сооплаты по корпоративному лимиту; 0 `disabled` CTA у кресла. |
-| **7 (v3 Tier 2)** | **`V3-B5`: Hybrid Fleet Control & Open Platform** | **`0321_v3_b5_fleet_and_open_platform.sql`** | После `0316` (параллельно `V3-B4`) | Fleet Control Plane (Zero-PII хартбиты, канареечные релизы, контроль ФН/диска/restore-drill), деплой `apps/cloud-relay` в `deploy/` + расширение `ALLOWED_RELAY_ROUTES` + снос старого `deploy/services/cloud-relay/server.js`, `organization_api_keys`, `outbound_webhook_*` с HMAC + SSRF-щитом + `medicalSecrecyWarden`. **DoD:** тест SSRF-блокировки `169.254.169.254`/`127.0.0.1`, тест 323-ФЗ вырезания диагнозов из вебхуков, canary pause, тест туннеля `/api/photo-bridge` через `DCR1`. |
-| **8 (v3 Tier 3)** | **`V3-B6`: PG18 Warehouse, Cashflow & Fraud Engine** | **`0322_v3_b6_analytics_warehouse_and_fraud_engine.sql`** | После `V3-B1`, `V3-B3`, `V3-B4` | `analytics_daily_facts`, Cohort LTV (выручка + чистая маржа), 30/60д прогноз Cashflow, 7-правильный `clinic_anomaly_alerts` (строго право `analytics.fraud_audit` для `owner`/`director`, 0 утечек в общий чат/песочницу). **DoD:** `< 20 мс` на 5-летнем синтетическом объёме, 7/7 перекрёстных антифрод-сценариев на живом PG18, `is_training_sandbox = false`. |
+| **0** | **`V2.9-B`, `V2.9-C (Batch-1+2)`, `V2.9-D`, `M5 Core`** | **`0316`** (`HEAD`) | **✅ DONE (`6b1ce82745`, `f91f2bd2c4`, `1cacea2afd`, `a8290c3294`, `03a86da32f`)** | Закрыто в `HEAD`: bilateral drift `0`, `public_route_index` (`superuserBypass 35→14`), `57014→504`, `0 .offset(`, Portable PG18 + prod DB драйверы + `D-08` экстракторы, `lanNetwork`/`streamingSnapshotRestorer` разбиты, `MigrationWizard 2.0`. |
+| **1 (Сейчас!)** | **`V2.9-E`: Final Legacy Purge, OpenAPI Gate, `onRoute`/Trap Lock & `withTenantCtx → 0`** | `—` | **⏳ NEXT (P0/P1)** | 1) Закоммитить `pricelist/bulk-adjust` + 4 API misc из worktree.<br>2) **2FP `git rm` 35 legacy-файлов (`14 441L`):** `smartImports*`, `expressImportRoutes.ts`, `SettingsImportsTab.tsx` + снять `withTenantCtx` (`298 → 0`) в `migration/`/`db/`/`ai/`.<br>3) Включить `DENTE_STRICT_TENANT_DB_TRAP=1` в тестах (`db/client.ts:267`) по 7-шаговому чеклисту `§6.0`.<br>4) Прогнать `npm run openapi:generate` и встроить `--check` в `check:ready`.<br>**DoD:** `openapi:generate -- --check = EXIT 0`, `withTenantCtx = 0` по всему `apps/api/src`, `dente_rls_tester` 100% PASS. |
+| **2 (v3 T1)** | **`V3-B1`: Multi-Branch HQ & Inter-Branch Clearing** | **`0317`** (`HEAD`) | **✅ DONE (`cecc8c26af`)** | В `HEAD` (`29` файлов, `7/7` PG18 PASS). Расширение `warranty_remake_recharge` для 3-филиального кейса (`§5.1.6`) идёт в `0320`. |
+| **3 (v3 T1)** | **`V3-B2`: Digital Dental Lab B2B Exchange** | **`0318`** (`HEAD`) | **✅ DONE (`cecc8c26af`)** | В `HEAD` (`21` файл, `5/5` PG18 PASS, `public_route_index`, `64 KiB` STL стрим). |
+| **4 (v3 T1)** | **`V3-B3A`: Real-Time Visit Unit Margin, Smart Supply & ЭДО/УПД** | **`0319`** (`WORKTREE`) | **🔒 IN PROGRESS (`Horizon-V3B3`)** | Уже на диске: `0319_v3_b3_unit_margin_supply_and_edo.sql` + `supplyEdo.ts` (`inventory_suppliers`, `supplier_sku_mappings`, `purchase_orders`, `purchase_order_items`, `visit_unit_economics`, `idx_inventory_items_name_trgm`). **DoD:** схождение маржи визита до копейки + SAX УПД 5.03 + `openapi:generate`. |
+| **5 (v3 T1)** | **`V3-B3B`: Implant Passport (GS1 UDI + ISQ Tracker), Orthodontics & `ст. 32 ЗоЗПП`, 3-Branch Remake Clearing** | **`0320_v3_b3b_implant_passport_and_ortho_zozpp.sql`** | **⏳ OPEN** | `patient_implant_passports` (`public_route_index` QR), `implant_osseointegration_checkpoints`, `ortho_treatment_courses`, `ortho_course_milestones`, `calculateOrthoZozppTerminationKopecks` (`BIGINT`), `warranty_remake_recharge` в `inter_branch_clearing_entries`. **DoD:** PG18 тест 3-филиального сценария А→Б→В + переделка + `priorDebtCarryOverKop`, тест GS1 DataMatrix + дубль серийника, тест расторжения элайнеров по ст. 32 ЗоЗПП. |
+| **6 (v3 T2)** | **`V3-B4`: Aggregator Hub, DMS Clearinghouse, Corporate B2B & СНГ-Мультивалютность** | **`0321_v3_b4_aggregators_dms_corporate_and_cis_currency.sql`** | **⏳ OPEN** | 6 агрегаторов (`BookingChannelAdapter` + 2-фазный lock), `dms_coverage_rules`, `corporate_service_contracts` (сооплата без 54-ФЗ на B2B долю), `RUB/KZT/BYN/UZS/AMD` (`BIGINT minorUnits` + `regulatory_profile` + `currency_exchange_snapshots`). **DoD:** 10 параллельных вебхуков → `1 × 201 + 9 × 409`, тест `UZS`/`KZT` форматирования и `409 CurrencyImmutableAfterTransactions`. |
+| **7 (v3 T2)** | **`V3-B5`: Hybrid Fleet Control, `Nightly Restore Drill`, `ALLOWED_RELAY_ROUTES` & Open Platform** | **`0322_v3_b5_fleet_open_platform_and_restore_drill.sql`** | **⏳ OPEN** | `fleet_nodes`, `dr_restore_drill_runs` (`DENTETB2` AEAD + FK-DAG + 5% SHA-256 Media Vault), деплой `apps/cloud-relay` + полный `ALLOWED_RELAY_ROUTES`, `organization_api_keys`, `outbound_webhook_*` (HMAC + SSRF + `medicalSecrecyWarden`). **DoD:** живой прогон `drRestoreDrillWorker`, тест SSRF `169.254.169.254`, тест 323-ФЗ вырезания диагнозов, туннель `/api/photo-bridge` через `DCR1`. |
+| **8 (v3 T3)** | **`V3-B6`: PG18 Warehouse, Финансовая Броня (`Adjustment Notes`, Передача смены, Авто-сверка терминала) & Fraud Engine** | **`0323_v3_b6_warehouse_financial_armor_and_fraud.sql`** | **⏳ OPEN** | `analytics_daily_facts`, Cohort LTV, Cashflow 30/60д, `accounting_adjustment_notes` (закрытые периоды без мутации!), `cash_shift_handover_discrepancies` (append-only выравнивание), `acquiring_shift_reconciliations` + `items` (Сбер/Т-Банк/СБП 3-уровневый матчинг), 9 правил `clinic_anomaly_alerts`. **DoD:** `<20 мс` 5-летние агрегаты, тест `Adjustment Note` на `hard_closed`, тест 4-way сверки терминала (`terminal_only`/`crm_only`/`amount_mismatch`), `is_training_sandbox = false`. |
+| **9 (SecOps)** | **`SEC-6`: Anti-Exfiltration DLP Shield** | **`0324_sec6_anti_exfiltration_dlp_shield.sql`** | **⏳ OPEN** | `dlp_clinic_policies`, `dlp_phone_reveal_logs`, `dlp_exfiltration_incidents`, `dlp_export_approvals`: маскировка телефонов + `[Показать]`/Click-to-Call, `BoundedTtlMap` анти-скрейпинг (`>=45` чужих карт/ч, `>=8` страниц/60с → мягкий блок без блокировки своих пациентов!), 2FA + PDF водяной знак для `owner`, автовыключение при `solo_doctor`. **DoD:** тест маскировки в JSON, тест `45`-й чужой карты (`429`) при свободном доступе к своему пациенту, тест `solo_doctor` bypass, тест 2FA-токена экспорта. |
 
 ---
 

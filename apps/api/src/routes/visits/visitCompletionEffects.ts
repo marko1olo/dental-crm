@@ -10,6 +10,7 @@ import { appointments } from "../../db/schema.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { TelegramPostOpCarePipeline } from "../../services/telegram/TelegramPostOpCarePipeline.js";
 import { syncRecallOnVisitCompleted } from "../../services/patients/recallSyncService.js";
+import { enqueueVisitUnitMarginRecompute } from "../../services/supplyEdo/unitEconomicsMaterializer.js";
 import { executeAutoBomWriteoff } from "../../services/treatmentConsumables/autoBomWriteoffService.js";
 
 export interface VisitCompletionPayload {
@@ -92,6 +93,7 @@ export async function executeVisitCompletionSideEffects({
 			}
 
 			onTenantTxCommit(() => {
+				void enqueueVisitUnitMarginRecompute(orgId, visit.id, "visit_completed");
 				void runDetachedInTenantCtx(orgId, async () => {
 					await syncRecallOnVisitCompleted(orgId, visit.id);
 				}).catch((err) => {

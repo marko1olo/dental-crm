@@ -34,3 +34,4 @@ export * from "./dmsClaimsRegistry.js";
 export * from "./licensing.js";
 export * from "./network.js";
 export * from "./labExchange.js";
+export * from "./supplyEdo.js";

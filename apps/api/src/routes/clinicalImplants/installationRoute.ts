@@ -18,6 +18,7 @@ import {
 	visits,
 	warrantyCertificates,
 } from "../../db/schema.js";
+import { enqueueVisitUnitMarginRecompute } from "../../services/supplyEdo/unitEconomicsMaterializer.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import { deductConsumables } from "./deductConsumables.js";
 import { deductImplantScrew } from "./deductImplantScrew.js";
@@ -638,6 +639,13 @@ export function registerInstallationRoute(app: FastifyInstance) {
 			};
 
 			onTenantTxCommit(() => {
+				if (targetVisitId) {
+					void enqueueVisitUnitMarginRecompute(
+						orgId,
+						targetVisitId,
+						`implant_installed:${firstInstallationRecord?.id ?? ""}`,
+					);
+				}
 				wsBroker.broadcastToOrganization(orgId, {
 					type: "UPDATE_IMPLANT_RECORD",
 					payload: {
