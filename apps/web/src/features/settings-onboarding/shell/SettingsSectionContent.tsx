@@ -1,28 +1,23 @@
 import React from "react";
 import type { SettingDefinition, SettingScopeType, SettingsSectionId } from "@dental/shared/settings";
-import { AuditLogsPanel } from "../../../AuditLogsPanel";
 import { ErrorBoundary } from "../../../components/ErrorBoundary";
-import { HardwareSettingsTab } from "../../../components/settings/HardwareSettingsTab";
-import { MigrationWizard } from "../../../components/settings/MigrationWizard";
-import { OfflineBackupVaultPanel } from "../../../components/settings/OfflineBackupVaultPanel";
-import { SettingsAiTab } from "../../../components/settings/SettingsAiTab";
-import { SettingsAuditTab } from "../../../components/settings/SettingsAuditTab";
-import { SettingsBpmnTab } from "../../../components/settings/SettingsBpmnTab";
-import { SettingsMarketingTab } from "../../../components/settings/SettingsMarketingTab";
-import { SettingsMessengersTab } from "../../../components/settings/SettingsMessengersTab";
 import { SettingsSourcesTab } from "../../../components/settings/SettingsSourcesTab";
-import { AdminCadenceCard } from "../../../components/settings/admin/AdminCadenceCard";
-import { MedflexSettingsTab } from "../../../components/settings/integrations/MedflexSettingsTab";
 import { DenteCard, DenteSegmented } from "../../../components/ui/index.js";
+import { isPlainRecord } from "../../../lib/apiResponseHandler.js";
 import type {
 	SettingsViewFeatureFlags,
 	SettingsViewLogicBag,
 } from "../../../views/settingsView/types.js";
+import { AiAndVoiceSection } from "../sections/ai/AiAndVoiceSection.js";
 import { ClinicAndBranchesSection } from "../sections/clinic/ClinicAndBranchesSection.js";
 import { ClinicalSection } from "../sections/clinical/ClinicalSection.js";
+import { DataBackupAuditSection } from "../sections/data/DataBackupAuditSection.js";
 import { FinanceAndCashboxSection } from "../sections/finance/FinanceAndCashboxSection.js";
+import { HardwareAndWorkstationSection } from "../sections/hardware/HardwareAndWorkstationSection.js";
+import { IntegrationsSection } from "../sections/integrations/IntegrationsSection.js";
 import { ProfileSection } from "../sections/profile/ProfileSection.js";
 import { TeamAndRbacSection } from "../sections/team/TeamAndRbacSection.js";
+import { ConnectionTestersOverviewCard } from "../shared/index.js";
 import { SettingsAuditHistoryPanel } from "./SettingsAuditHistoryPanel.js";
 import { SettingsRegistryFieldList } from "./SettingsRegistryFieldList.js";
 import {
@@ -144,109 +139,61 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 				if (resolvedSubTab === "sources") {
 					return <SettingsSourcesTab />;
 				}
-				if (resolvedSubTab === "parameters") {
-					return renderRegistryList();
-				}
 				return (
 					<ErrorBoundary moduleName="Оборудование и рентген">
-						<div className="space-y-6">
-							<HardwareSettingsTab />
-							{renderRegistryList()}
-						</div>
+						<HardwareAndWorkstationSection
+							resolvedSubTab={resolvedSubTab}
+							renderRegistryList={renderRegistryList}
+						/>
 					</ErrorBoundary>
 				);
 
-			case "integrations":
-				if (resolvedSubTab === "marketing") {
-					return <SettingsMarketingTab />;
-				}
-				if (resolvedSubTab === "medflex") {
-					return <MedflexSettingsTab />;
-				}
-				if (resolvedSubTab === "bpmn" && flags.hasBpmWorkflows) {
-					return <SettingsBpmnTab />;
-				}
-				if (resolvedSubTab === "parameters") {
-					return renderRegistryList();
-				}
-				return (
-					<ErrorBoundary moduleName="Мессенджеры и рассылки">
-						<div className="space-y-6">
-							<AdminCadenceCard />
-							<SettingsMessengersTab
-								props={settingsProps}
-								settingsTab="messengers"
-							/>
-							{renderRegistryList()}
-						</div>
-					</ErrorBoundary>
-				);
-
-			case "ai":
-				return resolvedSubTab === "parameters" ? (
-					renderRegistryList()
-				) : (
-					<div className="space-y-6">
-						<SettingsAiTab />
-						{renderRegistryList()}
-					</div>
-				);
-
-			case "data": {
-				const orgId =
-					typeof settingsProps.organizationId === "string"
-						? settingsProps.organizationId
-						: undefined;
-				const clinicSettingsObj =
-					typeof settingsProps.clinicSettings === "object" &&
-					settingsProps.clinicSettings !== null
-						? settingsProps.clinicSettings
-						: undefined;
+			case "integrations": {
+				const rawClinic = settingsProps.clinicSettings;
 				const clinicName =
-					clinicSettingsObj &&
-					"name" in clinicSettingsObj &&
-					typeof clinicSettingsObj.name === "string"
-						? clinicSettingsObj.name
+					isPlainRecord(rawClinic) && typeof rawClinic.name === "string"
+						? rawClinic.name
 						: undefined;
-
-				if (resolvedSubTab === "backup") {
-					return (
-						<div className="space-y-6">
-							<OfflineBackupVaultPanel
-								organizationId={orgId}
-								clinicName={clinicName}
-							/>
-							<SettingsAuditTab {...settingsProps} settingsTab="backup" />
-						</div>
-					);
-				}
-				if (resolvedSubTab === "audit") {
-					return (
-						<div className="space-y-6">
-							<AuditLogsPanel />
-							<SettingsAuditTab {...settingsProps} settingsTab="audit" />
-						</div>
-					);
-				}
-				if (resolvedSubTab === "history") {
-					return (
-						<div className="space-y-6">
-							<SettingsAuditHistoryPanel
-								entries={auditEntries}
-								isLoading={isAuditLoading}
-								isRollingBack={isRollingBack}
-								onRollbackBatch={onRollbackBatch}
-							/>
-							{renderRegistryList()}
-						</div>
-					);
-				}
 				return (
-					<div className="space-y-6">
-						<MigrationWizard />
-					</div>
+					<ErrorBoundary moduleName="Мессенджеры и интеграции">
+						<IntegrationsSection
+							resolvedSubTab={resolvedSubTab}
+							flags={flags}
+							clinicName={clinicName}
+							getEffectiveSettingValue={(key) => getEffectiveEntry(key).value}
+							onChangeRegistryValue={onChangeRegistryValue}
+							renderRegistryList={renderRegistryList}
+						/>
+					</ErrorBoundary>
 				);
 			}
+
+			case "ai":
+				return (
+					<ErrorBoundary moduleName="ИИ-ассистент и голос">
+						<AiAndVoiceSection
+							resolvedSubTab={resolvedSubTab}
+							getEffectiveSettingValue={(key) => getEffectiveEntry(key).value}
+							onChangeRegistryValue={onChangeRegistryValue}
+							renderRegistryList={renderRegistryList}
+						/>
+					</ErrorBoundary>
+				);
+
+			case "data":
+				return (
+					<ErrorBoundary moduleName="Данные, копии и аудит">
+						<DataBackupAuditSection
+							resolvedSubTab={resolvedSubTab}
+							settingsProps={settingsProps}
+							auditEntries={auditEntries}
+							isAuditLoading={isAuditLoading}
+							isRollingBack={isRollingBack}
+							onRollbackBatch={onRollbackBatch}
+							renderRegistryList={renderRegistryList}
+						/>
+					</ErrorBoundary>
+				);
 
 			case "it_admin":
 				return (
@@ -256,9 +203,10 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 							subtitle="Системные параметры, пулы соединений и диагностика"
 						>
 							<p className="m-0 text-sm text-[var(--ink-muted)]">
-								Здесь отображаются технические настройки сервера, сетевого транспорта и аварийного режима.
+								Здесь отображаются технические настройки сервера, сетевого транспорта и сводная диагностика всех 10 внешних контуров.
 							</p>
 						</DenteCard>
+						<ConnectionTestersOverviewCard />
 						{renderRegistryList()}
 						<SettingsAuditHistoryPanel
 							entries={auditEntries}
@@ -271,14 +219,29 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 		}
 	};
 
+	const useGridMobileSubtabs = sectionId === "data" || sectionId === "integrations";
+	const subTabsAriaLabel =
+		sectionId === "data"
+			? "Подразделы данных и безопасности"
+			: sectionId === "integrations"
+				? "Подразделы каналов и интеграций"
+				: "Подразделы настроек";
+
 	return (
 		<div className="space-y-4 min-w-0" data-testid={`settings-section-${sectionId}`}>
 			{subTabs.length > 1 ? (
-				<div className="max-w-full pb-0.5">
+				<div
+					className={[
+						"max-w-full pb-0.5 dente-settings-subtabs-wrap",
+						useGridMobileSubtabs ? "dente-settings-subtabs-grid2x2" : "",
+					]
+						.filter(Boolean)
+						.join(" ")}
+				>
 					<DenteSegmented
 						size="sm"
-						className="max-md:flex-wrap max-md:w-full"
-						ariaLabel="Подразделы настроек"
+						className={useGridMobileSubtabs ? "max-md:w-full" : "max-md:flex-wrap max-md:w-full"}
+						ariaLabel={subTabsAriaLabel}
 						value={resolvedSubTab}
 						onChange={onSelectSubTab}
 						options={subTabs.map((t) => ({

@@ -153,7 +153,7 @@ export const SettingsSearchBar: React.FC<SettingsSearchBarProps> = ({
 				placeholder={
 					isMobile
 						? "Поиск настроек..."
-						: "Поиск по настройкам: атол, процент врача, тормозит..."
+						: "Поиск: ККТ, чеки, бэкап"
 				}
 				aria-label="Поиск по всем настройкам"
 				data-testid="settings-search-input"

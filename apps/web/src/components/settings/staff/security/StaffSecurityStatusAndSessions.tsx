@@ -1,7 +1,7 @@
 import type { StaffProfileExtended } from "@dental/shared";
 import { LogOut, UserCheck, UserX } from "lucide-react";
 import React, { useState } from "react";
-import { denteAdminSecretRequestHeaders } from "../../../../lib/denteRequestHeaders";
+import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { showToast } from "../../../GlobalToast";
 import { DenteButton } from "../../../ui";
@@ -22,7 +22,7 @@ export const StaffSecurityStatusAndSessions: React.FC<Props> = ({ staffMember, o
 		try {
 			const res = await fetch(`/api/staff/${staffMember.id}/profile`, {
 				method: "PUT",
-				headers: denteAdminSecretRequestHeaders({ "Content-Type": "application/json" }),
+				headers: denteClinicalMutationHeaders({ "Content-Type": "application/json" }),
 				body: JSON.stringify({ active: nextState }),
 			});
 			if (!res.ok) {
@@ -59,7 +59,7 @@ export const StaffSecurityStatusAndSessions: React.FC<Props> = ({ staffMember, o
 		try {
 			const res = await fetch(`/api/staff/${staffMember.id}/terminate-session`, {
 				method: "POST",
-				headers: denteAdminSecretRequestHeaders({ "Content-Type": "application/json" }),
+				headers: denteClinicalMutationHeaders({ "Content-Type": "application/json" }),
 			});
 			if (!res.ok) {
 				let msg = "Не удалось завершить сессию сотрудника";

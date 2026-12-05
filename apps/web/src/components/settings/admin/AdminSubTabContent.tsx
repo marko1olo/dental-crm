@@ -7,10 +7,12 @@ import { SettingsAccessTab } from "../SettingsAccessTab";
 import { SettingsBpmnTab } from "../SettingsBpmnTab";
 import { SettingsClinicTab } from "../SettingsClinicTab";
 import { SettingsMarketingTab } from "../SettingsMarketingTab";
-import { SettingsMessageTemplatesTab } from "../SettingsMessageTemplatesTab";
-import { SettingsMessengersTab } from "../SettingsMessengersTab";
 import { SettingsModulesTab } from "../SettingsModulesTab";
 import { SettingsStaffTab } from "../SettingsStaffTab";
+import {
+	IntegrationsSection,
+	MessageTemplatesPanel,
+} from "../../../features/settings-onboarding/sections/integrations";
 import type { AdminSettingsPropsBag, AdminSubTab } from "./AdminSettingsTypes";
 
 interface AdminSubTabContentProps {
@@ -47,16 +49,17 @@ export const AdminSubTabContent: React.FC<AdminSubTabContentProps> = ({
 
 			{(activeSubTab === "messengers" || activeSubTab === "telegram") && (
 				<ErrorBoundary moduleName="Мессенджеры и рассылки">
-					<SettingsMessengersTab
-						props={props}
-						settingsTab={activeSubTab === "telegram" ? "telegram" : "messengers"}
+					<IntegrationsSection
+						resolvedSubTab="messengers"
+						flags={{}}
+						renderRegistryList={() => null}
 					/>
 				</ErrorBoundary>
 			)}
 
 			{activeSubTab === "templates" && (
 				<ErrorBoundary moduleName="Шаблоны сообщений">
-					<SettingsMessageTemplatesTab />
+					<MessageTemplatesPanel />
 				</ErrorBoundary>
 			)}
 

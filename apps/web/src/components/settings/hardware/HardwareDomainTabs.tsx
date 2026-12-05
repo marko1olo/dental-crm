@@ -15,7 +15,7 @@ export const HardwareDomainTabs: React.FC<Props> = ({ activeDomain, onSelectDoma
 		{ id: "kkt", label: "Касса и чеки", icon: <Printer size={14} className="shrink-0" />, testId: "domain-tab-kkt" },
 		{ id: "scanners", label: "Сканеры маркировки", icon: <Barcode size={14} className="shrink-0" />, testId: "domain-tab-scanners" },
 		{ id: "labels", label: "Принтеры этикеток", icon: <Tag size={14} className="shrink-0" />, testId: "domain-tab-labels" },
-		{ id: "audio", label: "Микрофоны (DSP)", icon: <Mic size={14} className="shrink-0" />, testId: "domain-tab-audio" },
+		{ id: "audio", label: "Микрофоны", icon: <Mic size={14} className="shrink-0" />, testId: "domain-tab-audio" },
 	];
 
 	return (

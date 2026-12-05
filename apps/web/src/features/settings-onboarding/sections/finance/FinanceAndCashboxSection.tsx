@@ -5,6 +5,7 @@ import { SettingsReportingTab } from "../../../../components/settings/SettingsRe
 import { StaffCommissionsPanel } from "../../../../components/settings/StaffCommissionsPanel";
 import { TaxationAndFiscalizationCard } from "../../../../components/settings/clinic/TaxationAndFiscalizationCard";
 import type { SettingsViewFeatureFlags } from "../../../../views/settingsView/types.js";
+import { ConnectionTesterCard } from "../../shared";
 
 export interface FinanceAndCashboxSectionProps {
 	readonly resolvedSubTab: string;
@@ -40,6 +41,10 @@ export const FinanceAndCashboxSection: React.FC<FinanceAndCashboxSectionProps> =
 	if (resolvedSubTab === "cashbox") {
 		return (
 			<div className="space-y-6" data-testid="settings-domain-finance-cashbox">
+				<div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+					<ConnectionTesterCard target="acquiring" compact />
+					<ConnectionTesterCard target="kkt" compact />
+				</div>
 				<TaxationAndFiscalizationCard />
 				{renderRegistryList()}
 			</div>

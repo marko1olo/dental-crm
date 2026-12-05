@@ -39,11 +39,12 @@
 /* 1-Row Dense Clinical Toolbar (32-36px) per Mandates 8d & 8p */
 .hw-studio-toolbar {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
-	gap: 12px;
+	gap: 8px 12px;
 	min-height: 36px;
-	padding: 4px 12px;
+	padding: 6px 12px;
 	background: var(--paper-soft);
 	border: 1px solid var(--line);
 	border-radius: 8px;
@@ -54,11 +55,10 @@
 	display: flex;
 	align-items: center;
 	gap: 6px;
-	overflow-x: auto;
-	scrollbar-width: none;
-	flex: 1;
+	overflow-x: visible;
+	flex: 1 1 auto;
 	min-width: 0;
-	flex-wrap: nowrap;
+	flex-wrap: wrap;
 }
 
 .hw-studio-toolbar-left::-webkit-scrollbar {

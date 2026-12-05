@@ -7,6 +7,6 @@ if (typeof window !== "undefined") {
 
 export type { HardwareDomainTab } from "./hardware/HardwareSettingsTabContent.js";
 
-export function HardwareSettingsTab() {
-	return <HardwareSettingsTabContent />;
+export function HardwareSettingsTab({ hideCockpitBar = false }: { readonly hideCockpitBar?: boolean | undefined } = {}) {
+	return <HardwareSettingsTabContent hideCockpitBar={hideCockpitBar} />;
 }

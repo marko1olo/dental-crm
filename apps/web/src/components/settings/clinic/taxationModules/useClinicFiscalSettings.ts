@@ -6,8 +6,9 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import type { Ffd12AgentSign } from "@dental/shared";
+import { ffd12AgentSignSchema, type Ffd12AgentSign } from "@dental/shared";
 import { useOptionalAuthContext } from "../../../../contexts/AuthContext";
+import { clientLogger } from "../../../../services/logging/clientLogger";
 import { showToast } from "../../../GlobalToast";
 import { type CanonicalTaxationSystem, type FiscalSaveStatus, normalizeTaxationId } from "./TaxationCardTypes";
 import { createFiscalAuthHeaders, fetchClinicFiscal, putClinicFiscal } from "./fiscalApiService";
@@ -50,9 +51,16 @@ export function useClinicFiscalSettings() {
 				if (data.kkmSerialNumber?.trim()) setKkmSerialNumber(data.kkmSerialNumber.trim());
 				if (data.branchId?.trim()) setBranchId(data.branchId.trim());
 				if (typeof data.kkmActive === "boolean") setKkmActive(data.kkmActive);
-				if (data.agentSign) setAgentSign(data.agentSign as Ffd12AgentSign | "none");
-			} catch {
-				// Keep defaults if offline
+				if (data.agentSign === "none") {
+					setAgentSign("none");
+				} else if (data.agentSign) {
+					const parsedAgent = ffd12AgentSignSchema.safeParse(data.agentSign);
+					if (parsedAgent.success) {
+						setAgentSign(parsedAgent.data);
+					}
+				}
+			} catch (err: unknown) {
+				clientLogger.warn("[useClinicFiscalSettings] Failed to load clinic fiscal settings", err);
 			} finally {
 				if (!cancelled) setIsLoading(false);
 			}

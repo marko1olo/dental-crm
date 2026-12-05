@@ -13,7 +13,11 @@ import { HardwareImagingSection } from "./HardwareImagingSection.js";
 
 export type { HardwareDomainTab };
 
-export function HardwareSettingsTabContent() {
+export function HardwareSettingsTabContent({
+	hideCockpitBar = false,
+}: {
+	readonly hideCockpitBar?: boolean | undefined;
+} = {}) {
 	const [activeDomain, setActiveDomain] = useState<HardwareDomainTab>("imaging");
 	const hw = useHardwareSettings();
 	const [isPresetsPickerOpen, setIsPresetsPickerOpen] = useState(false);
@@ -68,7 +72,9 @@ export function HardwareSettingsTabContent() {
 
 	return (
 		<div className="hw-studio-container" data-testid="hardware-studio-container">
-			<HardwareCockpitBar onTestHotFolder={() => { void hw.testAllDevices(); }} />
+			{!hideCockpitBar ? (
+				<HardwareCockpitBar onTestHotFolder={() => { void hw.testAllDevices(); }} />
+			) : null}
 			<HardwareDomainTabs activeDomain={activeDomain} onSelectDomain={setActiveDomain} />
 			{activeDomain === "kkt" && <HardwareKktSection />}
 			{activeDomain === "scanners" && <HardwareScannerSection />}

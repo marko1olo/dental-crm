@@ -1,8 +1,7 @@
 import { evaluatePasswordEntropy, generateUuidV7, type StaffProfileExtended } from "@dental/shared";
 import { Eye, EyeOff, Lock, ShieldCheck } from "lucide-react";
 import React, { useMemo, useState } from "react";
-import { denteAdminSecretRequestHeaders } from "../../../../lib/denteRequestHeaders";
-import { useSettingsStore } from "../../../../store/settings";
+import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders";
 import { showToast } from "../../../GlobalToast";
 import { DenteButton } from "../../../ui";
 
@@ -28,13 +27,10 @@ export const StaffSecurityPasswordSection: React.FC<Props> = ({ staffMember, onS
 		try {
 			const res = await fetch(`/api/settings/staff/${staffMember.id}/credentials`, {
 				method: "POST",
-				headers: denteAdminSecretRequestHeaders(
-					{
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					},
-					useSettingsStore.getState().settingsAdminSecretSession,
-				),
+				headers: denteClinicalMutationHeaders({
+					"Content-Type": "application/json",
+					"Idempotency-Key": generateUuidV7(),
+				}),
 				body: JSON.stringify({ password: passwordDraft }),
 			});
 			if (!res.ok) {

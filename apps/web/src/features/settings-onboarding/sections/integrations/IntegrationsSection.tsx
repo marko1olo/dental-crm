@@ -1,0 +1,168 @@
+import "./integrationsSection.css";
+import React, { useState } from "react";
+import { MedflexSettingsTab } from "../../../../components/settings/integrations/MedflexSettingsTab";
+import { PublicBookingLinkPanel } from "../../../../components/settings/PublicBookingLinkPanel";
+import { SettingsMarketingTab } from "../../../../components/settings/SettingsMarketingTab";
+import { SettingsBpmnTab } from "../../../../components/settings/SettingsBpmnTab";
+import { DenteSegmented } from "../../../../components/ui";
+import type { SettingsViewFeatureFlags } from "../../../../views/settingsView/types.js";
+import { IntegrationsOverviewGrid } from "./IntegrationsOverviewGrid";
+import { MaxChannelPanel } from "./MaxChannelPanel";
+import { MessageTemplatesPanel } from "./MessageTemplatesPanel";
+import { ReminderCadencePanel } from "./ReminderCadencePanel";
+import { TelegramChannelPanel } from "./TelegramChannelPanel";
+import { TelephonyAndDadataPanel } from "./TelephonyAndDadataPanel";
+import { VkChannelPanel } from "./VkChannelPanel";
+import { WhatsappChannelPanel } from "./WhatsappChannelPanel";
+import type { ChannelId } from "./integrationsApi";
+
+type ChannelWorkspaceTab = ChannelId | "telephony" | "cadence" | "templates";
+
+export interface IntegrationsSectionProps {
+	readonly resolvedSubTab: string;
+	readonly flags: SettingsViewFeatureFlags;
+	readonly clinicName?: string | undefined;
+	readonly getEffectiveSettingValue?: ((key: string) => unknown) | undefined;
+	readonly onChangeRegistryValue?: ((key: string, value: unknown) => void) | undefined;
+	readonly renderRegistryList: () => React.ReactNode;
+}
+
+/**
+ * Домен 7 (S4-B): Консолидированный центр интеграций и каналов связи.
+ * Объединяет Telegram, WhatsApp, ВКонтакте, MAX, телефонию, DaData, Cloud Relay,
+ * каденцию напоминаний, шаблоны сообщений, онлайн-запись и МедФлекс/ПроДокторов.
+ */
+function parseChannelWorkspaceTab(val: string): ChannelWorkspaceTab {
+	if (
+		val === "telegram" ||
+		val === "whatsapp" ||
+		val === "vk" ||
+		val === "max" ||
+		val === "sms" ||
+		val === "telephony" ||
+		val === "cadence" ||
+		val === "templates"
+	) {
+		return val;
+	}
+	return "telegram";
+}
+
+export const IntegrationsSection: React.FC<IntegrationsSectionProps> = ({
+	resolvedSubTab,
+	flags,
+	clinicName = "Клиника DENTE",
+	getEffectiveSettingValue,
+	onChangeRegistryValue,
+	renderRegistryList,
+}) => {
+	const [channelTab, setChannelTab] = useState<ChannelWorkspaceTab>("telegram");
+
+	const resolvedPublicUrl = getEffectiveSettingValue?.(
+		"integrations.telegram.public_webhook_base_url",
+	);
+	const publicWebhookBaseUrl =
+		typeof resolvedPublicUrl === "string" ? resolvedPublicUrl : "";
+
+	const handlePublicUrlChange = (nextUrl: string) => {
+		onChangeRegistryValue?.(
+			"integrations.telegram.public_webhook_base_url",
+			nextUrl,
+		);
+	};
+
+	if (resolvedSubTab === "marketing") {
+		return (
+			<div className="space-y-6" data-testid="settings-domain-integrations-marketing">
+				<PublicBookingLinkPanel />
+				<SettingsMarketingTab />
+			</div>
+		);
+	}
+
+	if (resolvedSubTab === "medflex") {
+		return (
+			<div className="space-y-6" data-testid="settings-domain-integrations-medflex">
+				<MedflexSettingsTab />
+			</div>
+		);
+	}
+
+	if (resolvedSubTab === "bpmn" && flags.hasBpmWorkflows) {
+		return (
+			<div className="space-y-6" data-testid="settings-domain-integrations-bpmn">
+				<SettingsBpmnTab />
+			</div>
+		);
+	}
+
+	if (resolvedSubTab === "parameters") {
+		return (
+			<div className="space-y-6" data-testid="settings-domain-integrations-parameters">
+				<TelephonyAndDadataPanel
+					publicWebhookBaseUrl={publicWebhookBaseUrl}
+					onChangePublicWebhookBaseUrl={handlePublicUrlChange}
+				/>
+				{renderRegistryList()}
+			</div>
+		);
+	}
+
+	const activeOverviewChannel: ChannelId | "cadence" | "templates" =
+		channelTab === "telephony" ? "sms" : channelTab;
+
+	return (
+		<div
+			className="dente-integrations-shell"
+			data-testid="settings-domain-integrations"
+		>
+			<IntegrationsOverviewGrid
+				activeChannel={activeOverviewChannel}
+				onSelectChannel={(ch) => setChannelTab(ch)}
+			/>
+
+			<div className="dente-integrations-channels-bar pb-1">
+				<DenteSegmented
+					size="sm"
+					ariaLabel="Выбор канала связи или раздела интеграций"
+					value={channelTab}
+					onChange={(val) => setChannelTab(parseChannelWorkspaceTab(val))}
+					options={[
+						{ value: "telegram", label: "Telegram", testId: "integrations-tab-telegram" },
+						{ value: "whatsapp", label: "WhatsApp", testId: "integrations-tab-whatsapp" },
+						{ value: "vk", label: "ВКонтакте", testId: "integrations-tab-vk" },
+						{ value: "max", label: "MAX", testId: "integrations-tab-max" },
+						{ value: "telephony", label: "Телефония и DaData", testId: "integrations-tab-telephony" },
+						{ value: "cadence", label: "Авторассылки", testId: "integrations-tab-cadence" },
+						{ value: "templates", label: "Шаблоны", testId: "integrations-tab-templates" },
+					]}
+				/>
+			</div>
+
+			{channelTab === "telegram" ? (
+				<TelegramChannelPanel
+					clinicName={clinicName}
+					publicWebhookBaseUrl={publicWebhookBaseUrl}
+					onChangePublicWebhookBaseUrl={handlePublicUrlChange}
+				/>
+			) : channelTab === "whatsapp" ? (
+				<WhatsappChannelPanel publicWebhookBaseUrl={publicWebhookBaseUrl} />
+			) : channelTab === "vk" ? (
+				<VkChannelPanel publicWebhookBaseUrl={publicWebhookBaseUrl} />
+			) : channelTab === "max" ? (
+				<MaxChannelPanel publicWebhookBaseUrl={publicWebhookBaseUrl} />
+			) : channelTab === "telephony" ? (
+				<TelephonyAndDadataPanel
+					publicWebhookBaseUrl={publicWebhookBaseUrl}
+					onChangePublicWebhookBaseUrl={handlePublicUrlChange}
+				/>
+			) : channelTab === "cadence" ? (
+				<ReminderCadencePanel onChangeRegistryValue={onChangeRegistryValue} />
+			) : (
+				<MessageTemplatesPanel />
+			)}
+
+			{renderRegistryList()}
+		</div>
+	);
+};

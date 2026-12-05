@@ -4,10 +4,10 @@ import { MaterialBomsSettingsPanel } from "../../inventory/MaterialBomsSettingsP
 import { DoctorClinicalPreferencesSection } from "../DoctorClinicalPreferencesSection";
 import type { DoctorSubTab } from "../doctorSettingsTabs";
 import { HardwareSettingsTab } from "../HardwareSettingsTab";
-import { SettingsAiTab } from "../SettingsAiTab";
 import { SettingsProfileTab } from "../SettingsProfileTab";
 import { SettingsProtocolsTab } from "../SettingsProtocolsTab";
 import { SettingsRulesTab } from "../SettingsRulesTab";
+import { AiAndVoiceSection } from "../../../features/settings-onboarding/sections/ai";
 import type { DoctorSettingsPropsBag } from "./doctorSettingsTypes";
 
 interface DoctorSubTabContentProps {
@@ -74,7 +74,10 @@ export const DoctorSubTabContent: React.FC<DoctorSubTabContentProps> = ({
 
 			{activeSubTab === "ai" && (
 				<ErrorBoundary moduleName="ИИ-ассистент">
-					<SettingsAiTab />
+					<AiAndVoiceSection
+						resolvedSubTab="assistant"
+						renderRegistryList={() => null}
+					/>
 				</ErrorBoundary>
 			)}
 

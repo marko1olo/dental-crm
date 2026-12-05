@@ -261,12 +261,12 @@ export const OfflineBackupVaultPanel: React.FC<OfflineBackupVaultPanelProps> = (
 	};
 
 	const SECTIONS: Array<{ id: VaultSection; label: string; icon: React.ReactNode }> = [
-		{ id: "export", label: "Экспорт архива (.dente)", icon: <HardDrive size={15} /> },
-		{ id: "restore", label: "Восстановление и проверка", icon: <UploadCloud size={15} /> },
+		{ id: "export", label: "Экспорт", icon: <HardDrive size={15} /> },
+		{ id: "restore", label: "Восстановление", icon: <UploadCloud size={15} /> },
 		{ id: "snapshots", label: "Журнал копий", icon: <Database size={15} /> },
-		{ id: "scheduler", label: "Автобэкап (Расписание)", icon: <Clock size={15} /> },
-		{ id: "wizard", label: "Аварийный визард", icon: <ShieldCheck size={15} /> },
-		{ id: "integrity", label: "Целостность и здоровье", icon: <ShieldCheck size={15} /> },
+		{ id: "scheduler", label: "Автобэкап", icon: <Clock size={15} /> },
+		{ id: "wizard", label: "Аварийный выход", icon: <ShieldCheck size={15} /> },
+		{ id: "integrity", label: "Целостность", icon: <ShieldCheck size={15} /> },
 	];
 
 	return (
@@ -303,9 +303,9 @@ export const OfflineBackupVaultPanel: React.FC<OfflineBackupVaultPanelProps> = (
 					<div>
 						<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
 							<h3 style={{ margin: 0, fontSize: "14.5px", fontWeight: "600", color: "var(--ink, #1e293b)" }}>
-								{isOnline ? "Режим репликации: Синхронизировано" : "Аварийный офлайн-режим (Автономная буферизация)"}
+								{isOnline ? "Режим репликации: Синхронизировано" : "Автономная буферизация"}
 							</h3>
-							<span style={{ fontSize: "11px", fontWeight: "700", padding: "2px 8px", borderRadius: "12px", background: isOnline ? "rgba(16, 185, 129, 0.15)" : "rgba(245, 158, 11, 0.2)", color: isOnline ? "var(--ok-fg)" : "var(--warn-fg)", display: "inline-flex", alignItems: "center", gap: "4px" }}>
+							<span className="whitespace-nowrap shrink-0" style={{ fontSize: "11px", fontWeight: "700", padding: "2px 8px", borderRadius: "12px", background: isOnline ? "rgba(16, 185, 129, 0.15)" : "rgba(245, 158, 11, 0.2)", color: isOnline ? "var(--ok-fg)" : "var(--warn-fg)", display: "inline-flex", alignItems: "center", gap: "4px" }}>
 								{isOnline ? <CheckCircle2 size={12} /> : <AlertTriangle size={12} />}
 								{isOnline ? "В сети" : "Буферизация"}
 							</span>
@@ -323,10 +323,10 @@ export const OfflineBackupVaultPanel: React.FC<OfflineBackupVaultPanelProps> = (
 
 				<div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
 					<DenteButton type="button" variant="secondary" size="sm" onClick={() => runIntegrityCheck(false)} disabled={isCheckingIntegrity} leftIcon={<RefreshCw size={14} className={isCheckingIntegrity ? "spin-animation" : ""} />}>
-						<span>{isCheckingIntegrity ? "Сверка..." : "Сверить буфер"}</span>
+						<span>{isCheckingIntegrity ? "Проверка..." : "Проверить сохранность"}</span>
 					</DenteButton>
 					<DenteButton type="button" variant="secondary" size="sm" onClick={() => setIsSyncGuardOpen(true)} data-testid="open-sync-guard-modal-btn" leftIcon={<Activity size={14} />}>
-						<span>Очередь офлайн-синхронизации</span>
+						<span>Очередь синхронизации</span>
 					</DenteButton>
 				</div>
 			</div>
@@ -335,11 +335,11 @@ export const OfflineBackupVaultPanel: React.FC<OfflineBackupVaultPanelProps> = (
 			<LocalVaultStorageIndicator integrityReport={integrityReport} isCheckingIntegrity={isCheckingIntegrity} onRefreshIntegrity={() => runIntegrityCheck(false)} organizationId={organizationId} />
 
 			{/* SECTION TABS */}
-			<div style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: "6px", padding: "4px", borderRadius: "10px", background: "var(--paper-soft)", border: "1px solid var(--line)", width: "100%", boxSizing: "border-box" }} role="tablist">
+			<div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px", padding: "4px", borderRadius: "10px", background: "var(--paper-soft)", border: "1px solid var(--line)", width: "100%", boxSizing: "border-box" }} role="tablist">
 				{SECTIONS.map((tab) => {
 					const isActive = activeSection === tab.id;
 					return (
-						<DenteButton key={tab.id} type="button" variant={isActive ? "secondary" : "ghost"} size="sm" role="tab" aria-selected={isActive} onClick={() => setActiveSection(tab.id)} className={`flex-1 ${isActive ? "border-[var(--teal)] bg-[var(--teal-surface,rgba(13,148,136,0.14))] text-[var(--ink)] font-semibold" : "border border-[var(--line)] bg-[var(--paper)] text-[var(--muted)]"}`}>
+						<DenteButton key={tab.id} type="button" variant={isActive ? "secondary" : "ghost"} size="sm" role="tab" aria-selected={isActive} onClick={() => setActiveSection(tab.id)} className={`whitespace-nowrap shrink-0 ${isActive ? "border-[var(--teal)] bg-[var(--teal-surface,rgba(13,148,136,0.14))] text-[var(--ink)] font-semibold" : "border border-[var(--line)] bg-[var(--paper)] text-[var(--muted)]"}`}>
 							<span style={{ color: isActive ? "var(--teal)" : "var(--muted)" }}>{tab.icon}</span>
 							<span>{tab.label}</span>
 						</DenteButton>

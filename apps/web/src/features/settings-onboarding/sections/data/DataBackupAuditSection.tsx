@@ -1,0 +1,151 @@
+import type { AuditEvent } from "@dental/shared";
+import React, { Suspense, lazy, useState } from "react";
+import { AuditLogsPanel } from "../../../../AuditLogsPanel";
+import { MigrationWizard } from "../../../../components/settings/MigrationWizard";
+import { OfflineBackupVaultPanel } from "../../../../components/settings/OfflineBackupVaultPanel";
+import { StaffActionJournalSection } from "../../../../components/settings/audit/StaffActionJournalSection";
+import { SecurityAudit152FzPanel } from "../../../../components/settings/auditModules/AuditLogEventsTable";
+import { AuditPersistencePanel } from "../../../../components/settings/auditModules/AuditPersistencePanel";
+import { isPlainRecord } from "../../../../lib/apiResponseHandler";
+import { SettingsAuditHistoryPanel } from "../../shell/SettingsAuditHistoryPanel";
+import type { SettingsAuditLogEntryDto } from "../../shell/useSettingsV2";
+import {
+	ClinicSecretVaultInput,
+	ConnectionTesterCard,
+} from "../../shared";
+
+const AuditTrailHubModal = lazy(() =>
+	import("../../../../components/security/AuditTrailHubModal").then((m) => ({
+		default: m.AuditTrailHubModal,
+	})),
+);
+
+export interface DataBackupAuditSectionProps {
+	readonly resolvedSubTab: string;
+	readonly settingsProps: Record<string, unknown>;
+	readonly auditEntries: readonly SettingsAuditLogEntryDto[];
+	readonly isAuditLoading: boolean;
+	readonly isRollingBack: boolean;
+	readonly onRollbackBatch: (batchId: string) => void | Promise<void>;
+	readonly renderRegistryList: () => React.ReactNode;
+}
+
+function extractAuditEvents(settingsProps: Record<string, unknown>): AuditEvent[] {
+	const dash = settingsProps.dashboard;
+	if (!isPlainRecord(dash) || !Array.isArray(dash.auditEvents)) {
+		return [];
+	}
+	return dash.auditEvents.filter(
+		(item): item is AuditEvent =>
+			isPlainRecord(item) &&
+			typeof item.id === "string" &&
+			typeof item.createdAt === "string",
+	);
+}
+
+/**
+ * Домен 9 (S4-B): Единый контур данных:
+ * Миграция (`MigrationWizard`) | Бэкапы (`DENTETB2` + S3 Vault) | Аудит действий | История настроек с Undo.
+ */
+export const DataBackupAuditSection: React.FC<DataBackupAuditSectionProps> = ({
+	resolvedSubTab,
+	settingsProps,
+	auditEntries,
+	isAuditLoading,
+	isRollingBack,
+	onRollbackBatch,
+	renderRegistryList,
+}) => {
+	const [isAuditTrailOpen, setIsAuditTrailOpen] = useState(false);
+
+	const orgId =
+		typeof settingsProps.organizationId === "string"
+			? settingsProps.organizationId
+			: undefined;
+
+	const rawClinic = settingsProps.clinicSettings;
+	const clinicName =
+		isPlainRecord(rawClinic) && typeof rawClinic.name === "string"
+			? rawClinic.name
+			: undefined;
+
+	const formatDateTime =
+		typeof settingsProps.formatDateTime === "function"
+			? (iso: string | number | Date) => {
+					const fn = settingsProps.formatDateTime;
+					return typeof fn === "function" ? String(fn(iso)) : String(iso);
+				}
+			: undefined;
+
+	if (resolvedSubTab === "backup") {
+		const persistenceHealth = isPlainRecord(settingsProps.persistenceHealth)
+			? settingsProps.persistenceHealth
+			: undefined;
+
+		return (
+			<div className="space-y-6" data-testid="settings-domain-data-backup">
+				<ConnectionTesterCard target="backup_storage" compact />
+				<OfflineBackupVaultPanel
+					organizationId={orgId}
+					clinicName={clinicName}
+				/>
+				<ClinicSecretVaultInput
+					secretKey="data.backup.s3_secret_key"
+					providerGroup="backup"
+					label="Ключ облачного хранилища резервных копий (S3 / Яндекс Диск)"
+					description="Используется для автоматического шифрованного дублирования снимков базы за пределы клиники."
+				/>
+				<AuditPersistencePanel
+					hideVaultPanel={true}
+					organizationId={orgId}
+					clinicSettings={isPlainRecord(rawClinic) ? rawClinic : undefined}
+					persistenceHealth={persistenceHealth}
+					formatDateTime={formatDateTime}
+				/>
+			</div>
+		);
+	}
+
+	if (resolvedSubTab === "audit") {
+		const auditEvents = extractAuditEvents(settingsProps);
+		return (
+			<div className="space-y-6" data-testid="settings-domain-data-audit">
+				<AuditLogsPanel />
+				<SecurityAudit152FzPanel
+					auditEvents={auditEvents}
+					formatDateTime={formatDateTime}
+					onOpenAuditTrailModal={() => setIsAuditTrailOpen(true)}
+				/>
+				<StaffActionJournalSection />
+				{isAuditTrailOpen ? (
+					<Suspense fallback={null}>
+						<AuditTrailHubModal
+							isOpen={isAuditTrailOpen}
+							onClose={() => setIsAuditTrailOpen(false)}
+						/>
+					</Suspense>
+				) : null}
+			</div>
+		);
+	}
+
+	if (resolvedSubTab === "history") {
+		return (
+			<div className="space-y-6" data-testid="settings-domain-data-history">
+				<SettingsAuditHistoryPanel
+					entries={auditEntries}
+					isLoading={isAuditLoading}
+					isRollingBack={isRollingBack}
+					onRollbackBatch={onRollbackBatch}
+				/>
+				{renderRegistryList()}
+			</div>
+		);
+	}
+
+	return (
+		<div className="space-y-6" data-testid="settings-domain-data-imports">
+			<MigrationWizard />
+		</div>
+	);
+};

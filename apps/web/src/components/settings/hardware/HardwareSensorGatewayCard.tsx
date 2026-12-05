@@ -30,8 +30,8 @@ export const HardwareSensorGatewayCard: React.FC<Props> = ({
 						<Scan size={16} />
 					</div>
 					<div>
-						<h4 className="text-sm font-bold text-[var(--ink)]">Мультивендорный шлюз визиографов (Universal Sensor Gateway)</h4>
-						<p className="text-xs text-[var(--muted)]">Прямой аппаратный опрос USB VID/PID, TWAIN 2.x DSM и Hot Folder маршрутизатор для всех мировых брендов</p>
+						<h4 className="text-sm font-bold text-[var(--ink)]">Шлюз визиографов</h4>
+						<p className="text-xs text-[var(--muted)]">Прямое подключение датчиков рентгена и приём снимков в карту</p>
 					</div>
 				</div>
 

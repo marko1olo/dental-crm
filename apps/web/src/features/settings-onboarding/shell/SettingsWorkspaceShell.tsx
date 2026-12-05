@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, SlidersHorizontal, Terminal } from "lucide-react";
+import { ChevronLeft, ChevronRight, SlidersHorizontal, Sparkles, Terminal } from "lucide-react";
 import type { SettingDefinition, SettingsSectionId } from "@dental/shared/settings";
 import { DenteBadge, DenteButton } from "../../../components/ui/index.js";
 import { useIsMobile } from "../../../hooks/useIsMobile";
 import { motionSafeScrollIntoView } from "../../../motionPreference";
+import { useCopilotStore } from "../../../store/copilotStore";
 import { useSettingsStore } from "../../../store/settingsStore";
 import { resolveSettingsRouteFromHash } from "../../../utils/routeUtils";
 import { SettingsMoreActionsDropdown } from "../../../views/settingsView/SettingsMoreActionsDropdown.js";
@@ -298,10 +299,23 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 							<h1 className="m-0 text-lg font-semibold text-[var(--ink)]">
 								Настройки
 							</h1>
-							<SettingsMoreActionsDropdown
-								reopenOnboarding={reopenOnboarding}
-								activeStaffUser={activeStaffUser}
-							/>
+							<div className="flex items-center gap-1.5 shrink-0">
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									onClick={() => useCopilotStore.getState().expandToStudio()}
+									data-testid="mobile-settings-ai-setup-chip"
+									className="min-h-[44px] px-3 whitespace-nowrap"
+									leftIcon={<Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+								>
+									<span>С ИИ</span>
+								</DenteButton>
+								<SettingsMoreActionsDropdown
+									reopenOnboarding={reopenOnboarding}
+									activeStaffUser={activeStaffUser}
+								/>
+							</div>
 						</div>
 
 						<SettingsSearchBar
@@ -369,11 +383,24 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 					</div>
 				</div>
 
-				<div className="flex items-center gap-2.5 w-full lg:w-[440px] shrink-0">
-					<SettingsSearchBar
-						visibility={visibility}
-						onSelectSetting={handleSelectSearchResult}
-					/>
+				<div className="flex items-center gap-2.5 w-full lg:w-auto lg:min-w-[540px] shrink-0">
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="md"
+						onClick={() => useCopilotStore.getState().expandToStudio()}
+						data-testid="settings-ai-setup-chip"
+						className="shrink-0 whitespace-nowrap"
+						leftIcon={<Sparkles className="w-4 h-4 shrink-0" aria-hidden="true" />}
+					>
+						<span>Настроить с ИИ</span>
+					</DenteButton>
+					<div className="flex-1 min-w-0">
+						<SettingsSearchBar
+							visibility={visibility}
+							onSelectSetting={handleSelectSearchResult}
+						/>
+					</div>
 					<SettingsMoreActionsDropdown
 						reopenOnboarding={reopenOnboarding}
 						activeStaffUser={activeStaffUser}

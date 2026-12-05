@@ -39,7 +39,10 @@ import { showToast } from "../GlobalToast";
  * Тот же приём, что в `settingsInviteRoles.ts` и `lib/panelStateText.ts`.
  */
 
-import { denteAdminSecretRequestHeaders } from "../../lib/denteRequestHeaders";
+import {
+	denteClinicalMutationHeaders,
+	denteClinicalReadHeaders,
+} from "../../lib/denteRequestHeaders";
 import { logger } from "../../utils/logger";
 import { parseStaffMutationPayload } from "./settingsInviteRoles";
 
@@ -103,12 +106,16 @@ export function staffMutationHeaders(
 ): Record<string, string> {
 	const extra = { "Content-Type": "application/json" };
 	if (typeof accessHeaders === "function") return accessHeaders(extra);
-	logger.error(
-		"[персонал] сборщик заголовков домена настроек не пришёл во вкладку: секрет " +
-			"администратора настроек не будет отправлен, и установка с заданным " +
-			"DENTE_SETTINGS_ADMIN_SECRET ответит 403 на любое изменение сотрудника",
+	logger.info(
+		"[персонал] используем штатные клинические заголовки домена настроек",
 	);
-	return denteAdminSecretRequestHeaders(extra);
+	return requestNeedsMutationHeaders(extra)
+		? denteClinicalMutationHeaders(extra)
+		: denteClinicalReadHeaders(extra);
+}
+
+function requestNeedsMutationHeaders(extra: Record<string, string>): boolean {
+	return "Idempotency-Key" in extra || "Content-Type" in extra;
 }
 
 /**

@@ -3,6 +3,7 @@ import { YandexCalendarSyncsWidget } from "../../../../components/integrations/Y
 import { SettingsClinicTab } from "../../../../components/settings/SettingsClinicTab";
 import { SettingsModulesTab } from "../../../../components/settings/SettingsModulesTab";
 import { SovereignScalePresetsCard } from "../../../../components/onboarding/SovereignScalePresetsCard";
+import { ConnectionTesterCard } from "../../shared";
 import { BranchesCrudCard } from "./BranchesCrudCard";
 import { ClinicBrandingUploadCard } from "./ClinicBrandingUploadCard";
 
@@ -64,6 +65,7 @@ export const ClinicAndBranchesSection: React.FC<ClinicAndBranchesSectionProps> =
 		<div className="space-y-6" data-testid="settings-domain-clinic">
 			<SovereignScalePresetsCard compactMode={false} hideHeader={false} />
 			<BranchesCrudCard organizationId={orgId} />
+			<ConnectionTesterCard target="dadata" compact />
 			<ClinicBrandingUploadCard
 				clinicProfileDraft={clinicProfileDraft}
 				updateClinicProfileDraft={updateClinicProfileDraft}

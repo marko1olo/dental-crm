@@ -16,6 +16,10 @@ import {
 	DenteSegmented,
 	DenteSelect,
 } from "../../../components/ui/index.js";
+import {
+	ClinicSecretVaultInput,
+	inferSecretProviderGroup,
+} from "../shared/index.js";
 import { SettingInheritanceBadge } from "./SettingsScopeSelector.js";
 import {
 	filterRegistryForSection,
@@ -274,7 +278,13 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 						) : null}
 					</div>
 
-					<div className="shrink-0 max-w-full w-full sm:w-auto sm:min-w-[200px] flex items-center sm:justify-end">
+					<div
+						className={
+							def.isSecret
+								? "shrink-0 max-w-full w-full sm:w-[360px]"
+								: "shrink-0 max-w-full w-full sm:w-auto sm:min-w-[200px] flex items-center sm:justify-end"
+						}
+					>
 						{def.schema instanceof z.ZodBoolean ? (
 							<button
 								type="button"
@@ -390,9 +400,12 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 								})}
 							</div>
 						) : def.isSecret ? (
-							<DenteBadge tone="neutral">
-								Настраивается в сейфе секретов
-							</DenteBadge>
+							<ClinicSecretVaultInput
+								secretKey={def.key}
+								providerGroup={inferSecretProviderGroup(def.key)}
+								label={def.titleRu}
+								scopeType={scopeType}
+							/>
 						) : (
 							<div className="w-full sm:w-64">
 								<DenteInput

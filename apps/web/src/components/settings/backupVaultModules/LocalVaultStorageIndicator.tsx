@@ -55,9 +55,9 @@ export const LocalVaultStorageIndicator: React.FC<
 		Math.max(1, (storageQuota.usedBytes / storageQuota.totalBytes) * 100),
 	).toFixed(1);
 
-	const keyFingerprint = organizationId
-		? `ORG-${organizationId.slice(0, 8).toUpperCase()}-AES256`
-		: "SOVEREIGN-MASTER-VAULT-256";
+	const keyHintLabel = organizationId
+		? `Хранилище клиники`
+		: "Защищённый контур клиники";
 
 	return (
 		<div
@@ -151,7 +151,7 @@ export const LocalVaultStorageIndicator: React.FC<
 						Занято: <strong>{usedMb} МБ</strong> из доступных {totalGb} ГБ ({percent}%)
 					</span>
 					<span style={{ color: "var(--muted)", fontSize: "11.5px" }}>
-						Квота браузера выделена
+						Место на диске готово
 					</span>
 				</div>
 				<div
@@ -220,7 +220,7 @@ export const LocalVaultStorageIndicator: React.FC<
 					<div style={{ fontSize: "11px", color: "var(--muted)", marginTop: "2px" }}>
 						{integrityReport
 							? `Таблиц: ${Object.keys(integrityReport.storesStats).length}`
-							: "IndexedDB / SQLite хранилище"}
+							: "Локальная копия клиники"}
 					</div>
 				</div>
 
@@ -257,17 +257,16 @@ export const LocalVaultStorageIndicator: React.FC<
 						}}
 					>
 						<ShieldCheck size={14} />
-						<span>AES-GCM-256 Активен</span>
+						<span>Шифрование активно</span>
 					</div>
 					<div
 						style={{
 							fontSize: "11px",
 							color: "var(--muted)",
 							marginTop: "2px",
-							fontFamily: "monospace",
 						}}
 					>
-						{keyFingerprint}
+						{keyHintLabel}
 					</div>
 				</div>
 
@@ -291,7 +290,7 @@ export const LocalVaultStorageIndicator: React.FC<
 						}}
 					>
 						<Key size={13} color="var(--teal)" />
-						<span>Очередь транзакций</span>
+						<span>Ожидают отправки</span>
 					</div>
 					<div
 						style={{
@@ -305,7 +304,7 @@ export const LocalVaultStorageIndicator: React.FC<
 					<div style={{ fontSize: "11px", color: "var(--muted)", marginTop: "2px" }}>
 						{integrityReport?.healthy
 							? "Целостность подтверждена"
-							: "Буферизация транзакций"}
+							: "Локальное сохранение активно"}
 					</div>
 				</div>
 			</div>

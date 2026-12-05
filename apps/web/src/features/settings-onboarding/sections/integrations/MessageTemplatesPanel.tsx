@@ -1,0 +1,314 @@
+import type {
+	MessageTemplate,
+	MessageTemplateChannel,
+} from "@dental/shared";
+import { FileText, Plus, RefreshCw, Save, Trash2 } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
+import { showToast } from "../../../../components/GlobalToast";
+import {
+	DenteBadge,
+	DenteButton,
+	DenteCard,
+	DenteEmptyState,
+	DenteInput,
+	DenteSelect,
+	DenteStatusBanner,
+	DenteTextarea,
+} from "../../../../components/ui";
+import {
+	deleteMessageTemplate,
+	fetchMessageTemplates,
+	saveMessageTemplate,
+} from "./integrationsApi";
+
+const CHANNEL_OPTIONS: ReadonlyArray<{ readonly value: MessageTemplateChannel; readonly label: string }> = [
+	{ value: "telegram", label: "Telegram" },
+	{ value: "whatsapp", label: "WhatsApp" },
+	{ value: "sms", label: "SMS" },
+];
+
+const SCENARIO_OPTIONS: ReadonlyArray<{ readonly value: string; readonly label: string }> = [
+	{ value: "appointment_reminder_24h", label: "Напоминание за 24 часа" },
+	{ value: "appointment_confirmation", label: "Подтверждение записи" },
+	{ value: "post_op_checkup_043", label: "Послеоперационный контроль" },
+	{ value: "ztl_ready_alert", label: "Уведомление о готовности работы" },
+	{ value: "retention_recall_6m", label: "Приглашение на профосмотр" },
+	{ value: "debt_notification", label: "Уведомление об оплате" },
+	{ value: "general", label: "Общий шаблон" },
+];
+
+function parseChannel(val: string): MessageTemplateChannel {
+	if (val === "telegram" || val === "whatsapp" || val === "sms" || val === "max" || val === "email") {
+		return val;
+	}
+	return "telegram";
+}
+
+function parseIntent(val: string): string {
+	const found = SCENARIO_OPTIONS.find((opt) => opt.value === val);
+	return found ? found.value : "appointment_reminder_24h";
+}
+
+export const MessageTemplatesPanel: React.FC = () => {
+	const [templates, setTemplates] = useState<readonly MessageTemplate[]>([]);
+	const [loading, setLoading] = useState(false);
+	const [errorText, setErrorText] = useState<string | null>(null);
+	const [editingId, setEditingId] = useState<string | null>(null);
+	const [title, setTitle] = useState("Напоминание о визите");
+	const [channel, setChannel] = useState<MessageTemplateChannel>("telegram");
+	const [intent, setIntent] = useState<string>("appointment_reminder_24h");
+	const [templateText, setTemplateText] = useState(
+		"Здравствуйте, {patient_name}! Ждём вас на приёме у врача {doctor_name} в {appointment_time}.",
+	);
+	const [isSaving, setIsSaving] = useState(false);
+
+	const loadTemplates = useCallback(async () => {
+		setLoading(true);
+		setErrorText(null);
+		try {
+			const list = await fetchMessageTemplates();
+			setTemplates(list);
+		} catch (err: unknown) {
+			setErrorText(
+				err instanceof Error ? err.message : "Не удалось загрузить шаблоны сообщений",
+			);
+		} finally {
+			setLoading(false);
+		}
+	}, []);
+
+	useEffect(() => {
+		void loadTemplates();
+	}, [loadTemplates]);
+
+	const handleSelectTemplate = (tpl: MessageTemplate) => {
+		setEditingId(tpl.id);
+		setTitle(tpl.title);
+		setChannel(tpl.channel);
+		setIntent(tpl.intent);
+		setTemplateText(tpl.templateText);
+	};
+
+	const handleResetNew = () => {
+		setEditingId(null);
+		setTitle("Новый шаблон уведомления");
+		setChannel("telegram");
+		setIntent("appointment_reminder_24h");
+		setTemplateText(
+			"Здравствуйте, {patient_name}! Напоминаем о записи в клинику в {appointment_time}.",
+		);
+	};
+
+	const handleSave = async () => {
+		if (!title.trim() || !templateText.trim()) {
+			showToast("Укажите название и текст шаблона", "warning");
+			return;
+		}
+		setIsSaving(true);
+		try {
+			const saved = await saveMessageTemplate(
+				{
+					title: title.trim(),
+					channel,
+					intent,
+					templateText: templateText.trim(),
+					isActive: true,
+				},
+				editingId ?? undefined,
+			);
+			setEditingId(saved.id);
+			showToast("Шаблон сообщения сохранён", "success");
+			await loadTemplates();
+		} catch (err: unknown) {
+			showToast(
+				err instanceof Error ? err.message : "Не удалось сохранить шаблон",
+				"error",
+			);
+		} finally {
+			setIsSaving(false);
+		}
+	};
+
+	const handleDelete = async (id: string) => {
+		try {
+			await deleteMessageTemplate(id);
+			if (editingId === id) handleResetNew();
+			showToast("Шаблон удалён", "info");
+			await loadTemplates();
+		} catch (err: unknown) {
+			showToast(
+				err instanceof Error ? err.message : "Не удалось удалить шаблон",
+				"error",
+			);
+		}
+	};
+
+	const renderedPreview = templateText
+		.replace(/\{patient_name\}/g, "Елена Смирнова")
+		.replace(/\{doctor_name\}/g, "Орлов Д.В.")
+		.replace(/\{appointment_time\}/g, "завтра в 15:00");
+
+	return (
+		<div className="space-y-4" data-testid="message-templates-panel">
+			<DenteCard padding="md" className="space-y-4">
+				<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+					<div className="flex items-center gap-2">
+						<FileText className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+						<h4 className="text-base font-semibold text-[var(--ink)] m-0">
+							Шаблоны сообщений пациентам
+						</h4>
+					</div>
+					<div className="flex items-center gap-2">
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={handleResetNew}
+							className="max-sm:min-h-[44px]"
+							leftIcon={<Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+						>
+							<span>Новый шаблон</span>
+						</DenteButton>
+						<DenteButton
+							type="button"
+							variant="secondary"
+							size="sm"
+							onClick={() => void loadTemplates()}
+							loading={loading}
+							className="max-sm:min-h-[44px]"
+							leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+						>
+							<span>Обновить</span>
+						</DenteButton>
+					</div>
+				</div>
+
+				{errorText ? (
+					<DenteStatusBanner
+						tone="warning"
+						message="Ошибка загрузки шаблонов"
+						detail={errorText}
+						actionLabel="Повторить"
+						onAction={() => void loadTemplates()}
+					/>
+				) : null}
+
+				<div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+					<div className="space-y-2">
+						{templates.length === 0 ? (
+							<DenteEmptyState
+								icon={<FileText className="w-8 h-8" />}
+								title="Список шаблонов пуст"
+								description="Создайте первый шаблон справа, чтобы использовать единые формулировки в рассылках."
+							/>
+						) : (
+							templates.map((tpl) => {
+								const isSelected = tpl.id === editingId;
+								return (
+									<div
+										key={tpl.id}
+										className={[
+											"p-3 rounded-xl border flex items-start justify-between gap-2",
+											isSelected
+												? "border-[var(--primary)] bg-[var(--teal-surface,var(--paper-soft))]"
+												: "border-[var(--line)] bg-[var(--paper-soft)]",
+										].join(" ")}
+									>
+										<button
+											type="button"
+											onClick={() => handleSelectTemplate(tpl)}
+											className="text-left flex-1 min-w-0 cursor-pointer"
+										>
+											<div className="flex items-center gap-2">
+												<span className="text-sm font-semibold text-[var(--ink)] truncate">
+													{tpl.title}
+												</span>
+												<DenteBadge tone="neutral">{tpl.channel}</DenteBadge>
+											</div>
+											<div className="text-xs text-[var(--ink-muted)] line-clamp-2 mt-1">
+												{tpl.templateText}
+											</div>
+										</button>
+										<DenteButton
+											type="button"
+											variant="ghost"
+											size="sm"
+											aria-label={`Удалить шаблон ${tpl.title}`}
+											onClick={() => void handleDelete(tpl.id)}
+											className="max-sm:min-h-[44px]"
+										>
+											<Trash2 className="w-4 h-4" aria-hidden="true" />
+										</DenteButton>
+									</div>
+								);
+							})
+						)}
+					</div>
+
+					<div className="p-3.5 rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] space-y-3">
+						<label className="block space-y-1">
+							<span className="text-xs font-medium text-[var(--ink-muted)]">
+								Название шаблона
+							</span>
+							<DenteInput
+								value={title}
+								onChange={(e) => setTitle(e.target.value)}
+								className="max-sm:min-h-[44px]"
+							/>
+						</label>
+
+						<div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+							<label className="block space-y-1">
+								<span className="text-xs font-medium text-[var(--ink-muted)]">Канал</span>
+								<DenteSelect
+									ariaLabel="Канал шаблона"
+									value={channel}
+									onChange={(val) => setChannel(parseChannel(val))}
+									options={CHANNEL_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+								/>
+							</label>
+							<label className="block space-y-1">
+								<span className="text-xs font-medium text-[var(--ink-muted)]">Сценарий</span>
+								<DenteSelect
+									ariaLabel="Сценарий шаблона"
+									value={intent}
+									onChange={(val) => setIntent(parseIntent(val))}
+									options={SCENARIO_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+								/>
+							</label>
+						</div>
+
+						<label className="block space-y-1">
+							<span className="text-xs font-medium text-[var(--ink-muted)]">
+								Текст сообщения
+							</span>
+							<DenteTextarea
+								rows={3}
+								value={templateText}
+								onChange={(e) => setTemplateText(e.target.value)}
+							/>
+						</label>
+
+						<div className="p-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] text-xs text-[var(--ink)]">
+							<div className="font-semibold text-[var(--ink-muted)] mb-1">
+								Предпросмотр для пациента:
+							</div>
+							{renderedPreview}
+						</div>
+
+						<DenteButton
+							type="button"
+							variant="secondary"
+							onClick={() => void handleSave()}
+							loading={isSaving}
+							className="max-sm:min-h-[44px]"
+							leftIcon={<Save className="w-4 h-4 shrink-0" aria-hidden="true" />}
+						>
+							<span>{editingId ? "Обновить шаблон" : "Сохранить шаблон"}</span>
+						</DenteButton>
+					</div>
+				</div>
+			</DenteCard>
+		</div>
+	);
+};

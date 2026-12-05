@@ -2,14 +2,18 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
-import type { MessageTemplate } from "@dental/shared";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AppLogicProvider } from "../../../contexts/AppLogicContext";
 import { PublicBookingLinkPanel } from "../PublicBookingLinkPanel";
-import { ReminderCadenceConfigPanel } from "../ReminderCadenceConfigPanel";
-import { SettingsMessageTemplatesTab } from "../SettingsMessageTemplatesTab";
-import { MessageTemplatePhonePreview } from "../templates/MessageTemplatePhonePreview";
+import {
+	BotMessagePreviewCard,
+	CLINICAL_BOT_PRESETS,
+	MessageTemplatesPanel,
+	ReminderCadencePanel,
+} from "../../../features/settings-onboarding/sections/integrations";
 
-const EMOJI_REGEX = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{1FA00}-\u{1FAFF}]/u;
+const EMOJI_REGEX =
+	/[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}\u{1FA00}-\u{1FAFF}]/u;
 
 const MOCK_APP_LOGIC = {
 	auth: {
@@ -26,30 +30,27 @@ const MOCK_APP_LOGIC = {
 	},
 };
 
-const SAMPLE_TEMPLATE: MessageTemplate = {
-	id: "tpl-1",
-	organizationId: "00000000-0000-4000-8000-000000000001",
-	channel: "whatsapp",
-	scenario: "appointment_reminder_24h",
-	title: "Напоминание за 24 часа",
-	templateText: "Здравствуйте, {patient_name}! Ждём вас у врача {doctor_name} в {appointment_time}.",
-	isActive: true,
-	createdAt: new Date().toISOString(),
-	updatedAt: new Date().toISOString(),
-};
-
 test("Message Templates & Messengers Runtime Render & Zero Cartoon Emoji Inquisition", async (t) => {
+	const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 	const templatesHtml = renderToString(
 		React.createElement(
-			AppLogicProvider,
-			{ value: MOCK_APP_LOGIC as never },
-			React.createElement(SettingsMessageTemplatesTab),
+			QueryClientProvider,
+			{ client: qc },
+			React.createElement(
+				AppLogicProvider,
+				{ value: MOCK_APP_LOGIC as never },
+				React.createElement(MessageTemplatesPanel),
+			),
 		),
 	);
 	const previewHtml = renderToString(
-		React.createElement(MessageTemplatePhonePreview, { template: SAMPLE_TEMPLATE }),
+		React.createElement(BotMessagePreviewCard, {
+			preset: CLINICAL_BOT_PRESETS.standard_clinic,
+			clinicName: "Клиника ДЕНТЕ",
+			channel: "whatsapp",
+		}),
 	);
-	const cadenceHtml = renderToString(React.createElement(ReminderCadenceConfigPanel));
+	const cadenceHtml = renderToString(React.createElement(ReminderCadencePanel));
 	const bookingHtml = renderToString(
 		React.createElement(
 			AppLogicProvider,
@@ -58,39 +59,37 @@ test("Message Templates & Messengers Runtime Render & Zero Cartoon Emoji Inquisi
 		),
 	);
 
-	await t.test("1. SettingsMessageTemplatesTab renders editor layout cleanly", () => {
-		assert.ok(templatesHtml.includes('data-testid="settings-message-templates-tab"'));
-		assert.ok(templatesHtml.includes("Шаблоны сообщений"));
+	await t.test("1. MessageTemplatesPanel renders consolidated editor layout cleanly", () => {
+		assert.ok(templatesHtml.includes('data-testid="message-templates-panel"'));
+		assert.ok(templatesHtml.includes("Шаблоны сообщений пациентам"));
 	});
 
-	await t.test("2. SettingsMessageTemplatesTab rendered markup contains 0 raw cartoon emojis", () => {
+	await t.test("2. MessageTemplatesPanel rendered markup contains 0 raw cartoon emojis", () => {
 		assert.equal(EMOJI_REGEX.test(templatesHtml), false);
 	});
 
-	await t.test("3. SettingsMessageTemplatesTab renders 0 emoji bars or emoji pickers", () => {
+	await t.test("3. MessageTemplatesPanel renders 0 emoji bars or emoji pickers", () => {
 		assert.equal(templatesHtml.includes("emoji-bar"), false);
 	});
 
-	await t.test("4. MessageTemplatePhonePreview & tab render vector Lucide SVG icons", () => {
+	await t.test("4. BotMessagePreviewCard & panel render vector Lucide SVG icons", () => {
 		assert.ok(templatesHtml.includes("<svg"));
 		assert.ok(previewHtml.includes("<svg"));
-		assert.ok(previewHtml.includes("Анна Сергеевна"));
-		assert.ok(previewHtml.includes("Д-р Воронов А.В."));
+		assert.ok(previewHtml.includes("Клиника ДЕНТЕ"));
 	});
 
-	await t.test("5. MessageTemplatePhonePreview rendered markup contains 0 raw cartoon emojis", () => {
+	await t.test("5. BotMessagePreviewCard rendered markup contains 0 raw cartoon emojis", () => {
 		assert.equal(EMOJI_REGEX.test(previewHtml), false);
 	});
 
-	await t.test("6. SettingsMessageTemplatesTab renders macro placeholders {patient_name}, {doctor_name}, {time}, {clinic_address}", () => {
+	await t.test("6. MessageTemplatesPanel renders macro placeholders {patient_name}, {doctor_name}, {appointment_time}", () => {
 		assert.ok(templatesHtml.includes("{patient_name}"));
 		assert.ok(templatesHtml.includes("{doctor_name}"));
-		assert.ok(templatesHtml.includes("{time}"));
-		assert.ok(templatesHtml.includes("{clinic_address}"));
+		assert.ok(templatesHtml.includes("{appointment_time}"));
 	});
 
-	await t.test("7. ReminderCadenceConfigPanel and PublicBookingLinkPanel render cleanly with 0 cartoon emojis", () => {
-		assert.ok(cadenceHtml.length > 0);
+	await t.test("7. ReminderCadencePanel and PublicBookingLinkPanel render cleanly with 0 cartoon emojis", () => {
+		assert.ok(cadenceHtml.includes('data-testid="reminder-cadence-panel"'));
 		assert.ok(bookingHtml.includes('data-testid="public-booking-panel"'));
 		assert.equal(EMOJI_REGEX.test(cadenceHtml), false);
 		assert.equal(EMOJI_REGEX.test(bookingHtml), false);

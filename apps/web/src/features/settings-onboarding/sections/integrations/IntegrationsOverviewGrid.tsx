@@ -1,0 +1,148 @@
+import { CheckCircle2, Globe, MessageCircle, RefreshCw, Send, Smartphone } from "lucide-react";
+import React, { useCallback, useEffect, useState } from "react";
+import { showToast } from "../../../../components/GlobalToast";
+import { DenteBadge, DenteButton, DenteCard, DenteStatusBanner } from "../../../../components/ui";
+import {
+	ConnectionTesterCard,
+	type CanonicalTesterTarget,
+} from "../../shared";
+import {
+	fetchMessengersOverview,
+	type ChannelId,
+	type ChannelOverviewEntry,
+} from "./integrationsApi";
+
+export interface IntegrationsOverviewGridProps {
+	readonly activeChannel: ChannelId | "cadence" | "templates";
+	readonly onSelectChannel: (channel: ChannelId) => void;
+}
+
+const DEFAULT_CHANNELS: readonly ChannelOverviewEntry[] = [
+	{ id: "telegram", label: "Telegram", configured: false, connected: false, summary: "Бот клиники и рассылка записей" },
+	{ id: "whatsapp", label: "WhatsApp", configured: false, connected: false, summary: "Деловая переписка и напоминания" },
+	{ id: "vk", label: "ВКонтакте", configured: false, connected: false, summary: "Сообщения из сообщества клиники" },
+	{ id: "max", label: "MAX", configured: false, connected: false, summary: "Российский деловой мессенджер" },
+	{ id: "sms", label: "SMS-шлюз", configured: false, connected: false, summary: "Резервная доставка кодов и визитов" },
+];
+
+function renderChannelIcon(id: ChannelId): React.ReactNode {
+	if (id === "telegram") return <Send className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />;
+	if (id === "whatsapp") return <MessageCircle className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />;
+	if (id === "sms") return <Smartphone className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />;
+	return <Globe className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />;
+}
+
+export const IntegrationsOverviewGrid: React.FC<IntegrationsOverviewGridProps> = ({
+	activeChannel,
+	onSelectChannel,
+}) => {
+	const [channels, setChannels] = useState<readonly ChannelOverviewEntry[]>(DEFAULT_CHANNELS);
+	const [loading, setLoading] = useState(false);
+	const [errorText, setErrorText] = useState<string | null>(null);
+
+	const loadOverview = useCallback(async () => {
+		setLoading(true);
+		setErrorText(null);
+		try {
+			const data = await fetchMessengersOverview();
+			if (data.length > 0) {
+				setChannels(data);
+			}
+		} catch (err: unknown) {
+			const msg =
+				err instanceof Error
+					? err.message
+					: "Не удалось получить статус каналов связи";
+			setErrorText(msg);
+		} finally {
+			setLoading(false);
+		}
+	}, []);
+
+	useEffect(() => {
+		void loadOverview();
+	}, [loadOverview]);
+
+	const handleRefreshClick = async () => {
+		await loadOverview();
+		showToast("Статусы каналов связи обновлены", "info");
+	};
+
+	const target: CanonicalTesterTarget = "messengers";
+
+	return (
+		<div className="space-y-4" data-testid="integrations-overview-grid">
+			<DenteCard padding="md">
+				<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+					<div>
+						<h3 className="text-base font-semibold text-[var(--ink)] m-0">
+							Каналы связи с пациентами
+						</h3>
+						<p className="text-xs text-[var(--ink-muted)] m-0 mt-0.5">
+							Единый центр подключения мессенджеров и уведомлений клиники.
+						</p>
+					</div>
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="sm"
+						onClick={() => void handleRefreshClick()}
+						loading={loading}
+						className="max-sm:min-h-[44px]"
+						leftIcon={<RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
+					>
+						<span>Обновить статусы</span>
+					</DenteButton>
+				</div>
+
+				{errorText ? (
+					<div className="mb-3">
+						<DenteStatusBanner
+							tone="warning"
+							message="Статус каналов временно недоступен"
+							detail={errorText}
+							actionLabel="Повторить"
+							onAction={() => void loadOverview()}
+						/>
+					</div>
+				) : null}
+
+				<div className="dente-channel-grid">
+					{channels.map((ch) => {
+						const isActive = activeChannel === ch.id;
+						return (
+							<button
+								key={ch.id}
+								type="button"
+								onClick={() => onSelectChannel(ch.id)}
+								data-testid={`channel-overview-tile-${ch.id}`}
+								className={[
+									"dente-channel-tile cursor-pointer",
+									isActive ? "dente-channel-tile--active" : "",
+								].join(" ")}
+							>
+								<div className="flex items-center justify-between gap-2 w-full">
+									<span className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
+										{renderChannelIcon(ch.id)}
+										<span>{ch.label}</span>
+									</span>
+									<DenteBadge tone={ch.connected ? "success" : ch.configured ? "warning" : "neutral"}>
+										{ch.connected ? (
+											<CheckCircle2 className="w-3 h-3 mr-1 shrink-0" aria-hidden="true" />
+										) : null}
+										{ch.connected ? "Активен" : ch.configured ? "Требует проверки" : "Не настроен"}
+									</DenteBadge>
+								</div>
+								<span className="text-xs text-[var(--ink-muted)] line-clamp-2">
+									{ch.summary || "Нажмите для настройки подключения"}
+								</span>
+							</button>
+						);
+					})}
+				</div>
+			</DenteCard>
+
+			<ConnectionTesterCard target={target} compact />
+		</div>
+	);
+};

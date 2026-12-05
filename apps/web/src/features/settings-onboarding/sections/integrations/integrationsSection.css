@@ -1,0 +1,162 @@
+@layer components {
+	.dente-integrations-shell {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+		max-width: 100%;
+		overflow-x: clip;
+	}
+
+	.dente-channel-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+		gap: 0.75rem;
+	}
+
+	.dente-channel-tile {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		padding: 0.875rem 1rem;
+		border-radius: 0.75rem;
+		border: 1px solid var(--line);
+		background-color: var(--paper);
+		color: var(--ink);
+		text-align: left;
+		transition: border-color 150ms ease, background-color 150ms ease;
+	}
+
+	.dente-channel-tile:hover {
+		border-color: var(--primary);
+	}
+
+	.dente-channel-tile--active {
+		border-color: var(--primary);
+		background-color: var(--teal-surface, var(--paper-soft));
+	}
+
+	.dente-bot-preview-frame {
+		border-radius: 1rem;
+		border: 1px solid var(--line);
+		background-color: var(--paper-soft);
+		padding: 0.875rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+	}
+
+	.dente-bot-preview-bubble {
+		border-radius: 0.75rem;
+		border: 1px solid var(--line);
+		background-color: var(--paper);
+		padding: 0.75rem 0.875rem;
+		font-size: 0.8125rem;
+		line-height: 1.5;
+		color: var(--ink);
+		white-space: pre-wrap;
+		word-break: break-word;
+	}
+
+	.dente-bot-preview-action {
+		width: 100%;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.375rem;
+		min-height: 2.25rem;
+		padding: 0.45rem 0.75rem;
+		border-radius: 0.5rem;
+		border: 1px solid var(--line);
+		background-color: var(--paper-soft);
+		color: var(--ink);
+		font-size: 0.75rem;
+		font-weight: 500;
+	}
+
+	@media (max-width: 768px) {
+		.dente-channel-tile,
+		.dente-bot-preview-action {
+			min-height: 44px;
+		}
+
+		#settings.settings-zone {
+			border: 0;
+			border-radius: 0;
+			box-shadow: none;
+			background: transparent;
+			padding-inline: 0;
+		}
+	}
+}
+
+@layer utilities {
+	@media (max-width: 768px) {
+		.dente-settings-subtabs-wrap .dente-segmented-bar {
+			display: flex;
+			flex-wrap: wrap;
+			width: 100%;
+			overflow-x: visible;
+			gap: 4px;
+		}
+
+		.dente-settings-subtabs-grid2x2 .dente-segmented-bar {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			width: 100%;
+			overflow-x: visible;
+			gap: 4px;
+		}
+
+		.dente-settings-subtabs-grid2x2 .dente-segmented-bar .dente-segmented-pill,
+		.dente-integrations-channels-bar .dente-segmented-bar .dente-segmented-pill {
+			display: none;
+		}
+
+		.dente-settings-subtabs-grid2x2 .dente-segmented-bar [role="tab"] {
+			width: 100%;
+			white-space: normal;
+			text-align: center;
+			line-height: 1.2;
+			padding: 6px 8px;
+			min-height: 44px;
+			height: auto;
+			font-size: 12px;
+		}
+
+		.dente-integrations-channels-bar .dente-segmented-bar {
+			display: flex;
+			flex-wrap: wrap;
+			width: 100%;
+			overflow-x: visible;
+			gap: 4px;
+		}
+
+		.dente-integrations-channels-bar .dente-segmented-bar [role="tab"] {
+			flex: 1 1 auto;
+			min-height: 44px;
+			height: auto;
+			padding: 6px 10px;
+			font-size: 12px;
+		}
+
+		.dente-settings-subtabs-grid2x2 .dente-segmented-bar [role="tab"][aria-selected="true"],
+		.dente-integrations-channels-bar .dente-segmented-bar [role="tab"][aria-selected="true"] {
+			background-color: var(--paper);
+			box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+		}
+
+		.dente-ai-tabs-bar .dente-segmented-bar {
+			display: flex;
+			flex-wrap: nowrap;
+			width: 100%;
+			overflow-x: visible;
+		}
+
+		.dente-ai-tabs-bar .dente-segmented-bar [role="tab"] {
+			flex: 1 1 0%;
+			min-width: 0;
+			padding: 6px 4px;
+			font-size: 11px;
+		}
+	}
+}

@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders.js";
+import {
+	denteClinicalMutationHeaders,
+	denteClinicalReadHeaders,
+} from "../../../lib/denteRequestHeaders.js";
 import { showToast } from "../../GlobalToast.js";
 import type { GatewayMode, QrProvider, WabaTestResult } from "./types.js";
 
@@ -53,10 +56,9 @@ export function useWhatsappPanelState({
 			try {
 				const res = await fetch("/api/whatsapp/qr/session/start", {
 					method: "POST",
-					headers: {
-						...denteAdminSecretRequestHeaders(),
+					headers: denteClinicalMutationHeaders({
 						"Content-Type": "application/json",
-					},
+					}),
 					body: JSON.stringify({
 						phone: isPairingCodeMode ? phoneInput : null,
 						forceRefresh: force,
@@ -85,7 +87,7 @@ export function useWhatsappPanelState({
 	const fetchQrStatus = useCallback(async () => {
 		try {
 			const res = await fetch("/api/whatsapp/qr/session/status", {
-				headers: denteAdminSecretRequestHeaders(),
+				headers: denteClinicalReadHeaders(),
 			});
 			if (res.ok) {
 				const data = await res.json();
@@ -126,7 +128,7 @@ export function useWhatsappPanelState({
 		try {
 			await fetch("/api/whatsapp/qr/session/disconnect", {
 				method: "POST",
-				headers: denteAdminSecretRequestHeaders(),
+				headers: denteClinicalMutationHeaders(),
 			});
 			setConnectedPhone(null);
 			setDeviceModel(null);
@@ -148,10 +150,9 @@ export function useWhatsappPanelState({
 		try {
 			const res = await fetch("/api/whatsapp/waba/test", {
 				method: "POST",
-				headers: {
-					...denteAdminSecretRequestHeaders(),
+				headers: denteClinicalMutationHeaders({
 					"Content-Type": "application/json",
-				},
+				}),
 				body: JSON.stringify({
 					phoneNumberId: phoneNumberIdDraft.trim() || undefined,
 					accessToken: accessTokenDraft.trim() || undefined,

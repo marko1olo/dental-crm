@@ -2,7 +2,7 @@ import { useState } from "react";
 import { KktLanPrinterService } from "../../../../services/hardware/kktLanPrinter.js";
 import { chairsideMemoryShield } from "../../../../services/storage/chairsideMemoryShield.js";
 import { showToast } from "../../../GlobalToast.js";
-import { denteAdminSecretRequestHeaders } from "../../../../lib/denteRequestHeaders.js";
+import { denteClinicalReadHeaders } from "../../../../lib/denteRequestHeaders.js";
 
 interface Options {
 	onTestHotFolder?: (() => void) | undefined;
@@ -44,8 +44,13 @@ export function useCockpitActions({ onTestHotFolder, hotFolderStatus }: Options)
 				headers: { Accept: "application/json" },
 			});
 			if (res.ok) {
-				const data = (await res.json()) as { connected?: boolean; statusMessage?: string };
-				if (data.connected) {
+				const rawData: unknown = await res.json();
+				const connected =
+					typeof rawData === "object" &&
+					rawData !== null &&
+					"connected" in rawData &&
+					Boolean(rawData.connected);
+				if (connected) {
 					showToast(`Папка автозахвата «${folder}» подтверждена на сервере и доступна`, "success");
 				} else {
 					showToast(`Папка автозахвата не найдена на хосте: «${folder}» (проверьте путь)`, "info");
@@ -69,13 +74,20 @@ export function useCockpitActions({ onTestHotFolder, hotFolderStatus }: Options)
 			let info = "";
 			try {
 				const res = await fetch("/api/telephony/sip/status", {
-					headers: denteAdminSecretRequestHeaders({ "Content-Type": "application/json" }),
+					headers: denteClinicalReadHeaders({ "Content-Type": "application/json" }),
 					signal: controller.signal,
 				});
 				clearTimeout(timer);
 				if (res.ok) {
-					const data = (await res.json()) as { mode?: string; registered?: boolean };
-					const modeText = data.mode === "cloud_fallback" ? "резервный облачный режим" : "локальный Asterisk/SIP";
+					const rawData: unknown = await res.json();
+					const mode =
+						typeof rawData === "object" &&
+						rawData !== null &&
+						"mode" in rawData &&
+						typeof rawData.mode === "string"
+							? rawData.mode
+							: undefined;
+					const modeText = mode === "cloud_fallback" ? "резервный облачный режим" : "локальный Asterisk/SIP";
 					info = `АТС шлюз: в сети (${modeText}, SIP транк зарегистрирован)`;
 					isOnline = true;
 				} else {
