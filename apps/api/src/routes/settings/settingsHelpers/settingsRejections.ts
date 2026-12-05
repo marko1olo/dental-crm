@@ -1,4 +1,5 @@
 import type { FastifyReply } from "fastify";
+import { CurrencyImmutableAfterTransactionsError } from "../../../services/currency/currencyExchangeService.js";
 import {
 	ServiceCatalogItemNotFoundError,
 	ServiceCatalogStorageDisabledError,
@@ -36,9 +37,9 @@ import {
  *
  * `return reply.code(N).send(x)` возвращает из обработчика сам `reply`, а он
  * thenable: `Reply.prototype.then` (fastify/lib/reply.js:466) разрешается по
- * `eos(reply.raw)` — когда ответ уже ушёл клиенту. server.ts (хук onRoute)
- * оборачивает КАЖДЫЙ обработчик в withTenantCtx, то есть в транзакцию, и ждёт
- * разрешения его промиса, чтобы зафиксировать её: COMMIT уходил ПОСЛЕ ответа.
+ * `eos(reply.raw)` — когда ответ уже ушёл клиенту. Обработчик выполняется
+ * внутри транзакции routeFactories и ждёт разрешения его промиса, чтобы
+ * зафиксировать её: COMMIT уходил ПОСЛЕ ответа.
  * Замерено поллером pg_stat_activity на живом сервере — дельта «коммит минус
  * заголовки» положительная во всех прогонах. При отказе на самом COMMIT клиент
  * уже держит 2xx, и fastify может только записать ошибку в журнал
@@ -55,6 +56,14 @@ export function clinicProfileMutationRejection(
 	reply: FastifyReply,
 	error: unknown,
 ) {
+	if (error instanceof CurrencyImmutableAfterTransactionsError) {
+		reply.code(409);
+		return {
+			error: error.errorCode,
+			reason: "currency_immutable_after_transactions",
+			message: error.message,
+		};
+	}
 	const message = settingsDomainMessage(error);
 	if (message.includes("часовой пояс")) {
 		reply.code(409);

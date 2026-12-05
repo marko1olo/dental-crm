@@ -1,0 +1,430 @@
+import {
+	bookingChannelCodeSchema,
+	bookingWebhookPayloadSchema,
+	resyncSlotsBodySchema,
+	upsertBookingChannelSchema,
+} from "@dental/shared";
+import { and, asc, eq } from "drizzle-orm";
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import {
+	defineStreamRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+	defineWebhookRoute,
+} from "../../core/routeFactories.js";
+import { bookingChannelConnections } from "../../db/schema.js";
+import { resolvePublicRouteIndex } from "../../security/publicRouteIndex.js";
+import {
+	getBookingChannelAdapter,
+	listBookingChannelAdapters,
+} from "../../services/bookingHub/bookingChannelAdapter.js";
+import {
+	collectDoctorBusySlotsInTx,
+	processUnifiedBookingWebhookInTx,
+	registerBookingHubTaskHandlers,
+} from "../../services/bookingHub/slotLeaseAndBookingService.js";
+import {
+	resolveOperationalVaultSecret,
+	upsertClinicSecret,
+} from "../../services/settings/clinicSecretVaultService.js";
+
+const channelParamsSchema = z
+	.object({
+		channelCode: bookingChannelCodeSchema,
+	})
+	.strict();
+
+function buildBookingVaultKey(channelCode: string, clinicId: string): string {
+	return `booking_channel.${channelCode}.${clinicId}.webhook_secret`;
+}
+
+export async function registerBookingHubRoutes(
+	app: FastifyInstance,
+): Promise<void> {
+	registerBookingHubTaskHandlers();
+
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/integrations/booking-channels",
+		permission: "settings.read",
+		authOptions: {
+			allowClinicTokenWithoutStaff: true,
+			allowAdminSecretBypass: true,
+		},
+		handler: async ({ tx, organizationId }) => {
+			const connections = await tx
+				.select()
+				.from(bookingChannelConnections)
+				.where(eq(bookingChannelConnections.organizationId, organizationId))
+				.orderBy(asc(bookingChannelConnections.channelCode));
+
+			return {
+				channels: listBookingChannelAdapters().map((adapter) => ({
+					channelCode: adapter.channelCode,
+					displayName: adapter.displayName,
+					connections: connections
+						.filter((c) => c.channelCode === adapter.channelCode)
+						.map((c) => ({
+							id: c.id,
+							organizationId: c.organizationId,
+							clinicId: c.clinicId,
+							channelCode: c.channelCode,
+							externalClinicId: c.externalClinicId,
+							secretVaultKey: c.secretVaultKey,
+							commissionModel: c.commissionModel,
+							commissionValue: c.commissionValue,
+							slotHorizonDays: c.slotHorizonDays,
+							isEnabled: c.isEnabled,
+							lastSyncAt: c.lastSyncAt ? c.lastSyncAt.toISOString() : null,
+							lastError: c.lastError,
+						})),
+				})),
+			};
+		},
+	});
+
+	defineTenantMutation(app, {
+		method: "PUT",
+		path: "/api/integrations/booking-channels/:channelCode",
+		permission: "settings.write",
+		authOptions: {
+			requireStaffToken: true,
+			allowAdminSecretBypass: true,
+		},
+		idempotency: "optional_header",
+		paramsSchema: channelParamsSchema,
+		bodySchema: upsertBookingChannelSchema,
+		handler: async ({ tx, principal, organizationId, params, body }) => {
+			const channelCode = params.channelCode;
+			let secretVaultKey: string | null = null;
+			if (body.webhookSecret) {
+				secretVaultKey = buildBookingVaultKey(channelCode, body.clinicId);
+				await upsertClinicSecret({
+					organizationId,
+					scopeType: "branch",
+					scopeId: body.clinicId,
+					secretKey: secretVaultKey,
+					providerGroup: "network",
+					plaintextValue: body.webhookSecret,
+					actorUserId: principal.userId,
+					changeSource: "api",
+					reason: `Секрет вебхука канала ${channelCode}`,
+					tx,
+				});
+			}
+
+			const now = new Date();
+			const [existing] = await tx
+				.select()
+				.from(bookingChannelConnections)
+				.where(
+					and(
+						eq(bookingChannelConnections.organizationId, organizationId),
+						eq(bookingChannelConnections.clinicId, body.clinicId),
+						eq(bookingChannelConnections.channelCode, channelCode),
+					),
+				)
+				.limit(1);
+
+			if (existing) {
+				const [updated] = await tx
+					.update(bookingChannelConnections)
+					.set({
+						externalClinicId: body.externalClinicId,
+						...(secretVaultKey ? { secretVaultKey } : {}),
+						commissionModel: body.commissionModel,
+						commissionValue: body.commissionValue,
+						slotHorizonDays: body.slotHorizonDays,
+						isEnabled: body.isEnabled,
+						updatedAt: now,
+					})
+					.where(eq(bookingChannelConnections.id, existing.id))
+					.returning();
+				return { connection: updated };
+			}
+
+			const [created] = await tx
+				.insert(bookingChannelConnections)
+				.values({
+					organizationId,
+					clinicId: body.clinicId,
+					channelCode,
+					externalClinicId: body.externalClinicId,
+					secretVaultKey,
+					commissionModel: body.commissionModel,
+					commissionValue: body.commissionValue,
+					slotHorizonDays: body.slotHorizonDays,
+					isEnabled: body.isEnabled,
+					createdAt: now,
+					updatedAt: now,
+				})
+				.returning();
+			return { connection: created };
+		},
+	});
+
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/integrations/booking-channels/:channelCode/resync-slots",
+		permission: "settings.write",
+		authOptions: {
+			requireStaffToken: true,
+			allowAdminSecretBypass: true,
+		},
+		paramsSchema: channelParamsSchema,
+		bodySchema: resyncSlotsBodySchema,
+		handler: async ({
+			organizationId,
+			params,
+			body,
+			runReadTx,
+			runWriteTx,
+			reply,
+		}) => {
+			if (!organizationId) {
+				reply.code(401);
+				return { error: "AuthRequired", message: "Требуется авторизация." };
+			}
+
+			const snapshot = await runReadTx(async (tx) => {
+				const conditions = [
+					eq(bookingChannelConnections.organizationId, organizationId),
+					eq(bookingChannelConnections.channelCode, params.channelCode),
+				];
+				if (body.clinicId) {
+					conditions.push(eq(bookingChannelConnections.clinicId, body.clinicId));
+				}
+				const connections = await tx
+					.select()
+					.from(bookingChannelConnections)
+					.where(and(...conditions));
+
+				const horizonDays =
+					body.horizonDays ?? connections[0]?.slotHorizonDays ?? 30;
+				const busySlots = await collectDoctorBusySlotsInTx(
+					tx,
+					organizationId,
+					horizonDays,
+				);
+
+				const secrets: Record<string, string | null> = {};
+				for (const conn of connections) {
+					if (!conn.secretVaultKey) {
+						secrets[conn.id] = null;
+						continue;
+					}
+					const secretObj = await resolveOperationalVaultSecret(
+						organizationId,
+						conn.secretVaultKey,
+						{ branchId: conn.clinicId, tx },
+					);
+					secrets[conn.id] = secretObj?.plaintext ?? null;
+				}
+				return { connections, horizonDays, busySlots, secrets };
+			});
+
+			if (snapshot.connections.length === 0) {
+				reply.code(404);
+				return {
+					error: "BookingChannelNotConfigured",
+					message: `Канал ${params.channelCode} не настроен для клиники.`,
+				};
+			}
+
+			const adapter = getBookingChannelAdapter(params.channelCode);
+			const pushOutcomes: Array<{
+				connectionId: string;
+				ok: boolean;
+				errorMessage: string | null;
+			}> = [];
+
+			// Внешний HTTP-вызов строго ВНЕ PG-транзакции (CircuitBreaker + AbortSignal.timeout)
+			for (const conn of snapshot.connections) {
+				if (!body.outboundWebhookUrl) {
+					pushOutcomes.push({
+						connectionId: conn.id,
+						ok: true,
+						errorMessage: null,
+					});
+					continue;
+				}
+				const pushRes = await adapter.pushSlotsSnapshot({
+					externalClinicId: conn.externalClinicId,
+					webhookUrl: body.outboundWebhookUrl,
+					secret: snapshot.secrets[conn.id] ?? null,
+					horizonDays: snapshot.horizonDays,
+					slots: snapshot.busySlots,
+				});
+				pushOutcomes.push({
+					connectionId: conn.id,
+					ok: pushRes.ok,
+					errorMessage: pushRes.errorMessage,
+				});
+			}
+
+			await runWriteTx(async (tx) => {
+				const now = new Date();
+				for (const item of pushOutcomes) {
+					await tx
+						.update(bookingChannelConnections)
+						.set({
+							lastSyncAt: item.ok ? now : undefined,
+							lastError: item.ok ? null : item.errorMessage,
+							updatedAt: now,
+						})
+						.where(
+							and(
+								eq(bookingChannelConnections.id, item.connectionId),
+								eq(bookingChannelConnections.organizationId, organizationId),
+							),
+						);
+				}
+			});
+
+			return {
+				channelCode: params.channelCode,
+				horizonDays: snapshot.horizonDays,
+				slotsExportedCount: snapshot.busySlots.length,
+				outcomes: pushOutcomes,
+			};
+		},
+	});
+
+	defineWebhookRoute(app, {
+		method: "POST",
+		path: "/api/webhooks/booking/:channelCode",
+		paramsSchema: channelParamsSchema,
+		bodySchema: bookingWebhookPayloadSchema,
+		handler: async ({
+			params,
+			body,
+			request,
+			reply,
+			runTenantReadTx,
+			runTenantWriteTx,
+		}) => {
+			const priMatch = await resolvePublicRouteIndex(
+				"booking_channel_clinic",
+				`${params.channelCode}:${body.externalClinicId}`,
+			);
+			if (
+				priMatch.status !== "found" ||
+				!priMatch.organizationId ||
+				!priMatch.resourceId
+			) {
+				reply.code(404);
+				return {
+					error: "BookingChannelNotFound",
+					message: "Подключение внешнего канала записи не найдено или отключено.",
+				};
+			}
+
+			const organizationId = priMatch.organizationId;
+			const clinicId = priMatch.resourceId;
+
+			const connectionInfo = await runTenantReadTx(organizationId, async (tx) => {
+				const [conn] = await tx
+					.select()
+					.from(bookingChannelConnections)
+					.where(
+						and(
+							eq(bookingChannelConnections.organizationId, organizationId),
+							eq(bookingChannelConnections.clinicId, clinicId),
+							eq(bookingChannelConnections.channelCode, params.channelCode),
+						),
+					)
+					.limit(1);
+
+				if (!conn || !conn.isEnabled) {
+					return null;
+				}
+
+				let secretPlaintext: string | null = null;
+				if (conn.secretVaultKey) {
+					const secret = await resolveOperationalVaultSecret(
+						organizationId,
+						conn.secretVaultKey,
+						{ branchId: conn.clinicId, tx },
+					);
+					secretPlaintext = secret?.plaintext ?? null;
+				}
+				return { conn, secretPlaintext };
+			});
+
+			if (!connectionInfo) {
+				reply.code(404);
+				return {
+					error: "BookingChannelDisabled",
+					message: "Канал записи отключён.",
+				};
+			}
+
+			const adapter = getBookingChannelAdapter(params.channelCode);
+			if (connectionInfo.secretPlaintext) {
+				const rawBodyText = JSON.stringify(request.body);
+				const verified = adapter.verifyWebhookSignature(
+					rawBodyText,
+					request.headers,
+					connectionInfo.secretPlaintext,
+				);
+				if (!verified) {
+					reply.code(401);
+					return {
+						error: "InvalidWebhookSignature",
+						message: "Подпись HMAC вебхука агрегатора не прошла проверку.",
+					};
+				}
+			}
+
+			const outcome = await runTenantWriteTx(organizationId, async (tx) =>
+				processUnifiedBookingWebhookInTx(tx, {
+					organizationId,
+					channelCode: params.channelCode,
+					connection: {
+						id: connectionInfo.conn.id,
+						commissionModel: connectionInfo.conn.commissionModel,
+						commissionValue: connectionInfo.conn.commissionValue,
+					},
+					payload: body,
+				}),
+			);
+
+			if (outcome.kind === "conflict") {
+				reply.code(409);
+				return {
+					error: "SlotAlreadyTaken",
+					message: "Выбранное время уже занято. Доступны ближайшие альтернативные слоты.",
+					nearestAlternativeSlots: outcome.nearestAlternativeSlots,
+				};
+			}
+
+			if (outcome.kind === "not_found") {
+				reply.code(404);
+				return {
+					error: "ExternalBookingNotFound",
+					message: outcome.message,
+				};
+			}
+
+			if (outcome.kind === "created") {
+				reply.code(201);
+				return {
+					status: "created",
+					appointmentId: outcome.appointmentId,
+					externalBookingLinkId: outcome.externalBookingLinkId,
+					patientId: outcome.patientId,
+					needsProfileCompletion: outcome.needsProfileCompletion,
+					attributedCommissionKopecks: outcome.attributedCommissionKopecks,
+				};
+			}
+
+			reply.code(200);
+			return {
+				status: outcome.kind,
+				appointmentId: outcome.appointmentId,
+				externalBookingLinkId: outcome.externalBookingLinkId,
+			};
+		},
+	});
+}

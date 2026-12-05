@@ -184,6 +184,7 @@ export const patientAdministrativeProfileBaseSchema = z.object({
 	referralSource: z.string().trim().max(240).nullable().optional(),
 	allergies: z.string().trim().max(2000).nullable().optional(),
 	chronicConditions: z.string().trim().max(2000).nullable().optional(),
+	needsProfileCompletion: z.boolean().nullable().optional(),
 }).strict();
 
 export const patientAdministrativeProfileSchema =

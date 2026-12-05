@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cisCurrencyCodeSchema, regulatoryProfileSchema } from "../money.js";
 import { clinicModeSchema, dentalSpecialtySchema, integrationPresetSchema, speechGatewayProviderSchema, speechKeyPoolSchema, speechProviderConnectorSchema, speechProviderKindSchema, speechProviderSelectionModeSchema, speechTranscriptionQualitySchema, speechTranscriptionSourceSchema, speechTranscriptionStatusSchema, staffRoleSchema } from "./aiAndEgiszSchemas.js";
 import { clockTimeSchema, clockTimeToMinutes, isDateLikeString, weekdayIndexSchema } from "../datetime/index.js";
 
@@ -422,6 +423,10 @@ export const clinicProfileSchema = z.object({
 	specializations: z.array(z.string()).optional(),
 	workingHours: staffWorkingHoursSchema.nullable().optional(),
 	currency: z.string().optional(),
+	currencyCode: cisCurrencyCodeSchema.optional(),
+	minorUnitDigits: z.union([z.literal(0), z.literal(2)]).optional(),
+	displayFractionDigits: z.union([z.literal(0), z.literal(2)]).optional(),
+	regulatoryProfile: regulatoryProfileSchema.optional(),
 	themeColor: z.string().nullable().optional(),
 	logoUrl: z.string().nullable().optional(),
 	stampUrl: z.string().nullable().optional(),

@@ -114,6 +114,10 @@ export const DEFAULT_IDEMPOTENCY_EXEMPT_PATHS: RegExp[] = [
 	/^\/api\/ortho\/courses\/[^/]+\/terminate-zozpp\/preview$/,
 	/^\/api\/settings\/v2\/test-connection\/[^/]+$/,
 	/^\/api\/sync\/(?:gateway|push|pull|mesh\/exchange)$/,
+	/^\/api\/webhooks\/booking\/[^/]+$/,
+	/^\/api\/insurance\/guarantee-letters\/parse-document$/,
+	/^\/api\/insurance\/coverage-check$/,
+	/^\/api\/currency\/consolidate$/,
 ];
 
 export type { IdempotencyPluginOptions as PluginOptions };

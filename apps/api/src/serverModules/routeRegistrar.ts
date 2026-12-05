@@ -124,6 +124,7 @@ import { registerNetworkRoutes } from "../routes/network/index.js";
 import { registerLabExchangeRoutes } from "../routes/labExchange/index.js";
 import { registerSupplyEdoRoutes } from "../routes/supplyEdo/index.js";
 import { registerImplantsAndOrthoRoutes } from "../routes/implantsOrtho/index.js";
+import { registerV3B4Routes } from "../routes/v3b4/index.js";
 import { registerPublicAssetsRoutes } from "../routes/publicAssetsRoutes.js";
 
 /**
@@ -334,4 +335,7 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 
 	// Цифровой паспорт имплантата (GS1 UDI), ортодонтические курсы (ст. 32 ЗоЗПП) и гарантийный клиринг (Волна V3-B3B, DDL 0320)
 	await registerImplantsAndOrthoRoutes(app);
+
+	// Агрегаторы записи (6 каналов), Automated DMS Clearinghouse, Корпоративные B2B-договоры и СНГ-мультивалютность (Волна V3-B4, DDL 0321)
+	await registerV3B4Routes(app);
 }

@@ -1,5 +1,7 @@
 import type {
+	CisCurrencyCode,
 	ClinicMode,
+	RegulatoryProfile,
 } from "@dental/shared";
 import { sql, relations } from "drizzle-orm";
 import {
@@ -8,6 +10,7 @@ import {
 	integer,
 	jsonb,
 	pgTable,
+	smallint,
 	text,
 	timestamp,
 	unique,
@@ -65,6 +68,18 @@ export const organizations = pgTable("organizations", {
 	sberbankWebhookSecret: text("sberbank_webhook_secret"),
 	sbpWebhookSecret: text("sbp_webhook_secret"),
 	sberPosWebhookSecret: text("sber_pos_webhook_secret"),
+	currencyCode: varchar("currency_code", { length: 3 })
+		.$type<CisCurrencyCode>()
+		.notNull()
+		.default("RUB"),
+	minorUnitDigits: smallint("minor_unit_digits").notNull().default(2),
+	displayFractionDigits: smallint("display_fraction_digits")
+		.notNull()
+		.default(2),
+	regulatoryProfile: text("regulatory_profile")
+		.$type<RegulatoryProfile>()
+		.notNull()
+		.default("rf_323fz"),
 	createdAt: timestamp("created_at", { withTimezone: true })
 		.notNull()
 		.defaultNow(),

@@ -4,7 +4,7 @@ import { communicationTaskOutcomeSchema, dentalSpecialtySchema, imagingSourceKin
 import { documentPayloadDisallowedKeys, documentPayloadSchema } from "./paymentRefundAndGeneratedDocSchemas.js";
 import { documentKindMetadata } from "./documentSourceSchemas.js";
 import { documentKindSchema, legacyTaxDeductionCertificateMinYear } from "../documents/index.js";
-import { nonNegativeMoneyRubSchema } from "../money.js";
+import { cisCurrencyCodeSchema, nonNegativeMoneyRubSchema, regulatoryProfileSchema } from "../money.js";
 import { fiscalReceiptDetailsSchema, fiscalReceiptUrlSchema, paymentMethodSchema, strictFiscalReceiptIssuedAtSchema } from "../fiscal/index.js";
 import { birthDateInputSchema } from "../patients/index.js";
 import { isDateLikeString } from "../datetime/index.js";
@@ -63,6 +63,10 @@ export const updateClinicProfileSchema = z.object({
 	egiszAutonomousMode: z.boolean().optional(),
 	logoUrl: z.string().trim().max(2000).nullable().optional(),
 	stampUrl: z.string().trim().max(2000).nullable().optional(),
+	currencyCode: cisCurrencyCodeSchema.optional(),
+	minorUnitDigits: z.union([z.literal(0), z.literal(2)]).optional(),
+	displayFractionDigits: z.union([z.literal(0), z.literal(2)]).optional(),
+	regulatoryProfile: regulatoryProfileSchema.optional(),
 }).strict();
 
 export type UpdateClinicProfileInput = z.infer<

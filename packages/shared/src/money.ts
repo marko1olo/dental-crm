@@ -623,3 +623,186 @@ export function allocateGlobalDiscountCents(
 	return result;
 }
 
+// --- СНГ-мультивалютность и профили регулирования (V3-B4) ---
+
+export const CIS_CURRENCY_CODES = ["RUB", "KZT", "BYN", "UZS", "AMD"] as const;
+export const cisCurrencyCodeSchema = z.enum(CIS_CURRENCY_CODES);
+export type CisCurrencyCode = z.infer<typeof cisCurrencyCodeSchema>;
+
+export const REGULATORY_PROFILES = [
+	"rf_323fz",
+	"kz_mz",
+	"by_mz",
+	"uz_mz",
+	"am_mz",
+	"custom",
+] as const;
+export const regulatoryProfileSchema = z.enum(REGULATORY_PROFILES);
+export type RegulatoryProfile = z.infer<typeof regulatoryProfileSchema>;
+
+export interface CisCurrencyConfig {
+	code: CisCurrencyCode;
+	symbol: string;
+	nameRu: string;
+	minorUnitDigits: 0 | 2;
+	displayFractionDigits: 0 | 2;
+	defaultRegulatoryProfile: RegulatoryProfile;
+	fiscalProviderHint: string;
+	usesRfEgiszAndMdlp: boolean;
+}
+
+export const CIS_CURRENCY_CONFIGS: Readonly<Record<CisCurrencyCode, CisCurrencyConfig>> = {
+	RUB: {
+		code: "RUB",
+		symbol: "₽",
+		nameRu: "Российский рубль",
+		minorUnitDigits: 2,
+		displayFractionDigits: 2,
+		defaultRegulatoryProfile: "rf_323fz",
+		fiscalProviderHint: "Онлайн-касса (ОФД РФ)",
+		usesRfEgiszAndMdlp: true,
+	},
+	KZT: {
+		code: "KZT",
+		symbol: "₸",
+		nameRu: "Казахстанский тенге",
+		minorUnitDigits: 2,
+		displayFractionDigits: 0,
+		defaultRegulatoryProfile: "kz_mz",
+		fiscalProviderHint: "ОФД РК / Webkassa",
+		usesRfEgiszAndMdlp: false,
+	},
+	BYN: {
+		code: "BYN",
+		symbol: "Br",
+		nameRu: "Белорусский рубль",
+		minorUnitDigits: 2,
+		displayFractionDigits: 2,
+		defaultRegulatoryProfile: "by_mz",
+		fiscalProviderHint: "СКНО / СККО РБ",
+		usesRfEgiszAndMdlp: false,
+	},
+	UZS: {
+		code: "UZS",
+		symbol: "сўм",
+		nameRu: "Узбекский сум",
+		minorUnitDigits: 2,
+		displayFractionDigits: 0,
+		defaultRegulatoryProfile: "uz_mz",
+		fiscalProviderHint: "Soliq / OFD.uz",
+		usesRfEgiszAndMdlp: false,
+	},
+	AMD: {
+		code: "AMD",
+		symbol: "֏",
+		nameRu: "Армянский драм",
+		minorUnitDigits: 2,
+		displayFractionDigits: 0,
+		defaultRegulatoryProfile: "am_mz",
+		fiscalProviderHint: "ККМ ГНК РА",
+		usesRfEgiszAndMdlp: false,
+	},
+};
+
+export function getCisCurrencyConfig(code: CisCurrencyCode): CisCurrencyConfig {
+	return CIS_CURRENCY_CONFIGS[code];
+}
+
+function groupDigitsWithNbsp(digits: string): string {
+	let result = "";
+	for (let i = 0; i < digits.length; i++) {
+		if (i > 0 && (digits.length - i) % 3 === 0) {
+			result += RU_MONEY_NBSP;
+		}
+		result += digits[i] ?? "";
+	}
+	return result;
+}
+
+export interface FormatMinorUnitsOptions {
+	displayFractionDigits?: 0 | 2;
+	showSymbol?: boolean;
+	minorUnitDigits?: 0 | 2;
+}
+
+/**
+ * Форматирует сумму в минимальных единицах (копейки/тийины/тиыны/лумы) в локализованную
+ * строку валюты СНГ (RUB/KZT/BYN/UZS/AMD) строго на целочисленной BigInt-арифметике.
+ */
+export function formatMinorUnits(
+	amountMinor: number | bigint,
+	currencyCode: CisCurrencyCode = "RUB",
+	options?: FormatMinorUnitsOptions,
+): string {
+	const cfg = CIS_CURRENCY_CONFIGS[currencyCode];
+	const minorUnits = options?.minorUnitDigits ?? cfg.minorUnitDigits;
+	const displayDigits = options?.displayFractionDigits ?? cfg.displayFractionDigits;
+	const showSymbol = options?.showSymbol ?? true;
+
+	let raw: bigint;
+	if (typeof amountMinor === "bigint") {
+		raw = amountMinor;
+	} else {
+		if (!Number.isFinite(amountMinor) || Number.isNaN(amountMinor)) {
+			raw = 0n;
+		} else {
+			raw = BigInt(Math.round(amountMinor));
+		}
+	}
+
+	const isNegative = raw < 0n;
+	const absMinor = isNegative ? -raw : raw;
+	const minorBase = minorUnits === 2 ? 100n : 1n;
+
+	let wholePart: bigint;
+	let fractionStr = "";
+
+	if (displayDigits === 0) {
+		wholePart =
+			minorBase === 100n ? (absMinor + 50n) / 100n : absMinor;
+	} else {
+		if (minorBase === 100n) {
+			wholePart = absMinor / 100n;
+			const frac = absMinor % 100n;
+			fractionStr = `,${frac.toString().padStart(2, "0")}`;
+		} else {
+			wholePart = absMinor;
+			fractionStr = ",00";
+		}
+	}
+
+	const sign = isNegative ? RU_MONEY_MINUS : "";
+	const groupedWhole = groupDigitsWithNbsp(wholePart.toString());
+	const formattedNumber = `${sign}${groupedWhole}${fractionStr}`;
+	if (!showSymbol) {
+		return formattedNumber;
+	}
+	return `${formattedNumber}${RU_MONEY_NBSP}${cfg.symbol}`;
+}
+
+/**
+ * Конвертирует целую сумму `amountMinor` по фиксированному курсу `rateMicros` (1.000000 = 1_000_000n)
+ * с математическим half-up округлением в целочисленной BigInt-арифметике (0 IEEE-754 float).
+ */
+export function convertMinorUnitsByRateMicros(
+	amountMinor: number | bigint,
+	rateMicros: number | bigint,
+): bigint {
+	const amt =
+		typeof amountMinor === "bigint"
+			? amountMinor
+			: BigInt(Math.round(Number.isFinite(amountMinor) ? amountMinor : 0));
+	const rate =
+		typeof rateMicros === "bigint"
+			? rateMicros
+			: BigInt(Math.round(Number.isFinite(rateMicros) ? rateMicros : 0));
+	if (rate <= 0n) {
+		throw new Error("rateMicros должен быть положительным целым числом");
+	}
+	if (amt === 0n) return 0n;
+	const isNegative = amt < 0n;
+	const absAmt = isNegative ? -amt : amt;
+	const converted = (absAmt * rate + 500_000n) / 1_000_000n;
+	return isNegative ? -converted : converted;
+}
+

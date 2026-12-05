@@ -12,12 +12,14 @@ import {
 	clinicModeSchema,
 	clinicScheduleDefaultsSchema,
 	dentalSpecialtySchema,
+	getCisCurrencyConfig,
 	isDateLikeString,
 	staffRoleSchema,
 	staffWorkingHoursSchema,
 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import { toPlainRecord } from "../../lib/safeHttpJson.js";
+import { assertCurrencyChangeAllowedInTx } from "../../services/currency/currencyExchangeService.js";
 import {
 	buildClinicSettings as getClinicSettingsInMemory,
 	updateClinicMode as updateClinicModeInMemory,
@@ -193,6 +195,11 @@ export async function getClinicSettingsFromDb(
 			egiszAutonomousMode: savedEgiszAutonomousMode,
 			logoUrl,
 			stampUrl,
+			currency: org.currencyCode,
+			currencyCode: org.currencyCode,
+			minorUnitDigits: org.minorUnitDigits === 0 ? 0 : 2,
+			displayFractionDigits: org.displayFractionDigits === 0 ? 0 : 2,
+			regulatoryProfile: org.regulatoryProfile,
 			updatedAt: org.updatedAt.toISOString(),
 		};
 
@@ -306,8 +313,34 @@ export async function updateClinicProfileInDb(
 	if (input.scheduleDefaults !== undefined) {
 		updateData.clinicSchedule = input.scheduleDefaults;
 	}
+	if (input.currencyCode !== undefined) {
+		const cfg = getCisCurrencyConfig(input.currencyCode);
+		updateData.currencyCode = input.currencyCode;
+		updateData.minorUnitDigits = input.minorUnitDigits ?? cfg.minorUnitDigits;
+		updateData.displayFractionDigits =
+			input.displayFractionDigits ?? cfg.displayFractionDigits;
+		updateData.regulatoryProfile =
+			input.regulatoryProfile ?? cfg.defaultRegulatoryProfile;
+	} else {
+		if (input.minorUnitDigits !== undefined) {
+			updateData.minorUnitDigits = input.minorUnitDigits;
+		}
+		if (input.displayFractionDigits !== undefined) {
+			updateData.displayFractionDigits = input.displayFractionDigits;
+		}
+		if (input.regulatoryProfile !== undefined) {
+			updateData.regulatoryProfile = input.regulatoryProfile;
+		}
+	}
 
 	const run = async (tx: TenantDb) => {
+		if (input.currencyCode !== undefined) {
+			await assertCurrencyChangeAllowedInTx(
+				tx,
+				organizationId,
+				input.currencyCode,
+			);
+		}
 		if (
 			input.logoUrl !== undefined ||
 			input.stampUrl !== undefined ||

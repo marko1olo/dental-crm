@@ -18,6 +18,7 @@ import {
 import { labOrders } from "../../db/schema/clinical/clinicalRulesModules/clinicalProtocolsTables.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import { invalidateAppointmentReminders } from "../../services/communications/appointmentReminders.js";
+import { enqueuePushSlotDelta } from "../../services/bookingHub/slotLeaseAndBookingService.js";
 import { scheduleOnAppointmentSlotFreedInTx } from "../../services/revenue/gapFiller/onAppointmentSlotFreed.js";
 import { syncRecallOnAppointmentCreated } from "../../services/patients/recallSyncService.js";
 import { wsBroker } from "../../services/websocketBroker.js";
@@ -265,6 +266,14 @@ export const createAppointmentHandler = async (
 						stageId: created.stageId ?? undefined,
 					},
 				});
+				void enqueuePushSlotDelta(orgId, {
+					appointmentId: created.id,
+					doctorUserId: created.doctorUserId ?? null,
+					chairId: created.chairId ?? null,
+					startsAt: created.startsAt,
+					endsAt: created.endsAt,
+					event: "booked",
+				});
 			});
 
 			schedulePostCommitRecallSync(request, orgId, {
@@ -500,6 +509,20 @@ export const updateAppointmentHandler = async (
 						...(input.status ? { status: input.status } : {}),
 					},
 				});
+				if (updatedAppt) {
+					const deltaEvent =
+						input.status === "cancelled" || input.status === "no_show"
+							? "cancelled"
+							: "rescheduled";
+					void enqueuePushSlotDelta(orgId, {
+						appointmentId,
+						doctorUserId: updatedAppt.doctorUserId ?? null,
+						chairId: updatedAppt.chairId ?? null,
+						startsAt: updatedAppt.startsAt,
+						endsAt: updatedAppt.endsAt,
+						event: deltaEvent,
+					});
+				}
 			});
 
 			if (input.status === "cancelled" || input.status === "no_show") {
