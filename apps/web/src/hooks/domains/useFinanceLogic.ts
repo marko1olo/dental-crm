@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
 	type Dashboard,
 	type GeneratedDocument,
@@ -14,7 +15,14 @@ import {
 	responseErrorMessage,
 } from "../../AppHelpers";
 import { showToast } from "../../components/GlobalToast";
+import { getErrorStatus } from "../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../lib/panelStateText";
+import {
+	clinicQueryKeys,
+	resolveActiveClinicQueryOrgId,
+	useClinicDomainInvalidation,
+	useClinicMutation,
+} from "../../lib/query/index";
 import {
 	normalizeRubAmountInput,
 	validateRubAmountInput,
@@ -52,11 +60,23 @@ export function useFinanceLogic({
 	paymentPatientContextReady,
 	paymentPatientContextMessage,
 	realActiveVisitId,
-	loadDashboard,
 	setError,
 	activeUsableDocuments,
 }: UseFinanceLogicOptions) {
 	const paymentMutationIdRef = useRef<string | null>(null);
+	const activeOrgId = resolveActiveClinicQueryOrgId();
+	const invalidateDomains = useClinicDomainInvalidation(activeOrgId);
+	useClinicMutation<Record<string, unknown>, Record<string, unknown>>({
+		endpoint: "/api/cashbox/payments",
+		method: "POST",
+		responseSchema: z.record(z.string(), z.unknown()),
+		invalidates: () => [
+			clinicQueryKeys.billing.all(activeOrgId),
+			clinicQueryKeys.invoices.all(activeOrgId),
+			clinicQueryKeys.patients.all(activeOrgId),
+		],
+		offlinePolicy: "enqueue_outbox",
+	});
 
 	const { isPaymentSaving, setIsPaymentSaving } = useAppStore(useShallow((s) => ({ isPaymentSaving: s.isPaymentSaving, setIsPaymentSaving: s.setIsPaymentSaving })));
 
@@ -162,7 +182,7 @@ export function useFinanceLogic({
 			}
 			const paymentClientMutationId = paymentMutationIdRef.current;
 			const familyClientMutationId = paymentClientMutationId;
-			const cashboxMethod = (paymentMethod as string) === "family_wallet" || (paymentMethod as string) === "family_balance"
+			const cashboxMethod = String(paymentMethod) === "family_wallet" || String(paymentMethod) === "family_balance"
 				? "family_wallet"
 				: paymentMethod;
 
@@ -212,7 +232,7 @@ export function useFinanceLogic({
 			setPaymentPayerIdentityDocument("");
 			setPaymentPayerRelationship("пациент");
 			setPaymentTaxDeductionCode("");
-			await loadDashboard();
+			await invalidateDomains(["billing", "invoices", "patients"]);
 			setPaymentFeedback(
 				`Оплата ${money(amountRub)} записана для ${documentPatient.fullName}. Фискальные и налоговые поля очищены для следующего платежа.`,
 			);
@@ -303,7 +323,7 @@ export function useFinanceLogic({
 				showToast(
 					actionFailureToast(
 						"Оплата не записана",
-						(paymentError as { status?: number })?.status ?? null,
+						getErrorStatus(paymentError),
 					),
 					"error",
 				);

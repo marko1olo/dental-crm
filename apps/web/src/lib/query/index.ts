@@ -54,3 +54,59 @@ export {
 	type ClinicMutationSuccessOutcome,
 	type ExecuteClinicMutationParams,
 } from "./useClinicMutation.js";
+
+export {
+	buildBootstrapEndpoint,
+	fetchClinicBootstrap,
+	hasClinicBootstrapCredentials,
+	hydrateStoresFromBootstrap,
+	useClinicBootstrapQuery,
+	type ClinicBootstrapQueryOptions,
+} from "./useClinicBootstrapQuery.js";
+
+export {
+	clearCatalogEtagCache,
+	extractCatalogItems,
+	fetchCatalogWithEtag,
+	getCachedCatalogEtagEntry,
+	staticCatalogPayloadSchema,
+	useCatalogQuery,
+	type StaticCatalogKind,
+	type StaticCatalogPayload,
+	type UseCatalogQueryOptions,
+} from "./useCatalogQuery.js";
+
+export {
+	buildPatientsKeysetEndpoint,
+	fetchPatientsKeysetPage,
+	mergeUniquePatientsById,
+	patientRecordSchema,
+	patientsKeysetEnvelopeSchema,
+	usePatientsKeysetQuery,
+	useUpdatePatientMutation,
+	type FetchPatientsKeysetParams,
+	type PatientsKeysetPage,
+	type UpdatePatientMutationInput,
+	type UsePatientsKeysetQueryOptions,
+} from "./usePatientsQuery.js";
+
+export {
+	buildInvoicesKeysetEndpoint,
+	extractInvoicesFromResponse,
+	fetchInvoicesKeysetPage,
+	invoiceRecordSchema,
+	invoicesKeysetResponseSchema,
+	useInvoicesKeysetQuery,
+	useUpdateInvoiceMutation,
+	type FetchInvoicesKeysetParams,
+	type InvoicesKeysetResponse,
+	type UpdateInvoiceMutationInput,
+	type UseInvoicesKeysetQueryOptions,
+} from "./useInvoicesQuery.js";
+
+export {
+	invalidateClinicDomains,
+	useClinicDomainInvalidation,
+	useSafeClinicQueryClient,
+	type ClinicInvalidationDomain,
+} from "./useClinicDomainInvalidation.js";

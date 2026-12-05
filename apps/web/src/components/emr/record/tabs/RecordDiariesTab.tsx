@@ -21,6 +21,7 @@ import { generateUuidV7 } from "@dental/shared";
 import { showToast } from "../../../GlobalToast";
 import { getDenteAuthHeaders } from "../../../../lib/denteRequestHeaders";
 import { denteQueryClient } from "../../../../lib/queryClient";
+import { useCatalogQuery } from "../../../../lib/query/index";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { RecordNewDiaryInlineForm } from "./RecordNewDiaryInlineForm";
 
@@ -47,6 +48,9 @@ export const RecordDiariesTab: React.FC<RecordDiariesTabProps> = React.memo(
 	}) {
 		const cardKey = formData.passport.medicalCardNumber || formData.passport.patientFullName || "common";
 		const draftStorageKey = `dente:record_diary_draft:${cardKey}`;
+		useCatalogQuery("anesthetics", {
+			enabled: typeof window !== "undefined",
+		});
 
 		const defaultTooth = useMemo(() => {
 			if (activeTooth) return String(activeTooth);

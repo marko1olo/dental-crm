@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { z } from "zod";
 import type { Dashboard, Payment } from "@dental/shared";
-import { generateUuidV7, rublesToKopecks, kopecksToRubles } from "@dental/shared";
-import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { rublesToKopecks, kopecksToRubles } from "@dental/shared";
+import {
+	clinicQueryKeys,
+	resolveActiveClinicQueryOrgId,
+	useClinicDomainInvalidation,
+	useClinicMutation,
+	useClinicQuery,
+} from "../../../lib/query/index";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../../components/GlobalToast";
 import {
@@ -69,6 +76,35 @@ export interface UseFinanceCashShiftParams {
 /**
  * useFinanceCashShift — Управление кассовой сменой, разменным фондом и сводкой кассы дня.
  */
+const cashBoxResponseSchema = z.union([
+	z.array(
+		z
+			.object({
+				id: z.string(),
+				type: z.string(),
+				balanceRub: z.union([z.number(), z.string()]).nullable().optional(),
+			})
+			.passthrough(),
+	),
+	z.record(z.string(), z.unknown()),
+]);
+
+const cashShiftSnapshotSchema = z
+	.object({
+		hasOpenShift: z.boolean().optional(),
+		shiftNumber: z.number().optional(),
+		startingBalanceRub: z.number().optional(),
+		expectedCashInDrawerRub: z.number().optional(),
+		incomeCashRub: z.number().optional(),
+		incomeElectronicRub: z.number().optional(),
+		incomeSbpRub: z.number().optional(),
+		advanceOffsetRub: z.number().optional(),
+		returnTotalRub: z.number().optional(),
+		insuranceTotalRub: z.number().optional(),
+		netRevenueRub: z.number().optional(),
+	})
+	.passthrough();
+
 export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 	const {
 		activePayments,
@@ -78,8 +114,51 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 		onCashOut: propsOnCashOut,
 		onCloseShift: propsOnCloseShift,
 		onOpenShift: propsOnOpenShift,
-		loadDashboard,
 	} = params;
+	const activeOrgId = resolveActiveClinicQueryOrgId();
+	const invalidateDomains = useClinicDomainInvalidation(activeOrgId);
+	const shiftGenericSchema = z.record(z.string(), z.unknown());
+
+	const openShiftMutation = useClinicMutation<Record<string, unknown>, z.infer<typeof shiftGenericSchema>>({
+		endpoint: "/api/cashbox/shift/open",
+		method: "POST",
+		responseSchema: shiftGenericSchema,
+		invalidates: () => [clinicQueryKeys.billing.all(activeOrgId), clinicQueryKeys.invoices.all(activeOrgId)],
+		offlinePolicy: "online_only_with_retry_toast",
+		errorTitle: "Не удалось открыть смену",
+	});
+	const closeShiftMutation = useClinicMutation<Record<string, unknown>, z.infer<typeof shiftGenericSchema>>({
+		endpoint: "/api/cashbox/shift/close",
+		method: "POST",
+		responseSchema: shiftGenericSchema,
+		invalidates: () => [clinicQueryKeys.billing.all(activeOrgId), clinicQueryKeys.invoices.all(activeOrgId)],
+		offlinePolicy: "online_only_with_retry_toast",
+		errorTitle: "Не удалось закрыть смену",
+	});
+	const cashIntroductionMutation = useClinicMutation<Record<string, unknown>, z.infer<typeof shiftGenericSchema>>({
+		endpoint: "/api/cash/cash-introduction",
+		method: "POST",
+		responseSchema: shiftGenericSchema,
+		invalidates: () => [clinicQueryKeys.billing.all(activeOrgId)],
+		offlinePolicy: "online_only_with_retry_toast",
+		errorTitle: "Ошибка внесения наличных",
+	});
+	const cashWithdrawalMutation = useClinicMutation<Record<string, unknown>, z.infer<typeof shiftGenericSchema>>({
+		endpoint: "/api/cash/cash-withdrawal",
+		method: "POST",
+		responseSchema: shiftGenericSchema,
+		invalidates: () => [clinicQueryKeys.billing.all(activeOrgId)],
+		offlinePolicy: "online_only_with_retry_toast",
+		errorTitle: "Ошибка изъятия наличных",
+	});
+	const xReportMutation = useClinicMutation<Record<string, unknown>, z.infer<typeof shiftGenericSchema>>({
+		endpoint: "/api/fiscal/x-report",
+		method: "POST",
+		responseSchema: shiftGenericSchema,
+		invalidates: () => [],
+		offlinePolicy: "online_only_with_retry_toast",
+		errorTitle: "Ошибка формирования X-отчёта",
+	});
 
 	const [isShiftOpen, setIsShiftOpen] = useState<boolean>(() => {
 		const saved = safeLocalStorageGetItem("dente_cash_shift_open");
@@ -114,90 +193,102 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 	} | null>(null);
 	const [isLocalBalanceFallback, setIsLocalBalanceFallback] = useState<boolean>(false);
 
-	const fetchServerCashBoxBalance = useCallback(async () => {
-		try {
-			const [boxRes, shiftRes] = await Promise.allSettled([
-				fetch("/api/cash/cash-box", { headers: denteClinicalReadHeaders() }),
-				fetch("/api/cashbox/shift", { headers: denteClinicalReadHeaders() }),
-			]);
+	const cashBoxQuery = useClinicQuery({
+		queryKey: clinicQueryKeys.billing.cashShift(activeOrgId, "cash-box"),
+		endpoint: "/api/cash/cash-box",
+		responseSchema: cashBoxResponseSchema,
+		enabled: typeof window !== "undefined",
+		staleTime: 15_000,
+		errorTitle: "Ошибка чтения остатка кассы",
+	});
 
-			if (boxRes.status === "fulfilled" && boxRes.value.ok) {
-				const json = await boxRes.value.json();
-				const payload = json && typeof json === "object" && "data" in json ? json.data : json;
-				const rawList = Array.isArray(payload) ? payload : [];
-				const boxes = rawList as readonly ServerCashBoxItem[];
-				const deskBox = boxes.find((b) => b.type === "main" || b.type === "cash_desk");
-				if (deskBox && deskBox.balanceRub !== undefined && deskBox.balanceRub !== null) {
-					const parsed = Number(deskBox.balanceRub);
-					if (Number.isFinite(parsed)) {
-						setServerCashBoxBalanceRub(parsed);
-						setIsLocalBalanceFallback(false);
-					}
-				}
-			} else {
-				clientLogger.warn("[useFinanceCashShift] Server cashbox returned non-ok status", {
-					status: boxRes.status === "fulfilled" ? boxRes.value.status : "network_error",
-				}, { module: "Finance" });
-				setIsLocalBalanceFallback(true);
-			}
+	const shiftQuery = useClinicQuery({
+		queryKey: clinicQueryKeys.billing.cashShift(activeOrgId, "shift"),
+		endpoint: "/api/cashbox/shift",
+		responseSchema: cashShiftSnapshotSchema,
+		enabled: typeof window !== "undefined",
+		staleTime: 15_000,
+		errorTitle: "Ошибка чтения статуса кассовой смены",
+	});
 
-			if (shiftRes.status === "fulfilled" && shiftRes.value.ok) {
-				const rawShiftJson: unknown = await shiftRes.value.json();
-				const nestedData =
-					rawShiftJson && typeof rawShiftJson === "object"
-						? Reflect.get(rawShiftJson, "data")
-						: undefined;
-				const shiftPayload: unknown = nestedData !== undefined && nestedData !== null ? nestedData : rawShiftJson;
-				const shiftObj =
-					shiftPayload && typeof shiftPayload === "object"
-						? shiftPayload
-						: null;
-				if (shiftObj) {
-					const openOnServer = Reflect.get(shiftObj, "hasOpenShift") === true;
-					setIsShiftOpen(openOnServer);
-					safeLocalStorageSetItem("dente_cash_shift_open", openOnServer ? "true" : "false");
-					if (openOnServer) {
-						const parsedShiftNumber = readNumericField(shiftObj, "shiftNumber");
-						if (parsedShiftNumber > 0) {
-							setShiftNumber(parsedShiftNumber);
-							safeLocalStorageSetItem("dente_cash_shift_number", String(parsedShiftNumber));
-						}
-						setServerShiftSnapshot({
-							hasOpenShift: true,
-							startingBalanceRub: readNumericField(shiftObj, "startingBalanceRub"),
-							expectedCashInDrawerRub: readNumericField(shiftObj, "expectedCashInDrawerRub"),
-							incomeCashRub: readNumericField(shiftObj, "incomeCashRub"),
-							incomeElectronicRub: readNumericField(shiftObj, "incomeElectronicRub"),
-							incomeSbpRub: readNumericField(shiftObj, "incomeSbpRub"),
-							advanceOffsetRub: readNumericField(shiftObj, "advanceOffsetRub"),
-							returnTotalRub: readNumericField(shiftObj, "returnTotalRub"),
-							insuranceTotalRub: readNumericField(shiftObj, "insuranceTotalRub"),
-							netRevenueRub: readNumericField(shiftObj, "netRevenueRub"),
-						});
-					} else {
-						setServerShiftSnapshot({
-							hasOpenShift: false,
-							startingBalanceRub: 0,
-							expectedCashInDrawerRub: 0,
-							incomeCashRub: 0,
-							incomeElectronicRub: 0,
-							incomeSbpRub: 0,
-							advanceOffsetRub: 0,
-							returnTotalRub: 0,
-							insuranceTotalRub: 0,
-							netRevenueRub: 0,
-						});
-					}
-				}
-			}
-		} catch (err) {
-			clientLogger.warn("[useFinanceCashShift] Failed to fetch server cashbox balance, falling back to local calculation", err, { module: "Finance" });
-			setIsLocalBalanceFallback(true);
-		}
-	}, []);
+	const refetchCashBox = cashBoxQuery.refetch;
+	const refetchShift = shiftQuery.refetch;
 
 	useEffect(() => {
-		void fetchServerCashBoxBalance();
+		if (cashBoxQuery.isError) {
+			clientLogger.warn("[useFinanceCashShift] Server cashbox returned error", cashBoxQuery.error, { module: "Finance" });
+			setIsLocalBalanceFallback(true);
+			return;
+		}
+		const payload = cashBoxQuery.data;
+		if (!payload) return;
+		const rawList = Array.isArray(payload)
+			? payload
+			: Array.isArray(Reflect.get(payload, "data"))
+				? (Reflect.get(payload, "data") as unknown[])
+				: [];
+		const boxes = rawList.filter(
+			(item): item is ServerCashBoxItem =>
+				typeof item === "object" &&
+				item !== null &&
+				typeof Reflect.get(item, "id") === "string" &&
+				typeof Reflect.get(item, "type") === "string",
+		);
+		const deskBox = boxes.find((b) => b.type === "main" || b.type === "cash_desk");
+		if (deskBox && deskBox.balanceRub !== undefined && deskBox.balanceRub !== null) {
+			const parsed = Number(deskBox.balanceRub);
+			if (Number.isFinite(parsed)) {
+				setServerCashBoxBalanceRub(parsed);
+				setIsLocalBalanceFallback(false);
+			}
+		}
+	}, [cashBoxQuery.data, cashBoxQuery.isError, cashBoxQuery.error]);
+
+	useEffect(() => {
+		const shiftObj = shiftQuery.data;
+		if (!shiftObj) return;
+		const openOnServer = shiftObj.hasOpenShift === true;
+		setIsShiftOpen(openOnServer);
+		safeLocalStorageSetItem("dente_cash_shift_open", openOnServer ? "true" : "false");
+		if (openOnServer) {
+			const parsedShiftNumber = readNumericField(shiftObj, "shiftNumber");
+			if (parsedShiftNumber > 0) {
+				setShiftNumber(parsedShiftNumber);
+				safeLocalStorageSetItem("dente_cash_shift_number", String(parsedShiftNumber));
+			}
+			setServerShiftSnapshot({
+				hasOpenShift: true,
+				startingBalanceRub: readNumericField(shiftObj, "startingBalanceRub"),
+				expectedCashInDrawerRub: readNumericField(shiftObj, "expectedCashInDrawerRub"),
+				incomeCashRub: readNumericField(shiftObj, "incomeCashRub"),
+				incomeElectronicRub: readNumericField(shiftObj, "incomeElectronicRub"),
+				incomeSbpRub: readNumericField(shiftObj, "incomeSbpRub"),
+				advanceOffsetRub: readNumericField(shiftObj, "advanceOffsetRub"),
+				returnTotalRub: readNumericField(shiftObj, "returnTotalRub"),
+				insuranceTotalRub: readNumericField(shiftObj, "insuranceTotalRub"),
+				netRevenueRub: readNumericField(shiftObj, "netRevenueRub"),
+			});
+		} else {
+			setServerShiftSnapshot({
+				hasOpenShift: false,
+				startingBalanceRub: 0,
+				expectedCashInDrawerRub: 0,
+				incomeCashRub: 0,
+				incomeElectronicRub: 0,
+				incomeSbpRub: 0,
+				advanceOffsetRub: 0,
+				returnTotalRub: 0,
+				insuranceTotalRub: 0,
+				netRevenueRub: 0,
+			});
+		}
+	}, [shiftQuery.data]);
+
+	const fetchServerCashBoxBalance = useCallback(async () => {
+		await Promise.all([refetchCashBox(), refetchShift()]);
+	}, [refetchCashBox, refetchShift]);
+
+	useEffect(() => {
 		const handleRefresh = () => {
 			void fetchServerCashBoxBalance();
 		};
@@ -241,26 +332,13 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 			await propsOnOpenShift();
 		} else {
 			try {
-				const res = await fetch("/api/cashbox/shift/open", {
-					method: "POST",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify({
-						cashierFullName: paymentFiscalCashierName || undefined,
-						openedAt: new Date().toISOString(),
-					}),
+				await openShiftMutation.mutateAsync({
+					cashierFullName: paymentFiscalCashierName || undefined,
+					openedAt: new Date().toISOString(),
 				});
-				if (!res.ok) {
-					const errMsg = await extractShiftMutationErrorMessage(res, "Не удалось открыть смену");
-					clientLogger.warn("[useFinanceCashShift] Failed to open shift", { status: res.status, errMsg }, { module: "Finance" });
-					showToast(errMsg, "error");
-					return;
-				}
 			} catch (err: unknown) {
-				clientLogger.warn("[useFinanceCashShift] Network error opening shift", err, { module: "Finance" });
-				showToast("Сетевая ошибка при открытии кассовой смены", "error");
+				clientLogger.warn("[useFinanceCashShift] Failed to open shift", err, { module: "Finance" });
+				showToast(err instanceof Error ? err.message : "Не удалось открыть смену", "error");
 				return;
 			}
 		}
@@ -269,9 +347,9 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 		const nextShift = shiftNumber + 1;
 		setShiftNumber(nextShift);
 		safeLocalStorageSetItem("dente_cash_shift_number", String(nextShift));
-		void loadDashboard?.();
+		void invalidateDomains(["billing", "invoices"]);
 		void fetchServerCashBoxBalance();
-	}, [propsOnOpenShift, paymentFiscalCashierName, shiftNumber, loadDashboard, fetchServerCashBoxBalance]);
+	}, [propsOnOpenShift, openShiftMutation, paymentFiscalCashierName, shiftNumber, invalidateDomains, fetchServerCashBoxBalance]);
 
 	const handleCloseShift = useCallback(async () => {
 		if (propsOnCloseShift) {
@@ -281,28 +359,15 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 				const now = new Date();
 				const localDateCompact = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
 				const zNumber = `Z-${localDateCompact}-${shiftNumber}`;
-				const res = await fetch("/api/cashbox/shift/close", {
-					method: "POST",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify({
-						cashierFullName: paymentFiscalCashierName || undefined,
-						zReportNumber: zNumber,
-						shiftNumber,
-						closedAt: new Date().toISOString(),
-					}),
+				await closeShiftMutation.mutateAsync({
+					cashierFullName: paymentFiscalCashierName || undefined,
+					zReportNumber: zNumber,
+					shiftNumber,
+					closedAt: new Date().toISOString(),
 				});
-				if (!res.ok) {
-					const errMsg = await extractShiftMutationErrorMessage(res, "Не удалось закрыть смену");
-					clientLogger.warn("[useFinanceCashShift] Failed to close shift", { status: res.status, errMsg }, { module: "Finance" });
-					showToast(errMsg, "error");
-					return;
-				}
 			} catch (err: unknown) {
-				clientLogger.warn("[useFinanceCashShift] Network error closing shift", err, { module: "Finance" });
-				showToast("Сетевая ошибка при закрытии кассовой смены", "error");
+				clientLogger.warn("[useFinanceCashShift] Failed to close shift", err, { module: "Finance" });
+				showToast(err instanceof Error ? err.message : "Не удалось закрыть смену", "error");
 				return;
 			}
 		}
@@ -313,33 +378,21 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 		setServerShiftSnapshot(null);
 		safeLocalStorageRemoveItem("dente_cash_shift_delta");
 		safeLocalStorageRemoveItem("dente_cash_shift_delta_kop");
-		void loadDashboard?.();
+		void invalidateDomains(["billing", "invoices"]);
 		void fetchServerCashBoxBalance();
-	}, [propsOnCloseShift, paymentFiscalCashierName, shiftNumber, loadDashboard, fetchServerCashBoxBalance]);
+	}, [propsOnCloseShift, closeShiftMutation, paymentFiscalCashierName, shiftNumber, invalidateDomains, fetchServerCashBoxBalance]);
 
 	const handleCashIn = useCallback(
 		async (amountRub: number, basis: string, typeAlias?: string) => {
 			if (propsOnCashIn) {
 				await propsOnCashIn(amountRub, basis, typeAlias);
 			} else {
-				const res = await fetch("/api/cash/cash-introduction", {
-					method: "POST",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify({
-						amountRub,
-						reasonText: basis || "Служебное внесение разменного фонда",
-						typeAlias,
-						cashierFullName: paymentFiscalCashierName || undefined,
-					}),
+				await cashIntroductionMutation.mutateAsync({
+					amountRub,
+					reasonText: basis || "Служебное внесение разменного фонда",
+					typeAlias,
+					cashierFullName: paymentFiscalCashierName || undefined,
 				});
-				if (!res.ok) {
-					const errMsg = await extractShiftMutationErrorMessage(res, "Ошибка внесения наличных");
-					clientLogger.warn("[useFinanceCashShift] cash-introduction failed", { status: res.status, errMsg }, { module: "Finance" });
-					throw new Error(errMsg);
-				}
 			}
 			setManualCashDeltaRub((prev) => {
 				const nextKop = rublesToKopecks(prev) + rublesToKopecks(amountRub);
@@ -347,10 +400,10 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 				safeLocalStorageSetItem("dente_cash_shift_delta_kop", String(nextKop));
 				return next;
 			});
-			void loadDashboard?.();
+			void invalidateDomains(["billing"]);
 			void fetchServerCashBoxBalance();
 		},
-		[propsOnCashIn, paymentFiscalCashierName, loadDashboard, fetchServerCashBoxBalance],
+		[propsOnCashIn, cashIntroductionMutation, paymentFiscalCashierName, invalidateDomains, fetchServerCashBoxBalance],
 	);
 
 	const handleCashOut = useCallback(
@@ -363,29 +416,17 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 			if (propsOnCashOut) {
 				await propsOnCashOut(amountRub, basis, recipientFio, typeAlias);
 			} else {
-				const res = await fetch("/api/cash/cash-withdrawal", {
-					method: "POST",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify({
-						amountRub,
-						reasonText:
-							basis ||
-							(recipientFio
-								? `Инкассация: ${recipientFio}`
-								: "Служебное изъятие наличных средств"),
-						recipientFio,
-						typeAlias,
-						cashierFullName: paymentFiscalCashierName || undefined,
-					}),
+				await cashWithdrawalMutation.mutateAsync({
+					amountRub,
+					reasonText:
+						basis ||
+						(recipientFio
+							? `Инкассация: ${recipientFio}`
+							: "Служебное изъятие наличных средств"),
+					recipientFio,
+					typeAlias,
+					cashierFullName: paymentFiscalCashierName || undefined,
 				});
-				if (!res.ok) {
-					const errMsg = await extractShiftMutationErrorMessage(res, "Ошибка изъятия наличных");
-					clientLogger.warn("[useFinanceCashShift] cash-withdrawal failed", { status: res.status, errMsg }, { module: "Finance" });
-					throw new Error(errMsg);
-				}
 			}
 			setManualCashDeltaRub((prev) => {
 				const nextKop = rublesToKopecks(prev) - rublesToKopecks(amountRub);
@@ -393,35 +434,23 @@ export function useFinanceCashShift(params: UseFinanceCashShiftParams) {
 				safeLocalStorageSetItem("dente_cash_shift_delta_kop", String(nextKop));
 				return next;
 			});
-			void loadDashboard?.();
+			void invalidateDomains(["billing"]);
 			void fetchServerCashBoxBalance();
 		},
-		[propsOnCashOut, paymentFiscalCashierName, loadDashboard, fetchServerCashBoxBalance],
+		[propsOnCashOut, cashWithdrawalMutation, paymentFiscalCashierName, invalidateDomains, fetchServerCashBoxBalance],
 	);
 
 	const handlePrintXReport = useCallback(async () => {
 		try {
-			const res = await fetch("/api/fiscal/x-report", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({
-					cashierFullName: paymentFiscalCashierName || undefined,
-					shiftNumber,
-				}),
+			await xReportMutation.mutateAsync({
+				cashierFullName: paymentFiscalCashierName || undefined,
+				shiftNumber,
 			});
-			if (!res.ok) {
-				const errMsg = await extractShiftMutationErrorMessage(res, "Ошибка формирования X-отчёта");
-				clientLogger.warn("[useFinanceCashShift] x-report failed", { status: res.status, errMsg }, { module: "Finance" });
-				showToast(errMsg, "error");
-			}
 		} catch (err: unknown) {
-			clientLogger.warn("[useFinanceCashShift] Network error generating X-report", err, { module: "Finance" });
-			showToast("Сетевая ошибка при печати X-отчёта", "error");
+			clientLogger.warn("[useFinanceCashShift] Failed X-report", err, { module: "Finance" });
+			showToast(err instanceof Error ? err.message : "Ошибка формирования X-отчёта", "error");
 		}
-	}, [paymentFiscalCashierName, shiftNumber]);
+	}, [xReportMutation, paymentFiscalCashierName, shiftNumber]);
 
 	return {
 		advanceOffsetRub,

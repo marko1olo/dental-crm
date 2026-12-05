@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { Dashboard, StaffWorkingHours } from "@dental/shared";
 import type {
 	ClinicProfileDraft,
@@ -8,14 +9,18 @@ import {
 	defaultStaffScheduleDraft,
 	normalizeWorkingDaysDraft,
 	operatorWorkflowFailureMessage,
-	responseErrorMessage,
 	staffScheduleDraftSignature,
 	staffWorkingHoursFromDraft,
 } from "../../../AppHelpers";
 import { showToast } from "../../../components/GlobalToast";
+import { getErrorStatus } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
+import {
+	clinicQueryKeys,
+	resolveActiveClinicQueryOrgId,
+	useClinicMutation,
+} from "../../../lib/query/index";
 import type { ScheduleStore } from "../../../store/scheduleStore";
-import { fetchWithHandling } from "../../../utils/networkUtils";
 
 export interface UseStaffChairScheduleDraftsProps {
 	dashboard: Dashboard | null | undefined;
@@ -53,9 +58,21 @@ export function useStaffChairScheduleDrafts({
 	clinicProfileDraft,
 	staffScheduleDraftsRef,
 	chairScheduleDraftsRef,
-	loadDashboard,
 	scheduleStore,
 }: UseStaffChairScheduleDraftsProps) {
+	const activeOrgId = resolveActiveClinicQueryOrgId();
+	const workingHoursMutation = useClinicMutation<
+		{ endpoint: string; workingHours: StaffWorkingHours },
+		Record<string, unknown>
+	>({
+		endpoint: (input) => input.endpoint,
+		method: "PUT",
+		responseSchema: z.record(z.string(), z.unknown()),
+		invalidates: () => [clinicQueryKeys.schedule.all(activeOrgId), clinicQueryKeys.staffSettings.all(activeOrgId)],
+		offlinePolicy: "online_only_with_retry_toast",
+		headers: auth.settingsAccessHeaders({ "Content-Type": "application/json" }),
+		buildBody: (input) => ({ workingHours: input.workingHours }),
+	});
 	const {
 		staffScheduleDrafts,
 		setStaffScheduleDrafts,
@@ -274,31 +291,10 @@ export function useStaffChairScheduleDrafts({
 			[staffId]: "saving",
 		}));
 		try {
-			const response = await fetchWithHandling(
-				`/api/settings/staff/${staffId}/working-hours`,
-				{
-					method: "PUT",
-					headers: auth.settingsAccessHeaders({
-						"Content-Type": "application/json",
-					}),
-					body: JSON.stringify({
-						workingHours: staffWorkingHoursFromDraft(draft),
-					}),
-				},
-			);
-			if (!response.ok) {
-				setStaffScheduleSaveStates((current) => ({
-					...current,
-					[staffId]: "error",
-				}));
-				setError(
-					await responseErrorMessage(
-						response,
-						"Расписание сотрудника не сохранено",
-					),
-				);
-				return false;
-			}
+			await workingHoursMutation.mutateAsync({
+				endpoint: `/api/settings/staff/${staffId}/working-hours`,
+				workingHours: staffWorkingHoursFromDraft(draft),
+			});
 			const latestDraft = staffScheduleDraftsRef.current[staffId];
 			const latestMatchesSaved = latestDraft
 				? staffScheduleDraftSignature(latestDraft) === expectedSignature
@@ -314,13 +310,12 @@ export function useStaffChairScheduleDrafts({
 				...current,
 				[staffId]: latestMatchesSaved ? "saved" : "idle",
 			}));
-			await loadDashboard();
 			return true;
 		} catch (scheduleSaveError) {
 			showToast(
 				actionFailureToast(
 					"Расписание сотрудника не сохранено",
-					(scheduleSaveError as { status?: number })?.status ?? null,
+					getErrorStatus(scheduleSaveError),
 				),
 				"error",
 			);
@@ -350,31 +345,10 @@ export function useStaffChairScheduleDrafts({
 			[chairId]: "saving",
 		}));
 		try {
-			const response = await fetchWithHandling(
-				`/api/settings/chairs/${chairId}/working-hours`,
-				{
-					method: "PUT",
-					headers: auth.settingsAccessHeaders({
-						"Content-Type": "application/json",
-					}),
-					body: JSON.stringify({
-						workingHours: staffWorkingHoursFromDraft(draft),
-					}),
-				},
-			);
-			if (!response.ok) {
-				setChairScheduleSaveStates((current) => ({
-					...current,
-					[chairId]: "error",
-				}));
-				setError(
-					await responseErrorMessage(
-						response,
-						"Расписание кресла не сохранено",
-					),
-				);
-				return false;
-			}
+			await workingHoursMutation.mutateAsync({
+				endpoint: `/api/settings/chairs/${chairId}/working-hours`,
+				workingHours: staffWorkingHoursFromDraft(draft),
+			});
 			const latestDraft = chairScheduleDraftsRef.current[chairId];
 			const latestMatchesSaved = latestDraft
 				? staffScheduleDraftSignature(latestDraft) === expectedSignature
@@ -390,13 +364,12 @@ export function useStaffChairScheduleDrafts({
 				...current,
 				[chairId]: latestMatchesSaved ? "saved" : "idle",
 			}));
-			await loadDashboard();
 			return true;
 		} catch (scheduleSaveError) {
 			showToast(
 				actionFailureToast(
 					"Расписание кресла не сохранено",
-					(scheduleSaveError as { status?: number })?.status ?? null,
+					getErrorStatus(scheduleSaveError),
 				),
 				"error",
 			);

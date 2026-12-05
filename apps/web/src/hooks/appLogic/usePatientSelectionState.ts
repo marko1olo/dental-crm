@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { z } from "zod";
 import type { Dashboard } from "@dental/shared";
 import type { ClinicProfileDraft } from "../../AppConstants";
 import { useAppStore } from "../../store/appStore";
@@ -6,6 +7,11 @@ import { usePatientLogic } from "../domains/usePatientLogic";
 import { usePatientIntakeLogic } from "../domains/usePatientIntakeLogic";
 import type { PatientMutationAuthContext } from "../domains/patientLogicModules/patientLogicTypes";
 import { logger } from "../../utils/logger";
+import {
+	clinicQueryKeys,
+	resolveActiveClinicQueryOrgId,
+	useClinicMutation,
+} from "../../lib/query/index";
 import type { PatientSelectionStateSlice } from "./types";
 import type { VisitNoteForm } from "../../AppHelpers";
 import { useShallow } from "zustand/react/shallow";
@@ -68,24 +74,33 @@ export function usePatientSelectionState({
 		createPatient,
 	} = patient;
 
+	const orgId = activeOrganizationId?.trim() || resolveActiveClinicQueryOrgId();
+	const recordRecentPatientMutation = useClinicMutation<
+		{ patientId: string },
+		Record<string, unknown>
+	>({
+		endpoint: "/api/hr/recent-patients",
+		method: "POST",
+		responseSchema: z.record(z.string(), z.unknown()),
+		invalidates: () => [clinicQueryKeys.patients.all(orgId)],
+		offlinePolicy: "online_only_with_retry_toast",
+		errorTitle: "Ошибка записи недавнего просмотра пациента",
+		headers: auth.denteClinicalMutationHeaders({ "Content-Type": "application/json" }),
+	});
+	const recordRecentPatientMutateAsync = recordRecentPatientMutation.mutateAsync;
+
 	useEffect(() => {
 		if (!selectedPatientId || !dashboard) return;
 		if (recordedPatientViewRef.current === selectedPatientId) return;
 		recordedPatientViewRef.current = selectedPatientId;
-		void fetch("/api/hr/recent-patients", {
-			method: "POST",
-			headers: auth.denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
-			}),
-			body: JSON.stringify({ patientId: selectedPatientId }),
-		})
-			.then((response) => {
-				if (response.ok) setRecentPatientViewsVersion((version) => version + 1);
+		void recordRecentPatientMutateAsync({ patientId: selectedPatientId })
+			.then(() => {
+				setRecentPatientViewsVersion((version) => version + 1);
 			})
 			.catch((err) => {
 				logger.error("[Dente] Failed to record recent patient view", err);
 			});
-	}, [selectedPatientId, dashboard, auth]);
+	}, [selectedPatientId, dashboard, recordRecentPatientMutateAsync]);
 
 	return {
 		...patient,

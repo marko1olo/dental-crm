@@ -1,9 +1,28 @@
 import { AlertCircle, RefreshCw, Stethoscope } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useMemo } from "react";
+import { z } from "zod";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
-import { isPlainRecord } from "../../lib/apiResponseHandler";
-import { clientLogger } from "../../services/logging/clientLogger";
+import {
+	clinicQueryKeys,
+	extractCatalogItems,
+	resolveActiveClinicQueryOrgId,
+	useCatalogQuery,
+	useClinicQuery,
+} from "../../lib/query/index";
 import { DenteButton } from "../ui";
+
+const icdDiagnosesListSchema = z.array(
+	z
+		.object({
+			id: z.string(),
+			patientId: z.string(),
+			icdCode: z.string(),
+			icdName: z.string(),
+			diagnosisType: z.enum(["main", "accompanying", "complication"]),
+			createdAt: z.string(),
+		})
+		.passthrough(),
+);
 
 export interface IcdDiagnosisItem {
 	id: string;
@@ -18,47 +37,49 @@ export type EgiszMultipleDiagnosisItem = IcdDiagnosisItem;
 
 export function IcdDiagnosesWidget({ patientId }: { patientId?: string }) {
 	const appLogic = useOptionalAppLogicContext();
-	const [loading, setLoading] = useState(false);
-	const [items, setItems] = useState<IcdDiagnosisItem[]>([]);
-	const [error, setError] = useState<string | null>(null);
-
-	const loadDiagnoses = useCallback(async () => {
-		if (!patientId) { setItems([]); setLoading(false); return; }
-		setLoading(true);
-		setError(null);
-		try {
-			const headers = appLogic?.auth?.denteClinicalReadHeaders?.() ?? {};
-			const res = await fetch(`/api/egisz/multiple-diagnoses?patientId=${encodeURIComponent(patientId)}`, { headers });
-			if (!res.ok) {
-				let msg = `Ошибка загрузки диагнозов (HTTP ${res.status})`;
-				try {
-					const errJson: unknown = await res.json();
-					if (isPlainRecord(errJson)) {
-						const errMsg =
-							typeof errJson.message === "string"
-								? errJson.message
-								: typeof errJson.error === "string"
-									? errJson.error
-									: "";
-						if (errMsg) msg = errMsg;
-					}
-				} catch (parseErr) {
-					clientLogger.warn("[IcdDiagnosesWidget] Non-JSON error response:", parseErr);
-				}
-				throw new Error(msg);
+	const activeOrgId = resolveActiveClinicQueryOrgId();
+	const mkb10CatalogQuery = useCatalogQuery("mkb10", {
+		enabled: typeof window !== "undefined",
+	});
+	const mkb10NameByCode = useMemo(() => {
+		const map = new Map<string, string>();
+		for (const entry of extractCatalogItems(mkb10CatalogQuery.data)) {
+			const code = Reflect.get(entry, "code");
+			const name = Reflect.get(entry, "name") ?? Reflect.get(entry, "title");
+			if (typeof code === "string" && typeof name === "string") {
+				map.set(code, name);
 			}
-			const data = await res.json();
-			setItems(Array.isArray(data) ? data : []);
-		} catch (err) {
-			clientLogger.warn("[IcdDiagnosesWidget] Failed to load diagnoses:", err);
-			setItems([]);
-			setError(err instanceof Error ? err.message : "Не удалось загрузить реестр диагнозов");
-		} finally {
-			setLoading(false);
 		}
-	}, [appLogic?.auth, patientId]);
+		return map;
+	}, [mkb10CatalogQuery.data]);
 
-	useEffect(() => { loadDiagnoses(); }, [loadDiagnoses]);
+	const diagnosesQuery = useClinicQuery({
+		queryKey: clinicQueryKeys.visit.detail(activeOrgId, `diagnoses:${patientId ?? "none"}`),
+		endpoint: `/api/egisz/multiple-diagnoses?patientId=${encodeURIComponent(patientId ?? "")}`,
+		responseSchema: icdDiagnosesListSchema,
+		enabled: Boolean(patientId) && typeof window !== "undefined",
+		staleTime: 30_000,
+		errorTitle: "Ошибка загрузки диагнозов",
+		...(appLogic?.auth?.denteClinicalReadHeaders
+			? { headers: appLogic.auth.denteClinicalReadHeaders() }
+			: {}),
+	});
+
+	const items: IcdDiagnosisItem[] = useMemo(() => {
+		if (!patientId || !diagnosesQuery.data) return [];
+		return diagnosesQuery.data.map((item) => ({
+			...item,
+			icdName: item.icdName || mkb10NameByCode.get(item.icdCode) || item.icdCode,
+		}));
+	}, [patientId, diagnosesQuery.data, mkb10NameByCode]);
+
+	const loading = diagnosesQuery.isFetching;
+	const error = diagnosesQuery.error
+		? diagnosesQuery.error.message || "Не удалось загрузить реестр диагнозов"
+		: null;
+	const loadDiagnoses = () => {
+		void diagnosesQuery.refetch();
+	};
 
 	return (
 		<div className="pt-2.5 mt-2.5 border-t border-[var(--line)] space-y-2 text-xs" data-testid="icd-diagnoses-widget">

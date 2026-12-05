@@ -6,6 +6,7 @@ import type {
 	StaffScheduleDraft,
 } from "../../AppConstants";
 import { useScheduleStore } from "../../store/scheduleStore";
+import { useClinicDomainInvalidation } from "../../lib/query/index";
 import { scheduleAdminSecretRefusal } from "./schedule/scheduleAdminSecretRefusal";
 import { useAppointmentDrafts } from "./schedule/useAppointmentDrafts";
 import { useAppointmentMutations } from "./schedule/useAppointmentMutations";
@@ -56,9 +57,10 @@ export function useScheduleLogic({
 	staffScheduleDraftsRef,
 	chairScheduleDraftsRef,
 	appointmentScheduleDraftsRef,
-	loadDashboard,
+	loadDashboard: _loadDashboard,
 	selectedSpecialty,
 }: UseScheduleLogicProps) {
+	const invalidateDomains = useClinicDomainInvalidation();
 	const scheduleStore = useScheduleStore(useShallow((s) => s));
 	const internalNewAppointmentDraftRef = {
 		current: scheduleStore.newAppointmentDraft,
@@ -88,8 +90,8 @@ export function useScheduleLogic({
 	const effectiveSetNewAppointmentError = setNewAppointmentError ?? (() => {});
 	const effectiveSetSettingsTab = setSettingsTab ?? (() => {});
 
-	const safeLoadDashboard = async () => {
-		await loadDashboard();
+	const safeInvalidateScheduleDomains = async () => {
+		await invalidateDomains(["schedule", "staffSettings"]);
 	};
 
 	const staffChairDrafts = useStaffChairScheduleDrafts({
@@ -99,7 +101,7 @@ export function useScheduleLogic({
 		clinicProfileDraft,
 		staffScheduleDraftsRef: effectiveStaffDraftsRef,
 		chairScheduleDraftsRef: effectiveChairDraftsRef,
-		loadDashboard: safeLoadDashboard,
+		loadDashboard: safeInvalidateScheduleDomains,
 		scheduleStore,
 	});
 

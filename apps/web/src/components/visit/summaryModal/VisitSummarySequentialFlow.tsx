@@ -9,6 +9,7 @@ import type { AppLogicContextType } from "../../../contexts/AppLogicContext";
 import type { VisitSummaryModalProps } from "./types";
 import type { useVisitSummaryModalState } from "./useVisitSummaryModalState";
 import { buildEnrichedReceiptItems } from "./summaryReceiptEnricher";
+import { useClinicDomainInvalidation } from "../../../lib/query/index";
 
 export interface VisitSummarySequentialFlowProps {
 	readonly props: VisitSummaryModalProps;
@@ -21,6 +22,7 @@ export function VisitSummarySequentialFlow({
 	state,
 	appLogic,
 }: VisitSummarySequentialFlowProps): React.ReactElement | null {
+	const invalidateDomains = useClinicDomainInvalidation();
 	const { isProtocolGeneratorOpen, isNextStageModalOpen, isPaymentModalOpen } = state;
 
 	if (isProtocolGeneratorOpen) {
@@ -83,7 +85,7 @@ export function VisitSummarySequentialFlow({
 				auth={appLogic?.auth}
 				onAppointmentCreated={() => {
 					state.setIsNextStageModalOpen(false);
-					if (appLogic?.loadDashboard) void appLogic.loadDashboard();
+					void invalidateDomains(["schedule", "visit", "patients"]);
 				}}
 			/>
 		);

@@ -5,6 +5,7 @@ import { routeOpenCbctPopout } from "../../utils/runtimeRouter";
 import type { ImagingModalId, ImagingStudy, ImagingViewProps } from "./imagingViewTypes";
 import { useImagingStudyMetadataAttach } from "./useImagingStudyMetadataAttach";
 import { onClinicEvent } from "../../lib/clinicEventBus";
+import { useClinicDomainInvalidation } from "../../lib/query/index";
 
 export function useImagingViewController(
 	props: ImagingViewProps,
@@ -15,6 +16,7 @@ export function useImagingViewController(
 	} | null | undefined,
 ) {
 	const auth = appLogic?.auth;
+	const invalidateDomains = useClinicDomainInvalidation();
 	const { activeAppointment, activePatient, selectedImagingStudy, setSelectedImagingStudyId, setImagingKindFilter } = props;
 	const [activeModal, setActiveModal] = useState<ImagingModalId>(null);
 	const [rvgInitialTooth, setRvgInitialTooth] = useState<string | null>(null);
@@ -92,7 +94,7 @@ export function useImagingViewController(
 				activePatientId: activePatient.id,
 				...(activeAppointment?.id ? { activeAppointmentId: String(activeAppointment.id) } : {}),
 				onStudyCreated: (id) => { setSelectedImagingStudyId?.(id); setImagingKindFilter?.("photo"); },
-				onDashboardRefresh: () => { if (appLogic?.loadDashboard) void appLogic.loadDashboard(); },
+				onDashboardRefresh: () => { void invalidateDomains(["imaging", "visit", "patients"]); },
 			});
 		} finally {
 			setIsCapturingCameraPhoto(false);
@@ -107,8 +109,8 @@ export function useImagingViewController(
 	const handleRvgSaveToEmr = useCallback((study: ImagingStudy) => {
 		if (study?.id && setSelectedImagingStudyId) setSelectedImagingStudyId(study.id);
 		if (props.onStudyCreated) props.onStudyCreated(study);
-		if (appLogic?.loadDashboard) void appLogic.loadDashboard();
-	}, [setSelectedImagingStudyId, props, appLogic]);
+		void invalidateDomains(["imaging", "visit", "patients"]);
+	}, [setSelectedImagingStudyId, props, invalidateDomains]);
 
 	return {
 		activeModal, setActiveModal, rvgInitialTooth, localImageIds, setLocalImageIds,

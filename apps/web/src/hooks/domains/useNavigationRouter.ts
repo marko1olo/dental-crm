@@ -1,5 +1,13 @@
 import type { StaffRole } from "@dental/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { z } from "zod";
+import { getErrorStatus } from "../../lib/apiResponseHandler";
+import {
+	clinicQueryKeys,
+	resolveActiveClinicQueryOrgId,
+	useClinicDomainInvalidation,
+	useClinicMutation,
+} from "../../lib/query/index";
 import {
 	settingsTabFromHash,
 	viewFromHash,
@@ -44,9 +52,28 @@ export function useNavigationRouter(options: NavigationRouterOptions = {}) {
 		setError = () => {},
 		auth = { denteClinicalMutationHeaders: () => ({}) },
 		setSelectedPatientId = () => {},
-		loadDashboard = async () => {},
 		scrollToVisitArea,
 	} = options;
+	const activeOrgId = resolveActiveClinicQueryOrgId();
+	const invalidateDomains = useClinicDomainInvalidation(activeOrgId);
+	const quickConsultResponseSchema = z
+		.object({
+			patientId: z.string(),
+			appointmentId: z.string().optional(),
+		})
+		.passthrough();
+	const quickConsultMutation = useClinicMutation<void, z.infer<typeof quickConsultResponseSchema>>({
+		endpoint: "/api/visits/quick",
+		method: "POST",
+		responseSchema: quickConsultResponseSchema,
+		invalidates: () => [
+			clinicQueryKeys.visit.all(activeOrgId),
+			clinicQueryKeys.schedule.all(activeOrgId),
+			clinicQueryKeys.patients.all(activeOrgId),
+		],
+		offlinePolicy: "online_only_with_retry_toast",
+		headers: auth.denteClinicalMutationHeaders({ "Content-Type": "application/json" }),
+	});
 	const activeSettingsTabButtonRef = useRef<HTMLButtonElement | null>(null);
 	const [isQuickConsultLoading, setIsQuickConsultLoading] = useState(false);
 	const storeClinicMode = useSettingsStore((s) => s.clinicMode);
@@ -94,34 +121,18 @@ export function useNavigationRouter(options: NavigationRouterOptions = {}) {
 		if (isQuickConsultLoading) return;
 		setIsQuickConsultLoading(true);
 		try {
-			const response = await fetch("/api/visits/quick", {
-				method: "POST",
-				headers: auth.denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-				}),
-			});
-			if (!response.ok) {
-				const msg = await response.text().catch((err) => {
-					showToast(
-						actionFailureToast(
-							"Не удалось прочитать ошибку",
-							(err as { status?: number })?.status ?? null,
-						),
-						"error",
-					);
-					return "Ошибка";
-				});
-				setError(`Быстрый приём: ${msg}`);
+			const outcome = await quickConsultMutation.mutateAsync();
+			if (outcome.status !== "synced") {
 				return;
 			}
-			const { patientId } = (await response.json()) as {
-				patientId: string;
-				appointmentId: string;
-			};
-			setSelectedPatientId(patientId);
-			await loadDashboard();
+			setSelectedPatientId(outcome.data.patientId);
+			await invalidateDomains(["visit", "schedule", "patients"]);
 			window.location.hash = "visit";
 		} catch (err: unknown) {
+			const status = getErrorStatus(err);
+			if (status !== null) {
+				showToast(actionFailureToast("Быстрый приём не создан", status), "error");
+			}
 			const message =
 				err instanceof Error ? err.message : "Ошибка сети";
 			setError(`Быстрый приём: ${message}`);
@@ -129,9 +140,9 @@ export function useNavigationRouter(options: NavigationRouterOptions = {}) {
 			setIsQuickConsultLoading(false);
 		}
 	}, [
-		auth,
+		quickConsultMutation,
+		invalidateDomains,
 		isQuickConsultLoading,
-		loadDashboard,
 		setError,
 		setSelectedPatientId,
 	]);

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { VisitDraftAutosaveResponse } from "@dental/shared";
 import { useCallback } from "react";
 import {
@@ -6,10 +7,28 @@ import {
 	visitNoteDraftFromForm,
 } from "../../../AppHelpers";
 import { showToast } from "../../../components/GlobalToast";
+import { getErrorStatus } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
+import {
+	clinicQueryKeys,
+	resolveActiveClinicQueryOrgId,
+	useClinicMutation,
+} from "../../../lib/query/index";
 import { fetchWithHandling } from "../../../utils/networkUtils";
 import { visitDraftSignature } from "./helpers";
 import type { UseVisitAutosaveParams, UseVisitAutosaveReturn } from "./types";
+
+const visitDraftAutosaveResponseSchema = z
+	.object({
+		serverDraft: z
+			.object({
+				serverSavedAt: z.string().nullable().optional(),
+			})
+			.passthrough()
+			.nullable()
+			.optional(),
+	})
+	.passthrough();
 
 export function useVisitAutosave({
 	auth,
@@ -24,6 +43,20 @@ export function useVisitAutosave({
 	setServerDraftSyncState,
 	setLastServerDraftSavedAt,
 }: UseVisitAutosaveParams): UseVisitAutosaveReturn {
+	const activeOrgId = resolveActiveClinicQueryOrgId();
+	const saveDraftMutation = useClinicMutation<
+		{ visitId: string; body: Record<string, unknown> },
+		z.infer<typeof visitDraftAutosaveResponseSchema>
+	>({
+		endpoint: (input) => `/api/visits/${input.visitId}/draft/autosave`,
+		method: "PUT",
+		responseSchema: visitDraftAutosaveResponseSchema,
+		invalidates: () => [clinicQueryKeys.visit.all(activeOrgId)],
+		offlinePolicy: "online_only_with_retry_toast",
+		headers: auth.denteClinicalMutationHeaders({ "Content-Type": "application/json" }),
+		buildBody: (input) => input.body,
+	});
+
 	const loadServerVisitDraft = useCallback(
 		async (
 			visitId: string | null | undefined,
@@ -66,37 +99,24 @@ export function useVisitAutosave({
 
 			setServerDraftSyncState("saving");
 			try {
-				const response = await fetchWithHandling(
-					`/api/visits/${dashboard?.activeVisit?.id}/draft/autosave`,
-					{
-						method: "PUT",
-						headers: auth.denteClinicalMutationHeaders({
-							"Content-Type": "application/json",
-						}),
-						body: JSON.stringify({
-							patientId: dashboard?.activeVisit?.patientId,
-							selectedSpecialty,
-							transcript,
-							draft: visitNoteDraftFromForm(visitNoteForm, [
-								"Серверный снимок автосохранения. Перед принятием черновика ЭМК врач все равно проверяет текст.",
-							]),
-							baseRevision: dashboard?.activeVisit?.revision ?? null,
-							clientDraftId: `visit-draft-${dashboard?.activeVisit?.id}`,
-							clientSavedAt,
-						}),
+				const outcome = await saveDraftMutation.mutateAsync({
+					visitId: dashboard.activeVisit.id,
+					body: {
+						patientId: dashboard?.activeVisit?.patientId,
+						selectedSpecialty,
+						transcript,
+						draft: visitNoteDraftFromForm(visitNoteForm, [
+							"Серверный снимок автосохранения. Перед принятием черновика ЭМК врач все равно проверяет текст.",
+						]),
+						baseRevision: dashboard?.activeVisit?.revision ?? null,
+						clientDraftId: `visit-draft-${dashboard?.activeVisit?.id}`,
+						clientSavedAt,
 					},
-				);
-				if (!response.ok)
-					throw new Error(
-						await responseErrorMessage(
-							response,
-							"Серверный черновик не сохранен",
-						),
-					);
-				const result = (await response.json()) as VisitDraftAutosaveResponse;
+				});
+				const result = outcome.status === "synced" ? outcome.data : null;
 				lastServerDraftSignatureRef.current = signature;
 				setLastServerDraftSavedAt(
-					result.serverDraft?.serverSavedAt ?? clientSavedAt,
+					result?.serverDraft?.serverSavedAt ?? clientSavedAt,
 				);
 				setServerDraftSyncState("saved");
 			} catch (syncError) {
@@ -104,7 +124,7 @@ export function useVisitAutosave({
 					showToast(
 						actionFailureToast(
 							"Серверный черновик не сохранен",
-							(syncError as { status?: number })?.status ?? null,
+							getErrorStatus(syncError),
 						),
 						"error",
 					);
@@ -128,7 +148,7 @@ export function useVisitAutosave({
 			hasVisitNoteFormText,
 			dashboard?.activeVisit?.revision,
 			selectedSpecialty,
-			auth.denteClinicalMutationHeaders,
+			saveDraftMutation,
 			setLastServerDraftSavedAt,
 			isOnline,
 			lastServerDraftSignatureRef,

@@ -4,6 +4,16 @@ import type { AppLogicContextType } from "../../../../contexts/AppLogicContext";
 import type { WaitlistCandidateItem } from "../../waitlist/waitlistTypes";
 import type { TargetSlotInfo } from "./scheduleModalsTypes";
 import { useScheduleStore } from "../../../../store/scheduleStore";
+import { denteQueryClient } from "../../../../lib/queryClient";
+import { invalidateClinicDomains } from "../../../../lib/query/index";
+
+function readStringField(obj: unknown, key: string): string {
+  if (typeof obj !== "object" || obj === null) {
+    return "";
+  }
+  const value = Reflect.get(obj, key);
+  return typeof value === "string" ? value : "";
+}
 
 export interface BookWaitlistDashboard {
   clinicSettings?: {
@@ -33,7 +43,6 @@ export async function handleBookWaitlistSlot({
   slot,
   dashboard,
   auth,
-  loadDashboard,
   showToast,
   onSuccess,
 }: BookWaitlistSlotParams): Promise<void> {
@@ -70,9 +79,7 @@ export async function handleBookWaitlistSlot({
         let errMessage = "";
         try {
           const errRaw: unknown = await patchRes.json();
-          if (errRaw && typeof errRaw === "object" && "message" in errRaw && typeof (errRaw as { message?: unknown }).message === "string") {
-            errMessage = (errRaw as { message: string }).message;
-          }
+          errMessage = readStringField(errRaw, "message");
         } catch (parseErr) {
           clientLogger.warn("[waitlistSlotBookingHandler] Failed to parse patch error JSON", parseErr);
         }
@@ -127,9 +134,7 @@ export async function handleBookWaitlistSlot({
         let errMessage = "";
         try {
           const errRaw: unknown = await createRes.json();
-          if (errRaw && typeof errRaw === "object" && "message" in errRaw && typeof (errRaw as { message?: unknown }).message === "string") {
-            errMessage = (errRaw as { message: string }).message;
-          }
+          errMessage = readStringField(errRaw, "message");
         } catch (parseErr) {
           clientLogger.warn("[waitlistSlotBookingHandler] Failed to parse create error JSON", parseErr);
         }
@@ -186,16 +191,14 @@ export async function handleBookWaitlistSlot({
       );
     }
 
-    if (typeof loadDashboard === "function") {
-      await loadDashboard();
-    }
+    await invalidateClinicDomains(denteQueryClient, ["schedule", "patients"]);
 
     onSuccess();
   } catch (err: unknown) {
     const errorMsg =
       err instanceof Error
         ? err.message
-        : (err as { message?: string })?.message || "Не удалось записать пациента из листа ожидания";
+        : readStringField(err, "message") || "Не удалось записать пациента из листа ожидания";
     if (typeof showToast === "function") {
       showToast(errorMsg, "error");
     }

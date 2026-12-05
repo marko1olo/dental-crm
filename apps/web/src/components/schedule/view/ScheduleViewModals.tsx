@@ -4,6 +4,7 @@ import { QuickBookingDrawer } from "../QuickBookingDrawer";
 import { WaitlistDrawer } from "../waitlist/WaitlistDrawer";
 import type { WaitlistCandidateItem } from "../waitlist/waitlistTypes";
 import { useUiSurfaceStore } from "../../../store/uiSurfaceStore";
+import { useClinicDomainInvalidation } from "../../../lib/query/index";
 import {
   type ScheduleViewModalsProps,
   type QuickBookingSlotInfo,
@@ -31,6 +32,7 @@ export type {
 };
 
 export function ScheduleViewModals(props: ScheduleViewModalsProps) {
+  const invalidateDomains = useClinicDomainInvalidation();
   const {
     quickBookingOpen,
     setQuickBookingOpen,
@@ -44,7 +46,6 @@ export function ScheduleViewModals(props: ScheduleViewModalsProps) {
     setWaitlistQuickFillSlot,
     dashboard,
     auth,
-    loadDashboard,
     computedChairDoctorAssignments,
     formatTime,
     patientName,
@@ -75,7 +76,6 @@ export function ScheduleViewModals(props: ScheduleViewModalsProps) {
       slot,
       dashboard,
       auth,
-      loadDashboard: typeof loadDashboard === "function" ? loadDashboard : undefined,
       showToast,
       onSuccess: () => {
         setWaitlistOpen(false);
@@ -103,13 +103,9 @@ export function ScheduleViewModals(props: ScheduleViewModalsProps) {
         editingAppointment={quickBookingSlot?.editingAppointment || null}
         dashboard={dashboard ?? undefined}
         auth={auth}
-        loadDashboard={
-          typeof loadDashboard === "function"
-            ? async () => {
-                await loadDashboard();
-              }
-            : undefined
-        }
+        loadDashboard={async () => {
+          await invalidateDomains(["schedule", "patients"]);
+        }}
         setDashboard={
           logicContext?.setDashboard
             ? (dash: Dashboard) => {
@@ -140,9 +136,7 @@ export function ScheduleViewModals(props: ScheduleViewModalsProps) {
         dashboard={dashboard}
         auth={auth}
         onAppointmentCreated={() => {
-          if (typeof loadDashboard === "function") {
-            void loadDashboard();
-          }
+          void invalidateDomains(["schedule", "patients"]);
         }}
       />
 

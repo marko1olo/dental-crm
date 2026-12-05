@@ -1,7 +1,13 @@
 import React, { useState } from "react";
 import { Globe, X } from "lucide-react";
-import { generateUuidV7, type Appointment } from "@dental/shared";
-import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
+import { z } from "zod";
+import { type Appointment } from "@dental/shared";
+import {
+  clinicQueryKeys,
+  resolveActiveClinicQueryOrgId,
+  useClinicMutation,
+} from "../../lib/query/index";
+import { useScheduleStore } from "../../store/scheduleStore";
 import { showToast } from "../GlobalToast";
 import type { PendingOnlineBookingsModalProps } from "./pendingOnlineBookingsTypes";
 import { PendingOnlineBookingCard } from "./PendingOnlineBookingCard";
@@ -9,49 +15,49 @@ import { PendingOnlineBookingsEmptyState } from "./PendingOnlineBookingsEmptySta
 
 export type { PendingOnlineBookingsModalProps };
 
+const confirmBookingResponseSchema = z
+  .object({
+    success: z.boolean().optional(),
+    appointment: z.object({ id: z.string() }).passthrough().optional(),
+  })
+  .passthrough();
+
 export const PendingOnlineBookingsModal: React.FC<PendingOnlineBookingsModalProps> = ({
   isOpen,
   onClose,
   pendingBookings,
   dashboard,
-  loadDashboard,
   onSelectAppointment,
 }) => {
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const activeOrgId = resolveActiveClinicQueryOrgId();
+  const confirmBookingMutation = useClinicMutation<
+    { bookingId: string },
+    z.infer<typeof confirmBookingResponseSchema>
+  >({
+    endpoint: (input) => `/api/appointments/${encodeURIComponent(input.bookingId)}`,
+    method: "PATCH",
+    responseSchema: confirmBookingResponseSchema,
+    invalidates: () => [clinicQueryKeys.schedule.all(activeOrgId)],
+    offlinePolicy: "online_only_with_retry_toast",
+    errorTitle: "Ошибка подтверждения записи",
+    buildBody: () => ({ status: "confirmed" }),
+  });
 
   if (!isOpen) return null;
 
   const handleConfirmBooking = async (booking: Appointment) => {
     try {
       setConfirmingId(booking.id);
-      const res = await fetch(`/api/appointments/${booking.id}`, {
-        method: "PATCH",
-        headers: denteClinicalMutationHeaders({
-          "Content-Type": "application/json",
-          "Idempotency-Key": generateUuidV7(),
-        }),
-        body: JSON.stringify({ status: "confirmed" }),
-      });
-      if (!res.ok) {
-        let serverError: string | undefined;
-        try {
-          const errJson: unknown = await res.json();
-          if (errJson && typeof errJson === "object") {
-            if ("message" in errJson && typeof errJson.message === "string" && errJson.message) {
-              serverError = errJson.message;
-            } else if ("error" in errJson && typeof errJson.error === "string" && errJson.error) {
-              serverError = errJson.error;
-            }
-          }
-        } catch (parseErr) {
-          if (parseErr instanceof Error) {
-            serverError = undefined;
-          }
-        }
-        throw new Error(serverError || `Не удалось подтвердить запись (HTTP ${res.status})`);
+      const outcome = await confirmBookingMutation.mutateAsync({ bookingId: booking.id });
+      if (outcome.status === "synced" && outcome.data.appointment) {
+        useScheduleStore.getState().upsertAppointment({
+          ...booking,
+          ...outcome.data.appointment,
+          status: "confirmed",
+        });
       }
       showToast("Запись подтверждена! Слот зафиксирован в расписании.", "success");
-      if (typeof loadDashboard === "function") await loadDashboard();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Ошибка подтверждения записи", "error");
     } finally {

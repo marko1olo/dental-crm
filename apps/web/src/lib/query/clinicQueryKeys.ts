@@ -69,7 +69,28 @@ export const clinicQueryKeys = {
 		all: (orgId: string) => ["clinic", orgId, "catalog"] as const,
 		services: (orgId: string) => ["clinic", orgId, "catalog", "services"] as const,
 		icd10: () => ["clinic", "static", "icd10"] as const,
+		kind: (catalogKind: string) => ["clinic", "static", "catalog", catalogKind] as const,
 		templates: (orgId: string) => ["clinic", orgId, "catalog", "templates"] as const,
+	},
+	dashboard: (orgId: string) => ["clinic", orgId, "dashboard"] as const,
+	invoices: {
+		all: (orgId: string) => ["clinic", orgId, "invoices"] as const,
+		list: (orgId: string, filters?: Record<string, unknown>) =>
+			["clinic", orgId, "invoices", "list", filters ?? {}] as const,
+		pending: (orgId: string) => ["clinic", orgId, "invoices", "pending"] as const,
+	},
+	treatmentPlans: {
+		all: (orgId: string) => ["clinic", orgId, "treatmentPlans"] as const,
+		pipeline: (orgId: string) => ["clinic", orgId, "treatmentPlans", "pipeline"] as const,
+	},
+	documents: {
+		all: (orgId: string) => ["clinic", orgId, "documents"] as const,
+	},
+	imaging: {
+		all: (orgId: string) => ["clinic", orgId, "imaging"] as const,
+	},
+	staffSettings: {
+		all: (orgId: string) => ["clinic", orgId, "staffSettings"] as const,
 	},
 	settings: {
 		all: (orgId: string) => ["clinic", orgId, "settings"] as const,
@@ -133,7 +154,7 @@ export function isPersistableClinicQueryKey(queryKey: readonly unknown[]): boole
 	const scope = queryKey[1];
 	const domain = queryKey[2];
 
-	if (scope === "static" && domain === "icd10") {
+	if (scope === "static" && (domain === "icd10" || domain === "catalog")) {
 		return true;
 	}
 	if (typeof scope !== "string" || scope === "" || scope === UNSCOPED_OFFLINE_ORG_SCOPE) {

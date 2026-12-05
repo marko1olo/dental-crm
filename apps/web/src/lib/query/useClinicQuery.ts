@@ -7,12 +7,15 @@
  * ответ через unwrapApiEnvelope + Zod / type guard без тихих заглушек.
  */
 
+import { useContext } from "react";
 import {
+	QueryClientContext,
 	useQuery,
 	type QueryKey,
 	type UseQueryOptions,
 	type UseQueryResult,
 } from "@tanstack/react-query";
+import { denteQueryClient } from "../queryClient.js";
 import {
 	parseJsonEnvelope,
 	type HttpResponseError,
@@ -165,6 +168,7 @@ export interface ClinicQueryOptions<TOutput, TSelected = TOutput> {
 export function useClinicQuery<TOutput, TSelected = TOutput>(
 	options: ClinicQueryOptions<TOutput, TSelected>,
 ): UseQueryResult<TSelected, HttpResponseError> {
+	const activeQueryClient = useContext(QueryClientContext) ?? denteQueryClient;
 	return useQuery<TOutput, HttpResponseError, TSelected>({
 		queryKey: options.queryKey,
 		queryFn: ({ signal }) =>
@@ -186,5 +190,5 @@ export function useClinicQuery<TOutput, TSelected = TOutput>(
 		...(options.placeholderData !== undefined
 			? { placeholderData: options.placeholderData }
 			: {}),
-	});
+	}, activeQueryClient);
 }

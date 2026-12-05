@@ -24,6 +24,7 @@ import {
 	type DocumentPackageKey,
 } from "../consents/consentCatalogData";
 import { DenteQueryClientProvider } from "../../lib/queryClient";
+import { useCatalogQuery } from "../../lib/query/index";
 import { DenteSegmented } from "../ui/index.js";
 import {
 	DocumentsStudioHeader,
@@ -77,6 +78,12 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 	onConsentSigned,
 }) => {
 	const isDemo = isDemoShowcaseMode();
+	useCatalogQuery("consent-templates", {
+		enabled: isOpen && typeof window !== "undefined",
+	});
+	useCatalogQuery("warranty-presets", {
+		enabled: isOpen && typeof window !== "undefined",
+	});
 
 	const resolvedInitialPackage = useMemo<DocumentPackageKey>(() => {
 		if (initialTemplate === "contract") return "intake";

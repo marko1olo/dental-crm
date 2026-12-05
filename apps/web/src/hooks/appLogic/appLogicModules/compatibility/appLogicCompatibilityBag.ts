@@ -247,6 +247,7 @@ export function buildAppLogicCompatibilityBag(
 		visitNoteFieldDefinitions,
 		visitSaveReceiptText,
 		loadDashboard: params.loadDashboard,
+		hydrateInitialDashboard: params.loadDashboard,
 		operatorWorkflowFailureMessage,
 		activePayments: billingModal.activePayments,
 		activeTreatmentPlanItems: billingModal.activeTreatmentPlanItems,

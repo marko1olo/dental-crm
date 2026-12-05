@@ -5,6 +5,7 @@ import { FreedSlotsPanel } from "../FreedSlotsPanel";
 import { ScheduleClipboardPanel } from "../ScheduleClipboardPanel";
 import { ScheduleShiftAnalytics, type ScheduleShiftWarning } from "../ScheduleShiftAnalytics";
 import type { DoctorShift } from "../roster/DoctorShiftRosterModal";
+import { useClinicDomainInvalidation } from "../../../lib/query/index";
 
 export interface ScheduleToolbarPanelsProps {
   showConfirmationsPanel: boolean;
@@ -26,13 +27,13 @@ export function ScheduleToolbarPanels({
   showClipboardPanel,
   showShiftAnalytics,
   clipboardReloadToken,
-  loadDashboard,
   dashboard,
   shiftWarnings,
   openScheduleWarning,
   onOpenDoctorShiftDrawer,
   onOpenChairDateRangeModal,
 }: ScheduleToolbarPanelsProps) {
+  const invalidateDomains = useClinicDomainInvalidation();
   return (
     <>
       {showConfirmationsPanel && <DayConfirmationsPanel />}
@@ -41,9 +42,7 @@ export function ScheduleToolbarPanels({
         <ScheduleClipboardPanel
           reloadToken={clipboardReloadToken}
           onPasted={() => {
-            if (typeof loadDashboard === "function") {
-              void loadDashboard();
-            }
+            void invalidateDomains(["schedule"]);
           }}
         />
       )}

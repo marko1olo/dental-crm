@@ -1,7 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
-import { generateUuidV7 } from "@dental/shared";
-import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { z } from "zod";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
+import {
+	clinicQueryKeys,
+	resolveActiveClinicQueryOrgId,
+	useClinicMutation,
+	useClinicQuery,
+} from "../../../lib/query/index";
 import type {
 	PipelineCard,
 	PipelineResponse,
@@ -9,6 +14,79 @@ import type {
 	PipelineStageFilter,
 	PipelineViewMode,
 } from "./types";
+
+const pipelineStageSchema = z.enum([
+	"requires_budget",
+	"awaiting_decision",
+	"no_appointment",
+	"in_progress_abandoned",
+	"completed",
+]);
+
+const pipelineCardSchema: z.ZodType<PipelineCard> = z.object({
+	id: z.string(),
+	name: z.string(),
+	title: z.string(),
+	status: z.string(),
+	stage: pipelineStageSchema,
+	patientId: z.string(),
+	patientName: z.string(),
+	patientPhone: z.string().nullable(),
+	doctorId: z.string().nullable(),
+	doctorName: z.string().nullable(),
+	totalPriceRub: z.number(),
+	discountRub: z.number(),
+	netTotalRub: z.number(),
+	totalPriceKopecks: z.number().optional(),
+	discountKopecks: z.number().optional(),
+	netTotalKopecks: z.number().optional(),
+	itemsCount: z.number(),
+	createdAt: z.string(),
+	updatedAt: z.string(),
+	lastActivityAt: z.string(),
+	daysSinceLastActivity: z.number(),
+	budgetToken: z.string().nullable().optional(),
+	budgetStatus: z.string().nullable().optional(),
+	hasFutureAppointment: z.boolean(),
+	nextAppointmentDate: z.string().nullable().optional(),
+	lastAppointmentDate: z.string().nullable().optional(),
+	isDropoutRisk: z.boolean().optional(),
+});
+
+const pipelineStageTotalsSchema = z.object({
+	requires_budget: z.number(),
+	awaiting_decision: z.number(),
+	no_appointment: z.number(),
+	in_progress_abandoned: z.number(),
+	completed: z.number(),
+	total: z.number(),
+});
+
+const pipelineResponseSchema: z.ZodType<PipelineResponse> = z.object({
+	pipeline: z.object({
+		requires_budget: z.array(pipelineCardSchema),
+		awaiting_decision: z.array(pipelineCardSchema),
+		no_appointment: z.array(pipelineCardSchema),
+		in_progress_abandoned: z.array(pipelineCardSchema),
+		completed: z.array(pipelineCardSchema),
+	}),
+	summary: z.object({
+		counts: pipelineStageTotalsSchema,
+		totalsRub: pipelineStageTotalsSchema,
+		totalsKopecks: pipelineStageTotalsSchema.optional(),
+		analytics: z
+			.object({
+				acceptanceRatePercent: z.number(),
+				averagePlanRub: z.number(),
+				totalPipelineRub: z.number(),
+				totalPlansCount: z.number(),
+				dropoutRiskCount: z.number(),
+			})
+			.optional(),
+	}),
+});
+
+const pipelineActionResponseSchema = z.record(z.string(), z.unknown());
 
 export interface UseTreatmentPipelineStateReturn {
 	data: PipelineResponse | null;
@@ -71,40 +149,98 @@ export function useTreatmentPipelineState(): UseTreatmentPipelineStateReturn {
 		return () => clearTimeout(timer);
 	}, [searchQuery]);
 
-	const fetchPipeline = useCallback(async () => {
-		try {
-			setIsLoading(true);
-			setError(null);
-
-			const params = new URLSearchParams();
-			if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
-			if (selectedDoctorId !== "all") params.set("doctorId", selectedDoctorId);
-
-			const res = await fetch(`/api/v1/treatment-plans/pipeline?${params.toString()}`, {
-				headers: denteClinicalReadHeaders(),
-			});
-			if (!res.ok) {
-				throw new Error("Не удалось загрузить воронку планов лечения");
-			}
-
-			const raw = await res.json();
-			const json: PipelineResponse = raw?.data ?? raw;
-			setData(json);
-		} catch (err) {
-			setError((err as Error).message || "Ошибка загрузки данных");
-		} finally {
-			setIsLoading(false);
-		}
+	const activeOrgId = resolveActiveClinicQueryOrgId();
+	const pipelineEndpoint = useMemo(() => {
+		const params = new URLSearchParams();
+		if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
+		if (selectedDoctorId !== "all") params.set("doctorId", selectedDoctorId);
+		return `/api/v1/treatment-plans/pipeline?${params.toString()}`;
 	}, [debouncedSearch, selectedDoctorId]);
 
+	const pipelineQuery = useClinicQuery({
+		queryKey: [
+			...clinicQueryKeys.treatmentPlans.pipeline(activeOrgId),
+			debouncedSearch,
+			selectedDoctorId,
+		],
+		endpoint: pipelineEndpoint,
+		responseSchema: pipelineResponseSchema,
+		enabled: typeof window !== "undefined",
+		staleTime: 20_000,
+		errorTitle: "Не удалось загрузить воронку планов лечения",
+	});
+
 	useEffect(() => {
-		fetchPipeline();
-	}, [fetchPipeline]);
+		setIsLoading(pipelineQuery.isLoading);
+	}, [pipelineQuery.isLoading]);
+
+	useEffect(() => {
+		if (pipelineQuery.error) {
+			setError(pipelineQuery.error.message || "Ошибка загрузки данных");
+			return;
+		}
+		if (pipelineQuery.data) {
+			setError(null);
+			setData(pipelineQuery.data);
+		}
+	}, [pipelineQuery.data, pipelineQuery.error]);
+
+	const refetchPipeline = pipelineQuery.refetch;
+	const fetchPipeline = useCallback(async () => {
+		await refetchPipeline();
+	}, [refetchPipeline]);
+
+	const transitionStageMutation = useClinicMutation<
+		{ planId: string; targetStage: PipelineStage },
+		z.infer<typeof pipelineActionResponseSchema>
+	>({
+		endpoint: (input) => `/api/v1/treatment-plans/${input.planId}/transition-stage`,
+		method: "POST",
+		responseSchema: pipelineActionResponseSchema,
+		invalidates: () => [clinicQueryKeys.treatmentPlans.all(activeOrgId)],
+		offlinePolicy: "online_only_with_retry_toast",
+		buildBody: (input) => ({ targetStage: input.targetStage }),
+	});
+
+	const dropoutPreventionMutation = useClinicMutation<
+		{ minDays: number },
+		z.infer<typeof pipelineActionResponseSchema>
+	>({
+		endpoint: "/api/v1/treatment-plans/dropout-prevention/run",
+		method: "POST",
+		responseSchema: pipelineActionResponseSchema,
+		invalidates: () => [clinicQueryKeys.treatmentPlans.all(activeOrgId)],
+		offlinePolicy: "online_only_with_retry_toast",
+	});
+
+	const createPlanRecallMutation = useClinicMutation<
+		{ planId: string; notes: string },
+		z.infer<typeof pipelineActionResponseSchema>
+	>({
+		endpoint: (input) => `/api/v1/treatment-plans/${input.planId}/create-dropout-recall`,
+		method: "POST",
+		responseSchema: pipelineActionResponseSchema,
+		invalidates: () => [clinicQueryKeys.treatmentPlans.all(activeOrgId)],
+		offlinePolicy: "online_only_with_retry_toast",
+		buildBody: (input) => ({ notes: input.notes }),
+	});
+
+	const createBudgetLinkMutation = useClinicMutation<
+		{ planId: string },
+		z.infer<typeof pipelineActionResponseSchema>
+	>({
+		endpoint: (input) => `/api/v1/treatment-plans/${input.planId}/create-budget-link`,
+		method: "POST",
+		responseSchema: pipelineActionResponseSchema,
+		invalidates: () => [clinicQueryKeys.treatmentPlans.all(activeOrgId)],
+		offlinePolicy: "online_only_with_retry_toast",
+		buildBody: () => ({}),
+	});
 
 	// Auto-refresh when window regains focus to keep pipeline hydrated with remote signs
 	useEffect(() => {
 		const handleFocus = () => {
-			fetchPipeline();
+			void fetchPipeline();
 		};
 		window.addEventListener("focus", handleFocus);
 		return () => {
@@ -117,14 +253,21 @@ export function useTreatmentPipelineState(): UseTreatmentPipelineStateReturn {
 		if (!data) return;
 		const docMap = new Map<string, string>();
 
-		const rawStaff = (appLogic?.dashboard?.clinicSettings?.staff as Array<{
-			id: string;
-			fullName?: string;
-			name?: string;
-			role?: string;
-		}>) || [];
+		const rawStaff = Array.isArray(appLogic?.dashboard?.clinicSettings?.staff)
+			? appLogic.dashboard.clinicSettings.staff
+			: [];
 		for (const s of rawStaff) {
-			docMap.set(s.id, s.fullName || s.name || "Врач");
+			if (typeof s === "object" && s !== null && "id" in s && typeof s.id === "string") {
+				const fullNameVal = Reflect.get(s, "fullName");
+				const nameVal = Reflect.get(s, "name");
+				const label =
+					typeof fullNameVal === "string" && fullNameVal
+						? fullNameVal
+						: typeof nameVal === "string" && nameVal
+							? nameVal
+							: "Врач";
+				docMap.set(s.id, label);
+			}
 		}
 
 		for (const stage of Object.keys(data.pipeline) as PipelineStage[]) {
@@ -146,51 +289,32 @@ export function useTreatmentPipelineState(): UseTreatmentPipelineStateReturn {
 	// Move card to another stage
 	const handleTransitionStage = async (card: PipelineCard, targetStage: PipelineStage) => {
 		try {
-			const res = await fetch(`/api/v1/treatment-plans/${card.id}/transition-stage`, {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({ targetStage }),
-			});
-			if (!res.ok) {
-				throw new Error("Не удалось переместить план лечения");
-			}
+			await transitionStageMutation.mutateAsync({ planId: card.id, targetStage });
 			await fetchPipeline();
 		} catch (err) {
-			const msg = (err as Error).message || "Ошибка перемещения плана";
+			const msg = err instanceof Error ? err.message : "Ошибка перемещения плана";
 			setDropoutMessage(msg);
 			setTimeout(() => setDropoutMessage(null), 6000);
 		}
 	};
 
-	// 1-Click Drop-out Prevention batch run
+	// Drop-out prevention batch run
 	const handleRunDropoutPrevention = async () => {
 		try {
 			setIsRunningDropout(true);
-			const res = await fetch("/api/v1/treatment-plans/dropout-prevention/run", {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({ minDays: 14 }),
-			});
-			if (!res.ok) {
-				throw new Error("Не удалось выполнить контроль отвала");
-			}
-			const json = await res.json();
-			const payload = json?.data ?? json;
-			const created = payload?.tasksCreated ?? 0;
-			const atRisk = payload?.dropoutRiskCount ?? 0;
+			const outcome = await dropoutPreventionMutation.mutateAsync({ minDays: 14 });
+			const payload = outcome.status === "synced" ? outcome.data : {};
+			const rawCreated = Reflect.get(payload, "tasksCreated");
+			const rawAtRisk = Reflect.get(payload, "dropoutRiskCount");
+			const created = typeof rawCreated === "number" ? rawCreated : 0;
+			const atRisk = typeof rawAtRisk === "number" ? rawAtRisk : 0;
 			setDropoutMessage(
 				`Контроль отвала завершен: ${atRisk} пациентов в зоне риска (без записи >14д), сформировано ${created} новых задач на звонок куратора.`,
 			);
 			setTimeout(() => setDropoutMessage(null), 7000);
 			await fetchPipeline();
 		} catch (err) {
-			const msg = (err as Error).message || "Ошибка контроля отвала";
+			const msg = err instanceof Error ? err.message : "Ошибка контроля отвала";
 			setDropoutMessage(msg);
 			setTimeout(() => setDropoutMessage(null), 6000);
 		} finally {
@@ -198,25 +322,18 @@ export function useTreatmentPipelineState(): UseTreatmentPipelineStateReturn {
 		}
 	};
 
-	// 1-Click single card recall task
+	// Single card recall task
 	const handleCreatePlanRecall = async (card: PipelineCard) => {
 		try {
-			const res = await fetch(`/api/v1/treatment-plans/${card.id}/create-dropout-recall`, {
-				method: "POST",
-				headers: denteClinicalMutationHeaders({
-					"Content-Type": "application/json",
-					"Idempotency-Key": generateUuidV7(),
-				}),
-				body: JSON.stringify({ notes: "Создано куратором из воронки планов лечения." }),
+			await createPlanRecallMutation.mutateAsync({
+				planId: card.id,
+				notes: "Создано куратором из воронки планов лечения.",
 			});
-			if (!res.ok) {
-				throw new Error("Не удалось создать задачу на звонок");
-			}
 			setDropoutMessage(`Задача на звонок по пациенту ${card.patientName} успешно создана`);
 			setTimeout(() => setDropoutMessage(null), 5000);
 			await fetchPipeline();
 		} catch (err) {
-			const msg = (err as Error).message || "Ошибка создания задачи на звонок";
+			const msg = err instanceof Error ? err.message : "Ошибка создания задачи на звонок";
 			setDropoutMessage(msg);
 			setTimeout(() => setDropoutMessage(null), 6000);
 		}
@@ -229,20 +346,10 @@ export function useTreatmentPipelineState(): UseTreatmentPipelineStateReturn {
 
 			if (!token) {
 				setIsGeneratingLink(card.id);
-				const res = await fetch(`/api/v1/treatment-plans/${card.id}/create-budget-link`, {
-					method: "POST",
-					headers: denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify({}),
-				});
-				if (!res.ok) {
-					throw new Error("Не удалось создать ссылку на смету");
-				}
-				const created = await res.json();
-				const createdPayload = created?.data ?? created;
-				token = (createdPayload?.token ?? created?.token) as string | null | undefined;
+				const outcome = await createBudgetLinkMutation.mutateAsync({ planId: card.id });
+				const payload = outcome.status === "synced" ? outcome.data : {};
+				const rawToken = Reflect.get(payload, "token");
+				token = typeof rawToken === "string" ? rawToken : null;
 				if (token) {
 					setData((prev) => {
 						if (!prev) return prev;
@@ -264,7 +371,7 @@ export function useTreatmentPipelineState(): UseTreatmentPipelineStateReturn {
 				setTimeout(() => setCopiedToken(null), 3000);
 			}
 		} catch (err) {
-			const msg = (err as Error).message || "Ошибка создания ссылки на смету";
+			const msg = err instanceof Error ? err.message : "Ошибка создания ссылки на смету";
 			setDropoutMessage(msg);
 			setTimeout(() => setDropoutMessage(null), 6000);
 		} finally {

@@ -9,7 +9,9 @@ import {
 	telegramHumanMessage,
 } from "../../../AppHelpers";
 import { showToast } from "../../../components/GlobalToast";
+import { getErrorStatus } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
+import { useClinicDomainInvalidation } from "../../../lib/query/index";
 import { useAppStore } from "../../../store/appStore";
 import { useSettingsStore } from "../../../store/settingsStore";
 import { fetchWithHandling } from "../../../utils/networkUtils";
@@ -20,13 +22,13 @@ import type {
 import { useShallow } from "zustand/react/shallow";
 
 export function useTelegramBroadcastCampaigns({
-	loadDashboard,
 	setError,
 	telegramControlPlaneHeaders,
 	loadTelegramControlPlane,
 	telegramOutboxRequestParams,
 	telegramOutboxActionQueryString,
 }: UseTelegramBroadcastCampaignsOptions): UseTelegramBroadcastCampaignsResult {
+	const invalidateDomains = useClinicDomainInvalidation();
 	const {
 		isTelegramSendingDue,
 		setIsTelegramSendingDue,
@@ -78,7 +80,7 @@ export function useTelegramBroadcastCampaigns({
 			showToast(
 				actionFailureToast(
 					"Очередь Telegram не загрузилась",
-					(telegramError as { status?: number })?.status ?? null,
+					getErrorStatus(telegramError),
 				),
 				"error",
 			);
@@ -138,12 +140,12 @@ export function useTelegramBroadcastCampaigns({
 			}
 			setError(null);
 			await loadTelegramControlPlane({ silent: true });
-			if (result.status === "sent") await loadDashboard();
+			if (result.status === "sent") await invalidateDomains(["patients", "schedule"]);
 		} catch (telegramError) {
 			showToast(
 				actionFailureToast(
 					"Сообщение Telegram не отправлено",
-					(telegramError as { status?: number })?.status ?? null,
+					getErrorStatus(telegramError),
 				),
 				"error",
 			);
@@ -189,7 +191,7 @@ export function useTelegramBroadcastCampaigns({
 			const result =
 				(await response.json()) as DenteTelegramOutboxSendDueResponse;
 			await loadTelegramControlPlane({ silent: true });
-			if (result.sentCount > 0) await loadDashboard();
+			if (result.sentCount > 0) await invalidateDomains(["patients", "schedule"]);
 			setError(
 				result.sentCount > 0
 					? `Telegram: отправлено ${result.sentCount}, проверено ${result.attemptedCount}.`
@@ -199,7 +201,7 @@ export function useTelegramBroadcastCampaigns({
 			showToast(
 				actionFailureToast(
 					"Готовые Telegram-сообщения не отправлены",
-					(telegramError as { status?: number })?.status ?? null,
+					getErrorStatus(telegramError),
 				),
 				"error",
 			);

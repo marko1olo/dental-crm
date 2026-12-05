@@ -1,4 +1,5 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
+import { z } from "zod";
 import type { Appointment, Dashboard } from "@dental/shared";
 import { appointmentScheduleMissingFields } from "../../../AppHelpers";
 import { showToast } from "../../GlobalToast";
@@ -6,6 +7,12 @@ import { useScheduleStore } from "../../../store/scheduleStore";
 import { useSettingsStore } from "../../../store/settingsStore";
 import { useAppLogicContext } from "../../../contexts/AppLogicContext";
 import { useScheduleRealtime } from "../../../hooks/useScheduleRealtime";
+import {
+  clinicQueryKeys,
+  resolveActiveClinicQueryOrgId,
+  useClinicDomainInvalidation,
+  useClinicQuery,
+} from "../../../lib/query/index";
 import { buildChairDoctorAssignmentsFromShifts } from "../view/scheduleViewShifts";
 import type { AppointmentScheduleDraft } from "../view/scheduleViewTypes";
 import { useScheduleRosterData } from "../view/useScheduleRosterData";
@@ -22,10 +29,19 @@ import { buildScheduleComponentProps } from "./controller/useSchedulePropsAssemb
 import type { ScheduleViewProps } from "./types";
 import { useShallow } from "zustand/react/shallow";
 
+const scheduleAppointmentsResponseSchema = z.union([
+  z.array(z.object({ id: z.string() }).passthrough()),
+  z
+    .object({
+      appointments: z.array(z.object({ id: z.string() }).passthrough()).optional(),
+      data: z.array(z.object({ id: z.string() }).passthrough()).optional(),
+    })
+    .passthrough(),
+]);
+
 export function useScheduleViewController(rawProps?: Partial<ScheduleViewProps>) {
   const logicContext = useAppLogicContext();
   const raw = rawProps ?? {};
-  const loadDashboard = raw.loadDashboard ?? logicContext?.loadDashboard;
   const setDashboard = raw.setDashboard ?? logicContext?.setDashboard;
   const auth = (raw as { auth?: typeof logicContext.auth }).auth ?? logicContext?.auth;
   const toDateTimeLocalValue = raw.toDateTimeLocalValue ?? logicContext?.toDateTimeLocalValue;
@@ -35,7 +51,64 @@ export function useScheduleViewController(rawProps?: Partial<ScheduleViewProps>)
   const shiftWarnings = raw.shiftWarnings ?? logicContext?.shiftWarnings;
   const openScheduleWarning = raw.openScheduleWarning ?? logicContext?.openScheduleWarning;
 
-  useScheduleRealtime(loadDashboard);
+  const activeOrgId = resolveActiveClinicQueryOrgId();
+  const invalidateDomains = useClinicDomainInvalidation(activeOrgId);
+  const effectiveDashboard = raw.dashboard ?? logicContext?.dashboard;
+  const scheduleQuery = useClinicQuery({
+    queryKey: clinicQueryKeys.schedule.all(activeOrgId),
+    endpoint: "/api/appointments",
+    responseSchema: scheduleAppointmentsResponseSchema,
+    enabled: Boolean(effectiveDashboard) && typeof window !== "undefined",
+    staleTime: 20_000,
+    errorTitle: "Ошибка загрузки расписания",
+  });
+
+  useEffect(() => {
+    const payload = scheduleQuery.data;
+    if (!payload || typeof setDashboard !== "function") {
+      return;
+    }
+    const items = Array.isArray(payload)
+      ? payload
+      : Array.isArray(payload.appointments)
+        ? payload.appointments
+        : Array.isArray(payload.data)
+          ? payload.data
+          : null;
+    if (!items || items.length === 0) {
+      return;
+    }
+    const dispatch = setDashboard as (action: (current: Dashboard | null) => Dashboard | null) => void;
+    dispatch((prev) => {
+      if (!prev) return prev;
+      const incoming = items as Appointment[];
+      if (
+        prev.appointments.length === incoming.length &&
+        prev.appointments.every((item, idx) => {
+          const nextItem = incoming[idx];
+          if (!nextItem) return false;
+          return (
+            item.id === nextItem.id &&
+            item.status === nextItem.status &&
+            item.startsAt === nextItem.startsAt &&
+            Reflect.get(item, "updatedAt") === Reflect.get(nextItem, "updatedAt")
+          );
+        })
+      ) {
+        return prev;
+      }
+      return {
+        ...prev,
+        appointments: incoming,
+      };
+    });
+  }, [scheduleQuery.data, setDashboard]);
+
+  const refreshSchedule = useCallback(() => {
+    void invalidateDomains(["schedule", "patients"]);
+  }, [invalidateDomains]);
+
+  useScheduleRealtime(refreshSchedule);
   const isMobile = useIsMobile(768);
 
   const scheduleStore = useScheduleStore(useShallow((s) => s));
@@ -49,7 +122,6 @@ export function useScheduleViewController(rawProps?: Partial<ScheduleViewProps>)
 
   const clinicToday = todayScheduleDate();
   const effectiveSortedAppointments = raw.sortedAppointments ?? logicContext?.sortedAppointments ?? [];
-  const effectiveDashboard = raw.dashboard ?? logicContext?.dashboard;
 
   const gridNav = useScheduleGridNavigation({
     scheduleDateFilter: scheduleStore.scheduleDateFilter || clinicToday,
@@ -116,7 +188,7 @@ export function useScheduleViewController(rawProps?: Partial<ScheduleViewProps>)
   }, [setDashboard]);
 
   const chairOps = useScheduleChairDoctorOps({
-    loadDashboard,
+    loadDashboard: refreshSchedule,
     setDashboard: chairOpsSetDashboard,
     setScheduleChairFilterId: scheduleStore.setScheduleChairFilterId,
     setEditingChairData: modalStates.setEditingChairData,
@@ -214,12 +286,8 @@ export function useScheduleViewController(rawProps?: Partial<ScheduleViewProps>)
   });
 
   const handleRetryDashboard = useCallback(() => {
-    if (typeof loadDashboard === "function") {
-      void loadDashboard();
-    } else if (typeof logicContext?.loadDashboard === "function") {
-      void logicContext.loadDashboard();
-    }
-  }, [loadDashboard, logicContext?.loadDashboard]);
+    void invalidateDomains(["schedule", "patients", "staffSettings"]);
+  }, [invalidateDomains]);
 
   const { headerToolbarProps, activeViewPortProps, modalsLayerProps } =
     buildScheduleComponentProps({

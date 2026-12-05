@@ -15,6 +15,8 @@ import {
 } from "../../lib/offlineStorage";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { resolveClinicMode } from "../../lib/clinicCapabilities";
+import { denteQueryClient } from "../../lib/queryClient";
+import { clinicQueryKeys, resolveActiveClinicQueryOrgId } from "../../lib/query/clinicQueryKeys";
 import { useSettingsStore } from "../../store/settingsStore";
 
 export interface DashboardLoaderLogicProps {
@@ -99,6 +101,12 @@ export function useDashboardLoaderLogic({
 				// актуальнее, этот молча игнорируем.
 				if (isStaleResponse()) return;
 				setDashboard(payload);
+				if (typeof window !== "undefined") {
+					denteQueryClient.setQueryData(
+						clinicQueryKeys.dashboard(resolveActiveClinicQueryOrgId()),
+						payload,
+					);
+				}
 				useSettingsStore
 					.getState()
 					.setClinicMode(resolveClinicMode(payload?.clinicSettings?.profile?.mode));
@@ -183,5 +191,6 @@ export function useDashboardLoaderLogic({
 
 	return {
 		loadDashboard,
+		hydrateInitialDashboard: loadDashboard,
 	};
 }

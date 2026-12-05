@@ -23,7 +23,9 @@ import {
 	responseErrorMessage,
 } from "../../../AppHelpers";
 import { showToast } from "../../../components/GlobalToast";
+import { getErrorStatus } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
+import { useClinicDomainInvalidation } from "../../../lib/query/index";
 import { useAppStore } from "../../../store/appStore";
 import { useShallow } from "zustand/react/shallow";
 
@@ -46,9 +48,9 @@ export function useClinicProfileAndRulesLogic({
 	auth,
 	dashboard,
 	setDashboard,
-	loadDashboard,
 	setError,
 }: UseClinicProfileAndRulesLogicProps) {
+	const invalidateDomains = useClinicDomainInvalidation();
 	const {
 		clinicProfileDraft,
 		setClinicProfileDraft,
@@ -296,13 +298,13 @@ export function useClinicProfileAndRulesLogic({
 					setError(errMsg);
 					return;
 				}
-				await loadDashboard();
+				await invalidateDomains(["staffSettings", "patients", "schedule"]);
 				setError(null);
 			} catch (communicationError) {
 				showToast(
 					actionFailureToast(
 						"Задача связи не закрыта",
-						(communicationError as { status?: number })?.status ?? null,
+						getErrorStatus(communicationError),
 					),
 					"error",
 				);
@@ -320,7 +322,7 @@ export function useClinicProfileAndRulesLogic({
 			auth,
 			communicationNote,
 			communicationSavingTaskId,
-			loadDashboard,
+			invalidateDomains,
 			setCommunicationSavingTaskId,
 			setError,
 		],
@@ -375,7 +377,7 @@ export function useClinicProfileAndRulesLogic({
 				);
 				return;
 			}
-			await loadDashboard();
+			await invalidateDomains(["staffSettings", "visit", "bootstrap"]);
 			setError(null);
 			setNewRuleTitle("");
 			setNewRuleWarningText("");
@@ -383,7 +385,7 @@ export function useClinicProfileAndRulesLogic({
 			showToast(
 				actionFailureToast(
 					"Не удалось создать клиническое правило",
-					(ruleError as { status?: number })?.status ?? null,
+					getErrorStatus(ruleError),
 				),
 				"error",
 			);
@@ -399,7 +401,7 @@ export function useClinicProfileAndRulesLogic({
 	}, [
 		auth,
 		isClinicalRuleSaving,
-		loadDashboard,
+		invalidateDomains,
 		newRuleAction,
 		newRuleBlockedServiceId,
 		newRuleCategory,

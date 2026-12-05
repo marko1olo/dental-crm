@@ -1,12 +1,22 @@
 import type { Patient } from "@dental/shared";
 import { useEffect, useMemo, useState } from "react";
+import { z } from "zod";
 import { useDomListPagination } from "../../../hooks/useMemoryLeakGuard";
+import { getErrorStatus } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
+import {
+	clinicQueryKeys,
+	resolveActiveClinicQueryOrgId,
+	useClinicQuery,
+} from "../../../lib/query/index";
 import { showToast } from "../../GlobalToast";
-import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import type { PatientInsight } from "./types";
 import { usePatientCategoryCounters } from "./usePatientCategoryCounters";
 import { usePatientSearchDebounce } from "./usePatientSearchDebounce";
+
+const lostPatientFiltersSchema = z.array(
+	z.object({ id: z.string() }).passthrough(),
+);
 
 export interface UsePatientsFilterLogicOptions {
 	filteredPatients: Patient[];
@@ -28,24 +38,41 @@ export function usePatientsFilterLogic({
 		usePatientSearchDebounce(query, setQuery, setMobileActiveView);
 
 	const [showLostPatientsOnly, setShowLostPatientsOnly] = useState(false);
-	const [lostPatientIds, setLostPatientIds] = useState<Set<string> | null>(null);
-	const [isLoadingLost, setIsLoadingLost] = useState(false);
+	const lostPatientsQuery = useClinicQuery({
+		queryKey: clinicQueryKeys.patients.list(resolveActiveClinicQueryOrgId(), {
+			segment: "lost-patients",
+		}),
+		endpoint: "/api/analytics/lost-patients-filters",
+		responseSchema: lostPatientFiltersSchema,
+		enabled: showLostPatientsOnly && typeof window !== "undefined",
+		staleTime: 60_000,
+		errorTitle: "Не удалось загрузить фильтры потерянных пациентов",
+	});
+
+	const lostPatientIds = useMemo(() => {
+		if (!lostPatientsQuery.data) {
+			return null;
+		}
+		return new Set(lostPatientsQuery.data.map((item) => item.id));
+	}, [lostPatientsQuery.data]);
+
+	useEffect(() => {
+		if (!showLostPatientsOnly || !lostPatientsQuery.error) {
+			return;
+		}
+		showToastFn(
+			actionFailureToast(
+				"Не удалось загрузить фильтры потерянных пациентов",
+				getErrorStatus(lostPatientsQuery.error),
+			),
+			"error",
+		);
+	}, [showLostPatientsOnly, lostPatientsQuery.error, showToastFn]);
+
+	const isLoadingLost = showLostPatientsOnly && lostPatientsQuery.isFetching;
 
 	const toggleLostPatients = () => {
-		if (showLostPatientsOnly) { setShowLostPatientsOnly(false); return; }
-		setIsLoadingLost(true);
-		fetch("/api/analytics/lost-patients-filters", { headers: denteClinicalReadHeaders() })
-			.then((res) => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
-			.then((data: Array<{ id: string }>) => {
-				setLostPatientIds(new Set((data || []).map((item) => item.id)));
-				setShowLostPatientsOnly(true);
-			})
-			.catch((err) => {
-				showToastFn(actionFailureToast("Не удалось загрузить фильтры потерянных пациентов", (err as { status?: number })?.status ?? null), "error");
-				setLostPatientIds(new Set());
-				setShowLostPatientsOnly(true);
-			})
-			.finally(() => setIsLoadingLost(false));
+		setShowLostPatientsOnly((prev) => !prev);
 	};
 
 	const [patientCategoryFilter, setPatientCategoryFilter] = useState<"all" | "treatment" | "primary" | "debt" | "archive">("all");

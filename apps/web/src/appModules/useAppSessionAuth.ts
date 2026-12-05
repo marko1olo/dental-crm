@@ -10,6 +10,8 @@ import type { StaffRole } from "../store/appStoreModules/types";
 import { isDemoUrlActive } from "./appRoutingHelpers";
 import { clearOfflineClinicCaches, getCachedActiveStaffUser } from "../lib/offlineStorage";
 import { clearApiCache, setApiCacheScope } from "../lib/apiCache/index";
+import { clearClinicQueryCache } from "../lib/queryClient";
+import { clearCatalogEtagCache } from "../lib/query/index";
 import {
 	DENTE_CLINIC_TOKEN_KEY,
 	DENTE_PRIVACY_SHIELD_LOCKED_KEY,
@@ -22,6 +24,62 @@ import {
 } from "../lib/safeLocalStorage";
 import { logger } from "../utils/logger";
 import { onClinicEvent } from "../lib/clinicEventBus";
+
+interface PairingAuthResponse {
+	ok?: boolean;
+	clinicToken?: string;
+	staffToken?: string;
+	role?: StaffRole;
+	join?: {
+		clinicToken?: string;
+		meshToken?: string;
+		assignedRole?: string;
+	};
+}
+
+function parsePairingAuthPayload(rawText: string): PairingAuthResponse | null {
+	if (!rawText.trim()) {
+		return null;
+	}
+	const parsed: unknown = JSON.parse(rawText);
+	if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+		return null;
+	}
+	const inner = Reflect.get(parsed, "data");
+	const source =
+		typeof inner === "object" && inner !== null && !Array.isArray(inner)
+			? inner
+			: parsed;
+	const joinRaw = Reflect.get(source, "join");
+	const join =
+		typeof joinRaw === "object" && joinRaw !== null && !Array.isArray(joinRaw)
+			? {
+					...(typeof Reflect.get(joinRaw, "clinicToken") === "string"
+						? { clinicToken: String(Reflect.get(joinRaw, "clinicToken")) }
+						: {}),
+					...(typeof Reflect.get(joinRaw, "meshToken") === "string"
+						? { meshToken: String(Reflect.get(joinRaw, "meshToken")) }
+						: {}),
+					...(typeof Reflect.get(joinRaw, "assignedRole") === "string"
+						? { assignedRole: String(Reflect.get(joinRaw, "assignedRole")) }
+						: {}),
+				}
+			: undefined;
+	const roleRaw = Reflect.get(source, "role");
+	return {
+		...(typeof Reflect.get(source, "ok") === "boolean"
+			? { ok: Boolean(Reflect.get(source, "ok")) }
+			: {}),
+		...(typeof Reflect.get(source, "clinicToken") === "string"
+			? { clinicToken: String(Reflect.get(source, "clinicToken")) }
+			: {}),
+		...(typeof Reflect.get(source, "staffToken") === "string"
+			? { staffToken: String(Reflect.get(source, "staffToken")) }
+			: {}),
+		...(typeof roleRaw === "string" ? { role: roleRaw as StaffRole } : {}),
+		...(join ? { join } : {}),
+	};
+}
 
 export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => void): AppSessionAuthState {
 	const isDemo = isDemoUrlActive();
@@ -87,9 +145,14 @@ export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => v
 						deviceName: "Mobile / Tablet at chair",
 					}),
 				})
-					.then((res) => (res.ok ? res.json() : null))
-					.then((raw) => {
-						const data = raw?.data ?? raw;
+					.then(async (res) => {
+						if (!res.ok) {
+							throw new Error(`Pairing verification failed (${res.status})`);
+						}
+						const text = await res.text();
+						return parsePairingAuthPayload(text);
+					})
+					.then((data) => {
 						if (data?.ok && data.clinicToken) {
 							setApiCacheScope(null);
 							clearApiCache();
@@ -143,9 +206,14 @@ export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => v
 						clientName: "Планшет / Рабочее место клиники",
 					}),
 				})
-					.then((res) => (res.ok ? res.json() : null))
-					.then((raw) => {
-						const data = raw?.data ?? raw;
+					.then(async (res) => {
+						if (!res.ok) {
+							throw new Error(`Auto-join PIN verification failed (${res.status})`);
+						}
+						const text = await res.text();
+						return parsePairingAuthPayload(text);
+					})
+					.then((data) => {
 						const clinicToken = data?.clinicToken || data?.join?.clinicToken;
 						if (data?.ok && clinicToken) {
 							setApiCacheScope(null);
@@ -190,6 +258,8 @@ export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => v
 		clearOfflineClinicCaches();
 		setApiCacheScope(null);
 		clearApiCache();
+		clearCatalogEtagCache();
+		void clearClinicQueryCache();
 		safeLocalStorageRemoveItem(DENTE_CLINIC_TOKEN_KEY);
 		safeLocalStorageRemoveItem(DENTE_STAFF_TOKEN_KEY);
 		safeLocalStorageRemoveItem(DENTE_PRIVACY_SHIELD_LOCKED_KEY);
@@ -205,6 +275,8 @@ export function useAppSessionAuth(setSelectedWorkspaceRole?: (r: StaffRole) => v
 	const handleFullStaffLock = useCallback(() => {
 		setApiCacheScope(null);
 		clearApiCache();
+		clearCatalogEtagCache();
+		void clearClinicQueryCache();
 		safeLocalStorageSetItem("dente_session_locked", "true");
 		safeLocalStorageRemoveItem(DENTE_STAFF_TOKEN_KEY);
 		setStaffAuthed(false);

@@ -1,11 +1,12 @@
 import {
+	generatedDocumentSchema,
 	type Dashboard,
 	type DocumentKind,
 	type GeneratedDocument,
 	type Patient,
 	type StaffMember,
 } from "@dental/shared";
-import { patientName, requestFailureMessage, responseErrorMessage } from "../../../AppHelpers";
+import { patientName, requestFailureMessage } from "../../../AppHelpers";
 import { showToast } from "../../../components/GlobalToast";
 import {
 	documentPayloadForKind,
@@ -13,10 +14,16 @@ import {
 } from "../../../documentLogic";
 import { validateDocumentPayloadForKind } from "../../../documentValidators";
 import type { useAuthLogic } from "../../../hooks/domains/useAuthLogic";
+import { getErrorStatus } from "../../../lib/apiResponseHandler";
+import {
+	clinicQueryKeys,
+	resolveActiveClinicQueryOrgId,
+	useClinicDomainInvalidation,
+	useClinicMutation,
+} from "../../../lib/query/index";
 import type { DocumentState } from "../../../store/documentStore";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { type DocumentPackageId } from "../../../utils/documentPackages";
-import { fetchWithHandling } from "../../../utils/networkUtils";
 import { documentLabels } from "../../../workspaceUiLabels";
 
 export interface UseDocumentCreationProps {
@@ -42,8 +49,26 @@ export function useDocumentCreation({
 	documentCreateSavingKind,
 	setDocumentCreateSavingKind,
 	setError,
-	loadDashboard,
 }: UseDocumentCreationProps) {
+	const activeOrgId = resolveActiveClinicQueryOrgId();
+	const invalidateDomains = useClinicDomainInvalidation(activeOrgId);
+	const createDocumentMutation = useClinicMutation<
+		{
+			patientId: string;
+			kind: DocumentKind;
+			payload: Record<string, unknown>;
+			visitId: string | null;
+		},
+		GeneratedDocument
+	>({
+		endpoint: "/api/documents",
+		method: "POST",
+		responseSchema: generatedDocumentSchema,
+		invalidates: () => [clinicQueryKeys.documents.all(activeOrgId), clinicQueryKeys.patients.all(activeOrgId)],
+		offlinePolicy: "online_only_with_retry_toast",
+		errorTitle: "Ошибка при создании документа",
+		headers: auth.denteClinicalMutationHeaders({ "Content-Type": "application/json" }),
+	});
 	function applyQuickDocumentPackage(packageId: DocumentPackageId) {
 		const patientNameStr =
 			dashboard && documentPatient
@@ -106,32 +131,17 @@ export function useDocumentCreation({
 						? dashboard?.activeVisit?.id ?? null
 						: null;
 
-			const headers = auth.denteClinicalMutationHeaders({
-				"Content-Type": "application/json",
+			const finalPayload: Record<string, unknown> = payload ?? {};
+			const outcome = await createDocumentMutation.mutateAsync({
+				patientId: documentPatient.id,
+				kind,
+				payload: finalPayload,
+				visitId,
 			});
-
-			const response = await fetchWithHandling("/api/documents", {
-				method: "POST",
-				headers,
-				body: JSON.stringify({
-					patientId: documentPatient.id,
-					kind,
-					payload,
-					visitId,
-				}),
-			});
-
-			if (!response.ok) {
-				const errorMsg = await responseErrorMessage(
-					response,
-					"Ошибка при создании документа",
-				);
-				setError(errorMsg);
-				showToast(errorMsg, "error");
+			if (outcome.status !== "synced") {
 				return null;
 			}
-
-			const created = (await response.json()) as GeneratedDocument;
+			const created = outcome.data;
 			showToast(
 				`Документ «${documentLabels[kind] || kind}» успешно создан`,
 				"success",
@@ -139,12 +149,12 @@ export function useDocumentCreation({
 			setError(null);
 
 			try {
-				await loadDashboard();
+				await invalidateDomains(["documents", "patients"]);
 			} catch (reloadErr) {
 				showToast(
 					actionFailureToast(
 						"Документ создан, но список не обновился",
-						(reloadErr as { status?: number })?.status ?? null,
+						getErrorStatus(reloadErr),
 					),
 					"error",
 				);

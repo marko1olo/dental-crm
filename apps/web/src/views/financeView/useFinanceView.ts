@@ -14,6 +14,7 @@ import { useFinanceModalsNavigation } from "./hooks/useFinanceModalsNavigation.j
 import { useFinanceCashShift } from "./hooks/useFinanceCashShift.js";
 import { useFinanceTransactionsData } from "./hooks/useFinanceTransactionsData.js";
 import { onClinicEvent } from "../../lib/clinicEventBus";
+import { useClinicDomainInvalidation } from "../../lib/query/index.js";
 
 export function clearPendingCheckoutStorage(
 	setPendingCheckout: (value: PendingCheckout | null) => void,
@@ -113,8 +114,14 @@ export function useFinanceView(rawProps?: FinanceViewComponentProps) {
 		paymentAmount = props.paymentAmount ?? "",
 	} = props;
 
-	const loadDashboard = logicContext?.loadDashboard;
-	const reloadAfterFamilyPayment = useCallback(() => { void loadDashboard?.(); }, [loadDashboard]);
+	const invalidateDomains = useClinicDomainInvalidation();
+	const refreshFinanceDomains = useCallback(
+		() => invalidateDomains(["billing", "invoices", "patients"]),
+		[invalidateDomains],
+	);
+	const reloadAfterFamilyPayment = useCallback(() => {
+		void refreshFinanceDomains();
+	}, [refreshFinanceDomains]);
 	const createDocumentProp = props.onCreateDocument ? { onCreateDocument: props.onCreateDocument } : {};
 	const modals = useFinanceModalsNavigation();
 
@@ -310,7 +317,7 @@ export function useFinanceView(rawProps?: FinanceViewComponentProps) {
 		onCashOut: props.onCashOut,
 		onCloseShift: props.onCloseShift,
 		onOpenShift: props.onOpenShift,
-		loadDashboard,
+		loadDashboard: refreshFinanceDomains,
 	});
 
 	const txData = useFinanceTransactionsData({
@@ -372,7 +379,7 @@ export function useFinanceView(rawProps?: FinanceViewComponentProps) {
 		setIsAccountingExportOpen: modals.setIsAccountingExportOpen,
 		isShiftTimesheetOpen: modals.isShiftTimesheetOpen,
 		isTimesheetT13Open: modals.isTimesheetT13Open,
-		loadDashboard,
+		loadDashboard: refreshFinanceDomains,
 		money,
 		onGoToDocuments: props.onGoToDocuments ?? (() => { window.location.hash = "documents"; }),
 		onGoToPrices: props.onGoToPrices ?? (() => { props.setSettingsTab?.("prices"); window.location.hash = "settings/prices"; }),

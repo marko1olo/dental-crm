@@ -1,6 +1,13 @@
 import { useCallback } from "react";
+import { z } from "zod";
 import { generateUuidV7, type Dashboard } from "@dental/shared";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+import {
+  clinicQueryKeys,
+  resolveActiveClinicQueryOrgId,
+  useClinicDomainInvalidation,
+  useClinicMutation,
+} from "../../../lib/query/index";
 import {
   safeLocalStorageSetItem,
 } from "../../../lib/safeLocalStorage";
@@ -36,8 +43,6 @@ export interface UseScheduleChairDoctorOpsParams {
 }
 
 export function useScheduleChairDoctorOps({
-  loadDashboard,
-  setDashboard,
   setScheduleChairFilterId,
   setEditingChairData,
   setIsQuickAddChairOpen,
@@ -46,6 +51,36 @@ export function useScheduleChairDoctorOps({
   auth,
   showToast,
 }: UseScheduleChairDoctorOpsParams) {
+  const activeOrgId = resolveActiveClinicQueryOrgId();
+  const invalidateDomains = useClinicDomainInvalidation(activeOrgId);
+  const genericObjectResponseSchema = z.record(z.string(), z.unknown());
+
+  const saveChairMutation = useClinicMutation<
+    { chairId?: string | undefined; body: Record<string, unknown> },
+    z.infer<typeof genericObjectResponseSchema>
+  >({
+    endpoint: (input) =>
+      input.chairId
+        ? `/api/settings/chairs/${encodeURIComponent(input.chairId)}`
+        : "/api/settings/chairs",
+    method: "POST",
+    responseSchema: genericObjectResponseSchema,
+    invalidates: () => [clinicQueryKeys.schedule.all(activeOrgId), clinicQueryKeys.staffSettings.all(activeOrgId)],
+    offlinePolicy: "online_only_with_retry_toast",
+    buildBody: (input) => input.body,
+  });
+
+  const addDoctorMutation = useClinicMutation<
+    Record<string, unknown>,
+    z.infer<typeof genericObjectResponseSchema>
+  >({
+    endpoint: "/api/settings/staff",
+    method: "POST",
+    responseSchema: genericObjectResponseSchema,
+    invalidates: () => [clinicQueryKeys.schedule.all(activeOrgId), clinicQueryKeys.staffSettings.all(activeOrgId)],
+    offlinePolicy: "online_only_with_retry_toast",
+  });
+
   const handleEditChairFromSchedule = useCallback(
     (chairData: QuickAddChairData) => {
       setEditingChairData(chairData);
@@ -61,31 +96,37 @@ export function useScheduleChairDoctorOps({
       const isUpdate = Boolean(chairId);
       let isSuccess = false;
       try {
-        const url = isUpdate && chairId
-          ? `/api/settings/chairs/${encodeURIComponent(chairId)}`
-          : "/api/settings/chairs";
-        const method = isUpdate ? "PUT" : "POST";
-        const res = await fetch(url, {
-          method,
-          headers: denteClinicalMutationHeaders({
-            "Content-Type": "application/json",
-            "Idempotency-Key": generateUuidV7(),
-          }),
-          body: JSON.stringify({
-            name: chairData.name,
-            room: chairData.roomNumber || chairData.room,
-            specialization: chairData.specialization,
-            color: chairData.color,
-            defaultDoctorId: chairData.defaultDoctorId || null,
-            ...(isUpdate ? { active: chairData.isActive } : {}),
-          }),
-        });
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
+        if (isUpdate && chairId) {
+          const res = await fetch(`/api/settings/chairs/${encodeURIComponent(chairId)}`, {
+            method: "PUT",
+            headers: denteClinicalMutationHeaders({
+              "Content-Type": "application/json",
+              "Idempotency-Key": generateUuidV7(),
+            }),
+            body: JSON.stringify({
+              name: chairData.name,
+              room: chairData.roomNumber || chairData.room,
+              specialization: chairData.specialization,
+              color: chairData.color,
+              defaultDoctorId: chairData.defaultDoctorId || null,
+              active: chairData.isActive,
+            }),
+          });
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+          }
+        } else {
+          await saveChairMutation.mutateAsync({
+            body: {
+              name: chairData.name,
+              room: chairData.roomNumber || chairData.room,
+              specialization: chairData.specialization,
+              color: chairData.color,
+              defaultDoctorId: chairData.defaultDoctorId || null,
+            },
+          });
         }
-        if (typeof loadDashboard === "function") {
-          await loadDashboard();
-        }
+        await invalidateDomains(["schedule", "staffSettings"]);
         isSuccess = true;
         showToast(
           isUpdate
@@ -109,39 +150,22 @@ export function useScheduleChairDoctorOps({
         }
       }
     },
-    [loadDashboard, setScheduleChairFilterId, setEditingChairData, showToast],
+    [invalidateDomains, saveChairMutation, setScheduleChairFilterId, setEditingChairData, showToast],
   );
 
   const handleAddDoctorFromSchedule = useCallback(
     async (doctorData: QuickAddDoctorData) => {
       try {
-        const res = await fetch("/api/settings/staff", {
-          method: "POST",
-          headers: denteClinicalMutationHeaders({
-            "Content-Type": "application/json",
-            "Idempotency-Key": generateUuidV7(),
-          }),
-          body: JSON.stringify({
-            fullName: doctorData.fullName,
-            role: "doctor",
-            specialties: [doctorData.specialty],
-            phone: doctorData.phone || null,
-            color: doctorData.color,
-            preferredChairId: doctorData.preferredChairId || null,
-          }),
+        const outcome = await addDoctorMutation.mutateAsync({
+          fullName: doctorData.fullName,
+          role: "doctor",
+          specialties: [doctorData.specialty],
+          phone: doctorData.phone || null,
+          color: doctorData.color,
+          preferredChairId: doctorData.preferredChairId || null,
         });
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
-        let createdData: unknown = null;
-        try {
-          createdData = await res.json();
-        } catch (parseErr) {
-          logger.warn("Added doctor, but response JSON parse failed:", parseErr);
-        }
-        if (typeof loadDashboard === "function") {
-          await loadDashboard();
-        }
+        const createdData = outcome.status === "synced" ? outcome.data : null;
+        await invalidateDomains(["schedule", "staffSettings"]);
         showToast(
           `Врач «${doctorData.fullName}» успешно добавлен в расписание`,
           "success",
@@ -158,7 +182,7 @@ export function useScheduleChairDoctorOps({
         return null;
       }
     },
-    [loadDashboard, showToast],
+    [addDoctorMutation, invalidateDomains, showToast],
   );
 
   const handleAssignChairDoctor = useCallback(

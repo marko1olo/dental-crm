@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { StaffRole } from "@dental/shared";
 import { useRef, useState } from "react";
 import {
@@ -7,6 +8,12 @@ import {
 } from "../../AppHelpers";
 import { showToast } from "../../components/GlobalToast";
 import { actionFailureToast } from "../../lib/panelStateText";
+import {
+	clinicQueryKeys,
+	resolveActiveClinicQueryOrgId,
+	useClinicDomainInvalidation,
+	useClinicMutation,
+} from "../../lib/query/index";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { useAppStore } from "../../store/appStore";
 
@@ -34,9 +41,21 @@ export type UseStaffSettingsLogicOptions = {
 export function useStaffSettingsLogic({
 	auth,
 	setError,
-	loadDashboard,
 	saveClinicProfileIfDirty,
 }: UseStaffSettingsLogicOptions) {
+	const activeOrgId = resolveActiveClinicQueryOrgId();
+	const invalidateDomains = useClinicDomainInvalidation(activeOrgId);
+	useClinicMutation<Record<string, unknown>, Record<string, unknown>>({
+		endpoint: "/api/settings/staff",
+		method: "POST",
+		responseSchema: z.record(z.string(), z.unknown()),
+		invalidates: () => [
+			clinicQueryKeys.staffSettings.all(activeOrgId),
+			clinicQueryKeys.schedule.all(activeOrgId),
+			clinicQueryKeys.bootstrap(activeOrgId),
+		],
+		offlinePolicy: "online_only_with_retry_toast",
+	});
 	const staffCreateInFlightRef = useRef(false);
 	const chairCreateInFlightRef = useRef(false);
 	const [isStaffCreating, setIsStaffCreating] = useState(false);
@@ -80,7 +99,7 @@ export function useStaffSettingsLogic({
 				);
 				return;
 			}
-			await loadDashboard();
+			await invalidateDomains(["staffSettings", "schedule", "bootstrap"]);
 		} catch (_error) {
 			showToast(
 				actionFailureToast(
@@ -114,7 +133,7 @@ export function useStaffSettingsLogic({
 				);
 				return;
 			}
-			await loadDashboard();
+			await invalidateDomains(["staffSettings", "schedule", "bootstrap"]);
 		} catch (error) {
 			showToast(
 				actionFailureToast(
@@ -151,7 +170,7 @@ export function useStaffSettingsLogic({
 				);
 				return;
 			}
-			await loadDashboard();
+			await invalidateDomains(["staffSettings", "schedule", "bootstrap"]);
 		} catch (error) {
 			showToast(
 				actionFailureToast(
@@ -210,7 +229,7 @@ export function useStaffSettingsLogic({
 			setNewStaffName("");
 			setNewStaffRole("doctor");
 			setNewStaffSpecialty(selectedSpecialty);
-			await loadDashboard();
+			await invalidateDomains(["staffSettings", "schedule", "bootstrap"]);
 		} catch (staffError) {
 			showToast(
 				actionFailureToast(
@@ -272,7 +291,7 @@ export function useStaffSettingsLogic({
 			setNewChairHasXraySensor(true);
 			setNewChairHasMicroscope(false);
 			setNewChairHasSurgeryKit(false);
-			await loadDashboard();
+			await invalidateDomains(["staffSettings", "schedule", "bootstrap"]);
 		} catch (chairError) {
 			showToast(
 				actionFailureToast(
@@ -323,7 +342,7 @@ export function useStaffSettingsLogic({
 				return;
 			}
 
-			await loadDashboard();
+			await invalidateDomains(["staffSettings", "schedule", "bootstrap"]);
 		} catch (error) {
 			showToast(
 				actionFailureToast(

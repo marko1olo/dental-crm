@@ -5,6 +5,8 @@ import type {
 	ImportSourceKind,
 } from "@dental/shared";
 import { unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
+import { denteQueryClient } from "../../../lib/queryClient";
+import { invalidateClinicDomains } from "../../../lib/query/index";
 
 export interface ImportStoreAccess {
 	readonly importText: string;
@@ -67,9 +69,9 @@ export async function runImportCommitWorkflow(params: {
 	getStore: () => ImportStoreAccess;
 	migrationQueries: Pick<MigrationImportQueriesLike, "commitImport">;
 	setError: (message: string | null) => void;
-	loadDashboard: () => Promise<void>;
+	loadDashboard?: (() => Promise<void>) | undefined;
 }): Promise<void> {
-	const { getStore, migrationQueries, setError, loadDashboard } = params;
+	const { getStore, migrationQueries, setError } = params;
 	const s = getStore();
 	const rawText = String(s.importText ?? "").trim();
 	const importPreview = s.importPreview;
@@ -87,7 +89,13 @@ export async function runImportCommitWorkflow(params: {
 		const unwrapped = unwrapApiEnvelope(rawJson);
 		const commit = isImportCommitResponse(unwrapped) ? unwrapped : null;
 		s.setImportCommit(commit);
-		await loadDashboard();
+		await invalidateClinicDomains(denteQueryClient, [
+			"patients",
+			"schedule",
+			"catalogs",
+			"billing",
+			"bootstrap",
+		]);
 	} catch (err: unknown) {
 		setError(err instanceof Error ? err.message : "Ошибка сохранения импорта");
 	} finally {

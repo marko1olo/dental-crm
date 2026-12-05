@@ -6,6 +6,8 @@
 
 import { generateUuidV7 } from "@dental/shared";
 import { responseErrorMessage } from "../../../../AppHelpers";
+import { denteQueryClient } from "../../../../lib/queryClient";
+import { invalidateClinicDomains } from "../../../../lib/query/index";
 import { logger } from "../../../../utils/logger";
 
 export interface ServiceCatalogCompatibilityHelpers {
@@ -43,7 +45,7 @@ function reportCatalogError(appStore: Record<string, unknown>, msg: string): voi
 export function buildServiceCatalogCompatibility(
 	auth: Record<string, unknown>,
 	appStore: Record<string, unknown>,
-	loadDashboard?: ((options?: { adminSecret?: string }) => Promise<void>) | (() => Promise<void>) | undefined,
+	_loadDashboard?: ((options?: { adminSecret?: string }) => Promise<void>) | (() => Promise<void>) | undefined,
 ): ServiceCatalogCompatibilityHelpers {
 	const createServiceCatalogItem = async (data: unknown) => {
 		try {
@@ -60,9 +62,7 @@ export function buildServiceCatalogCompatibility(
 				return null;
 			}
 			const result: unknown = await response.json();
-			if (typeof loadDashboard === "function") {
-				await loadDashboard();
-			}
+			await invalidateClinicDomains(denteQueryClient, ["catalogs", "billing", "staffSettings"]);
 			return result;
 		} catch (err: unknown) {
 			logger.warn("[appLogicCatalogCompatibility] Failed to create service catalog item:", err);
@@ -86,9 +86,7 @@ export function buildServiceCatalogCompatibility(
 				return null;
 			}
 			const result: unknown = await response.json();
-			if (typeof loadDashboard === "function") {
-				await loadDashboard();
-			}
+			await invalidateClinicDomains(denteQueryClient, ["catalogs", "billing", "staffSettings"]);
 			return result;
 		} catch (err: unknown) {
 			logger.warn("[appLogicCatalogCompatibility] Failed to update service catalog item:", err);
@@ -110,9 +108,7 @@ export function buildServiceCatalogCompatibility(
 				reportCatalogError(appStore, errMsg);
 				return false;
 			}
-			if (typeof loadDashboard === "function") {
-				await loadDashboard();
-			}
+			await invalidateClinicDomains(denteQueryClient, ["catalogs", "billing", "staffSettings"]);
 			return true;
 		} catch (err: unknown) {
 			logger.warn("[appLogicCatalogCompatibility] Failed to delete service catalog item:", err);

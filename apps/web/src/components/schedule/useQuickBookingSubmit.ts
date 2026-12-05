@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { z } from "zod";
 import { generateUuidV7, type Appointment, type Dashboard } from "@dental/shared";
 import { isTechnicalBreakAppointment } from "./scheduleCatalogData";
 import { useScheduleStore } from "../../store/scheduleStore";
@@ -7,20 +8,45 @@ import { logger } from "../../utils/logger";
 import { fetchWithHandling } from "../../utils/networkUtils";
 import { showToast } from "../GlobalToast";
 import { safeLocalStorageRemoveItem } from "../../lib/safeLocalStorage";
+import {
+  clinicQueryKeys,
+  resolveActiveClinicQueryOrgId,
+  useClinicDomainInvalidation,
+  useClinicMutation,
+} from "../../lib/query/index";
 import type { UseQuickBookingSubmitParams } from "./QuickBookingDrawerTypes";
 import { executeCopyConfirmationFlow } from "./quickBookingConfirmationText";
 import { resolveOrAutoCreateSubmitPatient } from "./quickBookingInlinePatient";
 import { buildQuickBookingPayload, handleBookingError } from "./quickBookingSubmitPayload";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 
+const quickBookingResponseSchema = z
+  .object({
+    success: z.boolean().optional(),
+    appointment: z.record(z.string(), z.unknown()).optional(),
+    dashboard: z.record(z.string(), z.unknown()).optional(),
+  })
+  .passthrough();
+
 export function useQuickBookingSubmit(params: UseQuickBookingSubmitParams) {
   const {
     patientSearch, appointmentType, startsAtLocal, durationMinutes, collision,
     setSlotConflict, setSubmitError, isEditing, editingAppointmentId, dashboard,
-    setDashboard, loadDashboard, onAppointmentCreated, onAppointmentUpdated,
+    setDashboard, onAppointmentCreated, onAppointmentUpdated,
     onClose, fromLocal,
   } = params;
 
+  const activeOrgId = resolveActiveClinicQueryOrgId();
+  const invalidateDomains = useClinicDomainInvalidation(activeOrgId);
+  useClinicMutation<Record<string, unknown>, z.infer<typeof quickBookingResponseSchema>>({
+    endpoint: isEditing && editingAppointmentId
+      ? `/api/appointments/${encodeURIComponent(editingAppointmentId)}`
+      : "/api/appointments",
+    method: isEditing ? "PATCH" : "POST",
+    responseSchema: quickBookingResponseSchema,
+    invalidates: () => [clinicQueryKeys.schedule.all(activeOrgId), clinicQueryKeys.patients.all(activeOrgId)],
+    offlinePolicy: "online_only_with_retry_toast",
+  });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const inFlightRef = useRef(false);
 
@@ -70,7 +96,8 @@ export function useQuickBookingSubmit(params: UseQuickBookingSubmitParams) {
       }
 
       const url = isEditing && editingAppointmentId ? `/api/appointments/${encodeURIComponent(editingAppointmentId)}` : "/api/appointments";
-      const mutationKey = (payload as { idempotencyKey?: string }).idempotencyKey || generateUuidV7();
+      const rawKey = Reflect.get(payload, "idempotencyKey");
+      const mutationKey = typeof rawKey === "string" && rawKey.length > 0 ? rawKey : generateUuidV7();
       const res = await fetchWithHandling(url, {
         method: isEditing ? "PATCH" : "POST",
         headers: denteClinicalMutationHeaders({
@@ -85,8 +112,14 @@ export function useQuickBookingSubmit(params: UseQuickBookingSubmitParams) {
         return;
       }
 
-      const rawResult = await res.json();
-      const result = (rawResult?.data ?? rawResult) as { success?: boolean; appointment?: Appointment; dashboard?: Dashboard };
+      const rawResult: unknown = await res.json();
+      const unwrappedData =
+        typeof rawResult === "object" && rawResult !== null && "data" in rawResult
+          ? Reflect.get(rawResult, "data")
+          : rawResult;
+      const result = (
+        typeof unwrappedData === "object" && unwrappedData !== null ? unwrappedData : {}
+      ) as { success?: boolean; appointment?: Appointment; dashboard?: Dashboard };
       const scheduleStore = useScheduleStore.getState();
       if (result?.appointment) {
         scheduleStore.upsertAppointment(result.appointment);
@@ -94,8 +127,8 @@ export function useQuickBookingSubmit(params: UseQuickBookingSubmitParams) {
       if (result?.dashboard) {
         scheduleStore.setDashboard(result.dashboard);
         if (typeof setDashboard === "function") setDashboard(result.dashboard);
-      } else if (typeof loadDashboard === "function") {
-        await loadDashboard();
+      } else {
+        void invalidateDomains(["schedule", "patients"]);
       }
 
       const patientName = patientSearch.selectedPatient?.fullName || patientSearch.newPatientFullName.trim() || (isTechBreak ? "Технический перерыв" : (activePatientId ? "Пациент" : "Бронь слота"));

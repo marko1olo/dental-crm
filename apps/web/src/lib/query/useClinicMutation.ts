@@ -11,14 +11,15 @@
  *   показывает тост с повтором; при успехе точечно инвалидирует clinicQueryKeys.
  */
 
-import { useCallback, useRef } from "react";
+import { useCallback, useContext, useRef } from "react";
 import {
+	QueryClientContext,
 	useMutation,
-	useQueryClient,
 	type QueryClient,
 	type QueryKey,
 	type UseMutationResult,
 } from "@tanstack/react-query";
+import { denteQueryClient } from "../queryClient.js";
 import { generateUuidV7 } from "@dental/shared";
 import { showToast } from "../../components/GlobalToast.js";
 import { clientLogger } from "../../services/logging/clientLogger.js";
@@ -492,7 +493,7 @@ export async function executeClinicMutation<TInput, TOutput>(
 export function useClinicMutation<TInput, TOutput>(
 	options: ClinicMutationOptions<TInput, TOutput>,
 ): UseMutationResult<ClinicMutationOutcome<TOutput>, HttpResponseError, TInput> {
-	const queryClient = useQueryClient();
+	const queryClient = useContext(QueryClientContext) ?? denteQueryClient;
 	const optionsRef = useRef(options);
 	optionsRef.current = options;
 
@@ -547,5 +548,5 @@ export function useClinicMutation<TInput, TOutput>(
 			const initialIdempotencyKey = generateUuidV7();
 			return runWithFixedKey(input, initialIdempotencyKey);
 		},
-	});
+	}, queryClient);
 }

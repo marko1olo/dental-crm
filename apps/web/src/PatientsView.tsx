@@ -30,6 +30,13 @@ import {
 import { useAppLogicContext } from "./contexts/AppLogicContext";
 import { usePatientStore } from "./store/patientStore";
 import {
+	clinicQueryKeys,
+	mergeUniquePatientsById,
+	resolveActiveClinicQueryOrgId,
+	useClinicDomainInvalidation,
+	usePatientsKeysetQuery,
+} from "./lib/query/index";
+import {
 	usePatientsFilterLogic,
 	usePatientsKeyboardShortcuts,
 	usePatientsRouteAndEvents,
@@ -222,6 +229,46 @@ export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
 	});
 
 	const [isPhotoProtocolOpen, setIsPhotoProtocolOpen] = useState(false);
+	const invalidateDomains = useClinicDomainInvalidation();
+	const activeOrgId = resolveActiveClinicQueryOrgId();
+	const patientsKeysetQuery = usePatientsKeysetQuery({
+		orgId: activeOrgId,
+		search: props.query,
+		enabled: Boolean(logicContext?.dashboard) && typeof window !== "undefined",
+	});
+
+	useEffect(() => {
+		const items = patientsKeysetQuery.data?.items;
+		if (!items || items.length === 0 || typeof logicContext?.setDashboard !== "function") {
+			return;
+		}
+		logicContext.setDashboard((prev) => {
+			if (!prev) {
+				return prev;
+			}
+			const existingById = new Map(prev.patients.map((patient) => [patient.id, patient]));
+			const hydratedItems = items.flatMap((entry) => {
+				const existing = existingById.get(entry.id);
+				return existing
+					? [{ ...existing, ...entry, updatedAt: entry.updatedAt ?? existing.updatedAt }]
+					: [];
+			});
+			if (hydratedItems.length === 0) {
+				return prev;
+			}
+			const hasNewData = hydratedItems.some((item) => {
+				const prevItem = existingById.get(item.id);
+				return prevItem?.updatedAt !== item.updatedAt;
+			});
+			if (!hasNewData) {
+				return prev;
+			}
+			return {
+				...prev,
+				patients: mergeUniquePatientsById(prev.patients, hydratedItems),
+			};
+		});
+	}, [patientsKeysetQuery.data, logicContext]);
 
 	useEffect(() => {
 		return onClinicEvent("patient:open-photo-protocol", (detail) => {
@@ -234,9 +281,7 @@ export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
 
 	useEffect(() => {
 		const handleBalanceChange = () => {
-			if (typeof logicContext?.loadDashboard === "function") {
-				void logicContext.loadDashboard();
-			}
+			void invalidateDomains(["patients", "billing", "invoices"]);
 		};
 		const unsubClinicEv_0 = onClinicEvent("patient:balance-changed", () => { handleBalanceChange(); });
 		const unsubClinicEv_1 = onClinicEvent("family:data-changed", () => { handleBalanceChange(); });
@@ -244,7 +289,7 @@ export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
 			unsubClinicEv_0();
 			unsubClinicEv_1();
 		};
-	}, [logicContext]);
+	}, [invalidateDomains]);
 
 	const featureSalience = useMemo(
 		() =>
@@ -556,9 +601,8 @@ export function PatientsView(rawProps?: Partial<PatientsViewProps>) {
 						patientId={selectedPatient?.id || selectedPatientId || ""}
 						patientName={selectedPatient?.fullName || ""}
 						onFamilyDataChanged={() => {
-							if (typeof logicContext?.loadDashboard === "function") {
-								void logicContext.loadDashboard();
-							}
+							void invalidateDomains(["patients", "billing", "invoices"]);
+							void patientsKeysetQuery.refetch();
 						}}
 					/>
 				</Suspense>

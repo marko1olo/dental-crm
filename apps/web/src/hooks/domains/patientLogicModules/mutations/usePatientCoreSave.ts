@@ -26,6 +26,13 @@ import {
 	readApiErrorPayload,
 } from "../../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../../lib/panelStateText";
+import {
+	Conflict409Error,
+	clinicQueryKeys,
+	resolveActiveClinicQueryOrgId,
+	useClinicMutation,
+	useClinicDomainInvalidation,
+} from "../../../../lib/query/index";
 import { usePatientStore } from "../../../../store/patientStore";
 import { fetchWithHandling } from "../../../../utils/networkUtils";
 import type { PatientMutationAuthContext } from "../patientLogicTypes";
@@ -89,6 +96,30 @@ export function usePatientCoreSave({
 	const setIsPatientCreating = usePatientStore((s) => s.setIsPatientCreating);
 
 	const patientCoreDraftRef = useRef<PatientCoreDraft>(emptyPatientCoreDraft());
+	const activeOrgId = resolveActiveClinicQueryOrgId();
+	const invalidateDomains = useClinicDomainInvalidation(activeOrgId);
+	const updatePatientCoreMutation = useClinicMutation<
+		{
+			patientId: string;
+			payload: ReturnType<typeof buildPatientCorePayload>;
+			expectedUpdatedAt?: string | undefined;
+		},
+		Patient
+	>({
+		endpoint: (input) => `/api/patients/${input.patientId}`,
+		method: "PUT",
+		responseSchema: patientSchema,
+		invalidates: () => [clinicQueryKeys.patients.all(activeOrgId)],
+		offlinePolicy: "online_only_with_retry_toast",
+		errorTitle: "Карточка пациента не сохранена",
+		headers: auth.denteClinicalMutationHeaders({
+			"Content-Type": "application/json",
+		}),
+		buildBody: (input) => ({
+			...input.payload,
+			...(input.expectedUpdatedAt ? { expectedUpdatedAt: input.expectedUpdatedAt } : {}),
+		}),
+	});
 
 	useEffect(() => {
 		if (
@@ -144,30 +175,16 @@ export function usePatientCoreSave({
 		}
 		setPatientCoreSaveState("saving");
 		try {
-			const response = await fetchWithHandling(
-				`/api/patients/${selectedPatient.id}`,
-				{
-					method: "PUT",
-					headers: auth.denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify(payload),
-				},
-			);
-			if (!response.ok) {
-				throw new Error(
-					await responseErrorMessage(
-						response,
-						"Карточка пациента не сохранена",
-					),
-				);
+			const outcome = await updatePatientCoreMutation.mutateAsync({
+				patientId: selectedPatient.id,
+				payload,
+				...(selectedPatient.updatedAt ? { expectedUpdatedAt: selectedPatient.updatedAt } : {}),
+			});
+			if (outcome.status !== "synced") {
+				setPatientCoreSaveState("idle");
+				return false;
 			}
-			const savedPatient = await parseJsonEnvelope(
-				response,
-				patientSchema,
-				"Карточка пациента не сохранена",
-			);
+			const savedPatient = outcome.data;
 			setDashboard((current) =>
 				current
 					? {
@@ -191,6 +208,31 @@ export function usePatientCoreSave({
 			setError(null);
 			return true;
 		} catch (saveError) {
+			if (saveError instanceof Conflict409Error) {
+				const parsedServerPatient = patientSchema.safeParse(saveError.serverEntity);
+				if (parsedServerPatient.success) {
+					setDashboard((current) =>
+						current
+							? {
+									...current,
+									patients: current.patients.map((patient) =>
+										patient.id === parsedServerPatient.data.id
+											? parsedServerPatient.data
+											: patient,
+									),
+								}
+							: current,
+					);
+				}
+				void invalidateDomains(["patients"]);
+				showToast(
+					"Карточка пациента изменена на другом рабочем месте. Загружена актуальная версия.",
+					"warning",
+				);
+				setPatientCoreSaveState("error");
+				setError(saveError.message);
+				return false;
+			}
 			showToast(
 				actionFailureToast(
 					"Карточка пациента не сохранена",
@@ -291,6 +333,7 @@ export function usePatientCoreSave({
 						}
 					: current,
 			);
+			void invalidateDomains(["patients"]);
 			setError(null);
 			return patient;
 		} catch (patientError: unknown) {

@@ -360,6 +360,7 @@ export type UseAppLogicReturn = NavigationStateSlice &
 	LegacyStubsAndFallbacks & {
 		auth: ReturnType<typeof useAuthLogic>;
 		loadDashboard: (options?: { adminSecret?: string }) => Promise<void>;
+		hydrateInitialDashboard?: (options?: { adminSecret?: string }) => Promise<void>;
 		uiLanguageOptions: Array<{ value: string; label: string; detail: string }>;
 		[key: string]: unknown;
 	};

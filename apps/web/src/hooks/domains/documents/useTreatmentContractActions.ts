@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
 	type GeneratedDocument,
 	type IssueDocumentInput,
@@ -10,7 +11,14 @@ import {
 	saveDocumentIssueSignatureDraft,
 } from "../../../AppHelpers";
 import { showToast } from "../../../components/GlobalToast";
+import { getErrorStatus } from "../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../lib/panelStateText";
+import {
+	clinicQueryKeys,
+	resolveActiveClinicQueryOrgId,
+	useClinicDomainInvalidation,
+	useClinicMutation,
+} from "../../../lib/query/index";
 import { fetchWithHandling } from "../../../utils/networkUtils";
 import { staffRoleLabels } from "../../../workspaceUiLabels";
 import type {
@@ -52,8 +60,16 @@ export function useTreatmentContractActions(
 		documentIssueSignatureMode,
 		setDocumentAuditFacts,
 		setError,
-		loadDashboard,
 	} = props;
+	const activeOrgId = resolveActiveClinicQueryOrgId();
+	const invalidateDomains = useClinicDomainInvalidation(activeOrgId);
+	useClinicMutation<Record<string, unknown>, Record<string, unknown>>({
+		endpoint: "/api/documents",
+		method: "POST",
+		responseSchema: z.record(z.string(), z.unknown()),
+		invalidates: () => [clinicQueryKeys.documents.all(activeOrgId)],
+		offlinePolicy: "online_only_with_retry_toast",
+	});
 
 	async function updateDocumentStatus(
 		documentId: string,
@@ -85,13 +101,13 @@ export function useTreatmentContractActions(
 			}
 			setDocumentAuditFacts(null);
 			try {
-				await loadDashboard();
+				await invalidateDomains(["documents", "patients"]);
 				setError(null);
 			} catch (error) {
 				showToast(
 					actionFailureToast(
 						"Статус документа обновлен, но список документов не перезагружен",
-						(error as { status?: number })?.status ?? null,
+						getErrorStatus(error),
 					),
 					"error",
 				);
@@ -259,8 +275,8 @@ export function useTreatmentContractActions(
 				showToast(msg, "error");
 				return false;
 			}
-			showToast("Подпись пациента успешно зафиксирована (63-ФЗ)", "success");
-			await loadDashboard();
+			showToast("Подпись пациента успешно зафиксирована", "success");
+			await invalidateDomains(["documents", "patients"]);
 			setError(null);
 			return true;
 		} catch (error) {
@@ -315,7 +331,7 @@ export function useTreatmentContractActions(
 				return false;
 			}
 			showToast("Документ подписан электронной подписью", "success");
-			await loadDashboard();
+			await invalidateDomains(["documents", "patients"]);
 			setError(null);
 			return true;
 		} catch (error) {

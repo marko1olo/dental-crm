@@ -402,6 +402,111 @@ function ensureStableMutationIdempotencyKey(
 	return resolvedUuid;
 }
 
+let capturedNativeFetch: typeof fetch | null = null;
+
+async function executeApiAuthFetch(
+	originalFetch: typeof fetch,
+	input: RequestInfo | URL,
+	init?: RequestInit,
+): Promise<Response> {
+	initAuthAndOriginCache();
+	const rawUrl = requestUrlOf(input);
+	const method = (
+		init?.method ?? (input instanceof Request ? input.method : "GET")
+	).toUpperCase();
+
+	if (!shouldAttachApiAuth(rawUrl)) {
+		return originalFetch(input, init);
+	}
+
+	const rawClinicToken = readToken(CLINIC_TOKEN_STORAGE_KEY);
+	const rawStaffToken = readToken(STAFF_TOKEN_STORAGE_KEY);
+	const inDemoContext = isDemoActiveFromCacheOrUrl();
+	const useDemoFallback =
+		inDemoContext ||
+		Boolean(rawClinicToken?.startsWith("demo-")) ||
+		Boolean(rawStaffToken?.startsWith("demo-"));
+	const clinicToken = inDemoContext
+		? rawClinicToken?.startsWith("demo-")
+			? rawClinicToken
+			: "demo-showcase-token-owner"
+		: rawClinicToken || (useDemoFallback ? "demo-showcase-token-owner" : null);
+	const staffToken = inDemoContext
+		? rawStaffToken?.startsWith("demo-")
+			? rawStaffToken
+			: "demo-showcase-staff-token-owner"
+		: rawStaffToken || (useDemoFallback ? "demo-showcase-staff-token-owner" : null);
+
+	const headers = new Headers(
+		init?.headers ?? (input instanceof Request ? input.headers : undefined),
+	);
+	if (clinicToken && !headers.has(CLINIC_TOKEN_HEADER)) {
+		headers.set(CLINIC_TOKEN_HEADER, clinicToken);
+	}
+	if (staffToken && !headers.has(STAFF_TOKEN_HEADER)) {
+		headers.set(STAFF_TOKEN_HEADER, staffToken);
+	}
+
+	// Строгий приоритет staffToken || clinicToken в Authorization
+	const bearerToken = staffToken || clinicToken;
+	if (bearerToken) {
+		const currentAuth = headers.get("authorization");
+		if (
+			!currentAuth ||
+			(staffToken && clinicToken && currentAuth === `Bearer ${clinicToken}`)
+		) {
+			headers.set("Authorization", `Bearer ${bearerToken}`);
+		}
+	}
+
+	// Стабильный UUIDv7 Idempotency-Key (переиспользуется на всех ретраях)
+	let mutationIdempotencyKey: string | undefined;
+	if (
+		method === "POST" ||
+		method === "PUT" ||
+		method === "PATCH" ||
+		method === "DELETE"
+	) {
+		mutationIdempotencyKey = ensureStableMutationIdempotencyKey(headers, init);
+	}
+
+	const rewritten = rewriteRelativeApiInput(input, rawUrl, headers);
+	const externalSignal =
+		init?.signal ?? (input instanceof Request ? input.signal : undefined);
+	const { signal, cleanup } = createCombinedAbortSignal(
+		externalSignal,
+		DEFAULT_API_FETCH_TIMEOUT_MS,
+	);
+
+	try {
+		const requestInit: RequestInit = {
+			...(init ?? {}),
+			headers,
+			signal,
+		};
+		return await resilientFetch(rewritten.nextInput, requestInit, {
+			fetchFn: originalFetch,
+			...(mutationIdempotencyKey !== undefined
+				? { idempotencyKey: mutationIdempotencyKey }
+				: {}),
+		});
+	} finally {
+		cleanup();
+	}
+}
+
+export async function apiAuthFetch(
+	input: RequestInfo | URL,
+	init?: RequestInit,
+): Promise<Response> {
+	const baseFetch =
+		capturedNativeFetch ??
+		(typeof window !== "undefined" && typeof window.fetch === "function"
+			? window.fetch.bind(window)
+			: globalThis.fetch.bind(globalThis));
+	return executeApiAuthFetch(baseFetch, input, init);
+}
+
 export function installApiAuthFetch(): void {
 	if (typeof window === "undefined") return;
 	const globalWindow = window as Window & DenteAuthWindow;
@@ -413,95 +518,12 @@ export function installApiAuthFetch(): void {
 	const originalFetch = window.fetch
 		? window.fetch.bind(window)
 		: globalThis.fetch.bind(globalThis);
+	capturedNativeFetch = originalFetch;
 
 	window.fetch = async (
 		input: RequestInfo | URL,
 		init?: RequestInit,
-	): Promise<Response> => {
-		const rawUrl = requestUrlOf(input);
-		const method = (
-			init?.method ?? (input instanceof Request ? input.method : "GET")
-		).toUpperCase();
-
-		if (!shouldAttachApiAuth(rawUrl)) {
-			return originalFetch(input, init);
-		}
-
-		const rawClinicToken = readToken(CLINIC_TOKEN_STORAGE_KEY);
-		const rawStaffToken = readToken(STAFF_TOKEN_STORAGE_KEY);
-		const inDemoContext = isDemoActiveFromCacheOrUrl();
-		const useDemoFallback =
-			inDemoContext ||
-			Boolean(rawClinicToken?.startsWith("demo-")) ||
-			Boolean(rawStaffToken?.startsWith("demo-"));
-		const clinicToken = inDemoContext
-			? rawClinicToken?.startsWith("demo-")
-				? rawClinicToken
-				: "demo-showcase-token-owner"
-			: rawClinicToken || (useDemoFallback ? "demo-showcase-token-owner" : null);
-		const staffToken = inDemoContext
-			? rawStaffToken?.startsWith("demo-")
-				? rawStaffToken
-				: "demo-showcase-staff-token-owner"
-			: rawStaffToken || (useDemoFallback ? "demo-showcase-staff-token-owner" : null);
-
-		const headers = new Headers(
-			init?.headers ?? (input instanceof Request ? input.headers : undefined),
-		);
-		if (clinicToken && !headers.has(CLINIC_TOKEN_HEADER)) {
-			headers.set(CLINIC_TOKEN_HEADER, clinicToken);
-		}
-		if (staffToken && !headers.has(STAFF_TOKEN_HEADER)) {
-			headers.set(STAFF_TOKEN_HEADER, staffToken);
-		}
-
-		// Строгий приоритет staffToken || clinicToken в Authorization
-		const bearerToken = staffToken || clinicToken;
-		if (bearerToken) {
-			const currentAuth = headers.get("authorization");
-			if (
-				!currentAuth ||
-				(staffToken && clinicToken && currentAuth === `Bearer ${clinicToken}`)
-			) {
-				headers.set("Authorization", `Bearer ${bearerToken}`);
-			}
-		}
-
-		// Стабильный UUIDv7 Idempotency-Key (переиспользуется на всех ретраях)
-		let mutationIdempotencyKey: string | undefined;
-		if (
-			method === "POST" ||
-			method === "PUT" ||
-			method === "PATCH" ||
-			method === "DELETE"
-		) {
-			mutationIdempotencyKey = ensureStableMutationIdempotencyKey(headers, init);
-		}
-
-		const rewritten = rewriteRelativeApiInput(input, rawUrl, headers);
-		const externalSignal =
-			init?.signal ?? (input instanceof Request ? input.signal : undefined);
-		const { signal, cleanup } = createCombinedAbortSignal(
-			externalSignal,
-			DEFAULT_API_FETCH_TIMEOUT_MS,
-		);
-
-		try {
-			const requestInit: RequestInit = {
-				...(init ?? {}),
-				headers,
-				signal,
-			};
-			return await resilientFetch(rewritten.nextInput, requestInit, {
-				fetchFn: originalFetch,
-				...(mutationIdempotencyKey !== undefined
-					? { idempotencyKey: mutationIdempotencyKey }
-					: {}),
-			});
-		} finally {
-			cleanup();
-		}
-	};
+	): Promise<Response> => executeApiAuthFetch(originalFetch, input, init);
 }
 
 /**

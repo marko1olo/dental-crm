@@ -14,14 +14,27 @@
 
 import React, { useEffect, useCallback, useState, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
+import { z } from "zod";
 import { MousePointer, Sparkles, X, Check, ChevronDown, Search } from "lucide-react";
 import { findClinicalDefectByAlias, CLINICAL_TOOTH_DEFECTS } from "@dental/shared";
 import { DenteButton, DenteSegmented } from "../ui";
-import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
+import { clinicQueryKeys, useClinicQuery } from "../../lib/query/index";
 import type { ToothState } from "./ToothChart";
 import { TOOTH_STATE_LABELS } from "./chart/toothChartTypes";
 import { SoundFeedbackService } from "../../services/audio/SoundFeedbackService";
 import { logger } from "../../utils/logger";
+
+const toothDefectsResponseSchema = z
+	.object({
+		defects: z.array(z.record(z.string(), z.unknown())).optional(),
+		data: z
+			.object({
+				defects: z.array(z.record(z.string(), z.unknown())).optional(),
+			})
+			.passthrough()
+			.optional(),
+	})
+	.passthrough();
 
 export interface CatalogDefectOption {
 	readonly id: number;
@@ -295,57 +308,51 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 		width: 320,
 	});
 
+	const toothDefectsQuery = useClinicQuery({
+		queryKey: clinicQueryKeys.catalogs.kind("tooth-defects"),
+		endpoint: "/api/catalogs/tooth-defects?activeOnly=true",
+		responseSchema: toothDefectsResponseSchema,
+		enabled: typeof window !== "undefined",
+		staleTime: 5 * 60_000,
+		errorTitle: "Не удалось загрузить каталог дефектов зубов",
+	});
+
 	useEffect(() => {
-		if (typeof fetch !== "function") return;
-		const controller = new AbortController();
-		void fetch("/api/catalogs/tooth-defects?activeOnly=true", {
-			headers: getDenteAuthHeaders(),
-			signal: controller.signal,
-		})
-			.then(async (res) => {
-				if (!res.ok) return;
-				let rawJson: {
-					defects?: unknown;
-					data?: { defects?: unknown };
-				} | null = null;
-				try {
-					rawJson = (await res.json()) as {
-						defects?: unknown;
-						data?: { defects?: unknown };
-					} | null;
-				} catch (parseErr) {
-					logger.warn("[OdontogramStampPalette] Failed to parse tooth defects JSON:", parseErr);
-					return;
-				}
-				if (!rawJson || typeof rawJson !== "object") return;
-				const payload = rawJson.data ?? rawJson;
-				if (!Array.isArray(payload?.defects) || payload.defects.length === 0) return;
-				const mapped: CatalogDefectOption[] = payload.defects
-					.filter((item): item is { id: number; name: string; alias: string; type?: string; key?: string | null; color?: string | null } =>
-						typeof item === "object" &&
-						item !== null &&
-						typeof (item as { name?: unknown }).name === "string" &&
-						typeof (item as { alias?: unknown }).alias === "string",
-					)
-					.map((item) => ({
-						id: item.id,
-						name: item.name,
-						alias: item.alias,
-						type: item.type ?? "outpatient",
-						key: item.key ?? "common",
-						color: item.color ?? null,
-						mappedState: mapDefectToToothState({ alias: item.alias, name: item.name, key: item.key }),
-					}));
-				if (mapped.length > 0) {
-					setCatalogDefects(mapped);
-				}
-			})
-			.catch((err: unknown) => {
-				if (err instanceof DOMException && err.name === "AbortError") return;
-				logger.warn("[OdontogramStampPalette] Fallback catalog defects used:", err);
+		if (toothDefectsQuery.error) {
+			logger.warn("[OdontogramStampPalette] Fallback catalog defects used:", toothDefectsQuery.error);
+			return;
+		}
+		const payload = toothDefectsQuery.data?.data ?? toothDefectsQuery.data;
+		if (!payload || !Array.isArray(payload.defects) || payload.defects.length === 0) {
+			return;
+		}
+		const mapped: CatalogDefectOption[] = [];
+		for (const item of payload.defects) {
+			if (typeof item !== "object" || item === null) continue;
+			const idVal = Reflect.get(item, "id");
+			const nameVal = Reflect.get(item, "name");
+			const aliasVal = Reflect.get(item, "alias");
+			if (typeof idVal !== "number" || typeof nameVal !== "string" || typeof aliasVal !== "string") {
+				continue;
+			}
+			const typeVal = Reflect.get(item, "type");
+			const keyVal = Reflect.get(item, "key");
+			const colorVal = Reflect.get(item, "color");
+			const keyStr = typeof keyVal === "string" || keyVal === null ? keyVal : null;
+			mapped.push({
+				id: idVal,
+				name: nameVal,
+				alias: aliasVal,
+				type: typeof typeVal === "string" ? typeVal : "outpatient",
+				key: keyStr ?? "common",
+				color: typeof colorVal === "string" ? colorVal : null,
+				mappedState: mapDefectToToothState({ alias: aliasVal, name: nameVal, key: keyStr }),
 			});
-		return () => controller.abort();
-	}, []);
+		}
+		if (mapped.length > 0) {
+			setCatalogDefects(mapped);
+		}
+	}, [toothDefectsQuery.data, toothDefectsQuery.error]);
 
 	const updatePopoverPosition = useCallback(() => {
 		if (typeof window === "undefined" || !triggerRef.current) return;

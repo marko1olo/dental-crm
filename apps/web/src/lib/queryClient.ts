@@ -13,12 +13,13 @@ export const denteQueryClient = new QueryClient({
 	defaultOptions: {
 		queries: {
 			staleTime: 1000 * 60 * 5, // 5 минут
-			gcTime: 1000 * 60 * 30, // 30 минут
+			gcTime: typeof document === "undefined" ? Infinity : 1000 * 60 * 30, // 30 минут (без 30m таймера в Node/SSR)
 			retry: 1,
 			refetchOnWindowFocus: false,
 		},
 		mutations: {
 			retry: 0,
+			...(typeof document === "undefined" ? { gcTime: Infinity } : {}),
 		},
 	},
 });

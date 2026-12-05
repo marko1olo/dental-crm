@@ -8,6 +8,7 @@ import { AppLoadingState, AppUnlockState } from "../AppBootState";
 import { operatorWorkflowFailureMessage } from "../AppHelpers";
 import { lazyWithRetry } from "../lib/lazyWithRetry";
 import { cacheActiveStaffUser, getCachedStaffList } from "../lib/offlineStorage";
+import { invalidateClinicDomains, useSafeClinicQueryClient } from "../lib/query/index";
 import type { StaffUser } from "../components/auth/staffPinPad/staffPinPadTypes";
 import type { AppSessionAuthState } from "./appStateTypes";
 import type { AdminSecretUnlockDomain } from "../helpers/types";
@@ -33,7 +34,8 @@ export interface AppBootScreensLogic {
 	clinicalAdminSecretDraft: string;
 	setClinicalAdminSecretDraft: (secret: string) => void;
 	unlockTelegramAdminSession: (domainOverride?: AdminSecretUnlockDomain) => void | Promise<void>;
-	loadDashboard: () => Promise<unknown> | void;
+	loadDashboard?: () => Promise<unknown> | void;
+	hydrateInitialDashboard?: () => Promise<unknown> | void;
 }
 
 interface AppBootScreensProps {
@@ -42,7 +44,22 @@ interface AppBootScreensProps {
 }
 
 export function AppBootScreens({ sessionAuth, appLogic }: AppBootScreensProps) {
-	const { dashboard, error, setError, accessUnlockRequired, accessUnlockMessage, clinicalAdminSecretDraft, setClinicalAdminSecretDraft, unlockTelegramAdminSession, loadDashboard } = appLogic;
+	const queryClient = useSafeClinicQueryClient();
+	const {
+		dashboard,
+		error,
+		setError,
+		accessUnlockRequired,
+		accessUnlockMessage,
+		clinicalAdminSecretDraft,
+		setClinicalAdminSecretDraft,
+		unlockTelegramAdminSession,
+		hydrateInitialDashboard,
+	} = appLogic;
+	const triggerInitialBootstrap = () => {
+		void invalidateClinicDomains(queryClient, ["bootstrap", "staffSettings", "dashboard"]);
+		return hydrateInitialDashboard?.();
+	};
 
 	if (!sessionAuth.clinicAuthed) {
 		return (
@@ -63,7 +80,7 @@ export function AppBootScreens({ sessionAuth, appLogic }: AppBootScreensProps) {
 							sessionAuth.setActiveStaffUser(staffUser);
 							cacheActiveStaffUser(staffUser);
 						}
-						void loadDashboard();
+						void triggerInitialBootstrap();
 					}}
 				/>
 			</Suspense>
@@ -87,7 +104,7 @@ export function AppBootScreens({ sessionAuth, appLogic }: AppBootScreensProps) {
 					onClinicLogout={sessionAuth.handleClinicLogout}
 					onRetryStaffList={() => {
 						setError(null);
-						void loadDashboard();
+						void triggerInitialBootstrap();
 					}}
 				/>
 			</Suspense>
@@ -112,7 +129,7 @@ export function AppBootScreens({ sessionAuth, appLogic }: AppBootScreensProps) {
 				actionLabel="Повторить загрузку"
 				onAction={() => {
 					setError(null);
-					void Promise.resolve(loadDashboard()).catch((e: unknown) => {
+					void Promise.resolve(triggerInitialBootstrap()).catch((e: unknown) => {
 						setError(operatorWorkflowFailureMessage("Не удалось загрузить данные клиники", e));
 					});
 				}}

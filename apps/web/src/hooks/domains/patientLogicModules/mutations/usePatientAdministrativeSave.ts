@@ -1,5 +1,4 @@
 import {
-	generateUuidV7,
 	patientSchema,
 	type Dashboard,
 	type Patient,
@@ -14,17 +13,19 @@ import {
 	patientAdministrativeProfileDraftIssue,
 	patientAdministrativeProfileDraftSignature,
 	patientAdministrativeProfileTimeWarning,
-	responseErrorMessage,
 } from "../../../../AppHelpers";
 import { showToast } from "../../../../components/GlobalToast";
 import { shouldResetPatientDraftState } from "../../../../components/patients/patientDraftResetDecision.js";
-import {
-	getErrorStatus,
-	parseJsonEnvelope,
-} from "../../../../lib/apiResponseHandler";
+import { getErrorStatus } from "../../../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../../../lib/panelStateText";
+import {
+	Conflict409Error,
+	clinicQueryKeys,
+	resolveActiveClinicQueryOrgId,
+	useClinicDomainInvalidation,
+	useClinicMutation,
+} from "../../../../lib/query/index";
 import { usePatientStore } from "../../../../store/patientStore";
-import { fetchWithHandling } from "../../../../utils/networkUtils";
 import type { PatientMutationAuthContext } from "../patientLogicTypes";
 
 export interface UsePatientAdministrativeSaveProps {
@@ -72,6 +73,31 @@ export function usePatientAdministrativeSave({
 		useRef<PatientAdministrativeProfileDraft>(
 			emptyPatientAdministrativeProfileDraft(),
 		);
+	const activeOrgId = resolveActiveClinicQueryOrgId();
+	const invalidateDomains = useClinicDomainInvalidation(activeOrgId);
+	const updateAdminProfileMutation = useClinicMutation<
+		{
+			patientId: string;
+			payload: ReturnType<typeof buildPatientAdministrativeProfilePayload>;
+			expectedUpdatedAt?: string | undefined;
+		},
+		Patient
+	>({
+		endpoint: (input) => `/api/patients/${input.patientId}/administrative-profile`,
+		method: "PUT",
+		responseSchema: patientSchema,
+		invalidates: () => [clinicQueryKeys.patients.all(activeOrgId)],
+		offlinePolicy: "online_only_with_retry_toast",
+		errorTitle: "Данные пациента не сохранены",
+		headers: auth.denteClinicalMutationHeaders({
+			"Content-Type": "application/json",
+		}),
+		buildBody: (input) => ({
+			...input.payload,
+			...(input.expectedUpdatedAt ? { expectedUpdatedAt: input.expectedUpdatedAt } : {}),
+		}),
+	});
+	const updateAdminProfileMutateAsync = updateAdminProfileMutation.mutateAsync;
 
 	const patientAdministrativeProfileValidationMessage = useMemo(
 		() =>
@@ -106,31 +132,18 @@ export function usePatientAdministrativeSave({
 		);
 		setPatientAdministrativeProfileSaveState("saving");
 		try {
-			const response = await fetchWithHandling(
-				`/api/patients/${selectedPatient.id}/administrative-profile`,
-				{
-					method: "PUT",
-					headers: auth.denteClinicalMutationHeaders({
-						"Content-Type": "application/json",
-						"Idempotency-Key": generateUuidV7(),
-					}),
-					body: JSON.stringify(
-						buildPatientAdministrativeProfilePayload(
-							patientAdministrativeProfileDraft,
-						),
-					),
-				},
-			);
-			if (!response.ok) {
-				throw new Error(
-					await responseErrorMessage(response, "Данные пациента не сохранены"),
-				);
+			const outcome = await updateAdminProfileMutateAsync({
+				patientId: selectedPatient.id,
+				payload: buildPatientAdministrativeProfilePayload(
+					patientAdministrativeProfileDraft,
+				),
+				...(selectedPatient.updatedAt ? { expectedUpdatedAt: selectedPatient.updatedAt } : {}),
+			});
+			if (outcome.status !== "synced") {
+				setPatientAdministrativeProfileSaveState("idle");
+				return false;
 			}
-			const savedPatient = await parseJsonEnvelope(
-				response,
-				patientSchema,
-				"Данные пациента не сохранены",
-			);
+			const savedPatient = outcome.data;
 			setDashboard((current) =>
 				current
 					? {
@@ -158,6 +171,31 @@ export function usePatientAdministrativeSave({
 			setError(null);
 			return true;
 		} catch (saveError) {
+			if (saveError instanceof Conflict409Error) {
+				const parsedServerPatient = patientSchema.safeParse(saveError.serverEntity);
+				if (parsedServerPatient.success) {
+					setDashboard((current) =>
+						current
+							? {
+									...current,
+									patients: current.patients.map((patient) =>
+										patient.id === parsedServerPatient.data.id
+											? parsedServerPatient.data
+											: patient,
+									),
+								}
+							: current,
+					);
+				}
+				void invalidateDomains(["patients"]);
+				showToast(
+					"Реквизиты пациента обновлены на другом устройстве. Загружена актуальная версия.",
+					"warning",
+				);
+				setPatientAdministrativeProfileSaveState("error");
+				setError(saveError.message);
+				return false;
+			}
 			showToast(
 				actionFailureToast(
 					"Данные пациента не сохранены",
@@ -181,7 +219,8 @@ export function usePatientAdministrativeSave({
 		patientAdministrativeProfileDirty,
 		patientAdministrativeProfileValidationMessage,
 		patientAdministrativeProfileDraft,
-		auth,
+		updateAdminProfileMutateAsync,
+		invalidateDomains,
 		setPatientAdministrativeProfileSaveState,
 		setDashboard,
 		setPatientAdministrativeProfileDraft,
