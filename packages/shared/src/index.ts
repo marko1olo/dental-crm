@@ -336,4 +336,6 @@ export * from "./licensing/index.js";
 export * from "./network/networkContracts.js";
 export * from "./labExchange/index.js";
 export * from "./supplyEdo/index.js";
+export * from "./implantsOrtho/index.js";
+export * from "./v3b4/index.js";
 

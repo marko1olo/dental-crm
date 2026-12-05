@@ -130,6 +130,7 @@ export const clearingEntryKindSchema = z.enum([
 	"advance_transfer",
 	"central_supply_charge",
 	"royalty_accrual",
+	"warranty_remake_recharge",
 ]);
 
 export type ClearingEntryKind = z.infer<typeof clearingEntryKindSchema>;

@@ -16,6 +16,7 @@ import {
 import { clinics, organizations, users } from "./auth.js";
 import { serviceCatalogItems } from "./clinical/treatmentPlans/treatmentPlanItemsTable.js";
 import { inventoryItems, stockBatches, warehouses } from "./inventory/index.js";
+import { labOrderRevisions } from "./labExchange.js";
 import { patients } from "./patients.js";
 
 /**
@@ -85,6 +86,13 @@ export const interBranchClearingEntries = pgTable(
 		status: text("status").notNull().default("posted"),
 		idempotencyKey: text("idempotency_key"),
 		notes: text("notes"),
+		labRevisionId: uuid("lab_revision_id").references(() => labOrderRevisions.id, {
+			onDelete: "set null",
+		}),
+		responsibleDoctorUserId: uuid("responsible_doctor_user_id").references(
+			() => users.id,
+			{ onDelete: "set null" },
+		),
 		createdByUserId: uuid("created_by_user_id").references(() => users.id, {
 			onDelete: "set null",
 		}),
@@ -108,6 +116,10 @@ export const interBranchClearingEntries = pgTable(
 		orgPatientIdx: index("idx_inter_branch_clearing_org_patient").on(
 			t.organizationId,
 			t.patientId,
+		),
+		labRevIdx: index("idx_inter_branch_clearing_lab_rev").on(
+			t.organizationId,
+			t.labRevisionId,
 		),
 		innShieldCheck: check(
 			"chk_inter_branch_clearing_inn_54fz",

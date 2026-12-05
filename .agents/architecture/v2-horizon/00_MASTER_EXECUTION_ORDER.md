@@ -55,7 +55,7 @@
 > **Единый Арбитражный Реестр DDL (`0315..0343`, срез `2026-12-05`, `HEAD = a8290c3294`, 0 коллизий!):**
 > - **Уже на диске (`apps/api/drizzle/`):** `0000` (baseline `ROT-014`), **`0315`** (`✅ HEAD` `B8` DMS/Licensing), **`0316`** (`✅ HEAD` `V2.9-B` cleanup + `public_route_index`), **`0317`** (`✅ HEAD` `V3-B1` Multi-Branch HQ & Clearing), **`0318`** (`✅ HEAD` `V3-B2` Dental Lab B2B Exchange), **`0319`** (`✅ DONE (WORKTREE)` `V3-B3A` Unit Margin / Supply / ЭДО).
 > - **Утверждённая линейная очередь тенантной медБД (`FORCE RLS`, `0320..0339`):**
->   - `0320` → **`V3-B3B`** (`patient_implant_passports` UDI/ISQ + `ortho_treatment_courses`/`milestones` ст. 32 ЗоЗПП + `warranty_remake_recharge` + **приоритетный перенос `payments.legacy_advance_already_fiscalized` тег `1215` по `MINE-19`**);
+>   - `0320` → ✅ **`V3-B3B`** (`✅ DONE`: `patient_implant_passports` UDI/ISQ + `ortho_treatment_courses`/`milestones` ст. 32 ЗоЗПП + `warranty_remake_recharge` + **приоритетный перенос `payments.legacy_advance_already_fiscalized` тег `1215` по `MINE-19`**);
 >   - `0321` → **`V3-B4`** (6 агрегаторов, `dms_coverage_rules`, `corporate_service_contracts`, СНГ `RUB/KZT/BYN/UZS/AMD` + `regulatory_profile`);
 >   - `0322` → **`V3-B5`** (`fleet_nodes` локальная телеметрия, `dr_restore_drill_runs`, `organization_api_keys`, `outbound_webhook_*`);
 >   - `0323` → **`V3-B6`** (`analytics_daily_facts`, `accounting_adjustment_notes`, `cash_shift_handover_discrepancies`, `acquiring_shift_reconciliations`, `clinic_anomaly_alerts`);

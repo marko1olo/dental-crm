@@ -134,6 +134,7 @@ export * from "./dentalFormulaTextParser.js";
 export * from "./speech/toothSpeechGrammar.js";
 export * from "../anesthesia/index.js";
 export * from "./implants/catalog.js";
+export * from "./gs1UdiParser.js";
 
 // Explicit re-exports to resolve wildcard collision (TS2308)
 export type {

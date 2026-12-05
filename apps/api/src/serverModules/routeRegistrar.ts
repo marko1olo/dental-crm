@@ -123,6 +123,7 @@ import { registerLicensingRoutes } from "../routes/licensingRoutes.js";
 import { registerNetworkRoutes } from "../routes/network/index.js";
 import { registerLabExchangeRoutes } from "../routes/labExchange/index.js";
 import { registerSupplyEdoRoutes } from "../routes/supplyEdo/index.js";
+import { registerImplantsAndOrthoRoutes } from "../routes/implantsOrtho/index.js";
 import { registerPublicAssetsRoutes } from "../routes/publicAssetsRoutes.js";
 
 /**
@@ -330,4 +331,7 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 
 	// Real-Time Visit Unit Margin, Smart Supply & ЭДО/УПД (Волна V3-B3, DDL 0319)
 	await registerSupplyEdoRoutes(app);
+
+	// Цифровой паспорт имплантата (GS1 UDI), ортодонтические курсы (ст. 32 ЗоЗПП) и гарантийный клиринг (Волна V3-B3B, DDL 0320)
+	await registerImplantsAndOrthoRoutes(app);
 }

@@ -35,3 +35,5 @@ export * from "./licensing.js";
 export * from "./network.js";
 export * from "./labExchange.js";
 export * from "./supplyEdo.js";
+export * from "./implantsAndOrtho.js";
+export * from "./v3b4AggregatorsAndCis.js";

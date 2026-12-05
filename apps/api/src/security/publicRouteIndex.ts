@@ -21,7 +21,9 @@ export type PublicRouteIndexKind =
 	| "single_org_fallback"
 	| "org_directory"
 	| "clinic_phone"
-	| "portal_revoked_token";
+	| "portal_revoked_token"
+	| "implant_passport_qr"
+	| "booking_channel_clinic";
 
 export type PublicRouteIndexLookupResult =
 	| {

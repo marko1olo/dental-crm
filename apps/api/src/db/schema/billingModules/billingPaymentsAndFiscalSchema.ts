@@ -75,6 +75,9 @@ export const payments = pgTable(
 		payerIdentityDocument: text("payer_identity_document"),
 		payerRelationship: text("payer_relationship"),
 		taxDeductionCode: text("tax_deduction_code"),
+		legacyAdvanceAlreadyFiscalized: boolean("legacy_advance_already_fiscalized")
+			.notNull()
+			.default(false),
 		note: text("note"),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
