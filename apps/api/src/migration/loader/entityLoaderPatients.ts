@@ -11,7 +11,7 @@ import {
 	patientAdministrativeProfileSchema,
 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
-import { type TenantDb, withTenantCtx, withTenantReadCtx } from "../../db/rls.js";
+import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	auditEvents,
 	familyGroups,
@@ -172,7 +172,7 @@ export async function loadFamilyGroups(input: {
 		});
 
 		if (deltaPlan.skipped.length > 0 && !input.dryRun) {
-			await withTenantCtx(input.organizationId, async (tx) => {
+			await withTenantWriteCtx(input.organizationId, async (tx) => {
 				await markStagingBatchStatus(
 					tx,
 					deltaPlan.skipped.map((s) => s.row.stagingId),
@@ -192,7 +192,7 @@ export async function loadFamilyGroups(input: {
 				});
 			}
 			if (!input.dryRun) {
-				await withTenantCtx(input.organizationId, async (tx) => {
+				await withTenantWriteCtx(input.organizationId, async (tx) => {
 					await recordDeltaConflicts(tx, {
 						runId: input.runId,
 						organizationId: input.organizationId,
@@ -292,7 +292,7 @@ export async function loadFamilyGroups(input: {
 			]);
 		};
 
-		await withTenantCtx(input.organizationId, async (tx) => {
+		await withTenantWriteCtx(input.organizationId, async (tx) => {
 			if (deltaPlan.inserts.length > 0) {
 				await executeOptimisticBatch(
 					tx,
@@ -937,7 +937,7 @@ export async function loadPatients(input: {
 		if (input.existingTx) {
 			await runBatchGroup(input.existingTx);
 		} else {
-			await withTenantCtx(input.organizationId, runBatchGroup);
+			await withTenantWriteCtx(input.organizationId, runBatchGroup);
 		}
 		await commitHeartbeatOutsideTx(input.onHeartbeat, processed);
 	}

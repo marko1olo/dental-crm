@@ -3,7 +3,7 @@ import {
 	migrationEntityKindTitles,
 } from "@dental/shared";
 import { and, eq, sql } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	auditEvents,
 	migrationRuns,
@@ -61,7 +61,7 @@ export async function runMigration(
 	// ------------------------------------------------------------------
 	// Прогон создаётся до любой обработки: если процесс упадёт, останется след.
 	// ------------------------------------------------------------------
-	const [run] = await withTenantCtx(input.organizationId, async (tx) =>
+	const [run] = await withTenantWriteCtx(input.organizationId, async (tx) =>
 		tx
 			.insert(migrationRuns)
 			.values({
@@ -149,19 +149,25 @@ export async function runMigration(
 					 * выгрузками дало бы другой ключ, и повторный перенос завёл бы второй
 					 * приём вместо обновления первого.
 					 */
-					const rawDate = (transformed.values.date ??
-						transformed.values.paidAt ??
-						transformed.values.startsAt) as string | undefined;
+					const strVal = (v: unknown): string | undefined =>
+						typeof v === "string" ? v : undefined;
+					const numVal = (v: unknown): number | undefined =>
+						typeof v === "number" && Number.isFinite(v) ? v : undefined;
+					const rawDate =
+						strVal(transformed.values.date) ??
+						strVal(transformed.values.paidAt) ??
+						strVal(transformed.values.startsAt);
 					return naturalKeyFor(prepared.entityKind, {
-						externalId: transformed.values.externalId as string | undefined,
-						fullName: (transformed.values.fullName ??
-							transformed.values.name) as string | undefined,
-						phone: transformed.values.phone as string | undefined,
-						birthDate: transformed.values.birthDate as string | undefined,
+						externalId: strVal(transformed.values.externalId),
+						fullName:
+							strVal(transformed.values.fullName) ??
+							strVal(transformed.values.name),
+						phone: strVal(transformed.values.phone),
+						birthDate: strVal(transformed.values.birthDate),
 						date: rawDate ? dateOnlyPart(rawDate) : undefined,
-						amountRub: transformed.values.amountRub as number | undefined,
-						patientKey: transformed.values.patientRef as string | undefined,
-						toothCode: transformed.values.toothCode as string | undefined,
+						amountRub: numVal(transformed.values.amountRub),
+						patientKey: strVal(transformed.values.patientRef),
+						toothCode: strVal(transformed.values.toothCode),
 					});
 				},
 			});
@@ -203,7 +209,7 @@ export async function runMigration(
 				// справедливо признает их потерянными.
 				// БЫЛО без контекста арендатора: UPDATE под FORCE RLS совпадал с нулём
 				// строк, и статус «skipped» не выставлялся. СТАЛО — с контекстом.
-				await withTenantCtx(input.organizationId, async (tx) => {
+				await withTenantWriteCtx(input.organizationId, async (tx) => {
 					await tx
 						.update(migrationStagingRecords)
 						.set({ status: "skipped", updatedAt: new Date() })
@@ -228,7 +234,7 @@ export async function runMigration(
 			 * «loading» снаружи не появлялся никогда. СТАЛО — короткая транзакция
 			 * с контекстом арендатора.
 			 */
-			await withTenantCtx(input.organizationId, async (tx) => {
+			await withTenantWriteCtx(input.organizationId, async (tx) => {
 				await tx
 					.update(migrationRuns)
 					.set({ status: "loading", updatedAt: new Date() })
@@ -275,7 +281,7 @@ export async function runMigration(
 			 * пропущенными, чтобы баланс сверки был замкнут и в этом режиме.
 			 */
 			if (input.dryRun) {
-				await withTenantCtx(input.organizationId, async (tx) => {
+				await withTenantWriteCtx(input.organizationId, async (tx) => {
 					await tx
 						.update(migrationStagingRecords)
 						.set({ status: "skipped", updatedAt: new Date() })
@@ -295,7 +301,7 @@ export async function runMigration(
 		}
 
 		// ---- Фактическое число изолированных строк — из базы, а не из счётчиков.
-		const [quarantinedRow, skippedRow] = await withTenantCtx(
+		const [quarantinedRow, skippedRow] = await withTenantReadCtx(
 			input.organizationId,
 			async (tx) => {
 				const [quarantined] = await tx
@@ -343,7 +349,7 @@ export async function runMigration(
 					? "completed"
 					: "failed";
 
-		const [finished] = await withTenantCtx(input.organizationId, async (tx) =>
+		const [finished] = await withTenantWriteCtx(input.organizationId, async (tx) =>
 			tx
 				.update(migrationRuns)
 				.set({
@@ -372,7 +378,7 @@ export async function runMigration(
 		if (!input.dryRun) {
 			// БЫЛО без контекста: INSERT в таблицу под RLS падал бы с 42501 (запись
 			// громкая, в отличие от чтения). СТАЛО — контекст арендатора.
-			await withTenantCtx(input.organizationId, async (tx) => {
+			await withTenantWriteCtx(input.organizationId, async (tx) => {
 				await tx.insert(auditEvents).values({
 					organizationId: input.organizationId,
 					actorUserId: input.startedByUserId ?? null,
@@ -417,7 +423,7 @@ export async function runMigration(
 		 * без повторной выгрузки из старой системы.
 		 */
 		const message = error instanceof Error ? error.message : String(error);
-		await withTenantCtx(input.organizationId, async (tx) => {
+		await withTenantWriteCtx(input.organizationId, async (tx) => {
 			await tx
 				.update(migrationRuns)
 				.set({

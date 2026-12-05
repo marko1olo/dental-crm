@@ -139,8 +139,9 @@ function extractDentalProItems(payload: unknown): {
 				: [];
 
 	const items = itemsRaw.filter((r): r is Record<string, unknown> => isPlainObject(r));
-	const meta = isPlainObject(Reflect.get(payload, "meta"))
-		? (Reflect.get(payload, "meta") as Record<string, unknown>)
+	const metaRaw = Reflect.get(payload, "meta");
+	const meta = isPlainObject(metaRaw)
+		? metaRaw
 		: isPlainObject(data)
 			? data
 			: payload;

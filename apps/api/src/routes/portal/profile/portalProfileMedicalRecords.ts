@@ -4,7 +4,7 @@
  */
 
 import { and, desc, eq } from "drizzle-orm";
-import { withTenantCtx, withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import {
 	generatedDocuments,
 	imagingStudies,
@@ -393,8 +393,13 @@ export async function fetchSomaticHealthQuestionnaire(
 
 		if (!patientRow) return null;
 
-		const profile =
-			(patientRow.administrativeProfile as Record<string, unknown> | null) || {};
+		const rawAdminProfile: unknown = patientRow.administrativeProfile;
+		const profile: Record<string, unknown> =
+			rawAdminProfile !== null &&
+			typeof rawAdminProfile === "object" &&
+			!Array.isArray(rawAdminProfile)
+				? Object.fromEntries(Object.entries(rawAdminProfile))
+				: {};
 		return {
 			questionnaire: profile.somaticQuestionnaire || null,
 			somaticProfile: profile.somaticRiskProfile || null,

@@ -42,8 +42,8 @@ const logger = createApiLogger("migrationWorker");
  *
  * ПОЧЕМУ ВОРКЕР НЕ ВИДЕЛ ОЧЕРЕДЬ ВООБЩЕ (правка RLS)
  * БЫЛО: runStore обращался к базе голым `db`. Это Proxy, подставляющий активную
- * транзакцию из transactionStorage; в обработчике маршрута транзакцию открывает
- * автообёртка withTenantCtx из server.ts, и тенант-контекст приходил сам собой.
+ * транзакцию из transactionStorage; в обработчике маршрута транзакцию открывают
+ * routeFactories (withTenantReadCtx/withTenantWriteCtx), и тенант-контекст приходил сам собой.
  * Но воркер живёт ВНЕ обработчика — транзакции нет, контекста нет. Таблица
  * migration_runs стоит под ENABLE + FORCE ROW LEVEL SECURITY, роль приложения не
  * имеет BYPASSRLS, и захватывающий UPDATE совпадал с нулём строк МОЛЧА: под RLS

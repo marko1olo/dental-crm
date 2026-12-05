@@ -4,11 +4,14 @@
 
 import { and, eq, lt, sql } from "drizzle-orm";
 import type { TenantDb } from "../../db/client.js";
-import { withSuperuserBypass, withTenantCtx } from "../../db/rls.js";
+import {
+	withSuperuserBypass,
+	withTenantReadCtx,
+	withTenantWriteCtx,
+} from "../../db/rls.js";
 import { idempotencyKeys } from "../../db/schema.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
-import { extractPgErrorCode } from "./idempotencyHeaderParser.js";
 import type { IdempotencyContext, InMemoryRecord } from "./idempotencyTypes.js";
 
 const logger = createApiLogger("idempotencyStorageEngine");
@@ -113,7 +116,7 @@ export async function queryDatabaseIdempotencyRecord(
 ): Promise<DatabaseLookupResult> {
 	let existingIdemKey: typeof idempotencyKeys.$inferSelect | undefined;
 
-	await withTenantCtx(tenantId, async (tx) => {
+	await withTenantReadCtx(tenantId, async (tx) => {
 		const [foundKey] = await tx
 			.select()
 			.from(idempotencyKeys)
@@ -274,6 +277,35 @@ export type InsertInFlightResult =
 	| { success: false; isConflict: true }
 	| { success: false; isConflict: false; error: unknown };
 
+async function reclaimStaleLockInTx(
+	tx: TenantDb,
+	tenantId: string,
+	idempotencyKey: string,
+	payloadHash: string,
+): Promise<boolean> {
+	const staleCutoff = new Date(Date.now() - STALE_LOCK_THRESHOLD_MS);
+	const updatedRows = await tx
+		.update(idempotencyKeys)
+		.set({
+			status: "in_flight",
+			payloadHash,
+			responseCode: 0,
+			responseBody: null,
+			lockedAt: new Date(),
+		})
+		.where(
+			and(
+				eq(idempotencyKeys.clinicId, tenantId),
+				eq(idempotencyKeys.key, idempotencyKey),
+				eq(idempotencyKeys.status, "in_flight"),
+				lt(idempotencyKeys.lockedAt, staleCutoff),
+			),
+		)
+		.returning({ id: idempotencyKeys.id });
+
+	return Boolean(updatedRows[0]);
+}
+
 /**
  * Atomically reclaims a zombie in-flight lock (older than 60 seconds) in PostgreSQL.
  * Resets locked_at = NOW(), payload_hash, and allows execution to proceed safely.
@@ -283,39 +315,14 @@ export async function reclaimStaleLock(
 	idempotencyKey: string,
 	payloadHash: string,
 ): Promise<boolean> {
-	let reclaimed = false;
-	const staleCutoff = new Date(Date.now() - STALE_LOCK_THRESHOLD_MS);
-
-	await withTenantCtx(tenantId, async (tx) => {
-		const updatedRows = await tx
-			.update(idempotencyKeys)
-			.set({
-				status: "in_flight",
-				payloadHash,
-				responseCode: 0,
-				responseBody: null,
-				lockedAt: new Date(),
-			})
-			.where(
-				and(
-					eq(idempotencyKeys.clinicId, tenantId),
-					eq(idempotencyKeys.key, idempotencyKey),
-					eq(idempotencyKeys.status, "in_flight"),
-					lt(idempotencyKeys.lockedAt, staleCutoff),
-				),
-			)
-			.returning();
-
-		if (updatedRows[0]) {
-			reclaimed = true;
-		}
-	});
-
-	return reclaimed;
+	return await withTenantWriteCtx(tenantId, (tx) =>
+		reclaimStaleLockInTx(tx, tenantId, idempotencyKey, payloadHash),
+	);
 }
 
 /**
  * Records in-flight row in PostgreSQL idempotency_keys for legacy non-factory routes.
+ * Uses ON CONFLICT DO NOTHING so duplicate-key contention never aborts an enclosing TX.
  */
 export async function recordInFlightToDatabase(
 	tenantId: string,
@@ -323,45 +330,37 @@ export async function recordInFlightToDatabase(
 	payloadHash: string,
 ): Promise<InsertInFlightResult> {
 	try {
-		await withTenantCtx(tenantId, async (tx) => {
-			await tx.insert(idempotencyKeys).values({
-				clinicId: tenantId,
-				key: idempotencyKey,
-				status: "in_flight",
-				payloadHash,
-				responseCode: 0,
-				responseBody: null,
-				lockedAt: new Date(),
-			});
-		});
-
-		return { success: true };
-	} catch (insertErr: unknown) {
-		const pgCode = extractPgErrorCode(insertErr);
-		const errStr = String(insertErr);
-		if (
-			pgCode === "23505" ||
-			errStr.includes("23505") ||
-			errStr.includes("unique constraint") ||
-			errStr.includes("idempotency_keys_clinic_key_idx")
-		) {
-			try {
-				const reclaimed = await reclaimStaleLock(
-					tenantId,
-					idempotencyKey,
+		return await withTenantWriteCtx(tenantId, async (tx) => {
+			const inserted = await tx
+				.insert(idempotencyKeys)
+				.values({
+					clinicId: tenantId,
+					key: idempotencyKey,
+					status: "in_flight",
 					payloadHash,
-				);
-				if (reclaimed) {
-					return { success: true };
-				}
-			} catch (reclaimErr) {
-				logger.warn(
-					{ err: safeLogError(reclaimErr), tenantId, idempotencyKey },
-					"Failed to reclaim stale idempotency lock; returning conflict",
-				);
+					responseCode: 0,
+					responseBody: null,
+					lockedAt: new Date(),
+				})
+				.onConflictDoNothing()
+				.returning({ id: idempotencyKeys.id });
+
+			if (inserted[0]) {
+				return { success: true as const };
 			}
-			return { success: false, isConflict: true };
-		}
+
+			const reclaimed = await reclaimStaleLockInTx(
+				tx,
+				tenantId,
+				idempotencyKey,
+				payloadHash,
+			);
+			if (reclaimed) {
+				return { success: true as const };
+			}
+			return { success: false as const, isConflict: true as const };
+		});
+	} catch (insertErr: unknown) {
 		return { success: false, isConflict: false, error: insertErr };
 	}
 }
@@ -375,7 +374,7 @@ export async function recordCompletedToDatabase(
 	statusCode: number,
 	parsedJson: Record<string, unknown> | null,
 ): Promise<void> {
-	await withTenantCtx(organizationId, async (tx) => {
+	await withTenantWriteCtx(organizationId, async (tx) => {
 		await tx
 			.update(idempotencyKeys)
 			.set({
@@ -400,7 +399,7 @@ export async function evictDatabaseIdempotencyRecord(
 	organizationId: string,
 	idempotencyKey: string,
 ): Promise<void> {
-	await withTenantCtx(organizationId, async (tx) => {
+	await withTenantWriteCtx(organizationId, async (tx) => {
 		await tx
 			.delete(idempotencyKeys)
 			.where(
@@ -463,6 +462,11 @@ export async function persistResponseOrEvictOnFailure(
 			if (logError) {
 				logError(
 					{ error: updateErr, idempotencyKey },
+					"[IdempotencyPlugin] Failed to save completed response to idempotency_keys",
+				);
+			} else {
+				logger.warn(
+					{ err: safeLogError(updateErr), idempotencyKey },
 					"[IdempotencyPlugin] Failed to save completed response to idempotency_keys",
 				);
 			}
@@ -539,7 +543,7 @@ export async function purgeExpiredIdempotencyKeysBatch(
 	};
 
 	if (options.organizationId) {
-		return await withTenantCtx(options.organizationId, runBatchDelete);
+		return await withTenantWriteCtx(options.organizationId, runBatchDelete);
 	}
 	return await withSuperuserBypass(runBatchDelete);
 }

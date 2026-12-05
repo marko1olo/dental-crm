@@ -5,7 +5,7 @@
 
 import type { MigrationEntityKind } from "@dental/shared";
 import { and, eq, inArray } from "drizzle-orm";
-import { type TenantDb, withTenantCtx } from "../../db/rls.js";
+import { type TenantDb, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	migrationQuarantineRecords,
 	migrationStagingRecords,
@@ -86,7 +86,7 @@ export async function stageRows(input: {
 			await fn(input.existingTx);
 			return;
 		}
-		await withTenantCtx(input.organizationId, fn);
+		await withTenantWriteCtx(input.organizationId, fn);
 	};
 	for (let groupOffset = 0; groupOffset < pending.length; groupOffset += TX_GROUP_ROWS) {
 		const group = pending.slice(groupOffset, groupOffset + TX_GROUP_ROWS);
@@ -208,7 +208,7 @@ export async function recordQuarantine(input: {
 		 * же строки не должен плодить одинаковые записи. Уникальный индекс по
 		 * (staging_record_id, reason, field_path) с onConflictDoNothing.
 		 */
-		const inserted = await withTenantCtx(input.organizationId, async (tx) =>
+		const inserted = await withTenantWriteCtx(input.organizationId, async (tx) =>
 			tx
 				.insert(migrationQuarantineRecords)
 				.values(batch)

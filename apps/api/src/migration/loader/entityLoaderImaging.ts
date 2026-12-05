@@ -9,7 +9,7 @@ import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import type { MigrationSyncMode } from "@dental/shared";
 import { eq } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
 import {
 	imagingStudies,
 	migrationStagingRecords,
@@ -266,7 +266,7 @@ export async function loadImagingStudies(input: {
 		if (deltaPlan.skipped.length > 0) {
 			outcome.duplicates += deltaPlan.skipped.length;
 			if (!input.dryRun) {
-				await withTenantCtx(input.organizationId, async (tx) => {
+				await withTenantWriteCtx(input.organizationId, async (tx) => {
 					await markStagingBatchStatus(
 						tx,
 						deltaPlan.skipped.map((s) => s.row.stagingId),
@@ -287,7 +287,7 @@ export async function loadImagingStudies(input: {
 				});
 			}
 			if (!input.dryRun) {
-				await withTenantCtx(input.organizationId, async (tx) => {
+				await withTenantWriteCtx(input.organizationId, async (tx) => {
 					await recordDeltaConflicts(tx, {
 						runId: input.runId,
 						organizationId: input.organizationId,
@@ -389,7 +389,7 @@ export async function loadImagingStudies(input: {
 			outcome.created += 1;
 		};
 
-		await withTenantCtx(input.organizationId, async (tx) => {
+		await withTenantWriteCtx(input.organizationId, async (tx) => {
 			if (deltaPlan.inserts.length > 0) {
 				await executeOptimisticBatch(
 					tx,

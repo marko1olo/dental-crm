@@ -2,7 +2,7 @@ import { and, asc, desc, eq, gt, lt, ne, notInArray, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { definePublicRoute } from "../../core/routeFactories.js";
-import { withTenantCtx, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	appointments,
 	chairs,
@@ -31,6 +31,16 @@ const portalAppointmentIdParamsSchema = z
 		id: z.string().optional(),
 	})
 	.passthrough();
+
+function readClinicTimezone(clinicSchedule: unknown): string {
+	if (clinicSchedule !== null && typeof clinicSchedule === "object" && "timezone" in clinicSchedule) {
+		const tzValue = Reflect.get(clinicSchedule, "timezone");
+		if (typeof tzValue === "string" && tzValue.trim().length > 0) {
+			return tzValue;
+		}
+	}
+	return DEFAULT_TIMEZONE;
+}
 
 export async function registerPortalAppointmentsRoutes(server: FastifyInstance): Promise<void> {
 	// 17. Get Patient Appointments (Protected)
@@ -81,9 +91,13 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 				return { error: "Unauthorized" };
 			}
 
-			const rawIdempotencyKey =
-				(request.headers["idempotency-key"] as string | undefined) ||
-				(request.headers["x-idempotency-key"] as string | undefined);
+			const rawHeader =
+				request.headers["idempotency-key"] ?? request.headers["x-idempotency-key"];
+			const rawIdempotencyKey = Array.isArray(rawHeader)
+				? rawHeader[0]
+				: typeof rawHeader === "string"
+					? rawHeader
+					: undefined;
 			const idempotencyKey = rawIdempotencyKey?.trim();
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {
 				reply.status(400);
@@ -193,14 +207,12 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 					};
 				}
 
-				const tz =
-					(orgRow?.clinicSchedule as { timezone?: string } | null)?.timezone ||
-					DEFAULT_TIMEZONE;
+				const tz = readClinicTimezone(orgRow?.clinicSchedule);
 				const localStart = utcToLocalWallTime(startDate, tz);
 				const localEnd = utcToLocalWallTime(endDate, tz);
 
 				const clinicDaySchedule = resolveDaySchedule(
-					orgRow?.clinicSchedule as unknown,
+					orgRow?.clinicSchedule,
 					localStart.weekday,
 				);
 				if (!clinicDaySchedule.isWorking) {
@@ -590,14 +602,12 @@ export async function registerPortalAppointmentsRoutes(server: FastifyInstance):
 						};
 					}
 
-					const tz =
-						(orgRow?.clinicSchedule as { timezone?: string } | null)?.timezone ||
-						DEFAULT_TIMEZONE;
+					const tz = readClinicTimezone(orgRow?.clinicSchedule);
 					const localStart = utcToLocalWallTime(startDate, tz);
 					const localEnd = utcToLocalWallTime(endDate, tz);
 
 					const clinicDaySchedule = resolveDaySchedule(
-						orgRow?.clinicSchedule as unknown,
+						orgRow?.clinicSchedule,
 						localStart.weekday,
 					);
 					if (!clinicDaySchedule.isWorking) {

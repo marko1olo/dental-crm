@@ -7,7 +7,7 @@ import type { MigrationEntityKind } from "@dental/shared";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { transactionStorage } from "../../db/client.js";
 import type { TenantDb } from "../../db/rls.js";
-import { withTenantCtx, withTenantReadCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import {
 	migrationEntityLinks,
 	migrationQuarantineRecords,

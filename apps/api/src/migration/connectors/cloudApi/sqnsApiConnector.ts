@@ -120,10 +120,12 @@ function extractSqnsPage(payload: unknown): {
 				? (Reflect.get(payload, "items") as unknown[])
 				: [];
 	const items = itemsRaw.filter((r): r is Record<string, unknown> => isPlainObject(r));
-	const meta = isPlainObject(Reflect.get(payload, "_meta"))
-		? (Reflect.get(payload, "_meta") as Record<string, unknown>)
-		: isPlainObject(Reflect.get(payload, "meta"))
-			? (Reflect.get(payload, "meta") as Record<string, unknown>)
+	const underscoreMetaRaw = Reflect.get(payload, "_meta");
+	const metaRaw = Reflect.get(payload, "meta");
+	const meta = isPlainObject(underscoreMetaRaw)
+		? underscoreMetaRaw
+		: isPlainObject(metaRaw)
+			? metaRaw
 			: null;
 	const currentPage = Number(meta ? Reflect.get(meta, "currentPage") ?? Reflect.get(meta, "current_page") ?? 0 : 0);
 	const pageCount = Number(meta ? Reflect.get(meta, "pageCount") ?? Reflect.get(meta, "last_page") ?? 0 : 0);

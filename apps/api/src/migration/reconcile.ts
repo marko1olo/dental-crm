@@ -12,7 +12,11 @@ import {
 	parseKopecks,
 } from "@dental/shared";
 import { and, count, eq, inArray, sql } from "drizzle-orm";
-import { type TenantDb, withTenantCtx, withTenantReadCtx } from "../db/rls.js";
+import {
+	type TenantDb,
+	withTenantReadCtx,
+	withTenantWriteCtx,
+} from "../db/rls.js";
 import {
 	advanceDepositTaggings,
 	imagingStudies,
@@ -720,7 +724,7 @@ export async function reconcileRun(
 			: {}),
 	};
 
-	await withTenantCtx(input.organizationId, async (tx) => {
+	await withTenantWriteCtx(input.organizationId, async (tx) => {
 		await tx.insert(migrationReconciliations).values({
 			runId: input.runId,
 			organizationId: input.organizationId,

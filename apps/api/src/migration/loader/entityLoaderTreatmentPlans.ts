@@ -6,7 +6,7 @@
 import type { MigrationSyncMode } from "@dental/shared";
 import { kopecksToNumericString } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
 import {
 	migrationStagingRecords,
 	treatmentItems,
@@ -175,7 +175,7 @@ export async function loadTreatmentPlans(input: {
 	}
 
 	if (unlinkedIds.length > 0 && !input.dryRun) {
-		await withTenantCtx(input.organizationId, async (tx) => {
+		await withTenantWriteCtx(input.organizationId, async (tx) => {
 			await markStagingBatchStatus(tx, unlinkedIds, "quarantined");
 		});
 	}
@@ -197,7 +197,7 @@ export async function loadTreatmentPlans(input: {
 		if (deltaPlan.skipped.length > 0) {
 			outcome.duplicates += deltaPlan.skipped.length;
 			if (!input.dryRun) {
-				await withTenantCtx(input.organizationId, async (tx) => {
+				await withTenantWriteCtx(input.organizationId, async (tx) => {
 					for (const skip of deltaPlan.skipped) {
 						await tx
 							.update(migrationStagingRecords)
@@ -223,7 +223,7 @@ export async function loadTreatmentPlans(input: {
 				});
 			}
 			if (!input.dryRun) {
-				await withTenantCtx(input.organizationId, async (tx) => {
+				await withTenantWriteCtx(input.organizationId, async (tx) => {
 					await recordDeltaConflicts(tx, {
 						runId: input.runId,
 						organizationId: input.organizationId,
@@ -349,7 +349,7 @@ export async function loadTreatmentPlans(input: {
 			outcome.created += 1;
 		};
 
-		await withTenantCtx(input.organizationId, async (tx) => {
+		await withTenantWriteCtx(input.organizationId, async (tx) => {
 			if (deltaPlan.inserts.length > 0) {
 				await executeOptimisticBatch(
 					tx,

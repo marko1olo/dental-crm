@@ -7,8 +7,12 @@ import type {
 	MigrationSyncMode,
 } from "@dental/shared";
 import { and, asc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
-import { transactionStorage } from "../db/client.js";
-import { withSuperuserBypass, withTenantCtx } from "../db/rls.js";
+import {
+	runDetachedInTenantCtx,
+	withSuperuserBypass,
+	withTenantReadCtx,
+	withTenantWriteCtx,
+} from "../db/rls.js";
 import { migrationRuns, migrationStagingRecords } from "../db/schema.js";
 import type { StagedRow } from "./loader.js";
 import type { TransformedRow } from "./rowTransform.js";
@@ -30,11 +34,11 @@ import type { TransformedRow } from "./rowTransform.js";
  * при гонке двух процессов.
  *
  * ---------------------------------------------------------------------------
- * ПОЧЕМУ ЗДЕСЬ ВЕЗДЕ withTenantCtx, А НЕ ГОЛЫЙ `db` (правка RLS)
+ * ПОЧЕМУ ЗДЕСЬ ВЕЗДЕ withTenantReadCtx / withTenantWriteCtx, А НЕ ГОЛЫЙ `db` (правка RLS)
  * ---------------------------------------------------------------------------
  * БЫЛО: модуль импортировал `db` из ../db/client.js и обращался к базе напрямую.
- * Из обработчика маршрута это работало по случайности: server.ts обёрткой onRoute
- * заворачивает КАЖДЫЙ обработчик в withTenantCtx, а `db` — это Proxy, который
+ * Из обработчика маршрута это работало по случайности: server.ts/routeFactories
+ * заворачивают обработчик в тенантную транзакцию, а `db` — это Proxy, который
  * подставляет активную транзакцию. Тенант-контекст приходил «сам».
  *
  * ПОЧЕМУ НЕ РАБОТАЛО: фоновый воркер (worker.ts) живёт ВНЕ обработчика маршрута.
@@ -56,8 +60,8 @@ import type { TransformedRow } from "./rowTransform.js";
  * всё время работы. Поэтому каждая функция ниже открывает свою короткую
  * транзакцию и закрывает её.
  *
- * Накладных расходов на пути маршрута это не добавляет: withTenantCtx
- * реентерабельна и при совпадении арендатора идёт быстрым путём — переиспользует
+ * Накладных расходов на пути маршрута это не добавляет: withTenantReadCtx/withTenantWriteCtx
+ * реентерабельны и при совпадении арендатора идут быстрым путём — переиспользуют
  * уже открытую транзакцию без второго соединения и без лишних round-trip.
  *
  * Обход (withSuperuserBypass) применён РОВНО в двух местах и только на ЧТЕНИЕ —
@@ -97,7 +101,7 @@ export async function findRun(
 	runId: string,
 	organizationId: string,
 ): Promise<MigrationRunRow | null> {
-	return withTenantCtx(organizationId, async (tx) => {
+	return withTenantReadCtx(organizationId, async (tx) => {
 		const [run] = await tx
 			.select()
 			.from(migrationRuns)
@@ -136,7 +140,7 @@ export async function createRun(
 	// INSERT — единственная операция, которая под RLS падает ГРОМКО (42501), а не
 	// отдаёт молча 0 строк: WITH CHECK политики требует совпадения арендатора.
 	// Тенант-контекст здесь обязателен даже на пути маршрута.
-	return withTenantCtx(input.organizationId, async (tx) => {
+	return withTenantWriteCtx(input.organizationId, async (tx) => {
 		const [run] = await tx
 			.insert(migrationRuns)
 			.values({
@@ -214,7 +218,7 @@ export async function updateRun(
 	organizationId: string,
 	patch: UpdateRunPatch,
 ): Promise<void> {
-	await withTenantCtx(organizationId, async (tx) => {
+	await withTenantWriteCtx(organizationId, async (tx) => {
 		await tx
 			.update(migrationRuns)
 			.set({ ...patch, updatedAt: new Date() })
@@ -236,10 +240,10 @@ export async function updateRun(
  * ней он решает, жив ли владелец прогона или прогон осиротел и его надо
  * подобрать. Значит она обязана быть ЗАКОММИЧЕНА немедленно.
  *
- * БЫЛО: просто `withTenantCtx(...)`. В воркере это работало — там внешней
- * транзакции нет, открывалась своя, коммит был сразу. Но `withTenantCtx`
- * РЕЕНТЕРАБЕЛЬНА (rls.ts:108): внутри уже открытой транзакции она
- * ПЕРЕИСПОЛЬЗУЕТ её вместо того, чтобы открыть свою. А обработчики маршрутов
+ * БЫЛО: обычный вложенный тенантный вызов. В воркере это работало — там внешней
+ * транзакции нет, открывалась своя, коммит был сразу. Но тенантные обёртки
+ * РЕЕНТЕРАБЕЛЬНЫ: внутри уже открытой транзакции они
+ * ПЕРЕИСПОЛЬЗУЮТ её вместо того, чтобы открыть свою. А обработчики маршрутов
  * server.ts заворачивает автообёрткой, и там пульс попадал в транзакцию запроса
  * — то есть коммитился только в самом конце запроса, а до тех пор снаружи не был
  * виден вовсе.
@@ -249,9 +253,8 @@ export async function updateRun(
  * запись висела незакоммиченной. Подбор осиротевших прогонов в таком режиме
  * сломан: сирота выглядит живым, пока идёт запрос, и мёртвым сразу после.
  *
- * СТАЛО: `transactionStorage.exit()` синхронно убирает store у AsyncLocalStorage,
- * поэтому вложенный `withTenantCtx` НЕ находит внешнюю транзакцию и открывает
- * свою — она коммитится сразу и видна снаружи немедленно.
+ * СТАЛО: `runDetachedInTenantCtx()` очищает AsyncLocalStorage-контексты
+ * и открывает изолированную `READ WRITE` транзакцию, коммитящуюся немедленно.
  *
  * ЦЕНА. exit() заставляет взять ВТОРОЕ соединение из пула (пул = 10) на время
  * записи. Это одиночный короткий UPDATE в собственной транзакции, миллисекунды,
@@ -266,24 +269,22 @@ export async function heartbeat(
 	phase?: string,
 	progressDone?: number,
 ): Promise<void> {
-	await transactionStorage.exit(() =>
-		withTenantCtx(organizationId, async (tx) => {
-			await tx
-				.update(migrationRuns)
-				.set({
-					heartbeatAt: new Date(),
-					updatedAt: new Date(),
-					...(phase === undefined ? {} : { phase }),
-					...(progressDone === undefined ? {} : { progressDone }),
-				})
-				.where(
-					and(
-						eq(migrationRuns.id, runId),
-						eq(migrationRuns.organizationId, organizationId),
-					),
-				);
-		}),
-	);
+	await runDetachedInTenantCtx(organizationId, async (tx) => {
+		await tx
+			.update(migrationRuns)
+			.set({
+				heartbeatAt: new Date(),
+				updatedAt: new Date(),
+				...(phase === undefined ? {} : { phase }),
+				...(progressDone === undefined ? {} : { progressDone }),
+			})
+			.where(
+				and(
+					eq(migrationRuns.id, runId),
+					eq(migrationRuns.organizationId, organizationId),
+				),
+			);
+	});
 }
 
 /**
@@ -298,7 +299,7 @@ export async function enqueueRun(
 	organizationId: string,
 	dryRun: boolean,
 ): Promise<boolean> {
-	return withTenantCtx(organizationId, async (tx) => {
+	return withTenantWriteCtx(organizationId, async (tx) => {
 		const updated = await tx
 			.update(migrationRuns)
 			.set({
@@ -361,8 +362,8 @@ export async function enqueueRun(
  * прогон и начнёт его грузить параллельно. ИЗМЕРЕНО до правки: внутри внешней
  * транзакции (как из обработчика маршрута) `claimNextRun` возвращал `loading`,
  * но чтение из второго соединения видело `queued` до коммита. То есть
- * реентерабельность `withTenantCtx` (rls.ts:108) сливала захват в транзакцию
- * запроса, и коммит откладывался. Та же проблема, что у пульса. `exit()` лечит
+ * реентерабельность тенантного контекста сливала захват в транзакцию
+ * запроса, и коммит откладывался. Та же проблема, что у пульса. `runDetachedInTenantCtx` лечит
  * тем же способом: синхронно убирает store, заставляет открыть свою транзакцию,
  * захват коммитится сразу.
  */
@@ -400,24 +401,23 @@ export async function claimNextRun(): Promise<MigrationRunRow | null> {
 	if (!candidate) return null;
 
 	// ---- Шаг 2: захват в контексте этой клиники и только её, своей короткой
-	// транзакцией (exit() принудительно), чтобы коммит был немедленным.
-	return transactionStorage.exit(() =>
-		withTenantCtx(candidate.organizationId, async (tx) => {
-			const claimed = await tx
-				.update(migrationRuns)
-				.set({
-					status: "loading",
-					workerId: WORKER_ID,
-					heartbeatAt: new Date(),
-					startedAt: sql`coalesce(${migrationRuns.startedAt}, now())`,
-					// Подбор осиротевшего считается отдельно от первого запуска.
-					resumeCount: sql`case when ${migrationRuns.status} = 'loading' then ${migrationRuns.resumeCount} + 1 else ${migrationRuns.resumeCount} end`,
-					updatedAt: new Date(),
-				})
-				.where(
-					eq(
-						migrationRuns.id,
-						sql`(
+	// транзакцией (`runDetachedInTenantCtx` принудительно), чтобы коммит был немедленным.
+	return runDetachedInTenantCtx(candidate.organizationId, async (tx) => {
+		const claimed = await tx
+			.update(migrationRuns)
+			.set({
+				status: "loading",
+				workerId: WORKER_ID,
+				heartbeatAt: new Date(),
+				startedAt: sql`coalesce(${migrationRuns.startedAt}, now())`,
+				// Подбор осиротевшего считается отдельно от первого запуска.
+				resumeCount: sql`case when ${migrationRuns.status} = 'loading' then ${migrationRuns.resumeCount} + 1 else ${migrationRuns.resumeCount} end`,
+				updatedAt: new Date(),
+			})
+			.where(
+				eq(
+					migrationRuns.id,
+					sql`(
           select ${migrationRuns.id} from ${migrationRuns}
           where ${migrationRuns.id} = ${candidate.id}
             and (${migrationRuns.status} = 'queued'
@@ -427,13 +427,12 @@ export async function claimNextRun(): Promise<MigrationRunRow | null> {
           limit 1
           for update skip locked
         )`,
-					),
-				)
-				.returning();
+				),
+			)
+			.returning();
 
-			return claimed[0] ?? null;
-		}),
-	);
+		return claimed[0] ?? null;
+	});
 }
 
 /**
@@ -478,7 +477,7 @@ export async function releaseOwnRuns(): Promise<number> {
 
 	let released = 0;
 	for (const [organizationId, ids] of byOrganization) {
-		const updated = await withTenantCtx(organizationId, async (tx) =>
+		const updated = await withTenantWriteCtx(organizationId, async (tx) =>
 			tx
 				.update(migrationRuns)
 				.set({
@@ -579,7 +578,7 @@ export async function readReadyRows(
 	entityKind: MigrationEntityKind,
 	limit = STAGING_PAGE_SIZE,
 ): Promise<StagedRow[]> {
-	return withTenantCtx(organizationId, async (tx) => {
+	return withTenantReadCtx(organizationId, async (tx) => {
 		const records = await tx
 			.select()
 			.from(migrationStagingRecords)
@@ -606,7 +605,7 @@ export async function readyEntityKinds(
 	runId: string,
 	organizationId: string,
 ): Promise<MigrationEntityKind[]> {
-	const rows = await withTenantCtx(organizationId, async (tx) =>
+	const rows = await withTenantReadCtx(organizationId, async (tx) =>
 		tx
 			.selectDistinct({ entityKind: migrationStagingRecords.entityKind })
 			.from(migrationStagingRecords)
@@ -657,7 +656,7 @@ export async function countStagingByStatus(
 	runId: string,
 	organizationId: string,
 ): Promise<StagingCounts> {
-	const rows = await withTenantCtx(organizationId, async (tx) =>
+	const rows = await withTenantReadCtx(organizationId, async (tx) =>
 		tx
 			.select({
 				status: migrationStagingRecords.status,
@@ -726,7 +725,7 @@ export async function markRowsSkipped(
 	stagingIds: string[],
 ): Promise<number> {
 	if (stagingIds.length === 0) return 0;
-	const updated = await withTenantCtx(organizationId, async (tx) =>
+	const updated = await withTenantWriteCtx(organizationId, async (tx) =>
 		tx
 			.update(migrationStagingRecords)
 			.set({ status: "skipped", updatedAt: new Date() })
@@ -762,7 +761,7 @@ export async function markRemainingReadyAsSkipped(
 	if (entityKind)
 		conditions.push(eq(migrationStagingRecords.entityKind, entityKind));
 
-	const updated = await withTenantCtx(organizationId, async (tx) =>
+	const updated = await withTenantWriteCtx(organizationId, async (tx) =>
 		tx
 			.update(migrationStagingRecords)
 			.set({ status: "skipped", updatedAt: new Date() })
@@ -793,7 +792,7 @@ async function _stagedMoneyKopecks(
 	runId: string,
 	organizationId: string,
 ): Promise<number | null> {
-	const row = await withTenantCtx(organizationId, async (tx) => {
+	const row = await withTenantReadCtx(organizationId, async (tx) => {
 		const [found] = await tx
 			.select({
 				total: sql<

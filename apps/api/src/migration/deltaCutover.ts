@@ -7,7 +7,7 @@
 import type { MigrationEntityKind } from "@dental/shared";
 import { and, eq, inArray } from "drizzle-orm";
 import type { TenantDb } from "../db/rls.js";
-import { withTenantCtx, withTenantReadCtx } from "../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import {
 	appointments,
 	clinics,
@@ -454,7 +454,7 @@ export async function resolveDeltaConflict(input: {
 	sourceEntityId: string;
 	newRawHash?: string | null | undefined;
 }): Promise<{ resolved: boolean }> {
-	return withTenantCtx(input.organizationId, async (tx) => {
+	return withTenantWriteCtx(input.organizationId, async (tx) => {
 		const now = new Date();
 		const updated = await tx
 			.update(migrationQuarantineRecords)

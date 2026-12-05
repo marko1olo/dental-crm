@@ -1,7 +1,24 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { sql } from "drizzle-orm";
+import { z } from "zod";
 import { db, pool } from "./client.js";
+
+const pgClassRlsRowSchema = z.object({
+	relname: z.string(),
+	relrowsecurity: z.boolean(),
+	relforcerowsecurity: z.boolean(),
+});
+
+const pgPolicyRowSchema = z.object({
+	tablename: z.string(),
+	policyname: z.string(),
+	permissive: z.string(),
+	roles: z.union([z.array(z.string()), z.string()]),
+	cmd: z.string(),
+	qual: z.string().nullable(),
+	with_check: z.string().nullable(),
+});
 
 const PHASE26_SANPIN_TABLES = [
 	"anesthesia_logs",
@@ -41,45 +58,39 @@ const PHASE26_SANPIN_TABLES = [
 	"patient_duplicate_decisions",
 ] as const;
 
-describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
-	let isDbReady = false;
+function hasPgErrorCode(err: unknown, code: string): boolean {
+	return err !== null && typeof err === "object" && Reflect.get(err, "code") === code;
+}
 
+describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
 	before(async () => {
-		try {
-			await db.execute(sql`SELECT 1`);
-			isDbReady = true;
-			await db.execute(sql`
-				DO $$ BEGIN
-					IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-						CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-					END IF;
-				END $$;
-				GRANT ALL ON ALL TABLES IN SCHEMA public TO dente_rls_tester;
-				GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO dente_rls_tester;
-				GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-			`);
-		} catch {
-			isDbReady = false;
-		}
+		await db.execute(sql`SELECT 1`);
+		await db.execute(sql`
+			DO $$ BEGIN
+				IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
+					CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
+				END IF;
+			END $$;
+			GRANT ALL ON ALL TABLES IN SCHEMA public TO dente_rls_tester;
+			GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO dente_rls_tester;
+			GRANT USAGE ON SCHEMA public TO dente_rls_tester;
+		`);
 	});
 
 	after(async () => {
-		if (isDbReady) {
-			await db.execute(sql`
-				DO $$ BEGIN
-					IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-						REVOKE ALL ON ALL TABLES IN SCHEMA public FROM dente_rls_tester;
-						REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM dente_rls_tester;
-						REVOKE USAGE ON SCHEMA public FROM dente_rls_tester;
-						DROP ROLE dente_rls_tester;
-					END IF;
-				END $$;
-			`);
-		}
+		await db.execute(sql`
+			DO $$ BEGIN
+				IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
+					REVOKE ALL ON ALL TABLES IN SCHEMA public FROM dente_rls_tester;
+					REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM dente_rls_tester;
+					REVOKE USAGE ON SCHEMA public FROM dente_rls_tester;
+					DROP ROLE dente_rls_tester;
+				END IF;
+			END $$;
+		`);
 	});
 
-	test("all 35 secondary tables have ROW LEVEL SECURITY and FORCE ROW LEVEL SECURITY enabled", async (ctx) => {
-		if (!isDbReady) return ctx.skip("database unavailable");
+	test("all 35 secondary tables have ROW LEVEL SECURITY and FORCE ROW LEVEL SECURITY enabled", async () => {
 
 		const result = await db.execute<{
 			relname: string;
@@ -93,11 +104,7 @@ describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
 			  AND c.relname IN (${sql.raw(PHASE26_SANPIN_TABLES.map((t) => `'${t}'`).join(", "))})
 		`);
 
-		const rows = (result.rows ?? []) as Array<{
-			relname: string;
-			relrowsecurity: boolean;
-			relforcerowsecurity: boolean;
-		}>;
+		const rows = pgClassRlsRowSchema.array().parse(result.rows ?? []);
 		const coveredMap = new Map(rows.map((r) => [r.relname, r]));
 
 		assert.equal(
@@ -122,8 +129,7 @@ describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
 		}
 	});
 
-	test("all 35 secondary tables have a valid tenant_isolation policy", async (ctx) => {
-		if (!isDbReady) return ctx.skip("database unavailable");
+	test("all 35 secondary tables have a valid tenant_isolation policy", async () => {
 
 		const result = await db.execute<{
 			tablename: string;
@@ -141,15 +147,7 @@ describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
 			  AND policyname = 'tenant_isolation'
 		`);
 
-		const rows = (result.rows ?? []) as Array<{
-			tablename: string;
-			policyname: string;
-			permissive: string;
-			roles: string[];
-			cmd: string;
-			qual: string | null;
-			with_check: string | null;
-		}>;
+		const rows = pgPolicyRowSchema.array().parse(result.rows ?? []);
 		assert.equal(
 			rows.length,
 			35,
@@ -172,10 +170,8 @@ describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
 		}
 	});
 
-	test("fail-closed logic: empty or absent organization context returns 0 rows and avoids 22P02 syntax errors", async (ctx) => {
-		if (!isDbReady) return ctx.skip("database unavailable");
-
-		// Test on a fresh client checkout as non-superuser role outside withTenantCtx / withSuperuserBypass
+	test("fail-closed logic: empty or absent organization context returns 0 rows and avoids 22P02 syntax errors", async () => {
+		// Test on a fresh client checkout as non-superuser role outside withTenantReadCtx / withTenantWriteCtx / withSuperuserBypass
 		const client = await pool.connect();
 		try {
 			await client.query("BEGIN");
@@ -214,8 +210,7 @@ describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
 		}
 	});
 
-	test("tenant isolation: app.current_organization_id and app.current_tenant isolate data strictly between tenants", async (ctx) => {
-		if (!isDbReady) return ctx.skip("database unavailable");
+	test("tenant isolation: app.current_organization_id and app.current_tenant isolate data strictly between tenants", async () => {
 
 		const orgA = "11111111-1111-4111-8111-111111111111";
 		const orgB = "22222222-2222-4222-8222-222222222222";
@@ -368,8 +363,7 @@ describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
 		}
 	});
 
-	test("WITH CHECK policy strictly rejects unauthorized cross-tenant writes with error 42501", async (ctx) => {
-		if (!isDbReady) return ctx.skip("database unavailable");
+	test("WITH CHECK policy strictly rejects unauthorized cross-tenant writes with error 42501", async () => {
 
 		const orgA = "11111111-1111-4111-8111-111111111111";
 		const orgB = "22222222-2222-4222-8222-222222222222";
@@ -391,7 +385,7 @@ describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
 					[orgB],
 				),
 				(err: unknown) => {
-					assert.equal((err as { code?: string })?.code, "42501");
+					assert.equal(hasPgErrorCode(err, "42501"), true);
 					return true;
 				},
 			);
@@ -406,7 +400,7 @@ describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
 					[orgB],
 				),
 				(err: unknown) => {
-					assert.equal((err as { code?: string })?.code, "42501");
+					assert.equal(hasPgErrorCode(err, "42501"), true);
 					return true;
 				},
 			);
@@ -420,7 +414,7 @@ describe("RLS Phase 26 & SanPiN 35 Secondary Tables Tenant Isolation", () => {
 					 VALUES (gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 1, now())`,
 				),
 				(err: unknown) => {
-					assert.equal((err as { code?: string })?.code, "42501");
+					assert.equal(hasPgErrorCode(err, "42501"), true);
 					return true;
 				},
 			);

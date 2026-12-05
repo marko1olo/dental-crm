@@ -63,7 +63,7 @@ export function decodeHeaderText(
  * thenable: `Reply.prototype.then` (fastify/lib/reply.js:466) разрешается по
  * `eos(reply.raw)` — то есть когда ответ уже ушёл клиенту. Обработчик,
  * написавший `return fail(...)`, тем самым возвращал промис, который ждёт конца
- * отправки, а обёртка withTenantCtx из server.ts (хук onRoute) ждёт его, чтобы
+ * отправки, а обёртка routeFactories / withTenantWriteCtx ждёт его, чтобы
  * зафиксировать транзакцию. COMMIT уходил ПОСЛЕ ответа.
  *
  * Возврат значения снимает это целиком: fastify зовёт `reply.send(payload)` уже

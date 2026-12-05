@@ -1,7 +1,7 @@
 /**
  * visitWriteOffHandlers.ts — Layer 2: Fastify route handlers for atomic consumable write-offs
  * on visit completion, stock sufficiency checks, alerts, and 1-click bundles.
- * All mutations run inside withTenantCtx fail-closed RLS context.
+ * All mutations run inside withTenantWriteCtx fail-closed RLS context.
  */
 
 import {

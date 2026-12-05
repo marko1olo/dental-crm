@@ -5,7 +5,7 @@
 
 import { rublesToKopecks, kopecksToRubles } from "@dental/shared";
 import type { db as defaultDb } from "../../../db/client.js";
-import { withTenantCtx, type TenantDb } from "../../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import type { DentalToolContext } from "../types.js";
 
 export type { DentalToolContext };
@@ -14,13 +14,14 @@ export type TwoPhaseGuardStatus = "confirmation_required" | "executed";
 export type ToolDbClient = TenantDb | typeof defaultDb;
 
 /**
- * Выполняет запрос или мутацию БД-тула в изолированном RLS-контексте `withTenantCtx`.
+ * Выполняет запрос или мутацию БД-тула в изолированном RLS-контексте (`withTenantReadCtx` / `withTenantWriteCtx`).
  * Если вызывающий код (например, unit-тест) передал явный `context.db`, использует его
  * (и при наличии `.transaction` оборачивает выполнение в транзакцию).
  */
 export async function withToolTenantDb<T>(
 	context: DentalToolContext,
 	fn: (activeDb: ToolDbClient) => Promise<T>,
+	options?: { readOnly?: boolean | undefined },
 ): Promise<T> {
 	if (context.db) {
 		const activeDb = context.db;
@@ -29,7 +30,10 @@ export async function withToolTenantDb<T>(
 		}
 		return await fn(activeDb);
 	}
-	return await withTenantCtx(context.organizationId, async (tx) => fn(tx));
+	if (options?.readOnly) {
+		return await withTenantReadCtx(context.organizationId, async (tx) => fn(tx));
+	}
+	return await withTenantWriteCtx(context.organizationId, async (tx) => fn(tx));
 }
 
 /**

@@ -8,7 +8,7 @@ import {
 	buildAscTimestampIdKeysetCondition,
 	decodeBooleanTimestampIdCursor,
 } from "../../db/keysetPagination.js";
-import { withTenantCtx, type TenantDb } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import {
 	advanceDepositTaggings,
 	appointments,
@@ -103,7 +103,7 @@ export async function listQuarantine(
 		}
 	}
 
-	const rows = await withTenantCtx(organizationId, async (tx) =>
+	const rows = await withTenantReadCtx(organizationId, async (tx) =>
 		tx
 			.select({
 				id: migrationQuarantineRecords.id,
@@ -155,7 +155,7 @@ export async function listRuns(
 	organizationId: string,
 	limit = 50,
 ): Promise<MigrationRunSummary[]> {
-	const rows = await withTenantCtx(organizationId, async (tx) =>
+	const rows = await withTenantReadCtx(organizationId, async (tx) =>
 		tx
 			.select()
 			.from(migrationRuns)
@@ -204,7 +204,7 @@ export async function rollbackRun(input: {
 	retainedPatientsCount: number;
 	message: string;
 }> {
-	const [run] = await withTenantCtx(input.organizationId, async (tx) =>
+	const [run] = await withTenantReadCtx(input.organizationId, async (tx) =>
 		tx
 			.select()
 			.from(migrationRuns)
@@ -222,7 +222,7 @@ export async function rollbackRun(input: {
 		throw new Error("Сухой прогон ничего не записывал — откатывать нечего.");
 	}
 
-	const links = await withTenantCtx(input.organizationId, async (tx) =>
+	const links = await withTenantReadCtx(input.organizationId, async (tx) =>
 		tx
 			.select({
 				id: migrationEntityLinks.id,
@@ -279,7 +279,7 @@ export async function rollbackRun(input: {
 	const outcomes: RollbackOutcome[] = [];
 	let retainedPatientsCount = 0;
 
-	await withTenantCtx(input.organizationId, async (tx) => {
+	await withTenantWriteCtx(input.organizationId, async (tx) => {
 		const orgId = input.organizationId;
 
 		// 110a: imaging_studies

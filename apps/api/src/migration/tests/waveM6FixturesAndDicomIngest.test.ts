@@ -16,7 +16,7 @@ import { DatabaseSync } from "node:sqlite";
 import { after, before, describe, test } from "node:test";
 import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
-import { withTenantCtx, withTenantReadCtx } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	advanceDepositTaggings,
 	appointments,
@@ -140,7 +140,7 @@ describe("Wave M6 — Streaming DICOM/Photo Ingest & 13 Dirty Clinics F-01..F-13
 			[ORG_FIN_ID, "M6 Клиника Финансы и Дельта"],
 			[ORG_RB_ID, "M6 Клиника Откат"],
 		] as const) {
-			await withTenantCtx(orgId, async (tx) => {
+			await withTenantWriteCtx(orgId, async (tx) => {
 				const existingOrg = await tx
 					.select({ id: organizations.id })
 					.from(organizations)
@@ -169,7 +169,7 @@ describe("Wave M6 — Streaming DICOM/Photo Ingest & 13 Dirty Clinics F-01..F-13
 		const run = await createRunForOrg(ORG_IMG_ID, "m6_imaging_stream");
 		const docId = fixtureUuid(NS, 11);
 
-		await withTenantCtx(ORG_IMG_ID, async (tx) => {
+		await withTenantWriteCtx(ORG_IMG_ID, async (tx) => {
 			await tx.insert(users).values({
 				id: docId,
 				organizationId: ORG_IMG_ID,
@@ -912,7 +912,7 @@ describe("Wave M6 — Streaming DICOM/Photo Ingest & 13 Dirty Clinics F-01..F-13
 		});
 		assert.equal((await loadPatients({ runId: runInit.id, organizationId: ORG_FIN_ID, sourceSystem: "dentalpro", sourceName: "f11", rows: initStage.rows, dryRun: false })).created, 3);
 
-		await withTenantCtx(ORG_FIN_ID, async (tx) => {
+		await withTenantWriteCtx(ORG_FIN_ID, async (tx) => {
 			await tx
 				.update(patients)
 				.set({ fullName: "Дельта Конфликт (Ручная правка)", updatedAt: new Date(Date.now() + 15_000) })

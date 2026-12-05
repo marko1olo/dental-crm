@@ -16,7 +16,7 @@ import {
 } from "@dental/shared";
 import type { TenantDb } from "../../db/client.js";
 import { definePublicRoute } from "../../core/routeFactories.js";
-import { withTenantCtx, withTenantReadCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import {
 	generatedDocuments,
 	organizations,
@@ -310,11 +310,13 @@ async function buildTaxCertificatePayload(
 	if (!patient) return null;
 
 	const adminProfile =
-		patient.administrativeProfile && typeof patient.administrativeProfile === "object"
-			? (patient.administrativeProfile as Record<string, unknown>)
+		patient.administrativeProfile !== null &&
+		typeof patient.administrativeProfile === "object" &&
+		!Array.isArray(patient.administrativeProfile)
+			? Object.fromEntries(Object.entries(patient.administrativeProfile))
 			: null;
 	const isAnonymousPatient =
-		Boolean((patient as { isAnonymous?: unknown }).isAnonymous) ||
+		Boolean("isAnonymous" in patient ? Reflect.get(patient, "isAnonymous") : false) ||
 		Boolean(adminProfile?.isAnonymous) ||
 		Boolean(patient.fullName?.startsWith("UUID_ANON")) ||
 		Boolean(patient.fullName?.toLowerCase().includes("аноним"));
@@ -375,8 +377,8 @@ async function buildTaxCertificatePayload(
 
 		const isRefundRecord =
 			p.status === "refunded" ||
-			("paymentMethod" in p && (p as { paymentMethod?: unknown }).paymentMethod === "refund") ||
-			("type" in p && (p as { type?: unknown }).type === "refund") ||
+			("paymentMethod" in p && Reflect.get(p, "paymentMethod") === "refund") ||
+			("type" in p && Reflect.get(p, "type") === "refund") ||
 			parsedKop < 0;
 
 		const amtKop = isRefundRecord ? -Math.abs(parsedKop) : Math.abs(parsedKop);
@@ -392,8 +394,10 @@ async function buildTaxCertificatePayload(
 		const paymentDateIso = (p.paidAt ? p.paidAt : p.createdAt ? p.createdAt : new Date()).toISOString();
 		const docNum = p.fiscalReceiptNumber ? p.fiscalReceiptNumber.replace(/\D/g, "") : p.id.slice(0, 8);
 		const rawReceipt =
-			p.fiscalReceipt && typeof p.fiscalReceipt === "object"
-				? (p.fiscalReceipt as Record<string, unknown>)
+			p.fiscalReceipt !== null &&
+			typeof p.fiscalReceipt === "object" &&
+			!Array.isArray(p.fiscalReceipt)
+				? Object.fromEntries(Object.entries(p.fiscalReceipt))
 				: null;
 		const fiscalSign =
 			typeof rawReceipt?.fiscalSign === "string"

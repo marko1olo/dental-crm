@@ -5,7 +5,7 @@
 
 import type { MigrationSyncMode } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
 import { serviceCatalogItems } from "../../db/schema.js";
 import { matchOrder804nNomenclature } from "../../services/ai/pricelistIngest/matcherModules/matchCoordinator.js";
 import {
@@ -198,7 +198,7 @@ export async function loadServices(input: {
 		});
 
 		if (deltaPlan.skipped.length > 0 && !input.dryRun) {
-			await withTenantCtx(input.organizationId, async (tx) => {
+			await withTenantWriteCtx(input.organizationId, async (tx) => {
 				await markStagingBatchStatus(
 					tx,
 					deltaPlan.skipped.map((s) => s.row.stagingId),
@@ -218,7 +218,7 @@ export async function loadServices(input: {
 				});
 			}
 			if (!input.dryRun) {
-				await withTenantCtx(input.organizationId, async (tx) => {
+				await withTenantWriteCtx(input.organizationId, async (tx) => {
 					await recordDeltaConflicts(tx, {
 						runId: input.runId,
 						organizationId: input.organizationId,
@@ -310,7 +310,7 @@ export async function loadServices(input: {
 			]);
 		};
 
-		await withTenantCtx(input.organizationId, async (tx) => {
+		await withTenantWriteCtx(input.organizationId, async (tx) => {
 			if (deltaPlan.inserts.length > 0) {
 				await executeOptimisticBatch(
 					tx,

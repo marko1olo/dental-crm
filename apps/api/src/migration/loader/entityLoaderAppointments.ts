@@ -6,7 +6,7 @@
 
 import type { MigrationSyncMode } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
-import { type TenantDb, withTenantCtx } from "../../db/rls.js";
+import { type TenantDb, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	appointments,
 	egiszMultipleDiagnoses,
@@ -225,7 +225,7 @@ export async function loadAppointments(input: {
 	}
 
 	if (unlinkedQuarantineIds.length > 0 && !input.dryRun) {
-		await withTenantCtx(input.organizationId, async (tx) => {
+		await withTenantWriteCtx(input.organizationId, async (tx) => {
 			await markStagingBatchStatus(tx, unlinkedQuarantineIds, "quarantined");
 		});
 	}
@@ -250,7 +250,7 @@ export async function loadAppointments(input: {
 		) {
 			outcome.duplicates += deltaPlan.skipped.length;
 			if (!input.dryRun) {
-				await withTenantCtx(input.organizationId, async (tx) => {
+				await withTenantWriteCtx(input.organizationId, async (tx) => {
 					for (const skip of deltaPlan.skipped) {
 						await tx
 							.update(migrationStagingRecords)
@@ -276,7 +276,7 @@ export async function loadAppointments(input: {
 				});
 			}
 			if (!input.dryRun) {
-				await withTenantCtx(input.organizationId, async (tx) => {
+				await withTenantWriteCtx(input.organizationId, async (tx) => {
 					await recordDeltaConflicts(tx, {
 						runId: input.runId,
 						organizationId: input.organizationId,
@@ -294,7 +294,7 @@ export async function loadAppointments(input: {
 		) {
 			outcome.duplicates += deltaPlan.skipped.length;
 			if (!input.dryRun) {
-				await withTenantCtx(input.organizationId, async (tx) => {
+				await withTenantWriteCtx(input.organizationId, async (tx) => {
 					for (const skip of deltaPlan.skipped) {
 						await tx
 							.update(migrationStagingRecords)
@@ -386,7 +386,7 @@ export async function loadAppointments(input: {
 			outcome.created += 1;
 		};
 
-		await withTenantCtx(input.organizationId, async (tx) => {
+		await withTenantWriteCtx(input.organizationId, async (tx) => {
 			if (deltaPlan.inserts.length > 0) {
 				const insertRows = deltaPlan.inserts.map((i) => i.row);
 				await executeOptimisticBatch(
@@ -726,7 +726,7 @@ export async function loadVisits(input: {
 		if (input.existingTx) {
 			await markStagingBatchStatus(input.existingTx, unlinkedQuarantineIds, "quarantined");
 		} else {
-			await withTenantCtx(input.organizationId, async (tx) => {
+			await withTenantWriteCtx(input.organizationId, async (tx) => {
 				await markStagingBatchStatus(tx, unlinkedQuarantineIds, "quarantined");
 			});
 		}
@@ -1084,7 +1084,7 @@ export async function loadVisits(input: {
 		if (input.existingTx) {
 			await runVisitGroup(input.existingTx);
 		} else {
-			await withTenantCtx(input.organizationId, runVisitGroup);
+			await withTenantWriteCtx(input.organizationId, runVisitGroup);
 		}
 		await commitHeartbeatOutsideTx(input.onHeartbeat, processed);
 	}

@@ -3,7 +3,7 @@ import { isValidUuid, kopecksToRubles, parseKopecks, rublesToKopecks, sumKopecks
 import { and, asc, desc, eq, or, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { definePublicRoute } from "../../core/routeFactories.js";
-import { onTenantTxCommit, withTenantCtx, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	fiscalReceiptQueue,
 	organizations,

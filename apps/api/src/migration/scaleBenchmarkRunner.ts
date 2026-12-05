@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { withTenantCtx } from "../db/rls.js";
+import { withTenantWriteCtx } from "../db/rls.js";
 import { auditEvents, organizations } from "../db/schema.js";
 import { createApiLogger } from "../observability/logger.js";
 import {
@@ -79,7 +79,7 @@ async function deleteTableByOrgInChunks(
 	chunkLimit = 2000,
 ): Promise<void> {
 	for (;;) {
-		const deletedCount = await withTenantCtx(orgId, async (tx) => {
+		const deletedCount = await withTenantWriteCtx(orgId, async (tx) => {
 			const tableIdent = sql.identifier(tableName);
 			const res = await tx.execute(
 				sql`WITH doomed AS (SELECT id FROM ${tableIdent} WHERE organization_id = ${orgId}::uuid LIMIT ${chunkLimit}) DELETE FROM ${tableIdent} t USING doomed d WHERE t.id = d.id`,
@@ -107,7 +107,7 @@ export async function cleanBenchmarkOrgFast(orgId: string): Promise<void> {
 	for (const table of cleanOrder) {
 		await deleteTableByOrgInChunks(orgId, table);
 	}
-	await withTenantCtx(orgId, async (tx) => {
+	await withTenantWriteCtx(orgId, async (tx) => {
 		const auditCountRes = await tx.execute<{ total: number }>(
 			sql`SELECT count(*)::int AS total FROM "audit_events" WHERE organization_id = ${orgId}::uuid`,
 		);
@@ -135,7 +135,7 @@ export async function runMigration100kBenchmark(options?: {
 	};
 
 	await cleanBenchmarkOrgFast(orgId);
-	await withTenantCtx(orgId, async (tx) => {
+	await withTenantWriteCtx(orgId, async (tx) => {
 		const existing = await tx
 			.select({ id: organizations.id })
 			.from(organizations)
@@ -185,7 +185,7 @@ export async function runMigration100kBenchmark(options?: {
 		let paymentsMs = 0;
 
 		const processPatientChunk = async (chunk: Scale100kBatchYield) => {
-			const createdCount = await withTenantCtx(orgId, async (tx) => {
+			const createdCount = await withTenantWriteCtx(orgId, async (tx) => {
 				const staged = await stageRows({
 					runId: run.id,
 					organizationId: orgId,
@@ -229,7 +229,7 @@ export async function runMigration100kBenchmark(options?: {
 		};
 
 		const processVisitChunk = async (chunk: Scale100kBatchYield) => {
-			const createdCount = await withTenantCtx(orgId, async (tx) => {
+			const createdCount = await withTenantWriteCtx(orgId, async (tx) => {
 				const staged = await stageRows({
 					runId: run.id,
 					organizationId: orgId,
@@ -273,7 +273,7 @@ export async function runMigration100kBenchmark(options?: {
 		};
 
 		const processPaymentChunk = async (chunk: Scale100kBatchYield) => {
-			const createdCount = await withTenantCtx(orgId, async (tx) => {
+			const createdCount = await withTenantWriteCtx(orgId, async (tx) => {
 				const staged = await stageRows({
 					runId: run.id,
 					organizationId: orgId,
@@ -357,7 +357,7 @@ export async function runMigration100kBenchmark(options?: {
 		const patientsStart = performance.now();
 		await runPhaseWorkers("patient", processPatientChunk);
 		if (patientsLoaded > 0) {
-			await withTenantCtx(orgId, async (tx) => {
+			await withTenantWriteCtx(orgId, async (tx) => {
 				await tx.insert(auditEvents).values({
 					organizationId: orgId,
 					entityType: "patient",
@@ -380,7 +380,7 @@ export async function runMigration100kBenchmark(options?: {
 		const paymentsStart = performance.now();
 		await runPhaseWorkers("payment", processPaymentChunk);
 		if (paymentsLoaded > 0) {
-			await withTenantCtx(orgId, async (tx) => {
+			await withTenantWriteCtx(orgId, async (tx) => {
 				await tx.insert(auditEvents).values({
 					organizationId: orgId,
 					entityType: "payment",

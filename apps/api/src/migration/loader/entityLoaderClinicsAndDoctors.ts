@@ -5,7 +5,7 @@
 
 import type { MigrationSyncMode } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
 import {
 	chairs,
 	clinics,
@@ -132,7 +132,7 @@ export async function loadClinics(input: {
 		});
 
 		if (deltaPlan.skipped.length > 0 && !input.dryRun) {
-			await withTenantCtx(input.organizationId, async (tx) => {
+			await withTenantWriteCtx(input.organizationId, async (tx) => {
 				await markStagingBatchStatus(
 					tx,
 					deltaPlan.skipped.map((s) => s.row.stagingId),
@@ -152,7 +152,7 @@ export async function loadClinics(input: {
 				});
 			}
 			if (!input.dryRun) {
-				await withTenantCtx(input.organizationId, async (tx) => {
+				await withTenantWriteCtx(input.organizationId, async (tx) => {
 					await recordDeltaConflicts(tx, {
 						runId: input.runId,
 						organizationId: input.organizationId,
@@ -263,7 +263,7 @@ export async function loadClinics(input: {
 			]);
 		};
 
-		await withTenantCtx(input.organizationId, async (tx) => {
+		await withTenantWriteCtx(input.organizationId, async (tx) => {
 			if (deltaPlan.inserts.length > 0) {
 				await executeOptimisticBatch(
 					tx,
@@ -457,7 +457,7 @@ export async function loadDoctors(input: {
 		});
 
 		if (deltaPlan.skipped.length > 0 && !input.dryRun) {
-			await withTenantCtx(input.organizationId, async (tx) => {
+			await withTenantWriteCtx(input.organizationId, async (tx) => {
 				await markStagingBatchStatus(
 					tx,
 					deltaPlan.skipped.map((s) => s.row.stagingId),
@@ -477,7 +477,7 @@ export async function loadDoctors(input: {
 				});
 			}
 			if (!input.dryRun) {
-				await withTenantCtx(input.organizationId, async (tx) => {
+				await withTenantWriteCtx(input.organizationId, async (tx) => {
 					await recordDeltaConflicts(tx, {
 						runId: input.runId,
 						organizationId: input.organizationId,
@@ -612,7 +612,7 @@ export async function loadDoctors(input: {
 			]);
 		};
 
-		await withTenantCtx(input.organizationId, async (tx) => {
+		await withTenantWriteCtx(input.organizationId, async (tx) => {
 			if (deltaPlan.inserts.length > 0) {
 				await executeOptimisticBatch(
 					tx,

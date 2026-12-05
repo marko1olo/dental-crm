@@ -25,7 +25,7 @@ export type TransferredMoment =
  * db.transaction, а не пишется руками: при обновлении драйвера тип поедет
  * вместе с ним.
  *
- * ЭТО НЕ ТО ЖЕ, ЧТО ВНЕШНИЙ ДЕСКРИПТОР. Партию теперь открывает withTenantCtx,
+ * ЭТО НЕ ТО ЖЕ, ЧТО ВНЕШНИЙ ДЕСКРИПТОР. Партию теперь открывает withTenantWriteCtx,
  * и он отдаёт `TenantDb` (NodePgDatabase), а не `PgTransaction`: у последнего
  * есть rollback/setTransaction, которых у первого нет. Вложенный вызов
  * `tx.transaction(...)` внутри партии по-прежнему даёт настоящий PgTransaction —

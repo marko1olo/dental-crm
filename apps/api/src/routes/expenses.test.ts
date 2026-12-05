@@ -6,7 +6,7 @@ import { strict as assert } from "node:assert";
 import { before, describe, it } from "node:test";
 import Fastify from "fastify";
 import { db } from "../db/client.js";
-import { withTenantCtx } from "../db/rls.js";
+import { withTenantWriteCtx } from "../db/rls.js";
 import { organizations, users } from "../db/schema.js";
 import { authTokenSecret } from "../security/authSecret.js";
 import { signToken } from "../utils/cryptoHelper.js";
@@ -37,7 +37,7 @@ function createStaffHeaders(organizationId: string, userId = ADMIN_USER_ID, role
 
 describe("Expenses & P&L API Routes", () => {
 	before(async () => {
-		await withTenantCtx(ORG_ID_1, async (tx) => {
+		await withTenantWriteCtx(ORG_ID_1, async (tx) => {
 			await tx
 				.insert(organizations)
 				.values({ id: ORG_ID_1, name: "Test Expenses Org 1" })
@@ -63,7 +63,7 @@ describe("Expenses & P&L API Routes", () => {
 				})
 				.onConflictDoNothing();
 		});
-		await withTenantCtx(ORG_ID_2, async (tx) => {
+		await withTenantWriteCtx(ORG_ID_2, async (tx) => {
 			await tx
 				.insert(organizations)
 				.values({ id: ORG_ID_2, name: "Test Expenses Org 2" })
@@ -143,7 +143,7 @@ describe("Expenses & P&L API Routes", () => {
 		const json1 = res1.json();
 		assert.ok(Array.isArray(json1.data));
 		assert.ok(json1.data.length >= 1);
-		assert.ok(json1.data.every((e: any) => e.organizationId === ORG_ID_1));
+		assert.ok(json1.data.every((e: { organizationId: string }) => e.organizationId === ORG_ID_1));
 
 		// Org 2 lists expenses
 		const res2 = await app.inject({
@@ -153,7 +153,7 @@ describe("Expenses & P&L API Routes", () => {
 		});
 		assert.equal(res2.statusCode, 200);
 		const json2 = res2.json();
-		assert.ok(json2.data.every((e: any) => e.organizationId === ORG_ID_2));
+		assert.ok(json2.data.every((e: { organizationId: string }) => e.organizationId === ORG_ID_2));
 	});
 
 	it("computes monthly P&L summary via GET /api/v1/expenses/summary", async () => {
@@ -272,7 +272,7 @@ describe("Expenses & P&L API Routes", () => {
 		assert.equal(resJuly.statusCode, 200);
 		const julyData = resJuly.json().data;
 		assert.ok(julyData.length >= 1);
-		assert.ok(julyData.some((e: any) => e.expenseDate === "2026-07-15"));
+		assert.ok(julyData.some((e: { expenseDate: string }) => e.expenseDate === "2026-07-15"));
 
 		// Query for June range -> July expense must NOT be included
 		const resJune = await app.inject({
@@ -283,7 +283,7 @@ describe("Expenses & P&L API Routes", () => {
 
 		assert.equal(resJune.statusCode, 200);
 		const juneData = resJune.json().data;
-		assert.ok(!juneData.some((e: any) => e.expenseDate === "2026-07-15"));
+		assert.ok(!juneData.some((e: { expenseDate: string }) => e.expenseDate === "2026-07-15"));
 	});
 
 	it("computes monthly P&L summary with auto revenue when revenueRub is omitted", async () => {

@@ -4,7 +4,11 @@ import type {
 	MigrationEntityKind,
 } from "@dental/shared";
 import { and, asc, eq, inArray } from "drizzle-orm";
-import { withTenantCtx, withTenantReadCtx, type TenantDb } from "../db/rls.js";
+import {
+	withTenantReadCtx,
+	withTenantWriteCtx,
+	type TenantDb,
+} from "../db/rls.js";
 import {
 	migrationDeltaWatermarks,
 	migrationEntityLinks,
@@ -73,7 +77,7 @@ export async function getDeltaWatermark(
 	sourceSystem: string,
 	sourceTable: string,
 ): Promise<MigrationDeltaWatermarkSummary | null> {
-	const row = await withTenantCtx(organizationId, async (tx) => {
+	const row = await withTenantReadCtx(organizationId, async (tx) => {
 		const [found] = await tx
 			.select()
 			.from(migrationDeltaWatermarks)
@@ -103,7 +107,7 @@ export async function upsertDeltaWatermark(input: {
 	highWatermarkId?: string | null | undefined;
 	syncedRowCountDelta: number;
 }): Promise<MigrationDeltaWatermarkSummary> {
-	const saved = await withTenantCtx(input.organizationId, async (tx) => {
+	const saved = await withTenantWriteCtx(input.organizationId, async (tx) => {
 		const [existing] = await tx
 			.select()
 			.from(migrationDeltaWatermarks)
@@ -177,7 +181,7 @@ export async function loadEntityLinkStates(
 	sourceSystem: string,
 	entityKind: MigrationEntityKind,
 ): Promise<Map<string, { targetEntityId: string; lastSyncedHash: string | null }>> {
-	const rows = await withTenantCtx(organizationId, async (tx) =>
+	const rows = await withTenantReadCtx(organizationId, async (tx) =>
 		tx
 			.select({
 				sourceEntityId: migrationEntityLinks.sourceEntityId,
@@ -225,7 +229,7 @@ export async function evaluateDeltaDecisions(input: {
 		{ targetEntityId: string; lastSyncedHash: string | null }
 	>();
 
-	await withTenantCtx(input.organizationId, async (tx) => {
+	await withTenantReadCtx(input.organizationId, async (tx) => {
 		for (let i = 0; i < input.items.length; i += LINK_LOOKUP_BATCH_SIZE) {
 			const batchIds = input.items
 				.slice(i, i + LINK_LOOKUP_BATCH_SIZE)
@@ -353,5 +357,5 @@ export async function markEntityLinksSynced(
 		await execute(existingTx);
 		return;
 	}
-	await withTenantCtx(input.organizationId, execute);
+	await withTenantWriteCtx(input.organizationId, execute);
 }

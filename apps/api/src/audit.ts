@@ -2,7 +2,7 @@ import { tenantAlsStorage, transactionStorage, type TenantDb } from "./db/client
 import { auditEvents } from "./db/schema.js";
 import { sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { withTenantCtx } from "./db/rls.js";
+import { withTenantWriteCtx } from "./db/rls.js";
 import { createApiLogger, safeLogError } from "./observability/logger.js";
 
 const logger = createApiLogger("auditJournal");
@@ -31,7 +31,7 @@ const logger = createApiLogger("auditJournal");
  *    возможных исходов для юридического журнала: не «сбой», а «тишина».
  *
  *    КОГДА ЭТА ВЕТКА СРАБАТЫВАЛА. С миграции 0157 политики RLS fail-closed, и
- *    `select ... from organizations` без активного `withTenantCtx` возвращает
+ *    `select ... from organizations` без активного `withTenantWriteCtx` возвращает
  *    ноль строк (`db/rls.ts:32-37`). То есть пустой `orgId` — это ровно признак
  *    «клиника текущего запроса не установлена». В таком контексте последующий
  *    INSERT в `audit_events` всё равно будет отвергнут политикой: проверено
@@ -44,7 +44,7 @@ const logger = createApiLogger("auditJournal");
  *    операцию или пропускать её без следа. Здесь выбрано ронять, и вот чем это
  *    обосновано именно для этого пути.
  *    - `server.ts:339-354` оборачивает КАЖДЫЙ обработчик маршрута в
- *      `withTenantCtx`, а это транзакция Drizzle. Отказ INSERT внутри неё уже
+ *      `withTenantWriteCtx`, а это транзакция Drizzle. Отказ INSERT внутри неё уже
  *      прерывает транзакцию на уровне PostgreSQL («текущая транзакция
  *      прервана»), и сам документ откатывается вместе с событием. То есть
  *      «операция прошла, следа нет» в этом пути технически недостижима —
@@ -130,7 +130,7 @@ export async function recordAuditEvent(input: {
 				reason: input.reason ?? null,
 			});
 		} else {
-			await withTenantCtx(orgId, async (tx) => {
+			await withTenantWriteCtx(orgId, async (tx) => {
 				await tx.insert(auditEvents).values({
 					organizationId: orgId,
 					actorUserId: input.actorUserId ?? null,

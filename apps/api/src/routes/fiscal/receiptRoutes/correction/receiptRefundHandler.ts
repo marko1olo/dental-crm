@@ -2,9 +2,9 @@
  * receiptRefundHandler.ts — 54-FZ Fiscal Return (Tag 1054 = 2) & Cashbox Reversal Engine.
  *
  * Implements 3-Phase Outbox Pattern for LAN KKT physical printing:
- * - Phase 1: withTenantCtx advisory lock + composite SHA-256 idempotency check + pending buffer
+ * - Phase 1: withTenantWriteCtx advisory lock + composite SHA-256 idempotency check + pending buffer
  * - Phase 2: LanKktDriverService.printFiscalReceipt strictly OUTSIDE PostgreSQL transaction
- * - Phase 3: withTenantCtx payment reversal + queue finalization + cashbox/shift expense ledger
+ * - Phase 3: withTenantWriteCtx payment reversal + queue finalization + cashbox/shift expense ledger
  */
 
 import {
@@ -345,9 +345,13 @@ export async function handleFiscalRefund(
 	}
 
 	const rawData = parsed.data;
-	const headerIdempotencyKey =
-		(request.headers["idempotency-key"] as string | undefined) ||
-		(request.headers["x-idempotency-key"] as string | undefined);
+	const rawIdemHeader =
+		request.headers["idempotency-key"] ?? request.headers["x-idempotency-key"];
+	const headerIdempotencyKey = Array.isArray(rawIdemHeader)
+		? rawIdemHeader[0]
+		: typeof rawIdemHeader === "string"
+			? rawIdemHeader
+			: undefined;
 	const effectiveMutationId =
 		rawData.clientMutationId?.trim() || headerIdempotencyKey?.trim() || undefined;
 
@@ -463,7 +467,15 @@ export async function handleFiscalRefund(
 			.limit(1);
 
 		if (existingRow) {
-			const storedPayload = (existingRow.payloadJson || {}) as Record<string, unknown>;
+			const rawStored: unknown = existingRow.payloadJson;
+			const storedPayload: Record<string, unknown> =
+				rawStored !== null && typeof rawStored === "object" && !Array.isArray(rawStored)
+					? Object.fromEntries(Object.entries(rawStored))
+					: {};
+			const readPayloadStr = (key: string): string | undefined => {
+				const value = storedPayload[key];
+				return typeof value === "string" && value.length > 0 ? value : undefined;
+			};
 			const signature = buildFiscalRefundPayloadSignature(data);
 			const verification = verifyFiscalCompositeIdempotencyKey(mutationId, signature);
 
@@ -477,10 +489,10 @@ export async function handleFiscalRefund(
 						refundQueueId: existingRow.id,
 						status: existingRow.status === "hardware_offline" ? "hardware_offline" : "completed",
 						originalReceiptNumber: data.originalReceiptNumber,
-						fnSerial: (storedPayload["fnSerial"] as string) || undefined,
-						fiscalDocumentNumber: (storedPayload["fiscalDocumentNumber"] as string) || undefined,
-						fiscalSign: (storedPayload["fiscalSign"] as string) || undefined,
-						ofdVerificationUrl: (storedPayload["ofdVerificationUrl"] as string) || undefined,
+						fnSerial: readPayloadStr("fnSerial"),
+						fiscalDocumentNumber: readPayloadStr("fiscalDocumentNumber"),
+						fiscalSign: readPayloadStr("fiscalSign"),
+						ofdVerificationUrl: readPayloadStr("ofdVerificationUrl"),
 						totalRefundRub: kopecksToNumericString(data.totalRefundKopecks),
 					},
 				};

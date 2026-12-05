@@ -10,7 +10,7 @@ import {
 	type MigrationSyncMode,
 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
-import { type TenantDb, withTenantCtx } from "../../db/rls.js";
+import { type TenantDb, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	advanceDepositTaggings,
 	auditEvents,
@@ -256,7 +256,7 @@ export async function loadPayments(input: {
 		if (input.existingTx) {
 			await markStagingBatchStatus(input.existingTx, invalidIds, "quarantined");
 		} else {
-			await withTenantCtx(input.organizationId, async (tx) => {
+			await withTenantWriteCtx(input.organizationId, async (tx) => {
 				await markStagingBatchStatus(tx, invalidIds, "quarantined");
 			});
 		}
@@ -720,7 +720,7 @@ export async function loadPayments(input: {
 		if (input.existingTx) {
 			await runPaymentGroup(input.existingTx);
 		} else {
-			await withTenantCtx(input.organizationId, runPaymentGroup);
+			await withTenantWriteCtx(input.organizationId, runPaymentGroup);
 		}
 		await commitHeartbeatOutsideTx(input.onHeartbeat, processed);
 	}

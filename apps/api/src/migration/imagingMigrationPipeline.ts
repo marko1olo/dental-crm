@@ -20,7 +20,7 @@ import path from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { eq } from "drizzle-orm";
-import { withTenantCtx } from "../db/rls.js";
+import { withTenantWriteCtx } from "../db/rls.js";
 import {
 	imagingStudies,
 	migrationQuarantineRecords,
@@ -292,7 +292,7 @@ async function ingestSinglePhotoFile(params: {
 	const bindingStatus = params.patientId ? "manual_bound" : "unassigned";
 	const studyStatus = params.patientId ? "available" : "needs_review";
 
-	const studyId = await withTenantCtx(params.organizationId, async (tx) => {
+	const studyId = await withTenantWriteCtx(params.organizationId, async (tx) => {
 		const [existingByPath] = await tx
 			.select({ id: imagingStudies.id })
 			.from(imagingStudies)
@@ -372,7 +372,7 @@ async function recordRunImagingLineage(params: {
 	};
 	const hash = rawRowHash(rawPayload);
 
-	await withTenantCtx(params.organizationId, async (tx) => {
+	await withTenantWriteCtx(params.organizationId, async (tx) => {
 		const [staged] = await tx
 			.insert(migrationStagingRecords)
 			.values({

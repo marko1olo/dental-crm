@@ -3,8 +3,7 @@ import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, mock, test } from "node:test";
 import { eq, sql } from "drizzle-orm";
 import Fastify from "fastify";
-import { withSuperuserBypass, withTenantCtx } from "../db/rls.js";
-import * as rls from "../db/rls.js";
+import { withTenantWriteCtx } from "../db/rls.js";
 import {
 	appointments,
 	chairs,
@@ -85,7 +84,7 @@ describe("auth routes", () => {
 			const password = "password123";
 			const passwordHash = await hashCredential(password);
 
-			await withTenantCtx(orgId, async (tx) => {
+			await withTenantWriteCtx(orgId, async (tx) => {
 				await tx
 					.insert(organizations)
 					.values({
@@ -130,7 +129,7 @@ describe("auth routes", () => {
 			const orgId = nextOrgId();
 			const userId = fixtureUuid("auth.test.ts", testIndex++);
 
-			await withTenantCtx(orgId, async (tx) => {
+			await withTenantWriteCtx(orgId, async (tx) => {
 				await tx
 					.insert(organizations)
 					.values({
@@ -193,7 +192,7 @@ describe("auth routes", () => {
 			const orgId = nextOrgId(false);
 			const userId = fixtureUuid("auth.test.ts", testIndex++);
 
-			await withTenantCtx(orgId, async (tx) => {
+			await withTenantWriteCtx(orgId, async (tx) => {
 				await tx
 					.insert(organizations)
 					.values({
@@ -269,7 +268,7 @@ describe("auth routes", () => {
 			const password = "password123";
 			const passwordHash = await hashCredential(password);
 
-			await withTenantCtx(orgId, async (tx) => {
+			await withTenantWriteCtx(orgId, async (tx) => {
 				await tx
 					.insert(organizations)
 					.values({
@@ -326,7 +325,7 @@ describe("auth routes", () => {
 			const password = "pass12"; // Exactly 6 chars
 			const passwordHash = await hashCredential(password);
 
-			await withTenantCtx(orgId, async (tx) => {
+			await withTenantWriteCtx(orgId, async (tx) => {
 				await tx.insert(organizations).values({
 					id: orgId,
 					name: "Min 6 Password Clinic",
@@ -365,7 +364,7 @@ describe("auth routes", () => {
 			const password = "phonePassword123";
 			const passwordHash = await hashCredential(password);
 
-			await withTenantCtx(orgId, async (tx) => {
+			await withTenantWriteCtx(orgId, async (tx) => {
 				await tx.insert(organizations).values({
 					id: orgId,
 					name: "Phone Auth Clinic",
@@ -414,7 +413,7 @@ describe("auth routes", () => {
 			const password = "clinicOrgPassword";
 			const passwordHash = await hashCredential(password);
 
-			await withTenantCtx(orgId, async (tx) => {
+			await withTenantWriteCtx(orgId, async (tx) => {
 				await tx.insert(organizations).values({
 					id: orgId,
 					name: "UUID Clinic Hub",
@@ -452,7 +451,7 @@ describe("auth routes", () => {
 			const password = "clinicCodePassword";
 			const passwordHash = await hashCredential(password);
 
-			await withTenantCtx(orgId, async (tx) => {
+			await withTenantWriteCtx(orgId, async (tx) => {
 				await tx.insert(organizations).values({
 					id: orgId,
 					name: "Samara Center Stom",
@@ -516,7 +515,7 @@ describe("auth routes", () => {
 			assert.strictEqual(data.demoDataSeeded, true);
 
 			// Проверяем состояние созданной организации и сущностей в базе
-			await withTenantCtx(data.organizationId, async (tx) => {
+			await withTenantWriteCtx(data.organizationId, async (tx) => {
 				const [org] = await tx
 					.select()
 					.from(organizations)
@@ -542,7 +541,7 @@ describe("auth routes", () => {
 					.from(chairs)
 					.where(eq(chairs.organizationId, data.organizationId));
 				assert.strictEqual(orgChairs.length, 1);
-				assert.strictEqual(orgChairs[0]!.name, "Основной кабинет");
+				assert.strictEqual(orgChairs[0]?.name, "Основной кабинет");
 
 				// Проверяем, что созданы демо-пациенты (4 штуки)
 				const orgPatients = await tx
@@ -557,7 +556,7 @@ describe("auth routes", () => {
 					.from(appointments)
 					.where(eq(appointments.organizationId, data.organizationId));
 				assert.strictEqual(orgAppointments.length, 6);
-				assert.strictEqual(orgAppointments[0]!.doctorUserId, data.userId);
+				assert.strictEqual(orgAppointments[0]?.doctorUserId, data.userId);
 
 				// Чистим за собой все демо-сущности в порядке внешних ключей (без хардкода неполного списка таблиц)
 				// cash_operations защищена append-only триггером из DDL 0309, поэтому для teardown
@@ -623,7 +622,7 @@ describe("auth routes", () => {
 			assert.strictEqual(data.practiceType, "clinic");
 			assert.strictEqual(data.demoDataSeeded, false);
 
-			await withTenantCtx(data.organizationId, async (tx) => {
+			await withTenantWriteCtx(data.organizationId, async (tx) => {
 				const [org] = await tx
 					.select()
 					.from(organizations)
@@ -690,7 +689,7 @@ describe("auth routes", () => {
 			const orgId = nextOrgId();
 			const userId = fixtureUuid("auth.test.ts", testIndex++);
 
-			await withTenantCtx(orgId, async (tx) => {
+			await withTenantWriteCtx(orgId, async (tx) => {
 				await tx
 					.insert(organizations)
 					.values({
@@ -778,7 +777,7 @@ describe("auth routes", () => {
 		}
 
 		async function seedSyntheticFixtures(): Promise<void> {
-			await withTenantCtx(SYNTHETIC_ORG_ID, async (tx) => {
+			await withTenantWriteCtx(SYNTHETIC_ORG_ID, async (tx) => {
 				await tx
 					.insert(organizations)
 					.values({
@@ -797,7 +796,7 @@ describe("auth routes", () => {
 					})
 					.onConflictDoNothing();
 			});
-			await withTenantCtx(FOREIGN_ORG_ID, async (tx) => {
+			await withTenantWriteCtx(FOREIGN_ORG_ID, async (tx) => {
 				await tx
 					.insert(organizations)
 					.values({

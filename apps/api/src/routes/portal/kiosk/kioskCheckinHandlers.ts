@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 import type { PatientAdministrativeProfile } from "@dental/shared";
 import { and, desc, eq, gte, isNull } from "drizzle-orm";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { withTenantCtx, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	appointments,
 	generatedDocuments,
@@ -35,6 +35,13 @@ import {
 	lookupTodayAppointment,
 	resolveOrganizationId,
 } from "./kioskPatientLookupHandlers.js";
+
+function toPlainRecord(value: unknown): Record<string, unknown> | null {
+	if (value === null || typeof value !== "object" || Array.isArray(value)) {
+		return null;
+	}
+	return Object.fromEntries(Object.entries(value));
+}
 
 export async function handleKioskCheckinRequest(
 	request: FastifyRequest<{ Body: SelfCheckinBody }>,
@@ -88,10 +95,7 @@ export async function handleKioskCheckinRequest(
 	const signedConsents = Array.isArray(validBody.signedConsents)
 		? validBody.signedConsents.filter((c): c is string => typeof c === "string")
 		: [];
-	const somaticProfile =
-		validBody.somaticProfile && typeof validBody.somaticProfile === "object"
-			? (validBody.somaticProfile as Record<string, unknown>)
-			: null;
+	const somaticProfile = toPlainRecord(validBody.somaticProfile);
 
 	// 1. Определение клиники
 	const organizationId = await resolveOrganizationId(rawOrgId);
@@ -242,7 +246,7 @@ export async function handleKioskCheckinRequest(
 
 	// 6. Единая транзакция прихода пациента (arrived + согласия 63-ФЗ + аллергии)
 	const shouldPersistConsents = !targetPatient.isVirtualGuest && signedConsents.length > 0;
-	const allergiesObj = somaticProfile?.allergies as Record<string, unknown> | undefined;
+	const allergiesObj = toPlainRecord(somaticProfile?.allergies);
 	const detailsStr = typeof allergiesObj?.details === "string" ? allergiesObj.details.trim() : "";
 	const shouldPersistAllergies = Boolean(!targetPatient.isVirtualGuest && somaticProfile && allergiesObj?.hasAllergies && detailsStr);
 
@@ -460,8 +464,7 @@ async function persistKioskConsentsTx(
 
 	const currentProfile: Partial<PatientAdministrativeProfile> =
 		patientRow?.administrativeProfile ?? {};
-	const currentConsentSignatures =
-		(currentProfile.consentSignatures as Record<string, unknown> | undefined) || {};
+	const currentConsentSignatures = toPlainRecord(currentProfile.consentSignatures) ?? {};
 
 	const updatedSignatures: Record<string, unknown> = { ...currentConsentSignatures };
 	for (const consentKind of signedConsents) {

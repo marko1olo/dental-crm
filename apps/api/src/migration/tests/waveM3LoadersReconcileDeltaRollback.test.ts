@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { and, eq, sql } from "drizzle-orm";
-import { withTenantCtx, withTenantReadCtx } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	advanceDepositTaggings,
 	appointments,
@@ -929,7 +929,7 @@ describe("Wave M3 — 14 Topological Loaders, Savepoints, Reconcile v2, Delta Cu
 		assert.equal(report.unassignedStudiesCount, 0);
 
 		// Проверка FORCE RLS: Организация B под `dente_rls_tester` не видит ни одной записи Организации А
-		await withTenantCtx(ORG_B_ID, async (tx) => {
+		await withTenantReadCtx(ORG_B_ID, async (tx) => {
 			await tx.execute(sql`SET LOCAL ROLE dente_rls_tester`);
 			const foreignPatients = await tx.select().from(patients);
 			assert.equal(foreignPatients.length, 0);
@@ -1039,7 +1039,7 @@ describe("Wave M3 — 14 Topological Loaders, Savepoints, Reconcile v2, Delta Cu
 		assert.equal(initOut.created, 3);
 
 		// Врач в DENTE правит вручную пациента P-CONFLICT и сдвигает updatedAt > lastSyncedAt
-		await withTenantCtx(ORG_B_ID, async (tx) => {
+		await withTenantWriteCtx(ORG_B_ID, async (tx) => {
 			await tx
 				.update(patients)
 				.set({
@@ -1192,7 +1192,7 @@ describe("Wave M3 — 14 Topological Loaders, Savepoints, Reconcile v2, Delta Cu
 		assert.equal(loaded.created, 2);
 
 		// Создаём приём в новой системе уже ПОСЛЕ переноса для RB-KEEP
-		await withTenantCtx(ORG_B_ID, async (tx) => {
+		await withTenantWriteCtx(ORG_B_ID, async (tx) => {
 			const [keepPatient] = await tx
 				.select({ id: patients.id })
 				.from(patients)

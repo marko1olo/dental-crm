@@ -149,9 +149,8 @@ function extractStomxList(payload: unknown): {
 				? (Reflect.get(payload, "items") as unknown[])
 				: [];
 	const items = itemsRaw.filter((r): r is Record<string, unknown> => isPlainObject(r));
-	const meta = isPlainObject(Reflect.get(payload, "meta"))
-		? (Reflect.get(payload, "meta") as Record<string, unknown>)
-		: null;
+	const metaRaw = Reflect.get(payload, "meta");
+	const meta = isPlainObject(metaRaw) ? metaRaw : null;
 	const currentPage = Number(meta ? Reflect.get(meta, "current_page") ?? 0 : 0);
 	const lastPage = Number(meta ? Reflect.get(meta, "last_page") ?? 0 : 0);
 	const hasMore =
