@@ -40,7 +40,14 @@ import { buildSplitAgentSystemPrompt } from "./systemPromptBuilder.js";
 import { ToolDispatcher } from "./toolDispatcher.js";
 import { runDeterministicClinicalFallback } from "./reactFallbackRunner.js";
 import { routeClinicalTask } from "../clinicalModelRouter.js";
-import { AiPrivacySession, getActiveAiPrivacyContext } from "../privacy/index.js";
+import {
+	AiByokKeyRequiredError,
+	AiPrivacyBlockedError,
+	AiPrivacySession,
+	AiQuotaExceededError,
+	AiQuotaOrganizationRequiredError,
+	getActiveAiPrivacyContext,
+} from "../privacy/index.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 
 /**
@@ -49,6 +56,14 @@ import { isPlainRecord } from "../../lib/safeHttpJson.js";
  */
 export function isCloudLlmFailoverError(turnErr: unknown): boolean {
 	if (!turnErr) return false;
+	if (
+		turnErr instanceof AiByokKeyRequiredError ||
+		turnErr instanceof AiQuotaExceededError ||
+		turnErr instanceof AiQuotaOrganizationRequiredError ||
+		turnErr instanceof AiPrivacyBlockedError
+	) {
+		return false;
+	}
 	if (
 		turnErr instanceof AgentRouterAllKeysExhaustedError ||
 		turnErr instanceof AgentRouterModelOverloadedError
@@ -709,6 +724,20 @@ export async function runAgentHarness(
 					hasCompacted,
 					currentSummary,
 				);
+			}
+
+			if (
+				turnErr instanceof AiByokKeyRequiredError ||
+				turnErr instanceof AiQuotaExceededError ||
+				turnErr instanceof AiQuotaOrganizationRequiredError ||
+				turnErr instanceof AiPrivacyBlockedError
+			) {
+				onEvent?.({
+					type: "error",
+					error: safeErrMsg,
+					code: turnErr.code,
+				});
+				throw turnErr;
 			}
 
 			onEvent?.({

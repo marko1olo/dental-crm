@@ -317,7 +317,7 @@ describe(
 					"При откате PG-транзакции WS broadcast НЕ имеет права вызываться!",
 				);
 
-				// 1Б. Успешный COMMIT публичного подтверждения приёма /api/p/:code -> ровно 1 WS событие после COMMIT
+				// 1Б. GET /api/p/:code строго read-only (не шлёт WS и не меняет БД), а POST подтверждает и шлёт 1 WS событие
 				const links = await issueAppointmentActionLinks(
 					{
 						organizationId: ORG_A,
@@ -331,8 +331,15 @@ describe(
 				const confirmCode = links.confirmLink.split("/api/p/")[1] ?? "";
 				assert.ok(confirmCode.length > 0);
 
-				const res = await app.inject({
+				const previewRes = await app.inject({
 					method: "GET",
+					url: `/api/p/${confirmCode}`,
+				});
+				assert.equal(previewRes.statusCode, 200);
+				assert.equal(events.length, 0, "GET /api/p/:code must not mutate or emit WS");
+
+				const res = await app.inject({
+					method: "POST",
 					url: `/api/p/${confirmCode}`,
 				});
 				assert.equal(res.statusCode, 200);

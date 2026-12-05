@@ -76,6 +76,14 @@ export interface Ffd12ReceiptPayload {
 	};
 	items: Ffd12ItemPayload[];
 	taxDeductionCategory: "1" | "2";
+	isCorrection?: boolean | undefined;
+	correctionDetails?: {
+		readonly correctionType: "self_initiated" | "by_instruction";
+		readonly tag1173_correctionType: 0 | 1;
+		readonly tag1178_correctionDocDate?: string | undefined;
+		readonly tag1179_correctionDocNumber?: string | undefined;
+		readonly correctionDescription?: string | undefined;
+	} | undefined;
 }
 
 export interface KktExecutionResult {
@@ -109,7 +117,9 @@ export class FiscalReceiptFactory {
 	}
 
 	/**
-	 * Tag 1212: Payment Subject (1=Commodity, 3=Job, 4=Service, 10=Payment/Advance, 32=Marked Goods)
+	 * Tag 1212: Payment Subject (1=Commodity, 3=Job, 4=Service, 10=Payment/Advance,
+	 * 30=Excisable without marking, 31=Excisable with marking,
+	 * 32=Goods subject to marking without code, 33=Marked Goods with code)
 	 */
 	public static resolveTag1212(subject?: Ffd12PaymentSubject | null): number {
 		switch (subject) {
@@ -121,9 +131,13 @@ export class FiscalReceiptFactory {
 				return 4;
 			case "payment":
 				return 10;
-			case "goods_with_marking":
-				return 32;
+			case "excisable_goods_without_marking":
+				return 30;
+			case "excisable_goods_with_marking":
+				return 31;
 			case "goods_without_marking":
+				return 32;
+			case "goods_with_marking":
 				return 33;
 			default:
 				return 4;
@@ -299,6 +313,24 @@ export class FiscalReceiptFactory {
 		const prepaidKopecks = input.prepaidKopecks ?? 0;
 		const totalElectronicKopecks = electronicCardKopecks + sbpKopecks;
 
+		const isCorrection = input.isCorrection === true;
+		const rawCorrectionType =
+			input.correctionType === "by_instruction" ? "by_instruction" : "self_initiated";
+		const rawCorrectionDocDate =
+			typeof input.correctionDocDate === "string" && input.correctionDocDate.trim().length > 0
+				? input.correctionDocDate.trim()
+				: undefined;
+		const rawCorrectionDocNumber =
+			typeof input.correctionDocNumber === "string" && input.correctionDocNumber.trim().length > 0
+				? input.correctionDocNumber.trim()
+				: undefined;
+		const rawCorrectionDescription =
+			"correctionDescription" in input &&
+			typeof input.correctionDescription === "string" &&
+			input.correctionDescription.trim().length > 0
+				? input.correctionDescription.trim()
+				: undefined;
+
 		return {
 			tag1054_operationType: this.resolveTag1054(input.operationType),
 			tag1055_taxationSystem: this.resolveTag1055(input.taxationSystem),
@@ -323,6 +355,18 @@ export class FiscalReceiptFactory {
 			},
 			items,
 			taxDeductionCategory: input.taxDeductionSummaryCode === "code_2_expensive_treatment" ? "2" : "1",
+			...(isCorrection
+				? {
+						isCorrection: true,
+						correctionDetails: {
+							correctionType: rawCorrectionType,
+							tag1173_correctionType: rawCorrectionType === "by_instruction" ? 1 : 0,
+							...(rawCorrectionDocDate ? { tag1178_correctionDocDate: rawCorrectionDocDate } : {}),
+							...(rawCorrectionDocNumber ? { tag1179_correctionDocNumber: rawCorrectionDocNumber } : {}),
+							...(rawCorrectionDescription ? { correctionDescription: rawCorrectionDescription } : {}),
+						},
+					}
+				: {}),
 		};
 	}
 

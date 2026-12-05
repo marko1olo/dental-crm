@@ -18,7 +18,7 @@ import {
 	decodeBooleanTimestampIdCursor,
 	encodeTimestampIdCursor,
 } from "../db/keysetPagination.js";
-import { type TenantDb, withTenantCtx, withTenantReadCtx } from "../db/rls.js";
+import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import {
 	migrationBundles,
 	migrationEntityLinks,
@@ -211,7 +211,7 @@ export async function resolveBundleQuarantine(input: {
 	const bundleSourceSystem =
 		detail.bundle.detectedVendorCode ?? `bundle:${detail.bundle.id}`;
 
-	await withTenantCtx(input.organizationId, async (tx) => {
+	await withTenantWriteCtx(input.organizationId, async (tx) => {
 		const targetRows = await tx
 			.select({
 				qId: migrationQuarantineRecords.id,
@@ -364,7 +364,7 @@ export async function resolveBundleQuarantine(input: {
 	}
 
 	if (retryQuarantineIds.length > 0) {
-		importedCount = await withTenantCtx(input.organizationId, async (tx) => {
+		importedCount = await withTenantWriteCtx(input.organizationId, async (tx) => {
 			const retried = await tx
 				.select({
 					qId: migrationQuarantineRecords.id,
@@ -432,7 +432,7 @@ export async function resolveBundleQuarantine(input: {
 	const nextBundleStatus: MigrationBundleStatus =
 		remainingOpenCount === 0 ? "completed" : "completed_with_quarantine";
 
-	await withTenantCtx(input.organizationId, async (tx) => {
+	await withTenantWriteCtx(input.organizationId, async (tx) => {
 		await tx
 			.update(migrationBundles)
 			.set({

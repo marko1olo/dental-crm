@@ -2,7 +2,6 @@
  * @file calculatorRegistry.ts
  * @description Реестр и карта клинических калькуляторов и протокольных инструментов DENTE AI.
  */
-import { calculateAnesthesiaSchema, calculateAnesthesiaTool } from "./anesthesiaTool.js";
 import { chiefComplaintTranslatorTool, translatePatientComplaintSchema, translatePatientComplaintTool } from "./chiefComplaintTranslatorTool.js";
 import { clinicalMaterialsTool, compareDentalMaterialsSchema, compareDentalMaterialsTool } from "./clinicalMaterialsTool.js";
 import {
@@ -16,7 +15,6 @@ import { chairsideEmergencySchema, chairsideEmergencyTool, emergencyProtocolsToo
 import { checkSomaticRisksSchema, checkSomaticRisksTool, somaticScreeningTool } from "./somaticScreeningTool.js";
 
 export const clinicalCalculatorTools = [
-	calculateAnesthesiaTool,
 	checkSomaticRisksTool,
 	generateClinicalProtocolEntryTool,
 	generateClinicalProtocolTool,
@@ -27,7 +25,6 @@ export const clinicalCalculatorTools = [
 ] as const;
 
 export const clinicalCalculatorSchemas = {
-	calculate_anesthesia: calculateAnesthesiaSchema,
 	check_somatic_risks: checkSomaticRisksSchema,
 	check_somatic_risks_and_contraindications: checkSomaticRisksSchema,
 	generate_clinical_protocol_entry: generateClinicalProtocolSchema,
@@ -39,7 +36,6 @@ export const clinicalCalculatorSchemas = {
 } as const;
 
 export const clinicalCalculatorToolsMap = {
-	calculate_anesthesia: calculateAnesthesiaTool,
 	check_somatic_risks: checkSomaticRisksTool,
 	check_somatic_risks_and_contraindications: checkSomaticRisksTool,
 	generate_clinical_protocol_entry: generateClinicalProtocolEntryTool,

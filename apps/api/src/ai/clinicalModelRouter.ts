@@ -12,6 +12,7 @@ import {
 import { isGroqModel } from "./router/modelAdapters.js";
 import { agentRouterClient } from "./agentRouterClient.js";
 import {
+	AiByokKeyRequiredError,
 	AiPrivacyBlockedError,
 	type AiPrivacyMode,
 	getActiveAiPrivacyContext,
@@ -168,11 +169,14 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 		);
 	}
 
-	// 1. Custom BYOK Routing (Advanced doctor mode)
+	// 1. Custom BYOK Routing (Advanced doctor mode) — fail-closed 402 without platform fallback (MINE-08)
 	const normalizedByokProvider = (byokProvider || "gemini").toLowerCase();
 	const isKeylessLocalByok =
 		normalizedByokProvider === "ollama" || normalizedByokProvider === "local_ollama";
 	const hasByokKey = Boolean(byokApiKey && byokApiKey.trim().length > 0);
+	if (modelRoutingMode === "custom_byok" && !hasByokKey && !isKeylessLocalByok) {
+		throw new AiByokKeyRequiredError();
+	}
 	if (modelRoutingMode === "custom_byok" && (hasByokKey || isKeylessLocalByok)) {
 		const provider = normalizedByokProvider;
 		let effectiveModel = byokModel || "gemini-3.6-flash";

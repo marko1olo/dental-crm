@@ -36,12 +36,13 @@ describe("F5 3-Environment Permissions & Agent/Chat Interaction Mode (6G)", () =
 			assert.strictEqual(androidToolNames.has(sysTool), false, `Forbidden ${sysTool} in android_capacitor`);
 		}
 
-		// Core clinical & CRM tools present in all 3 environments
-		for (const crmTool of ["calculate_anesthesia", "update_tooth_status", "create_invoice_draft", "manage_task_plan"]) {
+		// Core clinical & CRM tools present in all 3 environments (8y: no calculate_anesthesia)
+		for (const crmTool of ["check_somatic_risks_and_contraindications", "update_tooth_status", "create_invoice_draft", "manage_task_plan"]) {
 			assert.strictEqual(desktopToolNames.has(crmTool), true);
 			assert.strictEqual(webToolNames.has(crmTool), true);
 			assert.strictEqual(androidToolNames.has(crmTool), true);
 		}
+		assert.strictEqual(webToolNames.has("calculate_anesthesia"), false);
 	});
 
 	it("blocks desktop system calls from android_capacitor in both ToolDispatcher and executeDentalTool", async () => {

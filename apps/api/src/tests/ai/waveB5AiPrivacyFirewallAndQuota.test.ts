@@ -179,7 +179,7 @@ describe("Wave B5 — AiPrivacyFirewall (152-FZ / 323-FZ), DICOM Stripping & AI 
 
 	it("1. Red-Team: 50 synthetic clinical prompts leak ZERO PII bytes to mock LLM and restore doctor-visible names & tool calls", async () => {
 		await setClinicSetting(ORG_A_ID, "ai.privacy.compliance_mode", "anonymized_cloud");
-		await setClinicSetting(ORG_A_ID, "ai.llm.monthly_token_budget", 0);
+		await setClinicSetting(ORG_A_ID, "ai.llm.monthly_token_budget", 10_000_000);
 
 		for (let i = 0; i < 50; i += 1) {
 			const name = SYNTHETIC_NAMES[i % SYNTHETIC_NAMES.length] ?? "Иванов Пётр Сергеевич";
@@ -557,5 +557,18 @@ describe("Wave B5 — AiPrivacyFirewall (152-FZ / 323-FZ), DICOM Stripping & AI 
 		assert.equal(ledgerRows.length, 2);
 		assert.ok(ledgerRows.some((r) => r.isByok === false && r.promptTokens === 80));
 		assert.ok(ledgerRows.some((r) => r.isByok === true));
+
+		// budget=0 MUST fail-closed (never unlimited)
+		await setClinicSetting(ORG_A_ID, "ai.llm.monthly_token_budget", 0);
+		await assert.rejects(
+			() =>
+				managedClient.createChatCompletion({
+					organizationId: ORG_A_ID,
+					feature: "quota_zero_fail_closed",
+					messages: [{ role: "user", content: "Нулевой бюджет" }],
+				}),
+			(err: unknown) =>
+				err instanceof AiQuotaExceededError && err.statusCode === 429,
+		);
 	});
 });

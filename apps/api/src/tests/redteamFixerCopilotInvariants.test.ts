@@ -85,10 +85,12 @@ describe("Red Team Fixer Copilot Invariants", () => {
 			},
 			payload: {
 				sessionId: "default-session",
-				toolName: "calculate_anesthesia",
+				toolName: "check_somatic_risks_and_contraindications",
 				args: {
-					patientWeightKg: 70,
-					drugName: "Артикаин 4%",
+					conditions: [],
+					medications: [],
+					allergies: [],
+					plannedIntervention: "routine_therapy",
 				},
 			},
 		});
@@ -113,10 +115,12 @@ describe("Red Team Fixer Copilot Invariants", () => {
 			},
 			payload: {
 				// No sessionId provided -> must safely fallback to generated UUIDv7
-				toolName: "calculate_anesthesia",
+				toolName: "check_somatic_risks_and_contraindications",
 				args: {
-					patientWeightKg: 70,
-					drugName: "Артикаин 4%",
+					conditions: [],
+					medications: [],
+					allergies: ["Пенициллин"],
+					plannedIntervention: "routine_therapy",
 				},
 			},
 		});
@@ -125,7 +129,7 @@ describe("Red Team Fixer Copilot Invariants", () => {
 		const json = JSON.parse(res.body);
 		assert.equal(json.ok, true);
 		assert.ok(json.result);
-		assert.ok(json.result.drugName.includes("Артикаин"));
+		assert.equal(Array.isArray(json.result.highRiskFlags), true);
 
 		await app.close();
 	});
@@ -144,8 +148,8 @@ describe("Red Team Fixer Copilot Invariants", () => {
 				"Content-Type": "application/json",
 			},
 			payload: {
-				toolName: "calculate_anesthesia",
-				args: { patientWeightKg: 70 },
+				toolName: "check_somatic_risks_and_contraindications",
+				args: { conditions: [] },
 				unknownExtraProp: "nope",
 			},
 		});
@@ -160,8 +164,8 @@ describe("Red Team Fixer Copilot Invariants", () => {
 				"Content-Type": "application/json",
 			},
 			payload: {
-				toolName: "calculate_anesthesia",
-				args: { patientWeightKg: 70 },
+				toolName: "check_somatic_risks_and_contraindications",
+				args: { conditions: [] },
 				patientId: "not-a-uuid",
 			},
 		});

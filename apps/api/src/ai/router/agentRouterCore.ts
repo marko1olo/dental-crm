@@ -38,11 +38,14 @@ import {
 	outboundCircuitBreakerRegistry,
 } from "../../lib/outboundCircuitBreaker.js";
 import {
+	AiByokKeyRequiredError,
 	AiPrivacyBlockedError,
 	type AiPrivacySession,
 	AiQuotaExceededError,
+	AiQuotaOrganizationRequiredError,
 	prepareAiOutboundGuard,
 	recordAiUsage,
+	releaseAiQuotaReservation,
 } from "../privacy/index.js";
 
 const logger = createApiLogger("aiAgentRouterCore");
@@ -136,12 +139,26 @@ function isAgentRouterChatResponse(
 	return isPlainRecord(value) && Array.isArray(value.choices);
 }
 
+function estimatePromptTokensForQuota(
+	messages: AgentRouterChatParams["messages"],
+): number {
+	let chars = 0;
+	for (const msg of messages) {
+		if (typeof msg.content === "string") chars += msg.content.length;
+		if (typeof msg.reasoning_content === "string") chars += msg.reasoning_content.length;
+	}
+	return Math.max(1, Math.ceil(chars / 3));
+}
+
 export class AgentRouterClient {
 	private readonly baseUrl: string;
 	private readonly defaultModel: string;
 	private readonly customFetchFn: typeof fetch | undefined;
 	private readonly keyPool: KeyPoolManager;
 	private readonly hasExplicitApiKeys: boolean;
+	private readonly prepareGuardFn: NonNullable<AgentRouterClientConfig["prepareGuard"]>;
+	private readonly recordUsageFn: NonNullable<AgentRouterClientConfig["recordUsage"]>;
+	private readonly releaseReservationFn: NonNullable<AgentRouterClientConfig["releaseReservation"]>;
 
 	constructor(config?: AgentRouterClientConfig) {
 		this.baseUrl = (
@@ -163,6 +180,9 @@ export class AgentRouterClient {
 
 		this.keyPool = new KeyPoolManager(keys);
 		this.customFetchFn = config?.fetchFn;
+		this.prepareGuardFn = config?.prepareGuard ?? prepareAiOutboundGuard;
+		this.recordUsageFn = config?.recordUsage ?? recordAiUsage;
+		this.releaseReservationFn = config?.releaseReservation ?? releaseAiQuotaReservation;
 	}
 
 	private get fetchFn(): typeof fetch {
@@ -240,7 +260,8 @@ export class AgentRouterClient {
 		const defaultTimeout = isFastModel ? DEFAULT_CHAIRSIDE_TIMEOUT_MS : DEFAULT_TIMEOUT_MS;
 		const timeoutMs = params.timeoutMs ?? defaultTimeout;
 
-		const guard = await prepareAiOutboundGuard({
+		const hasByokKey = Boolean(params.apiKey && params.apiKey.trim().length > 0);
+		const guard = await this.prepareGuardFn({
 			organizationId: params.organizationId,
 			userId: params.userId,
 			provider: params.provider ?? rfProviderKind ?? undefined,
@@ -248,9 +269,15 @@ export class AgentRouterClient {
 			baseUrl: effectiveBaseUrl,
 			feature: params.feature,
 			privacyModeOverride: params.privacyMode,
-			isByok: params.isByok || Boolean(params.apiKey),
+			isByok: params.isByok || hasByokKey,
+			hasByokKey,
+			estimatedRequestedTokens: estimatePromptTokensForQuota(params.messages),
+			reserve: true,
 			knownPiiNames: params.knownPiiNames,
 		});
+		if (guard.isByok && !hasByokKey && !isAuthOptionalLocal) {
+			throw new AiByokKeyRequiredError();
+		}
 		const sanitizedMessages = sanitizeMessagesWithPrivacy(
 			params.messages,
 			guard.session,
@@ -260,6 +287,7 @@ export class AgentRouterClient {
 			messages: sanitizedMessages,
 		};
 
+		try {
 		for (let attempt = 0; attempt < attemptsLimit; attempt++) {
 			let key: string;
 			if (params.apiKey) {
@@ -324,7 +352,7 @@ export class AgentRouterClient {
 					const completionTokens =
 						data.usage?.completion_tokens ??
 						Math.ceil((data.choices?.[0]?.message?.content?.length ?? 0) / 4);
-					await recordAiUsage({
+					await this.recordUsageFn({
 						organizationId: guard.organizationId,
 						userId: guard.userId,
 						provider: guard.provider,
@@ -334,6 +362,7 @@ export class AgentRouterClient {
 						isByok: guard.isByok,
 						promptTokens,
 						completionTokens,
+						reservationId: guard.quota.reservationId,
 					});
 					return data;
 				}
@@ -395,7 +424,7 @@ export class AgentRouterClient {
 					const completionTokens =
 						data.usage?.completion_tokens ??
 						Math.ceil((data.choices?.[0]?.message?.content?.length ?? 0) / 4);
-					await recordAiUsage({
+					await this.recordUsageFn({
 						organizationId: guard.organizationId,
 						userId: guard.userId,
 						provider: guard.provider,
@@ -405,6 +434,7 @@ export class AgentRouterClient {
 						isByok: guard.isByok,
 						promptTokens,
 						completionTokens,
+						reservationId: guard.quota.reservationId,
 					});
 					return data;
 				}
@@ -483,8 +513,10 @@ export class AgentRouterClient {
 				clearTimeout(timer);
 				if (
 					err instanceof AgentRouterModelOverloadedError ||
+					err instanceof AiByokKeyRequiredError ||
 					err instanceof AiPrivacyBlockedError ||
 					err instanceof AiQuotaExceededError ||
+					err instanceof AiQuotaOrganizationRequiredError ||
 					isCircuitBreakerOpenError(err)
 				) {
 					throw err;
@@ -525,6 +557,10 @@ export class AgentRouterClient {
 		throw new Error(
 			`AgentRouter exhausted all keys (${attemptsLimit} attempts failed). Errors: [${errors.join("; ")}]`,
 		);
+		} catch (err: unknown) {
+			await this.releaseReservationFn(guard.organizationId, guard.quota.reservationId);
+			throw err;
+		}
 	}
 
 	async createStreamingChatCompletion(
@@ -577,7 +613,8 @@ export class AgentRouterClient {
 		const defaultTimeout = isFastModel ? DEFAULT_CHAIRSIDE_TIMEOUT_MS : DEFAULT_TIMEOUT_MS;
 		const timeoutMs = params.timeoutMs ?? defaultTimeout;
 
-		const guard = await prepareAiOutboundGuard({
+		const hasByokKey = Boolean(params.apiKey && params.apiKey.trim().length > 0);
+		const guard = await this.prepareGuardFn({
 			organizationId: params.organizationId,
 			userId: params.userId,
 			provider: params.provider ?? rfProviderKind ?? undefined,
@@ -585,9 +622,17 @@ export class AgentRouterClient {
 			baseUrl: effectiveBaseUrl,
 			feature: params.feature,
 			privacyModeOverride: params.privacyMode,
-			isByok: params.isByok || Boolean(params.apiKey),
+			isByok: params.isByok || hasByokKey,
+			hasByokKey,
+			estimatedRequestedTokens: estimatePromptTokensForQuota(params.messages),
+			reserve: true,
 			knownPiiNames: params.knownPiiNames,
 		});
+		if (guard.isByok && !hasByokKey && !isAuthOptionalLocal) {
+			const byokErr = new AiByokKeyRequiredError();
+			callbacks.onError?.(byokErr);
+			throw byokErr;
+		}
 		const sanitizedMessages = sanitizeMessagesWithPrivacy(
 			params.messages,
 			guard.session,
@@ -597,6 +642,7 @@ export class AgentRouterClient {
 			messages: sanitizedMessages,
 		};
 
+		try {
 		for (let attempt = 0; attempt < attemptsLimit; attempt++) {
 			let key: string;
 			if (params.apiKey) {
@@ -711,7 +757,7 @@ export class AgentRouterClient {
 						Math.ceil(
 							(fullResponse.choices?.[0]?.message?.content?.length ?? 0) / 4,
 						);
-					await recordAiUsage({
+					await this.recordUsageFn({
 						organizationId: guard.organizationId,
 						userId: guard.userId,
 						provider: guard.provider,
@@ -721,6 +767,7 @@ export class AgentRouterClient {
 						isByok: guard.isByok,
 						promptTokens,
 						completionTokens,
+						reservationId: guard.quota.reservationId,
 					});
 					callbacks.onComplete?.(fullResponse);
 					return fullResponse;
@@ -897,7 +944,7 @@ export class AgentRouterClient {
 					Math.ceil(
 						(fullResponse.choices?.[0]?.message?.content?.length ?? 0) / 4,
 					);
-				await recordAiUsage({
+				await this.recordUsageFn({
 					organizationId: guard.organizationId,
 					userId: guard.userId,
 					provider: guard.provider,
@@ -907,6 +954,7 @@ export class AgentRouterClient {
 					isByok: guard.isByok,
 					promptTokens,
 					completionTokens,
+					reservationId: guard.quota.reservationId,
 				});
 				callbacks.onComplete?.(fullResponse);
 				return fullResponse;
@@ -914,11 +962,19 @@ export class AgentRouterClient {
 				clearTimeout(timer);
 				if (
 					err instanceof AgentRouterModelOverloadedError ||
+					err instanceof AiByokKeyRequiredError ||
 					err instanceof AiPrivacyBlockedError ||
 					err instanceof AiQuotaExceededError ||
+					err instanceof AiQuotaOrganizationRequiredError ||
 					isCircuitBreakerOpenError(err)
 				) {
-					if (isCircuitBreakerOpenError(err)) {
+					if (
+						isCircuitBreakerOpenError(err) ||
+						err instanceof AiByokKeyRequiredError ||
+						err instanceof AiPrivacyBlockedError ||
+						err instanceof AiQuotaExceededError ||
+						err instanceof AiQuotaOrganizationRequiredError
+					) {
 						callbacks.onError?.(err);
 					}
 					throw err;
@@ -961,5 +1017,9 @@ export class AgentRouterClient {
 		);
 		callbacks.onError?.(aggregatedError);
 		throw aggregatedError;
+		} catch (err: unknown) {
+			await this.releaseReservationFn(guard.organizationId, guard.quota.reservationId);
+			throw err;
+		}
 	}
 }

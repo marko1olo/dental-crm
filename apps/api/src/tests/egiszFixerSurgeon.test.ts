@@ -26,7 +26,7 @@ import { registerStatusRoutes } from "../routes/odontogram/statusRoutes.js";
 import registerPayrollRoutes from "../routes/payroll.js";
 import { registerClinicWorkflowsRoutes } from "../routes/clinicWorkflows.js";
 import { resetAuthSecretCacheForTests } from "../security/authSecret.js";
-import { CLINIC_TOKEN_HEADER } from "../security/identity.js";
+import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../security/identity.js";
 import { signToken } from "../utils/cryptoHelper.js";
 import { db } from "../db/client.js";
 import { egiszOutbox, organizations, patients, users, visits } from "../db/schema.js";
@@ -40,9 +40,11 @@ describe("egiszFixerSurgeon — EGISZ & N3.Health Fixes & Invariants", () => {
 	let app: FastifyInstance;
 	let clinicTokenMine: string;
 	let clinicTokenAlien: string;
+	let staffTokenAdminMine: string;
 
 	const testPatientId = "33333333-0000-4000-8000-000000000001";
 	const testDoctorId = "44444444-0000-4000-8000-000000000001";
+	const testAdminId = "44444444-0000-4000-8000-000000000002";
 	const testVisitId = "55555555-0000-4000-8000-000000000001";
 	const testDocId = "66666666-0000-4000-8000-000000000001";
 
@@ -119,6 +121,11 @@ describe("egiszFixerSurgeon — EGISZ & N3.Health Fixes & Invariants", () => {
 
 		clinicTokenMine = signToken({ organizationId: ORG_ID_MINE }, TEST_SECRET, 3600);
 		clinicTokenAlien = signToken({ organizationId: ORG_ID_ALIEN }, TEST_SECRET, 3600);
+		staffTokenAdminMine = signToken(
+			{ organizationId: ORG_ID_MINE, userId: testAdminId, role: "admin" },
+			TEST_SECRET,
+			3600,
+		);
 
 		app = Fastify({ logger: false });
 		await registerEgiszRoutes(app);
@@ -134,13 +141,22 @@ describe("egiszFixerSurgeon — EGISZ & N3.Health Fixes & Invariants", () => {
 				{ id: ORG_ID_ALIEN, name: "Fixer Clinic Alien" },
 			]).onConflictDoNothing();
 
-			await db.insert(users).values({
-				id: testDoctorId,
-				organizationId: ORG_ID_MINE,
-				fullName: "Барабаш С.В.",
-				role: "doctor",
-				email: "doctor.fixer@clinic.local",
-			}).onConflictDoNothing();
+			await db.insert(users).values([
+				{
+					id: testDoctorId,
+					organizationId: ORG_ID_MINE,
+					fullName: "Барабаш С.В.",
+					role: "doctor",
+					email: "doctor.fixer@clinic.local",
+				},
+				{
+					id: testAdminId,
+					organizationId: ORG_ID_MINE,
+					fullName: "Администратор ЗП Тест",
+					role: "admin",
+					email: "admin.fixer@clinic.local",
+				},
+			]).onConflictDoNothing();
 
 			await db.insert(patients).values({
 				id: testPatientId,
@@ -483,6 +499,7 @@ describe("egiszFixerSurgeon — EGISZ & N3.Health Fixes & Invariants", () => {
 			const res = await inject("POST", "/api/doctor/settlement-period/reopen", {
 				token: clinicTokenMine,
 				extraHeaders: {
+					[STAFF_TOKEN_HEADER]: staffTokenAdminMine,
 					"idempotency-key": "not-a-valid-uuid",
 				},
 				body: {

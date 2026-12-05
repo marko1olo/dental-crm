@@ -416,14 +416,25 @@ describe("PG18 RLS Read/Write Contexts, Route Factories & Unified Auth Perimeter
 		const unauth = await app.inject({ method: "GET", url: "/test/patients" });
 		assert.equal(unauth.statusCode, 401);
 
-		// Marketer lacks patients.read -> 403 fail-closed
-		const marketerRes = await app.inject({
+		// Marketer has patients.read, but lacks patients.write -> 403 fail-closed on mutation
+		const marketerReadRes = await app.inject({
 			method: "GET",
 			url: "/test/patients",
 			headers: { "x-dente-staff-token": marketerToken },
 		});
-		assert.equal(marketerRes.statusCode, 403, marketerRes.body);
-		assert.equal(marketerRes.json().error, "PermissionDenied");
+		assert.equal(marketerReadRes.statusCode, 200, marketerReadRes.body);
+
+		const marketerWriteRes = await app.inject({
+			method: "POST",
+			url: "/test/patients",
+			headers: {
+				"x-dente-staff-token": marketerToken,
+				"idempotency-key": crypto.randomUUID(),
+			},
+			payload: { fullName: "Запрещённый пациент" },
+		});
+		assert.equal(marketerWriteRes.statusCode, 403, marketerWriteRes.body);
+		assert.equal(marketerWriteRes.json().error, "PermissionDenied");
 
 		// Doctor succeeds and populates BoundedTtlMap session cache
 		invalidateStaffSessionCache();

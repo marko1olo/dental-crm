@@ -30,6 +30,7 @@ import {
 import { repairMojibakeText } from "../../../text/repairMojibake.js";
 import { getDocumentsByPatientId } from "../../../db/documentQuery.js";
 import {
+	isRetailOrNonMedicalPayment,
 	paymentIdsForTaxDocument,
 	receiptKeysForTaxDocument,
 	taxDocumentDuplicateSensitive,
@@ -607,6 +608,7 @@ export function buildKnd1151156Xml(
 	let code2Kopecks = 0;
 
 	for (const p of scopedPayments) {
+		if (isRetailOrNonMedicalPayment(p)) continue;
 		const pAny = p as ExtendedTaxPayment;
 
 		const rawAmountKop = typeof pAny.amountKopecks === "bigint"

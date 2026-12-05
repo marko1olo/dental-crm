@@ -196,6 +196,18 @@ const RF_OR_LOCAL_PROVIDER_IDS = new Set<string>([
 	"rf_custom",
 ]);
 
+const ALLOWED_RF_PROVIDER_HOSTS: readonly string[] = [
+	"llm.api.cloud.yandex.net",
+	"iam.api.cloud.yandex.net",
+	"stt.api.cloud.yandex.net",
+	"tts.api.cloud.yandex.net",
+	"gigachat.devices.sberbank.ru",
+	"ngw.devices.sberbank.ru",
+	"smartspeech.sber.ru",
+	"salute.sber.ru",
+	"salutespeech.sber.ru",
+];
+
 function isRfOrLocalUrl(rawUrl: string): boolean {
 	try {
 		const parsed = new URL(rawUrl);
@@ -207,14 +219,13 @@ function isRfOrLocalUrl(rawUrl: string): boolean {
 			host.startsWith("10.") ||
 			host.startsWith("192.168.") ||
 			/^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
-			host.endsWith(".local") ||
-			host.endsWith(".ru") ||
-			host.endsWith(".su") ||
-			host.endsWith(".xn--p1ai")
+			host.endsWith(".local")
 		) {
 			return true;
 		}
-		return false;
+		return ALLOWED_RF_PROVIDER_HOSTS.some(
+			(allowed) => host === allowed || host.endsWith(`.${allowed}`),
+		);
 	} catch {
 		return false;
 	}

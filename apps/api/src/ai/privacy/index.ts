@@ -16,12 +16,15 @@ export {
 	type ResolvedAiPrivacyPolicy,
 } from "./aiPrivacyFirewall.js";
 export {
+	AiByokKeyRequiredError,
 	AiQuotaExceededError,
+	AiQuotaOrganizationRequiredError,
 	assertAiQuotaAvailable,
 	estimateAiCostKopecks,
 	inferProviderTargetForPrivacy,
 	prepareAiOutboundGuard,
 	recordAiUsage,
+	releaseAiQuotaReservation,
 	type AiQuotaCheckResult,
 	type PreparedAiOutboundGuard,
 	type RecordAiUsageInput,

@@ -23,7 +23,7 @@ import type {
 	MigrationTargetField,
 } from "@dental/shared";
 import { and, eq, inArray } from "drizzle-orm";
-import { type TenantDb, withTenantCtx, withTenantReadCtx } from "../db/rls.js";
+import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import { migrationBundles, migrationRuns } from "../db/schema.js";
 import { getMigrationBundleDetail } from "./bundleEngine.js";
 import { toRunEntityKind } from "./bundleDependencyGraph.js";
@@ -222,7 +222,7 @@ export async function probeMigrationBundle(input: {
 		clarificationSession: clarificationResult.state,
 	};
 
-	await withTenantCtx(input.organizationId, async (tx) => {
+	await withTenantWriteCtx(input.organizationId, async (tx) => {
 		await tx
 			.update(migrationBundles)
 			.set({
@@ -387,7 +387,7 @@ export async function clarifyMigrationBundle(input: {
 
 	return input.tx
 		? runClarifyTx(input.tx)
-		: withTenantCtx(input.organizationId, runClarifyTx);
+		: withTenantWriteCtx(input.organizationId, runClarifyTx);
 }
 
 export async function updateBundleExpertSpec(input: {
@@ -469,5 +469,5 @@ export async function updateBundleExpertSpec(input: {
 
 	return input.tx
 		? runSpecTx(input.tx)
-		: withTenantCtx(input.organizationId, runSpecTx);
+		: withTenantWriteCtx(input.organizationId, runSpecTx);
 }

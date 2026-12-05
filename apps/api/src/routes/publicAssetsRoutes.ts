@@ -14,7 +14,6 @@ const ASSET_PARAMS_SCHEMA = z
 
 const ALLOWED_ASSET_EXTENSIONS = new Set([
 	".json",
-	".onnx",
 	".dcm",
 	".png",
 	".jpg",
@@ -25,7 +24,6 @@ const ALLOWED_ASSET_EXTENSIONS = new Set([
 
 const MIME_BY_EXTENSION: Readonly<Record<string, string>> = {
 	".json": "application/json; charset=utf-8",
-	".onnx": "application/octet-stream",
 	".dcm": "application/dicom",
 	".png": "image/png",
 	".jpg": "image/jpeg",
@@ -36,7 +34,6 @@ const MIME_BY_EXTENSION: Readonly<Record<string, string>> = {
 
 const CACHE_CONTROL_BY_EXTENSION: Readonly<Record<string, string>> = {
 	".json": "public, max-age=300",
-	".onnx": "public, max-age=86400",
 	".dcm": "public, max-age=86400",
 	".stl": "public, max-age=86400",
 	".bin": "public, max-age=86400",
@@ -188,6 +185,14 @@ function validateRelativeAssetPath(rawWildcard: string):
 
 	const fileName = segments[segments.length - 1] ?? "";
 	const ext = path.extname(fileName).toLowerCase();
+	if (ext === ".onnx") {
+		return {
+			ok: false,
+			status: 403,
+			error: "ModelWeightsLicenseBlocked",
+			message: "Публичная раздача ONNX-моделей закрыта до перехода на Apache-2.0.",
+		};
+	}
 	if (!ext || !ALLOWED_ASSET_EXTENSIONS.has(ext)) {
 		return {
 			ok: false,

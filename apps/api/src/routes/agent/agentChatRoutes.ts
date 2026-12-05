@@ -10,6 +10,12 @@ import { defineStreamRoute } from "../../core/routeFactories.js";
 import { getRequestIdentity } from "../../security/identity.js";
 import type { TenantDb } from "../../db/client.js";
 import { runAgentHarness, type AgentHarnessEvent } from "../../ai/agentHarness.js";
+import {
+	AiByokKeyRequiredError,
+	AiPrivacyBlockedError,
+	AiQuotaExceededError,
+	AiQuotaOrganizationRequiredError,
+} from "../../ai/privacy/index.js";
 import type { GranularAgentPermissions } from "../../ai/harness/harnessTypes.js";
 import type { AgentRuntimeMode } from "../../ai/dentalTools.js";
 import type { AgentRouterChatMessage } from "../../ai/agentRouterClient.js";
@@ -810,6 +816,17 @@ export async function registerAgentChatRoutes(
 					tokenUsage: result.tokenUsage,
 				});
 			} catch (err: unknown) {
+				if (
+					err instanceof AiByokKeyRequiredError ||
+					err instanceof AiQuotaExceededError ||
+					err instanceof AiQuotaOrganizationRequiredError ||
+					err instanceof AiPrivacyBlockedError
+				) {
+					return reply.code(err.statusCode).send({
+						error: err.code,
+						message: err.message,
+					});
+				}
 				const msg = err instanceof Error ? err.message : String(err);
 				return reply.code(500).send({
 					error: "AgentExecutionError",

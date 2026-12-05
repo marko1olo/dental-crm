@@ -223,8 +223,44 @@ const ATOL_MEASURE_BY_TAG_2108: Record<number, string> = {
 };
 
 export function formatAtolJsonTask(receipt: Ffd12ReceiptPayload): Record<string, unknown> {
+	const opType = receipt.tag1054_operationType;
+	const atolType = receipt.isCorrection
+		? opType === 2
+			? "sellReturnCorrection"
+			: opType === 3
+				? "buyCorrection"
+				: opType === 4
+					? "buyReturnCorrection"
+					: "sellCorrection"
+		: opType === 2
+			? "sellReturn"
+			: opType === 3
+				? "buy"
+				: opType === 4
+					? "buyReturn"
+					: "sell";
+
+	const correctionMeta = receipt.isCorrection
+		? {
+				correctionType:
+					receipt.correctionDetails?.tag1173_correctionType === 1
+						? "instruction"
+						: "self",
+				...(receipt.correctionDetails?.tag1178_correctionDocDate
+					? { correctionBaseDate: receipt.correctionDetails.tag1178_correctionDocDate.replace(/-/g, ".") }
+					: {}),
+				...(receipt.correctionDetails?.tag1179_correctionDocNumber
+					? { correctionBaseNumber: receipt.correctionDetails.tag1179_correctionDocNumber }
+					: {}),
+				...(receipt.correctionDetails?.correctionDescription
+					? { correctionDescription: receipt.correctionDetails.correctionDescription }
+					: {}),
+			}
+		: {};
+
 	return {
-		type: receipt.tag1054_operationType === 2 ? "sellReturn" : "sell",
+		type: atolType,
+		...correctionMeta,
 		taxationType: ATOL_TAXATION_BY_TAG_1055[receipt.tag1055_taxationSystem] ?? "usnIncome",
 		operator: {
 			name: receipt.tag1021_cashierName,

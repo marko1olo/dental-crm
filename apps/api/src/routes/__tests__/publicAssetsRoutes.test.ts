@@ -21,7 +21,7 @@ describe("publicAssetsRoutes (/api/models/* and /api/radiology/*)", () => {
 		}
 	});
 
-	it("1. Streams models_manifest.json (200) and supports HTTP Range 206 on .onnx and .dcm files", async () => {
+	it("1. Streams models_manifest.json (200), .dcm/.jpg (200/206), and blocks .onnx weights (403 MINE-11)", async () => {
 		const app = Fastify();
 		appsToClose.push(app);
 		await registerPublicAssetsRoutes(app);
@@ -59,16 +59,15 @@ describe("publicAssetsRoutes (/api/models/* and /api/radiology/*)", () => {
 		assert.equal(Number(dcmRangeRes.headers["content-length"]), 132);
 		assert.equal(dcmRangeRes.rawPayload.subarray(128, 132).toString("ascii"), "DICM");
 
-		// Stream ONNX model with Range 206
-		const onnxRangeRes = await app.inject({
+		// Block public ONNX model distribution pending Apache-2.0 replacement (MINE-11)
+		const onnxBlockedRes = await app.inject({
 			method: "GET",
 			url: "/api/models/opg/liodon_best.onnx",
 			headers: { range: "bytes=0-63" },
 		});
-		assert.equal(onnxRangeRes.statusCode, 206);
-		assert.equal(onnxRangeRes.headers["content-type"], "application/octet-stream");
-		assert.equal(Number(onnxRangeRes.headers["content-length"]), 64);
-		assert.equal(onnxRangeRes.rawPayload.length, 64);
+		assert.equal(onnxBlockedRes.statusCode, 403);
+		const onnxBlockedJson = JSON.parse(onnxBlockedRes.body) as { error?: string };
+		assert.equal(onnxBlockedJson.error, "ModelWeightsLicenseBlocked");
 
 		// Stream demo_cbct nested frame and JPG radiograph
 		const cbctFrameRes = await app.inject({

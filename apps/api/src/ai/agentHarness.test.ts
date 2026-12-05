@@ -136,7 +136,7 @@ test("1. runAgentHarness: Direct final answer without tool calls", async () => {
 test("2. runAgentHarness: ReAct Loop executes tool and returns final answer", async () => {
 	const events: AgentHarnessEvent[] = [];
 	const mockClient = createMockClient([
-		// Turn 1: Model calls calculate_anesthesia
+		// Turn 1: Model calls check_somatic_risks_and_contraindications
 		{
 			id: "resp-1",
 			object: "chat.completion",
@@ -153,22 +153,24 @@ test("2. runAgentHarness: ReAct Loop executes tool and returns final answer", as
 								id: "call-1",
 								type: "function",
 								function: {
-									name: "calculate_anesthesia",
+									name: "check_somatic_risks_and_contraindications",
 									arguments: JSON.stringify({
-										patientWeightKg: 70,
-										plannedCarpules: 2,
+										conditions: ["Остеопороз"],
+										medications: [],
+										allergies: [],
+										plannedIntervention: "routine_therapy",
 									}),
 								},
 							},
 						],
 						reasoning_content:
-							"Нужно рассчитать предельную дозу по формуле СтАР.",
+							"Нужно проверить соматические риски пациента перед лечением.",
 					},
 					finish_reason: "tool_calls",
 				},
 			],
 		},
-		// Turn 2: Model reflects on tool result and delivers final diagnosis
+		// Turn 2: Model reflects on tool result and delivers final answer
 		{
 			id: "resp-2",
 			object: "chat.completion",
@@ -180,7 +182,7 @@ test("2. runAgentHarness: ReAct Loop executes tool and returns final answer", as
 					message: {
 						role: "assistant",
 						content:
-							"Безопасная доза: максимум 7 карпул артикаина. Запланированные 2 карпулы безопасны к введению.",
+							"Соматический скрининг выполнен: критических противопоказаний к терапии не выявлено.",
 					},
 					finish_reason: "stop",
 				},
@@ -189,7 +191,7 @@ test("2. runAgentHarness: ReAct Loop executes tool and returns final answer", as
 	]);
 
 	const result = await runAgentHarness({
-		messages: [{ role: "user", content: "Пациент 70 кг, можно 2 карпулы?" }],
+		messages: [{ role: "user", content: "Проверь соматику перед лечением" }],
 		context: dummyContext,
 		client: mockClient,
 		onEvent: (e) => {
@@ -199,12 +201,12 @@ test("2. runAgentHarness: ReAct Loop executes tool and returns final answer", as
 
 	assert.equal(result.iterations, 2, "Must complete in 2 ReAct iterations");
 	assert.equal(result.toolCalls.length, 1, "Must record 1 tool execution");
-	assert.equal(result.toolCalls[0]?.tool, "calculate_anesthesia");
+	assert.equal(result.toolCalls[0]?.tool, "check_somatic_risks_and_contraindications");
 	assert.equal(
 		(result.toolCalls[0]?.result as { safeToProceed: boolean })?.safeToProceed,
 		true,
 	);
-	assert.ok(result.text.includes("Безопасная доза"));
+	assert.ok(result.text.includes("Соматический скрининг выполнен"));
 
 	// Event flow check
 	const toolStart = events.find((e) => e.type === "tool_start");

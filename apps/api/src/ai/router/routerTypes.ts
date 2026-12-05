@@ -159,11 +159,34 @@ export interface AgentRouterStreamCallbacks {
 	onError?: (error: Error) => void;
 }
 
+import type {
+	PreparedAiOutboundGuard,
+	RecordAiUsageInput,
+} from "../privacy/aiQuotaService.js";
+
+export interface AgentRouterOutboundGuardInput {
+	readonly organizationId?: string | null | undefined;
+	readonly userId?: string | null | undefined;
+	readonly provider?: string | undefined;
+	readonly model?: string | undefined;
+	readonly baseUrl?: string | undefined;
+	readonly feature?: string | undefined;
+	readonly privacyModeOverride?: "disabled" | "rf_only" | "anonymized_cloud" | undefined;
+	readonly isByok?: boolean | undefined;
+	readonly hasByokKey?: boolean | undefined;
+	readonly estimatedRequestedTokens?: number | undefined;
+	readonly reserve?: boolean | undefined;
+	readonly knownPiiNames?: readonly (string | null | undefined)[] | undefined;
+}
+
 export interface AgentRouterClientConfig {
 	baseUrl?: string;
 	defaultModel?: string;
 	apiKeys?: string[];
 	fetchFn?: typeof fetch;
+	prepareGuard?: ((input: AgentRouterOutboundGuardInput) => Promise<PreparedAiOutboundGuard>) | undefined;
+	recordUsage?: ((input: RecordAiUsageInput) => Promise<void>) | undefined;
+	releaseReservation?: ((organizationId: string | null | undefined, reservationId: string | undefined) => Promise<void>) | undefined;
 }
 
 export interface KeyHealthInfo {

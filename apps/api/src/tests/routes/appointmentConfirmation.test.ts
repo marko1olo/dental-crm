@@ -347,8 +347,26 @@ describe("страница подтверждения приёма", () => {
 		);
 		assert.ok(links);
 
-		const response = await app.inject({
+		const previewResponse = await app.inject({
 			method: "GET",
+			url: pathOf(links.confirmLink),
+		});
+		assert.equal(previewResponse.statusCode, 200, previewResponse.body.slice(0, 300));
+		assert.ok(previewResponse.headers["content-type"]?.includes("text/html"));
+		assert.ok(previewResponse.body.includes('method="POST"'));
+		assert.ok(previewResponse.body.includes("Клиника на Ленина"));
+		assert.ok(previewResponse.body.includes('name="robots" content="noindex'));
+
+		const [beforePostRow] = await withFixtureTenant(ORG_ID, async () =>
+			db
+				.select({ status: appointments.status })
+				.from(appointments)
+				.where(eq(appointments.id, APPOINTMENT_ID)),
+		);
+		assert.equal(beforePostRow?.status, "planned", "GET /api/p/:code must not mutate appointment status");
+
+		const response = await app.inject({
+			method: "POST",
 			url: pathOf(links.confirmLink),
 		});
 		assert.equal(response.statusCode, 200, response.body.slice(0, 300));
@@ -387,7 +405,7 @@ describe("страница подтверждения приёма", () => {
 		);
 		assert.ok(links);
 		const response = await app.inject({
-			method: "GET",
+			method: "POST",
 			url: pathOf(links.confirmLink),
 		});
 		assert.equal(response.statusCode, 200, response.body.slice(0, 200));
@@ -545,7 +563,7 @@ describe("страница подтверждения приёма", () => {
 		);
 		assert.ok(links);
 		const response = await app.inject({
-			method: "GET",
+			method: "POST",
 			url: pathOf(links.cancelLink),
 		});
 		assert.equal(response.statusCode, 200, response.body.slice(0, 300));
@@ -609,7 +627,7 @@ describe("страница подтверждения приёма", () => {
 		);
 		assert.ok(links);
 		const response = await app.inject({
-			method: "GET",
+			method: "POST",
 			url: pathOf(links.cancelLink),
 		});
 		assert.equal(response.statusCode, 200, response.body.slice(0, 200));
@@ -642,7 +660,7 @@ describe("страница подтверждения приёма", () => {
 		assert.ok(links.rescheduleLink, "ссылка на перенос должна быть выдана");
 
 		const response = await app.inject({
-			method: "GET",
+			method: "POST",
 			url: pathOf(links.rescheduleLink),
 		});
 		assert.equal(response.statusCode, 200, response.body.slice(0, 200));

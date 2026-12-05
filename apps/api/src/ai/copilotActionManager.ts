@@ -6,7 +6,7 @@
 
 import { and, eq } from "drizzle-orm";
 import { executeDentalTool, type DentalToolContext } from "./dentalTools.js";
-import { withTenantCtx, type TenantDb } from "../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../db/rls.js";
 import { copilotPendingActions } from "../db/schema/copilot.js";
 import { BoundedStringSet, BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import { aiLogger } from "./aiLogger.js";
@@ -96,7 +96,7 @@ export class CopilotActionManager {
 		if (meta?.organizationId) {
 			const orgId = meta.organizationId;
 			const expiresAt = new Date(action.createdAt + COPILOT_ACTION_TTL_MS);
-			const persistPromise = withTenantCtx(orgId, async (tx) => {
+			const persistPromise = withTenantWriteCtx(orgId, async (tx) => {
 				await tx
 					.insert(copilotPendingActions)
 					.values({
@@ -162,7 +162,7 @@ export class CopilotActionManager {
 		if (!organizationId) return undefined;
 
 		try {
-			const rows = await withTenantCtx(organizationId, async (tx) => {
+			const rows = await withTenantReadCtx(organizationId, async (tx) => {
 				return tx
 					.select()
 					.from(copilotPendingActions)
@@ -231,7 +231,7 @@ export class CopilotActionManager {
 			// Атомарный SQL CAS: UPDATE copilot_pending_actions SET status = 'confirmed' WHERE id = ${callId} AND status = 'pending' RETURNING id
 			if (ctx.organizationId) {
 				try {
-					let updatedRows = await withTenantCtx(ctx.organizationId, async (tx) => {
+					let updatedRows = await withTenantWriteCtx(ctx.organizationId, async (tx) => {
 						return tx
 							.update(copilotPendingActions)
 							.set({
@@ -252,7 +252,7 @@ export class CopilotActionManager {
 					// Fallback если экшен был зарегистрирован только в памяти и еще не сброшен в БД
 					if ((!updatedRows || updatedRows.length === 0) && cachedSnapshot) {
 						const expiresAt = new Date(cachedSnapshot.createdAt + COPILOT_ACTION_TTL_MS);
-						updatedRows = await withTenantCtx(ctx.organizationId, async (tx) => {
+						updatedRows = await withTenantWriteCtx(ctx.organizationId, async (tx) => {
 							const inserted = await tx
 								.insert(copilotPendingActions)
 								.values({
@@ -428,7 +428,7 @@ export class CopilotActionManager {
 		// If organizationId or action.organizationId is available, update DB
 		const orgId = organizationId ?? action?.organizationId;
 		if (orgId) {
-			withTenantCtx(orgId, async (tx) => {
+			withTenantWriteCtx(orgId, async (tx) => {
 				await tx
 					.update(copilotPendingActions)
 					.set({
@@ -471,7 +471,7 @@ export class CopilotActionManager {
 		const orgId = organizationId ?? action?.organizationId;
 		if (orgId) {
 			try {
-				await withTenantCtx(orgId, async (tx) => {
+				await withTenantWriteCtx(orgId, async (tx) => {
 					await tx
 						.update(copilotPendingActions)
 						.set({

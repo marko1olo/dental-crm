@@ -239,14 +239,15 @@ export async function handleShtrihCall(
 	}
 
 	if (toolName === "fiscal_sale") {
-		const totalRub = Number(args.totalRub ?? 0);
-		if (!Number.isFinite(totalRub) || totalRub < 0) {
+		const rawTotalKopecks = args.totalKopecks;
+		const totalKopecks =
+			typeof rawTotalKopecks === "number" ? rawTotalKopecks : Number(rawTotalKopecks);
+		if (!Number.isFinite(totalKopecks) || totalKopecks < 0 || !Number.isInteger(totalKopecks)) {
 			return {
 				success: false,
-				error: "Ошибка валидации Штрих-М: totalRub должен быть неотрицательным числом.",
+				error: "Ошибка валидации Штрих-М: totalKopecks должен быть целым неотрицательным числом копеек.",
 			};
 		}
-		const totalKopecks = rublesToKopecks(totalRub);
 		const resolvedPatientId =
 			typeof args.patientId === "string" && args.patientId.trim()
 				? args.patientId.trim()
@@ -305,7 +306,7 @@ export async function handleShtrihCall(
 			data: {
 				fiscalReceiptNum: printResult.fiscalDocumentNumber,
 				fiscalSign: printResult.fiscalSign,
-				totalRub,
+				totalKopecks,
 				status: "printed",
 			},
 		};

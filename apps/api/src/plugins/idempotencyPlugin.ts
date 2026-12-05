@@ -90,6 +90,7 @@ export const DEFAULT_IDEMPOTENCY_EXEMPT_PATHS: RegExp[] = [
 	/^\/api\/portal\/kiosk\/checkin$/,
 	/^\/api\/(?:v1\/public\/budgets|portal\/budget)\/[^/]+\/(?:verify(?:-pin)?|view)$/,
 	/^\/api\/public\/consents\/sign$/,
+	/^\/api\/p\/[^/]+$/,
 	/^\/(?:api\/)?(?:health|ping)$/,
 	/^\/api\/telephony(?:\/.*)?\/webhook$/,
 	/^\/api\/(?:v1\/webhooks\/whatsapp|whatsapp\/webhook)$/,
@@ -110,6 +111,7 @@ export const DEFAULT_IDEMPOTENCY_EXEMPT_PATHS: RegExp[] = [
 	/^\/api\/billing\/sbp\/webhook$/,
 	/^\/api\/fiscal\/validate$/,
 	/^\/api\/supply\/edo\/upd\/parse$/,
+	/^\/api\/ortho\/courses\/[^/]+\/terminate-zozpp\/preview$/,
 	/^\/api\/settings\/v2\/test-connection\/[^/]+$/,
 	/^\/api\/sync\/(?:gateway|push|pull|mesh\/exchange)$/,
 ];

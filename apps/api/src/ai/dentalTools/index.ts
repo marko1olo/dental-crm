@@ -4,7 +4,6 @@
  */
 
 import {
-	calculateAnesthesiaTool,
 	chairsideEmergencyTool,
 	checkSomaticRisksTool,
 	compareDentalMaterialsTool,
@@ -62,7 +61,6 @@ export const dentalToolsRegistry: readonly AnyDentalToolEntry[] = [
 	// Когнитивное планирование и многошаговый трекинг (везде)
 	manageTaskPlanTool,
 	// Клинический уровень (везде)
-	calculateAnesthesiaTool,
 	checkSomaticRisksTool,
 	getPatientEmrTool,
 	searchServicesTool,
@@ -126,7 +124,6 @@ const TOOL_DOMAIN_MAP: Record<string, readonly string[]> = {
 		"print_document",
 	],
 	pharma: [
-		"calculate_anesthesia",
 		"check_somatic_risks_and_contraindications",
 		"chairside_emergency_rescue",
 		"get_patient_emr_and_odontogram",
@@ -287,13 +284,6 @@ export function normalizeToolName(toolName: string): string {
 		case "open_xray_viewer":
 		case "launchViewer":
 			return "launch_workstation_app";
-		case "calculate_anesthesia":
-		case "calculate_anesthesia_dosage":
-		case "calculateAnesthesia":
-		case "crmPharmacologyTools.registerAnesthesia":
-		case "crmPharmacologyTools.calculateAnesthesia":
-		case "registerAnesthesia":
-			return "calculate_anesthesia";
 		case "capture_screen":
 			return "capture_workstation_screen";
 		case "search_files":
@@ -515,8 +505,6 @@ export function getToolDescriptionRu(toolName: string): string {
 			return "Захват снимка экрана или датчика визиографа";
 		case "call_local_mcp_tool":
 			return "Вызов оборудования через локальный аппаратный мост";
-		case "calculate_anesthesia":
-			return "Расчёт безопасной дозировки анестетика";
 		case "check_somatic_risks":
 		case "check_somatic_risks_and_contraindications":
 			return "Скрининг соматических противопоказаний";

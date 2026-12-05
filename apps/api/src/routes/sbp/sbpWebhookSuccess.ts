@@ -249,24 +249,30 @@ export async function handleSbpWebhookSuccess(params: {
 			],
 		});
 
-		await tx.insert(fiscalReceiptQueue).values({
-			organizationId: orgId,
-			paymentId: settledPayment.id,
-			visitId: targetVisitId ?? undefined,
-			receiptType: "income",
-			status: "pending_print",
-			payloadJson: {
-				...ffdPayload,
-				clientMutationId: mutationId,
-				invoiceId: targetInvoiceId || null,
+		await tx
+			.insert(fiscalReceiptQueue)
+			.values({
+				organizationId: orgId,
 				paymentId: settledPayment.id,
-				operationId,
-				amountRub,
-				amountKopecks: targetAmountKopecks,
-				source: "sbp_webhook",
-			},
-			retryCount: 0,
-		});
+				visitId: targetVisitId ?? undefined,
+				clientMutationId: mutationId,
+				receiptType: "income",
+				status: "pending_print",
+				payloadJson: {
+					...ffdPayload,
+					clientMutationId: mutationId,
+					invoiceId: targetInvoiceId || null,
+					paymentId: settledPayment.id,
+					operationId,
+					amountRub,
+					amountKopecks: targetAmountKopecks,
+					source: "sbp_webhook",
+				},
+				retryCount: 0,
+			})
+			.onConflictDoNothing({
+				target: [fiscalReceiptQueue.organizationId, fiscalReceiptQueue.clientMutationId],
+			});
 	}
 
 	return {

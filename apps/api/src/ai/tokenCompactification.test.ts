@@ -71,7 +71,7 @@ describe("1. Token Counter — BPE Эвристики и Учет Метадан
 			id: "call_abc123",
 			type: "function",
 			function: {
-				name: "calculate_anesthesia",
+				name: "check_somatic_risks",
 				arguments: JSON.stringify({ patientWeightKg: 70, hasCardioRisk: false }),
 			},
 		};

@@ -177,6 +177,7 @@ export async function handleFiscalPrescriptionCorrection(
 			.insert(fiscalReceiptQueue)
 			.values({
 				organizationId: orgId,
+				clientMutationId,
 				receiptType: "correction",
 				status: "pending_print",
 				payloadJson: {

@@ -12,13 +12,11 @@
 import assert from "node:assert/strict";
 import test, { describe } from "node:test";
 import {
-	calculateAnesthesiaTool,
 	chairsideEmergencyTool,
 	checkSomaticRisksTool,
 	compareDentalMaterialsTool,
 	generateClinicalProtocolTool,
 	generateClinicalProtocolEntryTool,
-	handleCalculateAnesthesia,
 	handleChairsideEmergency,
 	handleCheckSomaticRisks,
 	handleCompareDentalMaterials,
@@ -32,93 +30,6 @@ import {
 const TEST_ORG_ID = "11111111-1111-1111-1111-111111111111";
 
 describe("Dental Tool Arsenal — Клинические калькуляторы и расчеты", () => {
-	test("calculate_anesthesia: масса 40 кг (подросток/астеник) без кардио-рисков", async () => {
-		const res = await handleCalculateAnesthesia(
-			{
-				patientWeightKg: 40,
-				anestheticType: "auto",
-				hasCardiovascularRisk: false,
-				plannedCarpules: 1,
-			},
-			{ organizationId: TEST_ORG_ID },
-		);
-
-		// 40 кг * 7.0 мг/кг = 280 мг. В 1 карпуле 68 мг -> 280 / 68 = 4 карпулы
-		assert.strictEqual(res.maxDoseMg, 280);
-		assert.strictEqual(res.maxCarpulesByAnesthetic, 4);
-		assert.strictEqual(res.absoluteMaxCarpules, 4);
-		assert.strictEqual(res.recommendedCarpules, 1);
-		assert.strictEqual(res.isCardiovascularRisk, false);
-		assert.strictEqual(res.safeToProceed, true);
-	});
-
-	test("calculate_anesthesia: масса 70 кг (стандартный взрослый)", async () => {
-		const res = await handleCalculateAnesthesia(
-			{
-				patientWeightKg: 70,
-				anestheticType: "articaine_1_100000",
-				hasCardiovascularRisk: false,
-				plannedCarpules: 2,
-			},
-			{ organizationId: TEST_ORG_ID },
-		);
-
-		// 70 кг * 7.0 мг/кг = 490 мг. В карпуле 68 мг -> 490 / 68 = 7 карпул
-		assert.strictEqual(res.maxDoseMg, 490);
-		assert.strictEqual(res.absoluteMaxCarpules, 7);
-		assert.strictEqual(res.recommendedCarpules, 2);
-		assert.strictEqual(res.totalEpinephrineMcg, 34); // 2 карпулы по 17 мкг
-		assert.strictEqual(res.maxSafeEpinephrineMcg, 200);
-	});
-
-	test("calculate_anesthesia: масса 100 кг упирается в абсолютный потолок 500 мг", async () => {
-		const res = await handleCalculateAnesthesia(
-			{
-				patientWeightKg: 100,
-				anestheticType: "articaine_1_200000",
-				hasCardiovascularRisk: false,
-				plannedCarpules: 3,
-			},
-			{ organizationId: TEST_ORG_ID },
-		);
-
-		// 100 кг * 7 = 700 мг, но абсолютный потолок взрослого = 500 мг! 500 / 68 = 7 карпул
-		assert.strictEqual(res.maxDoseMg, 500);
-		assert.strictEqual(res.absoluteMaxCarpules, 7);
-		assert.strictEqual(res.concentrationPercent, 4);
-		assert.strictEqual(res.epinephrineMcgPerCarpule, 8.5);
-	});
-
-	test("calculate_anesthesia: пациент с кардио-рисками (лимит адреналина 0.04 мг / автопереключение)", async () => {
-		// Автовыбор для кардио-пациента должен переключить на мепивакаин без адреналина
-		const autoRes = await handleCalculateAnesthesia(
-			{
-				patientWeightKg: 70,
-				anestheticType: "auto",
-				hasCardiovascularRisk: true,
-			},
-			{ organizationId: TEST_ORG_ID },
-		);
-		assert.strictEqual(autoRes.drugName, "Мепивакаин 3% без вазоконстриктора");
-		assert.strictEqual(autoRes.epinephrineMcgPerCarpule, 0);
-
-		// Ручной выбор 1:100 000 для кардио-пациента должен выдать строгое предостережение и лимит адреналина
-		const warnRes = await handleCalculateAnesthesia(
-			{
-				patientWeightKg: 70,
-				anestheticType: "articaine_1_100000",
-				hasCardiovascularRisk: true,
-				plannedCarpules: 4,
-			},
-			{ organizationId: TEST_ORG_ID },
-		);
-		assert.strictEqual(warnRes.maxSafeEpinephrineMcg, 40); // 0.04 мг
-		// Лимит по адреналину: 40 мкг / 17 мкг = 2 карпулы!
-		assert.strictEqual(warnRes.maxCarpulesByEpinephrine, 2);
-		assert.strictEqual(warnRes.absoluteMaxCarpules, 2);
-		assert.ok(warnRes.warnings.length > 0);
-		assert.ok(warnRes.warnings.some((w) => w.includes("сердечно-сосудистой")));
-	});
 
 	test("check_somatic_risks: антикоагулянты (варфарин/ксарелто) при экстракции", async () => {
 		const res = await handleCheckSomaticRisks(

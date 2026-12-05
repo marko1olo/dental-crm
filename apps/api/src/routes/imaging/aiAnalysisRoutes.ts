@@ -230,7 +230,7 @@ export async function registerAiAnalysisRoutes(app: FastifyInstance) {
 								toothCode: toothCode || undefined,
 							});
 							summary = analysis.summary;
-							report = `### Клиническое заключение ИИ по снимку\n\n${summary}`;
+							report = `### Вспомогательное визуальное описание области интереса\n\n${summary}`;
 							toothUpdates = analysis.toothUpdates;
 							attentionZones = analysis.attentionZones ?? [];
 							for (const u of analysis.toothUpdates) {
@@ -253,7 +253,7 @@ export async function registerAiAnalysisRoutes(app: FastifyInstance) {
 											code,
 											state,
 											diagnosisOrFinding:
-												state === "sound" ? "Норма" : `Выявлено изменение: ${state}`,
+												state === "sound" ? "Без визуальных особенностей" : `Зона визуального внимания: ${state}`,
 										});
 									}
 								}
@@ -479,7 +479,7 @@ export async function registerAiAnalysisRoutes(app: FastifyInstance) {
 			} catch (err: unknown) {
 				request.log.error(
 					{ err, studyId: id },
-					"[imaging] Ошибка анализа снимка или сохранения заключения ИИ",
+					"[imaging] Ошибка анализа снимка или сохранения визуального описания",
 				);
 				return reply.code(502).send({
 					ok: false,

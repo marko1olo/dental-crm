@@ -8,8 +8,7 @@
 import { clinicPublicLookupRequestSchema } from "@dental/shared";
 import type { FastifyInstance } from "fastify";
 import { defineStreamRoute } from "../core/routeFactories.js";
-import { buildClinicPublicLookup } from "../services/imports/smartImportsClinicLookup.js";
-import { parseSmartImportPayload } from "../services/imports/smartImportsReports.js";
+import { buildClinicPublicLookup } from "../services/clinicPublicLookupService.js";
 
 const CLINIC_LOOKUP_ROUTE_PATH = "/api/imports/smart/clinic-public-lookup";
 
@@ -32,12 +31,14 @@ export async function registerClinicPublicLookupRoutes(
 		},
 		handler: async ({ request, reply }) => {
 			try {
-				const parsed = parseSmartImportPayload(
-					clinicPublicLookupRequestSchema,
-					request.body,
-					"Поиск реквизитов не выполнен: передайте ИНН, ОГРН, КПП, название, адрес или лицензию клиники.",
-				);
-				if (!parsed.ok) return reply.code(400).send(parsed.response);
+				const parsed = clinicPublicLookupRequestSchema.safeParse(request.body);
+				if (!parsed.success) {
+					return reply.code(400).send({
+						error: "SmartImportValidationError",
+						message:
+							"Поиск реквизитов не выполнен: передайте ИНН, ОГРН, КПП, название, адрес или лицензию клиники.",
+					});
+				}
 				return await buildClinicPublicLookup(parsed.data);
 			} catch (error) {
 				request.log.error(error);

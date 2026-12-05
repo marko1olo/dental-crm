@@ -2,7 +2,7 @@ import { escapeHtml } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyBaseLogger, FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { definePublicRoute } from "../core/routeFactories.js";
-import { type TenantDb, onTenantTxCommit, withSavepoint, withTenantWriteCtx } from "../db/rls.js";
+import { type TenantDb, onTenantTxCommit, withSavepoint, withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import {
 	appointments,
@@ -41,9 +41,15 @@ function renderPage(
 	title: string,
 	message: string,
 	tone: "ok" | "warn" | "error",
+	confirmForm?: { readonly actionPath: string; readonly buttonLabel: string } | undefined,
 ): string {
 	const accent =
 		tone === "ok" ? "#0f766e" : tone === "warn" ? "#b45309" : "#b91c1c";
+	const formHtml = confirmForm
+		? `<form method="POST" action="${escapeHtml(confirmForm.actionPath)}" enctype="text/plain" style="margin-top: 20px;">
+<button type="submit" style="width: 100%; min-height: 48px; border: 0; border-radius: 12px; background: #0d9488; color: #fff; font-size: 16px; font-weight: 600; cursor: pointer;">${escapeHtml(confirmForm.buttonLabel)}</button>
+</form>`
+		: "";
 	return `<!doctype html>
 <html lang="ru">
 <head>
@@ -60,7 +66,7 @@ function renderPage(
   p { margin: 0; font-size: 16px; }
 </style>
 </head>
-<body><main><h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p></main></body>
+<body><main><h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p>${formHtml}</main></body>
 </html>`;
 }
 
@@ -70,11 +76,12 @@ function sendPage(
 	title: string,
 	message: string,
 	tone: "ok" | "warn" | "error",
+	confirmForm?: { readonly actionPath: string; readonly buttonLabel: string } | undefined,
 ) {
 	return reply
 		.code(statusCode)
 		.type("text/html; charset=utf-8")
-		.send(renderPage(title, message, tone));
+		.send(renderPage(title, message, tone, confirmForm));
 }
 
 async function clinicTitle(tx: TenantDb, organizationId: string): Promise<string> {
@@ -475,8 +482,184 @@ export async function registerPublicAppointmentActionRoutes(
 		);
 	};
 
+	const previewGetHandler = async (request: FastifyRequest, reply: FastifyReply) => {
+		if (isRateLimited(request.ip)) {
+			return sendPage(
+				reply,
+				429,
+				"Слишком много запросов",
+				"Попробуйте открыть ссылку через минуту.",
+				"warn",
+			);
+		}
+
+		const rawCode =
+			request.params &&
+			typeof request.params === "object" &&
+			"code" in request.params &&
+			typeof request.params.code === "string"
+				? request.params.code
+				: "";
+		const resolved = await resolveActionCode(rawCode);
+		if (!resolved || resolved.expired) {
+			return sendPage(
+				reply,
+				400,
+				"Ссылка недействительна",
+				"Срок действия ссылки истёк или она неполная. Позвоните в клинику, чтобы подтвердить или отменить приём.",
+				"error",
+			);
+		}
+
+		// Strictly read-only preview on GET so link-preview bots (Telegram/WhatsApp/SMS) never mutate appointment status.
+		const preview = await withTenantReadCtx<{
+			statusCode: number;
+			title: string;
+			message: string;
+			tone: "ok" | "warn" | "error";
+			confirmForm?: { readonly actionPath: string; readonly buttonLabel: string } | undefined;
+		}>(resolved.organizationId, async (tx) => {
+			const [appointment] = await tx
+				.select({
+					id: appointments.id,
+					status: appointments.status,
+					startsAt: appointments.startsAt,
+				})
+				.from(appointments)
+				.where(
+					and(
+						eq(appointments.id, resolved.appointmentId),
+						eq(appointments.organizationId, resolved.organizationId),
+					),
+				)
+				.limit(1);
+
+			const title = await clinicTitle(tx, resolved.organizationId);
+			if (!appointment) {
+				return {
+					statusCode: 404,
+					title,
+					message: "Запись не найдена. Возможно, её уже отменили. Позвоните в клинику.",
+					tone: "error",
+				};
+			}
+
+			const [clinic] = await tx
+				.select({ timezone: clinics.timezone })
+				.from(clinics)
+				.where(eq(clinics.organizationId, resolved.organizationId))
+				.limit(1);
+			const moment = formatAppointmentMoment(
+				appointment.startsAt,
+				clinic?.timezone ?? "Europe/Moscow",
+				request.log,
+			);
+
+			if (appointment.startsAt.getTime() < Date.now()) {
+				return {
+					statusCode: 409,
+					title,
+					message: `Приём ${moment} уже прошёл. Чтобы записаться снова, позвоните в клинику.`,
+					tone: "warn",
+				};
+			}
+
+			if (resolved.action === "confirm") {
+				if (appointment.status === "confirmed") {
+					return {
+						statusCode: 200,
+						title,
+						message: `Приём ${moment} уже подтверждён. Ждём вас.`,
+						tone: "ok",
+					};
+				}
+				if (appointment.status !== "planned") {
+					return {
+						statusCode: 409,
+						title,
+						message: `Приём ${moment} уже нельзя подтвердить: его статус изменила клиника. Позвоните нам.`,
+						tone: "warn",
+					};
+				}
+				return {
+					statusCode: 200,
+					title,
+					message: `Подтвердите запись на приём ${moment}.`,
+					tone: "ok",
+					confirmForm: {
+						actionPath: `/api/p/${resolved.code}`,
+						buttonLabel: "Подтвердить запись",
+					},
+				};
+			}
+
+			if (resolved.action === "reschedule") {
+				if (appointment.status === "cancelled") {
+					return {
+						statusCode: 200,
+						title,
+						message: `Приём ${moment} уже отменён. Чтобы записаться снова, позвоните в клинику.`,
+						tone: "ok",
+					};
+				}
+				return {
+					statusCode: 200,
+					title,
+					message: `Подтвердите запрос на перенос приёма ${moment}.`,
+					tone: "ok",
+					confirmForm: {
+						actionPath: `/api/p/${resolved.code}`,
+						buttonLabel: "Запросить перенос приёма",
+					},
+				};
+			}
+
+			if (appointment.status === "cancelled") {
+				return {
+					statusCode: 200,
+					title,
+					message: `Приём ${moment} уже отменён. Чтобы записаться снова, позвоните в клинику.`,
+					tone: "ok",
+				};
+			}
+			if (appointment.status !== "planned" && appointment.status !== "confirmed") {
+				return {
+					statusCode: 409,
+					title,
+					message: `Приём ${moment} уже нельзя отменить по ссылке. Позвоните в клинику.`,
+					tone: "warn",
+				};
+			}
+			return {
+				statusCode: 200,
+				title,
+				message: `Подтвердите отмену приёма ${moment}.`,
+				tone: "warn",
+				confirmForm: {
+					actionPath: `/api/p/${resolved.code}`,
+					buttonLabel: "Отменить запись",
+				},
+			};
+		});
+
+		return sendPage(
+			reply,
+			preview.statusCode,
+			preview.title,
+			preview.message,
+			preview.tone,
+			preview.confirmForm,
+		);
+	};
+
 	definePublicRoute(app, {
 		method: "GET",
+		path: "/api/p/:code",
+		handler: async ({ request, reply }) => previewGetHandler(request, reply),
+	});
+
+	definePublicRoute(app, {
+		method: "POST",
 		path: "/api/p/:code",
 		handler: async ({ request, reply }) => handle(request, reply),
 	});

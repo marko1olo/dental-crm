@@ -257,8 +257,8 @@ test("4. runAgentHarness: Context auto-compaction triggers when token threshold 
 						id: "call-calc-1",
 						type: "function",
 						function: {
-							name: "calculate_anesthesia",
-							arguments: JSON.stringify({ patientWeightKg: 85, plannedCarpules: 1 }),
+							name: "check_somatic_risks_and_contraindications",
+							arguments: JSON.stringify({ conditions: [], medications: [], allergies: [], plannedIntervention: "routine_therapy" }),
 						},
 					}],
 				},

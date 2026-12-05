@@ -54,7 +54,6 @@ export const CLINICAL_COPILOT_SPECIALIZATIONS: Record<
 Ты автономно вызываешь нужные инструменты через Function Calling без слэш-команд.`,
 		recommendedTools: [
 			"manage_task_plan",
-			"calculate_anesthesia",
 			"get_patient_emr_and_odontogram",
 			"check_somatic_risks",
 			"check_somatic_risks_and_contraindications",

@@ -54,8 +54,8 @@ export const ALL_LOCAL_MCP_TOOLS: readonly LocalMcpToolInfo[] = [
 		description: "Пробитие чека продажи по протоколу Штрих-М",
 		parameters: {
 			type: "object",
-			properties: { totalRub: { type: "number" } },
-			required: ["totalRub"],
+			properties: { totalKopecks: { type: "integer", minimum: 0 } },
+			required: ["totalKopecks"],
 		},
 	},
 	{

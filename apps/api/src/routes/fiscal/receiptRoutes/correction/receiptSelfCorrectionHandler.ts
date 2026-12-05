@@ -168,6 +168,7 @@ export async function handleFiscalSelfCorrection(
 			.insert(fiscalReceiptQueue)
 			.values({
 				organizationId: orgId,
+				clientMutationId,
 				receiptType: "correction",
 				status: "pending_print",
 				payloadJson: {

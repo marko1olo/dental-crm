@@ -14,7 +14,7 @@ import type {
 	RegisterBundleSourceInput,
 } from "@dental/shared";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
-import { withTenantCtx, withTenantReadCtx, type TenantDb } from "../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../db/rls.js";
 import {
 	migrationBundles,
 	migrationBundleSources,
@@ -134,7 +134,7 @@ export async function createMigrationBundle(
 	};
 	const created = input.tx
 		? await runInsert(input.tx)
-		: await withTenantCtx(input.organizationId, runInsert);
+		: await withTenantWriteCtx(input.organizationId, runInsert);
 	return serializeBundle(created);
 }
 
@@ -369,7 +369,7 @@ export async function registerBundleSources(input: {
 		}
 	}
 
-	await withTenantCtx(input.organizationId, async (tx) => {
+	await withTenantWriteCtx(input.organizationId, async (tx) => {
 		// Обновляем load_order для уже существовавших источников.
 		for (const prev of existingDetail.sources) {
 			const nextOrder = plan.loadOrderBySourceKey.get(prev.sourceKey) ?? prev.loadOrder;
@@ -571,7 +571,7 @@ async function setBundleStatus(
 	syncMode?: MigrationSyncMode,
 	clarificationAnswers?: ExecuteBundleBody["clarificationAnswers"],
 ): Promise<void> {
-	await withTenantCtx(organizationId, async (tx) => {
+	await withTenantWriteCtx(organizationId, async (tx) => {
 		await tx
 			.update(migrationBundles)
 			.set({
@@ -613,7 +613,7 @@ export async function executeMigrationBundle(
 	}
 	const effectiveSyncMode = input.syncMode ?? detail.bundle.syncMode;
 
-	const bundleSpecRow = await withTenantCtx(input.organizationId, async (tx) => {
+	const bundleSpecRow = await withTenantReadCtx(input.organizationId, async (tx) => {
 		const [row] = await tx
 			.select({ specJson: migrationBundles.specJson })
 			.from(migrationBundles)
@@ -681,7 +681,7 @@ export async function executeMigrationBundle(
 		if (!source.runId || source.sourceKind !== "table") continue;
 
 		try {
-			const runDetails = await withTenantCtx(input.organizationId, async (tx) => {
+			const runDetails = await withTenantReadCtx(input.organizationId, async (tx) => {
 				const [found] = await tx
 					.select()
 					.from(migrationRuns)
@@ -902,7 +902,7 @@ export async function rollbackMigrationBundle(input: {
 	const rolledBackRunIds: string[] = [];
 	for (const source of reverseSources) {
 		if (!source.runId || source.runStatus === "rolled_back") continue;
-		const run = await withTenantCtx(input.organizationId, async (tx) => {
+		const run = await withTenantReadCtx(input.organizationId, async (tx) => {
 			const [found] = await tx
 				.select({ dryRun: migrationRuns.dryRun, status: migrationRuns.status })
 				.from(migrationRuns)

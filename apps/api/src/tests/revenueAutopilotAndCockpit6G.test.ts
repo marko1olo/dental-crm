@@ -887,8 +887,15 @@ describe("Revenue Autopilot & Telegram Cockpit 6G PG18 Suite (REV-BUG-01..12)", 
 		const pubApp = createTenantTestApp();
 		await registerPublicAppointmentActionRoutes(pubApp);
 		await pubApp.ready();
-		const cancelResp = await pubApp.inject({
+		const previewResp = await pubApp.inject({
 			method: "GET",
+			url: `/api/p/${cancelCode}`,
+		});
+		assert.equal(previewResp.statusCode, 200);
+		assert.ok(previewResp.body.includes("method=\"POST\""));
+
+		const cancelResp = await pubApp.inject({
+			method: "POST",
 			url: `/api/p/${cancelCode}`,
 		});
 		assert.equal(cancelResp.statusCode, 200);

@@ -18,6 +18,36 @@ import {
 	DEFAULT_CLINICAL_TEMPERATURE,
 	MIN_REASONING_MAX_TOKENS,
 } from "./agentRouterClient.js";
+import { AiPrivacySession } from "./privacy/index.js";
+import type { AgentRouterClientConfig } from "./router/routerTypes.js";
+
+function unitGuardOptions(): Pick<AgentRouterClientConfig, "prepareGuard" | "recordUsage" | "releaseReservation"> {
+	return {
+		prepareGuard: async (input) => ({
+			organizationId: input.organizationId ?? "00000000-0000-4000-8000-000000000001",
+			userId: input.userId ?? null,
+			feature: input.feature ?? "unit_test",
+			provider: input.provider ?? "agentrouter",
+			policy: {
+				privacyMode: "anonymized_cloud",
+				maskPatientPhi: false,
+				routingMode: input.isByok ? "custom_byok" : "server_managed",
+				preferredSttProvider: "gemini_live",
+			},
+			quota: {
+				allowed: true,
+				isByok: Boolean(input.isByok),
+				usedTokens: 0,
+				budgetTokens: 1_000_000,
+				remainingTokens: 1_000_000,
+			},
+			isByok: Boolean(input.isByok),
+			session: new AiPrivacySession("anonymized_cloud", false),
+		}),
+		recordUsage: async () => {},
+		releaseReservation: async () => {},
+	};
+}
 
 test("maskApiKey masks raw secrets preserving only last 5 characters", () => {
 	assert.equal(
@@ -103,6 +133,7 @@ test("AgentRouterClient enforces clinical defaults: temperature 0.2 and max_toke
 	};
 
 	const client = new AgentRouterClient({
+		...unitGuardOptions(),
 		apiKeys: ["sk-key-test-abcde"],
 		fetchFn: mockFetch,
 	});
@@ -170,6 +201,7 @@ test("AgentRouterClient rotates keys automatically on HTTP 429 Rate Limit", asyn
 	};
 
 	const client = new AgentRouterClient({
+		...unitGuardOptions(),
 		apiKeys: ["sk-key-primary-11111", "sk-key-secondary-22222"],
 		fetchFn: mockFetch,
 	});
@@ -208,6 +240,7 @@ test("AgentRouterClient HTTP 402 Budget pool quota exhausted: bans MODEL for 180
 	};
 
 	const client = new AgentRouterClient({
+		...unitGuardOptions(),
 		apiKeys: ["sk-active-key-33333"],
 		fetchFn: mockFetch,
 	});
@@ -291,6 +324,7 @@ test("AgentRouterClient rotates keys on HTTP 500 / 502 / 503 Server Errors", asy
 	};
 
 	const client = new AgentRouterClient({
+		...unitGuardOptions(),
 		apiKeys: ["sk-key-srv-1", "sk-key-srv-2"],
 		fetchFn: mockFetch,
 	});
@@ -331,6 +365,7 @@ test("AgentRouterClient createStreamingChatCompletion streams SSE chunks, reason
 	};
 
 	const client = new AgentRouterClient({
+		...unitGuardOptions(),
 		apiKeys: ["sk-key-stream-11111"],
 		fetchFn: mockFetch,
 	});
@@ -481,6 +516,7 @@ test("AgentRouterClient routes Gemini model call to Gemini endpoint with proper 
 	};
 
 	const client = new AgentRouterClient({
+		...unitGuardOptions(),
 		apiKeys: ["AIzaSyKeyForGemini77777"],
 		fetchFn: mockFetch,
 	});
@@ -514,6 +550,7 @@ test("AgentRouterClient does NOT contaminate key pool when BYOK params.apiKey fa
 	};
 
 	const client = new AgentRouterClient({
+		...unitGuardOptions(),
 		apiKeys: ["sk-clinic-global-valid-key-11111"],
 		fetchFn: mockFetch,
 	});
@@ -578,6 +615,7 @@ test("AgentRouterClient connects and prioritizes GOOGLE_API_KEYS / GEMINI_API_KE
 		};
 
 		const client = new AgentRouterClient({
+			...unitGuardOptions(),
 			fetchFn: mockFetch,
 		});
 

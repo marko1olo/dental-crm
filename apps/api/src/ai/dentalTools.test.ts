@@ -204,19 +204,20 @@ describe("Dental Tool Arsenal — Матрица рантаймов web_browser 
 		const webTools = getDentalTools("web_browser");
 		const deskTools = getDentalTools("desktop_native");
 
-		// В браузере 18 инструментов (17 клинических/CRM + manage_task_plan)
-		assert.strictEqual(webTools.length, 18);
+		// В браузере 17 инструментов (16 клинических/CRM + manage_task_plan; калькулятор токсичности удалён по 8y)
+		assert.strictEqual(webTools.length, 17);
 		assert.ok(webTools.some((t) => t.function.name === "manage_task_plan"));
 		assert.ok(webTools.some((t) => t.function.name === "record_treatment"));
-		assert.ok(webTools.some((t) => t.function.name === "calculate_anesthesia"));
+		assert.ok(webTools.some((t) => t.function.name === "check_somatic_risks_and_contraindications"));
+		assert.ok(!webTools.some((t) => t.function.name === "calculate_anesthesia"));
 		assert.ok(webTools.some((t) => t.function.name === "get_patient_emr_and_odontogram"));
 		assert.ok(webTools.some((t) => t.function.name === "create_appointment"));
 		assert.ok(webTools.some((t) => t.function.name === "get_available_slots"));
 		assert.ok(!webTools.some((t) => t.function.name === "launch_workstation_app"));
 		assert.ok(!webTools.some((t) => t.function.name === "read_local_clinical_file"));
 
-		// На десктопе все 33 инструмента доступны (18 веб/CRM/план + 15 нативных десктопных)
-		assert.strictEqual(deskTools.length, 33);
+		// На десктопе все 32 инструмента доступны (17 веб/CRM/план + 15 нативных десктопных)
+		assert.strictEqual(deskTools.length, 32);
 		assert.ok(deskTools.some((t) => t.function.name === "manage_task_plan"));
 		assert.ok(deskTools.some((t) => t.function.name === "launch_workstation_app"));
 		assert.ok(deskTools.some((t) => t.function.name === "open_patient_dropzone_folder"));
@@ -247,16 +248,30 @@ describe("Dental Tool Arsenal — Матрица рантаймов web_browser 
 
 	test("executeDentalTool: успешный вызов клинического инструмента в режиме web_browser", async () => {
 		const res = (await executeDentalTool(
-			"calculate_anesthesia",
+			"check_somatic_risks_and_contraindications",
 			{
-				patientWeightKg: 70,
-				plannedCarpules: 1,
+				conditions: ["Гипертония"],
+				medications: [],
+				allergies: [],
+				plannedIntervention: "tooth_extraction",
 			},
 			{ organizationId: TEST_ORG_ID, runtimeMode: "web_browser" },
-		)) as { safeToProceed: boolean; absoluteMaxCarpules: number };
+		)) as {
+			safeToProceed: boolean;
+			requiresConsultation: boolean;
+			highRiskFlags: string[];
+			contraindications: string[];
+			drugInteractions: string[];
+			recommendations: string[];
+		};
 
 		assert.strictEqual(res.safeToProceed, true);
-		assert.strictEqual(res.absoluteMaxCarpules, 7);
+		assert.strictEqual(res.requiresConsultation, false);
+		assert.deepStrictEqual(res.contraindications, []);
+		assert.deepStrictEqual(res.highRiskFlags, [
+			"Риск адреналин-индуцированного гипертонического криза.",
+		]);
+		assert.strictEqual(res.recommendations.length, 1);
 	});
 
 	test("executeDentalTool: manage_task_plan создает план, отслеживает шаги и предотвращает зацикливание", async () => {

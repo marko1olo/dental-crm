@@ -9,7 +9,7 @@
 
 import { and, eq, ilike, or } from "drizzle-orm";
 import { rublesToKopecks, formatKopecksToRub } from "@dental/shared";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import { serviceCatalogItems } from "../../db/schema.js";
 import { defaultCopilotActionManager } from "../copilotActionManager.js";
 import { executeDentalTool } from "../dentalTools.js";
@@ -170,7 +170,7 @@ export async function runDeterministicClinicalFallback(
 								),
 							)
 							.limit(1)
-					: await withTenantCtx(orgId, async (tx) =>
+					: await withTenantReadCtx(orgId, async (tx) =>
 							tx
 								.select({
 									title: serviceCatalogItems.title,

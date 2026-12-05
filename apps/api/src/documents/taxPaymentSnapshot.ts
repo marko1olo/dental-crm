@@ -5,6 +5,7 @@ import type {
 } from "@dental/shared";
 import {
 	isDmsInsurancePayment,
+	isNonMedicalGood,
 	kopecksToNumericString,
 	parseKopecks,
 	sumKopecks,
@@ -93,6 +94,67 @@ function selectedPaymentIdsForTaxDocument(
 	);
 }
 
+const NON_MEDICAL_CALCULATION_SUBJECTS = new Set<string>([
+	"commodity",
+	"goods",
+	"goods_with_marking",
+	"goods_without_marking",
+	"excisable_goods_with_marking",
+	"excisable_goods_without_marking",
+]);
+
+function readOptionalStringProp(obj: object, key: string): string | undefined {
+	const val = Reflect.get(obj, key);
+	return typeof val === "string" && val.trim().length > 0 ? val : undefined;
+}
+
+export function isRetailOrNonMedicalPayment(payment: Payment): boolean {
+	if (Reflect.get(payment, "isRetailSale") === true) {
+		return true;
+	}
+	const calcSubject = payment.fiscalReceipt?.calculationSubject;
+	if (typeof calcSubject === "string" && NON_MEDICAL_CALCULATION_SUBJECTS.has(calcSubject)) {
+		return true;
+	}
+	const serviceName = readOptionalStringProp(payment, "serviceName");
+	const category = readOptionalStringProp(payment, "category");
+	if ((serviceName || category) && isNonMedicalGood(serviceName, category)) {
+		return true;
+	}
+	const noteLower = (payment.note ?? "").toLowerCase();
+	if (
+		calcSubject !== "service" &&
+		(noteLower.includes("розничн") ||
+			noteLower.includes("покупка у стойки") ||
+			noteLower.includes("сопутствующий товар") ||
+			noteLower.includes("walk-in retail"))
+	) {
+		return true;
+	}
+	const rawItems =
+		Reflect.get(payment, "items") ??
+		Reflect.get(payment, "positions") ??
+		Reflect.get(payment, "serviceLines") ??
+		(payment.fiscalReceipt ? Reflect.get(payment.fiscalReceipt, "items") : undefined);
+	if (Array.isArray(rawItems) && rawItems.length > 0) {
+		const itemRecords = rawItems.filter(
+			(it): it is Record<string, unknown> => Boolean(it) && typeof it === "object",
+		);
+		if (
+			itemRecords.length > 0 &&
+			itemRecords.every((it) =>
+				isNonMedicalGood(
+					typeof it.name === "string" ? it.name : undefined,
+					typeof it.category === "string" ? it.category : undefined,
+				),
+			)
+		) {
+			return true;
+		}
+	}
+	return false;
+}
+
 function paymentMatchesDocumentTaxScope(
 	document: GeneratedDocument,
 	payment: Payment,
@@ -102,6 +164,7 @@ function paymentMatchesDocumentTaxScope(
 		payment.status === "paid" &&
 		paymentAmountKopecks(payment) > 0 &&
 		!isDmsInsurancePayment(payment.method, payment.note ?? undefined) &&
+		!isRetailOrNonMedicalPayment(payment) &&
 		taxPaymentYear(payment) === document.taxYear &&
 		(!normalizedInn(document.taxPayerInn) ||
 			!normalizedInn(payment.payerInn) ||

@@ -32,6 +32,24 @@ const DESKTOP_IO_TOOLS = new Set([
 	"read_local_mcp_resource",
 ]);
 
+/**
+ * High-impact tools that ALWAYS require 2-phase explicit doctor confirmation,
+ * overriding both `autonomous` trustLevel and local desktop execution flags (MINE-06).
+ */
+export const HARD_LOCK_TOOLS: ReadonlySet<string> = new Set([
+	"run_workstation_command",
+	"launch_workstation_app",
+	"write_clinical_file",
+	"replace_file_content",
+	"call_local_mcp_tool",
+	"configure_clinic_setup",
+	"import_clinic_data_file",
+	"create_invoice_draft",
+	"print_document",
+	"record_treatment",
+	"create_appointment",
+]);
+
 export interface ToolDispatchResult {
 	toolName: string;
 	parsedArgs: Record<string, unknown>;
@@ -151,17 +169,19 @@ export class ToolDispatcher {
 		}
 
 		const isDestructive = isDestructiveDentalTool(canonicalToolName);
+		const isHardLocked = HARD_LOCK_TOOLS.has(canonicalToolName);
 		const isCautious = this.trustLevel === "confirm_all" || this.trustLevel === "cautious";
 		const isAutonomous = this.trustLevel === "autonomous";
 		const needsConfirmation =
-			isCautious
-				? !isAutoApprovedByGranular
-				: isAutonomous
-					? false
-					: isAutoApprovedByGranular
+			isHardLocked
+				? true
+				: isCautious
+					? !isAutoApprovedByGranular
+					: isAutonomous
 						? false
-						: (this.requireConfirmationForDestructive || isDestructive) &&
-							!this.effectiveToolContext.allowLocalExecution;
+						: isAutoApprovedByGranular
+							? false
+							: this.requireConfirmationForDestructive || isDestructive;
 
 		if (needsConfirmation) {
 			const descRu = getToolDescriptionRu(toolName);

@@ -36,12 +36,37 @@ export class AiQuotaExceededError extends Error {
 	}
 }
 
+export class AiQuotaOrganizationRequiredError extends Error {
+	readonly code = "AI_QUOTA_ORG_REQUIRED";
+	readonly statusCode = 403;
+
+	constructor(
+		message = "Контекст клиники обязателен для проверки квоты ИИ (fail-closed).",
+	) {
+		super(message);
+		this.name = "AiQuotaOrganizationRequiredError";
+	}
+}
+
+export class AiByokKeyRequiredError extends Error {
+	readonly code = "AI_BYOK_KEY_REQUIRED";
+	readonly statusCode = 402;
+
+	constructor(
+		message = "Режим custom_byok требует настроенный ключ клиники (BYOK); откат на ключи платформы запрещён.",
+	) {
+		super(message);
+		this.name = "AiByokKeyRequiredError";
+	}
+}
+
 export interface AiQuotaCheckResult {
 	readonly allowed: boolean;
 	readonly isByok: boolean;
 	readonly usedTokens: number;
 	readonly budgetTokens: number;
 	readonly remainingTokens: number | null;
+	readonly reservationId?: string | undefined;
 }
 
 /**
@@ -99,22 +124,19 @@ export async function assertAiQuotaAvailable(
 	options?:
 		| {
 				readonly isByok?: boolean | undefined;
+				readonly hasByokKey?: boolean | undefined;
+				readonly provider?: string | undefined;
 				readonly estimatedRequestedTokens?: number | undefined;
+				readonly reserve?: boolean | undefined;
 		  }
 		| undefined,
 ): Promise<AiQuotaCheckResult> {
 	const resolvedOrgId = resolveCurrentOrganizationId(organizationId);
 	if (!resolvedOrgId) {
-		return {
-			allowed: true,
-			isByok: Boolean(options?.isByok),
-			usedTokens: 0,
-			budgetTokens: 0,
-			remainingTokens: null,
-		};
+		throw new AiQuotaOrganizationRequiredError();
 	}
 
-	const [{ resolveEffectiveSettings }, { withTenantReadCtx }, { aiUsageLedger }] =
+	const [{ resolveEffectiveSettings }, { withTenantWriteCtx }, { aiUsageLedger }] =
 		await Promise.all([
 			import("../../services/settings/clinicSettingsEngine.js"),
 			import("../../db/rls.js"),
@@ -125,9 +147,18 @@ export async function assertAiQuotaAvailable(
 		keys: ["ai.llm.routing_mode", "ai.llm.monthly_token_budget"],
 	});
 
-	const isByok =
-		options?.isByok === true ||
-		settings["ai.llm.routing_mode"]?.value === "custom_byok";
+	const routingMode =
+		settings["ai.llm.routing_mode"]?.value === "custom_byok"
+			? "custom_byok"
+			: "server_managed";
+	const isByok = options?.isByok === true || routingMode === "custom_byok";
+	const normalizedProvider = (options?.provider ?? "").trim().toLowerCase();
+	const isKeylessLocal =
+		normalizedProvider === "ollama" || normalizedProvider === "local_ollama";
+
+	if (isByok && !options?.hasByokKey && !isKeylessLocal) {
+		throw new AiByokKeyRequiredError();
+	}
 
 	const rawBudget = settings["ai.llm.monthly_token_budget"]?.value;
 	const budgetTokens =
@@ -136,7 +167,39 @@ export async function assertAiQuotaAvailable(
 			: DEFAULT_MONTHLY_TOKEN_BUDGET;
 
 	const monthStart = await resolveClinicMonthStartUtc(resolvedOrgId);
-	const usedTokens = await withTenantReadCtx(resolvedOrgId, async (tx) => {
+
+	if (isByok) {
+		const usedTokens = await withTenantWriteCtx(resolvedOrgId, async (tx) => {
+			const [agg] = await tx
+				.select({
+					totalTokens: sql<number>`COALESCE(SUM(${aiUsageLedger.promptTokens} + ${aiUsageLedger.completionTokens}), 0)::int`,
+				})
+				.from(aiUsageLedger)
+				.where(
+					and(
+						eq(aiUsageLedger.organizationId, resolvedOrgId),
+						gte(aiUsageLedger.createdAt, monthStart),
+						eq(aiUsageLedger.isByok, false),
+					),
+				);
+			return agg?.totalTokens ?? 0;
+		});
+		return {
+			allowed: true,
+			isByok: true,
+			usedTokens,
+			budgetTokens,
+			remainingTokens: null,
+		};
+	}
+
+	const requested = Math.max(0, Math.trunc(options?.estimatedRequestedTokens ?? 0));
+	const quotaOutcome = await withTenantWriteCtx(resolvedOrgId, async (tx) => {
+		// Serialize per-org quota check + reservation to eliminate TOCTOU races across concurrent requests.
+		await tx.execute(
+			sql`SELECT pg_advisory_xact_lock(hashtext('ai_quota:' || ${resolvedOrgId}))`,
+		);
+
 		const [agg] = await tx
 			.select({
 				totalTokens: sql<number>`COALESCE(SUM(${aiUsageLedger.promptTokens} + ${aiUsageLedger.completionTokens}), 0)::int`,
@@ -149,42 +212,105 @@ export async function assertAiQuotaAvailable(
 					eq(aiUsageLedger.isByok, false),
 				),
 			);
-		return agg?.totalTokens ?? 0;
-	});
+		const usedTokens = agg?.totalTokens ?? 0;
 
-	if (isByok) {
-		return {
-			allowed: true,
-			isByok: true,
-			usedTokens,
-			budgetTokens,
-			remainingTokens: null,
-		};
-	}
-
-	if (budgetTokens > 0) {
-		const requested = Math.max(0, options?.estimatedRequestedTokens ?? 0);
-		if (usedTokens >= budgetTokens || (requested > 0 && usedTokens + requested > budgetTokens)) {
+		if (
+			budgetTokens <= 0 ||
+			usedTokens >= budgetTokens ||
+			(requested > 0 && usedTokens + requested > budgetTokens)
+		) {
 			throw new AiQuotaExceededError(resolvedOrgId, usedTokens, budgetTokens);
 		}
-	}
+
+		let reservationId: string | undefined;
+		if (options?.reserve === true && requested > 0) {
+			const [reserved] = await tx
+				.insert(aiUsageLedger)
+				.values({
+					organizationId: resolvedOrgId,
+					userId: null,
+					provider: normalizedProvider || "pending",
+					model: "pending",
+					feature: "__quota_reservation__",
+					privacyMode: "anonymized_cloud",
+					isByok: false,
+					promptTokens: requested,
+					completionTokens: 0,
+					audioSeconds: 0,
+					estimatedCostKopecks: 0,
+				})
+				.returning({ id: aiUsageLedger.id });
+			reservationId = reserved?.id;
+		}
+
+		return {
+			usedTokens,
+			reservationId,
+		};
+	});
 
 	return {
 		allowed: true,
 		isByok: false,
-		usedTokens,
+		usedTokens: quotaOutcome.usedTokens,
 		budgetTokens,
-		remainingTokens: budgetTokens > 0 ? Math.max(0, budgetTokens - usedTokens) : null,
+		remainingTokens: Math.max(0, budgetTokens - quotaOutcome.usedTokens - requested),
+		...(quotaOutcome.reservationId ? { reservationId: quotaOutcome.reservationId } : {}),
 	};
+}
+
+interface ModelPricingKopecks {
+	readonly inputPer1M: number;
+	readonly outputPer1M: number;
+}
+
+const MODEL_PRICING_KOPECKS_PER_1M: readonly (readonly [string, ModelPricingKopecks])[] = [
+	["ollama", { inputPer1M: 0, outputPer1M: 0 }],
+	["local_ollama", { inputPer1M: 0, outputPer1M: 0 }],
+	["flash-lite", { inputPer1M: 800, outputPer1M: 3200 }],
+	["gemini-3.6-flash", { inputPer1M: 2500, outputPer1M: 10000 }],
+	["gemini-3.5-flash", { inputPer1M: 2500, outputPer1M: 10000 }],
+	["gemini-3.8-flash", { inputPer1M: 2500, outputPer1M: 10000 }],
+	["gemini-2.5-flash", { inputPer1M: 2000, outputPer1M: 8000 }],
+	["gemini-2.5-pro", { inputPer1M: 12500, outputPer1M: 100000 }],
+	["claude-3-5-sonnet", { inputPer1M: 30000, outputPer1M: 150000 }],
+	["claude", { inputPer1M: 30000, outputPer1M: 150000 }],
+	["gpt-4o-mini", { inputPer1M: 1500, outputPer1M: 6000 }],
+	["gpt-4o", { inputPer1M: 25000, outputPer1M: 100000 }],
+	["deepseek", { inputPer1M: 2700, outputPer1M: 11000 }],
+	["llama", { inputPer1M: 1000, outputPer1M: 3000 }],
+	["qwen", { inputPer1M: 1000, outputPer1M: 3000 }],
+	["yandex", { inputPer1M: 12000, outputPer1M: 12000 }],
+	["gigachat", { inputPer1M: 10000, outputPer1M: 10000 }],
+];
+
+function resolveModelPricingKopecks(
+	model?: string | undefined,
+	provider?: string | undefined,
+): ModelPricingKopecks {
+	const modelLower = (model ?? "").trim().toLowerCase();
+	const providerLower = (provider ?? "").trim().toLowerCase();
+	if (providerLower === "ollama" || providerLower === "local_ollama") {
+		return { inputPer1M: 0, outputPer1M: 0 };
+	}
+	for (const [needle, pricing] of MODEL_PRICING_KOPECKS_PER_1M) {
+		if (modelLower.includes(needle) || providerLower.includes(needle)) {
+			return pricing;
+		}
+	}
+	return { inputPer1M: 2000, outputPer1M: 6000 };
 }
 
 export function estimateAiCostKopecks(params: {
 	readonly promptTokens: number;
 	readonly completionTokens: number;
 	readonly audioSeconds?: number | undefined;
+	readonly model?: string | undefined;
+	readonly provider?: string | undefined;
 }): number {
-	const promptCost = (Math.max(0, params.promptTokens) * 2) / 1000; // ~2 коп / 1k input tokens
-	const completionCost = (Math.max(0, params.completionTokens) * 6) / 1000; // ~6 коп / 1k output tokens
+	const pricing = resolveModelPricingKopecks(params.model, params.provider);
+	const promptCost = (Math.max(0, params.promptTokens) * pricing.inputPer1M) / 1_000_000;
+	const completionCost = (Math.max(0, params.completionTokens) * pricing.outputPer1M) / 1_000_000;
 	const audioCost = Math.max(0, params.audioSeconds ?? 0) * 1; // ~1 коп / сек STT
 	return Math.max(0, Math.round(promptCost + completionCost + audioCost));
 }
@@ -201,6 +327,38 @@ export interface RecordAiUsageInput {
 	readonly completionTokens?: number | undefined;
 	readonly audioSeconds?: number | undefined;
 	readonly estimatedCostKopecks?: number | undefined;
+	readonly reservationId?: string | undefined;
+}
+
+export async function releaseAiQuotaReservation(
+	organizationId?: string | null | undefined,
+	reservationId?: string | undefined,
+): Promise<void> {
+	if (!reservationId) return;
+	const resolvedOrgId = resolveCurrentOrganizationId(organizationId);
+	if (!resolvedOrgId) return;
+	try {
+		const [{ withTenantWriteCtx }, { aiUsageLedger }] = await Promise.all([
+			import("../../db/rls.js"),
+			import("../../db/schema.js"),
+		]);
+		await withTenantWriteCtx(resolvedOrgId, async (tx) => {
+			await tx
+				.delete(aiUsageLedger)
+				.where(
+					and(
+						eq(aiUsageLedger.id, reservationId),
+						eq(aiUsageLedger.organizationId, resolvedOrgId),
+						eq(aiUsageLedger.feature, "__quota_reservation__"),
+					),
+				);
+		});
+	} catch (err: unknown) {
+		logger.warn(
+			{ err: safeLogError(err), organizationId: resolvedOrgId, reservationId },
+			"[aiQuotaService] Failed to release quota reservation",
+		);
+	}
 }
 
 export async function recordAiUsage(input: RecordAiUsageInput): Promise<void> {
@@ -217,6 +375,8 @@ export async function recordAiUsage(input: RecordAiUsageInput): Promise<void> {
 					promptTokens,
 					completionTokens,
 					audioSeconds,
+					model: input.model,
+					provider: input.provider,
 				});
 
 	try {
@@ -225,6 +385,33 @@ export async function recordAiUsage(input: RecordAiUsageInput): Promise<void> {
 			import("../../db/schema.js"),
 		]);
 		await withTenantWriteCtx(resolvedOrgId, async (tx) => {
+			if (input.reservationId && !input.isByok) {
+				const updated = await tx
+					.update(aiUsageLedger)
+					.set({
+						userId: input.userId ?? null,
+						provider: input.provider,
+						model: input.model,
+						feature: input.feature,
+						privacyMode: input.privacyMode,
+						isByok: input.isByok,
+						promptTokens,
+						completionTokens,
+						audioSeconds,
+						estimatedCostKopecks,
+					})
+					.where(
+						and(
+							eq(aiUsageLedger.id, input.reservationId),
+							eq(aiUsageLedger.organizationId, resolvedOrgId),
+						),
+					)
+					.returning({ id: aiUsageLedger.id });
+				if (updated.length > 0) {
+					return;
+				}
+			}
+
 			await tx.insert(aiUsageLedger).values({
 				organizationId: resolvedOrgId,
 				userId: input.userId ?? null,
@@ -308,7 +495,9 @@ export async function prepareAiOutboundGuard(input: {
 	readonly feature?: string | undefined;
 	readonly privacyModeOverride?: AiPrivacyMode | undefined;
 	readonly isByok?: boolean | undefined;
+	readonly hasByokKey?: boolean | undefined;
 	readonly estimatedRequestedTokens?: number | undefined;
+	readonly reserve?: boolean | undefined;
 	readonly knownPiiNames?: readonly (string | null | undefined)[] | undefined;
 }): Promise<PreparedAiOutboundGuard> {
 	const ctx = getActiveAiPrivacyContext();
@@ -334,7 +523,10 @@ export async function prepareAiOutboundGuard(input: {
 
 	const quota = await assertAiQuotaAvailable(organizationId, {
 		isByok: effectiveIsByok,
+		hasByokKey: input.hasByokKey,
+		provider,
 		estimatedRequestedTokens: input.estimatedRequestedTokens,
+		reserve: input.reserve,
 	});
 
 	const maskEnabled =
