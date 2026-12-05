@@ -36,6 +36,46 @@ function isMeshLike(obj: THREE.Object3D | MeshLikeResource): obj is MeshLikeReso
 	return "isMesh" in obj && obj.isMesh === true;
 }
 
+const TEXTURE_SLOT_KEYS = [
+	"map",
+	"alphaMap",
+	"aoMap",
+	"bumpMap",
+	"clearcoatMap",
+	"clearcoatNormalMap",
+	"clearcoatRoughnessMap",
+	"displacementMap",
+	"emissiveMap",
+	"envMap",
+	"iridescenceMap",
+	"lightMap",
+	"metalnessMap",
+	"normalMap",
+	"roughnessMap",
+	"sheenColorMap",
+	"sheenRoughnessMap",
+	"specularColorMap",
+	"specularIntensityMap",
+	"specularMap",
+	"thicknessMap",
+	"transmissionMap",
+] as const;
+
+export function disposeMaterialWithTextures(material: unknown): void {
+	if (!material || typeof material !== "object") return;
+	for (const slot of TEXTURE_SLOT_KEYS) {
+		if (slot in material) {
+			const tex = Reflect.get(material, slot);
+			if (isDisposableResource(tex)) {
+				tex.dispose();
+			}
+		}
+	}
+	if (isDisposableResource(material)) {
+		material.dispose();
+	}
+}
+
 export function disposeThreeMesh(obj: THREE.Object3D): void {
 	obj.traverse((child) => {
 		if (!isMeshLike(child)) return;
@@ -45,12 +85,10 @@ export function disposeThreeMesh(obj: THREE.Object3D): void {
 		if (!child.material) return;
 		if (Array.isArray(child.material)) {
 			for (const mat of child.material) {
-				if (isDisposableResource(mat)) {
-					mat.dispose();
-				}
+				disposeMaterialWithTextures(mat);
 			}
-		} else if (isDisposableResource(child.material)) {
-			child.material.dispose();
+		} else {
+			disposeMaterialWithTextures(child.material);
 		}
 	});
 }
@@ -61,6 +99,12 @@ export function teardownThreeScene(
 	renderer: THREE.WebGLRenderer | null,
 ): void {
 	disposeThreeMesh(rootGroup);
+	if (isDisposableResource(scene.background)) {
+		scene.background.dispose();
+	}
+	if (isDisposableResource(scene.environment)) {
+		scene.environment.dispose();
+	}
 	rootGroup.clear();
 	scene.clear();
 

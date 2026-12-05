@@ -349,12 +349,15 @@ export const InboundWaybillModal: React.FC<InboundWaybillModalProps> = ({
 		const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
 		const url = URL.createObjectURL(blob);
 		const link = document.createElement("a");
-		link.href = url;
-		link.setAttribute("download", `Накладная_${invoiceNumber.replace(/[^\wа-яА-Я0-9_-]/g, "_")}.csv`);
-		document.body.appendChild(link);
-		link.click();
-		document.body.removeChild(link);
-		URL.revokeObjectURL(url);
+		try {
+			link.href = url;
+			link.setAttribute("download", `Накладная_${invoiceNumber.replace(/[^\wа-яА-Я0-9_-]/g, "_")}.csv`);
+			document.body.appendChild(link);
+			link.click();
+		} finally {
+			link.remove();
+			URL.revokeObjectURL(url);
+		}
 	};
 
 	const negativeItem = inventoryItems.find((it) => Number(it.stockQuantity ?? 0) < 0);

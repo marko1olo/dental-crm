@@ -156,7 +156,7 @@ requireIn(
  */
 requireIn(
 	ledgerSource,
-	/\.find\(\(document\) => document\.id === payment\.documentId\)/,
+	/(?:\.find\(\(document\) => document\.id === payment\.documentId\)|documentsById\.get\(payment\.documentId\))/,
 	"FinanceLedger must resolve linked payment document titles",
 );
 requireIn(

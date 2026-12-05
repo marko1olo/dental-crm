@@ -187,17 +187,26 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
 				toolbarMenuRef={logic.toolbarMenuRef} onPrintRegistry={() => window.print()} onClose={onClose}
 			/>
 
-			{logic.listSlice.visibleItems.length === 0 ? (
-				<InvoicesEmptyState searchQuery={logic.searchQuery} onResetFilters={() => { logic.setFilterTab("all"); logic.setSearchQuery(""); }} />
+			{logic.filteredInvoices.length === 0 ? (
+				<InvoicesEmptyState
+					searchQuery={logic.searchQuery}
+					hasActiveFilters={logic.filterTab !== "all" || Boolean(logic.searchQuery.trim())}
+					onResetFilters={() => { logic.setFilterTab("all"); logic.setSearchQuery(""); }}
+					onOpenCreate={() => setIsCreateModalOpen(true)}
+				/>
 			) : (
 				<InvoicesList
-					listSlice={logic.listSlice} activeMenuInvoiceId={logic.activeMenuInvoiceId} setActiveMenuInvoiceId={logic.setActiveMenuInvoiceId}
-					onPayInvoice={setActivePaymentInvoice} onPrintInvoice={handlePrintInvoice} onPrintAct={handlePrintAct}
-					onOpenSplit={setActiveSplitInvoice} onOpenReceipt={setReceiptToPrint} onApplyWarranty100={logic.handleApplyWarranty100}
-					onOpenRefund={setRefundInvoice} onOpenBankInstallment={setBankInstallmentInvoice} sentinelRef={logic.sentinelRef}
-					onLoadMore={() => logic.setDisplayLimit((prev) => prev + DEFAULT_DOM_CHUNK_STEP)}
-					onLoadAll={() => logic.setDisplayLimit(invoices.length)}
-					onCollapseLimit={() => logic.setDisplayLimit(DEFAULT_DOM_PAGE_SIZE)}
+					invoices={logic.filteredInvoices}
+					activeMenuInvoiceId={logic.activeMenuInvoiceId}
+					setActiveMenuInvoiceId={logic.setActiveMenuInvoiceId}
+					onPayInvoice={setActivePaymentInvoice}
+					onPrintInvoice={handlePrintInvoice}
+					onPrintAct={handlePrintAct}
+					onOpenSplit={setActiveSplitInvoice}
+					onOpenReceipt={setReceiptToPrint}
+					onApplyWarranty100={logic.handleApplyWarranty100}
+					onOpenRefund={setRefundInvoice}
+					onOpenBankInstallment={setBankInstallmentInvoice}
 				/>
 			)}
 

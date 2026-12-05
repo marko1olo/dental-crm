@@ -32,7 +32,6 @@ export async function probeCandidateServer(
 		const res = await fetch(`${cleanBase}/api/health/discovery`, {
 			method: "GET", cache: "no-store", headers: { "x-dente-client": "lan-discovery" }, signal: signal || null,
 		});
-		if (timeoutId) clearTimeout(timeoutId);
 		if (!res.ok) {
 			if (signal?.aborted) return null;
 			const healthRes = await fetch(`${cleanBase}/api/health`, { method: "GET", cache: "no-store", signal: signal || null });
@@ -44,9 +43,13 @@ export async function probeCandidateServer(
 		const latencyMs = Math.max(1, Math.round((typeof performance !== "undefined" ? performance.now() : Date.now()) - startTime));
 		return parseDiscoveredServerData(data, cleanBase, latencyMs);
 	} catch (err) {
-		if (timeoutId) clearTimeout(timeoutId);
 		logger.debug(`[LanDiscovery] Probe failed for ${baseUrl}:`, err);
 		return null;
+	} finally {
+		if (timeoutId) {
+			clearTimeout(timeoutId);
+			timeoutId = null;
+		}
 	}
 }
 

@@ -11,6 +11,7 @@
 
 import { Wind } from "lucide-react";
 import React, { useEffect, useMemo, useState } from "react";
+import { webGlContextLeaseManager } from "../../imaging/webgl/WebGlContextLeaseManager";
 import { CbctVolume3DClippingPanel } from "./CbctVolume3DClippingPanel";
 import {
 	CbctVolume3DHeaderToolbar,
@@ -28,6 +29,7 @@ import {
 	type Volume3DPresetId,
 } from "./cbctVolume3DMath";
 import {
+	disposeWebGl2VolumeRaymarching,
 	initWebGl2VolumeRaymarching,
 	renderWebGl2VolumeRaymarching,
 } from "./cbctVolume3DShaders";
@@ -92,9 +94,24 @@ export const CbctVolume3DViewport: React.FC<CbctVolume3DViewportProps> = ({
 		if (canvas) {
 			if (!glStateRef.current || glStateRef.current.gl.canvas !== canvas) {
 				try {
+					webGlContextLeaseManager.acquireLease(
+						"cbct-volume-3d",
+						() => {
+							if (glStateRef.current) {
+								const loseCtx = glStateRef.current.gl.getExtension?.("WEBGL_lose_context");
+								disposeWebGl2VolumeRaymarching(glStateRef.current);
+								glStateRef.current = null;
+								loseCtx?.loseContext();
+							}
+						},
+						"cbct-volume",
+					);
 					const gl = canvas.getContext("webgl2", { alpha: true, antialias: false, depth: false, preserveDrawingBuffer: true, powerPreference: "high-performance", desynchronized: false });
 					if (gl) glStateRef.current = initWebGl2VolumeRaymarching(gl);
-				} catch { glStateRef.current = null; }
+				} catch {
+					webGlContextLeaseManager.releaseLease("cbct-volume-3d");
+					glStateRef.current = null;
+				}
 			}
 			if (glStateRef.current && volume && volume.data && !volume.isDisposed) {
 				try {

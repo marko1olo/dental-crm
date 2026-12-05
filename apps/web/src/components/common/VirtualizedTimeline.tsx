@@ -1,20 +1,14 @@
 /**
  * apps/web/src/components/common/VirtualizedTimeline.tsx
  *
- * DENTE Dental CRM — Virtualized Timeline & Low-End Memory Shield Component.
- * Compliance: Mandates 8c, 8e, 8k, 8n (Zero CLS, <8KB Pure TSX, 60 FPS on Celeron).
- *
- * Purpose:
- * Renders clinical timelines, visit histories, and financial ledgers with dynamic
- * card heights. Mounts only ~8–12 DOM nodes + 2 overscan buffers at a time,
- * eliminating 200–400MB memory bloat on low-spec hardware (Intel Celeron / 4GB RAM).
+ * Reusable dynamic-window virtualization wrapper for clinical timelines,
+ * patient documents, and payment history lists.
+ * Uses SSOT computeVirtualWindow (<= 28 rendered DOM nodes even at 10,000+ items)
+ * with zero ResizeObserver thrashing on scroll.
  */
 
-import React, { memo } from "react";
-import {
-	useDynamicVirtualizer,
-	type UseDynamicVirtualizerOptions,
-} from "../../utils/useDynamicVirtualizer";
+import React, { memo, useEffect, useMemo, useRef, useState } from "react";
+import { computeVirtualWindow } from "../ui/virtualWindowMath";
 
 export interface VirtualizedTimelineProps<T> {
 	/** List of items to render */
@@ -33,23 +27,23 @@ export interface VirtualizedTimelineProps<T> {
 	readonly getItemKey?: (item: T, index: number) => string | number;
 	/** Threshold to activate windowing (default: 8 items) */
 	readonly threshold?: number;
-	/** Optional className for the root wrapper */
+	/** Custom CSS class on outer container */
 	readonly className?: string;
-	/** Optional style for the root wrapper */
+	/** Inline styles on outer container */
 	readonly style?: React.CSSProperties;
-	/** Optional empty state node when items.length === 0 */
+	/** Optional custom fallback when items is empty */
 	readonly emptyState?: React.ReactNode;
-	/** Optional header element rendered above the list */
+	/** Optional header rendered above items */
 	readonly header?: React.ReactNode;
-	/** Optional footer element rendered below the list */
+	/** Optional footer rendered below items */
 	readonly footer?: React.ReactNode;
-	/** Optional external scroll container ref */
-	readonly scrollContainerRef?: React.RefObject<HTMLElement | null>;
-	/** Optional fixed viewport height override (useful for testing) */
+	/** Optional scroll container override (useful for nested scroll wrappers) */
+	readonly getScrollElement?: (() => HTMLElement | null) | undefined;
+	/** Fixed viewport height override (deterministic SSR/testing) */
 	readonly viewportHeightOverride?: number;
-	/** Optional initial scroll top */
+	/** Initial scrollTop (deterministic SSR/testing) */
 	readonly initialScrollTop?: number;
-	/** Data-testid for automated testing */
+	/** Optional data-testid attribute */
 	readonly dataTestId?: string;
 }
 
@@ -65,35 +59,106 @@ function VirtualizedTimelineInner<T>({
 	emptyState,
 	header,
 	footer,
-	scrollContainerRef,
+	getScrollElement,
 	viewportHeightOverride,
-	initialScrollTop,
+	initialScrollTop = 0,
 	dataTestId,
-}: VirtualizedTimelineProps<T>) {
+}: VirtualizedTimelineProps<T>): React.ReactElement {
 	const count = items.length;
+	const containerRef = useRef<HTMLDivElement | null>(null);
+	const rafPendingRef = useRef<number | null>(null);
+	const latestScrollTopRef = useRef<number>(initialScrollTop);
+	const [scrollTop, setScrollTop] = useState<number>(initialScrollTop);
+	const [measuredHeight, setMeasuredHeight] = useState<number>(
+		viewportHeightOverride ?? 600,
+	);
+
+	useEffect(() => {
+		if (viewportHeightOverride !== undefined) return;
+		if (typeof window === "undefined") return;
+		const scrollEl = getScrollElement ? getScrollElement() : containerRef.current;
+		if (!scrollEl) return;
+
+		const updateMetrics = () => {
+			if (scrollEl === document.documentElement || scrollEl === document.body) {
+				setScrollTop(window.scrollY || document.documentElement.scrollTop || 0);
+				setMeasuredHeight(window.innerHeight || 600);
+			} else {
+				setScrollTop(scrollEl.scrollTop);
+				if (scrollEl.clientHeight >= 160) {
+					setMeasuredHeight(scrollEl.clientHeight);
+				}
+			}
+		};
+
+		updateMetrics();
+
+		const onScroll = () => {
+			const nextTop =
+				scrollEl === document.documentElement || scrollEl === document.body
+					? window.scrollY || document.documentElement.scrollTop || 0
+					: scrollEl.scrollTop;
+			latestScrollTopRef.current = nextTop;
+			if (rafPendingRef.current !== null) return;
+			rafPendingRef.current = window.requestAnimationFrame(() => {
+				rafPendingRef.current = null;
+				setScrollTop(latestScrollTopRef.current);
+			});
+		};
+
+		const eventTarget: EventTarget =
+			scrollEl === document.documentElement || scrollEl === document.body
+				? window
+				: scrollEl;
+		eventTarget.addEventListener("scroll", onScroll, { passive: true });
+
+		let resizeObserver: ResizeObserver | null = null;
+		if (typeof ResizeObserver !== "undefined" && scrollEl instanceof HTMLElement) {
+			resizeObserver = new ResizeObserver((entries) => {
+				const nextHeight = entries[0]?.contentRect.height;
+				if (typeof nextHeight === "number" && nextHeight >= 160) {
+					setMeasuredHeight(Math.round(nextHeight));
+				}
+			});
+			resizeObserver.observe(scrollEl);
+		}
+
+		return () => {
+			eventTarget.removeEventListener("scroll", onScroll);
+			resizeObserver?.disconnect();
+			if (rafPendingRef.current !== null) {
+				window.cancelAnimationFrame(rafPendingRef.current);
+				rafPendingRef.current = null;
+			}
+		};
+	}, [getScrollElement, viewportHeightOverride]);
+
+	const effectiveViewportHeight = viewportHeightOverride ?? measuredHeight;
 
 	const {
-		virtualItems,
-		topSpacerHeight,
-		bottomSpacerHeight,
+		startIndex,
+		endIndex,
+		topSpacerPx,
+		bottomSpacerPx,
+		totalHeightPx,
 		isVirtualizing,
-		containerRef,
-		totalHeight,
-	} = useDynamicVirtualizer({
-		count,
-		estimateHeight,
-		overscan,
-		getItemKey: (idx) => {
-			if (getItemKey && items[idx] !== undefined) {
-				return getItemKey(items[idx], idx);
-			}
-			return idx;
-		},
-		threshold,
-		scrollContainerRef,
-		viewportHeightOverride,
-		initialScrollTop,
-	});
+	} = useMemo(
+		() =>
+			computeVirtualWindow({
+				total: count,
+				scrollTop,
+				itemHeightPx: estimateHeight,
+				viewportHeightPx: effectiveViewportHeight,
+				overscan,
+				threshold,
+			}),
+		[count, scrollTop, estimateHeight, effectiveViewportHeight, overscan, threshold],
+	);
+
+	const visibleSlice = useMemo(
+		() => items.slice(startIndex, endIndex),
+		[items, startIndex, endIndex],
+	);
 
 	if (count === 0) {
 		return (
@@ -114,22 +179,21 @@ function VirtualizedTimelineInner<T>({
 			ref={containerRef}
 			className={`virtualized-timeline-container flex flex-col w-full ${className}`}
 			style={{
-				minHeight: isVirtualizing ? totalHeight : undefined,
+				minHeight: isVirtualizing ? totalHeightPx : undefined,
 				...style,
 			}}
 			data-testid={dataTestId}
 			data-virtualizing={isVirtualizing ? "true" : "false"}
 			data-virtual-count={count}
-			data-rendered-count={virtualItems.length}
+			data-rendered-count={visibleSlice.length}
 		>
 			{header}
 
-			{/* Top Spacer to preserve scroll position */}
-			{isVirtualizing && topSpacerHeight > 0 && (
+			{isVirtualizing && topSpacerPx > 0 && (
 				<div
 					className="virtualized-timeline-spacer-top"
 					style={{
-						height: topSpacerHeight,
+						height: topSpacerPx,
 						width: "100%",
 						flexShrink: 0,
 						pointerEvents: "none",
@@ -139,33 +203,29 @@ function VirtualizedTimelineInner<T>({
 				/>
 			)}
 
-			{/* Rendered Window of Visible Items */}
-			{virtualItems.map((vItem) => {
-				const item = items[vItem.index];
-				if (item === undefined) return null;
-
+			{visibleSlice.map((item, offset) => {
+				const realIndex = startIndex + offset;
+				const key = getItemKey ? getItemKey(item, realIndex) : realIndex;
 				return (
 					<div
-						key={vItem.key}
-						ref={vItem.measureRef}
+						key={key}
 						className="virtualized-timeline-item-wrapper w-full"
-						data-virtual-index={vItem.index}
-						data-virtual-key={vItem.key}
+						data-virtual-index={realIndex}
+						data-virtual-key={String(key)}
 					>
-						{renderItem(item, vItem.index, {
+						{renderItem(item, realIndex, {
 							isVirtualizing,
-							index: vItem.index,
+							index: realIndex,
 						})}
 					</div>
 				);
 			})}
 
-			{/* Bottom Spacer to preserve scroll bar height */}
-			{isVirtualizing && bottomSpacerHeight > 0 && (
+			{isVirtualizing && bottomSpacerPx > 0 && (
 				<div
 					className="virtualized-timeline-spacer-bottom"
 					style={{
-						height: bottomSpacerHeight,
+						height: bottomSpacerPx,
 						width: "100%",
 						flexShrink: 0,
 						pointerEvents: "none",

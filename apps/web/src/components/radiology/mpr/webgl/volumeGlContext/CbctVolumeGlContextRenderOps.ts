@@ -6,6 +6,7 @@ import { type GlSliceCoordinates, type GlSliceRenderOptions, computeGlSliceCoord
 import { updateSliceBasisUniformsOnProgram, clearCanvasToBlack } from "./glRenderPipelines";
 import { GlSliceRenderManager } from "./glSliceRenderManager";
 import { CbctVolumeGlContextBase } from "./CbctVolumeGlContextBase";
+import { webGlContextLeaseManager } from "../../../../imaging/webgl/WebGlContextLeaseManager";
 
 export class CbctVolumeGlContextRenderOps extends CbctVolumeGlContextBase {
 	public readonly renderMgr = new GlSliceRenderManager();
@@ -18,8 +19,21 @@ export class CbctVolumeGlContextRenderOps extends CbctVolumeGlContextBase {
 		this.cleanupListeners?.(); this.cleanupListeners = null;
 		this.disposeGlResources(); this.canvas = canvas; this.lifecycle.contextLostState = false;
 		try {
+			webGlContextLeaseManager.acquireLease(
+				"cbct-mpr-shared",
+				() => {
+					this.disposeGlResources();
+					const loseCtx = this.gl?.getExtension ? this.gl.getExtension("WEBGL_lose_context") : null;
+					if (loseCtx && "loseContext" in loseCtx && typeof loseCtx.loseContext === "function") {
+						loseCtx.loseContext();
+					}
+					this.gl = null;
+					this.isInitialized = false;
+				},
+				"cbct-mpr",
+			);
 			const gl = canvas.getContext("webgl2", { alpha: false, depth: false, stencil: false, antialias: false, preserveDrawingBuffer: true, powerPreference: "high-performance", desynchronized: false });
-			if (!gl) { this.isInitialized = false; return false; }
+			if (!gl) { webGlContextLeaseManager.releaseLease("cbct-mpr-shared"); this.isInitialized = false; return false; }
 			this.gl = gl; clearCanvasToBlack(gl);
 			const success = this.setupShaders(); this.isInitialized = success;
 			const onLost = (e: Event) => { if (typeof e.preventDefault === "function") e.preventDefault(); this.handleContextLostDirect(); };

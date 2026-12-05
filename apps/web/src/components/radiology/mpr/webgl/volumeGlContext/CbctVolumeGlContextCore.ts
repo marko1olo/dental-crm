@@ -3,6 +3,7 @@ import type { ObliqueRotationAngles, ViewportTransform } from "../../../cbctObli
 import type { RotationHandlePosition } from "../../../cbctObliqueMath";
 import { type GlSliceCoordinates, type GlSliceRenderOptions, calculateCrosshairCenterDrag, calculateObliqueRotationFromHandle } from "../CbctVolumeGlTextures";
 import { CbctVolumeGlContextRenderOps } from "./CbctVolumeGlContextRenderOps";
+import { webGlContextLeaseManager } from "../../../../imaging/webgl/WebGlContextLeaseManager";
 
 export class CbctVolumeGlContext extends CbctVolumeGlContextRenderOps {
 	constructor(canvas?: HTMLCanvasElement | null) {
@@ -59,5 +60,6 @@ export class CbctVolumeGlContext extends CbctVolumeGlContextRenderOps {
 		this.lifecycle.clear(); this.volState.reset();
 		this.lastCoords = null; this.lastOptions = null; this.lastCrosshairMm = null; this.lastAngles = null;
 		this.currentColorMap = 0; this.currentSharpenAmount = 0.0; this.gl = null; this.canvas = null; this.isInitialized = false;
+		webGlContextLeaseManager.releaseLease("cbct-mpr-shared");
 	}
 }

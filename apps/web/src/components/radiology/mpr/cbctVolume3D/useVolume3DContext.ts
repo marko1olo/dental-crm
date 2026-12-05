@@ -21,6 +21,7 @@ import {
 	type WebGlVolume3DState,
 } from "../cbctVolume3DShaders";
 import { renderVolume3DVectorOverlay } from "./volumeMeasurementOverlay";
+import { webGlContextLeaseManager } from "../../../imaging/webgl/WebGlContextLeaseManager";
 
 export interface UseVolume3DContextParams {
 	volume: CbctVoxelVolume | null;
@@ -139,6 +140,18 @@ export function useVolume3DContext({
 		};
 		const onRestored = () => {
 			try {
+				webGlContextLeaseManager.acquireLease(
+					"cbct-volume-3d",
+					() => {
+						if (glStateRef.current) {
+							const loseCtx = glStateRef.current.gl.getExtension?.("WEBGL_lose_context");
+							disposeWebGl2VolumeRaymarching(glStateRef.current);
+							glStateRef.current = null;
+							loseCtx?.loseContext();
+						}
+					},
+					"cbct-volume",
+				);
 				const gl = canvas.getContext("webgl2", {
 					alpha: true,
 					antialias: false,
@@ -152,6 +165,7 @@ export function useVolume3DContext({
 					if (glStateRef.current) setIsGpuActive(true);
 				}
 			} catch {
+				webGlContextLeaseManager.releaseLease("cbct-volume-3d");
 				glStateRef.current = null;
 				setIsGpuActive(false);
 			}
@@ -162,9 +176,12 @@ export function useVolume3DContext({
 			canvas.removeEventListener("webglcontextlost", onLost);
 			canvas.removeEventListener("webglcontextrestored", onRestored);
 			if (glStateRef.current) {
+				const loseCtx = glStateRef.current.gl.getExtension?.("WEBGL_lose_context");
 				disposeWebGl2VolumeRaymarching(glStateRef.current);
 				glStateRef.current = null;
+				loseCtx?.loseContext();
 			}
+			webGlContextLeaseManager.releaseLease("cbct-volume-3d");
 		};
 	}, []);
 

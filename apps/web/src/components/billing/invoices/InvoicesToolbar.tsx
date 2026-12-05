@@ -174,6 +174,7 @@ export const InvoicesToolbar: React.FC<InvoicesToolbarProps> = ({
 					onChange={setFilterTab}
 					size="sm"
 					ariaLabel="Фильтры счетов"
+					className="max-sm:flex max-sm:flex-wrap max-sm:w-full max-sm:overflow-visible [&_[role=tab]]:max-sm:flex-1 [&_[role=tab]]:max-sm:min-w-[calc(50%-4px)]"
 				/>
 
 				<div className="dente-search-wrap w-full sm:w-64 shrink-0">

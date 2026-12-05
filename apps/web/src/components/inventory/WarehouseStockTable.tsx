@@ -152,6 +152,11 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 		return () => window.removeEventListener("keydown", handleKeyDown);
 	}, []);
 
+	const itemsById = useMemo(
+		() => new Map(items.map((item) => [item.id, item])),
+		[items],
+	);
+
 	const filteredItems = useMemo(() => {
 		if (hideInternalToolbar) return [...items];
 		let res = items;
@@ -621,19 +626,6 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 				}}
 			/>
 
-			{hasMore && onShowMore && (
-				<div className="flex justify-center p-3 shrink-0" data-testid="warehouse-pagination-container">
-					<DenteButton
-						variant="secondary"
-						size="md"
-						onClick={onShowMore}
-						data-testid="btn-inventory-show-more"
-					>
-						Показать ещё 40 материалов (осталось {remainingCount ?? 0})
-					</DenteButton>
-				</div>
-			)}
-
 			<WarehouseBatchTrackingModal
 				isOpen={batchTrackingModalOpen}
 				onClose={() => {
@@ -644,13 +636,13 @@ export const WarehouseStockTable: React.FC<WarehouseStockTableProps> = ({
 				selectedItem={selectedMappedBatchItem}
 				onDeductBatch={(batchItem, qty) => {
 					if (onDeductItem) {
-						const target = items.find((i) => i.id === batchItem.id) ?? selectedBatchItem;
+						const target = itemsById.get(batchItem.id) ?? selectedBatchItem;
 						if (target) onDeductItem(target, qty);
 					}
 				}}
 				onReceiveBatch={(batchItem, qty) => {
 					if (onReceiveItem) {
-						const target = items.find((i) => i.id === batchItem.id) ?? selectedBatchItem;
+						const target = itemsById.get(batchItem.id) ?? selectedBatchItem;
 						if (target) onReceiveItem(target, qty);
 					}
 				}}

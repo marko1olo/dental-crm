@@ -2,14 +2,26 @@ import type { AuditEvent } from "@dental/shared";
 import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import { showToast } from "./components/GlobalToast";
+import { DenteButton, DenteVirtualList } from "./components/ui/index.js";
 import { useAppLogicContext } from "./contexts/AppLogicContext";
+import {
+	extractErrorMessageFromPayload,
+	getErrorStatus,
+	isPlainRecord,
+	unwrapApiEnvelope,
+} from "./lib/apiResponseHandler";
 import { actionFailureToast } from "./lib/panelStateText";
 
-type AuditLogsResponse = {
-	logs?: AuditEvent[];
-	message?: string;
-	error?: string;
-};
+function isAuditEventRecord(value: unknown): value is AuditEvent {
+	return (
+		isPlainRecord(value) &&
+		typeof value.id === "string" &&
+		typeof value.action === "string" &&
+		typeof value.entityType === "string" &&
+		typeof value.entityId === "string" &&
+		typeof value.createdAt === "string"
+	);
+}
 
 function formatMoment(iso: string): string {
 	const parsed = new Date(iso);
@@ -44,12 +56,13 @@ function humanizeAction(action: string): string {
 }
 
 function readServerMessage(body: unknown): string | null {
-	if (!body || typeof body !== "object") return null;
-	const record = body as { message?: unknown; error?: unknown };
-	if (typeof record.message === "string" && record.message.trim())
-		return record.message.trim();
-	if (typeof record.error === "string" && record.error.trim())
-		return record.error.trim();
+	if (!isPlainRecord(body)) return null;
+	if (typeof body.message === "string" && body.message.trim()) {
+		return body.message.trim();
+	}
+	if (typeof body.error === "string" && body.error.trim()) {
+		return body.error.trim();
+	}
 	return null;
 }
 
@@ -107,22 +120,35 @@ export const AuditLogsPanel: React.FC = () => {
 				return;
 			}
 
-			const payload = (await response.json()) as AuditLogsResponse | null;
+			const rawBody: unknown = await response.json();
+			const unwrapped = unwrapApiEnvelope(rawBody);
 			if (!response.ok) {
 				setLogs(null);
-				setError(loadFailureText(response.status, readServerMessage(payload)));
+				setError(
+					loadFailureText(
+						response.status,
+						readServerMessage(unwrapped) ??
+							extractErrorMessageFromPayload(
+								rawBody,
+								"Ошибка загрузки журнала",
+								response.status,
+							),
+					),
+				);
 				return;
 			}
 
-			const list = Array.isArray(payload?.logs) ? payload?.logs : [];
-			setLogs(list);
-		} catch (err) {
+			const rawLogs =
+				isPlainRecord(unwrapped) && Array.isArray(unwrapped.logs)
+					? unwrapped.logs
+					: Array.isArray(unwrapped)
+						? unwrapped
+						: [];
+			setLogs(rawLogs.filter(isAuditEventRecord));
+		} catch (err: unknown) {
 			setLogs(null);
 			showToast(
-				actionFailureToast(
-					"Чтение журнала аудита",
-					(err as { status?: number })?.status ?? null,
-				),
+				actionFailureToast("Чтение журнала аудита", getErrorStatus(err)),
 				"error",
 			);
 			setError("Не удалось прочитать журнал аудита.");
@@ -156,10 +182,9 @@ export const AuditLogsPanel: React.FC = () => {
 			</div>
 
 			<p className="ops-hint">
-				Полная лента событий организации из базы (GET /api/audit/logs). Журнал
-				неизменяем по 152-ФЗ: удаление и правка записей запрещены. Ниже — срез
-				dashboard для быстрого обзора; здесь — живой запрос с фильтрами по типу
-				и идентификатору сущности.
+				Полная лента событий организации. Журнал неизменяем по требованиям
+				152-ФЗ: удаление и правка записей запрещены. Ниже доступны фильтры
+				по типу события и идентификатору записи.
 			</p>
 
 			<div
@@ -168,8 +193,8 @@ export const AuditLogsPanel: React.FC = () => {
 				data-testid="audit-logs-immutable-notice"
 			>
 				<p>
-					Неизменяемость: попытки DELETE/PUT/PATCH к журналу отклоняются
-					сервером (код AuditLogImmutable).
+					Неизменяемость: записи журнала защищены от изменения и удаления на
+					уровне сервера.
 				</p>
 			</div>
 
@@ -225,8 +250,9 @@ export const AuditLogsPanel: React.FC = () => {
 							<option value={200}>200</option>
 						</select>
 					</label>
-					<button
-						className="primary-button"
+					<DenteButton
+						variant="primary"
+						size="md"
 						type="button"
 						onClick={() => void load()}
 						disabled={loading}
@@ -234,7 +260,7 @@ export const AuditLogsPanel: React.FC = () => {
 						aria-busy={loading || undefined}
 					>
 						{loading ? "Загружаю…" : "Обновить журнал"}
-					</button>
+					</DenteButton>
 				</div>
 			</div>
 
@@ -250,14 +276,15 @@ export const AuditLogsPanel: React.FC = () => {
 						журнал» или перезайдите в программу под сотрудником с правами
 						администратора.
 					</p>
-					<button
-						className="secondary-button"
+					<DenteButton
+						variant="secondary"
+						size="md"
 						type="button"
 						onClick={() => void load()}
 						disabled={loading}
 					>
 						{loading ? "Загружаю…" : "Повторить запрос"}
-					</button>
+					</DenteButton>
 				</div>
 			) : null}
 
@@ -284,11 +311,17 @@ export const AuditLogsPanel: React.FC = () => {
 			) : null}
 
 			{logs !== null && logs.length > 0 ? (
-				<ul className="ops-list" data-testid="audit-logs-list">
-					{logs.map((event) => (
+				<DenteVirtualList
+					as="ul"
+					items={logs}
+					itemHeightPx={88}
+					containerHeightPx={540}
+					getItemKey={(event) => event.id}
+					listClassName="ops-list"
+					dataTestId="audit-logs-list"
+					renderItem={(event) => (
 						<li
 							className="ops-row"
-							key={event.id}
 							data-testid="audit-logs-row"
 							data-entity-type={event.entityType}
 							data-action={event.action}
@@ -311,8 +344,8 @@ export const AuditLogsPanel: React.FC = () => {
 							</div>
 							<span>{formatMoment(event.createdAt)}</span>
 						</li>
-					))}
-				</ul>
+					)}
+				/>
 			) : null}
 		</section>
 	);

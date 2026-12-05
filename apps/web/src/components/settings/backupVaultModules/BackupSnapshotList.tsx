@@ -39,14 +39,17 @@ export const BackupSnapshotList: React.FC<BackupSnapshotListProps> = ({
 		const blob = new Blob([content], { type: "application/json;charset=utf-8" });
 		const url = URL.createObjectURL(blob);
 		const a = document.createElement("a");
-		a.href = url;
-		a.download = snapshot.filename.endsWith(".dentalbackup")
-			? snapshot.filename
-			: snapshot.filename.replace(/\.dente$/, ".dentalbackup");
-		document.body.appendChild(a);
-		a.click();
-		document.body.removeChild(a);
-		URL.revokeObjectURL(url);
+		try {
+			a.href = url;
+			a.download = snapshot.filename.endsWith(".dentalbackup")
+				? snapshot.filename
+				: snapshot.filename.replace(/\.dente$/, ".dentalbackup");
+			document.body.appendChild(a);
+			a.click();
+		} finally {
+			a.remove();
+			URL.revokeObjectURL(url);
+		}
 	};
 
 	const handleVerifyIntegrity = (snapshot: LocalVaultSnapshotMeta) => {

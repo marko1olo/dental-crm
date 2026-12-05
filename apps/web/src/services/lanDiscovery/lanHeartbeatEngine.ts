@@ -104,18 +104,31 @@ export class LanDiscoveryHeartbeatManager {
 	}
 
 	private async initBattery(): Promise<void> {
-		this.batteryCleanup = await initBatteryListener(() => void this.checkBatteryStatus());
+		const cleanup = await initBatteryListener(() => void this.checkBatteryStatus());
+		if (!this.isRunning) {
+			cleanup?.();
+			return;
+		}
+		if (this.batteryCleanup) {
+			try {
+				this.batteryCleanup();
+			} catch (prevErr) {
+				logger.debug("[LanDiscovery] Previous battery cleanup error:", prevErr);
+			}
+		}
+		this.batteryCleanup = cleanup;
 		await this.checkBatteryStatus();
 	}
 
 	private scheduleNextTick(delayMs: number): void {
 		if (!this.isRunning) return;
 		if (this.timerId) clearTimeout(this.timerId);
-		this.timerId = setTimeout(async () => {
+		const timer = setTimeout(async () => {
 			try {
-				if (this.isDocumentHidden && this.isCloudReachable) return;
+				if (!this.isRunning || (this.isDocumentHidden && this.isCloudReachable)) return;
 				const prevServerId = cachedDiscoveredServer?.serverId;
 				const server = await discoverLocalClinicServer({ forceRefresh: true });
+				if (!this.isRunning) return;
 				if (server?.serverId !== prevServerId) {
 					for (const l of this.listeners) {
 						try { l(server); } catch (err) { logger.error("[LanDiscovery] Listener error", err); }
@@ -127,6 +140,15 @@ export class LanDiscoveryHeartbeatManager {
 				if (this.isRunning && !(this.isDocumentHidden && this.isCloudReachable)) this.scheduleNextTick(this.currentIntervalMs);
 			}
 		}, delayMs);
+		if (
+			typeof timer === "object" &&
+			timer !== null &&
+			"unref" in timer &&
+			typeof timer.unref === "function"
+		) {
+			timer.unref();
+		}
+		this.timerId = timer;
 	}
 }
 

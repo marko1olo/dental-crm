@@ -3,6 +3,7 @@
 	"private": true,
 	"version": "0.1.0",
 	"type": "module",
+	"sideEffects": false,
 	"main": "dist/index.js",
 	"types": "dist/index.d.ts",
 	"exports": {
@@ -10,6 +11,11 @@
 			"types": "./dist/index.d.ts",
 			"import": "./dist/index.js",
 			"default": "./dist/index.js"
+		},
+		"./schemas/documentSourceSchemas": {
+			"types": "./dist/schemas/documentSourceSchemas.d.ts",
+			"import": "./dist/schemas/documentSourceSchemas.js",
+			"default": "./dist/schemas/documentSourceSchemas.js"
 		},
 		"./schedule": {
 			"types": "./dist/schedule/index.d.ts",

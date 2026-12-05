@@ -10,12 +10,16 @@ import { DenteButton } from "../../ui";
 
 interface InvoicesEmptyStateProps {
 	readonly searchQuery: string;
+	readonly hasActiveFilters?: boolean | undefined;
 	readonly onResetFilters: () => void;
+	readonly onOpenCreate?: (() => void) | undefined;
 }
 
 export const InvoicesEmptyState: React.FC<InvoicesEmptyStateProps> = ({
 	searchQuery,
+	hasActiveFilters = false,
 	onResetFilters,
+	onOpenCreate,
 }) => {
 	return (
 		<div className="flex-1 flex flex-col items-center justify-center p-8 text-center" data-testid="invoices-empty-state">
@@ -29,19 +33,21 @@ export const InvoicesEmptyState: React.FC<InvoicesEmptyStateProps> = ({
 					: "В выбранной категории пока нет выставленных счетов."}
 			</div>
 			<div className="flex items-center gap-2">
+				{(hasActiveFilters || Boolean(searchQuery.trim())) && (
+					<DenteButton
+						variant="secondary"
+						size="sm"
+						onClick={onResetFilters}
+						clinicalAutonomy
+						data-testid="btn-reset-invoices-filters"
+					>
+						Сбросить фильтры
+					</DenteButton>
+				)}
 				<DenteButton
 					variant="secondary"
 					size="sm"
-					onClick={onResetFilters}
-					clinicalAutonomy
-					data-testid="btn-reset-invoices-filters"
-				>
-					Сбросить фильтры
-				</DenteButton>
-				<DenteButton
-					variant="primary"
-					size="sm"
-					onClick={onResetFilters}
+					onClick={onOpenCreate ?? onResetFilters}
 					clinicalAutonomy
 					data-testid="btn-create-first-invoice"
 				>

@@ -17,6 +17,8 @@
 .app-shell.dente-redesign .workspace,
 .webkit-shell-content {
 	background: transparent;
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
 }
 
 .topbar,
@@ -53,14 +55,14 @@
 .finance-zone,
 .marketing-zone,
 .settings-zone {
-	background: var(--card-glass);
-	backdrop-filter: var(--glass-blur, blur(16px)) saturate(160%);
-	-webkit-backdrop-filter: var(--glass-blur, blur(16px)) saturate(160%);
+	background: var(--paper-strong, var(--card-glass));
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
 	border: 1px solid var(--glass-border);
 	box-shadow: var(--glass-shadow);
 	border-radius: 14px;
 	color: var(--ink);
-	transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+	transition: background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .schedule-cell,

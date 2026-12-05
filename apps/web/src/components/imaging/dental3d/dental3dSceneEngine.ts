@@ -28,7 +28,8 @@ import {
 } from "./dental3dMath.js";
 import { Dental3dCaliperController } from "./dental3dCaliperController.js";
 import { Dental3dKinematics } from "./dental3dKinematics.js";
-import { disposeThreeMesh, teardownThreeScene } from "./dental3dDisposal.js";
+import { disposeMaterialWithTextures, disposeThreeMesh, teardownThreeScene } from "./dental3dDisposal.js";
+import { webGlContextLeaseManager } from "../webgl/WebGlContextLeaseManager.js";
 import {
 	createProceduralArches,
 	synthesizeTrueColorForGeometry,
@@ -42,6 +43,9 @@ export class Dental3DSceneEngine {
 	private controls: OrbitControls | null = null;
 	private rootGroup: THREE.Group;
 	private rafId: number | null = null;
+	private readonly webglLeaseId = `dental3d-${Math.random().toString(36).slice(2, 10)}`;
+	private releaseWebGlLease: (() => void) | null = null;
+	private isDisposed = false;
 
 	// Meshes for each layer
 	private upperMesh: THREE.Mesh | null = null;
@@ -89,6 +93,11 @@ export class Dental3DSceneEngine {
 		this.camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 2000);
 		this.camera.position.set(0, 45, 95);
 
+		this.releaseWebGlLease = webGlContextLeaseManager.acquireLease(
+			this.webglLeaseId,
+			() => this.dispose(),
+			"dental3d",
+		);
 		this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
 		this.renderer.setSize(width, height);
 		this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -367,8 +376,10 @@ export class Dental3DSceneEngine {
 			if (item.mesh) {
 				const oldMat = item.mesh.material;
 				item.mesh.material = this.createMaterialForMode(this.currentMaterialMode, item.mesh.geometry, item.layer);
-				if (oldMat && typeof (oldMat as { dispose?: () => void }).dispose === "function") {
-					(oldMat as { dispose: () => void }).dispose();
+				if (Array.isArray(oldMat)) {
+					for (const mat of oldMat) disposeMaterialWithTextures(mat);
+				} else if (oldMat) {
+					disposeMaterialWithTextures(oldMat);
 				}
 			}
 		}
@@ -478,6 +489,8 @@ export class Dental3DSceneEngine {
 	}
 
 	public dispose(): void {
+		if (this.isDisposed) return;
+		this.isDisposed = true;
 		if (this.rafId !== null) {
 			cancelAnimationFrame(this.rafId);
 			this.rafId = null;
@@ -491,6 +504,8 @@ export class Dental3DSceneEngine {
 
 		teardownThreeScene(this.scene, this.rootGroup, this.renderer);
 		this.renderer = null;
+		this.releaseWebGlLease?.();
+		this.releaseWebGlLease = null;
 		this.container.innerHTML = "";
 	}
 }

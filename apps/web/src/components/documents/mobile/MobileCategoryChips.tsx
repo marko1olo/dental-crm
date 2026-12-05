@@ -56,23 +56,25 @@ export function MobileCategoryChips({
 							triggerTactile();
 							onSelectCategory(cat.id);
 						}}
-						className={`min-h-[44px] h-11 px-3 py-1.5 rounded-[12px] text-[13px] font-semibold whitespace-nowrap shrink-0 ${
+						leftIcon={renderCategoryIcon(cat.iconName)}
+						className={`min-h-[44px] h-11 px-3 py-1.5 rounded-[12px] text-[13px] font-semibold whitespace-nowrap shrink-0 gap-1.5 ${
 							isActive
-								? "bg-[var(--primary)] text-white border-transparent shadow-sm"
+								? "[&.dente-ui-btn]:bg-[var(--paper-soft)] [&.dente-ui-btn]:text-[var(--primary)] [&.dente-ui-btn]:border-[var(--primary)] shadow-2xs"
 								: "bg-[var(--paper)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--line-strong)]"
 						}`}
 						data-testid={`mobile-chip-${cat.id}`}
 					>
-						{renderCategoryIcon(cat.iconName)}
-						<span>{cat.label}</span>
-						<span
-							className={`text-xs px-1.5 py-0.2 rounded-full font-bold ${
-								isActive
-									? "bg-white/20 text-white"
-									: "bg-[var(--paper-soft)] text-[var(--ink-muted)]"
-							}`}
-						>
-							{count}
+						<span className="inline-flex items-center gap-1.5">
+							<span>{cat.label}</span>
+							<span
+								className={`text-xs px-1.5 py-0.2 rounded-full font-bold tabular-nums ${
+									isActive
+										? "bg-[var(--primary)]/15 text-[var(--primary)]"
+										: "bg-[var(--paper-soft)] text-[var(--ink-muted)]"
+								}`}
+							>
+								{count}
+							</span>
 						</span>
 					</DenteButton>
 				);

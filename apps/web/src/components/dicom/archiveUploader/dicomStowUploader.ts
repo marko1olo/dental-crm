@@ -5,6 +5,7 @@
 
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { logger } from "../../../utils/logger";
+import { webGlContextLeaseManager } from "../../imaging/webgl/WebGlContextLeaseManager";
 
 export interface DicomWadoLoader {
 	wadouri: {
@@ -24,8 +25,13 @@ function isDicomWadoLoader(val: unknown): val is DicomWadoLoader {
 }
 
 let dicomImageLoaderPromise: Promise<DicomWadoLoader> | null = null;
+let purgeHookRegistered = false;
 
 export async function getDicomImageLoader(): Promise<DicomWadoLoader> {
+	if (!purgeHookRegistered) {
+		purgeHookRegistered = true;
+		webGlContextLeaseManager.registerPurgeHook(purgeDicomImageLoader);
+	}
 	if (!dicomImageLoaderPromise) {
 		dicomImageLoaderPromise = import("@cornerstonejs/dicom-image-loader").then(
 			(mod) => {

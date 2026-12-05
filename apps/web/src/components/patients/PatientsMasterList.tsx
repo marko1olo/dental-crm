@@ -5,6 +5,7 @@ import { featureDistinguishes } from "./patientListFeatureSalience";
 import { PatientMasterRow } from "./masterListModules/PatientMasterRow";
 import { PatientMasterEmptyState } from "./masterListModules/PatientMasterEmptyState";
 import { PatientMasterPagination } from "./masterListModules/PatientMasterPagination";
+import { DenteVirtualList } from "../ui/index.js";
 
 export interface PatientsMasterListProps {
 	readonly patients: Patient[];
@@ -49,55 +50,65 @@ export function PatientsMasterList({
 		return () => document.removeEventListener("mousedown", handleClickOutside);
 	}, [rowMenuPatientId]);
 
-	return (
-		<div className="patient-list max-md:gap-2 max-md:flex-1 max-md:h-full hidden md:flex">
-			{pagination.visibleItems.map((patient) => {
-				const insight = patientInsightById?.get(patient.id);
-				const isSelected = selectedPatientId === patient.id;
-				const riskDistinguishes = insight
-					? featureDistinguishes(insight.riskLevel, featureSalience.prevailingRiskLevel)
-					: false;
-				const nextActionDistinguishes = insight
-					? featureDistinguishes(insight.nextBestAction, featureSalience.prevailingNextAction)
-					: false;
-
-				return (
-					<PatientMasterRow
-						key={patient.id}
-						patient={patient}
-						isSelected={isSelected}
-						insight={insight}
-						riskDistinguishes={riskDistinguishes}
-						nextActionDistinguishes={nextActionDistinguishes}
-						patientInsightRiskLabels={patientInsightRiskLabels}
-						money={money}
-						isRowMenuOpen={rowMenuPatientId === patient.id}
-						rowMenuRef={rowMenuRef}
-						onToggleRowMenu={() => setRowMenuPatientId((prev) => (prev === patient.id ? null : patient.id))}
-						onCloseRowMenu={() => setRowMenuPatientId(null)}
-						onSelectPatient={onSelectPatient}
-						onOpenVisit={onOpenVisit}
-						onBookAppointment={onBookAppointment}
-						onOpenPatientCard={onOpenPatientCard}
-					/>
-				);
-			})}
-
-			<PatientMasterPagination
-				displayedCount={pagination.displayedCount}
-				totalCount={pagination.totalCount}
-				hasMore={pagination.hasMore}
-				onLoadMore={pagination.loadMore}
-				onLoadAll={pagination.loadAll}
-			/>
-
-			{patients.length === 0 && (
+	if (patients.length === 0) {
+		return (
+			<div className="patient-list max-md:gap-2 max-md:flex-1 max-md:h-full hidden md:flex">
 				<PatientMasterEmptyState
 					query={query}
 					onOpenCreatePatient={onOpenCreatePatient}
 					onClearSearch={onClearSearch}
 				/>
-			)}
+			</div>
+		);
+	}
+
+	return (
+		<div className="patient-list max-md:gap-2 max-md:flex-1 max-md:h-full hidden md:flex flex-col min-h-0">
+			<DenteVirtualList
+				items={patients}
+				itemHeightPx={88}
+				containerHeightPx={640}
+				getItemKey={(patient) => patient.id}
+				className="flex-1 min-h-0"
+				listClassName="flex flex-col gap-1.5"
+				dataTestId="patients-virtual-master-list"
+				renderItem={(patient) => {
+					const insight = patientInsightById?.get(patient.id);
+					const isSelected = selectedPatientId === patient.id;
+					const riskDistinguishes = insight
+						? featureDistinguishes(insight.riskLevel, featureSalience.prevailingRiskLevel)
+						: false;
+					const nextActionDistinguishes = insight
+						? featureDistinguishes(insight.nextBestAction, featureSalience.prevailingNextAction)
+						: false;
+
+					return (
+						<PatientMasterRow
+							patient={patient}
+							isSelected={isSelected}
+							insight={insight}
+							riskDistinguishes={riskDistinguishes}
+							nextActionDistinguishes={nextActionDistinguishes}
+							patientInsightRiskLabels={patientInsightRiskLabels}
+							money={money}
+							isRowMenuOpen={rowMenuPatientId === patient.id}
+							rowMenuRef={rowMenuRef}
+							onToggleRowMenu={() => setRowMenuPatientId((prev) => (prev === patient.id ? null : patient.id))}
+							onCloseRowMenu={() => setRowMenuPatientId(null)}
+							onSelectPatient={onSelectPatient}
+							onOpenVisit={onOpenVisit}
+							onBookAppointment={onBookAppointment}
+							onOpenPatientCard={onOpenPatientCard}
+						/>
+					);
+				}}
+				footer={
+					<PatientMasterPagination
+						displayedCount={patients.length}
+						totalCount={patients.length}
+					/>
+				}
+			/>
 		</div>
 	);
 }

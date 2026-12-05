@@ -127,6 +127,7 @@ export default defineConfig({
 					if (lower.includes("radiology") || lower.includes("perio") || lower.includes("endo") || lower.includes("egisz") || lower.includes("marketing")) return false;
 					if (lower.includes("telephony") || lower.includes("dental-lab") || lower.includes("inventory") || lower.includes("onboarding") || lower.includes("sanpin")) return false;
 					if (lower.includes("ortho") || lower.includes("surgery") || lower.includes("prosthetics") || lower.includes("reports") || lower.includes("audit") || lower.includes("somatic") || lower.includes("speech")) return false;
+					if (lower.includes("imaging-3d") || lower.includes("chunk-backoffice") || lower.includes("chunk-finance-docs") || lower.includes("chunk-analytics-charts") || lower.includes("chunk-clinical-core")) return false;
 					return true;
 				});
 			},
@@ -136,257 +137,7 @@ export default defineConfig({
 			output: {
 				manualChunks(id) {
 					const normalizedId = id.replaceAll("\\", "/");
-					// Виртуальный модуль Vite с хелпером __vitePreload. Без явного захвата он
-					// попадает в первый чанк, который его использовал (здесь — app-helpers,
-					// 120 862 Б), и точка входа тянет весь тот чанк ради одной привязки.
-					if (normalizedId.includes("vite/preload-helper"))
-						return "vite-preload-helper";
-					if (normalizedId.endsWith("/apps/web/src/AppBootState.tsx"))
-						return "boot-state";
-					if (normalizedId.endsWith("/apps/web/src/browserContinuity.ts"))
-						return "browser-continuity";
-					if (
-						normalizedId.endsWith("/apps/web/src/workspacePreload.ts") ||
-						normalizedId.includes("/apps/web/src/workspacePreloadModules/")
-					)
-						return "workspace-preload";
-					if (normalizedId.endsWith("/apps/web/src/lib/lazyWithRetry.ts"))
-						return "lazy-with-retry";
-					if (normalizedId.endsWith("/apps/web/src/workspaceShell.tsx"))
-						return "workspace-shell";
-					if (
-						normalizedId.endsWith("/apps/web/src/workspaceContinuityStrip.tsx")
-					)
-						return "workspace-continuity";
-					if (
-						normalizedId.endsWith(
-							"/apps/web/src/workspaceRouteErrorBoundary.tsx",
-						)
-					)
-						return "workspace-route-boundary";
-					if (normalizedId.endsWith("/apps/web/src/ClinicalRulePanel.tsx"))
-						return "clinical-rules";
-					if (normalizedId.endsWith("/apps/web/src/motionPreference.ts"))
-						return "motion-preference";
-					if (normalizedId.endsWith("/apps/web/src/rubAmountInput.ts"))
-						return "rub-amount-input";
-					if (normalizedId.endsWith("/apps/web/src/settingsStaticData.tsx"))
-						return "settings-static-data";
-					if (normalizedId.endsWith("/apps/web/src/imagingUiLabels.ts"))
-						return "imaging-ui-labels";
-					// Геометрия КТ-планирования живёт в utils/math/toothGeometry.ts: именно оттуда
-					// ctPlanningState.ts берёт buildCtPlanningGeometrySummary. Файл
-					// src/ctPlanningGeometry.ts — его мёртвый дубль, на него ссылаются только
-					// `import type`, поэтому в рантайм-графе его нет и правило на него не давало
-					// ни одного чанка. Правило переведено на живой модуль.
-					if (
-						normalizedId.endsWith("/apps/web/src/utils/math/toothGeometry.ts") ||
-						normalizedId.includes("/apps/web/src/utils/math/toothGeometry/")
-					)
-						return "ct-planning-geometry";
-					if (
-						normalizedId.endsWith("/apps/web/src/ctPlanningMeasurementPlan.ts")
-					)
-						return "ct-planning-measurement-plan";
-					if (
-						normalizedId.endsWith(
-							"/apps/web/src/ctPlanningMeasurementPanel.tsx",
-						)
-					)
-						return "ct-planning-measurement-panel";
-					if (normalizedId.endsWith("/apps/web/src/ctPlanningWorkflowPlan.ts"))
-						return "ct-planning-workflow-plan";
-					if (
-						normalizedId.endsWith("/apps/web/src/ctPlanningWorkflowPanel.tsx")
-					)
-						return "ct-planning-workflow-panel";
-					if (normalizedId.endsWith("/apps/web/src/ctPlanningImplantFit.ts"))
-						return "ct-planning-implant-fit";
-					if (
-						normalizedId.endsWith("/apps/web/src/ctPlanningImplantFitPanel.tsx")
-					)
-						return "ct-planning-implant-fit-panel";
-					if (normalizedId.endsWith("/apps/web/src/ctPlanningImplantModel.ts"))
-						return "ct-planning-implant-model";
-					if (
-						normalizedId.endsWith(
-							"/apps/web/src/ctPlanningImplantModelPanel.tsx",
-						)
-					)
-						return "ct-planning-implant-model-panel";
-					if (
-						normalizedId.endsWith("/apps/web/src/ctPlanningReconstruction.ts")
-					)
-						return "ct-planning-reconstruction";
-					if (
-						normalizedId.endsWith(
-							"/apps/web/src/ctPlanningReconstructionPanel.tsx",
-						)
-					)
-						return "ct-planning-reconstruction-panel";
-					if (normalizedId.endsWith("/apps/web/src/ctPlanningValidation.ts"))
-						return "ct-planning-validation";
-					if (
-						normalizedId.endsWith("/apps/web/src/ctPlanningValidationPanel.tsx")
-					)
-						return "ct-planning-validation-panel";
-					if (normalizedId.endsWith("/apps/web/src/ctPlanningExport.ts"))
-						return "ct-planning-export";
-					if (normalizedId.endsWith("/apps/web/src/ctPlanningViewerRestore.ts"))
-						return "ct-planning-viewer-restore";
-					if (
-						normalizedId.endsWith(
-							"/apps/web/src/ctPlanningViewerBridgeLaunch.ts",
-						)
-					)
-						return "ct-planning-viewer-bridge-launch";
-					if (
-						normalizedId.endsWith(
-							"/apps/web/src/ctPlanningViewerBridgeAudit.ts",
-						)
-					)
-						return "ct-planning-viewer-bridge-audit";
-					if (
-						normalizedId.endsWith(
-							"/apps/web/src/ctPlanningViewerBridgeHandoff.ts",
-						)
-					)
-						return "ct-planning-viewer-bridge-handoff";
-					if (
-						normalizedId.endsWith(
-							"/apps/web/src/ctPlanningViewerBridgeAttributes.ts",
-						)
-					)
-						return "ct-planning-viewer-bridge-handoff";
-					if (
-						normalizedId.endsWith(
-							"/apps/web/src/ctPlanningExportScenarioSummary.ts",
-						)
-					)
-						return "ct-planning-export-scenario-summary";
-					if (
-						normalizedId.endsWith(
-							"/apps/web/src/ctPlanningExportScenarioPanel.tsx",
-						)
-					)
-						return "ct-planning-export-scenario-panel";
-					if (normalizedId.endsWith("/apps/web/src/ctPlanningExportPanel.tsx"))
-						return "ct-planning-export-panel";
-					if (
-						normalizedId.endsWith("/apps/web/src/ctPlanningArtifactCommands.ts")
-					)
-						return "ct-planning-artifact-commands";
-					if (
-						normalizedId.endsWith("/apps/web/src/ctPlanningArtifactPanel.tsx")
-					)
-						return "ct-planning-artifact-panel";
-					if (normalizedId.endsWith("/apps/web/src/ctPlanningCatalog.ts"))
-						return "ct-planning-catalog";
-					if (normalizedId.endsWith("/apps/web/src/ctPlanningState.ts"))
-						return "ct-planning-state";
-					if (normalizedId.endsWith("/apps/web/src/ctPlanningTools.tsx"))
-						return "ct-planning-tools";
-					if (normalizedId.endsWith("/apps/web/src/imagingComparison.ts"))
-						return "imaging-comparison";
-					if (normalizedId.endsWith("/apps/web/src/mprControlMath.ts"))
-						return "mpr-control-math";
-					if (normalizedId.endsWith("/apps/web/src/mprClinicalStatus.ts"))
-						return "mpr-clinical-status";
-					if (normalizedId.endsWith("/apps/web/src/pricelistUiMeta.ts"))
-						return "pricelist-ui-meta";
-					if (normalizedId.endsWith("/apps/web/src/visitSpecialtyData.ts"))
-						return "visit-specialty-data";
-					if (normalizedId.endsWith("/apps/web/src/visitDictationData.ts"))
-						return "visit-dictation-data";
-					if (normalizedId.endsWith("/apps/web/src/postVisitCareData.ts"))
-						return "post-visit-care-data";
-					if (normalizedId.endsWith("/apps/web/src/communicationTaskData.ts"))
-						return "communication-task-data";
-					if (normalizedId.endsWith("/apps/web/src/workspaceStaticOptions.ts"))
-						return "workspace-static-options";
-					if (normalizedId.endsWith("/apps/web/src/workspaceUiLabels.ts"))
-						return "workspace-ui-labels";
-					if (normalizedId.endsWith("/apps/web/src/store/settingsStore.ts"))
-						return "settings-store";
-					if (normalizedId.endsWith("/apps/web/src/store/documentStore.ts"))
-						return "document-store";
-					if (normalizedId.endsWith("/apps/web/src/store/imagingStore.ts"))
-						return "imaging-store";
-					if (normalizedId.endsWith("/apps/web/src/store/scheduleStore.ts"))
-						return "schedule-store";
-					if (normalizedId.endsWith("/apps/web/src/store/patientStore.ts"))
-						return "patient-store";
-					if (normalizedId.endsWith("/apps/web/src/store/visitStore.ts"))
-						return "visit-store";
-					if (normalizedId.endsWith("/apps/web/src/store/appStore.ts"))
-						return "app-store";
-					if (
-						normalizedId.includes("/node_modules/dicom-parser") ||
-						normalizedId.includes("/node_modules/dcmjs") ||
-						normalizedId.includes("/node_modules/dicomweb-client")
-					)
-						return "dicom-parser-vendor";
-					if (
-						normalizedId.includes("/node_modules/@kitware/vtk.js") ||
-						normalizedId.includes("/node_modules/@kitware/")
-					)
-						return "vtk-vendor";
-					if (
-						normalizedId.includes("/node_modules/@cornerstonejs/") ||
-						normalizedId.includes("/node_modules/cornerstone") ||
-						normalizedId.includes("/node_modules/gl-matrix") ||
-						normalizedId.includes("/node_modules/hammerjs")
-					)
-						return "cornerstone-vendor";
-					if (
-						normalizedId.includes("/node_modules/three/") ||
-						normalizedId.includes("/node_modules/three") ||
-						normalizedId.includes("/node_modules/@types/three") ||
-						normalizedId.includes("/node_modules/three-stdlib") ||
-						normalizedId.includes("/node_modules/@react-three/")
-					)
-						return "three-vendor";
-					// react-rnd выносим до react-vendor, иначе includes("/node_modules/react") захватывает его
-					if (normalizedId.includes("/node_modules/react-rnd"))
-						return "rnd-vendor";
-					if (
-						normalizedId.includes("/node_modules/react/") ||
-						normalizedId.includes("/node_modules/react-dom/") ||
-						normalizedId.endsWith("/node_modules/react") ||
-						normalizedId.endsWith("/node_modules/react-dom")
-					)
-						return "react-vendor";
-					if (
-						normalizedId.includes("/node_modules/lucide-react") ||
-						normalizedId.includes("/node_modules/lucide")
-					)
-						return "lucide-vendor";
-					if (normalizedId.includes("/node_modules/framer-motion"))
-						return "motion-vendor";
-					if (normalizedId.includes("/node_modules/@tanstack/react-query"))
-						return "query-vendor";
-					if (normalizedId.includes("/node_modules/zod"))
-						return "schema-vendor";
-					if (
-						normalizedId.includes("/node_modules/jspdf") ||
-						normalizedId.includes("/node_modules/pdfjs-dist") ||
-						normalizedId.includes("/node_modules/html2canvas") ||
-						normalizedId.includes("/node_modules/canvas")
-					)
-						return "pdf-canvas-vendor";
-					if (
-						normalizedId.includes("/node_modules/date-fns") ||
-						normalizedId.includes("/node_modules/dayjs")
-					)
-						return "date-vendor";
-					if (normalizedId.includes("/node_modules/fflate"))
-						return "zip-vendor";
-					if (normalizedId.includes("/node_modules/zustand"))
-						return "store-vendor";
-					if (normalizedId.includes("/node_modules/decimal.js"))
-						return "math-vendor";
-					if (normalizedId.includes("/node_modules/fuse.js"))
-						return "search-vendor";
+					// Preserve F9A analytics chart isolation
 					if (
 						normalizedId.endsWith("/apps/web/src/components/ui/charts/DenteRechartsImpl.tsx") ||
 						normalizedId.includes("/node_modules/recharts") ||
@@ -396,14 +147,101 @@ export default defineConfig({
 						normalizedId.includes("/node_modules/chartjs") ||
 						normalizedId.includes("/node_modules/echarts") ||
 						normalizedId.includes("/node_modules/apexcharts")
-					)
+					) {
 						return "chunk-analytics-charts";
-					// Изоляция ORM и DB-клиентов при возможном импорте из общих схем
+					}
+					// 1. vendor-react
+					if (
+						normalizedId.includes("/node_modules/react/") ||
+						normalizedId.includes("/node_modules/react-dom/") ||
+						normalizedId.endsWith("/node_modules/react") ||
+						normalizedId.endsWith("/node_modules/react-dom") ||
+						normalizedId.includes("/node_modules/scheduler/") ||
+						normalizedId.includes("/node_modules/use-sync-external-store/")
+					) {
+						return "vendor-react";
+					}
+					// 2. vendor-query-state
+					if (
+						normalizedId.includes("/node_modules/@tanstack/") ||
+						normalizedId.includes("/node_modules/zustand/") ||
+						normalizedId.includes("/node_modules/zod/")
+					) {
+						return "vendor-query-state";
+					}
+					// 3. vendor-icons
+					if (
+						normalizedId.includes("/node_modules/lucide-react") ||
+						normalizedId.includes("/node_modules/lucide")
+					) {
+						return "vendor-icons";
+					}
+					// 4. chunk-imaging-3d (Three.js, Cornerstone3D, DICOM, 3D/CBCT/MPR render engines)
+					if (
+						normalizedId.includes("/node_modules/three") ||
+						normalizedId.includes("/node_modules/@types/three") ||
+						normalizedId.includes("/node_modules/three-stdlib") ||
+						normalizedId.includes("/node_modules/@react-three/") ||
+						normalizedId.includes("/node_modules/@cornerstonejs/") ||
+						normalizedId.includes("/node_modules/cornerstone") ||
+						normalizedId.includes("/node_modules/dicom-parser") ||
+						normalizedId.includes("/node_modules/dcmjs") ||
+						normalizedId.includes("/node_modules/dicomweb-client") ||
+						normalizedId.includes("/node_modules/gl-matrix") ||
+						normalizedId.includes("/node_modules/@kitware/") ||
+						normalizedId.includes("/apps/web/src/components/imaging/dental3d/") ||
+						normalizedId.includes("/apps/web/src/components/radiology/mpr/") ||
+						normalizedId.includes("/apps/web/src/components/radiology/cbctVolume3D/") ||
+						normalizedId.includes("/apps/web/src/components/radiology/cbctPanoramic") ||
+						normalizedId.includes("/packages/shared/src/imaging/") ||
+						normalizedId.includes("/packages/shared/src/radiology/") ||
+						normalizedId.includes("/packages/shared/src/dicom/")
+					) {
+						return "chunk-imaging-3d";
+					}
+					// 5. chunk-finance-docs (billing, fiscal, documents & PDF/canvas exporters)
+					if (
+						normalizedId.includes("/packages/shared/src/finance/") ||
+						normalizedId.includes("/packages/shared/src/billing/") ||
+						normalizedId.includes("/packages/shared/src/fiscal/") ||
+						normalizedId.includes("/packages/shared/src/documents/") ||
+						normalizedId.includes("/node_modules/jspdf") ||
+						normalizedId.includes("/node_modules/pdfjs-dist") ||
+						normalizedId.includes("/node_modules/html2canvas")
+					) {
+						return "chunk-finance-docs";
+					}
+					// 6. chunk-clinical-core (shared clinical catalogs, outpatient, anesthesia, patient safety)
+					if (
+						normalizedId.includes("/packages/shared/src/clinical/") ||
+						normalizedId.includes("/packages/shared/src/patients/") ||
+						normalizedId.includes("/packages/shared/src/schedule/") ||
+						normalizedId.includes("/packages/shared/src/outpatient/") ||
+						normalizedId.includes("/packages/shared/src/anesthesia/") ||
+						normalizedId.endsWith("/apps/web/src/components/patients/safetyMath.ts") ||
+						normalizedId.includes("/apps/web/src/components/patients/safetyEvaluation/")
+					) {
+						return "chunk-clinical-core";
+					}
+					// 7. chunk-backoffice (sanpin, warehouse, inventory, mdlp, egisz, zip)
+					if (
+						normalizedId.includes("/packages/shared/src/sanpin/") ||
+						normalizedId.includes("/packages/shared/src/inventory/") ||
+						normalizedId.includes("/packages/shared/src/warehouse/") ||
+						normalizedId.includes("/packages/shared/src/mdlp/") ||
+						normalizedId.includes("/packages/shared/src/egisz/") ||
+						normalizedId.includes("/node_modules/fflate") ||
+						normalizedId.includes("/node_modules/jszip")
+					) {
+						return "chunk-backoffice";
+					}
+					// Isolate server DB clients if referenced via shared schemas
 					if (
 						normalizedId.includes("/node_modules/drizzle-orm") ||
 						normalizedId.includes("/node_modules/@electric-sql/")
-					)
+					) {
 						return "db-vendor";
+					}
 					return undefined;
 				},
 			},

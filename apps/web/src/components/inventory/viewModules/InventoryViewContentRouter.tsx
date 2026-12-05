@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { InventoryServiceUsagePanel } from "../../InventoryServiceUsagePanel.js";
 import { WarehouseWaybillsTab } from "../WarehouseWaybillsTab.js";
 import { WarehouseInventoryTab } from "../WarehouseInventoryTab.js";
@@ -18,6 +18,7 @@ export interface InventoryViewContentRouterProps {
 	readonly isLoading: boolean;
 	readonly loadError: string | null;
 	readonly searchQuery: string;
+	readonly categoryFilteredItems?: readonly InventoryItem[] | undefined;
 	readonly inventorySlice: ReturnType<typeof sliceDomList<InventoryItem>>;
 	readonly setDisplayLimit: React.Dispatch<React.SetStateAction<number>>;
 	readonly fetchItems: () => Promise<void> | void;
@@ -39,21 +40,26 @@ export interface InventoryViewContentRouterProps {
 export const InventoryViewContentRouter: React.FC<InventoryViewContentRouterProps> = (props) => {
 	const {
 		activeSubTab, stockViewMode, organizationId, items, rulesList, isLoading, loadError,
-		searchQuery, inventorySlice, setDisplayLimit, fetchItems, getHeaders, handleApplyInventoryAudit,
+		searchQuery, categoryFilteredItems, inventorySlice, fetchItems, getHeaders, handleApplyInventoryAudit,
 		openEditModal, openAddModal, setAdjustingItem, setAdjustType, setAdjustAmount,
 		handleDeleteItem, setIsAcceptanceWaybillsOpen, setIsWarehouseManagerOpen,
 		setIsInventoryAuditOpen, setIsClinicalWriteoffOpen, handleQuickWriteoffCarpules,
 	} = props;
+
+	const itemsById = useMemo(
+		() => new Map(items.map((it) => [it.id, it])),
+		[items],
+	);
 
 	const toInventoryItem = (item: WarehouseStockItem | string | null | undefined): InventoryItem => {
 		if (!item) {
 			return inventoryItemFromServer({});
 		}
 		if (typeof item === "string") {
-			const found = items.find((it) => it.id === item);
+			const found = itemsById.get(item);
 			return found ?? inventoryItemFromServer({ id: item, name: item });
 		}
-		const found = items.find((it) => it.id === item.id);
+		const found = itemsById.get(item.id);
 		if (found) {
 			return found;
 		}
@@ -86,9 +92,8 @@ export const InventoryViewContentRouter: React.FC<InventoryViewContentRouterProp
 	}
 	return (
 		<InventoryStockTable
-			items={inventorySlice.visibleItems} isLoading={isLoading} organizationId={organizationId}
-			searchQuery={searchQuery} loadError={loadError} hasMore={inventorySlice.hasMore}
-			remainingCount={inventorySlice.remainingCount} onShowMore={() => setDisplayLimit((prev) => prev + 40)}
+			items={categoryFilteredItems ?? inventorySlice.visibleItems} isLoading={isLoading} organizationId={organizationId}
+			searchQuery={searchQuery} loadError={loadError}
 			onSelectItem={(item) => openEditModal(toInventoryItem(item))} onEditItem={(item) => openEditModal(toInventoryItem(item))}
 			onDeductItem={(item) => { setAdjustingItem(toInventoryItem(item)); setAdjustType("out"); setAdjustAmount(""); }}
 			onReceiveItem={(item) => { setAdjustingItem(toInventoryItem(item)); setAdjustType("in"); setAdjustAmount(""); }}

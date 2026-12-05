@@ -1,10 +1,10 @@
 /**
  * apps/web/src/components/common/__tests__/dynamicVirtualizer.test.tsx
  *
- * Unit tests verifying useDynamicVirtualizer & VirtualizedTimeline:
+ * Unit tests verifying VirtualizedTimeline & DenteVirtualList windowing:
  * - Window boundary calculation (startIndex, endIndex, virtual count)
  * - Spacer heights (topSpacerHeight + bottomSpacerHeight + visibleItems = totalHeight)
- * - Pruning of out-of-viewport nodes (100 items -> ~10-12 mounted nodes)
+ * - Pruning of out-of-viewport nodes (10,000 items -> <= 35 mounted DOM nodes)
  * - Non-virtualized fallback below threshold (<= 8 items)
  * - Scroll anchoring offset calculation (Zero Layout Shift)
  *
@@ -16,8 +16,9 @@ import assert from "node:assert/strict";
 import React from "react";
 import { renderToString } from "react-dom/server";
 import { VirtualizedTimeline } from "../VirtualizedTimeline";
+import { DenteVirtualList } from "../../ui/DenteVirtualList";
 
-describe("useDynamicVirtualizer & VirtualizedTimeline (Mandate 8c & Memory Shield)", () => {
+describe("VirtualizedTimeline & DenteVirtualList (Mandate 8c & Memory Shield)", () => {
 	it("1. renders all items directly without spacers when total count <= threshold", () => {
 		const items = [
 			{ id: "1", title: "Визит 1" },
@@ -159,5 +160,44 @@ describe("useDynamicVirtualizer & VirtualizedTimeline (Mandate 8c & Memory Shiel
 
 		assert.ok(html.includes("Нет записей за период"), "Must display custom empty state");
 		assert.ok(html.includes('data-testid="custom-empty-state"'), "Must preserve testid on empty state");
+	});
+
+	it("5. caps DOM nodes at <= 35 even for 10,000 items in VirtualizedTimeline and DenteVirtualList", () => {
+		const tenThousand = Array.from({ length: 10_000 }, (_, i) => ({
+			id: `item-${i + 1}`,
+			title: `Запись #${i + 1}`,
+		}));
+
+		const timelineHtml = renderToString(
+			<VirtualizedTimeline
+				items={tenThousand}
+				estimateHeight={80}
+				overscan={3}
+				viewportHeightOverride={640}
+				initialScrollTop={500_000}
+				getItemKey={(item) => item.id}
+				dataTestId="timeline-10k"
+				renderItem={(item) => <div className="row-10k-timeline">{item.title}</div>}
+			/>,
+		);
+		const timelineCount = (timelineHtml.match(/row-10k-timeline/g) || []).length;
+		assert.ok(timelineCount > 0 && timelineCount <= 35, `Expected <= 35 timeline DOM nodes for 10k items, got ${timelineCount}`);
+		assert.ok(timelineHtml.includes('data-virtual-count="10000"'), "Timeline must track all 10,000 items");
+		assert.ok(!timelineHtml.includes("Запись #1<"), "Offscreen start item must be pruned");
+
+		const listHtml = renderToString(
+			<DenteVirtualList
+				items={tenThousand}
+				itemHeightPx={72}
+				containerHeightPx={640}
+				initialScrollTop={360_000}
+				getItemKey={(item) => item.id}
+				dataTestId="list-10k"
+				renderItem={(item) => <div className="row-10k-list">{item.title}</div>}
+			/>,
+		);
+		const listCount = (listHtml.match(/row-10k-list/g) || []).length;
+		assert.ok(listCount > 0 && listCount <= 35, `Expected <= 35 DenteVirtualList DOM nodes for 10k items, got ${listCount}`);
+		assert.ok(listHtml.includes('data-virtual-count="10000"'), "DenteVirtualList must track all 10,000 items");
 	});
 });

@@ -5,7 +5,7 @@
 
 import React from "react";
 import { FileText } from "lucide-react";
-import { DenteButton, DenteEmptyState } from "../../ui/index.js";
+import { DenteEmptyState, DenteVirtualList } from "../../ui/index.js";
 import { DocumentRegistryFilterBar } from "../DocumentRegistryFilterBar";
 import type { DocumentRegistryTabProps } from "./registry/documentRegistryTypes";
 import { DocumentRegistryRow } from "./registry/DocumentRegistryRow";
@@ -28,8 +28,6 @@ export const DocumentRegistryTab: React.FC<DocumentRegistryTabProps> = React.mem
 			filteredActiveDocuments,
 			availableRegistryKinds,
 			setActiveCategoryTab,
-			documentsSlice,
-			setDisplayLimit,
 		} = props;
 
 		return (
@@ -66,26 +64,7 @@ export const DocumentRegistryTab: React.FC<DocumentRegistryTabProps> = React.mem
 				/>
 
 				<div className="document-list">
-					{documentsSlice.visibleItems.map((doc) => (
-						<DocumentRegistryRow key={doc.id} {...props} document={doc} />
-					))}
-
-					{documentsSlice.hasMore && (
-						<div className="py-4 text-center bg-[var(--paper-soft)] rounded-xl my-2">
-							<DenteButton
-								type="button"
-								variant="secondary"
-								size="md"
-								className="btn-documents-show-more"
-								data-testid="btn-documents-show-more"
-								onClick={() => setDisplayLimit((prev) => prev + 40)}
-							>
-								Показать ещё 40 документов (осталось {documentsSlice.remainingCount})
-							</DenteButton>
-						</div>
-					)}
-
-					{(filteredActiveDocuments ?? []).length === 0 && (
+					{(filteredActiveDocuments ?? []).length === 0 ? (
 						<DenteEmptyState
 							title={(typedActiveDocuments ?? []).length === 0 ? "Нет документов" : "Документы не найдены"}
 							description={(typedActiveDocuments ?? []).length === 0
@@ -93,6 +72,17 @@ export const DocumentRegistryTab: React.FC<DocumentRegistryTabProps> = React.mem
 								: "По заданным фильтрам и поисковому запросу ничего не найдено. Попробуйте сбросить фильтры поиска."}
 							icon={<FileText className="w-10 h-10" aria-hidden="true" />}
 							className="my-4"
+						/>
+					) : (
+						<DenteVirtualList
+							items={filteredActiveDocuments}
+							itemHeightPx={104}
+							containerHeightPx={560}
+							getItemKey={(doc) => doc.id}
+							dataTestId="documents-virtual-registry-list"
+							renderItem={(doc) => (
+								<DocumentRegistryRow {...props} document={doc} />
+							)}
 						/>
 					)}
 				</div>

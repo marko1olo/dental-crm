@@ -81,7 +81,7 @@ const InventoryViewInner: React.FC<{ organizationId: string }> = ({ organization
 	const [stockViewMode, setStockViewMode] = useState<"standard" | "fefo">("standard");
 
 	const { auditInitialDoc, handleApplyInventoryAudit } = useInventoryViewAudit(organizationId, items, getHeaders, fetchItems);
-	const { selectedCategory, setSelectedCategory, setDisplayLimit, inventorySlice } = useInventoryViewCategories(filteredItems, searchQuery, activeSubTab);
+	const { selectedCategory, setSelectedCategory, setDisplayLimit, categoryFilteredItems, inventorySlice } = useInventoryViewCategories(filteredItems, searchQuery, activeSubTab);
 	const isMobile = useIsMobile(768);
 
 	const stockMap = useMemo(() => {
@@ -221,6 +221,7 @@ const InventoryViewInner: React.FC<{ organizationId: string }> = ({ organization
 					isLoading={isLoading}
 					loadError={loadError}
 					searchQuery={searchQuery}
+					categoryFilteredItems={categoryFilteredItems}
 					inventorySlice={inventorySlice}
 					setDisplayLimit={setDisplayLimit}
 					fetchItems={fetchItems}

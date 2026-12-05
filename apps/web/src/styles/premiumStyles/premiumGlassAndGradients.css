@@ -4,7 +4,7 @@
  * Strict <= 120 lines invariant (Mandate 8b)
  */
 
-/* Unified Zone Containers (Single surface elevation for primary workspaces) */
+/* Unified Zone Containers (Single surface elevation without GPU-choking root backdrop-filter) */
 .patients-panel,
 .schedule-panel,
 .documents-panel,
@@ -20,9 +20,9 @@
 .workspace-section,
 .protocol-settings,
 .rule-form {
-	background: var(--glass-panel);
-	backdrop-filter: var(--glass-blur) saturate(180%);
-	-webkit-backdrop-filter: var(--glass-blur) saturate(180%);
+	background: var(--paper-strong, var(--glass-panel));
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
 	border: 1px solid var(--glass-border);
 	box-shadow: var(--glass-shadow);
 	border-radius: 16px;
@@ -34,6 +34,8 @@
 	background: transparent;
 	border: none;
 	box-shadow: none;
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
 }
 
 .patient-list,

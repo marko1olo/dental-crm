@@ -374,10 +374,13 @@ export function usePricelistStudioState({
 		});
 		const link = document.createElement("a");
 		const objectUrl = URL.createObjectURL(blob);
-		link.href = objectUrl;
-		link.download = `Прейскурант_${new Date().toISOString().slice(0, 10)}.csv`;
-		link.click();
-		URL.revokeObjectURL(objectUrl);
+		try {
+			link.href = objectUrl;
+			link.download = `Прейскурант_${new Date().toISOString().slice(0, 10)}.csv`;
+			link.click();
+		} finally {
+			URL.revokeObjectURL(objectUrl);
+		}
 		showToast("Экспортировано в CSV");
 	};
 
@@ -478,6 +481,19 @@ export function usePricelistStudioState({
 		);
 	};
 
+	const applyBulkAdjustedMap = (updatedMap: ReadonlyMap<string, number>) => {
+		const updated = items.map((item) => {
+			const nextKop = updatedMap.get(item.id);
+			return nextKop !== undefined ? { ...item, priceKopecks: nextKop } : item;
+		});
+		setItems(updated);
+		saveCanonicalPricelist(updated);
+		if (onSaveCatalog) {
+			onSaveCatalog(updated);
+		}
+		showToast(`Индексация применена (${updatedMap.size} поз.)`);
+	};
+
 	return {
 		items,
 		selectedCategory,
@@ -516,5 +532,6 @@ export function usePricelistStudioState({
 		handleExportCsv,
 		handleImportFileChange,
 		handlePrintA4,
+		applyBulkAdjustedMap,
 	};
 }
