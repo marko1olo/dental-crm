@@ -1,4 +1,4 @@
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
 import { listActiveOrganizationIds } from "../../db/tenantIterator.js";
 import { biAnalyticsSnapshots } from "../../db/schema.js";
 import {
@@ -28,7 +28,7 @@ export interface BiAnalyticsSnapshotRun {
 /**
  * Сбор и сохранение снапшотов BI-аналитики для всех или указанной организации.
  * Сохранение выполняется в таблицу `bi_analytics_snapshots` с соблюдением
- * tenant-изоляции `withTenantCtx`. Ошибки отдельных клиник логируются без
+ * tenant-изоляции `withTenantWriteCtx`. Ошибки отдельных клиник логируются без
  * срыва выполнения для остальных.
  */
 export async function computeBiAnalyticsSnapshots(
@@ -46,7 +46,7 @@ export async function computeBiAnalyticsSnapshots(
 
 		for (const orgId of orgIds) {
 			try {
-				await withTenantCtx(orgId, async (tx) => {
+				await withTenantWriteCtx(orgId, async (tx) => {
 					const cohortLtvMap = await computeCohortLtvAll([orgId], tx);
 					const planFunnelMap = await computePlanFunnelAll([orgId], tx);
 					const chairUtilizationMap = await computeChairUtilizationAll([orgId], tx);

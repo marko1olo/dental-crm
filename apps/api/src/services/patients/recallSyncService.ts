@@ -1,6 +1,5 @@
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
-import { db } from "../../db/client.js";
-import { onTenantTxCommit, withTenantCtx, type TenantDb } from "../../db/rls.js";
+import { onTenantTxCommit, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { appointments } from "../../db/schema/schedule.js";
 import { patientRecalls } from "../../db/schema/patientsSchema/patientMedicalData.js";
 import { visits, visitDiaries } from "../../db/schema/clinical/visitsSchema.js";
@@ -167,7 +166,7 @@ export async function syncRecallOnAppointmentCreated(
 	if (!patientId) return;
 
 	try {
-		await withTenantCtx(organizationId, async (tx: TenantDb) => {
+		await withTenantWriteCtx(organizationId, async (tx: TenantDb) => {
 			// Ищем открытый незавершенный recall
 			const [pendingRecall] = await tx
 				.select({ id: patientRecalls.id })
@@ -227,7 +226,7 @@ export async function syncRecallOnAppointmentCompleted(
 	appointmentId: string,
 ): Promise<void> {
 	try {
-		await withTenantCtx(organizationId, async (tx: TenantDb) => {
+		await withTenantWriteCtx(organizationId, async (tx: TenantDb) => {
 			// Получаем данные приёма
 			const [appt] = await tx
 				.select({
@@ -336,7 +335,7 @@ export async function syncRecallOnVisitCompleted(
 	visitId: string,
 ): Promise<void> {
 	try {
-		await withTenantCtx(organizationId, async (tx: TenantDb) => {
+		await withTenantWriteCtx(organizationId, async (tx: TenantDb) => {
 			const [v] = await tx
 				.select({
 					id: visits.id,

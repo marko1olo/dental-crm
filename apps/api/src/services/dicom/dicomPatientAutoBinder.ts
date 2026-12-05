@@ -4,8 +4,8 @@
  */
 
 import { and, eq, sql } from "drizzle-orm";
-import { db, type TenantDb } from "../../db/client.js";
-import { withTenantCtx } from "../../db/rls.js";
+import type { TenantDb } from "../../db/client.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
 import { matchPatientForDicom } from "../../routes/imaging/patientFioBindingEngine.js";
 import {
@@ -62,7 +62,7 @@ export interface EnsureStudyRecordParams {
 export async function resolveOrAutoCreatePatientForDicom(
 	organizationId: string,
 	input: PatientResolutionInput,
-	targetDb: TenantDb = db,
+	targetDb?: TenantDb | undefined,
 ): Promise<PatientBindingResult> {
 	const {
 		patientFullName,
@@ -233,10 +233,10 @@ export async function resolveOrAutoCreatePatientForDicom(
 		};
 	};
 
-	if (targetDb !== db) {
+	if (targetDb) {
 		return runResolve(targetDb);
 	}
-	return withTenantCtx(organizationId, async (tx) => runResolve(tx));
+	return withTenantWriteCtx(organizationId, async (tx) => runResolve(tx));
 }
 
 /**
@@ -246,7 +246,7 @@ export async function bindPatientFromDicomMetadata(
 	organizationId: string,
 	metadata: DicomIngestMetadata,
 	autoCreateDraftIfNotFound: boolean,
-	executor: TenantDb = db,
+	executor?: TenantDb | undefined,
 ): Promise<PatientBindingResult> {
 	return resolveOrAutoCreatePatientForDicom(
 		organizationId,
@@ -268,7 +268,7 @@ export async function syncExistingStudyPatientBinding(
 	studyId: string,
 	existingPatientId: string | null,
 	patientBinding: PatientBindingResult,
-	executor: TenantDb = db,
+	executor: TenantDb,
 ): Promise<void> {
 	if (existingPatientId === null && patientBinding.patientId) {
 		await executor
@@ -288,7 +288,7 @@ export async function syncExistingStudyPatientBinding(
  */
 export async function ensureStudyRecord(
 	params: EnsureStudyRecordParams,
-	executor: TenantDb = db,
+	executor: TenantDb,
 ): Promise<{ studyId: string; isNewStudy: boolean }> {
 	const {
 		organizationId,
@@ -382,7 +382,7 @@ export async function ensureSeriesRecord(
 	organizationId: string,
 	studyId: string,
 	metadata: DicomIngestMetadata,
-	executor: TenantDb = db,
+	executor: TenantDb,
 ): Promise<string> {
 	const [existingSeries] = await executor
 		.select()
@@ -434,7 +434,7 @@ export async function mirrorIntraoralXrayScan(
 		toothCode: string | null;
 		metadata: DicomIngestMetadata;
 	},
-	executor: TenantDb = db,
+	executor: TenantDb,
 ): Promise<string | null> {
 	const {
 		organizationId,
@@ -518,7 +518,7 @@ export async function rebindStudyToPatient(
 		throw new Error(`Невалидный UUID пациента: ${targetPatientId}`);
 	}
 
-	return withTenantCtx(organizationId, async (tx) => {
+	return withTenantWriteCtx(organizationId, async (tx) => {
 		const [patient] = await tx
 			.select({
 				id: schema.patients.id,
@@ -589,7 +589,7 @@ export async function unbindStudy(
 		throw new Error(`Невалидный UUID исследования: ${studyId}`);
 	}
 
-	return withTenantCtx(organizationId, async (tx) => {
+	return withTenantWriteCtx(organizationId, async (tx) => {
 		const [updatedStudy] = await tx
 			.update(schema.imagingStudies)
 			.set({

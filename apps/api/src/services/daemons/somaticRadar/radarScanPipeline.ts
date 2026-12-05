@@ -1,5 +1,5 @@
 import { and, desc, eq, gte, inArray, lte, or } from "drizzle-orm";
-import { type TenantDb, withTenantCtx } from "../../../db/rls.js";
+import { type TenantDb, withTenantReadCtx } from "../../../db/rls.js";
 import { listActiveOrganizationIds } from "../../../db/tenantIterator.js";
 import {
 	appointments,
@@ -187,7 +187,7 @@ export async function runSomaticRadarScan(options?: {
 
 		const orgPayloads = await Promise.all(
 			orgIdsToScan.map((orgId) =>
-				withTenantCtx(orgId, (tx) => runScanForOrg(tx, orgId)),
+				withTenantReadCtx(orgId, (tx) => runScanForOrg(tx, orgId)),
 			),
 		);
 		const todayAppointments = orgPayloads.flatMap((p) => p.todayAppointments);

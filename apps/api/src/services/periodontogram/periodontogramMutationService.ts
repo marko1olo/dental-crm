@@ -8,8 +8,7 @@
 
 import { SEPA_PERMANENT_TEETH } from "@dental/shared";
 import { and, eq, sql } from "drizzle-orm";
-import { db } from "../../db/client.js";
-import { type TenantDb, withTenantCtx } from "../../db/rls.js";
+import { type TenantDb, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	patients,
 	periodontogramSnapshots,
@@ -41,12 +40,10 @@ export async function createDraftWithInitialTeeth(
 	recordedByUserId: string | null,
 	visitId?: string | null,
 	rawPatientId?: string | null,
-	executor: TenantDb | typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0] = db,
+	executor?: TenantDb,
 	demoOptions?: PerioDemoContextOptions,
 ) {
-	const executeDraftCreation = async (
-		tx: TenantDb | typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0],
-	) => {
+	const executeDraftCreation = async (tx: TenantDb) => {
 		const validUserId = await resolveExistingPerioUserId(orgId, recordedByUserId, tx);
 		const existingStates = await tx
 			.select({
@@ -115,8 +112,8 @@ export async function createDraftWithInitialTeeth(
 		};
 	};
 
-	if (executor === db) {
-		return await withTenantCtx(orgId, async (tx) => await executeDraftCreation(tx));
+	if (!executor) {
+		return await withTenantWriteCtx(orgId, async (tx) => await executeDraftCreation(tx));
 	}
 	return await executeDraftCreation(executor);
 }
@@ -330,7 +327,7 @@ export async function upsertPatientFullPeriodontogram({
 
 			return finalRecord;
 		};
-		return externalTx ? await run(externalTx) : await withTenantCtx(orgId, run);
+		return externalTx ? await run(externalTx) : await withTenantWriteCtx(orgId, run);
 	} catch (err: unknown) {
 		const pgErr = err as { code?: string; message?: string; cause?: { code?: string } };
 		const pgCode = pgErr?.code || pgErr?.cause?.code;

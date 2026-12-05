@@ -16,7 +16,7 @@
 
 import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { and, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { listActiveOrganizationIds } from "../../db/tenantIterator.js";
 import {
 	appointments,
@@ -242,7 +242,7 @@ export async function runEmrSaviorScan(options?: {
 		}> = [];
 
 		for (const orgId of orgIdsToScan) {
-			await withTenantCtx(orgId, async (tx) => {
+			await withTenantReadCtx(orgId, async (tx) => {
 				const orgVisits = await tx
 					.select({
 						visitId: visits.id,
@@ -424,7 +424,7 @@ export async function runEmrSaviorScan(options?: {
 		const savedAt = new Date();
 		const generatedAtIso = savedAt.toISOString();
 		for (const [orgId, orgUpdates] of updatesByOrg.entries()) {
-			await withTenantCtx(orgId, async (tx) => {
+			await withTenantWriteCtx(orgId, async (tx) => {
 				for (const upd of orgUpdates) {
 					await tx
 						.update(visits)

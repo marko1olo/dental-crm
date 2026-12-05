@@ -20,7 +20,7 @@ import {
 	type IntraoralScannerVendor,
 	type Matrix4x4,
 } from "@dental/shared";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import { withResilientTransaction } from "../../db/resilientTransaction.js";
 import { createApiLogger } from "../../observability/logger.js";
 import {
@@ -232,7 +232,7 @@ export class UniversalScannerHub {
 		}
 
 		// 3. Resolve Patient Linking & 4. Resolve Visit Linking inside RLS tenant context
-		const { patientId, visitId } = await withTenantCtx(organizationId, async (tx) => {
+		const { patientId, visitId } = await withTenantReadCtx(organizationId, async (tx) => {
 			let resolvedPatientId = options.patientId;
 			if (resolvedPatientId) {
 				const [patientRow] = await tx
@@ -463,7 +463,7 @@ export class UniversalScannerHub {
 		if (!isValidUuid(organizationId) || !isValidUuid(sessionId)) {
 			return null;
 		}
-		return withTenantCtx(organizationId, async (tx) => {
+		return withTenantReadCtx(organizationId, async (tx) => {
 			const [session] = await tx
 				.select()
 				.from(intraoralScanSessions)
@@ -486,7 +486,7 @@ export class UniversalScannerHub {
 		if (!isValidUuid(organizationId) || !isValidUuid(patientId)) {
 			return [];
 		}
-		return withTenantCtx(organizationId, async (tx) => {
+		return withTenantReadCtx(organizationId, async (tx) => {
 			return tx
 				.select()
 				.from(intraoralScanSessions)

@@ -1,8 +1,8 @@
 import crypto from "node:crypto";
 import type { ImagingStudy } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
-import { db, type TenantDb } from "../client.js";
-import { withTenantCtx } from "../rls.js";
+import { type TenantDb } from "../client.js";
+import { withTenantWriteCtx } from "../rls.js";
 import * as schema from "../schema.js";
 import { mapImagingStudy } from "./imagingMappers.js";
 
@@ -41,7 +41,7 @@ export async function createImagingStudyInDb(
 		aiSummary?: string | null | undefined;
 		fileSizeBytes?: number | null | undefined;
 	},
-	targetDb: TenantDb = db,
+	targetDb?: TenantDb | undefined,
 ): Promise<ImagingStudy> {
 	const runOperation = async (tx: TenantDb) => {
 		const [ownedPatient] = await tx
@@ -129,8 +129,8 @@ export async function createImagingStudyInDb(
 		return mapImagingStudy(record);
 	};
 
-	if (targetDb !== db) {
+	if (targetDb) {
 		return runOperation(targetDb);
 	}
-	return withTenantCtx(organizationId, async (tx) => runOperation(tx));
+	return withTenantWriteCtx(organizationId, async (tx) => runOperation(tx));
 }

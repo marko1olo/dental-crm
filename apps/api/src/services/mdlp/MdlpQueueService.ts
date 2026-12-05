@@ -12,8 +12,7 @@ import {
 	validateQueueForDisposal,
 } from "@dental/shared";
 import { and, eq, or } from "drizzle-orm";
-import { db } from "../../db/client.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { mdlpItems } from "../../db/schema.js";
 import { BoundedStringSet, BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { mdlpLogger } from "./logger.js";
@@ -96,7 +95,7 @@ export class MdlpQueueService {
 		validation: { isValid: boolean; errors: string[]; warnings: string[] };
 	}> {
 		try {
-			const rows = await withTenantCtx(orgId, async (tx) =>
+			const rows = await withTenantReadCtx(orgId, async (tx) =>
 				tx
 					.select()
 					.from(mdlpItems)
@@ -201,7 +200,7 @@ export class MdlpQueueService {
 		});
 
 		try {
-			await withTenantCtx(orgId, async (tx) => {
+			await withTenantWriteCtx(orgId, async (tx) => {
 				const [existing] = await tx
 					.select()
 					.from(mdlpItems)
@@ -351,7 +350,7 @@ export class MdlpQueueService {
 				? or(eq(mdlpItems.id, itemIdOrSgtin), eq(mdlpItems.sgtin, itemIdOrSgtin))
 				: eq(mdlpItems.sgtin, itemIdOrSgtin);
 
-			await withTenantCtx(orgId, async (tx) => {
+			await withTenantWriteCtx(orgId, async (tx) => {
 				await tx
 					.update(mdlpItems)
 					.set({ status: "in_stock", updatedAt: new Date() })
@@ -398,7 +397,7 @@ export class MdlpQueueService {
 	public async clearQueueAsync(orgId: string): Promise<{ success: boolean; clearedCount: number }> {
 		let count = 0;
 		try {
-			const updated = await withTenantCtx(orgId, async (tx) => {
+			const updated = await withTenantWriteCtx(orgId, async (tx) => {
 				return tx
 					.update(mdlpItems)
 					.set({ status: "in_stock", updatedAt: new Date() })

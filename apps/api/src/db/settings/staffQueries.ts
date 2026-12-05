@@ -17,7 +17,7 @@ import {
 	updateStaffWorkingHours as updateStaffWorkingHoursInMemory,
 } from "../../sampleData.js";
 import { staffAuthorityFlags } from "../../security/permissions.js";
-import { type TenantDb, withSavepoint, withTenantCtx } from "../rls.js";
+import { type TenantDb, withSavepoint, withTenantReadCtx, withTenantWriteCtx } from "../rls.js";
 import * as schema from "../schema.js";
 import type {
 	DoctorCommissionRate,
@@ -83,7 +83,7 @@ export async function createStaffMemberInDb(
 
 	const inserted = externalTx
 		? await run(externalTx)
-		: await withTenantCtx(organizationId, run);
+		: await withTenantWriteCtx(organizationId, run);
 
 	if (!inserted) {
 		throw new Error("Не удалось добавить сотрудника в базу данных.");
@@ -136,7 +136,7 @@ export async function updateStaffWorkingHoursInDb(
 				),
 			);
 	};
-	return externalTx ? run(externalTx) : withTenantCtx(organizationId, run);
+	return externalTx ? run(externalTx) : withTenantWriteCtx(organizationId, run);
 }
 
 /**
@@ -210,7 +210,7 @@ export async function updateStaffMemberProfileInDb(
 		}
 	};
 
-	return externalTx ? run(externalTx) : withTenantCtx(organizationId, run);
+	return externalTx ? run(externalTx) : withTenantWriteCtx(organizationId, run);
 }
 
 /**
@@ -236,7 +236,7 @@ export async function deactivateStaffMemberInDb(
 				),
 			);
 	};
-	return externalTx ? run(externalTx) : withTenantCtx(organizationId, run);
+	return externalTx ? run(externalTx) : withTenantWriteCtx(organizationId, run);
 }
 
 export async function updateStaffCredentialsInDb(
@@ -301,7 +301,7 @@ export async function updateStaffCredentialsInDb(
 		}
 	};
 
-	return externalTx ? run(externalTx) : withTenantCtx(organizationId, run);
+	return externalTx ? run(externalTx) : withTenantWriteCtx(organizationId, run);
 }
 
 const COMMISSION_STORAGE_UNAVAILABLE =
@@ -355,7 +355,7 @@ export async function listDoctorCommissionRatesInDb(
 		return rates;
 	};
 
-	return externalTx ? run(externalTx) : withTenantCtx(organizationId, run);
+	return externalTx ? run(externalTx) : withTenantReadCtx(organizationId, run);
 }
 
 /**
@@ -473,5 +473,5 @@ export async function setDoctorCommissionRateInDb(
 		};
 	};
 
-	return externalTx ? run(externalTx) : withTenantCtx(organizationId, run);
+	return externalTx ? run(externalTx) : withTenantWriteCtx(organizationId, run);
 }

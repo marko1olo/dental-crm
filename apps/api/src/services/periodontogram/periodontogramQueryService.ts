@@ -6,8 +6,7 @@
  */
 
 import { and, desc, eq } from "drizzle-orm";
-import { db } from "../../db/client.js";
-import { type TenantDb, withTenantCtx } from "../../db/rls.js";
+import { type TenantDb, withTenantReadCtx } from "../../db/rls.js";
 import {
 	periodontogramSites,
 	periodontogramSnapshots,
@@ -34,7 +33,7 @@ export function formatSnapshotTeethWithSites(
 
 export async function fetchSnapshotTeethAndSites(
 	snapshotId: string,
-	executor: TenantDb | typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0] = db,
+	executor: TenantDb,
 ) {
 	const teeth = await executor
 		.select()
@@ -113,5 +112,5 @@ export async function fetchPatientLatestPeriodontogram(
 		return null;
 	};
 
-	return tx ? run(tx) : withTenantCtx(orgId, run);
+	return tx ? run(tx) : withTenantReadCtx(orgId, run);
 }

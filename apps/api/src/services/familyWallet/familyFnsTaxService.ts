@@ -19,7 +19,8 @@ import {
 	type TaxDeductionPaymentItem,
 } from "@dental/shared";
 import { and, eq, inArray, or } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { familyGroups, patientRelationships, patients, payments } from "../../db/schema.js";
 import {
 	buildFnsKnd1151156Xml,
@@ -59,7 +60,7 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 		allPayments,
 		relationships,
 		payerId,
-	} = await withTenantCtx(organizationId, async (tx) => {
+	} = await withTenantReadCtx(organizationId, async (tx) => {
 		// 1. Fetch family group
 		const [familyRow] = await tx
 			.select()
@@ -255,11 +256,13 @@ export async function generateFnsTaxCertificatesForFamilyLogic(params: {
 						);
 			const paymentDateIso = (p.paidAt ? p.paidAt : p.createdAt ? p.createdAt : new Date()).toISOString();
 			const docNum = p.fiscalReceiptNumber ? p.fiscalReceiptNumber.replace(/\D/g, "") : p.id.slice(0, 8);
-			const rawReceipt = p.fiscalReceipt as Record<string, unknown> | null;
-			const fiscalSign = typeof rawReceipt?.fiscalSign === "string"
-				? rawReceipt.fiscalSign
-				: typeof rawReceipt?.fp === "string"
-					? rawReceipt.fp
+			const rawReceipt = isPlainRecord(p.fiscalReceipt) ? p.fiscalReceipt : null;
+			const legacyFiscalSign = rawReceipt ? Reflect.get(rawReceipt, "fiscalSign") : undefined;
+			const legacyFp = rawReceipt ? Reflect.get(rawReceipt, "fp") : undefined;
+			const fiscalSign = typeof legacyFiscalSign === "string"
+				? legacyFiscalSign
+				: typeof legacyFp === "string"
+					? legacyFp
 					: typeof rawReceipt?.fpd === "string"
 						? rawReceipt.fpd
 						: "";

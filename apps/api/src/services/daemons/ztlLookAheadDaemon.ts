@@ -14,7 +14,7 @@
  */
 
 import { and, eq, gte, inArray, lte, or } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import { listActiveOrganizationIds } from "../../db/tenantIterator.js";
 import { appointments, labOrders, patients, users } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/index.js";
@@ -112,7 +112,7 @@ export async function runZtlLookAheadScan(options?: {
 		const upcomingAppointments = (
 			await Promise.all(
 				orgIdsToScan.map((orgId) =>
-					withTenantCtx(orgId, (tx) =>
+					withTenantReadCtx(orgId, (tx) =>
 						tx
 							.select({
 								appointmentId: appointments.id,
@@ -155,7 +155,7 @@ export async function runZtlLookAheadScan(options?: {
 		const labOrderRows = (
 			await Promise.all(
 				orgIdsWithAppts.map((orgId) =>
-					withTenantCtx(orgId, (tx) =>
+					withTenantReadCtx(orgId, (tx) =>
 						tx
 							.select({
 								id: labOrders.id,

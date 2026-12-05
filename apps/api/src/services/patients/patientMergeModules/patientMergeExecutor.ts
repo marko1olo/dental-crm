@@ -2,7 +2,7 @@ import type { PatientAdministrativeProfile } from "@dental/shared";
 import { and, eq, sql } from "drizzle-orm";
 import { inMemoryBlacklist } from "../../../db/patientArchiveReasonsAndBlacklistsQuery.js";
 import { patientDuplicateDecisions } from "../../../db/patientsSchema.js";
-import { onTenantTxCommit, withSavepoint, withTenantCtx } from "../../../db/rls.js";
+import { onTenantTxCommit, withSavepoint, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	auditEvents,
 	patientArchiveReasonsAndBlacklists,
@@ -73,7 +73,7 @@ export async function mergePatients(
 	const filledFields: string[] = [];
 
 	try {
-		const outcome = await withTenantCtx(input.organizationId, async (tx) => {
+		const outcome = await withTenantWriteCtx(input.organizationId, async (tx) => {
 			// 1. Детерминированный порядок блокировки строк для предотвращения взаимных блокировок (deadlocks)
 			const [firstId, secondId] = [
 				input.primaryPatientId,
@@ -419,7 +419,7 @@ export async function dismissDuplicatePair(input: {
 			? [input.leftPatientId, input.rightPatientId]
 			: [input.rightPatientId, input.leftPatientId];
 
-	await withTenantCtx(input.organizationId, async (tx) =>
+	await withTenantWriteCtx(input.organizationId, async (tx) =>
 		tx
 			.insert(patientDuplicateDecisions)
 			.values({

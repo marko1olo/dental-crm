@@ -6,9 +6,9 @@ import {
 	type VisionAttentionZone,
 } from "../ai/vision/visionTypes.js";
 import { toPlainRecord, toPlainRecordOrNull } from "../lib/safeHttpJson.js";
-import { db, type TenantDb } from "./client.js";
+import { type TenantDb } from "./client.js";
 import * as schema from "./schema.js";
-import { withTenantCtx } from "./rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "./rls.js";
 
 function mapImagingAnnotationRow(
 	r: typeof schema.imagingAnnotations.$inferSelect,
@@ -47,8 +47,9 @@ export interface ImagingMeasurementRecord {
 export async function getImagingAnnotationsForStudy(
 	organizationId: string,
 	studyId: string,
+	txOverride?: TenantDb | undefined,
 ): Promise<ImagingMeasurementRecord[]> {
-	return withTenantCtx(organizationId, async (tx) => {
+	const runQuery = async (tx: TenantDb) => {
 		const records = await tx
 			.select()
 			.from(schema.imagingAnnotations)
@@ -61,7 +62,10 @@ export async function getImagingAnnotationsForStudy(
 			.orderBy(schema.imagingAnnotations.createdAt);
 
 		return records.map(mapImagingAnnotationRow);
-	});
+	};
+	return txOverride
+		? runQuery(txOverride)
+		: withTenantReadCtx(organizationId, runQuery);
 }
 
 export async function saveImagingMeasurementsForStudy(
@@ -76,7 +80,7 @@ export async function saveImagingMeasurementsForStudy(
 		measurements?: Record<string, unknown> | null | undefined;
 		notes?: string | null | undefined;
 	}>,
-	targetDb: TenantDb = db,
+	targetDb?: TenantDb | undefined,
 ): Promise<ImagingMeasurementRecord[]> {
 	const runSave = async (tx: TenantDb): Promise<ImagingMeasurementRecord[]> => {
 		// Preserve AI findings when doctor replaces manual measurements
@@ -116,10 +120,10 @@ export async function saveImagingMeasurementsForStudy(
 		return inserted.map(mapImagingAnnotationRow);
 	};
 
-	if (targetDb !== db) {
+	if (targetDb) {
 		return runSave(targetDb);
 	}
-	return withTenantCtx(organizationId, async (tx) => runSave(tx));
+	return withTenantWriteCtx(organizationId, async (tx) => runSave(tx));
 }
 
 export async function saveImagingAiAnnotationsForStudy(
@@ -185,7 +189,7 @@ export async function saveImagingAiAnnotationsForStudy(
 	if (txOverride) {
 		return runSave(txOverride);
 	}
-	return withTenantCtx(organizationId, runSave);
+	return withTenantWriteCtx(organizationId, runSave);
 }
 
 export async function saveRadiologyAiFindingsForStudy(
@@ -234,5 +238,5 @@ export async function saveRadiologyAiFindingsForStudy(
 		await runPersist(txOverride);
 		return;
 	}
-	await withTenantCtx(input.organizationId, runPersist);
+	await withTenantWriteCtx(input.organizationId, runPersist);
 }

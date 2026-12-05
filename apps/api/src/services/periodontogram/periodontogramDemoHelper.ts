@@ -8,8 +8,7 @@
 import crypto from "node:crypto";
 import { isDemoEntityId, isDemoOrganizationId } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
-import type { db } from "../../db/client.js";
-import { type TenantDb, withTenantCtx } from "../../db/rls.js";
+import { type TenantDb, withTenantReadCtx } from "../../db/rls.js";
 import { patients, users } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
@@ -64,7 +63,7 @@ export function isPerioDemoContext(
 }
 
 export async function ensurePerioPatientExists(
-	executor: TenantDb | typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0],
+	executor: TenantDb,
 	orgId: string,
 	patientId: string,
 	rawPatientId?: string | null,
@@ -123,7 +122,7 @@ export async function resolvePerioPatientId(
 				.limit(1);
 			return row ?? null;
 		};
-		const existing = tx ? await run(tx) : await withTenantCtx(orgId, run);
+		const existing = tx ? await run(tx) : await withTenantReadCtx(orgId, run);
 
 		if (existing) {
 			return existing.id;
@@ -166,7 +165,7 @@ export async function resolveExistingPerioUserId(
 				.limit(1);
 			return user?.id ?? null;
 		};
-		return tx ? await run(tx) : await withTenantCtx(orgId, run);
+		return tx ? await run(tx) : await withTenantReadCtx(orgId, run);
 	} catch (err) {
 		logger.warn(
 			{ err: safeLogError(err), orgId },

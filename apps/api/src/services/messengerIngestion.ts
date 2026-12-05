@@ -36,7 +36,8 @@
  */
 
 import { and, eq, gte, lte, isNull, sql } from "drizzle-orm";
-import { onTenantTxCommit, withSavepoint, withTenantCtx, type TenantDb } from "../db/rls.js";
+import { onTenantTxCommit, withSavepoint, withTenantWriteCtx, type TenantDb } from "../db/rls.js";
+import { isPlainRecord } from "../lib/safeHttpJson.js";
 import { forEachActiveOrganization } from "../db/tenantIterator.js";
 import {
 	appointments,
@@ -295,7 +296,7 @@ export async function processInboundEvents(
 		try {
 			// Сбой на одном событии не должен останавливать разбор очереди.
 			// Клиника события известна из самой строки — работа идёт под ней.
-			await withTenantCtx(event.organizationId, (tx) =>
+			await withTenantWriteCtx(event.organizationId, (tx) =>
 				processSingleEvent(tx, event, report, logger),
 			);
 			report.processed += 1;
@@ -402,10 +403,7 @@ async function processSingleEvent(
 	if (!messageText) {
 		if (event.eventKind === "message") {
 			const rawPayload = event.rawPayload;
-			const payload =
-				typeof rawPayload === "object" && rawPayload !== null
-					? (rawPayload as Record<string, unknown>)
-					: null;
+			const payload = isPlainRecord(rawPayload) ? rawPayload : null;
 			const payloadType =
 				typeof payload?.["type"] === "string" ? payload["type"] : "вложение";
 			messageText = `[Входящее медиавложение: ${payloadType}]`;

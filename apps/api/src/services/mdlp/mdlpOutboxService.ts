@@ -7,8 +7,7 @@ import {
 	todayDateKeyInTimeZone,
 } from "@dental/shared";
 import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
-import { db } from "../../db/client.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
 import { forEachActiveOrganization } from "../../db/tenantIterator.js";
 import { clinics, mdlpItems } from "../../db/schema.js";
 import { mdlpOutboxTable } from "../../db/schema/inventory/mdlpOutboxTable.js";
@@ -357,7 +356,7 @@ export class MdlpOutboxService {
 		};
 
 		if (organizationId) {
-			return await withTenantCtx(organizationId, (tx) =>
+			return await withTenantWriteCtx(organizationId, (tx) =>
 				runForOrg(tx, organizationId, limit),
 			);
 		}
@@ -404,7 +403,7 @@ export class MdlpOutboxService {
 				.returning({ id: mdlpOutboxTable.id });
 
 		if (organizationId) {
-			await withTenantCtx(organizationId, (tx) => runUpdateForOrg(tx, organizationId));
+			await withTenantWriteCtx(organizationId, (tx) => runUpdateForOrg(tx, organizationId));
 		} else {
 			let updated = false;
 			await forEachActiveOrganization(
@@ -454,7 +453,7 @@ export class MdlpOutboxService {
 					.returning({ id: mdlpOutboxTable.id });
 
 			if (organizationId) {
-				await withTenantCtx(organizationId, (tx) => runDlqForOrg(tx, organizationId));
+				await withTenantWriteCtx(organizationId, (tx) => runDlqForOrg(tx, organizationId));
 			} else {
 				let updated = false;
 				await forEachActiveOrganization(
@@ -501,7 +500,7 @@ export class MdlpOutboxService {
 		};
 
 		if (organizationId) {
-			await withTenantCtx(organizationId, (tx) => runRetryForOrg(tx, organizationId));
+			await withTenantWriteCtx(organizationId, (tx) => runRetryForOrg(tx, organizationId));
 		} else {
 			let updated = false;
 			await forEachActiveOrganization(

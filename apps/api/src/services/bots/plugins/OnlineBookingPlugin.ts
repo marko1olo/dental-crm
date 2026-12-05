@@ -27,7 +27,7 @@ import type {
  * 1. Узнать свободные окна и расписание клиники.
  * 2. Выбрать доктора, дату и время.
  * 3. Оформить бронь с мгновенной фиксацией в PostgreSQL расписании CRM.
- * 4. Полная мультитенантная изоляция через withTenantCtx и where eq(organizationId).
+ * 4. Полная мультитенантная изоляция через withTenantWriteCtx и where eq(organizationId).
  */
 export class OnlineBookingPlugin implements BotPlugin {
 	readonly name = "online_booking";

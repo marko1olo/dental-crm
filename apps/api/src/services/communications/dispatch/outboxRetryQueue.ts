@@ -16,8 +16,7 @@ import {
 	or,
 	sql,
 } from "drizzle-orm";
-import { db } from "../../../db/client.js";
-import { withTenantCtx, type TenantDb } from "../../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import { forEachActiveOrganization } from "../../../db/tenantIterator.js";
 import {
 	communicationOutbox,
@@ -67,7 +66,7 @@ export async function releaseStuckLocks(
 	};
 
 	if (organizationId) {
-		return withTenantCtx(organizationId, run);
+		return withTenantWriteCtx(organizationId, run);
 	}
 	const results = await forEachActiveOrganization(
 		async (_orgId, tx) => run(tx),
@@ -124,7 +123,7 @@ export async function claimBatch(
 	};
 
 	if (organizationId) {
-		return withTenantCtx(organizationId, (tx) => runForOrg(tx, organizationId, batchSize));
+		return withTenantWriteCtx(organizationId, (tx) => runForOrg(tx, organizationId, batchSize));
 	}
 
 	const collected: OutboxRow[] = [];
@@ -174,7 +173,7 @@ export async function countQueueRemainder(
 	};
 
 	if (organizationId) {
-		return withTenantCtx(organizationId, run);
+		return withTenantReadCtx(organizationId, run);
 	}
 	const results = await forEachActiveOrganization(
 		async (_orgId, tx) => run(tx),
@@ -196,7 +195,7 @@ export async function loadConsents(
 	const byPatient = new Map<string, ConsentRecord[]>();
 	if (patientIds.length === 0) return byPatient;
 
-	return withTenantCtx(organizationId, async (tx: TenantDb) => {
+	return withTenantReadCtx(organizationId, async (tx: TenantDb) => {
 		const rows = await tx
 			.select({
 				patientId: patientCommunicationConsents.patientId,
@@ -235,7 +234,7 @@ export async function countSentToday(
 	if (patientIds.length === 0) return counts;
 
 	const dayStart = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-	return withTenantCtx(organizationId, async (tx: TenantDb) => {
+	return withTenantReadCtx(organizationId, async (tx: TenantDb) => {
 		const rows = await tx
 			.select({
 				patientId: communicationOutbox.patientId,
@@ -291,7 +290,7 @@ export async function markSuppressed(
 	};
 
 	if (row.organizationId) {
-		await withTenantCtx(row.organizationId, run);
+		await withTenantWriteCtx(row.organizationId, run);
 		return;
 	}
 	await forEachActiveOrganization(
@@ -322,7 +321,7 @@ export async function markDeferred(
 	};
 
 	if (row.organizationId) {
-		await withTenantCtx(row.organizationId, run);
+		await withTenantWriteCtx(row.organizationId, run);
 		return;
 	}
 	await forEachActiveOrganization(

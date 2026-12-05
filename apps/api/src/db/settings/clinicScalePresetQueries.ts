@@ -2,7 +2,7 @@ import type { ClinicMode, ClinicSettings, SovereignScalePresetId } from "@dental
 import { and, asc, eq } from "drizzle-orm";
 import { toPlainRecord } from "../../lib/safeHttpJson.js";
 import { applyClinicScalePreset as applyClinicScalePresetInMemory } from "../../sampleData.js";
-import { type TenantDb, withTenantCtx } from "../rls.js";
+import { type TenantDb, withTenantWriteCtx } from "../rls.js";
 import * as schema from "../schema.js";
 import { getClinicSettingsFromDb } from "./clinicProfileQueries.js";
 import { useInMemory } from "./types.js";
@@ -251,5 +251,5 @@ export async function applyClinicScalePresetInDb(
 		return getClinicSettingsFromDb(organizationId, tx);
 	};
 
-	return externalTx ? run(externalTx) : withTenantCtx(organizationId, run);
+	return externalTx ? run(externalTx) : withTenantWriteCtx(organizationId, run);
 }

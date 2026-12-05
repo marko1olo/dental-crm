@@ -9,8 +9,7 @@ import { and, asc, eq, gt } from "drizzle-orm";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { schemaIssueWords } from "../../utils/schemaRefusalWords.js";
-import { db } from "../client.js";
-import { withTenantCtx, withTenantReadCtx, type TenantDb } from "../rls.js";
+import { type TenantDb, withTenantReadCtx } from "../rls.js";
 import * as schema from "../schema.js";
 
 const logger = createApiLogger("pricelistQuery");
@@ -195,20 +194,22 @@ export function projectServiceCatalogRows(
 export async function selectOwnedServiceCatalogRow(
 	organizationId: string,
 	serviceId: string,
-	executor?: TenantDb | typeof db,
+	executor?: TenantDb,
 ): Promise<ServiceCatalogRow | null> {
-	const client = executor ?? db;
-	const [row] = await client
-		.select()
-		.from(schema.serviceCatalogItems)
-		.where(
-			and(
-				eq(schema.serviceCatalogItems.id, serviceId),
-				eq(schema.serviceCatalogItems.organizationId, organizationId),
-			),
-		)
-		.limit(1);
-	return row ?? null;
+	const runQuery = async (client: TenantDb): Promise<ServiceCatalogRow | null> => {
+		const [row] = await client
+			.select()
+			.from(schema.serviceCatalogItems)
+			.where(
+				and(
+					eq(schema.serviceCatalogItems.id, serviceId),
+					eq(schema.serviceCatalogItems.organizationId, organizationId),
+				),
+			)
+			.limit(1);
+		return row ?? null;
+	};
+	return executor ? runQuery(executor) : withTenantReadCtx(organizationId, runQuery);
 }
 
 export function projectSingleServiceCatalogRow(

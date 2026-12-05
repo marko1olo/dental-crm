@@ -27,7 +27,8 @@
  */
 
 import { and, eq, isNull, or } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
+import { isPlainRecord } from "../../lib/safeHttpJson.js";
 import { queryPatientDuplicateCandidates } from "../../db/patientsQueryModules/patientMergeAndArchiveQuery.js";
 import { patientDuplicateDecisions } from "../../db/patientsSchema.js";
 import { patients } from "../../db/schema.js";
@@ -336,7 +337,7 @@ export async function findDuplicateCandidates(
 	const minConfidence = Math.max(0, Math.min(1, options.minConfidence ?? 0.3));
 	const limit = Math.max(1, Math.min(500, options.limit ?? 100));
 
-	const { rows: rawRows, decisions } = await withTenantCtx(
+	const { rows: rawRows, decisions } = await withTenantReadCtx(
 		organizationId,
 		async (tx) => {
 			const patientRows = await tx
@@ -377,8 +378,10 @@ export async function findDuplicateCandidates(
 		email: r.email,
 		birthDate: r.birthDate,
 		snils:
-			(r.administrativeProfile as { snils?: string | null } | null)?.snils ??
-			null,
+			isPlainRecord(r.administrativeProfile) &&
+			typeof r.administrativeProfile.snils === "string"
+				? r.administrativeProfile.snils
+				: null,
 	}));
 	const hidden = new Set(
 		decisions.map((row) => pairKey(row.leftPatientId, row.rightPatientId)),
@@ -568,7 +571,7 @@ export async function duplicatesForPatient(
 ): Promise<DuplicateCandidate[]> {
 	const minConfidence = 0.3;
 
-	const loaded = await withTenantCtx(organizationId, async (tx) => {
+	const loaded = await withTenantReadCtx(organizationId, async (tx) => {
 		const [targetRow] = await tx
 			.select({
 				id: patients.id,
@@ -616,10 +619,9 @@ export async function duplicatesForPatient(
 					phone: targetRow.phone,
 					email: targetRow.email,
 					birthDate: targetRow.birthDate,
-					administrativeProfile:
-						targetRow.administrativeProfile && typeof targetRow.administrativeProfile === "object"
-							? (targetRow.administrativeProfile as Record<string, unknown>)
-							: null,
+					administrativeProfile: isPlainRecord(targetRow.administrativeProfile)
+						? targetRow.administrativeProfile
+						: null,
 				},
 				tx,
 				patientId,
@@ -647,11 +649,9 @@ export async function duplicatesForPatient(
 		email: r.email ?? null,
 		birthDate: r.birthDate ?? null,
 		snils:
-			r.administrativeProfile &&
-			typeof r.administrativeProfile === "object" &&
-			"snils" in r.administrativeProfile &&
-			typeof (r.administrativeProfile as { snils?: unknown }).snils === "string"
-				? (r.administrativeProfile as { snils: string }).snils
+			isPlainRecord(r.administrativeProfile) &&
+			typeof r.administrativeProfile.snils === "string"
+				? r.administrativeProfile.snils
 				: null,
 	});
 
@@ -747,7 +747,7 @@ export async function patientBelongsToOrganization(
 	organizationId: string,
 	patientId: string,
 ): Promise<boolean> {
-	return await withTenantCtx(organizationId, async (tx) => {
+	return await withTenantReadCtx(organizationId, async (tx) => {
 		const [row] = await tx
 			.select({ id: patients.id })
 			.from(patients)

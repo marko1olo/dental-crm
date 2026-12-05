@@ -17,7 +17,7 @@
  */
 
 import { and, eq, inArray } from "drizzle-orm";
-import { type TenantDb, withTenantCtx } from "../../db/rls.js";
+import { type TenantDb, withTenantReadCtx } from "../../db/rls.js";
 import { patientCommunicationConsents } from "../../db/schema.js";
 import type {
 	CommunicationChannelCode,
@@ -57,7 +57,7 @@ export async function loadConsentsByPatient(
 				),
 			);
 
-	const rows = tx ? await run(tx) : await withTenantCtx(organizationId, run);
+	const rows = tx ? await run(tx) : await withTenantReadCtx(organizationId, run);
 
 	for (const row of rows) {
 		const list = result.get(row.patientId) ?? [];

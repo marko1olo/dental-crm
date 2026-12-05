@@ -21,7 +21,7 @@
 
 import { and, asc, inArray, sql } from "drizzle-orm";
 import { eq } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
 import { forEachActiveOrganization } from "../../db/tenantIterator.js";
 import { communicationOutbox } from "../../db/schema.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
@@ -383,7 +383,7 @@ export async function applyReceipts(
 	const nowIso = now.toISOString();
 
 	for (const [orgId, orgRows] of rowsByOrg.entries()) {
-		await withTenantCtx(orgId, async (tx) => {
+		await withTenantWriteCtx(orgId, async (tx) => {
 			for (
 				let offset = 0;
 				offset < orgRows.length;

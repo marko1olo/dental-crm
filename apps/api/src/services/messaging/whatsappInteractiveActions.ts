@@ -8,12 +8,12 @@
  * - Preventative recall quick booking (recall_book_<id> / recall_snooze_<id>)
  *
  * TX-SPLIT INVARIANT (DEF-W9-M04):
- * DB updates run inside short `withTenantCtx` transactions; external Meta HTTP calls run strictly OUTSIDE PG TX;
+ * DB updates run inside short `withTenantWriteCtx` transactions; external Meta HTTP calls run strictly OUTSIDE PG TX;
  * `"sent"` is persisted ONLY after confirmed delivery.
  */
 
 import { and, asc, eq, gte, sql } from "drizzle-orm";
-import { onTenantTxCommit, withSavepoint, withTenantCtx } from "../../db/rls.js";
+import { onTenantTxCommit, withSavepoint, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	appointments,
 	communicationEvents,
@@ -202,7 +202,7 @@ export async function findTargetAppointment(
 	patientId: string,
 	specificAppointmentId?: string | null,
 ) {
-	return withTenantCtx(organizationId, async (tx) => {
+	return withTenantReadCtx(organizationId, async (tx) => {
 		if (specificAppointmentId) {
 			const [appt] = await tx
 				.select()
@@ -274,7 +274,7 @@ async function dispatchAndFinalizeReceipt(params: {
 	}
 
 	if (eventId) {
-		await withTenantCtx(organizationId, async (tx) => {
+		await withTenantWriteCtx(organizationId, async (tx) => {
 			await tx
 				.update(communicationEvents)
 				.set({
@@ -325,7 +325,7 @@ export async function processAppointmentConfirmation(
 
 	const receiptText = `Спасибо, ${patient.fullName}! Ваша запись на ${dateStr} успешно подтверждена. Ждём вас в клинике ДЕНТЕ!`;
 
-	const eventId = await withTenantCtx(organizationId, async (tx) => {
+	const eventId = await withTenantWriteCtx(organizationId, async (tx) => {
 		await tx
 			.update(appointments)
 			.set({ status: "confirmed" })
@@ -414,7 +414,7 @@ export async function processAppointmentCancellation(
 
 	const receiptText = `Ваша запись была отменена. Если вы хотите подобрать другое время, позвоните нам или напишите в этот чат.`;
 
-	const eventId = await withTenantCtx(organizationId, async (tx) => {
+	const eventId = await withTenantWriteCtx(organizationId, async (tx) => {
 		await tx
 			.update(appointments)
 			.set({
@@ -492,7 +492,7 @@ export async function processRecallBooking(
 ) {
 	const receiptText = `Спасибо, ${patient.fullName}! Мы приняли вашу заявку на профилактический осмотр. Администратор клиники ДЕНТЕ свяжется с вами для согласования удобного времени.`;
 
-	const eventId = await withTenantCtx(organizationId, async (tx) => {
+	const eventId = await withTenantWriteCtx(organizationId, async (tx) => {
 		const recallId = action.recallId;
 		if (recallId) {
 			try {
@@ -573,7 +573,7 @@ export async function processRecallSnooze(
 
 	const receiptText = `Хорошо, ${patient.fullName}! Мы отложили напоминание и свяжемся с вами через месяц. Желаем здоровья вашим зубам!`;
 
-	const eventId = await withTenantCtx(organizationId, async (tx) => {
+	const eventId = await withTenantWriteCtx(organizationId, async (tx) => {
 		const recallId = action.recallId;
 		if (recallId) {
 			try {

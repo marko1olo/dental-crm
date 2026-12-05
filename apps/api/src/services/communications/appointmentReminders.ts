@@ -1,7 +1,8 @@
 import { and, eq, gte, inArray, like, lte } from "drizzle-orm";
 import {
 	type TenantDb,
-	withTenantCtx,
+	withTenantReadCtx,
+	withTenantWriteCtx,
 } from "../../db/rls.js";
 import { forEachActiveOrganization } from "../../db/tenantIterator.js";
 import {
@@ -121,7 +122,7 @@ export async function invalidateAppointmentReminders(
 
 	const removed = tx
 		? await run(tx)
-		: await withTenantCtx(organizationId, run);
+		: await withTenantWriteCtx(organizationId, run);
 
 	if (removed.length > 0) {
 		logStructured(
@@ -168,7 +169,7 @@ export async function scheduleAppointmentReminders(
 			.from(communicationSettings)
 			.where(and(...settingsFilter));
 	const enabledRows: Array<{ organizationId: string }> = options.organizationId
-		? await withTenantCtx(options.organizationId, readEnabledOrganizations)
+		? await withTenantReadCtx(options.organizationId, readEnabledOrganizations)
 		: (
 				await forEachActiveOrganization(
 					async (_orgId, tx) => readEnabledOrganizations(tx),
@@ -179,7 +180,7 @@ export async function scheduleAppointmentReminders(
 	for (const { organizationId } of enabledRows) {
 		report.organizations += 1;
 		try {
-			await withTenantCtx(organizationId, (tx) =>
+			await withTenantWriteCtx(organizationId, (tx) =>
 				scheduleForOrganization(tx, organizationId, now, report, namedSkips),
 			);
 		} catch (error) {
@@ -226,7 +227,7 @@ async function scheduleForOrganization(
 		.limit(1);
 	if (!settingsRow) return;
 
-	const settings = await resolveCommunicationSettings(organizationId);
+	const settings = await resolveCommunicationSettings(organizationId, tx);
 	const leadHours = parseLeadHours(settingsRow.leadHoursJson);
 	const windowMs = Math.max(5, settingsRow.windowMinutes) * 60_000;
 
@@ -359,6 +360,7 @@ async function scheduleForOrganization(
 		const consentsByPatient = await loadConsentsByPatient(
 			organizationId,
 			duePatientIds,
+			tx,
 		);
 
 		for (const appointment of dueAppointments) {
@@ -509,6 +511,7 @@ async function enqueueReminderForAppointment(
 			input.organizationId,
 			channel,
 			input.patientId,
+			tx,
 		);
 		if (!recipient.address) continue;
 

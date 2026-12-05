@@ -33,7 +33,7 @@ import { createApiLogger } from "../../observability/logger.js";
 import { staffAuthorityFlags } from "../../security/permissions.js";
 
 const logger = createApiLogger("clinicProfileQueries");
-import { type TenantDb, withTenantCtx } from "../rls.js";
+import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../rls.js";
 import * as schema from "../schema.js";
 import { useInMemory } from "./types.js";
 
@@ -259,7 +259,7 @@ export async function getClinicSettingsFromDb(
 		};
 	};
 
-	return externalTx ? run(externalTx) : withTenantCtx(organizationId, run);
+	return externalTx ? run(externalTx) : withTenantReadCtx(organizationId, run);
 }
 
 export async function updateClinicModeInDb(
@@ -274,7 +274,7 @@ export async function updateClinicModeInDb(
 			.set({ clinicMode: mode })
 			.where(eq(schema.organizations.id, organizationId));
 	};
-	return externalTx ? run(externalTx) : withTenantCtx(organizationId, run);
+	return externalTx ? run(externalTx) : withTenantWriteCtx(organizationId, run);
 }
 
 export async function updateClinicProfileInDb(
@@ -382,5 +382,5 @@ export async function updateClinicProfileInDb(
 		}
 	};
 
-	return externalTx ? run(externalTx) : withTenantCtx(organizationId, run);
+	return externalTx ? run(externalTx) : withTenantWriteCtx(organizationId, run);
 }

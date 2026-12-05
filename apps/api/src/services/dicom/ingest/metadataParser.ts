@@ -14,8 +14,8 @@ import {
 	todayDateKeyInTimeZone,
 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
-import { db, type TenantDb } from "../../../db/client.js";
-import { withSavepoint, withTenantCtx } from "../../../db/rls.js";
+import type { TenantDb } from "../../../db/client.js";
+import { withSavepoint, withTenantWriteCtx } from "../../../db/rls.js";
 import * as schema from "../../../db/schema.js";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
 import { clinicTimeZone } from "../../reports/managerReports/timezone.js";
@@ -157,7 +157,7 @@ export async function recordSanpinRadiationDose(
 	patientId: string,
 	metadata: SanpinDoseMetadataInput,
 	_doctorId?: string | null,
-	executor: TenantDb = db,
+	executor?: TenantDb | undefined,
 ): Promise<void> {
 	if (!patientId || !organizationId) return;
 
@@ -335,10 +335,10 @@ export async function recordSanpinRadiationDose(
 	};
 
 	try {
-		if (executor !== db) {
+		if (executor) {
 			await withSavepoint(executor, runDose);
 		} else {
-			await withTenantCtx(organizationId, runDose);
+			await withTenantWriteCtx(organizationId, runDose);
 		}
 	} catch (err) {
 		// Ошибка логирования дозы не блокирует сохранение снимка
@@ -361,7 +361,7 @@ export async function recordStudySanpinDose(
 		dicomStudyUid?: string | null | undefined;
 	},
 	doctorId?: string | null,
-	executor: TenantDb = db,
+	executor?: TenantDb | undefined,
 ): Promise<void> {
 	if (!patientId || !organizationId) return;
 
@@ -395,7 +395,7 @@ export async function recordStudySanpinDose(
 	}
 
 	const resolvedClinicTz = resolveValidIanaTimeZone(
-		await clinicTimeZone(organizationId, executor !== db ? executor : undefined),
+		await clinicTimeZone(organizationId, executor),
 	);
 	const dateStr = study.capturedAt
 		? typeof study.capturedAt === "string"

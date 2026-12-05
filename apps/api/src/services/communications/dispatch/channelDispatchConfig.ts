@@ -5,7 +5,7 @@
  */
 
 import { eq } from "drizzle-orm";
-import { withTenantCtx } from "../../../db/rls.js";
+import { type TenantDb, withTenantReadCtx } from "../../../db/rls.js";
 import { clinics, communicationSettings } from "../../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 
@@ -59,6 +59,7 @@ export function parseLeadHours(raw: string): number[] {
 
 export async function resolveCommunicationSettings(
 	organizationId: string,
+	externalTx?: TenantDb | undefined,
 ): Promise<ResolvedCommunicationSettings> {
 	/*
 	 * КОНТЕКСТ СТАВИТСЯ ЗДЕСЬ, А НЕ У ВЫЗЫВАЮЩЕГО. Эту функцию зовут и из
@@ -67,10 +68,10 @@ export async function resolveCommunicationSettings(
 	 * то есть он известен ВСЕГДА, поэтому обёртка принадлежит функции. Без неё
 	 * фоновый вызов получал ноль строк и молча уходил на умолчания: тихие часы
 	 * считались в чужом поясе, и сообщение уходило пациенту ночью.
-	 * Вложенный вызов бесплатен — withTenantCtx переиспользует уже открытую
+	 * Вложенный вызов бесплатен — withTenantReadCtx переиспользует уже открытую
 	 * транзакцию и не берёт второго соединения из пула (см. db/rls.ts).
 	 */
-	return withTenantCtx(organizationId, async (tx) => {
+	const run = async (tx: TenantDb): Promise<ResolvedCommunicationSettings> => {
 		const [row] = await tx
 			.select()
 			.from(communicationSettings)
@@ -121,5 +122,6 @@ export async function resolveCommunicationSettings(
 			),
 			appointmentReminderWindowMinutes: row.appointmentReminderWindowMinutes,
 		};
-	});
+	};
+	return externalTx ? run(externalTx) : withTenantReadCtx(organizationId, run);
 }

@@ -3,8 +3,8 @@ import { and, eq, lt } from "drizzle-orm";
 import { appointmentActionCodes } from "../../db/communicationsSchema.js";
 import {
 	type TenantDb,
-	withTenantCtx,
 	withTenantReadCtx,
+	withTenantWriteCtx,
 } from "../../db/rls.js";
 import { listPublicRouteIndexEntries } from "../../security/publicRouteIndex.js";
 import { resolveAppointmentActionCodeTenant } from "../../security/publicTokenResolver.js";
@@ -109,7 +109,7 @@ export async function issueAppointmentActionLinks(
 		};
 	};
 
-	return tx ? run(tx) : withTenantCtx(input.organizationId, run);
+	return tx ? run(tx) : withTenantWriteCtx(input.organizationId, run);
 }
 
 async function issueCode(
@@ -245,12 +245,12 @@ export async function markActionCodeUsed(
 		return;
 	}
 	if (organizationId) {
-		await withTenantCtx(organizationId, run);
+		await withTenantWriteCtx(organizationId, run);
 		return;
 	}
 	const resolved = await resolveActionCode(code, now);
 	if (!resolved) return;
-	await withTenantCtx(resolved.organizationId, async (tenantTx) => {
+	await withTenantWriteCtx(resolved.organizationId, async (tenantTx) => {
 		await tenantTx
 			.update(appointmentActionCodes)
 			.set({ usedAt: now })
@@ -279,7 +279,7 @@ export async function purgeExpiredActionCodes(
 
 	let removedTotal = 0;
 	for (const organizationId of staleOrganizationIds) {
-		const removed = await withTenantCtx(organizationId, async (tx) =>
+		const removed = await withTenantWriteCtx(organizationId, async (tx) =>
 			tx
 				.delete(appointmentActionCodes)
 				.where(

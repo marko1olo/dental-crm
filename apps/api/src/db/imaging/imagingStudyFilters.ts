@@ -4,7 +4,7 @@ import {
 	buildDescTimestampIdKeysetCondition,
 	decodeTimestampIdCursor,
 } from "../keysetPagination.js";
-import { withTenantCtx } from "../rls.js";
+import { type TenantDb, withTenantReadCtx } from "../rls.js";
 import * as schema from "../schema.js";
 import { mapImagingStudy } from "./imagingMappers.js";
 
@@ -24,6 +24,7 @@ function escapeLikePattern(raw: string): string {
 export async function getImagingStudiesWithFilters(
 	organizationId: string,
 	filters: ImagingStudiesQueryFilters = {},
+	externalTx?: TenantDb | undefined,
 ): Promise<ImagingStudy[]> {
 	const conditions = [eq(schema.imagingStudies.organizationId, organizationId)];
 
@@ -58,7 +59,7 @@ export async function getImagingStudiesWithFilters(
 		conditions.push(cursorCond);
 	}
 
-	const rows = await withTenantCtx(organizationId, async (tx) =>
+	const runQuery = (tx: TenantDb) =>
 		tx
 			.select({
 				study: schema.imagingStudies,
@@ -74,8 +75,11 @@ export async function getImagingStudiesWithFilters(
 			)
 			.where(and(...conditions))
 			.orderBy(desc(schema.imagingStudies.capturedAt), desc(schema.imagingStudies.id))
-			.limit(limitVal),
-	);
+			.limit(limitVal);
+
+	const rows = externalTx
+		? await runQuery(externalTx)
+		: await withTenantReadCtx(organizationId, runQuery);
 
 	return rows.map((r) => mapImagingStudy(r.study, r.patientFullName));
 }
@@ -83,12 +87,14 @@ export async function getImagingStudiesWithFilters(
 export async function getImagingStudiesForPatient(
 	organizationId: string,
 	patientId: string,
+	externalTx?: TenantDb | undefined,
 ): Promise<ImagingStudy[]> {
-	return getImagingStudiesWithFilters(organizationId, { patientId });
+	return getImagingStudiesWithFilters(organizationId, { patientId }, externalTx);
 }
 
 export async function getAllImagingStudies(
 	organizationId: string,
+	externalTx?: TenantDb | undefined,
 ): Promise<ImagingStudy[]> {
-	return getImagingStudiesWithFilters(organizationId);
+	return getImagingStudiesWithFilters(organizationId, {}, externalTx);
 }

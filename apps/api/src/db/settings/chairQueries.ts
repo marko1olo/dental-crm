@@ -12,15 +12,16 @@ import {
 } from "../../sampleData.js";
 import type { UpdateChairProfileInput } from "./types.js";
 import { useInMemory } from "./types.js";
-import { withTenantCtx } from "../rls.js";
+import { type TenantDb, withTenantWriteCtx } from "../rls.js";
 import * as schema from "../schema.js";
 
 export async function createChairInDb(
 	organizationId: string,
 	input: CreateChairInput,
+	externalTx?: TenantDb | undefined,
 ) {
 	if (useInMemory()) return createChairInMemory(input);
-	await withTenantCtx(organizationId, async (tx) => {
+	const run = async (tx: TenantDb) => {
 		let clinic = input.clinicId
 			? (
 					await tx
@@ -81,13 +82,19 @@ export async function createChairInDb(
 			isActive: true,
 			workingHours: input.workingHours,
 		});
-	});
+	};
+	if (externalTx) {
+		await run(externalTx);
+		return;
+	}
+	await withTenantWriteCtx(organizationId, run);
 }
 
 export async function updateChairWorkingHoursInDb(
 	organizationId: string,
 	chairId: string,
 	workingHours: unknown,
+	externalTx?: TenantDb | undefined,
 ) {
 	if (useInMemory()) {
 		const parsed = updateStaffWorkingHoursSchema.safeParse(workingHours);
@@ -96,7 +103,7 @@ export async function updateChairWorkingHoursInDb(
 		}
 		return updateChairWorkingHoursInMemory(chairId, parsed.data);
 	}
-	await withTenantCtx(organizationId, async (tx) => {
+	const run = async (tx: TenantDb) => {
 		await tx
 			.update(schema.chairs)
 			.set({ workingHours })
@@ -106,7 +113,12 @@ export async function updateChairWorkingHoursInDb(
 					eq(schema.chairs.organizationId, organizationId),
 				),
 			);
-	});
+	};
+	if (externalTx) {
+		await run(externalTx);
+		return;
+	}
+	await withTenantWriteCtx(organizationId, run);
 }
 
 /**
@@ -116,6 +128,7 @@ export async function updateChairProfileInDb(
 	organizationId: string,
 	chairId: string,
 	input: UpdateChairProfileInput,
+	externalTx?: TenantDb | undefined,
 ) {
 	if (useInMemory()) {
 		updateChairProfileInMemory(chairId, input);
@@ -146,7 +159,7 @@ export async function updateChairProfileInDb(
 		input.notes !== undefined;
 
 	if (hasEquipmentField || Object.keys(updateData).length > 0) {
-		await withTenantCtx(organizationId, async (tx) => {
+		const run = async (tx: TenantDb) => {
 			if (hasEquipmentField) {
 				const [existing] = await tx
 					.select()
@@ -188,7 +201,12 @@ export async function updateChairProfileInDb(
 						eq(schema.chairs.organizationId, organizationId),
 					),
 				);
-		});
+		};
+		if (externalTx) {
+			await run(externalTx);
+		} else {
+			await withTenantWriteCtx(organizationId, run);
+		}
 	}
 }
 
@@ -200,12 +218,13 @@ export async function updateChairProfileInDb(
 export async function deactivateChairInDb(
 	organizationId: string,
 	chairId: string,
+	externalTx?: TenantDb | undefined,
 ) {
 	if (useInMemory()) {
 		deactivateChairInMemory(chairId);
 		return;
 	}
-	await withTenantCtx(organizationId, async (tx) => {
+	const run = async (tx: TenantDb) => {
 		await tx
 			.update(schema.chairs)
 			.set({ isActive: false })
@@ -215,5 +234,10 @@ export async function deactivateChairInDb(
 					eq(schema.chairs.organizationId, organizationId),
 				),
 			);
-	});
+	};
+	if (externalTx) {
+		await run(externalTx);
+		return;
+	}
+	await withTenantWriteCtx(organizationId, run);
 }

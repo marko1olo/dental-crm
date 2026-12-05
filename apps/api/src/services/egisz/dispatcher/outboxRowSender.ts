@@ -6,7 +6,7 @@
 
 import { N3HealthVipnetGateway } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	egiszLogs,
 	egiszOutbox,
@@ -48,7 +48,7 @@ export async function processOutboxRow(
 	activeClient: OiisGatewayClient,
 ): Promise<ProcessOutboxRowResult> {
 	try {
-		const { patientRow, doctorRow } = await withTenantCtx(row.organizationId, async (tx) => {
+		const { patientRow, doctorRow } = await withTenantReadCtx(row.organizationId, async (tx) => {
 			const [p] = await tx
 				.select({
 					fullName: patients.fullName,
@@ -337,7 +337,7 @@ export async function processOutboxRow(
 				...(receipt ? { receipt } : {}),
 			};
 
-			await withTenantCtx(row.organizationId, async (tx) => {
+			await withTenantWriteCtx(row.organizationId, async (tx) => {
 				await tx
 					.update(egiszOutbox)
 					.set({
@@ -427,7 +427,7 @@ export async function processOutboxRow(
 				? `[DLQ] Исчерпан лимит ${row.maxAttempts} попыток отправки: ${submissionRes.errorMessage || "Ошибка передачи"}`
 				: submissionRes.errorMessage || "Ошибка при передаче документа в РЭМД";
 
-			await withTenantCtx(row.organizationId, async (tx) => {
+			await withTenantWriteCtx(row.organizationId, async (tx) => {
 				await tx
 					.update(egiszOutbox)
 					.set({
@@ -508,7 +508,7 @@ export async function processOutboxRow(
 			? `[DLQ] Исчерпан лимит ${row.maxAttempts} попыток отправки (сетевой сбой): ${errorMsg}`
 			: errorMsg;
 
-		await withTenantCtx(row.organizationId, async (tx) => {
+		await withTenantWriteCtx(row.organizationId, async (tx) => {
 			await tx
 				.update(egiszOutbox)
 				.set({

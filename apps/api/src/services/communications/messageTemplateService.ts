@@ -11,7 +11,7 @@ import {
 	type UpdateMessageTemplateInput,
 } from "@dental/shared";
 import { and, asc, eq, type SQL, sql } from "drizzle-orm";
-import { type TenantDb, withTenantCtx } from "../../db/rls.js";
+import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import * as schema from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
@@ -147,7 +147,47 @@ export async function ensureDefaultMessageTemplatesSeeded(
 
 		return insertedCount;
 	};
-	return tx ? run(tx) : withTenantCtx(organizationId, run);
+	return tx ? run(tx) : withTenantWriteCtx(organizationId, run);
+}
+
+async function queryFilteredMessageTemplates(
+	tenantTx: TenantDb,
+	organizationId: string,
+	filter: MessageTemplateFilter,
+): Promise<MessageTemplate[]> {
+	const conditions: SQL[] = [
+		eq(schema.communicationTemplates.organizationId, organizationId),
+	];
+
+	if (filter.channel && filter.channel !== "all") {
+		conditions.push(
+			eq(schema.communicationTemplates.channel, normalizeTemplateChannel(filter.channel)),
+		);
+	}
+
+	const intentFilter = filter.scenario ?? filter.intent;
+	if (intentFilter && intentFilter !== "all") {
+		conditions.push(
+			eq(schema.communicationTemplates.intent, normalizeTemplateIntent(intentFilter)),
+		);
+	}
+
+	if (filter.isActive !== undefined) {
+		conditions.push(
+			eq(schema.communicationTemplates.isActive, filter.isActive),
+		);
+	}
+
+	const rows = await tenantTx
+		.select()
+		.from(schema.communicationTemplates)
+		.where(and(...conditions))
+		.orderBy(
+			asc(schema.communicationTemplates.intent),
+			asc(schema.communicationTemplates.title),
+		);
+
+	return rows.map((r) => mapTemplateRow(r));
 }
 
 export async function getMessageTemplates(
@@ -155,43 +195,24 @@ export async function getMessageTemplates(
 	filter: MessageTemplateFilter = {},
 	tx?: TenantDb,
 ): Promise<MessageTemplate[]> {
-	const run = async (tenantTx: TenantDb) => {
-		await ensureDefaultMessageTemplatesSeeded(organizationId, tenantTx);
-
-		const conditions: SQL[] = [
-			eq(schema.communicationTemplates.organizationId, organizationId),
-		];
-
-		if (filter.channel && filter.channel !== "all") {
-			const validChannel = normalizeTemplateChannel(filter.channel);
-			conditions.push(eq(schema.communicationTemplates.channel, validChannel));
-		}
-
-		const intentFilter = filter.scenario ?? filter.intent;
-		if (intentFilter && intentFilter !== "all") {
-			const validIntent = normalizeTemplateIntent(intentFilter);
-			conditions.push(eq(schema.communicationTemplates.intent, validIntent));
-		}
-
-		if (filter.isActive !== undefined) {
-			conditions.push(
-				eq(schema.communicationTemplates.isActive, filter.isActive),
-			);
-		}
-
-		const rows = await tenantTx
-			.select()
+	if (tx) {
+		await ensureDefaultMessageTemplatesSeeded(organizationId, tx);
+		return queryFilteredMessageTemplates(tx, organizationId, filter);
+	}
+	const hasAny = await withTenantReadCtx(organizationId, async (readTx) => {
+		const [row] = await readTx
+			.select({ id: schema.communicationTemplates.id })
 			.from(schema.communicationTemplates)
-			.where(and(...conditions))
-			.orderBy(
-				asc(schema.communicationTemplates.intent),
-				asc(schema.communicationTemplates.title),
-			);
-
-		return rows.map((r) => mapTemplateRow(r));
-	};
-
-	return tx ? run(tx) : withTenantCtx(organizationId, run);
+			.where(eq(schema.communicationTemplates.organizationId, organizationId))
+			.limit(1);
+		return Boolean(row);
+	});
+	if (!hasAny) {
+		await ensureDefaultMessageTemplatesSeeded(organizationId);
+	}
+	return withTenantReadCtx(organizationId, (readTx) =>
+		queryFilteredMessageTemplates(readTx, organizationId, filter),
+	);
 }
 
 export async function getMessageTemplateById(
@@ -212,7 +233,7 @@ export async function getMessageTemplateById(
 			.limit(1);
 		return row ? mapTemplateRow(row) : null;
 	};
-	return tx ? run(tx) : withTenantCtx(organizationId, run);
+	return tx ? run(tx) : withTenantReadCtx(organizationId, run);
 }
 
 export async function createMessageTemplate(
@@ -251,7 +272,7 @@ export async function createMessageTemplate(
 		return mapTemplateRow(row, extractedVariables);
 	};
 
-	return tx ? run(tx) : withTenantCtx(organizationId, run);
+	return tx ? run(tx) : withTenantWriteCtx(organizationId, run);
 }
 
 export async function updateMessageTemplate(
@@ -303,7 +324,7 @@ export async function updateMessageTemplate(
 		return mapTemplateRow(row);
 	};
 
-	return tx ? run(tx) : withTenantCtx(organizationId, run);
+	return tx ? run(tx) : withTenantWriteCtx(organizationId, run);
 }
 
 export async function deleteMessageTemplate(
@@ -326,7 +347,7 @@ export async function deleteMessageTemplate(
 			throw new Error("Шаблон сообщения не найден или не удалось удалить");
 		}
 	};
-	return tx ? run(tx) : withTenantCtx(organizationId, run);
+	return tx ? run(tx) : withTenantWriteCtx(organizationId, run);
 }
 
 export async function renderMessageTemplate(
@@ -364,7 +385,7 @@ export async function renderMessageTemplate(
 					: {};
 			return { dbContext: ctx, resolvedText: nextText, resolvedChannel: nextChannel };
 		};
-		return tx ? run(tx) : withTenantCtx(organizationId, run);
+		return tx ? run(tx) : withTenantReadCtx(organizationId, run);
 	})();
 
 	templateText = resolvedText;

@@ -38,8 +38,7 @@ import {
 	type RecallCohort,
 	type RecallReport,
 } from "@dental/shared/recalls";
-import { db } from "../../db/client.js";
-import { withTenantCtx, type TenantDb } from "../../db/rls.js";
+import { withTenantReadCtx, type TenantDb } from "../../db/rls.js";
 import {
 	appointments,
 	doctorPreferences,
@@ -236,7 +235,7 @@ export async function findRecallCandidates(
 		ORDER BY a.starts_at DESC LIMIT 1
 	)`;
 
-	const runWithDb = async (client: TenantDb | typeof db) => {
+	const runWithDb = async (client: TenantDb) => {
 		const rows = await client
 			.select({
 				patientId: patients.id,
@@ -320,7 +319,7 @@ export async function findRecallCandidates(
 
 	const { rows, doctorRows, doctorPrefRows } = tx
 		? await runWithDb(tx)
-		: await withTenantCtx(organizationId, async (tenantTx) => runWithDb(tenantTx));
+		: await withTenantReadCtx(organizationId, async (tenantTx) => runWithDb(tenantTx));
 	const doctorById = new Map(doctorRows.map((d) => [d.id, d.fullName]));
 	const doctorSpecialtyById = new Map(
 		doctorPrefRows
@@ -520,7 +519,7 @@ export async function recallCandidateBelongsTo(
 	patientId: string,
 	tx?: TenantDb,
 ): Promise<boolean> {
-	const queryRow = async (client: TenantDb | typeof db) => {
+	const queryRow = async (client: TenantDb) => {
 		const [row] = await client
 			.select({ id: patients.id })
 			.from(patients)
@@ -535,7 +534,7 @@ export async function recallCandidateBelongsTo(
 	};
 	return tx
 		? queryRow(tx)
-		: withTenantCtx(organizationId, async (tenantTx) => queryRow(tenantTx));
+		: withTenantReadCtx(organizationId, async (tenantTx) => queryRow(tenantTx));
 }
 
 /** Экспортируется для тестов: границы полос — часть договорённости, а не деталь. */

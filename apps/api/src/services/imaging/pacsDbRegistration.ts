@@ -5,7 +5,7 @@
  */
 
 import { and, desc, eq } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { imagingInstances, imagingSeries, imagingStudies, patients, visits } from "../../db/schema.js";
 import type { LocalRadiologyScanInput, LocalRadiologyScanResult } from "./pacsTypes.js";
 
@@ -29,7 +29,7 @@ export class PacsDbRegistration {
 		const now = new Date();
 		const capturedAtIso = now.toISOString();
 
-		const resultStudy = await withTenantCtx(input.organizationId, async (tx) => {
+		const resultStudy = await withTenantWriteCtx(input.organizationId, async (tx) => {
 			// 1. Проверка владения пациентом
 			const [ownedPatient] = await tx
 				.select({ id: patients.id })
@@ -170,7 +170,7 @@ export class PacsDbRegistration {
 	 * Получение исследования из БД для консультации
 	 */
 	public static async getStudyByIdFromDb(organizationId: string, studyId: string) {
-		const [study] = await withTenantCtx(organizationId, async (tx) =>
+		const [study] = await withTenantReadCtx(organizationId, async (tx) =>
 			tx
 				.select()
 				.from(imagingStudies)
@@ -184,7 +184,7 @@ export class PacsDbRegistration {
 	 * Получение списка последних снимков организации для очереди синхронизации
 	 */
 	public static async listRecentStudiesFromDb(organizationId: string, limit = 50) {
-		return withTenantCtx(organizationId, async (tx) =>
+		return withTenantReadCtx(organizationId, async (tx) =>
 			tx
 				.select({
 					id: imagingStudies.id,

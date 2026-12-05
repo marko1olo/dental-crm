@@ -5,7 +5,7 @@
  */
 
 import { and, eq } from "drizzle-orm";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { forEachActiveOrganization } from "../../../db/tenantIterator.js";
 import { egiszLogs, egiszOutbox } from "../../../db/schema.js";
 import { appendEgiszAuditLog } from "../EgiszAuditService.js";
@@ -29,7 +29,7 @@ export async function syncPendingStatuses(
 
 	// 1. Sync egisz_outbox items in 'sending' state (read under tenant RLS)
 	const sendingOutboxRows = organizationId
-		? await withTenantCtx(organizationId, async (tx) =>
+		? await withTenantReadCtx(organizationId, async (tx) =>
 				tx
 					.select()
 					.from(egiszOutbox)
@@ -102,7 +102,7 @@ export async function syncPendingStatuses(
 					...(receipt ? { receipt } : {}),
 				};
 
-				await withTenantCtx(row.organizationId, async (tx) => {
+				await withTenantWriteCtx(row.organizationId, async (tx) => {
 					await tx
 						.update(egiszOutbox)
 						.set({
@@ -181,7 +181,7 @@ export async function syncPendingStatuses(
 
 	// 2. Sync legacy egisz_logs in 'Sent' state
 	const sentLogs = organizationId
-		? await withTenantCtx(organizationId, async (tx) =>
+		? await withTenantReadCtx(organizationId, async (tx) =>
 				tx
 					.select()
 					.from(egiszLogs)
@@ -221,7 +221,7 @@ export async function syncPendingStatuses(
 					: clientOrResolver;
 			const statusRes = await client.getRemdDocumentStatus(log.transactionId);
 			if (statusRes.status === "Registered" || statusRes.status === "Rejected") {
-				await withTenantCtx(log.organizationId, async (tx) => {
+				await withTenantWriteCtx(log.organizationId, async (tx) => {
 					await tx
 						.update(egiszLogs)
 						.set({

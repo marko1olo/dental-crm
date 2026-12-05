@@ -4,7 +4,7 @@ import {
 	rublesToKopecks,
 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
-import { withTenantCtx, withTenantReadCtx, type TenantDb } from "../rls.js";
+import { withTenantReadCtx, withTenantWriteCtx, type TenantDb } from "../rls.js";
 import * as schema from "../schema.js";
 import {
 	selectOwnedServiceCatalogRow,
@@ -186,10 +186,11 @@ export async function upsertServiceBomInDb(
 	organizationId: string,
 	serviceId: string,
 	input: UpsertServiceBomInput,
+	externalTx?: TenantDb | undefined,
 ): Promise<ServiceBomDetails> {
 	if (useInMemory()) throw new ServiceCatalogStorageDisabledError();
 
-	return await withTenantCtx(organizationId, async (tx) => {
+	const runUpsert = async (tx: TenantDb): Promise<ServiceBomDetails> => {
 		const service = await selectOwnedServiceCatalogRow(
 			organizationId,
 			serviceId,
@@ -338,5 +339,6 @@ export async function upsertServiceBomInDb(
 			items: insertedItems,
 			totalMaterialsCostRub: kopecksToRubles(totalCostKopecks),
 		};
-	});
+	};
+	return externalTx ? await runUpsert(externalTx) : await withTenantWriteCtx(organizationId, runUpsert);
 }

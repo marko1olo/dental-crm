@@ -1,7 +1,7 @@
 import type { ImagingStudy } from "@dental/shared";
 import { and, eq, inArray } from "drizzle-orm";
-import { db, type TenantDb } from "../client.js";
-import { withTenantCtx } from "../rls.js";
+import { type TenantDb } from "../client.js";
+import { withTenantWriteCtx } from "../rls.js";
 import * as schema from "../schema.js";
 import { mapImagingStudy } from "./imagingMappers.js";
 import { normalizeDbImagingSourceKind } from "./imagingStudyMutations.js";
@@ -23,7 +23,7 @@ export async function createImagingStudiesInDb(
 		capturedAt?: string | null | undefined;
 		aiSummary?: string | null | undefined;
 	}>,
-	targetDb: TenantDb = db,
+	targetDb?: TenantDb | undefined,
 ): Promise<ImagingStudy[]> {
 	if (inputs.length === 0) return [];
 	const runBatch = async (tx: TenantDb): Promise<ImagingStudy[]> => {
@@ -94,6 +94,6 @@ export async function createImagingStudiesInDb(
 		return records.map((r) => mapImagingStudy(r));
 	};
 
-	if (targetDb !== db) return runBatch(targetDb);
-	return withTenantCtx(organizationId, async (tx) => runBatch(tx));
+	if (targetDb) return runBatch(targetDb);
+	return withTenantWriteCtx(organizationId, async (tx) => runBatch(tx));
 }

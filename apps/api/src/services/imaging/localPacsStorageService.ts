@@ -19,7 +19,7 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { type ImagingStudyKind, isHeicOrHeifBuffer } from "@dental/shared";
 import { and, desc, eq } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import { imagingStudies } from "../../db/schema.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
@@ -516,7 +516,7 @@ export class LocalPacsStorageService {
 		organizationId: string,
 		studyId: string,
 	): Promise<LocalRadiologyScanResult | null> {
-		const [study] = await withTenantCtx(organizationId, async (tx) =>
+		const [study] = await withTenantReadCtx(organizationId, async (tx) =>
 			tx
 				.select()
 				.from(imagingStudies)
@@ -577,7 +577,7 @@ export class LocalPacsStorageService {
 		studyId: string,
 		organizationId: string,
 	): Promise<{ queued: boolean; syncStatus: CloudSyncStatus; message: string }> {
-		const [study] = await withTenantCtx(organizationId, async (tx) =>
+		const [study] = await withTenantReadCtx(organizationId, async (tx) =>
 			tx
 				.select({ id: imagingStudies.id })
 				.from(imagingStudies)
@@ -609,7 +609,7 @@ export class LocalPacsStorageService {
 	 * Returns list of pending local scans awaiting cloud synchronization.
 	 */
 	public static async listPendingSyncs(organizationId: string): Promise<LocalPacsSyncQueueItem[]> {
-		const studies = await withTenantCtx(organizationId, async (tx) =>
+		const studies = await withTenantReadCtx(organizationId, async (tx) =>
 			tx
 				.select({
 					id: imagingStudies.id,

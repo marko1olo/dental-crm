@@ -4,11 +4,15 @@
  * and KKT Hardware Register binding (`organizations` + `cash_boxes`).
  */
 
+import { kopecksToRubles } from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
 import { toPlainRecord } from "../../lib/safeHttpJson.js";
-import { withTenantCtx } from "../rls.js";
+import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../rls.js";
 import * as schema from "../schema.js";
-import { ensureOrganizationCashBoxes } from "../seeds/seed_cash_and_reasons.js";
+import {
+	CANONICAL_CASH_BOXES,
+	ensureOrganizationCashBoxes,
+} from "../seeds/seed_cash_and_reasons.js";
 import { useInMemory } from "./types.js";
 
 export type CanonicalTaxationSystem =
@@ -102,8 +106,100 @@ export function normalizeOfdProvider(raw: unknown): CanonicalOfdProvider {
 
 const memoryFiscalSettings = new Map<string, ClinicFiscalSettingsDto>();
 
+function buildClinicFiscalSettingsDto(
+	org: typeof schema.organizations.$inferSelect,
+	boxes: Array<typeof schema.cashBoxes.$inferSelect>,
+): ClinicFiscalSettingsDto {
+	const mainBox =
+		boxes.find((b) => b.isMain || b.type === "main") ?? boxes[0] ?? null;
+
+	const flags = toPlainRecord(org.workspaceFeatureFlags);
+
+	const taxationSystem = normalizeTaxationSystem(flags.taxationSystem);
+	const ofdProvider = normalizeOfdProvider(flags.ofdProvider);
+	const ffdVersion = flags.ffdVersion === "1.05" ? "1.05" : "1.2";
+	const autoSendReceipt =
+		typeof flags.autoSendReceipt === "boolean" ? flags.autoSendReceipt : true;
+	const allowAutonomousBuffer =
+		typeof flags.allowAutonomousBuffer === "boolean"
+			? flags.allowAutonomousBuffer
+			: true;
+
+	const kkmModel =
+		mainBox?.kkmModel?.trim() ||
+		(typeof flags.kkmModel === "string" && flags.kkmModel.trim().length > 0
+			? flags.kkmModel.trim()
+			: null);
+	const kkmSerialNumber =
+		mainBox?.kkmSerialNumber?.trim() ||
+		(typeof flags.kkmSerialNumber === "string" &&
+		flags.kkmSerialNumber.trim().length > 0
+			? flags.kkmSerialNumber.trim()
+			: null);
+	const branchId =
+		mainBox?.branchId?.trim() ||
+		(typeof flags.branchId === "string" && flags.branchId.trim().length > 0
+			? flags.branchId.trim()
+			: null);
+	const kkmActive =
+		mainBox?.kkmActive !== undefined ? Boolean(mainBox.kkmActive) : true;
+
+	return {
+		organizationId: org.id,
+		taxationSystem,
+		ofdProvider,
+		ffdVersion,
+		autoSendReceipt,
+		allowAutonomousBuffer,
+		cashBoxId: mainBox?.id ?? null,
+		cashBoxName: mainBox?.name || "Основная",
+		kkmModel,
+		kkmSerialNumber,
+		branchId,
+		kkmActive,
+		cashBoxes: boxes.map((b) => ({
+			id: b.id,
+			name: b.name,
+			type: b.type,
+			isMain: Boolean(b.isMain),
+			isCashless: Boolean(b.isCashless),
+			kkmModel: b.kkmModel ?? null,
+			kkmSerialNumber: b.kkmSerialNumber ?? null,
+			kkmActive: Boolean(b.kkmActive),
+			branchId: b.branchId ?? null,
+			balanceKopecks: Number(b.balanceKopecks ?? 0),
+			balanceRub: kopecksToRubles(Number(b.balanceKopecks ?? 0)),
+		})),
+		updatedAt: org.updatedAt.toISOString(),
+	};
+}
+
+async function loadFiscalOrgAndBoxes(
+	tx: TenantDb,
+	organizationId: string,
+): Promise<{
+	org: typeof schema.organizations.$inferSelect;
+	boxes: Array<typeof schema.cashBoxes.$inferSelect>;
+}> {
+	const [org] = await tx
+		.select()
+		.from(schema.organizations)
+		.where(eq(schema.organizations.id, organizationId))
+		.limit(1);
+	if (!org) {
+		throw new Error("Организация не найдена в базе данных.");
+	}
+	const boxes = await tx
+		.select()
+		.from(schema.cashBoxes)
+		.where(eq(schema.cashBoxes.organizationId, organizationId))
+		.orderBy(asc(schema.cashBoxes.displayOrder), asc(schema.cashBoxes.createdAt));
+	return { org, boxes };
+}
+
 export async function getClinicFiscalSettingsFromDb(
 	organizationId: string,
+	externalTx?: TenantDb | undefined,
 ): Promise<ClinicFiscalSettingsDto> {
 	if (useInMemory()) {
 		const cached = memoryFiscalSettings.get(organizationId);
@@ -128,86 +224,30 @@ export async function getClinicFiscalSettingsFromDb(
 		return fallback;
 	}
 
-	return await withTenantCtx(organizationId, async (tx) => {
-		const [org] = await tx
-			.select()
-			.from(schema.organizations)
-			.where(eq(schema.organizations.id, organizationId))
-			.limit(1);
-		if (!org) {
-			throw new Error("Организация не найдена в базе данных.");
+	if (externalTx) {
+		const { org, boxes } = await loadFiscalOrgAndBoxes(externalTx, organizationId);
+		return buildClinicFiscalSettingsDto(org, boxes);
+	}
+
+	const readOutcome = await withTenantReadCtx(organizationId, async (tx) => {
+		const { org, boxes } = await loadFiscalOrgAndBoxes(tx, organizationId);
+		const existingTypes = new Set(boxes.map((b) => b.type));
+		const missingCanonical = CANONICAL_CASH_BOXES.some(
+			(def) => !existingTypes.has(def.type),
+		);
+		if (missingCanonical) {
+			return null;
 		}
+		return buildClinicFiscalSettingsDto(org, boxes);
+	});
+	if (readOutcome) {
+		return readOutcome;
+	}
 
+	return await withTenantWriteCtx(organizationId, async (tx) => {
 		await ensureOrganizationCashBoxes(tx, organizationId);
-
-		const boxes = await tx
-			.select()
-			.from(schema.cashBoxes)
-			.where(eq(schema.cashBoxes.organizationId, organizationId))
-			.orderBy(asc(schema.cashBoxes.displayOrder), asc(schema.cashBoxes.createdAt));
-
-		const mainBox =
-			boxes.find((b) => b.isMain || b.type === "main") ?? boxes[0] ?? null;
-
-		const flags = toPlainRecord(org.workspaceFeatureFlags);
-
-		const taxationSystem = normalizeTaxationSystem(flags.taxationSystem);
-		const ofdProvider = normalizeOfdProvider(flags.ofdProvider);
-		const ffdVersion = flags.ffdVersion === "1.05" ? "1.05" : "1.2";
-		const autoSendReceipt =
-			typeof flags.autoSendReceipt === "boolean" ? flags.autoSendReceipt : true;
-		const allowAutonomousBuffer =
-			typeof flags.allowAutonomousBuffer === "boolean"
-				? flags.allowAutonomousBuffer
-				: true;
-
-		const kkmModel =
-			mainBox?.kkmModel?.trim() ||
-			(typeof flags.kkmModel === "string" && flags.kkmModel.trim().length > 0
-				? flags.kkmModel.trim()
-				: null);
-		const kkmSerialNumber =
-			mainBox?.kkmSerialNumber?.trim() ||
-			(typeof flags.kkmSerialNumber === "string" &&
-			flags.kkmSerialNumber.trim().length > 0
-				? flags.kkmSerialNumber.trim()
-				: null);
-		const branchId =
-			mainBox?.branchId?.trim() ||
-			(typeof flags.branchId === "string" && flags.branchId.trim().length > 0
-				? flags.branchId.trim()
-				: null);
-		const kkmActive =
-			mainBox?.kkmActive !== undefined ? Boolean(mainBox.kkmActive) : true;
-
-		return {
-			organizationId: org.id,
-			taxationSystem,
-			ofdProvider,
-			ffdVersion,
-			autoSendReceipt,
-			allowAutonomousBuffer,
-			cashBoxId: mainBox?.id ?? null,
-			cashBoxName: mainBox?.name || "Основная",
-			kkmModel,
-			kkmSerialNumber,
-			branchId,
-			kkmActive,
-			cashBoxes: boxes.map((b) => ({
-				id: b.id,
-				name: b.name,
-				type: b.type,
-				isMain: Boolean(b.isMain),
-				isCashless: Boolean(b.isCashless),
-				kkmModel: b.kkmModel ?? null,
-				kkmSerialNumber: b.kkmSerialNumber ?? null,
-				kkmActive: Boolean(b.kkmActive),
-				branchId: b.branchId ?? null,
-				balanceKopecks: Number(b.balanceKopecks ?? 0),
-				balanceRub: Number(b.balanceKopecks ?? 0) / 100,
-			})),
-			updatedAt: org.updatedAt.toISOString(),
-		};
+		const { org, boxes } = await loadFiscalOrgAndBoxes(tx, organizationId);
+		return buildClinicFiscalSettingsDto(org, boxes);
 	});
 }
 
@@ -262,7 +302,7 @@ export async function updateClinicFiscalSettingsInDb(
 		return updated;
 	}
 
-	await withTenantCtx(organizationId, async (tx) => {
+	return await withTenantWriteCtx(organizationId, async (tx) => {
 		const [org] = await tx
 			.select()
 			.from(schema.organizations)
@@ -355,7 +395,7 @@ export async function updateClinicFiscalSettingsInDb(
 					),
 				);
 		}
-	});
 
-	return getClinicFiscalSettingsFromDb(organizationId);
+		return getClinicFiscalSettingsFromDb(organizationId, tx);
+	});
 }

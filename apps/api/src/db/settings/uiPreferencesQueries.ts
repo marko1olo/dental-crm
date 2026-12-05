@@ -1,6 +1,6 @@
-import type { UiPreferences } from "@dental/shared";
+import { type UiPreferences, uiPreferencesSchema } from "@dental/shared";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
-import { type TenantDb, withTenantCtx } from "../rls.js";
+import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../rls.js";
 import * as schema from "../schema.js";
 import {
 	UiPreferencesConcurrentSaveError,
@@ -87,9 +87,10 @@ export async function getUiPreferencesFromDb(
 	const run = async (tx: TenantDb) => {
 		const row = await uiPreferencesRow(tx, organizationId, userId);
 		if (!row?.uiPreferences) return null;
-		return row.uiPreferences as UiPreferences;
+		const parsed = uiPreferencesSchema.safeParse(row.uiPreferences);
+		return parsed.success ? parsed.data : null;
 	};
-	return externalTx ? run(externalTx) : withTenantCtx(organizationId, run);
+	return externalTx ? run(externalTx) : withTenantReadCtx(organizationId, run);
 }
 
 export async function saveUiPreferencesInDb(
@@ -120,7 +121,10 @@ export async function saveUiPreferencesInDb(
 			if (!row) {
 				throw new Error("Не найден пользователь для сохранения настроек интерфейса.");
 			}
-			const stored = (row.uiPreferences ?? null) as UiPreferences | null;
+			const parsedStored = row.uiPreferences
+				? uiPreferencesSchema.safeParse(row.uiPreferences)
+				: null;
+			const stored = parsedStored?.success ? parsedStored.data : null;
 			if (
 				stored &&
 				uiPreferencesSaveIsSuperseded(stored.savedAt, prefs.savedAt)
@@ -148,5 +152,5 @@ export async function saveUiPreferencesInDb(
 		throw new UiPreferencesConcurrentSaveError();
 	};
 
-	return externalTx ? run(externalTx) : withTenantCtx(organizationId, run);
+	return externalTx ? run(externalTx) : withTenantWriteCtx(organizationId, run);
 }

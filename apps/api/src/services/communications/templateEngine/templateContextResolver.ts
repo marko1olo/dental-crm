@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { type TenantDb, withTenantCtx } from "../../../db/rls.js";
+import { type TenantDb, withTenantReadCtx } from "../../../db/rls.js";
 import {
 	appointments,
 	chairs,
@@ -170,7 +170,7 @@ export async function resolveContextVariables(
 			visitId,
 		);
 	}
-	return withTenantCtx(organizationId, (tenantTx) =>
+	return withTenantReadCtx(organizationId, (tenantTx) =>
 		resolveContextVariablesWithTx(
 			tenantTx,
 			organizationId,

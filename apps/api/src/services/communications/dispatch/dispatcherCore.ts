@@ -5,7 +5,7 @@
  */
 
 import { and, eq, inArray, lt, or, sql } from "drizzle-orm";
-import { type TenantDb, withTenantCtx, withTenantReadCtx } from "../../../db/rls.js";
+import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { forEachActiveOrganization } from "../../../db/tenantIterator.js";
 import { getDailySmsQuota } from "../../../db/uisSmsChatQuotasQuery.js";
 import { communicationOutbox, communicationTasks } from "../../../db/schema.js";
@@ -206,6 +206,7 @@ export async function enqueueMessage(
 			input.organizationId,
 			input.channel,
 			input.patientId,
+			tx,
 		);
 		if (!resolved.address)
 			return { ok: false, reason: resolved.reason ?? "Отправлять некуда." };
@@ -225,7 +226,7 @@ export async function enqueueMessage(
 	}
 
 	// Иначе открываем контекст арендатора (RLS).
-	return withTenantCtx(input.organizationId, (tenantTx) =>
+	return withTenantWriteCtx(input.organizationId, (tenantTx) =>
 		insertOutboxEntry(tenantTx, input, recipientAddress, body, scheduledAt),
 	);
 }
@@ -357,7 +358,7 @@ export async function processRow(
 	);
 
 	if (result.ok) {
-		await withTenantCtx(row.organizationId, async (tx) => {
+		await withTenantWriteCtx(row.organizationId, async (tx) => {
 			await tx
 				.update(communicationOutbox)
 				.set({
@@ -404,7 +405,7 @@ export async function processRow(
 	});
 
 	if (outcome.kind === "retry") {
-		await withTenantCtx(row.organizationId, (tx) =>
+		await withTenantWriteCtx(row.organizationId, (tx) =>
 			tx
 				.update(communicationOutbox)
 				.set({
@@ -470,7 +471,7 @@ export async function processRow(
 						if (nextChannel === "sms" && context.smsQuotaRemaining !== undefined) {
 							context.smsQuotaRemaining = Math.max(0, context.smsQuotaRemaining - 1);
 						}
-						await withTenantCtx(row.organizationId, (tx) =>
+						await withTenantWriteCtx(row.organizationId, (tx) =>
 							tx
 								.update(communicationOutbox)
 								.set({
@@ -494,7 +495,7 @@ export async function processRow(
 		}
 	}
 
-	await withTenantCtx(row.organizationId, async (tx) => {
+	await withTenantWriteCtx(row.organizationId, async (tx) => {
 		await tx
 			.update(communicationOutbox)
 			.set({
@@ -704,7 +705,7 @@ export async function dispatchForOrganization(input: {
 
 		for (const [errorMessage, ids] of unknownFailures) {
 			if (ids.length > 0) {
-				await withTenantCtx(organizationId, (tx) =>
+				await withTenantWriteCtx(organizationId, (tx) =>
 					tx
 						.update(communicationOutbox)
 						.set({

@@ -34,7 +34,7 @@ import {
 	type SQL,
 	sql,
 } from "drizzle-orm";
-import { type TenantDb, withTenantCtx } from "../../db/rls.js";
+import { type TenantDb, withTenantReadCtx } from "../../db/rls.js";
 import {
 	appointments,
 	patients,
@@ -289,7 +289,7 @@ async function lastVisitByPatient(
 				),
 			)
 			.groupBy(appointments.patientId);
-	const rows = tx ? await run(tx) : await withTenantCtx(organizationId, run);
+	const rows = tx ? await run(tx) : await withTenantReadCtx(organizationId, run);
 
 	const map = new Map<string, Date>();
 	for (const row of rows) {
@@ -316,7 +316,7 @@ async function futureAppointmentPatientIds(
 					inArray(appointments.status, ["planned", "confirmed"]),
 				),
 			);
-	const rows = tx ? await run(tx) : await withTenantCtx(organizationId, run);
+	const rows = tx ? await run(tx) : await withTenantReadCtx(organizationId, run);
 	return new Set(
 		rows.map((row) => row.patientId).filter((id): id is string => Boolean(id)),
 	);
@@ -412,7 +412,7 @@ async function debtByPatient(
 	};
 	const { paidRows, plannedRows } = tx
 		? await run(tx)
-		: await withTenantCtx(organizationId, run);
+		: await withTenantReadCtx(organizationId, run);
 
 	const paid = new Map(
 		paidRows.map((row) => [row.patientId, Number(row.totalKopecks ?? 0)]),
@@ -467,7 +467,7 @@ export async function resolveAudience(
 			criteria.ageFrom !== undefined ||
 			criteria.ageTo !== undefined;
 		const timeZone = needsCalendarDate
-			? (input.timeZone ?? (await clinicTimeZone(input.organizationId)))
+			? (input.timeZone ?? (await clinicTimeZone(input.organizationId, tx)))
 			: (input.timeZone ?? null);
 
 		const filters: SQL[] = [eq(patients.organizationId, input.organizationId)];
@@ -653,7 +653,7 @@ export async function resolveAudience(
 	};
 	return input.tx
 		? run(input.tx)
-		: withTenantCtx(input.organizationId, run);
+		: withTenantReadCtx(input.organizationId, run);
 }
 
 /**

@@ -28,7 +28,8 @@ import { z } from "zod";
 import { communicationCampaigns } from "../../db/communicationsSchema.js";
 import {
 	type TenantDb,
-	withTenantCtx,
+	withTenantReadCtx,
+	withTenantWriteCtx,
 } from "../../db/rls.js";
 import { forEachActiveOrganization } from "../../db/tenantIterator.js";
 import {
@@ -171,7 +172,7 @@ export type CreateCampaignResult =
 export async function createCampaign(
 	input: CreateCampaignInput,
 ): Promise<CreateCampaignResult> {
-	return withTenantCtx(input.organizationId, async (tx) => {
+	return withTenantWriteCtx(input.organizationId, async (tx) => {
 		const [template] = await tx
 			.select()
 			.from(communicationTemplates)
@@ -246,7 +247,7 @@ export async function previewCampaign(
 	campaignId: string,
 	options: { readonly sampleLimit?: number; readonly now?: Date } = {},
 ): Promise<CampaignPreview | null> {
-	return withTenantCtx(organizationId, async (tx) => {
+	return withTenantReadCtx(organizationId, async (tx) => {
 		const [campaign] = await tx
 			.select()
 			.from(communicationCampaigns)
@@ -356,7 +357,7 @@ export async function launchCampaign(input: {
 }): Promise<LaunchCampaignResult> {
 	const now = input.now ?? new Date();
 
-	return withTenantCtx(input.organizationId, async (tx) => {
+	return withTenantWriteCtx(input.organizationId, async (tx) => {
 		const [campaign] = await tx
 			.select()
 			.from(communicationCampaigns)
@@ -530,7 +531,7 @@ export async function cancelCampaign(
 	campaignId: string,
 	now = new Date(),
 ): Promise<{ ok: boolean; cancelledMessages: number }> {
-	return withTenantCtx(organizationId, async (tx) => {
+	return withTenantWriteCtx(organizationId, async (tx) => {
 		const [campaign] = await tx
 			.select({ id: communicationCampaigns.id })
 			.from(communicationCampaigns)
@@ -591,7 +592,7 @@ export async function campaignProgress(
 	organizationId: string,
 	campaignId: string,
 ): Promise<CampaignProgress | null> {
-	const { campaign, rows } = await withTenantCtx(organizationId, async (tx) => {
+	const { campaign, rows } = await withTenantReadCtx(organizationId, async (tx) => {
 		const [found] = await tx
 			.select()
 			.from(communicationCampaigns)
@@ -674,7 +675,7 @@ export async function completeFinishedCampaigns(
 			.from(communicationCampaigns)
 			.where(and(...scope));
 	const running: Array<{ id: string; organizationId: string }> = organizationId
-		? await withTenantCtx(organizationId, readRunning)
+		? await withTenantReadCtx(organizationId, readRunning)
 		: (
 				await forEachActiveOrganization(
 					async (_orgId, tx) => readRunning(tx),
@@ -694,7 +695,7 @@ export async function completeFinishedCampaigns(
 
 	let completedTotal = 0;
 	for (const [tenantId, runningIds] of byOrganization) {
-		completedTotal += await withTenantCtx(tenantId, async (tx) => {
+		completedTotal += await withTenantWriteCtx(tenantId, async (tx) => {
 			const pendingCounts = await tx
 				.select({
 					campaignId: communicationOutbox.campaignId,
@@ -765,13 +766,11 @@ export async function launchScheduledCampaigns(
 	let launched = 0;
 	const problems: string[] = [];
 	for (const campaign of due) {
-		const result = await withTenantCtx(campaign.organizationId, () =>
-			launchCampaign({
-				organizationId: campaign.organizationId,
-				campaignId: campaign.id,
-				now,
-			}),
-		);
+		const result = await launchCampaign({
+			organizationId: campaign.organizationId,
+			campaignId: campaign.id,
+			now,
+		});
 		if (result.ok) launched += 1;
 		else problems.push(`Рассылка ${campaign.id}: ${result.reason}`);
 	}

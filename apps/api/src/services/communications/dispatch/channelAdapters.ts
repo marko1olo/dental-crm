@@ -5,7 +5,7 @@
  */
 
 import { and, desc, eq, isNotNull } from "drizzle-orm";
-import { withTenantCtx } from "../../../db/rls.js";
+import { type TenantDb, withTenantReadCtx } from "../../../db/rls.js";
 import { messengerInboundEvents, patients } from "../../../db/schema.js";
 import { isValidEmailAddress } from "../../../emailTransport.js";
 import { normalizeRussianMsisdn } from "../../../smsTransport.js";
@@ -20,13 +20,14 @@ export async function resolveRecipientAddress(
 	organizationId: string,
 	channel: CommunicationChannelCode,
 	patientId: string,
+	externalTx?: TenantDb | undefined,
 ): Promise<{ address: string | null; reason: string | null }> {
 	// Контекст ставится здесь по той же причине, что и в
 	// resolveCommunicationSettings: функцию зовут и маршруты, и фоновый
 	// цикл, а арендатор — обязательный аргумент. Без контекста и привязка к
 	// Telegram, и карточка пациента читались как отсутствующие, и напоминание
 	// молча отменялось с причиной «у пациента нет телефона».
-	return withTenantCtx(organizationId, async (tx) => {
+	const run = async (tx: TenantDb) => {
 		if (channel === "telegram") {
 			const chatId = await resolveTelegramChatId(organizationId, patientId);
 			return chatId
@@ -109,5 +110,6 @@ export async function resolveRecipientAddress(
 					address: null,
 					reason: "У пациента не указан корректный номер телефона.",
 				};
-	});
+	};
+	return externalTx ? run(externalTx) : withTenantReadCtx(organizationId, run);
 }

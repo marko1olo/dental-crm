@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm";
 import { isPlainRecord } from "../lib/safeHttpJson.js";
-import { db } from "./client.js";
 import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "./rls.js";
 
 /**
@@ -168,7 +167,7 @@ async function assertBelongsToOrganization(
 	id: string,
 	organizationId: string,
 	humanName: string,
-	txDb: TenantDb = db,
+	txDb: TenantDb,
 ): Promise<void> {
 	const tableRef =
 		table === "patients"
@@ -192,7 +191,7 @@ async function assertBelongsToOrganization(
  *
  * Повторная отправка того же завершения этапа не плодит дубли: если у пациента
  * уже висит незакрытая задача с тем же типом, заголовком и текстом, возвращается
- * она же. Транзакционная защита обеспечивается `withTenantCtx` + `pg_advisory_xact_lock`.
+ * она же. Транзакционная защита обеспечивается `withTenantWriteCtx` + `pg_advisory_xact_lock`.
  */
 export async function insertClinicalTaskInDb(
 	organizationId: string,
