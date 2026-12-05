@@ -3,6 +3,7 @@ import { beforeEach, describe, it } from "node:test";
 import {
 	LOCAL_STORAGE_STAFF_EVENTS_KEY,
 	MAX_OFFLINE_STAFF_EVENTS,
+	registerTelemetryLoggerBridge,
 	StaffTelemetryService,
 } from "../staffTelemetryService.js";
 
@@ -75,9 +76,9 @@ describe("StaffTelemetryService — Clinical & Staff Activity Forensic Audit", (
 		assert.equal(entry.actorName, "Д-р Иванов И.И.");
 
 		// Details should be sanitized: sensitive token redacted, clinical ICD-10 preserved
-		const details = entry.details as Record<string, unknown>;
-		assert.equal(details.icd10, "K02.1");
-		assert.equal(details.secretToken, "Bearer [REDACTED_TOKEN]");
+		const details = entry.details;
+		assert.equal(details?.icd10, "K02.1");
+		assert.equal(details?.secretToken, "Bearer [REDACTED_TOKEN]");
 
 		// Check queue
 		const queued = service.getQueuedEvents();
@@ -122,13 +123,13 @@ describe("StaffTelemetryService — Clinical & Staff Activity Forensic Audit", (
 		const srvEntry = service.logServiceAdd("pat-1", "A16.07.002", "Наложение пломбы", 450000, 1);
 		assert.equal(srvEntry.actionType, "service_add");
 		assert.equal(srvEntry.entityId, "A16.07.002");
-		assert.equal((srvEntry.details as any).amountKopecks, 450000);
+		assert.equal(srvEntry.details?.amountKopecks, 450000);
 
 		// 100% warranty discount (Мандат 8e)
 		const discEntry = service.logDiscountApply("pat-1", 100, "Гарантийная замена реставрации", 450000, 0);
 		assert.equal(discEntry.actionType, "discount_apply");
-		assert.equal((discEntry.details as any).discountPercent, 100);
-		assert.equal((discEntry.details as any).discountedAmountKopecks, 0);
+		assert.equal(discEntry.details?.discountPercent, 100);
+		assert.equal(discEntry.details?.discountedAmountKopecks, 0);
 
 		// Shift lifecycle
 		const shiftOpenEntry = service.logShiftOpen("SHIFT-042");
@@ -137,13 +138,19 @@ describe("StaffTelemetryService — Clinical & Staff Activity Forensic Audit", (
 
 		const shiftCloseEntry = service.logShiftClose("SHIFT-042", undefined, undefined, { patientsSeen: 8 });
 		assert.equal(shiftCloseEntry.actionType, "shift_close");
-		assert.equal((shiftCloseEntry.details as any).stats.patientsSeen, 8);
+		const shiftStats = shiftCloseEntry.details?.stats;
+		assert.equal(
+			typeof shiftStats === "object" && shiftStats !== null && "patientsSeen" in shiftStats
+				? shiftStats.patientsSeen
+				: undefined,
+			8,
+		);
 
 		// Revision protocol «Исправленному верить»
 		const revEntry = service.logRevisionSaved("pat-1", "visit-99", "Уточнение описания рентгенограммы");
 		assert.equal(revEntry.actionType, "custom_action");
 		assert.equal(revEntry.entityType, "diary_revision");
-		assert.equal((revEntry.details as any).protocol, "Исправленному верить");
+		assert.equal(revEntry.details?.protocol, "Исправленному верить");
 	});
 
 	it("4. flushes queue to /api/audit/events/batch and clears sent events on 200 OK", async () => {
@@ -162,25 +169,31 @@ describe("StaffTelemetryService — Clinical & Staff Activity Forensic Audit", (
 
 		let fetchCalled = false;
 		let fetchUrl = "";
-		let sentBody: any = null;
+		let sentEventsCount = 0;
 
-		// @ts-expect-error Mocking fetch
-		globalThis.fetch = async (url: string, options: any) => {
+		const mockFetch: typeof fetch = async (input, init) => {
 			fetchCalled = true;
-			fetchUrl = url;
-			sentBody = JSON.parse(options.body);
-			return {
-				ok: true,
+			fetchUrl = String(input);
+			const parsed: unknown = JSON.parse(String(init?.body ?? "{}"));
+			if (typeof parsed === "object" && parsed !== null && "events" in parsed && Array.isArray(parsed.events)) {
+				sentEventsCount = parsed.events.length;
+			}
+			return new Response(JSON.stringify({ success: true, count: 2 }), {
 				status: 201,
-				json: async () => ({ success: true, count: 2 }),
-			};
+				headers: { "Content-Type": "application/json" },
+			});
 		};
+		const serviceWithFetch = new StaffTelemetryService({
+			queue: service.getEventQueue(),
+			fetchImpl: mockFetch,
+			disableLanBroadcast: true,
+		});
 
-		const flushed = await service.flushQueue();
+		const flushed = await serviceWithFetch.flushQueue();
 		assert.equal(flushed, true);
 		assert.equal(fetchCalled, true);
 		assert.equal(fetchUrl, "/api/audit/events/batch");
-		assert.equal(sentBody.events.length, 2);
+		assert.equal(sentEventsCount, 2);
 
 		// Queue must be empty after successful flush
 		assert.equal(service.getQueuedEvents().length, 0);
@@ -193,15 +206,73 @@ describe("StaffTelemetryService — Clinical & Staff Activity Forensic Audit", (
 			entityId: "inv-1",
 		});
 
-		globalThis.fetch = (async () => {
+		const failingFetch: typeof fetch = async () => {
 			throw new Error("Network timeout / Server offline");
-		}) as typeof fetch;
+		};
+		const serviceWithFailingFetch = new StaffTelemetryService({
+			queue: service.getEventQueue(),
+			fetchImpl: failingFetch,
+			disableLanBroadcast: true,
+		});
 
-		const flushed = await service.flushQueue();
+		const flushed = await serviceWithFailingFetch.flushQueue();
 		assert.equal(flushed, false);
 
 		// Events must remain in queue for retry
 		assert.equal(service.getQueuedEvents().length, 1);
 		assert.equal(service.getQueuedEvents()[0]?.entityId, "inv-1");
+	});
+
+	it("6. dispatches LAN broadcast via explicit DI and logs failures without env sniffing", async () => {
+		const warnings: string[] = [];
+		registerTelemetryLoggerBridge({
+			audit: () => {},
+			warn: (msg) => {
+				warnings.push(msg);
+			},
+		});
+
+		const broadcasted: string[] = [];
+		const serviceWithLan = new StaffTelemetryService({
+			lanBroadcaster: async (entry) => {
+				broadcasted.push(entry.entityId);
+			},
+		});
+		serviceWithLan.recordAction({
+			actionType: "emr_open",
+			entityType: "emr",
+			entityId: "visit-lan-1",
+		});
+		assert.deepEqual(broadcasted, ["visit-lan-1"]);
+
+		const mutedService = new StaffTelemetryService({
+			disableLanBroadcast: true,
+			lanBroadcaster: async (entry) => {
+				broadcasted.push(entry.entityId);
+			},
+		});
+		mutedService.recordAction({
+			actionType: "emr_open",
+			entityType: "emr",
+			entityId: "visit-lan-muted",
+		});
+		assert.deepEqual(broadcasted, ["visit-lan-1"]);
+
+		const failingLanService = new StaffTelemetryService({
+			lanBroadcaster: async () => {
+				throw new Error("LAN mesh socket closed");
+			},
+		});
+		failingLanService.recordAction({
+			actionType: "emr_open",
+			entityType: "emr",
+			entityId: "visit-lan-err",
+		});
+		await new Promise((resolve) => setTimeout(resolve, 10));
+		assert.ok(
+			warnings.some((w) => w.includes("Custom LAN P2P broadcast failed")),
+			"Rejected LAN broadcaster must be logged via telemetry bridge",
+		);
+		registerTelemetryLoggerBridge(null);
 	});
 });

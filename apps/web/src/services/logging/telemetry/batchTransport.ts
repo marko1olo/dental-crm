@@ -26,8 +26,21 @@ import {
 	type TelemetryLoggerBridge,
 } from "./types.js";
 
+export type TelemetryLanBroadcaster = (entry: StaffActionAuditEntry) => void | Promise<void>;
+
+let registeredLanBroadcaster: TelemetryLanBroadcaster | null = null;
+let lanBroadcastEnabled = true;
+
 export function registerTelemetryLoggerBridge(bridge: TelemetryLoggerBridge | null): void {
 	telemetryLoggerBridgeState.current = bridge;
+}
+
+export function registerTelemetryLanBroadcaster(broadcaster: TelemetryLanBroadcaster | null): void {
+	registeredLanBroadcaster = broadcaster;
+}
+
+export function setTelemetryLanBroadcastEnabled(enabled: boolean): void {
+	lanBroadcastEnabled = enabled;
 }
 
 export function getActiveLoggerBridge(): TelemetryLoggerBridge | null {
@@ -139,7 +152,10 @@ export function backupStaffEventsToIndexedDb(events: StaffActionAuditEntry[]): v
 /**
  * Пакетная отправка событий телеметрии на сервер
  */
-export async function sendTelemetryBatch(events: StaffActionAuditEntry[]): Promise<boolean> {
+export async function sendTelemetryBatch(
+	events: StaffActionAuditEntry[],
+	fetchImpl: typeof fetch = fetch,
+): Promise<boolean> {
 	if (events.length === 0) return false;
 	if (typeof navigator !== "undefined" && !navigator.onLine) {
 		return false;
@@ -147,7 +163,7 @@ export async function sendTelemetryBatch(events: StaffActionAuditEntry[]): Promi
 
 	try {
 		const correlationId = generateCorrelationId("staff_audit");
-		const response = await fetch("/api/audit/events/batch", {
+		const response = await fetchImpl("/api/audit/events/batch", {
 			method: "POST",
 			headers: denteClinicalMutationHeaders({
 				"Content-Type": "application/json",
@@ -183,8 +199,11 @@ export async function sendTelemetryBatch(events: StaffActionAuditEntry[]): Promi
 /**
  * Fallback-отправка через fetch keepalive (с Idempotency-Key и Correlation-ID) при закрытии вкладки
  */
-export function sendTelemetryBeaconFallback(events: StaffActionAuditEntry[]): boolean {
-	if (typeof fetch !== "function" || events.length === 0) {
+export function sendTelemetryBeaconFallback(
+	events: StaffActionAuditEntry[],
+	fetchImpl: typeof fetch | undefined = typeof fetch === "function" ? fetch : undefined,
+): boolean {
+	if (typeof fetchImpl !== "function" || events.length === 0) {
 		return false;
 	}
 	try {
@@ -192,7 +211,7 @@ export function sendTelemetryBeaconFallback(events: StaffActionAuditEntry[]): bo
 		const payload = JSON.stringify({ events });
 		void (async () => {
 			try {
-				const res = await fetch("/api/audit/events/batch", {
+				const res = await fetchImpl("/api/audit/events/batch", {
 					method: "POST",
 					keepalive: true,
 					credentials: "include",
@@ -226,16 +245,27 @@ export function sendTelemetryBeaconFallback(events: StaffActionAuditEntry[]): bo
 	}
 }
 
+export interface BroadcastStaffActionOptions {
+	readonly lanBroadcaster?: TelemetryLanBroadcaster | null | undefined;
+	readonly disableLanBroadcast?: boolean | undefined;
+}
+
 /**
  * Трансляция события по локальной сети клиники (LAN P2P)
  */
-export function broadcastStaffActionToLan(entry: StaffActionAuditEntry): void {
+export function broadcastStaffActionToLan(
+	entry: StaffActionAuditEntry,
+	options: BroadcastStaffActionOptions = {},
+): void {
 	try {
-		// Don't initialize LAN mesh background intervals during headless Node unit tests
-		if (
-			typeof process !== "undefined" &&
-			(process.env?.NODE_ENV === "test" || Boolean(process.env?.VITEST))
-		) {
+		if (options.disableLanBroadcast || !lanBroadcastEnabled) {
+			return;
+		}
+		const broadcaster = options.lanBroadcaster ?? registeredLanBroadcaster;
+		if (broadcaster) {
+			Promise.resolve(broadcaster(entry)).catch((err: unknown) => {
+				telemetryLoggerBridgeState.current?.warn("[StaffTelemetry] Custom LAN P2P broadcast failed", err);
+			});
 			return;
 		}
 		if (typeof window !== "undefined" && typeof window.document?.createElement === "function") {

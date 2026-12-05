@@ -44,6 +44,7 @@ export interface PatientGeneralInfo {
 
 	// 1. Паспортные данные (для договоров и чеков)
 	docType?: IdentityDocType | string | null | undefined;
+	identityDocument?: string | null | undefined;
 	passportSeries?: string | null | undefined;
 	passportNumber?: string | null | undefined;
 	passportIssuedBy?: string | null | undefined;

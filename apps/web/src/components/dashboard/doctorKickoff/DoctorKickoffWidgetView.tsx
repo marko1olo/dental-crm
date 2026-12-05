@@ -4,9 +4,14 @@ import { formatDoctorGreeting, formatDailyKickoffSummary } from "./kickoffFormat
 import { useKickoffNetworkState } from "./useKickoffNetworkState";
 import { DoctorKickoffHeader } from "./DoctorKickoffHeader";
 import { DoctorKickoffActions } from "./DoctorKickoffActions";
+import { clientLogger } from "../../../services/logging/clientLogger";
 
 if (typeof document !== "undefined") {
-	void import("../DoctorKickoffWidget.css").catch(() => {});
+	void import("../DoctorKickoffWidget.css").catch((err: unknown) => {
+		clientLogger.warn("[DoctorKickoffWidget] Failed to load widget stylesheet", err, {
+			module: "DoctorKickoffWidget",
+		});
+	});
 }
 
 export const DoctorKickoffWidget: React.FC<DoctorKickoffWidgetProps> = ({

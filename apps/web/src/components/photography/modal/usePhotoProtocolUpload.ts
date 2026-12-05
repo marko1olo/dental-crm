@@ -3,12 +3,35 @@ import { generateUuidV7 } from '@dental/shared';
 import { PhotoProtocolPreset, PhotoSlotRecord, EXPRESS_6_SLOT_PROTOCOL, getPresetById } from '../photoGridPresets';
 import { compressChairsidePhotoToBlobUrl } from '../chairsidePhotoCompressor';
 import { showToast } from '../../GlobalToast';
+import { isPlainRecord, readApiErrorMessage, unwrapApiEnvelope } from '../../../lib/apiResponseHandler';
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
 } from '../../../lib/denteRequestHeaders';
 import { clientLogger } from '../../../services/logging/clientLogger';
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
+
+function extractPhotoSlotsRecord(rawSlots: unknown): Record<string, PhotoSlotRecord> {
+	if (!isPlainRecord(rawSlots)) return {};
+	const result: Record<string, PhotoSlotRecord> = {};
+	for (const [key, val] of Object.entries(rawSlots)) {
+		if (!isPlainRecord(val)) continue;
+		const slotId = typeof val.slotId === 'string' ? val.slotId : key;
+		result[key] = {
+			slotId,
+			...(typeof val.imageUrl === 'string' ? { imageUrl: val.imageUrl } : {}),
+			...(typeof val.previewUrl === 'string' ? { previewUrl: val.previewUrl } : {}),
+			...(typeof val.isUploading === 'boolean' ? { isUploading: val.isUploading } : {}),
+			...(typeof val.storagePath === 'string' ? { storagePath: val.storagePath } : {}),
+			...(typeof val.uploadedAt === 'string' ? { uploadedAt: val.uploadedAt } : {}),
+			...(typeof val.toothCode === 'string' || typeof val.toothCode === 'number'
+				? { toothCode: val.toothCode }
+				: {}),
+			...(typeof val.notes === 'string' ? { notes: val.notes } : {}),
+		};
+	}
+	return result;
+}
 
 export interface UsePhotoProtocolUploadProps {
 	patientId?: string | undefined;
@@ -69,27 +92,36 @@ export function usePhotoProtocolUpload(
 				const res = await fetch(`/api/patients/${patientId}/photo-protocol`, {
 					headers: denteClinicalReadHeaders(),
 				});
-				if (!res.ok) return;
-				const data = await res.json();
-				if (isCancelled || !data?.protocol?.slots) return;
+				if (!res.ok) {
+					clientLogger.warn('Failed to fetch saved photo protocol', { status: res.status, patientId }, { module: 'usePhotoProtocolUpload' });
+					return;
+				}
+				const rawJson: unknown = await res.json();
+				const payload = unwrapApiEnvelope(rawJson);
+				if (isCancelled || !isPlainRecord(payload) || !isPlainRecord(payload.protocol)) return;
 
-				const loadedSlots = (data.protocol.slots || {}) as Record<string, PhotoSlotRecord>;
+				const loadedSlots = extractPhotoSlotsRecord(payload.protocol.slots);
 				setSlotsData(loadedSlots);
 
-				if (data.protocol.presetId && !initialPresetId) {
-					setActivePreset(getPresetById(data.protocol.presetId));
+				if (typeof payload.protocol.presetId === 'string' && payload.protocol.presetId && !initialPresetId) {
+					setActivePreset(getPresetById(payload.protocol.presetId));
 				}
 			} catch (err) {
+				clientLogger.warn('Network issue fetching photo protocol, trying local cache', err, { module: 'usePhotoProtocolUpload' });
 				// В офлайн-режиме мягко пробуем localStorage
 				try {
 					const cached = localStorage.getItem(`dente_photo_protocol_${patientId}`);
 					if (cached && !isCancelled) {
-						const parsed = JSON.parse(cached);
-						if (parsed.slots) setSlotsData(parsed.slots);
-						if (parsed.presetId && !initialPresetId) setActivePreset(getPresetById(parsed.presetId));
+						const parsed: unknown = JSON.parse(cached);
+						if (isPlainRecord(parsed)) {
+							if (parsed.slots) setSlotsData(extractPhotoSlotsRecord(parsed.slots));
+							if (typeof parsed.presetId === 'string' && parsed.presetId && !initialPresetId) {
+								setActivePreset(getPresetById(parsed.presetId));
+							}
+						}
 					}
-				} catch {
-					// ignore
+				} catch (cacheErr: unknown) {
+					clientLogger.warn('Failed to read cached photo protocol from localStorage', cacheErr, { module: 'usePhotoProtocolUpload' });
 				}
 			}
 		};
@@ -142,8 +174,21 @@ export function usePhotoProtocolUpload(
 				}),
 				body: fd,
 			});
-			return res.ok ? ((await res.json())?.file?.url || null) : null;
-		} catch {
+			if (!res.ok) {
+				const errMsg = await readApiErrorMessage(res, 'Ошибка загрузки снимка на сервер');
+				clientLogger.warn('Photo attachment upload HTTP error', { status: res.status, slotId, errMsg }, { module: 'usePhotoProtocolUpload' });
+				showToast(errMsg, 'warning');
+				return null;
+			}
+			const rawUploadJson: unknown = await res.json();
+			const uploadPayload = unwrapApiEnvelope(rawUploadJson);
+			if (isPlainRecord(uploadPayload) && isPlainRecord(uploadPayload.file) && typeof uploadPayload.file.url === 'string') {
+				return uploadPayload.file.url;
+			}
+			return null;
+		} catch (uploadErr: unknown) {
+			clientLogger.warn('Photo attachment upload failed', uploadErr, { module: 'usePhotoProtocolUpload', slotId });
+			showToast('Не удалось загрузить фото на сервер — снимок сохранён локально', 'warning');
 			return null;
 		}
 	}, [visitId, patientId]);
@@ -151,7 +196,12 @@ export function usePhotoProtocolUpload(
 	const handleUpload = async (slotId: string, file: File) => {
 		try {
 			setUploadingSlotIds((prev) => new Set(prev).add(slotId));
-			const comp = await compressChairsidePhotoToBlobUrl(file, { maxDimension: 1920, quality: 0.85 }).catch(() => null);
+			let comp: Awaited<ReturnType<typeof compressChairsidePhotoToBlobUrl>> | null = null;
+			try {
+				comp = await compressChairsidePhotoToBlobUrl(file, { maxDimension: 1920, quality: 0.85 });
+			} catch (compressErr: unknown) {
+				clientLogger.warn('Photo compression failed, falling back to original file', compressErr, { module: 'usePhotoProtocolUpload', slotId });
+			}
 			const blobUrl = comp ? comp.blobUrl : URL.createObjectURL(file);
 			createdBlobUrlsRef.current.add(blobUrl);
 

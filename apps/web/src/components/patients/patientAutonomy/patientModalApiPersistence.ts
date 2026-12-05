@@ -1,4 +1,5 @@
-import { type Patient, type Dashboard, rublesToKopecks } from "@dental/shared";
+import { type Patient, type Dashboard, patientSchema, rublesToKopecks } from "@dental/shared";
+import { readApiErrorMessage, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
@@ -23,7 +24,7 @@ function buildAdministrativeDraftFromGeneralInfo(
 ): PatientAdministrativeProfileDraft {
 	const identityDoc = (general.passportSeries || general.passportNumber)
 		? `${general.passportSeries ?? ""} ${general.passportNumber ?? ""}`.trim()
-		: ((general as { identityDocument?: string }).identityDocument ?? "");
+		: (general.identityDocument ?? "");
 
 	return {
 		...emptyPatientAdministrativeProfileDraft(),
@@ -35,7 +36,7 @@ function buildAdministrativeDraftFromGeneralInfo(
 		snils: general.snils ?? "",
 		legalRepresentativeFullName: general.representativeFullName ?? "",
 		legalRepresentativeRelationship: general.representativeType ?? "",
-		legalRepresentativeIdentityDocument: general.representativeDoc ?? (general as { representativePassportDetails?: string }).representativePassportDetails ?? "",
+		legalRepresentativeIdentityDocument: general.representativeDoc ?? general.representativePassportDetails ?? "",
 		legalRepresentativePhone: general.representativePhone ?? "",
 		preferredDocumentRecipient: general.preferredDocumentRecipient ?? "",
 		dataProcessingBasisNote: general.dataProcessingBasisNote ?? "",
@@ -82,8 +83,8 @@ export async function persistPatientCardModalToApi(
 			}),
 		});
 		if (!resCore.ok) {
-			const errBody = await resCore.text().catch(() => "");
-			throw new Error(`[PatientPersistence] Ошибка сохранения данных пациента: статус ${resCore.status} ${errBody}`);
+			const errMsg = await readApiErrorMessage(resCore, "Ошибка сохранения данных пациента");
+			throw new Error(`[PatientPersistence] ${errMsg}`);
 		}
 		const adminDraft = buildAdministrativeDraftFromGeneralInfo(patientData, covLimitRub, covLimitKop);
 		const adminPayload = {
@@ -105,8 +106,8 @@ export async function persistPatientCardModalToApi(
 			body: JSON.stringify(adminPayload),
 		});
 		if (!resAdmin.ok) {
-			const errBody = await resAdmin.text().catch(() => "");
-			throw new Error(`[PatientPersistence] Ошибка сохранения административного профиля: статус ${resAdmin.status} ${errBody}`);
+			const errMsg = await readApiErrorMessage(resAdmin, "Ошибка сохранения административного профиля");
+			throw new Error(`[PatientPersistence] ${errMsg}`);
 		}
 	} catch (err: unknown) {
 		clientLogger.error("[PatientPersistence] Failed to persist patient card to API:", err);
@@ -144,11 +145,11 @@ export async function executePatientCardModalSaveAutonomy({
 
 	const identityDoc = (updatedGeneral.passportSeries || updatedGeneral.passportNumber)
 		? `${updatedGeneral.passportSeries ?? ""} ${updatedGeneral.passportNumber ?? ""}`.trim()
-		: ((updatedGeneral as { identityDocument?: string }).identityDocument ?? "");
+		: (updatedGeneral.identityDocument ?? "");
 	if (identityDoc) updatePatientAdministrativeProfileDraft("identityDocument", identityDoc);
 	if (updatedGeneral.representativeFullName !== undefined) updatePatientAdministrativeProfileDraft("legalRepresentativeFullName", updatedGeneral.representativeFullName ?? "");
 	if (updatedGeneral.representativeType !== undefined) updatePatientAdministrativeProfileDraft("legalRepresentativeRelationship", updatedGeneral.representativeType ?? "");
-	const repDoc = updatedGeneral.representativeDoc ?? (updatedGeneral as { representativePassportDetails?: string }).representativePassportDetails;
+	const repDoc = updatedGeneral.representativeDoc ?? updatedGeneral.representativePassportDetails;
 	if (repDoc !== undefined) updatePatientAdministrativeProfileDraft("legalRepresentativeIdentityDocument", repDoc ?? "");
 	if (updatedGeneral.representativePhone !== undefined) updatePatientAdministrativeProfileDraft("legalRepresentativePhone", updatedGeneral.representativePhone ?? "");
 	if (updatedGeneral.preferredDocumentRecipient !== undefined) updatePatientAdministrativeProfileDraft("preferredDocumentRecipient", updatedGeneral.preferredDocumentRecipient ?? "");
@@ -204,8 +205,17 @@ export async function executePatientCardModalSaveAutonomy({
 			return;
 		}
 		if (latestRes.ok && setDashboard) {
-			const saved = (await latestRes.json()) as Patient;
-			setDashboard((curr) => curr ? { ...curr, patients: curr.patients.map((p: Patient) => (p.id === saved.id ? saved : p)) } : curr);
+			const rawSaved: unknown = await latestRes.json();
+			const candidate = unwrapApiEnvelope(rawSaved);
+			const parsed = patientSchema.safeParse(candidate);
+			if (parsed.success) {
+				const saved = parsed.data;
+				setDashboard((curr) => curr ? { ...curr, patients: curr.patients.map((p: Patient) => (p.id === saved.id ? saved : p)) } : curr);
+			} else {
+				clientLogger.warn("[PatientPersistence] Saved patient response failed schema validation", {
+					issues: parsed.error.issues,
+				});
+			}
 		}
 	} catch (err: unknown) {
 		clientLogger.error("[PatientPersistence] Failed to execute patient card save autonomy:", err);

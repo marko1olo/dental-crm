@@ -399,4 +399,33 @@ describe("Clinical IndexedDB L2 Offline Persistence & Crash Recovery Suite", () 
 
 		unsub();
 	});
+
+	test("7. getL2StorageStatus degrades gracefully when navigator.storage.persisted rejects", async () => {
+		const originalNav = Reflect.get(globalThis, "navigator");
+		Object.defineProperty(globalThis, "navigator", {
+			value: {
+				storage: {
+					persisted: async () => {
+						throw new Error("PermissionDenied");
+					},
+				},
+			},
+			configurable: true,
+			writable: true,
+		});
+		try {
+			const status = await getL2StorageStatus();
+			assert.equal(status.isPersisted, false);
+		} finally {
+			if (originalNav === undefined) {
+				Reflect.deleteProperty(globalThis, "navigator");
+			} else {
+				Object.defineProperty(globalThis, "navigator", {
+					value: originalNav,
+					configurable: true,
+					writable: true,
+				});
+			}
+		}
+	});
 });

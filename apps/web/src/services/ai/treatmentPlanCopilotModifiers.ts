@@ -125,9 +125,16 @@ export function replaceImplantationWithBridge(
 			const existingItems = [...stage.items];
 
 			// Если передан диапазон зубов (например 34-36)
-			if (targetTeeth.length >= 2 && targetTeeth[targetTeeth.length - 1]! - targetTeeth[0]! <= 3) {
-				const minTooth = targetTeeth[0]!;
-				const maxTooth = targetTeeth[targetTeeth.length - 1]!;
+			const firstTooth = targetTeeth[0];
+			const lastTooth = targetTeeth[targetTeeth.length - 1];
+			if (
+				targetTeeth.length >= 2 &&
+				firstTooth !== undefined &&
+				lastTooth !== undefined &&
+				lastTooth - firstTooth <= 3
+			) {
+				const minTooth = firstTooth;
+				const maxTooth = lastTooth;
 				const adjLeft = getAdjacentFdiTeeth(minTooth).mesial;
 				const adjRight = getAdjacentFdiTeeth(maxTooth).distal;
 				const totalUnits = targetTeeth.length + 2;

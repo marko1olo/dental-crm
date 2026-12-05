@@ -132,6 +132,8 @@ export interface TreatmentPlanAiAuditOptions {
 	readonly authHeaders?: Record<string, string> | undefined;
 	readonly timeoutMs?: number | undefined;
 	readonly signal?: AbortSignal | undefined;
+	readonly fetchImpl?: typeof fetch | undefined;
+	readonly baseUrl?: string | undefined;
 }
 
 /**

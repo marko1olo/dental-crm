@@ -6,7 +6,9 @@ import {
 	computePayloadHash,
 	createCompositeIdempotencyKey,
 	generateUuidV7,
+	syncPushBatchResponseSchema,
 } from "@dental/shared";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { logger } from "../../../utils/logger";
 import { nowIsoWithMs, updateOfflineMutationStatus } from "./syncStorageBridge";
 import { calculateBackoffDelay } from "./syncMetricsTracker";
@@ -35,7 +37,9 @@ export async function processBatchWithRetry(params: BatchProcessOptions): Promis
 	for (const mut of batch) await updateOfflineMutationStatus(mut.mutationId, "syncing");
 
 	const envelopes: SyncMutationEnvelope[] = batch.map((mut) => {
-		const payload = (mut.payload && typeof mut.payload === "object" ? mut.payload : { value: mut.payload }) as Record<string, unknown>;
+		const payload: Record<string, unknown> = isPlainRecord(mut.payload)
+			? mut.payload
+			: { value: mut.payload };
 		return {
 			mutationId: mut.mutationId,
 			idempotencyKey: mut.idempotencyKey || createCompositeIdempotencyKey(mut.mutationId, payload),
@@ -67,11 +71,22 @@ export async function processBatchWithRetry(params: BatchProcessOptions): Promis
 					body: JSON.stringify({ syncBatchId: envelopes[0]?.mutationId, clientId, sentAt: nowIsoWithMs(), mutations: envelopes }),
 				});
 				if (!res.ok) {
-					const errText = await res.text().catch(() => "");
+					let errText = "";
+					try {
+						errText = await res.text();
+					} catch (readErr: unknown) {
+						logger.warn("[OfflineSyncService] Failed to read error response text", readErr);
+					}
 					if (res.status >= 400 && res.status < 500 && res.status !== 429) throw new Error(`HTTP ${res.status}: ${errText || res.statusText}`);
 					throw new Error(`Server error HTTP ${res.status}: ${errText || res.statusText}`);
 				}
-				serverResponse = (await res.json()) as SyncPushBatchResponse;
+				const rawJson: unknown = await res.json();
+				const unwrapped = unwrapApiEnvelope(rawJson);
+				const parsedResponse = syncPushBatchResponseSchema.safeParse(unwrapped);
+				if (!parsedResponse.success) {
+					throw new Error("Sync gateway returned malformed batch response");
+				}
+				serverResponse = parsedResponse.data;
 				break;
 			} catch (err) {
 				lastError = err instanceof Error ? err : new Error(String(err));

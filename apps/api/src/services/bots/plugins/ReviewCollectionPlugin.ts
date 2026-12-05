@@ -267,9 +267,15 @@ export class ReviewCollectionPlugin implements BotPlugin {
 					});
 
 					if (execStaffIds.length > 0) {
-						const runtimeRes = await resolveTelegramRuntimeContextWithDb(orgId).catch(
-							() => null,
-						);
+						let runtimeRes: Awaited<ReturnType<typeof resolveTelegramRuntimeContextWithDb>> | null = null;
+						try {
+							runtimeRes = await resolveTelegramRuntimeContextWithDb(orgId);
+						} catch (runtimeErr: unknown) {
+							logger.warn(
+								{ err: safeLogError(runtimeErr), organizationId: orgId },
+								"ReviewCollectionPlugin: failed to resolve Telegram runtime context",
+							);
+						}
 						const botToken =
 							runtimeRes &&
 							runtimeRes.ok &&

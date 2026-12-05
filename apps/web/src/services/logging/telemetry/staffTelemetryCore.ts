@@ -15,6 +15,7 @@ import {
 	getActiveLoggerBridge,
 	sendTelemetryBatch,
 	sendTelemetryBeaconFallback,
+	type TelemetryLanBroadcaster,
 } from "./batchTransport.js";
 import {
 	buildAppointmentCancelInput,
@@ -41,6 +42,13 @@ import {
 	type StaffTelemetryUserContext,
 } from "./types.js";
 
+export interface StaffTelemetryServiceOptions {
+	readonly queue?: StaffEventQueue | undefined;
+	readonly lanBroadcaster?: TelemetryLanBroadcaster | null | undefined;
+	readonly disableLanBroadcast?: boolean | undefined;
+	readonly fetchImpl?: typeof fetch | undefined;
+}
+
 export class StaffTelemetryService {
 	private eventQueue: StaffEventQueue;
 	private flushTimer: ReturnType<typeof setInterval> | null = null;
@@ -49,9 +57,17 @@ export class StaffTelemetryService {
 	private currentUserId: string | null = null;
 	private currentUserRole: string | null = null;
 	private currentUserName: string | null = null;
+	private readonly lanBroadcaster: TelemetryLanBroadcaster | null | undefined;
+	private readonly disableLanBroadcast: boolean;
+	private readonly fetchImpl: typeof fetch | undefined;
 
-	constructor(queue?: StaffEventQueue) {
-		this.eventQueue = queue ?? new StaffEventQueue();
+	constructor(queueOrOptions?: StaffEventQueue | StaffTelemetryServiceOptions) {
+		const isQueue = queueOrOptions instanceof StaffEventQueue;
+		const options: StaffTelemetryServiceOptions = isQueue ? { queue: queueOrOptions } : (queueOrOptions ?? {});
+		this.eventQueue = options.queue ?? new StaffEventQueue();
+		this.lanBroadcaster = options.lanBroadcaster;
+		this.disableLanBroadcast = options.disableLanBroadcast ?? false;
+		this.fetchImpl = options.fetchImpl;
 		if (typeof window !== "undefined") {
 			this.installLifecycleHooks();
 			this.startAutoFlushTimer();
@@ -112,7 +128,10 @@ export class StaffTelemetryService {
 		}
 
 		// Трансляция события по локальной сети клиники (LAN P2P)
-		broadcastStaffActionToLan(entry);
+		broadcastStaffActionToLan(entry, {
+			lanBroadcaster: this.lanBroadcaster,
+			disableLanBroadcast: this.disableLanBroadcast,
+		});
 
 		// Если накопился достаточный батч, сбрасываем немедленно
 		if (this.eventQueue.size() >= BATCH_SIZE_THRESHOLD) {
@@ -159,7 +178,7 @@ export class StaffTelemetryService {
 		const batchToSend = this.eventQueue.getSnapshot();
 
 		try {
-			const success = await sendTelemetryBatch(batchToSend);
+			const success = await sendTelemetryBatch(batchToSend, this.fetchImpl);
 			if (success) {
 				const sentIds = new Set(
 					batchToSend.map((e) => e.id).filter((id): id is string => Boolean(id)),
@@ -168,7 +187,8 @@ export class StaffTelemetryService {
 				return true;
 			}
 			return false;
-		} catch {
+		} catch (err: unknown) {
+			getActiveLoggerBridge()?.warn("[StaffTelemetry] Queue flush threw unexpectedly", err);
 			return false;
 		} finally {
 			this.isFlushing = false;
@@ -528,7 +548,7 @@ export class StaffTelemetryService {
 
 		window.addEventListener("beforeunload", () => {
 			if (this.eventQueue.size() > 0) {
-				sendTelemetryBeaconFallback(this.eventQueue.getSnapshot());
+				sendTelemetryBeaconFallback(this.eventQueue.getSnapshot(), this.fetchImpl);
 			}
 			void this.flushQueue();
 		});

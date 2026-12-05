@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { isPlainRecord, readApiErrorMessage, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
+import { denteClinicalReadHeaders } from "../../../../lib/denteRequestHeaders";
+import { clientLogger } from "../../../../services/logging/clientLogger";
 import { REPRESENTATIVE_RELATIONSHIP_CATALOG } from "./constants";
 import type { PatientGeneralInfo } from "./types";
 
@@ -10,29 +13,94 @@ export interface FamilyRelationshipItem {
 	documentProofNumber?: string;
 }
 
+export function parseFamilyRelationshipsPayload(raw: unknown): FamilyRelationshipItem[] | null {
+	const unwrapped = unwrapApiEnvelope(raw);
+	if (!isPlainRecord(unwrapped) || !Array.isArray(unwrapped.relationships)) {
+		return null;
+	}
+	const items: FamilyRelationshipItem[] = [];
+	for (const entry of unwrapped.relationships) {
+		if (!isPlainRecord(entry)) continue;
+		if (typeof entry.id !== "string" || typeof entry.relatedPatientName !== "string") continue;
+		items.push({
+			id: entry.id,
+			relatedPatientName: entry.relatedPatientName,
+			...(typeof entry.relationshipLabelRu === "string"
+				? { relationshipLabelRu: entry.relationshipLabelRu }
+				: {}),
+			...(typeof entry.relatedPatientPhone === "string"
+				? { relatedPatientPhone: entry.relatedPatientPhone }
+				: {}),
+			...(typeof entry.documentProofNumber === "string"
+				? { documentProofNumber: entry.documentProofNumber }
+				: {}),
+		});
+	}
+	return items;
+}
+
 export function usePatientRepresentativesLogic(patient?: PatientGeneralInfo | null) {
 	const [familyRelationships, setFamilyRelationships] = useState<FamilyRelationshipItem[]>([]);
+	const [loadError, setLoadError] = useState<string | null>(null);
+	const [reloadNonce, setReloadNonce] = useState(0);
+
+	const retryLoad = useCallback(() => {
+		setReloadNonce((n) => n + 1);
+	}, []);
 
 	useEffect(() => {
-		if (!patient?.id) {
+		const patientId = patient?.id;
+		if (!patientId) {
 			setFamilyRelationships([]);
+			setLoadError(null);
 			return;
 		}
 		let cancelled = false;
-		fetch(`/api/patients/${patient.id}/relationships`)
-			.then((res) => (res.ok ? res.json() : null))
-			.then((data) => {
-				if (!cancelled && Array.isArray(data?.relationships)) {
-					setFamilyRelationships(data.relationships);
+		const controller = new AbortController();
+
+		async function loadRelationships() {
+			try {
+				const res = await fetch(`/api/patients/${patientId}/relationships`, {
+					headers: denteClinicalReadHeaders(),
+					signal: controller.signal,
+				});
+				if (!res.ok) {
+					const errMsg = await readApiErrorMessage(res, "Не удалось загрузить семейные связи");
+					clientLogger.warn("[usePatientRepresentativesLogic] HTTP error loading relationships", {
+						status: res.status,
+						patientId,
+						errMsg,
+					});
+					if (!cancelled) setLoadError(errMsg);
+					return;
 				}
-			})
-			.catch(() => {
-				// silent fallback
-			});
+				const rawJson: unknown = await res.json();
+				const parsed = parseFamilyRelationshipsPayload(rawJson);
+				if (!cancelled) {
+					if (parsed) {
+						setFamilyRelationships(parsed);
+						setLoadError(null);
+					} else {
+						setLoadError("Некорректный формат списка семейных связей");
+					}
+				}
+			} catch (err: unknown) {
+				if (err instanceof Error && err.name === "AbortError") return;
+				clientLogger.warn("[usePatientRepresentativesLogic] Network error loading relationships", err, {
+					module: "PatientRepresentatives",
+				});
+				if (!cancelled) {
+					setLoadError("Ошибка сети при загрузке семейных связей");
+				}
+			}
+		}
+
+		void loadRelationships();
 		return () => {
 			cancelled = true;
+			controller.abort();
 		};
-	}, [patient?.id]);
+	}, [patient?.id, reloadNonce]);
 
 	const isMinorChild = useMemo(() => {
 		if (!patient?.birthDate) return false;
@@ -60,5 +128,7 @@ export function usePatientRepresentativesLogic(patient?: PatientGeneralInfo | nu
 		familyRelationships,
 		isMinorChild,
 		selectedRep,
+		loadError,
+		retryLoad,
 	};
 }

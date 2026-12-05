@@ -12,6 +12,7 @@
 
 import { useEffect, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { logger } from "../../utils/logger";
 import {
 	safeLocalStorageGetItem,
@@ -62,7 +63,7 @@ export async function savePatientSnapshot<T = unknown>(
 	};
 
 	lastSavedTimestamp = record.updatedAt;
-	fallbackPatients.set(record.patientId, record as PatientSnapshot);
+	fallbackPatients.set(record.patientId, record);
 
 	try {
 		safeLocalStorageSetItem(`dente_l2_patient:${record.patientId}`, JSON.stringify(record));
@@ -79,24 +80,42 @@ export async function savePatientSnapshot<T = unknown>(
 	notifyL2StatusChanged();
 }
 
-export async function getPatientSnapshot<T = unknown>(
+export async function getPatientSnapshot(
 	patientId: string,
-): Promise<PatientSnapshot<T> | null> {
+): Promise<PatientSnapshot | null> {
 	try {
-		const idbRecord = await idbGetRecord<PatientSnapshot<T>>(L2_STORE_PATIENTS, patientId);
+		const idbRecord = await idbGetRecord<PatientSnapshot>(L2_STORE_PATIENTS, patientId);
 		if (idbRecord) return idbRecord;
 	} catch (err) {
 		logger.debug(`[L2Storage] IDB get patient error: ${patientId}`, err);
 	}
 
 	const fallback = fallbackPatients.get(patientId);
-	if (fallback) return fallback as PatientSnapshot<T>;
+	if (fallback) return fallback;
 
 	try {
 		const raw = safeLocalStorageGetItem(`dente_l2_patient:${patientId}`);
 		if (raw) {
-			const parsed = JSON.parse(raw);
-			return parsed && typeof parsed === "object" ? parsed : null;
+			const parsed: unknown = JSON.parse(raw);
+			if (
+				isPlainRecord(parsed) &&
+				typeof parsed.patientId === "string" &&
+				typeof parsed.updatedAt === "string" &&
+				typeof parsed.updatedAtMs === "number"
+			) {
+				return {
+					patientId: parsed.patientId,
+					updatedAt: parsed.updatedAt,
+					updatedAtMs: parsed.updatedAtMs,
+					...(typeof parsed.patientName === "string" ? { patientName: parsed.patientName } : {}),
+					...(parsed.emkRecord !== undefined ? { emkRecord: parsed.emkRecord } : {}),
+					...(parsed.odontogram !== undefined ? { odontogram: parsed.odontogram } : {}),
+					...(parsed.somaticStatus !== undefined ? { somaticStatus: parsed.somaticStatus } : {}),
+					...(typeof parsed.activeVisitId === "string" ? { activeVisitId: parsed.activeVisitId } : {}),
+					...(typeof parsed.organizationId === "string" ? { organizationId: parsed.organizationId } : {}),
+				};
+			}
+			return null;
 		}
 	} catch (readErr) {
 		logger.debug(`[L2Storage] LocalStorage read patient snapshot failed: ${patientId}`, readErr);
@@ -137,7 +156,7 @@ export async function saveScheduleCache<T = unknown>(
 	};
 
 	lastSavedTimestamp = record.updatedAt;
-	fallbackSchedule.set(record.scheduleKey, record as ScheduleCacheEntry);
+	fallbackSchedule.set(record.scheduleKey, record);
 
 	try {
 		safeLocalStorageSetItem(`dente_l2_schedule:${record.scheduleKey}`, JSON.stringify(record));
@@ -154,24 +173,42 @@ export async function saveScheduleCache<T = unknown>(
 	notifyL2StatusChanged();
 }
 
-export async function getScheduleCache<T = unknown>(
+export async function getScheduleCache(
 	scheduleKey: string,
-): Promise<ScheduleCacheEntry<T> | null> {
+): Promise<ScheduleCacheEntry | null> {
 	try {
-		const idbRecord = await idbGetRecord<ScheduleCacheEntry<T>>(L2_STORE_SCHEDULE, scheduleKey);
+		const idbRecord = await idbGetRecord<ScheduleCacheEntry>(L2_STORE_SCHEDULE, scheduleKey);
 		if (idbRecord) return idbRecord;
 	} catch (err) {
 		logger.debug(`[L2Storage] IDB get schedule error: ${scheduleKey}`, err);
 	}
 
 	const fallback = fallbackSchedule.get(scheduleKey);
-	if (fallback) return fallback as ScheduleCacheEntry<T>;
+	if (fallback) return fallback;
 
 	try {
 		const raw = safeLocalStorageGetItem(`dente_l2_schedule:${scheduleKey}`);
 		if (raw) {
-			const parsed = JSON.parse(raw);
-			return parsed && typeof parsed === "object" ? parsed : null;
+			const parsed: unknown = JSON.parse(raw);
+			if (
+				isPlainRecord(parsed) &&
+				typeof parsed.scheduleKey === "string" &&
+				typeof parsed.date === "string" &&
+				Array.isArray(parsed.appointments) &&
+				typeof parsed.updatedAt === "string" &&
+				typeof parsed.updatedAtMs === "number"
+			) {
+				return {
+					scheduleKey: parsed.scheduleKey,
+					date: parsed.date,
+					appointments: parsed.appointments,
+					updatedAt: parsed.updatedAt,
+					updatedAtMs: parsed.updatedAtMs,
+					...(typeof parsed.cabinetId === "string" ? { cabinetId: parsed.cabinetId } : {}),
+					...(typeof parsed.organizationId === "string" ? { organizationId: parsed.organizationId } : {}),
+				};
+			}
+			return null;
 		}
 	} catch (readErr) {
 		logger.debug(`[L2Storage] LocalStorage read schedule cache failed: ${scheduleKey}`, readErr);
@@ -217,7 +254,7 @@ export async function enqueueL2OfflineMutation<T = unknown>(
 	};
 
 	lastSavedTimestamp = record.createdAt;
-	fallbackMutations.set(mutationId, record as L2OfflineMutation);
+	fallbackMutations.set(mutationId, record);
 
 	try {
 		await idbPutRecord(L2_STORE_MUTATIONS, record);
@@ -360,7 +397,11 @@ export function writeThroughL2Snapshot(
 		void (async () => {
 			try {
 				if (entityKind === "patient" || entityKind === "visit" || entityKind === "odontogram") {
-					const patientId = entityKind === "patient" ? entityId : (data as { patientId?: string })?.patientId || entityId;
+					const dataRecord = isPlainRecord(data) ? data : null;
+					const patientId =
+						entityKind === "patient"
+							? entityId
+							: (typeof dataRecord?.patientId === "string" ? dataRecord.patientId : entityId);
 					await savePatientSnapshot({
 						patientId,
 						organizationId,
@@ -391,12 +432,18 @@ export function writeThroughL2Snapshot(
 export async function getL2StorageStatus(): Promise<L2StorageStatus> {
 	const db = await openClinicalL2Db();
 	const isReady = db !== null || fallbackPatients.size > 0;
-	const isPersisted =
+	let isPersisted = false;
+	if (
 		typeof navigator !== "undefined" &&
 		navigator.storage &&
 		typeof navigator.storage.persisted === "function"
-			? await navigator.storage.persisted().catch(() => false)
-			: false;
+	) {
+		try {
+			isPersisted = await navigator.storage.persisted();
+		} catch (persistErr: unknown) {
+			logger.debug("[L2Storage] navigator.storage.persisted check failed", persistErr);
+		}
+	}
 
 	const [patients, schedules, pending] = await Promise.all([
 		listPatientSnapshots(),

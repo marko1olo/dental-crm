@@ -18,6 +18,8 @@ import { SoundFeedbackService } from "../../services/audio/SoundFeedbackService"
 import { showToast } from "../GlobalToast";
 import { generateSoapFromOdontogramStates } from "../../lib/clinicalProtocols";
 import { emitClinicEvent, onClinicEvent } from "../../lib/clinicEventBus";
+import { logger } from "../../utils/logger";
+import { resolveToothStateFromDictationRow } from "./dictationToothUpdates";
 
 export interface QuickActionDoctor {
 	id?: string | null | undefined;
@@ -55,8 +57,17 @@ export function useOdontogramQuickActions({
 		return onClinicEvent("odontogram:quick-tooth-apply", (rawDetail) => {
 			if (!rawDetail || typeof rawDetail !== "object") return;
 			const toothNumber = "toothNumber" in rawDetail && typeof rawDetail.toothNumber === "number" ? rawDetail.toothNumber : undefined;
-			const state = "state" in rawDetail && typeof rawDetail.state === "string" ? (rawDetail.state as ToothState) : undefined;
-			const surfaces = "surfaces" in rawDetail && Array.isArray(rawDetail.surfaces) ? (rawDetail.surfaces as string[]) : undefined;
+			const state =
+				"state" in rawDetail && typeof rawDetail.state === "string"
+					? resolveToothStateFromDictationRow({
+							clinicalState: rawDetail.state,
+							state: rawDetail.state,
+						}) ?? undefined
+					: undefined;
+			const surfaces =
+				"surfaces" in rawDetail && Array.isArray(rawDetail.surfaces)
+					? rawDetail.surfaces.filter((s): s is string => typeof s === "string")
+					: undefined;
 			const detailPatientId = "patientId" in rawDetail && typeof rawDetail.patientId === "string" ? rawDetail.patientId : undefined;
 			if (!toothNumber || !state) return;
 			if (detailPatientId && patientId && detailPatientId !== patientId) return;
@@ -160,8 +171,8 @@ export function useOdontogramQuickActions({
 		if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
 			void navigator.clipboard.writeText(
 				`[Зубная формула: дневник приёма]\nАнамнез: ${soap.anamnesis || "Без особенностей"}\nОбъективно: ${soap.statusLocalis || "Полость рта санирована"}\nДиагноз: ${soap.diagnosisIcd10 || "K02"}\nЛечение: ${soap.treatmentDescription || "Санация"}`,
-			).catch(() => {
-				// Clipboard safe fallback
+			).catch((err: unknown) => {
+				logger.warn("[useOdontogramQuickActions] Не удалось скопировать текст протокола в буфер обмена", err);
 			});
 		}
 

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
+import { logger } from "../../../utils/logger";
 import { type DeviceRole, type LanServerInfoResponse, generateLanPairingQr, isWindowsHotspotIp } from "../lanQrEngine";
 import { copyTextSafely, formatSecondsToTimer, getClinicAuthHeaders } from "./lanConnectionHelpers";
 import type { LanWizardMode } from "./LanWizardModeTabs";
@@ -21,16 +23,24 @@ export function useLanConnection(isOpen: boolean, initialRole: DeviceRole = "doc
 			const res = await fetch("/api/network/lan-info", { headers });
 			if (!res.ok) throw new Error(`Ошибка сети: ${res.status}`);
 			let autoRes: Response | null = null;
-			try { autoRes = await fetch("/api/network/mesh/auto-join/status", { headers }); } catch (autoErr) { if (autoErr instanceof Error && autoErr.name === "AbortError") throw autoErr; }
-			const rawInfo = await res.json();
-			const data: LanServerInfoResponse = rawInfo?.data ?? rawInfo;
+			try {
+				autoRes = await fetch("/api/network/mesh/auto-join/status", { headers });
+			} catch (autoErr) {
+				if (autoErr instanceof Error && autoErr.name === "AbortError") throw autoErr;
+				logger.warn("[useLanConnection] Failed to load auto-join status", autoErr);
+			}
+			const rawInfo: unknown = await res.json();
+			const unwrappedInfo = unwrapApiEnvelope(rawInfo);
+			const data: LanServerInfoResponse = unwrappedInfo as LanServerInfoResponse;
 			setLanInfo(data); setRequiresAuth(Boolean(data.requiresAuth || !data.pairingToken));
 			setSelectedIp(data.primaryIp || "127.0.0.1"); setActivePairingToken(data.pairingToken || "");
 			setPairingPin(data.pairingPin || null); setTimeRemainingSeconds(data.pairingExpiresInSeconds || 900);
 			if (autoRes?.ok) {
-				const rawAj = await autoRes.json();
-				const aj = (rawAj?.data ?? rawAj) as { ok?: boolean; status?: { currentPin?: string } };
-				if (aj?.ok && aj.status?.currentPin) setAutoJoinPin(aj.status.currentPin);
+				const rawAj: unknown = await autoRes.json();
+				const aj = unwrapApiEnvelope(rawAj);
+				if (isPlainRecord(aj) && aj.ok && isPlainRecord(aj.status) && typeof aj.status.currentPin === "string") {
+					setAutoJoinPin(aj.status.currentPin);
+				}
 			}
 			if (r !== "doctor" && data.pairingToken) {
 				const pr = await fetch("/api/network/pair/generate", { method: "POST", headers, body: JSON.stringify({ role: r, targetIp: data.primaryIp }) });
@@ -44,21 +54,49 @@ export function useLanConnection(isOpen: boolean, initialRole: DeviceRole = "doc
 
 	useEffect(() => {
 		if (!isOpen) return;
+		let cancelled = false;
 		void fetchLanInfo(role);
-		const check = () => {
+		const check = async () => {
 			const s = performance.now();
-			fetch("/api/network/ping", { cache: "no-store" })
-				.then((r) => r.ok && setPingMs(Math.max(1, Math.round(performance.now() - s))))
-				.catch(() => setPingMs(null));
-			fetch("/api/network/lan-mesh/status", { cache: "no-store", headers: getClinicAuthHeaders() })
-				.then((r) => r.json()).then((d) => d?.ok && setConnectedPeersCount(d.peers?.length || 0))
-				.catch(() => {});
+			try {
+				const pingRes = await fetch("/api/network/ping", { cache: "no-store" });
+				if (!cancelled) {
+					setPingMs(pingRes.ok ? Math.max(1, Math.round(performance.now() - s)) : null);
+				}
+			} catch (pingErr: unknown) {
+				logger.debug("[useLanConnection] LAN ping failed", pingErr);
+				if (!cancelled) setPingMs(null);
+			}
+
+			try {
+				const statusRes = await fetch("/api/network/lan-mesh/status", {
+					cache: "no-store",
+					headers: getClinicAuthHeaders(),
+				});
+				if (!statusRes.ok) {
+					logger.warn("[useLanConnection] LAN mesh status HTTP error", { status: statusRes.status });
+					return;
+				}
+				const rawStatus: unknown = await statusRes.json();
+				const payload = unwrapApiEnvelope(rawStatus);
+				if (!cancelled && isPlainRecord(payload) && payload.ok && Array.isArray(payload.peers)) {
+					setConnectedPeersCount(payload.peers.length);
+				}
+			} catch (meshErr: unknown) {
+				logger.warn("[useLanConnection] LAN mesh status check failed", meshErr);
+			}
 		};
-		check();
-		const iv = setInterval(check, 4000);
+		void check();
+		const iv = setInterval(() => {
+			void check();
+		}, 4000);
 		const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
 		window.addEventListener("keydown", onKey);
-		return () => { clearInterval(iv); window.removeEventListener("keydown", onKey); };
+		return () => {
+			cancelled = true;
+			clearInterval(iv);
+			window.removeEventListener("keydown", onKey);
+		};
 	}, [isOpen, fetchLanInfo, role, onClose]);
 
 	useEffect(() => {

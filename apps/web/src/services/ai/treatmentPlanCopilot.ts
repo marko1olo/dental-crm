@@ -24,6 +24,7 @@ import {
 	percentageOfKopecks,
 	rublesToKopecks,
 	splitKopecks,
+	treatmentPlanValidateAndCommentResponseSchema,
 	type PatientCasePresentation,
 	type RawPlanItem,
 	type TreatmentPlanValidateAndCommentRequest,
@@ -33,6 +34,7 @@ import type {
 	TreatmentPlanItem,
 	TreatmentPlanStage,
 } from "../../components/treatment-plans/types";
+import { unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../logging/clientLogger";
 import {
@@ -356,12 +358,14 @@ export async function requestTreatmentPlanAiValidationAndComment(
 			...(options.authHeaders || {}),
 		});
 
-		const isTestEnv = typeof process !== "undefined" && (process.env.NODE_ENV === "test" || Boolean(process.env.VITEST));
-		const timeoutMs = options.timeoutMs ?? (isTestEnv ? 400 : 4000);
+		const timeoutMs = options.timeoutMs ?? 4000;
 		const signal = options.signal ?? AbortSignal.timeout(timeoutMs);
+		const fetchFn = options.fetchImpl ?? fetch;
 
-		const baseUrl = typeof window !== "undefined" ? "" : (process.env.API_BASE_URL || "http://127.0.0.1:4100");
-		const response = await fetch(`${baseUrl}/api/ai/treatment-plan-validate-and-comment`, {
+		const baseUrl =
+			options.baseUrl ??
+			(typeof window !== "undefined" ? "" : (process.env.API_BASE_URL || "http://127.0.0.1:4100"));
+		const response = await fetchFn(`${baseUrl}/api/ai/treatment-plan-validate-and-comment`, {
 			method: "POST",
 			headers,
 			body: JSON.stringify(requestBody),
@@ -384,19 +388,12 @@ export async function requestTreatmentPlanAiValidationAndComment(
 		}
 
 		const raw: unknown = await response.json();
-		const unwrapped =
-			typeof raw === "object" && raw !== null && "data" in raw && typeof raw.data === "object" && raw.data !== null
-				? raw.data
-				: raw;
-		if (
-			typeof unwrapped !== "object" ||
-			unwrapped === null ||
-			!("clinicalValidation" in unwrapped) ||
-			!("chairsideCommentary" in unwrapped)
-		) {
+		const unwrapped = unwrapApiEnvelope(raw);
+		const parsed = treatmentPlanValidateAndCommentResponseSchema.safeParse(unwrapped);
+		if (!parsed.success) {
 			throw new Error("AI API returned malformed validation payload");
 		}
-		return unwrapped as TreatmentPlanValidateAndCommentResponse;
+		return parsed.data;
 	} catch (error) {
 		clientLogger.warn("[TreatmentPlanCopilot] Falling back to client-side deterministic engine", error, {
 			module: "treatmentPlanCopilot",

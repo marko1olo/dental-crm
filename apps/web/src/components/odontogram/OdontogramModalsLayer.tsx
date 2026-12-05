@@ -8,6 +8,7 @@ import { logger } from "../../utils/logger";
 import {
 	dictationApplyMessage,
 	dictationApplyPlanFromResponseBody,
+	resolveToothStateFromDictationRow,
 } from "./dictationToothUpdates";
 import {
 	TOOTH_STATE_LABELS,
@@ -17,7 +18,8 @@ import {
 import { ToothHistoryChronicle } from "./ToothHistoryChronicle";
 import { persistTeethLocally } from "./syncModules/odontogramIndexedDbSync";
 import { sendToothResorptionBatch } from "./syncModules/odontogramApiBatchSync";
-import type { EndoToothClinicalData } from "@dental/shared";
+import type { EndoCanalData, EndoToothClinicalData } from "@dental/shared";
+import { isPlainRecord, unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import type {
 	CashboxTenderType,
 	CheckoutPaymentMethodType,
@@ -70,6 +72,109 @@ interface DictationResponsePayload {
 		readonly emkUpdates?: DictationSoapPayload | undefined;
 		readonly toothUpdates?: readonly DictationToothUpdatePayload[] | undefined;
 	} | undefined;
+}
+
+function isEndoCanalItem(item: unknown): item is EndoCanalData {
+	return (
+		isPlainRecord(item) &&
+		typeof item.id === "string" &&
+		typeof item.canalName === "string" &&
+		typeof item.referencePoint === "string" &&
+		(typeof item.workingLengthMm === "number" || typeof item.workingLengthMm === "string") &&
+		typeof item.masterApicalFile === "string" &&
+		typeof item.taper === "string" &&
+		typeof item.obturationTechnique === "string"
+	);
+}
+
+function extractEndoClinicalData(
+	clinicalData: ToothData["clinicalData"] | undefined,
+): EndoToothClinicalData | undefined {
+	if (!isPlainRecord(clinicalData) || !Array.isArray(clinicalData.canals)) {
+		return undefined;
+	}
+	const canals = clinicalData.canals.filter(isEndoCanalItem);
+	if (canals.length === 0 && clinicalData.canals.length > 0) {
+		return undefined;
+	}
+	return {
+		...(typeof clinicalData.toothNumber === "number" ? { toothNumber: clinicalData.toothNumber } : {}),
+		...(typeof clinicalData.toothTitle === "string" ? { toothTitle: clinicalData.toothTitle } : {}),
+		canals,
+		...(typeof clinicalData.irrigation === "string" ? { irrigation: clinicalData.irrigation } : {}),
+		...(typeof clinicalData.rotarySystem === "string" ? { rotarySystem: clinicalData.rotarySystem } : {}),
+		...(typeof clinicalData.radiologyControl === "string" ? { radiologyControl: clinicalData.radiologyControl } : {}),
+		...(typeof clinicalData.apexLocator === "string" ? { apexLocator: clinicalData.apexLocator } : {}),
+		...(typeof clinicalData.stageStamp === "string" ? { stageStamp: clinicalData.stageStamp } : {}),
+		...(typeof clinicalData.notes === "string" ? { notes: clinicalData.notes } : {}),
+		...(typeof clinicalData.updatedAt === "string" ? { updatedAt: clinicalData.updatedAt } : {}),
+	};
+}
+
+function toGrade0to3(value: unknown): 0 | 1 | 2 | 3 {
+	return value === 1 || value === 2 || value === 3 ? value : 0;
+}
+
+function readStringField(obj: Record<string, unknown>, key: string): string | undefined {
+	const val = obj[key];
+	return typeof val === "string" ? val : undefined;
+}
+
+export function parseDictationExtrasFromBody(rawBody: string): {
+	emkUpdates: DictationSoapPayload | undefined;
+	clinicalFindings: Array<{ toothNumber: number; state: ToothState }>;
+} {
+	const trimmed = rawBody.trim();
+	if (!trimmed || trimmed === "null") {
+		return { emkUpdates: undefined, clinicalFindings: [] };
+	}
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(trimmed);
+	} catch (parseErr: unknown) {
+		logger.warn("[dictation parse] Не удалось разобрать JSON ответа диктовки", parseErr);
+		return { emkUpdates: undefined, clinicalFindings: [] };
+	}
+	const root = unwrapApiEnvelope(parsed);
+	if (!isPlainRecord(root)) {
+		return { emkUpdates: undefined, clinicalFindings: [] };
+	}
+	const nestedPayload = isPlainRecord(root.payload) ? root.payload : null;
+	const rawEmk = isPlainRecord(root.emkUpdates)
+		? root.emkUpdates
+		: nestedPayload && isPlainRecord(nestedPayload.emkUpdates)
+			? nestedPayload.emkUpdates
+			: null;
+	const emkUpdates: DictationSoapPayload | undefined = rawEmk
+		? {
+				complaint: readStringField(rawEmk, "complaint"),
+				anamnesis: readStringField(rawEmk, "anamnesis"),
+				objectiveStatus: readStringField(rawEmk, "objectiveStatus"),
+				diagnosis: readStringField(rawEmk, "diagnosis"),
+				diagnosisIcd10: readStringField(rawEmk, "diagnosisIcd10"),
+				treatmentPlan: readStringField(rawEmk, "treatmentPlan"),
+				recommendations: readStringField(rawEmk, "recommendations"),
+			}
+		: undefined;
+
+	const rawTeeth = Array.isArray(root.toothUpdates)
+		? root.toothUpdates
+		: nestedPayload && Array.isArray(nestedPayload.toothUpdates)
+			? nestedPayload.toothUpdates
+			: [];
+	const clinicalFindings: Array<{ toothNumber: number; state: ToothState }> = [];
+	for (const item of rawTeeth) {
+		if (!isPlainRecord(item)) continue;
+		const num = Number(item.code);
+		const resolvedState =
+			typeof item.clinicalState === "string"
+				? resolveToothStateFromDictationRow({ clinicalState: item.clinicalState })
+				: null;
+		if (Number.isFinite(num) && num > 10 && resolvedState) {
+			clinicalFindings.push({ toothNumber: num, state: resolvedState });
+		}
+	}
+	return { emkUpdates, clinicalFindings };
 }
 
 function toCashboxTenderType(method: CheckoutPaymentMethodType): CashboxTenderType {
@@ -173,6 +278,10 @@ export const OdontogramModalsLayer: React.FC<OdontogramModalsLayerProps> = ({
 	auth,
 	setAiPendingProposal,
 }) => {
+	const activeEndoToothData =
+		endoTooth !== null ? teethData.find((t) => t.toothNumber === endoTooth) : undefined;
+	const activeEndoClinical = extractEndoClinicalData(activeEndoToothData?.clinicalData);
+
 	return (
 		<>
 			{historyTooth !== null && (
@@ -197,24 +306,9 @@ export const OdontogramModalsLayer: React.FC<OdontogramModalsLayerProps> = ({
 							]
 						}
 						patientId={patientId}
-						initialCanals={
-							(
-								teethData.find((t) => t.toothNumber === endoTooth)
-									?.clinicalData as EndoToothClinicalData | undefined
-							)?.canals
-						}
-						initialIrrigation={
-							(
-								teethData.find((t) => t.toothNumber === endoTooth)
-									?.clinicalData as EndoToothClinicalData | undefined
-							)?.irrigation
-						}
-						initialRadiologyControl={
-							(
-								teethData.find((t) => t.toothNumber === endoTooth)
-									?.clinicalData as EndoToothClinicalData | undefined
-							)?.radiologyControl
-						}
+						initialCanals={activeEndoClinical?.canals}
+						initialIrrigation={activeEndoClinical?.irrigation}
+						initialRadiologyControl={activeEndoClinical?.radiologyControl}
 						onSaveCanals={async (canals, clinicalData) => {
 							setTeethData((prev) =>
 								prev.map((t) =>
@@ -254,6 +348,7 @@ export const OdontogramModalsLayer: React.FC<OdontogramModalsLayerProps> = ({
 								}
 							} catch (err) {
 								logger.error("[OdontogramModule] Save endo canals error", err);
+								showToast("Ошибка сети при сохранении параметров каналов", "error");
 							}
 						}}
 					/>
@@ -298,14 +393,23 @@ export const OdontogramModalsLayer: React.FC<OdontogramModalsLayerProps> = ({
 							}}
 							initialTeeth={teethData.map((t) => {
 								const s = String(t.state || "").toLowerCase();
-								const isMissing = s.includes("missing") || s.includes("extracted") || s.includes("absent") || s.includes("удален") || s.includes("отсутств") || (t as { isMissing?: boolean }).isMissing === true;
-								const isImplant = s.includes("implant") || s.includes("имплант") || (t as { isImplant?: boolean }).isImplant === true;
+								const isMissing =
+									s.includes("missing") ||
+									s.includes("extracted") ||
+									s.includes("absent") ||
+									s.includes("удален") ||
+									s.includes("отсутств") ||
+									("isMissing" in t && t.isMissing === true);
+								const isImplant =
+									s.includes("implant") ||
+									s.includes("имплант") ||
+									("isImplant" in t && t.isImplant === true);
 								return {
 									toothNumber: t.toothNumber,
 									isMissing,
 									isImplant,
-									mobility: (t.mobility as 0 | 1 | 2 | 3) ?? 0,
-									furcation: (t.furcation as 0 | 1 | 2 | 3) ?? 0,
+									mobility: toGrade0to3(t.mobility),
+									furcation: toGrade0to3(t.furcation),
 								};
 							})}
 							onInsertToProtocol={(protocolText) => {
@@ -315,8 +419,9 @@ export const OdontogramModalsLayer: React.FC<OdontogramModalsLayerProps> = ({
 												mode: "smart_append",
 											});
 									showToast("Протокол пародонтограммы добавлен в дневник приёма", "success", 4000);
-								} catch {
-									// Safe fallback
+								} catch (err: unknown) {
+									logger.warn("[OdontogramModalsLayer] Failed to dispatch perio protocol", err);
+									showToast("Не удалось добавить протокол пародонтограммы в дневник", "error");
 								}
 							}}
 						/>
@@ -367,14 +472,7 @@ export const OdontogramModalsLayer: React.FC<OdontogramModalsLayerProps> = ({
 								const message = dictationApplyMessage(plan);
 
 								// Разбор SOAP дневника приёма и расширенных клинических статусов
-								let payload: DictationResponsePayload | null = null;
-								try {
-									payload = JSON.parse(rawBody) as DictationResponsePayload;
-								} catch {
-									// некритично, используем plan
-								}
-
-								const emkUpdates = payload?.emkUpdates ?? payload?.payload?.emkUpdates;
+								const { emkUpdates, clinicalFindings } = parseDictationExtrasFromBody(rawBody);
 								if (
 									emkUpdates &&
 									(emkUpdates.complaint ||
@@ -398,22 +496,6 @@ export const OdontogramModalsLayer: React.FC<OdontogramModalsLayerProps> = ({
 												});
 									} catch (err) {
 										logger.warn("[dictation parse] error dispatching soap protocol", err);
-									}
-								}
-
-								// Извлечение находок для одонтограммы (клинический статус с приоритетом над общим)
-								const rawTeeth = payload?.toothUpdates ?? payload?.payload?.toothUpdates;
-								const clinicalFindings: Array<{ toothNumber: number; state: ToothState }> = [];
-
-								if (Array.isArray(rawTeeth)) {
-									for (const item of rawTeeth) {
-										const num = Number(item?.code);
-										if (num > 10 && item?.clinicalState) {
-											clinicalFindings.push({
-												toothNumber: num,
-												state: item.clinicalState as ToothState,
-											});
-										}
 									}
 								}
 
