@@ -64,23 +64,14 @@ import {
 import { branchIdParamSchema } from "../../routes/settings/branchesRoutes.js";
 import { registerChairsRoutes } from "../../routes/settings/chairsRoutes.js";
 import { registerStaffSettingsRoutes } from "../../routes/settings/staffSettingsRoutes.js";
-import { registerSmartImportRoutes } from "../../routes/smartImports.js";
+import { registerClinicPublicLookupRoutes } from "../../routes/settingsV2/clinicPublicLookupRoutes.js";
+import { registerMigrationValidationRoutes } from "../../routes/migrationRunRoutes/migrationValidationHandlers.js";
 import { staffCandidateSchema } from "../../routes/staff/staffSchemas.js";
 import { registerSyncRoutes } from "../../routes/sync/index.js";
 import { registerSystemMaintenanceRoutes } from "../../routes/systemRoutes/systemMaintenanceHandlers.js";
 import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
 import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../../security/identity.js";
 import { signBodySchema, verifyBodySchema } from "../../services/budget/budgetSchemas.js";
-import {
-	buildMigrationLocalSourceProbe,
-} from "../../services/imports/smartImportsProbe.js";
-import {
-	isAllowedMigrationPath,
-	migrationSourceRouteStore,
-	registerMigrationSourceRoute,
-	resolveMigrationSourceRoute,
-} from "../../services/imports/smartImportsRoots.js";
-import { buildMigrationLocalSourceWorkup } from "../../services/imports/smartImportsWorkup.js";
 import {
 	getLanMeshAutoJoinServiceForOrg,
 	resetLanMeshAutoJoinServiceForTest,
@@ -124,7 +115,6 @@ describe("Wave 10 Red Team: Remaining Routes, Multi-Tenant Isolation & Strict Sc
 	after(() => {
 		resetOtaRuntimeState();
 		resetLanMeshAutoJoinServiceForTest();
-		migrationSourceRouteStore.clear();
 		if (tempDir && fs.existsSync(tempDir)) {
 			fs.rmSync(tempDir, { recursive: true, force: true });
 		}
@@ -137,17 +127,20 @@ describe("Wave 10 Red Team: Remaining Routes, Multi-Tenant Isolation & Strict Sc
 		resetAuthSecretCacheForTests();
 	});
 
-	it("[D-W10-R01] enforces orgId, tenant-scoped migration tokens, and Path Jail with symlink escape defense", async () => {
+	it("[D-W10-R01] enforces orgId, strict lookup schema, and migration Path Jail with symlink escape defense", async () => {
 		const app = Fastify();
-		await app.register(registerSmartImportRoutes);
+		registerClinicPublicLookupRoutes(app);
+		registerMigrationValidationRoutes(app);
 		await app.ready();
+
+		const prevAllowedRoots = process.env.DENTAL_MIGRATION_ALLOWED_ROOTS;
+		process.env.DENTAL_MIGRATION_ALLOWED_ROOTS = tempDir;
 
 		try {
 			// 1. Admin secret without clinic token -> missing orgId must fail closed (401/403/503)
 			for (const url of [
-				"/api/imports/smart/local-source-discovery",
-				"/api/imports/smart/local-source-workup",
-				"/api/imports/smart/local-source-probe",
+				"/api/migration/discover",
+				"/api/settings/v2/clinic-public-lookup",
 				"/api/imports/smart/clinic-public-lookup",
 			]) {
 				const res = await app.inject({
@@ -162,57 +155,51 @@ describe("Wave 10 Red Team: Remaining Routes, Multi-Tenant Isolation & Strict Sc
 				);
 			}
 
-			// 2. Tenant-isolated migration source route tokens
-			migrationSourceRouteStore.clear();
-			const tokenA = registerMigrationSourceRoute(
-				path.join(tempDir, "legacy-db.dbf"),
-				"mis_database",
-				"Legacy DB",
-				ORG_A,
-			);
-			const resolvedSame = resolveMigrationSourceRoute(tokenA, ORG_A);
-			const resolvedCross = resolveMigrationSourceRoute(tokenA, ORG_B);
-			assert.equal(resolvedSame.routeExpired, false);
-			assert.equal(resolvedCross.routeExpired, true);
-			assert.equal(resolvedCross.route, null);
+			// 2. Doctor role cannot run server disk discovery (403)
+			const doctorDiscover = await app.inject({
+				method: "POST",
+				url: "/api/migration/discover",
+				headers: makeHeaders(ORG_A, "doctor"),
+				payload: { roots: [tempDir] },
+			});
+			assert.equal(doctorDiscover.statusCode, 403);
 
-			// 3. Path Jail blocks OS/sensitive paths & symlinks
-			assert.equal(isAllowedMigrationPath("/etc/passwd").allowed, false);
-			assert.equal(isAllowedMigrationPath("C:\\Windows\\System32\\cmd.exe").allowed, false);
-			assert.equal(isAllowedMigrationPath(path.join(tempDir, ".ssh", "id_rsa")).allowed, false);
+			// 3. Path Jail blocks OS/sensitive paths & symlinks escaping allowed root
+			for (const blockedPath of [
+				"/etc/passwd",
+				"C:\\Windows\\System32\\cmd.exe",
+				"/etc/shadow",
+			]) {
+				const blockedRes = await app.inject({
+					method: "POST",
+					url: "/api/migration/discover",
+					headers: makeHeaders(ORG_A, "owner"),
+					payload: { roots: [blockedPath] },
+				});
+				assert.equal(blockedRes.statusCode, 400);
+			}
 
 			const blockedTarget = process.platform === "win32" ? "C:\\Windows\\System32" : "/etc";
 			const linkPath = path.join(tempDir, "escape-link");
 			try {
 				fs.symlinkSync(blockedTarget, linkPath, "dir");
-				const symlinkCheck = isAllowedMigrationPath(path.join(linkPath, "drivers"));
-				assert.equal(symlinkCheck.allowed, false);
+				const symlinkRes = await app.inject({
+					method: "POST",
+					url: "/api/migration/discover",
+					headers: makeHeaders(ORG_A, "owner"),
+					payload: { roots: [path.join(linkPath, "drivers")] },
+				});
+				assert.equal(symlinkRes.statusCode, 400);
 			} catch (linkErr: unknown) {
 				// Windows without Developer Mode may forbid symlink creation (EPERM); direct path checks still hold.
 				assert.ok(linkErr instanceof Error);
 			}
-
-			const probeBlocked = await buildMigrationLocalSourceProbe(
-				{
-					sourceRef: process.platform === "win32" ? "C:\\Windows\\System32\\drivers\\etc\\hosts" : "/etc/passwd",
-					maxDepth: 1,
-					maxFolders: 5,
-					maxFiles: 10,
-					maxSampleArtifacts: 2,
-					readHeaderBytes: 256,
-				},
-				ORG_A,
-			);
-			assert.equal(probeBlocked.sourceExists, false);
-			assert.ok(probeBlocked.warnings.some((w) => w.includes("политикой безопасности")));
-
-			const workupBlocked = buildMigrationLocalSourceWorkup(
-				{ sourceRef: "/etc/shadow" },
-				ORG_A,
-			);
-			assert.equal(workupBlocked.sourceExists, false);
-			assert.ok(workupBlocked.warnings.some((w) => w.includes("политикой безопасности")));
 		} finally {
+			if (prevAllowedRoots === undefined) {
+				delete process.env.DENTAL_MIGRATION_ALLOWED_ROOTS;
+			} else {
+				process.env.DENTAL_MIGRATION_ALLOWED_ROOTS = prevAllowedRoots;
+			}
 			await app.close();
 		}
 	});

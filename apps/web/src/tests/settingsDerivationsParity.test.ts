@@ -22,21 +22,40 @@ test("deriveHardwareSettings and deriveMigrationSettings execute real derivation
 	assert.equal(typeof hw.mprAxisDirectionLabel, "string");
 	assert.equal(hw.mprSlabBadge.length > 0, true);
 
+	const updatedDraft: Record<string, unknown> = { inn: "7707083893" };
 	const mig = deriveMigrationSettings({
-		smartImportText: "Иванов Иван +79001234567",
-		updateClinicProfileDraft: () => {},
-		setSmartImportMode: () => {},
-		runMigrationAutopilot: () => {},
-		discoverMigrationSources: () => {},
-		pickBrowserMigrationSource: () => {},
-		planMigrationDiscoveryCandidate: () => {},
-		probeMigrationDiscoveryCandidate: () => {},
-		addMigrationDiscoveryCandidateToSmartImport: () => {},
-		lookupClinicPublicProfile: () => {},
-		previewMigrationAutopilotSources: () => {},
+		clinicProfileDraft: updatedDraft,
+		clinicPublicLookup: {
+			version: "dental-crm-clinic-public-lookup-v1",
+			generatedAt: "2026-12-06T12:00:00.000Z",
+			providerStatus: "ready",
+			provider: "dadata",
+			safeQuery: "7707083893",
+			suggestions: [
+				{
+					source: "dadata",
+					confidence: 0.99,
+					fields: {
+						clinicName: "Денте Тест",
+						legalName: "ООО «Денте Тест»",
+						kpp: "770701001",
+					},
+					warnings: [],
+				},
+			],
+			publicLookupTargets: [],
+			warnings: [],
+			nextAction: "apply_suggestion",
+		},
+		updateClinicProfileDraft: (key, value) => {
+			updatedDraft[key] = value;
+		},
 	});
-	assert.equal(mig.smartImportInputReady, true);
-	assert.equal(mig.migrationHandoffReportReady, true);
+	assert.equal(mig.migrationClinicLookupFieldCount, 3);
+	assert.equal(mig.typedClinicPublicLookupSuggestions.length, 1);
+	mig.applyClinicLookupSuggestion({ clinicName: "Денте Тест", kpp: "770701001" });
+	assert.equal(updatedDraft.clinicName, "Денте Тест");
+	assert.equal(updatedDraft.kpp, "770701001");
 	assert.equal(typeof useSettingsDerivations, "function");
 });
 
@@ -124,19 +143,10 @@ test("settingsDerivations reject malformed unknown payloads without casting", ()
 	assert.equal(hw.mprControlsReady, false);
 
 	const mig = deriveMigrationSettings({
-		migrationAutopilot: { broken: 1 },
+		importPreview: { broken: 1 },
 		clinicPublicLookup: "bad",
 		updateClinicProfileDraft: () => {},
-		setSmartImportMode: () => {},
-		runMigrationAutopilot: () => {},
-		discoverMigrationSources: () => {},
-		pickBrowserMigrationSource: () => {},
-		planMigrationDiscoveryCandidate: () => {},
-		probeMigrationDiscoveryCandidate: () => {},
-		addMigrationDiscoveryCandidateToSmartImport: () => {},
-		lookupClinicPublicProfile: () => {},
-		previewMigrationAutopilotSources: () => {},
 	});
-	assert.equal(mig.typedMigrationAutopilot, null);
+	assert.equal(mig._typedImportPreview, null);
 	assert.equal(mig.typedClinicPublicLookup, null);
 });

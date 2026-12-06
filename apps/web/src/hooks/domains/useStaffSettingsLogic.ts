@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { StaffRole } from "@dental/shared";
+import { clinicPublicLookupResponseSchema, type StaffRole } from "@dental/shared";
 import { useRef, useState } from "react";
 import {
 	operatorWorkflowFailureMessage,
@@ -7,6 +7,7 @@ import {
 	staffWorkingHoursFromSimpleDraft,
 } from "../../AppHelpers";
 import { showToast } from "../../components/GlobalToast";
+import { parseJsonResponse } from "../../lib/apiResponseHandler";
 import { actionFailureToast } from "../../lib/panelStateText";
 import {
 	clinicQueryKeys,
@@ -363,13 +364,38 @@ export function useStaffSettingsLogic({
 		newChairName.trim().length > 0 && !isChairCreating;
 
 	const lookupClinicPublicProfile = async () => {
-		return fetchWithHandling("/api/imports/smart/clinic-public-lookup", {
-			method: "POST",
-			headers: auth.settingsAccessHeaders({
-				"content-type": "application/json",
-			}),
-			body: JSON.stringify(clinicProfileDraft ?? {}),
-		});
+		const store = useAppStore.getState();
+		store.setIsClinicPublicLookupLoading(true);
+		setError(null);
+		try {
+			const res = await fetchWithHandling("/api/settings/v2/clinic-public-lookup", {
+				method: "POST",
+				headers: auth.settingsAccessHeaders({
+					"content-type": "application/json",
+				}),
+				body: JSON.stringify(clinicProfileDraft ?? {}),
+			});
+			const lookup = await parseJsonResponse(
+				res,
+				clinicPublicLookupResponseSchema,
+				"Не удалось выполнить поиск реквизитов по ИНН",
+			);
+			useAppStore.getState().setClinicPublicLookup(lookup);
+		} catch (error: unknown) {
+			clientLogger.warn("lookupClinicPublicProfile error", error, { module: "Settings" });
+			showToast(
+				actionFailureToast(
+					"Не удалось найти реквизиты клиники по ИНН",
+					extractErrorStatus(error),
+				),
+				"error",
+			);
+			setError(
+				operatorWorkflowFailureMessage("Не удалось выполнить поиск реквизитов по ИНН", error),
+			);
+		} finally {
+			useAppStore.getState().setIsClinicPublicLookupLoading(false);
+		}
 	};
 
 	return {

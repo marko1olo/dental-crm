@@ -37,7 +37,7 @@ import { aiUsageLedger, clinicSettingsV2, clinics, organizations } from "../db/s
 import { taxPaymentsForIssueSnapshot } from "../documents/taxPaymentSnapshot.js";
 import { createTestGeneratedDocument, createTestPayment } from "../documents/testDocumentFixtures.js";
 import { registerPublicAssetsRoutes } from "../routes/publicAssetsRoutes.js";
-import { registerClinicPublicLookupRoutes } from "../routes/clinicPublicLookupRoutes.js";
+import { registerClinicPublicLookupRoutes } from "../routes/settingsV2/clinicPublicLookupRoutes.js";
 import { formatAtolJsonTask } from "../services/hardware/kktModules/kktProtocolFraming.js";
 import { FiscalReceiptFactory } from "../services/kkt/FiscalReceiptFactory.js";
 import { buildClinicPublicLookup } from "../services/clinicPublicLookupService.js";
@@ -407,20 +407,25 @@ describe("Horizon V2.9-E Live Mines & Fiscal/M5-Prep (6G PG18 Suite)", () => {
 		assert.ok(res.publicLookupTargets.length > 0);
 
 		const app = Fastify({ logger: false });
-		await registerClinicPublicLookupRoutes(app);
+		registerClinicPublicLookupRoutes(app);
 		try {
 			const clinicToken = signToken({ organizationId: ORG_ID }, authTokenSecret(), 3600);
 			const staffToken = signToken({ organizationId: ORG_ID, userId: USER_ID, role: "admin" }, authTokenSecret(), 3600);
-			const httpRes = await app.inject({
-				method: "POST",
-				url: "/api/imports/smart/clinic-public-lookup",
-				headers: {
-					[CLINIC_TOKEN_HEADER]: clinicToken,
-					[STAFF_TOKEN_HEADER]: staffToken,
-				},
-				payload: { inn: "7707083893" },
-			});
-			assert.equal(httpRes.statusCode, 200);
+			for (const url of [
+				"/api/settings/v2/clinic-public-lookup",
+				"/api/imports/smart/clinic-public-lookup",
+			]) {
+				const httpRes = await app.inject({
+					method: "POST",
+					url,
+					headers: {
+						[CLINIC_TOKEN_HEADER]: clinicToken,
+						[STAFF_TOKEN_HEADER]: staffToken,
+					},
+					payload: { inn: "7707083893" },
+				});
+				assert.equal(httpRes.statusCode, 200, `${url} should succeed`);
+			}
 		} finally {
 			await app.close();
 		}

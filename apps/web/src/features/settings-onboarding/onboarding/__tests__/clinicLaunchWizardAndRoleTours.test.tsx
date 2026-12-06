@@ -2,7 +2,7 @@
  * clinicLaunchWizardAndRoleTours.test.tsx
  * DENTE Dental CRM — 6G comprehensive verification for Wave S2-B:
  * - Screen 0 AI prompt parser + POST /api/onboarding/v2/ai-preview + editable preview
- * - Step 1 INN lookup (POST /api/imports/smart/clinic-public-lookup) + timezone inference
+ * - Step 1 INN lookup (POST /api/settings/v2/clinic-public-lookup) + timezone inference
  * - Step 2 inline ruble->kopecks pricelist editing without kopeck leaks or 804н/043/у/1 клик slang
  * - ProgressiveSetupChecklistWidget role-based 0px hiding & sidebar/settings rendering
  * - RoleWelcomeSheet across all 12+ roles + sandbox activation
@@ -136,7 +136,7 @@ describe("Wave S2-B: ClinicLaunchWizard, Checklist, RoleWelcomeSheet & TrainingS
 		}
 	});
 
-	it("3. INN lookup calls POST /api/imports/smart/clinic-public-lookup and infers Russian timezones", async () => {
+	it("3. INN lookup calls POST /api/settings/v2/clinic-public-lookup and infers Russian timezones", async () => {
 		assert.equal(inferRussianTimezoneFromClinicRequisites("6316000001", ""), "Europe/Samara");
 		assert.equal(inferRussianTimezoneFromClinicRequisites("6670000001", ""), "Asia/Yekaterinburg");
 		assert.equal(inferRussianTimezoneFromClinicRequisites("2536000001", ""), "Asia/Vladivostok");
@@ -186,7 +186,7 @@ describe("Wave S2-B: ClinicLaunchWizard, Checklist, RoleWelcomeSheet & TrainingS
 
 		try {
 			const lookup = await lookupClinicByInnOrQueryV2({ inn: "6316000001" });
-			assert.equal(capturedUrl, "/api/imports/smart/clinic-public-lookup");
+			assert.equal(capturedUrl, "/api/settings/v2/clinic-public-lookup");
 			assert.equal(capturedMethod, "POST");
 			assert.equal(lookup.suggestions.length, 1);
 

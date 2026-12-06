@@ -4,13 +4,11 @@ import {
 	Dental4WindowsXmlParser,
 	IdentJsonParser,
 	InfodentCsvParser,
-	SmartImportEngine,
 	detectCsvDelimiter,
 	parseCsv,
-	importProgressManager,
 } from "./index.js";
 
-describe("Legacy MIS Import Parsers and SmartImportEngine", () => {
+describe("Legacy MIS Import Parsers", () => {
 	describe("Dental4WindowsXmlParser", () => {
 		it("detects D4W XML structure", () => {
 			const sample = `<?xml version="1.0" encoding="utf-8"?><Patients><Patient><ID>101</ID><LastName>Иванов</LastName><FirstName>Иван</FirstName></Patient></Patients>`;
@@ -123,56 +121,6 @@ describe("Legacy MIS Import Parsers and SmartImportEngine", () => {
 			assert.equal(res.rows[0]!["col1"], "val;1");
 			assert.equal(res.rows[0]!["col2"], 'hello "world"');
 			assert.equal(res.rows[0]!["col3"], "line1\nline2");
-		});
-	});
-
-	describe("SmartImportProgressManager (SSE Streaming)", () => {
-		it("tracks task events and notifies broadcast listeners", () => {
-			let receivedEvent: any = null;
-			const unsubscribe = (event: any) => {
-				receivedEvent = event;
-			};
-			importProgressManager.on("broadcast", unsubscribe);
-
-			importProgressManager.updateProgress({
-				taskId: "task-test-1",
-				phase: "parsing",
-				percent: 45,
-				processed: 450,
-				total: 1000,
-				message: "Разбор пациентов из выгрузки",
-			});
-
-			assert.ok(receivedEvent);
-			assert.equal(receivedEvent.taskId, "task-test-1");
-			assert.equal(receivedEvent.percent, 45);
-			assert.equal(receivedEvent.phase, "parsing");
-
-			const current = importProgressManager.getProgress("task-test-1");
-			assert.equal(current?.processed, 450);
-
-			importProgressManager.off("broadcast", unsubscribe);
-		});
-	});
-
-	describe("SmartImportEngine auto-detection", () => {
-		it("correctly identifies D4W XML input and produces canonical patients", () => {
-			const sample = `<?xml version="1.0"?><Dental4WindowsExport><Patients><Patient><ID>1</ID><LastName>Тестов</LastName><FirstName>Тест</FirstName></Patient></Patients></Dental4WindowsExport>`;
-			const detected = SmartImportEngine.detectAndParse(sample);
-			assert.equal(detected.format, "d4w_xml");
-			assert.equal(detected.patients.length, 1);
-			assert.equal(detected.patients[0]!.fullName, "Тестов Тест");
-		});
-
-		it("correctly identifies IDENT JSON input and produces canonical patients", () => {
-			const sample = JSON.stringify({
-				format: "IDENT_JSON",
-				patients: [{ id: "p1", name: "Тестовый Пациент", phone: "89001234567" }],
-			});
-			const detected = SmartImportEngine.detectAndParse(sample);
-			assert.equal(detected.format, "ident_json");
-			assert.equal(detected.patients.length, 1);
-			assert.equal(detected.patients[0]!.fullName, "Тестовый Пациент");
 		});
 	});
 });

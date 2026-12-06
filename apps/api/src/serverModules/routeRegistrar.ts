@@ -96,8 +96,6 @@ import { registerDoctorPreferencesRoutes } from "../routes/doctorPreferencesRout
 import { registerPayrollRoutes } from "../routes/payroll.js";
 import { registerStaffRoutes } from "../routes/staff.js";
 import { registerStaffChatRoutes } from "../routes/staffChat.js";
-import { registerClinicPublicLookupRoutes } from "../routes/clinicPublicLookupRoutes.js";
-import { registerSmartImportRoutes } from "../routes/smartImports.js";
 import { registerSpeechRoutes } from "../routes/speech.js";
 import { registerSpeechLiveRoutes } from "../routes/speechLive.js";
 import { registerSanpinRoutes } from "../routes/sanpin.js";
@@ -235,8 +233,6 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 	await registerStaffChatRoutes(app);
 	await registerSpeechRoutes(app);
 	await registerSpeechLiveRoutes(app);
-	await registerClinicPublicLookupRoutes(app);
-	await registerSmartImportRoutes(app);
 	await registerYandexCalendarRoutes(app);
 	await registerClinicWorkflowsRoutes(app);
 	await registerSyncRoutes(app);

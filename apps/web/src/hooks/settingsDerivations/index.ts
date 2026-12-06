@@ -38,7 +38,6 @@ export function useSettingsDerivations() {
 		dicomViewerWorkbenchManifest,
 		dicomWebEndpointUrl,
 		dicomWorkstationReadiness,
-		discoverMigrationSources,
 		documentIngestion,
 		hiddenTelegramOutboxItemCount,
 		imagingConnectorCards,
@@ -54,25 +53,13 @@ export function useSettingsDerivations() {
 		importSourceLabels,
 		importText,
 		ingestionTargetLabels,
-		isBrowserMigrationScanning,
-		isClinicPublicLookupLoading,
 		isDicomFirstFramePreviewing,
-		isMigrationAutopilotLoading,
-		isMigrationSourceDiscovering,
-		isMigrationSourceProbeLoading,
-		isMigrationSourceWorkupLoading,
-		isSmartImportLoading,
 		isTelegramLoading,
 		isTelegramSendingDue,
 		localBridgeReadiness,
 		localBridgeUsePlans,
 		localImagingFolderDraft,
 		localImagingOrganizer,
-		lookupClinicPublicProfile,
-		migrationAutopilot,
-		migrationSourceDiscovery,
-		migrationSourceProbe,
-		migrationSourceWorkup,
 		mprAxisDeg,
 		mprCrosshairEnabled,
 		mprLinkedPlanesEnabled,
@@ -83,14 +70,9 @@ export function useSettingsDerivations() {
 		newChairName,
 		newStaffName,
 		persistenceIntegrity,
-		pickBrowserMigrationSource,
-		planMigrationDiscoveryCandidate,
-		previewMigrationAutopilotSources,
-		probeMigrationDiscoveryCandidate,
 		recognitionJob,
 		recognitionPresets,
 		recognitionText,
-		runMigrationAutopilot,
 		selectCtPlanningImplant,
 		serviceCategoryLabels,
 		setCtPlanningActiveQuickActionId,
@@ -103,10 +85,7 @@ export function useSettingsDerivations() {
 		setMprSlabMm,
 		setMprSliceIndex,
 		setMprWindowPreset,
-		setSmartImportMode,
 		settingsTab,
-		smartImportPreview,
-		smartImportText,
 		speechRecordingRecovery,
 		telegramAdminSecretDraft,
 		telegramChatLinks,
@@ -132,8 +111,6 @@ export function useSettingsDerivations() {
 		visibleTelegramOutboxItems,
 		weekdayOptions,
 		browserContinuityChecks,
-		browserMigrationDiscovery,
-		addMigrationDiscoveryCandidateToSmartImport,
 	} = appLogic;
 
 	const schedule = deriveScheduleSettings({
@@ -269,15 +246,8 @@ export function useSettingsDerivations() {
 
 	const migration = deriveMigrationSettings({
 		dashboard,
-		smartImportText,
 		clinicProfileDraft,
-		migrationAutopilot,
-		migrationSourceDiscovery,
-		browserMigrationDiscovery,
-		migrationSourceWorkup,
-		migrationSourceProbe,
 		clinicPublicLookup,
-		smartImportPreview,
 		...(normalizedImportSourceLabels
 			? { importSourceLabels: normalizedImportSourceLabels }
 			: {}),
@@ -286,31 +256,6 @@ export function useSettingsDerivations() {
 		importIntake,
 		importPreview,
 		updateClinicProfileDraft,
-		setSmartImportMode: (mode: string) => {
-			if (
-				mode === "patients" ||
-				mode === "imaging" ||
-				mode === "auto" ||
-				mode === "mixed"
-			) {
-				setSmartImportMode(mode);
-			}
-		},
-		runMigrationAutopilot,
-		discoverMigrationSources,
-		pickBrowserMigrationSource,
-		planMigrationDiscoveryCandidate,
-		probeMigrationDiscoveryCandidate,
-		addMigrationDiscoveryCandidateToSmartImport,
-		lookupClinicPublicProfile,
-		previewMigrationAutopilotSources,
-		isMigrationSourceDiscovering,
-		isBrowserMigrationScanning,
-		isMigrationAutopilotLoading,
-		isMigrationSourceWorkupLoading,
-		isMigrationSourceProbeLoading,
-		isSmartImportLoading,
-		isClinicPublicLookupLoading,
 	});
 
 	return {
@@ -326,12 +271,6 @@ export function useSettingsDerivations() {
 		clinicLookupSuggestionApplySummary: migration.clinicLookupSuggestionApplySummary,
 		applyClinicLookupSuggestion: migration.applyClinicLookupSuggestion,
 		clinicProfileSaveButtonText: schedule.clinicProfileSaveButtonText,
-		typedMigrationAutopilot: migration.typedMigrationAutopilot,
-		typedMigrationSourceDiscovery: migration.typedMigrationSourceDiscovery,
-		activeMigrationDiscoveryForSettingsAutopilot:
-			migration.activeMigrationDiscoveryForSettingsAutopilot,
-		typedMigrationSourceWorkup: migration.typedMigrationSourceWorkup,
-		typedMigrationSourceProbe: migration.typedMigrationSourceProbe,
 		typedClinicPublicLookup: migration.typedClinicPublicLookup,
 		typedDicomFirstFramePreview: hardware.typedDicomFirstFramePreview,
 		typedDicomFirstFrameViewerState: hardware.typedDicomFirstFrameViewerState,
@@ -397,40 +336,11 @@ export function useSettingsDerivations() {
 			hardware.selectCtPlanningImplantFromSettings,
 		applyNearestMprClinicalPreset: hardware.applyNearestMprClinicalPreset,
 		handleMprKeyboardNavigation: hardware.handleMprKeyboardNavigation,
-		typedMigrationAutopilotSources: migration.typedMigrationAutopilotSources,
-		typedMigrationAutopilotClinicLookup:
-			migration.typedMigrationAutopilotClinicLookup,
-		typedMigrationAutopilotSteps: migration.typedMigrationAutopilotSteps,
-		typedMigrationOperatorLanes: migration.typedMigrationOperatorLanes,
-		typedMigrationHandoffChecklist: migration.typedMigrationHandoffChecklist,
-		migrationDryRunSummary: migration.migrationDryRunSummary,
-		migrationTriageItems: migration.migrationTriageItems,
-		typedMigrationDiscoveryCandidates: migration.typedMigrationDiscoveryCandidates,
-		typedMigrationWorkupReadinessIssues:
-			migration.typedMigrationWorkupReadinessIssues,
-		typedMigrationProbeReadinessIssues:
-			migration.typedMigrationProbeReadinessIssues,
 		typedClinicPublicLookupSuggestions:
 			migration.typedClinicPublicLookupSuggestions,
 		typedClinicPublicLookupTargets: migration.typedClinicPublicLookupTargets,
-		migrationOperatorScriptSteps: migration.migrationOperatorScriptSteps,
-		migrationPrimaryOperatorStep: migration.migrationPrimaryOperatorStep,
-		migrationPrimaryOperatorCandidate: migration.migrationPrimaryOperatorCandidate,
-		migrationCandidatePreviewReady: migration.migrationCandidatePreviewReady,
-		migrationCandidatePreviewHint: migration.migrationCandidatePreviewHint,
-		migrationPreviewableSourceCount: migration.migrationPreviewableSourceCount,
-		migrationPreAutopilotSourceCount: migration.migrationPreAutopilotSourceCount,
-		migrationKnownSourceCount: migration.migrationKnownSourceCount,
-		migrationHandoffReportReady: migration.migrationHandoffReportReady,
-		migrationPreviewReadyRows: migration.migrationPreviewReadyRows,
 		migrationClinicLookupFieldCount: migration.migrationClinicLookupFieldCount,
-		migrationSmartClinicFieldCount: migration.migrationSmartClinicFieldCount,
 		migrationClinicFieldsFound: migration.migrationClinicFieldsFound,
-		migrationProgressItems: migration.migrationProgressItems,
-		focusSmartImportWorkbench: migration.focusSmartImportWorkbench,
-		renderMigrationOperatorStepActions:
-			migration.renderMigrationOperatorStepActions,
-		renderMigrationTechnicalNotes: migration.renderMigrationTechnicalNotes,
 		typedClinicalRuleActionLabels: billing.typedClinicalRuleActionLabels,
 		typedClinicalRuleActions: billing.typedClinicalRuleActions,
 		typedClinicalRuleSeverityLabels: billing.typedClinicalRuleSeverityLabels,

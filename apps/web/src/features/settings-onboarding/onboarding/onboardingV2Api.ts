@@ -234,7 +234,7 @@ export async function lookupClinicByInnOrQueryV2(params: {
 }): Promise<ClinicPublicLookupResponse> {
 	const digits = params.inn ? params.inn.replace(/\D/g, "") : "";
 	const trimmedName = params.clinicName?.trim() || "";
-	const response = await fetch("/api/imports/smart/clinic-public-lookup", {
+	const response = await fetch("/api/settings/v2/clinic-public-lookup", {
 		method: "POST",
 		headers: denteClinicalMutationHeaders({
 			"Content-Type": "application/json",

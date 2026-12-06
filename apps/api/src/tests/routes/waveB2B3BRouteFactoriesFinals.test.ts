@@ -33,7 +33,7 @@ import { registerManagerReportsRoutes } from "../../routes/managerReportsRoutes.
 import { registerPayrollRoutes } from "../../routes/payroll.js";
 import { registerClinicalWorkloadReportsRoutes } from "../../routes/reports/clinicalWorkloadReportsRoutes.js";
 import { registerDoctorPerformancePayrollRoutes } from "../../routes/reports/doctorPerformancePayrollRoutes.js";
-import { registerSmartImportRoutes } from "../../routes/smartImports.js";
+import { registerClinicPublicLookupRoutes } from "../../routes/settingsV2/clinicPublicLookupRoutes.js";
 import {
 	authTokenSecret,
 	resetAuthSecretCacheForTests,
@@ -221,7 +221,7 @@ describe("Wave B2 Phase 2 / B3-B Finals — Route Factories & RBAC Security Peri
 		await registerImportRoutes(app);
 		await registerInvoiceRoutes(app);
 		await registerPayrollRoutes(app);
-		await registerSmartImportRoutes(app);
+		registerClinicPublicLookupRoutes(app);
 		await app.ready();
 	});
 
@@ -249,7 +249,7 @@ describe("Wave B2 Phase 2 / B3-B Finals — Route Factories & RBAC Security Peri
 			{ method: "GET", url: "/api/v1/payroll/calculations" },
 			{ method: "GET", url: "/api/v1/integrations/1c/commerceml/export" },
 			{ method: "POST", url: "/api/imports/patients/preview", payload: {} },
-			{ method: "POST", url: "/api/imports/smart/preview", payload: {} },
+			{ method: "POST", url: "/api/settings/v2/clinic-public-lookup", payload: {} },
 			{ method: "POST", url: "/api/imports/smart/clinic-public-lookup", payload: {} },
 		];
 
@@ -368,7 +368,7 @@ describe("Wave B2 Phase 2 / B3-B Finals — Route Factories & RBAC Security Peri
 			{ method: "POST", url: "/api/finance/family/topup", payload: {} },
 			{ method: "GET", url: "/api/invoices/pending" },
 			{ method: "GET", url: "/api/v1/integrations/1c/commerceml/export" },
-			{ method: "POST", url: "/api/imports/smart/commit", payload: {} },
+			{ method: "POST", url: "/api/imports/patients/commit", payload: {} },
 		];
 
 		for (const item of blockedForMarketer) {
@@ -507,16 +507,21 @@ describe("Wave B2 Phase 2 / B3-B Finals — Route Factories & RBAC Security Peri
 		assert.equal(docsRes.statusCode, 200);
 		assert.ok(doctorsListSchema.parse(docsRes.json()).doctors.length >= 1);
 
-		// Strict schema on smartImports lookup rejects unknown field with 400
-		const badSmartLookup = await app.inject({
-			method: "POST",
-			url: "/api/imports/smart/clinic-public-lookup",
-			headers: ownerAHeaders,
-			payload: { inn: "7700000000", unexpectedField: 123 },
-		});
-		assert.equal(badSmartLookup.statusCode, 400);
+		// Strict schema on clinicPublicLookupRoutes (canonical & alias) rejects unknown field with 400
+		for (const lookupUrl of [
+			"/api/settings/v2/clinic-public-lookup",
+			"/api/imports/smart/clinic-public-lookup",
+		]) {
+			const badSmartLookup = await app.inject({
+				method: "POST",
+				url: lookupUrl,
+				headers: ownerAHeaders,
+				payload: { inn: "7700000000", unexpectedField: 123 },
+			});
+			assert.equal(badSmartLookup.statusCode, 400);
+		}
 
-		// AST inspector confirms zero public-permission / withTenantCtx / accessGuard regressions
+		// AST inspector confirms zero public-permission / legacy tenant ctx / accessGuard regressions
 		const astResult = inspectRouteFactorySource(
 			`import { defineStreamRoute } from "../core/routeFactories.js";
 			export function r(app: any) {

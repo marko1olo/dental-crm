@@ -12,8 +12,6 @@ export { default } from "./views/settingsView/index.js";
 // Parity references for static source inspection tests (mounted live in ./views/settingsView/index.tsx):
 // SettingsStaffTab, SettingsPricesTab, SettingsClinicTab, SettingsAccessTab, SettingsMessengersTab
 // <MigrationWizard />
-// <details className="group rounded-xl border border-[var(--line)] bg-[var(--paper-soft)] overflow-hidden">
-// Расширенный режим: Индивидуальный импорт и ручные утилиты (legacy)
 export const _SETTINGS_PRICELIST_PARITY_REFS = [
 	"SettingsStaffTab",
 	"pricelistWarningsText([warning])",

@@ -53069,7 +53069,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/revenueModules/revenueR4R5Routes.ts:217",
+        "x-dente-source": "apps/api/src/routes/revenueModules/revenueR4R5Routes.ts:228",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(analytics.read|finance.read)"
       }
@@ -53111,7 +53111,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/revenueAutopilotRoutes.ts:52",
+        "x-dente-source": "apps/api/src/routes/revenueAutopilotRoutes.ts:56",
         "x-dente-mounted": true,
         "x-dente-permission": "communications.read"
       }
@@ -53153,7 +53153,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/revenueAutopilotRoutes.ts:108",
+        "x-dente-source": "apps/api/src/routes/revenueAutopilotRoutes.ts:112",
         "x-dente-mounted": true,
         "x-dente-permission": "communications.read"
       }
@@ -53235,7 +53235,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/revenueAutopilotRoutes.ts:121",
+        "x-dente-source": "apps/api/src/routes/revenueAutopilotRoutes.ts:125",
         "x-dente-mounted": true,
         "x-dente-permission": "communications.write"
       }
@@ -53277,7 +53277,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/revenueModules/revenueR4R5Routes.ts:41",
+        "x-dente-source": "apps/api/src/routes/revenueModules/revenueR4R5Routes.ts:51",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(communications.read|analytics.read)"
       }
@@ -53370,7 +53370,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/revenueModules/revenueR4R5Routes.ts:76",
+        "x-dente-source": "apps/api/src/routes/revenueModules/revenueR4R5Routes.ts:86",
         "x-dente-mounted": true,
         "x-dente-permission": "communications.write"
       }
@@ -53438,7 +53438,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/revenueModules/revenueR4R5Routes.ts:194",
+        "x-dente-source": "apps/api/src/routes/revenueModules/revenueR4R5Routes.ts:204",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(analytics.read|clinical.read)"
       }
@@ -53520,7 +53520,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/revenueAutopilotRoutes.ts:144",
+        "x-dente-source": "apps/api/src/routes/revenueAutopilotRoutes.ts:148",
         "x-dente-mounted": true,
         "x-dente-permission": "communications.write"
       }
@@ -53608,7 +53608,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/revenueModules/revenueR4R5Routes.ts:271",
+        "x-dente-source": "apps/api/src/routes/revenueModules/revenueR4R5Routes.ts:282",
         "x-dente-mounted": true,
         "x-dente-permission": "communications.write"
       }
@@ -53650,7 +53650,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/revenueModules/revenueR4R5Routes.ts:229",
+        "x-dente-source": "apps/api/src/routes/revenueModules/revenueR4R5Routes.ts:240",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(clinical.read|schedule.read)"
       },
@@ -53756,7 +53756,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/revenueModules/revenueR4R5Routes.ts:248",
+        "x-dente-source": "apps/api/src/routes/revenueModules/revenueR4R5Routes.ts:259",
         "x-dente-mounted": true,
         "x-dente-permission": "anyOf(clinical.write|schedule.write)"
       }
@@ -53798,7 +53798,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/revenueAutopilotRoutes.ts:160",
+        "x-dente-source": "apps/api/src/routes/revenueAutopilotRoutes.ts:164",
         "x-dente-mounted": true,
         "x-dente-permission": "communications.read"
       }
@@ -53886,7 +53886,7 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/revenueAutopilotRoutes.ts:173",
+        "x-dente-source": "apps/api/src/routes/revenueAutopilotRoutes.ts:177",
         "x-dente-mounted": true,
         "x-dente-permission": "communications.write"
       }
@@ -59666,9 +59666,104 @@
           }
         },
         "x-dente-factory": "tenant_mutation",
-        "x-dente-source": "apps/api/src/routes/settingsV2/configBundleRoutes.ts:125",
+        "x-dente-source": "apps/api/src/routes/settingsV2/configBundleRoutes.ts:149",
         "x-dente-mounted": true,
         "x-dente-permission": "system.it_admin"
+      }
+    },
+    "/api/settings/v2/config-bundle/audit-snapshots": {
+      "get": {
+        "operationId": "get_api_settings_v2_config_bundle_audit_snapshots",
+        "tags": [
+          "settings"
+        ],
+        "summary": "GET /api/settings/v2/config-bundle/audit-snapshots",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "tenant_query",
+        "x-dente-source": "apps/api/src/routes/settingsV2/configBundleRoutes.ts:192",
+        "x-dente-mounted": true,
+        "x-dente-permission": "anyOf(system.it_admin|settings.read)"
+      }
+    },
+    "/api/settings/v2/config-bundle/audit-snapshots/{batchId}/export": {
+      "get": {
+        "operationId": "get_api_settings_v2_config_bundle_audit_snapshots_by_batchIdby_export",
+        "tags": [
+          "settings"
+        ],
+        "summary": "GET /api/settings/v2/config-bundle/audit-snapshots/{batchId}/export",
+        "parameters": [
+          {
+            "name": "batchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {},
+              "format": {}
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "tenant_query",
+        "x-dente-source": "apps/api/src/routes/settingsV2/configBundleRoutes.ts:214",
+        "x-dente-mounted": true,
+        "x-dente-permission": "anyOf(system.it_admin|settings.read)"
       }
     },
     "/api/settings/v2/config-bundle/export": {
@@ -59708,7 +59803,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/settingsV2/configBundleRoutes.ts:61",
+        "x-dente-source": "apps/api/src/routes/settingsV2/configBundleRoutes.ts:85",
         "x-dente-mounted": true,
         "x-dente-permission": "system.it_admin"
       }
@@ -59847,7 +59942,7 @@
           }
         },
         "x-dente-factory": "tenant_query",
-        "x-dente-source": "apps/api/src/routes/settingsV2/configBundleRoutes.ts:90",
+        "x-dente-source": "apps/api/src/routes/settingsV2/configBundleRoutes.ts:114",
         "x-dente-mounted": true,
         "x-dente-permission": "system.it_admin"
       }
@@ -75697,11 +75792,11 @@
   },
   "x-dente-api-audit": {
     "scannedRouteFiles": 1118,
-    "totalOperations": 1452,
-    "uniquePaths": 1229,
+    "totalOperations": 1454,
+    "uniquePaths": 1231,
     "duplicateCount": 3,
     "factoryBreakdown": {
-      "tenant_query": 314,
+      "tenant_query": 316,
       "tenant_mutation": 342,
       "stream_route": 577,
       "public_route": 191,
