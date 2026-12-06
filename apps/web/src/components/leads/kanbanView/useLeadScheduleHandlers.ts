@@ -10,6 +10,7 @@ import type {
 	Lead,
 } from "../../../store/leadsStore";
 import { showToast } from "../../GlobalToast";
+import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
 import {
 	type BookableChair,
 	type BookableDoctor,
@@ -89,18 +90,16 @@ export function useLeadScheduleHandlers(opts: ScheduleHandlersOptions) {
 			showToast(successMsg, "success");
 			await opts.fetchLeads();
 
-			const createdPatient = res?.patient as
-				| { id?: string; fullName?: string; phone?: string }
-				| undefined;
+			const pat = isPlainRecord(res?.patient) ? res.patient : null;
 			opts.navigateToScheduleWithBooking({
 				patientId:
-					createdPatient?.id || targetLead?.existingPatient?.id || null,
+					readOptionalStringProp(pat, "id") || targetLead?.existingPatient?.id || null,
 				patientName:
-					createdPatient?.fullName ||
+					readOptionalStringProp(pat, "fullName") ||
 					targetLead?.existingPatient?.fullName ||
 					targetLead?.name ||
 					null,
-				patientPhone: createdPatient?.phone || targetLead?.phone || null,
+				patientPhone: readOptionalStringProp(pat, "phone") || targetLead?.phone || null,
 				dateKey: targetDate,
 				reason: quickReason,
 				doctorUserId: doctorIdToBook || null,

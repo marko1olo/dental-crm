@@ -9,6 +9,7 @@ import type {
 	Lead,
 } from "../../../store/leadsStore";
 import { usePatientStore } from "../../../store/patientStore";
+import { readOptionalStringProp } from "../../../utils/typeGuards";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
 import type { LeadConvertSubmitOptions } from "../LeadConvertModal";
@@ -47,15 +48,8 @@ export async function submitPatientOnlyConversion(params: PatientOnlyConvertPara
 		params.setIsConvertOpen(false);
 		params.setConvertingLeadId(null);
 		await params.fetchLeads();
-		const rawPatient = res?.patient;
-		const createdPatient =
-			rawPatient &&
-			typeof rawPatient === "object" &&
-			"id" in rawPatient &&
-			typeof (rawPatient as { id: unknown }).id === "string"
-				? (rawPatient as { id: string })
-				: undefined;
-		if (createdPatient?.id) usePatientStore.getState().setSelectedPatientId(createdPatient.id);
+		const createdPatientId = readOptionalStringProp(res?.patient, "id");
+		if (createdPatientId) usePatientStore.getState().setSelectedPatientId(createdPatientId);
 	} catch (err: unknown) {
 		logger.error(err);
 		showToast(

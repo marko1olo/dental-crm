@@ -236,7 +236,10 @@ export function renderInformedConsent1051nHtml(
 
 	const doctorName = payload.attendingDoctorFullName || payload.doctorFullName || "Врач-стоматолог";
 	const doctorSpecialty = payload.attendingDoctorSpecialty || payload.doctorSpecialty || "Врач-стоматолог";
-	const tz = (payload as { clinicTimezone?: string }).clinicTimezone || "Europe/Moscow";
+	const tz =
+		"clinicTimezone" in payload && typeof payload.clinicTimezone === "string" && payload.clinicTimezone
+			? payload.clinicTimezone
+			: "Europe/Moscow";
 	const consentDate =
 		payload.consentDate ||
 		new Intl.DateTimeFormat("sv-SE", { timeZone: tz }).format(new Date());

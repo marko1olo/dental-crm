@@ -53,20 +53,23 @@ export const LeadMobileSheetClinicalCard: React.FC<
 					</span>
 				</div>
 
-				{lead.existingPatient && (
-					<div
-						onClick={() => onOpenPatientCard?.(lead.existingPatient!.id)}
-						className="flex items-center justify-between p-2.5 rounded-[10px] bg-[var(--teal-soft)] border border-[var(--teal)] text-[var(--teal-dark,var(--teal))] cursor-pointer active:opacity-80 transition-opacity"
-					>
-						<div className="flex items-center gap-2 min-w-0">
-							<UserCheck size={16} className="shrink-0" />
-							<span className="text-[13px] font-semibold truncate">
-								Постоянный пациент: {lead.existingPatient.fullName}
-							</span>
+				{lead.existingPatient && (() => {
+					const existingPat = lead.existingPatient;
+					return (
+						<div
+							onClick={() => onOpenPatientCard?.(existingPat.id)}
+							className="flex items-center justify-between p-2.5 rounded-[10px] bg-[var(--teal-soft)] border border-[var(--teal)] text-[var(--teal-dark,var(--teal))] cursor-pointer active:opacity-80 transition-opacity"
+						>
+							<div className="flex items-center gap-2 min-w-0">
+								<UserCheck size={16} className="shrink-0" />
+								<span className="text-[13px] font-semibold truncate">
+									Постоянный пациент: {existingPat.fullName}
+								</span>
+							</div>
+							<span className="text-[12px] underline shrink-0">В карту →</span>
 						</div>
-						<span className="text-[12px] underline shrink-0">В карту →</span>
-					</div>
-				)}
+					);
+				})()}
 			</div>
 
 			<div className="rounded-[16px] bg-[var(--paper-soft)] border border-[var(--line)] p-3.5 space-y-2.5">

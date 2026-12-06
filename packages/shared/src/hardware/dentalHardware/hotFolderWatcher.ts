@@ -38,7 +38,8 @@ export function parseHotFolderFilenameMetadata(
 		patientId = matchPatient[1];
 	}
 
-	const ext = safeName.includes(".") ? `.${safeName.split(".").pop()!.toLowerCase()}` : "";
+	const lastDotIdx = safeName.lastIndexOf(".");
+	const ext = lastDotIdx !== -1 ? safeName.slice(lastDotIdx).toLowerCase() : "";
 	const isDicom = [".dcm", ".dicom", ".ima"].includes(ext);
 	const isMesh = [".stl", ".ply", ".obj"].includes(ext);
 	const isDoc = [".pdf", ".tif", ".tiff"].includes(ext);

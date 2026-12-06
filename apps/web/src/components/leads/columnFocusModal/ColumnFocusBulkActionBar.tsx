@@ -5,7 +5,8 @@
 
 import { ArrowRight, Download, X } from "lucide-react";
 import React from "react";
-import type { LeadStatus } from "../../../store/leadsStore";
+import { LEAD_STATUS_VALUES } from "../../../store/leadsStore";
+import { isStringUnionValue } from "../../../utils/typeGuards";
 import { ColumnFocusBatchDoctorAssign } from "./ColumnFocusBatchDoctorAssign";
 import type { ColumnFocusBulkActionBarProps } from "./filterTypes";
 import { DenteButton } from "../../ui/DenteButton";
@@ -65,8 +66,9 @@ export const ColumnFocusBulkActionBar: React.FC<
 
 				<select
 					onChange={(e) => {
-						if (e.target.value) {
-							onBatchMoveToStage(e.target.value as LeadStatus);
+						const val = e.target.value;
+						if (isStringUnionValue(val, LEAD_STATUS_VALUES)) {
+							onBatchMoveToStage(val);
 							e.target.value = "";
 						}
 					}}

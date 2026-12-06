@@ -17,11 +17,21 @@ export function getDefaultChannelSpendMap(): Record<
 	CanonicalMarketingChannelKey,
 	number
 > {
-	const map = {} as Record<CanonicalMarketingChannelKey, number>;
-	for (const ch of MARKETING_CHANNELS) {
-		map[ch.key] = ch.defaultSpendRub;
-	}
-	return map;
+	const findSpend = (key: CanonicalMarketingChannelKey): number =>
+		MARKETING_CHANNELS.find((c) => c.key === key)?.defaultSpendRub ?? 0;
+	return {
+		yandex_direct: findSpend("yandex_direct"),
+		gis_2: findSpend("gis_2"),
+		prodoctorov: findSpend("prodoctorov"),
+		napopravku: findSpend("napopravku"),
+		site_seo: findSpend("site_seo"),
+		recommendations: findSpend("recommendations"),
+		social_media: findSpend("social_media"),
+		avito: findSpend("avito"),
+		yandex_maps: findSpend("yandex_maps"),
+		max: findSpend("max"),
+		other: findSpend("other"),
+	};
 }
 
 /**

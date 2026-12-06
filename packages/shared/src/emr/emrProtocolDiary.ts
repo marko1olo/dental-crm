@@ -18,6 +18,7 @@ import {
 
 export type { FdiToothRecord, ToothSurface, ToothClinicalStatusCode, SoapVisitDiary, FullForm043uPayload };
 import {
+	statutoryAnestheticDrugSchema,
 	type ClinicalProtocolTemplate,
 	type ClinicalSpecialtyKind,
 	type StatutoryAnestheticDrug,
@@ -197,7 +198,10 @@ export function synthesizeClinicalDiary(request: ClinicalDiarySynthesisRequest):
 	// 4. Формирование раздела P (Procedure Protocol)
 	const anesth = request.customAnesthesia || template.anesthesiaDefault;
 	const anesthDrugKey = anesth.drug || template.anesthesiaDefault.drug;
-	const anesthDrugInfo = statutoryAnestheticDrugLabels[anesthDrugKey as StatutoryAnestheticDrug] || statutoryAnestheticDrugLabels.septanest_1_100000;
+	const parsedAnesthDrug = statutoryAnestheticDrugSchema.safeParse(anesthDrugKey);
+	const anesthDrugInfo = parsedAnesthDrug.success
+		? statutoryAnestheticDrugLabels[parsedAnesthDrug.data]
+		: statutoryAnestheticDrugLabels.septanest_1_100000;
 	const anesthCarpules = anesth.doseCarpules || template.anesthesiaDefault.doseCarpules;
 	const anesthMl = anesth.doseMl || Number((anesthCarpules * anesthDrugInfo.carpuleVolumeMl).toFixed(1));
 	const anesthTechnique = anesth.technique || template.anesthesiaDefault.technique;
@@ -281,7 +285,7 @@ export function synthesizeDiariesFromOdontogram(
 
 	for (const tooth of validTeeth) {
 		let icdCode = "K02.1";
-		const status = tooth.statusCode as ToothClinicalStatusCode;
+		const status: string = tooth.statusCode;
 
 		// Пропускаем интактные и удаленные зубы
 		if (status === "healthy" || status === "extracted_absent" || status === "implant") {

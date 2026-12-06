@@ -284,7 +284,8 @@ export function downsampleVolumeData(
 			let maxHU = -32768;
 			const count = Math.min(srcData.length, srcDim.width * srcDim.height * srcDim.depth);
 			for (let i = 0; i < count; i++) {
-				const v = srcData[i]!;
+				const v = srcData[i];
+				if (v === undefined) continue;
 				if (v < minHU) minHU = v;
 				if (v > maxHU) maxHU = v;
 			}
@@ -347,7 +348,8 @@ export function downsampleVolumeData(
 		let maxHU = -32768;
 		const count = Math.min(srcData.length, srcDim.width * srcDim.height * srcDim.depth);
 		for (let i = 0; i < count; i++) {
-			const v = srcData[i]!;
+			const v = srcData[i];
+			if (v === undefined) continue;
 			if (v < minHU) minHU = v;
 			if (v > maxHU) maxHU = v;
 		}

@@ -56,7 +56,7 @@ export function LeadsKanbanView() {
 			setSearchQuery={c.v.setSearchQuery}
 			sourceFilter={c.v.sourceFilter}
 			setSourceFilter={c.v.setSourceFilter}
-			uniqueSources={c.v.uniqueSources as string[]}
+			uniqueSources={c.v.uniqueSources.filter((s): s is string => typeof s === "string")}
 			viewMode={c.v.viewMode}
 			setViewMode={c.v.setViewMode}
 			secondaryLeadsCount={c.v.secondaryLeadsCount}

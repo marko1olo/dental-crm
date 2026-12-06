@@ -15,20 +15,23 @@ export interface Point3D {
 
 export type VoxelSpacingInput = VoxelSpacing3D | readonly [number, number, number];
 
+function isVoxelSpacingTuple(input: VoxelSpacingInput): input is readonly [number, number, number] {
+	return Array.isArray(input);
+}
+
 export function normalizeVoxelSpacing(input: VoxelSpacingInput): VoxelSpacing3D {
-	if (Array.isArray(input)) {
-		const arr = input as readonly [number, number, number];
+	if (isVoxelSpacingTuple(input)) {
+		const [x, y, z] = input;
 		return {
-			x: Math.max(1e-4, arr[0] ?? 0.2),
-			y: Math.max(1e-4, arr[1] ?? 0.2),
-			z: Math.max(1e-4, arr[2] ?? 0.5),
+			x: Math.max(1e-4, x ?? 0.2),
+			y: Math.max(1e-4, y ?? 0.2),
+			z: Math.max(1e-4, z ?? 0.5),
 		};
 	}
-	const obj = input as VoxelSpacing3D;
 	return {
-		x: Math.max(1e-4, obj.x || 0.2),
-		y: Math.max(1e-4, obj.y || 0.2),
-		z: Math.max(1e-4, obj.z || 0.5),
+		x: Math.max(1e-4, input.x || 0.2),
+		y: Math.max(1e-4, input.y || 0.2),
+		z: Math.max(1e-4, input.z || 0.5),
 	};
 }
 
@@ -139,9 +142,20 @@ export function measureDistanceToMandibularNerve(
 		};
 	}
 
+	const firstPt = nerveTrajectoryPoints[0];
+	if (!firstPt) {
+		return {
+			distanceMm: 99.9,
+			safetyZone: "safe",
+			isSafe: true,
+			clinicalAdvice: "Траектория нижнечелюстного канала не размечена.",
+			closestNervePoint: implantApex,
+			voxelSpacing: sp,
+		};
+	}
+
 	if (nerveTrajectoryPoints.length === 1) {
-		const singlePt = nerveTrajectoryPoints[0]!;
-		const dist = measure3DDistanceMm(implantApex, singlePt, sp);
+		const dist = measure3DDistanceMm(implantApex, firstPt, sp);
 		const safetyZone = dist >= 2.0 ? "safe" : dist >= 1.0 ? "warning" : "danger";
 		const isSafe = safetyZone === "safe";
 
@@ -156,17 +170,18 @@ export function measureDistanceToMandibularNerve(
 			safetyZone,
 			isSafe,
 			clinicalAdvice,
-			closestNervePoint: singlePt,
+			closestNervePoint: firstPt,
 			voxelSpacing: sp,
 		};
 	}
 
 	let minDistance = Infinity;
-	let bestClosestPoint: Point3D = nerveTrajectoryPoints[0]!;
+	let bestClosestPoint: Point3D = firstPt;
 
 	for (let i = 0; i < nerveTrajectoryPoints.length - 1; i++) {
-		const pA = nerveTrajectoryPoints[i]!;
-		const pB = nerveTrajectoryPoints[i + 1]!;
+		const pA = nerveTrajectoryPoints[i];
+		const pB = nerveTrajectoryPoints[i + 1];
+		if (!pA || !pB) continue;
 		const result = distancePointToSegment3DMm(implantApex, pA, pB, sp);
 		if (result.distanceMm < minDistance) {
 			minDistance = result.distanceMm;
@@ -542,10 +557,11 @@ export function interpolateNerveSpline3D(
 	const spline: Point3D[] = [];
 
 	for (let i = 0; i < n - 1; i++) {
-		const p0 = i > 0 ? pts[i - 1]! : pts[i]!;
-		const p1 = pts[i]!;
-		const p2 = pts[i + 1]!;
-		const p3 = i < n - 2 ? pts[i + 2]! : p2;
+		const p1 = pts[i];
+		const p2 = pts[i + 1];
+		if (!p1 || !p2) continue;
+		const p0 = (i > 0 ? pts[i - 1] : p1) ?? p1;
+		const p3 = (i < n - 2 ? pts[i + 2] : p2) ?? p2;
 
 		for (let step = 0; step < subdivisionsPerSegment; step++) {
 			const t = step / subdivisionsPerSegment;
@@ -581,12 +597,14 @@ export function interpolateNerveSpline3D(
 		}
 	}
 
-	const last = pts[n - 1]!;
-	spline.push({
-		x: Number(last.x.toFixed(3)),
-		y: Number(last.y.toFixed(3)),
-		z: Number(last.z.toFixed(3)),
-	});
+	const last = pts[n - 1];
+	if (last) {
+		spline.push({
+			x: Number(last.x.toFixed(3)),
+			y: Number(last.y.toFixed(3)),
+			z: Number(last.z.toFixed(3)),
+		});
+	}
 	return spline;
 }
 
@@ -600,7 +618,11 @@ export function calculateNerveTrajectoryLength3DMm(
 	if (points.length < 2) return 0;
 	let totalMm = 0;
 	for (let i = 0; i < points.length - 1; i++) {
-		totalMm += measure3DDistanceMm(points[i]!, points[i + 1]!, voxelSpacing);
+		const pA = points[i];
+		const pB = points[i + 1];
+		if (pA && pB) {
+			totalMm += measure3DDistanceMm(pA, pB, voxelSpacing);
+		}
 	}
 	return Number(totalMm.toFixed(2));
 }

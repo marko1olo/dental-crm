@@ -5,7 +5,8 @@
 
 import { ArrowRight, Check } from "lucide-react";
 import React from "react";
-import type { Lead } from "../../../store/leadsStore";
+import { LEAD_STATUS_VALUES, type Lead } from "../../../store/leadsStore";
+import { isStringUnionValue } from "../../../utils/typeGuards";
 import { NEXT_STAGE_MAP } from "../leadsKanbanConstants";
 import { DenteButton } from "../../ui/DenteButton";
 
@@ -53,13 +54,14 @@ export const LeadCardStageSelect: React.FC<LeadCardStageSelectProps> = ({
 				value={currentSelectValue}
 				onClick={(e) => e.stopPropagation()}
 				onChange={(e) => {
-					const nextVal = e.target.value as Lead["status"];
-					if (nextVal === "trash") {
-						onStatusChange(e, lead.id, nextVal, {
+					const val = e.target.value;
+					if (!isStringUnionValue(val, LEAD_STATUS_VALUES)) return;
+					if (val === "trash") {
+						onStatusChange(e, lead.id, val, {
 							dropReason: lead.dropReason || "Отказ / Неактуально",
 						});
 					} else {
-						onStatusChange(e, lead.id, nextVal);
+						onStatusChange(e, lead.id, val);
 					}
 				}}
 				className="h-8 min-h-[32px] text-[12px] font-medium px-2 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-[var(--ink)] cursor-pointer outline-none flex-1 min-w-0 hover:border-[var(--line-strong,var(--line))]"

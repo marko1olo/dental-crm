@@ -26,6 +26,7 @@ import {
 	parseKopecks,
 	splitKopecks,
 	sumKopecks,
+	toExactKopecks,
 	formatKopecksRu,
 	kopecksToRubles,
 } from "../money.js";
@@ -360,7 +361,7 @@ export function validatePlanToInvoice(
 			isExcessiveDiscount;
 
 		const currentCatalogPrice: Kopecks = catalogItem ? catalogItem.basePriceKopecks : 0;
-		const deltaKopecks = (currentCatalogPrice - planUnitPrice) as Kopecks;
+		const deltaKopecks = toExactKopecks(currentCatalogPrice - planUnitPrice);
 		const deltaPercent = planUnitPrice > 0 ? Number(((deltaKopecks / planUnitPrice) * 100).toFixed(1)) : 0;
 
 		// Определение типа расхождения
@@ -433,7 +434,7 @@ export function validatePlanToInvoice(
 		} else if (deltaKopecks < 0) {
 			discrepancyType = "PRICE_DECREASED";
 			severity = "OK";
-			statusDesc = `Услуга стала дешевле по акции/прайсу на ${formatKopecksRu(Math.abs(deltaKopecks) as Kopecks)}`;
+			statusDesc = `Услуга стала дешевле по акции/прайсу на ${formatKopecksRu(toExactKopecks(Math.abs(deltaKopecks)))}`;
 			suggestedResolution = "UPDATE_TO_CURRENT_PRICE";
 			decreasedItemsCount++;
 		} else {
@@ -452,12 +453,12 @@ export function validatePlanToInvoice(
 		if (selectedResolution === "LOCK_ORIGINAL_PRICE") {
 			effectiveUnitPrice = planUnitPrice;
 			if (currentCatalogPrice > planUnitPrice) {
-				clinicAbsorption = multiplyKopecks((currentCatalogPrice - planUnitPrice) as Kopecks, qty);
+				clinicAbsorption = multiplyKopecks(toExactKopecks(currentCatalogPrice - planUnitPrice), qty);
 			}
 		} else if (selectedResolution === "UPDATE_TO_CURRENT_PRICE") {
 			effectiveUnitPrice = currentCatalogPrice > 0 ? currentCatalogPrice : planUnitPrice;
 			if (effectiveUnitPrice > planUnitPrice) {
-				patientSurcharge = multiplyKopecks((effectiveUnitPrice - planUnitPrice) as Kopecks, qty);
+				patientSurcharge = multiplyKopecks(toExactKopecks(effectiveUnitPrice - planUnitPrice), qty);
 				if (isPriceLocked) {
 					// Повышение твердой сметы договора (ст. 709 ГК РФ, ст. 33 ЗоЗПП):
 					// Твердая смета не может изменяться клиникой в одностороннем порядке.

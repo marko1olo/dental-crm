@@ -464,11 +464,11 @@ export function formatClinicExpensesAndChairCostA4Report(
 	if (params.categoryTotalsKopecks) {
 		lines.push("");
 		lines.push("   Детализация расходов по статьям:");
-		const categories = Object.keys(params.categoryTotalsKopecks) as ExpenseCategory[];
-		for (const cat of categories) {
-			const amount = params.categoryTotalsKopecks[cat] ?? 0;
+		for (const [cat, rawAmount] of Object.entries(params.categoryTotalsKopecks)) {
+			const amount = rawAmount ?? 0;
 			if (amount > 0) {
-				const label = EXPENSE_CATEGORY_LABELS_RU[cat] ?? cat;
+				const parsedCat = expenseCategorySchema.safeParse(cat);
+				const label = parsedCat.success ? EXPENSE_CATEGORY_LABELS_RU[parsedCat.data] : cat;
 				lines.push(`   - ${label}: ${formatKopecksRu(amount)}`);
 			}
 		}

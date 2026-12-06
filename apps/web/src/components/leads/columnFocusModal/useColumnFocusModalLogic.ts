@@ -73,9 +73,7 @@ export function useColumnFocusModalLogic(props: ExpandedColumnFocusModalProps) {
 		toggleSelectAll,
 	} = useColumnFocusSelection(displayLeads);
 
-	const nextStageInfo: NextStageInfo | undefined = NEXT_STAGE_MAP[column.id] as
-		| NextStageInfo
-		| undefined;
+	const nextStageInfo: NextStageInfo | undefined = NEXT_STAGE_MAP[column.id];
 	const batch = useColumnFocusBatchActions({
 		selectedLeadIds,
 		setSelectedLeadIds,

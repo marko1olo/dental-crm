@@ -399,21 +399,29 @@ export function groupFilesIntoScanSessions(
 					: undefined,
 			preparationLods:
 				dieFiles.length > 0
-					? dieFiles
-							.filter((d) => d.toothFdi !== undefined)
-							.map((d) => ({
-								toothFdi: d.toothFdi as number,
-								lod0MasterUrl: d.url ?? d.fileName,
-							}))
+					? dieFiles.flatMap((d) =>
+							d.toothFdi !== undefined
+								? [
+										{
+											toothFdi: d.toothFdi,
+											lod0MasterUrl: d.url ?? d.fileName,
+										},
+								  ]
+								: [],
+					  )
 					: undefined,
 			scanbodyLods:
 				scanbodyFiles.length > 0
-					? scanbodyFiles
-							.filter((s) => s.toothFdi !== undefined)
-							.map((s) => ({
-								toothFdi: s.toothFdi as number,
-								lod0MasterUrl: s.url ?? s.fileName,
-							}))
+					? scanbodyFiles.flatMap((s) =>
+							s.toothFdi !== undefined
+								? [
+										{
+											toothFdi: s.toothFdi,
+											lod0MasterUrl: s.url ?? s.fileName,
+										},
+								  ]
+								: [],
+					  )
 					: undefined,
 			preOpJawLods: preOpFile
 				? {

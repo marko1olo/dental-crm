@@ -23,9 +23,9 @@ import type {
 // 1. CANONICAL REGISTRY: 8 ORTHODONTIC ANGLES
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const ORTHODONTIC_8_ANGLES: readonly OrthodonticAngleDefinition[] = [
+export const ORTHODONTIC_ANGLES_MAP: Record<OrthodonticAngleId, OrthodonticAngleDefinition> = {
 	// ─── Extraoral ───
-	{
+	extraoral_face_rest: {
 		id: "extraoral_face_rest",
 		category: "extraoral",
 		sequenceNumber: 1,
@@ -38,7 +38,7 @@ export const ORTHODONTIC_8_ANGLES: readonly OrthodonticAngleDefinition[] = [
 		framingLandmarks: ["Зрачковая линия", "Срединно-лицевая линия", "Крылья носа", "Подбородок"],
 		svgPath: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-3.5-9c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm7 0c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-3.5 4c-1.66 0-3 1.34-3 3h6c0-1.66-1.34-3-3-3z",
 	},
-	{
+	extraoral_face_smile: {
 		id: "extraoral_face_smile",
 		category: "extraoral",
 		sequenceNumber: 2,
@@ -51,7 +51,7 @@ export const ORTHODONTIC_8_ANGLES: readonly OrthodonticAngleDefinition[] = [
 		framingLandmarks: ["Край верхней губы", "Режущие края резцов", "Кривизна нижней губы", "Щечные коридоры"],
 		svgPath: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-3.5-9c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm7 0c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 3.5c1.1 1.5 3 2.5 5 2.5s3.9-1 5-2.5h-10z",
 	},
-	{
+	extraoral_profile: {
 		id: "extraoral_profile",
 		category: "extraoral",
 		sequenceNumber: 3,
@@ -65,7 +65,7 @@ export const ORTHODONTIC_8_ANGLES: readonly OrthodonticAngleDefinition[] = [
 		svgPath: "M9 2C5.13 2 2 5.13 2 9c0 2.38 1.19 4.47 3 5.74V22h14v-6.5c1.86-1.39 3-3.6 3-6.5 0-3.87-3.13-7-7-7H9zm5 10.5V14h-4v-1.5c-1.5-.5-2.5-1.9-2.5-3.5 0-2.21 1.79-4 4-4s4 1.79 4 4c0 1.6-1 3-2.5 3.5z",
 	},
 	// ─── Intraoral ───
-	{
+	intraoral_frontal_occlusion: {
 		id: "intraoral_frontal_occlusion",
 		category: "intraoral",
 		sequenceNumber: 4,
@@ -78,7 +78,7 @@ export const ORTHODONTIC_8_ANGLES: readonly OrthodonticAngleDefinition[] = [
 		framingLandmarks: ["Срединная линия резцов", "Окклюзионная плоскость", "Десневой зенит 11, 21", "Клыковые контакты"],
 		svgPath: "M3 5v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2zm16 14H5V5h14v14zM8 7h8v2H8zm0 4h8v2H8zm0 4h8v2H8z",
 	},
-	{
+	intraoral_right_lateral: {
 		id: "intraoral_right_lateral",
 		category: "intraoral",
 		sequenceNumber: 5,
@@ -91,7 +91,7 @@ export const ORTHODONTIC_8_ANGLES: readonly OrthodonticAngleDefinition[] = [
 		framingLandmarks: ["Бугры 16 и 46", "Смыкание 13 и 43", "Кривая Шпее", "Десневые сосочки"],
 		svgPath: "M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V6h16v12zM6 10h4v4H6zm6 0h6v4h-6z",
 	},
-	{
+	intraoral_left_lateral: {
 		id: "intraoral_left_lateral",
 		category: "intraoral",
 		sequenceNumber: 6,
@@ -104,7 +104,7 @@ export const ORTHODONTIC_8_ANGLES: readonly OrthodonticAngleDefinition[] = [
 		framingLandmarks: ["Бугры 26 и 36", "Смыкание 23 и 33", "Кривая Шпее", "Вестибулярный контакт"],
 		svgPath: "M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V6h16v12zM6 10h6v4H6zm8 0h4v4h-4z",
 	},
-	{
+	intraoral_upper_arch: {
 		id: "intraoral_upper_arch",
 		category: "intraoral",
 		sequenceNumber: 7,
@@ -117,7 +117,7 @@ export const ORTHODONTIC_8_ANGLES: readonly OrthodonticAngleDefinition[] = [
 		framingLandmarks: ["Срединный небный шов", "Форма дуги (эллипс/трапеция/V-образная)", "Торк резцов", "Вторые моляры 17, 27"],
 		svgPath: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z",
 	},
-	{
+	intraoral_lower_arch: {
 		id: "intraoral_lower_arch",
 		category: "intraoral",
 		sequenceNumber: 8,
@@ -130,13 +130,10 @@ export const ORTHODONTIC_8_ANGLES: readonly OrthodonticAngleDefinition[] = [
 		framingLandmarks: ["Форма нижней дуги (парабола)", "Скученность резцов 31-42", "Моляры 37, 47", "Кривая Вильсона"],
 		svgPath: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8 0-.55.45-1 1-1h14c.55 0 1 .45 1 1 0 4.41-3.59 8-8 8z",
 	},
-];
+};
 
-export const ORTHODONTIC_ANGLES_MAP: Record<OrthodonticAngleId, OrthodonticAngleDefinition> =
-	Object.fromEntries(ORTHODONTIC_8_ANGLES.map((a) => [a.id, a])) as Record<
-		OrthodonticAngleId,
-		OrthodonticAngleDefinition
-	>;
+export const ORTHODONTIC_8_ANGLES: readonly OrthodonticAngleDefinition[] =
+	Object.values(ORTHODONTIC_ANGLES_MAP);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 2. STAGE METADATA & CLINICAL LABELS
@@ -195,11 +192,20 @@ export const MIDLINE_SHIFT_LABELS_RU: Record<MidlineShiftDirection, string> = {
 /**
  * Calculates completeness metrics for an orthodontic photo protocol (8 slots total).
  */
+function isOrthodonticPhotoSession(
+	value: OrthodonticPhotoSession | Record<string, Partial<OrthodonticPhotoSlotRecord> | undefined>,
+): value is OrthodonticPhotoSession {
+	return "patientId" in value && typeof value.patientId === "string";
+}
+
 export function calculateOrthodonticProtocolCompleteness(
 	sessionOrSlots: OrthodonticPhotoSession | Record<string, Partial<OrthodonticPhotoSlotRecord> | undefined>,
 ): OrthodonticProtocolCompleteness {
-	const rawSlots = "slots" in sessionOrSlots ? sessionOrSlots.slots : sessionOrSlots;
-	const slots = (rawSlots || {}) as Partial<Record<OrthodonticAngleId, OrthodonticPhotoSlotRecord>>;
+	const rawSlots = isOrthodonticPhotoSession(sessionOrSlots)
+		? sessionOrSlots.slots
+		: sessionOrSlots;
+	const slots: Partial<Record<OrthodonticAngleId, Partial<OrthodonticPhotoSlotRecord>>> =
+		rawSlots ?? {};
 
 	const missingAngles: OrthodonticAngleId[] = [];
 	const missingAngleNamesRu: string[] = [];

@@ -269,13 +269,17 @@ export function buildFnsKnd1151156Xml(
 
 	// 5. Блок подписанта (<Подписант>)
 	const rawSigner = payload.signatory || payload.signer;
+	const rawSignatoryRole = rawSigner
+		? "signatoryRole" in rawSigner && rawSigner.signatoryRole
+			? rawSigner.signatoryRole
+			: "signerType" in rawSigner && rawSigner.signerType
+				? rawSigner.signerType
+				: "1"
+		: "1";
+	const signatoryRole: "1" | "2" = rawSignatoryRole === "2" ? "2" : "1";
 	const signatory = rawSigner
 		? {
-				signatoryRole: ("signatoryRole" in rawSigner && rawSigner.signatoryRole
-					? rawSigner.signatoryRole
-					: "signerType" in rawSigner && rawSigner.signerType
-					? rawSigner.signerType
-					: "1") as "1" | "2",
+				signatoryRole,
 				fullName: rawSigner.fullName,
 				snils: rawSigner.snils || payload.clinic.directorSnils,
 				powerOfAttorneyNumber: "powerOfAttorneyNumber" in rawSigner ? rawSigner.powerOfAttorneyNumber : undefined,

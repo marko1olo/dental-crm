@@ -63,25 +63,28 @@ export const LeadMobileCardBodyContent: React.FC<
 				</div>
 			)}
 
-			{lead.existingPatient && (
-				<div className="mt-1" onClick={(e) => e.stopPropagation()}>
-					<DenteButton
-						variant="secondary"
-						size="sm"
-						onClick={(e) => {
-							e.stopPropagation();
-							if (onOpenPatientCard)
-								onOpenPatientCard(lead.existingPatient!.id);
-						}}
-						leftIcon={<UserCheck className="w-3.5 h-3.5 text-[var(--amber)]" />}
-						className="leads-mobile-existing-patient !bg-[var(--amber-soft,rgba(245,158,11,0.15))] !border-[var(--amber,#f59e0b)] !text-[var(--ink)] text-[11px] font-semibold"
-						title={`Открыть карту постоянного пациента: ${lead.existingPatient.fullName}`}
-						data-testid={`mobile-lead-existing-patient-btn-${lead.id}`}
-					>
-						Повторный пациент: {lead.existingPatient.fullName}
-					</DenteButton>
-				</div>
-			)}
+			{lead.existingPatient && (() => {
+				const existingPat = lead.existingPatient;
+				return (
+					<div className="mt-1" onClick={(e) => e.stopPropagation()}>
+						<DenteButton
+							variant="secondary"
+							size="sm"
+							onClick={(e) => {
+								e.stopPropagation();
+								if (onOpenPatientCard)
+									onOpenPatientCard(existingPat.id);
+							}}
+							leftIcon={<UserCheck className="w-3.5 h-3.5 text-[var(--amber)]" />}
+							className="leads-mobile-existing-patient !bg-[var(--amber-soft,rgba(245,158,11,0.15))] !border-[var(--amber,#f59e0b)] !text-[var(--ink)] text-[11px] font-semibold"
+							title={`Открыть карту постоянного пациента: ${existingPat.fullName}`}
+							data-testid={`mobile-lead-existing-patient-btn-${lead.id}`}
+						>
+							Повторный пациент: {existingPat.fullName}
+						</DenteButton>
+					</div>
+				);
+			})()}
 
 			{lead.notes && (() => {
 				const formatted = formatMobileLeadNotes(lead.notes);

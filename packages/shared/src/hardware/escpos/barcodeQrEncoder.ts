@@ -41,8 +41,8 @@ export function buildEscPosQrCodeBuffer(
 
 	// 4. Function 180: Store QR Data in Symbol Storage Area (GS ( k pL pH 0x31 0x50 0x30 d1..dk)
 	bytes.push(0x1d, 0x28, 0x6b, pL, pH, 0x31, 0x50, 0x30);
-	for (let i = 0; i < qrData.length; i++) {
-		bytes.push(qrData[i]!);
+	for (const byte of qrData) {
+		bytes.push(byte);
 	}
 
 	// 5. Function 181: Print the QR Symbol (GS ( k 0x03 0x00 0x31 0x51 0x30)
@@ -82,8 +82,8 @@ export function buildEscPosBarcode128Buffer(
 	const rawPayload = new TextEncoder().encode(fullPayload);
 
 	bytes.push(0x1d, 0x6b, 0x49, rawPayload.length);
-	for (let i = 0; i < rawPayload.length; i++) {
-		bytes.push(rawPayload[i]!);
+	for (const byte of rawPayload) {
+		bytes.push(byte);
 	}
 
 	return new Uint8Array(bytes);

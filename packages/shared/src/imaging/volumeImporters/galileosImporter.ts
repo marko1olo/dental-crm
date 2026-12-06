@@ -92,8 +92,8 @@ export async function parseGalileos(
   const sliceFiles = files
     .filter((f) => VOL0_SLICE_PATTERN.test(extractBaseName(f.name)))
     .sort((a, b) => {
-      const idxA = Number(extractBaseName(a.name).match(VOL0_SLICE_PATTERN)![1]);
-      const idxB = Number(extractBaseName(b.name).match(VOL0_SLICE_PATTERN)![1]);
+      const idxA = Number(extractBaseName(a.name).match(VOL0_SLICE_PATTERN)?.[1] ?? 0);
+      const idxB = Number(extractBaseName(b.name).match(VOL0_SLICE_PATTERN)?.[1] ?? 0);
       return idxA - idxB;
     });
 

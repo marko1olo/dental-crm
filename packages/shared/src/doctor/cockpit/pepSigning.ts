@@ -14,7 +14,6 @@ import { sha256Hex } from "../../sync/hashing.js";
 import { generateDeterministicOrSecureInteger } from "../../utils/idGenerators.js";
 import {
 	type DoctorShiftAppointment,
-	type Emr043CardStatus,
 	type EmrBatchSigningSession,
 	maskDoctorPhoneNumber,
 } from "../../doctor-portal/doctorShiftEngine.js";
@@ -185,12 +184,12 @@ export function verifyAndSignBatchEmrSha256(params: {
 	const targetIdsSet = new Set(params.session.appointmentIds);
 	const newlySignedIds: string[] = [];
 
-	const updatedAppointments = params.appointments.map((apt) => {
+	const updatedAppointments = params.appointments.map((apt): DoctorShiftAppointment => {
 		if (targetIdsSet.has(apt.id)) {
 			newlySignedIds.push(apt.id);
 			return {
 				...apt,
-				emrCard043uStatus: "signed" as Emr043CardStatus,
+				emrCard043uStatus: "signed",
 				emrSignedAtIso: signedTimestamp,
 				emrPepProtocolHash: params.session.batchHash,
 				emrSignerInfo: {

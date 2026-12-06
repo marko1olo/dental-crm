@@ -498,6 +498,7 @@ export function normalizePerioSiteCode(code: string): SepaSiteCode {
 	if (c === "MB") return "MV";
 	if (c === "B") return "V";
 	if (c === "DB") return "DV";
-	return c as SepaSiteCode;
+	const canonical = SEPA_SITE_CODES.find((s) => s === c);
+	return canonical ?? "MV";
 }
 

@@ -64,11 +64,102 @@ interface LooseRecordCard {
 		readonly odontogramTeeth?: readonly unknown[] | undefined;
 	} | undefined;
 	readonly odontogramTeeth?: readonly unknown[] | undefined;
-	readonly visitDiaries?: readonly VisitDiaryEntry043[] | undefined;
-	readonly soapDiaries?: readonly VisitDiaryEntry043[] | undefined;
+	readonly visitDiaries?: readonly unknown[] | undefined;
+	readonly soapDiaries?: readonly unknown[] | undefined;
 	readonly procedureProtocol?: string | undefined;
 	readonly assessmentIcd10Code?: string | undefined;
 	readonly assessmentDiagnosisText?: string | undefined;
+}
+
+interface DiaryCheckEntry {
+	readonly toothNumber?: string | number | undefined;
+	readonly subjectiveComplaints?: string | undefined;
+	readonly objectiveStatusLocalis?: string | undefined;
+	readonly assessmentIcd10Code?: string | undefined;
+	readonly assessmentDiagnosisText?: string | undefined;
+	readonly procedureProtocol?: string | undefined;
+	readonly doctorFullName?: string | undefined;
+}
+
+function readOptionalStringProp(obj: object, key: string): string | undefined {
+	const v: unknown = Reflect.get(obj, key);
+	return typeof v === "string" ? v : undefined;
+}
+
+function readOptionalStringOrNumberProp(obj: object, key: string): string | number | undefined {
+	const v: unknown = Reflect.get(obj, key);
+	return typeof v === "string" || typeof v === "number" ? v : undefined;
+}
+
+function readOptionalArrayProp(obj: object, key: string): readonly unknown[] | undefined {
+	const v: unknown = Reflect.get(obj, key);
+	return Array.isArray(v) ? v : undefined;
+}
+
+function toLooseRecordCard(input: Form043uComplianceInput | null | undefined): LooseRecordCard {
+	if (!input || typeof input !== "object" || Array.isArray(input)) {
+		return {};
+	}
+	const rawPassport: unknown = Reflect.get(input, "passport");
+	const passport =
+		rawPassport && typeof rawPassport === "object" && !Array.isArray(rawPassport)
+			? {
+					patientFullName: readOptionalStringProp(rawPassport, "patientFullName"),
+					medicalCardNumber: readOptionalStringProp(rawPassport, "medicalCardNumber"),
+					patientBirthDate: readOptionalStringProp(rawPassport, "patientBirthDate"),
+					patientIdentityDocument: readOptionalStringProp(rawPassport, "patientIdentityDocument"),
+			  }
+			: undefined;
+	const rawAnamnesis: unknown = Reflect.get(input, "anamnesis");
+	const anamnesis =
+		rawAnamnesis && typeof rawAnamnesis === "object" && !Array.isArray(rawAnamnesis)
+			? {
+					allergologicalHistory: readOptionalStringProp(rawAnamnesis, "allergologicalHistory"),
+					chiefComplaint: readOptionalStringProp(rawAnamnesis, "chiefComplaint"),
+			  }
+			: undefined;
+	const rawDentalStatus: unknown = Reflect.get(input, "dentalStatus");
+	const dentalStatus =
+		rawDentalStatus && typeof rawDentalStatus === "object" && !Array.isArray(rawDentalStatus)
+			? {
+					odontogramTeeth: readOptionalArrayProp(rawDentalStatus, "odontogramTeeth"),
+			  }
+			: undefined;
+	return {
+		formNumber: readOptionalStringProp(input, "formNumber"),
+		passport,
+		patientFullName: readOptionalStringProp(input, "patientFullName"),
+		medicalCardNumber: readOptionalStringProp(input, "medicalCardNumber"),
+		patientBirthDate: readOptionalStringProp(input, "patientBirthDate"),
+		patientIdentityDocument: readOptionalStringProp(input, "patientIdentityDocument"),
+		allergologicalHistory: readOptionalStringProp(input, "allergologicalHistory"),
+		chiefComplaint: readOptionalStringProp(input, "chiefComplaint"),
+		anamnesis,
+		dentalStatus,
+		odontogramTeeth: readOptionalArrayProp(input, "odontogramTeeth"),
+		visitDiaries: readOptionalArrayProp(input, "visitDiaries"),
+		soapDiaries: readOptionalArrayProp(input, "soapDiaries"),
+		procedureProtocol: readOptionalStringProp(input, "procedureProtocol"),
+		assessmentIcd10Code: readOptionalStringProp(input, "assessmentIcd10Code"),
+		assessmentDiagnosisText: readOptionalStringProp(input, "assessmentDiagnosisText"),
+	};
+}
+
+function toDiaryCheckEntries(rawList: readonly unknown[]): DiaryCheckEntry[] {
+	const entries: DiaryCheckEntry[] = [];
+	for (const item of rawList) {
+		if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+		entries.push({
+			toothNumber: readOptionalStringOrNumberProp(item, "toothNumber"),
+			subjectiveComplaints: readOptionalStringProp(item, "subjectiveComplaints"),
+			objectiveStatusLocalis: readOptionalStringProp(item, "objectiveStatusLocalis"),
+			assessmentIcd10Code: readOptionalStringProp(item, "assessmentIcd10Code"),
+			assessmentDiagnosisText: readOptionalStringProp(item, "assessmentDiagnosisText"),
+			procedureProtocol: readOptionalStringProp(item, "procedureProtocol"),
+			doctorFullName: readOptionalStringProp(item, "doctorFullName"),
+		});
+	}
+	return entries;
 }
 
 /**
@@ -80,7 +171,7 @@ export function validateForm043uCompliance(
 	const issues: Statutory043Issue[] = [];
 	const missingBlocks: string[] = [];
 
-	const raw = (input && typeof input === "object" ? input : {}) as LooseRecordCard;
+	const raw = toLooseRecordCard(input);
 
 	// Проверяем, передан ли дневник или полная медицинская карта
 	const isExplicitCard = Boolean(
@@ -98,7 +189,7 @@ export function validateForm043uCompliance(
 			typeof raw.assessmentDiagnosisText === "string"),
 	);
 	const fullCard: LooseRecordCard | null = isExplicitCard ? raw : null;
-	const singleDiary: LooseRecordCard | null = isSingleDiary ? raw : (!isExplicitCard && !Array.isArray(raw.visitDiaries) ? raw : null);
+	const singleDiary: unknown = isSingleDiary ? input : (!isExplicitCard && !Array.isArray(raw.visitDiaries) && input && typeof input === "object" && !Array.isArray(input) ? input : null);
 
 	let icd10Valid = true;
 	let fdiToothValid = true;
@@ -219,7 +310,9 @@ export function validateForm043uCompliance(
 					: singleDiary
 						? [singleDiary]
 						: []);
-	const diariesToCheck: VisitDiaryEntry043[] = Array.isArray(rawDiaries) ? (rawDiaries as VisitDiaryEntry043[]) : [];
+	const diariesToCheck: DiaryCheckEntry[] = Array.isArray(rawDiaries)
+		? toDiaryCheckEntries(rawDiaries)
+		: [];
 
 	if (diariesToCheck.length === 0) {
 		missingBlocks.push("Дневник приёма (Карта пациента)");

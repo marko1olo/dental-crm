@@ -6,6 +6,7 @@
 import { useState } from "react";
 import type { Lead } from "../../../store/leadsStore";
 import { logger } from "../../../utils/logger";
+import { readOptionalStringProp } from "../../../utils/typeGuards";
 import { showToast } from "../../GlobalToast";
 
 export interface LeadPatientCreationResult {
@@ -44,14 +45,8 @@ export function useLeadPatientCreator(
 		setCreatingPatientLeadId(lead.id);
 		try {
 			const res = await createPatientFromLead(lead.id);
-			const patientObj =
-				res.patient &&
-				typeof res.patient === "object" &&
-				"id" in res.patient &&
-				typeof (res.patient as { id: unknown }).id === "string"
-					? (res.patient as { id: string })
-					: null;
-			const targetPatientId = res.patientId || patientObj?.id;
+			const createdPatientId = readOptionalStringProp(res.patient, "id");
+			const targetPatientId = res.patientId || createdPatientId;
 			if (res.alreadyExisted) {
 				showToast(
 					res.message || "Пациент с таким номером уже есть в базе клиники",

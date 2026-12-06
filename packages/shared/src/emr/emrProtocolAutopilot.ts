@@ -9,13 +9,13 @@ import { formatKopecksRu, toExactKopecks } from "../money.js";
 import {
 	type FdiToothRecord,
 	type ToothSurface,
-	type ToothClinicalStatusCode,
 	type SoapVisitDiary,
 } from "../documents/forms043u.js";
-import type {
-	ClinicalSpecialtyKind,
-	StatutoryAnestheticDrug,
-	BlackCavityClass,
+import {
+	clinicalSpecialtyKindSchema,
+	type ClinicalSpecialtyKind,
+	type StatutoryAnestheticDrug,
+	type BlackCavityClass,
 } from "./emrProtocolTypes.js";
 import {
 	getCanalCountForTooth,
@@ -84,10 +84,15 @@ export interface EmrAutopilotResult {
  * 1-Клик клинический автопилот EMR (Приказ № 834н + Номенклатура 804н + Расчет сметы в копейках)
  */
 export function generateEmrAutopilotPlan(request: EmrAutopilotRequest): EmrAutopilotResult {
+	const defaultSurfaces: readonly ToothSurface[] = ["occlusal"];
 	const toothNumStr = String(request.toothNumber || "16").trim();
-	const surfaces = request.surfaces && request.surfaces.length > 0 ? request.surfaces : (["occlusal"] as readonly ToothSurface[]);
+	const surfaces = request.surfaces && request.surfaces.length > 0 ? request.surfaces : defaultSurfaces;
 	const blackClass = request.cavityClass || deduceBlackCavityClassFromSurfaces(toothNumStr, surfaces);
-	const template = getClinicalProtocolTemplate(request.icd10Code, (request.doctorSpecialty as ClinicalSpecialtyKind) || undefined);
+	const parsedSpecialty = clinicalSpecialtyKindSchema.safeParse(request.doctorSpecialty);
+	const template = getClinicalProtocolTemplate(
+		request.icd10Code,
+		parsedSpecialty.success ? parsedSpecialty.data : undefined,
+	);
 	const canalCount = getCanalCountForTooth(toothNumStr, request.customCanalCount ?? undefined);
 
 	// Синтез дневниковой записи визита
@@ -224,8 +229,9 @@ export function synthesizeFullOdontogramAutopilot(request: FullOdontogramAutopil
 	const autopilotItems: EmrAutopilotResult[] = [];
 	let totalKopecks = 0;
 
+	const defaultSurfaces: readonly ToothSurface[] = ["occlusal"];
 	for (const tooth of validTeeth) {
-		const status = (tooth.statusCode || "healthy") as ToothClinicalStatusCode;
+		const status: string = tooth.statusCode || "healthy";
 
 		// Пропуск интактных, удаленных и имплантированных зубов без патологий
 		if (status === "healthy" || status === "extracted_absent" || status === "implant" || status === "sealant_fissure") {
@@ -266,7 +272,7 @@ export function synthesizeFullOdontogramAutopilot(request: FullOdontogramAutopil
 			icdCode = "K08.1_ORTHO";
 		}
 
-		const surfaces = tooth.surfaces && tooth.surfaces.length > 0 ? tooth.surfaces : (["occlusal"] as readonly ToothSurface[]);
+		const surfaces = tooth.surfaces && tooth.surfaces.length > 0 ? tooth.surfaces : defaultSurfaces;
 		const item = generateEmrAutopilotPlan({
 			toothNumber: tooth.toothNumber,
 			icd10Code: icdCode,

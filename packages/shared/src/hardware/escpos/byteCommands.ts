@@ -140,8 +140,7 @@ export function encodeCp866(text: string): Uint8Array {
  */
 export function decodeCp866(bytes: Uint8Array | number[]): string {
 	let result = "";
-	for (let i = 0; i < bytes.length; i++) {
-		const byte = bytes[i]!;
+	for (const byte of bytes) {
 		if (byte <= 0x7f) {
 			result += String.fromCharCode(byte);
 		} else if (byte >= 0x80 && byte <= 0xaf) {
@@ -177,8 +176,8 @@ export class EscPosBufferBuilder {
 
 	/** Appends raw byte array */
 	public appendBytes(bytes: Uint8Array | number[]): this {
-		for (let i = 0; i < bytes.length; i++) {
-			this.buffer.push(bytes[i]!);
+		for (const byte of bytes) {
+			this.buffer.push(byte);
 		}
 		return this;
 	}

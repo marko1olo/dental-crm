@@ -5,6 +5,7 @@
 
 import { dateInputValuePlusDays } from "../../../AppHelpers";
 import { logger } from "../../../utils/logger";
+import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
 import { showToast } from "../../GlobalToast";
 import type { LeadConvertSubmitOptions } from "../LeadConvertModal";
 import {
@@ -77,11 +78,11 @@ export function useLeadConvertModalSubmit(opts: ConvertSubmitOptions) {
 			opts.setConvertingLeadId(null);
 			await opts.fetchLeads();
 
-			const createdPatient = res?.patient as { id?: string; fullName?: string; phone?: string } | undefined;
+			const pat = isPlainRecord(res?.patient) ? res.patient : null;
 			opts.navigateToScheduleWithBooking({
-				patientId: createdPatient?.id || activeLead?.existingPatient?.id || null,
-				patientName: createdPatient?.fullName || activeLead?.existingPatient?.fullName || activeLead?.name || null,
-				patientPhone: createdPatient?.phone || activeLead?.phone || null,
+				patientId: readOptionalStringProp(pat, "id") || activeLead?.existingPatient?.id || null,
+				patientName: readOptionalStringProp(pat, "fullName") || activeLead?.existingPatient?.fullName || activeLead?.name || null,
+				patientPhone: readOptionalStringProp(pat, "phone") || activeLead?.phone || null,
 				dateKey: targetDate,
 				reason: options?.reason || "Первичная консультация",
 				doctorUserId: doctorIdToBook || null,

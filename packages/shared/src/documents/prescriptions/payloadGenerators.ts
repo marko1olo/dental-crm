@@ -64,7 +64,10 @@ export function generatePrescriptionPayloadFromSoap(options: {
 			d.recommendedForIcd10.some((code) => icd.startsWith(code)),
 		);
 		if (selectedDrugs.length === 0) {
-			selectedDrugs = [DENTAL_PRESCRIPTION_DRUG_CATALOG[0]!];
+			const defaultDrug = DENTAL_PRESCRIPTION_DRUG_CATALOG[0];
+			if (defaultDrug) {
+				selectedDrugs = [defaultDrug];
+			}
 		} else if (selectedDrugs.length > 3) {
 			selectedDrugs = selectedDrugs.slice(0, 3);
 		}
@@ -137,7 +140,10 @@ export function generateForm148_1u88Payload(options: {
 		seedKey: `${options.patient.medicalCardNumber}:${options.patient.fullName}`,
 	});
 
-	const fallbackDrug = CONTROLLED_DRUG_PRESETS[0] || DENTAL_PRESCRIPTION_DRUG_CATALOG[0]!;
+	const fallbackDrug = CONTROLLED_DRUG_PRESETS[0] ?? DENTAL_PRESCRIPTION_DRUG_CATALOG[0];
+	if (!fallbackDrug) {
+		throw new Error("Каталог препаратов для рецепта 148-1/у-88 пуст");
+	}
 	const drug =
 		(options.explicitDrugId ? DENTAL_PRESCRIPTION_DRUG_CATALOG.find((d) => d.id === options.explicitDrugId) : null) ||
 		fallbackDrug;

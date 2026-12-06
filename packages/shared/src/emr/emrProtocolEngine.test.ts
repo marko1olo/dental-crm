@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+	type FdiToothRecord,
 	isValidFdiToothNumber,
 	deduceBlackClassFromSurfaces,
 	getClinicalProtocolTemplate,
@@ -160,14 +161,14 @@ describe("Shared EMR Protocol Engine — SOAP Diary Synthesis", () => {
 	});
 
 	it("synthesizes multi-tooth diaries from FDI odontogram", () => {
-		const teeth = [
-			{ toothNumber: 16, statusCode: "caries_media", surfaces: ["occlusal"] as const },
-			{ toothNumber: 24, statusCode: "pulpitis_acute", surfaces: ["occlusal", "distal"] as const, rootCanalsCount: 2 },
-			{ toothNumber: 36, statusCode: "healthy", surfaces: [] as const },
-			{ toothNumber: 48, statusCode: "extracted_absent", surfaces: [] as const },
+		const teeth: FdiToothRecord[] = [
+			{ toothNumber: 16, statusCode: "caries_media", surfaces: ["occlusal"], mobility: "none", furcationInvolvement: "none" },
+			{ toothNumber: 24, statusCode: "pulpitis_acute", surfaces: ["occlusal", "distal"], mobility: "none", furcationInvolvement: "none", rootCanalsCount: 2 },
+			{ toothNumber: 36, statusCode: "healthy", surfaces: [], mobility: "none", furcationInvolvement: "none" },
+			{ toothNumber: 48, statusCode: "extracted_absent", surfaces: [], mobility: "none", furcationInvolvement: "none" },
 		];
 
-		const diaries = synthesizeDiariesFromOdontogram(teeth as any, {
+		const diaries = synthesizeDiariesFromOdontogram(teeth, {
 			fullName: "Кузнецов Д.И.",
 			specialty: "Стоматолог общей практики",
 		});

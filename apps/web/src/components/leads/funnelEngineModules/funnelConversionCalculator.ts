@@ -76,10 +76,8 @@ export function calculateFunnelAnalysis(
 	const stages = buildStagesMetrics(stageCounts, totalLeadsCount);
 
 	let totalMarketingSpendRub = 0;
-	for (const key of Object.keys(
-		channelSpends,
-	) as CanonicalMarketingChannelKey[]) {
-		totalMarketingSpendRub += channelSpends[key];
+	for (const channel of MARKETING_CHANNELS) {
+		totalMarketingSpendRub += channelSpends[channel.key];
 	}
 
 	let totalRevenueRub = 0;

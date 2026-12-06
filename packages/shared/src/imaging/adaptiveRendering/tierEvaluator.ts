@@ -43,9 +43,28 @@ export function calculateDynamicWorkerPoolSize(cores?: number): number {
 	return 4;
 }
 
-function readNavigatorDeviceMemory(nav: Navigator | null): number {
-	if (!nav || !("deviceMemory" in nav)) return 8;
-	const raw: unknown = Reflect.get(nav, "deviceMemory");
+export interface CbctWebGlCapabilityProbe {
+	readonly MAX_3D_TEXTURE_SIZE?: number;
+	readonly RENDERER?: number;
+	readonly VENDOR?: number;
+	getParameter?: (pname: number) => unknown;
+	getExtension?: (name: string) => unknown;
+}
+
+export interface CbctNavigatorCapabilityProbe {
+	readonly hardwareConcurrency?: number;
+	readonly deviceMemory?: number;
+	readonly maxTouchPoints?: number;
+}
+
+export interface CbctWindowCapabilityProbe {
+	readonly devicePixelRatio?: number;
+	readonly innerWidth?: number;
+}
+
+function readNavigatorDeviceMemory(nav: CbctNavigatorCapabilityProbe | null): number {
+	if (!nav) return 8;
+	const raw = nav.deviceMemory;
 	return typeof raw === "number" && Number.isFinite(raw) ? raw : 8;
 }
 
@@ -53,9 +72,9 @@ function readNavigatorDeviceMemory(nav: Navigator | null): number {
  * Detects hardware capabilities from WebGL context and browser navigator APIs.
  */
 export function detectCbctHardwareCapabilities(
-	gl?: WebGL2RenderingContext | null,
-	nav?: Navigator | null,
-	win?: Window | null,
+	gl?: CbctWebGlCapabilityProbe | null,
+	nav?: CbctNavigatorCapabilityProbe | null,
+	win?: CbctWindowCapabilityProbe | null,
 ): CbctHardwareCapabilities {
 	const navigatorObj = nav ?? (typeof navigator !== "undefined" ? navigator : null);
 	const windowObj = win ?? (typeof window !== "undefined" ? window : null);
@@ -78,10 +97,19 @@ export function detectCbctHardwareCapabilities(
 					}
 				}
 
-				const debugInfo = gl.getExtension ? gl.getExtension("WEBGL_debug_renderer_info") : null;
-				if (debugInfo) {
-					const unmaskedRenderer = gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL);
-					const unmaskedVendor = gl.getParameter(debugInfo.UNMASKED_VENDOR_WEBGL);
+				const debugInfoRaw: unknown = gl.getExtension
+					? gl.getExtension("WEBGL_debug_renderer_info")
+					: null;
+				if (
+					typeof debugInfoRaw === "object" &&
+					debugInfoRaw !== null &&
+					"UNMASKED_RENDERER_WEBGL" in debugInfoRaw &&
+					typeof debugInfoRaw.UNMASKED_RENDERER_WEBGL === "number" &&
+					"UNMASKED_VENDOR_WEBGL" in debugInfoRaw &&
+					typeof debugInfoRaw.UNMASKED_VENDOR_WEBGL === "number"
+				) {
+					const unmaskedRenderer = gl.getParameter(debugInfoRaw.UNMASKED_RENDERER_WEBGL);
+					const unmaskedVendor = gl.getParameter(debugInfoRaw.UNMASKED_VENDOR_WEBGL);
 					if (typeof unmaskedRenderer === "string" && unmaskedRenderer.length > 0) {
 						gpuRenderer = unmaskedRenderer;
 					}
@@ -89,8 +117,8 @@ export function detectCbctHardwareCapabilities(
 						gpuVendor = unmaskedVendor;
 					}
 				} else {
-					const r = gl.getParameter(gl.RENDERER);
-					const v = gl.getParameter(gl.VENDOR);
+					const r = gl.getParameter(gl.RENDERER ?? 7937);
+					const v = gl.getParameter(gl.VENDOR ?? 7936);
 					if (typeof r === "string") gpuRenderer = r;
 					if (typeof v === "string") gpuVendor = v;
 				}
@@ -143,7 +171,7 @@ export function detectCbctHardwareCapabilities(
 			isSoftwareOrWeak);
 
 	const isMobileOrTablet =
-		(windowObj !== null && windowObj.innerWidth < 768) ||
+		(windowObj !== null && windowObj.innerWidth !== undefined && windowObj.innerWidth < 768) ||
 		(navigatorObj !== null && (navigatorObj.maxTouchPoints ?? 0) > 0 && (windowObj?.innerWidth ?? 1024) < 1024);
 
 	return {

@@ -12,7 +12,7 @@ export function normalizeMarketingChannel(
 	const s = rawSource.trim().toLowerCase();
 	if (!s) return "other";
 
-	const canonical = [
+	const canonical: readonly CanonicalMarketingChannelKey[] = [
 		"yandex_direct",
 		"gis_2",
 		"prodoctorov",
@@ -25,7 +25,8 @@ export function normalizeMarketingChannel(
 		"max",
 		"other",
 	];
-	if (canonical.includes(s)) return s as CanonicalMarketingChannelKey;
+	const matchedCanonical = canonical.find((key) => key === s);
+	if (matchedCanonical) return matchedCanonical;
 
 	if (
 		s.includes("2gis") ||

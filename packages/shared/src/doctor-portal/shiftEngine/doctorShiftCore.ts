@@ -518,12 +518,12 @@ export function verifyAndSignBatchEmr(params: {
 	const targetIdsSet = new Set(params.session.appointmentIds);
 	const newlySignedIds: string[] = [];
 
-	const updatedAppointments = params.appointments.map((apt) => {
+	const updatedAppointments = params.appointments.map((apt): DoctorShiftAppointment => {
 		if (targetIdsSet.has(apt.id)) {
 			newlySignedIds.push(apt.id);
 			return {
 				...apt,
-				emrCard043uStatus: "signed" as Emr043CardStatus,
+				emrCard043uStatus: "signed",
 				emrSignedAtIso: signedTimestamp,
 				emrPepProtocolHash: params.session.batchHash,
 				emrSignerInfo: {

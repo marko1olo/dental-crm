@@ -22,6 +22,7 @@ import {
 } from "../cashRegisterCatalogData.js";
 import type { CashRegisterStudioModalProps } from "../CashRegisterStudioModal.js";
 import { onClinicEvent } from "../../../lib/clinicEventBus.js";
+import { isPlainRecord } from "../../../lib/apiResponseHandler.js";
 import {
 	CashRegisterNetworkError,
 	isCashRegisterNetworkFailure,
@@ -194,38 +195,49 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 	const isSplitBalanced = splitDiffKopecks === 0n;
 
 	useEffect(() => {
+		const readKopeckInput = (rec: Record<string, unknown>, key: string): bigint | number | string | undefined => {
+			const val = rec[key];
+			return typeof val === "bigint" || typeof val === "number" || typeof val === "string" ? val : undefined;
+		};
+		const readNumberField = (rec: Record<string, unknown>, key: string): number | undefined => {
+			const val = rec[key];
+			return typeof val === "number" && Number.isFinite(val) ? val : undefined;
+		};
+		const readStringField = (rec: Record<string, unknown>, key: string): string | undefined => {
+			const val = rec[key];
+			return typeof val === "string" ? val : undefined;
+		};
 		return onClinicEvent("cashbox:apply-split", (rawDetail) => {
-			if (typeof rawDetail !== "object" || rawDetail === null) return;
-			const d = rawDetail as {
-				totalDueKopecks?: bigint | number | string | undefined;
-				dmsKopecks?: bigint | number | string | undefined;
-				patientKopecks?: bigint | number | string | undefined;
-				totalDueRub?: number | undefined;
-				dmsRub?: number | undefined;
-				patientRub?: number | undefined;
-				patientCopayRub?: number | undefined;
-				patientMethod?: CashboxTenderType | undefined;
-				patientCashRub?: number | undefined;
-				patientCardRub?: number | undefined;
-				letterId?: string | undefined;
-				letterNumber?: string | undefined;
-				insurerName?: string | undefined;
-			};
-			const copayKop = d.patientKopecks !== undefined ? toKopecksBigInt(d.patientKopecks) : toKopecksBigInt(null, d.patientRub ?? d.patientCopayRub ?? 0);
-			const dmsKop = d.dmsKopecks !== undefined ? toKopecksBigInt(d.dmsKopecks) : toKopecksBigInt(null, d.dmsRub ?? 0);
-			const totalKop = d.totalDueKopecks !== undefined ? toKopecksBigInt(d.totalDueKopecks) : d.totalDueRub !== undefined ? toKopecksBigInt(null, d.totalDueRub) : copayKop + dmsKop;
+			if (!isPlainRecord(rawDetail)) return;
+			const patientKopecks = readKopeckInput(rawDetail, "patientKopecks");
+			const dmsKopecks = readKopeckInput(rawDetail, "dmsKopecks");
+			const totalDueKopecks = readKopeckInput(rawDetail, "totalDueKopecks");
+			const patientRub = readNumberField(rawDetail, "patientRub");
+			const patientCopayRub = readNumberField(rawDetail, "patientCopayRub");
+			const dmsRub = readNumberField(rawDetail, "dmsRub");
+			const totalDueRub = readNumberField(rawDetail, "totalDueRub");
+			const patientCashRub = readNumberField(rawDetail, "patientCashRub");
+			const patientCardRub = readNumberField(rawDetail, "patientCardRub");
+			const patientMethod = readStringField(rawDetail, "patientMethod");
+			const insurerName = readStringField(rawDetail, "insurerName");
+			const letterNumber = readStringField(rawDetail, "letterNumber");
+			const letterId = readStringField(rawDetail, "letterId");
+
+			const copayKop = patientKopecks !== undefined ? toKopecksBigInt(patientKopecks) : toKopecksBigInt(null, patientRub ?? patientCopayRub ?? 0);
+			const dmsKop = dmsKopecks !== undefined ? toKopecksBigInt(dmsKopecks) : toKopecksBigInt(null, dmsRub ?? 0);
+			const totalKop = totalDueKopecks !== undefined ? toKopecksBigInt(totalDueKopecks) : totalDueRub !== undefined ? toKopecksBigInt(null, totalDueRub) : copayKop + dmsKop;
 
 			setCustomBaseDueKopecks(totalKop);
-			setAppliedDmsSplit({ totalDueKopecks: totalKop, dmsKopecks: dmsKop, patientKopecks: copayKop, insurerName: d.insurerName, letterNumber: d.letterNumber, letterId: d.letterId });
+			setAppliedDmsSplit({ totalDueKopecks: totalKop, dmsKopecks: dmsKop, patientKopecks: copayKop, insurerName, letterNumber, letterId });
 
 			if (copayKop > 0n && dmsKop > 0n) {
 				setMethod("split");
-				if (d.patientCashRub !== undefined && d.patientCardRub !== undefined && (d.patientCashRub > 0 || d.patientCardRub > 0)) {
-					const patCashKop = rubToKopecks(d.patientCashRub);
+				if (patientCashRub !== undefined && patientCardRub !== undefined && (patientCashRub > 0 || patientCardRub > 0)) {
+					const patCashKop = rubToKopecks(patientCashRub);
 					setSplitCashKopecks(patCashKop);
-					setSplitCardKopecks(rubToKopecks(d.patientCardRub));
+					setSplitCardKopecks(rubToKopecks(patientCardRub));
 					setCashReceivedKopecks(patCashKop);
-				} else if (d.patientMethod === "cash") {
+				} else if (patientMethod === "cash") {
 					setSplitCashKopecks(copayKop);
 					setSplitCardKopecks(0n);
 					setCashReceivedKopecks(copayKop);
@@ -239,7 +251,7 @@ export function useCashRegisterStudioState(props: CashRegisterStudioModalProps) 
 				setSplitCashKopecks(0n);
 				setSplitCardKopecks(0n);
 				setCashReceivedKopecks(0n);
-			} else if (d.patientMethod === "cash") {
+			} else if (patientMethod === "cash") {
 				setMethod("cash");
 				setCashReceivedKopecks(copayKop);
 				setSplitCashKopecks(copayKop);

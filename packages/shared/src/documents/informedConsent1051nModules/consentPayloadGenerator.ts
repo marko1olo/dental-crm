@@ -1,7 +1,6 @@
 import {
 	BASE_INFORMED_CONSENT_PRESET,
 	CLINICAL_CONSENT_PRESETS,
-	type ProcedureSpecificConsentProcedure,
 } from "../../legal/legalContractsAndConsents.js";
 import {
 	DEFAULT_CLINIC_LICENSE_DATE,
@@ -60,18 +59,19 @@ export function generateStatutoryConsent1051nPayload(params: {
 	let alternatives: readonly string[] = BASE_INFORMED_CONSENT_PRESET.alternatives;
 	let aftercare: readonly string[] = BASE_INFORMED_CONSENT_PRESET.aftercareRequirements;
 
-	if (params.consentType in CLINICAL_CONSENT_PRESETS) {
-		const preset = CLINICAL_CONSENT_PRESETS[params.consentType as ProcedureSpecificConsentProcedure];
-		if (preset) {
-			title = `ИНФОРМИРОВАННОЕ ДОБРОВОЛЬНОЕ СОГЛАСИЕ: ${preset.procedureName.toUpperCase()}`;
-			intervention = preset.procedureName;
-			diagnosis = preset.diagnosisOrIndication;
-			anesthesia = preset.plannedAnesthesia;
-			materials = preset.materialsAndSystems;
-			risks = preset.procedureSpecificRisks;
-			alternatives = preset.alternatives;
-			aftercare = preset.aftercareAndLimits;
-		}
+	const consentPresetMap = new Map<string, (typeof CLINICAL_CONSENT_PRESETS)[keyof typeof CLINICAL_CONSENT_PRESETS]>(
+		Object.entries(CLINICAL_CONSENT_PRESETS),
+	);
+	const preset = consentPresetMap.get(params.consentType);
+	if (preset) {
+		title = `ИНФОРМИРОВАННОЕ ДОБРОВОЛЬНОЕ СОГЛАСИЕ: ${preset.procedureName.toUpperCase()}`;
+		intervention = preset.procedureName;
+		diagnosis = preset.diagnosisOrIndication;
+		anesthesia = preset.plannedAnesthesia;
+		materials = preset.materialsAndSystems;
+		risks = preset.procedureSpecificRisks;
+		alternatives = preset.alternatives;
+		aftercare = preset.aftercareAndLimits;
 	}
 
 	return {

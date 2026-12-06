@@ -6,6 +6,15 @@
 import { Download, Search, X } from "lucide-react";
 import React from "react";
 import type { LeadSortOption } from "../leadsKanbanTypes";
+import { isStringUnionValue } from "../../../utils/typeGuards";
+
+const LEAD_SORT_OPTIONS: readonly LeadSortOption[] = [
+	"sla_urgent",
+	"created_desc",
+	"created_asc",
+	"revenue_desc",
+	"name_asc",
+];
 import type { ColumnFocusFilterRowProps } from "./filterTypes";
 import { DenteButton } from "../../ui/DenteButton";
 import { DenteSegmented } from "../../ui/DenteSegmented";
@@ -69,7 +78,11 @@ export const ColumnFocusFilterRow: React.FC<ColumnFocusFilterRowProps> = ({
 				</span>
 				<select
 					value={sortOption}
-					onChange={(e) => onSortOptionChange(e.target.value as LeadSortOption)}
+					onChange={(e) => {
+						if (isStringUnionValue(e.target.value, LEAD_SORT_OPTIONS)) {
+							onSortOptionChange(e.target.value);
+						}
+					}}
 					className="expanded-focus-select"
 				>
 					<option value="sla_urgent">Срочные по SLA</option>

@@ -4,7 +4,8 @@
  */
 
 import React from "react";
-import type { Lead } from "../../../store/leadsStore";
+import { LEAD_STATUS_VALUES, type Lead } from "../../../store/leadsStore";
+import { isStringUnionValue } from "../../../utils/typeGuards";
 
 interface LeadFormStatusFieldsProps {
 	editForm: Partial<Lead>;
@@ -28,12 +29,13 @@ export const LeadFormStatusFields: React.FC<LeadFormStatusFieldsProps> = ({
 				<select
 					id="edit-lead-status"
 					value={editForm.status || "new"}
-					onChange={(e) =>
+					onChange={(e) => {
+						if (!isStringUnionValue(e.target.value, LEAD_STATUS_VALUES)) return;
 						setEditForm({
 							...editForm,
-							status: e.target.value as Lead["status"],
-						})
-					}
+							status: e.target.value,
+						});
+					}}
 					style={{ ...fieldStyle, cursor: "pointer" }}
 				>
 					<option value="new">Новые заявки</option>

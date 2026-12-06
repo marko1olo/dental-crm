@@ -6,7 +6,9 @@ import {
 } from "../../money.js";
 import { integerToWordsRu, kopecksToWordsRu } from "../../moneyWordsRu.js";
 import {
+	type ClinicalToothRowInput,
 	type DentalFormulaRecordInput,
+	type ToothStateData,
 	generateDentalFormulaBreakdownText,
 	renderGraphicalDentalFormulaHtml,
 	resolveAllTeethTokens,
@@ -564,9 +566,18 @@ export function buildTemplateVariablesMap(
 	map["ЗубнаяФормула.Текст"] = formulaBreakdown;
 	map["ЗубнаяФормула.Прописью"] = formulaBreakdown;
 
-	const formulaHtml = renderGraphicalDentalFormulaHtml({
-		dentalFormula: ctx.dentalFormula as DentalFormulaRecordInput,
-	});
+	const formulaRows = Array.isArray(ctx.dentalFormula) ? ctx.dentalFormula : undefined;
+	const isFormulaRecord = (
+		val: TemplateExecutionContext["dentalFormula"],
+	): val is DentalFormulaRecordInput | Record<string | number, ToothStateData | string | Record<string, unknown>> =>
+		Boolean(val) && typeof val === "object" && !Array.isArray(val);
+	const formulaHtml = renderGraphicalDentalFormulaHtml(
+		formulaRows
+			? { clinicalToothRows: formulaRows }
+			: isFormulaRecord(ctx.dentalFormula)
+				? { dentalFormula: ctx.dentalFormula }
+				: {},
+	);
 	map["ПервичныйОсмотр.ЗубнаяФормула"] = formulaHtml;
 	map["ЗубнаяФормула"] = formulaHtml;
 

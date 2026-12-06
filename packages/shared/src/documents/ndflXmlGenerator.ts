@@ -27,12 +27,28 @@ export type FnsNdflXmlPayload = Omit<FnsTaxPayload, "patient" | "expenses"> & {
 	filePrefix?: string | undefined;
 };
 
+function toFnsKinshipCode(value: unknown): FnsKinshipCode {
+	switch (value) {
+		case "1":
+		case "2":
+		case "3":
+		case "4":
+		case "5":
+			return value;
+		default:
+			return "1";
+	}
+}
+
 export function normalizeFnsPayload(raw: FnsTaxPayload | FnsNdflXmlPayload): FnsTaxPayload {
-	const p = raw as FnsNdflXmlPayload;
-	const kinship: FnsKinshipCode =
-		((raw as FnsTaxPayload).patient?.patientKinshipCode ??
-		p.patient?.kinshipCode ??
-		"1") as FnsKinshipCode;
+	const rawPatient = raw.patient;
+	const rawKinship =
+		rawPatient && "patientKinshipCode" in rawPatient
+			? rawPatient.patientKinshipCode
+			: rawPatient && "kinshipCode" in rawPatient
+				? rawPatient.kinshipCode
+				: undefined;
+	const kinship: FnsKinshipCode = toFnsKinshipCode(rawKinship);
 
 	return {
 		...raw,
@@ -166,7 +182,7 @@ export function mapCertificateParamsToFnsTaxPayload(
 				: undefined,
 		},
 		patient: {
-			patientKinshipCode: rel.code as FnsKinshipCode,
+			patientKinshipCode: toFnsKinshipCode(rel.code),
 			fullName: patientFio,
 			birthDate: params.patient.birthDate ? params.patient.birthDate.slice(0, 10) : undefined,
 			inn: params.patient.inn,
@@ -190,14 +206,17 @@ export function mapCertificateParamsToFnsTaxPayload(
 			receiptDate: p.dateIso.slice(0, 10),
 			serviceName: p.serviceName,
 			code804n: p.code804n,
-			deductionCode: ((p.taxCode === "2" || p.taxCode === "1")
-				? p.taxCode
-				: resolveTaxDeductionCategoryShared(p.code804n, p.serviceName)) as "1" | "2",
+			deductionCode:
+				p.taxCode === "2" || p.taxCode === "1"
+					? p.taxCode
+					: resolveTaxDeductionCategoryShared(p.code804n, p.serviceName) === "2"
+						? "2"
+						: "1",
 			amountRub: p.amountRub,
 			amountKopecks: p.amountKopecks ?? rublesToKopecks(p.amountRub),
 		})),
 		signatory: {
-			signatoryRole: (params.signer?.signerType || "1") as "1" | "2",
+			signatoryRole: params.signer?.signerType === "2" ? "2" : "1",
 			fullName: parseFioParts(params.signer?.fullName || params.clinic.chiefDoctorName || ""),
 		},
 	};

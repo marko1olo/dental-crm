@@ -6,7 +6,7 @@
 
 import type { SlidaPatientDescriptor, SlidaResponse } from "./types.js";
 
-const VALID_SLIDA_MODALITIES = new Set([
+const VALID_SLIDA_MODALITIES = [
 	"IO",
 	"DX",
 	"PX",
@@ -15,13 +15,13 @@ const VALID_SLIDA_MODALITIES = new Set([
 	"3D_SCAN",
 	"DOC",
 	"PHOTO",
-] as const);
-type SlidaModality = "IO" | "DX" | "PX" | "CT" | "CR" | "3D_SCAN" | "DOC" | "PHOTO";
+] as const;
+type SlidaModality = (typeof VALID_SLIDA_MODALITIES)[number];
 
 function normalizeSlidaModality(raw?: string): SlidaModality | undefined {
 	if (!raw) return undefined;
 	const upper = raw.trim().toUpperCase();
-	return VALID_SLIDA_MODALITIES.has(upper as SlidaModality) ? (upper as SlidaModality) : undefined;
+	return VALID_SLIDA_MODALITIES.find((m) => m === upper);
 }
 
 function escapeXml(str: string): string {
@@ -230,23 +230,27 @@ export function parseSlidaXmlResponse(xmlContent: string): SlidaResponse {
 		return { success: false, status: "ERROR", imagePaths: [], error: "Empty XML content" };
 	}
 	const statusMatch = xmlContent.match(/status=["']([^"']+)["']/i);
-	const status = statusMatch ? statusMatch[1]!.toUpperCase() : "OK";
+	const status = statusMatch?.[1] ? statusMatch[1].toUpperCase() : "OK";
 
 	const patMatch = xmlContent.match(/<Patient[^>]*id=["']([^"']+)["']/i) || xmlContent.match(/<Id>([^<]+)<\/Id>/i);
-	const patientId = patMatch ? patMatch[1]!.trim() : undefined;
+	const patientId = patMatch?.[1] ? patMatch[1].trim() : undefined;
 
 	const picToothMatch = xmlContent.match(/tooth=["']([^"']+)["']/i) || xmlContent.match(/<Tooth>([^<]+)<\/Tooth>/i);
-	const toothCode = picToothMatch ? picToothMatch[1]!.trim() : undefined;
+	const toothCode = picToothMatch?.[1] ? picToothMatch[1].trim() : undefined;
 
 	const fileMatches: string[] = [];
 	const fileAttrRegex = /(?:file|path|image)=["']([^"']+)["']/gi;
 	let match: RegExpExecArray | null;
 	while ((match = fileAttrRegex.exec(xmlContent)) !== null) {
-		fileMatches.push(match[1]!);
+		if (match[1]) {
+			fileMatches.push(match[1]);
+		}
 	}
 	const fileTagRegex = /<(?:File|Path|Image)>([^<]+)<\/(?:File|Path|Image)>/gi;
 	while ((match = fileTagRegex.exec(xmlContent)) !== null) {
-		fileMatches.push(match[1]!.trim());
+		if (match[1]) {
+			fileMatches.push(match[1].trim());
+		}
 	}
 
 	const modalityMatch = xmlContent.match(/modality=["']([^"']+)["']/i) || xmlContent.match(/<Modality>([^<]+)<\/Modality>/i);

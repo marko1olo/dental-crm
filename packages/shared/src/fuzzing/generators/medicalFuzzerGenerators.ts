@@ -108,7 +108,11 @@ export class FastPrng {
 			throw new Error("Cannot choose from empty array");
 		}
 		const index = this.nextInt(0, items.length - 1);
-		return items[index]!;
+		const chosen = items[index];
+		if (chosen === undefined) {
+			throw new Error(`Invalid random index ${index} for array of length ${items.length}`);
+		}
+		return chosen;
 	}
 
 	/** Returns a random sample of N distinct items from array */
@@ -118,7 +122,10 @@ export class FastPrng {
 		const result: T[] = [];
 		for (let i = 0; i < n; i++) {
 			const idx = this.nextInt(0, pool.length - 1);
-			result.push(pool[idx]!);
+			const picked = pool[idx];
+			if (picked !== undefined) {
+				result.push(picked);
+			}
 			pool.splice(idx, 1);
 		}
 		return result;
@@ -129,9 +136,12 @@ export class FastPrng {
 		const arr = [...items];
 		for (let i = arr.length - 1; i > 0; i--) {
 			const j = this.nextInt(0, i);
-			const tmp = arr[i]!;
-			arr[i] = arr[j]!;
-			arr[j] = tmp;
+			const tmp = arr[i];
+			const swapVal = arr[j];
+			if (tmp !== undefined && swapVal !== undefined) {
+				arr[i] = swapVal;
+				arr[j] = tmp;
+			}
 		}
 		return arr;
 	}
@@ -387,9 +397,10 @@ export class FdiToothFuzzer {
 				// Valid tooth with homoglyph corrupted status
 				const tooth = this.prng.choice(validTeeth);
 				let code = this.prng.choice(["к", "кариес", "п", "пломба", "пт", "пульпит", "о", "удален"]);
-				const firstChar = code[0]!.toLowerCase();
-				if (homoglyphs[firstChar]) {
-					code = this.prng.choice(homoglyphs[firstChar]!) + code.slice(1);
+				const firstChar = (code[0] ?? "").toLowerCase();
+				const replacements = homoglyphs[firstChar];
+				if (replacements && replacements.length > 0) {
+					code = this.prng.choice(replacements) + code.slice(1);
 				}
 				const sep = this.prng.choice(dirtySeparators);
 				return { text: `${tooth}${sep}${code}`, expectedValidTeeth: [tooth] };

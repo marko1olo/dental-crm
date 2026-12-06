@@ -42,22 +42,31 @@ export function createEmptyOrthodonticSession(params: {
 	const nowIso = new Date().toISOString();
 	const sessionId = params.id || generateSecureUuid();
 
-	const slots = {} as Record<OrthodonticAngleId, OrthodonticPhotoSlotRecord>;
+function createEmptyPhotoSlot(angleId: OrthodonticAngleId): OrthodonticPhotoSlotRecord {
+	return {
+		angleId,
+		rotationDegrees: 0,
+		flipHorizontal: false,
+		flipVertical: false,
+		brightness: 0,
+		contrast: 0,
+		zoom: 1,
+		panX: 0,
+		panY: 0,
+		guidelineOverlayEnabled: true,
+	};
+}
 
-	for (const angle of ORTHODONTIC_8_ANGLES) {
-		slots[angle.id] = {
-			angleId: angle.id,
-			rotationDegrees: 0,
-			flipHorizontal: false,
-			flipVertical: false,
-			brightness: 0,
-			contrast: 0,
-			zoom: 1,
-			panX: 0,
-			panY: 0,
-			guidelineOverlayEnabled: true,
-		};
-	}
+	const slots: Record<OrthodonticAngleId, OrthodonticPhotoSlotRecord> = {
+		extraoral_face_rest: createEmptyPhotoSlot("extraoral_face_rest"),
+		extraoral_face_smile: createEmptyPhotoSlot("extraoral_face_smile"),
+		extraoral_profile: createEmptyPhotoSlot("extraoral_profile"),
+		intraoral_frontal_occlusion: createEmptyPhotoSlot("intraoral_frontal_occlusion"),
+		intraoral_right_lateral: createEmptyPhotoSlot("intraoral_right_lateral"),
+		intraoral_left_lateral: createEmptyPhotoSlot("intraoral_left_lateral"),
+		intraoral_upper_arch: createEmptyPhotoSlot("intraoral_upper_arch"),
+		intraoral_lower_arch: createEmptyPhotoSlot("intraoral_lower_arch"),
+	};
 
 	return {
 		id: sessionId,

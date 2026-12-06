@@ -4,13 +4,8 @@ import type {
 	ToothStateData,
 } from "./formulaTypes.js";
 
-interface GenericToothRow {
-	readonly toothOrArea?: unknown;
-	readonly toothNumber?: unknown;
-	readonly status?: unknown;
-	readonly diagnosisOrFinding?: unknown;
-	readonly statusCode?: unknown;
-	readonly diagnosisText?: unknown;
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 /**
@@ -31,29 +26,35 @@ export function extractTeethMapFromInput(
 	// Если передан массив строк
 	if (Array.isArray(input)) {
 		for (const row of input) {
-			const item = row as GenericToothRow;
+			if (!isRecord(row)) continue;
+			const rawToothOrArea = row["toothOrArea"];
+			const rawToothNumber = row["toothNumber"];
 			const toothNum =
-				typeof item.toothOrArea === "string"
-					? Number.parseInt(item.toothOrArea, 10)
-					: typeof item.toothNumber === "number" || typeof item.toothNumber === "string"
-						? Number(item.toothNumber)
+				typeof rawToothOrArea === "string"
+					? Number.parseInt(rawToothOrArea, 10)
+					: typeof rawToothNumber === "number" || typeof rawToothNumber === "string"
+						? Number(rawToothNumber)
 						: Number.NaN;
 			if (Number.isFinite(toothNum)) {
+				const rawStatus = row["status"];
+				const rawDiagOrFinding = row["diagnosisOrFinding"];
+				const rawStatusCode = row["statusCode"];
+				const rawDiagText = row["diagnosisText"];
 				const status =
-					typeof item.status === "string" && item.status
-						? item.status
-						: typeof item.diagnosisOrFinding === "string" && item.diagnosisOrFinding
-							? item.diagnosisOrFinding
+					typeof rawStatus === "string" && rawStatus
+						? rawStatus
+						: typeof rawDiagOrFinding === "string" && rawDiagOrFinding
+							? rawDiagOrFinding
 							: "sound";
 				const statusCode =
-					typeof item.statusCode === "string" && item.statusCode
-						? item.statusCode
+					typeof rawStatusCode === "string" && rawStatusCode
+						? rawStatusCode
 						: undefined;
 				const diagnosisText =
-					typeof item.diagnosisOrFinding === "string" && item.diagnosisOrFinding
-						? item.diagnosisOrFinding
-						: typeof item.diagnosisText === "string" && item.diagnosisText
-							? item.diagnosisText
+					typeof rawDiagOrFinding === "string" && rawDiagOrFinding
+						? rawDiagOrFinding
+						: typeof rawDiagText === "string" && rawDiagText
+							? rawDiagText
 							: undefined;
 
 				map.set(toothNum, {
@@ -66,10 +67,6 @@ export function extractTeethMapFromInput(
 		}
 		return map;
 	}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return value !== null && typeof value === "object" && !Array.isArray(value);
-}
 
 	// Если передан объект с полем teeth
 	if (isRecord(input)) {

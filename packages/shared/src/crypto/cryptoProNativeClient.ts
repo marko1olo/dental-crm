@@ -6,7 +6,10 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
-import type { DigitalCertificateInfo } from "./cadespluginFacade.js";
+import {
+	type DigitalCertificateInfo,
+	digitalCertificateInfoSchema,
+} from "./cadespluginFacade.js";
 
 export interface CryptoProNativeStatusResponse {
 	success: boolean;
@@ -69,36 +72,119 @@ export class CryptoProNativeError extends Error {
 	}
 }
 
-async function parseJsonBodySafe<T extends object>(
-	res: Response,
-): Promise<Partial<T> & { parseError?: string }> {
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function readOptionalString(rec: Record<string, unknown>, key: string): string | undefined {
+	const value = rec[key];
+	return typeof value === "string" ? value : undefined;
+}
+
+function readOptionalNullableString(rec: Record<string, unknown>, key: string): string | null | undefined {
+	const value = rec[key];
+	if (value === null || typeof value === "string") return value;
+	return undefined;
+}
+
+function readBoolean(rec: Record<string, unknown>, key: string, fallback = false): boolean {
+	const value = rec[key];
+	return typeof value === "boolean" ? value : fallback;
+}
+
+interface ParsedJsonBody {
+	data: Record<string, unknown> | null;
+	parseError?: string;
+}
+
+async function parseJsonBodySafe(res: Response): Promise<ParsedJsonBody> {
 	if (typeof res.text === "function") {
 		try {
 			const raw = await res.text();
-			if (!raw.trim()) return {};
+			if (!raw.trim()) return { data: {} };
 			const parsed: unknown = JSON.parse(raw);
-			return typeof parsed === "object" && parsed !== null
-				? (parsed as Partial<T>)
-				: {};
+			return { data: isPlainRecord(parsed) ? parsed : {} };
 		} catch (err: unknown) {
 			return {
+				data: null,
 				parseError: err instanceof Error ? err.message : String(err),
-			} as Partial<T> & { parseError?: string };
+			};
 		}
 	}
 	if (typeof res.json === "function") {
 		try {
 			const parsed: unknown = await res.json();
-			return typeof parsed === "object" && parsed !== null
-				? (parsed as Partial<T>)
-				: {};
+			return { data: isPlainRecord(parsed) ? parsed : {} };
 		} catch (err: unknown) {
 			return {
+				data: null,
 				parseError: err instanceof Error ? err.message : String(err),
-			} as Partial<T> & { parseError?: string };
+			};
 		}
 	}
-	return {};
+	return { data: {} };
+}
+
+function parseCryptoProStatusPaths(
+	raw: unknown,
+): CryptoProNativeStatusResponse["paths"] | undefined {
+	if (!isPlainRecord(raw)) return undefined;
+	return {
+		csptest: readOptionalNullableString(raw, "csptest") ?? null,
+		cryptcp: readOptionalNullableString(raw, "cryptcp") ?? null,
+		certmgr: readOptionalNullableString(raw, "certmgr") ?? null,
+	};
+}
+
+function parseCryptoProStatusResponse(rec: Record<string, unknown>): CryptoProNativeStatusResponse {
+	const paths = parseCryptoProStatusPaths(rec["paths"]);
+	const code = readOptionalString(rec, "code");
+	return {
+		success: readBoolean(rec, "success"),
+		installed: readBoolean(rec, "installed"),
+		signingAvailable: readBoolean(rec, "signingAvailable"),
+		paperFallbackAvailable: readBoolean(rec, "paperFallbackAvailable"),
+		message: readOptionalString(rec, "message") ?? "",
+		...(paths !== undefined ? { paths } : {}),
+		...(code !== undefined ? { code } : {}),
+	};
+}
+
+function parseCryptoProCertificates(raw: unknown): DigitalCertificateInfo[] {
+	if (!Array.isArray(raw)) return [];
+	const out: DigitalCertificateInfo[] = [];
+	for (const item of raw) {
+		const parsed = digitalCertificateInfoSchema.safeParse(item);
+		if (parsed.success) {
+			out.push(parsed.data);
+		}
+	}
+	return out;
+}
+
+function parseCryptoProSignResponse(rec: Record<string, unknown>): CryptoProNativeSignResponse {
+	const signatureBase64 = readOptionalString(rec, "signatureBase64");
+	const thumbprint = readOptionalString(rec, "thumbprint");
+	const documentId = readOptionalNullableString(rec, "documentId");
+	const documentKind = readOptionalNullableString(rec, "documentKind");
+	const algorithm = readOptionalString(rec, "algorithm");
+	const containerFormat = readOptionalString(rec, "containerFormat");
+	const signedAt = readOptionalString(rec, "signedAt");
+	const code = readOptionalString(rec, "code");
+	const message = readOptionalString(rec, "message");
+	return {
+		success: readBoolean(rec, "success"),
+		...(signatureBase64 !== undefined ? { signatureBase64 } : {}),
+		...(thumbprint !== undefined ? { thumbprint } : {}),
+		...(documentId !== undefined ? { documentId } : {}),
+		...(documentKind !== undefined ? { documentKind } : {}),
+		...(algorithm !== undefined ? { algorithm } : {}),
+		...(containerFormat !== undefined ? { containerFormat } : {}),
+		...(signedAt !== undefined ? { signedAt } : {}),
+		...(code !== undefined ? { code } : {}),
+		...(message !== undefined ? { message } : {}),
+		...(rec["details"] !== undefined ? { details: rec["details"] } : {}),
+	};
 }
 
 function createTimeoutSignal(ms: number): AbortSignal | undefined {
@@ -122,7 +208,10 @@ export async function fetchCryptoProNativeStatus(
 			headers: { Accept: "application/json" },
 			...(signal ? { signal } : {}),
 		});
-		const data = await parseJsonBodySafe<CryptoProNativeStatusResponse>(res);
+		const parsedBody = await parseJsonBodySafe(res);
+		const data = parsedBody.data ?? {};
+		const bodyMessage = readOptionalString(data, "message");
+		const bodyCode = readOptionalString(data, "code");
 		if (!res.ok) {
 			return {
 				success: false,
@@ -130,24 +219,24 @@ export async function fetchCryptoProNativeStatus(
 				signingAvailable: false,
 				paperFallbackAvailable: true,
 				message:
-					data.message ||
-					(data.parseError
-						? `Некорректный JSON-ответ КриптоПро (HTTP ${res.status}): ${data.parseError}`
+					bodyMessage ||
+					(parsedBody.parseError
+						? `Некорректный JSON-ответ КриптоПро (HTTP ${res.status}): ${parsedBody.parseError}`
 						: `Сервер вернул HTTP ${res.status}`),
-				code: data.code || "NATIVE_STATUS_FAILED",
+				code: bodyCode || "NATIVE_STATUS_FAILED",
 			};
 		}
-		if (data.parseError) {
+		if (parsedBody.parseError) {
 			return {
 				success: false,
 				installed: false,
 				signingAvailable: false,
 				paperFallbackAvailable: true,
-				message: `Некорректный JSON-ответ нативного сервиса КриптоПро: ${data.parseError}`,
+				message: `Некорректный JSON-ответ нативного сервиса КриптоПро: ${parsedBody.parseError}`,
 				code: "INVALID_RESPONSE_JSON",
 			};
 		}
-		return data as CryptoProNativeStatusResponse;
+		return parseCryptoProStatusResponse(data);
 	} catch (err: unknown) {
 		const msg = err instanceof Error ? err.message : String(err);
 		return {
@@ -175,21 +264,24 @@ export async function fetchCryptoProNativeCertificates(
 		...(signal ? { signal } : {}),
 	});
 
-	const data = await parseJsonBodySafe<CryptoProNativeCertificatesResponse>(res);
+	const parsedBody = await parseJsonBodySafe(res);
+	const data = parsedBody.data ?? {};
+	const bodyMessage = readOptionalString(data, "message");
+	const bodyCode = readOptionalString(data, "code");
 
-	if (!res.ok || !data.success) {
+	if (!res.ok || !readBoolean(data, "success")) {
 		const errorMsg =
-			data.message ||
-			(data.parseError
-				? `Некорректный ответ сервиса сертификатов (HTTP ${res.status}): ${data.parseError}`
+			bodyMessage ||
+			(parsedBody.parseError
+				? `Некорректный ответ сервиса сертификатов (HTTP ${res.status}): ${parsedBody.parseError}`
 				: `Не удалось получить сертификаты КриптоПро (HTTP ${res.status})`);
 		throw new CryptoProNativeError(
 			errorMsg,
-			data.code || "CERTIFICATES_FETCH_FAILED",
+			bodyCode || "CERTIFICATES_FETCH_FAILED",
 		);
 	}
 
-	return data.certificates || [];
+	return parseCryptoProCertificates(data["certificates"]);
 }
 
 /**
@@ -211,20 +303,23 @@ export async function signWithCryptoProNative(
 		...(signal ? { signal } : {}),
 	});
 
-	const data = await parseJsonBodySafe<CryptoProNativeSignResponse>(res);
+	const parsedBody = await parseJsonBodySafe(res);
+	const data = parsedBody.data ?? {};
+	const bodyMessage = readOptionalString(data, "message");
+	const bodyCode = readOptionalString(data, "code");
 
-	if (!res.ok || !data.success) {
+	if (!res.ok || !readBoolean(data, "success")) {
 		const errorMsg =
-			data.message ||
-			(data.parseError
-				? `Некорректный ответ сервиса подписания (HTTP ${res.status}): ${data.parseError}`
+			bodyMessage ||
+			(parsedBody.parseError
+				? `Некорректный ответ сервиса подписания (HTTP ${res.status}): ${parsedBody.parseError}`
 				: `Ошибка формирования подписи КриптоПро (HTTP ${res.status})`);
 		throw new CryptoProNativeError(
 			errorMsg,
-			data.code || "SIGNING_FAILED",
-			data.details,
+			bodyCode || "SIGNING_FAILED",
+			data["details"],
 		);
 	}
 
-	return data as CryptoProNativeSignResponse;
+	return parseCryptoProSignResponse(data);
 }

@@ -199,7 +199,7 @@ export function isHeicOrHeifBuffer(
 	const b10 = u8[10] ?? 0;
 	const b11 = u8[11] ?? 0;
 	const majorBrand = String.fromCharCode(b8, b9, b10, b11).toLowerCase();
-	if (HEIF_COMPATIBLE_BRANDS.includes(majorBrand as HeifCompatibleBrand)) {
+	if (HEIF_COMPATIBLE_BRANDS.some((b) => b === majorBrand)) {
 		return true;
 	}
 
@@ -218,7 +218,7 @@ export function isHeicOrHeifBuffer(
 			u8[i + 2] ?? 0,
 			u8[i + 3] ?? 0,
 		).toLowerCase();
-		if (HEIF_COMPATIBLE_BRANDS.includes(compBrand as HeifCompatibleBrand)) {
+		if (HEIF_COMPATIBLE_BRANDS.some((b) => b === compBrand)) {
 			return true;
 		}
 	}

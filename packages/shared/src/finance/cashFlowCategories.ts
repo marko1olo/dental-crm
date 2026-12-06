@@ -116,8 +116,8 @@ export interface CashBoxMeta {
 	readonly descriptionRu: string;
 }
 
-export const CASH_BOXES: readonly CashBoxMeta[] = [
-	{
+export const CASH_BOX_BY_TYPE: Readonly<Record<CashBoxType, CashBoxMeta>> = Object.freeze({
+	main: {
 		id: 1,
 		type: "main",
 		name: "Основная",
@@ -126,7 +126,7 @@ export const CASH_BOXES: readonly CashBoxMeta[] = [
 		order: 1,
 		descriptionRu: "Основная касса наличных средств и эквайринга клиники",
 	},
-	{
+	extra: {
 		id: 2,
 		type: "extra",
 		name: "Дополнительная",
@@ -135,7 +135,7 @@ export const CASH_BOXES: readonly CashBoxMeta[] = [
 		order: 2,
 		descriptionRu: "Дополнительная касса / операционная касса второго администратора",
 	},
-	{
+	cashless: {
 		id: 3,
 		type: "cashless",
 		name: "Безналичный расчет",
@@ -144,7 +144,7 @@ export const CASH_BOXES: readonly CashBoxMeta[] = [
 		order: 3,
 		descriptionRu: "Безналичные поступления по терминалам эквайринга и СБП",
 	},
-	{
+	dms: {
 		id: 4,
 		type: "dms",
 		name: "ДМС",
@@ -153,7 +153,7 @@ export const CASH_BOXES: readonly CashBoxMeta[] = [
 		order: 4,
 		descriptionRu: "Касса расчетов со страховыми компаниями по программам ДМС",
 	},
-	{
+	account: {
 		id: 5,
 		type: "account",
 		name: "Расчетный счет",
@@ -162,7 +162,7 @@ export const CASH_BOXES: readonly CashBoxMeta[] = [
 		order: 5,
 		descriptionRu: "Банковский расчетный счет организации / ИП в банке",
 	},
-	{
+	expenses: {
 		id: 6,
 		type: "expenses",
 		name: "Расходы",
@@ -171,24 +171,21 @@ export const CASH_BOXES: readonly CashBoxMeta[] = [
 		order: 6,
 		descriptionRu: "Касса операционных расходов и выдачи подотчетных сумм",
 	},
-] as const;
+});
 
-export const CASH_BOX_BY_TYPE = Object.freeze(
-	Object.fromEntries(
-		CASH_BOXES.map((b) => [b.type, b]),
-	) as Record<CashBoxType, CashBoxMeta>,
-);
+export const CASH_BOXES: readonly CashBoxMeta[] = Object.freeze(Object.values(CASH_BOX_BY_TYPE));
 
-export const CASH_BOX_BY_ID = Object.freeze(
-	Object.fromEntries(
-		CASH_BOXES.map((b) => [b.id, b]),
-	) as Record<number, CashBoxMeta>,
-);
+const cashBoxByIdMap: Record<number, CashBoxMeta> = {};
+for (const b of CASH_BOXES) {
+	cashBoxByIdMap[b.id] = b;
+}
+export const CASH_BOX_BY_ID: Readonly<Record<number, CashBoxMeta>> = Object.freeze(cashBoxByIdMap);
 
 export function getCashBoxByType(
 	type: string,
 ): CashBoxMeta | undefined {
-	return CASH_BOX_BY_TYPE[type as CashBoxType];
+	const parsed = cashBoxTypeSchema.safeParse(type);
+	return parsed.success ? CASH_BOX_BY_TYPE[parsed.data] : undefined;
 }
 
 export function getCashBoxById(
@@ -311,7 +308,8 @@ export type CashExpenseRecord = z.infer<typeof cashExpenseRecordSchema>;
 export function getCashReceiptTypeByAlias(
 	alias: string,
 ): CashReceiptTypeMeta | undefined {
-	return CASH_RECEIPT_BY_ALIAS[alias as CashReceiptTypeAlias];
+	const parsed = cashReceiptTypeAliasSchema.safeParse(alias);
+	return parsed.success ? CASH_RECEIPT_BY_ALIAS[parsed.data] : undefined;
 }
 
 /**
@@ -329,7 +327,8 @@ export function getCashReceiptTypeById(
 export function getCashExpenseTypeByAlias(
 	alias: string,
 ): CashExpenseTypeMeta | undefined {
-	return CASH_EXPENSE_BY_ALIAS[alias as CashExpenseTypeAlias];
+	const parsed = cashExpenseTypeAliasSchema.safeParse(alias);
+	return parsed.success ? CASH_EXPENSE_BY_ALIAS[parsed.data] : undefined;
 }
 
 /**
@@ -367,7 +366,7 @@ export function mapCashExpenseToPnlCategory(
 	}
 	const meta = CASH_EXPENSE_BY_ALIAS[alias];
 	if (meta?.defaultPnlCategory) {
-		return meta.defaultPnlCategory as CashExpensePnlCategory;
+		return meta.defaultPnlCategory;
 	}
 	return "other";
 }

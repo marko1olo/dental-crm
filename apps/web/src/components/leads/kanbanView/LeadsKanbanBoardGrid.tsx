@@ -76,7 +76,15 @@ export const LeadsKanbanBoardGrid: React.FC<LeadsKanbanBoardGridProps> = ({
 	);
 
 	const itemsByStage = useMemo(() => {
-		const grouped = {} as Record<Lead["status"], Lead[]>;
+		const grouped: Record<Lead["status"], Lead[]> = {
+			new: [],
+			contacted: [],
+			consult_booked: [],
+			showed_up: [],
+			no_answer: [],
+			trash: [],
+			converted: [],
+		};
 		for (const col of activeColumns) {
 			grouped[col.id] = filteredLeads.filter((l) =>
 				isLeadInKanbanColumn(l.status, col.id, activeColumns),

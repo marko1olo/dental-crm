@@ -343,8 +343,9 @@ export function evaluatePrescriptionPharmacologicalSafety(params: {
 	// 3. Анализ матрицы межлекарственных взаимодействий (DDI)
 	for (let i = 0; i < identifiedDrugs.length; i++) {
 		for (let j = i + 1; j < identifiedDrugs.length; j++) {
-			const d1 = identifiedDrugs[i]!;
-			const d2 = identifiedDrugs[j]!;
+			const d1 = identifiedDrugs[i];
+			const d2 = identifiedDrugs[j];
+			if (!d1 || !d2) continue;
 
 			for (const rule of DENTAL_DRUG_INTERACTION_RULES) {
 				const matchDirect =

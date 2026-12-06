@@ -1,5 +1,4 @@
 import type {
-	ClinicalToothRowInput,
 	GraphicalDentalFormulaOptions,
 	ToothStateData,
 } from "./formulaTypes.js";
@@ -66,18 +65,27 @@ export function buildConsolidatedTeethMap(options: GraphicalDentalFormulaOptions
 	// 3. Из clinicalToothRows
 	if (Array.isArray(options.clinicalToothRows)) {
 		for (const rawRow of options.clinicalToothRows) {
-			if (rawRow && typeof rawRow === "object") {
-				const row = rawRow as ClinicalToothRowInput;
-				const n = Number(row.toothOrArea);
+			if (isPlainRecord(rawRow)) {
+				const n = Number(rawRow["toothOrArea"]);
 				if (n) {
 					const existing = map.get(n);
+					const rawStatus = typeof rawRow["status"] === "string" ? rawRow["status"] : undefined;
+					const rawSurfaces = Array.isArray(rawRow["surfaces"])
+						? rawRow["surfaces"].filter((s): s is string => typeof s === "string")
+						: undefined;
+					const rawDiagnosis =
+						typeof rawRow["diagnosisOrFinding"] === "string"
+							? rawRow["diagnosisOrFinding"]
+							: undefined;
+					const rawPlanned =
+						typeof rawRow["plannedAction"] === "string" ? rawRow["plannedAction"] : undefined;
 					map.set(n, {
 						toothNumber: n,
-						status: row.status || existing?.status || "sound",
+						status: rawStatus || existing?.status || "sound",
 						statusCode: existing?.statusCode,
-						surfaces: Array.isArray(row.surfaces) ? row.surfaces : existing?.surfaces,
-						diagnosisText: row.diagnosisOrFinding || existing?.diagnosisText,
-						plannedAction: row.plannedAction || existing?.plannedAction,
+						surfaces: rawSurfaces ?? existing?.surfaces,
+						diagnosisText: rawDiagnosis || existing?.diagnosisText,
+						plannedAction: rawPlanned || existing?.plannedAction,
 					});
 				}
 			}

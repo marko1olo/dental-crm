@@ -137,8 +137,8 @@ export const cashExpenseItemSchema = z.object({
 });
 export type CashExpenseItem = z.infer<typeof cashExpenseItemSchema>;
 
-export const CASH_EXPENSE_CATALOG: readonly CashExpenseItem[] = [
-	{
+export const CASH_EXPENSE_BY_ALIAS: Readonly<Record<CashExpenseTypeAlias, CashExpenseItem>> = Object.freeze({
+	family_transfer: {
 		id: 41,
 		alias: "family_transfer",
 		name: "Перевод семейного аванса",
@@ -151,7 +151,7 @@ export const CASH_EXPENSE_CATALOG: readonly CashExpenseItem[] = [
 		defaultPnlCategory: "other",
 		descriptionRu: "Внутреннее перемещение средств между балансами членов одной семьи",
 	},
-	{
+	collection: {
 		id: 1,
 		alias: "collection",
 		name: "Инкассация",
@@ -164,7 +164,7 @@ export const CASH_EXPENSE_CATALOG: readonly CashExpenseItem[] = [
 		defaultPnlCategory: "encashment",
 		descriptionRu: "Изъятие наличной выручки из кассы для передачи инкассаторам в банк",
 	},
-	{
+	return_appointment: {
 		id: 12,
 		alias: "return_appointment",
 		name: "Возврат денег за прием",
@@ -177,7 +177,7 @@ export const CASH_EXPENSE_CATALOG: readonly CashExpenseItem[] = [
 		defaultPnlCategory: "refund",
 		descriptionRu: "Возврат средств пациенту за неоказанные или гарантийные медицинские услуги",
 	},
-	{
+	return_advance: {
 		id: 2,
 		alias: "return_advance",
 		name: "Вернуть аванс",
@@ -190,7 +190,7 @@ export const CASH_EXPENSE_CATALOG: readonly CashExpenseItem[] = [
 		defaultPnlCategory: "refund",
 		descriptionRu: "Возврат неиспользованного остатка личного/семейного депозита пациенту",
 	},
-	{
+	payment_employee: {
 		id: 3,
 		alias: "payment_employee",
 		name: "Выдать ДС сотруднику",
@@ -203,7 +203,7 @@ export const CASH_EXPENSE_CATALOG: readonly CashExpenseItem[] = [
 		defaultPnlCategory: "salaries",
 		descriptionRu: "Выдача наличных под отчет, выплата аванса или зарплаты сотруднику",
 	},
-	{
+	payment_contractor: {
 		id: 4,
 		alias: "payment_contractor",
 		name: "Выдать ДС контрагенту",
@@ -216,7 +216,7 @@ export const CASH_EXPENSE_CATALOG: readonly CashExpenseItem[] = [
 		defaultPnlCategory: "materials",
 		descriptionRu: "Оплата счетов поставщиков материалов, хозяйственных нужд, аренды или налогов",
 	},
-	{
+	return_product: {
 		id: 14,
 		alias: "return_product",
 		name: "Возврат товаров",
@@ -229,7 +229,7 @@ export const CASH_EXPENSE_CATALOG: readonly CashExpenseItem[] = [
 		defaultPnlCategory: "refund",
 		descriptionRu: "Возврат средств пациенту при возврате сопутствующих средств гигиены",
 	},
-	{
+	service_charge: {
 		id: 15,
 		alias: "service_charge",
 		name: "Плата за услуги",
@@ -242,7 +242,7 @@ export const CASH_EXPENSE_CATALOG: readonly CashExpenseItem[] = [
 		defaultPnlCategory: "taxes",
 		descriptionRu: "Оплата банковского обслуживания, связи, IT-сервисов и терминалов",
 	},
-	{
+	cash_to_balance: {
 		id: 18,
 		alias: "cash_to_balance",
 		name: "Возврат денег на баланс",
@@ -255,7 +255,7 @@ export const CASH_EXPENSE_CATALOG: readonly CashExpenseItem[] = [
 		defaultPnlCategory: "other",
 		descriptionRu: "Зачисление сданных наличных средств обратно на виртуальный депозит пациента",
 	},
-	{
+	payment_lab: {
 		id: 8,
 		alias: "payment_lab",
 		name: "Оплата услуг лаборатории",
@@ -268,7 +268,7 @@ export const CASH_EXPENSE_CATALOG: readonly CashExpenseItem[] = [
 		defaultPnlCategory: "lab",
 		descriptionRu: "Оплата нарядов зуботехнических лабораторий (коронки, протезы, элайнеры)",
 	},
-	{
+	block: {
 		id: 9,
 		alias: "block",
 		name: "Блокировка средств для оплаты приема",
@@ -281,7 +281,7 @@ export const CASH_EXPENSE_CATALOG: readonly CashExpenseItem[] = [
 		defaultPnlCategory: "other",
 		descriptionRu: "Резервирование депозита под запланированный дорогостоящий прием",
 	},
-	{
+	remainder: {
 		id: 11,
 		alias: "remainder",
 		name: "Остатки",
@@ -294,7 +294,7 @@ export const CASH_EXPENSE_CATALOG: readonly CashExpenseItem[] = [
 		defaultPnlCategory: "other",
 		descriptionRu: "Корректировка остатка денежных средств по результатам ревизии кассы",
 	},
-	{
+	dms_return: {
 		id: 21,
 		alias: "dms_return",
 		name: "Возврат услуг через ДМС",
@@ -307,7 +307,7 @@ export const CASH_EXPENSE_CATALOG: readonly CashExpenseItem[] = [
 		defaultPnlCategory: "refund",
 		descriptionRu: "Сторнирование оказанных услуг по ДМС и возврат акта страховой компании",
 	},
-	{
+	xray_return: {
 		id: 32,
 		alias: "xray_return",
 		name: "Возврат рентгена",
@@ -320,19 +320,17 @@ export const CASH_EXPENSE_CATALOG: readonly CashExpenseItem[] = [
 		defaultPnlCategory: "refund",
 		descriptionRu: "Возврат средств за невыполненный или дефектный рентгеновский снимок",
 	},
-];
+});
 
-export const CASH_EXPENSE_BY_ALIAS = Object.freeze(
-	Object.fromEntries(
-		CASH_EXPENSE_CATALOG.map((item) => [item.alias, item]),
-	) as Record<CashExpenseTypeAlias, CashExpenseItem>,
+export const CASH_EXPENSE_CATALOG: readonly CashExpenseItem[] = Object.freeze(
+	Object.values(CASH_EXPENSE_BY_ALIAS),
 );
 
-export const CASH_EXPENSE_BY_ID = Object.freeze(
-	Object.fromEntries(
-		CASH_EXPENSE_CATALOG.map((item) => [item.id, item]),
-	) as Record<number, CashExpenseItem>,
-);
+const cashExpenseByIdMap: Record<number, CashExpenseItem> = {};
+for (const item of CASH_EXPENSE_CATALOG) {
+	cashExpenseByIdMap[item.id] = item;
+}
+export const CASH_EXPENSE_BY_ID: Readonly<Record<number, CashExpenseItem>> = Object.freeze(cashExpenseByIdMap);
 
 // ============================================================================
 // 3. CASH RECEIPT / INFLOW CATALOG (9 CANONICAL TYPES)
@@ -378,8 +376,8 @@ export const cashReceiptItemSchema = z.object({
 });
 export type CashReceiptItem = z.infer<typeof cashReceiptItemSchema>;
 
-export const CASH_RECEIPT_CATALOG: readonly CashReceiptItem[] = [
-	{
+export const CASH_RECEIPT_BY_ALIAS: Readonly<Record<CashReceiptTypeAlias, CashReceiptItem>> = Object.freeze({
+	installment_payment: {
 		id: 50,
 		alias: "installment_payment",
 		name: "Оплата по рассрочке",
@@ -393,7 +391,7 @@ export const CASH_RECEIPT_CATALOG: readonly CashReceiptItem[] = [
 		defaultAccountType: "cash_box",
 		descriptionRu: "Погашение очередного транша или досрочное закрытие рассрочки",
 	},
-	{
+	appointment_payment: {
 		id: 5,
 		alias: "appointment_payment",
 		name: "Оплата приема",
@@ -407,7 +405,7 @@ export const CASH_RECEIPT_CATALOG: readonly CashReceiptItem[] = [
 		defaultAccountType: "cash_box",
 		descriptionRu: "Прямая оплата оказанных терапевтических, ортопедических или хирургических услуг",
 	},
-	{
+	sale_product: {
 		id: 13,
 		alias: "sale_product",
 		name: "Продажа товаров",
@@ -421,7 +419,7 @@ export const CASH_RECEIPT_CATALOG: readonly CashReceiptItem[] = [
 		defaultAccountType: "cash_box",
 		descriptionRu: "Розничная продажа сопутствующих средств гигиены (щетки, пасты, ирригаторы)",
 	},
-	{
+	xray_payment: {
 		id: 31,
 		alias: "xray_payment",
 		name: "Оплата рентгена",
@@ -435,7 +433,7 @@ export const CASH_RECEIPT_CATALOG: readonly CashReceiptItem[] = [
 		defaultAccountType: "cash_box",
 		descriptionRu: "Оплата диагностических рентгеновских снимков (КЛКТ, ОПТГ, прицельная визиография)",
 	},
-	{
+	dms_pay: {
 		id: 20,
 		alias: "dms_pay",
 		name: "Оплата услуг через ДМС",
@@ -449,7 +447,7 @@ export const CASH_RECEIPT_CATALOG: readonly CashReceiptItem[] = [
 		defaultAccountType: "insurance",
 		descriptionRu: "Поступление денежных средств от страховой компании по гарантийному письму ДМС",
 	},
-	{
+	advance_payment: {
 		id: 19,
 		alias: "advance_payment",
 		name: "Внесение аванса",
@@ -463,7 +461,7 @@ export const CASH_RECEIPT_CATALOG: readonly CashReceiptItem[] = [
 		defaultAccountType: "deposit",
 		descriptionRu: "Пополнение пациентом личного или семейного депозита перед началом лечения",
 	},
-	{
+	cash_deposit: {
 		id: 40,
 		alias: "cash_deposit",
 		name: "Внесение для размена",
@@ -477,7 +475,7 @@ export const CASH_RECEIPT_CATALOG: readonly CashReceiptItem[] = [
 		defaultAccountType: "cash_box",
 		descriptionRu: "Внесение разменного фонда в денежный ящик кассы в начале смены",
 	},
-	{
+	income_employee: {
 		id: 6,
 		alias: "income_employee",
 		name: "Внесение ДС сотрудником",
@@ -491,7 +489,7 @@ export const CASH_RECEIPT_CATALOG: readonly CashReceiptItem[] = [
 		defaultAccountType: "cash_box",
 		descriptionRu: "Возврат неизрасходованных подотчетных сумм сотрудником клиники",
 	},
-	{
+	income_contractor: {
 		id: 7,
 		alias: "income_contractor",
 		name: "Внесение ДС контрагентом",
@@ -505,19 +503,17 @@ export const CASH_RECEIPT_CATALOG: readonly CashReceiptItem[] = [
 		defaultAccountType: "bank_account",
 		descriptionRu: "Возврат предоплаты, премия поставщика или взаиморасчет контрагента",
 	},
-];
+});
 
-export const CASH_RECEIPT_BY_ALIAS = Object.freeze(
-	Object.fromEntries(
-		CASH_RECEIPT_CATALOG.map((item) => [item.alias, item]),
-	) as Record<CashReceiptTypeAlias, CashReceiptItem>,
+export const CASH_RECEIPT_CATALOG: readonly CashReceiptItem[] = Object.freeze(
+	Object.values(CASH_RECEIPT_BY_ALIAS),
 );
 
-export const CASH_RECEIPT_BY_ID = Object.freeze(
-	Object.fromEntries(
-		CASH_RECEIPT_CATALOG.map((item) => [item.id, item]),
-	) as Record<number, CashReceiptItem>,
-);
+const cashReceiptByIdMap: Record<number, CashReceiptItem> = {};
+for (const item of CASH_RECEIPT_CATALOG) {
+	cashReceiptByIdMap[item.id] = item;
+}
+export const CASH_RECEIPT_BY_ID: Readonly<Record<number, CashReceiptItem>> = Object.freeze(cashReceiptByIdMap);
 
 // ============================================================================
 // 4. HELPER FUNCTIONS

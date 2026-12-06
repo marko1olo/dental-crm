@@ -75,7 +75,7 @@ export function calculatePatientDebtSummary(
 
 	const overdueStagesKop: Kopecks[] = [];
 	for (const stage of stages) {
-		const remainingStageKop = Math.max(0, stage.totalCostKopecks - stage.paidKopecks) as Kopecks;
+		const remainingStageKop = toExactKopecks(Math.max(0, stage.totalCostKopecks - stage.paidKopecks));
 		const dueMs = new Date(stage.dueDateIso).getTime();
 
 		if (remainingStageKop > 0 && dueMs < currentMs) {
@@ -84,10 +84,10 @@ export function calculatePatientDebtSummary(
 	}
 	const overdueDebtKopecks = sumKopecks(overdueStagesKop);
 
-	const remainingDebtKopecks = Math.max(
+	const remainingDebtKopecks = toExactKopecks(Math.max(
 		0,
 		totalPlanCostKopecks - totalPaidKopecks,
-	) as Kopecks;
+	));
 
 	const paidPercent =
 		totalPlanCostKopecks > 0
@@ -130,8 +130,8 @@ export function generate0PercentInstallmentSchedule(
 		return [];
 	}
 
-	const baseAmountKop = Math.floor(totalKopecks / monthsCount) as Kopecks;
-	const remainderKop = (totalKopecks - baseAmountKop * monthsCount) as Kopecks;
+	const baseAmountKop = toExactKopecks(Math.floor(totalKopecks / monthsCount));
+	const remainderKop = toExactKopecks(totalKopecks - baseAmountKop * monthsCount);
 
 	const startDate = new Date(startDateIso);
 	const nowMs = Date.now();
@@ -159,7 +159,7 @@ export function generate0PercentInstallmentSchedule(
 		);
 
 		// First month absorbs the remainder kopecks
-		const amountKopecks = (i === 0 ? baseAmountKop + remainderKop : baseAmountKop) as Kopecks;
+		const amountKopecks = toExactKopecks(i === 0 ? baseAmountKop + remainderKop : baseAmountKop);
 
 		schedule.push({
 			monthIndex: i + 1,

@@ -27,10 +27,8 @@ export function useLeadStaffChairs(dashboard?: DashboardSettingsSource | null) {
 	const [selectedChairId, setSelectedChairId] = useState("");
 
 	useEffect(() => {
-		const clinicStaff = (dashboard?.clinicSettings?.staff ??
-			[]) as BookableDoctor[];
-		const clinicChairs = (dashboard?.clinicSettings?.chairs ??
-			[]) as BookableChair[];
+		const clinicStaff = dashboard?.clinicSettings?.staff ?? [];
+		const clinicChairs = dashboard?.clinicSettings?.chairs ?? [];
 		const doctors = clinicStaff.filter(
 			(member) =>
 				member.active !== false &&

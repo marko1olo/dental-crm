@@ -19,6 +19,7 @@ import {
 	type Kopecks,
 	multiplyKopecks,
 	sumKopecks,
+	toExactKopecks,
 	formatKopecksRu,
 } from "../money.js";
 import { kopecksToWordsRu } from "../moneyWordsRu.js";
@@ -156,7 +157,7 @@ export interface SupplementaryAgreementDraft {
  * Рендерит официальное Дополнительное соглашение к Договору и Плану лечения (HTML).
  */
 export function renderSupplementaryAgreementHtml(draft: SupplementaryAgreementDraft): string {
-	const deltaFormatted = formatKopecksRu(Math.abs(draft.deltaKopecks) as Kopecks);
+	const deltaFormatted = formatKopecksRu(toExactKopecks(Math.abs(draft.deltaKopecks)));
 	const deltaWords = kopecksToWordsRu(Math.abs(draft.deltaKopecks));
 	const newTotalFormatted = formatKopecksRu(draft.newPlanTotalKopecks);
 	const newTotalWords = kopecksToWordsRu(draft.newPlanTotalKopecks);

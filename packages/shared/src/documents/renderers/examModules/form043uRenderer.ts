@@ -153,10 +153,31 @@ export function renderForm043uHtml(payload: Form043uRenderPayload): string {
 		"calculatedDmft" in payload.dentalFormula
 			? payload.dentalFormula.calculatedDmft
 			: undefined;
-	const calculatedDmft =
-		formulaObj && typeof formulaObj === "object"
-			? (formulaObj as DmftStatsLike)
-			: undefined;
+function extractDmftStats(raw: unknown): DmftStatsLike | undefined {
+	if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+		return undefined;
+	}
+	const readNum = (key: string): number | undefined => {
+		const v: unknown = Reflect.get(raw, key);
+		return typeof v === "number" ? v : undefined;
+	};
+	const readStr = (key: string): string | undefined => {
+		const v: unknown = Reflect.get(raw, key);
+		return typeof v === "string" ? v : undefined;
+	};
+	return {
+		totalDmft: readNum("totalDmft"),
+		dmftTotal: readNum("dmftTotal"),
+		decayed: readNum("decayed"),
+		filled: readNum("filled"),
+		missing: readNum("missing"),
+		totalDmfs: readNum("totalDmfs"),
+		intensityLevel: readStr("intensityLevel"),
+		intensityLevelLabel: readStr("intensityLevelLabel"),
+	};
+}
+
+	const calculatedDmft = extractDmftStats(formulaObj);
 	const dmft: DmftStatsLike = calculatedDmft || payload.dmftIndex || {
 		totalDmft: 2,
 		dmftTotal: 2,

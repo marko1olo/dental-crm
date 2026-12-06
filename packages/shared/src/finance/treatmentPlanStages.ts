@@ -211,7 +211,8 @@ export function calculateStagePaymentDistribution(
 	const allocations: StagePaymentSplitResult[] = [];
 
 	for (let i = 0; i < normalizedWeights.length; i++) {
-		const weight = normalizedWeights[i]!;
+		const weight = normalizedWeights[i];
+		if (weight === undefined) continue;
 		const title = stageTitles[i] || `Этап ${i + 1}`;
 		const rawKopecks = Math.floor(grandTotalKopecks * weight);
 
@@ -234,17 +235,19 @@ export function calculateStagePaymentDistribution(
 	const remainder = grandTotalKopecks - allocatedSum;
 	if (remainder !== 0 && allocations.length > 0) {
 		const lastIdx = allocations.length - 1;
-		const last = allocations[lastIdx]!;
-		const adjusted = last.allocatedKopecks + remainder;
-		allocations[lastIdx] = {
-			...last,
-			allocatedKopecks: adjusted,
-			allocatedRublesFormatted: kopecksToRubles(adjusted).toLocaleString("ru-RU", {
-				style: "currency",
-				currency: "RUB",
-				minimumFractionDigits: 2,
-			}),
-		};
+		const last = allocations[lastIdx];
+		if (last) {
+			const adjusted = last.allocatedKopecks + remainder;
+			allocations[lastIdx] = {
+				...last,
+				allocatedKopecks: adjusted,
+				allocatedRublesFormatted: kopecksToRubles(adjusted).toLocaleString("ru-RU", {
+					style: "currency",
+					currency: "RUB",
+					minimumFractionDigits: 2,
+				}),
+			};
+		}
 	}
 
 	const finalSum = allocations.reduce((a, b) => a + b.allocatedKopecks, 0);

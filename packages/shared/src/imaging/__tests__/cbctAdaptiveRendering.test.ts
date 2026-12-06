@@ -44,13 +44,13 @@ describe("CBCT Adaptive Hardware Profiling & Telemetry Engine (Red Team Tests)",
 				UNMASKED_RENDERER_WEBGL: 37446,
 				UNMASKED_VENDOR_WEBGL: 37445,
 			}),
-		} as unknown as WebGL2RenderingContext;
+		};
 
 		const mockNavHigh = {
 			hardwareConcurrency: 16,
 			deviceMemory: 32,
 			maxTouchPoints: 0,
-		} as unknown as Navigator;
+		};
 
 		const capsHigh = detectCbctHardwareCapabilities(mockGlRtx, mockNavHigh);
 		assert.equal(capsHigh.hardwareConcurrency, 16);
@@ -63,13 +63,13 @@ describe("CBCT Adaptive Hardware Profiling & Telemetry Engine (Red Team Tests)",
 			MAX_3D_TEXTURE_SIZE: 32883,
 			getParameter: () => "Intel(R) HD Graphics 520",
 			getExtension: () => null,
-		} as unknown as WebGL2RenderingContext;
+		};
 
 		const mockNavLow = {
 			hardwareConcurrency: 2,
 			deviceMemory: 4,
 			maxTouchPoints: 0,
-		} as unknown as Navigator;
+		};
 
 		const capsLow = detectCbctHardwareCapabilities(mockGlIntel, mockNavLow);
 		assert.equal(capsLow.hardwareConcurrency, 2);

@@ -7,6 +7,30 @@ import type {
 } from "./types.js";
 import { interpolateVariables } from "./variableResolver.js";
 
+function parseInteractiveButtons(raw: unknown): InteractiveButton[] {
+	if (!Array.isArray(raw)) return [];
+	const out: InteractiveButton[] = [];
+	for (const item of raw) {
+		if (
+			typeof item === "object" &&
+			item !== null &&
+			"id" in item &&
+			typeof item.id === "string" &&
+			"title" in item &&
+			typeof item.title === "string"
+		) {
+			const payload =
+				"payload" in item && typeof item.payload === "string" ? item.payload : undefined;
+			out.push({
+				id: item.id,
+				title: item.title,
+				...(payload !== undefined ? { payload } : {}),
+			});
+		}
+	}
+	return out;
+}
+
 export class TemplateEngine {
 	private readonly customTemplates: Map<string, TemplateDefinition> = new Map();
 
@@ -36,9 +60,12 @@ export class TemplateEngine {
 			return {
 				templateKey,
 				locale,
-				subject: (context.subject as string) || "Уведомление клиники",
+				subject:
+					typeof context.subject === "string" && context.subject
+						? context.subject
+						: "Уведомление клиники",
 				bodyText: interpolateVariables(bodyText, context),
-				buttons: (context.buttons as InteractiveButton[]) || [],
+				buttons: parseInteractiveButtons(context.buttons),
 			};
 		}
 

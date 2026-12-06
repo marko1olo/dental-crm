@@ -22,7 +22,7 @@ export interface MedicalCardExtractStageLike {
 	readonly performedIntervention?: string | undefined;
 	readonly intervention?: string | undefined;
 	readonly interventionSummary?: string | undefined;
-	readonly anesthesiaUsed?: string | undefined;
+	readonly anesthesiaUsed?: string | null | undefined;
 	readonly attendingDoctorFullName?: string | undefined;
 	readonly doctorName?: string | undefined;
 	readonly [key: string]: unknown;
@@ -32,12 +32,12 @@ export interface Form003vuRenderPayload {
 	readonly organization?: { readonly fullName?: string; readonly address?: string; readonly ogrn?: string; readonly inn?: string } | undefined;
 	readonly clinicLegalName?: string | undefined;
 	readonly clinic?: { readonly name?: string } | undefined;
-	readonly clinicAddress?: string | undefined;
-	readonly clinicOgrn?: string | undefined;
-	readonly clinicInn?: string | undefined;
-	readonly clinicLicenseNumber?: string | undefined;
-	readonly clinicLicenseDate?: string | undefined;
-	readonly clinicLicenseIssuer?: string | undefined;
+	readonly clinicAddress?: string | null | undefined;
+	readonly clinicOgrn?: string | null | undefined;
+	readonly clinicInn?: string | null | undefined;
+	readonly clinicLicenseNumber?: string | null | undefined;
+	readonly clinicLicenseDate?: string | null | undefined;
+	readonly clinicLicenseIssuer?: string | null | undefined;
 	readonly extractRegistrationNumber?: string | undefined;
 	readonly extractIssueDate?: string | undefined;
 	readonly extractDestinationInstitution?: string | undefined;
@@ -52,8 +52,8 @@ export interface Form003vuRenderPayload {
 	readonly patientFullName?: string | undefined;
 	readonly patientBirthDate?: string | undefined;
 	readonly patientSex?: string | undefined;
-	readonly patientAddress?: string | undefined;
-	readonly patientPhone?: string | undefined;
+	readonly patientAddress?: string | null | undefined;
+	readonly patientPhone?: string | null | undefined;
 	readonly medicalCardNumber?: string | undefined;
 	readonly treatmentPeriodStartDate?: string | undefined;
 	readonly treatmentPeriod?: string | undefined;
@@ -62,8 +62,8 @@ export interface Form003vuRenderPayload {
 	readonly primaryDiagnosisText?: string | undefined;
 	readonly clinicalDiagnosisDetailed?: string | undefined;
 	readonly diagnosis?: string | undefined;
-	readonly concomitantDiagnosisIcd10?: string | undefined;
-	readonly concomitantDiagnosisText?: string | undefined;
+	readonly concomitantDiagnosisIcd10?: string | null | undefined;
+	readonly concomitantDiagnosisText?: string | null | undefined;
 	readonly briefAnamnesisAndClinicalCourse?: string | undefined;
 	readonly diagnosticStudiesSummary?: string | undefined;
 	readonly treatmentStagesTimeline?: readonly MedicalCardExtractStageLike[] | undefined;
@@ -87,7 +87,7 @@ export interface Form003vuRenderPayload {
  * Formal medical extract with clinic angular stamp, patient info, ICD-10 diagnosis, chronologic treatment stages, recommendations, Chief Physician signature and seal
  */
 export function renderForm003vuHtml(payload: MedicalCardExtract003vuPayload | Form003vuRenderPayload): string {
-	const p = payload as Form003vuRenderPayload;
+	const p: Form003vuRenderPayload = payload;
 	const clinicName = p.organization?.fullName || p.clinicLegalName || p.clinic?.name || "Стоматологическая клиника";
 	const clinicAddress = p.organization?.address || p.clinicAddress || "г. Москва";
 	const clinicOgrn = p.organization?.ogrn || p.clinicOgrn || "—";
@@ -143,9 +143,19 @@ export function renderForm003vuHtml(payload: MedicalCardExtract003vuPayload | Fo
 	const recommendations = payload.followUpRecommendations || "1. Соблюдение индивидуальной гигиены полости рта (щетка средней жесткости, зубная нить/ершики, ирригатор).\n2. Контрольный диспансерный осмотр через 6 месяцев.\n3. Проведение профессиональной гигиены полости рта не реже 2 раз в год.";
 	const warranty = payload.warrantyConditions || "Гарантийный срок на терапевтические пломбы и реставрации — 12 месяцев со дня постановки при условии регулярной гигиены и контрольных осмотров.";
 
-	const attendingDoc = payload.attendingDoctorFullName || ("attendingDoctor" in payload ? String((payload as { attendingDoctor?: unknown }).attendingDoctor || "") : "") || "Врач-стоматолог";
+	const attendingDoc =
+		payload.attendingDoctorFullName ||
+		("attendingDoctor" in payload && typeof payload.attendingDoctor === "string"
+			? payload.attendingDoctor
+			: "") ||
+		"Врач-стоматолог";
 	const attendingSpec = payload.attendingDoctorSpecialty || "Врач-стоматолог-терапевт";
-	const headDoc = payload.headOfDepartmentFullName || ("headOfDepartment" in payload ? String((payload as { headOfDepartment?: unknown }).headOfDepartment || "") : "") || "Главный врач";
+	const headDoc =
+		payload.headOfDepartmentFullName ||
+		("headOfDepartment" in payload && typeof payload.headOfDepartment === "string"
+			? payload.headOfDepartment
+			: "") ||
+		"Главный врач";
 
 	return `<!DOCTYPE html>
 <html lang="ru">

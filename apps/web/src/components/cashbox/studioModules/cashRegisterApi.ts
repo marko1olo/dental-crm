@@ -10,6 +10,10 @@ import {
 	denteClinicalReadHeaders,
 } from "../../../lib/denteRequestHeaders.js";
 import {
+	isPlainRecord,
+	unwrapApiEnvelope,
+} from "../../../lib/apiResponseHandler.js";
+import {
 	enqueueOfflinePayment,
 	type PaymentMethodKind,
 } from "../../../offline/offlinePaymentQueue.js";
@@ -62,31 +66,70 @@ export function isCashRegisterNetworkFailure(err: unknown, status?: number): boo
 	return false;
 }
 
-async function parseJsonLogged<T>(res: Response, context: string): Promise<T | null> {
+async function parseJsonUnknownLogged(res: Response, context: string): Promise<unknown> {
 	try {
-		return (await res.json()) as T;
+		const parsed: unknown = await res.json();
+		return parsed;
 	} catch (err) {
 		clientLogger.warn(`[cashRegisterApi] Не удалось разобрать JSON (${context})`, err, { module: "Cashbox" });
 		return null;
 	}
 }
 
+function readStringField(rec: Record<string, unknown>, key: string): string | undefined {
+	const val = rec[key];
+	return typeof val === "string" ? val : undefined;
+}
+
+function extractApiErrorMessage(raw: unknown): string | undefined {
+	const unwrapped = unwrapApiEnvelope(raw);
+	if (isPlainRecord(unwrapped)) {
+		const msg = readStringField(unwrapped, "message") || readStringField(unwrapped, "error");
+		if (msg) return msg;
+	}
+	if (isPlainRecord(raw)) {
+		return readStringField(raw, "message") || readStringField(raw, "error");
+	}
+	return undefined;
+}
+
+function parseFiscalTapeOperation(rawItem: unknown): FiscalTapeOperationItem | null {
+	if (!isPlainRecord(rawItem)) return null;
+	const id = readStringField(rawItem, "id");
+	const operationType = readStringField(rawItem, "operationType");
+	const rawAmountKop = rawItem["amountKopecks"];
+	const amountKopecks =
+		typeof rawAmountKop === "bigint" ||
+		typeof rawAmountKop === "number" ||
+		typeof rawAmountKop === "string"
+			? rawAmountKop
+			: undefined;
+	const rawAmountRub = rawItem["amountRub"];
+	const amountRub = typeof rawAmountRub === "number" ? rawAmountRub : undefined;
+	const rawReason = rawItem["reasonText"];
+	const reasonText = rawReason === null || typeof rawReason === "string" ? rawReason : undefined;
+	const createdAt = readStringField(rawItem, "createdAt");
+	return {
+		...(id !== undefined ? { id } : {}),
+		...(operationType !== undefined ? { operationType } : {}),
+		...(amountKopecks !== undefined ? { amountKopecks } : {}),
+		...(amountRub !== undefined ? { amountRub } : {}),
+		...(reasonText !== undefined ? { reasonText } : {}),
+		...(createdAt !== undefined ? { createdAt } : {}),
+	};
+}
+
 export async function fetchClinicFiscalMeta(): Promise<{ kktRegNumber: string; ofdName: string } | null> {
 	const res = await fetch("/api/settings/clinic/fiscal", { headers: denteClinicalReadHeaders() });
 	if (!res.ok) return null;
-	const raw = await parseJsonLogged<{
-		data?: Record<string, unknown>;
-		kkmActive?: unknown;
-		kkmSerialNumber?: unknown;
-		kkmModel?: unknown;
-		ofdProvider?: unknown;
-	}>(res, "fetchClinicFiscalMeta");
-	const fiscal = (raw?.data && typeof raw.data === "object" ? raw.data : raw) as Record<string, unknown> | null;
+	const raw = await parseJsonUnknownLogged(res, "fetchClinicFiscalMeta");
+	const unwrapped = unwrapApiEnvelope(raw);
+	const fiscal = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
 	if (!fiscal) return null;
-	const kkmActive = Boolean(fiscal.kkmActive);
-	const serial = typeof fiscal.kkmSerialNumber === "string" ? fiscal.kkmSerialNumber.trim() : "";
-	const model = typeof fiscal.kkmModel === "string" ? fiscal.kkmModel.trim() : "";
-	const ofdRaw = typeof fiscal.ofdProvider === "string" ? fiscal.ofdProvider.trim() : "";
+	const kkmActive = Boolean(fiscal["kkmActive"]);
+	const serial = typeof fiscal["kkmSerialNumber"] === "string" ? fiscal["kkmSerialNumber"].trim() : "";
+	const model = typeof fiscal["kkmModel"] === "string" ? fiscal["kkmModel"].trim() : "";
+	const ofdRaw = typeof fiscal["ofdProvider"] === "string" ? fiscal["ofdProvider"].trim() : "";
 	const isConfigured = kkmActive || Boolean(serial);
 	return {
 		kktRegNumber: serial || (model && kkmActive ? model : KKT_UNCONFIGURED_LABEL),
@@ -97,9 +140,15 @@ export async function fetchClinicFiscalMeta(): Promise<{ kktRegNumber: string; o
 export async function fetchCashRecentOperations(): Promise<FiscalTapeOperationItem[]> {
 	const res = await fetch("/api/cash/operation-list", { headers: denteClinicalReadHeaders() });
 	if (!res.ok) return [];
-	const raw = await parseJsonLogged<{ data?: unknown } | unknown[]>(res, "fetchCashRecentOperations");
-	const unwrapped = !Array.isArray(raw) && raw && typeof raw === "object" ? raw.data ?? raw : raw;
-	return Array.isArray(unwrapped) ? (unwrapped as FiscalTapeOperationItem[]).slice(0, 10) : [];
+	const raw = await parseJsonUnknownLogged(res, "fetchCashRecentOperations");
+	const unwrapped = unwrapApiEnvelope(raw);
+	if (!Array.isArray(unwrapped)) return [];
+	const items: FiscalTapeOperationItem[] = [];
+	for (const entry of unwrapped.slice(0, 10)) {
+		const parsed = parseFiscalTapeOperation(entry);
+		if (parsed) items.push(parsed);
+	}
+	return items;
 }
 
 export async function queuePaymentOfflineFallback(params: {
@@ -190,16 +239,19 @@ export async function submitInstallmentContractApi(params: {
 		}),
 	});
 	if (!res.ok) {
-		const errRaw = await parseJsonLogged<{ data?: { message?: string }; message?: string }>(res, "installments:error");
-		const errBody = errRaw?.data ?? errRaw;
-		throw new Error(errBody?.message || `Ошибка оформления рассрочки (код ${res.status})`);
+		const errRaw = await parseJsonUnknownLogged(res, "installments:error");
+		throw new Error(extractApiErrorMessage(errRaw) || `Ошибка оформления рассрочки (код ${res.status})`);
 	}
-	const rawJson = await parseJsonLogged<{
-		data?: { contract?: { contractNumber?: string } };
-		contract?: { contractNumber?: string };
-	}>(res, "installments:ok");
-	const body = rawJson?.data ?? rawJson;
-	return { contract: body?.contract ?? rawJson?.contract };
+	const rawJson = await parseJsonUnknownLogged(res, "installments:ok");
+	const unwrapped = unwrapApiEnvelope(rawJson);
+	const rawContract =
+		isPlainRecord(unwrapped) && isPlainRecord(unwrapped["contract"])
+			? unwrapped["contract"]
+			: isPlainRecord(rawJson) && isPlainRecord(rawJson["contract"])
+				? rawJson["contract"]
+				: null;
+	const contractNumber = rawContract ? readStringField(rawContract, "contractNumber") : undefined;
+	return { contract: rawContract ? { ...(contractNumber !== undefined ? { contractNumber } : {}) } : undefined };
 }
 
 export async function submitCashboxPaymentApi(params: {
@@ -220,23 +272,15 @@ export async function submitCashboxPaymentApi(params: {
 		if ([502, 503, 504].includes(res.status)) {
 			throw new CashRegisterNetworkError(`Сервер кассы временно недоступен (код ${res.status})`, res.status);
 		}
-		const errRaw = await parseJsonLogged<{
-			data?: { message?: string; error?: string };
-			message?: string;
-			error?: string;
-		}>(res, "cashboxPayments:error");
-		const errBody = errRaw?.data ?? errRaw;
-		throw new Error(errBody?.message || errBody?.error || `Сбой проведения платежа сервером кассы (код ${res.status})`);
+		const errRaw = await parseJsonUnknownLogged(res, "cashboxPayments:error");
+		throw new Error(extractApiErrorMessage(errRaw) || `Сбой проведения платежа сервером кассы (код ${res.status})`);
 	}
-	const rawJson = await parseJsonLogged<{
-		success?: boolean;
-		message?: string;
-		data?: Record<string, unknown>;
-	}>(res, "cashboxPayments:ok");
-	if (rawJson && rawJson.success === false) {
-		throw new Error(rawJson.message || "Ошибка проведения платежа через кассовый аппарат");
+	const rawJson = await parseJsonUnknownLogged(res, "cashboxPayments:ok");
+	if (isPlainRecord(rawJson) && rawJson["success"] === false) {
+		throw new Error(readStringField(rawJson, "message") || "Ошибка проведения платежа через кассовый аппарат");
 	}
-	return rawJson?.data ?? params.fallbackResult;
+	const dataPayload = isPlainRecord(rawJson) ? rawJson["data"] : undefined;
+	return isPlainRecord(dataPayload) ? dataPayload : params.fallbackResult;
 }
 
 export async function toggleCashboxShiftApi(action: "open" | "close", cashierFullName: string): Promise<void> {
@@ -257,14 +301,13 @@ export async function toggleCashboxShiftApi(action: "open" | "close", cashierFul
 		},
 	);
 	if (!res.ok) {
-		const errRaw = await parseJsonLogged<{ data?: { message?: string }; message?: string }>(res, `shift:${action}:error`);
-		const errBody = errRaw?.data ?? errRaw;
+		const errRaw = await parseJsonUnknownLogged(res, `shift:${action}:error`);
 		throw new Error(
-			errBody?.message || (action === "close" ? `Ошибка закрытия смены (код ${res.status})` : `Ошибка открытия смены (код ${res.status})`),
+			extractApiErrorMessage(errRaw) || (action === "close" ? `Ошибка закрытия смены (код ${res.status})` : `Ошибка открытия смены (код ${res.status})`),
 		);
 	}
-	const okRaw = await parseJsonLogged<{ data?: unknown }>(res, `shift:${action}:ok`);
-	void okRaw?.data;
+	const okRaw = await parseJsonUnknownLogged(res, `shift:${action}:ok`);
+	void unwrapApiEnvelope(okRaw);
 }
 
 export async function printFiscalXReportApi(cashierFullName: string): Promise<void> {
@@ -278,9 +321,8 @@ export async function printFiscalXReportApi(cashierFullName: string): Promise<vo
 		body: JSON.stringify({ cashierFullName }),
 	});
 	if (!res.ok) {
-		const errRaw = await parseJsonLogged<{ data?: { message?: string }; message?: string }>(res, "x-report:error");
-		const errBody = errRaw?.data ?? errRaw;
-		throw new Error(errBody?.message || `Ошибка формирования X-отчёта (код ${res.status})`);
+		const errRaw = await parseJsonUnknownLogged(res, "x-report:error");
+		throw new Error(extractApiErrorMessage(errRaw) || `Ошибка формирования X-отчёта (код ${res.status})`);
 	}
 }
 

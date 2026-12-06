@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from "react";
 import { logger } from "../../../utils/logger";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { showToast } from "../../GlobalToast";
 import {
 	getDefaultChannelSpendMap,
@@ -44,13 +45,34 @@ export function useFunnelSpendState({
 					...(headers ? { headers } : {}),
 				});
 				if (!res.ok) return;
-				const raw = await res.json();
-				const data = (
-					raw && typeof raw === "object" && "data" in raw
-						? (raw as { data: LiveMarketingAttributionPayload }).data
-						: raw
-				) as LiveMarketingAttributionPayload;
-				if (cancelled || !data) return;
+				const raw: unknown = await res.json();
+				const unwrapped = unwrapApiEnvelope(raw);
+				if (cancelled || !isPlainRecord(unwrapped)) return;
+
+				const rawChannels = unwrapped["selfBookingChannels"];
+				const selfBookingChannels = Array.isArray(rawChannels)
+					? rawChannels.flatMap((entry) => {
+							if (!isPlainRecord(entry)) return [];
+							const key = typeof entry["key"] === "string" ? entry["key"] : undefined;
+							const spentKopecks =
+								typeof entry["spentKopecks"] === "number" ? entry["spentKopecks"] : undefined;
+							return [{ ...(key !== undefined ? { key } : {}), ...(spentKopecks !== undefined ? { spentKopecks } : {}) }];
+						})
+					: undefined;
+				const rawTelephony = unwrapped["telephonyAdminFunnel"];
+				const telephonyAdminFunnel = isPlainRecord(rawTelephony)
+					? {
+							...(typeof rawTelephony["spentKopecks"] === "number"
+								? { spentKopecks: rawTelephony["spentKopecks"] }
+								: {}),
+						}
+					: rawTelephony === null
+						? null
+						: undefined;
+				const data: LiveMarketingAttributionPayload = {
+					...(selfBookingChannels !== undefined ? { selfBookingChannels } : {}),
+					...(telephonyAdminFunnel !== undefined ? { telephonyAdminFunnel } : {}),
+				};
 
 				const liveSpends = mapLiveAttributionToChannelSpends(data);
 				if (!cancelled && Object.keys(liveSpends).length > 0) {

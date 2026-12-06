@@ -211,16 +211,16 @@ export function matchPhotoProtocolSlot(fileName: string): PhotoProtocolSlot | un
 
 	// 1. Explicit slot index pattern: slot1..slot12, slot_1..slot_12, слот1..слот12
 	const slotNumMatch = baseName.match(/(?:^|[_\W])(?:slot|слот)[_-]?(0?[1-9]|1[0-2])(?=[_\W]|$)/i);
-	if (slotNumMatch) {
-		const idx = parseInt(slotNumMatch[1]!, 10);
+	if (slotNumMatch?.[1]) {
+		const idx = parseInt(slotNumMatch[1], 10);
 		const found = DENTAL_PHOTO_PROTOCOL_12.find((s) => s.index === idx);
 		if (found) return found;
 	}
 
 	// 2. Leading or delimited index: 01_..12_ or _01.._12
 	const delimitedNumMatch = baseName.match(/(?:^|[_\W])(0[1-9]|1[0-2])[_\W]/);
-	if (delimitedNumMatch) {
-		const idx = parseInt(delimitedNumMatch[1]!, 10);
+	if (delimitedNumMatch?.[1]) {
+		const idx = parseInt(delimitedNumMatch[1], 10);
 		const found = DENTAL_PHOTO_PROTOCOL_12.find((s) => s.index === idx);
 		if (found) return found;
 	}
@@ -364,12 +364,14 @@ export const SLOT_CANONICAL_ALIASES: Readonly<Record<string, string>> = {
 export function normalizeSlotId(slotId: string): string {
 	if (!slotId || typeof slotId !== "string") return "";
 	const cleaned = slotId.toLowerCase().trim().replace(/[\s-]+/g, "_");
-	if (SLOT_CANONICAL_ALIASES[cleaned]) {
-		return SLOT_CANONICAL_ALIASES[cleaned]!;
+	const canonicalCleaned = SLOT_CANONICAL_ALIASES[cleaned];
+	if (canonicalCleaned) {
+		return canonicalCleaned;
 	}
 	const stripped = cleaned.replace(/^(?:extraoral_|intraoral_)/, "");
-	if (SLOT_CANONICAL_ALIASES[stripped]) {
-		return SLOT_CANONICAL_ALIASES[stripped]!;
+	const canonicalStripped = SLOT_CANONICAL_ALIASES[stripped];
+	if (canonicalStripped) {
+		return canonicalStripped;
 	}
 	return cleaned;
 }
