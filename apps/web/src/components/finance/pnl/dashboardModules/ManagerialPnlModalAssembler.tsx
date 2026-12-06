@@ -1,6 +1,11 @@
 import type React from "react";
 import { lazy, Suspense, useState } from "react";
+import { Lock } from "lucide-react";
+import { useAppStore } from "../../../../store/appStore";
+import { useSettingsStore } from "../../../../store/settingsStore";
+import { DenteEmptyState } from "../../../ui";
 import { useManagerialPnl } from "../useManagerialPnl";
+import { canAccessManagerialPnl } from "./pnlRevenueModel";
 import { PnlHeader } from "./PnlHeader";
 import { PnlSummaryCards } from "./PnlSummaryCards";
 import { PnlRevenueSection } from "./PnlRevenueSection";
@@ -19,37 +24,61 @@ const QuickExpenseModal = lazy(() =>
 export interface ManagerialPnlDashboardModalProps {
 	readonly isOpen: boolean;
 	readonly onClose: () => void;
+	readonly workspaceRole?: string | undefined;
+	readonly clinicMode?: string | undefined;
 }
 
 export const ManagerialPnlModalAssembler: React.FC<ManagerialPnlDashboardModalProps> = ({
 	isOpen,
 	onClose,
+	workspaceRole,
+	clinicMode: clinicModeProp,
 }) => {
 	const [isQuickExpenseOpen, setIsQuickExpenseOpen] = useState<boolean>(false);
+	const storeRole = useAppStore((s) => s.selectedWorkspaceRole);
+	const storeClinicMode = useSettingsStore((s) => s.clinicMode);
+	const selectedWorkspaceRole = workspaceRole ?? storeRole;
+	const clinicMode = clinicModeProp ?? storeClinicMode;
+	const canAccessPnl = canAccessManagerialPnl(selectedWorkspaceRole, clinicMode);
+
 	const { report, loading, periodPreset, setPeriodPreset, reload: loadPnl } =
-		useManagerialPnl({ enabled: isOpen });
+		useManagerialPnl({ enabled: isOpen && canAccessPnl });
+
+	const restrictedNode = !canAccessPnl ? (
+		<div data-testid="pnl-rbac-restricted">
+			<DenteEmptyState
+				icon={<Lock className="w-10 h-10" strokeWidth={1.75} />}
+				title="Раздел закрыт по правам доступа"
+				description="Управленческий отчёт о прибыли и расходах клиники доступен владельцу, главному врачу и бухгалтеру."
+			/>
+		</div>
+	) : null;
 
 	return (
 		<>
 			<PnlModalContainer
 				isOpen={isOpen}
 				onClose={onClose}
-				loading={loading}
-				hasReport={Boolean(report)}
+				loading={canAccessPnl ? loading : false}
+				hasReport={canAccessPnl ? Boolean(report) : true}
 				header={
 					<PnlHeader
 						periodPreset={periodPreset}
 						onSetPeriodPreset={setPeriodPreset}
-						onRefresh={() => void loadPnl()}
+						onRefresh={() => {
+							if (canAccessPnl) void loadPnl();
+						}}
 						onClose={onClose}
-						loading={loading}
-						cashBoxCount={report?.cashBoxRevenue.length}
-						expenseCount={report?.statutoryExpenses.length}
+						loading={canAccessPnl ? loading : false}
+						cashBoxCount={canAccessPnl ? report?.cashBoxRevenue.length : undefined}
+						expenseCount={canAccessPnl ? report?.statutoryExpenses.length : undefined}
 					/>
 				}
-				kpiCards={report ? <PnlSummaryCards report={report} /> : undefined}
+				kpiCards={canAccessPnl && report ? <PnlSummaryCards report={report} /> : undefined}
 				desktopContent={
-					report ? (
+					!canAccessPnl ? (
+						restrictedNode
+					) : report ? (
 						<>
 							<PnlRevenueSection report={report} />
 							<PnlDirectCostsSection report={report} />
@@ -57,17 +86,21 @@ export const ManagerialPnlModalAssembler: React.FC<ManagerialPnlDashboardModalPr
 						</>
 					) : null
 				}
-				mobileContent={report ? <PnlMobileCards report={report} /> : null}
+				mobileContent={
+					!canAccessPnl ? restrictedNode : report ? <PnlMobileCards report={report} /> : null
+				}
 				footer={
-					<PnlActionFooter
-						report={report}
-						onOpenQuickExpense={() => setIsQuickExpenseOpen(true)}
-						periodLabel={periodPreset}
-					/>
+					canAccessPnl ? (
+						<PnlActionFooter
+							report={report}
+							onOpenQuickExpense={() => setIsQuickExpenseOpen(true)}
+							periodLabel={periodPreset}
+						/>
+					) : undefined
 				}
 			/>
 
-			{isQuickExpenseOpen && (
+			{canAccessPnl && isQuickExpenseOpen && (
 				<Suspense fallback={null}>
 					<QuickExpenseModal
 						isOpen={isQuickExpenseOpen}

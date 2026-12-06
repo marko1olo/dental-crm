@@ -8,6 +8,7 @@ export interface ShiftMobileCockpitWrapProps {
 	todayIso: string;
 	isShiftOpen: boolean;
 	onToggleShift: () => void;
+	activeDoctorId?: string | undefined;
 	activeDoctorFullName: string;
 	cabinetName: string;
 	shiftStats: ShiftViewStats;
@@ -24,6 +25,7 @@ export const ShiftMobileCockpitWrap: React.FC<ShiftMobileCockpitWrapProps> = ({
 	todayIso,
 	isShiftOpen,
 	onToggleShift,
+	activeDoctorId,
 	activeDoctorFullName,
 	cabinetName,
 	shiftStats,
@@ -59,6 +61,7 @@ export const ShiftMobileCockpitWrap: React.FC<ShiftMobileCockpitWrapProps> = ({
 				isShiftOpen={isShiftOpen}
 				onToggleShift={onToggleShift}
 				shiftNumber={meta?.shiftNumber ?? 104}
+				doctorId={activeDoctorId}
 				doctorName={activeDoctorFullName}
 				doctorSpecialty={meta?.activeDoctor?.specialty || "Стоматолог-терапевт"}
 				cabinetName={cabinetName}

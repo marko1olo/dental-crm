@@ -1,38 +1,56 @@
 import type React from "react";
-import { Building2, PieChart, TrendingDown, TrendingUp, Wallet } from "lucide-react";
-import { DEPARTMENT_METADATA_RU, type ManagerialPnlReport } from "@dental/shared";
+import { PieChart, TrendingDown, TrendingUp, Wallet } from "lucide-react";
+import { DEPARTMENT_METADATA_RU, rublesToKopecks } from "@dental/shared";
+import { DenteBadge, DenteMoney } from "../../../ui";
+import { PnlWaterfallChartCard } from "./PnlRevenueSection";
+import {
+	buildPnlCashBoxKopecksRows,
+	buildPnlDepartmentKopecksRows,
+	type ManagerialPnlReportPayload,
+} from "./pnlRevenueModel";
 
 export interface PnlMobileCardsProps {
-	readonly report: ManagerialPnlReport;
+	readonly report: ManagerialPnlReportPayload;
 }
 
 export const PnlMobileCards: React.FC<PnlMobileCardsProps> = ({ report }) => {
 	const be = report.breakEven;
+	const departmentRows = buildPnlDepartmentKopecksRows(report);
+	const cashBoxRows = buildPnlCashBoxKopecksRows(report);
 
 	return (
-		<div className="pnl-mobile-view">
+		<div className="pnl-mobile-view" data-testid="pnl-mobile-cards">
+			<PnlWaterfallChartCard report={report} />
+
 			{/* Направления */}
 			<div className="pnl-mobile-group">
 				<div className="pnl-mobile-group-header">
-					<PieChart size={15} className="text-blue-600" />
-					<span>Выручка по отделениям ({report.departmentRevenue.length})</span>
+					<PieChart className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+					<span>Выручка по отделениям ({departmentRows.length})</span>
 				</div>
 				<div className="pnl-mobile-cards-list">
-					{report.departmentRevenue.map((dept) => {
-						const color = DEPARTMENT_METADATA_RU[dept.department]?.color || "var(--teal)";
+					{departmentRows.map((dept) => {
+						const color = DEPARTMENT_METADATA_RU[dept.department]?.color || "var(--primary)";
 						return (
 							<div key={dept.department} className="pnl-mobile-card">
 								<div className="pnl-mobile-card-row">
 									<span className="pnl-mobile-card-title">{dept.titleRu}</span>
-									<span className="pnl-mobile-card-val">{dept.revenueRub.toLocaleString("ru-RU")} ₽</span>
+									<DenteMoney kopecks={dept.revenueKopecks} size="sm" />
 								</div>
 								<div className="pnl-progress-bar-bg">
-									<div className="pnl-progress-bar-fill" style={{ width: `${dept.sharePct}%`, background: color }} />
+									<div
+										className="pnl-progress-bar-fill"
+										style={{ width: `${dept.sharePct}%`, background: color }}
+									/>
 								</div>
 								<div className="pnl-mobile-card-details">
 									<span>Доля: {dept.sharePct}%</span>
-									<span className="text-emerald-600 dark:text-emerald-400">Маржа: {dept.marginRub.toLocaleString("ru-RU")} ₽</span>
-									<span>Чек: {dept.averageBillRub.toLocaleString("ru-RU")} ₽</span>
+									<span className="inline-flex items-center gap-1 text-[var(--ok-fg)]">
+										Маржа: <DenteMoney kopecks={dept.marginKopecks} size="xs" emphasize="positive" />
+									</span>
+									<span className="inline-flex items-center gap-1">
+										Чек: <DenteMoney kopecks={dept.averageBillKopecks} size="xs" emphasize="muted" />
+									</span>
 								</div>
 							</div>
 						);
@@ -43,19 +61,19 @@ export const PnlMobileCards: React.FC<PnlMobileCardsProps> = ({ report }) => {
 			{/* Кассы */}
 			<div className="pnl-mobile-group">
 				<div className="pnl-mobile-group-header">
-					<Wallet size={15} className="text-blue-600" />
-					<span>Поступления по кассам ({report.cashBoxRevenue.length})</span>
+					<Wallet className="w-4 h-4 text-[var(--primary)] shrink-0" aria-hidden="true" />
+					<span>Поступления по кассам ({cashBoxRows.length})</span>
 				</div>
 				<div className="pnl-mobile-cards-list">
-					{report.cashBoxRevenue.map((box) => (
+					{cashBoxRows.map((box) => (
 						<div key={box.boxId} className="pnl-mobile-card">
 							<div className="pnl-mobile-card-row">
 								<span className="pnl-mobile-card-title">{box.boxName}</span>
-								<span className="pnl-mobile-card-val">{box.revenueRub.toLocaleString("ru-RU")} ₽</span>
+								<DenteMoney kopecks={box.revenueKopecks} size="sm" />
 							</div>
 							<div className="pnl-mobile-card-details">
-								<span className="font-mono text-xs text-slate-500">{box.boxType}</span>
-								<span>Доля: {box.sharePct}%</span>
+								<DenteBadge tone="neutral">{box.boxTypeLabelRu}</DenteBadge>
+								<span className="font-mono tabular-nums">Доля: {box.sharePct}%</span>
 							</div>
 						</div>
 					))}
@@ -65,7 +83,7 @@ export const PnlMobileCards: React.FC<PnlMobileCardsProps> = ({ report }) => {
 			{/* Расходы */}
 			<div className="pnl-mobile-group">
 				<div className="pnl-mobile-group-header">
-					<TrendingDown size={15} className="text-red-600" />
+					<TrendingDown className="w-4 h-4 text-[var(--bad-fg)] shrink-0" aria-hidden="true" />
 					<span>Статьи расходов ({report.statutoryExpenses.length})</span>
 				</div>
 				<div className="pnl-mobile-cards-list">
@@ -73,13 +91,21 @@ export const PnlMobileCards: React.FC<PnlMobileCardsProps> = ({ report }) => {
 						<div key={exp.reasonId} className="pnl-mobile-card">
 							<div className="pnl-mobile-card-row">
 								<span className="pnl-mobile-card-title">{exp.titleRu}</span>
-								<span className="pnl-mobile-card-val text-rose-600 dark:text-rose-400">
-									{exp.amountRub.toLocaleString("ru-RU")} ₽
-								</span>
+								<DenteMoney
+									kopecks={rublesToKopecks(exp.amountRub)}
+									size="sm"
+									emphasize="debt"
+								/>
 							</div>
 							<div className="pnl-mobile-card-details">
 								<span>Доля: {exp.shareOfExpensesPct}%</span>
-								<span>{exp.costNature === "direct_cogs" ? "COGS" : exp.costNature === "opex" ? "OPEX" : "Налоги"}</span>
+								<span>
+									{exp.costNature === "direct_cogs"
+										? "Себестоимость"
+										: exp.costNature === "opex"
+											? "Опер. расходы"
+											: "Налоги"}
+								</span>
 							</div>
 						</div>
 					))}
@@ -90,18 +116,28 @@ export const PnlMobileCards: React.FC<PnlMobileCardsProps> = ({ report }) => {
 			{be && (
 				<div className="pnl-mobile-group">
 					<div className="pnl-mobile-group-header">
-						<TrendingUp size={15} className="text-emerald-600" />
-						<span>Точка безубыточности: {be.isBreakEvenReached ? "Достигнута" : "Зона риска"}</span>
+						<TrendingUp className="w-4 h-4 text-[var(--ok-fg)] shrink-0" aria-hidden="true" />
+						<span>
+							Точка безубыточности:{" "}
+							{be.isBreakEvenReached ? "Достигнута" : "Зона риска"}
+						</span>
 					</div>
 					<div className="pnl-mobile-card">
 						<div className="pnl-mobile-card-row">
 							<span>Точка безубыточности:</span>
-							<span className="font-semibold">{be.breakEvenRevenueRub.toLocaleString("ru-RU")} ₽</span>
+							<DenteMoney kopecks={rublesToKopecks(be.breakEvenRevenueRub)} size="sm" />
 						</div>
 						<div className="pnl-mobile-card-row">
 							<span>Запас безопасности:</span>
-							<span className={be.isBreakEvenReached ? "text-emerald-600 font-semibold" : "text-rose-600 font-semibold"}>
-								{be.marginOfSafetyRub.toLocaleString("ru-RU")} ₽ ({be.marginOfSafetyPct}%)
+							<span className="inline-flex items-center gap-1.5 font-semibold">
+								<DenteMoney
+									kopecks={rublesToKopecks(be.marginOfSafetyRub)}
+									size="sm"
+									emphasize={be.isBreakEvenReached ? "positive" : "debt"}
+								/>
+								<span className="text-xs font-mono tabular-nums text-[var(--ink-muted)]">
+									({be.marginOfSafetyPct}%)
+								</span>
 							</span>
 						</div>
 					</div>

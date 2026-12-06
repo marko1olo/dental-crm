@@ -37,7 +37,7 @@ export const PatientCockpitFeatureGrid: React.FC<PatientCockpitFeatureGridProps>
 			hash: "visit",
 			label: "Открыть ЭМК и историю",
 			title: "ЭМК / История",
-			meta: "Приёмы · диагнозы · зубная карта",
+			meta: "Приёмы и зубная карта",
 			icon: <History aria-hidden="true" size={24} className="shrink-0" />,
 		},
 		{
@@ -88,11 +88,11 @@ export const PatientCockpitFeatureGrid: React.FC<PatientCockpitFeatureGridProps>
 					type="button"
 					variant="secondary"
 					aria-label={tile.label}
-					className="clickable-card !h-auto !min-h-[44px] !p-3 min-w-0 !justify-start !text-left !whitespace-normal"
+					className="clickable-card !h-auto !min-h-[44px] !p-3 min-w-0 !justify-start !text-left [&_span]:!whitespace-normal"
 					onClick={() => handleNavigate(tile.hash)}
 				>
 					{tile.icon}
-					<div className="min-w-0">
+					<div className="min-w-0 whitespace-normal">
 						<h3 className="break-words leading-tight">{tile.title}</h3>
 						<p className="tile-meta break-words leading-tight">{tile.meta}</p>
 					</div>

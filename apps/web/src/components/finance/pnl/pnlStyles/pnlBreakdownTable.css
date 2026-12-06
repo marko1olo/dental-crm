@@ -20,9 +20,7 @@
 	padding: 8px 12px;
 	font-weight: 600;
 	font-size: 11px;
-	text-transform: uppercase;
-	letter-spacing: 0.03em;
-	border-bottom: 1px solid var(--border, #e2e8f0);
+	border-bottom: 1px solid var(--border, var(--line));
 	white-space: nowrap;
 }
 .pnl-table td {

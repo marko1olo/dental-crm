@@ -56,6 +56,7 @@ export const ShiftDesktopViewWrap: React.FC<ShiftDesktopViewWrapProps> = (p) => 
 
 		<ShiftDesktopCockpitGrid
 			dashboard={p.dashboard}
+			activeDoctorId={p.shiftData.shiftActiveDoctorId}
 			activeDoctorFullName={p.activeDoctorFullName}
 			inChairAppointment={p.shiftData.inChairAppointment}
 			currentPatient={p.shiftData.currentPatient}

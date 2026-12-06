@@ -24,7 +24,22 @@ export function ShiftView(rawProps?: Partial<ShiftViewProps>) {
 	const { visibleRecommendedActions, recommendedActionPriorityLabels, staffRoleLabels, dashboard, activeQueueRole, setError, mostLoadedResource, setSelectedPatientId, forceMobile } = props;
 	const detectedMobile = useIsMobile(768);
 	const isMobile = forceMobile ?? detectedMobile;
-	const userRole = (props.selectedWorkspaceRole as string | undefined) || "doctor";
+	const userRole = props.selectedWorkspaceRole || "doctor";
+	const filteredRecommendedActions =
+		userRole === "doctor" && Array.isArray(visibleRecommendedActions)
+			? visibleRecommendedActions.filter((action) => {
+					const haystack = `${action.id} ${action.title} ${action.detail} ${action.section} ${action.source} ${action.actionLabel}`.toLowerCase();
+					return !(
+						action.section === "settings" ||
+						haystack.includes("аудит") ||
+						haystack.includes("импорт") ||
+						haystack.includes("качество данных") ||
+						haystack.includes("настроить режим") ||
+						haystack.includes("audit") ||
+						haystack.includes("migration")
+					);
+				})
+			: visibleRecommendedActions;
 
 	const shiftData = useDoctorShiftData({ dashboard });
 
@@ -80,6 +95,7 @@ export function ShiftView(rawProps?: Partial<ShiftViewProps>) {
 				todayIso={shiftData.todayIso}
 				isShiftOpen={c.isShiftOpen}
 				onToggleShift={c.handleToggleShift}
+				activeDoctorId={shiftData.shiftActiveDoctorId}
 				activeDoctorFullName={c.activeDoctorFullName}
 				cabinetName={cabinetName}
 				shiftStats={shiftData.shiftStats}
@@ -108,7 +124,7 @@ export function ShiftView(rawProps?: Partial<ShiftViewProps>) {
 			chairRentalRentExpenseRub={c.chairRentalRentExpenseRub}
 			setChairRentalActTrigger={c.setChairRentalActTrigger}
 			chairRentalActTrigger={c.chairRentalActTrigger}
-			visibleRecommendedActions={visibleRecommendedActions}
+			visibleRecommendedActions={filteredRecommendedActions}
 			recommendedActionPriorityLabels={recommendedActionPriorityLabels}
 			setSelectedPatientId={setSelectedPatientId}
 			setError={setError}

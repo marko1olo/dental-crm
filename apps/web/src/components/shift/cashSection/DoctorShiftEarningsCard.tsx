@@ -1,15 +1,44 @@
 import React from "react";
-import { Award, ChevronRight, FileText, TrendingUp } from "lucide-react";
-import { money } from "../../../AppHelpers";
-import { DenteButton } from "../../ui";
+import { Award, FileText, RefreshCw, TrendingUp } from "lucide-react";
+import { rublesToKopecks } from "@dental/shared";
+import { countLabel } from "../../../lib/russianPlural";
+import { useSettingsStore } from "../../../store/settingsStore";
+import { DenteBadge, DenteButton, DenteCard, DenteMoney } from "../../ui";
+import { DenteSparkline } from "../../ui/charts";
+import {
+	useDoctorShiftEarnings30d,
+	type DoctorEarningsTimeseriesPoint,
+} from "./useDoctorShiftEarnings30d";
+
+const DOCTOR_EARNINGS_VISIBLE_ROLES: ReadonlySet<string> = new Set([
+	"doctor",
+	"solo_doctor",
+	"head_doctor",
+	"owner",
+]);
+
+/**
+ * Mandate 8n: hides personal doctor earnings card in irrelevant roles
+ * (registrar, assistant, nurse, curator, marketer, lab_technician, system_admin).
+ */
+export function isDoctorEarningsRoleVisible(userRole?: string | undefined): boolean {
+	if (userRole === undefined) return true;
+	return DOCTOR_EARNINGS_VISIBLE_ROLES.has(userRole);
+}
 
 export interface DoctorShiftEarningsCardProps {
 	readonly totalRevenueRub: number;
 	readonly doctorCommissionPct: number;
 	readonly estimatedDoctorPayoutRub: number;
+	readonly totalRevenueKopecks?: number | bigint | undefined;
+	readonly estimatedDoctorPayoutKopecks?: number | bigint | undefined;
+	readonly doctorId?: string | undefined;
+	readonly userRole?: string | undefined;
+	readonly clinicMode?: string | undefined;
 	readonly doctorFullName?: string | undefined;
 	readonly completedPatientsCount?: number | undefined;
 	readonly totalAppointmentsCount?: number | undefined;
+	readonly timeseries30d?: readonly DoctorEarningsTimeseriesPoint[] | undefined;
 	readonly onPrintStatement?: (() => void) | undefined;
 	readonly className?: string | undefined;
 }
@@ -18,78 +47,188 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 	totalRevenueRub,
 	doctorCommissionPct,
 	estimatedDoctorPayoutRub,
+	totalRevenueKopecks,
+	estimatedDoctorPayoutKopecks,
+	doctorId,
+	userRole,
+	clinicMode: clinicModeProp,
 	doctorFullName = "Лечащий врач",
 	completedPatientsCount = 0,
 	totalAppointmentsCount = 0,
+	timeseries30d,
 	onPrintStatement,
 	className = "",
 }) => {
+	const storeClinicMode = useSettingsStore((s) => s.clinicMode);
+	const effectiveClinicMode = clinicModeProp ?? storeClinicMode;
+	const isVisible = isDoctorEarningsRoleVisible(userRole);
+	const isSoloDoctor = effectiveClinicMode === "solo_doctor" || userRole === "solo_doctor";
+
+	const { stats, isLoading, error, refetch } = useDoctorShiftEarnings30d({
+		doctorId,
+		enabled: isVisible,
+		initialTimeseries: timeseries30d,
+	});
+
+	if (!isVisible) {
+		return null;
+	}
+
+	const payoutKopecks =
+		estimatedDoctorPayoutKopecks ?? rublesToKopecks(estimatedDoctorPayoutRub);
+	const revenueKopecks = totalRevenueKopecks ?? rublesToKopecks(totalRevenueRub);
+	const queueCount = Math.max(0, totalAppointmentsCount - completedPatientsCount);
+
 	return (
-		<section
+		<DenteCard
+			as="section"
 			className={`doctor-shift-earnings-card ${className}`.trim()}
 			aria-label="Выработка и начисления врача"
-			style={{
-				background: "var(--paper)",
-				border: "1px solid var(--line)",
-				borderRadius: "12px",
-				padding: "16px",
-				boxShadow: "var(--shadow-1)",
-				display: "flex",
-				flexDirection: "column",
-				gap: "14px",
-			}}
 			data-testid="doctor-shift-earnings-card"
 		>
-			<div
-				style={{
-					display: "flex",
-					alignItems: "center",
-					justifyContent: "space-between",
-					gap: "10px",
-					flexWrap: "wrap",
-				}}
-			>
-				<div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
-					<div
-						style={{
-							width: "34px",
-							height: "34px",
-							borderRadius: "8px",
-							background: "var(--teal-surface, rgba(13, 148, 136, 0.1))",
-							color: "var(--teal-dark, #0f766e)",
-							display: "flex",
-							alignItems: "center",
-							justifyContent: "center",
-							flexShrink: 0,
-						}}
-					>
-						<TrendingUp size={17} aria-hidden="true" />
+			<div className="space-y-2 sm:space-y-3.5">
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<div className="flex items-center gap-2.5 min-w-0">
+						<div className="w-9 h-9 rounded-lg bg-[var(--primary-soft)] text-[var(--primary-text,var(--primary))] flex items-center justify-center shrink-0">
+							<TrendingUp className="w-4 h-4 shrink-0" aria-hidden="true" />
+						</div>
+						<div className="min-w-0">
+							<h3 className="m-0 text-sm font-semibold text-[var(--ink)] leading-snug">
+								Выработка и доход за смену
+							</h3>
+							<p className="m-0 mt-0.5 text-xs text-[var(--ink-muted)] leading-snug">
+								Врач: {doctorFullName}
+							</p>
+						</div>
 					</div>
-					<div style={{ minWidth: 0 }}>
-						<h3 style={{ margin: 0, fontSize: "14px", fontWeight: 700, color: "var(--ink)", lineHeight: 1.25 }}>
-							Выработка и доход за смену
-						</h3>
-						<p style={{ margin: "1px 0 0", fontSize: "12px", color: "var(--muted)", lineHeight: 1.35 }}>
-							Личные финансовые показатели приёма ({doctorFullName})
-						</p>
+
+					<div className="flex items-center gap-2 shrink-0">
+						<DenteBadge
+							tone="accent"
+							icon={<Award className="w-3 h-3 shrink-0" aria-hidden="true" />}
+						>
+							{doctorCommissionPct}% гонорар
+						</DenteBadge>
 					</div>
 				</div>
 
-				<div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
-					<span
-						className="status-pill status-in_treatment"
-						style={{
-							fontSize: "11px",
-							fontWeight: 700,
-							display: "inline-flex",
-							alignItems: "center",
-							gap: "4px",
-						}}
-					>
-						<Award size={12} aria-hidden="true" />
-						{doctorCommissionPct}% гонорар
+				<div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+					<div className="col-span-2 sm:col-span-1 p-2.5 sm:p-3 rounded-xl bg-[var(--primary-soft)]/70 border border-[var(--primary)]/25 flex flex-col gap-0.5 sm:gap-1 min-w-0">
+						<span className="text-[11px] font-semibold text-[var(--primary-text,var(--primary))]">
+							Начислено к выплате
+						</span>
+						<DenteMoney
+							kopecks={payoutKopecks}
+							size="md"
+							align="left"
+							className="!text-xl !font-extrabold !text-[var(--primary-text,var(--primary))]"
+						/>
+						<span className="text-[11px] text-[var(--ink-muted)]">
+							Ставка гонорара: {doctorCommissionPct}%
+						</span>
+					</div>
+
+					<div className="p-2.5 sm:p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col gap-0.5 sm:gap-1 min-w-0">
+						<span className="text-[11px] font-semibold text-[var(--ink-muted)]">
+							Выработка по услугам
+						</span>
+						<DenteMoney
+							kopecks={revenueKopecks}
+							size="md"
+							align="left"
+							className="!text-lg !font-extrabold"
+						/>
+						<span className="text-[11px] text-[var(--ink-muted)]">
+							Сумма выполненных процедур
+						</span>
+					</div>
+
+					<div className="p-2.5 sm:p-3 rounded-xl bg-[var(--paper-soft)] border border-[var(--line)] flex flex-col gap-0.5 sm:gap-1 min-w-0">
+						<span className="text-[11px] font-semibold text-[var(--ink-muted)]">
+							Пациенты за смену
+						</span>
+						<div className="flex items-baseline gap-1 font-mono tabular-nums">
+							<strong className="text-lg font-extrabold text-[var(--ink)]">
+								{completedPatientsCount}
+							</strong>
+							<span className="text-xs text-[var(--ink-muted)]">
+								из {totalAppointmentsCount}
+							</span>
+						</div>
+						<span className="text-[11px] text-[var(--ink-muted)]">
+							{completedPatientsCount >= totalAppointmentsCount && totalAppointmentsCount > 0
+								? "Все приёмы выполнены"
+								: `В очереди: ${queueCount}`}
+						</span>
+					</div>
+				</div>
+
+				<div
+					className="p-2.5 sm:p-3 rounded-xl bg-[var(--paper-soft)]/70 border border-[var(--line)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 min-w-0"
+					data-testid="doctor-30d-earnings-sparkline"
+				>
+					<div className="min-w-0 space-y-1">
+						<div className="flex items-center gap-2">
+							<span className="text-xs font-semibold text-[var(--ink)]">
+								{isSoloDoctor ? "Личный доход за 30 дней" : "Динамика дохода за 30 дней"}
+							</span>
+							<DenteBadge tone="neutral">30 дн.</DenteBadge>
+						</div>
+
+						{error ? (
+							<div className="flex flex-wrap items-center gap-2 text-xs text-[var(--bad-fg)]">
+								<span>{error}</span>
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="sm"
+									onClick={refetch}
+									leftIcon={<RefreshCw className="w-3 h-3 shrink-0" aria-hidden="true" />}
+								>
+									<span>Повторить</span>
+								</DenteButton>
+							</div>
+						) : (
+							<>
+								<div className="flex items-baseline gap-2">
+									<DenteMoney
+										kopecks={stats.totalEarned30dKopecks}
+										size="md"
+										align="left"
+										className="!text-base !font-bold"
+									/>
+									<span className="text-[11px] text-[var(--ink-muted)]">
+										{isLoading
+											? "Обновление…"
+											: stats.activeDaysCount > 0
+												? `${countLabel(stats.activeDaysCount, "активный день", "активных дня", "активных дней")} · ${countLabel(stats.totalAppointments30d, "приём", "приёма", "приёмов")}`
+												: "За 30 дней начислений пока нет"}
+									</span>
+								</div>
+							</>
+						)}
+					</div>
+
+					<div className="shrink-0 self-start sm:self-center">
+						<DenteSparkline
+							values={stats.sparklineValues}
+							width={156}
+							height={42}
+							color="var(--chart-series-1)"
+							showArea={true}
+							showEndDot={true}
+							ariaLabel="График заработка врача за 30 дней"
+						/>
+					</div>
+				</div>
+
+				<div className="pt-2 sm:pt-2.5 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--ink-muted)]">
+					<span>
+						{isSoloDoctor
+							? "Ваш прейскурант"
+							: "По прейскуранту"}
 					</span>
-					{onPrintStatement && (
+					{onPrintStatement ? (
 						<DenteButton
 							type="button"
 							variant="secondary"
@@ -101,117 +240,10 @@ export const DoctorShiftEarningsCard: React.FC<DoctorShiftEarningsCardProps> = (
 						>
 							<span>Ведомость смены</span>
 						</DenteButton>
-					)}
+					) : null}
 				</div>
 			</div>
-
-			<div
-				style={{
-					display: "grid",
-					gridTemplateColumns: "repeat(auto-fit, minmax(min(160px, 100%), 1fr))",
-					gap: "8px",
-				}}
-			>
-				<div
-					style={{
-						padding: "12px 14px",
-						borderRadius: "10px",
-						background: "var(--teal-surface, rgba(13, 148, 136, 0.08))",
-						border: "1px solid var(--teal-border, rgba(13, 148, 136, 0.25))",
-						display: "flex",
-						flexDirection: "column",
-						gap: "4px",
-					}}
-				>
-					<span style={{ fontSize: "11px", fontWeight: 700, color: "var(--teal-dark, #0f766e)", letterSpacing: "0.01em" }}>
-						Начислено к выплате
-					</span>
-					<strong style={{ fontSize: "20px", fontWeight: 800, color: "var(--teal-dark, #0f766e)", fontVariantNumeric: "tabular-nums" }}>
-						{money(estimatedDoctorPayoutRub)}
-					</strong>
-					<span style={{ fontSize: "11px", color: "var(--muted)" }}>
-						Ставка гонорара: {doctorCommissionPct}%
-					</span>
-				</div>
-
-				<div
-					style={{
-						padding: "12px 14px",
-						borderRadius: "10px",
-						background: "var(--paper-soft)",
-						border: "1px solid var(--line)",
-						display: "flex",
-						flexDirection: "column",
-						gap: "4px",
-					}}
-				>
-					<span style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", letterSpacing: "0.01em" }}>
-						Выработка по услугам
-					</span>
-					<strong style={{ fontSize: "18px", fontWeight: 800, color: "var(--ink)", fontVariantNumeric: "tabular-nums" }}>
-						{money(totalRevenueRub)}
-					</strong>
-					<span style={{ fontSize: "11px", color: "var(--muted)" }}>
-						Сумма выполненных процедур
-					</span>
-				</div>
-
-				<div
-					style={{
-						padding: "12px 14px",
-						borderRadius: "10px",
-						background: "var(--paper-soft)",
-						border: "1px solid var(--line)",
-						display: "flex",
-						flexDirection: "column",
-						gap: "4px",
-					}}
-				>
-					<span style={{ fontSize: "11px", fontWeight: 700, color: "var(--muted)", letterSpacing: "0.01em" }}>
-						Пациенты за смену
-					</span>
-					<div style={{ display: "flex", alignItems: "baseline", gap: "4px" }}>
-						<strong style={{ fontSize: "18px", fontWeight: 800, color: "var(--ink)", fontVariantNumeric: "tabular-nums" }}>
-							{completedPatientsCount}
-						</strong>
-						<span style={{ fontSize: "13px", color: "var(--muted)" }}>
-							из {totalAppointmentsCount}
-						</span>
-					</div>
-					<span style={{ fontSize: "11px", color: "var(--muted)" }}>
-						{completedPatientsCount >= totalAppointmentsCount && totalAppointmentsCount > 0
-							? "Все приёмы выполнены"
-							: `В очереди: ${Math.max(0, totalAppointmentsCount - completedPatientsCount)}`}
-					</span>
-				</div>
-			</div>
-
-			<div
-				style={{
-					display: "flex",
-					alignItems: "center",
-					justifyContent: "space-between",
-					paddingTop: "8px",
-					borderTop: "1px solid var(--line)",
-					fontSize: "11.5px",
-					color: "var(--muted)",
-				}}
-			>
-				<span>Личный расчет ведётся автоматически по прайс-листу клиники</span>
-				{onPrintStatement && (
-					<DenteButton
-						type="button"
-						variant="ghost"
-						size="sm"
-						onClick={onPrintStatement}
-						className="text-[var(--primary-text,var(--primary))]"
-						rightIcon={<ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
-					>
-						<span>Расчётный лист</span>
-					</DenteButton>
-				)}
-			</div>
-		</section>
+		</DenteCard>
 	);
 };
 

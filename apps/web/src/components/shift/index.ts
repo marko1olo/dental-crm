@@ -83,5 +83,10 @@ export {
 
 export {
 	DoctorShiftEarningsCard,
+	isDoctorEarningsRoleVisible,
 	type DoctorShiftEarningsCardProps,
 } from "./cashSection/DoctorShiftEarningsCard";
+export {
+	buildDoctor30dSparklineStats,
+	type DoctorEarningsTimeseriesPoint,
+} from "./cashSection/useDoctorShiftEarnings30d";

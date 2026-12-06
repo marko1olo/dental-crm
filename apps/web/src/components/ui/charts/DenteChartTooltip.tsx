@@ -160,6 +160,7 @@ export interface DenteRechartsTooltipAdapterProps {
 	readonly payload?: readonly RechartsTooltipPayloadEntry[] | undefined;
 	readonly valueMode?: "kopecks" | "number" | "percent" | undefined;
 	readonly showKopecks?: boolean | undefined;
+	readonly hideZeroItems?: boolean | undefined;
 	readonly unit?: string | undefined;
 }
 
@@ -169,13 +170,27 @@ export const DenteRechartsTooltipAdapter: React.FC<DenteRechartsTooltipAdapterPr
 	payload,
 	valueMode = "kopecks",
 	showKopecks = false,
+	hideZeroItems = false,
 	unit,
 }) => {
 	if (!active || !payload || payload.length === 0) {
 		return null;
 	}
 
-	const items: DenteChartTooltipSeriesItem[] = payload.map((entry, idx) => {
+	const filteredPayload = hideZeroItems
+		? payload.filter((entry) => {
+				if (entry.color === "transparent") return false;
+				const rawVal = Array.isArray(entry.value) ? entry.value[0] : entry.value;
+				const numVal = typeof rawVal === "number" ? rawVal : Number(rawVal);
+				return Number.isFinite(numVal) && numVal !== 0;
+			})
+		: payload;
+
+	if (filteredPayload.length === 0) {
+		return null;
+	}
+
+	const items: DenteChartTooltipSeriesItem[] = filteredPayload.map((entry, idx) => {
 		const rawVal = Array.isArray(entry.value) ? entry.value[0] : entry.value;
 		const numVal = typeof rawVal === "number" ? rawVal : Number(rawVal);
 		const key = String(entry.dataKey ?? entry.name ?? idx);

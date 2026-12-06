@@ -8,6 +8,7 @@ import type { ShiftFinancialMode, ShiftRecommendedAction, ShiftViewStats, ShiftV
 
 export interface ShiftDesktopRightColumnProps {
 	shiftFinancialMode: ShiftFinancialMode;
+	doctorId?: string | undefined;
 	activeDoctorFullName: string;
 	clinicName?: string | undefined;
 	shiftStats: ShiftViewStats;
@@ -24,6 +25,7 @@ export interface ShiftDesktopRightColumnProps {
 
 export const ShiftDesktopRightColumn: React.FC<ShiftDesktopRightColumnProps> = ({
 	shiftFinancialMode,
+	doctorId,
 	activeDoctorFullName,
 	clinicName,
 	shiftStats,
@@ -53,6 +55,7 @@ export const ShiftDesktopRightColumn: React.FC<ShiftDesktopRightColumnProps> = (
 			totalRevenueRub={shiftStats?.totalRevenueRub ?? 0}
 			doctorCommissionPct={shiftStats?.doctorCommissionPct ?? 30}
 			estimatedDoctorPayoutRub={shiftStats?.estimatedDoctorPayoutRub ?? 0}
+			doctorId={doctorId}
 			doctorFullName={activeDoctorFullName}
 			clinicName={clinicName ?? ""}
 			userRole={userRole}

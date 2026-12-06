@@ -8,3 +8,4 @@ export * from "./PnlMobileCards";
 export * from "./PnlActionFooter";
 export * from "./PnlModalContainer";
 export * from "./ManagerialPnlModalAssembler";
+export * from "./pnlRevenueModel";

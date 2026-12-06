@@ -1,5 +1,6 @@
 import type React from "react";
 import { BarChart3, RefreshCw, X } from "lucide-react";
+import { countLabel } from "../../../../lib/russianPlural";
 import { DenteBadge, DenteButton, DenteSegmented } from "../../../ui";
 import type { ManagerialPnlPeriodPreset } from "../useManagerialPnl";
 
@@ -13,11 +14,15 @@ export interface PnlHeaderProps {
 	readonly expenseCount?: number | undefined;
 }
 
-const PERIOD_BUTTONS: Array<{ value: ManagerialPnlPeriodPreset; label: string }> = [
-	{ value: "current_month", label: "Текущий месяц" },
-	{ value: "prev_month", label: "Прошлый месяц" },
-	{ value: "quarter", label: "Квартал" },
-	{ value: "year", label: "Год" },
+const PERIOD_BUTTONS: Array<{
+	value: ManagerialPnlPeriodPreset;
+	label: string;
+	shortLabel: string;
+}> = [
+	{ value: "current_month", label: "Текущий месяц", shortLabel: "Месяц" },
+	{ value: "prev_month", label: "Прошлый месяц", shortLabel: "Прошлый" },
+	{ value: "quarter", label: "Квартал", shortLabel: "Квартал" },
+	{ value: "year", label: "Год", shortLabel: "Год" },
 ];
 
 export const PnlHeader: React.FC<PnlHeaderProps> = ({
@@ -31,7 +36,7 @@ export const PnlHeader: React.FC<PnlHeaderProps> = ({
 }) => {
 	const badgeText =
 		cashBoxCount !== undefined
-			? `${cashBoxCount} касс · ${expenseCount ?? 0} статей расходов`
+			? `${countLabel(cashBoxCount, "касса", "кассы", "касс")} · ${countLabel(expenseCount ?? 0, "статья расходов", "статьи расходов", "статей расходов")}`
 			: "Управленческий учёт";
 
 	return (
@@ -46,24 +51,29 @@ export const PnlHeader: React.FC<PnlHeaderProps> = ({
 				</div>
 			</div>
 
-			<div className="pnl-header-actions">
+			<div className="pnl-header-period">
 				<DenteSegmented
 					size="sm"
+					className="w-full md:w-auto max-md:[&_[role=tab]]:flex-1 max-md:[&_[role=tab]]:min-w-0 max-md:[&_[role=tab]]:min-h-[44px] max-md:[&_[role=tab]]:px-2"
 					value={periodPreset}
 					onChange={onSetPeriodPreset}
 					options={PERIOD_BUTTONS}
 					ariaLabel="Период отчёта"
 				/>
+			</div>
 
+			<div className="pnl-header-utils">
 				<DenteButton
 					type="button"
 					variant="secondary"
 					size="sm"
-					onClick={onRefresh}
-					disabled={loading}
+					clinicalAutonomy
+					onClick={() => {
+						if (!loading) onRefresh();
+					}}
 					title="Обновить расчёт"
 					aria-label="Обновить расчёт"
-					className="!w-8 !h-8 !p-0"
+					className="!w-8 !h-8 max-md:!w-11 max-md:!h-11 !p-0"
 				>
 					<RefreshCw className={`w-3.5 h-3.5 shrink-0 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
 				</DenteButton>
@@ -75,7 +85,7 @@ export const PnlHeader: React.FC<PnlHeaderProps> = ({
 					onClick={onClose}
 					title="Закрыть"
 					aria-label="Закрыть"
-					className="!w-8 !h-8 !p-0"
+					className="!w-8 !h-8 max-md:!w-11 max-md:!h-11 !p-0"
 				>
 					<X className="w-4 h-4 shrink-0" aria-hidden="true" />
 				</DenteButton>

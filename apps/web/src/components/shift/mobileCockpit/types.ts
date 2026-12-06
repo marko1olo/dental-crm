@@ -24,6 +24,7 @@ export interface MobileShiftCockpitProps {
 	readonly onToggleShift: () => void;
 	readonly shiftNumber?: number | undefined;
 	readonly doctorName?: string | undefined;
+	readonly doctorId?: string | undefined;
 	readonly doctorSpecialty?: string | undefined;
 	readonly cabinetName?: string | undefined;
 	readonly shiftOpenedAtIso?: string | undefined;

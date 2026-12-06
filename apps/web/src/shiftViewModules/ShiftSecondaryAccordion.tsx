@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import React, { useState } from "react";
 import { ShiftIntelligenceSection } from "../components/shift";
 import type { ShiftMostLoadedResource } from "../components/shift/intelligence/ShiftIntelligenceAnalyticsGrid";
+import { DenteButton } from "../components/ui";
 import { EmkControlBoard } from "../components/visit/EmkControlBoard";
 
 export interface ShiftSecondaryAccordionProps {
@@ -30,55 +31,48 @@ export const ShiftSecondaryAccordion: React.FC<ShiftSecondaryAccordionProps> = (
 			aria-label="Операционный контроль смены"
 		>
 			<div
-				style={{
-					display: "flex",
-					alignItems: "center",
-					justifyContent: "space-between",
-					padding: "10px 14px",
-					background: "var(--paper-soft)",
-					borderBottom: isSecondaryExpanded ? "1px solid var(--line)" : "none",
-				}}
+				className={`flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-[var(--paper-soft)] ${
+					isSecondaryExpanded ? "border-b border-[var(--line)]" : ""
+				}`}
 			>
-				<div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-					<button
+				<div className="flex flex-wrap items-center gap-2">
+					<DenteButton
 						type="button"
+						variant={secondaryTab === "emk" && isSecondaryExpanded ? "secondary" : "ghost"}
+						size="sm"
+						data-testid="tab-shift-secondary-emk"
 						onClick={() => {
 							setSecondaryTab("emk");
 							if (!isSecondaryExpanded) setIsSecondaryExpanded(true);
 						}}
-						className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-							secondaryTab === "emk" && isSecondaryExpanded
-								? "bg-[var(--paper)] text-[var(--ink)] shadow-2xs border border-[var(--line)]"
-								: "text-[var(--muted)] hover:text-[var(--ink)]"
-						}`}
 					>
 						Контроль качества ЭМК
-					</button>
-					<button
+					</DenteButton>
+					<DenteButton
 						type="button"
+						variant={secondaryTab === "intelligence" && isSecondaryExpanded ? "secondary" : "ghost"}
+						size="sm"
+						data-testid="tab-shift-secondary-intelligence"
 						onClick={() => {
 							setSecondaryTab("intelligence");
 							if (!isSecondaryExpanded) setIsSecondaryExpanded(true);
 						}}
-						className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-							secondaryTab === "intelligence" && isSecondaryExpanded
-								? "bg-[var(--paper)] text-[var(--ink)] shadow-2xs border border-[var(--line)]"
-								: "text-[var(--muted)] hover:text-[var(--ink)]"
-						}`}
 					>
 						Операционный контроль смены
-					</button>
+					</DenteButton>
 				</div>
 
-				<button
+				<DenteButton
 					type="button"
+					variant="secondary"
+					size="sm"
+					data-testid="btn-shift-secondary-toggle"
 					onClick={() => setIsSecondaryExpanded(!isSecondaryExpanded)}
-					className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper-hover)] transition-colors cursor-pointer"
 					aria-expanded={isSecondaryExpanded}
+					rightIcon={isSecondaryExpanded ? <ChevronUp className="w-3.5 h-3.5 shrink-0" /> : <ChevronDown className="w-3.5 h-3.5 shrink-0" />}
 				>
 					<span>{isSecondaryExpanded ? "Свернуть" : "Развернуть"}</span>
-					{isSecondaryExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-				</button>
+				</DenteButton>
 			</div>
 
 			{isSecondaryExpanded && (

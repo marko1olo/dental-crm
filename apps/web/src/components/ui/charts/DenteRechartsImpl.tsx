@@ -1,4 +1,5 @@
 import React, { useId } from "react";
+import { useIsMobile } from "../../../hooks/useIsMobile";
 import {
 	Area,
 	AreaChart,
@@ -77,6 +78,7 @@ export interface DenteComposedPnlChartProps {
 	readonly valueMode?: "kopecks" | "number" | "percent" | undefined;
 	readonly showKopecks?: boolean | undefined;
 	readonly showZeroLine?: boolean | undefined;
+	readonly hideZeroTooltipItems?: boolean | undefined;
 	readonly targetValue?: number | undefined;
 	readonly disableAnimation?: boolean | undefined;
 	readonly hiddenKeys?: ReadonlySet<string> | readonly string[] | undefined;
@@ -483,6 +485,7 @@ export const DenteComposedPnlChartInner: React.FC<DenteComposedPnlChartProps> = 
 	valueMode = "kopecks",
 	showKopecks = false,
 	showZeroLine = true,
+	hideZeroTooltipItems = false,
 	targetValue,
 	disableAnimation = false,
 	hiddenKeys,
@@ -490,11 +493,17 @@ export const DenteComposedPnlChartInner: React.FC<DenteComposedPnlChartProps> = 
 }) => {
 	const hidden = toHiddenSet(hiddenKeys);
 	const chartData = resolveMutableData(data);
+	const compactCategories = chartData.length <= 8;
+	const isNarrowViewport = useIsMobile(520);
+	const angleNarrow = compactCategories && isNarrowViewport;
 
 	return (
 		<div style={{ height }} className={`w-full min-w-0 ${className}`}>
 			<ResponsiveContainer width="100%" height={height} minWidth={0} initialDimension={{ width: 480, height }}>
-				<ComposedChart data={chartData} margin={{ top: 14, right: 12, left: 0, bottom: 4 }}>
+				<ComposedChart
+					data={chartData}
+					margin={{ top: 14, right: compactCategories ? 8 : 12, left: 0, bottom: angleNarrow ? 12 : 4 }}
+				>
 					<CartesianGrid
 						vertical={false}
 						stroke="var(--chart-grid)"
@@ -505,15 +514,19 @@ export const DenteComposedPnlChartInner: React.FC<DenteComposedPnlChartProps> = 
 						axisLine={false}
 						tickLine={false}
 						tickMargin={6}
-						minTickGap={20}
-						interval="preserveStartEnd"
-						tick={{ fill: "var(--chart-axis)", fontSize: 11 }}
+						height={angleNarrow ? 40 : 28}
+						padding={compactCategories ? { left: 4, right: 4 } : { left: 0, right: 0 }}
+						minTickGap={compactCategories ? 2 : 20}
+						interval={compactCategories ? 0 : "preserveStartEnd"}
+						angle={angleNarrow ? -25 : 0}
+						textAnchor={angleNarrow ? "end" : "middle"}
+						tick={{ fill: "var(--chart-axis)", fontSize: angleNarrow ? 10 : 11 }}
 					/>
 					<YAxis
 						axisLine={false}
 						tickLine={false}
 						tickMargin={6}
-						width={60}
+						width={compactCategories ? 48 : 60}
 						tick={{ fill: "var(--chart-axis)", fontSize: 11 }}
 						tickFormatter={(val) => formatTickByMode(val, valueMode)}
 					/>
@@ -528,6 +541,7 @@ export const DenteComposedPnlChartInner: React.FC<DenteComposedPnlChartProps> = 
 								payload={mapTooltipPayload(props.payload)}
 								valueMode={valueMode}
 								showKopecks={showKopecks}
+								hideZeroItems={hideZeroTooltipItems}
 							/>
 						)}
 					/>
@@ -543,6 +557,7 @@ export const DenteComposedPnlChartInner: React.FC<DenteComposedPnlChartProps> = 
 					) : null}
 					{bars.map((s, idx) => {
 						if (hidden.has(s.dataKey)) return null;
+						const isTransparentSpacer = s.color === "transparent";
 						const color = resolveSeriesColor(idx, s.color);
 						return (
 							<Bar
@@ -550,10 +565,11 @@ export const DenteComposedPnlChartInner: React.FC<DenteComposedPnlChartProps> = 
 								dataKey={s.dataKey}
 								name={s.label}
 								{...(s.stackId !== undefined ? { stackId: s.stackId } : {})}
+								{...(isTransparentSpacer ? { tooltipType: "none" as const } : {})}
 								fill={color}
-								radius={[4, 4, 0, 0]}
-								maxBarSize={26}
-								isAnimationActive={!disableAnimation}
+								radius={s.stackId && !isTransparentSpacer ? [4, 4, 4, 4] : [4, 4, 0, 0]}
+								maxBarSize={28}
+								isAnimationActive={isTransparentSpacer ? false : !disableAnimation}
 								animationDuration={220}
 							/>
 						);

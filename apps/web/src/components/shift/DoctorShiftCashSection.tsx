@@ -4,13 +4,17 @@ import { printEncashmentStatement } from "./shiftPrintStatements";
 import { DoctorShiftCashHeader } from "./cashSection/DoctorShiftCashHeader";
 import { DoctorShiftCashChannelsGrid } from "./cashSection/DoctorShiftCashChannelsGrid";
 import { DoctorShiftEncashmentControls } from "./cashSection/DoctorShiftEncashmentControls";
-import { DoctorShiftEarningsCard } from "./cashSection/DoctorShiftEarningsCard";
+import {
+	DoctorShiftEarningsCard,
+	isDoctorEarningsRoleVisible,
+} from "./cashSection/DoctorShiftEarningsCard";
 
 export interface DoctorShiftCashSectionProps {
 	readonly cashSummary?: DoctorShiftCashSummary | undefined;
 	readonly totalRevenueRub: number;
 	readonly doctorCommissionPct: number;
 	readonly estimatedDoctorPayoutRub: number;
+	readonly doctorId?: string | undefined;
 	readonly doctorFullName?: string | undefined;
 	readonly clinicName?: string | undefined;
 	readonly onPrintStatement?: (() => void) | undefined;
@@ -25,6 +29,7 @@ export const DoctorShiftCashSection: React.FC<DoctorShiftCashSectionProps> = ({
 	totalRevenueRub,
 	doctorCommissionPct,
 	estimatedDoctorPayoutRub,
+	doctorId,
 	doctorFullName = "Лечащий врач",
 	clinicName = "ООО «Денте Стоматология»",
 	onPrintStatement,
@@ -41,12 +46,18 @@ export const DoctorShiftCashSection: React.FC<DoctorShiftCashSectionProps> = ({
 
 	// Clinical Doctor Perspective: strictly personal earnings and work output.
 	// ZERO safe encashments, ZERO cash drawer change floats (Role Separation Principle).
+	// Irrelevant roles (registrar, assistant, nurse, curator, etc.) render 0px (Mandate 8n).
 	if (!isStaffManager) {
+		if (!isDoctorEarningsRoleVisible(userRole)) {
+			return null;
+		}
 		return (
 			<DoctorShiftEarningsCard
 				totalRevenueRub={totalRevenueRub}
 				doctorCommissionPct={doctorCommissionPct}
 				estimatedDoctorPayoutRub={estimatedDoctorPayoutRub}
+				doctorId={doctorId}
+				userRole={userRole}
 				doctorFullName={doctorFullName}
 				completedPatientsCount={completedPatientsCount}
 				totalAppointmentsCount={totalAppointmentsCount}

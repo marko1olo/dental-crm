@@ -59,7 +59,7 @@ export const PnlActionFooter: React.FC<PnlActionFooterProps> = ({
 		<div className="pnl-footer">
 			<div className="pnl-footer-meta">
 				<div className="pnl-privacy-note" data-testid="financial-privacy-note">
-					<ShieldCheck size={14} style={{ color: "var(--teal)", flexShrink: 0 }} />
+					<ShieldCheck className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" aria-hidden="true" />
 					<span>Защита персональных данных и врачебной тайны: финансовый учёт оперирует исключительно агрегированными кассовыми суммами.</span>
 				</div>
 			</div>
@@ -70,8 +70,8 @@ export const PnlActionFooter: React.FC<PnlActionFooterProps> = ({
 					className="pnl-footer-btn-secondary"
 					onClick={handlePrint}
 					title="Распечатать отчёт о прибылях и убытках"
+					leftIcon={<Printer className="w-4 h-4 shrink-0" aria-hidden="true" />}
 				>
-					<Printer size={14} className="w-4 h-4 shrink-0" />
 					<span>Печать</span>
 				</DenteButton>
 
@@ -81,8 +81,8 @@ export const PnlActionFooter: React.FC<PnlActionFooterProps> = ({
 					className="pnl-footer-btn-secondary"
 					onClick={handleExportCsv}
 					title="Экспортировать отчёт в CSV"
+					leftIcon={<Download className="w-4 h-4 shrink-0" aria-hidden="true" />}
 				>
-					<Download size={14} className="w-4 h-4 shrink-0" />
 					<span>Экспорт CSV</span>
 				</DenteButton>
 
@@ -92,8 +92,8 @@ export const PnlActionFooter: React.FC<PnlActionFooterProps> = ({
 					className="pnl-footer-btn-primary"
 					onClick={onOpenQuickExpense}
 					title="Внести операционный расход"
+					leftIcon={<PlusCircle className="w-4 h-4 shrink-0" aria-hidden="true" />}
 				>
-					<PlusCircle size={15} className="w-4 h-4 shrink-0" />
 					<span>Внести расход</span>
 				</DenteButton>
 			</div>

@@ -14,6 +14,8 @@ import {
 	DenteProportionBar,
 	DenteRechartsTooltipAdapter,
 	DenteSparkline,
+	DenteWaterfallChart,
+	buildWaterfallChartModel,
 	formatAxisKopecks,
 	formatChartKopecks,
 	readIsLowSpecChartMode,
@@ -397,4 +399,70 @@ test("DenteHeatmapGrid in noshow mode uses rose palette in both grid cells and l
 	assert.ok(legendMatch, "Noshow legend container must render");
 	assert.equal(legendMatch[0].includes("--chart-heat-1"), false, "Noshow legend must not render green occupancy tokens");
 	assert.ok(legendMatch[0].includes("--chart-noshow-4"), "Noshow legend must render rose tokens");
+});
+
+test("DenteWaterfallChart & buildWaterfallChartModel compute kopecks waterfall offsets including zero-crossing losses and mount lazy Suspense boundary", () => {
+	const profitModel = buildWaterfallChartModel([
+		{ key: "rev", label: "Выручка", kind: "inflow", valueKopecks: 100_000_00 },
+		{ key: "cogs", label: "Себест.", kind: "outflow", valueKopecks: 35_000_00 },
+		{ key: "gp", label: "Вал. приб.", kind: "subtotal", valueKopecks: 65_000_00 },
+		{ key: "opex", label: "Расходы", kind: "outflow", valueKopecks: 25_000_00 },
+		{ key: "net", label: "Чист. приб.", kind: "result", valueKopecks: 40_000_00 },
+	]);
+	assert.equal(profitModel.hasData, true);
+	assert.equal(profitModel.rows.length, 5);
+	assert.equal(profitModel.rows[0]?.inflowKopecks, 10_000_000);
+	assert.equal(profitModel.rows[1]?.wfOffsetKopecks, 6_500_000);
+	assert.equal(profitModel.rows[1]?.outflowKopecks, 3_500_000);
+	assert.equal(profitModel.rows[4]?.resultPositiveKopecks, 4_000_000);
+
+	// Zero-crossing loss case: revenue 500k, COGS 700k -> gross profit -200k
+	const lossModel = buildWaterfallChartModel([
+		{ key: "rev", label: "Выручка", kind: "inflow", valueKopecks: 50_000_00 },
+		{ key: "cogs", label: "Себест.", kind: "outflow", valueKopecks: 70_000_00 },
+		{ key: "net", label: "Чист. приб.", kind: "result", valueKopecks: -20_000_00 },
+	]);
+	assert.equal(lossModel.rows[1]?.outflowKopecks, 5_000_000);
+	assert.equal(lossModel.rows[1]?.deficitKopecks, -2_000_000);
+	assert.equal(lossModel.rows[2]?.deficitKopecks, -2_000_000);
+
+	const lazyHtml = renderToStaticMarkup(
+		React.createElement(DenteWaterfallChart, {
+			steps: [
+				{ key: "rev", label: "Выручка", kind: "inflow", valueKopecks: 100_000_00 },
+				{ key: "net", label: "Чист. приб.", kind: "result", valueKopecks: 60_000_00 },
+			],
+		}),
+	);
+	assert.ok(
+		lazyHtml.includes("dente-skeleton") || lazyHtml.includes("recharts-wrapper"),
+		"DenteWaterfallChart must mount inside Suspense boundary or Recharts container",
+	);
+});
+
+test("DenteSparkline clamps cubic Bezier control points so non-negative series never dip below zero baseline", () => {
+	const height = 42;
+	const padY = 4;
+	const maxBaselineY = height - padY;
+	const html = renderToStaticMarkup(
+		React.createElement(DenteSparkline, {
+			values: [0, 0, 0, 0, 860_000],
+			width: 156,
+			height,
+		}),
+	);
+	const pathMatch = html.match(/<path[^>]*\bd="([^"]+)"[^>]*\bfill="none"/) ?? html.match(/<path[^>]*\bfill="none"[^>]*\bd="([^"]+)"/);
+	assert.ok(pathMatch && pathMatch[1], "Must render sparkline stroke path");
+	const commands = pathMatch[1].match(/[MC]\s+[^MC]+/g) ?? [];
+	assert.ok(commands.length >= 2, "Must emit cubic Bezier segments");
+	for (const cmd of commands) {
+		const nums = cmd.match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+		for (let idx = 1; idx < nums.length; idx += 2) {
+			const yCoord = nums[idx] ?? 0;
+			assert.ok(
+				yCoord >= padY - 0.01 && yCoord <= maxBaselineY + 0.01,
+				`Sparkline y=${yCoord} escaped [${padY}, ${maxBaselineY}] in segment "${cmd}"`,
+			);
+		}
+	}
 });

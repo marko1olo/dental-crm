@@ -56,8 +56,8 @@ export const PnlModalContainer: React.FC<PnlModalContainerProps> = ({
 				<div className="pnl-content">
 					{loading && !hasReport ? (
 						<div className="pnl-loading-state">
-							<RefreshCw size={24} className="animate-spin text-blue-600 mb-2" />
-							<span>Формирование отчета P&L по кассам и статьям...</span>
+							<RefreshCw size={24} className="animate-spin text-[var(--primary)] mb-2" aria-hidden="true" />
+							<span>Формирование отчёта P&L по кассам и статьям...</span>
 						</div>
 					) : (
 						<>

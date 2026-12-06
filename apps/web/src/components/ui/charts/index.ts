@@ -69,3 +69,12 @@ export {
 	type DenteDonutChartProps,
 	type DenteDonutDatum,
 } from "./DenteLazyRecharts";
+
+export {
+	DenteWaterfallChart,
+	buildWaterfallChartModel,
+	type DenteWaterfallChartProps,
+	type DenteWaterfallStep,
+	type WaterfallChartModel,
+	type WaterfallStepKind,
+} from "./DenteWaterfallChart";

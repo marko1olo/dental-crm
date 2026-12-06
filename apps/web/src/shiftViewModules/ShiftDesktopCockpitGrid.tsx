@@ -16,6 +16,7 @@ import { ShiftDesktopRightColumn } from "./ShiftDesktopRightColumn";
 
 export interface ShiftDesktopCockpitGridProps {
 	dashboard?: Dashboard | undefined;
+	activeDoctorId?: string | undefined;
 	activeDoctorFullName: string;
 	inChairAppointment?: ShiftVisitAppointment | null | undefined;
 	currentPatient?: ShiftVisitPatient | null | undefined;
@@ -88,6 +89,7 @@ export const ShiftDesktopCockpitGrid: React.FC<ShiftDesktopCockpitGridProps> = (
 
 		<ShiftDesktopRightColumn
 			shiftFinancialMode={p.shiftFinancialMode}
+			doctorId={p.activeDoctorId}
 			activeDoctorFullName={p.activeDoctorFullName}
 			clinicName={p.dashboard?.clinicName || ""}
 			shiftStats={p.shiftStats}

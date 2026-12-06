@@ -4,17 +4,19 @@
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 12px;
+	gap: 10px 12px;
 	padding: 10px 18px;
 	border-bottom: 1px solid var(--border, #e2e8f0);
 	background: var(--paper-strong, #f8fafc);
 	min-height: 52px;
+	flex-wrap: wrap;
 }
 .pnl-header-title-box {
 	display: flex;
 	align-items: center;
 	gap: 12px;
 	min-width: 0;
+	flex: 1 1 auto;
 }
 .pnl-title {
 	font-size: 16px;
@@ -23,8 +25,7 @@
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	flex-shrink: 0;
-	white-space: nowrap;
+	min-width: 0;
 	color: var(--ink, #0f172a);
 }
 .pnl-title-icon { color: var(--teal, #0d9488); flex-shrink: 0; }
@@ -39,12 +40,16 @@
 	flex-shrink: 0;
 	white-space: nowrap;
 }
-.pnl-header-actions {
+.pnl-header-period {
 	display: flex;
 	align-items: center;
-	flex-wrap: nowrap;
 	flex-shrink: 0;
+}
+.pnl-header-utils {
+	display: flex;
+	align-items: center;
 	gap: 8px;
+	flex-shrink: 0;
 }
 .pnl-period-switcher { display: flex; align-items: center; gap: 4px; }
 .pnl-date-btn {
@@ -98,7 +103,10 @@
 }
 @media (max-width: 768px) {
 	.pnl-header { padding: 8px 12px; flex-wrap: wrap; gap: 8px; }
-	.pnl-title span { font-size: 14px; }
+	.pnl-header-title-box { flex: 1 1 calc(100% - 108px); min-width: 0; }
+	.pnl-title span { font-size: 14px; line-height: 1.25; }
+	.pnl-header-utils { order: 2; }
+	.pnl-header-period { order: 3; width: 100%; min-width: 0; }
 	.pnl-period-switcher {
 		overflow-x: auto;
 		-webkit-overflow-scrolling: touch;
