@@ -5,6 +5,10 @@
 
 import { z } from "zod";
 import { treatmentItems } from "../../../db/schema.js";
+import {
+	projectTreatmentItemSnapshot,
+	recordAiActionUndoEntry,
+} from "../../harness/aiUndoLedgerService.js";
 import { type DentalToolContext, type DentalToolEntry, createOpenAIToolDefinition } from "../types.js";
 import { rubToKopecks, kopecksToRub, withToolTenantDb } from "./dbTypes.js";
 
@@ -55,8 +59,8 @@ export async function handleTreatmentRecord(args: TreatmentRecordInput, context:
 		};
 	}
 
-	const [inserted] = await withToolTenantDb(context, async (tx) =>
-		tx
+	const inserted = await withToolTenantDb(context, async (tx) => {
+		const [created] = await tx
 			.insert(treatmentItems)
 			.values({
 				organizationId: orgId,
@@ -70,8 +74,29 @@ export async function handleTreatmentRecord(args: TreatmentRecordInput, context:
 				discountKopecks: 0,
 				status: "completed",
 			})
-			.returning({ id: treatmentItems.id }),
-	);
+			.returning();
+
+		const effectiveDoctorId = context.doctorId || context.userId;
+		if (context.undoBatchId && effectiveDoctorId && created && !context.db) {
+			await recordAiActionUndoEntry(tx, {
+				organizationId: orgId,
+				undoBatchId: context.undoBatchId,
+				copilotSessionId: context.copilotSessionId ?? null,
+				visitId: args.visitId ?? context.activeVisitId ?? null,
+				patientId: args.patientId,
+				doctorId: effectiveDoctorId,
+				toolName: "record_treatment",
+				actionSummaryRu: `Процедура: ${args.title}`,
+				entityType: "treatment_items",
+				entityId: created.id,
+				operationKind: "insert",
+				beforeSnapshot: null,
+				afterSnapshot: projectTreatmentItemSnapshot(created),
+			});
+		}
+
+		return created;
+	});
 
 	if (!inserted) {
 		throw new Error("Не удалось зафиксировать процедуру в карте приёма");

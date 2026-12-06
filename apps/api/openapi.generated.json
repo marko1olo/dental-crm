@@ -171,6 +171,177 @@
         "x-dente-permission": "analytics.fraud_audit"
       }
     },
+    "/api/agent/ambient-evidence": {
+      "get": {
+        "operationId": "get_api_agent_ambient_evidence",
+        "tags": [
+          "agent"
+        ],
+        "summary": "GET /api/agent/ambient-evidence",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "tenant_query",
+        "x-dente-source": "apps/api/src/routes/agent/agentV2V5BrainRoutes.ts:211",
+        "x-dente-mounted": true,
+        "x-dente-permission": "agent.read"
+      },
+      "post": {
+        "operationId": "post_api_agent_ambient_evidence",
+        "tags": [
+          "agent"
+        ],
+        "summary": "POST /api/agent/ambient-evidence",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "visitId": {
+                    "type": {}
+                  },
+                  "items": {
+                    "type": {},
+                    "items": {
+                      "type": {},
+                      "properties": {
+                        "diaryField": {
+                          "type": {}
+                        },
+                        "targetEntityType": {
+                          "type": [
+                            {},
+                            {}
+                          ]
+                        },
+                        "targetEntityId": {
+                          "type": [
+                            {},
+                            {}
+                          ]
+                        },
+                        "transcriptChunkId": {
+                          "type": {}
+                        },
+                        "speakerRole": {
+                          "type": {},
+                          "enum": [
+                            {},
+                            {},
+                            {}
+                          ]
+                        },
+                        "quoteText": {
+                          "type": {}
+                        },
+                        "startMs": {
+                          "type": {}
+                        },
+                        "endMs": {
+                          "type": {}
+                        },
+                        "confidence": {
+                          "type": {}
+                        }
+                      },
+                      "required": [
+                        {},
+                        {},
+                        {},
+                        {},
+                        {}
+                      ],
+                      "additionalProperties": {}
+                    }
+                  }
+                },
+                "required": [
+                  {},
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          },
+          "409": {
+            "description": "Idempotency conflict or closed accounting period"
+          }
+        },
+        "x-dente-factory": "tenant_mutation",
+        "x-dente-source": "apps/api/src/routes/agent/agentV2V5BrainRoutes.ts:230",
+        "x-dente-mounted": true,
+        "x-dente-permission": "agent.write"
+      }
+    },
     "/api/agent/chat": {
       "post": {
         "operationId": "post_api_agent_chat",
@@ -208,7 +379,7 @@
           }
         },
         "x-dente-factory": "stream_route",
-        "x-dente-source": "apps/api/src/routes/agent/agentChatRoutes.ts:488",
+        "x-dente-source": "apps/api/src/routes/agent/agentChatRoutes.ts:499",
         "x-dente-mounted": true,
         "x-dente-permission": "agent.write"
       }
@@ -506,6 +677,230 @@
         "x-dente-permission": "agent.write"
       }
     },
+    "/api/agent/style-profile": {
+      "get": {
+        "operationId": "get_api_agent_style_profile",
+        "tags": [
+          "agent"
+        ],
+        "summary": "GET /api/agent/style-profile",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "tenant_query",
+        "x-dente-source": "apps/api/src/routes/agent/agentV2V5BrainRoutes.ts:151",
+        "x-dente-mounted": true,
+        "x-dente-permission": "agent.read"
+      },
+      "put": {
+        "operationId": "put_api_agent_style_profile",
+        "tags": [
+          "agent"
+        ],
+        "summary": "PUT /api/agent/style-profile",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "preferredAnesthesiaCode": {
+                    "type": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "preferredCompositeBrand": {
+                    "type": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "preferredImplantSystem": {
+                    "type": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "diaryTone": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {},
+                      {}
+                    ]
+                  },
+                  "diaryBrevity": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {},
+                      {}
+                    ]
+                  },
+                  "defaultMaterials": {
+                    "type": {},
+                    "additionalProperties": {
+                      "type": {}
+                    }
+                  },
+                  "preferredTemplates": {
+                    "type": {},
+                    "items": {
+                      "type": {},
+                      "properties": {
+                        "title": {
+                          "type": {}
+                        },
+                        "category": {
+                          "type": {}
+                        },
+                        "snippet": {
+                          "type": {}
+                        }
+                      },
+                      "required": [
+                        {},
+                        {},
+                        {}
+                      ],
+                      "additionalProperties": {}
+                    }
+                  },
+                  "learnedSummaryText": {
+                    "type": {}
+                  },
+                  "isFrozenByDoctor": {
+                    "type": {}
+                  }
+                },
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          },
+          "409": {
+            "description": "Idempotency conflict or closed accounting period"
+          }
+        },
+        "x-dente-factory": "tenant_mutation",
+        "x-dente-source": "apps/api/src/routes/agent/agentV2V5BrainRoutes.ts:167",
+        "x-dente-mounted": true,
+        "x-dente-permission": "agent.write"
+      }
+    },
+    "/api/agent/style-profile/recompute": {
+      "post": {
+        "operationId": "post_api_agent_style_profile_recompute",
+        "tags": [
+          "agent"
+        ],
+        "summary": "POST /api/agent/style-profile/recompute",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          },
+          "409": {
+            "description": "Idempotency conflict or closed accounting period"
+          }
+        },
+        "x-dente-factory": "tenant_mutation",
+        "x-dente-source": "apps/api/src/routes/agent/agentV2V5BrainRoutes.ts:190",
+        "x-dente-mounted": true,
+        "x-dente-permission": "agent.write"
+      }
+    },
     "/api/agent/tools": {
       "get": {
         "operationId": "get_api_agent_tools",
@@ -546,6 +941,244 @@
         "x-dente-source": "apps/api/src/routes/agent/agentToolsAndActionRoutes.ts:67",
         "x-dente-mounted": true,
         "x-dente-permission": "agent.read"
+      }
+    },
+    "/api/agent/undo/{undoBatchId}": {
+      "get": {
+        "operationId": "get_api_agent_undo_by_undoBatchIdby",
+        "tags": [
+          "agent"
+        ],
+        "summary": "GET /api/agent/undo/{undoBatchId}",
+        "parameters": [
+          {
+            "name": "undoBatchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {},
+              "format": {}
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "tenant_query",
+        "x-dente-source": "apps/api/src/routes/agent/agentV2V5BrainRoutes.ts:55",
+        "x-dente-mounted": true,
+        "x-dente-permission": "agent.read"
+      },
+      "post": {
+        "operationId": "post_api_agent_undo_by_undoBatchIdby",
+        "tags": [
+          "agent"
+        ],
+        "summary": "POST /api/agent/undo/{undoBatchId}",
+        "parameters": [
+          {
+            "name": "undoBatchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {},
+              "format": {}
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "mode": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "reason": {
+                    "type": {}
+                  }
+                },
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          },
+          "409": {
+            "description": "Idempotency conflict or closed accounting period"
+          }
+        },
+        "x-dente-factory": "tenant_mutation",
+        "x-dente-source": "apps/api/src/routes/agent/agentV2V5BrainRoutes.ts:74",
+        "x-dente-mounted": true,
+        "x-dente-permission": "agent.write"
+      }
+    },
+    "/api/agent/undo/{undoBatchId}/items/{ledgerItemId}": {
+      "post": {
+        "operationId": "post_api_agent_undo_by_undoBatchIdby_items_by_ledgerItemIdby",
+        "tags": [
+          "agent"
+        ],
+        "summary": "POST /api/agent/undo/{undoBatchId}/items/{ledgerItemId}",
+        "parameters": [
+          {
+            "name": "undoBatchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {},
+              "format": {}
+            }
+          },
+          {
+            "name": "ledgerItemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {},
+              "format": {}
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "mode": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "reason": {
+                    "type": {}
+                  }
+                },
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          },
+          "409": {
+            "description": "Idempotency conflict or closed accounting period"
+          }
+        },
+        "x-dente-factory": "tenant_mutation",
+        "x-dente-source": "apps/api/src/routes/agent/agentV2V5BrainRoutes.ts:112",
+        "x-dente-mounted": true,
+        "x-dente-permission": "agent.write"
       }
     },
     "/api/agent/validate-key": {
@@ -18637,6 +19270,286 @@
         },
         "x-dente-factory": "stream_route",
         "x-dente-source": "apps/api/src/routes/imaging/aiAnalysisRoutes.ts:121",
+        "x-dente-mounted": true,
+        "x-dente-permission": "dynamic"
+      }
+    },
+    "/api/imaging/ai-feedback": {
+      "post": {
+        "operationId": "post_api_imaging_ai_feedback",
+        "tags": [
+          "imaging"
+        ],
+        "summary": "POST /api/imaging/ai-feedback",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "studyId": {
+                    "type": {}
+                  },
+                  "findingId": {
+                    "type": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "deviceModel": {
+                    "type": {}
+                  },
+                  "modality": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {},
+                      {},
+                      {}
+                    ]
+                  },
+                  "fdiTooth": {
+                    "type": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "originalClass": {
+                    "type": {}
+                  },
+                  "originalConfidence": {
+                    "type": {}
+                  },
+                  "clinicianVerdict": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {},
+                      {},
+                      {}
+                    ]
+                  },
+                  "correctedClass": {
+                    "type": [
+                      {},
+                      {}
+                    ]
+                  },
+                  "correctedBbox": {
+                    "type": [
+                      {},
+                      {}
+                    ],
+                    "properties": {
+                      "x": {
+                        "type": {}
+                      },
+                      "y": {
+                        "type": {}
+                      },
+                      "width": {
+                        "type": {}
+                      },
+                      "height": {
+                        "type": {}
+                      }
+                    },
+                    "required": [
+                      {},
+                      {},
+                      {},
+                      {}
+                    ],
+                    "additionalProperties": {}
+                  },
+                  "clinicalNote": {
+                    "type": [
+                      {},
+                      {}
+                    ]
+                  }
+                },
+                "required": [
+                  {},
+                  {},
+                  {},
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          },
+          "409": {
+            "description": "Idempotency conflict or closed accounting period"
+          }
+        },
+        "x-dente-factory": "tenant_mutation",
+        "x-dente-source": "apps/api/src/routes/imaging/cbctCriticAndFeedbackRoutes.ts:69",
+        "x-dente-mounted": true,
+        "x-dente-permission": "dynamic"
+      }
+    },
+    "/api/imaging/cbct/implant-critic": {
+      "post": {
+        "operationId": "post_api_imaging_cbct_implant_critic",
+        "tags": [
+          "imaging"
+        ],
+        "summary": "POST /api/imaging/cbct/implant-critic",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "studyId": {
+                    "type": {}
+                  },
+                  "patientId": {
+                    "type": {}
+                  },
+                  "visitId": {
+                    "type": {}
+                  },
+                  "toothFdi": {
+                    "type": {}
+                  },
+                  "modality": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {},
+                      {}
+                    ]
+                  },
+                  "implantDiameterMm": {
+                    "type": {}
+                  },
+                  "implantLengthMm": {
+                    "type": {}
+                  },
+                  "plannedTiltDeg": {
+                    "type": {}
+                  },
+                  "measuredBoneWidthMm": {
+                    "type": {}
+                  },
+                  "measuredBoneHeightMm": {
+                    "type": {}
+                  },
+                  "measuredDistanceToCanalMm": {
+                    "type": {}
+                  },
+                  "measuredSinusFloorMm": {
+                    "type": {}
+                  },
+                  "measuredBuccalPlateMm": {
+                    "type": {}
+                  },
+                  "measuredLingualPlateMm": {
+                    "type": {}
+                  },
+                  "estimatedHuMean": {
+                    "type": {}
+                  },
+                  "sliceCollageBase64": {
+                    "type": {}
+                  },
+                  "sliceMimeType": {
+                    "type": {},
+                    "enum": [
+                      {},
+                      {},
+                      {}
+                    ]
+                  },
+                  "clinicalQuestion": {
+                    "type": {}
+                  }
+                },
+                "required": [
+                  {},
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "stream_route",
+        "x-dente-source": "apps/api/src/routes/imaging/cbctCriticAndFeedbackRoutes.ts:34",
         "x-dente-mounted": true,
         "x-dente-permission": "dynamic"
       }
@@ -75791,14 +76704,14 @@
     }
   },
   "x-dente-api-audit": {
-    "scannedRouteFiles": 1118,
-    "totalOperations": 1454,
-    "uniquePaths": 1231,
+    "scannedRouteFiles": 1120,
+    "totalOperations": 1464,
+    "uniquePaths": 1238,
     "duplicateCount": 3,
     "factoryBreakdown": {
-      "tenant_query": 316,
-      "tenant_mutation": 342,
-      "stream_route": 577,
+      "tenant_query": 319,
+      "tenant_mutation": 348,
+      "stream_route": 578,
       "public_route": 191,
       "webhook_route": 25,
       "websocket_upgrade": 3,

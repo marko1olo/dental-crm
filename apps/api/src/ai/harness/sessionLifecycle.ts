@@ -2,6 +2,7 @@
  * sessionLifecycle.ts — ReAct Loop Runner and Agent Session Lifecycle
  */
 
+import { randomUUID } from "node:crypto";
 import {
 	type TaskPlan,
 	sanitizeClinicalAiOutput,
@@ -245,10 +246,15 @@ export async function runAgentHarness(
 				? (context.activeTooth ?? undefined)
 				: undefined;
 
+	const effectiveUndoBatchId = params.undoBatchId ?? context.undoBatchId ?? randomUUID();
 	const effectiveToolContext: DentalToolContext = {
 		...context,
 		runtimeMode,
 		activeTooth: effectiveActiveTooth,
+		undoBatchId: effectiveUndoBatchId,
+		...(params.sessionId !== undefined
+			? { copilotSessionId: params.sessionId }
+			: {}),
 	};
 
 	const interactionMode = params.interactionMode ?? "agent";
@@ -275,6 +281,7 @@ export async function runAgentHarness(
 		messages,
 		normalizedTrustLevel,
 		interactionMode,
+		params.doctorStylePrompt,
 	);
 
 	// 152-ФЗ: обратимое маскирование ПДн и разделение промпта на кэшируемый статический префикс и динамический контекст
@@ -351,6 +358,7 @@ export async function runAgentHarness(
 		emitHarnessEvent,
 		params.trustLevel || "balanced",
 		params.granularPermissions,
+		Boolean(params.autoApplyDraftClinicalSteps),
 	);
 
 	const recordedToolCalls: Array<{
@@ -374,6 +382,7 @@ export async function runAgentHarness(
 				text: finalResponseText,
 				toolCalls: recordedToolCalls,
 				iterations: iteration,
+				undoBatchId: effectiveUndoBatchId,
 				aborted: true,
 				compacted: hasCompacted,
 				summary: currentSummary || undefined,
@@ -547,6 +556,7 @@ export async function runAgentHarness(
 					text: finalResponseText,
 					toolCalls: recordedToolCalls,
 					iterations: iteration,
+					undoBatchId: effectiveUndoBatchId,
 					compacted: hasCompacted,
 					summary: currentSummary || undefined,
 					tokenUsage: lastRecordedUsage,
@@ -682,6 +692,7 @@ export async function runAgentHarness(
 					text: finalResponseText,
 					toolCalls: recordedToolCalls,
 					iterations: iteration,
+					undoBatchId: effectiveUndoBatchId,
 					compacted: hasCompacted,
 					summary: currentSummary || undefined,
 					tokenUsage: lastRecordedUsage,
@@ -768,6 +779,7 @@ export async function runAgentHarness(
 		text: finalResponseText,
 		toolCalls: recordedToolCalls,
 		iterations: iteration,
+		undoBatchId: effectiveUndoBatchId,
 		compacted: hasCompacted,
 		summary: currentSummary || undefined,
 		tokenUsage: lastRecordedUsage,

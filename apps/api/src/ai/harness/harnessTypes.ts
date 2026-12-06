@@ -142,6 +142,9 @@ export interface AgentHarnessParams {
 	temperature?: number | undefined;
 	contextLimitTokens?: number | undefined;
 	showTypingAnimation?: boolean | undefined;
+	doctorStylePrompt?: string | undefined;
+	undoBatchId?: string | undefined;
+	autoApplyDraftClinicalSteps?: boolean | undefined;
 }
 
 export interface AgentHarnessResult {
@@ -152,6 +155,7 @@ export interface AgentHarnessResult {
 		result: unknown;
 	}>;
 	iterations: number;
+	undoBatchId?: string | undefined;
 	aborted?: boolean | undefined;
 	compacted?: boolean | undefined;
 	summary?: string | undefined;

@@ -12,13 +12,13 @@ import {
 
 export const OPENAPI_SPEC_META = {
 	"openapi": "3.1.0",
-	"totalOperations": 1452,
-	"uniquePaths": 1229,
+	"totalOperations": 1464,
+	"uniquePaths": 1238,
 	"duplicateCount": 3,
 	"factoryBreakdown": {
-		"tenant_query": 314,
-		"tenant_mutation": 342,
-		"stream_route": 577,
+		"tenant_query": 319,
+		"tenant_mutation": 348,
+		"stream_route": 578,
 		"public_route": 191,
 		"webhook_route": 25,
 		"websocket_upgrade": 3,
@@ -715,6 +715,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
+		"operationId": "get_api_agent_ambient_evidence",
+		"method": "GET",
+		"path": "/api/agent/ambient-evidence",
+		"factoryKind": "tenant_query",
+		"permission": "agent.read",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "agent",
+		"hasParams": false,
+		"hasQuery": true,
+		"hasBody": false
+	},
+	{
 		"operationId": "get_api_agent_memory",
 		"method": "GET",
 		"path": "/api/agent/memory",
@@ -757,6 +771,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
+		"operationId": "get_api_agent_style_profile",
+		"method": "GET",
+		"path": "/api/agent/style-profile",
+		"factoryKind": "tenant_query",
+		"permission": "agent.read",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "agent",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
 		"operationId": "get_api_agent_tools",
 		"method": "GET",
 		"path": "/api/agent/tools",
@@ -767,6 +795,20 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "agent",
 		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "get_api_agent_undo_by_undoBatchIdby",
+		"method": "GET",
+		"path": "/api/agent/undo/{undoBatchId}",
+		"factoryKind": "tenant_query",
+		"permission": "agent.read",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "agent",
+		"hasParams": true,
 		"hasQuery": false,
 		"hasBody": false
 	},
@@ -7225,6 +7267,34 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
+		"operationId": "get_api_settings_v2_config_bundle_audit_snapshots",
+		"method": "GET",
+		"path": "/api/settings/v2/config-bundle/audit-snapshots",
+		"factoryKind": "tenant_query",
+		"permission": "anyOf(system.it_admin|settings.read)",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "settings",
+		"hasParams": false,
+		"hasQuery": true,
+		"hasBody": false
+	},
+	{
+		"operationId": "get_api_settings_v2_config_bundle_audit_snapshots_by_batchIdby_export",
+		"method": "GET",
+		"path": "/api/settings/v2/config-bundle/audit-snapshots/{batchId}/export",
+		"factoryKind": "tenant_query",
+		"permission": "anyOf(system.it_admin|settings.read)",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "settings",
+		"hasParams": true,
+		"hasQuery": true,
+		"hasBody": false
+	},
+	{
 		"operationId": "get_api_settings_v2_config_bundle_export",
 		"method": "GET",
 		"path": "/api/settings/v2/config-bundle/export",
@@ -9745,6 +9815,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": true
 	},
 	{
+		"operationId": "post_api_agent_ambient_evidence",
+		"method": "POST",
+		"path": "/api/agent/ambient-evidence",
+		"factoryKind": "tenant_mutation",
+		"permission": "agent.write",
+		"idempotency": "optional_header",
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "agent",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": true
+	},
+	{
 		"operationId": "post_api_agent_chat",
 		"method": "POST",
 		"path": "/api/agent/chat",
@@ -9771,6 +9855,48 @@ export const DENTE_API_OPERATIONS = [
 		"hasParams": false,
 		"hasQuery": false,
 		"hasBody": false
+	},
+	{
+		"operationId": "post_api_agent_style_profile_recompute",
+		"method": "POST",
+		"path": "/api/agent/style-profile/recompute",
+		"factoryKind": "tenant_mutation",
+		"permission": "agent.write",
+		"idempotency": "optional_header",
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "agent",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "post_api_agent_undo_by_undoBatchIdby",
+		"method": "POST",
+		"path": "/api/agent/undo/{undoBatchId}",
+		"factoryKind": "tenant_mutation",
+		"permission": "agent.write",
+		"idempotency": "optional_header",
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "agent",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": true
+	},
+	{
+		"operationId": "post_api_agent_undo_by_undoBatchIdby_items_by_ledgerItemIdby",
+		"method": "POST",
+		"path": "/api/agent/undo/{undoBatchId}/items/{ledgerItemId}",
+		"factoryKind": "tenant_mutation",
+		"permission": "agent.write",
+		"idempotency": "optional_header",
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "agent",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": true
 	},
 	{
 		"operationId": "post_api_agent_validate_key",
@@ -11941,6 +12067,34 @@ export const DENTE_API_OPERATIONS = [
 		"hasParams": false,
 		"hasQuery": false,
 		"hasBody": false
+	},
+	{
+		"operationId": "post_api_imaging_ai_feedback",
+		"method": "POST",
+		"path": "/api/imaging/ai-feedback",
+		"factoryKind": "tenant_mutation",
+		"permission": "dynamic",
+		"idempotency": "optional_header",
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "imaging",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": true
+	},
+	{
+		"operationId": "post_api_imaging_cbct_implant_critic",
+		"method": "POST",
+		"path": "/api/imaging/cbct/implant-critic",
+		"factoryKind": "stream_route",
+		"permission": "dynamic",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "imaging",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": true
 	},
 	{
 		"operationId": "post_api_imaging_chunks_by_uploadIdby_complete",
@@ -19361,6 +19515,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasParams": false,
 		"hasQuery": false,
 		"hasBody": false
+	},
+	{
+		"operationId": "put_api_agent_style_profile",
+		"method": "PUT",
+		"path": "/api/agent/style-profile",
+		"factoryKind": "tenant_mutation",
+		"permission": "agent.write",
+		"idempotency": "exempt_idempotent_put_or_delete",
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "agent",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": true
 	},
 	{
 		"operationId": "put_api_appointments_by_appointmentIdby",

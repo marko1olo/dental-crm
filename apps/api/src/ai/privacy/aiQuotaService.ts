@@ -327,6 +327,21 @@ export interface RecordAiUsageInput {
 	readonly completionTokens?: number | undefined;
 	readonly audioSeconds?: number | undefined;
 	readonly estimatedCostKopecks?: number | undefined;
+	readonly cachedPromptTokens?: number | undefined;
+	readonly latencyMs?: number | undefined;
+	readonly routingTier?: string | undefined;
+	readonly costBucket?:
+		| "clinical_copilot"
+		| "ambient_scribe"
+		| "vision_critic"
+		| "voice_stt"
+		| "chairside_clinical"
+		| "configurator_manual"
+		| "scheduled_automation"
+		| "vision_implant_critic"
+		| undefined;
+	readonly isLocal?: boolean | undefined;
+	readonly visitId?: string | null | undefined;
 	readonly reservationId?: string | undefined;
 }
 
@@ -385,6 +400,16 @@ export async function recordAiUsage(input: RecordAiUsageInput): Promise<void> {
 			import("../../db/schema.js"),
 		]);
 		await withTenantWriteCtx(resolvedOrgId, async (tx) => {
+			const cachedPromptTokens = Math.max(
+				0,
+				Math.round(input.cachedPromptTokens ?? 0),
+			);
+			const latencyMs = Math.max(0, Math.round(input.latencyMs ?? 0));
+			const routingTier = input.routingTier ?? "chairside_fast";
+			const costBucket = input.costBucket ?? "clinical_copilot";
+			const isLocal = input.isLocal ?? false;
+			const visitId = input.visitId ?? null;
+
 			if (input.reservationId && !input.isByok) {
 				const updated = await tx
 					.update(aiUsageLedger)
@@ -399,6 +424,12 @@ export async function recordAiUsage(input: RecordAiUsageInput): Promise<void> {
 						completionTokens,
 						audioSeconds,
 						estimatedCostKopecks,
+						cachedPromptTokens,
+						latencyMs,
+						routingTier,
+						costBucket,
+						isLocal,
+						visitId,
 					})
 					.where(
 						and(
@@ -424,6 +455,12 @@ export async function recordAiUsage(input: RecordAiUsageInput): Promise<void> {
 				completionTokens,
 				audioSeconds,
 				estimatedCostKopecks,
+				cachedPromptTokens,
+				latencyMs,
+				routingTier,
+				costBucket,
+				isLocal,
+				visitId,
 			});
 		});
 	} catch (err: unknown) {

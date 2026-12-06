@@ -68,6 +68,7 @@ export class ToolDispatcher {
 		private readonly onEvent?: ((event: AgentHarnessEvent) => void | Promise<void>) | undefined,
 		private readonly trustLevel: "confirm_all" | "balanced" | "autonomous" | "cautious" | "supervised" = "balanced",
 		private readonly granularPermissions?: GranularAgentPermissions | undefined,
+		private readonly autoApplyDraftClinicalSteps = false,
 	) {}
 
 	/**
@@ -172,16 +173,36 @@ export class ToolDispatcher {
 		const isHardLocked = HARD_LOCK_TOOLS.has(canonicalToolName);
 		const isCautious = this.trustLevel === "confirm_all" || this.trustLevel === "cautious";
 		const isAutonomous = this.trustLevel === "autonomous";
+		const rawToothState =
+			canonicalToolName === "update_tooth_status" &&
+			typeof parsedArgs.state === "string"
+				? parsedArgs.state.trim().toLowerCase()
+				: "";
+		const isToothExtractionOrRemoval =
+			canonicalToolName === "update_tooth_status" &&
+			(rawToothState === "missing" ||
+				rawToothState === "extracted" ||
+				rawToothState === "extraction" ||
+				rawToothState === "removed");
+		const isLazyDoctorDraftStep =
+			this.autoApplyDraftClinicalSteps &&
+			!this.requireConfirmationForDestructive &&
+			!isCautious &&
+			!isHardLocked &&
+			!isToothExtractionOrRemoval &&
+			[
+				"update_tooth_status",
+				"generate_clinical_protocol_entry",
+				"generate_clinical_protocol",
+			].includes(canonicalToolName);
 		const needsConfirmation =
 			isHardLocked
 				? true
 				: isCautious
 					? !isAutoApprovedByGranular
-					: isAutonomous
+					: isAutonomous || isAutoApprovedByGranular || isLazyDoctorDraftStep
 						? false
-						: isAutoApprovedByGranular
-							? false
-							: this.requireConfirmationForDestructive || isDestructive;
+						: this.requireConfirmationForDestructive || isDestructive;
 
 		if (needsConfirmation) {
 			const descRu = getToolDescriptionRu(toolName);

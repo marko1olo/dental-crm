@@ -206,9 +206,10 @@ const ALLOWED_RF_PROVIDER_HOSTS: readonly string[] = [
 	"smartspeech.sber.ru",
 	"salute.sber.ru",
 	"salutespeech.sber.ru",
+	"relay.dentecrm.ru",
 ];
 
-function isRfOrLocalUrl(rawUrl: string): boolean {
+export function isRfOrLocalUrl(rawUrl: string): boolean {
 	try {
 		const parsed = new URL(rawUrl);
 		const host = parsed.hostname.toLowerCase();

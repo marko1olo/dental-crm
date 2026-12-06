@@ -35,6 +35,8 @@ export interface DentalToolContext {
 	localDropzonePath?: string | undefined;
 	patientAllergies?: string[] | undefined;
 	somaticHistory?: string[] | string | undefined;
+	undoBatchId?: string | undefined;
+	copilotSessionId?: string | undefined;
 	db?: TenantDb | typeof db | undefined;
 	allowLocalExecution?: boolean | undefined;
 	requireConfirmation?: boolean | undefined;

@@ -5,6 +5,7 @@ import { registerPacsRoutes } from "./imaging/pacsRoutes.js";
 import { registerStudiesRoutes } from "./imaging/studiesRoutes.js";
 import { registerSensorOfflineRoutes } from "./imaging/sensorOfflineRoutes.js";
 import { registerDicomRoutes } from "./imaging/dicomRoutes.js";
+import { registerCbctCriticAndFeedbackRoutes } from "./imaging/cbctCriticAndFeedbackRoutes.js";
 
 /**
  * Root Imaging Router (Outpatient Dental Radiology & DICOM)
@@ -27,6 +28,7 @@ export async function registerImagingRoutes(app: FastifyInstance) {
 	await registerStudiesRoutes(app);
 	await registerSensorOfflineRoutes(app);
 	await registerDicomRoutes(app);
+	await registerCbctCriticAndFeedbackRoutes(app);
 }
 
 // Re-exports for zero-downtime backwards compatibility

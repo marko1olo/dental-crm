@@ -42,3 +42,4 @@ export * from "./v3b6WarehouseArmorFraud.js";
 export * from "./sec6Dlp.js";
 export * from "./r2r3RevenueAutopilot.js";
 export * from "./r4r5LoyaltyAndCalls.js";
+export * from "./v2v5ClinicalAiBrain.js";

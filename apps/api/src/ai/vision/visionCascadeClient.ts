@@ -138,9 +138,18 @@ export async function callVisionModel(
 
 	const data: unknown = await resp.json();
 	const rawContent = extractChoiceContent(data);
-	if (!rawContent || rawContent.length < 20) {
-		throw new Error(`${slot.provider.toUpperCase()} returned empty content`);
-	}
+	const usageObj =
+		isPlainRecord(data) && isPlainRecord(data.usage) ? data.usage : undefined;
+	const reportedPromptTokens =
+		usageObj && typeof usageObj.prompt_tokens === "number"
+			? Math.max(0, Math.round(usageObj.prompt_tokens))
+			: Math.ceil((sanitizedPrompt.length + (sanitizedExtra?.length ?? 0)) / 4) + 500;
+	const reportedCompletionTokens =
+		usageObj && typeof usageObj.completion_tokens === "number"
+			? Math.max(0, Math.round(usageObj.completion_tokens))
+			: Math.ceil(rawContent.length / 4);
+
+	// Account tokens even if the VLM returns short/malformed text.
 	await recordAiUsage({
 		organizationId: guard.organizationId,
 		userId: guard.userId,
@@ -149,9 +158,13 @@ export async function callVisionModel(
 		feature: "vision_cascade",
 		privacyMode: guard.policy.privacyMode,
 		isByok: guard.isByok,
-		promptTokens: Math.ceil((sanitizedPrompt.length + (sanitizedExtra?.length ?? 0)) / 4) + 500,
-		completionTokens: Math.ceil(rawContent.length / 4),
+		promptTokens: reportedPromptTokens,
+		completionTokens: reportedCompletionTokens,
+		costBucket: "vision_critic",
 	});
+	if (!rawContent || rawContent.length < 20) {
+		throw new Error(`${slot.provider.toUpperCase()} returned empty content`);
+	}
 	return guard.session.restoreText(rawContent);
 }
 

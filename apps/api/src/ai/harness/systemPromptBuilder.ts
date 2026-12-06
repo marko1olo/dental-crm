@@ -174,6 +174,7 @@ export function buildSplitAgentSystemPrompt(
 	messages?: AgentRouterChatMessage[],
 	trustLevel?: "confirm_all" | "balanced" | "autonomous" | undefined,
 	interactionMode: "agent" | "chat" = "agent",
+	doctorStylePrompt?: string | undefined,
 ): SplitAgentSystemPrompt {
 	const runtimeSpecificDirective =
 		runtimeMode === "desktop_native"
@@ -274,9 +275,12 @@ export function buildSplitAgentSystemPrompt(
 				: `\n\n=== УРОВЕНЬ ДОВЕРИЯ И АВТОНОМИИ ОПЕРАТОРА (TRUST LEVEL: BALANCED) ===
 Сбалансированный режим (стандартный). Чтение данных и безопасные разметки выполняются автономно; деструктивные мутации (удаление записей, отмена визитов, перезапись планов) требуют подтверждения врача (confirmation_required).`;
 
+	const styleHintLine = doctorStylePrompt?.trim()
+		? `Адаптированный стиль врача: ${doctorStylePrompt.trim()}\n`
+		: "";
 	const doctorProfileSection =
-		doctorSpecialization || customInstructions || (memoryFacts && memoryFacts.length > 0)
-			? `\n\n=== ИНДИВИДУАЛЬНЫЙ КЛИНИЧЕСКИЙ ПРОФИЛЬ ВРАЧА И ПАМЯТЬ АССИСТЕНТА ===\nСпециализация: ${doctorSpecialization || "Стоматолог общей практики"}\n${customInstructions ? `Инструкции и стиль врача: ${customInstructions}\n` : ""}${memoryFacts && memoryFacts.length > 0 ? `Факты из долговременной памяти:\n${memoryFacts.map((f) => `• ${f}`).join("\n")}\n` : ""}`
+		doctorSpecialization || customInstructions || styleHintLine || (memoryFacts && memoryFacts.length > 0)
+			? `\n\n=== ИНДИВИДУАЛЬНЫЙ КЛИНИЧЕСКИЙ ПРОФИЛЬ ВРАЧА И ПАМЯТЬ АССИСТЕНТА ===\nСпециализация: ${doctorSpecialization || "Стоматолог общей практики"}\n${styleHintLine}${customInstructions ? `Инструкции и стиль врача: ${customInstructions}\n` : ""}${memoryFacts && memoryFacts.length > 0 ? `Факты из долговременной памяти:\n${memoryFacts.map((f) => `• ${f}`).join("\n")}\n` : ""}`
 			: "";
 
 	const staticPrefix = `Ты — Автономный Клинический Эксперт и Ассистент Врача-Стоматолога DENTE CRM (Solo Chairside Copilot).
@@ -352,6 +356,7 @@ export function buildAgentSystemPrompt(
 	messages?: AgentRouterChatMessage[],
 	trustLevel?: "confirm_all" | "balanced" | "autonomous" | undefined,
 	interactionMode: "agent" | "chat" = "agent",
+	doctorStylePrompt?: string | undefined,
 ): string {
 	return buildSplitAgentSystemPrompt(
 		runtimeMode,
@@ -366,5 +371,6 @@ export function buildAgentSystemPrompt(
 		messages,
 		trustLevel,
 		interactionMode,
+		doctorStylePrompt,
 	).fullPrompt;
 }

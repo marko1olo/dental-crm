@@ -26,6 +26,7 @@ import { copilotMessages, copilotSessions } from "../../db/schema/copilot.js";
 import { patients } from "../../db/schema/patients.js";
 import { addMessageToDb } from "../../ai/session/copilotMessageDb.js";
 import { getOrCreateSessionInDb } from "../../ai/session/copilotSessionDb.js";
+import { getDoctorStylePromptHintForHarness } from "../../ai/memory/doctorClinicalStyleService.js";
 import { ensureValidUuid, UUID_REGEX } from "../../ai/session/copilotSessionTypes.js";
 import { isPlainRecord, toPlainRecord } from "../../lib/safeHttpJson.js";
 import {
@@ -248,6 +249,7 @@ async function loadAgentChatContextFromDb(params: {
 	defaultShowTypingAnimation: boolean | undefined;
 	defaultRuntimeMode: AgentRuntimeMode | undefined;
 	defaultLocalDropzonePath: string | undefined;
+	doctorStylePrompt: string | undefined;
 }> {
 	const result: {
 		mergedMessages: AgentRouterChatMessage[];
@@ -271,6 +273,7 @@ async function loadAgentChatContextFromDb(params: {
 		defaultShowTypingAnimation: boolean | undefined;
 		defaultRuntimeMode: AgentRuntimeMode | undefined;
 		defaultLocalDropzonePath: string | undefined;
+		doctorStylePrompt: string | undefined;
 	} = {
 		mergedMessages: params.incomingMessages,
 		initialSummary: undefined,
@@ -293,6 +296,7 @@ async function loadAgentChatContextFromDb(params: {
 		defaultShowTypingAnimation: undefined,
 		defaultRuntimeMode: undefined,
 		defaultLocalDropzonePath: undefined,
+		doctorStylePrompt: undefined,
 	};
 
 	try {
@@ -399,6 +403,13 @@ async function loadAgentChatContextFromDb(params: {
 			}
 
 			result.defaultMemoryFacts = extractMemoryFactStrings(prefs.copilotMemoryFacts);
+			if (params.doctorId) {
+				result.doctorStylePrompt = await getDoctorStylePromptHintForHarness(
+					tx,
+					params.organizationId,
+					params.doctorId,
+				);
+			}
 
 			if (params.patientId && UUID_REGEX.test(params.patientId)) {
 				const [patientRow] = await tx
@@ -628,6 +639,8 @@ export async function registerAgentChatRoutes(
 						customInstructions: effectiveCustomInstructions,
 						memoryFacts: effectiveMemoryFacts,
 						doctorSpecialization: effectiveDoctorSpecialization,
+						doctorStylePrompt: hydratedContext.doctorStylePrompt,
+						autoApplyDraftClinicalSteps: (body.interactionMode ?? "agent") === "agent",
 						speedMode: effectiveSpeedMode,
 						activeTooth: body.activeTooth,
 						knownPiiNames,
@@ -743,6 +756,8 @@ export async function registerAgentChatRoutes(
 					customInstructions: effectiveCustomInstructions,
 					memoryFacts: effectiveMemoryFacts,
 					doctorSpecialization: effectiveDoctorSpecialization,
+					doctorStylePrompt: hydratedContext.doctorStylePrompt,
+					autoApplyDraftClinicalSteps: (body.interactionMode ?? "agent") === "agent",
 					speedMode: effectiveSpeedMode,
 					activeTooth: body.activeTooth,
 					knownPiiNames,
@@ -807,6 +822,7 @@ export async function registerAgentChatRoutes(
 
 				return reply.code(200).send({
 					...(targetSessionId ? { sessionId: targetSessionId } : {}),
+					...(result.undoBatchId ? { undoBatchId: result.undoBatchId } : {}),
 					text: result.text,
 					toolCalls: result.toolCalls,
 					iterations: result.iterations,

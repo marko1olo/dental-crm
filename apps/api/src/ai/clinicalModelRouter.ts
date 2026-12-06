@@ -19,19 +19,16 @@ import {
 	isRfOrLocalAiTarget,
 } from "./privacy/index.js";
 
-export const SOTA_SMART_CASCADE: readonly string[] = [
-	"gemini-3.6-flash",
-	"gemini-3.5-flash",
-	"gemini-3.8-flash",
-	"qwen/qwen3.6-27b",
-	"llama-3.3-70b-versatile",
-];
+import {
+	getActiveModelManifestV2,
+	SEED_MODEL_MANIFEST_V2,
+} from "./modelManifestV2.js";
 
-export const SOTA_FAST_CASCADE: readonly string[] = [
-	"gemini-3.5-flash-lite",
-	"gemini-3.1-flash-lite",
-	"llama-3.3-70b-versatile",
-];
+export const SOTA_SMART_CASCADE: readonly string[] =
+	SEED_MODEL_MANIFEST_V2.slots.clinical_reasoning.models;
+
+export const SOTA_FAST_CASCADE: readonly string[] =
+	SEED_MODEL_MANIFEST_V2.slots.chairside_fast.models;
 
 function resolveCascadeModel(
 	cascade: readonly string[],
@@ -270,9 +267,13 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 	const text = (lastUserMessage?.content || "").toLowerCase();
 
 	// Tier A: Multimodal Vision
+	const activeManifest = getActiveModelManifestV2();
 	const isVisionTask = VISION_KEYWORDS.some((kw) => text.includes(kw));
 	if (isVisionTask) {
-		const selected = resolveCascadeModel(SOTA_SMART_CASCADE, params.isModelBanned);
+		const selected = resolveCascadeModel(
+			activeManifest.slots.clinical_vision.models,
+			params.isModelBanned,
+		);
 		return {
 			model: selected.model,
 			tier: "clinical_vision",
@@ -289,7 +290,10 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 		speedMode === "deep_reasoning" || isClinicallyComplexQuery(text, messages);
 
 	if (isReasoningTask) {
-		const selected = resolveCascadeModel(SOTA_SMART_CASCADE, params.isModelBanned);
+		const selected = resolveCascadeModel(
+			activeManifest.slots.clinical_reasoning.models,
+			params.isModelBanned,
+		);
 		return {
 			model: selected.model,
 			tier: "clinical_reasoning",
@@ -302,7 +306,10 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 	}
 
 	// Tier C: Fast Chairside
-	const selected = resolveCascadeModel(SOTA_FAST_CASCADE, params.isModelBanned);
+	const selected = resolveCascadeModel(
+		activeManifest.slots.chairside_fast.models,
+		params.isModelBanned,
+	);
 	return {
 		model: selected.model,
 		tier: "chairside_fast",

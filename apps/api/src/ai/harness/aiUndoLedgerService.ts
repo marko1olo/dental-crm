@@ -1,0 +1,852 @@
+import { createHash } from "node:crypto";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import type {
+	AiUndoEntityType,
+	AiUndoItemOutcome,
+	AiUndoLedgerItemSummary,
+	AiUndoMode,
+	AiUndoResponse,
+} from "@dental/shared";
+import { patientInvoices, invoiceItems } from "../../db/schema/billingModules/billingInvoicesSchema.js";
+import { toothStateHistory, toothStates } from "../../db/schema/clinical/odontogramSchema.js";
+import { treatmentItems } from "../../db/schema/clinical/treatmentPlans/treatmentPlanItemsTable.js";
+import { visits } from "../../db/schema/clinical/visitsSchema.js";
+import { patientCtPlannings } from "../../db/schema/imaging.js";
+import { appointments } from "../../db/schema/schedule/appointmentsTable.js";
+import {
+	aiActionUndoLedger,
+	type AiUndoOperationKind,
+	type AiUndoStatus,
+} from "../../db/schema/v2v5ClinicalAiBrain.js";
+import type { TenantDb } from "../../db/rls.js";
+
+export class UndoConflictError extends Error {
+	readonly statusCode = 409;
+	readonly code: "UndoStateDiverged" | "VisitSignedLocked" | "InvoicePaymentLocked";
+	readonly details?: unknown;
+
+	constructor(
+		code: "UndoStateDiverged" | "VisitSignedLocked" | "InvoicePaymentLocked",
+		message: string,
+		details?: unknown,
+	) {
+		super(message);
+		this.name = "UndoConflictError";
+		this.code = code;
+		this.details = details;
+	}
+}
+
+export class UndoNotFoundError extends Error {
+	readonly statusCode = 404;
+	readonly code = "UndoBatchNotFound";
+
+	constructor(message: string) {
+		super(message);
+		this.name = "UndoBatchNotFoundError";
+	}
+}
+
+function stableSortValue(value: unknown): unknown {
+	if (value === null || value === undefined) {
+		return null;
+	}
+	if (value instanceof Date) {
+		return value.toISOString();
+	}
+	if (Array.isArray(value)) {
+		return value.map(stableSortValue);
+	}
+	if (typeof value === "object") {
+		const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) =>
+			a.localeCompare(b),
+		);
+		const normalized: Record<string, unknown> = {};
+		for (const [k, v] of entries) {
+			if (v !== undefined) {
+				normalized[k] = stableSortValue(v);
+			}
+		}
+		return normalized;
+	}
+	return value;
+}
+
+export function computeUndoSnapshotHash(snapshot: Record<string, unknown> | null): string {
+	const canonical = JSON.stringify(stableSortValue(snapshot ?? {}));
+	return createHash("sha256").update(canonical, "utf8").digest("hex");
+}
+
+export function projectToothStateSnapshot(
+	row: typeof toothStates.$inferSelect,
+): Record<string, unknown> {
+	return {
+		id: row.id,
+		patientId: row.patientId,
+		toothNumber: row.toothNumber,
+		state: row.state,
+		surfaces: row.surfaces ?? null,
+		notes: row.notes ?? null,
+		clinicalData: row.clinicalData ?? null,
+		canalMeasurements: row.canalMeasurements ?? null,
+	};
+}
+
+export function projectVisitSnapshot(
+	row: typeof visits.$inferSelect,
+): Record<string, unknown> {
+	return {
+		id: row.id,
+		status: row.status,
+		complaint: row.complaint ?? null,
+		anamnesis: row.anamnesis ?? null,
+		objectiveStatus: row.objectiveStatus ?? null,
+		diagnosis: row.diagnosis ?? null,
+		treatmentPlan: row.treatmentPlan ?? null,
+		doctorSummary: row.doctorSummary ?? null,
+		draftAutosave: row.draftAutosave ?? null,
+	};
+}
+
+export function projectTreatmentItemSnapshot(
+	row: typeof treatmentItems.$inferSelect,
+): Record<string, unknown> {
+	return {
+		id: row.id,
+		patientId: row.patientId,
+		visitId: row.visitId ?? null,
+		serviceId: row.serviceId ?? null,
+		toothCode: row.toothCode ?? null,
+		title: row.title,
+		quantity: row.quantity,
+		priceKopecks: row.priceKopecks,
+		unitPriceKopecks: row.unitPriceKopecks,
+		discountKopecks: row.discountKopecks,
+		status: row.status,
+		notes: row.notes ?? null,
+	};
+}
+
+export function projectPatientInvoiceSnapshot(
+	row: typeof patientInvoices.$inferSelect,
+): Record<string, unknown> {
+	return {
+		id: row.id,
+		patientId: row.patientId,
+		visitId: row.visitId ?? null,
+		totalPriceKopecks: row.totalPriceKopecks,
+		status: row.status,
+		paidAt: row.paidAt ? row.paidAt.toISOString() : null,
+	};
+}
+
+export function projectAppointmentSnapshot(
+	row: typeof appointments.$inferSelect,
+): Record<string, unknown> {
+	return {
+		id: row.id,
+		patientId: row.patientId ?? null,
+		doctorUserId: row.doctorUserId ?? null,
+		status: row.status,
+		startsAt: row.startsAt.toISOString(),
+		endsAt: row.endsAt.toISOString(),
+		reason: row.reason ?? null,
+		comment: row.comment ?? null,
+	};
+}
+
+export function projectCtPlanningSnapshot(
+	row: typeof patientCtPlannings.$inferSelect,
+): Record<string, unknown> {
+	return {
+		id: row.id,
+		patientId: row.patientId,
+		studyInstanceUid: row.studyInstanceUid,
+		implantPositions: row.implantPositions ?? null,
+		implantsJson: row.implantsJson,
+		planStatus: row.planStatus,
+		notes: row.notes ?? null,
+	};
+}
+
+export async function recordAiActionUndoEntry(
+	tx: TenantDb,
+	input: {
+		organizationId: string;
+		undoBatchId: string;
+		copilotSessionId?: string | null | undefined;
+		visitId?: string | null | undefined;
+		patientId?: string | null | undefined;
+		doctorId: string;
+		toolName: string;
+		actionSummaryRu: string;
+		entityType: AiUndoEntityType;
+		entityId: string;
+		operationKind: AiUndoOperationKind;
+		beforeSnapshot: Record<string, unknown> | null;
+		afterSnapshot: Record<string, unknown>;
+	},
+): Promise<string> {
+	const expectedAfterHash = computeUndoSnapshotHash(input.afterSnapshot);
+	const [inserted] = await tx
+		.insert(aiActionUndoLedger)
+		.values({
+			organizationId: input.organizationId,
+			undoBatchId: input.undoBatchId,
+			copilotSessionId: input.copilotSessionId ?? null,
+			visitId: input.visitId ?? null,
+			patientId: input.patientId ?? null,
+			doctorId: input.doctorId,
+			toolName: input.toolName,
+			actionSummaryRu: input.actionSummaryRu,
+			entityType: input.entityType,
+			entityId: input.entityId,
+			operationKind: input.operationKind,
+			beforeSnapshotJson: input.beforeSnapshot,
+			afterSnapshotJson: input.afterSnapshot,
+			expectedAfterHash,
+			status: "applied",
+		})
+		.returning({ id: aiActionUndoLedger.id });
+
+	if (!inserted) {
+		throw new Error("FAILED_TO_RECORD_AI_UNDO_LEDGER");
+	}
+	return inserted.id;
+}
+
+export async function listUndoItemsForBatch(
+	tx: TenantDb,
+	organizationId: string,
+	undoBatchId: string,
+): Promise<AiUndoLedgerItemSummary[]> {
+	const rows = await tx
+		.select()
+		.from(aiActionUndoLedger)
+		.where(
+			and(
+				eq(aiActionUndoLedger.organizationId, organizationId),
+				eq(aiActionUndoLedger.undoBatchId, undoBatchId),
+			),
+		)
+		.orderBy(desc(aiActionUndoLedger.createdAt))
+		.limit(200);
+
+	return rows.map((row) => ({
+		id: row.id,
+		undoBatchId: row.undoBatchId,
+		toolName: row.toolName,
+		actionSummaryRu: row.actionSummaryRu,
+		entityType: row.entityType,
+		entityId: row.entityId,
+		operationKind: row.operationKind,
+		status: row.status,
+		createdAt: row.createdAt.toISOString(),
+		revertedAt: row.revertedAt ? row.revertedAt.toISOString() : null,
+	}));
+}
+
+async function isVisitSignedLocked(
+	tx: TenantDb,
+	organizationId: string,
+	visitId: string | null | undefined,
+): Promise<boolean> {
+	if (!visitId) return false;
+	const rows = await tx
+		.select({ status: visits.status, signedAt: visits.signedAt })
+		.from(visits)
+		.where(and(eq(visits.organizationId, organizationId), eq(visits.id, visitId)))
+		.limit(1);
+	const row = rows[0];
+	return Boolean(row && (row.status === "signed" || row.signedAt !== null));
+}
+
+function asNullableString(val: unknown): string | null {
+	return typeof val === "string" ? val : null;
+}
+
+function asNumberOrDefault(val: unknown, fallback: number): number {
+	return typeof val === "number" && Number.isFinite(val) ? val : fallback;
+}
+
+async function applySingleLedgerItemUndo(
+	tx: TenantDb,
+	organizationId: string,
+	doctorId: string,
+	item: typeof aiActionUndoLedger.$inferSelect,
+	mode: AiUndoMode,
+): Promise<AiUndoItemOutcome> {
+	if (item.status === "reverted") {
+		return {
+			ledgerItemId: item.id,
+			entityType: item.entityType,
+			entityId: item.entityId,
+			status: "reverted",
+			messageRu: "Изменение уже было отменено ранее.",
+		};
+	}
+
+	if (await isVisitSignedLocked(tx, organizationId, item.visitId)) {
+		if (mode === "batch_strict") {
+			throw new UndoConflictError(
+				"VisitSignedLocked",
+				"Визит уже подписан — откат изменения невозможен.",
+				{ ledgerItemId: item.id, entityId: item.entityId },
+			);
+		}
+		await tx
+			.update(aiActionUndoLedger)
+			.set({ status: "locked_by_sign" })
+			.where(
+				and(
+					eq(aiActionUndoLedger.id, item.id),
+					eq(aiActionUndoLedger.organizationId, organizationId),
+				),
+			);
+		return {
+			ledgerItemId: item.id,
+			entityType: item.entityType,
+			entityId: item.entityId,
+			status: "locked_by_sign",
+			messageRu: "Визит подписан и заблокирован от автоматического отката.",
+		};
+	}
+
+	let currentSnapshot: Record<string, unknown> | null = null;
+	let paymentLocked = false;
+
+	switch (item.entityType) {
+		case "tooth_states": {
+			const rows = await tx
+				.select()
+				.from(toothStates)
+				.where(
+					and(
+						eq(toothStates.organizationId, organizationId),
+						eq(toothStates.id, item.entityId),
+					),
+				)
+				.orderBy(asc(toothStates.id))
+				.limit(1)
+				.for("update");
+			const row = rows[0];
+			if (row) {
+				currentSnapshot = projectToothStateSnapshot(row);
+			}
+			break;
+		}
+		case "visits": {
+			const rows = await tx
+				.select()
+				.from(visits)
+				.where(and(eq(visits.organizationId, organizationId), eq(visits.id, item.entityId)))
+				.orderBy(asc(visits.id))
+				.limit(1)
+				.for("update");
+			const row = rows[0];
+			if (row) {
+				if (row.status === "signed" || row.signedAt !== null) {
+					if (mode === "batch_strict") {
+						throw new UndoConflictError(
+							"VisitSignedLocked",
+							"Дневник визита подписан и заблокирован.",
+							{ ledgerItemId: item.id },
+						);
+					}
+					await tx
+						.update(aiActionUndoLedger)
+						.set({ status: "locked_by_sign" })
+						.where(
+							and(
+								eq(aiActionUndoLedger.id, item.id),
+								eq(aiActionUndoLedger.organizationId, organizationId),
+							),
+						);
+					return {
+						ledgerItemId: item.id,
+						entityType: item.entityType,
+						entityId: item.entityId,
+						status: "locked_by_sign",
+						messageRu: "Визит подписан — откат дневника заблокирован.",
+					};
+				}
+				currentSnapshot = projectVisitSnapshot(row);
+			}
+			break;
+		}
+		case "treatment_items": {
+			const rows = await tx
+				.select()
+				.from(treatmentItems)
+				.where(
+					and(
+						eq(treatmentItems.organizationId, organizationId),
+						eq(treatmentItems.id, item.entityId),
+					),
+				)
+				.orderBy(asc(treatmentItems.id))
+				.limit(1)
+				.for("update");
+			const row = rows[0];
+			if (row) {
+				if (row.invoiceId) {
+					const invRows = await tx
+						.select({ status: patientInvoices.status, paidAt: patientInvoices.paidAt })
+						.from(patientInvoices)
+						.where(
+							and(
+								eq(patientInvoices.organizationId, organizationId),
+								eq(patientInvoices.id, row.invoiceId),
+							),
+						)
+						.limit(1);
+					const inv = invRows[0];
+					if (inv && (inv.status === "paid" || inv.paidAt !== null)) {
+						paymentLocked = true;
+					}
+				}
+				currentSnapshot = projectTreatmentItemSnapshot(row);
+			}
+			break;
+		}
+		case "patient_invoices": {
+			const rows = await tx
+				.select()
+				.from(patientInvoices)
+				.where(
+					and(
+						eq(patientInvoices.organizationId, organizationId),
+						eq(patientInvoices.id, item.entityId),
+					),
+				)
+				.orderBy(asc(patientInvoices.id))
+				.limit(1)
+				.for("update");
+			const row = rows[0];
+			if (row) {
+				if (row.status === "paid" || row.paidAt !== null) {
+					paymentLocked = true;
+				}
+				currentSnapshot = projectPatientInvoiceSnapshot(row);
+			}
+			break;
+		}
+		case "appointments": {
+			const rows = await tx
+				.select()
+				.from(appointments)
+				.where(
+					and(
+						eq(appointments.organizationId, organizationId),
+						eq(appointments.id, item.entityId),
+					),
+				)
+				.orderBy(asc(appointments.id))
+				.limit(1)
+				.for("update");
+			const row = rows[0];
+			if (row) {
+				currentSnapshot = projectAppointmentSnapshot(row);
+			}
+			break;
+		}
+		case "patient_ct_plannings":
+		case "cbct_implant_plans": {
+			const rows = await tx
+				.select()
+				.from(patientCtPlannings)
+				.where(
+					and(
+						eq(patientCtPlannings.organizationId, organizationId),
+						eq(patientCtPlannings.id, item.entityId),
+					),
+				)
+				.orderBy(asc(patientCtPlannings.id))
+				.limit(1)
+				.for("update");
+			const row = rows[0];
+			if (row) {
+				currentSnapshot = projectCtPlanningSnapshot(row);
+			}
+			break;
+		}
+	}
+
+	if (paymentLocked) {
+		if (mode === "batch_strict") {
+			throw new UndoConflictError(
+				"InvoicePaymentLocked",
+				"Счёт уже оплачен — откат позиции невозможен.",
+				{ ledgerItemId: item.id, entityId: item.entityId },
+			);
+		}
+		await tx
+			.update(aiActionUndoLedger)
+			.set({ status: "locked_by_payment" })
+			.where(
+				and(
+					eq(aiActionUndoLedger.id, item.id),
+					eq(aiActionUndoLedger.organizationId, organizationId),
+				),
+			);
+		return {
+			ledgerItemId: item.id,
+			entityType: item.entityType,
+			entityId: item.entityId,
+			status: "locked_by_payment",
+			messageRu: "Позиция связана с оплаченным счётом и не может быть откатана.",
+		};
+	}
+
+	const currentHash = computeUndoSnapshotHash(currentSnapshot);
+	const stateMatches = currentSnapshot !== null && currentHash === item.expectedAfterHash;
+
+	if (!stateMatches) {
+		if (mode === "batch_strict") {
+			throw new UndoConflictError(
+				"UndoStateDiverged",
+				"Запись была изменена вручную после действия ассистента — откат остановлен.",
+				{
+					ledgerItemId: item.id,
+					entityType: item.entityType,
+					entityId: item.entityId,
+					expectedAfterHash: item.expectedAfterHash,
+					actualHash: currentHash,
+				},
+			);
+		}
+		await tx
+			.update(aiActionUndoLedger)
+			.set({ status: "skipped_manual_override" })
+			.where(
+				and(
+					eq(aiActionUndoLedger.id, item.id),
+					eq(aiActionUndoLedger.organizationId, organizationId),
+				),
+			);
+		return {
+			ledgerItemId: item.id,
+			entityType: item.entityType,
+			entityId: item.entityId,
+			status: "skipped_manual_override",
+			messageRu: "Пропущено: врач отредактировал запись вручную после действия ассистента.",
+		};
+	}
+
+	const before = item.beforeSnapshotJson;
+
+	switch (item.entityType) {
+		case "tooth_states": {
+			if (item.operationKind === "insert" || !before) {
+				const patientId = asNullableString(item.afterSnapshotJson.patientId);
+				const toothNumber = asNumberOrDefault(item.afterSnapshotJson.toothNumber, 0);
+				if (patientId && toothNumber > 0) {
+					await tx.insert(toothStateHistory).values({
+						organizationId,
+						patientId,
+						toothNumber,
+						previousState: asNullableString(item.afterSnapshotJson.state),
+						newState: "healthy",
+						previousSurfaces: item.afterSnapshotJson.surfaces ?? null,
+						newSurfaces: null,
+						reason: "Откат действия ассистента",
+						changedByUserId: doctorId,
+					});
+				}
+				await tx
+					.delete(toothStates)
+					.where(
+						and(
+							eq(toothStates.organizationId, organizationId),
+							eq(toothStates.id, item.entityId),
+						),
+					);
+			} else {
+				const prevState = asNullableString(before.state) ?? "healthy";
+				const prevNotes = asNullableString(before.notes);
+				const patientId = asNullableString(before.patientId);
+				const toothNumber = asNumberOrDefault(before.toothNumber, 0);
+				await tx
+					.update(toothStates)
+					.set({
+						state: prevState,
+						surfaces: before.surfaces ?? null,
+						notes: prevNotes,
+						clinicalData: before.clinicalData ?? null,
+						canalMeasurements: before.canalMeasurements ?? null,
+						updatedAt: new Date(),
+					})
+					.where(
+						and(
+							eq(toothStates.organizationId, organizationId),
+							eq(toothStates.id, item.entityId),
+						),
+					);
+				if (patientId && toothNumber > 0) {
+					await tx.insert(toothStateHistory).values({
+						organizationId,
+						patientId,
+						toothNumber,
+						previousState: asNullableString(item.afterSnapshotJson.state),
+						newState: prevState,
+						previousSurfaces: item.afterSnapshotJson.surfaces ?? null,
+						newSurfaces: before.surfaces ?? null,
+						reason: "Откат действия ассистента",
+						changedByUserId: doctorId,
+					});
+				}
+			}
+			break;
+		}
+		case "visits": {
+			if (before) {
+				await tx
+					.update(visits)
+					.set({
+						complaint: asNullableString(before.complaint),
+						anamnesis: asNullableString(before.anamnesis),
+						objectiveStatus: asNullableString(before.objectiveStatus),
+						diagnosis: asNullableString(before.diagnosis),
+						treatmentPlan: asNullableString(before.treatmentPlan),
+						doctorSummary: asNullableString(before.doctorSummary),
+						draftAutosave: before.draftAutosave ?? null,
+						updatedAt: new Date(),
+					})
+					.where(
+						and(eq(visits.organizationId, organizationId), eq(visits.id, item.entityId)),
+					);
+			}
+			break;
+		}
+		case "treatment_items": {
+			if (item.operationKind === "insert" || !before) {
+				await tx
+					.delete(treatmentItems)
+					.where(
+						and(
+							eq(treatmentItems.organizationId, organizationId),
+							eq(treatmentItems.id, item.entityId),
+						),
+					);
+			} else {
+				await tx
+					.update(treatmentItems)
+					.set({
+						toothCode: asNullableString(before.toothCode),
+						title: asNullableString(before.title) ?? "Услуга",
+						priceKopecks: asNumberOrDefault(before.priceKopecks, 0),
+						unitPriceKopecks: asNumberOrDefault(before.unitPriceKopecks, 0),
+						discountKopecks: asNumberOrDefault(before.discountKopecks, 0),
+						notes: asNullableString(before.notes),
+					})
+					.where(
+						and(
+							eq(treatmentItems.organizationId, organizationId),
+							eq(treatmentItems.id, item.entityId),
+						),
+					);
+			}
+			break;
+		}
+		case "patient_invoices": {
+			if (item.operationKind === "insert" || !before) {
+				await tx
+					.delete(invoiceItems)
+					.where(
+						and(
+							eq(invoiceItems.organizationId, organizationId),
+							eq(invoiceItems.invoiceId, item.entityId),
+						),
+					);
+				await tx
+					.delete(patientInvoices)
+					.where(
+						and(
+							eq(patientInvoices.organizationId, organizationId),
+							eq(patientInvoices.id, item.entityId),
+						),
+					);
+			}
+			break;
+		}
+		case "appointments": {
+			if (item.operationKind === "insert" || !before) {
+				await tx
+					.delete(appointments)
+					.where(
+						and(
+							eq(appointments.organizationId, organizationId),
+							eq(appointments.id, item.entityId),
+						),
+					);
+			} else {
+				await tx
+					.update(appointments)
+					.set({
+						reason: asNullableString(before.reason),
+						comment: asNullableString(before.comment),
+						updatedAt: new Date(),
+					})
+					.where(
+						and(
+							eq(appointments.organizationId, organizationId),
+							eq(appointments.id, item.entityId),
+						),
+					);
+			}
+			break;
+		}
+		case "patient_ct_plannings":
+		case "cbct_implant_plans": {
+			if (item.operationKind === "insert" || !before) {
+				await tx
+					.delete(patientCtPlannings)
+					.where(
+						and(
+							eq(patientCtPlannings.organizationId, organizationId),
+							eq(patientCtPlannings.id, item.entityId),
+						),
+					);
+			} else {
+				await tx
+					.update(patientCtPlannings)
+					.set({
+						implantPositions: before.implantPositions ?? null,
+						implantsJson: asNullableString(before.implantsJson) ?? "[]",
+						planStatus: asNullableString(before.planStatus) ?? "draft",
+						notes: asNullableString(before.notes),
+						updatedAt: new Date(),
+					})
+					.where(
+						and(
+							eq(patientCtPlannings.organizationId, organizationId),
+							eq(patientCtPlannings.id, item.entityId),
+						),
+					);
+			}
+			break;
+		}
+	}
+
+	const revertedAt = new Date();
+	await tx
+		.update(aiActionUndoLedger)
+		.set({
+			status: "reverted",
+			revertedAt,
+			revertedBy: doctorId,
+		})
+		.where(
+			and(
+				eq(aiActionUndoLedger.id, item.id),
+				eq(aiActionUndoLedger.organizationId, organizationId),
+			),
+		);
+
+	return {
+		ledgerItemId: item.id,
+		entityType: item.entityType,
+		entityId: item.entityId,
+		status: "reverted",
+		messageRu: "Изменение успешно отменено.",
+	};
+}
+
+export async function executeBatchUndo(
+	tx: TenantDb,
+	organizationId: string,
+	doctorId: string,
+	undoBatchId: string,
+	mode: AiUndoMode = "batch_safe",
+): Promise<AiUndoResponse> {
+	const rows = await tx
+		.select()
+		.from(aiActionUndoLedger)
+		.where(
+			and(
+				eq(aiActionUndoLedger.organizationId, organizationId),
+				eq(aiActionUndoLedger.undoBatchId, undoBatchId),
+				inArray(aiActionUndoLedger.status, ["applied", "reverted"]),
+			),
+		)
+		.orderBy(asc(aiActionUndoLedger.entityId), asc(aiActionUndoLedger.id))
+		.limit(200)
+		.for("update");
+
+	if (rows.length === 0) {
+		throw new UndoNotFoundError("Пакет отмены не найден в журнале действий ассистента.");
+	}
+
+	const outcomes: AiUndoItemOutcome[] = [];
+	let revertedCount = 0;
+	let skippedCount = 0;
+
+	for (const row of rows) {
+		const outcome = await applySingleLedgerItemUndo(
+			tx,
+			organizationId,
+			doctorId,
+			row,
+			mode,
+		);
+		outcomes.push(outcome);
+		if (outcome.status === "reverted") {
+			revertedCount += 1;
+		} else {
+			skippedCount += 1;
+		}
+	}
+
+	return {
+		undoBatchId,
+		mode,
+		revertedCount,
+		skippedCount,
+		items: outcomes,
+	};
+}
+
+export async function executeSingleItemUndo(
+	tx: TenantDb,
+	organizationId: string,
+	doctorId: string,
+	undoBatchId: string,
+	ledgerItemId: string,
+	mode: AiUndoMode = "batch_strict",
+): Promise<AiUndoResponse> {
+	const rows = await tx
+		.select()
+		.from(aiActionUndoLedger)
+		.where(
+			and(
+				eq(aiActionUndoLedger.organizationId, organizationId),
+				eq(aiActionUndoLedger.undoBatchId, undoBatchId),
+				eq(aiActionUndoLedger.id, ledgerItemId),
+			),
+		)
+		.orderBy(asc(aiActionUndoLedger.id))
+		.limit(1)
+		.for("update");
+
+	const row = rows[0];
+	if (!row) {
+		throw new UndoNotFoundError("Запись журнала отмены не найдена.");
+	}
+
+	const outcome = await applySingleLedgerItemUndo(
+		tx,
+		organizationId,
+		doctorId,
+		row,
+		mode,
+	);
+
+	const status: AiUndoStatus = outcome.status;
+	return {
+		undoBatchId,
+		mode,
+		revertedCount: status === "reverted" ? 1 : 0,
+		skippedCount: status === "reverted" ? 0 : 1,
+		items: [outcome],
+	};
+}

@@ -1,0 +1,497 @@
+import { and, eq } from "drizzle-orm";
+import {
+	DEFAULT_CLINICAL_CRITIC_DISCLAIMER_RU,
+	cbctImplantCriticRequestSchema,
+	implantCriticVerdictSchema,
+	type CbctImplantCriticRequest,
+	type CbctImplantCriticResponse,
+	type ImplantCriticRiskLevel,
+	type ImplantCriticVerdict,
+} from "@dental/shared";
+import {
+	imagingStudies,
+	radiologyAiFindings,
+} from "../../db/schema/imaging.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { createApiLogger } from "../../observability/logger.js";
+import { createChatCompletion } from "../agentRouterClient.js";
+import { resolveSealedAiGatewayRoute } from "../modelManifestV2.js";
+import {
+	assertAiPrivacyAllowsOutbound,
+	prepareAiOutboundGuard,
+	recordAiUsage,
+	resolveClinicAiPrivacyPolicy,
+	type AiPrivacyMode,
+} from "../privacy/index.js";
+import { extractJson, runCascade } from "../vision/visionCascadeClient.js";
+import { sanitizeVisionClinicalText } from "../vision/visionTypes.js";
+
+const logger = createApiLogger("cbctImplantCriticService");
+const CRITIC_TIMEOUT_MS = 18_000;
+
+export interface CbctCriticExternalCallInput {
+	readonly prompt: string;
+	readonly modality: CbctImplantCriticRequest["modality"];
+	readonly sliceCollageBase64?: string | undefined;
+	readonly sliceMimeType?: "image/png" | "image/jpeg" | "image/webp" | undefined;
+	readonly privacyMode: AiPrivacyMode;
+	readonly organizationId: string;
+}
+
+export interface CbctCriticExternalCallResult {
+	readonly rawJsonText: string;
+	readonly provider: string;
+	readonly model: string;
+	readonly promptTokens: number;
+	readonly completionTokens: number;
+	readonly isLocal: boolean;
+}
+
+export interface CbctImplantCriticDeps {
+	readonly externalCriticCall?:
+		| ((input: CbctCriticExternalCallInput) => Promise<CbctCriticExternalCallResult>)
+		| undefined;
+	readonly privacyModeOverride?: AiPrivacyMode | undefined;
+	readonly bypassOutboundGateForDi?: boolean | undefined;
+}
+
+export class CriticStudyNotFoundError extends Error {
+	readonly statusCode = 404;
+	constructor(message: string) {
+		super(message);
+		this.name = "CriticStudyNotFoundError";
+	}
+}
+
+export function buildDeterministicGeometricVerdict(
+	req: CbctImplantCriticRequest,
+	confidenceScore = 0.68,
+): ImplantCriticVerdict {
+	const cautionPoints: string[] = [];
+	let verdict: ImplantCriticRiskLevel = "safe_zone";
+
+	const canalDist = req.measuredDistanceToCanalMm ?? null;
+	const sinusDist = req.measuredSinusFloorMm ?? null;
+	const buccal = req.measuredBuccalPlateMm ?? null;
+	const lingual = req.measuredLingualPlateMm ?? null;
+
+	if (canalDist !== null && canalDist < 2.0) {
+		verdict = "critical_proximity";
+		cautionPoints.push(
+			`Расстояние до нижнечелюстного канала составляет ${canalDist.toFixed(1)} мм (меньше безопасного отступа 2.0 мм).`,
+		);
+	} else if (canalDist !== null && canalDist < 3.0) {
+		if (verdict === "safe_zone") verdict = "caution";
+		cautionPoints.push(
+			`Умеренная близость к каналу: ${canalDist.toFixed(1)} мм — требуется контроль глубины препарирования.`,
+		);
+	}
+
+	if (sinusDist !== null && sinusDist < 1.5) {
+		verdict = "critical_proximity";
+		cautionPoints.push(
+			`Дистанция до дна верхнечелюстной пазухи ${sinusDist.toFixed(1)} мм — оцените необходимость синус-лифтинга.`,
+		);
+	}
+
+	if (buccal !== null && buccal < 1.5) {
+		if (verdict === "safe_zone") verdict = "caution";
+		cautionPoints.push(
+			`Вестибулярная кортикальная пластинка истончена (${buccal.toFixed(1)} мм, рекомендуется ≥1.5 мм).`,
+		);
+	}
+
+	if (lingual !== null && lingual < 1.0) {
+		if (verdict === "safe_zone") verdict = "caution";
+		cautionPoints.push(
+			`Язычная/нёбная стенка составляет ${lingual.toFixed(1)} мм — повышена чувствительность к углу наклона.`,
+		);
+	}
+
+	const summaryRu =
+		verdict === "critical_proximity"
+			? `Зуб ${req.toothFdi}: выявлена зона повышенного анатомического риска по геометрии КЛКТ. Рекомендуется скорректировать позицию перед фиксацией плана.`
+			: verdict === "caution"
+				? `Зуб ${req.toothFdi}: планирование в допустимой зоне с учётом пограничной толщины костной ткани.`
+				: `Зуб ${req.toothFdi}: измеренные геометрические отступы соответствуют безопасной навигационной зоне.`;
+
+	const ghostCorrection =
+		verdict === "critical_proximity" || verdict === "caution"
+			? {
+					deltaMesioDistalMm: 0,
+					deltaBuccoLingualMm: buccal !== null && buccal < 1.5 ? -0.4 : 0,
+					deltaCoronoApicalMm: canalDist !== null && canalDist < 2.0 ? 1.5 : 0,
+					deltaTiltDeg: 0,
+					recommendedDiameterMm: req.implantDiameterMm ?? null,
+					recommendedLengthMm:
+						canalDist !== null && canalDist < 2.0 && req.implantLengthMm
+							? Math.max(6, Number((req.implantLengthMm - 1.5).toFixed(1)))
+							: (req.implantLengthMm ?? null),
+				}
+			: null;
+
+	return {
+		modality: req.modality,
+		toothFdi: req.toothFdi,
+		verdict,
+		minDistanceToCanalMm: canalDist,
+		buccalPlateThicknessMm: buccal,
+		lingualPlateThicknessMm: lingual,
+		sinusFloorDistanceMm: sinusDist,
+		estimatedHuMean: req.estimatedHuMean ?? null,
+		recommendedSleeveHeightMm: 4.0,
+		recommendedOffsetMm: 9.0,
+		detectedExtraCanalsCount: req.modality === "cbct_endo" ? 0 : null,
+		periapicalLesionMm: null,
+		sinusMembraneThickeningMm: null,
+		ghostCorrection,
+		summaryRu,
+		cautionPointsRu: cautionPoints,
+		confidenceScore,
+		isAdvisoryOnly: true,
+		clinicalDisclaimerRu: DEFAULT_CLINICAL_CRITIC_DISCLAIMER_RU,
+	};
+}
+
+function buildDeidentifiedCriticPrompt(
+	req: CbctImplantCriticRequest,
+	sanitizedQuestion?: string,
+): string {
+	const geometryLines = [
+		`Модальность разбора: ${req.modality}`,
+		`Зуб (FDI): ${req.toothFdi}`,
+		req.implantDiameterMm !== undefined ? `Диаметр имплантата: ${req.implantDiameterMm} мм` : null,
+		req.implantLengthMm !== undefined ? `Длина имплантата: ${req.implantLengthMm} мм` : null,
+		req.plannedTiltDeg !== undefined ? `Планируемый угол: ${req.plannedTiltDeg}°` : null,
+		req.measuredBoneWidthMm !== undefined ? `Ширина альвеолярного гребня: ${req.measuredBoneWidthMm} мм` : null,
+		req.measuredBoneHeightMm !== undefined ? `Высота кости: ${req.measuredBoneHeightMm} мм` : null,
+		req.measuredDistanceToCanalMm !== undefined ? `До нижнечелюстного канала: ${req.measuredDistanceToCanalMm} мм` : null,
+		req.measuredSinusFloorMm !== undefined ? `До дна пазухи: ${req.measuredSinusFloorMm} мм` : null,
+		req.measuredBuccalPlateMm !== undefined ? `Вестибулярная стенка: ${req.measuredBuccalPlateMm} мм` : null,
+		req.measuredLingualPlateMm !== undefined ? `Оральная стенка: ${req.measuredLingualPlateMm} мм` : null,
+		req.estimatedHuMean !== undefined ? `Средняя плотность (HU): ${req.estimatedHuMean}` : null,
+		sanitizedQuestion ? `Фокус вопроса врача: ${sanitizedQuestion}` : null,
+	]
+		.filter((v): v is string => v !== null)
+		.join("\n");
+
+	return [
+		"Ты — навигационный клинический критик КЛКТ для стоматолога-хирурга/эндодонтиста.",
+		"КРИТИЧЕСКОЕ ТРЕБОВАНИЕ: Никаких персональных данных, никаких медицинских предписаний от имени прибора, только справочная геометрическая оценка для врача.",
+		"Ответь СТРОГО валидным JSON без markdown-обёрток со структурой:",
+		"{",
+		'  "modality": "cbct_implant" | "cbct_endo" | "cbct_sinus_gbr",',
+		'  "toothFdi": string,',
+		'  "verdict": "safe_zone" | "caution" | "critical_proximity",',
+		'  "minDistanceToCanalMm": number | null,',
+		'  "buccalPlateThicknessMm": number | null,',
+		'  "lingualPlateThicknessMm": number | null,',
+		'  "sinusFloorDistanceMm": number | null,',
+		'  "estimatedHuMean": number | null,',
+		'  "recommendedSleeveHeightMm": number | null,',
+		'  "recommendedOffsetMm": number | null,',
+		'  "detectedExtraCanalsCount": number | null,',
+		'  "periapicalLesionMm": number | null,',
+		'  "sinusMembraneThickeningMm": number | null,',
+		'  "ghostCorrection": { "deltaMesioDistalMm": number, "deltaBuccoLingualMm": number, "deltaCoronoApicalMm": number, "deltaTiltDeg": number, "recommendedDiameterMm": number | null, "recommendedLengthMm": number | null } | null,',
+		'  "summaryRu": string (спокойный клинический русский без англицизмов и жаргона),',
+		'  "cautionPointsRu": string[],',
+		'  "confidenceScore": number (0..1),',
+		'  "isAdvisoryOnly": true,',
+		`  "clinicalDisclaimerRu": "${DEFAULT_CLINICAL_CRITIC_DISCLAIMER_RU}"`,
+		"}",
+		"",
+		"Обезличенные геометрические данные планирования:",
+		geometryLines,
+	].join("\n");
+}
+
+function sanitizeCriticVerdict(
+	raw: ImplantCriticVerdict,
+	req: CbctImplantCriticRequest,
+): ImplantCriticVerdict {
+	return {
+		...raw,
+		modality: req.modality,
+		toothFdi: req.toothFdi,
+		summaryRu: sanitizeVisionClinicalText(raw.summaryRu),
+		cautionPointsRu: raw.cautionPointsRu.map((p) => sanitizeVisionClinicalText(p)),
+		isAdvisoryOnly: true,
+		clinicalDisclaimerRu: DEFAULT_CLINICAL_CRITIC_DISCLAIMER_RU,
+	};
+}
+
+export async function runCbctImplantCritic(
+	input: {
+		organizationId: string;
+		doctorId: string;
+		request: CbctImplantCriticRequest;
+	},
+	deps?: CbctImplantCriticDeps,
+): Promise<CbctImplantCriticResponse> {
+	const startedAt = Date.now();
+	const parsedReq = cbctImplantCriticRequestSchema.parse(input.request);
+
+	// 1. Short READ ONLY TX: verify study ownership without loading patient PII
+	const studyMeta = await withTenantReadCtx(input.organizationId, async (tx) => {
+		const rows = await tx
+			.select({
+				id: imagingStudies.id,
+				patientId: imagingStudies.patientId,
+			})
+			.from(imagingStudies)
+			.where(
+				and(
+					eq(imagingStudies.organizationId, input.organizationId),
+					eq(imagingStudies.id, parsedReq.studyId),
+				),
+			)
+			.limit(1);
+		return rows[0] ?? null;
+	});
+
+	if (!studyMeta) {
+		throw new CriticStudyNotFoundError("Исследование КЛКТ не найдено в текущей клинике.");
+	}
+
+	const policy = await resolveClinicAiPrivacyPolicy(
+		input.organizationId,
+		deps?.privacyModeOverride,
+	);
+
+	if (policy.privacyMode === "disabled") {
+		const fallbackVerdict = buildDeterministicGeometricVerdict(parsedReq);
+		const savedFindingId = await withTenantWriteCtx(
+			input.organizationId,
+			async (tx) => {
+				const [inserted] = await tx
+					.insert(radiologyAiFindings)
+					.values({
+						organizationId: input.organizationId,
+						imagingStudyId: parsedReq.studyId,
+						patientId: parsedReq.patientId ?? studyMeta.patientId,
+						findingsJson: fallbackVerdict,
+						confidenceScore: fallbackVerdict.confidenceScore.toFixed(3),
+						source: "cbct_implant_critic",
+						criticModality: parsedReq.modality,
+						modelVersion: "deterministic_geometric_guard",
+						reviewedBy: null,
+						reviewedAt: null,
+					})
+					.returning({ id: radiologyAiFindings.id });
+				return inserted?.id ?? null;
+			},
+		);
+
+		return {
+			findingId: savedFindingId,
+			studyId: parsedReq.studyId,
+			privacyMode: "disabled",
+			degradedFallback: true,
+			degradedReasonRu:
+				"Внешняя оценка снимков отключена политикой приватности клиники — показана геометрическая проверка отступов.",
+			verdict: fallbackVerdict,
+		};
+	}
+
+	const routeDecision = resolveSealedAiGatewayRoute({
+		slot: "flagship_vision_critic",
+		privacyMode: policy.privacyMode,
+		routingMode: policy.routingMode,
+	});
+
+	const guard = await prepareAiOutboundGuard({
+		organizationId: input.organizationId,
+		userId: input.doctorId,
+		provider: routeDecision.provider,
+		model: routeDecision.model,
+		...(routeDecision.baseUrl !== undefined
+			? { baseUrl: routeDecision.baseUrl }
+			: {}),
+		feature: "vision_implant_critic",
+		...(deps?.privacyModeOverride !== undefined
+			? { privacyModeOverride: deps.privacyModeOverride }
+			: {}),
+		estimatedRequestedTokens: 1200,
+	});
+
+	const sanitizedQuestion = parsedReq.clinicalQuestion
+		? guard.session.sanitizeText(parsedReq.clinicalQuestion)
+		: undefined;
+	const prompt = buildDeidentifiedCriticPrompt(parsedReq, sanitizedQuestion);
+
+	let verdict: ImplantCriticVerdict | null = null;
+	let degradedFallback = false;
+	let degradedReasonRu: string | null = null;
+	let usedProvider = routeDecision.provider;
+	let usedModel = routeDecision.model;
+	let promptTokens = 0;
+	let completionTokens = 0;
+	let isLocal = false;
+
+	const effectivePrivacyMode = guard.policy.privacyMode;
+	const hasLocalOllama = Boolean(process.env.OLLAMA_BASE_URL?.trim());
+	const hasRfGatewayEnv = Boolean(process.env.DENTE_RF_AI_GATEWAY_URL?.trim());
+
+	if (
+		effectivePrivacyMode === "rf_only" &&
+		!hasLocalOllama &&
+		!hasRfGatewayEnv &&
+		!deps?.externalCriticCall
+	) {
+		degradedFallback = true;
+		degradedReasonRu =
+			"Включён локальный контур приватности без локальной модели — выполнен базовый расчёт безопасных отступов.";
+		verdict = buildDeterministicGeometricVerdict(parsedReq);
+	} else {
+		try {
+			let rawText = "";
+			if (deps?.externalCriticCall) {
+				if (!deps.bypassOutboundGateForDi) {
+					assertAiPrivacyAllowsOutbound(effectivePrivacyMode, usedProvider);
+				}
+				const diRes = await deps.externalCriticCall({
+					prompt,
+					modality: parsedReq.modality,
+					sliceCollageBase64: parsedReq.sliceCollageBase64,
+					sliceMimeType: parsedReq.sliceMimeType,
+					privacyMode: effectivePrivacyMode,
+					organizationId: input.organizationId,
+				});
+				rawText = diRes.rawJsonText;
+				usedProvider = diRes.provider;
+				usedModel = diRes.model;
+				promptTokens = diRes.promptTokens;
+				completionTokens = diRes.completionTokens;
+				isLocal = diRes.isLocal;
+			} else if (parsedReq.sliceCollageBase64) {
+				assertAiPrivacyAllowsOutbound(effectivePrivacyMode, usedProvider);
+				const dataUrl = parsedReq.sliceCollageBase64.startsWith("data:")
+					? parsedReq.sliceCollageBase64
+					: `data:${parsedReq.sliceMimeType ?? "image/png"};base64,${parsedReq.sliceCollageBase64}`;
+				const selectedModel = routeDecision.model || "gemini-3.6-flash";
+				const cascadeOut = await runCascade(
+					[
+						{
+							provider: "gemini",
+							model: selectedModel,
+						},
+					],
+					prompt,
+					dataUrl,
+					undefined,
+					20,
+				);
+				if (!cascadeOut) {
+					throw new Error("VISION_CASCADE_EMPTY");
+				}
+				rawText = cascadeOut.text;
+				usedProvider = "gemini";
+				usedModel = selectedModel;
+			} else {
+				assertAiPrivacyAllowsOutbound(
+					effectivePrivacyMode,
+					usedProvider,
+					routeDecision.baseUrl,
+				);
+				const completion = await createChatCompletion({
+					model: routeDecision.model || "gemini-3.6-flash",
+					...(routeDecision.baseUrl !== undefined
+						? { baseUrl: routeDecision.baseUrl }
+						: {}),
+					messages: [{ role: "user", content: prompt }],
+					temperature: 0.1,
+					max_tokens: 1400,
+					timeoutMs: CRITIC_TIMEOUT_MS,
+				});
+				rawText = completion.choices[0]?.message?.content ?? "";
+				promptTokens = completion.usage?.prompt_tokens ?? 0;
+				completionTokens = completion.usage?.completion_tokens ?? 0;
+			}
+
+			const parsedObj = extractJson(rawText);
+			const checked = implantCriticVerdictSchema.safeParse({
+				...parsedObj,
+				modality: parsedReq.modality,
+				toothFdi: parsedReq.toothFdi,
+				isAdvisoryOnly: true,
+				clinicalDisclaimerRu: DEFAULT_CLINICAL_CRITIC_DISCLAIMER_RU,
+			});
+
+			if (checked.success) {
+				verdict = sanitizeCriticVerdict(checked.data, parsedReq);
+			} else {
+				logger.warn(
+					{
+						studyId: parsedReq.studyId,
+						issues: checked.error.issues.slice(0, 3),
+					},
+					"cbct_implant_critic_zod_parse_failed",
+				);
+				degradedFallback = true;
+				degradedReasonRu =
+					"Модель вернула неполный формат ответа — показана базовая геометрическая оценка отступов.";
+				verdict = buildDeterministicGeometricVerdict(parsedReq, 0.55);
+			}
+		} catch (err: unknown) {
+			logger.warn(
+				{ err, studyId: parsedReq.studyId, modality: parsedReq.modality },
+				"cbct_implant_critic_fallback",
+			);
+			degradedFallback = true;
+			degradedReasonRu =
+				"Не удалось получить ответ навигационного разбора — применён резервный расчёт безопасных отступов.";
+			verdict = buildDeterministicGeometricVerdict(parsedReq, 0.58);
+		}
+	}
+
+	const finalVerdict = verdict ?? buildDeterministicGeometricVerdict(parsedReq);
+	const latencyMs = Math.max(1, Date.now() - startedAt);
+
+	await recordAiUsage({
+		organizationId: input.organizationId,
+		userId: input.doctorId,
+		provider: usedProvider,
+		model: usedModel,
+		feature: "vision_implant_critic",
+		privacyMode: effectivePrivacyMode,
+		isByok: guard.isByok,
+		promptTokens,
+		completionTokens,
+		latencyMs,
+		routingTier: isLocal ? "local_vision" : "vision_critic",
+		costBucket: "vision_implant_critic",
+		isLocal,
+		visitId: parsedReq.visitId ?? null,
+		reservationId: guard.quota.reservationId,
+	});
+
+	// 2. Short WRITE TX: persist advisory finding cleanly without deleting unrelated 2D findings
+	const savedFindingId = await withTenantWriteCtx(input.organizationId, async (tx) => {
+		const [inserted] = await tx
+			.insert(radiologyAiFindings)
+			.values({
+				organizationId: input.organizationId,
+				imagingStudyId: parsedReq.studyId,
+				patientId: parsedReq.patientId ?? studyMeta.patientId,
+				findingsJson: finalVerdict,
+				confidenceScore: finalVerdict.confidenceScore.toFixed(3),
+				source: "cbct_implant_critic",
+				criticModality: parsedReq.modality,
+				modelVersion: usedModel,
+				reviewedBy: null,
+				reviewedAt: null,
+			})
+			.returning({ id: radiologyAiFindings.id });
+		return inserted?.id ?? null;
+	});
+
+	return {
+		findingId: savedFindingId,
+		studyId: parsedReq.studyId,
+		privacyMode: effectivePrivacyMode,
+		degradedFallback,
+		degradedReasonRu,
+		verdict: finalVerdict,
+	};
+}

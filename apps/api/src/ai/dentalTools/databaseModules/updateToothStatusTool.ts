@@ -7,6 +7,10 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { toothStateHistory, toothStates } from "../../../db/schema.js";
 import { normalizeToothState } from "../../../routes/odontogram/types.js";
+import {
+	projectToothStateSnapshot,
+	recordAiActionUndoEntry,
+} from "../../harness/aiUndoLedgerService.js";
 import { type DentalToolContext, type DentalToolEntry, createOpenAIToolDefinition } from "../types.js";
 import { isValidFdiToothNumber, type ToolDbClient, withToolTenantDb } from "./dbTypes.js";
 
@@ -88,14 +92,19 @@ export async function handleUpdateToothStatus(args: UpdateToothStatusInput, cont
 			? (existingTooth.surfaces as string[])
 			: [];
 
+		let operationKind: "insert" | "update" = "update";
+		let beforeSnapshot: Record<string, unknown> | null = null;
+		let afterRow: typeof toothStates.$inferSelect | undefined;
+
 		if (existingTooth) {
+			beforeSnapshot = projectToothStateSnapshot(existingTooth);
 			// Анатомическая изоляция MODBL: если surfaces опущены, сохраняем существующие.
 			// При передаче новых — объединяем с существующими по стандарту MODBL (Мандат 27, 8ar/8as).
 			finalSurfaces = args.surfaces !== undefined
 				? Array.from(new Set([...existingSurfaces, ...args.surfaces]))
 				: (existingTooth.surfaces as string[] | null);
 
-			await tx
+			const [updatedRow] = await tx
 				.update(toothStates)
 				.set({
 					state: normalizedState,
@@ -103,19 +112,26 @@ export async function handleUpdateToothStatus(args: UpdateToothStatusInput, cont
 					notes: args.notes !== undefined ? args.notes : existingTooth.notes,
 					updatedAt: now,
 				})
-				.where(eq(toothStates.id, existingTooth.id));
+				.where(eq(toothStates.id, existingTooth.id))
+				.returning();
+			afterRow = updatedRow;
 		} else {
+			operationKind = "insert";
 			finalSurfaces = args.surfaces !== undefined ? args.surfaces : null;
-			await tx.insert(toothStates).values({
-				organizationId: orgId,
-				patientId,
-				toothNumber: tooth,
-				state: normalizedState,
-				surfaces: finalSurfaces,
-				notes: args.notes ?? null,
-				createdAt: now,
-				updatedAt: now,
-			});
+			const [insertedRow] = await tx
+				.insert(toothStates)
+				.values({
+					organizationId: orgId,
+					patientId,
+					toothNumber: tooth,
+					state: normalizedState,
+					surfaces: finalSurfaces,
+					notes: args.notes ?? null,
+					createdAt: now,
+					updatedAt: now,
+				})
+				.returning();
+			afterRow = insertedRow;
 		}
 
 		// Аудит в историю зуба (ACID транзакция с toothStates)
@@ -131,6 +147,25 @@ export async function handleUpdateToothStatus(args: UpdateToothStatusInput, cont
 			reason: args.notes ?? "Обновление через клинический ИИ-ассистент",
 			changedAt: now,
 		});
+
+		const effectiveDoctorId = context.doctorId || context.userId;
+		if (context.undoBatchId && effectiveDoctorId && afterRow && !context.db) {
+			await recordAiActionUndoEntry(tx, {
+				organizationId: orgId,
+				undoBatchId: context.undoBatchId,
+				copilotSessionId: context.copilotSessionId ?? null,
+				visitId: context.activeVisitId ?? null,
+				patientId,
+				doctorId: effectiveDoctorId,
+				toolName: "update_tooth_status",
+				actionSummaryRu: `Зуб ${tooth}: статус «${normalizedState}»`,
+				entityType: "tooth_states",
+				entityId: afterRow.id,
+				operationKind,
+				beforeSnapshot,
+				afterSnapshot: projectToothStateSnapshot(afterRow),
+			});
+		}
 	}
 
 	await withToolTenantDb(context, mutateToothInDb);

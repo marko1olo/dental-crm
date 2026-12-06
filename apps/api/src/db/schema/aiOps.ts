@@ -12,9 +12,20 @@ import {
 	uuid,
 } from "drizzle-orm/pg-core";
 import { organizations, users } from "./auth.js";
+import { visits } from "./clinical/visitsSchema.js";
 import { patients } from "./patients.js";
 
 export type AiUsagePrivacyMode = "disabled" | "rf_only" | "anonymized_cloud";
+
+export type AiUsageCostBucket =
+	| "clinical_copilot"
+	| "ambient_scribe"
+	| "vision_critic"
+	| "voice_stt"
+	| "chairside_clinical"
+	| "configurator_manual"
+	| "scheduled_automation"
+	| "vision_implant_critic";
 
 export const aiUsageLedger = pgTable(
 	"ai_usage_ledger",
@@ -42,6 +53,17 @@ export const aiUsageLedger = pgTable(
 		})
 			.notNull()
 			.default(0),
+		cachedPromptTokens: integer("cached_prompt_tokens").notNull().default(0),
+		latencyMs: integer("latency_ms").notNull().default(0),
+		routingTier: text("routing_tier").notNull().default("chairside_fast"),
+		costBucket: text("cost_bucket")
+			.$type<AiUsageCostBucket>()
+			.notNull()
+			.default("clinical_copilot"),
+		isLocal: boolean("is_local").notNull().default(false),
+		visitId: uuid("visit_id").references(() => visits.id, {
+			onDelete: "set null",
+		}),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),

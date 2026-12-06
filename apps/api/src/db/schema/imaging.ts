@@ -519,6 +519,18 @@ export const patientCtPlannings = pgTable(
 );
 
 // Clinical AI findings & dental radiograph automated pathology analysis
+export type RadiologyFindingSource =
+	| "local_onnx"
+	| "vlm_cloud"
+	| "vlm_local_ollama"
+	| "cbct_implant_critic";
+
+export type RadiologyCriticModality =
+	| "radiograph_2d"
+	| "cbct_implant"
+	| "cbct_endo"
+	| "cbct_sinus_gbr";
+
 export const radiologyAiFindings = pgTable(
 	"radiology_ai_findings",
 	{
@@ -530,6 +542,13 @@ export const radiologyAiFindings = pgTable(
 		patientId: uuid("patient_id"),
 		findingsJson: jsonb("findings_json"),
 		confidenceScore: numeric("confidence_score", { precision: 4, scale: 3 }),
+		source: text("source")
+			.$type<RadiologyFindingSource>()
+			.notNull()
+			.default("vlm_cloud"),
+		criticModality: text("critic_modality").$type<RadiologyCriticModality | null>(),
+		modelVersion: text("model_version"),
+		modelSha256: text("model_sha256"),
 		reviewedBy: uuid("reviewed_by"),
 		reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
 		createdAt: timestamp("created_at", { withTimezone: true })
