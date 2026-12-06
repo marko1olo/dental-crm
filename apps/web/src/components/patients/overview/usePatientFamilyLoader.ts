@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { getErrorStatus, isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { logger } from "../../../utils/logger";
@@ -8,6 +9,35 @@ import type { FamilyGroupData } from "../familyWidget/familyWidgetTypes";
 export interface PatientFamilyAppLogic {
 	auth?: {
 		denteClinicalReadHeaders: () => HeadersInit;
+	};
+}
+
+function parseFamilyGroupData(raw: unknown): FamilyGroupData | null {
+	const data = unwrapApiEnvelope(raw);
+	if (!isPlainRecord(data) || typeof data.id !== "string" || typeof data.name !== "string") {
+		return null;
+	}
+	const rawMembers = Array.isArray(data.members) ? data.members : [];
+	const members: FamilyGroupData["members"] = [];
+	for (const entry of rawMembers) {
+		if (!isPlainRecord(entry)) continue;
+		members.push({
+			...(typeof entry.id === "string" ? { id: entry.id } : {}),
+			...(typeof entry.patientId === "string" ? { patientId: entry.patientId } : {}),
+			...(typeof entry.fullName === "string" ? { fullName: entry.fullName } : {}),
+			...(typeof entry.patientName === "string" ? { patientName: entry.patientName } : {}),
+			...(typeof entry.phone === "string" || entry.phone === null ? { phone: entry.phone } : {}),
+			...(typeof entry.role === "string" ? { role: entry.role } : {}),
+			...(typeof entry.individualBalanceRub === "number" ? { individualBalanceRub: entry.individualBalanceRub } : {}),
+		});
+	}
+	return {
+		id: data.id,
+		name: data.name,
+		...(typeof data.balance === "number" || typeof data.balance === "string" ? { balance: data.balance } : {}),
+		...(typeof data.sharedBalanceRub === "number" ? { sharedBalanceRub: data.sharedBalanceRub } : {}),
+		...(typeof data.headPatientId === "string" || data.headPatientId === null ? { headPatientId: data.headPatientId } : {}),
+		members,
 	};
 }
 
@@ -37,17 +67,13 @@ export function usePatientFamilyLoader(
 						raw = await res.json();
 					} catch (err: unknown) {
 						logger.error(err);
-						const status = typeof err === "object" && err !== null && "status" in err && typeof (err as { status?: unknown }).status === "number"
-							? (err as { status: number }).status
-							: null;
+						const status = getErrorStatus(err);
 						showToast(actionFailureToast("Ошибка чтения ответа", status), "error");
 						setFamilyData(null);
 						setFamilyLoadFailure({ status: res.status });
 						return;
 					}
-					const data = raw && typeof raw === "object" && "data" in raw ? (raw as { data?: unknown }).data : raw;
-					const family =
-						data && typeof data === "object" && "id" in data ? (data as FamilyGroupData) : null;
+					const family = parseFamilyGroupData(raw);
 					setFamilyData(family);
 					setFamilyLoadFailure(null);
 					return;
@@ -57,9 +83,7 @@ export function usePatientFamilyLoader(
 			})
 			.catch((err: unknown) => {
 				logger.error(err);
-				const status = typeof err === "object" && err !== null && "status" in err && typeof (err as { status?: unknown }).status === "number"
-					? (err as { status: number }).status
-					: null;
+				const status = getErrorStatus(err);
 				showToast(actionFailureToast("Ошибка загрузки семьи", status), "error");
 				if (selectedPatientIdRef.current !== requestedPatientId) return;
 				setFamilyData(null);

@@ -165,8 +165,8 @@ export function formatFdiToothPlainRussian(toothFdi: string): {
 		};
 	}
 
-	const quad = parseInt(clean[0]!, 10);
-	const pos = parseInt(clean[1]!, 10);
+	const quad = Number.parseInt(clean.charAt(0), 10);
+	const pos = Number.parseInt(clean.charAt(1), 10);
 
 	let quadRu = "";
 	if (quad === 1) quadRu = "верхний правый";

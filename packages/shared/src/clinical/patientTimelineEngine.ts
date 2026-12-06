@@ -59,11 +59,10 @@ export const TIMELINE_CATEGORY_LABELS_RU: Record<TimelineCategory, string> = {
 /**
  * Type guard to verify whether a string is a valid TimelineCategory.
  */
+const CLINICAL_TIMELINE_CATEGORY_SET: ReadonlySet<string> = new Set(CLINICAL_TIMELINE_CATEGORIES);
+
 export function isTimelineCategory(category: unknown): category is TimelineCategory {
-	return (
-		typeof category === "string" &&
-		(CLINICAL_TIMELINE_CATEGORIES as readonly string[]).includes(category)
-	);
+	return typeof category === "string" && CLINICAL_TIMELINE_CATEGORY_SET.has(category);
 }
 
 export const TIMELINE_EVENT_TYPES = [

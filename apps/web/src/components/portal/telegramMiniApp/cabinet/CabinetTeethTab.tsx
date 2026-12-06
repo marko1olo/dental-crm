@@ -29,7 +29,7 @@ export const CabinetTeethTab: React.FC<CabinetTeethTabProps> = memo(({
 			</div>
 
 			<TelegramInteractiveToothPicker
-				selectedComplaints={toothComplaints as ToothComplaint[]}
+				selectedComplaints={toothComplaints}
 				onSaveComplaint={onSaveToothComplaint}
 				onRemoveComplaint={onRemoveToothComplaint}
 				onProceedToBooking={onProceedToBooking}

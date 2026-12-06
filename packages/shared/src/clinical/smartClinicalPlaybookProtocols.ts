@@ -29,28 +29,31 @@ export function formatPlaybookForm043A4Protocol(
 	const divider = "=".repeat(78);
 	const subDivider = "-".repeat(78);
 
-	// Normalize input to determine type
-	let type: "morning_briefing" | "pre_appointment" | "cancellation_gap" = "morning_briefing";
-	let data: unknown = input;
-
-	if ("type" in input && typeof input.type === "string" && "data" in input) {
-		type = input.type as typeof type;
-		data = input.data;
-	} else if ("doctorId" in input && "appointments" in input) {
-		type = "morning_briefing";
-		data = input;
-	} else if ("patient" in input && "financialSummary" in input) {
-		type = "pre_appointment";
-		data = input;
-	} else if ("slot" in input && "candidates" in input) {
-		type = "cancellation_gap";
-		data = input;
+	if ("type" in input && "data" in input) {
+		if (input.type === "morning_briefing") {
+			return formatMorningBriefingProtocol(input.data, org, divider, subDivider);
+		}
+		if (input.type === "pre_appointment") {
+			return formatPreAppointmentProtocol(input.data, org, divider, subDivider);
+		}
+		return formatCancellationGapProtocol(input.data, org, divider, subDivider);
 	}
+	if ("doctorId" in input && "appointments" in input) {
+		return formatMorningBriefingProtocol(input, org, divider, subDivider);
+	}
+	if ("patient" in input && "financialSummary" in input) {
+		return formatPreAppointmentProtocol(input, org, divider, subDivider);
+	}
+	return formatCancellationGapProtocol(input, org, divider, subDivider);
+}
 
-	// 1. Morning Briefing Protocol
-	if (type === "morning_briefing") {
-		const b = data as DoctorMorningBriefing;
-		const lines: string[] = [];
+function formatMorningBriefingProtocol(
+	b: DoctorMorningBriefing,
+	org: string,
+	divider: string,
+	subDivider: string,
+): string {
+	const lines: string[] = [];
 		lines.push(divider);
 		lines.push("МИНИСТЕРСТВО ЗДРАВООХРАНЕНИЯ РОССИЙСКОЙ ФЕДЕРАЦИИ");
 		lines.push("МЕДИЦИНСКАЯ ДОКУМЕНТАЦИЯ: ФОРМА N 043/У (АМБУЛАТОРНЫЙ СТОМАТОЛОГИЧЕСКИЙ ПРИЕМ)");
@@ -126,12 +129,15 @@ export function formatPlaybookForm043A4Protocol(
 		lines.push(divider);
 
 		return lines.join("\n");
-	}
+}
 
-	// 2. Pre-Appointment Summary Protocol
-	if (type === "pre_appointment") {
-		const p = data as PreAppointmentSummary;
-		const lines: string[] = [];
+function formatPreAppointmentProtocol(
+	p: PreAppointmentSummary,
+	org: string,
+	divider: string,
+	subDivider: string,
+): string {
+	const lines: string[] = [];
 		lines.push(divider);
 		lines.push("МИНИСТЕРСТВО ЗДРАВООХРАНЕНИЯ РОССИЙСКОЙ ФЕДЕРАЦИИ");
 		lines.push("МЕДИЦИНСКАЯ КАРТА СТОМАТОЛОГИЧЕСКОГО БОЛЬНОГО (ФОРМА N 043/У)");
@@ -194,10 +200,14 @@ export function formatPlaybookForm043A4Protocol(
 		lines.push(divider);
 
 		return lines.join("\n");
-	}
+}
 
-	// 3. Cancellation Gap Recovery Protocol
-	const g = data as CancellationGapRecovery;
+function formatCancellationGapProtocol(
+	g: CancellationGapRecovery,
+	org: string,
+	divider: string,
+	subDivider: string,
+): string {
 	const lines: string[] = [];
 	lines.push(divider);
 	lines.push("МИНИСТЕРСТВО ЗДРАВООХРАНЕНИЯ РОССИЙСКОЙ ФЕДЕРАЦИИ");

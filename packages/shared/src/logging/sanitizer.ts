@@ -104,13 +104,25 @@ export function sanitizeString(value: string): string {
  * Рекурсивно санитизирует любые структуры данных (объекты, массивы, примитивы, ошибки, Map, Set).
  * Защищен от циклических ссылок, глубокой рекурсии, выбрасывающих геттеров и несериализуемых типов (BigInt).
  */
-export function sanitizePayload<T>(
-	payload: T,
+export function sanitizePayload(
+	payload: Record<string, unknown>,
+	maxDepth?: number,
+	seen?: WeakSet<object>,
+	isParentSensitive?: boolean,
+): Record<string, unknown>;
+export function sanitizePayload(
+	payload: unknown,
+	maxDepth?: number,
+	seen?: WeakSet<object>,
+	isParentSensitive?: boolean,
+): unknown;
+export function sanitizePayload(
+	payload: unknown,
 	maxDepth = 6,
 	seen: WeakSet<object> = new WeakSet(),
 	isParentSensitive = false,
-): T {
-	return sanitizePayloadInternal(payload, maxDepth, seen, isParentSensitive) as T;
+): unknown {
+	return sanitizePayloadInternal(payload, maxDepth, seen, isParentSensitive);
 }
 
 function sanitizePayloadInternal(
@@ -149,7 +161,7 @@ function sanitizePayloadInternal(
 	}
 
 	if (typeof payload === "function") {
-		return `[Function: ${(payload as Function).name || "anonymous"}]`;
+		return `[Function: ${payload.name || "anonymous"}]`;
 	}
 
 	if (typeof payload !== "object") {
@@ -162,7 +174,7 @@ function sanitizePayloadInternal(
 			return `[Binary Data: ${payload.byteLength} bytes]`;
 		}
 		if (ArrayBuffer.isView(payload)) {
-			return `[Binary Data: ${(payload as ArrayBufferView).byteLength} bytes]`;
+			return `[Binary Data: ${payload.byteLength} bytes]`;
 		}
 	}
 
@@ -185,11 +197,11 @@ function sanitizePayloadInternal(
 	}
 
 	// Check circular reference
-	if (seen.has(payload as object)) {
+	if (seen.has(payload)) {
 		return "[CIRCULAR_REFERENCE]";
 	}
 
-	seen.add(payload as object);
+	seen.add(payload);
 
 	// Handle Error instances
 	if (payload instanceof Error) {
@@ -205,7 +217,8 @@ function sanitizePayloadInternal(
 			try {
 				const val: unknown = Reflect.get(payload, key);
 				errRecord[key] = sanitizePayloadInternal(val, maxDepth - 1, seen, isSensitiveKey(key));
-			} catch {
+			} catch (err: unknown) {
+				console.warn("[logging/sanitizer] Unreadable error property:", key, err);
 				errRecord[key] = "[UNREADABLE_PROPERTY]";
 			}
 		}
@@ -244,9 +257,9 @@ function sanitizePayloadInternal(
 		let value: unknown;
 		try {
 			value = Reflect.get(payload, key);
-		} catch (err) {
+		} catch (err: unknown) {
+			console.warn("[logging/sanitizer] Unreadable object property:", key, err);
 			result[key] = "[UNREADABLE_PROPERTY]";
-			void err;
 			continue;
 		}
 

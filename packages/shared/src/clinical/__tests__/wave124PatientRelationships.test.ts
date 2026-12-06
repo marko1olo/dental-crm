@@ -401,7 +401,8 @@ describe("Wave 124: Patient Relationships & Kinship Graph Engine", () => {
 			assert.equal(resChild.requiresRepresentative, true);
 			assert.equal(resChild.authorizedSigners.length, 0);
 
-			const resAdult = resolveAuthorizedSigners(30, null as unknown as PatientRelationship[]);
+			// @ts-expect-error testing runtime immunity to null relationships array
+			const resAdult = resolveAuthorizedSigners(30, null);
 			assert.equal(resAdult.requiresRepresentative, false);
 			assert.equal(resAdult.defaultSignerName, "Пациент (самостоятельно)");
 		});
@@ -467,7 +468,8 @@ describe("Wave 124: Patient Relationships & Kinship Graph Engine", () => {
 
 		it("returns empty array for invalid or empty inputs", () => {
 			assert.deepEqual(resolveFamilyPayers([]), []);
-			assert.deepEqual(resolveFamilyPayers(null as unknown as PatientRelationship[]), []);
+			// @ts-expect-error testing runtime immunity to null relationships array
+			assert.deepEqual(resolveFamilyPayers(null), []);
 			assert.deepEqual(resolveEmergencyContacts([]), []);
 		});
 	});

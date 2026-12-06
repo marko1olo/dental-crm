@@ -16,6 +16,20 @@ import { ALL_PERIO_TEETH, calculateClinicalAttachmentLevel } from "@dental/share
 import { showToast } from "../GlobalToast";
 import type { SiteKey } from "./perioCatalogData";
 
+function toSiteKey(raw: string): SiteKey | null {
+	if (
+		raw === "distoBuccal" ||
+		raw === "midBuccal" ||
+		raw === "mesioBuccal" ||
+		raw === "distoLingual" ||
+		raw === "midLingual" ||
+		raw === "mesioLingual"
+	) {
+		return raw;
+	}
+	return null;
+}
+
 export interface UsePerioKeyboardNavigationOptions {
 	readonly isOpen: boolean;
 	readonly selectedToothNum: number;
@@ -60,10 +74,12 @@ export function usePerioKeyboardNavigation({
 			const currIdx = probingSequence.findIndex((s) => s.toothNumber === selectedToothNum && s.siteKey === selectedSiteKey);
 			if (currIdx >= 0 && currIdx < probingSequence.length - 1) {
 				const nextStep = probingSequence[currIdx + 1];
-				if (nextStep) { setSelectedToothNum(nextStep.toothNumber); setSelectedSiteKey(nextStep.siteKey as SiteKey); }
+				const nextSite = nextStep ? toSiteKey(nextStep.siteKey) : null;
+				if (nextStep && nextSite) { setSelectedToothNum(nextStep.toothNumber); setSelectedSiteKey(nextSite); }
 			} else if (currIdx === probingSequence.length - 1) {
 				const firstStep = probingSequence[0];
-				if (firstStep) { setSelectedToothNum(firstStep.toothNumber); setSelectedSiteKey(firstStep.siteKey as SiteKey); }
+				const firstSite = firstStep ? toSiteKey(firstStep.siteKey) : null;
+				if (firstStep && firstSite) { setSelectedToothNum(firstStep.toothNumber); setSelectedSiteKey(firstSite); }
 				showToast("✓ Полный анатомический цикл зондирования завершён", "success");
 			}
 		}
@@ -112,11 +128,12 @@ export function usePerioKeyboardNavigation({
 		const currIdx = probingSequence.findIndex((s) => s.toothNumber === selectedToothNum && s.siteKey === selectedSiteKey);
 		const targetIdx = direction === "next" ? (currIdx >= 0 && currIdx < probingSequence.length - 1 ? currIdx + 1 : 0) : (currIdx > 0 ? currIdx - 1 : probingSequence.length - 1);
 		const step = probingSequence[targetIdx];
-		if (step) { setSelectedToothNum(step.toothNumber); setSelectedSiteKey(step.siteKey as SiteKey); }
+		const targetSite = step ? toSiteKey(step.siteKey) : null;
+		if (step && targetSite) { setSelectedToothNum(step.toothNumber); setSelectedSiteKey(targetSite); }
 	}, [selectedToothNum, selectedSiteKey, probingSequence, setSelectedToothNum, setSelectedSiteKey]);
 
 	const handleNavigateTooth = useCallback((direction: "next" | "prev") => {
-		const perioTeeth = ALL_PERIO_TEETH as readonly number[];
+		const perioTeeth: readonly number[] = ALL_PERIO_TEETH;
 		const tIdx = perioTeeth.indexOf(selectedToothNum);
 		const target = direction === "next" ? (tIdx >= 0 && tIdx < perioTeeth.length - 1 ? perioTeeth[tIdx + 1] : perioTeeth[0]) : (tIdx > 0 ? perioTeeth[tIdx - 1] : perioTeeth[perioTeeth.length - 1]);
 		if (target !== undefined) setSelectedToothNum(target);
@@ -130,7 +147,7 @@ export function usePerioKeyboardNavigation({
 	useEffect(() => {
 		if (!isOpen) return;
 		const handleKeyDown = (e: KeyboardEvent) => {
-			const tag = (e.target as HTMLElement)?.tagName;
+			const tag = e.target instanceof HTMLElement ? e.target.tagName : undefined;
 			if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
 			if (isSelectedToothMissing && ((e.key >= "0" && e.key <= "9") || e.code === "Space" || e.key === " ")) {

@@ -23,16 +23,119 @@ import type {
 } from "../../../treatment-plans/types";
 import type { AnyTreatmentPlanItem } from "../../plansList/treatmentPlansListTypes";
 import { isDemoShowcaseMode } from "../../../../lib/demoMode";
+import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import { getDenteAuthHeaders } from "../../../../lib/denteRequestHeaders";
 import {
 	type TierCategory,
 	type TreatmentTierOption,
 	type PatientTreatmentPlanDto,
+	type PatientTreatmentPlanItemDto,
+	type PatientTreatmentPlanStageDto,
 	DEMO_CANONICAL_TREATMENT_PLAN,
 	EMPTY_PLANS,
 	EMPTY_ITEMS,
 } from "./treatmentPlansTabConstants";
 import type { PatientGeneralInfo } from "../PatientGeneralInfoTab";
+
+function readItemStr(item: object, key: string): string | undefined {
+	const v = Reflect.get(item, key);
+	return typeof v === "string" && v ? v : undefined;
+}
+
+function readItemNum(item: object, key: string): number | undefined {
+	const v = Reflect.get(item, key);
+	return typeof v === "number" && !Number.isNaN(v) ? v : undefined;
+}
+
+function parseTierPrices(raw: unknown): TreatmentPlanItem["tierPrices"] {
+	if (!isPlainRecord(raw)) return undefined;
+	const result: Record<string, number | undefined> = {};
+	for (const [k, v] of Object.entries(raw)) {
+		if (typeof v === "number") result[k] = v;
+	}
+	return result;
+}
+
+function parsePlanStageDto(raw: unknown): PatientTreatmentPlanStageDto | null {
+	if (!isPlainRecord(raw) || typeof raw.stageOrder !== "number" || typeof raw.stageName !== "string") {
+		return null;
+	}
+	return {
+		stageOrder: raw.stageOrder,
+		stageName: raw.stageName,
+		...(typeof raw.id === "string" ? { id: raw.id } : {}),
+		...(typeof raw.completionPercentage === "number" ? { completionPercentage: raw.completionPercentage } : {}),
+	};
+}
+
+function parsePlanItemDto(raw: unknown): PatientTreatmentPlanItemDto | null {
+	if (!isPlainRecord(raw) || typeof raw.id !== "string") return null;
+	const tierPrices = parseTierPrices(raw.tierPrices);
+	return {
+		id: raw.id,
+		...(typeof raw.toothNumber === "number" || raw.toothNumber === null ? { toothNumber: raw.toothNumber } : {}),
+		...(typeof raw.priceId === "string" ? { priceId: raw.priceId } : {}),
+		...(typeof raw.name === "string" ? { name: raw.name } : {}),
+		...(typeof raw.quantity === "number" ? { quantity: raw.quantity } : {}),
+		...(typeof raw.price === "number" ? { price: raw.price } : {}),
+		...(typeof raw.discount === "number" ? { discount: raw.discount } : {}),
+		...(typeof raw.phase === "number" ? { phase: raw.phase } : {}),
+		...(typeof raw.status === "string" ? { status: raw.status } : {}),
+		...(typeof raw.isCompleted === "boolean" ? { isCompleted: raw.isCompleted } : {}),
+		...(typeof raw.doctorName === "string" || raw.doctorName === null ? { doctorName: raw.doctorName } : {}),
+		...(typeof raw.doctorSpecialty === "string" || raw.doctorSpecialty === null
+			? { doctorSpecialty: raw.doctorSpecialty }
+			: {}),
+		...(tierPrices !== undefined ? { tierPrices } : {}),
+	};
+}
+
+function parsePatientTreatmentPlanDto(raw: unknown): PatientTreatmentPlanDto | null {
+	if (
+		!isPlainRecord(raw) ||
+		typeof raw.id !== "string" ||
+		typeof raw.patientId !== "string" ||
+		typeof raw.name !== "string" ||
+		typeof raw.status !== "string" ||
+		typeof raw.totalPrice !== "number" ||
+		typeof raw.createdAt !== "string"
+	) {
+		return null;
+	}
+	const stages = Array.isArray(raw.stages)
+		? raw.stages.map(parsePlanStageDto).filter((s): s is PatientTreatmentPlanStageDto => s !== null)
+		: undefined;
+	const items = Array.isArray(raw.items)
+		? raw.items.map(parsePlanItemDto).filter((i): i is PatientTreatmentPlanItemDto => i !== null)
+		: undefined;
+	return {
+		id: raw.id,
+		patientId: raw.patientId,
+		name: raw.name,
+		status: raw.status,
+		totalPrice: raw.totalPrice,
+		createdAt: raw.createdAt,
+		...(typeof raw.updatedAt === "string" ? { updatedAt: raw.updatedAt } : {}),
+		...(stages !== undefined ? { stages } : {}),
+		...(items !== undefined ? { items } : {}),
+		...(typeof raw.isAlternative === "boolean" ? { isAlternative: raw.isAlternative } : {}),
+		...(typeof raw.alternativeTier === "string" || raw.alternativeTier === null
+			? { alternativeTier: raw.alternativeTier }
+			: {}),
+		...(typeof raw.alternativeStatus === "string" ? { alternativeStatus: raw.alternativeStatus } : {}),
+	};
+}
+
+function parseFetchedPlansResponse(data: unknown): PatientTreatmentPlanDto[] {
+	const list = isPlainRecord(data) && Array.isArray(data.plans)
+		? data.plans
+		: Array.isArray(data)
+			? data
+			: [];
+	return list
+		.map(parsePatientTreatmentPlanDto)
+		.filter((p): p is PatientTreatmentPlanDto => p !== null);
+}
 
 export interface UseTreatmentPlansHydrationParams {
 	patient?: PatientGeneralInfo | null | undefined;
@@ -99,11 +202,9 @@ export function useTreatmentPlansHydration(params: UseTreatmentPlansHydrationPar
 				}
 				return res.json();
 			})
-			.then((data: { success?: boolean; plans?: PatientTreatmentPlanDto[] } | PatientTreatmentPlanDto[]) => {
+			.then((data: unknown) => {
 				if (!isMounted) return;
-				const fetchedPlans: PatientTreatmentPlanDto[] = Array.isArray((data as { plans?: PatientTreatmentPlanDto[] })?.plans)
-					? (data as { plans: PatientTreatmentPlanDto[] }).plans
-					: (Array.isArray(data) ? data : []);
+				const fetchedPlans = parseFetchedPlansResponse(data);
 				if (fetchedPlans.length > 0) {
 					setLoadedPlans(fetchedPlans);
 					setSelectedPlanId((prev) => {
@@ -144,48 +245,53 @@ export function useTreatmentPlansHydration(params: UseTreatmentPlansHydrationPar
 	const effectiveItems: TreatmentPlanItem[] = useMemo(() => {
 		if (propItems && propItems.length > 0) {
 			return propItems.map((it, idx) => {
-				const raw = it as Record<string, unknown>;
-				const unitPrice = typeof raw.unitPriceRub === "number"
-					? raw.unitPriceRub
-					: (typeof raw.priceRub === "number"
-						? raw.priceRub
-						: (typeof raw.snapshotUnitPriceRub === "number" ? raw.snapshotUnitPriceRub : 0));
-				const discount = typeof raw.discountRub === "number" ? raw.discountRub : 0;
-				const quantity = typeof raw.quantity === "number" && raw.quantity > 0 ? raw.quantity : 1;
-				const name = (typeof raw.name === "string" && raw.name)
-					|| (typeof raw.snapshotServiceName === "string" && raw.snapshotServiceName)
-					|| "Услуга плана лечения";
-				const category = (typeof raw.category === "string" && raw.category)
-					|| (typeof raw.snapshotServiceCategory === "string" && raw.snapshotServiceCategory)
-					|| "Терапия";
-				const code804n = (typeof raw.code804n === "string" ? raw.code804n : undefined)
-					|| (typeof raw.snapshotCode804n === "string" ? raw.snapshotCode804n : undefined);
-				const serviceCode = (typeof raw.serviceCode === "string" && raw.serviceCode)
-					|| (typeof raw.serviceId === "string" ? raw.serviceId : raw.id)
-					|| "SRV-ITEM";
+				const unitPrice =
+					readItemNum(it, "unitPriceRub") ??
+					readItemNum(it, "priceRub") ??
+					readItemNum(it, "snapshotUnitPriceRub") ??
+					0;
+				const discount = readItemNum(it, "discountRub") ?? 0;
+				const rawQty = readItemNum(it, "quantity");
+				const quantity = rawQty !== undefined && rawQty > 0 ? rawQty : 1;
+				const name =
+					readItemStr(it, "name") ??
+					readItemStr(it, "snapshotServiceName") ??
+					"Услуга плана лечения";
+				const category =
+					readItemStr(it, "category") ??
+					readItemStr(it, "snapshotServiceCategory") ??
+					"Терапия";
+				const code804n =
+					readItemStr(it, "code804n") ?? readItemStr(it, "snapshotCode804n");
+				const serviceCode =
+					readItemStr(it, "serviceCode") ??
+					readItemStr(it, "serviceId") ??
+					readItemStr(it, "id") ??
+					"SRV-ITEM";
 
-				const parsedTierPrices: TreatmentPlanItem["tierPrices"] =
-					"tierPrices" in raw && raw.tierPrices && typeof raw.tierPrices === "object"
-						? (raw.tierPrices as TreatmentPlanItem["tierPrices"])
-						: undefined;
+				const parsedTierPrices = parseTierPrices(Reflect.get(it, "tierPrices"));
+				const rawStageKind = readItemStr(it, "stageKind") ?? "stage_1_therapy";
+				const rawStageNumber = readItemNum(it, "stageNumber") ?? 1;
+				const rawStatus = readItemStr(it, "status") ?? "proposed";
+				const isCompleted = Reflect.get(it, "isCompleted") === true || rawStatus === "completed";
 
 				const itemRecord: TreatmentPlanItem = {
-					id: typeof raw.id === "string" ? raw.id : `item-${idx}`,
-					toothNumber: typeof raw.toothNumber === "number" && !Number.isNaN(raw.toothNumber) ? raw.toothNumber : undefined,
+					id: readItemStr(it, "id") ?? `item-${idx}`,
+					toothNumber: readItemNum(it, "toothNumber"),
 					code804n,
 					serviceCode: String(serviceCode),
 					name,
 					category,
-					stageKind: (raw.stageKind as TreatmentPlanItem["stageKind"]) || "stage_1_therapy",
-					stageNumber: typeof raw.stageNumber === "number" ? raw.stageNumber : 1,
+					stageKind: rawStageKind,
+					stageNumber: rawStageNumber,
 					priceRub: unitPrice,
 					unitPriceRub: unitPrice,
 					discountRub: discount,
 					quantity,
-					isCompleted: raw.isCompleted === true || raw.status === "completed",
-					status: (raw.status as TreatmentPlanItem["status"]) || "proposed",
-					doctorName: typeof raw.doctorName === "string" ? raw.doctorName : null,
-					doctorSpecialty: typeof raw.doctorSpecialty === "string" ? raw.doctorSpecialty : null,
+					isCompleted,
+					status: rawStatus,
+					doctorName: readItemStr(it, "doctorName") ?? null,
+					doctorSpecialty: readItemStr(it, "doctorSpecialty") ?? null,
 					...(parsedTierPrices ? { tierPrices: parsedTierPrices } : {}),
 				};
 				return itemRecord;
@@ -210,7 +316,7 @@ export function useTreatmentPlansHydration(params: UseTreatmentPlansHydrationPar
 				name: it.name || "Услуга плана лечения",
 				category: it.phase === 2 ? "Хирургия" : it.phase === 3 ? "Ортопедия" : "Терапия",
 				stageKind: it.phase === 2 ? "stage_2_surgery" : it.phase === 3 ? "stage_3_orthopedics" : "stage_1_therapy",
-				stageNumber: (it.phase as 1 | 2 | 3) || 1,
+				stageNumber: it.phase === 1 || it.phase === 2 || it.phase === 3 ? it.phase : 1,
 				priceRub: unitPrice,
 				unitPriceRub: unitPrice,
 				discountRub: discount,
@@ -365,19 +471,23 @@ export function useTreatmentPlansHydration(params: UseTreatmentPlansHydrationPar
 			return buildCanonical3TierPlans(planStages);
 		}
 		if (propTiers && propTiers.length > 0) {
-			return propTiers.map((t) => ({
-				tierId: (t.id === "economy" || t.id === "premium" ? t.id : "optimum") as TreatmentPlanTierId,
-				title: t.title,
-				subtitle: t.tagline,
-				badge: t.badgeText || "",
-				isRecommended: Boolean(t.isRecommended),
-				totalRub: t.totalRub,
-				totalKopecks: rublesToKopecks(t.totalRub),
-				amountKopecks: BigInt(rublesToKopecks(t.totalRub)),
-				warrantyYears: typeof t.warrantyYears === "number" ? t.warrantyYears : 1,
-				keyAdvantages: [],
-				stages: [],
-			}));
+			return propTiers.map((t) => {
+				const tierId: TreatmentPlanTierId =
+					t.id === "economy" || t.id === "premium" ? t.id : "optimum";
+				return {
+					tierId,
+					title: t.title,
+					subtitle: t.tagline,
+					badge: t.badgeText || "",
+					isRecommended: Boolean(t.isRecommended),
+					totalRub: t.totalRub,
+					totalKopecks: rublesToKopecks(t.totalRub),
+					amountKopecks: BigInt(rublesToKopecks(t.totalRub)),
+					warrantyYears: typeof t.warrantyYears === "number" ? t.warrantyYears : 1,
+					keyAdvantages: [],
+					stages: [],
+				};
+			});
 		}
 		return [];
 	}, [planStages, propTiers]);

@@ -8,12 +8,65 @@ import { PatientPassportAddressStep } from "../patientCreation/PatientPassportAd
 import type { UsePatientCreationFormResult } from "../patientCreation/usePatientCreationTypes";
 import { PatientSafetyBanner } from "../tabs/generalInfo/PatientSafetyBanner";
 
-const mockCreationForm = {
+const mockCreationForm: UsePatientCreationFormResult = {
+	fieldRequirements: {
+		requirePhone: true,
+		requireBirthDate: false,
+		requireSnils: false,
+		requireIdentityDocument: false,
+		requireAdvertisingSource: false,
+	},
+	advertisingSource: "",
+	setAdvertisingSource: () => {},
+	showDocFields: false,
+	setShowDocFields: () => {},
+	isEmergencyOrPrimary: false,
+	setIsEmergencyOrPrimary: () => {},
+	isSomaticNorm: true,
+	setIsSomaticNorm: () => {},
+	isMinorUnder14: false,
+	isChild: false,
+	isChildManual: false,
+	setIsChildManual: () => {},
+	parentRole: "",
+	setParentRole: () => {},
+	parentName: "",
+	setParentName: () => {},
+	parentPhone: "",
+	setParentPhone: () => {},
+	nameInputRef: { current: null },
+	potentialDuplicates: [],
+	duplicateConflict: null,
+	validationResult: { isValid: true, missingRequiredFields: [], missingRequiredLabels: [], fieldErrors: {} },
+	patientCreateReady: true,
+	patientCreateGuidance: null,
+	quickActionReady: true,
+	handlePrintBlankContract: () => {},
 	handleCreate: async () => {},
 	handleCreateAndBook: async () => {},
 	handleCreateAndOpenVisit: async () => {},
+	handleCreateAsNewDuplicate: async () => {},
+	handleQuickCreateKeyDown: () => {},
+	handleToggleAnonymous: () => {},
+	newPatientName: "",
+	setNewPatientName: () => {},
+	newPatientPhone: "",
+	setNewPatientPhone: () => {},
+	effectivePhone: "",
+	effectiveBirthDate: "",
+	setNewPatientBirthDate: () => {},
 	isPatientCreating: false,
-} as unknown as UsePatientCreationFormResult;
+	setSelectedPatientId: () => {},
+	patientAdministrativeProfileDraft: {
+		snils: "",
+		insurancePolicyNumber: "",
+		identityDocument: "",
+		registrationAddress: "",
+		isAnonymous: false,
+		anonymousCode: "",
+	},
+	setPatientAdministrativeProfileDraft: () => {},
+};
 
 describe("Red Team Inquisitor: Patient Registry & Somatic Autonomy", () => {
 	it("1. PatientPassportAddressStep renders semantic <details> with exact accordion title", () => {

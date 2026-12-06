@@ -4,6 +4,7 @@
  */
 
 import { useCallback, useState } from "react";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { TOOTH_COMPLAINT_CATALOG } from "./toothComplaintCatalog.js";
 import type {
 	ToothComplaint,
@@ -27,8 +28,8 @@ export function useTelegramToothPicker(
 	const triggerHaptic = useCallback((style: "light" | "medium" | "heavy" = "light") => {
 		try {
 			window.Telegram?.WebApp?.HapticFeedback?.impactOccurred?.(style);
-		} catch {
-			// Ignore outside of Telegram WebApp
+		} catch (err) {
+			clientLogger.warn("[useTelegramToothPicker] HapticFeedback unavailable:", err);
 		}
 	}, []);
 

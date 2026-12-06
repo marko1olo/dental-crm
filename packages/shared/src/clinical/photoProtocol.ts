@@ -21,6 +21,11 @@ import { z } from "zod";
 export const MEDIA_KINDS = ["document", "photo", "xray", "scan", "video"] as const;
 export const mediaKindSchema = z.enum(MEDIA_KINDS);
 export type MediaKind = z.infer<typeof mediaKindSchema>;
+const MEDIA_KIND_SET: ReadonlySet<string> = new Set(MEDIA_KINDS);
+
+function isMediaKind(value: string): value is MediaKind {
+	return MEDIA_KIND_SET.has(value);
+}
 
 export const MEDIA_KIND_LABELS_RU: Record<MediaKind, string> = {
 	document: "Медицинский документ",
@@ -39,6 +44,11 @@ export const MEDIA_CATEGORIES = [
 ] as const;
 export const mediaCategorySchema = z.enum(MEDIA_CATEGORIES);
 export type MediaCategory = z.infer<typeof mediaCategorySchema>;
+const MEDIA_CATEGORY_SET: ReadonlySet<string> = new Set(MEDIA_CATEGORIES);
+
+function isMediaCategory(value: string): value is MediaCategory {
+	return MEDIA_CATEGORY_SET.has(value);
+}
 
 export const MEDIA_CATEGORY_LABELS_RU: Record<MediaCategory, string> = {
 	intraoral: "Внутриротовые снимки",
@@ -258,7 +268,7 @@ export function validateMediaClassification(
 	mediaCategory?: string | null,
 	mediaSubtype?: string | null,
 ): MediaClassificationValidationResult {
-	if (!MEDIA_KINDS.includes(mediaKind as MediaKind)) {
+	if (!isMediaKind(mediaKind)) {
 		return {
 			valid: false,
 			error: `Недопустимый media_kind «${mediaKind}». Разрешены: ${MEDIA_KINDS.join(", ")}`,
@@ -299,13 +309,13 @@ export function validateMediaClassification(
 				error: "Используйте media_kind='xray' для рентгенограмм, а не photo+category=xray",
 			};
 		}
-		if (!MEDIA_CATEGORIES.includes(mediaCategory as MediaCategory)) {
+		if (!isMediaCategory(mediaCategory)) {
 			return {
 				valid: false,
 				error: `Недопустимая media_category «${mediaCategory}». Разрешены: ${MEDIA_CATEGORIES.join(", ")}`,
 			};
 		}
-		resolvedCategory = mediaCategory as MediaCategory;
+		resolvedCategory = mediaCategory;
 	}
 
 	if (mediaSubtype != null && mediaSubtype !== "") {
@@ -339,7 +349,7 @@ export function assertValidMediaClassification(
  * Checks if a subtype belongs to a given category.
  */
 export function isMediaSubtypeValid(category: MediaCategory, subtype: string): boolean {
-	const allowed = MEDIA_SUBTYPES[category] as readonly string[] | undefined;
+	const allowed: readonly string[] | undefined = MEDIA_SUBTYPES[category];
 	return !!allowed && allowed.includes(subtype);
 }
 
@@ -347,7 +357,7 @@ export function isMediaSubtypeValid(category: MediaCategory, subtype: string): b
  * Returns available subtypes for category with Russian labels.
  */
 export function getAvailableSubtypes(category: MediaCategory): Array<{ id: string; labelRu: string }> {
-	const list = MEDIA_SUBTYPES[category] as readonly string[] | undefined;
+	const list: readonly string[] | undefined = MEDIA_SUBTYPES[category];
 	if (!list) return [];
 	return list.map((id) => ({
 		id,
@@ -383,13 +393,13 @@ export function pairPhotos<T extends MinimalPhotoItem>(
 			...photoBefore,
 			paired_document_id: photoAfter.id,
 			paired_photo_id: photoAfter.id,
-			stage: (photoBefore.stage as PhotoStage) || "before",
+			stage: photoBefore.stage || "before",
 		},
 		after: {
 			...photoAfter,
 			paired_document_id: photoBefore.id,
 			paired_photo_id: photoBefore.id,
-			stage: (photoAfter.stage as PhotoStage) || "after",
+			stage: photoAfter.stage || "after",
 		},
 	};
 }
@@ -464,7 +474,9 @@ export function filterPairedPhotos<T extends MinimalPhotoItem>(
 		const projectionLabelRu =
 			(before.media_subtype && MEDIA_SUBTYPE_LABELS_RU[before.media_subtype]) ||
 			(after.media_subtype && MEDIA_SUBTYPE_LABELS_RU[after.media_subtype]) ||
-			(before.media_category && MEDIA_CATEGORY_LABELS_RU[before.media_category as MediaCategory]) ||
+			(before.media_category && isMediaCategory(before.media_category)
+				? MEDIA_CATEGORY_LABELS_RU[before.media_category]
+				: undefined) ||
 			"Клиническая проекция";
 
 		results.push({

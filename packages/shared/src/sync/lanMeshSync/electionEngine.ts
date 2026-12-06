@@ -33,33 +33,36 @@ export function electMasterNode<T extends PeerElectionCandidate>(
 	// 1. Filter nodes designated as 'master'
 	const masters = activeCandidates.filter((c) => c.role === "master");
 	if (masters.length > 0) {
-		return masters.sort((a, b) => {
+		const sortedMasters = masters.sort((a, b) => {
 			const schemaA = normalizeSchemaVersion(a.schemaVersion);
 			const schemaB = normalizeSchemaVersion(b.schemaVersion);
 			if (schemaA !== schemaB) return schemaB - schemaA; // Highest schema first
 			return a.nodeId.localeCompare(b.nodeId); // Deterministic tie-break
-		})[0]!;
+		});
+		return sortedMasters[0] ?? null;
 	}
 
 	// 2. Filter nodes designated as 'admin'
 	const admins = activeCandidates.filter((c) => c.role === "admin");
 	if (admins.length > 0) {
-		return admins.sort((a, b) => {
+		const sortedAdmins = admins.sort((a, b) => {
 			const schemaA = normalizeSchemaVersion(a.schemaVersion);
 			const schemaB = normalizeSchemaVersion(b.schemaVersion);
 			if (schemaA !== schemaB) return schemaB - schemaA;
 			return a.nodeId.localeCompare(b.nodeId);
-		})[0]!;
+		});
+		return sortedAdmins[0] ?? null;
 	}
 
 	// 3. Dynamic consensus failover: all active satellites participate
 	if (options.allowTemporaryConsensus) {
-		return activeCandidates.sort((a, b) => {
+		const sortedActive = activeCandidates.sort((a, b) => {
 			const schemaA = normalizeSchemaVersion(a.schemaVersion);
 			const schemaB = normalizeSchemaVersion(b.schemaVersion);
 			if (schemaA !== schemaB) return schemaB - schemaA;
 			return a.nodeId.localeCompare(b.nodeId);
-		})[0]!;
+		});
+		return sortedActive[0] ?? null;
 	}
 
 	// 4. If no master or admin server is online and consensus failover not enabled, return null (satellites buffer offline)

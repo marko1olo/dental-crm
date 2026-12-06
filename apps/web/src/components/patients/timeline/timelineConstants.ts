@@ -1,4 +1,5 @@
 import type { CommunicationChannel, CommunicationStatus } from "@dental/shared";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { formatShortDate, formatTime } from "../../../utils/dateTimeUtils";
 import type { PatientCommunicationEntry, PatientCommunicationLogResponse, StatusTone } from "./timelineTypes";
 
@@ -67,9 +68,53 @@ export function countFromServer(value: unknown): number {
 	return Number.isFinite(parsed) ? Math.max(0, Math.trunc(parsed)) : 0;
 }
 
+function isCommunicationChannel(value: unknown): value is CommunicationChannel {
+	return typeof value === "string" && value in INBOUND_TITLES;
+}
+
+function isCommunicationStatus(value: unknown): value is CommunicationStatus {
+	return typeof value === "string" && value in STATUS_VIEW;
+}
+
 export function asLog(payload: unknown): PatientCommunicationLogResponse | null {
-	if (!payload || typeof payload !== "object") return null;
-	const candidate = payload as Partial<PatientCommunicationLogResponse>;
-	if (!Array.isArray(candidate.entries)) return null;
-	return candidate as PatientCommunicationLogResponse;
+	if (!isPlainRecord(payload) || !Array.isArray(payload.entries)) return null;
+	const entries: PatientCommunicationEntry[] = [];
+	for (const raw of payload.entries) {
+		if (!isPlainRecord(raw)) continue;
+		if (
+			typeof raw.id !== "string" ||
+			!isCommunicationChannel(raw.channel) ||
+			(raw.direction !== "inbound" && raw.direction !== "outbound") ||
+			!isCommunicationStatus(raw.status) ||
+			typeof raw.message !== "string" ||
+			typeof raw.createdAt !== "string"
+		) {
+			continue;
+		}
+		entries.push({
+			id: raw.id,
+			channel: raw.channel,
+			direction: raw.direction,
+			status: raw.status,
+			message: raw.message,
+			actorName: typeof raw.actorName === "string" ? raw.actorName : null,
+			createdAt: raw.createdAt,
+			...(typeof raw.recordingUrl === "string" || raw.recordingUrl === null
+				? { recordingUrl: raw.recordingUrl }
+				: {}),
+			...(typeof raw.durationSeconds === "number" || raw.durationSeconds === null
+				? { durationSeconds: raw.durationSeconds }
+				: {}),
+		});
+	}
+	return {
+		entries,
+		totalEvents: countFromServer(payload.totalEvents),
+		shownEvents: countFromServer(payload.shownEvents),
+		truncated: Boolean(payload.truncated),
+		needsCallCount: countFromServer(payload.needsCallCount),
+		lastNeedsCallAt: typeof payload.lastNeedsCallAt === "string" ? payload.lastNeedsCallAt : null,
+		firstEventAt: typeof payload.firstEventAt === "string" ? payload.firstEventAt : null,
+		lastEventAt: typeof payload.lastEventAt === "string" ? payload.lastEventAt : null,
+	};
 }

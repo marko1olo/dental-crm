@@ -35,17 +35,19 @@ export function getMdlpInfoForAnesthesiaDrug(drugKey: AnesthesiaDrugKey): Dental
 	return DENTAL_ANESTHETICS_CATALOG.find((d) => d.id === mdlpId) ?? null;
 }
 
+const ANESTHESIA_DRUG_BY_ID: ReadonlyMap<string, AnesthesiaDrugSpec> = new Map(
+	Object.entries(ANESTHESIA_DRUG_CATALOG),
+);
+
 export function getClinicalDrugForMdlpGtin(gtin: string): AnesthesiaDrugSpec | null {
 	const normalizedGtin = gtin.trim();
 	const mdlpDrug = DENTAL_ANESTHETICS_CATALOG.find((d) => d.gtinMatches.includes(normalizedGtin));
 	if (!mdlpDrug?.clinicalDrugId) return null;
-	const drugId = mdlpDrug.clinicalDrugId as AnestheticDrugId;
-	return ANESTHESIA_DRUG_CATALOG[drugId] ?? null;
+	return ANESTHESIA_DRUG_BY_ID.get(mdlpDrug.clinicalDrugId) ?? null;
 }
 
 export function getClinicalSpecForMdlp(mdlpId: string): AnesthesiaDrugSpec | null {
 	const mdlpDrug = DENTAL_ANESTHETICS_CATALOG.find((d) => d.id === mdlpId);
 	if (!mdlpDrug?.clinicalDrugId) return null;
-	const drugId = mdlpDrug.clinicalDrugId as AnestheticDrugId;
-	return ANESTHESIA_DRUG_CATALOG[drugId] ?? null;
+	return ANESTHESIA_DRUG_BY_ID.get(mdlpDrug.clinicalDrugId) ?? null;
 }

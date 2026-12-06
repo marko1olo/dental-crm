@@ -70,8 +70,8 @@ export function findPotentialDuplicates(
 		const phoneHighlights = phoneDigits.length >= 3
 			? highlightSearchMatches(patient.phone, phone)
 			: [{ text: patient.phone || "—", isMatch: false }];
-		const cardNumber = "cardNumber" in patient && typeof (patient as Record<string, unknown>).cardNumber === "string"
-			? ((patient as Record<string, unknown>).cardNumber as string)
+		const cardNumber = "cardNumber" in patient && typeof patient.cardNumber === "string"
+			? patient.cardNumber
 			: undefined;
 
 		results.push({

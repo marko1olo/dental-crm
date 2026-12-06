@@ -50,13 +50,21 @@ function tripletToWords(num: number, isFem = false): string {
 	const u = num % 10;
 	const words: string[] = [];
 
-	if (h > 0) words.push(HUNDREDS[h]!);
+	if (h > 0) {
+		const word = HUNDREDS[h];
+		if (word) words.push(word);
+	}
 	if (t === 1) {
-		words.push(TEENS[u]!);
+		const word = TEENS[u];
+		if (word) words.push(word);
 	} else {
-		if (t > 1) words.push(TENS[t]!);
+		if (t > 1) {
+			const word = TENS[t];
+			if (word) words.push(word);
+		}
 		if (u > 0) {
-			words.push(isFem ? UNITS_FEM[u]! : UNITS_MASC[u]!);
+			const word = isFem ? UNITS_FEM[u] : UNITS_MASC[u];
+			if (word) words.push(word);
 		}
 	}
 	return words.join(" ");
@@ -212,10 +220,13 @@ export function formatSeniorNurseDisposalActData(options: {
 		commissionRoleTitleRu = "МОЛ / Дежурная медсестра";
 	}
 
+	const singleSignerRole: "senior_nurse" | "dentist" | "chief_doctor" =
+		role === "doctor" ? "dentist" : role === "senior_nurse" ? "senior_nurse" : "chief_doctor";
+
 	const commission = useSingleNurse
 		? [
 				{
-					role: (role === "doctor" ? "dentist" : role === "senior_nurse" ? "senior_nurse" : "chief_doctor") as "senior_nurse" | "dentist" | "chief_doctor",
+					role: singleSignerRole,
 					roleTitleRu: commissionRoleTitleRu,
 					fullName: defaultApproverName,
 					positionRu: `${defaultPositionRu} (единолично${isPaperAcknowledged ? ", бумажный журнал учтён" : ""})`,

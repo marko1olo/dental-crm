@@ -1,5 +1,6 @@
 import React, { useEffect } from "react";
 import { Check } from "lucide-react";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { ToothMolar } from "../../icons/DentalIcons";
 import type { ClinicalVisitItem } from "./types";
 import { DrawerHeader } from "./DrawerHeader";
@@ -38,7 +39,9 @@ export const HistoryDetailDrawer: React.FC<HistoryDetailDrawerProps> = React.mem
 				if (!Number.isNaN(d.getTime())) {
 					return `${d.toLocaleDateString("ru-RU")}${visit.time ? ` ${visit.time}` : ""}`;
 				}
-			} catch {}
+			} catch (err) {
+				clientLogger.warn("[HistoryDetailDrawer] Date formatting failed:", err);
+			}
 			return visit.date;
 		})();
 

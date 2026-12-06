@@ -1,3 +1,4 @@
+import { getErrorStatus, isPlainRecord } from "../../../lib/apiResponseHandler";
 import { usePatientStore } from "../../../store/patientStore";
 import { useScheduleStore } from "../../../store/scheduleStore";
 import { showToast } from "../../GlobalToast";
@@ -61,8 +62,8 @@ export async function executePatientCreateAndBook(
 		setDuplicateConflict(null);
 		onClose();
 
-		const targetId = typeof created === "object" && created !== null && "id" in created && typeof (created as { id: unknown }).id === "string"
-			? (created as { id: string }).id
+		const targetId = typeof created === "object" && created !== null && "id" in created && typeof created.id === "string"
+			? created.id
 			: usePatientStore.getState().selectedPatientId;
 		if (targetId) {
 			usePatientStore.getState().setSelectedPatientId(targetId);
@@ -73,16 +74,23 @@ export async function executePatientCreateAndBook(
 				...(isEmergencyOrPrimary ? { comment: EMERGENCY_APPOINTMENT_COMMENT } : {}),
 			}));
 		}
-		const typedAppLogic = appLogic as { setActiveTab?: (tab: string) => void } | null | undefined;
-		if (typedAppLogic?.setActiveTab) typedAppLogic.setActiveTab("schedule");
+		if (isPlainRecord(appLogic) && typeof appLogic.setActiveTab === "function") {
+			appLogic.setActiveTab("schedule");
+		}
 		showToast(TOAST_PATIENT_CREATED_SCHEDULE, "success");
 	} catch (err: unknown) {
-		const errorObj = err as {
-			status?: number;
-			duplicateData?: { message: string; existingPatientId?: string; isNameOnlyDuplicate?: boolean };
-		} | null | undefined;
-		if (errorObj?.status === 409 || errorObj?.duplicateData) {
-			setDuplicateConflict(errorObj.duplicateData ?? null);
+		const status = getErrorStatus(err);
+		const rawDup = isPlainRecord(err) && isPlainRecord(err.duplicateData) ? err.duplicateData : null;
+		if (status === 409 || rawDup) {
+			setDuplicateConflict(
+				rawDup && typeof rawDup.message === "string"
+					? {
+							message: rawDup.message,
+							...(typeof rawDup.existingPatientId === "string" ? { existingPatientId: rawDup.existingPatientId } : {}),
+							...(typeof rawDup.isNameOnlyDuplicate === "boolean" ? { isNameOnlyDuplicate: rawDup.isNameOnlyDuplicate } : {}),
+						}
+					: null,
+			);
 		}
 	}
 }

@@ -19,14 +19,16 @@ export function formatAnesthesiaSoapText(params: AnesthesiaSoapRecordParams): st
 				params.patientAgeYears !== undefined &&
 				params.patientAgeYears < 18),
 	);
-	const hasValidWeight =
+	const resolvedWeightKg =
 		typeof params.patientWeightKg === "number" &&
 		Number.isFinite(params.patientWeightKg) &&
-		params.patientWeightKg > 0;
+		params.patientWeightKg > 0
+			? params.patientWeightKg
+			: 0;
 
 	const calc = calculateVisitAnesthesiaSafety({
 		drugKey: params.drugKey,
-		patientWeightKg: hasValidWeight ? params.patientWeightKg! : 0,
+		patientWeightKg: resolvedWeightKg,
 		carpulesCount: params.carpulesCount,
 		patientAgeYears: params.patientAgeYears,
 		isPediatric: isSoapPediatric,

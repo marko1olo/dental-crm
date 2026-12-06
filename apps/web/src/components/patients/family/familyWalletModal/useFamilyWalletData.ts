@@ -5,6 +5,7 @@
  */
 import { generateUuidV7 } from "@dental/shared";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders, getDenteAuthHeaders } from "../../../../lib/denteRequestHeaders";
 import { logger } from "../../../../utils/logger";
 import { showToast } from "../../../GlobalToast";
@@ -20,6 +21,120 @@ interface RelationshipRecord {
 	patientId: string;
 	relatedPatientId: string;
 	canSpendFamilyWallet: boolean;
+}
+
+function parseOperationType(value: unknown): FamilyTransactionItem["operationType"] | null {
+	return value === "topup" || value === "spend" || value === "transfer" || value === "refund"
+		? value
+		: null;
+}
+
+function parseTransactionMethod(value: unknown): FamilyTransactionItem["method"] | undefined {
+	return value === "cash" || value === "card" || value === "sbp" || value === "online" || value === "pool"
+		? value
+		: undefined;
+}
+
+function parseFamilyTransactions(raw: unknown): FamilyTransactionItem[] {
+	const data = unwrapApiEnvelope(raw);
+	if (!Array.isArray(data)) return [];
+	const items: FamilyTransactionItem[] = [];
+	for (const entry of data) {
+		if (!isPlainRecord(entry)) continue;
+		const operationType = parseOperationType(entry.operationType);
+		if (
+			typeof entry.id !== "string" ||
+			typeof entry.date !== "string" ||
+			!operationType ||
+			typeof entry.amountRub !== "number"
+		) {
+			continue;
+		}
+		const method = parseTransactionMethod(entry.method);
+		items.push({
+			id: entry.id,
+			date: entry.date,
+			operationType,
+			amountRub: entry.amountRub,
+			...(typeof entry.payerPatientId === "string" ? { payerPatientId: entry.payerPatientId } : {}),
+			...(typeof entry.payerName === "string" ? { payerName: entry.payerName } : {}),
+			...(typeof entry.targetPatientId === "string" ? { targetPatientId: entry.targetPatientId } : {}),
+			...(typeof entry.targetName === "string" ? { targetName: entry.targetName } : {}),
+			...(method !== undefined ? { method } : {}),
+			...(typeof entry.note === "string" ? { note: entry.note } : {}),
+		});
+	}
+	return items;
+}
+
+function parseRelationships(raw: unknown): RelationshipRecord[] {
+	if (!isPlainRecord(raw) || !Array.isArray(raw.relationships)) return [];
+	const result: RelationshipRecord[] = [];
+	for (const item of raw.relationships) {
+		if (!isPlainRecord(item)) continue;
+		if (
+			typeof item.id === "string" &&
+			typeof item.patientId === "string" &&
+			typeof item.relatedPatientId === "string"
+		) {
+			result.push({
+				id: item.id,
+				patientId: item.patientId,
+				relatedPatientId: item.relatedPatientId,
+				canSpendFamilyWallet: item.canSpendFamilyWallet !== false,
+			});
+		}
+	}
+	return result;
+}
+
+function parseFamilyMember(entry: unknown): FamilyGroupDetails["members"] extends readonly (infer M)[] | undefined ? M | null : never {
+	if (!isPlainRecord(entry) || typeof entry.id !== "string" || typeof entry.fullName !== "string") {
+		return null;
+	}
+	return {
+		id: entry.id,
+		fullName: entry.fullName,
+		...(typeof entry.phone === "string" || entry.phone === null ? { phone: entry.phone } : {}),
+		...(typeof entry.roleRu === "string" ? { roleRu: entry.roleRu } : {}),
+		...(typeof entry.personalBalanceRub === "number" ? { personalBalanceRub: entry.personalBalanceRub } : {}),
+		...(typeof entry.canSpendFromPool === "boolean" ? { canSpendFromPool: entry.canSpendFromPool } : {}),
+	};
+}
+
+function parseFamilyGroupDetails(raw: unknown): FamilyGroupDetails | null {
+	const unwrapped = unwrapApiEnvelope(raw);
+	if (!isPlainRecord(unwrapped) || typeof unwrapped.id !== "string" || typeof unwrapped.name !== "string") {
+		return null;
+	}
+	const balance =
+		typeof unwrapped.balance === "number" || typeof unwrapped.balance === "string"
+			? unwrapped.balance
+			: 0;
+	const members = Array.isArray(unwrapped.members)
+		? unwrapped.members
+				.map(parseFamilyMember)
+				.filter((m): m is NonNullable<typeof m> => m !== null)
+		: undefined;
+	return {
+		id: unwrapped.id,
+		name: unwrapped.name,
+		balance,
+		...(typeof unwrapped.headPatientId === "string" || unwrapped.headPatientId === null
+			? { headPatientId: unwrapped.headPatientId }
+			: {}),
+		...(members !== undefined ? { members } : {}),
+	};
+}
+
+async function readErrorJsonMessage(res: Response, warnContext: string): Promise<string | undefined> {
+	try {
+		const raw: unknown = await res.json();
+		return isPlainRecord(raw) && typeof raw.message === "string" ? raw.message : undefined;
+	} catch (parseErr) {
+		logger.warn(warnContext, parseErr);
+		return undefined;
+	}
 }
 
 export function useFamilyWalletData(props: FamilyWalletModalProps) {
@@ -41,9 +156,9 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 				headers: getDenteAuthHeaders(),
 			});
 			if (res.ok) {
-				const raw = await res.json();
-				const data = raw?.data ?? raw;
-				if (Array.isArray(data)) setTransactions(data);
+				const raw: unknown = await res.json();
+				const unwrapped = unwrapApiEnvelope(raw);
+				if (Array.isArray(unwrapped)) setTransactions(parseFamilyTransactions(raw));
 			} else {
 				logger.warn(`Failed to fetch family wallet history: status ${res.status}`);
 			}
@@ -73,25 +188,21 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 
 			let activeRels: RelationshipRecord[] = [];
 			if (relsRes && relsRes.ok) {
-				const relData = await relsRes.json();
-				if (Array.isArray(relData?.relationships)) {
-					activeRels = relData.relationships;
+				const relData: unknown = await relsRes.json();
+				if (isPlainRecord(relData) && Array.isArray(relData.relationships)) {
+					activeRels = parseRelationships(relData);
 					setRelationships(activeRels);
 				}
 			}
 
 			if (famRes.ok) {
 				const rawFam: unknown = await famRes.json();
-				const unwrapped =
-					rawFam && typeof rawFam === "object" && "data" in rawFam
-						? (rawFam as { data?: unknown }).data
-						: rawFam;
-				if (!unwrapped || typeof unwrapped !== "object" || !("id" in unwrapped)) {
+				const data = parseFamilyGroupDetails(rawFam);
+				if (!data) {
 					setFamilyData(null);
 					setSpendingPermissions({});
 					return;
 				}
-				const data = unwrapped as FamilyGroupDetails;
 				setFamilyData(data);
 				if (data.id) loadFamilyHistory(data.id);
 				setSpendingPermissions((prev) => {
@@ -261,14 +372,12 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 				});
 
 				if (!res.ok) {
-					let errorData: { message?: string } = {};
-					try {
-						errorData = (await res.json()) as { message?: string };
-					} catch (parseErr) {
-						logger.warn("Failed to parse create family group error JSON", parseErr);
-					}
+					const serverMsg = await readErrorJsonMessage(
+						res,
+						"Failed to parse create family group error JSON",
+					);
 					throw new Error(
-						errorData.message || `Ошибка создания семьи (${res.status})`,
+						serverMsg || `Ошибка создания семьи (${res.status})`,
 					);
 				}
 
@@ -318,14 +427,12 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 				});
 
 				if (!res.ok) {
-					let errorData: { message?: string } = {};
-					try {
-						errorData = (await res.json()) as { message?: string };
-					} catch (parseErr) {
-						logger.warn("Failed to parse add family member error JSON", parseErr);
-					}
+					const serverMsg = await readErrorJsonMessage(
+						res,
+						"Failed to parse add family member error JSON",
+					);
 					throw new Error(
-						errorData.message ||
+						serverMsg ||
 							`Ошибка добавления члена семьи (${res.status})`,
 					);
 				}
@@ -367,14 +474,12 @@ export function useFamilyWalletData(props: FamilyWalletModalProps) {
 				);
 
 				if (!res.ok) {
-					let errorData: { message?: string } = {};
-					try {
-						errorData = (await res.json()) as { message?: string };
-					} catch (parseErr) {
-						logger.warn("Failed to parse remove family member error JSON", parseErr);
-					}
+					const serverMsg = await readErrorJsonMessage(
+						res,
+						"Failed to parse remove family member error JSON",
+					);
 					throw new Error(
-						errorData.message ||
+						serverMsg ||
 							`Ошибка исключения из семьи (${res.status})`,
 					);
 				}

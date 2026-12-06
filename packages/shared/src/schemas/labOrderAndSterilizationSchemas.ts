@@ -67,15 +67,19 @@ export const STERILIZATION_CYCLE_MODES = {
 
 export type SterilizationCycleMode = keyof typeof STERILIZATION_CYCLE_MODES;
 
+function isSterilizationPackagingType(
+	value: unknown,
+): value is SterilizationPackagingType {
+	return typeof value === "string" && Object.hasOwn(STERILIZATION_PACKAGING_TYPES, value);
+}
+
 export function computePackagingExpirationDate(
 	packagingType: SterilizationPackagingType | string | null | undefined,
 	sterilizationDate: Date = new Date(),
 ): Date {
-	const validKey = (
-		packagingType && packagingType in STERILIZATION_PACKAGING_TYPES
-			? packagingType
-			: "other"
-	) as SterilizationPackagingType;
+	const validKey: SterilizationPackagingType = isSterilizationPackagingType(packagingType)
+		? packagingType
+		: "other";
 	const days = STERILIZATION_PACKAGING_TYPES[validKey].shelfLifeDays;
 	const expires = new Date(sterilizationDate.getTime());
 	expires.setUTCDate(expires.getUTCDate() + days);

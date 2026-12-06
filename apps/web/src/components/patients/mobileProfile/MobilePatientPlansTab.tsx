@@ -8,6 +8,7 @@
 import type { Dashboard, Patient } from "@dental/shared";
 import { Activity, CheckCircle2, ChevronRight, Clock, Plus } from "lucide-react";
 import React, { useMemo } from "react";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
 
@@ -19,6 +20,24 @@ export interface MobileTreatmentPlanItem {
 	status?: string | null | undefined;
 	totalCostRub?: number | null | undefined;
 	totalRub?: number | null | undefined;
+}
+
+function parseMobileTreatmentPlans(raw: unknown): MobileTreatmentPlanItem[] | null {
+	if (!Array.isArray(raw)) return null;
+	const parsed: MobileTreatmentPlanItem[] = [];
+	for (const entry of raw) {
+		if (!isPlainRecord(entry) || typeof entry.id !== "string") continue;
+		parsed.push({
+			id: entry.id,
+			patientId: typeof entry.patientId === "string" || entry.patientId === null ? entry.patientId : undefined,
+			title: typeof entry.title === "string" || entry.title === null ? entry.title : undefined,
+			name: typeof entry.name === "string" || entry.name === null ? entry.name : undefined,
+			status: typeof entry.status === "string" || entry.status === null ? entry.status : undefined,
+			totalCostRub: typeof entry.totalCostRub === "number" || entry.totalCostRub === null ? entry.totalCostRub : undefined,
+			totalRub: typeof entry.totalRub === "number" || entry.totalRub === null ? entry.totalRub : undefined,
+		});
+	}
+	return parsed;
 }
 
 export interface MobilePatientPlansTabProps {
@@ -38,8 +57,15 @@ export const MobilePatientPlansTab: React.FC<MobilePatientPlansTabProps> = ({
 }) => {
 	const patientPlans = useMemo(() => {
 		const rawScenarios = dashboard?.treatmentPlanScenarios ?? [];
-		const container = dashboard as (Dashboard & { treatmentPlans?: MobileTreatmentPlanItem[]; plans?: MobileTreatmentPlanItem[] }) | null | undefined;
-		const all: readonly MobileTreatmentPlanItem[] = container?.treatmentPlans ?? container?.plans ?? rawScenarios;
+		const treatmentPlansField =
+			dashboard && "treatmentPlans" in dashboard
+				? parseMobileTreatmentPlans(Reflect.get(dashboard, "treatmentPlans"))
+				: null;
+		const plansField =
+			dashboard && "plans" in dashboard
+				? parseMobileTreatmentPlans(Reflect.get(dashboard, "plans"))
+				: null;
+		const all: readonly MobileTreatmentPlanItem[] = treatmentPlansField ?? plansField ?? rawScenarios;
 		return all.filter((p) => String(p?.patientId) === String(patient.id));
 	}, [dashboard, patient.id]);
 

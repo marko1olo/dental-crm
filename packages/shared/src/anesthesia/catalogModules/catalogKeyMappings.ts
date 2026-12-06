@@ -32,8 +32,12 @@ export const CHAIRSIDE_KEY_TO_CLINICAL_ID: Record<ChairsideAnestheticDrugId, Ane
 	bupivacaine_05: "bupivacaine_05_epi_200k",
 } as const;
 
+const CHAIRSIDE_KEY_MAP: ReadonlyMap<string, AnestheticDrugId> = new Map(
+	Object.entries(CHAIRSIDE_KEY_TO_CLINICAL_ID),
+);
+
 export function getClinicalSpecForChairsideDrug(drugKey: string): AnesthesiaDrugSpec | null {
-	const clinicalId = CHAIRSIDE_KEY_TO_CLINICAL_ID[drugKey as ChairsideAnestheticDrugId];
+	const clinicalId = CHAIRSIDE_KEY_MAP.get(drugKey);
 	if (!clinicalId) return null;
 	return ANESTHESIA_DRUG_CATALOG[clinicalId] ?? null;
 }

@@ -19,10 +19,10 @@ export class MultiSubnetScanner {
 	}
 
 	scan(): MultiSubnetScanResult {
-		const rawMap: Record<string, RawNetworkInterfaceEntry[]> =
+		const rawMap: Record<string, readonly RawNetworkInterfaceEntry[] | undefined> =
 			this.options.interfaces ??
 			(typeof os !== "undefined" && typeof os.networkInterfaces === "function"
-				? (os.networkInterfaces() as Record<string, RawNetworkInterfaceEntry[]>)
+				? os.networkInterfaces()
 				: {});
 
 		const allInterfaces: ClinicNetworkInterface[] = [];

@@ -241,7 +241,14 @@ describe("Wave 123: Patient Timeline Engine (DentalPin Adaptation)", () => {
 				title: "Приемка слепка",
 				sourceTable: "labs",
 				sourceId: "lab-1",
-				tags: ["ортопедия", null as unknown as string, "слепок", 123 as unknown as string],
+				tags: [
+					"ортопедия",
+					// @ts-expect-error testing invalid null tag sanitization at runtime
+					null,
+					"слепок",
+					// @ts-expect-error testing invalid numeric tag sanitization at runtime
+					123,
+				],
 			});
 			assert.deepStrictEqual(event.tags, ["ортопедия", "слепок"]);
 		});
@@ -529,8 +536,9 @@ describe("Wave 123: Patient Timeline Engine (DentalPin Adaptation)", () => {
 				{},
 				{ id: "valid-1", patientId: "pat-1", category: "clinical", title: "Valid", occurredAt: "2026-09-01T10:00:00Z" },
 				{ id: 12345 }, // invalid id
-			] as unknown as PatientTimelineEvent[];
+			];
 
+			// @ts-expect-error testing runtime immunity against corrupt array elements
 			const result = filterAndPaginateTimeline(mixedList);
 			assert.strictEqual(result.total, 1);
 			assert.strictEqual(result.entries[0]?.id, "valid-1");

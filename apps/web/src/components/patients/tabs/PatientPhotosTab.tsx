@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { Camera, RefreshCw, Sparkles, ExternalLink, Image as ImageIcon } from "lucide-react";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { DenteButton } from "../../ui";
 
@@ -49,30 +50,44 @@ export const PatientPhotosTab: React.FC<PatientPhotosTabProps> = ({
 				throw new Error(`Ошибка загрузки фото: HTTP ${res.status}`);
 			}
 
-			const data = await res.json();
+			const rawData: unknown = await res.json();
+			const data = isPlainRecord(rawData) ? rawData : {};
 			const combined: PatientPhotoItem[] = [];
 
 			// 1. Извлекаем слоты из фотопротокола
-			if (data.protocol?.slots && typeof data.protocol.slots === "object") {
-				for (const [slotId, slotVal] of Object.entries(data.protocol.slots)) {
+			const protocol = isPlainRecord(data.protocol) ? data.protocol : null;
+			const protocolCreatedAt =
+				protocol && typeof protocol.createdAt === "string" ? protocol.createdAt : undefined;
+			const protocolUpdatedAt =
+				protocol && typeof protocol.updatedAt === "string" ? protocol.updatedAt : undefined;
+			if (protocol && isPlainRecord(protocol.slots)) {
+				for (const [slotId, slotVal] of Object.entries(protocol.slots)) {
 					if (typeof slotVal === "string" && slotVal.trim()) {
+						const slotCreatedAt = protocolUpdatedAt ?? protocolCreatedAt;
 						combined.push({
 							id: `slot-${slotId}`,
 							url: slotVal,
 							name: slotId,
 							label: slotId,
-							createdAt: data.protocol.updatedAt || data.protocol.createdAt,
+							...(slotCreatedAt !== undefined ? { createdAt: slotCreatedAt } : {}),
 						});
-					} else if (slotVal && typeof slotVal === "object") {
-						const s = slotVal as { url?: string; imageUrl?: string; label?: string; timestamp?: string };
-						const url = s.url || s.imageUrl;
+					} else if (isPlainRecord(slotVal)) {
+						const url =
+							typeof slotVal.url === "string"
+								? slotVal.url
+								: typeof slotVal.imageUrl === "string"
+									? slotVal.imageUrl
+									: "";
+						const slotLabel = typeof slotVal.label === "string" ? slotVal.label : slotId;
+						const createdAt =
+							typeof slotVal.timestamp === "string" ? slotVal.timestamp : protocolUpdatedAt;
 						if (url) {
 							combined.push({
 								id: `slot-${slotId}`,
 								url,
-								name: s.label || slotId,
-								label: s.label || slotId,
-								createdAt: s.timestamp || data.protocol.updatedAt,
+								name: slotLabel,
+								label: slotLabel,
+								...(createdAt !== undefined ? { createdAt } : {}),
 							});
 						}
 					}
@@ -81,15 +96,19 @@ export const PatientPhotosTab: React.FC<PatientPhotosTabProps> = ({
 
 			// 2. Извлекаем прикрепленные снимки визитов и attachments
 			if (Array.isArray(data.photos)) {
-				for (const p of data.photos) {
-					if (p.url && !combined.some((item) => item.url === p.url)) {
+				for (const entry of data.photos) {
+					if (!isPlainRecord(entry) || typeof entry.url !== "string") continue;
+					const url = entry.url;
+					if (url && !combined.some((item) => item.url === url)) {
+						const name = typeof entry.name === "string" ? entry.name : "Клинический снимок";
+						const label = typeof entry.name === "string" ? entry.name : "Снимок приёма";
 						combined.push({
-							id: p.id || `photo-${Math.random()}`,
-							url: p.url,
-							name: p.name || "Клинический снимок",
-							label: p.name || "Снимок приёма",
-							type: p.type,
-							createdAt: p.createdAt,
+							id: typeof entry.id === "string" ? entry.id : `photo-${Math.random()}`,
+							url,
+							name,
+							label,
+							...(typeof entry.type === "string" ? { type: entry.type } : {}),
+							...(typeof entry.createdAt === "string" ? { createdAt: entry.createdAt } : {}),
 						});
 					}
 				}

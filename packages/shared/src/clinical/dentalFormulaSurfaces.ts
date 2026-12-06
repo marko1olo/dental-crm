@@ -472,7 +472,7 @@ export function encodeSurfacesToBitMask(surfaces?: readonly (ToothSurfaceKey | s
 	for (const s of surfaces) {
 		const norm = normalizeCanonicalSurface(s);
 		if (norm && norm in SURFACE_BIT_MASKS) {
-			mask |= SURFACE_BIT_MASKS[norm as ToothSurfaceKey];
+			mask |= SURFACE_BIT_MASKS[norm];
 		}
 	}
 	return mask;
@@ -528,7 +528,7 @@ export interface BlackRestorationServiceResolution {
 export function resolveBlackRestorationService(
 	surfaces: readonly (ToothSurfaceKey | string)[],
 ): BlackRestorationServiceResolution {
-	const normalized = normalizeCanonicalSurfaces(surfaces) as ToothSurfaceKey[];
+	const normalized = normalizeCanonicalSurfaces(surfaces);
 	const hasMesial = normalized.includes("M");
 	const hasDistal = normalized.includes("D");
 	const hasOcclusal = normalized.includes("O");
@@ -585,7 +585,7 @@ export function buildCompositeIcd10Code(
 	if (!trimmed) return "";
 	if (!surfaces || surfaces.length === 0) return trimmed;
 
-	const normalized = normalizeCanonicalSurfaces(surfaces) as ToothSurfaceKey[];
+	const normalized = normalizeCanonicalSurfaces(surfaces);
 	if (normalized.length === 0) return trimmed;
 
 	const orderMap: Record<ToothSurfaceKey, number> = {

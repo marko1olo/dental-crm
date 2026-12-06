@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../../../lib/apiResponseHandler.js";
 import { clientLogger } from "../../../../../services/logging/clientLogger";
 import {
 	sendPortalSmsOtp,
@@ -123,10 +124,19 @@ export function useCabinetConsentSigning(
 					} catch (parseErr) {
 						clientLogger.warn("[useCabinetConsentSigning] Failed to parse error JSON:", parseErr);
 					}
-					const errJson = (rawJson != null && typeof rawJson === "object" && "data" in rawJson
-						? (rawJson as { data?: unknown }).data
-						: rawJson) as { message?: string; error?: string } | null;
-					setOtpError(errJson?.message || errJson?.error || `Ошибка подписания согласия (${res.status})`);
+					const unwrapped = unwrapApiEnvelope(rawJson);
+					const errObj = isPlainRecord(unwrapped)
+						? unwrapped
+						: isPlainRecord(rawJson)
+							? rawJson
+							: null;
+					const msg = errObj ? Reflect.get(errObj, "message") : undefined;
+					const err = errObj ? Reflect.get(errObj, "error") : undefined;
+					const errorText =
+						(typeof msg === "string" && msg) ||
+						(typeof err === "string" && err) ||
+						`Ошибка подписания согласия (${res.status})`;
+					setOtpError(errorText);
 					return;
 				}
 			} catch (err) {

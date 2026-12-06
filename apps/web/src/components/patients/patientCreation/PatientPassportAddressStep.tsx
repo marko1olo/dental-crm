@@ -27,8 +27,7 @@ export function PatientPassportAddressStep({
 			className="create-patient-doc-section mt-3 pt-3 border-t border-[var(--glass-border)]"
 			open={showDocFields}
 			onToggle={(e) => {
-				const isOpen = (e.currentTarget as HTMLDetailsElement).open;
-				if (isOpen !== showDocFields) {
+				if (e.currentTarget.open !== showDocFields) {
 					onToggleDocFields();
 				}
 			}}

@@ -65,7 +65,7 @@ export function generateCode128Svg(value: string, options: Code128SvgOptions = {
 	for (const val of values) {
 		const pattern = CODE128_B_PATTERNS[val] || "111111";
 		for (let p = 0; p < pattern.length; p++) {
-			const width = parseInt(pattern[p]!, 10);
+			const width = Number.parseInt(pattern.charAt(p), 10);
 			const isBar = p % 2 === 0;
 			binarySequence += (isBar ? "1" : "0").repeat(width);
 		}

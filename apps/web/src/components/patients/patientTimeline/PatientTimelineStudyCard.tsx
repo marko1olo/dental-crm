@@ -30,7 +30,7 @@ export const PatientTimelineStudyCard: React.FC<PatientTimelineStudyCardProps> =
 	onOpenControl,
 }) => {
 	const is3DScan = Boolean(
-		(study.kind as string) === "scan_3d" ||
+		String(study.kind) === "scan_3d" ||
 		study.modality === "STL" ||
 		study.modality === "PLY" ||
 		study.modality === "OBJ" ||

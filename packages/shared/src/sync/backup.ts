@@ -18,6 +18,7 @@
  * - Валидация целостности данных с контрольной суммой SHA-256 перед импортом
  */
 
+import { isPlainRecord } from "../apiClient/httpClient.js";
 import { canonicalJsonStringify, computePayloadHash, sha256Hex } from "./hashing.js";
 
 export const DENTE_BACKUP_MAGIC_V1 = "DENTE_ENCRYPTED_BACKUP_V1";
@@ -99,6 +100,40 @@ export interface DenteBackupValidationResult {
 	error?: string | undefined;
 	header?: DenteBackupHeader | undefined;
 	itemStats?: DenteBackupItemsCount | undefined;
+}
+
+function isBackupItemsCount(value: unknown): value is DenteBackupItemsCount {
+	if (!isPlainRecord(value)) return false;
+	return (
+		typeof value.mutations === "number" &&
+		typeof value.drafts === "number" &&
+		typeof value.clinicalCache === "number" &&
+		value.mutations >= 0 &&
+		value.drafts >= 0 &&
+		value.clinicalCache >= 0
+	);
+}
+
+function isBackupHeader(value: unknown): value is DenteBackupHeader {
+	if (!isPlainRecord(value)) return false;
+	if (value.magic !== DENTE_BACKUP_MAGIC_V1 && value.magic !== DENTE_BACKUP_MAGIC_V2) {
+		return false;
+	}
+	if (typeof value.version !== "number" || value.version < 1) return false;
+	if (typeof value.payloadSha256 !== "string" || !/^[0-9a-f]{64}$/i.test(value.payloadSha256)) {
+		return false;
+	}
+	return isBackupItemsCount(value.itemsCount);
+}
+
+function isBackupContainer(value: unknown): value is DenteEncryptedBackupContainer {
+	if (!isPlainRecord(value)) return false;
+	if (!isBackupHeader(value.header)) return false;
+	if (typeof value.ciphertext !== "string" || value.ciphertext.trim().length === 0) return false;
+	if (typeof value.containerSignature !== "string" || !/^[0-9a-f]{64}$/i.test(value.containerSignature)) {
+		return false;
+	}
+	return true;
 }
 
 // Pre-computed hex-to-byte lookup table for high-performance key derivation
@@ -438,73 +473,65 @@ export function validateDenteBackupContainer(rawBackupText: string): DenteBackup
 		return { valid: false, error: "Файл бэкапа пуст или имеет неверный формат" };
 	}
 
-	let container: DenteEncryptedBackupContainer;
+	let rawContainer: unknown;
 	try {
-		container = JSON.parse(rawBackupText);
-	} catch {
+		rawContainer = JSON.parse(rawBackupText);
+	} catch (err: unknown) {
+		console.warn("[sync/backup] Invalid backup JSON:", err);
 		return { valid: false, error: "Файл бэкапа не является валидным JSON документом" };
 	}
 
-	if (!container || typeof container !== "object" || Array.isArray(container)) {
+	if (!isPlainRecord(rawContainer)) {
 		return { valid: false, error: "Корневой элемент бэкапа должен быть JSON-объектом" };
 	}
 
-	if (!container.header || typeof container.header !== "object" || Array.isArray(container.header)) {
+	if (!isPlainRecord(rawContainer.header)) {
 		return { valid: false, error: "Отсутствует заголовок метаданных бэкапа" };
 	}
 
-	if (
-		container.header.magic !== DENTE_BACKUP_MAGIC_V1 &&
-		container.header.magic !== DENTE_BACKUP_MAGIC_V2
-	) {
+	const header = rawContainer.header;
+	if (header.magic !== DENTE_BACKUP_MAGIC_V1 && header.magic !== DENTE_BACKUP_MAGIC_V2) {
 		return {
 			valid: false,
-			error: `Неверная сигнатура файла: ожидалось ${DENTE_BACKUP_MAGIC_V2} или ${DENTE_BACKUP_MAGIC_V1}, получено ${container.header.magic}`,
+			error: `Неверная сигнатура файла: ожидалось ${DENTE_BACKUP_MAGIC_V2} или ${DENTE_BACKUP_MAGIC_V1}, получено ${String(header.magic)}`,
 		};
 	}
 
-	if (typeof container.header.version !== "number" || container.header.version < 1) {
+	if (typeof header.version !== "number" || header.version < 1) {
 		return { valid: false, error: "Недопустимая версия формата бэкапа" };
 	}
 
-	if (
-		typeof container.header.payloadSha256 !== "string" ||
-		!/^[0-9a-f]{64}$/i.test(container.header.payloadSha256)
-	) {
+	if (typeof header.payloadSha256 !== "string" || !/^[0-9a-f]{64}$/i.test(header.payloadSha256)) {
 		return { valid: false, error: "Заголовок содержит поврежденный SHA-256 хеш полезной нагрузки" };
 	}
 
-	if (
-		!container.header.itemsCount ||
-		typeof container.header.itemsCount.mutations !== "number" ||
-		typeof container.header.itemsCount.drafts !== "number" ||
-		typeof container.header.itemsCount.clinicalCache !== "number" ||
-		container.header.itemsCount.mutations < 0 ||
-		container.header.itemsCount.drafts < 0 ||
-		container.header.itemsCount.clinicalCache < 0
-	) {
+	if (!isBackupItemsCount(header.itemsCount)) {
 		return { valid: false, error: "Заголовок содержит некорректный счетчик элементов itemsCount" };
 	}
 
-	if (typeof container.ciphertext !== "string" || container.ciphertext.trim().length === 0) {
+	if (typeof rawContainer.ciphertext !== "string" || rawContainer.ciphertext.trim().length === 0) {
 		return { valid: false, error: "Тело зашифрованных данных повреждено или отсутствует" };
 	}
 
-	if (!isValidBase64(container.ciphertext)) {
+	if (!isValidBase64(rawContainer.ciphertext)) {
 		return { valid: false, error: "Тело зашифрованных данных содержит некорректный Base64" };
 	}
 
 	if (
-		typeof container.containerSignature !== "string" ||
-		!/^[0-9a-f]{64}$/i.test(container.containerSignature)
+		typeof rawContainer.containerSignature !== "string" ||
+		!/^[0-9a-f]{64}$/i.test(rawContainer.containerSignature)
 	) {
 		return { valid: false, error: "Отсутствует или повреждена подпись контейнера" };
 	}
 
-	const headerCanonical = canonicalJsonStringify(container.header);
-	const expectedSignature = sha256Hex(`${headerCanonical}:::${container.ciphertext}`);
+	if (!isBackupContainer(rawContainer)) {
+		return { valid: false, error: "Некорректная структура контейнера бэкапа" };
+	}
 
-	if (container.containerSignature !== expectedSignature) {
+	const headerCanonical = canonicalJsonStringify(rawContainer.header);
+	const expectedSignature = sha256Hex(`${headerCanonical}:::${rawContainer.ciphertext}`);
+
+	if (rawContainer.containerSignature !== expectedSignature) {
 		return {
 			valid: false,
 			error: "Криптографическая подпись контейнера повреждена (обнаружено искажение данных)",
@@ -513,8 +540,8 @@ export function validateDenteBackupContainer(rawBackupText: string): DenteBackup
 
 	return {
 		valid: true,
-		header: container.header,
-		itemStats: container.header.itemsCount,
+		header: rawContainer.header,
+		itemStats: rawContainer.header.itemsCount,
 	};
 }
 
@@ -543,7 +570,11 @@ export function restoreEncryptedDenteBackup<
 		throw new Error(validation.error || "Ошибка валидации контейнера бэкапа");
 	}
 
-	const container = JSON.parse(rawBackupText) as DenteEncryptedBackupContainer;
+	const parsedRaw: unknown = JSON.parse(rawBackupText);
+	if (!isBackupContainer(parsedRaw)) {
+		throw new Error("Некорректная структура контейнера бэкапа");
+	}
+	const container = parsedRaw;
 	let encryptedBytes: Uint8Array;
 	try {
 		encryptedBytes = base64ToBytes(container.ciphertext);

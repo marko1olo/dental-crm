@@ -32,8 +32,7 @@ export function PatientCreationExtraSection({ form }: PatientCreationExtraSectio
 			className="create-patient-doc-section mt-1 pt-2 border-t border-[var(--glass-border)]"
 			open={isOpen}
 			onToggle={(e) => {
-				const openState = (e.currentTarget as HTMLDetailsElement).open;
-				setIsExpanded(openState);
+				setIsExpanded(e.currentTarget.open);
 			}}
 		>
 			<summary

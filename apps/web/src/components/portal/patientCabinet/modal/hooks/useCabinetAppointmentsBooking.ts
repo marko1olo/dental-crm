@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import { generateUuidV7 } from "@dental/shared";
+import { isPlainRecord } from "../../../../../lib/apiResponseHandler.js";
 import { clientLogger } from "../../../../../services/logging/clientLogger";
 import type {
 	PatientAppointment,
@@ -38,9 +39,11 @@ export function useCabinetAppointmentsBooking(
 							reason: req.reason,
 						}),
 					});
-					let json: { message?: string } | null = null;
+					let errorMessage: string | undefined;
 					try {
-						json = (await res.json()) as { message?: string } | null;
+						const parsed: unknown = await res.json();
+						const msg = isPlainRecord(parsed) ? Reflect.get(parsed, "message") : undefined;
+						if (typeof msg === "string" && msg) errorMessage = msg;
 					} catch (parseErr) {
 						clientLogger.warn("[PatientCabinetModal] reschedule JSON parse failed", {
 							status: res.status,
@@ -64,7 +67,7 @@ export function useCabinetAppointmentsBooking(
 						});
 						return;
 					}
-					handleShowCabinetToast(json?.message || "Не удалось перенести запись на выбранное время.");
+					handleShowCabinetToast(errorMessage || "Не удалось перенести запись на выбранное время.");
 					return;
 				} catch (err) {
 					clientLogger.error("[PatientCabinetModal] Failed to reschedule appointment:", err);
@@ -113,18 +116,28 @@ export function useCabinetAppointmentsBooking(
 								comment: req.comment || undefined,
 							}),
 						});
-						let json: { appointment?: { id: string }; message?: string } | null = null;
+						let bookedApptId: string | undefined;
+						let errorMessage: string | undefined;
 						try {
-							json = (await res.json()) as { appointment?: { id: string }; message?: string } | null;
+							const parsed: unknown = await res.json();
+							if (isPlainRecord(parsed)) {
+								const msg = Reflect.get(parsed, "message");
+								if (typeof msg === "string" && msg) errorMessage = msg;
+								const appt = Reflect.get(parsed, "appointment");
+								if (isPlainRecord(appt)) {
+									const id = Reflect.get(appt, "id");
+									if (typeof id === "string" && id) bookedApptId = id;
+								}
+							}
 						} catch (parseErr) {
 							clientLogger.warn("[PatientCabinetModal] book JSON parse failed", {
 								status: res.status,
 								error: String(parseErr),
 							});
 						}
-						if (res.ok && json?.appointment) {
+						if (res.ok && bookedApptId) {
 							const newApt: PatientAppointment = {
-								id: json.appointment.id,
+								id: bookedApptId,
 								dateIso: req.date,
 								timeRu: req.time,
 								doctorId: targetDocId,
@@ -143,7 +156,7 @@ export function useCabinetAppointmentsBooking(
 							onAppointmentBooked?.({ specialty: req.goalId, preferredDate: `${req.date} ${req.time}`, note: req.comment });
 							return;
 						}
-						handleShowCabinetToast(json?.message || "Не удалось создать запись на приём.");
+						handleShowCabinetToast(errorMessage || "Не удалось создать запись на приём.");
 						return;
 					}
 				} catch (err) {
@@ -173,16 +186,18 @@ export function useCabinetAppointmentsBooking(
 						body: JSON.stringify({ reason }),
 					});
 					if (!res.ok) {
-						let errJson: { message?: string } | null = null;
+						let errorMessage: string | undefined;
 						try {
-							errJson = (await res.json()) as { message?: string } | null;
+							const parsed: unknown = await res.json();
+							const msg = isPlainRecord(parsed) ? Reflect.get(parsed, "message") : undefined;
+							if (typeof msg === "string" && msg) errorMessage = msg;
 						} catch (parseErr) {
 							clientLogger.warn("[PatientCabinetModal] cancel error JSON parse failed", {
 								status: res.status,
 								error: String(parseErr),
 							});
 						}
-						handleShowCabinetToast(errJson?.message || "Не удалось отменить запись. Попробуйте позже.");
+						handleShowCabinetToast(errorMessage || "Не удалось отменить запись. Попробуйте позже.");
 						return;
 					}
 					handleShowCabinetToast("Запись успешно отменена.");

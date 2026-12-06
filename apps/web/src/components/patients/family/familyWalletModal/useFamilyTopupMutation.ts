@@ -9,9 +9,11 @@ import {
 	generateUuidV7,
 	kopecksToRubles,
 	parseKopecks,
+	safeParseKopecks,
 } from "@dental/shared";
 import { useCallback, useRef, useState } from "react";
 import { money } from "../../../../AppHelpers";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { showToast } from "../../../GlobalToast";
@@ -38,12 +40,7 @@ export function useFamilyTopupMutation({
 	const handleExecuteTopup = useCallback(async () => {
 		if (inFlightRef.current || submitting) return;
 		const cleanAmount = topupAmount.replace(",", ".").trim();
-		let amountKopecks = 0;
-		try {
-			amountKopecks = parseKopecks(cleanAmount);
-		} catch {
-			amountKopecks = 0;
-		}
+		const amountKopecks = safeParseKopecks(cleanAmount) ?? 0;
 		if (!familyData?.id) return showToast("Семья не зарегистрирована", "error");
 		if (!cleanAmount || amountKopecks <= 0)
 			return showToast("Укажите сумму > 0 ₽", "error");
@@ -72,31 +69,25 @@ export function useFamilyTopupMutation({
 				}),
 			});
 
-			let rawJson: {
-				data?: { newBalance?: string };
-				newBalance?: string;
-				message?: string;
-				error?: string;
-			} | null = null;
+			let parsedRaw: unknown = null;
 			try {
-				rawJson = (await res.json()) as {
-					data?: { newBalance?: string };
-					newBalance?: string;
-					message?: string;
-					error?: string;
-				} | null;
+				parsedRaw = await res.json();
 			} catch (parseErr) {
 				clientLogger.warn("[useFamilyTopupMutation] Response JSON parse failed", {
 					status: res.status,
 					error: String(parseErr),
 				});
 			}
-			const resJson = rawJson?.data ?? rawJson;
+			const rawRec = isPlainRecord(parsedRaw) ? parsedRaw : null;
+			const unwrapped = unwrapApiEnvelope(parsedRaw);
+			const resObj = isPlainRecord(unwrapped) ? unwrapped : rawRec;
 
 			if (!res.ok) {
+				const rawMsg = rawRec ? Reflect.get(rawRec, "message") : undefined;
+				const rawErr = rawRec ? Reflect.get(rawRec, "error") : undefined;
 				throw new Error(
-					rawJson?.message ||
-						rawJson?.error ||
+					(typeof rawMsg === "string" && rawMsg) ||
+						(typeof rawErr === "string" && rawErr) ||
 						`Ошибка пополнения (${res.status})`,
 				);
 			}
@@ -104,9 +95,11 @@ export function useFamilyTopupMutation({
 			showToast(`Семейный счет пополнен на ${money(num)}`, "success");
 			setTopupAmount("");
 			setTopupComment("");
-			const parsedBalance = resJson?.newBalance
-				? kopecksToRubles(parseKopecks(resJson.newBalance))
-				: undefined;
+			const rawNewBal = resObj ? Reflect.get(resObj, "newBalance") : undefined;
+			const parsedBalance =
+				typeof rawNewBal === "string" && rawNewBal
+					? kopecksToRubles(parseKopecks(rawNewBal))
+					: undefined;
 			await notifyChanged(parsedBalance);
 		} catch (err: unknown) {
 			const msg =

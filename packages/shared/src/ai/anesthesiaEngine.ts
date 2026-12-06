@@ -33,6 +33,23 @@ export interface DrugFormulationSpec {
 	readonly minWeightKgRecommended: number;
 }
 
+const DEFAULT_ANESTHESIA_FORMULATION: DrugFormulationSpec = {
+	drugType: "articaine",
+	commercialNameRu: "Артикаин 4% с адреналином 1:200 000 (Ультракаин Д-С, Убистезин)",
+	activeConcentrationPercent: 4.0,
+	mgPerMl: 40.0,
+	vasoconstrictorRatio: "1:200000",
+	epinephrineMgPerMl: 0.005,
+	standardVolumeMl: 1.7,
+	mgPerCarpule: 68.0,
+	adultDoseMgPerKg: 7.0,
+	pediatricDoseMgPerKg: 5.0,
+	absoluteMaxDoseMgAdult: 500.0,
+	absoluteMaxDoseMgPediatric: 500.0,
+	containsSulfites: true,
+	minWeightKgRecommended: 15.0,
+};
+
 export const ANESTHESIA_FORMULATIONS: Record<string, DrugFormulationSpec> = {
 	"articaine_4_epi_100k": {
 		drugType: "articaine",
@@ -50,22 +67,7 @@ export const ANESTHESIA_FORMULATIONS: Record<string, DrugFormulationSpec> = {
 		containsSulfites: true,
 		minWeightKgRecommended: 15.0 // Противопоказан детям < 4 лет / < 15 кг
 	},
-	"articaine_4_epi_200k": {
-		drugType: "articaine",
-		commercialNameRu: "Артикаин 4% с адреналином 1:200 000 (Ультракаин Д-С, Убистезин)",
-		activeConcentrationPercent: 4.0,
-		mgPerMl: 40.0,
-		vasoconstrictorRatio: "1:200000",
-		epinephrineMgPerMl: 0.005,
-		standardVolumeMl: 1.7,
-		mgPerCarpule: 68.0,
-		adultDoseMgPerKg: 7.0,
-		pediatricDoseMgPerKg: 5.0,
-		absoluteMaxDoseMgAdult: 500.0,
-		absoluteMaxDoseMgPediatric: 500.0,
-		containsSulfites: true,
-		minWeightKgRecommended: 15.0
-	},
+	"articaine_4_epi_200k": DEFAULT_ANESTHESIA_FORMULATION,
 	"articaine_4_plain": {
 		drugType: "articaine",
 		commercialNameRu: "Артикаин 4% без вазоконстриктора (Ультракаин Д)",
@@ -196,8 +198,7 @@ export interface AnesthesiaCalculationResult {
  * Детерминированный клинический расчет анестезии у кресла.
  */
 export function calculateDeterministicAnesthesia(input: DeterministicAnesthesiaInput): AnesthesiaCalculationResult {
-	const defaultSpec = ANESTHESIA_FORMULATIONS["articaine_4_epi_200k"]!;
-	const spec: DrugFormulationSpec = (ANESTHESIA_FORMULATIONS[input.formulationKey] as DrugFormulationSpec | undefined) ?? defaultSpec;
+	const spec: DrugFormulationSpec = ANESTHESIA_FORMULATIONS[input.formulationKey] ?? DEFAULT_ANESTHESIA_FORMULATION;
 	const weight = input.patient.weightKg;
 
 	const isChild = Boolean(

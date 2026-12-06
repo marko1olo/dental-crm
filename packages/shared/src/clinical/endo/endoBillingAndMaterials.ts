@@ -28,11 +28,13 @@ import {
 } from "../toothCanalsBilling/billing804nMatcher.js";
 import {
 	formatKopecksRu,
+	kopecksAdd,
 	kopecksToRubles,
 	multiplyKopecks,
 	parseKopecks,
 	rublesToKopecks,
 	sumKopecks,
+	toExactKopecks,
 	type Kopecks,
 } from "../../money.js";
 import {
@@ -58,6 +60,14 @@ import type {
 	EndoTreatmentBillingEstimateResult,
 } from "./types.js";
 
+function clampCanalCount(canalCount: number): AnatomicalCanalCount {
+	const rounded = Math.round(canalCount);
+	if (rounded <= 1) return 1;
+	if (rounded === 2) return 2;
+	if (rounded === 3) return 3;
+	return 4;
+}
+
 export interface EndoTreatmentBillingOptions {
 	readonly toothNumber: number;
 	readonly canals?: readonly EndoCanalData[] | undefined;
@@ -80,7 +90,7 @@ export function calculateEndoBillingAndMaterialsEstimate(
 
 	// Число анатомических каналов (1..4)
 	const rawCount = canals.length > 0 ? canals.length : getAnatomicalRootCanalCount(toothNumber);
-	const canalCount = Math.max(1, Math.min(4, Math.round(rawCount))) as 1 | 2 | 3 | 4;
+	const canalCount = clampCanalCount(rawCount);
 
 	// Этап лечения (Мандат 8e)
 	const stage: EndoStageStamp = options.stageStamp || "COMPLETED";
@@ -520,23 +530,23 @@ export function calculateEndodonticCompositeTreatment(
 		includeMedication?: boolean;
 	},
 ): EndodonticFullTreatmentPlanItem {
-	const count = (
+	const count = clampCanalCount(
 		options?.clinicalCanalCount !== undefined &&
-		options.clinicalCanalCount >= 1 &&
-		options.clinicalCanalCount <= 4
-			? Math.round(options.clinicalCanalCount)
-			: getAnatomicalRootCanalCount(fdiNumber)
-	) as AnatomicalCanalCount;
+			options.clinicalCanalCount >= 1 &&
+			options.clinicalCanalCount <= 4
+			? options.clinicalCanalCount
+			: getAnatomicalRootCanalCount(fdiNumber),
+	);
 
 	const pair = getEndodonticOrder804nPair(count);
 	const isPeriodontitis = options?.state === "Periodontitis";
 	const includeMed = options?.includeMedication ?? isPeriodontitis;
 	const medication = includeMed ? ORDER_804N_MEDICATION_CAOH2 : undefined;
 	const totalCompositePrice = pair.combinedPrice + (medication ? medication.price : 0);
-	const totalCompositePriceKopecks = (
-		(pair.combinedPriceKopecks ?? parseKopecks(pair.combinedPrice)) +
-		(medication ? medication.priceKopecks : 0)
-	) as Kopecks;
+	const totalCompositePriceKopecks = kopecksAdd(
+		pair.combinedPriceKopecks ?? parseKopecks(pair.combinedPrice),
+		medication ? medication.priceKopecks : toExactKopecks(0),
+	);
 
 	return {
 		fdiNumber,
@@ -562,11 +572,11 @@ export function calculateEndoTreatmentPriceKopecks(
 		? parseInt(toothRaw.replace(/[^0-9]/g, ""), 10) || 11
 		: toothRaw;
 
-	const canalCount = (
+	const canalCount = clampCanalCount(
 		typeof options.canalCount === "number" && options.canalCount >= 1 && options.canalCount <= 4
-			? Math.round(options.canalCount)
-			: getAnatomicalRootCanalCount(fdi)
-	) as AnatomicalCanalCount;
+			? options.canalCount
+			: getAnatomicalRootCanalCount(fdi),
+	);
 
 	const lineItems: Order804nBillingLineItem[] = [];
 
@@ -594,7 +604,7 @@ export function calculateEndoTreatmentPriceKopecks(
 	};
 
 	// 1. Анестезия
-	let anesthesiaKopecks = 0 as Kopecks;
+	let anesthesiaKopecks: Kopecks = toExactKopecks(0);
 	if (options.includeAnesthesia !== false) {
 		const isLowerMolar = Math.floor(fdi / 10) >= 3 && (fdi % 10) >= 6;
 		const anesth = isLowerMolar || options.anesthesiaType === "mandibular" || options.anesthesiaType === "torus"
@@ -608,7 +618,7 @@ export function calculateEndoTreatmentPriceKopecks(
 	}
 
 	// 2. Изоляция коффердамом
-	let cofferdamKopecks = 0 as Kopecks;
+	let cofferdamKopecks: Kopecks = toExactKopecks(0);
 	if (options.includeCofferdam !== false) {
 		const cofferdamItem = createLineItem(ORDER_804N_COFFERDAM_ISOLATION, 1);
 		cofferdamKopecks = cofferdamItem.totalKopecks;
@@ -616,7 +626,7 @@ export function calculateEndoTreatmentPriceKopecks(
 	}
 
 	// 3. Распломбирование при перелечивании
-	let unsealingKopecks = 0 as Kopecks;
+	let unsealingKopecks: Kopecks = toExactKopecks(0);
 	if (options.isRetreatment) {
 		const unsealingItem = createLineItem(ORDER_804N_UNSEALING, canalCount, canalCount);
 		unsealingKopecks = unsealingItem.totalKopecks;
@@ -630,7 +640,7 @@ export function calculateEndoTreatmentPriceKopecks(
 	lineItems.push(instItem);
 
 	// 5. Временное лекарственное пломбирование Ca(OH)2
-	let medicationKopecks = 0 as Kopecks;
+	let medicationKopecks: Kopecks = toExactKopecks(0);
 	if (options.includeMedicationCaOH2) {
 		const medItem = createLineItem(ORDER_804N_MEDICATION_CAOH2, 1, canalCount);
 		medicationKopecks = medItem.totalKopecks;
@@ -644,7 +654,7 @@ export function calculateEndoTreatmentPriceKopecks(
 	lineItems.push(obtItem);
 
 	// 7. Постоянная композитная реставрация
-	let restorationKopecks = 0 as Kopecks;
+	let restorationKopecks: Kopecks = toExactKopecks(0);
 	if (options.includeRestoration) {
 		const restCatalog = options.isMultiSurfaceRestoration
 			? ORDER_804N_THERAPY_CATALOG.compositeFillingMultiSurfaces
@@ -685,7 +695,7 @@ export function getOrder804nServicesForClinicalCase(
 	const canalOverride = options.canalCount ?? options.clinicalCanalCount;
 	const canalCount = validFdi
 		? getAnatomicalRootCanalCount(validFdi, canalOverride ?? undefined)
-		: (canalOverride ? (Math.min(4, Math.max(1, Math.round(canalOverride))) as AnatomicalCanalCount) : 1);
+		: (canalOverride ? clampCanalCount(canalOverride) : 1);
 
 	const icd = (options.icd10Code || "").trim().toUpperCase();
 	const isMultiSurface = Boolean(options.surfaces && options.surfaces.length >= 2);
@@ -875,7 +885,7 @@ export function calculateOrder804nBillingEstimate(
 	const canalOverride = options.canalCount ?? options.clinicalCanalCount;
 	const canalCount = validFdi
 		? getAnatomicalRootCanalCount(validFdi, canalOverride ?? undefined)
-		: (canalOverride ? (Math.min(4, Math.max(1, Math.round(canalOverride))) as AnatomicalCanalCount) : 1);
+		: (canalOverride ? clampCanalCount(canalOverride) : 1);
 
 	const totalKopecks = sumKopecks(items.map((i) => i.totalKopecks));
 	const totalRub = kopecksToRubles(totalKopecks);

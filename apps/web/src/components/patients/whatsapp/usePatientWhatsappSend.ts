@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { operatorReadableErrorDetail } from "../../../AppHelpers";
 import { useAppLogicContext } from "../../../contexts/AppLogicContext";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
 import { actionFailureToast, requestFailureCause } from "../../../lib/panelStateText";
 import { openWhatsAppChat, resolvePatientUpcomingAppointment } from "../../../store/telephonyStore";
@@ -13,8 +14,11 @@ function jsonObjectOrNull(raw: string): Record<string, unknown> | null {
 	if (typeof raw !== "string" || !raw.trim()) return null;
 	try {
 		const p: unknown = JSON.parse(raw.trim());
-		return typeof p === "object" && p !== null && !Array.isArray(p) ? (p as Record<string, unknown>) : null;
-	} catch { return null; }
+		return isPlainRecord(p) ? p : null;
+	} catch (err) {
+		logger.warn("Failed to parse messenger send response JSON", err);
+		return null;
+	}
 }
 
 export function usePatientWhatsappSend({ patientId, patientPhone, patientName }: PatientWhatsappSendPanelProps) {

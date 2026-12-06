@@ -1,4 +1,5 @@
 import type { Patient } from "@dental/shared";
+import { getErrorStatus, isPlainRecord } from "../../../lib/apiResponseHandler";
 import { usePatientStore } from "../../../store/patientStore";
 import { formatPhoneNumber } from "../../../utils/inputSanitation";
 import { showToast } from "../../GlobalToast";
@@ -85,26 +86,21 @@ export async function executePatientCreate(params: ExecutePatientCreateParams, o
 			);
 		}
 	} catch (err: unknown) {
-		const errorObj = err as {
-			status?: number;
-			message?: string;
-			duplicateData?: {
-				existingPatientId?: string;
-				existingPatient?: { id?: string };
-				error?: string;
-				isNameOnlyDuplicate?: boolean;
-			};
-		};
-		if (errorObj?.status === 409 || errorObj?.duplicateData) {
-			const dup = errorObj.duplicateData;
+		const status = getErrorStatus(err);
+		const dup = isPlainRecord(err) && isPlainRecord(err.duplicateData) ? err.duplicateData : null;
+		if (status === 409 || dup) {
+			const errorMessage = isPlainRecord(err) && typeof err.message === "string" ? err.message : undefined;
+			const dupExistingPatient = dup && isPlainRecord(dup.existingPatient) ? dup.existingPatient : null;
+			const existingId =
+				(dup && typeof dup.existingPatientId === "string" ? dup.existingPatientId : undefined) ||
+				(dupExistingPatient && typeof dupExistingPatient.id === "string" ? dupExistingPatient.id : undefined);
 			const conflictData: { message: string; existingPatientId?: string; isNameOnlyDuplicate?: boolean } = {
-				message: errorObj.message || "Обнаружена похожая карта пациента в картотеке.",
+				message: errorMessage || "Обнаружена похожая карта пациента в картотеке.",
 				isNameOnlyDuplicate: dup?.error === "PatientNameDuplicateError" || Boolean(dup?.isNameOnlyDuplicate),
 			};
-			const existingId = dup?.existingPatientId || dup?.existingPatient?.id;
 			if (existingId) conflictData.existingPatientId = existingId;
 			setDuplicateConflict(conflictData);
-			showToast(errorObj.message || "Найден однофамилец или совпадение карты", "warning", 5000);
+			showToast(errorMessage || "Найден однофамилец или совпадение карты", "warning", 5000);
 		}
 	}
 }

@@ -91,7 +91,7 @@ export const spokenAnatomicToothMap: Array<[RegExp, string]> =
 		({ archPattern, sidePattern, quadrant }) =>
 			spokenAnatomicToothPositions.flatMap(([position, positionPattern]) => {
 				const replacement = `зуб ${quadrant}${position}`;
-				return [
+				const pairs: Array<[RegExp, string]> = [
 					[
 						dentalTermPattern(
 							String.raw`${archPattern}\s+${sidePattern}\s+(?:${positionPattern})`,
@@ -110,6 +110,7 @@ export const spokenAnatomicToothMap: Array<[RegExp, string]> =
 						),
 						replacement,
 					],
-				] as Array<[RegExp, string]>;
+				];
+				return pairs;
 			}),
 	);

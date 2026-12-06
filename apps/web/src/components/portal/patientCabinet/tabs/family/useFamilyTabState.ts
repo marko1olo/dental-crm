@@ -2,6 +2,7 @@ import { useState, useMemo, useCallback } from "react";
 import { generateUuidV7 } from "@dental/shared";
 import type { PatientCabinetFamilyMember, PatientPersonalCabinetData } from "../../patientCabinetEngine";
 import { isDemoShowcaseMode, isDemoPatientId } from "../../../../../lib/demoMode.js";
+import { isPlainRecord } from "../../../../../lib/apiResponseHandler.js";
 import { RELATIONSHIP_OPTIONS, DEFAULT_FAMILY_MEMBERS } from "./familyConstants";
 
 function getPortalAuthHeaders(includeIdempotency = false): HeadersInit {
@@ -75,13 +76,15 @@ export function useFamilyTabState(
 			});
 
 			if (!resp.ok) {
-				let errBody: { message?: string } | null = null;
+				let errorMessage: string | undefined;
 				try {
-					errBody = (await resp.json()) as { message?: string } | null;
+					const rawErr: unknown = await resp.json();
+					const msg = isPlainRecord(rawErr) ? Reflect.get(rawErr, "message") : undefined;
+					if (typeof msg === "string" && msg) errorMessage = msg;
 				} catch (parseErr) {
 					onShowToast?.(`Ошибка разбора ответа (${resp.status}): ${String(parseErr).slice(0, 40)}`);
 				}
-				throw new Error(errBody?.message || `Ошибка сохранения прав (код ${resp.status})`);
+				throw new Error(errorMessage || `Ошибка сохранения прав (код ${resp.status})`);
 			}
 
 			onShowToast?.(
@@ -148,22 +151,26 @@ export function useFamilyTabState(
 			});
 
 			if (!resp.ok) {
-				let errBody: { message?: string } | null = null;
+				let errorMessage: string | undefined;
 				try {
-					errBody = (await resp.json()) as { message?: string } | null;
+					const rawErr: unknown = await resp.json();
+					const msg = isPlainRecord(rawErr) ? Reflect.get(rawErr, "message") : undefined;
+					if (typeof msg === "string" && msg) errorMessage = msg;
 				} catch (parseErr) {
 					onShowToast?.(`Ошибка разбора ответа (${resp.status}): ${String(parseErr).slice(0, 40)}`);
 				}
-				throw new Error(errBody?.message || `Ошибка добавления члена семьи (код ${resp.status})`);
+				throw new Error(errorMessage || `Ошибка добавления члена семьи (код ${resp.status})`);
 			}
 
-			let created: { memberId?: string } | null = null;
+			let serverMemberId: string | undefined;
 			try {
-				created = (await resp.json()) as { memberId?: string } | null;
+				const rawCreated: unknown = await resp.json();
+				const parsedId = isPlainRecord(rawCreated) ? Reflect.get(rawCreated, "memberId") : undefined;
+				if (typeof parsedId === "string" && parsedId) serverMemberId = parsedId;
 			} catch (parseErr) {
 				onShowToast?.(`Ошибка чтения ответа сервера: ${String(parseErr).slice(0, 40)}`);
 			}
-			const finalMemberId = created?.memberId || memberId;
+			const finalMemberId = serverMemberId || memberId;
 
 			const persistedMember: PatientCabinetFamilyMember = {
 				...newMember,

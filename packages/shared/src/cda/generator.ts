@@ -6,6 +6,7 @@
  */
 
 import { canonicalizeCdaXml } from "./c14n.js";
+import { isPlainRecord } from "../apiClient/httpClient.js";
 import { generateSemd101Xml } from "./generator101.js";
 import { generateSemd104Xml } from "./generator104.js";
 import { generateSemd043_1uXml } from "./generator043_1u.js";
@@ -22,11 +23,8 @@ export const generateSemd109Xml = generateSemd043_1uXml;
 export { generateSemd043_1uXml };
 export { generateSemd105Xml, type CdaSemd105Params } from "../egisz/cdaSemd105Generator.js";
 import type {
-	CdaDocumentParams,
 	CdaGenerationResult,
-	CdaSemd101Params,
-	CdaSemd104Params,
-	CdaSemd043_1uParams,
+	SemdDocKind,
 } from "./types.js";
 import { validateCdaParams } from "./validator.js";
 
@@ -45,22 +43,26 @@ export function generateCdaXml(params: unknown): CdaGenerationResult {
 		};
 	}
 
-	const docParams = params as CdaDocumentParams;
+	const rawKind = isPlainRecord(params) && typeof params.docKind === "string" ? params.docKind : "101";
 	let xml = "";
+	let docType: SemdDocKind = "101";
 
-	if (docParams.docKind === "104") {
+	if (rawKind === "104") {
 		const parsed = cdaSemd104Schema.parse(params);
-		xml = generateSemd104Xml(parsed as CdaSemd104Params);
+		xml = generateSemd104Xml(parsed);
+		docType = parsed.docKind;
 	} else if (
-		docParams.docKind === "043-1u" ||
-		docParams.docKind === "0431u" ||
-		docParams.docKind === "109"
+		rawKind === "043-1u" ||
+		rawKind === "0431u" ||
+		rawKind === "109"
 	) {
 		const parsed = cdaSemd043_1uSchema.parse(params);
-		xml = generateSemd043_1uXml(parsed as CdaSemd043_1uParams);
+		xml = generateSemd043_1uXml(parsed);
+		docType = parsed.docKind;
 	} else {
 		const parsed = cdaSemd101Schema.parse(params);
-		xml = generateSemd101Xml(parsed as CdaSemd101Params);
+		xml = generateSemd101Xml(parsed);
+		docType = parsed.docKind;
 	}
 
 	const canonicalXml = canonicalizeCdaXml(xml);
@@ -69,6 +71,6 @@ export function generateCdaXml(params: unknown): CdaGenerationResult {
 		success: true,
 		xml,
 		canonicalXml,
-		docType: docParams.docKind,
+		docType,
 	};
 }

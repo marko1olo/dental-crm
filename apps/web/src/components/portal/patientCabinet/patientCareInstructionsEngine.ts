@@ -287,7 +287,7 @@ export function generateCareMemo(input: GenerateCareMemoInput): PatientCareMemo 
 	}
 
 	// Генерация печатного листа А4
-	const memoObjPartial = {
+	const memoObjPartial: Omit<PatientCareMemo, "printHtml"> = {
 		id: memoId,
 		memoDateIso,
 		interventionType: detectedType,
@@ -316,7 +316,7 @@ export function generateCareMemo(input: GenerateCareMemoInput): PatientCareMemo 
 		smsDeepLink,
 	};
 
-	const printHtml = generateCareMemoPrintHtml(memoObjPartial as PatientCareMemo);
+	const printHtml = generateCareMemoPrintHtml(memoObjPartial);
 
 	return {
 		...memoObjPartial,
@@ -363,7 +363,7 @@ export function generateCareMemoSmsText(memo: PatientCareMemo): string {
 // A4 PRINT SHEET GENERATOR (PREMIUM MEDICAL DESIGN)
 // ============================================================================
 
-export function generateCareMemoPrintHtml(memo: PatientCareMemo): string {
+export function generateCareMemoPrintHtml(memo: Omit<PatientCareMemo, "printHtml">): string {
 	const recsHtml = memo.recommendations
 		.map(
 			(rec) => `

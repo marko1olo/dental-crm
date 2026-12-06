@@ -7,6 +7,7 @@
  */
 
 import { EGISZ_OIDS } from "./oids.js";
+import { isPlainRecord } from "../apiClient/httpClient.js";
 import {
 	cdaDocumentParamsSchema,
 	cdaSemd043_1uSchema,
@@ -57,38 +58,65 @@ export function validateCdaParams(params: unknown): CdaValidationResult {
 		return { valid: false, errors, warnings, issues };
 	}
 
-	const docParams = params as Partial<CdaDocumentParams>;
-	const docKind = docParams.docKind || "101";
+	const docKind =
+		isPlainRecord(params) && typeof params.docKind === "string"
+			? params.docKind
+			: "101";
 
-	let parsedResult:
-		| ReturnType<typeof cdaSemd101Schema.safeParse>
-		| ReturnType<typeof cdaSemd104Schema.safeParse>
-		| ReturnType<typeof cdaSemd043_1uSchema.safeParse>;
+	let data:
+		| CdaSemd101Params
+		| CdaSemd104Params
+		| CdaSemd043_1uParams;
 
 	if (docKind === "104") {
-		parsedResult = cdaSemd104Schema.safeParse(params);
-	} else if (docKind === "043-1u" || docKind === "0431u" || docKind === "109") {
-		parsedResult = cdaSemd043_1uSchema.safeParse(params);
-	} else {
-		parsedResult = cdaSemd101Schema.safeParse(params);
-	}
-
-	if (!parsedResult.success) {
-		for (const issue of parsedResult.error.issues) {
-			const pathStr = issue.path.join(".");
-			const msg = `Поле "${pathStr}": ${issue.message}`;
-			errors.push(msg);
-			issues.push({
-				path: pathStr,
-				field: issue.path[issue.path.length - 1]?.toString() || "field",
-				message: issue.message,
-				severity: "error",
-			});
+		const parsedResult = cdaSemd104Schema.safeParse(params);
+		if (!parsedResult.success) {
+			for (const issue of parsedResult.error.issues) {
+				const pathStr = issue.path.join(".");
+				errors.push(`Поле "${pathStr}": ${issue.message}`);
+				issues.push({
+					path: pathStr,
+					field: issue.path[issue.path.length - 1]?.toString() || "field",
+					message: issue.message,
+					severity: "error",
+				});
+			}
+			return { valid: false, errors, warnings, issues };
 		}
-		return { valid: false, errors, warnings, issues };
+		data = parsedResult.data;
+	} else if (docKind === "043-1u" || docKind === "0431u" || docKind === "109") {
+		const parsedResult = cdaSemd043_1uSchema.safeParse(params);
+		if (!parsedResult.success) {
+			for (const issue of parsedResult.error.issues) {
+				const pathStr = issue.path.join(".");
+				errors.push(`Поле "${pathStr}": ${issue.message}`);
+				issues.push({
+					path: pathStr,
+					field: issue.path[issue.path.length - 1]?.toString() || "field",
+					message: issue.message,
+					severity: "error",
+				});
+			}
+			return { valid: false, errors, warnings, issues };
+		}
+		data = parsedResult.data;
+	} else {
+		const parsedResult = cdaSemd101Schema.safeParse(params);
+		if (!parsedResult.success) {
+			for (const issue of parsedResult.error.issues) {
+				const pathStr = issue.path.join(".");
+				errors.push(`Поле "${pathStr}": ${issue.message}`);
+				issues.push({
+					path: pathStr,
+					field: issue.path[issue.path.length - 1]?.toString() || "field",
+					message: issue.message,
+					severity: "error",
+				});
+			}
+			return { valid: false, errors, warnings, issues };
+		}
+		data = parsedResult.data;
 	}
-
-	const data = parsedResult.data;
 
 	// ─── 1. Валидация данных пациента (Patient Checks) ────────────────────────
 	if (!data.patient.name.last || !data.patient.name.first) {
@@ -257,8 +285,7 @@ export function validateCdaParams(params: unknown): CdaValidationResult {
 		data.docKind === "043u" ||
 		data.docKind === "108"
 	) {
-		const d101 = data as CdaSemd101Params;
-		for (const diag of d101.diagnoses) {
+		for (const diag of data.diagnoses) {
 			if (!validateIcd10Code(diag.icd10Code)) {
 				errors.push(`Диагноз: Некорректный код МКБ-10 "${diag.icd10Code}"`);
 				issues.push({
@@ -283,8 +310,8 @@ export function validateCdaParams(params: unknown): CdaValidationResult {
 			}
 		}
 
-		if (d101.dentalStatus) {
-			for (const st of d101.dentalStatus) {
+		if (data.dentalStatus) {
+			for (const st of data.dentalStatus) {
 				if (!validateFdiToothNumber(st.tooth)) {
 					errors.push(
 						`Зубная формула: Недопустимый номер зуба FDI "${st.tooth}" (разрешены 11..48, 51..85)`,
@@ -300,8 +327,8 @@ export function validateCdaParams(params: unknown): CdaValidationResult {
 			}
 		}
 
-		if (d101.services) {
-			for (const s of d101.services) {
+		if (data.services) {
+			for (const s of data.services) {
 				if (!validateOrder804nCode(s.code)) {
 					errors.push(
 						`Услуги: Код услуги "${s.code}" не соответствует Номенклатуре медицинских услуг Приказа 804н (ожидается A16.07.xxx или B01.065.xxx)`,
@@ -317,8 +344,7 @@ export function validateCdaParams(params: unknown): CdaValidationResult {
 			}
 		}
 	} else if (data.docKind === "104") {
-		const d104 = data as CdaSemd104Params;
-		for (const diag of d104.dischargeDiagnoses) {
+		for (const diag of data.dischargeDiagnoses) {
 			if (!validateIcd10Code(diag.icd10Code)) {
 				errors.push(
 					`Выписной диагноз: Некорректный код МКБ-10 "${diag.icd10Code}"`,
@@ -337,8 +363,7 @@ export function validateCdaParams(params: unknown): CdaValidationResult {
 		data.docKind === "0431u" ||
 		data.docKind === "109"
 	) {
-		const d043 = data as CdaSemd043_1uParams;
-		if (!d043.orthodonticDiagnosis.trim()) {
+		if (!data.orthodonticDiagnosis.trim()) {
 			errors.push(
 				"Ортодонтия 043-1/у: Клинический ортодонтический диагноз обязателен",
 			);
@@ -350,7 +375,7 @@ export function validateCdaParams(params: unknown): CdaValidationResult {
 			});
 		}
 
-		const icdToCheck = d043.icd10Code || "K07.2";
+		const icdToCheck = data.icd10Code || "K07.2";
 		if (!validateIcd10Code(icdToCheck)) {
 			errors.push(
 				`Ортодонтия 043-1/у: Некорректный код МКБ-10 "${icdToCheck}"`,
@@ -364,8 +389,8 @@ export function validateCdaParams(params: unknown): CdaValidationResult {
 			});
 		}
 
-		if (d043.dentalStatus) {
-			for (const st of d043.dentalStatus) {
+		if (data.dentalStatus) {
+			for (const st of data.dentalStatus) {
 				if (!validateFdiToothNumber(st.tooth)) {
 					errors.push(
 						`Зубная формула: Недопустимый номер зуба FDI "${st.tooth}"`,
@@ -381,8 +406,8 @@ export function validateCdaParams(params: unknown): CdaValidationResult {
 			}
 		}
 
-		if (d043.services) {
-			for (const s of d043.services) {
+		if (data.services) {
+			for (const s of data.services) {
 				if (!validateOrder804nCode(s.code)) {
 					warnings.push(
 						`Услуги: Код услуги "${s.code}" не соответствует Номенклатуре 804н`,

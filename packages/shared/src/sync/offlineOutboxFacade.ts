@@ -150,8 +150,8 @@ export interface CrdtStorageDriver {
 	readonly name: string;
 	isAvailable(): boolean;
 	saveEntity<T>(kind: SyncMutationEntityKind, id: string, data: T, vector?: MutationVector | undefined): Promise<void>;
-	loadEntity<T>(kind: SyncMutationEntityKind, id: string): Promise<{ data: T; vector?: MutationVector | undefined } | null>;
-	listEntities<T>(kind: SyncMutationEntityKind): Promise<Array<{ id: string; data: T; vector?: MutationVector | undefined }>>;
+	loadEntity(kind: SyncMutationEntityKind, id: string): Promise<{ data: unknown; vector?: MutationVector | undefined } | null>;
+	listEntities(kind: SyncMutationEntityKind): Promise<Array<{ id: string; data: unknown; vector?: MutationVector | undefined }>>;
 	deleteEntity(kind: SyncMutationEntityKind, id: string): Promise<void>;
 	enqueueOutbox(item: CrdtOutboxQueueItem): Promise<void>;
 	getPendingOutbox(): Promise<CrdtOutboxQueueItem[]>;
@@ -159,8 +159,21 @@ export interface CrdtStorageDriver {
 	updateOutboxStatus(id: string, status: CrdtOutboxStatus, error?: string | undefined, lockOwner?: string | undefined): Promise<void>;
 	pruneCommittedOutbox(): Promise<number>;
 	saveKv(key: string, value: unknown): Promise<void>;
-	loadKv<T>(key: string): Promise<T | null>;
+	loadKv(key: string): Promise<unknown>;
 	clear(): Promise<void>;
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isOdontogramToothState(value: unknown): value is OdontogramToothState {
+	return (
+		isPlainRecord(value) &&
+		typeof value.toothNumber === "number" &&
+		typeof value.statusCode === "string" &&
+		Array.isArray(value.surfaces)
+	);
 }
 
 export interface CrdtSyncEngineOptions {
@@ -190,25 +203,25 @@ export class MemoryCrdtStorageDriver implements CrdtStorageDriver {
 		this.entities.set(`${kind}:${id}`, { data, ...(vector ? { vector } : {}) });
 	}
 
-	public async loadEntity<T>(
+	public async loadEntity(
 		kind: SyncMutationEntityKind,
 		id: string,
-	): Promise<{ data: T; vector?: MutationVector | undefined } | null> {
+	): Promise<{ data: unknown; vector?: MutationVector | undefined } | null> {
 		const found = this.entities.get(`${kind}:${id}`);
 		if (!found) return null;
-		return { data: found.data as T, ...(found.vector ? { vector: found.vector } : {}) };
+		return { data: found.data, ...(found.vector ? { vector: found.vector } : {}) };
 	}
 
-	public async listEntities<T>(
+	public async listEntities(
 		kind: SyncMutationEntityKind,
-	): Promise<Array<{ id: string; data: T; vector?: MutationVector | undefined }>> {
-		const result: Array<{ id: string; data: T; vector?: MutationVector | undefined }> = [];
+	): Promise<Array<{ id: string; data: unknown; vector?: MutationVector | undefined }>> {
+		const result: Array<{ id: string; data: unknown; vector?: MutationVector | undefined }> = [];
 		const prefix = `${kind}:`;
 		for (const [key, val] of this.entities.entries()) {
 			if (key.startsWith(prefix)) {
 				result.push({
 					id: key.slice(prefix.length),
-					data: val.data as T,
+					data: val.data,
 					...(val.vector ? { vector: val.vector } : {}),
 				});
 			}
@@ -265,9 +278,9 @@ export class MemoryCrdtStorageDriver implements CrdtStorageDriver {
 		this.kv.set(key, value);
 	}
 
-	public async loadKv<T>(key: string): Promise<T | null> {
+	public async loadKv(key: string): Promise<unknown> {
 		const val = this.kv.get(key);
-		return val !== undefined ? (val as T) : null;
+		return val !== undefined ? val : null;
 	}
 
 	public async clear(): Promise<void> {
@@ -378,17 +391,18 @@ export class CrdtSyncEngine {
 		const nowIso = getAdjustedNowIso();
 		const lamport = this.nextLogical();
 		this.vectorClock = incrementVectorClock(this.vectorClock, this.nodeId);
-		const existing = await this.storage.loadEntity<Record<string, unknown>>(
+		const existing = await this.storage.loadEntity(
 			"appointment",
 			appointment.id,
 		);
+		const existingData = existing && isPlainRecord(existing.data) ? existing.data : null;
 		const resolved = resolveScheduleAppointmentCrdt({
-			existingAppointment: existing ? existing.data : null,
+			existingAppointment: existingData,
 			incomingAppointment: appointment,
 			existingClock: this.vectorClock,
 			incomingClock: this.vectorClock,
 			existingUpdatedAt:
-				typeof existing?.data?.updatedAt === "string" ? existing.data.updatedAt : undefined,
+				typeof existingData?.updatedAt === "string" ? existingData.updatedAt : undefined,
 			incomingUpdatedAt: nowIso,
 			nodeId: this.nodeId,
 		});
@@ -417,11 +431,12 @@ export class CrdtSyncEngine {
 		const nowIso = getAdjustedNowIso();
 		const lamport = this.nextLogical();
 		this.vectorClock = incrementVectorClock(this.vectorClock, this.nodeId);
-		const existing = await this.storage.loadEntity<{
-			patientId: string;
-			teeth: OdontogramToothState[];
-		}>("odontogram_state", patientId);
-		const mergedTeeth = mergeOdontogramTeethCrdt(existing?.data?.teeth || [], teeth);
+		const existing = await this.storage.loadEntity("odontogram_state", patientId);
+		const existingTeethRaw = existing && isPlainRecord(existing.data) ? existing.data.teeth : undefined;
+		const existingTeeth = Array.isArray(existingTeethRaw)
+			? existingTeethRaw.filter(isOdontogramToothState)
+			: [];
+		const mergedTeeth = mergeOdontogramTeethCrdt(existingTeeth, teeth);
 		const entityPayload = {
 			patientId,
 			...(this.organizationId ? { organizationId: this.organizationId } : {}),
@@ -472,14 +487,15 @@ export class CrdtSyncEngine {
 		const nowIso = getAdjustedNowIso();
 		const lamport = this.nextLogical();
 		this.vectorClock = incrementVectorClock(this.vectorClock, this.nodeId);
-		const existing = await this.storage.loadEntity<Record<string, unknown>>("visit_diary", diary.id);
+		const existing = await this.storage.loadEntity("visit_diary", diary.id);
+		const existingData = existing && isPlainRecord(existing.data) ? existing.data : null;
 		const resolved = resolveForm043DiaryCrdt({
-			existingDiary: existing ? existing.data : null,
+			existingDiary: existingData,
 			incomingDiary: diary,
 			existingClock: this.vectorClock,
 			incomingClock: this.vectorClock,
 			existingUpdatedAt:
-				typeof existing?.data?.updatedAt === "string" ? existing.data.updatedAt : undefined,
+				typeof existingData?.updatedAt === "string" ? existingData.updatedAt : undefined,
 			incomingUpdatedAt: nowIso,
 			nodeId: this.nodeId,
 		});
@@ -507,11 +523,12 @@ export class CrdtSyncEngine {
 		const nowIso = getAdjustedNowIso();
 		const lamport = this.nextLogical();
 		this.vectorClock = incrementVectorClock(this.vectorClock, this.nodeId);
-		const existing = await this.storage.loadEntity<Record<string, unknown>>("patient", patient.id);
+		const existing = await this.storage.loadEntity("patient", patient.id);
+		const existingData = existing && isPlainRecord(existing.data) ? existing.data : null;
 		const merged = mergeFieldLevelCrdt({
 			entityKind: "patient",
 			entityId: patient.id,
-			serverEntity: existing ? existing.data : null,
+			serverEntity: existingData,
 			...(existing?.vector ? { serverVector: existing.vector } : {}),
 			clientPatch: patient,
 			clientUpdatedAt: nowIso,

@@ -31,6 +31,14 @@ export interface TelegramMiniAppViewProps {
 	readonly telegramBotUsername?: string | null | undefined;
 }
 
+function toTelegramCabinetTab(tab: TelegramTab): TelegramCabinetTab | null {
+	if (tab === "cabinet") return "appointments";
+	if (tab === "teeth" || tab === "appointments" || tab === "imaging" || tab === "tax" || tab === "finance") {
+		return tab;
+	}
+	return null;
+}
+
 export const TelegramMiniAppView: React.FC<TelegramMiniAppViewProps> = memo(({
 	organizationId: propOrgId,
 	initialTab,
@@ -50,14 +58,15 @@ export const TelegramMiniAppView: React.FC<TelegramMiniAppViewProps> = memo(({
 		telegramBotUsername: propBotUsername,
 	});
 
-	if (["cabinet", "teeth", "appointments", "imaging", "tax", "finance"].includes(state.activeTab)) {
+	const cabinetTab = toTelegramCabinetTab(state.activeTab);
+	if (cabinetTab) {
 		return (
 			<ClinicBrandingProvider organizationId={propOrgId} mode="public" scopeToContainer>
 				<TelegramPatientPortalCabinet
 					organizationId={propOrgId}
 					patientId={propPatientId}
 					telegramBotUsername={state.telegramBotUsername}
-					initialTab={state.activeTab === "cabinet" ? "appointments" : (state.activeTab as TelegramCabinetTab)}
+					initialTab={cabinetTab}
 					initialTaxSheetOpen={state.isTaxSheetRequested}
 					onBack={() => state.setActiveTab("odontogram")}
 				/>

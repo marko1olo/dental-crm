@@ -87,7 +87,10 @@ export function useCabinetCalculatedViews(data: PatientPersonalCabinetData, sele
 				fiscalDocumentNumber: inv.fiscalReceiptNumber || "",
 				fiscalSign: "",
 				serviceName: inv.titleRu,
-				dateIso: (inv.dateIso as string) || (inv.issueDateIso as string) || new Date().toISOString().slice(0, 10),
+				dateIso:
+					(typeof inv.dateIso === "string" && inv.dateIso) ||
+					(typeof inv.issueDateIso === "string" && inv.issueDateIso) ||
+					new Date().toISOString().slice(0, 10),
 				amountRub: inv.totalAmountRub,
 				taxCode: resolveTaxDeductionCategoryShared(inv.titleRu),
 			}));

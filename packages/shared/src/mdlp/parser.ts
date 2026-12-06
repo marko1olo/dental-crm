@@ -38,13 +38,8 @@ export function safeComputeGtinCheckDigit(gtin13: unknown): {
 			error: `Неверный формат входных данных для вычисления контрольной суммы GTIN: "${String(gtin13)}". Ожидалось ровно 13 цифр.`,
 		};
 	}
-	try {
-		const checkDigit = computeGtinCheckDigit(gtin13);
-		return { isValid: true, checkDigit };
-	} catch (err: unknown) {
-		const error = err instanceof Error ? err.message : "Ошибка вычисления контрольной суммы";
-		return { isValid: false, error };
-	}
+	const checkDigit = computeGtinCheckDigit(gtin13);
+	return { isValid: true, checkDigit };
 }
 
 /**
@@ -486,6 +481,7 @@ export function safeParseMdlpDataMatrix(
 			errors: parsed.errors,
 		};
 	} catch (err: unknown) {
+		console.warn("[mdlp/parser] Failed to parse DataMatrix barcode:", err);
 		const message = err instanceof Error ? err.message : "Неизвестная ошибка разбора штрихкода";
 		const fallbackData: MdlpParsedBarcode = {
 			rawBarcode: typeof rawInput === "string" ? rawInput : "",

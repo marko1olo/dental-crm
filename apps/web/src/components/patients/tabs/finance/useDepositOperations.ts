@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { generateUuidV7, kopecksToRubles, rublesToKopecks } from "@dental/shared";
 import { showToast } from "../../../GlobalToast";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
@@ -14,11 +15,30 @@ async function safeReadJsonBody(res: Response): Promise<unknown> {
 	try {
 		const text = await res.text();
 		if (!text.trim()) return null;
-		return JSON.parse(text) as unknown;
+		return JSON.parse(text);
 	} catch (err) {
 		clientLogger.warn("[useDepositOperations] Failed to parse JSON response", err, { status: res.status });
 		return null;
 	}
+}
+
+function toPaymentMethod(value: unknown): PaymentMethod {
+	switch (value) {
+		case "cash":
+		case "card":
+		case "sbp":
+			return value;
+		default:
+			return "card";
+	}
+}
+
+function extractApiErrorMessage(raw: unknown, fallback: string): string {
+	if (isPlainRecord(raw)) {
+		if (typeof raw.message === "string" && raw.message) return raw.message;
+		if (typeof raw.error === "string" && raw.error) return raw.error;
+	}
+	return fallback;
 }
 
 function isNetworkFailure(err: unknown): boolean {
@@ -80,15 +100,13 @@ export async function fetchDepositOperationsHistory(
 	const seenIds = new Set<string>();
 
 	// 1. Семейная история операций
-	const familyPayload =
-		familyRes && typeof familyRes === "object" && "data" in familyRes
-			? (familyRes as { data?: unknown }).data
-			: familyRes;
+	const familyPayload = unwrapApiEnvelope(familyRes);
 	if (Array.isArray(familyPayload)) {
 		for (const item of familyPayload) {
-			if (!item?.id || seenIds.has(item.id)) continue;
+			if (!isPlainRecord(item) || typeof item.id !== "string" || seenIds.has(item.id)) continue;
 			seenIds.add(item.id);
-			const dateObj = new Date(item.date || Date.now());
+			const rawDate = typeof item.date === "string" || typeof item.date === "number" ? item.date : Date.now();
+			const dateObj = new Date(rawDate);
 			const isTopup = item.operationType === "topup";
 			const isRefund = item.operationType === "refund";
 			const amtKop =
@@ -96,30 +114,31 @@ export async function fetchDepositOperationsHistory(
 					? Math.abs(item.amountKopecks)
 					: rublesToKopecks(Math.abs(Number(item.amountRub) || 0));
 			const amtRub = kopecksToRubles(amtKop);
+			const rawMethod = typeof item.method === "string" ? item.method : "card";
+			const noteText = typeof item.note === "string" ? item.note : "";
 
 			records.push({
-				id: String(item.id),
+				id: item.id,
 				date: dateObj.toLocaleDateString("ru-RU"),
 				time: dateObj.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }),
 				type: isTopup ? "family_share" : isRefund ? "charge" : "charge",
 				typeLabelRu: isTopup ? "Семейный аванс (+)" : isRefund ? "Возврат аванса (-)" : "Списание аванса (-)",
 				amountRub: amtRub,
 				amountKopecks: amtKop,
-				method: item.method === "pool" ? "family" : item.method || "card",
-				methodLabelRu: mapMethodToLabel(item.method),
+				method: rawMethod === "pool" || rawMethod === "family" ? "family" : toPaymentMethod(rawMethod),
+				methodLabelRu: mapMethodToLabel(rawMethod),
 				status: "completed",
-				note: item.note || (isTopup ? "Пополнение семейного счёта" : "Списание с семейного депозита"),
+				note: noteText || (isTopup ? "Пополнение семейного счёта" : "Списание с семейного депозита"),
 			});
 		}
 	}
 
 	// 2. Персональные проводки пациента из billing
-	const billingItems = Array.isArray((billingRes as { data?: unknown[] })?.data)
-		? (billingRes as { data: Array<{ id: string; amountRub: number; amountKopecks?: number; method: string; status: string; note?: string; createdAt?: string; paidAt?: string }> }).data
-		: [];
+	const unwrappedBilling = unwrapApiEnvelope(billingRes);
+	const billingItems = Array.isArray(unwrappedBilling) ? unwrappedBilling : [];
 
 	for (const p of billingItems) {
-		if (!p?.id || seenIds.has(p.id)) continue;
+		if (!isPlainRecord(p) || typeof p.id !== "string" || seenIds.has(p.id)) continue;
 		seenIds.add(p.id);
 
 		const rawKop =
@@ -128,26 +147,34 @@ export async function fetchDepositOperationsHistory(
 				: rublesToKopecks(Number(p.amountRub) || 0);
 		const isNegative = rawKop < 0 || p.status === "refunded";
 		const isPlanned = p.status === "planned";
-		const isDepositMethod = p.method === "family_wallet" || p.method === "deposit";
+		const rawMethod = typeof p.method === "string" ? p.method : "card";
+		const isDepositMethod = rawMethod === "family_wallet" || rawMethod === "deposit";
 		const amtKop = Math.abs(rawKop);
 		const amtRub = kopecksToRubles(amtKop);
-		const dateObj = new Date(p.paidAt || p.createdAt || Date.now());
+		const paidOrCreated =
+			typeof p.paidAt === "string" && p.paidAt
+				? p.paidAt
+				: typeof p.createdAt === "string" && p.createdAt
+					? p.createdAt
+					: Date.now();
+		const dateObj = new Date(paidOrCreated);
+		const noteText = typeof p.note === "string" ? p.note : "";
 
 		// Классификация: положительный planned или внесение — topup, отрицательный или зачет family_wallet — charge
 		const isTopup = !isNegative && (isPlanned || (!isDepositMethod && rawKop > 0));
 
 		records.push({
-			id: String(p.id),
+			id: p.id,
 			date: dateObj.toLocaleDateString("ru-RU"),
 			time: dateObj.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }),
 			type: isTopup ? "deposit" : "charge",
 			typeLabelRu: isTopup ? "Внесение аванса (+)" : "Списание аванса (-)",
 			amountRub: amtRub,
 			amountKopecks: amtKop,
-			method: p.method as PaymentMethod,
-			methodLabelRu: mapMethodToLabel(p.method),
+			method: toPaymentMethod(rawMethod),
+			methodLabelRu: mapMethodToLabel(rawMethod),
 			status: "completed",
-			note: p.note || (isTopup ? "Внесение аванса на лицевой счёт" : "Зачёт средств в счёт лечения"),
+			note: noteText || (isTopup ? "Внесение аванса на лицевой счёт" : "Зачёт средств в счёт лечения"),
 		});
 	}
 
@@ -210,8 +237,8 @@ export async function executeDepositOperationRequest(params: SubmitDepositOperat
 				body: JSON.stringify(familyBody),
 			});
 			if (!resp.ok) {
-				const errData = (await safeReadJsonBody(resp)) as { message?: string; error?: string } | null;
-				throw new Error(errData?.message || errData?.error || `Ошибка операции с семейным авансом (код ${resp.status})`);
+				const errBody = await safeReadJsonBody(resp);
+				throw new Error(extractApiErrorMessage(errBody, `Ошибка операции с семейным авансом (код ${resp.status})`));
 			}
 		} else if (patient?.id) {
 			if (isTopup) {
@@ -234,8 +261,8 @@ export async function executeDepositOperationRequest(params: SubmitDepositOperat
 					body: JSON.stringify(topupPayload),
 				});
 				if (!resp.ok) {
-					const errData = (await safeReadJsonBody(resp)) as { message?: string; error?: string } | null;
-					throw new Error(errData?.message || errData?.error || `Ошибка проведения финансовой операции (код ${resp.status})`);
+					const errBody = await safeReadJsonBody(resp);
+					throw new Error(extractApiErrorMessage(errBody, `Ошибка проведения финансовой операции (код ${resp.status})`));
 				}
 			} else {
 				const refundMethod = method === "sbp" ? "sbp" : method === "cash" ? "cash" : "card";
@@ -257,8 +284,8 @@ export async function executeDepositOperationRequest(params: SubmitDepositOperat
 					body: JSON.stringify(refundPayload),
 				});
 				if (!refundResp.ok) {
-					const errData = (await safeReadJsonBody(refundResp)) as { message?: string; error?: string } | null;
-					throw new Error(errData?.message || errData?.error || `Ошибка списания аванса (код ${refundResp.status})`);
+					const errBody = await safeReadJsonBody(refundResp);
+					throw new Error(extractApiErrorMessage(errBody, `Ошибка списания аванса (код ${refundResp.status})`));
 				}
 			}
 		}

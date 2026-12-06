@@ -65,6 +65,13 @@ const TABS = [
 	{ id: "family", testId: "tab-patient-family", label: "Семья", Icon: Users },
 ] as const;
 
+function toPatientCardTab(value: string): PatientCardTab | null {
+	for (const tab of TABS) {
+		if (tab.id === value) return tab.id;
+	}
+	return null;
+}
+
 export function resolvePatientCardVisibleTabs(params: {
 	readonly hasDentalLab: boolean;
 	readonly hasReclamations: boolean;
@@ -298,7 +305,10 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 									aria-label="Раздел карты пациента"
 									data-testid="patient-card-mobile-tab-select"
 									value={activeTab}
-									onChange={(e) => setActiveTab(e.target.value as PatientCardTab)}
+									onChange={(e) => {
+										const nextTab = toPatientCardTab(e.target.value);
+										if (nextTab) setActiveTab(nextTab);
+									}}
 									className="w-full min-h-[44px] h-11 px-3 rounded-xl text-sm font-semibold bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)]"
 								>
 									{visibleTabs.map((tab) => (
@@ -331,7 +341,7 @@ export const PatientCardModal: React.FC<PatientCardModalProps> = React.memo(func
 													: "border-transparent bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)]/70 font-medium"
 											}`}
 											onClick={() => {
-												setActiveTab(tab.id as PatientCardTab);
+												setActiveTab(tab.id);
 											}}
 											leftIcon={<Icon className="w-3.5 h-3.5 shrink-0" />}
 										>

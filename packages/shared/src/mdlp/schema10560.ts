@@ -260,6 +260,7 @@ export function safeParseMdlpSchema10560Xml(xml: unknown): SafeParseMdlpSchema10
 		}
 		return { success: true, data: parsed };
 	} catch (err: unknown) {
+		console.warn("[mdlp/schema10560] Failed to parse Schema 10560 XML:", err);
 		const message = err instanceof Error ? err.message : "Неизвестная ошибка разбора XML схемы 10560";
 		return { success: false, errors: [message] };
 	}

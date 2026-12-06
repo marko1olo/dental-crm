@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useAppLogicContext } from "../../../contexts/AppLogicContext";
 import { usePatientResource } from "../../../hooks/usePatientResource";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { actionFailureToast, resolvePanelPhase, unconfirmedActionToast } from "../../../lib/panelStateText";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
@@ -37,9 +38,7 @@ export function usePatientArchiveAndBlacklistLogic(patientId: string) {
 	const statusPhase = resolvePanelPhase({ isLoading: loading, hasFailure: Boolean(loadFailure), isEmpty: reasons.length === 0 });
 	const statusUnknown = statusPhase === "failed" && optimisticBlacklist === null;
 
-	const patientName = (dashboard?.patients as Array<{ id: string; fullName?: string }> | undefined)?.find(
-		(p) => p.id === patientId,
-	)?.fullName ?? null;
+	const patientName = dashboard?.patients.find((p) => p.id === patientId)?.fullName ?? null;
 
 	const handleApplyStatus = async () => {
 		if (isApplying || loading) return;
@@ -67,7 +66,8 @@ export function usePatientArchiveAndBlacklistLogic(patientId: string) {
 			}
 			let data: Record<string, unknown> = {};
 			try {
-				data = (await res.json()) as Record<string, unknown>;
+				const raw: unknown = await res.json();
+				if (isPlainRecord(raw)) data = raw;
 			} catch (err) {
 				logger.error(err);
 				showToast(actionFailureToast("Ошибка ответа сервера", res.status ?? null), "error");

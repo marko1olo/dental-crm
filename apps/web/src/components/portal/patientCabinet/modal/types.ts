@@ -36,7 +36,19 @@ export type PatientCabinetTab =
 export function normalizePatientTab(tab?: string): PatientCabinetTab {
 	if (!tab) return "overview";
 	if (tab === "treatment_plan" || tab === "treatmentPlans" || tab === "plan") return "plans";
-	return (tab as PatientCabinetTab) || "overview";
+	if (
+		tab === "overview" ||
+		tab === "invoices" ||
+		tab === "plans" ||
+		tab === "documents" ||
+		tab === "appointments" ||
+		tab === "care" ||
+		tab === "passport" ||
+		tab === "family"
+	) {
+		return tab;
+	}
+	return "overview";
 }
 
 export interface PatientCabinetModalProps {

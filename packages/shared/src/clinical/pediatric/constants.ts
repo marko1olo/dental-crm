@@ -46,7 +46,7 @@ export const PRIMARY_TEETH = PRIMARY_TEETH_SET;
 export const primaryToothNumberSchema = z
 	.number()
 	.int()
-	.refine((n) => ALL_PRIMARY_TEETH.includes(n as (typeof ALL_PRIMARY_TEETH)[number]), {
+	.refine((n) => PRIMARY_TEETH_SET.has(n), {
 		message: "Номер зуба должен соответствовать временному прикусу (51-55, 61-65, 71-75, 81-85)",
 	});
 

@@ -12,6 +12,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { generateQrCodeSvg } from "@dental/shared/fiscal/qrGenerator";
 import { isDemoPatientId, isDemoShowcaseMode } from "../../../lib/demoMode";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import {
 	type StatutoryConsentItem,
@@ -259,32 +260,59 @@ export function useMobileSelfCheckinState(props: UseMobileSelfCheckinStateProps)
 				}),
 			});
 			if (res.ok) {
-				const json = await res.json();
-				const payloadData = json?.data ?? json;
-				if (payloadData?.patientName) setServerPatientName(payloadData.patientName);
-				if (payloadData?.doctorName) setServerDoctorName(payloadData.doctorName);
-				if (payloadData?.appointmentTime) setServerAppointmentTime(payloadData.appointmentTime);
-				if (payloadData?.cabinetName) setServerCabinetName(payloadData.cabinetName);
-				if (payloadData?.queueTicket) setServerQueueTicket(payloadData.queueTicket);
+				const json: unknown = await res.json();
+				const payloadData =
+					isPlainRecord(json) && isPlainRecord(json.data)
+						? json.data
+						: isPlainRecord(json)
+							? json
+							: null;
+				const readStr = (key: string): string | undefined => {
+					const val = payloadData ? Reflect.get(payloadData, key) : undefined;
+					return typeof val === "string" && val.length > 0 ? val : undefined;
+				};
+				const pName = readStr("patientName");
+				const dName = readStr("doctorName");
+				const apptTime = readStr("appointmentTime");
+				const cabName = readStr("cabinetName");
+				const qTicket = readStr("queueTicket");
+				const pId = readStr("patientId");
+				const vStatus = readStr("visitStatus");
+
+				if (pName) setServerPatientName(pName);
+				if (dName) setServerDoctorName(dName);
+				if (apptTime) setServerAppointmentTime(apptTime);
+				if (cabName) setServerCabinetName(cabName);
+				if (qTicket) setServerQueueTicket(qTicket);
 
 				setStep("completed");
 				props.onCheckinSuccess?.({
-					patientId: payloadData?.patientId || props.patientId || "",
+					patientId: pId || props.patientId || "",
 					signedConsents: payload.signed.filter((c) => c.isSigned).map((c) => c.id),
 					somaticProfile: payload.evaluatedRisks,
-					queueTicket: payloadData?.queueTicket || displayQueueTicket,
-					visitStatus: payloadData?.visitStatus || (payload.isEmergency ? "⚡ В холле / Ожидает экстренного врача" : payload.isFirstTime ? "🆕 В холле / Ожидает первичного осмотра и оформления" : "В холле / Ожидает приёма"),
+					queueTicket: qTicket || displayQueueTicket,
+					visitStatus: vStatus || (payload.isEmergency ? "⚡ В холле / Ожидает экстренного врача" : payload.isFirstTime ? "🆕 В холле / Ожидает первичного осмотра и оформления" : "В холле / Ожидает приёма"),
 				});
 				return;
 			}
-			let err: { message?: string; error?: string } | null = null;
+			let errorMessage: string | undefined;
 			try {
-				err = (await res.json()) as { message?: string; error?: string } | null;
+				const rawErr: unknown = await res.json();
+				if (isPlainRecord(rawErr)) {
+					const msg = Reflect.get(rawErr, "message");
+					const errStr = Reflect.get(rawErr, "error");
+					errorMessage =
+						(typeof msg === "string" && msg) ||
+						(typeof errStr === "string" && errStr) ||
+						undefined;
+				}
 			} catch (parseErr) {
 				clientLogger.warn("[useMobileSelfCheckinState] Failed to parse error JSON:", parseErr);
 			}
-			const errorMessage = err?.message || err?.error || "Не удалось зарегистрировать визит. Пожалуйста, обратитесь к администратору на ресепшн.";
-			setAuthError(errorMessage);
+			setAuthError(
+				errorMessage ||
+					"Не удалось зарегистрировать визит. Пожалуйста, обратитесь к администратору на ресепшн.",
+			);
 			if (isDemo) {
 				setStep("completed");
 				props.onCheckinSuccess?.({

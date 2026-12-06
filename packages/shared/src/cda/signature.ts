@@ -277,7 +277,8 @@ export function generateXadesXmlSignatureBlock(
 		try {
 			const sigBuf = Buffer.from(sig.signatureBase64, "base64");
 			certBase64 = extractCertificateFromCms(sigBuf) || undefined;
-		} catch {
+		} catch (err: unknown) {
+			console.warn("[cda/signature] Failed to extract certificate from CMS container:", err);
 			certBase64 = undefined;
 		}
 	}

@@ -3,6 +3,19 @@ import type { IdentityDocType, PatientGeneralInfo, PatientGeneralInfoUpdateFn } 
 import { IDENTITY_DOCUMENT_TYPES } from "./constants";
 import { ForeignIdentityDocumentFields } from "./ForeignIdentityDocumentFields";
 
+function toIdentityDocType(value: string): IdentityDocType {
+	switch (value) {
+		case "passport_rf":
+		case "birth_certificate":
+		case "foreign_passport":
+		case "residence_permit":
+		case "other":
+			return value;
+		default:
+			return "other";
+	}
+}
+
 interface IdentityDocumentFieldsProps {
 	patient?: PatientGeneralInfo | null | undefined;
 	onUpdatePatient?: PatientGeneralInfoUpdateFn | undefined;
@@ -26,7 +39,7 @@ export const IdentityDocumentFields: React.FC<IdentityDocumentFieldsProps> = ({
 						id="select-doc-type-field"
 						className="min-h-[44px] sm:min-h-[28px] h-7 px-2.5 text-xs rounded-lg bg-[var(--paper-strong)] border border-[var(--glass-border)] hover:bg-[var(--glass-hover,var(--paper-soft))] text-[var(--ink)] font-semibold cursor-pointer shadow-2xs transition-all"
 						value={patient?.docType ?? "passport_rf"}
-						onChange={(e) => onUpdatePatient?.("docType", e.target.value as IdentityDocType)}
+						onChange={(e) => onUpdatePatient?.("docType", toIdentityDocType(e.target.value))}
 						disabled={disabled}
 						data-testid="select-doc-type"
 					>

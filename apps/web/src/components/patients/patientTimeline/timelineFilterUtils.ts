@@ -1,5 +1,5 @@
 import type { ImagingStudy } from "@dental/shared";
-import { matchesDatePreset, type TactileDatePreset } from "../../radiology/RadiologyPatientSearchModal";
+import { matchesDatePreset } from "../../radiology/RadiologyPatientSearchModal";
 import { formatStudyDateKey, type GroupedDateStudies, type TimelineDatePreset } from "./types";
 
 export interface TimelineFilterCriteria {
@@ -25,7 +25,7 @@ export function filterTimelineStudies(studies: readonly ImagingStudy[], criteria
 			if (info.formattedDate !== criteria.date) return false;
 		}
 		if (criteria.datePreset !== "all") {
-			if (!matchesDatePreset(study.capturedAt || study.studyDate, criteria.datePreset as TactileDatePreset)) return false;
+			if (!matchesDatePreset(study.capturedAt || study.studyDate, criteria.datePreset)) return false;
 		}
 		if (criteria.tooth !== "all" && String(study.toothCode || "") !== criteria.tooth) return false;
 		return true;

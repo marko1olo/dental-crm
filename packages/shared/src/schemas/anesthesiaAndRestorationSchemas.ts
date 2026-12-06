@@ -30,13 +30,15 @@ export function calculateAnestheticSafety(params: {
 	const warnings: string[] = [];
 	const isPediatric =
 		typeof patientAgeYears === "number" && patientAgeYears > 0 && patientAgeYears < 18;
-	const hasValidWeight =
+	const validWeightKg =
 		typeof patientWeightKg === "number" &&
 		Number.isFinite(patientWeightKg) &&
-		patientWeightKg > 0;
+		patientWeightKg > 0
+			? patientWeightKg
+			: null;
 
 	let weight: number;
-	if (!hasValidWeight) {
+	if (validWeightKg === null) {
 		if (isPediatric) {
 			weight = estimatePediatricWeightKg(patientAgeYears);
 			warnings.push(
@@ -49,7 +51,7 @@ export function calculateAnestheticSafety(params: {
 			);
 		}
 	} else {
-		weight = Math.max(5, Math.min(250, patientWeightKg!));
+		weight = Math.max(5, Math.min(250, validWeightKg));
 	}
 
 	// 1. Определение предельной дозы на 1 кг массы тела (MRD) и абсолютного максимума

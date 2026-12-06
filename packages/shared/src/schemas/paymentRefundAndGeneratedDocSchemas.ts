@@ -283,13 +283,14 @@ export function documentPayloadAllowedKeys(
 	return documentPayloadKeysByKind[kind] ?? [];
 }
 
+const DOCUMENT_PAYLOAD_KEYS: readonly DocumentPayloadKey[] =
+	documentPayloadSchema.keyof().options;
+
 export function documentPayloadActualKeys(
 	payload: DocumentPayload | null | undefined,
 ): DocumentPayloadKey[] {
 	if (!payload) return [];
-	return Object.entries(payload)
-		.filter(([, value]) => value !== undefined)
-		.map(([key]) => key as DocumentPayloadKey);
+	return DOCUMENT_PAYLOAD_KEYS.filter((key) => payload[key] !== undefined);
 }
 
 export function documentPayloadDisallowedKeys(

@@ -19,7 +19,8 @@ export function getBaselineTeeth(dentitionMode: DentitionMode): ToothData[] {
 		: dentitionMode === "mixed"
 		? [...ALL_PERMANENT_TEETH, ...ALL_DECIDUOUS_TEETH]
 		: ALL_PERMANENT_TEETH;
-	return targetNumbers.map((num) => ({ toothNumber: num, state: "Healthy" as ToothState }));
+	const healthyState: ToothState = "Healthy";
+	return targetNumbers.map((num) => ({ toothNumber: num, state: healthyState }));
 }
 
 export function calculateKpuStats(teethData: readonly ToothData[]): KpuStats {

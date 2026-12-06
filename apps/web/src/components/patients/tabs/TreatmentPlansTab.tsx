@@ -59,6 +59,11 @@ export {
 	type TreatmentPlanItem,
 };
 
+function toTierCategory(tierId: string): TierCategory {
+	if (tierId === "economy" || tierId === "premium") return tierId;
+	return "optimum";
+}
+
 export interface TreatmentPlansTabProps {
 	patient?: PatientGeneralInfo | null | undefined;
 	patientId?: string | undefined;
@@ -315,7 +320,7 @@ export const TreatmentPlansTab: React.FC<TreatmentPlansTabProps> = React.memo(
 									planId={activePlan?.id}
 									patientPhone={patient?.phone}
 									planCreatedAtIso={activePlan?.createdAt}
-									onSelectTier={(tier) => setSelectedTier(tier.tierId as TierCategory)}
+									onSelectTier={(tier) => setSelectedTier(toTierCategory(tier.tierId))}
 									onApproveAndSign={() => handleOpenPresenter(activePlan?.id, selectedTier)}
 									onPrintContract={() => handlePrint(false)}
 									hideMobileThumbBar={true}

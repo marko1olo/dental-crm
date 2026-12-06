@@ -15,6 +15,8 @@ import {
 	type PsrSextantId,
 } from "./perioCatalogData";
 
+const PSR_CODE_OPTIONS: readonly PsrCode[] = [0, 1, 2, 3, 4];
+
 export interface PerioPsrSextantsGridProps {
 	readonly screeningMap: PsrScreeningMap;
 	readonly onUpdateSextant: (id: PsrSextantId, code: PsrCode, asterisk?: boolean) => void;
@@ -93,7 +95,7 @@ export const PerioPsrSextantsGrid: React.FC<PerioPsrSextantsGridProps> = React.m
 							</DenteButton>
 						</div>
 						<div className="grid grid-cols-5 gap-2 sm:gap-1.5">
-							{([0, 1, 2, 3, 4] as PsrCode[]).map((code) => (
+							{PSR_CODE_OPTIONS.map((code) => (
 								<DenteButton
 									key={code}
 									type="button"

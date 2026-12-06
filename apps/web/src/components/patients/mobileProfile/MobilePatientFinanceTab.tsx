@@ -53,7 +53,7 @@ export const MobilePatientFinanceTab: React.FC<MobilePatientFinanceTabProps> = (
 	const fullName = patient.fullName || "Пациент";
 
 	const familyBalance = useMemo(() => {
-		const p = patient as Partial<MobilePatientFinancePatient>;
+		const p: Partial<MobilePatientFinancePatient> = patient;
 		if (typeof p.familyBalanceKopecks === "number") {
 			return kopecksToRubles(p.familyBalanceKopecks);
 		}
@@ -70,7 +70,8 @@ export const MobilePatientFinanceTab: React.FC<MobilePatientFinanceTabProps> = (
 		return 0;
 	}, [patient]);
 
-	const familyGroupName = (patient as Partial<MobilePatientFinancePatient>).familyGroupName;
+	const fp: Partial<MobilePatientFinancePatient> = patient;
+	const familyGroupName = fp.familyGroupName;
 
 	const handleOpenCashier = () => {
 		if (onOpenCashier) {

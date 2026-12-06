@@ -424,13 +424,12 @@ export const CANONICAL_TOOTH_STATUS_ALIASES: Readonly<
 	"разрушенный корень": "Root",
 });
 
+const CANONICAL_TOOTH_STATE_SET: ReadonlySet<string> = new Set(CANONICAL_TOOTH_STATES);
+
 export function isCanonicalToothState(
 	value: unknown,
 ): value is CanonicalToothState {
-	return (
-		typeof value === "string" &&
-		(CANONICAL_TOOTH_STATES as readonly string[]).includes(value)
-	);
+	return typeof value === "string" && CANONICAL_TOOTH_STATE_SET.has(value);
 }
 
 /**

@@ -15,7 +15,7 @@ import { flushPendingStorageWrites } from "../../../lib/safeLocalStorage.js";
 
 function installMockLocalStorage(): Map<string, string> {
 	const store = new Map<string, string>();
-	(globalThis as unknown as Record<string, unknown>).localStorage = {
+	const mockStorage: Storage = {
 		getItem: (k: string) => store.get(k) ?? null,
 		setItem: (k: string, v: string) => { store.set(k, String(v)); },
 		removeItem: (k: string) => { store.delete(k); },
@@ -23,22 +23,25 @@ function installMockLocalStorage(): Map<string, string> {
 		key: (i: number) => Array.from(store.keys())[i] ?? null,
 		get length() { return store.size; },
 	};
+	Reflect.set(globalThis, "localStorage", mockStorage);
 	return store;
 }
 
 describe("Perio Studio Runtime State, Draft Bleed & Mobile HIG Gates", () => {
 	let origFetch: typeof globalThis.fetch;
-	let origLocalStorage: Storage | undefined;
+	let origLocalStorage: unknown;
 
 	beforeEach(() => {
 		origFetch = globalThis.fetch;
-		origLocalStorage = (globalThis as unknown as { localStorage?: Storage }).localStorage;
+		origLocalStorage = Reflect.get(globalThis, "localStorage");
 	});
 
 	afterEach(() => {
 		globalThis.fetch = origFetch;
-		if (origLocalStorage) {
-			(globalThis as unknown as { localStorage?: Storage }).localStorage = origLocalStorage;
+		if (origLocalStorage !== undefined) {
+			Reflect.set(globalThis, "localStorage", origLocalStorage);
+		} else {
+			Reflect.deleteProperty(globalThis, "localStorage");
 		}
 	});
 
@@ -73,12 +76,15 @@ describe("Perio Studio Runtime State, Draft Bleed & Mobile HIG Gates", () => {
 
 	it("2. Preserves local draft and returns failure when server POST fails (500)", async () => {
 		const store = installMockLocalStorage();
-		globalThis.fetch = (async (_url: RequestInfo | URL, init?: RequestInit) => {
-			if (init?.method === "POST") {
-				return new Response(JSON.stringify({ error: "ServerError" }), { status: 500 });
-			}
-			return new Response(JSON.stringify({ success: true, data: null }), { status: 200 });
-		}) as typeof fetch;
+		globalThis.fetch = Object.assign(
+			async (_url: RequestInfo | URL, init?: RequestInit) => {
+				if (init?.method === "POST") {
+					return new Response(JSON.stringify({ error: "ServerError" }), { status: 500 });
+				}
+				return new Response(JSON.stringify({ success: true, data: null }), { status: 200 });
+			},
+			{ preconnect: origFetch.preconnect },
+		);
 
 		const teeth = normalizePerioDentition(null).map((t) =>
 			t.toothNumber === 16 ? { ...t, distoBuccal: { ...t.distoBuccal, probingDepthMm: 6 } } : t,

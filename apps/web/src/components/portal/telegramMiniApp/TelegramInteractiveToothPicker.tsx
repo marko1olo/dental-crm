@@ -1,4 +1,5 @@
 import React, { memo, useCallback, useMemo, useState } from "react";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { DenteSegmented } from "../../ui/DenteSegmented";
 import type { TelegramInteractiveToothPickerProps, ToothComplaint, ToothComplaintType } from "./toothPicker/toothPickerTypes.js";
 import { ADULT_Q1, ADULT_Q2, ADULT_Q3, ADULT_Q4, PEDIATRIC_Q5, PEDIATRIC_Q6, PEDIATRIC_Q7, PEDIATRIC_Q8, TOOTH_COMPLAINT_CATALOG } from "./toothPicker/toothPickerTypes.js";
@@ -18,7 +19,11 @@ export const TelegramInteractiveToothPicker: React.FC<TelegramInteractiveToothPi
 	const [painLevel, setPainLevel] = useState<number>(3);
 	const [notes, setNotes] = useState<string>("");
 	const triggerHaptic = useCallback((style: "light" | "medium" | "heavy" = "light") => {
-		try { window.Telegram?.WebApp?.HapticFeedback?.impactOccurred?.(style); } catch { /* ignore */ }
+		try {
+			window.Telegram?.WebApp?.HapticFeedback?.impactOccurred?.(style);
+		} catch (err) {
+			clientLogger.warn("[TelegramInteractiveToothPicker] HapticFeedback unavailable:", err);
+		}
 	}, []);
 	const findComplaint = useCallback((num: number) => selectedComplaints.find((c) => c.toothNumber === num), [selectedComplaints]);
 	const handleOpenToothSheet = useCallback((num: number) => {

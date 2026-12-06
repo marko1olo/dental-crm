@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Dashboard } from "@dental/shared";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { isDemoShowcaseMode } from "../../../lib/demoMode";
 import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
 import { showToast } from "../../GlobalToast";
@@ -8,6 +9,26 @@ import type { ClinicalSpecialty, ClinicalVisitItem } from "./types";
 import { DEFAULT_CLINICAL_VISITS } from "./types";
 import { mapApiRecordsToClinicalVisits, type ApiVisitRow, type ApiDiaryRow } from "./patientRecordsApiMapper";
 import { filterVisits, groupVisitsByMonth, calculateHistoryFinancialSummary } from "./patientHistoryTimelineCalc";
+
+function isApiVisitRow(raw: unknown): raw is ApiVisitRow {
+	return (
+		isPlainRecord(raw) &&
+		typeof Reflect.get(raw, "id") === "string" &&
+		typeof Reflect.get(raw, "patientId") === "string" &&
+		typeof Reflect.get(raw, "status") === "string" &&
+		typeof Reflect.get(raw, "createdAt") === "string"
+	);
+}
+
+function isApiDiaryRow(raw: unknown): raw is ApiDiaryRow {
+	return (
+		isPlainRecord(raw) &&
+		typeof Reflect.get(raw, "id") === "string" &&
+		typeof Reflect.get(raw, "visitId") === "string" &&
+		typeof Reflect.get(raw, "isLocked") === "boolean" &&
+		typeof Reflect.get(raw, "createdAt") === "string"
+	);
+}
 
 export interface UsePatientHistoryParams {
 	patientId?: string | null | undefined;
@@ -58,13 +79,15 @@ export function usePatientHistory({
 					if (isMounted) setServerVisits([]);
 					return;
 				}
-				const data = (await res.json()) as {
-					visits?: ApiVisitRow[];
-					diaries?: ApiDiaryRow[];
-				};
+				const rawJson: unknown = await res.json();
 				if (!isMounted) return;
 
-				const mapped = mapApiRecordsToClinicalVisits(data.visits ?? [], data.diaries ?? []);
+				const rawVisits = isPlainRecord(rawJson) ? Reflect.get(rawJson, "visits") : undefined;
+				const rawDiaries = isPlainRecord(rawJson) ? Reflect.get(rawJson, "diaries") : undefined;
+				const visits = Array.isArray(rawVisits) ? rawVisits.filter(isApiVisitRow) : [];
+				const diaries = Array.isArray(rawDiaries) ? rawDiaries.filter(isApiDiaryRow) : [];
+
+				const mapped = mapApiRecordsToClinicalVisits(visits, diaries);
 				setServerVisits(mapped);
 			} catch (e) {
 				clientLogger.warn("[usePatientHistory] Failed to fetch patient records from DB:", e);

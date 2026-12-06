@@ -5,7 +5,7 @@
 
 import type { Ffd12OperationType } from "../ffd12Types.js";
 import { sha256Hex } from "../../sync/hashing.js";
-import { kopecksToNumericString, kopecksToRubles, parseKopecks, toExactKopecks } from "../../money.js";
+import { kopecksToNumericString, kopecksToRubles, safeParseKopecks, toExactKopecks } from "../../money.js";
 import type { ComputeFpd54FzParams, Format54FzFtsQrParams, Parsed54FzQrResult } from "./types.js";
 
 /**
@@ -215,17 +215,8 @@ export function parseAndValidate54FzFtsQrString(qrString: string): Parsed54FzQrR
 		};
 	}
 
-	let totalAmountKopecks: number;
-	try {
-		totalAmountKopecks = parseKopecks(sVal);
-	} catch {
-		return {
-			isValid: false,
-			errorMessage: `Сумма '${sVal}' должна быть неотрицательным числом`,
-			rawParams: params,
-		};
-	}
-	if (totalAmountKopecks < 0) {
+	const totalAmountKopecks = safeParseKopecks(sVal);
+	if (totalAmountKopecks === null || totalAmountKopecks < 0) {
 		return {
 			isValid: false,
 			errorMessage: `Сумма '${sVal}' должна быть неотрицательным числом`,

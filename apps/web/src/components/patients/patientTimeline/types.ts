@@ -1,4 +1,5 @@
 import type { ImagingStudy } from "@dental/shared";
+import { clientLogger } from "../../../services/logging/clientLogger";
 
 export type TimelineDatePreset = "all" | "today" | "yesterday" | "3days" | "last_week" | "last_month";
 
@@ -76,8 +77,8 @@ export function formatStudyDateKey(dateStr: string | null | undefined): {
 				timestampMs: d.getTime(),
 			};
 		}
-	} catch {
-		// Fallback
+	} catch (err) {
+		clientLogger.warn("[patientTimeline/types] Failed to parse study date:", err);
 	}
 
 	return { dateKey: dateStr, formattedDate: dateStr, timeStr: "", timestampMs: 0 };

@@ -1,5 +1,6 @@
 import React from "react";
 import type { ImagingStudy } from "@dental/shared";
+import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import { DicomViewerModal } from "../../../imaging/DicomViewerModal";
 import { IntraoralScan3DViewerModal } from "../../../radiology/IntraoralScan3DViewerModal";
 import { HotFolderIntakeModal } from "../../../radiology/HotFolderIntakeModal";
@@ -11,9 +12,19 @@ import type { PatientRadiologyModalsProps } from "./radiologyModalTypes";
 export * from "./radiologyModalTypes";
 
 function isImagingStudy(study: unknown): study is ImagingStudy {
-	if (typeof study !== "object" || study === null) return false;
-	const candidate = study as Record<string, unknown>;
-	return typeof candidate.id === "string" && typeof candidate.kind === "string";
+	if (!isPlainRecord(study)) return false;
+	return typeof study.id === "string" && typeof study.kind === "string";
+}
+
+function toScan3dModelFormat(modality: string | null | undefined): "stl" | "obj" | "ply" {
+	switch (modality?.toLowerCase()) {
+		case "obj":
+			return "obj";
+		case "ply":
+			return "ply";
+		default:
+			return "stl";
+	}
 }
 
 export const PatientRadiologyModals: React.FC<PatientRadiologyModalsProps> = ({
@@ -26,11 +37,8 @@ export const PatientRadiologyModals: React.FC<PatientRadiologyModalsProps> = ({
 }) => {
 	const resolveStudy = (candidate: unknown): ImagingStudy | undefined => {
 		if (isImagingStudy(candidate)) return candidate;
-		if (typeof candidate === "object" && candidate !== null) {
-			const candidateId = (candidate as { readonly id?: unknown }).id;
-			if (typeof candidateId === "string") {
-				return sortedStudies.find((s) => s.id === candidateId);
-			}
+		if (isPlainRecord(candidate) && typeof candidate.id === "string") {
+			return sortedStudies.find((s) => s.id === candidate.id);
 		}
 		return undefined;
 	};
@@ -56,7 +64,7 @@ export const PatientRadiologyModals: React.FC<PatientRadiologyModalsProps> = ({
 					isOpen={Boolean(activeScan3dStudy)}
 					onClose={() => setActiveScan3dStudy(null)}
 					modelUrl={activeScan3dStudy.viewerUrl || activeScan3dStudy.previewUrl || undefined}
-					modelFormat={(activeScan3dStudy.modality?.toLowerCase() as "stl" | "obj" | "ply") || "stl"}
+					modelFormat={toScan3dModelFormat(activeScan3dStudy.modality)}
 					patientName={patientName || activeScan3dStudy.patientFullName || undefined}
 					scanTitle={activeScan3dStudy.title || "Интраоральный 3D-скан челюсти"}
 				/>

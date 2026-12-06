@@ -226,6 +226,7 @@ export function safeParseMdlpSchema531Xml(xml: unknown): SafeParseMdlpSchema531R
 		}
 		return { success: true, data: parsed };
 	} catch (err: unknown) {
+		console.warn("[mdlp/schema531] Failed to parse Schema 531 XML:", err);
 		const message = err instanceof Error ? err.message : "Неизвестная ошибка разбора XML схемы 531";
 		return { success: false, errors: [message] };
 	}

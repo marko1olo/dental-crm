@@ -462,9 +462,12 @@ export function formatPrescriptionSignatureSsot(
 	options?: { readonly count?: number; readonly customSigna?: string },
 ): { readonly latinRp: string; readonly dispenseLatin: string; readonly signaRu: string } {
 	const base = baseFormatSignature(item, options);
-	const ssotItem = item as Partial<DentalSsotMedicationItem>;
+	const latinRp =
+		"latinRp" in item && typeof item.latinRp === "string" && item.latinRp
+			? item.latinRp
+			: base.latinRp;
 	return {
-		latinRp: ssotItem.latinRp || base.latinRp,
+		latinRp,
 		dispenseLatin: base.dispenseLatin,
 		signaRu: options?.customSigna || item.signaRu,
 	};

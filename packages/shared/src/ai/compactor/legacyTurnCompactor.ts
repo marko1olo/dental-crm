@@ -3,6 +3,7 @@
  * @description Level 4: Turn-based Copilot message compactor and Doctor Screen Context prompt formatting.
  */
 
+import { isPlainRecord } from "../../apiClient/httpClient.js";
 import {
 	type CompactedResult,
 	type CompactorOptions,
@@ -45,12 +46,13 @@ export function formatMessageForSummary(
 		if (Array.isArray(toolCalls)) {
 			toolSummary = toolCalls
 				.map((tc) => {
-					if (typeof tc === "object" && tc !== null) {
-						const name = (tc as { name?: string; function?: { name?: string } }).name ||
-							(tc as { function?: { name?: string } }).function?.name ||
-							"tool";
-						const args = (tc as { arguments?: unknown; input?: unknown }).arguments ||
-							(tc as { input?: unknown }).input;
+					if (isPlainRecord(tc)) {
+						const directName = typeof tc.name === "string" ? tc.name : "";
+						const fnName = isPlainRecord(tc.function) && typeof tc.function.name === "string"
+							? tc.function.name
+							: "";
+						const name = directName || fnName || "tool";
+						const args = tc.arguments ?? tc.input;
 						const argsStr = args ? JSON.stringify(args).slice(0, 80) : "";
 						return `${name}(${argsStr})`;
 					}

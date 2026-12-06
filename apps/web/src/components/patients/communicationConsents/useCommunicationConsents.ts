@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { operatorReadableErrorDetail } from "../../../AppHelpers";
 import { useOptionalAppLogicContext } from "../../../contexts/AppLogicContext";
+import { getErrorStatus, isPlainRecord } from "../../../lib/apiResponseHandler";
 import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
 import { actionFailureToast, requestFailureCause } from "../../../lib/panelStateText";
 import { logger } from "../../../utils/logger";
@@ -42,7 +43,8 @@ export function useCommunicationConsents(patientId?: string | null) {
 				setError(detail ?? (res.status === 404 ? "Пациент не найден — обновите карточку." : actionFailureToast("Согласия на связь не загружены", res.status)));
 				setLoaded(false); return;
 			}
-			const defaultsRaw = typeof json?.defaults === "object" && json?.defaults !== null ? (json.defaults as Record<string, unknown>) : null;
+			const rawDefaults = json ? Reflect.get(json, "defaults") : undefined;
+			const defaultsRaw = isPlainRecord(rawDefaults) ? rawDefaults : null;
 			const defaults = {
 				service: defaultsRaw?.service === "revoked" ? ("revoked" as const) : ("granted" as const),
 				marketing: defaultsRaw?.marketing === "granted" ? ("granted" as const) : ("revoked" as const),
@@ -50,7 +52,7 @@ export function useCommunicationConsents(patientId?: string | null) {
 			const next = buildMatrix(parseConsentRows(json?.consents), defaults);
 			setMatrix(next); setBaseline({ ...next }); setLoaded(true);
 		} catch (e) {
-			const errStatus = typeof e === "object" && e !== null && "status" in e && typeof (e as { status: unknown }).status === "number" ? (e as { status: number }).status : null;
+			const errStatus = getErrorStatus(e);
 			showToast(actionFailureToast("Ошибка выполнения операции", errStatus), "error");
 			logger.error("[comm-consents] load failed", e);
 			setError(`Согласия не загружены: ${requestFailureCause(null)}.`); setLoaded(false);

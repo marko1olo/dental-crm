@@ -35,7 +35,7 @@ export function usePatientSearchAutocomplete({
 
 	useEffect(() => {
 		const handleMouseDown = (e: MouseEvent) => {
-			if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+			if (containerRef.current && e.target instanceof Node && !containerRef.current.contains(e.target)) {
 				setIsOpen(false);
 			}
 		};
@@ -105,8 +105,10 @@ export function usePatientSearchAutocomplete({
 
 	useEffect(() => {
 		if (highlightedIndex >= 0 && listRef.current) {
-			const activeEl = listRef.current.children[highlightedIndex] as HTMLElement;
-			activeEl?.scrollIntoView?.({ block: "nearest" });
+			const activeEl = listRef.current.children[highlightedIndex];
+			if (activeEl instanceof HTMLElement) {
+				activeEl.scrollIntoView?.({ block: "nearest" });
+			}
 		}
 	}, [highlightedIndex]);
 

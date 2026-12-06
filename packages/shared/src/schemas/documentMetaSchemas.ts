@@ -7,13 +7,13 @@ export const allowedHttpUrlProtocols: ReadonlySet<string> = new Set([
 ]);
 
 export function isHttpUrl(value: string): boolean {
-	let parsed: URL;
 	try {
-		parsed = new URL(value);
-	} catch {
+		const parsed = new URL(value);
+		return allowedHttpUrlProtocols.has(parsed.protocol);
+	} catch (err: unknown) {
+		console.warn("[documentMetaSchemas] Invalid URL candidate:", err);
 		return false;
 	}
-	return allowedHttpUrlProtocols.has(parsed.protocol);
 }
 
 export const httpUrlSchema = z.string().url().refine(isHttpUrl, {

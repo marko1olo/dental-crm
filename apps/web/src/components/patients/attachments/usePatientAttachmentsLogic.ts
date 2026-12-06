@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { operatorReadableErrorDetail } from "../../../AppHelpers";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { AUTHED_API_FILE_FAILURE, fetchAuthedApiFileObjectUrl } from "../../../lib/authedApiFile";
 import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
 import { actionFailureToast, requestFailureCause } from "../../../lib/panelStateText";
@@ -70,8 +71,9 @@ export function usePatientAttachmentsLogic(patientId?: string | null) {
 				showToast(msg, "error", 12000);
 				return;
 			}
-			const fileObj = json?.file as Record<string, unknown> | undefined;
-			if (fileObj && typeof fileObj === "object" && typeof fileObj.id === "string" && typeof fileObj.url === "string") {
+			const rawFile = json ? Reflect.get(json, "file") : undefined;
+			const fileObj = isPlainRecord(rawFile) ? rawFile : undefined;
+			if (fileObj && typeof fileObj.id === "string" && typeof fileObj.url === "string") {
 				const newId = fileObj.id.trim();
 				const newUrl = fileObj.url.trim();
 				setFiles((prev) => prev.some((x) => x.id === newId) ? prev : [...prev, { id: newId, url: newUrl, name: String(fileObj.name || file.name), type: String(fileObj.type || file.type) }]);

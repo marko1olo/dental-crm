@@ -3,6 +3,7 @@
  * @description Levels 1-3 Auto-Compaction Pipeline: Tool Output Pruning, Executive Summary, Sliding Window, and Snapshots.
  */
 
+import { isPlainRecord } from "../../apiClient/httpClient.js";
 import {
 	estimateConversationTokens,
 	getModelContextSpec,
@@ -119,9 +120,12 @@ function formatTurnForExecutiveSummary(msg: ChatMessageLike): string | null {
 	if (Array.isArray(msg.tool_calls) && msg.tool_calls.length > 0) {
 		const toolNames = msg.tool_calls
 			.map((tc: unknown) => {
-				if (typeof tc === "object" && tc !== null) {
-					const item = tc as { name?: string; function?: { name?: string } };
-					return item.function?.name || item.name || "tool";
+				if (isPlainRecord(tc)) {
+					const fnName = isPlainRecord(tc.function) && typeof tc.function.name === "string"
+						? tc.function.name
+						: "";
+					const directName = typeof tc.name === "string" ? tc.name : "";
+					return fnName || directName || "tool";
 				}
 				return "tool";
 			})
@@ -328,9 +332,22 @@ export function compactConversationHistory<TMessage extends ChatMessageLike>(
 
 	// Construct structured summary message
 	const summaryMessageContent = `<conversation_summary>\n${executiveSummaryText}\n</conversation_summary>`;
-	const baseMsg = pinnedSystemPromptMsg ?? messages[0];
+	const anchorMsg = pinnedSystemPromptMsg ?? messages[0];
+	if (!anchorMsg) {
+		return {
+			compacted: false,
+			beforeTokens,
+			afterTokens: beforeTokens,
+			tokensSaved: 0,
+			prunedToolOutputsCount: 0,
+			compressedMessagesCount: 0,
+			summary: options?.previousSummary || "",
+			compactedMessages: messages,
+			hotMessages: messages,
+		};
+	}
 	const summaryMessage: TMessage = {
-		...(baseMsg as TMessage),
+		...anchorMsg,
 		role: "system",
 		content: `[РЕЗЮМЕ ПРЕДЫДУЩЕГО ЭТАПА ВИЗИТА И ДИАЛОГА]:\n${summaryMessageContent}`,
 	};

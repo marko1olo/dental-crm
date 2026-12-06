@@ -2,8 +2,28 @@ import { describe, it } from "node:test";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Patient } from "@dental/shared";
 import { executePatientCoreSaveAutonomy } from "../patientAutonomyActions.js";
 import { expect, vi } from "./autonomyTestHelpers.js";
+
+function createTestPatient(overrides: Partial<Patient> & { id: string }): Patient {
+	return {
+		organizationId: "org-1",
+		status: "active",
+		fullName: "Тестовый Пациент",
+		birthDate: "1990-01-01",
+		gender: null,
+		phone: "+7 900 000-00-00",
+		email: null,
+		notes: null,
+		balanceRub: 0,
+		balanceKopecks: 0,
+		administrativeProfile: null,
+		createdAt: "2026-01-01T00:00:00.000Z",
+		updatedAt: "2026-01-01T00:00:00.000Z",
+		...overrides,
+	};
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -47,7 +67,7 @@ describe("Patient Profile Save Autonomy & Non-blocking Guidance", () => {
 		const mockSave = vi.fn();
 
 		const result = await executePatientCoreSaveAutonomy({
-			selectedPatient: { id: "p1", fullName: "" } as any,
+			selectedPatient: createTestPatient({ id: "p1", fullName: "" }),
 			patientCoreNameMissing: true,
 			patientCoreDirty: true,
 			savePatientCoreProp: mockSave,
@@ -65,7 +85,7 @@ describe("Patient Profile Save Autonomy & Non-blocking Guidance", () => {
 		const mockSave = vi.fn();
 
 		const result = await executePatientCoreSaveAutonomy({
-			selectedPatient: { id: "p1", fullName: "Иванов И.И." } as any,
+			selectedPatient: createTestPatient({ id: "p1", fullName: "Иванов И.И." }),
 			patientCoreNameMissing: false,
 			patientCoreDirty: false,
 			savePatientCoreProp: mockSave,
@@ -83,7 +103,7 @@ describe("Patient Profile Save Autonomy & Non-blocking Guidance", () => {
 		const mockSave = vi.fn().mockResolvedValue(true);
 
 		const result = await executePatientCoreSaveAutonomy({
-			selectedPatient: { id: "p1", fullName: "Иванов И.И." } as any,
+			selectedPatient: createTestPatient({ id: "p1", fullName: "Иванов И.И." }),
 			patientCoreNameMissing: false,
 			patientCoreDirty: true,
 			savePatientCoreProp: mockSave,

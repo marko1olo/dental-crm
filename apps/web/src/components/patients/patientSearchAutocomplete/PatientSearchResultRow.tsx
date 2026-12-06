@@ -14,8 +14,8 @@ interface PatientSearchResultRowProps {
 }
 
 function getPatientCardNumber(patient: Patient): string | undefined {
-	if ("cardNumber" in patient && typeof (patient as Record<string, unknown>).cardNumber === "string") {
-		return (patient as Record<string, unknown>).cardNumber as string;
+	if ("cardNumber" in patient && typeof patient.cardNumber === "string") {
+		return patient.cardNumber;
 	}
 	return undefined;
 }
@@ -23,7 +23,7 @@ function getPatientCardNumber(patient: Patient): string | undefined {
 function getPatientBalance(patient: Patient): number {
 	if (typeof patient.balanceRub === "number") return patient.balanceRub;
 	if ("balance" in patient) {
-		const raw = (patient as Record<string, unknown>).balance;
+		const raw = patient.balance;
 		if (typeof raw === "number" || typeof raw === "string") return Number(raw) || 0;
 	}
 	return 0;

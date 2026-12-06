@@ -18,7 +18,7 @@ export const TreatmentPlanTierSelector: React.FC<TreatmentPlanTierSelectorProps>
 	const getTier = (key: "basic" | "standard" | "premium"): TreatmentPlanTier | undefined => {
 		if (Array.isArray(threeTierModel.tiers)) {
 			return threeTierModel.tiers.find(
-				(t) => t.tierId === key || ("id" in t && (t as { id?: string }).id === key),
+				(t) => t.tierId === key || ("id" in t && t.id === key),
 			);
 		}
 		return undefined;

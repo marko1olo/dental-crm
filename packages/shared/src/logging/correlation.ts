@@ -5,6 +5,7 @@
  * сетевыми шлюзами, воркерами и базой данных.
  */
 
+import { isPlainRecord } from "../apiClient/httpClient.js";
 import { generateUuidV7, isUuidV7 } from "../sync/hashing.js";
 
 export const CORRELATION_ID_HEADER = "x-correlation-id";
@@ -48,6 +49,10 @@ export function isValidCorrelationId(value: unknown): boolean {
 /**
  * Извлекает correlation ID из объекта заголовков (Node.js incoming headers или Fetch Headers).
  */
+function hasHeaderGetter(value: object): value is { get(name: string): string | null } {
+	return "get" in value && typeof value.get === "function";
+}
+
 export function extractCorrelationId(
 	headers:
 		| Record<string, string | string[] | undefined>
@@ -59,26 +64,27 @@ export function extractCorrelationId(
 	}
 
 	// Standard Fetch Headers object
-	if ("get" in headers && typeof (headers as { get: unknown }).get === "function") {
-		const fetchHeaders = headers as { get(name: string): string | null };
+	if (hasHeaderGetter(headers)) {
 		const candidate =
-			fetchHeaders.get(CORRELATION_ID_HEADER) ||
-			fetchHeaders.get(REQUEST_ID_HEADER);
+			headers.get(CORRELATION_ID_HEADER) ||
+			headers.get(REQUEST_ID_HEADER);
 		if (candidate && isValidCorrelationId(candidate)) {
 			return candidate.trim();
 		}
 		return null;
 	}
 
-	// Plain Record<string, string | string[]>
-	const record = headers as Record<string, string | string[] | undefined>;
+	if (!isPlainRecord(headers)) {
+		return null;
+	}
+
 	const raw =
-		record[CORRELATION_ID_HEADER] ||
-		record[CORRELATION_ID_HEADER.toUpperCase()] ||
-		record[REQUEST_ID_HEADER] ||
-		record[REQUEST_ID_HEADER.toUpperCase()] ||
-		record["X-Correlation-Id"] ||
-		record["X-Request-Id"];
+		headers[CORRELATION_ID_HEADER] ||
+		headers[CORRELATION_ID_HEADER.toUpperCase()] ||
+		headers[REQUEST_ID_HEADER] ||
+		headers[REQUEST_ID_HEADER.toUpperCase()] ||
+		headers["X-Correlation-Id"] ||
+		headers["X-Request-Id"];
 
 	if (Array.isArray(raw) && raw.length > 0) {
 		const first = raw[0];

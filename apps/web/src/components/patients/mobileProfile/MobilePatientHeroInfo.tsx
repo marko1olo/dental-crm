@@ -46,15 +46,23 @@ export function MobilePatientHeroInfo({
 							<span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
 							На приёме в клинике
 						</span>
-					) : upcomingAppointment ? (
+					) : upcomingAppointment && upcomingAppointment.startsAt ? (
 						<span
 							className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-bold bg-[var(--teal-soft,#f0fdfa)] text-[var(--teal-dark,#0f766e)] dark:text-[var(--teal,#2dd4bf)] border border-[var(--teal,#0d9488)]/25"
 							data-testid="mobile-patient-upcoming-visit-badge"
 						>
 							<Clock size={11} className="shrink-0" />
 							<span>
-								Приём: {new Date(upcomingAppointment.startsAt!).toLocaleDateString("ru-RU", { day: "numeric", month: "short" })} в {new Date(upcomingAppointment.startsAt!).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}
+								Приём: {new Date(upcomingAppointment.startsAt).toLocaleDateString("ru-RU", { day: "numeric", month: "short" })} в {new Date(upcomingAppointment.startsAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}
 							</span>
+						</span>
+					) : upcomingAppointment ? (
+						<span
+							className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-bold bg-[var(--teal-soft,#f0fdfa)] text-[var(--teal-dark,#0f766e)] dark:text-[var(--teal,#2dd4bf)] border border-[var(--teal,#0d9488)]/25"
+							data-testid="mobile-patient-upcoming-visit-badge"
+						>
+							<Clock size={11} className="shrink-0" />
+							<span>Запланирован визит</span>
 						</span>
 					) : (
 						<span className="text-[11px] text-[var(--muted)]">Запланированных визитов нет</span>

@@ -277,7 +277,8 @@ export function validateWebhookTargetUrlSyntax(
 	let parsed: URL;
 	try {
 		parsed = new URL(rawUrl.trim());
-	} catch {
+	} catch (err: unknown) {
+		console.warn("[v3b5] Invalid webhook target URL:", err);
 		return { ok: false, reason: "Некорректный формат URL вебхука." };
 	}
 

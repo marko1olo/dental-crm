@@ -38,6 +38,7 @@ import { formatRubles } from "../patientCabinetEngine";
 import { getAppointmentCalendarDates } from "./OverviewTab";
 import { DenteButton } from "../../../ui/DenteButton";
 import { DenteSegmented } from "../../../ui/DenteSegmented";
+import { clientLogger } from "../../../../services/logging/clientLogger";
 
 export type AppointmentFilterType = "upcoming" | "past" | "all";
 
@@ -162,8 +163,11 @@ export const AppointmentsTab: React.FC<AppointmentsTabProps> = ({
 
 	const formatFullDateRu = (dateIso: string) => {
 		try {
-			return new Date(dateIso).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric", weekday: "short" });
-		} catch {
+			const parsed = new Date(dateIso);
+			if (Number.isNaN(parsed.getTime())) return dateIso;
+			return parsed.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric", weekday: "short" });
+		} catch (err) {
+			clientLogger.warn("[AppointmentsTab] Failed to format date:", err);
 			return dateIso;
 		}
 	};

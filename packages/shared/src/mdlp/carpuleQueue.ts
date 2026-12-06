@@ -101,7 +101,8 @@ export function groupQueueByBatch(
 
 	const result: MdlpCarpuleBatch[] = [];
 	for (const [_, batchItems] of batchMap) {
-		const first = batchItems[0]!;
+		const first = batchItems[0];
+		if (!first) continue;
 		const drug = first.drugInfo;
 		const tradeName = drug?.tradeName ?? first.gtin;
 		const inn = drug?.inn ?? "Медицинский препарат";
@@ -194,7 +195,8 @@ export function validateQueueForDisposal(
 
 	const sgtinSet = new Set<string>();
 	for (let i = 0; i < items.length; i++) {
-		const item = items[i]!;
+		const item = items[i];
+		if (!item) continue;
 		if (!item.sgtin || item.sgtin.trim().length === 0) {
 			errors.push(`Позиция #${i + 1}: отсутствует валидный SGTIN.`);
 		} else if (sgtinSet.has(item.sgtin)) {

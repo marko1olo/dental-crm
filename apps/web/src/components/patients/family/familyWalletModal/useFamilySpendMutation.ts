@@ -5,11 +5,12 @@
 import {
 	generateUuidV7,
 	kopecksToRubles,
-	parseKopecks,
 	rublesToKopecks,
+	safeParseKopecks,
 } from "@dental/shared";
 import { useCallback, useRef, useState } from "react";
 import { money } from "../../../../AppHelpers";
+import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { showToast } from "../../../GlobalToast";
@@ -34,12 +35,7 @@ export function useFamilySpendMutation(args: UseFamilySpendMutationArgs) {
 	const handleExecuteSpend = useCallback(async () => {
 		if (inFlightRef.current || submitting) return;
 		const cleanAmount = spendAmount.replace(",", ".").trim();
-		let amountKopecks = 0;
-		try {
-			amountKopecks = parseKopecks(cleanAmount);
-		} catch {
-			amountKopecks = 0;
-		}
+		const amountKopecks = safeParseKopecks(cleanAmount) ?? 0;
 		if (!familyData?.id) return showToast("Семья не зарегистрирована", "error");
 		if (!cleanAmount || amountKopecks <= 0)
 			return showToast("Укажите сумму > 0 ₽", "error");
@@ -78,9 +74,17 @@ export function useFamilySpendMutation(args: UseFamilySpendMutationArgs) {
 			});
 
 			if (!res.ok) {
-				let err: Record<string, string> | null = null;
+				let errorMessage: string | undefined;
 				try {
-					err = (await res.json()) as Record<string, string> | null;
+					const rawErr: unknown = await res.json();
+					if (isPlainRecord(rawErr)) {
+						const msg = Reflect.get(rawErr, "message");
+						const errStr = Reflect.get(rawErr, "error");
+						errorMessage =
+							(typeof msg === "string" && msg) ||
+							(typeof errStr === "string" && errStr) ||
+							undefined;
+					}
 				} catch (parseErr) {
 					clientLogger.warn("[useFamilySpendMutation] Spend error JSON parse failed", {
 						status: res.status,
@@ -88,7 +92,7 @@ export function useFamilySpendMutation(args: UseFamilySpendMutationArgs) {
 					});
 				}
 				throw new Error(
-					err?.message || err?.error || `Ошибка списания (${res.status})`,
+					errorMessage || `Ошибка списания (${res.status})`,
 				);
 			}
 

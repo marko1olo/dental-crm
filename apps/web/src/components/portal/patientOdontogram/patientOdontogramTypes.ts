@@ -26,7 +26,7 @@ export function resolveToothAnatomicalVisual(tooth: PatientToothInfo): {
 				: tooth.canonicalState === "Filled"
 					? "composite"
 					: undefined;
-		return { state: tooth.canonicalState as ToothState, material: mat };
+		return { state: tooth.canonicalState, material: mat };
 	}
 	const clinical = (tooth.clinicalStateRu || "").toLowerCase();
 	if (clinical.includes("имплант")) {

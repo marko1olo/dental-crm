@@ -358,7 +358,8 @@ export function isValidTimeZone(value: string): boolean {
 			new Date("2026-01-01T00:00:00.000Z"),
 		);
 		return true;
-	} catch {
+	} catch (err: unknown) {
+		console.warn("[speechProviderSchemas] Invalid timeZone:", value, err);
 		return false;
 	}
 }

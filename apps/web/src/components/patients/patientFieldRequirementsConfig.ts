@@ -17,10 +17,12 @@ import {
 	patientFieldRequirementsSchema,
 	validateStaffSnils,
 } from "@dental/shared";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 import {
 	safeLocalStorageGetItem,
 	safeLocalStorageSetItem,
 } from "../../lib/safeLocalStorage";
+import { clientLogger } from "../../services/logging/clientLogger";
 
 export {
 	DEFAULT_PATIENT_FIELD_REQUIREMENTS,
@@ -159,12 +161,12 @@ export function loadPatientFieldRequirements(): PatientFieldRequirements {
 	try {
 		const raw = safeLocalStorageGetItem(PATIENT_FIELD_REQUIREMENTS_STORAGE_KEY);
 		if (raw) {
-			const parsed = JSON.parse(raw);
+			const parsed: unknown = JSON.parse(raw);
 			const validated = patientFieldRequirementsSchema.safeParse(parsed);
 			if (validated.success) return validated.data;
 		}
-	} catch {
-		// fallback
+	} catch (err) {
+		clientLogger.warn("[patientFieldRequirementsConfig] Failed to load requirements from storage:", err);
 	}
 	return { ...DEFAULT_PATIENT_FIELD_REQUIREMENTS };
 }
@@ -182,15 +184,15 @@ export async function fetchPatientFieldRequirementsFromServer(
 			...(requestHeaders ? { headers: requestHeaders } : {}),
 		});
 		if (res.ok) {
-			const data = await res.json();
+			const data: unknown = await res.json();
 			const validated = patientFieldRequirementsSchema.safeParse(data);
 			if (validated.success) {
 				savePatientFieldRequirements(validated.data);
 				return validated.data;
 			}
 		}
-	} catch {
-		// fallback to localStorage
+	} catch (err) {
+		clientLogger.warn("[patientFieldRequirementsConfig] Failed to fetch requirements from server:", err);
 	}
 	return loadPatientFieldRequirements();
 }
@@ -210,17 +212,18 @@ export async function syncPatientFieldRequirementsToServer(
 			body: JSON.stringify(requirements),
 		});
 		if (res.ok) {
-			const data = await res.json();
-			if (data?.requirements) {
-				const validated = patientFieldRequirementsSchema.safeParse(data.requirements);
+			const data: unknown = await res.json();
+			const reqPayload = isPlainRecord(data) ? Reflect.get(data, "requirements") : undefined;
+			if (reqPayload !== undefined) {
+				const validated = patientFieldRequirementsSchema.safeParse(reqPayload);
 				if (validated.success) {
 					savePatientFieldRequirements(validated.data);
 					return validated.data;
 				}
 			}
 		}
-	} catch {
-		// fallback to local
+	} catch (err) {
+		clientLogger.warn("[patientFieldRequirementsConfig] Failed to sync requirements to server:", err);
 	}
 	return requirements;
 }

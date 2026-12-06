@@ -1,3 +1,4 @@
+import { getErrorStatus, isPlainRecord } from "../../../lib/apiResponseHandler";
 import { usePatientStore } from "../../../store/patientStore";
 import { showToast } from "../../GlobalToast";
 import {
@@ -59,32 +60,39 @@ export async function executePatientCreateAndVisit(
 		setDuplicateConflict(null);
 		onClose();
 
-		const targetId = typeof created === "object" && created !== null && "id" in created && typeof (created as { id: unknown }).id === "string"
-			? (created as { id: string }).id
+		const targetId = typeof created === "object" && created !== null && "id" in created && typeof created.id === "string"
+			? created.id
 			: usePatientStore.getState().selectedPatientId;
 		if (targetId) {
 			usePatientStore.getState().setSelectedPatientId(targetId);
-			const typedAppLogic = appLogic as {
-				handleOpenVisitForPatient?: (id: string, opts: { chiefComplaint: string; isEmergency: boolean }) => Promise<void>;
-				setActiveTab?: (tab: string) => void;
-			} | null | undefined;
-			if (typedAppLogic?.handleOpenVisitForPatient) {
-				await typedAppLogic.handleOpenVisitForPatient(targetId, {
-					chiefComplaint: isEmergencyOrPrimary ? EMERGENCY_APPOINTMENT_REASON : ROUTINE_APPOINTMENT_REASON,
-					isEmergency: isEmergencyOrPrimary,
-				});
-			} else if (typedAppLogic?.setActiveTab) {
-				typedAppLogic.setActiveTab("visits");
+			if (isPlainRecord(appLogic) && typeof appLogic.handleOpenVisitForPatient === "function") {
+				await Promise.resolve(
+					Reflect.apply(appLogic.handleOpenVisitForPatient, appLogic, [
+						targetId,
+						{
+							chiefComplaint: isEmergencyOrPrimary ? EMERGENCY_APPOINTMENT_REASON : ROUTINE_APPOINTMENT_REASON,
+							isEmergency: isEmergencyOrPrimary,
+						},
+					]),
+				);
+			} else if (isPlainRecord(appLogic) && typeof appLogic.setActiveTab === "function") {
+				appLogic.setActiveTab("visits");
 			}
 			showToast(TOAST_PATIENT_CREATED_VISIT, "success");
 		}
 	} catch (err: unknown) {
-		const errorObj = err as {
-			status?: number;
-			duplicateData?: { message: string; existingPatientId?: string; isNameOnlyDuplicate?: boolean };
-		} | null | undefined;
-		if (errorObj?.status === 409 || errorObj?.duplicateData) {
-			setDuplicateConflict(errorObj.duplicateData ?? null);
+		const status = getErrorStatus(err);
+		const rawDup = isPlainRecord(err) && isPlainRecord(err.duplicateData) ? err.duplicateData : null;
+		if (status === 409 || rawDup) {
+			setDuplicateConflict(
+				rawDup && typeof rawDup.message === "string"
+					? {
+							message: rawDup.message,
+							...(typeof rawDup.existingPatientId === "string" ? { existingPatientId: rawDup.existingPatientId } : {}),
+							...(typeof rawDup.isNameOnlyDuplicate === "boolean" ? { isNameOnlyDuplicate: rawDup.isNameOnlyDuplicate } : {}),
+						}
+					: null,
+			);
 		}
 	}
 }

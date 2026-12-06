@@ -1,11 +1,12 @@
 import { resolvePatientSomaticAlerts, type Patient } from "@dental/shared";
 import { useMemo } from "react";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { evaluatePatientSafetyFlags, isNegativeAllergyStatement } from "../safetyMath";
 
 export interface PatientWithSafetyFields extends Patient {
 	clinicalSafetyProfile?: Record<string, unknown> | null | undefined;
 	somaticRiskProfile?: Record<string, unknown> | null | undefined;
-	allergies?: string | null | undefined;
+	allergies?: string | string[] | null | undefined;
 	medicalHistory?: string | null | undefined;
 	anamnesis?: {
 		clinicalSafetyProfile?: Record<string, unknown> | null | undefined;
@@ -15,15 +16,17 @@ export interface PatientWithSafetyFields extends Patient {
 }
 
 export function useMobilePatientSafetyAlerts(patient: PatientWithSafetyFields | Patient) {
-	const p = patient as PatientWithSafetyFields;
+	const p: PatientWithSafetyFields = patient;
 
 	const { allergyText, somaticRiskFlags } = useMemo(() => {
 		// 1. Реляционная истина (Мандат 8ap): проверяем структурированный профиль безопасности
+		const adminClinical = p.administrativeProfile?.clinicalSafetyProfile;
+		const adminSomatic = p.administrativeProfile?.somaticRiskProfile;
 		const profile =
-			(p.administrativeProfile?.clinicalSafetyProfile as Record<string, unknown> | null | undefined) ??
+			(isPlainRecord(adminClinical) ? adminClinical : null) ??
 			p.clinicalSafetyProfile ??
 			p.anamnesis?.clinicalSafetyProfile ??
-			(p.administrativeProfile?.somaticRiskProfile as Record<string, unknown> | null | undefined) ??
+			(isPlainRecord(adminSomatic) ? adminSomatic : null) ??
 			p.somaticRiskProfile;
 
 		const structuredAllergies: string[] = [];

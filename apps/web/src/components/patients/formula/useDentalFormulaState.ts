@@ -75,14 +75,14 @@ export function useDentalFormulaState(
 		}
 	}, [commitToothChanges]);
 
-	const handleToothClick = useCallback((arg1: React.MouseEvent | number, arg2?: number | DOMRect, surface?: string) => {
+	const handleToothClick = useCallback((arg1: React.MouseEvent<HTMLElement> | number, arg2?: number | DOMRect, surface?: string) => {
 		const num = typeof arg1 === "number" ? arg1 : (typeof arg2 === "number" ? arg2 : 0);
 		if (!num) return;
 		if (activeStamp) return void commitToothChanges([num], activeStamp, surface ? [surface] : undefined);
 		const isMulti = Boolean(typeof arg1 === "object" && arg1 !== null && (arg1.shiftKey || arg1.ctrlKey || arg1.metaKey));
 		setSelectedTeeth((p) => (isMulti ? (p.includes(num) ? p.filter((n) => n !== num) : [...p, num]) : [num]));
 		if (!isMulti) {
-			const r = arg2 && typeof arg2 === "object" && "width" in arg2 ? (arg2 as DOMRect) : null;
+			const r = typeof arg2 === "object" && arg2 !== null && "width" in arg2 ? arg2 : null;
 			const anchorRect = { x: r?.left ?? r?.x ?? 400, y: r?.top ?? r?.y ?? 300, width: r?.width || 48, height: r?.height || 90 };
 			const currentState = teethDataRef.current.find((t) => t.toothNumber === num)?.state ?? "Healthy";
 			setRadialMenuData({ toothNumber: num, anchorRect, currentState });

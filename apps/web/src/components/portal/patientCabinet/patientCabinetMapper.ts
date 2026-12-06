@@ -1,3 +1,5 @@
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import type {
 	ConsentSignatureAudit,
 	GeneratedDocumentSummary,
@@ -14,18 +16,169 @@ import type {
 
 interface PrescriptionDocPayload {
 	readonly prescriptionMedicationOrder?: {
-		readonly drugNameRu?: string;
-		readonly dosageFormRu?: string;
-		readonly dosageAndAdministrationRu?: string;
-		readonly treatmentDurationRu?: string;
-		readonly prescribingDoctorFullName?: string;
-		readonly validityDays?: number;
-		readonly prescriptionSeriesAndNumber?: string;
+		readonly drugNameRu?: string | undefined;
+		readonly dosageFormRu?: string | undefined;
+		readonly dosageAndAdministrationRu?: string | undefined;
+		readonly treatmentDurationRu?: string | undefined;
+		readonly prescribingDoctorFullName?: string | undefined;
+		readonly validityDays?: number | undefined;
+		readonly prescriptionSeriesAndNumber?: string | undefined;
+	} | undefined;
+}
+
+function getStr(rec: Record<string, unknown>, ...keys: string[]): string | undefined {
+	for (const key of keys) {
+		const val = Reflect.get(rec, key);
+		if (typeof val === "string" && val.length > 0) return val;
+	}
+	return undefined;
+}
+
+function getRawStr(rec: Record<string, unknown>, key: string): string | undefined {
+	const val = Reflect.get(rec, key);
+	return typeof val === "string" ? val : undefined;
+}
+
+function getStrArray(val: unknown): string[] {
+	if (!Array.isArray(val)) return [];
+	return val.filter((item): item is string => typeof item === "string");
+}
+
+function parseDateSafe(raw: unknown): Date {
+	if (typeof raw === "string" || typeof raw === "number" || raw instanceof Date) {
+		return new Date(raw);
+	}
+	return new Date();
+}
+
+function parseStageCategory(raw: unknown): TreatmentPlanStage["categoryRu"] {
+	if (
+		raw === "Диагностика" ||
+		raw === "Терапия" ||
+		raw === "Хирургия" ||
+		raw === "Ортопедия" ||
+		raw === "Ортодонтия" ||
+		raw === "Гигиена"
+	) {
+		return raw;
+	}
+	return "Терапия";
+}
+
+function parseStageStatus(raw: unknown): TreatmentPlanStage["status"] {
+	if (raw === "completed" || raw === "in_progress") return raw;
+	return "planned";
+}
+
+function parseTreatmentPlanStages(raw: unknown): TreatmentPlanStage[] {
+	if (!Array.isArray(raw)) return [];
+	const result: TreatmentPlanStage[] = [];
+	for (const [idx, item] of raw.entries()) {
+		if (!isPlainRecord(item)) continue;
+		const orderRaw = Reflect.get(item, "orderIndex");
+		const costRaw = Reflect.get(item, "costRub");
+		const estVisitsRaw = Reflect.get(item, "estimatedVisitsCount");
+		result.push({
+			id: getStr(item, "id") || `stage-${idx}`,
+			orderIndex: typeof orderRaw === "number" ? orderRaw : idx + 1,
+			titleRu: getStr(item, "titleRu", "title") || "Этап лечения",
+			categoryRu: parseStageCategory(Reflect.get(item, "categoryRu")),
+			teethFdi: getStrArray(Reflect.get(item, "teethFdi")),
+			costRub: typeof costRaw === "number" ? costRaw : Number(costRaw || 0),
+			status: parseStageStatus(Reflect.get(item, "status")),
+			procedures: getStrArray(Reflect.get(item, "procedures")),
+			targetDateRu: getStr(item, "targetDateRu"),
+			estimatedVisitsCount: typeof estVisitsRaw === "number" ? estVisitsRaw : undefined,
+		});
+	}
+	return result;
+}
+
+function parseVerificationMethod(raw: unknown): ConsentSignatureAudit["verificationMethod"] {
+	if (
+		raw === "sms_otp" ||
+		raw === "portal_pep" ||
+		raw === "paper_physical" ||
+		raw === "tablet_stylus" ||
+		raw === "touch_screen"
+	) {
+		return raw;
+	}
+	return "portal_pep";
+}
+
+function parseConsentSignatureAudit(raw: unknown): ConsentSignatureAudit | undefined {
+	if (!isPlainRecord(raw)) return undefined;
+	const tsRaw = Reflect.get(raw, "timestamp");
+	return {
+		verificationMethod: parseVerificationMethod(Reflect.get(raw, "verificationMethod")),
+		phone: getRawStr(raw, "phone") ?? "",
+		smsOtpCode: getStr(raw, "smsOtpCode"),
+		integrityHash: getRawStr(raw, "integrityHash") ?? "",
+		timestamp: typeof tsRaw === "number" ? tsRaw : Number(tsRaw || 0),
+		signedAtIso: getRawStr(raw, "signedAtIso") ?? "",
+		legalBasis: getStr(raw, "legalBasis") || "63-ФЗ ПЭП",
+		signatureSvg: getStr(raw, "signatureSvg"),
+		ipAddress: getStr(raw, "ipAddress"),
 	};
+}
+
+function parsePrescriptionDocPayload(raw: unknown): PrescriptionDocPayload | null {
+	if (!isPlainRecord(raw)) return null;
+	const orderRaw = Reflect.get(raw, "prescriptionMedicationOrder");
+	if (!isPlainRecord(orderRaw)) return {};
+	const validityRaw = Reflect.get(orderRaw, "validityDays");
+	return {
+		prescriptionMedicationOrder: {
+			drugNameRu: getStr(orderRaw, "drugNameRu"),
+			dosageFormRu: getStr(orderRaw, "dosageFormRu"),
+			dosageAndAdministrationRu: getStr(orderRaw, "dosageAndAdministrationRu"),
+			treatmentDurationRu: getStr(orderRaw, "treatmentDurationRu"),
+			prescribingDoctorFullName: getStr(orderRaw, "prescribingDoctorFullName"),
+			validityDays: typeof validityRaw === "number" ? validityRaw : undefined,
+			prescriptionSeriesAndNumber: getStr(orderRaw, "prescriptionSeriesAndNumber"),
+		},
+	};
+}
+
+function parsePatientFamilyMembers(raw: unknown): PatientCabinetFamilyMember[] | undefined {
+	if (!Array.isArray(raw)) return undefined;
+	const result: PatientCabinetFamilyMember[] = [];
+	for (const [idx, item] of raw.entries()) {
+		if (!isPlainRecord(item)) continue;
+		const upcomingRaw = Reflect.get(item, "upcomingAppointmentsCount");
+		const depositRaw = Reflect.get(item, "depositBalanceRub");
+		const isPrimaryRaw = Reflect.get(item, "isPrimaryAccountHolder");
+		const allowSpendRaw = Reflect.get(item, "allowSpendFamilyBalance");
+		const allowBookRaw = Reflect.get(item, "allowBooking");
+		result.push({
+			id: getStr(item, "id") || `family-${idx}`,
+			fullName: getStr(item, "fullName") || "Член семьи",
+			relationshipRu: getStr(item, "relationshipRu") || "Родственник",
+			birthDateIso: getStr(item, "birthDateIso"),
+			birthDate: getStr(item, "birthDate"),
+			cardRef: getStr(item, "cardRef"),
+			cardNumber: getStr(item, "cardNumber"),
+			avatarUrl: getStr(item, "avatarUrl"),
+			avatarInitials: getStr(item, "avatarInitials"),
+			upcomingAppointmentsCount: typeof upcomingRaw === "number" ? upcomingRaw : undefined,
+			depositBalanceRub: typeof depositRaw === "number" ? depositRaw : undefined,
+			isPrimaryAccountHolder: typeof isPrimaryRaw === "boolean" ? isPrimaryRaw : undefined,
+			phone: getStr(item, "phone"),
+			allowSpendFamilyBalance: typeof allowSpendRaw === "boolean" ? allowSpendRaw : undefined,
+			allowBooking: typeof allowBookRaw === "boolean" ? allowBookRaw : undefined,
+			nextAppointmentDateIso: getStr(item, "nextAppointmentDateIso"),
+			nextAppointmentTimeRu: getStr(item, "nextAppointmentTimeRu"),
+			nextAppointmentTitleRu: getStr(item, "nextAppointmentTitleRu"),
+			nextAppointmentDoctor: getStr(item, "nextAppointmentDoctor"),
+		});
+	}
+	return result;
 }
 
 export function mapServerPortalMeToCabinetData(
 	payload: {
+		organizationId?: string | undefined;
 		patient: Record<string, unknown>;
 		visits?: Array<Record<string, unknown>>;
 		plans?: Array<Record<string, unknown>>;
@@ -47,7 +200,8 @@ export function mapServerPortalMeToCabinetData(
 	serverConsents?: Array<Record<string, unknown>>,
 ): PatientPersonalCabinetData {
 	const p = payload.patient || {};
-	const adminProfile = ((p.administrativeProfile as Record<string, unknown> | null) || {}) as Record<string, unknown>;
+	const rawAdmin = Reflect.get(p, "administrativeProfile");
+	const adminProfile: Record<string, unknown> = isPlainRecord(rawAdmin) ? rawAdmin : {};
 	const visits = Array.isArray(payload.visits) ? payload.visits : [];
 	const rawAppointments = Array.isArray(payload.appointments) ? payload.appointments : [];
 	const plans = Array.isArray(payload.plans) ? payload.plans : [];
@@ -60,11 +214,11 @@ export function mapServerPortalMeToCabinetData(
 
 	// Map real clinical scans (RVG / OPTG / CT / TRG)
 	const mappedScans: PatientDiagnosticScan[] = rawScans.map((s, index) => {
-		const capDate = s.capturedAt ? new Date(s.capturedAt as string) : new Date();
+		const capDate = parseDateSafe(Reflect.get(s, "capturedAt"));
 		const dateRu = !Number.isNaN(capDate.getTime())
 			? capDate.toLocaleDateString("ru-RU")
 			: "Недавно";
-		const rawMod = ((s.modality as string) || (s.kind as string) || "rvg").toLowerCase();
+		const rawMod = (getStr(s, "modality", "kind") || "rvg").toLowerCase();
 		const modality: "rvg" | "optg" | "cbct" | "trg" =
 			rawMod === "optg" ? "optg" : rawMod === "ct" || rawMod === "cbct" ? "cbct" : rawMod === "trg" ? "trg" : "rvg";
 		const modalityRu =
@@ -76,20 +230,20 @@ export function mapServerPortalMeToCabinetData(
 						? "ТРГ снимок"
 						: "Прицельный снимок RVG";
 
+		const scanId = getStr(s, "id") || `scan-${index}`;
 		return {
-			id: (s.id as string) || `scan-${index}`,
-			titleRu: (s.titleRu as string) || (s.title as string) || `Снимок (${modalityRu})`,
+			id: scanId,
+			titleRu: getStr(s, "titleRu", "title") || `Снимок (${modalityRu})`,
 			modality,
 			modalityRu,
 			dateRu,
-			toothFdi: (s.toothCode as string) || (s.toothFdi as string) || undefined,
-			doseMicroSv: Number(s.doseMicroSv || 2.0),
+			toothFdi: getStr(s, "toothCode", "toothFdi"),
+			doseMicroSv: Number(Reflect.get(s, "doseMicroSv") || 2.0),
 			previewUrl:
-				(s.previewUrl as string) ||
-				(s.storagePath ? `/api/imaging/studies/${s.id}/file` : "/radiology/sample_rvg_tooth16.jpg"),
+				getStr(s, "previewUrl") ||
+				(Reflect.get(s, "storagePath") ? `/api/imaging/studies/${scanId}/file` : "/radiology/sample_rvg_tooth16.jpg"),
 			conclusionRu:
-				(s.conclusionRu as string) ||
-				(s.aiSummary as string) ||
+				getStr(s, "conclusionRu", "aiSummary") ||
 				"Контрольный снимок без признаков патологических изменений.",
 		};
 	});
@@ -98,8 +252,8 @@ export function mapServerPortalMeToCabinetData(
 	let appointments: PatientAppointment[] = [];
 	if (rawAppointments.length > 0) {
 		appointments = rawAppointments.map((apt, index) => {
-			const rawDate = apt.startsAt || apt.date;
-			const aDate = rawDate ? new Date(rawDate as string) : new Date();
+			const rawDate = Reflect.get(apt, "startsAt") || Reflect.get(apt, "date");
+			const aDate = parseDateSafe(rawDate);
 			const dateIso = !Number.isNaN(aDate.getTime())
 				? aDate.toISOString().slice(0, 10)
 				: new Date().toISOString().slice(0, 10);
@@ -107,53 +261,53 @@ export function mapServerPortalMeToCabinetData(
 				? aDate.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })
 				: "12:00";
 			const isPast = aDate < new Date();
+			const aptStatus = Reflect.get(apt, "status");
+			const priceRubRaw = Reflect.get(apt, "priceRub");
 			return {
-				id: (apt.id as string) || `apt-${index}`,
+				id: getStr(apt, "id") || `apt-${index}`,
 				dateIso,
 				timeRu,
-				doctorId: (apt.doctorUserId as string) || (apt.doctorId as string) || "doc-main",
+				doctorId: getStr(apt, "doctorUserId", "doctorId") || "doc-main",
 				doctorName:
-					(apt.doctorName as string) ||
-					(adminProfile.curatorFullName as string) ||
+					getStr(apt, "doctorName") ||
+					getStr(adminProfile, "curatorFullName") ||
 					"Лечащий врач",
-				doctorSpecialtyRu: (apt.doctorSpecialtyRu as string) || "Стоматолог-терапевт",
-				roomNumber: (apt.roomNumber as string) || "Кабинет 1",
+				doctorSpecialtyRu: getStr(apt, "doctorSpecialtyRu") || "Стоматолог-терапевт",
+				roomNumber: getStr(apt, "roomNumber") || "Кабинет 1",
 				clinicName: resolvedClinicName,
 				clinicAddressRu: resolvedClinicAddress,
 				titleRu:
-					(apt.reason as string) ||
-					(apt.titleRu as string) ||
-					(apt.comment as string) ||
+					getStr(apt, "reason", "titleRu", "comment") ||
 					"Приём стоматолога",
 				status:
-					apt.status === "cancelled"
+					aptStatus === "cancelled"
 						? "cancelled"
-						: apt.status === "completed"
+						: aptStatus === "completed"
 							? "completed"
-							: apt.status === "confirmed"
+							: aptStatus === "confirmed"
 								? "confirmed"
-								: apt.status === "planned" || apt.status === "scheduled"
+								: aptStatus === "planned" || aptStatus === "scheduled"
 									? "scheduled"
-									: apt.status === "reschedule_requested"
+									: aptStatus === "reschedule_requested"
 										? "reschedule_requested"
 										: isPast
 											? "completed"
 											: "scheduled",
-				priceRub: apt.priceRub ? Number(apt.priceRub) : undefined,
+				priceRub: priceRubRaw ? Number(priceRubRaw) : undefined,
 				reminderSent: true,
 				reminderChannel: "sms",
 			};
 		});
 	} else {
 		appointments = visits.map((v, index) => {
-			const rawDate = v.visitDate || v.createdAt;
-			const vDate = rawDate ? new Date(rawDate as string) : new Date();
+			const rawDate = Reflect.get(v, "visitDate") || Reflect.get(v, "createdAt");
+			const vDate = parseDateSafe(rawDate);
 			const dateIso = !Number.isNaN(vDate.getTime()) ? vDate.toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
 			const timeRu = !Number.isNaN(vDate.getTime())
 				? vDate.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })
 				: "12:00";
 			const isPast = vDate < new Date();
-			const vStatus = typeof v.status === "string" ? v.status : undefined;
+			const vStatus = getRawStr(v, "status");
 			const status: PatientAppointment["status"] =
 				vStatus === "cancelled"
 					? "cancelled"
@@ -166,19 +320,20 @@ export function mapServerPortalMeToCabinetData(
 								: isPast
 									? "completed"
 									: "scheduled";
+			const priceRubRaw = Reflect.get(v, "priceRub");
 			return {
-				id: (v.id as string) || `visit-${index}`,
+				id: getStr(v, "id") || `visit-${index}`,
 				dateIso,
 				timeRu,
-				doctorId: (v.doctorId as string) || "doc-main",
-				doctorName: (v.doctorName as string) || (adminProfile.curatorFullName as string) || "Врач-стоматолог",
+				doctorId: getStr(v, "doctorId") || "doc-main",
+				doctorName: getStr(v, "doctorName") || getStr(adminProfile, "curatorFullName") || "Врач-стоматолог",
 				doctorSpecialtyRu: "Терапевт-ортопед",
-				roomNumber: (v.roomNumber as string) || "Кабинет 3",
+				roomNumber: getStr(v, "roomNumber") || "Кабинет 3",
 				clinicName: resolvedClinicName,
 				clinicAddressRu: resolvedClinicAddress,
-				titleRu: (v.treatmentRendered as string) || (v.complaints as string) || "Приём стоматолога",
+				titleRu: getStr(v, "treatmentRendered", "complaints") || "Приём стоматолога",
 				status,
-				priceRub: v.priceRub ? Number(v.priceRub) : undefined,
+				priceRub: priceRubRaw ? Number(priceRubRaw) : undefined,
 				reminderSent: true,
 				reminderChannel: "sms",
 			};
@@ -191,8 +346,7 @@ export function mapServerPortalMeToCabinetData(
 		const totalRub = Number(inv.totalAmountRub || inv.totalRub || 0);
 		const paidRub = isPaid ? totalRub : Number(inv.paidAmountRub || 0);
 		const remainingRub = Math.max(0, totalRub - paidRub);
-		const rawCreated = inv.createdAt;
-		const cDate = rawCreated ? new Date(rawCreated as string) : new Date();
+		const cDate = parseDateSafe(Reflect.get(inv, "createdAt"));
 		const dateIso = !Number.isNaN(cDate.getTime()) ? cDate.toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10);
 		const rawMethod = typeof inv.paymentMethod === "string" ? inv.paymentMethod : "";
 		const paymentMethod: PatientInvoiceItem["paymentMethod"] = isPaid
@@ -200,38 +354,42 @@ export function mapServerPortalMeToCabinetData(
 				? rawMethod
 				: "sbp"
 			: undefined;
+		const invId = getStr(inv, "id") || `inv-${index}`;
+		const rawPaidAt = Reflect.get(inv, "paidAt");
+		const rawItems = Reflect.get(inv, "items");
+		const invTitle = getStr(inv, "titleRu");
 
 		return {
-			id: (inv.id as string) || `inv-${index}`,
-			invoiceNumber: (inv.number as string) || `СЧ-${String(inv.id || index).slice(0, 8).toUpperCase()}`,
+			id: invId,
+			invoiceNumber: getStr(inv, "number") || `СЧ-${String(inv.id || index).slice(0, 8).toUpperCase()}`,
 			dateIso,
-			issueDateIso: (inv.dateIso as string) || (inv.issueDateIso as string) || new Date().toISOString(),
-			titleRu: (inv.titleRu as string) || "Стоматологические услуги",
+			issueDateIso: getStr(inv, "dateIso", "issueDateIso") || new Date().toISOString(),
+			titleRu: invTitle || "Стоматологические услуги",
 			totalAmountRub: totalRub,
 			paidAmountRub: paidRub,
 			remainingAmountRub: remainingRub,
 			status: isPaid ? "paid" : inv.status === "partially_paid" ? "partially_paid" : "unpaid",
 			paymentMethod,
-			paidAtIso: inv.paidAt ? new Date(inv.paidAt as string).toISOString() : undefined,
-			fiscalReceiptNumber: (inv.fiscalReceiptNumber as string) || (isPaid ? `ФД-${String(inv.id).slice(-6).toUpperCase()}` : undefined),
-			fiscalReceiptUrl: (inv.fiscalReceiptUrl as string) || undefined,
-			items: Array.isArray(inv.items) && inv.items.length > 0
-				? (inv.items as Array<Record<string, unknown>>).map((it, itIdx) => ({
-						id: (it.id as string) || `item-${itIdx}`,
-						code: (it.code as string) || "A16.07.001",
-						titleRu: (it.titleRu as string) || (it.name as string) || "Лечение зуба",
+			paidAtIso: rawPaidAt ? parseDateSafe(rawPaidAt).toISOString() : undefined,
+			fiscalReceiptNumber: getStr(inv, "fiscalReceiptNumber") || (isPaid ? `ФД-${invId.slice(-6).toUpperCase()}` : undefined),
+			fiscalReceiptUrl: getStr(inv, "fiscalReceiptUrl"),
+			items: Array.isArray(rawItems) && rawItems.length > 0
+				? rawItems.filter(isPlainRecord).map((it, itIdx) => ({
+						id: getStr(it, "id") || `item-${itIdx}`,
+						code: getStr(it, "code") || "A16.07.001",
+						titleRu: getStr(it, "titleRu", "name") || "Лечение зуба",
 						quantity: Number(it.quantity || it.qty || 1),
 						qty: Number(it.qty || it.quantity || 1),
 						priceRub: Number(it.priceRub || it.price || 0),
 						totalRub: Number(it.totalRub || Number(it.priceRub || it.price || 0) * Number(it.qty || it.quantity || 1)),
 						toothNumber: it.toothNumber ? String(it.toothNumber) : undefined,
-						categoryGroup: (it.categoryGroup as string) || "caries",
+						categoryGroup: getStr(it, "categoryGroup") || "caries",
 					}))
 				: [
 						{
-							id: `item-${inv.id}`,
+							id: `item-${invId}`,
 							code: "A16.07.001",
-							titleRu: (inv.titleRu as string) || "Стоматологическое лечение",
+							titleRu: invTitle || "Стоматологическое лечение",
 							quantity: 1,
 							qty: 1,
 							priceRub: totalRub,
@@ -248,20 +406,20 @@ export function mapServerPortalMeToCabinetData(
 		const paidCost = Number(pl.paidAmountRub || pl.paidCostRub || 0);
 		const remaining = Math.max(0, totalCost - paidCost);
 		const progress = totalCost > 0 ? Math.min(100, Math.round((paidCost / totalCost) * 100)) : 0;
-		const plDate = pl.createdAt ? new Date(pl.createdAt as string) : new Date();
+		const plDate = parseDateSafe(Reflect.get(pl, "createdAt"));
 
 		return {
-			id: (pl.id as string) || `plan-${index}`,
-			planNumber: (pl.planNumber as string) || `ПЛ-${String(pl.id || index).slice(0, 6).toUpperCase()}`,
-			titleRu: (pl.title as string) || (pl.titleRu as string) || "План комплексного лечения",
-			curatingDoctor: (pl.curatingDoctor as string) || (adminProfile.curatorFullName as string) || "Лечащий врач",
+			id: getStr(pl, "id") || `plan-${index}`,
+			planNumber: getStr(pl, "planNumber") || `ПЛ-${String(pl.id || index).slice(0, 6).toUpperCase()}`,
+			titleRu: getStr(pl, "title", "titleRu") || "План комплексного лечения",
+			curatingDoctor: getStr(pl, "curatingDoctor") || getStr(adminProfile, "curatorFullName") || "Лечащий врач",
 			createdAtIso: !Number.isNaN(plDate.getTime()) ? plDate.toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10),
 			totalCostRub: totalCost,
 			paidCostRub: paidCost,
 			remainingDueRub: remaining,
 			progressPercent: progress,
 			status: pl.status === "completed" ? "completed" : pl.status === "on_hold" ? "on_hold" : "in_progress",
-			stages: Array.isArray(pl.stages) ? (pl.stages as TreatmentPlanStage[]) : [],
+			stages: parseTreatmentPlanStages(Reflect.get(pl, "stages")),
 		};
 	});
 
@@ -269,47 +427,44 @@ export function mapServerPortalMeToCabinetData(
 	let mappedConsents: PatientStatutoryConsent[] = [];
 	if (Array.isArray(serverConsents) && serverConsents.length > 0) {
 		mappedConsents = serverConsents.map((sc) => ({
-			id: (sc.id as string) || "consent",
-			code: (sc.code as string) || (sc.id as string) || "ИДС",
-			titleRu: (sc.titleRu as string) || (sc.title as string) || "Информированное согласие",
-			categoryRu: (typeof sc.categoryRu === "string" ? sc.categoryRu : "Терапия"),
-			statutoryBasis: (typeof sc.statutoryBasis === "string" ? sc.statutoryBasis : "323-ФЗ"),
-			status: (typeof sc.status === "string" ? sc.status : sc.isSigned ? "signed" : "pending_signature"),
-			summaryTextRu: (sc.summaryTextRu as string) || (sc.summaryRu as string) || "",
-			fullTextContent: (sc.fullTextContent as string) || (sc.fullTextRu as string) || "",
-			signedAtIso: typeof sc.signedAtIso === "string" ? sc.signedAtIso : undefined,
-			signatureAudit: typeof sc.signatureAudit === "object" && sc.signatureAudit !== null
-				? (sc.signatureAudit as ConsentSignatureAudit)
-				: undefined,
+			id: getStr(sc, "id") || "consent",
+			code: getStr(sc, "code", "id") || "ИДС",
+			titleRu: getStr(sc, "titleRu", "title") || "Информированное согласие",
+			categoryRu: getRawStr(sc, "categoryRu") ?? "Терапия",
+			statutoryBasis: getRawStr(sc, "statutoryBasis") ?? "323-ФЗ",
+			status: getRawStr(sc, "status") ?? (sc.isSigned ? "signed" : "pending_signature"),
+			summaryTextRu: getStr(sc, "summaryTextRu", "summaryRu") || "",
+			fullTextContent: getStr(sc, "fullTextContent", "fullTextRu") || "",
+			signedAtIso: getRawStr(sc, "signedAtIso"),
+			signatureAudit: parseConsentSignatureAudit(Reflect.get(sc, "signatureAudit")),
 		}));
 	}
 
 	// Map clinical documents from /api/portal/me
 	const mappedDocuments: GeneratedDocumentSummary[] = documents.map((doc, index) => {
-		const rawDate = doc.issuedAt || doc.createdAt;
-		const dDate = rawDate ? new Date(rawDate as string) : new Date();
+		const rawDate = Reflect.get(doc, "issuedAt") || Reflect.get(doc, "createdAt");
+		const dDate = parseDateSafe(rawDate);
 		const dateIso = !Number.isNaN(dDate.getTime())
 			? dDate.toISOString().slice(0, 10)
 			: new Date().toISOString().slice(0, 10);
-		const id = (doc.id as string) || `doc-${index}`;
+		const id = getStr(doc, "id") || `doc-${index}`;
 
 		return {
 			id,
-			kind: (doc.kind as string) || "document",
-			title: (doc.title as string) || "Медицинский документ",
-			status: (doc.status as string) || "issued",
+			kind: getStr(doc, "kind") || "document",
+			title: getStr(doc, "title") || "Медицинский документ",
+			status: getStr(doc, "status") || "issued",
 			dateIso,
 			totalAmountRub:
 				doc.totalAmountRub !== undefined && doc.totalAmountRub !== null
 					? Number(doc.totalAmountRub)
 					: undefined,
-			visitId: (doc.visitId as string) || undefined,
-			documentNumber:
-				(doc.documentNumber as string) || (doc.number as string) || undefined,
-			sha256: (doc.issuedSnapshotSha256 as string) || undefined,
-			storagePath: (doc.storagePath as string) || undefined,
+			visitId: getStr(doc, "visitId"),
+			documentNumber: getStr(doc, "documentNumber", "number"),
+			sha256: getStr(doc, "issuedSnapshotSha256"),
+			storagePath: getStr(doc, "storagePath"),
 			htmlUrl: `/api/portal/documents/${encodeURIComponent(id)}/html`,
-			payloadJson: (doc.payloadJson as string) || undefined,
+			payloadJson: getStr(doc, "payloadJson"),
 		};
 	});
 
@@ -318,17 +473,17 @@ export function mapServerPortalMeToCabinetData(
 	if (Array.isArray(payload.prescriptions)) {
 		for (const rx of payload.prescriptions) {
 			mappedPrescriptions.push({
-				id: (rx.id as string) || `rx-${mappedPrescriptions.length}`,
-				medicationName: (rx.medicationName as string) || (rx.name as string) || "Лекарственный препарат",
-				dosageRu: (rx.dosageRu as string) || (rx.dosage as string) || "",
-				instructionRu: (rx.instructionRu as string) || (rx.instructions as string) || "По назначению врача",
-				durationRu: (rx.durationRu as string) || (rx.duration as string) || "5–7 дней",
-				dateIso: (rx.dateIso as string) || new Date().toISOString().slice(0, 10),
+				id: getStr(rx, "id") || `rx-${mappedPrescriptions.length}`,
+				medicationName: getStr(rx, "medicationName", "name") || "Лекарственный препарат",
+				dosageRu: getStr(rx, "dosageRu", "dosage") || "",
+				instructionRu: getStr(rx, "instructionRu", "instructions") || "По назначению врача",
+				durationRu: getStr(rx, "durationRu", "duration") || "5–7 дней",
+				dateIso: getStr(rx, "dateIso") || new Date().toISOString().slice(0, 10),
 				doctorName:
-					(rx.doctorName as string) || (adminProfile.curatorFullName as string) || "Лечащий врач",
+					getStr(rx, "doctorName") || getStr(adminProfile, "curatorFullName") || "Лечащий врач",
 				validityDays: rx.validityDays ? Number(rx.validityDays) : 60,
-				status: (rx.status as string) || "active",
-				orderNumber: typeof rx.orderNumber === "string" ? rx.orderNumber : undefined,
+				status: getStr(rx, "status") || "active",
+				orderNumber: getRawStr(rx, "orderNumber"),
 			});
 		}
 	}
@@ -337,32 +492,34 @@ export function mapServerPortalMeToCabinetData(
 			let payloadObj: PrescriptionDocPayload | null = null;
 			if (typeof doc.payloadJson === "string") {
 				try {
-					payloadObj = JSON.parse(doc.payloadJson) as PrescriptionDocPayload;
-				} catch {
+					payloadObj = parsePrescriptionDocPayload(JSON.parse(doc.payloadJson));
+				} catch (parseErr) {
+					clientLogger.warn("[patientCabinetMapper] Failed to parse prescription payloadJson:", parseErr);
 					payloadObj = null;
 				}
-			} else if (typeof doc.payload === "object" && doc.payload !== null) {
-				payloadObj = doc.payload as PrescriptionDocPayload;
+			} else if (doc.payload !== undefined) {
+				payloadObj = parsePrescriptionDocPayload(doc.payload);
 			}
 			if (payloadObj?.prescriptionMedicationOrder) {
 				const pmo = payloadObj.prescriptionMedicationOrder;
+				const issuedAtStr = getRawStr(doc, "issuedAt");
 				mappedPrescriptions.push({
-					id: (doc.id as string) || `rx-${mappedPrescriptions.length}`,
-					medicationName: pmo.drugNameRu || (typeof doc.title === "string" ? doc.title : "Препарат"),
+					id: getStr(doc, "id") || `rx-${mappedPrescriptions.length}`,
+					medicationName: pmo.drugNameRu || getRawStr(doc, "title") || "Препарат",
 					dosageRu: pmo.dosageFormRu || "",
 					instructionRu:
 						pmo.dosageAndAdministrationRu || "Принимать по назначению врача",
 					durationRu: pmo.treatmentDurationRu || "По схеме",
 					dateIso:
-						(doc.issuedAt as string)?.slice(0, 10) ||
+						issuedAtStr?.slice(0, 10) ||
 						new Date().toISOString().slice(0, 10),
 					doctorName:
 						pmo.prescribingDoctorFullName ||
-						(adminProfile.curatorFullName as string) ||
+						getStr(adminProfile, "curatorFullName") ||
 						"Лечащий врач",
 					validityDays: pmo.validityDays ? Number(pmo.validityDays) : 60,
 					status: doc.status === "issued" ? "active" : "draft",
-					orderNumber: pmo.prescriptionSeriesAndNumber || (typeof doc.documentNumber === "string" ? doc.documentNumber : undefined),
+					orderNumber: pmo.prescriptionSeriesAndNumber || getRawStr(doc, "documentNumber"),
 				});
 			}
 		}
@@ -378,20 +535,18 @@ export function mapServerPortalMeToCabinetData(
 					: "Базовый";
 
 	const bonusPoints = Number(p.bonusPoints || 0);
-	const patientFamilyMembers = Array.isArray(p.familyMembers)
-		? (p.familyMembers as PatientCabinetFamilyMember[])
-		: undefined;
+	const patientFamilyMembers = parsePatientFamilyMembers(Reflect.get(p, "familyMembers"));
 
 	return {
-		patientId: (p.id as string) || "live-patient",
-		organizationId: (p.organizationId as string) || (payload as { organizationId?: string }).organizationId || undefined,
-		fullName: (p.fullName as string) || "Пациент клиники",
-		phone: (p.phone as string) || "",
-		email: (p.email as string) || undefined,
+		patientId: getStr(p, "id") || "live-patient",
+		organizationId: getStr(p, "organizationId") || payload.organizationId || undefined,
+		fullName: getStr(p, "fullName") || "Пациент клиники",
+		phone: getStr(p, "phone") || "",
+		email: getStr(p, "email"),
 		birthDate: p.birthDate ? String(p.birthDate).slice(0, 10) : undefined,
-		inn: (p.inn as string) || (adminProfile.taxpayerInn as string) || undefined,
-		cardNumber: (p.cardNumber as string) || (p.id ? `КРТ-${String(p.id).slice(0, 6).toUpperCase()}` : "КРТ-001"),
-		curatingDoctor: (adminProfile.curatorFullName as string) || (appointments[0]?.doctorName) || "Лечащий врач",
+		inn: getStr(p, "inn") || getStr(adminProfile, "taxpayerInn"),
+		cardNumber: getStr(p, "cardNumber") || (p.id ? `КРТ-${String(p.id).slice(0, 6).toUpperCase()}` : "КРТ-001"),
+		curatingDoctor: getStr(adminProfile, "curatorFullName") || (appointments[0]?.doctorName) || "Лечащий врач",
 		loyaltyBonusBalance: bonusPoints,
 		loyaltyTierRu,
 		cashbackEarnedRub: bonusPoints > 0 ? bonusPoints * 10 : 0,

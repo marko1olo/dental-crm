@@ -9,6 +9,7 @@
 import { AlertCircle, Download, FileText, Loader2, Printer, RefreshCw, Users } from "lucide-react";
 import React, { useCallback, useEffect, useState } from "react";
 import { money } from "../../../../AppHelpers";
+import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { useAppStore } from "../../../../store/appStore";
@@ -167,8 +168,9 @@ export const FamilyWalletTaxSection: React.FC<FamilyWalletTaxSectionProps> =
 				if (!res.ok) {
 					let msg = `Ошибка сервера (${res.status})`;
 					try {
-						const data = (await res.json()) as { message?: string };
-						if (data?.message) msg = data.message;
+						const rawErr: unknown = await res.json();
+						const rawMsg = isPlainRecord(rawErr) ? Reflect.get(rawErr, "message") : undefined;
+						if (typeof rawMsg === "string" && rawMsg) msg = rawMsg;
 					} catch (parseErr) {
 						clientLogger.warn("[FamilyWalletTaxSection] Non-JSON error response:", parseErr);
 					}

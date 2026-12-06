@@ -179,8 +179,8 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 	const triggerHaptic = useCallback((style: "light" | "medium" | "heavy" = "light") => {
 		try {
 			window.Telegram?.WebApp?.HapticFeedback?.impactOccurred?.(style);
-		} catch {
-			// Игнорируем вне среды Telegram
+		} catch (err) {
+			clientLogger.warn("[useTelegramPortalCabinet] HapticFeedback unavailable:", err);
 		}
 	}, []);
 
@@ -220,8 +220,8 @@ export function useTelegramPortalCabinet(options: UseTelegramPortalCabinetOption
 					setSessionToken(data.token);
 					try {
 						localStorage.setItem("dente_portal_token", data.token);
-					} catch {
-						// Игнорируем недоступность хранилища в приватном режиме
+					} catch (storageErr) {
+						clientLogger.warn("[useTelegramPortalCabinet] localStorage unavailable:", storageErr);
 					}
 
 					// Честная гидратация счетов пациента из /api/portal/profile

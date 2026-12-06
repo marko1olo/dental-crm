@@ -164,7 +164,8 @@ export function timeZoneOffsetMinutes(
 		if (!match) return 0;
 		const sign = match[1] === "-" ? -1 : 1;
 		return sign * (Number(match[2]) * 60 + Number(match[3] ?? "0"));
-	} catch {
+	} catch (err: unknown) {
+		console.warn("[freeSlotDiscoveryEngine] Invalid timeZone:", timeZone, err);
 		return 0;
 	}
 }

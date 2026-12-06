@@ -1,4 +1,5 @@
 import React from "react";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import type { ClinicalVisitItem } from "./types";
 import { HistoryTimelineDesktopRow } from "./HistoryTimelineDesktopRow";
 import { HistoryTimelineMobileHeader } from "./HistoryTimelineMobileHeader";
@@ -32,7 +33,9 @@ export const HistoryTimelineCard: React.FC<HistoryTimelineCardProps> = React.mem
 				if (!Number.isNaN(d.getTime())) {
 					return `${d.toLocaleDateString("ru-RU")}${visit.time ? ` ${visit.time}` : ""}`;
 				}
-			} catch {}
+			} catch (err) {
+				clientLogger.warn("[HistoryTimelineCard] Date formatting failed:", err);
+			}
 			return visit.date;
 		})();
 

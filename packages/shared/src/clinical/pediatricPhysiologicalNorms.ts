@@ -20,6 +20,29 @@ import {
 
 export type DentitionMode = "adult" | "pediatric" | "mixed";
 
+function buildHealthyTeethMap(teeth: readonly number[]): Record<number, "Healthy"> {
+	const result: Record<number, "Healthy"> = {};
+	for (const tooth of teeth) {
+		result[tooth] = "Healthy";
+	}
+	return result;
+}
+
+function buildZeroResorptionMap(teeth: readonly number[]): Record<number, ResorptionStagePercent> {
+	const result: Record<number, ResorptionStagePercent> = {};
+	for (const tooth of teeth) {
+		result[tooth] = 0;
+	}
+	return result;
+}
+
+function normalizeResorptionStage(stageInput?: number): ResorptionStagePercent {
+	if (stageInput === 25 || stageInput === 50 || stageInput === 75 || stageInput === 100) {
+		return stageInput;
+	}
+	return 0;
+}
+
 export interface ResorptionVisualProps {
 	readonly stage: ResorptionStagePercent;
 	readonly rootOpacity: number;
@@ -52,10 +75,7 @@ export function getPrimaryToothResorptionVisual(
 		};
 	}
 
-	const stageNum = (stageInput ?? 0) as ResorptionStagePercent;
-	const validStage: ResorptionStagePercent = [0, 25, 50, 75, 100].includes(stageNum)
-		? stageNum
-		: 0;
+	const validStage: ResorptionStagePercent = normalizeResorptionStage(stageInput);
 
 	const def = RESORPTION_STAGE_DEFINITIONS[validStage];
 
@@ -267,20 +287,8 @@ export function calculatePediatricPhysiologicalNorm(
 ): PediatricPhysiologicalNormResult {
 	if (mode === "primary") {
 		const teeth = ALL_PRIMARY_TEETH;
-		const teethStates = teeth.reduce(
-			(acc, t) => {
-				acc[t] = "Healthy";
-				return acc;
-			},
-			{} as Record<number, "Healthy">,
-		);
-		const resorptionStages = teeth.reduce(
-			(acc, t) => {
-				acc[t] = 0 as ResorptionStagePercent;
-				return acc;
-			},
-			{} as Record<number, ResorptionStagePercent>,
-		);
+		const teethStates = buildHealthyTeethMap(teeth);
+		const resorptionStages = buildZeroResorptionMap(teeth);
 
 		const statusLocalisRu =
 			"Временный прикус (3 года). Все 20 временных зубов (51–85) интактны, кариозных поражений и очаговой деминерализации эмали нет. Слизистая оболочка полости рта бледно-розовая, влажная, без патологических элементов. Десна в норме, десневые сосочки бледно-розовые, плотно прилежат к шейкам зубов, кровоточивость при зондировании отсутствует. Физиологическая резорбция корней отсутствует (0%). Физиологическая стираемость бугров соответствует возрасту. Индекс кп(з) = 0, кп(п) = 0.";
@@ -323,13 +331,7 @@ export function calculatePediatricPhysiologicalNorm(
 			16, 55, 54, 53, 52, 51, 61, 62, 63, 64, 65, 26,
 			46, 85, 84, 83, 82, 81, 71, 72, 73, 74, 75, 36,
 		];
-		const teethStates = teeth.reduce(
-			(acc, t) => {
-				acc[t] = "Healthy";
-				return acc;
-			},
-			{} as Record<number, "Healthy">,
-		);
+		const teethStates = buildHealthyTeethMap(teeth);
 		const resorptionStages: Record<number, ResorptionStagePercent> = {
 			51: 25,
 			61: 25,
@@ -394,13 +396,7 @@ export function calculatePediatricPhysiologicalNorm(
 			17, 16, 15, 14, 13, 12, 11, 21, 22, 23, 24, 25, 26, 27,
 			47, 46, 45, 44, 43, 42, 41, 31, 32, 33, 34, 35, 36, 37,
 		];
-		const teethStates = teeth.reduce(
-			(acc, t) => {
-				acc[t] = "Healthy";
-				return acc;
-			},
-			{} as Record<number, "Healthy">,
-		);
+		const teethStates = buildHealthyTeethMap(teeth);
 		const resorptionStages: Record<number, ResorptionStagePercent> = {};
 
 		const statusLocalisRu =
@@ -444,13 +440,7 @@ export function calculatePediatricPhysiologicalNorm(
 			16, 55, 54, 53, 52, 11, 21, 62, 63, 64, 65, 26,
 			46, 85, 84, 83, 82, 41, 31, 72, 73, 74, 75, 36,
 		];
-		const teethStates = teeth.reduce(
-			(acc, t) => {
-				acc[t] = "Healthy";
-				return acc;
-			},
-			{} as Record<number, "Healthy">,
-		);
+		const teethStates = buildHealthyTeethMap(teeth);
 		const resorptionStages: Record<number, ResorptionStagePercent> = {
 			51: 100,
 			61: 100,
@@ -515,13 +505,7 @@ export function calculatePediatricPhysiologicalNorm(
 		16, 55, 54, 53, 12, 11, 21, 22, 63, 64, 65, 26,
 		46, 85, 84, 83, 42, 41, 31, 32, 73, 74, 75, 36,
 	];
-	const teethStates = teeth.reduce(
-		(acc, t) => {
-			acc[t] = "Healthy";
-			return acc;
-		},
-		{} as Record<number, "Healthy">,
-	);
+	const teethStates = buildHealthyTeethMap(teeth);
 	const resorptionStages: Record<number, ResorptionStagePercent> = {
 		51: 100,
 		61: 100,

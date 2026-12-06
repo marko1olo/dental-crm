@@ -257,7 +257,8 @@ describe("Wave 133: Patient Relationships & Family Guarantor Engine", () => {
 			assert.deepEqual(buildBidirectionalRelationshipList("", [motherChildLink]), []);
 			assert.deepEqual(buildBidirectionalRelationshipList(CHILD_PATIENT_ID, []), []);
 			assert.deepEqual(
-				buildBidirectionalRelationshipList(CHILD_PATIENT_ID, null as unknown as PatientRelationshipRecord[]),
+				// @ts-expect-error testing runtime immunity to null relationships array
+				buildBidirectionalRelationshipList(CHILD_PATIENT_ID, null),
 				[],
 			);
 		});

@@ -37,14 +37,14 @@ export function searchPatientsQuick(
 	const results: PatientSearchResultItem[] = [];
 
 	for (const patient of patients) {
-		const scored = scorePatientSearch(patient as PatientSearchableFields, query);
+		const scored = scorePatientSearch(patient, query);
 		if (!scored.isMatch) {
 			continue;
 		}
 
-		const cardNumbers = extractPatientCardNumbers(patient as PatientSearchableFields);
+		const cardNumbers = extractPatientCardNumbers(patient);
 		const cardNumber = cardNumbers[0] ?? undefined;
-		const displayPhone = extractPatientPhones(patient as PatientSearchableFields)[0] ?? patient.phone ?? undefined;
+		const displayPhone = extractPatientPhones(patient)[0] ?? patient.phone ?? undefined;
 
 		results.push({
 			patient,

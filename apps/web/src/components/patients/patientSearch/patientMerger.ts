@@ -1,5 +1,5 @@
-import type { Patient } from "@dental/shared";
-import { kopecksToRubles, rublesToKopecks } from "@dental/shared";
+import { kopecksToRubles, patientAdministrativeProfileSchema, rublesToKopecks, type Patient } from "@dental/shared";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import type { MergedPatientResult } from "./types";
 import type { PatientClinicalSafetyProfile } from "../safetyMath";
 
@@ -9,9 +9,33 @@ export interface PatientWithMergeContext extends Patient {
 	readonly clinicalSafetyProfile?: Partial<PatientClinicalSafetyProfile> | null;
 }
 
+function readAllergyText(patient: Patient): string {
+	if (!("allergies" in patient) || patient.allergies === null || patient.allergies === undefined) {
+		return "";
+	}
+	if (typeof patient.allergies === "string") return patient.allergies;
+	if (Array.isArray(patient.allergies)) {
+		return patient.allergies.filter((item): item is string => typeof item === "string").join("; ");
+	}
+	return "";
+}
+
+function readClinicalSafetyObject(patient: Patient): Record<string, unknown> {
+	const direct = "clinicalSafetyProfile" in patient ? Reflect.get(patient, "clinicalSafetyProfile") : null;
+	if (isPlainRecord(direct)) return direct;
+	const admin = patient.administrativeProfile?.clinicalSafetyProfile;
+	return isPlainRecord(admin) ? admin : {};
+}
+
+function readBalanceFallback(patient: Patient): number {
+	if (typeof patient.balanceRub === "number") return patient.balanceRub;
+	const raw = "balance" in patient ? Reflect.get(patient, "balance") : undefined;
+	return typeof raw === "number" || typeof raw === "string" ? Number(raw) : 0;
+}
+
 function unionAllergies(primary: Patient, duplicate: Patient): string {
-	const a = (primary as PatientWithMergeContext).allergies ?? "";
-	const b = (duplicate as PatientWithMergeContext).allergies ?? "";
+	const a = readAllergyText(primary);
+	const b = readAllergyText(duplicate);
 	const split = (str: string) => str.split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean);
 	return Array.from(new Set([...split(a), ...split(b)])).join("; ");
 }
@@ -20,8 +44,8 @@ function unionSafetyProfile(primary: Patient, duplicate: Patient): {
 	unitedProfile: Record<string, unknown>;
 	safetyFlags: string[];
 } {
-	const a = ((primary as PatientWithMergeContext).clinicalSafetyProfile || {}) as Record<string, unknown>;
-	const b = ((duplicate as PatientWithMergeContext).clinicalSafetyProfile || {}) as Record<string, unknown>;
+	const a = readClinicalSafetyObject(primary);
+	const b = readClinicalSafetyObject(duplicate);
 	const p: Record<string, unknown> = {
 		...a,
 		hasLidocaineAllergy: Boolean(a.hasLidocaineAllergy || b.hasLidocaineAllergy),
@@ -64,8 +88,8 @@ export function mergePatientRecordsNonDestructive(
 	reason: string = "Объединение дубликата карты",
 ): MergedPatientResult {
 	if (primary.id === duplicate.id) throw new Error("Невозможно объединить карточку саму с собой");
-	const primBalRub = Number(primary.balanceRub ?? (primary as PatientWithMergeContext).balance ?? 0);
-	const dupBalRub = Number(duplicate.balanceRub ?? (duplicate as PatientWithMergeContext).balance ?? 0);
+	const primBalRub = readBalanceFallback(primary);
+	const dupBalRub = readBalanceFallback(duplicate);
 	const primBalKop = rublesToKopecks(Number.isFinite(primBalRub) ? primBalRub : 0);
 	const dupBalKop = rublesToKopecks(Number.isFinite(dupBalRub) ? dupBalRub : 0);
 	const combinedBalanceRub = kopecksToRubles(primBalKop + dupBalKop);
@@ -73,15 +97,22 @@ export function mergePatientRecordsNonDestructive(
 	const unitedAllergies = unionAllergies(primary, duplicate);
 	const { unitedProfile, safetyFlags } = unionSafetyProfile(primary, duplicate);
 
-	const adminA = (primary.administrativeProfile as Record<string, unknown> | null) || {};
-	const adminB = (duplicate.administrativeProfile as Record<string, unknown> | null) || {};
-	const unitedAdmin: Record<string, unknown> = { ...adminA };
-	for (const [k, v] of Object.entries(adminB)) {
-		if ((unitedAdmin[k] === null || unitedAdmin[k] === undefined || unitedAdmin[k] === "") && v) {
-			unitedAdmin[k] = v;
+	const mergedAdminRaw: Record<string, unknown> = {
+		...(isPlainRecord(primary.administrativeProfile) ? primary.administrativeProfile : {}),
+	};
+	if (isPlainRecord(duplicate.administrativeProfile)) {
+		for (const [k, v] of Object.entries(duplicate.administrativeProfile)) {
+			const current = mergedAdminRaw[k];
+			if ((current === null || current === undefined || current === "") && v) {
+				mergedAdminRaw[k] = v;
+			}
 		}
 	}
-	unitedAdmin.clinicalSafetyProfile = unitedProfile;
+	mergedAdminRaw.clinicalSafetyProfile = unitedProfile;
+	const parsedAdmin = patientAdministrativeProfileSchema.safeParse(mergedAdminRaw);
+	const unitedAdmin: Patient["administrativeProfile"] = parsedAdmin.success
+		? parsedAdmin.data
+		: primary.administrativeProfile;
 
 	const auditNote = `[Аудит объединения карт: ${new Date().toISOString()}] Карточка объединена с дубликатом «${duplicate.fullName}» (ID: ${duplicate.id}). Причина: ${reason}.`;
 	const combinedNotes = [primary.notes?.trim() || "", duplicate.notes?.trim() ? `Заметки из дубликата: ${duplicate.notes.trim()}` : "", auditNote]
@@ -95,7 +126,7 @@ export function mergePatientRecordsNonDestructive(
 		balanceRub: combinedBalanceRub,
 		familyGroupId: primary.familyGroupId || duplicate.familyGroupId,
 		notes: combinedNotes,
-		administrativeProfile: unitedAdmin as Patient["administrativeProfile"],
+		administrativeProfile: unitedAdmin,
 		allergies: unitedAllergies,
 		clinicalSafetyProfile: unitedProfile,
 	};

@@ -1,24 +1,21 @@
 import type { Patient } from "@dental/shared";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { evaluatePatientSafetyFlags, isNegativeAllergyStatement } from "../safetyMath";
 import type { SomaticBadgeInfo } from "./types";
 
 function extractPatientAllergies(p: Patient): string | null {
-	if ("allergies" in p && typeof (p as { allergies?: unknown }).allergies === "string") {
-		return (p as { allergies: string }).allergies;
+	if ("allergies" in p && typeof p.allergies === "string") {
+		return p.allergies;
 	}
 	return null;
 }
 
 function extractClinicalSafetyProfile(p: Patient): Record<string, unknown> | null {
-	if (p.administrativeProfile?.clinicalSafetyProfile && typeof p.administrativeProfile.clinicalSafetyProfile === "object") {
-		return p.administrativeProfile.clinicalSafetyProfile as Record<string, unknown>;
+	if (isPlainRecord(p.administrativeProfile?.clinicalSafetyProfile)) {
+		return p.administrativeProfile.clinicalSafetyProfile;
 	}
-	if (
-		"clinicalSafetyProfile" in p &&
-		typeof (p as { clinicalSafetyProfile?: unknown }).clinicalSafetyProfile === "object" &&
-		(p as { clinicalSafetyProfile?: unknown }).clinicalSafetyProfile !== null
-	) {
-		return (p as { clinicalSafetyProfile: Record<string, unknown> }).clinicalSafetyProfile;
+	if ("clinicalSafetyProfile" in p && isPlainRecord(p.clinicalSafetyProfile)) {
+		return p.clinicalSafetyProfile;
 	}
 	return null;
 }

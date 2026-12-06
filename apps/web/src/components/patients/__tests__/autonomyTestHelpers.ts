@@ -1,58 +1,78 @@
 import assert from "node:assert/strict";
 
 export type MockFn = {
-	(...args: any[]): any;
-	calls: any[][];
-	mock: { calls: any[][] };
-	mockReturnValue: (val: any) => MockFn;
-	mockResolvedValue: (val: any) => MockFn;
+	(...args: unknown[]): unknown;
+	calls: unknown[][];
+	mock: { calls: unknown[][] };
+	mockReturnValue: (val: unknown) => MockFn;
+	mockResolvedValue: (val: unknown) => MockFn;
 };
 
-export function createMockFn(impl?: (...args: any[]) => any): MockFn {
-	const calls: any[][] = [];
-	const fn = ((...args: any[]) => {
+export function createMockFn(impl?: (...args: unknown[]) => unknown): MockFn {
+	const calls: unknown[][] = [];
+	const fn = ((...args: unknown[]) => {
 		calls.push(args);
 		return impl ? impl(...args) : undefined;
 	}) as MockFn;
 	fn.calls = calls;
 	fn.mock = { calls };
-	fn.mockReturnValue = (val: any) => createMockFn(() => val);
-	fn.mockResolvedValue = (val: any) => createMockFn(() => Promise.resolve(val));
+	fn.mockReturnValue = (val: unknown) => createMockFn(() => val);
+	fn.mockResolvedValue = (val: unknown) => createMockFn(() => Promise.resolve(val));
 	return fn;
 }
 
 export const vi = {
-	fn: (impl?: any) => createMockFn(impl),
+	fn: (impl?: (...args: unknown[]) => unknown) => createMockFn(impl),
 };
 
-export function expect(actual: any) {
+function hasCalls(value: unknown): value is { calls: unknown[][] } {
+	return typeof value === "function" && "calls" in value && Array.isArray(value.calls);
+}
+
+function isStringContainingMatcher(value: unknown): value is { _isStringContaining: boolean; substr: string } {
+	return (
+		typeof value === "object" &&
+		value !== null &&
+		"_isStringContaining" in value &&
+		"substr" in value &&
+		typeof value.substr === "string"
+	);
+}
+
+export function expect(actual: unknown) {
 	return {
-		toBe: (expected: any) => assert.strictEqual(actual, expected),
-		toBeFalsy: () => assert.ok(!actual, `Expected falsy, but got ${actual}`),
-		toBeTruthy: () => assert.ok(Boolean(actual), `Expected truthy, but got ${actual}`),
+		toBe: (expected: unknown) => assert.strictEqual(actual, expected),
+		toBeFalsy: () => assert.ok(!actual, `Expected falsy, but got ${String(actual)}`),
+		toBeTruthy: () => assert.ok(Boolean(actual), `Expected truthy, but got ${String(actual)}`),
 		toBeNull: () => assert.strictEqual(actual, null),
 		not: {
 			toBeNull: () => assert.ok(actual !== null && actual !== undefined),
 			toContain: (expected: string) => {
-				assert.ok(!actual?.includes?.(expected), `Expected "${actual}" NOT to contain "${expected}"`);
+				assert.ok(
+					typeof actual === "string" ? !actual.includes(expected) : true,
+					`Expected "${String(actual)}" NOT to contain "${expected}"`,
+				);
 			},
 			toHaveBeenCalled: () => {
-				const count = actual?.calls?.length ?? 0;
+				const count = hasCalls(actual) ? actual.calls.length : 0;
 				assert.strictEqual(count, 0, `Expected function NOT to have been called, but was called ${count} times`);
 			},
 		},
 		toContain: (expected: string) => {
-			assert.ok(actual?.includes?.(expected), `Expected "${actual}" to contain "${expected}"`);
+			assert.ok(
+				typeof actual === "string" && actual.includes(expected),
+				`Expected "${String(actual)}" to contain "${expected}"`,
+			);
 		},
 		toHaveBeenCalled: () => {
-			const count = actual?.calls?.length ?? 0;
+			const count = hasCalls(actual) ? actual.calls.length : 0;
 			assert.ok(count > 0, "Expected function to have been called");
 		},
-		toHaveBeenCalledWith: (...expectedArgs: any[]) => {
-			const calls = actual?.calls ?? [];
-			const match = calls.some((callArgs: any[]) =>
+		toHaveBeenCalledWith: (...expectedArgs: unknown[]) => {
+			const calls = hasCalls(actual) ? actual.calls : [];
+			const match = calls.some((callArgs) =>
 				expectedArgs.every((arg, i) => {
-					if (arg && typeof arg === "object" && arg._isStringContaining) {
+					if (isStringContainingMatcher(arg)) {
 						return typeof callArgs[i] === "string" && callArgs[i].includes(arg.substr);
 					}
 					return callArgs[i] === arg;

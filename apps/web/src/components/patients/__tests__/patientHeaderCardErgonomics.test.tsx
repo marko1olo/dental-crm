@@ -2,30 +2,43 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
+import type { Patient } from "@dental/shared";
 import { PatientHeaderQuickActions } from "../headerModules/PatientHeaderQuickActions";
 import { PatientHeaderIdentity } from "../headerModules/PatientHeaderIdentity";
 import { formatPatientBirthAndAge } from "../headerModules/patientHeaderTypes";
 import { AppLogicProvider, type AppLogicContextType } from "../../../contexts/AppLogicContext";
+import { getMockDashboard } from "../../schedule/__tests__/chairDoctorRosterTestHelpers";
 
-const mockPatient = {
+const mockPatient: Patient = {
 	id: "pat-wave97-1",
+	organizationId: "org-1",
+	status: "active",
 	fullName: "Смирнов Алексей Владимирович",
 	phone: "+7 999 111-22-33",
 	birthDate: "1988-04-12",
+	gender: null,
+	email: null,
 	administrativeProfile: { loyaltyTier: "gold" },
-	totalSpentRub: 150000,
 	balanceRub: 0,
+	balanceKopecks: 0,
 	allergies: "",
 	notes: "",
+	createdAt: "2026-01-01T00:00:00.000Z",
+	updatedAt: "2026-01-01T00:00:00.000Z",
 };
 
-const mockAppLogic = {
+const baseDashboard = getMockDashboard();
+const mockAppLogic: Partial<AppLogicContextType> = {
 	dashboard: {
+		...baseDashboard,
 		patients: [mockPatient],
-		clinicSettings: { profile: { legalName: 'ООО "ДЕНТЕ КЛИНИКА"' } },
+		clinicSettings: {
+			...baseDashboard.clinicSettings,
+			profile: { ...baseDashboard.clinicSettings.profile, legalName: 'ООО "ДЕНТЕ КЛИНИКА"' },
+		},
 	},
 	selectedPatient: mockPatient,
-} as unknown as AppLogicContextType;
+};
 
 describe("PatientHeaderQuickActions & Identity — Wave 97 Action Toolbar Compacting (Miller's Law & Mandate 8d/8e/8p)", () => {
 	it("1. Renders exactly 2 primary direct action buttons in the main actions toolbar", () => {

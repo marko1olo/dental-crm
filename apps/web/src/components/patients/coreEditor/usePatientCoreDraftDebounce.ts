@@ -8,6 +8,14 @@ export type PatientCoreDraft = {
 	notes: string;
 };
 
+const CORE_DRAFT_FIELDS: readonly (keyof PatientCoreDraft)[] = [
+	"fullName",
+	"birthDate",
+	"phone",
+	"email",
+	"notes",
+];
+
 export function usePatientCoreDraftDebounce(
 	patientCoreDraft: PatientCoreDraft,
 	updatePatientCoreDraft: (field: keyof PatientCoreDraft, value: string) => void,
@@ -66,7 +74,7 @@ export function usePatientCoreDraftDebounce(
 				clearTimeout(timerRef.current);
 				timerRef.current = null;
 				const current = latestLocalRef.current;
-				for (const key of Object.keys(current) as Array<keyof PatientCoreDraft>) {
+				for (const key of CORE_DRAFT_FIELDS) {
 					if (current[key] !== patientCoreDraft[key]) {
 						updatePatientCoreDraft(key, current[key]);
 					}

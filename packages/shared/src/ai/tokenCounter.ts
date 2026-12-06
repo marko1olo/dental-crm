@@ -9,6 +9,8 @@
  * 4. Model context window limits registry with configurable compaction thresholds (default 75-80%).
  */
 
+import { isPlainRecord } from "../apiClient/httpClient.js";
+
 export interface ModelContextSpec {
 	readonly model: string;
 	readonly contextLimit: number;
@@ -163,20 +165,18 @@ export function estimateTextTokens(text: string | null | undefined): number {
  * - OpenAI protocol envelope overhead (~12 tokens)
  */
 export function estimateToolCallTokens(toolCall: unknown): number {
-	if (!toolCall || typeof toolCall !== "object") {
+	if (!isPlainRecord(toolCall)) {
 		return 0;
 	}
 
-	const tc = toolCall as {
-		id?: string;
-		type?: string;
-		function?: { name?: string; arguments?: unknown };
-		name?: string;
-		arguments?: unknown;
-	};
-
-	const funcName = tc.function?.name || tc.name || "";
-	const rawArgs = tc.function?.arguments !== undefined ? tc.function.arguments : tc.arguments;
+	const directName = typeof toolCall.name === "string" ? toolCall.name : "";
+	const fnRecord = isPlainRecord(toolCall.function) ? toolCall.function : null;
+	const fnName = fnRecord && typeof fnRecord.name === "string" ? fnRecord.name : "";
+	const funcName = fnName || directName;
+	const rawArgs =
+		fnRecord && fnRecord.arguments !== undefined
+			? fnRecord.arguments
+			: toolCall.arguments;
 	const argsStr = typeof rawArgs === "string" ? rawArgs : rawArgs ? JSON.stringify(rawArgs) : "";
 
 	// Envelope overhead (id, type: 'function', wrapper tags) ~ 12 tokens

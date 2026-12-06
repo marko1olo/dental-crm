@@ -383,9 +383,9 @@ export class LanMeshTopologyManager {
 				);
 
 				const prevMaster = this.activeMasterId;
-				if (prevMaster && this.peers.has(prevMaster)) {
-					const p = this.peers.get(prevMaster)!;
-					this.peers.set(prevMaster, { ...p, status: "offline" });
+				const prevPeer = prevMaster ? this.peers.get(prevMaster) : undefined;
+				if (prevMaster && prevPeer) {
+					this.peers.set(prevMaster, { ...prevPeer, status: "offline" });
 				}
 
 				// Instant consensus election: highest schema version + lowest nodeId

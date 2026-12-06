@@ -95,7 +95,10 @@ export function calibrateClockSkew(
 
 export function getAdjustedNowMs(localTimeMs?: number): number {
 	const isExplicit = typeof localTimeMs === "number" && Number.isFinite(localTimeMs);
-	const safeLocalMs = isExplicit ? (localTimeMs as number) : Date.now();
+	const safeLocalMs =
+		typeof localTimeMs === "number" && Number.isFinite(localTimeMs)
+			? localTimeMs
+			: Date.now();
 
 	let calculated = safeLocalMs + currentClockSkewMs;
 
@@ -443,8 +446,8 @@ export function mergeFieldLevelCrdt<T extends Record<string, unknown>>(
 
 		const fallbackServerTime = parseIsoTimestamp(
 			serverUpdatedAt ||
-				(serverEntity?.updatedAt as string) ||
-				(serverEntity?.updated_at as string),
+				(typeof serverEntity?.updatedAt === "string" ? serverEntity.updatedAt : undefined) ||
+				(typeof serverEntity?.updated_at === "string" ? serverEntity.updated_at : undefined),
 		);
 		const effectiveServerFieldTime =
 			serverFieldTime > 0 ? serverFieldTime : fallbackServerTime;

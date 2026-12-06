@@ -306,13 +306,30 @@ describe("CRDT Sync Engine: FDI 11–48 Dental Formula & Odontogram Map", () => 
 
 		await engine.saveOdontogramOffline("pat-100", incomingTeeth, "doc-2");
 
-		const stored = await storage.loadEntity<{ patientId: string; teeth: OdontogramToothState[] }>(
+		const stored = await storage.loadEntity(
 			"odontogram_state",
 			"pat-100",
 		);
 
-		assert.ok(stored);
-		const teeth = stored.data.teeth;
+		assert.ok(stored && typeof stored.data === "object" && stored.data !== null);
+		const teethRaw = Reflect.get(stored.data, "teeth");
+		assert.ok(Array.isArray(teethRaw));
+		const teeth: OdontogramToothState[] = [];
+		for (const item of teethRaw) {
+			if (
+				typeof item === "object" &&
+				item !== null &&
+				typeof Reflect.get(item, "toothNumber") === "number" &&
+				typeof Reflect.get(item, "statusCode") === "string" &&
+				Array.isArray(Reflect.get(item, "surfaces"))
+			) {
+				teeth.push({
+					toothNumber: Number(Reflect.get(item, "toothNumber")),
+					statusCode: String(Reflect.get(item, "statusCode")),
+					surfaces: Reflect.get(item, "surfaces").map((s: unknown) => String(s)),
+				});
+			}
+		}
 		assert.equal(teeth.length, 3); // 11, 16, 26
 
 		const tooth16 = teeth.find((t) => t.toothNumber === 16);
@@ -377,14 +394,21 @@ describe("CRDT Sync Engine: Form 043/u SOAP Medical Diary CRDT", () => {
 
 		await engine.saveSoapDiaryOffline(followUpDiary, "doc-2");
 
-		const stored = await storage.loadEntity<SoapMedicalDiaryRecord>("visit_diary", "diary-101");
-		assert.ok(stored);
-		assert.equal(stored.data.complaints, "Острая боль в зубе 4.6 (уточнено)");
-		assert.equal(stored.data.statusLocalis, "Глубокая кариозная полость на дистальной поверхности");
+		const stored = await storage.loadEntity("visit_diary", "diary-101");
+		assert.ok(stored && typeof stored.data === "object" && stored.data !== null);
+		assert.equal(Reflect.get(stored.data, "complaints"), "Острая боль в зубе 4.6 (уточнено)");
+		assert.equal(
+			Reflect.get(stored.data, "statusLocalis"),
+			"Глубокая кариозная полость на дистальной поверхности",
+		);
 
 		// All 4 treatment protocol steps preserved without data loss
-		assert.equal(stored.data.treatmentProtocol?.length, 4);
-		assert.equal(stored.data.prescriptions?.length, 2);
+		const protocol = Reflect.get(stored.data, "treatmentProtocol");
+		const prescriptions = Reflect.get(stored.data, "prescriptions");
+		assert.ok(Array.isArray(protocol));
+		assert.ok(Array.isArray(prescriptions));
+		assert.equal(protocol.length, 4);
+		assert.equal(prescriptions.length, 2);
 	});
 });
 
@@ -412,11 +436,11 @@ describe("CRDT Sync Engine: Appointments & Visits Progression", () => {
 			notes: "Пациент в кресле, начата препаровка",
 		});
 
-		const stored = await storage.loadEntity<Record<string, unknown>>("appointment", "app-200");
-		assert.ok(stored);
-		assert.equal(stored.data.status, "in_treatment");
-		assert.equal(stored.data.doctorName, "Д-р Иванов С.В.");
-		assert.equal(stored.data.notes, "Пациент в кресле, начата препаровка");
+		const stored = await storage.loadEntity("appointment", "app-200");
+		assert.ok(stored && typeof stored.data === "object" && stored.data !== null);
+		assert.equal(Reflect.get(stored.data, "status"), "in_treatment");
+		assert.equal(Reflect.get(stored.data, "doctorName"), "Д-р Иванов С.В.");
+		assert.equal(Reflect.get(stored.data, "notes"), "Пациент в кресле, начата препаровка");
 	});
 });
 

@@ -5,7 +5,6 @@ import { renderToString } from "react-dom/server";
 import type { Patient } from "@dental/shared";
 import { PatientCardModal } from "../PatientCardModal.js";
 import { PatientHeaderAllergiesAlert } from "../headerModules/PatientHeaderAllergiesAlert.js";
-import { AppLogicProvider, type AppLogicContextType } from "../../../contexts/AppLogicContext.js";
 
 const samplePatients: Patient[] = [
 	{
@@ -14,8 +13,13 @@ const samplePatients: Patient[] = [
 		fullName: "Иванов Иван Иванович",
 		phone: "+7 (916) 111-22-33",
 		birthDate: "1985-05-15",
+		gender: null,
+		email: null,
+		notes: null,
 		status: "active",
 		balanceRub: 3500,
+		balanceKopecks: 350000,
+		administrativeProfile: null,
 		allergies: "Аллергия на пенициллин",
 		createdAt: "2026-01-01T00:00:00.000Z",
 		updatedAt: "2026-01-01T00:00:00.000Z",
@@ -26,18 +30,24 @@ const samplePatients: Patient[] = [
 		fullName: "Петрова Анна Сергеевна",
 		phone: "+7 (926) 333-44-55",
 		birthDate: "1992-08-20",
+		gender: null,
+		email: null,
+		notes: null,
 		status: "active",
 		balanceRub: -1200,
+		balanceKopecks: -120000,
 		allergies: "",
-		clinicalSafetyProfile: {
-			takesAnticoagulants: true,
-			anticoagulantName: "Варфарин",
-			hasPacemakerExs: true,
-			pregnancyTrimester: "none",
+		administrativeProfile: {
+			clinicalSafetyProfile: {
+				takesAnticoagulants: true,
+				anticoagulantName: "Варфарин",
+				hasPacemakerExs: true,
+				pregnancyTrimester: "none",
+			},
 		},
 		createdAt: "2026-01-01T00:00:00.000Z",
 		updatedAt: "2026-01-01T00:00:00.000Z",
-	} as any,
+	},
 ];
 
 describe("3. Somatic Safety Alerts in Patient Headers (PatientCardModal & PatientHeaderCard)", () => {
@@ -46,7 +56,7 @@ describe("3. Somatic Safety Alerts in Patient Headers (PatientCardModal & Patien
 			React.createElement(PatientCardModal, {
 				isOpen: true,
 				onClose: () => {},
-				patient: samplePatients[1] as any,
+				patient: samplePatients[1] ?? null,
 				initialSafetyProfile: {
 					hasArticaineAllergy: true,
 					hasPacemakerExs: true,

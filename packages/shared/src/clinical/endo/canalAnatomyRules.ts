@@ -757,6 +757,14 @@ export const TOOTH_CANAL_ANATOMY_MAP: Readonly<Record<number, ToothCanalConfig>>
 /**
  * Derives the anatomical root canal count from the FDI tooth number according to clinical dental anatomy standards.
  */
+function clampCanalCount(canalCount: number): AnatomicalCanalCount {
+	const rounded = Math.round(canalCount);
+	if (rounded <= 1) return 1;
+	if (rounded === 2) return 2;
+	if (rounded === 3) return 3;
+	return 4;
+}
+
 export function getAnatomicalRootCanalCount(
 	fdiNumber: number,
 	clinicalCanalCount?: number,
@@ -766,7 +774,7 @@ export function getAnatomicalRootCanalCount(
 		Number.isFinite(clinicalCanalCount) &&
 		clinicalCanalCount > 0
 	) {
-		return Math.min(4, Math.max(1, Math.round(clinicalCanalCount))) as AnatomicalCanalCount;
+		return clampCanalCount(clinicalCanalCount);
 	}
 
 	const quadrant = Math.floor(fdiNumber / 10);

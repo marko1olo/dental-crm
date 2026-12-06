@@ -5,6 +5,8 @@
  * ═══════════════════════════════════════════════════════════════════════════
  */
 
+import { z } from "zod";
+import { isPlainRecord } from "../../apiClient/httpClient.js";
 import {
 	n3HealthVipnetConfigSchema,
 	type N3HealthVipnetConfig,
@@ -27,6 +29,48 @@ import {
 	buildPixUpdatePatientSoapXml,
 	buildPixFindPatientsSoapXml,
 } from "./n3HealthPayloadBuilders.js";
+
+const fhirTerminologyResponseSchema: z.ZodType<FhirTerminologyResponse> = z.object({
+	resourceType: z.enum(["CodeSystem", "ValueSet", "OperationOutcome"]),
+	id: z.string().optional(),
+	url: z.string().optional(),
+	version: z.string().optional(),
+	name: z.string().optional(),
+	title: z.string().optional(),
+	status: z.string().optional(),
+	concept: z
+		.array(
+			z.object({
+				code: z.string(),
+				display: z.string(),
+				definition: z.string().optional(),
+			}),
+		)
+		.optional(),
+	expansion: z
+		.object({
+			contains: z
+				.array(
+					z.object({
+						system: z.string().optional(),
+						code: z.string(),
+						display: z.string(),
+					}),
+				)
+				.optional(),
+		})
+		.optional(),
+});
+
+function pickOptionalString(rec: Record<string, unknown>, key: string): string | undefined {
+	const value = rec[key];
+	return typeof value === "string" ? value : undefined;
+}
+
+function pickOptionalNumber(rec: Record<string, unknown>, key: string): number | undefined {
+	const value = rec[key];
+	return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
 
 // ─── 1. SOAP Ответы и парсеры ───────────────────────────────────────────────
 
@@ -129,32 +173,14 @@ export class N3EventLogClient {
 				};
 			}
 
-			const json = (await res.json()) as {
-				items?: Array<{
-					idDocumentMis?: string;
-					status?: string;
-					remdNumber?: string;
-					registeredDate?: string;
-					error?: string;
-				}>;
-				status?: string;
-				remdRegistrationNumber?: string;
-				registeredAt?: string;
-				errorMessage?: string;
-			};
+			const rawJson: unknown = await res.json();
+			const rootRec = isPlainRecord(rawJson) ? rawJson : {};
+			const firstItem =
+				Array.isArray(rootRec.items) && rootRec.items.length > 0 && isPlainRecord(rootRec.items[0])
+					? rootRec.items[0]
+					: rootRec;
 
-			type EventLogRawItem = {
-				idDocumentMis?: string;
-				status?: string;
-				remdNumber?: string;
-				remdRegistrationNumber?: string;
-				registeredDate?: string;
-				registeredAt?: string;
-				error?: string;
-				errorMessage?: string;
-			};
-			const item: EventLogRawItem = (json.items?.[0] ?? json) as EventLogRawItem;
-			const rawStatus = (item.status || "UNKNOWN").toUpperCase();
+			const rawStatus = (pickOptionalString(firstItem, "status") || "UNKNOWN").toUpperCase();
 
 			let status: EventLogDocumentStatusRecord["status"] = "UNKNOWN";
 			if (rawStatus.includes("REGISTER") || rawStatus === "SUCCESS") {
@@ -172,9 +198,15 @@ export class N3EventLogClient {
 			return {
 				idDocumentMis,
 				status,
-				remdRegistrationNumber: item.remdRegistrationNumber || item.remdNumber,
-				registeredAt: item.registeredAt || item.registeredDate,
-				errorMessage: item.errorMessage || item.error,
+				remdRegistrationNumber:
+					pickOptionalString(firstItem, "remdRegistrationNumber") ||
+					pickOptionalString(firstItem, "remdNumber"),
+				registeredAt:
+					pickOptionalString(firstItem, "registeredAt") ||
+					pickOptionalString(firstItem, "registeredDate"),
+				errorMessage:
+					pickOptionalString(firstItem, "errorMessage") ||
+					pickOptionalString(firstItem, "error"),
 				lastCheckedAt: new Date().toISOString(),
 			};
 		} catch (err: unknown) {
@@ -263,16 +295,13 @@ export class N3EventLogClient {
 				};
 			}
 
-			const json = (await res.json()) as {
-				iemkQueueCount?: number;
-				remdQueueCount?: number;
-				errorCount?: number;
-			};
+			const rawJson: unknown = await res.json();
+			const jsonRec = isPlainRecord(rawJson) ? rawJson : {};
 
 			return {
-				iemkQueueCount: json.iemkQueueCount ?? 0,
-				remdQueueCount: json.remdQueueCount ?? 0,
-				errorCount: json.errorCount ?? 0,
+				iemkQueueCount: pickOptionalNumber(jsonRec, "iemkQueueCount") ?? 0,
+				remdQueueCount: pickOptionalNumber(jsonRec, "remdQueueCount") ?? 0,
+				errorCount: pickOptionalNumber(jsonRec, "errorCount") ?? 0,
 				updatedAt: new Date().toISOString(),
 			};
 		} catch {
@@ -329,8 +358,14 @@ export class N3FhirTerminologyClient {
 			});
 
 			if (!res.ok) return null;
-			return (await res.json()) as FhirTerminologyResponse;
-		} catch {
+			const parsed = fhirTerminologyResponseSchema.safeParse(await res.json());
+			if (!parsed.success) {
+				console.warn("[N3FhirTerminologyClient] Invalid CodeSystem response:", parsed.error.message);
+				return null;
+			}
+			return parsed.data;
+		} catch (err: unknown) {
+			console.warn("[N3FhirTerminologyClient] Failed to fetch CodeSystem:", err);
 			return null;
 		} finally {
 			clearTimeout(timer);
@@ -359,8 +394,14 @@ export class N3FhirTerminologyClient {
 			});
 
 			if (!res.ok) return null;
-			return (await res.json()) as FhirTerminologyResponse;
-		} catch {
+			const parsed = fhirTerminologyResponseSchema.safeParse(await res.json());
+			if (!parsed.success) {
+				console.warn("[N3FhirTerminologyClient] Invalid ValueSet expansion response:", parsed.error.message);
+				return null;
+			}
+			return parsed.data;
+		} catch (err: unknown) {
+			console.warn("[N3FhirTerminologyClient] Failed to expand ValueSet:", err);
 			return null;
 		} finally {
 			clearTimeout(timer);

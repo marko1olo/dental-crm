@@ -1,4 +1,5 @@
 import { generateUuidV7, sha256Hex } from "@dental/shared";
+import { isPlainRecord } from "../../../../lib/apiResponseHandler.js";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import type { ConsentSignatureAudit } from "./patientCabinetTypes.js";
 import type { PatientStatutoryConsent } from "./patientCabinetProfileTypes.js";
@@ -31,16 +32,18 @@ export async function sendPortalSmsOtp(
 			body: JSON.stringify({ phone, organizationId }),
 		});
 		if (!res.ok) {
-			let json: { message?: string } | null = null;
+			let errorMessage: string | undefined;
 			try {
-				json = (await res.json()) as { message?: string } | null;
+				const raw: unknown = await res.json();
+				const msg = isPlainRecord(raw) ? Reflect.get(raw, "message") : undefined;
+				if (typeof msg === "string" && msg) errorMessage = msg;
 			} catch (parseErr) {
 				clientLogger.warn("[patientCabinetPepEngine] send-otp error JSON parse failed", {
 					status: res.status,
 					error: String(parseErr),
 				});
 			}
-			return { success: false, error: json?.message || "Не удалось отправить SMS-код." };
+			return { success: false, error: errorMessage || "Не удалось отправить SMS-код." };
 		}
 		return { success: true };
 	} catch (err) {
@@ -94,9 +97,11 @@ export async function signConsentViaServerApi(
 			},
 		);
 		if (!res.ok) {
-			let json: { message?: string } | null = null;
+			let errorMessage: string | undefined;
 			try {
-				json = (await res.json()) as { message?: string } | null;
+				const raw: unknown = await res.json();
+				const msg = isPlainRecord(raw) ? Reflect.get(raw, "message") : undefined;
+				if (typeof msg === "string" && msg) errorMessage = msg;
 			} catch (parseErr) {
 				clientLogger.warn("[patientCabinetPepEngine] sign-consent error JSON parse failed", {
 					consentId,
@@ -106,7 +111,7 @@ export async function signConsentViaServerApi(
 			}
 			return {
 				success: false,
-				error: json?.message || "Неверный код подтверждения из SMS.",
+				error: errorMessage || "Неверный код подтверждения из SMS.",
 			};
 		}
 		return { success: true };

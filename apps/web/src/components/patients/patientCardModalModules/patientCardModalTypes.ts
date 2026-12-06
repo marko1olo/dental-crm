@@ -8,6 +8,7 @@ import type { PatientFieldRequirements } from "../patientFieldRequirementsConfig
 import type { ClinicalVisitItem } from "../patientHistory/types";
 import type { PatientAdministrativeProfileDraft } from "../../../constants/onboardingConstants";
 import { usePatientStore } from "../../../store/patientStore";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { denteAdminSecretRequestHeaders } from "../../../lib/denteRequestHeaders";
 import { fetchWithHandling } from "../../../utils/networkUtils";
 import { buildPatientAdministrativeProfilePayload } from "../../../utils/clinicProfileUtils";
@@ -173,23 +174,46 @@ export async function createPatientCanonicalApiFallback(
 	});
 
 	if (!response.ok) {
-		let errorJson: { message?: string } | null = null;
+		let errorBody: unknown = null;
+		let errorMsg = "Ошибка создания пациента";
 		try {
-			errorJson = (await response.json()) as { message?: string } | null;
+			errorBody = await response.json();
+			if (isPlainRecord(errorBody)) {
+				const rawMsg = Reflect.get(errorBody, "message");
+				if (typeof rawMsg === "string" && rawMsg) errorMsg = rawMsg;
+			}
 		} catch (parseErr) {
 			clientLogger.warn("[patientCardModalTypes] Failed to parse conflict error JSON:", parseErr);
 		}
-		const errorMsg = errorJson?.message || "Ошибка создания пациента";
-		const conflictError = new Error(errorMsg) as Error & {
+		interface PatientConflictError extends Error {
 			status?: number;
 			duplicateData?: unknown;
-		};
+		}
+		const conflictError: PatientConflictError = new Error(errorMsg);
 		conflictError.status = response.status;
-		conflictError.duplicateData = errorJson;
+		conflictError.duplicateData = errorBody;
 		throw conflictError;
 	}
 
-	const patient = (await response.json()) as Patient;
+	const rawPatient: unknown = await response.json();
+	const patientRec = isPlainRecord(rawPatient) ? rawPatient : {};
+	const readPatientStr = (key: string): string | undefined => {
+		const v = Reflect.get(patientRec, key);
+		return typeof v === "string" ? v : undefined;
+	};
+	const patient: Patient = toCanonicalPatient({
+		id: readPatientStr("id"),
+		fullName: readPatientStr("fullName"),
+		phone: readPatientStr("phone"),
+		birthDate: readPatientStr("birthDate"),
+		email: readPatientStr("email"),
+		notes: readPatientStr("notes"),
+		createdAt: readPatientStr("createdAt"),
+		updatedAt: readPatientStr("updatedAt"),
+		balanceRub: typeof Reflect.get(patientRec, "balanceRub") === "number" ? Number(Reflect.get(patientRec, "balanceRub")) : undefined,
+		balanceKopecks: typeof Reflect.get(patientRec, "balanceKopecks") === "number" ? Number(Reflect.get(patientRec, "balanceKopecks")) : undefined,
+		familyGroupId: readPatientStr("familyGroupId"),
+	});
 	storeState.setNewPatientName("");
 	storeState.setNewPatientPhone("");
 	storeState.setNewPatientBirthDate("");

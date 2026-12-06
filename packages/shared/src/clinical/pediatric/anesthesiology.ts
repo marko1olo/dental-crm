@@ -63,6 +63,23 @@ export const PEDIATRIC_ANESTHETIC_DOSAGE_LIMITS = {
 	},
 } as const;
 
+function resolveVasoconstrictorEpinephrineMgPerMl(
+	ratio: PediatricAnestheticCalculation["vasoconstrictorRatio"],
+): number {
+	if (ratio === "1:200000") return 0.005;
+	if (ratio === "1:100000") return 0.01;
+	return 0;
+}
+
+function buildVasoconstrictorWarning(
+	ratio: PediatricAnestheticCalculation["vasoconstrictorRatio"],
+): string | null {
+	if (ratio === "1:100000") {
+		return "В детской практике рекомендуется вазоконстриктор 1:200 000 (снижение кардио-нагрузки).";
+	}
+	return null;
+}
+
 /**
  * Расчёт предельно допустимой дозы (MRD) анестетика для детей:
  * - Артикаин 4% с вазоконстриктором 1:200 000: максимум 5.0 мг/кг (детям от 4 лет).
@@ -108,9 +125,7 @@ export function calculatePediatricAnestheticSafety(params: {
 	const singleCarpuleDoseMg = Number((mgPerMl * carpuleVol).toFixed(1));
 	const totalDoseAdministeredMg = Number((carpules * singleCarpuleDoseMg).toFixed(1));
 
-	let epiPerMl = 0;
-	if (spec.vasoconstrictorRatio === "1:200000") epiPerMl = 0.005;
-	else if ((spec.vasoconstrictorRatio as string) === "1:100000") epiPerMl = 0.01;
+	const epiPerMl = resolveVasoconstrictorEpinephrineMgPerMl(spec.vasoconstrictorRatio);
 	const totalEpinephrineAdministeredMg = Number((carpules * carpuleVol * epiPerMl).toFixed(4));
 
 	const maxSafeCarpulesCount = Number((maxAllowedTotalDoseMg / (singleCarpuleDoseMg || 1)).toFixed(2));
@@ -123,8 +138,9 @@ export function calculatePediatricAnestheticSafety(params: {
 		);
 	}
 
-	if ((spec.vasoconstrictorRatio as string) === "1:100000") {
-		warnings.push("В детской практике рекомендуется вазоконстриктор 1:200 000 (снижение кардио-нагрузки).");
+	const ratioWarning = buildVasoconstrictorWarning(spec.vasoconstrictorRatio);
+	if (ratioWarning) {
+		warnings.push(ratioWarning);
 	}
 
 	return {

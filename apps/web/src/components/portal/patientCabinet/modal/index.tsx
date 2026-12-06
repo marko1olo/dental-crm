@@ -11,6 +11,7 @@
 import React from "react";
 import { RefreshCw, X } from "lucide-react";
 import { generateUuidV7 } from "@dental/shared";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../../lib/apiResponseHandler.js";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { formatRubles, type PatientInvoiceItem } from "../patientCabinetEngine.js";
 import { TaxDeductionCertificateModal } from "../../../documents/DocumentsStudioModal";
@@ -141,20 +142,20 @@ export const PatientCabinetModal: React.FC<PatientCabinetModalProps> = (props) =
 			} catch (parseErr) {
 				clientLogger.warn("[PatientCabinetModal] Non-JSON card-order response", parseErr);
 			}
-			const payload = (
-				raw && typeof raw === "object" && "data" in raw
-					? (raw as { data?: { formUrl?: string; message?: string } }).data
-					: raw
-			) as { formUrl?: string; message?: string } | null;
+			const unwrapped = unwrapApiEnvelope(raw);
+			const payload = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+			const formUrl = payload ? Reflect.get(payload, "formUrl") : undefined;
+			const message = payload ? Reflect.get(payload, "message") : undefined;
 
-			if (res.ok && payload?.formUrl) {
-				window.open(payload.formUrl, "_blank", "noopener,noreferrer");
+			if (res.ok && typeof formUrl === "string" && formUrl) {
+				window.open(formUrl, "_blank", "noopener,noreferrer");
 				handleShowCabinetToast(`Платёжная форма для счёта № ${inv.invoiceNumber} открыта`);
 				return;
 			}
 
 			handleShowCabinetToast(
-				payload?.message || "Онлайн-оплата картой временно недоступна — открыта оплата по СБП",
+				(typeof message === "string" && message) ||
+					"Онлайн-оплата картой временно недоступна — открыта оплата по СБП",
 			);
 			handleStartSbpPayment(inv);
 		} catch {

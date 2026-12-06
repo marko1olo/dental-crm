@@ -474,33 +474,25 @@ export function getAvailableQueueActions(
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function formatTimeRangeRu(startsAt: string, endsAt: string): string {
-	try {
-		const s = new Date(startsAt);
-		const e = new Date(endsAt);
-		if (!Number.isFinite(s.getTime()) || !Number.isFinite(e.getTime())) {
-			return "";
-		}
-		const sH = String(s.getHours()).padStart(2, "0");
-		const sM = String(s.getMinutes()).padStart(2, "0");
-		const eH = String(e.getHours()).padStart(2, "0");
-		const eM = String(e.getMinutes()).padStart(2, "0");
-		return `${sH}:${sM} – ${eH}:${eM}`;
-	} catch {
+	const s = new Date(startsAt);
+	const e = new Date(endsAt);
+	if (!Number.isFinite(s.getTime()) || !Number.isFinite(e.getTime())) {
 		return "";
 	}
+	const sH = String(s.getHours()).padStart(2, "0");
+	const sM = String(s.getMinutes()).padStart(2, "0");
+	const eH = String(e.getHours()).padStart(2, "0");
+	const eM = String(e.getMinutes()).padStart(2, "0");
+	return `${sH}:${sM} – ${eH}:${eM}`;
 }
 
 function extractDateKey(isoString: string): string {
-	try {
-		const d = new Date(isoString);
-		if (!Number.isFinite(d.getTime())) return "";
-		const y = d.getFullYear();
-		const m = String(d.getMonth() + 1).padStart(2, "0");
-		const day = String(d.getDate()).padStart(2, "0");
-		return `${y}-${m}-${day}`;
-	} catch {
-		return "";
-	}
+	const d = new Date(isoString);
+	if (!Number.isFinite(d.getTime())) return "";
+	const y = d.getFullYear();
+	const m = String(d.getMonth() + 1).padStart(2, "0");
+	const day = String(d.getDate()).padStart(2, "0");
+	return `${y}-${m}-${day}`;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

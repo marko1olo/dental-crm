@@ -1,5 +1,6 @@
 import type { Patient } from "@dental/shared";
 import { applySomaticNormToText } from "../../../utils/somaticNorm";
+import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import type { PatientCoreDraft } from "../coreEditor/usePatientCoreDraftDebounce";
 
@@ -34,7 +35,8 @@ export async function executePatientCoreSaveAutonomy({
 			showToastFn("Данные пациента сохранены", "success");
 		}
 		return { executed: result !== false, reason: result === false ? ("save_failed" as const) : ("saved" as const) };
-	} catch {
+	} catch (err) {
+		clientLogger.warn("[patientSaveAutonomy] Core save failed:", err);
 		return { executed: false, reason: "save_failed" as const };
 	}
 }
@@ -69,7 +71,8 @@ export async function executePatientAdministrativeProfileSaveAutonomy({
 			showToastFn("Реквизиты пациента сохранены", "success");
 		}
 		return { executed: result !== false, reason: result === false ? ("save_failed" as const) : ("saved" as const) };
-	} catch {
+	} catch (err) {
+		clientLogger.warn("[patientSaveAutonomy] Administrative profile save failed:", err);
 		return { executed: false, reason: "save_failed" as const };
 	}
 }

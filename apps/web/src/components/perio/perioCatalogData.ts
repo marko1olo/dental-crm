@@ -16,6 +16,7 @@ import { useVisitStore } from "../../store/visitStore";
 import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
 import { showToast } from "../GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
 
 export {
@@ -159,7 +160,7 @@ export async function deductPeriodontalConsumablesSoftOverdraft(
 	};
 
 	// В тестовом или бессерверном окружении Node.js без явного мока fetch возвращаем детерминированный результат
-	if (typeof window === "undefined" && typeof process !== "undefined" && !(globalThis as Record<string, unknown>).__DENTE_TEST_MOCK_FETCH__) {
+	if (typeof window === "undefined" && typeof process !== "undefined" && !Reflect.get(globalThis, "__DENTE_TEST_MOCK_FETCH__")) {
 		return { success: true, deductedCount: items.length, messageRu: `Списано ${items.length} наим. материалов (Soft Negative Stock)` };
 	}
 
@@ -181,13 +182,13 @@ export async function deductPeriodontalConsumablesSoftOverdraft(
 			clientLogger.warn("Фоновое пакетное списание материалов завершилось с ошибкой", { status: res.status }, { module: "perioCatalogData" });
 			return { success: false, deductedCount: 0, messageRu: errMsg };
 		}
-		let data: { isOverdraft?: boolean } | null = null;
+		let isOverdraft = false;
 		try {
-			data = (await res.json()) as { isOverdraft?: boolean } | null;
+			const parsed: unknown = await res.json();
+			isOverdraft = isPlainRecord(parsed) ? Boolean(Reflect.get(parsed, "isOverdraft")) : false;
 		} catch (parseErr) {
 			clientLogger.warn("[perioCatalogData] Failed to parse response JSON:", parseErr);
 		}
-		const isOverdraft = Boolean(data?.isOverdraft);
 		return {
 			success: true,
 			deductedCount: items.length,
@@ -408,7 +409,9 @@ export function dispatchPresetSideEffects(result: PresetApplyResult, onInsertToP
 			useVisitStore.getState().setVisitNoteForm((prev) => ({
 				...prev, objectiveStatus: prev.objectiveStatus ? `${prev.objectiveStatus}\n\n${protocolText}` : protocolText,
 			}));
-		} catch { /* safe */ }
+		} catch (err) {
+			clientLogger.warn("[perioCatalogData] Failed to sync objectiveStatus to visitStore:", err, { module: "perioCatalogData" });
+		}
 	}
 	if (service) {
 		try {
@@ -430,7 +433,9 @@ export function dispatchPresetSideEffects(result: PresetApplyResult, onInsertToP
 				services: [{ code, name: service.name, priceKopecks }],
 				toothNumber: affectedTeethNumbers[0] ?? undefined,
 			});
-		} catch { /* safe */ }
+		} catch (err) {
+			clientLogger.warn("[perioCatalogData] Failed to sync service to visitStore:", err, { module: "perioCatalogData" });
+		}
 	}
 	if (typeof window !== "undefined") {
 		emitClinicEvent("soap:apply-protocol", { soap: protocolText, mode: "smart_append" });

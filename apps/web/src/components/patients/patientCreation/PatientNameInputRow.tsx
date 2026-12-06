@@ -99,7 +99,16 @@ export function PatientNameInputRow({
 				{showSmartPreview && (
 					<SmartParsePreview
 						isVisible={showSmartPreview}
-						parsedData={smartParsedData as SmartParsedPayload | null}
+						parsedData={
+							smartParsedData
+								? {
+										fullName: smartParsedData.fullName,
+										phone: smartParsedData.phone,
+										birthDate: smartParsedData.birthDate,
+										...(smartParsedData.notes !== undefined ? { notes: smartParsedData.notes } : {}),
+									}
+								: null
+						}
 						rawText={newPatientName}
 						type="patient"
 						onApply={(payload: SmartParsedPayload) => {

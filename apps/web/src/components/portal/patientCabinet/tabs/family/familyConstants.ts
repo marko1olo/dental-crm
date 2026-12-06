@@ -42,16 +42,13 @@ export const DEFAULT_FAMILY_MEMBERS: readonly PatientCabinetFamilyMember[] = [
 
 export function calculateAge(birthDate?: string): number | null {
 	if (!birthDate) return null;
-	try {
-		const b = new Date(birthDate);
-		const now = new Date();
-		let age = now.getFullYear() - b.getFullYear();
-		const m = now.getMonth() - b.getMonth();
-		if (m < 0 || (m === 0 && now.getDate() < b.getDate())) {
-			age--;
-		}
-		return age > 0 ? age : null;
-	} catch {
-		return null;
+	const b = new Date(birthDate);
+	if (Number.isNaN(b.getTime())) return null;
+	const now = new Date();
+	let age = now.getFullYear() - b.getFullYear();
+	const m = now.getMonth() - b.getMonth();
+	if (m < 0 || (m === 0 && now.getDate() < b.getDate())) {
+		age--;
 	}
+	return age > 0 ? age : null;
 }

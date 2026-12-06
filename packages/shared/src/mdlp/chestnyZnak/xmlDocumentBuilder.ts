@@ -225,6 +225,7 @@ export function safeParseMdlpSchema701Xml(xml: unknown): SafeParseMdlpSchema701R
 		}
 		return { success: true, data: parsed };
 	} catch (err: unknown) {
+		console.warn("[mdlp/schema701] Failed to parse Schema 701 XML:", err);
 		const message = err instanceof Error ? err.message : "Неизвестная ошибка разбора XML схемы 701";
 		return { success: false, errors: [message] };
 	}

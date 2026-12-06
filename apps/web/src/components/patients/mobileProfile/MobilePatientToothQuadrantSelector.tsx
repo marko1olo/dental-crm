@@ -1,9 +1,46 @@
 import React, { useState, useEffect, useMemo } from "react";
-import type { ToothData } from "../../odontogram/ToothChart";
+import type { ToothData, ToothState } from "../../odontogram/ToothChart";
 import { TOOTH_STATE_LABELS } from "../../odontogram/chart/types/toothStateLabels";
 import { loadStoredTeethData } from "../../odontogram/odontogramStorage";
 import { emitClinicEvent, onClinicEvent } from "../../../lib/clinicEventBus";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { DenteButton } from "../../ui";
+
+const VALID_TOOTH_STATE_LIST: readonly ToothState[] = [
+	"Healthy", "Caries", "Pulpitis", "Periodontitis", "Filled", "Crown",
+	"Planned_Crown", "Implant", "Planned_Implant", "Missing", "Retained", "Root",
+	"Temporary_Crown", "Veneer", "Inlay", "Primary", "Resection", "Gingivitis",
+	"Periodontitis_Mild", "Periodontitis_Moderate", "Periodontitis_Severe",
+	"Mobility_1", "Mobility_2", "Mobility_3", "Mobility_I", "Mobility_II",
+	"Mobility_III", "Mobility_IV", "Furcation_1", "Furcation_2", "Furcation_3",
+	"Furcation_I", "Furcation_II", "Furcation_III", "Root_Canal_Treated",
+	"Bridge", "Bridge_Abutment", "Extracted", "Impacted", "Calculus",
+	"Bleeding", "Recession", "Pocket", "Defective_Restoration",
+];
+
+function parseToothState(value: unknown): ToothState | null {
+	if (typeof value !== "string") return null;
+	return VALID_TOOTH_STATE_LIST.find((candidate) => candidate === value) ?? null;
+}
+
+function parseToothDataArray(raw: unknown): ToothData[] | undefined {
+	if (!Array.isArray(raw)) return undefined;
+	const items: ToothData[] = [];
+	for (const entry of raw) {
+		if (!isPlainRecord(entry) || typeof entry.toothNumber !== "number") continue;
+		const state = parseToothState(entry.state);
+		if (!state) continue;
+		const surfaces = Array.isArray(entry.surfaces)
+			? entry.surfaces.filter((s): s is string => typeof s === "string")
+			: undefined;
+		items.push({
+			toothNumber: entry.toothNumber,
+			state,
+			...(surfaces !== undefined ? { surfaces } : {}),
+		});
+	}
+	return items;
+}
 
 export interface MobilePatientToothQuadrantSelectorProps {
 	readonly patientId?: string | undefined;
@@ -43,8 +80,8 @@ export const MobilePatientToothQuadrantSelector: React.FC<MobilePatientToothQuad
 			if (!detail || typeof detail !== "object") return;
 			const detailPatientId = "patientId" in detail && typeof detail.patientId === "string" ? detail.patientId : undefined;
 			if (detailPatientId && detailPatientId !== patientId) return;
-			const teethDataField = "teethData" in detail && Array.isArray(detail.teethData) ? (detail.teethData as ToothData[]) : undefined;
-			const teethField = "teeth" in detail && Array.isArray(detail.teeth) ? (detail.teeth as ToothData[]) : undefined;
+			const teethDataField = "teethData" in detail ? parseToothDataArray(detail.teethData) : undefined;
+			const teethField = "teeth" in detail ? parseToothDataArray(detail.teeth) : undefined;
 			const incoming = teethDataField || teethField;
 			if (incoming && incoming.length > 0) {
 				setLiveTeeth(incoming);

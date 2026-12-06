@@ -116,15 +116,32 @@ describe("Observability & Logging Utilities", () => {
 			};
 
 			const sanitized = sanitizePayload(input);
+			if (
+				typeof sanitized.patient !== "object" ||
+				sanitized.patient === null ||
+				Array.isArray(sanitized.patient) ||
+				typeof sanitized.metadata !== "object" ||
+				sanitized.metadata === null ||
+				Array.isArray(sanitized.metadata)
+			) {
+				throw new Error("Expected sanitized patient and metadata objects");
+			}
+			const patientRecord = Object.fromEntries(Object.entries(sanitized.patient));
+			const metadataRecord = Object.fromEntries(Object.entries(sanitized.metadata));
+			const cards = patientRecord.cards;
+			if (!Array.isArray(cards) || typeof cards[0] !== "object" || cards[0] === null) {
+				throw new Error("Expected sanitized cards array");
+			}
+			const firstCard = Object.fromEntries(Object.entries(cards[0]));
 
 			assert.equal(sanitized.organizationId, "org-1");
-			assert.equal(sanitized.patient.name, "Иван Иванов");
-			assert.equal(sanitized.patient.password, "[СКРЫТО]");
-			assert.equal(sanitized.patient.pin, "[СКРЫТО]");
-			assert.equal(sanitized.patient.cards[0]?.cardNumber, "[СКРЫТО]");
-			assert.equal(sanitized.patient.cards[0]?.cvv, "[СКРЫТО]");
-			assert.equal(sanitized.metadata.token, "[СКРЫТО]");
-			assert.deepEqual(sanitized.metadata.tags, ["vip", "ortho"]);
+			assert.equal(patientRecord.name, "Иван Иванов");
+			assert.equal(patientRecord.password, "[СКРЫТО]");
+			assert.equal(patientRecord.pin, "[СКРЫТО]");
+			assert.equal(firstCard.cardNumber, "[СКРЫТО]");
+			assert.equal(firstCard.cvv, "[СКРЫТО]");
+			assert.equal(metadataRecord.token, "[СКРЫТО]");
+			assert.deepEqual(metadataRecord.tags, ["vip", "ortho"]);
 
 			// Original is intact
 			assert.equal(input.patient.password, "SuperSecretPassword123!");

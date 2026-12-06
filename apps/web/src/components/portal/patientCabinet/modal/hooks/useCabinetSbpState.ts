@@ -1,6 +1,39 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
+import { isPlainRecord } from "../../../../../lib/apiResponseHandler.js";
 import { clientLogger } from "../../../../../services/logging/clientLogger";
+
+function isSbpBankMember(val: unknown): val is SbpBankMember {
+	return (
+		isPlainRecord(val) &&
+		typeof Reflect.get(val, "id") === "string" &&
+		typeof Reflect.get(val, "nameRu") === "string" &&
+		typeof Reflect.get(val, "schemaPrefix") === "string" &&
+		typeof Reflect.get(val, "brandColorHex") === "string" &&
+		typeof Reflect.get(val, "popular") === "boolean"
+	);
+}
+
+function isSbpQrPayload(val: unknown): val is SbpQrPayload {
+	if (!isPlainRecord(val)) return false;
+	const banks = Reflect.get(val, "availableBanks");
+	return (
+		typeof Reflect.get(val, "qrId") === "string" &&
+		typeof Reflect.get(val, "invoiceNumber") === "string" &&
+		typeof Reflect.get(val, "amountRub") === "number" &&
+		typeof Reflect.get(val, "amountKopecks") === "number" &&
+		typeof Reflect.get(val, "recipientLegalName") === "string" &&
+		typeof Reflect.get(val, "recipientInn") === "string" &&
+		typeof Reflect.get(val, "recipientAccount") === "string" &&
+		typeof Reflect.get(val, "bankBic") === "string" &&
+		typeof Reflect.get(val, "paymentPurpose") === "string" &&
+		typeof Reflect.get(val, "sbpNspkPayloadString") === "string" &&
+		typeof Reflect.get(val, "qrSvg") === "string" &&
+		typeof Reflect.get(val, "expiresAtIso") === "string" &&
+		Array.isArray(banks) &&
+		banks.every(isSbpBankMember)
+	);
+}
 import {
 	generateSbpQrPayload,
 	type PatientInvoiceItem,
@@ -56,8 +89,8 @@ export function useCabinetSbpState(
 					setActiveSbpPayload(fallbackPayload);
 					setSbpStatusMessage(null);
 					return;
-				} catch {
-					// Fall through to explicit error message below
+				} catch (err) {
+					clientLogger.warn("[useCabinetSbpState] Local SBP QR generation fallback failed:", err);
 				}
 			}
 			setActiveSbpPayload(null);
@@ -77,15 +110,16 @@ export function useCabinetSbpState(
 				}),
 			});
 
-			let json: {
-				sbpPayload?: SbpQrPayload;
-				message?: string;
-			} | null = null;
+			let parsedPayload: SbpQrPayload | null = null;
+			let serverMessage: string | undefined;
 			try {
-				json = (await res.json()) as {
-					sbpPayload?: SbpQrPayload;
-					message?: string;
-				} | null;
+				const raw: unknown = await res.json();
+				if (isPlainRecord(raw)) {
+					const rawMsg = Reflect.get(raw, "message");
+					if (typeof rawMsg === "string" && rawMsg) serverMessage = rawMsg;
+					const rawSbp = Reflect.get(raw, "sbpPayload");
+					if (isSbpQrPayload(rawSbp)) parsedPayload = rawSbp;
+				}
 			} catch (parseErr) {
 				clientLogger.warn("[useCabinetSbpState] create-sbp-qr JSON parse failed", {
 					status: res.status,
@@ -93,12 +127,12 @@ export function useCabinetSbpState(
 				});
 			}
 
-			if (res.ok && json?.sbpPayload) {
-				setActiveSbpPayload(json.sbpPayload);
+			if (res.ok && parsedPayload) {
+				setActiveSbpPayload(parsedPayload);
 				setSbpStatusMessage(null);
 				return;
 			}
-			tryLocalFallback(json?.message);
+			tryLocalFallback(serverMessage);
 		} catch (err) {
 			clientLogger.warn("[useCabinetSbpState] create-sbp-qr request failed", { error: String(err) });
 			tryLocalFallback();
@@ -121,40 +155,41 @@ export function useCabinetSbpState(
 
 			const res = await fetch(queryUrl, { headers });
 			if (res.ok) {
-				let statusData: {
-					isPaid?: boolean;
-					paid?: boolean;
-					status?: string;
-					fiscalReceiptId?: string | null;
-					fiscalReceiptNumber?: string | null;
-					paidAtIso?: string | null;
-					paidAt?: string | null;
-				} | null = null;
+				let statusObj: Record<string, unknown> | null = null;
 				try {
-					statusData = (await res.json()) as {
-						isPaid?: boolean;
-						paid?: boolean;
-						status?: string;
-						fiscalReceiptId?: string | null;
-						fiscalReceiptNumber?: string | null;
-						paidAtIso?: string | null;
-						paidAt?: string | null;
-					} | null;
+					const rawStatus: unknown = await res.json();
+					if (isPlainRecord(rawStatus)) statusObj = rawStatus;
 				} catch (parseErr) {
 					clientLogger.warn("[useCabinetSbpState] payment status JSON parse failed", {
 						error: String(parseErr),
 					});
 				}
 
-				if (statusData && (statusData.isPaid || statusData.paid || statusData.status === "paid")) {
+				const isPaid = Boolean(
+					statusObj &&
+						(Reflect.get(statusObj, "isPaid") === true ||
+							Reflect.get(statusObj, "paid") === true ||
+							Reflect.get(statusObj, "status") === "paid"),
+				);
+				if (statusObj && isPaid) {
+					const rawPaidAtIso = Reflect.get(statusObj, "paidAtIso");
+					const rawPaidAt = Reflect.get(statusObj, "paidAt");
+					const rawFiscalNum = Reflect.get(statusObj, "fiscalReceiptNumber");
+					const rawFiscalId = Reflect.get(statusObj, "fiscalReceiptId");
 					const updatedInvoice: PatientInvoiceItem = {
 						...activeSbpInvoice,
 						status: "paid",
 						paidAmountRub: activeSbpInvoice.totalAmountRub,
 						remainingAmountRub: 0,
-						paidAtIso: statusData.paidAtIso || statusData.paidAt || new Date().toISOString(),
+						paidAtIso:
+							(typeof rawPaidAtIso === "string" && rawPaidAtIso) ||
+							(typeof rawPaidAt === "string" && rawPaidAt) ||
+							new Date().toISOString(),
 						paymentMethod: "sbp",
-						fiscalReceiptNumber: statusData.fiscalReceiptNumber || statusData.fiscalReceiptId || `ФД-${activeSbpInvoice.invoiceNumber}`,
+						fiscalReceiptNumber:
+							(typeof rawFiscalNum === "string" && rawFiscalNum) ||
+							(typeof rawFiscalId === "string" && rawFiscalId) ||
+							`ФД-${activeSbpInvoice.invoiceNumber}`,
 					};
 					setData((prev) => ({
 						...prev,

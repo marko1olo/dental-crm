@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ImagingStudy } from "@dental/shared";
+import { imagingStudySchema, type ImagingStudy } from "@dental/shared";
 import { showToast } from "../../../GlobalToast";
 import { denteClinicalReadHeaders } from "../../../../lib/denteRequestHeaders";
 import { routeOpenCbctPopout } from "../../../../utils/runtimeRouter";
@@ -57,8 +57,14 @@ export function usePatientRadiologyLogic({
 				signal: controller.signal,
 			});
 			if (res.ok) {
-				const data = await res.json();
-				if (Array.isArray(data) && data.length > 0) setStudies(data);
+				const raw: unknown = await res.json();
+				const parsedStudies = Array.isArray(raw)
+					? raw
+							.map((item) => imagingStudySchema.safeParse(item))
+							.filter((r): r is { success: true; data: ImagingStudy } => r.success)
+							.map((r) => r.data)
+					: [];
+				if (parsedStudies.length > 0) setStudies(parsedStudies);
 				else if (isDemo) setStudies(DEMO_PATIENT_STUDIES);
 				else setStudies([]);
 			} else {
@@ -105,7 +111,7 @@ export function usePatientRadiologyLogic({
 
 	const handleOpen2d = useCallback((study: ImagingStudy) => {
 		const is3D = Boolean(
-			(study.kind as string) === "scan_3d" ||
+			String(study.kind) === "scan_3d" ||
 			study.modality === "STL" || study.modality === "PLY" || study.modality === "OBJ" ||
 			(study.previewUrl && is3DScanUrl(study.previewUrl)) ||
 			(study.viewerUrl && is3DScanUrl(study.viewerUrl)) ||

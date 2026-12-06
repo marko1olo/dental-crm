@@ -37,7 +37,8 @@ export interface PerioDetailedProbeSectionProps {
 
 function getToothSummary(tooth: PerioToothRecord | undefined) {
 	if (!tooth || tooth.isMissing) {
-		return { maxDepth: 0, hasBop: false, hasPlaque: false, mobility: 0, tone: "neutral" as HeatmapTone };
+		const neutralTone: HeatmapTone = "neutral";
+		return { maxDepth: 0, hasBop: false, hasPlaque: false, mobility: 0, tone: neutralTone };
 	}
 	let maxDepth = 0;
 	let hasBop = false;

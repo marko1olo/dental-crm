@@ -101,8 +101,11 @@ export class LocalMutationRingBuffer {
 	recordFailure(idempotencyKeys: string[]): void {
 		for (const key of idempotencyKeys) {
 			const slot = this.indexByKey.get(key);
-			if (slot !== undefined && this.buffer[slot] !== null) {
-				this.buffer[slot]!.attempts += 1;
+			if (slot !== undefined) {
+				const entry = this.buffer[slot];
+				if (entry !== null && entry !== undefined) {
+					entry.attempts += 1;
+				}
 			}
 		}
 	}

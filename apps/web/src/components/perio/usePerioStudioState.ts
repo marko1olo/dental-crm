@@ -11,11 +11,12 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { PerioChartSummary, PerioToothRecord } from "@dental/shared";
+import type { FurcationGrade, MobilityGrade, PerioChartSummary, PerioSiteMeasurement, PerioToothRecord } from "@dental/shared";
 import {
 	calculateOlearyFromPerioTeeth, calculateOhiSScore, calculatePerioIndices, calculatePmaScore,
 	convertPerioDentitionToSepa, convertSepaDentitionToPerio, deriveHygieneFromPerioTeeth,
 	generateComprehensivePerioProtocolText, generateFullMouthProbingSequence, generateUuidV7,
+	PERIO_SITE_KEYS,
 } from "@dental/shared";
 import { showToast } from "../GlobalToast";
 import { clientLogger } from "../../services/logging/clientLogger";
@@ -59,12 +60,18 @@ export interface UsePerioStudioStateProps {
 export function convertPsrResultsToScreeningMap(
 	results: Record<string, { code: 0 | 1 | 2 | 3 | 4; asterisk: boolean }>,
 ): PsrScreeningMap {
-	const map: Partial<PsrScreeningMap> = {};
-	for (const s of PSR_SEXTANTS_CATALOG) {
-		const res = results[s.id];
-		map[s.id] = { code: (res?.code ?? 0) as PsrCode, asterisk: Boolean(res?.asterisk) };
-	}
-	return map as PsrScreeningMap;
+	const toEntry = (id: PsrSextantId): PsrScreeningMap[PsrSextantId] => {
+		const res = results[id];
+		return { code: res?.code ?? 0, asterisk: Boolean(res?.asterisk) };
+	};
+	return {
+		S1: toEntry("S1"),
+		S2: toEntry("S2"),
+		S3: toEntry("S3"),
+		S4: toEntry("S4"),
+		S5: toEntry("S5"),
+		S6: toEntry("S6"),
+	};
 }
 
 const DEFAULT_SEXTANTS_MAP: PsrScreeningMap = {
@@ -76,6 +83,69 @@ function isPerioPlainRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function toPsrCodeOrNull(value: unknown): PsrCode | null {
+	const num = typeof value === "number" ? value : Number(value);
+	if (num === 0 || num === 1 || num === 2 || num === 3 || num === 4) {
+		return num;
+	}
+	return null;
+}
+
+function toMobilityGrade(value: unknown): MobilityGrade | undefined {
+	if (value === 0 || value === 1 || value === 2 || value === 3) return value;
+	return undefined;
+}
+
+function toFurcationGrade(value: unknown): FurcationGrade | undefined {
+	if (value === 0 || value === 1 || value === 2 || value === 3 || value === 4) return value;
+	return undefined;
+}
+
+function parsePerioSiteDetail(raw: unknown): PerioSiteMeasurement | undefined {
+	if (!isPerioPlainRecord(raw)) return undefined;
+	const probingDepthMm = Reflect.get(raw, "probingDepthMm");
+	const gingivalMarginMm = Reflect.get(raw, "gingivalMarginMm");
+	const depth = typeof probingDepthMm === "number" && Number.isFinite(probingDepthMm) ? probingDepthMm : 2;
+	const margin = typeof gingivalMarginMm === "number" && Number.isFinite(gingivalMarginMm) ? gingivalMarginMm : 0;
+	const calVal = Reflect.get(raw, "calMm");
+	return {
+		probingDepthMm: depth,
+		gingivalMarginMm: margin,
+		bleedingOnProbing: Boolean(Reflect.get(raw, "bleedingOnProbing")),
+		plaque: Boolean(Reflect.get(raw, "plaque")),
+		calculus: Boolean(Reflect.get(raw, "calculus")),
+		suppuration: Boolean(Reflect.get(raw, "suppuration")),
+		calMm: typeof calVal === "number" && Number.isFinite(calVal) ? calVal : Math.max(0, depth + margin),
+	};
+}
+
+function extractIncomingPerioTeeth(
+	raw: unknown,
+): Array<Partial<PerioToothRecord> & { toothNumber: number }> {
+	if (!Array.isArray(raw)) return [];
+	const result: Array<Partial<PerioToothRecord> & { toothNumber: number }> = [];
+	for (const item of raw) {
+		if (!isPerioPlainRecord(item)) continue;
+		const toothNumber = Reflect.get(item, "toothNumber");
+		if (typeof toothNumber !== "number" || !Number.isFinite(toothNumber)) continue;
+		const entry: Partial<PerioToothRecord> & { toothNumber: number } = { toothNumber };
+		const isMissing = Reflect.get(item, "isMissing");
+		if (typeof isMissing === "boolean") entry.isMissing = isMissing;
+		const isImplant = Reflect.get(item, "isImplant");
+		if (typeof isImplant === "boolean") entry.isImplant = isImplant;
+		const mobility = toMobilityGrade(Reflect.get(item, "mobility"));
+		if (mobility !== undefined) entry.mobility = mobility;
+		const furcation = toFurcationGrade(Reflect.get(item, "furcation"));
+		if (furcation !== undefined) entry.furcation = furcation;
+		for (const siteKey of PERIO_SITE_KEYS) {
+			const parsedSite = parsePerioSiteDetail(Reflect.get(item, siteKey));
+			if (parsedSite) entry[siteKey] = parsedSite;
+		}
+		result.push(entry);
+	}
+	return result;
+}
+
 function normalizePsrEntry(
 	raw: unknown,
 	fallbackEntry: { code: PsrCode; asterisk?: boolean | undefined },
@@ -83,13 +153,27 @@ function normalizePsrEntry(
 	if (!isPerioPlainRecord(raw)) {
 		return { code: fallbackEntry.code, asterisk: Boolean(fallbackEntry.asterisk) };
 	}
-	const codeVal = Reflect.get(raw, "code");
-	const codeNum = typeof codeVal === "number" ? codeVal : Number(codeVal);
-	const validCode: PsrCode =
-		codeNum === 0 || codeNum === 1 || codeNum === 2 || codeNum === 3 || codeNum === 4
-			? codeNum
-			: fallbackEntry.code;
+	const validCode = toPsrCodeOrNull(Reflect.get(raw, "code")) ?? fallbackEntry.code;
 	return { code: validCode, asterisk: Boolean(Reflect.get(raw, "asterisk")) };
+}
+
+function parseStrictPsrScreeningMap(raw: unknown): PsrScreeningMap | null {
+	if (!isPerioPlainRecord(raw)) return null;
+	const parseOne = (id: PsrSextantId): PsrScreeningMap[PsrSextantId] | null => {
+		const item = Reflect.get(raw, id);
+		if (!isPerioPlainRecord(item)) return null;
+		const validCode = toPsrCodeOrNull(Reflect.get(item, "code"));
+		if (validCode === null) return null;
+		return { code: validCode, asterisk: Boolean(Reflect.get(item, "asterisk")) };
+	};
+	const S1 = parseOne("S1");
+	const S2 = parseOne("S2");
+	const S3 = parseOne("S3");
+	const S4 = parseOne("S4");
+	const S5 = parseOne("S5");
+	const S6 = parseOne("S6");
+	if (!S1 || !S2 || !S3 || !S4 || !S5 || !S6) return null;
+	return { S1, S2, S3, S4, S5, S6 };
 }
 
 function parsePsrScreeningMap(raw: unknown, fallback: PsrScreeningMap): PsrScreeningMap {
@@ -112,10 +196,14 @@ export function hydratePerioDraftForPatient(
 	screeningMap: PsrScreeningMap;
 	selectedProtocolId: string | null;
 } {
-	const fallback = {
+	const fallback: {
+		teeth: PerioToothRecord[];
+		screeningMap: PsrScreeningMap;
+		selectedProtocolId: string | null;
+	} = {
 		teeth: normalizePerioDentition(initialTeeth),
 		screeningMap: { ...DEFAULT_SEXTANTS_MAP },
-		selectedProtocolId: "prophy_airflow_ultrasound" as string | null,
+		selectedProtocolId: "prophy_airflow_ultrasound",
 	};
 	const cleanPatientId = patientId?.trim();
 	if (!cleanPatientId) return fallback;
@@ -127,12 +215,12 @@ export function hydratePerioDraftForPatient(
 		if (draft) {
 			const parsed: unknown = JSON.parse(draft);
 			if (isPerioPlainRecord(parsed)) {
-				const rawTeeth = Reflect.get(parsed, "teeth");
+				const rawTeeth = extractIncomingPerioTeeth(Reflect.get(parsed, "teeth"));
 				const rawScreening = Reflect.get(parsed, "screeningMap");
 				const rawProtocol = Reflect.get(parsed, "selectedProtocolId");
 				return {
-					teeth: Array.isArray(rawTeeth) && rawTeeth.length > 0
-						? normalizePerioDentition(rawTeeth as PerioToothRecord[])
+					teeth: rawTeeth.length > 0
+						? normalizePerioDentition(rawTeeth)
 						: fallback.teeth,
 					screeningMap: parsePsrScreeningMap(rawScreening, fallback.screeningMap),
 					selectedProtocolId: typeof rawProtocol === "string" && rawProtocol ? rawProtocol : fallback.selectedProtocolId,
@@ -143,11 +231,11 @@ export function hydratePerioDraftForPatient(
 			if (cached) {
 				const parsed: unknown = JSON.parse(cached);
 				if (isPerioPlainRecord(parsed)) {
-					const rawTeeth = Reflect.get(parsed, "teeth");
+					const rawTeeth = extractIncomingPerioTeeth(Reflect.get(parsed, "teeth"));
 					const rawScreening = Reflect.get(parsed, "screeningMap");
 					return {
-						teeth: Array.isArray(rawTeeth) && rawTeeth.length > 0
-							? normalizePerioDentition(rawTeeth as PerioToothRecord[])
+						teeth: rawTeeth.length > 0
+							? normalizePerioDentition(rawTeeth)
 							: fallback.teeth,
 						screeningMap: parsePsrScreeningMap(rawScreening, fallback.screeningMap),
 						selectedProtocolId: fallback.selectedProtocolId,
@@ -413,22 +501,9 @@ export function usePerioStudioState({
 				}
 				const indices = Reflect.get(data, "indices");
 				const rawPsr = isPerioPlainRecord(indices) ? Reflect.get(indices, "psrData") : undefined;
-				if (isPerioPlainRecord(rawPsr)) {
-					const validMap: Partial<PsrScreeningMap> = {};
-					const validSextants: PsrSextantId[] = ["S1", "S2", "S3", "S4", "S5", "S6"];
-					for (const sId of validSextants) {
-						const item = Reflect.get(rawPsr, sId);
-						if (isPerioPlainRecord(item)) {
-							const itemCode = Reflect.get(item, "code");
-							if ([0, 1, 2, 3, 4].includes(Number(itemCode))) {
-								validMap[sId] = {
-									code: Number(itemCode) as PsrCode,
-									asterisk: Boolean(Reflect.get(item, "asterisk")),
-								};
-							}
-						}
-					}
-					if (Object.keys(validMap).length === 6) setScreeningMap(validMap as PsrScreeningMap);
+				const parsedPsr = parseStrictPsrScreeningMap(rawPsr);
+				if (parsedPsr) {
+					setScreeningMap(parsedPsr);
 				}
 			} catch (err) {
 				clientLogger.warn("Failed to load periodontogram", err, { module: "usePerioStudioState" });

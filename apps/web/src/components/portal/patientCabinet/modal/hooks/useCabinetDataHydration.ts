@@ -5,6 +5,7 @@ import {
 } from "../../patientCabinetEngine.js";
 import { DEMO_PATIENT_CABINET } from "../../patientCabinetPresets.js";
 import { isDemoShowcaseMode } from "../../../../../lib/demoMode.js";
+import { isPlainRecord } from "../../../../../lib/apiResponseHandler.js";
 import { clientLogger } from "../../../../../services/logging/clientLogger.js";
 import { useOfflinePatientSync } from "../../../../../pwa/patientOfflineStorage.js";
 import { mapServerPortalMeToCabinetData } from "../../patientCabinetMapper.js";
@@ -57,13 +58,11 @@ export function useCabinetDataHydration(initialData?: PatientPersonalCabinetData
 				let serverConsents: Array<Record<string, unknown>> | undefined;
 				if (consentsRes && consentsRes.ok) {
 					try {
-						const consentsJson = (await consentsRes.json()) as { consents?: Array<Record<string, unknown>> } | Array<Record<string, unknown>> | null;
-						if (consentsJson && typeof consentsJson === "object") {
-							if ("consents" in consentsJson && Array.isArray(consentsJson.consents)) {
-								serverConsents = consentsJson.consents;
-							} else if (Array.isArray(consentsJson)) {
-								serverConsents = consentsJson;
-							}
+						const consentsJson: unknown = await consentsRes.json();
+						if (isPlainRecord(consentsJson) && Array.isArray(consentsJson.consents)) {
+							serverConsents = consentsJson.consents.filter(isPlainRecord);
+						} else if (Array.isArray(consentsJson)) {
+							serverConsents = consentsJson.filter(isPlainRecord);
 						}
 					} catch (err) {
 						clientLogger.warn("[PatientCabinetModal] Failed to parse /api/portal/consents:", err);

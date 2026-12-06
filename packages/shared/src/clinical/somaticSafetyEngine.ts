@@ -27,6 +27,18 @@ export {
 	isNegativeAllergyOrSomaticStatement,
 };
 
+function normalizePregnancyTrimester(raw: string): SomaticPregnancyTrimester {
+	if (
+		raw === "trimester_1" ||
+		raw === "trimester_2" ||
+		raw === "trimester_3" ||
+		raw === "lactation"
+	) {
+		return raw;
+	}
+	return "none";
+}
+
 
 /**
  * Canonical evaluator for chairside somatic safety & dental stop-factors
@@ -481,7 +493,7 @@ export function evaluateSomaticSafety(
 							: "none");
 
 	if (rawPreg && rawPreg !== "none") {
-		pregTrimester = rawPreg as SomaticPregnancyTrimester;
+		pregTrimester = normalizePregnancyTrimester(rawPreg);
 		const trimesterText =
 			pregTrimester === "trimester_1"
 				? "Беременность (1 триместр: 1–12 нед)"
@@ -673,7 +685,7 @@ export function evaluateSomaticSafety(
 	const hasWarningStop = warningStopFactors.length > 0;
 
 	const firstStop = stopFactors[0];
-	const primaryAlertBadge =
+	const primaryAlertBadge: SomaticSafetyEvaluation["primaryAlertBadge"] =
 		isHealthyNorm || !firstStop
 			? {
 					id: "somatic-norm",
@@ -681,7 +693,7 @@ export function evaluateSomaticSafety(
 					fullLabel: CANONICAL_SOMATIC_NORM_SHORT,
 					title:
 						"Соматический статус: норма. Противопоказаний к анестезии и вмешательствам нет.",
-					severity: "healthy" as const,
+					severity: "healthy",
 					testId: "btn-somatic-norm-one-click",
 				}
 			: {
@@ -695,7 +707,7 @@ export function evaluateSomaticSafety(
 							? `СТОП-ФАКТОРЫ (${stopFactors.length}): ${stopFactors.map((s) => s.shortBadge).join(", ")}`
 							: firstStop.fullLabel,
 					title: firstStop.title,
-					severity: (hasCriticalStop ? "critical" : "warning") as SomaticSeverity,
+					severity: hasCriticalStop ? "critical" : "warning",
 					testId: firstStop.testId,
 				};
 

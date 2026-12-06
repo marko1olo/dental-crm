@@ -42,7 +42,7 @@ export function PatientsMasterList({
 
 	useEffect(() => {
 		const handleClickOutside = (e: MouseEvent) => {
-			if (rowMenuRef.current && !rowMenuRef.current.contains(e.target as Node)) {
+			if (rowMenuRef.current && e.target instanceof Node && !rowMenuRef.current.contains(e.target)) {
 				setRowMenuPatientId(null);
 			}
 		};

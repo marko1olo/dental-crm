@@ -85,8 +85,8 @@ export function getPriorityLanDiscoveryCandidates(additional: string[] = []): st
 	if (cached) {
 		try {
 			priority.add(new URL(cached).origin);
-		} catch {
-			// ignore invalid URL
+		} catch (err: unknown) {
+			logger.warn("[LanDiscovery] Failed to parse priority cached LAN server URL:", err);
 		}
 	}
 
@@ -95,8 +95,8 @@ export function getPriorityLanDiscoveryCandidates(additional: string[] = []): st
 			try {
 				const parsed = new URL(url.startsWith("http") ? url : `http://${url}`);
 				priority.add(parsed.origin);
-			} catch {
-				// ignore invalid URL
+			} catch (err: unknown) {
+				logger.warn("[LanDiscovery] Failed to parse priority additional candidate URL:", err);
 			}
 		}
 	}

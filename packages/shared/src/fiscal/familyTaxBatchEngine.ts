@@ -468,10 +468,10 @@ export function generateFnsBatchNoMedoplXml(batch: TaxDeductionBatchParams): {
 	readonly xmlContent: string;
 	readonly certificatesCount: number;
 } {
-	if (!batch.certificates || batch.certificates.length === 0) {
+	const primaryCert = batch.certificates[0];
+	if (!primaryCert) {
 		throw new Error("Пакет налоговых справок пуст");
 	}
-	const primaryCert = batch.certificates[0]!;
 	const primaryPayload = mapCertificateParamsToFnsTaxPayload(primaryCert, "NO_MEDOPL");
 	const firstRes = buildFnsKnd1151156Xml(primaryPayload);
 

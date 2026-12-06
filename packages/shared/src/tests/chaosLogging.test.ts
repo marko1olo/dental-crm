@@ -6,6 +6,24 @@ import {
 	sanitizeString,
 } from "../logging/index.js";
 
+function asPlainRecord(value: unknown): Record<string, unknown> {
+	assert.equal(typeof value, "object");
+	assert.notEqual(value, null);
+	assert.equal(Array.isArray(value), false);
+	if (typeof value !== "object" || value === null || Array.isArray(value)) {
+		throw new Error("Expected plain record");
+	}
+	return Object.fromEntries(Object.entries(value));
+}
+
+function asUnknownArray(value: unknown): unknown[] {
+	assert.equal(Array.isArray(value), true);
+	if (!Array.isArray(value)) {
+		throw new Error("Expected array");
+	}
+	return value;
+}
+
 describe("Chaos & Stress Audit: 152-FZ Sanitizer & Observability Engine", () => {
 	describe("1. Circular References & Infinite Recursion (Break It & WeakSet Protection)", () => {
 		it("safely handles self-referencing circular object (a.self = a) without stack overflow", () => {
@@ -26,8 +44,9 @@ describe("Chaos & Stress Audit: 152-FZ Sanitizer & Observability Engine", () => 
 
 			const sanitized = sanitizePayload(a);
 			assert.equal(sanitized.name, "Clinic Root");
-			assert.equal((sanitized.child as Record<string, unknown>).name, "Branch 1");
-			assert.equal(((sanitized.child as Record<string, unknown>).parent as Record<string, unknown>), "[CIRCULAR_REFERENCE]");
+			const child = asPlainRecord(sanitized.child);
+			assert.equal(child.name, "Branch 1");
+			assert.equal(child.parent, "[CIRCULAR_REFERENCE]");
 			assert.doesNotThrow(() => JSON.stringify(sanitized));
 		});
 
@@ -35,7 +54,7 @@ describe("Chaos & Stress Audit: 152-FZ Sanitizer & Observability Engine", () => 
 			const arr: unknown[] = [1, 2, "normal"];
 			arr.push(arr);
 
-			const sanitized = sanitizePayload(arr);
+			const sanitized = asUnknownArray(sanitizePayload(arr));
 			assert.equal(sanitized[0], 1);
 			assert.equal(sanitized[1], 2);
 			assert.equal(sanitized[2], "normal");
@@ -44,16 +63,18 @@ describe("Chaos & Stress Audit: 152-FZ Sanitizer & Observability Engine", () => 
 		});
 
 		it("safely handles complex multi-tier circular structures with objects and arrays", () => {
-			const root: Record<string, unknown> = { title: "Root Level", items: [] };
+			const itemsInput: unknown[] = [];
+			const root: Record<string, unknown> = { title: "Root Level", items: itemsInput };
 			const item1: Record<string, unknown> = { label: "Item 1", rootRef: root };
 			const item2: Record<string, unknown> = { label: "Item 2", peers: [item1, root] };
-			(root.items as unknown[]).push(item1, item2);
+			itemsInput.push(item1, item2);
 
 			const sanitized = sanitizePayload(root);
 			assert.equal(sanitized.title, "Root Level");
-			const items = sanitized.items as Record<string, unknown>[];
-			assert.equal(items[0]?.label, "Item 1");
-			assert.equal(items[0]?.rootRef, "[CIRCULAR_REFERENCE]");
+			const items = asUnknownArray(sanitized.items);
+			const first = asPlainRecord(items[0]);
+			assert.equal(first.label, "Item 1");
+			assert.equal(first.rootRef, "[CIRCULAR_REFERENCE]");
 			assert.doesNotThrow(() => JSON.stringify(sanitized));
 		});
 
@@ -61,9 +82,9 @@ describe("Chaos & Stress Audit: 152-FZ Sanitizer & Observability Engine", () => 
 			const err = new Error("Database deadlock");
 			const circularContext: Record<string, unknown> = { errCode: 5001 };
 			circularContext.errorRef = err;
-			(err as unknown as Record<string, unknown>).ctx = circularContext;
+			Reflect.set(err, "ctx", circularContext);
 
-			const sanitized = sanitizePayload(err) as unknown as Record<string, unknown>;
+			const sanitized = asPlainRecord(sanitizePayload(err));
 			assert.equal(sanitized.name, "Error");
 			assert.equal(sanitized.message, "Database deadlock");
 			assert.ok(sanitized.ctx);
@@ -83,9 +104,9 @@ describe("Chaos & Stress Audit: 152-FZ Sanitizer & Observability Engine", () => 
 			assert.ok(sanitized);
 
 			// Traverse down 6 levels
-			let cursor = sanitized as Record<string, unknown>;
+			let cursor: unknown = sanitized;
 			for (let i = 0; i < 6; i++) {
-				cursor = cursor.next as Record<string, unknown>;
+				cursor = asPlainRecord(cursor).next;
 			}
 			assert.equal(cursor, "[MAX_DEPTH_REACHED]");
 			assert.doesNotThrow(() => JSON.stringify(sanitized));
@@ -101,8 +122,7 @@ describe("Chaos & Stress Audit: 152-FZ Sanitizer & Observability Engine", () => 
 			assert.equal(Array.isArray(sanitized), true);
 			let cursor: unknown = sanitized;
 			for (let i = 0; i < 8; i++) {
-				assert.equal(Array.isArray(cursor), true);
-				cursor = (cursor as unknown[])[0];
+				cursor = asUnknownArray(cursor)[0];
 			}
 			assert.equal(cursor, "[MAX_DEPTH_REACHED]");
 			assert.doesNotThrow(() => JSON.stringify(sanitized));
@@ -121,7 +141,7 @@ describe("Chaos & Stress Audit: 152-FZ Sanitizer & Observability Engine", () => 
 				},
 			};
 
-			const sanitized = sanitizePayload(maliciousObject) as Record<string, unknown>;
+			const sanitized = asPlainRecord(sanitizePayload(maliciousObject));
 			assert.equal(sanitized.safeProp, "Visible data");
 			assert.equal(sanitized.explosiveProperty, "[UNREADABLE_PROPERTY]");
 			assert.equal(sanitized.anotherBomb, "[UNREADABLE_PROPERTY]");
@@ -149,7 +169,7 @@ describe("Chaos & Stress Audit: 152-FZ Sanitizer & Observability Engine", () => 
 				},
 			});
 
-			const sanitized = sanitizePayload(throwingProxy) as Record<string, unknown>;
+			const sanitized = asPlainRecord(sanitizePayload(throwingProxy));
 			assert.equal(sanitized.field, "data");
 			assert.equal(sanitized.trap, "[UNREADABLE_PROPERTY]");
 		});
@@ -164,9 +184,9 @@ describe("Chaos & Stress Audit: 152-FZ Sanitizer & Observability Engine", () => 
 				},
 			};
 
-			const sanitized = sanitizePayload(payload) as Record<string, unknown>;
+			const sanitized = asPlainRecord(sanitizePayload(payload));
 			assert.equal(sanitized.largeCounter, "9007199254740991555n");
-			assert.equal((sanitized.nested as Record<string, unknown>).anotherBigInt, "100n");
+			assert.equal(asPlainRecord(sanitized.nested).anotherBigInt, "100n");
 			assert.doesNotThrow(() => JSON.stringify(sanitized));
 		});
 
@@ -181,15 +201,14 @@ describe("Chaos & Stress Audit: 152-FZ Sanitizer & Observability Engine", () => 
 			set.add(12345);
 
 			const payload = { map, set };
-			const sanitized = sanitizePayload(payload) as unknown as {
-				map: Record<string, unknown>;
-				set: unknown[];
-			};
+			const sanitized = asPlainRecord(sanitizePayload(payload));
+			const sanitizedMap = asPlainRecord(sanitized.map);
+			const sanitizedSet = asUnknownArray(sanitized.set);
 
-			assert.equal(sanitized.map.password, "[СКРЫТО]");
-			assert.equal(sanitized.map.clinicName, "Dente Elite");
-			assert.equal(sanitized.map.circularMap, "[CIRCULAR_REFERENCE]");
-			assert.deepEqual(sanitized.set, ["plain text", 12345]);
+			assert.equal(sanitizedMap.password, "[СКРЫТО]");
+			assert.equal(sanitizedMap.clinicName, "Dente Elite");
+			assert.equal(sanitizedMap.circularMap, "[CIRCULAR_REFERENCE]");
+			assert.deepEqual(sanitizedSet, ["plain text", 12345]);
 			assert.doesNotThrow(() => JSON.stringify(sanitized));
 		});
 
@@ -294,8 +313,9 @@ describe("Chaos & Stress Audit: 152-FZ Sanitizer & Observability Engine", () => 
 			assert.deepEqual(sanitized.passwords, ["[СКРЫТО]", "[СКРЫТО]"]);
 			assert.deepEqual(sanitized.tokens, ["[СКРЫТО]", "[СКРЫТО]"]);
 			assert.deepEqual(sanitized.api_keys, ["[СКРЫТО]", "[СКРЫТО]"]);
-			assert.equal(sanitized.dente_session_secret.subSecret, "[СКРЫТО]");
-			assert.equal(sanitized.dente_session_secret.numericCode, "[СКРЫТО]");
+			const sessionSecret = asPlainRecord(sanitized.dente_session_secret);
+			assert.equal(sessionSecret.subSecret, "[СКРЫТО]");
+			assert.equal(sessionSecret.numericCode, "[СКРЫТО]");
 			assert.equal(sanitized["x-api-key"], "[СКРЫТО]");
 			assert.equal(sanitized["auth_token"], "[СКРЫТО]");
 		});

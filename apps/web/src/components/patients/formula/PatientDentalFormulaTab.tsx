@@ -61,7 +61,9 @@ export const PatientDentalFormulaTab: React.FC<PatientDentalFormulaTabProps> = R
 				<FormulaStampBar
 					activeStamp={activeStamp}
 					onSelectStamp={handleSelectStamp}
-					onResetStamp={() => handleSelectStamp(activeStamp!)}
+					onResetStamp={() => {
+						if (activeStamp) handleSelectStamp(activeStamp);
+					}}
 					selectedTeeth={selectedTeeth}
 					lastSavedTime={lastSavedTime}
 				/>
@@ -76,7 +78,7 @@ export const PatientDentalFormulaTab: React.FC<PatientDentalFormulaTabProps> = R
 						activeStamp={activeStamp}
 						onToothClick={(e, num) => {
 							if (num) {
-								handleToothClick(e as React.MouseEvent, num);
+								handleToothClick(e, num);
 							}
 						}}
 						onQuickStateChange={(targets, state, surfs) => {

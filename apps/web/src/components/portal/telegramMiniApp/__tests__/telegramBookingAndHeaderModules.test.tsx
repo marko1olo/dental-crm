@@ -19,7 +19,9 @@ import { TelegramMiniAppBooking, SPECIALIST_CATEGORIES } from "../TelegramMiniAp
 import { BookingSlotPicker } from "../../../booking/BookingSlotPicker";
 import { BookingConfirmationView } from "../../../booking/BookingConfirmationView";
 import { buildCalendarDays } from "../../../booking/bookingUtils";
+import type { Patient } from "@dental/shared";
 import { AppLogicProvider, type AppLogicContextType } from "../../../../contexts/AppLogicContext";
+import { getMockDashboard } from "../../../schedule/__tests__/chairDoctorRosterTestHelpers";
 
 describe("PatientHeaderCard & Header Modules — Architectural & Visual Invariants", () => {
 	it("correctly formats Russian birth date and age with plurals (1 год, 2 года, 5 лет)", () => {
@@ -91,36 +93,38 @@ describe("PatientHeaderCard & Header Modules — Architectural & Visual Invarian
 	});
 
 	it("PatientHeaderCard renders complete facade in AppLogicProvider without crashing", () => {
-		const mockContext: AppLogicContextType = {
+		const mockPatient: Patient = {
+			id: "pat-facade-1",
+			organizationId: "org-1",
+			status: "active",
+			fullName: "Кузнецов Дмитрий Иванович",
+			phone: "+7 900 111-22-33",
+			birthDate: "1985-02-10",
+			gender: null,
+			email: null,
+			notes: null,
+			balanceRub: 2500,
+			balanceKopecks: 250000,
+			administrativeProfile: null,
+			allergies: "Пенициллин",
+			createdAt: "2026-01-01T00:00:00.000Z",
+			updatedAt: "2026-01-01T00:00:00.000Z",
+		};
+		const mockContext: Partial<AppLogicContextType> = {
 			dashboard: {
-				patients: [
-					{
-						id: "pat-facade-1",
-						fullName: "Кузнецов Дмитрий Иванович",
-						phone: "+7 900 111-22-33",
-						birthDate: "1985-02-10",
-						balanceRub: 2500,
-						allergies: "Пенициллин",
-					},
-				],
+				...getMockDashboard(),
+				patients: [mockPatient],
 				appointments: [],
 				activeVisit: null,
 			},
-			selectedPatient: {
-				id: "pat-facade-1",
-				fullName: "Кузнецов Дмитрий Иванович",
-				phone: "+7 900 111-22-33",
-				birthDate: "1985-02-10",
-				balanceRub: 2500,
-				allergies: "Пенициллин",
-			},
-		} as unknown as AppLogicContextType;
+			selectedPatient: mockPatient,
+		};
 
 		const html = renderToString(
 			<AppLogicProvider value={mockContext}>
 				<div className="patient-header-card" data-testid="patient-header-card">
 					<PatientHeaderIdentity
-						resolvedPatient={mockContext.selectedPatient}
+						resolvedPatient={mockPatient}
 						fullName="Кузнецов Дмитрий Иванович"
 						initials="КД"
 						birthDateStr={formatPatientBirthAndAge("1985-02-10")}
@@ -137,7 +141,7 @@ describe("PatientHeaderCard & Header Modules — Architectural & Visual Invarian
 						balance={2500}
 					/>
 					<PatientHeaderQuickActions
-						resolvedPatient={mockContext.selectedPatient}
+						resolvedPatient={mockPatient}
 						fullName="Кузнецов Дмитрий Иванович"
 						phone="+7 900 111-22-33"
 						clinicLegalName='ООО "ДЕНТЕ"'
@@ -177,6 +181,8 @@ describe("TelegramMiniAppBooking & Booking Modules — Apple HIG & Touch Ergonom
 			{ time: "10:30", startsAt: "2026-05-15T10:30:00Z", endsAt: "2026-05-15T11:00:00Z", period: "morning" as const },
 			{ time: "14:00", startsAt: "2026-05-15T14:00:00Z", endsAt: "2026-05-15T14:30:00Z", period: "afternoon" as const },
 		];
+		const secondSlot = slots[1];
+		if (!secondSlot) throw new Error("Expected second booking slot");
 		const html = renderToString(
 			<BookingSlotPicker
 				calendarDays={days}
@@ -186,7 +192,7 @@ describe("TelegramMiniAppBooking & Booking Modules — Apple HIG & Touch Ergonom
 				onPrevMonth={() => {}}
 				onNextMonth={() => {}}
 				slots={slots}
-				selectedSlot={slots[1]!}
+				selectedSlot={secondSlot}
 				onSelectSlot={() => {}}
 				slotsLoading={false}
 				slotError={null}

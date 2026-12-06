@@ -143,7 +143,10 @@ export function anonymizePatientForCalendar(
 
 	let label = "Пациент";
 	if (format === "surname_initials" && words.length >= 1) {
-		const surname = words[0]!;
+		const surname = words[0];
+		if (!surname) {
+			return includeCard && cardNumber ? `Пациент (карта № ${cardNumber.trim()})` : "Пациент";
+		}
 		const firstInitial = words[1] ? `${words[1].replace(/^[^a-zA-Zа-яА-ЯёЁ]/, "")[0]?.toUpperCase() || ""}.` : "";
 		const patronymicInitial = words[2] ? `${words[2].replace(/^[^a-zA-Zа-яА-ЯёЁ]/, "")[0]?.toUpperCase() || ""}.` : "";
 		const inits = `${firstInitial}${patronymicInitial}`;
@@ -448,8 +451,7 @@ export function validateIcsRFC5545(icsContent: string): RFC5545ValidationResult 
 
 	// 3. Проверка длины строк (Line folding max 75 octets)
 	let hasProperLineFolding = true;
-	for (let i = 0; i < lines.length; i++) {
-		const line = lines[i]!;
+	for (const [i, line] of lines.entries()) {
 		if (line.length > 75 && !line.startsWith(" ") && !line.startsWith("\t")) {
 			const byteLen = new TextEncoder().encode(line).length;
 			if (byteLen > 75) {
@@ -480,8 +482,7 @@ export function validateIcsRFC5545(icsContent: string): RFC5545ValidationResult 
 	let currentEventProps: Set<string> = new Set();
 	let eventCount = 0;
 
-	for (let i = 0; i < unfoldedLines.length; i++) {
-		const line = unfoldedLines[i]!;
+	for (const [i, line] of unfoldedLines.entries()) {
 		const colonIdx = line.indexOf(":");
 		const semicolonIdx = line.indexOf(";");
 		const delimiterIdx = (colonIdx === -1) ? semicolonIdx : (semicolonIdx === -1 ? colonIdx : Math.min(colonIdx, semicolonIdx));

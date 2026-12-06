@@ -2,12 +2,32 @@ import { describe, it } from "node:test";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Patient } from "@dental/shared";
 import {
 	executeBookPatientAppointmentAutonomy,
 	executeOpenPatientVisitAutonomy,
 	executePatientAdministrativeProfileSaveAutonomy,
 } from "../patientAutonomyActions.js";
 import { expect, vi } from "./autonomyTestHelpers.js";
+
+function createTestPatient(overrides: Partial<Patient> & { id: string }): Patient {
+	return {
+		organizationId: "org-1",
+		status: "active",
+		fullName: "Тестовый Пациент",
+		birthDate: "1990-01-01",
+		gender: null,
+		phone: "+7 900 000-00-00",
+		email: null,
+		notes: null,
+		balanceRub: 0,
+		balanceKopecks: 0,
+		administrativeProfile: null,
+		createdAt: "2026-01-01T00:00:00.000Z",
+		updatedAt: "2026-01-01T00:00:00.000Z",
+		...overrides,
+	};
+}
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -21,7 +41,7 @@ describe("Patient Administrative Save & Navigation Autonomy", () => {
 		const mockSave = vi.fn().mockResolvedValue(true);
 
 		const resultClean = await executePatientAdministrativeProfileSaveAutonomy({
-			selectedPatient: { id: "p1" } as any,
+			selectedPatient: createTestPatient({ id: "p1" }),
 			patientAdministrativeProfileDirty: false,
 			patientAdministrativeProfileValidationMessage: null,
 			savePatientAdministrativeProfileProp: mockSave,
@@ -32,7 +52,7 @@ describe("Patient Administrative Save & Navigation Autonomy", () => {
 		expect(mockToast).toHaveBeenCalledWith("Реквизиты пациента актуальны", "info");
 
 		const resultDirty = await executePatientAdministrativeProfileSaveAutonomy({
-			selectedPatient: { id: "p1" } as any,
+			selectedPatient: createTestPatient({ id: "p1" }),
 			patientAdministrativeProfileDirty: true,
 			patientAdministrativeProfileValidationMessage: null,
 			savePatientAdministrativeProfileProp: mockSave,
@@ -74,7 +94,7 @@ describe("Patient Administrative Save & Navigation Autonomy", () => {
 		expect(mockSetCurrentView).not.toHaveBeenCalled();
 
 		const resWithPatient = executeOpenPatientVisitAutonomy({
-			selectedPatient: { id: "pat-123", fullName: "Смирнов Алексей Владимирович" } as any,
+			selectedPatient: createTestPatient({ id: "pat-123", fullName: "Смирнов Алексей Владимирович" }),
 			setSelectedPatientId: mockSetPatientId,
 			setCurrentView: mockSetCurrentView,
 			showToastFn: mockToast,
@@ -104,7 +124,7 @@ describe("Patient Administrative Save & Navigation Autonomy", () => {
 		expect(mockSetCurrentView).not.toHaveBeenCalled();
 
 		const resWithPatient = executeBookPatientAppointmentAutonomy({
-			selectedPatient: { id: "pat-456", fullName: "Кузнецова Елена Павловна" } as any,
+			selectedPatient: createTestPatient({ id: "pat-456", fullName: "Кузнецова Елена Павловна" }),
 			setNewAppointmentDraft: mockSetDraft,
 			setCurrentView: mockSetCurrentView,
 			showToastFn: mockToast,

@@ -4,8 +4,9 @@
  * Сервис синхронизации зубной формулы с Fastify API и шиной событий (Мандаты 8e, 8b)
  */
 
-import { generateUuidV7 } from "@dental/shared";
+import { generateUuidV7, toCanonicalToothState } from "@dental/shared";
 import type { ToothData, ToothState } from "../../odontogram/ToothChart";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import {
 	denteClinicalMutationHeaders,
 	denteClinicalReadHeaders,
@@ -36,15 +37,31 @@ export async function fetchPatientToothStates(
 		if (signal) init.signal = signal;
 		const res = await fetch(`/api/patients/${patientId}/tooth-states`, init);
 		if (!res.ok) return null;
-		const data = (await res.json()) as { success?: boolean; states?: PatientToothStateDto[] } | null;
-		if (!data?.success || !Array.isArray(data.states) || data.states.length === 0) return null;
-		return data.states.map((s: PatientToothStateDto) => ({
-			toothNumber: s.toothNumber,
-			state: s.state,
-			surfaces: Array.isArray(s.surfaces) ? s.surfaces : undefined,
-			notes: s.notes || undefined,
-			updatedAt: s.updatedAt || undefined,
-		}));
+		const rawJson: unknown = await res.json();
+		if (!isPlainRecord(rawJson) || Reflect.get(rawJson, "success") !== true) return null;
+		const rawStates = Reflect.get(rawJson, "states");
+		if (!Array.isArray(rawStates) || rawStates.length === 0) return null;
+		const mapped: ToothData[] = [];
+		for (const item of rawStates) {
+			if (!isPlainRecord(item)) continue;
+			const toothNumber = Reflect.get(item, "toothNumber");
+			if (typeof toothNumber !== "number" || !Number.isFinite(toothNumber)) continue;
+			const rawState = Reflect.get(item, "state");
+			const state: ToothState = toCanonicalToothState(typeof rawState === "string" ? rawState : undefined);
+			const rawSurfaces = Reflect.get(item, "surfaces");
+			const rawNotes = Reflect.get(item, "notes");
+			const rawUpdatedAt = Reflect.get(item, "updatedAt");
+			mapped.push({
+				toothNumber,
+				state,
+				surfaces: Array.isArray(rawSurfaces)
+					? rawSurfaces.filter((sv): sv is string => typeof sv === "string")
+					: undefined,
+				notes: typeof rawNotes === "string" && rawNotes ? rawNotes : undefined,
+				updatedAt: typeof rawUpdatedAt === "string" && rawUpdatedAt ? rawUpdatedAt : undefined,
+			});
+		}
+		return mapped.length > 0 ? mapped : null;
 	} catch (err) {
 		if (!(err instanceof DOMException && err.name === "AbortError")) {
 			clientLogger.debug("[formulaSyncService] Failed to fetch tooth states", err, {

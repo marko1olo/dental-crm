@@ -71,8 +71,8 @@ describe("dentalSpeechPostProcessor", () => {
 	it("handles empty string, whitespace and null/undefined gracefully without throwing", () => {
 		assert.equal(postProcessDentalSpeech("").text, "");
 		assert.equal(postProcessDentalSpeech("   ").text, "");
-		assert.equal(postProcessDentalSpeech(null as any).text, "");
-		assert.equal(postProcessDentalSpeech(undefined as any).text, "");
+		assert.equal(postProcessDentalSpeech(null).text, "");
+		assert.equal(postProcessDentalSpeech(undefined).text, "");
 	});
 
 	it("correctPhoneticDentalTerms helper returns clean string directly", () => {
