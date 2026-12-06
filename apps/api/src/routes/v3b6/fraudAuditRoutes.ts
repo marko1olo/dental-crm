@@ -1,0 +1,95 @@
+import {
+	listFraudAuditAlertsQuerySchema,
+	resolveFraudAuditAlertBodySchema,
+	runFraudAuditScanBodySchema,
+} from "@dental/shared";
+import type { FastifyInstance } from "fastify";
+import { z } from "zod";
+import {
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
+import {
+	listFraudAuditAlertsInTx,
+	resolveFraudAuditAlertInTx,
+	runFraudAuditScanInTx,
+} from "../../services/v3b6/fraudDetectionEngine.js";
+
+const alertIdParamsSchema = z
+	.object({
+		id: z.string().uuid(),
+	})
+	.strict();
+
+export async function registerFraudAuditRoutes(
+	app: FastifyInstance,
+): Promise<void> {
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/analytics/fraud-audit/alerts",
+		permission: "analytics.fraud_audit",
+		authOptions: {
+			requireStaffToken: true,
+			allowAdminSecretBypass: false,
+		},
+		querySchema: listFraudAuditAlertsQuerySchema,
+		handler: async ({ tx, organizationId, query, reply }) => {
+			const alerts = await listFraudAuditAlertsInTx(tx, organizationId, query);
+			return reply.code(200).send({
+				ok: true,
+				alerts,
+			});
+		},
+	});
+
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/analytics/fraud-audit/scan",
+		permission: "analytics.fraud_audit",
+		authOptions: {
+			requireStaffToken: true,
+			allowAdminSecretBypass: false,
+		},
+		idempotency: "required_header",
+		bodySchema: runFraudAuditScanBodySchema,
+		handler: async ({ tx, organizationId, body, reply }) => {
+			const scan = await runFraudAuditScanInTx(tx, organizationId, body);
+			return reply.code(200).send({
+				ok: true,
+				...scan,
+			});
+		},
+	});
+
+	defineTenantMutation(app, {
+		method: "PATCH",
+		path: "/api/analytics/fraud-audit/alerts/:id/resolve",
+		permission: "analytics.fraud_audit",
+		authOptions: {
+			requireStaffToken: true,
+			allowAdminSecretBypass: false,
+		},
+		idempotency: "required_header",
+		paramsSchema: alertIdParamsSchema,
+		bodySchema: resolveFraudAuditAlertBodySchema,
+		handler: async ({ tx, principal, organizationId, params, body, reply }) => {
+			const result = await resolveFraudAuditAlertInTx(
+				tx,
+				organizationId,
+				params.id,
+				principal.userId,
+				body,
+			);
+			if (!result.ok) {
+				return reply.code(result.statusCode).send({
+					error: result.error,
+					message: result.message,
+				});
+			}
+			return reply.code(200).send({
+				ok: true,
+				alert: result.alert,
+			});
+		},
+	});
+}

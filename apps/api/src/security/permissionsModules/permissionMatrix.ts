@@ -23,6 +23,8 @@ export const PERMISSIONS = [
 	"finance.write",
 	// Отчёты и аналитика
 	"analytics.read",
+	"analytics.pnl",
+	"analytics.fraud_audit",
 	/*
 	 * Зарплата: выплаты врачам, ставки, удержания за материалы.
 	 *
@@ -77,6 +79,8 @@ export const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
 	admin: ALL.filter(
 		(perm) =>
 			perm !== "analytics.read" &&
+			perm !== "analytics.pnl" &&
+			perm !== "analytics.fraud_audit" &&
 			perm !== "system.it_admin" &&
 			perm !== "system.secrets.read" &&
 			perm !== "system.secrets.write",
@@ -92,6 +96,7 @@ export const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
 		"clinical.write",
 		"finance.read",
 		"analytics.read",
+		"analytics.pnl",
 		"payroll.read",
 		"payroll.read.own",
 		"inventory.read",
@@ -117,6 +122,7 @@ export const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
 		"finance.read",
 		"finance.write",
 		"analytics.read",
+		"analytics.pnl",
 		// Управляющий считает зарплату врачей — это его работа.
 		"payroll.read",
 		"inventory.read",
@@ -132,6 +138,7 @@ export const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
 		"finance.read",
 		"finance.write",
 		"analytics.read",
+		"analytics.pnl",
 		"payroll.read",
 		"payroll.read.own",
 		"inventory.read",

@@ -38,3 +38,4 @@ export * from "./supplyEdo.js";
 export * from "./implantsAndOrtho.js";
 export * from "./v3b4AggregatorsAndCis.js";
 export * from "./v3b5FleetAndOpenPlatform.js";
+export * from "./v3b6WarehouseArmorFraud.js";

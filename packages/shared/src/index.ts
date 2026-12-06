@@ -339,4 +339,5 @@ export * from "./supplyEdo/index.js";
 export * from "./implantsOrtho/index.js";
 export * from "./v3b4/index.js";
 export * from "./v3b5/index.js";
+export * from "./v3b6/index.js";
 

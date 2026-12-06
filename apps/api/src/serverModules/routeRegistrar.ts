@@ -126,6 +126,7 @@ import { registerSupplyEdoRoutes } from "../routes/supplyEdo/index.js";
 import { registerImplantsAndOrthoRoutes } from "../routes/implantsOrtho/index.js";
 import { registerV3B4Routes } from "../routes/v3b4/index.js";
 import { registerV3B5Routes } from "../routes/v3b5/index.js";
+import { registerV3B6Routes } from "../routes/v3b6/index.js";
 import { registerPublicAssetsRoutes } from "../routes/publicAssetsRoutes.js";
 
 /**
@@ -342,4 +343,7 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 
 	// Гибридный флот, автопроверка резервных копий и открытая экосистема (Волна V3-B5, DDL 0322)
 	await registerV3B5Routes(app);
+
+	// Native PG18 Analytics Warehouse, Финансовая Броня & Fraud Detection Engine (Волна V3-B6, DDL 0323)
+	await registerV3B6Routes(app);
 }

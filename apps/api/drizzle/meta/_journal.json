@@ -561,6 +561,13 @@
       "when": 1787500500000,
       "tag": "0322_v3_b5_fleet_open_platform_and_restore_drill",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1787600500000,
+      "tag": "0323_v3_b6_warehouse_financial_armor_and_fraud",
+      "breakpoints": true
     }
   ]
 }

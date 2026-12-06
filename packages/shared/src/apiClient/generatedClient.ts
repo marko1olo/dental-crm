@@ -12,13 +12,13 @@ import {
 
 export const OPENAPI_SPEC_META = {
 	"openapi": "3.1.0",
-	"totalOperations": 1421,
-	"uniquePaths": 1203,
+	"totalOperations": 1433,
+	"uniquePaths": 1214,
 	"duplicateCount": 3,
 	"factoryBreakdown": {
-		"tenant_query": 298,
-		"tenant_mutation": 323,
-		"stream_route": 584,
+		"tenant_query": 303,
+		"tenant_mutation": 329,
+		"stream_route": 585,
 		"public_route": 188,
 		"webhook_route": 25,
 		"websocket_upgrade": 3,
@@ -701,6 +701,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
+		"operationId": "get_api_accounting_adjustment_notes",
+		"method": "GET",
+		"path": "/api/accounting/adjustment-notes",
+		"factoryKind": "tenant_query",
+		"permission": "analytics.fraud_audit",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "accounting",
+		"hasParams": false,
+		"hasQuery": true,
+		"hasBody": false
+	},
+	{
 		"operationId": "get_api_agent_memory",
 		"method": "GET",
 		"path": "/api/agent/memory",
@@ -785,6 +799,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
+		"operationId": "get_api_analytics_cashflow_forecast",
+		"method": "GET",
+		"path": "/api/analytics/cashflow/forecast",
+		"factoryKind": "tenant_query",
+		"permission": "analytics.pnl",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "analytics",
+		"hasParams": false,
+		"hasQuery": true,
+		"hasBody": false
+	},
+	{
 		"operationId": "get_api_analytics_cohorts",
 		"method": "GET",
 		"path": "/api/analytics/cohorts",
@@ -796,6 +824,20 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "analytics",
 		"hasParams": false,
 		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "get_api_analytics_cohorts_ltv",
+		"method": "GET",
+		"path": "/api/analytics/cohorts/ltv",
+		"factoryKind": "tenant_query",
+		"permission": "analytics.pnl",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "analytics",
+		"hasParams": false,
+		"hasQuery": true,
 		"hasBody": false
 	},
 	{
@@ -824,6 +866,20 @@ export const DENTE_API_OPERATIONS = [
 		"tag": "analytics",
 		"hasParams": false,
 		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "get_api_analytics_fraud_audit_alerts",
+		"method": "GET",
+		"path": "/api/analytics/fraud-audit/alerts",
+		"factoryKind": "tenant_query",
+		"permission": "analytics.fraud_audit",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "analytics",
+		"hasParams": false,
+		"hasQuery": true,
 		"hasBody": false
 	},
 	{
@@ -1306,6 +1362,20 @@ export const DENTE_API_OPERATIONS = [
 		"operationId": "get_api_cashbox_patients_by_patientIdby_balance",
 		"method": "GET",
 		"path": "/api/cashbox/patients/{patientId}/balance",
+		"factoryKind": "tenant_query",
+		"permission": "finance.read",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "cashbox",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
+		"operationId": "get_api_cashbox_shifts_by_idby_acquiring_reconciliations",
+		"method": "GET",
+		"path": "/api/cashbox/shifts/{id}/acquiring-reconciliations",
 		"factoryKind": "tenant_query",
 		"permission": "finance.read",
 		"idempotency": null,
@@ -8709,6 +8779,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
+		"operationId": "patch_api_analytics_fraud_audit_alerts_by_idby_resolve",
+		"method": "PATCH",
+		"path": "/api/analytics/fraud-audit/alerts/{id}/resolve",
+		"factoryKind": "tenant_mutation",
+		"permission": "analytics.fraud_audit",
+		"idempotency": "required_header",
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "analytics",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": true
+	},
+	{
 		"operationId": "patch_api_appointments_by_appointmentIdby",
 		"method": "PATCH",
 		"path": "/api/appointments/{appointmentId}",
@@ -8749,6 +8833,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasParams": true,
 		"hasQuery": false,
 		"hasBody": false
+	},
+	{
+		"operationId": "patch_api_cashbox_acquiring_reconciliations_by_reconciliationIdby_items_by_itemIdby_resolve",
+		"method": "PATCH",
+		"path": "/api/cashbox/acquiring-reconciliations/{reconciliationId}/items/{itemId}/resolve",
+		"factoryKind": "tenant_mutation",
+		"permission": "finance.write",
+		"idempotency": "required_header",
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "cashbox",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": true
 	},
 	{
 		"operationId": "patch_api_clinical_implants_checkpoints_by_idby",
@@ -9479,6 +9577,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
+		"operationId": "post_api_accounting_adjustment_notes",
+		"method": "POST",
+		"path": "/api/accounting/adjustment-notes",
+		"factoryKind": "tenant_mutation",
+		"permission": "analytics.fraud_audit",
+		"idempotency": "required_header",
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "accounting",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": true
+	},
+	{
 		"operationId": "post_api_agent_chat",
 		"method": "POST",
 		"path": "/api/agent/chat",
@@ -9633,6 +9745,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": true
 	},
 	{
+		"operationId": "post_api_analytics_fraud_audit_scan",
+		"method": "POST",
+		"path": "/api/analytics/fraud-audit/scan",
+		"factoryKind": "tenant_mutation",
+		"permission": "analytics.fraud_audit",
+		"idempotency": "required_header",
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "analytics",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": true
+	},
+	{
 		"operationId": "post_api_analytics_rebooking_conversion",
 		"method": "POST",
 		"path": "/api/analytics/rebooking-conversion",
@@ -9645,6 +9771,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasParams": false,
 		"hasQuery": false,
 		"hasBody": false
+	},
+	{
+		"operationId": "post_api_analytics_warehouse_recompute",
+		"method": "POST",
+		"path": "/api/analytics/warehouse/recompute",
+		"factoryKind": "tenant_mutation",
+		"permission": "analytics.pnl",
+		"idempotency": "required_header",
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "analytics",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": true
 	},
 	{
 		"operationId": "post_api_anesthesia_calculate_safety",
@@ -10219,6 +10359,34 @@ export const DENTE_API_OPERATIONS = [
 		"hasParams": false,
 		"hasQuery": false,
 		"hasBody": false
+	},
+	{
+		"operationId": "post_api_cashbox_shifts_by_idby_acquiring_reconcile",
+		"method": "POST",
+		"path": "/api/cashbox/shifts/{id}/acquiring-reconcile",
+		"factoryKind": "stream_route",
+		"permission": "finance.write",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "cashbox",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": true
+	},
+	{
+		"operationId": "post_api_cashbox_shifts_by_idby_handover_discrepancy",
+		"method": "POST",
+		"path": "/api/cashbox/shifts/{id}/handover-discrepancy",
+		"factoryKind": "tenant_mutation",
+		"permission": "finance.write",
+		"idempotency": "required_header",
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "cashbox",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": true
 	},
 	{
 		"operationId": "post_api_cashbox_transactions_by_idby_retry_fiscalize",
@@ -13278,7 +13446,7 @@ export const DENTE_API_OPERATIONS = [
 		"path": "/api/loyalty/certificates/redeem",
 		"factoryKind": "tenant_mutation",
 		"permission": "dynamic",
-		"idempotency": "optional_header",
+		"idempotency": "domain_managed",
 		"deprecated": false,
 		"duplicateOf": null,
 		"tag": "loyalty",
@@ -13376,7 +13544,7 @@ export const DENTE_API_OPERATIONS = [
 		"path": "/api/loyalty/redeem",
 		"factoryKind": "tenant_mutation",
 		"permission": "dynamic",
-		"idempotency": "optional_header",
+		"idempotency": "domain_managed",
 		"deprecated": false,
 		"duplicateOf": null,
 		"tag": "loyalty",
@@ -18402,7 +18570,7 @@ export const DENTE_API_OPERATIONS = [
 		"path": "/api/visits/{visitId}/consumables",
 		"factoryKind": "tenant_mutation",
 		"permission": "clinical.write",
-		"idempotency": "optional_header",
+		"idempotency": "domain_managed",
 		"deprecated": false,
 		"duplicateOf": null,
 		"tag": "visits",
