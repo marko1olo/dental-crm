@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
 import {
 	organizations,
 	patients,
@@ -47,13 +46,13 @@ describe("Multi-Doctor Consortium in Treatment Plans (PostgreSQL 18 & Odontogram
 			return;
 		}
 
-		await withFixtureTenant(ORG_ID, async () => {
-			await db.insert(organizations).values({
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(organizations).values({
 				id: ORG_ID,
 				name: "Клиника Мульти-Консилиум Стоматологии",
 			}).onConflictDoNothing();
 
-			await db.insert(users).values([
+			await tx.insert(users).values([
 				{
 					id: DOCTOR_THERAPIST_ID,
 					organizationId: ORG_ID,
@@ -80,29 +79,29 @@ describe("Multi-Doctor Consortium in Treatment Plans (PostgreSQL 18 & Odontogram
 				},
 			]).onConflictDoNothing();
 
-			await db.insert(patients).values({
+			await tx.insert(patients).values({
 				id: PATIENT_ID,
 				organizationId: ORG_ID,
 				fullName: "Консилиум Пациент Тестовый",
 				phone: "+79991112233",
 			}).onConflictDoNothing();
 
-			await db.insert(serviceCatalogItems).values([
+			await tx.insert(serviceCatalogItems).values([
 				{
 					id: SERVICE_THERAPY_ID,
 					organizationId: ORG_ID,
 					code: "A16.07.002",
 					title: "Лечение глубокого кариеса с пломбированием",
-					basePriceRub: 5500,
-					priceRub: 5500,
+					basePriceKopecks: 550_000,
+					priceKopecks: 550_000,
 				},
 				{
 					id: SERVICE_SURGERY_ID,
 					organizationId: ORG_ID,
 					code: "A16.07.006",
 					title: "Установка дентального имплантата",
-					basePriceRub: 35000,
-					priceRub: 35000,
+					basePriceKopecks: 3_500_000,
+					priceKopecks: 3_500_000,
 				},
 			]).onConflictDoNothing();
 		});
@@ -172,8 +171,8 @@ describe("Multi-Doctor Consortium in Treatment Plans (PostgreSQL 18 & Odontogram
 		const savedPlanId = body.planId;
 
 		// 2. Проверка колонок в БД PostgreSQL 18: treatment_plan_items_new.doctor_id
-		const dbItems = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const dbItems = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select({
 					id: treatmentPlanItemsNew.id,
 					toothNumber: treatmentPlanItemsNew.toothNumber,
@@ -204,8 +203,8 @@ describe("Multi-Doctor Consortium in Treatment Plans (PostgreSQL 18 & Odontogram
 		);
 
 		// 3. Проверка проводки в книгу лечения (treatment_items.planned_doctor_user_id)
-		const ledgerItems = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const ledgerItems = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select({
 					id: treatmentItems.id,
 					toothCode: treatmentItems.toothCode,
@@ -251,8 +250,14 @@ describe("Multi-Doctor Consortium in Treatment Plans (PostgreSQL 18 & Odontogram
 		const activePlan = body.plans[0];
 		assert.equal(activePlan.items.length, 2);
 
-		const therapyItem = activePlan.items.find((it: any) => it.toothNumber === 16);
-		const surgeryItem = activePlan.items.find((it: any) => it.toothNumber === 46);
+		const planItems = activePlan.items as Array<{
+			toothNumber: number;
+			doctorId?: string;
+			doctorName?: string;
+			doctorSpecialty?: string;
+		}>;
+		const therapyItem = planItems.find((it) => it.toothNumber === 16);
+		const surgeryItem = planItems.find((it) => it.toothNumber === 46);
 
 		assert.ok(therapyItem);
 		assert.equal(therapyItem.doctorId, DOCTOR_THERAPIST_ID);
@@ -311,8 +316,8 @@ describe("Multi-Doctor Consortium in Treatment Plans (PostgreSQL 18 & Odontogram
 		assert.equal(body.success, true);
 
 		// Проверяем актуальное состояние в БД
-		const updatedItems = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const updatedItems = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select({
 					toothNumber: treatmentPlanItemsNew.toothNumber,
 					doctorId: treatmentPlanItemsNew.doctorId,

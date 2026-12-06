@@ -292,7 +292,7 @@ describe("Red Team Fixer Surgeon: Dental Lab Warranty, RLS & Idempotency", { con
 		assert.equal(body2.id, body1.id, "Replayed order must return identical order id");
 	});
 
-	test("ДЕФЕКТ 4: handleLabScanDownloadUrl изолирован через withTenantCtx и не использует сырой db", async (t) => {
+	test("ДЕФЕКТ 4: handleLabScanDownloadUrl изолирован через withTenantReadCtx и не использует сырой db", async (t) => {
 		if (!databaseReady) return t.skip("Database is unavailable");
 
 		const nonExistentOrderId = fixtureUuid(NAMESPACE, 88);

@@ -56,10 +56,14 @@ function generateSberPosHmac(params: Record<string, string>, secret: string): st
 function isDbErr(err: unknown): boolean {
 	if (!err) return false;
 	const msg = err instanceof Error ? err.message : String(err);
+	const causeVal =
+		typeof err === "object" && err !== null && "cause" in err
+			? err.cause
+			: undefined;
 	const causeMsg =
-		(err as { cause?: unknown })?.cause instanceof Error
-			? ((err as { cause: Error }).cause.message ?? "")
-			: String((err as { cause?: unknown })?.cause ?? "");
+		causeVal instanceof Error
+			? causeVal.message ?? ""
+			: String(causeVal ?? "");
 	const combined = `${msg} ${causeMsg}`;
 	return (
 		/ECONNREFUSED|ENOTFOUND|EHOSTUNREACH|ETIMEDOUT|getaddrinfo|Connection terminated|Client has encountered a connection error|password authentication failed/i.test(
@@ -302,23 +306,23 @@ describe("2. Sberbank POS Terminal & SberPay QR Webhook Integration Tests", () =
 
 		try {
 			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async () => {
-				await db.insert(organizations).values({
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx.insert(organizations).values({
 					id: ORG_ID,
 					name: "54-FZ & Sber POS Automation Clinic",
 				});
-				await db.insert(patients).values({
+				await tx.insert(patients).values({
 					id: PATIENT_ID,
 					organizationId: ORG_ID,
 					fullName: "Соколов Дмитрий Сергеевич",
 				});
-				await db.insert(visits).values({
+				await tx.insert(visits).values({
 					id: VISIT_ID,
 					organizationId: ORG_ID,
 					patientId: PATIENT_ID,
 					status: "signed",
 				});
-				await db.insert(generatedDocuments).values({
+				await tx.insert(generatedDocuments).values({
 					id: DOC_ID,
 					organizationId: ORG_ID,
 					patientId: PATIENT_ID,
@@ -327,13 +331,12 @@ describe("2. Sberbank POS Terminal & SberPay QR Webhook Integration Tests", () =
 					status: "draft",
 					title: "Акт выполненных работ",
 				});
-				await db.insert(patientInvoices).values({
+				await tx.insert(patientInvoices).values({
 					id: INVOICE_ID,
 					organizationId: ORG_ID,
 					patientId: PATIENT_ID,
 					visitId: VISIT_ID,
-					totalRub: "4500.00",
-					totalAmountRub: 4500,
+					totalPriceKopecks: 450_000,
 					status: "draft",
 				});
 			});
@@ -424,7 +427,7 @@ describe("2. Sberbank POS Terminal & SberPay QR Webhook Integration Tests", () =
 				documentId: DOC_ID,
 				invoiceId: INVOICE_ID,
 				orderId,
-				amountKopecks: BigInt(amountKopecks),
+				amountKopecks,
 				status: "WAITING_FOR_CARD",
 			});
 		});
@@ -539,9 +542,9 @@ describe("2. Sberbank POS Terminal & SberPay QR Webhook Integration Tests", () =
 		assert.ok(queueItem);
 		assert.equal(queueItem.receiptType, "income");
 		assert.equal(queueItem.status, "pending_print");
-		const payloadJson = queueItem.payloadJson as Record<string, unknown>;
-		assert.equal(payloadJson.tag1054_operationType, 1);
-		assert.equal(payloadJson.tag1020_totalRub, "4500.00");
+		assert.ok(queueItem.payloadJson && typeof queueItem.payloadJson === "object");
+		assert.equal(Reflect.get(queueItem.payloadJson, "tag1054_operationType"), 1);
+		assert.equal(Reflect.get(queueItem.payloadJson, "tag1020_totalRub"), "4500.00");
 	});
 
 	test("d. Idempotency & Repeat Callback: Duplicate delivery returns 200 OK already_processed without duplicate payments", async (context) => {
@@ -640,7 +643,7 @@ describe("2. Sberbank POS Terminal & SberPay QR Webhook Integration Tests", () =
 				documentId: DOC_ID,
 				invoiceId: INVOICE_ID,
 				orderId,
-				amountKopecks: BigInt(amountKopecks),
+				amountKopecks,
 				status: "WAITING_FOR_CARD",
 			});
 		});
@@ -685,7 +688,7 @@ describe("2. Sberbank POS Terminal & SberPay QR Webhook Integration Tests", () =
 		assert.ok(queuedReceipt);
 		assert.equal(queuedReceipt.status, "pending_print");
 		assert.equal(queuedReceipt.receiptType, "income");
-		const payload = queuedReceipt.payloadJson as Record<string, unknown>;
-		assert.equal(payload.tag1020_totalRub, "12500.00");
+		assert.ok(queuedReceipt.payloadJson && typeof queuedReceipt.payloadJson === "object");
+		assert.equal(Reflect.get(queuedReceipt.payloadJson, "tag1020_totalRub"), "12500.00");
 	});
 });

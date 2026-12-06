@@ -573,6 +573,14 @@ export function defineStreamRoute<
 				return reply;
 			});
 			try {
+				const principal = await requireVerifiedPrincipal(
+					request,
+					reply,
+					spec.permission,
+					spec.authOptions,
+				);
+				if (!principal) return reply;
+
 				const paramsRes = parseSchemaOrReply(
 					spec.paramsSchema,
 					request.params,
@@ -599,14 +607,6 @@ export function defineStreamRoute<
 					spec.validationErrorMessage,
 				);
 				if (!bodyRes.ok) return reply;
-
-				const principal = await requireVerifiedPrincipal(
-					request,
-					reply,
-					spec.permission,
-					spec.authOptions,
-				);
-				if (!principal) return reply;
 
 				const orgId = principal.organizationId;
 				const result = await runWithStrictUnscopedDbTrap(() =>

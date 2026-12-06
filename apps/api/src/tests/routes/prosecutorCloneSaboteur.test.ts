@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
 import { patientDuplicateDecisions } from "../../db/patientsSchema.js";
 import {
 	appointments,
@@ -96,32 +95,48 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 
 		try {
 			// Предварительная зачистка
-			await withFixtureTenant(ORG_ID, async () => {
-				await db
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx
 					.update(patients)
 					.set({ mergedIntoPatientId: null })
 					.where(eq(patients.organizationId, ORG_ID));
+				await tx.delete(payments).where(eq(payments.organizationId, ORG_ID));
+				await tx.delete(visits).where(eq(visits.organizationId, ORG_ID));
+				await tx.delete(appointments).where(eq(appointments.organizationId, ORG_ID));
+				await tx
+					.delete(patientDuplicateDecisions)
+					.where(eq(patientDuplicateDecisions.organizationId, ORG_ID));
+				await tx.delete(patients).where(eq(patients.organizationId, ORG_ID));
 			});
 			await purgeFixtureOrganizations([ORG_ID]);
 
 			// Базовый посев организации, клиники и доктора
-			await withFixtureTenant(ORG_ID, async () => {
-				await db.insert(organizations).values({
-					id: ORG_ID,
-					name: "Клиника судебной экспертизы и дедупликации (Prosecutor 2)",
-				});
-				await db.insert(clinics).values({
-					id: CLINIC_ID,
-					organizationId: ORG_ID,
-					name: "Главный клинический филиал",
-					timezone: "Europe/Moscow",
-				});
-				await db.insert(users).values({
-					id: DOCTOR_ID,
-					organizationId: ORG_ID,
-					fullName: "Доктор Преображенский Ф.Ф.",
-					role: "doctor",
-				});
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx
+					.insert(organizations)
+					.values({
+						id: ORG_ID,
+						name: "Клиника судебной экспертизы и дедупликации (Prosecutor 2)",
+					})
+					.onConflictDoNothing();
+				await tx
+					.insert(clinics)
+					.values({
+						id: CLINIC_ID,
+						organizationId: ORG_ID,
+						name: "Главный клинический филиал",
+						timezone: "Europe/Moscow",
+					})
+					.onConflictDoNothing();
+				await tx
+					.insert(users)
+					.values({
+						id: DOCTOR_ID,
+						organizationId: ORG_ID,
+						fullName: "Доктор Преображенский Ф.Ф.",
+						role: "doctor",
+					})
+					.onConflictDoNothing();
 			});
 		} catch (error) {
 			if (!isDatabaseUnavailable(error)) throw error;
@@ -132,8 +147,8 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 	after(async () => {
 		if (databaseAvailable) {
 			try {
-				await withFixtureTenant(ORG_ID, async () => {
-					await db
+				await withFixtureTenant(ORG_ID, async (tx) => {
+					await tx
 						.update(patients)
 						.set({ mergedIntoPatientId: null })
 						.where(eq(patients.organizationId, ORG_ID));
@@ -172,8 +187,8 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 		originalPatientId = body.id;
 
 		// Проверка физической записи в PostgreSQL
-		const [patientInDb] = await withFixtureTenant(ORG_ID, async () =>
-			db.select().from(patients).where(eq(patients.id, originalPatientId)),
+		const [patientInDb] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx.select().from(patients).where(eq(patients.id, originalPatientId)),
 		);
 		assert.ok(patientInDb, "Пациент обязан существовать в базе данных");
 		assert.equal(patientInDb.fullName, ORIGINAL_NAME);
@@ -287,8 +302,8 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 		if (!databaseAvailable) return context.skip("База данных недоступна");
 
 		// Засеваем в БД дубль напрямую (имитация унаследованных данных до внедрения шлюза)
-		await withFixtureTenant(ORG_ID, async () => {
-			await db.insert(patients).values({
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(patients).values({
 				id: SEEDED_DUPLICATE_ID,
 				organizationId: ORG_ID,
 				fullName: TYPO_NAME,
@@ -341,8 +356,8 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 
 		// Засеваем на вторичную карту (клон):
 		// 1 приём, 1 визит, 1 платёж
-		await withFixtureTenant(ORG_ID, async () => {
-			await db.insert(appointments).values({
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(appointments).values({
 				id: APPOINTMENT_ID,
 				organizationId: ORG_ID,
 				patientId: SEEDED_DUPLICATE_ID,
@@ -352,7 +367,7 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 				endsAt: new Date("2026-08-10T11:00:00Z"),
 			});
 
-			await db.insert(visits).values({
+			await tx.insert(visits).values({
 				id: VISIT_ID,
 				organizationId: ORG_ID,
 				patientId: SEEDED_DUPLICATE_ID,
@@ -362,27 +377,27 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 				diagnosis: "К04.0 Пульпит начальный",
 			});
 
-			await db.insert(payments).values({
+			await tx.insert(payments).values({
 				id: PAYMENT_ID,
 				organizationId: ORG_ID,
 				patientId: SEEDED_DUPLICATE_ID,
 				visitId: VISIT_ID,
-				amountRub: 8500,
+				amountKopecks: 850_000,
 				status: "paid",
 			});
 		});
 
 		// Проверяем, что данные привязаны к клону
-		const [visitBefore] = await withFixtureTenant(ORG_ID, async () =>
-			db.select().from(visits).where(eq(visits.id, VISIT_ID)),
+		const [visitBefore] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx.select().from(visits).where(eq(visits.id, VISIT_ID)),
 		);
 		assert.equal(visitBefore?.patientId, SEEDED_DUPLICATE_ID);
 
-		const [paymentBefore] = await withFixtureTenant(ORG_ID, async () =>
-			db.select().from(payments).where(eq(payments.id, PAYMENT_ID)),
+		const [paymentBefore] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx.select().from(payments).where(eq(payments.id, PAYMENT_ID)),
 		);
 		assert.equal(paymentBefore?.patientId, SEEDED_DUPLICATE_ID);
-		assert.equal(paymentBefore?.amountRub, 8500);
+		assert.equal(paymentBefore?.amountKopecks, 850_000);
 	});
 
 	test("ШАГ 7 [СЛИЯНИЕ]: Выполнение POST /api/patients/duplicates/merge и инспекция БД", async (context) => {
@@ -412,8 +427,8 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 		// =========================================================================
 
 		// 1. Вторичная карта НЕ ДОЛЖНА удаляться из БД физически!
-		const [secondaryCardInDb] = await withFixtureTenant(ORG_ID, async () =>
-			db.select().from(patients).where(eq(patients.id, SEEDED_DUPLICATE_ID)),
+		const [secondaryCardInDb] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx.select().from(patients).where(eq(patients.id, SEEDED_DUPLICATE_ID)),
 		);
 		assert.ok(
 			secondaryCardInDb,
@@ -435,8 +450,8 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 		);
 
 		// 2. Визиты должны быть перенесены на первичную карту
-		const [transferredVisit] = await withFixtureTenant(ORG_ID, async () =>
-			db.select().from(visits).where(eq(visits.id, VISIT_ID)),
+		const [transferredVisit] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx.select().from(visits).where(eq(visits.id, VISIT_ID)),
 		);
 		assert.equal(
 			transferredVisit?.patientId,
@@ -445,8 +460,8 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 		);
 
 		// 3. Платежи должны быть перенесены на первичную карту
-		const [transferredPayment] = await withFixtureTenant(ORG_ID, async () =>
-			db.select().from(payments).where(eq(payments.id, PAYMENT_ID)),
+		const [transferredPayment] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx.select().from(payments).where(eq(payments.id, PAYMENT_ID)),
 		);
 		assert.equal(
 			transferredPayment?.patientId,
@@ -457,8 +472,8 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 		// 4. Приёмы должны быть перенесены на первичную карту
 		const [transferredAppointment] = await withFixtureTenant(
 			ORG_ID,
-			async () =>
-				db
+			async (tx) =>
+				tx
 					.select()
 					.from(appointments)
 					.where(eq(appointments.id, APPOINTMENT_ID)),
@@ -470,8 +485,8 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 		);
 
 		// 5. У вторичной карты не должно остаться никаких привязанных сущностей
-		const leftoverVisits = await withFixtureTenant(ORG_ID, async () =>
-			db.select().from(visits).where(eq(visits.patientId, SEEDED_DUPLICATE_ID)),
+		const leftoverVisits = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx.select().from(visits).where(eq(visits.patientId, SEEDED_DUPLICATE_ID)),
 		);
 		assert.equal(
 			leftoverVisits.length,
@@ -479,8 +494,8 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 			`У дубля остались привязаны ${leftoverVisits.length} визитов!`,
 		);
 
-		const leftoverPayments = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const leftoverPayments = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select()
 				.from(payments)
 				.where(eq(payments.patientId, SEEDED_DUPLICATE_ID)),
@@ -492,8 +507,8 @@ describe("PROSECUTOR 2: АТАКА НА РЕГИСТРАЦИЮ И ДЕДУПЛИ
 		);
 
 		// 6. Проверка записи в журнале решений дедупликации (patient_duplicate_decisions)
-		const [decisionRecord] = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const [decisionRecord] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select()
 				.from(patientDuplicateDecisions)
 				.where(

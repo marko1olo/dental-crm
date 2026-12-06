@@ -402,7 +402,7 @@ export function registerVisitConsumablesRoutes(app: FastifyInstance) {
 		method: "POST",
 		path: "/api/visits/:visitId/consumables",
 		permission: "clinical.write",
-		idempotency: "optional_header",
+		idempotency: "domain_managed",
 		authOptions: VISIT_CONSUMABLES_AUTH_OPTIONS,
 		handler: async ({ principal, organizationId, tx, req, reply }) =>
 			handlePostVisitConsumables(principal, organizationId, tx, req, reply),

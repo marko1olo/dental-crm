@@ -131,8 +131,8 @@ describe("Prosecutor 3: Price Freeze Tokens & Discount Modes Statutory Audit", {
 				code: "A16.07.002.001",
 				title: "Световая пломба Filtek",
 				category: "therapy",
-				basePriceRub: 8000,
-				priceRub: 8000,
+				basePriceKopecks: 800_000,
+				priceKopecks: 800_000,
 				isActive: true,
 			});
 			await db.insert(serviceCatalogItems).values({
@@ -141,8 +141,8 @@ describe("Prosecutor 3: Price Freeze Tokens & Discount Modes Statutory Audit", {
 				code: "A16.07.004.001",
 				title: "Коронка диоксид циркония",
 				category: "prosthetics",
-				basePriceRub: 25000,
-				priceRub: 25000,
+				basePriceKopecks: 2_500_000,
+				priceKopecks: 2_500_000,
 				isActive: true,
 			});
 		});
@@ -172,7 +172,7 @@ describe("Prosecutor 3: Price Freeze Tokens & Discount Modes Statutory Audit", {
 				status: "Approved",
 				approvedAt: new Date(),
 				totalPrice: "33000.00",
-				totalPriceRub: "33000.00",
+				totalPriceKopecks: 3_300_000,
 				discountMode: "plan_fixed",
 				version: 1,
 			});
@@ -258,8 +258,8 @@ describe("Prosecutor 3: Price Freeze Tokens & Discount Modes Statutory Audit", {
 			await db
 				.update(serviceCatalogItems)
 				.set({
-					basePriceRub: 12000,
-					priceRub: 12000,
+					basePriceKopecks: 1_200_000,
+					priceKopecks: 1_200_000,
 				})
 				.where(eq(serviceCatalogItems.id, SERVICE_FILLING_ID));
 		});
@@ -358,7 +358,7 @@ describe("Prosecutor 3: Price Freeze Tokens & Discount Modes Statutory Audit", {
 				status: "Approved",
 				approvedAt: new Date(),
 				totalPrice: "25000.00",
-				totalPriceRub: "25000.00",
+				totalPriceKopecks: 2_500_000,
 				discountMode: "plan_fixed",
 				version: 1,
 			});
@@ -468,7 +468,7 @@ describe("Prosecutor 3: Price Freeze Tokens & Discount Modes Statutory Audit", {
 				status: "Approved",
 				approvedAt: new Date(),
 				totalPrice: "50000.00",
-				totalPriceRub: "50000.00",
+				totalPriceKopecks: 5_000_000,
 				discountMode: "on_selection",
 				planDiscountPercent: 15,
 				version: 1,
@@ -537,9 +537,9 @@ describe("Prosecutor 3: Price Freeze Tokens & Discount Modes Statutory Audit", {
 
 		assert.ok(dbItem);
 		assert.equal(dbItem.quantity, "3");
-		assert.equal(Number(dbItem.unitPriceRub), 8000);
-		assert.equal(Number(dbItem.discountRub), 3600);
-		assert.equal(Number(dbItem.priceRub), 20400);
+		assert.equal(dbItem.unitPriceKopecks, 800_000);
+		assert.equal(dbItem.discountKopecks, 360_000);
+		assert.equal(dbItem.priceKopecks, 2_040_000);
 
 		console.log(`[AUDIT 1.5 PROOF] Мульти-количество quantity=3 проверено: Gross = 24 000 ₽, Discount 15% = 3 600 ₽ (от стоимости строки), Net = 20 400 ₽!`);
 	});
@@ -561,7 +561,7 @@ describe("Prosecutor 3: Price Freeze Tokens & Discount Modes Statutory Audit", {
 				status: "Approved",
 				approvedAt: new Date(),
 				totalPrice: "50000.00",
-				totalPriceRub: "50000.00",
+				totalPriceKopecks: 5_000_000,
 				discountMode: "plan_fixed",
 				planDiscountPercent: 10,
 				version: 1,
@@ -642,9 +642,9 @@ describe("Prosecutor 3: Price Freeze Tokens & Discount Modes Statutory Audit", {
 
 		assert.ok(dbItem);
 		assert.equal(dbItem.quantity, "2");
-		assert.equal(Number(dbItem.unitPriceRub), 25000);
-		assert.equal(Number(dbItem.discountRub), 5000);
-		assert.equal(Number(dbItem.priceRub), 45000);
+		assert.equal(dbItem.unitPriceKopecks, 2_500_000);
+		assert.equal(dbItem.discountKopecks, 500_000);
+		assert.equal(dbItem.priceKopecks, 4_500_000);
 
 		console.log(`[AUDIT 1.6 PROOF] plan_fixed multi-quantity проверено: Gross = 50 000 ₽, Discount = 5 000 ₽ (2 x 2 500 ₽), Net = 45 000 ₽!`);
 	});
@@ -666,7 +666,7 @@ describe("Prosecutor 3: Price Freeze Tokens & Discount Modes Statutory Audit", {
 				status: "Approved",
 				approvedAt: new Date(),
 				totalPrice: "8000.00",
-				totalPriceRub: "8000.00",
+				totalPriceKopecks: 800_000,
 				discountMode: "none",
 				version: 1,
 			});

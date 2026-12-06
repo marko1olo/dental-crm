@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, test } from "node:test";
 import Fastify, { type FastifyInstance } from "fastify";
 import { eq } from "drizzle-orm";
-import { db, pool, tenantAlsStorage } from "../../db/client.js";
+import { pool, tenantAlsStorage } from "../../db/client.js";
 import { clinics, organizations, patients, payments, users } from "../../db/schema.js";
 import { registerAnalyticsRoutes } from "../../routes/analytics/index.js";
 import { registerBillingRoutes } from "../../routes/billingRoutes/index.js";
@@ -16,6 +16,7 @@ import { registerTelegramRoutes } from "../../routes/telegram/index.js";
 import { resetAuthSecretCacheForTests } from "../../security/authSecret.js";
 import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../../security/identity.js";
 import { registerLifecycleHooks } from "../../serverModules/lifecycleHooks.js";
+import { ensureSpeechTranscriptionChunksRestored } from "../../speech/storage.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
@@ -71,8 +72,8 @@ describe("Wave 6-ApiRoutes-1.3: Live PG18 READ ONLY, FORCE RLS & Zero-Held-TX I/
 		try {
 			await purgeFixtureOrganizations([ORG_A, ORG_B]);
 
-			await withFixtureTenant(ORG_A, async () => {
-				await db
+			await withFixtureTenant(ORG_A, async (tx) => {
+				await tx
 					.insert(organizations)
 					.values({
 						id: ORG_A,
@@ -80,7 +81,7 @@ describe("Wave 6-ApiRoutes-1.3: Live PG18 READ ONLY, FORCE RLS & Zero-Held-TX I/
 						clinicMode: "solo_doctor",
 					})
 					.onConflictDoNothing();
-				await db
+				await tx
 					.insert(clinics)
 					.values({
 						id: CLINIC_A,
@@ -89,7 +90,7 @@ describe("Wave 6-ApiRoutes-1.3: Live PG18 READ ONLY, FORCE RLS & Zero-Held-TX I/
 						timezone: "Europe/Moscow",
 					})
 					.onConflictDoNothing();
-				await db
+				await tx
 					.insert(users)
 					.values({
 						id: USER_A,
@@ -104,7 +105,7 @@ describe("Wave 6-ApiRoutes-1.3: Live PG18 READ ONLY, FORCE RLS & Zero-Held-TX I/
 						target: users.id,
 						set: { currentSessionId: ACTIVE_SESSION_A, isActive: true },
 					});
-				await db
+				await tx
 					.insert(patients)
 					.values({
 						id: PATIENT_A,
@@ -113,26 +114,25 @@ describe("Wave 6-ApiRoutes-1.3: Live PG18 READ ONLY, FORCE RLS & Zero-Held-TX I/
 						phone: "+79990001101",
 					})
 					.onConflictDoNothing();
-				await db
+				await tx
 					.insert(payments)
 					.values({
 						id: PAYMENT_A,
 						organizationId: ORG_A,
 						patientId: PATIENT_A,
-						amountRub: 1250,
-						amountKopecks: 125_000n,
+						amountKopecks: 125_000,
 						method: "card",
 						status: "paid",
 						paidAt: new Date(),
 					})
 					.onConflictDoUpdate({
 						target: payments.id,
-						set: { amountRub: 1250, amountKopecks: 125_000n, status: "paid" },
+						set: { amountKopecks: 125_000, status: "paid" },
 					});
 			});
 
-			await withFixtureTenant(ORG_B, async () => {
-				await db
+			await withFixtureTenant(ORG_B, async (tx) => {
+				await tx
 					.insert(organizations)
 					.values({
 						id: ORG_B,
@@ -140,7 +140,7 @@ describe("Wave 6-ApiRoutes-1.3: Live PG18 READ ONLY, FORCE RLS & Zero-Held-TX I/
 						clinicMode: "solo_doctor",
 					})
 					.onConflictDoNothing();
-				await db
+				await tx
 					.insert(clinics)
 					.values({
 						id: CLINIC_B,
@@ -149,7 +149,7 @@ describe("Wave 6-ApiRoutes-1.3: Live PG18 READ ONLY, FORCE RLS & Zero-Held-TX I/
 						timezone: "Europe/Moscow",
 					})
 					.onConflictDoNothing();
-				await db
+				await tx
 					.insert(users)
 					.values({
 						id: USER_B,
@@ -164,7 +164,7 @@ describe("Wave 6-ApiRoutes-1.3: Live PG18 READ ONLY, FORCE RLS & Zero-Held-TX I/
 						target: users.id,
 						set: { currentSessionId: ACTIVE_SESSION_B, isActive: true },
 					});
-				await db
+				await tx
 					.insert(patients)
 					.values({
 						id: PATIENT_B,
@@ -173,21 +173,20 @@ describe("Wave 6-ApiRoutes-1.3: Live PG18 READ ONLY, FORCE RLS & Zero-Held-TX I/
 						phone: "+79990002202",
 					})
 					.onConflictDoNothing();
-				await db
+				await tx
 					.insert(payments)
 					.values({
 						id: PAYMENT_B,
 						organizationId: ORG_B,
 						patientId: PATIENT_B,
-						amountRub: 987,
-						amountKopecks: 98_700n,
+						amountKopecks: 98_700,
 						method: "cash",
 						status: "paid",
 						paidAt: new Date(),
 					})
 					.onConflictDoUpdate({
 						target: payments.id,
-						set: { amountRub: 987, amountKopecks: 98_700n, status: "paid" },
+						set: { amountKopecks: 98_700, status: "paid" },
 					});
 			});
 		} catch (error) {
@@ -253,6 +252,7 @@ describe("Wave 6-ApiRoutes-1.3: Live PG18 READ ONLY, FORCE RLS & Zero-Held-TX I/
 		await registerAnalyticsRoutes(app);
 		await registerReportRoutes(app);
 		await app.ready();
+		await ensureSpeechTranscriptionChunksRestored();
 	});
 
 	after(async () => {

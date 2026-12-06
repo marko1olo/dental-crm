@@ -140,10 +140,10 @@ test("RED-TEAM INQUISITION: Multi-Tenancy & Database Cross-Tenant Isolation Gate
 					organizationId: ORG_A_ID,
 					patientId: PATIENT_A_ID,
 					contractNumber: "РАСС-АЛЬФА-001",
-					totalAmountRub: 50000,
-					downPaymentRub: 0,
+					totalAmountKopecks: 5_000_000,
+					downPaymentKopecks: 0,
 					monthsCount: 2,
-					remainingAmountRub: 50000,
+					remainingAmountKopecks: 5_000_000,
 					status: "active",
 					signedAt: new Date(),
 				});
@@ -153,7 +153,7 @@ test("RED-TEAM INQUISITION: Multi-Tenancy & Database Cross-Tenant Isolation Gate
 					organizationId: ORG_A_ID,
 					contractId: CONTRACT_A_ID,
 					trancheNumber: 1,
-					amountRub: 25000,
+					amountKopecks: 2_500_000,
 					dueDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
 					status: "pending",
 				});

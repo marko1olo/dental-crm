@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
 import {
 	idempotencyKeys,
 	inventoryItems,
@@ -111,8 +110,8 @@ describe("RED TEAM FIXER: GUIDED SURGERY, IMPLANT PASSPORT & IDEMPOTENCY VERIFIC
 				sku: "TS3S4010S",
 				category: "implant_screw",
 				stockQuantity: "5.000",
-				pricePerUnitKopecks: 1450000n,
-				unitCostKopecks: 1450000n,
+				pricePerUnitKopecks: 1_450_000,
+				unitCostKopecks: 1_450_000,
 				lotNumber: "LOT-OSS-2026-99",
 				expirationDate: "2029-12-31",
 				unit: "шт",
@@ -190,11 +189,13 @@ describe("RED TEAM FIXER: GUIDED SURGERY, IMPLANT PASSPORT & IDEMPOTENCY VERIFIC
 		assert.ok(installationId, "Идентификатор установки должен быть возвращен");
 
 		// Проверяем прямое физическое состояние таблицы в PostgreSQL 18
-		const [rawRow] = await db
-			.select()
-			.from(patientImplantInstallations)
-			.where(eq(patientImplantInstallations.id, installationId))
-			.limit(1);
+		const [rawRow] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(patientImplantInstallations)
+				.where(eq(patientImplantInstallations.id, installationId))
+				.limit(1),
+		);
 
 		assert.ok(rawRow, "Запись установки должна присутствовать в БД");
 		assert.equal(rawRow.catalogArticle, "TS3S4010S", "Физическая колонка catalogArticle должна содержать артикул");
@@ -278,16 +279,18 @@ describe("RED TEAM FIXER: GUIDED SURGERY, IMPLANT PASSPORT & IDEMPOTENCY VERIFIC
 		assert.equal(replayRes.headers["x-idempotency-replayed"], "true", "Запрос должен быть распознан как повторный");
 
 		// Проверяем, что в базе по-прежнему ровно 1 запись для зуба 46 у данного пациента
-		const countRows = await db
-			.select()
-			.from(patientImplantInstallations)
-			.where(
-				and(
-					eq(patientImplantInstallations.organizationId, ORG_ID),
-					eq(patientImplantInstallations.patientId, PATIENT_ID),
-					eq(patientImplantInstallations.toothNumberFdi, 46),
+		const countRows = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(patientImplantInstallations)
+				.where(
+					and(
+						eq(patientImplantInstallations.organizationId, ORG_ID),
+						eq(patientImplantInstallations.patientId, PATIENT_ID),
+						eq(patientImplantInstallations.toothNumberFdi, 46),
+					),
 				),
-			);
+		);
 
 		assert.equal(countRows.length, 1, "В базе должна остаться ровно 1 запись об установке, дубликат исключен");
 	});
@@ -296,31 +299,35 @@ describe("RED TEAM FIXER: GUIDED SURGERY, IMPLANT PASSPORT & IDEMPOTENCY VERIFIC
 		if (!dbAvailable) return t.skip();
 
 		// Находим установку из предыдущего шага
-		const [installation] = await db
-			.select()
-			.from(patientImplantInstallations)
-			.where(
-				and(
-					eq(patientImplantInstallations.organizationId, ORG_ID),
-					eq(patientImplantInstallations.patientId, PATIENT_ID),
-				),
-			)
-			.limit(1);
+		const [installation] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(patientImplantInstallations)
+				.where(
+					and(
+						eq(patientImplantInstallations.organizationId, ORG_ID),
+						eq(patientImplantInstallations.patientId, PATIENT_ID),
+					),
+				)
+				.limit(1),
+		);
 
 		assert.ok(installation, "Установка имплантата должна существовать");
 
 		// Проверяем, что сертификат гарантии УЖЕ создан в БД (в момент установки, а не при GET)
 		const canonicalPassportId = `IMP-PASSPORT-${installation.toothNumberFdi}-${installation.id.slice(0, 8).toUpperCase()}`;
-		const [certBeforeGet] = await db
-			.select()
-			.from(warrantyCertificates)
-			.where(
-				and(
-					eq(warrantyCertificates.certificateNumber, canonicalPassportId),
-					eq(warrantyCertificates.organizationId, ORG_ID),
-				),
-			)
-			.limit(1);
+		const [certBeforeGet] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(warrantyCertificates)
+				.where(
+					and(
+						eq(warrantyCertificates.certificateNumber, canonicalPassportId),
+						eq(warrantyCertificates.organizationId, ORG_ID),
+					),
+				)
+				.limit(1),
+		);
 
 		assert.ok(certBeforeGet, "Гарантийный сертификат должен быть создан в момент регистрации установки имплантата");
 		assert.equal(certBeforeGet.status, "active");
@@ -350,16 +357,18 @@ describe("RED TEAM FIXER: GUIDED SURGERY, IMPLANT PASSPORT & IDEMPOTENCY VERIFIC
 	it("4. Контроль стабильности ISQ: запрет ложного хардкода 70 и точный расчет среднего", async (t) => {
 		if (!dbAvailable) return t.skip();
 
-		const [installation] = await db
-			.select()
-			.from(patientImplantInstallations)
-			.where(
-				and(
-					eq(patientImplantInstallations.organizationId, ORG_ID),
-					eq(patientImplantInstallations.patientId, PATIENT_ID),
-				),
-			)
-			.limit(1);
+		const [installation] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(patientImplantInstallations)
+				.where(
+					and(
+						eq(patientImplantInstallations.organizationId, ORG_ID),
+						eq(patientImplantInstallations.patientId, PATIENT_ID),
+					),
+				)
+				.limit(1),
+		);
 
 		assert.ok(installation, "Установка имплантата должна существовать");
 

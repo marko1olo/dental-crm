@@ -20,7 +20,7 @@
  */
 
 import assert from "node:assert/strict";
-import { afterEach, beforeEach, describe, mock, test } from "node:test";
+import { afterEach, beforeEach, describe, test } from "node:test";
 import {
 	computePayloadHash,
 	createCompositeIdempotencyKey,
@@ -59,21 +59,50 @@ describe("Sync Gateway Routes (/api/sync) — Access Guard & Validation", () => 
 	afterEach(async () => {
 		await app.close();
 		delete process.env.DENTE_CLINICAL_ADMIN_SECRET;
-		mock.restoreAll();
 	});
 
-	test("1. Guard: POST /api/sync/gateway rejects unauthorized requests without token", async () => {
+	test("1. Guard: POST /api/sync/gateway rejects unauthorized requests without token (401 AuthRequired)", async () => {
 		const res = await app.inject({
 			method: "POST",
 			url: "/api/sync/gateway",
 			payload: {},
 		});
-		assert.strictEqual(res.statusCode, 403);
-		assert.strictEqual(res.json().error, "ClinicalAdminSecretRequired");
+		assert.strictEqual(res.statusCode, 401);
+		assert.strictEqual(res.json().error, "AuthRequired");
+
+		const unverifiedRes = await app.inject({
+			method: "POST",
+			url: "/api/sync/gateway",
+			headers: {
+				"x-organization-id": orgId,
+			},
+			payload: {},
+		});
+		assert.strictEqual(unverifiedRes.statusCode, 401);
+		assert.strictEqual(unverifiedRes.json().error, "AuthRequired");
 	});
 
-	test("2. Guard: POST /api/sync/push rejects request without secret", async () => {
-		const res = await app.inject({
+	test("2. Guard: POST /api/sync/push enforces routeFactories auth perimeter and validates body with clinic token", async () => {
+		const noAuthRes = await app.inject({
+			method: "POST",
+			url: "/api/sync/push",
+			payload: {},
+		});
+		assert.strictEqual(noAuthRes.statusCode, 401);
+		assert.strictEqual(noAuthRes.json().error, "AuthRequired");
+
+		const adminSecretOnlyRes = await app.inject({
+			method: "POST",
+			url: "/api/sync/push",
+			headers: {
+				"x-dente-admin-secret": adminSecret,
+			},
+			payload: {},
+		});
+		assert.strictEqual(adminSecretOnlyRes.statusCode, 403);
+		assert.strictEqual(adminSecretOnlyRes.json().error, "OrgRequired");
+
+		const clinicTokenRes = await app.inject({
 			method: "POST",
 			url: "/api/sync/push",
 			headers: {
@@ -84,17 +113,27 @@ describe("Sync Gateway Routes (/api/sync) — Access Guard & Validation", () => 
 			},
 			payload: {},
 		});
-		assert.strictEqual(res.statusCode, 403);
-		assert.strictEqual(res.json().error, "ClinicalAdminSecretRequired");
+		assert.strictEqual(clinicTokenRes.statusCode, 400);
+		assert.strictEqual(clinicTokenRes.json().error, "SyncBatchValidationError");
 	});
 
-	test("3. Guard: GET /api/sync/pull rejects request without read access", async () => {
+	test("3. Guard: GET /api/sync/pull rejects request without read access (401 AuthRequired)", async () => {
 		const res = await app.inject({
 			method: "GET",
 			url: "/api/sync/pull",
 		});
-		assert.strictEqual(res.statusCode, 403);
-		assert.strictEqual(res.json().error, "ClinicalReadSecretRequired");
+		assert.strictEqual(res.statusCode, 401);
+		assert.strictEqual(res.json().error, "AuthRequired");
+
+		const invalidTokenRes = await app.inject({
+			method: "GET",
+			url: "/api/sync/pull",
+			headers: {
+				"x-dente-clinic-token": "invalid.jwt.token",
+			},
+		});
+		assert.strictEqual(invalidTokenRes.statusCode, 401);
+		assert.strictEqual(invalidTokenRes.json().error, "AuthRequired");
 	});
 
 	test("4. Schema Validation: rejects malformed push batch with 400 and SyncBatchValidationError", async () => {

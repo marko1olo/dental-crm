@@ -4,7 +4,6 @@ import { after, before, describe, test } from "node:test";
 import { eq } from "drizzle-orm";
 import Fastify, { type FastifyInstance } from "fastify";
 import { requireAuthTokenSecret } from "../../accessGuard.js";
-import { db } from "../../db/client.js";
 import {
 	appointments,
 	organizations,
@@ -77,13 +76,13 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 			await purgeFixtureOrganizations([ORG_A, ORG_B]);
 
 			// Seed Clinic A
-			await withFixtureTenant(ORG_A, async () => {
-				await db.insert(organizations).values({
+			await withFixtureTenant(ORG_A, async (tx) => {
+				await tx.insert(organizations).values({
 					id: ORG_A,
 					name: "Клиника А (Премиум)",
 				});
 
-				await db.insert(users).values({
+				await tx.insert(users).values({
 					id: DOCTOR_A,
 					organizationId: ORG_A,
 					fullName: "Доктор Смирнов Алексей Петрович",
@@ -92,7 +91,7 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 					isActive: true,
 				});
 
-				await db.insert(patients).values({
+				await tx.insert(patients).values({
 					id: PATIENT_A,
 					organizationId: ORG_A,
 					fullName: "Иванов Иван Иванович (Клиника А)",
@@ -106,18 +105,18 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 					}),
 				});
 
-				await db.insert(treatmentPlans).values({
+				await tx.insert(treatmentPlans).values({
 					id: PLAN_A,
 					organizationId: ORG_A,
 					patientId: PATIENT_A,
 					name: "План лечения Клиники А",
 					title: "Имплантация и ортопедия",
 					status: "Active",
-					totalPriceRub: "150000.00",
+					totalPriceKopecks: 15_000_000,
 					totalPrice: "150000.00",
 				});
 
-				await db.insert(treatmentPlanItemsNew).values({
+				await tx.insert(treatmentPlanItemsNew).values({
 					id: ITEM_A,
 					organizationId: ORG_A,
 					planId: PLAN_A,
@@ -133,13 +132,13 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 			});
 
 			// Seed Clinic B with patient sharing the SAME phone
-			await withFixtureTenant(ORG_B, async () => {
-				await db.insert(organizations).values({
+			await withFixtureTenant(ORG_B, async (tx) => {
+				await tx.insert(organizations).values({
 					id: ORG_B,
 					name: "Клиника Б (Эконом)",
 				});
 
-				await db.insert(patients).values({
+				await tx.insert(patients).values({
 					id: PATIENT_B,
 					organizationId: ORG_B,
 					fullName: "Иванов Иван Иванович (Клиника Б)",
@@ -147,14 +146,14 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 					notes: "Внутренний комментарий клиники Б",
 				});
 
-				await db.insert(treatmentPlans).values({
+				await tx.insert(treatmentPlans).values({
 					id: PLAN_B,
 					organizationId: ORG_B,
 					patientId: PATIENT_B,
 					name: "План лечения Клиники Б",
 					title: "Терапевтическая санация",
 					status: "Active",
-					totalPriceRub: "25000.00",
+					totalPriceKopecks: 2_500_000,
 					totalPrice: "25000.00",
 				});
 			});
@@ -189,8 +188,8 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 		assert.equal(sendOtpBodyA.status, "accepted");
 
 		// Verify OTP record was created in tenant A context
-		const otpRows = await withFixtureTenant(ORG_A, async () =>
-			db
+		const otpRows = await withFixtureTenant(ORG_A, async (tx) =>
+			tx
 				.select()
 				.from(portalOtpCodes)
 				.where(eq(portalOtpCodes.organizationId, ORG_A)),
@@ -327,8 +326,8 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 		);
 
 		// Check database persistence
-		const consentInDb = await withFixtureTenant(ORG_A, async () =>
-			db
+		const consentInDb = await withFixtureTenant(ORG_A, async (tx) =>
+			tx
 				.select()
 				.from(patientConsents)
 				.where(
@@ -427,8 +426,8 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 		}
 
 		// Count OTP records in DB
-		const beforeCount = await withFixtureTenant(ORG_A, async () => {
-			const rows = await db
+		const beforeCount = await withFixtureTenant(ORG_A, async (tx) => {
+			const rows = await tx
 				.select()
 				.from(portalOtpCodes)
 				.where(eq(portalOtpCodes.organizationId, ORG_A));
@@ -444,8 +443,8 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 		});
 		assert.equal(fourthRes.statusCode, 202);
 
-		const afterCount = await withFixtureTenant(ORG_A, async () => {
-			const rows = await db
+		const afterCount = await withFixtureTenant(ORG_A, async (tx) => {
+			const rows = await tx
 				.select()
 				.from(portalOtpCodes)
 				.where(eq(portalOtpCodes.organizationId, ORG_A));
@@ -585,8 +584,8 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 		assert.equal(cardioAlert.severity, "warning");
 
 		// Verify database sync into patientDrugAllergies table
-		const savedAllergies = await withFixtureTenant(ORG_A, async () =>
-			db
+		const savedAllergies = await withFixtureTenant(ORG_A, async (tx) =>
+			tx
 				.select()
 				.from(patientDrugAllergies)
 				.where(eq(patientDrugAllergies.patientId, PATIENT_A)),
@@ -687,15 +686,20 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 		);
 
 		// 7. Verify persistent revocation audit in patient administrativeProfile
-		const patientInDb = await withFixtureTenant(ORG_A, async () => {
-			const rows = await db
+		const patientInDb = await withFixtureTenant(ORG_A, async (tx) => {
+			const rows = await tx
 				.select({ administrativeProfile: patients.administrativeProfile })
 				.from(patients)
 				.where(eq(patients.id, PATIENT_A));
 			return rows[0];
 		});
-		const profile = patientInDb?.administrativeProfile as Record<string, unknown> | null;
-		assert.ok(profile?.portalSessionRevokedAt, "Patient record must persist portalSessionRevokedAt timestamp");
+		const profileObj = patientInDb?.administrativeProfile;
+		assert.ok(
+			typeof profileObj === "object" &&
+				profileObj !== null &&
+				Reflect.get(profileObj, "portalSessionRevokedAt"),
+			"Patient record must persist portalSessionRevokedAt timestamp",
+		);
 
 		// 8. Re-attempting logout with already revoked token must return 401
 		const reLogoutRes = await app.inject({
@@ -711,8 +715,8 @@ describe("Patient Portal Security, Multi-Tenant Isolation & 152-FZ Audit", () =>
 
 		// Reset revocation for patient A to allow authenticated booking check
 		resetPortalRevokedTokensForTesting();
-		await withFixtureTenant(ORG_A, async () => {
-			await db.update(patients).set({ administrativeProfile: null }).where(eq(patients.id, PATIENT_A));
+		await withFixtureTenant(ORG_A, async (tx) => {
+			await tx.update(patients).set({ administrativeProfile: null }).where(eq(patients.id, PATIENT_A));
 		});
 
 		const freshToken = signToken(

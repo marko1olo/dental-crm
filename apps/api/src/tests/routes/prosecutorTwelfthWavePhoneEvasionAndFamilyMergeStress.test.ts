@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { and, eq } from "drizzle-orm";
 import { patientAdministrativeProfileSchema } from "@dental/shared";
-import { db } from "../../db/client.js";
 import {
 	familyGroups,
 	organizations,
@@ -229,48 +228,57 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (PHONE EVASION, FAMILY
 
 			// Рефералы:
 			// 1. Самореферальная петля обхода (А пригласил Б для получения бонуса)
-			await tx.insert(patientReferrals).values({
-				organizationId: ORG_ID,
-				campaignId: CAMPAIGN_ID,
-				referrerPatientId: PATIENT_A_ID,
-				refereePatientId: PATIENT_B_ID,
-				status: "registered",
-			});
+			await tx
+				.insert(patientReferrals)
+				.values({
+					organizationId: ORG_ID,
+					campaignId: CAMPAIGN_ID,
+					referrerPatientId: PATIENT_A_ID,
+					refereePatientId: PATIENT_B_ID,
+					status: "registered",
+				})
+				.onConflictDoNothing();
 
 			// 2. Легитимный друг, приглашенный через карточку Б
-			await tx.insert(patientReferrals).values({
-				organizationId: ORG_ID,
-				campaignId: CAMPAIGN_ID,
-				referrerPatientId: PATIENT_B_ID,
-				refereePatientId: PATIENT_FRIEND_ID,
-				status: "registered",
-			});
+			await tx
+				.insert(patientReferrals)
+				.values({
+					organizationId: ORG_ID,
+					campaignId: CAMPAIGN_ID,
+					referrerPatientId: PATIENT_B_ID,
+					refereePatientId: PATIENT_FRIEND_ID,
+					status: "registered",
+				})
+				.onConflictDoNothing();
 
 			// Планы лечения
-			await tx.insert(treatmentPlans).values([
-				{
-					id: PLAN_A_ID,
-					organizationId: ORG_ID,
-					patientId: PATIENT_A_ID,
-					doctorId: DOCTOR_ID,
-					name: "Имплантация Nobel 16, 15",
-					title: "Имплантация Nobel 16, 15",
-					status: "Draft",
-					totalPriceRub: "120000.00",
-					totalPrice: "120000.00",
-				},
-				{
-					id: PLAN_B_ID,
-					organizationId: ORG_ID,
-					patientId: PATIENT_B_ID,
-					doctorId: DOCTOR_ID,
-					name: "Ортодонтическое лечение элайнерами",
-					title: "Ортодонтическое лечение элайнерами",
-					status: "Draft",
-					totalPriceRub: "250000.00",
-					totalPrice: "250000.00",
-				},
-			]);
+			await tx
+				.insert(treatmentPlans)
+				.values([
+					{
+						id: PLAN_A_ID,
+						organizationId: ORG_ID,
+						patientId: PATIENT_A_ID,
+						doctorId: DOCTOR_ID,
+						name: "Имплантация Nobel 16, 15",
+						title: "Имплантация Nobel 16, 15",
+						status: "Draft",
+						totalPriceKopecks: 12_000_000,
+						totalPrice: "120000.00",
+					},
+					{
+						id: PLAN_B_ID,
+						organizationId: ORG_ID,
+						patientId: PATIENT_B_ID,
+						doctorId: DOCTOR_ID,
+						name: "Ортодонтическое лечение элайнерами",
+						title: "Ортодонтическое лечение элайнерами",
+						status: "Draft",
+						totalPriceKopecks: 25_000_000,
+						totalPrice: "250000.00",
+					},
+				])
+				.onConflictDoNothing();
 		});
 	});
 
@@ -365,26 +373,32 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (PHONE EVASION, FAMILY
 		assert.equal(mergeRes.ok, true, "Слияние должно выполниться успешно");
 
 		// 1. Проверяем баланс семейного кошелька группы А: 5000.00 + 3500.50 = 8500.50 ₽
-		const [familyA] = await db
-			.select()
-			.from(familyGroups)
-			.where(and(eq(familyGroups.id, FAMILY_A_ID), eq(familyGroups.organizationId, ORG_ID)));
+		const [familyA] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(familyGroups)
+				.where(and(eq(familyGroups.id, FAMILY_A_ID), eq(familyGroups.organizationId, ORG_ID))),
+		);
 		assert.ok(familyA);
 		assert.equal(Number(familyA.balance).toFixed(2), "8500.50", "Семейный кошелек должен объединиться до копейки");
 
 		// 2. Баланс поглощенной группы Б должен быть обнулен
-		const [familyB] = await db
-			.select()
-			.from(familyGroups)
-			.where(and(eq(familyGroups.id, FAMILY_B_ID), eq(familyGroups.organizationId, ORG_ID)));
+		const [familyB] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(familyGroups)
+				.where(and(eq(familyGroups.id, FAMILY_B_ID), eq(familyGroups.organizationId, ORG_ID))),
+		);
 		assert.ok(familyB);
 		assert.equal(Number(familyB.balance).toFixed(2), "0.00", "Баланс поглощенной группы должен обнулиться");
 
 		// 3. Ребенок (PATIENT_C_CHILD_ID) из семьи Б должен быть автоматически перенесен в семью А
-		const [childInDb] = await db
-			.select()
-			.from(patients)
-			.where(and(eq(patients.id, PATIENT_C_CHILD_ID), eq(patients.organizationId, ORG_ID)));
+		const [childInDb] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(patients)
+				.where(and(eq(patients.id, PATIENT_C_CHILD_ID), eq(patients.organizationId, ORG_ID))),
+		);
 		assert.ok(childInDb);
 		assert.equal(
 			childInDb.familyGroupId,
@@ -393,28 +407,34 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (PHONE EVASION, FAMILY
 		);
 
 		// 4. Вес перенесен из дубля
-		const [patientAInDb] = await db
-			.select()
-			.from(patients)
-			.where(and(eq(patients.id, PATIENT_A_ID), eq(patients.organizationId, ORG_ID)));
+		const [patientAInDb] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(patients)
+				.where(and(eq(patients.id, PATIENT_A_ID), eq(patients.organizationId, ORG_ID))),
+		);
 		assert.ok(patientAInDb);
 		assert.equal(Number(patientAInDb.weightKg), 82.5, "Вес должен перенестись");
 
 		// 6. Паспорт перенесен в административный профиль
-		const admin = patientAInDb.administrativeProfile as Record<string, unknown>;
-		assert.equal(admin.identityDocument, "Паспорт РФ 4515 987654");
+		assert.equal(
+			Reflect.get(Object(patientAInDb.administrativeProfile), "identityDocument"),
+			"Паспорт РФ 4515 987654",
+		);
 	});
 
 	it("4. [TREATMENT PLANS RETENTION]: Планы лечения обоих пациентов сохранены на основной карточке без потерь", async () => {
-		const plans = await db
-			.select()
-			.from(treatmentPlans)
-			.where(
-				and(
-					eq(treatmentPlans.patientId, PATIENT_A_ID),
-					eq(treatmentPlans.organizationId, ORG_ID),
+		const plans = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(treatmentPlans)
+				.where(
+					and(
+						eq(treatmentPlans.patientId, PATIENT_A_ID),
+						eq(treatmentPlans.organizationId, ORG_ID),
+					),
 				),
-			);
+		);
 
 		assert.equal(plans.length, 2, "Оба плана лечения должны быть привязаны к основной карточке");
 		const planTitles = plans.map((p) => p.name);
@@ -424,16 +444,18 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (PHONE EVASION, FAMILY
 
 	it("5. [REFERRALS & CIRCULAR FRAUD CLEANUP]: Самореферальная петля ликвидирована, легитимные рефералы сохранены", async () => {
 		// 1. Проверяем, что самореферальная строка (А пригласил Б, который оказался А) удалена
-		const selfReferrals = await db
-			.select()
-			.from(patientReferrals)
-			.where(
-				and(
-					eq(patientReferrals.organizationId, ORG_ID),
-					eq(patientReferrals.referrerPatientId, PATIENT_A_ID),
-					eq(patientReferrals.refereePatientId, PATIENT_A_ID),
+		const selfReferrals = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(patientReferrals)
+				.where(
+					and(
+						eq(patientReferrals.organizationId, ORG_ID),
+						eq(patientReferrals.referrerPatientId, PATIENT_A_ID),
+						eq(patientReferrals.refereePatientId, PATIENT_A_ID),
+					),
 				),
-			);
+		);
 		assert.equal(
 			selfReferrals.length,
 			0,
@@ -441,15 +463,17 @@ describe("PROSECUTOR 2: ДВЕНАДЦАТАЯ ВОЛНА (PHONE EVASION, FAMILY
 		);
 
 		// 2. Проверяем, что приглашенный друг перешел под реферера А
-		const [friendReferral] = await db
-			.select()
-			.from(patientReferrals)
-			.where(
-				and(
-					eq(patientReferrals.organizationId, ORG_ID),
-					eq(patientReferrals.refereePatientId, PATIENT_FRIEND_ID),
+		const [friendReferral] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(patientReferrals)
+				.where(
+					and(
+						eq(patientReferrals.organizationId, ORG_ID),
+						eq(patientReferrals.refereePatientId, PATIENT_FRIEND_ID),
+					),
 				),
-			);
+		);
 		assert.ok(friendReferral);
 		assert.equal(
 			friendReferral.referrerPatientId,

@@ -13,7 +13,6 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
 import {
 	familyGroups,
 	organizations,
@@ -154,7 +153,7 @@ describe("Red Team Fixer Surgeon: Patient Profile, Consents, Family Wallet & Tax
 				id: paymentId,
 				organizationId: ORG_ID,
 				patientId: HEAD_PATIENT_ID,
-				amountRub: 10000,
+				amountKopecks: 1_000_000,
 				status: "paid",
 				taxDeductionCode: "1",
 				paidAt: new Date(),
@@ -227,7 +226,7 @@ describe("Red Team Fixer Surgeon: Patient Profile, Consents, Family Wallet & Tax
 				id: adultPaymentId,
 				organizationId: ORG_ID,
 				patientId: ADULT_PATIENT_ID,
-				amountRub: 5000,
+				amountKopecks: 500_000,
 				status: "paid",
 				taxDeductionCode: "1",
 				paidAt: new Date(),

@@ -83,7 +83,7 @@ export async function registerBillingRoutes(app: FastifyInstance): Promise<void>
 			path,
 			permission: "finance.write",
 			authOptions: BILLING_AUTH_OPTIONS,
-			idempotency: "optional_header",
+			idempotency: "domain_managed",
 			bodySchema: createPaymentSchema,
 			validationErrorCode: "BillingValidationError",
 			handler: async ({ organizationId, tx, request, reply }) =>

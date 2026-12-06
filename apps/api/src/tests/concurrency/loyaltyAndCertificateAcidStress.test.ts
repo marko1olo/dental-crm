@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import {
 	bonusTransactions,
 	giftCertificates,
@@ -75,7 +75,7 @@ describe("RED TEAM ACID: Loyalty & Certificate Double-Spend Defense", () => {
 					id: INVOICE_ID,
 					organizationId: ORG_ID,
 					patientId: PATIENT_ID,
-					totalRub: "20000.00",
+					totalPriceKopecks: 2_000_000,
 					status: "issued",
 				}).onConflictDoNothing();
 			});
@@ -154,15 +154,17 @@ describe("RED TEAM ACID: Loyalty & Certificate Double-Spend Defense", () => {
 		);
 
 		// 3. Проверка прямого состояния в БД
-		const [certDb] = await db
-			.select()
-			.from(giftCertificates)
-			.where(
-				and(
-					eq(giftCertificates.organizationId, ORG_ID),
-					eq(giftCertificates.serialNumber, serialNumber),
+		const [certDb] = await withTenantReadCtx(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(giftCertificates)
+				.where(
+					and(
+						eq(giftCertificates.organizationId, ORG_ID),
+						eq(giftCertificates.serialNumber, serialNumber),
+					),
 				),
-			);
+		);
 
 		assert.ok(certDb, "Сертификат должен быть в БД");
 		assert.equal(
@@ -173,21 +175,23 @@ describe("RED TEAM ACID: Loyalty & Certificate Double-Spend Defense", () => {
 		assert.equal(certDb.status, "depleted", "Статус сертификата должен быть depleted");
 
 		// Проверяем сумму списаний в платежах
-		const certPayments = await db
-			.select()
-			.from(payments)
-			.where(
-				and(
-					eq(payments.organizationId, ORG_ID),
-					eq(payments.method, "certificate"),
+		const certPayments = await withTenantReadCtx(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(payments)
+				.where(
+					and(
+						eq(payments.organizationId, ORG_ID),
+						eq(payments.method, "certificate"),
+					),
 				),
-			);
+		);
 
-		const totalRedeemedRub = certPayments.reduce((acc, p) => acc + Number(p.amountRub), 0);
+		const totalRedeemedKopecks = certPayments.reduce((acc, p) => acc + Number(p.amountKopecks), 0);
 		assert.equal(
-			totalRedeemedRub,
-			5000,
-			"Сумма всех проведенных списаний сертификата обязана быть строго 5 000.00 ₽",
+			totalRedeemedKopecks,
+			500_000,
+			"Сумма всех проведенных списаний сертификата обязана быть строго 500 000 копеек (5 000.00 ₽)",
 		);
 	});
 
@@ -246,28 +250,32 @@ describe("RED TEAM ACID: Loyalty & Certificate Double-Spend Defense", () => {
 		}
 
 		// Проверяем БД: баланс сертификата уменьшился ровно один раз на 1 500 ₽
-		const [certDb] = await db
-			.select()
-			.from(giftCertificates)
-			.where(
-				and(
-					eq(giftCertificates.organizationId, ORG_ID),
-					eq(giftCertificates.serialNumber, serialNumber),
+		const [certDb] = await withTenantReadCtx(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(giftCertificates)
+				.where(
+					and(
+						eq(giftCertificates.organizationId, ORG_ID),
+						eq(giftCertificates.serialNumber, serialNumber),
+					),
 				),
-			);
+		);
 
 		assert.equal(Number(certDb?.currentBalanceKopecks), 850000);
 
 		// В payments создана ровно 1 запись с данным clientMutationId
-		const paymentsWithKey = await db
-			.select()
-			.from(payments)
-			.where(
-				and(
-					eq(payments.organizationId, ORG_ID),
-					eq(payments.clientMutationId, sharedMutationId),
+		const paymentsWithKey = await withTenantReadCtx(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(payments)
+				.where(
+					and(
+						eq(payments.organizationId, ORG_ID),
+						eq(payments.clientMutationId, sharedMutationId),
+					),
 				),
-			);
+		);
 
 		assert.equal(paymentsWithKey.length, 1, "Ровно 1 платеж с данным Idempotency-Key в базе");
 	});
@@ -330,15 +338,17 @@ describe("RED TEAM ACID: Loyalty & Certificate Double-Spend Defense", () => {
 		);
 
 		// Проверяем БД
-		const [balanceDb] = await db
-			.select()
-			.from(patientBonusBalances)
-			.where(
-				and(
-					eq(patientBonusBalances.organizationId, ORG_ID),
-					eq(patientBonusBalances.patientId, PATIENT_ID),
+		const [balanceDb] = await withTenantReadCtx(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(patientBonusBalances)
+				.where(
+					and(
+						eq(patientBonusBalances.organizationId, ORG_ID),
+						eq(patientBonusBalances.patientId, PATIENT_ID),
+					),
 				),
-			);
+		);
 
 		assert.equal(
 			Number(balanceDb?.activePoints),
@@ -382,27 +392,31 @@ describe("RED TEAM ACID: Loyalty & Certificate Double-Spend Defense", () => {
 		}
 
 		// Проверяем БД: ровно 1 транзакция списания с этим clientMutationId
-		const txWithKey = await db
-			.select()
-			.from(bonusTransactions)
-			.where(
-				and(
-					eq(bonusTransactions.organizationId, ORG_ID),
-					eq(bonusTransactions.clientMutationId, sharedMutationId),
+		const txWithKey = await withTenantReadCtx(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(bonusTransactions)
+				.where(
+					and(
+						eq(bonusTransactions.organizationId, ORG_ID),
+						eq(bonusTransactions.clientMutationId, sharedMutationId),
+					),
 				),
-			);
+		);
 
 		assert.equal(txWithKey.length, 1, "Ровно 1 запись в бонусном журнале с данным Idempotency-Key");
 
-		const [finalBal] = await db
-			.select()
-			.from(patientBonusBalances)
-			.where(
-				and(
-					eq(patientBonusBalances.organizationId, ORG_ID),
-					eq(patientBonusBalances.patientId, PATIENT_ID),
+		const [finalBal] = await withTenantReadCtx(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(patientBonusBalances)
+				.where(
+					and(
+						eq(patientBonusBalances.organizationId, ORG_ID),
+						eq(patientBonusBalances.patientId, PATIENT_ID),
+					),
 				),
-			);
+		);
 
 		assert.equal(Number(finalBal?.activePoints), 1500, "Баланс уменьшен ровно один раз на 500 б.");
 	});

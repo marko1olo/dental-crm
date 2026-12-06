@@ -374,7 +374,7 @@ describe("Wave V3-B2: Digital Dental Lab B2B Exchange (DDL 0318, PG18 6G)", () =
 					startDate: "2024-02-01",
 					endDate: "2024-02-29",
 					status: "closed",
-					closedByUserId: OWNER_A_ID,
+					closedBy: OWNER_A_ID,
 					closedAt: new Date("2024-03-05T10:00:00Z"),
 				})
 				.onConflictDoNothing();

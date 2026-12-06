@@ -6,18 +6,28 @@
 
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import Fastify, { type FastifyInstance } from "fastify";
+import type { FastifyInstance } from "fastify";
 import { registerPricelistRoutes } from "../../routes/pricelist.js";
 import { registerSettingsRoutes } from "../../routes/settings.js";
 import { registerAuthRoutes } from "../../routes/auth.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 import { authTokenSecret } from "../../security/authSecret.js";
-import { db } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
 import { eq } from "drizzle-orm";
+import {
+	fixtureUuid,
+	purgeFixtureOrganizations,
+	withFixtureTenant,
+} from "../support/fixtureOrganizations.js";
+import { createTenantTestApp } from "../support/tenantTestApp.js";
+
+const NAMESPACE = "pricelistCatalogInquisition";
+const testOrgId = fixtureUuid(NAMESPACE, 1);
+const DOCTOR_ID = fixtureUuid(NAMESPACE, 2);
+const ASSISTANT_ID = fixtureUuid(NAMESPACE, 3);
+const ADMIN_ID = fixtureUuid(NAMESPACE, 4);
 
 let app: FastifyInstance;
-let testOrgId: string;
 let doctorToken: string;
 let assistantToken: string;
 let adminToken: string;
@@ -25,38 +35,75 @@ let testInventoryItemId: string;
 
 before(async () => {
 	process.env.AUTH_TOKEN_SECRET = process.env.AUTH_TOKEN_SECRET || "test-auth-secret-for-inquisition-token-32b";
-	app = Fastify();
+	app = createTenantTestApp();
 	await registerPricelistRoutes(app);
 	await registerSettingsRoutes(app);
 	await registerAuthRoutes(app);
 	await app.ready();
 
-	// Находим или создаем тестовую организацию
-	const [org] = await db.select().from(schema.organizations).limit(1);
-	testOrgId = org?.id || "00000000-0000-0000-0000-000000000001";
+	await purgeFixtureOrganizations([testOrgId]);
 
-	// Создаем тестовый материал на складе для BOM
-	const [invItem] = await db
-		.insert(schema.inventoryItems)
-		.values({
-			organizationId: testOrgId,
-			name: "Тестовый композит Gradia Direct (шприц)",
-			category: "materials",
-			unit: "шт",
-			pricePerUnit: "2500",
-			unitCostRub: "2500",
-			currentQty: "10",
-			minQty: "1",
-		})
-		.returning();
-	testInventoryItemId = invItem!.id;
+	// Создаем изолированную клинику, персонал и тестовый материал на складе для BOM
+	const [invItem] = await withFixtureTenant(testOrgId, async (tx) => {
+		await tx
+			.insert(schema.organizations)
+			.values({
+				id: testOrgId,
+				name: "Клиника Прейскуранта Инквизиции",
+			})
+			.onConflictDoNothing();
+
+		await tx
+			.insert(schema.users)
+			.values([
+				{
+					id: DOCTOR_ID,
+					organizationId: testOrgId,
+					role: "doctor",
+					fullName: "Доктор Тестов",
+					isActive: true,
+				},
+				{
+					id: ASSISTANT_ID,
+					organizationId: testOrgId,
+					role: "assistant",
+					fullName: "Ассистент Тестов",
+					isActive: true,
+				},
+				{
+					id: ADMIN_ID,
+					organizationId: testOrgId,
+					role: "admin",
+					fullName: "Администратор Тестов",
+					isActive: true,
+				},
+			])
+			.onConflictDoNothing();
+
+		return await tx
+			.insert(schema.inventoryItems)
+			.values({
+				organizationId: testOrgId,
+				name: "Тестовый композит Gradia Direct (шприц)",
+				category: "materials",
+				unit: "шт",
+				pricePerUnit: "2500",
+				pricePerUnitKopecks: 250_000,
+				unitCostKopecks: 250_000,
+				currentQty: "10",
+				minQty: "1",
+			})
+			.returning();
+	});
+	assert.ok(invItem, "Тестовый материал должен быть создан");
+	testInventoryItemId = invItem.id;
 
 	const secret = authTokenSecret();
 
 	// Подписываем токены для разных ролей
 	doctorToken = signToken(
 		{
-			userId: "00000000-0000-0000-0000-000000000002",
+			userId: DOCTOR_ID,
 			organizationId: testOrgId,
 			role: "doctor",
 			fullName: "Доктор Тестов",
@@ -66,7 +113,7 @@ before(async () => {
 
 	assistantToken = signToken(
 		{
-			userId: "00000000-0000-0000-0000-000000000003",
+			userId: ASSISTANT_ID,
 			organizationId: testOrgId,
 			role: "assistant",
 			fullName: "Ассистент Тестов",
@@ -76,7 +123,7 @@ before(async () => {
 
 	adminToken = signToken(
 		{
-			userId: "00000000-0000-0000-0000-000000000004",
+			userId: ADMIN_ID,
 			organizationId: testOrgId,
 			role: "admin",
 			fullName: "Администратор Тестов",
@@ -86,11 +133,8 @@ before(async () => {
 });
 
 after(async () => {
-	// Очищаем тестовый материал
-	if (testInventoryItemId) {
-		await db.delete(schema.inventoryItems).where(eq(schema.inventoryItems.id, testInventoryItemId));
-	}
 	await app.close();
+	await purgeFixtureOrganizations([testOrgId]);
 });
 
 describe("Red Team: Автономия врача и объединение маршрутов прейскуранта [PRC-01..08]", () => {
@@ -282,7 +326,9 @@ describe("Red Team: Автономия врача и объединение ма
 		assert.equal(deactivated.active, false, "Услуга должна стать неактивной, но остаться в базе");
 
 		// Окончательно удаляем тестовую услугу и связанные техкарты из базы
-		await db.delete(schema.procedureTechCards).where(eq(schema.procedureTechCards.serviceId, createdServiceId));
-		await db.delete(schema.serviceCatalogItems).where(eq(schema.serviceCatalogItems.id, createdServiceId));
+		await withFixtureTenant(testOrgId, async (tx) => {
+			await tx.delete(schema.procedureTechCards).where(eq(schema.procedureTechCards.serviceId, createdServiceId));
+			await tx.delete(schema.serviceCatalogItems).where(eq(schema.serviceCatalogItems.id, createdServiceId));
+		});
 	});
 });

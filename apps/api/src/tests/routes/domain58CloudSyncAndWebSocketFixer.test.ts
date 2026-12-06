@@ -237,11 +237,19 @@ describe("Domain 58: Cloud Sync, Offline Rehydration, Conflict Resolution & WebS
 		assert.ok(Array.isArray(pullResult.patients));
 		assert.ok(Array.isArray(pullResult.invoices));
 		assert.ok(
-			pullResult.patients.some((p) => p.id === testPatientId),
+			pullResult.patients.some(
+				(p) =>
+					typeof p === "object" &&
+					p !== null &&
+					Reflect.get(p, "id") === testPatientId,
+			),
 			"Delta pull must include seeded domain patient",
 		);
 		const kopecksPayment = pullResult.payments.find(
-			(p) => Number(p.amountKopecks) === 125050,
+			(p) =>
+				typeof p === "object" &&
+				p !== null &&
+				Number(Reflect.get(p, "amountKopecks")) === 125050,
 		);
 		assert.ok(kopecksPayment, "Delta pull must preserve seeded 125050 kopecks payment");
 	});

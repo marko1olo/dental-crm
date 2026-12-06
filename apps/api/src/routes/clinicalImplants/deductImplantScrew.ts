@@ -182,7 +182,7 @@ export async function deductImplantScrew(
 		notes: `Имплантат ${input.implantBrand} Ø${input.implantDiameterMm}x${input.implantLengthMm}мм (LOT: ${initialLotNumber}) зуба FDI #${input.toothNumberFdi}`,
 	});
 
-	const effectiveLotNumber = fefoResult.batchesUsed[0]?.batchNumber || initialLotNumber;
+	const effectiveLotNumber = input.lotNumber || fefoResult.batchesUsed[0]?.batchNumber || initialLotNumber;
 
 	const resolvedTxId = fefoResult.transactionIds?.[0];
 	const implantTx = resolvedTxId

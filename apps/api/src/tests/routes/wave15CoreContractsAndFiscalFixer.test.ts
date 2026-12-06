@@ -16,7 +16,7 @@ import {
 } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
+import { withSuperuserBypass } from "../../db/rls.js";
 import {
 	cashBoxes,
 	cashBoxShifts,
@@ -61,6 +61,11 @@ const PATIENT_B1_ID = fixtureUuid(TEST_NS, 6);
 const INVOICE_A1_ID = fixtureUuid(TEST_NS, 7);
 const INVOICE_B1_ID = fixtureUuid(TEST_NS, 8);
 const FAMILY_A_ID = fixtureUuid(TEST_NS, 9);
+
+function readPayloadString(payloadJson: unknown, key: string): unknown {
+	if (typeof payloadJson !== "object" || payloadJson === null) return undefined;
+	return Reflect.get(payloadJson, key);
+}
 
 function isDbUnavailable(err: unknown): boolean {
 	if (!err) return false;
@@ -273,10 +278,12 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 
 			try {
 				await purgeFixtureOrganizations([ORG_A_ID, ORG_B_ID]);
-				await db.insert(organizations).values([
-					{ id: ORG_A_ID, name: "Wave 15 Clinic A", inn: "7701000015" },
-					{ id: ORG_B_ID, name: "Wave 15 Clinic B", inn: "7702000015" },
-				]);
+				await withSuperuserBypass(async (tx) => {
+					await tx.insert(organizations).values([
+						{ id: ORG_A_ID, name: "Wave 15 Clinic A", inn: "7701000015" },
+						{ id: ORG_B_ID, name: "Wave 15 Clinic B", inn: "7702000015" },
+					]);
+				});
 
 				await withFixtureTenant(ORG_A_ID, async (tx) => {
 					await ensureOrganizationCashBoxes(tx, ORG_A_ID);
@@ -310,9 +317,7 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 						organizationId: ORG_A_ID,
 						patientId: PATIENT_A1_ID,
 						status: "issued",
-						totalAmountRub: 2500,
-						totalRub: "2500",
-						totalPriceKopecks: 250000n,
+						totalPriceKopecks: 250_000,
 					});
 					await tx.insert(familyGroups).values({
 						id: FAMILY_A_ID,
@@ -330,18 +335,15 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 					if (mainBox) {
 						await tx
 							.update(cashBoxes)
-							.set({ balanceRub: 10000, balanceKopecks: 1000000 })
+							.set({ balanceKopecks: 1_000_000 })
 							.where(eq(cashBoxes.id, mainBox.id));
 						await tx.insert(cashBoxShifts).values({
 							organizationId: ORG_A_ID,
 							cashBoxId: mainBox.id,
 							openedByUserId: DOCTOR_A_ID,
 							status: "open",
-							startBalanceRub: 10000,
-							startBalanceKopecks: 1000000,
-							incomeTotalRub: 0,
+							startBalanceKopecks: 1_000_000,
 							incomeTotalKopecks: 0,
-							expenseTotalRub: 0,
 							expenseTotalKopecks: 0,
 						});
 					}
@@ -360,9 +362,7 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 						organizationId: ORG_B_ID,
 						patientId: PATIENT_B1_ID,
 						status: "issued",
-						totalAmountRub: 3000,
-						totalRub: "3000",
-						totalPriceKopecks: 300000n,
+						totalPriceKopecks: 300_000,
 					});
 				});
 			} catch (err) {
@@ -426,7 +426,7 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 					invoiceId: INVOICE_A1_ID,
 					documentId: INVOICE_A1_ID,
 					orderId,
-					amountKopecks: 250000n,
+					amountKopecks: 250_000,
 					status: "pending",
 				});
 			});
@@ -477,8 +477,7 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 					.where(and(eq(fiscalReceiptQueue.organizationId, ORG_A_ID), eq(fiscalReceiptQueue.paymentId, body.paymentId)))
 					.limit(1);
 				assert.ok(qRow);
-				const payload = qRow.payloadJson as Record<string, unknown>;
-				assert.equal(payload.tag1008_customerContact, "");
+				assert.equal(readPayloadString(qRow.payloadJson, "tag1008_customerContact"), "");
 			});
 		});
 
@@ -519,16 +518,15 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 					.where(and(eq(cashOperations.organizationId, ORG_A_ID), eq(cashOperations.cashBoxId, mainBox.id), eq(cashOperations.operationType, "expense")))
 					.limit(1);
 				assert.equal(op?.shiftId, shift?.id);
-				assert.equal(op?.balanceBeforeKopecks, 1000000n);
-				assert.equal(op?.balanceAfterKopecks, 850000n);
+				assert.equal(op?.balanceBeforeKopecks, 1_000_000);
+				assert.equal(op?.balanceAfterKopecks, 850_000);
 
 				const [qRow] = await tx
 					.select()
 					.from(fiscalReceiptQueue)
 					.where(and(eq(fiscalReceiptQueue.organizationId, ORG_A_ID), eq(fiscalReceiptQueue.paymentId, refundRes.payment.id)))
 					.limit(1);
-				const payload = qRow?.payloadJson as Record<string, unknown>;
-				assert.equal(payload.tag1008_customerContact, "+79161112233");
+				assert.equal(readPayloadString(qRow?.payloadJson, "tag1008_customerContact"), "+79161112233");
 			});
 		});
 
@@ -543,8 +541,7 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 						id: payId,
 						organizationId: ORG_A_ID,
 						patientId: PATIENT_A1_ID,
-						amountRub: 1000,
-						amountKopecks: 100000n,
+						amountKopecks: 100_000,
 						method: "online",
 						status: "paid",
 						clientMutationId: crypto.randomUUID(),
@@ -563,8 +560,7 @@ describe("Wave 15 Core Contracts, Security Guards & Fiscal Integrity Regression 
 					.from(fiscalReceiptQueue)
 					.where(and(eq(fiscalReceiptQueue.organizationId, ORG_A_ID), eq(fiscalReceiptQueue.paymentId, payId)))
 					.limit(1);
-				const payload = qRow?.payloadJson as Record<string, unknown>;
-				assert.notEqual(payload.tag1008_customerContact, "sbp@clinic.ru");
+				assert.notEqual(readPayloadString(qRow?.payloadJson, "tag1008_customerContact"), "sbp@clinic.ru");
 			});
 		});
 

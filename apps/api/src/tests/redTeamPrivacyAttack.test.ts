@@ -28,7 +28,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import type { FastifyInstance } from "fastify";
-import { db } from "../db/client.js";
 import {
 	organizations,
 	patients,
@@ -126,7 +125,7 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 			return leaks;
 		}
 
-		for (const [key, value] of Object.entries(obj as Record<string, unknown>)) {
+		for (const [key, value] of Object.entries(obj)) {
 			const currentPath = path ? `${path}.${key}` : key;
 			if (FORBIDDEN_KEYS.some((fk) => fk.toLowerCase() === key.toLowerCase())) {
 				if (value !== undefined && value !== null) {
@@ -159,8 +158,8 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 			return;
 		}
 
-		await withFixtureTenant(ORGANIZATION_ID, async () => {
-			await db
+		await withFixtureTenant(ORGANIZATION_ID, async (tx) => {
+			await tx
 				.insert(organizations)
 				.values({
 					id: ORGANIZATION_ID,
@@ -168,7 +167,7 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 				})
 				.onConflictDoNothing();
 
-			await db
+			await tx
 				.insert(users)
 				.values([
 					{
@@ -198,7 +197,7 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 				])
 				.onConflictDoNothing();
 
-			await db
+			await tx
 				.insert(patients)
 				.values({
 					id: PATIENT_ID,
@@ -241,7 +240,7 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 				})
 				.onConflictDoNothing();
 
-			await db
+			await tx
 				.insert(visits)
 				.values({
 					id: VISIT_ID,
@@ -256,7 +255,7 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 				})
 				.onConflictDoNothing();
 
-			await db
+			await tx
 				.insert(visitDiaries)
 				.values({
 					id: DIARY_ID,
@@ -275,7 +274,7 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 				})
 				.onConflictDoNothing();
 
-			await db
+			await tx
 				.insert(toothStates)
 				.values({
 					id: TOOTH_STATE_ID,
@@ -288,7 +287,7 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 				})
 				.onConflictDoNothing();
 
-			await db
+			await tx
 				.insert(treatmentPlans)
 				.values({
 					id: PLAN_ID,
@@ -296,7 +295,7 @@ describe("RED-TEAM HAMMER: 152-FZ / 323-ФЗ Aggressive Attack Suite", { concurr
 					patientId: PATIENT_ID,
 					name: "Комплексный план: лечение глубокого кариеса зуба 36",
 					status: "Draft",
-					totalPriceRub: "12500.00",
+					totalPriceKopecks: 1_250_000,
 					totalPrice: "12500.00",
 				})
 				.onConflictDoNothing();

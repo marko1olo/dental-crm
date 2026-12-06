@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import {
 	appointments,
 	bonusTransactions,
@@ -159,15 +159,27 @@ describe("Marketing, Public Booking & Loyalty First-Principles Integration", () 
 		assert.equal(body.appointment, undefined);
 
 		// Проверяем, что в crm_leads физически создана запись со статусом consult_booked
-		const leads = await db
-			.select()
-			.from(crmLeads)
-			.where(
-				and(
-					eq(crmLeads.organizationId, ORG_ID),
-					eq(crmLeads.phone, "+79171112233"),
-				),
-			);
+		const { leads, createdPatients } = await withTenantReadCtx(ORG_ID, async (tx) => {
+			const leadRows = await tx
+				.select()
+				.from(crmLeads)
+				.where(
+					and(
+						eq(crmLeads.organizationId, ORG_ID),
+						eq(crmLeads.phone, "+79171112233"),
+					),
+				);
+			const patientRows = await tx
+				.select()
+				.from(patients)
+				.where(
+					and(
+						eq(patients.organizationId, ORG_ID),
+						eq(patients.phone, "+79171112233"),
+					),
+				);
+			return { leads: leadRows, createdPatients: patientRows };
+		});
 
 		assert.equal(leads.length, 1, "Лид должен быть создан в таблице crm_leads");
 		const lead = leads[0];
@@ -176,23 +188,16 @@ describe("Marketing, Public Booking & Loyalty First-Principles Integration", () 
 		assert.equal(lead.status, "consult_booked", "Статус должен быть consult_booked");
 		assert.equal(lead.assignedDoctorId, DOCTOR_ID);
 
-		// Проверяем, что созданный пациент получил UTM-метки в administrativeProfile
-		const createdPatients = await db
-			.select()
-			.from(patients)
-			.where(
-				and(
-					eq(patients.organizationId, ORG_ID),
-					eq(patients.phone, "+79171112233"),
-				),
-			);
-
 		assert.equal(createdPatients.length, 1);
 		const createdPatient = createdPatients[0];
 		assert.ok(createdPatient);
-		const adminProfile = createdPatient.administrativeProfile as Record<string, any>;
-		assert.equal(adminProfile?.utmSource, "yandex_maps");
-		assert.equal(adminProfile?.utmCampaign, "autumn_smile");
+		const adminProfile =
+			typeof createdPatient.administrativeProfile === "object" &&
+			createdPatient.administrativeProfile !== null
+				? createdPatient.administrativeProfile
+				: null;
+		assert.equal(adminProfile ? Reflect.get(adminProfile, "utmSource") : undefined, "yandex_maps");
+		assert.equal(adminProfile ? Reflect.get(adminProfile, "utmCampaign") : undefined, "autumn_smile");
 	});
 
 	test("2. Лояльность: списание баллов создает проводку в payments и закрывает инвойс", async () => {
@@ -220,8 +225,7 @@ describe("Marketing, Public Booking & Loyalty First-Principles Integration", () 
 				id: INVOICE_ID,
 				organizationId: ORG_ID,
 				patientId: PATIENT_ID,
-				totalAmountRub: 2000,
-				totalRub: "2000",
+				totalPriceKopecks: 200_000,
 				status: "issued",
 			});
 		});
@@ -263,7 +267,7 @@ describe("Marketing, Public Booking & Loyalty First-Principles Integration", () 
 			assert.equal(createdPayments.length, 1);
 			const createdPayment = createdPayments[0];
 			assert.ok(createdPayment);
-			assert.equal(Number(createdPayment.amountRub), 2000);
+			assert.equal(Number(createdPayment.amountKopecks), 200_000);
 			assert.equal(createdPayment.status, "paid");
 
 			// 5. Проверяем таблицу patientInvoices: статус стал 'paid'
@@ -303,39 +307,41 @@ describe("Marketing, Public Booking & Loyalty First-Principles Integration", () 
 		if (!databaseAvailable) return;
 
 		// Засеваем расход на рекламу 2ГИС в кассовую книгу cashOperations
-		await db.insert(cashOperations).values({
-			organizationId: ORG_ID,
-			cashBoxId: CASH_BOX_ID,
-			operationType: "expense",
-			amountRub: 15000,
-			balanceBeforeRub: 50000,
-			balanceAfterRub: 35000,
-			reasonCode: 6,
-			metadata: {
-				category: "marketing",
-				channelKey: "gis_2",
-			},
-		});
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(cashOperations).values({
+				organizationId: ORG_ID,
+				cashBoxId: CASH_BOX_ID,
+				operationType: "expense",
+				amountKopecks: 1_500_000,
+				balanceBeforeKopecks: 5_000_000,
+				balanceAfterKopecks: 3_500_000,
+				reasonCode: 6,
+				metadata: {
+					category: "marketing",
+					channelKey: "gis_2",
+				},
+			});
 
-		// Засеваем платеж пациента, привлеченного через 2ГИС
-		const [gisPatient] = await db.insert(patients).values({
-			organizationId: ORG_ID,
-			fullName: "Семенов Игорь Павлович",
-			phone: "+79053334455",
-			status: "active",
-			administrativeProfile: {
-				leadSource: "gis_2",
-				utmSource: "gis_2",
-			},
-		}).returning();
+			// Засеваем платеж пациента, привлеченного через 2ГИС
+			const [gisPatient] = await tx.insert(patients).values({
+				organizationId: ORG_ID,
+				fullName: "Семенов Игорь Павлович",
+				phone: "+79053334455",
+				status: "active",
+				administrativeProfile: {
+					leadSource: "gis_2",
+					utmSource: "gis_2",
+				},
+			}).returning();
 
-		assert.ok(gisPatient);
-		await db.insert(payments).values({
-			organizationId: ORG_ID,
-			patientId: gisPatient.id,
-			amountRub: 45000,
-			method: "card",
-			status: "paid",
+			assert.ok(gisPatient);
+			await tx.insert(payments).values({
+				organizationId: ORG_ID,
+				patientId: gisPatient.id,
+				amountKopecks: 4_500_000,
+				method: "card",
+				status: "paid",
+			});
 		});
 
 		// Запрашиваем сквозную аналитику
@@ -375,28 +381,30 @@ describe("Marketing, Public Booking & Loyalty First-Principles Integration", () 
 		if (!databaseAvailable) return;
 
 		// Засеваем несвязанного оффлайн-пациента с завершенным визитом и крупной оплатой
-		const [offlinePatient] = await db.insert(patients).values({
-			organizationId: ORG_ID,
-			fullName: "Оффлайн Пациент Безлидный",
-			phone: "+79090001122",
-			status: "active",
-		}).returning();
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			const [offlinePatient] = await tx.insert(patients).values({
+				organizationId: ORG_ID,
+				fullName: "Оффлайн Пациент Безлидный",
+				phone: "+79090001122",
+				status: "active",
+			}).returning();
 
-		assert.ok(offlinePatient);
-		const apptStart = new Date();
-		const apptEnd = new Date(apptStart.getTime() + 30 * 60 * 1000);
-		await db.insert(appointments).values({
-			organizationId: ORG_ID,
-			patientId: offlinePatient.id,
-			status: "completed",
-			startsAt: apptStart,
-			endsAt: apptEnd,
-		});
-		await db.insert(payments).values({
-			organizationId: ORG_ID,
-			patientId: offlinePatient.id,
-			amountRub: 120000,
-			status: "paid",
+			assert.ok(offlinePatient);
+			const apptStart = new Date();
+			const apptEnd = new Date(apptStart.getTime() + 30 * 60 * 1000);
+			await tx.insert(appointments).values({
+				organizationId: ORG_ID,
+				patientId: offlinePatient.id,
+				status: "completed",
+				startsAt: apptStart,
+				endsAt: apptEnd,
+			});
+			await tx.insert(payments).values({
+				organizationId: ORG_ID,
+				patientId: offlinePatient.id,
+				amountKopecks: 12_000_000,
+				status: "paid",
+			});
 		});
 
 		// Запрашиваем воронку онлайн-самозаписи

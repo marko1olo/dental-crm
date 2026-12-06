@@ -9,7 +9,6 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../db/client.js";
 import {
 	familyGroups,
 	inventoryItems,
@@ -35,7 +34,6 @@ import { createTenantTestApp } from "./support/tenantTestApp.js";
 
 const NAMESPACE = "concurrencyRaceCondition";
 const ORG_ID = fixtureUuid(NAMESPACE, 1);
-const CLINIC_ID = fixtureUuid(NAMESPACE, 2);
 const USER_ADMIN_ID = fixtureUuid(NAMESPACE, 3);
 const PATIENT_HEAD_ID = fixtureUuid(NAMESPACE, 10);
 const PATIENT_MEMBER_ID = fixtureUuid(NAMESPACE, 11);
@@ -57,52 +55,67 @@ describe("Echelon 1: ACID & Concurrency Race Condition Invariants", () => {
 
 		// Seed test tenant, user, family group, patients, and warehouse inventory item
 		await withFixtureTenant(ORG_ID, async (tx) => {
-			await tx.insert(organizations).values({
-				id: ORG_ID,
-				name: "Клиника Стресс-Теста ACID",
-			});
+			await tx
+				.insert(organizations)
+				.values({
+					id: ORG_ID,
+					name: "Клиника Стресс-Теста ACID",
+				})
+				.onConflictDoNothing();
 
-			await tx.insert(users).values({
-				id: USER_ADMIN_ID,
-				organizationId: ORG_ID,
-				fullName: "Главный Врач Администратор",
-				role: "admin",
-				isActive: true,
-			});
-
-			await tx.insert(familyGroups).values({
-				id: FAMILY_GROUP_ID,
-				organizationId: ORG_ID,
-				name: "Семья Тестовая ACID",
-				balance: "6000.00", // 6 000 ₽ (600 000 копеек)
-			});
-
-			await tx.insert(patients).values([
-				{
-					id: PATIENT_HEAD_ID,
+			await tx
+				.insert(users)
+				.values({
+					id: USER_ADMIN_ID,
 					organizationId: ORG_ID,
-					fullName: "Тестов Глава Семейства",
-					phone: "+79991112233",
-					familyGroupId: FAMILY_GROUP_ID,
-				},
-				{
-					id: PATIENT_MEMBER_ID,
-					organizationId: ORG_ID,
-					fullName: "Тестов Член Семьи",
-					phone: "+79991112234",
-					familyGroupId: FAMILY_GROUP_ID,
-				},
-			]);
+					fullName: "Главный Врач Администратор",
+					role: "admin",
+					isActive: true,
+				})
+				.onConflictDoNothing();
 
-			await tx.insert(inventoryItems).values({
-				id: INVENTORY_ITEM_ID,
-				organizationId: ORG_ID,
-				name: "Анестетик Артикаин ИНИБСА 1:100000",
-				stockQuantity: "6.000",
-				currentQty: "6.000",
-				unitCostRub: "150.00",
-				unit: "амп",
-			});
+			await tx
+				.insert(familyGroups)
+				.values({
+					id: FAMILY_GROUP_ID,
+					organizationId: ORG_ID,
+					name: "Семья Тестовая ACID",
+					balance: "6000.00", // 6 000 ₽ (600 000 копеек)
+				})
+				.onConflictDoNothing();
+
+			await tx
+				.insert(patients)
+				.values([
+					{
+						id: PATIENT_HEAD_ID,
+						organizationId: ORG_ID,
+						fullName: "Тестов Глава Семейства",
+						phone: "+79991112233",
+						familyGroupId: FAMILY_GROUP_ID,
+					},
+					{
+						id: PATIENT_MEMBER_ID,
+						organizationId: ORG_ID,
+						fullName: "Тестов Член Семьи",
+						phone: "+79991112234",
+						familyGroupId: FAMILY_GROUP_ID,
+					},
+				])
+				.onConflictDoNothing();
+
+			await tx
+				.insert(inventoryItems)
+				.values({
+					id: INVENTORY_ITEM_ID,
+					organizationId: ORG_ID,
+					name: "Анестетик Артикаин ИНИБСА 1:100000",
+					stockQuantity: "6.000",
+					currentQty: "6.000",
+					unitCostKopecks: 15_000,
+					unit: "амп",
+				})
+				.onConflictDoNothing();
 		});
 
 		app = createTenantTestApp();
@@ -174,7 +187,9 @@ describe("Echelon 1: ACID & Concurrency Race Condition Invariants", () => {
 		const outcomes = await Promise.allSettled(tasks);
 
 		const fulfilled = outcomes.filter((o) => o.status === "fulfilled");
-		const rejected = outcomes.filter((o) => o.status === "rejected");
+		const rejected = outcomes.filter(
+			(o): o is PromiseRejectedResult => o.status === "rejected",
+		);
 
 		assert.equal(
 			fulfilled.length,
@@ -188,7 +203,7 @@ describe("Echelon 1: ACID & Concurrency Race Condition Invariants", () => {
 		);
 
 		for (const rej of rejected) {
-			const err = (rej as PromiseRejectedResult).reason;
+			const err = rej.reason;
 			assert.ok(
 				err instanceof FamilyWalletError || err instanceof Error,
 				"Отклонение должно быть экземпляром FamilyWalletError",
@@ -201,15 +216,17 @@ describe("Echelon 1: ACID & Concurrency Race Condition Invariants", () => {
 		}
 
 		// Verify state directly in live PostgreSQL database
-		const [dbFamily] = await db
-			.select()
-			.from(familyGroups)
-			.where(
-				and(
-					eq(familyGroups.id, FAMILY_GROUP_ID),
-					eq(familyGroups.organizationId, ORG_ID),
+		const [dbFamily] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(familyGroups)
+				.where(
+					and(
+						eq(familyGroups.id, FAMILY_GROUP_ID),
+						eq(familyGroups.organizationId, ORG_ID),
+					),
 				),
-			);
+		);
 
 		assert.ok(dbFamily, "Семейная группа должна присутствовать в базе");
 		assert.equal(
@@ -218,16 +235,18 @@ describe("Echelon 1: ACID & Concurrency Race Condition Invariants", () => {
 			"Итоговый баланс в базе данных обязан быть строго 1 000.00 ₽ (100 000 копеек)",
 		);
 
-		const paymentRecords = await db
-			.select()
-			.from(payments)
-			.where(
-				and(
-					eq(payments.organizationId, ORG_ID),
-					eq(payments.patientId, PATIENT_MEMBER_ID),
-					eq(payments.method, "family_wallet"),
+		const paymentRecords = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(payments)
+				.where(
+					and(
+						eq(payments.organizationId, ORG_ID),
+						eq(payments.patientId, PATIENT_MEMBER_ID),
+						eq(payments.method, "family_wallet"),
+					),
 				),
-			);
+		);
 
 		assert.equal(
 			paymentRecords.length,
@@ -296,7 +315,9 @@ describe("Echelon 1: ACID & Concurrency Race Condition Invariants", () => {
 			"Ровно 4 HTTP запроса должны завершиться с кодом 402 Insufficient Funds",
 		);
 
-		const successBody = JSON.parse(successResponses[0]!.body);
+		const firstSuccess = successResponses[0];
+		assert.ok(firstSuccess, "Success response must exist");
+		const successBody = JSON.parse(firstSuccess.body);
 		assert.equal(Number(successBody.newBalance), 1000);
 
 		for (const r of insufficientFundsResponses) {
@@ -309,15 +330,17 @@ describe("Echelon 1: ACID & Concurrency Race Condition Invariants", () => {
 		}
 
 		// Verify database row
-		const [dbFamily] = await db
-			.select()
-			.from(familyGroups)
-			.where(
-				and(
-					eq(familyGroups.id, FAMILY_GROUP_ID),
-					eq(familyGroups.organizationId, ORG_ID),
+		const [dbFamily] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(familyGroups)
+				.where(
+					and(
+						eq(familyGroups.id, FAMILY_GROUP_ID),
+						eq(familyGroups.organizationId, ORG_ID),
+					),
 				),
-			);
+		);
 
 		assert.equal(
 			Number(dbFamily?.balance),
@@ -376,23 +399,25 @@ describe("Echelon 1: ACID & Concurrency Race Condition Invariants", () => {
 		);
 
 		// Verify database stockQuantity reflects actual sum without blocking doctors
-		const [item] = await db
-			.select()
-			.from(inventoryItems)
-			.where(
-				and(
-					eq(inventoryItems.id, INVENTORY_ITEM_ID),
-					eq(inventoryItems.organizationId, ORG_ID),
+		const [item] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(inventoryItems)
+				.where(
+					and(
+						eq(inventoryItems.id, INVENTORY_ITEM_ID),
+						eq(inventoryItems.organizationId, ORG_ID),
+					),
 				),
-			);
+		);
 
 		assert.ok(item, "Позиция склада должна существовать");
 		assert.ok(
-			Number(item!.stockQuantity) <= 0,
+			Number(item.stockQuantity) <= 0,
 			"Итоговый остаток корректно отражает расход с мягким овердрафтом (<= 0)",
 		);
 		assert.equal(
-			Number(item!.stockQuantity),
+			Number(item.stockQuantity),
 			-19,
 			"Итоговый остаток на складе корректно ушел в овердрафт -19 единиц (Soft Negative Stock, Мандат 8n)",
 		);
@@ -403,15 +428,17 @@ describe("Echelon 1: ACID & Concurrency Race Condition Invariants", () => {
 		const idempotencyKey = `idem-race-multiclick-${Date.now()}`;
 		const topupAmount = 2000;
 
-		const previousBalanceRow = await db
-			.select()
-			.from(familyGroups)
-			.where(
-				and(
-					eq(familyGroups.id, FAMILY_GROUP_ID),
-					eq(familyGroups.organizationId, ORG_ID),
+		const previousBalanceRow = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(familyGroups)
+				.where(
+					and(
+						eq(familyGroups.id, FAMILY_GROUP_ID),
+						eq(familyGroups.organizationId, ORG_ID),
+					),
 				),
-			);
+		);
 		const prevBalKop = Math.round(Number(previousBalanceRow[0]?.balance ?? 0) * 100);
 
 		// 10 concurrent identical requests simulate client double/multi-clicks and network retries
@@ -441,15 +468,17 @@ describe("Echelon 1: ACID & Concurrency Race Condition Invariants", () => {
 			"Все 9 параллельных повторных вызовов должны быть идентифицированы как дубликаты",
 		);
 
-		const updatedBalanceRow = await db
-			.select()
-			.from(familyGroups)
-			.where(
-				and(
-					eq(familyGroups.id, FAMILY_GROUP_ID),
-					eq(familyGroups.organizationId, ORG_ID),
+		const updatedBalanceRow = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(familyGroups)
+				.where(
+					and(
+						eq(familyGroups.id, FAMILY_GROUP_ID),
+						eq(familyGroups.organizationId, ORG_ID),
+					),
 				),
-			);
+		);
 		const newBalKop = Math.round(Number(updatedBalanceRow[0]?.balance ?? 0) * 100);
 
 		assert.equal(
@@ -458,15 +487,17 @@ describe("Echelon 1: ACID & Concurrency Race Condition Invariants", () => {
 			"Баланс должен увеличиться ровно на 2 000 ₽ (200 000 копеек) один раз",
 		);
 
-		const matchingPayments = await db
-			.select()
-			.from(payments)
-			.where(
-				and(
-					eq(payments.organizationId, ORG_ID),
-					eq(payments.clientMutationId, idempotencyKey),
+		const matchingPayments = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(payments)
+				.where(
+					and(
+						eq(payments.organizationId, ORG_ID),
+						eq(payments.clientMutationId, idempotencyKey),
+					),
 				),
-			);
+		);
 
 		assert.equal(
 			matchingPayments.length,

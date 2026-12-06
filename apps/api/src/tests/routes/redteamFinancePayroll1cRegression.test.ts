@@ -11,7 +11,6 @@ import {
 	kopecksToRubles,
 	type OneCClinicProfile,
 } from "@dental/shared";
-import { db } from "../../db/client.js";
 import {
 	advanceDepositTaggings,
 	appointments,
@@ -527,7 +526,6 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 					id: apptId,
 					organizationId: orgId,
 					patientId,
-					doctorId: docId,
 					doctorUserId: docId,
 					startsAt: paidDate,
 					endsAt: new Date("2026-10-12T11:00:00.000Z"),
@@ -537,7 +535,6 @@ describe("Red Team Finance, Cashbox, Refunds, IDENT Payroll & 1C PG18 Integratio
 					id: visitId,
 					organizationId: orgId,
 					patientId,
-					doctorId: docId,
 					appointmentId: apptId,
 					status: "signed",
 					createdAt: paidDate,

@@ -146,7 +146,7 @@ const mockPaymentData = {
 	status: "paid",
 };
 
-/** Счётчик вызовов идёт по tx внутри withTenantCtx (dbRaw.transaction) с разбором таблиц. */
+/** Счётчик вызовов идёт по tx внутри `withTenantWriteCtx` (dbRaw.transaction) с разбором таблиц. */
 function stubTransaction(options: {
 	lockedPatients?: Array<{ id: string; fullName?: string; familyGroupId?: string | null }>;
 	insertedRows?: unknown[];
@@ -232,7 +232,10 @@ function stubTransaction(options: {
 					const makeChain = () => {
 						const chain = {
 							orderBy: () => ({
-								for: async () => rows,
+								for: () =>
+									Object.assign(Promise.resolve(rows), {
+										limit: async () => rows,
+									}),
 								limit: async () => rows,
 							}),
 							for: () =>

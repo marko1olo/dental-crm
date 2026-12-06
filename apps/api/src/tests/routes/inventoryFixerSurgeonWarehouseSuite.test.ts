@@ -54,7 +54,10 @@ const VISIT_ID = fixtureUuid(NAMESPACE, 8);
 
 function isDbDown(error: unknown): boolean {
 	if (isDatabaseUnavailable(error)) return true;
-	const cause = (error as { cause?: unknown })?.cause;
+	const cause =
+		typeof error === "object" && error !== null && "cause" in error
+			? error.cause
+			: undefined;
 	if (cause && isDatabaseUnavailable(cause)) return true;
 	const message = error instanceof Error ? error.message : String(error);
 	return /ECONNREFUSED|connect|5432/i.test(message);
@@ -95,7 +98,7 @@ describe("Warehouse & Supply Fixer Surgeon Suite (Mandates 8v, 8e, 8n, 8bm)", ()
 					id: STAFF_ID,
 					organizationId: ORG_ID,
 					fullName: "Главный Врач / Завскладом",
-					role: "admin",
+					role: "chief_doctor",
 				});
 
 				await tx.insert(serviceCatalogItems).values({
@@ -104,8 +107,8 @@ describe("Warehouse & Supply Fixer Surgeon Suite (Mandates 8v, 8e, 8n, 8bm)", ()
 					code: "A16.07.002.099",
 					title: "Эндодонтическое лечение корневого канала",
 					category: "therapy",
-					basePriceRub: 5000,
-					priceRub: 5000,
+					basePriceKopecks: 500_000,
+					priceKopecks: 500_000,
 				});
 
 				// Fractional dose item: e.g. Anesthetic or Root Sealer in ml
@@ -117,7 +120,7 @@ describe("Warehouse & Supply Fixer Surgeon Suite (Mandates 8v, 8e, 8n, 8bm)", ()
 					unit: "мл",
 					stockQuantity: "5.100",
 					currentQty: "5.100",
-					unitCostRub: "120.00",
+					unitCostKopecks: 12_000,
 				});
 
 				// Item with negative overdraft (consumed at chairside before supplier delivery)
@@ -129,7 +132,7 @@ describe("Warehouse & Supply Fixer Surgeon Suite (Mandates 8v, 8e, 8n, 8bm)", ()
 					unit: "упак",
 					stockQuantity: "-4.500",
 					currentQty: "-4.500",
-					unitCostRub: "850.00",
+					unitCostKopecks: 85_000,
 				});
 
 				await tx.insert(patients).values({
@@ -170,7 +173,7 @@ describe("Warehouse & Supply Fixer Surgeon Suite (Mandates 8v, 8e, 8n, 8bm)", ()
 			{
 				organizationId: ORG_ID,
 				userId: STAFF_ID,
-				role: "admin",
+				role: "chief_doctor",
 			},
 			authTokenSecret(),
 		);

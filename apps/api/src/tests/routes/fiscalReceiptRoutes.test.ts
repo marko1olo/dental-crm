@@ -4,7 +4,6 @@ import { after, before, describe, it } from "node:test";
 import { createFiscalReceiptPayloadSchema } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
 import { fiscalReceiptQueue, organizations, patients, payments, users } from "../../db/schema.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../../security/identity.js";
@@ -54,8 +53,8 @@ describe("54-FZ FFD 1.2 Fiscal Routes Suite (/api/fiscal/*)", () => {
 
 		try {
 			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async () => {
-				await db
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx
 					.insert(organizations)
 					.values({
 						id: ORG_ID,
@@ -64,7 +63,7 @@ describe("54-FZ FFD 1.2 Fiscal Routes Suite (/api/fiscal/*)", () => {
 					})
 					.onConflictDoNothing();
 
-				await db
+				await tx
 					.insert(users)
 					.values({
 						id: USER_ID,
@@ -74,7 +73,7 @@ describe("54-FZ FFD 1.2 Fiscal Routes Suite (/api/fiscal/*)", () => {
 					})
 					.onConflictDoNothing();
 
-				await db
+				await tx
 					.insert(patients)
 					.values({
 						id: PATIENT_ID,
@@ -244,8 +243,8 @@ describe("54-FZ FFD 1.2 Fiscal Routes Suite (/api/fiscal/*)", () => {
 		assert.ok(body.qrString.startsWith("t="));
 
 		// Verify database queue item
-		const [queueItem] = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const [queueItem] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select()
 				.from(fiscalReceiptQueue)
 				.where(
@@ -312,14 +311,14 @@ describe("54-FZ FFD 1.2 Fiscal Routes Suite (/api/fiscal/*)", () => {
 		if (!databaseAvailable) return context.skip("Database unavailable");
 
 		const paymentId = fixtureUuid(NAMESPACE, 99);
-		await withFixtureTenant(ORG_ID, async () => {
-			await db
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
 				.insert(payments)
 				.values({
 					id: paymentId,
 					organizationId: ORG_ID,
 					patientId: PATIENT_ID,
-					amountRub: 3000,
+					amountKopecks: 300_000,
 					method: "card",
 					status: "paid",
 				})
@@ -457,14 +456,14 @@ describe("54-FZ FFD 1.2 Fiscal Routes Suite (/api/fiscal/*)", () => {
 
 		const paymentId = fixtureUuid(NAMESPACE, 98);
 		// Original split: 2000 cash + 3000 sbp = 5000 rub
-		await withFixtureTenant(ORG_ID, async () => {
-			await db
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
 				.insert(payments)
 				.values({
 					id: paymentId,
 					organizationId: ORG_ID,
 					patientId: PATIENT_ID,
-					amountRub: 5000,
+					amountKopecks: 500_000,
 					method: "other",
 					status: "paid",
 				})

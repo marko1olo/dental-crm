@@ -108,8 +108,8 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 
 		try {
 			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async () => {
-				await db
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx
 					.insert(organizations)
 					.values({
 						id: ORG_ID,
@@ -117,7 +117,7 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 						inn: "7701112233",
 					})
 					.onConflictDoNothing();
-				await db
+				await tx
 					.insert(clinics)
 					.values({
 						id: CLINIC_ID,
@@ -125,7 +125,7 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 						name: "Клинический Центр на Арбате",
 					})
 					.onConflictDoNothing();
-				await db
+				await tx
 					.insert(users)
 					.values([
 						{
@@ -158,7 +158,7 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 						},
 					])
 					.onConflictDoNothing();
-				await db
+				await tx
 					.insert(chairs)
 					.values([
 						{
@@ -184,7 +184,7 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 						},
 					])
 					.onConflictDoNothing();
-				await db
+				await tx
 					.insert(patients)
 					.values([
 						{
@@ -207,7 +207,7 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 						},
 					])
 					.onConflictDoNothing();
-				await db
+				await tx
 					.insert(doctorCommissions)
 					.values([
 						{
@@ -287,16 +287,16 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 					organizationId: ORG_ID,
 					code: "HYG-01",
 					title: "Комплексная гигиена полости рта",
-					basePriceRub: 7000,
-					priceRub: 7000,
+					basePriceKopecks: 700_000,
+					priceKopecks: 700_000,
 				},
 				{
 					id: SERV_IMPLANT,
 					organizationId: ORG_ID,
 					code: "IMP-01",
 					title: "Установка имплантата Straumann BLX",
-					basePriceRub: 85000,
-					priceRub: 85000,
+					basePriceKopecks: 8_500_000,
+					priceKopecks: 8_500_000,
 				},
 			]);
 			await tx.insert(inventoryItems).values([
@@ -305,14 +305,14 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 					organizationId: ORG_ID,
 					name: "Ультракаин Д-С Форте",
 					stockQuantity: "100",
-					unitCostRub: "180.00",
+					unitCostKopecks: 18_000,
 				},
 				{
 					id: ITEM_IMPLANT,
 					organizationId: ORG_ID,
 					name: "Имплантат Straumann BLX 4.0",
 					stockQuantity: "15",
-					unitCostRub: "22000.00",
+					unitCostKopecks: 2_200_000,
 				},
 			]);
 			await tx.insert(procedureMaterialRules).values([
@@ -346,8 +346,8 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 				serviceId: SERV_HYGIENE,
 				title: "Комплексная гигиена полости рта",
 				quantity: "1",
-				priceRub: 7000,
-				unitPriceRub: 7000,
+				priceKopecks: 700_000,
+				unitPriceKopecks: 700_000,
 				status: "approved",
 			});
 		});
@@ -385,7 +385,7 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 				organizationId: ORG_ID,
 				patientId: PATIENT_1_ID,
 				visitId: VISIT_T1,
-				amountRub: 7000,
+				amountKopecks: 700_000,
 				method: "cash",
 				status: "paid",
 				taxDeductionCode: "1",
@@ -411,8 +411,8 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 				serviceId: SERV_IMPLANT,
 				title: "Установка имплантата Straumann BLX",
 				quantity: "1",
-				priceRub: 85000,
-				unitPriceRub: 85000,
+				priceKopecks: 8_500_000,
+				unitPriceKopecks: 8_500_000,
 				status: "approved",
 			});
 		});
@@ -453,12 +453,12 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 
 		// Sberbank Webhook for 85,000 RUB
 		const orderId = "sber-scenario1-implant-85k";
-		await withFixtureTenant(ORG_ID, async () => {
-			await db.insert(sberbankTransactions).values({
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(sberbankTransactions).values({
 				organizationId: ORG_ID,
 				patientId: PATIENT_1_ID,
 				orderId,
-				amountKopecks: 8500000n,
+				amountKopecks: 8_500_000,
 				status: "pending",
 			});
 		});
@@ -473,8 +473,8 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 		assert.equal(sberRes.statusCode, 200);
 
 		// Tag payment with taxDeductionCode: 2 (expensive treatment)
-		await withFixtureTenant(ORG_ID, async () => {
-			await db
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
 				.update(payments)
 				.set({
 					visitId: VISIT_S1,
@@ -493,11 +493,11 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 		});
 
 		// 4. Generate Annual FNS KND 1151156 Tax Certificate
-		const [pay1] = await withFixtureTenant(ORG_ID, async () =>
-			db.select().from(payments).where(eq(payments.visitId, VISIT_T1)),
+		const [pay1] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx.select().from(payments).where(eq(payments.visitId, VISIT_T1)),
 		);
-		const [pay2] = await withFixtureTenant(ORG_ID, async () =>
-			db.select().from(payments).where(eq(payments.visitId, VISIT_S1)),
+		const [pay2] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx.select().from(payments).where(eq(payments.visitId, VISIT_S1)),
 		);
 		assert.ok(pay1 && pay2);
 
@@ -571,9 +571,9 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 
 		assert.equal(taxRes.ok, true);
 		if (taxRes.ok) {
-			assert.match(taxRes.xml, /СуммаКод1="7000\.00"/);
-			assert.match(taxRes.xml, /СуммаКод2="85000\.00"/);
-			assert.match(taxRes.xml, /ПрПациент="1"/);
+			assert.match(taxRes.xml, /КодУслуг="1"\s+СумОпл="7000\.00"/);
+			assert.match(taxRes.xml, /КодУслуг="2"\s+СумОпл="85000\.00"/);
+			assert.match(taxRes.xml, /ПризнПац="1"/);
 		}
 	});
 
@@ -761,16 +761,16 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 					organizationId: ORG_ID,
 					code: "ENDO-01",
 					title: "Экстирпация пульпы, механическая обработка каналов",
-					basePriceRub: 5000,
-					priceRub: 5000,
+					basePriceKopecks: 500_000,
+					priceKopecks: 500_000,
 				},
 				{
 					id: SERV_ENDO_2,
 					organizationId: ORG_ID,
 					code: "ENDO-02",
 					title: "Пломбирование каналов гуттаперчей + композит",
-					basePriceRub: 8000,
-					priceRub: 8000,
+					basePriceKopecks: 800_000,
+					priceKopecks: 800_000,
 				},
 			]);
 			await tx.insert(inventoryItems).values([
@@ -779,14 +779,14 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 					organizationId: ORG_ID,
 					name: "Временный пломбировочный материал Септопак",
 					stockQuantity: "25",
-					unitCostRub: "120.00",
+					unitCostKopecks: 12_000,
 				},
 				{
 					id: ITEM_GUTTA,
 					organizationId: ORG_ID,
 					name: "Гуттаперчевые штифты 0.04",
 					stockQuantity: "50",
-					unitCostRub: "400.00",
+					unitCostKopecks: 40_000,
 				},
 			]);
 			await tx.insert(procedureMaterialRules).values([
@@ -820,8 +820,8 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 				serviceId: SERV_ENDO_1,
 				title: "Экстирпация пульпы, механическая обработка каналов",
 				quantity: "1",
-				priceRub: 5000,
-				unitPriceRub: 5000,
+				priceKopecks: 500_000,
+				unitPriceKopecks: 500_000,
 				status: "approved",
 			});
 		});
@@ -858,12 +858,12 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 		});
 
 		// Advance payment: 5,000 RUB cash
-		await withFixtureTenant(ORG_ID, async () => {
-			await db.insert(payments).values({
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(payments).values({
 				organizationId: ORG_ID,
 				patientId: PATIENT_2_ID,
 				visitId: PULP_V1,
-				amountRub: 5000,
+				amountKopecks: 500_000,
 				method: "cash",
 				status: "paid",
 				paidAt: new Date(),
@@ -885,8 +885,8 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 				serviceId: SERV_ENDO_2,
 				title: "Пломбирование каналов гуттаперчей + композит",
 				quantity: "1",
-				priceRub: 8000,
-				unitPriceRub: 8000,
+				priceKopecks: 800_000,
+				unitPriceKopecks: 800_000,
 				status: "approved",
 			});
 		});
@@ -953,18 +953,18 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 		const orderId = "sber-async-reconnect-999";
 
 		// 1. Visit was performed, invoice issued, pending transaction created
-		await withFixtureTenant(ORG_ID, async () => {
-			await db.insert(visits).values({
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(visits).values({
 				id: PARTITION_VISIT_ID,
 				organizationId: ORG_ID,
 				patientId: PATIENT_3_ID,
 				status: "draft",
 			});
-			await db.insert(sberbankTransactions).values({
+			await tx.insert(sberbankTransactions).values({
 				organizationId: ORG_ID,
 				patientId: PATIENT_3_ID,
 				orderId,
-				amountKopecks: 1500000n, // 15,000.00 RUB
+				amountKopecks: 1_500_000, // 15,000.00 RUB
 				status: "pending",
 			});
 		});
@@ -981,13 +981,13 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 		assert.equal(webhookRes.statusCode, 200);
 
 		// 3. Verify ledger is healed: transaction is marked success and paid payment record exists
-		const [tx] = await withFixtureTenant(ORG_ID, async () =>
-			db.select().from(sberbankTransactions).where(eq(sberbankTransactions.orderId, orderId)),
+		const [tx] = await withFixtureTenant(ORG_ID, async (tenantTx) =>
+			tenantTx.select().from(sberbankTransactions).where(eq(sberbankTransactions.orderId, orderId)),
 		);
 		assert.equal(tx?.status, "success");
 
-		const [payment] = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const [payment] = await withFixtureTenant(ORG_ID, async (tenantTx) =>
+			tenantTx
 				.select()
 				.from(payments)
 				.where(
@@ -999,6 +999,6 @@ describe("Tier 4: Real-World Clinical Workload Scenarios & Edge Environments", (
 		);
 		assert.ok(payment);
 		assert.equal(payment.status, "paid");
-		assert.equal(payment.amountRub, 15000);
+		assert.equal(payment.amountKopecks, 1_500_000);
 	});
 });

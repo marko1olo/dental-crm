@@ -155,8 +155,7 @@ describe("P1 AuditDoors, Session Revocation, ACID & Contract Regression", () => 
 				name: "План П1",
 				title: "План П1",
 				status: "Draft",
-				totalPriceRub: "10000",
-				totalPriceKopecks: 1000000n,
+				totalPriceKopecks: 1_000_000,
 			});
 
 			await tx.insert(patientInvoices).values({
@@ -165,9 +164,7 @@ describe("P1 AuditDoors, Session Revocation, ACID & Contract Regression", () => 
 				patientId: PATIENT_ID,
 				visitId: VISIT_ID,
 				status: "paid",
-				totalAmountRub: 1000,
-				totalRub: "1000.00",
-				totalPriceKopecks: 100000n,
+				totalPriceKopecks: 100_000,
 			});
 
 			await tx.insert(treatmentItems).values({
@@ -178,10 +175,8 @@ describe("P1 AuditDoors, Session Revocation, ACID & Contract Regression", () => 
 				invoiceId: INVOICE_ID,
 				title: "Пломбирование",
 				quantity: "1",
-				priceRub: 1000,
-				unitPriceRub: 1000,
-				priceKopecks: 100000n,
-				unitPriceKopecks: 100000n,
+				priceKopecks: 100_000,
+				unitPriceKopecks: 100_000,
 				status: "completed",
 			});
 
@@ -190,8 +185,7 @@ describe("P1 AuditDoors, Session Revocation, ACID & Contract Regression", () => 
 				organizationId: ORG_ID,
 				patientId: PATIENT_ID,
 				visitId: VISIT_ID,
-				amountRub: 1000,
-				amountKopecks: 100000n,
+				amountKopecks: 100_000,
 				method: "cash",
 				status: "paid",
 			});
@@ -424,8 +418,7 @@ describe("P1 AuditDoors, Session Revocation, ACID & Contract Regression", () => 
 				organizationId: ORG_ID,
 				patientId: PATIENT_ID,
 				visitId: VISIT_ID,
-				amountRub: -500,
-				amountKopecks: -50000n,
+				amountKopecks: -50_000,
 				method: "cash",
 				status: "refunded",
 			});
@@ -442,8 +435,7 @@ describe("P1 AuditDoors, Session Revocation, ACID & Contract Regression", () => 
 				organizationId: ORG_ID,
 				patientId: PATIENT_ID,
 				visitId: VISIT_ID,
-				amountRub: -500,
-				amountKopecks: -50000n,
+				amountKopecks: -50_000,
 				method: "cash",
 				status: "refunded",
 			});

@@ -155,7 +155,7 @@ describe("Treatment Plan Domain: 3-Tier Math, 13% Tax Deduction, Consumables Hid
 					quantity: 1,
 					totalKopecks: 5500100,
 				},
-				planPayload.items[1]!,
+				...(planPayload.items[1] ? [planPayload.items[1]] : []),
 			],
 		};
 		const { sha256Hex: tamperedHash } = computeGostSigningDigestSha256(
@@ -216,6 +216,9 @@ describe("Treatment Plan Domain: 3-Tier Math, 13% Tax Deduction, Consumables Hid
 					],
 					alternatives: ["Съемное протезирование"],
 					risksAndLimitations: ["Соблюдение гигиены полости рта"],
+					patientQuestionsAnswered: true,
+					planRequiresSeparateConsent: true,
+					planRequiresNewApprovalOnChange: true,
 				},
 			},
 		};
@@ -251,7 +254,12 @@ describe("Treatment Plan Domain: 3-Tier Math, 13% Tax Deduction, Consumables Hid
 				mode: "solo_doctor",
 				timezone: "Europe/Moscow",
 				defaultVisitMinutes: 30,
-				scheduleDefaults: { workStartHour: 9, workEndHour: 21, stepMinutes: 30 },
+				scheduleDefaults: {
+					workdayStart: "09:00",
+					workdayEnd: "21:00",
+					workingDays: [1, 2, 3, 4, 5],
+					appointmentBufferMinutes: 10,
+				},
 				networkEnabled: false,
 				egiszEnabled: false,
 				updatedAt: "2026-11-01T10:00:00.000Z",

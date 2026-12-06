@@ -215,7 +215,7 @@ test("RED-TEAM HAMMER: WAVE 14 — Export Endpoints & Medical Search Penetration
 					id: PAYMENT_ID,
 					organizationId: ORG_ID,
 					patientId: PATIENT_IVANOV_ID,
-					amountRub: 5000,
+					amountKopecks: 500_000,
 					status: "paid",
 					paidAt: new Date("2026-09-01T10:00:00.000Z"),
 				}).onConflictDoNothing();
@@ -311,7 +311,7 @@ test("RED-TEAM HAMMER: WAVE 14 — Export Endpoints & Medical Search Penetration
 		assert.equal(jsonRes.statusCode, 200);
 		const rawJsonPatients = JSON.parse(jsonRes.body);
 		const jsonPatients = Array.isArray(rawJsonPatients) ? rawJsonPatients : (rawJsonPatients?.data ?? []);
-		const targetPatient = jsonPatients.find((p: any) => p.id === PATIENT_K02_ID);
+		const targetPatient = jsonPatients.find((p: { id?: unknown }) => p.id === PATIENT_K02_ID);
 		assert.ok(targetPatient);
 		assert.equal(typeof targetPatient.balanceKopecks, "number", "JSON экспорт обязан содержать balanceKopecks!");
 		assert.equal(targetPatient.diagnosis, undefined, "Поле diagnosis не должно существовать в экспорте!");
@@ -364,7 +364,7 @@ test("RED-TEAM HAMMER: WAVE 14 — Export Endpoints & Medical Search Penetration
 		assert.equal(jsonRes.statusCode, 200);
 		const rawJsonLeads = JSON.parse(jsonRes.body);
 		const jsonLeads = Array.isArray(rawJsonLeads) ? rawJsonLeads : (rawJsonLeads?.data ?? []);
-		const targetLead = jsonLeads.find((l: any) => l.id === LEAD_WITH_DIAGNOSIS_ID);
+		const targetLead = jsonLeads.find((l: { id?: unknown }) => l.id === LEAD_WITH_DIAGNOSIS_ID);
 		assert.ok(targetLead);
 		assert.ok(targetLead.notes.includes("[Сведения защищены 152-ФЗ]"));
 

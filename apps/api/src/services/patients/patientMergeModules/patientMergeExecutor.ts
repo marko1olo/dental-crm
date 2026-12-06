@@ -54,26 +54,26 @@ export async function mergePatients(
 		return { ok: false, reason: "Указана одна и та же карточка." };
 	}
 
-	const columns = await patientReferenceColumns();
-	const availableReferenceColumns = new Set(
-		columns.map((column) => `${column.tableName}.${column.columnName}`),
-	);
-	const existingConflictTables = UNIQUE_CONFLICT_TABLES.filter((conflict) =>
-		availableReferenceColumns.has(`${conflict.table}.${conflict.column}`),
-	);
-	if (columns.length === 0) {
-		return {
-			ok: false,
-			reason: "Не удалось определить связи карточки в базе. Слияние отменено.",
-		};
-	}
-
 	const movedRows: Record<string, number> = {};
 	const droppedConflicts: Record<string, number> = {};
 	const filledFields: string[] = [];
 
 	try {
 		const outcome = await withTenantWriteCtx(input.organizationId, async (tx) => {
+			const columns = await patientReferenceColumns(tx);
+			const availableReferenceColumns = new Set(
+				columns.map((column) => `${column.tableName}.${column.columnName}`),
+			);
+			const existingConflictTables = UNIQUE_CONFLICT_TABLES.filter((conflict) =>
+				availableReferenceColumns.has(`${conflict.table}.${conflict.column}`),
+			);
+			if (columns.length === 0) {
+				return {
+					ok: false as const,
+					reason:
+						"Не удалось определить связи карточки в базе. Слияние отменено.",
+				};
+			}
 			// 1. Детерминированный порядок блокировки строк для предотвращения взаимных блокировок (deadlocks)
 			const [firstId, secondId] = [
 				input.primaryPatientId,

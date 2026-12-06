@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import {
 	inventoryItems,
 	inventoryTransactions,
@@ -100,23 +100,23 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 
 		try {
 			// Очистка и начальная фикстура для ORG_A
-			await withFixtureTenant(ORG_A, async () => {
-				await db
+			await withFixtureTenant(ORG_A, async (tx) => {
+				await tx
 					.delete(labItems)
 					.where(eq(labItems.organizationId, ORG_A));
-				await db
+				await tx
 					.delete(labOrders)
 					.where(eq(labOrders.organizationId, ORG_A));
-				await db
+				await tx
 					.delete(inventoryTransactions)
 					.where(eq(inventoryTransactions.organizationId, ORG_A));
-				await db
+				await tx
 					.delete(inventoryItems)
 					.where(eq(inventoryItems.organizationId, ORG_A));
-				await db.delete(patients).where(eq(patients.organizationId, ORG_A));
-				await db.delete(users).where(eq(users.organizationId, ORG_A));
+				await tx.delete(patients).where(eq(patients.organizationId, ORG_A));
+				await tx.delete(users).where(eq(users.organizationId, ORG_A));
 
-				await db
+				await tx
 					.insert(organizations)
 					.values({
 						id: ORG_A,
@@ -124,7 +124,7 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 					})
 					.onConflictDoNothing();
 
-				await db
+				await tx
 					.insert(users)
 					.values({
 						id: USER_A,
@@ -135,7 +135,7 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 					})
 					.onConflictDoNothing();
 
-				await db
+				await tx
 					.insert(patients)
 					.values({
 						id: PATIENT_A,
@@ -147,7 +147,7 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 					.onConflictDoNothing();
 
 				// Материал 1: начальный остаток ровно 1 шт (для атаки 10 параллельных списаний)
-				await db.insert(inventoryItems).values({
+				await tx.insert(inventoryItems).values({
 					id: ITEM_STOCK_1_ID,
 					organizationId: ORG_A,
 					name: "Анестетик Артикаин с адреналином 1:100000 (последняя карпула)",
@@ -156,11 +156,11 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 					currentQty: "1",
 					stockQuantity: "1",
 					minQty: "5",
-					unitCostRub: "150.00",
+					unitCostKopecks: 15_000,
 				});
 
 				// Материал 2: начальный остаток ровно 0 шт (для разнонаправленной гонки 5x+2 и 5x-1)
-				await db.insert(inventoryItems).values({
+				await tx.insert(inventoryItems).values({
 					id: ITEM_BIDIRECTIONAL_ID,
 					organizationId: ORG_A,
 					name: "Имплантат Дентальный Титановый 4.0x10",
@@ -169,11 +169,11 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 					currentQty: "0",
 					stockQuantity: "0",
 					minQty: "2",
-					unitCostRub: "7500.00",
+					unitCostKopecks: 750_000,
 				});
 
 				// Наряд ЗТЛ для ORG_A
-				await db.insert(labOrders).values({
+				await tx.insert(labOrders).values({
 					id: LAB_ORDER_A_ID,
 					organizationId: ORG_A,
 					patientId: PATIENT_A,
@@ -186,23 +186,23 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 			});
 
 			// Очистка и начальная фикстура для ORG_B
-			await withFixtureTenant(ORG_B, async () => {
-				await db
+			await withFixtureTenant(ORG_B, async (tx) => {
+				await tx
 					.delete(labItems)
 					.where(eq(labItems.organizationId, ORG_B));
-				await db
+				await tx
 					.delete(labOrders)
 					.where(eq(labOrders.organizationId, ORG_B));
-				await db
+				await tx
 					.delete(inventoryTransactions)
 					.where(eq(inventoryTransactions.organizationId, ORG_B));
-				await db
+				await tx
 					.delete(inventoryItems)
 					.where(eq(inventoryItems.organizationId, ORG_B));
-				await db.delete(patients).where(eq(patients.organizationId, ORG_B));
-				await db.delete(users).where(eq(users.organizationId, ORG_B));
+				await tx.delete(patients).where(eq(patients.organizationId, ORG_B));
+				await tx.delete(users).where(eq(users.organizationId, ORG_B));
 
-				await db
+				await tx
 					.insert(organizations)
 					.values({
 						id: ORG_B,
@@ -210,7 +210,7 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 					})
 					.onConflictDoNothing();
 
-				await db
+				await tx
 					.insert(users)
 					.values({
 						id: USER_B,
@@ -221,7 +221,7 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 					})
 					.onConflictDoNothing();
 
-				await db
+				await tx
 					.insert(patients)
 					.values({
 						id: PATIENT_B,
@@ -232,7 +232,7 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 					})
 					.onConflictDoNothing();
 
-				await db.insert(labOrders).values({
+				await tx.insert(labOrders).values({
 					id: LAB_ORDER_B_ID,
 					organizationId: ORG_B,
 					patientId: PATIENT_B,
@@ -252,37 +252,37 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 	after(async () => {
 		if (databaseAvailable) {
 			try {
-				await withFixtureTenant(ORG_A, async () => {
-					await db
+				await withFixtureTenant(ORG_A, async (tx) => {
+					await tx
 						.delete(labItems)
 						.where(eq(labItems.organizationId, ORG_A));
-					await db
+					await tx
 						.delete(labOrders)
 						.where(eq(labOrders.organizationId, ORG_A));
-					await db
+					await tx
 						.delete(inventoryTransactions)
 						.where(eq(inventoryTransactions.organizationId, ORG_A));
-					await db
+					await tx
 						.delete(inventoryItems)
 						.where(eq(inventoryItems.organizationId, ORG_A));
-					await db.delete(patients).where(eq(patients.organizationId, ORG_A));
-					await db.delete(users).where(eq(users.organizationId, ORG_A));
+					await tx.delete(patients).where(eq(patients.organizationId, ORG_A));
+					await tx.delete(users).where(eq(users.organizationId, ORG_A));
 				});
-				await withFixtureTenant(ORG_B, async () => {
-					await db
+				await withFixtureTenant(ORG_B, async (tx) => {
+					await tx
 						.delete(labItems)
 						.where(eq(labItems.organizationId, ORG_B));
-					await db
+					await tx
 						.delete(labOrders)
 						.where(eq(labOrders.organizationId, ORG_B));
-					await db
+					await tx
 						.delete(inventoryTransactions)
 						.where(eq(inventoryTransactions.organizationId, ORG_B));
-					await db
+					await tx
 						.delete(inventoryItems)
 						.where(eq(inventoryItems.organizationId, ORG_B));
-					await db.delete(patients).where(eq(patients.organizationId, ORG_B));
-					await db.delete(users).where(eq(users.organizationId, ORG_B));
+					await tx.delete(patients).where(eq(patients.organizationId, ORG_B));
+					await tx.delete(users).where(eq(users.organizationId, ORG_B));
 				});
 			} catch {
 				// cleanup ignore
@@ -325,38 +325,42 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 		);
 
 		// Проверка в базе данных PostgreSQL:
-		const [itemInDb] = await db
-			.select()
-			.from(inventoryItems)
-			.where(
-				and(
-					eq(inventoryItems.organizationId, ORG_A),
-					eq(inventoryItems.id, ITEM_STOCK_1_ID),
+		const [itemInDb] = await withTenantReadCtx(ORG_A, (tx) =>
+			tx
+				.select()
+				.from(inventoryItems)
+				.where(
+					and(
+						eq(inventoryItems.organizationId, ORG_A),
+						eq(inventoryItems.id, ITEM_STOCK_1_ID),
+					),
 				),
-			);
+		);
 
 		assert.ok(itemInDb, "itemInDb must exist");
 
 		console.log(
-			`[POSTGRESQL INVENTORY_ITEMS]: stockQuantity = ${itemInDb!.stockQuantity}`,
+			`[POSTGRESQL INVENTORY_ITEMS]: stockQuantity = ${itemInDb.stockQuantity}`,
 		);
 
 		assert.strictEqual(
-			Number(itemInDb!.stockQuantity),
+			Number(itemInDb.stockQuantity),
 			-9,
 			"Остаток в БД обязан быть строго равен -9 (мягкий минусовой овердрафт для всех 10 карпул без блокировки врача)",
 		);
 
 		// Проверка журнала проводок (inventory_transactions):
-		const transactions = await db
-			.select()
-			.from(inventoryTransactions)
-			.where(
-				and(
-					eq(inventoryTransactions.organizationId, ORG_A),
-					eq(inventoryTransactions.inventoryItemId, ITEM_STOCK_1_ID),
+		const transactions = await withTenantReadCtx(ORG_A, (tx) =>
+			tx
+				.select()
+				.from(inventoryTransactions)
+				.where(
+					and(
+						eq(inventoryTransactions.organizationId, ORG_A),
+						eq(inventoryTransactions.inventoryItemId, ITEM_STOCK_1_ID),
+					),
 				),
-			);
+		);
 
 		console.log(
 			`[POSTGRESQL INVENTORY_TRANSACTIONS]: Записей в журнале: ${transactions.length}`,
@@ -414,24 +418,26 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 
 		// Проверяем конечный остаток в PostgreSQL:
 		// 0 + (5 * 2) - (5 * 1) = 5
-		const [itemInDb] = await db
-			.select()
-			.from(inventoryItems)
-			.where(
-				and(
-					eq(inventoryItems.organizationId, ORG_A),
-					eq(inventoryItems.id, ITEM_BIDIRECTIONAL_ID),
+		const [itemInDb] = await withTenantReadCtx(ORG_A, (tx) =>
+			tx
+				.select()
+				.from(inventoryItems)
+				.where(
+					and(
+						eq(inventoryItems.organizationId, ORG_A),
+						eq(inventoryItems.id, ITEM_BIDIRECTIONAL_ID),
+					),
 				),
-			);
+		);
 
 		assert.ok(itemInDb, "itemInDb must exist");
 
 		console.log(
-			`[BIDIRECTIONAL FINAL STOCK]: ${itemInDb!.stockQuantity} шт (ожидалось: 5.000)`,
+			`[BIDIRECTIONAL FINAL STOCK]: ${itemInDb.stockQuantity} шт (ожидалось: 5.000)`,
 		);
 
 		assert.strictEqual(
-			Number(itemInDb!.stockQuantity),
+			Number(itemInDb.stockQuantity),
 			5,
 			"Конечный остаток обязан быть математически точным: 5",
 		);
@@ -509,15 +515,17 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 		);
 
 		// Проверка в базе данных PostgreSQL:
-		const itemsInDb = await db
-			.select()
-			.from(labItems)
-			.where(
-				and(
-					eq(labItems.organizationId, ORG_A),
-					eq(labItems.labOrderId, LAB_ORDER_A_ID),
+		const itemsInDb = await withTenantReadCtx(ORG_A, (tx) =>
+			tx
+				.select()
+				.from(labItems)
+				.where(
+					and(
+						eq(labItems.organizationId, ORG_A),
+						eq(labItems.labOrderId, LAB_ORDER_A_ID),
+					),
 				),
-			);
+		);
 
 		console.log(
 			`[POSTGRESQL LAB_ITEMS COUNT]: Сохранено в БД: ${itemsInDb.length} позиций`,
@@ -580,10 +588,12 @@ describe("PROSECUTOR 2: ТРИНАДЦАТАЯ ВОЛНА (INVENTORY STOCK RACE 
 		);
 
 		// Проверка в базе: зуб 23 не появился ни у кого
-		const [leakedItem] = await db
-			.select()
-			.from(labItems)
-			.where(eq(labItems.toothFdi, 23));
+		const [leakedItem] = await withTenantReadCtx(ORG_A, (tx) =>
+			tx
+				.select()
+				.from(labItems)
+				.where(eq(labItems.toothFdi, 23)),
+		);
 
 		assert.strictEqual(
 			leakedItem,

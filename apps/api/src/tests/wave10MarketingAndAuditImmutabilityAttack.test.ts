@@ -64,7 +64,6 @@ function findMedicalLeaksInPayload(obj: unknown, path = ""): string[] {
 	const leaks: string[] = [];
 	if (!obj || typeof obj !== "object") return leaks;
 
-	const record = obj as Record<string, unknown>;
 	const prohibitedKeys = [
 		"diagnosis",
 		"mkb10",
@@ -75,7 +74,7 @@ function findMedicalLeaksInPayload(obj: unknown, path = ""): string[] {
 		"complaints",
 	];
 
-	for (const [key, value] of Object.entries(record)) {
+	for (const [key, value] of Object.entries(obj)) {
 		const currentPath = path ? `${path}.${key}` : key;
 		const lowerKey = key.toLowerCase();
 
@@ -237,7 +236,7 @@ test("RED-TEAM HAMMER: WAVE 10 — Marketing Attribution, Files & Audit Immutabi
 					id: PAYMENT_ID,
 					organizationId: ORG_ID,
 					patientId: ACTIVE_PATIENT_ID,
-					amountRub: 12500,
+					amountKopecks: 1_250_000,
 					status: "paid",
 					method: "card",
 				}).onConflictDoNothing();

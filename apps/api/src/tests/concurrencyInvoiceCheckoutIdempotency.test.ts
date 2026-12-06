@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../db/client.js";
+import { withTenantReadCtx } from "../db/rls.js";
 import {
 	familyGroups,
 	organizations,
@@ -123,8 +123,7 @@ describe("Fastify Concurrency: Invoice Checkout Idempotency & Split Payment Anti
 					id: INVOICE_ID,
 					organizationId: ORG_ID,
 					patientId: PATIENT_HEAD_ID,
-					totalRub: "4500.00",
-					totalAmountRub: 4500,
+					totalPriceKopecks: 450_000,
 					status: "draft",
 				})
 				.onConflictDoNothing();
@@ -226,15 +225,17 @@ describe("Fastify Concurrency: Invoice Checkout Idempotency & Split Payment Anti
 		assert.equal(uniqueIds.length, 1, "Все 10 ответов обязаны содержать идентичный payment.id");
 
 		// Verify database row count
-		const dbPayments = await db
-			.select()
-			.from(payments)
-			.where(
-				and(
-					eq(payments.organizationId, ORG_ID),
-					eq(payments.clientMutationId, idempotencyKey),
+		const dbPayments = await withTenantReadCtx(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(payments)
+				.where(
+					and(
+						eq(payments.organizationId, ORG_ID),
+						eq(payments.clientMutationId, idempotencyKey),
+					),
 				),
-			);
+		);
 
 		assert.equal(
 			dbPayments.length,
@@ -242,18 +243,20 @@ describe("Fastify Concurrency: Invoice Checkout Idempotency & Split Payment Anti
 			"В базе данных PostgreSQL обязана быть создана ровно 1 запись платежа (Zero Double-Spend)",
 		);
 		assert.equal(dbPayments[0]?.status, "paid");
-		assert.equal(Number(dbPayments[0]?.amountRub), 4500);
+		assert.equal(Number(dbPayments[0]?.amountKopecks), 450_000);
 
 		// Verify invoice status
-		const [invoice] = await db
-			.select()
-			.from(patientInvoices)
-			.where(
-				and(
-					eq(patientInvoices.organizationId, ORG_ID),
-					eq(patientInvoices.id, INVOICE_ID),
+		const [invoice] = await withTenantReadCtx(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(patientInvoices)
+				.where(
+					and(
+						eq(patientInvoices.organizationId, ORG_ID),
+						eq(patientInvoices.id, INVOICE_ID),
+					),
 				),
-			);
+		);
 
 		assert.equal(invoice?.status, "paid", "Счет обязан перейти в статус paid");
 	});
@@ -316,15 +319,17 @@ describe("Fastify Concurrency: Invoice Checkout Idempotency & Split Payment Anti
 		}
 
 		// Verify database final balance
-		const [dbFamily] = await db
-			.select()
-			.from(familyGroups)
-			.where(
-				and(
-					eq(familyGroups.id, FAMILY_GROUP_ID),
-					eq(familyGroups.organizationId, ORG_ID),
+		const [dbFamily] = await withTenantReadCtx(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(familyGroups)
+				.where(
+					and(
+						eq(familyGroups.id, FAMILY_GROUP_ID),
+						eq(familyGroups.organizationId, ORG_ID),
+					),
 				),
-			);
+		);
 
 		assert.equal(
 			Number(dbFamily?.balance),
@@ -334,15 +339,17 @@ describe("Fastify Concurrency: Invoice Checkout Idempotency & Split Payment Anti
 	});
 
 	test("3. Exact Kopeck Integrity: 10 concurrent topups of 155.55 ₽ yield exact ending balance without float drift", async () => {
-		const initialBalanceRow = await db
-			.select()
-			.from(familyGroups)
-			.where(
-				and(
-					eq(familyGroups.id, FAMILY_GROUP_ID),
-					eq(familyGroups.organizationId, ORG_ID),
+		const initialBalanceRow = await withTenantReadCtx(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(familyGroups)
+				.where(
+					and(
+						eq(familyGroups.id, FAMILY_GROUP_ID),
+						eq(familyGroups.organizationId, ORG_ID),
+					),
 				),
-			);
+		);
 		const startBalKop = Math.round(Number(initialBalanceRow[0]?.balance ?? 0) * 100);
 
 		const topupAmountRub = 155.55; // 15 555 копеек
@@ -371,15 +378,17 @@ describe("Fastify Concurrency: Invoice Checkout Idempotency & Split Payment Anti
 			assert.equal(r.statusCode, 200, `Пополнение обязано быть успешным: ${r.body}`);
 		}
 
-		const endingBalanceRow = await db
-			.select()
-			.from(familyGroups)
-			.where(
-				and(
-					eq(familyGroups.id, FAMILY_GROUP_ID),
-					eq(familyGroups.organizationId, ORG_ID),
+		const endingBalanceRow = await withTenantReadCtx(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(familyGroups)
+				.where(
+					and(
+						eq(familyGroups.id, FAMILY_GROUP_ID),
+						eq(familyGroups.organizationId, ORG_ID),
+					),
 				),
-			);
+		);
 		const endBalKop = Math.round(Number(endingBalanceRow[0]?.balance ?? 0) * 100);
 
 		const expectedDiffKop = 10 * 15555; // 155 550 копеек

@@ -71,7 +71,7 @@ export async function registerLoyaltyLedgerRoutes(app: FastifyInstance) {
 		path: "/api/loyalty/redeem",
 		permission: LOYALTY_WRITE_PERMISSION,
 		authOptions: LOYALTY_AUTH,
-		idempotency: "optional_header",
+		idempotency: "domain_managed",
 		execute: async ({ organizationId: orgId, tx, request, reply }) => {
 			const idempotencyKey = extractIdempotencyKey(request);
 			if (idempotencyKey && !isValidUuid(idempotencyKey)) {

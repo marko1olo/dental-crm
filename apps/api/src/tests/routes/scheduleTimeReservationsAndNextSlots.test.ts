@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
 import {
 	appointments,
 	auditEvents,
@@ -26,6 +25,7 @@ import { signToken } from "../../utils/cryptoHelper.js";
 import {
 	fixtureUuid,
 	isDatabaseUnavailable,
+	purgeFixtureOrganizations,
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
 import { createIdempotentTenantTestApp } from "../support/tenantTestApp.js";
@@ -105,122 +105,117 @@ describe("Schedule Time Reservations CRUD, Next-Free-Slots & Recent Visits Summa
 			authTokenSecret(),
 		);
 
-		await db.delete(treatmentItems).where(eq(treatmentItems.organizationId, ORG_ID));
-		await db.delete(visitDiaries).where(eq(visitDiaries.organizationId, ORG_ID));
-		await db.delete(visits).where(eq(visits.organizationId, ORG_ID));
-		await db.delete(appointments).where(eq(appointments.organizationId, ORG_ID));
-		await db.delete(scheduleTimeReservations).where(eq(scheduleTimeReservations.organizationId, ORG_ID));
-		await db.delete(scheduleTimeReservations).where(eq(scheduleTimeReservations.organizationId, OTHER_ORG_ID));
-		await db.delete(serviceCatalogItems).where(eq(serviceCatalogItems.organizationId, ORG_ID));
-		await db.delete(patients).where(eq(patients.organizationId, ORG_ID));
-		await db.delete(chairs).where(eq(chairs.organizationId, ORG_ID));
-		await db.delete(clinics).where(eq(clinics.organizationId, ORG_ID));
+		await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
 
-		await db
-			.insert(organizations)
-			.values([
-				{ id: ORG_ID, name: "Клиника Тест Резервы", inn: "7702345678" },
-				{ id: OTHER_ORG_ID, name: "Клиника Чужая", inn: "7702345679" },
-			])
-			.onConflictDoNothing();
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: ORG_ID, name: "Клиника Тест Резервы", inn: "7702345678" })
+				.onConflictDoNothing();
 
-		await db
-			.insert(clinics)
-			.values({
-				id: CLINIC_ID,
-				organizationId: ORG_ID,
-				name: "Основное отделение",
-				timezone: "Europe/Moscow",
-			})
-			.onConflictDoNothing();
-
-		await db
-			.insert(chairs)
-			.values({
-				id: CHAIR_ID,
-				organizationId: ORG_ID,
-				clinicId: CLINIC_ID,
-				name: "Кресло 1",
-				isActive: true,
-			})
-			.onConflictDoNothing();
-
-		await db
-			.insert(users)
-			.values([
-				{
-					id: DOCTOR_ID,
+			await tx
+				.insert(clinics)
+				.values({
+					id: CLINIC_ID,
 					organizationId: ORG_ID,
-					fullName: "Д-р Воронов И.А.",
-					role: "doctor",
-					isActive: true,
-					workingHours: [
-						{ weekday: 1, enabled: true, start: "09:00", end: "18:00" },
-						{ weekday: 2, enabled: true, start: "09:00", end: "18:00" },
-						{ weekday: 3, enabled: true, start: "09:00", end: "18:00" },
-						{ weekday: 4, enabled: true, start: "09:00", end: "18:00" },
-						{ weekday: 5, enabled: true, start: "09:00", end: "18:00" },
-						{ weekday: 6, enabled: true, start: "10:00", end: "16:00" },
-						{ weekday: 7, enabled: true, start: "10:00", end: "15:00" },
-					],
-				},
-				{
-					id: RECEPTION_ID,
+					name: "Основное отделение",
+					timezone: "Europe/Moscow",
+				})
+				.onConflictDoNothing();
+
+			await tx
+				.insert(chairs)
+				.values({
+					id: CHAIR_ID,
 					organizationId: ORG_ID,
-					fullName: "Администратор Смирнова Е.В.",
-					role: "receptionist",
+					clinicId: CLINIC_ID,
+					name: "Кресло 1",
 					isActive: true,
-				},
-			])
-			.onConflictDoNothing();
+				})
+				.onConflictDoNothing();
 
-		await db
-			.insert(patients)
-			.values({
-				id: PATIENT_ID,
-				organizationId: ORG_ID,
-				fullName: "Ковалёв Сергей Петрович",
-				phone: "+7 999 555-44-33",
-			})
-			.onConflictDoNothing();
+			await tx
+				.insert(users)
+				.values([
+					{
+						id: DOCTOR_ID,
+						organizationId: ORG_ID,
+						fullName: "Д-р Воронов И.А.",
+						role: "doctor",
+						isActive: true,
+						workingHours: [
+							{ weekday: 1, enabled: true, start: "09:00", end: "18:00" },
+							{ weekday: 2, enabled: true, start: "09:00", end: "18:00" },
+							{ weekday: 3, enabled: true, start: "09:00", end: "18:00" },
+							{ weekday: 4, enabled: true, start: "09:00", end: "18:00" },
+							{ weekday: 5, enabled: true, start: "09:00", end: "18:00" },
+							{ weekday: 6, enabled: true, start: "10:00", end: "16:00" },
+							{ weekday: 7, enabled: true, start: "10:00", end: "15:00" },
+						],
+					},
+					{
+						id: RECEPTION_ID,
+						organizationId: ORG_ID,
+						fullName: "Администратор Смирнова Е.В.",
+						role: "receptionist",
+						isActive: true,
+					},
+				])
+				.onConflictDoNothing();
 
-		await db
-			.insert(serviceCatalogItems)
-			.values({
-				id: SERVICE_ID,
-				organizationId: ORG_ID,
-				code: "A16.07.002",
-				title: "Лечение среднего кариеса светоотверждаемым композитом",
-				category: "therapy",
-				specialty: "therapist",
-				basePriceRub: 4500,
-				priceRub: 4500,
-				priceKopecks: 450000n,
-				basePriceKopecks: 450000n,
-				durationMinutes: 45,
-			})
-			.onConflictDoNothing();
+			await tx
+				.insert(patients)
+				.values({
+					id: PATIENT_ID,
+					organizationId: ORG_ID,
+					fullName: "Ковалёв Сергей Петрович",
+					phone: "+7 999 555-44-33",
+				})
+				.onConflictDoNothing();
+
+			await tx
+				.insert(serviceCatalogItems)
+				.values({
+					id: SERVICE_ID,
+					organizationId: ORG_ID,
+					code: "A16.07.002",
+					title: "Лечение среднего кариеса светоотверждаемым композитом",
+					category: "therapy",
+					specialty: "therapist",
+					priceKopecks: 450_000,
+					basePriceKopecks: 450_000,
+					durationMinutes: 45,
+				})
+				.onConflictDoNothing();
+		});
+
+		await withFixtureTenant(OTHER_ORG_ID, async (tx) => {
+			await tx
+				.insert(organizations)
+				.values({ id: OTHER_ORG_ID, name: "Клиника Чужая", inn: "7702345679" })
+				.onConflictDoNothing();
+		});
 	});
 
 	after(async () => {
-		if (!dbAvailable) return;
-		await db.delete(treatmentItems).where(eq(treatmentItems.organizationId, ORG_ID));
-		await db.delete(visitDiaries).where(eq(visitDiaries.organizationId, ORG_ID));
-		await db.delete(visits).where(eq(visits.organizationId, ORG_ID));
-		await db.delete(appointments).where(eq(appointments.organizationId, ORG_ID));
-		await db.delete(scheduleTimeReservations).where(eq(scheduleTimeReservations.organizationId, ORG_ID));
-		await db.delete(serviceCatalogItems).where(eq(serviceCatalogItems.organizationId, ORG_ID));
-		await db.delete(patients).where(eq(patients.organizationId, ORG_ID));
-		await db.delete(chairs).where(eq(chairs.organizationId, ORG_ID));
-		await db.delete(clinics).where(eq(clinics.organizationId, ORG_ID));
+		if (!dbAvailable) {
+			if (app) await app.close();
+			return;
+		}
 		try {
-			await db.delete(users).where(eq(users.organizationId, ORG_ID));
-			await db.delete(organizations).where(eq(organizations.id, ORG_ID));
-			await db.delete(organizations).where(eq(organizations.id, OTHER_ORG_ID));
+			await purgeFixtureOrganizations([ORG_ID, OTHER_ORG_ID]);
 		} catch (cleanupErr) {
 			// FSTEC append-only audit_events / clinical_audit_logs retain references to test org/doctor rows
-			const errObj = cleanupErr as { message?: string; cause?: { code?: string; message?: string } };
-			const combined = `${errObj?.message ?? ""} ${errObj?.cause?.code ?? ""} ${errObj?.cause?.message ?? ""}`;
+			const msg = cleanupErr instanceof Error ? cleanupErr.message : String(cleanupErr);
+			const cause =
+				typeof cleanupErr === "object" && cleanupErr !== null && "cause" in cleanupErr
+					? cleanupErr.cause
+					: undefined;
+			const causeCode =
+				typeof cause === "object" && cause !== null && "code" in cause ? String(cause.code) : "";
+			const causeMsg =
+				typeof cause === "object" && cause !== null && "message" in cause ? String(cause.message) : "";
+			const combined = `${msg} ${causeCode} ${causeMsg}`;
 			if (!combined.includes("23503") && !combined.includes("foreign key")) {
 				throw cleanupErr;
 			}
@@ -331,27 +326,29 @@ describe("Schedule Time Reservations CRUD, Next-Free-Slots & Recent Visits Summa
 		// Занимаем 09:00-10:00 (или 10:00-11:00 для выходного) приёмом и резервом 10:00-11:00
 		const apptStart = new Date(`${day5}T09:00:00+03:00`);
 		const apptEnd = new Date(`${day5}T10:00:00+03:00`);
-		await db.insert(appointments).values({
-			organizationId: ORG_ID,
-			patientId: PATIENT_ID,
-			doctorUserId: DOCTOR_ID,
-			chairId: CHAIR_ID,
-			status: "planned",
-			startsAt: apptStart,
-			endsAt: apptEnd,
-			reason: "Плановый приём",
-		});
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(appointments).values({
+				organizationId: ORG_ID,
+				patientId: PATIENT_ID,
+				doctorUserId: DOCTOR_ID,
+				chairId: CHAIR_ID,
+				status: "planned",
+				startsAt: apptStart,
+				endsAt: apptEnd,
+				reason: "Плановый приём",
+			});
 
-		// Резервируем 10:00-11:00 на Кресло 1
-		await db.insert(scheduleTimeReservations).values({
-			organizationId: ORG_ID,
-			chairName: "Кресло 1",
-			reservationType: "maintenance",
-			startTime: `${day5}T10:00:00+03:00`,
-			endTime: `${day5}T11:00:00+03:00`,
-			bookingLocked: true,
-			hatchingStyle: "diagonal_red",
-			note: "Плановое обслуживание установки",
+			// Резервируем 10:00-11:00 на Кресло 1
+			await tx.insert(scheduleTimeReservations).values({
+				organizationId: ORG_ID,
+				chairName: "Кресло 1",
+				reservationType: "maintenance",
+				startTime: `${day5}T10:00:00+03:00`,
+				endTime: `${day5}T11:00:00+03:00`,
+				bookingLocked: true,
+				hatchingStyle: "diagonal_red",
+				note: "Плановое обслуживание установки",
+			});
 		});
 
 		const res = await app.inject({
@@ -381,68 +378,68 @@ describe("Schedule Time Reservations CRUD, Next-Free-Slots & Recent Visits Summa
 		const v2Id = randomUUID();
 		const v3DraftId = randomUUID();
 
-		await db.insert(visits).values([
-			{
-				id: v1Id,
-				organizationId: ORG_ID,
-				patientId: PATIENT_ID,
-				status: "signed",
-				complaint: "Боль на холодное в области 36 зуба",
-				objectiveStatus: "Зуб 36: глубокая кариозная полость",
-				diagnosis: "K02.1 Кариес дентина",
-				treatmentPlan: "Препарирование и пломбирование 36 зуба",
-				doctorSummary: "Щадящая диета 2 часа",
-				draftAutosave: {
-					draft: {
-						recommendations: "Не принимать пищу 2 часа, контроль через 6 месяцев",
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(visits).values([
+				{
+					id: v1Id,
+					organizationId: ORG_ID,
+					patientId: PATIENT_ID,
+					status: "signed",
+					complaint: "Боль на холодное в области 36 зуба",
+					objectiveStatus: "Зуб 36: глубокая кариозная полость",
+					diagnosis: "K02.1 Кариес дентина",
+					treatmentPlan: "Препарирование и пломбирование 36 зуба",
+					doctorSummary: "Щадящая диета 2 часа",
+					draftAutosave: {
+						draft: {
+							recommendations: "Не принимать пищу 2 часа, контроль через 6 месяцев",
+						},
 					},
+					signedAt: new Date("2026-10-01T12:00:00.000Z"),
 				},
-				signedAt: new Date("2026-10-01T12:00:00.000Z"),
-			},
-			{
-				id: v2Id,
+				{
+					id: v2Id,
+					organizationId: ORG_ID,
+					patientId: PATIENT_ID,
+					status: "signed",
+					complaint: "Плановая гигиена",
+					objectiveStatus: "Наддесневые отложения в области нижних резцов",
+					diagnosis: "K03.6 Отложения на зубах",
+					treatmentPlan: "Ультразвуковая чистка + AirFlow",
+					doctorSummary: "Реминерализующая паста 14 дней",
+					signedAt: new Date("2026-11-10T12:00:00.000Z"),
+				},
+				{
+					id: v3DraftId,
+					organizationId: ORG_ID,
+					patientId: PATIENT_ID,
+					status: "draft",
+					complaint: "Черновик не должен попадать",
+					diagnosis: "K02.0",
+				},
+			]);
+
+			await tx.insert(visitDiaries).values({
+				organizationId: ORG_ID,
+				visitId: v1Id,
+				patientId: PATIENT_ID,
+				complaint: "Боль на холодное",
+				diagnosisIcd10: "K02.1",
+				content: "Дневник приёма",
+			});
+
+			await tx.insert(treatmentItems).values({
 				organizationId: ORG_ID,
 				patientId: PATIENT_ID,
-				status: "signed",
-				complaint: "Плановая гигиена",
-				objectiveStatus: "Наддесневые отложения в области нижних резцов",
-				diagnosis: "K03.6 Отложения на зубах",
-				treatmentPlan: "Ультразвуковая чистка + AirFlow",
-				doctorSummary: "Реминерализующая паста 14 дней",
-				signedAt: new Date("2026-11-10T12:00:00.000Z"),
-			},
-			{
-				id: v3DraftId,
-				organizationId: ORG_ID,
-				patientId: PATIENT_ID,
-				status: "draft",
-				complaint: "Черновик не должен попадать",
-				diagnosis: "K02.0",
-			},
-		]);
-
-		await db.insert(visitDiaries).values({
-			organizationId: ORG_ID,
-			visitId: v1Id,
-			patientId: PATIENT_ID,
-			complaint: "Боль на холодное",
-			diagnosisIcd10: "K02.1",
-			content: "Дневник приёма",
-		});
-
-		await db.insert(treatmentItems).values({
-			organizationId: ORG_ID,
-			patientId: PATIENT_ID,
-			visitId: v1Id,
-			serviceId: SERVICE_ID,
-			toothCode: "36",
-			title: "Лечение среднего кариеса светоотверждаемым композитом",
-			quantity: "1",
-			priceRub: 4500,
-			unitPriceRub: 4500,
-			priceKopecks: 450000n,
-			unitPriceKopecks: 450000n,
-			status: "completed",
+				visitId: v1Id,
+				serviceId: SERVICE_ID,
+				toothCode: "36",
+				title: "Лечение среднего кариеса светоотверждаемым композитом",
+				quantity: "1",
+				priceKopecks: 450_000,
+				unitPriceKopecks: 450_000,
+				status: "completed",
+			});
 		});
 
 		const res = await app.inject({

@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { db } from "../../db/client.js";
 import {
 	type TenantDb,
 	withSuperuserBypass,
-	withTenantCtx,
+	withTenantReadCtx,
+	withTenantWriteCtx,
 } from "../../db/rls.js";
 
 /**
@@ -252,7 +252,7 @@ export async function withFixtureTenant<T>(
 	seed: (tx: TenantDb) => Promise<T>,
 ): Promise<T> {
 	assertFixtureUuidShape(organizationId, "withFixtureTenant");
-	return withTenantCtx(organizationId, seed);
+	return withTenantWriteCtx(organizationId, seed);
 }
 
 /**
@@ -262,6 +262,7 @@ export async function withFixtureTenant<T>(
 type OrganizationScopedTable = {
 	readonly name: string;
 	readonly deletable: boolean;
+	readonly isUuid: boolean;
 };
 
 /** Что именно сняла уборка. Числа измерены, а не предположены. */
@@ -305,27 +306,36 @@ const KNOWN_APPEND_ONLY_TABLES = new Set([
 ]);
 
 async function organizationScopedTables(): Promise<OrganizationScopedTable[]> {
-	const catalog = await db.execute<{
-		table_name: string;
-		deletable: boolean;
-	}>(sql`
-		SELECT c.table_name,
-		       has_table_privilege(
-		         current_user,
-		         format('%I.%I', c.table_schema, c.table_name),
-		         'DELETE'
-		       ) AS deletable
-		FROM information_schema.columns AS c
-		JOIN information_schema.tables AS t
-		  ON t.table_schema = c.table_schema AND t.table_name = c.table_name
-		WHERE c.table_schema = 'public'
-		  AND c.column_name = 'organization_id'
-		  AND c.table_name <> 'organizations'
-		  AND t.table_type = 'BASE TABLE'
-		ORDER BY c.table_name
-	`);
-	return catalog.rows.map((row: { table_name: string; deletable: boolean }) => ({
+	const catalog = await withSuperuserBypass(async (tx) =>
+		tx.execute<{
+			table_name: string;
+			deletable: boolean;
+			is_uuid: boolean;
+		}>(sql`
+			SELECT c.table_name,
+			       (c.data_type = 'uuid') AS is_uuid,
+			       has_table_privilege(
+			         current_user,
+			         format('%I.%I', c.table_schema, c.table_name),
+			         'DELETE'
+			       ) AS deletable
+			FROM information_schema.columns AS c
+			JOIN information_schema.tables AS t
+			  ON t.table_schema = c.table_schema AND t.table_name = c.table_name
+			JOIN pg_class AS pc
+			  ON pc.relname = c.table_name
+			 AND pc.relnamespace = 'public'::regnamespace
+			WHERE c.table_schema = 'public'
+			  AND c.column_name = 'organization_id'
+			  AND c.table_name <> 'organizations'
+			  AND t.table_type = 'BASE TABLE'
+			  AND NOT pc.relispartition
+			ORDER BY c.table_name
+		`),
+	);
+	return catalog.rows.map((row: { table_name: string; deletable: boolean; is_uuid: boolean }) => ({
 		name: row.table_name,
+		isUuid: Boolean(row.is_uuid),
 		deletable:
 			row.deletable && !KNOWN_APPEND_ONLY_TABLES.has(row.table_name),
 	}));
@@ -349,7 +359,7 @@ async function organizationScopedTables(): Promise<OrganizationScopedTable[]> {
  * независимо от того, что в таблице лежит на самом деле, — проверка, построенная
  * на таком счёте, всегда говорила бы «чисто», то есть была бы не проверкой, а её
  * имитацией. Раньше это лечилось обходом; теперь вся уборка идёт внутри
- * `withTenantCtx(organizationId)`, и под ним политика оставляет видимыми ровно
+ * `withTenantWriteCtx(organizationId)`, и под ним политика оставляет видимыми ровно
  * строки этой организации — то есть ровно то множество, которое здесь и
  * считается. Обход стал не нужен, и это правильная сторона размена: чем меньше
  * мест, где тестовая обвязка снимает изоляцию, тем лучше.
@@ -424,10 +434,10 @@ async function hasAppendOnlyRows(
  */
 async function purgeOneFixtureOrganization(
 	organizationId: string,
-	deletable: readonly string[],
+	deletable: readonly OrganizationScopedTable[],
 	appendOnly: readonly string[],
 ): Promise<FixturePurgeReport> {
-	return withTenantCtx(organizationId, async (tx) => {
+	return withTenantWriteCtx(organizationId, async (tx) => {
 		if (organizationId.startsWith("dce70000-")) {
 			await tx.execute(sql`SELECT set_config('app.allow_fixture_cash_ops_purge', 'on', true)`);
 		}
@@ -441,12 +451,14 @@ async function purgeOneFixtureOrganization(
 			pass < MAX_PURGE_PASSES && remaining.length > 0;
 			pass += 1
 		) {
-			const blocked: string[] = [];
+			const blocked: OrganizationScopedTable[] = [];
 			for (const table of remaining) {
 				await tx.execute(sql`SAVEPOINT fixture_purge_step`);
 				try {
 					const deleted = await tx.execute(
-						sql`DELETE FROM ${sql.identifier(table)} WHERE organization_id::text = ${organizationId}::text`,
+						table.isUuid
+							? sql`DELETE FROM ${sql.identifier(table.name)} WHERE organization_id = ${organizationId}::uuid`
+							: sql`DELETE FROM ${sql.identifier(table.name)} WHERE organization_id::text = ${organizationId}::text`,
 					);
 					await tx.execute(sql`RELEASE SAVEPOINT fixture_purge_step`);
 					// rowCount — единственное честное свидетельство того, что уборка
@@ -455,7 +467,7 @@ async function purgeOneFixtureOrganization(
 					const removed = deleted.rowCount ?? 0;
 					if (removed > 0) {
 						rowsRemoved += removed;
-						tablesTouched.push(table);
+						tablesTouched.push(table.name);
 					}
 				} catch (error) {
 					// Мешает ссылка из ещё не очищенной таблицы — вернёмся следующим
@@ -484,7 +496,7 @@ async function purgeOneFixtureOrganization(
 					? lastFailure.message
 					: String(lastFailure);
 			throw new Error(
-				`purgeFixtureOrganizations: не удалось очистить таблицы ${remaining.join(", ")} для ${organizationId}. ` +
+				`purgeFixtureOrganizations: не удалось очистить таблицы ${remaining.map((t) => t.name).join(", ")} для ${organizationId}. ` +
 					`Последняя ошибка базы: ${reason}`,
 			);
 		}
@@ -552,7 +564,7 @@ async function assertNoFixtureOrganizationSurvived(
 	// действительно держат записи в неудаляемых таблицах, а не остались по ошибке.
 	const survivorsWithAudit: string[] = [];
 	for (const survivor of survivors) {
-		const hasAudit = await withTenantCtx(survivor.id, async (tx) => {
+		const hasAudit = await withTenantReadCtx(survivor.id, async (tx) => {
 			for (const table of appendOnlyTables) {
 				const result = await tx.execute<{ total: number }>(sql`
 					SELECT count(*)::int AS total
@@ -608,9 +620,7 @@ export async function purgeFixtureOrganizations(
 	const appendOnly = catalog
 		.filter((table) => !table.deletable)
 		.map((table) => table.name);
-	const deletable = catalog
-		.filter((table) => table.deletable)
-		.map((table) => table.name);
+	const deletable = catalog.filter((table) => table.deletable);
 
 	let organizationsRemoved = 0;
 	let rowsRemoved = 0;

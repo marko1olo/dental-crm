@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
 import {
 	appointments,
 	chairs,
@@ -108,41 +107,47 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 		};
 
 		try {
-			await withFixtureTenant(ORG_ID, async () => {
-				await db
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx
 					.delete(appointments)
 					.where(eq(appointments.organizationId, ORG_ID));
-				await db
+				await tx
 					.delete(patientInvoices)
 					.where(eq(patientInvoices.organizationId, ORG_ID));
-				await db
+				await tx
 					.delete(payments)
 					.where(eq(payments.organizationId, ORG_ID));
-				await db
+				await tx
 					.delete(treatmentItems)
 					.where(eq(treatmentItems.organizationId, ORG_ID));
-				await db.delete(chairs).where(eq(chairs.organizationId, ORG_ID));
-				await db.delete(patients).where(eq(patients.organizationId, ORG_ID));
-				await db.delete(users).where(eq(users.organizationId, ORG_ID));
+				await tx.delete(chairs).where(eq(chairs.organizationId, ORG_ID));
+				await tx.delete(patients).where(eq(patients.organizationId, ORG_ID));
+				await tx.delete(users).where(eq(users.organizationId, ORG_ID));
 			});
 			await purgeFixtureOrganizations([ORG_ID]);
 
-			await withFixtureTenant(ORG_ID, async () => {
-				await db.insert(organizations).values({
-					id: ORG_ID,
-					name: "Клиника судебной экспертизы (Wave 9)",
-					clinicSchedule: {
-						workHours: [8, 21],
-						workingDays: [1, 2, 3, 4, 5, 6, 7],
-					},
-				});
-				await db.insert(clinics).values({
-					id: CLINIC_ID,
-					organizationId: ORG_ID,
-					name: "Главный клинический корпус",
-					timezone: "Europe/Moscow",
-				});
-				await db.insert(chairs).values([
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx
+					.insert(organizations)
+					.values({
+						id: ORG_ID,
+						name: "Клиника судебной экспертизы (Wave 9)",
+						clinicSchedule: {
+							workHours: [8, 21],
+							workingDays: [1, 2, 3, 4, 5, 6, 7],
+						},
+					})
+					.onConflictDoNothing();
+				await tx
+					.insert(clinics)
+					.values({
+						id: CLINIC_ID,
+						organizationId: ORG_ID,
+						name: "Главный клинический корпус",
+						timezone: "Europe/Moscow",
+					})
+					.onConflictDoNothing();
+				await tx.insert(chairs).values([
 					{
 						id: CHAIR_1_ID,
 						organizationId: ORG_ID,
@@ -158,7 +163,7 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 						isActive: true,
 					},
 				]);
-				await db.insert(users).values([
+				await tx.insert(users).values([
 					{
 						id: DOCTOR_1_ID,
 						organizationId: ORG_ID,
@@ -194,7 +199,7 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 				]);
 
 				// Пациенты А и Б (для теста расписания)
-				await db.insert(patients).values([
+				await tx.insert(patients).values([
 					{
 						id: PATIENT_A_ID,
 						organizationId: ORG_ID,
@@ -212,7 +217,7 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 				]);
 
 				// Пациенты C и D (для теста финансовых балансов)
-				await db.insert(patients).values([
+				await tx.insert(patients).values([
 					{
 						id: PATIENT_C_ID,
 						organizationId: ORG_ID,
@@ -230,7 +235,7 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 				]);
 
 				// Пациенты E и F (для теста счетов)
-				await db.insert(patients).values([
+				await tx.insert(patients).values([
 					{
 						id: PATIENT_E_ID,
 						organizationId: ORG_ID,
@@ -248,7 +253,7 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 				]);
 
 				// Пациенты G и H (для теста конкурентной гонки)
-				await db.insert(patients).values([
+				await tx.insert(patients).values([
 					{
 						id: PATIENT_G_ID,
 						organizationId: ORG_ID,
@@ -274,26 +279,26 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 	after(async () => {
 		if (databaseAvailable) {
 			try {
-				await withFixtureTenant(ORG_ID, async () => {
-					await db
+				await withFixtureTenant(ORG_ID, async (tx) => {
+					await tx
 						.delete(appointments)
 						.where(eq(appointments.organizationId, ORG_ID));
-					await db
+					await tx
 						.delete(patientInvoices)
 						.where(eq(patientInvoices.organizationId, ORG_ID));
-					await db
+					await tx
 						.delete(payments)
 						.where(eq(payments.organizationId, ORG_ID));
-					await db
+					await tx
 						.delete(treatmentItems)
 						.where(eq(treatmentItems.organizationId, ORG_ID));
-					await db.delete(chairs).where(eq(chairs.organizationId, ORG_ID));
-					await db.delete(patients).where(eq(patients.organizationId, ORG_ID));
-					await db.delete(users).where(eq(users.organizationId, ORG_ID));
+					await tx.delete(chairs).where(eq(chairs.organizationId, ORG_ID));
+					await tx.delete(patients).where(eq(patients.organizationId, ORG_ID));
+					await tx.delete(users).where(eq(users.organizationId, ORG_ID));
 				});
 				await purgeFixtureOrganizations([ORG_ID]);
-			} catch {
-				// cleanup ignore
+			} catch (err) {
+				console.warn("prosecutorNinthWaveMergeCollisions cleanup error:", err);
 			}
 		}
 		await app.close();
@@ -309,8 +314,8 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 		// Создаем два активных пересекающихся приёма:
 		// Пациент А: 10:00 - 11:00 (Доктор 1, Кресло 1)
 		// Пациент Б: 10:30 - 11:30 (Доктор 2, Кресло 2) - нахлест 30 минут!
-		await withFixtureTenant(ORG_ID, async () => {
-			await db.insert(appointments).values({
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(appointments).values({
 				id: APPT_A_ID,
 				organizationId: ORG_ID,
 				patientId: PATIENT_A_ID,
@@ -321,7 +326,7 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 				status: "planned" as const,
 				reason: "Приём Пациента А",
 			});
-			await db.insert(appointments).values({
+			await tx.insert(appointments).values({
 				id: APPT_B_ID,
 				organizationId: ORG_ID,
 				patientId: PATIENT_B_ID,
@@ -356,8 +361,8 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 		assert.match(body.message, /exclusion constraint|appointments|отменено/i);
 
 		// ПРОВЕРКА ЦЕЛОСТНОСТИ И АТОМАРНОГО ОТКАТА (ROLLBACK VERIFICATION):
-		const [patientA, patientB] = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const [patientA, patientB] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select({
 					id: patients.id,
 					status: patients.status,
@@ -376,8 +381,8 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 		assert.equal(rowB?.mergedInto, null, "Пациент Б не должен иметь mergedInto");
 
 		// Приёмы не должны быть перенесены
-		const [apptA, apptB] = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const [apptA, apptB] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select({ id: appointments.id, patientId: appointments.patientId })
 				.from(appointments)
 				.where(or(eq(appointments.id, APPT_A_ID), eq(appointments.id, APPT_B_ID))),
@@ -405,8 +410,8 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 		if (!databaseAvailable) return context.skip("База данных недоступна");
 
 		// Отменяем приём Пациента А
-		await withFixtureTenant(ORG_ID, async () => {
-			await db
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
 				.update(appointments)
 				.set({ status: "cancelled" })
 				.where(eq(appointments.id, APPT_A_ID));
@@ -431,8 +436,8 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 		);
 
 		// Проверка: Пациент А архивирован, оба приёма теперь принадлежат Пациенту Б
-		const [patientA] = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const [patientA] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select({
 					status: patients.status,
 					mergedInto: patients.mergedIntoPatientId,
@@ -444,8 +449,8 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 		assert.equal(patientA?.status, "archived");
 		assert.equal(patientA?.mergedInto, PATIENT_B_ID);
 
-		const bAppointments = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const bAppointments = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select({ id: appointments.id, status: appointments.status })
 				.from(appointments)
 				.where(eq(appointments.patientId, PATIENT_B_ID)),
@@ -487,18 +492,18 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 		const payD1Id = fixtureUuid(FIXTURE, 46);
 		const payD2Id = fixtureUuid(FIXTURE, 47);
 
-		await withFixtureTenant(ORG_ID, async () => {
+		await withFixtureTenant(ORG_ID, async (tx) => {
 			// Лечение C
-			await db.insert(treatmentItems).values([
+			await tx.insert(treatmentItems).values([
 				{
 					id: itemC1Id,
 					organizationId: ORG_ID,
 					patientId: PATIENT_C_ID,
 					title: "Удаление зуба сложное",
-					priceRub: 1500.5,
-					unitPriceRub: 1500.5,
+					priceKopecks: 150_050,
+					unitPriceKopecks: 150_050,
 					quantity: "1",
-					discountRub: 0,
+					discountKopecks: 0,
 					status: "completed",
 				},
 				{
@@ -506,42 +511,42 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 					organizationId: ORG_ID,
 					patientId: PATIENT_C_ID,
 					title: "Анестезия инфильтрационная",
-					priceRub: 2250.25,
-					unitPriceRub: 2250.25,
+					priceKopecks: 225_025,
+					unitPriceKopecks: 225_025,
 					quantity: "1",
-					discountRub: 0,
+					discountKopecks: 0,
 					status: "completed",
 				},
 			]);
 			// Оплата C
-			await db.insert(payments).values({
+			await tx.insert(payments).values({
 				id: payC1Id,
 				organizationId: ORG_ID,
 				patientId: PATIENT_C_ID,
-				amountRub: 2000.0,
+				amountKopecks: 200_000,
 				method: "card",
 				status: "paid",
 			});
 
 			// Лечение D
-			await db.insert(treatmentItems).values({
+			await tx.insert(treatmentItems).values({
 				id: itemD1Id,
 				organizationId: ORG_ID,
 				patientId: PATIENT_D_ID,
 				title: "Керамическая коронка E-max",
-				priceRub: 4500.0,
-				unitPriceRub: 4500.0,
+				priceKopecks: 450_000,
+				unitPriceKopecks: 450_000,
 				quantity: "1",
-				discountRub: 0,
+				discountKopecks: 0,
 				status: "completed",
 			});
 			// Оплаты D
-			await db.insert(payments).values([
+			await tx.insert(payments).values([
 				{
 					id: payD1Id,
 					organizationId: ORG_ID,
 					patientId: PATIENT_D_ID,
-					amountRub: 3000.0,
+					amountKopecks: 300_000,
 					method: "cash",
 					status: "paid",
 				},
@@ -549,7 +554,7 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 					id: payD2Id,
 					organizationId: ORG_ID,
 					patientId: PATIENT_D_ID,
-					amountRub: 2500.0,
+					amountKopecks: 250_000,
 					method: "card",
 					status: "paid",
 				},
@@ -575,22 +580,22 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 		);
 
 		// ПРОВЕРКА ФИНАНСОВОЙ ЦЕЛОСТНОСТИ В БАЗЕ ДАННЫХ:
-		const dItems = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const dItems = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select({
 					id: treatmentItems.id,
-					priceRub: treatmentItems.priceRub,
-					discountRub: treatmentItems.discountRub,
+					priceKopecks: treatmentItems.priceKopecks,
+					discountKopecks: treatmentItems.discountKopecks,
 				})
 				.from(treatmentItems)
 				.where(eq(treatmentItems.patientId, PATIENT_D_ID)),
 		);
 
-		const dPayments = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const dPayments = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select({
 					id: payments.id,
-					amountRub: payments.amountRub,
+					amountKopecks: payments.amountKopecks,
 				})
 				.from(payments)
 				.where(eq(payments.patientId, PATIENT_D_ID)),
@@ -609,32 +614,31 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 		);
 
 		// 2. Точный подсчёт сумм в копейках:
-		const totalBilledRub = dItems.reduce(
-			(sum, item) => sum + Number(item.priceRub) - Number(item.discountRub),
+		const totalBilledKopecks = dItems.reduce(
+			(sum, item) => sum + Number(item.priceKopecks) - Number(item.discountKopecks),
 			0,
 		);
-		const totalPaidRub = dPayments.reduce(
-			(sum, pay) => sum + Number(pay.amountRub),
+		const totalPaidKopecks = dPayments.reduce(
+			(sum, pay) => sum + Number(pay.amountKopecks),
 			0,
 		);
 
 		// Ожидаемое лечение: 1500.50 + 2250.25 + 4500.00 = 8250.75 ₽
 		assert.equal(
-			Math.round(totalBilledRub * 100),
+			totalBilledKopecks,
 			825075,
-			`Сумма лечения расходится: ожидалось 8250.75 ₽, получено ${totalBilledRub} ₽`,
+			`Сумма лечения расходится: ожидалось 825075 коп., получено ${totalBilledKopecks}`,
 		);
 
 		// Ожидаемые оплаты: 2000.00 + 3000.00 + 2500.00 = 7500.00 ₽
 		assert.equal(
-			Math.round(totalPaidRub * 100),
+			totalPaidKopecks,
 			750000,
-			`Сумма оплат расходится: ожидалось 7500.00 ₽, получено ${totalPaidRub} ₽`,
+			`Сумма оплат расходится: ожидалось 750000 коп., получено ${totalPaidKopecks}`,
 		);
 
 		// Сальдо (Назначено - Оплачено) = 8250.75 - 7500.00 = 750.75 ₽ долга
-		const netBalanceKopecks =
-			Math.round(totalBilledRub * 100) - Math.round(totalPaidRub * 100);
+		const netBalanceKopecks = totalBilledKopecks - totalPaidKopecks;
 		assert.equal(
 			netBalanceKopecks,
 			75075,
@@ -642,14 +646,14 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 		);
 
 		// У Пациента C не осталось записей
-		const cItems = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const cItems = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select({ id: treatmentItems.id })
 				.from(treatmentItems)
 				.where(eq(treatmentItems.patientId, PATIENT_C_ID)),
 		);
-		const cPayments = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const cPayments = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select({ id: payments.id })
 				.from(payments)
 				.where(eq(payments.patientId, PATIENT_C_ID)),
@@ -673,22 +677,20 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 		const invEId = fixtureUuid(FIXTURE, 52);
 		const invFId = fixtureUuid(FIXTURE, 53);
 
-		await withFixtureTenant(ORG_ID, async () => {
-			await db.insert(patientInvoices).values([
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(patientInvoices).values([
 				{
 					id: invEId,
 					organizationId: ORG_ID,
 					patientId: PATIENT_E_ID,
-					totalRub: "1111.11",
-					totalAmountRub: 1111.11,
+					totalPriceKopecks: 111_111,
 					status: "issued",
 				},
 				{
 					id: invFId,
 					organizationId: ORG_ID,
 					patientId: PATIENT_F_ID,
-					totalRub: "2222.22",
-					totalAmountRub: 2222.22,
+					totalPriceKopecks: 222_222,
 					status: "issued",
 				},
 			]);
@@ -709,11 +711,11 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 		assert.equal(res.statusCode, 200, `Слияние E и F отклонено: ${res.body}`);
 
 		// Проверка счетов в БД
-		const fInvoices = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const fInvoices = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select({
 					id: patientInvoices.id,
-					totalAmountRub: patientInvoices.totalAmountRub,
+					totalPriceKopecks: patientInvoices.totalPriceKopecks,
 				})
 				.from(patientInvoices)
 				.where(eq(patientInvoices.patientId, PATIENT_F_ID)),
@@ -725,14 +727,14 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 			`Ожидалось ровно 2 счета у Пациента F, получено ${fInvoices.length}`,
 		);
 
-		const sumInvoices = fInvoices.reduce(
-			(sum, inv) => sum + Number(inv.totalAmountRub),
+		const sumInvoicesKopecks = fInvoices.reduce(
+			(sum, inv) => sum + Number(inv.totalPriceKopecks),
 			0,
 		);
 		assert.equal(
-			Math.round(sumInvoices * 100),
+			sumInvoicesKopecks,
 			333333,
-			`Сумма счетов расходится: ожидалось 3333.33 ₽, получено ${sumInvoices} ₽`,
+			`Сумма счетов расходится: ожидалось 333333 коп., получено ${sumInvoicesKopecks}`,
 		);
 
 		console.log(
@@ -786,8 +788,8 @@ describe("PROSECUTOR 2: ДЕВЯТАЯ ВОЛНА (MERGE COLLISION & FINANCIAL I
 		assert.doesNotMatch(res2.body, /40P01|deadlock/i);
 
 		// Проверка базы данных: одна карточка активна, вторая архивна со ссылкой на первую
-		const [patientG, patientH] = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const [patientG, patientH] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select({
 					id: patients.id,
 					status: patients.status,

@@ -155,15 +155,14 @@ describe("Wave 7 Ops/CRM/Settings OnRoute Migration: Live PG18 READ ONLY, FORCE 
 						id: PAYMENT_A,
 						organizationId: ORG_A,
 						patientId: PATIENT_A,
-						amountRub: 1250,
-						amountKopecks: 125_000n,
+						amountKopecks: 125_000,
 						method: "card",
 						status: "paid",
 						paidAt: new Date(),
 					})
 					.onConflictDoUpdate({
 						target: payments.id,
-						set: { amountRub: 1250, amountKopecks: 125_000n, status: "paid" },
+						set: { amountKopecks: 125_000, status: "paid" },
 					});
 			});
 
@@ -228,15 +227,14 @@ describe("Wave 7 Ops/CRM/Settings OnRoute Migration: Live PG18 READ ONLY, FORCE 
 						id: PAYMENT_B,
 						organizationId: ORG_B,
 						patientId: PATIENT_B,
-						amountRub: 987,
-						amountKopecks: 98_700n,
+						amountKopecks: 98_700,
 						method: "cash",
 						status: "paid",
 						paidAt: new Date(),
 					})
 					.onConflictDoUpdate({
 						target: payments.id,
-						set: { amountRub: 987, amountKopecks: 98_700n, status: "paid" },
+						set: { amountKopecks: 98_700, status: "paid" },
 					});
 			});
 		} catch (error) {
@@ -626,8 +624,7 @@ describe("Wave 7 Ops/CRM/Settings OnRoute Migration: Live PG18 READ ONLY, FORCE 
 			coverageSurgeryPct: 70,
 			coverageOrthoPct: 0,
 			coverageHygienePct: 100,
-			annualLimitRub: 9999,
-			annualLimitKopecks: 500_000n,
+			annualLimitKopecks: 500_000,
 			patientFranchisePct: 10,
 			requiresGuaranteeLetter: true,
 			isActive: true,
@@ -652,14 +649,11 @@ describe("Wave 7 Ops/CRM/Settings OnRoute Migration: Live PG18 READ ONLY, FORCE 
 			issueDate: "2026-01-01",
 			validFrom: "2026-01-01",
 			validUntil: "2099-12-31",
-			maxCoverageRub: 99999,
-			maxCoverageKopecks: 1_000_000n,
-			usedAmountRub: 8888,
-			usedAmountKopecks: 250_000n,
+			maxCoverageKopecks: 1_000_000,
+			usedAmountKopecks: 250_000,
 			franchisePct: 0,
 			franchiseType: "fixed_rub",
-			franchiseFixedRub: 777,
-			franchiseFixedKopecks: 150_000n,
+			franchiseFixedKopecks: 150_000,
 			programExclusions: [],
 			approvedServiceCodes: [],
 			approvedTeethFdi: [],

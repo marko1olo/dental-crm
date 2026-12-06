@@ -20,7 +20,7 @@ import {
 	STATUTORY_CATEGORY_DURATIONS,
 	VALID_SERVICE_CATEGORIES,
 } from "../../routes/pricelist.js";
-import { computeRepricedAmount } from "../../db/pricelistQuery.js";
+import { computeRepricedAmount, computeBulkAdjustedKopecks } from "../../db/pricelistQuery.js";
 import {
 	crossReferenceWithExistingCatalog,
 	matchOrder804nNomenclature,
@@ -363,6 +363,148 @@ describe("Pricelist Routes, 804n Nomenclature & Category Validation", () => {
 			assert.strictEqual(invalidResponse.statusCode, 400);
 			const errBody = JSON.parse(invalidResponse.body);
 			assert.strictEqual(errBody.error, "PricelistValidationError");
+		});
+
+		it("computeBulkAdjustedKopecks performs exact integer basis-point math and kopeck rounding", () => {
+			// 2520 ₽ (252000 коп) + 10% = 277200 коп -> round_50 (5000 коп) = 275000 коп (2750 ₽)
+			assert.strictEqual(
+				computeBulkAdjustedKopecks(252000, { percentChange: 10, roundMode: "round_50" }),
+				275000,
+			);
+			// 3560 ₽ (356000 коп) + 5% = 373800 коп -> round_100 (10000 коп) = 370000 коп (3700 ₽)
+			assert.strictEqual(
+				computeBulkAdjustedKopecks(356000, { percentChange: 5, roundMode: "round_100" }),
+				370000,
+			);
+			// Fixed delta +15000 коп (150 ₽) with round_10 (1000 коп)
+			assert.strictEqual(
+				computeBulkAdjustedKopecks(154300, { fixedKopecksChange: 15000, roundMode: "round_10" }),
+				169000,
+			);
+			// Floors safely at 0 kopecks for deep negative deltas
+			assert.strictEqual(
+				computeBulkAdjustedKopecks(10000, { percentChange: -90, fixedKopecksChange: -50000, roundMode: "none" }),
+				0,
+			);
+		});
+
+		it("POST /api/pricelist/bulk-adjust rejects missing Idempotency-Key and rejects unknown strict fields", async () => {
+			const app = Fastify();
+			await registerPricelistRoutes(app);
+
+			const missingIdempotency = await app.inject({
+				method: "POST",
+				url: "/api/pricelist/bulk-adjust",
+				headers: authHeadersFor("org-test-bulk-adjust"),
+				payload: {
+					percentChange: 10,
+					roundMode: "round_50",
+					dryRun: true,
+				},
+			});
+			assert.strictEqual(missingIdempotency.statusCode, 400);
+
+			const extraFieldResp = await app.inject({
+				method: "POST",
+				url: "/api/pricelist/bulk-adjust",
+				headers: {
+					...authHeadersFor("org-test-bulk-adjust"),
+					"idempotency-key": "0195f000-0000-7000-8000-000000000001",
+				},
+				payload: {
+					percentChange: 10,
+					roundMode: "round_50",
+					unexpectedExtraField: "forbid",
+				},
+			});
+			assert.strictEqual(extraFieldResp.statusCode, 400);
+		});
+
+		it("POST /api/pricelist/bulk-adjust updates real PG18 catalog or skips gracefully if PG18 is offline", async (t) => {
+			const schema = await import("../../db/schema.js");
+			const { eq, sql } = await import("drizzle-orm");
+			const { withTenantWriteCtx } = await import("../../db/rls.js");
+			const orgId = "00000000-0000-4000-8000-00000000f11b";
+			let dbReachable = false;
+			try {
+				await withTenantWriteCtx(orgId, async (tx) => {
+					await tx.execute(sql`SELECT 1`);
+					await tx
+						.insert(schema.organizations)
+						.values({ id: orgId, name: "Bulk Adjust Test Clinic" })
+						.onConflictDoNothing();
+					await tx.delete(schema.serviceCatalogItems).where(eq(schema.serviceCatalogItems.organizationId, orgId));
+					await tx.insert(schema.serviceCatalogItems).values([
+						{
+							id: "00000000-0000-4000-8000-00000000b001",
+							organizationId: orgId,
+							code: "A16.07.002",
+							title: "Тестовая пломба F11B",
+							category: "therapy",
+							specialty: "therapist",
+							basePriceKopecks: 252000,
+							priceKopecks: 252000,
+							durationMinutes: 45,
+							taxDeductible: true,
+							isActive: true,
+						},
+					]);
+				});
+				dbReachable = true;
+			} catch (probeErr) {
+				t.diagnostic(`PG18 unavailable: ${probeErr instanceof Error ? probeErr.message : String(probeErr)}`);
+				dbReachable = false;
+			}
+			if (!dbReachable) return;
+
+			const prevPersistence = process.env.DENTAL_STATE_PERSISTENCE;
+			process.env.DENTAL_STATE_PERSISTENCE = "postgres";
+			try {
+				const app = Fastify();
+				await registerPricelistRoutes(app);
+
+				const dryRes = await app.inject({
+					method: "POST",
+					url: "/api/pricelist/bulk-adjust",
+					headers: {
+						...authHeadersFor(orgId),
+						"idempotency-key": "0195f000-0000-7000-8000-000000000002",
+					},
+					payload: {
+						percentChange: 10,
+						roundMode: "round_50",
+						dryRun: true,
+					},
+				});
+				assert.strictEqual(dryRes.statusCode, 200);
+				const dryBody = JSON.parse(dryRes.body);
+				assert.strictEqual(dryBody.dryRun, true);
+				assert.strictEqual(dryBody.previewCount, 1);
+				assert.strictEqual(dryBody.preview[0].newPriceKopecks, 275000);
+
+				const applyRes = await app.inject({
+					method: "POST",
+					url: "/api/pricelist/bulk-adjust",
+					headers: {
+						...authHeadersFor(orgId),
+						"idempotency-key": "0195f000-0000-7000-8000-000000000003",
+					},
+					payload: {
+						percentChange: 10,
+						roundMode: "round_50",
+						dryRun: false,
+					},
+				});
+				assert.strictEqual(applyRes.statusCode, 200);
+				const applyBody = JSON.parse(applyRes.body);
+				assert.strictEqual(applyBody.updatedCount, 1);
+				assert.strictEqual(applyBody.preview[0].newPriceKopecks, 275000);
+			} finally {
+				process.env.DENTAL_STATE_PERSISTENCE = prevPersistence;
+				await withTenantWriteCtx(orgId, async (tx) => {
+					await tx.delete(schema.serviceCatalogItems).where(eq(schema.serviceCatalogItems.organizationId, orgId));
+				});
+			}
 		});
 	});
 

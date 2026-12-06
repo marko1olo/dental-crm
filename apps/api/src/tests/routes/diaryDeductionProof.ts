@@ -61,7 +61,7 @@ import {
 	withFixtureTenant,
 } from "../support/fixtureOrganizations.js";
 import { createTenantTestApp } from "../support/tenantTestApp.js";
-import { withSuperuserBypass, withTenantCtx } from "../../db/rls.js";
+import { withSuperuserBypass, withTenantReadCtx } from "../../db/rls.js";
 
 const ROUTER_MODULE = process.env.V2_DIARY_ROUTER ?? "../../routes/diary.js";
 const SIGN_VIA = process.env.V2_SIGN_VIA === "lock" ? "lock" : "post";
@@ -92,7 +92,8 @@ interface Observation {
 
 /** Реальные типы колонок склада в живой базе против того, что объявляет schema.ts. */
 async function reportSchemaDrift(): Promise<void> {
-	const columns = await db.execute(sql`
+	const { columns, checks, driver } = await withSuperuserBypass(async (tx) => {
+		const cols = await tx.execute(sql`
 		select table_name, column_name, data_type, numeric_precision, numeric_scale,
 		       is_nullable, column_default
 		  from information_schema.columns
@@ -106,16 +107,7 @@ async function reportSchemaDrift(): Promise<void> {
 		       )
 		 order by table_name, column_name
 	`);
-	console.log("=== information_schema.columns (живая база) ===");
-	for (const row of columns.rows as Record<string, unknown>[]) {
-		console.log(
-			`${row.table_name}.${row.column_name}: ${row.data_type}` +
-				`(${row.numeric_precision ?? "-"},${row.numeric_scale ?? "-"})` +
-				` nullable=${row.is_nullable} default=${String(row.column_default)}`,
-		);
-	}
-
-	const checks = await db.execute(sql`
+		const chks = await tx.execute(sql`
 		select conname, pg_get_constraintdef(oid) as def
 		  from pg_constraint
 		 where conrelid in (
@@ -126,6 +118,20 @@ async function reportSchemaDrift(): Promise<void> {
 		   and contype = 'c'
 		 order by conname
 	`);
+		const drv = await tx.execute(
+			sql`select 0::numeric(10,3) as numeric_zero, 0::int as integer_zero`,
+		);
+		return { columns: cols, checks: chks, driver: drv };
+	});
+	console.log("=== information_schema.columns (живая база) ===");
+	for (const row of columns.rows as Record<string, unknown>[]) {
+		console.log(
+			`${row.table_name}.${row.column_name}: ${row.data_type}` +
+				`(${row.numeric_precision ?? "-"},${row.numeric_scale ?? "-"})` +
+				` nullable=${row.is_nullable} default=${String(row.column_default)}`,
+		);
+	}
+
 	const checkRows = checks.rows as Record<string, unknown>[];
 	console.log("=== CHECK-ограничения на этих таблицах ===");
 	console.log(
@@ -134,9 +140,6 @@ async function reportSchemaDrift(): Promise<void> {
 			: checkRows.map((r) => `${r.conname}: ${r.def}`).join("\n"),
 	);
 
-	const driver = await db.execute(
-		sql`select 0::numeric(10,3) as numeric_zero, 0::int as integer_zero`,
-	);
 	const raw = driver.rows[0] as Record<string, unknown>;
 	console.log("=== что отдаёт драйвер после registerMoneyTypeParsers ===");
 	for (const key of Object.keys(raw)) {
@@ -245,8 +248,8 @@ async function main(): Promise<void> {
 						organizationId,
 						code: `V2-${label}`,
 						title: `Лечение (${label})`,
-						basePriceRub: 4500,
-						priceRub: 4500,
+						basePriceKopecks: 450_000,
+						priceKopecks: 450_000,
 					})
 					.returning({ id: serviceCatalogItems.id });
 				if (!service) {
@@ -259,7 +262,7 @@ async function main(): Promise<void> {
 						name: `Композит V2-${label}`,
 						stockQuantity: START_STOCK,
 						currentQty: START_STOCK,
-						unitCostRub: "123.45",
+						unitCostKopecks: 12345,
 					})
 					.returning({ id: inventoryItems.id });
 				if (!item) {
@@ -290,8 +293,8 @@ async function main(): Promise<void> {
 						serviceId: service.id,
 						title: `Лечение (${label})`,
 						quantity: treatmentQuantity,
-						priceRub: 4500,
-						unitPriceRub: 4500,
+						priceKopecks: 450_000,
+						unitPriceKopecks: 450_000,
 						status: "approved",
 					})
 					.returning({ id: treatmentItems.id });
@@ -322,7 +325,7 @@ async function main(): Promise<void> {
 					`черновик не создан: ${draft.statusCode} ${draft.body}`,
 				);
 			}
-			const [diaryRow] = await withTenantCtx(organizationId, async (tx) =>
+			const [diaryRow] = await withTenantReadCtx(organizationId, async (tx) =>
 				tx
 					.select({ id: visitDiaries.id })
 					.from(visitDiaries)
@@ -348,7 +351,7 @@ async function main(): Promise<void> {
 						});
 
 			const { stock, movements, diary, treatment, audits } =
-				await withTenantCtx(organizationId, async (tx) => {
+				await withTenantReadCtx(organizationId, async (tx) => {
 					const stock = await tx.execute(
 						sql`select stock_quantity::text as stock from inventory_items where id = ${fixture.inventoryItemId}`,
 					);

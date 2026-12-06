@@ -8,7 +8,7 @@ import { authTokenSecret } from "../../security/authSecret.js";
 import { signToken } from "../../utils/cryptoHelper.js";
 
 describe("Inventory Routes Behavioral & Valuation Contracts (Mandates 8b, 8e, 8n, 8x)", () => {
-	test("calculateAlertsFromItems: resolves kopecks from unitCostRub when unitCostKopecks is 0n and categorizes expirations", () => {
+	test("calculateAlertsFromItems: resolves kopecks from pricePerUnit when kopecks are 0 and categorizes expirations", () => {
 		const now = new Date();
 		const yesterday = new Date(now.getTime() - 2 * 86_400_000).toISOString().slice(0, 10);
 		const in10Days = new Date(now.getTime() + 10 * 86_400_000).toISOString().slice(0, 10);
@@ -27,10 +27,9 @@ describe("Inventory Routes Behavioral & Valuation Contracts (Mandates 8b, 8e, 8n
 			currentQty: "10",
 			criticalThreshold: "5",
 			minQty: "5",
-			unitCostRub: "0",
-			unitCostKopecks: 0n,
+			unitCostKopecks: 0,
 			pricePerUnit: "0",
-			pricePerUnitKopecks: 0n,
+			pricePerUnitKopecks: 0,
 			packageMultiplier: "1",
 			lotNumber: null,
 			expirationDate: in365Days,
@@ -47,8 +46,8 @@ describe("Inventory Routes Behavioral & Valuation Contracts (Mandates 8b, 8e, 8n
 				name: "Анестетик (fallback из рублей при 0n)",
 				stockQuantity: "2",
 				criticalThreshold: "5",
-				unitCostKopecks: 0n,
-				unitCostRub: "250.50",
+				unitCostKopecks: 0,
+				pricePerUnit: "250.50",
 				expirationDate: in10Days,
 			}),
 			makeItem({
@@ -56,7 +55,7 @@ describe("Inventory Routes Behavioral & Valuation Contracts (Mandates 8b, 8e, 8n
 				name: "Просроченный гель",
 				stockQuantity: "0",
 				criticalThreshold: "2",
-				unitCostKopecks: 15000n,
+				unitCostKopecks: 15000,
 				expirationDate: yesterday,
 			}),
 			makeItem({
@@ -64,7 +63,7 @@ describe("Inventory Routes Behavioral & Valuation Contracts (Mandates 8b, 8e, 8n
 				name: "Обычный композит",
 				stockQuantity: "4",
 				criticalThreshold: "2",
-				unitCostKopecks: 30000n,
+				unitCostKopecks: 30000,
 				expirationDate: in365Days,
 			}),
 		]);

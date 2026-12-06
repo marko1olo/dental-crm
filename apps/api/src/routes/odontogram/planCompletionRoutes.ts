@@ -33,7 +33,7 @@ import {
 } from "./types.js";
 
 const PLAN_COMPLETION_AUTH = {
-	allowClinicTokenWithoutStaff: true,
+	allowClinicTokenWithoutStaff: false,
 	allowAdminSecretBypass: true,
 } as const;
 

@@ -346,7 +346,7 @@ describe("Wave V3-B3: Visit Unit Margin, Smart Supply & ЭДО/УПД (DDL 0319,
 				userId: DOCTOR_A_ID,
 				doctorId: DOCTOR_A_ID,
 				commissionPct: "30",
-				commissionPercent: 30,
+				commissionPercent: "30",
 				isActive: true,
 			});
 
@@ -435,7 +435,6 @@ describe("Wave V3-B3: Visit Unit Margin, Smart Supply & ЭДО/УПД (DDL 0319,
 				status: "active",
 			});
 			await tx.insert(procedureTechCardItems).values({
-				organizationId: ORG_A_ID,
 				techCardId: TECH_CARD_ROP_ID,
 				inventoryItemId: ITEM_ROP_GLOVES_ID,
 				quantity: "12",

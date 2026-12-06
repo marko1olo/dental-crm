@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { eq } from "drizzle-orm";
-import { db } from "../../../db/client.js";
 import {
 	inventoryItems,
 	procedureMaterialRules,
@@ -178,8 +177,8 @@ export function registerInventoryAndPayoutCases(ctx: Tier2FixtureContext): void 
 						organizationId: ORG_ID,
 						code: "T2-SERV-1",
 						title: "Сложное удаление зуба",
-						basePriceRub: 5000,
-						priceRub: 5000,
+						basePriceKopecks: 500_000,
+						priceKopecks: 500_000,
 					})
 					.onConflictDoNothing();
 				await tx
@@ -189,7 +188,7 @@ export function registerInventoryAndPayoutCases(ctx: Tier2FixtureContext): void 
 						organizationId: ORG_ID,
 						name: "Анестетик Ультракаин Д-С",
 						stockQuantity: "1",
-						unitCostRub: "200.00",
+						unitCostKopecks: 20_000,
 						category: "anesthetics",
 					})
 					.onConflictDoNothing();
@@ -211,8 +210,8 @@ export function registerInventoryAndPayoutCases(ctx: Tier2FixtureContext): void 
 						serviceId: SERVICE_1_ID,
 						title: "Сложное удаление зуба",
 						quantity: "1",
-						priceRub: 5000,
-						unitPriceRub: 5000,
+						priceKopecks: 500_000,
+						unitPriceKopecks: 500_000,
 						status: "approved",
 					})
 					.onConflictDoNothing();
@@ -257,8 +256,8 @@ export function registerInventoryAndPayoutCases(ctx: Tier2FixtureContext): void 
 						organizationId: ORG_ID,
 						code: "T2-SERV-2",
 						title: "Осмотр и консультация",
-						basePriceRub: 1000,
-						priceRub: 1000,
+						basePriceKopecks: 100_000,
+						priceKopecks: 100_000,
 					})
 					.onConflictDoNothing();
 				await tx
@@ -268,7 +267,7 @@ export function registerInventoryAndPayoutCases(ctx: Tier2FixtureContext): void 
 						organizationId: ORG_ID,
 						name: "Перчатки смотровые",
 						stockQuantity: "100",
-						unitCostRub: "15.00",
+						unitCostKopecks: 1_500,
 					})
 					.onConflictDoNothing();
 				await tx
@@ -289,8 +288,8 @@ export function registerInventoryAndPayoutCases(ctx: Tier2FixtureContext): void 
 						serviceId: SERVICE_2_ID,
 						title: "Осмотр и консультация",
 						quantity: "1",
-						priceRub: 1000,
-						unitPriceRub: 1000,
+						priceKopecks: 100_000,
+						unitPriceKopecks: 100_000,
 						status: "approved",
 					})
 					.onConflictDoNothing();
@@ -332,8 +331,8 @@ export function registerInventoryAndPayoutCases(ctx: Tier2FixtureContext): void 
 		it("9.4 rolls back atomic transaction if invalid item reference occurs during batch deduction", async (context) => {
 			if (!ctx.databaseAvailable) return context.skip("DB unavailable");
 
-			const initialStock = await withFixtureTenant(ORG_ID, async () => {
-				const [i] = await db
+			const initialStock = await withFixtureTenant(ORG_ID, async (tx) => {
+				const [i] = await tx
 					.select()
 					.from(inventoryItems)
 					.where(eq(inventoryItems.id, ITEM_2_ID));
@@ -363,8 +362,8 @@ export function registerInventoryAndPayoutCases(ctx: Tier2FixtureContext): void 
 							organizationId: ORG_ID,
 							code: "T2-ERR-SERV",
 							title: "Ошибочная услуга",
-							basePriceRub: 2000,
-							priceRub: 2000,
+							basePriceKopecks: 200_000,
+							priceKopecks: 200_000,
 						})
 						.onConflictDoNothing();
 					await tx.insert(procedureMaterialRules).values({
@@ -380,8 +379,8 @@ export function registerInventoryAndPayoutCases(ctx: Tier2FixtureContext): void 
 						serviceId: ERROR_SERVICE_ID,
 						title: "Ошибочная услуга",
 						quantity: "1",
-						priceRub: 2000,
-						unitPriceRub: 2000,
+						priceKopecks: 200_000,
+						unitPriceKopecks: 200_000,
 						status: "approved",
 					});
 
@@ -400,16 +399,16 @@ export function registerInventoryAndPayoutCases(ctx: Tier2FixtureContext): void 
 						serviceId: ERROR_SERVICE_ID,
 						title: "Нарушение FK",
 						quantity: "1",
-						priceRub: 1000,
-						unitPriceRub: 1000,
+						priceKopecks: 100_000,
+						unitPriceKopecks: 100_000,
 						status: "approved",
 					});
 				}),
 			);
 			assert.equal(deductedCount, 1, "Deduction must have executed before FK rollback");
 
-			const currentStock = await withFixtureTenant(ORG_ID, async () => {
-				const [i] = await db
+			const currentStock = await withFixtureTenant(ORG_ID, async (tx) => {
+				const [i] = await tx
 					.select()
 					.from(inventoryItems)
 					.where(eq(inventoryItems.id, ITEM_2_ID));

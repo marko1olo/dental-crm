@@ -16,7 +16,7 @@ import {
 	patients,
 	users,
 } from "../../db/schema.js";
-import { withSuperuserBypass, withTenantCtx } from "../../db/rls.js";
+import { withSuperuserBypass, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { isReservationMatchingChair } from "../../db/appointmentsQueryModules/scheduleReservationLockHelpers.js";
 import { registerDiagnocatIntegrationRoutes } from "../../routes/integrations/diagnocat.js";
 import { registerFlexbeRoutes } from "../../routes/integrations/flexbe.js";
@@ -196,21 +196,21 @@ describe("Wave 7 Schedule, Bots, Telephony & Timezones Regression Suite", () => 
 			]);
 		});
 
-		const tomorrow10Utc = wallClockToUtcInTimeZone(tomorrowIso, 10, 0, clinicTz)!;
+		const tomorrow10Utc = wallClockToUtcInTimeZone(tomorrowIso, 10, 0, clinicTz);
+		const tomorrow16Utc = wallClockToUtcInTimeZone(tomorrowIso, 16, 0, clinicTz);
+		assert.ok(tomorrow10Utc && tomorrow16Utc, "Failed to resolve clinic TZ wallClock");
 		const tomorrow1030Utc = new Date(tomorrow10Utc.getTime() + 30 * 60_000);
-		const tomorrow16Utc = wallClockToUtcInTimeZone(tomorrowIso, 16, 0, clinicTz)!;
 		const tomorrow1630Utc = new Date(tomorrow16Utc.getTime() + 30 * 60_000);
 
-		await withTenantCtx(ORG_ID, async (tx) => {
+		await withTenantWriteCtx(ORG_ID, async (tx) => {
 			await tx.insert(appointments).values([
 				{
 					id: APPT_REMINDER_ID,
 					organizationId: ORG_ID,
-					clinicId: CLINIC_ID,
 					patientId: PATIENT_ID,
 					doctorUserId: DOCTOR_ID,
 					chairId: CHAIR_1_ID,
-					status: "planned",
+					status: "planned" as const,
 					startsAt: tomorrow10Utc,
 					endsAt: tomorrow1030Utc,
 					reason: "Профосмотр",
@@ -218,11 +218,10 @@ describe("Wave 7 Schedule, Bots, Telephony & Timezones Regression Suite", () => 
 				{
 					id: FOREIGN_APPT_ID,
 					organizationId: ORG_ID,
-					clinicId: CLINIC_ID,
 					patientId: OTHER_PATIENT_ID,
 					doctorUserId: DOCTOR_ID,
 					chairId: CHAIR_2_ID,
-					status: "planned",
+					status: "planned" as const,
 					startsAt: tomorrow16Utc,
 					endsAt: tomorrow1630Utc,
 					reason: "Осмотр",
@@ -265,8 +264,9 @@ describe("Wave 7 Schedule, Bots, Telephony & Timezones Regression Suite", () => 
 			t.skip("PostgreSQL unavailable");
 			return;
 		}
-		const reserveStart = wallClockToUtcInTimeZone(tomorrowIso, 12, 0, clinicTz)!;
-		const reserveEnd = wallClockToUtcInTimeZone(tomorrowIso, 13, 0, clinicTz)!;
+		const reserveStart = wallClockToUtcInTimeZone(tomorrowIso, 12, 0, clinicTz);
+		const reserveEnd = wallClockToUtcInTimeZone(tomorrowIso, 13, 0, clinicTz);
+		assert.ok(reserveStart && reserveEnd, "Failed to resolve reserve interval in clinic TZ");
 
 		const resCreate = await app.inject({
 			method: "POST",
@@ -361,7 +361,7 @@ describe("Wave 7 Schedule, Bots, Telephony & Timezones Regression Suite", () => 
 			t.skip("PostgreSQL unavailable");
 			return;
 		}
-		await withTenantCtx(ORG_ID, async (tx) => {
+		await withTenantWriteCtx(ORG_ID, async (tx) => {
 			await tx.insert(doctorShiftRosters).values([
 				{
 					id: `shift-${tomorrowIso}-${CHAIR_1_ID}`,
@@ -428,7 +428,7 @@ describe("Wave 7 Schedule, Bots, Telephony & Timezones Regression Suite", () => 
 		});
 		assert.equal(shiftSaveRes.statusCode, 200, shiftSaveRes.body);
 
-		const remaining = await withTenantCtx(ORG_ID, async (tx) =>
+		const remaining = await withTenantReadCtx(ORG_ID, async (tx) =>
 			tx
 				.select({ id: doctorShiftRosters.id, chairId: doctorShiftRosters.chairId })
 				.from(doctorShiftRosters)
@@ -566,7 +566,7 @@ describe("Wave 7 Schedule, Bots, Telephony & Timezones Regression Suite", () => 
 			assert.equal(flexbeRes.statusCode, 404, flexbeRes.body);
 
 			// MAX duplicate botId across 2 orgs must refuse webhook processing
-			await withTenantCtx(ORG_ID, async (tx) => {
+			await withTenantWriteCtx(ORG_ID, async (tx) => {
 				await tx.insert(denteMaxBotConfigs).values({
 					organizationId: ORG_ID,
 					botId: "shared-bot-id-collision",
@@ -574,7 +574,7 @@ describe("Wave 7 Schedule, Bots, Telephony & Timezones Regression Suite", () => 
 					isEnabled: true,
 				});
 			});
-			await withTenantCtx(OTHER_ORG_ID, async (tx) => {
+			await withTenantWriteCtx(OTHER_ORG_ID, async (tx) => {
 				await tx.insert(denteMaxBotConfigs).values({
 					organizationId: OTHER_ORG_ID,
 					botId: "shared-bot-id-collision",

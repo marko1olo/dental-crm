@@ -14,7 +14,6 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
 import { organizations, users } from "../../db/schema.js";
 import { inventoryRoutes } from "../../routes/inventory.js";
 import { telephonyRoutes } from "../../routes/telephony/index.js";
@@ -55,8 +54,7 @@ describe("склад + АТС — Zod body (null → 400, не 500)", () => {
 			method: "PATCH";
 			url: string;
 			headers: Record<string, string>;
-			// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-			payload?: any;
+			payload?: string | Buffer | Record<string, unknown>;
 		} = {
 			method: "PATCH",
 			url: `/api/inventory/${ORGANIZATION_ID}/${ITEM_ID}/stock`,
@@ -64,13 +62,18 @@ describe("склад + АТС — Zod body (null → 400, не 500)", () => {
 		};
 		if (opts.rawPayload !== undefined) {
 			if (opts.rawPayload !== null) injectOpts.payload = opts.rawPayload;
-		} else if (opts.body !== undefined) {
+		} else if (typeof opts.body === "string" || Buffer.isBuffer(opts.body)) {
 			injectOpts.payload = opts.body;
+		} else if (typeof opts.body === "object" && opts.body !== null && !Array.isArray(opts.body)) {
+			injectOpts.payload = Object.fromEntries(Object.entries(opts.body));
 		}
 		const response = await app.inject(injectOpts);
 		let json: Record<string, unknown> = {};
 		try {
-			json = JSON.parse(response.body) as Record<string, unknown>;
+			const parsed: unknown = JSON.parse(response.body);
+			if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+				json = Object.fromEntries(Object.entries(parsed));
+			}
 		} catch {
 			json = {};
 		}
@@ -91,8 +94,7 @@ describe("склад + АТС — Zod body (null → 400, не 500)", () => {
 			method: "POST";
 			url: string;
 			headers: Record<string, string>;
-			// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-			payload?: any;
+			payload?: string | Buffer | Record<string, unknown>;
 		} = {
 			method: "POST",
 			url: `/api/telephony/${ORGANIZATION_ID}/${path}`,
@@ -100,13 +102,18 @@ describe("склад + АТС — Zod body (null → 400, не 500)", () => {
 		};
 		if (opts.rawPayload !== undefined) {
 			if (opts.rawPayload !== null) injectOpts.payload = opts.rawPayload;
-		} else if (opts.body !== undefined) {
+		} else if (typeof opts.body === "string" || Buffer.isBuffer(opts.body)) {
 			injectOpts.payload = opts.body;
+		} else if (typeof opts.body === "object" && opts.body !== null && !Array.isArray(opts.body)) {
+			injectOpts.payload = Object.fromEntries(Object.entries(opts.body));
 		}
 		const response = await app.inject(injectOpts);
 		let json: Record<string, unknown> = {};
 		try {
-			json = JSON.parse(response.body) as Record<string, unknown>;
+			const parsed: unknown = JSON.parse(response.body);
+			if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+				json = Object.fromEntries(Object.entries(parsed));
+			}
 		} catch {
 			json = {};
 		}
@@ -132,17 +139,23 @@ describe("склад + АТС — Zod body (null → 400, не 500)", () => {
 			 * `organization_id = current_tenant` и дизъюнкта обхода не содержит,
 			 * поэтому вставка без контекста отвергается кодом 42501.
 			 */
-			await withFixtureTenant(ORGANIZATION_ID, async () => {
-				await db.insert(organizations).values({
-					id: ORGANIZATION_ID,
-					name: "Клиника сторожа тела склада/АТС",
-				});
-				await db.insert(users).values({
-					id: STAFF_ID,
-					organizationId: ORGANIZATION_ID,
-					fullName: "Кладовщик сторожа тела",
-					role: "admin",
-				});
+			await withFixtureTenant(ORGANIZATION_ID, async (tx) => {
+				await tx
+					.insert(organizations)
+					.values({
+						id: ORGANIZATION_ID,
+						name: "Клиника сторожа тела склада/АТС",
+					})
+					.onConflictDoNothing();
+				await tx
+					.insert(users)
+					.values({
+						id: STAFF_ID,
+						organizationId: ORGANIZATION_ID,
+						fullName: "Кладовщик сторожа тела",
+						role: "admin",
+					})
+					.onConflictDoNothing();
 			});
 		}
 
@@ -155,7 +168,7 @@ describe("склад + АТС — Zod body (null → 400, не 500)", () => {
 			authTokenSecret(),
 		);
 
-		// Оба хука изоляции боевого server.ts: без обёртки `withTenantCtx` маршрут
+		// Оба хука изоляции боевого server.ts: без обёртки `withTenantReadCtx`/`withTenantWriteCtx` маршрут
 		// склада не видит ни одной строки своей же клиники.
 		app = createTenantTestApp();
 		await app.register(inventoryRoutes, { prefix: "/api/inventory" });

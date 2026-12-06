@@ -1,7 +1,6 @@
 import {
 	type validatePlanToInvoice,
 	kopecksToNumericString,
-	kopecksToRubles,
 } from "@dental/shared";
 import type {
 	CatalogRow,
@@ -59,9 +58,9 @@ export function buildTreatmentItemsToInsert(params: {
 			toothCode: it.toothNumber ? String(it.toothNumber) : null,
 			title: it.nameRu,
 			quantity: String(it.quantity),
-			unitPriceRub: kopecksToRubles(it.effectiveUnitPriceKopecks),
-			priceRub: kopecksToRubles(it.effectiveLineNetKopecks),
-			discountRub: kopecksToRubles(it.effectiveDiscountKopecks),
+			unitPriceKopecks: Math.max(0, Math.round(Number(it.effectiveUnitPriceKopecks))),
+			priceKopecks: Math.max(0, Math.round(Number(it.effectiveLineNetKopecks))),
+			discountKopecks: Math.max(0, Math.round(Number(it.effectiveDiscountKopecks))),
 			status: "proposed" as const,
 			plannedDoctorUserId: plannedDoctor,
 			notes: `Наряд ${invoiceNumber}. Политика: ${it.selectedResolution}${

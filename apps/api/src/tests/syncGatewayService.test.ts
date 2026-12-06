@@ -332,7 +332,7 @@ describe("SyncGatewayService & 3-Tier Multi-Level Synchronization Engine", () =>
 		};
 
 		const merged = mergeFieldLevelCrdt({
-			entityKind: "tooth_state",
+			entityKind: "odontogram_state",
 			entityId: "tooth-16",
 			serverEntity: serverTooth16,
 			serverVector: {},
@@ -349,7 +349,7 @@ describe("SyncGatewayService & 3-Tier Multi-Level Synchronization Engine", () =>
 
 		// Stale client update at 09:30 cannot overwrite 10:00 server state
 		const staleMerge = mergeFieldLevelCrdt({
-			entityKind: "tooth_state",
+			entityKind: "odontogram_state",
 			entityId: "tooth-16",
 			serverEntity: serverTooth16,
 			serverVector: {},

@@ -610,7 +610,7 @@ describe("Horizon-B Backend Contracts: Bootstrap, Keyset+409, Catalogs ETag, 10 
 				scopeType: "org",
 				scopeId: ORG_CLINIC_ID,
 				secretKey: "integrations.telegram.bot_token",
-				providerGroup: "telegram",
+				providerGroup: "messengers",
 				plaintextValue: "123456:TEST_BOT_TOKEN_FOR_PROBE",
 				actorUserId: OWNER_ID,
 				tx,

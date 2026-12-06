@@ -83,7 +83,7 @@ const repoRoot = existsSync(join(process.cwd(), "package.json")) && existsSync(j
 	: join(process.cwd(), "../..");
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import {
 	chairs,
 	clinicalAuditLogs,
@@ -180,43 +180,43 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 
 		try {
 			await purgeFixtureOrganizations([ORG_ID]);
-			await withFixtureTenant(ORG_ID, async () => {
-				await db.insert(organizations).values({
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx.insert(organizations).values({
 					id: ORG_ID,
 					name: "Tier 1 E2E Test Organization",
 				}).onConflictDoNothing();
 
-				await db.insert(clinics).values({
+				await tx.insert(clinics).values({
 					id: CLINIC_ID,
 					organizationId: ORG_ID,
 					name: "Tier 1 E2E Test Clinic",
 				}).onConflictDoNothing();
 
-				await db.insert(users).values({
+				await tx.insert(users).values({
 					id: DOCTOR_1_ID,
 					organizationId: ORG_ID,
 					fullName: "Д-р Иванов Иван",
 					role: "doctor",
 				}).onConflictDoNothing();
 
-				await db.insert(patients).values({
+				await tx.insert(patients).values({
 					id: PATIENT_1_ID,
 					organizationId: ORG_ID,
 					fullName: "Пациент Тестовый 1",
 				}).onConflictDoNothing();
 
-				await db.insert(serviceCatalogItems).values({
+				await tx.insert(serviceCatalogItems).values({
 					id: ITEM_1_ID,
 					organizationId: ORG_ID,
 					code: "A16.07.002",
 					title: "Восстановление зуба пломбой (Кариес)",
-					basePriceRub: 4500,
-					priceRub: 4500,
+					basePriceKopecks: 450_000,
+					priceKopecks: 450_000,
 					category: "therapy",
 					isActive: true,
 				}).onConflictDoNothing();
 
-				await db.insert(inventoryItems).values({
+				await tx.insert(inventoryItems).values({
 					id: fixtureUuid(NAMESPACE, 80),
 					organizationId: ORG_ID,
 					name: "Композит светового отверждения Gradia Direct",
@@ -225,7 +225,7 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 					stockQuantity: "10.000",
 				}).onConflictDoNothing();
 
-				await db.insert(procedureMaterialRules).values({
+				await tx.insert(procedureMaterialRules).values({
 					id: fixtureUuid(NAMESPACE, 90),
 					organizationId: ORG_ID,
 					serviceId: ITEM_1_ID,
@@ -1344,27 +1344,27 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 			const visitId = fixtureUuid(NAMESPACE, 151);
 			const treatmentItemId = fixtureUuid(NAMESPACE, 152);
 
-			await withFixtureTenant(ORG_ID, async () => {
-				await db.insert(visits).values({
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx.insert(visits).values({
 					id: visitId,
 					organizationId: ORG_ID,
 					patientId: PATIENT_1_ID,
 					status: "draft",
 				}).onConflictDoNothing();
 
-				await db.insert(treatmentItems).values({
+				await tx.insert(treatmentItems).values({
 					id: treatmentItemId,
 					organizationId: ORG_ID,
 					patientId: PATIENT_1_ID,
 					visitId,
 					serviceId: ITEM_1_ID,
 					title: "Восстановление зуба",
-					unitPriceRub: 4500,
-					priceRub: 4500,
+					unitPriceKopecks: 450_000,
+					priceKopecks: 450_000,
 					status: "in_progress",
 				}).onConflictDoNothing();
 
-				const result = await deductMaterialsForVisit(db, {
+				const result = await deductMaterialsForVisit(tx, {
 					organizationId: ORG_ID,
 					visitId,
 					userId: DOCTOR_1_ID,
@@ -1439,8 +1439,8 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 			const scarceItemId = fixtureUuid(NAMESPACE, 155);
 			const scarceServiceId = fixtureUuid(NAMESPACE, 156);
 
-			await withFixtureTenant(ORG_ID, async () => {
-				await db.insert(inventoryItems).values({
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx.insert(inventoryItems).values({
 					id: scarceItemId,
 					organizationId: ORG_ID,
 					name: "Дефицитный анестетик",
@@ -1449,18 +1449,18 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 					stockQuantity: "0.000",
 				}).onConflictDoNothing();
 
-				await db.insert(serviceCatalogItems).values({
+				await tx.insert(serviceCatalogItems).values({
 					id: scarceServiceId,
 					organizationId: ORG_ID,
 					code: "A11.07.012",
 					title: "Анестезия проводниковая",
-					basePriceRub: 1200,
-					priceRub: 1200,
+					basePriceKopecks: 120_000,
+					priceKopecks: 120_000,
 					category: "therapy",
 					isActive: true,
 				}).onConflictDoNothing();
 
-				await db.insert(procedureMaterialRules).values({
+				await tx.insert(procedureMaterialRules).values({
 					id: fixtureUuid(NAMESPACE, 157),
 					organizationId: ORG_ID,
 					serviceId: scarceServiceId,
@@ -1468,26 +1468,26 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 					quantityToDeduct: "1.000",
 				}).onConflictDoNothing();
 
-				await db.insert(visits).values({
+				await tx.insert(visits).values({
 					id: outOfStockVisitId,
 					organizationId: ORG_ID,
 					patientId: PATIENT_1_ID,
 					status: "draft",
 				}).onConflictDoNothing();
 
-				await db.insert(treatmentItems).values({
+				await tx.insert(treatmentItems).values({
 					id: outOfStockTreatmentId,
 					organizationId: ORG_ID,
 					patientId: PATIENT_1_ID,
 					visitId: outOfStockVisitId,
 					serviceId: scarceServiceId,
 					title: "Анестезия проводниковая",
-					unitPriceRub: 1200,
-					priceRub: 1200,
+					unitPriceKopecks: 120_000,
+					priceKopecks: 120_000,
 					status: "in_progress",
 				}).onConflictDoNothing();
 
-				const result = await deductMaterialsForVisit(db, {
+				const result = await deductMaterialsForVisit(tx, {
 					organizationId: ORG_ID,
 					visitId: outOfStockVisitId,
 					userId: DOCTOR_1_ID,
@@ -1498,7 +1498,7 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 				assert.equal(result.deductions[0]?.inventoryItemId, scarceItemId);
 				assert.equal(result.deductions[0]?.quantityChanged, "-1");
 
-				const [item] = await db
+				const [item] = await tx
 					.select()
 					.from(inventoryItems)
 					.where(eq(inventoryItems.id, scarceItemId));
@@ -1509,10 +1509,12 @@ describe("Tier 1: Feature Coverage (Isolated Feature Validation — 15 Features)
 		it("15.5 enforces multi-tenant isolation (deductions only affect target organization inventory)", async () => {
 			if (!databaseAvailable) return;
 			const foreignOrgId = fixtureUuid("foreignTenant", 1);
-			const txCount = await db
-				.select({ count: sql<number>`count(*)` })
-				.from(inventoryTransactions)
-				.where(eq(inventoryTransactions.organizationId, foreignOrgId));
+			const txCount = await withTenantReadCtx(foreignOrgId, async (tx) =>
+				tx
+					.select({ count: sql<number>`count(*)` })
+					.from(inventoryTransactions)
+					.where(eq(inventoryTransactions.organizationId, foreignOrgId)),
+			);
 			assert.equal(Number(txCount[0]?.count || 0), 0);
 		});
 	});

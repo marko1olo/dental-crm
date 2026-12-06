@@ -12,7 +12,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import WebSocket from "ws";
 import { db } from "../db/client.js";
-import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
+import { withSuperuserBypass, withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import {
 	appointments,
 	cashOperations,
@@ -356,9 +356,7 @@ describe("Wave B4 Stress Suite: PG18 Offline Sync, Conflicts, Keyset Changelog, 
 						id: INVOICE_CASH_ID,
 						organizationId: ORG_A,
 						patientId: PATIENT_BILLING,
-						title: "Счёт терапии Б4",
 						totalPriceKopecks: 150000,
-						paidAmountKopecks: 0,
 						status: "issued",
 					},
 				])
@@ -784,13 +782,12 @@ describe("Wave B4 Stress Suite: PG18 Offline Sync, Conflicts, Keyset Changelog, 
 				entityId: PATIENT_SKEW,
 				serverEntity: { notes: "Honest Server" },
 				serverVector: {
-					notes: { timestamp: nowMs + 70_000, nodeId: "honest", version: 1 },
+					notes: { updatedAt: new Date(nowMs + 70_000).toISOString(), clientId: "honest", version: 1 },
 				},
 				clientPatch: { notes: "Spoofed +3d Clock" },
 				clientUpdatedAt: plus3DaysIso,
 				serverUpdatedAt: new Date(nowMs + 70_000).toISOString(),
 				clientId: "skewed-tablet",
-				serverNowMs: nowMs,
 			});
 			assert.equal(crdtCheck.mergedEntity.notes, "Honest Server");
 		} finally {
@@ -829,7 +826,6 @@ describe("Wave B4 Stress Suite: PG18 Offline Sync, Conflicts, Keyset Changelog, 
 				id: visitId,
 				organizationId: ORG_A,
 				patientId: PATIENT_ALL_ENTITIES,
-				doctorId: DOCTOR_1,
 				status: "draft",
 			});
 			await tx.insert(visitDiaries).values({
@@ -837,7 +833,7 @@ describe("Wave B4 Stress Suite: PG18 Offline Sync, Conflicts, Keyset Changelog, 
 				organizationId: ORG_A,
 				visitId,
 				patientId: PATIENT_ALL_ENTITIES,
-				complaints: "Боль при накусывании",
+				complaint: "Боль при накусывании",
 			});
 			await tx.insert(treatmentPlans).values({
 				id: planId,
@@ -903,9 +899,7 @@ describe("Wave B4 Stress Suite: PG18 Offline Sync, Conflicts, Keyset Changelog, 
 				id: INVOICE_PULL_ID,
 				organizationId: ORG_A,
 				patientId: PATIENT_ALL_ENTITIES,
-				title: "Доп. счёт Б4",
 				totalPriceKopecks: 450000,
-				paidAmountKopecks: 0,
 				status: "issued",
 			});
 		});
@@ -923,7 +917,7 @@ describe("Wave B4 Stress Suite: PG18 Offline Sync, Conflicts, Keyset Changelog, 
 		assert.ok(pulled.payments.length >= 1);
 		assert.ok(pulled.appointments.length >= 2);
 		assert.ok(pulled.toothStates.length >= 1);
-		assert.ok(pulled.invoices.length >= 1);
+		assert.ok((pulled.invoices ?? []).length >= 1);
 		assert.ok((pulled.treatmentPlans ?? []).length >= 1);
 		assert.ok((pulled.treatmentItems ?? []).length >= 1);
 		assert.ok((pulled.clinicalTasks ?? []).length >= 1);
@@ -1088,8 +1082,10 @@ describe("Wave B4 Stress Suite: PG18 Offline Sync, Conflicts, Keyset Changelog, 
 	});
 
 	test("4. DDL 0312 FORCE ROW LEVEL SECURITY isolates sync_change_log under non-bypass PG18 role", async () => {
-		const roleMeta = await db.execute(
-			sql`SELECT current_user AS role_name, (rolsuper OR rolbypassrls) AS is_privileged FROM pg_roles WHERE rolname = current_user`,
+		const roleMeta = await withSuperuserBypass(async (tx) =>
+			tx.execute(
+				sql`SELECT current_user AS role_name, (rolsuper OR rolbypassrls) AS is_privileged FROM pg_roles WHERE rolname = current_user`,
+			),
 		);
 		const firstMeta = roleMeta.rows[0];
 		const isPrivileged = Boolean(
@@ -1101,15 +1097,17 @@ describe("Wave B4 Stress Suite: PG18 Offline Sync, Conflicts, Keyset Changelog, 
 				: "dental";
 
 		if (isPrivileged) {
-			await db.execute(sql`
-				DO $$ BEGIN
-					IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
-						CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
-					END IF;
-				END $$;
-				GRANT USAGE ON SCHEMA public TO dente_rls_tester;
-				GRANT SELECT ON sync_change_log TO dente_rls_tester;
-			`);
+			await withSuperuserBypass(async (tx) =>
+				tx.execute(sql`
+					DO $$ BEGIN
+						IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
+							CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
+						END IF;
+					END $$;
+					GRANT USAGE ON SCHEMA public TO dente_rls_tester;
+					GRANT SELECT ON sync_change_log TO dente_rls_tester;
+				`),
+			);
 		}
 
 		await withTenantReadCtx(ORG_B, async (tx) => {

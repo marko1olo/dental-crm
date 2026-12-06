@@ -44,7 +44,10 @@ const TREATMENT_ITEM_ID = fixtureUuid(NAMESPACE, 7);
 
 function isDbDown(error: unknown): boolean {
 	if (isDatabaseUnavailable(error)) return true;
-	const cause = (error as { cause?: unknown })?.cause;
+	const cause =
+		typeof error === "object" && error !== null && "cause" in error
+			? error.cause
+			: undefined;
 	if (cause && isDatabaseUnavailable(cause)) return true;
 	const message = error instanceof Error ? error.message : String(error);
 	return /ECONNREFUSED|connect|5432/i.test(message);
@@ -97,7 +100,7 @@ describe("Shift Batch Auto-Deduction & Soft Overdraft (Mandates 8e, 8n)", () => 
 					unit: "карп.",
 					currentQty: "10.000",
 					stockQuantity: "10.000",
-					unitCostRub: "125.00",
+					unitCostKopecks: 12_500,
 				});
 
 				// Исходный запас игл (2 шт. - моделируем овердрафт при списании 8 шт.)
@@ -109,7 +112,7 @@ describe("Shift Batch Auto-Deduction & Soft Overdraft (Mandates 8e, 8n)", () => 
 					unit: "шт.",
 					currentQty: "2.000",
 					stockQuantity: "2.000",
-					unitCostRub: "18.00",
+					unitCostKopecks: 1_800,
 				});
 
 				await tx.insert(patients).values({
@@ -135,8 +138,8 @@ describe("Shift Batch Auto-Deduction & Soft Overdraft (Mandates 8e, 8n)", () => 
 						visitId: vId,
 						title: "Лечение кариеса",
 						quantity: "1",
-						priceRub: 4500,
-						unitPriceRub: 4500,
+						priceKopecks: 450_000,
+						unitPriceKopecks: 450_000,
 						status: "completed",
 					});
 				}
@@ -189,8 +192,14 @@ describe("Shift Batch Auto-Deduction & Soft Overdraft (Mandates 8e, 8n)", () => 
 		assert.ok(data.consumablesSummary.length > 0, "Список расходников не пустой");
 
 		// Проверяем наличие расчета овердрафта
-		const needleItem = data.consumablesSummary.find((c: any) =>
-			c.itemName.toLowerCase().includes("игл"),
+		const needleItem = data.consumablesSummary.find(
+			(c: {
+				itemName: string;
+				currentStock?: number;
+				isOverdraft?: boolean;
+				projectedStock?: number;
+				deficit?: number;
+			}) => c.itemName.toLowerCase().includes("игл"),
 		);
 		assert.ok(needleItem, "Иглы карпульные должны быть в сводке");
 		assert.equal(needleItem.currentStock, 2);

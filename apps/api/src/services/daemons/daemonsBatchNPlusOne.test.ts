@@ -235,8 +235,7 @@ describe("Daemons Batched N+1 Elimination (PG18 + FORCE RLS)", () => {
 							organizationId: ORG_ID,
 							patientId: PATIENT_1,
 							visitId: VISIT_1,
-							amountRub: 4500,
-							amountKopecks: 450000n,
+							amountKopecks: 450_000,
 							note: "Лечение глубокого кариеса 16",
 						},
 						{
@@ -244,8 +243,7 @@ describe("Daemons Batched N+1 Elimination (PG18 + FORCE RLS)", () => {
 							organizationId: ORG_ID,
 							patientId: PATIENT_2,
 							visitId: VISIT_2,
-							amountRub: 6000,
-							amountKopecks: 600000n,
+							amountKopecks: 600_000,
 							note: "Эндодонтическое лечение каналов",
 						},
 					])
@@ -261,10 +259,8 @@ describe("Daemons Batched N+1 Elimination (PG18 + FORCE RLS)", () => {
 							visitId: VISIT_1,
 							toothCode: "16",
 							title: "Реставрация зуба 16 композитом",
-							priceRub: 3000,
-							unitPriceRub: 3000,
-							priceKopecks: 300000n,
-							unitPriceKopecks: 300000n,
+							priceKopecks: 300_000,
+							unitPriceKopecks: 300_000,
 						},
 						{
 							id: ITEM_2,
@@ -273,10 +269,8 @@ describe("Daemons Batched N+1 Elimination (PG18 + FORCE RLS)", () => {
 							visitId: VISIT_2,
 							toothCode: "26",
 							title: "Обработка и пломбирование каналов при пульпите",
-							priceRub: 2000,
-							unitPriceRub: 2000,
-							priceKopecks: 200000n,
-							unitPriceKopecks: 200000n,
+							priceKopecks: 200_000,
+							unitPriceKopecks: 200_000,
 						},
 					])
 					.onConflictDoNothing();

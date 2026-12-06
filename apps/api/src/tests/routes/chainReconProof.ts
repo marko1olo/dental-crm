@@ -788,8 +788,8 @@ async function seedFixtureChain(): Promise<void> {
 				code: "CHAIN-RECON-1",
 				title: "Лечение кариеса, сверка цепочки",
 				category: "therapy",
-				basePriceRub: FIXTURE_UNIT_PRICE,
-				priceRub: FIXTURE_UNIT_PRICE,
+				basePriceKopecks: toKopecks(FIXTURE_UNIT_PRICE, "basePrice"),
+				priceKopecks: toKopecks(FIXTURE_UNIT_PRICE, "price"),
 				taxDeductible: true,
 			},
 			{
@@ -798,8 +798,8 @@ async function seedFixtureChain(): Promise<void> {
 				code: "CHAIN-RECON-2",
 				title: "Прицельный снимок, сверка цепочки",
 				category: "imaging",
-				basePriceRub: FIXTURE_PLAIN_PRICE,
-				priceRub: FIXTURE_PLAIN_PRICE,
+				basePriceKopecks: toKopecks(FIXTURE_PLAIN_PRICE, "basePrice"),
+				priceKopecks: toKopecks(FIXTURE_PLAIN_PRICE, "price"),
 				// Не входит в справку для налогового вычета — так проверяется, что
 				// дашборд считает к вычету НЕ всё назначенное подряд.
 				taxDeductible: false,
@@ -813,8 +813,8 @@ async function seedFixtureChain(): Promise<void> {
 				// Прайс с копейками: без него в посеве не было бы ни одной суммы, на
 				// которой видно потерю копейки, — и сверка снова стала бы зелёной
 				// по счастливой случайности круглых чисел.
-				basePriceRub: FIXTURE_KOPECK_PRICE,
-				priceRub: FIXTURE_KOPECK_PRICE,
+				basePriceKopecks: toKopecks(FIXTURE_KOPECK_PRICE, "basePrice"),
+				priceKopecks: toKopecks(FIXTURE_KOPECK_PRICE, "price"),
 				taxDeductible: false,
 			},
 		]);
@@ -880,22 +880,26 @@ async function seedFixtureChain(): Promise<void> {
 			unitPriceRub: number;
 			discountRub: number;
 			status: "completed" | "cancelled" | "proposed";
-		}) => ({
-			id: fixtureUuid(FIXTURE_NAMESPACE, options.slot),
-			organizationId: FIXTURE_ORGANIZATION_ID,
-			patientId: options.patientId,
-			visitId: fixtureUuid(FIXTURE_NAMESPACE, options.visitSlot),
-			serviceId: options.serviceId,
-			title: options.title,
-			quantity: options.quantity,
-			unitPriceRub: options.unitPriceRub,
-			discountRub: options.discountRub,
-			priceRub: Math.max(
-				0,
-				options.unitPriceRub * Number(options.quantity) - options.discountRub,
-			),
-			status: options.status,
-		});
+		}) => {
+			const unitPriceKopecks = toKopecks(options.unitPriceRub, "unitPrice");
+			const discountKopecks = toKopecks(options.discountRub, "discount");
+			return {
+				id: fixtureUuid(FIXTURE_NAMESPACE, options.slot),
+				organizationId: FIXTURE_ORGANIZATION_ID,
+				patientId: options.patientId,
+				visitId: fixtureUuid(FIXTURE_NAMESPACE, options.visitSlot),
+				serviceId: options.serviceId,
+				title: options.title,
+				quantity: options.quantity,
+				unitPriceKopecks,
+				discountKopecks,
+				priceKopecks: Math.max(
+					0,
+					Math.round(unitPriceKopecks * Number(options.quantity)) - discountKopecks,
+				),
+				status: options.status,
+			};
+		};
 		await tx.insert(treatmentItems).values([
 			itemFor({
 				slot: 61,
@@ -987,7 +991,7 @@ async function seedFixtureChain(): Promise<void> {
 				organizationId: FIXTURE_ORGANIZATION_ID,
 				patientId: FIXTURE_DEBTOR_ID,
 				visitId: fixtureUuid(FIXTURE_NAMESPACE, 51),
-				amountRub: 4000,
+				amountKopecks: 400_000,
 				status: "paid",
 				paidAt: FIXTURE_PAID_AT,
 			},
@@ -996,7 +1000,7 @@ async function seedFixtureChain(): Promise<void> {
 				id: fixtureUuid(FIXTURE_NAMESPACE, 72),
 				organizationId: FIXTURE_ORGANIZATION_ID,
 				patientId: FIXTURE_DEBTOR_ID,
-				amountRub: FIXTURE_PAID_WITHOUT_VISIT,
+				amountKopecks: toKopecks(FIXTURE_PAID_WITHOUT_VISIT, "paidWithoutVisit"),
 				status: "paid",
 				paidAt: FIXTURE_PAID_AT,
 			},
@@ -1005,7 +1009,7 @@ async function seedFixtureChain(): Promise<void> {
 				organizationId: FIXTURE_ORGANIZATION_ID,
 				patientId: FIXTURE_OVERPAID_ID,
 				visitId: fixtureUuid(FIXTURE_NAMESPACE, 52),
-				amountRub: 5800,
+				amountKopecks: 580_000,
 				status: "paid",
 				paidAt: FIXTURE_PAID_AT,
 			},
@@ -1014,7 +1018,7 @@ async function seedFixtureChain(): Promise<void> {
 				organizationId: FIXTURE_ORGANIZATION_ID,
 				patientId: FIXTURE_EVEN_ID,
 				visitId: fixtureUuid(FIXTURE_NAMESPACE, 53),
-				amountRub: 4500,
+				amountKopecks: 450_000,
 				status: "paid",
 				paidAt: FIXTURE_PAID_AT,
 			},
@@ -1024,7 +1028,7 @@ async function seedFixtureChain(): Promise<void> {
 				organizationId: FIXTURE_ORGANIZATION_ID,
 				patientId: FIXTURE_DEBTOR_ID,
 				visitId: fixtureUuid(FIXTURE_NAMESPACE, 51),
-				amountRub: FIXTURE_ADVANCE_PLANNED,
+				amountKopecks: toKopecks(FIXTURE_ADVANCE_PLANNED, "advancePlanned"),
 				status: "planned",
 				paidAt: FIXTURE_PAID_AT,
 			},
@@ -1034,7 +1038,7 @@ async function seedFixtureChain(): Promise<void> {
 				organizationId: FIXTURE_ORGANIZATION_ID,
 				patientId: FIXTURE_KOPECK_DEBTOR_ID,
 				visitId: fixtureUuid(FIXTURE_NAMESPACE, 55),
-				amountRub: FIXTURE_KOPECK_PAID,
+				amountKopecks: toKopecks(FIXTURE_KOPECK_PAID, "kopeckPaid"),
 				status: "paid",
 				paidAt: FIXTURE_PAID_AT,
 			},
@@ -1087,8 +1091,9 @@ async function canonDebt(organizationId: string): Promise<{
 		await withSuperuserBypass(async () =>
 			db.execute(sql`
 				select patient_id::text as patient_id, status::text as status,
-				       unit_price_rub::text as unit_price_rub, quantity::text as quantity,
-				       discount_rub::text as discount_rub
+				       (unit_price_kopecks::numeric / 100)::numeric(12,2)::text as unit_price_rub,
+				       quantity::text as quantity,
+				       (discount_kopecks::numeric / 100)::numeric(12,2)::text as discount_rub
 				  from treatment_items where organization_id = ${organizationId}
 			`),
 		)
@@ -1102,7 +1107,7 @@ async function canonDebt(organizationId: string): Promise<{
 	const paymentRows = (
 		await withSuperuserBypass(async () =>
 			db.execute(sql`
-				select patient_id::text as patient_id, status::text as status, amount_rub::text as amount_rub
+				select patient_id::text as patient_id, status::text as status, (amount_kopecks::numeric / 100)::numeric(12,2)::text as amount_rub
 				  from payments where organization_id = ${organizationId}
 			`),
 		)
@@ -1238,8 +1243,8 @@ async function main(): Promise<void> {
 		       count(*)::int as items,
 		       count(*) filter (where visit_id is null)::int as without_visit,
 		       count(*) filter (where quantity <> round(quantity))::int as fractional_quantity,
-		       sum(greatest(unit_price_rub * quantity - discount_rub, 0))::numeric(12,2) as planned_sql,
-		       sum(price_rub)::numeric(12,2) as price_rub_column
+		       sum(greatest((unit_price_kopecks::numeric / 100) * quantity - (discount_kopecks::numeric / 100), 0))::numeric(12,2) as planned_sql,
+		       sum((price_kopecks::numeric / 100))::numeric(12,2) as price_rub_column
 		  from treatment_items
 		 group by status
 		 order by status`,
@@ -1250,7 +1255,7 @@ async function main(): Promise<void> {
 		sql`select status::text as status, method::text as method,
 		       count(*)::int as n,
 		       count(*) filter (where visit_id is null)::int as without_visit,
-		       sum(amount_rub)::numeric(12,2) as amount_rub
+		       sum((amount_kopecks::numeric / 100))::numeric(12,2) as amount_rub
 		  from payments
 		 group by status, method
 		 order by status, method`,
@@ -1288,7 +1293,7 @@ async function main(): Promise<void> {
 			(select count(*)::int from treatment_plan_items_new where organization_id is null) as plan_items_new_without_org,
 			(select coalesce(sum(greatest(price * quantity - discount, 0)), 0)::numeric(12,2) from treatment_plan_items_new) as plan_items_new_sum,
 			(select count(*)::int from treatment_items) as treatment_items,
-			(select coalesce(sum(greatest(unit_price_rub * quantity - discount_rub, 0)), 0)::numeric(12,2) from treatment_items) as treatment_items_sum`,
+			(select coalesce(sum(greatest((unit_price_kopecks::numeric / 100) * quantity - (discount_kopecks::numeric / 100), 0)), 0)::numeric(12,2) from treatment_items) as treatment_items_sum`,
 	);
 	const seam = seamRows[0] ?? {};
 	const planSideRows = Number(seam.plan_items_new ?? 0);
@@ -1339,19 +1344,19 @@ async function main(): Promise<void> {
 				await withSuperuserBypass(async () =>
 					db.execute(sql`
 					select
-					  (select coalesce(sum(greatest(unit_price_rub * quantity - discount_rub, 0)),0)::numeric(12,2)
+					  (select coalesce(sum(greatest((unit_price_kopecks::numeric / 100) * quantity - (discount_kopecks::numeric / 100), 0)),0)::numeric(12,2)
 					     from treatment_items where organization_id = ${org.id} and status <> 'cancelled') as planned_sql_greatest,
-					  (select coalesce(sum(greatest(unit_price_rub * round(greatest(quantity,1)) - discount_rub, 0)),0)::numeric(12,2)
+					  (select coalesce(sum(greatest((unit_price_kopecks::numeric / 100) * round(greatest(quantity,1)) - (discount_kopecks::numeric / 100), 0)),0)::numeric(12,2)
 					     from treatment_items where organization_id = ${org.id} and status <> 'cancelled') as planned_dashboard_rounded,
-					  (select coalesce(sum(greatest(unit_price_rub * quantity - discount_rub, 0)),0)::numeric(12,2)
+					  (select coalesce(sum(greatest((unit_price_kopecks::numeric / 100) * quantity - (discount_kopecks::numeric / 100), 0)),0)::numeric(12,2)
 					     from treatment_items where organization_id = ${org.id} and status = 'completed') as planned_completed_only,
-					  (select coalesce(sum(amount_rub),0)::numeric(12,2)
+					  (select coalesce(sum((amount_kopecks::numeric / 100)),0)::numeric(12,2)
 					     from payments where organization_id = ${org.id} and status = 'paid') as paid_sql,
-					  (select coalesce(sum(amount_rub),0)::numeric(12,2)
+					  (select coalesce(sum((amount_kopecks::numeric / 100)),0)::numeric(12,2)
 					     from payments where organization_id = ${org.id} and status = 'planned') as advance_planned_sql,
-					  (select coalesce(sum(amount_rub),0)::numeric(12,2)
+					  (select coalesce(sum((amount_kopecks::numeric / 100)),0)::numeric(12,2)
 					     from payments where organization_id = ${org.id} and status = 'paid' and visit_id is null) as paid_without_visit,
-					  (select coalesce(sum(amount_rub),0)::numeric(12,2)
+					  (select coalesce(sum((amount_kopecks::numeric / 100)),0)::numeric(12,2)
 					     from payments p where p.organization_id = ${org.id} and p.status = 'paid'
 					       and exists (select 1 from visits v join appointments a on a.id = v.appointment_id
 					                    where v.id = p.visit_id and a.doctor_user_id is not null)) as paid_attributable_to_doctor,
@@ -1366,16 +1371,16 @@ async function main(): Promise<void> {
 					   * внутри шаблонной строки, и первая же кавычка её обрывает — на этом
 					   * прогон уже падал разбором.
 					   */
-					  (select coalesce(sum(discount_rub),0)::numeric(12,2)
+					  (select coalesce(sum((discount_kopecks::numeric / 100)),0)::numeric(12,2)
 					     from treatment_items where organization_id = ${org.id} and status <> 'cancelled') as discount_sql,
-					  (select coalesce(sum(greatest(ti.unit_price_rub * round(greatest(ti.quantity,1)) - ti.discount_rub, 0)),0)::numeric(12,2)
+					  (select coalesce(sum(greatest((ti.unit_price_kopecks::numeric / 100) * round(greatest(ti.quantity,1)) - (ti.discount_kopecks::numeric / 100), 0)),0)::numeric(12,2)
 					     from treatment_items ti
 					     join service_catalog_items sci on sci.id = ti.service_id
 					    where ti.organization_id = ${org.id} and ti.status <> 'cancelled'
 					      and sci.tax_deductible) as tax_deductible_sql,
 					  (select count(*)::int from treatment_items
 					    where organization_id = ${org.id} and status <> 'cancelled' and status <> 'completed') as open_items_sql,
-					  (select coalesce(sum(greatest(unit_price_rub * quantity - discount_rub, 0)),0)::numeric(12,2)
+					  (select coalesce(sum(greatest((unit_price_kopecks::numeric / 100) * quantity - (discount_kopecks::numeric / 100), 0)),0)::numeric(12,2)
 					     from treatment_items where organization_id = ${org.id} and status = 'cancelled') as cancelled_line_sql,
 					  (select count(*)::int from treatment_items where organization_id = ${org.id}) as item_rows,
 					  (select count(*)::int from payments where organization_id = ${org.id}) as payment_rows,
@@ -1392,7 +1397,7 @@ async function main(): Promise<void> {
 					   * без визита. Разница видна на визите без записи: платёж по нему
 					   * к врачу не относится, хотя visit_id у него есть.
 					   */
-					  (select coalesce(sum(p.amount_rub),0)::numeric(12,2)
+					  (select coalesce(sum((p.amount_kopecks::numeric / 100)),0)::numeric(12,2)
 					     from payments p
 					     left join visits v on v.id = p.visit_id
 					     left join appointments a on a.id = v.appointment_id
@@ -1400,7 +1405,7 @@ async function main(): Promise<void> {
 					      and p.paid_at >= ${REPORT_PERIOD_FROM}::timestamptz
 					      and p.paid_at <= ${REPORT_PERIOD_TO}::timestamptz
 					      and a.doctor_user_id is not null) as period_paid_to_doctor,
-					  (select coalesce(sum(p.amount_rub),0)::numeric(12,2)
+					  (select coalesce(sum((p.amount_kopecks::numeric / 100)),0)::numeric(12,2)
 					     from payments p
 					     left join visits v on v.id = p.visit_id
 					     left join appointments a on a.id = v.appointment_id
@@ -1412,7 +1417,7 @@ async function main(): Promise<void> {
 					    where organization_id = ${org.id} and doctor_user_id is not null
 					      and starts_at >= ${REPORT_PERIOD_FROM}::timestamptz
 					      and starts_at <= ${REPORT_PERIOD_TO}::timestamptz) as period_appointments_with_doctor,
-					  (select coalesce(sum(greatest(ti.unit_price_rub * ti.quantity - ti.discount_rub, 0)),0)::numeric(12,2)
+					  (select coalesce(sum(greatest((ti.unit_price_kopecks::numeric / 100) * ti.quantity - (ti.discount_kopecks::numeric / 100), 0)),0)::numeric(12,2)
 					     from treatment_items ti
 					     join visits v on v.id = ti.visit_id
 					    where ti.organization_id = ${org.id} and ti.status <> 'cancelled'
@@ -2065,16 +2070,16 @@ async function main(): Promise<void> {
 		"пациенты, у которых числа расходятся между формулами",
 		sql`with planned as (
 			  select patient_id, organization_id,
-			         sum(greatest(unit_price_rub * quantity - discount_rub, 0))::numeric(12,2) as planned_greatest,
-			         sum(greatest(unit_price_rub * round(greatest(quantity,1)) - discount_rub, 0))::numeric(12,2) as planned_rounded,
-			         sum(greatest(unit_price_rub * quantity - discount_rub, 0)) filter (where status = 'completed')::numeric(12,2) as planned_completed
+			         sum(greatest((unit_price_kopecks::numeric / 100) * quantity - (discount_kopecks::numeric / 100), 0))::numeric(12,2) as planned_greatest,
+			         sum(greatest((unit_price_kopecks::numeric / 100) * round(greatest(quantity,1)) - (discount_kopecks::numeric / 100), 0))::numeric(12,2) as planned_rounded,
+			         sum(greatest((unit_price_kopecks::numeric / 100) * quantity - (discount_kopecks::numeric / 100), 0)) filter (where status = 'completed')::numeric(12,2) as planned_completed
 			    from treatment_items where status <> 'cancelled'
 			   group by patient_id, organization_id
 			), paid as (
-			  select patient_id, sum(amount_rub)::numeric(12,2) as paid_rub
+			  select patient_id, sum((amount_kopecks::numeric / 100))::numeric(12,2) as paid_rub
 			    from payments where status = 'paid' group by patient_id
 			), advance as (
-			  select patient_id, sum(amount_rub)::numeric(12,2) as advance_rub
+			  select patient_id, sum((amount_kopecks::numeric / 100))::numeric(12,2) as advance_rub
 			    from payments where status = 'planned' group by patient_id
 			)
 			select p.full_name,
@@ -2093,7 +2098,7 @@ async function main(): Promise<void> {
 
 	await rows(
 		"оплаты пациентов, у которых нет ни одной позиции лечения — долг отрицательный, отчёт их не покажет",
-		sql`select p.full_name, sum(pay.amount_rub)::numeric(12,2) as paid_rub, count(*)::int as payments
+		sql`select p.full_name, sum((pay.amount_kopecks::numeric / 100))::numeric(12,2) as paid_rub, count(*)::int as payments
 		      from payments pay
 		      join patients p on p.id = pay.patient_id
 		     where pay.status = 'paid'
@@ -2271,16 +2276,16 @@ async function main(): Promise<void> {
 				    where organization_id = ${FIXTURE_ORGANIZATION_ID} and appointment_id is not null) as visits_from_appointment,
 				  (select count(*)::int from treatment_items where organization_id = ${FIXTURE_ORGANIZATION_ID}) as items,
 				  (select count(*)::int from payments where organization_id = ${FIXTURE_ORGANIZATION_ID}) as payments,
-				  (select coalesce(sum(greatest(unit_price_rub * quantity - discount_rub, 0)),0)::numeric(12,2)
+				  (select coalesce(sum(greatest((unit_price_kopecks::numeric / 100) * quantity - (discount_kopecks::numeric / 100), 0)),0)::numeric(12,2)
 				     from treatment_items
 				    where organization_id = ${FIXTURE_ORGANIZATION_ID} and status <> 'cancelled') as planned,
-				  (select coalesce(sum(amount_rub),0)::numeric(12,2) from payments
+				  (select coalesce(sum((amount_kopecks::numeric / 100)),0)::numeric(12,2) from payments
 				    where organization_id = ${FIXTURE_ORGANIZATION_ID} and status = 'paid') as paid,
-				  (select coalesce(sum(amount_rub),0)::numeric(12,2) from payments
+				  (select coalesce(sum((amount_kopecks::numeric / 100)),0)::numeric(12,2) from payments
 				    where organization_id = ${FIXTURE_ORGANIZATION_ID} and status = 'planned') as advance,
-				  (select coalesce(sum(amount_rub),0)::numeric(12,2) from payments
+				  (select coalesce(sum((amount_kopecks::numeric / 100)),0)::numeric(12,2) from payments
 				    where organization_id = ${FIXTURE_ORGANIZATION_ID} and status = 'paid' and visit_id is null) as paid_without_visit,
-				  (select coalesce(sum(greatest(unit_price_rub * quantity - discount_rub, 0)),0)::numeric(12,2)
+				  (select coalesce(sum(greatest((unit_price_kopecks::numeric / 100) * quantity - (discount_kopecks::numeric / 100), 0)),0)::numeric(12,2)
 				     from treatment_items
 				    where organization_id = ${FIXTURE_ORGANIZATION_ID} and status = 'cancelled') as cancelled_line
 			`),

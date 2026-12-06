@@ -32,7 +32,8 @@ import { randomBytes } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db, endPool, pool } from "../../db/client.js";
+import { endPool, pool } from "../../db/client.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import {
 	appointments,
 	chairs,
@@ -278,7 +279,7 @@ describe("RED TEAM: PostgreSQL 18 ACID Concurrency, Deadlock Immunity & Rollback
 							unit: "карпула",
 							stockQuantity: "500.000",
 							currentQty: "500.000",
-							unitCostRub: "160.00",
+							unitCostKopecks: 16_000,
 						},
 						{
 							id: ITEM_B_ID,
@@ -288,7 +289,7 @@ describe("RED TEAM: PostgreSQL 18 ACID Concurrency, Deadlock Immunity & Rollback
 							unit: "шт",
 							stockQuantity: "500.000",
 							currentQty: "500.000",
-							unitCostRub: "19.00",
+							unitCostKopecks: 1_900,
 						},
 						{
 							id: ITEM_C_ID,
@@ -298,7 +299,7 @@ describe("RED TEAM: PostgreSQL 18 ACID Concurrency, Deadlock Immunity & Rollback
 							unit: "упак",
 							stockQuantity: "500.000",
 							currentQty: "500.000",
-							unitCostRub: "420.00",
+							unitCostKopecks: 42_000,
 						},
 					])
 					.onConflictDoNothing();
@@ -470,15 +471,17 @@ describe("RED TEAM: PostgreSQL 18 ACID Concurrency, Deadlock Immunity & Rollback
 		}
 
 		// Direct Database Census in PostgreSQL 18
-		const [dbFamily] = await db
-			.select()
-			.from(familyGroups)
-			.where(
-				and(
-					eq(familyGroups.id, FAMILY_GROUP_ID),
-					eq(familyGroups.organizationId, ORG_ID),
+		const [dbFamily] = await withTenantReadCtx(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(familyGroups)
+				.where(
+					and(
+						eq(familyGroups.id, FAMILY_GROUP_ID),
+						eq(familyGroups.organizationId, ORG_ID),
+					),
 				),
-			);
+		);
 
 		assert.ok(dbFamily);
 		assert.equal(
@@ -487,16 +490,18 @@ describe("RED TEAM: PostgreSQL 18 ACID Concurrency, Deadlock Immunity & Rollback
 			"Итоговый остаток в БД обязан строго равняться 1 000.00 ₽ (100 000 копеек), подтверждая FOR UPDATE блокировку",
 		);
 
-		const paymentRows = await db
-			.select()
-			.from(payments)
-			.where(
-				and(
-					eq(payments.organizationId, ORG_ID),
-					eq(payments.patientId, PATIENT_FAMILY_MEMBER_ID),
-					eq(payments.method, "family_wallet"),
+		const paymentRows = await withTenantReadCtx(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(payments)
+				.where(
+					and(
+						eq(payments.organizationId, ORG_ID),
+						eq(payments.patientId, PATIENT_FAMILY_MEMBER_ID),
+						eq(payments.method, "family_wallet"),
+					),
 				),
-			);
+		);
 
 		assert.equal(
 			paymentRows.length,
@@ -506,7 +511,7 @@ describe("RED TEAM: PostgreSQL 18 ACID Concurrency, Deadlock Immunity & Rollback
 
 		for (const p of paymentRows) {
 			assert.equal(p.status, "paid");
-			assert.equal(Number(p.amountRub), 3000);
+			assert.equal(Number(p.amountKopecks), 300_000);
 		}
 	});
 
@@ -560,15 +565,17 @@ describe("RED TEAM: PostgreSQL 18 ACID Concurrency, Deadlock Immunity & Rollback
 
 		// Direct Database Check on Stock Balances in PostgreSQL 18
 		// Item A: 500 - (20 * 2) = 460.000
-		const [itemARow] = await db
-			.select()
-			.from(inventoryItems)
-			.where(
-				and(
-					eq(inventoryItems.id, ITEM_A_ID),
-					eq(inventoryItems.organizationId, ORG_ID),
+		const [itemARow] = await withTenantReadCtx(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(inventoryItems)
+				.where(
+					and(
+						eq(inventoryItems.id, ITEM_A_ID),
+						eq(inventoryItems.organizationId, ORG_ID),
+					),
 				),
-			);
+		);
 		assert.equal(
 			Number(itemARow?.stockQuantity),
 			460,
@@ -576,15 +583,17 @@ describe("RED TEAM: PostgreSQL 18 ACID Concurrency, Deadlock Immunity & Rollback
 		);
 
 		// Item B: 500 - (20 * 3) = 440.000
-		const [itemBRow] = await db
-			.select()
-			.from(inventoryItems)
-			.where(
-				and(
-					eq(inventoryItems.id, ITEM_B_ID),
-					eq(inventoryItems.organizationId, ORG_ID),
+		const [itemBRow] = await withTenantReadCtx(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(inventoryItems)
+				.where(
+					and(
+						eq(inventoryItems.id, ITEM_B_ID),
+						eq(inventoryItems.organizationId, ORG_ID),
+					),
 				),
-			);
+		);
 		assert.equal(
 			Number(itemBRow?.stockQuantity),
 			440,
@@ -592,15 +601,17 @@ describe("RED TEAM: PostgreSQL 18 ACID Concurrency, Deadlock Immunity & Rollback
 		);
 
 		// Item C: 500 - (20 * 1) = 480.000
-		const [itemCRow] = await db
-			.select()
-			.from(inventoryItems)
-			.where(
-				and(
-					eq(inventoryItems.id, ITEM_C_ID),
-					eq(inventoryItems.organizationId, ORG_ID),
+		const [itemCRow] = await withTenantReadCtx(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(inventoryItems)
+				.where(
+					and(
+						eq(inventoryItems.id, ITEM_C_ID),
+						eq(inventoryItems.organizationId, ORG_ID),
+					),
 				),
-			);
+		);
 		assert.equal(
 			Number(itemCRow?.stockQuantity),
 			480,
@@ -608,15 +619,17 @@ describe("RED TEAM: PostgreSQL 18 ACID Concurrency, Deadlock Immunity & Rollback
 		);
 
 		// Verify exactly 20 * 3 = 60 transaction entries in inventory_transactions
-		const txEntries = await db
-			.select()
-			.from(inventoryTransactions)
-			.where(
-				and(
-					eq(inventoryTransactions.organizationId, ORG_ID),
-					eq(inventoryTransactions.transactionType, "auto_deduct"),
+		const txEntries = await withTenantReadCtx(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(inventoryTransactions)
+				.where(
+					and(
+						eq(inventoryTransactions.organizationId, ORG_ID),
+						eq(inventoryTransactions.transactionType, "auto_deduct"),
+					),
 				),
-			);
+		);
 
 		assert.equal(
 			txEntries.length,
@@ -667,7 +680,7 @@ describe("RED TEAM: PostgreSQL 18 ACID Concurrency, Deadlock Immunity & Rollback
 				);
 			});
 		} catch (error) {
-			caughtError = error as Error;
+			caughtError = error instanceof Error ? error : new Error(String(error));
 		}
 
 		assert.ok(caughtError, "Транзакция обязана выбросить ошибку прерывания");
@@ -678,45 +691,51 @@ describe("RED TEAM: PostgreSQL 18 ACID Concurrency, Deadlock Immunity & Rollback
 		);
 
 		// Census in PostgreSQL 18: verify zero orphaned rows in any table
-		const orphanedPlans = await db
-			.select()
-			.from(treatmentPlans)
-			.where(
-				and(
-					eq(treatmentPlans.id, testPlanId),
-					eq(treatmentPlans.organizationId, ORG_ID),
+		const orphanedPlans = await withTenantReadCtx(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(treatmentPlans)
+				.where(
+					and(
+						eq(treatmentPlans.id, testPlanId),
+						eq(treatmentPlans.organizationId, ORG_ID),
+					),
 				),
-			);
+		);
 		assert.equal(
 			orphanedPlans.length,
 			0,
 			"В таблице treatment_plans должно остаться 0 строк (полный откат)",
 		);
 
-		const orphanedStages = await db
-			.select()
-			.from(treatmentPlanStages)
-			.where(
-				and(
-					eq(treatmentPlanStages.planId, testPlanId),
-					eq(treatmentPlanStages.organizationId, ORG_ID),
+		const orphanedStages = await withTenantReadCtx(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(treatmentPlanStages)
+				.where(
+					and(
+						eq(treatmentPlanStages.planId, testPlanId),
+						eq(treatmentPlanStages.organizationId, ORG_ID),
+					),
 				),
-			);
+		);
 		assert.equal(
 			orphanedStages.length,
 			0,
 			"В таблице treatment_plan_stages должно остаться 0 строк (полный откат)",
 		);
 
-		const orphanedItems = await db
-			.select()
-			.from(treatmentPlanItemsNew)
-			.where(
-				and(
-					eq(treatmentPlanItemsNew.planId, testPlanId),
-					eq(treatmentPlanItemsNew.organizationId, ORG_ID),
+		const orphanedItems = await withTenantReadCtx(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(treatmentPlanItemsNew)
+				.where(
+					and(
+						eq(treatmentPlanItemsNew.planId, testPlanId),
+						eq(treatmentPlanItemsNew.organizationId, ORG_ID),
+					),
 				),
-			);
+		);
 		assert.equal(
 			orphanedItems.length,
 			0,

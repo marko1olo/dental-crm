@@ -320,22 +320,7 @@ export async function getActivePriceFreezeToken(
 	const isExpired = now.getTime() > validUntil.getTime();
 	const diffMs = validUntil.getTime() - now.getTime();
 	const daysRemaining = Math.max(0, Math.ceil(diffMs / (24 * 60 * 60 * 1000)));
-
-	if (isExpired && !tokenRow.isExpired) {
-		await dbClient
-			.update(treatmentPlanPriceFreezeTokens)
-			.set({
-				isExpired: true,
-				status: "expired",
-				updatedAt: now,
-			})
-			.where(
-				and(
-					eq(treatmentPlanPriceFreezeTokens.id, tokenRow.id),
-					eq(treatmentPlanPriceFreezeTokens.organizationId, organizationId),
-				),
-			);
-	}
+	// Read-only safe: compute expired state without mutating inside GET / READ ONLY transactions.
 
 	const parsedFrozenPrices = frozenPricesArraySchema.safeParse(tokenRow.frozenPricesJson);
 	return {

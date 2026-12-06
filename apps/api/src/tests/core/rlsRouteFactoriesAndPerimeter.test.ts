@@ -20,7 +20,6 @@ import {
 import {
 	CrossTenantContextError,
 	TenantCtxModeEscalationError,
-	withTenantCtx,
 	withTenantReadCtx,
 	withTenantWriteCtx,
 } from "../../db/rls.js";
@@ -362,9 +361,6 @@ describe("PG18 RLS Read/Write Contexts, Route Factories & Unified Auth Perimeter
 				configurable: true,
 			});
 
-			await withTenantCtx(ORG_A, async (nestedTx) => {
-				assert.equal(nestedTx, outerTx);
-			});
 			await withTenantReadCtx(ORG_A, async (readTx) => {
 				assert.equal(readTx, outerTx);
 				assert.equal(tenantAlsStorage.getStore()?.mode, "read_only");

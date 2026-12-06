@@ -37,7 +37,6 @@ import { after, before, describe, test } from "node:test";
 import { sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import Fastify from "fastify";
-import { db } from "../../db/client.js";
 import {
 	organizations,
 	patients,
@@ -134,8 +133,8 @@ describe("ключ напоминания об оплате хранит коп�
 		 * политик тенант-таблиц дизъюнкта обхода нет, поэтому вставка без
 		 * `app.current_tenant` отвергается кодом 42501 на каждой строке.
 		 */
-		await withFixtureTenant(ORGANIZATION_ID, async () => {
-			await db.insert(organizations).values({
+		await withFixtureTenant(ORGANIZATION_ID, async (tx) => {
+			await tx.insert(organizations).values({
 				id: ORGANIZATION_ID,
 				name: "Клиника замка ключа напоминаний",
 			});
@@ -145,7 +144,7 @@ describe("ключ напоминания об оплате хранит коп�
 				[PATIENT_CANCELLED, "Отменин Отмен Отменович"],
 				[PATIENT_SETTLED, "Расчётов Расчёт Расчётович"],
 			] as const) {
-				await db.insert(patients).values({
+				await tx.insert(patients).values({
 					id: patientId,
 					organizationId: ORGANIZATION_ID,
 					fullName,
@@ -153,15 +152,15 @@ describe("ключ напоминания об оплате хранит коп�
 				});
 			}
 
-			await db.insert(treatmentItems).values([
+			await tx.insert(treatmentItems).values([
 				{
 					organizationId: ORGANIZATION_ID,
 					patientId: PATIENT_KOPECK_DEBT,
 					title: "Лечение с копейками",
 					quantity: "1",
-					priceRub: 1000.49,
-					unitPriceRub: 1000.49,
-					discountRub: 0,
+					priceKopecks: 100_049,
+					unitPriceKopecks: 100_049,
+					discountKopecks: 0,
 					status: "completed",
 				},
 				{
@@ -169,9 +168,9 @@ describe("ключ напоминания об оплате хранит коп�
 					patientId: PATIENT_FLOAT_DEBT,
 					title: "Позиция 1",
 					quantity: "1",
-					priceRub: 1000,
-					unitPriceRub: 1000,
-					discountRub: 0,
+					priceKopecks: 100_000,
+					unitPriceKopecks: 100_000,
+					discountKopecks: 0,
 					status: "completed",
 				},
 				{
@@ -179,9 +178,9 @@ describe("ключ напоминания об оплате хранит коп�
 					patientId: PATIENT_FLOAT_DEBT,
 					title: "Позиция 2",
 					quantity: "1",
-					priceRub: 1001.82,
-					unitPriceRub: 1001.82,
-					discountRub: 0,
+					priceKopecks: 100_182,
+					unitPriceKopecks: 100_182,
+					discountKopecks: 0,
 					status: "completed",
 				},
 				{
@@ -189,9 +188,9 @@ describe("ключ напоминания об оплате хранит коп�
 					patientId: PATIENT_FLOAT_DEBT,
 					title: "Позиция 3",
 					quantity: "1",
-					priceRub: 1489.67,
-					unitPriceRub: 1489.67,
-					discountRub: 0,
+					priceKopecks: 148_967,
+					unitPriceKopecks: 148_967,
+					discountKopecks: 0,
 					status: "proposed",
 				},
 				{
@@ -199,9 +198,9 @@ describe("ключ напоминания об оплате хранит коп�
 					patientId: PATIENT_CANCELLED,
 					title: "Отменённое лечение",
 					quantity: "1",
-					priceRub: 26500,
-					unitPriceRub: 26500,
-					discountRub: 0,
+					priceKopecks: 2_650_000,
+					unitPriceKopecks: 2_650_000,
+					discountKopecks: 0,
 					status: "cancelled",
 				},
 				{
@@ -209,16 +208,16 @@ describe("ключ напоминания об оплате хранит коп�
 					patientId: PATIENT_SETTLED,
 					title: "Оплаченное лечение",
 					quantity: "1",
-					priceRub: 3491.49,
-					unitPriceRub: 3491.49,
-					discountRub: 0,
+					priceKopecks: 349_149,
+					unitPriceKopecks: 349_149,
+					discountKopecks: 0,
 					status: "completed",
 				},
 			]);
-			await db.insert(payments).values({
+			await tx.insert(payments).values({
 				organizationId: ORGANIZATION_ID,
 				patientId: PATIENT_SETTLED,
-				amountRub: 3491.49,
+				amountKopecks: 349_149,
 				method: "card",
 				status: "paid",
 			});
@@ -239,8 +238,8 @@ describe("ключ напоминания об оплате хранит коп�
 		// Счёт остатков — тоже под тенант-контекстом. Без него SELECT не видит ни
 		// одной строки клиники и вернул бы 0 при любом содержимом базы, то есть
 		// проверка уборки стала бы её имитацией.
-		const leftovers = await withFixtureTenant(ORGANIZATION_ID, async () =>
-			db.execute<{ n: number }>(sql`
+		const leftovers = await withFixtureTenant(ORGANIZATION_ID, async (tx) =>
+			tx.execute<{ n: number }>(sql`
 				select (select count(*) from treatment_items where organization_id = ${ORGANIZATION_ID}::uuid)
 				     + (select count(*) from payments where organization_id = ${ORGANIZATION_ID}::uuid)
 				     + (select count(*) from patients where organization_id = ${ORGANIZATION_ID}::uuid) as n
@@ -286,11 +285,11 @@ describe("ключ напоминания об оплате хранит коп�
 		// Пациент доплатил 39 копеек: долг стал 1 000,10 ₽. Досев внутри теста
 		// нуждается в тенант-контексте так же, как сев в before: под FORCE RLS
 		// вставка без `app.current_tenant` отвергается кодом 42501.
-		await withFixtureTenant(ORGANIZATION_ID, async () => {
-			await db.insert(payments).values({
+		await withFixtureTenant(ORGANIZATION_ID, async (tx) => {
+			await tx.insert(payments).values({
 				organizationId: ORGANIZATION_ID,
 				patientId: PATIENT_KOPECK_DEBT,
-				amountRub: 0.39,
+				amountKopecks: 39,
 				method: "cash",
 				status: "paid",
 			});

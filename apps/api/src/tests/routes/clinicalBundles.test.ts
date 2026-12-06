@@ -1,12 +1,10 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
 import {
 	organizations,
 	patients,
 	treatmentPlans,
-	treatmentPlanItemsNew,
 	users,
 } from "../../db/schema.js";
 import { clinicalBundlesRoutes } from "../../routes/clinicalBundlesRoutes.js";
@@ -45,13 +43,13 @@ describe("Clinical Bundles API (Mandate 8e, 8n & 8ao)", () => {
 			return;
 		}
 
-		await withFixtureTenant(ORG_ID, async () => {
-			await db.insert(organizations).values({
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx.insert(organizations).values({
 				id: ORG_ID,
 				name: "Клиника ДЕНТЕ Клинические Пакеты",
 			}).onConflictDoNothing();
 
-			await db.insert(users).values({
+			await tx.insert(users).values({
 				id: DOCTOR_ID,
 				organizationId: ORG_ID,
 				email: "bundle_doctor@example.com",
@@ -60,20 +58,20 @@ describe("Clinical Bundles API (Mandate 8e, 8n & 8ao)", () => {
 				role: "doctor",
 			}).onConflictDoNothing();
 
-			await db.insert(patients).values({
+			await tx.insert(patients).values({
 				id: PATIENT_ID,
 				organizationId: ORG_ID,
 				fullName: "Пациент Пакетный Тест",
 				phone: "+79998887766",
 			}).onConflictDoNothing();
 
-			await db.insert(treatmentPlans).values({
+			await tx.insert(treatmentPlans).values({
 				id: PLAN_ID,
 				organizationId: ORG_ID,
 				patientId: PATIENT_ID,
 				doctorId: DOCTOR_ID,
 				name: "Комплексный план под ключ",
-				totalPriceRub: "0",
+				totalPriceKopecks: 0,
 			}).onConflictDoNothing();
 		});
 
@@ -120,7 +118,9 @@ describe("Clinical Bundles API (Mandate 8e, 8n & 8ao)", () => {
 		assert.ok(body.bundles.length >= 10);
 
 		// Проверяем наличие ключевых пакетов
-		const cariesBundle = body.bundles.find((b: any) => b.id === "caries_turnkey");
+		const cariesBundle = (body.bundles as Array<{ id: string; category: string; totalPriceRub: number; items: unknown[] }>).find(
+			(b) => b.id === "caries_turnkey",
+		);
 		assert.ok(cariesBundle);
 		assert.equal(cariesBundle.category, "therapy");
 		assert.ok(cariesBundle.totalPriceRub > 0);
@@ -195,8 +195,8 @@ describe("Clinical Bundles API (Mandate 8e, 8n & 8ao)", () => {
 		assert.equal(body.totalRub, 6500);
 
 		// Проверяем запись в реальную базу данных
-		await withFixtureTenant(ORG_ID, async () => {
-			const insertedItems = await db.query.treatmentPlanItemsNew.findMany({
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			const insertedItems = await tx.query.treatmentPlanItemsNew.findMany({
 				where: (items, { and, eq }) =>
 					and(eq(items.organizationId, ORG_ID), eq(items.planId, PLAN_ID)),
 			});

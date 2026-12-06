@@ -9,7 +9,6 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../db/client.js";
 import {
 	inventoryItems,
 	inventoryTransactions,
@@ -76,7 +75,7 @@ describe("Fastify Concurrency: Warehouse Soft Negative Stock & Deadlock Immunity
 						name: "Костный трансплантат Bio-Oss 0.5г",
 						stockQuantity: "1.000",
 						currentQty: "1.000",
-						unitCostRub: "9500.00",
+						unitCostKopecks: 950_000,
 						unit: "фл",
 					},
 					{
@@ -85,7 +84,7 @@ describe("Fastify Concurrency: Warehouse Soft Negative Stock & Deadlock Immunity
 						name: "Анестетик Ультракаин Д-С Форте 1:100000",
 						stockQuantity: "50.000",
 						currentQty: "50.000",
-						unitCostRub: "120.00",
+						unitCostKopecks: 12_000,
 						unit: "амп",
 					},
 					{
@@ -94,7 +93,7 @@ describe("Fastify Concurrency: Warehouse Soft Negative Stock & Deadlock Immunity
 						name: "Шовный материал Викрил 4-0 с иглой",
 						stockQuantity: "50.000",
 						currentQty: "50.000",
-						unitCostRub: "350.00",
+						unitCostKopecks: 35_000,
 						unit: "шт",
 					},
 					{
@@ -103,7 +102,7 @@ describe("Fastify Concurrency: Warehouse Soft Negative Stock & Deadlock Immunity
 						name: "Коллагеновая мембрана Bio-Gide 25x25мм",
 						stockQuantity: "50.000",
 						currentQty: "50.000",
-						unitCostRub: "14000.00",
+						unitCostKopecks: 1_400_000,
 						unit: "уп",
 					},
 				])
@@ -183,15 +182,17 @@ describe("Fastify Concurrency: Warehouse Soft Negative Stock & Deadlock Immunity
 		);
 
 		// Verify PostgreSQL database row state
-		const [item] = await db
-			.select()
-			.from(inventoryItems)
-			.where(
-				and(
-					eq(inventoryItems.id, BONE_GRAFT_ITEM_ID),
-					eq(inventoryItems.organizationId, ORG_ID),
+		const [item] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(inventoryItems)
+				.where(
+					and(
+						eq(inventoryItems.id, BONE_GRAFT_ITEM_ID),
+						eq(inventoryItems.organizationId, ORG_ID),
+					),
 				),
-			);
+		);
 
 		assert.ok(item, "Карточка материала обязана существовать в базе данных");
 		assert.equal(
@@ -201,15 +202,17 @@ describe("Fastify Concurrency: Warehouse Soft Negative Stock & Deadlock Immunity
 		);
 
 		// Verify audit transactions ledger
-		const transactions = await db
-			.select()
-			.from(inventoryTransactions)
-			.where(
-				and(
-					eq(inventoryTransactions.organizationId, ORG_ID),
-					eq(inventoryTransactions.itemId, BONE_GRAFT_ITEM_ID),
+		const transactions = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(inventoryTransactions)
+				.where(
+					and(
+						eq(inventoryTransactions.organizationId, ORG_ID),
+						eq(inventoryTransactions.itemId, BONE_GRAFT_ITEM_ID),
+					),
 				),
-			);
+		);
 
 		assert.equal(
 			transactions.length,
@@ -263,15 +266,17 @@ describe("Fastify Concurrency: Warehouse Soft Negative Stock & Deadlock Immunity
 			assert.equal(r.statusCode, 200, `Каждый запрос корректировки обязан вернуть 200 OK: ${r.body}`);
 		}
 
-		const [item] = await db
-			.select()
-			.from(inventoryItems)
-			.where(
-				and(
-					eq(inventoryItems.id, MAT_A_ID),
-					eq(inventoryItems.organizationId, ORG_ID),
+		const [item] = await withFixtureTenant(ORG_ID, (tx) =>
+			tx
+				.select()
+				.from(inventoryItems)
+				.where(
+					and(
+						eq(inventoryItems.id, MAT_A_ID),
+						eq(inventoryItems.organizationId, ORG_ID),
+					),
 				),
-			);
+		);
 
 		assert.equal(
 			Number(item?.stockQuantity),
@@ -287,7 +292,7 @@ describe("Fastify Concurrency: Warehouse Soft Negative Stock & Deadlock Immunity
 		// 10 concurrent requests executing normal order and 10 executing reverse order
 		const tasks = Array.from({ length: 20 }, async (_, idx) => {
 			const itemsToDeduct = idx % 2 === 0 ? orderNormal : orderReverse;
-			return await db.transaction(async (tx) => {
+			return await withFixtureTenant(ORG_ID, async (tx) => {
 				// Deadlock Prevention Rule: Sorting item IDs ensures consistent lock ordering
 				const sortedIds = [...itemsToDeduct].sort();
 

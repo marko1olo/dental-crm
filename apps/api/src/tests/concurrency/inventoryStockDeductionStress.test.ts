@@ -28,7 +28,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
+import { withTenantReadCtx } from "../../db/rls.js";
 import {
 	inventoryItems,
 	inventoryTransactions,
@@ -143,7 +143,7 @@ describe("RED TEAM: Inventory Stock Concurrency, Tech Cards & Deadlock Avoidance
 					stockQuantity: "100.000",
 					currentQty: "100.000",
 					minQty: "10.000",
-					unitCostRub: "150.00",
+					unitCostKopecks: 15_000,
 				}).onConflictDoNothing();
 
 				// Материал 2: Иглы карпульные (стартовый остаток 100.000 шт)
@@ -156,7 +156,7 @@ describe("RED TEAM: Inventory Stock Concurrency, Tech Cards & Deadlock Avoidance
 					stockQuantity: "100.000",
 					currentQty: "100.000",
 					minQty: "15.000",
-					unitCostRub: "18.00",
+					unitCostKopecks: 1_800,
 				}).onConflictDoNothing();
 
 				// Материал 3: Дефицитный препарат (стартовый остаток 3.000 ампулы)
@@ -169,7 +169,7 @@ describe("RED TEAM: Inventory Stock Concurrency, Tech Cards & Deadlock Avoidance
 					stockQuantity: "3.000",
 					currentQty: "3.000",
 					minQty: "5.000",
-					unitCostRub: "320.00",
+					unitCostKopecks: 32_000,
 				}).onConflictDoNothing();
 
 				// Материал 4: Дентальный имплантат для разнонаправленной гонки (стартовый остаток 0.000)
@@ -182,7 +182,7 @@ describe("RED TEAM: Inventory Stock Concurrency, Tech Cards & Deadlock Avoidance
 					stockQuantity: "0.000",
 					currentQty: "0.000",
 					minQty: "2.000",
-					unitCostRub: "8500.00",
+					unitCostKopecks: 850_000,
 				}).onConflictDoNothing();
 			});
 		} catch (error) {
@@ -237,10 +237,26 @@ describe("RED TEAM: Inventory Stock Concurrency, Tech Cards & Deadlock Avoidance
 		}
 
 		// Direct Database Check on Stock Balances
-		const [anesRow] = await db
-			.select()
-			.from(inventoryItems)
-			.where(and(eq(inventoryItems.id, ITEM_ANESTHETIC_ID), eq(inventoryItems.organizationId, ORG_ID)));
+		const { anesRow, needleRow, txRows } = await withTenantReadCtx(ORG_ID, async (tx) => {
+			const [anes] = await tx
+				.select()
+				.from(inventoryItems)
+				.where(and(eq(inventoryItems.id, ITEM_ANESTHETIC_ID), eq(inventoryItems.organizationId, ORG_ID)));
+			const [needle] = await tx
+				.select()
+				.from(inventoryItems)
+				.where(and(eq(inventoryItems.id, ITEM_NEEDLE_ID), eq(inventoryItems.organizationId, ORG_ID)));
+			const txs = await tx
+				.select()
+				.from(inventoryTransactions)
+				.where(
+					and(
+						eq(inventoryTransactions.organizationId, ORG_ID),
+						eq(inventoryTransactions.transactionType, "auto_deduct"),
+					),
+				);
+			return { anesRow: anes, needleRow: needle, txRows: txs };
+		});
 
 		assert.ok(anesRow, "Анестетик должен существовать в БД");
 		// 100 - (15 * 2) = 70.000
@@ -249,11 +265,6 @@ describe("RED TEAM: Inventory Stock Concurrency, Tech Cards & Deadlock Avoidance
 			70,
 			"Остаток анестетика в БД строго равен 70.000 карпул (100 - 30)",
 		);
-
-		const [needleRow] = await db
-			.select()
-			.from(inventoryItems)
-			.where(and(eq(inventoryItems.id, ITEM_NEEDLE_ID), eq(inventoryItems.organizationId, ORG_ID)));
 
 		assert.ok(needleRow, "Иглы должны существовать в БД");
 		// 100 - (15 * 1) = 85.000
@@ -264,16 +275,6 @@ describe("RED TEAM: Inventory Stock Concurrency, Tech Cards & Deadlock Avoidance
 		);
 
 		// Transaction records count check: exactly 15 * 2 = 30 entries
-		const txRows = await db
-			.select()
-			.from(inventoryTransactions)
-			.where(
-				and(
-					eq(inventoryTransactions.organizationId, ORG_ID),
-					eq(inventoryTransactions.transactionType, "auto_deduct"),
-				),
-			);
-
 		assert.equal(
 			txRows.length,
 			30,
@@ -311,10 +312,12 @@ describe("RED TEAM: Inventory Stock Concurrency, Tech Cards & Deadlock Avoidance
 		);
 
 		// Verify database stock: 3 - 20 = -17.000
-		const [deficitRow] = await db
-			.select()
-			.from(inventoryItems)
-			.where(and(eq(inventoryItems.id, ITEM_DEFICIT_ID), eq(inventoryItems.organizationId, ORG_ID)));
+		const [deficitRow] = await withTenantReadCtx(ORG_ID, async (tx) =>
+			tx
+				.select()
+				.from(inventoryItems)
+				.where(and(eq(inventoryItems.id, ITEM_DEFICIT_ID), eq(inventoryItems.organizationId, ORG_ID))),
+		);
 
 		assert.ok(deficitRow);
 		assert.equal(
@@ -364,10 +367,12 @@ describe("RED TEAM: Inventory Stock Concurrency, Tech Cards & Deadlock Avoidance
 		);
 
 		// Check final PostgreSQL stock: exactly 20.000
-		const [implantRow] = await db
-			.select()
-			.from(inventoryItems)
-			.where(and(eq(inventoryItems.id, ITEM_BIDIRECTIONAL_ID), eq(inventoryItems.organizationId, ORG_ID)));
+		const [implantRow] = await withTenantReadCtx(ORG_ID, async (tx) =>
+			tx
+				.select()
+				.from(inventoryItems)
+				.where(and(eq(inventoryItems.id, ITEM_BIDIRECTIONAL_ID), eq(inventoryItems.organizationId, ORG_ID))),
+		);
 
 		assert.ok(implantRow);
 		assert.equal(

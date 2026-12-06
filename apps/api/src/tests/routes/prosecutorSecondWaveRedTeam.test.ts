@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import { and, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
 import { patientDuplicateDecisions } from "../../db/patientsSchema.js";
 import {
 	appointments,
@@ -68,31 +67,47 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 		};
 
 		try {
-			await withFixtureTenant(ORG_ID, async () => {
-				await db
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx
 					.update(patients)
 					.set({ mergedIntoPatientId: null })
 					.where(eq(patients.organizationId, ORG_ID));
+				await tx.delete(payments).where(eq(payments.organizationId, ORG_ID));
+				await tx.delete(visits).where(eq(visits.organizationId, ORG_ID));
+				await tx.delete(appointments).where(eq(appointments.organizationId, ORG_ID));
+				await tx
+					.delete(patientDuplicateDecisions)
+					.where(eq(patientDuplicateDecisions.organizationId, ORG_ID));
+				await tx.delete(patients).where(eq(patients.organizationId, ORG_ID));
 			});
 			await purgeFixtureOrganizations([ORG_ID]);
 
-			await withFixtureTenant(ORG_ID, async () => {
-				await db.insert(organizations).values({
-					id: ORG_ID,
-					name: "Клиника инквизиции и ред-тиминга (Prosecutor 2 Wave 2)",
-				});
-				await db.insert(clinics).values({
-					id: CLINIC_ID,
-					organizationId: ORG_ID,
-					name: "Отделение стресс-аудита",
-					timezone: "Europe/Moscow",
-				});
-				await db.insert(users).values({
-					id: DOCTOR_ID,
-					organizationId: ORG_ID,
-					fullName: "Доктор Инквизитор Г.В.",
-					role: "doctor",
-				});
+			await withFixtureTenant(ORG_ID, async (tx) => {
+				await tx
+					.insert(organizations)
+					.values({
+						id: ORG_ID,
+						name: "Клиника инквизиции и ред-тиминга (Prosecutor 2 Wave 2)",
+					})
+					.onConflictDoNothing();
+				await tx
+					.insert(clinics)
+					.values({
+						id: CLINIC_ID,
+						organizationId: ORG_ID,
+						name: "Отделение стресс-аудита",
+						timezone: "Europe/Moscow",
+					})
+					.onConflictDoNothing();
+				await tx
+					.insert(users)
+					.values({
+						id: DOCTOR_ID,
+						organizationId: ORG_ID,
+						fullName: "Доктор Инквизитор Г.В.",
+						role: "doctor",
+					})
+					.onConflictDoNothing();
 			});
 		} catch (error) {
 			console.error("BEFORE ERROR:", error);
@@ -104,8 +119,8 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 	after(async () => {
 		if (databaseAvailable) {
 			try {
-				await withFixtureTenant(ORG_ID, async () => {
-					await db
+				await withFixtureTenant(ORG_ID, async (tx) => {
+					await tx
 						.update(patients)
 						.set({ mergedIntoPatientId: null })
 						.where(eq(patients.organizationId, ORG_ID));
@@ -298,8 +313,8 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 		);
 
 		// Проверяем физическое состояние в PostgreSQL
-		const rowsInDb = await withFixtureTenant(ORG_ID, async () =>
-			db
+		const rowsInDb = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx
 				.select({ id: patients.id, fullName: patients.fullName })
 				.from(patients)
 				.where(
@@ -387,9 +402,9 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 		const pay2Id = fixtureUuid(FIXTURE, 52);
 		const pay3Id = fixtureUuid(FIXTURE, 53);
 
-		await withFixtureTenant(ORG_ID, async () => {
+		await withFixtureTenant(ORG_ID, async (tx) => {
 			// Создаем две карточки в БД
-			await db.insert(patients).values([
+			await tx.insert(patients).values([
 				{
 					id: primaryId,
 					organizationId: ORG_ID,
@@ -409,7 +424,7 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 			]);
 
 			// Засеваем на дубликат: 2 приёма
-			await db.insert(appointments).values([
+			await tx.insert(appointments).values([
 				{
 					id: appt1Id,
 					organizationId: ORG_ID,
@@ -431,7 +446,7 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 			]);
 
 			// Засеваем на дубликат: 2 визита
-			await db.insert(visits).values([
+			await tx.insert(visits).values([
 				{
 					id: visit1Id,
 					organizationId: ORG_ID,
@@ -451,13 +466,13 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 			]);
 
 			// Засеваем на дубликат: 3 платежа на сумму 5000 + 3200 + 1800 = 10000 руб
-			await db.insert(payments).values([
+			await tx.insert(payments).values([
 				{
 					id: pay1Id,
 					organizationId: ORG_ID,
 					patientId: duplicateId,
 					visitId: visit1Id,
-					amountRub: 5000,
+					amountKopecks: 500_000,
 					status: "paid",
 				},
 				{
@@ -465,7 +480,7 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 					organizationId: ORG_ID,
 					patientId: duplicateId,
 					visitId: visit2Id,
-					amountRub: 3200,
+					amountKopecks: 320_000,
 					status: "paid",
 				},
 				{
@@ -473,7 +488,7 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 					organizationId: ORG_ID,
 					patientId: duplicateId,
 					visitId: visit2Id,
-					amountRub: 1800,
+					amountKopecks: 180_000,
 					status: "paid",
 				},
 			]);
@@ -500,24 +515,24 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 		// =====================================================================
 
 		// 1. Проверка финансовой целостности: сумма платежей перенесена до копейки
-		const primaryPayments = await withFixtureTenant(ORG_ID, async () =>
-			db.select().from(payments).where(eq(payments.patientId, primaryId)),
+		const primaryPayments = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx.select().from(payments).where(eq(payments.patientId, primaryId)),
 		);
 		assert.equal(
 			primaryPayments.length,
 			3,
 			`Ожидалось ровно 3 платежа у основной карты, обнаружено: ${primaryPayments.length}`,
 		);
-		const totalRub = primaryPayments.reduce((sum, p) => sum + (p.amountRub ?? 0), 0);
+		const totalKopecks = primaryPayments.reduce((sum, p) => sum + (p.amountKopecks ?? 0), 0);
 		assert.equal(
-			totalRub,
-			10000,
-			`КРИТИЧЕСКИЙ ФИНАНСОВЫЙ БРАК: Потеря денег при слиянии! Ожидалось 10 000 руб, получено: ${totalRub}`,
+			totalKopecks,
+			1_000_000,
+			`КРИТИЧЕСКИЙ ФИНАНСОВЫЙ БРАК: Потеря денег при слиянии! Ожидалось 1 000 000 коп (10 000 руб), получено: ${totalKopecks}`,
 		);
 
 		// 2. Проверка визитов
-		const primaryVisits = await withFixtureTenant(ORG_ID, async () =>
-			db.select().from(visits).where(eq(visits.patientId, primaryId)),
+		const primaryVisits = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx.select().from(visits).where(eq(visits.patientId, primaryId)),
 		);
 		assert.equal(
 			primaryVisits.length,
@@ -526,8 +541,8 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 		);
 
 		// 3. Проверка приёмов
-		const primaryAppts = await withFixtureTenant(ORG_ID, async () =>
-			db.select().from(appointments).where(eq(appointments.patientId, primaryId)),
+		const primaryAppts = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx.select().from(appointments).where(eq(appointments.patientId, primaryId)),
 		);
 		assert.equal(
 			primaryAppts.length,
@@ -536,19 +551,19 @@ describe("PROSECUTOR 2: ВТОРАЯ ВОЛНА АТАКИ (THE HAMMER INQUISITI
 		);
 
 		// 4. Проверка остатка у вторичной карты (должно быть строго 0)
-		const dupPayments = await withFixtureTenant(ORG_ID, async () =>
-			db.select().from(payments).where(eq(payments.patientId, duplicateId)),
+		const dupPayments = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx.select().from(payments).where(eq(payments.patientId, duplicateId)),
 		);
 		assert.equal(dupPayments.length, 0, "У вторичной карты остались висеть платежи!");
 
-		const dupVisits = await withFixtureTenant(ORG_ID, async () =>
-			db.select().from(visits).where(eq(visits.patientId, duplicateId)),
+		const dupVisits = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx.select().from(visits).where(eq(visits.patientId, duplicateId)),
 		);
 		assert.equal(dupVisits.length, 0, "У вторичной карты остались висеть визиты!");
 
 		// 5. Вторичная карта НЕ удалена физически, а переведена в архив
-		const [dupCard] = await withFixtureTenant(ORG_ID, async () =>
-			db.select().from(patients).where(eq(patients.id, duplicateId)),
+		const [dupCard] = await withFixtureTenant(ORG_ID, async (tx) =>
+			tx.select().from(patients).where(eq(patients.id, duplicateId)),
 		);
 		assert.ok(dupCard, "Вторичная карта удалена физически! Нарушение целостности!");
 		assert.equal(dupCard.status, "archived");

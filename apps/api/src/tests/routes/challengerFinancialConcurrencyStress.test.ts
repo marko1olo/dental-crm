@@ -21,11 +21,7 @@ import type { FastifyInstance } from "fastify";
 import {
 	buildFiscalReceiptPayloadSignature,
 	createFiscalCompositeIdempotencyKey,
-	roundHalfEven,
-	kopecksToRub,
-	rubToKopecks,
 } from "@dental/shared";
-import { db } from "../../db/client.js";
 import {
 	familyGroups,
 	fiscalReceiptQueue,
@@ -76,8 +72,8 @@ describe("CHALLENGER 2: 100 CONCURRENT MUTATING PAYMENT REQUESTS & IDEMPOTENCY S
 
 		await purgeFixtureOrganizations([ORG_ID]);
 
-		await withFixtureTenant(ORG_ID, async () => {
-			await db
+		await withFixtureTenant(ORG_ID, async (tx) => {
+			await tx
 				.insert(organizations)
 				.values({
 					id: ORG_ID,
@@ -85,7 +81,7 @@ describe("CHALLENGER 2: 100 CONCURRENT MUTATING PAYMENT REQUESTS & IDEMPOTENCY S
 					inn: "7701999888",
 				})
 				.onConflictDoNothing();
-			await db
+			await tx
 				.insert(users)
 				.values({
 					id: USER_ID,
@@ -95,7 +91,7 @@ describe("CHALLENGER 2: 100 CONCURRENT MUTATING PAYMENT REQUESTS & IDEMPOTENCY S
 					isActive: true,
 				})
 				.onConflictDoNothing();
-			await db
+			await tx
 				.insert(familyGroups)
 				.values({
 					id: FAMILY_ID,
@@ -108,7 +104,7 @@ describe("CHALLENGER 2: 100 CONCURRENT MUTATING PAYMENT REQUESTS & IDEMPOTENCY S
 					target: familyGroups.id,
 					set: { balance: "100000.00", balanceKopecks: 10000000 },
 				});
-			await db
+			await tx
 				.insert(patients)
 				.values({
 					id: PATIENT_ID,
@@ -178,8 +174,8 @@ describe("CHALLENGER 2: 100 CONCURRENT MUTATING PAYMENT REQUESTS & IDEMPOTENCY S
 		assert.equal(returnedPaymentIds.size, 1, "All 100 responses must return the EXACT same payment entity ID");
 
 		// Direct Database Census
-		const dbPaymentRows = await withFixtureTenant(ORG_ID, async () => {
-			return await db
+		const dbPaymentRows = await withFixtureTenant(ORG_ID, async (tx) => {
+			return await tx
 				.select()
 				.from(payments)
 				.where(and(eq(payments.organizationId, ORG_ID), eq(payments.clientMutationId, paymentMutationKey)));
@@ -187,7 +183,9 @@ describe("CHALLENGER 2: 100 CONCURRENT MUTATING PAYMENT REQUESTS & IDEMPOTENCY S
 
 		console.log(`  [CHALLENGE 1.1] PostgreSQL Database Record Count: ${dbPaymentRows.length} row(s) in 'payments' table.`);
 		assert.equal(dbPaymentRows.length, 1, "PostgreSQL MUST contain strictly 1 payment record!");
-		assert.equal(Number(dbPaymentRows[0]!.amountRub), 3500.50);
+		const firstPayment = dbPaymentRows[0];
+		assert.ok(firstPayment);
+		assert.equal(Number(firstPayment.amountKopecks), 350_050);
 	});
 
 	it("1.2 100 concurrent parallel fiscal receipt requests with composite Idempotency-Key produce exactly 1 queue record (201) and 99 replays (200)", async () => {
@@ -255,7 +253,7 @@ describe("CHALLENGER 2: 100 CONCURRENT MUTATING PAYMENT REQUESTS & IDEMPOTENCY S
 		}
 
 		if (fiscalOther["500"]) {
-			console.log("  [CHALLENGE 1.2] 500 error payload:", fiscalResponses[0]!.json());
+			console.log("  [CHALLENGE 1.2] 500 error payload:", fiscalResponses[0]?.json());
 		}
 		console.log(`  [CHALLENGE 1.2] Status Breakdown: 201 Created: ${fiscal201}, 200 OK (Idempotent): ${fiscal200}, Other: ${JSON.stringify(fiscalOther)}`);
 		console.log(`  [CHALLENGE 1.2] Unique Fiscal Queue IDs returned: ${fiscalQueueIds.size}`);
@@ -265,8 +263,8 @@ describe("CHALLENGER 2: 100 CONCURRENT MUTATING PAYMENT REQUESTS & IDEMPOTENCY S
 		assert.equal(fiscal200, 99, `Exactly 99 requests must return 200 OK replayed receipt. Got: ${fiscal200}`);
 		assert.equal(fiscalQueueIds.size, 1, "All 100 fiscal responses must refer to the exact same queue ID");
 
-		const dbFiscalRows = await withFixtureTenant(ORG_ID, async () => {
-			return await db
+		const dbFiscalRows = await withFixtureTenant(ORG_ID, async (tx) => {
+			return await tx
 				.select()
 				.from(fiscalReceiptQueue)
 				.where(
@@ -279,7 +277,9 @@ describe("CHALLENGER 2: 100 CONCURRENT MUTATING PAYMENT REQUESTS & IDEMPOTENCY S
 
 		console.log(`  [CHALLENGE 1.2] PostgreSQL Database Record Count: ${dbFiscalRows.length} row(s) in 'fiscal_receipt_queue' table.`);
 		assert.equal(dbFiscalRows.length, 1, "PostgreSQL MUST contain strictly 1 fiscal receipt queue record for this composite key!");
-		assert.equal(dbFiscalRows[0]!.id, [...fiscalQueueIds][0]);
+		const firstFiscalRow = dbFiscalRows[0];
+		assert.ok(firstFiscalRow);
+		assert.equal(firstFiscalRow.id, [...fiscalQueueIds][0]);
 	});
 
 	it("1.3 100 concurrent parallel family wallet payment requests deduct balance exactly once (zero double-deduction)", async () => {
@@ -316,17 +316,18 @@ describe("CHALLENGER 2: 100 CONCURRENT MUTATING PAYMENT REQUESTS & IDEMPOTENCY S
 		}
 
 		// Direct Database Check on Family Group Balance and Payments Table
-		const [famRow] = await withFixtureTenant(ORG_ID, async () => {
-			return await db
+		const [famRow] = await withFixtureTenant(ORG_ID, async (tx) => {
+			return await tx
 				.select()
 				.from(familyGroups)
 				.where(and(eq(familyGroups.id, FAMILY_ID), eq(familyGroups.organizationId, ORG_ID)));
 		});
-		console.log(`  [CHALLENGE 1.3] Database Family Group Final Balance: ${famRow!.balance} RUB`);
-		assert.equal(Number(famRow!.balance), 87500.00, "PostgreSQL family balance must be deducted exactly ONCE (87500.00)!");
+		assert.ok(famRow);
+		console.log(`  [CHALLENGE 1.3] Database Family Group Final Balance: ${famRow.balance} RUB`);
+		assert.equal(Number(famRow.balance), 87500.00, "PostgreSQL family balance must be deducted exactly ONCE (87500.00)!");
 
-		const dbFamilyPayments = await withFixtureTenant(ORG_ID, async () => {
-			return await db
+		const dbFamilyPayments = await withFixtureTenant(ORG_ID, async (tx) => {
+			return await tx
 				.select()
 				.from(payments)
 				.where(and(eq(payments.organizationId, ORG_ID), eq(payments.clientMutationId, familyPayMutationKey)));
