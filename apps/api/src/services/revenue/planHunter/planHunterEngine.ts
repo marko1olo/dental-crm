@@ -33,6 +33,10 @@ import {
 	DEFAULT_CLINIC_TIME_ZONE,
 } from "../../reports/managerReports/timezone.js";
 import { enqueueViaRevenueDispatchGate } from "../dispatch/revenueDispatchGate.js";
+import {
+	buildNeutralClinicalLoopMessage,
+	enrollClinicalLoopsInTx,
+} from "../clinicalLoopsService.js";
 
 const logger = createApiLogger("planHunterEngine");
 
@@ -57,7 +61,7 @@ function nextStepDelayMs(nextStepIndex: number): number | null {
 	return days * 24 * 60 * 60 * 1000;
 }
 
-function buildPlanHunterMessage(params: {
+export function buildPlanHunterMessage(params: {
 	readonly kind: AutopilotSequenceKind;
 	readonly step: number;
 	readonly patientFirstName: string;
@@ -72,18 +76,8 @@ function buildPlanHunterMessage(params: {
 		? ` При желании лечение можно разделить на этапы или оформить рассрочку до ${params.installmentMaxMonths} мес.`
 		: " Оплата проходит поэтапно по мере выполнения процедур.";
 
-	if (params.kind === "ztl_ready_fixation") {
-		return {
-			body: `${greeting} Ваша ортопедическая конструкция уже готова в клинике. Напишите, пожалуйста, какое время на этой неделе удобно для примерки и фиксации.`,
-			fallbackSms: `${greeting} Конструкция готова. Подскажите удобное время для записи на фиксацию.`,
-		};
-	}
-
-	if (params.kind === "implant_osseointegration") {
-		return {
-			body: `${greeting} Подошло время контрольного этапа после имплантации. Будем рады подобрать удобное время к врачу для дальнейшего шага.`,
-			fallbackSms: `${greeting} Приглашаем на контрольный этап после имплантации. Ответьте на сообщение для записи.`,
-		};
+	if (params.kind === "ztl_ready_fixation" || params.kind === "implant_osseointegration") {
+		return buildNeutralClinicalLoopMessage(params.kind, greeting);
 	}
 
 	if (params.kind === "plan_price_freeze") {
@@ -291,41 +285,14 @@ export async function enrollOrAdvancePlanHunterSequences(
 			if (res.inserted) enrolled += 1;
 		}
 
-		// Готовые ЗТЛ-заказы без назначенной фиксации
-		const readyLabs = await tx
-			.select({
-				id: labOrders.id,
-				patientId: labOrders.patientId,
-			})
-			.from(labOrders)
-			.innerJoin(
-				patients,
-				and(
-					eq(patients.id, labOrders.patientId),
-					eq(patients.organizationId, labOrders.organizationId),
-				),
-			)
-			.where(
-				and(
-					eq(labOrders.organizationId, organizationId),
-					eq(patients.status, "active"),
-					isNull(patients.mergedIntoPatientId),
-					inArray(labOrders.status, ["received"]),
-				),
-			)
-			.limit(50);
-
-		for (const lab of readyLabs) {
-			const res = await enrollAutopilotSequenceInTx(tx, {
-				organizationId,
-				patientId: lab.patientId,
-				sequenceKind: "ztl_ready_fixation",
-				entityType: "lab_order",
-				entityId: lab.id,
-				nextStepAt: now,
-			});
-			if (res.inserted) enrolled += 1;
-		}
+		// Готовые ЗТЛ-заказы и остеоинтеграция имплантатов (строго 0-PHI тексты и фильтр будущих записей)
+		const loopsOutcome = await enrollClinicalLoopsInTx(
+			tx,
+			organizationId,
+			now,
+			enrollAutopilotSequenceInTx,
+		);
+		enrolled += loopsOutcome.ztlEnrolled + loopsOutcome.osseointegrationEnrolled;
 	});
 
 	return { enrolled };

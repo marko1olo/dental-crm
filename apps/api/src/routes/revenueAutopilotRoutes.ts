@@ -29,6 +29,10 @@ import {
 	acknowledgeOrResolveNpsResponse,
 	listNpsFeedbackResponses,
 } from "../services/revenue/reputation/reputationShieldEngine.js";
+import {
+	registerRevenueR4R5Routes,
+	type RevenueR4R5RouteDeps,
+} from "./revenueModules/revenueR4R5Routes.js";
 
 const idParamSchema = z.object({ id: z.string().uuid() }).strict();
 
@@ -47,6 +51,7 @@ const npsQuerySchema = z
 
 export async function registerRevenueAutopilotRoutes(
 	app: FastifyInstance,
+	deps?: RevenueR4R5RouteDeps,
 ): Promise<void> {
 	defineTenantQuery(app, {
 		path: "/api/revenue/autopilot/overview",
@@ -194,4 +199,6 @@ export async function registerRevenueAutopilotRoutes(
 			return { success: true };
 		},
 	});
+
+	await registerRevenueR4R5Routes(app, deps);
 }

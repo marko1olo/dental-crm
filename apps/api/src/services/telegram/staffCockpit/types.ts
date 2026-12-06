@@ -95,6 +95,9 @@ export interface ExecutiveEveningReportResult {
 	cashRevenueRub: number;
 	cardRevenueRub: number;
 	sbpRevenueRub: number;
+	refundedRub?: number | undefined;
+	netCashRub?: number | undefined;
+	autopilotAttributedRub?: number | undefined;
 	chairOccupancyPercent: number;
 	confirmationRatePercent: number;
 	replyMarkup: {

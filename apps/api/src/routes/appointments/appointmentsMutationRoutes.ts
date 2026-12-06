@@ -20,6 +20,7 @@ import { getRequestIdentity } from "../../security/identity.js";
 import { invalidateAppointmentReminders } from "../../services/communications/appointmentReminders.js";
 import { enqueuePushSlotDelta } from "../../services/bookingHub/slotLeaseAndBookingService.js";
 import { scheduleOnAppointmentSlotFreedInTx } from "../../services/revenue/gapFiller/onAppointmentSlotFreed.js";
+import { reverseAbonementUsageOnVisitCancel } from "../../services/loyalty/abonementService.js";
 import { syncRecallOnAppointmentCreated } from "../../services/patients/recallSyncService.js";
 import { wsBroker } from "../../services/websocketBroker.js";
 import {
@@ -532,6 +533,10 @@ export const updateAppointmentHandler = async (
 					previousStatus,
 					nextStatus: input.status,
 					source: "crm_mutation",
+				});
+				await reverseAbonementUsageOnVisitCancel(tx, orgId, {
+					appointmentId,
+					reason: `appointment_${input.status}`,
 				});
 			}
 

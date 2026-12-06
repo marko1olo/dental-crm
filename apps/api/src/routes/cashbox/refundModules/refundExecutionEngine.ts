@@ -34,6 +34,7 @@ import { normalizeTaxationSystem } from "../../../db/settings/clinicFiscalQuerie
 import { ensureOrganizationCashBoxes } from "../../../db/seeds/seed_cash_and_reasons.js";
 import { createApiLogger } from "../../../observability/logger.js";
 import { enqueueVisitUnitMarginRecompute } from "../../../services/supplyEdo/unitEconomicsMaterializer.js";
+import { syncRefundToAttributionInTx } from "../../../services/revenue/attribution/revenueAttributionEngine.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
 import {
 	assertAccountingPeriodOpen,
@@ -773,6 +774,13 @@ export async function executeCashRefundTransaction(
 						reasonText ||
 						"Корректировка удержания комиссии при возврате за закрытый период",
 				});
+		}
+
+		if (effectivePayment?.id && refundKop > 0) {
+			await syncRefundToAttributionInTx(tx, orgId, {
+				originalPaymentId: effectivePayment.id,
+				refundAmountKopecks: refundKop,
+			});
 		}
 
 		const refundVisitId = effectivePayment?.visitId ?? linkedInvoice?.visitId ?? null;

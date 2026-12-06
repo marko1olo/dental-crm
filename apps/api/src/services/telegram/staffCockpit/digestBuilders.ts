@@ -21,6 +21,7 @@ import {
 	inventoryItems,
 	patients,
 	payments,
+	revenueAttributionEvents,
 	users,
 } from "../../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
@@ -503,6 +504,9 @@ export async function buildExecutiveEveningReport(params: {
 	let cashRevenue = 0;
 	let cardRevenue = 0;
 	let sbpRevenue = 0;
+	let refundedRub = 0;
+	let netCashRub = 0;
+	let autopilotAttributedRub = 0;
 
 	let totalAppointments = 0;
 	let confirmedAppointments = 0;
@@ -522,7 +526,7 @@ export async function buildExecutiveEveningReport(params: {
 			const nextDayKey = shiftCalendarDay(targetDate, 1);
 			const dayEndExclusive = mustWallClockUtc(nextDayKey, 0, 0, resolvedZone);
 
-			// 1. Считаем платежи за день в копейках (BIGINT) без потери точности
+			// 1. Считаем платежи и возвраты за день в копейках (BIGINT) без потери точности
 			const paymentRows = await tx
 				.select({
 					amountKopecks: payments.amountKopecks,
@@ -534,19 +538,25 @@ export async function buildExecutiveEveningReport(params: {
 				.where(
 					and(
 						eq(payments.organizationId, params.organizationId),
-						eq(payments.status, "paid"),
+						inArray(payments.status, ["paid", "refunded"]),
 						gte(payments.paidAt, dayStart),
 						lt(payments.paidAt, dayEndExclusive),
 					),
 				);
 
-			let totalKopecks = 0;
-			let cashKopecks = 0;
-			let cardKopecks = 0;
-			let sbpKopecks = 0;
+			let totalKopecks = 0n;
+			let refundedKopecks = 0n;
+			let cashKopecks = 0n;
+			let cardKopecks = 0n;
+			let sbpKopecks = 0n;
 			for (const p of paymentRows) {
-				const kopecks = Math.trunc(Number(p.amountKopecks ?? 0));
-				if (!Number.isFinite(kopecks)) continue;
+				const rawKop = Math.trunc(Number(p.amountKopecks ?? 0));
+				if (!Number.isFinite(rawKop)) continue;
+				if (p.status === "refunded" || rawKop < 0) {
+					refundedKopecks += BigInt(Math.abs(rawKop));
+					continue;
+				}
+				const kopecks = BigInt(rawKop);
 				totalKopecks += kopecks;
 				const noteLower = (p.note || "").toLowerCase();
 				if (p.method === "cash") {
@@ -557,10 +567,35 @@ export async function buildExecutiveEveningReport(params: {
 					cardKopecks += kopecks;
 				}
 			}
-			totalRevenue = kopecksToRubles(totalKopecks);
-			cashRevenue = kopecksToRubles(cashKopecks);
-			cardRevenue = kopecksToRubles(cardKopecks);
-			sbpRevenue = kopecksToRubles(sbpKopecks);
+			const netKopecks = totalKopecks > refundedKopecks ? totalKopecks - refundedKopecks : 0n;
+			totalRevenue = kopecksToRubles(Number(totalKopecks));
+			cashRevenue = kopecksToRubles(Number(cashKopecks));
+			cardRevenue = kopecksToRubles(Number(cardKopecks));
+			sbpRevenue = kopecksToRubles(Number(sbpKopecks));
+			refundedRub = kopecksToRubles(Number(refundedKopecks));
+			netCashRub = kopecksToRubles(Number(netKopecks));
+
+			// 1b. Атрибутированная выручка автопилота за день (без двойного счёта)
+			const attrRows = await tx
+				.select({
+					grossAmountKopecks: revenueAttributionEvents.grossAmountKopecks,
+					refundedKopecks: revenueAttributionEvents.refundedKopecks,
+				})
+				.from(revenueAttributionEvents)
+				.where(
+					and(
+						eq(revenueAttributionEvents.organizationId, params.organizationId),
+						gte(revenueAttributionEvents.attributedAt, dayStart),
+						lt(revenueAttributionEvents.attributedAt, dayEndExclusive),
+					),
+				);
+			let attrNetKop = 0n;
+			for (const a of attrRows) {
+				const g = BigInt(Math.max(0, Number(a.grossAmountKopecks ?? 0)));
+				const r = BigInt(Math.max(0, Number(a.refundedKopecks ?? 0)));
+				attrNetKop += g > r ? g - r : 0n;
+			}
+			autopilotAttributedRub = kopecksToRubles(Number(attrNetKop));
 
 			// 2. Считаем количество кресел
 			const chairRows = await tx
@@ -658,6 +693,8 @@ export async function buildExecutiveEveningReport(params: {
 		`• Наличные (касса): ${formatNum(cashRevenue)} ₽`,
 		`• Терминал (эквайринг): ${formatNum(cardRevenue)} ₽`,
 		`• СБП (QR-код): ${formatNum(sbpRevenue)} ₽`,
+		...(refundedRub > 0 ? [`• Возвраты за день: -${formatNum(refundedRub)} ₽ (чистыми: ${formatNum(netCashRub)} ₽)`] : []),
+		...(autopilotAttributedRub > 0 ? [`• Из них через автопилот и дожим: ${formatNum(autopilotAttributedRub)} ₽`] : []),
 		``,
 		`🪑 Загрузка кресел: ${chairOccupancy}% (${totalChairs} кресел)`,
 		`✅ Подтверждение визитов: ${confirmationRate}% (${confirmedAppointments} из ${totalAppointments})`,
@@ -684,6 +721,9 @@ export async function buildExecutiveEveningReport(params: {
 		cashRevenueRub: cashRevenue,
 		cardRevenueRub: cardRevenue,
 		sbpRevenueRub: sbpRevenue,
+		refundedRub,
+		netCashRub,
+		autopilotAttributedRub,
 		chairOccupancyPercent: chairOccupancy,
 		confirmationRatePercent: confirmationRate,
 		replyMarkup,

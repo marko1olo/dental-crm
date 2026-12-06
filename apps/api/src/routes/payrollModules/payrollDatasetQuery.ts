@@ -13,6 +13,8 @@ import {
 	inventoryTransactions,
 	labOrders,
 	organizations,
+	patientAbonements,
+	patientAbonementUsages,
 	patientInvoices,
 	patients,
 	payments,
@@ -576,6 +578,116 @@ export async function fetchDoctorPayrollDataset(params: {
 			toStr,
 			clinicTimeZone,
 		});
+
+		// Списания визитов по предоплаченным абонементам за период (LEFT JOIN visits — авансовые списания попадают в ЗП врача при проведении визита)
+		const abonementUsageRows = await dbClient
+			.select({
+				usageId: patientAbonementUsages.id,
+				redeemedAt: patientAbonementUsages.redeemedAt,
+				allocatedRevenueKopecks: patientAbonementUsages.allocatedRevenueKopecks,
+				listPriceSnapshotKopecks: patientAbonementUsages.listPriceSnapshotKopecks,
+				patientName: patients.fullName,
+				abonementTitle: patientAbonements.title,
+				serviceCode: serviceCatalogItems.code,
+				serviceCategory: serviceCatalogItems.category,
+				serviceSalaryPriceKopecks: serviceCatalogItems.salaryPriceKopecks,
+				visitId: visits.id,
+			})
+			.from(patientAbonementUsages)
+			.leftJoin(
+				visits,
+				and(
+					eq(patientAbonementUsages.visitId, visits.id),
+					eq(visits.organizationId, orgId),
+				),
+			)
+			.leftJoin(
+				patients,
+				and(
+					eq(patientAbonementUsages.patientId, patients.id),
+					eq(patients.organizationId, orgId),
+				),
+			)
+			.leftJoin(
+				patientAbonements,
+				and(
+					eq(patientAbonementUsages.abonementId, patientAbonements.id),
+					eq(patientAbonements.organizationId, orgId),
+				),
+			)
+			.leftJoin(
+				serviceCatalogItems,
+				and(
+					eq(patientAbonements.serviceCatalogItemId, serviceCatalogItems.id),
+					eq(serviceCatalogItems.organizationId, orgId),
+				),
+			)
+			.where(
+				and(
+					eq(patientAbonementUsages.organizationId, orgId),
+					eq(patientAbonementUsages.doctorUserId, resolvedDocId),
+					eq(patientAbonementUsages.isReversed, false),
+					gte(patientAbonementUsages.redeemedAt, fromDate),
+					lte(patientAbonementUsages.redeemedAt, toDate),
+				),
+			)
+			.orderBy(asc(patientAbonementUsages.redeemedAt), asc(patientAbonementUsages.id));
+
+		for (const ab of abonementUsageRows) {
+			const grossKop = Math.max(0, Math.trunc(Number(ab.allocatedRevenueKopecks ?? 0)));
+			const listKop = Math.max(
+				grossKop,
+				Math.trunc(Number(ab.listPriceSnapshotKopecks ?? grossKop)),
+			);
+			const discountKop = Math.max(0, listKop - grossKop);
+			const ruleByCode = ab.serviceCode
+				? salaryRuleByServiceKey.get(`code:${ab.serviceCode.trim().toLowerCase()}`)
+				: undefined;
+			const ruleByName = ab.abonementTitle
+				? salaryRuleByServiceKey.get(`name:${ab.abonementTitle.trim().toLowerCase()}`)
+				: undefined;
+			const matchedRule = ruleByCode ?? ruleByName;
+			const catalogSalaryKop =
+				ab.serviceSalaryPriceKopecks != null && Number(ab.serviceSalaryPriceKopecks) > 0
+					? Number(ab.serviceSalaryPriceKopecks)
+					: undefined;
+			const catRaw = (ab.serviceCategory ?? "therapy").toLowerCase();
+			const category: DoctorCompletedServiceItem["category"] =
+				catRaw === "orthopedics" ||
+				catRaw === "surgery" ||
+				catRaw === "orthodontics" ||
+				catRaw === "hygiene" ||
+				catRaw === "retail_hygiene" ||
+				catRaw === "pediatric"
+					? catRaw
+					: "therapy";
+
+			builtServices.push({
+				id: `abonement_usage:${ab.usageId}`,
+				dateIso: formatDateIsoInTimeZone(ab.redeemedAt, clinicTimeZone),
+				patientName: ab.patientName || "Пациент",
+				medicalCardNumber: ab.visitId ? `V-${ab.visitId.slice(0, 6)}` : "АБ",
+				serviceNameRu: `Абонемент: ${ab.abonementTitle || "Визит по пакету"}`,
+				category,
+				grossRevenueKop: grossKop,
+				listPriceKop: listKop,
+				discountKop,
+				...(matchedRule?.salaryPriceKop ?? catalogSalaryKop
+					? { salaryPriceKop: matchedRule?.salaryPriceKop ?? catalogSalaryKop }
+					: {}),
+				...(matchedRule?.customCommissionPercent !== undefined
+					? { customCommissionPercent: matchedRule.customCommissionPercent }
+					: {}),
+				labCostKop: 0,
+				materialCostKop: 0,
+				paymentSource: "deposit",
+				isPaid: true,
+				paidAmountKop: grossKop,
+				actuallyPaidGrossKop: grossKop,
+				doctorId: resolvedDocId,
+				performerId: resolvedDocId,
+			});
+		}
 
 		return {
 			shiftsCount,

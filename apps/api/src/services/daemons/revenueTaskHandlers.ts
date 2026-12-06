@@ -9,6 +9,7 @@ import { and, desc, eq, gte } from "drizzle-orm";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	appointments,
+	communicationEvents,
 	communicationTasks,
 	organizations,
 	patients,
@@ -23,7 +24,11 @@ import {
 	enqueueMessage,
 	isAutopilotMasterEnabled,
 } from "../communications/dispatcher.js";
+import { analyzeAndPersistCallIntelligence } from "../telephony/callIntelligenceAnalyzer.js";
+import { processMissedCallRescue } from "../telephony/missedCallRescueEngine.js";
+import { runAttributePaymentTask } from "../revenue/attribution/revenueAttributionEngine.js";
 import { enqueueViaRevenueDispatchGate } from "../revenue/dispatch/revenueDispatchGate.js";
+import { runGrowthLoopsTick } from "../revenue/growth/growthLoopsService.js";
 import { dispatchGapFillerWave } from "../revenue/gapFiller/gapFillerWaveService.js";
 import { runNoShowCascadeCheckpoint, type NoShowCheckpoint } from "../revenue/noShow/noShowCascadeService.js";
 import {
@@ -273,69 +278,17 @@ export function registerRevenueTaskHandlers(): void {
 		const taskId = readStringField(job.payload, "taskId");
 		const patientId = readStringField(job.payload, "patientId");
 		const callerPhone = readStringField(job.payload, "callerPhone");
+		const clinicId = readStringField(job.payload, "clinicId");
 		const callId = readStringField(job.payload, "callId") ?? taskId ?? callerPhone;
 		if (!callId) return { skipped: "missing_call_identifier" };
+		if (!callerPhone && !patientId) return { skipped: "no_recipient" };
 
-		const state = await withTenantReadCtx(orgId, async (tx) => {
-			const [orgRow] = await tx
-				.select({ name: organizations.name })
-				.from(organizations)
-				.where(eq(organizations.id, orgId))
-				.limit(1);
-
-			let taskStillPending = true;
-			if (taskId) {
-				const [task] = await tx
-					.select({ status: communicationTasks.status })
-					.from(communicationTasks)
-					.where(and(eq(communicationTasks.organizationId, orgId), eq(communicationTasks.id, taskId)))
-					.limit(1);
-				if (task && task.status !== "needs_call" && task.status !== "scheduled" && task.status !== "queued") {
-					taskStillPending = false;
-				}
-			}
-
-			let hasRecentFutureBooking = false;
-			if (patientId) {
-				const [appt] = await tx
-					.select({ id: appointments.id })
-					.from(appointments)
-					.where(
-						and(
-							eq(appointments.organizationId, orgId),
-							eq(appointments.patientId, patientId),
-							gte(appointments.startsAt, new Date()),
-						),
-					)
-					.limit(1);
-				if (appt) hasRecentFutureBooking = true;
-			}
-
-			return {
-				clinicName: orgRow?.name?.trim() || "клинику",
-				taskStillPending,
-				hasRecentFutureBooking,
-			};
-		});
-
-		if (!state.taskStillPending || state.hasRecentFutureBooking) {
-			return { skipped: "already_handled" };
-		}
-
-		if (!patientId && !callerPhone) {
-			return { skipped: "no_recipient" };
-		}
-
-		const body = `Здравствуйте! Вы только что звонили в ${state.clinicName}, но мы не успели взять трубку. Напишите, пожалуйста, удобное время для перезвона или записи на приём.`;
-		return enqueueMessage({
+		return processMissedCallRescue({
 			organizationId: orgId,
+			clinicId,
+			missedCallId: callId,
+			phone: callerPhone ?? "",
 			patientId,
-			channel: patientId ? "telegram" : "sms",
-			...(!patientId && callerPhone ? { recipientAddress: callerPhone } : {}),
-			intent: "appointment_confirmation",
-			scope: "service",
-			body,
-			dedupeKey: `missed_call_intercept:${orgId}:${callId}`,
 		});
 	});
 
@@ -344,15 +297,62 @@ export function registerRevenueTaskHandlers(): void {
 		if (!orgId || !isPlainRecord(job.payload)) return { skipped: "invalid_payload" };
 		const callId = readStringField(job.payload, "callId");
 		const recordingUrl = readStringField(job.payload, "recordingUrl");
-		const callerPhone = readStringField(job.payload, "callerPhone");
+		const callerPhone = readStringField(job.payload, "callerPhone") ?? "";
+		const communicationEventId = readStringField(job.payload, "communicationEventId");
+		const clinicId = readStringField(job.payload, "clinicId");
+		const patientId = readStringField(job.payload, "patientId");
+		const nativeTranscript = readStringField(job.payload, "fullTranscript");
 		const durationSecondsRaw = job.payload.durationSeconds;
 		const durationSeconds =
 			typeof durationSecondsRaw === "number" && Number.isFinite(durationSecondsRaw)
 				? Math.max(0, Math.round(durationSecondsRaw))
-				: null;
+				: 0;
 
-		if (!callId || !recordingUrl) {
+		if (!callId || (!recordingUrl && !nativeTranscript)) {
 			return { skipped: "missing_recording_or_call_id" };
+		}
+
+		// If caller supplied communicationEventId, run full 4-step Pre-STT + Streaming + AiPrivacySession CallIntelligence pipeline
+		let resolvedEventId = communicationEventId;
+		if (!resolvedEventId) {
+			resolvedEventId = await withTenantReadCtx(orgId, async (tx) => {
+				const [ev] = await tx
+					.select({ id: communicationEvents.id })
+					.from(communicationEvents)
+					.where(
+						and(
+							eq(communicationEvents.organizationId, orgId),
+							eq(communicationEvents.providerCallId, callId),
+						),
+					)
+					.limit(1);
+				return ev?.id ?? null;
+			});
+		}
+
+		if (resolvedEventId) {
+			const outcome = await analyzeAndPersistCallIntelligence({
+				organizationId: orgId,
+				clinicId,
+				communicationEventId: resolvedEventId,
+				callId,
+				phoneE164: callerPhone,
+				patientId,
+				durationSeconds,
+				recordingUrl,
+				nativeTranscript,
+			});
+			return {
+				transcribed:
+					outcome.sttStatus === "transcribed_gemini" ||
+					outcome.sttStatus === "transcribed_native",
+				callId,
+				...outcome,
+			};
+		}
+
+		if (!recordingUrl) {
+			return { skipped: "missing_recording_url" };
 		}
 
 		const ssrf = await validateSsrfSafeRecordingUrl(recordingUrl);
@@ -406,7 +406,7 @@ export function registerRevenueTaskHandlers(): void {
 					.update(uisCallSpeechTranscripts)
 					.set({
 						transcript: transcriptText,
-						...(durationSeconds !== null ? { durationSeconds } : {}),
+						...(durationSeconds > 0 ? { durationSeconds } : {}),
 						...(callerPhone ? { patientPhone: callerPhone } : {}),
 					})
 					.where(
@@ -421,7 +421,7 @@ export function registerRevenueTaskHandlers(): void {
 			await tx.insert(uisCallSpeechTranscripts).values({
 				organizationId: orgId,
 				callId,
-				patientPhone: callerPhone,
+				patientPhone: callerPhone || null,
 				durationSeconds,
 				transcript: transcriptText,
 			});
@@ -432,5 +432,21 @@ export function registerRevenueTaskHandlers(): void {
 			"[telephony.transcribe_recording] Transcribed call recording",
 		);
 		return { transcribed: true, callId, length: transcriptText.length };
+	});
+
+	TaskQueueService.registerHandler("revenue.attribute_payment", async ({ job }) => {
+		const orgId = job.organizationId;
+		if (!orgId || !isPlainRecord(job.payload)) return { skipped: "invalid_payload" };
+		const paymentId = readStringField(job.payload, "paymentId");
+		if (!paymentId) return { skipped: "missing_payment_id" };
+		return withTenantWriteCtx(orgId, (tx) =>
+			runAttributePaymentTask(tx, orgId, paymentId),
+		);
+	});
+
+	TaskQueueService.registerHandler("revenue.growth_loops_tick", async ({ job }) => {
+		const orgId = job.organizationId;
+		if (!orgId) return { skipped: "missing_org_id" };
+		return runGrowthLoopsTick(orgId);
 	});
 }

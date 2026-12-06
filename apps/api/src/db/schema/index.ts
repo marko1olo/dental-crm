@@ -41,3 +41,4 @@ export * from "./v3b5FleetAndOpenPlatform.js";
 export * from "./v3b6WarehouseArmorFraud.js";
 export * from "./sec6Dlp.js";
 export * from "./r2r3RevenueAutopilot.js";
+export * from "./r4r5LoyaltyAndCalls.js";

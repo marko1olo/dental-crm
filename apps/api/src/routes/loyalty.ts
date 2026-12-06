@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import {
+	registerLoyaltyAbonementRoutes,
 	registerLoyaltyBalanceRoutes,
 	registerLoyaltyCertificateRoutes,
 	registerLoyaltyFamilyRoutes,
@@ -19,4 +20,5 @@ export async function registerLoyaltyRoutes(app: FastifyInstance) {
 	await registerLoyaltyFamilyRoutes(app);
 	await registerLoyaltyReferralRoutes(app);
 	await registerLoyaltyCertificateRoutes(app);
+	await registerLoyaltyAbonementRoutes(app);
 }

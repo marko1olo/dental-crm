@@ -15,6 +15,7 @@ import type { FastifyBaseLogger } from "fastify";
 import { onTenantTxCommit, withSavepoint, withTenantWriteCtx, type TenantDb } from "../../db/rls.js";
 import { assertAccountingPeriodOpen } from "../../services/finance/accountingPeriodsService.js";
 import { enqueueVisitUnitMarginRecompute } from "../../services/supplyEdo/unitEconomicsMaterializer.js";
+import { TaskQueueService } from "../../services/tasks/TaskQueueService.js";
 import {
 	acquireLockAndResolvePatient,
 	processCashboxLedgerStage,
@@ -154,6 +155,21 @@ export async function processCashboxPayment(
 
 				// Стадия 10: Формирование чека 54-ФЗ и spool в fiscalReceiptQueue
 				const finalOutcome = await processFiscalQueueStage(spTx, ctx);
+				if (ctx.newPayment?.id) {
+					const attributedPaymentId = ctx.newPayment.id;
+					onTenantTxCommit(() => {
+						void TaskQueueService.enqueue({
+							organizationId: orgId,
+							queueName: "revenue_autopilot",
+							taskName: "revenue.attribute_payment",
+							payload: {
+								organizationId: orgId,
+								paymentId: attributedPaymentId,
+							},
+							idempotencyKey: `revenue_attr:${orgId}:${attributedPaymentId}`,
+						});
+					});
+				}
 				if (ctx.effectiveVisitId) {
 					const visitIdForMargin = ctx.effectiveVisitId;
 					onTenantTxCommit(() => {

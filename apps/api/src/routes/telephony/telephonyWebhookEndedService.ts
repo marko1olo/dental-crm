@@ -261,7 +261,7 @@ async function runEndedInTx(
 				},
 			});
 
-			if (verifiedRecUrl && !p.fullTranscript) {
+			if (verifiedRecUrl || p.fullTranscript) {
 				void TaskQueueService.enqueue({
 					organizationId: p.resolvedOrgId,
 					queueName: "telephony_stt",
@@ -269,7 +269,9 @@ async function runEndedInTx(
 					payload: {
 						organizationId: p.resolvedOrgId,
 						callId: cleanCallId,
+						communicationEventId: savedEvent?.id ?? null,
 						recordingUrl: verifiedRecUrl,
+						fullTranscript: p.fullTranscript ?? null,
 						callerPhone: p.callerPhone.e164,
 						durationSeconds: p.durationSeconds,
 					},
@@ -445,8 +447,8 @@ async function runEndedInTx(
 			},
 		});
 
-		if (verifiedRecUrl && !p.fullTranscript) {
-			const fallbackKey = p.callId || verifiedRecUrl;
+		if (verifiedRecUrl || p.fullTranscript) {
+			const fallbackKey = p.callId || verifiedRecUrl || p.callerPhone.e164;
 			void TaskQueueService.enqueue({
 				organizationId: p.resolvedOrgId,
 				queueName: "telephony_stt",
@@ -455,6 +457,7 @@ async function runEndedInTx(
 					organizationId: p.resolvedOrgId,
 					callId: p.callId,
 					recordingUrl: verifiedRecUrl,
+					fullTranscript: p.fullTranscript ?? null,
 					callerPhone: p.callerPhone.e164,
 					durationSeconds: p.durationSeconds,
 				},
