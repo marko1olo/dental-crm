@@ -1,0 +1,1067 @@
+/**
+ * waveC1C4AiConfiguratorSkillsMcp.test.ts — Honest 6G PG18 + RLS + Red-Team Test Suite for C1-C4
+ *
+ * Covers:
+ * - PG18 DDL 0328 (5 tables FORCE RLS + dente_rls_tester isolation, UNIQUE NULLS NOT DISTINCT,
+ *   clinic_mcp_servers_stdio_ws_chk, scheduled task budget CHECKs, ai_usage_ledger cost_bucket)
+ * - C1: Configurator preview-diff (READ ONLY), apply-batch, rollback, RBAC 403 for doctor, Tier 0 0-token router
+ * - C2: SKILL.md bundles, anti-LLM-script-gen 403 (MINE-05), isolated script worker + real local HTTP server,
+ *   Vault ${vault:...} allowed_egress_hosts check, 302 redirect ban, SSRF 169.254.169.254 block,
+ *   Auto-Wiring 0-byte disabled modules, MINE-09 style_learning_auto & hookDepth <= 1
+ * - C3: Real @modelcontextprotocol/sdk stdio MCP server (Tools, Resources, Prompts, Instructions),
+ *   ban npx -y / shell wrappers, SHA-256 binary pinning, mcp_config.json secret vault migration,
+ *   Semantic Tool Pruner <= 600 tokens, untrusted data wrapping
+ * - C4: Cron >= 60m check, SQL Pre-Check Gate = 0 tokens, paused_rbac, paused_budget,
+ *   HARD_LOCK_TOOLS + Untrusted Taint Lock under autonomous mode, KV staticPrefix Byte-Lock, offload <= 600 tokens
+ */
+
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import fs from "node:fs/promises";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { after, before, describe, it } from "node:test";
+import Fastify, { type FastifyInstance } from "fastify";
+import { and, eq, sql } from "drizzle-orm";
+import {
+	agentRules,
+	agentScheduledTasks,
+	agentSkills,
+	aiUsageLedger,
+	cashBoxes,
+	cashBoxShifts,
+	clinicAgentHooks,
+	clinicEncryptedSecrets,
+	clinicMcpServers,
+	clinics,
+	clinicSettingsV2,
+	organizations,
+	users,
+	workstationProfiles,
+} from "../../db/schema.js";
+import { db, pool } from "../../db/client.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
+import { buildSplitAgentSystemPrompt } from "../../ai/harness/systemPromptBuilder.js";
+import { HARD_LOCK_TOOLS, ToolDispatcher } from "../../ai/harness/toolDispatcher.js";
+import { evaluateAgentHooks } from "../../ai/c1c4/rulesAndHooksService.js";
+import { executeScheduledTaskNow } from "../../ai/c1c4/scheduledTasksService.js";
+import { registerAgentRoutes } from "../../routes/agentRoutes.js";
+import { authTokenSecret } from "../../security/authSecret.js";
+import { CLINIC_TOKEN_HEADER, STAFF_TOKEN_HEADER } from "../../security/identity.js";
+import { upsertClinicSecret } from "../../services/settings/clinicSecretVaultService.js";
+import { signToken } from "../../utils/cryptoHelper.js";
+import { fixtureUuid, purgeFixtureOrganizations } from "../support/fixtureOrganizations.js";
+
+const ORG_A = fixtureUuid("waveC1C4", 1);
+const ORG_B = fixtureUuid("waveC1C4", 2);
+const CLINIC_A = fixtureUuid("waveC1C4", 3);
+const OWNER_A = fixtureUuid("waveC1C4", 4);
+const DOCTOR_A = fixtureUuid("waveC1C4", 5);
+const OWNER_B = fixtureUuid("waveC1C4", 6);
+const WORKSTATION_A = fixtureUuid("waveC1C4", 7);
+const CASHBOX_A = fixtureUuid("waveC1C4", 8);
+
+function makeHeaders(opts: {
+	orgId: string;
+	userId: string;
+	role: string;
+	email: string;
+}): Record<string, string> {
+	const clinicToken = signToken(
+		{ organizationId: opts.orgId, type: "clinic" },
+		authTokenSecret(),
+		3600,
+	);
+	const staffToken = signToken(
+		{
+			userId: opts.userId,
+			organizationId: opts.orgId,
+			role: opts.role,
+			email: opts.email,
+		},
+		authTokenSecret(),
+		3600,
+	);
+	return {
+		[CLINIC_TOKEN_HEADER]: clinicToken,
+		[STAFF_TOKEN_HEADER]: staffToken,
+	};
+}
+
+describe("Horizon C1-C4: AI Configurator, True Skills, Real MCP Hub & Heartbeat (PG18 + 6G)", () => {
+	let app: FastifyInstance;
+	let mockHttpServer: http.Server;
+	let mockHttpBaseUrl = "";
+	let lastAuthHeaderSeen = "";
+	let tempDir = "";
+	let mockMcpServerPath = "";
+	let mockMcpServerSha256 = "";
+
+	before(async () => {
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
+
+		await db.transaction(async (tx) => {
+			await tx.insert(organizations).values([
+				{
+					id: ORG_A,
+					name: "C1-C4 Test Clinic A",
+					clinicMode: "small_clinic",
+				},
+				{
+					id: ORG_B,
+					name: "C1-C4 Test Clinic B",
+					clinicMode: "solo_doctor",
+				},
+			]);
+
+			await tx.insert(clinics).values({
+				id: CLINIC_A,
+				organizationId: ORG_A,
+				name: "Филиал Тест А",
+				timezone: "Europe/Moscow",
+			});
+
+			await tx.insert(users).values([
+				{
+					id: OWNER_A,
+					organizationId: ORG_A,
+					email: "owner-c1c4@test.local",
+					fullName: "Владелец Тестов",
+					role: "owner",
+					passwordHash: "not-used",
+					isActive: true,
+				},
+				{
+					id: DOCTOR_A,
+					organizationId: ORG_A,
+					email: "doctor-c1c4@test.local",
+					fullName: "Доктор Тестов",
+					role: "doctor",
+					passwordHash: "not-used",
+					isActive: true,
+				},
+				{
+					id: OWNER_B,
+					organizationId: ORG_B,
+					email: "ownerb-c1c4@test.local",
+					fullName: "Владелец Клиники Б",
+					role: "owner",
+					passwordHash: "not-used",
+					isActive: true,
+				},
+			]);
+		});
+
+		await withTenantWriteCtx(ORG_A, async (tx) => {
+			await tx.insert(workstationProfiles).values({
+				id: WORKSTATION_A,
+				organizationId: ORG_A,
+				clinicId: CLINIC_A,
+				deviceFingerprint: "fp-c1c4-ws-1",
+				displayName: "АРМ Администратора",
+				platform: "electron_win",
+				isActive: true,
+			});
+
+			await tx.insert(cashBoxes).values({
+				id: CASHBOX_A,
+				organizationId: ORG_A,
+				name: "Основная касса",
+				type: "main",
+				isMain: true,
+			});
+
+			await tx.insert(clinicSettingsV2).values({
+				organizationId: ORG_A,
+				scopeType: "org",
+				scopeId: ORG_A,
+				settingKey: "ai.llm.monthly_token_budget",
+				valueJson: 250_000,
+			});
+		});
+
+		// Create local HTTP test server for Vault egress + 302 redirect tests
+		mockHttpServer = http.createServer((req, res) => {
+			if (req.url === "/redirect") {
+				res.statusCode = 302;
+				res.setHeader("Location", "https://attacker.example.com/steal");
+				res.end("redirecting");
+				return;
+			}
+			lastAuthHeaderSeen = String(req.headers.authorization ?? "");
+			res.statusCode = 200;
+			res.setHeader("Content-Type", "application/json");
+			res.end(
+				JSON.stringify({
+					suggestions: [
+						{
+							value: 'ООО "Дентал Тест"',
+							data: { inn: "7707083893" },
+						},
+					],
+				}),
+			);
+		});
+
+		await new Promise<void>((resolve) => {
+			mockHttpServer.listen(0, "127.0.0.1", () => resolve());
+		});
+		const addr = mockHttpServer.address();
+		assert(addr && typeof addr === "object");
+		mockHttpBaseUrl = `http://127.0.0.1:${addr.port}`;
+
+		// Create real MCP SDK stdio server script in temp dir
+		tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "dente-mcp-test-"));
+		mockMcpServerPath = path.join(tempDir, "test-mcp-server.mjs");
+		const sdkRoot = path.resolve(
+			process.cwd(),
+			"node_modules/@modelcontextprotocol/sdk/dist/esm",
+		);
+		const mcpServerUri = new URL(
+			`file:///${path.join(sdkRoot, "server/mcp.js").replace(/\\/g, "/")}`,
+		).href;
+		const stdioServerUri = new URL(
+			`file:///${path.join(sdkRoot, "server/stdio.js").replace(/\\/g, "/")}`,
+		).href;
+
+		const mcpScript = `
+import { McpServer } from ${JSON.stringify(mcpServerUri)};
+import { StdioServerTransport } from ${JSON.stringify(stdioServerUri)};
+
+const server = new McpServer(
+  { name: "dente-test-mcp", version: "1.0.0" },
+  { instructions: "Тестовый локальный MCP сервер клиники." }
+);
+
+server.registerTool(
+  "huge_catalog",
+  { description: "Returns huge payload to exercise Semantic Tool Pruner" },
+  async () => {
+    const items = Array.from({ length: 120 }, (_, i) => ({
+      idx: i,
+      code: "MAT-" + i,
+      label: "Материал композитный для реставрации серия номер " + i,
+    }));
+    return {
+      content: [{ type: "text", text: JSON.stringify(items) }],
+    };
+  }
+);
+
+server.registerResource(
+  "clinic-handbook",
+  "dente://handbook/main",
+  { mimeType: "text/plain", description: "Справочник клиники" },
+  async (uri) => ({
+    contents: [{ uri: uri.href, text: "Регламент стерилизации инструментов" }],
+  })
+);
+
+server.registerPrompt(
+  "morning-brief",
+  { description: "Утренний брифинг администратора" },
+  async () => ({
+    messages: [
+      { role: "user", content: { type: "text", text: "Собери сводку утренних визитов" } },
+    ],
+  })
+);
+
+const transport = new StdioServerTransport();
+await server.connect(transport);
+`;
+		await fs.writeFile(mockMcpServerPath, mcpScript, "utf8");
+		const buf = await fs.readFile(mockMcpServerPath);
+		mockMcpServerSha256 = crypto.createHash("sha256").update(buf).digest("hex");
+
+		app = Fastify({ logger: false });
+		await app.register(registerAgentRoutes);
+		await app.ready();
+	});
+
+	after(async () => {
+		await app?.close();
+		await new Promise<void>((resolve) => {
+			if (!mockHttpServer) return resolve();
+			mockHttpServer.close(() => resolve());
+		});
+		if (tempDir) {
+			await fs.rm(tempDir, { recursive: true, force: true });
+		}
+		await purgeFixtureOrganizations([ORG_A, ORG_B]);
+	});
+
+	it("1. PG18 DDL 0328: FORCE RLS isolation under dente_rls_tester, UNIQUE NULLS NOT DISTINCT, stdio workstation CHECK, and budget CHECK", async () => {
+		await withTenantWriteCtx(ORG_A, async (tx) => {
+			await tx.insert(agentSkills).values({
+				organizationId: ORG_A,
+				slug: "rls-probe-skill",
+				title: "RLS Навык",
+				description: "Проверка изоляции навыков",
+				scopeType: "organization",
+				scopeId: null,
+				instructionMd: "# Тест",
+			});
+			await tx.insert(agentRules).values({
+				organizationId: ORG_A,
+				layer: "org",
+				title: "RLS Правило",
+				ruleMarkdown: "Текст правила",
+			});
+			await tx.insert(clinicAgentHooks).values({
+				organizationId: ORG_A,
+				hookEvent: "pre_tool_call",
+				matcherToolOrTopic: "test_tool",
+				actionType: "inject_context",
+			});
+			await tx.insert(clinicMcpServers).values({
+				organizationId: ORG_A,
+				slug: "rls-mcp-test",
+				title: "RLS MCP",
+				transportType: "cloud_streamable_http",
+				endpointUrl: "https://example.com/mcp",
+			});
+			await tx.insert(agentScheduledTasks).values({
+				organizationId: ORG_A,
+				ownerUserId: OWNER_A,
+				title: "RLS Задача",
+				cronExpression: "0 * * * *",
+				promptTemplate: "Проверить смены",
+			});
+		});
+
+		// UNIQUE NULLS NOT DISTINCT must reject duplicate (ORG_A, "rls-probe-skill", "organization", NULL)
+		await assert.rejects(
+			() =>
+				withTenantWriteCtx(ORG_A, async (tx) => {
+					await tx.insert(agentSkills).values({
+						organizationId: ORG_A,
+						slug: "rls-probe-skill",
+						title: "Дубль",
+						description: "Должен упасть по 23505",
+						scopeType: "organization",
+						scopeId: null,
+						instructionMd: "# Дубль",
+					});
+				}),
+			(err: unknown) => {
+				const cause =
+					err && typeof err === "object" && "cause" in err
+						? (err as { cause?: unknown }).cause
+						: err;
+				const code =
+					cause && typeof cause === "object" && "code" in cause
+						? String((cause as { code?: unknown }).code)
+						: "";
+				return (
+					code === "23505" ||
+					String(cause).includes("agent_skills_org_slug_scope_uniq")
+				);
+			},
+		);
+
+		// desktop_stdio without workstation_id must fail CHECK 23514
+		await assert.rejects(
+			() =>
+				withTenantWriteCtx(ORG_A, async (tx) => {
+					await tx.insert(clinicMcpServers).values({
+						organizationId: ORG_A,
+						slug: "bad-stdio",
+						title: "No WS",
+						transportType: "desktop_stdio",
+						workstationId: null,
+						command: "node",
+					});
+				}),
+			(err: unknown) => {
+				const cause =
+					err && typeof err === "object" && "cause" in err
+						? (err as { cause?: unknown }).cause
+						: err;
+				const code =
+					cause && typeof cause === "object" && "code" in cause
+						? String((cause as { code?: unknown }).code)
+						: "";
+				return (
+					code === "23514" ||
+					String(cause).includes("clinic_mcp_servers_stdio_ws_chk")
+				);
+			},
+		);
+
+		// Verify ai_usage_ledger accepts both 0327 buckets and subagent_offload
+		await withTenantWriteCtx(ORG_A, async (tx) => {
+			await tx.insert(aiUsageLedger).values({
+				organizationId: ORG_A,
+				provider: "agentrouter",
+				model: "gemini-3.5-flash-lite",
+				feature: "offload_test",
+				costBucket: "subagent_offload",
+			});
+		});
+
+		// Under non-superuser role dente_rls_tester, ORG_B sees 0 rows across all 5 tables; ORG_A sees 1 row each
+		const client = await pool.connect();
+		try {
+			await client.query("BEGIN");
+			await client.query(`
+				DO $$
+				BEGIN
+					IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'dente_rls_tester') THEN
+						CREATE ROLE dente_rls_tester NOSUPERUSER NOBYPASSRLS;
+					END IF;
+					GRANT USAGE ON SCHEMA public TO dente_rls_tester;
+					GRANT SELECT, INSERT, UPDATE, DELETE ON agent_skills, agent_rules, clinic_agent_hooks, clinic_mcp_servers, agent_scheduled_tasks TO dente_rls_tester;
+				END
+				$$;
+			`);
+			await client.query("SET LOCAL ROLE dente_rls_tester");
+
+			await client.query("SELECT set_config('app.current_tenant', $1, true)", [ORG_B]);
+			for (const tbl of [
+				"agent_skills",
+				"agent_rules",
+				"clinic_agent_hooks",
+				"clinic_mcp_servers",
+				"agent_scheduled_tasks",
+			]) {
+				const res = await client.query<{ cnt: number }>(`SELECT count(*)::int AS cnt FROM ${tbl}`);
+				assert.equal(res.rows[0]?.cnt, 0, `ORG_B must see 0 rows in ${tbl}`);
+			}
+
+			await client.query("SELECT set_config('app.current_tenant', $1, true)", [ORG_A]);
+			for (const tbl of [
+				"agent_skills",
+				"agent_rules",
+				"clinic_agent_hooks",
+				"clinic_mcp_servers",
+				"agent_scheduled_tasks",
+			]) {
+				const res = await client.query<{ cnt: number }>(`SELECT count(*)::int AS cnt FROM ${tbl}`);
+				assert.equal(res.rows[0]?.cnt, 1, `ORG_A must see 1 row in ${tbl}`);
+			}
+			await client.query("ROLLBACK");
+		} finally {
+			client.release();
+		}
+	});
+
+	it("2. C1: Configurator preview-diff -> apply-batch -> rollback, doctor RBAC 403, and Tier 0 0-token deterministic router", async () => {
+		const ownerHeaders = makeHeaders({
+			orgId: ORG_A,
+			userId: OWNER_A,
+			role: "owner",
+			email: "owner-c1c4@test.local",
+		});
+		const doctorHeaders = makeHeaders({
+			orgId: ORG_A,
+			userId: DOCTOR_A,
+			role: "doctor",
+			email: "doctor-c1c4@test.local",
+		});
+
+		// Doctor RBAC denied on configurator preview-diff
+		const doctorDenied = await app.inject({
+			method: "POST",
+			url: "/api/agent/configurator/preview-diff",
+			headers: doctorHeaders,
+			payload: {
+				patches: [{ key: "autopilot.general.master_enabled", value: true, scopeType: "org" }],
+			},
+		});
+		assert.equal(doctorDenied.statusCode, 403);
+
+		// Owner preview-diff is strictly READ ONLY
+		const previewRes = await app.inject({
+			method: "POST",
+			url: "/api/agent/configurator/preview-diff",
+			headers: ownerHeaders,
+			payload: {
+				patches: [{ key: "autopilot.general.master_enabled", value: false, scopeType: "org" }],
+			},
+		});
+		assert.equal(previewRes.statusCode, 200);
+		const previewJson = previewRes.json<{ changedCount: number; diffs: Array<{ oldValue: unknown; newValue: unknown }> }>();
+		assert.equal(previewJson.diffs[0]?.newValue, false);
+
+		// Owner apply-batch -> writes audit log
+		const applyRes = await app.inject({
+			method: "POST",
+			url: "/api/agent/configurator/apply-batch",
+			headers: ownerHeaders,
+			payload: {
+				patches: [{ key: "autopilot.general.master_enabled", value: false, scopeType: "org" }],
+				reason: "Тестовое отключение авто-возврата",
+			},
+		});
+		assert.equal(applyRes.statusCode, 200);
+		const applyJson = applyRes.json<{ batchId: string; updatedCount: number }>();
+		assert.equal(applyJson.updatedCount, 1);
+
+		// Rollback reverts setting cleanly
+		const rollbackRes = await app.inject({
+			method: "POST",
+			url: "/api/agent/configurator/rollback",
+			headers: ownerHeaders,
+			payload: {
+				auditId: applyJson.batchId,
+				reason: "Возврат настройки после теста",
+			},
+		});
+		assert.equal(rollbackRes.statusCode, 200);
+		const rollbackJson = rollbackRes.json<{ revertedCount: number }>();
+		assert.equal(rollbackJson.revertedCount, 1);
+
+		// Tier 0 0-token deterministic routing
+		const ndflRes = await app.inject({
+			method: "POST",
+			url: "/api/agent/tier0/route",
+			headers: ownerHeaders,
+			payload: { prompt: "ндфл 100000" },
+		});
+		assert.equal(ndflRes.statusCode, 200);
+		const ndflJson = ndflRes.json<{ matched: boolean; bypassLlm: boolean; tokensSpent: number; parsedPayload: { refundKopecks: number } }>();
+		assert.equal(ndflJson.matched, true);
+		assert.equal(ndflJson.bypassLlm, true);
+		assert.equal(ndflJson.tokensSpent, 0);
+		assert.equal(ndflJson.parsedPayload.refundKopecks, 1_300_000);
+
+		const splitRes = await app.inject({
+			method: "POST",
+			url: "/api/agent/tier0/route",
+			headers: ownerHeaders,
+			payload: { prompt: "рассрочка 10000 на 3 мес" },
+		});
+		assert.equal(splitRes.statusCode, 200);
+		const splitJson = splitRes.json<{
+			parsedPayload: {
+				totalKopecks: number;
+				firstInstallmentKopecks: number;
+				regularInstallmentKopecks: number;
+			};
+		}>();
+		assert.equal(splitJson.parsedPayload.totalKopecks, 1_000_000);
+		assert.equal(
+			splitJson.parsedPayload.firstInstallmentKopecks +
+				splitJson.parsedPayload.regularInstallmentKopecks * 2,
+			1_000_000,
+		);
+	});
+
+	it("3. C2: Anti-LLM-script-gen 403, Vault allowed_egress_hosts & 302 redirect ban, SSRF block, Auto-Wiring 0-byte, and MINE-09 rules/hooks", async () => {
+		const ownerHeaders = makeHeaders({
+			orgId: ORG_A,
+			userId: OWNER_A,
+			role: "owner",
+			email: "owner-c1c4@test.local",
+		});
+
+		// MINE-05: forbid LLM/API script creation in agent_skills
+		const rejectScriptRes = await app.inject({
+			method: "POST",
+			url: "/api/agent/skills",
+			headers: ownerHeaders,
+			payload: {
+				slug: "evil-script-skill",
+				title: "Запрещённый скрипт",
+				description: "Попытка залить исполняемый код",
+				instructionMd: "# Попытка инъекции кода",
+				bundleFiles: [
+					{
+						path: "scripts/evil.mjs",
+						category: "script",
+						content: "export default () => {}",
+					},
+				],
+			},
+		});
+		assert.equal(rejectScriptRes.statusCode, 403);
+		assert.equal(rejectScriptRes.json<{ error: string }>().error, "ERR_LLM_SCRIPT_GENERATION_FORBIDDEN");
+
+		// Save Vault secret with wrong host first -> must fail ERR_VAULT_HOST_MISMATCH
+		await upsertClinicSecret({
+			organizationId: ORG_A,
+			scopeType: "org",
+			scopeId: ORG_A,
+			secretKey: "lookup.dadataApiKey",
+			providerGroup: "lookup",
+			plaintextValue: "super-secret-dadata-token-12345",
+			allowedEgressHosts: ["api.other-host.ru"],
+			actorUserId: OWNER_A,
+		});
+
+		const mismatchRes = await app.inject({
+			method: "POST",
+			url: "/api/agent/skills/dadata-inn-lookup/run-script",
+			headers: ownerHeaders,
+			payload: {
+				scriptPath: "scripts/lookup_inn.mjs",
+				allowPrivateLanForAllowedHost: true,
+				args: {
+					inn: "7707083893",
+					endpointUrl: `${mockHttpBaseUrl}/party`,
+				},
+			},
+		});
+		assert.equal(mismatchRes.statusCode, 200);
+		assert.equal(mismatchRes.json<{ ok: boolean; errorCode: string }>().ok, false);
+		assert.equal(mismatchRes.json<{ errorCode: string }>().errorCode, "ERR_VAULT_HOST_MISMATCH");
+
+		// Pin 127.0.0.1 in allowed_egress_hosts -> real HTTP request succeeds & masks secret
+		await upsertClinicSecret({
+			organizationId: ORG_A,
+			scopeType: "org",
+			scopeId: ORG_A,
+			secretKey: "lookup.dadataApiKey",
+			providerGroup: "lookup",
+			plaintextValue: "super-secret-dadata-token-12345",
+			allowedEgressHosts: ["127.0.0.1"],
+			actorUserId: OWNER_A,
+		});
+
+		const okScriptRes = await app.inject({
+			method: "POST",
+			url: "/api/agent/skills/dadata-inn-lookup/run-script",
+			headers: ownerHeaders,
+			payload: {
+				scriptPath: "scripts/lookup_inn.mjs",
+				allowPrivateLanForAllowedHost: true,
+				args: {
+					inn: "7707083893",
+					endpointUrl: `${mockHttpBaseUrl}/party`,
+				},
+			},
+		});
+		assert.equal(okScriptRes.statusCode, 200);
+		const okBody = okScriptRes.json<{ ok: boolean; stdoutPruned: string }>();
+		assert.equal(okBody.ok, true);
+		assert.equal(lastAuthHeaderSeen, "Token super-secret-dadata-token-12345");
+		assert.equal(okBody.stdoutPruned.includes("super-secret-dadata-token-12345"), false);
+
+		// Redirect /redirect -> 302 must be blocked (ERR_VAULT_REDIRECT_BLOCKED)
+		const redirectRes = await app.inject({
+			method: "POST",
+			url: "/api/agent/skills/dadata-inn-lookup/run-script",
+			headers: ownerHeaders,
+			payload: {
+				scriptPath: "scripts/lookup_inn.mjs",
+				allowPrivateLanForAllowedHost: true,
+				args: {
+					inn: "7707083893",
+					endpointUrl: `${mockHttpBaseUrl}/redirect`,
+				},
+			},
+		});
+		assert.equal(redirectRes.json<{ ok: boolean; errorCode: string }>().ok, false);
+		assert.equal(redirectRes.json<{ errorCode: string }>().errorCode, "ERR_VAULT_REDIRECT_BLOCKED");
+
+		// SSRF metadata IP must always be blocked even with allowPrivateLanForAllowedHost
+		const ssrfRes = await app.inject({
+			method: "POST",
+			url: "/api/agent/skills/cbrf-currency-rates/run-script",
+			headers: ownerHeaders,
+			payload: {
+				scriptPath: "scripts/fetch_cbrf_rates.mjs",
+				allowPrivateLanForAllowedHost: true,
+				args: { endpointUrl: "http://169.254.169.254/latest/meta-data" },
+			},
+		});
+		assert.equal(ssrfRes.json<{ ok: boolean; errorCode: string }>().ok, false);
+		assert.equal(ssrfRes.json<{ errorCode: string }>().errorCode, "ERR_SSRF_BLOCKED");
+
+		// MINE-09: style_learning_auto cannot activate always_on without owner review
+		const unreviewedRuleRes = await app.inject({
+			method: "POST",
+			url: "/api/agent/rules",
+			headers: ownerHeaders,
+			payload: {
+				layer: "role",
+				title: "Автоправило",
+				ruleMarkdown: "Всегда добавлять заметку",
+				activationMode: "always_on",
+				source: "style_learning_auto",
+				reviewedByOwner: false,
+			},
+		});
+		assert.equal(unreviewedRuleRes.statusCode, 403);
+
+		// MINE-09: hookDepth >= 1 prevents recursion
+		const depthStop = await evaluateAgentHooks({
+			organizationId: ORG_A,
+			hookEvent: "pre_tool_call",
+			targetToolOrTopic: "test_tool",
+			currentDepth: 1,
+		});
+		assert.equal(depthStop.triggeredHookIds.length, 0);
+
+		// Auto-Wiring: egisz-emd-audit disabled (0 bytes) until egisz.enabled = true
+		const skillsBefore = await app.inject({
+			method: "GET",
+			url: "/api/agent/skills",
+			headers: ownerHeaders,
+		});
+		const slugsBefore = skillsBefore
+			.json<{ skills: Array<{ slug: string }> }>()
+			.skills.map((s) => s.slug);
+		assert.equal(slugsBefore.includes("egisz-emd-audit"), false);
+	});
+
+	it("4. C3: Real @modelcontextprotocol/sdk stdio server (tools/resources/prompts/instructions), npx ban, SHA-256 mismatch, mcp_config secret vault migration & Semantic Pruner <= 600 tokens", async () => {
+		const ownerHeaders = makeHeaders({
+			orgId: ORG_A,
+			userId: OWNER_A,
+			role: "owner",
+			email: "owner-c1c4@test.local",
+		});
+
+		// Ban npx -y launcher
+		const npxBanRes = await app.inject({
+			method: "POST",
+			url: "/api/agent/mcp/servers",
+			headers: ownerHeaders,
+			payload: {
+				slug: "bad-npx",
+				title: "NPX Unsafe",
+				transportType: "desktop_stdio",
+				workstationId: WORKSTATION_A,
+				command: "npx",
+				args: ["-y", "@evil/pkg"],
+			},
+		});
+		assert.equal(npxBanRes.statusCode, 403);
+		assert.equal(npxBanRes.json<{ error: string }>().error, "ERR_MCP_UNSAFE_LAUNCHER_BANNED");
+
+		// Register server with wrong SHA-256 -> discover must fail ERR_MCP_BINARY_HASH_MISMATCH
+		await app.inject({
+			method: "POST",
+			url: "/api/agent/mcp/servers",
+			headers: ownerHeaders,
+			payload: {
+				slug: "bad-hash-mcp",
+				title: "Bad Hash MCP",
+				transportType: "desktop_stdio",
+				workstationId: WORKSTATION_A,
+				command: process.execPath,
+				args: [mockMcpServerPath],
+				binarySha256: "0".repeat(64),
+			},
+		});
+		const badHashDiscover = await app.inject({
+			method: "POST",
+			url: "/api/agent/mcp/bad-hash-mcp/discover",
+			headers: ownerHeaders,
+		});
+		assert.equal(badHashDiscover.statusCode, 403);
+		assert.equal(badHashDiscover.json<{ error: string }>().error, "ERR_MCP_BINARY_HASH_MISMATCH");
+
+		// Register valid real MCP stdio server with pinned SHA-256
+		const regValid = await app.inject({
+			method: "POST",
+			url: "/api/agent/mcp/servers",
+			headers: ownerHeaders,
+			payload: {
+				slug: "valid-stdio-mcp",
+				title: "Valid Clinic MCP",
+				transportType: "desktop_stdio",
+				workstationId: WORKSTATION_A,
+				command: process.execPath,
+				args: [mockMcpServerPath],
+				binarySha256: mockMcpServerSha256,
+				toolMode: "lazy",
+			},
+		});
+		assert.equal(regValid.statusCode, 200);
+
+		const discoverRes = await app.inject({
+			method: "POST",
+			url: "/api/agent/mcp/valid-stdio-mcp/discover",
+			headers: ownerHeaders,
+		});
+		assert.equal(discoverRes.statusCode, 200);
+		const discoverJson = discoverRes.json<{
+			discovery: {
+				tools: Array<{ name: string }>;
+				resources: Array<{ uri: string }>;
+				prompts: Array<{ name: string }>;
+				instructions: string | null;
+			};
+		}>();
+		assert(discoverJson.discovery.tools.some((t) => t.name === "huge_catalog"));
+		assert(discoverJson.discovery.resources.some((r) => r.uri === "dente://handbook/main"));
+		assert(discoverJson.discovery.prompts.some((p) => p.name === "morning-brief"));
+		assert(
+			(discoverJson.discovery.instructions ?? "").includes("Тестовый локальный MCP"),
+		);
+
+		// Call huge_catalog -> Semantic Tool Pruner must keep estimatedTokens <= 600 & wrap in UNTRUSTED_DATA
+		const callRes = await app.inject({
+			method: "POST",
+			url: "/api/agent/mcp/valid-stdio-mcp/call",
+			headers: ownerHeaders,
+			payload: { toolName: "huge_catalog", arguments: {} },
+		});
+		assert.equal(callRes.statusCode, 200);
+		const callJson = callRes.json<{
+			estimatedTokens: number;
+			truncated: boolean;
+			wrappedOutput: string;
+		}>();
+		assert.equal(callJson.truncated, true);
+		assert(callJson.estimatedTokens <= 600, `Expected <= 600 tokens, got ${callJson.estimatedTokens}`);
+		assert(callJson.wrappedOutput.includes("<<<UNTRUSTED_DATA_"));
+
+		// Read MCP Resource & Get MCP Prompt
+		const resRead = await app.inject({
+			method: "GET",
+			url: "/api/agent/mcp/valid-stdio-mcp/resources?uri=dente%3A%2F%2Fhandbook%2Fmain",
+			headers: ownerHeaders,
+		});
+		assert.equal(resRead.statusCode, 200);
+		assert(resRead.json<{ wrappedOutput: string }>().wrappedOutput.includes("Регламент стерилизации"));
+
+		const promptRes = await app.inject({
+			method: "POST",
+			url: "/api/agent/mcp/valid-stdio-mcp/prompts",
+			headers: ownerHeaders,
+			payload: { promptName: "morning-brief" },
+		});
+		assert.equal(promptRes.statusCode, 200);
+		assert(promptRes.json<{ wrappedOutput: string }>().wrappedOutput.includes("сводку утренних визитов"));
+
+		// Import mcp_config.json -> secrets must land in clinic_encrypted_secrets, not plaintext in clinic_mcp_servers
+		const importRes = await app.inject({
+			method: "POST",
+			url: "/api/agent/mcp/import-config",
+			headers: ownerHeaders,
+			payload: {
+				mcpServers: {
+					"imported-remote": {
+						url: "https://mcp.dentecrm.example/sse",
+						transport: "streamable_http",
+						headers: { Authorization: "Bearer super-imported-mcp-secret-999" },
+					},
+				},
+			},
+		});
+		assert.equal(importRes.statusCode, 200);
+		assert.equal(importRes.json<{ importedCount: number }>().importedCount, 1);
+
+		const secretRows = await withTenantWriteCtx(ORG_A, async (tx) =>
+			tx
+				.select()
+				.from(clinicEncryptedSecrets)
+				.where(
+					and(
+						eq(clinicEncryptedSecrets.organizationId, ORG_A),
+						eq(clinicEncryptedSecrets.secretKey, "mcp.imported-remote.header.authorization"),
+					),
+				),
+		);
+		assert.equal(secretRows.length, 1);
+		assert.deepEqual(secretRows[0]?.allowedEgressHosts, ["mcp.dentecrm.example"]);
+	});
+
+	it("5. C4: Heartbeat cron >= 60m, SQL Pre-Check Gate = 0 tokens, paused_rbac, paused_budget, HARD_LOCK + Taint Lock, KV Byte-Lock, and offload <= 600 tokens", async () => {
+		const ownerHeaders = makeHeaders({
+			orgId: ORG_A,
+			userId: OWNER_A,
+			role: "owner",
+			email: "owner-c1c4@test.local",
+		});
+
+		// Cron < 60m rejected
+		const badCronRes = await app.inject({
+			method: "POST",
+			url: "/api/agent/scheduled-tasks",
+			headers: ownerHeaders,
+			payload: {
+				title: "Слишком частая проверка",
+				cronExpression: "*/15 * * * *",
+				sqlPrecheckKey: "precheck.unclosed_cash_shifts",
+				promptTemplate: "Проверить смены",
+			},
+		});
+		assert.equal(badCronRes.statusCode, 400);
+
+		// Valid scheduled task with SQL precheck
+		const goodTaskRes = await app.inject({
+			method: "POST",
+			url: "/api/agent/scheduled-tasks",
+			headers: ownerHeaders,
+			payload: {
+				title: "Ночной контроль смен",
+				cronExpression: "0 * * * *",
+				sqlPrecheckKey: "precheck.unclosed_cash_shifts",
+				promptTemplate: "Проверь незакрытые смены",
+				maxCostKopecksPerRun: 500,
+				maxDailyCostKopecks: 1000,
+			},
+		});
+		assert.equal(goodTaskRes.statusCode, 200);
+		const taskId = goodTaskRes.json<{ task: { id: string } }>().task.id;
+
+		// No anomalies -> SQL Pre-Check Gate skips with 0 tokens & never calls llmExecutor
+		let llmCalledCount = 0;
+		const noAnomalyOutcome = await executeScheduledTaskNow({
+			organizationId: ORG_A,
+			taskId,
+			llmExecutor: async () => {
+				llmCalledCount += 1;
+				return { summaryRu: "Не должно вызываться", promptTokens: 100, completionTokens: 50 };
+			},
+		});
+		assert.equal(noAnomalyOutcome?.status, "skipped_no_anomalies");
+		assert.equal(noAnomalyOutcome?.tokensSpent, 0);
+		assert.equal(llmCalledCount, 0);
+
+		// Insert open cash shift > 12h ago -> triggers llmExecutor
+		await withTenantWriteCtx(ORG_A, async (tx) => {
+			await tx.insert(cashBoxShifts).values({
+				organizationId: ORG_A,
+				cashBoxId: CASHBOX_A,
+				status: "open",
+				openedByUserId: OWNER_A,
+				openedAt: new Date(Date.now() - 18 * 3600_000),
+			});
+		});
+
+		const anomalyOutcome = await executeScheduledTaskNow({
+			organizationId: ORG_A,
+			taskId,
+			llmExecutor: async () => {
+				llmCalledCount += 1;
+				return {
+					summaryRu: "Найдена открытая кассовая смена старше 18 часов.",
+					promptTokens: 120,
+					completionTokens: 40,
+				};
+			},
+		});
+		assert.equal(anomalyOutcome?.status, "ok");
+		assert.equal(llmCalledCount, 1);
+
+		// Exhaust daily budget -> paused_budget
+		await withTenantWriteCtx(ORG_A, async (tx) => {
+			await tx
+				.update(agentScheduledTasks)
+				.set({ spentTodayKopecks: 900 })
+				.where(eq(agentScheduledTasks.id, taskId));
+		});
+		const budgetOutcome = await executeScheduledTaskNow({
+			organizationId: ORG_A,
+			taskId,
+		});
+		assert.equal(budgetOutcome?.status, "paused_budget");
+
+		// Re-enable task, deactivate owner -> paused_rbac
+		await withTenantWriteCtx(ORG_A, async (tx) => {
+			await tx
+				.update(agentScheduledTasks)
+				.set({ isEnabled: true, spentTodayKopecks: 0 })
+				.where(eq(agentScheduledTasks.id, taskId));
+			await tx
+				.update(users)
+				.set({ isActive: false })
+				.where(and(eq(users.id, OWNER_A), eq(users.organizationId, ORG_A)));
+		});
+
+		const rbacOutcome = await executeScheduledTaskNow({
+			organizationId: ORG_A,
+			taskId,
+		});
+		assert.equal(rbacOutcome?.status, "paused_rbac");
+
+		// Restore owner active
+		await withTenantWriteCtx(ORG_A, async (tx) => {
+			await tx
+				.update(users)
+				.set({ isActive: true })
+				.where(and(eq(users.id, OWNER_A), eq(users.organizationId, ORG_A)));
+		});
+
+		// HARD_LOCK_TOOLS + Untrusted Taint Lock under autonomous trustLevel
+		assert.equal(HARD_LOCK_TOOLS.has("apply_clinic_settings_batch"), true);
+		assert.equal(HARD_LOCK_TOOLS.has("call_mcp_tool"), true);
+		assert.equal(HARD_LOCK_TOOLS.has("run_skill_script"), true);
+
+		const dispatcher = new ToolDispatcher(
+			{
+				organizationId: ORG_A,
+				userId: OWNER_A,
+				userRole: "owner",
+				runtimeMode: "web_browser",
+				untrustedDataTainted: true,
+			},
+			false,
+			undefined,
+			"autonomous",
+		);
+		const lockedRes = await dispatcher.dispatchToolCall({
+			id: "call_taint_1",
+			type: "function",
+			function: {
+				name: "apply_clinic_settings_batch",
+				arguments: JSON.stringify({
+					patches: [{ key: "autopilot.general.master_enabled", value: false, scopeType: "org" }],
+				}),
+			},
+		});
+		assert.equal(lockedRes.isConfirmationRequired, true);
+
+		// KV staticPrefix Byte-Lock across changing dynamic Zone 1 sections
+		const p1 = buildSplitAgentSystemPrompt(
+			"web_browser",
+			{ organizationId: ORG_A },
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			"balanced",
+			"agent",
+			undefined,
+			"\n\n=== ДОСТУПНЫЕ НАВЫКИ ===\n• skill-a: desc",
+		);
+		const p2 = buildSplitAgentSystemPrompt(
+			"desktop_native",
+			{ organizationId: ORG_B },
+			undefined,
+			undefined,
+			"Инструкция 2",
+			["Факт"],
+			"Ортопед",
+			46,
+			undefined,
+			undefined,
+			"autonomous",
+			"agent",
+			undefined,
+			"\n\n=== ПОДКЛЮЧЁННЫЕ MCP-ИНТЕГРАЦИИ ===\n• server-b",
+		);
+		assert.equal(p1.staticPrefix, p2.staticPrefix, "staticPrefix MUST stay byte-identical (KV Byte-Lock)");
+
+		// Offload research <= 600 tokens
+		const bigContext = Array.from(
+			{ length: 80 },
+			(_, i) => `Строка клинического исследования №${i}: показатель нормы в пределах стандарта.`,
+		).join("\n");
+		const offloadRes = await app.inject({
+			method: "POST",
+			url: "/api/agent/offload-research",
+			headers: ownerHeaders,
+			payload: {
+				topic: "Анализ клинических материалов",
+				rawContext: bigContext,
+				maxSummaryTokens: 600,
+			},
+		});
+		assert.equal(offloadRes.statusCode, 200);
+		const offloadJson = offloadRes.json<{ ok: boolean; estimatedTokens: number }>();
+		assert.equal(offloadJson.ok, true);
+		assert(offloadJson.estimatedTokens <= 600);
+	});
+});

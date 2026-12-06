@@ -16,6 +16,7 @@ import { registerAgentSettingsAndMemoryRoutes } from "./agent/agentSettingsAndMe
 import { registerAgentProactiveAndNudgeRoutes } from "./agent/agentProactiveAndNudgeRoutes.js";
 import { registerAgentSessionRoutes } from "./agentSessionRoutes.js";
 import { registerAgentV2V5BrainRoutes } from "./agent/agentV2V5BrainRoutes.js";
+import { registerAgentC1C4Routes } from "./agent/agentC1C4Routes.js";
 
 export {
 	formatSseMessage,
@@ -33,4 +34,5 @@ export const registerAgentRoutes: FastifyPluginAsync = async (
 	await registerAgentProactiveAndNudgeRoutes(server);
 	await registerAgentSessionRoutes(server);
 	await registerAgentV2V5BrainRoutes(server);
+	await registerAgentC1C4Routes(server);
 };

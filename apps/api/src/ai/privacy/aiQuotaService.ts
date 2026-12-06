@@ -339,6 +339,7 @@ export interface RecordAiUsageInput {
 		| "configurator_manual"
 		| "scheduled_automation"
 		| "vision_implant_critic"
+		| "subagent_offload"
 		| undefined;
 	readonly isLocal?: boolean | undefined;
 	readonly visitId?: string | null | undefined;

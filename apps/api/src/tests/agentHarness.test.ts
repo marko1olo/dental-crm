@@ -89,12 +89,12 @@ describe("Autonomous Dental Agent ReAct Harness & Routes", () => {
 
 	// ─── 1. RUNTIMEMODE & DENTAL TOOLS TESTS ───────────────────────────────────
 
-	it("1. Dental tools reflect runtimeMode: 17 tools in web_browser vs 32 in desktop_native", () => {
+	it("1. Dental tools reflect runtimeMode: 41 tools in web_browser vs 56 in desktop_native", () => {
 		const webTools = getDentalTools("web_browser");
 		const desktopTools = getDentalTools("desktop_native");
 
-		assert.equal(webTools.length, 17, "web_browser must have exactly 17 clinical + CRM tools");
-		assert.equal(desktopTools.length, 32, "desktop_native must have 32 tools (17 clinical + 15 workstation hardware tools)");
+		assert.equal(webTools.length, 41, "web_browser must have 41 clinical + CRM + C1-C4 tools");
+		assert.equal(desktopTools.length, 56, "desktop_native must have 56 tools (41 web + 15 workstation hardware tools)");
 
 		const webToolNames = webTools.map((t) => t.function.name);
 		assert.ok(!webToolNames.includes("calculate_anesthesia"), "8y: calculate_anesthesia removed");
@@ -373,7 +373,7 @@ describe("Autonomous Dental Agent ReAct Harness & Routes", () => {
 
 		assert.equal(authRes.statusCode, 200);
 		const json = authRes.json();
-		assert.equal(json.count, 17);
+		assert.equal(json.count, 41);
 		assert.equal(json.runtimeMode, "web_browser");
 
 		// Spoofed x-agent-runtime: desktop_native WITHOUT IS_DESKTOP_EXE/WORKSTATION_MODE must stay web_browser (P0-1)
@@ -393,7 +393,7 @@ describe("Autonomous Dental Agent ReAct Harness & Routes", () => {
 			assert.equal(spoofRes.statusCode, 200);
 			const spoofJson = spoofRes.json();
 			assert.equal(spoofJson.runtimeMode, "web_browser");
-			assert.equal(spoofJson.count, 17);
+			assert.equal(spoofJson.count, 41);
 
 			// Trusted workstation flag enables desktop_native on loopback IP
 			process.env.IS_DESKTOP_EXE = "true";
@@ -408,7 +408,7 @@ describe("Autonomous Dental Agent ReAct Harness & Routes", () => {
 
 			assert.equal(nativeRes.statusCode, 200);
 			const nativeJson = nativeRes.json();
-			assert.equal(nativeJson.count, 32);
+			assert.equal(nativeJson.count, 56);
 			assert.equal(nativeJson.runtimeMode, "desktop_native");
 		} finally {
 			if (prevDesktopExe !== undefined) process.env.IS_DESKTOP_EXE = prevDesktopExe;

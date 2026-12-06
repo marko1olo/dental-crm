@@ -4,7 +4,15 @@
 
 import type { TaskPlan } from "@dental/shared";
 import type { AgentRouterToolCall } from "../agentRouterClient.js";
+import { createApiLogger, safeLogError } from "../../observability/index.js";
+import { evaluateAgentHooks } from "../c1c4/rulesAndHooksService.js";
+import {
+	isSessionUntrustedTainted,
+	TAINT_LOCKED_MUTATION_TOOLS,
+} from "../c1c4/untrustedDataGuard.js";
 import { safeParseToolArguments } from "../agentRouterClient.js";
+
+const logger = createApiLogger("toolDispatcher");
 import {
 	type DentalToolContext,
 	executeDentalTool,
@@ -48,6 +56,19 @@ export const HARD_LOCK_TOOLS: ReadonlySet<string> = new Set([
 	"print_document",
 	"record_treatment",
 	"create_appointment",
+	"apply_clinic_settings_batch",
+	"rollback_clinic_settings_batch",
+	"manage_pricelist_ui_and_templates_tool",
+	"manage_loyalty_abonements_tool",
+	"manage_autopilot_sequences_tool",
+	"manage_staff_and_rbac_tool",
+	"request_secret_input",
+	"run_skill_script",
+	"upsert_agent_skill",
+	"propose_agent_rule",
+	"manage_agent_hooks",
+	"call_mcp_tool",
+	"register_or_test_mcp_server",
 ]);
 
 export interface ToolDispatchResult {
@@ -171,6 +192,12 @@ export class ToolDispatcher {
 
 		const isDestructive = isDestructiveDentalTool(canonicalToolName);
 		const isHardLocked = HARD_LOCK_TOOLS.has(canonicalToolName);
+		const isTaintedByUntrustedData =
+			this.effectiveToolContext.untrustedDataTainted === true ||
+			isSessionUntrustedTainted(this.effectiveToolContext.copilotSessionId);
+		const isTaintLocked =
+			isTaintedByUntrustedData &&
+			(TAINT_LOCKED_MUTATION_TOOLS.has(canonicalToolName) || isDestructive);
 		const isCautious = this.trustLevel === "confirm_all" || this.trustLevel === "cautious";
 		const isAutonomous = this.trustLevel === "autonomous";
 		const rawToothState =
@@ -196,7 +223,7 @@ export class ToolDispatcher {
 				"generate_clinical_protocol",
 			].includes(canonicalToolName);
 		const needsConfirmation =
-			isHardLocked
+			isHardLocked || isTaintLocked
 				? true
 				: isCautious
 					? !isAutoApprovedByGranular
@@ -237,7 +264,54 @@ export class ToolDispatcher {
 			};
 		}
 
-		// 2. Tool Execution
+		// 2. Pre-tool lifecycle hooks (MINE-09 depth guard <= 1)
+		const hasValidOrgUuid =
+			typeof this.effectiveToolContext.organizationId === "string" &&
+			/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+				this.effectiveToolContext.organizationId,
+			);
+		if (hasValidOrgUuid) {
+			try {
+				const hookOutcome = await evaluateAgentHooks({
+					organizationId: this.effectiveToolContext.organizationId,
+					hookEvent: "pre_tool_call",
+					targetToolOrTopic: canonicalToolName,
+					currentDepth: this.effectiveToolContext.hookExecutionDepth ?? 0,
+				});
+				if (hookOutcome.blocked) {
+					const blockedRes = {
+						success: false,
+						code: "HOOK_BLOCKED",
+						error:
+							hookOutcome.blockReason ??
+							"Действие заблокировано правилом клиники.",
+						message:
+							hookOutcome.blockReason ??
+							"Действие заблокировано правилом клиники.",
+					};
+					this.onEvent?.({
+						type: "tool_end",
+						tool: toolName,
+						result: blockedRes,
+						callId: call.id,
+					});
+					return {
+						toolName,
+						parsedArgs,
+						result: blockedRes,
+						activePlan: currentPlan,
+						isConfirmationRequired: false,
+					};
+				}
+			} catch (hookErr: unknown) {
+				logger.warn(
+					{ err: safeLogError(hookErr), toolName: canonicalToolName },
+					"[ToolDispatcher] Pre-tool hook lookup failed",
+				);
+			}
+		}
+
+		// 3. Tool Execution
 		let toolResult: unknown;
 		try {
 			toolResult = await executeDentalTool(

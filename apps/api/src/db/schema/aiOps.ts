@@ -25,7 +25,8 @@ export type AiUsageCostBucket =
 	| "chairside_clinical"
 	| "configurator_manual"
 	| "scheduled_automation"
-	| "vision_implant_critic";
+	| "vision_implant_critic"
+	| "subagent_offload";
 
 export const aiUsageLedger = pgTable(
 	"ai_usage_ledger",

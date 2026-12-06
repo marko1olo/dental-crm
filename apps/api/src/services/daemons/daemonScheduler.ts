@@ -4,9 +4,12 @@
  * Job definitions and option contracts live in `./daemonJobRegistry.ts`.
  */
 
+import { and, eq, isNull, lte, or } from "drizzle-orm";
 import { extractWallTimePartsInTimeZone } from "@dental/shared";
+import { executeScheduledTaskNow } from "../../ai/c1c4/scheduledTasksService.js";
 import { pool } from "../../db/client.js";
 import { withTenantReadCtx } from "../../db/rls.js";
+import { agentScheduledTasks } from "../../db/schema.js";
 import { listActiveOrganizationIds } from "../../db/tenantIterator.js";
 import { backgroundTaskGovernor } from "../../lib/backgroundTaskGovernor.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
@@ -163,6 +166,7 @@ export class DaemonScheduler {
 	private timer: NodeJS.Timeout | null = null;
 	private isRunning = false;
 	private isChecking = false;
+	private lastAgentHeartbeatAtMs = 0;
 	private lastExecutedDateHourMinute = new BoundedTtlMap<string, string>({
 		maxEntries: 4096,
 		ttlMs: 48 * 60 * 60_000,
@@ -507,6 +511,32 @@ export class DaemonScheduler {
 				}
 			}
 
+			if (
+				!this.options.advisoryLockPool &&
+				currentNow.getTime() - this.lastAgentHeartbeatAtMs >= 5 * 60_000
+			) {
+				this.lastAgentHeartbeatAtMs = currentNow.getTime();
+				try {
+					await backgroundTaskGovernor.runWithSemaphore(
+						"daemon:agent_scheduled_heartbeat",
+						() =>
+							this.triggerAgentScheduledTasksTick({
+								...(this.options.organizationId
+									? { organizationId: this.options.organizationId }
+									: {}),
+								now: currentNow,
+							}),
+						{ skipIfPoolBusy: true },
+					);
+				} catch (heartbeatErr: unknown) {
+					const msg =
+						heartbeatErr instanceof Error
+							? heartbeatErr.message
+							: String(heartbeatErr);
+					this.log(`Agent scheduled heartbeat tick failed: ${msg}`);
+				}
+			}
+
 			return executedJobs;
 		} finally {
 			this.isChecking = false;
@@ -730,6 +760,46 @@ export class DaemonScheduler {
 		options?: EnsureAuditPartitionsOptions,
 	): Promise<AuditPartitionLifecycleResult> {
 		return ensureAuditQuarterPartitions(options);
+	}
+
+	public async triggerAgentScheduledTasksTick(options?: {
+		organizationId?: string | undefined;
+		now?: Date | undefined;
+	}): Promise<number> {
+		const now = options?.now ?? this.nowProvider();
+		const targetOrgs = options?.organizationId
+			? [options.organizationId]
+			: await listActiveOrganizationIds();
+		let executedCount = 0;
+
+		for (const orgId of targetOrgs) {
+			const dueTasks = await withTenantReadCtx(orgId, async (tx) =>
+				tx
+					.select({ id: agentScheduledTasks.id })
+					.from(agentScheduledTasks)
+					.where(
+						and(
+							eq(agentScheduledTasks.organizationId, orgId),
+							eq(agentScheduledTasks.isEnabled, true),
+							or(
+								isNull(agentScheduledTasks.nextRunAt),
+								lte(agentScheduledTasks.nextRunAt, now),
+							),
+						),
+					)
+					.limit(10),
+			);
+
+			for (const task of dueTasks) {
+				await executeScheduledTaskNow({
+					organizationId: orgId,
+					taskId: task.id,
+				});
+				executedCount += 1;
+			}
+		}
+
+		return executedCount;
 	}
 }
 

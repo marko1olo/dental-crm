@@ -4,10 +4,14 @@
 
 import { randomUUID } from "node:crypto";
 import {
+	C1C4_SEMANTIC_PRUNER_MAX_TOKENS,
 	type TaskPlan,
+	pruneToolResultToBudget,
 	sanitizeClinicalAiOutput,
 	stripReasoning,
 } from "@dental/shared";
+import { createApiLogger, safeLogError } from "../../observability/index.js";
+import { buildC1C4Zone1IndexSection } from "../c1c4/zone1PromptInjector.js";
 import {
 	type AgentRouterChatMessage,
 	type AgentRouterChatResponse,
@@ -50,6 +54,8 @@ import {
 	getActiveAiPrivacyContext,
 } from "../privacy/index.js";
 import { isPlainRecord } from "../../lib/safeHttpJson.js";
+
+const logger = createApiLogger("sessionLifecycle");
 
 /**
  * Robustly matches all model overload, key exhaustion, rate limit, quota,
@@ -268,6 +274,28 @@ export async function runAgentHarness(
 					: "balanced";
 
 	const privacySession = createHarnessPrivacySession(params);
+	let c1c4DynamicIndexSection = "";
+	const hasValidOrgUuid =
+		typeof effectiveToolContext.organizationId === "string" &&
+		/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+			effectiveToolContext.organizationId,
+		);
+	if (hasValidOrgUuid) {
+		try {
+			c1c4DynamicIndexSection = await buildC1C4Zone1IndexSection({
+				organizationId: effectiveToolContext.organizationId,
+				userRole: effectiveToolContext.userRole,
+				userId: effectiveToolContext.userId,
+				branchId: effectiveToolContext.branchId,
+			});
+		} catch (zone1Err: unknown) {
+			logger.warn(
+				{ err: safeLogError(zone1Err) },
+				"[sessionLifecycle] Failed to build C1-C4 Zone 1 index",
+			);
+		}
+	}
+
 	const splitPrompt = buildSplitAgentSystemPrompt(
 		runtimeMode,
 		effectiveToolContext,
@@ -282,6 +310,7 @@ export async function runAgentHarness(
 		normalizedTrustLevel,
 		interactionMode,
 		params.doctorStylePrompt,
+		c1c4DynamicIndexSection,
 	);
 
 	// 152-ФЗ: обратимое маскирование ПДн и разделение промпта на кэшируемый статический префикс и динамический контекст
@@ -611,7 +640,14 @@ export async function runAgentHarness(
 					result: dispatch.result,
 				});
 
-				const serializedResult = JSON.stringify(dispatch.result) ?? "null";
+				const rawSerializedResult = JSON.stringify(dispatch.result) ?? "null";
+				const serializedResult =
+					rawSerializedResult.length > C1C4_SEMANTIC_PRUNER_MAX_TOKENS * 3
+						? pruneToolResultToBudget(
+								dispatch.result,
+								C1C4_SEMANTIC_PRUNER_MAX_TOKENS,
+							).prunedText
+						: rawSerializedResult;
 				const toolMessageContent = privacySession
 					? privacySession.sanitizeText(serializedResult)
 					: serializedResult;

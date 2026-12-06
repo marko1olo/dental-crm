@@ -29,7 +29,22 @@ export type SecretProviderGroup =
 	| "backup"
 	| "gov"
 	| "lookup"
-	| "network";
+	| "network"
+	| "mcp";
+
+function normalizeEgressHosts(hosts: readonly string[] | undefined): string[] {
+	if (!hosts || hosts.length === 0) return [];
+	const out: string[] = [];
+	const seen = new Set<string>();
+	for (const raw of hosts) {
+		const normalized = raw.trim().toLowerCase();
+		if (normalized.length > 0 && !seen.has(normalized)) {
+			seen.add(normalized);
+			out.push(normalized);
+		}
+	}
+	return out;
+}
 
 const SCOPE_PRIORITY_ORDER: readonly SettingScopeType[] = [
 	"user",
@@ -56,6 +71,7 @@ export interface SecretMetadataView {
 	providerGroup: string;
 	encryptionKid: string;
 	maskedHint: string;
+	allowedEgressHosts: string[];
 	needsRotation: boolean;
 	lastVerifiedAt: string | null;
 	lastVerifyOk: boolean | null;
@@ -88,6 +104,9 @@ function toSecretMetadataView(
 		providerGroup: row.providerGroup,
 		encryptionKid: row.encryptionKid,
 		maskedHint: row.maskedHint,
+		allowedEgressHosts: Array.isArray(row.allowedEgressHosts)
+			? row.allowedEgressHosts
+			: [],
 		needsRotation: needsRot,
 		lastVerifiedAt: row.lastVerifiedAt ? row.lastVerifiedAt.toISOString() : null,
 		lastVerifyOk: row.lastVerifyOk,
@@ -126,6 +145,7 @@ export async function upsertClinicSecret(input: {
 	secretKey: string;
 	providerGroup: SecretProviderGroup;
 	plaintextValue: string;
+	allowedEgressHosts?: string[] | undefined;
 	actorUserId?: string | null | undefined;
 	actorDisplayName?: string | null | undefined;
 	changeSource?: "ui" | "onboarding" | "ai_copilot" | "json_import" | "branch_clone" | "rollback" | "api" | undefined;
@@ -142,6 +162,7 @@ export async function upsertClinicSecret(input: {
 		purpose: "clinic-secret-vault",
 	});
 	const maskedHint = maskSecretHint(input.plaintextValue);
+	const normalizedEgressHosts = normalizeEgressHosts(input.allowedEgressHosts);
 
 	const run = async (tx: TenantDb): Promise<SecretMetadataView> => {
 		const now = new Date();
@@ -156,6 +177,7 @@ export async function upsertClinicSecret(input: {
 				encryptedPayload: encrypted.payload,
 				encryptionKid: encrypted.kid,
 				maskedHint,
+				allowedEgressHosts: normalizedEgressHosts,
 				updatedByUserId: input.actorUserId ?? null,
 				createdAt: now,
 				updatedAt: now,
@@ -172,6 +194,9 @@ export async function upsertClinicSecret(input: {
 					encryptedPayload: encrypted.payload,
 					encryptionKid: encrypted.kid,
 					maskedHint,
+					...(input.allowedEgressHosts !== undefined
+						? { allowedEgressHosts: normalizedEgressHosts }
+						: {}),
 					updatedByUserId: input.actorUserId ?? null,
 					updatedAt: now,
 				},
@@ -257,6 +282,7 @@ export async function resolveOperationalVaultSecret(
 	scopeType: SettingScopeType;
 	scopeId: string;
 	kid: string;
+	allowedEgressHosts: string[];
 } | null> {
 	const scopeIds = new Map<SettingScopeType, string>([["org", organizationId]]);
 	if (options.branchId) scopeIds.set("branch", options.branchId);
@@ -299,6 +325,9 @@ export async function resolveOperationalVaultSecret(
 				scopeType,
 				scopeId: expectedScopeId,
 				kid: match.encryptionKid,
+				allowedEgressHosts: Array.isArray(match.allowedEgressHosts)
+					? match.allowedEgressHosts
+					: [],
 			};
 		}
 		return null;

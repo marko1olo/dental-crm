@@ -23,6 +23,8 @@ import {
 	treatmentRecordTool,
 	updateToothStatusTool,
 } from "./crmDatabaseTools.js";
+import { c1c4ToolsRegistry } from "../c1c4/c1c4Tools.js";
+import { configuratorToolsRegistry } from "../configuratorTools/index.js";
 import { manageTaskPlanTool } from "./taskPlanTools.js";
 import {
 	callLocalMcpToolTool,
@@ -53,6 +55,8 @@ export * from "./crmDatabaseTools.js";
 export * from "./desktopSystemTools.js";
 export * from "./taskPlanTools.js";
 export * from "./types.js";
+export * from "../configuratorTools/index.js";
+export * from "../c1c4/c1c4Tools.js";
 
 /**
  * Полный реестр стоматологических, CRM и нативных системных инструментов
@@ -94,6 +98,8 @@ export const dentalToolsRegistry: readonly AnyDentalToolEntry[] = [
 	callLocalMcpToolTool,
 	listLocalMcpToolsTool,
 	readLocalMcpResourceTool,
+	...configuratorToolsRegistry,
+	...c1c4ToolsRegistry,
 ] as const;
 
 /**
@@ -143,6 +149,32 @@ const TOOL_DOMAIN_MAP: Record<string, readonly string[]> = {
 		"configure_clinic_setup",
 		"import_clinic_data_file",
 		"manage_task_plan",
+		"search_and_read_clinic_settings",
+		"apply_clinic_settings_batch",
+		"rollback_clinic_settings_batch",
+		"manage_pricelist_ui_and_templates_tool",
+		"manage_loyalty_abonements_tool",
+		"manage_autopilot_sequences_tool",
+		"manage_staff_and_rbac_tool",
+		"test_clinic_connection_tool",
+		"request_secret_input",
+	],
+	skills_mcp: [
+		"read_skill",
+		"read_skill_file",
+		"run_skill_script",
+		"upsert_agent_skill",
+		"propose_agent_rule",
+		"manage_agent_hooks",
+		"catalog_mcp_entries",
+		"search_mcp_tools",
+		"inspect_mcp_tool",
+		"call_mcp_tool",
+		"list_mcp_resources",
+		"read_mcp_resource",
+		"get_mcp_prompt",
+		"register_or_test_mcp_server",
+		"offload_research_task",
 	],
 	desktop_files: [
 		"search_workstation_files",
@@ -218,8 +250,11 @@ export function selectRelevantDentalTools(
 	if (/зуб|кариес|пульпит|периодонтит|одонтограмм|формул|медкарт|эмк|дневник|протокол|жалоб|лечен|пломб|канал|удален|коронк|имплант|сним|рентген|материал|консилиум|печат|согласи|\b[1-8][1-8]\b/i.test(combinedText)) {
 		matchedDomains.add("clinical");
 	}
-	if (/настро|кресл|кабинет|импорт|csv|баз[уы]|загруз/i.test(combinedText)) {
+	if (/настро|кресл|кабинет|импорт|csv|баз[уы]|загруз|прейскурант|лояльн|абонемент|автопилот|права|роль|откат|ключ|секрет|подключен/i.test(combinedText)) {
 		matchedDomains.add("setup");
+	}
+	if (/навык|skill|правил|хук|hook|скрипт|курс|цб|инн|бэкап|резерв|отзыв|сводк|mcp|интеграц|ресурс|промпт|исслед|сжат/i.test(combinedText)) {
+		matchedDomains.add("skills_mcp");
 	}
 	if (/файл|папк|диск|проводник|dicom|rvg|dropzone|лог|прочит|запиш|редакт/i.test(combinedText)) {
 		matchedDomains.add("desktop_files");
@@ -429,6 +464,19 @@ export const DESTRUCTIVE_TOOL_NAMES: readonly string[] = Object.freeze([
 	"write_clinical_file",
 	"replace_file_content",
 	"run_workstation_command",
+	"apply_clinic_settings_batch",
+	"rollback_clinic_settings_batch",
+	"manage_pricelist_ui_and_templates_tool",
+	"manage_loyalty_abonements_tool",
+	"manage_autopilot_sequences_tool",
+	"manage_staff_and_rbac_tool",
+	"request_secret_input",
+	"run_skill_script",
+	"upsert_agent_skill",
+	"propose_agent_rule",
+	"manage_agent_hooks",
+	"call_mcp_tool",
+	"register_or_test_mcp_server",
 ]);
 
 /**

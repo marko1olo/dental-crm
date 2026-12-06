@@ -79,6 +79,10 @@ export const clinicEncryptedSecrets = pgTable(
 		encryptedPayload: text("encrypted_payload").notNull(),
 		encryptionKid: text("encryption_kid").notNull(),
 		maskedHint: text("masked_hint").notNull(),
+		allowedEgressHosts: text("allowed_egress_hosts")
+			.array()
+			.notNull()
+			.default(sql`'{}'::text[]`),
 		lastVerifiedAt: timestamp("last_verified_at", { withTimezone: true }),
 		lastVerifyOk: boolean("last_verify_ok"),
 		lastVerifyMessage: text("last_verify_message"),

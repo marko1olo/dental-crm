@@ -175,6 +175,7 @@ export function buildSplitAgentSystemPrompt(
 	trustLevel?: "confirm_all" | "balanced" | "autonomous" | undefined,
 	interactionMode: "agent" | "chat" = "agent",
 	doctorStylePrompt?: string | undefined,
+	c1c4DynamicIndexSection?: string | undefined,
 ): SplitAgentSystemPrompt {
 	const runtimeSpecificDirective =
 		runtimeMode === "desktop_native"
@@ -323,6 +324,7 @@ ${MULTIMODAL_STUDY_INTERPRETATION_DIRECTIVE}
 5. УМНЫЕ ПОДСКАЗКИ (SMART REPLIES): В самом конце финального ответа (после всего текста), если есть логические развилки или следующие клинические шаги, добавь ровно 2-3 ультракоротких варианта ответа врача в формате:
 <<<SUGGESTIONS: ["Короткий вариант 1", "Короткий вариант 2"]>>>`;
 
+	const zone1Suffix = c1c4DynamicIndexSection ?? "";
 	const dynamicContext = `=== СПЕЦИАЛИЗАЦИЯ И МАНДАТ ===
 ${roleDirective}
 ${trustLevelDirective}
@@ -330,7 +332,7 @@ ${trustLevelDirective}
 ${runtimeSpecificDirective}${interactionModeDirective}
 
 === КЛИНИЧЕСКИЙ КОНТЕКСТ ТЕКУЩЕГО СЕАНСА ===
-${patientContextInfo}${toothContextLine}${visitContextLine}${allergiesLine}${somaticLine}${procedureProtocolSection}${planSection}${doctorProfileSection}`;
+${patientContextInfo}${toothContextLine}${visitContextLine}${allergiesLine}${somaticLine}${procedureProtocolSection}${planSection}${doctorProfileSection}${zone1Suffix}`;
 
 	return {
 		staticPrefix,
@@ -357,6 +359,7 @@ export function buildAgentSystemPrompt(
 	trustLevel?: "confirm_all" | "balanced" | "autonomous" | undefined,
 	interactionMode: "agent" | "chat" = "agent",
 	doctorStylePrompt?: string | undefined,
+	c1c4DynamicIndexSection?: string | undefined,
 ): string {
 	return buildSplitAgentSystemPrompt(
 		runtimeMode,
@@ -372,5 +375,6 @@ export function buildAgentSystemPrompt(
 		trustLevel,
 		interactionMode,
 		doctorStylePrompt,
+		c1c4DynamicIndexSection,
 	).fullPrompt;
 }

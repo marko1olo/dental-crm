@@ -37,6 +37,11 @@ export interface DentalToolContext {
 	somaticHistory?: string[] | string | undefined;
 	undoBatchId?: string | undefined;
 	copilotSessionId?: string | undefined;
+	userRole?: string | undefined;
+	branchId?: string | undefined;
+	workstationId?: string | undefined;
+	hookExecutionDepth?: number | undefined;
+	untrustedDataTainted?: boolean | undefined;
 	db?: TenantDb | typeof db | undefined;
 	allowLocalExecution?: boolean | undefined;
 	requireConfirmation?: boolean | undefined;
