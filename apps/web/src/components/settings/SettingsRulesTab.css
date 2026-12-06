@@ -284,3 +284,41 @@
 	background: rgba(59, 130, 246, 0.1);
 	color: rgb(37, 99, 235);
 }
+
+@media (max-width: 768px) {
+	.rules-section-card {
+		padding: 14px;
+	}
+
+	.rules-builder-grid {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 14px;
+		padding: 14px;
+	}
+
+	.rules-service-grid {
+		grid-template-columns: minmax(0, 1fr);
+		padding: 12px;
+	}
+
+	.rules-chip {
+		min-height: 44px;
+		display: inline-flex;
+		align-items: center;
+	}
+
+	.rules-builder-input {
+		min-height: 44px;
+		height: 44px;
+	}
+
+	.premium-rule-card {
+		padding: 14px;
+	}
+
+	.premium-rule-header,
+	.premium-rule-actions {
+		flex-wrap: wrap;
+		gap: 10px;
+	}
+}

@@ -242,6 +242,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 					logic={logic}
 					flags={flags}
 					scopeType={settingsV2.scopeType}
+					branches={settingsV2.branches}
 					highlightedKey={highlightedKey}
 					getEffectiveEntry={settingsV2.getEffectiveEntry}
 					onChangeRegistryValue={settingsV2.updateSetting}
@@ -271,7 +272,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 				id="settings"
 				aria-label="Настройки клиники"
 				data-testid="settings-view"
-				className="settings-zone w-full min-w-0 max-w-[100vw] overflow-x-clip bg-[var(--paper)] text-[var(--ink)] pb-24"
+				className="settings-zone w-full min-w-0 max-w-[100vw] overflow-x-clip bg-[var(--paper)] text-[var(--ink)] pb-28"
 			>
 				{mobileShowDetail && activeMeta ? (
 					<div className="flex flex-col w-full min-w-0">
@@ -355,6 +356,34 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 								);
 							})}
 						</div>
+
+						{canUseItAdmin ? (
+							<div className="pt-1">
+								<DenteButton
+									type="button"
+									variant="secondary"
+									size="md"
+									fullWidth
+									onClick={() => {
+										const next = !showItAdmin;
+										setShowItAdmin(next);
+										if (!next && activeSection === "it_admin") {
+											selectSection("profile");
+										}
+									}}
+									data-testid="settings-toggle-it-admin"
+									className="justify-between min-h-[44px]"
+									leftIcon={<Terminal className="w-4 h-4 shrink-0" />}
+									rightIcon={
+										<DenteBadge tone={showItAdmin ? "accent" : "neutral"}>
+											{showItAdmin ? "Вкл" : "Выкл"}
+										</DenteBadge>
+									}
+								>
+									Режим ИТ-специалиста
+								</DenteButton>
+							</div>
+						) : null}
 					</div>
 				)}
 			</section>
@@ -417,10 +446,10 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 
 			<div className="grid grid-cols-1 md:grid-cols-[248px_minmax(0,1fr)] gap-6 items-stretch flex-1 min-h-0 overflow-hidden">
 				<aside
-					className="flex flex-col gap-1.5 min-w-0 h-full overflow-y-auto pr-1"
+					className="flex flex-col gap-1 min-w-0 h-full overflow-y-auto pr-1 pb-8"
 					aria-label="Разделы настроек"
 				>
-					<nav role="tablist" aria-label="Разделы настроек" className="flex flex-col gap-1">
+					<nav role="tablist" aria-label="Разделы настроек" className="flex flex-col gap-0.5">
 						{visibleSections.map((sec) => {
 							const Icon = sec.icon;
 							const isSelected = activeMeta?.id === sec.id;
@@ -456,7 +485,7 @@ export const SettingsWorkspaceShell: React.FC<SettingsWorkspaceShellProps> = ({
 					</nav>
 
 					{canUseItAdmin ? (
-						<div className="pt-3 mt-2 border-t border-[var(--line)]">
+						<div className="pt-2 mt-1 pb-2 border-t border-[var(--line)] shrink-0">
 							<DenteButton
 								type="button"
 								variant="ghost"

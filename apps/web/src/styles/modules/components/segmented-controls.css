@@ -119,10 +119,8 @@ button:is([class*="border"]):not([class*="border-none"]):not([class*="border-tra
 	align-items: center;
 	justify-content: center;
 	gap: 6px;
-	height: 28px !important;
-	min-height: 28px !important;
-	max-height: 28px !important;
-	padding: 0 12px !important;
+	min-height: 28px;
+	padding: 0 12px;
 	background: var(--paper-soft);
 	border: 1px solid var(--line);
 	border-radius: 20px !important; /* Noble Pill shape */
@@ -278,5 +276,15 @@ button:is([class*="border"]):not([class*="border-none"]):not([class*="border-tra
 	color: var(--teal-dark, var(--teal)) !important;
 	transform: translateY(-0.5px);
 	box-shadow: 0 2px 6px var(--teal-glow, rgba(13, 148, 136, 0.18)) !important;
+}
+
+@media (max-width: 768px) {
+	.dente-filter-chip,
+	.filter-chip-pill {
+		min-height: 44px;
+		height: auto;
+		max-height: none;
+		padding: 8px 14px;
+	}
 }
 

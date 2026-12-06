@@ -268,7 +268,7 @@ export const SettingsRegistryFieldList: React.FC<SettingsRegistryFieldListProps>
 								<button
 									type="button"
 									onClick={handleCopyKey}
-									className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-[var(--line)] bg-[var(--paper-soft)] hover:text-[var(--ink)] cursor-pointer"
+									className="inline-flex items-center gap-1 px-1.5 py-0.5 max-md:min-h-[44px] max-md:px-3 rounded border border-[var(--line)] bg-[var(--paper-soft)] hover:text-[var(--ink)] cursor-pointer"
 									title="Скопировать ключ параметра"
 								>
 									<Copy className="w-3 h-3" aria-hidden="true" />

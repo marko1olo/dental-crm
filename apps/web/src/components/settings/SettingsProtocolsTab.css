@@ -134,3 +134,13 @@
 	color: var(--bad-fg);
 	border: 1px solid var(--bad-fg);
 }
+
+@media (max-width: 768px) {
+	.settings-form-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.protocol-settings-card {
+		padding: 14px;
+	}
+}

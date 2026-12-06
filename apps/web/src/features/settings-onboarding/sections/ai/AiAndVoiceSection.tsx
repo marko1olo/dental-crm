@@ -139,12 +139,22 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 	const expandToStudio = useCopilotStore((s) => s.expandToStudio);
 	const memoryFactsCount = useCopilotStore((s) => s.memoryFacts.length);
 
-	const privacyMode = parsePrivacyMode(getEffectiveSettingValue?.("ai.privacy.mode"));
-	const stripPhiRaw = getEffectiveSettingValue?.("ai.privacy.strip_phi");
+	const privacyMode = parsePrivacyMode(
+		getEffectiveSettingValue?.("ai.privacy.compliance_mode") ??
+			getEffectiveSettingValue?.("ai.privacy.mode"),
+	);
+	const stripPhiRaw =
+		getEffectiveSettingValue?.("ai.privacy.mask_patient_phi") ??
+		getEffectiveSettingValue?.("ai.privacy.strip_phi");
 	const stripPhi = typeof stripPhiRaw === "boolean" ? stripPhiRaw : true;
-	const sttPriority = parseSttPriority(getEffectiveSettingValue?.("ai.voice.stt_priority"));
-	const monthlyQuotaRaw = getEffectiveSettingValue?.("ai.copilot.monthly_budget_limit");
-	const monthlyQuota = typeof monthlyQuotaRaw === "number" ? monthlyQuotaRaw : 500000;
+	const sttPriority = parseSttPriority(
+		getEffectiveSettingValue?.("ai.voice.stt_provider") ??
+			getEffectiveSettingValue?.("ai.voice.stt_priority"),
+	);
+	const monthlyQuotaRaw =
+		getEffectiveSettingValue?.("ai.llm.monthly_token_budget") ??
+		getEffectiveSettingValue?.("ai.copilot.monthly_budget_limit");
+	const monthlyQuota = typeof monthlyQuotaRaw === "number" ? monthlyQuotaRaw : 1_000_000;
 
 	const handleTrustChange = (next: string) => {
 		if (next === "confirm_all" || next === "balanced" || next === "autonomous") {
@@ -282,7 +292,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 								ariaLabel="Режим обработки данных ассистентом"
 								value={privacyMode}
 								onChange={(val) => {
-									onChangeRegistryValue?.("ai.privacy.mode", val);
+									onChangeRegistryValue?.("ai.privacy.compliance_mode", val);
 								}}
 								options={[
 									{ value: "disabled", label: "Отключён", testId: "ai-privacy-disabled" },
@@ -297,7 +307,9 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 							role="switch"
 							aria-checked={stripPhi}
 							data-testid="ai-strip-phi-toggle"
-							onClick={() => onChangeRegistryValue?.("ai.privacy.strip_phi", !stripPhi)}
+							onClick={() =>
+								onChangeRegistryValue?.("ai.privacy.mask_patient_phi", !stripPhi)
+							}
 							className={[
 								"w-full p-3 rounded-xl border text-left flex items-center justify-between gap-3 cursor-pointer transition-colors max-sm:min-h-[44px]",
 								stripPhi
@@ -338,7 +350,7 @@ export const AiAndVoiceSection: React.FC<AiAndVoiceSectionProps> = ({
 									ariaLabel="Способ распознавания речи"
 									value={sttPriority}
 									onChange={(val) =>
-										onChangeRegistryValue?.("ai.voice.stt_priority", val)
+										onChangeRegistryValue?.("ai.voice.stt_provider", val)
 									}
 									options={[
 										{ value: "gemini_live", label: "Потоковая диктовка (основная)" },

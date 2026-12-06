@@ -140,6 +140,7 @@ export const vaultSecretItemSchema = z.object({
 	providerGroup: z.string(),
 	maskedHint: z.string().nullable().default(null),
 	encryptionKid: z.string().optional(),
+	needsRotation: z.boolean().optional(),
 	lastVerifiedAt: z.string().nullable().default(null),
 	lastVerifyOk: z.boolean().nullable().default(null),
 	lastVerifyMessage: z.string().nullable().default(null),

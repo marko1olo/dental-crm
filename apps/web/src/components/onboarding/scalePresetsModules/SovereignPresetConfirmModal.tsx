@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { AlertTriangle, Check } from "lucide-react";
+import { showToast } from "../../GlobalToast";
 import { ResponsiveModalSurface } from "../../ui";
 import type {
 	SovereignPresetDefinition,
@@ -33,14 +34,31 @@ export const SovereignPresetConfirmModal: React.FC<SovereignPresetConfirmModalPr
 
 			const [resetExtraChairsConfirmed, setResetExtraChairsConfirmed] =
 				useState<boolean>(false);
+			const [confirmWarning, setConfirmWarning] = useState<boolean>(false);
 
 			useEffect(() => {
 				setResetExtraChairsConfirmed(false);
+				setConfirmWarning(false);
 			}, [confirmingPreset?.id]);
 
 			if (!confirmingPreset) return null;
 
 			const Icon = confirmingPreset.icon;
+
+			const handleConfirmClick = () => {
+				if (isDownsizingToSolo && !resetExtraChairsConfirmed) {
+					setConfirmWarning(true);
+					showToast(
+						"Подтвердите архивацию дополнительных кресел перед переходом в режим одиночного кабинета",
+						"warning",
+					);
+					return;
+				}
+				onConfirm(
+					confirmingPreset,
+					isDownsizingToSolo ? resetExtraChairsConfirmed : true,
+				);
+			};
 
 			return (
 				<ResponsiveModalSurface
@@ -53,11 +71,7 @@ export const SovereignPresetConfirmModal: React.FC<SovereignPresetConfirmModalPr
 					cancelLabel="Отмена"
 					primaryAction={{
 						label: isApplying ? "Применение..." : "Подтвердить и применить",
-						onClick: () =>
-							onConfirm(
-								confirmingPreset,
-								isDownsizingToSolo ? resetExtraChairsConfirmed : true,
-							),
+						onClick: handleConfirmClick,
 						loading: isApplying,
 						variant: "primary",
 					}}
@@ -95,7 +109,14 @@ export const SovereignPresetConfirmModal: React.FC<SovereignPresetConfirmModalPr
 						</div>
 
 						{isDownsizingToSolo && (
-							<div className="p-3.5 rounded-xl border border-amber-500/40 bg-amber-500/10 space-y-2.5">
+							<div
+								className={[
+									"p-3.5 rounded-xl border space-y-2.5 transition-colors",
+									confirmWarning
+										? "border-[var(--bad-fg)] bg-[var(--bad-bg)]"
+										: "border-amber-500/40 bg-amber-500/10",
+								].join(" ")}
+							>
 								<div className="flex items-start gap-2">
 									<AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
 									<div className="text-xs text-[var(--ink)] leading-relaxed">
@@ -106,14 +127,15 @@ export const SovereignPresetConfirmModal: React.FC<SovereignPresetConfirmModalPr
 										кресла будут переведены в архив (история визитов сохранится).
 									</div>
 								</div>
-								<label className="flex items-start gap-2.5 cursor-pointer select-none text-xs text-[var(--ink)] min-h-[32px]">
+								<label className="flex items-center gap-2.5 cursor-pointer select-none text-xs text-[var(--ink)] min-h-[44px]">
 									<input
 										type="checkbox"
 										checked={resetExtraChairsConfirmed}
-										onChange={(e) =>
-											setResetExtraChairsConfirmed(e.target.checked)
-										}
-										className="mt-0.5 h-4 w-4 rounded border-[var(--line)] text-[var(--primary)] focus:ring-[var(--primary)]"
+										onChange={(e) => {
+											setResetExtraChairsConfirmed(e.target.checked);
+											if (e.target.checked) setConfirmWarning(false);
+										}}
+										className="h-4 w-4 rounded border-[var(--line)] text-[var(--primary)] focus:ring-[var(--primary)] shrink-0"
 										data-testid="checkbox-confirm-reset-chairs"
 									/>
 									<span>

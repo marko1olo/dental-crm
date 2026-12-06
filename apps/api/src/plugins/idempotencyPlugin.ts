@@ -113,6 +113,7 @@ export const DEFAULT_IDEMPOTENCY_EXEMPT_PATHS: RegExp[] = [
 	/^\/api\/supply\/edo\/upd\/parse$/,
 	/^\/api\/ortho\/courses\/[^/]+\/terminate-zozpp\/preview$/,
 	/^\/api\/settings\/v2\/test-connection\/[^/]+$/,
+	/^\/api\/settings\/v2\/config-bundle\/preview-diff$/,
 	/^\/api\/sync\/(?:gateway|push|pull|mesh\/exchange)$/,
 	/^\/api\/webhooks\/booking\/[^/]+$/,
 	/^\/api\/insurance\/guarantee-letters\/parse-document$/,

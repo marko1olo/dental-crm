@@ -2,7 +2,7 @@ import React from "react";
 import type { SettingDefinition, SettingScopeType, SettingsSectionId } from "@dental/shared/settings";
 import { ErrorBoundary } from "../../../components/ErrorBoundary";
 import { SettingsSourcesTab } from "../../../components/settings/SettingsSourcesTab";
-import { DenteCard, DenteSegmented } from "../../../components/ui/index.js";
+import { DenteSegmented } from "../../../components/ui/index.js";
 import { isPlainRecord } from "../../../lib/apiResponseHandler.js";
 import type {
 	SettingsViewFeatureFlags,
@@ -15,13 +15,13 @@ import { DataBackupAuditSection } from "../sections/data/DataBackupAuditSection.
 import { FinanceAndCashboxSection } from "../sections/finance/FinanceAndCashboxSection.js";
 import { HardwareAndWorkstationSection } from "../sections/hardware/HardwareAndWorkstationSection.js";
 import { IntegrationsSection } from "../sections/integrations/IntegrationsSection.js";
+import { ItAdminConsoleSection } from "../sections/it-admin/ItAdminConsoleSection.js";
 import { ProfileSection } from "../sections/profile/ProfileSection.js";
 import { TeamAndRbacSection } from "../sections/team/TeamAndRbacSection.js";
-import { ConnectionTestersOverviewCard } from "../shared/index.js";
-import { SettingsAuditHistoryPanel } from "./SettingsAuditHistoryPanel.js";
 import { SettingsRegistryFieldList } from "./SettingsRegistryFieldList.js";
 import {
 	getVisibleSubTabsForSection,
+	type SettingsBranchOption,
 	type SettingsVisibilityContext,
 } from "./types.js";
 import type {
@@ -38,6 +38,7 @@ export interface SettingsSectionContentProps {
 	readonly logic: SettingsViewLogicBag;
 	readonly flags: SettingsViewFeatureFlags;
 	readonly scopeType: SettingScopeType;
+	readonly branches?: readonly SettingsBranchOption[] | undefined;
 	readonly highlightedKey: string | null;
 	readonly getEffectiveEntry: (key: string) => EffectiveSettingEntryDto;
 	readonly onChangeRegistryValue: (key: string, value: unknown) => void;
@@ -58,6 +59,7 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 	logic,
 	flags,
 	scopeType,
+	branches = [],
 	highlightedKey,
 	getEffectiveEntry,
 	onChangeRegistryValue,
@@ -197,24 +199,16 @@ export const SettingsSectionContent: React.FC<SettingsSectionContentProps> = ({
 
 			case "it_admin":
 				return (
-					<div className="space-y-6">
-						<DenteCard
-							title="Инженерная консоль администратора"
-							subtitle="Системные параметры, пулы соединений и диагностика"
-						>
-							<p className="m-0 text-sm text-[var(--ink-muted)]">
-								Здесь отображаются технические настройки сервера, сетевого транспорта и сводная диагностика всех 10 внешних контуров.
-							</p>
-						</DenteCard>
-						<ConnectionTestersOverviewCard />
-						{renderRegistryList()}
-						<SettingsAuditHistoryPanel
-							entries={auditEntries}
-							isLoading={isAuditLoading}
+					<ErrorBoundary moduleName="Инженерная консоль администратора">
+						<ItAdminConsoleSection
+							branches={branches}
+							auditEntries={auditEntries}
+							isAuditLoading={isAuditLoading}
 							isRollingBack={isRollingBack}
 							onRollbackBatch={onRollbackBatch}
+							renderRegistryList={renderRegistryList}
 						/>
-					</div>
+					</ErrorBoundary>
 				);
 		}
 	};

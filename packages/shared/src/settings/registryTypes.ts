@@ -211,7 +211,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionMeta[] = [
 	},
 	{
 		id: "ai",
-		titleRu: "ИИ DENTA и голос",
+		titleRu: "ИИ-ассистент и голос",
 		descriptionRu: "Приватность данных, провайдеры ИИ, голосовая диктовка и уровень доверия.",
 		hiddenByDefault: false,
 		hiddenInSoloMode: false,

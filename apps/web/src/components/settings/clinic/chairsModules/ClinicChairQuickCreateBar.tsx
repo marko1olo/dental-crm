@@ -43,12 +43,12 @@ export const ClinicChairQuickCreateBar: React.FC<ClinicChairQuickCreateBarProps>
 					placeholder="Название кресла или кабинета"
 					value={newChairName}
 					onChange={(e: TextInputChangeEvent) => setNewChairName?.(e.target.value)}
-					className="flex-1 h-9 min-h-[36px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)] focus:outline-none focus:border-[var(--primary)]"
+					className="flex-1 h-9 min-h-[36px] max-md:h-11 max-md:min-h-[44px] px-3 rounded-xl border border-[var(--line)] bg-[var(--paper)] text-sm text-[var(--ink)] focus:outline-none focus:border-[var(--primary)]"
 				/>
 				<DenteButton
 					aria-label="Добавить кресло или кабинет"
 					variant="primary"
-					className="icon-button w-9 min-w-[36px] px-0 shrink-0"
+					className="icon-button w-9 min-w-[36px] max-md:w-11 max-md:min-w-[44px] px-0 shrink-0"
 					type="button"
 					onClick={() => handleAddChair()}
 				>

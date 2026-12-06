@@ -87,9 +87,33 @@ const branchItemSchema = z.object({
 	address: z.string().nullable().optional(),
 });
 
-const branchesResponseValidator = (raw: unknown): raw is SettingsBranchOption[] => {
-	if (!Array.isArray(raw)) return false;
-	return raw.every((item) => branchItemSchema.safeParse(item).success);
+const branchesWrappedSchema = z.object({
+	data: z.array(branchItemSchema),
+});
+
+function extractBranchesArray(raw: unknown): SettingsBranchOption[] {
+	if (Array.isArray(raw)) {
+		const valid: SettingsBranchOption[] = [];
+		for (const item of raw) {
+			const parsed = branchItemSchema.safeParse(item);
+			if (parsed.success) valid.push(parsed.data);
+		}
+		return valid;
+	}
+	const wrapped = branchesWrappedSchema.safeParse(raw);
+	if (wrapped.success) {
+		return wrapped.data.data;
+	}
+	return [];
+}
+
+const branchesResponseValidator = (
+	raw: unknown,
+): raw is SettingsBranchOption[] | { readonly data: SettingsBranchOption[] } => {
+	if (Array.isArray(raw)) {
+		return raw.every((item) => branchItemSchema.safeParse(item).success);
+	}
+	return branchesWrappedSchema.safeParse(raw).success;
 };
 
 const workstationItemSchema = z.object({
@@ -330,7 +354,10 @@ export function useSettingsV2(options: UseSettingsV2Options = {}) {
 	);
 
 	const effectiveOrgId = resolvedQuery.data?.organizationId ?? orgId;
-	const branches: readonly SettingsBranchOption[] = branchesQuery.data ?? [];
+	const branches: readonly SettingsBranchOption[] = useMemo(
+		() => extractBranchesArray(branchesQuery.data),
+		[branchesQuery.data],
+	);
 	const workstations: readonly SettingsWorkstationOption[] =
 		workstationsQuery.data?.workstations ?? [];
 

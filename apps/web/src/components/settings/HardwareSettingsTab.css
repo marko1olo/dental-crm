@@ -597,6 +597,38 @@
 		justify-content: center;
 	}
 
+	.hw-editor-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.hw-presets-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.hw-device-header {
+		flex-wrap: wrap;
+		align-items: flex-start;
+		gap: 8px;
+	}
+
+	.hw-device-header-right {
+		width: 100%;
+		justify-content: flex-end;
+		flex-wrap: wrap;
+	}
+
+	.hw-btn-test-connection,
+	.hw-field-input,
+	.hw-field-select {
+		min-height: 44px;
+		height: 44px;
+	}
+
+	.hw-device-editor-footer {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
 	.hw-studio-toolbar-right .hw-btn-compact.primary {
 		flex: 1 1 140px;
 		min-width: 140px;

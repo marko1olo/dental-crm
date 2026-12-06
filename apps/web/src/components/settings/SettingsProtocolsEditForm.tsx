@@ -128,7 +128,7 @@ export const SettingsProtocolsEditForm: React.FC<
 											defaultDurationMinutes: mins,
 										}))
 									}
-									className={`!h-7 !min-h-0 px-2 py-0.5 text-[11px] font-bold ${
+									className={`md:!h-7 md:!min-h-0 max-md:min-h-[44px] px-2.5 py-0.5 text-[11px] font-bold ${
 										editForm.defaultDurationMinutes === mins
 											? "border-[var(--primary)] bg-[var(--teal-soft)] text-[var(--teal-dark)]"
 											: ""
