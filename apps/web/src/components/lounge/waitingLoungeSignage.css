@@ -12,10 +12,10 @@
 	flex-direction: column;
 	color: var(--ink);
 	font-family: inherit;
-	z-index: 1000;
+	z-index: var(--z-studio, 100);
 	box-sizing: border-box;
 	user-select: none;
-	background-color: var(--background, #0b1120);
+	background: var(--mesh-bg, none), var(--bg);
 }
 
 .lounge-bg-container {
@@ -33,19 +33,24 @@
 	inset: 0;
 	width: 100%;
 	height: 100%;
-	background: radial-gradient(ellipse at 50% 40%, rgba(15, 23, 42, 0.45) 0%, rgba(10, 15, 30, 0.78) 100%);
+	background: radial-gradient(ellipse at 50% 40%, rgba(13, 148, 136, 0.06) 0%, rgba(11, 17, 16, 0.12) 100%);
 	pointer-events: none;
 	z-index: 1;
 }
 
+[data-theme="dark"] .lounge-bg-scrim,
+.dark .lounge-bg-scrim {
+	background: radial-gradient(ellipse at 50% 40%, rgba(11, 17, 16, 0.35) 0%, rgba(11, 17, 16, 0.72) 100%);
+}
+
 .lounge-glass-card {
 	position: relative;
-	background: var(--paper-glass, var(--glass-panel, rgba(15, 23, 42, 0.75)));
+	background: var(--paper-glass, var(--paper));
 	backdrop-filter: blur(16px);
 	-webkit-backdrop-filter: blur(16px);
-	border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.12));
+	border: 1px solid var(--glass-border, var(--line));
 	border-radius: 20px;
-	box-shadow: 0 12px 36px 0 rgba(0, 0, 0, 0.28);
+	box-shadow: 0 12px 36px 0 rgba(0, 0, 0, 0.16);
 	box-sizing: border-box;
 	z-index: 2;
 }
@@ -53,9 +58,11 @@
 .lounge-main-grid {
 	display: grid;
 	grid-template-columns: minmax(340px, 1fr) minmax(500px, 2fr);
+	align-items: start;
+	align-content: start;
 	gap: 24px;
 	padding: 0 24px 16px 24px;
-	flex: 1;
+	flex: 1 1 auto;
 	min-height: 0;
 }
 
@@ -65,6 +72,7 @@
 	flex-direction: column;
 	gap: 18px;
 	min-height: 0;
+	max-height: 100%;
 	overflow: hidden;
 }
 
@@ -97,7 +105,7 @@
 
 .lounge-footer {
 	padding: 12px 28px;
-	margin: 0 24px 20px 24px;
+	margin: auto 24px 20px 24px;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -112,8 +120,11 @@
 
 @media (max-width: 1024px) {
 	.lounge-signage-root { position: relative; min-height: 100vh; height: auto; overflow-y: auto; overflow-x: clip; }
-	.lounge-main-grid { grid-template-columns: 1fr; padding: 0 14px 16px 14px; gap: 16px; }
-	.lounge-queue-card { padding: 18px; border-radius: 16px; }
-	.lounge-footer { margin: 0 14px 16px 14px; padding: 12px 18px; flex-direction: column; align-items: flex-start; gap: 8px; }
+	.lounge-main-grid { display: flex; flex-direction: column; align-items: stretch; padding: 0 14px 16px 14px; gap: 12px; flex: 0 0 auto; }
+	.lounge-left-col { display: contents; }
+	.lounge-clock-card { order: 1; }
+	.lounge-queue-card { order: 2; padding: 16px; border-radius: 16px; max-height: none; }
+	.lounge-comfort-card { order: 3; }
+	.lounge-footer { margin: 8px 14px 16px 14px; padding: 12px 16px; flex-direction: column; align-items: flex-start; gap: 8px; }
 	.lounge-footer-ticker { white-space: normal; flex-wrap: wrap; }
 }

@@ -2,24 +2,19 @@
  * apps/web/src/app/ModalOrchestrator.tsx
  *
  * Единый глобальный оркестратор модальных окон и клинических студий (Wave F1-B).
- * Заменяет 5 старых модальных хостов (AppDirectModals, AppDirectSpecialtyModals,
- * AppModalsContainer, standalone/*, DirectShiftLauncher) + TopBarModalsHost + GlobalDoctorPayrollModal.
+ * Тонкий фасад (<= 220L), делегирующий рендер студий в domain-рендереры ./orchestratorModules/*.
  *
  * Гарантирует:
  * - Ровно 1 точка монтирования в AppShell.tsx
  * - Max Modal Depth = 1 (не более 1 активного диалога в DOM)
  * - 100% lazyWithRetry (0 статических импортов тяжёлых студий)
  * - Keyed Remount и сброс черновиков при закрытии и при смене активного пациента
- * - Проброс AppLogicProvider + AuthProvider через appSessionBridgeStore для студий,
- *   требующих useAppLogicContext() (PatientCardModal, OdontogramModule, ClinicLaunchWizard)
+ * - Проброс AppLogicProvider + AuthProvider через appSessionBridgeStore
  */
 
 import React, { Suspense, useCallback, useEffect, useMemo } from "react";
-import { UserCheck, Users } from "lucide-react";
-import { lazyWithRetry } from "../lib/lazyWithRetry.js";
 import { isDemoShowcaseMode } from "../lib/demoMode.js";
 import { pushModalBackHandler } from "../native/mobile/modalBackStack.js";
-import { createOfflineFallbackDashboard, getCachedClinicDashboard } from "../lib/offlineStorage.js";
 import { AppLogicProvider, useOptionalAppLogicContext } from "../contexts/AppLogicContext.js";
 import { AuthProvider } from "../contexts/AuthContext.js";
 import { useAppSessionBridgeStore } from "../store/appSessionBridgeStore.js";
@@ -31,275 +26,34 @@ import { useDocumentBrandingStore } from "../store/documentBrandingStore.js";
 import { useUiSurfaceStore } from "../store/uiSurfaceStore.js";
 import {
 	ORCHESTRATED_PRIMARY_MODAL_IDS,
-	useModalOrchestratorStore,
 	type OrchestratedModalSurface,
+	useModalOrchestratorStore,
 } from "../store/modalOrchestratorStore.js";
-import { DenteButton, ResponsiveModalSurface } from "../components/ui/index.js";
-import { normalizeToothState } from "../components/treatment-plans/tierStages/toothStateHelpers.js";
-import { normalizeConsentDocId } from "../components/consents/consentCatalogData.js";
-import type { ToothData } from "../components/odontogram/ToothChart.js";
-import type { ImagingStudy } from "../components/imaging/types.js";
 import {
-	buildDoctorPayrollDetailProps,
-	extractDentalLabModalProps,
 	extractLoyaltyPayload,
 	mapPrimaryModalToSurface,
-	normalizeClinicalGuideTab,
-	normalizeEgiszDocType,
-	normalizeEgiszModalTab,
-	normalizePatientCardTab,
-	normalizeRecordTab,
-	resolveExportStudy,
 	withSurfacePatientId,
 } from "./modalOrchestratorHelpers.js";
+import {
+	buildModalOrchestratorContext,
+	HonestStudioPatientPicker,
+	OverlayLoadingFallback,
+	PATIENT_BOUND_STUDIOS,
+	resolveOrchestratorMetadata,
+} from "./orchestratorModules/orchestratorShared.js";
+import { renderClinicalSurface } from "./orchestratorModules/renderClinicalSurface.js";
+import { renderImagingAndLabSurface } from "./orchestratorModules/renderImagingAndLabSurface.js";
+import { renderFinanceAndScheduleSurface } from "./orchestratorModules/renderFinanceAndScheduleSurface.js";
+import { renderDocumentsAndSystemSurface } from "./orchestratorModules/renderDocumentsAndSystemSurface.js";
 
-const PatientCardModal = lazyWithRetry(() =>
-	import("../components/patients/PatientCardModal.js").then((m) => ({ default: m.PatientCardModal })),
-);
-const CashRegisterStudioModal = lazyWithRetry(() =>
-	import("../components/cashbox/CashRegisterStudioModal.js").then((m) => ({ default: m.CashRegisterStudioModal })),
-);
-const QuickBookingDrawer = lazyWithRetry(() =>
-	import("../components/schedule/QuickBookingDrawer.js").then((m) => ({ default: m.QuickBookingDrawer })),
-);
-const MedicalRecordStudioModal = lazyWithRetry(() =>
-	import("../components/emr/MedicalRecordStudioModal.js").then((m) => ({ default: m.MedicalRecordStudioModal })),
-);
-const OdontogramModule = lazyWithRetry(() =>
-	import("../components/odontogram/OdontogramModule.js").then((m) => ({ default: m.OdontogramModule })),
-);
-const PerioStudioModal = lazyWithRetry(() =>
-	import("../components/perio/PerioStudioModal.js").then((m) => ({ default: m.PerioStudioModal })),
-);
-const EndodonticStudioModal = lazyWithRetry(() =>
-	import("../components/endo/EndodonticStudioModal.js").then((m) => ({ default: m.EndodonticStudioModal })),
-);
-const ChairsideSurgeryHubModal = lazyWithRetry(() =>
-	import("../components/surgery/ChairsideSurgeryHubModal.js").then((m) => ({ default: m.ChairsideSurgeryHubModal })),
-);
-const OrthopedicsChairsidePanel = lazyWithRetry(() =>
-	import("../components/orthopedics/OrthopedicsChairsidePanel.js").then((m) => ({ default: m.OrthopedicsChairsidePanel })),
-);
-const OrthodonticsStudioModal = lazyWithRetry(() =>
-	import("../components/orthodontics/OrthodonticsStudioModal.js").then((m) => ({ default: m.OrthodonticsStudioModal })),
-);
-const HygieneStudioModal = lazyWithRetry(() =>
-	import("../components/hygiene/HygieneStudioModal.js").then((m) => ({ default: m.HygieneStudioModal })),
-);
-const PediatricMixedDentitionModal = lazyWithRetry(() =>
-	import("../components/odontogram/PediatricMixedDentitionModal.js").then((m) => ({ default: m.PediatricMixedDentitionModal })),
-);
-const PediatricBraveryDiplomaModal = lazyWithRetry(() =>
-	import("../components/pediatric/PediatricBraveryDiplomaModal.js").then((m) => ({ default: m.PediatricBraveryDiplomaModal })),
-);
-const ClinicalPhotoProtocolModal = lazyWithRetry(() =>
-	import("../components/photography/ClinicalPhotoProtocolModal.js").then((m) => ({ default: m.ClinicalPhotoProtocolModal })),
-);
-const ChairsidePhotoQrBridgeModal = lazyWithRetry(() =>
-	import("../components/photography/ChairsidePhotoQrBridgeModal.js").then((m) => ({ default: m.ChairsidePhotoQrBridgeModal })),
-);
-const DsdAestheticStudioModal = lazyWithRetry(() =>
-	import("../components/photography/dsd/DsdAestheticStudioModal.js").then((m) => ({ default: m.DsdAestheticStudioModal })),
-);
-const DirectRvgCaptureModal = lazyWithRetry(() =>
-	import("../components/radiology/DirectRvgCaptureModal.js").then((m) => ({ default: m.DirectRvgCaptureModal })),
-);
-const CashShiftClosingModal = lazyWithRetry(() =>
-	import("../components/shift/CashShiftClosingModal.js").then((m) => ({ default: m.CashShiftClosingModal })),
-);
-const ShiftStudioModal = lazyWithRetry(() =>
-	import("../components/shift/ShiftStudioModal.js").then((m) => ({ default: m.ShiftStudioModal })),
-);
-const DoctorMobileShiftModal = lazyWithRetry(() =>
-	import("../components/doctor-portal/DoctorMobileShiftModal.js").then((m) => ({ default: m.DoctorMobileShiftModal })),
-);
-const CopilotStudioModal = lazyWithRetry(() =>
-	import("../components/copilot/CopilotStudioModal.js").then((m) => ({ default: m.CopilotStudioModal })),
-);
-const PrescriptionStudioModal = lazyWithRetry(() =>
-	import("../components/prescriptions/PrescriptionStudioModal.js").then((m) => ({ default: m.PrescriptionStudioModal })),
-);
-const PatientRecallsHubModal = lazyWithRetry(() =>
-	import("../components/recalls/PatientRecallsHubModal.js").then((m) => ({ default: m.PatientRecallsHubModal })),
-);
-const WarrantyPassportModal = lazyWithRetry(() =>
-	import("../components/warranty/WarrantyPassportModal.js").then((m) => ({ default: m.WarrantyPassportModal })),
-);
-const DocumentsStudioModal = lazyWithRetry(() =>
-	import("../components/documents/DocumentsStudioModal.js").then((m) => ({ default: m.DocumentsStudioModal })),
-);
-const UkepDocumentSigningModal = lazyWithRetry(() =>
-	import("../components/documents/ukep/UkepDocumentSigningModal.js").then((m) => ({ default: m.UkepDocumentSigningModal })),
-);
-const DmsStudioModal = lazyWithRetry(() =>
-	import("../components/insurance/DmsStudioModal.js").then((m) => ({ default: m.DmsStudioModal })),
-);
-const LoyaltyStudioModal = lazyWithRetry(() =>
-	import("../components/loyalty/LoyaltyStudioModal.js").then((m) => ({ default: m.LoyaltyStudioModal })),
-);
-const SterilizationBatchCycleModal = lazyWithRetry(() =>
-	import("../components/sanpin/SterilizationBatchCycleModal.js").then((m) => ({ default: m.SterilizationBatchCycleModal })),
-);
-const TelephonyStudioModal = lazyWithRetry(() =>
-	import("../components/telephony/TelephonyStudioModal.js").then((m) => ({ default: m.TelephonyStudioModal })),
-);
-const KnowledgeBaseHubModal = lazyWithRetry(() =>
-	import("../components/knowledge/KnowledgeBaseHubModal.js").then((m) => ({ default: m.KnowledgeBaseHubModal })),
-);
-const WaitlistMatchesBlock = lazyWithRetry(() =>
-	import("../components/schedule/waitlist/WaitlistMatchesBlock.js").then((m) => ({ default: m.WaitlistMatchesBlock })),
-);
-const TomorrowRemindersModal = lazyWithRetry(() =>
-	import("../components/schedule/TomorrowRemindersModal.js").then((m) => ({ default: m.TomorrowRemindersModal })),
-);
-const StandaloneClinicalBundlesHost = lazyWithRetry(() =>
-	import("../components/visit/StandaloneClinicalBundlesHost.js").then((m) => ({ default: m.StandaloneClinicalBundlesHost })),
-);
-const DoctorPayrollStudioModal = lazyWithRetry(() =>
-	import("../components/payroll/DoctorPayrollStudioModal.js").then((m) => ({ default: m.DoctorPayrollStudioModal })),
-);
-const PublicBookingWidget = lazyWithRetry(() =>
-	import("../components/booking/PublicBookingWidget.js").then((m) => ({ default: m.PublicBookingWidget })),
-);
-const DemoCaseViewerModal = lazyWithRetry(() =>
-	import("../components/demo/DemoCaseViewerModal").then((m) => ({ default: m.DemoCaseViewerModal })),
-);
-const DentalLabStudioModal = lazyWithRetry(() =>
-	import("../components/lab/DentalLabStudioModal.js").then((m) => ({ default: m.DentalLabStudioModal })),
-);
-const DicomViewerModal = lazyWithRetry(() =>
-	import("../components/imaging/DicomViewerModal.js").then((m) => ({ default: m.DicomViewerModal })),
-);
-const RadiologyConsultationSplit = lazyWithRetry(() =>
-	import("../components/radiology/RadiologyConsultationSplit.js").then((m) => ({ default: m.RadiologyConsultationSplit })),
-);
-const ImagingExportModal = lazyWithRetry(() =>
-	import("../components/imaging/ImagingExportModal.js").then((m) => ({ default: m.ImagingExportModal })),
-);
-const CbctMprImplantStudioModal = lazyWithRetry(() =>
-	import("../components/radiology/CbctMprImplantStudioModal.js").then((m) => ({ default: m.CbctMprImplantStudioModal })),
-);
-const EgiszRemdHubModal = lazyWithRetry(() =>
-	import("../components/egisz/EgiszRemdHubModal.js").then((m) => ({ default: m.EgiszRemdHubModal })),
-);
-const EgiszCertificatesHubModal = lazyWithRetry(() =>
-	import("../components/egisz/EgiszCertificatesHubModal.js").then((m) => ({ default: m.EgiszCertificatesHubModal })),
-);
-const ClinicLaunchWizard = lazyWithRetry(() =>
-	import("../features/settings-onboarding/onboarding/index.js").then((m) => ({
-		default: m.ClinicLaunchWizard,
-	})),
-);
-const RoleWelcomeSheet = lazyWithRetry(() =>
-	import("../features/settings-onboarding/onboarding/index.js").then((m) => ({
-		default: m.RoleWelcomeSheet,
-	})),
-);
-const EmergencyRescueModal = lazyWithRetry(() =>
-	import("../components/emergency/EmergencyRescueModal.js").then((m) => ({ default: m.EmergencyRescueModal })),
-);
-const ClinicalTasksPanel = lazyWithRetry(() =>
-	import("../ClinicalTasksPanel.js").then((m) => ({ default: m.ClinicalTasksPanel })),
-);
-const ToothContextDrawer = lazyWithRetry(() =>
-	import("../components/diagnostics/ToothContextDrawer.js").then((m) => ({ default: m.ToothContextDrawer })),
-);
-const CtSelectorModal = lazyWithRetry(() =>
-	import("../components/radiology/CtSelectorModal.js").then((m) => ({ default: m.CtSelectorModal })),
-);
-const DoctorWalletOverlayModal = lazyWithRetry(() =>
-	import("../components/finance/doctorPayoutWallet/DoctorWalletOverlayModal").then((m) => ({
-		default: m.DoctorWalletOverlayModal,
-	})),
-);
-const TreatmentPlanStudioModal = lazyWithRetry(() =>
-	import("../components/treatment-plans/TreatmentPlanStudioModal.js").then((m) => ({
-		default: m.TreatmentPlanStudioModal,
-	})),
-);
+export { HonestStudioPatientPicker };
 
-const PATIENT_BOUND_STUDIOS = new Set<OrchestratedModalSurface["kind"]>([
-	"emr_record",
-	"odontogram_fullscreen",
-	"perio",
-	"endo",
-	"surgery",
-	"orthopedics",
-	"orthodontics",
-	"hygiene",
-	"warranty",
-	"prescriptions",
-	"loyalty",
-]);
-
-const OverlayLoadingFallback: React.FC = () => (
-	<div
-		className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40"
-		role="status"
-		aria-live="polite"
-	>
-		<div className="px-5 py-3 rounded-xl bg-[var(--paper)] border border-[var(--line)] text-sm text-[var(--ink)] shadow-lg">
-			Открытие модуля…
-		</div>
-	</div>
-);
-
-interface HonestPatientPickerProps {
-	readonly onClose: () => void;
-	readonly onSelectPatient: (patientId: string) => void;
+export interface ModalOrchestratorProps {
+	/** Optional explicit surface override for deterministic SSR/behavioral tests. */
+	readonly surfaceOverride?: OrchestratedModalSurface | null | undefined;
 }
 
-export const HonestStudioPatientPicker: React.FC<HonestPatientPickerProps> = ({
-	onClose,
-	onSelectPatient,
-}) => {
-	const patients = useAppStore((s) => s.dashboard?.patients ?? []);
-	return (
-		<ResponsiveModalSurface
-			open={true}
-			onClose={onClose}
-			title="Выберите пациента"
-			size="sm"
-			cancelLabel="Отмена"
-			primaryAction={{
-				label: "Открыть пациентов",
-				onClick: () => {
-					onClose();
-					if (typeof window !== "undefined") {
-						window.location.hash = "#patients";
-					}
-				},
-			}}
-			testId="orchestrator-patient-picker"
-		>
-			{patients.length === 0 ? (
-				<div className="py-6 flex flex-col items-center text-center gap-2.5">
-					<Users className="w-10 h-10 text-[var(--ink-muted)]" />
-					<p className="text-sm text-[var(--ink-muted)] m-0">
-						Выберите пациента в картотеке или расписании для работы с клинической студией.
-					</p>
-				</div>
-			) : (
-				<div className="space-y-2 max-h-64 overflow-y-auto">
-					{patients.slice(0, 8).map((p) => (
-						<DenteButton
-							key={p.id}
-							variant="secondary"
-							fullWidth
-							onClick={() => onSelectPatient(p.id)}
-							className="justify-between text-left"
-							rightIcon={<UserCheck className="w-4 h-4 shrink-0 text-[var(--primary)]" />}
-						>
-							<span className="truncate">{p.fullName}</span>
-						</DenteButton>
-					))}
-				</div>
-			)}
-		</ResponsiveModalSurface>
-	);
-};
-
-export const ModalOrchestrator: React.FC = () => {
+export const ModalOrchestrator: React.FC<ModalOrchestratorProps> = ({ surfaceOverride }) => {
 	const active = useModalOrchestratorStore((s) => s.active);
 	const backStackCount = useModalOrchestratorStore((s) => s.backStack.length);
 	const draftResetNonce = useModalOrchestratorStore((s) => s.draftResetNonce);
@@ -325,8 +79,11 @@ export const ModalOrchestrator: React.FC = () => {
 	const brandingClinicName = useDocumentBrandingStore((s) => s.clinicName);
 
 	const effectiveSurface = useMemo(
-		() => active ?? mapPrimaryModalToSurface(primaryModal),
-		[active, primaryModal],
+		() =>
+			surfaceOverride !== undefined
+				? surfaceOverride
+				: (active ?? mapPrimaryModalToSurface(primaryModal)),
+		[active, primaryModal, surfaceOverride],
 	);
 
 	const handleClose = useCallback(() => {
@@ -361,57 +118,42 @@ export const ModalOrchestrator: React.FC = () => {
 		);
 	}, [effectiveSurface, handleClose]);
 
-	const surfacePatientId =
-		effectiveSurface && "patientId" in effectiveSurface && typeof effectiveSurface.patientId === "string"
-			? effectiveSurface.patientId
-			: undefined;
-
-	const resolvedPatientId =
-		surfacePatientId ||
-		selectedPatientId ||
-		appActivePatientId ||
-		dashboard?.activeVisit?.patientId ||
-		undefined;
+	const metadata = useMemo(
+		() =>
+			effectiveSurface
+				? resolveOrchestratorMetadata({
+						effectiveSurface,
+						selectedPatientId,
+						appActivePatientId,
+						dashboard,
+						patientCoreFullName,
+						bridgedDoctorFullName: bridgedSession?.sessionAuth?.activeStaffUser?.fullName,
+						activeDoctorName,
+						brandingClinicName,
+						selectedImagingStudyId,
+						activeToothNumber,
+				  })
+				: null,
+		[
+			activeDoctorName,
+			activeToothNumber,
+			brandingClinicName,
+			bridgedSession?.sessionAuth?.activeStaffUser?.fullName,
+			dashboard,
+			effectiveSurface,
+			appActivePatientId,
+			patientCoreFullName,
+			selectedImagingStudyId,
+			selectedPatientId,
+		],
+	);
+	const resolvedPatientId = metadata?.resolvedPatientId;
 
 	useEffect(() => {
 		onPatientChanged(resolvedPatientId ?? null);
 	}, [onPatientChanged, resolvedPatientId]);
 
-	const resolvedPatient = useMemo(() => {
-		if (!resolvedPatientId) return undefined;
-		return dashboard?.patients?.find((p) => p.id === resolvedPatientId);
-	}, [dashboard?.patients, resolvedPatientId]);
-
-	const resolvedPatientName =
-		(effectiveSurface && "patientName" in effectiveSurface && typeof effectiveSurface.patientName === "string"
-			? effectiveSurface.patientName
-			: undefined) ||
-		resolvedPatient?.fullName ||
-		patientCoreFullName?.trim() ||
-		undefined;
-
-	const doctorName =
-		bridgedSession?.sessionAuth?.activeStaffUser?.fullName ||
-		activeDoctorName?.trim() ||
-		"Лечащий врач";
-	const clinicName =
-		dashboard?.clinicSettings?.profile?.clinicName ||
-		brandingClinicName ||
-		"Клиника ДЕНТЕ";
-	const allStudies = dashboard?.imagingStudies ?? [];
-
-	const exportStudy: ImagingStudy | undefined = useMemo(
-		() =>
-			resolveExportStudy({
-				allStudies,
-				selectedImagingStudyId,
-				resolvedPatientId,
-				activeToothNumber,
-			}),
-		[activeToothNumber, allStudies, resolvedPatientId, selectedImagingStudyId],
-	);
-
-	if (!effectiveSurface) return null;
+	if (!effectiveSurface || !metadata) return null;
 
 	const requiresPatient =
 		PATIENT_BOUND_STUDIOS.has(effectiveSurface.kind) ||
@@ -432,666 +174,36 @@ export const ModalOrchestrator: React.FC = () => {
 		);
 	}
 
-	const remountKey = `${effectiveSurface.kind}:${resolvedPatientId ?? "none"}:${draftResetNonce}`;
-	const loyaltyPayload =
-		primaryModal?.id === "loyalty" ? extractLoyaltyPayload(primaryModal.payload) : null;
-	const resolvedToothNum =
-		(effectiveSurface.kind === "tooth_context" ? effectiveSurface.toothNumber : undefined) ??
-		activeToothNumber ??
-		11;
-	const reactiveToothData: ToothData = visitToothRecord
-		? {
-				toothNumber: resolvedToothNum,
-				state: normalizeToothState(visitToothRecord.state),
-				surfaces: visitToothRecord.surfaces ?? [],
-		  }
-		: { toothNumber: resolvedToothNum, state: "Healthy", surfaces: [] };
-
-	const effectiveAppLogic = optionalAppLogic ?? bridgedSession?.appLogic ?? null;
+	const ctx = buildModalOrchestratorContext({
+		effectiveSurface,
+		resolvedPatientId,
+		resolvedPatient: metadata.resolvedPatient,
+		resolvedPatientName: metadata.resolvedPatientName,
+		doctorName: metadata.doctorName,
+		clinicName: metadata.clinicName,
+		activeToothNumber,
+		visitToothRecord,
+		exportStudy: metadata.exportStudy,
+		dashboard,
+		backStackCount,
+		loyaltyPayload:
+			primaryModal?.id === "loyalty" ? extractLoyaltyPayload(primaryModal.payload) : null,
+		bridgedSession,
+		draftResetNonce,
+		handleClose,
+		openSurface,
+	});
 
 	const modalBody = (
 		<Suspense fallback={<OverlayLoadingFallback />}>
-			{effectiveSurface.kind === "patient_card" && (
-				<PatientCardModal
-					key={remountKey}
-					isOpen={true}
-					onClose={handleClose}
-					isOverlayHosted={true}
-					patientId={resolvedPatientId ?? null}
-					patient={resolvedPatient ?? null}
-					mode={effectiveSurface.mode ?? "view"}
-					initialTab={normalizePatientCardTab(effectiveSurface.initialTab)}
-				/>
-			)}
-			{effectiveSurface.kind === "cashbox" && (
-				<CashRegisterStudioModal
-					key={`${remountKey}:${effectiveSurface.invoiceId ?? "noinv"}`}
-					isOpen={true}
-					onClose={handleClose}
-					mode={effectiveSurface.mode ?? "studio"}
-					initialTab={effectiveSurface.mode === "shift" ? "drawer" : "checkout"}
-					totalDueKopecks={effectiveSurface.amountKopecks}
-					patientId={resolvedPatientId}
-					patientName={resolvedPatientName}
-					invoiceId={effectiveSurface.invoiceId}
-					doctorFullName={effectiveSurface.doctorName ?? doctorName}
-					serviceTitle={effectiveSurface.serviceTitle}
-					onSuccess={handleClose}
-				/>
-			)}
-			{effectiveSurface.kind === "quick_booking" && (
-				<QuickBookingDrawer
-					key={remountKey}
-					isOpen={true}
-					onClose={handleClose}
-					initialSlot={{
-						startsAt: effectiveSurface.slotIso ?? new Date().toISOString(),
-						durationMinutes: 30,
-						...(effectiveSurface.chairId ? { chairId: effectiveSurface.chairId } : {}),
-						...(effectiveSurface.doctorId ? { doctorUserId: effectiveSurface.doctorId } : {}),
-						...(resolvedPatientId ? { patientId: resolvedPatientId } : {}),
-						...(resolvedPatientName ? { patientName: resolvedPatientName } : {}),
-						...(effectiveSurface.emergency ? { isCitoEmergency: true } : {}),
-					}}
-				/>
-			)}
-			{effectiveSurface.kind === "emr_record" && (
-				<MedicalRecordStudioModal
-					key={remountKey}
-					isOpen={true}
-					onClose={handleClose}
-					onBack={backStackCount > 0 ? handleClose : undefined}
-					backLabel={backStackCount > 0 ? "Назад" : undefined}
-					patientId={resolvedPatientId}
-					visitId={effectiveSurface.visitId}
-					initialTab={normalizeRecordTab(effectiveSurface.initialTab)}
-				/>
-			)}
-			{effectiveSurface.kind === "odontogram_fullscreen" && resolvedPatientId && (
-				<ResponsiveModalSurface
-					key={remountKey}
-					open={true}
-					onClose={handleClose}
-					title="Зубная формула"
-					subtitle={resolvedPatientName}
-					size="studio"
-					mobilePresentation="fullscreen-sheet"
-					testId="odontogram-fullscreen-studio"
-				>
-					<OdontogramModule
-						patientId={resolvedPatientId}
-						dentitionMode={effectiveSurface.dentitionMode}
-					/>
-				</ResponsiveModalSurface>
-			)}
-			{effectiveSurface.kind === "perio" && (
-				<PerioStudioModal
-					key={remountKey}
-					isOpen={true}
-					isModal={true}
-					onClose={handleClose}
-					patientId={resolvedPatientId}
-					patientName={resolvedPatientName ?? "Пациент приёма"}
-				/>
-			)}
-			{effectiveSurface.kind === "endo" && (
-				<EndodonticStudioModal
-					key={`${remountKey}:${effectiveSurface.toothFdi ?? activeToothNumber ?? 16}`}
-					isOpen={true}
-					onClose={handleClose}
-					toothNumber={effectiveSurface.toothFdi ?? activeToothNumber ?? 16}
-					patientId={resolvedPatientId}
-					patientName={resolvedPatientName}
-					doctorName={doctorName}
-					clinicName={clinicName}
-				/>
-			)}
-			{effectiveSurface.kind === "surgery" && (
-				<ChairsideSurgeryHubModal
-					key={`${remountKey}:${effectiveSurface.toothFdi ?? activeToothNumber ?? 46}`}
-					isOpen={true}
-					onClose={handleClose}
-					{...(resolvedPatientId ? { patientId: resolvedPatientId } : {})}
-					{...(resolvedPatientName ? { patientName: resolvedPatientName } : {})}
-					doctorName={doctorName}
-					initialTooth={effectiveSurface.toothFdi ?? activeToothNumber ?? 46}
-					initialScenario={effectiveSurface.scenario ?? "implant"}
-					initialTab={effectiveSurface.initialTab ?? "protocol"}
-				/>
-			)}
-			{effectiveSurface.kind === "orthopedics" && (
-				<ResponsiveModalSurface
-					key={remountKey}
-					open={true}
-					onClose={handleClose}
-					title="Ортопедия и зуботехническая лаборатория"
-					mobileTitle="Ортопедия и лаборатория"
-					subtitle={resolvedPatientName}
-					size="xl"
-					testId="orthopedics-studio-modal"
-				>
-					<OrthopedicsChairsidePanel
-						patientId={resolvedPatientId}
-						patientName={resolvedPatientName}
-						doctorName={doctorName}
-						activeToothFdi={effectiveSurface.toothFdi ?? activeToothNumber ?? 16}
-					/>
-				</ResponsiveModalSurface>
-			)}
-			{effectiveSurface.kind === "orthodontics" && (
-				<OrthodonticsStudioModal
-					key={remountKey}
-					isOpen={true}
-					onClose={handleClose}
-					patientId={resolvedPatientId}
-					patientName={resolvedPatientName}
-					doctorName={doctorName}
-				/>
-			)}
-			{effectiveSurface.kind === "hygiene" && (
-				<HygieneStudioModal
-					key={remountKey}
-					isOpen={true}
-					onClose={handleClose}
-					patientId={resolvedPatientId}
-					visitId={effectiveSurface.visitId}
-					patientName={resolvedPatientName}
-					doctorName={doctorName}
-				/>
-			)}
-			{effectiveSurface.kind === "pediatric" && effectiveSurface.mode === "diploma" && (
-				<PediatricBraveryDiplomaModal
-					key={remountKey}
-					isOpen={true}
-					onClose={handleClose}
-					patientId={resolvedPatientId}
-					patientName={resolvedPatientName}
-					doctorName={doctorName}
-					clinicName={clinicName}
-				/>
-			)}
-			{effectiveSurface.kind === "pediatric" && effectiveSurface.mode !== "diploma" && (
-				<PediatricMixedDentitionModal
-					key={remountKey}
-					isOpen={true}
-					onClose={handleClose}
-					patientId={resolvedPatientId}
-					patientName={resolvedPatientName}
-					doctorName={doctorName}
-					clinicName={clinicName}
-				/>
-			)}
-			{effectiveSurface.kind === "photo_protocol" && effectiveSurface.mode === "dsd" && (
-				<DsdAestheticStudioModal
-					key={remountKey}
-					isOpen={true}
-					onClose={handleClose}
-					patientId={resolvedPatientId}
-					patientName={resolvedPatientName}
-				/>
-			)}
-			{effectiveSurface.kind === "photo_protocol" && effectiveSurface.mode === "qr" && resolvedPatientId && (
-				<ChairsidePhotoQrBridgeModal
-					key={remountKey}
-					isOpen={true}
-					onClose={handleClose}
-					patientId={resolvedPatientId}
-					patientName={resolvedPatientName}
-				/>
-			)}
-			{effectiveSurface.kind === "photo_protocol" &&
-				effectiveSurface.mode !== "dsd" &&
-				(effectiveSurface.mode !== "qr" || !resolvedPatientId) && (
-					<ClinicalPhotoProtocolModal
-						key={remountKey}
-						isOpen={true}
-						onClose={handleClose}
-						patientId={resolvedPatientId}
-						patientName={resolvedPatientName}
-						doctorName={doctorName}
-						clinicName={clinicName}
-					/>
-				)}
-			{effectiveSurface.kind === "rvg_capture" && (
-				<DirectRvgCaptureModal
-					key={remountKey}
-					isOpen={true}
-					onClose={handleClose}
-					patientId={resolvedPatientId}
-					patientName={resolvedPatientName ?? "Пациент приёма"}
-					patientCardNumber={resolvedPatientId ? `ЭМК №${resolvedPatientId.slice(0, 8)}` : undefined}
-					doctorName={doctorName}
-					initialToothFdi={
-						effectiveSurface.toothFdi
-							? String(effectiveSurface.toothFdi)
-							: activeToothNumber
-								? String(activeToothNumber)
-								: undefined
-					}
-				/>
-			)}
-			{effectiveSurface.kind === "shift_close" && (
-				<CashShiftClosingModal
-					key={remountKey}
-					isOpen={true}
-					onClose={handleClose}
-					cashierFullName={doctorName}
-					clinicLegalName={clinicName}
-					onShiftClosed={handleClose}
-				/>
-			)}
-			{effectiveSurface.kind === "shift_studio" && (
-				<ShiftStudioModal
-					key={remountKey}
-					isOpen={true}
-					onClose={handleClose}
-					initialTab={effectiveSurface.mode === "journal" ? "journal" : "current"}
-				/>
-			)}
-			{effectiveSurface.kind === "doctor_mobile_shift" && (
-				<DoctorMobileShiftModal
-					key={remountKey}
-					isOpen={true}
-					onClose={handleClose}
-					initialDoctorId={effectiveSurface.doctorId || "doc-1"}
-					initialDoctorName={doctorName}
-					initialDoctorSpecialty="Терапевт-ортопед"
-					initialShiftDateIso={dashboard?.todayIso || new Date().toISOString().slice(0, 10)}
-					rawAppointments={dashboard?.appointments}
-					patients={dashboard?.patients}
-					chairs={dashboard?.clinicSettings?.chairs}
-				/>
-			)}
-			{effectiveSurface.kind === "copilot" && (
-				<CopilotStudioModal
-					key={remountKey}
-					isOpen={true}
-					onClose={handleClose}
-					patientId={resolvedPatientId ?? null}
-					patientName={resolvedPatientName ?? null}
-					activeTooth={activeToothNumber ?? null}
-					initialTab={effectiveSurface.initialTab}
-				/>
-			)}
-			{effectiveSurface.kind === "prescriptions" && (
-				<PrescriptionStudioModal
-					key={remountKey}
-					isOpen={true}
-					onClose={handleClose}
-					patient={
-						resolvedPatient
-							? {
-									id: resolvedPatient.id,
-									fullName: resolvedPatient.fullName,
-									...(resolvedPatient.birthDate ? { birthDate: resolvedPatient.birthDate } : {}),
-							  }
-							: null
-					}
-					patientName={resolvedPatientName}
-					doctorName={doctorName}
-					clinicName={clinicName}
-				/>
-			)}
-			{effectiveSurface.kind === "recalls" && (
-				<PatientRecallsHubModal
-					key={remountKey}
-					isOpen={true}
-					onClose={handleClose}
-					clinicName={clinicName}
-					onBookAppointment={(candidate) => {
-						openSurface(
-							{
-								kind: "quick_booking",
-								patientId: candidate.patientId,
-								...(candidate.attendingDoctorId ? { doctorId: candidate.attendingDoctorId } : {}),
-								...(candidate.dueDate ? { slotIso: `${candidate.dueDate}T10:00:00` } : {}),
-							},
-							{ pushBack: { kind: "recalls" } },
-						);
-					}}
-				/>
-			)}
-			{effectiveSurface.kind === "warranty" && (
-				<WarrantyPassportModal
-					key={remountKey}
-					isOpen={true}
-					onClose={handleClose}
-					clinicName={clinicName}
-					doctorName={doctorName}
-					patient={
-						resolvedPatient
-							? {
-									id: resolvedPatient.id,
-									fullName: resolvedPatient.fullName,
-									phone: resolvedPatient.phone,
-									birthDate: resolvedPatient.birthDate ?? undefined,
-							  }
-							: undefined
-					}
-				/>
-			)}
-			{effectiveSurface.kind === "consents" && (() => {
-				const isTaxDoc =
-					effectiveSurface.docId === "tax_deduction" ||
-					Boolean(effectiveSurface.docId?.startsWith("tax_deduction:"));
-				const taxTab =
-					isTaxDoc && effectiveSurface.docId?.includes(":")
-						? effectiveSurface.docId.split(":")[1]
-						: isTaxDoc
-							? "form"
-							: undefined;
-				return (
-					<DocumentsStudioModal
-						key={remountKey}
-						isOpen={true}
-						onClose={handleClose}
-						patient={resolvedPatient}
-						patientId={resolvedPatientId}
-						patientName={resolvedPatientName}
-						patientBirthDate={resolvedPatient?.birthDate ?? undefined}
-						initialTemplate={isTaxDoc ? "tax_deduction" : "informed_consent"}
-						initialTab={taxTab}
-						initialDocId={
-							isTaxDoc ? undefined : effectiveSurface.docId ? normalizeConsentDocId(effectiveSurface.docId) : "therapy"
-						}
-					/>
-				);
-			})()}
-			{effectiveSurface.kind === "ukep" && (
-				<UkepDocumentSigningModal
-					key={remountKey}
-					isOpen={true}
-					onClose={handleClose}
-					patientId={resolvedPatientId}
-					patientFullName={resolvedPatientName}
-					onPrintPaper={() => window.print()}
-				/>
-			)}
-			{effectiveSurface.kind === "dms" && (
-				<DmsStudioModal
-					key={remountKey}
-					isOpen={true}
-					onClose={handleClose}
-					patient={
-						resolvedPatient
-							? { id: resolvedPatient.id, fullName: resolvedPatient.fullName }
-							: undefined
-					}
-				/>
-			)}
-			{effectiveSurface.kind === "loyalty" && (
-				<LoyaltyStudioModal
-					key={remountKey}
-					isOpen={true}
-					onClose={handleClose}
-					clinicName={clinicName}
-					patientId={loyaltyPayload?.patientId ?? resolvedPatientId}
-					patientName={loyaltyPayload?.patientName ?? resolvedPatientName}
-					initialPointsBalance={loyaltyPayload?.initialPointsBalance ?? 0}
-					currentInvoiceAmountKop={loyaltyPayload?.currentInvoiceAmountKop ?? 0}
-					medicalCardNumber={loyaltyPayload?.medicalCardNumber ?? ""}
-				/>
-			)}
-			{effectiveSurface.kind === "sanpin" && (
-				<SterilizationBatchCycleModal
-					key={remountKey}
-					isOpen={true}
-					onClose={handleClose}
-					initialTab={effectiveSurface.initialTab}
-				/>
-			)}
-			{effectiveSurface.kind === "telephony" && (
-				<TelephonyStudioModal key={remountKey} isOpen={true} onClose={handleClose} />
-			)}
-			{effectiveSurface.kind === "knowledge_base" && (
-				<KnowledgeBaseHubModal
-					key={remountKey}
-					isOpen={true}
-					onClose={handleClose}
-					initialTab={normalizeClinicalGuideTab(effectiveSurface.initialTab)}
-				/>
-			)}
-			{effectiveSurface.kind === "waitlist_matches" && (
-				<ResponsiveModalSurface
-					key={remountKey}
-					open={true}
-					onClose={handleClose}
-					title="Лист ожидания и свободные окна"
-					size="xl"
-					testId="waitlist-matches-modal"
-				>
-					<WaitlistMatchesBlock />
-				</ResponsiveModalSurface>
-			)}
-			{effectiveSurface.kind === "tomorrow_reminders" && (
-				<TomorrowRemindersModal
-					key={remountKey}
-					dashboard={
-						dashboard ||
-						getCachedClinicDashboard() ||
-						createOfflineFallbackDashboard({ scale: "solo", hasDemoData: false })
-					}
-					isOpen={true}
-					onClose={handleClose}
-				/>
-			)}
-			{effectiveSurface.kind === "clinical_bundles" && (
-				<div className="fixed inset-0 z-[100] bg-[var(--paper)] text-[var(--ink)] overflow-y-auto">
-					<StandaloneClinicalBundlesHost onClose={handleClose} />
-				</div>
-			)}
-			{effectiveSurface.kind === "doctor_payroll" && (
-				<DoctorPayrollStudioModal
-					key={remountKey}
-					isOpen={true}
-					onClose={handleClose}
-					clinicName={clinicName}
-				/>
-			)}
-			{effectiveSurface.kind === "doctor_payroll_detail" && (() => {
-				const payrollDetail = buildDoctorPayrollDetailProps(effectiveSurface.detail);
-				return (
-					<DoctorPayrollStudioModal
-						key={`${remountKey}:${payrollDetail.initialDoctorId || "detail"}`}
-						isOpen={true}
-						onClose={handleClose}
-						clinicName={clinicName}
-						initialDoctorId={payrollDetail.initialDoctorId}
-						doctorsList={payrollDetail.doctorsList}
-						orders={payrollDetail.orders}
-					/>
-				);
-			})()}
-			{effectiveSurface.kind === "public_booking" && (
-				<ResponsiveModalSurface
-					key={remountKey}
-					open={true}
-					onClose={handleClose}
-					title="Онлайн-запись"
-					size="xl"
-					testId="public-booking-modal"
-				>
-					<PublicBookingWidget compact={false} />
-				</ResponsiveModalSurface>
-			)}
-			{effectiveSurface.kind === "demo_cases" && (
-				<DemoCaseViewerModal
-					key={remountKey}
-					isOpen={true}
-					activeRoleKey="surgeon"
-					onClose={handleClose}
-				/>
-			)}
-			{effectiveSurface.kind === "lab_order" && (
-				<DentalLabStudioModal
-					key={`${remountKey}:${effectiveSurface.payload?.orderId ?? "new"}`}
-					isOpen={true}
-					onClose={handleClose}
-					{...extractDentalLabModalProps(effectiveSurface.payload)}
-				/>
-			)}
-			{effectiveSurface.kind === "dicom_viewer" && (
-				<DicomViewerModal
-					key={`${remountKey}:${effectiveSurface.payload?.studyId ?? "viewer"}`}
-					isOpen={true}
-					onClose={handleClose}
-					{...(effectiveSurface.payload ?? {})}
-				/>
-			)}
-			{effectiveSurface.kind === "visiograph_comparison" && (
-				<RadiologyConsultationSplit
-					key={remountKey}
-					isOpen={true}
-					asModal={true}
-					onClose={handleClose}
-					patientName={resolvedPatientName}
-					activeToothFdi={
-						effectiveSurface.toothFdi
-							? String(effectiveSurface.toothFdi)
-							: activeToothNumber
-								? String(activeToothNumber)
-								: undefined
-					}
-				/>
-			)}
-			{effectiveSurface.kind === "imaging_export" && (
-				<ImagingExportModal
-					key={remountKey}
-					isOpen={true}
-					onClose={handleClose}
-					study={exportStudy}
-					patient={{
-						fullName: resolvedPatientName || "Пациент не выбран",
-						medicalCardNumber: "",
-					}}
-					doctorName={doctorName}
-					clinicName={clinicName}
-					patientId={resolvedPatientId}
-					toothCode={
-						effectiveSurface.toothFdi
-							? String(effectiveSurface.toothFdi)
-							: activeToothNumber
-								? String(activeToothNumber)
-								: undefined
-					}
-				/>
-			)}
-			{effectiveSurface.kind === "cbct_direct" && (
-				<CbctMprImplantStudioModal
-					key={`${remountKey}:${effectiveSurface.studyId ?? "cbct"}`}
-					isOpen={true}
-					onClose={handleClose}
-					patientName={resolvedPatientName}
-					patientId={resolvedPatientId}
-					autoLoadDemo={false}
-				/>
-			)}
-			{effectiveSurface.kind === "egisz_remd" && (
-				<EgiszRemdHubModal
-					key={remountKey}
-					isOpen={true}
-					onClose={handleClose}
-					initialDocType={normalizeEgiszDocType(effectiveSurface.initialDocType)}
-					initialTab={normalizeEgiszModalTab(effectiveSurface.initialTab)}
-				/>
-			)}
-			{effectiveSurface.kind === "egisz_certificates" && (
-				<EgiszCertificatesHubModal
-					key={remountKey}
-					isOpen={true}
-					initialSection={effectiveSurface.section ?? "queue"}
-					onClose={handleClose}
-				/>
-			)}
-			{(effectiveSurface.kind === "rapid_onboarding" ||
-				effectiveSurface.kind === "onboarding_wizard") && (
-				<ClinicLaunchWizard
-					key={remountKey}
-					open={true}
-					onClose={handleClose}
-					onFinished={() => {
-						// Success screen inside ClinicLaunchWizard handles navigation or user clicks close
-					}}
-				/>
-			)}
-			{effectiveSurface.kind === "role_welcome" && (
-				<RoleWelcomeSheet
-					key={remountKey}
-					open={true}
-					onClose={handleClose}
-					role={
-						effectiveSurface.role ??
-						bridgedSession?.sessionAuth?.activeStaffUser?.role ??
-						"doctor"
-					}
-					clinicMode={
-						effectiveSurface.clinicMode ??
-						bridgedSession?.appLogic?.dashboard?.clinicSettings?.profile?.mode
-					}
-					staffName={
-						effectiveSurface.staffName ??
-						bridgedSession?.sessionAuth?.activeStaffUser?.fullName
-					}
-				/>
-			)}
-			{effectiveSurface.kind === "emergency_rescue" && (
-				<EmergencyRescueModal key={remountKey} isOpen={true} onClose={handleClose} />
-			)}
-			{effectiveSurface.kind === "clinical_tasks" && (
-				<ResponsiveModalSurface
-					key={remountKey}
-					open={true}
-					onClose={handleClose}
-					title="Клинические задачи"
-					size="xl"
-					testId="clinical-tasks-modal"
-				>
-					<ClinicalTasksPanel
-						patientId={effectiveSurface.patientId ?? resolvedPatientId ?? null}
-						assignedDoctorId={bridgedSession?.sessionAuth?.activeStaffUser?.id ?? null}
-					/>
-				</ResponsiveModalSurface>
-			)}
-			{effectiveSurface.kind === "tooth_context" && (
-				<ToothContextDrawer
-					key={`${remountKey}:${resolvedToothNum}`}
-					isOpen={true}
-					onClose={handleClose}
-					toothNumber={resolvedToothNum}
-					toothData={reactiveToothData}
-				/>
-			)}
-			{effectiveSurface.kind === "ct_selector" && (
-				<CtSelectorModal
-					key={remountKey}
-					isOpen={true}
-					onClose={handleClose}
-					patientName={resolvedPatientName ?? "Пациент"}
-					cardNumber={
-						resolvedPatient && "cardNumber" in resolvedPatient && typeof resolvedPatient.cardNumber === "string"
-							? resolvedPatient.cardNumber
-							: ""
-					}
-				/>
-			)}
-			{effectiveSurface.kind === "doctor_wallet" && (
-				<DoctorWalletOverlayModal key={remountKey} isOpen={true} onClose={handleClose} />
-			)}
-			{effectiveSurface.kind === "treatment_plan_presenter" && (
-				<TreatmentPlanStudioModal
-					key={`${remountKey}:${effectiveSurface.planId ?? "tp"}`}
-					isOpen={true}
-					onClose={handleClose}
-					patientId={effectiveSurface.patientId ?? resolvedPatientId ?? null}
-					patientName={resolvedPatientName ?? null}
-					planId={effectiveSurface.planId ?? null}
-					doctorFullName={doctorName}
-					clinicName={clinicName}
-				/>
-			)}
+			{renderClinicalSurface(ctx) ??
+				renderImagingAndLabSurface(ctx) ??
+				renderFinanceAndScheduleSurface(ctx) ??
+				renderDocumentsAndSystemSurface(ctx)}
 		</Suspense>
 	);
 
+	const effectiveAppLogic = optionalAppLogic ?? bridgedSession?.appLogic ?? null;
 	if (effectiveAppLogic && !optionalAppLogic) {
 		return (
 			<AppLogicProvider value={effectiveAppLogic}>

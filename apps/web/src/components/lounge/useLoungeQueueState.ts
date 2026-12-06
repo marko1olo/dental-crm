@@ -3,7 +3,7 @@ import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import { isDemoShowcaseMode } from "../../utils/demoModeEngine.js";
 import { logger } from "../../utils/logger.js";
 import { playCallingChime } from "./loungeChimeAudio";
-import { formatDoctorDisplay, maskPatientName } from "./patientNameMasker";
+import { formatDoctorDisplay, maskPatientName, resolveCabinetMeta } from "./patientNameMasker";
 import { DEFAULT_LOUNGE_QUEUE, type WaitingLoungeQueueItem } from "./loungeTypes";
 
 function formatLocalDateYmd(date: Date, timeZone?: string | undefined): string {
@@ -191,6 +191,9 @@ export function useLoungeQueueState(initialItems?: readonly WaitingLoungeQueueIt
 					readonly chairId?: string | null | undefined;
 					readonly doctorUserId?: string | null | undefined;
 					readonly patientId?: string | null | undefined;
+					readonly ticketCode?: string | null | undefined;
+					readonly queueNumber?: string | number | null | undefined;
+					readonly visitNumber?: string | number | null | undefined;
 				}
 
 				const rawAppointments = data.appointments as LoungeDashboardAppointmentDto[];
@@ -217,13 +220,26 @@ export function useLoungeQueueState(initialItems?: readonly WaitingLoungeQueueIt
 					let status: WaitingLoungeQueueItem["status"] = "waiting";
 					if (a.status === "arrived") status = "calling";
 					else if (a.status === "in_treatment") status = "in_treatment";
+					const explicitTicket =
+						typeof a.ticketCode === "string" && a.ticketCode.trim()
+							? a.ticketCode.trim()
+							: a.queueNumber !== undefined && a.queueNumber !== null && String(a.queueNumber).trim()
+								? `А-${String(a.queueNumber).trim().padStart(2, "0")}`
+								: undefined;
+					const visitNum =
+						a.visitNumber !== undefined && a.visitNumber !== null && String(a.visitNumber).trim()
+							? String(a.visitNumber).trim()
+							: undefined;
 
+					const cabinet = resolveCabinetMeta(chairName, i);
 					return {
 						id: a.id,
-						cabinetNumber: `Кабинет №${i + 1}`,
-						cabinetName: chairName || "Терапевтический приём",
+						cabinetNumber: cabinet.cabinetNumber,
+						cabinetName: cabinet.cabinetName,
 						doctorName: formatDoctorDisplay(doc?.name),
 						doctorRole: formatDoctorRoleRu(doc?.role),
+						...(explicitTicket ? { ticketCode: explicitTicket } : {}),
+						...(visitNum ? { visitNumber: visitNum } : {}),
 						patientName: maskPatientName(ptName),
 						status,
 						scheduledTime: formatAppointmentLocalTime(a.startsAt, clinicTimezone),

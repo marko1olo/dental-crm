@@ -5,22 +5,24 @@
 export interface WaitingLoungeQueueItem {
 	id: string;
 	cabinetNumber: string;
-	cabinetName?: string;
+	cabinetName?: string | undefined;
 	doctorName: string;
-	doctorRole?: string;
-	patientName: string;
+	doctorRole?: string | undefined;
+	ticketCode?: string | undefined;
+	visitNumber?: string | number | undefined;
+	patientName?: string | undefined;
 	status: "calling" | "in_treatment" | "waiting";
-	scheduledTime?: string;
+	scheduledTime?: string | undefined;
 }
 
 export interface WaitingLoungeSignageProps {
-	readonly clinicName?: string;
-	readonly initialItems?: readonly WaitingLoungeQueueItem[];
-	readonly onExit?: () => void;
-	readonly onClose?: () => void;
+	readonly clinicName?: string | undefined;
+	readonly initialItems?: readonly WaitingLoungeQueueItem[] | undefined;
+	readonly onExit?: (() => void) | undefined;
+	readonly onClose?: (() => void) | undefined;
 }
 
-/** Реалистичные демонстрационные данные табло клиники (только для showcase) */
+/** Реалистичные демонстрационные данные табло клиники (только для showcase, 152-ФЗ) */
 export const DEFAULT_LOUNGE_QUEUE: WaitingLoungeQueueItem[] = [
 	{
 		id: "q-1",
@@ -28,7 +30,8 @@ export const DEFAULT_LOUNGE_QUEUE: WaitingLoungeQueueItem[] = [
 		cabinetName: "Терапия и эндодонтия",
 		doctorName: "Зубов А. В.",
 		doctorRole: "Врач-стоматолог-терапевт",
-		patientName: "Иванов И. О.",
+		ticketCode: "А-01",
+		patientName: "И*** И. О.",
 		status: "calling",
 		scheduledTime: "18:30",
 	},
@@ -38,7 +41,8 @@ export const DEFAULT_LOUNGE_QUEUE: WaitingLoungeQueueItem[] = [
 		cabinetName: "Хирургия и имплантация",
 		doctorName: "Смирнова О. В.",
 		doctorRole: "Стоматолог-хирург",
-		patientName: "Петрова Е. С.",
+		ticketCode: "А-02",
+		patientName: "П*** Е. С.",
 		status: "in_treatment",
 		scheduledTime: "18:15",
 	},
@@ -48,7 +52,8 @@ export const DEFAULT_LOUNGE_QUEUE: WaitingLoungeQueueItem[] = [
 		cabinetName: "Ортодонтия и гнатология",
 		doctorName: "Соколов М. Д.",
 		doctorRole: "Врач-ортодонт",
-		patientName: "Кузнецов А. М.",
+		ticketCode: "А-03",
+		patientName: "К*** А. М.",
 		status: "waiting",
 		scheduledTime: "18:45",
 	},
@@ -58,7 +63,8 @@ export const DEFAULT_LOUNGE_QUEUE: WaitingLoungeQueueItem[] = [
 		cabinetName: "Детский приём и гигиена",
 		doctorName: "Васильева Н. И.",
 		doctorRole: "Детский стоматолог",
-		patientName: "Морозова Т. П.",
+		ticketCode: "А-04",
+		patientName: "М*** Т. П.",
 		status: "waiting",
 		scheduledTime: "19:00",
 	},

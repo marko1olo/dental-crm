@@ -1,4 +1,5 @@
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useRef } from "react";
+import { createPortal } from "react-dom";
 import type { LucideIcon } from "lucide-react";
 import {
 	BarChart3,
@@ -177,6 +178,8 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
 	allowedViews,
 }) => {
 	const [isMoreOpen, setIsMoreOpen] = useState(false);
+	const touchStartYRef = useRef<number | null>(null);
+	const touchDeltaYRef = useRef(0);
 
 	// Блокировка скролла фона при открытом Bottom Sheet
 	useEffect(() => {
@@ -202,7 +205,10 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
 		return () => window.removeEventListener("keydown", handleKeyDown);
 	}, [isMoreOpen]);
 
-	const isPrimaryTabActive = PRIMARY_TABS.some((tab) => tab.id === currentView);
+	const visiblePrimaryTabs = allowedViews
+		? PRIMARY_TABS.filter((tab) => allowedViews.includes(tab.id))
+		: PRIMARY_TABS;
+	const isPrimaryTabActive = visiblePrimaryTabs.some((tab) => tab.id === currentView);
 	const isMoreTabActive = !isPrimaryTabActive;
 
 	const handleTabClick = useCallback(
@@ -223,15 +229,141 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
 		setIsMoreOpen(false);
 	}, []);
 
+	const handleSheetTouchStart = useCallback((e: React.TouchEvent<HTMLDivElement>) => {
+		touchStartYRef.current = e.touches[0]?.clientY ?? null;
+		touchDeltaYRef.current = 0;
+	}, []);
+
+	const handleSheetTouchMove = useCallback((e: React.TouchEvent<HTMLDivElement>) => {
+		if (touchStartYRef.current === null) return;
+		const y = e.touches[0]?.clientY ?? 0;
+		touchDeltaYRef.current = Math.max(0, y - touchStartYRef.current);
+	}, []);
+
+	const handleSheetTouchEnd = useCallback(() => {
+		if (touchDeltaYRef.current > 72) {
+			triggerHaptic("light");
+			setIsMoreOpen(false);
+		}
+		touchStartYRef.current = null;
+		touchDeltaYRef.current = 0;
+	}, []);
+
+	const moreDrawerNode = isMoreOpen ? (
+		<div
+			className="ios-bottom-sheet-backdrop"
+			onClick={closeMoreDrawer}
+			role="presentation"
+		>
+			<div
+				className="ios-bottom-sheet-surface"
+				role="dialog"
+				aria-modal="true"
+				aria-label="Все разделы клиники"
+				data-testid="mobile-more-sheet"
+				data-dente-modal-surface="true"
+				onClick={(e) => e.stopPropagation()}
+			>
+				{/* Tactile Drag Handle */}
+				<div
+					className="ios-bottom-sheet-handle-wrap"
+					onClick={closeMoreDrawer}
+					onTouchStart={handleSheetTouchStart}
+					onTouchMove={handleSheetTouchMove}
+					onTouchEnd={handleSheetTouchEnd}
+					aria-hidden="true"
+				>
+					<div className="ios-bottom-sheet-handle" />
+				</div>
+
+				{/* Sheet Header */}
+				<div className="ios-bottom-sheet-header">
+					<h2 className="ios-bottom-sheet-title">Все разделы</h2>
+					<button
+						type="button"
+						className="ios-bottom-sheet-close-btn"
+						onClick={closeMoreDrawer}
+						aria-label="Закрыть шторку"
+					>
+						<X size={18} aria-hidden="true" />
+					</button>
+				</div>
+
+				{/* Sheet Content: Apple Grouped Lists */}
+				<div className="ios-bottom-sheet-body">
+					{DRAWER_SECTIONS.map((section) => {
+						const filteredItems = section.items.filter(
+							(item) => !allowedViews || allowedViews.includes(item.id),
+						);
+						if (filteredItems.length === 0) return null;
+
+						return (
+							<div key={section.title} className="ios-grouped-section">
+								<div className="ios-grouped-section-title">
+									{section.title}
+								</div>
+								<div className="ios-grouped-card">
+									{filteredItems.map((item) => {
+										const isActive = currentView === item.id;
+										const ItemIcon = item.icon;
+										return (
+											<button
+												key={item.id}
+												type="button"
+												className={`ios-grouped-row ${
+													isActive ? "active" : ""
+												}`}
+												onClick={() => handleTabClick(item.id)}
+												onPointerEnter={() =>
+													onViewIntent?.(item.id, "hover")
+												}
+											>
+												<div className="ios-row-left">
+													<div
+														className="ios-row-icon-badge"
+														style={{
+															background: item.badgeBg,
+															color: item.iconColor,
+														}}
+													>
+														<ItemIcon size={18} aria-hidden="true" />
+													</div>
+													<div className="ios-row-texts">
+														<span className="ios-row-title">
+															{viewLabels[item.id] || item.label}
+														</span>
+														<span className="ios-row-subtitle">
+															{item.subtitle}
+														</span>
+													</div>
+												</div>
+												<ChevronRight
+													size={16}
+													className="ios-row-chevron"
+													aria-hidden="true"
+												/>
+											</button>
+										);
+									})}
+								</div>
+							</div>
+						);
+					})}
+				</div>
+			</div>
+		</div>
+	) : null;
+
 	return (
 		<>
 			{/* NATIVE IOS BOTTOM TAB BAR */}
 			<nav
 				className="dnt-bottom-nav mobile-tab-bar"
+				data-testid="mobile-tab-bar"
 				aria-label="Мобильная навигация"
 				role="navigation"
 			>
-				{PRIMARY_TABS.map((tab) => {
+				{visiblePrimaryTabs.map((tab) => {
 					const isActive = currentView === tab.id;
 					const Icon = tab.icon;
 					return (
@@ -272,105 +404,10 @@ export const MobileTabBar: React.FC<MobileTabBarProps> = ({
 			</nav>
 
 			{/* NATIVE APPLE IOS BOTTOM SHEET DRAWER */}
-			{isMoreOpen && (
-				<div
-					className="ios-bottom-sheet-backdrop"
-					onClick={closeMoreDrawer}
-					role="presentation"
-				>
-					<div
-						className="ios-bottom-sheet-surface"
-						role="dialog"
-						aria-modal="true"
-						aria-label="Все разделы клиники"
-						onClick={(e) => e.stopPropagation()}
-					>
-						{/* Tactile Drag Handle */}
-						<div
-							className="ios-bottom-sheet-handle-wrap"
-							onClick={closeMoreDrawer}
-							aria-hidden="true"
-						>
-							<div className="ios-bottom-sheet-handle" />
-						</div>
-
-						{/* Sheet Header */}
-						<div className="ios-bottom-sheet-header">
-							<h2 className="ios-bottom-sheet-title">Все разделы</h2>
-							<button
-								type="button"
-								className="ios-bottom-sheet-close-btn"
-								onClick={closeMoreDrawer}
-								aria-label="Закрыть шторку"
-							>
-								<X size={18} aria-hidden="true" />
-							</button>
-						</div>
-
-						{/* Sheet Content: Apple Grouped Lists */}
-						<div className="ios-bottom-sheet-body">
-							{DRAWER_SECTIONS.map((section) => {
-								const filteredItems = section.items.filter(
-									(item) => !allowedViews || allowedViews.includes(item.id),
-								);
-								if (filteredItems.length === 0) return null;
-
-								return (
-									<div key={section.title} className="ios-grouped-section">
-										<div className="ios-grouped-section-title">
-											{section.title}
-										</div>
-										<div className="ios-grouped-card">
-											{filteredItems.map((item) => {
-												const isActive = currentView === item.id;
-												const ItemIcon = item.icon;
-												return (
-													<button
-														key={item.id}
-														type="button"
-														className={`ios-grouped-row ${
-															isActive ? "active" : ""
-														}`}
-														onClick={() => handleTabClick(item.id)}
-														onPointerEnter={() =>
-															onViewIntent?.(item.id, "hover")
-														}
-													>
-														<div className="ios-row-left">
-															<div
-																className="ios-row-icon-badge"
-																style={{
-																	background: item.badgeBg,
-																	color: item.iconColor,
-																}}
-															>
-																<ItemIcon size={18} aria-hidden="true" />
-															</div>
-															<div className="ios-row-texts">
-																<span className="ios-row-title">
-																	{viewLabels[item.id] || item.label}
-																</span>
-																<span className="ios-row-subtitle">
-																	{item.subtitle}
-																</span>
-															</div>
-														</div>
-														<ChevronRight
-															size={16}
-															className="ios-row-chevron"
-															aria-hidden="true"
-														/>
-													</button>
-												);
-											})}
-										</div>
-									</div>
-								);
-							})}
-						</div>
-					</div>
-				</div>
-			)}
+			{moreDrawerNode &&
+				(typeof document !== "undefined"
+					? createPortal(moreDrawerNode, document.body)
+					: moreDrawerNode)}
 		</>
 	);
 };

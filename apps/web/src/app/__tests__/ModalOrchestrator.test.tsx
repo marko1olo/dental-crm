@@ -184,4 +184,44 @@ describe("ModalOrchestrator & clinicEventBus Behavioral Suite (Wave F1-B)", () =
 		assert.ok(pickerHtml.includes("Отмена"));
 		assert.equal(/<button[^>]*\sdisabled(?=[\s>=])/i.test(pickerHtml), false);
 	});
+
+	it("6. Dispatches decomposed domain renderers cleanly across clinical, imaging, finance, and documents surfaces", () => {
+		const store = useModalOrchestratorStore.getState();
+
+		// Patient-bound clinical studio without patient renders HonestStudioPatientPicker
+		store.open({ kind: "perio" });
+		const pickerFallbackHtml = renderToStaticMarkup(
+			<ModalOrchestrator surfaceOverride={useModalOrchestratorStore.getState().active} />,
+		);
+		assert.ok(pickerFallbackHtml.includes('data-testid="orchestrator-patient-picker"'));
+		assert.ok(pickerFallbackHtml.includes("Выберите пациента"));
+
+		// With bound patient, renders lazy Suspense fallback cleanly
+		store.open({ kind: "emr_record", patientId: "pat-42" }, { patientId: "pat-42" });
+		const clinicalHtml = renderToStaticMarkup(
+			<ModalOrchestrator surfaceOverride={useModalOrchestratorStore.getState().active} />,
+		);
+		assert.ok(clinicalHtml.includes("Открытие модуля"));
+
+		// Imaging / Lab domain
+		store.open({ kind: "cbct_direct", patientId: "pat-42" });
+		const imagingHtml = renderToStaticMarkup(
+			<ModalOrchestrator surfaceOverride={useModalOrchestratorStore.getState().active} />,
+		);
+		assert.ok(imagingHtml.includes("Открытие модуля"));
+
+		// Finance / Schedule domain
+		store.open({ kind: "cashbox", mode: "studio", amountKopecks: 450000 });
+		const financeHtml = renderToStaticMarkup(
+			<ModalOrchestrator surfaceOverride={useModalOrchestratorStore.getState().active} />,
+		);
+		assert.ok(financeHtml.includes("Открытие модуля"));
+
+		// Documents / System domain
+		store.open({ kind: "consents", patientId: "pat-42", docId: "tax_deduction" });
+		const docsHtml = renderToStaticMarkup(
+			<ModalOrchestrator surfaceOverride={useModalOrchestratorStore.getState().active} />,
+		);
+		assert.ok(docsHtml.includes("Открытие модуля"));
+	});
 });

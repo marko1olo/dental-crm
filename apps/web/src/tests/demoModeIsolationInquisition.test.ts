@@ -146,12 +146,13 @@ describe("Production Zero-Mock & Demo Mode Quarantine Inquisitor (8c, 8f, 8y)", 
 			html.includes("В данный момент приём завершён или ожидающих пациентов нет"),
 			"Displays honest empty queue notification",
 		);
-		// Никаких фейковых Ивановых и Петровых на табло!
-		assert.ok(!html.includes("Иванов И."), "No fake Ivanov on TV in production");
-		assert.ok(!html.includes("Петрова Е."), "No fake Petrova on TV in production");
+		// Никаких фейковых талонов/ФИО на табло в продакшене!
+		assert.ok(!html.includes("А-01"), "No fake demo ticket on TV in production");
+		assert.ok(!html.includes("Иванов"), "No fake Ivanov on TV in production");
+		assert.ok(!html.includes("Петрова"), "No fake Petrova on TV in production");
 	});
 
-	it("LOUNGE SIGNAGE: verifies WaitingLoungeSignage renders showcase queue in demo mode", () => {
+	it("LOUNGE SIGNAGE: verifies WaitingLoungeSignage renders masked showcase queue in demo mode without full FIO", () => {
 		setRuntimeDemoMode(true);
 
 		const html = renderToStaticMarkup(
@@ -161,8 +162,10 @@ describe("Production Zero-Mock & Demo Mode Quarantine Inquisitor (8c, 8f, 8y)", 
 		);
 
 		assert.ok(!html.includes('data-testid="lounge-empty-queue"'), "Does not render empty queue in demo mode");
-		assert.ok(html.includes("Иванов И."), "Showcase queue rendered in demo mode");
-		assert.ok(html.includes("Петрова Е."), "Showcase queue rendered in demo mode");
+		assert.ok(html.includes("А-01"), "Showcase ticket rendered in demo mode");
+		assert.ok(html.includes("А-02"), "Showcase ticket rendered in demo mode");
+		assert.ok(!html.includes("Иванов"), "152-FZ: full patient surname must never leak even in demo mode");
+		assert.ok(!html.includes("Петрова"), "152-FZ: full patient surname must never leak even in demo mode");
 
 		setRuntimeDemoMode(null);
 	});

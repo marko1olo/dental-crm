@@ -54,8 +54,51 @@ test("активный вызов пациента к кабинету ренд�
 	assert.equal(html.includes("lounge-signage-root"), true);
 	assert.equal(html.includes("lounge-glass-card"), true);
 	assert.equal(html.includes("lounge-cabinet-item--calling"), true);
-	assert.equal(html.includes(callingItem.patientName), true);
+	assert.equal(html.includes(callingItem.ticketCode ?? "А-01"), true);
 	assert.equal(html.includes('data-testid="lounge-empty-queue"'), false);
+});
+
+test("152-ФЗ: BillboardCabinetRow и WaitingLoungeSignage никогда не выводят полное ФИО пациента на публичное табло", () => {
+	const htmlWithRawFio = renderToStaticMarkup(
+		React.createElement(WaitingLoungeSignage, {
+			clinicName: "Клиника",
+			initialItems: [
+				{
+					id: "raw-1",
+					cabinetNumber: "Кабинет №1",
+					doctorName: "Зубов А. В.",
+					patientName: "Константинопольский Александр Сергеевич",
+					status: "calling",
+				},
+				{
+					id: "ticket-2",
+					cabinetNumber: "Кабинет №2",
+					doctorName: "Смирнова О. В.",
+					ticketCode: "В-07",
+					patientName: "Сидорова Мария Ивановна",
+					status: "waiting",
+				},
+				{
+					id: "visit-3",
+					cabinetNumber: "Кабинет №3",
+					doctorName: "Соколов М. Д.",
+					visitNumber: "482",
+					patientName: "Николаев Пётр Ильич",
+					status: "in_treatment",
+				},
+			],
+		}),
+	);
+
+	assert.equal(htmlWithRawFio.includes("Константинопольский"), false);
+	assert.equal(htmlWithRawFio.includes("Александр"), false);
+	assert.equal(htmlWithRawFio.includes("Сергеевич"), false);
+	assert.equal(htmlWithRawFio.includes("Сидорова"), false);
+	assert.equal(htmlWithRawFio.includes("Николаев"), false);
+
+	assert.equal(htmlWithRawFio.includes("К*** А. С."), true);
+	assert.equal(htmlWithRawFio.includes("В-07"), true);
+	assert.equal(htmlWithRawFio.includes("№482"), true);
 });
 
 test("в настройках реквизитов клиники рендерится ссылка на табло зоны ожидания", () => {

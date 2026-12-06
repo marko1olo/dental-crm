@@ -1,0 +1,121 @@
+{
+  "generatedAt": "2026-12-06T01:30:29.482Z",
+  "frames": [
+    {
+      "frame": "mobile-patients__mob-light",
+      "pngPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\f7-mobile-bar-lounge\\mobile-patients__mob-light.png",
+      "geom": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "wsBottom": 788,
+        "navTop": 788,
+        "disjoint": true
+      },
+      "passed": true,
+      "blockers": [],
+      "warnings": []
+    },
+    {
+      "frame": "mobile-more-sheet__mob-light",
+      "pngPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\f7-mobile-bar-lounge\\mobile-more-sheet__mob-light.png",
+      "modalOccludedByNav": [],
+      "passed": true,
+      "blockers": [],
+      "warnings": []
+    },
+    {
+      "frame": "mobile-patients__mob-dark",
+      "pngPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\f7-mobile-bar-lounge\\mobile-patients__mob-dark.png",
+      "geom": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "wsBottom": 788,
+        "navTop": 788,
+        "disjoint": true
+      },
+      "passed": true,
+      "blockers": [],
+      "warnings": []
+    },
+    {
+      "frame": "mobile-settings-clinic__mob-light",
+      "pngPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\f7-mobile-bar-lounge\\mobile-settings-clinic__mob-light.png",
+      "geom": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "wsBottom": 788,
+        "navTop": 788,
+        "disjoint": true
+      },
+      "passed": true,
+      "blockers": [],
+      "warnings": []
+    },
+    {
+      "frame": "mobile-settings-clinic__mob-dark",
+      "pngPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\f7-mobile-bar-lounge\\mobile-settings-clinic__mob-dark.png",
+      "geom": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "wsBottom": 788,
+        "navTop": 788,
+        "disjoint": true
+      },
+      "passed": true,
+      "blockers": [],
+      "warnings": []
+    },
+    {
+      "frame": "lounge-board__desk-light",
+      "pngPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\f7-mobile-bar-lounge\\lounge-board__desk-light.png",
+      "piiAudit": {
+        "hasRawVoronova": false,
+        "hasRawSokolov": false,
+        "hasMaskedInitial": true,
+        "rowCount": 2
+      },
+      "passed": true,
+      "blockers": [],
+      "warnings": []
+    },
+    {
+      "frame": "lounge-board__desk-dark",
+      "pngPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\f7-mobile-bar-lounge\\lounge-board__desk-dark.png",
+      "piiAudit": {
+        "hasRawVoronova": false,
+        "hasRawSokolov": false,
+        "hasMaskedInitial": true,
+        "rowCount": 2
+      },
+      "passed": true,
+      "blockers": [],
+      "warnings": []
+    },
+    {
+      "frame": "lounge-board__mob-light",
+      "pngPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\f7-mobile-bar-lounge\\lounge-board__mob-light.png",
+      "piiAudit": {
+        "hasRawVoronova": false,
+        "hasRawSokolov": false,
+        "hasMaskedInitial": true,
+        "rowCount": 2
+      },
+      "passed": true,
+      "blockers": [],
+      "warnings": []
+    },
+    {
+      "frame": "lounge-board__mob-dark",
+      "pngPath": "C:\\Clinic_MVP\\dental-crm\\docs\\proofs\\f7-mobile-bar-lounge\\lounge-board__mob-dark.png",
+      "piiAudit": {
+        "hasRawVoronova": false,
+        "hasRawSokolov": false,
+        "hasMaskedInitial": true,
+        "rowCount": 2
+      },
+      "passed": true,
+      "blockers": [],
+      "warnings": []
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import React from "react";
 import { ArrowRight } from "lucide-react";
 import type { WaitingLoungeQueueItem } from "./loungeTypes";
+import { resolveBillboardPatientDisplay } from "./patientNameMasker";
 import { BillboardStatusSelector } from "./BillboardStatusSelector";
 import "./loungeCabinetRow.css";
 
@@ -10,6 +11,11 @@ export interface BillboardCabinetRowProps {
 
 export const BillboardCabinetRow: React.FC<BillboardCabinetRowProps> = ({ item }) => {
 	const isCalling = item.status === "calling";
+	const patientDisplay = resolveBillboardPatientDisplay({
+		ticketCode: item.ticketCode,
+		visitNumber: item.visitNumber,
+		patientName: item.patientName,
+	});
 
 	return (
 		<div
@@ -35,8 +41,10 @@ export const BillboardCabinetRow: React.FC<BillboardCabinetRowProps> = ({ item }
 			</div>
 
 			<div className="lounge-patient-meta">
-				<span className="lounge-patient-label">Пациент</span>
-				<span className="lounge-patient-name">{item.patientName}</span>
+				<span className="lounge-patient-label">{patientDisplay.label}</span>
+				<span className="lounge-patient-name" data-testid={`lounge-ticket-${item.id}`}>
+					{patientDisplay.value}
+				</span>
 			</div>
 
 			<div className="lounge-status-wrap">

@@ -1,23 +1,56 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { formatDoctorDisplay, maskPatientName } from "../patientNameMasker";
+import {
+	formatDoctorDisplay,
+	maskPatientName,
+	resolveBillboardPatientDisplay,
+	resolveCabinetMeta,
+} from "../patientNameMasker";
 import { playCallingChime } from "../loungeChimeAudio";
 
 describe("Lounge Signage Modules & 152-FZ Privacy", () => {
-	it("masks patient full names reliably under 152-FZ to prevent disclosure", () => {
-		// Полное ФИО -> Фамилия И. О.
-		assert.equal(maskPatientName("Иванов Иван Иванович"), "Иванов И. И.");
-		assert.equal(maskPatientName("Петрова Светлана Николаевна"), "Петрова С. Н.");
-		// Фамилия и имя -> Фамилия И.
-		assert.equal(maskPatientName("Сидоров Алексей"), "Сидоров А.");
+	it("masks patient full names reliably under 152-FZ to prevent surname/name disclosure", () => {
+		// Полное ФИО -> Б*** И. О.
+		assert.equal(maskPatientName("Иванов Иван Иванович"), "И*** И. И.");
+		assert.equal(maskPatientName("Петрова Светлана Николаевна"), "П*** С. Н.");
+		// Фамилия и имя -> Б*** И.
+		assert.equal(maskPatientName("Сидоров Алексей"), "С*** А.");
 		// Одно имя или фамилия
-		assert.equal(maskPatientName("Анна"), "Анна");
+		assert.equal(maskPatientName("Анна"), "А***");
 		// Двойная фамилия
-		assert.equal(maskPatientName("Мамин-Сибиряк Дмитрий Наркисович"), "Мамин-Сибиряк Д. Н.");
+		assert.equal(maskPatientName("Мамин-Сибиряк Дмитрий Наркисович"), "М*** Д. Н.");
+		// Идемпотентность для уже замаскированного значения
+		assert.equal(maskPatientName("И*** А. П."), "И*** А. П.");
 		// Пустые / некорректные значения
 		assert.equal(maskPatientName(""), "Пациент");
 		assert.equal(maskPatientName(null), "Пациент");
 		assert.equal(maskPatientName(undefined), "Пациент");
+	});
+
+	it("prioritizes ticketCode -> visitNumber -> masked initials in resolveBillboardPatientDisplay", () => {
+		assert.deepEqual(
+			resolveBillboardPatientDisplay({
+				ticketCode: "Т-14",
+				visitNumber: "482",
+				patientName: "Иванов Александр Петрович",
+			}),
+			{ label: "Талон", value: "Т-14" },
+		);
+
+		assert.deepEqual(
+			resolveBillboardPatientDisplay({
+				visitNumber: 482,
+				patientName: "Иванов Александр Петрович",
+			}),
+			{ label: "Визит", value: "№482" },
+		);
+
+		assert.deepEqual(
+			resolveBillboardPatientDisplay({
+				patientName: "Иванов Александр Петрович",
+			}),
+			{ label: "Очередь", value: "И*** А. П." },
+		);
 	});
 
 	it("formats doctor names in compact clinical format", () => {
@@ -26,6 +59,21 @@ describe("Lounge Signage Modules & 152-FZ Privacy", () => {
 		assert.equal(formatDoctorDisplay("Кузнецов"), "Кузнецов");
 		assert.equal(formatDoctorDisplay(""), "Дежурный врач");
 		assert.equal(formatDoctorDisplay(null), "Дежурный врач");
+	});
+
+	it("parses chairName into consistent cabinetNumber and specialty without contradicting row index", () => {
+		assert.deepEqual(resolveCabinetMeta("Кабинет 1 (Терапия)", 1), {
+			cabinetNumber: "Кабинет 1",
+			cabinetName: "Терапия",
+		});
+		assert.deepEqual(resolveCabinetMeta("Хирургия", 0), {
+			cabinetNumber: "Хирургия",
+			cabinetName: "Стоматологический приём",
+		});
+		assert.deepEqual(resolveCabinetMeta(undefined, 2), {
+			cabinetNumber: "Кабинет №3",
+			cabinetName: "Терапевтический приём",
+		});
 	});
 
 	it("executes playCallingChime safely in SSR and synthesizes D5->A5 chime when AudioContext is present", () => {
