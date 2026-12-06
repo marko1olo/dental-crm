@@ -59,7 +59,9 @@ export async function extractZipArchive(
 					}
 					const fileData = unzipped[filename];
 					if (fileData && isDicomEntry(filename, fileData)) {
-						const file = new File([fileData.buffer as ArrayBuffer], filename);
+						const safeBytes = new Uint8Array(fileData.byteLength);
+						safeBytes.set(fileData);
+						const file = new File([safeBytes], filename);
 						const imageId = loader.wadouri.fileManager.add(file);
 						results.push({ imageId, file });
 					}

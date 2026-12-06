@@ -7,8 +7,9 @@ import { openDicomOfflineDb } from "./dbConnection";
 import {
 	DICOM_STUDIES_STORE_NAME,
 	DICOM_SLICES_STORE_NAME,
+	isLocalDicomSliceRecord,
+	isLocalDicomStudyRecord,
 	type LocalDicomStudyRecord,
-	type LocalDicomSliceRecord,
 } from "./types";
 
 export async function getLocalDicomStudy(studyInstanceUid: string): Promise<LocalDicomStudyRecord | null> {
@@ -20,7 +21,7 @@ export async function getLocalDicomStudy(studyInstanceUid: string): Promise<Loca
 			const tx = db.transaction(DICOM_STUDIES_STORE_NAME, "readonly");
 			const store = tx.objectStore(DICOM_STUDIES_STORE_NAME);
 			const req = store.get(studyInstanceUid);
-			req.onsuccess = () => resolve((req.result as LocalDicomStudyRecord) || null);
+			req.onsuccess = () => resolve(isLocalDicomStudyRecord(req.result) ? req.result : null);
 			req.onerror = () => reject(req.error ?? new Error("Ошибка чтения исследования"));
 		});
 	} catch (err) {
@@ -43,7 +44,8 @@ export async function getLocalDicomSlices(
 			const req = index.getAll(studyInstanceUid);
 
 			req.onsuccess = () => {
-				const records = (req.result as LocalDicomSliceRecord[]) || [];
+				const rawList = Array.isArray(req.result) ? req.result : [];
+				const records = rawList.filter(isLocalDicomSliceRecord);
 				records.sort((a, b) => a.sliceIndex - b.sliceIndex);
 				resolve(
 					records.map((r) => ({
@@ -71,7 +73,10 @@ export async function listLocalDicomStudies(patientId?: string): Promise<LocalDi
 			const tx = db.transaction(DICOM_STUDIES_STORE_NAME, "readonly");
 			const store = tx.objectStore(DICOM_STUDIES_STORE_NAME);
 			const req = patientId ? store.index("patientId").getAll(patientId) : store.getAll();
-			req.onsuccess = () => resolve((req.result as LocalDicomStudyRecord[]) || []);
+			req.onsuccess = () => {
+				const rawList = Array.isArray(req.result) ? req.result : [];
+				resolve(rawList.filter(isLocalDicomStudyRecord));
+			};
 			req.onerror = () => reject(req.error);
 		});
 	} catch (err) {

@@ -69,9 +69,9 @@ export const Tooth45CariesOverlay: React.FC<Tooth45CariesOverlayProps> = ({
 			)}
 
 			{/* Class II Proximal Lesions (M, D, MO, DO, MOD) */}
-			{Boolean(cariesType?.startsWith("class2")) && (
+			{cariesType && cariesType.startsWith("class2") && (
 				<Tooth45CariesClass2
-					cariesType={cariesType as CariesType}
+					cariesType={cariesType}
 					cariesDepth={cariesDepth}
 					lesionFill={lesionFill}
 					necroticFill={necroticFill}

@@ -1,7 +1,6 @@
 import { useState, useMemo } from "react";
 import {
 	mergeToothSurfaceStates,
-	type ToothSurfaceKey,
 	type ToothSurfaceStateMap,
 } from "@dental/shared";
 import type { ToothData, ToothState } from "../../odontogram/ToothChart";
@@ -56,7 +55,7 @@ export function useToothSurfacesState({ toothData, onUpdateTooth }: UseToothSurf
 		);
 		const isFilled =
 			toothData?.state === "Filled" ||
-			(toothData?.state as string) === "Filled + Caries" ||
+			toothData?.state === "Defective_Restoration" ||
 			hasFillingProp;
 
 		if (isFilled) {
@@ -65,7 +64,7 @@ export function useToothSurfacesState({ toothData, onUpdateTooth }: UseToothSurf
 					? clinicalData.fillingSurfaces
 					: undefined;
 			const prevFillingSurfaces: SurfaceKey[] = Array.isArray(rawFillingSurfaces)
-				? (rawFillingSurfaces as SurfaceKey[])
+				? rawFillingSurfaces.filter((item): item is SurfaceKey => typeof item === "string" && isSurfaceKey(item))
 				: currentSurfaces;
 
 			const retainedFillingSurfaces = prevFillingSurfaces.filter((s) =>
@@ -77,11 +76,11 @@ export function useToothSurfacesState({ toothData, onUpdateTooth }: UseToothSurf
 
 			const prevMap: ToothSurfaceStateMap = {};
 			for (const s of retainedFillingSurfaces) {
-				prevMap[s as ToothSurfaceKey] = "filling";
+				prevMap[s] = "filling";
 			}
 			const defectMap: ToothSurfaceStateMap = {};
 			for (const s of defectSurfaces) {
-				defectMap[s as ToothSurfaceKey] = "caries";
+				defectMap[s] = "caries";
 			}
 			const surfaceStateMap = mergeToothSurfaceStates(prevMap, defectMap);
 
@@ -89,7 +88,7 @@ export function useToothSurfacesState({ toothData, onUpdateTooth }: UseToothSurf
 			const hasCaries = defectSurfaces.length > 0;
 			const resolvedState: ToothState =
 				hasFilling && hasCaries
-					? ("Filled + Caries" as ToothState)
+					? "Defective_Restoration"
 					: hasFilling
 						? "Filled"
 						: "Caries";

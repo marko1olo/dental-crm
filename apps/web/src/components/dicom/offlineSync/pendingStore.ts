@@ -4,7 +4,12 @@
 
 import { logger } from "../../../utils/logger";
 import { openDicomOfflineDb } from "./dbConnection";
-import { DICOM_OFFLINE_STORE_NAME, generateRecordId, type OfflineDicomRecord } from "./types";
+import {
+	DICOM_OFFLINE_STORE_NAME,
+	generateRecordId,
+	isOfflineDicomRecord,
+	type OfflineDicomRecord,
+} from "./types";
 
 export async function saveDicomFilesToOfflineSync(
 	files: Array<{ name: string; buffer: ArrayBuffer }>,
@@ -47,7 +52,10 @@ export async function getPendingOfflineDicomRecords(): Promise<OfflineDicomRecor
 			const tx = db.transaction(DICOM_OFFLINE_STORE_NAME, "readonly");
 			const store = tx.objectStore(DICOM_OFFLINE_STORE_NAME);
 			const req = store.getAll();
-			req.onsuccess = () => resolve((req.result as OfflineDicomRecord[]) || []);
+			req.onsuccess = () => {
+				const rawList = Array.isArray(req.result) ? req.result : [];
+				resolve(rawList.filter(isOfflineDicomRecord));
+			};
 			req.onerror = () => reject(req.error ?? new Error("Ошибка чтения записей"));
 		});
 	} catch (err) {

@@ -61,7 +61,7 @@ export function useRadialKeyboardAndGestures(
 		};
 
 		const handleClickOutside = (e: MouseEvent) => {
-			if (menuRef.current && !menuRef.current.contains(e.target as Node)) onClose();
+			if (e.target instanceof Node && menuRef.current && !menuRef.current.contains(e.target)) onClose();
 		};
 
 		window.addEventListener("keydown", handleKeyDown);

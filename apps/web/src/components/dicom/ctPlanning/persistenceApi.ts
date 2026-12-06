@@ -3,6 +3,8 @@
  */
 
 import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import { logger } from "../../../utils/logger";
 import {
 	type CtPlanningMarkup,
 	type CtPlanningSaveOutcome,
@@ -18,7 +20,8 @@ import { ctPlanningSaveRefusalText, ctPlanningLoadRefusalText } from "./refusalM
 async function jsonBodyOf(response: Response): Promise<unknown> {
 	try {
 		return await response.json();
-	} catch {
+	} catch (err: unknown) {
+		logger.warn("[ctPlanning/persistenceApi] Failed to parse JSON response body:", err);
 		return null;
 	}
 }
@@ -71,7 +74,7 @@ export async function loadCtPlanningMarkup(
 	if (!response.ok) {
 		return { status: "refused", message: ctPlanningLoadRefusalText(response.status, body) };
 	}
-	const planning = (body as { planning?: unknown } | null)?.planning ?? null;
+	const planning = isPlainRecord(body) && "planning" in body ? body.planning ?? null : null;
 	return {
 		status: "loaded",
 		markup: parseCtPlanningMarkup(planning),

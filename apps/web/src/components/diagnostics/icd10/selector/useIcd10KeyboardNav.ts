@@ -45,7 +45,7 @@ export function useIcd10KeyboardNav({
 	useEffect(() => {
 		if (focusedIndex >= 0 && resultsListRef.current) {
 			const container = resultsListRef.current;
-			const targetChild = container.children[focusedIndex] as HTMLElement | undefined;
+			const targetChild = container.children[focusedIndex];
 			targetChild?.scrollIntoView({ block: "nearest" });
 		}
 	}, [focusedIndex]);

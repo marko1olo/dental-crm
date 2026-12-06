@@ -46,19 +46,21 @@ export interface OdontogramClinicalStatus {
 	readonly recommendedEstimate?: ClinicalStatusEstimatePreset;
 }
 
+const HEALTHY_CLINICAL_STATUS: OdontogramClinicalStatus = {
+	key: "Healthy",
+	codeRu: "З",
+	labelRu: "Интактный / Здоров",
+	shortLabel: "Норма",
+	colorHex: "#10b981",
+	bgToken: "var(--emerald-surface, rgba(16, 185, 129, 0.12))",
+	borderToken: "var(--emerald, #10b981)",
+	textToken: "var(--emerald-ink, #065f46)",
+	isPathology: false,
+};
+
 /** 10 базовых кресельных клинических статусов зубной формулы DENTE */
 export const CLINICAL_STATUSES_SSOT: readonly OdontogramClinicalStatus[] = Object.freeze([
-	{
-		key: "Healthy",
-		codeRu: "З",
-		labelRu: "Интактный / Здоров",
-		shortLabel: "Норма",
-		colorHex: "#10b981",
-		bgToken: "var(--emerald-surface, rgba(16, 185, 129, 0.12))",
-		borderToken: "var(--emerald, #10b981)",
-		textToken: "var(--emerald-ink, #065f46)",
-		isPathology: false,
-	},
+	HEALTHY_CLINICAL_STATUS,
 	{
 		key: "Caries",
 		codeRu: "К",
@@ -324,7 +326,7 @@ export function getStatusDefinition(keyOrCode: string): OdontogramClinicalStatus
 	const found = CLINICAL_STATUSES_SSOT.find(
 		(s) => s.key.toLowerCase() === keyOrCode.toLowerCase() || s.codeRu.toLowerCase() === keyOrCode.toLowerCase(),
 	);
-	return found || CLINICAL_STATUSES_SSOT[0]!;
+	return found ?? HEALTHY_CLINICAL_STATUS;
 }
 
 export function getRecommendedEstimateForStatus(statusKey: string): ClinicalStatusEstimatePreset | undefined {

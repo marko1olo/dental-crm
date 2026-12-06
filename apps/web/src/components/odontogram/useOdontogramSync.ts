@@ -50,10 +50,11 @@ function buildBaselineTeeth(patientId: string, pediatricMode?: boolean): ToothDa
 	if (isDemoShowcaseMode() || isDemoPatientId(patientId)) {
 		return getInitialShowcaseTeeth(pediatricMode);
 	}
+	const healthyState: ToothState = "Healthy";
 	return pediatricMode
 		? [...PEDIATRIC_TOP_TEETH, ...PEDIATRIC_BOTTOM_TEETH].map((num) => ({
 				toothNumber: num,
-				state: "Healthy" as ToothState,
+				state: healthyState,
 			}))
 		: createDefaultAdultTeethData();
 }

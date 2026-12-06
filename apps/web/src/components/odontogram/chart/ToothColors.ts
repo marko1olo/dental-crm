@@ -24,7 +24,7 @@ export const getToothColors = (
 	material?: RestorativeMaterialKey,
 	idPrefix?: string,
 ): ToothVisualProps => {
-	const stateStr = state as string;
+	const stateStr: string = state;
 
 	if (stateStr === "Filled" || stateStr === "done") {
 		return getFilledToothColors(material, idPrefix);

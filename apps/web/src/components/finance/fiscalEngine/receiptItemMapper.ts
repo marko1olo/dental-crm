@@ -5,10 +5,12 @@ import {
 	type Kopecks,
 	calculateVatKopecks,
 	isRetailCommodityItem,
+	kopecksAdd,
 	kopecksToRubles,
 	multiplyKopecks,
 	parseKopecks,
 	sumKopecks,
+	toExactKopecks,
 } from "@dental/shared";
 import type { TreatmentPlanItem } from "../../treatment-plans/types";
 import { TREATMENT_STAGE_LABELS, type Order804nFiscalReceiptItem } from "./types";
@@ -19,16 +21,17 @@ export function mapTreatmentItemsToFiscalReceipt(
 	paymentMethod: Ffd12PaymentMethod = "full_payment",
 ) {
 	const resultItems: Order804nFiscalReceiptItem[] = [];
-	let vat20Kopecks = 0 as Kopecks;
-	let vatNoneKopecks = 0 as Kopecks;
-	let retailTotalKopecks = 0 as Kopecks;
-	let medicalTotalKopecks = 0 as Kopecks;
+	const zeroKop = toExactKopecks(0);
+	let vat20Kopecks: Kopecks = zeroKop;
+	let vatNoneKopecks: Kopecks = zeroKop;
+	let retailTotalKopecks: Kopecks = zeroKop;
+	let medicalTotalKopecks: Kopecks = zeroKop;
 
 	for (const it of items) {
 		const qty = Math.max(1, it.quantity || 1);
 		const unitPriceRub = it.unitPriceRub || it.priceRub || 0;
 		const grossAmountKopecks = multiplyKopecks(parseKopecks(unitPriceRub), qty);
-		const netAmountKopecks = Math.max(0, grossAmountKopecks - parseKopecks(it.discountRub || 0)) as Kopecks;
+		const netAmountKopecks = toExactKopecks(Math.max(0, grossAmountKopecks - parseKopecks(it.discountRub || 0)));
 		const isRetail = isRetailCommodityItem({
 			name: it.name, category: it.category, paymentSubject: it.paymentSubject, vatRate: it.vatRate, isRetail: it.isRetail,
 		});
@@ -42,16 +45,16 @@ export function mapTreatmentItemsToFiscalReceipt(
 		if (isRetail) {
 			vatRate = it.vatRate || "vat_20";
 			paymentSubject = it.paymentSubject || (it.category === "certificates" ? "payment" : "commodity");
-			taxRateKopecks = vatRate === "vat_none" ? (0 as Kopecks) : (calculateVatKopecks(netAmountKopecks, "vat_20") as Kopecks);
-			retailTotalKopecks = (retailTotalKopecks + netAmountKopecks) as Kopecks;
-			if (vatRate === "vat_20") vat20Kopecks = (vat20Kopecks + taxRateKopecks) as Kopecks;
-			else vatNoneKopecks = (vatNoneKopecks + netAmountKopecks) as Kopecks;
+			taxRateKopecks = vatRate === "vat_none" ? zeroKop : toExactKopecks(calculateVatKopecks(netAmountKopecks, "vat_20"));
+			retailTotalKopecks = kopecksAdd(retailTotalKopecks, netAmountKopecks);
+			if (vatRate === "vat_20") vat20Kopecks = kopecksAdd(vat20Kopecks, taxRateKopecks);
+			else vatNoneKopecks = kopecksAdd(vatNoneKopecks, netAmountKopecks);
 		} else {
 			vatRate = "vat_none";
-			taxRateKopecks = 0 as Kopecks;
+			taxRateKopecks = zeroKop;
 			paymentSubject = isMarked ? "goods_with_marking" : "service";
-			medicalTotalKopecks = (medicalTotalKopecks + netAmountKopecks) as Kopecks;
-			vatNoneKopecks = (vatNoneKopecks + netAmountKopecks) as Kopecks;
+			medicalTotalKopecks = kopecksAdd(medicalTotalKopecks, netAmountKopecks);
+			vatNoneKopecks = kopecksAdd(vatNoneKopecks, netAmountKopecks);
 		}
 
 		resultItems.push({
@@ -72,6 +75,7 @@ export function mapTreatmentItemsToFiscalReceipt(
 	const totalKopecks = sumKopecks(resultItems.map((i) => i.amountKopecks));
 	const grossKopecks = sumKopecks(resultItems.map((i) => i.grossKopecks));
 	const hasExpensiveTreatment = resultItems.some((i) => !i.isRetail && i.taxDeductionCategory === "2");
+	const taxDeductionSummaryCode: "1" | "2" = hasExpensiveTreatment ? "2" : "1";
 
 	return {
 		items: resultItems, totalKopecks, totalRub: kopecksToRubles(totalKopecks),
@@ -79,7 +83,7 @@ export function mapTreatmentItemsToFiscalReceipt(
 		taxRateKopecks: sumKopecks(resultItems.map((i) => i.taxRateKopecks)),
 		vat20Kopecks, vat20Rub: kopecksToRubles(vat20Kopecks), vatNoneKopecks, vatNoneRub: kopecksToRubles(vatNoneKopecks),
 		hasMixedItems: vat20Kopecks > 0 && vatNoneKopecks > 0, retailTotalKopecks, medicalTotalKopecks,
-		hasExpensiveTreatment, taxDeductionSummaryCode: (hasExpensiveTreatment ? "2" : "1") as "1" | "2",
+		hasExpensiveTreatment, taxDeductionSummaryCode,
 	};
 }
 

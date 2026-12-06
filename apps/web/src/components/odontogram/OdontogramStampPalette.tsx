@@ -260,7 +260,7 @@ function mapDefectToToothState(raw: {
 	if (raw.crmToothState) return raw.crmToothState;
 	if (raw.alias) {
 		const matched = findClinicalDefectByAlias(raw.alias);
-		if (matched?.crmToothState) return matched.crmToothState as ToothState;
+		if (matched?.crmToothState) return matched.crmToothState;
 	}
 	const probe = `${raw.alias ?? ""} ${raw.name ?? ""}`.toLowerCase();
 	if (probe.includes("пульп")) return "Pulpitis";
@@ -283,7 +283,7 @@ const FALLBACK_CATALOG_DEFECTS: readonly CatalogDefectOption[] = CLINICAL_TOOTH_
 	type: d.type,
 	key: d.key ?? "common",
 	color: d.color,
-	mappedState: mapDefectToToothState({ alias: d.alias, name: d.name, crmToothState: d.crmToothState as ToothState | undefined }),
+	mappedState: mapDefectToToothState({ alias: d.alias, name: d.name, crmToothState: d.crmToothState }),
 }));
 
 export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = React.memo(({
@@ -373,8 +373,8 @@ export const OdontogramStampPalette: React.FC<OdontogramStampPaletteProps> = Rea
 		updatePopoverPosition();
 		const handleReposition = () => updatePopoverPosition();
 		const handleOutsideClick = (e: MouseEvent) => {
-			const target = e.target as Node | null;
-			if (!target) return;
+			if (!(e.target instanceof Node)) return;
+			const target = e.target;
 			if (triggerRef.current?.contains(target) || popoverRef.current?.contains(target)) return;
 			setIsCatalogOpen(false);
 		};

@@ -23,7 +23,9 @@ export const PediatricCariogramTab: React.FC<PediatricCariogramTabProps> = ({
 	onInsertCariogramToMedicalCard,
 }) => {
 	const handleInsert = onInsertCariogramToMedicalCard;
-	const currentLevel: CariogramRiskLevel = (cariogramInput.cariesRiskLevel as CariogramRiskLevel) || "low";
+	const rawRisk = cariogramInput.cariesRiskLevel;
+	const currentLevel: CariogramRiskLevel =
+		rawRisk === "low" || rawRisk === "moderate" || rawRisk === "high" ? rawRisk : "low";
 
 	const handleSelectRiskLevel = (level: CariogramRiskLevel) => {
 		onCariogramInputChange({

@@ -65,7 +65,7 @@ export const TOOTH46_PULP_GEOMETRY = {
 				"M 57.0,71.5 C 62.0,88.0 70.0,112.0 74.8,128.0 C 76.5,137.0 77.8,142.0 78.2,144.5 " +
 				"L 79.8,144.5 C 79.8,142.0 79.0,137.0 77.6,128.0 C 73.5,112.0 65.5,88.0 61.0,71.5 Z",
 		},
-	] as readonly Tooth46CanalAnatomy[],
+	] satisfies readonly Tooth46CanalAnatomy[],
 	rostrumMap: {
 		grooves:
 			"M 34.0,71.5 C 37.0,70.0 39.0,69.0 40.5,68.0 " +

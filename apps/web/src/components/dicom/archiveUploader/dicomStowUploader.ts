@@ -49,12 +49,16 @@ export async function getDicomImageLoader(): Promise<DicomWadoLoader> {
 export function purgeDicomImageLoader(): void {
 	try {
 		if (dicomImageLoaderPromise) {
-			void dicomImageLoaderPromise.then((loader) => {
-				loader.wadouri.fileManager.purge?.();
-			});
+			void dicomImageLoaderPromise
+				.then((loader) => {
+					loader.wadouri.fileManager.purge?.();
+				})
+				.catch((err: unknown) => {
+					logger.warn("[dicomStowUploader] Failed to purge DICOM image loader:", err);
+				});
 		}
-	} catch {
-		// Ignore
+	} catch (err: unknown) {
+		logger.warn("[dicomStowUploader] Failed to purge DICOM image loader synchronously:", err);
 	}
 }
 

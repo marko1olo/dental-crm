@@ -3,14 +3,14 @@
  * Synchronized with canonical SSOT @dental/shared/src/clinical/odontogramTreatmentEngine.ts
  */
 
-import type { BridgeToothRole } from "@dental/shared";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 import type { ToothData } from "./ToothChart";
 import type { BridgeSpanInfo } from "./anatomicalGeometriesTypes";
 
 export function isToothAbutment(tooth?: ToothData | null): boolean {
 	if (!tooth) return false;
 	// 1. Канонический контракт ролей odontogramTreatmentEngine.ts: "pillar" и "cantilever" являются опорами
-	if (tooth.bridgeRole === "pillar" || (tooth.bridgeRole as BridgeToothRole | undefined) === "cantilever") {
+	if (tooth.bridgeRole === "pillar" || tooth.bridgeRole === "cantilever") {
 		return true;
 	}
 	if (tooth.bridgeRole === "pontic") {
@@ -21,7 +21,7 @@ export function isToothAbutment(tooth?: ToothData | null): boolean {
 	if (tooth.state === "Crown") return true;
 
 	// 3. Структурированные метаданные clinicalData
-	const cData = tooth.clinicalData as Record<string, unknown> | undefined;
+	const cData = isPlainRecord(tooth.clinicalData) ? tooth.clinicalData : undefined;
 	if (cData) {
 		if (cData.bridgeRole === "pillar" || cData.bridgeRole === "cantilever" || cData.isAbutment === true) {
 			return true;
@@ -45,12 +45,12 @@ export function isToothPontic(tooth?: ToothData | null): boolean {
 	if (tooth.bridgeRole === "pontic") {
 		return true;
 	}
-	if (tooth.bridgeRole === "pillar" || (tooth.bridgeRole as BridgeToothRole | undefined) === "cantilever") {
+	if (tooth.bridgeRole === "pillar" || tooth.bridgeRole === "cantilever") {
 		return false;
 	}
 
 	// 2. Структурированные метаданные clinicalData
-	const cData = tooth.clinicalData as Record<string, unknown> | undefined;
+	const cData = isPlainRecord(tooth.clinicalData) ? tooth.clinicalData : undefined;
 	if (cData) {
 		if (cData.bridgeRole === "pontic" || cData.isPontic === true) {
 			return true;

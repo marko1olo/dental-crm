@@ -87,9 +87,9 @@ export const Tooth46CariesOverlay: React.FC<Tooth46CariesOverlayProps> = ({
 				</g>
 			)}
 
-			{Boolean(cariesType?.startsWith("class2")) && (
+			{cariesType && cariesType.startsWith("class2") && (
 				<Tooth46CariesClass2
-					cariesType={cariesType as CariesType}
+					cariesType={cariesType}
 					cariesDepth={cariesDepth}
 					lesionFill={lesionFill}
 					necroticFill={necroticFill}

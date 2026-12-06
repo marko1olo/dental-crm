@@ -10,10 +10,15 @@
  */
 
 import { isValidFdiToothNumber } from "@dental/shared";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { logger } from "../../../utils/logger";
 import { showToast } from "../../GlobalToast";
 import { TOOTH_STATE_LABELS, type ToothData, type ToothState } from "../ToothChart";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
+import {
+	parseToothDataRecord,
+	parseToothStateValue,
+} from "./odontogramIndexedDbSync";
 
 export interface AttachOdontogramEventListenersOptions {
 	patientId: string;
@@ -37,7 +42,8 @@ export function attachOdontogramEventListeners({
 	onSetIsMultiSelectMode,
 }: AttachOdontogramEventListenersOptions): () => void {
 	const handleClinicalCollision = (e: Event) => {
-		const detail = (e as CustomEvent).detail as { toothNumber?: unknown } | undefined;
+		const rawDetail = "detail" in e ? e.detail : undefined;
+		const detail = isPlainRecord(rawDetail) ? rawDetail : undefined;
 		const toothNumber = Number(detail?.toothNumber);
 		if (!isValidFdiToothNumber(toothNumber)) {
 			logger.error("[имплантат из 3D] номер зуба не читается", detail?.toothNumber);
@@ -52,11 +58,13 @@ export function attachOdontogramEventListeners({
 	};
 
 	const handleWsUpdate = (detail: unknown) => {
-		if (!detail || typeof detail !== "object") return;
-		const detailPatientId = "patientId" in detail ? detail.patientId : undefined;
-		const states = "states" in detail ? detail.states : undefined;
+		if (!isPlainRecord(detail)) return;
+		const detailPatientId = detail.patientId;
+		const states = detail.states;
 		if ((detailPatientId && patientId && detailPatientId !== patientId) || !Array.isArray(states)) return;
-		const incoming = states as ToothData[];
+		const incoming = states
+			.map(parseToothDataRecord)
+			.filter((item): item is ToothData => item !== null);
 		if (incoming.length === 0) return;
 		onSetTeethData((prev) => {
 			const merged = [...prev];
@@ -70,14 +78,16 @@ export function attachOdontogramEventListeners({
 	};
 
 	const handleFinding = (e: Event) => {
-		const detail = (e as CustomEvent).detail as { toothNumber?: unknown; finding?: unknown } | undefined;
+		const rawDetail = "detail" in e ? e.detail : undefined;
+		const detail = isPlainRecord(rawDetail) ? rawDetail : undefined;
 		const toothNumber = Number(detail?.toothNumber);
 		const finding = detail?.finding;
 		if (!isValidFdiToothNumber(toothNumber)) {
 			logger.error("[находка со снимка] номер зуба не читается", detail?.toothNumber);
 			return;
 		}
-		if (typeof finding !== "string" || !Object.hasOwn(TOOTH_STATE_LABELS, finding)) {
+		const state = parseToothStateValue(finding);
+		if (!state) {
 			logger.error("[находка со снимка] состояние не из списка схемы", finding);
 			showToast(
 				`Находка по зубу ${toothNumber} в карту не записана: состояние со снимка программе не знакомо. Отметьте зуб на схеме сами.`,
@@ -86,7 +96,6 @@ export function attachOdontogramEventListeners({
 			);
 			return;
 		}
-		const state = finding as ToothState;
 		onSetAiPendingProposal?.({
 			source: "vision",
 			title: "Снимок / Визиограф (ИИ-распознавание)",

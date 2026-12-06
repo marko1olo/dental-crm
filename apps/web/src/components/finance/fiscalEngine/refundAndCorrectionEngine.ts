@@ -9,6 +9,7 @@ import {
 	type Ffd12OperationType,
 	type Ffd12TaxationSystem,
 	type Kopecks,
+	toExactKopecks,
 } from "@dental/shared";
 import type { TreatmentPlanItem } from "../../treatment-plans/types";
 import type {
@@ -41,35 +42,42 @@ export function calculateProportionalRefundAllocation(
 		refundTotalKopecks,
 	);
 
+	const zeroKop = toExactKopecks(0);
+	const cashKop = toExactKopecks(refundCalc.refundCashKopecks);
+	const cardKop = toExactKopecks(refundCalc.refundCardKopecks);
+	const sbpKop = toExactKopecks(refundCalc.refundSbpKopecks);
+	const advanceKop = toExactKopecks(refundCalc.refundAdvanceOffsetKopecks);
+	const totalKop = toExactKopecks(refundCalc.totalRefundKopecks);
+
 	return {
 		cashRub: refundCalc.refundCashRub,
-		cashKopecks: refundCalc.refundCashKopecks as Kopecks,
+		cashKopecks: cashKop,
 		receivedCashRub: refundCalc.refundCashRub,
-		receivedCashKopecks: refundCalc.refundCashKopecks as Kopecks,
+		receivedCashKopecks: cashKop,
 		changeRub: 0,
-		changeKopecks: 0 as Kopecks,
+		changeKopecks: zeroKop,
 		isCashShortage: false,
 		cashShortageRub: 0,
 		cardRub: refundCalc.refundCardRub,
-		cardKopecks: refundCalc.refundCardKopecks as Kopecks,
+		cardKopecks: cardKop,
 		sbpRub: refundCalc.refundSbpRub,
-		sbpKopecks: refundCalc.refundSbpKopecks as Kopecks,
+		sbpKopecks: sbpKop,
 		depositRub: refundCalc.refundAdvanceOffsetRub,
-		depositKopecks: refundCalc.refundAdvanceOffsetKopecks as Kopecks,
+		depositKopecks: advanceKop,
 		advanceOffsetRub: refundCalc.refundAdvanceOffsetRub,
-		advanceOffsetKopecks: refundCalc.refundAdvanceOffsetKopecks as Kopecks,
+		advanceOffsetKopecks: advanceKop,
 		familyWalletRub: 0,
-		familyWalletKopecks: 0 as Kopecks,
+		familyWalletKopecks: zeroKop,
 		certificateRub: 0,
-		certificateKopecks: 0 as Kopecks,
+		certificateKopecks: zeroKop,
 		insuranceRub: 0,
-		insuranceKopecks: 0 as Kopecks,
+		insuranceKopecks: zeroKop,
 		patientCoPayRub: refundCalc.totalRefundRub,
-		patientCoPayKopecks: refundCalc.totalRefundKopecks as Kopecks,
+		patientCoPayKopecks: totalKop,
 		totalRub: refundCalc.totalRefundRub,
-		totalKopecks: refundCalc.totalRefundKopecks as Kopecks,
-		allocatedKopecks: refundCalc.totalRefundKopecks as Kopecks,
-		remainingKopecks: 0 as Kopecks,
+		totalKopecks: totalKop,
+		allocatedKopecks: totalKop,
+		remainingKopecks: zeroKop,
 		isFullyAllocated: true,
 		isOverallocated: false,
 	};

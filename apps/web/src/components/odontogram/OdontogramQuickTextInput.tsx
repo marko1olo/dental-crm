@@ -55,7 +55,7 @@ export const OdontogramQuickTextInput: React.FC<OdontogramQuickTextInputProps> =
 
 		const batch = parseResult.items.map((it) => ({
 			toothNumber: it.toothNumber,
-			state: it.state as ToothState,
+			state: it.state,
 			...(it.surfaces ? { surfaces: [...it.surfaces] } : {}),
 		}));
 

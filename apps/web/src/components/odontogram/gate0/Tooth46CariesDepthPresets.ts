@@ -42,9 +42,13 @@ const WHO_DEPTHS: readonly DepthConfig[] = [
 	{ depth: "destructive", sfx: "ds", name: "с разрушением", desc: "Массивное разрушение коронки, скол бугра или краевого гребня" },
 ];
 
+function buildCariesDepthPresetId(prefix: CariesBlackClass, depth: CariesDepth): CariesDepthPresetId {
+	return `${prefix}_${depth}`;
+}
+
 export const TOOTH46_CARIES_DEPTH_PRESETS: readonly Tooth46PresetDef[] = BLACK_CLASSES.flatMap((cls) =>
 	WHO_DEPTHS.map((d): Tooth46PresetDef => ({
-		id: `${cls.prefix}_${d.depth}` as CariesDepthPresetId,
+		id: buildCariesDepthPresetId(cls.prefix, d.depth),
 		nameRu: `Кариес ${cls.name} — ${d.name}`,
 		badge: `${cls.code}${d.sfx}`,
 		description: d.desc,

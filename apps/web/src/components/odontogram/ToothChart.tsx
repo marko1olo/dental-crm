@@ -91,8 +91,16 @@ export function executeFastCariesAction(params: {
 		return true;
 	}
 	if (params.onQuickStateChange && params.selectedTeeth.length > 0) {
+		const firstNormalized = params.activeSurface ? normalizeCanonicalSurfaces(params.activeSurface)[0] : undefined;
 		const targetSurface: ToothSurfaceKey =
-			(params.activeSurface ? (normalizeCanonicalSurfaces(params.activeSurface)[0] as ToothSurfaceKey | undefined) : undefined) ?? "O";
+			firstNormalized === "M" ||
+			firstNormalized === "O" ||
+			firstNormalized === "D" ||
+			firstNormalized === "V" ||
+			firstNormalized === "L" ||
+			firstNormalized === "C"
+				? firstNormalized
+				: "O";
 		params.onQuickStateChange([...params.selectedTeeth], "Caries", [targetSurface]);
 		return true;
 	}
@@ -143,8 +151,7 @@ export const ToothChart: React.FC<ToothChartProps> = memo(({
 		(e: React.MouseEvent<HTMLElement> | number, num?: number) => {
 			if (typeof onToothClick === "function") {
 				const n = typeof e === "number" ? e : (num ?? 11);
-				const clickCallback = onToothClick as (toothNumber: number) => void;
-				clickCallback(n);
+				Reflect.apply(onToothClick, undefined, [n]);
 			}
 		},
 		[onToothClick],

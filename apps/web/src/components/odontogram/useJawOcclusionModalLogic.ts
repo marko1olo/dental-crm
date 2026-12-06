@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { generateUuidV7 } from "@dental/shared";
 import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
+import { readApiErrorMessage } from "../../lib/apiResponseHandler";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
 import {
@@ -77,8 +78,11 @@ export function useJawOcclusionModalLogic(
 							mode: "smart_append",
 							immediate: true,
 						});
-			} catch {
-				/* Fallback */
+			} catch (err: unknown) {
+				clientLogger.warn("[useJawOcclusionModalLogic] Failed to dispatch SOAP protocol", {
+					activeTab,
+					error: err instanceof Error ? err.message : String(err),
+				});
 			}
 
 			if (patientId && UUID_PATTERN.test(patientId) && typeof fetch === "function") {
@@ -110,23 +114,11 @@ export function useJawOcclusionModalLogic(
 							}),
 						});
 						if (!res.ok) {
-							let errJson: { data?: { message?: string }; message?: string } | null = null;
-							try {
-								errJson = (await res.json()) as {
-									data?: { message?: string };
-									message?: string;
-								} | null;
-							} catch (parseErr) {
-								clientLogger.warn("[useJawOcclusionModalLogic] Error JSON parse failed", {
-									status: res.status,
-									error: String(parseErr),
-								});
-							}
-							const errBody = errJson?.data ?? errJson;
-							showToast(
-								errBody?.message || "Не удалось сохранить челюстной статус в карту пациента",
-								"error",
+							const errMessage = await readApiErrorMessage(
+								res,
+								"Не удалось сохранить челюстной статус в карту пациента",
 							);
+							showToast(errMessage, "error");
 						}
 					} catch (err) {
 						clientLogger.warn("[useJawOcclusionModalLogic] Network error saving jaw status", {

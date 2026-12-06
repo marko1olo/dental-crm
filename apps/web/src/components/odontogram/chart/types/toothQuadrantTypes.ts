@@ -41,10 +41,20 @@ export const PEDIATRIC_QUADRANTS: readonly QuadrantDefinition[] = [
 	{ id: "Q7", label: "Q7: Нижняя челюсть (Левый)", shortLabel: "Q7 71–75", rangeText: "71–75 (Левый)", jaw: "lower", side: "left", teeth: [71, 72, 73, 74, 75] },
 ];
 
+const TOOTH_QUADRANT_BY_PREFIX: Record<number, OdontogramQuadrantId> = {
+	1: "Q1",
+	2: "Q2",
+	3: "Q3",
+	4: "Q4",
+	5: "Q5",
+	6: "Q6",
+	7: "Q7",
+	8: "Q8",
+};
+
 export function getQuadrantForTooth(toothNumber: number, pediatricMode?: boolean): OdontogramQuadrantId {
 	const q = Math.floor(toothNumber / 10);
-	if (q >= 1 && q <= 8) return `Q${q}` as OdontogramQuadrantId;
-	return pediatricMode ? "Q5" : "Q1";
+	return TOOTH_QUADRANT_BY_PREFIX[q] ?? (pediatricMode ? "Q5" : "Q1");
 }
 
 export function getAdjacentQuadrant(current: OdontogramQuadrantId, direction: "next" | "prev", pediatricMode?: boolean): OdontogramQuadrantId {

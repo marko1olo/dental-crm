@@ -41,9 +41,17 @@ export const OneCRequisitesStrip: React.FC<OneCRequisitesStripProps> = ({
 				<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
 					<div>
 						<span className="text-[11px] font-bold text-[var(--muted,#64748b)] block mb-1">Тип документа в 1С:</span>
-						<select value={docType} onChange={(e) => setDocType(e.target.value as OneCDocumentType)} className="w-full h-8 px-2.5 rounded-lg border border-[var(--border,#cbd5e1)] bg-[var(--paper)] dark:bg-[var(--paper-soft)] text-[var(--ink,#0f172a)] font-semibold outline-none focus:border-[var(--teal,#0d9488)]">
+						<select
+							value={docType}
+							onChange={(e) => {
+								if (e.target.value === "act" || e.target.value === "invoice") {
+									setDocType(e.target.value);
+								}
+							}}
+							className="w-full h-8 px-2.5 rounded-lg border border-[var(--border,#cbd5e1)] bg-[var(--paper)] dark:bg-[var(--paper-soft)] text-[var(--ink,#0f172a)] font-semibold outline-none focus:border-[var(--teal,#0d9488)]"
+						>
 							<option value="act">Акт выполненных работ</option>
-							<option value="order">Заказ покупателя / Счет</option>
+							<option value="invoice">Заказ покупателя / Счет</option>
 						</select>
 					</div>
 

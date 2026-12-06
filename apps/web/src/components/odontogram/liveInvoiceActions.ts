@@ -1,5 +1,6 @@
 import { showToast } from "../GlobalToast";
 import { generateUuidV7, rublesToKopecks } from "@dental/shared";
+import { readApiErrorMessage } from "../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
 import type {
@@ -133,16 +134,11 @@ export async function exportLiveInvoiceToCashier({
 			});
 
 			if (!response.ok) {
-				let errJson: { message?: string } = {};
-				try {
-					errJson = (await response.json()) as { message?: string };
-				} catch (parseErr) {
-					clientLogger.warn("[liveInvoiceActions] Invoice error JSON parse failed", {
-						status: response.status,
-						error: String(parseErr),
-					});
-				}
-				throw new Error(errJson.message || `Ошибка сервера: ${response.status}`);
+				const errorMessage = await readApiErrorMessage(
+					response,
+					`Ошибка сервера: ${response.status}`,
+				);
+				throw new Error(errorMessage);
 			}
 
 			showToast(

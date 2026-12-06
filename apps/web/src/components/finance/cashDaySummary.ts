@@ -224,15 +224,16 @@ export function summarizeCashDay(
 		totals.set(payment.method, row);
 	}
 
-	const byMethod: CashDayMethodRow[] = METHOD_ORDER.filter((method) =>
-		totals.has(method),
-	).map((method) => {
-		const row = totals.get(method) as { kopecks: number; count: number };
-		return {
-			method,
-			amountRub: Number(kopecksToNumericString(row.kopecks)),
-			count: row.count,
-		};
+	const byMethod: CashDayMethodRow[] = METHOD_ORDER.flatMap((method) => {
+		const row = totals.get(method);
+		if (!row) return [];
+		return [
+			{
+				method,
+				amountRub: Number(kopecksToNumericString(row.kopecks)),
+				count: row.count,
+			},
+		];
 	});
 
 	const cardKopecks = (totals.get("card")?.kopecks ?? 0) + (totals.get("bank_transfer")?.kopecks ?? 0);

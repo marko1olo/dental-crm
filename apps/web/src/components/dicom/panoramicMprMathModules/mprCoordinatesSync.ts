@@ -14,7 +14,9 @@ export function synchronizeMprCoordinates(
 	let minArchDist = Infinity;
 
 	for (let i = 0; i < archCurve.length; i++) {
-		const d = vec3Distance(worldPos, archCurve[i]!.point);
+		const archPt = archCurve[i];
+		if (!archPt) continue;
+		const d = vec3Distance(worldPos, archPt.point);
 		if (d < minArchDist) {
 			minArchDist = d;
 			nearestArchIdx = i;
@@ -25,7 +27,9 @@ export function synchronizeMprCoordinates(
 	let minSliceDist = Infinity;
 
 	for (let i = 0; i < crossSections.length; i++) {
-		const d = vec3Distance(worldPos, crossSections[i]!.center);
+		const slicePlane = crossSections[i];
+		if (!slicePlane) continue;
+		const d = vec3Distance(worldPos, slicePlane.center);
 		if (d < minSliceDist) {
 			minSliceDist = d;
 			nearestSliceIdx = i;

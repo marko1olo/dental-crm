@@ -400,25 +400,31 @@ export function usePediatricModalLogic({
 						nextTooth = idx >= 0 && idx < all.length - 1 ? (all[idx + 1] ?? firstTooth) : firstTooth;
 					}
 				} else if (e.key === "ArrowLeft") {
-					const isUpper = (UPPER_PRIMARY_TEETH as readonly number[]).includes(selectedPrimaryTooth);
+					const upperList: readonly number[] = UPPER_PRIMARY_TEETH;
+					const isUpper = upperList.includes(selectedPrimaryTooth);
 					const arch = isUpper ? UPPER_PRIMARY_TEETH : LOWER_PRIMARY_TEETH;
-					const idx = (arch as readonly number[]).indexOf(selectedPrimaryTooth);
+					const archList: readonly number[] = arch;
+					const idx = archList.indexOf(selectedPrimaryTooth);
 					const prevTooth = idx > 0 ? arch[idx - 1] : undefined;
 					if (prevTooth !== undefined) nextTooth = prevTooth;
 				} else if (e.key === "ArrowRight") {
-					const isUpper = (UPPER_PRIMARY_TEETH as readonly number[]).includes(selectedPrimaryTooth);
+					const upperList: readonly number[] = UPPER_PRIMARY_TEETH;
+					const isUpper = upperList.includes(selectedPrimaryTooth);
 					const arch = isUpper ? UPPER_PRIMARY_TEETH : LOWER_PRIMARY_TEETH;
-					const idx = (arch as readonly number[]).indexOf(selectedPrimaryTooth);
+					const archList: readonly number[] = arch;
+					const idx = archList.indexOf(selectedPrimaryTooth);
 					const rightTooth = idx >= 0 && idx < arch.length - 1 ? arch[idx + 1] : undefined;
 					if (rightTooth !== undefined) nextTooth = rightTooth;
 				} else if (e.key === "ArrowDown") {
-					const idx = (UPPER_PRIMARY_TEETH as readonly number[]).indexOf(selectedPrimaryTooth);
+					const upperList: readonly number[] = UPPER_PRIMARY_TEETH;
+					const idx = upperList.indexOf(selectedPrimaryTooth);
 					const lowerTooth = idx >= 0 ? LOWER_PRIMARY_TEETH[idx] : undefined;
 					if (lowerTooth !== undefined) {
 						nextTooth = lowerTooth;
 					}
 				} else if (e.key === "ArrowUp") {
-					const idx = (LOWER_PRIMARY_TEETH as readonly number[]).indexOf(selectedPrimaryTooth);
+					const lowerList: readonly number[] = LOWER_PRIMARY_TEETH;
+					const idx = lowerList.indexOf(selectedPrimaryTooth);
 					const upperTooth = idx >= 0 ? UPPER_PRIMARY_TEETH[idx] : undefined;
 					if (upperTooth !== undefined) {
 						nextTooth = upperTooth;

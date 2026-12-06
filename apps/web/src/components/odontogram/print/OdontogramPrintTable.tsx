@@ -93,7 +93,7 @@ export const OdontogramPrintTable: React.FC<OdontogramPrintTableProps> = ({ teet
 								header: "Клинический статус",
 								render: (t) => (
 									<span className="font-bold text-[var(--ink)] print:text-slate-900">
-										{TOOTH_STATE_LABELS[t.state as ToothState] || t.state}
+										{TOOTH_STATE_LABELS[t.state] || t.state}
 									</span>
 								),
 							},

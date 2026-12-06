@@ -91,3 +91,42 @@ export interface ParsedDicomHeaderInfo {
 	patientId?: string | undefined;
 	studyDate?: string | undefined;
 }
+
+function isRecordObject(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function isOfflineDicomRecord(value: unknown): value is OfflineDicomRecord {
+	return (
+		isRecordObject(value) &&
+		typeof value.id === "string" &&
+		typeof value.fileName === "string" &&
+		value.data instanceof ArrayBuffer &&
+		typeof value.size === "number" &&
+		typeof value.savedAt === "string" &&
+		value.syncStatus === "pending_sync"
+	);
+}
+
+export function isLocalDicomStudyRecord(value: unknown): value is LocalDicomStudyRecord {
+	return (
+		isRecordObject(value) &&
+		typeof value.studyInstanceUid === "string" &&
+		typeof value.seriesUid === "string" &&
+		typeof value.sliceCount === "number" &&
+		typeof value.savedAt === "string" &&
+		(value.syncStatus === "pending_sync" || value.syncStatus === "synced" || value.syncStatus === "sync_failed")
+	);
+}
+
+export function isLocalDicomSliceRecord(value: unknown): value is LocalDicomSliceRecord {
+	return (
+		isRecordObject(value) &&
+		typeof value.id === "string" &&
+		typeof value.studyInstanceUid === "string" &&
+		typeof value.sliceIndex === "number" &&
+		typeof value.fileName === "string" &&
+		value.data instanceof ArrayBuffer &&
+		typeof value.sopInstanceUid === "string"
+	);
+}

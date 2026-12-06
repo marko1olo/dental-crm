@@ -26,11 +26,16 @@ export interface SyncStudyOptions {
 
 export async function persistAndSyncDicomStudy(options: SyncStudyOptions): Promise<void> {
 	const { validFiles, patientId, doctorId, uploadToServer, setStatus, setProgressPercent, setSyncBadge, isMounted } = options;
+	const firstFile = validFiles[0];
+	if (!firstFile) {
+		setStatus("Нет корректных DICOM-файлов для сохранения");
+		return;
+	}
 	let studyUid = `1.2.643.5.1.13.2.${Date.now()}`;
 	let patientIdFromDicom: string | undefined;
 
 	try {
-		const firstSliceBuf = await validFiles[0]!.arrayBuffer();
+		const firstSliceBuf = await firstFile.arrayBuffer();
 		const headerInfo = extractDicomHeaderInfo(firstSliceBuf);
 		studyUid = headerInfo.studyInstanceUid || studyUid;
 		patientIdFromDicom = headerInfo.patientId;

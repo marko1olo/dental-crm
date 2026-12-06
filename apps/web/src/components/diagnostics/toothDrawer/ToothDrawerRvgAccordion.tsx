@@ -5,6 +5,7 @@ import type { ToothData } from "../../odontogram/ToothChart";
 import type { WarmAccordionSection } from "./toothDrawerTypes";
 import { generateUuidV7 } from "@dental/shared";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+import { isPlainRecord, readApiErrorMessage, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import { showToast } from "../../GlobalToast";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
@@ -22,12 +23,6 @@ interface ToothDrawerRvgAccordionProps {
 	onUpdateTooth?: ((num: number, updates: Partial<ToothData>) => void) | undefined;
 }
 
-interface ToothClinicalRvgData {
-	readonly rvgScanUrl?: string | undefined;
-	readonly updatedAt?: string | undefined;
-	readonly [key: string]: unknown;
-}
-
 export const ToothDrawerRvgAccordion: React.FC<ToothDrawerRvgAccordionProps> = ({
 	toothNumber,
 	patientId,
@@ -39,7 +34,7 @@ export const ToothDrawerRvgAccordion: React.FC<ToothDrawerRvgAccordionProps> = (
 	onUpdateTooth,
 }) => {
 	const isExpanded = activeSection === "rvg_xray";
-	const rvgData = toothData?.clinicalData as ToothClinicalRvgData | undefined;
+	const rvgData = isPlainRecord(toothData?.clinicalData) ? toothData.clinicalData : undefined;
 	const scanImageUrl = typeof rvgData?.rvgScanUrl === "string" ? rvgData.rvgScanUrl : undefined;
 	const createdObjectUrlsRef = useRef<Set<string>>(new Set());
 
@@ -100,7 +95,14 @@ export const ToothDrawerRvgAccordion: React.FC<ToothDrawerRvgAccordionProps> = (
 								try {
 									const reader = new FileReader();
 									reader.onload = async () => {
-										const base64Data = reader.result as string;
+										if (typeof reader.result !== "string") {
+											clientLogger.warn("[ToothDrawerRvgAccordion] FileReader result is not a base64 string", undefined, {
+												module: "ToothDrawerRvgAccordion",
+											});
+											showToast("Не удалось прочитать файл снимка", "error");
+											return;
+										}
+										const base64Data = reader.result;
 										try {
 											const res = await fetch("/api/imaging/studies", {
 												method: "POST",
@@ -121,13 +123,25 @@ export const ToothDrawerRvgAccordion: React.FC<ToothDrawerRvgAccordionProps> = (
 											});
 
 											if (res.ok) {
-												const raw = (await res.json()) as {
-													data?: { id?: string; fileUrl?: string };
-													id?: string;
-													fileUrl?: string;
-												};
-												const json = raw?.data ?? raw;
-												const persistentUrl = json?.fileUrl || (json?.id ? `/api/imaging/studies/${json.id}/file` : null);
+												let raw: unknown;
+												try {
+													raw = await res.json();
+												} catch (parseErr: unknown) {
+													clientLogger.warn("[ToothDrawerRvgAccordion] Invalid JSON response from PACS", parseErr, {
+														module: "ToothDrawerRvgAccordion",
+													});
+													showToast("Некорректный ответ сервера при сохранении снимка", "error");
+													return;
+												}
+												const unwrapped = unwrapApiEnvelope(raw);
+												const json = isPlainRecord(unwrapped)
+													? unwrapped
+													: isPlainRecord(raw)
+														? raw
+														: undefined;
+												const fileUrl = json && typeof json.fileUrl === "string" ? json.fileUrl : undefined;
+												const scanId = json && typeof json.id === "string" ? json.id : undefined;
+												const persistentUrl = fileUrl || (scanId ? `/api/imaging/studies/${scanId}/file` : null);
 												if (persistentUrl) {
 													URL.revokeObjectURL(objectUrl);
 													createdObjectUrlsRef.current.delete(objectUrl);
@@ -135,7 +149,7 @@ export const ToothDrawerRvgAccordion: React.FC<ToothDrawerRvgAccordionProps> = (
 														clinicalData: {
 															...currentClinical,
 															rvgScanUrl: persistentUrl,
-															scanId: json?.id,
+															scanId,
 															updatedAt: new Date().toISOString(),
 														},
 													});
@@ -144,12 +158,13 @@ export const ToothDrawerRvgAccordion: React.FC<ToothDrawerRvgAccordionProps> = (
 														emitClinicEvent("radiology:xray-updated", {
 																	patientId,
 																	toothCode: String(toothNumber),
-																	scanId: json?.id,
+																	scanId,
 																});
 													}
 												}
 											} else {
-												showToast(`Не удалось сохранить снимок в PACS (${res.status})`, "error");
+												const errMsg = await readApiErrorMessage(res, `Не удалось сохранить снимок в PACS (${res.status})`);
+												showToast(errMsg, "error");
 											}
 										} catch (err) {
 											clientLogger.warn("[ToothDrawerRvgAccordion] PACS network upload failed", err, {

@@ -10,6 +10,7 @@ import { showToast } from "../../GlobalToast";
 import { useVisitStore } from "../../../store/visitStore";
 import { getDenteAuthHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { isPlainRecord, readApiErrorMessage } from "../../../lib/apiResponseHandler";
 import type { WarmAccordionSection } from "./toothDrawerTypes";
 import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { useModalOrchestratorStore } from "../../../store/modalOrchestratorStore";
@@ -25,6 +26,101 @@ export interface ToothDrawerPerioAccordionProps {
 }
 
 const DEPTH_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+
+interface PerioCachedSite {
+	toothNumber?: number | undefined;
+	siteCode?: string | undefined;
+	probingDepthMm?: number | undefined;
+	gingivalMarginMm?: number | undefined;
+	bleedingOnProbing?: boolean | undefined;
+	calculus?: boolean | undefined;
+	plaque?: boolean | undefined;
+	suppuration?: boolean | undefined;
+}
+
+interface PerioCachedTooth {
+	toothNumber?: number | undefined;
+	mobility?: 0 | 1 | 2 | 3 | undefined;
+	furcation?: number | undefined;
+	furcationBuccal?: string | undefined;
+	furcationLingual?: string | undefined;
+	isImplant?: boolean | undefined;
+	isMissing?: boolean | undefined;
+	distoBuccal?: PerioCachedSite | undefined;
+	midBuccal?: PerioCachedSite | undefined;
+	mesioBuccal?: PerioCachedSite | undefined;
+	distoLingual?: PerioCachedSite | undefined;
+	midLingual?: PerioCachedSite | undefined;
+	mesioLingual?: PerioCachedSite | undefined;
+	sites?: PerioCachedSite[] | undefined;
+}
+
+function isMobilityLevel(value: unknown): value is 0 | 1 | 2 | 3 {
+	return value === 0 || value === 1 || value === 2 || value === 3;
+}
+
+function parsePerioSite(raw: unknown): PerioCachedSite | undefined {
+	if (!isPlainRecord(raw)) return undefined;
+	return {
+		toothNumber: typeof raw.toothNumber === "number" ? raw.toothNumber : undefined,
+		siteCode: typeof raw.siteCode === "string" ? raw.siteCode : undefined,
+		probingDepthMm: typeof raw.probingDepthMm === "number" ? raw.probingDepthMm : undefined,
+		gingivalMarginMm: typeof raw.gingivalMarginMm === "number" ? raw.gingivalMarginMm : undefined,
+		bleedingOnProbing: typeof raw.bleedingOnProbing === "boolean" ? raw.bleedingOnProbing : undefined,
+		calculus: typeof raw.calculus === "boolean" ? raw.calculus : undefined,
+		plaque: typeof raw.plaque === "boolean" ? raw.plaque : undefined,
+		suppuration: typeof raw.suppuration === "boolean" ? raw.suppuration : undefined,
+	};
+}
+
+function parsePerioSitesArray(raw: unknown): PerioCachedSite[] {
+	if (!Array.isArray(raw)) return [];
+	const result: PerioCachedSite[] = [];
+	for (const item of raw) {
+		const site = parsePerioSite(item);
+		if (site) result.push(site);
+	}
+	return result;
+}
+
+function parsePerioTooth(raw: unknown): PerioCachedTooth | null {
+	if (!isPlainRecord(raw)) return null;
+	return {
+		toothNumber: typeof raw.toothNumber === "number" ? raw.toothNumber : undefined,
+		mobility: isMobilityLevel(raw.mobility) ? raw.mobility : undefined,
+		furcation: typeof raw.furcation === "number" ? raw.furcation : undefined,
+		furcationBuccal: typeof raw.furcationBuccal === "string" ? raw.furcationBuccal : undefined,
+		furcationLingual: typeof raw.furcationLingual === "string" ? raw.furcationLingual : undefined,
+		isImplant: typeof raw.isImplant === "boolean" ? raw.isImplant : undefined,
+		isMissing: typeof raw.isMissing === "boolean" ? raw.isMissing : undefined,
+		distoBuccal: parsePerioSite(raw.distoBuccal),
+		midBuccal: parsePerioSite(raw.midBuccal),
+		mesioBuccal: parsePerioSite(raw.mesioBuccal),
+		distoLingual: parsePerioSite(raw.distoLingual),
+		midLingual: parsePerioSite(raw.midLingual),
+		mesioLingual: parsePerioSite(raw.mesioLingual),
+		sites: Array.isArray(raw.sites) ? parsePerioSitesArray(raw.sites) : undefined,
+	};
+}
+
+function readPerioCachePayload(patientId: string): { root: Record<string, unknown>; teeth: unknown[]; globalSites: PerioCachedSite[] } | null {
+	try {
+		const raw = localStorage.getItem(`dente_perio_cache_${patientId.trim()}`);
+		if (!raw) return null;
+		const parsed: unknown = JSON.parse(raw);
+		if (!isPlainRecord(parsed)) return null;
+		return {
+			root: parsed,
+			teeth: Array.isArray(parsed.teeth) ? [...parsed.teeth] : [],
+			globalSites: parsePerioSitesArray(parsed.sites),
+		};
+	} catch (err: unknown) {
+		clientLogger.warn("[ToothDrawerPerioAccordion] Failed to parse local perio cache", err, {
+			module: "ToothDrawerPerioAccordion",
+		});
+		return null;
+	}
+}
 const MOBILITY_OPTIONS = [
 	{ level: 0 as const, label: "0 (Норма)", desc: "Физиологическая" },
 	{ level: 1 as const, label: "I ст.", desc: "Вестибуло-оральная < 1 мм" },
@@ -58,133 +154,117 @@ export const ToothDrawerPerioAccordion: React.FC<ToothDrawerPerioAccordionProps>
 			return;
 		}
 
-		try {
-			const raw = localStorage.getItem(`dente_perio_cache_${patientId.trim()}`);
-			if (raw) {
-				const parsed = JSON.parse(raw);
-				if (Array.isArray(parsed.teeth)) {
-					const match = parsed.teeth.find((t: { toothNumber?: number }) => t.toothNumber === toothNumber);
-					if (match) {
-						if (typeof match.mobility === "number") {
-							setMobility(match.mobility as 0 | 1 | 2 | 3);
-						}
-						// Гидратация кэша SEPA: если match.distoBuccal равен undefined, маппим из массива сайтов SEPA (siteCode: "DV", etc.)
-						const sepaSites: Array<{ siteCode?: string; probingDepthMm?: number; bleedingOnProbing?: boolean; calculus?: boolean }> =
-							Array.isArray(match.sites)
-								? (match.sites as Array<{ siteCode?: string; probingDepthMm?: number; bleedingOnProbing?: boolean; calculus?: boolean }>)
-								: Array.isArray(parsed.sites)
-									? (parsed.sites as Array<{ toothNumber?: number; siteCode?: string; probingDepthMm?: number; bleedingOnProbing?: boolean; calculus?: boolean }>).filter(
-											(s) => s.toothNumber === toothNumber,
-										)
-									: [];
-						const perioSites = [match.distoBuccal, match.midBuccal, match.mesioBuccal, match.distoLingual, match.midLingual, match.mesioLingual];
-						const sites = perioSites.some((s) => s !== undefined) ? perioSites : sepaSites;
+		const cachePayload = readPerioCachePayload(patientId);
+		if (!cachePayload) return;
 
-						const depths = sites.map((s) => s?.probingDepthMm).filter((d): d is number => typeof d === "number");
-						if (depths.length > 0) {
-							setProbingDepth(Math.max(...depths));
-						}
-						const anyBop = sites.some((s) => Boolean(s?.bleedingOnProbing));
-						setHasBop(anyBop);
-						const anyCalc = sites.some((s) => Boolean(s?.calculus));
-						setHasCalculus(anyCalc);
-					}
-				}
-			}
-		} catch {
-			// graceful fallback to defaults
+		const rawMatch = cachePayload.teeth.find(
+			(t) => isPlainRecord(t) && t.toothNumber === toothNumber,
+		);
+		const match = parsePerioTooth(rawMatch);
+		if (!match) return;
+
+		if (match.mobility !== undefined) {
+			setMobility(match.mobility);
 		}
+		// Гидратация кэша SEPA: если match.distoBuccal равен undefined, маппим из массива сайтов SEPA (siteCode: "DV", etc.)
+		const sepaSites: PerioCachedSite[] = match.sites
+			? match.sites
+			: cachePayload.globalSites.filter((s) => s.toothNumber === toothNumber);
+		const perioSites = [
+			match.distoBuccal,
+			match.midBuccal,
+			match.mesioBuccal,
+			match.distoLingual,
+			match.midLingual,
+			match.mesioLingual,
+		];
+		const sites = perioSites.some((s) => s !== undefined) ? perioSites : sepaSites;
+
+		const depths = sites.map((s) => s?.probingDepthMm).filter((d): d is number => typeof d === "number");
+		if (depths.length > 0) {
+			setProbingDepth(Math.max(...depths));
+		}
+		const anyBop = sites.some((s) => Boolean(s?.bleedingOnProbing));
+		setHasBop(anyBop);
+		const anyCalc = sites.some((s) => Boolean(s?.calculus));
+		setHasCalculus(anyCalc);
 	}, [toothNumber, patientId]);
 
 	// Сохранение обновлений пародонта в локальный кэш и бэкенд
 	const persistPerioChange = useCallback(
 		(newDepth: number, newMobility: 0 | 1 | 2 | 3, newBop: boolean, newCalc: boolean) => {
 			if (!patientId?.trim()) return;
+			const cacheKey = `dente_perio_cache_${patientId.trim()}`;
+			const prevPayload = readPerioCachePayload(patientId);
+			const existingRoot = prevPayload?.root ?? {};
+			const teethList = prevPayload?.teeth ?? [];
+			const idx = teethList.findIndex((t) => isPlainRecord(t) && t.toothNumber === toothNumber);
+			const existingTooth = idx >= 0 ? parsePerioTooth(teethList[idx]) : null;
+			const preservedFurcation = typeof existingTooth?.furcation === "number" ? existingTooth.furcation : 0;
+			const isImplant = Boolean(existingTooth?.isImplant);
+			const isMissing = Boolean(existingTooth?.isMissing);
+
+			const findSepaSite = (code: string): PerioCachedSite | undefined =>
+				existingTooth?.sites?.find((s) => s.siteCode === code);
+
+			const updateSite = (existingSite: PerioCachedSite | undefined, sepaCode?: string) => {
+				const sepaMatch = sepaCode ? findSepaSite(sepaCode) : undefined;
+				const gm = existingSite?.gingivalMarginMm ?? sepaMatch?.gingivalMarginMm;
+				const prevGm = typeof gm === "number" ? gm : 0;
+				const plaque = existingSite?.plaque ?? sepaMatch?.plaque ?? newBop;
+				const supp = existingSite?.suppuration ?? sepaMatch?.suppuration ?? false;
+				return {
+					probingDepthMm: newDepth,
+					gingivalMarginMm: prevGm,
+					bleedingOnProbing: newBop,
+					calculus: newCalc,
+					plaque,
+					suppuration: supp,
+					calMm: newDepth + prevGm,
+				};
+			};
+
+			const updatedTooth = {
+				toothNumber,
+				isMissing,
+				isImplant,
+				mobility: newMobility,
+				furcation: preservedFurcation,
+				distoBuccal: updateSite(existingTooth?.distoBuccal, "DV"),
+				midBuccal: updateSite(existingTooth?.midBuccal, "V"),
+				mesioBuccal: updateSite(existingTooth?.mesioBuccal, "MV"),
+				distoLingual: updateSite(existingTooth?.distoLingual, "DL"),
+				midLingual: updateSite(existingTooth?.midLingual, "L"),
+				mesioLingual: updateSite(existingTooth?.mesioLingual, "ML"),
+				sites: [
+					{ toothNumber, siteCode: "DV", probingDepthMm: newDepth, bleedingOnProbing: newBop, calculus: newCalc },
+					{ toothNumber, siteCode: "V", probingDepthMm: newDepth, bleedingOnProbing: newBop, calculus: newCalc },
+					{ toothNumber, siteCode: "MV", probingDepthMm: newDepth, bleedingOnProbing: newBop, calculus: newCalc },
+					{ toothNumber, siteCode: "DL", probingDepthMm: newDepth, bleedingOnProbing: newBop, calculus: newCalc },
+					{ toothNumber, siteCode: "L", probingDepthMm: newDepth, bleedingOnProbing: newBop, calculus: newCalc },
+					{ toothNumber, siteCode: "ML", probingDepthMm: newDepth, bleedingOnProbing: newBop, calculus: newCalc },
+				],
+			};
+
+			if (idx >= 0) {
+				teethList[idx] = updatedTooth;
+			} else {
+				teethList.push(updatedTooth);
+			}
+
 			try {
-				const cacheKey = `dente_perio_cache_${patientId.trim()}`;
-				const raw = localStorage.getItem(cacheKey);
-				const existing = raw ? JSON.parse(raw) : { teeth: [] };
-				const teethList = Array.isArray(existing.teeth) ? [...existing.teeth] : [];
-				const idx = teethList.findIndex((t: { toothNumber?: number }) => t.toothNumber === toothNumber);
-
-				const existingTooth = idx >= 0 ? teethList[idx] : null;
-				const preservedFurcation = typeof existingTooth?.furcation === "number" ? existingTooth.furcation : 0;
-				const isImplant = Boolean(existingTooth?.isImplant);
-				const isMissing = Boolean(existingTooth?.isMissing);
-
-				const findSepaSite = (code: string) => {
-					if (Array.isArray(existingTooth?.sites)) {
-						return existingTooth.sites.find((s: { siteCode?: string }) => s.siteCode === code);
-					}
-					return undefined;
-				};
-
-				const updateSite = (
-					existingSite: { gingivalMarginMm?: number; plaque?: boolean; suppuration?: boolean } | undefined,
-					sepaCode?: string,
-				) => {
-					const sepaMatch = sepaCode ? findSepaSite(sepaCode) : undefined;
-					const gm = existingSite?.gingivalMarginMm ?? sepaMatch?.gingivalMarginMm;
-					const prevGm = typeof gm === "number" ? gm : 0;
-					const plaque = existingSite?.plaque ?? sepaMatch?.plaque ?? newBop;
-					const supp = existingSite?.suppuration ?? sepaMatch?.suppuration ?? false;
-					return {
-						probingDepthMm: newDepth,
-						gingivalMarginMm: prevGm,
-						bleedingOnProbing: newBop,
-						calculus: newCalc,
-						plaque,
-						suppuration: supp,
-						calMm: newDepth + prevGm,
-					};
-				};
-
-				const updatedTooth = {
-					toothNumber,
-					isMissing,
-					isImplant,
-					mobility: newMobility,
-					furcation: preservedFurcation,
-					distoBuccal: updateSite(existingTooth?.distoBuccal, "DV"),
-					midBuccal: updateSite(existingTooth?.midBuccal, "V"),
-					mesioBuccal: updateSite(existingTooth?.mesioBuccal, "MV"),
-					distoLingual: updateSite(existingTooth?.distoLingual, "DL"),
-					midLingual: updateSite(existingTooth?.midLingual, "L"),
-					mesioLingual: updateSite(existingTooth?.mesioLingual, "ML"),
-					sites: [
-						{ toothNumber, siteCode: "DV", probingDepthMm: newDepth, bleedingOnProbing: newBop, calculus: newCalc },
-						{ toothNumber, siteCode: "V", probingDepthMm: newDepth, bleedingOnProbing: newBop, calculus: newCalc },
-						{ toothNumber, siteCode: "MV", probingDepthMm: newDepth, bleedingOnProbing: newBop, calculus: newCalc },
-						{ toothNumber, siteCode: "DL", probingDepthMm: newDepth, bleedingOnProbing: newBop, calculus: newCalc },
-						{ toothNumber, siteCode: "L", probingDepthMm: newDepth, bleedingOnProbing: newBop, calculus: newCalc },
-						{ toothNumber, siteCode: "ML", probingDepthMm: newDepth, bleedingOnProbing: newBop, calculus: newCalc },
-					],
-				};
-
-				if (idx >= 0) {
-					teethList[idx] = updatedTooth;
-				} else {
-					teethList.push(updatedTooth);
-				}
-
-				localStorage.setItem(cacheKey, JSON.stringify({ ...existing, teeth: teethList, savedAt: new Date().toISOString() }));
-			} catch {
-				// safe cache fallback
+				localStorage.setItem(cacheKey, JSON.stringify({ ...existingRoot, teeth: teethList, savedAt: new Date().toISOString() }));
+			} catch (storageErr: unknown) {
+				clientLogger.warn("[ToothDrawerPerioAccordion] Failed to write local perio cache", storageErr, {
+					module: "ToothDrawerPerioAccordion",
+				});
 			}
 
 			// Тихое сохранение в бэкенд (Мандат 8aa)
-			const existingToothMeta = (() => {
-				try {
-					const raw = localStorage.getItem(`dente_perio_cache_${patientId.trim()}`);
-					if (!raw) return null;
-					const parsed = JSON.parse(raw);
-					return Array.isArray(parsed.teeth) ? parsed.teeth.find((t: { toothNumber?: number }) => t.toothNumber === toothNumber) : null;
-				} catch { return null; }
-			})();
-			const furcGrade = typeof existingToothMeta?.furcation === "number" ? existingToothMeta.furcation : 0;
+			const furcGrade = preservedFurcation;
 			const furcStr = furcGrade > 0 ? (furcGrade === 1 ? "I" : furcGrade === 2 ? "II" : "III") : "0";
-			const furcationB = (existingToothMeta as { furcationBuccal?: string } | null)?.furcationBuccal ?? furcStr;
-			const furcationL = (existingToothMeta as { furcationLingual?: string } | null)?.furcationLingual ?? furcStr;
+			const furcationB = existingTooth?.furcationBuccal ?? furcStr;
+			const furcationL = existingTooth?.furcationLingual ?? furcStr;
 
 			void fetch(`/api/periodontogram/${encodeURIComponent(patientId.trim())}`, {
 				method: "POST",
@@ -193,7 +273,7 @@ export const ToothDrawerPerioAccordion: React.FC<ToothDrawerPerioAccordionProps>
 					"Idempotency-Key": crypto.randomUUID(),
 				}),
 				body: JSON.stringify({
-					teeth: [{ toothNumber, isPresent: true, isImplant: Boolean(existingToothMeta?.isImplant), mobility: newMobility, furcationBuccal: furcationB, furcationLingual: furcationL }],
+					teeth: [{ toothNumber, isPresent: true, isImplant, mobility: newMobility, furcationBuccal: furcationB, furcationLingual: furcationL }],
 					sites: [
 						{ toothNumber, siteCode: "DV", probingDepthMm: newDepth, bleedingOnProbing: newBop, calculus: newCalc },
 						{ toothNumber, siteCode: "V", probingDepthMm: newDepth, bleedingOnProbing: newBop, calculus: newCalc },
@@ -206,17 +286,14 @@ export const ToothDrawerPerioAccordion: React.FC<ToothDrawerPerioAccordionProps>
 			})
 				.then(async (res) => {
 					if (!res.ok) {
-						let msg = "Ошибка сохранения статуса пародонта";
-						try {
-							const errData = (await res.json()) as { message?: string };
-							if (errData?.message) msg = errData.message;
-						} catch (parseErr) {
-							clientLogger.warn("[ToothDrawerPerioAccordion] Non-JSON error response:", parseErr);
-						}
+						const msg = await readApiErrorMessage(res, "Ошибка сохранения статуса пародонта");
 						showToast(msg, "error");
 					}
 				})
-				.catch((err) => {
+				.catch((err: unknown) => {
+					clientLogger.warn("[ToothDrawerPerioAccordion] Network error saving perio status", err, {
+						module: "ToothDrawerPerioAccordion",
+					});
 					showToast(err instanceof Error ? err.message : "Ошибка сети при сохранении пародонта", "error");
 				});
 		},
@@ -271,8 +348,10 @@ export const ToothDrawerPerioAccordion: React.FC<ToothDrawerPerioAccordionProps>
 					objectiveStatus: existing ? `${existing}\n\n${clinicalNoteText}` : clinicalNoteText,
 				};
 			});
-		} catch {
-			// safe
+		} catch (visitStoreErr: unknown) {
+			clientLogger.warn("[ToothDrawerPerioAccordion] Failed to update visitStore objectiveStatus", visitStoreErr, {
+				module: "ToothDrawerPerioAccordion",
+			});
 		}
 		if (typeof window !== "undefined") {
 			emitClinicEvent("soap:apply-protocol", { statusLocalis: clinicalNoteText, objectiveStatus: clinicalNoteText, mode: "smart_append" });

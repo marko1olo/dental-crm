@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { rubToKopecks, type Kopecks } from "@dental/shared";
+import { kopecksMul, rubToKopecks, toExactKopecks } from "@dental/shared";
 import { showToast } from "../../GlobalToast.js";
 import {
 	generateFiscalReceipt54Fz,
@@ -29,6 +29,8 @@ export function useCashReceiptPrintState(props: CashReceiptPrintModalProps) {
 		if (invoice) {
 			const isWarranty =
 				invoice.status === "warranty_100" || (invoice.totalAmountRub ?? 0) === 0;
+			const zeroKop = toExactKopecks(0);
+			const invoiceTotalKop = rubToKopecks(invoice.totalAmountRub || 0);
 
 			const invoiceItems: readonly Order804nFiscalReceiptItem[] =
 				invoice.items && invoice.items.length > 0
@@ -49,15 +51,15 @@ export function useCashReceiptPrintState(props: CashReceiptPrintModalProps) {
 								quantity: qty,
 								priceRub: isWarranty ? 0 : priceRub,
 								unitPriceRub: isWarranty ? 0 : priceRub,
-								unitPriceKopecks: (isWarranty ? 0 : priceKop) as Kopecks,
+								unitPriceKopecks: isWarranty ? zeroKop : priceKop,
 								discountRub: isWarranty ? priceRub : 0,
-								discountKopecks: (isWarranty ? priceKop : 0) as Kopecks,
+								discountKopecks: isWarranty ? priceKop : zeroKop,
 								grossRub: priceRub * qty,
-								grossKopecks: (priceKop * qty) as Kopecks,
+								grossKopecks: kopecksMul(priceKop, qty),
 								amountRub: isWarranty ? 0 : totalRub,
-								amountKopecks: (isWarranty ? 0 : totalKop) as Kopecks,
+								amountKopecks: isWarranty ? zeroKop : totalKop,
 								vatRate: "vat_none" as const,
-								taxRateKopecks: 0 as Kopecks,
+								taxRateKopecks: zeroKop,
 								paymentSubject: "service" as const,
 								paymentMethod: "full_payment" as const,
 								quantityMeasure: "piece" as const,
@@ -76,15 +78,15 @@ export function useCashReceiptPrintState(props: CashReceiptPrintModalProps) {
 								quantity: 1,
 								priceRub: isWarranty ? 0 : (invoice.totalAmountRub || 0),
 								unitPriceRub: isWarranty ? 0 : (invoice.totalAmountRub || 0),
-								unitPriceKopecks: (isWarranty ? 0 : rubToKopecks(invoice.totalAmountRub || 0)) as Kopecks,
+								unitPriceKopecks: isWarranty ? zeroKop : invoiceTotalKop,
 								discountRub: isWarranty ? (invoice.totalAmountRub || 0) : 0,
-								discountKopecks: (isWarranty ? rubToKopecks(invoice.totalAmountRub || 0) : 0) as Kopecks,
+								discountKopecks: isWarranty ? invoiceTotalKop : zeroKop,
 								grossRub: invoice.totalAmountRub || 0,
-								grossKopecks: rubToKopecks(invoice.totalAmountRub || 0) as Kopecks,
+								grossKopecks: invoiceTotalKop,
 								amountRub: isWarranty ? 0 : (invoice.totalAmountRub || 0),
-								amountKopecks: (isWarranty ? 0 : rubToKopecks(invoice.totalAmountRub || 0)) as Kopecks,
+								amountKopecks: isWarranty ? zeroKop : invoiceTotalKop,
 								vatRate: "vat_none" as const,
-								taxRateKopecks: 0 as Kopecks,
+								taxRateKopecks: zeroKop,
 								paymentSubject: "service" as const,
 								paymentMethod: "full_payment" as const,
 								quantityMeasure: "piece" as const,

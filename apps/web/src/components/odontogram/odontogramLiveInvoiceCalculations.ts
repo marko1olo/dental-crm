@@ -1,5 +1,6 @@
 import { isDeciduousTooth } from "../treatment-plans/treatmentPlanStagesEngine";
 import { basisPointsFromPercent, kopecksToRubles, rublesToKopecks, percentageOfKopecks, toExactKopecks } from "@dental/shared";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 import type { ToothData } from "./ToothChart";
 
 export interface ClinicServiceCatalogEntry {
@@ -641,16 +642,11 @@ export function calculateLiveInvoiceItems(
 			}
 		}
 
+		const clin = isPlainRecord(t.clinicalData) ? t.clinicalData : undefined;
 		const hasSecondaryCaries =
 			Boolean(t.hasSecondaryCaries) ||
-			Boolean(
-				(t.clinicalData as Record<string, unknown> | undefined)
-					?.hasSecondaryCaries,
-			) ||
-			Boolean(
-				(t.clinicalData as Record<string, unknown> | undefined)
-					?.secondaryCariesUnderFilling,
-			);
+			Boolean(clin?.hasSecondaryCaries) ||
+			Boolean(clin?.secondaryCariesUnderFilling);
 
 		if (!state || state === "Healthy" || (state === "Filled" && !hasSecondaryCaries)) continue;
 
@@ -697,11 +693,8 @@ export function calculateLiveInvoiceItems(
 		// 3. Взрослая эндодонтия (Пульпит и Периодонтит постоянных зубов 11..48)
 		if (state === "Pulpitis" || state === "Periodontitis") {
 			const clinicalCanals =
-				t.clinicalData &&
-				typeof t.clinicalData === "object" &&
-				"canals" in t.clinicalData &&
-				Array.isArray((t.clinicalData as { canals?: unknown[] }).canals)
-					? (t.clinicalData as { canals?: unknown[] }).canals?.length
+				clin && "canals" in clin && Array.isArray(clin.canals)
+					? clin.canals.length
 					: undefined;
 
 			const canalsCount = getAnatomicalRootCanalCount(num, clinicalCanals);
@@ -764,16 +757,11 @@ export function calculateLiveInvoiceItems(
 			if (Array.isArray(t.surfaces) && t.surfaces.length > 0) {
 				surfaceCount = t.surfaces.length;
 			} else if (
-				t.clinicalData &&
-				typeof t.clinicalData === "object" &&
-				"defectSurfaces" in t.clinicalData &&
-				Array.isArray(
-					(t.clinicalData as { defectSurfaces?: unknown[] }).defectSurfaces,
-				)
+				clin &&
+				"defectSurfaces" in clin &&
+				Array.isArray(clin.defectSurfaces)
 			) {
-				surfaceCount = (
-					t.clinicalData as { defectSurfaces: unknown[] }
-				).defectSurfaces.length;
+				surfaceCount = clin.defectSurfaces.length;
 			}
 
 			const pr = resolveCatalogProc(

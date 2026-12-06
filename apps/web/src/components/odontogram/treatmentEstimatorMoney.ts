@@ -10,6 +10,7 @@ import {
 	percentageOfKopecks,
 	sumKopecks,
 } from "@dental/shared";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 import {
 	basisPointsFromPercent,
 	coveragePercentForCategory,
@@ -25,8 +26,8 @@ export type EstimatorContract = InsuranceCoveragePercents | null;
  * Четыре процента договора из ответа сервера.
  */
 export function estimatorContractFrom(raw: unknown): EstimatorContract {
-	if (!raw || typeof raw !== "object") return null;
-	const source = raw as Record<string, unknown>;
+	if (!isPlainRecord(raw)) return null;
+	const source = raw;
 	const pct = (value: unknown): number =>
 		typeof value === "number" &&
 		Number.isFinite(value) &&

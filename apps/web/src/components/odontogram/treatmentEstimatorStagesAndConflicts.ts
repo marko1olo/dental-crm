@@ -4,7 +4,15 @@
  * Мандат 8b: Строго <= 500 строк (Sweet spot 300–400 строк).
  */
 
-import { type Kopecks, parseKopecks, kopecksToRubles, rublesToKopecks, percentageOfKopecks } from "@dental/shared";
+import {
+	type Kopecks,
+	kopecksAdd,
+	kopecksToRubles,
+	parseKopecks,
+	percentageOfKopecks,
+	rublesToKopecks,
+	toExactKopecks,
+} from "@dental/shared";
 import { basisPointsFromPercent } from "../treatment-plans/planInsuranceCoverage";
 import { PLAN_SERVICE_RULES, type PlanPriceCatalogItem } from "../treatment-plans/planPricing";
 import type { TreatmentPlanItem, TreatmentPlanStageKind } from "../treatment-plans/types";
@@ -94,12 +102,20 @@ export const STAGE_DEFINITIONS: Record<TreatmentStageId, { titleRu: string; desc
 	},
 };
 
+const TREATMENT_STAGE_IDS: readonly TreatmentStageId[] = [
+	"stage_1_therapy",
+	"stage_2_endo",
+	"stage_3_surgery",
+	"stage_4_orthopedics",
+	"stage_5_hygiene",
+];
+
 export function estimatorStagesBreakdown(
 	items: readonly PlanItem[],
 	contract: EstimatorContract,
 ): readonly TreatmentStageSummary[] {
 	const stageMap = new Map<TreatmentStageId, PlanItem[]>();
-	for (const id of Object.keys(STAGE_DEFINITIONS) as TreatmentStageId[]) {
+	for (const id of TREATMENT_STAGE_IDS) {
 		stageMap.set(id, []);
 	}
 	for (const it of items) {
@@ -109,12 +125,12 @@ export function estimatorStagesBreakdown(
 		stageMap.set(stageId, list);
 	}
 
-	return (Object.keys(STAGE_DEFINITIONS) as TreatmentStageId[]).map((stageId) => {
+	return TREATMENT_STAGE_IDS.map((stageId) => {
 		const def = STAGE_DEFINITIONS[stageId];
 		const stageItems = stageMap.get(stageId) ?? [];
-		let grossKopecks = 0 as Kopecks;
-		let discountKopecks = 0 as Kopecks;
-		let payableKopecks = 0 as Kopecks;
+		let grossKopecks: Kopecks = toExactKopecks(0);
+		let discountKopecks: Kopecks = toExactKopecks(0);
+		let payableKopecks: Kopecks = toExactKopecks(0);
 		let incompleteRowsCount = 0;
 
 		for (const it of stageItems) {
@@ -123,9 +139,9 @@ export function estimatorStagesBreakdown(
 				incompleteRowsCount += 1;
 				continue;
 			}
-			grossKopecks = (grossKopecks + m.lineKopecks) as Kopecks;
-			discountKopecks = (discountKopecks + (safeKopecks(it.discount) ?? 0)) as Kopecks;
-			payableKopecks = (payableKopecks + m.payableKopecks) as Kopecks;
+			grossKopecks = kopecksAdd(grossKopecks, m.lineKopecks);
+			discountKopecks = kopecksAdd(discountKopecks, safeKopecks(it.discount) ?? toExactKopecks(0));
+			payableKopecks = kopecksAdd(payableKopecks, m.payableKopecks);
 		}
 
 		return {
@@ -137,7 +153,7 @@ export function estimatorStagesBreakdown(
 			grossKopecks,
 			discountKopecks,
 			payableKopecks,
-			dmsCoveredKopecks: Math.max(0, grossKopecks - payableKopecks) as Kopecks,
+			dmsCoveredKopecks: toExactKopecks(Math.max(0, grossKopecks - payableKopecks)),
 			grossRub: kopecksToRubles(grossKopecks),
 			payableRub: kopecksToRubles(payableKopecks),
 			incompleteRowsCount,

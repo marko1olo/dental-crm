@@ -35,7 +35,8 @@ export async function syncPendingStudiesToServer(options?: {
 			let failedInStudy = 0;
 
 			for (let i = 0; i < slices.length; i++) {
-				const slice = slices[i]!;
+				const slice = slices[i];
+				if (!slice) continue;
 				const targetPatientId = options?.patientId || study.patientId || "";
 				const url = targetPatientId
 					? `/api/dicomweb/studies?patientId=${encodeURIComponent(targetPatientId)}`
@@ -43,11 +44,14 @@ export async function syncPendingStudiesToServer(options?: {
 
 				try {
 					if (slice.buffer.byteLength > DEFAULT_CHUNK_SIZE_BYTES && targetPatientId) {
-						const dicomBlob = new Blob([slice.buffer], { type: "application/dicom" });
-						const dicomFile =
-							typeof File !== "undefined"
-								? new File([dicomBlob], `${study.studyInstanceUid}_${i}.dcm`, { type: "application/dicom" })
-								: (Object.assign(dicomBlob, { name: `${study.studyInstanceUid}_${i}.dcm` }) as File);
+						if (typeof File === "undefined") {
+							logger.warn("[dicomOfflineSync] File constructor is unavailable in this environment");
+							failedInStudy++;
+							continue;
+						}
+						const dicomFile = new File([slice.buffer], `${study.studyInstanceUid}_${i}.dcm`, {
+							type: "application/dicom",
+						});
 						const chunkRes = await uploadImagingScanChunked({
 							file: dicomFile,
 							patientId: targetPatientId,
@@ -68,7 +72,8 @@ export async function syncPendingStudiesToServer(options?: {
 						if (res.ok) syncedSlices++;
 						else failedInStudy++;
 					}
-				} catch {
+				} catch (sliceErr: unknown) {
+					logger.warn("[dicomOfflineSync] Ошибка отправки среза DICOM на сервер:", sliceErr);
 					failedInStudy++;
 				}
 				options?.onProgress?.(syncedSlices, slices.length);

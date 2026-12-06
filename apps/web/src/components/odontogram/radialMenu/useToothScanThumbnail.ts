@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import { isDemoPatientId, isDemoShowcaseMode } from "../../../lib/demoMode";
 import { useVisitStore } from "../../../store/visitStore";
-import { emitClinicEvent } from "../../../lib/clinicEventBus";
-import { onClinicEvent } from "../../../lib/clinicEventBus";
+import { emitClinicEvent, onClinicEvent } from "../../../lib/clinicEventBus";
+import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { isPlainRecord, unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
+import { clientLogger } from "../../../services/logging/clientLogger";
+import { readOptionalStringProp } from "../../../utils/typeGuards";
 
 export function useToothScanThumbnail(toothNumber: number, selectedPatientId?: string | null) {
 	const [toothScanThumbnail, setToothScanThumbnail] = useState<{ id: string; url: string; title: string } | null>(null);
@@ -26,32 +29,50 @@ export function useToothScanThumbnail(toothNumber: number, selectedPatientId?: s
 		}
 
 		const fetchThumbnail = () => {
-			fetch(`/api/imaging/studies?patientId=${encodeURIComponent(selectedPatientId)}`)
-				.then(async (res) => (res.ok ? res.json() : []))
+			fetch(`/api/imaging/studies?patientId=${encodeURIComponent(selectedPatientId)}`, {
+				headers: denteClinicalReadHeaders(),
+			})
+				.then(async (res) => {
+					if (!res.ok) {
+						throw new Error(`HTTP ${res.status}`);
+					}
+					return (await res.json()) as unknown;
+				})
 				.then((json: unknown) => {
 					if (!active) return;
-					const rawList: unknown[] = Array.isArray(json)
-						? json
-						: (json && typeof json === "object" && "data" in json && Array.isArray((json as { data: unknown }).data))
-							? (json as { data: unknown[] }).data
+					const unwrapped = unwrapApiEnvelope(json);
+					const rawList: unknown[] = Array.isArray(unwrapped)
+						? unwrapped
+						: isPlainRecord(unwrapped) && Array.isArray(unwrapped.data)
+							? unwrapped.data
 							: [];
-					const matched = rawList.find((s: unknown) => {
-						if (!s || typeof s !== "object") return false;
-						const item = s as { toothCode?: string | null };
-						return String(item.toothCode ?? "").trim() === toothStr;
-					}) as { id: string; imageDataUri?: string; fileUrl?: string; title?: string; originalFilename?: string } | undefined;
+					const matched = rawList.find((s): s is Record<string, unknown> => {
+						if (!isPlainRecord(s)) return false;
+						const toothCode = readOptionalStringProp(s, "toothCode");
+						return (toothCode ?? "").trim() === toothStr;
+					});
+					const matchedId = matched ? readOptionalStringProp(matched, "id") : undefined;
 
-					if (matched && matched.id) {
+					if (matched && matchedId) {
+						const imageDataUri = readOptionalStringProp(matched, "imageDataUri");
+						const fileUrl = readOptionalStringProp(matched, "fileUrl");
+						const title = readOptionalStringProp(matched, "title");
+						const originalFilename = readOptionalStringProp(matched, "originalFilename");
 						setToothScanThumbnail({
-							id: matched.id,
-							url: matched.imageDataUri || matched.fileUrl || `/api/imaging/studies/${matched.id}/file`,
-							title: matched.title || matched.originalFilename || `RVG Зуб #${toothNumber}`,
+							id: matchedId,
+							url: imageDataUri || fileUrl || `/api/imaging/studies/${matchedId}/file`,
+							title: title || originalFilename || `RVG Зуб #${toothNumber}`,
 						});
 					} else {
 						setToothScanThumbnail(null);
 					}
 				})
-				.catch(() => {
+				.catch((err: unknown) => {
+					clientLogger.warn("[useToothScanThumbnail] Failed to fetch RVG thumbnail", {
+						toothNumber,
+						patientId: selectedPatientId,
+						error: err instanceof Error ? err.message : String(err),
+					});
 					if (active) setToothScanThumbnail(null);
 				});
 		};
@@ -77,8 +98,11 @@ export function useToothScanThumbnail(toothNumber: number, selectedPatientId?: s
 		if (typeof window !== "undefined") {
 			try {
 				useVisitStore.getState().setActiveToothNumber(toothNumber);
-			} catch {
-				// outside visit store
+			} catch (err: unknown) {
+				clientLogger.warn("[useToothScanThumbnail] Failed to set active tooth in visit store", {
+					toothNumber,
+					error: err instanceof Error ? err.message : String(err),
+				});
 			}
 			const detail = {
 				toothFdiCode: String(toothNumber),

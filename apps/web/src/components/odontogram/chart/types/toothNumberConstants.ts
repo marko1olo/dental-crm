@@ -30,9 +30,10 @@ export const ADULT_FRONT_TEETH: readonly number[] = [
 ];
 
 export function createDefaultAdultTeethData(): ToothData[] {
+	const healthyState: ToothState = "Healthy";
 	return ALL_ADULT_TEETH_NUMBERS.map((toothNumber) => ({
 		toothNumber,
-		state: "Healthy" as ToothState,
+		state: healthyState,
 	}));
 }
 

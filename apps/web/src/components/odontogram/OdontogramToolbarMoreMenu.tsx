@@ -47,7 +47,8 @@ export const OdontogramToolbarMoreMenu: React.FC<OdontogramToolbarMoreMenuProps>
 
 		useEffect(() => {
 			const handleClickOutside = (e: MouseEvent) => {
-				const target = e.target as Node;
+				if (!(e.target instanceof Node)) return;
+				const target = e.target;
 				const insideTrigger = moreMenuRef.current?.contains(target) ?? false;
 				const insidePortal = portalMenuRef.current?.contains(target) ?? false;
 				if (!insideTrigger && !insidePortal) {

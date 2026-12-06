@@ -89,10 +89,10 @@ export function areAnatomicalToothPropsEqual(prev: AnatomicalToothProps, next: A
 	const prevLayers = prev.layers;
 	const nextLayers = next.layers;
 	if (!prevLayers || !nextLayers) return false;
-	const pK = Object.keys(prevLayers) as (keyof typeof prevLayers)[];
-	const nK = Object.keys(nextLayers) as (keyof typeof nextLayers)[];
+	const pK = Object.keys(prevLayers);
+	const nK = Object.keys(nextLayers);
 	if (pK.length !== nK.length) return false;
-	return pK.every((k) => prevLayers[k] === nextLayers[k]);
+	return pK.every((k) => Reflect.get(prevLayers, k) === Reflect.get(nextLayers, k));
 }
 
 export const AnatomicalTooth: React.FC<AnatomicalToothProps> = React.memo((props) => {

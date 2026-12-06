@@ -1,5 +1,6 @@
 import type { OdontogramViewMode } from "@dental/shared";
 import { useCallback, useState } from "react";
+import { clientLogger } from "../../services/logging/clientLogger";
 import { useAppStore } from "../../store/appStore";
 import {
 	loadUiPreferences,
@@ -29,8 +30,11 @@ export function useOdontogramPreferencesMode(
 				if (typeof setStoreMode === "function") setStoreMode(newMode);
 				const currentPrefs = loadUiPreferences();
 				saveUiPreferences({ ...currentPrefs, odontogramViewMode: newMode });
-			} catch {
-				/* safe fallback */
+			} catch (err: unknown) {
+				clientLogger.warn("[useOdontogramPreferencesMode] Failed to persist odontogram view mode", {
+					newMode,
+					error: err instanceof Error ? err.message : String(err),
+				});
 			}
 			onViewModeChange?.(newMode);
 		},

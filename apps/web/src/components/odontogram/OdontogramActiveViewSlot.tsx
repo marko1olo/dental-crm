@@ -1,9 +1,11 @@
 import type { OdontogramViewMode } from "@dental/shared";
 import React, { useState, useEffect, useCallback } from "react";
 import { showToast } from "../../components/GlobalToast";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 import { DenteButton } from "../ui";
 import { SoundFeedbackService } from "../../services/audio/SoundFeedbackService";
 import { useAppStore } from "../../store/appStore";
+import { readOptionalStringProp } from "../../utils/typeGuards";
 import { WheelerToothArch } from "./WheelerToothArch";
 import { OdontogramBatchBar } from "./OdontogramBatchBar";
 
@@ -117,15 +119,27 @@ export const OdontogramActiveViewSlot: React.FC<
 		[onQuickStateChange, clinicServiceCatalog],
 	);
 
-	const sharedSelectTeethGroup = typeof sharedViewProps?.onSelectTeethGroup === "function"
-		? (sharedViewProps.onSelectTeethGroup as (teeth: number[]) => void)
-		: undefined;
-	const sharedClearSelection = typeof sharedViewProps?.onClearSelection === "function"
-		? (sharedViewProps.onClearSelection as () => void)
-		: undefined;
-	const sharedInvertSelection = typeof sharedViewProps?.onInvertSelection === "function"
-		? (sharedViewProps.onInvertSelection as () => void)
-		: undefined;
+	const rawSelectTeethGroup = sharedViewProps?.onSelectTeethGroup;
+	const sharedSelectTeethGroup =
+		typeof rawSelectTeethGroup === "function"
+			? (teeth: number[]) => {
+					rawSelectTeethGroup(teeth);
+				}
+			: undefined;
+	const rawClearSelection = sharedViewProps?.onClearSelection;
+	const sharedClearSelection =
+		typeof rawClearSelection === "function"
+			? () => {
+					rawClearSelection();
+				}
+			: undefined;
+	const rawInvertSelection = sharedViewProps?.onInvertSelection;
+	const sharedInvertSelection =
+		typeof rawInvertSelection === "function"
+			? () => {
+					rawInvertSelection();
+				}
+			: undefined;
 
 	return (
 		<div className="flex flex-col lg:flex-row gap-3 w-full items-start relative">
@@ -259,26 +273,32 @@ export const OdontogramActiveViewSlot: React.FC<
 								maybeState?: ToothState,
 								maybeSurfaces?: readonly string[],
 							) => {
-								if (Array.isArray(batchOrTargets) && batchOrTargets.length > 0 && typeof batchOrTargets[0] === "object" && batchOrTargets[0] !== null) {
+								const isBatchObject = (
+									item: unknown,
+								): item is { readonly toothNumber: number; readonly state: ToothState; readonly surfaces?: readonly string[] } =>
+									isPlainRecord(item) && typeof item.toothNumber === "number" && typeof item.state === "string";
+								if (Array.isArray(batchOrTargets) && batchOrTargets.length > 0 && isBatchObject(batchOrTargets[0])) {
 									const grouped = new Map<string, { teeth: number[]; state: ToothState; surfaces?: readonly string[] }>();
-									(batchOrTargets as readonly { readonly toothNumber: number; readonly state: ToothState; readonly surfaces?: readonly string[] }[]).forEach((item) => {
-										const key = `${item.state}::${(item.surfaces ?? []).join(",")}`;
+									for (const entry of batchOrTargets) {
+										if (!isBatchObject(entry)) continue;
+										const key = `${entry.state}::${(entry.surfaces ?? []).join(",")}`;
 										const existing = grouped.get(key);
 										if (existing) {
-											existing.teeth.push(item.toothNumber);
+											existing.teeth.push(entry.toothNumber);
 										} else {
 											grouped.set(key, {
-												teeth: [item.toothNumber],
-												state: item.state,
-												...(item.surfaces ? { surfaces: item.surfaces } : {}),
+												teeth: [entry.toothNumber],
+												state: entry.state,
+												...(entry.surfaces ? { surfaces: entry.surfaces } : {}),
 											});
 										}
-									});
+									}
 									grouped.forEach((group) => {
 										handleInterceptedQuickStateChange(group.teeth, group.state, group.surfaces);
 									});
 								} else if (Array.isArray(batchOrTargets) && maybeState) {
-									handleInterceptedQuickStateChange(batchOrTargets as number[], maybeState, maybeSurfaces);
+									const numericTargets = batchOrTargets.filter((item): item is number => typeof item === "number");
+									handleInterceptedQuickStateChange(numericTargets, maybeState, maybeSurfaces);
 								}
 							}}
 						/>
@@ -292,8 +312,8 @@ export const OdontogramActiveViewSlot: React.FC<
 					clinicServiceCatalog={clinicServiceCatalog}
 					isOpen={isLiveInvoiceOpen}
 					onClose={() => setIsLiveInvoiceOpen(false)}
-					patientId={patientId ?? (sharedViewProps?.patientId as string | undefined)}
-					patientName={patientName ?? (sharedViewProps?.patientName as string | undefined)}
+					patientId={patientId ?? readOptionalStringProp(sharedViewProps, "patientId")}
+					patientName={patientName ?? readOptionalStringProp(sharedViewProps, "patientName")}
 					onGenerateTreatmentPlan={onGenerateTreatmentPlan}
 					onCreateInvoice={onCreateInvoice}
 					className="rounded-2xl border border-[var(--line)] overflow-hidden"

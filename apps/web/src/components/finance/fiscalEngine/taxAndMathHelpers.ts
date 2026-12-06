@@ -77,8 +77,9 @@ export function calculateTaxDeductionBreakdown(
 		if ("amountKopecks" in item && typeof item.amountKopecks === "number") {
 			itemKopecks = item.amountKopecks;
 		} else {
-			const unitRub =
-				item.unitPriceRub || (item as { priceRub?: number }).priceRub || 0;
+			const fallbackPriceRub =
+				"priceRub" in item && typeof item.priceRub === "number" ? item.priceRub : 0;
+			const unitRub = item.unitPriceRub || fallbackPriceRub || 0;
 			const qty = item.quantity || 1;
 			const discRub = item.discountRub || 0;
 			const netRub = Math.max(0, unitRub * qty - discRub);

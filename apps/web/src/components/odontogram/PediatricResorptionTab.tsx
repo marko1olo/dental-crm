@@ -80,7 +80,8 @@ export const PediatricResorptionTab: React.FC<PediatricResorptionTabProps> = ({
 	};
 
 	const handleApplyAllZero = () => {
-		const updates = ALL_PRIMARY_TEETH.map((tooth) => ({ toothNumber: tooth, resorptionStage: 0 as ResorptionStagePercent }));
+		const zeroStage: ResorptionStagePercent = 0;
+		const updates = ALL_PRIMARY_TEETH.map((tooth) => ({ toothNumber: tooth, resorptionStage: zeroStage }));
 		if (onBatchUpdateResorption) onBatchUpdateResorption(updates);
 		else if (onUpdateToothResorption) updates.forEach((u) => onUpdateToothResorption(u.toothNumber, u.resorptionStage));
 		showToast("Резорбция 0% (интактные корни) применена ко всем молочным зубам", "info", 3000);

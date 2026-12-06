@@ -3,6 +3,12 @@ import { Search, X, Trash2, Download } from "lucide-react";
 import type { LogLevel } from "@dental/shared";
 import type { TabKind } from "./diagnosticDrawerTypes";
 
+const LOG_LEVEL_FILTERS: ReadonlyArray<"ALL" | LogLevel> = ["ALL", "DEBUG", "INFO", "WARN", "ERROR", "AUDIT"];
+
+function isLogLevelFilter(value: string): value is "ALL" | LogLevel {
+	return LOG_LEVEL_FILTERS.some((level) => level === value);
+}
+
 interface DiagnosticDrawerToolbarProps {
 	activeTab: TabKind;
 	searchQuery: string;
@@ -58,7 +64,11 @@ export const DiagnosticDrawerToolbar: React.FC<DiagnosticDrawerToolbarProps> = (
 					<select
 						className="dente-diagnostic-select"
 						value={logLevelFilter}
-						onChange={(e) => setLogLevelFilter(e.target.value as "ALL" | LogLevel)}
+						onChange={(e) => {
+							if (isLogLevelFilter(e.target.value)) {
+								setLogLevelFilter(e.target.value);
+							}
+						}}
 						aria-label="Фильтр уровня логов"
 					>
 						<option value="ALL">Все уровни</option>

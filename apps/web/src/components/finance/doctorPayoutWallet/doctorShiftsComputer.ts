@@ -5,7 +5,7 @@
 
 import type { DoctorPayoutRow, DoctorPayoutVisit, ShiftSummaryItem } from "./types.js";
 import { formatShiftDate } from "./types.js";
-import { rublesToKopecks, kopecksToRubles, percentageOfKopecks, type Kopecks } from "@dental/shared";
+import { rublesToKopecks, kopecksToRubles, percentageOfKopecks, toExactKopecks } from "@dental/shared";
 
 export function computeDoctorShifts(
 	currentDoctor: DoctorPayoutRow | null,
@@ -85,7 +85,7 @@ export function computeDoctorShifts(
 			}
 
 			const netKop = Math.max(0, revKop - matKop - labKop);
-			const earnedKop = percentageOfKopecks(netKop as Kopecks, commissionBasisPoints);
+			const earnedKop = percentageOfKopecks(toExactKopecks(netKop), commissionBasisPoints);
 
 			shiftRevKop += revKop;
 			shiftMatKop += matKop;
@@ -95,7 +95,7 @@ export function computeDoctorShifts(
 		}
 
 		const shiftNetRevKop = Math.max(0, shiftRevKop - shiftMatKop - shiftLabKop);
-		const totalShiftEarnedKop = percentageOfKopecks(shiftNetRevKop as Kopecks, commissionBasisPoints);
+		const totalShiftEarnedKop = percentageOfKopecks(toExactKopecks(shiftNetRevKop), commissionBasisPoints);
 
 		const sumDraftEarnedKop = visitDrafts.reduce((acc, d) => acc + d.earnedKop, 0);
 		const residualKop = totalShiftEarnedKop - sumDraftEarnedKop;
@@ -104,10 +104,10 @@ export function computeDoctorShifts(
 			const finalEarnedKop = (idx === visitDrafts.length - 1) ? Math.max(0, d.earnedKop + residualKop) : d.earnedKop;
 			return {
 				...d.visit,
-				materialsCostRub: kopecksToRubles(d.matKop as Kopecks),
-				labCostRub: kopecksToRubles(d.labKop as Kopecks),
-				netRevenueRub: kopecksToRubles(d.netKop as Kopecks),
-				earnedRub: kopecksToRubles(finalEarnedKop as Kopecks),
+				materialsCostRub: kopecksToRubles(toExactKopecks(d.matKop)),
+				labCostRub: kopecksToRubles(toExactKopecks(d.labKop)),
+				netRevenueRub: kopecksToRubles(toExactKopecks(d.netKop)),
+				earnedRub: kopecksToRubles(toExactKopecks(finalEarnedKop)),
 			};
 		});
 
@@ -131,7 +131,7 @@ export function computeDoctorShifts(
 			visits: enrichedVisits,
 			patientCount: rawVList.length,
 			estimatedHours,
-			shiftRevenueRub: kopecksToRubles(shiftRevKop as Kopecks),
+			shiftRevenueRub: kopecksToRubles(toExactKopecks(shiftRevKop)),
 			shiftEarnedRub: kopecksToRubles(totalShiftEarnedKop),
 		};
 	});

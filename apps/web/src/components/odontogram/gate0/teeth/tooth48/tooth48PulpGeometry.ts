@@ -42,7 +42,7 @@ export const TOOTH48_PULP_GEOMETRY = {
 				"M 60.5,71.0 C 56.5,92.0 46.5,118.0 38.5,144.5 " +
 				"L 40.5,144.5 C 49.5,118.0 59.5,92.0 63.5,71.0 Z",
 		},
-	] as readonly Tooth48CanalAnatomy[],
+	] satisfies readonly Tooth48CanalAnatomy[],
 	cShapedIsthmus:
 		"M 30.0,99.0 C 36.0,100.5 44.0,100.5 50.0,99.0 C 50.0,100.5 44.0,102.0 36.0,102.0 C 30.0,102.0 30.0,100.5 30.0,99.0 Z",
 	rostrumMap: {

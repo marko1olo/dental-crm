@@ -6,7 +6,7 @@
  * to eliminate data loss upon browser crashes or forced tab closes (Mandate 8e).
  */
 
-import type { ToothData } from "../ToothChart";
+import type { ToothData, ToothState } from "../ToothChart";
 import {
 	loadStoredTeethData,
 	saveStoredTeethData,
@@ -18,6 +18,109 @@ import {
 	openOfflineOutboxDb,
 } from "../../../services/offline/storage/idbDatabase";
 import { logger } from "../../../utils/logger";
+import { isRecordKey } from "../../../utils/typeGuards";
+
+const VALID_TOOTH_STATE_MAP: Record<ToothState, ToothState> = {
+	Healthy: "Healthy",
+	Caries: "Caries",
+	Pulpitis: "Pulpitis",
+	Periodontitis: "Periodontitis",
+	Filled: "Filled",
+	Crown: "Crown",
+	Planned_Crown: "Planned_Crown",
+	Implant: "Implant",
+	Planned_Implant: "Planned_Implant",
+	Missing: "Missing",
+	Retained: "Retained",
+	Root: "Root",
+	Temporary_Crown: "Temporary_Crown",
+	Veneer: "Veneer",
+	Inlay: "Inlay",
+	Primary: "Primary",
+	Resection: "Resection",
+	Gingivitis: "Gingivitis",
+	Periodontitis_Mild: "Periodontitis_Mild",
+	Periodontitis_Moderate: "Periodontitis_Moderate",
+	Periodontitis_Severe: "Periodontitis_Severe",
+	Mobility_1: "Mobility_1",
+	Mobility_2: "Mobility_2",
+	Mobility_3: "Mobility_3",
+	Mobility_I: "Mobility_I",
+	Mobility_II: "Mobility_II",
+	Mobility_III: "Mobility_III",
+	Mobility_IV: "Mobility_IV",
+	Furcation_1: "Furcation_1",
+	Furcation_2: "Furcation_2",
+	Furcation_3: "Furcation_3",
+	Furcation_I: "Furcation_I",
+	Furcation_II: "Furcation_II",
+	Furcation_III: "Furcation_III",
+	Root_Canal_Treated: "Root_Canal_Treated",
+	Bridge: "Bridge",
+	Bridge_Abutment: "Bridge_Abutment",
+	Extracted: "Extracted",
+	Impacted: "Impacted",
+	Calculus: "Calculus",
+	Bleeding: "Bleeding",
+	Recession: "Recession",
+	Pocket: "Pocket",
+	Defective_Restoration: "Defective_Restoration",
+};
+
+const LOWERCASE_TOOTH_STATE_ALIASES: Record<string, ToothState> = {
+	healthy: "Healthy",
+	caries: "Caries",
+	pulpitis: "Pulpitis",
+	periodontitis: "Periodontitis",
+	filled: "Filled",
+	crown: "Crown",
+	planned_crown: "Planned_Crown",
+	implant: "Implant",
+	planned_implant: "Planned_Implant",
+	missing: "Missing",
+	retained: "Retained",
+	root: "Root",
+	defective_restoration: "Defective_Restoration",
+	root_canal_treated: "Root_Canal_Treated",
+	bridge: "Bridge",
+	veneer: "Veneer",
+	inlay: "Inlay",
+	calculus: "Calculus",
+};
+
+export function parseToothStateValue(value: unknown): ToothState | null {
+	if (typeof value !== "string") return null;
+	if (isRecordKey(value, VALID_TOOTH_STATE_MAP)) {
+		return VALID_TOOTH_STATE_MAP[value];
+	}
+	const lower = value.toLowerCase();
+	return LOWERCASE_TOOTH_STATE_ALIASES[lower] ?? null;
+}
+
+export function parseToothDataRecord(raw: unknown): ToothData | null {
+	if (!isPlainRecord(raw)) return null;
+	if (typeof raw.toothNumber !== "number" || !Number.isFinite(raw.toothNumber)) return null;
+	const state = parseToothStateValue(raw.state);
+	if (!state) return null;
+	const surfaces = Array.isArray(raw.surfaces)
+		? raw.surfaces.filter((s): s is string => typeof s === "string")
+		: undefined;
+	return {
+		toothNumber: raw.toothNumber,
+		state,
+		...(surfaces ? { surfaces } : {}),
+		...(typeof raw.notes === "string" ? { notes: raw.notes } : {}),
+		...(isPlainRecord(raw.clinicalData) ? { clinicalData: raw.clinicalData } : {}),
+		...(typeof raw.updatedAt === "string" ? { updatedAt: raw.updatedAt } : {}),
+		...(typeof raw.diagnosis === "string" ? { diagnosis: raw.diagnosis } : {}),
+		...(typeof raw.hasSecondaryCaries === "boolean"
+			? { hasSecondaryCaries: raw.hasSecondaryCaries }
+			: {}),
+		...(typeof raw.secondaryCariesUnderFilling === "boolean"
+			? { secondaryCariesUnderFilling: raw.secondaryCariesUnderFilling }
+			: {}),
+	};
+}
 
 const STORE_NAME = ODONTOGRAM_CACHE_STORE_NAME;
 
@@ -76,13 +179,22 @@ export async function loadToothStatesFromIndexedDb(
 			const store = tx.objectStore(STORE_NAME);
 			const req = store.get(patientId);
 			req.onsuccess = () => {
-				const res = req.result as { states?: ToothData[]; teeth?: ToothData[] } | undefined;
-				const resolved = Array.isArray(res?.states) && res.states.length > 0
-					? res.states
-					: Array.isArray(res?.teeth) && res.teeth.length > 0
-						? res.teeth
-						: null;
-				resolve(resolved);
+				const res: unknown = req.result;
+				const rawList = isPlainRecord(res)
+					? Array.isArray(res.states) && res.states.length > 0
+						? res.states
+						: Array.isArray(res.teeth) && res.teeth.length > 0
+							? res.teeth
+							: null
+					: null;
+				if (!rawList) {
+					resolve(null);
+					return;
+				}
+				const resolved = rawList
+					.map(parseToothDataRecord)
+					.filter((item): item is ToothData => item !== null);
+				resolve(resolved.length > 0 ? resolved : null);
 			};
 			req.onerror = () => resolve(null);
 		});
@@ -211,10 +323,10 @@ export function applyUpdatedStatesToTeeth(
 		const prevClin = isPlainRecord(tooth.clinicalData) ? tooth.clinicalData : {};
 		const isPrevFilling =
 			tooth.state === "Filled" ||
-			(tooth.state as string) === "Filling" ||
+			String(tooth.state) === "Filling" ||
 			Boolean(prevClin.hasFilling);
 		const isIncomingCaries = state === "Caries";
-		const isIncomingFilling = state === "Filled" || (state as string) === "Filling";
+		const isIncomingFilling = state === "Filled" || String(state) === "Filling";
 		const isPrevCaries = tooth.state === "Caries" || Boolean(prevClin.hasCaries);
 
 		let resolvedIncomingSurfaces: string[] = [];
@@ -227,7 +339,7 @@ export function applyUpdatedStatesToTeeth(
 		// Composite state merge: Filling + Caries simultaneously
 		if (isPrevFilling && isIncomingCaries && resolvedIncomingSurfaces.length > 0) {
 			const prevFillSurfs = Array.isArray(prevClin.fillingSurfaces)
-				? (prevClin.fillingSurfaces as string[])
+				? prevClin.fillingSurfaces.filter((s): s is string => typeof s === "string")
 				: (tooth.surfaces ?? []);
 			const mergedSurfaces = Array.from(
 				new Set([...prevFillSurfs, ...resolvedIncomingSurfaces]),
@@ -251,7 +363,7 @@ export function applyUpdatedStatesToTeeth(
 
 		if (isPrevCaries && isIncomingFilling && resolvedIncomingSurfaces.length > 0) {
 			const prevCariesSurfs = Array.isArray(prevClin.defectSurfaces)
-				? (prevClin.defectSurfaces as string[])
+				? prevClin.defectSurfaces.filter((s): s is string => typeof s === "string")
 				: (tooth.surfaces ?? []);
 			const remainingCaries = prevCariesSurfs.filter(
 				(s) => !resolvedIncomingSurfaces.includes(s),

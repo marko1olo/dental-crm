@@ -13,13 +13,37 @@
  */
 
 import type { ToothData } from "../chart/types/toothRendererTypes";
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
+import { isStringUnionValue, readOptionalStringProp } from "../../../utils/typeGuards";
 import {
 	DEFAULT_TOOTH46_LAYERS,
 	type CanalCondition,
+	type ImplantStage,
 	type PeriapicalCondition,
 	type PostCoreType,
 	type Tooth46LayerFlags,
 } from "./tooth46Types";
+
+const IMPLANT_STAGES: readonly ImplantStage[] = [
+	"pure", "healing_abutment", "crown", "crown_screw", "temporary",
+];
+const CANAL_CONDITIONS: readonly CanalCondition[] = [
+	"vital", "pulpitis", "necrotic", "adequate", "underfill", "overfill", "broken_file",
+];
+const PERIAPICAL_CONDITIONS: readonly PeriapicalCondition[] = [
+	"none", "granuloma", "cyst", "resorption",
+];
+const POST_CORE_TYPES: readonly PostCoreType[] = ["fiber", "cast"];
+
+function toMobilityGrade(raw: unknown): 0 | 1 | 2 | 3 | 4 | undefined {
+	if (raw === 0 || raw === 1 || raw === 2 || raw === 3 || raw === 4) return raw;
+	return undefined;
+}
+
+function toFurcationGrade(raw: unknown): 0 | 1 | 2 | 3 | undefined {
+	if (raw === 0 || raw === 1 || raw === 2 || raw === 3) return raw;
+	return undefined;
+}
 import {
 	applyAuxiliaryOverlays,
 	mapClinicalDataToCariesDepth,
@@ -44,7 +68,9 @@ function applyBaseAnatomy(flags: Tooth46LayerFlags, tooth: ToothData, clin: Reco
 		flags.fissures = false;
 		flags.roots = false;
 		flags.missing = false;
-		flags.crownMaterial = mapRestorativeToCrownMaterial(tooth.material ?? (clin.crownMaterial as string));
+		flags.crownMaterial = mapRestorativeToCrownMaterial(
+			tooth.material ?? readOptionalStringProp(clin, "crownMaterial"),
+		);
 		flags.crownCondition = clin.condition === "defective" || clin.defective ? "defective" : "adequate";
 		return true;
 	}
@@ -59,7 +85,7 @@ function applyBaseAnatomy(flags: Tooth46LayerFlags, tooth: ToothData, clin: Reco
 	if (isImplantState) {
 		flags.implant = true;
 		flags.roots = false;
-		flags.implantStage = (clin.stage as Tooth46LayerFlags["implantStage"]) ?? "crown";
+		flags.implantStage = isStringUnionValue(clin.stage, IMPLANT_STAGES) ? clin.stage : "crown";
 		return true;
 	}
 
@@ -103,7 +129,11 @@ function applyCoronalRestoration(flags: Tooth46LayerFlags, tooth: ToothData, cli
 		} else if (isVeneerState) {
 			flags.crownMaterial = "emax";
 		} else {
-			flags.crownMaterial = mapRestorativeToCrownMaterial(tooth.material ?? (clin.crownMaterial as string) ?? (clin.material as string));
+			flags.crownMaterial = mapRestorativeToCrownMaterial(
+				tooth.material ??
+					readOptionalStringProp(clin, "crownMaterial") ??
+					readOptionalStringProp(clin, "material"),
+			);
 		}
 		flags.crownCondition = (clin.condition === "defective" || clin.defective || isDefectiveCrownState) ? "defective" : "adequate";
 		return;
@@ -111,11 +141,11 @@ function applyCoronalRestoration(flags: Tooth46LayerFlags, tooth: ToothData, cli
 
 	// 2. Ceramic Inlays / Onlays / Overlays
 	const isInlayState = state === "Inlay" || state === "inlay" || state === "Onlay" || state === "onlay";
-	const hasInlayMaterial = (tooth.material as string) === "inlay" || (tooth.material as string) === "onlay";
+	const hasInlayMaterial = String(tooth.material) === "inlay" || String(tooth.material) === "onlay";
 	const hasInlayClin = clin.type === "inlay" || clin.type === "onlay" || clin.type === "overlay" || Boolean(clin.inlayOnlay);
 
 	if (!isRootOnly && (isInlayState || hasInlayMaterial || hasInlayClin)) {
-		if ((tooth.material as string) === "onlay" || clin.type === "onlay" || clin.inlayOnlay === "onlay" || state === "Onlay" || state === "onlay") {
+		if (String(tooth.material) === "onlay" || clin.type === "onlay" || clin.inlayOnlay === "onlay" || state === "Onlay" || state === "onlay") {
 			flags.inlayOnlay = "onlay";
 		} else if (clin.type === "overlay" || clin.inlayOnlay === "overlay") {
 			flags.inlayOnlay = "overlay";
@@ -162,8 +192,9 @@ function applyEndodonticStatus(flags: Tooth46LayerFlags, tooth: ToothData, clin:
 			flags.guttaPercha = false;
 		} else {
 			flags.guttaPercha = true;
-			flags.canalCondition = (clin.canalCondition as CanalCondition) ??
-				(state === "Эн" ? "underfill" : state === "Эп" ? "overfill" : "adequate");
+			flags.canalCondition = isStringUnionValue(clin.canalCondition, CANAL_CONDITIONS)
+				? clin.canalCondition
+				: (state === "Эн" ? "underfill" : state === "Эп" ? "overfill" : "adequate");
 		}
 	}
 
@@ -179,14 +210,18 @@ function applyEndodonticStatus(flags: Tooth46LayerFlags, tooth: ToothData, clin:
 		flags.pulp = true;
 		flags.canals = true;
 		flags.periapicalHalo = true;
-		flags.periapicalCondition = (clin.periapicalCondition as PeriapicalCondition) ?? "granuloma";
+		flags.periapicalCondition = isStringUnionValue(clin.periapicalCondition, PERIAPICAL_CONDITIONS)
+			? clin.periapicalCondition
+			: "granuloma";
 		if (!flags.guttaPercha) flags.canalCondition = "necrotic";
 	}
 
 	// 4. Intraradicular Post & Core (Fiber / Cast Core / Titanium)
 	if (tooth.hasPost || clin.hasPost || tooth.postType || clin.postType) {
 		flags.postCore = true;
-		flags.postCoreType = (tooth.postType as PostCoreType) ?? (clin.postType as PostCoreType) ?? "fiber";
+		const toothPost = isStringUnionValue(tooth.postType, POST_CORE_TYPES) ? tooth.postType : undefined;
+		const clinPost = isStringUnionValue(clin.postType, POST_CORE_TYPES) ? clin.postType : undefined;
+		flags.postCoreType = toothPost ?? clinPost ?? "fiber";
 		flags.canals = true;
 	}
 }
@@ -205,14 +240,16 @@ function applyPathologiesAndLesions(flags: Tooth46LayerFlags, tooth: ToothData, 
 	// MODBL Surface Isolation: определяем поверхности пломбы и кариеса для предотвращения взаимного затирания
 	const fillingSurfaces = (Array.isArray(clin.fillingSurfaces)
 		? clin.fillingSurfaces
-		: (flags.composite && !isCariesState && Array.isArray(tooth.surfaces) ? tooth.surfaces : [])) as string[];
+		: (flags.composite && !isCariesState && Array.isArray(tooth.surfaces) ? tooth.surfaces : [])
+	).filter((s): s is string => typeof s === "string");
 	const fillingSet = new Set(fillingSurfaces.map((s) => s.toLowerCase()));
 
 	const rawCariesSurfaces = (Array.isArray(clin.defectSurfaces)
 		? clin.defectSurfaces
 		: (Array.isArray(clin.cariesSurfaces)
 			? clin.cariesSurfaces
-			: (isCariesState && Array.isArray(tooth.surfaces) ? tooth.surfaces : []))) as string[];
+			: (isCariesState && Array.isArray(tooth.surfaces) ? tooth.surfaces : []))
+	).filter((s): s is string => typeof s === "string");
 	const freeCariesSurfaces = rawCariesSurfaces.filter((s) => !fillingSet.has(s.toLowerCase()));
 	const hasNonOverlappingCaries = rawCariesSurfaces.length > 0;
 	const hasCariesSurfaces = Boolean(
@@ -227,7 +264,7 @@ function applyPathologiesAndLesions(flags: Tooth46LayerFlags, tooth: ToothData, 
 		const targetSurfaces = (flags.composite && freeCariesSurfaces.length > 0)
 			? freeCariesSurfaces
 			: (rawCariesSurfaces.length > 0 ? rawCariesSurfaces : (tooth.surfaces ?? []));
-		flags.cariesType = mapSurfacesToCariesType(tooth.toothNumber, targetSurfaces, (clin.cariesType as string) ?? null);
+		flags.cariesType = mapSurfacesToCariesType(tooth.toothNumber, targetSurfaces, readOptionalStringProp(clin, "cariesType") ?? null);
 		flags.cariesDepth = mapClinicalDataToCariesDepth(clin);
 		flags.cariesChronicity = clin.chronicity === "chronic" ? "chronic" : "acute";
 
@@ -240,7 +277,10 @@ function applyPathologiesAndLesions(flags: Tooth46LayerFlags, tooth: ToothData, 
 	// 2. Periapical Lesion (Granuloma / Radicular Cyst)
 	if (tooth.periapicalLesion || clin.hasPeriapicalLesion || clin.periapicalLesion || state === "cyst" || state === "Кс") {
 		flags.periapicalHalo = true;
-		flags.periapicalCondition = (clin.periapicalCondition as Tooth46LayerFlags["periapicalCondition"]) ??
+		const explicitPeriapical = isStringUnionValue(clin.periapicalCondition, PERIAPICAL_CONDITIONS)
+			? clin.periapicalCondition
+			: undefined;
+		flags.periapicalCondition = explicitPeriapical ??
 			(state === "cyst" || state === "Кс" ? "cyst" : flags.periapicalCondition && flags.periapicalCondition !== "none" ? flags.periapicalCondition : "granuloma");
 	}
 
@@ -279,7 +319,7 @@ function applyPathologiesAndLesions(flags: Tooth46LayerFlags, tooth: ToothData, 
 /** Universal multi-layer converter from live CRM ToothData to Wheeler Gate 0 flags. */
 export function toothDataToGate0Flags(tooth: ToothData): Tooth46LayerFlags {
 	const flags: Tooth46LayerFlags = { ...DEFAULT_TOOTH46_LAYERS };
-	const clin = (tooth.clinicalData ?? {}) as Record<string, unknown>;
+	const clin = isPlainRecord(tooth.clinicalData) ? tooth.clinicalData : {};
 
 	const present = applyBaseAnatomy(flags, tooth, clin);
 	if (present) {
@@ -290,14 +330,16 @@ export function toothDataToGate0Flags(tooth: ToothData): Tooth46LayerFlags {
 
 	applyAuxiliaryOverlays(flags, tooth, clin);
 
-	const rawMobility = clin.mobility ?? tooth.mobility;
-	if (typeof rawMobility === "number" && rawMobility >= 0 && rawMobility <= 4) {
-		flags.mobility = rawMobility as 0 | 1 | 2 | 3 | 4;
+	const rawMobility = toMobilityGrade(clin.mobility ?? tooth.mobility);
+	if (rawMobility !== undefined) {
+		flags.mobility = rawMobility;
 	}
 
-	const rawFurcation = clin.furcation ?? clin.furcationGrade ?? tooth.furcation ?? tooth.furcationGrade;
-	if (typeof rawFurcation === "number" && rawFurcation >= 0 && rawFurcation <= 3) {
-		flags.furcation = rawFurcation as 0 | 1 | 2 | 3;
+	const rawFurcation = toFurcationGrade(
+		clin.furcation ?? clin.furcationGrade ?? tooth.furcation ?? tooth.furcationGrade,
+	);
+	if (rawFurcation !== undefined) {
+		flags.furcation = rawFurcation;
 	}
 
 	return flags;

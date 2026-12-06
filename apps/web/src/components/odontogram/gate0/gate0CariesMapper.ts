@@ -1,11 +1,22 @@
 import type { ToothData } from "../chart/types/toothRendererTypes";
+import { isStringUnionValue } from "../../../utils/typeGuards";
 import type { Tooth46LayerFlags } from "./tooth46Types";
 import type {
 	CariesDepth,
 	CariesType,
 	CrownMaterial,
+	PeriapicalCondition,
 	PostCoreType,
 } from "./tooth46PresetTypes";
+
+const KNOWN_CARIES_TYPES: readonly CariesType[] = [
+	"class1", "class2_m", "class2_d", "class2_mo", "class2_do",
+	"class2_mod", "class3", "class4", "class5", "white_spot",
+];
+const PERIAPICAL_CONDITIONS: readonly PeriapicalCondition[] = [
+	"none", "granuloma", "cyst", "resorption",
+];
+const POST_CORE_TYPES: readonly PostCoreType[] = ["fiber", "cast"];
 
 /**
  * Gate 0 — Caries Surface & Clinical Depth Domain Helpers
@@ -30,12 +41,8 @@ export function mapSurfacesToCariesType(
 	surfaces?: readonly string[] | null,
 	explicitType?: string | null,
 ): CariesType {
-	const knownTypes: CariesType[] = [
-		"class1", "class2_m", "class2_d", "class2_mo", "class2_do",
-		"class2_mod", "class3", "class4", "class5", "white_spot",
-	];
-	if (explicitType && knownTypes.includes(explicitType as CariesType)) {
-		return explicitType as CariesType;
+	if (isStringUnionValue(explicitType, KNOWN_CARIES_TYPES)) {
+		return explicitType;
 	}
 
 	const norm = (surfaces ?? [])
@@ -99,16 +106,20 @@ export function applyAuxiliaryOverlays(
 ): void {
 	if (tooth.periapicalLesion || clin.hasPeriapicalLesion || clin.periapicalLesion) {
 		flags.periapicalHalo = true;
+		const explicitPeriapical = isStringUnionValue(clin.periapicalCondition, PERIAPICAL_CONDITIONS)
+			? clin.periapicalCondition
+			: undefined;
 		flags.periapicalCondition =
-			(clin.periapicalCondition as Tooth46LayerFlags["periapicalCondition"]) ??
+			explicitPeriapical ??
 			(flags.periapicalCondition && flags.periapicalCondition !== "none"
 				? flags.periapicalCondition
 				: "granuloma");
 	}
 	if (tooth.hasPost || clin.hasPost || tooth.postType || clin.postType) {
 		flags.postCore = true;
-		flags.postCoreType =
-			(tooth.postType as PostCoreType) ?? (clin.postType as PostCoreType) ?? "fiber";
+		const toothPost = isStringUnionValue(tooth.postType, POST_CORE_TYPES) ? tooth.postType : undefined;
+		const clinPost = isStringUnionValue(clin.postType, POST_CORE_TYPES) ? clin.postType : undefined;
+		flags.postCoreType = toothPost ?? clinPost ?? "fiber";
 	}
 	if (tooth.canalObturation || clin.hasTreatedCanals || clin.treatedCanals) {
 		flags.canals = true;

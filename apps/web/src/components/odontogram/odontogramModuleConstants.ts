@@ -412,10 +412,11 @@ export const TEETH_SUBJECT: PanelSubject = {
 };
 
 export function getInitialShowcaseTeeth(pediatricMode?: boolean): ToothData[] {
+	const healthyState: ToothState = "Healthy";
 	const base = pediatricMode
 		? [...PEDIATRIC_TOP_TEETH, ...PEDIATRIC_BOTTOM_TEETH].map((toothNumber) => ({
 				toothNumber,
-				state: "Healthy" as ToothState,
+				state: healthyState,
 			}))
 		: createDefaultAdultTeethData();
 	if (pediatricMode) return base;

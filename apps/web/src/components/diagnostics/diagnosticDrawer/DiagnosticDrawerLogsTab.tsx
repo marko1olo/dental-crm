@@ -57,21 +57,24 @@ export const DiagnosticDrawerLogsTab: React.FC<DiagnosticDrawerLogsTabProps> = (
 								<span className="dente-diagnostic-module truncate min-w-0" title={log.module}>{log.module}</span>
 								<span className="dente-diagnostic-time shrink-0">{log.timestamp.slice(11, 23)}</span>
 							</div>
-							{log.correlationId && (
+							{log.correlationId && (() => {
+								const corrId = log.correlationId;
+								return (
 								<button
 									type="button"
 									className="dente-diagnostic-action-btn shrink-0"
 									style={{ minHeight: 26, height: 26, padding: "2px 8px", fontSize: 11 }}
 									onClick={(e) => {
 										e.stopPropagation();
-										handleCopyCorrelationId(log.correlationId!);
+										handleCopyCorrelationId(corrId);
 									}}
 									title="Копировать Correlation ID"
 								>
-									{copiedCorrelationId === log.correlationId ? <Check size={12} color="var(--ok-fg)" /> : <Copy size={12} />}
-									<span>{log.correlationId.slice(0, 16)}…</span>
+									{copiedCorrelationId === corrId ? <Check size={12} color="var(--ok-fg)" /> : <Copy size={12} />}
+									<span>{corrId.slice(0, 16)}…</span>
 								</button>
-							)}
+								);
+							})()}
 						</div>
 
 						<div className="dente-diagnostic-message break-words min-w-0">{log.message}</div>

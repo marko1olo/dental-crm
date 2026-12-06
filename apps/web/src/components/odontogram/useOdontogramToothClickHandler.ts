@@ -43,15 +43,15 @@ export function useOdontogramToothClickHandler({
 
 			const mouseEv =
 				typeof arg1 === "object" &&
-				arg1 &&
+				arg1 !== null &&
 				("shiftKey" in arg1 || "ctrlKey" in arg1 || "metaKey" in arg1)
-					? (arg1 as React.MouseEvent)
+					? arg1
 					: typeof eventOrModifier === "object" &&
-							eventOrModifier &&
+							eventOrModifier !== null &&
 							("shiftKey" in eventOrModifier ||
 								"ctrlKey" in eventOrModifier ||
 								"metaKey" in eventOrModifier)
-						? (eventOrModifier as React.MouseEvent)
+						? eventOrModifier
 						: null;
 
 			const isShift = Boolean(mouseEv?.shiftKey);

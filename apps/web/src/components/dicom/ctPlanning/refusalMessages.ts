@@ -2,11 +2,12 @@
  * refusalMessages.ts — Клинические тексты отказов и локализованные сообщения (Мандат 8b <= 120 строк).
  */
 
+import { isPlainRecord } from "../../../lib/apiResponseHandler";
 import { type CtPlanningMarkup, ctPlanningMarkupIsEmpty } from "./types";
 
 function serverMessageForOperator(body: unknown): string | null {
-	if (!body || typeof body !== "object") return null;
-	const message = (body as Record<string, unknown>).message;
+	if (!isPlainRecord(body)) return null;
+	const message = body.message;
 	if (typeof message !== "string") return null;
 	const trimmed = message.trim();
 	if (!trimmed || !/[А-Яа-яЁё]/.test(trimmed)) return null;

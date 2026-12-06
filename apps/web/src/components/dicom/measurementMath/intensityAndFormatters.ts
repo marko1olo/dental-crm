@@ -14,7 +14,8 @@ export function computeRoiStats(values: ArrayLike<number>): RoiStats | null {
 	let sum = 0;
 
 	for (let i = 0; i < n; i++) {
-		const v = values[i]!;
+		const v = values[i];
+		if (v === undefined) continue;
 		sum += v;
 		if (v < min) min = v;
 		if (v > max) max = v;
@@ -23,7 +24,9 @@ export function computeRoiStats(values: ArrayLike<number>): RoiStats | null {
 	const mean = sum / n;
 	let sse = 0;
 	for (let i = 0; i < n; i++) {
-		const diff = values[i]! - mean;
+		const v = values[i];
+		if (v === undefined) continue;
+		const diff = v - mean;
 		sse += diff * diff;
 	}
 

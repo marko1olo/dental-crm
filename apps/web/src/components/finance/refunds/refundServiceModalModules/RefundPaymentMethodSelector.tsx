@@ -1,6 +1,7 @@
 import React from "react";
 import { Coins, CreditCard, QrCode, Wallet } from "lucide-react";
 import { REFUND_REASON_LABELS, type RefundReasonCategory } from "@dental/shared";
+import { isRecordKey } from "../../../../utils/typeGuards";
 import { DenteButton } from "../../../ui";
 import type { RefundPaymentMethod } from "./types";
 
@@ -36,7 +37,11 @@ export const RefundPaymentMethodSelector: React.FC<RefundPaymentMethodSelectorPr
 				</label>
 				<select
 					value={reasonCategory}
-					onChange={(e) => setReasonCategory(e.target.value as RefundReasonCategory)}
+					onChange={(e) => {
+						if (isRecordKey(e.target.value, REFUND_REASON_LABELS)) {
+							setReasonCategory(e.target.value);
+						}
+					}}
 					className="w-full h-9 max-md:h-11 max-md:min-h-[44px] px-3 rounded-xl border border-[var(--border,#e2e8f0)] bg-[var(--paper,#ffffff)] text-xs font-medium text-[var(--ink,#0f172a)] focus:ring-2 focus:ring-amber-500 outline-none"
 				>
 					{Object.entries(REFUND_REASON_LABELS).map(([cat, label]) => (

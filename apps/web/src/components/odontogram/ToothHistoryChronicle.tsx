@@ -12,6 +12,7 @@ const DicomViewerModal = React.lazy(() =>
 		default: m.DicomViewerModal,
 	})),
 );
+import { getErrorStatus } from "../../lib/apiResponseHandler";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
 import {
 	actionFailureToast,
@@ -140,7 +141,7 @@ export function ToothHistoryChronicle({
 					showToast(
 						actionFailureToast(
 							"Ошибка выполнения операции",
-							(e as { status?: number })?.status ?? null,
+							getErrorStatus(e),
 						),
 						"error",
 					);

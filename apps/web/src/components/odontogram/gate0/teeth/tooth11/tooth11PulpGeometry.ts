@@ -47,7 +47,7 @@ export const TOOTH11_PULP_GEOMETRY = {
 				"M 47.0,99.5 C 47.5,68.0 48.5,35.0 49.5,12.5 " +
 				"L 50.5,12.5 C 51.5,35.0 52.5,68.0 53.0,99.5 Z",
 		},
-	] as readonly Tooth11CanalAnatomy[],
+	] satisfies readonly Tooth11CanalAnatomy[],
 
 	rostrumMap: {
 		orifices: [

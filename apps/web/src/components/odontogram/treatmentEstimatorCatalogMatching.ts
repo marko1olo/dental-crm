@@ -4,6 +4,7 @@
  */
 
 import { isValidFdiToothNumber } from "@dental/shared";
+import { isPlainRecord } from "../../lib/apiResponseHandler";
 import type { PlanPriceCatalogItem } from "../treatment-plans/planPricing";
 import {
 	type EstimatorRule,
@@ -176,9 +177,8 @@ export function formatSurfacesText(surfaces: unknown): string {
 		const cleaned = surfaces
 			.map((s) => {
 				if (typeof s === "string") return s.trim();
-				if (typeof s === "object" && s !== null) {
-					const rec = s as Record<string, unknown>;
-					const val = rec.name ?? rec.code ?? rec.surface ?? rec.label;
+				if (isPlainRecord(s)) {
+					const val = s.name ?? s.code ?? s.surface ?? s.label;
 					if (typeof val === "string") return val.trim();
 				}
 				return "";
@@ -350,8 +350,8 @@ export function reconcileAutoSuggestions(
 }
 
 export function planItemFromServer(raw: unknown): PlanItem | null {
-	if (!raw || typeof raw !== "object") return null;
-	const item = raw as Record<string, unknown>;
+	if (!isPlainRecord(raw)) return null;
+	const item = raw;
 	const finiteOr = (value: unknown, fallback: number) =>
 		typeof value === "number" && Number.isFinite(value) ? value : fallback;
 	const name = typeof item.name === "string" ? item.name : "";

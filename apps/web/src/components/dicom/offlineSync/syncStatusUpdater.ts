@@ -4,7 +4,7 @@
 
 import { logger } from "../../../utils/logger";
 import { openDicomOfflineDb } from "./dbConnection";
-import { DICOM_STUDIES_STORE_NAME, type LocalDicomStudyRecord } from "./types";
+import { DICOM_STUDIES_STORE_NAME, isLocalDicomStudyRecord } from "./types";
 
 export async function markStudyAsSynced(studyInstanceUid: string): Promise<void> {
 	try {
@@ -17,7 +17,7 @@ export async function markStudyAsSynced(studyInstanceUid: string): Promise<void>
 			const studyStore = tx.objectStore(DICOM_STUDIES_STORE_NAME);
 			const req = studyStore.get(studyInstanceUid);
 			req.onsuccess = () => {
-				const record = req.result as LocalDicomStudyRecord | undefined;
+				const record = isLocalDicomStudyRecord(req.result) ? req.result : undefined;
 				if (record) {
 					record.syncStatus = "synced";
 					record.syncedAt = now;
@@ -43,7 +43,7 @@ export async function markStudySyncFailed(studyInstanceUid: string, error: strin
 			const store = tx.objectStore(DICOM_STUDIES_STORE_NAME);
 			const req = store.get(studyInstanceUid);
 			req.onsuccess = () => {
-				const record = req.result as LocalDicomStudyRecord | undefined;
+				const record = isLocalDicomStudyRecord(req.result) ? req.result : undefined;
 				if (record) {
 					record.syncStatus = "sync_failed";
 					record.syncStatusLabel = "Сохранено локально на этом ПК • Ошибка синхронизации с сервером";

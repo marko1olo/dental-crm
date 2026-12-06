@@ -1,5 +1,33 @@
 import type React from "react";
 
+function createEmptyDomRect(): DOMRect {
+	if (typeof DOMRect !== "undefined") {
+		return new DOMRect(0, 0, 0, 0);
+	}
+	return {
+		x: 0,
+		y: 0,
+		width: 0,
+		height: 0,
+		top: 0,
+		right: 0,
+		bottom: 0,
+		left: 0,
+		toJSON: () => ({}),
+	};
+}
+
+function isDomRectLike(value: unknown): value is DOMRect {
+	return (
+		typeof value === "object" &&
+		value !== null &&
+		"left" in value &&
+		typeof value.left === "number" &&
+		"top" in value &&
+		typeof value.top === "number"
+	);
+}
+
 export function getSafeBoundingRect(
 	arg1: number | React.MouseEvent,
 	arg2?: DOMRect | null | number,
@@ -9,43 +37,16 @@ export function getSafeBoundingRect(
 
 	if (typeof arg1 === "number") {
 		num = arg1;
-		const rect = arg2 as DOMRect | null | undefined;
-		safeRect =
-			rect && typeof rect.left === "number" && typeof rect.top === "number"
-				? rect
-				: typeof DOMRect !== "undefined"
-					? new DOMRect(0, 0, 0, 0)
-					: ({
-							x: 0,
-							y: 0,
-							width: 0,
-							height: 0,
-							top: 0,
-							right: 0,
-							bottom: 0,
-							left: 0,
-							toJSON: () => ({}),
-						} as DOMRect);
+		safeRect = isDomRectLike(arg2) ? arg2 : createEmptyDomRect();
 	} else {
-		const e = arg1 as React.MouseEvent;
 		num = typeof arg2 === "number" ? arg2 : 0;
-		const el = (e?.currentTarget as HTMLElement) ?? (e?.target as HTMLElement);
-		safeRect =
-			el && typeof el.getBoundingClientRect === "function"
-				? el.getBoundingClientRect()
-				: typeof DOMRect !== "undefined"
-					? new DOMRect(0, 0, 0, 0)
-					: ({
-							x: 0,
-							y: 0,
-							width: 0,
-							height: 0,
-							top: 0,
-							right: 0,
-							bottom: 0,
-							left: 0,
-							toJSON: () => ({}),
-						} as DOMRect);
+		const el =
+			arg1.currentTarget instanceof Element
+				? arg1.currentTarget
+				: arg1.target instanceof Element
+					? arg1.target
+					: null;
+		safeRect = el ? el.getBoundingClientRect() : createEmptyDomRect();
 	}
 
 	return { num, safeRect };

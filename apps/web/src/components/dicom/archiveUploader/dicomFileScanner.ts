@@ -14,7 +14,11 @@ export async function processSingleDicomFile(file: File): Promise<ParsedDicomRes
 		const reader = new FileReader();
 		reader.onload = async () => {
 			try {
-				const arrayBuffer = reader.result as ArrayBuffer;
+				const arrayBuffer = reader.result;
+				if (!(arrayBuffer instanceof ArrayBuffer)) {
+					resolve(null);
+					return;
+				}
 				const byteArray = new Uint8Array(arrayBuffer);
 				if (!isDicomEntry(file.name, byteArray)) {
 					resolve(null);

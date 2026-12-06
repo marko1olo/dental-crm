@@ -16,18 +16,16 @@ export function applyOpgOdontogramAction(
 		showToast("Ошибка: нет доступа к сохранению формулы", "error");
 		return;
 	}
-	const grouped: Partial<Record<ToothState, number[]>> = {};
+	const grouped = new Map<ToothState, number[]>();
 	for (const [fdiStr, slot] of Object.entries(teethMap)) {
 		const fdi = Number(fdiStr);
 		if (Number.isNaN(fdi)) continue;
-		if (!grouped[slot.status]) grouped[slot.status] = [];
-		grouped[slot.status]?.push(fdi);
+		const existing = grouped.get(slot.status);
+		if (existing) existing.push(fdi);
+		else grouped.set(slot.status, [fdi]);
 	}
-	for (const [state, targets] of Object.entries(grouped) as [
-		ToothState,
-		number[],
-	][]) {
-		if (targets?.length) onQuickStateChange(targets, state, []);
+	for (const [state, targets] of grouped.entries()) {
+		if (targets.length > 0) onQuickStateChange(targets, state, []);
 	}
 	showToast("Зубная формула обновлена по результатам анализа ОПТГ", "success");
 }

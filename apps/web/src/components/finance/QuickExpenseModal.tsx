@@ -18,6 +18,7 @@ import {
 } from "@dental/shared";
 import { useAppLogicContext } from "../../contexts/AppLogicContext";
 import { createExpense } from "../../lib/expensesApi";
+import { isRecordKey, isStringUnionValue } from "../../utils/typeGuards";
 import { showToast } from "../GlobalToast";
 import { DenteButton } from "../ui";
 import "./QuickExpenseModal.css";
@@ -29,13 +30,25 @@ export interface QuickExpenseModalProps {
 	readonly initialCategory?: ExpenseCategory;
 }
 
-const COMMON_PRESETS = [
-	{ label: "Расходники и перчатки", category: "supplies" as ExpenseCategory, vendor: "МедСнаб", description: "Перчатки, салфетки, маски" },
-	{ label: "Аренда клиники", category: "rent" as ExpenseCategory, vendor: "Арендодатель", description: "Аренда помещения за текущий месяц" },
-	{ label: "Оплата ЗТЛ (Коронки)", category: "lab_costs" as ExpenseCategory, vendor: "ЗТЛ Дент", description: "Оплата зуботехнических работ" },
-	{ label: "Коммуналка и свет", category: "utilities" as ExpenseCategory, vendor: "Мосэнергосбыт", description: "Электроэнергия и водоснабжение" },
-	{ label: "Интернет и телефония", category: "utilities" as ExpenseCategory, vendor: "Провайдер связи", description: "Связь и интернет в клинике" },
-	{ label: "Реклама и таргет", category: "marketing" as ExpenseCategory, vendor: "Яндекс Директ", description: "Контекстная реклама и лидогенерация" },
+const COMMON_PRESETS: ReadonlyArray<{
+	readonly label: string;
+	readonly category: ExpenseCategory;
+	readonly vendor: string;
+	readonly description: string;
+}> = [
+	{ label: "Расходники и перчатки", category: "supplies", vendor: "МедСнаб", description: "Перчатки, салфетки, маски" },
+	{ label: "Аренда клиники", category: "rent", vendor: "Арендодатель", description: "Аренда помещения за текущий месяц" },
+	{ label: "Оплата ЗТЛ (Коронки)", category: "lab_costs", vendor: "ЗТЛ Дент", description: "Оплата зуботехнических работ" },
+	{ label: "Коммуналка и свет", category: "utilities", vendor: "Мосэнергосбыт", description: "Электроэнергия и водоснабжение" },
+	{ label: "Интернет и телефония", category: "utilities", vendor: "Провайдер связи", description: "Связь и интернет в клинике" },
+	{ label: "Реклама и таргет", category: "marketing", vendor: "Яндекс Директ", description: "Контекстная реклама и лидогенерация" },
+];
+
+const EXPENSE_PAYMENT_METHODS: readonly ExpensePaymentMethod[] = [
+	"cashless_invoice",
+	"cash",
+	"corporate_card",
+	"bank_transfer",
 ];
 
 const AMOUNT_PRESETS = [1000, 3000, 5000, 10000, 25000, 50000, 100000];
@@ -235,7 +248,11 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 								<select
 									id="quick-expense-category"
 									value={category}
-									onChange={(e) => setCategory(e.target.value as ExpenseCategory)}
+									onChange={(e) => {
+										if (isRecordKey(e.target.value, EXPENSE_CATEGORY_LABELS_RU)) {
+											setCategory(e.target.value);
+										}
+									}}
 									className="quick-expense-select"
 								>
 									{Object.entries(EXPENSE_CATEGORY_LABELS_RU).map(([key, label]) => (
@@ -254,7 +271,11 @@ export const QuickExpenseModal: React.FC<QuickExpenseModalProps> = ({
 								<select
 									id="quick-expense-payment-method"
 									value={paymentMethod}
-									onChange={(e) => setPaymentMethod(e.target.value as ExpensePaymentMethod)}
+									onChange={(e) => {
+										if (isStringUnionValue(e.target.value, EXPENSE_PAYMENT_METHODS)) {
+											setPaymentMethod(e.target.value);
+										}
+									}}
 									className="quick-expense-select"
 								>
 									<option value="cashless_invoice">Безналичный расчет (по счету)</option>

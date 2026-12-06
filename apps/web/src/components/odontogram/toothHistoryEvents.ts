@@ -57,14 +57,22 @@ export interface ToothHistoryEvent {
 	readonly previewUrl?: string | null | undefined;
 }
 
-const KNOWN_KINDS: readonly string[] = [
-	"diary",
-	"plan",
-	"state_change",
-	"treatment_procedure",
-	"diary_revision",
-	"radiology_scan",
-];
+const KNOWN_KIND_MAP: Record<ToothHistoryEventKind, ToothHistoryEventKind> = {
+	diary: "diary",
+	plan: "plan",
+	state_change: "state_change",
+	treatment_procedure: "treatment_procedure",
+	diary_revision: "diary_revision",
+	radiology_scan: "radiology_scan",
+};
+
+function parseToothHistoryEventKind(value: string | null): ToothHistoryEventKind | null {
+	if (value === null || !Object.hasOwn(KNOWN_KIND_MAP, value)) return null;
+	for (const kind of Object.values(KNOWN_KIND_MAP)) {
+		if (kind === value) return kind;
+	}
+	return null;
+}
 
 /** Непустая строка или null. Пробелы значением не считаются. */
 function trimmedOrNull(value: unknown): string | null {
@@ -87,10 +95,7 @@ export function toothHistoryEventFromServer(
 	const row = raw;
 
 	const rawType = trimmedOrNull(row.type);
-	const kind: ToothHistoryEventKind | null =
-		rawType !== null && KNOWN_KINDS.includes(rawType)
-			? (rawType as ToothHistoryEventKind)
-			: null;
+	const kind: ToothHistoryEventKind | null = parseToothHistoryEventKind(rawType);
 
 	/*
 	 * Дата проверяется на читаемость ЗДЕСЬ, а не в разметке. В разметке стояло
