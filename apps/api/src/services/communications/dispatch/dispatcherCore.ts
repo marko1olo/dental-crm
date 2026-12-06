@@ -9,7 +9,6 @@ import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../../../d
 import { forEachActiveOrganization } from "../../../db/tenantIterator.js";
 import { getDailySmsQuota } from "../../../db/uisSmsChatQuotasQuery.js";
 import { communicationOutbox, communicationTasks } from "../../../db/schema.js";
-import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { resolveEffectiveSettings } from "../../settings/clinicSettingsEngine.js";
 import {
@@ -52,10 +51,33 @@ import type {
 
 const logger = createApiLogger("communicationsDispatcherCore");
 
-const outboxReplyMarkupStore = new BoundedTtlMap<string, TelegramReplyMarkup>({
-	maxEntries: 2000,
-	ttlMs: 24 * 60 * 60 * 1000,
-});
+function parseTelegramReplyMarkup(raw: unknown): TelegramReplyMarkup | undefined {
+	if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+		return undefined;
+	}
+	if (!("inline_keyboard" in raw)) {
+		return undefined;
+	}
+	const rawKb = (raw as { inline_keyboard: unknown }).inline_keyboard;
+	if (!Array.isArray(rawKb)) return undefined;
+	const rows: Array<Array<{ text: string; callback_data?: string; url?: string }>> = [];
+	for (const row of rawKb) {
+		if (!Array.isArray(row)) continue;
+		const parsedRow: Array<{ text: string; callback_data?: string; url?: string }> = [];
+		for (const btn of row) {
+			if (typeof btn !== "object" || btn === null || Array.isArray(btn)) continue;
+			const btnRec = btn as { text?: unknown; callback_data?: unknown; url?: unknown };
+			if (typeof btnRec.text !== "string") continue;
+			parsedRow.push({
+				text: btnRec.text,
+				...(typeof btnRec.callback_data === "string" ? { callback_data: btnRec.callback_data } : {}),
+				...(typeof btnRec.url === "string" ? { url: btnRec.url } : {}),
+			});
+		}
+		if (parsedRow.length > 0) rows.push(parsedRow);
+	}
+	return rows.length > 0 ? { inline_keyboard: rows } : undefined;
+}
 
 export function isGlobalAutopilotKillSwitchActive(
 	env: NodeJS.ProcessEnv = process.env,
@@ -73,11 +95,18 @@ export async function isAutopilotMasterEnabled(
 	}
 	try {
 		const effective = await resolveEffectiveSettings(organizationId, {
-			keys: ["autopilot.master_enabled"],
+			keys: ["autopilot.general.master_enabled", "autopilot.master_enabled"],
 			...(options?.tx ? { tx: options.tx } : {}),
 		});
-		const val = effective["autopilot.master_enabled"]?.value;
-		return val !== false;
+		const canonical = effective["autopilot.general.master_enabled"];
+		if (canonical && canonical.effectiveScope !== "default") {
+			return canonical.value !== false;
+		}
+		const legacy = effective["autopilot.master_enabled"];
+		if (legacy && legacy.value !== undefined) {
+			return legacy.value !== false;
+		}
+		return canonical?.value !== false;
 	} catch (err: unknown) {
 		logger.warn(
 			{ err: safeLogError(err), organizationId },
@@ -136,6 +165,15 @@ async function insertOutboxEntry(
 			nextAttemptAt: scheduledAt,
 			maxAttempts: input.maxAttempts ?? 5,
 			dedupeKey: input.dedupeKey,
+			replyMarkupJson: input.replyMarkup
+				? { inline_keyboard: input.replyMarkup.inline_keyboard }
+				: null,
+			fallbackSmsBody: input.fallbackSmsBody?.trim() || null,
+			priorityTier: input.priorityTier ?? "P1",
+			attributionKind: input.attributionKind ?? null,
+			attributionEntityId: input.attributionEntityId ?? null,
+			experimentId: input.experimentId ?? null,
+			experimentVariant: input.experimentVariant ?? null,
 		})
 		// Повтор постановки — обычное дело при перезапуске планировщика.
 		// Это не ошибка и не повод отправить второе сообщение.
@@ -214,10 +252,6 @@ export async function enqueueMessage(
 	}
 
 	const scheduledAt = input.scheduledAt ?? new Date();
-
-	if (input.replyMarkup && input.channel === "telegram") {
-		outboxReplyMarkupStore.set(`${input.organizationId}:${input.dedupeKey}`, input.replyMarkup);
-	}
 
 	// Если передана внешняя транзакция tx, пишем напрямую в неё,
 	// предотвращая Dual-Write разрыв при откате бизнес-транзакции.
@@ -340,9 +374,9 @@ export async function processRow(
 	}
 
 	const attempt = row.attempts + 1;
-	const cachedReplyMarkup =
+	const persistedReplyMarkup =
 		channel === "telegram"
-			? outboxReplyMarkupStore.get(`${row.organizationId}:${row.dedupeKey}`)
+			? parseTelegramReplyMarkup(row.replyMarkupJson)
 			: undefined;
 	const result = await sendThroughChannel(
 		{
@@ -352,7 +386,7 @@ export async function processRow(
 			body: row.body,
 			idempotencyKey: row.dedupeKey,
 			intent: row.intent,
-			...(cachedReplyMarkup ? { replyMarkup: cachedReplyMarkup } : {}),
+			...(persistedReplyMarkup ? { replyMarkup: persistedReplyMarkup } : {}),
 		},
 		credentials,
 	);
@@ -466,7 +500,11 @@ export async function processRow(
 				);
 				const fallbackAddress = nextAddr.address;
 				if (fallbackAddress) {
-					const fit = checkChannelFit(nextChannel, row.body);
+					const nextBody =
+						nextChannel === "sms" && row.fallbackSmsBody
+							? row.fallbackSmsBody
+							: row.body;
+					const fit = checkChannelFit(nextChannel, nextBody);
 					if (fit.ok) {
 						if (nextChannel === "sms" && context.smsQuotaRemaining !== undefined) {
 							context.smsQuotaRemaining = Math.max(0, context.smsQuotaRemaining - 1);
@@ -477,6 +515,7 @@ export async function processRow(
 								.set({
 									channel: nextChannel,
 									recipientAddress: fallbackAddress,
+									body: nextBody,
 									status: "queued",
 									attempts: 0,
 									lockedAt: null,

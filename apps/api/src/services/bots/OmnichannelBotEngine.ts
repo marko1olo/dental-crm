@@ -1,7 +1,9 @@
 import { BotSessionRouter, TokenBucket } from "./omnichannel/botSessionRouter.js";
 import { BotOutboundDelivery } from "./omnichannel/botOutboundDelivery.js";
 import { BotWebhookDispatcher, type DispatchTelemetryStats } from "./omnichannel/botWebhookDispatcher.js";
+import { FaqZeroTokenResolver } from "./plugins/FaqZeroTokenResolver.js";
 import { OnlineBookingPlugin } from "./plugins/OnlineBookingPlugin.js";
+import { PlanNegotiationAiPlugin } from "./plugins/PlanNegotiationAiPlugin.js";
 import { PriceFaqPlugin } from "./plugins/PriceFaqPlugin.js";
 import { ReviewCollectionPlugin } from "./plugins/ReviewCollectionPlugin.js";
 import { ServiceReminderPlugin } from "./plugins/ServiceReminderPlugin.js";
@@ -31,8 +33,10 @@ export class OmnichannelBotEngine {
 	private readonly plugins: BotPlugin[] = [
 		new ServiceReminderPlugin(),
 		new OnlineBookingPlugin(),
-		new PriceFaqPlugin(),
 		new ReviewCollectionPlugin(),
+		new FaqZeroTokenResolver(),
+		new PlanNegotiationAiPlugin(),
+		new PriceFaqPlugin(),
 	];
 
 	private readonly telemetry: DispatchTelemetryStats = {

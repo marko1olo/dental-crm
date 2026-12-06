@@ -94,6 +94,12 @@ export type EnqueueMessageInput = {
 	readonly scheduledAt?: Date | null;
 	readonly maxAttempts?: number | null;
 	readonly replyMarkup?: TelegramReplyMarkup | undefined;
+	readonly fallbackSmsBody?: string | null | undefined;
+	readonly priorityTier?: "P0" | "P1" | "P2" | "P3" | undefined;
+	readonly attributionKind?: string | null | undefined;
+	readonly attributionEntityId?: string | null | undefined;
+	readonly experimentId?: string | null | undefined;
+	readonly experimentVariant?: string | null | undefined;
 };
 
 export type EnqueueMessageResult =

@@ -26,6 +26,7 @@ import {
 	acquireCanonicalScheduleAdvisoryLocks,
 	assertNoTimeReservationOverlap,
 } from "./scheduleReservationLockHelpers.js";
+import { markOverlappingOffersFilledExternallyInTx } from "../../services/revenue/gapFiller/gapFillerWaveService.js";
 
 function parseAppointmentStatus(raw: string): AppointmentStatus {
 	const parsed = appointmentStatusSchema.safeParse(raw);
@@ -306,6 +307,20 @@ export async function updateAppointmentInDb(
 				),
 			)
 			.returning();
+
+		if (
+			row &&
+			row.status !== "cancelled" &&
+			row.status !== "no_show"
+		) {
+			await markOverlappingOffersFilledExternallyInTx(tx, organizationId, {
+				doctorUserId: row.doctorUserId,
+				chairId: row.chairId,
+				startsAt: row.startsAt,
+				endsAt: row.endsAt,
+				bookedAppointmentId: row.id,
+			});
+		}
 
 		return row;
 	};

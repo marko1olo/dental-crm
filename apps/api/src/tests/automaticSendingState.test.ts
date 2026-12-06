@@ -16,8 +16,10 @@ import { describe, test } from "node:test";
 import { describeAutomaticSending } from "../services/communications/dispatchWorker.js";
 
 describe("состояние автоматической отправки", () => {
-	test("выключено: сказано, что сообщения копятся, и как их отправить", () => {
-		const state = describeAutomaticSending({});
+	test("выключено явно или через kill-switch: сказано, что сообщения копятся, и как их включить", () => {
+		const state = describeAutomaticSending({
+			DENTE_COMMUNICATION_WORKER_ENABLED: "0",
+		});
 
 		assert.equal(state.enabled, false);
 		assert.equal(
@@ -27,12 +29,23 @@ describe("состояние автоматической отправки", () 
 		);
 		// Формулировка обязана называть последствие, а не только факт.
 		assert.ok(state.detail.includes("копятся"), state.detail);
-		// И называть кнопку ТЕМ ЖЕ ИМЕНЕМ, что стоит на экране. Первая редакция
-		// этого текста отсылала к кнопке «Отправить сейчас», которой в интерфейсе
-		// нет: подсказка в тупик хуже её отсутствия.
+		// И называть кнопку ТЕМ ЖЕ ИМЕНЕМ, что стоит на экране.
 		assert.ok(state.detail.includes("Отправить из очереди"), state.detail);
 		// И давать выход: имя переменной, а не «обратитесь к администратору».
 		assert.equal(state.enableWith, "DENTE_COMMUNICATION_WORKER_ENABLED");
+
+		const killed = describeAutomaticSending({
+			DENTE_AUTOPILOT_GLOBAL_KILL: "1",
+		});
+		assert.equal(killed.enabled, false);
+		assert.ok(killed.detail.includes("DENTE_AUTOPILOT_GLOBAL_KILL"));
+	});
+
+	test("по умолчанию контур включён (управляется per-tenant autopilot.general.master_enabled)", () => {
+		const state = describeAutomaticSending({});
+		assert.equal(state.enabled, true);
+		assert.equal(state.intervalSeconds, 30);
+		assert.equal(state.batchSize, 25);
 	});
 
 	test("включено: назван интервал, с которым разбирается очередь", () => {
@@ -73,7 +86,7 @@ describe("состояние автоматической отправки", () 
 	});
 
 	test("признак включения читается по-человечески, а не только как «1»", () => {
-		for (const value of ["1", "true", "TRUE", "yes"]) {
+		for (const value of ["1", "true", "TRUE", "yes", "", "   "]) {
 			assert.equal(
 				describeAutomaticSending({ DENTE_COMMUNICATION_WORKER_ENABLED: value })
 					.enabled,
@@ -81,7 +94,7 @@ describe("состояние автоматической отправки", () 
 				value,
 			);
 		}
-		for (const value of ["0", "false", "no", "", "   "]) {
+		for (const value of ["0", "false", "no", "off"]) {
 			assert.equal(
 				describeAutomaticSending({ DENTE_COMMUNICATION_WORKER_ENABLED: value })
 					.enabled,

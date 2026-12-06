@@ -23,12 +23,55 @@ import {
 	enqueueMessage,
 	isAutopilotMasterEnabled,
 } from "../communications/dispatcher.js";
+import { enqueueViaRevenueDispatchGate } from "../revenue/dispatch/revenueDispatchGate.js";
+import { dispatchGapFillerWave } from "../revenue/gapFiller/gapFillerWaveService.js";
+import { runNoShowCascadeCheckpoint, type NoShowCheckpoint } from "../revenue/noShow/noShowCascadeService.js";
+import {
+	dispatchPostOpCareCheckIn,
+} from "../revenue/reputation/postOpCareLoopService.js";
+import { escalateUnacknowledgedNpsSla } from "../revenue/reputation/reputationShieldEngine.js";
 import { sendPlanFollowUpMessage } from "../telegram/planCloser/planEscalationManager.js";
 import { validateSsrfSafeRecordingUrl } from "../telephony/telephonySecurity.js";
 import { TaskQueueService } from "../tasks/TaskQueueService.js";
-import { triggerSmartGapFiller } from "./smartGapFillerService.js";
+import { resolveEffectiveSettings } from "../settings/clinicSettingsEngine.js";
 
 const logger = createApiLogger("revenueTaskHandlers");
+const MAX_RECORDING_BYTES = 25 * 1024 * 1024;
+
+async function readResponseBufferWithLimit(
+	resp: Response,
+	maxBytes: number,
+): Promise<Buffer | null> {
+	const contentLen = Number.parseInt(resp.headers.get("content-length") ?? "", 10);
+	if (Number.isFinite(contentLen) && contentLen > maxBytes) {
+		return null;
+	}
+	const reader = resp.body?.getReader();
+	if (!reader) {
+		const buf = Buffer.from(await resp.arrayBuffer());
+		return buf.byteLength <= maxBytes ? buf : null;
+	}
+	const chunks: Uint8Array[] = [];
+	let totalBytes = 0;
+	while (true) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		if (value) {
+			totalBytes += value.byteLength;
+			if (totalBytes > maxBytes) {
+				await reader.cancel().catch((err: unknown) => {
+					logger.warn(
+						{ err: safeLogError(err), maxBytes },
+						"[revenueTaskHandlers] Failed to cancel oversized recording stream",
+					);
+				});
+				return null;
+			}
+			chunks.push(value);
+		}
+	}
+	return Buffer.concat(chunks);
+}
 
 let handlersRegistered = false;
 
@@ -56,6 +99,12 @@ export function registerRevenueTaskHandlers(): void {
 		const appointmentId = readStringField(job.payload, "appointmentId");
 		if (!appointmentId) return { skipped: "missing_appointment_id" };
 		if (!(await isAutopilotMasterEnabled(orgId))) return { skipped: "autopilot_disabled" };
+		const npsSettings = await resolveEffectiveSettings(orgId, {
+			keys: ["autopilot.nps.enabled"],
+		});
+		if (npsSettings["autopilot.nps.enabled"]?.value === false) {
+			return { skipped: "nps_disabled" };
+		}
 
 		const ctx = await withTenantReadCtx(orgId, async (tx) => {
 			const [[appt], [orgRow]] = await Promise.all([
@@ -117,44 +166,103 @@ export function registerRevenueTaskHandlers(): void {
 				}
 			: undefined;
 
-		return enqueueMessage({
+		return enqueueViaRevenueDispatchGate({
 			organizationId: orgId,
 			patientId: ctx.patientId,
-			channel: "telegram",
+			requestedChannel: "auto",
 			intent: "post_visit_instruction",
 			scope: "service",
+			priorityTier: "P2",
 			body: invite.text,
 			...(replyMarkup ? { replyMarkup } : {}),
 			dedupeKey: `nps_prompt:${orgId}:${appointmentId}`,
+			attributionKind: "nps_prompt",
+			attributionEntityId: appointmentId,
+			allowUnconfiguredChannelFallback: true,
 		});
 	});
 
 	TaskQueueService.registerHandler("revenue.gap_filler_wave", async ({ job }) => {
 		const orgId = job.organizationId;
 		if (!orgId || !isPlainRecord(job.payload)) return { skipped: "invalid_payload" };
+		const offerId = readStringField(job.payload, "offerId");
 		const appointmentId = readStringField(job.payload, "appointmentId");
-		if (!appointmentId) return { skipped: "missing_appointment_id" };
+		if (!offerId && !appointmentId) return { skipped: "missing_appointment_id" };
 		if (!(await isAutopilotMasterEnabled(orgId))) return { skipped: "autopilot_disabled" };
 
-		const alert = await triggerSmartGapFiller(appointmentId, { organizationId: orgId });
-		if (!alert || alert.candidates.length === 0) {
-			return { candidatesCount: 0 };
-		}
+		return dispatchGapFillerWave({
+			organizationId: orgId,
+			...(offerId ? { offerId } : {}),
+			...(appointmentId ? { sourceAppointmentId: appointmentId } : {}),
+		});
+	});
 
-		let enqueuedCount = 0;
-		for (const candidate of alert.candidates.slice(0, 3)) {
-			const res = await enqueueMessage({
-				organizationId: orgId,
-				patientId: candidate.patientId,
-				channel: "telegram",
-				intent: "appointment_confirmation",
-				scope: "service",
-				body: candidate.draftMessage,
-				dedupeKey: `gap_filler:${orgId}:${appointmentId}:${candidate.patientId}`,
-			});
-			if (res.ok && !res.duplicate) enqueuedCount += 1;
-		}
-		return { candidatesCount: alert.candidates.length, enqueuedCount };
+	TaskQueueService.registerHandler("gap_filler.dispatch_wave", async ({ job }) => {
+		const orgId = job.organizationId;
+		if (!orgId || !isPlainRecord(job.payload)) return { skipped: "invalid_payload" };
+		const offerId = readStringField(job.payload, "offerId");
+		const sourceAppointmentId = readStringField(job.payload, "appointmentId");
+		if (!offerId && !sourceAppointmentId) return { skipped: "missing_offer_id" };
+		if (!(await isAutopilotMasterEnabled(orgId))) return { skipped: "autopilot_disabled" };
+
+		return dispatchGapFillerWave({
+			organizationId: orgId,
+			...(offerId ? { offerId } : {}),
+			...(sourceAppointmentId ? { sourceAppointmentId } : {}),
+		});
+	});
+
+	TaskQueueService.registerHandler("revenue.nps_sla_escalation", async ({ job }) => {
+		const orgId = job.organizationId;
+		if (!orgId || !isPlainRecord(job.payload)) return { skipped: "invalid_payload" };
+		const npsId = readStringField(job.payload, "npsId");
+		if (!npsId) return { skipped: "missing_nps_id" };
+		return escalateUnacknowledgedNpsSla(orgId, npsId);
+	});
+
+	TaskQueueService.registerHandler("revenue.noshow_cascade_check", async ({ job }) => {
+		const orgId = job.organizationId;
+		if (!orgId || !isPlainRecord(job.payload)) return { skipped: "invalid_payload" };
+		const appointmentId = readStringField(job.payload, "appointmentId");
+		const checkpointRaw = readStringField(job.payload, "checkpoint");
+		if (!appointmentId) return { skipped: "missing_appointment_id" };
+		const checkpoint: NoShowCheckpoint =
+			checkpointRaw === "T-48h" || checkpointRaw === "T-3h"
+				? checkpointRaw
+				: "T-24h";
+		return runNoShowCascadeCheckpoint({
+			organizationId: orgId,
+			appointmentId,
+			checkpoint,
+		});
+	});
+
+	TaskQueueService.registerHandler("post_op.care_d1", async ({ job }) => {
+		const orgId = job.organizationId;
+		if (!orgId || !isPlainRecord(job.payload)) return { skipped: "invalid_payload" };
+		const appointmentId = readStringField(job.payload, "appointmentId");
+		const patientId = readStringField(job.payload, "patientId");
+		if (!appointmentId || !patientId) return { skipped: "missing_ids" };
+		return dispatchPostOpCareCheckIn({
+			organizationId: orgId,
+			appointmentId,
+			patientId,
+			stage: "d1",
+		});
+	});
+
+	TaskQueueService.registerHandler("post_op.suture_d7", async ({ job }) => {
+		const orgId = job.organizationId;
+		if (!orgId || !isPlainRecord(job.payload)) return { skipped: "invalid_payload" };
+		const appointmentId = readStringField(job.payload, "appointmentId");
+		const patientId = readStringField(job.payload, "patientId");
+		if (!appointmentId || !patientId) return { skipped: "missing_ids" };
+		return dispatchPostOpCareCheckIn({
+			organizationId: orgId,
+			appointmentId,
+			patientId,
+			stage: "d7",
+		});
 	});
 
 	TaskQueueService.registerHandler("revenue.missed_call_intercept", async ({ job }) => {
@@ -258,7 +366,11 @@ export function registerRevenueTaskHandlers(): void {
 		if (!resp.ok) {
 			throw new Error(`Recording fetch failed with HTTP ${resp.status}`);
 		}
-		const audioBuffer = Buffer.from(await resp.arrayBuffer());
+		const audioBuffer = await readResponseBufferWithLimit(resp, MAX_RECORDING_BYTES);
+		if (!audioBuffer) {
+			logger.warn({ orgId, callId }, "[telephony.transcribe_recording] Recording exceeds 25MB limit");
+			return { skipped: "recording_too_large" };
+		}
 		if (audioBuffer.byteLength === 0) {
 			return { skipped: "empty_audio" };
 		}

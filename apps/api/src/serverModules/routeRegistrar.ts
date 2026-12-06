@@ -79,6 +79,8 @@ import { treatmentPlanRoutes } from "../routes/treatmentPlanRoutes.js";
 import { clinicalBundlesRoutes } from "../routes/clinicalBundlesRoutes.js";
 import { registerPricelistRoutes } from "../routes/pricelist.js";
 import { registerPublicAppointmentActionRoutes } from "../routes/publicAppointmentActions.js";
+import { registerPublicGapOfferRoutes } from "../routes/publicGapOfferRoutes.js";
+import { registerRevenueAutopilotRoutes } from "../routes/revenueAutopilotRoutes.js";
 import { registerPublicBookingRoutes } from "../routes/publicBooking/index.js";
 import { registerPublicBookingLegacyDoctorsRoutes } from "../routes/publicBookingLegacyDoctors.js";
 import { registerReportRoutes } from "../routes/reports.js";
@@ -350,4 +352,8 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 
 	// Anti-Exfiltration DLP Shield (Волна SEC-6, DDL 0324)
 	await registerSec6Routes(app);
+
+	// Revenue Autopilot 2.0, Gap-Filler /api/g/:shortCode & Reputation Shield (Волна R2+R3, DDL 0325)
+	await registerPublicGapOfferRoutes(app);
+	await registerRevenueAutopilotRoutes(app);
 }

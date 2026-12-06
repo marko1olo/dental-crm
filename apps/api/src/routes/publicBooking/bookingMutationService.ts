@@ -24,6 +24,7 @@ import {
 import { FREED_APPOINTMENT_STATUSES } from "../appointmentErrors.js";
 import { normalizePhone } from "@dental/shared";
 import { normalizePhoneDigits } from "./slotAvailabilityEngine.js";
+import { markOverlappingOffersFilledExternallyInTx } from "../../services/revenue/gapFiller/gapFillerWaveService.js";
 
 const logger = createApiLogger("bookingMutationService");
 
@@ -610,6 +611,14 @@ export async function executeBookingTransaction(
 		})
 		.returning();
 	if (!created) throw new Error("appointment_insert_failed");
+
+	await markOverlappingOffersFilledExternallyInTx(tx, organizationId, {
+		doctorUserId: created.doctorUserId,
+		chairId: created.chairId,
+		startsAt: created.startsAt,
+		endsAt: created.endsAt,
+		bookedAppointmentId: created.id,
+	});
 
 	if (idempotencyDbKey) {
 		await tx

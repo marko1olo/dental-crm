@@ -16,11 +16,9 @@
  */
 
 import { and, eq, gt, inArray, lt, ne } from "drizzle-orm";
-import { onTenantTxCommit, runDetachedInTenantCtx, withTenantReadCtx } from "../../../db/rls.js";
-import {
-	appointments,
-	scheduleTimeReservations,
-} from "../../../db/schema.js";
+import { findConflictingTimeReservation } from "../../../db/appointmentsQueryModules/scheduleReservationLockHelpers.js";
+import { onTenantTxCommit, runDetachedInTenantCtx, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
+import { appointments } from "../../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import {
 	isAutopilotMasterEnabled,
@@ -30,6 +28,7 @@ import { triggerSmartGapFiller, type GapFillerAlert } from "../../daemons/smartG
 import { clinicTimeZone, DEFAULT_CLINIC_TIME_ZONE } from "../../reports/managerReports/timezone.js";
 import { TaskQueueService } from "../../tasks/TaskQueueService.js";
 import { wsBroker } from "../../websocketBroker.js";
+import { createOrGetWaitlistOfferInTx } from "./gapFillerWaveService.js";
 
 const logger = createApiLogger("onAppointmentSlotFreed");
 
@@ -155,40 +154,31 @@ export async function runAppointmentSlotFreed(
 				}
 			}
 
-			// Проверяем технические блокировки времени в сетке
-			const reservations = await tx
-				.select({
-					startTime: scheduleTimeReservations.startTime,
-					endTime: scheduleTimeReservations.endTime,
-					bookingLocked: scheduleTimeReservations.bookingLocked,
-				})
-				.from(scheduleTimeReservations)
-				.where(
-					and(
-						eq(scheduleTimeReservations.organizationId, input.organizationId),
-						eq(scheduleTimeReservations.bookingLocked, true),
-					),
-				)
-				.limit(50);
+			const tz = (await clinicTimeZone(input.organizationId, tx)) || DEFAULT_CLINIC_TIME_ZONE;
 
-			for (const res of reservations) {
-				const resStart = Date.parse(res.startTime);
-				const resEnd = Date.parse(res.endTime);
-				if (
-					Number.isFinite(resStart) &&
-					Number.isFinite(resEnd) &&
-					resStart < appt.endsAt.getTime() &&
-					resEnd > appt.startsAt.getTime()
-				) {
-					return { ok: false as const, reason: "slot_locked_by_reservation" };
-				}
+			// Проверяем технологические блокировки времени в сетке строго для этого кресла/времени
+			const reservationConflict = await findConflictingTimeReservation(
+				tx,
+				input.organizationId,
+				{
+					startsAt: appt.startsAt,
+					endsAt: appt.endsAt,
+					chairId: appt.chairId,
+					timeZone: tz,
+				},
+			);
+			if (reservationConflict) {
+				return { ok: false as const, reason: "slot_locked_by_reservation" };
 			}
 
-			const tz = (await clinicTimeZone(input.organizationId, tx)) || DEFAULT_CLINIC_TIME_ZONE;
 			return {
 				ok: true as const,
 				timezone: tz,
 				patientId: appt.patientId,
+				doctorUserId: appt.doctorUserId,
+				chairId: appt.chairId,
+				startsAt: appt.startsAt,
+				endsAt: appt.endsAt,
 			};
 		});
 
@@ -206,6 +196,21 @@ export async function runAppointmentSlotFreed(
 			return { triggered: false, reason: "no_waitlist_candidates", alert };
 		}
 
+		const offer = await withTenantWriteCtx(input.organizationId, (tx) =>
+			createOrGetWaitlistOfferInTx(tx, {
+				organizationId: input.organizationId,
+				sourceAppointmentId: input.appointmentId,
+				cancelledPatientId: guardCheck.patientId ?? null,
+				doctorUserId: guardCheck.doctorUserId ?? null,
+				chairId: guardCheck.chairId ?? null,
+				slotStartsAt: guardCheck.startsAt,
+				slotEndsAt: guardCheck.endsAt,
+				sourceTrigger:
+					input.nextStatus === "no_show" ? "no_show_same_day" : input.source,
+				now,
+			}),
+		);
+
 		let enqueuedJobId: string | undefined;
 		try {
 			const enq = await TaskQueueService.enqueue({
@@ -213,6 +218,7 @@ export async function runAppointmentSlotFreed(
 				queueName: "revenue_autopilot",
 				taskName: "revenue.gap_filler_wave",
 				payload: {
+					offerId: offer.id,
 					appointmentId: input.appointmentId,
 					slotStartsAt: alert.slotStartsAt,
 					slotEndsAt: alert.slotEndsAt,

@@ -6,6 +6,7 @@
 
 import {
 	and,
+	asc,
 	eq,
 	gt,
 	inArray,
@@ -96,7 +97,10 @@ export async function claimBatch(
 			.select({ id: communicationOutbox.id })
 			.from(communicationOutbox)
 			.where(and(...scope))
-			.orderBy(communicationOutbox.nextAttemptAt)
+			.orderBy(
+				asc(communicationOutbox.priorityTier),
+				asc(communicationOutbox.nextAttemptAt),
+			)
 			.limit(limit)
 			.for("update", { skipLocked: true });
 

@@ -3,7 +3,12 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { defineTenantMutation } from "../../core/routeFactories.js";
 import { db, type TenantDb } from "../../db/client.js";
 import { onTenantTxCommit, runDetachedInTenantCtx, withSavepoint } from "../../db/rls.js";
-import { denteTelegramBotConfigs, visits } from "../../db/schema.js";
+import { appointments, denteTelegramBotConfigs, visits } from "../../db/schema.js";
+import { resolveEffectiveSettings } from "../../services/settings/clinicSettingsEngine.js";
+import {
+	isSurgeryOrImplantAppointment,
+	schedulePostOpCareForCompletedAppointment,
+} from "../../services/revenue/reputation/postOpCareLoopService.js";
 import {
 	ensureDefaultStaffChannels,
 	insertStaffMessage,
@@ -172,7 +177,38 @@ export async function applyAppointmentStatusTransitions(
 				if (botCfg && Number.isFinite(botCfg.reviewRequestDelayHours) && botCfg.reviewRequestDelayHours >= 0) {
 					reviewDelayHours = botCfg.reviewRequestDelayHours;
 				}
+				const [apptRow] = await tx
+					.select({
+						patientId: appointments.patientId,
+						reason: appointments.reason,
+						clinicalStage: appointments.clinicalStage,
+					})
+					.from(appointments)
+					.where(
+						and(
+							eq(appointments.organizationId, orgId),
+							eq(appointments.id, appointmentId),
+						),
+					)
+					.limit(1);
+				const surgeryInfo = isSurgeryOrImplantAppointment(
+					apptRow?.reason,
+					apptRow?.clinicalStage,
+				);
+				if (surgeryInfo.isSurgery) {
+					const npsEff = await resolveEffectiveSettings(orgId, {
+						tx,
+						keys: ["autopilot.nps.surgery_delay_hours"],
+					});
+					const surgeryDelayRaw = npsEff["autopilot.nps.surgery_delay_hours"]?.value;
+					const surgeryDelay =
+						typeof surgeryDelayRaw === "number" && Number.isFinite(surgeryDelayRaw)
+							? surgeryDelayRaw
+							: 24;
+					reviewDelayHours = Math.max(reviewDelayHours, surgeryDelay);
+				}
 				const npsScheduledFor = new Date(Date.now() + reviewDelayHours * 3600_000);
+				const patientIdForPostOp = apptRow?.patientId ?? null;
 
 				onTenantTxCommit(() => {
 					void runDetachedInTenantCtx(orgId, async () => {
@@ -184,10 +220,20 @@ export async function applyAppointmentStatusTransitions(
 							payload: {
 								organizationId: orgId,
 								appointmentId,
+								...(patientIdForPostOp ? { patientId: patientIdForPostOp } : {}),
 							},
 							scheduledFor: npsScheduledFor,
 							idempotencyKey: `nps_prompt:${orgId}:${appointmentId}`,
 						});
+						if (patientIdForPostOp && surgeryInfo.isSurgery) {
+							await schedulePostOpCareForCompletedAppointment({
+								organizationId: orgId,
+								appointmentId,
+								patientId: patientIdForPostOp,
+								isSurgery: surgeryInfo.isSurgery,
+								hasSutures: surgeryInfo.hasSutures,
+							});
+						}
 					}).catch((err) => {
 						request.log.warn(
 							{ err, appointmentId, orgId },

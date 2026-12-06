@@ -14,6 +14,7 @@ import { createApiLogger, safeLogError } from "../../../observability/logger.js"
 import { resolveTelegramRuntimeContextWithDb } from "../../../routes/telegram/telegramRuntimeResolver.js";
 import { findPatientByTelegramChatId } from "../../../telegram/chatLinks.js";
 import { dispatchDoctorPush } from "../../telegram/staffCockpit/pushDispatcher.js";
+import { processPatientNpsRating } from "../../revenue/reputation/reputationShieldEngine.js";
 import { wsBroker } from "../../websocketBroker.js";
 import type {
 	BotInboundMessage,
@@ -163,41 +164,57 @@ export class ReviewCollectionPlugin implements BotPlugin {
 			);
 		}
 
+		// Персистентная фиксация 1–5★ в nps_feedback_responses + Белый Репутационный Щит и SmartPlatformBalancer
+		let shieldResult: Awaited<ReturnType<typeof processPatientNpsRating>> | null = null;
+		let resolvedPatientForNps: string | null = null;
+		if (rating !== null && UUID_REGEX.test(orgId)) {
+			try {
+				await withTenantReadCtx(orgId, async (tx) => {
+					const [matchedByPhone] = await tx
+						.select({ id: patients.id })
+						.from(patients)
+						.where(
+							and(
+								eq(patients.organizationId, orgId),
+								eq(patients.phone, msg.senderId),
+							),
+						)
+						.limit(1);
+					if (matchedByPhone) {
+						resolvedPatientForNps = matchedByPhone.id;
+					} else if (msg.channel === "telegram") {
+						const linked = await findPatientByTelegramChatId(
+							{ organizationId: orgId },
+							msg.senderId,
+						);
+						if (linked) resolvedPatientForNps = linked.patientId;
+					}
+				});
+				shieldResult = await processPatientNpsRating({
+					organizationId: orgId,
+					clinicId: botRuntime.clinicId,
+					patientId: resolvedPatientForNps,
+					channel: msg.channel,
+					rating,
+					comment: msg.text,
+				});
+			} catch (shieldErr: unknown) {
+				logger.warn(
+					{ err: safeLogError(shieldErr), organizationId: orgId, rating },
+					"ReviewCollectionPlugin: processPatientNpsRating failed",
+				);
+			}
+		}
+
 		// 1–3★ РЕПУТАЦИОННЫЙ ЩИТ: приватная эскалация, 0 ссылок на карты!
 		if (rating !== null && rating <= 3) {
-			let escalatedTaskId: string | null = null;
+			let escalatedTaskId: string | null = shieldResult?.escalationTaskId ?? null;
 			if (UUID_REGEX.test(orgId)) {
 				try {
 					const execStaffIds = await withTenantWriteCtx(orgId, async (tx) => {
-						let resolvedPatientId: string | null = null;
-						const [matchedByPhone] = await tx
-							.select({ id: patients.id })
-							.from(patients)
-							.where(
-								and(
-									eq(patients.organizationId, orgId),
-									eq(patients.phone, msg.senderId),
-								),
-							)
-							.limit(1);
-						if (matchedByPhone) {
-							resolvedPatientId = matchedByPhone.id;
-						} else if (msg.channel === "telegram") {
-							try {
-								const linked = await findPatientByTelegramChatId(
-									{ organizationId: orgId },
-									msg.senderId,
-								);
-								if (linked) resolvedPatientId = linked.patientId;
-							} catch (lookupErr: unknown) {
-								logger.warn(
-									{ err: safeLogError(lookupErr), orgId },
-									"[ReviewCollectionPlugin] findPatientByTelegramChatId failed",
-								);
-							}
-						}
+						const resolvedPatientId: string | null = resolvedPatientForNps;
 
-						if (resolvedPatientId) {
+						if (resolvedPatientId && !escalatedTaskId) {
 							const [task] = await tx
 								.insert(communicationTasks)
 								.values({
@@ -217,26 +234,28 @@ export class ReviewCollectionPlugin implements BotPlugin {
 							escalatedTaskId = task?.id ?? null;
 						}
 
-						const dedupeKey = `nps_shield:${orgId}:${msg.channel}:${msg.senderId}:${msg.timestamp}`;
-						await tx
-							.insert(proactiveClinicalAlerts)
-							.values({
-								organizationId: orgId,
-								alertDomain: "nps_shield",
-								dedupeKey,
-								patientId: resolvedPatientId,
-								severity: "critical",
-								title: `Репутационный щит: оценка ${rating}★ (${msg.channel})`,
-								message: `Требуется личный контакт с пациентом: ${msg.text.slice(0, 400)}`,
-								payloadJson: {
-									rating,
-									channel: msg.channel,
-									senderId: msg.senderId,
-									taskId: escalatedTaskId,
-								},
-								status: "active",
-							})
-							.onConflictDoNothing();
+						if (!shieldResult) {
+							const dedupeKey = `nps_shield:${orgId}:${msg.channel}:${msg.senderId}:${msg.timestamp}`;
+							await tx
+								.insert(proactiveClinicalAlerts)
+								.values({
+									organizationId: orgId,
+									alertDomain: "nps_shield",
+									dedupeKey,
+									patientId: resolvedPatientId,
+									severity: "critical",
+									title: `Репутационный щит: оценка ${rating}★ (${msg.channel})`,
+									message: `Требуется личный контакт с пациентом: ${msg.text.slice(0, 400)}`,
+									payloadJson: {
+										rating,
+										channel: msg.channel,
+										senderId: msg.senderId,
+										taskId: escalatedTaskId,
+									},
+									status: "active",
+								})
+								.onConflictDoNothing();
+						}
 
 						const targetRoles = isSoloDoctor
 							? ["owner", "chief_doctor", "doctor"]
@@ -338,21 +357,73 @@ export class ReviewCollectionPlugin implements BotPlugin {
 			};
 		}
 
-		// 4–5★ или прямой запрос на ссылки: показываем ТОЛЬКО реально настроенные ссылки клиники
+		// 4–5★ или прямой запрос на ссылки: SmartPlatformBalancer + реально настроенные ссылки клиники
+		if (shieldResult?.shieldOutcome === "routed_referral") {
+			return {
+				text: shieldResult.messageRu,
+				keyboard: {
+					inline: true,
+					buttons: [
+						[{ text: "💬 Написать руководству клиники", callbackData: "triage:feedback_complaint" }],
+					],
+				},
+				actionExecuted: "review_links_presented",
+				metadata: {
+					rating,
+					responseId: shieldResult.responseId,
+					shieldOutcome: shieldResult.shieldOutcome,
+					routedPlatform: shieldResult.routedPlatform,
+				},
+			};
+		}
+
+		const balancedPlatform = shieldResult?.routedPlatform ?? null;
+		const balancedUrl = shieldResult?.targetUrl ?? null;
+
 		const linkButtons: Array<Array<{ text: string; url?: string; callbackData?: string }>> = [];
 		const linkDescriptions: string[] = [];
 
-		if (yandexUrl) {
-			linkDescriptions.push(`📍 <b>Яндекс.Карты:</b> честная оценка сервиса и работы врачей`);
-			linkButtons.push([{ text: "🌟 Оставить отзыв на Яндекс.Картах", url: yandexUrl }]);
-		}
-		if (gisUrl) {
-			linkDescriptions.push(`📍 <b>2ГИС:</b> помощь жителям района в выборе стоматологии`);
-			linkButtons.push([{ text: "📍 Оставить отзыв в 2ГИС", url: gisUrl }]);
-		}
-		if (prodoctorovUrl) {
-			linkDescriptions.push(`⭐ <b>ПроДокторов:</b> профессиональный отзыв о вашем лечащем враче`);
-			linkButtons.push([{ text: "👨‍⚕️ Написать отзыв на ПроДокторов", url: prodoctorovUrl }]);
+		if (balancedPlatform && balancedUrl) {
+			const labelMap: Record<string, { desc: string; btn: string }> = {
+				yandex_maps: {
+					desc: "📍 <b>Яндекс.Карты:</b> честная оценка сервиса и работы врачей",
+					btn: "🌟 Оставить отзыв на Яндекс.Картах",
+				},
+				"2gis": {
+					desc: "📍 <b>2ГИС:</b> помощь жителям района в выборе стоматологии",
+					btn: "📍 Оставить отзыв в 2ГИС",
+				},
+				prodoctorov: {
+					desc: "⭐ <b>ПроДокторов:</b> профессиональный отзыв о вашем лечащем враче",
+					btn: "👨‍⚕️ Написать отзыв на ПроДокторов",
+				},
+				sberhealth: {
+					desc: "🩺 <b>СберЗдоровье:</b> отзыв о качестве приёма",
+					btn: "🩺 Оставить отзыв на СберЗдоровье",
+				},
+				napopravku: {
+					desc: "💙 <b>НаПоправку:</b> поделитесь впечатлением о враче",
+					btn: "💙 Написать отзыв на НаПоправку",
+				},
+			};
+			const metaLabels = labelMap[balancedPlatform];
+			if (metaLabels) {
+				linkDescriptions.push(metaLabels.desc);
+				linkButtons.push([{ text: metaLabels.btn, url: balancedUrl }]);
+			}
+		} else if (!shieldResult || shieldResult.shieldOutcome !== "thanked_no_links") {
+			if (yandexUrl) {
+				linkDescriptions.push(`📍 <b>Яндекс.Карты:</b> честная оценка сервиса и работы врачей`);
+				linkButtons.push([{ text: "🌟 Оставить отзыв на Яндекс.Картах", url: yandexUrl }]);
+			}
+			if (gisUrl) {
+				linkDescriptions.push(`📍 <b>2ГИС:</b> помощь жителям района в выборе стоматологии`);
+				linkButtons.push([{ text: "📍 Оставить отзыв в 2ГИС", url: gisUrl }]);
+			}
+			if (prodoctorovUrl) {
+				linkDescriptions.push(`⭐ <b>ПроДокторов:</b> профессиональный отзыв о вашем лечащем враче`);
+				linkButtons.push([{ text: "👨‍⚕️ Написать отзыв на ПроДокторов", url: prodoctorovUrl }]);
+			}
 		}
 
 		linkButtons.push([

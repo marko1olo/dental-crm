@@ -25,7 +25,8 @@ export type PublicRouteIndexKind =
 	| "implant_passport_qr"
 	| "booking_channel_clinic"
 	| "fleet_node_fingerprint"
-	| "open_api_key_hash";
+	| "open_api_key_hash"
+	| "gap_offer_claim";
 
 export type PublicRouteIndexLookupResult =
 	| {

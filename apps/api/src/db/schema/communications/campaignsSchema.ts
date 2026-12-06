@@ -211,6 +211,13 @@ export const communicationOutbox = pgTable(
 		receiptDetail: text("receipt_detail"),
 		/** Одно и то же напоминание не ставится в очередь дважды. */
 		dedupeKey: text("dedupe_key").notNull(),
+		replyMarkupJson: jsonb("reply_markup_json").$type<Record<string, unknown>>(),
+		fallbackSmsBody: text("fallback_sms_body"),
+		priorityTier: text("priority_tier").notNull().default("P1"),
+		attributionKind: text("attribution_kind"),
+		attributionEntityId: uuid("attribution_entity_id"),
+		experimentId: text("experiment_id"),
+		experimentVariant: text("experiment_variant"),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),

@@ -26,6 +26,7 @@ import {
 	acquireCanonicalScheduleAdvisoryLocks,
 	assertNoTimeReservationOverlap,
 } from "./scheduleReservationLockHelpers.js";
+import { markOverlappingOffersFilledExternallyInTx } from "../../services/revenue/gapFiller/gapFillerWaveService.js";
 
 export type CreateAppointmentDbInput = CreateAppointmentInput & {
 	allowEmergencyOverride?: boolean | undefined;
@@ -476,6 +477,19 @@ export async function createAppointmentInDb(
 
 		if (!created)
 			throw new Error("Не удалось создать запись на приём в базе данных");
+
+		if (
+			created.status !== "cancelled" &&
+			created.status !== "no_show"
+		) {
+			await markOverlappingOffersFilledExternallyInTx(executor, organizationId, {
+				doctorUserId: created.doctorUserId,
+				chairId: created.chairId,
+				startsAt: created.startsAt,
+				endsAt: created.endsAt,
+				bookedAppointmentId: created.id,
+			});
+		}
 
 		const parsedStatus = appointmentStatusSchema.safeParse(created.status);
 		const result: Appointment = {

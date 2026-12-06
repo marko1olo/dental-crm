@@ -21,6 +21,10 @@ import {
 	buildExecutiveEveningReport,
 } from "../telegram/staffCockpit/digestBuilders.js";
 import {
+	enrollOrAdvancePlanHunterSequences,
+	tickDueAutopilotSequences,
+} from "../revenue/planHunter/planHunterEngine.js";
+import {
 	runWeeklyRetentionScan,
 	type WeeklyRetentionSummary,
 } from "./abandonedTreatmentHunterDaemon.js";
@@ -358,7 +362,6 @@ export function buildScheduledDaemonJobs(caches: {
 						return (
 							r === "owner" ||
 							r === "chief_doctor" ||
-							r === "admin" ||
 							r === "manager" ||
 							(isSolo && r === "doctor")
 						);
@@ -400,24 +403,25 @@ export function buildScheduledDaemonJobs(caches: {
 					now: opts.now,
 				});
 				caches.setRetentionSummaries(summaries);
-				let queuedCount = 0;
-				for (const s of summaries) {
-					for (const candidate of s.topPriorityPatients) {
-						if (!candidate.planId) continue;
-						const enq = await enqueueMessage({
-							organizationId: orgId,
-							patientId: candidate.patientId,
-							channel: "telegram",
-							intent: "recall",
-							scope: "service",
-							body: candidate.draftWhatsAppMessage,
-							dedupeKey: `plan_hunter:${candidate.planId}:${s.scanDate}`,
-							scheduledAt: opts.now ?? new Date(),
-						});
-						if (enq.ok && !enq.duplicate) queuedCount += 1;
-					}
-				}
-				return { summariesCount: summaries.length, queuedCount, estimatedLostRub: kopecksToRubles(summaries.reduce((a, b) => a + b.totalEstimatedLostRevenueKopecks, 0)) };
+				const enrolledRes = await enrollOrAdvancePlanHunterSequences(orgId, {
+					now: opts.now,
+				});
+				const tickRes = await tickDueAutopilotSequences(orgId, {
+					now: opts.now,
+				});
+				return {
+					summariesCount: summaries.length,
+					enrolled: enrolledRes.enrolled,
+					queuedCount: tickRes.advanced,
+					converted: tickRes.converted,
+					stopped: tickRes.stopped,
+					estimatedLostRub: kopecksToRubles(
+						summaries.reduce(
+							(a, b) => a + b.totalEstimatedLostRevenueKopecks,
+							0,
+						),
+					),
+				};
 			},
 		},
 		{

@@ -35,14 +35,16 @@
  *    сразу. Теперь отказ фиксируется в согласиях по этому каналу.
  */
 
-import { and, eq, gte, lte, isNull, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, isNull, sql } from "drizzle-orm";
 import { onTenantTxCommit, withSavepoint, withTenantWriteCtx, type TenantDb } from "../db/rls.js";
 import { isPlainRecord } from "../lib/safeHttpJson.js";
 import { forEachActiveOrganization } from "../db/tenantIterator.js";
 import {
 	appointments,
+	autopilotSequences,
 	clinics,
 	communicationEvents,
+	communicationOutbox,
 	communicationTasks,
 	crmLeads,
 	messengerInboundEvents,
@@ -200,6 +202,42 @@ async function revokeConsentForChannel(
 				},
 			});
 	}
+	// Немедленно подавляем маркетинговые сообщения пациента в очереди и останавливаем автопилот
+	await tx
+		.update(communicationOutbox)
+		.set({
+			status: "suppressed",
+			lastErrorClass: "opt_out",
+			lastErrorMessage: "Отказ пациента (СТОП): маркетинговая рассылка остановлена.",
+			updatedAt: now,
+		})
+		.where(
+			and(
+				eq(communicationOutbox.organizationId, organizationId),
+				eq(communicationOutbox.patientId, patientId),
+				eq(communicationOutbox.scope, "marketing"),
+				eq(communicationOutbox.status, "queued"),
+			),
+		);
+	await tx
+		.update(autopilotSequences)
+		.set({
+			status: "stopped_opt_out",
+			stopReason: "patient_stop_word",
+			updatedAt: now,
+		})
+		.where(
+			and(
+				eq(autopilotSequences.organizationId, organizationId),
+				eq(autopilotSequences.patientId, patientId),
+				inArray(autopilotSequences.status, [
+					"active",
+					"paused_ai",
+					"waiting_human",
+					"snoozed",
+				]),
+			),
+		);
 }
 
 /**

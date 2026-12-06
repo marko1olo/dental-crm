@@ -41,6 +41,7 @@ import {
 	type SymptomTriageEvaluationResult,
 } from "./types.js";
 import { createApiLogger } from "../../../observability/logger.js";
+import { suppressNpsPromptForAppointmentOrPatientInTx } from "../../revenue/reputation/postOpCareLoopService.js";
 
 const logger = createApiLogger("telegram:postOpCare");
 
@@ -304,6 +305,31 @@ export async function evaluatePostOpSymptomCallback(
 		targetScreen = resolveDay7();
 	} else if (callbackData === "postop:day7:ok") {
 		targetScreen = getDay7OkScreen();
+	}
+
+	if (isEmergency || callbackData === "postop:day3:pain" || callbackData === "postop:therapy:pain") {
+		await runDetachedInTenantCtx(organizationId, async (tx) => {
+			const [link] = await tx
+				.select({ subjectId: denteTelegramChatLinks.subjectId })
+				.from(denteTelegramChatLinks)
+				.where(
+					and(
+						eq(denteTelegramChatLinks.organizationId, organizationId),
+						eq(denteTelegramChatLinks.chatFingerprint, chatFingerprint),
+						eq(denteTelegramChatLinks.status, "active"),
+					),
+				)
+				.limit(1);
+			if (link?.subjectId) {
+				await suppressNpsPromptForAppointmentOrPatientInTx(tx, {
+					organizationId,
+					patientId: link.subjectId,
+					reason: `suppressed_due_to_${callbackData}`,
+				});
+			}
+		}).catch((err: unknown) => {
+			logger.warn({ err, organizationId }, "[symptomTriageEvaluator] Failed to suppress NPS prompt on post-op alert");
+		});
 	}
 
 	return { targetScreen, isEmergency };

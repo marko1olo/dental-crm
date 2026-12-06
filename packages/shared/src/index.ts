@@ -341,4 +341,5 @@ export * from "./v3b4/index.js";
 export * from "./v3b5/index.js";
 export * from "./v3b6/index.js";
 export * from "./sec6/index.js";
+export * from "./r2r3/index.js";
 

@@ -22,6 +22,10 @@ import {
 	denteWhatsappBotConfigs,
 } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
+import {
+	isCircuitBreakerOpenError,
+	outboundCircuitBreakerRegistry,
+} from "../../lib/outboundCircuitBreaker.js";
 import { VkApiClient } from "../bots/VkApiClient.js";
 import { resolveOperationalVaultSecret } from "../settings/clinicSecretVaultService.js";
 import { TelegramTokenVault } from "../telegram/TelegramTokenVault.js";
@@ -140,12 +144,23 @@ async function safeVaultSecret(
 	}
 }
 
+async function safeVaultSecretWithFallback(
+	organizationId: string,
+	primaryKey: string,
+	legacyKey: string,
+	tx: TenantDb,
+): Promise<string | null> {
+	const canonical = await safeVaultSecret(organizationId, primaryKey, tx);
+	if (canonical) return canonical;
+	return safeVaultSecret(organizationId, legacyKey, tx);
+}
+
 export async function resolveChannelCredentials(
 	organizationId: string,
 	env: NodeJS.ProcessEnv = process.env,
+	externalTx?: TenantDb | undefined,
 ): Promise<ChannelCredentialSet> {
-	const { whatsappConfig, telegramConfig, maxConfig, vkConfig, vault } =
-		await withTenantReadCtx(organizationId, async (tx) => {
+	const loadFromTx = async (tx: TenantDb) => {
 			const [wa] = await tx
 				.select()
 				.from(denteWhatsappBotConfigs)
@@ -198,21 +213,25 @@ export async function resolveChannelCredentials(
 				smtpFrom,
 				waPhoneId,
 				waAccessToken,
+				maxVaultToken,
+				vkVaultToken,
 			] = await Promise.all([
-				safeVaultSecret(organizationId, "telegram.bot_token", tx),
-				safeVaultSecret(organizationId, "sms.provider", tx),
-				safeVaultSecret(organizationId, "sms.api_id", tx),
-				safeVaultSecret(organizationId, "sms.login", tx),
-				safeVaultSecret(organizationId, "sms.password", tx),
-				safeVaultSecret(organizationId, "sms.sender", tx),
-				safeVaultSecret(organizationId, "sms.base_url", tx),
-				safeVaultSecret(organizationId, "smtp.host", tx),
-				safeVaultSecret(organizationId, "smtp.port", tx),
-				safeVaultSecret(organizationId, "smtp.username", tx),
-				safeVaultSecret(organizationId, "smtp.password", tx),
-				safeVaultSecret(organizationId, "smtp.from", tx),
-				safeVaultSecret(organizationId, "whatsapp.phone_number_id", tx),
-				safeVaultSecret(organizationId, "whatsapp.access_token", tx),
+				safeVaultSecretWithFallback(organizationId, "integrations.telegram.bot_token", "telegram.bot_token", tx),
+				safeVaultSecretWithFallback(organizationId, "integrations.sms.provider", "sms.provider", tx),
+				safeVaultSecretWithFallback(organizationId, "integrations.sms.api_id", "sms.api_id", tx),
+				safeVaultSecretWithFallback(organizationId, "integrations.sms.login", "sms.login", tx),
+				safeVaultSecretWithFallback(organizationId, "integrations.sms.password", "sms.password", tx),
+				safeVaultSecretWithFallback(organizationId, "integrations.sms.sender", "sms.sender", tx),
+				safeVaultSecretWithFallback(organizationId, "integrations.sms.base_url", "sms.base_url", tx),
+				safeVaultSecretWithFallback(organizationId, "integrations.smtp.host", "smtp.host", tx),
+				safeVaultSecretWithFallback(organizationId, "integrations.smtp.port", "smtp.port", tx),
+				safeVaultSecretWithFallback(organizationId, "integrations.smtp.username", "smtp.username", tx),
+				safeVaultSecretWithFallback(organizationId, "integrations.smtp.password", "smtp.password", tx),
+				safeVaultSecretWithFallback(organizationId, "integrations.smtp.from", "smtp.from", tx),
+				safeVaultSecretWithFallback(organizationId, "integrations.whatsapp.phone_number_id", "whatsapp.phone_number_id", tx),
+				safeVaultSecretWithFallback(organizationId, "integrations.whatsapp.api_token", "whatsapp.access_token", tx),
+				safeVaultSecret(organizationId, "integrations.max.bot_token", tx),
+				safeVaultSecret(organizationId, "integrations.vk.group_token", tx),
 			]);
 
 			return {
@@ -235,9 +254,14 @@ export async function resolveChannelCredentials(
 					smtpFrom,
 					waPhoneId,
 					waAccessToken,
+					maxVaultToken,
+					vkVaultToken,
 				},
 			};
-		});
+		};
+	const { whatsappConfig, telegramConfig, maxConfig, vkConfig, vault } = externalTx
+		? await loadFromTx(externalTx)
+		: await withTenantReadCtx(organizationId, loadFromTx);
 
 	let telegramBotToken: string | null = null;
 	if (telegramConfig?.mode !== "disabled" && telegramConfig?.isActive !== false) {
@@ -310,21 +334,21 @@ export async function resolveChannelCredentials(
 		telegramBotToken,
 		// Выключенная интеграция — это «не настроено», а не «настроено и молчит».
 		maxBotToken:
-			maxConfig?.isActive && (maxConfig.token || maxConfig.tokenSecretRef)
+			(maxConfig?.isActive && (maxConfig.token || maxConfig.tokenSecretRef)
 				? OmnichannelTokenVault.resolveToken(
 						maxConfig.token || maxConfig.tokenSecretRef,
 						organizationId,
 					)
-				: null,
+				: null) ?? vault.maxVaultToken,
 		vkGroupToken:
-			vkConfig?.isActive &&
+			(vkConfig?.isActive &&
 			vkConfig.isEnabled !== false &&
 			(vkConfig.groupToken || vkConfig.tokenSecretRef)
 				? OmnichannelTokenVault.resolveToken(
 						vkConfig.groupToken || vkConfig.tokenSecretRef,
 						organizationId,
 					)
-				: null,
+				: null) ?? vault.vkVaultToken,
 	};
 }
 
@@ -336,9 +360,10 @@ export async function resolveChannelCredentials(
 export async function resolveTelegramChatId(
 	organizationId: string,
 	patientId: string,
+	externalTx?: TenantDb | undefined,
 ): Promise<string | null> {
-	const [link] = await withTenantReadCtx(organizationId, async (tx) =>
-		tx
+	const run = async (tx: TenantDb) => {
+		const [link] = await tx
 			.select({ chatTransportRef: denteTelegramChatLinks.chatTransportRef })
 			.from(denteTelegramChatLinks)
 			.where(
@@ -348,10 +373,11 @@ export async function resolveTelegramChatId(
 					eq(denteTelegramChatLinks.status, "active"),
 				),
 			)
-			.limit(1),
-	);
+			.limit(1);
 
-	return decryptTelegramChatId(link?.chatTransportRef ?? null);
+		return decryptTelegramChatId(link?.chatTransportRef ?? null);
+	};
+	return externalTx ? run(externalTx) : withTenantReadCtx(organizationId, run);
 }
 
 export type ChannelSendRequest = {
@@ -372,6 +398,41 @@ function notConfigured(message: string): ChannelSendResult {
 	return { ok: false, errorClass: "not_configured", errorMessage: message };
 }
 
+async function runWithChannelBreaker(
+	channel: CommunicationChannelCode,
+	operation: () => Promise<ChannelSendResult>,
+): Promise<ChannelSendResult> {
+	try {
+		return await outboundCircuitBreakerRegistry.execute(
+			`channel:${channel}`,
+			() => operation(),
+			{
+				tripOn429: true,
+				classifyResultFailure: (res) => {
+					if (res.ok) return null;
+					if (res.errorClass === "network" || res.errorClass === "rate_limited") {
+						return { failed: true, reason: res.errorMessage };
+					}
+					return null;
+				},
+			},
+		);
+	} catch (err: unknown) {
+		if (isCircuitBreakerOpenError(err)) {
+			return {
+				ok: false,
+				errorClass: "rate_limited",
+				errorMessage: err.message,
+			};
+		}
+		return {
+			ok: false,
+			errorClass: "network",
+			errorMessage: err instanceof Error ? err.message : String(err),
+		};
+	}
+}
+
 export async function sendThroughChannel(
 	request: ChannelSendRequest,
 	credentials: ChannelCredentialSet,
@@ -382,23 +443,26 @@ export async function sendThroughChannel(
 				return notConfigured(
 					"SMS-шлюз не настроен: нет ключей доступа в окружении сервера.",
 				);
-			const result = await sendSms({
-				credentials: credentials.sms,
-				toMsisdn: request.recipientAddress,
-				text: request.body,
-				idempotencyKey: request.idempotencyKey,
+			const smsCreds = credentials.sms;
+			return runWithChannelBreaker("sms", async () => {
+				const result = await sendSms({
+					credentials: smsCreds,
+					toMsisdn: request.recipientAddress,
+					text: request.body,
+					idempotencyKey: request.idempotencyKey,
+				});
+				return result.ok
+					? {
+							ok: true,
+							providerMessageId: result.providerMessageId,
+							segments: result.segments,
+						}
+					: {
+							ok: false,
+							errorClass: result.errorClass,
+							errorMessage: result.errorMessage,
+						};
 			});
-			return result.ok
-				? {
-						ok: true,
-						providerMessageId: result.providerMessageId,
-						segments: result.segments,
-					}
-				: {
-						ok: false,
-						errorClass: result.errorClass,
-						errorMessage: result.errorMessage,
-					};
 		}
 
 		case "email": {
@@ -406,23 +470,26 @@ export async function sendThroughChannel(
 				return notConfigured(
 					"Почтовый сервер не настроен: нет параметров SMTP в окружении.",
 				);
-			const result = await sendEmail({
-				credentials: credentials.smtp,
-				to: request.recipientAddress,
-				subject: request.subject?.trim() || "Сообщение из клиники",
-				text: request.body,
+			const smtpCreds = credentials.smtp;
+			return runWithChannelBreaker("email", async () => {
+				const result = await sendEmail({
+					credentials: smtpCreds,
+					to: request.recipientAddress,
+					subject: request.subject?.trim() || "Сообщение из клиники",
+					text: request.body,
+				});
+				return result.ok
+					? {
+							ok: true,
+							providerMessageId: result.providerMessageId,
+							segments: null,
+						}
+					: {
+							ok: false,
+							errorClass: result.errorClass,
+							errorMessage: result.errorMessage,
+						};
 			});
-			return result.ok
-				? {
-						ok: true,
-						providerMessageId: result.providerMessageId,
-						segments: null,
-					}
-				: {
-						ok: false,
-						errorClass: result.errorClass,
-						errorMessage: result.errorMessage,
-					};
 		}
 
 		case "whatsapp": {
@@ -462,23 +529,26 @@ export async function sendThroughChannel(
 				}
 			}
 
-			const result = await sendWhatsappTextMessage({
-				...credentials.whatsapp,
-				toPhoneE164: request.recipientAddress,
-				text: request.body,
-				...(templateConfig ? { template: templateConfig } : {}),
+			const waCreds = credentials.whatsapp;
+			return runWithChannelBreaker("whatsapp", async () => {
+				const result = await sendWhatsappTextMessage({
+					...waCreds,
+					toPhoneE164: request.recipientAddress,
+					text: request.body,
+					...(templateConfig ? { template: templateConfig } : {}),
+				});
+				return result.ok
+					? {
+							ok: true,
+							providerMessageId: result.providerMessageId,
+							segments: null,
+						}
+					: {
+							ok: false,
+							errorClass: result.errorClass,
+							errorMessage: result.errorMessage,
+						};
 			});
-			return result.ok
-				? {
-						ok: true,
-						providerMessageId: result.providerMessageId,
-						segments: null,
-					}
-				: {
-						ok: false,
-						errorClass: result.errorClass,
-						errorMessage: result.errorMessage,
-					};
 		}
 
 		case "telegram": {
@@ -486,28 +556,31 @@ export async function sendThroughChannel(
 				return notConfigured(
 					"Telegram-бот не настроен: нет токена в окружении сервера.",
 				);
-			const result = await sendTelegramTextMessage({
-				botToken: credentials.telegramBotToken,
-				chatId: request.recipientAddress,
-				text: request.body,
-				...(request.replyMarkup ? { replyMarkup: request.replyMarkup } : {}),
+			const tgToken = credentials.telegramBotToken;
+			return runWithChannelBreaker("telegram", async () => {
+				const result = await sendTelegramTextMessage({
+					botToken: tgToken,
+					chatId: request.recipientAddress,
+					text: request.body,
+					...(request.replyMarkup ? { replyMarkup: request.replyMarkup } : {}),
+				});
+				return result.ok
+					? {
+							ok: true,
+							providerMessageId:
+								result.telegramMessageId === null
+									? null
+									: String(result.telegramMessageId),
+							segments: null,
+						}
+					: {
+							ok: false,
+							errorClass: result.errorClass,
+							errorMessage:
+								result.details ??
+								`Telegram ответил ${result.errorCode ?? "без кода"} (${result.errorClass}).`,
+						};
 			});
-			return result.ok
-				? {
-						ok: true,
-						providerMessageId:
-							result.telegramMessageId === null
-								? null
-								: String(result.telegramMessageId),
-						segments: null,
-					}
-				: {
-						ok: false,
-						errorClass: result.errorClass,
-						errorMessage:
-							result.details ??
-							`Telegram ответил ${result.errorCode ?? "без кода"} (${result.errorClass}).`,
-					};
 		}
 
 		case "max": {
@@ -526,23 +599,26 @@ export async function sendThroughChannel(
 				);
 			}
 
-			const result = await sendMaxTextMessage({
-				botToken: credentials.maxBotToken,
-				recipient,
-				text: request.body,
-			});
+			const maxToken = credentials.maxBotToken;
+			return runWithChannelBreaker("max", async () => {
+				const result = await sendMaxTextMessage({
+					botToken: maxToken,
+					recipient,
+					text: request.body,
+				});
 
-			return result.ok
-				? {
-						ok: true,
-						providerMessageId: result.providerMessageId,
-						segments: null,
-					}
-				: {
-						ok: false,
-						errorClass: result.errorClass,
-						errorMessage: result.errorMessage,
-					};
+				return result.ok
+					? {
+							ok: true,
+							providerMessageId: result.providerMessageId,
+							segments: null,
+						}
+					: {
+							ok: false,
+							errorClass: result.errorClass,
+							errorMessage: result.errorMessage,
+						};
+			});
 		}
 
 		case "vk": {
@@ -561,25 +637,28 @@ export async function sendThroughChannel(
 					"У пациента не указан числовой идентификатор диалога ВКонтакте.",
 				);
 			}
-			try {
-				const vkRes = await VkApiClient.sendMessage(
-					credentials.vkGroupToken,
-					cleanVkId,
-					request.body,
-				);
-				return {
-					ok: true,
-					providerMessageId: String(vkRes.messageId),
-					segments: null,
-				};
-			} catch (vkErr) {
-				const errMsg = vkErr instanceof Error ? vkErr.message : String(vkErr);
-				return {
-					ok: false,
-					errorClass: "network",
-					errorMessage: errMsg,
-				};
-			}
+			const vkToken = credentials.vkGroupToken;
+			return runWithChannelBreaker("vk", async () => {
+				try {
+					const vkRes = await VkApiClient.sendMessage(
+						vkToken,
+						cleanVkId,
+						request.body,
+					);
+					return {
+						ok: true,
+						providerMessageId: String(vkRes.messageId),
+						segments: null,
+					};
+				} catch (vkErr) {
+					const errMsg = vkErr instanceof Error ? vkErr.message : String(vkErr);
+					return {
+						ok: false,
+						errorClass: "network",
+						errorMessage: errMsg,
+					};
+				}
+			});
 		}
 
 		case "phone":

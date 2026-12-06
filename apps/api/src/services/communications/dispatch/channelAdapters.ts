@@ -29,7 +29,7 @@ export async function resolveRecipientAddress(
 	// молча отменялось с причиной «у пациента нет телефона».
 	const run = async (tx: TenantDb) => {
 		if (channel === "telegram") {
-			const chatId = await resolveTelegramChatId(organizationId, patientId);
+			const chatId = await resolveTelegramChatId(organizationId, patientId, tx);
 			return chatId
 				? { address: chatId, reason: null }
 				: {
@@ -87,6 +87,34 @@ export async function resolveRecipientAddress(
 						address: null,
 						reason:
 							"У пациента нет переписки в MAX: бот не может написать первым, диалог начинает пациент.",
+					};
+		}
+
+		if (channel === "vk") {
+			const [latestInbound] = await tx
+				.select({ externalChatId: messengerInboundEvents.externalChatId })
+				.from(messengerInboundEvents)
+				.where(
+					and(
+						eq(messengerInboundEvents.organizationId, organizationId),
+						eq(messengerInboundEvents.patientId, patientId),
+						eq(messengerInboundEvents.channel, "vk"),
+						isNotNull(messengerInboundEvents.externalChatId),
+					),
+				)
+				.orderBy(desc(messengerInboundEvents.createdAt))
+				.limit(1);
+
+			if (latestInbound?.externalChatId && latestInbound.externalChatId.trim()) {
+				return { address: latestInbound.externalChatId.trim(), reason: null };
+			}
+
+			const mark = /VK:(\d{1,19})/i.exec(patient.notes ?? "");
+			return mark?.[1]
+				? { address: mark[1], reason: null }
+				: {
+						address: null,
+						reason: "У пациента не найден диалог во ВКонтакте.",
 					};
 		}
 

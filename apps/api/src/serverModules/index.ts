@@ -151,6 +151,7 @@ export async function startDenteApiServer(
 		await app.listen({ host, port });
 
 		let taskQueueWorker: WorkerHandle | null = null;
+		let telephonySttWorker: WorkerHandle | null = null;
 		let isShuttingDown = false;
 		let shutdownPromise: Promise<void> | null = null;
 
@@ -172,6 +173,10 @@ export async function startDenteApiServer(
 				}, 10000);
 				forceKillTimeout.unref();
 				try {
+					if (telephonySttWorker) {
+						await telephonySttWorker.stop();
+						telephonySttWorker = null;
+					}
 					if (taskQueueWorker) {
 						await taskQueueWorker.stop();
 						taskQueueWorker = null;
@@ -215,6 +220,11 @@ export async function startDenteApiServer(
 		registerV3B6TaskHandlers();
 		taskQueueWorker = TaskQueueService.startWorker({
 			queues: ["default", "system", "communications", "sync", "revenue_autopilot"],
+			logger: app.log,
+		});
+		telephonySttWorker = TaskQueueService.startWorker({
+			queues: ["telephony_stt"],
+			concurrency: 1,
 			logger: app.log,
 		});
 

@@ -575,6 +575,13 @@
       "when": 1787700500000,
       "tag": "0324_sec6_anti_exfiltration_dlp_shield",
       "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1787800500000,
+      "tag": "0325_r2_r3_revenue_autopilot_core",
+      "breakpoints": true
     }
   ]
 }

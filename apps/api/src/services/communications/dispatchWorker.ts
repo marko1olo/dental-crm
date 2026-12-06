@@ -245,7 +245,7 @@ export function describeAutomaticSending(
 			enableWith: "Снимите DENTE_AUTOPILOT_GLOBAL_KILL и включите DENTE_COMMUNICATION_WORKER_ENABLED=1",
 		};
 	}
-	const enabled = parseBoolean(env.DENTE_COMMUNICATION_WORKER_ENABLED);
+	const enabled = resolveCommunicationWorkerEnabled(env);
 	if (!enabled) {
 		return {
 			enabled: false,
@@ -281,9 +281,32 @@ export function describeAutomaticSending(
 	};
 }
 
-function parseBoolean(value: string | undefined): boolean {
-	const normalized = value?.trim().toLowerCase();
-	return normalized === "1" || normalized === "true" || normalized === "yes";
+function resolveCommunicationWorkerEnabled(env: NodeJS.ProcessEnv): boolean {
+	if (isGlobalAutopilotKillSwitchActive(env)) {
+		return false;
+	}
+	const raw = env.DENTE_COMMUNICATION_WORKER_ENABLED;
+	if (raw === undefined) {
+		return true;
+	}
+	const normalized = raw.trim().toLowerCase();
+	if (normalized === "") {
+		return true;
+	}
+	if (
+		normalized === "0" ||
+		normalized === "false" ||
+		normalized === "no" ||
+		normalized === "off"
+	) {
+		return false;
+	}
+	return (
+		normalized === "1" ||
+		normalized === "true" ||
+		normalized === "yes" ||
+		normalized === "on"
+	);
 }
 
 function parseInteger(
@@ -315,7 +338,7 @@ export function startCommunicationDispatchWorker(
 	const env = options.env ?? process.env;
 	const logger = options.logger;
 
-	if (!parseBoolean(env.DENTE_COMMUNICATION_WORKER_ENABLED)) {
+	if (!resolveCommunicationWorkerEnabled(env)) {
 		return {
 			enabled: false,
 			stop: () => undefined,

@@ -17924,6 +17924,115 @@
         "x-dente-permission": "system.it_admin"
       }
     },
+    "/api/g/{shortCode}": {
+      "get": {
+        "operationId": "get_api_g_by_shortCodeby",
+        "tags": [
+          "g"
+        ],
+        "summary": "GET /api/g/{shortCode}",
+        "parameters": [
+          {
+            "name": "shortCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          }
+        },
+        "x-dente-factory": "public_route",
+        "x-dente-source": "apps/api/src/routes/publicGapOfferRoutes.ts:105",
+        "x-dente-mounted": true
+      },
+      "post": {
+        "operationId": "post_api_g_by_shortCodeby",
+        "tags": [
+          "g"
+        ],
+        "summary": "POST /api/g/{shortCode}",
+        "parameters": [
+          {
+            "name": "shortCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          }
+        },
+        "x-dente-factory": "public_route",
+        "x-dente-source": "apps/api/src/routes/publicGapOfferRoutes.ts:289",
+        "x-dente-mounted": true
+      }
+    },
+    "/api/g/{shortCode}/claim": {
+      "post": {
+        "operationId": "post_api_g_by_shortCodeby_claim",
+        "tags": [
+          "g"
+        ],
+        "summary": "POST /api/g/{shortCode}/claim",
+        "parameters": [
+          {
+            "name": "shortCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          }
+        },
+        "x-dente-factory": "public_route",
+        "x-dente-source": "apps/api/src/routes/publicGapOfferRoutes.ts:283",
+        "x-dente-mounted": true
+      }
+    },
     "/api/hardware/devices": {
       "get": {
         "operationId": "get_api_hardware_devices",
@@ -53004,6 +53113,384 @@
         "x-dente-permission": "dynamic"
       }
     },
+    "/api/revenue/autopilot/overview": {
+      "get": {
+        "operationId": "get_api_revenue_autopilot_overview",
+        "tags": [
+          "revenue"
+        ],
+        "summary": "GET /api/revenue/autopilot/overview",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "tenant_query",
+        "x-dente-source": "apps/api/src/routes/revenueAutopilotRoutes.ts:51",
+        "x-dente-mounted": true,
+        "x-dente-permission": "communications.read"
+      }
+    },
+    "/api/revenue/autopilot/sequences": {
+      "get": {
+        "operationId": "get_api_revenue_autopilot_sequences",
+        "tags": [
+          "revenue"
+        ],
+        "summary": "GET /api/revenue/autopilot/sequences",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "tenant_query",
+        "x-dente-source": "apps/api/src/routes/revenueAutopilotRoutes.ts:107",
+        "x-dente-mounted": true,
+        "x-dente-permission": "communications.read"
+      }
+    },
+    "/api/revenue/autopilot/sequences/{id}/stop": {
+      "post": {
+        "operationId": "post_api_revenue_autopilot_sequences_by_idby_stop",
+        "tags": [
+          "revenue"
+        ],
+        "summary": "POST /api/revenue/autopilot/sequences/{id}/stop",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {},
+              "format": {}
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "reason": {
+                    "type": {}
+                  }
+                },
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          },
+          "409": {
+            "description": "Idempotency conflict or closed accounting period"
+          }
+        },
+        "x-dente-factory": "tenant_mutation",
+        "x-dente-source": "apps/api/src/routes/revenueAutopilotRoutes.ts:120",
+        "x-dente-mounted": true,
+        "x-dente-permission": "communications.write"
+      }
+    },
+    "/api/revenue/gap-filler/offers/{id}/launch": {
+      "post": {
+        "operationId": "post_api_revenue_gap_filler_offers_by_idby_launch",
+        "tags": [
+          "revenue"
+        ],
+        "summary": "POST /api/revenue/gap-filler/offers/{id}/launch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {},
+              "format": {}
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "maxCandidates": {
+                    "type": {}
+                  }
+                },
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          },
+          "409": {
+            "description": "Idempotency conflict or closed accounting period"
+          }
+        },
+        "x-dente-factory": "tenant_mutation",
+        "x-dente-source": "apps/api/src/routes/revenueAutopilotRoutes.ts:143",
+        "x-dente-mounted": true,
+        "x-dente-permission": "communications.write"
+      }
+    },
+    "/api/revenue/reputation/nps": {
+      "get": {
+        "operationId": "get_api_revenue_reputation_nps",
+        "tags": [
+          "revenue"
+        ],
+        "summary": "GET /api/revenue/reputation/nps",
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          }
+        },
+        "x-dente-factory": "tenant_query",
+        "x-dente-source": "apps/api/src/routes/revenueAutopilotRoutes.ts:159",
+        "x-dente-mounted": true,
+        "x-dente-permission": "communications.read"
+      }
+    },
+    "/api/revenue/reputation/nps/{id}/resolve": {
+      "post": {
+        "operationId": "post_api_revenue_reputation_nps_by_idby_resolve",
+        "tags": [
+          "revenue"
+        ],
+        "summary": "POST /api/revenue/reputation/nps/{id}/resolve",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": {},
+              "format": {}
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "RFC 9562 UUIDv7 idempotency key for atomic mutation deduplication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": {},
+                "properties": {
+                  "resolutionNote": {
+                    "type": {}
+                  },
+                  "acknowledgeOnly": {
+                    "type": {}
+                  }
+                },
+                "required": [
+                  {}
+                ],
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "staffTokenHeader": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful operation response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation or request contract error"
+          },
+          "401": {
+            "description": "Authentication required or session revoked"
+          },
+          "403": {
+            "description": "Insufficient RBAC permission or tenant mismatch"
+          },
+          "409": {
+            "description": "Idempotency conflict or closed accounting period"
+          }
+        },
+        "x-dente-factory": "tenant_mutation",
+        "x-dente-source": "apps/api/src/routes/revenueAutopilotRoutes.ts:172",
+        "x-dente-mounted": true,
+        "x-dente-permission": "communications.write"
+      }
+    },
     "/api/sanpin/autoclave/cycles": {
       "get": {
         "operationId": "get_api_sanpin_autoclave_cycles",
@@ -74809,15 +75296,15 @@
     }
   },
   "x-dente-api-audit": {
-    "scannedRouteFiles": 1115,
-    "totalOperations": 1443,
-    "uniquePaths": 1223,
+    "scannedRouteFiles": 1117,
+    "totalOperations": 1452,
+    "uniquePaths": 1231,
     "duplicateCount": 3,
     "factoryBreakdown": {
-      "tenant_query": 307,
-      "tenant_mutation": 333,
+      "tenant_query": 310,
+      "tenant_mutation": 336,
       "stream_route": 587,
-      "public_route": 188,
+      "public_route": 191,
       "webhook_route": 25,
       "websocket_upgrade": 3,
       "raw_http": 0
