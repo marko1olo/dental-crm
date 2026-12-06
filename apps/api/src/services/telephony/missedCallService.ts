@@ -9,7 +9,7 @@
  */
 
 import { and, desc, eq, gt, ilike, or, sql } from "drizzle-orm";
-import { onTenantTxCommit, withSavepoint, withTenantCtx } from "../../db/rls.js";
+import { onTenantTxCommit, withSavepoint, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	communicationEvents,
 	communicationTasks,
@@ -79,7 +79,7 @@ export class MissedCallService {
 		const escapedNational10 = escapeLikePattern(national10);
 		const callId = (params.callId || "").trim();
 
-		return await withTenantCtx(organizationId, async (tx) => {
+		return await withTenantWriteCtx(organizationId, async (tx) => {
 			// Serialize concurrent webhooks for this organization and phone/callId
 			const lockKey = callId
 				? `missed:${organizationId}:call:${callId}`

@@ -4,7 +4,7 @@
 
 import type { FastifyReply, FastifyRequest } from "fastify";
 import type { TenantDb } from "../../db/client.js";
-import { withTenantCtx, withTenantReadCtx } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { auditEvents } from "../../db/schema/system.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
@@ -20,6 +20,26 @@ import type { Permission } from "./permissionMatrix.js";
 const permissionLogger = createApiLogger("permissionGuards");
 
 type RoleMatrixOverrides = Record<string, Record<string, string | boolean>>;
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function toRoleMatrixOverrides(raw: unknown): RoleMatrixOverrides {
+	if (!isPlainRecord(raw)) return {};
+	const out: RoleMatrixOverrides = {};
+	for (const [role, perms] of Object.entries(raw)) {
+		if (!isPlainRecord(perms)) continue;
+		const roleMap: Record<string, string | boolean> = {};
+		for (const [perm, val] of Object.entries(perms)) {
+			if (typeof val === "string" || typeof val === "boolean") {
+				roleMap[perm] = val;
+			}
+		}
+		out[role] = roleMap;
+	}
+	return out;
+}
 
 const ROLE_MATRIX_CACHE_TTL_MS = 60_000; // 60 секунд in-memory кэш
 const roleMatrixCache = new BoundedTtlMap<string, RoleMatrixOverrides>({
@@ -78,9 +98,10 @@ export async function fetchRoleMatrixOverrides(
 			? await readOrgFlags(tx)
 			: await withTenantReadCtx(organizationId, readOrgFlags);
 
-		const flags = (org?.workspaceFeatureFlags as Record<string, unknown> | null) ?? {};
-		const overrides =
-			(flags.roleMatrixOverrides as RoleMatrixOverrides | null) ?? {};
+		const flags = isPlainRecord(org?.workspaceFeatureFlags)
+			? org.workspaceFeatureFlags
+			: {};
+		const overrides = toRoleMatrixOverrides(flags.roleMatrixOverrides);
 
 		roleMatrixCache.set(organizationId, overrides);
 
@@ -185,7 +206,7 @@ export async function requirePermission(
 		if (tx) {
 			await writeAudit(tx);
 		} else {
-			await withTenantCtx(orgId, writeAudit);
+			await withTenantWriteCtx(orgId, writeAudit);
 		}
 	} catch (auditErr) {
 		request.log?.warn?.({ err: auditErr, permission }, "Failed to write rbac audit_event");

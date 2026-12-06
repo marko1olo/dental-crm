@@ -109,7 +109,7 @@ export async function locateSbpWebhookContext(
 		return null;
 	}
 
-	// In non-production environments, enforce strict UUID & tenant ownership checks via withTenantCtx
+	// In non-production environments, enforce strict UUID & tenant ownership checks via withTenantReadCtx
 	if (payload.organizationId && (payload.patientId || payload.invoiceId)) {
 		const orgId = String(payload.organizationId).trim();
 		const rawPatientId = payload.patientId ? String(payload.patientId).trim() : null;

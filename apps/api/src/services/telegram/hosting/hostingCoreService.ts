@@ -1,5 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { denteTelegramBotConfigs } from "../../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { TelegramBotPresetsEngine } from "../TelegramBotPresets.js";
@@ -236,7 +236,7 @@ export class TelegramHostingCoreService {
 		}
 
 		// 5. Атомарное сохранение конфигурации в PG TX под advisory lock
-		await withTenantCtx(params.organizationId, async (tx) => {
+		await withTenantWriteCtx(params.organizationId, async (tx) => {
 			await tx.execute(
 				sql`SELECT pg_advisory_xact_lock(hashtext(concat_ws(':', 'telegram_bot_config', ${params.organizationId}::text, ${botConfigId}::text)))`,
 			);
@@ -317,7 +317,7 @@ export class TelegramHostingCoreService {
 	): Promise<GetBotStatusResult> {
 		const botConfigId = params.botConfigId || "default";
 
-		const [config] = await withTenantCtx(params.organizationId, async (tx) =>
+		const [config] = await withTenantReadCtx(params.organizationId, async (tx) =>
 			tx
 				.select()
 				.from(denteTelegramBotConfigs)
@@ -372,7 +372,7 @@ export class TelegramHostingCoreService {
 	): Promise<DisconnectBotResult> {
 		const botConfigId = params.botConfigId || "default";
 
-		await withTenantCtx(params.organizationId, async (tx) =>
+		await withTenantWriteCtx(params.organizationId, async (tx) =>
 			tx
 				.update(denteTelegramBotConfigs)
 				.set({
@@ -403,7 +403,7 @@ export class TelegramHostingCoreService {
 
 		if (!token) {
 			const botConfigId = params.botConfigId || "default";
-			const [config] = await withTenantCtx(params.organizationId, async (tx) =>
+			const [config] = await withTenantReadCtx(params.organizationId, async (tx) =>
 				tx
 					.select({ tokenSecretRef: denteTelegramBotConfigs.tokenSecretRef })
 					.from(denteTelegramBotConfigs)

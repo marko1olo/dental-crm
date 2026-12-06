@@ -8,7 +8,7 @@ import type {
 } from "@dental/shared";
 import { sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/rls.js";
-import { withSavepoint, withTenantCtx } from "../../../db/rls.js";
+import { withSavepoint, withTenantWriteCtx } from "../../../db/rls.js";
 import { SyncEntityHandlers } from "./syncEntityHandlers.js";
 import { SyncQueueManager } from "./syncQueueManager.js";
 import { SyncSecurityEnforcer } from "./syncSecurityEnforcer.js";
@@ -59,7 +59,7 @@ export class SyncGatewayService {
 			);
 		}
 
-		return await withTenantCtx(organizationId, async (tx) => {
+		return await withTenantWriteCtx(organizationId, async (tx) => {
 			const results: SyncMutationResult[] = [];
 			let appliedCount = 0;
 			let duplicateCount = 0;

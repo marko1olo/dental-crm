@@ -9,7 +9,7 @@
 
 import { resolveValidIanaTimeZone, todayDateKeyInTimeZone } from "@dental/shared";
 import { and, eq } from "drizzle-orm";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantWriteCtx } from "../../../db/rls.js";
 import { doctorShiftRosters, organizations, patients, users } from "../../../db/schema.js";
 import { clinicTimeZone } from "../../reports/managerReports/timezone.js";
 import { seedClinicalSchedule } from "./clinicalScheduleSeeder.js";
@@ -178,7 +178,7 @@ export async function ensureDemoShowcaseTenant(
 	// 0. Гарантируем, что каталог услуг 804н засеян для демо-тенанта под RLS ДО вызова seedDeepDemoData
 	await ensureDemoPricelistCatalog(forceReset);
 
-	const result = await withTenantCtx(DEMO_SHOWCASE_ORG_ID, async (tx) => {
+	const result = await withTenantWriteCtx(DEMO_SHOWCASE_ORG_ID, async (tx) => {
 		// 1. Проверяем, существует ли уже демо-организация
 		const existingOrgs = await tx
 			.select({ id: organizations.id, name: organizations.name })

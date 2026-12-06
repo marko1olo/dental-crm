@@ -8,7 +8,7 @@
 import { kopecksToRubles } from "@dental/shared";
 import { and, eq, sql } from "drizzle-orm";
 import type { TenantDb } from "../../../db/client.js";
-import { onTenantTxCommit, withTenantCtx } from "../../../db/rls.js";
+import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	appointments,
 	denteTelegramChatLinks,
@@ -135,7 +135,7 @@ export async function getFamilyProfile(
 	if (existingTx) {
 		return run(existingTx);
 	}
-	return withTenantCtx(organizationId, run);
+	return withTenantReadCtx(organizationId, run);
 }
 
 /**
@@ -146,7 +146,7 @@ export async function confirmFamilyAppointment(
 	parentPatientId: string,
 	appointmentId: string,
 ): Promise<{ success: boolean; appointmentId: string; message: string; newStatus?: string }> {
-	return await withTenantCtx(organizationId, async (tx) => {
+	return await withTenantWriteCtx(organizationId, async (tx) => {
 		const familyProfile = await getFamilyProfile(organizationId, parentPatientId, tx);
 		const allowedPatientIds = familyProfile.members.map((m) => m.patientId);
 
@@ -205,7 +205,7 @@ export async function findChurnCandidates(
 	organizationId: string,
 	options: { minMonths?: number; limit?: number } = {},
 ): Promise<ChurnCandidateItem[]> {
-	return await withTenantCtx(organizationId, async (tx) => {
+	return await withTenantReadCtx(organizationId, async (tx) => {
 		const minMonths = options.minMonths ?? 6;
 		const limit = options.limit ?? 50;
 

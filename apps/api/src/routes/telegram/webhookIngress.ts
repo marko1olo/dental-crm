@@ -567,7 +567,7 @@ export async function handleWebhook(
 		}
 	}
 
-	// Выполнение вебхука идёт вне долгой PG-транзакции (каждая мутация БД берёт короткий withTenantCtx)
+	// Выполнение вебхука идёт вне долгой PG-транзакции (каждая мутация БД берёт короткий withTenantWriteCtx)
 	return await executeWebhook(domainState);
 }
 

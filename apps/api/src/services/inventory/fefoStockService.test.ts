@@ -9,7 +9,7 @@ import {
 	organizations,
 	stockBatches,
 } from "../../db/schema.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
 import { fefoStockService, sortBatchesByFefo } from "./fefoStockService.js";
 import { wsBroker } from "../websocketBroker.js";
 import {
@@ -126,7 +126,7 @@ describe("FEFO Stock Service, Cost Resolution & Post-Commit WS Invariants", () =
 		try {
 			// 1. Rolled-back transaction must NEVER broadcast WS deficit alert
 			await assert.rejects(
-				withTenantCtx(ORG_ID, async (tx) => {
+				withTenantWriteCtx(ORG_ID, async (tx) => {
 					await fefoStockService.deductFefo(tx, {
 						organizationId: ORG_ID,
 						inventoryItemId: ITEM_ID,
@@ -143,7 +143,7 @@ describe("FEFO Stock Service, Cost Resolution & Post-Commit WS Invariants", () =
 			assert.equal(broadcasts.length, 0, "Rolled back transaction must never emit WS alert");
 
 			// 2. Committed overdraft deducts early batch then late batch, records 42000 cost, and emits WS post-commit
-			const res = await withTenantCtx(ORG_ID, async (tx) =>
+			const res = await withTenantWriteCtx(ORG_ID, async (tx) =>
 				fefoStockService.deductFefo(tx, {
 					organizationId: ORG_ID,
 					inventoryItemId: ITEM_ID,

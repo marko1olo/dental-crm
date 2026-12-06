@@ -3,7 +3,7 @@
  *
  * Server-side high-performance patient & caller resolution service for CTI Telephony Screen Pop.
  * Solves the client-side O(N) array scan anti-pattern:
- * Directly queries PostgreSQL 18 with tenant isolation (withTenantCtx), utilizing indexes
+ * Directly queries PostgreSQL 18 with tenant isolation (withTenantReadCtx), utilizing indexes
  * on (organization_id, phone).
  *
  * Resolves in <15ms:
@@ -60,24 +60,28 @@ import { createApiLogger } from "../../observability/logger.js";
 
 const apiLogger = createApiLogger("telephony:callerLookup");
 
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 const defaultStructuredLogger = {
 	info: (obj: unknown, msg?: string) => {
-		if (typeof obj === "object" && obj !== null) {
-			apiLogger.info(obj as Record<string, unknown>, msg ?? "");
+		if (isPlainRecord(obj)) {
+			apiLogger.info(obj, msg ?? "");
 		} else {
 			apiLogger.info({ data: obj }, msg ?? "");
 		}
 	},
 	warn: (obj: unknown, msg?: string) => {
-		if (typeof obj === "object" && obj !== null) {
-			apiLogger.warn(obj as Record<string, unknown>, msg ?? "");
+		if (isPlainRecord(obj)) {
+			apiLogger.warn(obj, msg ?? "");
 		} else {
 			apiLogger.warn({ data: obj }, msg ?? "");
 		}
 	},
 	error: (obj: unknown, msg?: string) => {
-		if (typeof obj === "object" && obj !== null) {
-			apiLogger.error(obj as Record<string, unknown>, msg ?? "");
+		if (isPlainRecord(obj)) {
+			apiLogger.error(obj, msg ?? "");
 		} else {
 			apiLogger.error({ data: obj }, msg ?? "");
 		}
@@ -230,7 +234,9 @@ export class CallerLookupService {
 			|| null;
 
 		const familyMembers: CallerLookupFamilyMember[] = matchedPatients.map((p) => {
-			const adminProfile = p.administrativeProfile as Record<string, unknown> | null;
+			const adminProfile = isPlainRecord(p.administrativeProfile)
+				? p.administrativeProfile
+				: null;
 			return {
 				id: p.id,
 				fullName: p.fullName,
@@ -308,19 +314,22 @@ export class CallerLookupService {
 		const formattedBalance = `${balanceRub.toLocaleString("ru-RU")} ₽`;
 		const formattedDebt = `${debtRub.toLocaleString("ru-RU")} ₽`;
 
+		const matchedAdminProfile = matchedPatient.administrativeProfile;
 		const financialSummary: PatientFinancialSummary = {
 			balanceRub,
 			formattedBalance,
 			hasDebt: debtRub > 0,
 			debtRub,
 			formattedDebt,
-			hasInsurance: Boolean(
-				(matchedPatient.administrativeProfile as Record<string, unknown> | null)?.insurancePolicyNumber,
-			),
+			hasInsurance: Boolean(matchedAdminProfile?.insurancePolicyNumber),
 			insuranceName:
-				((matchedPatient.administrativeProfile as Record<string, unknown> | null)?.insuranceCompany as string) || null,
+				typeof matchedAdminProfile?.dmsInsuranceCompany === "string"
+					? matchedAdminProfile.dmsInsuranceCompany
+					: null,
 			policyNumber:
-				((matchedPatient.administrativeProfile as Record<string, unknown> | null)?.insurancePolicyNumber as string) || null,
+				typeof matchedAdminProfile?.insurancePolicyNumber === "string"
+					? matchedAdminProfile.insurancePolicyNumber
+					: null,
 		};
 
 		// 4. Query Appointments (upcoming & past) and Staff (doctors)
@@ -525,7 +534,7 @@ export class CallerLookupService {
 				birthDate: matchedPatient.birthDate,
 				notes: matchedPatient.notes,
 				status: matchedPatient.status,
-				administrativeProfile: matchedPatient.administrativeProfile as Record<string, unknown> | null,
+				administrativeProfile: matchedAdminProfile,
 			},
 			familyMembers: familyMembers.length > 0 ? familyMembers : undefined,
 			lead: null,

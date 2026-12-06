@@ -26,6 +26,7 @@ import {
 	computePayloadHash,
 	createCompositeIdempotencyKey,
 	generateUuidV7,
+	kopecksToRubles,
 	parseKopecks,
 	rublesToKopecks,
 	type SyncPushBatchRequest,
@@ -33,8 +34,8 @@ import {
 } from "@dental/shared";
 import { and, eq, sql } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { db } from "../../db/client.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { pool } from "../../db/client.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
 import {
 	familyGroups,
 	fiscalReceiptQueue,
@@ -85,7 +86,7 @@ describe("Chaos, Concurrency & Offline Survivability Suite (Red Team Mandate 8d/
 
 	before(async () => {
 		try {
-			await db.execute(sql`SELECT 1`);
+			await pool.query("SELECT 1");
 			await SyncGatewayService.ensureSyncTablesExist();
 			await purgeFixtureOrganizations([ORG_ID]);
 
@@ -199,43 +200,54 @@ describe("Chaos, Concurrency & Offline Survivability Suite (Red Team Mandate 8d/
 		app.post("/api/finance/payments/chaos-checkout", async (request, reply) => {
 			chaosPaymentExecutionCount++;
 
-			const body = request.body as {
-				patientId: string;
-				visitId?: string;
-				amountRub: number;
-				amountKopecks: number;
-				method: string;
-				note?: string;
-			};
+			const rawBody = request.body;
+			if (!rawBody || typeof rawBody !== "object" || Array.isArray(rawBody)) {
+				return reply.code(400).send({ error: "InvalidPayload" });
+			}
+			const bodyObj = Object.fromEntries(Object.entries(rawBody));
+			const patientId = typeof bodyObj.patientId === "string" ? bodyObj.patientId : "";
+			const visitId = typeof bodyObj.visitId === "string" ? bodyObj.visitId : undefined;
+			const amountRub = Number(bodyObj.amountRub ?? 0);
+			const amountKopecks = Number(bodyObj.amountKopecks ?? 0);
+			const methodRaw = typeof bodyObj.method === "string" ? bodyObj.method : "card";
 
 			const idempotencyKey =
-				(request.headers["x-idempotency-key"] as string) ||
-				(request.headers["idempotency-key"] as string) ||
+				(typeof request.headers["x-idempotency-key"] === "string" &&
+					request.headers["x-idempotency-key"]) ||
+				(typeof request.headers["idempotency-key"] === "string" &&
+					request.headers["idempotency-key"]) ||
 				"unknown-key";
 
 			// Strict Mandate 8b integer kopecks validation (zero float drift)
-			const parsedKopecks = rublesToKopecks(body.amountRub);
-			if (parsedKopecks !== body.amountKopecks) {
+			const parsedKopecks = rublesToKopecks(amountRub);
+			if (parsedKopecks !== amountKopecks) {
 				return reply.code(400).send({
 					error: "KopeckPrecisionError",
-					message: `Несоответствие рублей и копеек: ${body.amountRub} ₽ != ${body.amountKopecks} коп.`,
+					message: `Несоответствие рублей и копеек: ${amountRub} ₽ != ${amountKopecks} коп.`,
 				});
 			}
 
 			// Simulate realistic async database work latency under database load
 			await new Promise((r) => setTimeout(r, 65));
 
+			const paymentMethod: "card" | "cash" | "online" =
+				methodRaw === "sbp"
+					? "online"
+					: methodRaw === "cash"
+						? "cash"
+						: "card";
+
 			// Atomic database insertion inside tenant transaction
-			const [createdPayment] = await withTenantCtx(ORG_ID, async (tx) => {
+			const [createdPayment] = await withTenantWriteCtx(ORG_ID, async (tx) => {
 				return await tx
 					.insert(payments)
 					.values({
 						id: generateUuidV7(),
 						organizationId: ORG_ID,
-						patientId: body.patientId,
-						visitId: body.visitId ?? null,
-						amountRub: body.amountRub,
-						method: (body.method === "sbp" ? "online" : body.method as "card" | "cash") || "card",
+						patientId,
+						visitId: visitId ?? null,
+						amountKopecks,
+						method: paymentMethod,
 						status: "paid",
 						clientMutationId: idempotencyKey,
 						payerFullName: "Кузнецов Василий Петрович",
@@ -250,8 +262,8 @@ describe("Chaos, Concurrency & Offline Survivability Suite (Red Team Mandate 8d/
 			return reply.code(201).send({
 				success: true,
 				paymentId: createdPayment.id,
-				amountRub: createdPayment.amountRub,
-				amountKopecks: parsedKopecks,
+				amountRub: kopecksToRubles(createdPayment.amountKopecks),
+				amountKopecks: createdPayment.amountKopecks,
 				executionCount: chaosPaymentExecutionCount,
 				clientMutationId: idempotencyKey,
 				status: "completed",
@@ -274,8 +286,8 @@ describe("Chaos, Concurrency & Offline Survivability Suite (Red Team Mandate 8d/
 						.where(eq(syncIdempotencyRecords.organizationId, ORG_ID));
 				});
 				await purgeFixtureOrganizations([ORG_ID]);
-			} catch {
-				// Suppress cleanup errors
+			} catch (cleanupErr: unknown) {
+				void cleanupErr;
 			}
 		}
 	});
@@ -366,16 +378,12 @@ describe("Chaos, Concurrency & Offline Survivability Suite (Red Team Mandate 8d/
 		);
 
 		// Mandate 8b: Integer kopecks verification
-		const singlePayment = dbPayments[0]!;
-		assert.equal(Number(singlePayment.amountRub), 50000);
-		const kopecksInDb = parseKopecks(singlePayment.amountRub);
+		const singlePayment = dbPayments[0];
+		assert.ok(singlePayment, "Payment row must exist");
+		assert.equal(singlePayment.amountKopecks, 5000000);
+		assert.equal(kopecksToRubles(singlePayment.amountKopecks), 50000);
 		assert.equal(
-			kopecksInDb,
-			5000000,
-			"Amount in database must be strictly equal to 5,000,000 kopecks",
-		);
-		assert.equal(
-			Number.isInteger(kopecksInDb),
+			Number.isInteger(singlePayment.amountKopecks),
 			true,
 			"Kopecks must be a pure integer without floating point corruption",
 		);
@@ -458,6 +466,8 @@ describe("Chaos, Concurrency & Offline Survivability Suite (Red Team Mandate 8d/
 
 		const batchId = generateUuidV7();
 
+		const payIdempotencyKey = createCompositeIdempotencyKey(payMutationId, paymentPayload);
+
 		// Offline batch with strict sequential dependency
 		const offlineBatch: SyncPushBatchRequest = {
 			syncBatchId: batchId,
@@ -496,7 +506,7 @@ describe("Chaos, Concurrency & Offline Survivability Suite (Red Team Mandate 8d/
 				},
 				{
 					mutationId: payMutationId,
-					idempotencyKey: createCompositeIdempotencyKey(payMutationId, paymentPayload),
+					idempotencyKey: payIdempotencyKey,
 					payloadHash: computePayloadHash(paymentPayload),
 					entityKind: "payment",
 					entityId: OFFLINE_PAYMENT_ID,
@@ -526,6 +536,8 @@ describe("Chaos, Concurrency & Offline Survivability Suite (Red Team Mandate 8d/
 		for (const res of pushBody1.results) {
 			assert.equal(res.status, "applied");
 		}
+		const syncedPaymentEntityId = pushBody1.results[3]?.currentServerEntity?.id;
+		assert.equal(typeof syncedPaymentEntityId, "string", "Payment sync result must return server payment id");
 
 		// Verify records in database
 		await withFixtureTenant(ORG_ID, async (tx) => {
@@ -541,10 +553,16 @@ describe("Chaos, Concurrency & Offline Survivability Suite (Red Team Mandate 8d/
 			assert.ok(diary, "Visit diary must be saved");
 			assert.equal(diary.diagnosisIcd10, "K04.0");
 
-			const [pay] = await tx.select().from(payments).where(eq(payments.id, OFFLINE_PAYMENT_ID));
+			const [pay] = await tx
+				.select()
+				.from(payments)
+				.where(and(eq(payments.organizationId, ORG_ID), eq(payments.clientMutationId, payIdempotencyKey)));
 			assert.ok(pay, "Payment must be saved");
-			assert.equal(Number(pay.amountRub), 18500.5);
-			assert.equal(parseKopecks(pay.amountRub), 1850050);
+			assert.equal(pay.id, syncedPaymentEntityId);
+			assert.equal(pay.patientId, OFFLINE_PAT_ID);
+			assert.equal(pay.visitId, OFFLINE_VISIT_ID);
+			assert.equal(pay.amountKopecks, 1850050);
+			assert.equal(kopecksToRubles(pay.amountKopecks), 18500.5);
 		});
 
 		// 2. Network Flake Re-transmission: Client sends the exact same batch again upon connection recovery
@@ -574,8 +592,8 @@ describe("Chaos, Concurrency & Offline Survivability Suite (Red Team Mandate 8d/
 				.from(payments)
 				.where(eq(payments.organizationId, ORG_ID));
 
-			const matching = paymentRows.filter((p) => p.id === OFFLINE_PAYMENT_ID);
-			assert.equal(matching.length, 1, "There must be exactly 1 payment record for OFFLINE_PAYMENT_ID");
+			const matching = paymentRows.filter((p) => p.clientMutationId === payIdempotencyKey);
+			assert.equal(matching.length, 1, "There must be exactly 1 payment record for payIdempotencyKey");
 		});
 	});
 
@@ -662,7 +680,8 @@ describe("Chaos, Concurrency & Offline Survivability Suite (Red Team Mandate 8d/
 		const staleBody = staleRes.json() as SyncPushBatchResponse;
 
 		assert.equal(staleBody.results.length, 1);
-		const staleResult = staleBody.results[0]!;
+		const staleResult = staleBody.results[0];
+		assert.ok(staleResult, "Stale sync result must exist");
 		assert.equal(
 			staleResult.status,
 			"conflict_resolved",
@@ -674,7 +693,8 @@ describe("Chaos, Concurrency & Offline Survivability Suite (Red Team Mandate 8d/
 			staleResult.conflictDetails && staleResult.conflictDetails.length > 0,
 			"Conflict details must be present in response",
 		);
-		const toothConflict = staleResult.conflictDetails[0]!;
+		const toothConflict = staleResult.conflictDetails[0];
+		assert.ok(toothConflict, "Tooth conflict detail must exist");
 		assert.equal(toothConflict.winner, "server");
 		assert.equal(toothConflict.strategy, "lww");
 		assert.equal(toothConflict.resolvedValue, "caries");
@@ -738,9 +758,10 @@ describe("Chaos, Concurrency & Offline Survivability Suite (Red Team Mandate 8d/
 		assert.equal(newerRes.statusCode, 200);
 		const newerBody = newerRes.json() as SyncPushBatchResponse;
 		assert.equal(newerBody.results.length, 1);
+		const newerResult = newerBody.results[0];
 		assert.ok(
-			newerBody.results[0]!.status === "applied" ||
-				newerBody.results[0]!.status === "merged",
+			newerResult &&
+				(newerResult.status === "applied" || newerResult.status === "merged"),
 			"Newer tooth mutation must be applied or merged",
 		);
 

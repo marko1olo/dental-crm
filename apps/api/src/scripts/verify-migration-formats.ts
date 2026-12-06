@@ -22,8 +22,8 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { format } from "node:util";
 import { eq, sql } from "drizzle-orm";
-import { db, pool } from "../db/client.js";
-import { withTenantCtx } from "../db/rls.js";
+import { pool } from "../db/client.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import {
 	migrationEntityLinks,
 	migrationQuarantineRecords,
@@ -270,7 +270,7 @@ cliOut(
 );
 
 const ORG = randomUUID();
-await withTenantCtx(ORG, async (tx) => {
+await withTenantWriteCtx(ORG, async (tx) => {
 	await tx
 		.insert(organizations)
 		.values({ id: ORG, name: `E2E-formats-${Date.now()}` });
@@ -692,7 +692,7 @@ try {
 	cliOut(
 		`       создано ${migration.run.loadedRows}, карантин ${migration.run.quarantinedRows}`,
 	);
-	const loaded = await withTenantCtx(ORG, (tx) =>
+	const loaded = await withTenantReadCtx(ORG, (tx) =>
 		tx
 			.select({
 				fullName: patients.fullName,
@@ -736,7 +736,7 @@ try {
 	cliOut(
 		`       создано ${sqliteMigration.run.loadedRows}, карантин ${sqliteMigration.run.quarantinedRows}`,
 	);
-	const afterSqlite = await withTenantCtx(ORG, (tx) =>
+	const afterSqlite = await withTenantReadCtx(ORG, (tx) =>
 		tx
 			.select({ n: sql<string>`count(*)` })
 			.from(patients)
@@ -764,7 +764,7 @@ try {
 } finally {
 	cliOut("\n--- Уборка");
 	try {
-		await withTenantCtx(ORG, async (tx) => {
+		await withTenantWriteCtx(ORG, async (tx) => {
 			await tx
 				.delete(migrationEntityLinks)
 				.where(eq(migrationEntityLinks.organizationId, ORG));

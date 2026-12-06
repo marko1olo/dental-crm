@@ -8,7 +8,7 @@
 
 import { createHash, randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { withTenantCtx, withTenantReadCtx } from "../../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	denteTelegramChatLinks,
 	denteTelegramLinkCodes,
@@ -128,7 +128,7 @@ export class TelegramStaffCockpitService {
 				const fingerprint = createHash("sha256").update(rawToken).digest("hex");
 				const codeLast4 = rawToken.slice(-4);
 
-				await withTenantCtx(params.organizationId, async (tx) => {
+				await withTenantWriteCtx(params.organizationId, async (tx) => {
 					const [orgRow] = await tx
 						.select({ id: organizations.id })
 						.from(organizations)
@@ -205,7 +205,7 @@ export class TelegramStaffCockpitService {
 		if (!tokenRecord && UUID_REGEX.test(params.organizationId)) {
 			try {
 				const fingerprint = createHash("sha256").update(token).digest("hex");
-				const [dbCode] = await withTenantCtx(params.organizationId, async (tx) => {
+				const [dbCode] = await withTenantReadCtx(params.organizationId, async (tx) => {
 					return tx
 						.select()
 						.from(denteTelegramLinkCodes)
@@ -222,7 +222,7 @@ export class TelegramStaffCockpitService {
 				if (dbCode) {
 					// Ищем пользователя
 					const [userRow] = UUID_REGEX.test(dbCode.subjectId)
-						? await withTenantCtx(params.organizationId, async (tx) => {
+						? await withTenantReadCtx(params.organizationId, async (tx) => {
 							return tx
 								.select()
 								.from(users)
@@ -301,7 +301,7 @@ export class TelegramStaffCockpitService {
 		if (UUID_REGEX.test(params.organizationId)) {
 			try {
 				const fingerprint = createHash("sha256").update(token).digest("hex");
-				await withTenantCtx(params.organizationId, async (tx) => {
+				await withTenantWriteCtx(params.organizationId, async (tx) => {
 					await tx
 						.update(denteTelegramLinkCodes)
 						.set({ status: "used", usedAt: new Date() })
@@ -327,7 +327,7 @@ export class TelegramStaffCockpitService {
 				UUID_REGEX.test(params.organizationId) && UUID_REGEX.test(tokenRecord.staffUserId);
 			let canPersistDbChatLink = hasUuidPair;
 			if (hasUuidPair && allowInMemoryFallback) {
-				canPersistDbChatLink = await withTenantCtx(params.organizationId, async (tx) => {
+				canPersistDbChatLink = await withTenantReadCtx(params.organizationId, async (tx) => {
 					const [orgRow] = await tx
 						.select({ id: organizations.id })
 						.from(organizations)

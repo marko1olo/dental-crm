@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { SpeechTranscriptionChunk } from "@dental/shared";
 import { and, desc, eq, like } from "drizzle-orm";
 import { transactionStorage } from "../../db/client.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	findInActiveOrganizations,
 	forEachActiveOrganization,
@@ -207,7 +207,7 @@ export async function loadDurableRecordingEnvelope(
 	recordingId: string,
 	organizationId: string,
 ): Promise<DurableEnvelopeRead> {
-	const [row] = await withTenantCtx(organizationId, async (tx) =>
+	const [row] = await withTenantReadCtx(organizationId, async (tx) =>
 		tx
 			.select({ inputText: aiJobs.inputText })
 			.from(aiJobs)
@@ -335,8 +335,8 @@ export async function persistSpeechRecording(
 		updatedAt: new Date(),
 	};
 
-	const [updated] = await withTenantCtx(organizationId, async (tx) =>
-		tx
+	await withTenantWriteCtx(organizationId, async (tx) => {
+		const [updated] = await tx
 			.update(aiJobs)
 			.set(values)
 			.where(
@@ -345,19 +345,17 @@ export async function persistSpeechRecording(
 					eq(aiJobs.inputStoragePath, storagePath),
 				),
 			)
-			.returning({ id: aiJobs.id }),
-	);
+			.returning({ id: aiJobs.id });
 
-	if (!updated) {
-		await withTenantCtx(organizationId, async (tx) =>
-			tx.insert(aiJobs).values({
+		if (!updated) {
+			await tx.insert(aiJobs).values({
 				organizationId,
 				kind: durableRecordingJobKind,
 				inputStoragePath: storagePath,
 				...values,
-			}),
-		);
-	}
+			});
+		}
+	});
 
 	const durableKeys = getDurableChunkKeys();
 	for (const chunk of chunks) {

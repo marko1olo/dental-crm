@@ -6,7 +6,7 @@
  */
 
 import { and, eq } from "drizzle-orm";
-import { withTenantCtx } from "../../../db/rls.js";
+import { runDetachedInTenantCtx } from "../../../db/rls.js";
 import {
 	communicationTasks,
 	denteTelegramChatLinks,
@@ -92,7 +92,7 @@ export async function evaluatePostOpSymptomCallback(
 		targetScreen = getTherapyOkScreen();
 	} else if (callbackData === "postop:therapy:high_bite") {
 		if (organizationId && isUuid(organizationId)) {
-			void withTenantCtx(organizationId, async (tx) => {
+			void runDetachedInTenantCtx(organizationId, async (tx) => {
 				const [link] = await tx
 					.select({ subjectId: denteTelegramChatLinks.subjectId })
 					.from(denteTelegramChatLinks)
@@ -130,7 +130,7 @@ export async function evaluatePostOpSymptomCallback(
 		targetScreen = getTherapyHighBiteScreen();
 	} else if (callbackData === "postop:therapy:pain") {
 		if (organizationId && isUuid(organizationId)) {
-			void withTenantCtx(organizationId, async (tx) => {
+			void runDetachedInTenantCtx(organizationId, async (tx) => {
 				const [link] = await tx
 					.select({ subjectId: denteTelegramChatLinks.subjectId })
 					.from(denteTelegramChatLinks)

@@ -86,7 +86,7 @@ export async function telephonyWebhookHandler(
 	const durationSeconds = rawDuration != null ? Math.max(0, Number.parseInt(String(rawDuration), 10) || 0) : 0;
 	const detectedProvider = detectTelephonyProvider(data, String(data.event || data.notification_name || data.event_type || data.cmd || ""));
 
-	// SSRF DNS check runs strictly outside PG TX before opening withTenantCtx
+	// SSRF DNS check runs strictly outside PG TX before opening withTenantWriteCtx
 	let preVerifiedRecordingUrl: string | null = null;
 	if (event === "ended" && recordingUrl) {
 		const validateUrl = deps?.validateRecordingUrl ?? validateSsrfSafeRecordingUrl;

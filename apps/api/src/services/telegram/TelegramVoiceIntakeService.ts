@@ -13,8 +13,7 @@ import { createHash, randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { and, eq } from "drizzle-orm";
-import { db } from "../../db/client.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	communicationEvents,
 	communicationTasks,
@@ -404,7 +403,7 @@ export class TelegramVoiceIntakeService {
 		// Поиск привязанного пациента по chatFingerprint
 		try {
 			if (chatFingerprint) {
-				await withTenantCtx(organizationId, async (tx) => {
+				await withTenantReadCtx(organizationId, async (tx) => {
 					const [link] = await tx
 						.select({ subjectId: denteTelegramChatLinks.subjectId })
 						.from(denteTelegramChatLinks)
@@ -444,7 +443,7 @@ export class TelegramVoiceIntakeService {
 		} else {
 			// Штатное обращение: сохранение в CRM
 			try {
-				await withTenantCtx(organizationId, async (tx) => {
+				await withTenantWriteCtx(organizationId, async (tx) => {
 					// 1) messenger_inbound_events
 					const msgId = `tg_voice_${updateId}`;
 					await tx.insert(messengerInboundEvents).values({

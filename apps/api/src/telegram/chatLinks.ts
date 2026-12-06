@@ -10,7 +10,7 @@ import {
 import { and, desc, eq, isNull, lt, or, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../db/client.js";
-import { type TenantDb, withTenantCtx } from "../db/rls.js";
+import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import { clinics, denteTelegramChatLinks } from "../db/schema.js";
 import { decryptTelegramChatId } from "../utils/telegramChatRef.js";
 
@@ -151,7 +151,7 @@ export function toDenteTelegramChatLinkPublic(
  * Область (`scope`) всегда несёт `organizationId` — то есть арендатор известен
  * здесь ВСЕГДА, и ставить контекст выше по стеку незачем. Это важно потому, что
  * вызывающих три и контекст есть только у одного:
- *   • вебхук Telegram — сам открывает `withTenantCtx` (routes/telegram.ts:2490);
+ *   • вебхук Telegram — сам открывает `withTenantReadCtx`/`withTenantWriteCtx`;
  *   • маршруты панели управления — пускают по заголовку `x-dente-admin-secret`,
  *     который `security/identity.ts` не читает, поэтому `request.tenantId` не
  *     выставляется и глобальная обёртка server.ts их НЕ оборачивает;
@@ -161,7 +161,7 @@ export function toDenteTelegramChatLinkPublic(
  * пуст, а отзыв привязки затрагивал ноль строк и отвечал «связка не найдена» —
  * то есть клиника не могла отвязать чат пациента вообще никак.
  *
- * Вложенный вызов бесплатен: `withTenantCtx` переиспользует уже открытую
+ * Вложенный вызов бесплатен: `withTenantReadCtx`/`withTenantWriteCtx` переиспользуют уже открытую
  * транзакцию и не берёт второго соединения из пула (db/rls.ts, REENTRANCY).
  */
 async function _listDenteTelegramChatLinks(
@@ -169,7 +169,7 @@ async function _listDenteTelegramChatLinks(
 	limit: number = 50,
 ): Promise<DenteTelegramChatLink[]> {
 	const boundedLimit = Math.max(1, Math.min(200, Math.trunc(limit) || 50));
-	const links = await withTenantCtx(scope.organizationId, async (tx) =>
+	const links = await withTenantReadCtx(scope.organizationId, async (tx) =>
 		tx
 			.select()
 			.from(denteTelegramChatLinks)
@@ -189,7 +189,7 @@ async function _listDenteTelegramChatLinks(
 export async function countActiveDenteTelegramChatLinks(
 	scope: DenteTelegramChatLinkScope,
 ): Promise<number> {
-	const [row] = await withTenantCtx(scope.organizationId, async (tx) =>
+	const [row] = await withTenantReadCtx(scope.organizationId, async (tx) =>
 		tx
 			.select({ activeCount: sql<number>`count(*)::int` })
 			.from(denteTelegramChatLinks)
@@ -207,7 +207,7 @@ export async function revokeDenteTelegramChatLink(
 	scope: DenteTelegramChatLinkScope,
 	linkId: string,
 ): Promise<DenteTelegramChatLink | null> {
-	const [updated] = await withTenantCtx(scope.organizationId, async (tx) =>
+	const [updated] = await withTenantWriteCtx(scope.organizationId, async (tx) =>
 		tx
 			.update(denteTelegramChatLinks)
 			.set({
@@ -274,7 +274,7 @@ export async function upsertDenteTelegramChatLink(
 	const botConfigId = input.botConfigId?.trim() || "default";
 	// Контекст ставится один раз на всю операцию: и проверка филиала, и вставка,
 	// и снятие прежней активной связки идут под одним арендатором.
-	return withTenantCtx(input.organizationId, async (tx) => {
+	return withTenantWriteCtx(input.organizationId, async (tx) => {
 		const clinicId = await persistableClinicId(
 			tx,
 			input.organizationId,
@@ -393,7 +393,7 @@ export async function buildDenteTelegramChatLinkList(
 	// самой области видимости. Без него панель управления (её пускают по
 	// `x-dente-admin-secret`, а он `request.tenantId` не выставляет) показывала
 	// пустой список и нули во всех счётчиках.
-	const { totals, filtered, rows, hasMore } = await withTenantCtx(
+	const { totals, filtered, rows, hasMore } = await withTenantReadCtx(
 		input.organizationId,
 		async (tx) => {
 			const [totalsRow] = await tx
@@ -468,7 +468,7 @@ export async function findActiveDenteTelegramChatLinkByFingerprint(
 		eq(denteTelegramChatLinks.status, "active"),
 	];
 
-	const [row] = await withTenantCtx(scope.organizationId, async (tx) =>
+	const [row] = await withTenantReadCtx(scope.organizationId, async (tx) =>
 		tx
 			.select()
 			.from(denteTelegramChatLinks)
@@ -495,7 +495,7 @@ export async function findActiveDenteTelegramChatLinkBySubject(
 		eq(denteTelegramChatLinks.status, "active"),
 	];
 
-	const [row] = await withTenantCtx(scope.organizationId, async (tx) =>
+	const [row] = await withTenantReadCtx(scope.organizationId, async (tx) =>
 		tx
 			.select()
 			.from(denteTelegramChatLinks)
@@ -514,7 +514,7 @@ export async function findActiveDenteTelegramChatLinkByChatId(
 	scope: DenteTelegramChatLinkScope,
 	chatId: string,
 ): Promise<DenteTelegramChatLink | null> {
-	const activeLinks = await withTenantCtx(scope.organizationId, async (tx) =>
+	const activeLinks = await withTenantReadCtx(scope.organizationId, async (tx) =>
 		tx
 			.select()
 			.from(denteTelegramChatLinks)
@@ -540,7 +540,7 @@ export async function findActiveDenteTelegramChatLinkByChatId(
  * Сопоставление открытого Telegram chat_id с пациентом клиники.
  *
  * Безопасность и 152-ФЗ:
- * 1. Запрос в БД СТРОГО фильтруется по organizationId и исполняется в withTenantCtx.
+ * 1. Запрос в БД СТРОГО фильтруется по organizationId и исполняется в withTenantReadCtx.
  *    Чужая организация никогда не получит доступ к чужому чату или пациенту.
  * 2. chatTransportRef дешифруется локально по алгоритму AES-256-GCM.
  * 3. Возвращается ID пациента и филиала БЕЗ разглашения персональных данных другим тенантам.
@@ -549,7 +549,7 @@ export async function findPatientByTelegramChatId(
 	scope: DenteTelegramChatLinkScope,
 	chatId: string,
 ): Promise<{ patientId: string; clinicId: string | null; chatLink: DenteTelegramChatLink } | null> {
-	const activeLinks = await withTenantCtx(scope.organizationId, async (tx) =>
+	const activeLinks = await withTenantReadCtx(scope.organizationId, async (tx) =>
 		tx
 			.select()
 			.from(denteTelegramChatLinks)
@@ -583,7 +583,7 @@ export async function findStaffByTelegramChatId(
 	scope: DenteTelegramChatLinkScope,
 	chatId: string,
 ): Promise<{ staffId: string; clinicId: string | null; chatLink: DenteTelegramChatLink } | null> {
-	const activeLinks = await withTenantCtx(scope.organizationId, async (tx) =>
+	const activeLinks = await withTenantReadCtx(scope.organizationId, async (tx) =>
 		tx
 			.select()
 			.from(denteTelegramChatLinks)

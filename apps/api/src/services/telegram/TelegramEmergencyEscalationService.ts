@@ -9,7 +9,7 @@
 
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, isNotNull, or } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantWriteCtx } from "../../db/rls.js";
 import {
 	communicationEvents,
 	communicationTasks,
@@ -80,7 +80,7 @@ export class TelegramEmergencyEscalationService {
 
 		// 1. Создание тикета CITO в communicationTasks
 		try {
-			await withTenantCtx(organizationId, async (tx) => {
+			await withTenantWriteCtx(organizationId, async (tx) => {
 				let resolvedPatientId = patientId;
 
 				// Если patientId не передан, ищем ТОЛЬКО подтверждённую привязку данного чата (никогда случайного пациента клиники!)

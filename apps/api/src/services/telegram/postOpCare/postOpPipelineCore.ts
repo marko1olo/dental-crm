@@ -7,7 +7,12 @@
  */
 
 import { and, eq } from "drizzle-orm";
-import { withTenantCtx, type TenantDb } from "../../../db/rls.js";
+import {
+	runDetachedInTenantCtx,
+	type TenantDb,
+	withTenantReadCtx,
+	withTenantWriteCtx,
+} from "../../../db/rls.js";
 import {
 	appointments,
 	clinics,
@@ -164,7 +169,7 @@ export class TelegramPostOpCarePipeline {
 		activeCarePlans.set(planId, plan);
 
 		// Асинхронная фиксация в communicationTasks первой точки контакта
-		void withTenantCtx(params.organizationId, async (tx) => {
+		void runDetachedInTenantCtx(params.organizationId, async (tx) => {
 			if (!isUuid(params.organizationId) || !isUuid(params.patientId)) {
 				return;
 			}
@@ -268,7 +273,7 @@ export class TelegramPostOpCarePipeline {
 			};
 		}
 
-		return withTenantCtx(params.organizationId, async (tx) => {
+		return withTenantWriteCtx(params.organizationId, async (tx) => {
 			const hasValidOrg = isUuid(params.organizationId);
 			const hasValidVisit = isUuid(params.visitId);
 			const hasValidPatient = isUuid(params.patientId);
@@ -416,7 +421,7 @@ export class TelegramPostOpCarePipeline {
 		organizationId: string,
 	): Promise<PostOpCarePlan | null> {
 		if (!isUuid(organizationId) || !isUuid(visitId)) return null;
-		return withTenantCtx(organizationId, async (tx) => {
+		return withTenantReadCtx(organizationId, async (tx) => {
 			const rows = await tx
 				.select()
 				.from(communicationTasks)

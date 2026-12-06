@@ -99,10 +99,13 @@ export interface TelephonyWebhookJobPayload {
 	receivedAtIso: string;
 }
 
+function isPlainRecord(val: unknown): val is Record<string, unknown> {
+	return typeof val === "object" && val !== null && !Array.isArray(val);
+}
+
 function isTelephonyWebhookJobPayload(val: unknown): val is TelephonyWebhookJobPayload {
-	if (typeof val !== "object" || val === null) return false;
-	const candidate = val as Record<string, unknown>;
-	return typeof candidate.organizationId === "string" && typeof candidate.event === "string";
+	if (!isPlainRecord(val)) return false;
+	return typeof val.organizationId === "string" && typeof val.event === "string";
 }
 
 export interface InstantAckResult {
@@ -166,15 +169,11 @@ export class TelephonyOutboxService {
 	}): Promise<InstantAckResult> {
 		const startMs = Date.now();
 
-		if (
-			typeof params.rawPayload !== "object" ||
-			params.rawPayload === null ||
-			Array.isArray(params.rawPayload)
-		) {
+		if (!isPlainRecord(params.rawPayload)) {
 			throw createWebhookError("Request body must be a JSON object", 400, "InvalidPayload");
 		}
 
-		const data = params.rawPayload as Record<string, unknown>;
+		const data = params.rawPayload;
 
 		const rawEvent = (
 			(typeof data.event === "string" && data.event) ||
@@ -388,12 +387,12 @@ export class TelephonyOutboxService {
 			});
 		} catch (err: unknown) {
 			const statusCode =
-				(typeof err === "object" && err !== null && "statusCode" in err
-					? (err as { statusCode: number }).statusCode
+				(isPlainRecord(err) && typeof err.statusCode === "number"
+					? err.statusCode
 					: 400) || 400;
 			const code =
-				(typeof err === "object" && err !== null && "code" in err
-					? (err as { code: string }).code
+				(isPlainRecord(err) && typeof err.code === "string"
+					? err.code
 					: "TelephonyWebhookError") || "TelephonyWebhookError";
 			const msg = err instanceof Error ? err.message : String(err);
 
@@ -492,7 +491,7 @@ export class TelephonyOutboxService {
 					.join(", ");
 
 				if (!matchedPatient && callerPhone.national10.length >= 7) {
-					// Use savepoint + advisory lock within enclosing withTenantCtx transaction
+					// Use savepoint + advisory lock within enclosing withTenantWriteCtx transaction
 					matchedLead = await withSavepoint(tx, async (spTx) => {
 						await spTx.execute(
 							sql`SELECT pg_advisory_xact_lock(hashtext(${`telephony:lead:${organizationId}:${callerPhone.national10}`}))`,

@@ -9,7 +9,7 @@ import { eq, sql } from "drizzle-orm";
 import Fastify, { type FastifyInstance } from "fastify";
 import type pg from "pg";
 import { db, pool } from "../../db/client.js";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import {
 	organizations,
 	systemBackgroundJobs,
@@ -314,7 +314,7 @@ describe("ServerHealthWatchdog — Integration with Database & HTTP Routes", () 
 	before(async () => {
 		// Создаем тестовую организацию в БД
 		testOrgId = randomUUID();
-		await withTenantCtx(testOrgId, async (tx) => {
+		await withTenantWriteCtx(testOrgId, async (tx) => {
 			await tx.insert(organizations).values({
 				id: testOrgId,
 				name: "HealthWatchdog Test Clinic",
@@ -332,7 +332,7 @@ describe("ServerHealthWatchdog — Integration with Database & HTTP Routes", () 
 			await testApp.close();
 		}
 		if (testOrgId) {
-			await withTenantCtx(testOrgId, async (tx) => {
+			await withTenantWriteCtx(testOrgId, async (tx) => {
 				await tx
 					.delete(systemRamWatchdogs)
 					.where(eq(systemRamWatchdogs.organizationId, testOrgId));
@@ -349,7 +349,7 @@ describe("ServerHealthWatchdog — Integration with Database & HTTP Routes", () 
 	it("recordRamSnapshot() saves valid snapshot to system_ram_watchdogs", async () => {
 		await ServerHealthWatchdog.recordRamSnapshot(testOrgId);
 
-		const snapshots = await withTenantCtx(testOrgId, async (tx) =>
+		const snapshots = await withTenantReadCtx(testOrgId, async (tx) =>
 			tx
 				.select()
 				.from(systemRamWatchdogs)

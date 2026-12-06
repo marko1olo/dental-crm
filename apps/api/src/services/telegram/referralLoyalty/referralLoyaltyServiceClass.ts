@@ -6,7 +6,7 @@
  */
 
 import { and, eq, sql } from "drizzle-orm";
-import { onTenantTxCommit, withTenantCtx } from "../../../db/rls.js";
+import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
 import {
 	appointments,
 	communicationTasks,
@@ -157,7 +157,7 @@ export class TelegramReferralLoyaltyService {
 		input: NpsFeedbackInput,
 		clinicSettings?: { yandexMapsUrl?: string | undefined; twoGisUrl?: string | undefined; clinicName?: string | undefined },
 	): Promise<NpsFeedbackResult> {
-		return await withTenantCtx(organizationId, async (tx) => {
+		return await withTenantWriteCtx(organizationId, async (tx) => {
 			const rawScore = Number(input.score);
 			// Нормализуем к 1-5 (если прислали 1-10: 9-10 -> 5, 7-8 -> 4, 5-6 -> 3, и т.д.)
 			const normalizedScore = rawScore > 5 ? Math.min(5, Math.max(1, Math.round(rawScore / 2))) : Math.min(5, Math.max(1, Math.round(rawScore)));
@@ -313,7 +313,7 @@ export class TelegramReferralLoyaltyService {
 		patientId: string,
 		complaint: ToothComplaintInput,
 	): Promise<{ success: boolean; leadId?: string | undefined; taskId?: string | undefined; message: string; urgency?: string; autoReplyText?: string }> {
-		return await withTenantCtx(organizationId, async (tx) => {
+		return await withTenantWriteCtx(organizationId, async (tx) => {
 			const [patient] = await tx
 				.select({ id: patients.id, fullName: patients.fullName, phone: patients.phone })
 				.from(patients)
@@ -393,7 +393,7 @@ export class TelegramReferralLoyaltyService {
 		confirmationMessage?: string;
 		errorCode?: string;
 	}> {
-		return await withTenantCtx(organizationId, async (tx) => {
+		return await withTenantWriteCtx(organizationId, async (tx) => {
 			const targetPatientId = booking.familyMemberPatientId || patientId;
 
 			const [targetPatient] = await tx

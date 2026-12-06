@@ -11,7 +11,7 @@ import type {
 	DenteTelegramWebhookEvent,
 	DenteTelegramWebhookStatus,
 } from "@dental/shared";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { denteTelegramWebhookEvents } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 
@@ -54,7 +54,7 @@ export async function hasDenteTelegramWebhookUpdate(
 	botConfigId = "default",
 ): Promise<boolean> {
 	try {
-		return await withTenantCtx(organizationId, async (tx) => {
+		return await withTenantReadCtx(organizationId, async (tx) => {
 			const [existing] = await tx
 				.select({
 					id: denteTelegramWebhookEvents.id,
@@ -98,7 +98,7 @@ export async function claimDenteTelegramWebhookUpdate(input: {
 	const botConfigId = input.botConfigId || "default";
 
 	try {
-		return await withTenantCtx(input.organizationId, async (tx) => {
+		return await withTenantWriteCtx(input.organizationId, async (tx) => {
 			const [inserted] = await tx
 				.insert(denteTelegramWebhookEvents)
 				.values({
@@ -208,7 +208,7 @@ export async function recordDenteTelegramWebhookEvent(input: {
 	const warningsJson = JSON.stringify(warnings);
 
 	try {
-		return await withTenantCtx(input.organizationId, async (tx) => {
+		return await withTenantWriteCtx(input.organizationId, async (tx) => {
 			const [saved] = await tx
 				.insert(denteTelegramWebhookEvents)
 				.values({
@@ -288,7 +288,7 @@ export async function listDenteTelegramWebhookEvents(
 	}
 
 	try {
-		return await withTenantCtx(scopedOrgId, async (tx) => {
+		return await withTenantReadCtx(scopedOrgId, async (tx) => {
 			const conditions: SQL[] = [
 				eq(denteTelegramWebhookEvents.organizationId, scopedOrgId),
 			];
@@ -329,7 +329,7 @@ export async function countRejectedTelegramLinkCodeAttempts(
 	const windowStartedAt = new Date(Date.now() - windowMs);
 
 	try {
-		return await withTenantCtx(organizationId, async (tx) => {
+		return await withTenantReadCtx(organizationId, async (tx) => {
 			const rows = await tx
 				.select({
 					id: denteTelegramWebhookEvents.id,

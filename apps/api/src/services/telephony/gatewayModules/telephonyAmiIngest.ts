@@ -1,5 +1,5 @@
 import { and, eq, ilike, or, sql } from "drizzle-orm";
-import { onTenantTxCommit, withTenantCtx } from "../../../db/rls.js";
+import { onTenantTxCommit, withTenantWriteCtx } from "../../../db/rls.js";
 import { communicationEvents, crmLeads, patients } from "../../../db/schema.js";
 import { wsBroker } from "../../websocketBroker.js";
 import type { AsteriskAmiEventPayload } from "./telephonyGatewayConfig.js";
@@ -42,7 +42,7 @@ export async function processAsteriskAmiEvent(
 			: `+${cleanDigits}`;
 	const escapedNational10 = escapeLikePattern(national10);
 
-	const { patient, patientName } = await withTenantCtx(
+	const { patient, patientName } = await withTenantWriteCtx(
 		organizationId,
 		async (tx) => {
 			const matchedPatients = national10

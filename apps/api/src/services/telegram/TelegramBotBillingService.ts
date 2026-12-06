@@ -10,11 +10,15 @@
  */
 
 import { and, eq, sql } from "drizzle-orm";
-import { withTenantCtx } from "../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { organizations } from "../../db/schema.js";
 import { BoundedTtlMap } from "../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { isDbConnectionError } from "./referralLoyalty/webAppValidator.js";
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 const logger = createApiLogger("TelegramBotBillingService");
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -204,7 +208,7 @@ export class TelegramBotBillingService {
 			return fallback;
 		}
 		try {
-			const row = await withTenantCtx(trimmedOrgId, async (tx) => {
+			const row = await withTenantReadCtx(trimmedOrgId, async (tx) => {
 				const [org] = await tx
 					.select({ flags: organizations.workspaceFeatureFlags })
 					.from(organizations)
@@ -212,8 +216,10 @@ export class TelegramBotBillingService {
 					.limit(1);
 				return org ?? null;
 			});
-			const flags = (row?.flags as Record<string, unknown> | null) ?? null;
-			const saved = flags?.telegramBotBilling as Partial<OrganizationBillingRecord> | undefined;
+			const flags = isPlainRecord(row?.flags) ? row.flags : null;
+			const saved = isPlainRecord(flags?.telegramBotBilling)
+				? (flags.telegramBotBilling as Partial<OrganizationBillingRecord>)
+				: undefined;
 			if (saved && typeof saved === "object" && typeof saved.planId === "string") {
 				const currentPeriod = this.getCurrentPeriodKey();
 				const samePeriod = saved.currentPeriodKey === currentPeriod;
@@ -263,7 +269,7 @@ export class TelegramBotBillingService {
 		if (!this.isPersistableOrgId(trimmedOrgId)) return;
 		const record = this.getOrInitBillingRecord(trimmedOrgId);
 		try {
-			await withTenantCtx(trimmedOrgId, async (tx) => {
+			await withTenantWriteCtx(trimmedOrgId, async (tx) => {
 				const serialized = JSON.stringify(record);
 				await tx
 					.update(organizations)

@@ -1,5 +1,5 @@
 import assert from "node:assert";
-import { afterEach, beforeEach, describe, mock, test } from "node:test";
+import { afterEach, beforeEach, describe, type Mock, mock, test } from "node:test";
 import type { FastifyReply } from "fastify";
 import { clinicProfileMutationRejection } from "./settings.js";
 
@@ -10,7 +10,7 @@ import { clinicProfileMutationRejection } from "./settings.js";
  * `clinicProfileMutationRejection` больше не зовёт `send`: она ставит код и
  * ВОЗВРАЩАЕТ тело, а отправляет его fastify — уже после того, как разрешился
  * промис обработчика. Это не косметика. server.ts (хук onRoute) оборачивает
- * каждый обработчик в withTenantCtx, то есть в транзакцию, и ждёт разрешения
+ * каждый обработчик в routeFactories (withTenantReadCtx/WriteCtx), и ждёт разрешения
  * его промиса, чтобы зафиксировать её. `return reply.code(N).send(x)` возвращал
  * сам `reply`, а он thenable: `Reply.prototype.then` (fastify/lib/reply.js:466)
  * разрешается по `eos(reply.raw)` — когда ответ уже ушёл клиенту. COMMIT в
@@ -25,13 +25,13 @@ import { clinicProfileMutationRejection } from "./settings.js";
  */
 describe("clinicProfileMutationRejection", () => {
 	let mockReply: Partial<FastifyReply>;
-	let codeMock: ReturnType<typeof mock.fn>;
+	let codeMock: Mock<FastifyReply["code"]>;
 
 	beforeEach(() => {
-		codeMock = mock.fn((_code: number) => mockReply as FastifyReply);
+		const codeImpl: FastifyReply["code"] = () => mockReply as FastifyReply;
+		codeMock = mock.fn(codeImpl);
 		mockReply = {
-			// biome-ignore lint/suspicious/noExplicitAny: automated suppression
-			code: codeMock as any,
+			code: codeMock,
 		};
 	});
 

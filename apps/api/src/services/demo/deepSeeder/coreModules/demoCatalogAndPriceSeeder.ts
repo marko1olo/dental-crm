@@ -3,7 +3,7 @@
  */
 
 import { createApiLogger, safeLogError } from "../../../../observability/logger.js";
-import { withTenantCtx } from "../../../../db/rls.js";
+import { withTenantWriteCtx } from "../../../../db/rls.js";
 import { seedBaseline804nServicesInDb } from "../../../../db/pricelistQuery.js";
 import { DEMO_SHOWCASE_ORG_ID } from "../types.js";
 
@@ -15,7 +15,7 @@ const logger = createApiLogger("demoCatalogAndPriceSeeder");
  */
 export async function ensureDemoPricelistCatalog(forceReset = false): Promise<void> {
 	try {
-		await withTenantCtx(DEMO_SHOWCASE_ORG_ID, async () => {
+		await withTenantWriteCtx(DEMO_SHOWCASE_ORG_ID, async () => {
 			await seedBaseline804nServicesInDb(DEMO_SHOWCASE_ORG_ID, {
 				replace: forceReset,
 			});

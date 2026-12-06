@@ -8,7 +8,7 @@
 import { rublesToKopecks } from "@dental/shared";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "../../../db/client.js";
-import { onTenantTxCommit, withTenantCtx, type TenantDb } from "../../../db/rls.js";
+import { onTenantTxCommit, withTenantWriteCtx, type TenantDb } from "../../../db/rls.js";
 import {
 	denteTelegramBotConfigs,
 	denteTelegramChatLinks,
@@ -75,7 +75,7 @@ export async function processReferralStart(
 	} | undefined,
 	config: ReferralRewardConfig = DEFAULT_REFERRAL_CONFIG,
 ): Promise<ReferralStartResult> {
-	return await withTenantCtx(organizationId, async (tx) => {
+	return await withTenantWriteCtx(organizationId, async (tx) => {
 		const payload = startPayload.trim();
 		// Ожидаем payload формата: ref_PATIENT_ID или ref_REFERRAL_CODE или refPATIENT_ID
 		const refMatch = payload.match(/^ref_?(.+)$/i);
@@ -272,7 +272,7 @@ export async function processReferralStart(
 		let isNew = false;
 		if (!existingReferral) {
 			isNew = true;
-			// Создаем запись в patient_referrals в текущей транзакции withTenantCtx
+			// Создаем запись в patient_referrals в текущей транзакции withTenantWriteCtx
 			await tx.insert(patientReferrals).values({
 				organizationId,
 				referrerPatientId: referrerId,

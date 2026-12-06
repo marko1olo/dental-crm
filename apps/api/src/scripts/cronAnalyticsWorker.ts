@@ -1,6 +1,6 @@
 import { kopecksToRubles } from "@dental/shared";
 import { eq, sql } from "drizzle-orm";
-import { withTenantCtx } from "../db/rls.js";
+import { withTenantWriteCtx } from "../db/rls.js";
 import {
 	biAnalyticsSnapshots,
 	patients,
@@ -117,7 +117,7 @@ export function buildDoctorProfitabilityRow(
 
 export async function runBiAnalyticsAggregation(orgId: string) {
 	try {
-		return await withTenantCtx(orgId, async (tx) => {
+		return await withTenantWriteCtx(orgId, async (tx) => {
 			analyticsLogger.info(
 				{ organizationId: orgId },
 				"[BI Analytics] Starting aggregation for organization",

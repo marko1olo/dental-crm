@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import * as net from "node:net";
 import { eq } from "drizzle-orm";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantReadCtx, withTenantWriteCtx } from "../../../db/rls.js";
 import { organizations } from "../../../db/schema.js";
 import { BoundedTtlMap } from "../../../lib/boundedTtlMap.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
@@ -10,6 +10,10 @@ export interface TelephonyStructuredLogger {
 	info(obj: unknown, msg?: string): void;
 	warn(obj: unknown, msg?: string): void;
 	error(obj: unknown, msg?: string): void;
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 const gatewayLogger = createApiLogger("telephonyGatewayService");
@@ -172,13 +176,14 @@ export async function evaluateTelephonyGatewayStatus(
 	let isForcedFailover = forcedFailoverMap.get(organizationId);
 	if (isForcedFailover === undefined) {
 		try {
-			const flags = await withTenantCtx(organizationId, async (tx) => {
+			const flags = await withTenantReadCtx(organizationId, async (tx) => {
 				const orgRows = await tx
 					.select({ flags: organizations.workspaceFeatureFlags })
 					.from(organizations)
 					.where(eq(organizations.id, organizationId))
 					.limit(1);
-				return (orgRows[0]?.flags as Record<string, unknown> | null) ?? {};
+				const rawFlags = orgRows[0]?.flags;
+				return isPlainRecord(rawFlags) ? rawFlags : {};
 			});
 			isForcedFailover = Boolean(flags.telephonyForcedFailover);
 			forcedFailoverMap.set(organizationId, isForcedFailover);
@@ -275,13 +280,14 @@ export async function setForcedFailover(
 ): Promise<void> {
 	forcedFailoverMap.set(organizationId, forceCloudFallback);
 	try {
-		await withTenantCtx(organizationId, async (tx) => {
+		await withTenantWriteCtx(organizationId, async (tx) => {
 			const orgRows = await tx
 				.select({ flags: organizations.workspaceFeatureFlags })
 				.from(organizations)
 				.where(eq(organizations.id, organizationId))
 				.limit(1);
-			const flags = (orgRows[0]?.flags as Record<string, unknown> | null) ?? {};
+			const rawFlags = orgRows[0]?.flags;
+			const flags = isPlainRecord(rawFlags) ? rawFlags : {};
 			const updatedFlags = {
 				...flags,
 				telephonyForcedFailover: forceCloudFallback,

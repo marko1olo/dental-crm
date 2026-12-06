@@ -2,7 +2,7 @@
  * telegramCallbackMutations.ts — Layer 2/3: Транзакционные мутации базы данных PostgreSQL 18
  * для обработчиков Telegram (обновление статуса записи, регистрация алертов, поиск визитов).
  *
- * ИНВАРИАНТ: RLS-изоляция через withTenantCtx и поддержка tx: DatabaseTransaction.
+ * ИНВАРИАНТ: RLS-изоляция через withTenantReadCtx/withTenantWriteCtx и поддержка tx: DatabaseTransaction.
  */
 
 import { and, desc, eq } from "drizzle-orm";

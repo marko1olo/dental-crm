@@ -1,5 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
-import { withTenantCtx } from "../../../db/rls.js";
+import { withTenantReadCtx } from "../../../db/rls.js";
 import { appointments, chairs } from "../../../db/schema.js";
 import type { BuildScheduleParams, BuildScheduleResult } from "./types.js";
 
@@ -32,8 +32,8 @@ export class TelegramStaffScheduleFormatter {
 						weekday: "short",
 					});
 
-		// Выбираем приёмы врача и названия кресел из PostgreSQL внутри withTenantCtx (FORCE RLS)
-		const { appts, chairRows } = await withTenantCtx(
+		// Выбираем приёмы врача и названия кресел из PostgreSQL внутри withTenantReadCtx (FORCE RLS)
+		const { appts, chairRows } = await withTenantReadCtx(
 			params.organizationId,
 			async (tx) => {
 				const loadedAppts = await tx

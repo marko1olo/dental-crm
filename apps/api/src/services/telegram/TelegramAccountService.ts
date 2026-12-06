@@ -1,5 +1,5 @@
 import { and, desc, eq } from "drizzle-orm";
-import { onTenantTxCommit, withTenantCtx } from "../../db/rls.js";
+import { onTenantTxCommit, withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
 import { denteTelegramAccountConfigs } from "../../db/schema.js";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { wsBroker } from "../websocketBroker.js";
@@ -242,7 +242,7 @@ export class TelegramAccountService {
 		configured: boolean;
 		account: TelegramAccountProfile | null;
 	}> {
-		return await withTenantCtx(params.organizationId, async (tx) => {
+		return await withTenantReadCtx(params.organizationId, async (tx) => {
 			const conditions = [
 				eq(denteTelegramAccountConfigs.organizationId, params.organizationId),
 				eq(denteTelegramAccountConfigs.isActive, true),
@@ -298,7 +298,7 @@ export class TelegramAccountService {
 		organizationId: string;
 		phone?: string | null | undefined;
 	}): Promise<{ ok: boolean }> {
-		await withTenantCtx(params.organizationId, async (tx) => {
+		await withTenantWriteCtx(params.organizationId, async (tx) => {
 			const conditions = [
 				eq(denteTelegramAccountConfigs.organizationId, params.organizationId),
 			];

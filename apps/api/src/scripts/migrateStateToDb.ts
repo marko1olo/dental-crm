@@ -36,7 +36,7 @@
  *       суперпользователя в окружении развёртывания ради одной команды.
  *
  * Выбран (б). Он не ослабляет ни одной политики, повторяет ровно тот механизм,
- * которым пользуется само приложение (`withTenantCtx`, db/rls.ts), не требует
+ * которым пользуется само приложение (`withTenantWriteCtx`, db/rls.ts), не требует
  * второй строки подключения и второй роли — и, что важнее всего, ОГРАНИЧИВАЕТ
  * РАЗРУШЕНИЕ: под контекстом арендатора `DELETE` видит только его строки.
  * Измерено на двух арендаторах: `DELETE FROM patients` удаляет 2 строки из 2
@@ -75,7 +75,7 @@ import { sql } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 
 import { pool } from "../db/client.js";
-import { type TenantDb, withTenantCtx } from "../db/rls.js";
+import { type TenantDb, withTenantWriteCtx } from "../db/rls.js";
 import * as schema from "../db/schema.js";
 import { inMemoryDomainState } from "../sampleData.js";
 import { loadPersistentState } from "../persistentState.js";
@@ -427,7 +427,7 @@ async function seed(): Promise<void> {
 		}),
 	);
 
-	await withTenantCtx(organizationId, async (tx) => {
+	await withTenantWriteCtx(organizationId, async (tx) => {
 		await clearTenantData(tx, organizationId);
 
 		cliOut(
@@ -724,6 +724,26 @@ async function seed(): Promise<void> {
 				? state.communicationTasks
 				: inMemoryDomainState.communicationTasks;
 		cliOut(`Задачи коммуникации: ${rawTasks.length}`);
+		const communicationIntents = [
+			"appointment_confirmation",
+			"payment_reminder",
+			"post_visit_instruction",
+			"recall",
+			"document_ready",
+			"imaging_review",
+			"transactional_reply",
+			"general",
+		] as const;
+		const resolveCommunicationIntent = (
+			raw: string,
+		): (typeof communicationIntents)[number] => {
+			for (const candidate of communicationIntents) {
+				if (candidate === raw) {
+					return candidate;
+				}
+			}
+			return "general";
+		};
 		const taskRows = keepResolvable(rawTasks, "communication_tasks", (task) =>
 			patientIds.has(task.patientId),
 		).map((task) => ({
@@ -743,17 +763,7 @@ async function seed(): Promise<void> {
 					: null,
 			assignedRole: task.assignedRole,
 			channel: task.channel,
-			intent: ([
-				"appointment_confirmation",
-				"payment_reminder",
-				"post_visit_instruction",
-				"recall",
-				"document_ready",
-				"imaging_review",
-				"transactional_reply",
-			].includes(task.intent)
-				? task.intent
-				: "general") as typeof schema.communicationTasks.$inferInsert.intent,
+			intent: resolveCommunicationIntent(task.intent),
 			status: task.status,
 			priority: task.priority,
 			dueAt: new Date(task.dueAt),

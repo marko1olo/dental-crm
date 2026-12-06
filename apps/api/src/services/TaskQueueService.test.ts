@@ -6,8 +6,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { eq } from "drizzle-orm";
-import { db } from "../db/client.js";
-import { withTenantCtx } from "../db/rls.js";
+import { withTenantWriteCtx } from "../db/rls.js";
 import {
 	organizations,
 	systemBackgroundJobs,
@@ -19,7 +18,7 @@ describe("TaskQueueService — PostgreSQL FOR UPDATE SKIP LOCKED Queue", () => {
 
 	before(async () => {
 		testOrgId = randomUUID();
-		await withTenantCtx(testOrgId, async (tx) => {
+		await withTenantWriteCtx(testOrgId, async (tx) => {
 			await tx.insert(organizations).values({
 				id: testOrgId,
 				name: "TaskQueue Test Clinic",
@@ -30,7 +29,7 @@ describe("TaskQueueService — PostgreSQL FOR UPDATE SKIP LOCKED Queue", () => {
 	after(async () => {
 		TaskQueueService.clearHandlers();
 		if (testOrgId) {
-			await withTenantCtx(testOrgId, async (tx) => {
+			await withTenantWriteCtx(testOrgId, async (tx) => {
 				await tx
 					.delete(systemBackgroundJobs)
 					.where(eq(systemBackgroundJobs.organizationId, testOrgId));
