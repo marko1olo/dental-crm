@@ -42,7 +42,7 @@ export function ImagingHeader(props: ImagingHeaderProps) {
 	useEffect(() => {
 		if (!isMoreMenuOpen) return;
 		const handleOutsideClick = (e: MouseEvent) => {
-			if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+			if (moreMenuRef.current && e.target instanceof Node && !moreMenuRef.current.contains(e.target)) {
 				setIsMoreMenuOpen(false);
 			}
 		};

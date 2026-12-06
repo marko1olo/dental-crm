@@ -6,9 +6,7 @@ export function resolveThumbnailRasterUrl(
 ): string | undefined {
 	if (!rawSrc) return undefined;
 	if (rawSrc.startsWith("blob:") || rawSrc.startsWith("data:")) return rawSrc;
-	const storagePath = String(
-		(study as { storagePath?: string })?.storagePath || "",
-	).replace(/\\/g, "/");
+	const storagePath = String(study.storagePath || "").replace(/\\/g, "/");
 	for (const publicPrefix of ["/radiology/", "/models/", "/photos/"]) {
 		const idx = storagePath.indexOf(publicPrefix);
 		if (idx !== -1) {

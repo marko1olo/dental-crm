@@ -1,5 +1,7 @@
+import { unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { logger } from "../../utils/logger";
+import { isPlainRecord, readOptionalStringProp } from "../../utils/typeGuards";
 import { showToast } from "../GlobalToast";
 import { compressCameraFile } from "./cameraCaptureCompressor";
 
@@ -40,11 +42,12 @@ export async function processCameraPhotoCapture({
 			);
 
 			if (uploadRes.ok) {
-				const uploadData = (await uploadRes.json()) as {
-					attachment?: { storagePath?: string };
-					file?: { url?: string };
-				};
-				storagePath = uploadData.attachment?.storagePath || uploadData.file?.url;
+				const rawUpload: unknown = await uploadRes.json();
+				const unwrapped = unwrapApiEnvelope(rawUpload);
+				const uploadPayload = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(rawUpload) ? rawUpload : null;
+				storagePath =
+					(uploadPayload ? readOptionalStringProp(uploadPayload.attachment, "storagePath") : undefined) ??
+					(uploadPayload ? readOptionalStringProp(uploadPayload.file, "url") : undefined);
 			}
 		} catch (err) {
 			logger.warn("[cameraCapture] Attachment upload skipped in offline mode", err);
@@ -69,10 +72,14 @@ export async function processCameraPhotoCapture({
 		});
 
 		if (studyRes.ok) {
-			const created = (await studyRes.json()) as { id?: string };
+			const rawCreated: unknown = await studyRes.json();
+			const unwrappedCreated = unwrapApiEnvelope(rawCreated);
+			const createdId =
+				readOptionalStringProp(unwrappedCreated, "id") ??
+				readOptionalStringProp(rawCreated, "id");
 			showToast("Снимок с камеры успешно добавлен в карту", "success", 5000);
-			if (created?.id && onStudyCreated) {
-				onStudyCreated(created.id);
+			if (createdId && onStudyCreated) {
+				onStudyCreated(createdId);
 			}
 			if (onDashboardRefresh) {
 				onDashboardRefresh();

@@ -1,6 +1,8 @@
 import { useCallback, useRef } from "react";
 import { generateUuidV7 } from "@dental/shared";
 import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders";
+import { unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
+import { isPlainRecord } from "../../../../utils/typeGuards";
 import { showToast } from "../../../GlobalToast";
 import type { DentalLabOrderData } from "../../labMath";
 import { is3DScanUrl } from "../../LabAttachScanModal";
@@ -143,8 +145,11 @@ export function useLabOrderActions(
 				}),
 			});
 			if (!res.ok) throw new Error("Ошибка пакетного обновления статуса");
-			const data = await res.json() as { updatedCount?: number };
-			showToast(`Сдано курьеру нарядов: ${data.updatedCount ?? orderIds.length}`, "success");
+			const rawData: unknown = await res.json();
+			const unwrapped = unwrapApiEnvelope(rawData);
+			const dataRec = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(rawData) ? rawData : null;
+			const updatedCount = typeof dataRec?.updatedCount === "number" ? dataRec.updatedCount : orderIds.length;
+			showToast(`Сдано курьеру нарядов: ${updatedCount}`, "success");
 			void fetchOrders();
 			if (typeof window !== "undefined") {
 				emitClinicEvent("lab:orders-batch-updated", { orderIds, status: newStatus });

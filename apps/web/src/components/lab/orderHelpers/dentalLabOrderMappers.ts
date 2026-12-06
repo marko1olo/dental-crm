@@ -6,6 +6,20 @@
 
 import { CANONICAL_LAB_MATERIALS, type DentalLabOrderEntry } from "../dentalLabCatalogData.js";
 import type { DentalLabOrderData } from "../labMath.js";
+import { isPlainRecord } from "../../../utils/typeGuards.js";
+
+function readRawOrderField(order: unknown, key: string): unknown {
+	return isPlainRecord(order) ? order[key] : undefined;
+}
+
+function readFirstNonEmptyOrderString(order: unknown, keys: readonly string[]): string | null {
+	if (!isPlainRecord(order)) return null;
+	for (const key of keys) {
+		const value = order[key];
+		if (typeof value === "string" && value.trim()) return value.trim();
+	}
+	return null;
+}
 
 export const getLabApiBaseUrl = (): string =>
 	typeof window !== "undefined" && window.location?.origin && window.location.origin !== "null" && window.location.origin.startsWith("http")
@@ -17,22 +31,23 @@ export function parseOrderTeeth(order: DentalLabOrderData | DentalLabOrderEntry 
 	if (Array.isArray(order.teeth) && order.teeth.length > 0) {
 		return order.teeth.map(Number).filter((t) => !Number.isNaN(t) && t > 0);
 	}
-	const dataOrder = order as DentalLabOrderData;
-	if (Array.isArray(dataOrder.selectedTeeth) && dataOrder.selectedTeeth.length > 0) {
-		return dataOrder.selectedTeeth.map(Number).filter((t) => !Number.isNaN(t) && t > 0);
+	const selectedTeeth = readRawOrderField(order, "selectedTeeth");
+	if (Array.isArray(selectedTeeth) && selectedTeeth.length > 0) {
+		return selectedTeeth.map(Number).filter((t) => !Number.isNaN(t) && t > 0);
 	}
-	if (typeof dataOrder.toothFdi === "string" && dataOrder.toothFdi.trim()) {
-		return dataOrder.toothFdi.split(/[,;\s]+/).map(Number).filter((t) => !Number.isNaN(t) && t > 0);
+	const toothFdi = readRawOrderField(order, "toothFdi");
+	if (typeof toothFdi === "string" && toothFdi.trim()) {
+		return toothFdi.split(/[,;\s]+/).map(Number).filter((t) => !Number.isNaN(t) && t > 0);
 	}
-	if (typeof dataOrder.toothFdi === "number" && dataOrder.toothFdi > 0) {
-		return [dataOrder.toothFdi];
+	if (typeof toothFdi === "number" && toothFdi > 0) {
+		return [toothFdi];
 	}
 	return [];
 }
 
 export function resolveOrderMaterialId(order: DentalLabOrderData | DentalLabOrderEntry | null | undefined): string | null {
 	if (!order) return null;
-	const candidate = order.materialId || (order as DentalLabOrderData).workTypeId || (order as DentalLabOrderData).constructionType || (order as DentalLabOrderData).material;
+	const candidate = order.materialId || readFirstNonEmptyOrderString(order, ["workTypeId", "constructionType", "material"]);
 	if (!candidate) return null;
 	const candStr = String(candidate).trim();
 	if (CANONICAL_LAB_MATERIALS.some((m) => m.id === candStr)) {
@@ -51,30 +66,31 @@ export function resolveOrderMaterialId(order: DentalLabOrderData | DentalLabOrde
 
 export function resolveOrderShade(order: DentalLabOrderData | DentalLabOrderEntry | null | undefined): string | null {
 	if (!order) return null;
-	const s = (order as DentalLabOrderEntry).shadeCode || (order as DentalLabOrderData).colorVita || (order as DentalLabOrderData).shadeBody;
-	if (typeof s === "string" && s.trim()) return s.trim();
-	return null;
+	return readFirstNonEmptyOrderString(order, ["shadeCode", "colorVita", "shadeBody"]);
 }
 
 export function resolveOrderLab(order: DentalLabOrderData | DentalLabOrderEntry | null | undefined): string | null {
 	if (!order) return null;
-	const l = (order as DentalLabOrderEntry).laboratoryName || (order as DentalLabOrderData).labName || (order as DentalLabOrderData).technicianName || (order as DentalLabOrderData).lab_name;
-	if (typeof l === "string" && l.trim()) return l.trim();
-	return null;
+	return readFirstNonEmptyOrderString(order, ["laboratoryName", "labName", "technicianName", "lab_name"]);
 }
 
 export function resolveOrderDueDate(order: DentalLabOrderData | DentalLabOrderEntry | null | undefined): string | null {
 	if (!order) return null;
-	const d = (order as DentalLabOrderEntry).dueDate || (order as DentalLabOrderData).expectedLabDateIso || (order as DentalLabOrderData).fittingDate || (order as DentalLabOrderData).deliveryDate;
-	if (typeof d === "string" && d.trim()) {
+	const d = readFirstNonEmptyOrderString(order, ["dueDate", "expectedLabDateIso", "fittingDate", "deliveryDate"]);
+	if (d) {
 		return d.includes("T") ? (d.split("T")[0] ?? d.slice(0, 10)) : d.slice(0, 10);
 	}
 	return null;
 }
 
 export function resolveOrderNotes(order: DentalLabOrderData | DentalLabOrderEntry | null | undefined): string | null {
-	if (!order) return null;
-	const n = (order as DentalLabOrderEntry).notes || (order as DentalLabOrderData).clinicalNotes || (order as DentalLabOrderData).labComments;
-	if (typeof n === "string") return n;
+	if (!order || !isPlainRecord(order)) return null;
+	for (const key of ["notes", "clinicalNotes", "labComments"] as const) {
+		const value = order[key];
+		if (typeof value === "string" && value.length > 0) return value;
+	}
+	for (const key of ["notes", "clinicalNotes", "labComments"] as const) {
+		if (typeof order[key] === "string") return "";
+	}
 	return null;
 }

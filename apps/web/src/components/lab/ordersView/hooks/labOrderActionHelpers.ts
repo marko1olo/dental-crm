@@ -1,5 +1,7 @@
 import { formatKopecksToRub, generateUuidV7, rublesToKopecks } from "@dental/shared";
 import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders";
+import { unwrapApiEnvelope } from "../../../../lib/apiResponseHandler";
+import { readOptionalStringProp } from "../../../../utils/typeGuards";
 import { clientLogger } from "../../../../services/logging/clientLogger";
 import { showToast } from "../../../GlobalToast";
 import type { DentalLabOrderData } from "../../labMath";
@@ -59,9 +61,10 @@ export async function executeLabPayFromCashbox(
 		}),
 	});
 	if (!res.ok) {
-		let errData: { message?: string } | null = null;
+		let parsedMessage: string | undefined;
 		try {
-			errData = (await res.json()) as { message?: string } | null;
+			const rawErr: unknown = await res.json();
+			parsedMessage = readOptionalStringProp(unwrapApiEnvelope(rawErr), "message") ?? readOptionalStringProp(rawErr, "message");
 		} catch (parseErr) {
 			clientLogger.warn("[labOrderActionHelpers] Pay error JSON parse failed", {
 				orderId: order.id,
@@ -69,7 +72,7 @@ export async function executeLabPayFromCashbox(
 				error: String(parseErr),
 			});
 		}
-		const errMsg = errData?.message || "Ошибка оплаты наряда из кассы";
+		const errMsg = parsedMessage || "Ошибка оплаты наряда из кассы";
 		showToast(errMsg, "error");
 		throw new Error(errMsg);
 	}

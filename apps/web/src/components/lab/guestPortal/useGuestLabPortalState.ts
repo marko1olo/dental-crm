@@ -1,12 +1,39 @@
 import { useEffect, useState } from "react";
 import { showToast } from "../../GlobalToast.js";
 import { actionFailureToast } from "../../../lib/panelStateText.js";
+import { unwrapApiEnvelope } from "../../../lib/apiResponseHandler.js";
+import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards.js";
 import {
 	type LabOrderData,
 	labOrderLoadFailureText,
 	statusSaveFailureText,
 	NETWORK_FAILURE_TEXT,
 } from "../guestLabPortalHelpers.js";
+
+function readNullableString(rec: Record<string, unknown>, key: string): string | null {
+	const value = rec[key];
+	return typeof value === "string" ? value : null;
+}
+
+function toLabOrderData(raw: unknown): LabOrderData | null {
+	const unwrapped = unwrapApiEnvelope(raw);
+	const rec = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(raw) ? raw : null;
+	if (!rec) return null;
+	const id = readOptionalStringProp(rec, "id");
+	if (!id) return null;
+	return {
+		id,
+		patientFullName: readNullableString(rec, "patientFullName"),
+		toothFdi: readNullableString(rec, "toothFdi"),
+		material: readNullableString(rec, "material"),
+		colorVita: readNullableString(rec, "colorVita"),
+		status: readOptionalStringProp(rec, "status") ?? "sent",
+		clinicalNotes: readNullableString(rec, "clinicalNotes"),
+		attachedImageUrl: readNullableString(rec, "attachedImageUrl"),
+		dueDate: readNullableString(rec, "dueDate"),
+		createdAt: readOptionalStringProp(rec, "createdAt") ?? "",
+	};
+}
 
 export function useGuestLabPortalState(token: string) {
 	const [order, setOrder] = useState<LabOrderData | null>(null);
@@ -24,8 +51,10 @@ export function useGuestLabPortalState(token: string) {
 			try {
 				const res = await fetch(`/api/portal/lab-order/${encodeURIComponent(token)}`);
 				if (!res.ok) throw new Error(labOrderLoadFailureText(res.status));
-				const data = (await res.json()) as LabOrderData;
-				if (!cancelled) setOrder(data);
+				const rawData: unknown = await res.json();
+				const parsedOrder = toLabOrderData(rawData);
+				if (!parsedOrder) throw new Error(labOrderLoadFailureText(res.status));
+				if (!cancelled) setOrder(parsedOrder);
 			} catch (e: unknown) {
 				const errStatus = typeof e === "object" && e !== null && "status" in e && typeof e.status === "number" ? e.status : null;
 				showToast(actionFailureToast("Ошибка выполнения операции", errStatus), "error");
@@ -47,11 +76,18 @@ export function useGuestLabPortalState(token: string) {
 				body: JSON.stringify({ status: newStatus, ...(comments ? { labComments: comments } : {}) }),
 			});
 			if (!res.ok) throw new Error(statusSaveFailureText(res.status));
-			const data = (await res.json()) as { success?: boolean; status?: string };
-			if (!data.success || typeof data.status !== "string") {
+			const rawStatusRes: unknown = await res.json();
+			const unwrappedStatus = unwrapApiEnvelope(rawStatusRes);
+			const statusRec = isPlainRecord(unwrappedStatus)
+				? unwrappedStatus
+				: isPlainRecord(rawStatusRes)
+					? rawStatusRes
+					: null;
+			const confirmedStatus = statusRec ? readOptionalStringProp(statusRec, "status") : undefined;
+			if (!statusRec || statusRec.success !== true || typeof confirmedStatus !== "string") {
 				throw new Error("Клиника не подтвердила смену статуса. Обновите страницу и повторите попытку.");
 			}
-			setOrder({ ...order, status: data.status });
+			setOrder({ ...order, status: confirmedStatus });
 			if (newStatus === "shipped") {
 				setShowCourierWaybill(true);
 				showToast("Статус заказа: отправлен курьером в клинику. Накладная готова к печати", "success");

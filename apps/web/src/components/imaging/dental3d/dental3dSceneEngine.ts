@@ -192,7 +192,12 @@ export class Dental3DSceneEngine {
 			}
 		}
 
-		await this.loadGeometryFromBuffer(buffer, ext as "ply" | "stl" | "obj", layer, file.name);
+		const format = ext === "ply" || ext === "stl" || ext === "obj" ? ext : null;
+		if (!format) {
+			throw new Error(`Неподдерживаемый формат 3D файла: .${ext || "unknown"}`);
+		}
+
+		await this.loadGeometryFromBuffer(buffer, format, layer, file.name);
 	}
 
 	public async loadGeometryFromBuffer(
@@ -225,11 +230,12 @@ export class Dental3DSceneEngine {
 
 		geometry.computeVertexNormals();
 
-		if (geometry.attributes.color) {
-			this.originalColorsMap.set(geometry, geometry.attributes.color.clone() as THREE.BufferAttribute);
+		const colorAttr = geometry.attributes.color;
+		if (colorAttr instanceof THREE.BufferAttribute) {
+			this.originalColorsMap.set(geometry, colorAttr.clone());
 		} else {
 			const synthesized = synthesizeTrueColorForGeometry(geometry, layer);
-			this.originalColorsMap.set(geometry, synthesized.clone() as THREE.BufferAttribute);
+			this.originalColorsMap.set(geometry, synthesized.clone());
 		}
 
 		const mesh = new THREE.Mesh(geometry, this.createMaterialForMode(this.currentMaterialMode, geometry, layer));
@@ -252,12 +258,18 @@ export class Dental3DSceneEngine {
 	public loadProceduralDefaultArches(): void {
 		const { upperGeom, lowerGeom } = createProceduralArches();
 
-		this.originalColorsMap.set(upperGeom, upperGeom.attributes.color!.clone() as THREE.BufferAttribute);
+		const upperColor = upperGeom.attributes.color;
+		if (upperColor instanceof THREE.BufferAttribute) {
+			this.originalColorsMap.set(upperGeom, upperColor.clone());
+		}
 		this.upperMesh = new THREE.Mesh(upperGeom, this.createMaterialForMode(this.currentMaterialMode, upperGeom, "upper"));
 		this.upperMesh.name = "upper_arch_procedural";
 		this.rootGroup.add(this.upperMesh);
 
-		this.originalColorsMap.set(lowerGeom, lowerGeom.attributes.color!.clone() as THREE.BufferAttribute);
+		const lowerColor = lowerGeom.attributes.color;
+		if (lowerColor instanceof THREE.BufferAttribute) {
+			this.originalColorsMap.set(lowerGeom, lowerColor.clone());
+		}
 		this.lowerMesh = new THREE.Mesh(lowerGeom, this.createMaterialForMode(this.currentMaterialMode, lowerGeom, "lower"));
 		this.lowerMesh.name = "lower_arch_procedural";
 		this.rootGroup.add(this.lowerMesh);
@@ -269,8 +281,8 @@ export class Dental3DSceneEngine {
 	private extractFirstMesh(obj: THREE.Object3D): THREE.Mesh | null {
 		let mesh: THREE.Mesh | null = null;
 		obj.traverse((child) => {
-			if (!mesh && (child as THREE.Mesh).isMesh) {
-				mesh = child as THREE.Mesh;
+			if (!mesh && child instanceof THREE.Mesh) {
+				mesh = child;
 			}
 		});
 		return mesh;
@@ -443,7 +455,8 @@ export class Dental3DSceneEngine {
 	}
 
 	private setupEventListeners(): void {
-		const dom = this.renderer!.domElement;
+		if (!this.renderer) return;
+		const dom = this.renderer.domElement;
 
 		dom.addEventListener("pointerdown", (e: PointerEvent) => {
 			this.caliperController.handlePointerDown(e, dom, this.camera, this.rootGroup);

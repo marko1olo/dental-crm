@@ -97,3 +97,46 @@ test("deriveTelegramSettings produces outbox and bot projections", () => {
 	assert.equal(res.telegramOutboxBulkSendGuidance, "Дождитесь загрузки очереди Telegram.");
 	assert.equal(res._telegramOutboxRemainingCount, 3);
 });
+
+test("settingsDerivations reject malformed unknown payloads without casting", () => {
+	const tg = deriveTelegramSettings({
+		hiddenTelegramOutboxItemCount: 4,
+		telegramInlineButtonRowsFromReplyMarkup: () => [],
+		telegramOutbox: [],
+		telegramChatLinks: ["corrupt-link", { id: 123 }],
+		telegramStatus: { broken: true },
+	});
+	assert.equal(tg.typedTelegramOutbox, null);
+	assert.deepEqual(tg._typedTelegramChatLinks, []);
+	assert.equal(tg._typedTelegramStatus, null);
+	assert.equal(tg._telegramOutboxRemainingCount, 4);
+
+	const hw = deriveHardwareSettings({
+		cbctWorkbenchSeries: { invalid: true },
+		dicomFirstFramePreview: "not-an-object",
+		imagingViewerActiveTool: "non_existent_tool",
+		mprProjection: "invalid_plane",
+	});
+	assert.equal(hw.typedCbctWorkbenchSeries, null);
+	assert.equal(hw.typedDicomFirstFramePreview, null);
+	assert.equal(hw._typedImagingViewerActiveTool, "window_level");
+	assert.equal(hw.typedMprProjection, "axial");
+	assert.equal(hw.mprControlsReady, false);
+
+	const mig = deriveMigrationSettings({
+		migrationAutopilot: { broken: 1 },
+		clinicPublicLookup: "bad",
+		updateClinicProfileDraft: () => {},
+		setSmartImportMode: () => {},
+		runMigrationAutopilot: () => {},
+		discoverMigrationSources: () => {},
+		pickBrowserMigrationSource: () => {},
+		planMigrationDiscoveryCandidate: () => {},
+		probeMigrationDiscoveryCandidate: () => {},
+		addMigrationDiscoveryCandidateToSmartImport: () => {},
+		lookupClinicPublicProfile: () => {},
+		previewMigrationAutopilotSources: () => {},
+	});
+	assert.equal(mig.typedMigrationAutopilot, null);
+	assert.equal(mig.typedClinicPublicLookup, null);
+});

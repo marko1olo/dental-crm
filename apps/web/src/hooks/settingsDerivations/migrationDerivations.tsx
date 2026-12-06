@@ -1,26 +1,41 @@
-import type {
-	AuditEvent,
-	ClinicPublicLookupResponse,
-	Dashboard,
-	DocumentIngestionResponse,
-	DocumentIngestionTarget,
-	ImportBatch,
-	ImportIntakeResponse,
-	ImportPreviewResponse,
-	ImportSourceKind,
-	MigrationAutopilotHandoffChecklistItem,
-	MigrationAutopilotOperatorScriptStep,
-	MigrationAutopilotPacketLane,
-	MigrationAutopilotResponse,
-	MigrationAutopilotSource,
-	MigrationAutopilotStep,
-	MigrationLocalSourceDiscoveryCandidate,
-	MigrationLocalSourceDiscoveryResponse,
-	MigrationLocalSourceProbeResponse,
-	MigrationLocalSourceWorkupResponse,
-	MigrationReadinessItem,
-	SmartImportPreviewResponse,
+import {
+	clinicPublicLookupResponseSchema,
+	documentIngestionResponseSchema,
+	documentIngestionTargetSchema,
+	importIntakeResponseSchema,
+	importPreviewResponseSchema,
+	importSourceKindSchema,
+	migrationAutopilotResponseSchema,
+	migrationLocalSourceDiscoveryResponseSchema,
+	migrationLocalSourceProbeResponseSchema,
+	migrationLocalSourceWorkupResponseSchema,
+	smartImportPreviewResponseSchema,
+	type ClinicPublicLookupResponse,
+	type DocumentIngestionResponse,
+	type DocumentIngestionTarget,
+	type ImportIntakeResponse,
+	type ImportPreviewResponse,
+	type ImportSourceKind,
+	type MigrationAutopilotHandoffChecklistItem,
+	type MigrationAutopilotOperatorScriptStep,
+	type MigrationAutopilotPacketLane,
+	type MigrationAutopilotResponse,
+	type MigrationAutopilotSource,
+	type MigrationAutopilotStep,
+	type MigrationLocalSourceDiscoveryCandidate,
+	type MigrationLocalSourceDiscoveryResponse,
+	type MigrationLocalSourceProbeResponse,
+	type MigrationLocalSourceWorkupResponse,
+	type MigrationReadinessItem,
+	type SmartImportPreviewResponse,
 } from "@dental/shared";
+import type { z } from "zod";
+
+function parseNullableSchema<T>(schema: z.ZodType<T>, raw: unknown): T | null {
+	if (raw === null || raw === undefined) return null;
+	const parsed = schema.safeParse(raw);
+	return parsed.success ? parsed.data : null;
+}
 import {
 	ClipboardCheck,
 	Database,
@@ -37,6 +52,7 @@ import {
 	migrationOperatorSourceBoundActions,
 	migrationTriageStatusPriority,
 } from "../../components/settings/SettingsViewHelpers";
+import type { Dashboard } from "@dental/shared";
 import { motionSafeScrollIntoView } from "../../motionPreference";
 import type { MigrationOperatorActionScope } from "./types";
 
@@ -121,23 +137,29 @@ export function deriveMigrationSettings(params: MigrationDerivationsParams) {
 	} = params;
 
 	const smartImportInputReady = (smartImportText || "").trim().length > 0;
-	const typedBrowserMigrationDiscovery =
-		browserMigrationDiscovery as MigrationLocalSourceDiscoveryResponse | null;
-	const typedSmartImportPreview =
-		smartImportPreview as SmartImportPreviewResponse | null;
+	const typedBrowserMigrationDiscovery: MigrationLocalSourceDiscoveryResponse | null =
+		parseNullableSchema(migrationLocalSourceDiscoveryResponseSchema, browserMigrationDiscovery);
+	const typedSmartImportPreview: SmartImportPreviewResponse | null =
+		parseNullableSchema(smartImportPreviewResponseSchema, smartImportPreview);
 
-	const _typedImportBatches = (dashboard?.importBatches ?? []) as ImportBatch[];
-	const _typedAuditEvents = (dashboard?.auditEvents ?? []) as AuditEvent[];
-	const _typedImportSourceKinds = Object.keys(
+	const _typedImportBatches = dashboard?.importBatches ?? [];
+	const _typedAuditEvents = dashboard?.auditEvents ?? [];
+	const _typedImportSourceKinds: ImportSourceKind[] = Object.keys(
 		importSourceLabels ?? {},
-	) as ImportSourceKind[];
-	const _typedDocumentIngestionTargets = Object.keys(
+	).filter((key): key is ImportSourceKind =>
+		importSourceKindSchema.safeParse(key).success,
+	);
+	const _typedDocumentIngestionTargets: DocumentIngestionTarget[] = Object.keys(
 		ingestionTargetLabels ?? {},
-	) as DocumentIngestionTarget[];
-	const _typedDocumentIngestion =
-		documentIngestion as DocumentIngestionResponse | null;
-	const _typedImportIntake = importIntake as ImportIntakeResponse | null;
-	const _typedImportPreview = importPreview as ImportPreviewResponse | null;
+	).filter((key): key is DocumentIngestionTarget =>
+		documentIngestionTargetSchema.safeParse(key).success,
+	);
+	const _typedDocumentIngestion: DocumentIngestionResponse | null =
+		parseNullableSchema(documentIngestionResponseSchema, documentIngestion);
+	const _typedImportIntake: ImportIntakeResponse | null =
+		parseNullableSchema(importIntakeResponseSchema, importIntake);
+	const _typedImportPreview: ImportPreviewResponse | null =
+		parseNullableSchema(importPreviewResponseSchema, importPreview);
 
 	const migrationHandoffReportGuidanceId = "migration-handoff-report-guidance";
 
@@ -180,30 +202,29 @@ export function deriveMigrationSettings(params: MigrationDerivationsParams) {
 		});
 	};
 
-	const typedMigrationAutopilot =
-		migrationAutopilot as MigrationAutopilotResponse | null;
-	const typedMigrationSourceDiscovery =
-		migrationSourceDiscovery as MigrationLocalSourceDiscoveryResponse | null;
+	const typedMigrationAutopilot: MigrationAutopilotResponse | null =
+		parseNullableSchema(migrationAutopilotResponseSchema, migrationAutopilot);
+	const typedMigrationSourceDiscovery: MigrationLocalSourceDiscoveryResponse | null =
+		parseNullableSchema(migrationLocalSourceDiscoveryResponseSchema, migrationSourceDiscovery);
 	const activeMigrationDiscoveryForSettingsAutopilot =
 		typedMigrationSourceDiscovery ?? typedBrowserMigrationDiscovery ?? null;
-	const typedMigrationSourceWorkup =
-		migrationSourceWorkup as MigrationLocalSourceWorkupResponse | null;
-	const typedMigrationSourceProbe =
-		migrationSourceProbe as MigrationLocalSourceProbeResponse | null;
-	const typedClinicPublicLookup =
-		clinicPublicLookup as ClinicPublicLookupResponse | null;
+	const typedMigrationSourceWorkup: MigrationLocalSourceWorkupResponse | null =
+		parseNullableSchema(migrationLocalSourceWorkupResponseSchema, migrationSourceWorkup);
+	const typedMigrationSourceProbe: MigrationLocalSourceProbeResponse | null =
+		parseNullableSchema(migrationLocalSourceProbeResponseSchema, migrationSourceProbe);
+	const typedClinicPublicLookup: ClinicPublicLookupResponse | null =
+		parseNullableSchema(clinicPublicLookupResponseSchema, clinicPublicLookup);
 
-	const typedMigrationAutopilotSources = (typedMigrationAutopilot?.sources ??
-		[]) as MigrationAutopilotSource[];
+	const typedMigrationAutopilotSources: MigrationAutopilotSource[] =
+		typedMigrationAutopilot?.sources ?? [];
 	const typedMigrationAutopilotClinicLookup =
 		typedMigrationAutopilot?.clinicLookup ?? null;
-	const typedMigrationAutopilotSteps = (typedMigrationAutopilot?.steps ??
-		[]) as MigrationAutopilotStep[];
-	const typedMigrationOperatorLanes = (typedMigrationAutopilot?.operatorPacket
-		?.lanes ?? []) as MigrationAutopilotPacketLane[];
-	const typedMigrationHandoffChecklist = (typedMigrationAutopilot
-		?.operatorPacket?.handoffChecklist ??
-		[]) as MigrationAutopilotHandoffChecklistItem[];
+	const typedMigrationAutopilotSteps: MigrationAutopilotStep[] =
+		typedMigrationAutopilot?.steps ?? [];
+	const typedMigrationOperatorLanes: MigrationAutopilotPacketLane[] =
+		typedMigrationAutopilot?.operatorPacket?.lanes ?? [];
+	const typedMigrationHandoffChecklist: MigrationAutopilotHandoffChecklistItem[] =
+		typedMigrationAutopilot?.operatorPacket?.handoffChecklist ?? [];
 	const migrationDryRunSummary =
 		typedMigrationAutopilot?.operatorPacket?.dryRun ?? null;
 	const migrationTriageItems = [...typedMigrationHandoffChecklist]
@@ -218,20 +239,19 @@ export function deriveMigrationSettings(params: MigrationDerivationsParams) {
 		})
 		.slice(0, 4);
 
-	const typedMigrationDiscoveryCandidates =
-		(typedMigrationSourceDiscovery?.candidates ??
-			[]) as MigrationLocalSourceDiscoveryCandidate[];
-	const typedMigrationWorkupReadinessIssues = typedMigrationSourceWorkup
-		? ([
+	const typedMigrationDiscoveryCandidates: MigrationLocalSourceDiscoveryCandidate[] =
+		typedMigrationSourceDiscovery?.candidates ?? [];
+	const typedMigrationWorkupReadinessIssues: MigrationReadinessItem[] = typedMigrationSourceWorkup
+		? [
 				...typedMigrationSourceWorkup.readiness.blockers,
 				...typedMigrationSourceWorkup.readiness.warnings,
-			] as MigrationReadinessItem[])
+			]
 		: [];
-	const typedMigrationProbeReadinessIssues = typedMigrationSourceProbe
-		? ([
+	const typedMigrationProbeReadinessIssues: MigrationReadinessItem[] = typedMigrationSourceProbe
+		? [
 				...typedMigrationSourceProbe.readiness.blockers,
 				...typedMigrationSourceProbe.readiness.warnings,
-			] as MigrationReadinessItem[])
+			]
 		: [];
 	const typedClinicPublicLookupSuggestions =
 		typedClinicPublicLookup?.suggestions ?? [];

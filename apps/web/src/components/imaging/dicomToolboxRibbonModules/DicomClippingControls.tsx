@@ -4,8 +4,12 @@
  */
 
 import React from "react";
+import { isStringUnionValue } from "../../../utils/typeGuards.js";
 import { selectInputStyle } from "./dicomRibbonConstants.js";
 import type { ClippingDir, ClippingPlane, ClippingRef } from "./types.js";
+
+const CLIPPING_PLANES: readonly ClippingPlane[] = ["sagittal", "coronal", "axial", "custom"];
+const CLIPPING_REFS: readonly ClippingRef[] = ["user", "arch_center", "symphysis"];
 
 interface Props {
 	clippingPlane: ClippingPlane;
@@ -47,7 +51,15 @@ export const DicomClippingControls: React.FC<Props> = ({
 		<>
 			<div style={{ marginBottom: "6px" }}>
 				<label style={{ display: "block", color: "var(--ink-muted)", marginBottom: "3px" }}>Плоскость:</label>
-				<select value={clippingPlane} onChange={(e) => onChangeClippingPlane(e.target.value as ClippingPlane)} style={selectInputStyle}>
+				<select
+					value={clippingPlane}
+					onChange={(e) => {
+						if (isStringUnionValue(e.target.value, CLIPPING_PLANES)) {
+							onChangeClippingPlane(e.target.value);
+						}
+					}}
+					style={selectInputStyle}
+				>
 					<option value="sagittal">Сагиттальная</option>
 					<option value="coronal">Фронтальная (Корональная)</option>
 					<option value="axial">Аксиальная</option>
@@ -57,7 +69,15 @@ export const DicomClippingControls: React.FC<Props> = ({
 
 			<div style={{ marginBottom: "8px" }}>
 				<label style={{ display: "block", color: "var(--ink-muted)", marginBottom: "3px" }}>Ориентир:</label>
-				<select value={clippingRef} onChange={(e) => onChangeClippingRef(e.target.value as ClippingRef)} style={selectInputStyle}>
+				<select
+					value={clippingRef}
+					onChange={(e) => {
+						if (isStringUnionValue(e.target.value, CLIPPING_REFS)) {
+							onChangeClippingRef(e.target.value);
+						}
+					}}
+					style={selectInputStyle}
+				>
 					<option value="user">Пользователь</option>
 					<option value="arch_center">Центр зубной дуги</option>
 					<option value="symphysis">Симфиз подбородка</option>

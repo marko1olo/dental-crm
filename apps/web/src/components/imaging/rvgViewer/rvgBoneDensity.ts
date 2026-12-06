@@ -6,7 +6,10 @@ import type { Point2D } from "@dental/shared";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { HuProfileSample, HuProfileStats } from "./types";
 
-export function classifyMischDensity(hu: number): "D1" | "D2" | "D3" | "D4" | "D5" {
+type MischDensityClass = "D1" | "D2" | "D3" | "D4" | "D5";
+const MISCH_CLASSES: readonly MischDensityClass[] = ["D1", "D2", "D3", "D4", "D5"];
+
+export function classifyMischDensity(hu: number): MischDensityClass {
 	if (hu > 1250) return "D1";
 	if (hu >= 850) return "D2";
 	if (hu >= 350) return "D3";
@@ -46,7 +49,7 @@ export function calculateBoneDensityProfile(
 	let sumHu = 0;
 	let minHu = Number.POSITIVE_INFINITY;
 	let maxHu = Number.NEGATIVE_INFINITY;
-	const classCounts: Record<string, number> = { D1: 0, D2: 0, D3: 0, D4: 0, D5: 0 };
+	const classCounts: Record<MischDensityClass, number> = { D1: 0, D2: 0, D3: 0, D4: 0, D5: 0 };
 	const ww = Math.max(10, windowWidth);
 	const wl = windowCenter;
 
@@ -77,12 +80,13 @@ export function calculateBoneDensityProfile(
 		classCounts[misch] = (classCounts[misch] || 0) + 1;
 	}
 
-	let dominantClass: "D1" | "D2" | "D3" | "D4" | "D5" = "D2";
+	let dominantClass: MischDensityClass = "D2";
 	let maxCount = -1;
-	for (const [cls, cnt] of Object.entries(classCounts)) {
+	for (const cls of MISCH_CLASSES) {
+		const cnt = classCounts[cls];
 		if (cnt > maxCount) {
 			maxCount = cnt;
-			dominantClass = cls as "D1" | "D2" | "D3" | "D4" | "D5";
+			dominantClass = cls;
 		}
 	}
 

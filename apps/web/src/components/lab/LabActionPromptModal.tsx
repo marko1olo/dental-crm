@@ -110,7 +110,7 @@ export function LabPromptInput({
 		<div className="space-y-1">
 			{multiline ? (
 				<textarea
-					ref={inputRef as React.RefObject<HTMLTextAreaElement>}
+					ref={(el) => { inputRef.current = el; }}
 					value={value}
 					onChange={(e) => onChange(e.target.value)}
 					onKeyDown={(e) => {
@@ -128,7 +128,7 @@ export function LabPromptInput({
 				/>
 			) : (
 				<input
-					ref={inputRef as React.RefObject<HTMLInputElement>}
+					ref={(el) => { inputRef.current = el; }}
 					type="text"
 					value={value}
 					onChange={(e) => onChange(e.target.value)}

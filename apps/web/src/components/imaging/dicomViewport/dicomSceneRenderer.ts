@@ -105,21 +105,25 @@ export function renderDicomScene({
 	}
 
 	if (draftAnglePoints.length === 1 && draftRulerCurrent) {
-		const p1 = draftAnglePoints[0]!;
-		ctx.save();
-		ctx.strokeStyle = CLINICAL_IMAGING_COLORS.rulerDraftAmber;
-		ctx.lineWidth = 1.5;
-		ctx.setLineDash([4, 4]);
-		ctx.beginPath();
-		ctx.moveTo(p1.x, p1.y);
-		ctx.lineTo(draftRulerCurrent.x, draftRulerCurrent.y);
-		ctx.stroke();
-		ctx.restore();
+		const p1 = draftAnglePoints[0];
+		if (p1) {
+			ctx.save();
+			ctx.strokeStyle = CLINICAL_IMAGING_COLORS.rulerDraftAmber;
+			ctx.lineWidth = 1.5;
+			ctx.setLineDash([4, 4]);
+			ctx.beginPath();
+			ctx.moveTo(p1.x, p1.y);
+			ctx.lineTo(draftRulerCurrent.x, draftRulerCurrent.y);
+			ctx.stroke();
+			ctx.restore();
+		}
 	} else if (draftAnglePoints.length === 2 && draftRulerCurrent) {
-		const p1 = draftAnglePoints[0]!;
-		const vertex = draftAnglePoints[1]!;
-		const angleDeg = measureAngleDegrees(p1, vertex, draftRulerCurrent);
-		drawAngleOnContext(ctx, p1, vertex, draftRulerCurrent, `${angleDeg}° (черновик)`, CLINICAL_IMAGING_COLORS.rulerDraftAmber);
+		const p1 = draftAnglePoints[0];
+		const vertex = draftAnglePoints[1];
+		if (p1 && vertex) {
+			const angleDeg = measureAngleDegrees(p1, vertex, draftRulerCurrent);
+			drawAngleOnContext(ctx, p1, vertex, draftRulerCurrent, `${angleDeg}° (черновик)`, CLINICAL_IMAGING_COLORS.rulerDraftAmber);
+		}
 	}
 
 	ctx.restore();

@@ -24,23 +24,25 @@ export function useDicomClickOutside({
 }: Refs) {
 	useEffect(() => {
 		const handleClickOutside = (e: MouseEvent) => {
-			const target = e.target as Node;
+			const target = e.target;
+			if (!(target instanceof Node)) return;
+			const targetElement = target instanceof Element ? target : target.parentElement;
 			if (measureMenuRef.current && !measureMenuRef.current.contains(target)) {
 				setIsMeasureMenuOpen(false);
 			}
 			if (
 				windowPanelRef.current &&
 				!windowPanelRef.current.contains(target) &&
-				!(target as HTMLElement).closest("#btn-ez3d-window-panel") &&
-				!(target as HTMLElement).closest("#btn-dicom-window-panel")
+				!targetElement?.closest("#btn-ez3d-window-panel") &&
+				!targetElement?.closest("#btn-dicom-window-panel")
 			) {
 				setIsWindowPanelOpen(false);
 			}
 			if (
 				clippingPanelRef.current &&
 				!clippingPanelRef.current.contains(target) &&
-				!(target as HTMLElement).closest("#btn-ez3d-clipping-panel") &&
-				!(target as HTMLElement).closest("#btn-dicom-clipping-panel")
+				!targetElement?.closest("#btn-ez3d-clipping-panel") &&
+				!targetElement?.closest("#btn-dicom-clipping-panel")
 			) {
 				setIsClippingPanelOpen(false);
 			}

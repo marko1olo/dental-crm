@@ -1,5 +1,5 @@
-import type { Dashboard, RoleQueue, StaffMember } from "@dental/shared";
-import type { RoleAccessPolicy, WorkspaceProfile } from "./types";
+import type { Dashboard, StaffMember } from "@dental/shared";
+import type { WorkspaceProfile } from "./types";
 
 export interface StaffDerivationsParams {
 	newStaffName?: string | undefined;
@@ -30,18 +30,12 @@ export function deriveStaffSettings(params: StaffDerivationsParams) {
 			? "Этот секрет относится только к Telegram. Он не разблокирует настройки клиники, расписание или клинические данные, если для них включены отдельные секреты."
 			: "Этот секрет относится только к настройкам клиники. Он не разблокирует расписание, Telegram или клинические данные, если для них включены отдельные секреты.";
 
-	const _typedRoleQueues = (dashboard?.shiftIntelligence?.roleQueues ??
-		[]) as RoleQueue[];
-	const _typedStaffMembers = (dashboard?.clinicSettings?.staff ??
-		[]) as StaffMember[];
-	const _typedTelegramLinkStaffOptions = (telegramLinkStaffOptions ??
-		[]) as StaffMember[];
-	const _typedActiveWorkspaceProfile =
-		activeWorkspaceProfile as WorkspaceProfile | null;
-	const _typedWorkspaceProfiles = (dashboard?.clinicSettings
-		?.workspaceProfiles ?? []) as WorkspaceProfile[];
-	const _typedRoleAccessPolicies = (dashboard?.clinicSettings
-		?.roleAccessPolicies ?? []) as RoleAccessPolicy[];
+	const _typedRoleQueues = dashboard?.shiftIntelligence?.roleQueues ?? [];
+	const _typedStaffMembers = dashboard?.clinicSettings?.staff ?? [];
+	const _typedTelegramLinkStaffOptions = telegramLinkStaffOptions ?? [];
+	const _typedActiveWorkspaceProfile = activeWorkspaceProfile ?? null;
+	const _typedWorkspaceProfiles = dashboard?.clinicSettings?.workspaceProfiles ?? [];
+	const _typedRoleAccessPolicies = dashboard?.clinicSettings?.roleAccessPolicies ?? [];
 
 	return {
 		_newStaffReadyToCreate,

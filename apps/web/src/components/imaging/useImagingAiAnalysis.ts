@@ -1,8 +1,22 @@
 import { useState, useCallback } from "react";
 import { showToast } from "../GlobalToast";
+import { unwrapApiEnvelope } from "../../lib/apiResponseHandler";
 import { logger } from "../../utils/logger";
+import { isPlainRecord, readOptionalStringProp } from "../../utils/typeGuards";
 import { type ImagingStudy, imagingStudyHasFile } from "./types";
 import type { ToothUpdate } from "./xrayProtocol/types";
+
+function normalizeToothUpdatesList(rawList: unknown): ToothUpdate[] {
+	if (!Array.isArray(rawList)) return [];
+	return rawList.filter(isPlainRecord).map((item) => ({
+		code: typeof item.code === "string" || typeof item.code === "number" ? String(item.code) : "",
+		state: readOptionalStringProp(item, "state") ?? "",
+		diagnosisOrFinding:
+			readOptionalStringProp(item, "diagnosisOrFinding") ??
+			readOptionalStringProp(item, "diagnosis") ??
+			"",
+	}));
+}
 
 export interface UseImagingAiAnalysisOptions {
 	selectedImagingStudy: ImagingStudy | null | undefined;
@@ -59,34 +73,41 @@ export function useImagingAiAnalysis({
 				headers,
 			});
 			const rawBody = await res.text();
-			let payload: ImagingAiAnalysisPayload | null = null;
+			let parsedRaw: unknown = null;
 			try {
-				payload = rawBody.trim() ? (JSON.parse(rawBody) as ImagingAiAnalysisPayload) : null;
-			} catch {
-				payload = null;
+				parsedRaw = rawBody.trim() ? JSON.parse(rawBody) : null;
+			} catch (parseErr) {
+				logger.warn("[imaging analyze] Invalid JSON response", parseErr);
+				parsedRaw = null;
 			}
+			const unwrapped = unwrapApiEnvelope(parsedRaw);
+			const payloadObj = isPlainRecord(unwrapped)
+				? unwrapped
+				: isPlainRecord(parsedRaw)
+					? parsedRaw
+					: null;
+			const analysisResult = payloadObj && isPlainRecord(payloadObj.analysisResult)
+				? payloadObj.analysisResult
+				: null;
 
 			if (!res.ok) {
-				const serverMessage = typeof payload?.message === "string" ? payload.message : "";
+				const serverMessage =
+					readOptionalStringProp(payloadObj, "message") ??
+					readOptionalStringProp(parsedRaw, "message") ??
+					"";
 				showToast(
 					serverMessage || "Разбор снимка не выполнен. Проверьте, что файл снимка загружен.",
 					"error",
 				);
 				return;
 			}
-			if (!payload?.analysisResult) {
+			if (!analysisResult) {
 				showToast("Ответ сервера не удалось прочитать. Повторите разбор снимка.", "error");
 				return;
 			}
 
-			const summary = typeof payload.analysisResult.summary === "string" ? payload.analysisResult.summary : "";
-			const toothUpdates: ToothUpdate[] = Array.isArray(payload.analysisResult.toothUpdates)
-				? payload.analysisResult.toothUpdates.map((item) => ({
-						code: String(item?.code ?? ""),
-						state: String(item?.state ?? ""),
-						diagnosisOrFinding: String(item?.diagnosisOrFinding ?? item?.diagnosis ?? ""),
-				  }))
-				: [];
+			const summary = readOptionalStringProp(analysisResult, "summary") ?? "";
+			const toothUpdates = normalizeToothUpdatesList(analysisResult.toothUpdates);
 			setAnalysisByStudy((current) => ({
 				...current,
 				[studyId]: { summary, toothUpdates },
@@ -107,12 +128,11 @@ export function useImagingAiAnalysis({
 		: undefined;
 	const selectedStudySummary: string | null =
 		analysisForSelected?.summary ??
-		(selectedImagingStudy?.aiSummary as string | undefined) ??
-		null;
+		(typeof selectedImagingStudy?.aiSummary === "string" ? selectedImagingStudy.aiSummary : null);
 	const selectedStudyToothUpdates: ToothUpdate[] | undefined =
 		analysisForSelected?.toothUpdates ??
 		(Array.isArray(selectedImagingStudy?.aiToothUpdates)
-			? (selectedImagingStudy.aiToothUpdates as ToothUpdate[])
+			? normalizeToothUpdatesList(selectedImagingStudy.aiToothUpdates)
 			: undefined);
 
 	return {

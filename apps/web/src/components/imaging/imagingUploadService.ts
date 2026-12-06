@@ -3,13 +3,26 @@
  * Mandate 8b: строго <= 120 строк.
  */
 
+import { unwrapApiEnvelope } from "../../lib/apiResponseHandler.js";
 import { isDemoShowcaseMode } from "../../lib/demoMode.js";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders.js";
+import { clientLogger } from "../../services/logging/clientLogger.js";
+import { isPlainRecord, readOptionalStringProp } from "../../utils/typeGuards.js";
 import { showToast } from "../GlobalToast.js";
 import { inferStudyKind, type InferredImagingKind } from "./upload/inferStudyKind.js";
 import { createLocalFallbackStudy } from "./upload/localFallbackStudy.js";
 import { uploadImagingScanChunked } from "./upload/chunkedImagingUpload.js";
 import type { ImagingStudy } from "./types.js";
+
+function toImagingStudy(value: unknown): ImagingStudy | undefined {
+	if (!isPlainRecord(value)) return undefined;
+	const id = readOptionalStringProp(value, "id");
+	const kind = readOptionalStringProp(value, "kind");
+	const title = readOptionalStringProp(value, "title");
+	const capturedAt = readOptionalStringProp(value, "capturedAt");
+	if (!id || !kind || !title || !capturedAt) return undefined;
+	return { ...value, id, kind, title, capturedAt };
+}
 
 const CHUNKED_UPLOAD_THRESHOLD_BYTES = 2 * 1024 * 1024;
 
@@ -97,11 +110,16 @@ export async function uploadImagingScanFile(
 		});
 
 		if (res.ok) {
-			const rawData = await res.json();
-			const data = rawData?.data ?? rawData;
+			const rawData: unknown = await res.json();
+			const unwrapped = unwrapApiEnvelope(rawData);
+			const studyCandidate = isPlainRecord(unwrapped)
+				? (unwrapped.study ?? unwrapped)
+				: isPlainRecord(rawData)
+					? rawData.study
+					: undefined;
 			options.onProgress?.(100);
 			showToast(`Снимок «${title}» успешно загружен`, "success");
-			return { success: true, study: data.study };
+			return { success: true, study: toImagingStudy(studyCandidate) };
 		}
 
 		if (isDemoShowcaseMode() || !navigator.onLine) {
@@ -110,15 +128,21 @@ export async function uploadImagingScanFile(
 			return { success: true, study: fallbackStudy };
 		}
 
-		let rawErrData: { data?: { message?: string }; message?: string } | null = null;
+		let rawErrData: unknown = null;
 		let parseDetail = "";
 		try {
-			rawErrData = (await res.json()) as { data?: { message?: string }; message?: string };
+			rawErrData = await res.json();
 		} catch (parseErr) {
+			clientLogger.warn("[imagingUploadService] Failed to parse error JSON", parseErr, {
+				status: res.status,
+			});
 			parseDetail = parseErr instanceof Error ? `: ${parseErr.message}` : "";
 		}
-		const errData = rawErrData?.data ?? rawErrData;
-		const errorMsg = errData?.message || `Ошибка сервера (${res.status})${parseDetail}`;
+		const errPayload = unwrapApiEnvelope(rawErrData);
+		const errorMsg =
+			readOptionalStringProp(errPayload, "message") ??
+			readOptionalStringProp(rawErrData, "message") ??
+			`Ошибка сервера (${res.status})${parseDetail}`;
 		showToast(`Не удалось загрузить снимок: ${errorMsg}`, "error");
 		return { success: false, error: errorMsg };
 	} catch (err: unknown) {

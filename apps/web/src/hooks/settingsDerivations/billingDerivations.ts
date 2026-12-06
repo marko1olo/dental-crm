@@ -1,10 +1,5 @@
 import type {
-	ClinicalRule,
-	ClinicalRuleAction,
-	ClinicalRuleSeverity,
 	Dashboard,
-	ServiceCatalogItem,
-	ServiceCategory,
 } from "@dental/shared";
 
 export interface BillingDerivationsParams {
@@ -22,26 +17,14 @@ export function deriveBillingSettings(params: BillingDerivationsParams) {
 		serviceCategoryLabels,
 	} = params;
 
-	const typedClinicalRuleActionLabels = (clinicalRuleActionLabels ||
-		{}) as Record<ClinicalRuleAction, string>;
-	const typedClinicalRuleActions = Object.keys(
-		typedClinicalRuleActionLabels ?? {},
-	) as ClinicalRuleAction[];
-	const typedClinicalRuleSeverityLabels = (clinicalRuleSeverityLabels ||
-		{}) as Record<ClinicalRuleSeverity, string>;
-	const typedClinicalRuleSeverities = Object.keys(
-		typedClinicalRuleSeverityLabels,
-	) as ClinicalRuleSeverity[];
-	const typedClinicalRules = (dashboard?.clinicalRules || []) as ClinicalRule[];
-	const typedServiceCatalog = (dashboard?.serviceCatalog ||
-		[]) as ServiceCatalogItem[];
-	const typedServiceCategoryLabels = (serviceCategoryLabels || {}) as Record<
-		ServiceCategory,
-		string
-	>;
-	const typedServiceCategories = Object.keys(
-		typedServiceCategoryLabels,
-	) as ServiceCategory[];
+	const typedClinicalRuleActionLabels = clinicalRuleActionLabels ?? {};
+	const typedClinicalRuleActions = Object.keys(typedClinicalRuleActionLabels);
+	const typedClinicalRuleSeverityLabels = clinicalRuleSeverityLabels ?? {};
+	const typedClinicalRuleSeverities = Object.keys(typedClinicalRuleSeverityLabels);
+	const typedClinicalRules = dashboard?.clinicalRules ?? [];
+	const typedServiceCatalog = dashboard?.serviceCatalog ?? [];
+	const typedServiceCategoryLabels = serviceCategoryLabels ?? {};
+	const typedServiceCategories = Object.keys(typedServiceCategoryLabels);
 
 	return {
 		typedClinicalRuleActionLabels,

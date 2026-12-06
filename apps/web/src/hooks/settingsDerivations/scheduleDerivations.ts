@@ -1,4 +1,4 @@
-import type { Chair, ClinicMode, Dashboard } from "@dental/shared";
+import type { Dashboard } from "@dental/shared";
 import type { WeekdayOption } from "./types";
 
 export interface ScheduleDerivationsParams {
@@ -29,15 +29,11 @@ export function deriveScheduleSettings(params: ScheduleDerivationsParams) {
 				? "Профиль сохранен"
 				: "Сохранить профиль";
 
-	const typedClinicModes = Object.keys(clinicModeLabels ?? {}) as ClinicMode[];
-	const typedModeHints = (dashboard?.clinicSettings?.modeHints ?? []) as string[];
-	const typedChairs = (dashboard?.clinicSettings?.chairs ?? []) as Chair[];
-	const typedWeekdayOptions = (weekdayOptions ?? []) as WeekdayOption[];
-	const typedUiLanguageOptions = (uiLanguageOptions ?? []) as Array<{
-		value: string;
-		label: string;
-		detail: string;
-	}>;
+	const typedClinicModes = Object.keys(clinicModeLabels ?? {});
+	const typedModeHints = dashboard?.clinicSettings?.modeHints ?? [];
+	const typedChairs = dashboard?.clinicSettings?.chairs ?? [];
+	const typedWeekdayOptions = weekdayOptions ?? [];
+	const typedUiLanguageOptions = uiLanguageOptions ?? [];
 
 	return {
 		clinicProfileSaveButtonText,

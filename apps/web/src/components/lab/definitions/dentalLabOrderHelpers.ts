@@ -5,14 +5,14 @@
 import {
 	CANONICAL_LAB_WORK_TYPES,
 	DENTAL_LAB_CONSTRUCTIONS,
-	type DentalLabConstructionType,
 } from "@dental/shared";
+import { isRecordKey } from "../../../utils/typeGuards";
 
 export function formatLabConstructionTitle(type?: string | null, material?: string | null): string {
 	const raw = (type || material || "").trim();
 	if (!raw) return "Конструкция";
-	if (raw in DENTAL_LAB_CONSTRUCTIONS) {
-		return DENTAL_LAB_CONSTRUCTIONS[raw as DentalLabConstructionType].shortNameRu;
+	if (isRecordKey(raw, DENTAL_LAB_CONSTRUCTIONS)) {
+		return DENTAL_LAB_CONSTRUCTIONS[raw].shortNameRu;
 	}
 	const fromCatalog = CANONICAL_LAB_WORK_TYPES.find(
 		(w) => w.id === raw || w.titleRu.toLowerCase() === raw.toLowerCase(),
@@ -36,11 +36,11 @@ export function formatLabConstructionTitle(type?: string | null, material?: stri
 export function formatLabMaterial(material?: string | null): string {
 	const raw = (material || "").trim();
 	if (!raw) return "";
-	if (raw in DENTAL_LAB_CONSTRUCTIONS) {
+	if (isRecordKey(raw, DENTAL_LAB_CONSTRUCTIONS)) {
 		return (
-			DENTAL_LAB_CONSTRUCTIONS[raw as DentalLabConstructionType].defaultMaterialRu ||
-			DENTAL_LAB_CONSTRUCTIONS[raw as DentalLabConstructionType].nameRu ||
-			DENTAL_LAB_CONSTRUCTIONS[raw as DentalLabConstructionType].shortNameRu
+			DENTAL_LAB_CONSTRUCTIONS[raw].defaultMaterialRu ||
+			DENTAL_LAB_CONSTRUCTIONS[raw].nameRu ||
+			DENTAL_LAB_CONSTRUCTIONS[raw].shortNameRu
 		);
 	}
 	const map: Record<string, string> = {

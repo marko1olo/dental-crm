@@ -80,7 +80,7 @@ export const DentalLabOrdersKanbanBoard: React.FC<DentalLabOrdersKanbanBoardProp
 		};
 		if (props.orders) {
 			for (const o of props.orders) {
-				const st = (o.currentStage || "sent_to_lab") as string;
+				const st: string = o.currentStage || "sent_to_lab";
 				const targetCol = map[st] ?? map.sent_to_lab;
 				if (targetCol) {
 					targetCol.push(o);
@@ -91,7 +91,7 @@ export const DentalLabOrdersKanbanBoard: React.FC<DentalLabOrdersKanbanBoardProp
 	}, [props.ordersByStage, props.orders]);
 
 	const resolved = useMemo(() => {
-		const stageMap = safeOrdersByStage as Record<string, DentalLabWorkflowOrder[] | undefined>;
+		const stageMap: Record<string, DentalLabWorkflowOrder[] | undefined> = safeOrdersByStage;
 		return {
 			draft: [],
 			sent_to_lab: [...(stageMap.draft || []), ...(stageMap.sent_to_lab || [])],
@@ -132,7 +132,7 @@ export const DentalLabOrdersKanbanBoard: React.FC<DentalLabOrdersKanbanBoardProp
 						onRequestWarrantyRework={props.onRequestWarrantyRework || (() => {})}
 						onRescheduleAppointment={props.onRescheduleAppointment} onPartialDelivery={props.onPartialDelivery}
 						onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (dragOverCol !== col.id) setDragOverCol(col.id); }}
-						onDragLeave={(e) => { if (e.currentTarget.contains(e.relatedTarget as Node)) return; setDragOverCol(null); }}
+						onDragLeave={(e) => { if (e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget)) return; setDragOverCol(null); }}
 						onDrop={async (e) => {
 							e.preventDefault(); setDragOverCol(null);
 							const orderId = e.dataTransfer.getData("text/plain");

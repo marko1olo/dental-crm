@@ -7,6 +7,8 @@
  * and disposed deterministically BEFORE the new WebGL context is allocated.
  */
 
+import { clientLogger } from "../../../services/logging/clientLogger.js";
+
 export type WebGlLeaseKind = "dental3d" | "cbct-volume" | "cbct-mpr" | "webgl";
 
 interface ActiveLeaseEntry {
@@ -66,14 +68,14 @@ export class WebGlContextLeaseManager {
 			this.evictedCount += 1;
 			try {
 				oldest.onEvict();
-			} catch {
-				// Eviction must never prevent releasing the slot or acquiring the next context
+			} catch (err) {
+				clientLogger.warn("[WebGlContextLeaseManager] Eviction callback failed during acquireLease", err);
 			}
 			for (const hook of this.purgeHooks) {
 				try {
 					hook();
-				} catch {
-					// Ignore isolated purge hook failures
+				} catch (err) {
+					clientLogger.warn("[WebGlContextLeaseManager] Purge hook failed during acquireLease", err);
 				}
 			}
 		}
@@ -109,15 +111,15 @@ export class WebGlContextLeaseManager {
 			this.evictedCount += 1;
 			try {
 				entry.onEvict();
-			} catch {
-				// Continue evicting remaining contexts
+			} catch (err) {
+				clientLogger.warn("[WebGlContextLeaseManager] Eviction callback failed during evictAll", err);
 			}
 		}
 		for (const hook of this.purgeHooks) {
 			try {
 				hook();
-			} catch {
-				// Ignore isolated purge hook failures
+			} catch (err) {
+				clientLogger.warn("[WebGlContextLeaseManager] Purge hook failed during evictAll", err);
 			}
 		}
 		return evicted;

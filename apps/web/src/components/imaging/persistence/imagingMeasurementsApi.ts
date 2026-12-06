@@ -3,25 +3,18 @@
  * Mandate 8b: строго <= 120 строк.
  */
 
+import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards.js";
 import type { ViewerRulerMeasurement } from "../types.js";
 
-interface RawMeasurementItem {
-	id?: string;
-	coordinates?: {
-		startX?: number;
-		startY?: number;
-		endX?: number;
-		endY?: number;
-		start?: { x?: number; y?: number };
-		end?: { x?: number; y?: number };
-	};
-	measurements?: {
-		lengthMm?: number;
-		distanceMm?: number;
-		value?: number;
-	};
-	notes?: string | null;
-	toothCode?: string | null;
+function readNumberProp(obj: unknown, key: string): number | undefined {
+	if (!isPlainRecord(obj)) return undefined;
+	const val = obj[key];
+	if (typeof val === "number" && Number.isFinite(val)) return val;
+	if (typeof val === "string" && val.trim() !== "") {
+		const num = Number(val);
+		if (Number.isFinite(num)) return num;
+	}
+	return undefined;
 }
 
 export async function fetchStudyMeasurementsAndSession(
@@ -35,29 +28,48 @@ export async function fetchStudyMeasurementsAndSession(
 
 	let measurements: ViewerRulerMeasurement[] = [];
 	if (measRes.ok) {
-		const data = await measRes.json();
+		const data: unknown = await measRes.json();
 		if (Array.isArray(data)) {
-			measurements = (data as RawMeasurementItem[]).map((item) => {
-				const coords = item.coordinates || {};
-				const measures = item.measurements || {};
-				return {
-					id: item.id || `m_${Math.random().toString(36).substring(2, 9)}`,
-					startX: Number(coords.startX ?? coords.start?.x ?? 0),
-					startY: Number(coords.startY ?? coords.start?.y ?? 0),
-					endX: Number(coords.endX ?? coords.end?.x ?? 0),
-					endY: Number(coords.endY ?? coords.end?.y ?? 0),
-					lengthMm: Number(measures.lengthMm ?? measures.distanceMm ?? measures.value ?? 0),
-					distanceMm: Number(measures.distanceMm ?? measures.lengthMm ?? measures.value ?? 0),
-					label: item.notes || (item.toothCode ? `Зуб ${item.toothCode}` : undefined),
-				};
-			});
+			measurements = data
+				.filter(isPlainRecord)
+				.map((item) => {
+					const coords = isPlainRecord(item.coordinates) ? item.coordinates : {};
+					const startNested = isPlainRecord(coords.start) ? coords.start : undefined;
+					const endNested = isPlainRecord(coords.end) ? coords.end : undefined;
+					const measures = isPlainRecord(item.measurements) ? item.measurements : {};
+					const lengthMm =
+						readNumberProp(measures, "lengthMm") ??
+						readNumberProp(measures, "distanceMm") ??
+						readNumberProp(measures, "value") ??
+						0;
+					const distanceMm =
+						readNumberProp(measures, "distanceMm") ??
+						readNumberProp(measures, "lengthMm") ??
+						readNumberProp(measures, "value") ??
+						0;
+					const id = readOptionalStringProp(item, "id") ?? `m_${Math.random().toString(36).substring(2, 9)}`;
+					const notes = readOptionalStringProp(item, "notes");
+					const toothCode = readOptionalStringProp(item, "toothCode");
+					return {
+						id,
+						startX: readNumberProp(coords, "startX") ?? readNumberProp(startNested, "x") ?? 0,
+						startY: readNumberProp(coords, "startY") ?? readNumberProp(startNested, "y") ?? 0,
+						endX: readNumberProp(coords, "endX") ?? readNumberProp(endNested, "x") ?? 0,
+						endY: readNumberProp(coords, "endY") ?? readNumberProp(endNested, "y") ?? 0,
+						lengthMm,
+						distanceMm,
+						label: notes || (toothCode ? `Зуб ${toothCode}` : undefined),
+					};
+				});
 		}
 	}
 
 	let sessionState: Record<string, unknown> | undefined = undefined;
 	if (sessionRes.ok) {
-		const sessionData = await sessionRes.json();
-		sessionState = sessionData.session?.state;
+		const sessionData: unknown = await sessionRes.json();
+		if (isPlainRecord(sessionData) && isPlainRecord(sessionData.session) && isPlainRecord(sessionData.session.state)) {
+			sessionState = sessionData.session.state;
+		}
 	}
 
 	return { measurements, sessionState };

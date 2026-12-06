@@ -13,11 +13,11 @@ export function formatJawScopeLabel(
 }
 
 export function formatLabOrderTeethOrJaw(order?: {
-	toothFdi?: string | null;
-	selectedTeeth?: number[];
-	jawScope?: JawScope | string | null;
-	constructionType?: string;
-} | null): string {
+	toothFdi?: string | null | undefined;
+	selectedTeeth?: number[] | undefined;
+	jawScope?: JawScope | string | null | undefined;
+	constructionType?: string | undefined;
+} | null | undefined): string {
 	if (!order) return "—";
 
 	if (order.jawScope === "upper") return "В/Ч целиком";

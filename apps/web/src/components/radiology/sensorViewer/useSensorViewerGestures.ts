@@ -178,9 +178,10 @@ export function useSensorViewerGestures(options: UseSensorViewerGesturesOptions)
 	// Touch Navigation & Gestures (1-finger pan/loupe, 2-finger pinch-to-zoom)
 	const handleTouchStart = useCallback((e: React.TouchEvent<HTMLCanvasElement>) => {
 		if (e.touches.length === 2) {
+			const t1 = e.touches[0];
+			const t2 = e.touches[1];
+			if (!t1 || !t2) return;
 			isTouchPinchingRef.current = true;
-			const t1 = e.touches[0]!;
-			const t2 = e.touches[1]!;
 			const dist = Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
 			touchStartDistanceRef.current = dist;
 			touchStartZoomRef.current = zoom;
@@ -192,7 +193,8 @@ export function useSensorViewerGestures(options: UseSensorViewerGesturesOptions)
 		}
 
 		if (e.touches.length === 1) {
-			const t = e.touches[0]!;
+			const t = e.touches[0];
+			if (!t) return;
 			touchLastPosRef.current = { x: t.clientX, y: t.clientY };
 
 			const canvas = canvasRef.current;
@@ -213,8 +215,9 @@ export function useSensorViewerGestures(options: UseSensorViewerGesturesOptions)
 
 	const handleTouchMove = useCallback((e: React.TouchEvent<HTMLCanvasElement>) => {
 		if (e.touches.length === 2 && isTouchPinchingRef.current && touchStartDistanceRef.current) {
-			const t1 = e.touches[0]!;
-			const t2 = e.touches[1]!;
+			const t1 = e.touches[0];
+			const t2 = e.touches[1];
+			if (!t1 || !t2) return;
 			const dist = Math.hypot(t1.clientX - t2.clientX, t1.clientY - t2.clientY);
 			const scale = dist / touchStartDistanceRef.current;
 			const nextZoom = Math.min(16.0, Math.max(0.2, touchStartZoomRef.current * scale));
@@ -223,7 +226,8 @@ export function useSensorViewerGestures(options: UseSensorViewerGesturesOptions)
 		}
 
 		if (e.touches.length === 1) {
-			const t = e.touches[0]!;
+			const t = e.touches[0];
+			if (!t) return;
 			const canvas = canvasRef.current;
 			if (!canvas) return;
 			const rect = canvas.getBoundingClientRect();

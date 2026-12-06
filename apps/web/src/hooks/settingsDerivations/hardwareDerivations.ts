@@ -1,29 +1,47 @@
-import type {
-	AiRecognitionJob,
-	Dashboard,
-	DentalModelWorkbenchManifest,
-	DicomFirstFramePreviewResponse,
-	DicomFolderSeriesPreviewResponse,
-	DicomFolderWorkupPlanResponse,
-	DicomLocalFolderDiscoveryResponse,
-	DicomMprTool,
-	DicomRenderCachePlanResponse,
-	DicomSeriesPreviewGroup,
-	DicomViewerToolStateBundleResponse,
-	DicomViewerWorkbenchManifestResponse,
-	DicomWorkstationReadinessResponse,
-	ImagingFolderScanResponse,
-	ImagingImportPreviewResponse,
-	ImagingSourceKind,
-	ImagingViewerImplantPlan,
-	ImagingViewerTool,
-	IntegrationPreset,
-	LocalBridgeReadinessResponse,
-	LocalBridgeUsePlansResponse,
-	LocalImagingOrganizerResponse,
-	SpeechProvider,
-	SpeechRecordingRecoveryList,
+import {
+	aiRecognitionJobSchema,
+	dicomFirstFramePreviewResponseSchema,
+	dicomFolderSeriesPreviewResponseSchema,
+	dicomFolderWorkupPlanResponseSchema,
+	dicomLocalFolderDiscoveryResponseSchema,
+	dicomRenderCachePlanResponseSchema,
+	dicomSeriesPreviewGroupSchema,
+	dicomViewerToolStateBundleResponseSchema,
+	dicomViewerWorkbenchManifestResponseSchema,
+	dicomWorkstationReadinessResponseSchema,
+	imagingFolderScanResponseSchema,
+	imagingImportPreviewResponseSchema,
+	imagingViewerImplantPlanSchema,
+	imagingViewerToolSchema,
+	localBridgeReadinessResponseSchema,
+	localBridgeUsePlansResponseSchema,
+	localImagingOrganizerResponseSchema,
+	speechRecordingRecoveryListSchema,
+	type AiRecognitionJob,
+	type Dashboard,
+	type DentalModelWorkbenchManifest,
+	type DicomFirstFramePreviewResponse,
+	type DicomFolderSeriesPreviewResponse,
+	type DicomFolderWorkupPlanResponse,
+	type DicomLocalFolderDiscoveryResponse,
+	type DicomMprTool,
+	type DicomRenderCachePlanResponse,
+	type DicomSeriesPreviewGroup,
+	type DicomViewerToolStateBundleResponse,
+	type DicomViewerWorkbenchManifestResponse,
+	type DicomWorkstationReadinessResponse,
+	type ImagingFolderScanResponse,
+	type ImagingImportPreviewResponse,
+	type ImagingSourceKind,
+	type ImagingViewerImplantPlan,
+	type ImagingViewerTool,
+	type LocalBridgeReadinessResponse,
+	type LocalBridgeUsePlansResponse,
+	type LocalImagingOrganizerResponse,
+	type SpeechRecordingRecoveryList,
 } from "@dental/shared";
+import { z } from "zod";
+import { isStringUnionValue } from "../../utils/typeGuards";
 import type { KeyboardEvent } from "react";
 import type { CtImplantLibraryItem, CtPlanningQuickAction } from "../../ctPlanningTools";
 import {
@@ -70,6 +88,53 @@ import type {
 	MprAxisVisualizerStyle,
 	PersistenceIntegrityReport,
 } from "./types";
+
+const DEFAULT_CBCT_TOOLS: DicomMprTool[] = ["window_level", "pan", "zoom", "external_open"];
+const MPR_PROJECTION_VALUES = ["axial", "coronal", "sagittal", "panoramic"] as const;
+const DEFAULT_DICOM_FIRST_FRAME_STATE: DicomFirstFrameViewerState = {
+	rotationDeg: 0,
+	flipHorizontal: false,
+	inverted: false,
+	brightness: 1,
+	contrast: 1,
+	zoom: 1,
+};
+
+const dicomFirstFrameViewerStateSchema = z.object({
+	rotationDeg: z.number(),
+	flipHorizontal: z.boolean(),
+	inverted: z.boolean(),
+	brightness: z.number(),
+	contrast: z.number(),
+	zoom: z.number(),
+});
+
+const persistenceIntegrityReportSchema = z.object({
+	ok: z.boolean(),
+	checkedAt: z.string(),
+	stateFileHash: z.string().nullable(),
+	checksumVerified: z.boolean().nullable(),
+	stateCounts: z.record(z.string(), z.number()),
+	backups: z.array(
+		z.object({
+			fileName: z.string(),
+			savedAt: z.string(),
+			sizeBytes: z.number(),
+			fileHash: z.string().nullable(),
+			checksumVerified: z.boolean().nullable(),
+			readable: z.boolean(),
+			warning: z.string().nullable(),
+		}),
+	),
+	warnings: z.array(z.string()),
+	nextAction: z.string(),
+});
+
+function parseOptionalSchema<T>(schema: z.ZodType<T>, raw: unknown): T | null {
+	if (raw === null || raw === undefined) return null;
+	const parsed = schema.safeParse(raw);
+	return parsed.success ? parsed.data : null;
+}
 
 export function formatBrowserImagingScanElapsed(
 	elapsedMs: number | null | undefined,
@@ -219,51 +284,48 @@ export function deriveHardwareSettings(params: HardwareDerivationsParams) {
 	const _patientImportInputReady = (importText || "").trim().length > 0;
 	const _localImagingFolderReady = (imagingFolderPath || "").trim().length > 0;
 
-	const _typedImagingConnectorCards = (imagingConnectorCards ??
-		[]) as ImagingConnectorCard[];
-	const _typedImagingViewerCapabilities = (imagingViewerCapabilities ??
-		[]) as ImagingViewerCapability[];
+	const _typedImagingConnectorCards = imagingConnectorCards ?? [];
+	const _typedImagingViewerCapabilities = imagingViewerCapabilities ?? [];
 	const _typedCtPlanningImplantPlan =
-		ctPlanningImplantPlan as ImagingViewerImplantPlan | null;
+		parseOptionalSchema(imagingViewerImplantPlanSchema, ctPlanningImplantPlan);
 	const _typedCtPlanningActiveQuickActionId =
 		typeof ctPlanningActiveQuickActionId === "string"
 			? ctPlanningActiveQuickActionId
 			: null;
-	const _typedImagingViewerActiveTool =
-		imagingViewerActiveTool as ImagingViewerTool;
-	const _typedIntegrationPresets = (dashboard?.clinicSettings
-		?.integrationPresets ?? []) as IntegrationPreset[];
-	const _typedSpeechProviders = (dashboard?.speechProviders ??
-		[]) as SpeechProvider[];
-	const _typedRecognitionPresets = (recognitionPresets ??
-		[]) as RecognitionPreset[];
-	const _typedRecognitionJob = recognitionJob as AiRecognitionJob | null;
-	const _typedSpeechRecordingRecovery =
-		speechRecordingRecovery as SpeechRecordingRecoveryList | null;
-	const _typedImagingSourceChoices = (imagingSourceChoices ??
-		[]) as ImagingSourceKind[];
-	const _typedImagingImportPreview =
-		imagingImportPreview as ImagingImportPreviewResponse | null;
-	const _typedBrowserContinuityChecks = (browserContinuityChecks ??
-		[]) as BrowserContinuityCheck[];
-	const _typedLocalBridgeReadiness =
-		localBridgeReadiness as LocalBridgeReadinessResponse | null;
-	const _typedLocalBridgeUsePlans =
-		localBridgeUsePlans as LocalBridgeUsePlansResponse | null;
-	const _typedPersistenceIntegrity =
-		persistenceIntegrity as PersistenceIntegrityReport | null;
+	const parsedImagingViewerTool = imagingViewerToolSchema.safeParse(imagingViewerActiveTool);
+	const _typedImagingViewerActiveTool: ImagingViewerTool =
+		parsedImagingViewerTool.success ? parsedImagingViewerTool.data : "window_level";
+	const _typedIntegrationPresets = dashboard?.clinicSettings?.integrationPresets ?? [];
+	const _typedSpeechProviders = dashboard?.speechProviders ?? [];
+	const _typedRecognitionPresets = recognitionPresets ?? [];
+	const _typedRecognitionJob: AiRecognitionJob | null =
+		parseOptionalSchema(aiRecognitionJobSchema, recognitionJob);
+	const _typedSpeechRecordingRecovery: SpeechRecordingRecoveryList | null =
+		parseOptionalSchema(speechRecordingRecoveryListSchema, speechRecordingRecovery);
+	const _typedImagingSourceChoices = imagingSourceChoices ?? [];
+	const _typedImagingImportPreview: ImagingImportPreviewResponse | null =
+		parseOptionalSchema(imagingImportPreviewResponseSchema, imagingImportPreview);
+	const _typedBrowserContinuityChecks = browserContinuityChecks ?? [];
+	const _typedLocalBridgeReadiness: LocalBridgeReadinessResponse | null =
+		parseOptionalSchema(localBridgeReadinessResponseSchema, localBridgeReadiness);
+	const _typedLocalBridgeUsePlans: LocalBridgeUsePlansResponse | null =
+		parseOptionalSchema(localBridgeUsePlansResponseSchema, localBridgeUsePlans);
+	const _typedPersistenceIntegrity: PersistenceIntegrityReport | null =
+		parseOptionalSchema(persistenceIntegrityReportSchema, persistenceIntegrity);
 
 	const dicomArchiveAddressGuidanceId = "dicom-archive-address-guidance";
 	const localDicomFolderGuidanceId = "local-dicom-folder-guidance";
 	const dicomArchiveAddressReady =
 		(dicomWebEndpointUrl || "").trim().length > 0;
 
-	const typedDicomFirstFramePreview =
-		dicomFirstFramePreview as DicomFirstFramePreviewResponse | null;
-	const typedDicomFirstFrameViewerState =
-		dicomFirstFrameViewerState as DicomFirstFrameViewerState;
-	const typedDefaultDicomFirstFrameViewerState =
-		defaultDicomFirstFrameViewerState as DicomFirstFrameViewerState;
+	const typedDicomFirstFramePreview: DicomFirstFramePreviewResponse | null =
+		parseOptionalSchema(dicomFirstFramePreviewResponseSchema, dicomFirstFramePreview);
+	const typedDicomFirstFrameViewerState: DicomFirstFrameViewerState =
+		parseOptionalSchema(dicomFirstFrameViewerStateSchema, dicomFirstFrameViewerState) ??
+		DEFAULT_DICOM_FIRST_FRAME_STATE;
+	const typedDefaultDicomFirstFrameViewerState: DicomFirstFrameViewerState =
+		parseOptionalSchema(dicomFirstFrameViewerStateSchema, defaultDicomFirstFrameViewerState) ??
+		DEFAULT_DICOM_FIRST_FRAME_STATE;
 	const dicomFirstFrameSelectableCount =
 		typedDicomFirstFramePreview?.selectableFileCount ?? 0;
 	const dicomFirstFrameCurrentIndex =
@@ -303,24 +365,22 @@ export function deriveHardwareSettings(params: HardwareDerivationsParams) {
 		dicomFirstFrameSelectableCount > 0 &&
 		dicomFirstFrameCurrentIndex < dicomFirstFrameSelectableCount - 1 &&
 		!isDicomFirstFramePreviewing;
-	const typedDicomSeriesPreviewSeries = (dicomSeriesPreview?.series ??
-		[]) as DicomSeriesPreviewGroup[];
-	const typedDicomSeriesPreviewParserNotes = (dicomSeriesPreview?.parserNotes ??
-		[]) as string[];
-	const typedCbctWorkbenchSeries =
-		cbctWorkbenchSeries as DicomSeriesPreviewGroup | null;
+	const typedDicomSeriesPreviewSeries = dicomSeriesPreview?.series ?? [];
+	const typedDicomSeriesPreviewParserNotes = dicomSeriesPreview?.parserNotes ?? [];
+	const typedCbctWorkbenchSeries: DicomSeriesPreviewGroup | null =
+		parseOptionalSchema(dicomSeriesPreviewGroupSchema, cbctWorkbenchSeries);
 	const typedDicomViewerWorkbenchManifest =
-		dicomViewerWorkbenchManifest as DicomViewerWorkbenchManifestResponse | null;
+		parseOptionalSchema(dicomViewerWorkbenchManifestResponseSchema, dicomViewerWorkbenchManifest);
 	const typedDicomWorkstationReadiness =
-		dicomWorkstationReadiness as DicomWorkstationReadinessResponse | null;
-	const typedDicomRenderCachePlan =
-		dicomRenderCachePlan as DicomRenderCachePlanResponse | null;
+		parseOptionalSchema(dicomWorkstationReadinessResponseSchema, dicomWorkstationReadiness);
+	const typedDicomRenderCachePlan: DicomRenderCachePlanResponse | null =
+		parseOptionalSchema(dicomRenderCachePlanResponseSchema, dicomRenderCachePlan);
 	const typedDicomViewerToolStateBundle =
-		dicomViewerToolStateBundle as DicomViewerToolStateBundleResponse | null;
-	const typedDicomLocalFolderDiscovery =
-		dicomLocalFolderDiscovery as DicomLocalFolderDiscoveryResponse | null;
-	const typedLocalImagingOrganizer =
-		localImagingOrganizer as LocalImagingOrganizerResponse | null;
+		parseOptionalSchema(dicomViewerToolStateBundleResponseSchema, dicomViewerToolStateBundle);
+	const typedDicomLocalFolderDiscovery: DicomLocalFolderDiscoveryResponse | null =
+		parseOptionalSchema(dicomLocalFolderDiscoveryResponseSchema, dicomLocalFolderDiscovery);
+	const typedLocalImagingOrganizer: LocalImagingOrganizerResponse | null =
+		parseOptionalSchema(localImagingOrganizerResponseSchema, localImagingOrganizer);
 	const _activeDentalModelWorkbenchManifest: DentalModelWorkbenchManifest | null =
 		typedLocalImagingOrganizer?.cases.find(
 			(caseItem) =>
@@ -336,17 +396,16 @@ export function deriveHardwareSettings(params: HardwareDerivationsParams) {
 			(caseItem) => caseItem.modelWorkbenchManifest.totalModels > 0,
 		)?.modelWorkbenchManifest ??
 		null;
-	const typedImagingFolderScan =
-		imagingFolderScan as ImagingFolderScanResponse | null;
-	const typedDicomFolderSeriesScan =
-		dicomFolderSeriesScan as DicomFolderSeriesPreviewResponse | null;
+	const typedImagingFolderScan: ImagingFolderScanResponse | null =
+		parseOptionalSchema(imagingFolderScanResponseSchema, imagingFolderScan);
+	const typedDicomFolderSeriesScan: DicomFolderSeriesPreviewResponse | null =
+		parseOptionalSchema(dicomFolderSeriesPreviewResponseSchema, dicomFolderSeriesScan);
 	const typedDicomFolderWorkupPlan =
-		dicomFolderWorkupPlan as DicomFolderWorkupPlanResponse | null;
-	const typedCbctWorkbenchTools = (
-		typedCbctWorkbenchSeries?.mprReadiness?.tools?.length
+		parseOptionalSchema(dicomFolderWorkupPlanResponseSchema, dicomFolderWorkupPlan);
+	const typedCbctWorkbenchTools: DicomMprTool[] =
+		typedCbctWorkbenchSeries?.mprReadiness?.tools?.length && cbctWorkbenchTools
 			? cbctWorkbenchTools
-			: ["window_level", "pan", "zoom", "external_open"]
-	) as DicomMprTool[];
+			: DEFAULT_CBCT_TOOLS;
 	const typedCbctMprBlockers =
 		typedCbctWorkbenchSeries?.mprReadiness?.blockers ?? [];
 	const typedCbctMprWarnings =
@@ -361,8 +420,7 @@ export function deriveHardwareSettings(params: HardwareDerivationsParams) {
 		(typedCbctWorkbenchSeries?.fileCount ?? 1) - 1,
 	);
 	const mprCenterSliceIndex = Math.floor(mprSliceMaxIndex / 2);
-	const typedCbctWorkbenchProjections =
-		cbctWorkbenchProjections as MprProjection[];
+	const typedCbctWorkbenchProjections: MprProjection[] = cbctWorkbenchProjections ?? [];
 	const mprSafeSliceIndex = clampMprSliceIndex(mprSliceIndex, mprSliceMaxIndex);
 	const updateDicomFirstFrameViewerState = (
 		updater: (state: DicomFirstFrameViewerState) => DicomFirstFrameViewerState,
@@ -377,7 +435,12 @@ export function deriveHardwareSettings(params: HardwareDerivationsParams) {
 		const value = Number(event.target.value);
 		updateDicomFirstFrameViewerState((state) => ({ ...state, [key]: value }));
 	};
-	const typedMprProjection = mprProjection as MprProjection;
+	const typedMprProjection: MprProjection = isStringUnionValue(
+		mprProjection,
+		MPR_PROJECTION_VALUES,
+	)
+		? mprProjection
+		: "axial";
 	const mprAxisDirectionLabel = formatMprAxisDirectionLabel({
 		canOpenMpr: mprControlsReady,
 		axisDeg: mprAxisDeg,

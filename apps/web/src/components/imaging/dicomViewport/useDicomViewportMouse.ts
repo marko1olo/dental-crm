@@ -68,24 +68,26 @@ export function useDicomViewportMouse({
 				setDraftAnglePoints((prev) => [...prev, pt]);
 				setDraftRulerCurrent(pt);
 			} else if (draftAnglePoints.length === 2) {
-				const p1 = draftAnglePoints[0]!;
-				const vertex = draftAnglePoints[1]!;
-				const p2 = pt;
-				const angleDeg = measureAngleDegrees(p1, vertex, p2);
-				if (onAddMeasurement) {
-					onAddMeasurement({
-						id: `angle-${Date.now()}`,
-						p1,
-						p2: vertex,
-						p3: p2,
-						lengthPx: 0,
-						lengthMm: 0,
-						angleDeg,
-						calibrationMmPerPixel: viewportState.calibrationMmPerPixel,
-						clinicalType: "angle",
-						labelRu: `${angleDeg}°`,
-						colorHex: "#f59e0b",
-					});
+				const p1 = draftAnglePoints[0];
+				const vertex = draftAnglePoints[1];
+				if (p1 && vertex) {
+					const p2 = pt;
+					const angleDeg = measureAngleDegrees(p1, vertex, p2);
+					if (onAddMeasurement) {
+						onAddMeasurement({
+							id: `angle-${Date.now()}`,
+							p1,
+							p2: vertex,
+							p3: p2,
+							lengthPx: 0,
+							lengthMm: 0,
+							angleDeg,
+							calibrationMmPerPixel: viewportState.calibrationMmPerPixel,
+							clinicalType: "angle",
+							labelRu: `${angleDeg}°`,
+							colorHex: "#f59e0b",
+						});
+					}
 				}
 				setDraftAnglePoints([]);
 				setDraftRulerCurrent(null);

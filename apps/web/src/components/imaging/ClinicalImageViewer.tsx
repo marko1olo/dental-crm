@@ -12,6 +12,11 @@ import { useClinicalImageInteractions } from "./clinicalImageViewer/useClinicalI
 export type { ClinicalImageViewerProps, ViewerRulerMeasurement };
 export { extractTransformParams };
 
+export interface ClinicalViewerContainerStyle extends CSSProperties {
+	"--clinical-viewer-filter": string;
+	"--clinical-viewer-transform": string;
+}
+
 export function ClinicalImageViewer({
 	imageUrl,
 	viewerStyle,
@@ -37,6 +42,8 @@ export function ClinicalImageViewer({
 		setImageLoadError(false);
 	}, [resolvedImageUrl]);
 
+	const viewerTransform = typeof viewerStyle?.transform === "string" ? viewerStyle.transform : undefined;
+
 	const {
 		activeMeasurements,
 		drawingRuler,
@@ -46,7 +53,7 @@ export function ClinicalImageViewer({
 	} = useClinicalImageInteractions({
 		containerRef,
 		imageRef,
-		transformStr: viewerStyle?.transform as string | undefined,
+		transformStr: viewerTransform,
 		isRulerActive,
 		isPanActive,
 		pan,
@@ -62,8 +69,14 @@ export function ClinicalImageViewer({
 		return <ClinicalEmptyDropzone imageLoadError={imageLoadError} containerRef={containerRef} />;
 	}
 
-	const viewerFilter = (viewerStyle?.filter as string) || "none";
+	const viewerFilter = typeof viewerStyle?.filter === "string" && viewerStyle.filter ? viewerStyle.filter : "none";
 	const cursorStyle = isRulerActive ? "crosshair" : isPanActive ? (isPanning ? "grabbing" : "grab") : "default";
+	const containerStyle: ClinicalViewerContainerStyle = {
+		backgroundColor: "#090d0c",
+		"--clinical-viewer-filter": viewerFilter,
+		"--clinical-viewer-transform": viewerTransform ?? "none",
+		cursor: cursorStyle,
+	};
 
 	return (
 		<div
@@ -74,12 +87,7 @@ export function ClinicalImageViewer({
 			tabIndex={0}
 			aria-label={isRulerActive ? "Измерение длины корневого канала" : isPanActive ? "Панорамирование снимка" : "Просмотрщик снимка"}
 			onMouseDown={handleMouseDown}
-			style={{
-				backgroundColor: "#090d0c",
-				"--clinical-viewer-filter": viewerFilter,
-				"--clinical-viewer-transform": (viewerStyle?.transform as string) ?? "none",
-				cursor: cursorStyle,
-			} as CSSProperties}
+			style={containerStyle}
 		>
 			{(toothCode || studyTitle) && (
 				<div className="clinical-darkroom-hud absolute top-2 left-2 z-20 pointer-events-none px-2.5 py-1 rounded-md bg-[#090d0c]/88 border border-[var(--primary)]/40 text-[#f1f5f9] text-xs font-semibold flex items-center gap-2 shadow-xs">
@@ -106,7 +114,7 @@ export function ClinicalImageViewer({
 				className="clinical-xray-img max-w-none transition-transform duration-75 select-none"
 				style={{
 					filter: viewerFilter,
-					transform: (viewerStyle?.transform as string) ?? "none",
+					transform: viewerTransform ?? "none",
 					transformOrigin: "center center",
 				}}
 				onError={() => setImageLoadError(true)}
@@ -115,7 +123,7 @@ export function ClinicalImageViewer({
 			<ClinicalRulerOverlay
 				activeMeasurements={activeMeasurements}
 				isRulerActive={isRulerActive}
-				transformStr={viewerStyle?.transform as string | undefined}
+				transformStr={viewerTransform}
 				drawingRuler={drawingRuler}
 				onDeleteMeasurement={deleteMeasurement}
 			/>

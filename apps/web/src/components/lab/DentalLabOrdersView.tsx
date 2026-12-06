@@ -11,6 +11,8 @@ import { LabAttachScanModal } from "./LabAttachScanModal";
 import { DentalLabReadyInClinicModal } from "./DentalLabReadyInClinicModal";
 import { LabActionPromptModal } from "./LabActionPromptModal";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
+import { unwrapApiEnvelope } from "../../lib/apiResponseHandler";
+import { readOptionalStringProp } from "../../utils/typeGuards";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { generateUuidV7 } from "@dental/shared";
 import { onClinicEvent } from "../../lib/clinicEventBus";
@@ -116,8 +118,9 @@ export function DentalLabOrdersView({
 						if (!res.ok) {
 							let errMessage = "Ошибка обновления дат примерки";
 							try {
-								const err = (await res.json()) as { message?: string } | null;
-								if (err?.message) errMessage = err.message;
+								const rawErr: unknown = await res.json();
+								const msg = readOptionalStringProp(unwrapApiEnvelope(rawErr), "message") ?? readOptionalStringProp(rawErr, "message");
+								if (msg) errMessage = msg;
 							} catch (parseErr) {
 								clientLogger.warn("[DentalLabOrdersView] Failed to parse status update error", parseErr, {
 									module: "Lab",

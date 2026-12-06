@@ -5,6 +5,7 @@
  */
 
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
+import { z } from "zod";
 import { generateUuidV7, rublesToKopecks, kopecksToRubles, formatDateKeyInTimeZone, shiftCalendarDay, todayDateKeyInTimeZone } from "@dental/shared";
 import {
 	CANONICAL_LAB_STAGES,
@@ -16,6 +17,8 @@ import {
 import type { ReadyInClinicLabOrder } from "../DentalLabReadyInClinicModal";
 import { emitClinicEvent, onClinicEvent } from "../../../lib/clinicEventBus";
 import type { ProstheticWarrantyPassport } from "../../orthopedics/OrthopedicPassportA4Modal";
+import { unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
+import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
 import { useUiSurfaceStore } from "../../../store/uiSurfaceStore";
@@ -57,8 +60,93 @@ export interface UseDentalLabStudioParams {
 	readonly currentToothNumber?: string | number | undefined;
 }
 
-function isPlainObject(v: unknown): v is { [key: string]: unknown } {
-	return typeof v === "object" && v !== null && !Array.isArray(v);
+const prostheticWarrantyPassportPayloadSchema = z.object({
+	orderNumber: z.string().min(1),
+	batchCode: z.string().min(1),
+	patientFullName: z.string().min(1),
+	clinicName: z.string().min(1),
+	doctorFullName: z.string().min(1),
+	technicianLabName: z.string().min(1),
+	toothFdi: z.string().min(1),
+	restorationType: z.string().min(1),
+	frameworkMaterial: z.string().min(1),
+	shade: z.string().min(1),
+	shadeStump: z.string().nullable().optional(),
+	cementationProtocol: z.string().min(1),
+	warrantyYears: z.number(),
+	warrantyMonths: z.number().optional(),
+	fixationDate: z.string(),
+	expirationDate: z.string(),
+	gostStandard: z.string().optional().default("ГОСТ Р 51087-97 / Стандарты СтАР"),
+	sanpinDisinfectionMark: z.string().optional().default("СанПиН 3.3686-21: Дезинфекция оттисков и протезов выполнена"),
+	isDraft: z.boolean().optional(),
+	draftNotice: z.string().optional(),
+	certificateNumber: z.string().optional(),
+	integritySha256: z.string().optional(),
+});
+
+interface LabDoctorRef {
+	readonly id?: string | undefined;
+	readonly fullName?: string | undefined;
+	readonly name?: string | undefined;
+}
+
+interface LabPatientRef {
+	readonly id: string;
+	readonly fullName: string;
+	readonly phone?: string | undefined;
+}
+
+function toLabDoctorRef(raw: unknown): LabDoctorRef | null {
+	if (!isPlainRecord(raw)) return null;
+	return {
+		id: readOptionalStringProp(raw, "id"),
+		fullName: readOptionalStringProp(raw, "fullName"),
+		name: readOptionalStringProp(raw, "name"),
+	};
+}
+
+function toLabPatientRef(raw: unknown): LabPatientRef | null {
+	if (!isPlainRecord(raw)) return null;
+	const id = readOptionalStringProp(raw, "id");
+	if (!id) return null;
+	const fullName =
+		readOptionalStringProp(raw, "fullName") ||
+		readOptionalStringProp(raw, "name") ||
+		`${readOptionalStringProp(raw, "lastName") || ""} ${readOptionalStringProp(raw, "firstName") || ""}`.trim();
+	const phone = readOptionalStringProp(raw, "phone");
+	return { id, fullName, phone };
+}
+
+function readOrderString(order: unknown, ...keys: string[]): string | undefined {
+	if (!isPlainRecord(order)) return undefined;
+	for (const key of keys) {
+		const value = order[key];
+		if (typeof value === "string" && value.trim()) return value.trim();
+	}
+	return undefined;
+}
+
+function readOrderNumber(order: unknown, ...keys: string[]): number | undefined {
+	if (!isPlainRecord(order)) return undefined;
+	for (const key of keys) {
+		const value = order[key];
+		if (typeof value === "number" && Number.isFinite(value)) return value;
+	}
+	return undefined;
+}
+
+function readOrderBoolean(order: unknown, ...keys: string[]): boolean {
+	if (!isPlainRecord(order)) return false;
+	for (const key of keys) {
+		if (Boolean(order[key])) return true;
+	}
+	return false;
+}
+
+function readOrderStage(order: unknown): DentalLabStage | undefined {
+	if (!isPlainRecord(order) || typeof order.stage !== "string") return undefined;
+	return CANONICAL_LAB_STAGES.find((stageItem) => stageItem.id === order.stage)?.id;
 }
 
 export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
@@ -77,21 +165,28 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 
 	const currentAuthDoctor = useMemo(() => {
 		const rawDoc = dashboard && "activeDoctor" in dashboard
-			? (dashboard.activeDoctor as { id?: string; fullName?: string; name?: string } | null | undefined)
-			: undefined;
+			? toLabDoctorRef(dashboard.activeDoctor)
+			: null;
 		if (rawDoc?.id) return rawDoc;
 		const docsList = dashboard && "doctors" in dashboard && Array.isArray(dashboard.doctors)
-			? (dashboard.doctors as Array<{ id?: string; fullName?: string; name?: string }>)
-			: undefined;
-		return (Array.isArray(docsList) && docsList.length > 0 && docsList[0]?.id) ? docsList[0] : null;
+			? dashboard.doctors.map(toLabDoctorRef).filter((doc): doc is LabDoctorRef => doc !== null)
+			: [];
+		return docsList.length > 0 && docsList[0]?.id ? docsList[0] : null;
 	}, [dashboard]);
 
+	const dashboardPatientRefs = useMemo(() => {
+		if (!dashboard?.patients || !Array.isArray(dashboard.patients)) return [];
+		return dashboard.patients.map(toLabPatientRef).filter((p): p is LabPatientRef => p !== null);
+	}, [dashboard?.patients]);
+
 	const effectivePatientId = patientId || storeActivePatientId || storeSelectedPatientId || undefined;
-	const activePatient = useMemo(() => (!effectivePatientId || !dashboard?.patients) ? null :
-		(dashboard.patients as Array<{ id: string; fullName?: string; name?: string }>).find((p) => p.id === effectivePatientId) || null, [effectivePatientId, dashboard]);
-	const effectivePatientName = targetOrder?.patientName || patientName || activePatient?.fullName || activePatient?.name || (isDemoShowcaseMode() ? "Ковалев Дмитрий Сергеевич" : "");
-	const effectiveDoctorName = (targetOrder as DentalLabOrderData)?.doctorName || doctorName || currentAuthDoctor?.fullName || currentAuthDoctor?.name || storeActiveDoctorName || (isDemoShowcaseMode() ? "Д-р Смирнова Е. В. (Ортопед)" : "");
-	const effectiveDoctorId = (targetOrder as DentalLabOrderData)?.doctorId || doctorId || currentAuthDoctor?.id || undefined;
+	const activePatient = useMemo(
+		() => (!effectivePatientId ? null : dashboardPatientRefs.find((p) => p.id === effectivePatientId) || null),
+		[effectivePatientId, dashboardPatientRefs],
+	);
+	const effectivePatientName = targetOrder?.patientName || patientName || activePatient?.fullName || (isDemoShowcaseMode() ? "Ковалев Дмитрий Сергеевич" : "");
+	const effectiveDoctorName = readOrderString(targetOrder, "doctorName") || doctorName || currentAuthDoctor?.fullName || currentAuthDoctor?.name || storeActiveDoctorName || (isDemoShowcaseMode() ? "Д-р Смирнова Е. В. (Ортопед)" : "");
+	const effectiveDoctorId = readOrderString(targetOrder, "doctorId") || doctorId || currentAuthDoctor?.id || undefined;
 	const clinicTimezone = dashboard?.clinicSettings?.profile?.timezone;
 
 	const [patientInput, setPatientInput] = useState<string>(() => targetOrder?.patientName || effectivePatientName);
@@ -102,7 +197,7 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 		const contextChanged = lastPatientContextRef.current !== nextContextKey;
 		if (contextChanged) lastPatientContextRef.current = nextContextKey;
 		if (targetOrder) {
-			const ordPatName = targetOrder.patientName || (targetOrder as DentalLabOrderData).patient_name;
+			const ordPatName = targetOrder.patientName || readOrderString(targetOrder, "patient_name");
 			if (typeof ordPatName === "string" && ordPatName.trim()) {
 				setPatientInput(ordPatName.trim());
 				return;
@@ -112,10 +207,10 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 		else if (effectivePatientName && !patientInput) setPatientInput(effectivePatientName);
 	}, [targetOrder, effectivePatientId, effectivePatientName, patientInput]);
 
-	const availablePatients = useMemo(() => (!dashboard?.patients || !Array.isArray(dashboard.patients)) ? [] :
-		(dashboard.patients as Array<{ id: string; fullName?: string; name?: string; lastName?: string; firstName?: string }>)
-			.map((p) => ({ id: p.id, fullName: p.fullName || p.name || `${p.lastName || ""} ${p.firstName || ""}`.trim() }))
-			.filter((p) => Boolean(p.fullName)), [dashboard?.patients]);
+	const availablePatients = useMemo(
+		() => dashboardPatientRefs.filter((p) => Boolean(p.fullName)),
+		[dashboardPatientRefs],
+	);
 
 	const matchedPatient = useMemo(() => !patientInput ? null : availablePatients.find((p) => p.fullName.toLowerCase() === patientInput.trim().toLowerCase()) || null, [patientInput, availablePatients]);
 	const currentPatientName = patientInput.trim() || effectivePatientName || (isDemoShowcaseMode() ? "Ковалев Дмитрий Сергеевич" : "Пациент");
@@ -213,16 +308,18 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 	}, [allLaboratories, selectedLab]);
 
 	const [isUrgent, setIsUrgent] = useState(() => Boolean(targetOrder?.isUrgent));
-	const [isWarrantyRework, setIsWarrantyRework] = useState(() => Boolean(targetOrder?.isWarrantyRework || targetOrder?.isWarranty || (targetOrder as DentalLabOrderData)?.isWarrantyRemake));
+	const [isWarrantyRework, setIsWarrantyRework] = useState(() => readOrderBoolean(targetOrder, "isWarrantyRework", "isWarranty", "isWarrantyRemake"));
 	const [isPassportModalOpen, setIsPassportModalOpen] = useState(false);
 	const [livePassport, setLivePassport] = useState<ProstheticWarrantyPassport | null>(null);
 
+	const targetOrderStatus = readOrderString(targetOrder, "status");
+	const targetOrderStage = readOrderStage(targetOrder);
 	const isInstalled = Boolean(
 		targetOrder && (
-			(targetOrder as DentalLabOrderData).status === "installed" ||
-			(targetOrder as DentalLabOrderData).status === "completed" ||
-			(targetOrder as DentalLabOrderData).isLockedInstalled ||
-			(targetOrder as DentalLabOrderEntry).stage === "seated"
+			targetOrderStatus === "installed" ||
+			targetOrderStatus === "completed" ||
+			readOrderBoolean(targetOrder, "isLockedInstalled") ||
+			targetOrderStage === "seated"
 		),
 	);
 
@@ -234,9 +331,12 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 				{ headers: denteClinicalReadHeaders() },
 			);
 			if (res.ok) {
-				const raw = (await res.json()) as { data?: { passport?: ProstheticWarrantyPassport }; passport?: ProstheticWarrantyPassport };
-				const passport = raw?.data?.passport ?? raw?.passport;
-				if (passport) setLivePassport(passport);
+				const rawJson: unknown = await res.json();
+				const unwrapped = unwrapApiEnvelope(rawJson);
+				const container = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(rawJson) ? rawJson : null;
+				const candidate = container && "passport" in container ? container.passport : container;
+				const parsed = prostheticWarrantyPassportPayloadSchema.safeParse(candidate);
+				if (parsed.success) setLivePassport(parsed.data);
 			} else {
 				clientLogger.warn("[DentalLabStudioModal] Сервер вернул ошибку при загрузке гарантийного паспорта", { status: res.status }, { module: "DentalLab" });
 			}
@@ -276,7 +376,7 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 		const n = resolveOrderNotes(targetOrder);
 		if (n != null) setNotes(n);
 		if (typeof targetOrder.isUrgent === "boolean") setIsUrgent(targetOrder.isUrgent);
-		setIsWarrantyRework(Boolean(targetOrder.isWarrantyRework || targetOrder.isWarranty || (targetOrder as DentalLabOrderData)?.isWarrantyRemake));
+		setIsWarrantyRework(readOrderBoolean(targetOrder, "isWarrantyRework", "isWarranty", "isWarrantyRemake"));
 	}, [targetOrder]);
 
 	useEffect(() => {
@@ -319,11 +419,11 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 			teeth: parseOrderTeeth(targetOrder),
 			materialId: resolveOrderMaterialId(targetOrder) || selectedMaterialId,
 			shadeCode: resolveOrderShade(targetOrder) || selectedShade,
-			stage: (targetOrder as DentalLabOrderEntry).stage || mapDbStatusToStage((targetOrder as DentalLabOrderData).status),
-			labCostKopecks: Number((targetOrder as DentalLabOrderEntry).labCostKopecks || (targetOrder as DentalLabOrderData).costKopecks || totalLabCostKopecks),
-			patientPriceKopecks: Number((targetOrder as DentalLabOrderEntry).patientPriceKopecks || (targetOrder as DentalLabOrderData).patientPriceKopecks || totalPatientPriceKopecks),
+			stage: readOrderStage(targetOrder) || mapDbStatusToStage(readOrderString(targetOrder, "status")),
+			labCostKopecks: Number(readOrderNumber(targetOrder, "labCostKopecks", "costKopecks") ?? totalLabCostKopecks),
+			patientPriceKopecks: Number(readOrderNumber(targetOrder, "patientPriceKopecks") ?? totalPatientPriceKopecks),
 			laboratoryName: resolveOrderLab(targetOrder) || selectedLab,
-			createdAt: String((targetOrder as DentalLabOrderEntry).createdAt || new Date().toISOString()),
+			createdAt: String(readOrderString(targetOrder, "createdAt") || new Date().toISOString()),
 			dueDate: resolveOrderDueDate(targetOrder) || calculatedDueDate,
 			notes: resolveOrderNotes(targetOrder) || undefined,
 			isUrgent: Boolean(targetOrder.isUrgent),
@@ -348,7 +448,7 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 				const payload = data?.data ?? data;
 				const list: unknown[] = Array.isArray(payload) ? payload : (Array.isArray(data?.orders) ? data.orders : []);
 				if (list.length > 0 && !isCancelled) {
-					const items = list.filter(isPlainObject);
+					const items = list.filter(isPlainRecord);
 					setOrders(items.map((item, idx) => {
 						const itemMaterialId = String(item.materialId || item.workTypeId || "zirconia_multilayer");
 						const rawTeeth = Array.isArray(item.teethFdi) ? item.teethFdi : item.toothFdi ? [item.toothFdi] : [];
@@ -430,17 +530,15 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 		const isEditMode = Boolean(targetOrder?.id);
 		const effectiveOrderNumber = isEditMode && targetOrder?.orderNumber ? String(targetOrder.orderNumber) : `ЗТЛ-${100 + orders.length + 1}`;
 		const effectiveEntryId = isEditMode && targetOrder?.id ? String(targetOrder.id) : generateUuidV7();
-		const effectiveCreatedAt = isEditMode && (targetOrder as DentalLabOrderEntry)?.createdAt
-			? String((targetOrder as DentalLabOrderEntry).createdAt)
+		const effectiveCreatedAt = isEditMode && readOrderString(targetOrder, "createdAt")
+			? String(readOrderString(targetOrder, "createdAt"))
 			: new Date().toISOString();
-		const effectiveStage: DentalLabStage = isEditMode && (targetOrder as DentalLabOrderEntry)?.stage
-			? (targetOrder as DentalLabOrderEntry).stage
-			: "scan_sent";
+		const effectiveStage: DentalLabStage = isEditMode ? (readOrderStage(targetOrder) ?? "scan_sent") : "scan_sent";
 
 		const newEntry: DentalLabOrderEntry = {
 			id: effectiveEntryId, orderNumber: effectiveOrderNumber, patientName: currentPatientName,
 			doctorName: effectiveDoctorName, doctorId: effectiveDoctorId,
-			patientPhone: activePatient ? (activePatient as { phone?: string })?.phone : undefined,
+			patientPhone: activePatient?.phone,
 			teeth: teethToSave, materialId: selectedMaterialId, shadeCode: selectedShade, stage: effectiveStage,
 			labCostKopecks: totalLabCostKopecks, patientPriceKopecks: totalPatientPriceKopecks,
 			laboratoryName: selectedLab, createdAt: effectiveCreatedAt, dueDate: effectiveDueDate,
@@ -457,7 +555,7 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 				labCostKopecks: totalLabCostKopecks, patientPriceKopecks: totalPatientPriceKopecks,
 				isWarranty: isWarrantyRework, isWarrantyRework,
 				...(combinedClinicalNotes ? { clinicalNotes: combinedClinicalNotes } : {}),
-				status: isEditMode ? ((targetOrder as DentalLabOrderData)?.status || "sent") : "sent",
+				status: isEditMode ? (readOrderString(targetOrder, "status") || "sent") : "sent",
 			};
 			const payload = isEditMode ? commonPayload : {
 				...commonPayload,
@@ -473,13 +571,23 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 				body: JSON.stringify(payload),
 			});
 			if (res.ok) {
-				interface LabOrderSaveResponse { data?: { id?: string; [key: string]: unknown }; order?: { id?: string }; id?: string; [key: string]: unknown; }
-				let responseData: LabOrderSaveResponse | null = null;
-				try { responseData = (await res.json()) as LabOrderSaveResponse; } catch (parseErr) {
+				let rawResponse: unknown = null;
+				try { rawResponse = await res.json(); } catch (parseErr) {
 					clientLogger.warn("[DentalLabStudioModal] Не удалось разобрать JSON ответа сохранения наряда", parseErr, { module: "DentalLab" });
 				}
-				const resPayload = responseData?.data ?? responseData;
-				const realId = resPayload?.id || responseData?.order?.id || responseData?.id;
+				const unwrapped = unwrapApiEnvelope(rawResponse);
+				const resPayload = isPlainRecord(unwrapped)
+					? unwrapped
+					: isPlainRecord(rawResponse)
+						? rawResponse
+						: null;
+				const orderRecord = isPlainRecord(rawResponse) && isPlainRecord(rawResponse.order)
+					? rawResponse.order
+					: null;
+				const realId =
+					(resPayload ? readOptionalStringProp(resPayload, "id") : undefined) ??
+					(orderRecord ? readOptionalStringProp(orderRecord, "id") : undefined) ??
+					(isPlainRecord(rawResponse) ? readOptionalStringProp(rawResponse, "id") : undefined);
 				const effectiveSavedId = String(realId || newEntry.id);
 				const confirmedEntry: DentalLabOrderEntry = { ...newEntry, id: effectiveSavedId };
 				setOrders((prev) =>
@@ -504,16 +612,24 @@ export function useDentalLabStudioState(params: UseDentalLabStudioParams) {
 				onOrderSaved?.(confirmedEntry);
 				onSaveOrder?.(confirmedEntry);
 				if (typeof window !== "undefined") {
-					const eventDetail = { ...(resPayload && typeof resPayload === "object" ? resPayload : {}), id: effectiveSavedId };
+					const eventDetail = { ...(resPayload ?? {}), id: effectiveSavedId };
 					window.dispatchEvent(new CustomEvent(isEditMode ? "dente:lab:order-status-changed" : "dente:lab:order-created", { detail: eventDetail }));
 				}
 				showTimedFeedback(`Заказ-наряд ${confirmedEntry.orderNumber} успешно ${isEditMode ? "обновлен" : "создан"} и сохранен в базе данных`, 3500);
 			} else {
-				let errBody: { message?: string; error?: string } = {};
-				try { errBody = (await res.json()) as { message?: string; error?: string }; } catch (parseErr) {
+				let parsedErrMsg: string | undefined;
+				try {
+					const rawErr: unknown = await res.json();
+					const unwrappedErr = unwrapApiEnvelope(rawErr);
+					parsedErrMsg =
+						readOptionalStringProp(unwrappedErr, "message") ??
+						readOptionalStringProp(unwrappedErr, "error") ??
+						readOptionalStringProp(rawErr, "message") ??
+						readOptionalStringProp(rawErr, "error");
+				} catch (parseErr) {
 					clientLogger.warn("[DentalLabStudioModal] Не удалось разобрать JSON ошибки сохранения наряда", { status: res.status, error: parseErr }, { module: "DentalLab" });
 				}
-				const errMsg = errBody?.message || errBody?.error || `Ошибка ${isEditMode ? "обновления" : "создания"} наряда ${newEntry.orderNumber} на сервере (HTTP ${res.status})`;
+				const errMsg = parsedErrMsg || `Ошибка ${isEditMode ? "обновления" : "создания"} наряда ${newEntry.orderNumber} на сервере (HTTP ${res.status})`;
 				showTimedFeedback(errMsg, 3500);
 				showToast(errMsg, "error");
 			}

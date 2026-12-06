@@ -4,11 +4,15 @@ import { createPortal } from "react-dom";
 import { DenteButton } from "../ui/index.js";
 import { DentalLabPriceMatrixHeader } from "./priceMatrixModules/DentalLabPriceMatrixHeader";
 import { denteClinicalReadHeaders } from "../../lib/denteRequestHeaders";
+import { unwrapApiEnvelope } from "../../lib/apiResponseHandler";
+import { isPlainRecord, isStringUnionValue, readOptionalStringProp } from "../../utils/typeGuards";
 import { clientLogger } from "../../services/logging/clientLogger";
 import {
 	CANONICAL_LAB_PRICE_MATRIX,
 	type LabPriceMatrixItem,
 } from "./priceMatrixModules/labPriceMatrixData";
+
+const LAB_PRICE_CATEGORIES = ["crowns", "aesthetics", "removable", "aligners", "implants"] as const;
 
 export { CANONICAL_LAB_PRICE_MATRIX, type LabPriceMatrixItem };
 
@@ -34,24 +38,27 @@ export function DentalLabPriceMatrixModal({
 			try {
 				const res = await fetch("/api/clinical/dental-lab/presets", { headers: denteClinicalReadHeaders() });
 				if (!res.ok) return;
-				const data = (await res.json()) as { items?: LabPriceMatrixItem[]; presets?: Array<Record<string, unknown>> };
-				const rawItems = Array.isArray(data?.items)
-					? data.items
-					: Array.isArray(data?.presets)
-						? data.presets
+				const rawPayload: unknown = await res.json();
+				const unwrapped = unwrapApiEnvelope(rawPayload);
+				const dataRec = isPlainRecord(unwrapped) ? unwrapped : isPlainRecord(rawPayload) ? rawPayload : null;
+				const rawItems = Array.isArray(dataRec?.items)
+					? dataRec.items
+					: Array.isArray(dataRec?.presets)
+						? dataRec.presets
 						: null;
 				if (rawItems && rawItems.length > 0 && !isCancelled) {
-					const items: LabPriceMatrixItem[] = rawItems.map((p, idx) => {
-						const cat = typeof p.category === "string" && ["crowns", "aesthetics", "removable", "aligners", "implants"].includes(p.category)
-							? (p.category as LabPriceMatrixItem["category"])
+					const items: LabPriceMatrixItem[] = rawItems.filter(isPlainRecord).map((p, idx) => {
+						const cat = isStringUnionValue(p.category, LAB_PRICE_CATEGORIES)
+							? p.category
 							: "crowns";
+						const nameRu = readOptionalStringProp(p, "nameRu") || "Ортопедическая конструкция";
 						return {
-							id: String(p.id || `preset_${idx}`),
+							id: readOptionalStringProp(p, "id") || `preset_${idx}`,
 							category: cat,
-							categoryTitleRu: String(p.categoryTitleRu || "Коронки и конструкции"),
-							nameRu: String(p.nameRu || "Ортопедическая конструкция"),
-							shortTitle: String(p.shortTitle || p.nameRu || "Конструкция"),
-							material: String(p.material || "Материал"),
+							categoryTitleRu: readOptionalStringProp(p, "categoryTitleRu") || "Коронки и конструкции",
+							nameRu,
+							shortTitle: readOptionalStringProp(p, "shortTitle") || nameRu || "Конструкция",
+							material: readOptionalStringProp(p, "material") || "Материал",
 							turnaroundBusinessDays: Number(p.turnaroundBusinessDays || 5),
 							suggestedCostRub: Number(p.suggestedCostRub || 0),
 							suggestedPriceRub: Number(p.suggestedPriceRub || 0),

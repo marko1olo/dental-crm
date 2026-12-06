@@ -15,10 +15,37 @@ import { logger } from "../../../utils/logger.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
 import { denteClinicalMutationHeaders as getDenteMutationHeaders, denteClinicalReadHeaders as getDenteReadHeaders } from "../../../lib/denteRequestHeaders.js";
 
+import { isPlainRecord } from "../../../utils/typeGuards.js";
+
 type AuthWithClinicalHeaders = {
 	denteClinicalReadHeaders?: ((extra?: Record<string, string>) => Record<string, string>) | undefined;
 	denteClinicalMutationHeaders?: ((extra?: Record<string, string>) => Record<string, string>) | undefined;
 };
+
+function toStringRecord(value: unknown): Record<string, string> {
+	if (!isPlainRecord(value)) return {};
+	const out: Record<string, string> = {};
+	for (const [k, v] of Object.entries(value)) {
+		if (typeof v === "string") out[k] = v;
+	}
+	return out;
+}
+
+function extractAuthWithClinicalHeaders(auth: unknown): AuthWithClinicalHeaders | undefined {
+	if (!isPlainRecord(auth)) return undefined;
+	const readFn = auth.denteClinicalReadHeaders;
+	const mutFn = auth.denteClinicalMutationHeaders;
+	const result: AuthWithClinicalHeaders = {};
+	if (typeof readFn === "function") {
+		result.denteClinicalReadHeaders = (extra?: Record<string, string>) =>
+			toStringRecord(Reflect.apply(readFn, auth, [extra ?? {}]));
+	}
+	if (typeof mutFn === "function") {
+		result.denteClinicalMutationHeaders = (extra?: Record<string, string>) =>
+			toStringRecord(Reflect.apply(mutFn, auth, [extra ?? {}]));
+	}
+	return result;
+}
 
 export function useDicomViewerModalController(props: DicomViewerModalProps) {
 	const { isOpen, onClose, imageSrc, title, toothFdiCode, patientName, patientId, studyId, studyDate, initialViewMode = "2d", onInsertToProtocol } = props;
@@ -40,8 +67,8 @@ export function useDicomViewerModalController(props: DicomViewerModalProps) {
 
 	const selectedPatientId = usePatientStore((s) => s.selectedPatientId);
 	const appLogic = useOptionalAppLogicContext();
-	const authRef = useRef<AuthWithClinicalHeaders | undefined>(appLogic?.auth as AuthWithClinicalHeaders | undefined);
-	authRef.current = appLogic?.auth as AuthWithClinicalHeaders | undefined;
+	const authRef = useRef<AuthWithClinicalHeaders | undefined>(extractAuthWithClinicalHeaders(appLogic?.auth));
+	authRef.current = extractAuthWithClinicalHeaders(appLogic?.auth);
 
 	const denteClinicalReadHeaders = useCallback((extra?: Record<string, string>) => (authRef.current?.denteClinicalReadHeaders ? authRef.current.denteClinicalReadHeaders(extra ?? {}) : getDenteReadHeaders(extra ?? {})), []);
 	const denteClinicalMutationHeaders = useCallback((extra?: Record<string, string>) => (authRef.current?.denteClinicalMutationHeaders ? authRef.current.denteClinicalMutationHeaders(extra ?? {}) : getDenteMutationHeaders(extra ?? {})), []);
@@ -113,8 +140,12 @@ export function useDicomViewerModalController(props: DicomViewerModalProps) {
 	const processFile = useCallback((file: File) => {
 		const reader = new FileReader();
 		reader.onload = async () => {
-			setCurrentImageSrc(reader.result as string);
-			const dataUrl = reader.result as string;
+			if (typeof reader.result !== "string") {
+				showToast(`Не удалось прочитать файл «${file.name}»`, "error");
+				return;
+			}
+			const dataUrl = reader.result;
+			setCurrentImageSrc(dataUrl);
 			ai.resetAiState();
 			setMeasurements([]);
 			setViewportState(DEFAULT_DICOM_VIEWPORT_STATE);

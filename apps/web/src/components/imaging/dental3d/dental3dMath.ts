@@ -322,6 +322,7 @@ export function extractDentalScansFromZip(
 			layer = "scanbody";
 		}
 
+		if (!(fileBytes instanceof Uint8Array)) continue;
 		const bytes = fileBytes;
 		const copyBuffer = new ArrayBuffer(bytes.byteLength);
 		new Uint8Array(copyBuffer).set(bytes);

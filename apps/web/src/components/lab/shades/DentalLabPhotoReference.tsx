@@ -40,7 +40,7 @@ export function DentalLabPhotoReference({
 			{shadePhotoUrl ? (
 				<div className="flex items-center gap-3 p-2 rounded-lg bg-[var(--paper)] border border-[var(--line)] text-[var(--ink)]">
 					<div className="w-14 h-14 rounded-md overflow-hidden border border-[var(--line)] bg-[var(--paper-soft)] shrink-0 flex items-center justify-center relative">
-						<img src={shadePhotoUrl} alt="Эталон VITA" className="w-full h-full object-cover z-10" onError={(e) => { (e.currentTarget as HTMLElement).style.display = "none"; }} />
+						<img src={shadePhotoUrl} alt="Эталон VITA" className="w-full h-full object-cover z-10" onError={(e) => { e.currentTarget.style.display = "none"; }} />
 						<ToothShadeGuide size={22} className="text-[var(--primary)]/60 absolute pointer-events-none" />
 					</div>
 					<div className="flex-1 min-w-0">

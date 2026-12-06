@@ -42,7 +42,8 @@ export class Dental3dCaliperController {
 		this.caliperA = null;
 		this.caliperB = null;
 		while (this.caliperGroup.children.length > 0) {
-			const child = this.caliperGroup.children[0]!;
+			const child = this.caliperGroup.children[0];
+			if (!child) break;
 			this.caliperGroup.remove(child);
 			disposeThreeMesh(child);
 		}
@@ -66,8 +67,8 @@ export class Dental3dCaliperController {
 		this.raycaster.setFromCamera(this.pointer, camera);
 		const intersects = this.raycaster.intersectObjects(targetGroup.children, true);
 
-		if (intersects.length > 0) {
-			const hit = intersects[0]!;
+		const hit = intersects[0];
+		if (hit) {
 			const hitPoint = hit.point.clone();
 
 			if (!this.caliperA) {

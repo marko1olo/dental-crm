@@ -3,9 +3,21 @@
  * Mandate 8b/8c: <= 250 строк, 4 MB чанки, concurrency = 1 для HDD, нулевое чтение всего файла в RAM (только file.slice).
  */
 
+import { unwrapApiEnvelope } from "../../../lib/apiResponseHandler.js";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders.js";
 import { clientLogger } from "../../../services/logging/clientLogger.js";
+import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards.js";
 import type { ImagingStudy } from "../types.js";
+
+function toImagingStudy(value: unknown): ImagingStudy | undefined {
+	if (!isPlainRecord(value)) return undefined;
+	const id = readOptionalStringProp(value, "id");
+	const kind = readOptionalStringProp(value, "kind");
+	const title = readOptionalStringProp(value, "title");
+	const capturedAt = readOptionalStringProp(value, "capturedAt");
+	if (!id || !kind || !title || !capturedAt) return undefined;
+	return { ...value, id, kind, title, capturedAt };
+}
 
 export const DEFAULT_CHUNK_SIZE_BYTES = 4 * 1024 * 1024;
 const HDD_YIELD_THROTTLE_MS = 25;
@@ -185,17 +197,17 @@ async function sleepMs(ms: number): Promise<void> {
 }
 
 async function readChunkedImagingError(res: Response, fallback: string, stage: string): Promise<string> {
-	let rawErr: { data?: { message?: string }; message?: string } | null = null;
+	let rawErr: unknown = null;
 	try {
-		rawErr = (await res.json()) as { data?: { message?: string }; message?: string } | null;
+		rawErr = await res.json();
 	} catch (parseErr) {
 		clientLogger.warn(`[chunkedImagingUpload] ${stage} error JSON parse failed`, {
 			status: res.status,
 			error: String(parseErr),
 		});
 	}
-	const errJson = rawErr?.data ?? rawErr;
-	return errJson?.message || fallback;
+	const unwrapped = unwrapApiEnvelope(rawErr);
+	return readOptionalStringProp(unwrapped, "message") ?? readOptionalStringProp(rawErr, "message") ?? fallback;
 }
 
 export async function uploadImagingScanChunked(params: ChunkedUploadParams): Promise<ChunkedUploadResult> {
@@ -236,10 +248,21 @@ export async function uploadImagingScanChunked(params: ChunkedUploadParams): Pro
 		return { success: false, error };
 	}
 
-	const rawInit = (await initRes.json()) as { data?: { uploadId: string; uploadedChunks?: number[] }; uploadId?: string; uploadedChunks?: number[] };
-	const initData = (rawInit?.data ?? rawInit) as { uploadId: string; uploadedChunks?: number[] };
-	const uploadId = initData.uploadId;
-	const completedSet = new Set<number>(initData.uploadedChunks || []);
+	const rawInit: unknown = await initRes.json();
+	const initUnwrapped = unwrapApiEnvelope(rawInit);
+	const initData = isPlainRecord(initUnwrapped)
+		? initUnwrapped
+		: isPlainRecord(rawInit)
+			? rawInit
+			: null;
+	const uploadId = initData ? readOptionalStringProp(initData, "uploadId") : undefined;
+	if (!uploadId) {
+		return { success: false, error: "Сервер не вернул идентификатор чанковой загрузки" };
+	}
+	const uploadedChunks = Array.isArray(initData?.uploadedChunks)
+		? initData.uploadedChunks.filter((idx): idx is number => typeof idx === "number")
+		: [];
+	const completedSet = new Set<number>(uploadedChunks);
 	const pendingIndices: number[] = [];
 	for (let i = 0; i < totalChunks; i++) {
 		if (!completedSet.has(i)) pendingIndices.push(i);
@@ -316,8 +339,13 @@ export async function uploadImagingScanChunked(params: ChunkedUploadParams): Pro
 		return { success: false, error };
 	}
 
-	const rawComplete = (await completeRes.json()) as { data?: { study?: ImagingStudy }; study?: ImagingStudy };
-	const completeData = rawComplete?.data ?? rawComplete;
+	const rawComplete: unknown = await completeRes.json();
+	const completeUnwrapped = unwrapApiEnvelope(rawComplete);
+	const completeObj = isPlainRecord(completeUnwrapped)
+		? completeUnwrapped
+		: isPlainRecord(rawComplete)
+			? rawComplete
+			: null;
 	params.onProgress?.(100);
-	return { success: true, study: completeData.study };
+	return { success: true, study: toImagingStudy(completeObj?.study) };
 }

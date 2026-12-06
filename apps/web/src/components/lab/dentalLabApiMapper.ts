@@ -6,6 +6,7 @@ import { rublesToKopecks, kopecksToRubles } from "@dental/shared";
 import type { DentalLabWorkflowOrder, LabWorkflowStatus, OrthopedicWorkTypeId } from "./dentalLabWorkflowEngine";
 import { checkLabDeadlineAndAlert } from "./dentalLabWorkflowEngine";
 import type { DentalLabOrderData } from "./labMath";
+import { isPlainRecord } from "../../utils/typeGuards";
 
 export interface RawDentalLabOrderApiRecord {
 	readonly id?: string | null | undefined;
@@ -192,12 +193,11 @@ function normalizeStageHistory(
 		];
 	}
 	return history.map((item) => {
-		if (item && typeof item === "object") {
-			const rec = item as Record<string, unknown>;
-			const rawStage = typeof rec.stage === "string" ? rec.stage : undefined;
-			const timestampIso = typeof rec.timestampIso === "string" ? rec.timestampIso : typeof rec.timestamp === "string" ? rec.timestamp : createdAtIso;
-			const authorName = typeof rec.authorName === "string" ? rec.authorName : doctorName;
-			const note = typeof rec.note === "string" ? rec.note : undefined;
+		if (isPlainRecord(item)) {
+			const rawStage = typeof item.stage === "string" ? item.stage : undefined;
+			const timestampIso = typeof item.timestampIso === "string" ? item.timestampIso : typeof item.timestamp === "string" ? item.timestamp : createdAtIso;
+			const authorName = typeof item.authorName === "string" ? item.authorName : doctorName;
+			const note = typeof item.note === "string" ? item.note : undefined;
 			return {
 				stage: normalizeLabWorkflowStatus(rawStage),
 				timestampIso,

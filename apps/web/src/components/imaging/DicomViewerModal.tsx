@@ -11,7 +11,7 @@ import type { RadiologyFilmstripItem } from "../radiology/RadiologyFilmstripDock
 import { isDemoPatientId, isDemoShowcaseMode } from "../../lib/demoMode.js";
 import type { ImagingActiveTool } from "./rvgViewerEngine.js";
 
-const VALID_IMAGING_TOOLS = new Set<string>([
+const VALID_IMAGING_TOOLS: readonly ImagingActiveTool[] = [
 	"pan",
 	"zoom",
 	"window_level",
@@ -20,10 +20,10 @@ const VALID_IMAGING_TOOLS = new Set<string>([
 	"root_canal_tracer",
 	"bone_caliper",
 	"roi_density",
-]);
+];
 
 function toImagingActiveTool(tool: string): ImagingActiveTool {
-	return VALID_IMAGING_TOOLS.has(tool) ? (tool as ImagingActiveTool) : "pan";
+	return VALID_IMAGING_TOOLS.find((candidate) => candidate === tool) ?? "pan";
 }
 
 const CtSelectorModal = React.lazy(() => import("../radiology/CtSelectorModal.js").then((m) => ({ default: m.CtSelectorModal })));

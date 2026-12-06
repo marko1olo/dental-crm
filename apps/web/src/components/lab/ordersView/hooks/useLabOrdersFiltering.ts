@@ -78,7 +78,7 @@ export function useLabOrdersFiltering(orders: DentalLabOrderData[]) {
 		};
 		filteredOrders.forEach((raw, idx) => {
 			const wf = mapRawApiOrderToWorkflowOrder(raw, idx, raw.patientId, raw.patientName, raw.doctorName ?? undefined);
-			const stage = wf.currentStage as string;
+			const stage: string = wf.currentStage;
 			if (["in_progress", "framework_fitting", "cad_modeling", "milling_casting"].includes(stage)) {
 				map.in_progress?.push(wf);
 			} else if (stage in map && map[stage]) {
