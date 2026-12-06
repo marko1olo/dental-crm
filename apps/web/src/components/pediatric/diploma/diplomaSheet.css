@@ -1,0 +1,379 @@
+/* ==========================================================================
+   DENTE Pediatric Bravery Diploma — Polygraphic Certificate Sheet (Layer 6)
+   Always renders as a warm creamy-white printed certificate in Light & Dark.
+   ========================================================================== */
+
+.dente-diploma-sheet {
+	--diploma-paper: #fffdf7;
+	--diploma-tint: #f7f3e4;
+	--diploma-border-outer: #c89b3c;
+	--diploma-border-inner: #0d9488;
+	--diploma-accent: #0d9488;
+	--diploma-accent-soft: #e6f6f3;
+	--diploma-accent-text: #0f766e;
+	--diploma-gold: #d97706;
+	--diploma-gold-deep: #9a5b13;
+	--diploma-gold-soft: #fef6df;
+	--diploma-ink: #162436;
+	--diploma-ink-muted: #526071;
+
+	position: relative;
+	overflow: hidden;
+	border-radius: 14px;
+	padding: 20px 24px 18px;
+	background: radial-gradient(
+		ellipse at 50% 34%,
+		var(--diploma-paper) 0%,
+		var(--diploma-paper) 62%,
+		var(--diploma-tint) 100%
+	);
+	color: var(--diploma-ink);
+	color-scheme: light;
+	border: 1.5px solid var(--diploma-border-outer);
+	box-shadow:
+		0 12px 30px rgba(15, 23, 42, 0.14),
+		inset 0 0 0 4px var(--diploma-paper),
+		inset 0 0 0 5.5px var(--diploma-border-inner);
+}
+
+.dente-diploma-sheet[data-diploma-theme="space"] {
+	--diploma-paper: #fcfdff;
+	--diploma-tint: #edf3fc;
+	--diploma-border-outer: #2563eb;
+	--diploma-border-inner: #c89b3c;
+	--diploma-accent: #1d4ed8;
+	--diploma-accent-soft: #e9f0ff;
+	--diploma-accent-text: #1e40af;
+	--diploma-ink: #152238;
+	--diploma-ink-muted: #4c5c75;
+}
+
+.dente-diploma-sheet[data-diploma-theme="lion"] {
+	--diploma-paper: #fffdf5;
+	--diploma-tint: #fbf1da;
+	--diploma-border-outer: #b45309;
+	--diploma-border-inner: #0f766e;
+	--diploma-accent: #b45309;
+	--diploma-accent-soft: #fef3dc;
+	--diploma-accent-text: #92400e;
+	--diploma-ink: #231a12;
+	--diploma-ink-muted: #615143;
+}
+
+.dente-diploma-bg-svg {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+	user-select: none;
+}
+
+.dente-diploma-corner {
+	position: absolute;
+	width: 40px;
+	height: 40px;
+	pointer-events: none;
+	user-select: none;
+}
+
+.dente-diploma-corner--tl {
+	top: 8px;
+	left: 8px;
+}
+
+.dente-diploma-corner--tr {
+	top: 8px;
+	right: 8px;
+	transform: scaleX(-1);
+}
+
+.dente-diploma-corner--bl {
+	bottom: 8px;
+	left: 8px;
+	transform: scaleY(-1);
+}
+
+.dente-diploma-corner--br {
+	bottom: 8px;
+	right: 8px;
+	transform: scale(-1, -1);
+}
+
+.dente-diploma-content {
+	position: relative;
+	z-index: 2;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
+	gap: 9px;
+}
+
+.dente-diploma-top-row {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 0 18px;
+}
+
+.dente-diploma-clinic {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 12px;
+	font-weight: 700;
+	line-height: 1.3;
+	color: var(--diploma-accent-text);
+	text-align: left;
+}
+
+.dente-diploma-serial {
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 1.25;
+	color: var(--diploma-gold-deep);
+	background: var(--diploma-gold-soft);
+	border: 1px solid var(--diploma-border-outer);
+	border-radius: 9999px;
+	padding: 3px 10px;
+	white-space: nowrap;
+}
+
+.dente-diploma-emblem {
+	width: 54px;
+	height: 54px;
+}
+
+.dente-diploma-title {
+	margin: 0;
+	font-family: Georgia, "PT Serif", "Times New Roman", serif;
+	font-size: 24px;
+	font-weight: 700;
+	line-height: 1.18;
+	letter-spacing: 0.02em;
+	color: var(--diploma-ink);
+}
+
+.dente-diploma-subtitle {
+	margin: 0;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.35;
+	color: var(--diploma-accent-text);
+	max-width: 460px;
+}
+
+.dente-diploma-lead {
+	margin: 1px 0 0;
+	font-family: Georgia, "PT Serif", "Times New Roman", serif;
+	font-style: italic;
+	font-size: 12px;
+	line-height: 1.3;
+	color: var(--diploma-ink-muted);
+}
+
+.dente-diploma-recipient-ribbon {
+	position: relative;
+	display: inline-flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	min-width: 240px;
+	max-width: 100%;
+	padding: 8px 26px;
+	background: linear-gradient(
+		90deg,
+		transparent 0%,
+		var(--diploma-gold-soft) 14%,
+		var(--diploma-gold-soft) 86%,
+		transparent 100%
+	);
+	border-top: 1px solid var(--diploma-border-outer);
+	border-bottom: 1px solid var(--diploma-border-outer);
+}
+
+.dente-diploma-recipient-name {
+	font-family: Georgia, "PT Serif", "Times New Roman", serif;
+	font-size: 23px;
+	font-weight: 700;
+	line-height: 1.22;
+	color: var(--diploma-ink);
+	word-break: break-word;
+}
+
+.dente-diploma-praise {
+	margin: 1px auto 0;
+	max-width: 470px;
+	font-size: 13px;
+	font-weight: 500;
+	line-height: 1.45;
+	color: var(--diploma-ink);
+}
+
+.dente-diploma-honors {
+	display: inline-flex;
+	align-items: center;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 8px;
+	padding: 4px 14px;
+	border-radius: 9999px;
+	background: var(--diploma-accent-soft);
+	color: var(--diploma-accent-text);
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.3;
+}
+
+.dente-diploma-footer {
+	width: 100%;
+	margin-top: 4px;
+	padding: 4px 14px 0;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+	align-items: end;
+	gap: 12px;
+}
+
+.dente-diploma-seal {
+	width: 84px;
+	height: 90px;
+}
+
+.dente-diploma-sign-col {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	min-width: 0;
+}
+
+.dente-diploma-sign-col--left {
+	align-items: flex-start;
+	text-align: left;
+}
+
+.dente-diploma-sign-col--right {
+	align-items: flex-end;
+	text-align: right;
+}
+
+.dente-diploma-sign-value {
+	width: 100%;
+	font-size: 12px;
+	font-weight: 700;
+	line-height: 1.3;
+	color: var(--diploma-ink);
+	padding-bottom: 4px;
+	border-bottom: 1px solid var(--diploma-border-outer);
+}
+
+.dente-diploma-sign-caption {
+	font-size: 11px;
+	font-weight: 500;
+	line-height: 1.25;
+	color: var(--diploma-ink-muted);
+}
+
+@media (max-width: 640px) {
+	.dente-diploma-sheet {
+		padding: 12px 12px 14px;
+	}
+
+	.dente-diploma-corner {
+		width: 26px;
+		height: 26px;
+	}
+
+	.dente-diploma-corner--tl {
+		top: 7px;
+		left: 7px;
+	}
+
+	.dente-diploma-corner--tr {
+		top: 7px;
+		right: 7px;
+	}
+
+	.dente-diploma-corner--bl {
+		bottom: 7px;
+		left: 7px;
+	}
+
+	.dente-diploma-corner--br {
+		bottom: 7px;
+		right: 7px;
+	}
+
+	.dente-diploma-content {
+		gap: 5px;
+	}
+
+	.dente-diploma-top-row {
+		padding: 0 14px;
+		gap: 6px;
+	}
+
+	.dente-diploma-clinic {
+		font-size: 11px;
+	}
+
+	.dente-diploma-serial {
+		font-size: 11px;
+		padding: 2px 8px;
+	}
+
+	.dente-diploma-emblem {
+		width: 38px;
+		height: 38px;
+	}
+
+	.dente-diploma-title {
+		font-size: 18px;
+	}
+
+	.dente-diploma-subtitle {
+		font-size: 11px;
+	}
+
+	.dente-diploma-lead {
+		font-size: 11px;
+	}
+
+	.dente-diploma-recipient-ribbon {
+		min-width: 0;
+		width: 100%;
+		padding: 5px 12px;
+	}
+
+	.dente-diploma-recipient-name {
+		font-size: 18px;
+	}
+
+	.dente-diploma-praise {
+		font-size: 12px;
+		line-height: 1.35;
+	}
+
+	.dente-diploma-honors {
+		font-size: 11px;
+		padding: 3px 10px;
+	}
+
+	.dente-diploma-footer {
+		padding: 4px 20px 2px;
+		grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+		gap: 6px;
+	}
+
+	.dente-diploma-seal {
+		width: 54px;
+		height: 58px;
+	}
+
+	.dente-diploma-sign-value {
+		font-size: 11px;
+	}
+}

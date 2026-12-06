@@ -43,13 +43,13 @@ describe("Physiological Weight Interpolation & Anesthesia Overdose Protection", 
 });
 
 describe("Bravery Diploma Verification & Care Memo", () => {
-	it("renders bravery diploma with 'Диплом за храбрость' and 'Диплом юного героя' subtitle", () => {
+	it("renders bravery diploma with 'Диплом за храбрость' and zero tautology", () => {
 		const html = renderToStaticMarkup(createElement(PediatricBraveryDiplomaModal, {
 			isOpen: true, onClose: () => {}, patientName: "Артём", doctorName: "Д-р Смирнова Е. В.",
 		}));
 		assert.ok(html.includes("Диплом за храбрость"));
-		assert.ok(html.includes("Диплом юного героя"));
-		assert.ok(html.includes("Герой: Артём"));
+		assert.equal(html.includes("Диплом юного героя"), false);
+		assert.ok(html.includes("Артём") && !html.includes("Герой: Артём"));
 		assert.ok(!EMOJI_REGEX.test(html));
 	});
 

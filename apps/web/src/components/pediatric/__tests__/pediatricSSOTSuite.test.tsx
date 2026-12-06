@@ -148,7 +148,7 @@ describe("3. 1-Click Printable Documents (Hero Diploma)", () => {
 
 		assert.ok(html.includes("Диплом за храбрость"));
 		assert.ok(html.includes("Михаил Кузнецов"));
-		assert.ok(html.includes("Зубной Феей"));
+		assert.ok(html.includes("Зубной феей"));
 		assert.ok(html.includes("Д-р Смирнова Е.В."));
 	});
 

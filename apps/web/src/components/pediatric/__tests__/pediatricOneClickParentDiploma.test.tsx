@@ -260,15 +260,17 @@ describe("Pediatric 1-Click Parent Binding, Anti-Bloat Human Russian & Bravery D
 			);
 			assert.equal(html.includes("(Enter)"), false);
 
-			// Formatted hero and doctor names
+			// Formatted hero and doctor names without legacy monospace stamps
 			assert.ok(
-				html.includes("Герой: Ваня"),
-				"Preview must display hero name as 'Герой: Ваня'",
+				html.includes("Ваня"),
+				"Preview must display hero name 'Ваня'",
 			);
 			assert.ok(
-				html.includes("Доктор: Иванов А. С."),
-				"Preview must display doctor name as 'Доктор: Иванов А. С.'",
+				html.includes("Иванов А. С."),
+				"Preview must display doctor name 'Иванов А. С.'",
 			);
+			assert.equal(html.includes("Герой: Ваня"), false);
+			assert.equal(html.includes("Доктор: Иванов А. С."), false);
 
 			// Certificate preview
 			assert.ok(

@@ -228,7 +228,7 @@
 	.font-semibold,
 	.font-bold,
 	strong
-):not(.text-teal):not(.text-red):not(.text-green):not(.text-amber):not(.pro-a4-viewport *):not(.pro-a4-physical-sheet *):not(.pro-a4-page-sheet *):not(.premium-doc-sheet *):not(.print-paper-sheet *):not([data-paper-sheet] *) {
+):not(.text-teal):not(.text-red):not(.text-green):not(.text-amber):not(.pro-a4-viewport *):not(.pro-a4-physical-sheet *):not(.pro-a4-page-sheet *):not(.premium-doc-sheet *):not(.print-paper-sheet *):not(.dente-diploma-sheet *):not([data-paper-sheet] *) {
 	color: var(--ink) !important;
 }
 
@@ -269,24 +269,6 @@
 }
 
 /* ── 8. PRINT MEDIA IMMUNITY (ZERO TONER WASTE & WHITE PAPER PURITY) ─────── */
-@media print {
-	:is(
-		[data-theme="dark"],
-		[data-theme="night"],
-		[data-theme="oled"],
-		[data-theme="ocean"],
-		[data-theme="emerald"],
-		[data-theme="cyber_xray"],
-		html.dark
-	) * {
-		background: #ffffff !important;
-		background-color: #ffffff !important;
-		color: #000000 !important;
-		border-color: #e2e8f0 !important;
-		box-shadow: none !important;
-		text-shadow: none !important;
-	}
-}
 
 /* ── 9. PHYSICAL A4 PRINT PREVIEW IMMUNITY (OFFICIAL RF SHEET PURITY ON SCREEN) ── */
 :is(
@@ -380,5 +362,3 @@
 	color: #000000 !important;
 	border: 0.75pt solid #000000 !important;
 }
-
-

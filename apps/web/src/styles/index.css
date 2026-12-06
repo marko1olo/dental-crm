@@ -54,3 +54,4 @@
 @import "./low-spec-hardware.css" layer(overrides);
 @import "./layers/06-print-a4.css" layer(overrides);
 @import "./layers/07-tablet-chairside.css" layer(overrides);
+@import "../components/pediatric/diploma/diplomaSheet.css" layer(overrides);

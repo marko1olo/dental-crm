@@ -41,7 +41,7 @@ export interface BraveryDiplomaData {
 	awardReasonRu: string;
 	doctorName: string;
 	clinicName: string;
-	isLiveSession?: boolean;
+	isLiveSession?: boolean | undefined;
 }
 
 export interface ResolveBraveryDiplomaOptions {
@@ -87,6 +87,7 @@ function isGenericPlaceholder(value: string | undefined | null, isDemo = false):
 	if (
 		trimmed === "Врач-стоматолог детский" ||
 		trimmed === "Врач-стоматолог" ||
+		trimmed === "Лечащий врач" ||
 		trimmed === "Стоматологическая клиника"
 	) {
 		return true;

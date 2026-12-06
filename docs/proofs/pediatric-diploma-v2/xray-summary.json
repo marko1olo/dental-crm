@@ -1,0 +1,22 @@
+{
+  "pcLight": {
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  "pcDark": {
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  "mobLight": {
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  },
+  "mobDark": {
+    "passed": true,
+    "blockers": [],
+    "warnings": []
+  }
+}

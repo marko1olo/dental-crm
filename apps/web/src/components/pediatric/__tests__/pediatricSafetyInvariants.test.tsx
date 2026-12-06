@@ -140,7 +140,7 @@ describe("Pediatric Safety Invariants & Clinical Red Team Verification", () => {
 	// 3. BRAVERY DIPLOMA ("ДИПЛОМ ЮНОГО ГЕРОЯ / ДИПЛОМ ЗА ХРАБРОСТЬ")
 	// ─────────────────────────────────────────────────────────────────────────
 	describe("3. Bravery Diploma Verification", () => {
-		it("renders bravery diploma with 'Диплом за храбрость' and 'Диплом юного героя' subtitle", () => {
+		it("renders bravery diploma with 'Диплом за храбрость', live theme subtitle and without tautology", () => {
 			const html = renderToStaticMarkup(
 				createElement(PediatricBraveryDiplomaModal, {
 					isOpen: true,
@@ -154,17 +154,18 @@ describe("Pediatric Safety Invariants & Clinical Red Team Verification", () => {
 				html.includes("Диплом за храбрость"),
 				"Must include 'Диплом за храбрость' title",
 			);
-			assert.ok(
+			assert.equal(
 				html.includes("Диплом юного героя"),
-				"Must include 'Диплом юного героя' subtitle",
+				false,
+				"Must NOT repeat 'Диплом' tautology in subtitle",
 			);
 			assert.ok(
-				html.includes("Герой: Артём"),
-				"Must format hero name appropriately",
+				html.includes("Артём") && !html.includes("Герой: Артём"),
+				"Must display hero name cleanly without legacy 'Герой:' stamp",
 			);
 			assert.ok(
 				!EMOJI_REGEX.test(html),
-				"Must contain ZERO cartoon emojis (strict Lucide vector icons)",
+				"Must contain ZERO cartoon emojis (strict Lucide/SVG vector icons)",
 			);
 		});
 	});

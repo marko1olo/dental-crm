@@ -132,8 +132,8 @@ describe("Red Team Inquisition: Pediatric Doctor Autonomy & Hero Diploma", () =>
 		});
 	});
 
-	describe("3. Hero Diploma Generation (A5 Landscape)", () => {
-		it("generates beautiful A5 Hero Diploma HTML with patient name, clinic and doctor", () => {
+	describe("3. Hero Diploma Generation (A4 Landscape)", () => {
+		it("generates polygraphic Hero Diploma HTML with patient name, clinic and doctor", () => {
 			const html = generateHeroDiplomaHtml({
 				heroName: "Артём Смирнов",
 				doctorName: "Д-р Иванов А.С.",
@@ -143,12 +143,14 @@ describe("Red Team Inquisition: Pediatric Doctor Autonomy & Hero Diploma", () =>
 			});
 
 			assert.ok(html.includes("Диплом за храбрость"), "Must contain main diploma title");
-			assert.ok(html.includes("Герой: Артём Смирнов"), "Must contain child hero name");
+			assert.ok(html.includes("Артём Смирнов"), "Must contain child hero name");
+			assert.ok(html.includes("Настоящим дипломом награждается"), "Must contain ceremonial lead phrase");
+			assert.ok(html.includes("Подпись врача"), "Must contain doctor signature caption");
 			assert.ok(html.includes("Клиника DENTE"), "Must contain clinic name");
 			assert.ok(html.includes("Д-р Иванов А.С."), "Must contain doctor name");
-			assert.ok(html.includes("size: auto"), "Must be styled for auto size adaptive printing");
+			assert.ok(html.includes("size: A4 landscape"), "Must be styled for landscape certificate printing");
 			assert.ok(html.includes("margin: 8mm"), "Must have 8mm margin");
-			assert.ok(html.includes("window.print()"), "Must invoke window.print on load");
+			assert.equal(html.includes("Герой: Артём Смирнов"), false, "Must not use monospace 'Герой:' prefix");
 		});
 
 		it("renders PediatricHeroDiplomaModal with zero nested modals and accessible actions", () => {
