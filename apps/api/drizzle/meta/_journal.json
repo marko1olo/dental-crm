@@ -554,6 +554,13 @@
       "when": 1787500400000,
       "tag": "0321_v3_b4_aggregators_dms_corporate_and_cis_currency",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1787500500000,
+      "tag": "0322_v3_b5_fleet_open_platform_and_restore_drill",
+      "breakpoints": true
     }
   ]
 }

@@ -118,6 +118,10 @@ export const DEFAULT_IDEMPOTENCY_EXEMPT_PATHS: RegExp[] = [
 	/^\/api\/insurance\/guarantee-letters\/parse-document$/,
 	/^\/api\/insurance\/coverage-check$/,
 	/^\/api\/currency\/consolidate$/,
+	/^\/api\/fleet\/heartbeat$/,
+	/^\/api\/fleet\/restore-drill\/run$/,
+	/^\/api\/open\/v2\/.*$/,
+	/^\/api\/platform\/webhooks\/[^/]+\/test$/,
 ];
 
 export type { IdempotencyPluginOptions as PluginOptions };

@@ -12,9 +12,9 @@ import { z } from "zod";
 import {
 	decodeBinaryFrame,
 	encodeBinaryFrame,
+	evaluateRelayRouteAccess,
 	FrameType,
 	isDcr1BinaryBuffer,
-	isRouteAllowedForRelay,
 	RELAY_CHUNK_SIZE_BYTES,
 	sanitizeRelayHeaders,
 	streamAbortMetadataSchema,
@@ -39,6 +39,7 @@ export interface CloudRelayServerConfig {
 	readonly relayPrivateKeyPem?: string | undefined;
 	readonly relayPublicKeyPem?: string | undefined;
 	readonly clinicPublicKeys?: Readonly<Record<string, string>> | undefined;
+	readonly remoteStaffAccessClinics?: Readonly<Record<string, boolean>> | undefined;
 	readonly requireEd25519Signatures?: boolean | undefined;
 	readonly requestTimeoutMs?: number | undefined;
 	readonly heartbeatIntervalMs?: number | undefined;
@@ -51,6 +52,7 @@ const edgeHelloSchema = z
 		clinicId: z.string().min(1).max(128),
 		appVersion: z.string().max(64).optional(),
 		protocolVersion: z.number().int().min(1).max(10).optional(),
+		remoteStaffAccessEnabled: z.boolean().optional(),
 		authProof: z
 			.object({
 				clinicId: z.string().min(1).max(128),
@@ -121,12 +123,21 @@ function parseForwardTarget(urlPathnameAndQuery: string): {
 	}
 
 	if (prefix === "webhooks" && segments.length >= 3) {
-		const provider = segments[2];
+		const provider = segments[2] ?? "";
 		const rest = segments.slice(3).join("/");
-		const webhookTarget =
-			provider === "v1" && rest
-				? `/api/v1/webhooks/${rest}${parsed.search}`
-				: `/api/${provider}/webhook${rest ? `/${rest}` : ""}${parsed.search}`;
+		let webhookTarget: string;
+		if (provider === "v1" && rest) {
+			webhookTarget = `/api/v1/webhooks/${rest}${parsed.search}`;
+		} else if (
+			provider === "booking" ||
+			provider === "max" ||
+			provider === "vk" ||
+			provider === "sber"
+		) {
+			webhookTarget = `/api/webhooks/${provider}${rest ? `/${rest}` : ""}${parsed.search}`;
+		} else {
+			webhookTarget = `/api/${provider}/webhook${rest ? `/${rest}` : ""}${parsed.search}`;
+		}
 		return {
 			clinicId,
 			targetUrl: webhookTarget,
@@ -332,6 +343,8 @@ export class CloudRelayServer {
 			connectedAtMs: Date.now(),
 			protocolVersion: 1,
 			publicKey: clinicPubPem ? parseEd25519PublicKey(clinicPubPem) : undefined,
+			remoteStaffAccessEnabled:
+				this.config.remoteStaffAccessClinics?.[clinicId] === true,
 			lastHeartbeatAtMs: Date.now(),
 		};
 		this.registry.registerClinic(conn);
@@ -374,10 +387,18 @@ export class CloudRelayServer {
 				conn.ws.close(1008, "Clinic ID mismatch");
 				return;
 			}
+			const configAllowsRemoteStaff =
+				this.config.remoteStaffAccessClinics?.[conn.clinicId];
+			const remoteStaffAccessEnabled =
+				configAllowsRemoteStaff === true ||
+				(configAllowsRemoteStaff === undefined &&
+					hello.data.remoteStaffAccessEnabled === true &&
+					Boolean(conn.publicKey));
 			const updated: EdgeClinicConnection = {
 				...conn,
 				protocolVersion: hello.data.protocolVersion ?? 1,
 				appVersion: hello.data.appVersion,
+				remoteStaffAccessEnabled,
 				lastHeartbeatAtMs: Date.now(),
 			};
 			if (hello.data.authProof && conn.publicKey && typeof this.config.clinicPublicKeys?.[conn.clinicId] === "string") {
@@ -545,15 +566,34 @@ export class CloudRelayServer {
 			return;
 		}
 
-		if (!isRouteAllowedForRelay(forwardTarget.targetUrl)) {
-			sendJson(res, 403, {
-				error: "ForbiddenTunnelRoute",
-				message: "Route is not permitted via cloud relay.",
+		const clinicConn = this.registry.clinics.get(forwardTarget.clinicId);
+		const authHeader = req.headers.authorization;
+		const hasStaffBearerAuth =
+			typeof authHeader === "string" &&
+			authHeader.startsWith("Bearer ") &&
+			authHeader.slice(7).trim().length > 0;
+		const twoFaCode = req.headers["x-dente-2fa-code"];
+		const twoFaToken = req.headers["x-dente-2fa-token"];
+		const hasTwoFactorHeader =
+			(typeof twoFaCode === "string" && twoFaCode.trim().length > 0) ||
+			(typeof twoFaToken === "string" && twoFaToken.trim().length > 0);
+		const accessDecision = evaluateRelayRouteAccess({
+			targetUrl: forwardTarget.targetUrl,
+			remoteStaffAccessEnabled:
+				clinicConn?.remoteStaffAccessEnabled ??
+				this.config.remoteStaffAccessClinics?.[forwardTarget.clinicId] === true,
+			hasEd25519Identity: Boolean(clinicConn?.publicKey),
+			hasStaffBearerAuth,
+			hasTwoFactorHeader,
+		});
+		if (!accessDecision.allowed) {
+			sendJson(res, accessDecision.statusCode, {
+				error: accessDecision.error,
+				message: accessDecision.message,
 			});
 			return;
 		}
 
-		const clinicConn = this.registry.clinics.get(forwardTarget.clinicId);
 		if (!clinicConn || clinicConn.ws.readyState !== clinicConn.ws.OPEN) {
 			sendJson(res, 503, {
 				error: "ClinicOffline",

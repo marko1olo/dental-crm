@@ -23,7 +23,9 @@ export type PublicRouteIndexKind =
 	| "clinic_phone"
 	| "portal_revoked_token"
 	| "implant_passport_qr"
-	| "booking_channel_clinic";
+	| "booking_channel_clinic"
+	| "fleet_node_fingerprint"
+	| "open_api_key_hash";
 
 export type PublicRouteIndexLookupResult =
 	| {

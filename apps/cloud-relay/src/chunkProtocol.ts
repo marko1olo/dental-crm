@@ -380,8 +380,10 @@ export const ALLOWED_RELAY_ROUTES: readonly { readonly path: string; readonly ex
 	{ path: "/health", exact: true },
 	{ path: "/api/health", exact: true },
 	{ path: "/api/clinical/dental-lab/presets", exact: true },
+	{ path: "/api/photo-bridge", exact: false },
 	{ path: "/api/portal/lab-order", exact: false },
 	{ path: "/api/lab/portal", exact: false },
+	{ path: "/api/lab-exchange/partner", exact: false },
 	{ path: "/api/portal/scans", exact: false },
 	{ path: "/api/portal/direct-storage", exact: false },
 	{ path: "/api/portal/appointments", exact: false },
@@ -390,33 +392,144 @@ export const ALLOWED_RELAY_ROUTES: readonly { readonly path: string; readonly ex
 	{ path: "/api/portal/profile", exact: false },
 	{ path: "/api/portal/family", exact: false },
 	{ path: "/api/portal/tax-certificates", exact: false },
+	{ path: "/api/portal/push", exact: false },
 	{ path: "/api/public/booking", exact: false },
 	{ path: "/api/public-booking", exact: false },
+	{ path: "/api/public/implant-passport", exact: false },
+	{ path: "/api/public/consents", exact: false },
+	{ path: "/api/public/budget", exact: false },
+	{ path: "/api/warranty/verify", exact: false },
+	{ path: "/api/installments", exact: false },
+	{ path: "/api/p", exact: false },
 	{ path: "/api/whatsapp/webhook", exact: false },
 	{ path: "/api/telegram/webhook", exact: false },
 	{ path: "/api/sbp/webhook", exact: false },
 	{ path: "/api/integrations/prodoctorov", exact: false },
 	{ path: "/api/v1/webhooks", exact: false },
+	{ path: "/api/webhooks/booking", exact: false },
+	{ path: "/api/webhooks/telegram", exact: false },
+	{ path: "/api/webhooks/max", exact: false },
+	{ path: "/api/webhooks/vk", exact: false },
+	{ path: "/api/webhooks/whatsapp", exact: false },
+	{ path: "/api/webhooks/sbp", exact: false },
+	{ path: "/api/webhooks/sber", exact: false },
 ];
 
-export function isRouteAllowedForRelay(urlPath: string): boolean {
-	if (!urlPath || typeof urlPath !== "string") return false;
+export const RESTRICTED_STAFF_TUNNEL_PREFIXES: readonly string[] = [
+	"/api/system",
+	"/api/settings",
+	"/api/fleet",
+	"/api/accounting",
+	"/api/analytics/fraud-audit",
+];
+
+const PORTAL_MANIFEST_ROUTE_PATTERN = /^\/api\/portal\/[^/]+\/manifest\.webmanifest$/;
+
+function normalizeRelayUrlPath(urlPath: string): string | null {
+	if (!urlPath || typeof urlPath !== "string") return null;
 	const rawPath = urlPath.split("?")[0] ?? "/";
 	let decodedPath: string;
 	try {
 		decodedPath = decodeURIComponent(rawPath);
 	} catch {
-		return false;
+		return null;
+	}
+	if (decodedPath.includes("..")) {
+		return null;
 	}
 	const normalized = path.posix.normalize(decodedPath);
 	if (normalized.includes("..") || !normalized.startsWith("/")) {
+		return null;
+	}
+	return normalized;
+}
+
+export function isRestrictedStaffTunnelRoute(urlPath: string): boolean {
+	const normalized = normalizeRelayUrlPath(urlPath);
+	if (!normalized) return false;
+	return RESTRICTED_STAFF_TUNNEL_PREFIXES.some(
+		(prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`),
+	);
+}
+
+export function isRouteAllowedForRelay(urlPath: string): boolean {
+	const normalized = normalizeRelayUrlPath(urlPath);
+	if (!normalized) return false;
+	if (isRestrictedStaffTunnelRoute(normalized)) {
 		return false;
+	}
+	if (PORTAL_MANIFEST_ROUTE_PATTERN.test(normalized)) {
+		return true;
 	}
 	return ALLOWED_RELAY_ROUTES.some((allowed) =>
 		allowed.exact
 			? normalized === allowed.path
 			: normalized === allowed.path || normalized.startsWith(`${allowed.path}/`),
 	);
+}
+
+export interface RelayRouteAccessContext {
+	readonly targetUrl: string;
+	readonly remoteStaffAccessEnabled: boolean;
+	readonly hasEd25519Identity: boolean;
+	readonly hasStaffBearerAuth: boolean;
+	readonly hasTwoFactorHeader: boolean;
+}
+
+export type RelayRouteAccessResult =
+	| { readonly allowed: true }
+	| {
+			readonly allowed: false;
+			readonly statusCode: 401 | 403;
+			readonly error: string;
+			readonly message: string;
+	  };
+
+export function evaluateRelayRouteAccess(
+	ctx: RelayRouteAccessContext,
+): RelayRouteAccessResult {
+	const normalized = normalizeRelayUrlPath(ctx.targetUrl);
+	if (!normalized) {
+		return {
+			allowed: false,
+			statusCode: 403,
+			error: "ForbiddenTunnelRoute",
+			message: "Route is not permitted via cloud relay.",
+		};
+	}
+
+	if (isRestrictedStaffTunnelRoute(normalized)) {
+		if (!ctx.remoteStaffAccessEnabled || !ctx.hasEd25519Identity) {
+			return {
+				allowed: false,
+				statusCode: 403,
+				error: "ForbiddenRestrictedStaffRoute",
+				message:
+					"Restricted clinic management route is denied by default via cloud relay.",
+			};
+		}
+		if (!ctx.hasStaffBearerAuth || !ctx.hasTwoFactorHeader) {
+			return {
+				allowed: false,
+				statusCode: 401,
+				error: "StaffTwoFactorRequired",
+				message:
+					"Restricted staff tunnel route requires Authorization Bearer token and 2FA verification.",
+			};
+		}
+		return { allowed: true };
+	}
+
+	if (!isRouteAllowedForRelay(normalized)) {
+		return {
+			allowed: false,
+			statusCode: 403,
+			error: "ForbiddenTunnelRoute",
+			message: "Route is not permitted via cloud relay.",
+		};
+	}
+
+	return { allowed: true };
 }
 
 const BLOCKED_TUNNEL_HEADERS = new Set([

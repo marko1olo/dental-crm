@@ -37,3 +37,4 @@ export * from "./labExchange.js";
 export * from "./supplyEdo.js";
 export * from "./implantsAndOrtho.js";
 export * from "./v3b4AggregatorsAndCis.js";
+export * from "./v3b5FleetAndOpenPlatform.js";

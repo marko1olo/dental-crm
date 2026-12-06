@@ -214,7 +214,6 @@ describe("apps/cloud-relay — Ed25519 Auth, BoundedTtlMap & 64 KiB Streaming", 
 			if (!decoded.ok) return;
 			if (decoded.frame.frameType === FrameType.REQ_HEAD) {
 				if (rejectTamper) {
-					// Send tampered RES_HEAD with altered byte after signing
 					const tampered = encodeBinaryFrame({
 						frameType: FrameType.RES_HEAD,
 						streamId: decoded.frame.streamId,
@@ -230,7 +229,6 @@ describe("apps/cloud-relay — Ed25519 Auth, BoundedTtlMap & 64 KiB Streaming", 
 						),
 						privateKey: clinicKeys.privateKeyPem,
 					});
-					// Corrupt last byte of signature/payload
 					tampered[tampered.byteLength - 2] = (tampered[tampered.byteLength - 2] ?? 0) ^ 0xff;
 					ws.send(tampered, { binary: true });
 					return;
@@ -281,11 +279,164 @@ describe("apps/cloud-relay — Ed25519 Auth, BoundedTtlMap & 64 KiB Streaming", 
 			`Expected peak V8 heap delta < 15 MiB for 50 MiB stream, got ${finalHeapDeltaMb.toFixed(2)} MiB`,
 		);
 
-		// Verify tampered Ed25519 frame signature fails closed with 401
 		rejectTamper = true;
 		const tamperedRes = await fetch(`http://${addr.host}:${addr.port}/portal/${clinicId}/api/portal/scans/bad.dcm`, {
 			signal: AbortSignal.timeout(5_000),
 		});
 		assert.equal(tamperedRes.status, 401);
+	});
+
+	it("allows V3-B5 public/webhook allowlist routes and denies restricted staff routes unless remoteStaffAccess+Ed25519+Auth+2FA are present", async () => {
+		const allowedPaths = [
+			"/api/photo-bridge/session/123",
+			"/api/portal/dente-smile/manifest.webmanifest",
+			"/api/portal/push/subscribe",
+			"/api/public/implant-passport/abc",
+			"/api/public/consents/sign",
+			"/api/public/budget/view",
+			"/api/warranty/verify/w-1",
+			"/api/installments/calc",
+			"/api/p/short-token",
+			"/api/lab-exchange/partner/orders",
+			"/api/webhooks/booking/prodoctorov",
+			"/api/webhooks/telegram",
+			"/api/webhooks/max",
+			"/api/webhooks/vk",
+			"/api/webhooks/whatsapp",
+			"/api/webhooks/sbp",
+			"/api/webhooks/sber",
+		];
+		for (const p of allowedPaths) {
+			assert.equal(isRouteAllowedForRelay(p), true, `Expected allowed route: ${p}`);
+		}
+
+		const deniedPaths = [
+			"/api/system/health-internal",
+			"/api/settings/v2/secrets",
+			"/api/fleet/heartbeat",
+			"/api/accounting/payroll",
+			"/api/analytics/fraud-audit/list",
+			"/api/portal/mock-storage/x.png",
+		];
+		for (const p of deniedPaths) {
+			assert.equal(isRouteAllowedForRelay(p), false, `Expected denied route by default: ${p}`);
+		}
+
+		const clinicKeys = generateEd25519KeyPair();
+		const relayKeys = generateEd25519KeyPair();
+		const clinicId = "clinic-staff-gate";
+
+		server = createCloudRelayServer({
+			authToken: "staff-relay-token",
+			relayPrivateKeyPem: relayKeys.privateKeyPem,
+			relayPublicKeyPem: relayKeys.publicKeyPem,
+			clinicPublicKeys: { [clinicId]: clinicKeys.publicKeyPem },
+			remoteStaffAccessClinics: { [clinicId]: true },
+			requireEd25519Signatures: true,
+			silentLogs: true,
+		});
+		const addr = await server.start();
+
+		const proof = createHandshakeProof(clinicId, clinicKeys.privateKeyPem);
+		const ws = new WebSocket(`ws://${addr.host}:${addr.port}/edge`, {
+			headers: {
+				authorization: "Bearer staff-relay-token",
+				"x-dente-clinic-id": clinicId,
+				"x-dente-ed25519-key-id": proof.keyId,
+				"x-dente-ed25519-timestamp": String(proof.timestampMs),
+				"x-dente-ed25519-nonce": proof.nonce,
+				"x-dente-ed25519-signature": proof.signatureBase64Url,
+			},
+		});
+		openSockets.push(ws);
+
+		await new Promise<void>((resolve, reject) => {
+			ws.once("open", () => resolve());
+			ws.once("error", reject);
+		});
+
+		ws.on("message", (raw, isBinary) => {
+			if (!isBinary) return;
+			const buf = Buffer.isBuffer(raw) ? raw : Buffer.from(raw as ArrayBuffer);
+			const decoded = decodeBinaryFrame(buf);
+			if (!decoded.ok || decoded.frame.frameType !== FrameType.REQ_HEAD) return;
+			const parsedHead: unknown = JSON.parse(decoded.frame.payload.toString("utf8"));
+			const forwardedUrl =
+				typeof parsedHead === "object" &&
+				parsedHead !== null &&
+				"url" in parsedHead &&
+				typeof parsedHead.url === "string"
+					? parsedHead.url
+					: null;
+			const bodyBuf = Buffer.from(
+				JSON.stringify({ ok: true, forwardedUrl }),
+				"utf8",
+			);
+			void streamPayloadsAsBinaryFrames({
+				ws,
+				streamId: decoded.frame.streamId,
+				headFrameType: FrameType.RES_HEAD,
+				chunkFrameType: FrameType.RES_CHUNK,
+				endFrameType: FrameType.RES_END,
+				headPayload: {
+					id: decoded.frame.streamId,
+					statusCode: 200,
+					headers: { "content-type": "application/json" },
+					hasBody: true,
+				},
+				bodyChunks: Readable.from([bodyBuf]),
+				privateKey: clinicKeys.privateKeyPem,
+			});
+		});
+
+		const missingAuthRes = await fetch(`http://${addr.host}:${addr.port}/portal/${clinicId}/api/fleet/heartbeat`, {
+			signal: AbortSignal.timeout(3000),
+		});
+		assert.equal(missingAuthRes.status, 401);
+
+		const missing2FaRes = await fetch(`http://${addr.host}:${addr.port}/portal/${clinicId}/api/accounting/ledger`, {
+			headers: { authorization: "Bearer staff-jwt" },
+			signal: AbortSignal.timeout(3000),
+		});
+		assert.equal(missing2FaRes.status, 401);
+
+		const okStaffRes = await fetch(`http://${addr.host}:${addr.port}/portal/${clinicId}/api/analytics/fraud-audit/logs`, {
+			headers: {
+				authorization: "Bearer staff-jwt",
+				"x-dente-2fa-code": "123456",
+			},
+			signal: AbortSignal.timeout(3000),
+		});
+		assert.equal(okStaffRes.status, 200);
+		const okJson: unknown = await okStaffRes.json();
+		assert.ok(typeof okJson === "object" && okJson !== null);
+		if ("ok" in okJson && "forwardedUrl" in okJson) {
+			assert.equal(okJson.ok, true);
+			assert.equal(okJson.forwardedUrl, "/api/analytics/fraud-audit/logs");
+		} else {
+			assert.fail("Expected ok and forwardedUrl in staff relay response");
+		}
+
+		const bookingWebhookRes = await fetch(
+			`http://${addr.host}:${addr.port}/webhooks/${clinicId}/booking/prodoctorov`,
+			{ signal: AbortSignal.timeout(3000) },
+		);
+		assert.equal(bookingWebhookRes.status, 200);
+		const bookingJson: unknown = await bookingWebhookRes.json();
+		assert.ok(typeof bookingJson === "object" && bookingJson !== null && "forwardedUrl" in bookingJson);
+		assert.equal(bookingJson.forwardedUrl, "/api/webhooks/booking/prodoctorov");
+
+		// Default-disabled clinic denies restricted route with 403 even with auth + 2FA
+		const disabledClinicRes = await fetch(
+			`http://${addr.host}:${addr.port}/portal/clinic-unregistered/api/settings/v2`,
+			{
+				headers: {
+					authorization: "Bearer staff-jwt",
+					"x-dente-2fa-code": "123456",
+				},
+				signal: AbortSignal.timeout(3000),
+			},
+		);
+		assert.equal(disabledClinicRes.status, 403);
 	});
 });

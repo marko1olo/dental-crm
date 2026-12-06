@@ -338,4 +338,5 @@ export * from "./labExchange/index.js";
 export * from "./supplyEdo/index.js";
 export * from "./implantsOrtho/index.js";
 export * from "./v3b4/index.js";
+export * from "./v3b5/index.js";
 

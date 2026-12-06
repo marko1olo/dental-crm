@@ -7,6 +7,7 @@ import {
 } from "../lib/hddPerformanceConfig.js";
 import { defaultDaemonScheduler } from "../services/daemons/index.js";
 import { registerRevenueTaskHandlers } from "../services/daemons/revenueTaskHandlers.js";
+import { registerOpenPlatformTaskHandlers } from "../services/openPlatform/index.js";
 import {
 	startLanDiscoveryService,
 	stopLanDiscoveryService,
@@ -209,6 +210,7 @@ export async function startDenteApiServer(
 
 		// Фоновый обработчик персистентных очередей задач (PostgreSQL FOR UPDATE SKIP LOCKED)
 		registerRevenueTaskHandlers();
+		registerOpenPlatformTaskHandlers();
 		taskQueueWorker = TaskQueueService.startWorker({
 			queues: ["default", "system", "communications", "sync", "revenue_autopilot"],
 			logger: app.log,

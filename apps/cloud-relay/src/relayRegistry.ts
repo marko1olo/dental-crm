@@ -16,6 +16,7 @@ export interface EdgeClinicConnection {
 	readonly protocolVersion: number;
 	readonly publicKey?: KeyObject | string | undefined;
 	readonly appVersion?: string | undefined;
+	readonly remoteStaffAccessEnabled?: boolean | undefined;
 	lastHeartbeatAtMs: number;
 }
 
