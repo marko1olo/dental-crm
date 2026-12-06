@@ -1,4 +1,6 @@
 import React from "react";
+import { useShallow } from "zustand/react/shallow";
+import { useOptionalClinicBranding } from "../../providers/ClinicBrandingProvider.js";
 import { useDocumentBrandingStore } from "../../store/documentBrandingStore.js";
 import { formatPrintBlankField, sanitizeClinicalPrintLabel } from "./DentePrintEngine.js";
 
@@ -29,21 +31,66 @@ export const DentePrintHeader: React.FC<DentePrintHeaderProps> = ({
 	showLogo,
 	showRequisites,
 }) => {
-	const branding = useDocumentBrandingStore();
+	const storeBranding = useDocumentBrandingStore(
+		useShallow((s) => ({
+			clinicName: s.clinicName,
+			clinicLegalName: s.clinicLegalName,
+			clinicAddress: s.clinicAddress,
+			clinicPhone: s.clinicPhone,
+			clinicInn: s.clinicInn,
+			clinicOgrn: s.clinicOgrn,
+			licenseNumber: s.licenseNumber,
+			logoUrl: s.logoUrl,
+			slogan: s.slogan,
+			showClinicLogo: s.showClinicLogo,
+			showClinicRequisites: s.showClinicRequisites,
+		})),
+	);
+	const clinicBrandingCtx = useOptionalClinicBranding();
+	const providerBranding = clinicBrandingCtx?.branding ?? null;
+
 	const resolvedName = sanitizeClinicalPrintLabel(
 		formatPrintBlankField(
-			legalName || clinicName || branding.clinicLegalName || branding.clinicName,
+			legalName ||
+				clinicName ||
+				providerBranding?.clinicLegalName ||
+				providerBranding?.clinicName ||
+				storeBranding.clinicLegalName ||
+				storeBranding.clinicName,
 		),
 	);
-	const resolvedLogo = logoUrl !== undefined ? logoUrl : branding.logoUrl;
-	const resolvedShowLogo = showLogo ?? branding.showClinicLogo;
-	const resolvedShowRequisites = showRequisites ?? branding.showClinicRequisites;
-	const resolvedSlogan = slogan !== undefined ? slogan : branding.slogan;
-	const resolvedAddress = formatPrintBlankField(address || branding.clinicAddress);
-	const resolvedPhone = formatPrintBlankField(phone || branding.clinicPhone);
-	const resolvedInn = formatPrintBlankField(inn || branding.clinicInn);
-	const resolvedOgrn = (ogrn || branding.clinicOgrn || "").trim();
-	const resolvedLicense = formatPrintBlankField(licenseNumber || branding.licenseNumber);
+	const resolvedLogo =
+		logoUrl !== undefined
+			? logoUrl
+			: providerBranding
+				? (providerBranding.logoUrl ?? storeBranding.logoUrl)
+				: storeBranding.logoUrl;
+	const resolvedShowLogo =
+		showLogo ?? providerBranding?.showClinicLogo ?? storeBranding.showClinicLogo;
+	const resolvedShowRequisites =
+		showRequisites ??
+		providerBranding?.showClinicRequisites ??
+		storeBranding.showClinicRequisites;
+	const rawSlogan =
+		slogan !== undefined
+			? slogan
+			: providerBranding
+				? providerBranding.slogan
+				: storeBranding.slogan;
+	const resolvedSlogan = rawSlogan ? sanitizeClinicalPrintLabel(rawSlogan) : "";
+	const resolvedAddress = sanitizeClinicalPrintLabel(
+		formatPrintBlankField(
+			address || providerBranding?.clinicAddress || storeBranding.clinicAddress,
+		),
+	);
+	const resolvedPhone = formatPrintBlankField(
+		phone || providerBranding?.clinicPhone || storeBranding.clinicPhone,
+	);
+	const resolvedInn = formatPrintBlankField(inn || storeBranding.clinicInn);
+	const resolvedOgrn = (ogrn || storeBranding.clinicOgrn || "").trim();
+	const resolvedLicense = formatPrintBlankField(
+		licenseNumber || providerBranding?.clinicLicenseNumber || storeBranding.licenseNumber,
+	);
 
 	return (
 		<header className="dente-print-header print-paper-sheet">

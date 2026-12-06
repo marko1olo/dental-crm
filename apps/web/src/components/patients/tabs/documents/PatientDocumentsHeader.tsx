@@ -21,7 +21,7 @@ export const PatientDocumentsHeader: React.FC<PatientDocumentsHeaderProps> = ({
 	useEffect(() => {
 		if (!isBlanksMenuOpen) return;
 		const handleClickOutside = (e: MouseEvent) => {
-			if (blanksMenuRef.current && !blanksMenuRef.current.contains(e.target as Node)) {
+			if (blanksMenuRef.current && e.target instanceof Node && !blanksMenuRef.current.contains(e.target)) {
 				setIsBlanksMenuOpen(false);
 			}
 		};

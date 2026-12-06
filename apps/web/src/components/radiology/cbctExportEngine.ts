@@ -21,6 +21,7 @@ import type {
 	AlveolarContainmentResult, CrossSectionImplantPose,
 	MandibularCanalCrossSection, NerveSafetyAuditResult, VirtualImplantSpec,
 } from "./implantSafetyEngine";
+import { DentePrintEngine, type DentePrintResult } from "../print/DentePrintEngine";
 import {
 	type CbctVoxelVolume,
 	type Point3D,
@@ -586,27 +587,21 @@ export async function generateCbctPlanningPdfReport(
 }
 
 /**
- * Opens printable preview window and triggers browser print dialog.
+ * Opens printable preview via DentePrintEngine and triggers browser print dialog.
  */
 export function openCbctReportPrintWindow(
 	data: CbctReportData,
 	options: CbctReportRenderOptions = {},
-): Window | null {
-	if (typeof window === "undefined" || !window.open) {
+): DentePrintResult | null {
+	if (typeof window === "undefined") {
 		return null;
 	}
 
 	const html = renderCbctReportHtml(data, options);
-	const printWindow = window.open("", "_blank");
-	if (printWindow) {
-		printWindow.document.open();
-		printWindow.document.write(html);
-		printWindow.document.close();
-		setTimeout(() => {
-			printWindow.print();
-		}, 300);
-	}
-	return printWindow;
+	return DentePrintEngine.printHtml(html, {
+		title: "Протокол КЛКТ-планирования имплантации",
+		printDelayMs: 120,
+	});
 }
 
 /**

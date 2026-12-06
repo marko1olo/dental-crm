@@ -1,4 +1,6 @@
+import { useDocumentBrandingStore } from "../../../store/documentBrandingStore";
 import { showToast } from "../../GlobalToast";
+import { DentePrintEngine } from "../../print/DentePrintEngine";
 import {
 	exportRetroactiveBatchToCsv,
 	generateRetroactiveDossierPrintHtml,
@@ -18,21 +20,20 @@ export function printRetroactiveDossierAction({
 		showToast("Сначала сформируйте журналы за период", "warning");
 		return;
 	}
-	const printWin = window.open("", "_blank", "width=1100,height=800");
-	if (!printWin) {
-		showToast("Разрешите всплывающие окна для печати досье", "error");
-		return;
-	}
+	const branding = useDocumentBrandingStore.getState();
+	const clinicName =
+		branding.clinicLegalName.trim() ||
+		branding.clinicName.trim() ||
+		"Стоматологическая клиника";
 	const html = generateRetroactiveDossierPrintHtml(generatedDays, {
-		clinicName: "ООО «Стоматологическая клиника ДЕНТЕ»",
+		clinicName,
 		periodLabelRu,
 		headNurseName: nurseFullName,
 	});
-	printWin.document.open();
-	printWin.document.write(html);
-	printWin.document.close();
-	printWin.focus();
-	setTimeout(() => printWin.print(), 400);
+	DentePrintEngine.printHtml(html, {
+		title: `Сводное досье санитарного контроля (${periodLabelRu})`,
+		printDelayMs: 150,
+	});
 }
 
 export function exportRetroactiveCsvAction({

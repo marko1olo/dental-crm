@@ -1,6 +1,27 @@
 import type { BactericidalEquipment, BactericidalLogEntry } from "@dental/shared";
 import { generateBactericidalJournalPrintHtml } from "@dental/shared";
+import { isStringUnionValue } from "../../../utils/typeGuards";
 import { showToast } from "../../GlobalToast";
+import { DentePrintEngine } from "../../print/DentePrintEngine";
+
+const BACTERICIDAL_OPERATING_MODES = [
+	"continuous_presence",
+	"pre_op_preparation",
+	"post_cleaning",
+	"intermittent",
+] as const;
+
+const BACTERICIDAL_DEVICE_TYPES = [
+	"recirculator_closed",
+	"irradiator_open",
+	"combined",
+] as const;
+
+const BACTERICIDAL_LAMP_STATUSES = [
+	"normal",
+	"warning_replace_soon",
+	"expired_replace_now",
+] as const;
 
 export function handlePrintBactericidalJournal({
 	equipments,
@@ -40,7 +61,9 @@ export function handlePrintBactericidalJournal({
 				sessionEndTime: sEnd,
 				durationMinutes: dur,
 				durationHours: Number((dur / 60).toFixed(2)),
-				operatingMode: (l.operatingMode as "continuous_presence" | "pre_op_preparation" | "post_cleaning" | "intermittent") || "continuous_presence",
+				operatingMode: isStringUnionValue(l.operatingMode, BACTERICIDAL_OPERATING_MODES)
+					? l.operatingMode
+					: "continuous_presence",
 				cumulativeHoursAfterSession: Number(l.cumulativeHoursAfterSession) || 0,
 				operatorStaffFullName: l.operatorName || operatorStaffFullName,
 				notes: l.notes || "",
@@ -54,26 +77,25 @@ export function handlePrintBactericidalJournal({
 			roomVolumeM3: Number(targetEquip.roomVolumeM3) || 45,
 			deviceBrand: targetEquip.deviceBrand,
 			serialNumber: targetEquip.serialNumber,
-			deviceType: (targetEquip.deviceType as "recirculator_closed" | "irradiator_open" | "combined") || "recirculator_closed",
+			deviceType: isStringUnionValue(targetEquip.deviceType, BACTERICIDAL_DEVICE_TYPES)
+				? targetEquip.deviceType
+				: "recirculator_closed",
 			lampType: targetEquip.lampType || "TUV 30W",
 			lampCount: Number(targetEquip.lampCount) || 2,
 			totalOperatingHours: Number(targetEquip.totalOperatingHours) || 0,
 			maxLampHours: Number(targetEquip.maxLampHours) || 8000,
 			remainingLampHours: Number(targetEquip.remainingLampHours) || (Number(targetEquip.maxLampHours || 8000) - Number(targetEquip.totalOperatingHours || 0)),
 			remainingLampPercent: Number(targetEquip.remainingLampPercent) || 100,
-			lampStatus: (targetEquip.lampStatus as "normal" | "warning_replace_soon" | "expired_replace_now") || "normal",
+			lampStatus: isStringUnionValue(targetEquip.lampStatus, BACTERICIDAL_LAMP_STATUSES)
+				? targetEquip.lampStatus
+				: "normal",
 			isLampCritical: targetEquip.lampStatus === "expired_replace_now",
 		},
 		sessions: equipSessions,
 	});
 
-	const printWin = window.open("", "_blank");
-	if (!printWin) {
-		showToast("Разрешите всплывающие окна для печати журнала", "error");
-		return;
-	}
-	printWin.document.write(html);
-	printWin.document.close();
-	printWin.focus();
-	setTimeout(() => printWin.print(), 500);
+	DentePrintEngine.printHtml(html, {
+		title: "Журнал учёта работы бактерицидных облучателей",
+		printDelayMs: 120,
+	});
 }

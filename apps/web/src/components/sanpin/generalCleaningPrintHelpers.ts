@@ -4,6 +4,7 @@ import {
 	generateGeneralCleaningJournalPrintHtml,
 } from "@dental/shared";
 import { showToast } from "../GlobalToast";
+import { DentePrintEngine } from "../print/DentePrintEngine";
 import type { SanpinAppLogicContext } from "./sanpinConsolidatedExportHelpers";
 
 function normalizeCleaningStatus(
@@ -57,35 +58,10 @@ export function printGeneralCleaningJournal(
 		},
 	});
 
-	const printWindow = window.open("", "_blank");
-	if (printWindow) {
-		printWindow.document.write(html);
-		printWindow.document.close();
-		printWindow.focus();
-		setTimeout(() => {
-			printWindow.print();
-		}, 250);
-	} else {
-		const iframe = document.createElement("iframe");
-		iframe.style.position = "fixed";
-		iframe.style.right = "0";
-		iframe.style.bottom = "0";
-		iframe.style.width = "0";
-		iframe.style.height = "0";
-		iframe.style.border = "none";
-		document.body.appendChild(iframe);
-		const doc = iframe.contentWindow?.document;
-		if (doc) {
-			doc.open();
-			doc.write(html);
-			doc.close();
-			iframe.contentWindow?.focus();
-			setTimeout(() => {
-				iframe.contentWindow?.print();
-				setTimeout(() => document.body.removeChild(iframe), 1000);
-			}, 300);
-		}
-	}
+	DentePrintEngine.printHtml(html, {
+		title: "Журнал генеральных уборок",
+		printDelayMs: 120,
+	});
 }
 
 export function exportGeneralCleaningLogsCsv(logs: GeneralCleaningLog[]): void {

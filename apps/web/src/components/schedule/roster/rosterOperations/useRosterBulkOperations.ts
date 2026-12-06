@@ -15,6 +15,7 @@ import {
 	addDaysToDateIso,
 } from "../doctorWeeklyScheduleGenerator";
 import { applyCellShiftPreset } from "../rosterDateUtils";
+import { DentePrintEngine } from "../../../print/DentePrintEngine";
 
 interface UseRosterBulkOperationsParams {
 	weekStartDateIso: string;
@@ -45,11 +46,10 @@ export function useRosterBulkOperations({
 
 	const handlePrintSchedule = () => {
 		const html = generatePrintableRosterHtml(shifts, weekStartDateIso, weekEndDateIso, clinicName, cabinets);
-		const win = window.open("", "_blank");
-		if (win) {
-			win.document.open(); win.document.write(html); win.document.close(); win.focus();
-			setTimeout(() => win.print(), 300);
-		}
+		DentePrintEngine.printHtml(html, {
+			title: "График смен врачей",
+			printDelayMs: 120,
+		});
 	};
 
 	const handleApplyPreset = (preset: "five_day" | "two_two" | "morning" | "evening" | "full_day", label: string) => {

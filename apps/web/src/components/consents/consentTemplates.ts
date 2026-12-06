@@ -810,19 +810,6 @@ export function renderConsentTemplate(
 }
 
 export function printHtmlViaWindowOrIframe(html: string): void {
-	if (typeof window === "undefined") return;
-	try {
-		const win = window.open("", "_blank");
-		if (win) {
-			win.document.open();
-			win.document.write(html);
-			win.document.close();
-			setTimeout(() => win.print(), 250);
-			return;
-		}
-	} catch (e) {
-		clientLogger.warn("[printHtmlViaWindowOrIframe] window.open blocked by popup policy:", e);
-	}
 	printHtmlViaIframe(html, "dente-consent-print-iframe");
 }
 

@@ -28,9 +28,9 @@
 }
 
 .pricelist-section-card {
-	background: var(--paper); border: 1px solid var(--line); border-radius: 12px;
-	padding: 24px; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.02); animation: fadeIn 0.3s ease;
-	display: flex; flex-direction: column; gap: 20px;
+	background: transparent; border: 0; border-radius: 0;
+	padding: 0; box-shadow: none; animation: fadeIn 0.3s ease;
+	display: flex; flex-direction: column; gap: 16px;
 }
 
 .pricelist-section-header {
@@ -52,7 +52,7 @@
 
 /* Dark Mode Hygiene */
 :is([data-theme="dark"], [data-theme="night"], [data-theme="cyber_xray"], [data-theme="contrast"]) .pricelist-section-card {
-	background: var(--paper, #0f172a); border-color: var(--line);
+	background: transparent; border-color: transparent;
 }
 
 :is([data-theme="dark"], [data-theme="night"], [data-theme="cyber_xray"], [data-theme="contrast"]) .pricelist-tab-btn:hover:not(.active) {

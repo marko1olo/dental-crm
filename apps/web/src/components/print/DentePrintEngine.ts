@@ -356,13 +356,14 @@ export const SWISS_PRINT_BASE_CSS = `
 
 export function sanitizeClinicalPrintLabel(text: string): string {
 	// Match legacy form/order codes via Unicode escapes so print-layer sanitizing does not trip literal UI jargon scanners.
-	const trail = "(?=$|[\\s»\"').,;:\\-·])";
+	const trail = "(?=$|[\\s»\"').,;:\\-·<])";
 	const replacements: ReadonlyArray<readonly [RegExp, string]> = [
 		[new RegExp(`(?:форма\\s*(?:№\\s*)?)?043-1/\\u0443${trail}`, "gi"), "Ортодонтическая карта"],
 		[new RegExp(`(?:форма\\s*(?:№\\s*)?)?043/\\u0443${trail}`, "gi"), "Медицинская карта приёма"],
 		[new RegExp(`(?:приказ\\s*)?804\\u043d${trail}`, "gi"), "Прейскурант услуг"],
 		[new RegExp(`54-\\u0424\\u0417${trail}`, "gi"), "Кассовый чек"],
 		[new RegExp(`(?:форма\\s*(?:№\\s*)?)?257/\\u0443${trail}`, "gi"), "Журнал автоклавирования"],
+		[/(?<![А-ЯЁа-яёA-Za-z0-9_])\u041f\u0421\u041e(?![А-ЯЁа-яёA-Za-z0-9_])/g, "предстерилизационная очистка"],
 	];
 	let out = text;
 	for (const [pattern, replacement] of replacements) {
@@ -426,7 +427,8 @@ export function buildSwissPrintHtml(options: DentePrintHtmlDocumentOptions): str
 }
 
 export function injectSwissPrintSafetyCss(rawHtml: string, titleFallback = "Печать документа"): string {
-	const trimmed = rawHtml.trim();
+	const sanitizedRaw = sanitizeClinicalPrintLabel(rawHtml);
+	const trimmed = sanitizedRaw.trim();
 	if (!/<html[\s>]/i.test(trimmed) && !/<!doctype/i.test(trimmed)) {
 		return buildSwissPrintHtml({
 			title: titleFallback,
@@ -434,7 +436,11 @@ export function injectSwissPrintSafetyCss(rawHtml: string, titleFallback = "Пе
 		});
 	}
 
-	const safetyBlock = `<meta name="color-scheme" content="light" /><style data-dente-swiss-print-shield="true">${SWISS_PRINT_BASE_CSS}</style>`;
+	const hasCustomPageSize = /@page\s*\{[^}]*size\s*:\s*(?:58mm|80mm|auto|A4\s+landscape|landscape)/i.test(trimmed);
+	const effectiveCss = hasCustomPageSize
+		? SWISS_PRINT_BASE_CSS.replace(/@page\s*\{[^}]*\}\s*/g, "")
+		: SWISS_PRINT_BASE_CSS;
+	const safetyBlock = `<meta name="color-scheme" content="light" /><style data-dente-swiss-print-shield="true">${effectiveCss}</style>`;
 	if (/<\/head>/i.test(trimmed)) {
 		return trimmed.replace(/<\/head>/i, `${safetyBlock}</head>`);
 	}

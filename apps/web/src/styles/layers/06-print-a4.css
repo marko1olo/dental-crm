@@ -53,6 +53,10 @@
 	--line: #d1d5db;
 	--line-strong: #9ca3af;
 	--print-brand: #0f766e;
+	--warning: #d97706;
+	--warning-ink: #92400e;
+	--warning-soft: #fef3c7;
+	--warning-line: #f59e0b;
 	background: #ffffff;
 	background-color: #ffffff;
 	color: #111827;
@@ -327,7 +331,7 @@
 	white-space: nowrap;
 }
 
-/* ── 5. @MEDIA PRINT: 100% DARK MODE RESET & ZERO DOUBLE MARGINS ─────────── */
+/* ── 5. @MEDIA PRINT: 100% DARK MODE RESET & CONSOLIDATED A4 DOMAIN RULES ── */
 
 @media print {
 	@page {
@@ -338,6 +342,23 @@
 			font-size: 7.5pt;
 			color: #4b5563;
 		}
+	}
+
+	:where(
+		[data-theme="dark"],
+		[data-theme="night"],
+		[data-theme="oled"],
+		[data-theme="ocean"],
+		[data-theme="emerald"],
+		[data-theme="cyber_xray"],
+		html.dark
+	) :where(*) {
+		background: #ffffff !important;
+		background-color: #ffffff !important;
+		color: #111827 !important;
+		border-color: #e2e8f0 !important;
+		box-shadow: none !important;
+		text-shadow: none !important;
 	}
 
 	:root,
@@ -370,6 +391,11 @@
 		padding: 0 !important;
 	}
 
+	body:has(> .pricelist-studio-overlay) > *:not(#portal-root):not(.pricelist-studio-overlay),
+	body:has(> .print-layer) > *:not(.print-layer) {
+		display: none !important;
+	}
+
 	.no-print,
 	.print\:hidden,
 	[data-no-print],
@@ -379,15 +405,115 @@
 	.dente-docs-mobile-tabs,
 	.dente-mobile-drag-handle,
 	.dente-docs-footer-bar,
+	.dente-document-actions,
+	.dente-category-tabs,
+	.dente-quick-role-scenarios,
+	.dente-patient-contracts,
+	.dente-documents-header,
+	.dente-documents-sidebar,
+	.dente-documents-header-actions,
+	.dente-btn-primary-cta,
+	.fast-print-header,
+	.fast-print-subbar,
+	.fast-print-landlord-drawer,
+	.fast-print-mobile-handle-wrap,
+	.fast-print-mobile-bottom-bar,
+	.fast-print-no-print,
+	.studio-drag-handle,
+	.studio-header button,
+	.studio-footer,
+	.pricelist-header-actions,
+	.pricelist-toolbar,
+	.pricelist-floating-bottom-bar,
+	.pricelist-form-drawer,
+	.pricelist-drawer-overlay,
+	.pricelist-toast,
+	.pricelist-quick-bundles-shelf,
+	.pricelist-actions-cell,
+	.pricelist-drag-handle,
+	.pricelist-btn,
+	.emr-studio-header,
+	.emr-studio-nav,
+	.emr-studio-completeness,
+	.cashier-primary-cta,
+	.cashier-secondary-btn,
+	.cashier-tab-btn,
+	.cashier-drag-handle,
+	.implant-passport-header-bar,
+	.implant-passport-actions,
+	.implant-passport-tabs-nav,
+	nav[role="tablist"],
+	.cw-modal-overlay:not(:has(.print-paper-sheet)),
+	.cw-modal-header,
+	.cw-modal-footer,
+	.waste-modal-overlay:not(:has(.print-paper-sheet)),
+	.waste-modal-header,
+	.waste-modal-footer,
+	.guest-portal-actions,
+	.odontogram-toolbar,
+	.odontogram-selection-toolbar,
+	.odontogram-stamp-palette,
+	.tooth-radial-menu,
+	.tooth-hover-quick-hud,
+	.mobile-quadrant-tabs-container,
+	.perio-toolbar-actions,
+	.perio-presets-container,
+	.perio-protocols-panel,
+	.perio-mobile-floating-bar,
+	.perio-insert-btn,
+	.perio-detailed-controls,
+	.perio-site-nav-btn,
+	.perio-depth-btn,
+	.perio-close-btn,
+	.interactive-periodontogram button,
+	.perio-modal-overlay button,
+	.photo-protocol-header,
+	.photo-protocol-tabs,
+	.photo-slot-actions,
+	.radiology-report-toolbar,
+	.radiology-report-sidebar,
+	.surgery-hub-header-bar,
+	.surgery-hub-scenarios-nav,
+	.surgery-hub-tabs-nav,
+	.surgery-hub-footer,
+	.surgery-hub-drag-handle,
+	.treatment-presenter-header,
+	.treatment-presenter-tabs,
+	.treatment-presenter-footer,
+	.tp-studio-drag-handle-wrap,
+	.tp-studio-header-btn,
+	.tp-segmented-control,
+	.tp-studio-footer,
+	.clinical-diary-print-toolbar,
+	.vde-043-print-toolbar,
+	.clinical-diary-print-footer,
+	.vde-043-print-footer,
+	.warranty-modal-header,
+	.warranty-tabs-bar,
+	.warranty-modal-footer,
+	.warranty-btn-secondary,
+	.warranty-btn-primary,
+	.warranty-btn-icon,
+	.warranty-mobile-drag-handle,
+	.roster-header-top button,
+	.roster-nav-bar,
+	.roster-footer,
+	.roster-cell-add-btn,
 	.sidebar,
 	.topbar,
 	.app-sidebar,
 	.app-header,
 	.app-navbar,
+	.control-center,
+	.help-drawer,
+	.toast-container,
 	.mobile-tab-bar,
 	.dnt-bottom-nav,
 	.global-toast,
 	[role="tooltip"],
+	[role="dialog"] header:not(.a4-header):not(.dente-a4-sheet-header),
+	[role="dialog"] footer:not(.a4-running-footer):not(.dente-a4-sheet-footer),
+	[role="dialog"] [data-testid="tax-cert-mobile-thumb-bar"],
 	aside,
 	nav {
 		display: none !important;
@@ -395,6 +521,8 @@
 
 	[role="dialog"],
 	[role="dialog"] > div,
+	[role="dialog"] main,
+	.fixed.inset-0,
 	.pro-a4-viewport,
 	.pro-a4-paper-container,
 	.pro-a4-sheet-stack,
@@ -403,6 +531,53 @@
 	.dente-docs-studio-container,
 	.dente-docs-studio-body,
 	.dente-docs-preview-area,
+	.dente-documents-modal-backdrop,
+	.dente-documents-modal-container,
+	.dente-documents-body,
+	.dente-documents-preview-area,
+	.fast-print-modal-backdrop,
+	.fast-print-modal-container,
+	.fast-print-preview-scroll,
+	.studio-overlay,
+	.studio-modal-container,
+	.pricelist-studio-overlay,
+	.pricelist-studio-modal,
+	.pricelist-table-container,
+	.emr-studio-backdrop,
+	.emr-studio-modal,
+	.emr-studio-window,
+	.emr-studio-body,
+	.emr-studio-preview-container,
+	.cashier-studio-overlay,
+	.cashier-studio-modal,
+	.implant-passport-modal-backdrop,
+	.implant-passport-card-container,
+	.implant-passport-content,
+	.perio-modal-overlay,
+	.perio-modal-content,
+	.photo-protocol-modal-backdrop,
+	.photo-protocol-modal,
+	.radiology-report-modal,
+	.radiology-report-workspace,
+	.radiology-report-preview-scroll,
+	.surgery-hub-modal-backdrop,
+	.surgery-hub-card-container,
+	.tp-studio-overlay,
+	.tp-studio-dialog,
+	.clinical-diary-print-overlay,
+	.vde-043-print-overlay,
+	.clinical-diary-print-sheet,
+	.vde-043-print-sheet,
+	.warranty-modal-overlay,
+	.warranty-modal-window,
+	.warranty-modal-body,
+	.warranty-preview-container,
+	.warranty-preview-frame,
+	.roster-modal-overlay,
+	.roster-modal-container,
+	.odontogram-print-page,
+	.app-shell,
+	.modal-content-wrapper,
 	.print-layer,
 	.printable-area {
 		position: static !important;
@@ -432,6 +607,21 @@
 	.dente-a4-paper-sheet,
 	.dente-a4-paper,
 	.premium-doc-sheet,
+	.fast-print-a4-sheet,
+	.partisan-insert-sheet,
+	.partisan-insert-content,
+	.emr-studio-a4-sheet,
+	.radiology-report-a4-sheet,
+	.treatment-appendix-print-doc,
+	.patient-friendly-estimate-doc,
+	.guest-portal-card,
+	.kraft-printable-area,
+	.print-content,
+	.pos-receipt-container,
+	.cashier-thermal-tape,
+	#printable-lab-order-sheet,
+	#print-043,
+	#print-medical-card,
 	[data-paper-sheet] {
 		position: relative !important;
 		width: 100% !important;
@@ -445,18 +635,296 @@
 		background: #ffffff !important;
 		background-color: #ffffff !important;
 		color: #111827 !important;
+		overflow: visible !important;
+	}
+
+	.shift-z-report-printable {
+		position: relative !important;
+		width: 100% !important;
+		max-width: 80mm !important;
+		margin: 0 auto !important;
+		padding: 10px !important;
+		font-family: monospace !important;
+		font-size: 11px !important;
+		color: #111827 !important;
+		background: #ffffff !important;
+	}
+
+	.warranty-preview-iframe {
+		height: 100vh !important;
+	}
+
+	/* Domain Print Specifics (Pricelist, Treatment Plan, Perio, Radiology, Implants, Partisan) */
+	.pricelist-table {
+		width: 100% !important;
+		border-collapse: collapse !important;
+		font-size: 9pt !important;
+	}
+
+	.pricelist-table th,
+	.pricelist-table td {
+		border: 1px solid #cbd5e1 !important;
+		padding: 4px 6px !important;
+		color: #111827 !important;
+		break-inside: avoid !important;
+		page-break-inside: avoid !important;
+	}
+
+	.pricelist-table th {
+		background: #f1f5f9 !important;
+		font-weight: 700 !important;
+	}
+
+	.partisan-meta-table td {
+		background: #ffffff !important;
+		color: #111827 !important;
+		border-color: #111827 !important;
+	}
+
+	.partisan-glue-margin,
+	.partisan-section-bar,
+	.partisan-cell-label,
+	.partisan-fdi-badge,
+	.partisan-diagnosis-box {
+		background: #f3f4f6 !important;
+		color: #111827 !important;
+		border-color: #111827 !important;
+	}
+
+	.fast-print-cut-line {
+		border-top: 1.5px dashed #111827 !important;
+		color: #111827 !important;
+	}
+
+	.implant-passport-display-card,
+	.anatomical-jaw-arch-container {
+		border: 1px solid #cbd5e1 !important;
+		box-shadow: none !important;
+		background: #ffffff !important;
+		color: #111827 !important;
+		break-inside: avoid !important;
+		page-break-inside: avoid !important;
+	}
+
+	.interactive-periodontogram {
+		background: #ffffff !important;
+		color: #111827 !important;
+		border: 1px solid #d1d5db !important;
+		border-radius: 0 !important;
+		box-shadow: none !important;
+		padding: 0 !important;
+		max-width: 100% !important;
+	}
+
+	.perio-header-row {
+		border-bottom: 2px solid #111827 !important;
+		padding-bottom: 6px !important;
+		margin-bottom: 10px !important;
+	}
+
+	.perio-header-row h2 {
+		color: #111827 !important;
+		font-size: 14pt !important;
+	}
+
+	.perio-header-row span {
+		border-color: #111827 !important;
+		color: #111827 !important;
+	}
+
+	.perio-conclusion-panel {
+		background: #f9fafb !important;
+		border: 1px solid #9ca3af !important;
+		color: #111827 !important;
+		break-inside: avoid !important;
+		page-break-inside: avoid !important;
+	}
+
+	.perio-psr-grid {
+		grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+		gap: 6px !important;
+		break-inside: avoid !important;
+		page-break-inside: avoid !important;
+	}
+
+	.perio-psr-grid > div {
+		background: #ffffff !important;
+		border: 1px solid #9ca3af !important;
+		padding: 6px !important;
+	}
+
+	.perio-detailed-wrapper {
+		display: block !important;
+		break-inside: avoid !important;
+		page-break-inside: avoid !important;
+		margin-top: 8px !important;
+	}
+
+	.perio-arch-card {
+		background: #ffffff !important;
+		border: 1px solid #111827 !important;
+		break-inside: avoid !important;
+		page-break-inside: avoid !important;
+	}
+
+	.perio-print-footer {
+		display: flex !important;
+		break-inside: avoid !important;
+		page-break-inside: avoid !important;
+		border-top: 1.5px solid #111827 !important;
+		margin-top: 16px !important;
+		padding-top: 10px !important;
+		color: #111827 !important;
+		font-size: 9pt !important;
+	}
+
+	.radiology-report-clinic-name,
+	.radiology-report-doc-title,
+	.radiology-report-conclusion-title {
+		color: #111827 !important;
+	}
+
+	.radiology-report-patient-card,
+	.radiology-report-conclusion-box,
+	.radiology-report-snap-card {
+		border-color: #cbd5e1 !important;
+		background: transparent !important;
+	}
+
+	.radiology-report-findings-table th,
+	.radiology-report-findings-table td {
+		border-color: #cbd5e1 !important;
+		color: #111827 !important;
+	}
+
+	.treatment-appendix-parties-grid {
+		border: 1pt solid #111827 !important;
+		background: #ffffff !important;
+		color: #111827 !important;
+		break-inside: avoid !important;
+		page-break-inside: avoid !important;
+	}
+
+	.treatment-appendix-parties-grid * {
+		color: #111827 !important;
+	}
+
+	.treatment-print-table {
+		width: 100% !important;
+		border-collapse: collapse !important;
+		page-break-inside: auto !important;
+		font-size: 8.5pt !important;
+		border: 1pt solid #111827 !important;
+		background: #ffffff !important;
+	}
+
+	.treatment-print-table th,
+	.treatment-print-table td {
+		border: 0.5pt solid #111827 !important;
+		color: #111827 !important;
+		background: #ffffff !important;
+		padding: 4px 6px !important;
+	}
+
+	.treatment-print-table th {
+		background: #f8fafc !important;
+		font-weight: 800 !important;
+		text-align: center !important;
+	}
+
+	.treatment-print-stage-header td {
+		background: #f1f5f9 !important;
+		color: #111827 !important;
+		font-weight: 800 !important;
+		border-top: 1.5pt solid #111827 !important;
+		border-bottom: 1pt solid #111827 !important;
+	}
+
+	.treatment-print-total-row td {
+		background: #ffffff !important;
+		color: #111827 !important;
+		font-weight: 900 !important;
+		border-top: 2pt solid #111827 !important;
+		font-size: 9.5pt !important;
+	}
+
+	.patient-stage-card {
+		border: 1pt solid #94a3b8 !important;
+		background: #ffffff !important;
+		break-inside: avoid !important;
+		page-break-inside: avoid !important;
+		margin-bottom: 12px !important;
+		padding: 10px 12px !important;
+	}
+
+	.patient-stage-pill {
+		background: #ffffff !important;
+		color: #334155 !important;
+		border: 0.5pt solid #94a3b8 !important;
+	}
+
+	.patient-proc-table {
+		border-collapse: collapse !important;
+		width: 100% !important;
+	}
+
+	.patient-proc-table th,
+	.patient-proc-table td {
+		border-bottom: 0.5pt solid #cbd5e1 !important;
+		color: #111827 !important;
+		background: #ffffff !important;
+	}
+
+	.patient-proc-tooth-badge {
+		background: #f0fdfa !important;
+		color: #0f766e !important;
+		border: 0.5pt solid #99f6e4 !important;
+	}
+
+	.patient-finance-card {
+		border: 1pt solid #94a3b8 !important;
+		background: #ffffff !important;
+		break-inside: avoid !important;
+		page-break-inside: avoid !important;
+	}
+
+	.patient-finance-card.highlight {
+		border: 1.5pt solid #0d9488 !important;
+		background: #f0fdfa !important;
+	}
+
+	.patient-finance-card-value {
+		color: #0d9488 !important;
+	}
+
+	.treatment-sig-box {
+		border-top: 1pt solid #111827 !important;
+		color: #111827 !important;
+	}
+
+	.treatment-doc-watermark {
+		color: rgba(0, 0, 0, 0.02) !important;
 	}
 
 	.pro-a4-page-sheet:not(:last-child),
-	.dente-a4-doc--page-break:not(:last-child) {
+	.dente-a4-doc--page-break:not(:last-child),
+	.fast-print-page-break,
+	.radiology-report-a4-sheet:not(:last-child) {
 		page-break-after: always !important;
 		break-after: page !important;
 	}
 
 	.pro-a4-page-sheet:last-child,
-	.dente-a4-doc:last-child {
+	.dente-a4-doc:last-child,
+	.fast-print-a4-sheet:last-child,
+	.radiology-report-a4-sheet:last-child {
 		page-break-after: auto !important;
 		break-after: auto !important;
+	}
+
+	.print-break-before {
+		break-before: page !important;
+		page-break-before: always !important;
 	}
 
 	.dente-print-watermark {
@@ -467,12 +935,19 @@
 
 	.dente-print-table thead,
 	.a4-table thead,
+	.treatment-print-table thead,
 	table thead {
 		display: table-header-group !important;
 	}
 
 	.dente-print-table tr,
 	.a4-table tr,
+	.treatment-print-table tr,
+	.meta-table tr,
+	.treatment-estimator-table tr,
+	.sanpin-journal-table tr,
+	.fast-print-table th,
+	.fast-print-table td,
 	table tr {
 		break-inside: avoid !important;
 		page-break-inside: avoid !important;
@@ -481,14 +956,57 @@
 	.dente-print-signature-block,
 	.dente-print-qr-footer,
 	.dente-print-totals,
-	.a4-sign-grid {
+	.a4-sign-grid,
+	.doc-sign-zone,
+	.doc-signature-block,
+	.doc-stamp-box,
+	.doc-qr-stamp,
+	.doc-soap-section,
+	.doc-odontogram-box,
+	.doc-radiology-grid,
+	.signature-row,
+	.signature-block,
+	.signatures,
+	.sig-box,
+	.ukep-stamp-card,
+	.soap-diary-card,
+	.stamp-seal,
+	.dente-a4-sheet-footer,
+	.sign-block,
+	.stamp-box,
+	.gost-digital-stamp,
+	.total-words-box,
+	.executive-requisites,
+	.meta,
+	.notice,
+	.dmft-box,
+	.fast-print-sign-grid,
+	.fast-print-avoid-break,
+	.treatment-print-signatures,
+	.treatment-print-warranties,
+	.patient-finance-grid,
+	.guest-portal-grid,
+	.guest-portal-field,
+	.guest-portal-scan-card,
+	.treatment-plan-card,
+	.treatment-stage-section,
+	.prescription-blank-container,
+	.fiscal-receipt-print-wrapper,
+	.print-avoid-break,
+	.page-break-avoid {
 		break-inside: avoid !important;
 		page-break-inside: avoid !important;
 	}
 
 	.dente-print-title,
 	.dente-print-section-title,
+	.a4-header,
+	.header,
+	.header-grid,
 	.a4-section-heading,
+	.doc-soap-heading,
+	.doc-official-title-box,
+	.section-title,
 	h1,
 	h2,
 	h3 {

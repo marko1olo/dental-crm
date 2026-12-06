@@ -5,8 +5,11 @@
 
 import React, { useMemo } from "react";
 import { Activity, Award, Copy, Printer, QrCode, Send, Share2, ShieldCheck, TriangleAlert } from "lucide-react";
-import { generateCode128Svg, generateQrCodeSvg } from "@dental/shared";
+import { escapeHtml, generateCode128Svg, generateQrCodeSvg } from "@dental/shared";
 import { buildWarrantyPortalUrl } from "../../lib/publicPortalRoute";
+import { useOptionalClinicBranding } from "../../providers/ClinicBrandingProvider";
+import { useDocumentBrandingStore } from "../../store/documentBrandingStore";
+import { DentePrintEngine } from "../print/DentePrintEngine";
 import { DenteButton } from "../ui/DenteButton";
 import { showToast } from "../GlobalToast";
 import { DentalImplant } from "../icons/DentalIcons";
@@ -115,6 +118,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 	onCopySummary,
 	onPrint,
 }) => {
+	const clinicBrandingCtx = useOptionalClinicBranding();
 	const formattedDate = data.dateIso ? new Date(data.dateIso).toLocaleDateString("ru-RU") : "«____» ____________ 20___ г.";
 	const displayPatientName = data.patientName?.trim() || "____________________________________";
 	const displayLot = data.lotNumber?.trim() || "____________________";
@@ -159,8 +163,84 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 	};
 
 	const handlePrint = () => {
-		if (onPrint) onPrint();
-		else window.print?.();
+		if (onPrint) {
+			onPrint();
+		} else {
+			const storeBranding = useDocumentBrandingStore.getState();
+			const clinicName =
+				clinicBrandingCtx?.branding.clinicLegalName ||
+				clinicBrandingCtx?.branding.clinicName ||
+				storeBranding.clinicLegalName ||
+				storeBranding.clinicName ||
+				"Стоматологическая клиника";
+			const clinicAddress =
+				clinicBrandingCtx?.branding.clinicAddress || storeBranding.clinicAddress || "";
+			const clinicPhone =
+				clinicBrandingCtx?.branding.clinicPhone || storeBranding.clinicPhone || "";
+			const isqVal = data.isqDay0 ?? data.baselineIsq ?? (data.isqMean ? Math.round(data.isqMean) : null);
+			const toothLabel = data.toothFdi ? `Зуб FDI #${data.toothFdi}` : "Зуб FDI #____";
+
+			const bodyHtml = `
+				<header class="dente-print-header">
+					<div class="dente-print-header-brand">
+						<div>
+							<div class="dente-print-clinic-name">${escapeHtml(clinicName)}</div>
+							<div class="dente-print-clinic-slogan">Паспорт дентального имплантата · Гарантийный сертификат</div>
+						</div>
+					</div>
+					<div class="dente-print-requisites">
+						${clinicAddress ? `<div>${escapeHtml(clinicAddress)}</div>` : ""}
+						${clinicPhone ? `<div>Тел.: ${escapeHtml(clinicPhone)}</div>` : ""}
+						<div>${escapeHtml(data.passportId || "Бланк паспорта")}</div>
+					</div>
+				</header>
+				<h1 class="dente-print-title">Паспорт дентального имплантата (${escapeHtml(toothLabel)})</h1>
+				<p class="dente-print-subtitle">${escapeHtml(toothAnatomy)} · Дата операции: ${escapeHtml(formattedDate)}</p>
+				<div class="dente-print-meta-grid">
+					<div><div class="dente-print-meta-label">Пациент</div><div class="dente-print-meta-value">${DentePrintEngine.formatBlank(data.patientName)}</div></div>
+					<div><div class="dente-print-meta-label">Лечащий хирург</div><div class="dente-print-meta-value">${DentePrintEngine.formatBlank(data.doctorName)}</div></div>
+					<div><div class="dente-print-meta-label">Система и типоразмер</div><div class="dente-print-meta-value">${escapeHtml(`${data.brand} ${data.model} · Ø ${data.diameterMm} × ${data.lengthMm} мм`)}</div></div>
+					<div><div class="dente-print-meta-label">Торк и плотность кости</div><div class="dente-print-meta-value">${escapeHtml(`${torqueText} · ${densityText}`)}</div></div>
+					<div><div class="dente-print-meta-label">Артикул / Партия / Серийный №</div><div class="dente-print-meta-value">${escapeHtml(`${data.catalogArticle || "____"} · LOT ${data.lotNumber?.trim() || "____"} · SN ${data.serialNumber?.trim() || "____"}`)}</div></div>
+					<div><div class="dente-print-meta-label">Формирователь / Стабильность</div><div class="dente-print-meta-value">${escapeHtml(`${data.capType === "plug" ? "Винт-заглушка (2 этапа)" : "ФДМ (формирователь десны)"}${isqVal !== null ? ` · ISQ ${isqVal}/100` : ""}`)}</div></div>
+				</div>
+				<div class="dente-print-totals" style="display:grid;grid-template-columns:1fr 1fr;gap:6mm;">
+					<div>
+						<div class="dente-print-meta-label">Штрихкод изделия</div>
+						<div style="margin-top:2mm;">${barcodeSvg || escapeHtml(barcodeRawValue)}</div>
+						<div style="font-size:7.5pt;margin-top:1mm;">${escapeHtml(barcodeSummary)}</div>
+					</div>
+					<div style="border:1pt dashed #9ca3af;padding:3mm;text-align:center;display:flex;flex-direction:column;justify-content:center;">
+						<strong style="font-size:8pt;">Место для наклейки со стерильной упаковки</strong>
+						<span style="font-size:7pt;color:#4b5563;">Оригинальный стикер производителя</span>
+					</div>
+				</div>
+				<div class="dente-print-signature-block">
+					<div>
+						<div><strong>Хирург-имплантолог</strong></div>
+						<div class="dente-print-signature-line"></div>
+						<div class="dente-print-meta-label">/ ${DentePrintEngine.formatBlank(data.doctorName)} / М.П.</div>
+					</div>
+					<div>
+						<div><strong>Пациент (с гарантийными условиями ознакомлен)</strong></div>
+						<div class="dente-print-signature-line"></div>
+						<div class="dente-print-meta-label">/ ${DentePrintEngine.formatBlank(data.patientName)} /</div>
+					</div>
+				</div>
+				${qrSvg ? `<footer class="dente-print-qr-footer"><div>Верификация паспорта: ${escapeHtml(data.passportId || "PASSPORT")} · Контроль остеоинтеграции: ${escapeHtml(data.osteointegrationExpectedDate || "через 3-4 месяца")}</div><div>${qrSvg}</div></footer>` : ""}
+			`;
+
+			DentePrintEngine.printDocument(
+				{
+					title: `Паспорт имплантата — ${toothLabel}`,
+					bodyHtml,
+				},
+				{
+					iframeId: "dente-implant-passport-print-iframe",
+					title: `Паспорт имплантата — ${toothLabel}`,
+				},
+			);
+		}
 		showToast(`Бланк паспорта имплантата #${data.toothFdi || ""} отправлен на печать`, "success");
 	};
 
@@ -344,7 +424,7 @@ export const ImplantPassportCard: React.FC<ImplantPassportCardProps> = ({
 
 			{/* Идентификация изделия */}
 			<div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5 text-xs pt-2 border-t border-[var(--line)]">
-				<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">REF / Артикул:</span><span className="font-mono font-bold text-[var(--ink)] block truncate" data-testid="passport-catalog-article">{data.catalogArticle || "TS3S4010S"}</span></div>
+				<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">REF / Артикул:</span><span className="font-mono font-bold text-[var(--ink)] block truncate" data-testid="passport-catalog-article">{data.catalogArticle || "—"}</span></div>
 				<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">LOT / Партия:</span><span className="font-mono font-bold text-[var(--ink)] block truncate" title={displayLot}>{displayLot}</span></div>
 				<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Серийный номер:</span><span className="font-mono font-bold text-[var(--ink)] block truncate" title={displaySn}>{displaySn}</span></div>
 				<div className="min-w-0"><span className="text-[11px] text-[var(--muted)] block">Стерилен до:</span><span className="font-mono font-bold text-[var(--primary)] block truncate">{data.expirationDate || "2028-11-30"}</span></div>

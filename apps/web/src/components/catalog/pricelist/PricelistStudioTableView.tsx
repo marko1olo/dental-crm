@@ -283,7 +283,7 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 				const isEditingPrice = editingPriceId === item.id;
 				return (
 					<div
-						className="space-y-2.5"
+						className="space-y-1.5 sm:space-y-2.5"
 						style={{ opacity: item.isActive ? 1 : 0.6 }}
 					>
 						<div className="flex items-center justify-between gap-2">
@@ -302,7 +302,7 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 							<HighlightMatch text={item.title} query={searchQuery} />
 						</div>
 
-						<div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--line)]">
+						<div className="pricelist-mobile-card-actions flex flex-wrap items-center justify-between gap-1.5 pt-1.5 sm:pt-2 border-t border-[var(--line)]">
 							<div className="flex flex-wrap items-center gap-1.5 min-w-0">
 								{isEditingPrice ? (
 									<input
@@ -333,14 +333,25 @@ export const PricelistStudioTableView: React.FC<PricelistStudioTableViewProps> =
 							</div>
 
 							<div className="flex items-center gap-1.5 shrink-0 ml-auto">
-								<DenteButton
-									variant="secondary"
-									size="sm"
-									onClick={() => onOpenEdit(item)}
-									leftIcon={<Edit2 className="w-3.5 h-3.5" />}
-								>
-									Изменить
-								</DenteButton>
+								<span className="sm:hidden inline-flex">
+									<DenteButton
+										variant="secondary"
+										size="sm"
+										onClick={() => onOpenEdit(item)}
+										aria-label="Редактировать услугу"
+										leftIcon={<Edit2 className="w-4 h-4" />}
+									/>
+								</span>
+								<span className="hidden sm:inline-flex">
+									<DenteButton
+										variant="secondary"
+										size="sm"
+										onClick={() => onOpenEdit(item)}
+										leftIcon={<Edit2 className="w-3.5 h-3.5" />}
+									>
+										Изменить
+									</DenteButton>
+								</span>
 								<DenteButton
 									variant={item.isActive ? "secondary" : "ghost"}
 									size="sm"

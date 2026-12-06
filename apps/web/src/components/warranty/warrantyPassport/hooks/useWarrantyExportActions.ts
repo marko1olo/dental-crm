@@ -3,8 +3,34 @@ import { generateUuidV7 } from "@dental/shared";
 import { generateWarrantyPatientMemo, generateWarrantyRemediationActHtml, type WarrantyCertificateData, type WarrantyRemediationOrder } from "../../warrantyEngine.js";
 import { denteClinicalMutationHeaders } from "../../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../../services/logging/clientLogger";
+import { isPlainRecord } from "../../../../utils/typeGuards";
 import { showToast } from "../../../GlobalToast";
+import { DentePrintEngine } from "../../../print/DentePrintEngine";
 import type { AttachedWarrantyPayload, HistoricalWarrantyCertificate, WarrantyPatientMeta } from "../types";
+
+function parseHistoricalWarrantyCertificate(value: unknown): HistoricalWarrantyCertificate | null {
+	if (!isPlainRecord(value) || typeof value.id !== "string" || !value.id) {
+		return null;
+	}
+	return {
+		id: value.id,
+		organizationId: typeof value.organizationId === "string" ? value.organizationId : undefined,
+		patientId: typeof value.patientId === "string" ? value.patientId : "",
+		visitId: typeof value.visitId === "string" || value.visitId === null ? value.visitId : undefined,
+		certificateNumber: typeof value.certificateNumber === "string" ? value.certificateNumber : "",
+		status: typeof value.status === "string" ? value.status : "active",
+		itemsJson: value.itemsJson,
+		warrantyMonths: typeof value.warrantyMonths === "number" ? value.warrantyMonths : 0,
+		serviceLifeMonths: typeof value.serviceLifeMonths === "number" ? value.serviceLifeMonths : 0,
+		issuedAt: typeof value.issuedAt === "string" ? value.issuedAt : "",
+		expiresAt: typeof value.expiresAt === "string" || value.expiresAt === null ? value.expiresAt : undefined,
+		nextRecallDate: typeof value.nextRecallDate === "string" || value.nextRecallDate === null ? value.nextRecallDate : undefined,
+		integritySha256: typeof value.integritySha256 === "string" ? value.integritySha256 : "",
+		notes: typeof value.notes === "string" || value.notes === null ? value.notes : undefined,
+		createdAt: typeof value.createdAt === "string" ? value.createdAt : undefined,
+		updatedAt: typeof value.updatedAt === "string" || value.updatedAt === null ? value.updatedAt : undefined,
+	};
+}
 
 export interface UseWarrantyExportActionsParams {
 	certificateData: WarrantyCertificateData;
@@ -79,22 +105,19 @@ export function useWarrantyExportActions({
 				}, { module: "Warranty" });
 				showToast("Не удалось сохранить гарантийный паспорт на сервере", "error");
 			} else {
-				let json: {
-					data?: { certificate?: HistoricalWarrantyCertificate };
-					certificate?: HistoricalWarrantyCertificate;
-				} | null = null;
+				let parsedJson: unknown = null;
 				try {
-					json = (await res.json()) as {
-						data?: { certificate?: HistoricalWarrantyCertificate };
-						certificate?: HistoricalWarrantyCertificate;
-					} | null;
+					parsedJson = await res.json();
 				} catch (jsonErr: unknown) {
 					clientLogger.warn("[useWarrantyExportActions] Invalid JSON response on certificate save", jsonErr, {
 						module: "Warranty",
 					});
 				}
-				const savedCert = json?.data?.certificate ?? json?.certificate;
-				if (savedCert?.id) {
+				const jsonRecord = isPlainRecord(parsedJson) ? parsedJson : null;
+				const dataNode = jsonRecord && isPlainRecord(jsonRecord.data) ? jsonRecord.data : null;
+				const rawCert = dataNode?.certificate ?? jsonRecord?.certificate;
+				const savedCert = parseHistoricalWarrantyCertificate(rawCert);
+				if (savedCert) {
 					onCertificatePersisted?.(savedCert);
 				}
 			}
@@ -108,21 +131,17 @@ export function useWarrantyExportActions({
 
 	const handlePrint = useCallback(() => {
 		void persistCertificateToBackend();
-		const printWin = window.open("", "_blank", "width=850,height=1000");
-		if (!printWin) return;
-		printWin.document.write(certificateHtml);
-		printWin.document.close();
-		printWin.focus();
-		setTimeout(() => printWin.print(), 300);
+		DentePrintEngine.printHtml(certificateHtml, {
+			title: "Гарантийный паспорт пациента",
+			printDelayMs: 120,
+		});
 	}, [certificateHtml, persistCertificateToBackend]);
 
 	const handlePrintRemediationAct = (order: WarrantyRemediationOrder) => {
-		const printWin = window.open("", "_blank", "width=850,height=1000");
-		if (!printWin) return;
-		printWin.document.write(generateWarrantyRemediationActHtml(order));
-		printWin.document.close();
-		printWin.focus();
-		setTimeout(() => printWin.print(), 300);
+		DentePrintEngine.printHtml(generateWarrantyRemediationActHtml(order), {
+			title: "Акт гарантийного исправления",
+			printDelayMs: 120,
+		});
 	};
 
 	const handleCopyLink = () => {

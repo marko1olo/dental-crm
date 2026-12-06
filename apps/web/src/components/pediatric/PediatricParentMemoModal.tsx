@@ -5,6 +5,7 @@ import { DenteButton } from "../ui/DenteButton";
 import { showToast } from "../GlobalToast";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { useOptionalClinicBranding } from "../../providers/ClinicBrandingProvider";
 import {
 	generateUuidV7,
 	type FranklRating,
@@ -45,7 +46,7 @@ export const PediatricParentMemoModal: React.FC<PediatricParentMemoModalProps> =
 	patientPhone,
 	patientAgeYears = 7,
 	doctorName = "Врач-стоматолог детский",
-	clinicName = "Стоматологическая клиника",
+	clinicName,
 	clinicPhone,
 	initialFrankl = 3,
 	initialSilvering,
@@ -55,6 +56,9 @@ export const PediatricParentMemoModal: React.FC<PediatricParentMemoModalProps> =
 	initialSpaceMaintainer = false,
 	onApplyFrankl,
 }) => {
+	const clinicBrandingCtx = useOptionalClinicBranding();
+	const effectiveClinicName = clinicName || clinicBrandingCtx?.branding.clinicName || "Стоматологическая клиника";
+	const effectiveClinicPhone = clinicPhone ?? (clinicBrandingCtx?.branding.clinicPhone || undefined);
 	const [frankl, setFrankl] = useState<FranklRating>(initialFrankl);
 	const [hasAnesthesia, setHasAnesthesia] = useState<boolean>(true);
 	const [hasPulpotomy, setHasPulpotomy] = useState<boolean>(Boolean(initialPulpotomy));
@@ -73,7 +77,7 @@ export const PediatricParentMemoModal: React.FC<PediatricParentMemoModalProps> =
 		return buildParentMemoText({
 			patientName,
 			patientAgeYears,
-			clinicName,
+			clinicName: effectiveClinicName,
 			doctorName,
 			frankl,
 			hasPulpotomy,
@@ -87,7 +91,7 @@ export const PediatricParentMemoModal: React.FC<PediatricParentMemoModalProps> =
 			customNotes,
 			hasAnesthesia,
 		});
-	}, [customNotes, doctorName, clinicName, fissureTeeth, frankl, hasAnesthesia, hasFissureSealing, hasPulpotomy, hasSilvering, hasTrauma, hasSpaceMaintainer, patientAgeYears, patientName, pulpotomyTooth, silveringTeeth]);
+	}, [customNotes, doctorName, effectiveClinicName, fissureTeeth, frankl, hasAnesthesia, hasFissureSealing, hasPulpotomy, hasSilvering, hasTrauma, hasSpaceMaintainer, patientAgeYears, patientName, pulpotomyTooth, silveringTeeth]);
 
 	const persistParentMemo = useCallback(async () => {
 		if (!patientId || !patientId.trim()) return;
@@ -105,8 +109,8 @@ export const PediatricParentMemoModal: React.FC<PediatricParentMemoModalProps> =
 					patientPhone,
 					patientAgeYears,
 					doctorName,
-					clinicName,
-					clinicPhone,
+					clinicName: effectiveClinicName,
+					clinicPhone: effectiveClinicPhone,
 					franklRating: frankl,
 					hasAnesthesia,
 					hasPulpotomy,
@@ -128,7 +132,7 @@ export const PediatricParentMemoModal: React.FC<PediatricParentMemoModalProps> =
 			clientLogger.warn("[parent-memo] Failed to persist parent memo", err, { module: "PediatricParentMemoModal" });
 			showToast("Памятка напечатана локально (сервер временно недоступен)", "info");
 		}
-	}, [patientId, patientName, patientPhone, patientAgeYears, doctorName, clinicName, clinicPhone, frankl, hasAnesthesia, hasPulpotomy, pulpotomyTooth, hasFissureSealing, fissureTeeth, hasSilvering, silveringTeeth, customNotes, memoText]);
+	}, [patientId, patientName, patientPhone, patientAgeYears, doctorName, effectiveClinicName, effectiveClinicPhone, frankl, hasAnesthesia, hasPulpotomy, pulpotomyTooth, hasFissureSealing, fissureTeeth, hasSilvering, silveringTeeth, customNotes, memoText]);
 
 	const handleCopy = useCallback(() => {
 		if (typeof navigator === "undefined" || !navigator.clipboard) {
@@ -165,9 +169,9 @@ export const PediatricParentMemoModal: React.FC<PediatricParentMemoModalProps> =
 
 	const handlePrint = useCallback(() => {
 		void persistParentMemo();
-		printParentMemo({ patientName, memoText, clinicName, doctorName, clinicPhone });
+		printParentMemo({ patientName, memoText, clinicName: effectiveClinicName, doctorName, clinicPhone: effectiveClinicPhone });
 		if (onApplyFrankl) onApplyFrankl(frankl);
-	}, [clinicName, clinicPhone, doctorName, frankl, memoText, onApplyFrankl, patientName, persistParentMemo]);
+	}, [effectiveClinicName, effectiveClinicPhone, doctorName, frankl, memoText, onApplyFrankl, patientName, persistParentMemo]);
 
 	if (!isOpen) return null;
 

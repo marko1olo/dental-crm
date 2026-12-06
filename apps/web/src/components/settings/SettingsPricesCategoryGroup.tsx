@@ -96,7 +96,7 @@ export const SettingsPricesCategoryGroup: React.FC<
 								: rublesToKopecks(item.basePriceRub ?? item.priceRub ?? 0);
 					return (
 					<div
-						className="catalog-item-card flex flex-col justify-between gap-2.5"
+						className="catalog-item-card flex flex-col justify-between gap-1.5 sm:gap-2.5"
 						key={item.id}
 						style={{
 							contentVisibility: "auto",

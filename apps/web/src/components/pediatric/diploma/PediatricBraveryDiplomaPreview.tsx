@@ -21,7 +21,7 @@ export const PediatricBraveryDiplomaPreview: React.FC<PediatricBraveryDiplomaPre
 }) => {
 	return (
 		<div
-			className="rounded-2xl border-2 border-[var(--warning-line,var(--warning))] bg-[var(--paper)] dark:bg-[var(--paper-soft)] p-5 sm:p-7 text-center relative overflow-hidden shadow-xs"
+			className="print-paper-sheet rounded-2xl border-2 border-[var(--warning-line,var(--warning))] bg-[var(--paper)] text-[var(--ink)] p-5 sm:p-7 text-center relative overflow-hidden shadow-xs"
 			data-testid="diploma-certificate-preview"
 		>
 			<div data-testid="diploma-preview-card" className="contents">

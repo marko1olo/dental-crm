@@ -170,7 +170,7 @@ describe("Red Team Inquisition: Live Bravery Diplomas & Interactive Simulator Is
 
 			const currentYear = new Date().getFullYear().toString();
 			assert.ok(
-				diploma.diplomaNumber.startsWith(`ДИПЛОМ-ГЕРОЙ-${currentYear}-`),
+				diploma.diplomaNumber.startsWith(`Диплом-${currentYear}-`),
 				`Diploma number must contain current year ${currentYear}, got: ${diploma.diplomaNumber}`,
 			);
 			assert.equal(diploma.patientName, "Артем (7 лет)");
@@ -196,7 +196,7 @@ describe("Red Team Inquisition: Live Bravery Diplomas & Interactive Simulator Is
 
 			assert.equal(demoDiploma.doctorName, "Д-р Соколов А. В.");
 			assert.equal(demoDiploma.clinicName, "Детское отделение DENTE");
-			assert.ok(demoDiploma.diplomaNumber.startsWith("ДИПЛОМ-ДЕТСТВО-"));
+			assert.ok(demoDiploma.diplomaNumber.startsWith("Диплом-"));
 		});
 	});
 
@@ -396,8 +396,8 @@ describe("Red Team Inquisition: Live Bravery Diplomas & Interactive Simulator Is
 				"Must render print diploma button",
 			);
 			assert.ok(
-				html.includes("Распечатать диплом (Enter)"),
-				"Print button must indicate Enter hotkey",
+				html.includes("Распечатать диплом") && !html.includes("(Enter)"),
+				"Print button must render clean CTA without keyboard shortcut",
 			);
 			assert.ok(
 				html.includes('data-testid="btn-copy-diploma-text"'),

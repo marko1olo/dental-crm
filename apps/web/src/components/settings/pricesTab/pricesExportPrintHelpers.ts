@@ -12,7 +12,9 @@ import {
 	type Order804nCategory,
 	type ServicePricelistItem,
 } from "../../catalog/pricelist/servicePricelistPresets";
+import { isPlainRecord } from "../../../utils/typeGuards";
 import { showToast } from "../../GlobalToast";
+import { DentePrintEngine } from "../../print/DentePrintEngine";
 import type {
 	ExistingCatalogReference,
 	IngestedMappingItem,
@@ -21,12 +23,14 @@ import type {
 } from "../../catalog/mappingDiff/types";
 
 function extractCatalogItemPriceRub(item: ServiceCatalogItem): number {
-	const legacy = item as ServiceCatalogItem & {
-		readonly priceRub?: number | undefined;
-	};
+	const rawItem: unknown = item;
+	const legacyPriceRub =
+		isPlainRecord(rawItem) && typeof rawItem.priceRub === "number"
+			? rawItem.priceRub
+			: undefined;
 	const rawPrice =
 		item.basePriceRub ??
-		legacy.priceRub ??
+		legacyPriceRub ??
 		(item.priceKopecks != null ? kopecksToRubles(item.priceKopecks) : 0);
 	return Number.isFinite(rawPrice) ? rawPrice : 0;
 }
@@ -215,15 +219,10 @@ export function printPricelistA4(
 		},
 		items,
 	);
-	const printWin = window.open("", "_blank");
-	if (printWin) {
-		printWin.document.write(printHtml);
-		printWin.document.close();
-		printWin.focus();
-		setTimeout(() => printWin.print(), 250);
-	} else {
-		showToast("Всплывающее окно печати заблокировано браузером", "error");
-	}
+	DentePrintEngine.printHtml(printHtml, {
+		title: "Прейскурант медицинских услуг",
+		printDelayMs: 120,
+	});
 }
 
 export async function parseAndImportCsvText(

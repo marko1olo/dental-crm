@@ -29,7 +29,7 @@ export const PatientDocumentItemCard: React.FC<PatientDocumentItemCardProps> = (
 	onTabletSign,
 	onRequestIssue,
 }) => {
-	const kindLabel = documentLabels?.[doc.kind as DocumentKind] ?? doc.kind;
+	const kindLabel = documentLabels?.[doc.kind] ?? doc.kind;
 	const isIssued = doc.status === "issued";
 	const isDraft = doc.status === "draft";
 	const isSignedSms = String(doc.signatureAttestation?.mode ?? "").includes("sms") || doc.signatureAttestation?.mode === "simple_electronic_signature";

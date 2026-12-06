@@ -240,7 +240,7 @@ describe("Pediatric 1-Click Parent Binding, Anti-Bloat Human Russian & Bravery D
 			);
 		});
 
-		it("renders PediatricBraveryDiplomaModal with 'Распечатать диплом (Enter)' and formatted names", () => {
+		it("renders PediatricBraveryDiplomaModal with 'Распечатать диплом' and formatted names", () => {
 			const html = renderToStaticMarkup(
 				createElement(PediatricBraveryDiplomaModal, {
 					isOpen: true,
@@ -250,15 +250,15 @@ describe("Pediatric 1-Click Parent Binding, Anti-Bloat Human Russian & Bravery D
 				}),
 			);
 
-			// Print buttons with (Enter) hotkey label
 			assert.ok(
 				html.includes('data-testid="btn-modal-print-diploma"'),
 				"Must render btn-modal-print-diploma button",
 			);
 			assert.ok(
-				html.includes("Распечатать диплом (Enter)"),
-				"Modal print button must specify (Enter) hotkey trigger",
+				html.includes("Распечатать диплом"),
+				"Modal print button must display clean Russian label without shortcut hint",
 			);
+			assert.equal(html.includes("(Enter)"), false);
 
 			// Formatted hero and doctor names
 			assert.ok(

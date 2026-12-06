@@ -21,6 +21,8 @@ import { isDemoShowcaseMode } from "../../lib/demoMode";
 import { showToast } from "../GlobalToast";
 import { useOptionalAppLogicContext } from "../../contexts/AppLogicContext";
 import { getCachedActiveStaffUser } from "../../lib/offlineStorage";
+import { isPlainRecord, readOptionalStringProp } from "../../utils/typeGuards";
+import { DentePrintEngine } from "../print/DentePrintEngine";
 import { generateSanpinPrintHtml, getSanpinBatchRecords, type SterilizationBatchCycleRecord } from "./sanpinCatalogData";
 import "./sanpin.css";
 
@@ -60,12 +62,23 @@ export function SterilizationBatchCycleModal({
 	const resolvedOperator = useMemo(() => {
 		if (propOperatorName?.trim()) return propOperatorName.trim();
 		if (defaultOperatorName?.trim()) return defaultOperatorName.trim();
-		const authAny = appLogic?.auth as { currentUser?: { fullName?: string; name?: string }; activeWorkspaceProfile?: { title?: string } } | undefined;
-		const userAny = appLogic as { user?: { name?: string } } | null | undefined;
-		const fromAuth = authAny?.currentUser?.fullName || authAny?.currentUser?.name || userAny?.user?.name || authAny?.activeWorkspaceProfile?.title;
+		const appUnknown: unknown = appLogic;
+		const authNode = isPlainRecord(appUnknown) && isPlainRecord(appUnknown.auth) ? appUnknown.auth : null;
+		const currentUserNode = authNode && isPlainRecord(authNode.currentUser) ? authNode.currentUser : null;
+		const activeProfileNode = authNode && isPlainRecord(authNode.activeWorkspaceProfile) ? authNode.activeWorkspaceProfile : null;
+		const userNode = isPlainRecord(appUnknown) && isPlainRecord(appUnknown.user) ? appUnknown.user : null;
+		const fromAuth =
+			readOptionalStringProp(currentUserNode, "fullName") ||
+			readOptionalStringProp(currentUserNode, "name") ||
+			readOptionalStringProp(userNode, "name") ||
+			readOptionalStringProp(activeProfileNode, "title");
 		if (fromAuth?.trim()) return fromAuth.trim();
-		const cached = getCachedActiveStaffUser() as { fullName?: string; name?: string; role?: string } | null;
-		return cached?.fullName?.trim() || cached?.name?.trim() || "Дежурная медсестра ЦСО";
+		const cached = getCachedActiveStaffUser();
+		return (
+			readOptionalStringProp(cached, "fullName")?.trim() ||
+			readOptionalStringProp(cached, "name")?.trim() ||
+			"Дежурная медсестра"
+		);
 	}, [propOperatorName, defaultOperatorName, appLogic]);
 
 	const [deviceName, setDeviceName] = useState(defaultAutoclaveName);
@@ -110,8 +123,9 @@ export function SterilizationBatchCycleModal({
 			itemsDescription: itemsDescription || `Партия стерилизации (${packagesCount} крафт-пакетов)`, status: "completed",
 		};
 		const html = generateSanpinPrintHtml([currentRecord, ...getSanpinBatchRecords(true)]);
-		const win = window.open("", "_blank");
-		if (win) { win.document.write(html); win.document.close(); win.focus(); win.print(); }
+		DentePrintEngine.printHtml(html, {
+			title: "Журнал контроля стерилизации",
+		});
 	}, [isDelicate, isPrion, regime, autoclaveId, deviceName, packagesCount, operatorName, itemsDescription, isStandard]);
 
 	const handleLaunchCycle = useCallback(async () => {

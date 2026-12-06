@@ -3,7 +3,7 @@
  *
  * Единые консолидированные стили Студии документов, договоров и печати DENTE CRM.
  * Поддержка светлой и тёмной темы через токены var(--paper), var(--ink), var(--line).
- * Поддержка Apple HIG мобильного Bottom Sheet и стандарта печати A4 (@media print).
+ * Поддержка Apple HIG мобильного Bottom Sheet и стандарта печати A4 (A4 print stylesheet).
  */
 
 .dente-documents-modal-backdrop {
@@ -323,44 +323,3 @@
 }
 
 /* Каноническая печать формата A4 */
-@media print {
-	.no-print,
-	.dente-document-actions,
-	.dente-category-tabs,
-	.dente-quick-role-scenarios,
-	.dente-patient-contracts {
-		display: none !important;
-	}
-
-	.dente-a4-paper,
-	.dente-a4-paper * {
-		visibility: visible !important;
-	}
-
-	.dente-a4-paper {
-		position: static !important;
-		width: 100% !important;
-		max-width: 100% !important;
-		min-height: 0 !important;
-		height: auto !important;
-		margin: 0 !important;
-		padding: 0 !important;
-		box-shadow: none !important;
-		border: none !important;
-		background: #ffffff !important;
-		color: #111827 !important;
-	}
-
-	.dente-documents-modal-backdrop,
-	.dente-documents-header,
-	.dente-documents-sidebar,
-	.dente-documents-header-actions,
-	.dente-btn-primary-cta {
-		display: none !important;
-	}
-
-	@page {
-		size: A4 portrait;
-		margin: 14mm 14mm 16mm 18mm;
-	}
-}

@@ -4,6 +4,7 @@ import {
 	type CabinetReadinessRecord,
 } from "@dental/shared";
 import { showToast } from "../../GlobalToast.js";
+import { DentePrintEngine } from "../../print/DentePrintEngine.js";
 
 export function exportCabinetReadinessCsv(historyRecords: readonly CabinetReadinessRecord[]): void {
 	const csv = exportCabinetReadinessToCsv(historyRecords);
@@ -19,11 +20,8 @@ export function exportCabinetReadinessCsv(historyRecords: readonly CabinetReadin
 
 export function printCabinetReadinessHtml(historyRecords: readonly CabinetReadinessRecord[]): void {
 	const html = generateCabinetReadinessPrintHtml({ records: historyRecords });
-	const printWin = window.open("", "_blank");
-	if (printWin) {
-		printWin.document.write(html);
-		printWin.document.close();
-		printWin.focus();
-		setTimeout(() => printWin.print(), 250);
-	}
+	DentePrintEngine.printHtml(html, {
+		title: "Журнал готовности кабинетов",
+		printDelayMs: 120,
+	});
 }

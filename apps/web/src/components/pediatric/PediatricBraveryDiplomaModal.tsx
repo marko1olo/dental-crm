@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
-import { Award, Copy, Printer, Send, MessageCircle, X } from "lucide-react";
-import { DenteButton } from "../ui/DenteButton";
+import { Copy, Printer, Send, MessageCircle } from "lucide-react";
+import { DenteButton, ResponsiveModalSurface } from "../ui";
 import { generateUuidV7 } from "@dental/shared";
 import { denteClinicalMutationHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
 import { showToast } from "../GlobalToast";
+import { useOptionalClinicBranding } from "../../providers/ClinicBrandingProvider";
 import { resolveBraveryDiplomaRequisites } from "../../utils/pediatric/braveryDiplomaGenerator";
 import { printBraveryDiploma } from "./diploma/diplomaPrint";
 import { PediatricBraveryDiplomaPreview } from "./diploma/PediatricBraveryDiplomaPreview";
@@ -33,9 +33,11 @@ export const PediatricBraveryDiplomaModal: React.FC<PediatricBraveryDiplomaModal
 	clinicName,
 	visitDate,
 }) => {
+	const clinicBrandingCtx = useOptionalClinicBranding();
+	const effectiveClinicProp = clinicName || clinicBrandingCtx?.branding.clinicName || undefined;
 	const resolved = useMemo(
-		() => resolveBraveryDiplomaRequisites({ patientName, patientAgeYears, doctorName, clinicName }),
-		[patientName, patientAgeYears, doctorName, clinicName],
+		() => resolveBraveryDiplomaRequisites({ patientName, patientAgeYears, doctorName, clinicName: effectiveClinicProp }),
+		[patientName, patientAgeYears, doctorName, effectiveClinicProp],
 	);
 	const effectiveDoctorName = resolved.doctorName;
 	const effectiveClinicName = resolved.clinicName;
@@ -142,7 +144,7 @@ export const PediatricBraveryDiplomaModal: React.FC<PediatricBraveryDiplomaModal
 		if (!isOpen) return;
 		const onKey = (e: KeyboardEvent) => {
 			if (e.key === "Escape") onClose();
-			if (e.key === "Enter" && !e.shiftKey && (e.target as HTMLElement)?.tagName !== "TEXTAREA") {
+			if (e.key === "Enter" && !e.shiftKey && e.target instanceof HTMLElement && e.target.tagName !== "TEXTAREA") {
 				e.preventDefault();
 				handlePrint();
 			}
@@ -153,33 +155,39 @@ export const PediatricBraveryDiplomaModal: React.FC<PediatricBraveryDiplomaModal
 
 	if (!isOpen) return null;
 
-	const content = (
-		<div
-			className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
-			data-testid="pediatric-bravery-diploma-modal"
-			role="dialog"
-			aria-modal="true"
-			aria-label="Диплом за храбрость"
-		>
-			<div
-				className="relative w-full max-w-2xl rounded-3xl border border-[var(--line)] bg-[var(--paper)] p-5 sm:p-6 shadow-2xl flex flex-col max-h-[92dvh] overflow-y-auto"
-				data-testid="pediatric-hero-diploma-modal"
-			>
-				<div className="flex items-center justify-between pb-3 mb-3 border-b border-[var(--line)]">
-					<div className="flex items-center gap-2">
-						<Award className="h-5 w-5 text-[var(--primary)] shrink-0" />
-						<h3 className="text-base sm:text-lg font-semibold text-[var(--ink)]">Диплом за храбрость</h3>
-					</div>
+	return (
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Диплом за храбрость"
+			size="lg"
+			mobilePresentation="bottom-sheet"
+			testId="pediatric-bravery-diploma-modal"
+			footer={
+				<div className="flex w-full items-center justify-end gap-3">
 					<DenteButton
-						variant="ghost"
-						size="sm"
+						variant="secondary"
+						size="md"
 						onClick={onClose}
-						leftIcon={<X className="h-5 w-5" />}
-						className="min-h-[44px] min-w-[44px] sm:min-h-[32px] sm:min-w-[32px] h-8 w-8 rounded-full p-0"
-						aria-label="Закрыть"
-					/>
+						className="shrink-0"
+						data-testid="btn-modal-cancel-diploma"
+					>
+						Отмена
+					</DenteButton>
+					<DenteButton
+						variant="primary"
+						size="md"
+						onClick={handlePrint}
+						leftIcon={<Printer className="h-4 w-4 shrink-0" />}
+						className="max-sm:flex-1 px-4 select-none"
+						data-testid="btn-modal-print-diploma"
+					>
+						Распечатать диплом
+					</DenteButton>
 				</div>
-
+			}
+		>
+			<div data-testid="pediatric-hero-diploma-modal" className="space-y-4">
 				<PediatricBraveryDiplomaPreview
 					effectiveClinicName={effectiveClinicName}
 					heroDisplay={heroDisplay}
@@ -189,15 +197,17 @@ export const PediatricBraveryDiplomaModal: React.FC<PediatricBraveryDiplomaModal
 					diplomaNumber={resolved.diplomaNumber}
 				/>
 
-				<div className="mt-4 pt-3 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
+				<div className="pt-2 flex flex-wrap items-center justify-between gap-3">
 					<div className="flex items-center gap-2 w-full sm:w-auto">
-						<label htmlFor="diploma-hero-input" className="text-xs font-medium text-[var(--ink-muted)] shrink-0">Имя героя:</label>
+						<label htmlFor="diploma-hero-input" className="text-xs font-medium text-[var(--ink-muted)] shrink-0">
+							Имя героя:
+						</label>
 						<input
 							id="diploma-hero-input"
 							type="text"
 							value={heroName}
 							onChange={(e) => setHeroName(e.target.value)}
-							className="min-h-[44px] sm:min-h-[32px] h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-xs font-medium text-[var(--ink)] w-full sm:w-48"
+							className="h-9 max-md:h-11 max-md:min-h-[44px] px-3 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] text-sm font-medium text-[var(--ink)] w-full sm:w-52"
 							placeholder="Имя ребенка"
 							data-testid="diploma-hero-name-input"
 						/>
@@ -238,24 +248,11 @@ export const PediatricBraveryDiplomaModal: React.FC<PediatricBraveryDiplomaModal
 						>
 							Копировать
 						</DenteButton>
-
-						<DenteButton
-							variant="primary"
-							size="md"
-							onClick={handlePrint}
-							leftIcon={<Printer className="h-4 w-4 shrink-0" />}
-							className="w-full sm:w-auto px-4 text-xs select-none"
-							data-testid="btn-modal-print-diploma"
-						>
-							Распечатать диплом (Enter)
-						</DenteButton>
 					</div>
 				</div>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
-
-	return typeof document !== "undefined" ? createPortal(content, document.body) : content;
 };
 
 export default PediatricBraveryDiplomaModal;

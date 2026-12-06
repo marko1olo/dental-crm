@@ -57,7 +57,7 @@ export function PricesFilterToolbar({
 	return (
 		<>
 			{/* Category Quick Filter Strip — Canonical Apple-style Filter Chips (Mandate 8zf) */}
-			<div className="dente-filter-chips overflow-x-auto pb-2 mb-3 scrollbar-none border-b border-[var(--line)]">
+			<div className="dente-filter-chips !flex-wrap gap-1.5 pb-1 mb-1 border-b border-[var(--line)]">
 				{CATEGORY_TABS.map((cat) => (
 					<DenteButton
 						key={cat.id}
@@ -65,7 +65,7 @@ export function PricesFilterToolbar({
 						variant={selectedCategoryFilter === cat.id ? "secondary" : "ghost"}
 						size="sm"
 						onClick={() => onSelectCategoryFilter(cat.id)}
-						className={`dente-filter-chip ${selectedCategoryFilter === cat.id ? "active" : ""}`}
+						className={`dente-filter-chip max-md:min-h-[44px] max-md:h-11 max-md:px-2.5 ${selectedCategoryFilter === cat.id ? "active" : ""}`}
 						data-active={selectedCategoryFilter === cat.id ? "true" : undefined}
 					>
 						{cat.label}
@@ -74,7 +74,7 @@ export function PricesFilterToolbar({
 			</div>
 
 			{/* FLEX-WRAP TOOLBAR (never crushes search icon against action buttons) */}
-			<div className="pricelist-monolithic-toolbar min-h-[44px] flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 border border-[var(--line)] bg-[var(--paper)] rounded-xl shadow-xs mb-3 overflow-visible shrink-0 select-none">
+			<div className="pricelist-monolithic-toolbar min-h-[44px] flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 border border-[var(--line)] bg-[var(--paper)] rounded-xl shadow-xs mb-1 overflow-visible shrink-0 select-none">
 				{/* Left: Canonical Dente Search Input (Zero overlap with search icon!) */}
 				<div className="dente-search-wrap pricelist-search-wrapper flex items-center min-w-[200px] w-full sm:w-auto flex-1 max-w-full sm:max-w-[280px] relative">
 					<Search size={14} className="dente-search-icon" />
@@ -101,10 +101,10 @@ export function PricesFilterToolbar({
 				</div>
 
 				{/* Right Actions & Codes Menu Group */}
-				<div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
+				<div className="pricelist-toolbar-actions grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5 w-full sm:w-auto">
 					{/* Standard Codes Dropdown Menu — Mandates 8e, 8x */}
 					<div
-						className="relative inline-flex items-center shrink-0"
+						className="relative inline-flex items-center shrink-0 w-full sm:w-auto"
 						ref={menuRef}
 					>
 						<DenteButton
@@ -112,7 +112,7 @@ export function PricesFilterToolbar({
 							variant="secondary"
 							size="sm"
 							onClick={toggleMenu}
-							className={`shrink-0 ${
+							className={`shrink-0 max-md:px-2.5 ${
 								isMenuOpen ||
 								(searchQuery && searchQuery.startsWith("A"))
 									? "border-[var(--primary)] bg-[var(--teal-soft)]"
@@ -218,7 +218,7 @@ export function PricesFilterToolbar({
 						type="button"
 						variant="secondary"
 						size="sm"
-						className="shrink-0"
+						className="shrink-0 max-md:px-2.5"
 						onClick={onExportCsv}
 						data-testid="export-pricelist-csv-btn"
 						title="Экспортировать прайс-лист в Excel CSV (RFC 4180)"
@@ -231,7 +231,7 @@ export function PricesFilterToolbar({
 						type="button"
 						variant="secondary"
 						size="sm"
-						className={`shrink-0 ${
+						className={`shrink-0 max-md:px-2.5 ${
 							isNativeScannerDropzoneOpen ? "border-[var(--primary)] bg-[var(--teal-soft)]" : ""
 						}`}
 						onClick={onToggleNativeScannerDropzone}
@@ -249,7 +249,7 @@ export function PricesFilterToolbar({
 						type="button"
 						variant="secondary"
 						size="sm"
-						className="shrink-0"
+						className="shrink-0 max-md:px-2.5"
 						onClick={onPrintPricelist ?? onOpenServicePricelistModal}
 						data-testid="open-service-pricelist-modal-btn"
 						title="Печать официального прейскуранта клиники (А4)"
@@ -263,7 +263,7 @@ export function PricesFilterToolbar({
 							type="button"
 							variant="secondary"
 							size="sm"
-							className="shrink-0"
+							className="shrink-0 max-md:px-2.5"
 							onClick={onOpenBulkAdjust}
 							data-testid="btn-bulk-price-adjust"
 							title="Массовая индексация цен"
@@ -281,7 +281,7 @@ export function PricesFilterToolbar({
 						type="button"
 						variant="primary"
 						size="sm"
-						className="shrink-0"
+						className="shrink-0 max-md:px-2.5"
 						onClick={onOpenNewServiceModal}
 						data-testid="btn-add-service-catalog"
 						title="Добавить услугу в прейскурант клиники"

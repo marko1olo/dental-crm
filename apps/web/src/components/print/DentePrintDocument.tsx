@@ -1,4 +1,6 @@
 import React from "react";
+import { useShallow } from "zustand/react/shallow";
+import { useOptionalClinicBranding } from "../../providers/ClinicBrandingProvider.js";
 import {
 	BRAND_COLOR_PALETTES,
 	useDocumentBrandingStore,
@@ -24,9 +26,25 @@ export const DentePrintDocument: React.FC<DentePrintDocumentProps> = ({
 	className = "",
 	testId = "dente-a4-doc",
 }) => {
-	const branding = useDocumentBrandingStore();
-	const resolvedFont = fontProfile ?? (branding.fontFamily === "serif" ? "serif" : "sans");
-	const palette = BRAND_COLOR_PALETTES[branding.brandAccentColor] ?? BRAND_COLOR_PALETTES.deep_teal;
+	const { storeFontFamily, storeBrandAccentColor } = useDocumentBrandingStore(
+		useShallow((s) => ({
+			storeFontFamily: s.fontFamily,
+			storeBrandAccentColor: s.brandAccentColor,
+		})),
+	);
+	const clinicBrandingCtx = useOptionalClinicBranding();
+	const resolvedFont =
+		fontProfile ??
+		(clinicBrandingCtx
+			? clinicBrandingCtx.branding.fontFamily === "serif_academic"
+				? "serif"
+				: "sans"
+			: storeFontFamily === "serif"
+				? "serif"
+				: "sans");
+	const palette =
+		BRAND_COLOR_PALETTES[storeBrandAccentColor] ?? BRAND_COLOR_PALETTES.deep_teal;
+	const brandPrimaryHex = clinicBrandingCtx?.palette.primaryHex ?? palette.primary;
 	const resolvedWatermark = watermarkText?.trim() || (isDraft ? "ЧЕРНОВИК" : "");
 
 	const classes = [
@@ -45,7 +63,7 @@ export const DentePrintDocument: React.FC<DentePrintDocumentProps> = ({
 			data-paper-sheet="true"
 			data-preserve-white="true"
 			data-testid={testId}
-			style={{ "--print-brand": palette.primary } as React.CSSProperties}
+			style={{ "--print-brand": brandPrimaryHex } as React.CSSProperties}
 		>
 			{resolvedWatermark ? (
 				<div

@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { DentePrintEngine } from "./components/print/DentePrintEngine";
 import type { CtPlanningExportPacket } from "./ctPlanningExport";
 import { CtPlanningExportScenarioPanel } from "./ctPlanningExportScenarioPanel";
 import type { CtPlanningExportScenarioArtifact } from "./ctPlanningExportScenarioSummary";
@@ -152,21 +153,12 @@ function escapeHtml(value: string) {
 }
 
 function printCtPlanningReport(report: CtPlanningReport) {
-	const printWindow = window.open("", "_blank");
-	if (!printWindow) {
-		downloadCtPlanningReport(
-			report.text,
-			"text/plain;charset=utf-8",
-			report.textFileName,
-		);
-		return;
-	}
-	printWindow.opener = null;
-	printWindow.document.write(`<!doctype html>
+	const result = DentePrintEngine.printHtml(
+		`<!doctype html>
 <html lang="ru">
   <head>
     <meta charset="utf-8" />
-    <title>DENTE CT planning report</title>
+    <title>Протокол КТ-планирования</title>
     <style>
       body { font-family: Arial, sans-serif; margin: 24px; color: #111827; }
       pre { white-space: pre-wrap; font: 14px/1.5 Arial, sans-serif; }
@@ -175,10 +167,16 @@ function printCtPlanningReport(report: CtPlanningReport) {
   <body>
     <pre>${escapeHtml(report.text)}</pre>
   </body>
-</html>`);
-	printWindow.document.close();
-	printWindow.focus();
-	printWindow.print();
+</html>`,
+		{ title: "Протокол КТ-планирования" },
+	);
+	if (!result.printed) {
+		downloadCtPlanningReport(
+			report.text,
+			"text/plain;charset=utf-8",
+			report.textFileName,
+		);
+	}
 }
 
 export function CtPlanningExportPanel({

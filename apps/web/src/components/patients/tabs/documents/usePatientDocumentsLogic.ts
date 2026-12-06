@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
-import type { DocumentIssueSignatureMode, GeneratedDocument, Patient } from "@dental/shared";
+import { generatedDocumentSchema, type DocumentIssueSignatureMode, type GeneratedDocument, type Patient } from "@dental/shared";
 import { useOptionalAppLogicContext } from "../../../../contexts/AppLogicContext";
+import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import { useDocumentStore } from "../../../../store/documentStore";
 import type { FastPrintDocType } from "../../../documents/FastClinicalPrintEngine";
 import { useShallow } from "zustand/react/shallow";
@@ -15,15 +16,14 @@ export interface TabletSignatureData {
 	readonly mode?: DocumentIssueSignatureMode | string | undefined;
 }
 
-interface StoreWithOptionalDocuments {
-	readonly activeDocuments?: GeneratedDocument[] | undefined;
-}
-
 function extractActiveDocuments(store: unknown): GeneratedDocument[] | null {
-	if (store && typeof store === "object" && "activeDocuments" in store && Array.isArray((store as StoreWithOptionalDocuments).activeDocuments)) {
-		return (store as StoreWithOptionalDocuments).activeDocuments ?? null;
+	if (!isPlainRecord(store) || !Array.isArray(store.activeDocuments)) {
+		return null;
 	}
-	return null;
+	return store.activeDocuments
+		.map((entry) => generatedDocumentSchema.safeParse(entry))
+		.filter((res): res is { success: true; data: GeneratedDocument } => res.success)
+		.map((res) => res.data);
 }
 
 export function usePatientDocumentsLogic(patient: Patient) {
@@ -60,7 +60,7 @@ export function usePatientDocumentsLogic(patient: Patient) {
 	const allDocs = useMemo(() => {
 		const fromStore = extractActiveDocuments(docStore);
 		if (fromStore && fromStore.length > 0) return fromStore;
-		return (appLogic?.dashboard?.documents ?? []) as GeneratedDocument[];
+		return appLogic?.dashboard?.documents ?? [];
 	}, [docStore, appLogic?.dashboard?.documents]);
 
 	const patientDocs = useMemo(() => {

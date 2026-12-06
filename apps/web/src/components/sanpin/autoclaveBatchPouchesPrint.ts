@@ -1,16 +1,15 @@
 import type { SterilizationLogRecord } from "@dental/shared";
+import { useDocumentBrandingStore } from "../../store/documentBrandingStore.js";
 import { showToast } from "../GlobalToast.js";
+import { DentePrintEngine } from "../print/DentePrintEngine.js";
 import {
 	generateThermalStickerHtml,
 	type KraftPackageRecord,
 } from "./kraft/kraftPackageEngine.js";
 
 export function handlePrintBatchPouches(log: SterilizationLogRecord, count = 10): void {
-	const printWin = window.open("", "_blank", "width=600,height=500");
-	if (!printWin) {
-		showToast("Разрешите всплывающие окна для пакетной печати этикеток", "error");
-		return;
-	}
+	const clinicName =
+		useDocumentBrandingStore.getState().clinicName.trim() || "Стоматологическая клиника";
 
 	const daysLifespan = 30;
 	const packDate = new Date(log.timestamp).toISOString().slice(0, 10);
@@ -61,12 +60,12 @@ export function handlePrintBatchPouches(log: SterilizationLogRecord, count = 10)
 		stickersHtml.push(
 			generateThermalStickerHtml(rec, {
 				size: "58x40",
-				clinicName: "Стоматологическая клиника «DENTE»",
+				clinicName,
 			}),
 		);
 	}
 
-	printWin.document.write(`
+	const batchHtml = `
 		<!DOCTYPE html>
 		<html lang="ru">
 		<head>
@@ -80,11 +79,13 @@ export function handlePrintBatchPouches(log: SterilizationLogRecord, count = 10)
 		</head>
 		<body>
 			${stickersHtml.map((s) => `<div>${s}</div>`).join("<div class='page-break'></div>")}
-			<script>window.print(); setTimeout(() => window.close(), 1000);</script>
 		</body>
 		</html>
-	`);
-	printWin.document.close();
+	`;
+	DentePrintEngine.printHtml(batchHtml, {
+		title: `Пакет этикеток стерилизации (${count} шт.)`,
+		printDelayMs: 120,
+	});
 	showToast(
 		`Сформирована пачка из ${count} термоэтикеток (срок: 30 суток по СанПиН 3.3686-21)`,
 		"success",

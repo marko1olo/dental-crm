@@ -70,8 +70,8 @@ describe("Red Team Inquisition: Pediatric Workflow & Clinical Documents Catalog"
 			);
 
 			assert.ok(
-				html.includes("ДИПЛОМ-"),
-				"Must display diploma serial number badge (№ ДИПЛОМ-...)",
+				html.includes("Диплом-"),
+				"Must display diploma serial number badge (№ Диплом-...)",
 			);
 			assert.ok(
 				html.includes('data-testid="diploma-certificate-preview"'),
@@ -93,8 +93,8 @@ describe("Red Team Inquisition: Pediatric Workflow & Clinical Documents Catalog"
 				"Must provide modal print diploma button",
 			);
 			assert.ok(
-				html.includes("Распечатать диплом (Enter)"),
-				"Print button must indicate 1-tap Enter hotkey",
+				html.includes("Распечатать диплом") && !html.includes("(Enter)"),
+				"Print button must render clean CTA without keyboard shortcut",
 			);
 		});
 	});

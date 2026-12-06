@@ -1,4 +1,5 @@
 import { showToast } from "../GlobalToast.js";
+import { DentePrintEngine } from "../print/DentePrintEngine.js";
 import {
 	createDefault5ChamberPoints,
 	createForm257Record,
@@ -110,15 +111,13 @@ export function handleGenerateMonthlySterilizationLog(
 	}
 
 	const html = generateForm257PrintHtml(generatedRecords, DEFAULT_CLINIC_LEGAL, `за ${monthNameRu}`);
-	const printWin = window.open("", "_blank");
-	if (!printWin) {
-		showToast("Разрешите всплывающие окна для печати журнала работы стерилизаторов (автоклавов)", "error");
+	const result = DentePrintEngine.printHtml(html, {
+		title: `Журнал работы стерилизаторов за ${monthNameRu}`,
+		printDelayMs: 120,
+	});
+	if (!result.printed) {
 		return;
 	}
-	printWin.document.write(html);
-	printWin.document.close();
-	printWin.focus();
-	setTimeout(() => printWin.print(), 500);
 
 	showToast(
 		`Сформирован журнал работы стерилизаторов (автоклавов) за ${monthNameRu} (${generatedRecords.length} циклов)!`,

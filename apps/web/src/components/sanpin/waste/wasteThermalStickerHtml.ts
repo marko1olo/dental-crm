@@ -36,7 +36,7 @@ export function generateWasteThermalStickerHtml(
 		.footer { font-size: 5.5pt; display: flex; justify-content: space-between; margin-top: 1px; }
 	</style>
 </head>
-<body onload="window.print()">
+<body>
 	<div class="header">${clinic} • СанПиН 2.1.3684-21</div>
 	<div class="class-badge">ОТХОДЫ КЛАСС ${classDef.letterCode} (${bagColorText})</div>
 	<div class="grid-info">

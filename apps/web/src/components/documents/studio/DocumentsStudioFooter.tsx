@@ -23,6 +23,7 @@ export interface DocumentsStudioFooterProps {
 	readonly onDownloadNoMedopl?: () => void;
 	readonly hasSigned?: boolean;
 	readonly activePackage?: DocumentPackageKey;
+	readonly onCancel?: (() => void) | undefined;
 }
 
 export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
@@ -35,6 +36,7 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 	onDownloadNoMedopl,
 	hasSigned,
 	activePackage,
+	onCancel,
 }) => {
 	const isTax = activePackage === "tax_certificate";
 	const isConsent = activePackage === "informed_consent";
@@ -263,6 +265,18 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 				)}
 
 			<div className="dente-docs-footer-cta-container">
+				{onCancel && (
+					<DenteButton
+						type="button"
+						variant="secondary"
+						size="md"
+						className="dente-docs-cancel-btn"
+						onClick={onCancel}
+						data-testid="btn-docs-cancel"
+					>
+						Отмена
+					</DenteButton>
+				)}
 				<DenteButton
 					type="button"
 					variant="primary"

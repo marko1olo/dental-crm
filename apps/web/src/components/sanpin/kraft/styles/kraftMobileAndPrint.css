@@ -36,21 +36,3 @@
 		width: 100%;
 	}
 }
-
-@media print {
-	.kraft-printable-area,
-	.kraft-printable-area * {
-		visibility: visible;
-	}
-	.kraft-printable-area {
-		position: absolute;
-		left: 0;
-		top: 0;
-		width: 100%;
-		margin: 0;
-		padding: 0;
-	}
-	.no-print {
-		display: none !important;
-	}
-}

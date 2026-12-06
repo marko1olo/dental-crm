@@ -1,6 +1,8 @@
 import React from "react";
 import { type DocumentIssueSignatureMode, type GeneratedDocument, type Patient, documentSourceStatusLabels } from "@dental/shared";
 import type { AppLogicContextType } from "../../../../contexts/AppLogicContext";
+import { normalizedDocumentIssueSignatureMode as normalizeSignatureModeFallback } from "../../../../documentsView/helpers/signatureDraftHelpers";
+import { isPlainRecord } from "../../../../lib/apiResponseHandler";
 import type { DocumentState } from "../../../../store/documentStore";
 import { DocumentAuditFactsModal } from "../../../documents/tabs/DocumentAuditFactsModal";
 import { DocumentIssueConfirmationModal } from "../../../documents/tabs/DocumentIssueConfirmationModal";
@@ -31,7 +33,7 @@ export const PatientDocumentsModalsWrapper: React.FC<PatientDocumentsModalsWrapp
 }) => {
 	const dashboard = appLogic?.dashboard;
 	const adminProfile = patient.administrativeProfile;
-	const safety = adminProfile?.clinicalSafetyProfile as Record<string, unknown> | null | undefined;
+	const safety = isPlainRecord(adminProfile?.clinicalSafetyProfile) ? adminProfile.clinicalSafetyProfile : null;
 	const patientAddress = adminProfile?.residentialAddress || adminProfile?.registrationAddress || undefined;
 	const patientCardNumber = patient.id ? `МК-${patient.id.slice(0, 8).toUpperCase()}` : "МК-2026-01";
 	const patientAllergies = typeof safety?.allergies === "string"
@@ -58,8 +60,26 @@ export const PatientDocumentsModalsWrapper: React.FC<PatientDocumentsModalsWrapp
 
 	const doctorSummary = appLogic?.activeDoctor ? {
 		fullName: appLogic.activeDoctor.fullName ?? undefined,
-		specialty: (appLogic.activeDoctor as { specialty?: string }).specialty ?? undefined,
+		specialty:
+			"specialty" in appLogic.activeDoctor && typeof appLogic.activeDoctor.specialty === "string"
+				? appLogic.activeDoctor.specialty
+				: undefined,
 	} : undefined;
+
+	const appPatientName = appLogic?.patientName;
+	const appNormSig = appLogic?.normalizedDocumentIssueSignatureMode;
+	const patientNameResolver =
+		typeof appPatientName === "function"
+			? (patients: Patient[] | undefined, id: string | null | undefined) =>
+					String(Reflect.apply(appPatientName, appLogic, [patients, id ?? ""]) ?? "")
+			: undefined;
+	const signatureModeNormalizer =
+		typeof appNormSig === "function"
+			? (m: string): DocumentIssueSignatureMode => {
+					const res = Reflect.apply(appNormSig, appLogic, [m]);
+					return normalizeSignatureModeFallback(typeof res === "string" ? res : m);
+				}
+			: normalizeSignatureModeFallback;
 
 	return (
 		<>
@@ -82,12 +102,16 @@ export const PatientDocumentsModalsWrapper: React.FC<PatientDocumentsModalsWrapp
 			<DocumentIssueConfirmationModal
 				documentIssueConfirmation={activeIssueDoc}
 				documentLabels={appLogic?.documentLabels}
-				patientName={typeof appLogic?.patientName === "function" ? (patients, id) => (appLogic.patientName as (pts: Patient[] | undefined, i: string | null | undefined) => string)(patients, id ?? "") : undefined}
+				patientName={patientNameResolver}
 				patients={dashboard?.patients}
-				money={typeof appLogic?.money === "function" ? (val) => appLogic.money?.(val as number) ?? "" : undefined}
+				money={
+					typeof appLogic?.money === "function"
+						? (val) => (typeof val === "number" ? appLogic.money?.(val) ?? "" : "")
+						: undefined
+				}
 				documentIssueSignatureMode={docStore.documentIssueSignatureMode}
 				setDocumentIssueSignatureMode={docStore.setDocumentIssueSignatureMode}
-				normalizedDocumentIssueSignatureMode={typeof appLogic?.normalizedDocumentIssueSignatureMode === "function" ? (appLogic.normalizedDocumentIssueSignatureMode as (m: string) => DocumentIssueSignatureMode) : ((m: string) => m as DocumentIssueSignatureMode)}
+				normalizedDocumentIssueSignatureMode={signatureModeNormalizer}
 				documentIssueSignatureModeLabels={appLogic?.documentIssueSignatureModeLabels ?? {}}
 				documentIssueSignedAt={docStore.documentIssueSignedAt}
 				setDocumentIssueSignedAt={docStore.setDocumentIssueSignedAt}
@@ -164,7 +188,7 @@ export const PatientDocumentsModalsWrapper: React.FC<PatientDocumentsModalsWrapp
 					patientId={patient.id || undefined}
 					patientName={patient.fullName || ""}
 					patientBirthDate={patient.birthDate || ""}
-					patientInn={adminProfile?.taxpayerInn || (adminProfile && "inn" in adminProfile && typeof (adminProfile as { inn?: unknown }).inn === "string" ? (adminProfile as { inn: string }).inn : "")}
+					patientInn={adminProfile?.taxpayerInn || (adminProfile && "inn" in adminProfile && typeof adminProfile.inn === "string" ? adminProfile.inn : "")}
 					patientSnils={adminProfile?.snils || ""}
 					autoFetchPayments={true}
 				/>

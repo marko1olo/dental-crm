@@ -220,10 +220,9 @@
 }
 
 .dente-docs-section-label {
-	font-size: 11px;
-	font-weight: 700;
-	text-transform: uppercase;
-	letter-spacing: 0.05em;
+	font-size: 12px;
+	font-weight: 600;
+	letter-spacing: 0.01em;
 	color: var(--ink-muted, #64748b);
 	margin-bottom: 4px;
 }
@@ -529,6 +528,7 @@
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
+	min-height: 64px;
 	padding: 12px 20px;
 	border-top: 1px solid var(--line, #e2e8f0);
 	background: var(--paper-strong, #f8fafc);
@@ -617,7 +617,8 @@
 		padding: 0;
 	}
 
-	.dente-docs-desktop-only-action {
+	.dente-docs-desktop-only-action,
+	.dente-docs-cancel-btn {
 		display: none !important;
 	}
 
@@ -735,56 +736,5 @@
 }
 
 /* ==========================================================================
-   8. ПЕЧАТНЫЕ СТИЛИ ДЛЯ БУМАГИ (@MEDIA PRINT)
+   8. ПЕЧАТНЫЕ СТИЛИ ДЛЯ БУМАГИ (A4 print stylesheet)
    ========================================================================== */
-
-@media print {
-	@page {
-		size: A4 portrait;
-		margin: 14mm 14mm 16mm 18mm;
-	}
-
-	.dente-docs-studio-backdrop,
-	.dente-docs-studio-container {
-		position: static !important;
-		display: block !important;
-		background: transparent !important;
-		border: 0 !important;
-		box-shadow: none !important;
-		padding: 0 !important;
-		margin: 0 !important;
-		width: 100% !important;
-		height: auto !important;
-		overflow: visible !important;
-	}
-
-	.dente-docs-studio-header,
-	.dente-docs-studio-sidebar,
-	.dente-mobile-drag-handle,
-	.dente-docs-footer-bar {
-		display: none !important;
-	}
-
-	.dente-docs-preview-area {
-		padding: 0 !important;
-		background: transparent !important;
-	}
-
-	.dente-a4-paper-sheet,
-	.dente-a4-paper-sheet * {
-		visibility: visible !important;
-	}
-
-	.dente-a4-paper-sheet {
-		position: static !important;
-		width: 100% !important;
-		min-height: 0 !important;
-		height: auto !important;
-		padding: 0 !important;
-		margin: 0 !important;
-		box-shadow: none !important;
-		border: 0 !important;
-		background: #ffffff !important;
-		color: #111827 !important;
-	}
-}

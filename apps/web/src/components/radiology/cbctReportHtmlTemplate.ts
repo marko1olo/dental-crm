@@ -397,7 +397,7 @@ export function renderCbctReportHtml(data: CbctReportData, options: CbctReportRe
     <!-- Right Column: Implant Specs & Biomechanical Stability -->
     <div class="section-box">
       <div class="section-header">
-        <span>Параметры имплантата & Биомеханика</span>
+        <span>Параметры имплантата и биомеханика</span>
         <span style="color:#0284c7; font-weight:700; font-size:9px;">Ø${implant.diameterMm} x ${implant.lengthMm} мм</span>
       </div>
       <table class="table-clean">

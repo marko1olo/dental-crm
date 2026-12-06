@@ -57,7 +57,7 @@ export interface ResolveBraveryDiplomaOptions {
 
 const DEMO_DOCTOR_NAME = "Д-р Соколов А. В.";
 const DEMO_CLINIC_NAME = "Детское отделение DENTE";
-const DEMO_DIPLOMA_NUMBER = "ДИПЛОМ-ДЕТСТВО-2026-01";
+const DEMO_DIPLOMA_NUMBER = "Диплом-2026-01";
 const DEFAULT_AWARD_REASON =
 	"За выдающееся мужество, безупречное спокойствие в кресле стоматолога и образцовую улыбку!";
 
@@ -220,7 +220,7 @@ export function resolveBraveryDiplomaRequisites(
 		} else {
 			const currentYear = new Date().getFullYear();
 			const entropy = Math.floor(1000 + Math.random() * 9000);
-			resolvedDiplomaNumber = `ДИПЛОМ-ГЕРОЙ-${currentYear}-${entropy}`;
+			resolvedDiplomaNumber = `Диплом-${currentYear}-${entropy}`;
 		}
 	}
 

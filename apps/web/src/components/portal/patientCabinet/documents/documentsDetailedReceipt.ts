@@ -1,4 +1,5 @@
 import { generateQrCodeSvg } from "@dental/shared";
+import { isPlainRecord } from "../../../../lib/apiResponseHandler.js";
 import type { PatientPersonalCabinetData, PatientInvoiceItem } from "../patientCabinetEngine.js";
 import { formatRussianDateIso, formatRubles } from "../engine/patientCabinetFormatters.js";
 import { downloadHtmlFile } from "./documentsDownloadUtils.js";
@@ -9,8 +10,11 @@ export function generateDetailedReceiptHtml(
 ): string {
 	const clinicName = data.clinicInfo?.legalName || data.clinicInfo?.nameRu || "ООО «Стоматологическая клиника ДЕНТЕ»";
 	const clinicInn = data.clinicInfo?.inn || "7841098765";
-	const kktZn = (data.clinicInfo as { kktZn?: string })?.kktZn || "05481900010924";
-	const fnNumber = (data.clinicInfo as { fnNumber?: string })?.fnNumber || "9960440301984210";
+	const clinicInfoRec = isPlainRecord(data.clinicInfo) ? data.clinicInfo : null;
+	const rawKktZn = clinicInfoRec ? Reflect.get(clinicInfoRec, "kktZn") : undefined;
+	const rawFnNumber = clinicInfoRec ? Reflect.get(clinicInfoRec, "fnNumber") : undefined;
+	const kktZn = typeof rawKktZn === "string" && rawKktZn ? rawKktZn : "05481900010924";
+	const fnNumber = typeof rawFnNumber === "string" && rawFnNumber ? rawFnNumber : "9960440301984210";
 	const license = data.clinicInfo?.licenseNumber || "ЛО-78-01-011842";
 	const receiptNum = invoice.fiscalReceiptNumber || `ФД-${invoice.invoiceNumber}`;
 	const formattedDate = formatRussianDateIso(invoice.paidAtIso?.slice(0, 10) || invoice.issueDateIso);

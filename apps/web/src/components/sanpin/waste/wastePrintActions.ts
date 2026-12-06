@@ -1,3 +1,5 @@
+import { useDocumentBrandingStore } from "../../../store/documentBrandingStore.js";
+import { DentePrintEngine } from "../../print/DentePrintEngine.js";
 import {
 	generateWasteThermalStickerHtml,
 	generateWasteTransferActHtml,
@@ -6,27 +8,27 @@ import {
 } from "./medicalWasteEngine.js";
 
 export function printWasteThermalSticker(record: MedicalWasteJournalRecord, disposalContractNo?: string): void {
+	const branding = useDocumentBrandingStore.getState();
+	const clinicName =
+		branding.clinicLegalName.trim() ||
+		branding.clinicName.trim() ||
+		"Стоматологическая клиника";
 	const html = generateWasteThermalStickerHtml(record, {
-		clinicName: "ООО «Стоматологическая клиника ДЕНТЕ»",
+		clinicName,
 		...(disposalContractNo !== undefined ? { disposalContractNo } : {}),
 	});
-	const win = window.open("", "_blank", "width=450,height=350");
-	if (win) {
-		win.document.write(html);
-		win.document.close();
-		win.focus();
-	}
+	DentePrintEngine.printHtml(html, {
+		title: "Термоэтикетка медицинских отходов",
+		printDelayMs: 100,
+	});
 }
 
 export function printWasteTransferAct(act: MedicalWasteTransferAct): void {
 	const html = generateWasteTransferActHtml(act);
-	const win = window.open("", "_blank");
-	if (win) {
-		win.document.write(html);
-		win.document.close();
-		win.focus();
-		setTimeout(() => win.print(), 250);
-	}
+	DentePrintEngine.printHtml(html, {
+		title: "Акт приёма-передачи медицинских отходов",
+		printDelayMs: 120,
+	});
 }
 
 export async function exportWasteCsvBlob(records: readonly MedicalWasteJournalRecord[]): Promise<void> {

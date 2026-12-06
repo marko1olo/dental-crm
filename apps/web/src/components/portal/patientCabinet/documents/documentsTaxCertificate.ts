@@ -5,6 +5,7 @@ import {
 	type FnsTaxPayload,
 } from "@dental/shared";
 import { isDemoShowcaseMode } from "../../../../lib/demoMode.js";
+import { clientLogger } from "../../../../services/logging/clientLogger.js";
 import type { PatientPersonalCabinetData } from "../patientCabinetEngine.js";
 import { downloadHtmlFile } from "./documentsDownloadUtils.js";
 
@@ -30,8 +31,7 @@ export function generatePatientTaxCertificate1151156(
 
 	const receipts: FnsFiscalReceiptItem[] = [];
 	for (const inv of paidInvoices) {
-		for (let i = 0; i < inv.items.length; i++) {
-			const item = inv.items[i]!;
+		for (const [i, item] of inv.items.entries()) {
 			const isExpensive =
 				item.code.startsWith("A16.07.054") ||
 				item.titleRu.toLowerCase().includes("имплант") ||
@@ -146,8 +146,8 @@ export async function downloadPatientTaxCertificate1151156(
 				return;
 			}
 		}
-	} catch {
-		// Офлайн или изолированный режим — фолбек на гидратированные данные
+	} catch (err) {
+		clientLogger.warn("[documentsTaxCertificate] Server PDF/HTML unavailable, falling back to local certificate:", err);
 	}
 
 	const html = generatePatientTaxCertificate1151156(data, taxYear);

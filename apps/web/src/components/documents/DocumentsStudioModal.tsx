@@ -367,6 +367,7 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 					onDownloadNoMedopl={handleDownloadNoMedopl}
 					hasSigned={effectiveHasSigned}
 					activePackage={activePackage}
+					onCancel={onClose}
 				/>
 			</div>
 		</div>

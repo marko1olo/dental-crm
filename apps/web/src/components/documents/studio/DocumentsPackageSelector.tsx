@@ -40,7 +40,7 @@ export const DocumentsPackageSelector: React.FC<DocumentsPackageSelectorProps> =
 }) => {
 	return (
 		<div>
-			<div className="dente-docs-section-label">Канонические пакеты приёма</div>
+			<div className="dente-docs-section-label">Стандартные пакеты приёма</div>
 			<div className="dente-docs-package-list">
 				{CANONICAL_CLINIC_PACKAGES.map((pkg) => {
 					const isActive = activePackage === pkg.id;

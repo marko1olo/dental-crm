@@ -1,4 +1,6 @@
 import type { MedicalWasteLog } from "@dental/shared";
+import { useDocumentBrandingStore } from "../../../store/documentBrandingStore";
+import { DentePrintEngine } from "../../print/DentePrintEngine";
 import {
 	generateWasteThermalStickerHtml,
 	type MedicalWasteJournalRecord,
@@ -52,14 +54,17 @@ export function printWasteStickerForLog(log: MedicalWasteLog) {
 		operatorStaffPosition: "Медсестра",
 		status: log.operationType === "transfer_to_disposal_company" ? "transferred_for_disposal" : "accumulating",
 	};
+	const branding = useDocumentBrandingStore.getState();
+	const clinicName =
+		branding.clinicLegalName.trim() ||
+		branding.clinicName.trim() ||
+		"Стоматологическая клиника";
 	const html = generateWasteThermalStickerHtml(rec, {
-		clinicName: "ООО «Стоматологическая клиника ДЕНТЕ»",
+		clinicName,
 		disposalContractNo: log.contractNumber || "ДОГ-МЕД-2026/04",
 	});
-	const printWin = window.open("", "_blank", "width=450,height=350");
-	if (printWin) {
-		printWin.document.write(html);
-		printWin.document.close();
-		printWin.focus();
-	}
+	DentePrintEngine.printHtml(html, {
+		title: "Термоэтикетка медицинских отходов",
+		printDelayMs: 100,
+	});
 }

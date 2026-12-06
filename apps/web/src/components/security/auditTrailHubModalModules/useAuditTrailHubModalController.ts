@@ -24,6 +24,7 @@ import { mapRawToAuditEntryParams } from './auditUtils';
 import type { StaffActionAuditEntry } from '@dental/shared';
 import { denteClinicalReadHeaders } from '../../../lib/denteRequestHeaders';
 import clientLogger from '../../../services/logging/clientLogger';
+import { DentePrintEngine } from '../../print/DentePrintEngine';
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -292,13 +293,10 @@ export function useAuditTrailHubModalController({
 
 	const handlePrintAct = useCallback((): void => {
 		const html = generate152FzAuditActHtml(entries, clinicInfo);
-		const printWin = window.open('', '_blank');
-		if (printWin) {
-			printWin.document.write(html);
-			printWin.document.close();
-			printWin.focus();
-			printWin.print();
-		}
+		DentePrintEngine.printHtml(html, {
+			title: 'Акт аудита доступа',
+			printDelayMs: 120,
+		});
 	}, [entries, clinicInfo]);
 
 	const toggleOnlyAnomalies = useCallback((): void => {

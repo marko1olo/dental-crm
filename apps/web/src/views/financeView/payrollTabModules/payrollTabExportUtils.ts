@@ -1,4 +1,5 @@
 import { generateDoctorPayrollCsv, type DoctorPayrollResult } from "@dental/shared/payroll";
+import { DentePrintEngine } from "../../../components/print/DentePrintEngine";
 import { generateDoctorPayslipHtml } from "../../../components/payroll/staffPayrollEngine";
 
 export function exportDoctorPayrollCsv(calculationResult: DoctorPayrollResult, doctorName: string, periodStart: string, periodEnd: string): void {
@@ -16,11 +17,8 @@ export function exportDoctorPayrollCsv(calculationResult: DoctorPayrollResult, d
 
 export function printDoctorPayslipHtml(calculationResult: DoctorPayrollResult, clinicName: string): void {
 	const html = generateDoctorPayslipHtml(calculationResult, clinicName);
-	const win = window.open("", "_blank");
-	if (win) {
-		win.document.write(html);
-		win.document.close();
-		win.focus();
-		win.print();
-	}
+	DentePrintEngine.printHtml(html, {
+		title: "Расчётный лист врача",
+		printDelayMs: 120,
+	});
 }
