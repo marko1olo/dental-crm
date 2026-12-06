@@ -1,5 +1,6 @@
 import type { Patient } from "@dental/shared";
-import { useEffect, type RefObject } from "react";
+import type { RefObject } from "react";
+import { useRegisterHotkeys } from "../../../lib/hotkeys/HotkeyScopeRegistry";
 import { handlePatientArrowNavigation } from "./patientArrowNavigation";
 
 export interface UsePatientsKeyboardShortcutsOptions {
@@ -38,66 +39,98 @@ export function usePatientsKeyboardShortcuts({
 	patientPagination,
 	handleSelectPatient,
 }: UsePatientsKeyboardShortcutsOptions) {
-	useEffect(() => {
-		const handleGlobalKeyDown = (e: KeyboardEvent) => {
-			if (
-				((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") ||
-				(e.key === "/" &&
-					document.activeElement?.tagName !== "INPUT" &&
-					document.activeElement?.tagName !== "TEXTAREA")
-			) {
-				e.preventDefault();
+	useRegisterHotkeys([
+		{
+			id: "patients-focus-search-slash",
+			combo: "/",
+			scope: "view",
+			title: "Поиск по картотеке пациентов",
+			category: "visit",
+			context: "Пациенты",
+			displayKeys: ["/"],
+			handler: () => {
 				searchInputRef.current?.focus();
-				return;
-			}
-			if (e.key === "Escape") {
+			},
+		},
+		{
+			id: "patients-escape",
+			combo: "escape",
+			scope: "view",
+			allowInInputs: true,
+			handler: () => {
 				if (isPatientCardModalOpen) {
 					setIsPatientCardModalOpen(false);
-					return;
+					return true;
 				}
 				if (isCreateModalOpen) {
 					setIsCreateModalOpen(false);
-					return;
+					return true;
 				}
 				if (isLoyaltyModalOpen) {
 					setIsLoyaltyModalOpen(false);
-					return;
+					return true;
 				}
-				if (document.activeElement === searchInputRef.current) {
+				if (
+					typeof document !== "undefined" &&
+					document.activeElement === searchInputRef.current
+				) {
 					if (localQuery || query) {
 						handleClearSearch();
 					} else {
 						searchInputRef.current?.blur();
 					}
-					return;
+					return true;
 				}
-			}
-			const targetTag = (document.activeElement?.tagName || "").toLowerCase();
-			const isOtherInput =
-				(targetTag === "input" && document.activeElement !== searchInputRef.current) ||
-				targetTag === "textarea" ||
-				targetTag === "select";
-			if (!isOtherInput && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
-				e.preventDefault();
-				handlePatientArrowNavigation(e.key, displayPatients, selectedPatientId, patientPagination, handleSelectPatient);
-			}
-		};
-		window.addEventListener("keydown", handleGlobalKeyDown);
-		return () => window.removeEventListener("keydown", handleGlobalKeyDown);
-	}, [
-		isPatientCardModalOpen,
-		setIsPatientCardModalOpen,
-		isCreateModalOpen,
-		setIsCreateModalOpen,
-		isLoyaltyModalOpen,
-		setIsLoyaltyModalOpen,
-		query,
-		localQuery,
-		handleClearSearch,
-		displayPatients,
-		selectedPatientId,
-		patientPagination,
-		handleSelectPatient,
-		searchInputRef,
+				return false;
+			},
+		},
+		{
+			id: "patients-arrow-down",
+			combo: "arrowdown",
+			scope: "view",
+			allowInInputs: true,
+			handler: () => {
+				if (
+					typeof document !== "undefined" &&
+					document.activeElement &&
+					document.activeElement !== searchInputRef.current &&
+					["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)
+				) {
+					return false;
+				}
+				handlePatientArrowNavigation(
+					"ArrowDown",
+					displayPatients,
+					selectedPatientId,
+					patientPagination,
+					handleSelectPatient,
+				);
+				return true;
+			},
+		},
+		{
+			id: "patients-arrow-up",
+			combo: "arrowup",
+			scope: "view",
+			allowInInputs: true,
+			handler: () => {
+				if (
+					typeof document !== "undefined" &&
+					document.activeElement &&
+					document.activeElement !== searchInputRef.current &&
+					["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)
+				) {
+					return false;
+				}
+				handlePatientArrowNavigation(
+					"ArrowUp",
+					displayPatients,
+					selectedPatientId,
+					patientPagination,
+					handleSelectPatient,
+				);
+				return true;
+			},
+		},
 	]);
 }

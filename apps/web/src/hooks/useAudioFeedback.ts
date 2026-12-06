@@ -50,6 +50,11 @@ export function useAudioFeedback(): UseAudioFeedbackReturn {
 
 	useEffect(() => {
 		setIsSupported(soundFeedback.isAudioSupported());
+		return soundFeedback.subscribe(() => {
+			setIsEnabledState(soundFeedback.isEnabled());
+			setVolumeState(soundFeedback.getVolume());
+			setHapticsEnabledState(soundFeedback.isHapticsEnabled());
+		});
 	}, []);
 
 	const setEnabled = useCallback((enabled: boolean) => {

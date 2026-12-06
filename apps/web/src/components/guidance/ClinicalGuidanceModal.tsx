@@ -1,23 +1,13 @@
 /**
  * DENTE CRM — Clinical Keyboard Shortcuts & Guidance Modal Overlay
  *
- * Authority: .agents/THE_HAMMER_MASTER_PROMPT.md & Rule 7 Universal 3-Tier Architecture
- *
- * Essential Speed Keys Covered:
- * - F1 / Ctrl+K / Cmd+K: Fast patient search & command palette
- * - Space / Enter: Start / complete visit
- * - Ctrl+S / Cmd+S: Save visit protocol to local draft & DB
- * - Esc: Close drawers and modal overlays
- * - 1..8: Tooth quadrant selector in Odontogram
- * - Shift+N: 1-Click Autonorm
- * - C, P, K, X: Tooth condition marking
- * - F9: Fast fiscal checkout tender (54-FZ)
- * - F7: RVG Visiograph capture
- * - F12: Print Form 043/u diary
+ * Построена поверх канонических примитивов:
+ * ResponsiveModalSurface (Max Modal Depth = 1), DenteInput, DenteSegmented, DenteButton
+ * и живого реестра HotkeyScopeRegistry (F1 / Shift+?).
  */
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, Command, ExternalLink, HelpCircle, Keyboard, Search, Sparkles, X } from "lucide-react";
+import { BookOpen, ExternalLink, HelpCircle, Search, Sparkles } from "lucide-react";
 import {
 	CLINICAL_SHORTCUTS,
 	type ClinicalShortcutItem,
@@ -26,12 +16,32 @@ import {
 	triggerClinicalShortcutEvent,
 } from "../../lib/keyboardShortcuts";
 import { emitClinicEvent } from "../../lib/clinicEventBus";
+import {
+	hotkeyScopeRegistry,
+	useHotkeyScope,
+} from "../../lib/hotkeys/HotkeyScopeRegistry";
+import { matchSmartClinicQuery } from "../../lib/search/smartClinicSearch";
+import { ResponsiveModalSurface } from "../ui/ResponsiveModalSurface";
+import { DenteInput } from "../ui/DenteInput";
+import { DenteSegmented } from "../ui/DenteSegmented";
+import { DenteButton } from "../ui/DenteButton";
+import { DenteEmptyState } from "../ui/DenteEmptyState";
 
 export interface ClinicalGuidanceModalProps {
 	readonly isOpen: boolean;
 	readonly onClose: () => void;
 	readonly onOpenHelpDrawer?: (tab?: string) => void;
 }
+
+const CATEGORY_OPTIONS: readonly { value: ShortcutCategory | "all"; label: string }[] = [
+	{ value: "all", label: "Все" },
+	{ value: "global", label: "Общие" },
+	{ value: "visit", label: "Приём" },
+	{ value: "odontogram", label: "Формула" },
+	{ value: "cashier", label: "Касса" },
+	{ value: "imaging", label: "Снимки" },
+	{ value: "navigation", label: "Разделы" },
+];
 
 export const ClinicalGuidanceModal: React.FC<ClinicalGuidanceModalProps> = React.memo(({
 	isOpen,
@@ -40,44 +50,77 @@ export const ClinicalGuidanceModal: React.FC<ClinicalGuidanceModalProps> = React
 }) => {
 	const [searchQuery, setSearchQuery] = useState("");
 	const [activeCategory, setActiveCategory] = useState<ShortcutCategory | "all">("all");
+	const [registryVersion, setRegistryVersion] = useState(0);
 	const searchInputRef = useRef<HTMLInputElement>(null);
 
-	// Focus input on open and reset search
-	useEffect(() => {
-		if (isOpen) {
-			setSearchQuery("");
-			setActiveCategory("all");
-			const timer = setTimeout(() => {
-				searchInputRef.current?.focus();
-			}, 50);
-			return () => clearTimeout(timer);
-		}
-	}, [isOpen]);
+	useHotkeyScope("modal", isOpen, "shortcuts-cheatsheet");
 
-	// Escape key dismiss listener
 	useEffect(() => {
 		if (!isOpen) return;
+		return hotkeyScopeRegistry.subscribe(() => {
+			setRegistryVersion((v) => v + 1);
+		});
+	}, [isOpen]);
 
-		const handleKeyDown = (e: KeyboardEvent) => {
-			if (e.key === "Escape") {
-				e.preventDefault();
-				e.stopPropagation();
-				onClose();
-			}
-		};
+	useEffect(() => {
+		if (!isOpen) return;
+		setSearchQuery("");
+		setActiveCategory("all");
+		const timer = setTimeout(() => {
+			searchInputRef.current?.focus();
+		}, 50);
+		return () => clearTimeout(timer);
+	}, [isOpen]);
 
-		window.addEventListener("keydown", handleKeyDown);
-		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [isOpen, onClose]);
+	const allShortcuts = useMemo((): ClinicalShortcutItem[] => {
+		const liveEntries = hotkeyScopeRegistry.getCheatsheetEntries();
+		const byCombo = new Map<string, ClinicalShortcutItem>();
 
-	// Filtered shortcuts calculation
-	const filteredShortcuts = useMemo(() => {
-		let list = searchShortcuts(searchQuery);
-		if (activeCategory !== "all") {
-			list = list.filter((item) => item.category === activeCategory);
+		for (const item of CLINICAL_SHORTCUTS) {
+			byCombo.set(item.keyCombination.toLowerCase(), item);
 		}
-		return list;
-	}, [searchQuery, activeCategory]);
+		for (const live of liveEntries) {
+			const keyCombo = live.keys.join("+");
+			if (!byCombo.has(keyCombo.toLowerCase())) {
+				byCombo.set(keyCombo.toLowerCase(), {
+					id: live.id,
+					title: live.title,
+					keyCombination: keyCombo,
+					keys: [...live.keys],
+					description: live.description,
+					category: live.category,
+					...(live.context ? { context: live.context } : {}),
+					badge: live.scope === "global" ? "Везде" : "Текущий экран",
+				});
+			}
+		}
+		return Array.from(byCombo.values());
+	}, [registryVersion]);
+
+	const [showAll, setShowAll] = useState(false);
+
+	const filteredShortcuts = useMemo(() => {
+		const baseList =
+			searchQuery.trim().length === 0
+				? allShortcuts
+				: allShortcuts.filter(
+						(item) =>
+							matchSmartClinicQuery(
+								[item.title, item.description, item.keyCombination, item.context, item.badge],
+								searchQuery,
+							).matched || searchShortcuts(searchQuery).some((s) => s.id === item.id),
+				  );
+
+		if (activeCategory === "all") return baseList;
+		return baseList.filter((item) => item.category === activeCategory);
+	}, [allShortcuts, searchQuery, activeCategory]);
+
+	const visibleShortcuts = useMemo(() => {
+		if (showAll || searchQuery.trim().length > 0 || activeCategory !== "all") {
+			return filteredShortcuts;
+		}
+		return filteredShortcuts.slice(0, 6);
+	}, [filteredShortcuts, showAll, searchQuery, activeCategory]);
 
 	if (!isOpen) return null;
 
@@ -88,204 +131,190 @@ export const ClinicalGuidanceModal: React.FC<ClinicalGuidanceModalProps> = React
 		}
 	};
 
-	const categoryTabs: { id: ShortcutCategory | "all"; label: string }[] = [
-		{ id: "all", label: "Все клавиши" },
-		{ id: "global", label: "Общие" },
-		{ id: "visit", label: "Приём и карта" },
-		{ id: "odontogram", label: "Зубная формула" },
-		{ id: "cashier", label: "Касса и оплата" },
-		{ id: "imaging", label: "Снимки" },
-		{ id: "navigation", label: "Навигация" },
-	];
-
 	return (
-		<div
-			className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="shortcuts-modal-title"
-			onClick={(e) => {
-				if (e.target === e.currentTarget) {
-					onClose();
-				}
-			}}
-		>
-			<div className="relative w-full max-w-2xl bg-[var(--paper)] text-[var(--ink)] rounded-xl border border-[var(--line)] shadow-2xl flex flex-col max-h-[85vh] sm:max-h-[88vh] overflow-hidden z-[100]">
-				{/* Modal Header */}
-				<div className="p-4 border-b border-[var(--line)] flex items-center justify-between gap-3 bg-[var(--paper-soft)]">
-					<div className="flex items-center gap-2.5">
-						<div className="p-2 rounded-lg bg-teal-500/10 text-teal-600 dark:text-teal-400">
-							<Keyboard size={18} />
-						</div>
-						<div>
-							<h2 id="shortcuts-modal-title" className="text-sm font-bold tracking-tight">
-								Горячие клавиши и эргономика врача
-							</h2>
-							<p className="text-[11px] text-[var(--muted)]">
-								Мгновенное управление клиническим приемом без 100-страничных инструкций
-							</p>
-						</div>
-					</div>
-
-					<button
-						type="button"
-						onClick={onClose}
-						className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[var(--paper)] transition-colors cursor-pointer"
-						aria-label="Закрыть шпаргалку"
-					>
-						<X size={18} />
-					</button>
-				</div>
-
-				{/* Search & Category Filter Toolbar */}
-				<div className="p-3 border-b border-[var(--line)] space-y-2.5 bg-[var(--paper)]">
-					<div className="dente-search-wrap">
-						<Search size={14} className="dente-search-icon" />
-						<input
-							ref={searchInputRef}
-							type="text"
-							value={searchQuery}
-							onChange={(e) => setSearchQuery(e.target.value)}
-							placeholder="Поиск по клавишам или действиям (например: Ctrl+S, касса, кариес)..."
-							className="dente-search-input"
-						/>
-						{searchQuery && (
-							<button
-								type="button"
-								onClick={() => setSearchQuery("")}
-								className="dente-search-clear"
-								aria-label="Очистить поиск"
-							>
-								<X size={14} />
-							</button>
-						)}
-					</div>
-
-					{/* Category Tabs */}
-					<div className="dente-segmented-bar overflow-x-auto pb-0 text-[11px] no-scrollbar max-w-full">
-						{categoryTabs.map((tab) => {
-							const isActive = activeCategory === tab.id;
-							return (
-								<button
-									key={tab.id}
-									type="button"
-									onClick={() => setActiveCategory(tab.id)}
-									className={`dente-segmented-item ${isActive ? "active" : ""}`}
-								>
-									{tab.label}
-								</button>
-							);
-						})}
-					</div>
-				</div>
-
-				{/* Shortcuts List Content */}
-				<div className="p-4 overflow-y-auto space-y-2 text-xs flex-1 divide-y divide-[var(--line)]/50 min-h-0">
-					{filteredShortcuts.length === 0 ? (
-						<div className="py-8 text-center text-[var(--muted)] space-y-1">
-							<HelpCircle size={24} className="mx-auto text-[var(--muted)]/50" />
-							<p className="font-medium text-xs">Ничего не найдено по запросу «{searchQuery}»</p>
-							<p className="text-[11px]">Попробуйте другой поисковый запрос или выберите другую категорию</p>
-						</div>
-					) : (
-						filteredShortcuts.map((item) => (
-							<div
-								key={item.id}
-								className="pt-2 first:pt-0 pb-1.5 flex items-start justify-between gap-3 group hover:bg-[var(--paper-soft)]/50 p-1.5 rounded-lg transition-colors"
-							>
-								<div className="space-y-0.5 flex-1 min-w-0">
-									<div className="flex items-center gap-2">
-										<span className="font-semibold text-xs text-[var(--ink)] truncate">
-											{item.title}
-										</span>
-										{item.badge && (
-											<span className="px-1.5 py-0.2 rounded text-[10px] font-medium bg-teal-500/10 text-teal-600 dark:text-teal-400 shrink-0">
-												{item.badge}
-											</span>
-										)}
-										{item.context && (
-											<span className="text-[10px] text-[var(--muted)] shrink-0 hidden sm:inline">
-												• {item.context}
-											</span>
-										)}
-									</div>
-									<p className="text-[11px] text-[var(--muted)] leading-relaxed">
-										{item.description}
-									</p>
-								</div>
-
-								{/* Key Combination Display */}
-								<div className="flex items-center gap-1.5 shrink-0 pt-0.5">
-									<div className="flex items-center gap-1">
-										{item.keys.map((k, idx) => (
-											<React.Fragment key={k + idx}>
-												<kbd className="px-2 py-0.5 bg-[var(--paper-soft)] border border-[var(--line)] rounded text-[11px] font-mono font-bold text-[var(--ink)] shadow-2xs">
-													{k}
-												</kbd>
-												{idx < item.keys.length - 1 && (
-													<span className="text-[10px] text-[var(--muted)]">+</span>
-												)}
-											</React.Fragment>
-										))}
-									</div>
-
-									{item.actionEvent && (
-										<button
-											type="button"
-											onClick={() => handleActionClick(item)}
-											title="Выполнить действие прямо сейчас"
-											className="p-1 rounded text-[var(--muted)] hover:text-teal-500 hover:bg-[var(--paper)] transition-colors cursor-pointer"
-											aria-label={`Выполнить ${item.title}`}
-										>
-											<ExternalLink size={13} />
-										</button>
-									)}
-								</div>
-							</div>
-						))
-					)}
-				</div>
-
-				{/* Modal Footer */}
-				<div className="p-3 border-t border-[var(--line)] bg-[var(--paper-soft)] flex items-center justify-between text-[11px]">
-					<div className="flex items-center gap-1.5 text-[var(--muted)]">
-						<kbd className="px-1.5 py-0.5 bg-[var(--paper)] border border-[var(--line)] rounded text-[10px] font-mono">
+		<ResponsiveModalSurface
+			open={isOpen}
+			onClose={onClose}
+			title="Горячие клавиши врача"
+			subtitle="Быстрая работа у кресла без лишних переходов (F1 или Shift+?)"
+			size="lg"
+			testId="clinical-guidance-modal"
+			footer={
+				<div className="w-full flex flex-wrap items-center justify-between gap-2">
+					<div className="hidden sm:flex items-center gap-1.5 text-xs text-[var(--ink-muted)]">
+						<kbd className="px-1.5 py-0.5 bg-[var(--paper)] border border-[var(--line)] rounded text-xs font-mono">
 							Esc
 						</kbd>
 						<span>для закрытия</span>
 					</div>
-
-					<div className="flex items-center gap-2">
-						<button
-							type="button"
-							onClick={() => {
-								onClose();
-								emitClinicEvent("ui:start-doctor-tour");
-							}}
-							className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-500/10 border border-teal-500/30 text-xs font-semibold text-teal-600 dark:text-teal-400 hover:bg-teal-500 hover:text-white transition-colors cursor-pointer shadow-2xs"
-							title="Запустить интерактивное пошаговое обучение ключевым операциям клиники"
-						>
-							<Sparkles size={13} />
-							<span>Интерактивное обучение</span>
-						</button>
-
+					<div className="flex items-center gap-2 ml-auto flex-wrap">
 						{onOpenHelpDrawer && (
-							<button
-								type="button"
+							<DenteButton
+								variant="secondary"
+								size="md"
+								leftIcon={<BookOpen />}
 								onClick={() => {
 									onClose();
 									onOpenHelpDrawer();
 								}}
-								className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--paper)] border border-[var(--line)] text-xs font-medium text-[var(--ink)] hover:border-teal-500 hover:text-teal-500 transition-colors cursor-pointer shadow-2xs"
 							>
-								<BookOpen size={13} />
-								<span>Иллюстрированные руководства</span>
-							</button>
+								Руководства
+							</DenteButton>
 						)}
+						<DenteButton
+							variant="primary"
+							size="md"
+							leftIcon={<Sparkles />}
+							onClick={() => {
+								onClose();
+								emitClinicEvent("ui:start-doctor-tour");
+							}}
+						>
+							Обучение
+						</DenteButton>
 					</div>
 				</div>
+			}
+		>
+			<div className="space-y-3">
+				<DenteInput
+					ref={searchInputRef}
+					value={searchQuery}
+					onChange={(e) => setSearchQuery(e.target.value)}
+					onClear={() => setSearchQuery("")}
+					leftIcon={<Search />}
+					placeholder="Поиск клавиш и действий…"
+					aria-label="Поиск горячих клавиш"
+				/>
+
+				<div className="hidden md:block">
+					<DenteSegmented
+						options={CATEGORY_OPTIONS}
+						value={activeCategory}
+						onChange={setActiveCategory}
+						size="sm"
+						ariaLabel="Категории горячих клавиш"
+					/>
+				</div>
+
+				<div
+					className="md:hidden p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)] flex flex-wrap gap-1"
+					role="tablist"
+					aria-label="Категории горячих клавиш"
+				>
+					{CATEGORY_OPTIONS.map((opt) => {
+						const isActive = activeCategory === opt.value;
+						return (
+							<button
+								key={opt.value}
+								type="button"
+								role="tab"
+								aria-selected={isActive}
+								onClick={() => setActiveCategory(opt.value)}
+								className={`min-h-[44px] px-3 rounded-lg border-0 text-xs font-medium transition-colors cursor-pointer ${
+									isActive
+										? "bg-[var(--paper)] text-[var(--ink)] shadow-xs"
+										: "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]"
+								}`}
+							>
+								{opt.label}
+							</button>
+						);
+					})}
+				</div>
+
+				<div className="space-y-2.5">
+					{filteredShortcuts.length === 0 ? (
+						<DenteEmptyState
+							icon={<HelpCircle />}
+							title="Сочетания не найдены"
+							description={`По запросу «${searchQuery}» ничего не найдено`}
+							actionLabel="Сбросить фильтр"
+							onAction={() => {
+								setSearchQuery("");
+								setActiveCategory("all");
+							}}
+						/>
+					) : (
+						<>
+							<div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+								{visibleShortcuts.map((item, idx) => {
+									const collapseOnMobile =
+										!showAll &&
+										searchQuery.trim().length === 0 &&
+										activeCategory === "all" &&
+										idx >= 2;
+									return (
+									<div
+										key={item.id}
+										className={`p-2.5 rounded-xl border border-[var(--line)]/70 bg-[var(--paper-soft)]/40 hover:bg-[var(--paper-soft)] transition-colors items-start justify-between gap-2.5 min-w-0 ${
+											collapseOnMobile ? "hidden md:flex" : "flex"
+										}`}
+									>
+										<div className="space-y-0.5 flex-1 min-w-0">
+											<div className="flex items-center gap-1.5 flex-wrap">
+												<span className="font-semibold text-sm text-[var(--ink)]">
+													{item.title}
+												</span>
+												{item.badge && (
+													<span className="h-5 px-2 inline-flex items-center rounded-full text-xs font-medium bg-[var(--teal-soft)] text-[var(--teal-dark,var(--teal))]">
+														{item.badge}
+													</span>
+												)}
+											</div>
+											<p className="m-0 text-xs text-[var(--ink-muted)] leading-snug">
+												{item.description}
+											</p>
+										</div>
+
+										<div className="flex items-center gap-1 shrink-0 pt-0.5">
+											<div className="flex items-center gap-0.5">
+												{item.keys.map((k, idx) => (
+													<React.Fragment key={`${item.id}-${k}-${idx}`}>
+														<kbd className="px-1.5 py-0.5 bg-[var(--paper)] border border-[var(--line)] rounded text-xs font-mono font-semibold text-[var(--ink)]">
+															{k}
+														</kbd>
+														{idx < item.keys.length - 1 && (
+															<span className="text-xs text-[var(--ink-muted)]">+</span>
+														)}
+													</React.Fragment>
+												))}
+											</div>
+
+											{item.actionEvent && (
+												<DenteButton
+													variant="ghost"
+													size="sm"
+													className="max-md:min-h-[44px] max-md:min-w-[44px] shrink-0"
+													onClick={() => handleActionClick(item)}
+													title={`Выполнить: ${item.title}`}
+													aria-label={`Выполнить ${item.title}`}
+													leftIcon={<ExternalLink />}
+												/>
+											)}
+										</div>
+									</div>
+									);
+								})}
+							</div>
+
+							{activeCategory === "all" && searchQuery.trim().length === 0 && filteredShortcuts.length > 6 && (
+								<div className="flex justify-center pt-1">
+									<DenteButton
+										variant="secondary"
+										size="sm"
+										onClick={() => setShowAll((prev) => !prev)}
+										data-testid="guidance-toggle-all-btn"
+									>
+										{showAll ? "Свернуть список" : `Показать все сочетания (${filteredShortcuts.length})`}
+									</DenteButton>
+								</div>
+							)}
+						</>
+					)}
+				</div>
 			</div>
-		</div>
+		</ResponsiveModalSurface>
 	);
 });
 

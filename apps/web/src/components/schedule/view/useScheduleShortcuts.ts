@@ -4,6 +4,8 @@ import { motionSafeScrollIntoView } from "../../../motionPreference";
 import { fromDateTimeLocalValue } from "../../../utils/dateTimeUtils";
 import { actionFailureToast } from "../../../lib/panelStateText";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
+import { emitClinicEvent } from "../../../lib/clinicEventBus";
+import { useRegisterHotkeys } from "../../../lib/hotkeys/HotkeyScopeRegistry";
 import { clientLogger } from "../../../services/logging/clientLogger";
 import type { AppointmentScheduleDraft } from "../../../AppHelpers";
 import type { QuickBookingSlotInfo } from "../QuickBookingDrawer";
@@ -110,22 +112,13 @@ export function useScheduleShortcuts({
     const targetDate = scheduleDateFilter || clinicToday || todayScheduleDate();
     const clinicTz = (dashboard as { clinicSettings?: { profile?: { timezone?: string } } } | null | undefined)?.clinicSettings?.profile?.timezone;
 
-    setQuickBookingSlot({
+    emitClinicEvent("schedule:open-cito-intake", {
       dateKey: targetDate,
       startTime: urgentTimeStr,
       startsAt: fromDateTimeLocalValue(`${targetDate}T${urgentTimeStr}`, clinicTz),
       doctorUserId: dutyDoctor?.id || null,
       chairId: chair?.id || null,
-      durationMinutes: 20,
-      reason: "Срочно! Острая боль",
-      isCitoEmergency: true,
     });
-    setQuickBookingOpen(true);
-    showToast(
-      "Срочный приём (острая боль): выбран дежурный врач и резервный слот",
-      "info",
-      3500,
-    );
   }, [
     dashboard?.clinicSettings?.staff,
     dashboard?.clinicSettings?.chairs,
@@ -164,53 +157,45 @@ export function useScheduleShortcuts({
     };
   }, [waitlistOpen, auth]);
 
-  useEffect(() => {
-    const handleGlobalKeyDown = (e: globalThis.KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setIsPatientSearchOpen((prev) => !prev);
-        return;
-      }
-
-      const activeEl = document.activeElement;
-      const isInputFocused =
-        activeEl &&
-        (activeEl.tagName === "INPUT" ||
-          activeEl.tagName === "TEXTAREA" ||
-          activeEl.tagName === "SELECT" ||
-          activeEl.getAttribute("contenteditable") === "true");
-
-      if (e.key === "Escape") {
+  useRegisterHotkeys([
+    {
+      id: "schedule-escape",
+      combo: "escape",
+      scope: "view",
+      allowInInputs: true,
+      handler: () => {
         if (isPatientSearchOpen) {
           setIsPatientSearchOpen(false);
-          return;
+          return true;
         }
         if (quickBookingOpen) {
           setQuickBookingOpen(false);
-          return;
+          return true;
         }
         if (modalAppointment) {
           setModalAppointment(null);
-          return;
+          return true;
         }
         if (waitlistOpen) {
           setWaitlistOpen(false);
-          return;
+          return true;
         }
         if (showCreateForm) {
           setShowCreateForm(false);
-          return;
+          return true;
         }
-      }
-
-      if (isInputFocused) return;
-
-      if (
-        (e.key === "n" || e.key === "N" || e.key === "т" || e.key === "Т") &&
-        !e.ctrlKey &&
-        !e.metaKey
-      ) {
-        e.preventDefault();
+        return false;
+      },
+    },
+    {
+      id: "schedule-new-booking",
+      combo: "n",
+      scope: "view",
+      title: "Новая запись на приём",
+      category: "navigation",
+      context: "Расписание",
+      displayKeys: ["N"],
+      handler: () => {
         setQuickBookingSlot({
           dateKey: scheduleDateFilter || clinicToday || todayScheduleDate(),
           doctorUserId: scheduleDoctorFilterId || null,
@@ -218,27 +203,31 @@ export function useScheduleShortcuts({
           durationMinutes: 30,
         });
         setQuickBookingOpen(true);
-        return;
-      }
-
-      if (
-        (e.key === "c" || e.key === "C" || e.key === "с" || e.key === "С") &&
-        !e.ctrlKey &&
-        !e.metaKey
-      ) {
-        e.preventDefault();
+      },
+    },
+    {
+      id: "schedule-cito-emergency",
+      combo: "c",
+      scope: "view",
+      title: "Острая боль (быстрый приём)",
+      category: "visit",
+      context: "Расписание",
+      displayKeys: ["C"],
+      handler: () => {
         handleEmergencyCitoBooking();
-        return;
-      }
-
-      if (e.key === "ArrowDown" || e.key === "j") {
+      },
+    },
+    {
+      id: "schedule-arrow-down",
+      combo: "arrowdown",
+      scope: "view",
+      handler: () => {
         const focusableNodes = Array.from(
           document.querySelectorAll<HTMLElement>(
             "[data-timeline-focusable='true'], [data-appointment-id]",
           ),
         );
-        if (focusableNodes.length === 0) return;
-        e.preventDefault();
+        if (focusableNodes.length === 0) return false;
         const currentIndex = focusableNodes.findIndex(
           (n) =>
             n === document.activeElement || n.contains(document.activeElement),
@@ -248,14 +237,43 @@ export function useScheduleShortcuts({
         const target = focusableNodes[nextIndex];
         target?.focus();
         if (target) motionSafeScrollIntoView(target, { block: "nearest" });
-      } else if (e.key === "ArrowUp" || e.key === "k") {
+        return true;
+      },
+    },
+    {
+      id: "schedule-nav-j",
+      combo: "j",
+      scope: "view",
+      handler: () => {
         const focusableNodes = Array.from(
           document.querySelectorAll<HTMLElement>(
             "[data-timeline-focusable='true'], [data-appointment-id]",
           ),
         );
-        if (focusableNodes.length === 0) return;
-        e.preventDefault();
+        if (focusableNodes.length === 0) return false;
+        const currentIndex = focusableNodes.findIndex(
+          (n) =>
+            n === document.activeElement || n.contains(document.activeElement),
+        );
+        const nextIndex =
+          currentIndex < 0 ? 0 : (currentIndex + 1) % focusableNodes.length;
+        const target = focusableNodes[nextIndex];
+        target?.focus();
+        if (target) motionSafeScrollIntoView(target, { block: "nearest" });
+        return true;
+      },
+    },
+    {
+      id: "schedule-arrow-up",
+      combo: "arrowup",
+      scope: "view",
+      handler: () => {
+        const focusableNodes = Array.from(
+          document.querySelectorAll<HTMLElement>(
+            "[data-timeline-focusable='true'], [data-appointment-id]",
+          ),
+        );
+        if (focusableNodes.length === 0) return false;
         const currentIndex = focusableNodes.findIndex(
           (n) =>
             n === document.activeElement || n.contains(document.activeElement),
@@ -265,9 +283,35 @@ export function useScheduleShortcuts({
         const target = focusableNodes[prevIndex];
         target?.focus();
         if (target) motionSafeScrollIntoView(target, { block: "nearest" });
-      }
-    };
+        return true;
+      },
+    },
+    {
+      id: "schedule-nav-k",
+      combo: "k",
+      scope: "view",
+      handler: () => {
+        const focusableNodes = Array.from(
+          document.querySelectorAll<HTMLElement>(
+            "[data-timeline-focusable='true'], [data-appointment-id]",
+          ),
+        );
+        if (focusableNodes.length === 0) return false;
+        const currentIndex = focusableNodes.findIndex(
+          (n) =>
+            n === document.activeElement || n.contains(document.activeElement),
+        );
+        const prevIndex =
+          currentIndex <= 0 ? focusableNodes.length - 1 : currentIndex - 1;
+        const target = focusableNodes[prevIndex];
+        target?.focus();
+        if (target) motionSafeScrollIntoView(target, { block: "nearest" });
+        return true;
+      },
+    },
+  ]);
 
+  useEffect(() => {
     const handleOpenQuickBookingEvent = (e?: Event) => {
       let draft: {
         doctorId?: string;
@@ -312,36 +356,24 @@ export function useScheduleShortcuts({
       setQuickBookingOpen(true);
     };
 
-    window.addEventListener("keydown", handleGlobalKeyDown);
     window.addEventListener(
       "dente-open-quick-booking",
       handleOpenQuickBookingEvent,
     );
     return () => {
-      window.removeEventListener("keydown", handleGlobalKeyDown);
       window.removeEventListener(
         "dente-open-quick-booking",
         handleOpenQuickBookingEvent,
       );
     };
   }, [
-    isPatientSearchOpen,
-    quickBookingOpen,
-    modalAppointment,
-    waitlistOpen,
-    showCreateForm,
     scheduleDateFilter,
     clinicToday,
     todayScheduleDate,
     scheduleDoctorFilterId,
     scheduleChairFilterId,
-    handleEmergencyCitoBooking,
-    setIsPatientSearchOpen,
     setQuickBookingSlot,
     setQuickBookingOpen,
-    setModalAppointment,
-    setWaitlistOpen,
-    setShowCreateForm,
   ]);
 
   const repeatAppointment = (appointment: Appointment) => {

@@ -49,12 +49,12 @@ export function ScheduleChairSingleShiftCard({
       <button
         type="button"
         onClick={() => openAssignModal(chair.id)}
-        className="w-full px-2.5 py-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] hover:border-[var(--primary)]/60 flex items-center justify-between gap-2 text-left text-xs cursor-pointer shadow-2xs transition-all touch-manipulation"
+        className="w-full px-2 py-1.5 rounded-xl border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] hover:border-[var(--primary)]/60 flex items-center justify-between gap-1.5 text-left text-xs cursor-pointer shadow-2xs transition-all touch-manipulation"
         data-testid={`chair-doctor-duty-badge-${chair.id}`}
         title="Нажмите для смены дежурного врача"
         aria-label={`Дежурный врач: ${assignment.doctorName}, ${assignment.shiftHours || "08:00–20:00"}`}
       >
-        <div className="flex items-center gap-1.5 min-w-0 flex-1">
+        <div className="flex items-center gap-1 min-w-0 flex-1">
           <span
             className={`w-2 h-2 rounded-full shrink-0 ${
               isOnDuty ? "bg-emerald-500" : "bg-[var(--muted)]/40"
@@ -71,8 +71,8 @@ export function ScheduleChairSingleShiftCard({
             </span>
           )}
         </div>
-        <div className="flex items-center gap-1.5 shrink-0 ml-auto">
-          <span className="font-mono text-[11px] text-[var(--muted)] font-medium hidden sm:inline">
+        <div className="flex items-center gap-1 shrink-0 ml-auto">
+          <span className="font-mono text-[10.5px] tracking-tight text-[var(--muted)] font-medium hidden sm:inline">
             {assignment.shiftHours || "08:00–20:00"}
           </span>
           {isOnDuty && (

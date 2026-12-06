@@ -5,8 +5,10 @@
 
 @media (max-width: 840px) {
 	.topbar {
-		margin-left: -14px;
-		margin-right: -14px;
+		width: calc(100% + 24px) !important;
+		max-width: 100vw !important;
+		margin-left: -12px !important;
+		margin-right: -12px !important;
 	}
 
 	.patients-header {

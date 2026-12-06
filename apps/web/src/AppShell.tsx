@@ -3,6 +3,8 @@ import { lazyWithRetry } from "./lib/lazyWithRetry";
 import { Omnibar } from "./components/Omnibar";
 import { CopilotGlobalHost } from "./components/copilot/CopilotGlobalHost";
 import { ThemeBackground } from "./components/theme";
+import { emitClinicEvent } from "./lib/clinicEventBus";
+import { useRegisterHotkeys } from "./lib/hotkeys/HotkeyScopeRegistry";
 import { applyThemeToRoot, resolveTheme } from "./lib/themeClasses";
 import { useAppStore } from "./store/appStore";
 import { useThemeStore } from "./store/themeStore";
@@ -75,19 +77,36 @@ function ThemeController() {
 }
 
 function GlobalKeyboardShortcuts() {
-	useEffect(() => {
-		const handleKeyDown = (e: KeyboardEvent) => {
-			if (
-				(e.ctrlKey || e.metaKey) &&
-				(e.key === "k" || e.key === "K" || e.key === "л" || e.key === "Л" || e.code === "KeyK")
-			) {
-				e.preventDefault();
+	useRegisterHotkeys([
+		{
+			id: "global-omnibar-open",
+			combo: "mod+k",
+			scope: "global",
+			allowInInputs: true,
+			title: "Быстрый поиск и команды",
+			description: "Открыть командную строку поиска пациентов, настроек и действий (Ctrl+K).",
+			category: "global",
+			context: "Везде",
+			displayKeys: ["Ctrl", "K"],
+			handler: () => {
 				useAppStore.getState().setOmnibarOpen(true);
-			}
-		};
-		window.addEventListener("keydown", handleKeyDown);
-		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, []);
+			},
+		},
+		{
+			id: "global-shortcuts-cheatsheet",
+			combo: "shift+?",
+			scope: "global",
+			allowInInputs: false,
+			title: "Шпаргалка горячих клавиш",
+			description: "Открыть подсказку по всем клавишам в текущем контексте (Shift+?).",
+			category: "global",
+			context: "Везде",
+			displayKeys: ["Shift", "?"],
+			handler: () => {
+				emitClinicEvent("ui:open-shortcuts");
+			},
+		},
+	]);
 	return null;
 }
 

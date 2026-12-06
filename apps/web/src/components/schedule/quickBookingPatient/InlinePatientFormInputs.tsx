@@ -2,6 +2,7 @@ import type { Dashboard } from "@dental/shared";
 import { Check, FileText } from "lucide-react";
 import React from "react";
 import { printBlankMedicalContract } from "../../patients/blankContractPrint";
+import { DenteMaskedInput } from "../../ui/DenteMaskedInput";
 
 export interface InlinePatientFormInputsProps {
   newPatientFullName: string;
@@ -66,15 +67,14 @@ export function InlinePatientFormInputs({
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div className="min-w-0">
-            <label className="text-xs font-semibold text-[var(--muted)] block mb-1">Телефон</label>
-            <input
-              type="tel"
+            <DenteMaskedInput
+              mask="phone"
+              label="Телефон"
               data-testid="quick-booking-new-patient-phone-input"
               data-legacy-testid="appointment-quick-patient-phone"
               value={newPatientPhone}
-              onChange={(e) => setNewPatientPhone(e.target.value)}
-              placeholder="+7 999 123-45-67"
-              className="w-full min-w-0 p-2 min-h-[44px] rounded-lg border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-sm outline-none focus:ring-2 focus:ring-[var(--teal)]"
+              onValueChange={(formatted) => setNewPatientPhone(formatted)}
+              placeholder="+7 (___) ___-__-__"
             />
           </div>
           <div className="min-w-0">

@@ -55,6 +55,24 @@ export class SoundFeedbackService {
 	private volume = 0.7;
 	private hapticsEnabled = true;
 	private isDisposed = false;
+	private listeners = new Set<() => void>();
+
+	public subscribe(listener: () => void): () => void {
+		this.listeners.add(listener);
+		return () => {
+			this.listeners.delete(listener);
+		};
+	}
+
+	private notifyListeners(): void {
+		for (const listener of this.listeners) {
+			try {
+				listener();
+			} catch (err: unknown) {
+				logger.warn("[SoundFeedbackService] subscriber failed:", err);
+			}
+		}
+	}
 
 	constructor(customAudioContext?: AudioContext | null) {
 		if (customAudioContext) {
@@ -135,6 +153,7 @@ export class SoundFeedbackService {
 		this.enabled = enabled;
 		safeLocalStorageSetItem(SOUND_STORAGE_KEYS.ENABLED, enabled ? "true" : "false", true);
 		clinicalProceduralAudio.setEnabled(enabled);
+		this.notifyListeners();
 	}
 
 	public getVolume(): number {
@@ -146,6 +165,7 @@ export class SoundFeedbackService {
 		this.volume = clamped;
 		safeLocalStorageSetItem(SOUND_STORAGE_KEYS.VOLUME, clamped.toString(), true);
 		clinicalProceduralAudio.setVolume(clamped);
+		this.notifyListeners();
 	}
 
 	public isHapticsEnabled(): boolean {
@@ -156,6 +176,7 @@ export class SoundFeedbackService {
 		this.hapticsEnabled = enabled;
 		safeLocalStorageSetItem(SOUND_STORAGE_KEYS.HAPTICS, enabled ? "true" : "false", true);
 		clinicalProceduralAudio.setHapticsEnabled(enabled);
+		this.notifyListeners();
 	}
 
 	/**

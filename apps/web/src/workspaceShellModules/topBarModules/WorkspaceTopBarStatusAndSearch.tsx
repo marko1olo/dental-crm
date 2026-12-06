@@ -25,14 +25,14 @@ export function WorkspaceTopBarStatusAndSearch({
 	onRoleChange,
 }: WorkspaceTopBarStatusAndSearchProps) {
 	return (
-		<div className="topbar-context shrink-0 min-w-fit flex items-center flex-nowrap overflow-visible gap-2 sm:gap-3 z-10">
+		<div className="topbar-context shrink-0 min-w-fit flex items-center flex-nowrap overflow-visible gap-2.5 sm:gap-3 z-10">
 			{/* Бренд логотип DENTE */}
-			<div className="topbar-brand flex items-center justify-center text-[var(--teal,#0d9488)] shrink-0">
+			<div className="topbar-brand w-6 h-6 flex items-center justify-center text-[var(--teal,#0d9488)] shrink-0">
 				<Stethoscope size={18} className="text-[var(--teal)]" aria-hidden="true" />
 			</div>
 
 			{/* Название клиники и дата */}
-			<div className="topbar-clinic hidden sm:flex flex-1 sm:flex-initial min-w-0 sm:max-w-[360px] lg:max-w-[480px] flex-col justify-center leading-tight">
+			<div className="topbar-clinic hidden sm:flex flex-initial min-w-0 sm:max-w-[220px] xl:max-w-[280px] flex-col justify-center leading-tight">
 				<p className="eyebrow truncate leading-none text-xs m-0 mb-0.5 text-[var(--muted)] hidden sm:block">
 					{formattedDate.replace(" г.", "").replace(",", " ·")}
 				</p>

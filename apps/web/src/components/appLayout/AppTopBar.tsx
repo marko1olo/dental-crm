@@ -5,6 +5,7 @@
 
 import React from "react";
 import type { StaffRole } from "@dental/shared";
+import { Volume2, VolumeX } from "lucide-react";
 import { WorkspaceTopbar } from "../../workspaceShell";
 import { preloadWorkspaceView } from "../../workspacePreload";
 import {
@@ -14,6 +15,8 @@ import {
 } from "./topBarModules";
 import { staffRoleLabels as defaultStaffRoleLabels } from "../../workspaceUiLabels";
 import { useModalOrchestratorStore } from "../../store/modalOrchestratorStore";
+import { useAudioFeedback } from "../../hooks/useAudioFeedback";
+import { DenteButton } from "../ui/DenteButton";
 import { TopAmbientCallCapsule } from "../telephony/headerCapsule/TopAmbientCallCapsule";
 import type { AppTopBarProps } from "./types";
 
@@ -38,6 +41,9 @@ export function AppTopBar(props: AppTopBarProps) {
 		currentView,
 	} = props;
 
+	const { isEnabled: isSoundEnabled, toggleEnabled: toggleSoundEnabled } =
+		useAudioFeedback();
+
 	return (
 		<>
 			<TopBarNotices
@@ -54,61 +60,77 @@ export function AppTopBar(props: AppTopBarProps) {
 				setTelegramHandoffNotice={props.setTelegramHandoffNotice}
 			/>
 
-			<div className="w-full min-w-0 flex items-center bg-[var(--paper)] border-b border-[var(--line)]">
-				<div className="flex-1 min-w-0">
-					<WorkspaceTopbar
-						clinicName={dashboard?.clinicName || "Стоматология"}
-						onGoToDictation={goToVisitDictation ?? (() => {})}
-						onGoToSchedule={() => {
-							if (typeof window !== "undefined") {
-								const isSchedule = window.location.hash === "#schedule" || window.location.hash === "schedule";
-								if (isSchedule) {
-									useModalOrchestratorStore.getState().openStudio({ kind: "quick_booking" });
-								} else {
-									window.location.hash = "schedule";
-								}
-							}
-						}}
-						onGoToVisit={() => {
-							if (typeof window !== "undefined") window.location.hash = "visit";
-						}}
-						onReopenOnboarding={reopenOnboarding ?? (() => {})}
-						onRoleChange={setSelectedWorkspaceRole ?? (() => {})}
-						onViewIntent={preloadWorkspaceView}
-						roleFocusOrder={roleFocusOrder ?? []}
-						selectedWorkspaceRole={selectedWorkspaceRole ?? "doctor"}
-						showAdministrationTopActions={showAdministrationTopActions ?? false}
-						showDoctorVisitShortcut={showDoctorVisitShortcut ?? false}
-						staffRoleLabels={
-							staffRoleLabels && Object.keys(staffRoleLabels).length > 0
-								? (staffRoleLabels as Record<StaffRole, string>)
-								: defaultStaffRoleLabels
+			<WorkspaceTopbar
+				clinicName={dashboard?.clinicName || "Стоматология"}
+				onGoToDictation={goToVisitDictation ?? (() => {})}
+				onGoToSchedule={() => {
+					if (typeof window !== "undefined") {
+						const isSchedule = window.location.hash === "#schedule" || window.location.hash === "schedule";
+						if (isSchedule) {
+							useModalOrchestratorStore.getState().openStudio({ kind: "quick_booking" });
+						} else {
+							window.location.hash = "schedule";
 						}
-						todayIso={dashboard?.todayIso || props.todayIso || ""}
-						onLockSession={handleLockSession ?? (() => {})}
-						onOpenDoctorShiftCockpit={
-							openDoctorShiftCockpit ??
-							(() => useModalOrchestratorStore.getState().open({ kind: "doctor_mobile_shift" }))
+					}
+				}}
+				onGoToVisit={() => {
+					if (typeof window !== "undefined") window.location.hash = "visit";
+				}}
+				onReopenOnboarding={reopenOnboarding ?? (() => {})}
+				onRoleChange={setSelectedWorkspaceRole ?? (() => {})}
+				onViewIntent={preloadWorkspaceView}
+				roleFocusOrder={roleFocusOrder ?? []}
+				selectedWorkspaceRole={selectedWorkspaceRole ?? "doctor"}
+				showAdministrationTopActions={showAdministrationTopActions ?? false}
+				showDoctorVisitShortcut={showDoctorVisitShortcut ?? false}
+				staffRoleLabels={
+					staffRoleLabels && Object.keys(staffRoleLabels).length > 0
+						? (staffRoleLabels as Record<StaffRole, string>)
+						: defaultStaffRoleLabels
+				}
+				todayIso={dashboard?.todayIso || props.todayIso || ""}
+				onLockSession={handleLockSession ?? (() => {})}
+				onOpenDoctorShiftCockpit={
+					openDoctorShiftCockpit ??
+					(() => useModalOrchestratorStore.getState().open({ kind: "doctor_mobile_shift" }))
+				}
+				onOpenCbctDemo={() => {
+					if (typeof setIsCbctDirectModalOpen === "function") {
+						setIsCbctDirectModalOpen(true);
+					} else {
+						useModalOrchestratorStore.getState().open({ kind: "cbct_direct" });
+					}
+				}}
+				currentView={currentView}
+				rightUtilitySlot={
+					<DenteButton
+						variant="ghost"
+						size="sm"
+						className="w-8 h-8 min-h-[32px] px-0"
+						onClick={toggleSoundEnabled}
+						aria-pressed={!isSoundEnabled}
+						aria-label={
+							isSoundEnabled
+								? "Отключить звуковые сигналы интерфейса"
+								: "Включить звуковые сигналы интерфейса"
 						}
-						onOpenCbctDemo={() => {
-							if (typeof setIsCbctDirectModalOpen === "function") {
-								setIsCbctDirectModalOpen(true);
-							} else {
-								useModalOrchestratorStore.getState().open({ kind: "cbct_direct" });
-							}
-						}}
-						currentView={currentView}
+						title={
+							isSoundEnabled
+								? "Звуки включены — нажать, чтобы отключить"
+								: "Тихий режим — нажать, чтобы включить звуки"
+						}
+						data-testid="topbar-sound-mute-btn"
+						leftIcon={isSoundEnabled ? <Volume2 /> : <VolumeX />}
 					/>
-				</div>
-				<div className="hidden md:flex items-center gap-1.5 pr-2 shrink-0">
-					<TopBarContinuitySection {...props} />
-					<TopBarEmergencyBell
-						activeCitoAlerts={activeCitoAlerts}
-						dismissCitoAlert={dismissCitoAlert}
-						showSosButton={false}
-					/>
-				</div>
-			</div>
+				}
+			/>
+
+			<TopBarContinuitySection {...props} />
+			<TopBarEmergencyBell
+				activeCitoAlerts={activeCitoAlerts}
+				dismissCitoAlert={dismissCitoAlert}
+				showSosButton={false}
+			/>
 			<TopAmbientCallCapsule
 				selectedWorkspaceRole={selectedWorkspaceRole}
 				currentView={currentView}

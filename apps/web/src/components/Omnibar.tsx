@@ -2,6 +2,11 @@ import { AnimatePresence, motion } from "framer-motion";
 import { clientLogger } from "../services/logging/clientLogger";
 import { onClinicEvent } from "../lib/clinicEventBus";
 import {
+	useHotkeyScope,
+	useRegisterHotkeys,
+} from "../lib/hotkeys/HotkeyScopeRegistry";
+import { matchSmartClinicQuery } from "../lib/search/smartClinicSearch";
+import {
 	Banknote,
 	BarChart3,
 	BookOpen,
@@ -560,22 +565,70 @@ export function Omnibar() {
 	}, [query, selectedWorkspaceRole, effectiveClinicMode, setCurrentView]);
 
 	const filteredCommands = useMemo(() => {
-		const q = (query ?? "").toLowerCase().replace(/ё/g, "е").trim();
-		const matchedCommands = (commands ?? []).filter((cmd) => {
-			const titleNorm = (cmd?.title ?? "").toLowerCase().replace(/ё/g, "е");
-			const catNorm = (cmd?.category ?? "").toLowerCase().replace(/ё/g, "е");
-			const kwNorm =
-				"keywords" in cmd && typeof cmd.keywords === "string"
-					? cmd.keywords.toLowerCase().replace(/ё/g, "е")
-					: "";
-			return (
-				titleNorm.includes(q) ||
-				catNorm.includes(q) ||
-				kwNorm.includes(q)
-			);
-		});
+		const q = (query ?? "").trim();
+		const matchedCommands = q
+			? (commands ?? []).filter((cmd) => {
+					const kwNorm =
+						"keywords" in cmd && typeof cmd.keywords === "string"
+							? cmd.keywords
+							: "";
+					return matchSmartClinicQuery(
+						[cmd?.title, cmd?.category, kwNorm],
+						q,
+					).matched;
+			  })
+			: (commands ?? []);
 		return [...patientResults, ...settingsResults, ...matchedCommands];
 	}, [commands, query, patientResults, settingsResults]);
+
+	useHotkeyScope("omnibar", isOmnibarOpen, "omnibar-palette");
+
+	useRegisterHotkeys(
+		[
+			{
+				id: "omnibar-escape",
+				combo: "escape",
+				scope: "omnibar",
+				allowInInputs: true,
+				handler: () => {
+					setOmnibarOpen(false);
+				},
+			},
+			{
+				id: "omnibar-down",
+				combo: "arrowdown",
+				scope: "omnibar",
+				allowInInputs: true,
+				handler: () => {
+					setSelectedIndex((prev) =>
+						prev < (filteredCommands ?? []).length - 1 ? prev + 1 : prev,
+					);
+				},
+			},
+			{
+				id: "omnibar-up",
+				combo: "arrowup",
+				scope: "omnibar",
+				allowInInputs: true,
+				handler: () => {
+					setSelectedIndex((prev) => (prev > 0 ? prev - 1 : 0));
+				},
+			},
+			{
+				id: "omnibar-enter",
+				combo: "enter",
+				scope: "omnibar",
+				allowInInputs: true,
+				handler: () => {
+					if (filteredCommands?.[selectedIndex]) {
+						filteredCommands[selectedIndex].action();
+						setOmnibarOpen(false);
+					}
+				},
+			},
+		],
+		isOmnibarOpen,
+	);
 
 	useEffect(() => {
 		if (!isOmnibarOpen) {
@@ -586,31 +639,9 @@ export function Omnibar() {
 			setSelectedIndex(0);
 			return;
 		}
-		setTimeout(() => inputRef.current?.focus(), 50);
-
-		const handleKeyDown = (e: KeyboardEvent) => {
-			if (e.key === "Escape") {
-				setOmnibarOpen(false);
-			} else if (e.key === "ArrowDown") {
-				e.preventDefault();
-				setSelectedIndex((prev) =>
-					prev < (filteredCommands ?? []).length - 1 ? prev + 1 : prev,
-				);
-			} else if (e.key === "ArrowUp") {
-				e.preventDefault();
-				setSelectedIndex((prev) => (prev > 0 ? prev - 1 : 0));
-			} else if (e.key === "Enter") {
-				e.preventDefault();
-				if (filteredCommands?.[selectedIndex]) {
-					filteredCommands[selectedIndex].action();
-					setOmnibarOpen(false);
-				}
-			}
-		};
-
-		window.addEventListener("keydown", handleKeyDown);
-		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [isOmnibarOpen, filteredCommands, selectedIndex, setOmnibarOpen]);
+		const timer = setTimeout(() => inputRef.current?.focus(), 50);
+		return () => clearTimeout(timer);
+	}, [isOmnibarOpen]);
 
 
 	/* Кнопка поиска живёт в слоте `search` группы действий рабочей области, в

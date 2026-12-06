@@ -38,6 +38,7 @@ export interface WorkspaceTopbarProps {
 	onOpenDoctorShiftCockpit?: (() => void) | undefined;
 	onOpenCbctDemo?: (() => void) | undefined;
 	currentView?: AppView | string | undefined;
+	rightUtilitySlot?: React.ReactNode | undefined;
 }
 
 export interface WorkspaceEmergencyBarProps {

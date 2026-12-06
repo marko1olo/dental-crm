@@ -1,5 +1,10 @@
-import React, { memo } from "react";
+import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import {
+  CitoEmergencyIntakeModal,
+  type CitoInitialSlotContext,
+} from "./components/visit/CitoEmergencyIntakeModal";
+import { onClinicEvent } from "./lib/clinicEventBus";
 import { ScheduleDisconnectedState } from "./components/schedule/view/ScheduleDisconnectedState";
 import { useScheduleViewController } from "./components/schedule/scheduleViewModules/useScheduleViewController";
 import { ScheduleViewToolbar } from "./components/schedule/view/ScheduleViewToolbar";
@@ -27,6 +32,28 @@ export {
 
 export function ScheduleView(rawProps?: Partial<ScheduleViewProps>) {
   const ctrl = useScheduleViewController(rawProps);
+  const [isCitoOpen, setIsCitoOpen] = useState(false);
+  const [citoContext, setCitoContext] = useState<CitoInitialSlotContext | null>(null);
+
+  useEffect(() => {
+    return onClinicEvent("schedule:open-cito-intake", (detail) => {
+      if (detail && typeof detail === "object") {
+        const dateKey = Reflect.get(detail, "dateKey");
+        const startsAt = Reflect.get(detail, "startsAt");
+        const doctorUserId = Reflect.get(detail, "doctorUserId");
+        const chairId = Reflect.get(detail, "chairId");
+        setCitoContext({
+          dateKey: typeof dateKey === "string" ? dateKey : undefined,
+          startsAt: typeof startsAt === "string" ? startsAt : undefined,
+          doctorUserId: typeof doctorUserId === "string" ? doctorUserId : undefined,
+          chairId: typeof chairId === "string" ? chairId : undefined,
+        });
+      } else {
+        setCitoContext(null);
+      }
+      setIsCitoOpen(true);
+    });
+  }, []);
 
   if (!ctrl.dashboard) {
     return <ScheduleDisconnectedState onRetry={ctrl.handleRetryDashboard} />;
@@ -45,6 +72,13 @@ export function ScheduleView(rawProps?: Partial<ScheduleViewProps>) {
       {typeof document !== "undefined"
         ? createPortal(<ScheduleViewModals {...ctrl.modalsLayerProps} />, document.body)
         : <ScheduleViewModals {...ctrl.modalsLayerProps} />}
+      <CitoEmergencyIntakeModal
+        open={isCitoOpen}
+        onClose={() => setIsCitoOpen(false)}
+        dashboard={ctrl.dashboard}
+        initialContext={citoContext}
+        onSuccess={() => setIsCitoOpen(false)}
+      />
     </div>
   );
 }

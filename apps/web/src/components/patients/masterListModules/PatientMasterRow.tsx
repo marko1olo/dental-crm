@@ -1,8 +1,16 @@
-import React from "react";
+import React, { useMemo } from "react";
 import type { Dashboard, Patient } from "@dental/shared";
-import { ChevronRight, MoreHorizontal } from "lucide-react";
+import { Calendar, ChevronRight, Copy, FileText, MoreHorizontal, Receipt, UserCheck } from "lucide-react";
 import { formatPhoneNumber } from "../../../utils/inputSanitation";
+import { useAppStore } from "../../../store/appStore";
+import { showToast } from "../../GlobalToast";
 import { DenteButton } from "../../ui";
+import { CopyableValue, copyToClinicClipboard } from "../../ui/CopyableValue";
+import {
+	DenteContextMenu,
+	type DenteContextMenuItem,
+	useContextMenuTrigger,
+} from "../../ui/DenteContextMenu";
 import { PatientRowContextMenu } from "./PatientRowContextMenu";
 
 interface PatientMasterRowProps {
@@ -27,7 +35,67 @@ export const PatientMasterRow: React.FC<PatientMasterRowProps> = ({
 	patient, isSelected, insight, riskDistinguishes, nextActionDistinguishes,
 	patientInsightRiskLabels, money, isRowMenuOpen, rowMenuRef,
 	onToggleRowMenu, onCloseRowMenu, onSelectPatient, onOpenVisit, onBookAppointment, onOpenPatientCard,
-}) => (
+}) => {
+	const contextMenu = useContextMenuTrigger();
+
+	const contextItems = useMemo((): DenteContextMenuItem[] => {
+		const list: DenteContextMenuItem[] = [
+			{
+				id: "visit",
+				label: "В карту (Приём)",
+				icon: <FileText />,
+				onSelect: () => {
+					onSelectPatient(patient.id);
+					onOpenVisit(patient);
+				},
+			},
+			{
+				id: "book",
+				label: "Записать на приём",
+				icon: <Calendar />,
+				onSelect: () => {
+					onSelectPatient(patient.id);
+					onBookAppointment(patient);
+				},
+			},
+			{
+				id: "card",
+				label: "Паспортная карточка",
+				icon: <UserCheck />,
+				onSelect: () => {
+					onSelectPatient(patient.id);
+					onOpenPatientCard(patient);
+				},
+			},
+			{
+				id: "cashbox",
+				label: "Касса и оплата",
+				icon: <Receipt />,
+				onSelect: () => {
+					onSelectPatient(patient.id);
+					useAppStore.getState().setCurrentView("finance");
+					showToast(`Касса: расчёт ${patient.fullName}`, "info");
+				},
+			},
+		];
+		if (patient.phone) {
+			const phoneRaw = patient.phone;
+			list.push({
+				id: "copy-phone",
+				label: "Скопировать телефон",
+				icon: <Copy />,
+				dividerBefore: true,
+				onSelect: () => {
+					void copyToClinicClipboard(phoneRaw).then((ok) => {
+						if (ok) showToast(`Телефон скопирован: ${formatPhoneNumber(phoneRaw)}`, "success");
+					});
+				},
+			});
+		}
+		return list;
+	}, [patient, onSelectPatient, onOpenVisit, onBookAppointment, onOpenPatientCard]);
+
+	return (
 	<article
 		className={`patient-row ${insight && riskDistinguishes ? `risk-${insight.riskLevel}` : ""} ${isSelected ? "selected" : ""}`}
 		key={patient.id}
@@ -37,12 +105,23 @@ export const PatientMasterRow: React.FC<PatientMasterRowProps> = ({
 		tabIndex={0}
 		role="button"
 		aria-label={`Карточка пациента: ${patient.fullName}`}
+		{...contextMenu.triggerProps}
 		onClick={() => onSelectPatient(patient.id)}
 		onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelectPatient(patient.id); } }}
 	>
 		<div className="min-w-0 flex-1">
 			<h3 className="break-words line-clamp-2 leading-tight font-semibold text-sm" title={patient.fullName}>{patient.fullName}</h3>
-			<p className="text-xs text-[var(--muted)] font-mono select-all">{patient.phone ? formatPhoneNumber(patient.phone) : "Телефон не указан"}</p>
+			{patient.phone ? (
+				<CopyableValue
+					value={formatPhoneNumber(patient.phone)}
+					copyText={patient.phone}
+					label="Телефон пациента"
+					className="text-xs text-[var(--muted)]"
+					testId={`patient-phone-copy-${patient.id}`}
+				/>
+			) : (
+				<p className="text-xs text-[var(--muted)]">Телефон не указан</p>
+			)}
 			{patient.notes && patient.notes.length <= 42 && (
 				<p className="break-words text-xs text-[var(--muted)] opacity-75 mt-0.5" title={patient.notes}>{patient.notes}</p>
 			)}
@@ -106,5 +185,14 @@ export const PatientMasterRow: React.FC<PatientMasterRowProps> = ({
 				<ChevronRight size={15} className="shrink-0" aria-hidden="true" />
 			</DenteButton>
 		</div>
+		<DenteContextMenu
+			open={contextMenu.isOpen}
+			anchorPoint={contextMenu.anchorPoint}
+			onClose={contextMenu.close}
+			title={patient.fullName}
+			items={contextItems}
+			testId={`patient-context-menu-${patient.id}`}
+		/>
 	</article>
-);
+	);
+};

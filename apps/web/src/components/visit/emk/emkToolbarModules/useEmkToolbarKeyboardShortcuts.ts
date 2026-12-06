@@ -1,5 +1,5 @@
-import React from "react";
 import { showToast } from "../../../GlobalToast";
+import { useRegisterHotkeys } from "../../../../lib/hotkeys/HotkeyScopeRegistry";
 
 export function useEmkToolbarKeyboardShortcuts(
 	canUndo: boolean,
@@ -7,44 +7,47 @@ export function useEmkToolbarKeyboardShortcuts(
 	handleUndo: () => boolean,
 	handleRedo: () => boolean,
 ) {
-	React.useEffect(() => {
-		const handleKeyDown = (e: KeyboardEvent) => {
-			const target = e.target as HTMLElement | null;
-			const isTextInput =
-				target &&
-				(target.tagName === "INPUT" ||
-					target.tagName === "TEXTAREA" ||
-					target.isContentEditable);
-
-			if (
-				(e.ctrlKey || e.metaKey) &&
-				(e.key === "z" || e.key === "Z" || e.key === "я" || e.key === "Я")
-			) {
-				if (e.shiftKey) {
-					if (!isTextInput && canRedo) {
-						e.preventDefault();
-						const ok = handleRedo();
-						if (ok) showToast("Действие возвращено (Redo)", "info", 2000);
-					}
-				} else {
-					if (!isTextInput && canUndo) {
-						e.preventDefault();
-						const ok = handleUndo();
-						if (ok) showToast("Действие отменено (Undo)", "info", 2000);
-					}
-				}
-			} else if (
-				(e.ctrlKey || e.metaKey) &&
-				(e.key === "y" || e.key === "Y" || e.key === "н" || e.key === "Н")
-			) {
-				if (!isTextInput && canRedo) {
-					e.preventDefault();
-					const ok = handleRedo();
-					if (ok) showToast("Действие возвращено (Redo)", "info", 2000);
-				}
-			}
-		};
-		window.addEventListener("keydown", handleKeyDown);
-		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [canUndo, canRedo, handleUndo, handleRedo]);
+	useRegisterHotkeys([
+		{
+			id: "emk-undo",
+			combo: "mod+z",
+			scope: "view",
+			title: "Отменить действие в карте",
+			category: "visit",
+			context: "Медкарта приёма",
+			displayKeys: ["Ctrl", "Z"],
+			handler: () => {
+				if (!canUndo) return false;
+				const ok = handleUndo();
+				if (ok) showToast("Действие отменено", "info", 2000);
+				return ok;
+			},
+		},
+		{
+			id: "emk-redo-shift-z",
+			combo: "mod+shift+z",
+			scope: "view",
+			title: "Вернуть действие в карте",
+			category: "visit",
+			context: "Медкарта приёма",
+			displayKeys: ["Ctrl", "Shift", "Z"],
+			handler: () => {
+				if (!canRedo) return false;
+				const ok = handleRedo();
+				if (ok) showToast("Действие возвращено", "info", 2000);
+				return ok;
+			},
+		},
+		{
+			id: "emk-redo-y",
+			combo: "mod+y",
+			scope: "view",
+			handler: () => {
+				if (!canRedo) return false;
+				const ok = handleRedo();
+				if (ok) showToast("Действие возвращено", "info", 2000);
+				return ok;
+			},
+		},
+	]);
 }

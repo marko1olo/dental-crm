@@ -54,6 +54,7 @@ export function WorkspaceTopbar({
 	onOpenDoctorShiftCockpit,
 	onOpenCbctDemo,
 	currentView: propCurrentView,
+	rightUtilitySlot,
 }: WorkspaceTopbarProps) {
 	const validDate = (() => {
 		if (todayIso && !Number.isNaN(Date.parse(`${todayIso}T12:00:00`))) {
@@ -135,6 +136,12 @@ export function WorkspaceTopbar({
 				onOpenLanQr={() => setIsLanQrOpen(true)}
 				onLockSession={onLockSession}
 			/>
+
+			{rightUtilitySlot ? (
+				<div className="hidden md:flex items-center shrink-0">
+					{rightUtilitySlot}
+				</div>
+			) : null}
 
 			{/* Модальное окно подключения смартфона / ассистента */}
 			<LanQrConnectionModal

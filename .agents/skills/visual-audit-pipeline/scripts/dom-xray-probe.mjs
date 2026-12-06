@@ -643,6 +643,9 @@ export function runDomXrayProbeInPage({ isMobile, theme }) {
 			const b = buttonControls[j];
 			if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
 			if (a.isFab && b.isFab) continue;
+			const aOverlayMenu = a.el.closest(".dente-popover-panel, [role='menu'], [role='listbox']");
+			const bOverlayMenu = b.el.closest(".dente-popover-panel, [role='menu'], [role='listbox']");
+			if (aOverlayMenu !== bOverlayMenu && (aOverlayMenu || bOverlayMenu)) continue;
 			const overlapX = Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left);
 			const overlapY = Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top);
 			if (overlapX > 3 && overlapY > 3) {

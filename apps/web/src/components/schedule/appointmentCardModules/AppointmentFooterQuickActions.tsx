@@ -1,4 +1,4 @@
-import { CreditCard, FileText, Phone, UserCheck } from "lucide-react";
+import { CreditCard, FileText, UserCheck } from "lucide-react";
 import React from "react";
 import { useAppStore } from "../../../store/appStore";
 import { usePatientStore } from "../../../store/patientStore";
@@ -31,17 +31,17 @@ export const AppointmentFooterQuickActions: React.FC<
 
 	return (
 		<div
-			className="appointment-card-row-footer flex items-center justify-between gap-1.5 w-full min-w-0 pt-1 border-t border-[var(--line)]/50 mt-auto"
+			className="appointment-card-row-footer flex items-center justify-between gap-1 w-full min-w-0 pt-1 border-t border-[var(--line)]/50 mt-auto"
 			data-testid={`appointment-card-footer-${a.id}`}
 		>
-			<div className="flex items-center gap-1.5 text-[11px] text-[var(--muted)] font-medium min-w-0 flex-1 overflow-hidden">
+			<div className="flex items-center gap-1 text-[11px] text-[var(--muted)] font-medium min-w-0 flex-1 overflow-hidden">
 				{docObj && (
 					<span
-						className="truncate flex items-center gap-1 text-[var(--ink)] opacity-90 shrink-0 max-w-[150px]"
+						className="truncate flex items-center gap-1 text-[var(--ink)] opacity-90 min-w-0 flex-1"
 						title={`Врач: ${docObj.fullName}`}
 					>
 						<UserCheck
-							size={11}
+							size={10}
 							className="shrink-0 text-[var(--teal)] opacity-70"
 						/>
 						<span className="truncate whitespace-nowrap">
@@ -49,24 +49,13 @@ export const AppointmentFooterQuickActions: React.FC<
 						</span>
 					</span>
 				)}
-				{patObj?.phone ? (
-					<span
-						className="hidden 2xl:inline-flex items-center gap-1 text-[var(--muted)] shrink-0 whitespace-nowrap"
-						title={`Телефон: ${patObj.phone}`}
-					>
-						<Phone size={10} className="shrink-0 opacity-70" />
-						<span className="whitespace-nowrap font-mono text-[10.5px]">
-							{patObj.phone}
-						</span>
-					</span>
-				) : null}
 			</div>
 
 			{a.status === "completed" ? (
 				<button
 					type="button"
 					onClick={handleCheckoutClick}
-					className="appointment-action-pay secondary-button h-[26px] min-h-[26px] px-2.5 py-0.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line)]/50 text-[var(--ink)] text-[11px] font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer select-none whitespace-nowrap shrink-0 shadow-2xs active:scale-95 touch-manipulation"
+					className="appointment-action-pay secondary-button h-[26px] min-h-[26px] px-2 py-0.5 rounded-lg border border-[var(--line)] bg-[var(--paper-soft)] hover:bg-[var(--line)]/50 text-[var(--ink)] text-[11px] font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer select-none whitespace-nowrap shrink-0 shadow-2xs active:scale-95 touch-manipulation"
 					title={`К оплате на кассе: ${pName}`}
 					aria-label={`К оплате на кассе ${pName}`}
 					data-testid={`appointment-action-pay-${a.id}`}
@@ -83,14 +72,14 @@ export const AppointmentFooterQuickActions: React.FC<
 				<button
 					type="button"
 					onClick={handleOpenVisitClick}
-					className="appointment-action-visit h-[26px] min-h-[26px] px-2.5 py-0.5 rounded-lg border border-[var(--teal)]/40 bg-[var(--teal)]/10 hover:bg-[var(--teal)]/20 text-[var(--teal-dark,var(--teal))] dark:text-teal-200 text-[11px] font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer select-none whitespace-nowrap shrink-0 shadow-2xs active:scale-95 touch-manipulation"
+					className="appointment-action-visit h-[26px] min-h-[26px] px-2 py-0.5 rounded-lg border border-[var(--teal)]/40 bg-[var(--teal)]/10 hover:bg-[var(--teal)]/20 text-[var(--teal-dark,var(--teal))] dark:text-teal-200 text-[11px] font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer select-none whitespace-nowrap shrink-0 shadow-2xs active:scale-95 touch-manipulation"
 					title={`Открыть приём: ${pName}`}
 					aria-label={`Открыть приём ${pName}`}
 					data-testid={`appointment-action-start-${a.id}`}
 				>
 					<FileText size={11} className="shrink-0 text-[var(--teal)]" />
 					<span className="appointment-action-label whitespace-nowrap">
-						В приём →
+						В приём
 					</span>
 				</button>
 			)}

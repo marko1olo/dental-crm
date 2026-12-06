@@ -1,6 +1,22 @@
 import { type Appointment, type Dashboard } from "@dental/shared";
-import { AlertTriangle, ArrowUpRight } from "lucide-react";
+import {
+	AlertTriangle,
+	ArrowUpRight,
+	CheckCircle2,
+	Clock,
+	Copy,
+	CreditCard,
+	FileText,
+	ListPlus,
+	Play,
+} from "lucide-react";
 import React, { memo, useCallback, useMemo, useRef } from "react";
+import { copyToClinicClipboard } from "../ui/CopyableValue";
+import {
+	DenteContextMenu,
+	type DenteContextMenuItem,
+	useContextMenuTrigger,
+} from "../ui/DenteContextMenu";
 import { useAppStore } from "../../store/appStore";
 import { usePatientStore } from "../../store/patientStore";
 import { showToast } from "../GlobalToast";
@@ -65,6 +81,7 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 		onCloseStatusPicker, onCloseMenu,
 	} = props;
 	const cardRef = useRef<HTMLDivElement | null>(null);
+	const contextMenu = useContextMenuTrigger();
 
 	const extAppt = a as AppointmentWithGridMeta;
 	const patObj = a.patientId ? patientLookupMap.get(a.patientId) : undefined;
@@ -161,6 +178,95 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 		}
 	}, [a.id, a.status, a.patientId, patObj?.id, pName, onQuickStatusChange]);
 
+	const cardContextMenuItems = useMemo((): DenteContextMenuItem[] => {
+		const pid = patObj?.id || a.patientId;
+		const items: DenteContextMenuItem[] = [
+			{
+				id: "open-visit",
+				label: "Открыть карту приёма",
+				icon: <FileText />,
+				shortcutHint: "Двойной клик",
+				onSelect: () => {
+					if (pid) {
+						void openVisitWithBackendSync(a, patObj);
+						showToast(`Открыта карта приёма: ${pName}`, "info");
+					} else {
+						onAppointmentClick(a);
+					}
+				},
+			},
+			{
+				id: "toggle-chair",
+				label:
+					a.status === "in_treatment"
+						? "Завершить приём"
+						: "Пригласить в кресло",
+				icon: a.status === "in_treatment" ? <CheckCircle2 /> : <Play />,
+				onSelect: () => {
+					if (a.status === "in_treatment") {
+						onQuickStatusChange?.(a.id, "completed");
+						showToast(`Приём «${pName}» завершён`, "success");
+					} else {
+						onQuickStatusChange?.(a.id, "in_treatment");
+						showToast(`Пациент «${pName}» в кресле`, "success");
+					}
+				},
+			},
+			{
+				id: "extend-15",
+				label: "Продлить на +15 мин",
+				icon: <Clock />,
+				onSelect: () => onAdjustDuration(a, 15),
+			},
+			{
+				id: "checkout",
+				label: "Оплата на кассе",
+				icon: <CreditCard />,
+				onSelect: () => {
+					if (pid) usePatientStore.getState().setSelectedPatientId(pid);
+					emitClinicEvent("cashbox:open", {
+						mode: "checkout",
+						patientId: pid,
+						patientName: pName,
+					});
+				},
+			},
+		];
+
+		if (patObj?.phone) {
+			const phoneText = patObj.phone;
+			items.push({
+				id: "copy-phone",
+				label: "Скопировать телефон",
+				icon: <Copy />,
+				dividerBefore: true,
+				onSelect: () => {
+					void copyToClinicClipboard(phoneText).then((ok) => {
+						if (ok) showToast(`Телефон скопирован: ${phoneText}`, "success");
+					});
+				},
+			});
+		}
+
+		items.push({
+			id: "waitlist",
+			label: "Перенести в лист ожидания",
+			icon: <ListPlus />,
+			dividerBefore: !patObj?.phone,
+			onSelect: () => onFreeSlotToWaitlist(a),
+		});
+
+		return items;
+	}, [
+		a,
+		pName,
+		patObj,
+		onAppointmentClick,
+		onQuickStatusChange,
+		onAdjustDuration,
+		onFreeSlotToWaitlist,
+	]);
+
 	return (
 		<div
 			ref={cardRef}
@@ -168,7 +274,14 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 			data-testid={`appointment-card-${a.id}`}
 			data-appointment-id={a.id}
 			draggable
-			onMouseEnter={() => onMouseEnter(a.id)}
+			{...contextMenu.triggerProps}
+			onContextMenu={(e) => {
+				onMouseLeave();
+				contextMenu.triggerProps.onContextMenu(e);
+			}}
+			onMouseEnter={() => {
+				if (!contextMenu.isOpen) onMouseEnter(a.id);
+			}}
 			onMouseLeave={onMouseLeave}
 			onFocus={() => onMouseEnter(a.id)}
 			onBlur={onMouseLeave}
@@ -207,7 +320,7 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 				a.status, { collision: Boolean(collision), isCito, docTheme },
 			)}`}
 		>
-			{isHovered && !isMenuOpen && !isStatusPickerOpen && (
+			{isHovered && !isMenuOpen && !isStatusPickerOpen && !contextMenu.isOpen && (
 				<GridAppointmentHoverHud
 					appointment={a} pName={pName} pBalance={pBalance} patObj={patObj} docObj={docObj}
 					docTheme={docTheme} pAllergyAlert={pAllergyAlert} chair={chair} aStart={aStart} aEnd={aEnd}
@@ -371,6 +484,15 @@ export const AppointmentGridCard = memo(function AppointmentGridCard(props: Grid
 					</span>
 				</div>
 			)}
+
+			<DenteContextMenu
+				open={contextMenu.isOpen}
+				anchorPoint={contextMenu.anchorPoint}
+				onClose={contextMenu.close}
+				title={`${aStart} · ${pName}`}
+				items={cardContextMenuItems}
+				testId={`appointment-context-menu-${a.id}`}
+			/>
 		</div>
 	);
 }, areGridAppointmentCardPropsEqual);
