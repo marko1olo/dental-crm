@@ -24,7 +24,10 @@ export function buildA4ActData(
 		| null
 		| undefined,
 ): A4DocumentActData {
-	const liveActNum = latestActDoc?.documentNumber as string | undefined;
+	const liveActNum =
+		typeof latestActDoc?.documentNumber === "string"
+			? latestActDoc.documentNumber
+			: undefined;
 	const rawActAmount = latestActDoc?.amountRub ?? latestActDoc?.totalAmountRub;
 	const liveActAmount =
 		typeof rawActAmount === "number" && rawActAmount > 0

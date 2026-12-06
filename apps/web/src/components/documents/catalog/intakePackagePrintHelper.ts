@@ -1,15 +1,9 @@
 import type { Patient } from "@dental/shared";
 import type { DocumentClinicProfileRequisites } from "../tabs/formSwitch/documentFormSwitchTypes";
 import { useDocumentStore } from "../../../store/documentStore";
+import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
 import { showToast } from "../../GlobalToast";
 import { printPrimaryIntakePackage } from "../primaryIntakePackagePrintEngine";
-
-type PatientWithAdminFields = Partial<Patient> & {
-	readonly administrativeProfile?: Record<string, unknown> | null | undefined;
-	readonly address?: string | null | undefined;
-	readonly cardNumber?: string | null | undefined;
-	readonly snils?: string | null | undefined;
-};
 
 export interface FastPrintIntakeParams {
 	patient?: Patient | null | undefined;
@@ -25,55 +19,54 @@ export function executeFastPrintPrimaryIntake({
 	doctorName,
 }: FastPrintIntakeParams): void {
 	const docStore = useDocumentStore.getState();
-	const p = patient as PatientWithAdminFields | undefined;
-	const adminProfile = p?.administrativeProfile;
-	const pAdmin = adminProfile as Record<string, unknown> | null | undefined;
+	const pAdmin = patient?.administrativeProfile;
 	const repFullName =
-		(typeof pAdmin?.legalRepresentativeFullName === "string" ? pAdmin.legalRepresentativeFullName : null) ||
+		readOptionalStringProp(pAdmin, "legalRepresentativeFullName") ||
 		docStore.minorRepresentativeFullName;
 	const representative = repFullName
 		? {
 				fullName: repFullName,
 				relationship:
-					(typeof pAdmin?.legalRepresentativeRelationship === "string" ? pAdmin.legalRepresentativeRelationship : null) ||
+					readOptionalStringProp(pAdmin, "legalRepresentativeRelationship") ||
 					docStore.minorRepresentativeRelationship ||
 					"Законный представитель",
 				phone:
-					(typeof pAdmin?.legalRepresentativePhone === "string" ? pAdmin.legalRepresentativePhone : null) ||
+					readOptionalStringProp(pAdmin, "legalRepresentativePhone") ||
 					docStore.minorRepresentativePhone ||
 					patient?.phone,
 				passport:
-					(typeof pAdmin?.legalRepresentativeIdentityDocument === "string" ? pAdmin.legalRepresentativeIdentityDocument : null) ||
+					readOptionalStringProp(pAdmin, "legalRepresentativeIdentityDocument") ||
 					docStore.minorRepresentativeIdentityDocument,
 				basisDocument:
-					(typeof pAdmin?.legalRepresentativeBasisDocument === "string" ? pAdmin.legalRepresentativeBasisDocument : null) ||
+					readOptionalStringProp(pAdmin, "legalRepresentativeBasisDocument") ||
 					docStore.minorRepresentativeAuthorityDocument,
 			}
 		: null;
 
-	const draft = clinicProfileDraft as Record<string, unknown> | DocumentClinicProfileRequisites | null | undefined;
-	const draftRecord = (draft && typeof draft === "object" ? draft : null) as Record<string, unknown> | null;
+	const draftRecord = isPlainRecord(clinicProfileDraft) ? clinicProfileDraft : null;
 	const clinicPrintPayload = draftRecord
 		? {
 				clinicName:
-					(typeof draftRecord.clinicName === "string" && draftRecord.clinicName) || "Стоматологическая клиника",
+					readOptionalStringProp(draftRecord, "clinicName") || "Стоматологическая клиника",
 				legalName:
-					(typeof draftRecord.legalName === "string" && draftRecord.legalName) || (typeof draftRecord.clinicName === "string" && draftRecord.clinicName) || "",
-				inn: typeof draftRecord.inn === "string" ? draftRecord.inn : "",
-				kpp: typeof draftRecord.kpp === "string" ? draftRecord.kpp : "",
-				ogrn: typeof draftRecord.ogrn === "string" ? draftRecord.ogrn : "",
+					readOptionalStringProp(draftRecord, "legalName") ||
+					readOptionalStringProp(draftRecord, "clinicName") ||
+					"",
+				inn: readOptionalStringProp(draftRecord, "inn") ?? "",
+				kpp: readOptionalStringProp(draftRecord, "kpp") ?? "",
+				ogrn: readOptionalStringProp(draftRecord, "ogrn") ?? "",
 				licenseNumber:
-					(typeof draftRecord.licenseNumber === "string" && draftRecord.licenseNumber) ||
-					(typeof draftRecord.medicalLicenseNumber === "string" && draftRecord.medicalLicenseNumber) ||
+					readOptionalStringProp(draftRecord, "licenseNumber") ||
+					readOptionalStringProp(draftRecord, "medicalLicenseNumber") ||
 					"",
 				licenseDate:
-					(typeof draftRecord.licenseDate === "string" && draftRecord.licenseDate) ||
-					(typeof draftRecord.medicalLicenseIssuedAt === "string" && draftRecord.medicalLicenseIssuedAt) ||
+					readOptionalStringProp(draftRecord, "licenseDate") ||
+					readOptionalStringProp(draftRecord, "medicalLicenseIssuedAt") ||
 					"",
-				address: typeof draftRecord.address === "string" ? draftRecord.address : "",
-				phone: typeof draftRecord.phone === "string" ? draftRecord.phone : "",
-				directorFullName: typeof draftRecord.directorFullName === "string" ? draftRecord.directorFullName : "",
-				city: typeof draftRecord.city === "string" ? draftRecord.city : "",
+				address: readOptionalStringProp(draftRecord, "address") ?? "",
+				phone: readOptionalStringProp(draftRecord, "phone") ?? "",
+				directorFullName: readOptionalStringProp(draftRecord, "directorFullName") ?? "",
+				city: readOptionalStringProp(draftRecord, "city") ?? "",
 			}
 		: {
 				clinicName: clinicName || "Стоматологическая клиника",
@@ -82,22 +75,27 @@ export function executeFastPrintPrimaryIntake({
 				city: "",
 			};
 
+	const patientAddress = readOptionalStringProp(patient, "address");
+	const patientRegistrationAddress =
+		readOptionalStringProp(pAdmin, "registrationAddress") || patientAddress;
+	const patientGender = readOptionalStringProp(patient, "gender");
+
 	printPrimaryIntakePackage({
 		patient: patient
 			? {
 					fullName: patient.fullName,
 					birthDate: patient.birthDate,
 					phone: patient.phone,
-					snils: (typeof pAdmin?.snils === "string" ? pAdmin.snils : null) || (typeof p?.snils === "string" ? p.snils : null),
-					registrationAddress: (typeof pAdmin?.registrationAddress === "string" ? pAdmin.registrationAddress : null) || p?.address,
-					address: (typeof pAdmin?.registrationAddress === "string" ? pAdmin.registrationAddress : null) || p?.address,
-					passportSeries: typeof pAdmin?.passportSeries === "string" ? pAdmin.passportSeries : undefined,
-					passportNumber: typeof pAdmin?.passportNumber === "string" ? pAdmin.passportNumber : undefined,
-					passportIssuedBy: typeof pAdmin?.passportIssuedBy === "string" ? pAdmin.passportIssuedBy : undefined,
-					passportIssuedDate: typeof pAdmin?.passportIssuedDate === "string" ? pAdmin.passportIssuedDate : undefined,
-					passportDepartmentCode: typeof pAdmin?.passportDepartmentCode === "string" ? pAdmin.passportDepartmentCode : undefined,
-					gender: p?.gender,
-					cardNumber: p?.cardNumber,
+					snils: readOptionalStringProp(pAdmin, "snils") || readOptionalStringProp(patient, "snils"),
+					registrationAddress: patientRegistrationAddress,
+					address: patientRegistrationAddress,
+					passportSeries: readOptionalStringProp(pAdmin, "passportSeries"),
+					passportNumber: readOptionalStringProp(pAdmin, "passportNumber"),
+					passportIssuedBy: readOptionalStringProp(pAdmin, "passportIssuedBy"),
+					passportIssuedDate: readOptionalStringProp(pAdmin, "passportIssuedDate"),
+					passportDepartmentCode: readOptionalStringProp(pAdmin, "passportDepartmentCode"),
+					gender: patientGender,
+					cardNumber: readOptionalStringProp(patient, "cardNumber"),
 				}
 			: null,
 		representative,

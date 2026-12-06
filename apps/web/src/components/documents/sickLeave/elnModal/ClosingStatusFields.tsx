@@ -1,11 +1,10 @@
 import React from "react";
 import { CheckCircle2 } from "lucide-react";
 import {
-	SickLeaveClosingCode,
-	RegimeViolationCode,
 	SICK_LEAVE_CLOSING_CODES,
-	REGIME_VIOLATION_CODES
+	REGIME_VIOLATION_CODES,
 } from "../sickLeaveElnPresets";
+import { isRecordKey } from "../../../../utils/typeGuards";
 import type { SickLeaveFormState } from "../sickLeaveElnEngine";
 
 interface Props {
@@ -26,12 +25,15 @@ export function ClosingStatusFields({ formState, setFormState }: Props) {
 					<select
 						className="sick-leave-select"
 						value={formState.closingCode}
-						onChange={(e) =>
-							setFormState((prev) => ({
-								...prev,
-								closingCode: e.target.value as SickLeaveClosingCode
-							}))
-						}
+						onChange={(e) => {
+							const val = e.target.value;
+							if (isRecordKey(val, SICK_LEAVE_CLOSING_CODES)) {
+								setFormState((prev) => ({
+									...prev,
+									closingCode: val,
+								}));
+							}
+						}}
 					>
 						{Object.values(SICK_LEAVE_CLOSING_CODES).map((c) => (
 							<option key={c.code} value={c.code}>
@@ -60,12 +62,13 @@ export function ClosingStatusFields({ formState, setFormState }: Props) {
 					<select
 						className="sick-leave-select"
 						value={formState.violationCode || ''}
-						onChange={(e) =>
+						onChange={(e) => {
+							const val = e.target.value;
 							setFormState((prev) => ({
 								...prev,
-								violationCode: (e.target.value || undefined) as RegimeViolationCode | undefined
-							}))
-						}
+								violationCode: val && isRecordKey(val, REGIME_VIOLATION_CODES) ? val : undefined,
+							}));
+						}}
 					>
 						<option value="">Без нарушений</option>
 						{Object.values(REGIME_VIOLATION_CODES).map((v) => (

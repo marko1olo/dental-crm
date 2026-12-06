@@ -6,6 +6,7 @@
 import { generateUuidV7 } from "@dental/shared";
 import { denteClinicalMutationHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { isPlainRecord } from "../../../utils/typeGuards";
 import { printHtmlViaWindowOrIframe } from "../../consents/consentTemplates";
 import { showToast } from "../../GlobalToast";
 import type { BlankContractOptions, BlankContractPatientInfo } from "./blankContractTypes";
@@ -67,9 +68,10 @@ export async function printBlankMedicalContract(
 				}),
 			});
 			if (res.ok) {
-				const doc = (await res.json()) as { id?: string };
-				if (doc?.id) {
-					const win = window.open(`/api/documents/${encodeURIComponent(doc.id)}/html`, "_blank");
+				const rawDoc: unknown = await res.json();
+				const docId = isPlainRecord(rawDoc) && typeof rawDoc.id === "string" ? rawDoc.id : undefined;
+				if (docId) {
+					const win = window.open(`/api/documents/${encodeURIComponent(docId)}/html`, "_blank");
 					if (win) { win.focus(); showToast("Бланк договора отправлен в печать", "success", 3000); return; }
 				}
 			}

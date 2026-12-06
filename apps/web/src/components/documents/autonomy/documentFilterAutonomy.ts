@@ -61,8 +61,8 @@ export function filterDocumentsForRegistry(params: {
 	}
 	if (params.registryEdsFilter !== "all") {
 		list = list.filter((doc) => {
-			const docWithSignedAt = doc as GeneratedDocument & { signedAt?: string | null | undefined };
-			const isSignedEds = Boolean(doc.doctorSignedAt || docWithSignedAt.signedAt);
+			const signedAt = "signedAt" in doc && typeof doc.signedAt === "string" ? doc.signedAt : null;
+			const isSignedEds = Boolean(doc.doctorSignedAt || signedAt);
 			const isSignedPaper = Boolean(doc.signatureAttestation && !isSignedEds);
 			if (params.registryEdsFilter === "signed_eds") return isSignedEds;
 			if (params.registryEdsFilter === "signed_paper") return isSignedPaper;
@@ -80,14 +80,14 @@ export function computeAvailableRegistryKinds(
 	typedActiveDocuments: GeneratedDocument[],
 	documentLabels?: Record<string, string>,
 ): Array<{ key: DocumentKind; label: string; count: number }> {
-	const counts: Record<string, number> = {};
+	const counts = new Map<DocumentKind, number>();
 	for (const doc of typedActiveDocuments) {
-		counts[doc.kind] = (counts[doc.kind] ?? 0) + 1;
+		counts.set(doc.kind, (counts.get(doc.kind) ?? 0) + 1);
 	}
-	return (Object.keys(counts) as DocumentKind[]).map((kind) => ({
-		key: kind,
-		label: documentLabels?.[kind] ?? kind,
-		count: counts[kind] ?? 0,
+	return Array.from(counts.entries()).map(([key, count]) => ({
+		key,
+		label: documentLabels?.[key] ?? key,
+		count,
 	}));
 }
 

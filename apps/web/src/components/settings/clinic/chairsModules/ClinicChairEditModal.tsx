@@ -6,7 +6,7 @@
 
 import React, { useState, useEffect } from "react";
 import { ShieldCheck } from "lucide-react";
-import type { DentalSpecialty } from "@dental/shared";
+import { isDentalSpecialty } from "../../../../utils/clinicProfileUtils";
 import { DenteButton } from "../../../ui";
 import type { ChairUpdatePatch, ClinicChairEditModalProps } from "./clinicChairsTypes";
 import { ClinicChairEditModalHeader } from "./ClinicChairEditModalHeader";
@@ -51,8 +51,8 @@ export const ClinicChairEditModal: React.FC<ClinicChairEditModalProps> = ({
 			if (room.trim()) {
 				patch.room = room.trim();
 			}
-			if (specialization) {
-				patch.specialization = specialization as DentalSpecialty;
+			if (isDentalSpecialty(specialization)) {
+				patch.specialization = specialization;
 			}
 			await onSave(chair.id, patch);
 			onClose();

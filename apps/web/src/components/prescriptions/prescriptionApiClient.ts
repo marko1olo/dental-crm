@@ -1,5 +1,6 @@
 import { getDenteAuthHeaders } from "../../lib/denteRequestHeaders";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { readOptionalStringProp } from "../../utils/typeGuards";
 
 export interface PrescriptionItemPayload {
 	catalogDrugId?: string | null;
@@ -45,9 +46,12 @@ export async function savePrescriptionToBackend(
 	});
 
 	if (!res.ok) {
-		let errJson: { message?: string; error?: string } | null = null;
+		let errMessage: string | undefined;
 		try {
-			errJson = (await res.json()) as { message?: string; error?: string } | null;
+			const errJson: unknown = await res.json();
+			errMessage =
+				readOptionalStringProp(errJson, "message") ||
+				readOptionalStringProp(errJson, "error");
 		} catch (parseErr) {
 			clientLogger.warn("[prescriptionApiClient] savePrescription error JSON parse failed", {
 				status: res.status,
@@ -55,8 +59,7 @@ export async function savePrescriptionToBackend(
 			});
 		}
 		const errMsg =
-			errJson?.message ||
-			errJson?.error ||
+			errMessage ||
 			`Не удалось сохранить рецепт (${res.status} ${res.statusText})`;
 		throw new Error(errMsg);
 	}
@@ -111,9 +114,12 @@ export async function signPrescriptionOnBackend(
 	);
 
 	if (!res.ok) {
-		let errJson: { message?: string; error?: string } | null = null;
+		let errMessage: string | undefined;
 		try {
-			errJson = (await res.json()) as { message?: string; error?: string } | null;
+			const errJson: unknown = await res.json();
+			errMessage =
+				readOptionalStringProp(errJson, "message") ||
+				readOptionalStringProp(errJson, "error");
 		} catch (parseErr) {
 			clientLogger.warn("[prescriptionApiClient] sign-ukep error JSON parse failed", {
 				prescriptionId,
@@ -122,7 +128,7 @@ export async function signPrescriptionOnBackend(
 			});
 		}
 		throw new Error(
-			errJson?.message || errJson?.error || "Ошибка сохранения подписи УКЭП",
+			errMessage || "Ошибка сохранения подписи УКЭП",
 		);
 	}
 

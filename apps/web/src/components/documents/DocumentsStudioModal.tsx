@@ -10,8 +10,9 @@
  */
 
 import React, { useState, useMemo, useCallback } from "react";
-import type { Patient, TaxDeductionRelationship } from "@dental/shared";
+import type { Patient } from "@dental/shared";
 import { isDemoShowcaseMode } from "../../lib/demoMode";
+import { readOptionalStringProp } from "../../utils/typeGuards";
 import { useTaxDeduction, useDocumentStudioSignAndIssue, useDocumentsStudioModel } from "./hooks";
 import {
 	type DocumentsStudioModalProps,
@@ -39,6 +40,27 @@ import "./documentsStudio.css";
 
 export type { DocumentTemplateKey, TaxDeductionTab, DocumentsStudioModalProps };
 export { NO_PATIENT_SELECTED_PLACEHOLDER };
+
+const PACKAGE_KEY_SET: ReadonlySet<string> = new Set<DocumentPackageKey>([
+	"intake",
+	"informed_consent",
+	"tax_certificate",
+	"card_extract",
+]);
+
+function parseDocumentPackageKey(value: string | undefined): DocumentPackageKey {
+	if (value === "intake" || value === "informed_consent" || value === "tax_certificate" || value === "card_extract") {
+		return value;
+	}
+	return "intake";
+}
+
+function parseConsentSubKind(value: string | undefined): ConsentSubKind {
+	if (value === "therapy" || value === "surgery" || value === "implant" || value === "orthopedics" || value === "anesthesia") {
+		return value;
+	}
+	return "therapy";
+}
 
 const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 	isOpen,
@@ -90,12 +112,12 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 		if (initialTemplate === "act") return "card_extract";
 		if (initialTemplate === "consent" || initialDocId) return "informed_consent";
 		if (initialTemplate === "tax_deduction" || initialTemplate === "tax_certificate") return "tax_certificate";
-		return (initialTemplate as DocumentPackageKey) || "intake";
+		return PACKAGE_KEY_SET.has(initialTemplate) ? parseDocumentPackageKey(initialTemplate) : "intake";
 	}, [initialTemplate, initialDocId]);
 
 	const [activePackage, setActivePackage] = useState<DocumentPackageKey>(resolvedInitialPackage);
 	const [activeConsentSubKind, setActiveConsentSubKind] = useState<ConsentSubKind>(
-		(initialDocId as ConsentSubKind) || "therapy",
+		parseConsentSubKind(initialDocId),
 	);
 	const [taxYear, setTaxYear] = useState<number>(selectedYear || initialYear || new Date().getFullYear());
 	const [isSignPadOpen, setIsSignPadOpen] = useState<boolean>(false);
@@ -113,7 +135,7 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 		getSignatureDataUrl,
 	} = useCanvasSigner(() => setHasSigned(false));
 
-	const effectivePatientId = patientContext?.id || (directPatient as Patient)?.id || directPatientId;
+	const effectivePatientId = patientContext?.id || directPatient?.id || directPatientId;
 	const { data: backendTaxReceipts = [] } = useTaxDeduction(isOpen, activePackage, effectivePatientId, taxYear);
 	const { patientConsentsMap, recordConsentLocally } = usePatientConsents(isOpen, effectivePatientId);
 
@@ -217,7 +239,7 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 		directPayerInn,
 		directPayerBirthDate,
 		directPayerPassport,
-		directPayerRelationship: directPayerRelationship as TaxDeductionRelationship | undefined,
+		directPayerRelationship,
 		onSigned,
 		onDocumentSigned,
 		onConsentSigned,
@@ -353,10 +375,10 @@ const DocumentsStudioModalContent: React.FC<DocumentsStudioModalProps> = ({
 
 export const DocumentsStudioModal: React.FC<DocumentsStudioModalProps> = (props) => {
 	if (!props.isOpen) return null;
-	const directPatientObj = props.directPatient as { id?: unknown } | null | undefined;
-	const directPatientObjId = typeof directPatientObj?.id === "string" ? directPatientObj.id : undefined;
+	const directPatientObjId = readOptionalStringProp(props.directPatient, "id");
 	const modalPatientKey = String(
 		props.patientContext?.id ||
+		props.patient?.id ||
 		directPatientObjId ||
 		props.directPatientId ||
 		"no-patient",

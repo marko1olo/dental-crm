@@ -50,14 +50,14 @@ export function extractCephAngles(source: unknown): { sna?: number | undefined; 
 
 	if (Array.isArray(analysis.measurements)) {
 		for (const m of analysis.measurements) {
-			if (m && typeof m === "object" && typeof (m as { value?: unknown }).value === "number") {
-				const item = m as { id?: string; symbol?: string; value: number };
-				const id = String(item.id || "").toLowerCase();
-				const sym = String(item.symbol || "").toLowerCase();
-				if (id === "sna" || sym === "sna") sna = item.value;
-				if (id === "snb" || sym === "snb") snb = item.value;
-				if (id === "anb" || sym === "anb") anb = item.value;
-				if (id === "fma" || sym === "fma") fma = item.value;
+			if (isPlainRecord(m) && typeof m["value"] === "number") {
+				const value = m["value"];
+				const id = typeof m["id"] === "string" ? m["id"].toLowerCase() : "";
+				const sym = typeof m["symbol"] === "string" ? m["symbol"].toLowerCase() : "";
+				if (id === "sna" || sym === "sna") sna = value;
+				if (id === "snb" || sym === "snb") snb = value;
+				if (id === "anb" || sym === "anb") anb = value;
+				if (id === "fma" || sym === "fma") fma = value;
 			}
 		}
 	}
@@ -113,10 +113,12 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 		} | null>(null);
 
 		const syncFromCephStudy = useCallback(() => {
-			const pCand = patient as OrthodonticPatientCandidate | null | undefined;
+			const adminProfile = isPlainRecord(patient) ? patient["administrativeProfile"] : undefined;
+			const adminOrtho = isPlainRecord(adminProfile) ? adminProfile["orthodonticProgress"] : undefined;
+			const directOrtho = isPlainRecord(patient) ? patient["orthodonticProgress"] : undefined;
 			const candidate =
-				pCand?.administrativeProfile?.orthodonticProgress?.cephAnalysis ??
-				pCand?.orthodonticProgress?.cephAnalysis ??
+				(isPlainRecord(adminOrtho) ? adminOrtho["cephAnalysis"] : undefined) ??
+				(isPlainRecord(directOrtho) ? directOrtho["cephAnalysis"] : undefined) ??
 				loadLatestCephalometricStudy(patient?.id);
 			const extracted = extractCephAngles(candidate);
 			if (extracted) {
@@ -459,7 +461,12 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 									<select
 										className="form-control"
 										value={profileType}
-										onChange={(e) => setProfileType(e.target.value as FacialProfileType)}
+										onChange={(e) => {
+											const val = e.target.value;
+											if (val === "straight" || val === "convex" || val === "concave") {
+												setProfileType(val);
+											}
+										}}
 									>
 										<option value="straight">Прямой гармоничный</option>
 										<option value="convex">Выпуклый (ретрогнатия н/ч / прогнатия в/ч)</option>
@@ -471,7 +478,12 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 									<select
 										className="form-control"
 										value={lipCompetence}
-										onChange={(e) => setLipCompetence(e.target.value as LipCompetenceType)}
+										onChange={(e) => {
+											const val = e.target.value;
+											if (val === "competent_closed" || val === "incompetent_open" || val === "closed_with_strain") {
+												setLipCompetence(val);
+											}
+										}}
 									>
 										<option value="competent_closed">Сомкнуты в покое без напряжения</option>
 										<option value="incompetent_open">Не смыкаются (зияние ротовой щели)</option>
@@ -490,7 +502,22 @@ export const OrthodonticPatientCardForm: React.FC<OrthodonticPatientCardFormProp
 								<select
 									className="form-control"
 									value={applianceType}
-									onChange={(e) => setApplianceType(e.target.value as OrthodonticAppliancePlan["applianceType"])}
+									onChange={(e) => {
+										const val = e.target.value;
+										const allowed: readonly OrthodonticAppliancePlan["applianceType"][] = [
+											"metal_braces_self_ligating",
+											"metal_braces_standard",
+											"ceramic_braces_aesthetic",
+											"lingual_braces",
+											"clear_aligners",
+											"rapid_palatal_expander_haas",
+											"functional_twin_block",
+											"plate_removable_orthodontic",
+											"skeletal_anchorage_miniscrews",
+										];
+										const matched = allowed.find((item) => item === val);
+										if (matched) setApplianceType(matched);
+									}}
 								>
 									<option value="metal_braces_self_ligating">Брекет-система металлическая самолигирующая</option>
 									<option value="metal_braces_standard">Брекет-система металлическая лигатурная</option>

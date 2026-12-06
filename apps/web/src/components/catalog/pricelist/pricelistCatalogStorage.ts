@@ -12,6 +12,7 @@ import {
 	denteClinicalReadHeaders,
 } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
 import {
 	getSpecialtyForCategory,
 	normalizeCategoryFromBackend,
@@ -22,6 +23,19 @@ import { CANONICAL_PRICELIST_PRESETS } from "./pricelistCatalogPresets";
 
 const LOCAL_STORAGE_KEY = "dente_canonical_pricelist_v3";
 
+function isPricelistStudioItem(value: unknown): value is PricelistStudioItem {
+	return (
+		isPlainRecord(value) &&
+		typeof value["id"] === "string" &&
+		typeof value["code"] === "string" &&
+		typeof value["title"] === "string" &&
+		typeof value["priceKopecks"] === "number" &&
+		typeof value["costKopecks"] === "number" &&
+		typeof value["durationMin"] === "number" &&
+		typeof value["isActive"] === "boolean"
+	);
+}
+
 /**
  * Загрузка сохраненного прейскуранта или возврат базового пресета
  */
@@ -30,9 +44,12 @@ export function loadCanonicalPricelist(): readonly PricelistStudioItem[] {
 	try {
 		const raw = window.localStorage.getItem(LOCAL_STORAGE_KEY);
 		if (!raw) return CANONICAL_PRICELIST_PRESETS;
-		const parsed = JSON.parse(raw);
+		const parsed: unknown = JSON.parse(raw);
 		if (Array.isArray(parsed) && parsed.length > 0) {
-			return parsed as readonly PricelistStudioItem[];
+			const validItems = parsed.filter(isPricelistStudioItem);
+			if (validItems.length > 0) {
+				return validItems;
+			}
 		}
 	} catch (e) {
 		clientLogger.warn("Failed to read pricelist from storage, using preset fallback", e, {
@@ -78,6 +95,43 @@ interface RawBackendPricelistItem {
 	readonly isBundle?: boolean | undefined;
 }
 
+function parseRawBackendItem(raw: unknown): RawBackendPricelistItem | null {
+	if (!isPlainRecord(raw)) return null;
+	const toNum = (k: string): number | undefined => {
+		const v = raw[k];
+		return typeof v === "number" ? v : undefined;
+	};
+	const toBool = (k: string): boolean | undefined => {
+		const v = raw[k];
+		return typeof v === "boolean" ? v : undefined;
+	};
+	const toStrArr = (k: string): readonly string[] | undefined => {
+		const v = raw[k];
+		return Array.isArray(v) ? v.filter((el): el is string => typeof el === "string") : undefined;
+	};
+	return {
+		id: readOptionalStringProp(raw, "id"),
+		code: readOptionalStringProp(raw, "code"),
+		order804nCode: readOptionalStringProp(raw, "order804nCode"),
+		title: readOptionalStringProp(raw, "title"),
+		category: readOptionalStringProp(raw, "category"),
+		basePriceRub: toNum("basePriceRub"),
+		priceRub: toNum("priceRub"),
+		priceKopecks: toNum("priceKopecks"),
+		materialsCostRub: toNum("materialsCostRub"),
+		materialCostRub: toNum("materialCostRub"),
+		costRub: toNum("costRub"),
+		costKopecks: toNum("costKopecks"),
+		durationMinutes: toNum("durationMinutes"),
+		durationMin: toNum("durationMin"),
+		active: toBool("active"),
+		isActive: toBool("isActive"),
+		tags: toStrArr("tags"),
+		aliases: toStrArr("aliases"),
+		isBundle: toBool("isBundle"),
+	};
+}
+
 /**
  * Реальная загрузка прейскуранта из базы данных PostgreSQL 18 через Fastify API (DEF-PRICE-01).
  */
@@ -102,16 +156,20 @@ export async function fetchPricelistFromBackend(
 			);
 			return loadCanonicalPricelist();
 		}
-		const raw = (await res.json()) as {
-			readonly data?: { readonly items?: readonly RawBackendPricelistItem[] | undefined } | readonly RawBackendPricelistItem[] | undefined;
-			readonly items?: readonly RawBackendPricelistItem[] | undefined;
-		};
-		const unwrapped = raw?.data ?? raw;
-		const rawItems: readonly RawBackendPricelistItem[] = Array.isArray(unwrapped)
+		const raw: unknown = await res.json();
+		const unwrapped = isPlainRecord(raw) && "data" in raw ? raw["data"] : raw;
+		const candidateList: unknown[] = Array.isArray(unwrapped)
 			? unwrapped
-			: unwrapped && typeof unwrapped === "object" && "items" in unwrapped && Array.isArray(unwrapped.items)
-				? unwrapped.items
-				: [];
+			: isPlainRecord(unwrapped) && Array.isArray(unwrapped["items"])
+				? unwrapped["items"]
+				: isPlainRecord(raw) && Array.isArray(raw["items"])
+					? raw["items"]
+					: [];
+		const rawItems: RawBackendPricelistItem[] = [];
+		for (const entry of candidateList) {
+			const parsedItem = parseRawBackendItem(entry);
+			if (parsedItem) rawItems.push(parsedItem);
+		}
 		if (rawItems.length === 0) {
 			return loadCanonicalPricelist();
 		}
@@ -206,9 +264,9 @@ export async function syncServiceItemToBackend(
 			});
 			return { success: false };
 		}
-		const raw = (await res.json()) as { id?: string; data?: { id?: string } };
-		const data = raw?.data ?? raw;
-		const resolvedId = data?.id || item.id;
+		const raw: unknown = await res.json();
+		const data = isPlainRecord(raw) && "data" in raw ? raw["data"] : raw;
+		const resolvedId = readOptionalStringProp(data, "id") || item.id;
 		return resolvedId !== undefined ? { success: true, id: resolvedId } : { success: true };
 	} catch (err) {
 		clientLogger.warn("[pricelist] syncServiceItemToBackend error", err, {

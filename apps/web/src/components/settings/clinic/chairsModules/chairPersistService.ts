@@ -51,7 +51,16 @@ export async function persistChairDetails(
 				}),
 			});
 			if (!res.ok) {
-				const errBody = await res.text().catch(() => "");
+				let errBody = "";
+				try {
+					errBody = await res.text();
+				} catch (readError) {
+					clientLogger.warn("Failed to read chair error response body:", readError);
+					showToast(
+						`Ошибка чтения ответа сервера (${res.status}) при сохранении кресла`,
+						"error",
+					);
+				}
 				throw new Error(errBody || `Не удалось сохранить параметры кресла (${res.status})`);
 			}
 		}

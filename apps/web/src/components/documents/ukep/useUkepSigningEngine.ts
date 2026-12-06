@@ -47,11 +47,16 @@ interface RawUkepApiDocumentItem {
 	readonly doctorCertSerial?: string | null | undefined;
 }
 
+function isInitialDocsArray(
+	value: UseUkepSigningEngineOptions | readonly UkepDocumentItem[] | undefined,
+): value is readonly UkepDocumentItem[] {
+	return Array.isArray(value);
+}
+
 export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | readonly UkepDocumentItem[]) {
-	const opts: UseUkepSigningEngineOptions =
-		options && "length" in options
-			? { initialDocs: options }
-			: ((options as UseUkepSigningEngineOptions | undefined) ?? {});
+	const opts: UseUkepSigningEngineOptions = isInitialDocsArray(options)
+		? { initialDocs: options }
+		: (options ?? {});
 
 	const { patientId, patientFullName, initialDocs } = opts;
 
@@ -216,7 +221,8 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 			setStatusMessage(`Документ «${selectedDoc.title}» успешно подписан УКЭП (ГОСТ Р 34.10-2012)`);
 		} catch (err) {
 			const parsed = parseCryptoProError(err);
-			setErrorMessage(parsed.userMessage || (err as Error).message);
+			const fallbackMsg = err instanceof Error ? err.message : String(err);
+			setErrorMessage(parsed.userMessage || fallbackMsg);
 		} finally {
 			setIsSigning(false);
 		}
@@ -269,7 +275,8 @@ export function useUkepSigningEngine(options?: UseUkepSigningEngineOptions | rea
 			);
 			setStatusMessage(`Документ «${selectedDoc.title}» заверен простой электронной подписью (ПЭП) врача`);
 		} catch (err) {
-			setErrorMessage((err as Error).message || "Ошибка подписания документа ПЭП");
+			const fallbackMsg = err instanceof Error ? err.message : String(err);
+			setErrorMessage(fallbackMsg || "Ошибка подписания документа ПЭП");
 		} finally {
 			setIsSigning(false);
 		}

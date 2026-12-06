@@ -19,7 +19,7 @@ export function useCanvasSigner(onClear?: () => void) {
 		let clientX = 0;
 		let clientY = 0;
 		if ("touches" in e) {
-			const touch = e.touches[0] ?? (e as React.TouchEvent<HTMLCanvasElement>).changedTouches?.[0];
+			const touch = e.touches[0] ?? e.changedTouches?.[0];
 			if (!touch) return null;
 			clientX = touch.clientX;
 			clientY = touch.clientY;

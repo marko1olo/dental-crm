@@ -24,3 +24,16 @@ export function isStringUnionValue<T extends string>(
 		allowedValues.some((allowedValue) => allowedValue === value)
 	);
 }
+
+export function isPlainRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function readOptionalStringProp(
+	value: unknown,
+	key: string,
+): string | undefined {
+	if (!isPlainRecord(value)) return undefined;
+	const field = value[key];
+	return typeof field === "string" ? field : undefined;
+}

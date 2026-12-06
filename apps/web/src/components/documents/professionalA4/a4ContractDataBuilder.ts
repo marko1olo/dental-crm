@@ -24,7 +24,10 @@ export function buildA4ContractData(
 		| null
 		| undefined,
 ): A4DocumentContractData {
-	const liveDocNum = latestContractDoc?.documentNumber as string | undefined;
+	const liveDocNum =
+		typeof latestContractDoc?.documentNumber === "string"
+			? latestContractDoc.documentNumber
+			: undefined;
 	const rawAmount =
 		latestContractDoc?.amountRub ?? latestContractDoc?.totalAmountRub;
 	const liveAmount =

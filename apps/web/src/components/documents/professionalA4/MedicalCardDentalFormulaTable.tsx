@@ -31,9 +31,9 @@ function normalizeFormulaMap(
 export function MedicalCardDentalFormulaTable({
 	medicalCardData,
 }: {
-	medicalCardData: A4DocumentMedicalCardData;
+	medicalCardData: MedicalCardFormulaPayload;
 }): React.JSX.Element {
-	const mc = medicalCardData as MedicalCardFormulaPayload;
+	const mc = medicalCardData;
 
 	const initialMap = normalizeFormulaMap(
 		mc.initialTeethFormulaMap || mc.teethFormulaMap,

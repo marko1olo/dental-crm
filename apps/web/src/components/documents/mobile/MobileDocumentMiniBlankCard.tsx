@@ -1,6 +1,7 @@
 import React from "react";
 import type { GeneratedDocument } from "@dental/shared";
 import { Shield } from "lucide-react";
+import { readOptionalStringProp } from "../../../utils/typeGuards";
 
 interface MobileDocumentMiniBlankCardProps {
 	document: GeneratedDocument;
@@ -68,12 +69,7 @@ export function MobileDocumentMiniBlankCard({
 					<div className="text-[11px] text-[var(--muted)]">Дата создания:</div>
 					<div className="font-medium text-[var(--ink)]">
 						{formatDate(
-							document.issuedAt ||
-								(
-									document as GeneratedDocument & {
-										createdAt?: string | null | undefined;
-									}
-								).createdAt,
+							document.issuedAt || readOptionalStringProp(document, "createdAt"),
 						)}
 					</div>
 				</div>

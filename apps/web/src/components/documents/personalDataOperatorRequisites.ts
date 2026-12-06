@@ -34,7 +34,7 @@ function innProblemHint(inn: string): string | null {
 	if (digits.length === 0) {
 		return `в профиле клиники не заполнен ИНН — впишите его в «${CLINIC_REQUISITES_LOCATION}»`;
 	}
-	if (OPERATOR_INN_LENGTHS.includes(digits.length as 10 | 12)) return null;
+	if (digits.length === 10 || digits.length === 12) return null;
 	return `в профиле клиники ИНН из ${digits.length} цифр, а нужно 10 у организации или 12 у ИП — проверьте его в «${CLINIC_REQUISITES_LOCATION}»`;
 }
 

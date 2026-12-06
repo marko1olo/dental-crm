@@ -49,7 +49,7 @@ export function CatalogPrimaryModals({
 					onClose={() => setIsLocalIntakeModalOpen(false)}
 					patient={patient ?? undefined}
 					doctorFullName={doctorName ?? undefined}
-					clinicProfileDraft={(clinicProfileDraft as Record<string, unknown> | null | undefined) ?? undefined}
+					clinicProfileDraft={clinicProfileDraft ?? undefined}
 					initialTemplate="intake"
 				/>
 			)}
@@ -79,7 +79,7 @@ export function CatalogPrimaryModals({
 					initialTemplate={selectedA4Tab === "act" ? "card_extract" : selectedA4Tab === "consent" ? "informed_consent" : "intake"}
 					patient={patient ?? undefined}
 					doctorFullName={doctorName ?? undefined}
-					clinicProfileDraft={(clinicProfileDraft as Record<string, unknown> | null | undefined) ?? undefined}
+					clinicProfileDraft={clinicProfileDraft ?? undefined}
 				/>
 			)}
 		</>

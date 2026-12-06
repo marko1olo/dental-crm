@@ -4,7 +4,11 @@
  */
 
 import React from "react";
-import type { PhotoVideoConsentMaterial, ProcedureSpecificConsentProcedure } from "@dental/shared";
+import {
+	procedureSpecificConsentProcedureSchema,
+	type PhotoVideoConsentMaterial,
+	type ProcedureSpecificConsentProcedure,
+} from "@dental/shared";
 import { useDocumentStore } from "../../../../store/documentStore";
 import { AnesthesiaConsentLogForm } from "../../forms/AnesthesiaConsentLogForm";
 import { InformedConsentForm } from "../../forms/InformedConsentForm";
@@ -30,7 +34,13 @@ export const ConsentDocumentForms: React.FC<DocumentFormSwitchProps> = React.mem
 				{(selectedDocumentKind === "procedure_specific_consent_packet" || selectedDocumentKind === "procedure_specific_consent") && (
 					<ProcedureSpecificConsentForm
 						procedureOptions={props.procedureSpecificConsentProcedureOptions ?? []}
-						normalizeProcedure={props.normalizedProcedureSpecificConsentProcedure ?? ((v: string): ProcedureSpecificConsentProcedure => v as ProcedureSpecificConsentProcedure)}
+						normalizeProcedure={
+							props.normalizedProcedureSpecificConsentProcedure ??
+							((v: string): ProcedureSpecificConsentProcedure => {
+								const parsed = procedureSpecificConsentProcedureSchema.safeParse(v);
+								return parsed.success ? parsed.data : "other";
+							})
+						}
 						renderToothRowsEditor={props.renderClinicalToothRowsEditor ?? (() => null)}
 						activeDoctorFullName={props.activeDoctor?.fullName ?? null}
 						inferredTreatmentArea={props.inferredTreatmentArea ?? null}

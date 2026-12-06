@@ -2,7 +2,6 @@ import type { Patient } from "@dental/shared";
 import { Edit3 } from "lucide-react";
 import React from "react";
 import {
-	type MedicalDocumentReleaseChannel,
 	medicalDocumentReleaseChannelLabels,
 	normalizedMedicalDocumentReleaseChannel,
 } from "../../../AppHelpers";
@@ -127,11 +126,9 @@ export const MedicalRecordCopyRequestForm: React.FC<
 								)
 							}
 						>
-							{(
-								Object.entries(
-									medicalDocumentReleaseChannelLabels,
-								) as Array<[MedicalDocumentReleaseChannel, string]>
-							)?.map(([value, label]) => (
+							{Object.entries(
+								medicalDocumentReleaseChannelLabels,
+							).map(([value, label]) => (
 								<option key={value} value={value}>
 									{label}
 								</option>

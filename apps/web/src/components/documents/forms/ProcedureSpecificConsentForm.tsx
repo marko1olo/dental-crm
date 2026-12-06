@@ -5,7 +5,11 @@
 
 import React from "react";
 import type { ReactNode } from "react";
-import { CLINICAL_CONSENT_PRESETS, type ProcedureSpecificConsentProcedure } from "@dental/shared";
+import {
+	CLINICAL_CONSENT_PRESETS,
+	procedureSpecificConsentProcedureSchema,
+	type ProcedureSpecificConsentProcedure,
+} from "@dental/shared";
 import { AnamnesisField } from "../AnamnesisField";
 import { DocumentPayloadCard } from "../DocumentPayloadCard";
 import type { DocumentSelectOption, DocumentVisitHints } from "./documentFormTypes";
@@ -34,8 +38,9 @@ export const ProcedureSpecificConsentForm = React.memo(
 			const existingValues = new Set(procedureOptions.map((opt) => opt.value));
 			const extraOptions: DocumentSelectOption<ProcedureSpecificConsentProcedure>[] = [];
 			for (const [key, preset] of Object.entries(CLINICAL_CONSENT_PRESETS)) {
-				if (!existingValues.has(key as ProcedureSpecificConsentProcedure)) {
-					extraOptions.push({ value: key as ProcedureSpecificConsentProcedure, label: preset.procedureName });
+				const parsed = procedureSpecificConsentProcedureSchema.safeParse(key);
+				if (parsed.success && !existingValues.has(parsed.data)) {
+					extraOptions.push({ value: parsed.data, label: preset.procedureName });
 				}
 			}
 			return [...procedureOptions, ...extraOptions];

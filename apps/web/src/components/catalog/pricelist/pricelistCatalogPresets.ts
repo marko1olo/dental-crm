@@ -6,10 +6,10 @@
  */
 
 import { CANONICAL_CLINICAL_BUNDLES as SHARED_CLINICAL_BUNDLES } from "@dental/shared/clinical/bundles";
-import type {
-	PricelistCategoryKey,
-	PricelistClinicalBundle,
-	PricelistStudioItem,
+import {
+	normalizeCategoryFromBackend,
+	type PricelistClinicalBundle,
+	type PricelistStudioItem,
 } from "./pricelistCatalogTypes";
 
 export const CANONICAL_CLINICAL_BUNDLES: readonly PricelistClinicalBundle[] = [
@@ -18,7 +18,7 @@ export const CANONICAL_CLINICAL_BUNDLES: readonly PricelistClinicalBundle[] = [
 		title: b.title,
 		shortTitle: b.shortTitle,
 		description: b.description,
-		category: (b.id === "implant_turnkey" ? "implantology" : b.category) as PricelistCategoryKey,
+		category: normalizeCategoryFromBackend(b.id === "implant_turnkey" ? "implantology" : b.category),
 		priceKopecks: b.totalPriceKopecks,
 		itemsCount: b.items.length,
 		items: b.items.map((it) => it.name),

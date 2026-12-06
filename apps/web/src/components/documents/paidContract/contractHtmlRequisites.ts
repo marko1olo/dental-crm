@@ -14,7 +14,7 @@ export function renderContractRequisites(contract: PaidContractData): string {
 
 	const smsDetails = contract.pepSmsDetails || contract.smsSignDetails;
 	const isPep =
-		(contract.signMethod === "pep_sms" || (contract.signMethod as string) === "sms_otp") &&
+		(contract.signMethod === "pep_sms" || contract.signMethod === "sms_otp") &&
 		smsDetails?.isVerified;
 
 	const safeTouchImg = contract.touchSignatureBase64
@@ -27,7 +27,7 @@ export function renderContractRequisites(contract: PaidContractData): string {
           Телефон: <strong>${escapeHtml(smsDetails?.phone)}</strong> · Код: <strong>ВЕРИФИЦИРОВАН</strong><br>
           Дата: ${escapeHtml(new Date(smsDetails?.verifiedAt || Date.now()).toLocaleString("ru-RU"))}
         </div>`
-		: contract.signMethod === "paper" || (contract.signMethod as string) === "manual"
+		: contract.signMethod === "paper" || contract.signMethod === "manual"
 			? `<div class="sign-underline"></div>
         <div class="paper-sign-stamp">Договор составлен на бумажном носителе. Личная подпись пациента подшита в медицинскую карту.</div>`
 			: safeTouchImg

@@ -10,6 +10,7 @@ import {
 	DEFAULT_EFFECTIVE_DOSES_MSV,
 } from "@dental/shared";
 import { RadiationDoseTable } from "./radiationDose/RadiationDoseTable";
+import { isPlainRecord } from "../../../utils/typeGuards";
 
 export interface RadiationDoseSheetFormProps {
 	initialPayload?: Partial<RadiationDoseSheetPayload>;
@@ -17,19 +18,33 @@ export interface RadiationDoseSheetFormProps {
 	disabled?: boolean;
 }
 
+function isExposureRecord(value: unknown): value is PatientRadiationExposureRecord {
+	return (
+		isPlainRecord(value) &&
+		typeof value["id"] === "string" &&
+		typeof value["studyDate"] === "string" &&
+		typeof value["studyType"] === "string"
+	);
+}
+
 export const RadiationDoseSheetForm: React.FC<RadiationDoseSheetFormProps> = React.memo(
 	function RadiationDoseSheetForm({ initialPayload, onChange, disabled }) {
-		const rawPayload = initialPayload as (Partial<RadiationDoseSheetPayload> & {
-			summaryAnnualDose?: { currentYear?: number };
-			exposureRecords?: PatientRadiationExposureRecord[];
-		}) | undefined;
+		const rawPayload = initialPayload;
+		const summaryAnnualDose = isPlainRecord(rawPayload) && isPlainRecord(rawPayload["summaryAnnualDose"])
+			? rawPayload["summaryAnnualDose"]
+			: undefined;
+		const summaryYear = typeof summaryAnnualDose?.["currentYear"] === "number" ? summaryAnnualDose["currentYear"] : undefined;
+		const initialExposureRecords =
+			isPlainRecord(rawPayload) && Array.isArray(rawPayload["exposureRecords"])
+				? rawPayload["exposureRecords"].filter(isExposureRecord)
+				: undefined;
 
 		const [currentYear, setCurrentYear] = useState<number>(
-			rawPayload?.summaryAnnualDose?.currentYear ?? rawPayload?.reportingYear ?? new Date().getFullYear(),
+			summaryYear ?? rawPayload?.reportingYear ?? new Date().getFullYear(),
 		);
 
 		const [records, setRecords] = useState<PatientRadiationExposureRecord[]>(() => {
-			return rawPayload?.exposureRecords ?? [];
+			return initialExposureRecords ?? rawPayload?.exposureEntries ?? [];
 		});
 
 		const doseAssessment = useMemo(() => {

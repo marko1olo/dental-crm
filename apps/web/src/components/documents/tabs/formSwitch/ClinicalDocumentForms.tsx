@@ -6,6 +6,7 @@
 import React from "react";
 import { DenteButton } from "../../../ui/index.js";
 import { useUiSurfaceStore } from "../../../../store/uiSurfaceStore";
+import { readOptionalStringProp } from "../../../../utils/typeGuards";
 import { OrthodonticPatientCardForm, OrthodonticCard043_1uForm } from "../../forms/OrthodonticPatientCardForm";
 import { PostVisitRecommendationsForm } from "../../forms/PostVisitRecommendationsForm";
 import { PrescriptionOrderForm } from "../../forms/PrescriptionOrderForm";
@@ -73,7 +74,7 @@ export const ClinicalDocumentForms: React.FC<DocumentFormSwitchProps> = React.me
 						initialPayload={props.initialPayload ?? (props.activeDoctor?.fullName || props.activePatient?.fullName ? {
 							orthodontistFullName: props.activeDoctor?.fullName ?? "",
 							patientFullName: (props.documentPatient ?? props.activePatient)?.fullName ?? "",
-							medicalCardNumber: ((props.documentPatient ?? props.activePatient) as { cardNumber?: string } | null | undefined)?.cardNumber ?? "",
+							medicalCardNumber: readOptionalStringProp(props.documentPatient ?? props.activePatient, "cardNumber") ?? "",
 						} : undefined)}
 						onChange={props.onOrthodonticPayloadChange ?? props.onChange}
 					/>

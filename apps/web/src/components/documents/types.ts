@@ -3,6 +3,7 @@
  */
 import type { Patient, TaxDeductionRelationship } from "@dental/shared";
 import type { DocumentPackageKey, DocumentServiceItem, PatientRequisites } from "../consents/consentCatalogData";
+import type { DocumentClinicProfileRequisites } from "./tabs/formSwitch/documentFormSwitchTypes";
 
 export type DocumentTemplateKey = DocumentPackageKey | "contract" | "act" | "consent" | "tax_deduction";
 export type TaxDeductionTab = "form" | "checks" | "family" | "xml" | "registry";
@@ -57,18 +58,21 @@ export interface DocumentsStudioModalProps {
 	readonly initialYear?: number | undefined;
 	readonly payments?: readonly unknown[] | undefined;
 	readonly allPayments?: readonly unknown[] | undefined;
-	readonly clinicProfileDraft?: {
-		readonly clinicName?: string | undefined;
-		readonly legalName?: string | undefined;
-		readonly inn?: string | undefined;
-		readonly kpp?: string | undefined;
-		readonly ogrn?: string | undefined;
-		readonly address?: string | undefined;
-		readonly phone?: string | undefined;
-		readonly medicalLicenseNumber?: string | undefined;
-		readonly directorFullName?: string | undefined;
-		readonly [key: string]: unknown;
-	} | undefined;
+	readonly clinicProfileDraft?:
+		| DocumentClinicProfileRequisites
+		| {
+				readonly clinicName?: string | undefined;
+				readonly legalName?: string | undefined;
+				readonly inn?: string | undefined;
+				readonly kpp?: string | undefined;
+				readonly ogrn?: string | undefined;
+				readonly address?: string | undefined;
+				readonly phone?: string | undefined;
+				readonly medicalLicenseNumber?: string | undefined;
+				readonly directorFullName?: string | undefined;
+				readonly [key: string]: unknown;
+		  }
+		| undefined;
 	readonly clinicName?: string | undefined;
 	readonly clinicInn?: string | undefined;
 	readonly clinicKpp?: string | undefined;

@@ -156,7 +156,17 @@ export const FastClinicalPrintEngine: React.FC<FastClinicalPrintEngineProps> = (
 						}
 					: undefined
 			}
-			patient={patient ? (patient as Patient) : undefined}
+			patient={
+				patient
+					? {
+							...patient,
+							birthDate:
+								patient.birthDate instanceof Date
+									? patient.birthDate.toISOString().slice(0, 10)
+									: (patient.birthDate ?? undefined),
+						}
+					: undefined
+			}
 			diagnosisRu={diagCode ? `${diagCode} ${diagDesc}`.trim() : undefined}
 			anamnesisRu={visitData?.complaints || undefined}
 			epicrisisRu={visitData?.treatment || undefined}

@@ -1,23 +1,23 @@
 import type { Patient } from "@dental/shared";
 import { useMemo } from "react";
+import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
 import type { TaxPaymentRecord } from "../taxCertificateEngine";
 
 export function useCatalogModalsData(
 	patient?: Patient | null | undefined,
 	mappedTaxPayments?: TaxPaymentRecord[] | undefined,
 ) {
+	const patientDetails = isPlainRecord(patient) ? patient["details"] : undefined;
 	const effectivePatientInn =
 		patient?.administrativeProfile?.taxpayerInn ??
-		(patient as { inn?: string | null } | null | undefined)?.inn ??
-		(patient as { details?: { inn?: string | null } } | null | undefined)
-			?.details?.inn ??
+		readOptionalStringProp(patient, "inn") ??
+		readOptionalStringProp(patientDetails, "inn") ??
 		"";
 
 	const effectivePatientSnils =
 		patient?.administrativeProfile?.snils ??
-		(patient as { snils?: string | null } | null | undefined)?.snils ??
-		(patient as { details?: { snils?: string | null } } | null | undefined)
-			?.details?.snils ??
+		readOptionalStringProp(patient, "snils") ??
+		readOptionalStringProp(patientDetails, "snils") ??
 		"";
 
 	const sanitizedPayments = useMemo(() => {

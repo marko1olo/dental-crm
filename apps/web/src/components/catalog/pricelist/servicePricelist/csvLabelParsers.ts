@@ -10,12 +10,13 @@ import {
 	type DoctorSpecialty,
 	type ServiceCategory,
 } from "../servicePricelistPresets";
+import { isRecordKey } from "../../../../utils/typeGuards";
 
 export function parseCategoryFromLabel(label: string): ServiceCategory {
 	const norm = label.toLowerCase().trim();
 	for (const [cat, catLabel] of Object.entries(CATEGORY_LABELS)) {
-		if (norm.includes(cat) || norm.includes(catLabel.toLowerCase())) {
-			return cat as ServiceCategory;
+		if (isRecordKey(cat, CATEGORY_LABELS) && (norm.includes(cat) || norm.includes(catLabel.toLowerCase()))) {
+			return cat;
 		}
 	}
 	if (
@@ -74,8 +75,8 @@ export function parseCategoryFromLabel(label: string): ServiceCategory {
 export function parseSpecialtyFromLabel(label: string): DoctorSpecialty {
 	const norm = label.toLowerCase().trim();
 	for (const [spec, specLabel] of Object.entries(SPECIALTY_LABELS)) {
-		if (norm.includes(spec) || norm.includes(specLabel.toLowerCase())) {
-			return spec as DoctorSpecialty;
+		if (isRecordKey(spec, SPECIALTY_LABELS) && (norm.includes(spec) || norm.includes(specLabel.toLowerCase()))) {
+			return spec;
 		}
 	}
 	if (norm.includes("терапевт")) return "therapist";

@@ -1,6 +1,7 @@
 import React from "react";
 import { Stethoscope } from "lucide-react";
-import { IncapacityReasonCode, INCAPACITY_REASON_CODES, type IncapacityRegimeType } from "../sickLeaveElnPresets";
+import { INCAPACITY_REASON_CODES } from "../sickLeaveElnPresets";
+import { isRecordKey } from "../../../../utils/typeGuards";
 import type { SickLeaveFormState } from "../sickLeaveElnEngine";
 
 interface Props {
@@ -21,12 +22,15 @@ export function DiagnosisParametersFields({ formState, setFormState }: Props) {
 					<select
 						className="sick-leave-select"
 						value={formState.reasonCode}
-						onChange={(e) =>
-							setFormState((prev) => ({
-								...prev,
-								reasonCode: e.target.value as IncapacityReasonCode
-							}))
-						}
+						onChange={(e) => {
+							const val = e.target.value;
+							if (isRecordKey(val, INCAPACITY_REASON_CODES)) {
+								setFormState((prev) => ({
+									...prev,
+									reasonCode: val,
+								}));
+							}
+						}}
 					>
 						{Object.values(INCAPACITY_REASON_CODES).map((r) => (
 							<option key={r.code} value={r.code}>
@@ -41,12 +45,14 @@ export function DiagnosisParametersFields({ formState, setFormState }: Props) {
 					<select
 						className="sick-leave-select"
 						value={formState.regimeType}
-						onChange={(e) =>
-							setFormState((prev) => ({
-								...prev,
-								regimeType: e.target.value as IncapacityRegimeType,
-							}))
-						}
+						onChange={(e) => {
+							if (e.target.value === "ambulatory") {
+								setFormState((prev) => ({
+									...prev,
+									regimeType: "ambulatory",
+								}));
+							}
+						}}
 					>
 						<option value="ambulatory">01 - Амбулаторный</option>
 					</select>

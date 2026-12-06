@@ -14,6 +14,7 @@ import { renderQuestionnaireSheet } from "./primaryIntakePackage/questionnaireSh
 import type { PrimaryIntakePackagePrintOptions, IntakeRequisitesContext } from "./primaryIntakePackage/types";
 import { printHtmlViaIframe } from "./printHtmlViaIframe";
 import { useDocumentStore } from "../../store/documentStore";
+import { readOptionalStringProp } from "../../utils/typeGuards";
 import { showToast } from "../GlobalToast";
 
 export * from "./primaryIntakePackage/types";
@@ -109,35 +110,53 @@ export function usePrimaryIntakePrint({
 
 	const handleBatchPrint = () => {
 		const store = useDocumentStore.getState();
-		const pt = patient as PrintablePatient | null;
-		const adminProfile = pt?.administrativeProfile ?? null;
-		const repFullName = adminProfile?.legalRepresentativeFullName || store.minorRepresentativeFullName;
+		const adminProfile = patient?.administrativeProfile ?? null;
+		const repFullName =
+			readOptionalStringProp(adminProfile, "legalRepresentativeFullName") ||
+			store.minorRepresentativeFullName;
 		const representative = repFullName
 			? {
 					fullName: repFullName,
-					relationship: adminProfile?.legalRepresentativeRelationship || store.minorRepresentativeRelationship || "Законный представитель",
-					phone: adminProfile?.legalRepresentativePhone || store.minorRepresentativePhone || pt?.phone || undefined,
-					passport: adminProfile?.legalRepresentativeIdentityDocument || store.minorRepresentativeIdentityDocument || undefined,
-					basisDocument: adminProfile?.legalRepresentativeBasisDocument || store.minorRepresentativeAuthorityDocument || undefined,
+					relationship:
+						readOptionalStringProp(adminProfile, "legalRepresentativeRelationship") ||
+						store.minorRepresentativeRelationship ||
+						"Законный представитель",
+					phone:
+						readOptionalStringProp(adminProfile, "legalRepresentativePhone") ||
+						store.minorRepresentativePhone ||
+						patient?.phone ||
+						undefined,
+					passport:
+						readOptionalStringProp(adminProfile, "legalRepresentativeIdentityDocument") ||
+						store.minorRepresentativeIdentityDocument ||
+						undefined,
+					basisDocument:
+						readOptionalStringProp(adminProfile, "legalRepresentativeBasisDocument") ||
+						store.minorRepresentativeAuthorityDocument ||
+						undefined,
 				}
 			: null;
 
+		const patientAddress = readOptionalStringProp(patient, "address");
+		const patientRegistrationAddress =
+			readOptionalStringProp(adminProfile, "registrationAddress") || patientAddress;
+
 		printPrimaryIntakePackage({
-			patient: pt
+			patient: patient
 				? {
-						fullName: pt.fullName,
-						birthDate: pt.birthDate,
-						phone: pt.phone,
-						snils: adminProfile?.snils || pt.snils,
-						registrationAddress: adminProfile?.registrationAddress || pt.address,
-						address: adminProfile?.registrationAddress || pt.address,
-						passportSeries: adminProfile?.passportSeries,
-						passportNumber: adminProfile?.passportNumber,
-						passportIssuedBy: adminProfile?.passportIssuedBy,
-						passportIssuedDate: adminProfile?.passportIssuedDate,
-						passportDepartmentCode: adminProfile?.passportDepartmentCode,
-						gender: pt.gender,
-						cardNumber: pt.cardNumber,
+						fullName: patient.fullName,
+						birthDate: patient.birthDate,
+						phone: patient.phone,
+						snils: readOptionalStringProp(adminProfile, "snils") || readOptionalStringProp(patient, "snils"),
+						registrationAddress: patientRegistrationAddress,
+						address: patientRegistrationAddress,
+						passportSeries: readOptionalStringProp(adminProfile, "passportSeries"),
+						passportNumber: readOptionalStringProp(adminProfile, "passportNumber"),
+						passportIssuedBy: readOptionalStringProp(adminProfile, "passportIssuedBy"),
+						passportIssuedDate: readOptionalStringProp(adminProfile, "passportIssuedDate"),
+						passportDepartmentCode: readOptionalStringProp(adminProfile, "passportDepartmentCode"),
+						gender: readOptionalStringProp(patient, "gender"),
+						cardNumber: readOptionalStringProp(patient, "cardNumber"),
 					}
 				: null,
 			representative,

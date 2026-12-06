@@ -11,5 +11,5 @@ export function computeDocumentVoidMissingSteps(params: {
 		!params.documentVoidStatusReviewed ? "подтвердите проверку последствий аннулирования" : null,
 		!String(params.documentVoidStaffFullName || "").trim() ? "укажите ответственного сотрудника" : null,
 		!String(params.documentVoidStaffRole || "").trim() ? "укажите должность сотрудника" : null,
-	].filter(Boolean) as string[];
+	].filter((step): step is string => Boolean(step));
 }

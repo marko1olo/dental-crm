@@ -50,7 +50,7 @@ export const DocumentVoidAttestationGrid: React.FC<DocumentVoidAttestationGridPr
 					style={{ minHeight: "44px" }}
 					onChange={(e) => setDocumentVoidReasonCode(normalizedDocumentVoidReasonCode(e.target.value))}
 				>
-					{(Object.entries(documentVoidReasonLabels) as Array<[string, string]>)?.map(([code, label]) => (
+					{Object.entries(documentVoidReasonLabels).map(([code, label]) => (
 						<option key={code} value={code}>
 							{label}
 						</option>

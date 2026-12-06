@@ -56,7 +56,11 @@ export function IncapacityPeriodCard({
 				</div>
 				<div className="sick-leave-field">
 					<label className="sick-leave-label">Полномочие</label>
-					<select className="sick-leave-select" value={period.doctorRole} onChange={(e) => onRoleChange(index, e.target.value as 'attending' | 'vk_member')}>
+					<select
+						className="sick-leave-select"
+						value={period.doctorRole}
+						onChange={(e) => onRoleChange(index, e.target.value === "vk_member" ? "vk_member" : "attending")}
+					>
 						<option value="attending">Лечащий врач</option>
 						<option value="vk_member">Согласовано с главным врачом</option>
 					</select>

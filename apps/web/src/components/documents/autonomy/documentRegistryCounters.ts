@@ -27,5 +27,5 @@ export function computeDocumentIssueMissingSteps(params: {
 		!String(params.documentIssueSignedAt || "").trim() ? "укажите дату и время подписи" : null,
 		!String(params.documentIssueRecipientFullName || "").trim() ? "укажите получателя" : null,
 		!String(params.documentIssueRecipientRole || "").trim() ? "укажите статус получателя" : null,
-	].filter(Boolean) as string[];
+	].filter((step): step is string => Boolean(step));
 }

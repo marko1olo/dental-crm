@@ -6,6 +6,7 @@ import type { TaxDeductionTab } from "../taxCertificateEngine";
 import { PediatricBraveryDiplomaModal } from "../../pediatric/PediatricBraveryDiplomaModal";
 import { PediatricParentMemoModal } from "../../pediatric";
 import type { TaxPaymentRecord } from "../taxCertificateEngine";
+import { isPlainRecord } from "../../../utils/typeGuards";
 
 export interface CatalogUtilityModalsProps {
 	patient?: Patient | null | undefined;
@@ -94,7 +95,7 @@ export function CatalogUtilityModals({
 				/>
 			)}
 			{isLocalTaxModalOpen && (() => {
-				const draftObj = clinicProfileDraft as Record<string, unknown> | null | undefined;
+				const draftObj = isPlainRecord(clinicProfileDraft) ? clinicProfileDraft : null;
 				const resolvedClinicName = (typeof draftObj?.clinicName === "string" && draftObj.clinicName) ||
 					(typeof draftObj?.legalName === "string" && draftObj.legalName) ||
 					(typeof draftObj?.legalEntityName === "string" && draftObj.legalEntityName) ||

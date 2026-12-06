@@ -9,6 +9,7 @@ import type { DocumentKind, GeneratedDocument, Patient } from "@dental/shared";
 import { escapeHtml, formatDateRu } from "./documentPrintFormatters";
 import { isDemoShowcaseMode } from "../../lib/demoMode.js";
 import type { ClinicProfileDraft } from "../../helpers/types";
+import { readOptionalStringProp } from "../../utils/typeGuards";
 import {
 	generateSurgicalOperationProtocolHtml,
 	printSurgicalOperationProtocol,
@@ -227,39 +228,27 @@ export function buildSurgicalClinic(draft: ClinicProfileDraft | null | undefined
 	};
 }
 
-type PatientWithAdminExt = Partial<Patient> & {
-	administrativeProfile?: {
-		snils?: string | null | undefined;
-		registrationAddress?: string | null | undefined;
-		passportSeries?: string | null | undefined;
-		passportNumber?: string | null | undefined;
-		passportIssuedBy?: string | null | undefined;
-		passportIssuedDate?: string | null | undefined;
-		passportDepartmentCode?: string | null | undefined;
-		[key: string]: unknown;
-	} | null | undefined;
-	snils?: string | null | undefined;
-	address?: string | null | undefined;
-};
-
 export function buildSurgicalPatient(
 	patient: Patient | null | undefined,
 ): SurgicalPatientRequisites | null {
 	if (!patient) return null;
-	const p = patient as PatientWithAdminExt;
+	const adminProfile = patient.administrativeProfile;
+	const patientAddress = readOptionalStringProp(patient, "address");
+	const registrationAddress =
+		readOptionalStringProp(adminProfile, "registrationAddress") || patientAddress;
 	return {
 		fullName: patient.fullName,
 		birthDate: patient.birthDate,
 		phone: patient.phone,
-		snils: p?.administrativeProfile?.snils || p?.snils,
-		registrationAddress: p?.administrativeProfile?.registrationAddress || p?.address,
-		address: p?.administrativeProfile?.registrationAddress || p?.address,
-		passportSeries: p?.administrativeProfile?.passportSeries,
-		passportNumber: p?.administrativeProfile?.passportNumber,
-		passportIssuedBy: p?.administrativeProfile?.passportIssuedBy,
-		passportIssuedDate: p?.administrativeProfile?.passportIssuedDate,
-		passportDepartmentCode: p?.administrativeProfile?.passportDepartmentCode,
-		gender: p?.gender,
+		snils: readOptionalStringProp(adminProfile, "snils") || readOptionalStringProp(patient, "snils"),
+		registrationAddress,
+		address: registrationAddress,
+		passportSeries: readOptionalStringProp(adminProfile, "passportSeries"),
+		passportNumber: readOptionalStringProp(adminProfile, "passportNumber"),
+		passportIssuedBy: readOptionalStringProp(adminProfile, "passportIssuedBy"),
+		passportIssuedDate: readOptionalStringProp(adminProfile, "passportIssuedDate"),
+		passportDepartmentCode: readOptionalStringProp(adminProfile, "passportDepartmentCode"),
+		gender: patient.gender,
 	};
 }
 

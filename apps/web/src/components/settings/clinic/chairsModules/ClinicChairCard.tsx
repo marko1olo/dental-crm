@@ -8,7 +8,6 @@
 import React from "react";
 import { DenteButton } from "../../../ui";
 import type {
-	ChairDayHours,
 	ChairScheduleDraft,
 	ClinicChairCardProps,
 } from "./clinicChairsTypes";
@@ -39,7 +38,7 @@ export const ClinicChairCard: React.FC<ClinicChairCardProps> = ({
 		start: typeof rawScheduleDraft?.start === "string" ? rawScheduleDraft.start : "08:00",
 		end: typeof rawScheduleDraft?.end === "string" ? rawScheduleDraft.end : "20:00",
 		workingDays: Array.isArray(rawScheduleDraft?.workingDays) ? rawScheduleDraft.workingDays : [1, 2, 3, 4, 5, 6],
-		perDay: (rawScheduleDraft?.perDay ?? {}) as Record<number, ChairDayHours>,
+		perDay: rawScheduleDraft?.perDay ?? {},
 	};
 
 	const onToggleActive = () => {

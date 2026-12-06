@@ -691,13 +691,14 @@ export function useDocumentStudioSignAndIssue(options: UseDocumentStudioSignAndI
 				})
 				.map((item, idx) => {
 					const kop = typeof item.amountKopecks === "number" ? item.amountKopecks : rublesToKopecks(item.amountRub || 0);
+					const deductionCode: "1" | "2" = item.taxCode === "2" ? "2" : "1";
 					return {
 						id: item.id || `receipt-${idx + 1}`,
 						receiptNumber: item.receiptNumber || `ЧК-${idx + 1}`,
 						fiscalDocumentNumber: item.fiscalDocumentNumber || null,
 						receiptDate: item.dateIso || certParams.issueDateIso.slice(0, 10),
 						serviceName: item.serviceName || "Стоматологическая услуга",
-						deductionCode: (item.taxCode === "2" ? "2" : "1") as "1" | "2",
+						deductionCode,
 						amountRub: kopecksToRubles(kop),
 						amountKopecks: kop,
 					};

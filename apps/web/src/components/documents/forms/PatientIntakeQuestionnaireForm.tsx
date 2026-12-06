@@ -1,5 +1,5 @@
 import React from "react";
-import type { PatientIntakePregnancyStatus } from "@dental/shared";
+import { patientIntakePregnancyStatusSchema } from "@dental/shared";
 import { FileEdit, Zap } from "lucide-react";
 import { DenteButton } from "../../ui/index.js";
 import { AnamnesisField } from "../AnamnesisField";
@@ -189,11 +189,10 @@ export const PatientIntakeQuestionnaireForm: React.FC<
 							Беременность/лактация
 							<select
 								value={intakePregnancyStatus}
-								onChange={(event) =>
-									setIntakePregnancyStatus(
-										event.target.value as PatientIntakePregnancyStatus,
-									)
-								}
+								onChange={(event) => {
+									const parsed = patientIntakePregnancyStatusSchema.safeParse(event.target.value);
+									if (parsed.success) setIntakePregnancyStatus(parsed.data);
+								}}
 							>
 								<option value="not_applicable">Не применимо / отрицает</option>
 								<option value="denied">Отрицает</option>

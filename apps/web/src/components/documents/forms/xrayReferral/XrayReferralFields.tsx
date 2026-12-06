@@ -1,5 +1,12 @@
 import React from "react";
-import type { XrayCbctReferralPregnancyStatus, XrayCbctReferralPriority, XrayCbctReferralStudyType } from "@dental/shared";
+import {
+	xrayCbctReferralPregnancyStatusSchema,
+	xrayCbctReferralPrioritySchema,
+	xrayCbctReferralStudyTypeSchema,
+	type XrayCbctReferralPregnancyStatus,
+	type XrayCbctReferralPriority,
+	type XrayCbctReferralStudyType,
+} from "@dental/shared";
 import { useDocumentStore } from "../../../../store/documentStore";
 import { useShallow } from "zustand/react/shallow";
 
@@ -14,14 +21,29 @@ export interface XrayReferralFieldsProps {
 	activeDoctorFullName?: string | null | undefined;
 }
 
+function defaultNormalizeXrayStudyType(value: string): XrayCbctReferralStudyType {
+	const parsed = xrayCbctReferralStudyTypeSchema.safeParse(value);
+	return parsed.success ? parsed.data : "rvg";
+}
+
+function defaultNormalizeXrayPriority(value: string): XrayCbctReferralPriority {
+	const parsed = xrayCbctReferralPrioritySchema.safeParse(value);
+	return parsed.success ? parsed.data : "routine";
+}
+
+function defaultNormalizeXrayPregnancyStatus(value: string): XrayCbctReferralPregnancyStatus {
+	const parsed = xrayCbctReferralPregnancyStatusSchema.safeParse(value);
+	return parsed.success ? parsed.data : "not_applicable";
+}
+
 export const XrayReferralFields: React.FC<XrayReferralFieldsProps> = React.memo(
 	function XrayReferralFields({
 		renderClinicalToothRowsEditor,
 		inferredTreatmentArea,
-		normalizedXrayStudyType = (v: string) => v as XrayCbctReferralStudyType,
+		normalizedXrayStudyType = defaultNormalizeXrayStudyType,
 		typedXrayStudyTypeOptions = [],
-		normalizedXrayPriority = (v: string) => v as XrayCbctReferralPriority,
-		normalizedXrayPregnancyStatus = (v: string) => v as XrayCbctReferralPregnancyStatus,
+		normalizedXrayPriority = defaultNormalizeXrayPriority,
+		normalizedXrayPregnancyStatus = defaultNormalizeXrayPregnancyStatus,
 		typedXrayPregnancyStatusOptions = [],
 		activeDoctorFullName,
 	}) {

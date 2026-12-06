@@ -7,20 +7,31 @@
 import { useQuery } from "@tanstack/react-query";
 import { rublesToKopecks, type TaxDeductionPaymentItem } from "@dental/shared";
 import { denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
+import { unwrapApiEnvelope } from "../../../lib/apiResponseHandler";
+import { isPlainRecord, readOptionalStringProp } from "../../../utils/typeGuards";
 
-interface RawReceiptItem {
-	readonly id?: string | undefined;
-	readonly receiptNumber?: string | undefined;
-	readonly fiscalDocumentNumber?: string | undefined;
-	readonly receiptDate?: string | undefined;
-	readonly serviceName?: string | undefined;
-	readonly amountRub?: number | string | undefined;
-	readonly deductionCode?: string | undefined;
-	readonly isExcluded?: boolean | undefined;
-}
-
-interface RawReceiptsPayload {
-	readonly receipts?: readonly RawReceiptItem[] | undefined;
+function parseRawReceiptItem(
+	item: unknown,
+	idx: number,
+): { isExcluded: boolean; entry: TaxDeductionPaymentItem } | null {
+	if (!isPlainRecord(item)) return null;
+	const rawAmount = item["amountRub"];
+	const rub = typeof rawAmount === "number" ? rawAmount : Number(rawAmount) || 0;
+	const deductionCode = readOptionalStringProp(item, "deductionCode");
+	return {
+		isExcluded: item["isExcluded"] === true,
+		entry: {
+			id: readOptionalStringProp(item, "id") || `preview-rcpt-${idx + 1}`,
+			dateIso: readOptionalStringProp(item, "receiptDate") || new Date().toISOString(),
+			receiptNumber: readOptionalStringProp(item, "receiptNumber") || String(idx + 1),
+			fiscalDocumentNumber: readOptionalStringProp(item, "fiscalDocumentNumber") || "0",
+			fiscalSign: "0",
+			serviceName: readOptionalStringProp(item, "serviceName") || "Стоматологические медицинские услуги",
+			amountRub: rub,
+			amountKopecks: rublesToKopecks(rub),
+			taxCode: deductionCode === "2" ? "2" : "1",
+		},
+	};
 }
 
 export const useTaxDeduction = (
@@ -39,23 +50,14 @@ export const useTaxDeduction = (
 			});
 			if (!res.ok) throw new Error("Failed to fetch tax receipts");
 			const data: unknown = await res.json();
-			const payload = data && typeof data === "object" && "data" in data ? (data as { data: unknown }).data : data;
-			if (payload && typeof payload === "object" && Array.isArray((payload as RawReceiptsPayload).receipts)) {
-				const rawList = (payload as RawReceiptsPayload).receipts || [];
-				return rawList.filter((r) => !r.isExcluded).map((r, idx): TaxDeductionPaymentItem => {
-					const rub = typeof r.amountRub === "number" ? r.amountRub : Number(r.amountRub) || 0;
-					return {
-						id: r.id || `preview-rcpt-${idx + 1}`,
-						dateIso: r.receiptDate || new Date().toISOString(),
-						receiptNumber: r.receiptNumber || String(idx + 1),
-						fiscalDocumentNumber: r.fiscalDocumentNumber || "0",
-						fiscalSign: "0",
-						serviceName: r.serviceName || "Стоматологические медицинские услуги",
-						amountRub: rub,
-						amountKopecks: rublesToKopecks(rub),
-						taxCode: r.deductionCode === "2" ? "2" : "1",
-					};
+			const payload = unwrapApiEnvelope(data);
+			if (isPlainRecord(payload) && Array.isArray(payload["receipts"])) {
+				const out: TaxDeductionPaymentItem[] = [];
+				payload["receipts"].forEach((raw, idx) => {
+					const parsed = parseRawReceiptItem(raw, idx);
+					if (parsed && !parsed.isExcluded) out.push(parsed.entry);
 				});
+				return out;
 			}
 			return [];
 		},

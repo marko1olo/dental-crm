@@ -5,6 +5,7 @@
 
 import { useEffect, useRef } from "react";
 import { clientLogger } from "../../services/logging/clientLogger";
+import { readOptionalStringProp } from "../../utils/typeGuards";
 import type { PrescriptionModalProps } from "./PrescriptionModal";
 import { fetchPatientPrescriptions } from "./prescriptionApiClient";
 import { usePrescriptionActions } from "./usePrescriptionActions";
@@ -60,14 +61,8 @@ export function usePrescriptionCockpit(props: PrescriptionModalProps) {
 
 	const sync = usePrescriptionBackendSync({
 		patientId: patient?.id,
-		visitId:
-			patient && "visitId" in patient
-				? String((patient as { visitId?: unknown }).visitId)
-				: undefined,
-		doctorId:
-			patient && "doctorId" in patient
-				? String((patient as { doctorId?: unknown }).doctorId)
-				: undefined,
+		visitId: readOptionalStringProp(patient, "visitId"),
+		doctorId: readOptionalStringProp(patient, "doctorId"),
 		activeForm: meta.activeForm,
 		validityDays: meta.validityDays,
 		isChronicSpecialCare: meta.isChronicSpecialCare,

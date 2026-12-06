@@ -13,6 +13,20 @@ import {
 	DENTAL_FAST_PRESCRIPTION_SETS,
 	type DentalFastPrescriptionSet,
 } from "./prescriptionFastSets";
+import { isStringUnionValue } from "../../utils/typeGuards";
+
+const PRESCRIPTION_DRUG_CATEGORIES: readonly DentalPrescriptionDrugPreset["category"][] = [
+	"nsaid",
+	"antibiotic",
+	"controlled_pku",
+	"antihistamine",
+	"antiseptic",
+	"corticosteroid",
+	"hemostatic",
+	"gastroprotective",
+	"preferential_somatic",
+	"other",
+];
 
 export type { DentalFastPrescriptionSet };
 export { DENTAL_FAST_PRESCRIPTION_SETS };
@@ -34,7 +48,7 @@ export function buildMergedPrescriptionCatalog(): DentalPrescriptionDrugPreset[]
 			id: ssot.id,
 			tradeNameRu: ssot.tradeNameRu,
 			activeSubstanceRu: ssot.activeSubstanceRu,
-			category: ssot.category as DentalPrescriptionDrugPreset["category"],
+			category: isStringUnionValue(ssot.category, PRESCRIPTION_DRUG_CATEGORIES) ? ssot.category : "other",
 			categoryLabel: ssot.categoryLabelRu,
 			categoryLabelRu: ssot.categoryLabelRu,
 			latinRp: ssot.latinRp,

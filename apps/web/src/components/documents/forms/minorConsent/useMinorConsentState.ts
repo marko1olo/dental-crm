@@ -1,6 +1,7 @@
 import { PEDIATRIC_MINOR_CONSENT_PRESET } from "@dental/shared";
 import { useDocumentStore } from "../../../../store/documentStore";
 import { usePatientStore } from "../../../../store/patientStore";
+import { readOptionalStringProp } from "../../../../utils/typeGuards";
 import type { MinorLegalRepresentativeConsentFormProps } from "./types";
 import { resolveValue } from "./types";
 import { printCompletedMinorConsent, printBlankMinorConsent } from "./minorConsentPrintHelpers";
@@ -61,7 +62,7 @@ export function useMinorConsentState(props: MinorLegalRepresentativeConsentFormP
 			repPhone: minorRepresentativePhone || resolveValue(props.minorRepresentativePhoneValue) || patientAdministrativeProfileDraft.legalRepresentativePhone || patientCoreDraft.phone || "+7 (___) ___-__-__",
 			childName: minorConsentPatientFullName || resolveValue(props.minorConsentPatientFullNameValue) || patientCoreDraft.fullName || "________________________________________",
 			childBirth: minorConsentPatientBirthDate || resolveValue(props.minorConsentPatientBirthDateValue) || patientCoreDraft.birthDate || "«___» _________ _____ г.",
-			childDoc: patientAdministrativeProfileDraft.identityDocument || (patientCoreDraft as { passport?: string }).passport || "свидетельство о рождении ребенка / паспорт",
+			childDoc: patientAdministrativeProfileDraft.identityDocument || readOptionalStringProp(patientCoreDraft, "passport") || "свидетельство о рождении ребенка / паспорт",
 			repBasis: minorRepresentativeAuthority || patientAdministrativeProfileDraft.legalRepresentativeIdentityDocument || "ст. 64 СК РФ (родитель) / свидетельство о рождении ребенка",
 			doctorName: minorConsentDoctorFullName || props.activeDoctorFullName || "Детский врач-стоматолог клиники",
 			interventionScope: minorConsentInterventionScope || resolveValue(props.minorConsentInterventionScopeValue) || "Детский стоматологический осмотр, диагностика, адаптационный протокол, лечение",

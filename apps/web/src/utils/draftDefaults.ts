@@ -83,6 +83,7 @@ export function emptyPatientAdministrativeProfileDraft(): PatientAdministrativeP
 		referralSource: "",
 		allergies: "",
 		chronicConditions: "",
+		needsProfileCompletion: null,
 	};
 }
 

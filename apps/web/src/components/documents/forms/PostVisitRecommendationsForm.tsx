@@ -1,6 +1,6 @@
 import React from "react";
 import { Edit3 } from "lucide-react";
-import type { PostVisitCareTopic } from "@dental/shared";
+import { postVisitCareTopicSchema, type PostVisitCareTopic } from "@dental/shared";
 import { DenteButton } from "../../ui/index.js";
 import { useDocumentStore } from "../../../store/documentStore";
 import type { DocumentFormSwitchDashboardHints } from "../tabs/formSwitch/documentFormSwitchTypes";
@@ -25,13 +25,32 @@ export interface PostVisitRecommendationsFormProps {
 	inferredTreatmentArea?: string | null | undefined;
 }
 
+const POST_VISIT_TOPIC_BUTTONS: ReadonlyArray<{
+	readonly topic: PostVisitCareTopic;
+	readonly label: string;
+}> = [
+	{ topic: "extraction", label: "Удаление" },
+	{ topic: "implantation", label: "Имплантация" },
+	{ topic: "surgery_aftercare", label: "Хирургия и остеопластика" },
+	{ topic: "fixation_aftercare", label: "Фиксация коронок/виниров" },
+	{ topic: "filling_restoration", label: "Пломба / реставрация" },
+	{ topic: "endo", label: "Эндодонтия" },
+	{ topic: "hygiene", label: "Гигиена" },
+	{ topic: "orthodontics", label: "Ортодонтия и элайнеры" },
+];
+
+function defaultNormalizePostVisitCareTopic(value: string): PostVisitCareTopic {
+	const parsed = postVisitCareTopicSchema.safeParse(value);
+	return parsed.success ? parsed.data : "other";
+}
+
 export const PostVisitRecommendationsForm: React.FC<
 	PostVisitRecommendationsFormProps
 > = React.memo(function PostVisitRecommendationsForm(props) {
 	const {
 		typedPostVisitCareTopicOptions = [],
 		changePostVisitCareTopic,
-		normalizedPostVisitCareTopic = (v) => v as PostVisitCareTopic,
+		normalizedPostVisitCareTopic = defaultNormalizePostVisitCareTopic,
 		markPostVisitManualEdited,
 		activeDoctorFullName,
 		applyPostVisitCarePreset,
@@ -112,16 +131,7 @@ export const PostVisitRecommendationsForm: React.FC<
 					marginBottom: "12px",
 				}}
 			>
-				{[
-					{ topic: "extraction" as PostVisitCareTopic, label: "Удаление" },
-					{ topic: "implantation" as PostVisitCareTopic, label: "Имплантация" },
-					{ topic: "surgery_aftercare" as PostVisitCareTopic, label: "Хирургия и остеопластика" },
-					{ topic: "fixation_aftercare" as PostVisitCareTopic, label: "Фиксация коронок/виниров" },
-					{ topic: "filling_restoration" as PostVisitCareTopic, label: "Пломба / реставрация" },
-					{ topic: "endo" as PostVisitCareTopic, label: "Эндодонтия" },
-					{ topic: "hygiene" as PostVisitCareTopic, label: "Гигиена" },
-					{ topic: "orthodontics" as PostVisitCareTopic, label: "Ортодонтия и элайнеры" },
-				].map((btn) => (
+				{POST_VISIT_TOPIC_BUTTONS.map((btn) => (
 					<DenteButton
 						key={btn.topic}
 						type="button"

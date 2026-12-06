@@ -27,16 +27,20 @@ interface ClinicChairsListProps {
 	onEditChair: (chair: Chair) => void;
 }
 
-function isChairDirty(dirtyIds: unknown, id: string): boolean {
+function hasLookupMethod(value: object): value is { has: (key: string) => boolean } {
+	return "has" in value && typeof value.has === "function";
+}
+
+export function isChairDirty(dirtyIds: unknown, id: string): boolean {
 	if (!dirtyIds) return false;
-	if (typeof (dirtyIds as Set<string>).has === "function") {
-		return (dirtyIds as Set<string>).has(id);
+	if (dirtyIds instanceof Set || (typeof dirtyIds === "object" && hasLookupMethod(dirtyIds))) {
+		return dirtyIds.has(id);
 	}
 	if (Array.isArray(dirtyIds)) {
 		return dirtyIds.includes(id);
 	}
-	if (typeof dirtyIds === "object" && dirtyIds !== null) {
-		return Boolean((dirtyIds as Record<string, boolean>)[id]);
+	if (typeof dirtyIds === "object") {
+		return Object.entries(dirtyIds).some(([key, value]) => key === id && Boolean(value));
 	}
 	return false;
 }

@@ -217,7 +217,7 @@ function safeProfileString(value: unknown): string {
 export function patientAdministrativeProfileDraftFromPatient(
 	patient: Patient | null,
 ): PatientAdministrativeProfileDraft {
-	const profile = patient?.administrativeProfile as Record<string, unknown> | null | undefined;
+	const profile = patient?.administrativeProfile;
 	const loyaltyTier = profile?.loyaltyTier;
 	return {
 		identityDocument: safeProfileString(profile?.identityDocument),
@@ -294,6 +294,7 @@ export function patientAdministrativeProfileDraftFromPatient(
 		referralSource: safeProfileString(profile?.referralSource),
 		allergies: safeProfileString(profile?.allergies),
 		chronicConditions: safeProfileString(profile?.chronicConditions),
+		needsProfileCompletion: profile?.needsProfileCompletion ?? null,
 	};
 }
 

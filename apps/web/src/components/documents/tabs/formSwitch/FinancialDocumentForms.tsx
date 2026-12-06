@@ -9,6 +9,7 @@ import type {
 	TaxDeductionApplicationRelationship,
 } from "@dental/shared";
 import React from "react";
+import { readOptionalStringProp } from "../../../../utils/typeGuards";
 import { CompletedWorksActForm } from "../../forms/CompletedWorksActForm";
 import { InstallmentScheduleForm } from "../../forms/InstallmentScheduleForm";
 import { PaidServiceContractForm } from "../../forms/PaidServiceContractForm";
@@ -105,7 +106,7 @@ export const FinancialDocumentForms: React.FC<DocumentFormSwitchProps> = React.m
 						patientId={(props.activePatient?.id ?? props.documentPatient?.id) ?? undefined}
 						patientName={(props.documentPatient?.fullName ?? props.activePatient?.fullName) ?? undefined}
 						patientBirthDate={(props.activePatient?.birthDate ?? props.documentPatient?.birthDate) ?? undefined}
-						patientInn={((props.activePatient as { inn?: string | null } | null | undefined)?.inn ?? (props.documentPatient as { inn?: string | null } | null | undefined)?.inn) ?? undefined}
+						patientInn={readOptionalStringProp(props.activePatient, "inn") ?? readOptionalStringProp(props.documentPatient, "inn")}
 						doctorName={props.activeDoctor?.fullName ?? undefined}
 						normalizeRelationship={
 							props.normalizedTaxApplicationRelationshipSelect ??

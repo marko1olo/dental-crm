@@ -110,6 +110,7 @@ export type PatientAdministrativeProfileDraft = {
 		| "referralSource"
 		| "allergies"
 		| "chronicConditions"
+		| "needsProfileCompletion"
 	>]: string;
 } & {
 	preferredAppointmentWeekdays: number[];
@@ -140,6 +141,7 @@ export type PatientAdministrativeProfileDraft = {
 	referralSource?: string | null | undefined;
 	allergies?: string | null | undefined;
 	chronicConditions?: string | null | undefined;
+	needsProfileCompletion?: boolean | null | undefined;
 };
 
 export type PatientAdministrativeProfileSaveState =

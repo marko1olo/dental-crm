@@ -1,4 +1,5 @@
 import React from "react";
+import { readOptionalStringProp } from "../../../../utils/typeGuards";
 import { SanpinStudioModal } from "../../../sanpin";
 import { TaxDeductionCertificateModal } from "../../DocumentsStudioModal";
 import { EgiszRemdHubModal } from "../../../egisz/EgiszRemdHubModal";
@@ -35,9 +36,7 @@ export const DocumentRegulatoryModals: React.FC<DocumentModalsContainerProps> = 
 
 		const patientSnils =
 			activePatient?.administrativeProfile?.snils ||
-			("snils" in (activePatient ?? {})
-				? (activePatient as { snils?: string | null })?.snils
-				: undefined) ||
+			readOptionalStringProp(activePatient, "snils") ||
 			undefined;
 
 		const patientGender: "male" | "female" | undefined =
@@ -67,8 +66,8 @@ export const DocumentRegulatoryModals: React.FC<DocumentModalsContainerProps> = 
 						onClose={handleCloseTaxModal}
 						patientName={activePatient?.fullName ?? undefined}
 						patientBirthDate={activePatient?.birthDate ?? undefined}
-						patientInn={(activePatient as { inn?: string | null } | undefined)?.inn ?? undefined}
-						patientSnils={(activePatient as { snils?: string | null } | undefined)?.snils ?? undefined}
+						patientInn={readOptionalStringProp(activePatient, "inn")}
+						patientSnils={readOptionalStringProp(activePatient, "snils")}
 						patientId={activePatient?.id}
 						clinicName={clinicProfileDraft?.legalName || clinicProfileDraft?.clinicName}
 						clinicInn={clinicProfileDraft?.inn}

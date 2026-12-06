@@ -50,7 +50,7 @@ export const DocumentsStudioFooter: React.FC<DocumentsStudioFooterProps> = ({
 	useEffect(() => {
 		if (!isMoreOpen) return;
 		const handlePointerDown = (event: MouseEvent) => {
-			const target = event.target as Node | null;
+			const target = event.target instanceof Node ? event.target : null;
 			if (
 				target &&
 				!moreButtonRef.current?.contains(target) &&
