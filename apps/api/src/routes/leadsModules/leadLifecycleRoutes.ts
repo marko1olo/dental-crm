@@ -28,6 +28,10 @@ import {
 	serializeLeadRow,
 } from "./types.js";
 import { registerLeadCrudRoutes } from "./leadCrudRoutes.js";
+import {
+	applyDlpPhoneMaskingToListItems,
+	resolveListPhoneMasking,
+} from "../../services/sec6/index.js";
 
 const LEAD_READ_PERMISSION = {
 	anyOf: ["patients.read", "schedule.read", "communications.read"],
@@ -49,7 +53,7 @@ export async function registerLeadLifecycleRoutes(app: FastifyInstance): Promise
 		path: "/api/leads",
 		permission: LEAD_READ_PERMISSION,
 		authOptions: LEAD_READ_AUTH,
-		handler: async ({ organizationId, tx }) => {
+		handler: async ({ principal, organizationId, tx }) => {
 			let leads = await tx
 				.select()
 				.from(crmLeads)
@@ -127,7 +131,7 @@ export async function registerLeadLifecycleRoutes(app: FastifyInstance): Promise
 					? new Date(Date.now() - 3 * 60_000)
 					: null;
 
-			return leads.map((lead) => {
+			const serializedLeads = leads.map((lead) => {
 				const clean = lead.phone
 					? normalizePhone(lead.phone) ?? lead.phone.trim()
 					: null;
@@ -138,6 +142,9 @@ export async function registerLeadLifecycleRoutes(app: FastifyInstance): Promise
 					existingPatient,
 				});
 			});
+
+			const maskPhones = await resolveListPhoneMasking(organizationId, principal, tx);
+			return applyDlpPhoneMaskingToListItems(serializedLeads, maskPhones);
 		},
 	});
 

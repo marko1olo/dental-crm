@@ -127,6 +127,7 @@ import { registerImplantsAndOrthoRoutes } from "../routes/implantsOrtho/index.js
 import { registerV3B4Routes } from "../routes/v3b4/index.js";
 import { registerV3B5Routes } from "../routes/v3b5/index.js";
 import { registerV3B6Routes } from "../routes/v3b6/index.js";
+import { registerSec6Routes } from "../routes/sec6/index.js";
 import { registerPublicAssetsRoutes } from "../routes/publicAssetsRoutes.js";
 
 /**
@@ -346,4 +347,7 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 
 	// Native PG18 Analytics Warehouse, Финансовая Броня & Fraud Detection Engine (Волна V3-B6, DDL 0323)
 	await registerV3B6Routes(app);
+
+	// Anti-Exfiltration DLP Shield (Волна SEC-6, DDL 0324)
+	await registerSec6Routes(app);
 }

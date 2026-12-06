@@ -20,6 +20,10 @@ import {
 	restoreTenantMediaVault,
 	restoreTenantSnapshotStreaming,
 } from "../../services/backupWorker.js";
+import {
+	authorizeAndConsumeBulkExport,
+	finalizeExportApprovalStats,
+} from "../../services/sec6/index.js";
 
 const logger = createApiLogger("backupRoutes");
 
@@ -183,7 +187,7 @@ export function registerBackupRoutes(app: FastifyInstance): void {
 		path: "/api/settings/backup/create",
 		permission: "settings.write",
 		authOptions: backupAuthOptions,
-		handler: async ({ principal, organizationId, runWriteTx, request, reply }) => {
+		handler: async ({ principal, organizationId, runReadTx, runWriteTx, request, reply }) => {
 			const orgId = organizationId;
 			if (!orgId) {
 				reply.code(401);
@@ -209,6 +213,31 @@ export function registerBackupRoutes(app: FastifyInstance): void {
 					message:
 						"Создание полной резервной копии базы данных доступно только владельцу клиники.",
 				};
+			}
+
+			let dlpApprovalId: string | null = null;
+			if (principal) {
+				const armor = await authorizeAndConsumeBulkExport({
+					organizationId: orgId,
+					principal,
+					exportScope: "full_backup_manual",
+					approvalHeaderValue: request.headers["x-dlp-export-approval"],
+					ipAddress: request.ip ?? null,
+					userAgent:
+						typeof request.headers["user-agent"] === "string"
+							? request.headers["user-agent"]
+							: null,
+					runReadTx,
+					runWriteTx,
+				});
+				if (!armor.allowed) {
+					reply.code(armor.statusCode);
+					return {
+						error: armor.error,
+						message: armor.message,
+					};
+				}
+				dlpApprovalId = armor.approvalId;
 			}
 
 			const outcome = await createTenantEncryptedBackup(orgId, {
@@ -242,6 +271,17 @@ export function registerBackupRoutes(app: FastifyInstance): void {
 
 			const stat = await fsPromises.stat(finalPath);
 			const sha256 = await computeFileSha256Stream(finalPath);
+
+			if (dlpApprovalId) {
+				await finalizeExportApprovalStats({
+					organizationId: orgId,
+					approvalId: dlpApprovalId,
+					rowsExported: null,
+					exportSha256: sha256,
+					actorUserId: principal?.userId ?? null,
+					runWriteTx,
+				});
+			}
 
 			let mediaVault:
 				| Awaited<ReturnType<typeof createTenantMediaVaultBackup>>

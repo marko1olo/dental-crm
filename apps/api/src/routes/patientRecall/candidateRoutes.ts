@@ -1,9 +1,15 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { defineTenantQuery } from "../../core/routeFactories.js";
+import type { TenantDb } from "../../db/client.js";
+import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import {
 	findRecallCandidates,
 	type RecallOptions,
 } from "../../services/patients/recallCandidates.js";
+import {
+	applyDlpPhoneMaskingToListItems,
+	resolveListPhoneMasking,
+} from "../../services/sec6/index.js";
 import { badRequest, listQuerySchema, type RecallReport } from "./types.js";
 
 export function registerCandidateRoutes(app: FastifyInstance) {
@@ -16,12 +22,16 @@ export function registerCandidateRoutes(app: FastifyInstance) {
 		},
 		handler: async ({
 			organizationId,
+			principal,
+			tx,
 			request,
 			reply,
 		}: {
 			organizationId: string;
-			request: import("fastify").FastifyRequest;
-			reply: import("fastify").FastifyReply;
+			principal: VerifiedPrincipal;
+			tx: TenantDb;
+			request: FastifyRequest;
+			reply: FastifyReply;
 		}) => {
 			const parsed = listQuerySchema.safeParse(request.query);
 			if (!parsed.success) {
@@ -53,8 +63,13 @@ export function registerCandidateRoutes(app: FastifyInstance) {
 			const report: RecallReport = await findRecallCandidates(
 				organizationId,
 				options,
+				tx,
 			);
-			return report;
+			const maskPhones = await resolveListPhoneMasking(organizationId, principal, tx);
+			return {
+				...report,
+				candidates: applyDlpPhoneMaskingToListItems(report.candidates, maskPhones),
+			};
 		},
 	};
 

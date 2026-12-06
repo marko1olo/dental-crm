@@ -804,11 +804,11 @@ export async function registerAppointmentsRoutes(app: FastifyInstance) {
 		path: "/api/appointments",
 		permission: "schedule.read",
 		authOptions,
-		handler: async ({ organizationId, tx, request, reply }) =>
+		handler: async ({ principal, organizationId, tx, request, reply }) =>
 			handleGetAppointments(
 				request as FastifyRequest<{ Querystring: AppointmentQueryParams }>,
 				reply,
-				{ organizationId, tx },
+				{ organizationId, tx, principal },
 			),
 	});
 	defineTenantQuery(app, {
@@ -824,11 +824,11 @@ export async function registerAppointmentsRoutes(app: FastifyInstance) {
 		path: "/api/schedule",
 		permission: "schedule.read",
 		authOptions,
-		handler: async ({ organizationId, tx, request, reply }) =>
+		handler: async ({ principal, organizationId, tx, request, reply }) =>
 			handleGetAppointments(
 				request as FastifyRequest<{ Querystring: AppointmentQueryParams }>,
 				reply,
-				{ organizationId, tx },
+				{ organizationId, tx, principal },
 			),
 	});
 	defineTenantQuery(app, {

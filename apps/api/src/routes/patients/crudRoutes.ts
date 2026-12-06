@@ -46,6 +46,13 @@ import {
 } from "./helpers.js";
 import { filterPatientsBySearchQuery } from "./patientSearchFilter.js";
 import { registerPatientRecordsRoutes } from "./patientRecordsRoutes.js";
+import {
+	applyDlpPhoneMaskingToListItems,
+	evaluateForeignPatientAccess,
+	evaluateKeysetPatientsScrape,
+	persistIncidentAndNotifyOwnerAsync,
+	resolveListPhoneMasking,
+} from "../../services/sec6/index.js";
 
 function readQueryField(query: unknown, key: string): unknown {
 	if (typeof query !== "object" || query === null) return undefined;
@@ -159,6 +166,30 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 		const fetchLimit = limit !== undefined ? limit + 1 : undefined;
 
 		try {
+			const hasCursor = Boolean(updatedAtCursor || parsedCursor);
+			const hasSearchFilter = Boolean(searchRaw);
+			const scrapeCheck = await evaluateKeysetPatientsScrape({
+				organizationId: orgId,
+				principal,
+				hasCursor,
+				hasSearchFilter,
+				ipAddress: req.ip ?? null,
+				userAgent: readHeaderString(req.headers, "user-agent"),
+				tx,
+			});
+			if (!scrapeCheck.allowed) {
+				if (scrapeCheck.incidentToPersist) {
+					const pendingIncident = scrapeCheck.incidentToPersist;
+					afterRead(async () => {
+						await persistIncidentAndNotifyOwnerAsync(pendingIncident);
+					});
+				}
+				return reply.code(429).send({
+					error: scrapeCheck.errorCode,
+					message: scrapeCheck.message,
+				});
+			}
+
 			let dbPatients = await getPatientsFromDb(
 				orgId,
 				{
@@ -191,9 +222,14 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 				}
 			}
 
+			const maskPhones = await resolveListPhoneMasking(orgId, principal, tx);
+
 			if (shouldStripMedicalData(req)) {
 				const stripped = stripDiagnosisPayload(pagePatients);
-				const items = stripped.map((patient) => patientSchema.parse(patient));
+				const items = applyDlpPhoneMaskingToListItems(
+					stripped.map((patient) => patientSchema.parse(patient)),
+					maskPhones,
+				);
 				return wantsEnvelope
 					? { ok: true, items, hasMore, nextCursorUpdatedAt, nextCursorId }
 					: items;
@@ -209,7 +245,10 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 				});
 			});
 
-			const items = pagePatients.map((patient) => patientSchema.parse(patient));
+			const items = applyDlpPhoneMaskingToListItems(
+				pagePatients.map((patient) => patientSchema.parse(patient)),
+				maskPhones,
+			);
 			return wantsEnvelope
 				? { ok: true, items, hasMore, nextCursorUpdatedAt, nextCursorId }
 				: items;
@@ -243,6 +282,29 @@ export function registerPatientCrudRoutes(app: FastifyInstance) {
 			const patient = await getPatientByIdFromDb(orgId, patientId, tx);
 			if (!patient) {
 				return sendPatientNotFound(reply);
+			}
+
+			const guardResult = await evaluateForeignPatientAccess({
+				organizationId: orgId,
+				principal,
+				patientId,
+				ipAddress: req.ip ?? null,
+				userAgent: readHeaderString(req.headers, "user-agent"),
+				tx,
+				source: "patient_card",
+			});
+			if (!guardResult.allowed) {
+				if (guardResult.incidentToPersist) {
+					const pendingIncident = guardResult.incidentToPersist;
+					afterRead(async () => {
+						await persistIncidentAndNotifyOwnerAsync(pendingIncident);
+					});
+				}
+				return reply.code(429).send({
+					error: guardResult.errorCode,
+					message: guardResult.message,
+					ownScheduleUnaffected: true,
+				});
 			}
 
 			// 152-ФЗ / 323-ФЗ ст. 13: Аудит доступа к медицинской карте

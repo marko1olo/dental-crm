@@ -568,6 +568,13 @@
       "when": 1787600500000,
       "tag": "0323_v3_b6_warehouse_financial_armor_and_fraud",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1787700500000,
+      "tag": "0324_sec6_anti_exfiltration_dlp_shield",
+      "breakpoints": true
     }
   ]
 }

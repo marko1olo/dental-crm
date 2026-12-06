@@ -13,6 +13,10 @@ import { appointmentWaitlists, organizations, patients, users } from "../db/sche
 import { wsBroker } from "../services/websocketBroker.js";
 import { createCrmLeadFromPublicIntake } from "./publicBooking/bookingModules/publicBookingMutations.js";
 import { normalizePhoneDigits } from "./publicBooking/slotAvailabilityEngine.js";
+import {
+	applyDlpMaskingToPatientPhoneItems,
+	resolveListPhoneMasking,
+} from "../services/sec6/index.js";
 
 function extractWaitlistMetadata(preferredTimeRanges: unknown): {
 	notes: string;
@@ -69,7 +73,7 @@ export async function registerWaitlistRoutes(
 		path: "/api/waitlist",
 		permission: "schedule.read",
 		authOptions,
-		handler: async ({ tx, organizationId: orgId, request, reply }) => {
+		handler: async ({ principal, tx, organizationId: orgId, request, reply }) => {
 			try {
 				const items = await tx
 					.select({
@@ -109,7 +113,7 @@ export async function registerWaitlistRoutes(
 					)
 					.orderBy(desc(appointmentWaitlists.createdAt));
 
-				return items.map((item) => {
+				const mapped = items.map((item) => {
 					const meta = extractWaitlistMetadata(item.preferredTimeRanges);
 					return {
 						id: item.id,
@@ -129,6 +133,8 @@ export async function registerWaitlistRoutes(
 						createdAt: item.createdAt,
 					};
 				});
+				const maskPhones = await resolveListPhoneMasking(orgId, principal, tx);
+				return applyDlpMaskingToPatientPhoneItems(mapped, maskPhones);
 			} catch (error: unknown) {
 				const msg = error instanceof Error ? error.message : String(error);
 				request.log.error({ error: msg }, "Ошибка при получении записей листа ожидания");

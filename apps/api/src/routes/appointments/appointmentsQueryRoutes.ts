@@ -11,6 +11,11 @@ import {
 import { instantOfLocalTime } from "../../services/reports/managerReports/periodBounds.js";
 import { requireScheduleReadContext } from "../scheduleAuthGuard.js";
 import { APPOINTMENT_ID_UUID_PATTERN } from "./appointmentsSchemas.js";
+import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
+import {
+	applyDlpMaskingToPatientPhoneItems,
+	resolveListPhoneMasking,
+} from "../../services/sec6/index.js";
 import type {
 	AppointmentOptionalIdParams,
 	AppointmentQueryParams,
@@ -79,7 +84,11 @@ export async function handleGetAppointments(
 		Querystring: AppointmentQueryParams;
 	}>,
 	reply: FastifyReply,
-	externalCtx?: { organizationId: string; tx: TenantDb },
+	externalCtx?: {
+		organizationId: string;
+		tx: TenantDb;
+		principal?: VerifiedPrincipal | undefined;
+	},
 ) {
 	const context = externalCtx ?? (await requireScheduleReadContext(request, reply));
 	if (reply.sent) return reply;
@@ -188,32 +197,39 @@ export async function handleGetAppointments(
 		? await runQuery(externalCtx.tx)
 		: await withTenantReadCtx(orgId, runQuery);
 
-	const formatted = rows.map((r) => ({
-		id: r.appointment.id,
-		patientId: r.appointment.patientId,
-		patientFullName: r.patientFullName ?? undefined,
-		patientName: r.patientFullName ?? undefined,
-		patientPhone: r.patientPhone ?? undefined,
-		patientBirthDate: r.patientBirthDate ?? undefined,
-		cardNumber: r.cardNumber ?? undefined,
-		chairId: r.appointment.chairId,
-		chairName: r.chairName ?? undefined,
-		doctorId: r.appointment.doctorUserId,
-		doctorUserId: r.appointment.doctorUserId,
-		doctorFullName: r.doctorFullName ?? undefined,
-		doctorName: r.doctorFullName ?? undefined,
-		startsAt: r.appointment.startsAt.toISOString(),
-		endsAt: r.appointment.endsAt.toISOString(),
-		status: r.appointment.status,
-		reason: r.appointment.reason,
-		comment: r.appointment.comment,
-		stageIndex: r.appointment.stageIndex,
-		clinicalStage: r.appointment.clinicalStage,
-		toothNumber: r.appointment.toothNumber,
-		diagnosisMkb10: r.appointment.diagnosisMkb10,
-		treatmentPlanId: r.appointment.treatmentPlanId ?? undefined,
-		stageId: r.appointment.stageId ?? undefined,
-	}));
+	const maskPhones = externalCtx
+		? await resolveListPhoneMasking(orgId, externalCtx.principal ?? null, externalCtx.tx)
+		: await withTenantReadCtx(orgId, (tx) => resolveListPhoneMasking(orgId, null, tx));
+
+	const formatted = applyDlpMaskingToPatientPhoneItems(
+		rows.map((r) => ({
+			id: r.appointment.id,
+			patientId: r.appointment.patientId,
+			patientFullName: r.patientFullName ?? undefined,
+			patientName: r.patientFullName ?? undefined,
+			patientPhone: r.patientPhone ?? undefined,
+			patientBirthDate: r.patientBirthDate ?? undefined,
+			cardNumber: r.cardNumber ?? undefined,
+			chairId: r.appointment.chairId,
+			chairName: r.chairName ?? undefined,
+			doctorId: r.appointment.doctorUserId,
+			doctorUserId: r.appointment.doctorUserId,
+			doctorFullName: r.doctorFullName ?? undefined,
+			doctorName: r.doctorFullName ?? undefined,
+			startsAt: r.appointment.startsAt.toISOString(),
+			endsAt: r.appointment.endsAt.toISOString(),
+			status: r.appointment.status,
+			reason: r.appointment.reason,
+			comment: r.appointment.comment,
+			stageIndex: r.appointment.stageIndex,
+			clinicalStage: r.appointment.clinicalStage,
+			toothNumber: r.appointment.toothNumber,
+			diagnosisMkb10: r.appointment.diagnosisMkb10,
+			treatmentPlanId: r.appointment.treatmentPlanId ?? undefined,
+			stageId: r.appointment.stageId ?? undefined,
+		})),
+		maskPhones,
+	);
 
 	return reply.send({
 		success: true,

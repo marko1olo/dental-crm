@@ -12,13 +12,13 @@ import {
 
 export const OPENAPI_SPEC_META = {
 	"openapi": "3.1.0",
-	"totalOperations": 1433,
-	"uniquePaths": 1214,
+	"totalOperations": 1443,
+	"uniquePaths": 1223,
 	"duplicateCount": 3,
 	"factoryBreakdown": {
-		"tenant_query": 303,
-		"tenant_mutation": 329,
-		"stream_route": 585,
+		"tenant_query": 307,
+		"tenant_mutation": 333,
+		"stream_route": 587,
 		"public_route": 188,
 		"webhook_route": 25,
 		"websocket_upgrade": 3,
@@ -6903,6 +6903,34 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
+		"operationId": "get_api_security_dlp_incidents",
+		"method": "GET",
+		"path": "/api/security/dlp/incidents",
+		"factoryKind": "tenant_query",
+		"permission": "customCheck",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "security",
+		"hasParams": false,
+		"hasQuery": true,
+		"hasBody": false
+	},
+	{
+		"operationId": "get_api_security_dlp_policy",
+		"method": "GET",
+		"path": "/api/security/dlp/policy",
+		"factoryKind": "tenant_query",
+		"permission": "customCheck",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "security",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": false
+	},
+	{
 		"operationId": "get_api_settings_backup_list",
 		"method": "GET",
 		"path": "/api/settings/backup/list",
@@ -7090,6 +7118,20 @@ export const DENTE_API_OPERATIONS = [
 		"path": "/api/settings/v2/audit",
 		"factoryKind": "tenant_query",
 		"permission": "anyOf(settings.read|system.it_admin)",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "settings",
+		"hasParams": false,
+		"hasQuery": true,
+		"hasBody": false
+	},
+	{
+		"operationId": "get_api_settings_v2_config_bundle_export",
+		"method": "GET",
+		"path": "/api/settings/v2/config-bundle/export",
+		"factoryKind": "tenant_query",
+		"permission": "system.it_admin",
 		"idempotency": null,
 		"deprecated": false,
 		"duplicateOf": null,
@@ -9463,6 +9505,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasParams": true,
 		"hasQuery": false,
 		"hasBody": false
+	},
+	{
+		"operationId": "patch_api_security_dlp_incidents_by_incidentIdby",
+		"method": "PATCH",
+		"path": "/api/security/dlp/incidents/{incidentId}",
+		"factoryKind": "tenant_mutation",
+		"permission": "customCheck",
+		"idempotency": "required_header",
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "security",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": true
 	},
 	{
 		"operationId": "patch_api_settings_branding",
@@ -14491,6 +14547,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
+		"operationId": "post_api_patients_by_idby_reveal_phone",
+		"method": "POST",
+		"path": "/api/patients/{id}/reveal-phone",
+		"factoryKind": "stream_route",
+		"permission": "patients.read",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "patients",
+		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": true
+	},
+	{
 		"operationId": "post_api_patients_by_patientIdby_archive",
 		"method": "POST",
 		"path": "/api/patients/{patientId}/archive",
@@ -16773,6 +16843,34 @@ export const DENTE_API_OPERATIONS = [
 		"hasBody": false
 	},
 	{
+		"operationId": "post_api_security_dlp_export_approvals",
+		"method": "POST",
+		"path": "/api/security/dlp/export-approvals",
+		"factoryKind": "tenant_mutation",
+		"permission": "customCheck",
+		"idempotency": "required_header",
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "security",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": true
+	},
+	{
+		"operationId": "post_api_security_dlp_export_approvals_challenge",
+		"method": "POST",
+		"path": "/api/security/dlp/export-approvals/challenge",
+		"factoryKind": "stream_route",
+		"permission": "customCheck",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "security",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": true
+	},
+	{
 		"operationId": "post_api_services_batch_reprice",
 		"method": "POST",
 		"path": "/api/services/batch-reprice",
@@ -16937,6 +17035,34 @@ export const DENTE_API_OPERATIONS = [
 		"duplicateOf": null,
 		"tag": "settings",
 		"hasParams": true,
+		"hasQuery": false,
+		"hasBody": true
+	},
+	{
+		"operationId": "post_api_settings_v2_config_bundle_apply",
+		"method": "POST",
+		"path": "/api/settings/v2/config-bundle/apply",
+		"factoryKind": "tenant_mutation",
+		"permission": "system.it_admin",
+		"idempotency": "required_header",
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "settings",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": true
+	},
+	{
+		"operationId": "post_api_settings_v2_config_bundle_preview_diff",
+		"method": "POST",
+		"path": "/api/settings/v2/config-bundle/preview-diff",
+		"factoryKind": "tenant_query",
+		"permission": "system.it_admin",
+		"idempotency": null,
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "settings",
+		"hasParams": false,
 		"hasQuery": false,
 		"hasBody": true
 	},
@@ -19753,6 +19879,20 @@ export const DENTE_API_OPERATIONS = [
 		"hasParams": true,
 		"hasQuery": false,
 		"hasBody": false
+	},
+	{
+		"operationId": "put_api_security_dlp_policy",
+		"method": "PUT",
+		"path": "/api/security/dlp/policy",
+		"factoryKind": "tenant_mutation",
+		"permission": "customCheck",
+		"idempotency": "required_header",
+		"deprecated": false,
+		"duplicateOf": null,
+		"tag": "security",
+		"hasParams": false,
+		"hasQuery": false,
+		"hasBody": true
 	},
 	{
 		"operationId": "put_api_settings_catalog_by_serviceIdby",

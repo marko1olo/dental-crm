@@ -9,6 +9,7 @@
  *    аппаратно маскируются по 152-ФЗ.
  */
 
+import crypto from "node:crypto";
 import { Readable } from "node:stream";
 import { rublesToKopecks } from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
@@ -31,6 +32,12 @@ import {
 	sanitizeClinicalString,
 	stripDiagnosisPayload,
 } from "../security/medicalSecrecyWarden.js";
+import {
+	authorizeAndConsumeBulkExport,
+	buildExportPdfWatermarkText,
+	finalizeExportApprovalStats,
+	renderWatermarkedPatientsPdfExport,
+} from "../services/sec6/index.js";
 
 const EXPORT_BATCH_SIZE = 500;
 
@@ -101,85 +108,170 @@ export async function registerExportRoutes(app: FastifyInstance) {
 				return false;
 			},
 		},
-		handler: async ({ organizationId, query, runReadTx, request, reply }) => {
+		handler: async ({ principal, organizationId, query, runReadTx, runWriteTx, request, reply }) => {
 			if (!organizationId) {
 				return reply.code(401).send({ error: "Unauthorized", message: "Контекст клиники не определён." });
 			}
 			const orgId = organizationId;
 			try {
 				const format = (query?.format || "json").toLowerCase();
-				if (format === "csv") {
-					reply.header("Content-Type", "text/csv; charset=utf-8");
-					reply.header(
-						"Content-Disposition",
-						`attachment; filename="patients-export-${orgId}.csv"`,
-					);
+				const exportScope =
+					format === "pdf"
+						? "patients_pdf"
+						: format === "xlsx"
+							? "patients_xlsx"
+							: "patients_csv";
 
-					const csvStream = Readable.from(
-						(async function* () {
-							yield "\uFEFFid,fullName,phone,birthDate,status,notes,balanceRub\n";
-							let cursor: { createdAt: string; id: string } | undefined;
-							let isFirstRow = true;
+				if (principal) {
+					const armor = await authorizeAndConsumeBulkExport({
+						organizationId: orgId,
+						principal,
+						exportScope,
+						approvalHeaderValue: request.headers["x-dlp-export-approval"],
+						ipAddress: request.ip ?? null,
+						userAgent:
+							typeof request.headers["user-agent"] === "string"
+								? request.headers["user-agent"]
+								: null,
+						runReadTx,
+						runWriteTx,
+					});
+					if (!armor.allowed) {
+						return reply.code(armor.statusCode).send({
+							error: armor.error,
+							message: armor.message,
+						});
+					}
 
-							while (true) {
-								const batch = await runReadTx((tx) =>
-									getPatientsFromDb(
-										orgId,
-										{
-											limit: EXPORT_BATCH_SIZE,
-											cursor,
-										},
-										tx,
-									),
-								);
-								if (batch.length === 0) break;
+					if (format === "pdf") {
+						const dbPatients = await runReadTx((tx) => getPatientsFromDb(orgId, {}, tx));
+						const sanitizedPatients = stripDiagnosisPayload(dbPatients, { strict: true });
+						const watermarkText = buildExportPdfWatermarkText({
+							actorFullName: armor.actorFullName,
+							timezone: armor.timezone,
+							ipAddress: request.ip ?? null,
+						});
+						const rendered = await renderWatermarkedPatientsPdfExport({
+							watermarkText,
+							watermarkEnabled: armor.watermarkPdfExports,
+							rows: sanitizedPatients.map((p) => ({
+								id: p.id,
+								fullName: p.fullName,
+								phone: p.phone,
+								birthDate: p.birthDate,
+								status: p.status,
+								balanceRub: p.balanceRub ?? 0,
+							})),
+							skipHeadlessBrowser: true,
+						});
+						if (armor.approvalId) {
+							await finalizeExportApprovalStats({
+								organizationId: orgId,
+								approvalId: armor.approvalId,
+								rowsExported: sanitizedPatients.length,
+								exportSha256: rendered.sha256,
+								actorUserId: principal.userId,
+								runWriteTx,
+							});
+						}
+						reply.header("Content-Type", "application/pdf");
+						reply.header(
+							"Content-Disposition",
+							`attachment; filename="patients-export-${orgId}.pdf"`,
+						);
+						reply.header("X-Dlp-Export-Sha256", rendered.sha256);
+						return reply.code(200).send(rendered.pdf);
+					}
 
-								const sanitizedPatients = stripDiagnosisPayload(batch, {
-									strict: true,
-								});
-								const lines: string[] = [];
-								for (const p of sanitizedPatients) {
-									const notesSanitized = p.notes
-										? sanitizeClinicalString(p.notes, { strict: true })
-										: "";
-									const line = [
-										escapeCsvField(p.id),
-										escapeCsvField(p.fullName),
-										escapeCsvField(p.phone),
-										escapeCsvField(p.birthDate),
-										escapeCsvField(p.status),
-										escapeCsvField(notesSanitized),
-										escapeCsvField(p.balanceRub ?? 0),
-									].join(",");
-									lines.push(isFirstRow ? line : `\n${line}`);
-									isFirstRow = false;
+					const approvalId = armor.approvalId;
+					const actorUserId = principal.userId;
+
+					if (format === "csv") {
+						reply.header("Content-Type", "text/csv; charset=utf-8");
+						reply.header(
+							"Content-Disposition",
+							`attachment; filename="patients-export-${orgId}.csv"`,
+						);
+
+						const csvStream = Readable.from(
+							(async function* () {
+								const headerLine = "\uFEFFid,fullName,phone,birthDate,status,notes,balanceRub\n";
+								const hash = crypto.createHash("sha256").update(headerLine);
+								let rowsExported = 0;
+								yield headerLine;
+								let cursor: { createdAt: string; id: string } | undefined;
+								let isFirstRow = true;
+
+								while (true) {
+									const batch = await runReadTx((tx) =>
+										getPatientsFromDb(
+											orgId,
+											{
+												limit: EXPORT_BATCH_SIZE,
+												cursor,
+											},
+											tx,
+										),
+									);
+									if (batch.length === 0) break;
+
+									const sanitizedPatients = stripDiagnosisPayload(batch, {
+										strict: true,
+									});
+									const lines: string[] = [];
+									for (const p of sanitizedPatients) {
+										const notesSanitized = p.notes
+											? sanitizeClinicalString(p.notes, { strict: true })
+											: "";
+										const line = [
+											escapeCsvField(p.id),
+											escapeCsvField(p.fullName),
+											escapeCsvField(p.phone),
+											escapeCsvField(p.birthDate),
+											escapeCsvField(p.status),
+											escapeCsvField(notesSanitized),
+											escapeCsvField(p.balanceRub ?? 0),
+										].join(",");
+										lines.push(isFirstRow ? line : `\n${line}`);
+										isFirstRow = false;
+										rowsExported += 1;
+									}
+									if (lines.length > 0) {
+										const chunk = lines.join("");
+										hash.update(chunk);
+										yield chunk;
+									}
+
+									if (batch.length < EXPORT_BATCH_SIZE) break;
+									const lastPatient = batch[batch.length - 1];
+									if (!lastPatient) break;
+									cursor = {
+										createdAt: lastPatient.createdAt,
+										id: lastPatient.id,
+									};
 								}
-								if (lines.length > 0) {
-									yield lines.join("");
+
+								if (approvalId) {
+									await finalizeExportApprovalStats({
+										organizationId: orgId,
+										approvalId,
+										rowsExported,
+										exportSha256: hash.digest("hex"),
+										actorUserId,
+										runWriteTx,
+									});
 								}
+							})(),
+						);
 
-								if (batch.length < EXPORT_BATCH_SIZE) break;
-								const lastPatient = batch[batch.length - 1];
-								if (!lastPatient) break;
-								cursor = {
-									createdAt: lastPatient.createdAt,
-									id: lastPatient.id,
-								};
-							}
-						})(),
+						return reply.send(csvStream);
+					}
+
+					const dbPatients = await runReadTx((tx) =>
+						getPatientsFromDb(orgId, {}, tx),
 					);
-
-					return reply.send(csvStream);
-				}
-
-				const dbPatients = await runReadTx((tx) =>
-					getPatientsFromDb(orgId, {}, tx),
-				);
-				const sanitizedPatients = stripDiagnosisPayload(dbPatients, { strict: true });
-
-				return reply.code(200).send({
-					success: true,
-					data: sanitizedPatients.map((p) => ({
+					const sanitizedPatients = stripDiagnosisPayload(dbPatients, { strict: true });
+					const data = sanitizedPatients.map((p) => ({
 						id: p.id,
 						fullName: p.fullName,
 						phone: p.phone,
@@ -188,7 +280,31 @@ export async function registerExportRoutes(app: FastifyInstance) {
 						notes: p.notes ? sanitizeClinicalString(p.notes, { strict: true }) : null,
 						balanceRub: p.balanceRub ?? 0,
 						balanceKopecks: rublesToKopecks(p.balanceRub ?? 0),
-					})),
+					}));
+					if (approvalId) {
+						const payloadSha = crypto
+							.createHash("sha256")
+							.update(JSON.stringify(data))
+							.digest("hex");
+						await finalizeExportApprovalStats({
+							organizationId: orgId,
+							approvalId,
+							rowsExported: data.length,
+							exportSha256: payloadSha,
+							actorUserId,
+							runWriteTx,
+						});
+					}
+
+					return reply.code(200).send({
+						success: true,
+						data,
+					});
+				}
+
+				return reply.code(401).send({
+					error: "Unauthorized",
+					message: "Контекст авторизации не определён.",
 				});
 			} catch (err) {
 				request.log.error({ err }, "[Export] Error exporting patients");

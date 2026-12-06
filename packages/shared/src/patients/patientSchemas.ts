@@ -252,6 +252,8 @@ export const patientSchema = z.object({
 	birthDate: z.string().nullable(),
 	gender: z.enum(["male", "female", "other"]).nullable().optional().default(null),
 	phone: z.string().nullable(),
+	phoneMasked: z.string().nullable().optional(),
+	phoneRevealed: z.boolean().optional(),
 	email: z.string().email().nullable(),
 	notes: z.string().nullable(),
 	weightKg: z.number().positive().max(500).nullable().optional(),
