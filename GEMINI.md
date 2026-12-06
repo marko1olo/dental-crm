@@ -36,7 +36,7 @@
 26. **8an/BRANCH-BAN:** Только `main` (`git checkout -b` бан). Пофайловый `git add <file>`, Conventional Commits и синхронный push в `origin`/`gitlab`.
 27. **8ar/8as (Wheeler 2.5D 120 FPS):** `100x218`, ширины `48/54/60/68px`, поверхности MODBL, молочный прикус `51–85`, стабильная мемоизация, уникальный префикс `const archUid = useId().replace(/:/g, "")` (`idPrefix`) во всех SVG `#id`/`url(#...)` (`11–18`/`21–28`), батчи массивом `targetTeeth`.
 28. **8au (Артефакты и пруфы):** Временное в `scratch/`, визуальные пруфы — в `docs/proofs/<domain>/`.
-29. **8av (ТЗ субагентам):** Промпт воркеру `>=5` плотных абзацев + чтение `C:/Users/Admin/Downloads/PROMT_DOLBEZHKI_COMPACT.txt` (`1..EOF`).
+29. **8av (Промпт долбёжки, L1 и ТЗ):** На старте смены L1 и каждом спавне (`>=5` плотных абзацев ТЗ) — читать целиком `C:/Users/Admin/Downloads/PROMT_DOLBEZHKI_COMPACT.txt` (`ByteOffset: 46080` до `EOF`; полный: `PROMT_DOLBEZHKI.txt`).
 30. **8aw (Симметрия ПК/Мобайл и Фокус):** ПК `1440x900` и `390x844` равноправны (для UI — 4-State Proof; для бэкенд-волн — BACKEND FOCUS OVERRIDE).
 31. **8ax (Memento):** Старт/продолжение: `git status` + `git diff --stat` -> сверка плана -> полное `read_file`.
 32. **8ay (Заземление):** Полное чтение Конституции и профильного стандарта строго до первой правки кода.
