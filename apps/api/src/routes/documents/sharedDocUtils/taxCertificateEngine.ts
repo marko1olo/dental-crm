@@ -271,6 +271,9 @@ export type Knd1151156XmlContext = {
 	clinicProfile: ClinicProfile;
 	payments: Payment[];
 	taxOfficeCode: string | null;
+	encoding?: "UTF-8" | "windows-1251" | undefined;
+	certificateKind?: "1" | "2" | "3" | undefined;
+	correctionNumber?: number | undefined;
 };
 
 export type Knd1151156XmlResult =
@@ -361,12 +364,13 @@ function cleanString(str?: string | null): string | undefined {
 }
 
 function compactDocumentNumber(doc: GeneratedDocument): string {
-	const docRecord = doc as Record<string, unknown>;
+	const rawNum = Reflect.get(doc, "number");
+	const rawDocNum = Reflect.get(doc, "documentNumber");
 	const candidate =
-		typeof docRecord.number === "string"
-			? docRecord.number
-			: typeof docRecord.documentNumber === "string"
-				? docRecord.documentNumber
+		typeof rawNum === "string"
+			? rawNum
+			: typeof rawDocNum === "string"
+				? rawDocNum
 				: doc.id;
 	const raw = cleanDigits(candidate);
 	return raw.length > 0 ? raw : "1";
@@ -747,19 +751,28 @@ export function buildKnd1151156Xml(
 
 	const firstPaymentAny = firstPayment as ExtendedTaxPayment | undefined;
 
+	const certificateKind = context.certificateKind ?? "1";
+	const correctionNumber =
+		context.correctionNumber ?? (certificateKind === "1" ? 0 : 1);
+	const encoding = context.encoding ?? "UTF-8";
+
 	const payload: FnsTaxPayload = {
 		documentNumber: compactDocumentNumber(document),
 		documentDate: document.issuedAt,
 		taxYear: document.taxYear,
 		taxInspectionCode: cleanTaxOffice,
-		certificateKind: "1",
-		correctionNumber: 0,
+		certificateKind,
+		correctionNumber,
 		clinic: {
 			inn: clinicInn,
 			kpp: clinicKpp,
 			ogrn: clinicOgrn || "",
 			name: clinicLegalName,
 			isIndividualEntrepreneur: clinicInn.length === 12,
+			ipFullName:
+				clinicInn.length === 12
+					? parseFio(clinicDirector || clinicLegalName)
+					: undefined,
 			directorName: clinicDirector,
 			directorSnils: cleanString(clinicProfileAny.signatorySnils),
 			license: clinicLicenseNumber
@@ -800,7 +813,9 @@ export function buildKnd1151156Xml(
 		.filter((issue) => issue.severity === "warning")
 		.map((issue) => `[Предупреждение ФНС]: ${issue.field} — ${issue.message}`);
 
-	const xmlResult = sharedBuildFnsKnd1151156Xml(payload);
+	const xmlResult = sharedBuildFnsKnd1151156Xml(payload, undefined, {
+		encoding,
+	});
 	const structureValidation = validateFnsNdflXmlStructure(xmlResult.xmlContent);
 
 	if (!structureValidation.isValid) {

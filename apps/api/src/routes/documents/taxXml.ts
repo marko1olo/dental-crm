@@ -1,4 +1,8 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import {
+	encodeFnsXmlWindows1251,
+	findUnencodableWindows1251Chars,
+} from "@dental/shared";
 import { z } from "zod";
 import { defineStreamRoute, type TenantTxRunner } from "../../core/routeFactories.js";
 import { getPaymentsByPatientIdInDb } from "../../db/billingQuery.js";
@@ -33,11 +37,25 @@ import {
 	taxXmlSourceSnapshotSha256,
 } from "./shared.js";
 
+const documentIdParamsSchema = z
+	.object({
+		id: z.string().uuid(),
+	})
+	.strict();
+
+const taxXmlQuerySchema = z
+	.object({
+		encoding: z.enum(["windows-1251", "utf-8"]).default("windows-1251"),
+	})
+	.strict();
+
 export async function register(app: FastifyInstance) {
 	defineStreamRoute(app, {
 		method: "GET",
 		path: "/api/documents/:id/tax-xml",
 		permission: { anyOf: ["clinical.read", "finance.read"] },
+		paramsSchema: documentIdParamsSchema,
+		querySchema: taxXmlQuerySchema,
 		authOptions: {
 			allowClinicTokenWithoutStaff: true,
 			allowAdminSecretBypass: true,
@@ -46,12 +64,6 @@ export async function register(app: FastifyInstance) {
 			handleGetTaxXml(organizationId, runReadTx, request, reply),
 	});
 }
-
-const documentIdParamsSchema = z
-	.object({
-		id: z.string().uuid(),
-	})
-	.strict();
 
 async function handleGetTaxXml(
 	orgId: string,
@@ -261,15 +273,62 @@ async function handleGetTaxXml(
 	if (prep.kind === "error") {
 		return reply.code(prep.status).send(prep.body);
 	}
-	if (prep.kind === "snapshot") {
-		const xmlFilename = `${prep.taxXmlSnapshot.fileName}.xml`;
+	const parsedQuery = taxXmlQuerySchema.safeParse(request.query ?? {});
+	if (!parsedQuery.success) {
+		return reply
+			.code(400)
+			.send(apiError("Некорректный параметр encoding (ожидается windows-1251 или utf-8)"));
+	}
+	const requestedEncoding = parsedQuery.data.encoding;
+
+	const sendEncodedTaxXml = (
+		fileName: string,
+		rawXml: string,
+	) => {
+		const xmlFilename = `${fileName}.xml`;
+		const normalizedXml =
+			requestedEncoding === "windows-1251"
+				? rawXml.replace(
+						/encoding=["']UTF-8["']/i,
+						'encoding="windows-1251"',
+					)
+				: rawXml.replace(
+						/encoding=["']windows-1251["']/i,
+						'encoding="UTF-8"',
+					);
+
+		if (requestedEncoding === "windows-1251") {
+			const unencodable = findUnencodableWindows1251Chars(normalizedXml);
+			if (unencodable.length > 0) {
+				return reply.code(409).send(
+					apiError(
+						`XML ФНС содержит символы, не представимые в Windows-1251: ${unencodable.join(", ")}`,
+					),
+				);
+			}
+			return reply
+				.header(
+					"Content-Disposition",
+					buildPdfContentDispositionHeader(xmlFilename, xmlFilename),
+				)
+				.type("application/xml; charset=windows-1251")
+				.send(Buffer.from(encodeFnsXmlWindows1251(normalizedXml)));
+		}
+
 		return reply
 			.header(
 				"Content-Disposition",
 				buildPdfContentDispositionHeader(xmlFilename, xmlFilename),
 			)
 			.type("application/xml; charset=utf-8")
-			.send(prep.taxXmlSnapshot.xml);
+			.send(normalizedXml);
+	};
+
+	if (prep.kind === "snapshot") {
+		return sendEncodedTaxXml(
+			prep.taxXmlSnapshot.fileName,
+			prep.taxXmlSnapshot.xml,
+		);
 	}
 
 	const taxOfficeCode = configuredTaxOfficeCode();
@@ -277,17 +336,11 @@ async function handleGetTaxXml(
 		clinicProfile: prep.xmlClinicProfile,
 		payments: prep.xmlPayments,
 		taxOfficeCode,
+		encoding: requestedEncoding === "windows-1251" ? "windows-1251" : "UTF-8",
 	});
 	if (!result.ok) {
 		return reply.code(result.statusCode).send(apiError(result.error));
 	}
 
-	const xmlFilename = `${result.fileName}.xml`;
-	return reply
-		.header(
-			"Content-Disposition",
-			buildPdfContentDispositionHeader(xmlFilename, xmlFilename),
-		)
-		.type("application/xml; charset=utf-8")
-		.send(result.xml);
+	return sendEncodedTaxXml(result.fileName, result.xml);
 }

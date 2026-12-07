@@ -43,10 +43,10 @@ export const FNS_XSD_VERSION_501 = FNS_FORMAT_VERSION_501; // 5.01
 export const FNS_NOTICE_NUMBER_MAX_LENGTH = 12;
 
 /**
- * Лимиты социального налогового вычета по ст. 219 НК РФ:
+ * Лимиты социального налогового вычета по ст. 219 НК РФ и прогрессивная шкала НДФЛ (176-ФЗ, ст. 224 НК РФ):
  * - С 01.01.2024: 150 000 ₽ / 15 000 000 копеек (Федеральный закон от 28.04.2023 № 159-ФЗ)
  * - До 01.01.2024: 120 000 ₽ / 12 000 000 копеек
- * - Ставка НДФЛ: 13% (базовая), 15% (доходы свыше 5 млн ₽ / ст. 224 НК РФ)
+ * - С 01.01.2025 (176-ФЗ): 5-ступенчатая шкала НДФЛ 13% / 15% / 18% / 20% / 22%
  */
 export const NDFL_LIMITS = {
 	CODE_1_MAX_EXPENSE_FROM_2024: 150000,
@@ -55,7 +55,156 @@ export const NDFL_LIMITS = {
 	CODE_1_MAX_EXPENSE_LEGACY_KOPECKS: 12000000,
 	TAX_RATE: 0.13,
 	HIGH_INCOME_TAX_RATE: 0.15,
+	PROGRESSIVE_TAX_RATES_PERCENT: [13, 15, 18, 20, 22] as const,
 } as const;
+
+export interface NdflProgressiveTier {
+	readonly minIncomeKopecks: bigint;
+	readonly maxIncomeKopecks: bigint | null;
+	readonly ratePercent: 13 | 15 | 18 | 20 | 22;
+	readonly labelRu: string;
+}
+
+/** 5-ступенчатая шкала НДФЛ с 2025 г. (Федеральный закон от 12.07.2024 № 176-ФЗ, ст. 224 НК РФ) */
+export const FNS_NDFL_PROGRESSIVE_TIERS_2025: readonly NdflProgressiveTier[] = [
+	{
+		minIncomeKopecks: 0n,
+		maxIncomeKopecks: 240_000_000n, // 2.4 млн ₽
+		ratePercent: 13,
+		labelRu: "13% (до 2,4 млн ₽/год)",
+	},
+	{
+		minIncomeKopecks: 240_000_000n,
+		maxIncomeKopecks: 500_000_000n, // 5 млн ₽
+		ratePercent: 15,
+		labelRu: "15% (свыше 2,4 до 5 млн ₽/год)",
+	},
+	{
+		minIncomeKopecks: 500_000_000n,
+		maxIncomeKopecks: 2_000_000_000n, // 20 млн ₽
+		ratePercent: 18,
+		labelRu: "18% (свыше 5 до 20 млн ₽/год)",
+	},
+	{
+		minIncomeKopecks: 2_000_000_000n,
+		maxIncomeKopecks: 5_000_000_000n, // 50 млн ₽
+		ratePercent: 20,
+		labelRu: "20% (свыше 20 до 50 млн ₽/год)",
+	},
+	{
+		minIncomeKopecks: 5_000_000_000n,
+		maxIncomeKopecks: null, // свыше 50 млн ₽
+		ratePercent: 22,
+		labelRu: "22% (свыше 50 млн ₽/год)",
+	},
+] as const;
+
+export type NdflRatePercent = 13 | 15 | 18 | 20 | 22;
+
+export function resolveNdflRatePercentForIncomeKopecks(
+	annualIncomeKopecks: bigint | number,
+	taxYear: number,
+): NdflRatePercent {
+	const income =
+		typeof annualIncomeKopecks === "bigint"
+			? annualIncomeKopecks
+			: BigInt(Math.max(0, Math.round(annualIncomeKopecks)));
+	if (taxYear < 2025) {
+		return income > 500_000_000n ? 15 : 13;
+	}
+	for (let i = FNS_NDFL_PROGRESSIVE_TIERS_2025.length - 1; i >= 0; i--) {
+		const tier = FNS_NDFL_PROGRESSIVE_TIERS_2025[i];
+		if (tier && income > tier.minIncomeKopecks) {
+			return tier.ratePercent;
+		}
+	}
+	return 13;
+}
+
+export interface NdflRefundEstimateByRate {
+	readonly ratePercent: NdflRatePercent;
+	readonly refundCode1Kopecks: number;
+	readonly refundCode2Kopecks: number;
+	readonly totalRefundKopecks: number;
+}
+
+export interface NdflRefundCalculationResult {
+	readonly taxYear: number;
+	readonly code1LimitKopecks: number;
+	readonly code1EligibleKopecks: number;
+	readonly code2EligibleKopecks: number;
+	readonly appliedRatePercent: NdflRatePercent;
+	readonly refundCode1Kopecks: number;
+	readonly refundCode2Kopecks: number;
+	readonly totalRefundKopecks: number;
+	readonly byRate: readonly NdflRefundEstimateByRate[];
+}
+
+/**
+ * Точный целочисленный расчёт суммы возврата НДФЛ в копейках (BIGINT) по 5-ступенчатой шкале 176-ФЗ.
+ */
+export function calculateNdflRefundEstimateKopecks(input: {
+	code1Kopecks: number | bigint;
+	code2Kopecks: number | bigint;
+	taxYear: number;
+	taxpayerAnnualIncomeKopecks?: number | bigint | null | undefined;
+	explicitRatePercent?: NdflRatePercent | null | undefined;
+}): NdflRefundCalculationResult {
+	const code1 =
+		typeof input.code1Kopecks === "bigint"
+			? input.code1Kopecks
+			: BigInt(Math.max(0, Math.round(input.code1Kopecks)));
+	const code2 =
+		typeof input.code2Kopecks === "bigint"
+			? input.code2Kopecks
+			: BigInt(Math.max(0, Math.round(input.code2Kopecks)));
+
+	const limitKopecks =
+		input.taxYear >= 2024
+			? BigInt(NDFL_LIMITS.CODE_1_MAX_EXPENSE_FROM_2024_KOPECKS)
+			: BigInt(NDFL_LIMITS.CODE_1_MAX_EXPENSE_LEGACY_KOPECKS);
+	const code1Eligible = code1 > limitKopecks ? limitKopecks : code1;
+
+	const calcForRate = (rate: NdflRatePercent): NdflRefundEstimateByRate => {
+		const r = BigInt(rate);
+		const r1 = (code1Eligible * r + 50n) / 100n;
+		const r2 = (code2 * r + 50n) / 100n;
+		return {
+			ratePercent: rate,
+			refundCode1Kopecks: Number(r1),
+			refundCode2Kopecks: Number(r2),
+			totalRefundKopecks: Number(r1 + r2),
+		};
+	};
+
+	const availableRates: readonly NdflRatePercent[] =
+		input.taxYear >= 2025 ? [13, 15, 18, 20, 22] : [13, 15];
+	const byRate = availableRates.map(calcForRate);
+
+	const appliedRate: NdflRatePercent =
+		input.explicitRatePercent ??
+		(input.taxpayerAnnualIncomeKopecks != null
+			? resolveNdflRatePercentForIncomeKopecks(
+					input.taxpayerAnnualIncomeKopecks,
+					input.taxYear,
+				)
+			: 13);
+
+	const applied =
+		byRate.find((b) => b.ratePercent === appliedRate) ?? calcForRate(appliedRate);
+
+	return {
+		taxYear: input.taxYear,
+		code1LimitKopecks: Number(limitKopecks),
+		code1EligibleKopecks: Number(code1Eligible),
+		code2EligibleKopecks: Number(code2),
+		appliedRatePercent: appliedRate,
+		refundCode1Kopecks: applied.refundCode1Kopecks,
+		refundCode2Kopecks: applied.refundCode2Kopecks,
+		totalRefundKopecks: applied.totalRefundKopecks,
+		byRate,
+	};
+}
 
 /** Поддерживаемые налоговые периоды */
 export const SUPPORTED_TAX_YEARS = [2024, 2025, 2026, 2027] as const;

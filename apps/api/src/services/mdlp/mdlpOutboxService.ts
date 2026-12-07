@@ -1,9 +1,10 @@
 import {
-	generateMdlpSchema10560Payload,
+	generateMdlpCanonicalSchemaPayload,
 	generateUuidV7,
 	kopecksToRubles,
 	type MdlpDisposalItem,
 	resolveValidIanaTimeZone,
+	rublesToKopecks,
 	todayDateKeyInTimeZone,
 } from "@dental/shared";
 import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
@@ -48,9 +49,19 @@ export type MdlpOutboxRecord = {
 	entityType: string;
 	entityId: string | null;
 	documentType: string;
+	mdlpSchemaCode: string;
+	registrarDeviceId: string | null;
+	offlineHoldReason: string | null;
 	idempotencyKey: string;
 	payload: Record<string, unknown>;
-	status: "pending" | "in_flight" | "completed" | "failed" | "dlq";
+	status:
+		| "pending"
+		| "queued_offline_pending_gateway"
+		| "blocked_awaiting_701_acceptance"
+		| "in_flight"
+		| "completed"
+		| "failed"
+		| "dlq";
 	attempts: number;
 	maxAttempts: number;
 	nextRetryAt: Date;
@@ -225,18 +236,31 @@ export class MdlpOutboxService {
 		const docNum = `VI-${visitId.slice(0, 8).toUpperCase()}`;
 		const docDate = todayDateKeyInTimeZone(resolvedClinicTz, now);
 
-		// Генерируем официальную структуру документа Схемы 10560
-		const schemaDoc = generateMdlpSchema10560Payload({
+		// Генерируем официальную структуру документа Схемы 10531 (штатный вывод из оборота для медпомощи)
+		const schemaDoc = generateMdlpCanonicalSchemaPayload({
+			schemaCode: "10531",
 			subjectId: organizationId,
 			operationDate: now.toISOString(),
 			docNum,
 			docDate,
-			withdrawalType: 13,
+			withdrawalType: 1,
+			withdrawalReasonCode: "medical_care",
 			patientId: patientId ?? null,
 			visitId,
 			doctorId: doctorId ?? null,
-			items: itemsForDisposal,
-			notes: "Оказание стоматологической помощи (Схема 10560 / Вывод из оборота)",
+			items: itemsForDisposal.map((item) => ({
+				sgtin: item.sgtin,
+				gtin: item.gtin,
+				serialNumber: item.serialNumber,
+				costKopecks:
+					item.costRub != null ? rublesToKopecks(item.costRub) : null,
+				series: item.series ?? null,
+				lot: item.lot ?? null,
+				expirationDate: item.expirationDate ?? null,
+				tradeName: item.tradeName ?? null,
+				inn: item.inn ?? null,
+			})),
+			notes: "Оказание стоматологической помощи (Схема 10531 / Вывод из оборота)",
 		});
 
 		const idempotencyKey = clientMutationId
@@ -250,7 +274,8 @@ export class MdlpOutboxService {
 			doctorId,
 			docNum,
 			docDate,
-			withdrawalType: 13,
+			withdrawalType: 1,
+			schemaCode: "10531",
 			items: itemsForDisposal,
 			schemaDoc,
 		};
@@ -262,7 +287,8 @@ export class MdlpOutboxService {
 				organizationId,
 				entityType: "visit",
 				entityId: visitId,
-				documentType: "10560",
+				documentType: "10531",
+				mdlpSchemaCode: "10531",
 				idempotencyKey,
 				payload,
 				status: "pending",
@@ -306,6 +332,9 @@ export class MdlpOutboxService {
 					entity_type as "entityType",
 					entity_id as "entityId",
 					document_type as "documentType",
+					mdlp_schema_code as "mdlpSchemaCode",
+					registrar_device_id as "registrarDeviceId",
+					offline_hold_reason as "offlineHoldReason",
 					idempotency_key as "idempotencyKey",
 					payload,
 					status,
@@ -415,6 +444,48 @@ export class MdlpOutboxService {
 				{ mode: "read_write", shouldStop: () => updated },
 			);
 		}
+	}
+
+	/**
+	 * Переводит задачу в честный статус ожидания шлюза/РВ без фейкового завершения.
+	 */
+	public async markOfflineHold(
+		id: string,
+		holdReason: string,
+		organizationId?: string | undefined,
+	): Promise<void> {
+		const now = new Date();
+		const runUpdateForOrg = async (tx: DbExecutor, scopeOrgId: string) =>
+			tx
+				.update(mdlpOutboxTable)
+				.set({
+					status: "queued_offline_pending_gateway",
+					offlineHoldReason: holdReason,
+					lockedAt: null,
+					lockedBy: null,
+					updatedAt: now,
+				})
+				.where(
+					and(
+						eq(mdlpOutboxTable.id, id),
+						eq(mdlpOutboxTable.organizationId, scopeOrgId),
+					),
+				)
+				.returning({ id: mdlpOutboxTable.id });
+
+		if (organizationId) {
+			await withTenantWriteCtx(organizationId, (tx) => runUpdateForOrg(tx, organizationId));
+			return;
+		}
+		let updated = false;
+		await forEachActiveOrganization(
+			async (orgId, tx) => {
+				if (updated) return;
+				const rows = await runUpdateForOrg(tx, orgId);
+				if (rows.length > 0) updated = true;
+			},
+			{ mode: "read_write", shouldStop: () => updated },
+		);
 	}
 
 	/**

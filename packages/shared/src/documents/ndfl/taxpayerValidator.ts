@@ -404,12 +404,14 @@ export function preflightValidatePayload(payload: FnsTaxPayload): FnsPreflightIs
 		}
 	}
 
-	// 4. Проверка расходов и чеков
+	// 4. Проверка расходов и чеков (для аннулирующей справки НомКорр=999 / ПризнСпр=3 допускается 0.00 ₽)
+	const isCancellationCert =
+		payload.certificateKind === "3" || payload.correctionNumber === 999;
 	const hasCode1 = (payload.expenses?.code1AmountKopecks ?? 0) > 0 || (payload.expenses?.code1AmountRub ?? 0) > 0;
 	const hasCode2 = (payload.expenses?.code2AmountKopecks ?? 0) > 0 || (payload.expenses?.code2AmountRub ?? 0) > 0;
 	const hasReceipts = payload.receipts && payload.receipts.length > 0;
 
-	if (!hasCode1 && !hasCode2 && !hasReceipts) {
+	if (!isCancellationCert && !hasCode1 && !hasCode2 && !hasReceipts) {
 		issues.push({
 			field: "receipts",
 			message: "Добавьте хотя бы один оплаченный фискальный чек или сумму расходов за налоговый год",

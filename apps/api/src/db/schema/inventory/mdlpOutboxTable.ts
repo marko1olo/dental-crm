@@ -10,6 +10,7 @@ import {
 	varchar,
 } from "drizzle-orm/pg-core";
 import { organizations } from "../auth.js";
+import { clinicHardwareDevices } from "../hardware.js";
 
 export const mdlpOutboxStatusEnum = [
 	"pending",
@@ -17,6 +18,8 @@ export const mdlpOutboxStatusEnum = [
 	"completed",
 	"failed",
 	"dlq",
+	"queued_offline_pending_gateway",
+	"blocked_awaiting_701_acceptance",
 ] as const;
 
 export type MdlpOutboxStatus = (typeof mdlpOutboxStatusEnum)[number];
@@ -35,7 +38,13 @@ export const mdlpOutboxTable = pgTable(
 			.references(() => organizations.id),
 		entityType: text("entity_type").notNull().default("visit"),
 		entityId: uuid("entity_id"),
-		documentType: text("document_type").notNull().default("10560"),
+		documentType: text("document_type").notNull().default("10531"),
+		mdlpSchemaCode: text("mdlp_schema_code").notNull().default("10531"),
+		registrarDeviceId: uuid("registrar_device_id").references(
+			() => clinicHardwareDevices.id,
+			{ onDelete: "set null" },
+		),
+		offlineHoldReason: text("offline_hold_reason"),
 		idempotencyKey: varchar("idempotency_key", { length: 128 }).notNull().unique(),
 		payload: jsonb("payload").notNull(),
 		status: text("status", { enum: mdlpOutboxStatusEnum })

@@ -14,6 +14,8 @@ import { outboundCircuitBreakerRegistry } from "../../lib/outboundCircuitBreaker
 export interface MdlpTransportResult {
 	crptOperationId: string;
 	responsePayload?: Record<string, unknown> | undefined;
+	heldOffline?: boolean | undefined;
+	holdReason?: string | undefined;
 }
 
 export type MdlpTransportFn = (
@@ -41,6 +43,7 @@ export interface MdlpOutboxDaemonOptions {
 export interface MdlpOutboxDaemonDigest {
 	processedCount: number;
 	completedCount: number;
+	offlineHeldCount?: number | undefined;
 	failedCount: number;
 	dlqCount: number;
 	errors: string[];
@@ -87,7 +90,7 @@ async function resolveCrptSignatureBase64(
 			return "";
 		}
 		throw new Error(
-			"Отправка Схемы 10560 в ЦРПТ отклонена: отсутствует подпись УКЭП и отпечаток сертификата (MDLP_CERT_THUMBPRINT / thumbprint).",
+			`Отправка Схемы ${record.mdlpSchemaCode || record.documentType || "10531"} в ЦРПТ отклонена: отсутствует подпись УКЭП и отпечаток сертификата (MDLP_CERT_THUMBPRINT / thumbprint).`,
 		);
 	}
 
@@ -112,7 +115,9 @@ async function resolveCrptSignatureBase64(
 
 	const signatureBase64 = signResult.signatureBase64.trim();
 	if (!signatureBase64) {
-		throw new Error("КриптоПро CSP вернул пустую отсоединённую подпись УКЭП для Схемы 10560.");
+		throw new Error(
+			`КриптоПро CSP вернул пустую отсоединённую подпись УКЭП для Схемы ${record.mdlpSchemaCode || record.documentType || "10531"}.`,
+		);
 	}
 
 	return signatureBase64;
@@ -137,24 +142,29 @@ export async function defaultCrptTransport(
 	const schemaDoc = (record.payload?.schemaDoc as { xmlContent?: string } | undefined) ?? {};
 	const xmlContent = typeof schemaDoc.xmlContent === "string" ? schemaDoc.xmlContent : "";
 
-	// Если шлюз ЦРПТ не сконфигурирован (автономный режим клиники)
+	// Если шлюз ЦРПТ не сконфигурирован — честно переводим в queued_offline_pending_gateway без фейкового завершения
 	if (!token) {
+		const schemaCode = record.mdlpSchemaCode || record.documentType || "10531";
+		const holdReason = `Шлюз ЦРПТ / РВ МДЛП не настроен для схемы ${schemaCode}: операция оставлена в очереди queued_offline_pending_gateway до подключения УКЭП и РВ.`;
 		mdlpLogger.info(
-			`[mdlpOutboxDaemon] Клиника работает в автономном контуре. Сохранение Схемы 10560 для задачи ${record.id}`,
+			`[mdlpOutboxDaemon] ${holdReason} (задача ${record.id})`,
 		);
 		return {
-			crptOperationId: `CRPT-AUTONOMOUS-${record.id.slice(0, 8).toUpperCase()}`,
+			crptOperationId: "",
+			heldOffline: true,
+			holdReason,
 			responsePayload: {
-				mode: "offline_autonomous",
+				mode: "queued_offline_pending_gateway",
+				schemaCode,
 				storedXml: xmlContent,
-				disposedAt: new Date().toISOString(),
-				message: "Сформирован документ Схемы 10560. Готов к пакетной выгрузке старшей медсестрой.",
+				heldAt: new Date().toISOString(),
+				message: holdReason,
 			},
 		};
 	}
 
 	if (!xmlContent.trim()) {
-		throw new Error("Пустой XML-документ Схемы 10560: отправка в ЦРПТ невозможна.");
+		throw new Error(`Пустой XML-документ Схемы ${record.mdlpSchemaCode || "10531"}: отправка в ЦРПТ невозможна.`);
 	}
 
 	const signatureBase64 = await resolveCrptSignatureBase64(record, xmlContent, options);
@@ -274,17 +284,27 @@ export async function runMdlpOutboxDaemon(
 				const result = await transport(record, controller.signal);
 				clearTimeout(timeoutTimer);
 
-				await mdlpOutboxService.markCompleted(
-					record.id,
-					result.crptOperationId,
-					result.responsePayload,
-					record.organizationId,
-				);
-				digest.completedCount++;
+				if (result.heldOffline) {
+					await mdlpOutboxService.markOfflineHold(
+						record.id,
+						result.holdReason ??
+							"Шлюз ЦРПТ / локальный РВ не настроен — ожидание подключения.",
+						record.organizationId,
+					);
+					digest.offlineHeldCount = (digest.offlineHeldCount ?? 0) + 1;
+				} else {
+					await mdlpOutboxService.markCompleted(
+						record.id,
+						result.crptOperationId,
+						result.responsePayload,
+						record.organizationId,
+					);
+					digest.completedCount++;
 
-				mdlpLogger.info(
-					`[mdlpOutboxDaemon] Задача ${record.id} успешно отправлена в МДЛП (Операция: ${result.crptOperationId})`,
-				);
+					mdlpLogger.info(
+						`[mdlpOutboxDaemon] Задача ${record.id} успешно отправлена в МДЛП (Операция: ${result.crptOperationId})`,
+					);
+				}
 			} catch (itemErr: unknown) {
 				clearTimeout(timeoutTimer);
 				const errorMsg = itemErr instanceof Error ? itemErr.message : String(itemErr);

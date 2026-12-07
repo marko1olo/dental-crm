@@ -33,6 +33,7 @@ import { resolveN3HealthConfig } from "../../../routes/egisz/n3/n3Config.js";
 import { calculateEgiszRetryDelayMs } from "./egiszGatewayClient.js";
 import { createApiLogger, safeLogError } from "../../../observability/logger.js";
 import { isNotSandboxEgiszOutboxSql } from "../../finance/trainingSandboxIsolation.js";
+import { addRussianBusinessDays } from "../../medlegal/egiszSlaAndBatchService.js";
 
 const logger = createApiLogger("egiszOutboxDispatcher");
 
@@ -114,6 +115,7 @@ export class EgiszOutboxDispatcher {
 		const moSignedAt = input.pkg.moSignature?.signedAt
 			? new Date(input.pkg.moSignature.signedAt)
 			: null;
+		const remdSlaDeadlineAt = addRussianBusinessDays(doctorSignedAt, 1).deadlineAt;
 
 		const outboxRow = await withTenantWriteCtx(input.organizationId, async (tx) => {
 			const [row] = await tx
@@ -132,6 +134,7 @@ export class EgiszOutboxDispatcher {
 					doctorCertSerial: input.pkg.doctorSignature.certificateSerialNumber,
 					doctorCertSubject: input.pkg.doctorSignature.certificateSubject,
 					doctorSignedAt,
+					remdSlaDeadlineAt,
 					moSignaturePkcs7: input.pkg.moSignature?.signatureBase64 ?? null,
 					moCertSerial: input.pkg.moSignature?.certificateSerialNumber ?? null,
 					moCertSubject: input.pkg.moSignature?.certificateSubject ?? null,
@@ -152,6 +155,7 @@ export class EgiszOutboxDispatcher {
 						doctorCertSerial: input.pkg.doctorSignature.certificateSerialNumber,
 						doctorCertSubject: input.pkg.doctorSignature.certificateSubject,
 						doctorSignedAt,
+						remdSlaDeadlineAt,
 						moSignaturePkcs7: input.pkg.moSignature?.signatureBase64 ?? null,
 						moCertSerial: input.pkg.moSignature?.certificateSerialNumber ?? null,
 						moCertSubject: input.pkg.moSignature?.certificateSubject ?? null,

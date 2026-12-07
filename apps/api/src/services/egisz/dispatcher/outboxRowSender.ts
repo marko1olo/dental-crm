@@ -35,6 +35,8 @@ import {
 	splitFullName,
 } from "../../../routes/egisz/helpers.js";
 import { isPlainRecord } from "../../../lib/safeHttpJson.js";
+import { checkEgiszBlankPermissionsAndOptOut } from "../egiszOptOutPolicy.js";
+import { decodeEgiszFlkError } from "../../medlegal/egiszSlaAndBatchService.js";
 
 export type OutboxRowResultItem = OutboxProcessResult["results"][number];
 
@@ -48,7 +50,14 @@ export async function processOutboxRow(
 	activeClient: OiisGatewayClient,
 ): Promise<ProcessOutboxRowResult> {
 	try {
-		const { patientRow, doctorRow } = await withTenantReadCtx(row.organizationId, async (tx) => {
+		const { policyResult, patientRow, doctorRow } = await withTenantReadCtx(row.organizationId, async (tx) => {
+			const policy = await checkEgiszBlankPermissionsAndOptOut({
+				orgId: row.organizationId,
+				patientId: row.patientId,
+				docTypeNsiCode: row.docTypeNsiCode,
+				targetDb: tx,
+			});
+
 			const [p] = await tx
 				.select({
 					fullName: patients.fullName,
@@ -71,8 +80,47 @@ export async function processOutboxRow(
 					.limit(1);
 				d = doc;
 			}
-			return { patientRow: p, doctorRow: d };
+			return { policyResult: policy, patientRow: p, doctorRow: d };
 		});
+
+		if (!policyResult.allowed) {
+			await withTenantWriteCtx(row.organizationId, async (tx) => {
+				await tx
+					.update(egiszOutbox)
+					.set({
+						status: "skipped_patient_opt_out",
+						lastErrorClass: policyResult.error,
+						lastErrorMessage: policyResult.message,
+						lockedAt: null,
+						lockedBy: null,
+						updatedAt: new Date(),
+					})
+					.where(and(eq(egiszOutbox.id, row.id), eq(egiszOutbox.organizationId, row.organizationId)));
+
+				await appendEgiszAuditLog(tx, {
+					organizationId: row.organizationId,
+					eventType: "REMD_SKIPPED_PATIENT_OPT_OUT",
+					entityType: "egisz_outbox",
+					entityId: row.id,
+					patientId: row.patientId,
+					payload: {
+						outboxId: row.id,
+						visitId: row.visitId,
+						reason: policyResult.error,
+					},
+				});
+			});
+
+			return {
+				success: false,
+				resultItem: {
+					outboxId: row.id,
+					visitId: row.visitId,
+					status: "skipped_patient_opt_out",
+					error: policyResult.message,
+				},
+			};
+		}
 
 		let snils = patientRow ? extractSnils(patientRow.administrativeProfile) : "";
 		const adminProfile = isPlainRecord(patientRow?.administrativeProfile)
@@ -426,6 +474,7 @@ export async function processOutboxRow(
 			const errorText = isExhausted && !isRejected
 				? `[DLQ] Исчерпан лимит ${row.maxAttempts} попыток отправки: ${submissionRes.errorMessage || "Ошибка передачи"}`
 				: submissionRes.errorMessage || "Ошибка при передаче документа в РЭМД";
+			const decodedFlk = decodeEgiszFlkError(errorText, errorClass);
 
 			await withTenantWriteCtx(row.organizationId, async (tx) => {
 				await tx
@@ -436,6 +485,8 @@ export async function processOutboxRow(
 						nextAttemptAt: new Date(Date.now() + (isTerminal ? 0 : delayMs)),
 						lastErrorClass: errorClass,
 						lastErrorMessage: errorText,
+						flkErrorCode: decodedFlk.flkErrorCode,
+						flkHumanHint: decodedFlk.flkHumanHint,
 						lockedAt: null,
 						lockedBy: null,
 						updatedAt: new Date(),

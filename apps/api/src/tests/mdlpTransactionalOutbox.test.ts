@@ -4,6 +4,7 @@ import { after, before, describe, it } from "node:test";
 import { eq, inArray, sql } from "drizzle-orm";
 import { generateUuidV7 } from "@dental/shared";
 import { db } from "../db/client.js";
+import { isPlainRecord } from "../lib/safeHttpJson.js";
 import { organizations } from "../db/schema/auth.js";
 import { mdlpOutboxTable } from "../db/schema/inventory/mdlpOutboxTable.js";
 import { mdlpOutboxService } from "../services/mdlp/mdlpOutboxService.js";
@@ -91,17 +92,19 @@ describe("MDLP Transactional Outbox Engine (PostgreSQL 18 + SKIP LOCKED)", () =>
 		assert.strictEqual(saved.organizationId, testOrg1);
 		assert.strictEqual(saved.entityType, "visit");
 		assert.strictEqual(saved.entityId, testVisitId);
-		assert.strictEqual(saved.documentType, "10560");
+		assert.strictEqual(saved.documentType, "10531");
+		assert.strictEqual(saved.mdlpSchemaCode, "10531");
 		assert.strictEqual(saved.status, "pending");
 		assert.strictEqual(saved.attempts, 0);
 		assert.strictEqual(saved.maxAttempts, 5);
 		assert.strictEqual(saved.lastError, null);
 
-		const payload = saved.payload as Record<string, unknown>;
+		const payload = isPlainRecord(saved.payload) ? saved.payload : null;
+		assert.ok(payload);
 		assert.strictEqual(payload.visitId, testVisitId);
 		assert.strictEqual(payload.patientId, testPatientId);
-		const items = payload.items as Array<Record<string, unknown>>;
-		assert.ok(Array.isArray(items) && items.length > 0);
+		const items = Array.isArray(payload.items) ? payload.items : [];
+		assert.ok(items.length > 0);
 	});
 
 	it("2. enforces idempotency on repeated visit completion (ON CONFLICT DO NOTHING)", async () => {
@@ -483,7 +486,10 @@ describe("MDLP Transactional Outbox Engine (PostgreSQL 18 + SKIP LOCKED)", () =>
 			req.on("data", (c: Buffer) => chunks.push(c));
 			req.on("end", () => {
 				const raw = Buffer.concat(chunks).toString("utf8");
-				receivedBodies.push(JSON.parse(raw) as Record<string, unknown>);
+				const parsed: unknown = JSON.parse(raw);
+				if (isPlainRecord(parsed)) {
+					receivedBodies.push(parsed);
+				}
 				res.writeHead(200, { "Content-Type": "application/json" });
 				res.end(JSON.stringify({ operation_id: "CRPT-SIGNED-OP-001" }));
 			});
@@ -499,11 +505,14 @@ describe("MDLP Transactional Outbox Engine (PostgreSQL 18 + SKIP LOCKED)", () =>
 				organizationId: testOrg1,
 				entityType: "visit",
 				entityId: generateUuidV7(),
-				documentType: "10560",
+				documentType: "10531",
+				mdlpSchemaCode: "10531",
+				registrarDeviceId: null,
+				offlineHoldReason: null,
 				idempotencyKey: `idem_sign_${Date.now()}`,
 				payload: {
 					schemaDoc: {
-						xmlContent: '<documents version="1.38"><withdrawal action_id="10560"/></documents>',
+						xmlContent: '<documents version="1.38"><health_care_withdrawal action_id="10531"/></documents>',
 					},
 				},
 				status: "in_flight" as const,
@@ -519,11 +528,14 @@ describe("MDLP Transactional Outbox Engine (PostgreSQL 18 + SKIP LOCKED)", () =>
 				updatedAt: new Date(),
 			};
 
-			// A. Autonomous mode without token continues to work without blocking
+			// A. Without CRPT token or LAN RV -> fail-honest offline hold (no fake CRPT-AUTONOMOUS completion)
 			delete process.env.MDLP_CLIENT_TOKEN;
 			delete process.env.CRPT_API_KEY;
 			const autoRes = await defaultCrptTransport(sampleRecord, new AbortController().signal);
-			assert.ok(autoRes.crptOperationId.startsWith("CRPT-AUTONOMOUS-"));
+			assert.strictEqual(autoRes.heldOffline, true);
+			assert.ok(
+				autoRes.holdReason && autoRes.holdReason.includes("queued_offline_pending_gateway"),
+			);
 
 			// B. With CRPT token but WITHOUT thumbprint / pre-signature -> must fail closed (never send sign: "")
 			process.env.MDLP_CLIENT_TOKEN = "test-crpt-token";

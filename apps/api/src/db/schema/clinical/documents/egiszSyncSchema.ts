@@ -127,6 +127,7 @@ export const egiszOutboxStatus = pgEnum("egisz_outbox_status_enum", [
 	"delivered_to_epgu",
 	"failed",
 	"rejected_by_remd",
+	"skipped_patient_opt_out",
 ]);
 
 export const egiszOutbox = pgTable(
@@ -174,6 +175,12 @@ export const egiszOutbox = pgTable(
 		lastErrorMessage: text("last_error_message"),
 		gatewayResponseJson: jsonb("gateway_response_json"),
 		dedupeKey: text("dedupe_key").notNull(),
+		remdSlaDeadlineAt: timestamp("remd_sla_deadline_at", {
+			withTimezone: true,
+		}),
+		signingMode: text("signing_mode").notNull().default("browser_cades"),
+		flkErrorCode: text("flk_error_code"),
+		flkHumanHint: text("flk_human_hint"),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),

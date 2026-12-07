@@ -13,8 +13,8 @@ import {
 	sumKopecks,
 } from "../../money.js";
 import {
+	calculateNdflRefundEstimateKopecks,
 	FNS_KINSHIP_PRESETS,
-	NDFL_LIMITS,
 	type FnsTaxPayload,
 } from "../fnsSchema1151156.js";
 import {
@@ -74,6 +74,25 @@ export function encodeFnsXmlWindows1251(xmlContent: string): Uint8Array {
 		}
 	}
 	return bytes;
+}
+
+/**
+ * Проверяет, что каждый символ XML представим в Windows-1251 без потерь ('?' — только если исходный символ '?').
+ */
+export function findUnencodableWindows1251Chars(xmlContent: string): string[] {
+	const bad: string[] = [];
+	for (let i = 0; i < xmlContent.length; i++) {
+		const ch = xmlContent[i];
+		if (!ch) continue;
+		const code = ch.charCodeAt(0);
+		if (code < 0x80) continue;
+		if (code >= 0x0410 && code <= 0x044f) continue;
+		if (WINDOWS_1251_EXTRA_MAP.has(code)) continue;
+		if (!bad.includes(ch)) {
+			bad.push(ch);
+		}
+	}
+	return bad;
 }
 
 /**
@@ -325,28 +344,25 @@ ${signatoryBlockXml}
   </Документ>
 </Файл>`;
 
-	// Расчет 13% и 15% вычетов
+	// Расчет 13% / 15% / 18% / 20% / 22% вычетов строго в целых копейках
 	const code1Rub = rublesFromKopecks(code1Kopecks);
 	const code2Rub = rublesFromKopecks(code2Kopecks);
 	const totalRub = rublesFromKopecks(totalKopecks);
 
 	const taxYearNum = Number(taxYear);
-	const code1Limit =
-		taxYearNum >= 2024
-			? NDFL_LIMITS.CODE_1_MAX_EXPENSE_FROM_2024
-			: NDFL_LIMITS.CODE_1_MAX_EXPENSE_LEGACY;
-
-	const code1LimitKopecks = rublesToKopecks(code1Limit);
-	const code1EligibleKopecks = Math.min(code1Kopecks, code1LimitKopecks);
-	const taxRatePercent = Math.round(NDFL_LIMITS.TAX_RATE * 100);
-	const highIncomeRatePercent = Math.round(NDFL_LIMITS.HIGH_INCOME_TAX_RATE * 100);
-	const refundCode1Kopecks = calculatePercentDiscountKopecks(code1EligibleKopecks, taxRatePercent);
-	const refundCode2Kopecks = calculatePercentDiscountKopecks(code2Kopecks, taxRatePercent);
-	const estimatedTaxRefundRub = kopecksToRubles(refundCode1Kopecks + refundCode2Kopecks);
-
-	const refundCode1_15Kopecks = calculatePercentDiscountKopecks(code1EligibleKopecks, highIncomeRatePercent);
-	const refundCode2_15Kopecks = calculatePercentDiscountKopecks(code2Kopecks, highIncomeRatePercent);
-	const estimatedTaxRefund15Rub = kopecksToRubles(refundCode1_15Kopecks + refundCode2_15Kopecks);
+	const ndflCalc = calculateNdflRefundEstimateKopecks({
+		code1Kopecks,
+		code2Kopecks,
+		taxYear: Number.isFinite(taxYearNum) ? taxYearNum : 2025,
+	});
+	const tier13 = ndflCalc.byRate.find((t) => t.ratePercent === 13);
+	const tier15 = ndflCalc.byRate.find((t) => t.ratePercent === 15);
+	const estimatedTaxRefundRub = kopecksToRubles(
+		tier13?.totalRefundKopecks ?? ndflCalc.totalRefundKopecks,
+	);
+	const estimatedTaxRefund15Rub = kopecksToRubles(
+		tier15?.totalRefundKopecks ?? ndflCalc.totalRefundKopecks,
+	);
 
 	return {
 		xmlContent,
@@ -429,6 +445,64 @@ export function validateFnsNdflXmlStructure(xmlContent: string): {
 	for (const token of ["undefined", "NaN", "Infinity", "[object Object]"]) {
 		if (xmlContent.includes(token)) {
 			errors.push(`XML содержит некорректное техническое значение "${token}"`);
+		}
+	}
+
+	// XSD 5.01: проверка профиля организации (<СвОргЮЛ> для ООО vs <СвИП> для ИП)
+	const hasUlBlock = xmlContent.includes("<СвОргЮЛ");
+	const hasIpBlock = xmlContent.includes("<СвИП");
+	if (hasUlBlock) {
+		if (!/ИННЮЛ="\d{10}"/.test(xmlContent)) {
+			errors.push("XSD 5.01: блок <СвОргЮЛ> обязан содержать 10-значный ИННЮЛ");
+		}
+		if (!/ОГРН="\d{13}"/.test(xmlContent)) {
+			errors.push("XSD 5.01: блок <СвОргЮЛ> обязан содержать 13-значный ОГРН");
+		}
+		if (/КПП="[^"]*"/.test(xmlContent) && !/КПП="\d{9}"/.test(xmlContent)) {
+			errors.push("XSD 5.01: КПП юридического лица обязан состоять из 9 цифр");
+		}
+	}
+	if (hasIpBlock) {
+		if (!/ИННФЛ="\d{12}"/.test(xmlContent)) {
+			errors.push("XSD 5.01: блок <СвИП> обязан содержать 12-значный ИННФЛ");
+		}
+		if (!/ОГРНИП="\d{15}"/.test(xmlContent)) {
+			errors.push("XSD 5.01: блок <СвИП> обязан содержать 15-значный ОГРНИП");
+		}
+		if (!/<СвИП[\s\S]*?<ФИО\s+[^>]*Фамилия="[^"]+"[^>]*Имя="[^"]+"/.test(xmlContent)) {
+			errors.push("XSD 5.01: блок <СвИП> обязан содержать <ФИО Фамилия=... Имя=...>");
+		}
+	}
+
+	// XSD 5.01: проверка форматов сумм N(14.2) и НомКорр
+	const amountMatches = [...xmlContent.matchAll(/СумОпл="([^"]*)"/g)];
+	for (const m of amountMatches) {
+		if (!/^\d+\.\d{2}$/.test(m[1] ?? "")) {
+			errors.push(`XSD 5.01: некорректный формат суммы СумОпл="${m[1]}" (ожидается N.NN)`);
+		}
+	}
+	const corrMatch = /НомКорр="(\d+)"/.exec(xmlContent);
+	const kindMatch = /ПризнСпр="([123])"/.exec(xmlContent);
+	if (corrMatch && kindMatch) {
+		const corr = Number(corrMatch[1]);
+		const kind = kindMatch[1];
+		if (kind === "1" && corr !== 0) {
+			errors.push("XSD 5.01: первичная справка (ПризнСпр=\"1\") обязана иметь НомКорр=\"0\"");
+		}
+		if (kind === "2" && (corr < 1 || corr > 998)) {
+			errors.push("XSD 5.01: корректирующая справка (ПризнСпр=\"2\") обязана иметь НомКорр от 1 до 998");
+		}
+		if (kind === "3" && corr !== 999) {
+			errors.push("XSD 5.01: аннулирующая справка (ПризнСпр=\"3\") обязана иметь НомКорр=\"999\"");
+		}
+	}
+
+	if (xmlContent.includes('encoding="windows-1251"')) {
+		const unencodable = findUnencodableWindows1251Chars(xmlContent);
+		if (unencodable.length > 0) {
+			errors.push(
+				`XML содержит символы вне кодировки windows-1251 (риск замены на '?'): ${unencodable.join(", ")}`,
+			);
 		}
 	}
 

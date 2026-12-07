@@ -34,6 +34,7 @@ import { normalizeTaxationSystem } from "../../../db/settings/clinicFiscalQuerie
 import { ensureOrganizationCashBoxes } from "../../../db/seeds/seed_cash_and_reasons.js";
 import { createApiLogger } from "../../../observability/logger.js";
 import { enqueueVisitUnitMarginRecompute } from "../../../services/supplyEdo/unitEconomicsMaterializer.js";
+import { onPaymentRefundedForTaxInTx } from "../../../services/medlegal/taxDeductionBatchService.js";
 import { syncRefundToAttributionInTx } from "../../../services/revenue/attribution/revenueAttributionEngine.js";
 import { FiscalReceiptFactory } from "../../../services/kkt/FiscalReceiptFactory.js";
 import {
@@ -776,7 +777,21 @@ export async function executeCashRefundTransaction(
 				});
 		}
 
-		if (effectivePayment?.id && refundKop > 0) {
+		if (effectivePayment?.id && refundPaymentId && refundKop > 0) {
+			await syncRefundToAttributionInTx(tx, orgId, {
+				originalPaymentId: effectivePayment.id,
+				refundAmountKopecks: refundKop,
+			});
+			await onPaymentRefundedForTaxInTx(tx, {
+				organizationId: orgId,
+				originalPaymentId: effectivePayment.id,
+				refundPaymentId,
+				refundAmountKopecks: refundKop,
+				refundedItemIds,
+				actorUserId: operatorId ?? null,
+				reason: reasonText || undefined,
+			});
+		} else if (effectivePayment?.id && refundKop > 0) {
 			await syncRefundToAttributionInTx(tx, orgId, {
 				originalPaymentId: effectivePayment.id,
 				refundAmountKopecks: refundKop,
