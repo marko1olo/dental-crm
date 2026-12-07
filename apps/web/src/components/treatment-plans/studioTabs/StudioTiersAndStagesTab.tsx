@@ -6,11 +6,20 @@
  */
 
 import React, { useState } from "react";
+import type {
+	Synthesize3TierPlanResponse,
+	ThreeTierId,
+	TreatmentPlanTierVariant,
+} from "@dental/shared";
 import { Check, Sparkles, Calendar, ChevronDown, ChevronUp, Plus, Trash2, FileText, Receipt, Box } from "lucide-react";
 import type { TreatmentPlanTier, TreatmentPlanTierId, TreatmentPlanItem, TreatmentPlanStage } from "../treatmentPlanTypes";
 import { formatRubles } from "../treatmentPlanTypes";
 import { isMicroConsumable } from "../treatmentPlanConsumables";
 import { TreatmentPlan3TierComparison } from "../TreatmentPlan3TierComparison";
+import {
+	ThreeTierComparisonPanel,
+	ThreeTierQuickSynthesizerBar,
+} from "../../treatmentPlan/threeTier";
 import { dispatchOpenLabOrderForStage } from "../../visit/visitPlanStageHandoffEvents";
 import { DenteButton } from "../../ui/DenteButton";
 
@@ -35,6 +44,12 @@ export interface StudioTiersAndStagesTabProps {
 	readonly patientPhone?: string | undefined;
 	readonly treatmentPlanId?: string | undefined;
 	readonly onOpenLabOrderForStage?: ((stage: TreatmentPlanStage) => void) | undefined;
+	readonly selectedTeeth?: readonly number[] | undefined;
+	readonly synthesized3TierPlan?: Synthesize3TierPlanResponse | null | undefined;
+	readonly highlightedTooth?: number | null | undefined;
+	readonly onHighlightTooth?: ((toothNumber: number | null) => void) | undefined;
+	readonly onApplySynthesizedPlan?: ((result: Synthesize3TierPlanResponse) => void) | undefined;
+	readonly onSelectSynthesizedVariant?: ((variant: TreatmentPlanTierVariant) => void) | undefined;
 }
 
 const formatStagesCount = (count: number): string => {
@@ -67,6 +82,12 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 	patientPhone,
 	treatmentPlanId,
 	onOpenLabOrderForStage,
+	selectedTeeth = [],
+	synthesized3TierPlan = null,
+	highlightedTooth = null,
+	onHighlightTooth,
+	onApplySynthesizedPlan,
+	onSelectSynthesizedVariant,
 }) => {
 	const sanitizedActiveTitle = activeTier.title.replace(/^[^a-zA-Zа-яА-Я0-9]+/, "");
 	const [addingToStageId, setAddingToStageId] = useState<string | null>(null);
@@ -95,51 +116,80 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 	};
 
 	return (
-		<div className="space-y-4" data-testid="studio-tiers-stages-tab">
-			{/* Быстрые шаблоны по диагнозам МКБ-10 (Мандат 8n) */}
-			<div className="flex flex-col sm:flex-row sm:items-center gap-2 text-xs pb-1">
-				<span className="text-[var(--muted)] font-medium shrink-0 flex items-center gap-1">
-					<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />
-					Типовые сметы:
-				</span>
-				<div className="grid grid-cols-2 sm:flex sm:items-center gap-1.5 w-full sm:w-auto">
-					{[
-						{ label: "Кариес (K02)", code: "K02" },
-						{ label: "Пульпит (K04)", code: "K04" },
-						{ label: "Имплантация (K08)", code: "K08" },
-					].map((p) => (
+		<div className="space-y-3" data-testid="studio-tiers-stages-tab">
+			{/* Типовые сметы (скрыты выше при активном 3-тарифном подборе, чтобы карточки сразу помещались на экран) */}
+			{!synthesized3TierPlan && (
+				<div className="flex flex-col sm:flex-row sm:items-center gap-2 text-xs pb-1">
+					<span className="text-[var(--muted)] font-medium shrink-0 flex items-center gap-1">
+						<Sparkles className="w-3.5 h-3.5 text-[var(--primary)]" />
+						Типовые сметы:
+					</span>
+					<div className="grid grid-cols-2 sm:flex sm:items-center gap-1.5 w-full sm:w-auto">
+						{[
+							{ label: "Кариес (K02)", code: "K02" },
+							{ label: "Пульпит (K04)", code: "K04" },
+							{ label: "Имплантация (K08)", code: "K08" },
+						].map((p) => (
+							<DenteButton
+								key={p.code}
+								variant="secondary"
+								size="md"
+								onClick={() => onSelectDiagnosisPreset(p.code)}
+								className="max-md:min-h-[44px]"
+							>
+								{p.label}
+							</DenteButton>
+						))}
 						<DenteButton
-							key={p.code}
 							variant="secondary"
 							size="md"
-							onClick={() => onSelectDiagnosisPreset(p.code)}
+							onClick={onResetToCanonical}
 							className="max-md:min-h-[44px]"
 						>
-							{p.label}
+							Полный комплекс
 						</DenteButton>
-					))}
-					<DenteButton
-						variant="secondary"
-						size="md"
-						onClick={onResetToCanonical}
-						className="max-md:min-h-[44px]"
-					>
-						Полный комплекс
-					</DenteButton>
+					</div>
 				</div>
-			</div>
+			)}
 
-			{/* Канонический 3-тарифный презентер (TreatmentPlan3TierComparison SSOT) */}
-			<TreatmentPlan3TierComparison
-				tiers={computedTiers}
-				selectedTierId={selectedTierId}
-				planId={treatmentPlanId ?? null}
-				patientPhone={patientPhone ?? null}
-				onSelectTier={(tier) => onSelectTierId(tier.tierId)}
-				hideMobileThumbBar={true}
-			/>
+			{/* Быстрый подбор 3 вариантов по прейскуранту и снимку (Волна V6) */}
+			{onApplySynthesizedPlan && (
+				<ThreeTierQuickSynthesizerBar
+					patientId={patientId}
+					selectedTeeth={selectedTeeth}
+					highlightedTooth={highlightedTooth}
+					onHighlightTooth={onHighlightTooth}
+					onSynthesized={onApplySynthesizedPlan}
+					hasResult={Boolean(synthesized3TierPlan)}
+				/>
+			)}
 
-			{/* Клинические этапы лечения и процедуры FDI 11–48 */}
+			{/* Канонический 3-тарифный презентер или синтезированное сравнение */}
+			{synthesized3TierPlan && onSelectSynthesizedVariant ? (
+				<ThreeTierComparisonPanel
+					data={synthesized3TierPlan}
+					selectedTierId={
+						selectedTierId === "economy" || selectedTierId === "premium"
+							? selectedTierId
+							: ("optimum" satisfies ThreeTierId)
+					}
+					highlightedTooth={highlightedTooth}
+					onHighlightTooth={onHighlightTooth}
+					onSelectTier={onSelectSynthesizedVariant}
+				/>
+			) : (
+				<TreatmentPlan3TierComparison
+					tiers={computedTiers}
+					selectedTierId={selectedTierId}
+					planId={treatmentPlanId ?? null}
+					patientPhone={patientPhone ?? null}
+					onSelectTier={(tier) => onSelectTierId(tier.tierId)}
+					hideMobileThumbBar={true}
+				/>
+			)}
+
+			{/* Клинические этапы лечения и процедуры FDI 11–48 (в Экспресс-режиме после синтеза 3 вариантов этапы уже встроены в карточки выше) */}
+			{(!synthesized3TierPlan || !isExpressMode) && (
 			<div className="space-y-3">
 				<div className="flex items-center justify-between flex-wrap gap-2">
 					<h4 className="text-xs sm:text-sm font-bold tracking-wider text-[var(--muted)] m-0">
@@ -410,6 +460,7 @@ export const StudioTiersAndStagesTab: React.FC<StudioTiersAndStagesTabProps> = (
 					</div>
 				)}
 			</div>
+			)}
 		</div>
 	);
 };

@@ -5,6 +5,7 @@
 import sharp from "sharp";
 import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { stripImageDataUrlMetadata } from "../privacy/index.js";
+import { redactPixelPiiBuffer } from "./pixelPiiRedactor.js";
 
 const logger = createApiLogger("aiImagePreprocessor");
 
@@ -18,7 +19,8 @@ export async function enhanceVisioGraphImage(
 	try {
 		const base64Data = metadataCleanUrl.replace(/^data:image\/\w+;base64,/, "");
 		const rawBuffer = Buffer.from(base64Data, "base64");
-		const enhancedBuffer = await sharp(rawBuffer)
+		const { buffer: piiRedactedBuffer } = await redactPixelPiiBuffer(rawBuffer);
+		const enhancedBuffer = await sharp(piiRedactedBuffer)
 			.resize({
 				width: 1000,
 				height: 1000,

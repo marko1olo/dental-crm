@@ -5,9 +5,19 @@
  */
 
 import { useState, useMemo, useCallback, useEffect } from "react";
-import { rublesToKopecks, kopecksToRubles, generateUuidV7 } from "@dental/shared";
+import {
+	rublesToKopecks,
+	kopecksToRubles,
+	generateUuidV7,
+	type Synthesize3TierPlanResponse,
+	type TreatmentPlanTierVariant,
+} from "@dental/shared";
 import { denteClinicalMutationHeaders, denteClinicalReadHeaders } from "../../../lib/denteRequestHeaders";
 import { clientLogger } from "../../../services/logging/clientLogger";
+import {
+	mapSynthesized3TierResponseToStudioTiers,
+	mapThreeTierVariantToStages,
+} from "../../treatmentPlan/threeTier";
 
 async function safeReadPlanJson(res: Response): Promise<Record<string, unknown>> {
 	try {
@@ -57,7 +67,7 @@ import { emitClinicEvent } from "../../../lib/clinicEventBus";
 import { onClinicEvent } from "../../../lib/clinicEventBus";
 
 export type StudioDepthMode = "express" | "expert";
-export type StudioTab = "tiers" | "installment" | "warranty" | "photo" | "bundles" | "curator";
+export type StudioTab = "tiers" | "showcase" | "installment" | "warranty" | "photo" | "bundles" | "curator";
 
 export interface UseStudioPlanLifecycleProps {
 	readonly isOpen: boolean;
@@ -133,6 +143,8 @@ export function useStudioPlanLifecycle({
 	});
 	const [approvedSuccessMessage, setApprovedSuccessMessage] = useState<string | null>(null);
 	const [approvalErrorMessage, setApprovalErrorMessage] = useState<string | null>(null);
+	const [synthesized3TierPlan, setSynthesized3TierPlan] = useState<Synthesize3TierPlanResponse | null>(null);
+	const [highlightedTooth, setHighlightedTooth] = useState<number | null>(null);
 	const [draftSavedNotice, setDraftSavedNotice] = useState<string | null>(null);
 	const [exportSuccessNotice, setExportSuccessNotice] = useState<string | null>(null);
 
@@ -146,6 +158,8 @@ export function useStudioPlanLifecycle({
 		setApprovalErrorMessage(null);
 		setDraftSavedNotice(null);
 		setExportSuccessNotice(null);
+		setSynthesized3TierPlan(null);
+		setHighlightedTooth(null);
 		if (typeof window !== "undefined") {
 			try {
 				if (patientId) {
@@ -334,9 +348,38 @@ export function useStudioPlanLifecycle({
 
 	// 1. Расчет 3 канонических тарифов с учетом текущих этапов и скидки врача
 	const computedTiers = useMemo(() => {
-		const baseTiers = buildCanonical3TierPlans(stages);
+		const baseTiers = synthesized3TierPlan
+			? mapSynthesized3TierResponseToStudioTiers(synthesized3TierPlan)
+			: buildCanonical3TierPlans(stages);
 		return applyDoctorDiscountToTiers(baseTiers, doctorDiscountPercent);
-	}, [stages, doctorDiscountPercent]);
+	}, [stages, doctorDiscountPercent, synthesized3TierPlan]);
+
+	const handleApplySynthesizedPlan = useCallback(
+		(result: Synthesize3TierPlanResponse) => {
+			setSynthesized3TierPlan(result);
+			const preferredVariant =
+				result.tiers.find((t) => t.tierId === "optimum") ?? result.tiers[0];
+			setSelectedTierId(preferredVariant.tierId);
+			const mappedStages = mapThreeTierVariantToStages(preferredVariant);
+			setStages(mappedStages);
+			if (mappedStages[0]?.id) {
+				setExpandedStageId(mappedStages[0].id);
+			}
+		},
+		[],
+	);
+
+	const handleSelectSynthesizedVariant = useCallback(
+		(variant: TreatmentPlanTierVariant) => {
+			setSelectedTierId(variant.tierId);
+			const mappedStages = mapThreeTierVariantToStages(variant);
+			setStages(mappedStages);
+			if (mappedStages[0]?.id) {
+				setExpandedStageId(mappedStages[0].id);
+			}
+		},
+		[],
+	);
 
 	// 2. Активный выбранный вариант
 	const activeTier = useMemo(() => {
@@ -905,5 +948,10 @@ export function useStudioPlanLifecycle({
 		handleExportPdf,
 		resetDraft,
 		handleCloseWithReset,
+		synthesized3TierPlan,
+		highlightedTooth,
+		setHighlightedTooth,
+		handleApplySynthesizedPlan,
+		handleSelectSynthesizedVariant,
 	};
 }

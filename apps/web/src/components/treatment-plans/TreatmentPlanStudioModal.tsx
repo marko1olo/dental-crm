@@ -146,6 +146,11 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 		handleSaveDraft,
 		handleExportPdf,
 		handleCloseWithReset,
+		synthesized3TierPlan,
+		highlightedTooth,
+		setHighlightedTooth,
+		handleApplySynthesizedPlan,
+		handleSelectSynthesizedVariant,
 	} = useStudioPlanLifecycle({
 		isOpen,
 		onClose,
@@ -355,6 +360,16 @@ export const TreatmentPlanStudioModal: React.FC<TreatmentPlanStudioModalProps> =
 							patientName={patientName}
 							patientPhone={patientPhone}
 							treatmentPlanId={currentPlanId ?? propPlanId ?? undefined}
+							selectedTeeth={
+								teeth
+									?.filter((t) => t.state && t.state !== "Healthy")
+									.map((t) => t.toothNumber) ?? []
+							}
+							synthesized3TierPlan={synthesized3TierPlan}
+							highlightedTooth={highlightedTooth}
+							onHighlightTooth={setHighlightedTooth}
+							onApplySynthesizedPlan={handleApplySynthesizedPlan}
+							onSelectSynthesizedVariant={handleSelectSynthesizedVariant}
 						/>
 					)}
 

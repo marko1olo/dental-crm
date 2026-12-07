@@ -233,6 +233,11 @@ export const TOOTH_ANATOMICAL_POSITIONS: Readonly<Record<string, number>> = Obje
 	"первого моляра": 6,
 	"первом моляре": 6,
 	"шестой зуб": 6,
+	"шестого зуба": 6,
+	"шестом зубе": 6,
+	шестой: 6,
+	шестом: 6,
+	шестого: 6,
 	"первый большой коренной": 6,
 	шестерка: 6,
 	шестёрка: 6,
@@ -240,12 +245,16 @@ export const TOOTH_ANATOMICAL_POSITIONS: Readonly<Record<string, number>> = Obje
 	"второго моляра": 7,
 	"втором моляре": 7,
 	"седьмой зуб": 7,
+	седьмой: 7,
+	седьмом: 7,
 	"второй большой коренной": 7,
 	семерка: 7,
 	семёрка: 7,
 	"третий моляр": 8,
 	"третьего моляра": 8,
 	"восьмой зуб": 8,
+	восьмой: 8,
+	восьмом: 8,
 	"зуб мудрости": 8,
 	"зуба мудрости": 8,
 	восьмерка: 8,
@@ -323,12 +332,74 @@ export function extractFdiTeethNumbers(text: string): number[] {
 		}
 	}
 
+	const NON_DENTAL_FOLLOW_UNIT_STEMS = [
+		"дн",
+		"ден",
+		"мес",
+		"год",
+		"лет",
+		"час",
+		"мин",
+		"сек",
+		"нед",
+		"мг",
+		"мл",
+		"мм",
+		"см",
+		"кг",
+		"руб",
+		"проц",
+		"раз",
+		"шт",
+		"табл",
+		"капсул",
+		"январ",
+		"феврал",
+		"март",
+		"апрел",
+		"май",
+		"мая",
+		"июн",
+		"июл",
+		"август",
+		"сентябр",
+		"октябр",
+		"ноябр",
+		"декабр",
+		"кадр",
+		"процен",
+		"тыс",
+		"тысяч",
+		"миллион",
+		"млн",
+		"градус",
+		"бал",
+	];
+	const NON_DENTAL_PREV_TOKENS = new Set([
+		"через",
+		"около",
+		"почти",
+		"более",
+		"менее",
+		"возраст",
+		"старше",
+		"младше",
+		"длительностью",
+		"сроком",
+	]);
+	const hasNonDentalUnitAfter = (word: string | undefined): boolean => {
+		if (!word) return false;
+		return NON_DENTAL_FOLLOW_UNIT_STEMS.some((stem) => word.startsWith(stem));
+	};
+
 	// 2. Словесные числительные
 	const words = rawNorm.split(/[\s,.;:!?\-/]+/).filter(Boolean);
 
 	for (let i = 0; i < words.length; i++) {
+		const prev = i > 0 ? words[i - 1] : undefined;
 		const current = words[i];
 		const next = words[i + 1];
+		const next2 = words[i + 2];
 		const wordIndex = rawNorm.indexOf(current || "");
 
 		// Десятки + единицы: «сорок шесть» -> 46
@@ -336,7 +407,7 @@ export function extractFdiTeethNumbers(text: string): number[] {
 			const tens = TENS_WORDS[current];
 			if (tens !== undefined && next && ONES_WORDS[next] !== undefined) {
 				const ones = ONES_WORDS[next];
-				if (ones !== undefined) {
+				if (ones !== undefined && !hasNonDentalUnitAfter(next2) && !(prev && NON_DENTAL_PREV_TOKENS.has(prev))) {
 					const tooth = tens + ones;
 					if (isValidFdiToothNumber(tooth)) {
 						matches.push({ tooth, index: wordIndex });
@@ -352,7 +423,12 @@ export function extractFdiTeethNumbers(text: string): number[] {
 		// Числа 11..18: «шестнадцать» -> 16, «одиннадцатый» -> 11
 		if (current && TEEN_NUMBER_WORDS[current] !== undefined) {
 			const tooth = TEEN_NUMBER_WORDS[current];
-			if (tooth && isValidFdiToothNumber(tooth)) {
+			if (
+				tooth &&
+				isValidFdiToothNumber(tooth) &&
+				!hasNonDentalUnitAfter(next) &&
+				!(prev && NON_DENTAL_PREV_TOKENS.has(prev))
+			) {
 				matches.push({ tooth, index: wordIndex });
 				continue;
 			}
@@ -362,7 +438,15 @@ export function extractFdiTeethNumbers(text: string): number[] {
 		if (current && ONES_WORDS[current] !== undefined && next && ONES_WORDS[next] !== undefined) {
 			const d1 = ONES_WORDS[current];
 			const d2 = ONES_WORDS[next];
-			if (d1 !== undefined && d2 !== undefined && d1 >= 1 && d1 <= 8 && d2 >= 1 && d2 <= 8) {
+			if (
+				d1 !== undefined &&
+				d2 !== undefined &&
+				d1 >= 1 &&
+				d1 <= 8 &&
+				d2 >= 1 &&
+				d2 <= 8 &&
+				!hasNonDentalUnitAfter(next2)
+			) {
 				const tooth = d1 * 10 + d2;
 				if (isValidFdiToothNumber(tooth)) {
 					matches.push({ tooth, index: wordIndex });
@@ -374,12 +458,31 @@ export function extractFdiTeethNumbers(text: string): number[] {
 	}
 
 	// 3. Прямые цифровые маркеры («зуб 46», «d36», «#21», «зуба 14», «№14»)
-	const regexMatches = rawNorm.matchAll(/(?:зуб[аеы]?|номер|#|d|д|№)?\s*([1-8][1-8])\b/g);
+	const regexMatches = rawNorm.matchAll(/(?:(зуб[аеы]?|номер|#|d|д|№)\s*)?([1-8][1-8])\b/g);
+	const trailingNonDentalUnitRe =
+		/^(?:\s*(?:[:.]\s*\d|\s*(?:дн|ден|мес|год|лет|час|мин|сек|нед|мг|мл|мм|см|кг|руб|₽|%|раз|шт|табл|тыс|тысяч|млн|градус|бал|январ|феврал|март|апрел|ма[йя]|июн|июл|август|сентябр|октябр|ноябр|декабр)))/i;
+	const leadingNonDentalTimeOrFractionRe = /[:./]\s*$/;
+
 	for (const match of regexMatches) {
-		if (match[1]) {
-			const tooth = parseInt(match[1], 10);
+		if (match[2]) {
+			const explicitPrefix = Boolean(match[1]);
+			const matchIdx = match.index ?? 0;
+			const matchEnd = matchIdx + match[0].length;
+			const afterSlice = rawNorm.slice(matchEnd, matchEnd + 24);
+			const beforeSlice = rawNorm.slice(Math.max(0, matchIdx - 20), matchIdx);
+
+			if (
+				!explicitPrefix &&
+				(trailingNonDentalUnitRe.test(afterSlice) ||
+					leadingNonDentalTimeOrFractionRe.test(beforeSlice) ||
+					(/^\s*[-+]/.test(beforeSlice) && /\d/.test(afterSlice)))
+			) {
+				continue;
+			}
+
+			const tooth = parseInt(match[2], 10);
 			if (isValidFdiToothNumber(tooth)) {
-				matches.push({ tooth, index: match.index ?? 0 });
+				matches.push({ tooth, index: matchIdx });
 			}
 		}
 	}
@@ -427,12 +530,20 @@ export function extractToothSurfaces(text: string): string[] {
 	const norm = text.toLowerCase().replace(/ё/g, "е");
 	const surfaces = new Set<string>();
 
-	if (norm.includes("mod") || norm.includes("м од") || norm.includes("мод")) {
-		return ["M", "O", "D"];
+	if (/(?:^|[\s,.;:!?()/\-])(?:modbl|модбл)(?=$|[\s,.;:!?()/\-])/i.test(norm)) {
+		surfaces.add("M");
+		surfaces.add("O");
+		surfaces.add("D");
+		surfaces.add("V");
+		surfaces.add("L");
+	}
+	if (/(?:^|[\s,.;:!?()/\-])(?:mod|м\s*од|мод)(?=$|[\s,.;:!?()/\-])/i.test(norm)) {
+		surfaces.add("M");
+		surfaces.add("O");
+		surfaces.add("D");
 	}
 	if (
-		norm.includes("mo") ||
-		norm.includes("мо") ||
+		/(?:^|[\s,.;:!?()/\-])(?:mo|мо)(?=$|[\s,.;:!?()/\-])/i.test(norm) ||
 		norm.includes("медиально-окклюзи") ||
 		norm.includes("мезиально-окклюзи")
 	) {
@@ -440,8 +551,7 @@ export function extractToothSurfaces(text: string): string[] {
 		surfaces.add("O");
 	}
 	if (
-		norm.includes("od") ||
-		norm.includes("од") ||
+		/(?:^|[\s,.;:!?()/\-])(?:od|од)(?=$|[\s,.;:!?()/\-])/i.test(norm) ||
 		norm.includes("окклюзионно-дистальн")
 	) {
 		surfaces.add("O");

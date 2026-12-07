@@ -1509,12 +1509,12 @@ export interface Synthesize3TierPlanResponse {
   - Интеграция 4 профилей (`0 ₽ Local` / `РФ 152-ФЗ` / `Hybrid Cloud` / `BYOK`) и телеметрии экономии кэша / спасённой выручки в `SettingsAiTab` (`S4`).
 - **Критерии приёмки (DoD):** (1) тест подтверждает побайтовую идентичность Зоны 1 между разными врачами и визитами; (2) реальный `cached_prompt_tokens > 0` и корректный расчёт `estimatedCostKopecks` (включая `0` для `ollama`/`gigaam_local`); (3) живые тестеры связи для всех 4 профилей работают в `S4` через `ClinicSecretVaultService`.
 
-#### 🏆 Волна `V6` — Прорывные модули v2.5/v3 (30-сек 3-Tier План, Пародонтограмма голосом, 2.5D КЛКТ) и Клинический Eval-Стенд [P2 · Отрыв от рынка]
-- **Скоуп файлов:**
-  - `apps/api/src/ai/treatmentPlan/treatmentPlan3TierSynthesizer.ts` + кнопка `Собрать 3 варианта плана` в `VisitView` / `RadiologyDarkroom` → переход в `PatientShowcaseStudio` (`F10-B`) + хук в `R1`.
-  - `apps/web/src/services/voice/dentalGrammar/grammarModules/perioVoiceCharting.ts` (руки-свободны пародонтограмма 6×32).
-  - `apps/api/src/tests/ai/eval/{runClinicalEvalSuite.ts, suiteA_audioNoise.ts, suiteB_visionOpq.ts, suiteC_safety152fz.ts}` + `npm run eval:ai`.
-- **Критерии приёмки (DoD):** (1) генерация 3-Tier плана из ОПТГ + голоса строго по реальному прайсу клиники (`0` хардкодных услуг/цен, `*Kopecks BIGINT`); (2) все 3 набора Eval (`Suite A/B/C`) проходят целевые пороги из Раздела 7.4; (3) финальный прогон всех 15 машинных DoD-гейтов (`check:ratchet`, `check:route-factories`, `check:migration-drift`, `audit:dice`, `typecheck`, 4-State Proof).
+#### 🏆 ✅ Волна `V6` (`✅ DONE`, `07.12.2026`, `Horizon-V6-ThreeTierGeneratorAndEvalStand`) — 30-сек 3-Tier План, `ImagingQualityGate`, `PixelPiiRedactor` и Клинический Eval-Стенд РФ
+- **Скоуп файлов (реализовано и принято):**
+  - `packages/shared/src/ai/v6ThreeTierContracts.ts` + `apps/api/src/services/ai/threeTierPlanSynthesizer.ts` + `apps/api/src/routes/ai/threeTierPlanRoutes.ts` (`POST /api/ai/treatment-plan/synthesize-3tier` через `defineStreamRoute`, реальный прайс PG18 в `*Kopecks BIGINT`, `unmatchedRecommendations`, `computeDeterministicNdfl13Kopecks`).
+  - `apps/api/src/services/ai/imagingQualityGate.ts` + `apps/api/src/ai/vision/pixelPiiRedactor.ts` + интеграция в `imagePreprocessor.ts` и `aiAnalysisRoutes.ts`.
+  - `apps/web/src/components/treatmentPlan/threeTier/*` + интеграция в `TreatmentPlanStudioModal.tsx` / `StudioTiersAndStagesTab.tsx` / `PatientVisitTimelineStrip.tsx` / `PhotoToothPinOverlay.tsx` (`6/6` 4-State & Tab-by-Tab PNG `ACCEPT` от критика `1a0cff69` + перепроверка L1).
+  - `apps/api/src/ai/eval/*` (`Suite A/B/C` + Holdout Matrix + `runClinicalEvalCli.ts` `overallPassed: true`) + Boy-Scout фикс `toothGrammarSsot.ts` (`39/39` + `3/3` + `2/2` PASS). (Голосовая пародонтограмма перенесена в `V3-A1`, `0340`).
 
 ---
 

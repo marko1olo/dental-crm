@@ -55,10 +55,7 @@ export function expandToothRanges(text: string): string[] {
 			for (let i = min; i <= max; i++) allTeeth.add(i.toString());
 		}
 	}
-	const individualMatches = [...text.matchAll(TOOTH_REGEX)];
-	for (const m of individualMatches) {
-		if (m[1] !== undefined) allTeeth.add(m[1]);
-	}
+	// extractFdiTeethNumbers уже безопасно извлекает одиночные зубы (исключая время, дни, дозы и суммы).
 
 	const wordMatches = [
 		...text.matchAll(/(?:на|зуб|зубе)\s+([а-яё]+)\s+([а-яё]+)/gi),

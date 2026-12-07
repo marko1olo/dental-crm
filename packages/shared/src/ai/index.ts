@@ -65,5 +65,6 @@ export * from "./reasoningStripper.js";
 export * from "./dentalSpeechPostProcessor.js";
 export * from "./v2v5ClinicalAiBrainContracts.js";
 export * from "./c1c4AiConfiguratorContracts.js";
+export * from "./v6ThreeTierContracts.js";
 export * from "./modelManifestContracts.js";
 export * from "./photoTriageContracts.js";

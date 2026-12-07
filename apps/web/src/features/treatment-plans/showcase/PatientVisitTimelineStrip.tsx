@@ -26,7 +26,7 @@ export const PatientVisitTimelineStrip: React.FC<PatientVisitTimelineStripProps>
 	return (
 		<section
 			data-testid="patient-visit-timeline-strip"
-			className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-4 sm:p-5 space-y-4"
+			className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-3 sm:p-4 space-y-2.5 sm:space-y-3"
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="flex items-center gap-2 min-w-0">
@@ -42,7 +42,11 @@ export const PatientVisitTimelineStrip: React.FC<PatientVisitTimelineStripProps>
 				</span>
 			</div>
 
-			<div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+			<div
+				className={`grid grid-cols-1 gap-3 ${
+					visits.length === 4 ? "md:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-3"
+				}`}
+			>
 				{visits.map((visit) => {
 					const matchesTooth = Boolean(
 						selectedTooth && visit.toothNumbers.includes(selectedTooth),
@@ -57,13 +61,13 @@ export const PatientVisitTimelineStrip: React.FC<PatientVisitTimelineStripProps>
 								onSelectStage(selectedStageId === visit.stageId ? null : visit.stageId)
 							}
 							aria-pressed={isSelected}
-							className={`text-left rounded-xl p-3.5 border transition-colors min-h-[44px] flex flex-col justify-between gap-2 ${
+							className={`text-left rounded-xl p-2.5 sm:p-3 border transition-colors min-h-[44px] flex flex-col justify-between gap-1.5 ${
 								isSelected
 									? "border-2 border-[var(--brand-ink-accent,var(--brand-primary,var(--primary)))] bg-[var(--paper-soft)]"
 									: "border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)]"
 							}`}
 						>
-							<div className="space-y-2 w-full">
+							<div className="space-y-1.5 w-full">
 								<div className="flex items-center justify-between gap-2">
 									<span className="text-xs font-semibold text-[var(--brand-ink-accent,var(--brand-primary,var(--primary)))] inline-flex items-center gap-1">
 										Визит {visit.visitNumber}
@@ -79,9 +83,9 @@ export const PatientVisitTimelineStrip: React.FC<PatientVisitTimelineStripProps>
 								</div>
 
 								{visit.itemsSummary.length > 0 && (
-									<ul className="space-y-1 text-xs text-[var(--ink-muted)]">
+									<ul className="space-y-1 text-xs text-[var(--ink-muted)] list-none m-0 p-0">
 										{visit.itemsSummary.slice(0, 3).map((summary, i) => (
-											<li key={`${visit.stageId}-sum-${i}`} className="truncate">
+											<li key={`${visit.stageId}-sum-${i}`} className="leading-snug break-words whitespace-normal">
 												• {summary}
 											</li>
 										))}

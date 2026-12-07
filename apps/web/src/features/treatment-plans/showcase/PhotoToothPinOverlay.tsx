@@ -94,8 +94,12 @@ export const PhotoToothPinOverlay: React.FC<PhotoToothPinOverlayProps> = ({
 
 		if (explicitPins.length > 0) return explicitPins;
 
-		return collectedTeeth.slice(0, 12).map((toothNumber, idx) => {
-			const coords = computeDefaultPinCoords(toothNumber, idx, Math.min(collectedTeeth.length, 12));
+		const sortedTeeth = [...collectedTeeth].sort(
+			(a, b) => Number.parseInt(a, 10) - Number.parseInt(b, 10),
+		);
+
+		return sortedTeeth.slice(0, 12).map((toothNumber, idx) => {
+			const coords = computeDefaultPinCoords(toothNumber, idx, Math.min(sortedTeeth.length, 12));
 			return {
 				id: `pin-${toothNumber}`,
 				toothNumber,
@@ -148,13 +152,13 @@ export const PhotoToothPinOverlay: React.FC<PhotoToothPinOverlayProps> = ({
 	return (
 		<section
 			data-testid="showcase-photo-tooth-overlay"
-			className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-2 sm:p-3.5 space-y-1.5 sm:space-y-2.5"
+			className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-2 sm:p-3 space-y-1.5"
 		>
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="flex items-center gap-2 min-w-0">
 					<Eye className="w-4 h-4 text-[var(--brand-ink-accent,var(--brand-primary,var(--primary)))] shrink-0" />
 					<h3 className="text-sm sm:text-base font-semibold text-[var(--ink)]">
-						Визуализация и карта зубов
+						{hasDualSlider || singlePhoto ? "Визуализация и карта зубов" : "Зубы в плане лечения"}
 					</h3>
 				</div>
 				{selectedTooth && (

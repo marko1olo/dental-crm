@@ -436,8 +436,9 @@ export function postProcessDentalSpeech(rawText: string | null | undefined): Den
 		.replace(/([,;:!?])(?=[А-Яа-яA-Za-z0-9])/g, "$1 ")
 		// Sentence boundary period: only insert space if followed by uppercase letter and not in initials
 		.replace(/(?<=[а-яёa-z0-9]{2,})\.(?=[А-ЯЁA-Z])/g, ". ")
-		// Repair any accidental splits in ICD-10 (K04.0) or decimals (0.5)
+		// Repair any accidental splits in ICD-10 (K04.0), time (15:30), or decimals (0.5)
 		.replace(/\b([A-Za-zА-Яа-я]\d{2})\.\s+(\d)\b/g, "$1.$2")
+		.replace(/\b(\d{1,2}):\s+(\d{2})\b/g, "$1:$2")
 		.replace(/\b(\d+)\.\s+(\d+)\b/g, "$1.$2")
 		.replace(/\bWhisper\.\s+cpp\b/gi, "Whisper.cpp")
 		.replace(/\bE\.\s+max\b/gi, "E.max");

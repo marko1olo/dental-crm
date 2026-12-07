@@ -27,7 +27,9 @@ import {
 import type { VerifiedPrincipal } from "../../security/unifiedAuthPerimeter.js";
 import { evaluateClinicalAccess } from "../../security/medicalSecrecyWarden.js";
 import { extractIdempotencyKey, isValidUuid } from "../../utils/httpIdempotency.js";
+import type { ImagingQualityGateResult } from "@dental/shared";
 import { parseDicomFirstFramePixel } from "./previewModules/firstFramePixelParser.js";
+import { assessImagingQualitySafe } from "../../services/ai/imagingQualityGate.js";
 
 const MAX_AI_BASE64_CHARS = 32 * 1024 * 1024;
 
@@ -217,6 +219,8 @@ export async function registerAiAnalysisRoutes(app: FastifyInstance) {
 				let toothUpdates: ToothFindingUpdate[] = [];
 				let attentionZones: VisionAttentionZone[] = [];
 				let warnings: string[] = [];
+				const qualityGate: ImagingQualityGateResult | null =
+					await assessImagingQualitySafe(imageBase64);
 
 				await runWithAiPrivacyContext(
 					{
@@ -306,6 +310,7 @@ export async function registerAiAnalysisRoutes(app: FastifyInstance) {
 					toothUpdates,
 					attentionZones,
 					warnings,
+					qualityGate,
 				});
 			} catch (err: unknown) {
 				if (err instanceof Error && "isAiUnavailable" in err) {
@@ -440,6 +445,8 @@ export async function registerAiAnalysisRoutes(app: FastifyInstance) {
 			}
 
 			try {
+				const qualityGate: ImagingQualityGateResult | null =
+					await assessImagingQualitySafe(imageBase64);
 				const analysisResult = await runWithAiPrivacyContext(
 					{
 						organizationId: orgId,
@@ -475,7 +482,7 @@ export async function registerAiAnalysisRoutes(app: FastifyInstance) {
 						tx,
 					);
 				});
-				return reply.code(200).send({ ok: true, analysisResult });
+				return reply.code(200).send({ ok: true, analysisResult, qualityGate });
 			} catch (err: unknown) {
 				request.log.error(
 					{ err, studyId: id },
