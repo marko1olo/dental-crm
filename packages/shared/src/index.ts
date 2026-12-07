@@ -345,4 +345,5 @@ export * from "./r2r3/index.js";
 export * from "./r4r5/index.js";
 export * from "./medlegal/index.js";
 export * from "./speech/index.js";
+export * from "./whitelabel/index.js";
 

@@ -4,6 +4,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { definePublicRoute } from "../../core/routeFactories.js";
 import { withTenantReadCtx, withTenantWriteCtx } from "../../db/rls.js";
+import { revokePushSubscriptionsForPatient } from "../../services/whitelabel/webPushService.js";
 import { organizations, patients, portalOtpCodes } from "../../db/schema.js";
 import { authTokenSecret } from "../../security/authSecret.js";
 import { readSmsCredentialsFromEnv } from "../../smsTransport.js";
@@ -711,6 +712,13 @@ export async function registerPortalAuthRoutes(server: FastifyInstance): Promise
 							updatedAt: new Date(),
 						})
 						.where(and(eq(patients.id, patientId), eq(patients.organizationId, organizationId)));
+
+					await revokePushSubscriptionsForPatient({
+						tx,
+						organizationId,
+						patientId,
+						reason: "patient_portal_logout",
+					});
 				}
 			});
 

@@ -8,8 +8,9 @@
 import crypto from "node:crypto";
 import { and, desc, eq, isNull, ne, or } from "drizzle-orm";
 import type { FastifyRequest } from "fastify";
-import { type TenantDb, withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
+import { type TenantDb, withSavepoint, withTenantReadCtx, withTenantWriteCtx } from "../db/rls.js";
 import { auditEvents, staffSessions, users } from "../db/schema.js";
+import { revokePushSubscriptionsForStaffUser } from "../services/whitelabel/webPushService.js";
 import { createApiLogger, safeLogError } from "../observability/logger.js";
 import { wsBroker } from "../services/websocketBroker.js";
 import { invalidateStaffSessionCache } from "./identity.js";
@@ -265,6 +266,13 @@ export async function revokeStaffSession(
 					reason: `Сессия завершена (${input.reason}).`,
 				});
 			}
+
+			await revokePushSubscriptionsForStaffUser({
+				tx,
+				organizationId: input.organizationId,
+				userId: input.userId,
+				reason: `staff_logout:${input.reason}`,
+			});
 		}
 
 		return updatedCount;
@@ -335,14 +343,23 @@ export async function revokeAllStaffSessionsForUser(
 				),
 			);
 
+		await revokePushSubscriptionsForStaffUser({
+			tx,
+			organizationId: input.organizationId,
+			userId: input.userId,
+			reason: `staff_all_sessions_revoked:${input.reason}`,
+		});
+
 		try {
-			await tx.insert(auditEvents).values({
-				organizationId: input.organizationId,
-				actorUserId: input.actorUserId ?? input.userId,
-				entityType: "user",
-				entityId: input.userId,
-				action: "staff_sessions_revoked_all",
-				reason: `Отозваны все активные сессии сотрудника (${input.reason}).`,
+			await withSavepoint(tx, async (sp) => {
+				await sp.insert(auditEvents).values({
+					organizationId: input.organizationId,
+					actorUserId: input.actorUserId ?? input.userId,
+					entityType: "user",
+					entityId: input.userId,
+					action: "staff_sessions_revoked_all",
+					reason: `Отозваны все активные сессии сотрудника (${input.reason}).`,
+				});
 			});
 		} catch (auditErr) {
 			logger.warn(

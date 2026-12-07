@@ -79,6 +79,9 @@ export const payments = pgTable(
 		legacyAdvanceAlreadyFiscalized: boolean("legacy_advance_already_fiscalized")
 			.notNull()
 			.default(false),
+		legacyFiscalDocNumber: text("legacy_fiscal_doc_number"),
+		legacyFiscalReceiptDate: timestamp("legacy_fiscal_receipt_date", { withTimezone: true }),
+		legacyAdvanceRemainingKopecks: bigint("legacy_advance_remaining_kopecks", { mode: "number" }),
 		note: text("note"),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()

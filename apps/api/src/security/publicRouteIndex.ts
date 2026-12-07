@@ -27,7 +27,8 @@ export type PublicRouteIndexKind =
 	| "fleet_node_fingerprint"
 	| "open_api_key_hash"
 	| "gap_offer_claim"
-	| "signing_packet";
+	| "signing_packet"
+	| "clinic_mobile_app_slug";
 
 export type PublicRouteIndexLookupResult =
 	| {

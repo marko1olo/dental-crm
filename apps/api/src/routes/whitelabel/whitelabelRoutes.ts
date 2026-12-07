@@ -1,0 +1,702 @@
+import crypto from "node:crypto";
+import { eq } from "drizzle-orm";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { z } from "zod";
+import {
+	CLINIC_SLUG_REGEX,
+	ClinicMobileAppUpsertInputSchema,
+	PushSubscribeInputSchema,
+	PushUnsubscribeInputSchema,
+	type ClinicMobileAppConfig,
+} from "@dental/shared";
+import {
+	definePublicRoute,
+	defineStreamRoute,
+	defineTenantMutation,
+	defineTenantQuery,
+} from "../../core/routeFactories.js";
+import { withTenantReadCtx } from "../../db/rls.js";
+import { clinicMobileApps, organizations, signingPackets } from "../../db/schema/index.js";
+import { resolvePublicRouteIndex } from "../../security/publicRouteIndex.js";
+import {
+	buildClinicGetAppPayload,
+	buildClinicWebAppManifest,
+	consumeDemoAiCall,
+	createEphemeralDemoSession,
+	enqueueClinicApkBuild,
+	ensureClinicVapidKeysInTx,
+	getEphemeralDemoSession,
+	persistSlicedIconsToCacheAndDisk,
+	purgeExpiredDemoSessions,
+	readOrGenerateClinicIconPng,
+	revokePushSubscriptionsForPatient,
+	saveClinicApkSigningKeystore,
+	sliceClinicAppIcons,
+	upsertPushSubscription,
+	WhiteLabelDomainError,
+	type ClinicIconVariant,
+} from "../../services/whitelabel/index.js";
+import {
+	extractPortalPatient,
+	extractPortalPatientFromRawToken,
+} from "../portal/portalAuthStore.js";
+
+const ClinicSlugParamsSchema = z.object({
+	clinicSlug: z.string().regex(CLINIC_SLUG_REGEX),
+}).strict();
+
+const TokenParamsSchema = z.object({
+	token: z.string().min(2).max(2048),
+}).strict();
+
+const KeystoreUploadBodySchema = z.object({
+	keystoreBase64: z.string().min(64).max(512_000),
+	keyAlias: z.string().min(1).max(80),
+	keyPassword: z.string().min(4).max(128),
+}).strict();
+
+const BuildApkBodySchema = z
+	.object({
+		androidPackageId: z.string().min(3).max(120).optional(),
+	})
+	.strict()
+	.optional();
+
+const DemoSessionCreateBodySchema = z
+	.object({
+		preset: z.enum(["solo_doctor", "multi_chair_clinic"]).optional(),
+		clinicName: z.string().min(2).max(120).optional(),
+	})
+	.strict()
+	.optional();
+
+const DemoSessionParamsSchema = z.object({
+	sessionId: z.string().min(8).max(128),
+}).strict();
+
+function handleRouteError(err: unknown, reply: FastifyReply) {
+	if (err instanceof WhiteLabelDomainError) {
+		return reply.code(err.statusCode).send({
+			ok: false,
+			error: err.code,
+			message: err.message,
+			...(err.details ? { details: err.details } : {}),
+		});
+	}
+	throw err;
+}
+
+function mapRowToConfig(row: typeof clinicMobileApps.$inferSelect): ClinicMobileAppConfig {
+	const statusParsed =
+		row.apkBuildStatus === "queued" ||
+		row.apkBuildStatus === "building" ||
+		row.apkBuildStatus === "ready" ||
+		row.apkBuildStatus === "failed" ||
+		row.apkBuildStatus === "signing_key_missing"
+			? row.apkBuildStatus
+			: "not_built";
+
+	return {
+		id: row.id,
+		organizationId: row.organizationId,
+		clinicSlug: row.clinicSlug,
+		appName: row.appName,
+		shortName: row.shortName,
+		themeColor: row.themeColor,
+		backgroundColor: row.backgroundColor,
+		iconSourceStorageKey: row.iconSourceStorageKey,
+		iconsGeneratedAt: row.iconsGeneratedAt?.toISOString() ?? null,
+		manifestVersion: row.manifestVersion,
+		androidPackageId: row.androidPackageId,
+		rustoreUrl: row.rustoreUrl,
+		apkBuildStatus: statusParsed,
+		apkVersionCode: row.apkVersionCode,
+		apkVersionName: row.apkVersionName,
+		apkArtifactKey: row.apkArtifactKey,
+		apkSha256: row.apkSha256,
+		apkLastError: row.apkLastError,
+		hasSigningKeystore: Boolean(
+			row.signingKeystoreEncrypted &&
+				row.signingKeyAlias &&
+				row.signingKeyPasswordEncrypted,
+		),
+		vapidPublicKey: row.vapidPublicKey,
+		isEnabled: row.isEnabled,
+	};
+}
+
+async function resolveEnabledClinicMobileAppBySlug(clinicSlug: string): Promise<{
+	organizationId: string;
+	config: ClinicMobileAppConfig;
+} | null> {
+	const pri = await resolvePublicRouteIndex("clinic_mobile_app_slug", clinicSlug);
+	if (pri.status !== "found") return null;
+
+	const row = await withTenantReadCtx(pri.organizationId, async (tx) => {
+		const [found] = await tx
+			.select()
+			.from(clinicMobileApps)
+			.where(eq(clinicMobileApps.clinicSlug, clinicSlug))
+			.limit(1);
+		return found ?? null;
+	});
+
+	if (!row || !row.isEnabled) {
+		return null;
+	}
+	return {
+		organizationId: pri.organizationId,
+		config: mapRowToConfig(row),
+	};
+}
+
+const SAFE_HOST_HEADER_REGEX = /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/;
+
+function resolveRequestOrigin(request: FastifyRequest): string {
+	const envOrigin = process.env.DENTE_PUBLIC_ORIGIN?.trim();
+	if (envOrigin) {
+		try {
+			return new URL(envOrigin).origin;
+		} catch {
+			// Fall back to request headers below
+		}
+	}
+	const trustProxy = process.env.DENTE_TRUST_PROXY === "true";
+	const rawProto =
+		trustProxy && typeof request.headers["x-forwarded-proto"] === "string"
+			? request.headers["x-forwarded-proto"].split(",")[0]?.trim()
+			: request.protocol;
+	const proto = rawProto === "https" ? "https" : "http";
+	const rawHostHeader =
+		trustProxy && typeof request.headers["x-forwarded-host"] === "string"
+			? request.headers["x-forwarded-host"].split(",")[0]?.trim()
+			: request.headers.host;
+	const safeHost =
+		rawHostHeader && SAFE_HOST_HEADER_REGEX.test(rawHostHeader)
+			? rawHostHeader
+			: "127.0.0.1:5173";
+	return `${proto}://${safeHost}`;
+}
+
+async function serveClinicIconRoute(
+	app: FastifyInstance,
+	suffix: string,
+	variant: ClinicIconVariant,
+) {
+	definePublicRoute(app, {
+		method: "GET",
+		path: `/api/portal/:clinicSlug/${suffix}`,
+		reason: "Публичная иконка PWA-приложения клиники (без ПДн)",
+		paramsSchema: ClinicSlugParamsSchema,
+		handler: async ({ params, reply }) => {
+			try {
+				const resolved = await resolveEnabledClinicMobileAppBySlug(params.clinicSlug);
+				if (!resolved) {
+					return reply.code(404).send({ ok: false, error: "CLINIC_APP_NOT_FOUND" });
+				}
+				const png = await readOrGenerateClinicIconPng({
+					clinicSlug: resolved.config.clinicSlug,
+					variant,
+					shortName: resolved.config.shortName,
+					themeColor: resolved.config.themeColor,
+					backgroundColor: resolved.config.backgroundColor,
+				});
+				return reply
+					.header("Content-Type", "image/png")
+					.header("Cache-Control", "public, max-age=86400")
+					.send(png);
+			} catch (err) {
+				return handleRouteError(err, reply);
+			}
+		},
+	});
+}
+
+export async function registerWhiteLabelRoutes(app: FastifyInstance): Promise<void> {
+	// 1. Dynamic per-clinic Web App Manifest (Public, 0 PHI, PRI lookup)
+	definePublicRoute(app, {
+		method: "GET",
+		path: "/api/portal/:clinicSlug/manifest.webmanifest",
+		reason: "Публичный Web App Manifest кабинета пациента клиники (без ПДн)",
+		paramsSchema: ClinicSlugParamsSchema,
+		handler: async ({ params, request, reply }) => {
+			const resolved = await resolveEnabledClinicMobileAppBySlug(params.clinicSlug);
+			if (!resolved) {
+				return reply.code(404).send({ ok: false, error: "CLINIC_APP_NOT_FOUND" });
+			}
+			const built = buildClinicWebAppManifest(resolved.config);
+			const ifNoneMatch = request.headers["if-none-match"];
+			if (typeof ifNoneMatch === "string" && ifNoneMatch === built.etag) {
+				return reply.code(304).send();
+			}
+			return reply
+				.header("Content-Type", "application/manifest+json; charset=utf-8")
+				.header("ETag", built.etag)
+				.header("Cache-Control", "public, max-age=300")
+				.send(built.jsonString);
+		},
+	});
+
+	// 2. Sliced PWA/iOS/Android icons (Public, 0 PHI)
+	await serveClinicIconRoute(app, "icon-180.png", "icon-180");
+	await serveClinicIconRoute(app, "icon-192.png", "icon-192");
+	await serveClinicIconRoute(app, "icon-512.png", "icon-512");
+	await serveClinicIconRoute(app, "icon-512-maskable.png", "icon-512-maskable");
+	await serveClinicIconRoute(app, "favicon-32.png", "favicon-32");
+
+	// 3. Get-App Landing Payload + QR + iOS 16.4+ / RuStore Guide
+	definePublicRoute(app, {
+		method: "GET",
+		path: "/api/portal/:clinicSlug/get-app",
+		reason: "Публичная страница установки приложения клиники (PWA / iOS / Android)",
+		paramsSchema: ClinicSlugParamsSchema,
+		handler: async ({ params, request, reply }) => {
+			const resolved = await resolveEnabledClinicMobileAppBySlug(params.clinicSlug);
+			if (!resolved) {
+				return reply.code(404).send({ ok: false, error: "CLINIC_APP_NOT_FOUND" });
+			}
+			const origin = resolveRequestOrigin(request);
+			const payload = buildClinicGetAppPayload(resolved.config, origin);
+			return reply.send({ ok: true, data: payload });
+		},
+	});
+
+	// 4. Patient Push Subscription Endpoints (0 PHI, verified Portal JWT, auto-revoked on logout)
+	definePublicRoute(app, {
+		method: "POST",
+		path: "/api/portal/:clinicSlug/push/subscribe",
+		reason: "Регистрация WebPush/FCM-подписки авторизованного пациента кабинета",
+		paramsSchema: ClinicSlugParamsSchema,
+		bodySchema: PushSubscribeInputSchema,
+		handler: async ({ params, body, request, reply }) => {
+			try {
+				const auth = await extractPortalPatient(request);
+				if (!auth) {
+					return reply.code(401).send({
+						ok: false,
+						error: "PORTAL_AUTH_REQUIRED",
+						message: "Требуется авторизация в кабинете пациента.",
+					});
+				}
+				const resolved = await resolveEnabledClinicMobileAppBySlug(params.clinicSlug);
+				if (!resolved || resolved.organizationId !== auth.organizationId) {
+					return reply.code(404).send({ ok: false, error: "CLINIC_APP_NOT_FOUND" });
+				}
+				const saved = await upsertPushSubscription({
+					organizationId: auth.organizationId,
+					subject: { patientId: auth.patientId },
+					input: body,
+				});
+				return reply.code(201).send({ ok: true, data: saved });
+			} catch (err) {
+				return handleRouteError(err, reply);
+			}
+		},
+	});
+
+	definePublicRoute(app, {
+		method: "POST",
+		path: "/api/public/portal/:token/push-subscribe",
+		reason: "Регистрация WebPush-подписки по валидному токену кабинета пациента",
+		rateLimit: { max: 20, timeWindow: "1 minute" },
+		paramsSchema: TokenParamsSchema,
+		bodySchema: PushSubscribeInputSchema,
+		handler: async ({ params, body, request, reply }) => {
+			try {
+				const now = new Date();
+				let auth = await extractPortalPatient(request);
+				if (!auth) {
+					auth = await extractPortalPatientFromRawToken(params.token);
+				}
+				if (!auth) {
+					const tokenHash = crypto
+						.createHash("sha256")
+						.update(params.token)
+						.digest("hex");
+					const pri = await resolvePublicRouteIndex("signing_packet", tokenHash, {
+						activeAt: now,
+					});
+					if (pri.status === "found" && pri.resourceId) {
+						const packet = await withTenantReadCtx(pri.organizationId, async (tx) => {
+							const [row] = await tx
+								.select({
+									patientId: signingPackets.patientId,
+									organizationId: signingPackets.organizationId,
+									expiresAt: signingPackets.expiresAt,
+									status: signingPackets.status,
+									supersededByPacketId: signingPackets.supersededByPacketId,
+								})
+								.from(signingPackets)
+								.where(eq(signingPackets.id, pri.resourceId ?? ""))
+								.limit(1);
+							return row ?? null;
+						});
+						const packetValid =
+							packet !== null &&
+							packet.supersededByPacketId === null &&
+							packet.status !== "expired" &&
+							packet.status !== "superseded" &&
+							packet.status !== "voided" &&
+							(packet.expiresAt === null || packet.expiresAt > now);
+						if (packetValid && packet) {
+							auth = {
+								patientId: packet.patientId,
+								organizationId: packet.organizationId,
+							};
+						}
+					}
+				}
+				if (!auth) {
+					return reply.code(401).send({
+						ok: false,
+						error: "PORTAL_TOKEN_INVALID",
+						message: "Токен доступа пациента недействителен или отозван.",
+					});
+				}
+				const saved = await upsertPushSubscription({
+					organizationId: auth.organizationId,
+					subject: { patientId: auth.patientId },
+					input: body,
+				});
+				return reply.code(201).send({ ok: true, data: saved });
+			} catch (err) {
+				return handleRouteError(err, reply);
+			}
+		},
+	});
+
+	definePublicRoute(app, {
+		method: "POST",
+		path: "/api/portal/:clinicSlug/push/unsubscribe",
+		reason: "Отзыв WebPush-подписки авторизованного пациента",
+		paramsSchema: ClinicSlugParamsSchema,
+		bodySchema: PushUnsubscribeInputSchema,
+		handler: async ({ params, body, request, reply }) => {
+			const auth = await extractPortalPatient(request);
+			if (!auth) {
+				return reply.code(401).send({ ok: false, error: "PORTAL_AUTH_REQUIRED" });
+			}
+			const resolved = await resolveEnabledClinicMobileAppBySlug(params.clinicSlug);
+			if (!resolved || resolved.organizationId !== auth.organizationId) {
+				return reply.code(404).send({ ok: false, error: "CLINIC_APP_NOT_FOUND" });
+			}
+			const revokedCount = await revokePushSubscriptionsForPatient({
+				organizationId: auth.organizationId,
+				patientId: auth.patientId,
+				endpoint: body.endpoint,
+				reason: "patient_explicit_unsubscribe",
+			});
+			return reply.send({ ok: true, data: { revokedCount } });
+		},
+	});
+
+	definePublicRoute(app, {
+		method: "DELETE",
+		path: "/api/portal/push-subscriptions",
+		reason: "Массовый отзыв активных push-подписок пациента при выходе с устройства",
+		bodySchema: PushUnsubscribeInputSchema.optional(),
+		handler: async ({ body, request, reply }) => {
+			const auth = await extractPortalPatient(request);
+			if (!auth) {
+				return reply.code(401).send({ ok: false, error: "PORTAL_AUTH_REQUIRED" });
+			}
+			const revokedCount = await revokePushSubscriptionsForPatient({
+				organizationId: auth.organizationId,
+				patientId: auth.patientId,
+				endpoint: body?.endpoint,
+				reason: "patient_delete_subscriptions",
+			});
+			return reply.send({ ok: true, data: { revokedCount } });
+		},
+	});
+
+	// 5. Ephemeral /demo Sandbox (TTL 2h, 0 PHI export)
+	definePublicRoute(app, {
+		method: "POST",
+		path: "/api/demo/ephemeral-session",
+		reason: "Создание временной 2-часовой демо-песочницы без доступа к реальным ПДн",
+		rateLimit: { max: 30, timeWindow: "1 minute" },
+		bodySchema: DemoSessionCreateBodySchema,
+		handler: async ({ body, reply }) => {
+			const session = createEphemeralDemoSession({
+				preset: body?.preset,
+				clinicName: body?.clinicName,
+			});
+			return reply.code(201).send({ ok: true, data: session });
+		},
+	});
+
+	definePublicRoute(app, {
+		method: "GET",
+		path: "/api/demo/ephemeral-session/:sessionId",
+		reason: "Проверка активности 2-часовой демо-песочницы",
+		paramsSchema: DemoSessionParamsSchema,
+		handler: async ({ params, reply }) => {
+			const session = getEphemeralDemoSession(params.sessionId);
+			if (!session) {
+				return reply.code(404).send({
+					ok: false,
+					error: "DEMO_SESSION_EXPIRED",
+					message: "Срок действия демо-сессии (2 часа) истёк.",
+				});
+			}
+			return reply.send({ ok: true, data: session });
+		},
+	});
+
+	definePublicRoute(app, {
+		method: "POST",
+		path: "/api/demo/ephemeral-session/:sessionId/ai-quota",
+		reason: "Учёт лимита вызовов ассистента внутри демо-песочницы",
+		paramsSchema: DemoSessionParamsSchema,
+		handler: async ({ params, reply }) => {
+			try {
+				const updated = consumeDemoAiCall(params.sessionId);
+				return reply.send({ ok: true, data: updated });
+			} catch (err) {
+				return handleRouteError(err, reply);
+			}
+		},
+	});
+
+	definePublicRoute(app, {
+		method: "POST",
+		path: "/api/demo/ephemeral-session/cleanup",
+		reason: "Очистка истекших 2-часовых демо-сессий",
+		handler: async ({ reply }) => {
+			const summary = purgeExpiredDemoSessions();
+			return reply.send({ ok: true, data: summary });
+		},
+	});
+
+	// 6. Clinic Staff White-Label App Management (Tenant Isolated)
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/settings/mobile-app",
+		permission: "settings.read",
+		handler: async ({ tx, organizationId }) => {
+			const [existing] = await tx
+				.select()
+				.from(clinicMobileApps)
+				.where(eq(clinicMobileApps.organizationId, organizationId))
+				.limit(1);
+
+			if (existing) {
+				return { ok: true, data: mapRowToConfig(existing) };
+			}
+
+			const [org] = await tx
+				.select({ name: organizations.name })
+				.from(organizations)
+				.where(eq(organizations.id, organizationId))
+				.limit(1);
+
+			const fallbackSlug = `clinic-${organizationId.slice(0, 8)}`.toLowerCase();
+			return {
+				ok: true,
+				data: {
+					organizationId,
+					clinicSlug: fallbackSlug,
+					appName: org?.name?.slice(0, 40) ?? "Клиника",
+					shortName: org?.name?.slice(0, 16) ?? "Клиника",
+					themeColor: "#0D9488",
+					backgroundColor: "#F8FAFC",
+					manifestVersion: 1,
+					apkBuildStatus: "not_built",
+					apkVersionCode: 1,
+					apkVersionName: "1.0.0",
+					hasSigningKeystore: false,
+					isEnabled: false,
+				},
+			};
+		},
+	});
+
+	defineStreamRoute(app, {
+		method: "PUT",
+		path: "/api/settings/mobile-app",
+		permission: "settings.write",
+		bodyLimit: 5 * 1024 * 1024,
+		bodySchema: ClinicMobileAppUpsertInputSchema,
+		handler: async ({ runReadTx, runWriteTx, organizationId, body, reply }) => {
+			try {
+				const existingMeta = await runReadTx(async (tx) => {
+					const [existing] = await tx
+						.select({
+							id: clinicMobileApps.id,
+							clinicSlug: clinicMobileApps.clinicSlug,
+							manifestVersion: clinicMobileApps.manifestVersion,
+						})
+						.from(clinicMobileApps)
+						.where(eq(clinicMobileApps.organizationId, organizationId))
+						.limit(1);
+					return existing ?? null;
+				});
+
+				const clinicSlug =
+					body.clinicSlug ??
+					existingMeta?.clinicSlug ??
+					`clinic-${organizationId.slice(0, 8)}`.toLowerCase();
+
+				const sourceBuffer = body.iconSourceBase64
+					? Buffer.from(body.iconSourceBase64, "base64")
+					: undefined;
+
+				// Sharp icon slicing runs strictly in memory outside PG TX; disk/cache write happens ONLY after DB unique-slug commit.
+				const sliced = await sliceClinicAppIcons({
+					clinicSlug,
+					shortName: body.shortName,
+					themeColor: body.themeColor,
+					backgroundColor: body.backgroundColor,
+					sourceBuffer,
+					persistToDisk: false,
+				});
+
+				let saved: ClinicMobileAppConfig;
+				try {
+					saved = await runWriteTx(async (tx) => {
+						const now = new Date();
+						const nextVersion = (existingMeta?.manifestVersion ?? 0) + 1;
+						const [row] = await tx
+							.insert(clinicMobileApps)
+							.values({
+								organizationId,
+								clinicSlug,
+								appName: body.appName,
+								shortName: body.shortName,
+								themeColor: body.themeColor,
+								backgroundColor: body.backgroundColor,
+								iconSourceStorageKey: sliced.storageKeyPrefix,
+								iconsGeneratedAt: now,
+								manifestVersion: nextVersion,
+								androidPackageId: body.androidPackageId ?? null,
+								rustoreUrl: body.rustoreUrl ?? null,
+								isEnabled: body.isEnabled,
+								createdAt: now,
+								updatedAt: now,
+							})
+							.onConflictDoUpdate({
+								target: [clinicMobileApps.organizationId],
+								set: {
+									clinicSlug,
+									appName: body.appName,
+									shortName: body.shortName,
+									themeColor: body.themeColor,
+									backgroundColor: body.backgroundColor,
+									iconSourceStorageKey: sliced.storageKeyPrefix,
+									iconsGeneratedAt: now,
+									manifestVersion: nextVersion,
+									androidPackageId: body.androidPackageId ?? null,
+									rustoreUrl: body.rustoreUrl ?? null,
+									isEnabled: body.isEnabled,
+									updatedAt: now,
+								},
+							})
+							.returning();
+
+						if (!row) {
+							throw new WhiteLabelDomainError(
+								500,
+								"MOBILE_APP_SAVE_FAILED",
+								"Не удалось сохранить настройки мобильного приложения.",
+							);
+						}
+						await ensureClinicVapidKeysInTx(tx, organizationId);
+						const [refreshed] = await tx
+							.select()
+							.from(clinicMobileApps)
+							.where(eq(clinicMobileApps.id, row.id))
+							.limit(1);
+						return mapRowToConfig(refreshed ?? row);
+					});
+				} catch (dbErr) {
+					const cause =
+						dbErr instanceof Error && "cause" in dbErr ? dbErr.cause : dbErr;
+					const pgCode =
+						cause !== null && typeof cause === "object" && "code" in cause
+							? Reflect.get(cause, "code")
+							: undefined;
+					if (pgCode === "23505") {
+						throw new WhiteLabelDomainError(
+							409,
+							"CLINIC_SLUG_TAKEN",
+							"Этот адрес (slug) мобильного приложения уже занят другой клиникой.",
+						);
+					}
+					throw dbErr;
+				}
+
+				await persistSlicedIconsToCacheAndDisk(clinicSlug, sliced);
+
+				return reply.send({ ok: true, data: saved });
+			} catch (err) {
+				return handleRouteError(err, reply);
+			}
+		},
+	});
+
+	defineTenantMutation(app, {
+		method: "POST",
+		path: "/api/settings/mobile-app/keystore",
+		permission: "settings.write",
+		idempotency: "optional_header",
+		bodySchema: KeystoreUploadBodySchema,
+		handler: async ({ tx, organizationId, body, reply }) => {
+			try {
+				const result = await saveClinicApkSigningKeystore({
+					tx,
+					organizationId,
+					keystoreBase64: body.keystoreBase64,
+					keyAlias: body.keyAlias,
+					keyPassword: body.keyPassword,
+				});
+				return { ok: true, data: result };
+			} catch (err) {
+				return handleRouteError(err, reply);
+			}
+		},
+	});
+
+	defineStreamRoute(app, {
+		method: "POST",
+		path: "/api/settings/mobile-app/build-apk",
+		permission: "settings.write",
+		bodySchema: BuildApkBodySchema,
+		handler: async ({ organizationId, body, request, reply }) => {
+			try {
+				const originUrl = new URL(resolveRequestOrigin(request));
+				const result = await enqueueClinicApkBuild({
+					organizationId,
+					originHost: originUrl.hostname,
+					androidPackageIdOverride: body?.androidPackageId,
+				});
+				return reply.send({ ok: true, data: result });
+			} catch (err) {
+				return handleRouteError(err, reply);
+			}
+		},
+	});
+
+	defineTenantQuery(app, {
+		method: "GET",
+		path: "/api/settings/mobile-app/table-tent",
+		permission: "settings.read",
+		handler: async ({ tx, organizationId, request, reply }) => {
+			const [row] = await tx
+				.select()
+				.from(clinicMobileApps)
+				.where(eq(clinicMobileApps.organizationId, organizationId))
+				.limit(1);
+			if (!row) {
+				return reply.code(404).send({
+					ok: false,
+					error: "MOBILE_APP_CONFIG_NOT_FOUND",
+					message: "Сначала настройте мобильное приложение клиники.",
+				});
+			}
+			const config = mapRowToConfig(row);
+			const payload = buildClinicGetAppPayload(config, resolveRequestOrigin(request));
+			return { ok: true, data: payload.tableTentPayload };
+		},
+	});
+}

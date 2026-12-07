@@ -46,3 +46,4 @@ export * from "./v2v5ClinicalAiBrain.js";
 export * from "./c1c4AiConfigurator.js";
 export * from "./medlegalL2L3.js";
 export * from "./medlegalL4L6.js";
+export * from "./g1M7WhiteLabelAndMigration.js";

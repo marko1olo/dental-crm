@@ -89,6 +89,7 @@ import { registerManagerReportsRoutes } from "../routes/managerReportsRoutes.js"
 import { registerSberbankRoutes } from "../routes/sberbankRoutes/index.js";
 import { registerSberPosWebhookRoutes } from "../routes/payments/sberWebhook/index.js";
 import { registerFiscalReceiptRoutes } from "../routes/fiscal/fiscalReceiptRoutes.js";
+import { registerV3F1F2FiscalAndFleetRoutes } from "../routes/fiscal/v3F1F2FiscalAndFleetRoutes.js";
 import { registerPaymentSagaRoutes } from "../routes/payments/paymentSagaRoutes.js";
 import { registerSbpRoutes as registerSbpQrRoutes } from "../routes/sbp/index.js";
 import { registerScheduleRoutes } from "../routes/schedule.js";
@@ -131,7 +132,9 @@ import { registerV3B5Routes } from "../routes/v3b5/index.js";
 import { registerV3B6Routes } from "../routes/v3b6/index.js";
 import { registerSec6Routes } from "../routes/sec6/index.js";
 import { registerPublicAssetsRoutes } from "../routes/publicAssetsRoutes.js";
+import { registerPublicAtmosphereRoutes } from "../routes/publicAtmosphereRoutes.js";
 import { registerMedLegalRoutes } from "../routes/medlegal/index.js";
+import { registerWhiteLabelRoutes } from "../routes/whitelabel/whitelabelRoutes.js";
 
 /**
  * Регистрация всех доменных групп маршрутов Dente API.
@@ -329,6 +332,9 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 	// Потоковая отдача тяжёлых ONNX-моделей и демо-DICOM/RVG из apps/api/data/ (Волна F6)
 	await registerPublicAssetsRoutes(app);
 
+	// On-demand галерея фонов VisualAtmosphereEngine v2 вне Android APK (Волна V3-F9)
+	await registerPublicAtmosphereRoutes(app);
+
 	// Multi-Branch Network & Franchise HQ (Волна V3-B1)
 	await registerNetworkRoutes(app);
 
@@ -362,4 +368,10 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 
 	// Live ModelManifestV2 sync, availability reporting & on-device STT routes
 	await registerAiModelsSyncRoutes(app);
+
+	// G1 White-Label PWA, WebPush (0 PHI), APK Build Queue & Ephemeral /demo Sandbox
+	await registerWhiteLabelRoutes(app);
+
+	// Horizon-V3F1F2: Mixed VAT 2026, PaymentFiscalSaga, Branch Offline Leases, Fleet Upgrade & Resource Governor
+	registerV3F1F2FiscalAndFleetRoutes(app);
 }

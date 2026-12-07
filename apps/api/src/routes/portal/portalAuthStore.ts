@@ -244,13 +244,10 @@ export function resetPortalOtpRateLimitsForTesting(): void {
  * Извлекает валидную сессию пациента личного кабинета из заголовка Authorization.
  * Проверяет подпись JWT, локальный BoundedTtlMap кэш отзыва и актуальность в PostgreSQL (`portal_revoked_tokens`).
  */
-export async function extractPortalPatient(
-	request: FastifyRequest,
+export async function extractPortalPatientFromRawToken(
+	token: string,
 	executor?: TenantDb,
 ): Promise<AuthenticatedPortalPatient | null> {
-	const authHeader = request.headers.authorization;
-	if (!authHeader?.startsWith("Bearer ")) return null;
-	const token = authHeader.slice("Bearer ".length).trim();
 	if (!token) return null;
 	if (revokedPortalTokens.has(token) || revokedPortalTokenHashes.has(hashPortalToken(token))) {
 		return null;
@@ -272,6 +269,16 @@ export async function extractPortalPatient(
 		return null;
 	}
 	return { patientId: payload.sub, organizationId: payload.organizationId };
+}
+
+export async function extractPortalPatient(
+	request: FastifyRequest,
+	executor?: TenantDb,
+): Promise<AuthenticatedPortalPatient | null> {
+	const authHeader = request.headers.authorization;
+	if (!authHeader?.startsWith("Bearer ")) return null;
+	const token = authHeader.slice("Bearer ".length).trim();
+	return extractPortalPatientFromRawToken(token, executor);
 }
 
 export interface FoundPatientByPhone {

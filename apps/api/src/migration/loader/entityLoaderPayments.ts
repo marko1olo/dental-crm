@@ -133,6 +133,8 @@ export async function loadPayments(input: {
 		paidAt: Date;
 		clientMutationId: string;
 		note: string;
+		legacyFiscalDocNumber: string | null;
+		legacyFiscalReceiptDate: Date | null;
 	}
 
 	const prepared: PreparedPayment[] = [];
@@ -235,6 +237,17 @@ export async function loadPayments(input: {
 						? `Возврат перенесён из «${input.sourceName}».`
 						: `Перенесено из «${input.sourceName}».`;
 
+		const legacyFiscalDocNumber =
+			readString(v, "legacyFiscalDocNumber") ?? readString(v, "fiscalDocNumber") ?? null;
+		const legacyFiscalReceiptDateRaw =
+			readString(v, "legacyFiscalReceiptDate") ?? readString(v, "fiscalReceiptDate");
+		const parsedLegacyReceiptDate = legacyFiscalReceiptDateRaw
+			? storedDateTimeToUtc(legacyFiscalReceiptDateRaw, timeZone, PAYMENT_DEFAULT_MINUTES)
+			: null;
+		const legacyReceiptMoment = parsedLegacyReceiptDate
+			? transferredMoment(parsedLegacyReceiptDate)
+			: null;
+
 		prepared.push({
 			row,
 			sourceEntityId,
@@ -249,6 +262,11 @@ export async function loadPayments(input: {
 			paidAt: paidMoment.at,
 			clientMutationId,
 			note: rawNote ? `${rawNote} | ${baseNote}` : baseNote,
+			legacyFiscalDocNumber,
+			legacyFiscalReceiptDate:
+				legacyReceiptMoment && legacyReceiptMoment.known
+					? legacyReceiptMoment.at
+					: null,
 		});
 	}
 
@@ -386,6 +404,13 @@ export async function loadPayments(input: {
 					item.kind === "opening_advance"
 						? { operationType: "income" }
 						: null,
+				legacyAdvanceAlreadyFiscalized: item.kind === "opening_advance",
+				legacyFiscalDocNumber:
+					item.kind === "opening_advance" ? item.legacyFiscalDocNumber : null,
+				legacyFiscalReceiptDate:
+					item.kind === "opening_advance" ? item.legacyFiscalReceiptDate : null,
+				legacyAdvanceRemainingKopecks:
+					item.kind === "opening_advance" ? item.absKopecks : null,
 				note: item.note,
 			};
 		};
@@ -640,6 +665,11 @@ export async function loadPayments(input: {
 									method: nextValues.method,
 									status: nextValues.status,
 									paidAt: nextValues.paidAt,
+									fiscalReceipt: nextValues.fiscalReceipt,
+									legacyAdvanceAlreadyFiscalized: nextValues.legacyAdvanceAlreadyFiscalized,
+									legacyFiscalDocNumber: nextValues.legacyFiscalDocNumber,
+									legacyFiscalReceiptDate: nextValues.legacyFiscalReceiptDate,
+									legacyAdvanceRemainingKopecks: nextValues.legacyAdvanceRemainingKopecks,
 									note: nextValues.note,
 									updatedAt: new Date(),
 								})
@@ -685,6 +715,11 @@ export async function loadPayments(input: {
 							.set({
 								amountKopecks: nextValues.amountKopecks,
 								status: nextValues.status,
+								fiscalReceipt: nextValues.fiscalReceipt,
+								legacyAdvanceAlreadyFiscalized: nextValues.legacyAdvanceAlreadyFiscalized,
+								legacyFiscalDocNumber: nextValues.legacyFiscalDocNumber,
+								legacyFiscalReceiptDate: nextValues.legacyFiscalReceiptDate,
+								legacyAdvanceRemainingKopecks: nextValues.legacyAdvanceRemainingKopecks,
 								note: nextValues.note,
 								updatedAt: new Date(),
 							})

@@ -393,18 +393,31 @@ export const ALLOWED_RELAY_ROUTES: readonly { readonly path: string; readonly ex
 	{ path: "/api/portal/family", exact: false },
 	{ path: "/api/portal/tax-certificates", exact: false },
 	{ path: "/api/portal/push", exact: false },
+	{ path: "/api/portal/push-subscriptions", exact: true },
+	{ path: "/api/portal/get-app", exact: false },
+	{ path: "/api/portal/ortho/checkins", exact: false },
 	{ path: "/api/public/booking", exact: false },
 	{ path: "/api/public-booking", exact: false },
 	{ path: "/api/public/implant-passport", exact: false },
 	{ path: "/api/public/consents", exact: false },
+	{ path: "/api/public/portal", exact: false },
 	{ path: "/api/public/budget", exact: false },
-	{ path: "/api/warranty/verify", exact: false },
+	{ path: "/api/public/budgets", exact: false },
+	{ path: "/api/warranty", exact: false },
 	{ path: "/api/installments", exact: false },
 	{ path: "/api/p", exact: false },
 	{ path: "/api/whatsapp/webhook", exact: false },
 	{ path: "/api/telegram/webhook", exact: false },
+	{ path: "/api/max/webhook", exact: false },
+	{ path: "/api/vk/webhook", exact: false },
 	{ path: "/api/sbp/webhook", exact: false },
 	{ path: "/api/integrations/prodoctorov", exact: false },
+	{ path: "/api/integrations/sberhealth", exact: false },
+	{ path: "/api/integrations/napopravku", exact: false },
+	{ path: "/api/integrations/yandex-maps", exact: false },
+	{ path: "/api/demo", exact: false },
+	{ path: "/api/checkout", exact: false },
+	{ path: "/api/partner", exact: false },
 	{ path: "/api/v1/webhooks", exact: false },
 	{ path: "/api/webhooks/booking", exact: false },
 	{ path: "/api/webhooks/telegram", exact: false },
@@ -423,7 +436,8 @@ export const RESTRICTED_STAFF_TUNNEL_PREFIXES: readonly string[] = [
 	"/api/analytics/fraud-audit",
 ];
 
-const PORTAL_MANIFEST_ROUTE_PATTERN = /^\/api\/portal\/[^/]+\/manifest\.webmanifest$/;
+const PORTAL_WHITELABEL_ROUTE_PATTERN =
+	/^\/api\/portal\/[a-z][a-z0-9_-]{1,40}\/(manifest\.webmanifest|icon-(?:180|192|512)(?:-maskable)?\.png|favicon-32\.png|get-app|push\/(?:subscribe|unsubscribe)|ortho\/checkins)$/;
 
 function normalizeRelayUrlPath(urlPath: string): string | null {
 	if (!urlPath || typeof urlPath !== "string") return null;
@@ -431,7 +445,8 @@ function normalizeRelayUrlPath(urlPath: string): string | null {
 	let decodedPath: string;
 	try {
 		decodedPath = decodeURIComponent(rawPath);
-	} catch {
+	} catch (err) {
+		void err;
 		return null;
 	}
 	if (decodedPath.includes("..")) {
@@ -458,7 +473,7 @@ export function isRouteAllowedForRelay(urlPath: string): boolean {
 	if (isRestrictedStaffTunnelRoute(normalized)) {
 		return false;
 	}
-	if (PORTAL_MANIFEST_ROUTE_PATTERN.test(normalized)) {
+	if (PORTAL_WHITELABEL_ROUTE_PATTERN.test(normalized)) {
 		return true;
 	}
 	return ALLOWED_RELAY_ROUTES.some((allowed) =>
@@ -545,6 +560,9 @@ const BLOCKED_TUNNEL_HEADERS = new Set([
 	"x-admin-secret",
 	"x-dente-superadmin-secret",
 	"x-forwarded-for",
+	"x-forwarded-host",
+	"x-forwarded-proto",
+	"forwarded",
 	"x-real-ip",
 ]);
 

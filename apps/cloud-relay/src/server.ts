@@ -9,6 +9,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { pipeline } from "node:stream/promises";
 import { WebSocketServer, type WebSocket } from "ws";
 import { z } from "zod";
+import { BoundedTtlMap } from "./boundedTtlMap.js";
 import {
 	decodeBinaryFrame,
 	encodeBinaryFrame,
@@ -31,6 +32,15 @@ import {
 } from "./ed25519Auth.js";
 import { createRelayLogger, serializeRelayError, type RelayLogger } from "./logger.js";
 import { RelayRegistry, type EdgeClinicConnection } from "./relayRegistry.js";
+import {
+	PartnerPayoutInputSchema,
+	PartnerRegisterInputSchema,
+	SaasCheckoutInputSchema,
+} from "./controlPlane/controlPlaneSchema.js";
+import {
+	ControlPlaneBillingError,
+	ControlPlaneSaasBillingService,
+} from "./saasBilling/saasBillingService.js";
 
 export interface CloudRelayServerConfig {
 	readonly host?: string | undefined;
@@ -44,6 +54,8 @@ export interface CloudRelayServerConfig {
 	readonly requestTimeoutMs?: number | undefined;
 	readonly heartbeatIntervalMs?: number | undefined;
 	readonly silentLogs?: boolean | undefined;
+	readonly controlPlaneAdminSecret?: string | undefined;
+	readonly saasLicensePrivateKeyPem?: string | undefined;
 }
 
 const edgeHelloSchema = z
@@ -156,6 +168,11 @@ export class CloudRelayServer {
 	private readonly wss: WebSocketServer;
 	private readonly relayPrivateKey: KeyObject | undefined;
 	private readonly relayPublicKey: KeyObject | undefined;
+	readonly saasBilling = new ControlPlaneSaasBillingService();
+	private readonly controlPlaneIpRateLimits = new BoundedTtlMap<string, number>({
+		maxEntries: 20_000,
+		ttlMs: 60_000,
+	});
 	private heartbeatTimer: NodeJS.Timeout | null = null;
 	private started = false;
 
@@ -560,6 +577,11 @@ export class CloudRelayServer {
 			return;
 		}
 
+		if (rawUrl.startsWith("/api/control-plane/")) {
+			await this.handleControlPlaneHttpRequest(req, res, rawUrl);
+			return;
+		}
+
 		const forwardTarget = parseForwardTarget(rawUrl);
 		if (!forwardTarget) {
 			sendJson(res, 404, { error: "NotFound", message: "Unknown cloud relay path" });
@@ -705,6 +727,180 @@ export class CloudRelayServer {
 			}
 		}
 	}
+
+	private isControlPlaneAdminAuthorized(req: IncomingMessage): boolean {
+		const expected =
+			this.config.controlPlaneAdminSecret ??
+			process.env.DENTE_CONTROL_PLANE_ADMIN_SECRET;
+		if (!expected || expected.length < 16) {
+			return false;
+		}
+		const provided = req.headers["x-control-plane-admin-secret"];
+		if (typeof provided !== "string" || provided.length === 0) {
+			return false;
+		}
+		return verifyBearerTokenTimingSafe(provided, expected);
+	}
+
+	private async readLimitedJsonBody(req: IncomingMessage, maxBytes = 64 * 1024): Promise<unknown> {
+		const chunks: Buffer[] = [];
+		let total = 0;
+		for await (const chunk of req) {
+			const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+			total += buf.byteLength;
+			if (total > maxBytes) {
+				throw new ControlPlaneBillingError(413, "PAYLOAD_TOO_LARGE", "Слишком большой запрос.");
+			}
+			chunks.push(buf);
+		}
+		const raw = Buffer.concat(chunks).toString("utf8").trim();
+		if (!raw) return {};
+		return JSON.parse(raw);
+	}
+
+	private isControlPlaneRateLimited(req: IncomingMessage, maxPerMinute = 30): boolean {
+		const ip = req.socket.remoteAddress ?? "unknown";
+		const count = (this.controlPlaneIpRateLimits.get(ip) ?? 0) + 1;
+		this.controlPlaneIpRateLimits.set(ip, count);
+		return count > maxPerMinute;
+	}
+
+	private async handleControlPlaneHttpRequest(
+		req: IncomingMessage,
+		res: ServerResponse,
+		rawUrl: string,
+	): Promise<void> {
+		const pathOnly = rawUrl.split("?")[0] ?? "/";
+		const readAccessHeader = req.headers["x-control-plane-access-token"];
+		const readAccessToken =
+			typeof readAccessHeader === "string" ? readAccessHeader : undefined;
+
+		try {
+			if (req.method === "POST" && pathOnly === "/api/control-plane/partner/register") {
+				if (this.isControlPlaneRateLimited(req)) {
+					sendJson(res, 429, { ok: false, error: "RATE_LIMIT_EXCEEDED" });
+					return;
+				}
+				const body = await this.readLimitedJsonBody(req);
+				const parsed = PartnerRegisterInputSchema.safeParse(body);
+				if (!parsed.success) {
+					sendJson(res, 400, { ok: false, error: "VALIDATION_ERROR", issues: parsed.error.issues });
+					return;
+				}
+				const partner = this.saasBilling.registerPartner(parsed.data);
+				sendJson(res, 201, { ok: true, data: partner });
+				return;
+			}
+
+			if (req.method === "POST" && pathOnly === "/api/control-plane/checkout") {
+				if (this.isControlPlaneRateLimited(req)) {
+					sendJson(res, 429, { ok: false, error: "RATE_LIMIT_EXCEEDED" });
+					return;
+				}
+				const body = await this.readLimitedJsonBody(req);
+				const parsed = SaasCheckoutInputSchema.safeParse(body);
+				if (!parsed.success) {
+					sendJson(res, 400, { ok: false, error: "VALIDATION_ERROR", issues: parsed.error.issues });
+					return;
+				}
+				const result = this.saasBilling.createCheckoutOrder(
+					parsed.data,
+					req.socket.remoteAddress ?? undefined,
+				);
+				sendJson(res, 201, { ok: true, data: result });
+				return;
+			}
+
+			const confirmMatch = /^\/api\/control-plane\/checkout\/([^/]+)\/confirm$/.exec(pathOnly);
+			if (req.method === "POST" && confirmMatch?.[1]) {
+				if (!this.isControlPlaneAdminAuthorized(req)) {
+					sendJson(res, 403, { ok: false, error: "FORBIDDEN", message: "Требуется авторизация control plane." });
+					return;
+				}
+				const signingKey =
+					this.config.saasLicensePrivateKeyPem ??
+					process.env.DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM;
+				if (!signingKey) {
+					sendJson(res, 503, {
+						ok: false,
+						error: "LICENSE_SIGNING_KEY_MISSING",
+						message: "Отсутствует выделенный ключ подписи лицензий Ed25519.",
+					});
+					return;
+				}
+				const order = this.saasBilling.confirmOrderPaidAndIssueLicense(
+					confirmMatch[1],
+					signingKey,
+				);
+				sendJson(res, 200, { ok: true, data: order });
+				return;
+			}
+
+			const orderGetMatch = /^\/api\/control-plane\/checkout\/([^/]+)$/.exec(pathOnly);
+			if (req.method === "GET" && orderGetMatch?.[1]) {
+				const orderId = orderGetMatch[1];
+				const authorized =
+					this.isControlPlaneAdminAuthorized(req) ||
+					this.saasBilling.verifyOrderReadToken(orderId, readAccessToken);
+				if (!authorized) {
+					sendJson(res, 403, { ok: false, error: "FORBIDDEN", message: "Требуется токен доступа к заказу." });
+					return;
+				}
+				const order = this.saasBilling.orders.get(orderId);
+				if (!order) {
+					sendJson(res, 404, { ok: false, error: "ORDER_NOT_FOUND" });
+					return;
+				}
+				sendJson(res, 200, { ok: true, data: order });
+				return;
+			}
+
+			const partnerPayoutMatch = /^\/api\/control-plane\/partner\/([^/]+)\/payout$/.exec(pathOnly);
+			if (req.method === "POST" && partnerPayoutMatch?.[1]) {
+				if (!this.isControlPlaneAdminAuthorized(req)) {
+					sendJson(res, 403, { ok: false, error: "FORBIDDEN", message: "Требуется авторизация control plane." });
+					return;
+				}
+				const body = await this.readLimitedJsonBody(req);
+				const parsed = PartnerPayoutInputSchema.safeParse(body);
+				if (!parsed.success) {
+					sendJson(res, 400, { ok: false, error: "VALIDATION_ERROR", issues: parsed.error.issues });
+					return;
+				}
+				const payout = this.saasBilling.requestPartnerPayout(partnerPayoutMatch[1], parsed.data);
+				sendJson(res, 201, { ok: true, data: payout });
+				return;
+			}
+
+			const partnerDashMatch = /^\/api\/control-plane\/partner\/([^/]+)$/.exec(pathOnly);
+			if (req.method === "GET" && partnerDashMatch?.[1]) {
+				const partnerCode = partnerDashMatch[1];
+				const authorized =
+					this.isControlPlaneAdminAuthorized(req) ||
+					this.saasBilling.verifyPartnerReadToken(partnerCode, readAccessToken);
+				if (!authorized) {
+					sendJson(res, 403, { ok: false, error: "FORBIDDEN", message: "Требуется токен партнёра." });
+					return;
+				}
+				const dash = this.saasBilling.getPartnerDashboard(partnerCode);
+				sendJson(res, 200, { ok: true, data: dash });
+				return;
+			}
+
+			sendJson(res, 404, { ok: false, error: "CONTROL_PLANE_ROUTE_NOT_FOUND" });
+		} catch (err) {
+			if (err instanceof ControlPlaneBillingError) {
+				sendJson(res, err.statusCode, { ok: false, error: err.code, message: err.message });
+				return;
+			}
+			if (err instanceof SyntaxError) {
+				sendJson(res, 400, { ok: false, error: "INVALID_JSON" });
+				return;
+			}
+			this.logger.error({ err: serializeRelayError(err), pathOnly }, "Control plane HTTP failure");
+			sendJson(res, 500, { ok: false, error: "INTERNAL_CONTROL_PLANE_ERROR" });
+		}
+	}
 }
 
 export function createCloudRelayServer(config: CloudRelayServerConfig = {}): CloudRelayServer {
@@ -746,5 +942,7 @@ export function loadCloudRelayServerConfigFromEnv(): CloudRelayServerConfig {
 		clinicPublicKeys,
 		requireEd25519Signatures: process.env.CLOUD_RELAY_REQUIRE_ED25519 === "true",
 		requestTimeoutMs: Number(process.env.CLOUD_RELAY_TIMEOUT_MS || 60_000),
+		controlPlaneAdminSecret: process.env.DENTE_CONTROL_PLANE_ADMIN_SECRET || undefined,
+		saasLicensePrivateKeyPem: process.env.DENTE_SAAS_LICENSE_PRIVATE_KEY_PEM || undefined,
 	};
 }

@@ -201,6 +201,11 @@
 			"types": "./dist/apiClient/index.d.ts",
 			"import": "./dist/apiClient/index.js",
 			"default": "./dist/apiClient/index.js"
+		},
+		"./whitelabel": {
+			"types": "./dist/whitelabel/index.d.ts",
+			"import": "./dist/whitelabel/index.js",
+			"default": "./dist/whitelabel/index.js"
 		}
 	},
 	"scripts": {
