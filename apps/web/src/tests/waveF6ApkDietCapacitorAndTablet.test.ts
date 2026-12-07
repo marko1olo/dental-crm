@@ -376,7 +376,7 @@ describe("Wave F6: APK Diet, Capacitor v8 Hardware Back, BroadcastChannel, Teleg
 		assert.equal(okRes.ok, true);
 	});
 
-	it("6. Public assets diet invariants: radiology/models/proofs removed and auth-art < 300 KB", () => {
+	it("6. Public assets diet invariants: radiology/models/proofs removed and auth-art <= 600 KB (24-36 curated AVIF starter scenes)", () => {
 		const webRoot = fs.existsSync(path.resolve(process.cwd(), "apps/web"))
 			? path.resolve(process.cwd(), "apps/web")
 			: process.cwd();
@@ -397,6 +397,6 @@ describe("Wave F6: APK Diet, Capacitor v8 Hardware Back, BroadcastChannel, Teleg
 			}
 		};
 		walk(authArtDir);
-		assert.ok(authArtBytes > 0 && authArtBytes < 300 * 1024, `auth-art must be < 300 KB, got ${authArtBytes} B`);
+		assert.ok(authArtBytes > 0 && authArtBytes <= 600 * 1024, `auth-art must be <= 600 KB, got ${authArtBytes} B`);
 	});
 });

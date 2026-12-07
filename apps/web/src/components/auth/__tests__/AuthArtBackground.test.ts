@@ -194,4 +194,57 @@ describe("selectAuthArt", () => {
 		assert.equal(result?.pack, "abstract");
 		assert.equal(result?.slot, "morning");
 	});
+
+	it("подбирает светлые сцены под светлые темы и тёмные под тёмные по meanLuminance и смежному hue", () => {
+		const themedManifest: AuthArtItem[] = [
+			{
+				pack: "nature",
+				slot: "day",
+				avif: "bright-sand.avif",
+				lqip: "data:image/webp;base64,AA==",
+				dominantColor: "#e6c994",
+				meanLuminance: 0.68,
+				hue: 39,
+				saturation: 0.55,
+				focalPoint: { x: 42, y: 38 },
+				width: 1280,
+				height: 720,
+			},
+			{
+				pack: "nature",
+				slot: "night",
+				avif: "deep-ocean.avif",
+				lqip: "data:image/webp;base64,AA==",
+				dominantColor: "#0c223a",
+				meanLuminance: 0.08,
+				hue: 211,
+				saturation: 0.65,
+				focalPoint: { x: 55, y: 45 },
+				width: 1280,
+				height: 720,
+			},
+		];
+
+		const warmPick = selectAuthArt(themedManifest, {
+			pack: "all",
+			theme: "warm_sand",
+			seed: 0,
+		});
+		assert.equal(warmPick?.avif, "bright-sand.avif");
+
+		const oceanPick = selectAuthArt(themedManifest, {
+			pack: "all",
+			theme: "ocean",
+			seed: 0,
+		});
+		assert.equal(oceanPick?.avif, "deep-ocean.avif");
+
+		const rotated = selectAuthArt(themedManifest, {
+			pack: "all",
+			theme: "ocean",
+			seed: 0,
+			excludeAvif: "deep-ocean.avif",
+		});
+		assert.equal(rotated?.avif, "bright-sand.avif");
+	});
 });

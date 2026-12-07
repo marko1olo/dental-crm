@@ -1,5 +1,6 @@
 import React from "react";
 import { ArrowRight, CalendarDays, Database, Mic, Sparkles } from "lucide-react";
+import { AuthArtBackground } from "../../../components/auth/AuthArtBackground";
 import {
 	DenteBadge,
 	DenteButton,
@@ -49,11 +50,17 @@ export const ClinicLaunchWizardForkScreen: React.FC<ClinicLaunchWizardForkScreen
 }) => {
 	return (
 		<div className="space-y-4 min-w-0" data-testid="clinic-launch-fork-screen">
-			<div className="space-y-1">
-				<p className="m-0 text-sm text-[var(--ink-2)] leading-relaxed">
-					Выберите удобный способ подготовки рабочего пространства. Расписание и карта пациента
-					доступны сразу, без обязательной анкеты.
-				</p>
+			<div className="relative rounded-2xl border border-[var(--line)] overflow-hidden p-4 sm:p-5 bg-[var(--paper-soft)]">
+				<AuthArtBackground surfaceVariant="portal_header" overlayAlpha={0.35} />
+				<div className="relative z-10 rounded-xl bg-[var(--glass-panel,var(--paper-strong))] border border-[var(--glass-border,var(--line))] backdrop-blur-md p-3.5 sm:p-4 space-y-1">
+					<div className="text-sm font-semibold text-[var(--ink)]">
+						Добро пожаловать в DENTE
+					</div>
+					<p className="m-0 text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
+						Выберите удобный способ подготовки рабочего пространства. Расписание и карта пациента
+						доступны сразу, без обязательной анкеты.
+					</p>
+				</div>
 			</div>
 
 			<DenteCard

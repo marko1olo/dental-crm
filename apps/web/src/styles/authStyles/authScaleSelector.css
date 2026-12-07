@@ -97,11 +97,11 @@
 }
 
 .auth-footer-dot {
-	color: #64748b;
+	color: var(--ink-muted);
 }
 
 .auth-footer-demo-hint {
 	margin-top: 10px;
 	font-size: 11.5px;
-	color: #64748b;
+	color: var(--ink-muted);
 }

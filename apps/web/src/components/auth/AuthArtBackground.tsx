@@ -1,53 +1,50 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { actionFailureToast } from "../../lib/panelStateText";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { safeLocalStorageGetItem } from "../../lib/safeLocalStorage";
 import { logger } from "../../utils/logger";
-import { showToast } from "../GlobalToast";
+import {
+	ATMOSPHERE_SETTINGS_EVENT,
+	ATMOSPHERE_SETTINGS_STORAGE_KEY,
+	type AuthArtSettingsState,
+	DEFAULT_ATMOSPHERE_SETTINGS,
+	isAtmosphereLowSpecActive,
+	isSaveDataOrSlowConnection,
+	loadRichAtmosphereManifest,
+	loadStarterAtmosphereManifest,
+	mergeAtmosphereManifests,
+	parseAtmosphereSettingsPatch,
+	readAtmosphereSettings,
+	warmAtmosphereAssetCache,
+} from "./atmospherePreferences";
 import {
 	type AuthArtItem,
-	type AuthArtPack,
 	getCurrentTimeSlot,
+	resolveArtAssetUrl,
 	selectAuthArt,
 } from "./authArtSelector";
 
-export interface AuthArtSettingsState {
-	enabled: boolean;
-	pack: AuthArtPack | string;
-	dynamicByTimeOfDay: boolean;
-}
+export type { AuthArtSettingsState };
 
-function isObjectRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null;
-}
+export type AtmosphereSurfaceVariant =
+	| "auth_split"
+	| "boot_splash"
+	| "privacy_shield"
+	| "showcase_hero"
+	| "lounge_tv"
+	| "portal_header";
 
-function parseAuthArtSettingsPatch(raw: string): Partial<AuthArtSettingsState> | null {
-	const parsed: unknown = JSON.parse(raw);
-	if (!isObjectRecord(parsed)) return null;
-	const patch: Partial<AuthArtSettingsState> = {};
-	if (typeof parsed.enabled === "boolean") patch.enabled = parsed.enabled;
-	if (typeof parsed.pack === "string") patch.pack = parsed.pack;
-	if (typeof parsed.dynamicByTimeOfDay === "boolean") patch.dynamicByTimeOfDay = parsed.dynamicByTimeOfDay;
-	return patch;
-}
+const LIGHT_THEME_IDS = new Set(["light", "warm_sand", "sakura", "calm_teal", "contrast"]);
+const DARK_THEME_IDS = new Set(["dark", "night", "ocean", "emerald", "cyber_xray"]);
 
-function isAuthArtItem(value: unknown): value is AuthArtItem {
-	return (
-		isObjectRecord(value) &&
-		typeof value.pack === "string" &&
-		typeof value.slot === "string" &&
-		typeof value.avif === "string" &&
-		typeof value.webp === "string" &&
-		typeof value.lqip === "string" &&
-		typeof value.dominantColor === "string"
-	);
-}
+const SESSION_SEED = Math.floor(Math.random() * 100_000);
 
-function extractErrorStatus(err: unknown): number | null {
-	if (isObjectRecord(err) && typeof err.status === "number") {
-		return err.status;
-	}
-	return null;
-}
+const SURFACE_SCRIM_BIAS: Readonly<Record<AtmosphereSurfaceVariant, number>> = {
+	auth_split: 0,
+	boot_splash: 0.04,
+	privacy_shield: 0.08,
+	showcase_hero: 0.14,
+	lounge_tv: 0.1,
+	portal_header: 0.06,
+};
 
 export function calculateAdaptiveScrimAlpha(
 	dominantColor?: string | null,
@@ -56,19 +53,18 @@ export function calculateAdaptiveScrimAlpha(
 ): number {
 	if (!dominantColor) return Math.max(baseAlpha, 0.35);
 	const clean = dominantColor.replace("#", "").trim();
-	const r = parseInt(clean.slice(0, 2), 16);
-	const g = parseInt(clean.slice(2, 4), 16);
-	const b = parseInt(clean.slice(4, 6), 16);
+	const r = Number.parseInt(clean.slice(0, 2), 16);
+	const g = Number.parseInt(clean.slice(2, 4), 16);
+	const b = Number.parseInt(clean.slice(4, 6), 16);
 	if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b)) {
 		return Math.max(baseAlpha, 0.35);
 	}
 	const lum = 0.2126 * (r / 255) + 0.7152 * (g / 255) + 0.0722 * (b / 255);
 	if (themeMode === "light") {
-		// In light theme, soft scrim preserves morning radiance while softening dark contrast
 		if (lum < 0.25) {
 			return Math.min(Math.max(baseAlpha, 0.3), 0.45);
 		}
-		return Math.min(Math.max(baseAlpha, 0.15), 0.25);
+		return Math.min(Math.max(baseAlpha, 0.15), 0.28);
 	}
 	if (lum > 0.35) {
 		return Math.max(baseAlpha, 0.55);
@@ -78,63 +74,65 @@ export function calculateAdaptiveScrimAlpha(
 
 export function isThemeLight(theme?: string | null): boolean {
 	if (!theme) return false;
-	const lightThemes = new Set(["light", "warm_sand", "sakura", "calm_teal", "contrast"]);
-	if (lightThemes.has(theme)) return true;
-	const darkThemes = new Set(["dark", "night", "ocean", "emerald", "cyber_xray"]);
-	if (darkThemes.has(theme)) return false;
-	return false;
+	return LIGHT_THEME_IDS.has(theme);
 }
 
-function resolveInitialThemeIsLight(): boolean {
+function resolveInitialThemeState(): { themeId: string; isLight: boolean } {
 	if (typeof document !== "undefined" && document.documentElement) {
 		const dataTheme = document.documentElement.getAttribute?.("data-theme");
-		if (dataTheme) {
-			if (isThemeLight(dataTheme)) return true;
-			if (["dark", "night", "ocean", "emerald", "cyber_xray"].includes(dataTheme)) return false;
+		if (dataTheme && (LIGHT_THEME_IDS.has(dataTheme) || DARK_THEME_IDS.has(dataTheme))) {
+			return { themeId: dataTheme, isLight: LIGHT_THEME_IDS.has(dataTheme) };
 		}
-		if (document.documentElement.classList?.contains?.("light")) return true;
-		if (document.documentElement.classList?.contains?.("dark")) return false;
+		if (document.documentElement.classList?.contains?.("light")) {
+			return { themeId: "light", isLight: true };
+		}
+		if (document.documentElement.classList?.contains?.("dark")) {
+			return { themeId: "dark", isLight: false };
+		}
 	}
 	const stored = safeLocalStorageGetItem("dente_theme_mode") || safeLocalStorageGetItem("dente_theme");
-	if (stored) {
-		if (isThemeLight(stored)) return true;
-		if (["dark", "night", "ocean", "emerald", "cyber_xray"].includes(stored)) return false;
+	if (stored && (LIGHT_THEME_IDS.has(stored) || DARK_THEME_IDS.has(stored))) {
+		return { themeId: stored, isLight: LIGHT_THEME_IDS.has(stored) };
 	}
 	if (typeof window !== "undefined" && window.matchMedia) {
-		return !window.matchMedia("(prefers-color-scheme: dark)").matches;
+		const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+		return { themeId: prefersDark ? "dark" : "light", isLight: !prefersDark };
 	}
-	return false;
+	return { themeId: "dark", isLight: false };
 }
 
 export interface AuthArtBackgroundProps {
 	settings?: Partial<AuthArtSettingsState> | undefined;
 	overlayAlpha?: number | undefined;
+	surfaceVariant?: AtmosphereSurfaceVariant | undefined;
+	rotateIntervalMs?: number | undefined;
 	className?: string | undefined;
 }
 
 export function AuthArtBackground({
 	settings: propSettings,
 	overlayAlpha = 0.25,
+	surfaceVariant = "auth_split",
+	rotateIntervalMs = 0,
 	className,
 }: AuthArtBackgroundProps = {}) {
 	const [manifest, setManifest] = useState<AuthArtItem[]>([]);
+	const [starterFallbackList, setStarterFallbackList] = useState<AuthArtItem[]>([]);
 	const [selectedArt, setSelectedArt] = useState<AuthArtItem | null>(null);
-	const [artSettings, setArtSettings] = useState<AuthArtSettingsState>({
-		enabled: true,
-		pack: "nature",
-		dynamicByTimeOfDay: true,
-	});
+	const [previousArt, setPreviousArt] = useState<AuthArtItem | null>(null);
+	const [artSettings, setArtSettings] = useState<AuthArtSettingsState>(() => readAtmosphereSettings());
 	const [loaded, setLoaded] = useState(false);
 	const [imgError, setImgError] = useState(false);
-	const [isLight, setIsLight] = useState<boolean>(resolveInitialThemeIsLight);
+	const [rotationStep, setRotationStep] = useState(0);
+	const [themeState, setThemeState] = useState(resolveInitialThemeState);
+	const [isLowSpec] = useState(isAtmosphereLowSpecActive);
+	const previousArtRef = useRef<AuthArtItem | null>(null);
+
+	const isLight = themeState.isLight;
 
 	useEffect(() => {
 		if (typeof document === "undefined" || !document.documentElement) return;
-
-		const checkTheme = () => {
-			setIsLight(resolveInitialThemeIsLight());
-		};
-
+		const checkTheme = () => setThemeState(resolveInitialThemeState());
 		checkTheme();
 
 		let observer: MutationObserver | null = null;
@@ -145,7 +143,6 @@ export function AuthArtBackground({
 				attributeFilter: ["data-theme", "class"],
 			});
 		}
-
 		if (typeof window !== "undefined") {
 			window.addEventListener("storage", checkTheme);
 		}
@@ -160,163 +157,191 @@ export function AuthArtBackground({
 	useEffect(() => {
 		let isMounted = true;
 
-		// Read settings from localStorage to handle unauthenticated state
-		const saved = safeLocalStorageGetItem("dente_auth_art_settings");
-		if (saved) {
-			try {
-				const parsedPatch = parseAuthArtSettingsPatch(saved);
-				if (parsedPatch) {
-					setArtSettings((prev) => ({
-						...prev,
-						...parsedPatch,
-					}));
-				}
-			} catch (e) {
-				showToast(
-					actionFailureToast(
-						"Ошибка выполнения операции",
-						extractErrorStatus(e),
-					),
-					"error",
-				);
-				logger.error("Failed to parse auth art settings from local storage", e);
-			}
-		}
-
-		// Listen to storage events for cross-tab or settings sync
 		const handleStorage = (e: StorageEvent) => {
-			if (e.key === "dente_auth_art_settings" && e.newValue) {
+			if (e.key === ATMOSPHERE_SETTINGS_STORAGE_KEY && e.newValue) {
 				try {
-					const parsedPatch = parseAuthArtSettingsPatch(e.newValue);
+					const parsedPatch = parseAtmosphereSettingsPatch(e.newValue);
 					if (isMounted && parsedPatch) {
-						setArtSettings((prev) => ({
-							...prev,
-							...parsedPatch,
-						}));
+						setArtSettings((prev) => ({ ...DEFAULT_ATMOSPHERE_SETTINGS, ...prev, ...parsedPatch }));
 					}
-				} catch (storageErr) {
-					logger.warn("Failed to parse synced auth art settings from storage event", storageErr);
+				} catch (storageErr: unknown) {
+					logger.warn("Failed to parse synced atmosphere settings from storage", storageErr);
 				}
 			}
 		};
-		window.addEventListener("storage", handleStorage);
 
-		// Fetch manifest
-		fetch("/auth-art/manifest.json")
-			.then((res) => {
-				/*
-				 * Промис `fetch` на 404 и 500 не отклоняется. Без этой проверки тело
-				 * отказа (или страница ошибки сервера) уходило бы в `setManifest`, и
-				 * `manifest.length` становился undefined — выбор оформления ниже
-				 * получал мусор вместо списка.
-				 */
-				if (!res.ok) throw new Error(`HTTP ${res.status}`);
-				return res.json() as Promise<unknown>;
-			})
-			.then((data: unknown) => {
-				if (!Array.isArray(data)) {
-					throw new Error("Манифест оформления не является списком");
+		const handleCustomChange = (e: Event) => {
+			const detail = e instanceof CustomEvent ? (e.detail as Partial<AuthArtSettingsState> | undefined) : undefined;
+			if (isMounted) {
+				setArtSettings(detail ? { ...DEFAULT_ATMOSPHERE_SETTINGS, ...detail } : readAtmosphereSettings());
+			}
+		};
+
+		if (typeof window !== "undefined") {
+			window.addEventListener("storage", handleStorage);
+			window.addEventListener(ATMOSPHERE_SETTINGS_EVENT, handleCustomChange);
+		}
+
+		// Two-tier load: instant starter pack first, then rich 349+ gallery if connection/spec allow
+		loadStarterAtmosphereManifest()
+			.then((starterItems) => {
+				if (!isMounted) return;
+				setStarterFallbackList(starterItems);
+				setManifest((prev) => (prev.length > 0 ? mergeAtmosphereManifests(starterItems, prev) : starterItems));
+				if (!isSaveDataOrSlowConnection() && !isAtmosphereLowSpecActive()) {
+					return loadRichAtmosphereManifest().then((richItems) => {
+						if (isMounted && richItems.length > 0) {
+							setManifest(mergeAtmosphereManifests(starterItems, richItems));
+						}
+					});
 				}
-				const validItems = data.filter(isAuthArtItem);
-				if (isMounted) {
-					setManifest(validItems);
-				}
+				return undefined;
 			})
-			.catch((e) => logger.error("Failed to load auth art manifest", e));
+			.catch((err: unknown) => {
+				logger.warn("Failed to load auth art manifest", err);
+			});
 
 		return () => {
 			isMounted = false;
-			window.removeEventListener("storage", handleStorage);
+			if (typeof window !== "undefined") {
+				window.removeEventListener("storage", handleStorage);
+				window.removeEventListener(ATMOSPHERE_SETTINGS_EVENT, handleCustomChange);
+			}
 		};
 	}, []);
 
-	const effectiveSettings = useMemo(
+	const effectiveSettings = useMemo<AuthArtSettingsState>(
 		() => ({
 			...artSettings,
-			...(propSettings || {}),
+			...(propSettings ?? {}),
 		}),
 		[artSettings, propSettings],
 	);
 
+	// Controlled gentle rotation only for ambient waiting surfaces when tab is visible
+	useEffect(() => {
+		if (!effectiveSettings.enabled || isLowSpec || rotateIntervalMs < 10_000) {
+			return undefined;
+		}
+		if (typeof window === "undefined" || typeof document === "undefined") {
+			return undefined;
+		}
+		const isReducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+		if (isReducedMotion) return undefined;
+
+		const timer = window.setInterval(() => {
+			if (document.visibilityState === "visible") {
+				setRotationStep((step) => step + 1);
+			}
+		}, rotateIntervalMs);
+
+		return () => window.clearInterval(timer);
+	}, [effectiveSettings.enabled, isLowSpec, rotateIntervalMs]);
+
 	useEffect(() => {
 		if (!effectiveSettings.enabled || manifest.length === 0) {
+			previousArtRef.current = null;
+			setPreviousArt(null);
 			setSelectedArt(null);
 			return;
 		}
 
-		const pickArt = () => {
-			const currentSlot = effectiveSettings.dynamicByTimeOfDay
-				? getCurrentTimeSlot(isLight ? "light" : "dark")
-				: "day";
-			const slot =
-				isLight && (currentSlot === "night" || currentSlot === "evening")
-					? "morning"
-					: currentSlot;
-			const isReducedMotion =
-				typeof window !== "undefined" &&
-				window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-			const rawConnection =
-				typeof navigator !== "undefined" && "connection" in navigator
-					? Reflect.get(navigator, "connection")
-					: undefined;
-			const connSaveData = isObjectRecord(rawConnection) ? rawConnection.saveData === true : false;
-			const connEffectiveType =
-				isObjectRecord(rawConnection) && typeof rawConnection.effectiveType === "string"
-					? rawConnection.effectiveType
-					: "";
-			const isSaveData = connSaveData || connEffectiveType.includes("2g");
+		const isReducedMotion =
+			typeof window !== "undefined" &&
+			(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
+		const isSaveData = isSaveDataOrSlowConnection();
+		const currentSlot = effectiveSettings.dynamicByTimeOfDay
+			? getCurrentTimeSlot(isLight ? "light" : "dark")
+			: "day";
 
-			const art = selectAuthArt(manifest, {
-				pack: effectiveSettings.pack,
-				slot,
-				saveData: !!isSaveData,
-				reducedMotion: isReducedMotion,
-				theme: isLight ? "light" : "dark",
-			});
-			setSelectedArt(art);
-		};
+		const picked = selectAuthArt(manifest, {
+			pack: effectiveSettings.pack,
+			slot: currentSlot,
+			saveData: isSaveData,
+			reducedMotion: isReducedMotion,
+			theme: themeState.themeId,
+			seed: SESSION_SEED + rotationStep,
+			excludeAvif: rotationStep > 0 ? previousArtRef.current?.avif : undefined,
+		});
 
-		pickArt();
-
-		if (effectiveSettings.dynamicByTimeOfDay && typeof document !== "undefined") {
-			const handleVisibilityChange = () => {
-				if (document.visibilityState === "visible") {
-					pickArt();
-				}
-			};
-			document.addEventListener("visibilitychange", handleVisibilityChange);
-			return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
+		if (picked && previousArtRef.current && picked.avif !== previousArtRef.current.avif) {
+			setPreviousArt(previousArtRef.current);
 		}
-		return undefined;
-	}, [manifest, effectiveSettings, isLight]);
+		previousArtRef.current = picked;
+		setSelectedArt(picked);
+	}, [
+		effectiveSettings.enabled,
+		effectiveSettings.pack,
+		effectiveSettings.dynamicByTimeOfDay,
+		isLight,
+		manifest,
+		rotationStep,
+		themeState.themeId,
+	]);
 
 	useEffect(() => {
 		setLoaded(false);
 		setImgError(false);
-	}, [selectedArt]);
+	}, [selectedArt?.avif, selectedArt?.sourceBase]);
+
+	const intensityDelta =
+		effectiveSettings.intensity === "subtle"
+			? 0.14
+			: effectiveSettings.intensity === "vivid"
+				? -0.1
+				: 0;
+	const variantBaseAlpha = Math.max(0.12, overlayAlpha + (SURFACE_SCRIM_BIAS[surfaceVariant] ?? 0) + intensityDelta);
 
 	const effectiveScrimAlpha = useMemo(() => {
 		return calculateAdaptiveScrimAlpha(
 			selectedArt?.dominantColor,
-			overlayAlpha,
+			variantBaseAlpha,
 			isLight ? "light" : "dark",
 		);
-	}, [selectedArt?.dominantColor, overlayAlpha, isLight]);
+	}, [selectedArt?.dominantColor, variantBaseAlpha, isLight]);
 
 	if (!effectiveSettings.enabled) {
-		return null; // User explicitly disabled auth art
+		return null;
 	}
+
+	const isReducedMotion =
+		typeof window !== "undefined" &&
+		(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
+	const canDrift =
+		effectiveSettings.driftEnabled &&
+		!isLowSpec &&
+		!isReducedMotion &&
+		surfaceVariant !== "showcase_hero";
+
+	const focalX = selectedArt?.focalPoint?.x ?? 50;
+	const focalY = selectedArt?.focalPoint?.y ?? 50;
+	const activeObjectPosition = `${focalX}% ${focalY}%`;
+	const activeAvifUrl = selectedArt ? resolveArtAssetUrl(selectedArt, true) : "";
+	const activeFallbackUrl = selectedArt ? resolveArtAssetUrl(selectedArt, false) : "";
+
+	const handleImageError = () => {
+		if (selectedArt?.sourceBase === "/api/public/atmosphere" && starterFallbackList.length > 0) {
+			const fallback = selectAuthArt(starterFallbackList, {
+				pack: effectiveSettings.pack,
+				theme: themeState.themeId,
+				seed: SESSION_SEED,
+			});
+			if (fallback) {
+				setSelectedArt(fallback);
+				return;
+			}
+		}
+		setImgError(true);
+	};
 
 	return (
 		<div
 			aria-hidden="true"
+			data-surface-variant={surfaceVariant}
 			className={`auth-art-background ${className || ""}`}
 			style={{
 				position: "absolute",
-				top: 0,
-				left: 0,
-				right: 0,
-				bottom: 0,
+				inset: 0,
 				zIndex: 0,
 				overflow: "hidden",
 				background: isLight
@@ -326,22 +351,59 @@ export function AuthArtBackground({
 				pointerEvents: "none",
 			}}
 		>
-			{selectedArt && (
-				<picture
+			{/* Instant zero-CLS LQIP blur-up placeholder */}
+			{selectedArt?.lqip ? (
+				<img
+					src={selectedArt.lqip}
+					alt=""
+					aria-hidden="true"
 					style={{
 						position: "absolute",
-						top: 0,
-						left: 0,
-						right: 0,
-						bottom: 0,
+						inset: 0,
+						width: "100%",
+						height: "100%",
+						objectFit: "cover",
+						objectPosition: activeObjectPosition,
+						filter: isLowSpec ? "none" : "blur(18px)",
+						transform: isLowSpec ? "none" : "scale(1.08)",
+						opacity: loaded && !imgError ? 0 : 1,
+						transition: "opacity 0.6s ease-out",
+						display: "block",
+					}}
+				/>
+			) : null}
+
+			{/* Previous frame kept underneath during ambient crossfade */}
+			{previousArt && previousArt.avif !== selectedArt?.avif && !loaded ? (
+				<img
+					src={resolveArtAssetUrl(previousArt, true)}
+					alt=""
+					aria-hidden="true"
+					style={{
+						position: "absolute",
+						inset: 0,
+						width: "100%",
+						height: "100%",
+						objectFit: "cover",
+						objectPosition: `${previousArt.focalPoint?.x ?? 50}% ${previousArt.focalPoint?.y ?? 50}%`,
+						display: "block",
+					}}
+				/>
+			) : null}
+
+			{/* Active high-resolution AVIF scene with smart focal-point framing & gentle GPU drift */}
+			{selectedArt && !imgError && (
+				<picture
+					className={canDrift ? "dente-atmosphere-drift" : undefined}
+					style={{
+						position: "absolute",
+						inset: 0,
 						display: "block",
 					}}
 				>
-					{selectedArt.avif && (
-						<source srcSet={`/auth-art/${selectedArt.avif}`} type="image/avif" />
-					)}
+					{selectedArt.avif && <source srcSet={activeAvifUrl} type="image/avif" />}
 					{selectedArt.webp && (
-						<source srcSet={`/auth-art/${selectedArt.webp}`} type="image/webp" />
+						<source srcSet={resolveArtAssetUrl(selectedArt, false)} type="image/webp" />
 					)}
 					<img
 						ref={(img) => {
@@ -349,36 +411,39 @@ export function AuthArtBackground({
 								setLoaded(true);
 							}
 						}}
-						src={`/auth-art/${selectedArt.webp || selectedArt.avif}`}
+						src={activeFallbackUrl}
 						alt=""
 						loading="eager"
 						decoding="async"
-						onLoad={() => setLoaded(true)}
-						onError={() => setImgError(true)}
+						onLoad={() => {
+							setLoaded(true);
+							if (activeAvifUrl) {
+								void warmAtmosphereAssetCache(activeAvifUrl);
+							}
+						}}
+						onError={handleImageError}
 						style={{
 							width: "100%",
 							height: "100%",
 							objectFit: "cover",
-							objectPosition: "center",
+							objectPosition: activeObjectPosition,
 							opacity: loaded && !imgError ? 1 : 0,
-							transition: "opacity 0.9s cubic-bezier(0.16, 1, 0.3, 1)",
+							transition: "opacity 0.85s cubic-bezier(0.16, 1, 0.3, 1)",
 							display: "block",
 						}}
 					/>
 				</picture>
 			)}
-			{/* Scrim layer with vertical gradient for WCAG readability across themes */}
+
+			{/* Adaptive scrim layer ensuring WCAG >= 4.5:1 across all 10 DENTE themes */}
 			<div
 				className="auth-art-scrim"
 				style={{
 					position: "absolute",
-					top: 0,
-					left: 0,
-					right: 0,
-					bottom: 0,
+					inset: 0,
 					background: isLight
-						? `linear-gradient(180deg, rgba(240, 253, 250, ${effectiveScrimAlpha * 0.4}) 0%, rgba(204, 251, 241, ${effectiveScrimAlpha * 0.7}) 100%)`
-						: `linear-gradient(180deg, rgba(9, 14, 19, ${effectiveScrimAlpha * 0.75}) 0%, rgba(5, 9, 13, ${effectiveScrimAlpha * 0.95}) 100%)`,
+						? `linear-gradient(180deg, rgba(248, 250, 252, ${Math.min(0.68, effectiveScrimAlpha * 0.55)}) 0%, rgba(240, 253, 250, ${Math.min(0.82, effectiveScrimAlpha * 0.85)}) 100%)`
+						: `linear-gradient(180deg, rgba(9, 14, 19, ${Math.min(0.86, effectiveScrimAlpha * 0.75)}) 0%, rgba(5, 9, 13, ${Math.min(0.94, effectiveScrimAlpha * 0.95)}) 100%)`,
 				}}
 			/>
 		</div>

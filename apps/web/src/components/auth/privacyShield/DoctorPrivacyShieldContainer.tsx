@@ -1,10 +1,10 @@
 import React from "react";
+import { AuthArtBackground } from "../AuthArtBackground";
 import { DoctorPrivacyShieldPinPad } from "../DoctorPrivacyShieldPinPad";
 import type { DoctorPrivacyShieldProps } from "../doctorPrivacyShieldHelpers";
 import { PrivacyShieldCardHeader } from "./PrivacyShieldCardHeader";
 import { PrivacyShieldDotsAndError } from "./PrivacyShieldDotsAndError";
 import { PrivacyShieldFooter } from "./PrivacyShieldFooter";
-import { usePrivacyShieldArt } from "./usePrivacyShieldArt";
 import { usePrivacyShieldPin } from "./usePrivacyShieldPin";
 
 export function DoctorPrivacyShield({
@@ -15,63 +15,23 @@ export function DoctorPrivacyShield({
 	onFullLock,
 	className = "",
 }: DoctorPrivacyShieldProps) {
-	const { selectedArt, artLoaded, setArtLoaded, artError, setArtError } = usePrivacyShieldArt(isOpen);
 	const { pin, errorShake, loading, errorText, handleKeyPress, handleBackspace, handleClear } =
 		usePrivacyShieldPin(isOpen, doctor, onUnlock);
 
 	if (!isOpen) return null;
 
-	const dominantColor = selectedArt?.dominantColor;
-
 	return (
 		<div
-			className={`dnt-doctor-privacy-shield fixed inset-0 z-[200] flex items-center justify-center bg-slate-950 backdrop-blur-2xl transition-opacity duration-200 ${className}`}
-			style={dominantColor ? { backgroundColor: dominantColor } : undefined}
+			data-testid="doctor-privacy-shield"
+			className={`dnt-doctor-privacy-shield fixed inset-0 z-[200] flex items-center justify-center bg-[var(--bg)] transition-opacity duration-200 ${className}`}
 		>
-			{/* Фоновый арт */}
-			{selectedArt && !artError && (
-				<picture style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", zIndex: 0, pointerEvents: "none" }}>
-					<source srcSet={`/auth-art/${selectedArt.avif}`} type="image/avif" />
-					<source srcSet={`/auth-art/${selectedArt.webp}`} type="image/webp" />
-					<img
-						src={`/auth-art/${selectedArt.webp}`}
-						alt=""
-						onLoad={() => setArtLoaded(true)}
-						onError={() => setArtError(true)}
-						style={{
-							width: "100%",
-							height: "100%",
-							objectFit: "cover",
-							opacity: artLoaded ? 0.35 : 0.1,
-							filter: "blur(12px) brightness(0.55)",
-							transform: "scale(1.08)",
-							transition: "opacity 0.6s ease-out",
-						}}
-					/>
-				</picture>
-			)}
+			<AuthArtBackground surfaceVariant="privacy_shield" overlayAlpha={0.32} />
 
-			{/* Тёмный полупрозрачный оверлей */}
-			<div style={{ position: "absolute", top: 0, left: 0, width: "100%", height: "100%", backgroundColor: "rgba(5, 8, 16, 0.75)", zIndex: 1 }} />
-
-			{/* Центрированная карточка врача */}
+			{/* Центрированная карточка врача на семантических токенах темы */}
 			<div
-				style={{
-					position: "relative",
-					zIndex: 2,
-					width: "min(380px, 92vw)",
-					padding: "24px 20px 20px 20px",
-					borderRadius: "20px",
-					backgroundColor: "rgba(15, 23, 42, 0.85)",
-					backdropFilter: "blur(20px)",
-					border: "1px solid rgba(255, 255, 255, 0.12)",
-					boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.05)",
-					display: "flex",
-					flexDirection: "column",
-					alignItems: "center",
-					textAlign: "center",
-					animation: errorShake ? "dnt-privacy-shake 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97) both" : "none",
-				}}
+				className={`relative z-10 w-[min(388px,92vw)] px-5 pt-6 pb-5 rounded-[22px] border border-[var(--glass-border,var(--line))] bg-[var(--glass-panel,var(--paper-strong))] text-[var(--ink)] backdrop-blur-xl shadow-2xl flex flex-col items-center text-center ${
+					errorShake ? "animate-shake" : ""
+				}`}
 			>
 				<PrivacyShieldCardHeader doctor={doctor} />
 				<PrivacyShieldDotsAndError pin={pin} errorText={errorText} />

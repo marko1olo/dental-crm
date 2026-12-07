@@ -25,11 +25,13 @@ export const DoctorPrivacyShieldPinPad: React.FC<DoctorPrivacyShieldPinPadProps>
 					return (
 						<DenteButton
 							key="clear"
-							variant="ghost"
+							variant="secondary"
 							size="lg"
-							onClick={onClear}
-							disabled={loading || pin.length === 0}
-							className="w-14 h-14 rounded-full border border-white/10 bg-white/5 text-white/70 hover:text-white text-sm font-semibold mx-auto"
+							onClick={() => {
+								if (!loading && pin.length > 0) onClear();
+							}}
+							aria-disabled={loading || pin.length === 0 ? "true" : undefined}
+							className="w-14 h-14 max-md:w-14 max-md:h-14 rounded-full border border-[var(--line-strong,var(--line))] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] text-sm font-semibold mx-auto"
 							title="Очистить PIN-код (Esc)"
 							aria-label="Очистить ввод"
 						>
@@ -42,15 +44,17 @@ export const DoctorPrivacyShieldPinPad: React.FC<DoctorPrivacyShieldPinPadProps>
 					return (
 						<DenteButton
 							key="backspace"
-							variant="ghost"
+							variant="secondary"
 							size="lg"
-							onClick={onBackspace}
-							disabled={loading || pin.length === 0}
-							className="w-14 h-14 rounded-full border border-white/10 bg-white/5 text-white/75 hover:text-white mx-auto"
+							onClick={() => {
+								if (!loading && pin.length > 0) onBackspace();
+							}}
+							aria-disabled={loading || pin.length === 0 ? "true" : undefined}
+							className="w-14 h-14 max-md:w-14 max-md:h-14 rounded-full border border-[var(--line-strong,var(--line))] bg-[var(--paper)] hover:bg-[var(--paper-soft)] text-[var(--ink)] mx-auto"
 							title="Стереть последнюю цифру (Backspace)"
 							aria-label="Стереть последнюю цифру"
 						>
-							<Delete size={18} />
+							<Delete className="w-4 h-4 shrink-0" />
 						</DenteButton>
 					);
 				}
@@ -58,11 +62,11 @@ export const DoctorPrivacyShieldPinPad: React.FC<DoctorPrivacyShieldPinPadProps>
 				return (
 					<DenteButton
 						key={key}
-						variant="ghost"
+						variant="secondary"
 						size="lg"
 						onClick={() => onKeyPress(key)}
 						disabled={loading || pin.length >= 4}
-						className="w-14 h-14 rounded-full border border-white/10 bg-white/10 text-white text-xl font-semibold mx-auto"
+						className="w-14 h-14 rounded-full border border-[var(--line)] bg-[var(--paper)] text-[var(--ink)] text-xl font-semibold mx-auto"
 						aria-label={`Цифра ${key}`}
 					>
 						{key}

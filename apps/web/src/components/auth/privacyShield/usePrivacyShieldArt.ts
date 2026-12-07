@@ -1,6 +1,14 @@
 import { useEffect, useState } from "react";
 import { logger } from "../../../utils/logger";
 import {
+	isAtmosphereLowSpecActive,
+	isSaveDataOrSlowConnection,
+	loadRichAtmosphereManifest,
+	loadStarterAtmosphereManifest,
+	mergeAtmosphereManifests,
+	readAtmosphereSettings,
+} from "../atmospherePreferences";
+import {
 	type AuthArtItem,
 	getCurrentTimeSlot,
 	selectAuthArt,
@@ -20,18 +28,24 @@ export function usePrivacyShieldArt(isOpen: boolean) {
 	useEffect(() => {
 		if (!isOpen) return;
 		let isMounted = true;
-		fetch("/auth-art/manifest.json")
-			.then((res) => {
-				if (!res.ok) throw new Error(`HTTP ${res.status}`);
-				return res.json();
+		loadStarterAtmosphereManifest()
+			.then((starter) => {
+				if (!isMounted) return;
+				setManifest(starter);
+				if (!isSaveDataOrSlowConnection() && !isAtmosphereLowSpecActive()) {
+					void loadRichAtmosphereManifest().then((rich) => {
+						if (isMounted && rich.length > 0) {
+							setManifest(mergeAtmosphereManifests(starter, rich));
+						}
+					});
+				}
 			})
-			.then((data) => {
-				if (isMounted && Array.isArray(data)) setManifest(data);
-			})
-			.catch((err) => {
+			.catch((err: unknown) => {
 				logger.warn("[DoctorPrivacyShield] Failed to load auth art manifest:", err);
 			});
-		return () => { isMounted = false; };
+		return () => {
+			isMounted = false;
+		};
 	}, [isOpen]);
 
 	useEffect(() => {
@@ -39,16 +53,26 @@ export function usePrivacyShieldArt(isOpen: boolean) {
 			setSelectedArt(null);
 			return;
 		}
-		const slot = getCurrentTimeSlot();
+		const settings = readAtmosphereSettings();
+		if (!settings.enabled) {
+			setSelectedArt(null);
+			return;
+		}
+		const themeAttr =
+			typeof document !== "undefined"
+				? document.documentElement.getAttribute("data-theme") ?? undefined
+				: undefined;
+		const slot = settings.dynamicByTimeOfDay ? getCurrentTimeSlot(themeAttr) : "day";
 		const isReducedMotion =
 			typeof window !== "undefined" &&
-			window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+			(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false);
 
 		const art = selectAuthArt(manifest, {
-			pack: "dental-epic",
+			pack: settings.pack,
 			slot,
-			saveData: false,
+			saveData: isSaveDataOrSlowConnection(),
 			reducedMotion: isReducedMotion,
+			theme: themeAttr,
 		});
 		setSelectedArt(art);
 	}, [isOpen, manifest]);

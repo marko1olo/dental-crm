@@ -5,23 +5,23 @@
 
 /* Main Booking Widget Container (100% Opaque Solid Surface) */
 .PublicBookingWidget-root .dente-booking-widget {
-	background: var(--dbw-bg, #ffffff);
-	border-color: var(--dbw-border, #e2e8f0);
+	background: var(--dbw-bg, var(--paper));
+	border-color: var(--dbw-border, var(--line));
 	opacity: 1;
-	box-shadow: 0 20px 35px -5px rgba(0, 0, 0, 0.12);
+	box-shadow: 0 20px 35px -5px rgba(0, 0, 0, 0.14);
 }
 
 [data-theme="dark"] .PublicBookingWidget-root .dente-booking-widget,
 .dark .PublicBookingWidget-root .dente-booking-widget {
-	background: #090d16 !important;
-	border-color: #1e293b !important;
-	box-shadow: 0 20px 35px -5px rgba(0, 0, 0, 0.7);
+	background: var(--paper);
+	border-color: var(--line);
+	box-shadow: 0 20px 35px -5px rgba(0, 0, 0, 0.65);
 }
 
 /* 1. Карточка выбора врача (100% непрозрачность) */
 .PublicBookingWidget-root .dbw-doctor-card,
 .PublicBookingWidget-root .dbw-any-doctor-card {
-	background: var(--paper-strong, #ffffff);
+	background: var(--paper-strong);
 	opacity: 1;
 }
 
@@ -29,23 +29,23 @@
 .dark .PublicBookingWidget-root .dbw-doctor-card,
 [data-theme="dark"] .PublicBookingWidget-root .dbw-any-doctor-card,
 .dark .PublicBookingWidget-root .dbw-any-doctor-card {
-	background: var(--paper-strong, #0f172a);
+	background: var(--paper-strong);
 }
 
 /* 2. Сетка свободных слотов времени и календарь (100% непрозрачность) */
 .PublicBookingWidget-root .dbw-calendar-container {
-	background: var(--paper, #f8fafc);
+	background: var(--paper-soft);
 	opacity: 1;
 }
 
 [data-theme="dark"] .PublicBookingWidget-root .dbw-calendar-container,
 .dark .PublicBookingWidget-root .dbw-calendar-container {
-	background: var(--paper-strong, #0f172a);
+	background: var(--paper-strong);
 }
 
 .PublicBookingWidget-root .dbw-slot-btn:not(.selected),
 .PublicBookingWidget-root .dbw-day-pill {
-	background: var(--paper-strong, #ffffff);
+	background: var(--paper-strong);
 	opacity: 1;
 }
 
@@ -53,7 +53,7 @@
 .dark .PublicBookingWidget-root .dbw-slot-btn:not(.selected),
 [data-theme="dark"] .PublicBookingWidget-root .dbw-day-pill,
 .dark .PublicBookingWidget-root .dbw-day-pill {
-	background: var(--paper, #1e293b);
+	background: var(--paper-soft);
 }
 
 .PublicBookingWidget-root .dbw-slot-btn.selected {
@@ -74,7 +74,7 @@
 .PublicBookingWidget-root .dbw-input,
 .PublicBookingWidget-root .dbw-textarea,
 .PublicBookingWidget-root .dbw-tg-1tap-card {
-	background: var(--paper-strong, #ffffff);
+	background: var(--paper-strong);
 	opacity: 1;
 }
 
@@ -86,13 +86,13 @@
 .dark .PublicBookingWidget-root .dbw-textarea,
 [data-theme="dark"] .PublicBookingWidget-root .dbw-tg-1tap-card,
 .dark .PublicBookingWidget-root .dbw-tg-1tap-card {
-	background: var(--paper, #1e293b);
+	background: var(--paper-soft);
 }
 
 /* 4. Кнопка подтверждения записи (WCAG AAA solid contrast) */
 .PublicBookingWidget-root .dbw-btn-confirm,
 .PublicBookingWidget-root .dbw-submit-btn {
-	background: var(--teal, #0d9488);
+	background: var(--primary);
 	color: #ffffff;
 	opacity: 1;
 	font-weight: 700;

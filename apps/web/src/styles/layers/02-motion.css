@@ -91,6 +91,12 @@
 		min-height: 0;
 	}
 
+	/* ── Ambient Visual Atmosphere Gentle GPU Drift ──────────────────────── */
+	.dente-atmosphere-drift {
+		animation: dente-atmosphere-pan 52s ease-in-out infinite alternate;
+		will-change: transform;
+	}
+
 	/* ── Instant Degradation for Low-Spec Hardware & Reduced Motion ───────── */
 	html.low-spec-mode .animate-soft-fade-in,
 	html.low-spec-mode .tap-feedback,
@@ -98,16 +104,20 @@
 	html.low-spec-mode .dente-segmented-pill,
 	html.low-spec-mode .dente-segmented-bar [role="tab"],
 	html.low-spec-mode .dente-accordion-content,
+	html.low-spec-mode .dente-atmosphere-drift,
 	.low-spec-mode .animate-soft-fade-in,
 	.low-spec-mode .tap-feedback,
 	.low-spec-mode .card-lift,
 	.low-spec-mode .dente-segmented-pill,
 	.low-spec-mode .dente-segmented-bar [role="tab"],
 	.low-spec-mode .dente-accordion-content,
+	.low-spec-mode .dente-atmosphere-drift,
 	[data-low-spec-tier="true"] .dente-segmented-pill,
 	[data-low-spec-tier="true"] .dente-accordion-content,
+	[data-low-spec-tier="true"] .dente-atmosphere-drift,
 	[data-low-spec="true"] .dente-segmented-pill,
-	[data-low-spec="true"] .dente-accordion-content {
+	[data-low-spec="true"] .dente-accordion-content,
+	[data-low-spec="true"] .dente-atmosphere-drift {
 		animation-duration: 0.001ms;
 		animation-iteration-count: 1;
 		transition-duration: 0.001ms;
@@ -116,8 +126,10 @@
 
 	html.low-spec-mode .card-lift:hover,
 	html.low-spec-mode .tap-feedback:active,
+	html.low-spec-mode .dente-atmosphere-drift,
 	.low-spec-mode .card-lift:hover,
-	.low-spec-mode .tap-feedback:active {
+	.low-spec-mode .tap-feedback:active,
+	.low-spec-mode .dente-atmosphere-drift {
 		transform: none;
 	}
 
@@ -127,7 +139,8 @@
 		.card-lift,
 		.dente-segmented-pill,
 		.dente-segmented-bar [role="tab"],
-		.dente-accordion-content {
+		.dente-accordion-content,
+		.dente-atmosphere-drift {
 			animation-duration: 0.001ms;
 			animation-iteration-count: 1;
 			transition-duration: 0.001ms;
@@ -135,7 +148,8 @@
 		}
 
 		.card-lift:hover,
-		.tap-feedback:active {
+		.tap-feedback:active,
+		.dente-atmosphere-drift {
 			transform: none;
 		}
 	}
@@ -191,5 +205,14 @@
 	50% {
 		opacity: 0.85;
 		transform: scale(1.02);
+	}
+}
+
+@keyframes dente-atmosphere-pan {
+	0% {
+		transform: translate3d(-1.5%, 0, 0) scale(1.06);
+	}
+	100% {
+		transform: translate3d(1.5%, 0, 0) scale(1.06);
 	}
 }

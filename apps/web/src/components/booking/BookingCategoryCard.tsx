@@ -45,15 +45,17 @@ export const BookingCategoryCard: React.FC<BookingCategoryCardProps> = ({
 		<DenteButton
 			variant="secondary"
 			size="md"
+			multiline
 			type="button"
 			onClick={() => onSelect(category)}
 			aria-pressed={isSelected}
-			className={`dbw-category-card group relative w-full !h-auto whitespace-normal [&>span]:whitespace-normal [&>span]:overflow-visible [&>span]:w-full text-left rounded-2xl p-3.5 sm:p-4 border justify-between gap-3 min-h-[64px] active:scale-[0.99] ${
+			className={`dbw-category-card group relative w-full text-left rounded-2xl p-3.5 sm:p-4 border min-h-[64px] active:scale-[0.99] ${
 				isSelected
 					? "dbw-category-selected bg-[var(--primary-soft)] border-[var(--primary)] shadow-sm ring-1 ring-[var(--primary)]/30"
 					: "bg-[var(--paper)] border-[var(--line)] hover:bg-[var(--paper-soft)]"
 			}`}
 		>
+			<div className="flex items-center justify-between gap-3 w-full">
 			<div className="flex items-center gap-3.5 min-w-0 flex-1">
 				<div
 					className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
@@ -77,14 +79,14 @@ export const BookingCategoryCard: React.FC<BookingCategoryCardProps> = ({
 								className={`text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
 									isEmergency
 										? "bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300"
-										: "bg-[var(--primary-soft)] text-[var(--primary)]"
+										: "bg-[var(--primary)] text-white"
 								}`}
 							>
 								{category.badge}
 							</span>
 						)}
 					</div>
-					<p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 sm:line-clamp-none break-words mt-0.5 leading-snug">
+					<p className="text-xs text-slate-500 dark:text-slate-400 break-words mt-0.5 leading-snug">
 						{category.subtitle}
 					</p>
 					<div className="flex items-center gap-2 text-[12px] text-slate-500 dark:text-slate-400 mt-1">
@@ -111,6 +113,7 @@ export const BookingCategoryCard: React.FC<BookingCategoryCardProps> = ({
 						className="text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-200 transition-transform group-hover:translate-x-0.5"
 					/>
 				)}
+			</div>
 			</div>
 		</DenteButton>
 	);

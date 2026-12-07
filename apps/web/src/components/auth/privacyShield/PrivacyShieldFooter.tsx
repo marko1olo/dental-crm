@@ -19,14 +19,14 @@ export function PrivacyShieldFooter({ onFullLock, onClinicLogout }: PrivacyShiel
 	};
 
 	return (
-		<div className="flex items-center justify-center gap-3 pt-1.5 w-full border-t border-white/10">
+		<div className="flex items-center justify-center gap-3 pt-2 w-full border-t border-[var(--line)]">
 			<DenteButton
 				variant="ghost"
 				size="sm"
 				onClick={handleAction}
-				className="text-white/75 hover:text-white text-[11px]"
+				className="text-[var(--ink-muted)] hover:text-[var(--ink)] text-xs"
 				title="Завершить смену и выйти на экран выбора сотрудника"
-				leftIcon={<LogOut size={12} />}
+				leftIcon={<LogOut className="w-3.5 h-3.5 shrink-0" />}
 			>
 				Сменить врача / Завершить смену
 			</DenteButton>

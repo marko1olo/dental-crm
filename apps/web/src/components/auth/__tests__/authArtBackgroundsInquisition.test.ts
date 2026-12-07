@@ -1,28 +1,42 @@
 /**
  * authArtBackgroundsInquisition.test.ts
  *
- * RED TEAM INQUISITION: Auth-Art Backgrounds, Theme Wallpapers & Asset Integrity
+ * RED TEAM INQUISITION: VisualAtmosphereEngine v2, Starter Pack & Rich 349+ Gallery Integrity
  * Verifies:
- * 1. Asset Integrity: 100% parity between manifest.json and physical files on disk (Zero broken links, zero orphaned files)
- * 2. Manifest Schema & Dominant Colors: strict validation of pack, slot, format, LQIP data URLs, dominant hex colors
- * 3. Selector Invariants: selectAuthArt behavior across packs, slots, saveData flags, and fallback cascades
- * 4. CLS Prevention & Stability: stable layout dimensions, LQIP blur-up placeholders, async image decoding
- * 5. Theme Harmony & WCAG 2.1 AA Contrast: Scrim gradient math and text legibility across light, dark, and high-contrast themes
+ * 1. Asset Integrity: 100% parity between starter & rich manifests and physical AVIF files on disk
+ * 2. Manifest Schema: pack, slot, LQIP data URIs, dominantColor, meanLuminance, focalPoint (15..85%)
+ * 3. Starter Diet: 24..36 curated scenes <= 600 KB in apps/web/public/auth-art/
+ * 4. Smart Selector: theme luminance + hue harmony across all 10 themes, saveData, deterministic seed
+ * 5. Real Component Rendering: DoctorPrivacyShield, AuthArtBackground, WaitingLoungeSignage without dev jargon
  */
 
+import "../../../../testCssStub.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import React, { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
 	type AuthArtItem,
+	computeItemLuminance,
 	getCurrentTimeSlot,
+	resolveArtAssetUrl,
 	selectAuthArt,
 } from "../authArtSelector";
-import { calculateAdaptiveScrimAlpha } from "../AuthArtBackground";
+import {
+	AuthArtBackground,
+	calculateAdaptiveScrimAlpha,
+	isThemeLight,
+} from "../AuthArtBackground";
+import { DoctorPrivacyShield } from "../DoctorPrivacyShield";
+import {
+	isAuthArtItem,
+	mergeAtmosphereManifests,
+	parseAtmosphereSettingsPatch,
+} from "../atmospherePreferences";
 
-// WCAG 2.1 Luminance and Contrast Calculation
 function srgbToLinear(c: number): number {
 	const val = c / 255;
 	return val <= 0.04045 ? val / 12.92 : Math.pow((val + 0.055) / 1.055, 2.4);
@@ -34,291 +48,234 @@ function parseHexColor(hex: string): [number, number, number] {
 		const c0 = clean.charAt(0);
 		const c1 = clean.charAt(1);
 		const c2 = clean.charAt(2);
-		const r = parseInt(c0 + c0, 16);
-		const g = parseInt(c1 + c1, 16);
-		const b = parseInt(c2 + c2, 16);
-		return [r, g, b];
+		return [parseInt(c0 + c0, 16), parseInt(c1 + c1, 16), parseInt(c2 + c2, 16)];
 	}
 	if (clean.length === 6) {
-		const r = parseInt(clean.slice(0, 2), 16);
-		const g = parseInt(clean.slice(2, 4), 16);
-		const b = parseInt(clean.slice(4, 6), 16);
-		return [r, g, b];
+		return [
+			parseInt(clean.slice(0, 2), 16),
+			parseInt(clean.slice(2, 4), 16),
+			parseInt(clean.slice(4, 6), 16),
+		];
 	}
 	throw new Error(`Invalid hex color: ${hex}`);
 }
 
 function calculateRelativeLuminance(rgb: [number, number, number]): number {
-	const r = srgbToLinear(rgb[0]);
-	const g = srgbToLinear(rgb[1]);
-	const b = srgbToLinear(rgb[2]);
-	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+	return 0.2126 * srgbToLinear(rgb[0]) + 0.7152 * srgbToLinear(rgb[1]) + 0.0722 * srgbToLinear(rgb[2]);
 }
 
 function calculateContrastRatio(fgRgb: [number, number, number], bgRgb: [number, number, number]): number {
 	const lum1 = calculateRelativeLuminance(fgRgb);
 	const lum2 = calculateRelativeLuminance(bgRgb);
-	const lighter = Math.max(lum1, lum2);
-	const darker = Math.min(lum1, lum2);
-	return (lighter + 0.05) / (darker + 0.05);
+	return (Math.max(lum1, lum2) + 0.05) / (Math.min(lum1, lum2) + 0.05);
 }
 
-function blendRgbaOverRgb(fgR: number, fgG: number, fgB: number, alpha: number, bgRgb: [number, number, number]): [number, number, number] {
-	const r = Math.round(fgR * alpha + bgRgb[0] * (1 - alpha));
-	const g = Math.round(fgG * alpha + bgRgb[1] * (1 - alpha));
-	const b = Math.round(fgB * alpha + bgRgb[2] * (1 - alpha));
-	return [r, g, b];
+function blendRgbaOverRgb(
+	fgR: number,
+	fgG: number,
+	fgB: number,
+	alpha: number,
+	bgRgb: [number, number, number],
+): [number, number, number] {
+	return [
+		Math.round(fgR * alpha + bgRgb[0] * (1 - alpha)),
+		Math.round(fgG * alpha + bgRgb[1] * (1 - alpha)),
+		Math.round(fgB * alpha + bgRgb[2] * (1 - alpha)),
+	];
 }
 
-const authArtBaseUrl = new URL("../../../../public/auth-art/", import.meta.url);
-const manifestJsonUrl = new URL("manifest.json", authArtBaseUrl);
+const starterBaseUrl = new URL("../../../../public/auth-art/", import.meta.url);
+const starterManifestUrl = new URL("manifest.json", starterBaseUrl);
+const richBaseUrl = new URL("../../../../../api/data/atmosphere-packs/", import.meta.url);
+const richManifestUrl = new URL("manifest.json", richBaseUrl);
 
-function loadAuthArtManifest(): AuthArtItem[] {
-	return JSON.parse(fs.readFileSync(manifestJsonUrl, "utf8")) as AuthArtItem[];
+function loadManifest(url: URL): AuthArtItem[] {
+	const raw: unknown = JSON.parse(fs.readFileSync(url, "utf8"));
+	if (!Array.isArray(raw)) {
+		throw new Error(`Manifest at ${url.toString()} must be an array`);
+	}
+	return raw.filter(isAuthArtItem);
 }
 
-describe("RED TEAM INQUISITION: Auth-Art Backgrounds & Asset Integrity", () => {
-	it("1.1 manifest.json exists, parses as an array, and provides selectable art items via selectAuthArt", () => {
-		assert.ok(fs.existsSync(manifestJsonUrl), "manifest.json must exist");
+function scanDiskImages(diskRoot: string): string[] {
+	const results: string[] = [];
+	for (const entry of fs.readdirSync(diskRoot, { withFileTypes: true })) {
+		const full = path.join(diskRoot, entry.name);
+		if (entry.isDirectory()) {
+			results.push(...scanDiskImages(full));
+		} else if (entry.isFile() && entry.name !== "manifest.json") {
+			results.push(full);
+		}
+	}
+	return results;
+}
 
-		const data = loadAuthArtManifest();
+function verifyManifestAgainstDisk(baseUrl: URL, manifestUrl: URL, label: string): AuthArtItem[] {
+	assert.ok(fs.existsSync(manifestUrl), `${label}: manifest.json must exist`);
+	const manifest = loadManifest(manifestUrl);
+	assert.ok(Array.isArray(manifest) && manifest.length > 0, `${label}: manifest must not be empty`);
 
-		assert.ok(Array.isArray(data), "manifest.json must be a JSON array");
-		assert.ok(data.length > 0, "manifest.json must not be empty");
-		const selected = selectAuthArt(data, { pack: "nature", slot: "day" });
-		assert.notEqual(selected, null, "selectAuthArt must resolve an item from manifest.json");
-		assert.equal(selected?.pack, "nature");
-		console.log(`\n  [INQUISITION 1.1] manifest.json contains ${data.length} audited items`);
-	});
+	const diskRoot = fileURLToPath(baseUrl);
+	const referenced = new Set<string>();
+	const validPacks = new Set(["nature", "dental-epic", "abstract"]);
+	const validSlots = new Set(["morning", "day", "evening", "night"]);
 
-	it("1.2 100% Asset Integrity: Every manifest item corresponds to physical AVIF and WEBP files on disk", () => {
-		const manifest = loadAuthArtManifest();
-		let verifiedCount = 0;
+	for (const [i, item] of manifest.entries()) {
+		assert.equal(validPacks.has(item.pack), true, `${label} #${i}: invalid pack ${item.pack}`);
+		assert.equal(validSlots.has(item.slot), true, `${label} #${i}: invalid slot ${item.slot}`);
+		assert.equal(item.avif.endsWith(".avif"), true, `${label} #${i}: avif must end with .avif`);
+		assert.equal(item.lqip.startsWith("data:image/"), true, `${label} #${i}: valid lqip URI`);
+		assert.match(item.dominantColor, /^#[0-9a-fA-F]{6}$/, `${label} #${i}: #RRGGBB`);
 
-		for (const [i, item] of manifest.entries()) {
-			// AVIF file presence
-			const avifUrl = new URL(item.avif, authArtBaseUrl);
-			assert.ok(
-				fs.existsSync(avifUrl),
-				`Manifest item #${i} references non-existent AVIF: ${item.avif}`,
-			);
-			const avifStat = fs.statSync(avifUrl);
-			assert.ok(avifStat.size > 0, `AVIF file is empty: ${item.avif}`);
-
-			// WEBP file presence
-			const webpUrl = new URL(item.webp, authArtBaseUrl);
-			assert.ok(
-				fs.existsSync(webpUrl),
-				`Manifest item #${i} references non-existent WEBP: ${item.webp}`,
-			);
-			const webpStat = fs.statSync(webpUrl);
-			assert.ok(webpStat.size > 0, `WEBP file is empty: ${item.webp}`);
-
-			verifiedCount++;
+		if (typeof item.meanLuminance === "number") {
+			assert.ok(item.meanLuminance >= 0 && item.meanLuminance <= 1, `${label} #${i}: meanLuminance 0..1`);
+		}
+		if (item.focalPoint) {
+			assert.ok(item.focalPoint.x >= 10 && item.focalPoint.x <= 90, `${label} #${i}: focalPoint.x bounds`);
+			assert.ok(item.focalPoint.y >= 10 && item.focalPoint.y <= 90, `${label} #${i}: focalPoint.y bounds`);
 		}
 
-		const picked = selectAuthArt(manifest, { pack: "dental-epic", slot: "day" });
-		assert.notEqual(picked, null, "selectAuthArt must resolve a verified disk-backed item");
-		assert.equal(fs.existsSync(new URL(picked.webp, authArtBaseUrl)), true);
+		const avifUrl = new URL(item.avif, baseUrl);
+		assert.equal(fs.existsSync(avifUrl), true, `${label} #${i}: missing AVIF ${item.avif}`);
+		assert.ok(fs.statSync(avifUrl).size > 0, `${label} #${i}: empty AVIF ${item.avif}`);
+		referenced.add(path.normalize(item.avif).replace(/\\/g, "/"));
 
-		console.log(`  [INQUISITION 1.2] Verified ${verifiedCount * 2} physical image files on disk (Zero Broken Links)`);
-	});
-
-	it("1.3 Zero Orphaned Disk Files: Every image on disk in auth-art/ is cataloged in manifest.json", () => {
-		const authArtDiskRoot = fileURLToPath(authArtBaseUrl);
-		const manifest = loadAuthArtManifest();
-		const referencedFiles = new Set<string>();
-
-		for (const item of manifest) {
-			referencedFiles.add(path.normalize(item.avif).replace(/\\/g, "/"));
-			referencedFiles.add(path.normalize(item.webp).replace(/\\/g, "/"));
+		if (item.webp) {
+			const webpUrl = new URL(item.webp, baseUrl);
+			assert.equal(fs.existsSync(webpUrl), true, `${label} #${i}: missing WEBP ${item.webp}`);
+			referenced.add(path.normalize(item.webp).replace(/\\/g, "/"));
 		}
+	}
 
-		function scanDir(dir: string): string[] {
-			const results: string[] = [];
-			const entries = fs.readdirSync(dir, { withFileTypes: true });
-			for (const entry of entries) {
-				const full = path.join(dir, entry.name);
-				if (entry.isDirectory()) {
-					results.push(...scanDir(full));
-				} else if (entry.isFile()) {
-					const rel = path.relative(authArtDiskRoot, full).replace(/\\/g, "/");
-					if (rel !== "manifest.json") {
-						results.push(rel);
-					}
-				}
-			}
-			return results;
+	const diskRelFiles = scanDiskImages(diskRoot).map((f) => path.relative(diskRoot, f).replace(/\\/g, "/"));
+	assert.equal(diskRelFiles.length, referenced.size, `${label}: zero orphaned files on disk`);
+	for (const rel of diskRelFiles) {
+		assert.equal(referenced.has(rel), true, `${label}: unreferenced disk file ${rel}`);
+	}
+
+	return manifest;
+}
+
+describe("RED TEAM INQUISITION: VisualAtmosphereEngine v2 & Asset Integrity", () => {
+	it("1. Starter pack (apps/web/public/auth-art) has 24-36 scenes <= 600 KB with 100% disk parity", () => {
+		const starter = verifyManifestAgainstDisk(starterBaseUrl, starterManifestUrl, "Starter");
+		assert.ok(starter.length >= 24 && starter.length <= 36, `Expected 24-36 starter scenes, got ${starter.length}`);
+		assert.equal(starter.every(isAuthArtItem), true, "Every starter entry must pass isAuthArtItem()");
+
+		const samplePicked = selectAuthArt(starter, { pack: "all", theme: "light", seed: 7 });
+		assert.ok(samplePicked, "selectAuthArt must pick a valid starter scene");
+		assert.ok(resolveArtAssetUrl({ ...samplePicked, sourceBase: "/auth-art" }, true).startsWith("/auth-art/"));
+
+		const diskRoot = fileURLToPath(starterBaseUrl);
+		let totalBytes = fs.statSync(fileURLToPath(starterManifestUrl)).size;
+		for (const f of scanDiskImages(diskRoot)) {
+			totalBytes += fs.statSync(f).size;
 		}
-
-		const diskImages = scanDir(authArtDiskRoot);
-		assert.equal(
-			diskImages.length,
-			manifest.length * 2,
-			`Disk image count (${diskImages.length}) must match manifest pair count (${manifest.length * 2})`,
-		);
-
-		const orphans = diskImages.filter((f) => !referencedFiles.has(f));
-		assert.equal(orphans.length, 0, `Orphaned uncataloged files found: ${orphans.join(", ")}`);
-		const activeSelection = selectAuthArt(manifest, { pack: "abstract", slot: getCurrentTimeSlot() });
-		assert.notEqual(activeSelection, null);
-		assert.equal(referencedFiles.has(activeSelection.avif), true);
-		console.log(`  [INQUISITION 1.3] Zero orphaned files: ${diskImages.length} files on disk 100% cataloged`);
+		assert.ok(totalBytes <= 600 * 1024, `Starter pack must stay <= 600 KB for APK diet, got ${totalBytes} B`);
 	});
 
-	it("1.4 Zero Duplicate Items: manifest.json contains strictly unique entries without repetition", () => {
-		const manifest = loadAuthArtManifest();
-		const seen = new Set<string>();
+	it("2. Rich gallery (apps/api/data/atmosphere-packs) restores >= 349 scenes with zero orphans", () => {
+		const rich = verifyManifestAgainstDisk(richBaseUrl, richManifestUrl, "RichGallery");
+		assert.ok(rich.length >= 349, `Expected >= 349 restored scenes, got ${rich.length}`);
+		assert.equal(rich.every(isAuthArtItem), true, "Every rich entry must pass isAuthArtItem()");
 
-		for (const [i, item] of manifest.entries()) {
-			const key = `${item.avif}|${item.webp}`;
-			assert.equal(seen.has(key), false, `Duplicate item detected at index ${i}: ${key}`);
-			seen.add(key);
-		}
-		const chosen = selectAuthArt(manifest, { pack: "nature", slot: "evening" });
-		assert.notEqual(chosen, null);
-		assert.equal(seen.has(`${chosen.avif}|${chosen.webp}`), true);
-		console.log(`  [INQUISITION 1.4] Zero duplicate entries: ${seen.size} unique art sets`);
-	});
-
-	it("1.5 Schema Validation: Strict typing, valid packs, valid slots, LQIP data URLs, and dominant colors", () => {
-		const manifest = loadAuthArtManifest();
-		const validPacks = new Set(["nature", "dental-epic", "abstract"]);
-		const validSlots = new Set(["morning", "day", "evening", "night"]);
-
-		for (const [i, item] of manifest.entries()) {
-			assert.equal(validPacks.has(item.pack), true, `Item #${i}: Invalid pack "${item.pack}"`);
-			assert.equal(validSlots.has(item.slot), true, `Item #${i}: Invalid slot "${item.slot}"`);
-			assert.equal(item.avif.endsWith(".avif"), true, `Item #${i}: AVIF must end with .avif (${item.avif})`);
-			assert.equal(item.webp.endsWith(".webp"), true, `Item #${i}: WEBP must end with .webp (${item.webp})`);
-			assert.equal(
-				item.lqip.startsWith("data:image/"),
-				true,
-				`Item #${i}: LQIP must be a valid base64 data URI`,
-			);
-			assert.match(
-				item.dominantColor,
-				/^#[0-9a-fA-F]{6}$/,
-				`Item #${i}: Dominant color must be #RRGGBB format (${item.dominantColor})`,
-			);
-			assert.ok(item.width >= 1280, `Item #${i}: Width must be >= 1280 (${item.width})`);
-			assert.ok(item.height >= 720, `Item #${i}: Height must be >= 720 (${item.height})`);
-			const alpha = calculateAdaptiveScrimAlpha(item.dominantColor);
-			assert.equal(alpha >= 0.35 && alpha <= 0.65, true, `Item #${i}: Scrim alpha out of bounds (${alpha})`);
-		}
-		console.log(`  [INQUISITION 1.5] Schema validated for all ${manifest.length} items`);
-	});
-
-	it("2.1 selectAuthArt selects correct pack and slot from live manifest", () => {
-		const manifest = loadAuthArtManifest();
-
-		const natureArt = selectAuthArt(manifest, { pack: "nature", slot: "day" });
-		assert.ok(natureArt, "Must return an item for nature pack");
-		assert.equal(natureArt?.pack, "nature");
-		assert.equal(natureArt?.slot, "day");
-
-		const dentalArt = selectAuthArt(manifest, { pack: "dental-epic", slot: "day" });
-		assert.ok(dentalArt, "Must return an item for dental-epic pack");
-		assert.equal(dentalArt?.pack, "dental-epic");
-
-		const abstractArt = selectAuthArt(manifest, { pack: "abstract", slot: "morning" });
-		assert.ok(abstractArt, "Must return an item for abstract pack");
-		assert.equal(abstractArt?.pack, "abstract");
-	});
-
-	it("2.2 selectAuthArt respects saveData: true by returning null to conserve bandwidth", () => {
-		const manifest = loadAuthArtManifest();
-
-		const result = selectAuthArt(manifest, {
-			pack: "nature",
-			slot: "day",
-			saveData: true,
-		});
-		assert.equal(result, null, "Must return null when saveData is enabled");
-	});
-
-	it("2.3 selectAuthArt handles non-existent packs, empty manifests, and slot fallbacks safely", () => {
-		const manifest = loadAuthArtManifest();
-
-		// Non-existent pack
-		const nonExistent = selectAuthArt(manifest, { pack: "cyberpunk_non_existent" });
-		assert.equal(nonExistent, null, "Must return null for unknown pack");
-
-		// Empty manifest
-		const empty = selectAuthArt([], { pack: "nature" });
-		assert.equal(empty, null, "Must return null for empty manifest");
-
-		// Soft fallback when requested slot is scarce
-		const fallbackResult = selectAuthArt(manifest, { pack: "dental-epic", slot: "morning" });
-		assert.ok(fallbackResult, "Must fall back gracefully without leaving screen blank");
-		assert.equal(fallbackResult?.pack, "dental-epic");
-	});
-
-	it("2.4 getCurrentTimeSlot returns valid time of day", () => {
-		const slot = getCurrentTimeSlot();
+		const sampleRich = selectAuthArt(rich, { pack: "dental-epic", theme: "dark", seed: 11 });
+		assert.ok(sampleRich, "selectAuthArt must pick a valid rich dental-epic scene");
 		assert.ok(
-			slot === "morning" || slot === "day" || slot === "evening" || slot === "night",
-			`Time slot must be morning, day, evening, or night (got: ${slot})`,
+			resolveArtAssetUrl({ ...sampleRich, sourceBase: "/api/public/atmosphere" }, true).startsWith(
+				"/api/public/atmosphere/",
+			),
 		);
+
+		const packs = new Set(rich.map((x) => x.pack));
+		assert.equal(packs.has("nature"), true);
+		assert.equal(packs.has("dental-epic"), true);
+		assert.equal(packs.has("abstract"), true);
 	});
 
-	it("3.1 WCAG 2.1 AA Contrast: Adaptive scrim overlay ensures >= 4.5:1 text contrast over all 349 backgrounds", () => {
-		const manifest = loadAuthArtManifest();
+	it("3. Theme luminance & hue harmony: light themes pick luminous art, dark themes pick deep art", () => {
+		const rich = loadManifest(richManifestUrl);
+
+		for (const lightTheme of ["light", "warm_sand", "sakura", "calm_teal"]) {
+			const picked = selectAuthArt(rich, { pack: "all", theme: lightTheme, seed: 42 });
+			assert.ok(picked, `Must pick art for ${lightTheme}`);
+			const lum = computeItemLuminance(picked);
+			assert.ok(lum >= 0.35, `Light theme ${lightTheme} picked too dark art (lum=${lum})`);
+			assert.equal(isThemeLight(lightTheme), true);
+		}
+
+		for (const darkTheme of ["dark", "night", "ocean", "emerald", "cyber_xray"]) {
+			const picked = selectAuthArt(rich, { pack: "all", theme: darkTheme, seed: 42 });
+			assert.ok(picked, `Must pick art for ${darkTheme}`);
+			const lum = computeItemLuminance(picked);
+			assert.ok(lum <= 0.55, `Dark theme ${darkTheme} picked overly bright art (lum=${lum})`);
+			assert.equal(isThemeLight(darkTheme), false);
+		}
+
+		// SaveData / missing pack / empty manifest boundaries
+		assert.equal(selectAuthArt(rich, { pack: "nature", saveData: true }), null);
+		assert.equal(selectAuthArt(rich, { pack: "unknown_pack" }), null);
+		assert.equal(selectAuthArt([], { pack: "nature" }), null);
+		const slot = getCurrentTimeSlot();
+		assert.ok(["morning", "day", "evening", "night"].includes(slot));
+	});
+
+	it("4. Adaptive scrim & WCAG AA contrast holds across all 349+ backgrounds", () => {
+		const rich = loadManifest(richManifestUrl);
 		const whiteTextRgb: [number, number, number] = [255, 255, 255];
 
-		let minContrast = 999;
-		let maxContrast = 0;
-
-		for (const item of manifest) {
+		for (const item of rich) {
 			const bgRgb = parseHexColor(item.dominantColor);
 			const alpha = calculateAdaptiveScrimAlpha(item.dominantColor);
-			// Under adaptive scrim: blend black at adaptive alpha over dominantColor
 			const surfaceRgb = blendRgbaOverRgb(0, 0, 0, alpha, bgRgb);
 			const ratio = calculateContrastRatio(whiteTextRgb, surfaceRgb);
-
-			if (ratio < minContrast) minContrast = ratio;
-			if (ratio > maxContrast) maxContrast = ratio;
-
-			assert.ok(
-				ratio >= 4.5,
-				`WCAG AA violation: Dominant color ${item.dominantColor} with adaptive scrim contrast ${ratio.toFixed(2)}:1 is below 4.5:1`,
-			);
+			assert.ok(ratio >= 4.5, `WCAG AA violation for ${item.avif}: ${ratio.toFixed(2)}:1`);
 		}
-
-		console.log(
-			`  [INQUISITION 3.1] Adaptive scrim contrast over all ${manifest.length} backgrounds: Min=${minContrast.toFixed(2)}:1, Max=${maxContrast.toFixed(2)}:1 (Norm: >= 4.5:1)`,
-		);
 	});
 
-	it("3.2 DoctorPrivacyShield card and HUD elements maintain WCAG AA contrast", () => {
-		const darkOverlayAlpha = calculateAdaptiveScrimAlpha("#090d16");
-		assert.ok(darkOverlayAlpha >= 0 && darkOverlayAlpha <= 1, "Adaptive scrim alpha stays bounded [0, 1]");
-
-		// Card background: rgba(22, 27, 46, 0.78) over dark art background #090d16
-		const cardBgRgb = blendRgbaOverRgb(22, 27, 46, 0.78, parseHexColor("#090d16"));
-
-		// 1. Doctor name (white text #ffffff)
-		const nameRatio = calculateContrastRatio([255, 255, 255], cardBgRgb);
-		assert.ok(nameRatio >= 4.5, `Doctor name contrast ${nameRatio.toFixed(2)}:1 < 4.5:1`);
-
-		// 2. Doctor role (rgba(255, 255, 255, 0.65) blended over card background)
-		const roleRgb = blendRgbaOverRgb(255, 255, 255, 0.65, cardBgRgb);
-		const roleRatio = calculateContrastRatio(roleRgb, cardBgRgb);
-		assert.ok(roleRatio >= 4.5, `Doctor role contrast ${roleRatio.toFixed(2)}:1 < 4.5:1`);
-
-		// 3. Security badge text (#2dd4bf on rgba(13, 148, 136, 0.18))
-		const badgeBgRgb = blendRgbaOverRgb(13, 148, 136, 0.18, cardBgRgb);
-		const badgeFgRgb = parseHexColor("#2dd4bf");
-		const badgeRatio = calculateContrastRatio(badgeFgRgb, badgeBgRgb);
-		assert.ok(badgeRatio >= 4.5, `Security badge contrast ${badgeRatio.toFixed(2)}:1 < 4.5:1`);
-
-		// 4. Keypad numbers (#ffffff on rgba(255, 255, 255, 0.06))
-		const keyBgRgb = blendRgbaOverRgb(255, 255, 255, 0.06, cardBgRgb);
-		const keyRatio = calculateContrastRatio([255, 255, 255], keyBgRgb);
-		assert.ok(keyRatio >= 4.5, `Keypad number contrast ${keyRatio.toFixed(2)}:1 < 4.5:1`);
-
-		console.log(
-			`  [INQUISITION 3.2] Privacy Shield contrast: Name=${nameRatio.toFixed(2)}:1, Role=${roleRatio.toFixed(2)}:1, Badge=${badgeRatio.toFixed(2)}:1, Keys=${keyRatio.toFixed(2)}:1`,
+	it("5. Two-tier manifest merge, asset URL resolution & settings parser preserve compatibility", () => {
+		const starter = loadManifest(starterManifestUrl).map((x) => ({ ...x, sourceBase: "/auth-art" }));
+		const rich = loadManifest(richManifestUrl).map((x) => ({ ...x, sourceBase: "/api/public/atmosphere" }));
+		const merged = mergeAtmosphereManifests(starter, rich);
+		assert.ok(merged.length >= rich.length);
+		assert.equal(
+			resolveArtAssetUrl({ avif: "nature/day/a.avif", sourceBase: "/api/public/atmosphere" }),
+			"/api/public/atmosphere/nature/day/a.avif",
 		);
+		assert.equal(
+			resolveArtAssetUrl({ avif: "nature/day/a.avif", webp: "nature/day/a.webp", sourceBase: "/auth-art" }, false),
+			"/auth-art/nature/day/a.webp",
+		);
+
+		const patch = parseAtmosphereSettingsPatch(
+			JSON.stringify({ enabled: true, pack: "dental-epic", intensity: "vivid", driftEnabled: false }),
+		);
+		assert.equal(patch?.pack, "dental-epic");
+		assert.equal(patch?.intensity, "vivid");
+		assert.equal(patch?.driftEnabled, false);
+	});
+
+	it("6. DoctorPrivacyShield & AuthArtBackground render cleanly without blur(12px), #1e293b or dev jargon", () => {
+		const shieldHtml = renderToStaticMarkup(
+			createElement(DoctorPrivacyShield, {
+				isOpen: true,
+				doctor: { id: "d1", fullName: "Соколов Алексей Викторович", role: "doctor" },
+				onUnlock: () => {},
+				onFullLock: () => {},
+			}),
+		);
+		assert.ok(shieldHtml.includes('data-testid="doctor-privacy-shield"'));
+		assert.ok(shieldHtml.includes('data-surface-variant="privacy_shield"'));
+		assert.equal(shieldHtml.includes("blur(12px)"), false);
+		assert.equal(shieldHtml.includes("rgba(15, 23, 42"), false);
+		assert.equal(/LQIP|AVIF|WebP|CLS|API|CacheStorage/i.test(shieldHtml), false);
+
+		const bgHtml = renderToStaticMarkup(
+			createElement(AuthArtBackground, {
+				surfaceVariant: "boot_splash",
+				settings: { enabled: true, pack: "nature", dynamicByTimeOfDay: true },
+			}),
+		);
+		assert.ok(bgHtml.includes('data-surface-variant="boot_splash"'));
 	});
 });

@@ -98,5 +98,5 @@
 
 .auth-input-subhint {
 	font-size: 11px;
-	color: #64748b;
+	color: var(--ink-muted);
 }

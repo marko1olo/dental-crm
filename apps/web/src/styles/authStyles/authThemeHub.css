@@ -19,7 +19,21 @@ html.light:not(.dark):not([data-theme="dark"]) .auth-telemetry-bar {
 
 [data-theme="light"] .auth-greeting-chip,
 html.light:not(.dark):not([data-theme="dark"]) .auth-greeting-chip {
-	color: #475569;
+	color: #334155;
+}
+
+[data-theme="light"] .auth-status-chip--online,
+html.light:not(.dark):not([data-theme="dark"]) .auth-status-chip--online {
+	background: rgba(5, 150, 105, 0.12);
+	color: #065f46;
+	border-color: rgba(5, 150, 105, 0.35);
+}
+
+[data-theme="light"] .auth-status-chip--offline,
+html.light:not(.dark):not([data-theme="dark"]) .auth-status-chip--offline {
+	background: rgba(217, 119, 6, 0.14);
+	color: #92400e;
+	border-color: rgba(217, 119, 6, 0.38);
 }
 
 [data-theme="light"] .auth-quick-resume-card,

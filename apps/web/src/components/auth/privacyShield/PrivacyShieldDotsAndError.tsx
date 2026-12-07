@@ -10,12 +10,7 @@ export function PrivacyShieldDotsAndError({ pin, errorText }: PrivacyShieldDotsA
 		<>
 			{/* 4 точки PIN-кода */}
 			<div
-				style={{
-					display: "flex",
-					gap: "14px",
-					marginBottom: "16px",
-					justifyContent: "center",
-				}}
+				className="flex items-center justify-center gap-3.5 mb-4"
 				aria-label={`Введено цифр PIN-кода: ${pin.length} из 4`}
 			>
 				{[0, 1, 2, 3].map((idx) => {
@@ -23,15 +18,11 @@ export function PrivacyShieldDotsAndError({ pin, errorText }: PrivacyShieldDotsA
 					return (
 						<div
 							key={idx}
-							style={{
-								width: "14px",
-								height: "14px",
-								borderRadius: "50%",
-								backgroundColor: isFilled ? "var(--primary, #0d9488)" : "rgba(255, 255, 255, 0.2)",
-								boxShadow: isFilled ? "0 0 10px rgba(13, 148, 136, 0.65)" : "none",
-								transform: isFilled ? "scale(1.2)" : "scale(1)",
-								transition: "all 0.15s cubic-bezier(0.4, 0, 0.2, 1)",
-							}}
+							className={`w-3.5 h-3.5 rounded-full transition-all duration-150 ${
+								isFilled
+									? "bg-[var(--primary)] scale-125 shadow-sm"
+									: "bg-[var(--line-strong)]"
+							}`}
 						/>
 					);
 				})}
@@ -40,13 +31,7 @@ export function PrivacyShieldDotsAndError({ pin, errorText }: PrivacyShieldDotsA
 			{/* Сообщение об ошибке */}
 			{errorText && (
 				<div
-					style={{
-						color: "#f87171",
-						fontSize: "12px",
-						fontWeight: 600,
-						marginBottom: "12px",
-						lineHeight: 1.3,
-					}}
+					className="text-[var(--bad-fg)] bg-[var(--bad-bg)] px-3 py-1.5 rounded-lg text-xs font-semibold mb-3 leading-snug"
 					role="alert"
 				>
 					{errorText}

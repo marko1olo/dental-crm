@@ -90,12 +90,12 @@
 }
 
 @media (max-width: 768px) {
-	.lounge-header { padding: 10px 12px; margin: 12px 12px 8px 12px; gap: 10px; }
+	.lounge-header { padding: 10px 12px; margin: 12px 12px 8px 12px; gap: 10px; flex-wrap: wrap; }
 	.lounge-header-welcome, .lounge-badge-slot { display: none; }
-	.lounge-header-brand { gap: 10px; }
-	.lounge-brand-logo-wrap { width: 38px; height: 38px; border-radius: 10px; }
-	.lounge-brand-logo-icon { width: 20px; height: 20px; }
-	.lounge-brand-name { font-size: 16px; line-height: 1.2; word-break: normal; overflow-wrap: normal; }
-	.lounge-brand-subtitle { font-size: 12px; line-height: 1.25; }
-	.lounge-header-actions { gap: 6px; }
+	.lounge-header-brand { gap: 10px; min-width: 190px; flex: 1 1 190px; }
+	.lounge-brand-logo-wrap { width: 36px; height: 36px; border-radius: 10px; }
+	.lounge-brand-logo-icon { width: 18px; height: 18px; }
+	.lounge-brand-name { font-size: 14px; line-height: 1.25; word-break: normal; overflow-wrap: normal; }
+	.lounge-brand-subtitle { font-size: 11.5px; line-height: 1.25; }
+	.lounge-header-actions { gap: 6px; flex-shrink: 0; margin-left: auto; }
 }

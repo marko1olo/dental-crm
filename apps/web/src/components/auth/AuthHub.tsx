@@ -58,7 +58,7 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 	if (view === "accept_invite" && inviteToken) {
 		return (
 			<div style={{ position: "fixed", inset: 0, overflow: "hidden" }}>
-				<AuthArtBackground />
+				<AuthArtBackground surfaceVariant="auth_split" />
 				<AcceptInvite
 					token={inviteToken}
 					onSuccess={onSuccess}
@@ -81,7 +81,7 @@ export function AuthHub({ onSuccess }: AuthHubProps) {
 	return (
 		<ClinicBrandingProvider mode="public" scopeToContainer>
 		<div style={{ position: "fixed", inset: 0, overflow: "hidden" }}>
-			<AuthArtBackground />
+			<AuthArtBackground surfaceVariant="auth_split" />
 
 			<div className="auth-overlay">
 				<div className="auth-glow auth-glow--left" />

@@ -13,7 +13,15 @@ export const BookingFloatingBottomBar: React.FC<BookingFloatingBottomBarProps> =
 	isSubmitting,
 	onSubmit,
 }) => {
+	const needsSlotStep = !selectedSlot;
+	const needsContactStep = Boolean(selectedSlot) && (!patientName.trim() || !patientPhone.trim());
+
 	const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+		if (needsSlotStep && typeof document !== "undefined") {
+			const target = document.getElementById("dbw-step-slots") ?? document.getElementById("dbw-step-doctor");
+			target?.scrollIntoView({ behavior: "smooth", block: "start" });
+			return;
+		}
 		if (!patientName.trim()) {
 			if (typeof document !== "undefined") {
 				const nameInput = document.getElementById("patient-name-input");
@@ -45,7 +53,7 @@ export const BookingFloatingBottomBar: React.FC<BookingFloatingBottomBarProps> =
 						{selectedCategory.title}
 					</div>
 					<div className="dbw-floating-summary-meta text-[11px] text-[var(--ink-muted)] truncate flex items-center gap-1.5">
-						<span className="font-semibold text-[var(--primary)]">
+						<span className="font-semibold text-[var(--primary)] dark:text-teal-300">
 							{selectedCategory.priceLabel}
 						</span>
 						<span>•</span>
@@ -59,16 +67,21 @@ export const BookingFloatingBottomBar: React.FC<BookingFloatingBottomBarProps> =
 
 				<DenteButton
 					variant="primary"
-					size="md"
+					size="lg"
 					type="button"
 					onClick={handleClick}
 					disabled={isSubmitting}
 					className="dbw-floating-cta-btn primary-button shrink-0"
 					data-testid="floating-primary-cta"
-					aria-label="Записаться на приём"
+					aria-label={needsSlotStep || needsContactStep ? "Далее к выбору времени" : "Записаться на приём"}
 				>
 					{isSubmitting ? (
 						<span>Оформление...</span>
+					) : needsSlotStep || needsContactStep ? (
+						<>
+							<span>Далее</span>
+							<ArrowRight size={16} />
+						</>
 					) : (
 						<>
 							<span>Записаться<span className="hidden sm:inline"> на приём</span></span>

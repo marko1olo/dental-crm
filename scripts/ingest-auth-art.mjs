@@ -3,40 +3,94 @@
 /**
  * scripts/ingest-auth-art.mjs
  *
- * Ingestion and optimization pipeline for authentication background art:
- * - Reads 2K images from C:\Users\Admin\Downloads\
- * - Semantic pack classification: dental-epic, abstract, nature (skips anime/external images)
- * - Time-of-day slot assignment: morning, day, evening, night (with balanced distribution)
- * - Sharp processing:
- *   * Resize max width 1920px (fit: 'inside', withoutEnlargement: true)
- *   * AVIF: quality 60, effort 4
- *   * WebP: quality 82, effort 4
- *   * LQIP: 24x14px base64 WebP (data:image/webp;base64,...)
- *   * Dominant color: mean RGB hex (#rrggbb)
- *   * Output to apps/web/public/auth-art/<pack>/<slot>/<sanitized_name>-<hash8>.<ext>
- * - Updates apps/web/public/auth-art/manifest.json.
+ * VisualAtmosphereEngine v2 ingestion & optimization pipeline:
+ * 1. Computes objective visual metrics via sharp:
+ *    - meanLuminance (WCAG 0..1)
+ *    - dominantColor (#rrggbb), hue (0..360), saturation (0..1)
+ *    - focalPoint ({ x, y } in 15..85% via edge-contrast & saturation attention map)
+ *    - lqip (24x14 base64 WebP blur-up placeholder)
+ * 2. Two-tier output architecture (never bloats Android APK):
+ *    - Rich Gallery -> apps/api/data/atmosphere-packs/<pack>/<slot>/<name>.avif (1280x720 AVIF q=40)
+ *    - Starter Pack -> apps/web/public/auth-art/<pack>/<slot>/<name>.avif (30 balanced scenes, <= 550 KB total)
+ * 3. Modes:
+ *    - `--restore-from-git`: restores & optimizes all 349 arts from `121953f7fa~1` into
+ *      `apps/api/data/atmosphere-packs/` and rebuilds the curated 30-scene starter pack.
+ *    - `--downloads` (default when no `--restore-from-git`): ingests new non-character images from
+ *      `C:/Users/Admin/Downloads` strictly into `apps/api/data/atmosphere-packs/`.
  */
 
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { basename, extname, join, resolve } from "node:path";
+import { execFileSync } from "node:child_process";
+import {
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
+import { join, resolve } from "node:path";
 import sharp from "sharp";
 
 const DOWNLOADS_DIR = "C:/Users/Admin/Downloads";
 const REPO_ROOT = resolve(".");
-const AUTH_ART_DIR = join(REPO_ROOT, "apps/web/public/auth-art");
-const MANIFEST_PATH = join(AUTH_ART_DIR, "manifest.json");
+const STARTER_DIR = join(REPO_ROOT, "apps/web/public/auth-art");
+const STARTER_MANIFEST_PATH = join(STARTER_DIR, "manifest.json");
+const RICH_PACKS_DIR = join(REPO_ROOT, "apps/api/data/atmosphere-packs");
+const RICH_MANIFEST_PATH = join(RICH_PACKS_DIR, "manifest.json");
 
-const CONCURRENCY = 4;
-const AVIF_QUALITY = 60;
-const WEBP_QUALITY = 82;
-const ENCODE_EFFORT = 4;
-const MAX_WIDTH = 1920;
+const GIT_ARCHIVE_REF = "121953f7fa~1";
+const CONCURRENCY = 6;
+const RICH_MAX_WIDTH = 1280;
+const RICH_MAX_HEIGHT = 720;
+const RICH_AVIF_QUALITY = 40;
+const RICH_AVIF_EFFORT = 4;
 
-function classifyPack(fileName) {
+const STARTER_TARGET_PER_PACK = 10; // 30 total across 3 packs
+const STARTER_MAX_WIDTH = 960;
+const STARTER_MAX_HEIGHT = 540;
+const STARTER_AVIF_QUALITY = 35;
+const STARTER_AVIF_EFFORT = 5;
+const STARTER_MAX_TOTAL_BYTES = 560 * 1024;
+
+function isExcludedExternalFile(fileName) {
+	const n = fileName.toLowerCase();
+	return (
+		n.startsWith("shinobu_") ||
+		n.startsWith("zero_two_") ||
+		n.startsWith("petite_") ||
+		n.startsWith("woman_") ||
+		n.startsWith("young_woman_") ||
+		n.startsWith("anime_") ||
+		n.startsWith("надпись_") ||
+		n.startsWith("asuka_") ||
+		n.startsWith("character_") ||
+		n.startsWith("figure_") ||
+		n.startsWith("girl_") ||
+		n.startsWith("blonde_girl_") ||
+		n.startsWith("blue-haired_woman_") ||
+		n.startsWith("female_") ||
+		n.startsWith("person_") ||
+		n.startsWith("crouched_") ||
+		n.startsWith("crouching_") ||
+		n.includes("character") ||
+		n.includes("anime") ||
+		n.includes("jack-o") ||
+		n.startsWith("image.png") ||
+		n.startsWith("image_stylized_") ||
+		n.startsWith("1eb9e9f59d83203bb9c98c95b25f122d") ||
+		n.startsWith("sample_3decae3aa26fd3f0f0f909e59b72145a") ||
+		n.startsWith("photo_15_")
+	);
+}
+
+export function classifyPack(fileName) {
+	if (isExcludedExternalFile(fileName)) {
+		return null;
+	}
 	const n = fileName.toLowerCase();
 
-	// 1. Dental-epic
 	if (
 		n.includes("dental") ||
 		n.includes("implant") ||
@@ -58,36 +112,6 @@ function classifyPack(fileName) {
 		return "dental-epic";
 	}
 
-	// 2. Anime / External Project (explicitly excluded from dental-crm)
-	if (
-		n.startsWith("shinobu_") ||
-		n.startsWith("zero_two_") ||
-		n.startsWith("petite_") ||
-		n.startsWith("woman_") ||
-		n.startsWith("young_woman_") ||
-		n.startsWith("anime_") ||
-		n.startsWith("надпись_") ||
-		n.startsWith("asuka_") ||
-		n.startsWith("character_") ||
-		n.startsWith("figure_") ||
-		n.startsWith("girl_") ||
-		n.startsWith("blonde_girl_") ||
-		n.startsWith("blue-haired_woman_") ||
-		n.startsWith("female_") ||
-		n.startsWith("person_") ||
-		n.startsWith("crouched_") ||
-		n.includes("anime") ||
-		n.includes("jack-o") ||
-		n.startsWith("image.png") ||
-		n.startsWith("image_stylized_") ||
-		n.startsWith("1eb9e9f59d83203bb9c98c95b25f122d") ||
-		n.startsWith("sample_3decae3aa26fd3f0f0f909e59b72145a") ||
-		n.startsWith("photo_15_")
-	) {
-		return null; // External project - skip
-	}
-
-	// 3. Abstract
 	if (
 		n.startsWith("molten_liquid_gold_") ||
 		n.startsWith("neon_particles_") ||
@@ -115,7 +139,6 @@ function classifyPack(fileName) {
 		return "abstract";
 	}
 
-	// 4. Nature
 	if (
 		n.startsWith("misty_") ||
 		n.startsWith("moonlit_") ||
@@ -158,8 +181,6 @@ function classifyPack(fileName) {
 
 function getExplicitSlot(fileName) {
 	const n = fileName.toLowerCase();
-
-	// morning: dawn, sunrise, morning, dewy, sunbeams
 	if (
 		n.includes("dawn") ||
 		n.includes("sunrise") ||
@@ -169,8 +190,6 @@ function getExplicitSlot(fileName) {
 	) {
 		return "morning";
 	}
-
-	// evening: sunset, evening, golden_hour, red_sunset, horizon, dusk, twilight
 	if (
 		n.includes("sunset") ||
 		n.includes("evening") ||
@@ -182,8 +201,6 @@ function getExplicitSlot(fileName) {
 	) {
 		return "evening";
 	}
-
-	// night: night, starry, moonlit, dark, neon, aurora, northern_lights, void
 	if (
 		n.includes("night") ||
 		n.includes("starry") ||
@@ -197,8 +214,6 @@ function getExplicitSlot(fileName) {
 	) {
 		return "night";
 	}
-
-	// day: day, summer, park, grass, field
 	if (
 		n.includes("day") ||
 		n.includes("summer") ||
@@ -208,224 +223,452 @@ function getExplicitSlot(fileName) {
 	) {
 		return "day";
 	}
-
 	return null;
 }
 
-function sanitizeName(fileName) {
-	let name = fileName.replace(/\.(jpeg|jpg|png|webp)$/i, "");
-	name = name.replace(/…/g, "...");
+export function sanitizeName(fileName) {
+	let name = fileName.replace(/\.(jpeg|jpg|png|webp|avif)$/i, "");
+	name = name.replace(/…/g, "_");
 	name = name.replace(/надпись/gi, "nadpis").replace(/тгач/gi, "tgach");
 	name = name.toLowerCase();
-	name = name.replace(/[^a-z0-9_.-]/g, "_");
+	name = name.replace(/[^a-z0-9_-]/g, "_");
 	name = name.replace(/_+/g, "_");
-	if (name.length > 41) {
-		name = name.slice(0, 41);
+	const hashMatch = name.match(/(-[0-9a-f]{8})$/);
+	if (name.length > 96) {
+		if (hashMatch) {
+			const suffix = hashMatch[1];
+			name = `${name.slice(0, 96 - suffix.length).replace(/[_-]+$/, "")}${suffix}`;
+		} else {
+			name = name.slice(0, 96);
+		}
 	}
-	name = name.replace(/[_.-]+$/, "");
-	return name;
+	name = name.replace(/[_-]+$/, "");
+	return name || "art";
 }
 
-async function run() {
-	console.log("=== INGEST AUTH ART PIPELINE ===");
+function srgbToLinear(c) {
+	const val = c / 255;
+	return val <= 0.04045 ? val / 12.92 : ((val + 0.055) / 1.055) ** 2.4;
+}
 
-	// 1. Read existing manifest
-	if (!existsSync(MANIFEST_PATH)) {
-		throw new Error(`Manifest not found at ${MANIFEST_PATH}`);
+function rgbToHsl(r, g, b) {
+	const rn = r / 255;
+	const gn = g / 255;
+	const bn = b / 255;
+	const max = Math.max(rn, gn, bn);
+	const min = Math.min(rn, gn, bn);
+	const d = max - min;
+	const l = (max + min) / 2;
+	if (d === 0) {
+		return { hue: 0, saturation: 0 };
 	}
-	const existingManifest = JSON.parse(readFileSync(MANIFEST_PATH, "utf8"));
-	console.log(`Loaded existing manifest entries: ${existingManifest.length}`);
+	const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+	let h = 0;
+	if (max === rn) h = ((gn - bn) / d + (gn < bn ? 6 : 0)) / 6;
+	else if (max === gn) h = ((bn - rn) / d + 2) / 6;
+	else h = ((rn - gn) / d + 4) / 6;
+	return {
+		hue: Math.round(h * 360),
+		saturation: Number(s.toFixed(3)),
+	};
+}
 
-	// 2. Discover download files
-	const allFiles = readdirSync(DOWNLOADS_DIR);
-	const imageFiles = allFiles
-		.filter((f) => /\.(jpeg|jpg|png|webp)$/i.test(f))
-		.sort();
-	console.log(`Discovered source images in Downloads: ${imageFiles.length}`);
+/**
+ * Computes WCAG meanLuminance, dominantColor, HSL, and visual-attention focalPoint ({x, y} in 15..85).
+ */
+export async function computeImageMetrics(imageBuffer) {
+	const sampleW = 64;
+	const sampleH = 36;
+	const { data } = await sharp(imageBuffer)
+		.resize(sampleW, sampleH, { fit: "fill" })
+		.removeAlpha()
+		.raw()
+		.toBuffer({ resolveWithObject: true });
 
-	if (imageFiles.length === 0) {
-		throw new Error("No source images found in Downloads directory!");
+	let rSum = 0;
+	let gSum = 0;
+	let bSum = 0;
+	let lumSum = 0;
+	const totalPixels = sampleW * sampleH;
+	const scores = new Float64Array(totalPixels);
+
+	for (let y = 0; y < sampleH; y++) {
+		for (let x = 0; x < sampleW; x++) {
+			const idx = (y * sampleW + x) * 3;
+			const r = data[idx] ?? 0;
+			const g = data[idx + 1] ?? 0;
+			const b = data[idx + 2] ?? 0;
+			rSum += r;
+			gSum += g;
+			bSum += b;
+			const lum = 0.2126 * srgbToLinear(r) + 0.7152 * srgbToLinear(g) + 0.0722 * srgbToLinear(b);
+			lumSum += lum;
+
+			// Attention score: edge contrast + chroma richness + slight center prior
+			const leftIdx = (y * sampleW + Math.max(0, x - 1)) * 3;
+			const upIdx = (Math.max(0, y - 1) * sampleW + x) * 3;
+			const dx =
+				Math.abs(r - (data[leftIdx] ?? r)) +
+				Math.abs(g - (data[leftIdx + 1] ?? g)) +
+				Math.abs(b - (data[leftIdx + 2] ?? b));
+			const dy =
+				Math.abs(r - (data[upIdx] ?? r)) +
+				Math.abs(g - (data[upIdx + 1] ?? g)) +
+				Math.abs(b - (data[upIdx + 2] ?? b));
+			const chroma = Math.max(r, g, b) - Math.min(r, g, b);
+			scores[y * sampleW + x] = dx + dy + chroma * 0.45;
+		}
 	}
 
-	// 3. Plan pack and slot distribution (dental-epic, abstract, nature)
-	const byPack = { "dental-epic": [], abstract: [], nature: [] };
-	for (const file of imageFiles) {
-		const pack = classifyPack(file);
-		if (!pack) continue; // Skip external project files (anime, etc.)
-		byPack[pack].push(file);
-	}
+	const meanR = Math.round(rSum / totalPixels);
+	const meanG = Math.round(gSum / totalPixels);
+	const meanB = Math.round(bSum / totalPixels);
+	const dominantColor = `#${[meanR, meanG, meanB]
+		.map((v) => v.toString(16).padStart(2, "0"))
+		.join("")}`;
+	const meanLuminance = Number((lumSum / totalPixels).toFixed(3));
+	const { hue, saturation } = rgbToHsl(meanR, meanG, meanB);
 
-	const taskPlan = [];
-	const slotsOrder = ["morning", "day", "evening", "night"];
-
-	for (const [pack, pFiles] of Object.entries(byPack)) {
-		const slotCounts = { morning: 0, day: 0, evening: 0, night: 0 };
-		const unassigned = [];
-
-		for (const file of pFiles) {
-			const explicit = getExplicitSlot(file);
-			if (explicit) {
-				slotCounts[explicit]++;
-				taskPlan.push({ file, pack, slot: explicit });
-			} else {
-				unassigned.push(file);
+	// Centroid of top 25% highest-attention pixels for portrait/tablet object-position
+	const sortedScores = Array.from(scores).sort((a, b) => a - b);
+	const threshold = sortedScores[Math.floor(sortedScores.length * 0.75)] ?? 0;
+	let weightSum = 0;
+	let wx = 0;
+	let wy = 0;
+	for (let y = 0; y < sampleH; y++) {
+		for (let x = 0; x < sampleW; x++) {
+			const sc = scores[y * sampleW + x] ?? 0;
+			if (sc >= threshold) {
+				const w = sc + 1;
+				weightSum += w;
+				wx += ((x + 0.5) / sampleW) * 100 * w;
+				wy += ((y + 0.5) / sampleH) * 100 * w;
 			}
 		}
-
-		// Distribute unassigned evenly to balance slots
-		for (const file of unassigned) {
-			let minSlot = slotsOrder[0];
-			let minCount = slotCounts[minSlot];
-			for (const s of slotsOrder) {
-				if (slotCounts[s] < minCount) {
-					minCount = slotCounts[s];
-					minSlot = s;
-				}
-			}
-			slotCounts[minSlot]++;
-			taskPlan.push({ file, pack, slot: minSlot });
-		}
-
-		console.log(`Pack '${pack}' plan (${pFiles.length} items):`, JSON.stringify(slotCounts));
 	}
 
-	console.log(`Total tasks planned: ${taskPlan.length}`);
+	const rawX = weightSum > 0 ? wx / weightSum : 50;
+	const rawY = weightSum > 0 ? wy / weightSum : 50;
+	const focalPoint = {
+		x: Math.round(Math.min(82, Math.max(18, rawX))),
+		y: Math.round(Math.min(82, Math.max(18, rawY))),
+	};
 
-	// 4. Execution with worker pool
-	const newEntries = [];
-	let processedCount = 0;
-	let totalAvifBytes = 0;
-	let totalWebpBytes = 0;
+	return {
+		dominantColor,
+		meanLuminance,
+		hue,
+		saturation,
+		focalPoint,
+	};
+}
 
-	async function processTask(task, index) {
-		const filePath = join(DOWNLOADS_DIR, task.file);
-		const sourceBuffer = readFileSync(filePath);
-		const hash8 = createHash("sha256").update(sourceBuffer).digest("hex").slice(0, 8);
-		const baseName = sanitizeName(task.file);
-		const finalName = `${baseName}-${hash8}`;
+export async function encodeAtmosphereVariant(sourceBuffer, options) {
+	const { width, height, quality, effort } = options;
+	const resized = await sharp(sourceBuffer)
+		.resize({
+			width,
+			height,
+			fit: "cover",
+			position: sharp.strategy.attention,
+			withoutEnlargement: true,
+		})
+		.toBuffer();
 
-		// Inspect metadata
-		const img = sharp(sourceBuffer);
-		const meta = await img.metadata();
+	const meta = await sharp(resized).metadata();
+	const avifBuffer = await sharp(resized).avif({ quality, effort }).toBuffer();
+	const lqipBuffer = await sharp(resized).resize(24, 14, { fit: "fill" }).webp({ quality: 38 }).toBuffer();
+	const lqip = `data:image/webp;base64,${lqipBuffer.toString("base64")}`;
+	const metrics = await computeImageMetrics(resized);
 
-		let resizedBuffer;
-		let finalWidth = meta.width;
-		let finalHeight = meta.height;
+	return {
+		avifBuffer,
+		lqip,
+		width: meta.width ?? width,
+		height: meta.height ?? height,
+		...metrics,
+	};
+}
 
-		if (meta.width > MAX_WIDTH) {
-			resizedBuffer = await sharp(sourceBuffer)
-				.resize({ width: MAX_WIDTH, withoutEnlargement: true, fit: "inside" })
-				.toBuffer();
-			const resizedMeta = await sharp(resizedBuffer).metadata();
-			finalWidth = resizedMeta.width;
-			finalHeight = resizedMeta.height;
-		} else {
-			resizedBuffer = sourceBuffer;
+async function runPool(items, concurrency, handler) {
+	const results = [];
+	let cursor = 0;
+	async function worker() {
+		while (cursor < items.length) {
+			const idx = cursor++;
+			const item = items[idx];
+			if (!item) break;
+			results.push(await handler(item, idx));
 		}
+	}
+	await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, () => worker()));
+	return results;
+}
 
-		// AVIF
-		const avifBuffer = await sharp(resizedBuffer)
-			.avif({ quality: AVIF_QUALITY, effort: ENCODE_EFFORT })
-			.toBuffer();
+function selectBalancedStarterItems(richItems, perPackCount) {
+	const packs = ["nature", "dental-epic", "abstract"];
+	const slots = ["morning", "day", "evening", "night"];
+	const chosen = [];
 
-		// WebP
-		const webpBuffer = await sharp(resizedBuffer)
-			.webp({ quality: WEBP_QUALITY, effort: ENCODE_EFFORT })
-			.toBuffer();
+	for (const pack of packs) {
+		const pool = richItems.filter((x) => x.pack === pack);
+		const used = new Set();
+		const packPicked = [];
 
-		// LQIP 24x14px base64 WebP
-		const lqipBuffer = await sharp(resizedBuffer)
-			.resize(24, 14, { fit: "fill" })
-			.webp({ quality: 40 })
-			.toBuffer();
-		const lqip = `data:image/webp;base64,${lqipBuffer.toString("base64")}`;
+		// Ensure both light (lum >= 0.42) and dark (lum < 0.42) across all 4 time slots
+		const lightPool = pool.filter((x) => x.meanLuminance >= 0.42);
+		const darkPool = pool.filter((x) => x.meanLuminance < 0.42);
 
-		// Dominant color
-		const stats = await sharp(resizedBuffer).stats();
-		const dominantColor = `#${stats.channels
-			.slice(0, 3)
-			.map((c) => Math.round(c.mean).toString(16).padStart(2, "0"))
-			.join("")
-			.toLowerCase()}`;
+		const pickOne = (candidates, slot) => {
+			const match =
+				candidates.find((c) => c.slot === slot && !used.has(c.avif)) ??
+				candidates.find((c) => !used.has(c.avif));
+			if (match) {
+				used.add(match.avif);
+				packPicked.push(match);
+			}
+		};
 
-		// Ensure target directory exists
-		const targetDir = join(AUTH_ART_DIR, task.pack, task.slot);
-		mkdirSync(targetDir, { recursive: true });
+		for (const slot of slots) {
+			if (packPicked.length >= perPackCount) break;
+			pickOne(slot === "morning" || slot === "day" ? lightPool : darkPool, slot);
+		}
+		for (let round = 0; packPicked.length < perPackCount && round < perPackCount; round++) {
+			const wantLight = round % 2 === 0;
+			const slot = slots[round % slots.length];
+			pickOne(wantLight ? lightPool : darkPool, slot);
+			if (packPicked.length < perPackCount) {
+				pickOne(pool, slot);
+			}
+		}
+		chosen.push(...packPicked.slice(0, perPackCount));
+	}
 
-		// Save files
-		const avifRelative = `${task.pack}/${task.slot}/${finalName}.avif`;
-		const webpRelative = `${task.pack}/${task.slot}/${finalName}.webp`;
-		writeFileSync(join(AUTH_ART_DIR, avifRelative), avifBuffer);
-		writeFileSync(join(AUTH_ART_DIR, webpRelative), webpBuffer);
+	return chosen;
+}
 
-		totalAvifBytes += avifBuffer.length;
-		totalWebpBytes += webpBuffer.length;
-		processedCount++;
+async function restoreFromGitArchive() {
+	console.log(`=== RESTORE 349+ ATMOSPHERE PACKS FROM ${GIT_ARCHIVE_REF} ===`);
+	const rawManifest = execFileSync(
+		"git",
+		["show", `${GIT_ARCHIVE_REF}:apps/web/public/auth-art/manifest.json`],
+		{ maxBuffer: 20 * 1024 * 1024 },
+	).toString("utf8");
+	const archiveManifest = JSON.parse(rawManifest);
+	console.log(`Loaded ${archiveManifest.length} archive entries from ${GIT_ARCHIVE_REF}`);
 
-		if (processedCount % 25 === 0 || processedCount === taskPlan.length) {
+	rmSync(RICH_PACKS_DIR, { recursive: true, force: true });
+	mkdirSync(RICH_PACKS_DIR, { recursive: true });
+
+	let done = 0;
+	let richTotalBytes = 0;
+
+	const richEntries = await runPool(archiveManifest, CONCURRENCY, async (entry) => {
+		const rawBuf = execFileSync(
+			"git",
+			["show", `${GIT_ARCHIVE_REF}:apps/web/public/auth-art/${entry.avif}`],
+			{ maxBuffer: 10 * 1024 * 1024 },
+		);
+
+		const safeParts = entry.avif.split("/");
+		const rawName = safeParts[safeParts.length - 1] ?? `art-${done}.avif`;
+		const cleanName = `${sanitizeName(rawName)}.avif`;
+		const relAvif = `${entry.pack}/${entry.slot}/${cleanName}`;
+		const outDir = join(RICH_PACKS_DIR, entry.pack, entry.slot);
+		mkdirSync(outDir, { recursive: true });
+
+		const encoded = await encodeAtmosphereVariant(rawBuf, {
+			width: RICH_MAX_WIDTH,
+			height: RICH_MAX_HEIGHT,
+			quality: RICH_AVIF_QUALITY,
+			effort: RICH_AVIF_EFFORT,
+		});
+
+		writeFileSync(join(RICH_PACKS_DIR, relAvif), encoded.avifBuffer);
+		richTotalBytes += encoded.avifBuffer.length;
+		done++;
+		if (done % 50 === 0 || done === archiveManifest.length) {
 			console.log(
-				`[${processedCount}/${taskPlan.length}] Processed: ${avifRelative} (AVIF: ${Math.round(
-					avifBuffer.length / 1024,
-				)} KB, WebP: ${Math.round(webpBuffer.length / 1024)} KB)`,
+				`[Rich ${done}/${archiveManifest.length}] Total AVIF: ${(richTotalBytes / (1024 * 1024)).toFixed(2)} MB`,
 			);
 		}
 
 		return {
-			pack: task.pack,
-			slot: task.slot,
-			avif: avifRelative,
-			webp: webpRelative,
-			lqip,
-			dominantColor,
-			width: finalWidth,
-			height: finalHeight,
-			avifBytes: avifBuffer.length,
-			avifQuality: AVIF_QUALITY,
+			pack: entry.pack,
+			slot: entry.slot,
+			avif: relAvif,
+			lqip: encoded.lqip,
+			dominantColor: encoded.dominantColor,
+			meanLuminance: encoded.meanLuminance,
+			hue: encoded.hue,
+			saturation: encoded.saturation,
+			focalPoint: encoded.focalPoint,
+			width: encoded.width,
+			height: encoded.height,
+			avifBytes: encoded.avifBuffer.length,
+			avifQuality: RICH_AVIF_QUALITY,
 		};
-	}
+	});
 
-	// Process tasks with concurrency pool
-	const queue = taskPlan.map((task, index) => ({ task, index }));
-	const results = [];
+	richEntries.sort((a, b) => a.avif.localeCompare(b.avif));
+	writeFileSync(RICH_MANIFEST_PATH, `${JSON.stringify(richEntries, null, "\t")}\n`, "utf8");
+	console.log(
+		`Saved rich gallery manifest (${richEntries.length} items, ${(richTotalBytes / (1024 * 1024)).toFixed(2)} MB) -> ${RICH_MANIFEST_PATH}`,
+	);
 
-	async function worker() {
-		while (queue.length > 0) {
-			const item = queue.shift();
-			if (!item) break;
-			const res = await processTask(item.task, item.index);
-			results.push(res);
-		}
-	}
-
-	const workers = Array.from({ length: CONCURRENCY }, () => worker());
-	await Promise.all(workers);
-
-	console.log(`\nCompleted processing ${results.length} images.`);
-
-	// 5. Merge manifest
-	const existingAvifSet = new Set(existingManifest.map((x) => x.avif));
-	const deduplicatedNew = results.filter((x) => !existingAvifSet.has(x.avif));
-	console.log(`New non-duplicate entries to append: ${deduplicatedNew.length}`);
-
-	const mergedManifest = [...existingManifest, ...deduplicatedNew];
-	console.log(`Merged total manifest entries: ${mergedManifest.length}`);
-
-	writeFileSync(MANIFEST_PATH, `${JSON.stringify(mergedManifest, null, "\t")}\n`, "utf8");
-	console.log(`Successfully updated ${MANIFEST_PATH}`);
-
-	// 6. Summary stats
-	const avgAvifKB = Math.round(totalAvifBytes / results.length / 1024);
-	const avgWebpKB = Math.round(totalWebpBytes / results.length / 1024);
-	const totalMB = ((totalAvifBytes + totalWebpBytes) / (1024 * 1024)).toFixed(2);
-
-	console.log("\n=== INGESTION SUMMARY ===");
-	console.log(`Total new images processed: ${results.length}`);
-	console.log(`Total AVIF storage: ${(totalAvifBytes / (1024 * 1024)).toFixed(2)} MB (avg ${avgAvifKB} KB)`);
-	console.log(`Total WebP storage: ${(totalWebpBytes / (1024 * 1024)).toFixed(2)} MB (avg ${avgWebpKB} KB)`);
-	console.log(`Total combined storage: ${totalMB} MB`);
+	await buildStarterPackFromRichManifest(richEntries);
 }
 
-run().catch((err) => {
-	console.error("FATAL ERROR in ingest pipeline:", err);
-	process.exit(1);
-});
+async function buildStarterPackFromRichManifest(richEntriesInput) {
+	const richEntries =
+		richEntriesInput ?? JSON.parse(readFileSync(RICH_MANIFEST_PATH, "utf8"));
+	// Build compact curated starter pack in apps/web/public/auth-art/ (24-36 scenes, <= 560 KB)
+	const starterCandidates = selectBalancedStarterItems(richEntries, STARTER_TARGET_PER_PACK);
+	rmSync(STARTER_DIR, { recursive: true, force: true });
+	mkdirSync(STARTER_DIR, { recursive: true });
+
+	let starterBytes = 0;
+	const starterEntries = [];
+	for (let idx = 0; idx < starterCandidates.length; idx++) {
+		const item = starterCandidates[idx];
+		const srcPath = join(RICH_PACKS_DIR, item.avif);
+		const srcBuf = readFileSync(srcPath);
+		const encoded = await encodeAtmosphereVariant(srcBuf, {
+			width: STARTER_MAX_WIDTH,
+			height: STARTER_MAX_HEIGHT,
+			quality: STARTER_AVIF_QUALITY,
+			effort: STARTER_AVIF_EFFORT,
+		});
+		if (starterBytes + encoded.avifBuffer.length > STARTER_MAX_TOTAL_BYTES && starterEntries.length >= 24) {
+			break;
+		}
+		const relAvif = `${item.pack}/${item.slot}/starter-${idx + 1}.avif`;
+		mkdirSync(join(STARTER_DIR, item.pack, item.slot), { recursive: true });
+		writeFileSync(join(STARTER_DIR, relAvif), encoded.avifBuffer);
+		starterBytes += encoded.avifBuffer.length;
+		starterEntries.push({
+			pack: item.pack,
+			slot: item.slot,
+			avif: relAvif,
+			lqip: encoded.lqip,
+			dominantColor: encoded.dominantColor,
+			meanLuminance: encoded.meanLuminance,
+			hue: encoded.hue,
+			saturation: encoded.saturation,
+			focalPoint: encoded.focalPoint,
+			width: encoded.width,
+			height: encoded.height,
+			avifBytes: encoded.avifBuffer.length,
+			avifQuality: STARTER_AVIF_QUALITY,
+		});
+	}
+
+	writeFileSync(STARTER_MANIFEST_PATH, `${JSON.stringify(starterEntries, null, "\t")}\n`, "utf8");
+	const manifestBytes = statSync(STARTER_MANIFEST_PATH).size;
+	console.log(
+		`Saved starter pack (${starterEntries.length} scenes, AVIF=${Math.round(starterBytes / 1024)} KB, total=${Math.round((starterBytes + manifestBytes) / 1024)} KB) -> ${STARTER_MANIFEST_PATH}`,
+	);
+}
+
+async function ingestFromDownloads() {
+	console.log("=== INGEST NEW IMAGES FROM DOWNLOADS INTO ATMOSPHERE PACKS ===");
+	if (!existsSync(DOWNLOADS_DIR)) {
+		throw new Error(`Downloads directory not found: ${DOWNLOADS_DIR}`);
+	}
+	mkdirSync(RICH_PACKS_DIR, { recursive: true });
+	const existingManifest = existsSync(RICH_MANIFEST_PATH)
+		? JSON.parse(readFileSync(RICH_MANIFEST_PATH, "utf8"))
+		: [];
+	const existingHashes = new Set(
+		existingManifest
+			.map((x) => x.avif.match(/-([0-9a-f]{8})\.avif$/)?.[1])
+			.filter(Boolean),
+	);
+
+	const allFiles = readdirSync(DOWNLOADS_DIR)
+		.filter((f) => /\.(jpeg|jpg|png|webp)$/i.test(f))
+		.sort();
+
+	const taskPlan = [];
+	const slotsOrder = ["morning", "day", "evening", "night"];
+	const slotCounts = { morning: 0, day: 0, evening: 0, night: 0 };
+
+	for (const file of allFiles) {
+		const pack = classifyPack(file);
+		if (!pack) continue;
+		const filePath = join(DOWNLOADS_DIR, file);
+		const buf = readFileSync(filePath);
+		const hash8 = createHash("sha256").update(buf).digest("hex").slice(0, 8);
+		if (existingHashes.has(hash8)) continue;
+		existingHashes.add(hash8);
+
+		const explicit = getExplicitSlot(file);
+		let slot = explicit;
+		if (!slot) {
+			slot = slotsOrder.reduce((minS, s) => (slotCounts[s] < slotCounts[minS] ? s : minS), slotsOrder[0]);
+		}
+		slotCounts[slot]++;
+		taskPlan.push({ file, buf, hash8, pack, slot });
+	}
+
+	console.log(`New non-duplicate art files to ingest: ${taskPlan.length}`);
+	if (taskPlan.length === 0) return;
+
+	const newEntries = await runPool(taskPlan, CONCURRENCY, async (task) => {
+		const finalName = `${sanitizeName(task.file)}-${task.hash8}.avif`;
+		const relAvif = `${task.pack}/${task.slot}/${finalName}`;
+		const targetDir = join(RICH_PACKS_DIR, task.pack, task.slot);
+		mkdirSync(targetDir, { recursive: true });
+
+		const encoded = await encodeAtmosphereVariant(task.buf, {
+			width: RICH_MAX_WIDTH,
+			height: RICH_MAX_HEIGHT,
+			quality: RICH_AVIF_QUALITY,
+			effort: RICH_AVIF_EFFORT,
+		});
+		writeFileSync(join(RICH_PACKS_DIR, relAvif), encoded.avifBuffer);
+		return {
+			pack: task.pack,
+			slot: task.slot,
+			avif: relAvif,
+			lqip: encoded.lqip,
+			dominantColor: encoded.dominantColor,
+			meanLuminance: encoded.meanLuminance,
+			hue: encoded.hue,
+			saturation: encoded.saturation,
+			focalPoint: encoded.focalPoint,
+			width: encoded.width,
+			height: encoded.height,
+			avifBytes: encoded.avifBuffer.length,
+			avifQuality: RICH_AVIF_QUALITY,
+		};
+	});
+
+	const merged = [...existingManifest, ...newEntries].sort((a, b) => a.avif.localeCompare(b.avif));
+	writeFileSync(RICH_MANIFEST_PATH, `${JSON.stringify(merged, null, "\t")}\n`, "utf8");
+	console.log(`Updated ${RICH_MANIFEST_PATH}: ${merged.length} total items.`);
+}
+
+async function main() {
+	const args = new Set(process.argv.slice(2));
+	if (args.has("--starter-only")) {
+		await buildStarterPackFromRichManifest();
+		return;
+	}
+	if (args.has("--restore-from-git")) {
+		await restoreFromGitArchive();
+		if (args.has("--include-downloads")) {
+			await ingestFromDownloads();
+		}
+		return;
+	}
+	await ingestFromDownloads();
+}
+
+const isEntrypoint = process.argv[1] && resolve(process.argv[1]).endsWith("ingest-auth-art.mjs");
+if (isEntrypoint) {
+	main().catch((err) => {
+		console.error("FATAL ERROR in ingest-auth-art:", err);
+		process.exit(1);
+	});
+}

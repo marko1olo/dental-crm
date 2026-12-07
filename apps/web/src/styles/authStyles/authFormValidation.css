@@ -52,6 +52,17 @@
 }
 .auth-link-btn--muted:hover { color: #9ca3af; }
 
+@media (max-width: 768px) {
+	.auth-link-btn,
+	.auth-link-btn--muted {
+		min-height: 44px;
+		padding: 8px 12px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+	}
+}
+
 /* Password strength indicator */
 .auth-password-strength {
 	display: flex;

@@ -106,11 +106,17 @@ describe("Theme System Inquisition & Law of System Silence Audit", () => {
 			assert.ok(openHtml.includes(theme.shortLabel) || openHtml.includes(theme.name));
 		}
 	});
-	it("5. ThemeSwitcherModal renders active theme selection state and close button cleanly", () => {
+	it("5. ThemeSwitcherModal renders active theme selection state, atmosphere picker, and zero dev jargon", () => {
 		const openHtml = renderToStaticMarkup(
 			React.createElement(ThemeSwitcherModal, { isOpen: true, onClose: () => {} }),
 		);
 		assert.ok(openHtml.includes('role="dialog"'));
-		assert.equal(/<button[^>]*\bdisabled\b/i.test(openHtml), false);
+		assert.equal(/<button\b[^>]*\sdisabled(?:=["'][^"']*["'])?(?=[\s>])/i.test(openHtml), false);
+		assert.ok(openHtml.includes('data-testid="atmosphere-pack-all"'));
+		assert.ok(openHtml.includes('data-testid="atmosphere-pack-nature"'));
+		assert.ok(openHtml.includes('data-testid="atmosphere-pack-dental-epic"'));
+		assert.ok(openHtml.includes('data-testid="atmosphere-pack-abstract"'));
+		assert.ok(openHtml.includes('data-testid="atmosphere-pack-off"'));
+		assert.equal(/\b(?:LQIP|AVIF|WebP|CLS|API|CacheStorage|1[- ]клик)\b/i.test(openHtml), false);
 	});
 });

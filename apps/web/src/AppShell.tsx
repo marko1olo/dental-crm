@@ -1,6 +1,8 @@
 import React, { Suspense, useEffect, useState } from "react";
+import { Sparkles } from "lucide-react";
 import { lazyWithRetry } from "./lib/lazyWithRetry";
 import { Omnibar } from "./components/Omnibar";
+import { AuthArtBackground } from "./components/auth/AuthArtBackground";
 import { CopilotGlobalHost } from "./components/copilot/CopilotGlobalHost";
 import { ThemeBackground } from "./components/theme";
 import { emitClinicEvent } from "./lib/clinicEventBus";
@@ -139,8 +141,27 @@ export function AppShell() {
 			<Suspense
 				fallback={
 					hasActiveModalOverlay ? null : (
-						<div className="min-h-screen bg-[var(--paper)] text-[var(--ink-muted)] flex items-center justify-center text-sm font-medium">
-							Загрузка рабочего места…
+						<div
+							data-testid="app-boot-splash"
+							className="relative min-h-screen w-full overflow-hidden bg-[var(--bg)] text-[var(--ink)] flex items-center justify-center p-6"
+						>
+							<AuthArtBackground surfaceVariant="boot_splash" overlayAlpha={0.3} />
+							<div className="relative z-10 w-full max-w-sm rounded-2xl border border-[var(--glass-border,var(--line))] bg-[var(--glass-panel,var(--paper-strong))] backdrop-blur-xl p-6 shadow-xl flex flex-col items-center text-center gap-3">
+								<div className="w-12 h-12 rounded-2xl bg-[var(--primary)] text-white flex items-center justify-center shadow-md">
+									<Sparkles className="w-6 h-6 shrink-0" aria-hidden="true" />
+								</div>
+								<div className="space-y-1">
+									<div className="text-lg font-semibold text-[var(--ink)] tracking-tight">
+										DENTE
+									</div>
+									<div className="text-sm text-[var(--ink-muted)] font-medium">
+										Подготовка рабочего места…
+									</div>
+								</div>
+								<div className="w-36 h-1 rounded-full bg-[var(--line)] overflow-hidden">
+									<div className="h-full w-1/2 rounded-full bg-[var(--primary)] animate-pulse" />
+								</div>
+							</div>
 						</div>
 					)
 				}

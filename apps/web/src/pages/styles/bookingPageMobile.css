@@ -4,26 +4,27 @@
 
 @media (max-width: 640px) {
 	.PublicBookingWidget-root {
-		padding: 0;
+		padding: 12px 12px 24px 12px;
 		overflow-x: clip;
 		max-width: 100vw;
 	}
 
 	.PublicBookingWidget-root .dente-booking-widget {
-		border-radius: 0;
-		border: none;
-		box-shadow: none;
-		max-width: 100vw;
+		border-radius: 20px;
+		border: 1px solid var(--line, #e2e8f0);
+		box-shadow: 0 12px 28px rgba(0, 0, 0, 0.14);
+		overflow: clip;
+		max-width: 100%;
 		width: 100%;
 		margin: 0;
 	}
 
 	.PublicBookingWidget-root .PublicBookingWidget-glass-nav {
-		border-radius: 9999px;
-		margin: 8px auto 8px auto;
-		width: calc(100% - 24px);
-		max-width: 360px;
-		padding: 3px;
+		border-radius: 16px;
+		margin: 0 auto 12px auto;
+		width: 100%;
+		max-width: 100%;
+		padding: 4px;
 	}
 
 	.PublicBookingWidget-root .PublicBookingWidget-glass-nav button {

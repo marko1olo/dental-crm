@@ -351,13 +351,15 @@ export const PublicBookingPage: React.FC<PublicBookingPageProps> = ({
 			mode="public"
 			scopeToContainer
 		>
-		<div className="PublicBookingWidget-root min-h-screen relative overflow-hidden flex flex-col items-center justify-start sm:justify-center p-0 sm:p-6 md:p-8">
-			{/* Shared Atmospheric Art Background Layer (Mandates 8p, 8n) */}
-			<AuthArtBackground overlayAlpha={0.4} />
+		<div className="PublicBookingWidget-root min-h-screen relative overflow-x-clip flex flex-col items-center justify-start sm:justify-center px-3 pt-3 pb-6 sm:p-6 md:p-8">
+			{/* Shared Atmospheric Art Background Layer anchored to viewport aspect ratio */}
+			<div className="fixed inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true">
+				<AuthArtBackground surfaceVariant="auth_split" overlayAlpha={0.38} />
+			</div>
 
-			<div className="w-full max-w-6xl mx-auto flex flex-col items-center z-10 px-2 sm:px-4">
+			<div className="w-full max-w-6xl mx-auto flex flex-col items-center z-10 px-0 sm:px-4">
 				{/* Верхний переключатель режимов: Онлайн-запись / Личный кабинет */}
-				<div className="w-full max-w-2xl mb-4 sm:mb-6 PublicBookingWidget-glass-nav rounded-2xl shadow-sm">
+				<div className="w-full max-w-2xl mb-3 sm:mb-6 PublicBookingWidget-glass-nav rounded-2xl shadow-sm">
 					<DenteSegmented
 						ariaLabel="Режим записи и личного кабинета"
 						fullWidth

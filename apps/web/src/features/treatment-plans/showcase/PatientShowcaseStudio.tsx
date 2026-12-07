@@ -15,6 +15,7 @@ import { DenteButton } from "../../../components/ui/DenteButton";
 import { DenteMoney } from "../../../components/ui/DenteMoney";
 import { DenteSegmented } from "../../../components/ui/DenteSegmented";
 import { broadcastPatientDisplayPayload } from "../../../components/photography/presentationSyncProtocol";
+import { AuthArtBackground } from "../../../components/auth/AuthArtBackground";
 import { useClinicBranding } from "../../../providers/ClinicBrandingProvider";
 import { PatientVisitTimelineStrip } from "./PatientVisitTimelineStrip";
 import { PhotoToothPinOverlay } from "./PhotoToothPinOverlay";
@@ -190,8 +191,10 @@ export const PatientShowcaseStudio: React.FC<PatientShowcaseStudioProps> = ({
 			data-testid="patient-showcase-studio"
 			className="w-full max-w-5xl mx-auto space-y-1.5 sm:space-y-3 text-[var(--ink)]"
 		>
-			{/* Фирменный заголовок клиники и приветствие пациента */}
-			<header className="rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-2 sm:p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3">
+			{/* Фирменный заголовок клиники и приветствие пациента с атмосферным фоном */}
+			<header className="relative overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--paper)] p-3 sm:p-4">
+				<AuthArtBackground surfaceVariant="showcase_hero" overlayAlpha={0.38} />
+				<div className="relative z-10 rounded-xl bg-[var(--glass-panel,var(--paper-strong))] border border-[var(--glass-border,var(--line))] backdrop-blur-md p-2.5 sm:p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
 				<div className="flex items-center gap-3 min-w-0">
 					<div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl border border-[var(--brand-accent-border,var(--line))] bg-[var(--brand-soft-bg,var(--paper-soft))] flex items-center justify-center shrink-0 overflow-hidden">
 						{branding.showClinicLogo && effectiveLogoUrl ? (
@@ -268,6 +271,7 @@ export const PatientShowcaseStudio: React.FC<PatientShowcaseStudioProps> = ({
 							</span>
 						</DenteButton>
 					)}
+				</div>
 				</div>
 			</header>
 

@@ -1,5 +1,6 @@
 import React from "react";
 import { Calendar } from "lucide-react";
+import { AuthArtBackground } from "../auth/AuthArtBackground";
 import { ClinicBrandingProvider } from "../../providers/ClinicBrandingProvider";
 import { useLoungeQueueState } from "./useLoungeQueueState";
 import { LoungeHeader } from "./LoungeHeader";
@@ -39,6 +40,11 @@ export function WaitingLoungeSignage({
 		>
 		<div className="lounge-signage-root" data-testid="waiting-lounge-signage">
 			<div className="lounge-bg-container" aria-hidden="true">
+				<AuthArtBackground
+					surfaceVariant="lounge_tv"
+					overlayAlpha={0.34}
+					rotateIntervalMs={45000}
+				/>
 				<div className="lounge-bg-scrim" />
 			</div>
 

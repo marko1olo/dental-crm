@@ -23,7 +23,7 @@ export function GuestLabPortal({ token }: GuestLabPortalProps): React.JSX.Elemen
 	if (state.isLoading) {
 		return (
 			<div className="guest-portal-container" style={{ justifyContent: "center" }}>
-				<AuthArtBackground overlayAlpha={0.4} />
+				<AuthArtBackground surfaceVariant="portal_header" overlayAlpha={0.36} />
 				<RefreshCcw className="guest-portal-spinner" size={32} />
 			</div>
 		);
@@ -32,7 +32,7 @@ export function GuestLabPortal({ token }: GuestLabPortalProps): React.JSX.Elemen
 	if (state.error || !state.order) {
 		return (
 			<div className="guest-portal-container" style={{ justifyContent: "center" }}>
-				<AuthArtBackground overlayAlpha={0.4} />
+				<AuthArtBackground surfaceVariant="portal_header" overlayAlpha={0.36} />
 				<div className="guest-portal-card">
 					<div className="guest-portal-icon-wrapper"><Beaker size={32} /></div>
 					<h2 className="guest-portal-title">Ошибка доступа</h2>
@@ -46,7 +46,7 @@ export function GuestLabPortal({ token }: GuestLabPortalProps): React.JSX.Elemen
 
 	return (
 		<div className="guest-portal-container">
-			<AuthArtBackground overlayAlpha={0.4} />
+			<AuthArtBackground surfaceVariant="portal_header" overlayAlpha={0.36} />
 			<div className="guest-portal-card">
 				<GuestLabPortalHeader order={order} />
 				<div

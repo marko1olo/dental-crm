@@ -23,6 +23,8 @@ export interface DenteButtonProps
 	/** Mandate 8e: keeps clinical Primary CTAs unlocked instead of disabled */
 	readonly clinicalAutonomy?: boolean | undefined;
 	readonly fullWidth?: boolean | undefined;
+	/** Allows multi-line card buttons (e.g., theme/pack cards) without .truncate or fixed height */
+	readonly multiline?: boolean | undefined;
 }
 
 const VARIANT_CLASSES: Readonly<Record<DenteButtonVariant, string>> = {
@@ -42,6 +44,12 @@ const SIZE_CLASSES: Readonly<Record<DenteButtonSize, string>> = {
 	sm: "h-8 min-h-[32px] px-2.5 rounded-lg text-xs gap-1.5 max-md:min-h-[44px] max-md:h-11 max-md:px-3.5 max-md:text-sm max-md:rounded-xl",
 	md: "h-9 min-h-[36px] px-3.5 rounded-lg text-sm gap-2 max-md:min-h-[44px] max-md:h-11 max-md:px-4 max-md:text-base max-md:rounded-xl",
 	lg: "h-11 min-h-[44px] px-4 rounded-xl text-sm gap-2 max-md:min-h-[52px] max-md:h-[52px] max-md:text-base",
+};
+
+const MULTILINE_SIZE_CLASSES: Readonly<Record<DenteButtonSize, string>> = {
+	sm: "min-h-[32px] h-auto px-2.5 py-2 rounded-lg text-xs gap-1.5 max-md:min-h-[44px] max-md:h-auto max-md:px-3.5 max-md:text-sm max-md:rounded-xl",
+	md: "min-h-[36px] h-auto px-3.5 py-2.5 rounded-lg text-sm gap-2 max-md:min-h-[44px] max-md:h-auto max-md:px-4 max-md:text-base max-md:rounded-xl",
+	lg: "min-h-[44px] h-auto px-4 py-3 rounded-xl text-sm gap-2 max-md:min-h-[52px] max-md:h-auto max-md:text-base",
 };
 
 const ICON_SIZE_CLASSES: Readonly<Record<DenteButtonSize, string>> = {
@@ -65,6 +73,7 @@ export const DenteButton = React.forwardRef<HTMLButtonElement, DenteButtonProps>
 			rightIcon,
 			clinicalAutonomy,
 			fullWidth = false,
+			multiline = false,
 			disabled = false,
 			type = "button",
 			className = "",
@@ -101,10 +110,11 @@ export const DenteButton = React.forwardRef<HTMLButtonElement, DenteButtonProps>
 				aria-busy={loading ? "true" : undefined}
 				onClick={handleClick}
 				className={[
-					"dente-ui-btn box-border appearance-none font-[inherit] inline-flex items-center justify-center shrink-0 font-medium leading-tight whitespace-nowrap cursor-pointer",
+					"dente-ui-btn box-border appearance-none font-[inherit] inline-flex items-center justify-center shrink-0 font-medium leading-tight cursor-pointer",
+					multiline ? "whitespace-normal" : "whitespace-nowrap",
 					"disabled:opacity-45 disabled:cursor-not-allowed disabled:pointer-events-none",
 					VARIANT_CLASSES[variant],
-					SIZE_CLASSES[size],
+					multiline ? MULTILINE_SIZE_CLASSES[size] : SIZE_CLASSES[size],
 					iconOnlySizeClass,
 					fullWidth ? "w-full" : "",
 					className,
@@ -122,7 +132,11 @@ export const DenteButton = React.forwardRef<HTMLButtonElement, DenteButtonProps>
 						{leftIcon}
 					</span>
 				) : null}
-				{!isIconOnly ? <span className="truncate">{children}</span> : null}
+				{!isIconOnly ? (
+					<span className={multiline ? "w-full min-w-0 whitespace-normal text-left" : "truncate"}>
+						{children}
+					</span>
+				) : null}
 				{!loading && rightIcon ? (
 					<span className={iconSlotClass} aria-hidden="true">
 						{rightIcon}

@@ -14,7 +14,7 @@ export function StaffPinPad(props: StaffPinPadProps) {
 
 	return (
 		<div className="auth-overlay">
-			<AuthArtBackground overlayAlpha={0.35} />
+			<AuthArtBackground surfaceVariant="auth_split" overlayAlpha={0.32} />
 			<div className="auth-modal auth-modal--wide animate-fade-in-up">
 				<StaffPinPadSelector
 					listPhase={listPhase}
