@@ -33,6 +33,10 @@ import { defaultSanpinDaemonScheduler } from "../services/daemons/sanpinDaemon/d
 import { FiscalHealthChecker } from "../services/fiscalResilience/index.js";
 import { FiscalQueueRetryWorker } from "../services/hardware/queueModules/fiscalQueueWorker.js";
 import { telegramMultiTenantSupervisor } from "../services/telegram/TelegramMultiTenantSupervisor.js";
+import {
+	initializeModelManifestSync,
+	stopModelManifestAutoSync,
+} from "../ai/modelManifestSyncService.js";
 import { repairMojibakeText } from "../text/repairMojibake.js";
 import { safeJsonStringify } from "../core/safeJson.js";
 import {
@@ -304,6 +308,7 @@ export async function setupBackgroundWorkers(
 		stopCloudRelayClient();
 		stopCommunicationDispatchWorker();
 		stopBiAnalyticsWorker();
+		stopModelManifestAutoSync();
 		resetLanMeshServiceForTest();
 		resetLanMeshAutoJoinServiceForTest();
 	});
@@ -319,4 +324,10 @@ export async function setupBackgroundWorkers(
 		"../services/catalogs/warmupStatutoryCatalogs.js"
 	);
 	warmupStatutoryCatalogs({ logger: app.log });
+
+	await initializeModelManifestSync({
+		autoStart: allowBackgroundWorkers,
+	}).catch((err) => {
+		app.log.warn({ err }, "Failed to initialize ModelManifestV2 auto-sync");
+	});
 }

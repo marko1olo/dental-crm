@@ -421,6 +421,7 @@ export const speechProviderKindSchema = z.enum([
 	"mobile_native_speech",
 	"local_whisper",
 	"vosk_local",
+	"on_device_stt",
 ]);
 
 export type SpeechProviderKind = z.infer<typeof speechProviderKindSchema>;
@@ -490,6 +491,7 @@ export const speechChunkUploadSchema = z
 		visitId: z.string().uuid().nullable().optional(),
 		specialty: dentalSpecialtySchema.optional(),
 		clientRecordedAt: z.string().nullable().optional(),
+		preferredProvider: speechGatewayProviderSchema.optional(),
 	})
 	.strict()
 	.refine(

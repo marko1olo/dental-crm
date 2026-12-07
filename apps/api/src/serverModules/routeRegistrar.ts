@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { registerAgentRoutes } from "../routes/agentRoutes.js";
+import { registerAiModelsSyncRoutes } from "../routes/aiModelsSyncRoutes.js";
 import { registerAccountingPeriodsRoutes } from "../routes/accountingPeriodsRoutes.js";
 import { registerRecognitionRoutes } from "../routes/ai/recognitionRoutes.js";
 import { registerAnalyticsRoutes } from "../routes/analytics.js";
@@ -358,4 +359,7 @@ export async function registerAllRoutes(app: FastifyInstance): Promise<void> {
 
 	// MedLegal Shield L2 + L3 (SigningEngine, Frozen PDF, ClinicalEvidenceScorer, Warranty, Judicial Vault)
 	await registerMedLegalRoutes(app);
+
+	// Live ModelManifestV2 sync, availability reporting & on-device STT routes
+	await registerAiModelsSyncRoutes(app);
 }

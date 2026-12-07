@@ -60,6 +60,7 @@ export type WiredServerProvider = (typeof wiredServerProviders)[number];
 export const localSpeechProviders = [
 	"local_whisper",
 	"vosk_local",
+	"on_device_stt",
 ] as const satisfies readonly SpeechProviderKind[];
 
 export type LocalSpeechProvider = (typeof localSpeechProviders)[number];
@@ -89,12 +90,13 @@ export const providerLabels: Record<SpeechGatewayProvider, string> = {
 	assemblyai_async: "AssemblyAI",
 	cloudflare_whisper: "Cloudflare Workers AI Whisper",
 	azure_speech: "Azure AI Speech",
-	google_speech: "Google Gemini Live Audio",
-	gemini_transcribe_live: "Google Gemini Live BiDi",
-	huggingface_asr: "Hugging Face распознавание",
+	google_speech: "Потоковое распознавание речи",
+	gemini_transcribe_live: "Потоковая диктовка",
+	huggingface_asr: "Облачное распознавание речи",
 	mobile_native_speech: "Мобильная диктовка",
-	local_whisper: "Локальный Whisper.cpp",
-	vosk_local: "Vosk Local",
+	local_whisper: "Локальный модуль диктовки",
+	vosk_local: "Локальный голосовой модуль (сервер)",
+	on_device_stt: "Локальный голосовой модуль",
 };
 
 export const providerAliases: Record<string, SpeechGatewayProvider> = {
@@ -117,6 +119,9 @@ export const providerAliases: Record<string, SpeechGatewayProvider> = {
 	local: "local_whisper",
 	whisper: "local_whisper",
 	vosk: "vosk_local",
+	on_device_stt: "on_device_stt",
+	sherpa: "on_device_stt",
+	sherpa_onnx: "on_device_stt",
 };
 
 /**

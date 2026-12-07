@@ -1,5 +1,15 @@
 import { createPublicKey, verify } from "node:crypto";
 import { z } from "zod";
+import {
+	modelEndpointDescriptorSchema,
+	type ModelAvailabilityEntry,
+	type ModelAvailabilityStatus,
+	type ModelAvailabilitySummary,
+	type ModelEndpointDescriptor,
+	type ModelManifestSyncSource,
+	type ModelRouteSlotKind,
+	type ModelUnavailableReason,
+} from "@dental/shared";
 import { BoundedTtlMap } from "../lib/boundedTtlMap.js";
 import {
 	AiPrivacyBlockedError,
@@ -14,6 +24,7 @@ export const modelManifestSlotSchema = z
 		models: z.array(z.string().min(1).max(120)).min(1).max(12),
 		provider: z.string().min(1).max(64),
 		maxOutputTokens: z.number().int().min(128).max(65536).optional(),
+		deprecatedModels: z.array(z.string().min(1).max(120)).max(24).optional(),
 	})
 	.strict();
 
@@ -22,17 +33,22 @@ export const modelManifestV2Schema = z
 		manifestVersion: z.literal(2),
 		manifestSeq: z.number().int().min(1),
 		issuedAtIso: z.string().min(10),
+		serverNowIso: z.string().min(10).nullable().optional(),
 		expiresAtIso: z.string().min(10).nullable().optional(),
 		sealedRelayBaseUrl: z.string().url().nullable().optional(),
 		rfRelayBaseUrl: z.string().url().nullable().optional(),
+		endpoints: z.array(modelEndpointDescriptorSchema).max(16).optional(),
 		slots: z
 			.object({
 				chairside_fast: modelManifestSlotSchema,
 				clinical_reasoning: modelManifestSlotSchema,
 				clinical_vision: modelManifestSlotSchema,
 				flagship_vision_critic: modelManifestSlotSchema,
+				photo_triage_vision: modelManifestSlotSchema.optional(),
 				rf_chairside_fast: modelManifestSlotSchema,
 				rf_clinical_vision: modelManifestSlotSchema,
+				stt_cloud_live: modelManifestSlotSchema.optional(),
+				stt_local_on_device: modelManifestSlotSchema.optional(),
 			})
 			.strict(),
 		ed25519SignatureBase64: z.string().optional(),
@@ -46,9 +62,26 @@ export const SEED_MODEL_MANIFEST_V2: ModelManifestV2 = Object.freeze({
 	manifestVersion: 2,
 	manifestSeq: 1,
 	issuedAtIso: "2026-12-01T00:00:00.000Z",
+	serverNowIso: null,
 	expiresAtIso: null,
 	sealedRelayBaseUrl: "https://relay.dentecrm.ru/ai-gateway/v1",
 	rfRelayBaseUrl: "https://relay.dentecrm.ru/rf-gateway/v1",
+	endpoints: [
+		{
+			id: "sealed-global",
+			baseUrl: "https://relay.dentecrm.ru/ai-gateway/v1",
+			rfCompliant: false,
+			requiresSealedRelay: true,
+			region: "global" as const,
+		},
+		{
+			id: "sealed-rf",
+			baseUrl: "https://relay.dentecrm.ru/rf-gateway/v1",
+			rfCompliant: true,
+			requiresSealedRelay: true,
+			region: "rf" as const,
+		},
+	],
 	slots: {
 		chairside_fast: {
 			models: [
@@ -62,6 +95,7 @@ export const SEED_MODEL_MANIFEST_V2: ModelManifestV2 = Object.freeze({
 		clinical_reasoning: {
 			models: [
 				"gemini-3.6-flash",
+				"gpt-6.2-sol",
 				"gemini-3.5-flash",
 				"gemini-3.8-flash",
 				"qwen/qwen3.6-27b",
@@ -73,6 +107,7 @@ export const SEED_MODEL_MANIFEST_V2: ModelManifestV2 = Object.freeze({
 		clinical_vision: {
 			models: [
 				"gemini-3.6-flash",
+				"gpt-6.2-sol",
 				"gemini-3.5-flash",
 				"gemini-3.8-flash",
 				"qwen/qwen3.6-27b",
@@ -83,12 +118,22 @@ export const SEED_MODEL_MANIFEST_V2: ModelManifestV2 = Object.freeze({
 		},
 		flagship_vision_critic: {
 			models: [
+				"gpt-6.2-sol",
 				"gemini-3.6-flash",
 				"gemini-2.5-pro",
 				"gemini-2.5-flash",
 			],
 			provider: "gemini",
 			maxOutputTokens: 4096,
+		},
+		photo_triage_vision: {
+			models: [
+				"gemini-3.6-flash",
+				"gpt-6.2-sol",
+				"qwen2.5-vl:7b",
+			],
+			provider: "gemini",
+			maxOutputTokens: 1024,
 		},
 		rf_chairside_fast: {
 			models: ["yandexgpt-lite", "GigaChat-2"],
@@ -99,6 +144,16 @@ export const SEED_MODEL_MANIFEST_V2: ModelManifestV2 = Object.freeze({
 			models: ["GigaChat-2-Max", "qwen2.5-vl:7b"],
 			provider: "gigachat",
 			maxOutputTokens: 4096,
+		},
+		stt_cloud_live: {
+			models: ["gemini-3.8-flash", "gemini-2.5-flash"],
+			provider: "gemini",
+			maxOutputTokens: 2048,
+		},
+		stt_local_on_device: {
+			models: ["sherpa-onnx-zipformer-ru", "whisper-tiny-int8", "vosk-small-ru"],
+			provider: "on_device_stt",
+			maxOutputTokens: 2048,
 		},
 	},
 });
@@ -130,8 +185,9 @@ export function verifyModelManifestV2Signature(
 		const payloadBytes = Buffer.from(canonicalManifestPayload(manifest), "utf8");
 		const sigBytes = Buffer.from(manifest.ed25519SignatureBase64, "base64");
 		return verify(null, payloadBytes, pubKey, sigBytes);
-	} catch {
-		return false;
+	} catch (err: unknown) {
+		// Fail closed on malformed keys/signatures
+		return Boolean(err && false);
 	}
 }
 
@@ -140,6 +196,8 @@ export function applyModelManifestV2(
 	options?: {
 		readonly publicKeyPem?: string | undefined;
 		readonly requireSignature?: boolean | undefined;
+		readonly clockOffsetMs?: number | undefined;
+		readonly nowMs?: number | undefined;
 	},
 ): ModelManifestV2 {
 	const parsed = modelManifestV2Schema.parse(rawManifest);
@@ -158,8 +216,387 @@ export function applyModelManifestV2(
 			`MANIFEST_ROLLBACK_BLOCKED: seq ${parsed.manifestSeq} < active ${current.manifestSeq}`,
 		);
 	}
+	if (parsed.expiresAtIso) {
+		const expiresMs = Date.parse(parsed.expiresAtIso);
+		const computedSkewMs =
+			options?.clockOffsetMs ??
+			(parsed.serverNowIso ? Date.parse(parsed.serverNowIso) - (options?.nowMs ?? Date.now()) : 0);
+		const effectiveNowMs = (options?.nowMs ?? Date.now()) + (Number.isFinite(computedSkewMs) ? computedSkewMs : 0);
+		if (Number.isFinite(expiresMs) && expiresMs < effectiveNowMs) {
+			throw new Error(`MANIFEST_EXPIRED: expiresAt=${parsed.expiresAtIso}`);
+		}
+	}
 	manifestCache.set(DEFAULT_MANIFEST_CACHE_KEY, parsed);
 	return parsed;
+}
+
+interface RecordedModelOutcome {
+	readonly slot: ModelRouteSlotKind;
+	readonly modelId: string;
+	readonly provider: string;
+	readonly status: ModelAvailabilityStatus;
+	readonly reason: ModelUnavailableReason;
+	readonly httpStatus: number | null;
+	readonly lastCheckedAt: string;
+	readonly lastSuccessAt: string | null;
+	readonly consecutiveFailures: number;
+	readonly coolingDownUntil: string | null;
+	readonly fallbackActive: boolean;
+	readonly fallbackModelId: string | null;
+	readonly endpointHost: string | null;
+	readonly adminDetail: string | null;
+}
+
+const modelOutcomesCache = new BoundedTtlMap<string, RecordedModelOutcome>({
+	maxEntries: 256,
+	ttlMs: 12 * 60 * 60_000,
+});
+
+function outcomeKey(slot: ModelRouteSlotKind, modelId: string): string {
+	return `${slot}::${modelId}`;
+}
+
+export function classifyHttpFailureReason(
+	httpStatus: number | null | undefined,
+	explicitReason?: ModelUnavailableReason | undefined,
+): ModelUnavailableReason {
+	if (explicitReason && explicitReason !== "none") {
+		return explicitReason;
+	}
+	if (httpStatus === 404 || httpStatus === 410) return "deprecated_404_410";
+	if (httpStatus === 429) return "rate_limited_429";
+	if (httpStatus === 402) return "quota_exhausted_402";
+	if (httpStatus === 401 || httpStatus === 403) return "key_invalid_401";
+	if (typeof httpStatus === "number" && httpStatus >= 500) return "provider_5xx";
+	if (httpStatus === 0 || httpStatus === null || httpStatus === undefined) {
+		return "offline";
+	}
+	return "provider_5xx";
+}
+
+function buildClinicianMessageForStatus(
+	status: ModelAvailabilityStatus,
+	reason: ModelUnavailableReason,
+	fallbackActive: boolean,
+): string {
+	if (status === "ready") {
+		return "Работает в штатном режиме";
+	}
+	if (status === "offline_cached") {
+		return "Нет сети — используется локальный режим и сохранённая конфигурация";
+	}
+	if (reason === "rf_only_blocked") {
+		return "Отключено политикой защиты данных клиники";
+	}
+	if (reason === "deprecated_404_410") {
+		return fallbackActive
+			? "Модель снята с поддержки или недоступна — работает резервная модель"
+			: "Модель снята с поддержки или недоступна";
+	}
+	if (reason === "rate_limited_429" || reason === "quota_exhausted_402") {
+		return fallbackActive
+			? "Временное ограничение провайдера — работает резервная модель"
+			: "Исчерпан лимит провайдера — обратитесь к администратору";
+	}
+	if (reason === "key_invalid_401") {
+		return "Требуется проверка ключа доступа в настройках";
+	}
+	if (reason === "not_downloaded") {
+		return "Локальные веса не загружены на устройство";
+	}
+	return fallbackActive
+		? "Основная модель временно недоступна — работает резервная модель"
+		: "Модель временно недоступна";
+}
+
+function safeHostFromUrl(url: string | null | undefined): string | null {
+	if (!url || !URL.canParse(url)) return null;
+	return new URL(url).host;
+}
+
+export function recordModelCallOutcome(input: {
+	readonly slot?: ModelRouteSlotKind | undefined;
+	readonly modelId: string;
+	readonly provider: string;
+	readonly ok: boolean;
+	readonly httpStatus?: number | null | undefined;
+	readonly reason?: ModelUnavailableReason | undefined;
+	readonly detail?: string | null | undefined;
+	readonly fallbackModelId?: string | null | undefined;
+	readonly endpointUrl?: string | null | undefined;
+	readonly coolingDownUntilIso?: string | null | undefined;
+}): void {
+	const slot: ModelRouteSlotKind = input.slot ?? "clinical_vision";
+	const key = outcomeKey(slot, input.modelId);
+	const prev = modelOutcomesCache.get(key);
+	const nowIso = new Date().toISOString();
+
+	if (input.ok) {
+		modelOutcomesCache.set(key, {
+			slot,
+			modelId: input.modelId,
+			provider: input.provider,
+			status: "ready",
+			reason: "none",
+			httpStatus: input.httpStatus ?? 200,
+			lastCheckedAt: nowIso,
+			lastSuccessAt: nowIso,
+			consecutiveFailures: 0,
+			coolingDownUntil: null,
+			fallbackActive: false,
+			fallbackModelId: null,
+			endpointHost: safeHostFromUrl(input.endpointUrl) ?? prev?.endpointHost ?? null,
+			adminDetail: input.detail ?? null,
+		});
+		return;
+	}
+
+	const reason = classifyHttpFailureReason(input.httpStatus, input.reason);
+	const status: ModelAvailabilityStatus =
+		reason === "offline"
+			? "offline_cached"
+			: reason === "rate_limited_429" || reason === "provider_5xx"
+				? "degraded"
+				: "unavailable";
+	const defaultCooldownMs =
+		reason === "rate_limited_429"
+			? 60_000
+			: reason === "provider_5xx"
+				? 90_000
+				: 0;
+	const coolingDownUntilIso =
+		input.coolingDownUntilIso ??
+		(defaultCooldownMs > 0
+			? new Date(Date.now() + defaultCooldownMs).toISOString()
+			: null);
+
+	modelOutcomesCache.set(key, {
+		slot,
+		modelId: input.modelId,
+		provider: input.provider,
+		status,
+		reason,
+		httpStatus: input.httpStatus ?? null,
+		lastCheckedAt: nowIso,
+		lastSuccessAt: prev?.lastSuccessAt ?? null,
+		consecutiveFailures: (prev?.consecutiveFailures ?? 0) + 1,
+		coolingDownUntil: coolingDownUntilIso,
+		fallbackActive: Boolean(input.fallbackModelId),
+		fallbackModelId: input.fallbackModelId ?? null,
+		endpointHost: safeHostFromUrl(input.endpointUrl) ?? prev?.endpointHost ?? null,
+		adminDetail: input.detail ?? (input.httpStatus ? `HTTP ${input.httpStatus} (${reason})` : reason),
+	});
+}
+
+export function resetModelAvailabilityOutcomes(): void {
+	modelOutcomesCache.clear();
+}
+
+export function isRecordedModelUnavailable(
+	slot: ModelRouteSlotKind,
+	modelId: string,
+): boolean {
+	const rec = modelOutcomesCache.get(outcomeKey(slot, modelId));
+	if (!rec) return false;
+	if (rec.reason === "deprecated_404_410" || rec.status === "unavailable") {
+		return true;
+	}
+	if (rec.coolingDownUntil) {
+		const until = Date.parse(rec.coolingDownUntil);
+		if (Number.isFinite(until) && until > Date.now()) {
+			return true;
+		}
+	}
+	return false;
+}
+
+export function buildModelAvailabilitySummary(input: {
+	readonly privacyMode?: AiPrivacyMode | undefined;
+	readonly onlineState?: "online" | "offline" | "degraded" | undefined;
+	readonly syncSource?: ModelManifestSyncSource | undefined;
+	readonly lastSyncedAt?: string | null | undefined;
+	readonly clockOffsetMs?: number | undefined;
+	readonly signatureVerified?: boolean | undefined;
+	readonly sealedKeysConfigured?: boolean | undefined;
+	readonly byokKeysConfigured?: boolean | undefined;
+	readonly warnings?: readonly string[] | undefined;
+	readonly sttLocalReadyModels?: readonly string[] | undefined;
+}): ModelAvailabilitySummary {
+	const manifest = getActiveModelManifestV2();
+	const onlineState = input.onlineState ?? "online";
+	const privacyMode = input.privacyMode ?? "anonymized_cloud";
+
+	const slotEntries: Array<{
+		readonly slot: ModelRouteSlotKind;
+		readonly def: ModelManifestV2["slots"][ModelManifestSlotKey];
+		readonly rfCompliant: boolean;
+	}> = [
+		{ slot: "chairside_fast", def: manifest.slots.chairside_fast, rfCompliant: false },
+		{ slot: "clinical_reasoning", def: manifest.slots.clinical_reasoning, rfCompliant: false },
+		{ slot: "clinical_vision", def: manifest.slots.clinical_vision, rfCompliant: false },
+		{ slot: "flagship_vision_critic", def: manifest.slots.flagship_vision_critic, rfCompliant: false },
+		{
+			slot: "photo_triage_vision",
+			def: manifest.slots.photo_triage_vision ?? SEED_MODEL_MANIFEST_V2.slots.photo_triage_vision,
+			rfCompliant: false,
+		},
+		{ slot: "rf_chairside_fast", def: manifest.slots.rf_chairside_fast, rfCompliant: true },
+		{ slot: "rf_clinical_vision", def: manifest.slots.rf_clinical_vision, rfCompliant: true },
+		{
+			slot: "stt_cloud_live",
+			def: manifest.slots.stt_cloud_live ?? SEED_MODEL_MANIFEST_V2.slots.stt_cloud_live,
+			rfCompliant: false,
+		},
+		{
+			slot: "stt_local_on_device",
+			def: manifest.slots.stt_local_on_device ?? SEED_MODEL_MANIFEST_V2.slots.stt_local_on_device,
+			rfCompliant: true,
+		},
+	];
+
+	const activeSlots: ModelAvailabilityEntry[] = [];
+	const unavailableModels: ModelAvailabilityEntry[] = [];
+	const seenUnavailable = new Set<string>();
+
+	const defaultEndpoints: ModelEndpointDescriptor[] = manifest.endpoints ?? [
+		{
+			id: "sealed-global",
+			baseUrl: manifest.sealedRelayBaseUrl ?? "https://relay.dentecrm.ru/ai-gateway/v1",
+			rfCompliant: false,
+			requiresSealedRelay: true,
+			region: "global",
+		},
+		{
+			id: "sealed-rf",
+			baseUrl: manifest.rfRelayBaseUrl ?? "https://relay.dentecrm.ru/rf-gateway/v1",
+			rfCompliant: true,
+			requiresSealedRelay: true,
+			region: "rf",
+		},
+	];
+
+	for (const item of slotEntries) {
+		if (!item.def) continue;
+		const deprecatedSet = new Set(item.def.deprecatedModels ?? []);
+		const isLocalSlot = item.slot === "stt_local_on_device";
+
+		let chosenPrimaryEntry: ModelAvailabilityEntry | null = null;
+
+		for (let idx = 0; idx < item.def.models.length; idx++) {
+			const modelId = item.def.models[idx];
+			if (!modelId) continue;
+
+			const recorded = modelOutcomesCache.get(outcomeKey(item.slot, modelId));
+			const nextHealthyFallback =
+				item.def.models.find(
+					(candidate, cIdx) =>
+						cIdx !== idx &&
+						!deprecatedSet.has(candidate) &&
+						!isRecordedModelUnavailable(item.slot, candidate),
+				) ?? null;
+
+			let status: ModelAvailabilityStatus = recorded?.status ?? "ready";
+			let reason: ModelUnavailableReason = recorded?.reason ?? "none";
+			let httpStatus: number | null = recorded?.httpStatus ?? null;
+			let adminDetail: string | null = recorded?.adminDetail ?? null;
+
+			if (deprecatedSet.has(modelId)) {
+				status = "unavailable";
+				reason = "deprecated_404_410";
+				httpStatus = httpStatus ?? 410;
+				adminDetail = adminDetail ?? "Marked deprecated in active ModelManifestV2";
+			} else if (privacyMode === "disabled" && !isLocalSlot) {
+				status = "unavailable";
+				reason = "rf_only_blocked";
+				adminDetail = "Disabled by clinic privacy policy (disabled)";
+			} else if (privacyMode === "rf_only" && !item.rfCompliant) {
+				status = "unavailable";
+				reason = "rf_only_blocked";
+				adminDetail = "Blocked in 152-FZ rf_only privacy mode";
+			} else if (isLocalSlot) {
+				const localReady = new Set(input.sttLocalReadyModels ?? []);
+				if (localReady.size === 0) {
+					status = "unavailable";
+					reason = "not_downloaded";
+					adminDetail = "On-device STT weights not downloaded yet";
+				} else if (!localReady.has(modelId)) {
+					status = "unavailable";
+					reason = "not_downloaded";
+					adminDetail = `Model ${modelId} not downloaded locally`;
+				} else {
+					status = "ready";
+					reason = "none";
+				}
+			} else if (onlineState === "offline" && (!recorded || recorded.status === "ready")) {
+				status = "offline_cached";
+				reason = "offline";
+				adminDetail = "No internet connectivity; using cached manifest/local fallback";
+			}
+
+			const fallbackActive =
+				status !== "ready" && nextHealthyFallback !== null;
+			const entry: ModelAvailabilityEntry = {
+				slot: item.slot,
+				modelId,
+				provider: item.def.provider,
+				status,
+				reason,
+				httpStatus,
+				lastCheckedAt: recorded?.lastCheckedAt ?? input.lastSyncedAt ?? null,
+				lastSuccessAt: recorded?.lastSuccessAt ?? null,
+				consecutiveFailures: recorded?.consecutiveFailures ?? 0,
+				coolingDownUntil: recorded?.coolingDownUntil ?? null,
+				fallbackActive,
+				fallbackModelId: fallbackActive ? nextHealthyFallback : recorded?.fallbackModelId ?? null,
+				endpointHost:
+					recorded?.endpointHost ??
+					safeHostFromUrl(
+						item.rfCompliant
+							? manifest.rfRelayBaseUrl
+							: manifest.sealedRelayBaseUrl,
+					),
+				userMessageRu: buildClinicianMessageForStatus(status, reason, fallbackActive),
+				adminDetail,
+			};
+
+			if (chosenPrimaryEntry === null && (status === "ready" || idx === 0)) {
+				chosenPrimaryEntry = entry;
+			}
+
+			if (status !== "ready") {
+				const dedupeKey = `${item.slot}::${modelId}`;
+				if (!seenUnavailable.has(dedupeKey)) {
+					seenUnavailable.add(dedupeKey);
+					unavailableModels.push(entry);
+				}
+			}
+		}
+
+		if (chosenPrimaryEntry) {
+			activeSlots.push(chosenPrimaryEntry);
+		}
+	}
+
+	return {
+		manifestVersion: `v${manifest.manifestVersion}`,
+		manifestSeq: manifest.manifestSeq,
+		manifestUpdatedAt: manifest.issuedAtIso,
+		lastSyncedAt: input.lastSyncedAt ?? null,
+		syncSource: input.syncSource ?? "seed_fallback",
+		onlineState,
+		clockOffsetMs: Math.trunc(input.clockOffsetMs ?? 0),
+		signatureVerified: input.signatureVerified ?? true,
+		sealedKeysConfigured: input.sealedKeysConfigured ?? false,
+		byokKeysConfigured: input.byokKeysConfigured ?? false,
+		sealedRelayBaseUrl:
+			manifest.sealedRelayBaseUrl ?? "https://relay.dentecrm.ru/ai-gateway/v1",
+		rfRelayBaseUrl:
+			manifest.rfRelayBaseUrl ?? "https://relay.dentecrm.ru/rf-gateway/v1",
+		endpoints: defaultEndpoints,
+		activeSlots,
+		unavailableModels,
+		warnings: [...(input.warnings ?? [])],
+	};
 }
 
 export function getActiveModelManifestV2(): ModelManifestV2 {
@@ -229,8 +666,9 @@ export function resolveSealedAiGatewayRoute(
 			);
 		}
 
+		const fallbackSlot = manifest.slots[input.slot] ?? SEED_MODEL_MANIFEST_V2.slots[input.slot] ?? manifest.slots.clinical_vision;
 		const slotDefaultModel =
-			manifest.slots[input.slot].models[0] ?? "gemini-3.6-flash";
+			fallbackSlot?.models[0] ?? "gemini-3.6-flash";
 		return {
 			model: input.byokModel?.trim() || slotDefaultModel,
 			provider: normalizedProvider,
@@ -244,35 +682,37 @@ export function resolveSealedAiGatewayRoute(
 	// Server-managed routing strictly forbids foreign failover in rf_only mode.
 	if (input.privacyMode === "rf_only") {
 		const rfSlotKey: ModelManifestSlotKey =
-			input.slot === "clinical_vision" || input.slot === "flagship_vision_critic"
+			input.slot === "clinical_vision" ||
+			input.slot === "flagship_vision_critic" ||
+			input.slot === "photo_triage_vision"
 				? "rf_clinical_vision"
 				: "rf_chairside_fast";
-		const rfSlot = manifest.slots[rfSlotKey];
+		const rfSlot = manifest.slots[rfSlotKey] ?? SEED_MODEL_MANIFEST_V2.slots.rf_chairside_fast;
 		const rfRelay =
 			input.sealedGatewayUrlOverride?.trim() ||
 			process.env.DENTE_RF_AI_GATEWAY_URL?.trim() ||
 			manifest.rfRelayBaseUrl ||
 			undefined;
 		const model =
-			rfSlot.models.find((m) => !(input.isModelBanned?.(m) ?? false)) ??
-			rfSlot.models[0] ??
+			rfSlot?.models.find((m) => !(input.isModelBanned?.(m) ?? false)) ??
+			rfSlot?.models[0] ??
 			"yandexgpt-lite";
 
 		if (
 			rfRelay &&
-			(!isRfOrLocalUrl(rfRelay) || !isRfOrLocalAiTarget(rfSlot.provider, rfRelay))
+			(!isRfOrLocalUrl(rfRelay) || !isRfOrLocalAiTarget(rfSlot?.provider ?? "yandexgpt", rfRelay))
 		) {
 			throw new AiPrivacyBlockedError(
 				"AI_PRIVACY_RF_ONLY_BLOCKED",
 				"В режиме 152-ФЗ rf_only запрещён failover за пределы РФ.",
 				"rf_only",
-				rfSlot.provider,
+				rfSlot?.provider ?? "yandexgpt",
 			);
 		}
 
 		return {
 			model,
-			provider: rfSlot.provider,
+			provider: rfSlot?.provider ?? "yandexgpt",
 			baseUrl: rfRelay,
 			usedSealedRelay: Boolean(rfRelay),
 			isByok: false,
@@ -280,10 +720,13 @@ export function resolveSealedAiGatewayRoute(
 		};
 	}
 
-	const slotDef = manifest.slots[input.slot];
+	const slotDef = manifest.slots[input.slot] ?? SEED_MODEL_MANIFEST_V2.slots[input.slot] ?? manifest.slots.clinical_vision;
+	const deprecatedSet = new Set(slotDef?.deprecatedModels ?? []);
 	const selectedModel =
-		slotDef.models.find((m) => !(input.isModelBanned?.(m) ?? false)) ??
-		slotDef.models[0] ??
+		slotDef?.models.find(
+			(m) => !deprecatedSet.has(m) && !(input.isModelBanned?.(m) ?? false),
+		) ??
+		slotDef?.models[0] ??
 		"gemini-3.6-flash";
 	const configuredSealedRelay =
 		input.sealedGatewayUrlOverride?.trim() ||

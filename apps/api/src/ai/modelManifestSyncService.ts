@@ -1,0 +1,733 @@
+/**
+ * @file apps/api/src/ai/modelManifestSyncService.ts
+ * @description Live dynamic online sync for ModelManifestV2:
+ * - Syncs on startup, network reconnect (`online`), 6h TTL expiry, and manual API trigger
+ * - Verifies Ed25519 signature, anti-rollback manifestSeq, and MINE-24 clock-skew offset
+ * - Caches sanitized manifest atomically on disk (0 API keys persisted or exposed)
+ * - Computes honest per-model availability & offline/404/429/401/rf_only reporting
+ */
+
+import { promises as fs } from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import type {
+	ModelAvailabilitySummary,
+	ModelManifestSyncRequest,
+	ModelManifestSyncResult,
+	ModelManifestSyncSource,
+} from "@dental/shared";
+import { createApiLogger, safeLogError } from "../observability/logger.js";
+import { resolveClinicAiPrivacyPolicy, type AiPrivacyMode } from "./privacy/aiPrivacyFirewall.js";
+import { validateSsrfSafeAiBaseUrl } from "./router/modelAdapters.js";
+import {
+	applyModelManifestV2,
+	buildModelAvailabilitySummary,
+	getActiveModelManifestV2,
+	modelManifestV2Schema,
+	resetModelManifestV2Cache,
+	SEED_MODEL_MANIFEST_V2,
+	type ModelManifestV2,
+} from "./modelManifestV2.js";
+
+const logger = createApiLogger("aiModelManifestSync");
+
+export const MODEL_MANIFEST_TTL_MS = 6 * 60 * 60_000;
+const DEFAULT_REMOTE_MANIFEST_URL =
+	"https://relay.dentecrm.ru/ai-gateway/v1/manifest.v2.json";
+
+export interface SyncModelManifestOptions {
+	readonly autoStart?: boolean | undefined;
+	readonly force?: boolean | undefined;
+	readonly trigger?: ModelManifestSyncRequest["trigger"] | undefined;
+	readonly manifestEndpointUrl?: string | undefined;
+	readonly publicKeyPem?: string | undefined;
+	readonly requireSignature?: boolean | undefined;
+	readonly allowLocalHttp?: boolean | undefined;
+	readonly cacheFilePath?: string | undefined;
+	readonly timeoutMs?: number | undefined;
+	readonly fetchFn?: typeof fetch | undefined;
+	readonly privacyMode?: AiPrivacyMode | undefined;
+	readonly sttLocalReadyModels?: readonly string[] | undefined;
+}
+
+interface SyncRuntimeState {
+	syncSource: ModelManifestSyncSource;
+	onlineState: "online" | "offline" | "degraded";
+	lastSyncedAt: string | null;
+	lastAttemptAt: string | null;
+	clockOffsetMs: number;
+	signatureVerified: boolean;
+	warnings: string[];
+	inFlightSync: Promise<ModelManifestSyncResult> | null;
+	autoSyncTimer: NodeJS.Timeout | null;
+}
+
+const syncState: SyncRuntimeState = {
+	syncSource: "seed_fallback",
+	onlineState: "online",
+	lastSyncedAt: null,
+	lastAttemptAt: null,
+	clockOffsetMs: 0,
+	signatureVerified: true,
+	warnings: [],
+	inFlightSync: null,
+	autoSyncTimer: null,
+};
+
+export function resolveDefaultManifestCachePath(): string {
+	const dataDir =
+		process.env.DENTE_DATA_DIR?.trim() ||
+		path.join(os.tmpdir(), "dente-crm-runtime");
+	return path.join(dataDir, "model-manifest-v2.cache.json");
+}
+
+function stripAnySecretsFromRawManifest(raw: unknown): Record<string, unknown> | null {
+	if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+		return null;
+	}
+	const out: Record<string, unknown> = {};
+	const forbiddenKeys = new Set([
+		"apiKey",
+		"api_key",
+		"secret",
+		"token",
+		"authorization",
+		"password",
+		"privateKey",
+		"sealedKeys",
+	]);
+	for (const [k, v] of Object.entries(raw)) {
+		if (!forbiddenKeys.has(k)) {
+			out[k] = v;
+		}
+	}
+	return out;
+}
+
+function hasAnyEnvSealedKeysConfigured(): boolean {
+	const envKeys = [
+		process.env.GEMINI_API_KEY,
+		process.env.GOOGLE_API_KEY,
+		process.env.GROQ_API_KEY,
+		process.env.OPENAI_API_KEY,
+		process.env.AGENTROUTER_API_KEY,
+		process.env.OPENROUTER_API_KEY,
+		process.env.YANDEX_API_KEY,
+		process.env.GIGACHAT_API_KEY,
+	];
+	return envKeys.some((v) => typeof v === "string" && v.trim().length > 0);
+}
+
+async function resolveClinicKeyStatus(organizationId?: string | null): Promise<{
+	readonly sealedKeysConfigured: boolean;
+	readonly byokKeysConfigured: boolean;
+}> {
+	let sealed = hasAnyEnvSealedKeysConfigured();
+	let byok = false;
+
+	if (organizationId) {
+		try {
+			const { listClinicSecretMetadata } = await import(
+				"../services/settings/clinicSecretVaultService.js"
+			);
+			const meta = await listClinicSecretMetadata(organizationId);
+			for (const entry of meta) {
+				const kind = entry.secretKey.toLowerCase();
+				if (
+					entry.providerGroup === "ai" ||
+					kind.includes("gemini") ||
+					kind.includes("groq") ||
+					kind.includes("openai") ||
+					kind.includes("agentrouter") ||
+					kind.includes("openrouter") ||
+					kind.includes("yandex") ||
+					kind.includes("gigachat") ||
+					kind.includes("ai_")
+				) {
+					if (kind.includes("byok")) {
+						byok = true;
+					} else {
+						sealed = true;
+					}
+				}
+			}
+		} catch (err: unknown) {
+			logger.debug(
+				{ err: safeLogError(err), organizationId },
+				"[modelManifestSync] Secret metadata probe skipped (db unavailable or unconfigured)",
+			);
+		}
+	}
+
+	return { sealedKeysConfigured: sealed, byokKeysConfigured: byok };
+}
+
+function isLocalLoopbackHttpUrl(urlStr: string): boolean {
+	if (!URL.canParse(urlStr)) return false;
+	const parsed = new URL(urlStr);
+	return (
+		(parsed.protocol === "http:" || parsed.protocol === "https:") &&
+		(parsed.hostname === "127.0.0.1" ||
+			parsed.hostname === "localhost" ||
+			parsed.hostname === "::1" ||
+			parsed.hostname === "[::1]")
+	);
+}
+
+async function validateManifestEndpointUrl(
+	urlStr: string,
+	allowLocalHttp: boolean,
+): Promise<{ readonly valid: boolean; readonly error?: string | undefined }> {
+	if (!URL.canParse(urlStr)) {
+		return { valid: false, error: "Invalid manifest endpoint URL" };
+	}
+	const parsed = new URL(urlStr);
+
+	if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+		return { valid: false, error: "Unsupported manifest endpoint protocol" };
+	}
+
+	if (parsed.protocol === "http:") {
+		const loopback = isLocalLoopbackHttpUrl(urlStr);
+		if (!loopback || (!allowLocalHttp && process.env.DENTE_MODEL_MANIFEST_ALLOW_LOCAL_HTTP !== "true")) {
+			return {
+				valid: false,
+				error: "HTTP manifest endpoint requires explicit loopback test allowance; HTTPS is required in production",
+			};
+		}
+		return { valid: true };
+	}
+
+	const ssrfCheck = await validateSsrfSafeAiBaseUrl(urlStr);
+	if (!ssrfCheck.valid) {
+		return {
+			valid: false,
+			error: ssrfCheck.error || "Manifest endpoint blocked by egress security policy",
+		};
+	}
+	return { valid: true };
+}
+
+async function writeAtomicManifestDiskCache(
+	cacheFilePath: string,
+	manifest: ModelManifestV2,
+): Promise<void> {
+	const dir = path.dirname(cacheFilePath);
+	await fs.mkdir(dir, { recursive: true });
+	const sanitized = stripAnySecretsFromRawManifest(manifest) ?? manifest;
+	const tmpPath = `${cacheFilePath}.${process.pid}.${Date.now()}.tmp`;
+	await fs.writeFile(tmpPath, JSON.stringify(sanitized, null, 2), "utf8");
+	await fs.rename(tmpPath, cacheFilePath);
+}
+
+export async function loadManifestFromDiskCache(
+	options?: {
+		readonly cacheFilePath?: string | undefined;
+		readonly publicKeyPem?: string | undefined;
+		readonly requireSignature?: boolean | undefined;
+	},
+): Promise<{ readonly loaded: boolean; readonly manifest: ModelManifestV2 | null }> {
+	const cachePath = options?.cacheFilePath ?? resolveDefaultManifestCachePath();
+	try {
+		const rawText = await fs.readFile(cachePath, "utf8");
+		const parsedJson: unknown = JSON.parse(rawText);
+		const sanitized = stripAnySecretsFromRawManifest(parsedJson);
+		const validated = modelManifestV2Schema.safeParse(sanitized);
+		if (!validated.success) {
+			return { loaded: false, manifest: null };
+		}
+		const applied = applyModelManifestV2(validated.data, {
+			publicKeyPem: options?.publicKeyPem ?? process.env.DENTE_MODEL_MANIFEST_PUBLIC_KEY?.trim(),
+			requireSignature: options?.requireSignature,
+		});
+		syncState.syncSource = "disk_cache";
+		return { loaded: true, manifest: applied };
+	} catch (err: unknown) {
+		const code = err && typeof err === "object" && "code" in err ? String(err.code) : "";
+		if (code !== "ENOENT") {
+			logger.warn(
+				{ err: safeLogError(err), cachePath },
+				"[modelManifestSync] Failed to load cached manifest from disk; keeping active manifest",
+			);
+		}
+		return { loaded: false, manifest: null };
+	}
+}
+
+export async function syncModelManifestNow(
+	options: SyncModelManifestOptions = {},
+): Promise<ModelManifestSyncResult> {
+	const trigger = options.trigger ?? "manual";
+	if (syncState.inFlightSync && !options.force && !options.fetchFn && !options.manifestEndpointUrl) {
+		return syncState.inFlightSync;
+	}
+
+	const task = executeManifestSync(options, trigger);
+	syncState.inFlightSync = task;
+	try {
+		return await task;
+	} finally {
+		if (syncState.inFlightSync === task) {
+			syncState.inFlightSync = null;
+		}
+	}
+}
+
+async function executeManifestSync(
+	options: SyncModelManifestOptions,
+	trigger: ModelManifestSyncRequest["trigger"],
+): Promise<ModelManifestSyncResult> {
+	const cachePath = options.cacheFilePath ?? resolveDefaultManifestCachePath();
+	const previousSeq = getActiveModelManifestV2().manifestSeq;
+	const nowMs = Date.now();
+	syncState.lastAttemptAt = new Date(nowMs).toISOString();
+
+	if (
+		!options.force &&
+		syncState.lastSyncedAt &&
+		nowMs - Date.parse(syncState.lastSyncedAt) < MODEL_MANIFEST_TTL_MS &&
+		!options.manifestEndpointUrl &&
+		!options.fetchFn
+	) {
+		const summary = buildModelAvailabilitySummary({
+			privacyMode: options.privacyMode,
+			onlineState: syncState.onlineState,
+			syncSource: syncState.syncSource,
+			lastSyncedAt: syncState.lastSyncedAt,
+			clockOffsetMs: syncState.clockOffsetMs,
+			signatureVerified: syncState.signatureVerified,
+			sealedKeysConfigured: hasAnyEnvSealedKeysConfigured(),
+			warnings: syncState.warnings,
+			sttLocalReadyModels: options.sttLocalReadyModels,
+		});
+		return {
+			synced: true,
+			source: syncState.syncSource,
+			trigger,
+			manifestSeq: getActiveModelManifestV2().manifestSeq,
+			previousSeq,
+			signatureVerified: syncState.signatureVerified,
+			antiRollbackPassed: true,
+			clockOffsetMs: syncState.clockOffsetMs,
+			modelsUpdated: 0,
+			errorCode: null,
+			errorMessage: null,
+			summary,
+		};
+	}
+
+	const endpointUrl =
+		options.manifestEndpointUrl?.trim() ||
+		process.env.DENTE_MODEL_MANIFEST_URL?.trim() ||
+		DEFAULT_REMOTE_MANIFEST_URL;
+
+	const allowLocal = Boolean(
+		options.allowLocalHttp || (options.fetchFn && isLocalLoopbackHttpUrl(endpointUrl)),
+	);
+	const endpointValidation = await validateManifestEndpointUrl(endpointUrl, allowLocal);
+	if (!endpointValidation.valid) {
+		syncState.warnings = [endpointValidation.error || "Endpoint validation failed"];
+		const summary = buildModelAvailabilitySummary({
+			privacyMode: options.privacyMode,
+			onlineState: syncState.onlineState,
+			syncSource: syncState.syncSource,
+			lastSyncedAt: syncState.lastSyncedAt,
+			clockOffsetMs: syncState.clockOffsetMs,
+			signatureVerified: syncState.signatureVerified,
+			sealedKeysConfigured: hasAnyEnvSealedKeysConfigured(),
+			warnings: syncState.warnings,
+			sttLocalReadyModels: options.sttLocalReadyModels,
+		});
+		return {
+			synced: false,
+			source: syncState.syncSource,
+			trigger,
+			manifestSeq: getActiveModelManifestV2().manifestSeq,
+			previousSeq,
+			signatureVerified: syncState.signatureVerified,
+			antiRollbackPassed: true,
+			clockOffsetMs: syncState.clockOffsetMs,
+			modelsUpdated: 0,
+			errorCode: "endpoint_blocked",
+			errorMessage: endpointValidation.error ?? "Manifest endpoint blocked",
+			summary,
+		};
+	}
+
+	const fetchImpl = options.fetchFn ?? fetch;
+	const timeoutMs = Math.max(1_000, Math.min(20_000, options.timeoutMs ?? 8_000));
+
+	try {
+		const response = await fetchImpl(endpointUrl, {
+			method: "GET",
+			headers: {
+				Accept: "application/json",
+				"X-Dente-Manifest-Seq": String(previousSeq),
+			},
+			signal: AbortSignal.timeout(timeoutMs),
+		});
+
+		if (!response.ok) {
+			syncState.onlineState = response.status >= 500 ? "degraded" : syncState.onlineState;
+			const errorCode = `http_${response.status}`;
+			const errorMessage = `Manifest endpoint returned HTTP ${response.status}`;
+			syncState.warnings = [errorMessage];
+			const summary = buildModelAvailabilitySummary({
+				privacyMode: options.privacyMode,
+				onlineState: syncState.onlineState,
+				syncSource: syncState.syncSource,
+				lastSyncedAt: syncState.lastSyncedAt,
+				clockOffsetMs: syncState.clockOffsetMs,
+				signatureVerified: syncState.signatureVerified,
+				sealedKeysConfigured: hasAnyEnvSealedKeysConfigured(),
+				warnings: syncState.warnings,
+				sttLocalReadyModels: options.sttLocalReadyModels,
+			});
+			return {
+				synced: false,
+				source: syncState.syncSource,
+				trigger,
+				manifestSeq: getActiveModelManifestV2().manifestSeq,
+				previousSeq,
+				signatureVerified: syncState.signatureVerified,
+				antiRollbackPassed: true,
+				clockOffsetMs: syncState.clockOffsetMs,
+				modelsUpdated: 0,
+				errorCode,
+				errorMessage,
+				summary,
+			};
+		}
+
+		const rawBody: unknown = await response.json();
+		const sanitizedBody = stripAnySecretsFromRawManifest(rawBody);
+		const parsedManifest = modelManifestV2Schema.safeParse(sanitizedBody);
+		if (!parsedManifest.success) {
+			const errorMessage = "Remote manifest payload failed schema validation";
+			syncState.warnings = [errorMessage];
+			const summary = buildModelAvailabilitySummary({
+				privacyMode: options.privacyMode,
+				onlineState: "degraded",
+				syncSource: syncState.syncSource,
+				lastSyncedAt: syncState.lastSyncedAt,
+				clockOffsetMs: syncState.clockOffsetMs,
+				signatureVerified: false,
+				sealedKeysConfigured: hasAnyEnvSealedKeysConfigured(),
+				warnings: syncState.warnings,
+				sttLocalReadyModels: options.sttLocalReadyModels,
+			});
+			return {
+				synced: false,
+				source: syncState.syncSource,
+				trigger,
+				manifestSeq: getActiveModelManifestV2().manifestSeq,
+				previousSeq,
+				signatureVerified: false,
+				antiRollbackPassed: true,
+				clockOffsetMs: syncState.clockOffsetMs,
+				modelsUpdated: 0,
+				errorCode: "manifest_schema_invalid",
+				errorMessage,
+				summary,
+			};
+		}
+
+		const headerDate = response.headers.get("date");
+		const serverNowMs = parsedManifest.data.serverNowIso
+			? Date.parse(parsedManifest.data.serverNowIso)
+			: headerDate
+				? Date.parse(headerDate)
+				: NaN;
+		const clockOffsetMs = Number.isFinite(serverNowMs)
+			? Math.trunc(serverNowMs - Date.now())
+			: 0;
+		syncState.clockOffsetMs = clockOffsetMs;
+
+		const publicKeyPem =
+			options.publicKeyPem?.trim() ||
+			process.env.DENTE_MODEL_MANIFEST_PUBLIC_KEY?.trim() ||
+			undefined;
+		const mustRequireSignature = Boolean(
+			options.requireSignature ||
+				publicKeyPem ||
+				process.env.DENTE_REQUIRE_SIGNED_MANIFEST === "true",
+		);
+		if (mustRequireSignature && !publicKeyPem) {
+			const errorMessage =
+				"Manifest signature required but DENTE_MODEL_MANIFEST_PUBLIC_KEY is not configured";
+			syncState.warnings = [errorMessage];
+			syncState.signatureVerified = false;
+			const summary = buildModelAvailabilitySummary({
+				privacyMode: options.privacyMode,
+				onlineState: "online",
+				syncSource: syncState.syncSource,
+				lastSyncedAt: syncState.lastSyncedAt,
+				clockOffsetMs,
+				signatureVerified: false,
+				sealedKeysConfigured: hasAnyEnvSealedKeysConfigured(),
+				warnings: syncState.warnings,
+				sttLocalReadyModels: options.sttLocalReadyModels,
+			});
+			return {
+				synced: false,
+				source: syncState.syncSource,
+				trigger,
+				manifestSeq: getActiveModelManifestV2().manifestSeq,
+				previousSeq,
+				signatureVerified: false,
+				antiRollbackPassed: true,
+				clockOffsetMs,
+				modelsUpdated: 0,
+				errorCode: "signature_invalid",
+				errorMessage,
+				summary,
+			};
+		}
+
+		let applied: ModelManifestV2;
+		try {
+			applied = applyModelManifestV2(parsedManifest.data, {
+				publicKeyPem,
+				requireSignature: mustRequireSignature,
+				clockOffsetMs,
+			});
+		} catch (applyErr: unknown) {
+			const msg = applyErr instanceof Error ? applyErr.message : String(applyErr);
+			const isRollback = msg.includes("MANIFEST_ROLLBACK_BLOCKED");
+			const isSig = msg.includes("MANIFEST_SIGNATURE");
+			const errorCode = isRollback
+				? "manifest_rollback_rejected"
+				: isSig
+					? "signature_invalid"
+					: "manifest_apply_rejected";
+			syncState.warnings = [msg];
+			const summary = buildModelAvailabilitySummary({
+				privacyMode: options.privacyMode,
+				onlineState: "online",
+				syncSource: syncState.syncSource,
+				lastSyncedAt: syncState.lastSyncedAt,
+				clockOffsetMs,
+				signatureVerified: Boolean(publicKeyPem && !isSig),
+				sealedKeysConfigured: hasAnyEnvSealedKeysConfigured(),
+				warnings: syncState.warnings,
+				sttLocalReadyModels: options.sttLocalReadyModels,
+			});
+			return {
+				synced: false,
+				source: syncState.syncSource,
+				trigger,
+				manifestSeq: getActiveModelManifestV2().manifestSeq,
+				previousSeq,
+				signatureVerified: Boolean(publicKeyPem && !isSig),
+				antiRollbackPassed: !isRollback,
+				clockOffsetMs,
+				modelsUpdated: 0,
+				errorCode,
+				errorMessage: msg,
+				summary,
+			};
+		}
+
+		const verifiedWithPublicKey = Boolean(publicKeyPem);
+		await writeAtomicManifestDiskCache(cachePath, applied);
+		syncState.syncSource = "remote_network";
+		syncState.onlineState = "online";
+		syncState.lastSyncedAt = new Date().toISOString();
+		syncState.signatureVerified = verifiedWithPublicKey;
+		syncState.warnings = verifiedWithPublicKey
+			? []
+			: ["Конфигурация обновлена без проверки цифровой подписи (ключ проверки не задан)."];
+
+		const uniqueModels = new Set<string>();
+		for (const slot of Object.values(applied.slots)) {
+			if (!slot) continue;
+			for (const model of slot.models) {
+				uniqueModels.add(model);
+			}
+		}
+
+		const summary = buildModelAvailabilitySummary({
+			privacyMode: options.privacyMode,
+			onlineState: "online",
+			syncSource: "remote_network",
+			lastSyncedAt: syncState.lastSyncedAt,
+			clockOffsetMs,
+			signatureVerified: verifiedWithPublicKey,
+			sealedKeysConfigured: hasAnyEnvSealedKeysConfigured(),
+			warnings: syncState.warnings,
+			sttLocalReadyModels: options.sttLocalReadyModels,
+		});
+
+		logger.info(
+			{
+				trigger,
+				previousSeq,
+				manifestSeq: applied.manifestSeq,
+				modelsCount: uniqueModels.size,
+				clockOffsetMs,
+				signatureVerified: verifiedWithPublicKey,
+			},
+			"[modelManifestSync] Synced live ModelManifestV2",
+		);
+
+		return {
+			synced: true,
+			source: "remote_network",
+			trigger,
+			manifestSeq: applied.manifestSeq,
+			previousSeq,
+			signatureVerified: verifiedWithPublicKey,
+			antiRollbackPassed: true,
+			clockOffsetMs,
+			modelsUpdated: uniqueModels.size,
+			errorCode: null,
+			errorMessage: null,
+			summary,
+		};
+	} catch (err: unknown) {
+		await loadManifestFromDiskCache({
+			cacheFilePath: cachePath,
+			publicKeyPem: options.publicKeyPem,
+			requireSignature:
+				options.requireSignature ||
+				process.env.DENTE_REQUIRE_SIGNED_MANIFEST === "true",
+		});
+		syncState.onlineState = "offline";
+		const msg = err instanceof Error ? err.message : String(err);
+		syncState.warnings = [
+			"Нет подключения к серверу обновлений моделей — используется локальная конфигурация",
+		];
+		logger.warn(
+			{ err: safeLogError(err), trigger, endpointUrl },
+			"[modelManifestSync] Network sync failed; using cached/seed manifest",
+		);
+		const summary = buildModelAvailabilitySummary({
+			privacyMode: options.privacyMode,
+			onlineState: "offline",
+			syncSource: syncState.syncSource,
+			lastSyncedAt: syncState.lastSyncedAt,
+			clockOffsetMs: syncState.clockOffsetMs,
+			signatureVerified: syncState.signatureVerified,
+			sealedKeysConfigured: hasAnyEnvSealedKeysConfigured(),
+			warnings: syncState.warnings,
+			sttLocalReadyModels: options.sttLocalReadyModels,
+		});
+		return {
+			synced: false,
+			source: syncState.syncSource,
+			trigger,
+			manifestSeq: getActiveModelManifestV2().manifestSeq,
+			previousSeq,
+			signatureVerified: syncState.signatureVerified,
+			antiRollbackPassed: true,
+			clockOffsetMs: syncState.clockOffsetMs,
+			modelsUpdated: 0,
+			errorCode: "network_offline",
+			errorMessage: msg,
+			summary,
+		};
+	}
+}
+
+export async function notifyNetworkOnlineRecovered(
+	options: SyncModelManifestOptions = {},
+): Promise<ModelManifestSyncResult> {
+	return syncModelManifestNow({
+		...options,
+		force: true,
+		trigger: options.trigger ?? "network_reconnect",
+	});
+}
+
+export async function initializeModelManifestSync(
+	options: SyncModelManifestOptions = {},
+): Promise<void> {
+	await loadManifestFromDiskCache({
+		cacheFilePath: options.cacheFilePath,
+		publicKeyPem: options.publicKeyPem,
+		requireSignature: options.requireSignature,
+	});
+	if (options.autoStart && !syncState.autoSyncTimer) {
+		const timer = setInterval(() => {
+			void syncModelManifestNow({ trigger: "ttl_expired" });
+		}, MODEL_MANIFEST_TTL_MS);
+		timer.unref();
+		syncState.autoSyncTimer = timer;
+	}
+	if (options.autoStart || options.manifestEndpointUrl || options.fetchFn) {
+		void syncModelManifestNow({ ...options, trigger: "startup" });
+	}
+}
+
+export function stopModelManifestAutoSync(): void {
+	if (syncState.autoSyncTimer) {
+		clearInterval(syncState.autoSyncTimer);
+		syncState.autoSyncTimer = null;
+	}
+}
+
+export function resetModelManifestSyncStateForTest(): void {
+	stopModelManifestAutoSync();
+	resetModelManifestV2Cache();
+	syncState.syncSource = "seed_fallback";
+	syncState.onlineState = "online";
+	syncState.lastSyncedAt = null;
+	syncState.lastAttemptAt = null;
+	syncState.clockOffsetMs = 0;
+	syncState.signatureVerified = true;
+	syncState.warnings = [];
+	syncState.inFlightSync = null;
+}
+
+export async function getLiveModelAvailabilityReport(input?: {
+	readonly organizationId?: string | null | undefined;
+	readonly privacyModeOverride?: AiPrivacyMode | undefined;
+	readonly sttLocalReadyModels?: readonly string[] | undefined;
+}): Promise<ModelAvailabilitySummary> {
+	const policy = await resolveClinicAiPrivacyPolicy(
+		input?.organizationId ?? null,
+		input?.privacyModeOverride,
+	);
+	const keyStatus = await resolveClinicKeyStatus(input?.organizationId ?? null);
+
+	let sttReady = input?.sttLocalReadyModels;
+	if (!sttReady) {
+		try {
+			const { getOnDeviceSttReadyModelIds } = await import(
+				"../speech/onDeviceStt/modelManager.js"
+			);
+			sttReady = await getOnDeviceSttReadyModelIds();
+		} catch (err: unknown) {
+			logger.debug(
+				{ err: safeLogError(err) },
+				"[modelManifestSync] On-device STT readiness check deferred",
+			);
+			sttReady = [];
+		}
+	}
+
+	return buildModelAvailabilitySummary({
+		privacyMode: policy.privacyMode,
+		onlineState: syncState.onlineState,
+		syncSource: syncState.syncSource,
+		lastSyncedAt: syncState.lastSyncedAt,
+		clockOffsetMs: syncState.clockOffsetMs,
+		signatureVerified: syncState.signatureVerified,
+		sealedKeysConfigured: keyStatus.sealedKeysConfigured,
+		byokKeysConfigured: keyStatus.byokKeysConfigured,
+		warnings: syncState.warnings,
+		sttLocalReadyModels: sttReady,
+	});
+}
+
+export function getSanitizedActiveModelManifest(): Omit<
+	ModelManifestV2,
+	"ed25519SignatureBase64"
+> & { readonly hasSignature: boolean } {
+	const manifest = getActiveModelManifestV2() ?? SEED_MODEL_MANIFEST_V2;
+	const { ed25519SignatureBase64, ...rest } = manifest;
+	return {
+		...rest,
+		hasSignature: Boolean(ed25519SignatureBase64),
+	};
+}

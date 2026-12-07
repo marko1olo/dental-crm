@@ -23,6 +23,7 @@ export type {
 export type UnifiedAudioMode =
 	| "gemini_live"
 	| "server_whisper"
+	| "on_device_stt"
 	| "browser_speech";
 
 export type UnifiedAudioState =

@@ -33,6 +33,7 @@ import {
 	parseResponseJsonSafe,
 	readResponseTextSafe,
 } from "../../lib/safeHttpJson.js";
+import { recordModelCallOutcome } from "../modelManifestV2.js";
 import {
 	isCircuitBreakerOpenError,
 	outboundCircuitBreakerRegistry,
@@ -436,6 +437,14 @@ export class AgentRouterClient {
 						completionTokens,
 						reservationId: guard.quota.reservationId,
 					});
+					recordModelCallOutcome({
+						slot: "clinical_reasoning",
+						modelId: data.model || targetModel,
+						provider: guard.provider,
+						ok: true,
+						httpStatus: 200,
+						endpointUrl: effectiveBaseUrl,
+					});
 					return data;
 				}
 
@@ -447,6 +456,15 @@ export class AgentRouterClient {
 					operation: "createChatCompletion:errorBody",
 				});
 				const lowerErr = errorText.toLowerCase();
+				recordModelCallOutcome({
+					slot: "clinical_reasoning",
+					modelId: targetModel,
+					provider: guard.provider,
+					ok: false,
+					httpStatus: status,
+					detail: `HTTP ${status}: ${errorText.slice(0, 120)}`,
+					endpointUrl: effectiveBaseUrl,
+				});
 
 				// 402 Budget pool quota exhausted: bans model, keeps API key active
 				if (
@@ -816,6 +834,15 @@ export class AgentRouterClient {
 						operation: "createStreamingChatCompletion:errorBody",
 					});
 					const lowerErr = errorText.toLowerCase();
+					recordModelCallOutcome({
+						slot: "clinical_reasoning",
+						modelId: targetModel,
+						provider: guard.provider,
+						ok: false,
+						httpStatus: status,
+						detail: `HTTP ${status}: ${errorText.slice(0, 120)}`,
+						endpointUrl: effectiveBaseUrl,
+					});
 
 					if (
 						status === 402 ||
@@ -955,6 +982,14 @@ export class AgentRouterClient {
 					promptTokens,
 					completionTokens,
 					reservationId: guard.quota.reservationId,
+				});
+				recordModelCallOutcome({
+					slot: "clinical_reasoning",
+					modelId: fullResponse.model || targetModel,
+					provider: guard.provider,
+					ok: true,
+					httpStatus: 200,
+					endpointUrl: effectiveBaseUrl,
 				});
 				callbacks.onComplete?.(fullResponse);
 				return fullResponse;

@@ -6,7 +6,11 @@ import path from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import multipart from "@fastify/multipart";
-import { photoBridgePresignRequestSchema } from "@dental/shared";
+import {
+	photoBridgePresignRequestSchema,
+	photoTriageResultSchema,
+	type PhotoTriageResult,
+} from "@dental/shared";
 import { and, asc, eq } from "drizzle-orm";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import sharp from "sharp";
@@ -28,6 +32,7 @@ import { patients, attachments, systemBackgroundJobs, visits } from "../db/schem
 import { safeLogError } from "../observability/logger.js";
 import { extractIdempotencyKey } from "../plugins/idempotencyModules/idempotencyHeaderParser.js";
 import { wsBroker } from "../services/websocketBroker.js";
+import { scheduleBackgroundPhotoTriage } from "../ai/vision/photoTriageVisionService.js";
 import { UPLOADS_DIR, validateUploadMagicBytes } from "./fileModules/common.js";
 
 function resolvePhotoBridgeHmacSecret(): string {
@@ -90,6 +95,7 @@ export interface PhotoBridgeUploadedItem {
 	sizeBytes: number;
 	uploadedAt: string;
 	idempotencyKey?: string | undefined;
+	triage?: PhotoTriageResult | undefined;
 }
 
 export interface PhotoBridgeSessionSlot {
@@ -139,6 +145,7 @@ const photoBridgeUploadedItemSchema = z.object({
 	sizeBytes: z.number(),
 	uploadedAt: z.string(),
 	idempotencyKey: z.string().optional(),
+	triage: photoTriageResultSchema.optional(),
 });
 
 const photoBridgeSessionSchema = z.object({
@@ -972,9 +979,11 @@ export function registerPhotoBridgeRoutes(app: FastifyInstance) {
 		}
 
 		// Strip EXIF/GPS privacy tags off-TX for standard camera formats (Mandate H6 Privacy)
+		let triageImageBuffer: Buffer | null = fileBuffer ?? null;
 		if (rawExt === ".jpg" || rawExt === ".jpeg" || rawExt === ".png" || rawExt === ".webp") {
 			try {
 				const rawDiskBuf = await fs.readFile(storagePath);
+				triageImageBuffer = rawDiskBuf;
 				const strippedBuf =
 					rawExt === ".png"
 						? await sharp(rawDiskBuf).rotate().png().toBuffer()
@@ -982,6 +991,7 @@ export function registerPhotoBridgeRoutes(app: FastifyInstance) {
 							? await sharp(rawDiskBuf).rotate().webp({ quality: 88 }).toBuffer()
 							: await sharp(rawDiskBuf).rotate().jpeg({ quality: 90 }).toBuffer();
 				await fs.writeFile(storagePath, strippedBuf);
+				triageImageBuffer = strippedBuf;
 				sha256 = crypto.createHash("sha256").update(strippedBuf).digest("hex");
 				uploadedSizeBytes = strippedBuf.length;
 			} catch (stripErr) {
@@ -1136,6 +1146,35 @@ export function registerPhotoBridgeRoutes(app: FastifyInstance) {
 				photo: persistedPhotoItem,
 			},
 		});
+		if (triageImageBuffer && persistedPhotoItem.mimeType.startsWith("image/")) {
+			scheduleBackgroundPhotoTriage({
+				organizationId: session.organizationId,
+				attachmentId: persistedPhotoItem.id,
+				patientId: session.patientId,
+				token: session.token,
+				currentSlotId: persistedPhotoItem.slotId,
+				mimeType: persistedPhotoItem.mimeType,
+				imageBuffer: triageImageBuffer,
+				onSessionItemUpdated: (triage) => {
+					const activeSess = sessionsMap.get(session.token);
+					if (!activeSess) return;
+					const updatedPhotos = activeSess.photos.map((item) => {
+						if (item.id !== triage.attachmentId) return item;
+						const nextSlot =
+							triage.decision === "auto_assigned" &&
+							triage.protocolSlotId &&
+							(item.slotId === "extra" || item.slotId === "auto" || item.slotId === "unknown")
+								? triage.protocolSlotId
+								: item.slotId;
+						return { ...item, slotId: nextSlot, triage };
+					});
+					sessionsMap.set(session.token, {
+						...activeSess,
+						photos: updatedPhotos,
+					});
+				},
+			});
+		}
 		return reply.code(201).send({
 			success: true,
 			photo: persistedPhotoItem,

@@ -10,7 +10,7 @@ import {
 	isPlainRecord,
 	parseResponseJsonSafe,
 } from "../../lib/safeHttpJson.js";
-import { createApiLogger } from "../../observability/logger.js";
+import { createApiLogger, safeLogError } from "../../observability/logger.js";
 import { buildDentalSttPrompt } from "../dentalPrompt.js";
 import { transcribeWithGeminiLiveStt } from "../geminiLiveStt.js";
 import {
@@ -53,6 +53,10 @@ import {
 	SpeechAsyncJobTimeoutError,
 } from "./types.js";
 import { transcribeLocalVoskBridge } from "./voskClient.js";
+import {
+	OnDeviceSttUnavailableError,
+	transcribeAudioOnDevice,
+} from "../onDeviceStt/index.js";
 import {
 	resolveSaluteSpeechConfig,
 	resolveYandexSpeechKitConfig,
@@ -418,6 +422,17 @@ export async function transcribeWithProvider(input: {
 			...(input.source ? { source: input.source } : {}),
 		});
 	}
+	if (input.providerId === "on_device_stt") {
+		const res = await transcribeAudioOnDevice(input.audio, {
+			language: input.language,
+			mimeType: input.mimeType,
+		});
+		return {
+			text: res.text,
+			confidence: res.confidence,
+			warnings: res.warnings,
+		};
+	}
 
 	if (!providerKeyCount(input.providerId)) {
 		throw new Error(
@@ -591,15 +606,19 @@ export async function transcribeSpeechChunk(
 		const isRfOnly = privacyPolicy.privacyMode === "rf_only";
 		const hasYandexStt = resolveYandexSpeechKitConfig() !== null;
 		const hasSaluteStt = resolveSaluteSpeechConfig() !== null;
+		const hasOnDeviceConfigured = input.preferredProvider === "on_device_stt" || isLocalSpeechProvider("on_device_stt");
 		const hasRfSttConfigured =
 			hasYandexStt ||
 			hasSaluteStt ||
+			hasOnDeviceConfigured ||
 			isLocalSpeechProvider(gateway.providerId) ||
 			gateway.fallbackProviderIds.some((id) => isLocalSpeechProvider(id));
 
 		if (
+			input.preferredProvider !== "on_device_stt" &&
 			!isRfOnly &&
-			!gateway.serverTranscriptionEnabled
+			!gateway.serverTranscriptionEnabled &&
+			!gateway.serverTranscriptionCurrentlyAvailable
 		) {
 			transcript = localTranscript;
 			responseStatus = "needs_provider_key";
@@ -610,15 +629,54 @@ export async function transcribeSpeechChunk(
 				);
 			}
 		} else if (
+			input.preferredProvider !== "on_device_stt" &&
 			!isRfOnly &&
 			!gateway.serverTranscriptionCurrentlyAvailable
 		) {
-			transcript = localTranscript;
-			responseStatus = localTranscript ? "fallback_text" : "needs_provider_key";
-			warnings.push(...gateway.warnings);
-			warnings.push(
-				"Аудио не отправлено: сейчас нет доступного источника распознавания или локального модуля; сохраните клиентскую очередь аудио и повторите позже.",
-			);
+			// Check if on-device STT weights+binary are actually runnable before failing early
+			const onDevicePreferred = isLocalSpeechProvider(gateway.providerId);
+			if (!onDevicePreferred) {
+				try {
+					const onDevAttempt = await transcribeWithProvider({
+						providerId: "on_device_stt",
+						audio,
+						mimeType: input.mimeType,
+						language: input.language,
+						specialty: input.specialty ?? null,
+						source: input.source,
+						warnings,
+					});
+					if (onDevAttempt.text) {
+						transcript = onDevAttempt.text;
+						confidence = onDevAttempt.confidence;
+						usedProviderId = "on_device_stt";
+						usedProviderLabel = providerLabels.on_device_stt;
+						responseStatus = "transcribed";
+						await recordAiUsage({
+							provider: "on_device_stt",
+							model: "on_device_stt",
+							feature: "speech_stt",
+							privacyMode: privacyPolicy.privacyMode,
+							isByok: false,
+							audioSeconds,
+							isLocal: true,
+						});
+					}
+				} catch (onDevErr: unknown) {
+					logger.debug(
+						{ err: safeLogError(onDevErr) },
+						"[transcriptionEngine] On-device STT fallback unavailable",
+					);
+				}
+			}
+			if (responseStatus !== "transcribed") {
+				transcript = localTranscript;
+				responseStatus = localTranscript ? "fallback_text" : "needs_provider_key";
+				warnings.push(...gateway.warnings);
+				warnings.push(
+					"Аудио не отправлено: сейчас нет доступного источника распознавания или локального модуля; сохраните клиентскую очередь аудио и повторите позже.",
+				);
+			}
 		} else if (isRfOnly && !hasRfSttConfigured) {
 			transcript = localTranscript;
 			responseStatus = localTranscript ? "fallback_text" : "needs_provider_key";
@@ -694,11 +752,22 @@ export async function transcribeSpeechChunk(
 						}
 					}
 
-					const rawAttempts = gateway.fallbackProviderIds.length
-						? gateway.fallbackProviderIds
-						: [gateway.providerId];
+					const rawAttempts =
+						input.preferredProvider && input.preferredProvider !== "none"
+							? [
+									input.preferredProvider,
+									...gateway.fallbackProviderIds.filter(
+										(id) => id !== input.preferredProvider,
+									),
+								]
+							: gateway.fallbackProviderIds.length
+								? [...gateway.fallbackProviderIds]
+								: [gateway.providerId];
+					if (!rawAttempts.includes("on_device_stt")) {
+						rawAttempts.push("on_device_stt");
+					}
 					const providerAttempts = isRfOnly
-						? rawAttempts.filter((id) => isRfOrLocalAiTarget(id))
+						? rawAttempts.filter((id) => id === "on_device_stt" || isRfOrLocalAiTarget(id))
 						: rawAttempts;
 
 					for (const providerId of providerAttempts) {
@@ -748,6 +817,7 @@ export async function transcribeSpeechChunk(
 										privacyMode: privacyPolicy.privacyMode,
 										isByok: privacyPolicy.routingMode === "custom_byok",
 										audioSeconds,
+										isLocal: providerId === "on_device_stt",
 									});
 									break;
 								}
@@ -759,9 +829,16 @@ export async function transcribeSpeechChunk(
 								break;
 							}
 						} catch (error) {
-							warnings.push(
-								publicSpeechProviderFailure(providerLabels[providerId], error),
-							);
+							if (error instanceof OnDeviceSttUnavailableError) {
+								// Quietly skip unconfigured on-device STT fallback unless it was explicitly chosen
+								if (providerId === gateway.providerId) {
+									warnings.push(error.message);
+								}
+							} else {
+								warnings.push(
+									publicSpeechProviderFailure(providerLabels[providerId], error),
+								);
+							}
 						}
 					}
 				},

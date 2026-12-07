@@ -127,6 +127,17 @@ test("Wave S5-A Electron Preload exposes 1:1 parity for all ipcHandlers.cjs chan
 		await exposedApi.matchPhotoProtocolSlot("01_portrait_rest.jpg");
 		await exposedApi.parseHotFolderMetadata({ fileName: "tooth_16.dcm" });
 		await exposedApi.validateHotFolder(tmpDir);
+		await exposedApi.getSealedAiProviderKeysStatus();
+		await exposedApi.deleteSealedAiProviderKey("gemini");
+		const sttInfo = await exposedApi.getSttStorageInfo();
+		assert.equal(sttInfo.excludedFromBackup, true);
+		assert.ok(sttInfo.storageRootPath.endsWith(path.join("app_data", "models", "stt")));
+		await exposedApi.triggerAiManifestSync({ loopbackUrl: "http://127.0.0.1:1" });
+		try {
+			await exposedApi.saveSealedAiProviderKey({ providerId: "gemini", apiKey: "dummy-test-key" });
+		} catch (err) {
+			assert.match(String(err), /DPAPI|safeStorage/i);
+		}
 
 		const requiredS5aChannels = [
 			"dente:detect-dental-hardware",
@@ -144,6 +155,11 @@ test("Wave S5-A Electron Preload exposes 1:1 parity for all ipcHandlers.cjs chan
 			"dente:save-workstation-local-config",
 			"dente:detect-local-legacy-crms",
 			"dente:export-recovery-key-sheet",
+			"dente:save-sealed-ai-key",
+			"dente:delete-sealed-ai-key",
+			"dente:get-sealed-ai-keys-status",
+			"dente:get-stt-storage-info",
+			"dente:trigger-ai-manifest-sync",
 		];
 		for (const ch of requiredS5aChannels) {
 			assert.equal(registeredHandlers.has(ch), true, `Missing ipcMain handler: ${ch}`);

@@ -21,6 +21,7 @@ import {
 
 import {
 	getActiveModelManifestV2,
+	isRecordedModelUnavailable,
 	SEED_MODEL_MANIFEST_V2,
 } from "./modelManifestV2.js";
 
@@ -30,17 +31,39 @@ export const SOTA_SMART_CASCADE: readonly string[] =
 export const SOTA_FAST_CASCADE: readonly string[] =
 	SEED_MODEL_MANIFEST_V2.slots.chairside_fast.models;
 
+function inferProviderForCascadeModel(
+	candidate: string,
+	slotProvider?: string | undefined,
+): { readonly provider: string; readonly baseUrl?: string | undefined } {
+	if (isGroqModel(candidate)) {
+		return { provider: "groq", baseUrl: "https://api.groq.com/openai/v1" };
+	}
+	const lower = candidate.toLowerCase();
+	if (lower.startsWith("gpt-")) {
+		return { provider: slotProvider || "agentrouter" };
+	}
+	if (lower.startsWith("claude-")) {
+		return { provider: slotProvider || "agentrouter" };
+	}
+	if (lower.startsWith("gemini-")) {
+		return { provider: slotProvider || "google" };
+	}
+	return { provider: slotProvider || "agentrouter" };
+}
+
 function resolveCascadeModel(
 	cascade: readonly string[],
 	isModelBannedFn?: (m: string) => boolean,
+	slotProvider?: string | undefined,
 ): { model: string; provider: string; baseUrl?: string; isFallback: boolean } {
 	const checkBanned =
 		isModelBannedFn ??
 		((m: string) => {
 			try {
 				return agentRouterClient.isModelBanned(m);
-			} catch {
-				return false;
+			} catch (err: unknown) {
+				// Graceful fail-open if client singleton not yet initialized
+				return Boolean(err && false);
 			}
 		});
 
@@ -48,22 +71,22 @@ function resolveCascadeModel(
 		const candidate = cascade[i];
 		if (!candidate) continue;
 		if (!checkBanned(candidate)) {
-			const isGroq = isGroqModel(candidate);
+			const resolved = inferProviderForCascadeModel(candidate, slotProvider);
 			return {
 				model: candidate,
-				provider: isGroq ? "groq" : "google",
-				...(isGroq ? { baseUrl: "https://api.groq.com/openai/v1" } : {}),
+				provider: resolved.provider,
+				...(resolved.baseUrl ? { baseUrl: resolved.baseUrl } : {}),
 				isFallback: i > 0,
 			};
 		}
 	}
 
 	const fallback = cascade[cascade.length - 1] || "llama-3.3-70b-versatile";
-	const isGroq = isGroqModel(fallback);
+	const resolved = inferProviderForCascadeModel(fallback, slotProvider);
 	return {
 		model: fallback,
-		provider: isGroq ? "groq" : "google",
-		...(isGroq ? { baseUrl: "https://api.groq.com/openai/v1" } : {}),
+		provider: resolved.provider,
+		...(resolved.baseUrl ? { baseUrl: resolved.baseUrl } : {}),
 		isFallback: true,
 	};
 }
@@ -270,9 +293,14 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 	const activeManifest = getActiveModelManifestV2();
 	const isVisionTask = VISION_KEYWORDS.some((kw) => text.includes(kw));
 	if (isVisionTask) {
+		const isBannedOrUnavailable = (m: string): boolean =>
+			Boolean(params.isModelBanned?.(m)) ||
+			isRecordedModelUnavailable("clinical_vision", m) ||
+			(activeManifest.slots.clinical_vision.deprecatedModels?.includes(m) ?? false);
 		const selected = resolveCascadeModel(
 			activeManifest.slots.clinical_vision.models,
-			params.isModelBanned,
+			isBannedOrUnavailable,
+			activeManifest.slots.clinical_vision.provider,
 		);
 		return {
 			model: selected.model,
@@ -280,7 +308,7 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 			provider: selected.provider,
 			baseUrl: selected.baseUrl,
 			rationale: selected.isFallback
-				? `Каскад SOTA: резервный выбор ${selected.model} (основная модель на кулдауне)`
+				? `Автопереключение на резервную модель ${selected.model}`
 				: "Мультимодальный анализ рентгенологических данных и фотопротокола",
 		};
 	}
@@ -290,9 +318,14 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 		speedMode === "deep_reasoning" || isClinicallyComplexQuery(text, messages);
 
 	if (isReasoningTask) {
+		const isBannedOrUnavailable = (m: string): boolean =>
+			Boolean(params.isModelBanned?.(m)) ||
+			isRecordedModelUnavailable("clinical_reasoning", m) ||
+			(activeManifest.slots.clinical_reasoning.deprecatedModels?.includes(m) ?? false);
 		const selected = resolveCascadeModel(
 			activeManifest.slots.clinical_reasoning.models,
-			params.isModelBanned,
+			isBannedOrUnavailable,
+			activeManifest.slots.clinical_reasoning.provider,
 		);
 		return {
 			model: selected.model,
@@ -300,15 +333,20 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 			provider: selected.provider,
 			baseUrl: selected.baseUrl,
 			rationale: selected.isFallback
-				? `Каскад SOTA: резервный выбор ${selected.model} (основная модель на кулдауне)`
+				? `Автопереключение на резервную модель ${selected.model}`
 				: "Глубокое клиническое мышление, хирургические протоколы и расчёты",
 		};
 	}
 
 	// Tier C: Fast Chairside
+	const isBannedOrUnavailable = (m: string): boolean =>
+		Boolean(params.isModelBanned?.(m)) ||
+		isRecordedModelUnavailable("chairside_fast", m) ||
+		(activeManifest.slots.chairside_fast.deprecatedModels?.includes(m) ?? false);
 	const selected = resolveCascadeModel(
 		activeManifest.slots.chairside_fast.models,
-		params.isModelBanned,
+		isBannedOrUnavailable,
+		activeManifest.slots.chairside_fast.provider,
 	);
 	return {
 		model: selected.model,
@@ -316,7 +354,7 @@ export function routeClinicalTask(params: ClinicalRoutingParams): ClinicalRoutin
 		provider: selected.provider,
 		baseUrl: selected.baseUrl,
 		rationale: selected.isFallback
-			? `Каскад SOTA: резервный выбор ${selected.model} (основная модель на кулдауне)`
-			: "Быстрый отклик у кресла (chairside)",
+			? `Автопереключение на резервную модель ${selected.model}`
+			: "Быстрый отклик у кресла",
 	};
 }

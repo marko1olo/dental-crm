@@ -15,7 +15,11 @@ export const GEMINI_BASE_URL =
 export const GROQ_PROVIDER_ID = "groq_whisper" as const;
 export const GEMINI_PROVIDER_ID = "google_speech" as const;
 
-export type ProviderSlot = { provider: "groq" | "gemini"; model: string };
+export type ProviderSlot = {
+	provider: "groq" | "gemini";
+	model: string;
+	baseUrl?: string | undefined;
+};
 
 export interface NormalizedVisionBox {
 	x: number;

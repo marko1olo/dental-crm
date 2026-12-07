@@ -29,11 +29,12 @@ function normalizeTranscriptionSource(
 	return visitId ? "visit" : "document";
 }
 
-function unwrapEnvelope<T>(json: unknown): T {
-	if (json && typeof json === "object" && "data" in json && (json as Record<string, unknown>).data !== undefined) {
-		return (json as Record<string, unknown>).data as T;
+function unwrapEnvelope<T>(json: unknown): T | null {
+	if (json && typeof json === "object" && "data" in json) {
+		const inner = Reflect.get(json, "data");
+		if (inner !== undefined) return inner as T;
 	}
-	return json as T;
+	return (json && typeof json === "object" ? json : null) as T | null;
 }
 
 export interface AudioTransportHost {
@@ -425,10 +426,13 @@ export class AudioStreamTransport {
 					visitId: visitUuid,
 					specialty: opts.specialty,
 					language: opts.language,
+					...(this.host.getMode() === "on_device_stt"
+						? { preferredProvider: "on_device_stt" as const }
+						: {}),
 				}),
 			});
 
-			if (!response.ok) throw new Error(`Server Whisper returned status ${response.status}`);
+			if (!response.ok) throw new Error(`Voice backend returned status ${response.status}`);
 			const rawJson: unknown = await response.json();
 			const data = unwrapEnvelope<{ chunk?: { transcript?: string }; text?: string }>(rawJson);
 			const text = (data?.chunk?.transcript ?? data?.text ?? "").trim();
@@ -464,8 +468,8 @@ export class AudioStreamTransport {
 		const win = window as Window & WindowWithSpeechRecognition;
 		const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
 		if (!SpeechRec) {
-			logger.warn("[DENTE Voice] Web Speech API not supported in this browser");
-			this.host.onFatalSpeechError("Web Speech API не поддерживается в данном браузере или окружении");
+			logger.warn("[DENTE Voice] Browser speech recognition not supported in this environment");
+			this.host.onFatalSpeechError("Голосовой ввод браузера не поддерживается в данном окружении");
 			return;
 		}
 

@@ -136,4 +136,16 @@ contextBridge.exposeInMainWorld("denteDesktopNative", {
 		await ipcRenderer.invoke("dente:run-self-healing", params),
 	buildSupportBundle: async (params) =>
 		await ipcRenderer.invoke("dente:build-support-bundle", params),
+	saveSealedAiProviderKey: async (params) =>
+		await ipcRenderer.invoke("dente:save-sealed-ai-key", params),
+	deleteSealedAiProviderKey: async (providerId) =>
+		await ipcRenderer.invoke("dente:delete-sealed-ai-key", providerId),
+	getSealedAiProviderKeysStatus: async () =>
+		await ipcRenderer.invoke("dente:get-sealed-ai-keys-status"),
+	getSttStorageInfo: async () =>
+		await ipcRenderer.invoke("dente:get-stt-storage-info"),
+	triggerAiManifestSync: async (params) =>
+		await ipcRenderer.invoke("dente:trigger-ai-manifest-sync", params),
+	onNetworkOnlineRecovered: (callback) =>
+		subscribeChannel("dente:network-online-recovered", callback),
 });

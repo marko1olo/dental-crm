@@ -1,0 +1,361 @@
+/**
+ * @file electron/src/aiSecretsAndConnectivityBridge.cjs
+ * @description Sealed DPAPI/KeyRing AI key store (0 plaintext keys ever exposed to renderer),
+ * isolated on-device STT directory resolver (`app_data/models/stt/`, outside backups & updater slots),
+ * and online connectivity recovery watcher triggering live ModelManifestV2 sync.
+ */
+
+const fs = require("node:fs");
+const path = require("node:path");
+const crypto = require("node:crypto");
+const { createDesktopLogger } = require("./desktopLogger.cjs");
+
+const logger = createDesktopLogger("AiSecretsBridge");
+const AI_KEYS_FILE_NAME = "ai-sealed-keys.dpapi.bin";
+const AI_KEYS_MAGIC = Buffer.from("DENTEAI1", "ascii");
+const MODE_DPAPI = 1;
+const MODE_DI = 2;
+
+const PROVIDER_ENV_VAR_MAP = {
+	gemini: "GEMINI_API_KEY",
+	google: "GEMINI_API_KEY",
+	openai: "OPENAI_API_KEY",
+	groq: "GROQ_API_KEY",
+	agentrouter: "AGENTROUTER_API_KEY",
+	openrouter: "OPENROUTER_API_KEY",
+	yandex: "YANDEX_API_KEY",
+	gigachat: "GIGACHAT_API_KEY",
+};
+
+function resolveElectronSafeStorage(overrideSafeStorage) {
+	if (overrideSafeStorage !== undefined) return overrideSafeStorage;
+	try {
+		const electronMod = require("electron");
+		return electronMod?.safeStorage || null;
+	} catch (err) {
+		logger.debug("electron.safeStorage unavailable", {
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return null;
+	}
+}
+
+function resolveElectronNet(overrideNet) {
+	if (overrideNet !== undefined) return overrideNet;
+	try {
+		const electronMod = require("electron");
+		return electronMod?.net || null;
+	} catch (err) {
+		logger.debug("electron.net unavailable", {
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return null;
+	}
+}
+
+function resolveCryptoBackend(options = {}) {
+	if (options.cryptoBackend) {
+		return options.cryptoBackend;
+	}
+	const safeStorage = resolveElectronSafeStorage(options.safeStorage);
+	if (
+		safeStorage &&
+		typeof safeStorage.isEncryptionAvailable === "function" &&
+		safeStorage.isEncryptionAvailable()
+	) {
+		return {
+			mode: MODE_DPAPI,
+			encryptText(plaintext) {
+				const out = safeStorage.encryptString(plaintext);
+				return Buffer.isBuffer(out) ? out : Buffer.from(out);
+			},
+			decryptText(cipherBuffer) {
+				return safeStorage.decryptString(
+					Buffer.isBuffer(cipherBuffer) ? cipherBuffer : Buffer.from(cipherBuffer),
+				);
+			},
+		};
+	}
+	return null;
+}
+
+function resolveDesktopSttModelsDir(userDataDir) {
+	const baseDir = userDataDir
+		? path.resolve(userDataDir)
+		: path.resolve(process.cwd(), ".dente-desktop-data");
+	return path.join(baseDir, "app_data", "models", "stt");
+}
+
+function resolveDesktopAppDataDir(userDataDir) {
+	const baseDir = userDataDir
+		? path.resolve(userDataDir)
+		: path.resolve(process.cwd(), ".dente-desktop-data");
+	return path.join(baseDir, "app_data");
+}
+
+function getSealedAiKeysFilePath(userDataDir) {
+	if (!userDataDir || typeof userDataDir !== "string") {
+		throw new Error("userDataDir is required for sealed AI key storage");
+	}
+	return path.join(path.resolve(userDataDir), AI_KEYS_FILE_NAME);
+}
+
+function maskFingerprint(rawKey) {
+	const trimmed = String(rawKey || "").trim();
+	if (trimmed.length <= 8) return "****";
+	return `${trimmed.slice(0, 4)}...${trimmed.slice(-4)}`;
+}
+
+function sealRecordsMap(recordsMap, backend) {
+	const json = JSON.stringify(recordsMap);
+	const cipher = backend.encryptText(json);
+	const modeByte = Buffer.from([backend.mode ?? MODE_DI]);
+	return Buffer.concat([AI_KEYS_MAGIC, modeByte, cipher]);
+}
+
+function unsealRecordsMap(fileBytes, backend) {
+	if (!Buffer.isBuffer(fileBytes) || fileBytes.length <= AI_KEYS_MAGIC.length + 1) {
+		throw new Error("Sealed AI keys file is corrupted");
+	}
+	if (!fileBytes.subarray(0, AI_KEYS_MAGIC.length).equals(AI_KEYS_MAGIC)) {
+		throw new Error("Sealed AI keys magic mismatch");
+	}
+	const payload = fileBytes.subarray(AI_KEYS_MAGIC.length + 1);
+	const plaintext = backend.decryptText(payload);
+	const parsed = JSON.parse(plaintext);
+	return parsed && typeof parsed === "object" ? parsed : {};
+}
+
+function readRawKeyMapSafe(userDataDir, options = {}) {
+	if (!userDataDir) return {};
+	const filePath = getSealedAiKeysFilePath(userDataDir);
+	if (!fs.existsSync(filePath)) return {};
+	const backend = resolveCryptoBackend(options);
+	if (!backend) {
+		throw new Error(
+			"Windows DPAPI (electron.safeStorage) недоступен: расшифровка ключей заблокирована.",
+		);
+	}
+	const bytes = fs.readFileSync(filePath);
+	return unsealRecordsMap(bytes, backend);
+}
+
+function writeRawKeyMapAtomic(userDataDir, map, options = {}) {
+	const backend = resolveCryptoBackend(options);
+	if (!backend) {
+		throw new Error(
+			"Windows DPAPI (electron.safeStorage) недоступен: сохранение ключей в открытом виде запрещено.",
+		);
+	}
+	const filePath = getSealedAiKeysFilePath(userDataDir);
+	fs.mkdirSync(path.dirname(filePath), { recursive: true });
+	const sealed = sealRecordsMap(map, backend);
+	const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+	fs.writeFileSync(tmpPath, sealed, { mode: 0o600 });
+	fs.renameSync(tmpPath, filePath);
+}
+
+function saveSealedAiProviderKey(input, options = {}) {
+	const userDataDir = options.userDataDir || input?.userDataDir;
+	const providerId = String(input?.providerId || "").trim().toLowerCase();
+	const apiKey = String(input?.apiKey || "").trim();
+	if (!providerId) {
+		throw new Error("providerId is required");
+	}
+	if (apiKey.length < 6) {
+		throw new Error("apiKey is too short");
+	}
+	const current = readRawKeyMapSafe(userDataDir, options);
+	const fingerprint = maskFingerprint(apiKey);
+	const sha256Prefix = crypto.createHash("sha256").update(apiKey).digest("hex").slice(0, 12);
+	const updatedAt = new Date().toISOString();
+	current[providerId] = {
+		providerId,
+		apiKey,
+		fingerprint,
+		sha256Prefix,
+		updatedAt,
+	};
+	writeRawKeyMapAtomic(userDataDir, current, options);
+	// NEVER return apiKey plaintext to caller / renderer!
+	return {
+		ok: true,
+		providerId,
+		configured: true,
+		fingerprint,
+		updatedAt,
+	};
+}
+
+function deleteSealedAiProviderKey(providerId, options = {}) {
+	const userDataDir = options.userDataDir;
+	const normalized = String(providerId || "").trim().toLowerCase();
+	if (!userDataDir || !normalized) return { ok: false, removed: false };
+	const current = readRawKeyMapSafe(userDataDir, options);
+	if (!(normalized in current)) {
+		return { ok: true, removed: false };
+	}
+	delete current[normalized];
+	writeRawKeyMapAtomic(userDataDir, current, options);
+	return { ok: true, removed: true };
+}
+
+function getSealedAiProviderKeyStatuses(options = {}) {
+	const userDataDir = options.userDataDir;
+	if (!userDataDir) {
+		return { configuredCount: 0, providers: [] };
+	}
+	try {
+		const map = readRawKeyMapSafe(userDataDir, options);
+		const providers = Object.values(map).map((entry) => ({
+			providerId: String(entry.providerId || ""),
+			configured: true,
+			fingerprint: String(entry.fingerprint || "****"),
+			updatedAt: String(entry.updatedAt || ""),
+		}));
+		return {
+			configuredCount: providers.length,
+			providers,
+		};
+	} catch (err) {
+		return {
+			configuredCount: 0,
+			providers: [],
+			error: err instanceof Error ? err.message : String(err),
+		};
+	}
+}
+
+function loadSealedAiKeysForServerEnv(userDataDir, options = {}) {
+	if (!userDataDir) return {};
+	try {
+		const filePath = getSealedAiKeysFilePath(userDataDir);
+		if (!fs.existsSync(filePath)) return {};
+		const map = readRawKeyMapSafe(userDataDir, options);
+		const envPatch = {};
+		for (const [providerId, entry] of Object.entries(map)) {
+			const envVar = PROVIDER_ENV_VAR_MAP[providerId];
+			if (envVar && entry && typeof entry.apiKey === "string" && entry.apiKey.trim()) {
+				envPatch[envVar] = entry.apiKey.trim();
+			}
+		}
+		return envPatch;
+	} catch (err) {
+		logger.warn("Failed to decrypt sealed AI keys for API childEnv", {
+			error: err instanceof Error ? err.message : String(err),
+		});
+		return {};
+	}
+}
+
+async function triggerLoopbackManifestSync(options = {}) {
+	const loopbackUrl = String(options.loopbackUrl || "http://127.0.0.1:3001").replace(/\/+$/, "");
+	const fetchImpl = options.fetchFn || globalThis.fetch;
+	if (typeof fetchImpl !== "function") {
+		return { synced: false, errorCode: "fetch_unavailable" };
+	}
+	const headers = {
+		"Content-Type": "application/json",
+		Accept: "application/json",
+		...(options.authToken ? { Authorization: `Bearer ${options.authToken}` } : {}),
+		...(options.clinicToken ? { "x-dente-clinic-token": options.clinicToken } : {}),
+	};
+	try {
+		const res = await fetchImpl(`${loopbackUrl}/api/ai/models/network-online`, {
+			method: "POST",
+			headers,
+			body: JSON.stringify({}),
+			signal: AbortSignal.timeout(8_000),
+		});
+		if (!res.ok) {
+			return { synced: false, httpStatus: res.status };
+		}
+		const body = await res.json();
+		return body && typeof body === "object" ? body : { synced: true };
+	} catch (err) {
+		return {
+			synced: false,
+			errorCode: "loopback_unreachable",
+			errorMessage: err instanceof Error ? err.message : String(err),
+		};
+	}
+}
+
+function createOnlineManifestSyncWatcher(options = {}) {
+	let lastOnline = null;
+	let timer = null;
+	const intervalMs = Math.max(5_000, options.intervalMs || 30_000);
+	const probeOnline =
+		typeof options.probeOnlineFn === "function"
+			? options.probeOnlineFn
+			: async () => {
+					const netMod = resolveElectronNet(options.net);
+					if (netMod && typeof netMod.isOnline === "function") {
+						return Boolean(netMod.isOnline());
+					}
+					return true;
+				};
+
+	async function checkOnce() {
+		let nowOnline = false;
+		try {
+			nowOnline = Boolean(await probeOnline());
+		} catch (err) {
+			logger.debug("Connectivity probe failed", {
+				error: err instanceof Error ? err.message : String(err),
+			});
+			nowOnline = false;
+		}
+		const transitionedToOnline =
+			nowOnline && (lastOnline === false || lastOnline === null);
+		let syncOk = true;
+		if (transitionedToOnline && typeof options.onOnlineRecovered === "function") {
+			const res = await options.onOnlineRecovered();
+			if (res && typeof res === "object" && res.synced === false) {
+				syncOk = false;
+			}
+		} else if (transitionedToOnline && options.loopbackUrl) {
+			const res = await triggerLoopbackManifestSync(options);
+			if (!res || res.synced === false) {
+				syncOk = false;
+			}
+		}
+		// Only latch online if sync succeeded (or not triggered) so transient API startup failure retries on next tick
+		if (!nowOnline || !transitionedToOnline || syncOk) {
+			lastOnline = nowOnline;
+		}
+		return { online: nowOnline, triggeredSync: transitionedToOnline && syncOk };
+	}
+
+	return {
+		checkOnce,
+		start() {
+			if (timer) return;
+			void checkOnce();
+			timer = setInterval(() => {
+				void checkOnce();
+			}, intervalMs);
+			if (typeof timer.unref === "function") {
+				timer.unref();
+			}
+		},
+		stop() {
+			if (timer) {
+				clearInterval(timer);
+				timer = null;
+			}
+		},
+	};
+}
+
+module.exports = {
+	AI_KEYS_FILE_NAME,
+	resolveDesktopAppDataDir,
+	resolveDesktopSttModelsDir,
+	saveSealedAiProviderKey,
+	deleteSealedAiProviderKey,
+	getSealedAiProviderKeyStatuses,
+	loadSealedAiKeysForServerEnv,
+	triggerLoopbackManifestSync,
+	createOnlineManifestSyncWatcher,
+};

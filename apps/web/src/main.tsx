@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BootErrorBoundary } from "./bootErrorBoundary";
 import { GlobalToast } from "./components/GlobalToast";
 import { installApiAuthFetch } from "./lib/apiAuthFetch";
+import { ensureBrowserOnlineManifestSyncWatcher } from "./services/ai";
 import { lazyWithRetry } from "./lib/lazyWithRetry";
 import { publicPortalRouteFromHash } from "./lib/publicPortalRoute";
 import { DenteQueryClientProvider } from "./lib/queryClient";
@@ -31,6 +32,7 @@ if (typeof window !== "undefined") {
 }
 
 installApiAuthFetch();
+ensureBrowserOnlineManifestSyncWatcher();
 
 const hash = typeof window !== "undefined" ? window.location.hash : "";
 const search = typeof window !== "undefined" ? window.location.search : "";

@@ -67,6 +67,13 @@ const {
 } = require("./desktopSecretVault.cjs");
 const { getLastUpdateRecoveryReport } = require("./windowLifecycleAndUpdater.cjs");
 const {
+	deleteSealedAiProviderKey,
+	getSealedAiProviderKeyStatuses,
+	resolveDesktopSttModelsDir,
+	saveSealedAiProviderKey,
+	triggerLoopbackManifestSync,
+} = require("./aiSecretsAndConnectivityBridge.cjs");
+const {
 	getLocalPhysicalLanAddresses,
 	probeClinicDiscoveryEndpoint,
 	probeLanServersViaUdp,
@@ -101,6 +108,8 @@ function registerIpcHandlers({
 	checkForDesktopUpdates,
 	installDesktopUpdate,
 	getUserDataDir,
+	safeStorage,
+	cryptoBackend,
 } = {}) {
 	if (!ipcMain) return;
 
@@ -247,6 +256,45 @@ function registerIpcHandlers({
 	ipcMain.handle("dente:build-support-bundle", async (_event, params) => {
 		const buf = await buildAnonymizedSupportBundleBuffer(params || {});
 		return { zipBase64: buf.toString("base64"), sizeBytes: buf.length };
+	});
+	ipcMain.handle("dente:save-sealed-ai-key", async (_event, params) => {
+		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+		return saveSealedAiProviderKey(params || {}, {
+			userDataDir,
+			safeStorage,
+			cryptoBackend,
+		});
+	});
+	ipcMain.handle("dente:delete-sealed-ai-key", async (_event, providerId) => {
+		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+		return deleteSealedAiProviderKey(providerId, {
+			userDataDir,
+			safeStorage,
+			cryptoBackend,
+		});
+	});
+	ipcMain.handle("dente:get-sealed-ai-keys-status", async () => {
+		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+		return getSealedAiProviderKeyStatuses({
+			userDataDir,
+			safeStorage,
+			cryptoBackend,
+		});
+	});
+	ipcMain.handle("dente:get-stt-storage-info", async () => {
+		const userDataDir = typeof getUserDataDir === "function" ? getUserDataDir() : undefined;
+		return {
+			storageRootPath: resolveDesktopSttModelsDir(userDataDir),
+			excludedFromBackup: true,
+		};
+	});
+	ipcMain.handle("dente:trigger-ai-manifest-sync", async (_event, params) => {
+		const loopbackUrl = params?.loopbackUrl || getLoopbackBaseUrl();
+		return await triggerLoopbackManifestSync({
+			loopbackUrl,
+			authToken: params?.authToken,
+			clinicToken: params?.clinicToken,
+		});
 	});
 }
 

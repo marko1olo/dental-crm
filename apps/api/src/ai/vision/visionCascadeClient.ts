@@ -24,6 +24,7 @@ import {
 	recordAiUsage,
 	stripImageDataUrlMetadata,
 } from "../privacy/index.js";
+import { recordModelCallOutcome } from "../modelManifestV2.js";
 
 const logger = createApiLogger("aiVisionCascadeClient");
 
@@ -90,7 +91,8 @@ export async function callVisionModel(
 	extraUserText?: string,
 	timeoutMs = 40_000,
 ): Promise<string> {
-	const baseUrl = slot.provider === "groq" ? GROQ_BASE_URL : GEMINI_BASE_URL;
+	const baseUrl =
+		slot.baseUrl ?? (slot.provider === "groq" ? GROQ_BASE_URL : GEMINI_BASE_URL);
 	const guard = await prepareAiOutboundGuard({
 		provider: slot.provider === "groq" ? "groq" : "google",
 		model: slot.model,
@@ -211,6 +213,14 @@ export async function runCascade(
 
 				if (text.length >= minLength) {
 					recordProviderKeySuccess(providerId, candidate);
+					recordModelCallOutcome({
+						slot: "clinical_vision",
+						modelId: slot.model,
+						provider: slot.provider,
+						ok: true,
+						httpStatus: 200,
+						endpointUrl: slot.baseUrl,
+					});
 					return { text, slotIdx };
 				}
 				logger.warn(
@@ -222,10 +232,34 @@ export async function runCascade(
 					err instanceof AiPrivacyBlockedError ||
 					err instanceof AiQuotaExceededError
 				) {
+					recordModelCallOutcome({
+						slot: "clinical_vision",
+						modelId: slot.model,
+						provider: slot.provider,
+						ok: false,
+						httpStatus: err instanceof AiQuotaExceededError ? 402 : 403,
+						reason:
+							err instanceof AiPrivacyBlockedError
+								? "rf_only_blocked"
+								: "quota_exhausted_402",
+						detail: err.message,
+						endpointUrl: slot.baseUrl,
+					});
 					throw err;
 				}
 				const statusCode = err instanceof VisionHttpError ? err.statusCode : 0;
+				const nextSlot = slots[slotIdx + 1];
 				recordProviderKeyFailure(providerId, candidate, err);
+				recordModelCallOutcome({
+					slot: "clinical_vision",
+					modelId: slot.model,
+					provider: slot.provider,
+					ok: false,
+					httpStatus: statusCode || null,
+					detail: err instanceof Error ? err.message : String(err),
+					fallbackModelId: nextSlot?.model ?? null,
+					endpointUrl: slot.baseUrl,
+				});
 				triedFingerprints.add(candidate.fingerprint);
 
 				logger.warn(

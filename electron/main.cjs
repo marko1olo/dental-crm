@@ -15,6 +15,9 @@ const {
 	restoreClinicEncryptionKeyFromRecovery,
 } = require("./src/desktopSecretVault.cjs");
 const {
+	createOnlineManifestSyncWatcher,
+} = require("./src/aiSecretsAndConnectivityBridge.cjs");
+const {
 	startLoopbackHttpServer, stopLoopbackHttpServer, getLoopbackBaseUrl,
 	probePostgresTcpSocket, getLocalServerStatus, switchLocalDatabaseMode, stopManagedServices,
 	ensureEmbeddedBackendStarted, setStartupProgressListener, getStartupProgress,
@@ -81,6 +84,7 @@ const dialog = electron?.dialog;
 
 let mainWindow = null;
 let backupScheduler = null;
+let manifestWatcher = null;
 
 function getMainWindow() {
 	return mainWindow;
@@ -310,6 +314,24 @@ if (app && app.whenReady) {
 			});
 			backupScheduler.start();
 
+			manifestWatcher = createOnlineManifestSyncWatcher({
+				onOnlineRecovered: async () => {
+					broadcastToRenderer("dente:network-online-recovered", {
+						recoveredAt: new Date().toISOString(),
+					});
+					const staffToken = process.env.DENTE_STAFF_TOKEN?.trim();
+					if (!staffToken) {
+						return { synced: true, deferredToRenderer: true };
+					}
+					const { triggerLoopbackManifestSync } = require("./src/aiSecretsAndConnectivityBridge.cjs");
+					return triggerLoopbackManifestSync({
+						loopbackUrl: getLoopbackBaseUrl(),
+						authToken: staffToken,
+					});
+				},
+			});
+			manifestWatcher.start();
+
 			app.on("activate", () => {
 				if (BrowserWindow && BrowserWindow.getAllWindows().length === 0) void createWindow();
 			});
@@ -318,6 +340,7 @@ if (app && app.whenReady) {
 		app.on("window-all-closed", async () => {
 			closeAllWatchers();
 			if (backupScheduler) backupScheduler.stop();
+			if (manifestWatcher) manifestWatcher.stop();
 			await stopManagedServices();
 			if (process.platform !== "darwin") app.quit();
 		});

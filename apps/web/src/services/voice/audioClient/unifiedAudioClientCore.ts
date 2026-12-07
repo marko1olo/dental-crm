@@ -269,11 +269,11 @@ export class UnifiedAudioClient {
 		if (mode === "gemini_live") {
 			const wsReady = await this.transport.startGeminiLiveWs();
 			if (!wsReady && this.options.autoFallback) {
-				await this.fallbackToNextMode("WebSocket Gemini Live недоступен");
+				await this.fallbackToNextMode("Потоковое подключение недоступно");
 				return;
 			}
 			this.setState("listening");
-		} else if (mode === "server_whisper") {
+		} else if (mode === "server_whisper" || mode === "on_device_stt") {
 			this.setState("listening");
 		} else if (mode === "browser_speech") {
 			this.transport.startBrowserSpeechRecognition();
@@ -293,6 +293,8 @@ export class UnifiedAudioClient {
 		if (prevMode === "gemini_live") {
 			nextMode = "server_whisper";
 		} else if (prevMode === "server_whisper") {
+			nextMode = "on_device_stt";
+		} else if (prevMode === "on_device_stt") {
 			nextMode = "browser_speech";
 		} else {
 			this.setState("error");
@@ -315,7 +317,7 @@ export class UnifiedAudioClient {
 
 	private async handleSilenceTimeoutChunk(collectedPcm: Int16Array, _durationMs: number): Promise<void> {
 		if (this.state !== "listening" || collectedPcm.length === 0) return;
-		if (this.currentMode === "server_whisper") {
+		if (this.currentMode === "server_whisper" || this.currentMode === "on_device_stt") {
 			await this.transport.transcribePcmViaServerWhisper(collectedPcm);
 		}
 	}
@@ -350,7 +352,7 @@ export class UnifiedAudioClient {
 
 		if (this.streamManager) {
 			const remainingPcm = this.streamManager.stop();
-			if (remainingPcm.length > 0 && this.currentMode === "server_whisper") {
+			if (remainingPcm.length > 0 && (this.currentMode === "server_whisper" || this.currentMode === "on_device_stt")) {
 				await this.transport.transcribePcmViaServerWhisper(remainingPcm);
 			}
 			this.streamManager = null;
@@ -457,17 +459,19 @@ export function getUnifiedAudioClientStatus(
 			state: "idle",
 			isListening: false,
 			hasBrowserSpeech,
-			providerLabel: hasBrowserSpeech ? "Web Speech API" : "Локальный шаблонный ввод",
+			providerLabel: hasBrowserSpeech ? "Браузерная диктовка" : "Локальный шаблонный ввод",
 		};
 	}
 
 	const mode = c.getMode();
 	const state = c.getState();
-	let providerLabel = "Google Gemini Live";
+	let providerLabel = "Потоковая диктовка";
 	if (mode === "server_whisper") {
-		providerLabel = "Серверный Whisper";
+		providerLabel = "Серверное распознавание";
+	} else if (mode === "on_device_stt") {
+		providerLabel = "Локальный голосовой модуль";
 	} else if (mode === "browser_speech") {
-		providerLabel = hasBrowserSpeech ? "Web Speech API" : "Локальный шаблонный ввод";
+		providerLabel = hasBrowserSpeech ? "Браузерная диктовка" : "Локальный шаблонный ввод";
 	}
 
 	return {

@@ -10,6 +10,11 @@ const { once } = require("node:events");
 const { setTimeout: delay } = require("node:timers/promises");
 const { createDesktopLogger } = require("./desktopLogger.cjs");
 const { getCachedDesktopSecrets, loadOrCreateDesktopSecrets } = require("./desktopSecretVault.cjs");
+const {
+	loadSealedAiKeysForServerEnv,
+	resolveDesktopAppDataDir,
+	resolveDesktopSttModelsDir,
+} = require("./aiSecretsAndConnectivityBridge.cjs");
 const { resolveConfiguredClinicServerUrl } = require("./lanBeaconDesktopBridge.cjs");
 const { createLoopbackServer } = require("./loopbackHttpServer.cjs");
 const {
@@ -487,6 +492,15 @@ async function ensureManagedApiStarted(options = {}) {
 	);
 	const resolvedApiHost = nodeRole === "server_host" ? "0.0.0.0" : "127.0.0.1";
 
+	const appDataDir = options.userDataDir ? resolveDesktopAppDataDir(options.userDataDir) : null;
+	const sttModelsDir = options.userDataDir ? resolveDesktopSttModelsDir(options.userDataDir) : null;
+	const sealedAiEnv = options.userDataDir
+		? loadSealedAiKeysForServerEnv(options.userDataDir, {
+				safeStorage: options.safeStorage,
+				cryptoBackend: options.cryptoBackend,
+			})
+		: {};
+
 	const childEnv = {
 		...process.env,
 		ELECTRON_RUN_AS_NODE: "1",
@@ -494,6 +508,9 @@ async function ensureManagedApiStarted(options = {}) {
 		API_PORT: String(apiPort),
 		DENTE_PG_PORT: String(pgPort),
 		DENTE_HDD_MODE: process.env.DENTE_HDD_MODE || "1",
+		...(appDataDir ? { DENTE_DATA_DIR: appDataDir } : {}),
+		...(sttModelsDir ? { DENTE_ON_DEVICE_STT_DIR: sttModelsDir } : {}),
+		...sealedAiEnv,
 		WEB_ORIGIN: webOrigin,
 		...(migrationsDir ? { DENTE_MIGRATIONS_DIR: migrationsDir } : {}),
 		...(pgPassword ? { DATABASE_URL: buildDatabaseUrl({ pgHost, pgPort, pgUser, pgPassword, pgDatabase }) } : {}),

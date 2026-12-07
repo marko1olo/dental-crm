@@ -271,6 +271,28 @@ export async function runLocalSpeechBridgeProbe(
 	providerId: SpeechGatewayProvider,
 ): Promise<void> {
 	const state = localSpeechBridgeProbeState(providerId);
+	if (providerId === "on_device_stt") {
+		const { getOnDeviceSttStatus } = await import("../onDeviceStt/modelManager.js");
+		const statusSnap = await getOnDeviceSttStatus();
+		const runnable = statusSnap.models.find(
+			(m) => m.status === "ready" && m.binaryAvailable,
+		);
+		state.checkedAt = Date.now();
+		state.latencyMs = 1;
+		state.urlRedacted = statusSnap.storageRootPath;
+		if (runnable) {
+			state.status = "ready";
+			state.warning = null;
+		} else {
+			state.status = "unreachable";
+			state.warning =
+				statusSnap.readyEngineCount > 0
+					? `${providerLabels[providerId]}: веса загружены, но исполняемый движок не найден на устройстве.`
+					: `${providerLabels[providerId]}: веса модуля ещё не загружены на устройство.`;
+		}
+		return;
+	}
+
 	const url = localSpeechHealthUrl(providerId);
 	if (!url) {
 		state.status = providerConfigReady(providerId)
@@ -408,6 +430,13 @@ export function providerConfigReady(providerId: SpeechGatewayProvider): boolean 
 		);
 	}
 	if (isLocalSpeechProvider(providerId)) {
+		if (providerId === "on_device_stt") {
+			return Boolean(
+				process.env.DENTE_SHERPA_ONNX_BIN?.trim() ||
+					process.env.DENTE_WHISPER_CLI_BIN?.trim() ||
+					process.env.DENTE_VOSK_RUNNER_BIN?.trim(),
+			);
+		}
 		return (
 			Boolean(localSpeechTranscribeUrl(providerId)) &&
 			providerConfigMissingEnvVars(providerId).length === 0

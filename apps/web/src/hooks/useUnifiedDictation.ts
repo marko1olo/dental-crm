@@ -19,6 +19,10 @@ import {
 import { useAppStore } from "../store/appStore";
 import { useCopilotStore } from "../store/copilotStore";
 import { fetchSpeechGatewayHealth } from "../store/copilotSessionApi";
+import {
+	fetchOnDeviceSttStatus,
+	isOnDeviceSttRunnable,
+} from "../services/voice/onDeviceSttService";
 import { showToast } from "../components/GlobalToast";
 import { logger } from "../utils/logger";
 
@@ -31,18 +35,21 @@ export interface SpeechGatewayHealthSummary {
 	cloudReady: boolean;
 	geminiReady: boolean;
 	whisperReady: boolean;
+	onDeviceReady: boolean;
 	activeProviderLabel: string;
 	fallbackReason: string | null;
 }
 
 const DICTATION_MODE_LABELS: Record<UnifiedAudioMode, string> = {
-	gemini_live: "Gemini Live",
-	server_whisper: "Серверный Whisper",
-	browser_speech: "Браузерное распознавание",
+	gemini_live: "Потоковая диктовка",
+	server_whisper: "Серверное распознавание",
+	on_device_stt: "Локальный голосовой модуль",
+	browser_speech: "Браузерная диктовка (требует сеть)",
 };
 
 function mapCopilotEngineToAudioMode(engine?: string): UnifiedAudioMode {
 	if (engine === "whisper") return "server_whisper";
+	if (engine === "on_device_stt" || engine === "vosk") return "on_device_stt";
 	if (engine === "web_speech") return "browser_speech";
 	return "gemini_live";
 }
@@ -117,48 +124,59 @@ export function useUnifiedDictation(
 		cloudReady: true,
 		geminiReady: true,
 		whisperReady: false,
+		onDeviceReady: false,
 		activeProviderLabel: DICTATION_MODE_LABELS[effectivePreferredMode],
 		fallbackReason: null,
 	});
 
 	useEffect(() => {
-		if (typeof window === "undefined" || (typeof process !== "undefined" && process.env?.NODE_ENV === "test")) {
+		if (typeof window === "undefined" || typeof navigator === "undefined" || typeof fetch !== "function") {
 			return;
 		}
 		let cancelled = false;
-		void fetchSpeechGatewayHealth().then((report) => {
-			if (cancelled || !report) return;
-			const providers = Array.isArray(report.providers)
-				? report.providers.filter(isSpeechProviderRecord)
-				: [];
-			const gemini = providers.find((p) => String(p.providerId || "").includes("gemini"));
-			const whisper = providers.find((p) => String(p.providerId || "").includes("whisper") || String(p.providerId || "").includes("groq"));
-			const geminiReady = Boolean(gemini && (gemini.healthLevel === "ready" || gemini.safeToUseInVisit));
-			const whisperReady = Boolean(whisper && (whisper.healthLevel === "ready" || whisper.safeToUseInVisit));
-			const availableKeys = typeof report.totalAvailableKeys === "number" ? report.totalAvailableKeys : 0;
-			const serverEnabled = report.serverTranscriptionEnabled !== false;
-			const cloudReady = serverEnabled && (geminiReady || whisperReady || availableKeys > 0);
-			const activeProviderLabel =
-				typeof report.activeProviderLabel === "string" && report.activeProviderLabel
-					? report.activeProviderLabel
-					: cloudReady
-						? "Google Gemini Live"
-						: "Браузерный резерв (Web Speech)";
-			const fallbackReason = cloudReady
-				? null
-				: "Облачные ключи распознавания не настроены или временно недоступны";
-			setSpeechHealth({
-				checked: true,
-				cloudReady,
-				geminiReady,
-				whisperReady,
-				activeProviderLabel,
-				fallbackReason,
-			});
-			if (!cloudReady && !options.preferredMode && options.autoFallback !== false && clientRef.current) {
-				clientRef.current.setMode("browser_speech");
-			}
-		});
+		void Promise.all([fetchSpeechGatewayHealth(), fetchOnDeviceSttStatus()]).then(
+			([report, onDeviceRes]) => {
+				if (cancelled || !report) return;
+				const providers = Array.isArray(report.providers)
+					? report.providers.filter(isSpeechProviderRecord)
+					: [];
+				const gemini = providers.find((p) => String(p.providerId || "").includes("gemini"));
+				const whisper = providers.find(
+					(p) => String(p.providerId || "").includes("whisper") || String(p.providerId || "").includes("groq"),
+				);
+				const geminiReady = Boolean(gemini && (gemini.healthLevel === "ready" || gemini.safeToUseInVisit));
+				const whisperReady = Boolean(whisper && (whisper.healthLevel === "ready" || whisper.safeToUseInVisit));
+				const onDeviceReady = isOnDeviceSttRunnable(onDeviceRes.status);
+				const availableKeys = typeof report.totalAvailableKeys === "number" ? report.totalAvailableKeys : 0;
+				const serverEnabled = report.serverTranscriptionEnabled !== false;
+				const isOnline = typeof navigator === "undefined" || navigator.onLine !== false;
+				const cloudReady = isOnline && serverEnabled && (geminiReady || whisperReady || availableKeys > 0);
+				const activeProviderLabel = cloudReady
+					? "Потоковая диктовка"
+					: onDeviceReady
+						? DICTATION_MODE_LABELS.on_device_stt
+						: DICTATION_MODE_LABELS.browser_speech;
+				const fallbackReason = cloudReady
+					? null
+					: onDeviceReady
+						? "Облачное распознавание недоступно — активен локальный голосовой модуль"
+						: isOnline
+							? "Облачные ключи не настроены; используется браузерная диктовка (требует интернет)"
+							: "Нет сети и не загружен локальный голосовой модуль";
+				setSpeechHealth({
+					checked: true,
+					cloudReady,
+					geminiReady,
+					whisperReady,
+					onDeviceReady,
+					activeProviderLabel,
+					fallbackReason,
+				});
+				if (!cloudReady && !options.preferredMode && options.autoFallback !== false && clientRef.current) {
+					clientRef.current.setMode(onDeviceReady ? "on_device_stt" : "browser_speech");
+				}
+			},
+		);
 		return () => {
 			cancelled = true;
 		};
