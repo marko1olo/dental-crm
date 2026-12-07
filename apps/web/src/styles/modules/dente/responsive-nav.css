@@ -38,9 +38,9 @@
 		padding-right: max(12px, calc(8px + env(safe-area-inset-right, 0px))) !important;
 		flex-wrap: nowrap !important;
 		gap: 8px !important;
-		height: calc(44px + env(safe-area-inset-top, 0px)) !important;
-		min-height: calc(44px + env(safe-area-inset-top, 0px)) !important;
-		max-height: calc(44px + env(safe-area-inset-top, 0px)) !important;
+		height: calc(52px + env(safe-area-inset-top, 0px)) !important;
+		min-height: calc(52px + env(safe-area-inset-top, 0px)) !important;
+		max-height: calc(52px + env(safe-area-inset-top, 0px)) !important;
 		align-items: center !important;
 		justify-content: space-between !important;
 		background: color-mix(in srgb, var(--paper-strong, var(--paper)) 88%, transparent) !important;
@@ -76,7 +76,8 @@
 		flex: 1;
 	}
 	.topbar-clinic {
-		display: none !important;
+		min-width: 0 !important;
+		max-width: 140px !important;
 	}
 	.compact-top-button,
 	.top-lock-button,
@@ -114,13 +115,9 @@
 	.workspace-perspective-switcher {
 		display: none;
 	}
-	/* Schedule View has its own dedicated quick booking button in ScheduleFilterStrip (Defect 2, Mandates 8p, 8c) */
-	.workspace.view-schedule .top-actions {
-		display: none !important;
-	}
 	/* top-actions strip */
 	.top-actions {
-		gap: 4px;
+		gap: 6px;
 		flex-shrink: 0;
 		display: flex;
 		align-items: center;
@@ -145,7 +142,9 @@
 	}
 	@media (max-width: 768px) {
 		.top-actions {
-			display: none !important;
+			display: flex;
+			align-items: center;
+			gap: 6px;
 		}
 
 		/* Полное скрытие десктопных онбординг-туров, коуч-марок и баннеров на мобильных экранах */

@@ -110,8 +110,7 @@
 	}
 
 	.workspace.view-visit .topbar .eyebrow,
-	.workspace.view-visit .workspace-role-switcher,
-	.workspace.view-visit .top-actions {
+	.workspace.view-visit .workspace-role-switcher {
 		display: none;
 	}
 

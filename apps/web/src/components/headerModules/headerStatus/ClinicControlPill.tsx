@@ -43,11 +43,14 @@ export function ClinicControlPill({
 	}, [isOpen]);
 
 	const isSidebar = className.includes("sidebar-control-pill");
+	const wrapperClassName = isSidebar
+		? "dnt-clinic-control-wrapper dnt-clinic-control-wrapper--sidebar relative block w-full min-w-0"
+		: `dnt-clinic-control-wrapper ${className}`.trim();
 
 	return (
 		<div
 			ref={wrapperRef}
-			className={`dnt-clinic-control-wrapper ${className}`}
+			className={wrapperClassName}
 			data-testid="clinic-control-center-wrapper"
 		>
 			{isSidebar ? (

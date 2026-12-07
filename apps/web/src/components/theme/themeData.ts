@@ -20,7 +20,7 @@ export const DENTE_THEMES: readonly ThemeMetadata[] = [
 	{
 		id: "light",
 		name: "Светлая классика",
-		shortLabel: "Свет",
+		shortLabel: "Светлая",
 		category: "light",
 		badge: "Дневной приём",
 		wcagRatio: "7.8:1",
@@ -35,7 +35,7 @@ export const DENTE_THEMES: readonly ThemeMetadata[] = [
 	{
 		id: "dark",
 		name: "Графитовая тьма",
-		shortLabel: "Тьма",
+		shortLabel: "Тёмная",
 		category: "dark",
 		badge: "Снижение утомления",
 		wcagRatio: "12.4:1",

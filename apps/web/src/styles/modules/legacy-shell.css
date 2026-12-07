@@ -9,7 +9,7 @@
 @layer legacy {
 	.app-shell {
 		display: grid;
-		grid-template-columns: 236px minmax(0, 1fr);
+		grid-template-columns: var(--sidebar-width, 232px) minmax(0, 1fr);
 		max-width: 100%;
 		min-height: 100vh;
 	}

@@ -99,23 +99,29 @@ export const ProgressiveSetupChecklistWidget: React.FC<ProgressiveSetupChecklist
 	if (variant === "sidebar") {
 		return (
 			<div
-				className="w-full"
+				className="flex w-full justify-center"
 				data-testid="setup-checklist-sidebar-pill"
 			>
 				<DenteButton
-					variant="ghost"
+					variant="secondary"
 					size="sm"
+					fullWidth={!collapsed}
 					onClick={() => openModal({ kind: "rapid_onboarding" })}
-					className="w-full justify-between px-2.5 h-8 text-xs border border-[var(--line)] bg-[var(--paper-soft)]/70"
+					className={
+						collapsed
+							? "setup-checklist-sidebar-btn dente-tablet-touch-target"
+							: "setup-checklist-sidebar-btn justify-between px-2.5 gap-2 [&>span.truncate]:flex-1 [&>span.truncate]:text-left dente-tablet-touch-target"
+					}
 					title={`Запуск клиники: ${completedCount} из ${totalCount}`}
+					aria-label={`Запуск клиники: ${completedCount} из ${totalCount}`}
 					leftIcon={<Rocket className="w-3.5 h-3.5 text-[var(--primary)] shrink-0" />}
+					rightIcon={
+						!collapsed ? (
+							<ChevronRight className="setup-checklist-chevron w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
+						) : undefined
+					}
 				>
-					{!collapsed ? (
-						<>
-							<span className="truncate">Запуск: {completedCount} из {totalCount}</span>
-							<ChevronRight className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />
-						</>
-					) : null}
+					{!collapsed ? `Запуск: ${completedCount} из ${totalCount}` : undefined}
 				</DenteButton>
 			</div>
 		);

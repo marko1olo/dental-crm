@@ -88,13 +88,14 @@ export function WorkspaceTopBarActions({
 			{/* 1. Главная кнопка записи: Primary CTA на «Смене», Secondary на остальных экранах, скрыта в расписании */}
 			<DenteButton
 				variant={isBookingPrimary ? "primary" : "secondary"}
-				size="md"
-				className="px-2.5 sm:px-3"
+				size="sm"
+				className="max-sm:px-0 max-sm:min-w-[44px] max-sm:gap-0 px-2.5 sm:px-3"
 				style={effectiveView === "schedule" ? { display: "none" } : undefined}
 				data-hidden={effectiveView === "schedule" ? "true" : undefined}
 				type="button"
 				id="topbar-booking-action-btn"
 				data-tour="schedule-booking"
+				aria-label={workspaceTopbarLabels.book.label}
 				title={workspaceTopbarLabels.book.title}
 				onPointerEnter={() => onViewIntent?.("schedule", "hover")}
 				onPointerLeave={() => onViewIntent?.("schedule", "cancel")}
@@ -102,7 +103,7 @@ export function WorkspaceTopBarActions({
 				onBlur={() => onViewIntent?.("schedule", "cancel")}
 				onTouchStart={() => onViewIntent?.("schedule", "hover")}
 				onClick={onGoToSchedule}
-				leftIcon={<Plus className="w-4 h-4 shrink-0" aria-hidden="true" />}
+				leftIcon={<Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
 			>
 				<span className="hidden sm:inline">{workspaceTopbarLabels.book.label}</span>
 			</DenteButton>
@@ -111,8 +112,8 @@ export function WorkspaceTopBarActions({
 			{showDoctorVisitShortcut ? (
 				<DenteButton
 					variant="secondary"
-					size="md"
-					className="compact-top-button hidden md:inline-flex"
+					size="sm"
+					className="compact-top-button max-md:hidden"
 					type="button"
 					id="topbar-doctor-visit-btn"
 					data-tour="visit-diary"
@@ -132,11 +133,12 @@ export function WorkspaceTopBarActions({
 			{/* 2.5. Вызов клинического ассистента у кресла */}
 			<DenteButton
 				variant="secondary"
-				size="md"
-				className="compact-top-button hidden sm:inline-flex"
+				size="sm"
+				className="max-sm:hidden max-xl:px-0 max-xl:min-w-[44px] max-xl:gap-0"
 				type="button"
 				id="topbar-ai-agent-btn"
 				data-testid="topbar-ai-agent-btn"
+				aria-label={workspaceTopbarLabels.copilot.label}
 				title={workspaceTopbarLabels.copilot.title}
 				onClick={() => {
 					if (typeof window !== "undefined") {
@@ -150,32 +152,33 @@ export function WorkspaceTopBarActions({
 				}}
 				leftIcon={<Sparkles className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
 			>
-				<span className="hidden md:inline">{workspaceTopbarLabels.copilot.label}</span>
+				<span className="hidden xl:inline">{workspaceTopbarLabels.copilot.label}</span>
 			</DenteButton>
 
 			{/* 2.55. SOS Экстренная помощь у кресла (Ctrl+Alt+E) */}
 			<DenteButton
 				variant="secondary"
-				size="md"
-				className="compact-top-button hidden sm:inline-flex"
+				size="sm"
+				className="max-sm:hidden max-xl:px-0 max-xl:min-w-[44px] max-xl:gap-0"
 				type="button"
 				id="topbar-emergency-rescue-btn"
 				data-testid="topbar-emergency-rescue-btn"
+				aria-label={workspaceTopbarLabels.emergency.label}
 				title="Экстренная помощь у кресла (Ctrl+Alt+E)"
 				onClick={() => {
 					useModalOrchestratorStore.getState().open({ kind: "emergency_rescue" });
 				}}
 				leftIcon={<AlertOctagon className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
 			>
-				<span className="hidden md:inline">{workspaceTopbarLabels.emergency.label}</span>
+				<span className="hidden xl:inline">{workspaceTopbarLabels.emergency.label}</span>
 			</DenteButton>
 
 			{/* 2.58. Живой счётчик дневного заработка врача */}
 			{selectedWorkspaceRole === "doctor" ? (
 				<DenteButton
 					variant="secondary"
-					size="md"
-					className="compact-top-button hidden sm:inline-flex font-mono tracking-tight tabular-nums"
+					size="sm"
+					className="compact-top-button max-sm:hidden font-mono tracking-tight tabular-nums"
 					type="button"
 					id="topbar-doctor-today-earnings-btn"
 					data-testid="topbar-doctor-today-earnings-btn"
@@ -183,7 +186,7 @@ export function WorkspaceTopBarActions({
 					onClick={() => {
 						onOpenDoctorShiftCockpit?.();
 					}}
-					leftIcon={<TrendingUp className="w-4 h-4 text-current shrink-0" aria-hidden="true" />}
+					leftIcon={<TrendingUp className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
 				>
 					<span>
 						{workspaceTopbarLabels.todayEarnings.formatLabel(
@@ -211,18 +214,19 @@ export function WorkspaceTopBarActions({
 					trigger={
 						<DenteButton
 							variant="secondary"
-							size="md"
-							className="compact-top-button px-2.5 sm:px-3"
+							size="sm"
+							className="max-xl:px-0 max-xl:min-w-[44px] max-xl:gap-0 xl:px-3"
 							type="button"
 							id="topbar-profile-btn"
 							data-testid="topbar-profile-btn"
+							aria-label={workspaceTopbarLabels.profile.label}
 							title={workspaceTopbarLabels.profile.title}
 							onClick={() => setIsProfileOpen((v) => !v)}
 							aria-expanded={isProfileOpen}
-							leftIcon={<User className="w-4 h-4 text-current shrink-0" aria-hidden="true" />}
-							rightIcon={<ChevronDown className="w-3 h-3 opacity-60 hidden md:inline" aria-hidden="true" />}
+							leftIcon={<User className="w-3.5 h-3.5 text-current shrink-0" aria-hidden="true" />}
+							rightIcon={<ChevronDown className="w-3 h-3 opacity-60 hidden xl:inline" aria-hidden="true" />}
 						>
-							<span className="hidden md:inline">{workspaceTopbarLabels.profile.label}</span>
+							<span className="hidden xl:inline">{workspaceTopbarLabels.profile.label}</span>
 						</DenteButton>
 					}
 				>

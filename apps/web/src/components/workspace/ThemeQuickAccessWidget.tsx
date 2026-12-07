@@ -73,36 +73,42 @@ export function ThemeQuickAccessWidget({
 	const shortDisplayLabel = currentMeta?.shortLabel || "Авто-тема";
 
 	if (variant === "footer") {
+		const showPaletteMarker =
+			currentMode !== "light" && currentMode !== "dark" && currentMode !== "auto";
 		return (
 			<>
 				<button
 					type="button"
 					onClick={() => setIsModalOpen(true)}
-					className={`theme-footer-control h-[30px] min-h-[30px] max-h-[30px] px-2 rounded-lg border inline-flex items-center gap-1.5 shrink-0 transition-all cursor-pointer text-[11px] font-semibold hover:border-[var(--teal,#0d9488)] ${className}`}
-					style={{
-						backgroundColor: "var(--paper-soft, rgba(0, 0, 0, 0.03))",
-						borderColor: "var(--line)",
-						color: "var(--ink)",
-					}}
+					className={
+						collapsed
+							? `theme-footer-control w-8 h-8 min-w-[32px] max-w-[32px] min-h-[32px] max-h-[32px] p-0 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] hover:border-[var(--line-strong)] text-[var(--ink)] inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer shadow-xs ${className}`
+							: `theme-footer-control flex-1 min-w-0 h-8 min-h-[32px] max-h-8 px-2.5 rounded-lg border border-[var(--line)] bg-[var(--paper)] hover:bg-[var(--paper-soft)] hover:border-[var(--line-strong)] text-[var(--ink)] inline-flex items-center justify-between gap-2 transition-colors cursor-pointer text-xs font-medium shadow-xs ${className}`
+					}
 					aria-haspopup="dialog"
 					aria-expanded={isModalOpen}
 					aria-label={`Тема оформления: ${label}. Нажмите для выбора из 10 тем`}
 					title={`Тема оформления: ${label} (${currentMeta?.badge || "10 тем"}). Нажмите для смены темы`}
 					data-testid="sidebar-footer-theme-switcher-btn"
 				>
-					<span
-						className="w-2 h-2 rounded-full shrink-0 border"
-						style={{
-							backgroundColor: dotColor,
-							borderColor: "var(--line)",
-						}}
-						aria-hidden="true"
-					/>
-					<Icon size={12} className="shrink-0 opacity-75" aria-hidden="true" />
-					{!collapsed && (
-						<span className="flex-1 min-w-0 text-[11px] font-medium leading-none text-left whitespace-nowrap">
-							{shortDisplayLabel}
-						</span>
+					{collapsed ? (
+						<Icon size={15} className="shrink-0" aria-hidden="true" />
+					) : (
+						<>
+							<span className="inline-flex items-center gap-2 min-w-0">
+								<Icon size={14} className="shrink-0 text-[var(--ink-muted)]" aria-hidden="true" />
+								<span className="theme-footer-label truncate text-xs font-medium">
+									{shortDisplayLabel}
+								</span>
+							</span>
+							{showPaletteMarker ? (
+								<span
+									className="theme-footer-dot w-2 h-2 rounded-full shrink-0 border border-[var(--line)]"
+									style={{ backgroundColor: dotColor }}
+									aria-hidden="true"
+								/>
+							) : null}
+						</>
 					)}
 				</button>
 
@@ -175,7 +181,7 @@ export function ThemeQuickAccessWidget({
 					aria-expanded={isModalOpen}
 					aria-label={`Тема: ${label}. Нажмите для выбора из 10 тем`}
 					title={`Тема: ${label}. Нажмите для выбора из 10 тем`}
-					data-testid="sidebar-theme-switcher-btn"
+					data-testid="quick-theme-trigger-collapsed"
 				>
 					<Icon size={16} className="opacity-80 group-hover:opacity-100" aria-hidden="true" />
 					{/* Micro status dot */}

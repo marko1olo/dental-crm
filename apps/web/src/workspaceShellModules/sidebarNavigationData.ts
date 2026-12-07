@@ -96,8 +96,8 @@ export const sidebarHints: Record<AppView, string> = {
 };
 
 export const collapsedNavLabels: Partial<Record<AppView, string>> = {
-	shift: "Смена", schedule: "Запись", patients: "Пациенты", pipeline: "Планы",
-	imaging: "Снимки", visit: "Приём", documents: "Документы", finance: "Касса",
-	analytics: "Отчёты", communications: "Связь", inventory: "Склад", lab: "ЗТЛ",
+	shift: "Смена", schedule: "Запись", patients: "Карты", pipeline: "Планы",
+	imaging: "Снимки", visit: "Приём", documents: "Бланки", finance: "Касса",
+	analytics: "Отчёты", communications: "Связь", inventory: "Склад", lab: "Лаб.",
 	scanner: "Автоклав", leads: "Лиды", settings: "Опции", marketing: "Акции",
 };

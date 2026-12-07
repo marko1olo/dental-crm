@@ -39,14 +39,7 @@ describe("Theme System Inquisition & Law of System Silence Audit", () => {
 			assert.ok(theme.secondaryDot.startsWith("#"), `Theme ${theme.id} must have hex secondaryDot`);
 			assert.ok(theme.description.length > 10, `Theme ${theme.id} must have descriptive text`);
 		}
-		it("5. ThemeSwitcherModal renders active theme selection state and close button cleanly", () => {
-		const openHtml = renderToStaticMarkup(
-			React.createElement(ThemeSwitcherModal, { isOpen: true, onClose: () => {} }),
-		);
-		assert.ok(openHtml.includes('role="dialog"'));
-		assert.equal(/<button[^>]*\bdisabled\b/i.test(openHtml), false);
 	});
-});
 
 	it("2. Mandate 8d: 100% absence of cartoon emojis across theme definitions", () => {
 		const emojiRegex = /[\u{1F300}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
@@ -69,35 +62,36 @@ describe("Theme System Inquisition & Law of System Silence Audit", () => {
 				`Theme description contains forbidden emoji`,
 			);
 		}
-		it("5. ThemeSwitcherModal renders active theme selection state and close button cleanly", () => {
-		const openHtml = renderToStaticMarkup(
-			React.createElement(ThemeSwitcherModal, { isOpen: true, onClose: () => {} }),
-		);
-		assert.ok(openHtml.includes('role="dialog"'));
-		assert.equal(/<button[^>]*\bdisabled\b/i.test(openHtml), false);
 	});
-});
 
-	it("3. ThemeQuickAccessWidget renders collapsed, expanded & topbar modes without neon shadows", () => {
+	it("3. ThemeQuickAccessWidget renders collapsed, expanded, footer & topbar modes without neon shadows or double icons", () => {
 		const collapsedHtml = renderToStaticMarkup(
 			React.createElement(ThemeQuickAccessWidget, { collapsed: true }),
 		);
 		assert.ok(collapsedHtml.includes('data-testid="quick-theme-trigger-collapsed"'));
 		assert.equal(collapsedHtml.includes("0 0 6px"), false);
 
+		const footerExpandedHtml = renderToStaticMarkup(
+			React.createElement(ThemeQuickAccessWidget, { variant: "footer", collapsed: false }),
+		);
+		assert.ok(footerExpandedHtml.includes('data-testid="sidebar-footer-theme-switcher-btn"'));
+		assert.ok(footerExpandedHtml.includes("flex-1 min-w-0"));
+		assert.ok(footerExpandedHtml.includes("h-8 min-h-[32px]"));
+		assert.equal(footerExpandedHtml.includes("theme-footer-dot"), false, "light theme must not duplicate dot+sun");
+
+		const footerCollapsedHtml = renderToStaticMarkup(
+			React.createElement(ThemeQuickAccessWidget, { variant: "footer", collapsed: true }),
+		);
+		assert.ok(footerCollapsedHtml.includes('data-testid="sidebar-footer-theme-switcher-btn"'));
+		assert.ok(footerCollapsedHtml.includes("w-8 h-8"));
+		assert.equal(footerCollapsedHtml.includes("theme-footer-label"), false);
+
 		const topbarHtml = renderToStaticMarkup(
 			React.createElement(ThemeQuickAccessWidget, { variant: "topbar" }),
 		);
 		assert.ok(topbarHtml.length > 0);
 		assert.equal(topbarHtml.includes("0 0 6px"), false);
-		it("5. ThemeSwitcherModal renders active theme selection state and close button cleanly", () => {
-		const openHtml = renderToStaticMarkup(
-			React.createElement(ThemeSwitcherModal, { isOpen: true, onClose: () => {} }),
-		);
-		assert.ok(openHtml.includes('role="dialog"'));
-		assert.equal(/<button[^>]*\bdisabled\b/i.test(openHtml), false);
 	});
-});
 
 	it("4. ThemeSwitcherModal renders all 10 clinical themes cleanly with token styling", () => {
 		const closedHtml = renderToStaticMarkup(
@@ -111,14 +105,7 @@ describe("Theme System Inquisition & Law of System Silence Audit", () => {
 		for (const theme of DENTE_THEMES) {
 			assert.ok(openHtml.includes(theme.shortLabel) || openHtml.includes(theme.name));
 		}
-		it("5. ThemeSwitcherModal renders active theme selection state and close button cleanly", () => {
-		const openHtml = renderToStaticMarkup(
-			React.createElement(ThemeSwitcherModal, { isOpen: true, onClose: () => {} }),
-		);
-		assert.ok(openHtml.includes('role="dialog"'));
-		assert.equal(/<button[^>]*\bdisabled\b/i.test(openHtml), false);
 	});
-});
 	it("5. ThemeSwitcherModal renders active theme selection state and close button cleanly", () => {
 		const openHtml = renderToStaticMarkup(
 			React.createElement(ThemeSwitcherModal, { isOpen: true, onClose: () => {} }),

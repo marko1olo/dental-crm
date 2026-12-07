@@ -21,34 +21,34 @@
    Single row, 48px height, 0 pixel overlap, clear breathing room.
    ------------------------------------------------------------------------- */
 .topbar {
-	height: 48px !important;
-	min-height: 48px !important;
-	max-height: 48px !important;
-	display: flex !important;
-	align-items: center !important;
-	justify-content: space-between !important;
-	gap: 12px !important;
-	padding: 0 16px !important;
-	box-sizing: border-box !important;
-	overflow: visible !important;
+	height: 48px;
+	min-height: 48px;
+	max-height: 48px;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 0 16px;
+	box-sizing: border-box;
+	overflow: visible;
 }
 
 .topbar-context {
-	display: flex !important;
-	align-items: center !important;
-	min-width: fit-content !important;
-	flex-shrink: 0 !important;
-	gap: 10px !important;
-	overflow: visible !important;
+	display: flex;
+	align-items: center;
+	min-width: 0;
+	flex-shrink: 1;
+	gap: 10px;
+	overflow: visible;
 }
 
 .topbar-clinic {
-	flex-shrink: 0 !important;
-	min-width: 140px !important;
-	max-width: 280px !important;
-	display: flex !important;
-	flex-direction: column !important;
-	justify-content: center !important;
+	flex-shrink: 1;
+	min-width: 0;
+	max-width: 280px;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
 }
 
 .topbar-selectors {
@@ -80,15 +80,6 @@
 	.topbar .top-actions .topbar-copilot-button,
 	.topbar .top-actions #topbar-doctor-quest-btn,
 	.topbar .top-actions [data-testid="topbar-doctor-quest-chip"] {
-		display: none !important;
-	}
-}
-
-@media (max-width: 840px) {
-	.topbar-clinic {
-		display: none !important;
-	}
-	.topbar .top-actions {
 		display: none !important;
 	}
 }
@@ -254,37 +245,13 @@
 
 /* -------------------------------------------------------------------------
    8. NOTIFICATION BELL (Колокольчик)
-   Strict 32px height and width, 8px radius, clean secondary icon button.
+   Managed by DenteButton (32px desktop, 44px tablet/mobile touch targets).
    ------------------------------------------------------------------------- */
-.topbar [data-testid="notification-bell-btn"],
-.topbar .notification-bell-btn {
-	height: 32px !important;
-	min-height: 32px !important;
-	max-height: 32px !important;
-	width: 32px !important;
-	min-width: 32px !important;
-	border-radius: 8px !important;
-	border: 1px solid var(--line) !important;
-	background: var(--paper) !important;
-	color: var(--ink) !important;
-	font-size: 12px !important;
-	font-weight: 600 !important;
-	padding: 0 !important;
-	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
-	display: inline-flex !important;
-	align-items: center !important;
-	justify-content: center !important;
-	position: relative !important;
-	flex-shrink: 0 !important;
-	box-sizing: border-box !important;
-	transition: all 0.15s ease !important;
-}
-
 .topbar [data-testid="notification-bell-btn"]:hover,
 .topbar .notification-bell-btn:hover {
-	background: var(--paper-soft) !important;
-	border-color: var(--line-strong) !important;
-	color: var(--teal) !important;
+	background: var(--paper-soft);
+	border-color: var(--line-strong);
+	color: var(--teal);
 }
 
 /* -------------------------------------------------------------------------
@@ -367,23 +334,23 @@
 .topbar .top-actions .daily-top-button,
 .topbar .top-actions .doctor-shift-cockpit-button,
 .topbar .top-actions .compact-top-button {
-	height: 32px !important;
-	min-height: 32px !important;
-	max-height: 32px !important;
-	border-radius: 8px !important;
-	border: 1px solid var(--line) !important;
-	background: var(--paper) !important;
-	color: var(--ink) !important;
-	font-size: 12px !important;
-	font-weight: 600 !important;
-	padding: 0 10px !important;
-	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
+	height: 32px;
+	min-height: 32px;
+	max-height: 32px;
+	border-radius: 8px;
+	border: 1px solid var(--line);
+	background: var(--paper);
+	color: var(--ink);
+	font-size: 12px;
+	font-weight: 600;
+	padding: 0 10px;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 	display: inline-flex;
-	align-items: center !important;
-	gap: 6px !important;
-	flex-shrink: 0 !important;
-	box-sizing: border-box !important;
-	transition: all 0.15s ease !important;
+	align-items: center;
+	gap: 6px;
+	flex-shrink: 0;
+	box-sizing: border-box;
+	transition: all 0.15s ease;
 }
 
 .topbar .workspace-role-switcher.hidden {
@@ -395,6 +362,10 @@
 	.topbar .topbar-chair-badge,
 	.topbar .topbar-kbd-shortcut {
 		display: none !important;
+	}
+	.topbar .topbar-clinic {
+		min-width: 0;
+		max-width: 136px;
 	}
 }
 

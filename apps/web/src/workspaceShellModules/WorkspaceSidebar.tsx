@@ -84,12 +84,12 @@ export function WorkspaceSidebar({
 				</p>
 			)}
 			<div className="sidebar-footer max-w-full shrink-0 mt-auto flex flex-col gap-1.5 pt-2 pb-1 border-t border-[var(--line)]">
-				<div className={`sidebar-footer-tier sidebar-footer-tier--top w-full ${collapsed ? "flex flex-col items-center justify-center gap-1.5" : "flex items-center justify-between gap-1"}`}>
+				<div className={`sidebar-footer-tier sidebar-footer-tier--top w-full ${collapsed ? "flex flex-col items-center justify-center gap-1.5" : "flex items-center justify-between gap-1.5"}`}>
 					<ThemeQuickAccessWidget variant="footer" collapsed={collapsed} />
 					<DenteButton
-						variant="ghost"
+						variant="secondary"
 						size="sm"
-						className="icon-button sidebar-collapse-button"
+						className="sidebar-collapse-button shrink-0 dente-tablet-touch-target"
 						type="button"
 						aria-label={collapsed ? "Развернуть меню" : "Свернуть меню"}
 						title={collapsed ? "Развернуть меню" : "Свернуть меню"}
@@ -102,19 +102,27 @@ export function WorkspaceSidebar({
 					<ClinicControlPill onLockSession={onLockSession} className="sidebar-control-pill" collapsed={collapsed} />
 				</div>
 				<ProgressiveSetupChecklistWidget variant="sidebar" role={role} collapsed={collapsed} />
-				{onOpenTabletHandoff && (
+				{onOpenTabletHandoff &&
+					!["accountant", "marketer", "dental_technician", "call_center", "call_center_operator"].includes(
+						String(role ?? ""),
+					) && (
 					<DenteButton
 						type="button"
 						variant="secondary"
 						size="sm"
+						fullWidth={!collapsed}
 						data-testid="sidebar-tablet-handoff-btn"
 						title="Передать планшет пациенту"
 						aria-label="Передать планшет пациенту"
 						onClick={onOpenTabletHandoff}
-						className="w-full min-h-[44px] dente-tablet-touch-target"
-						leftIcon={<Tablet className="w-4 h-4 shrink-0" />}
+						className={
+							collapsed
+								? "sidebar-tablet-handoff-btn mx-auto dente-tablet-touch-target"
+								: "sidebar-tablet-handoff-btn justify-start px-2.5 gap-2 [&>span.truncate]:flex-1 [&>span.truncate]:text-left dente-tablet-touch-target"
+						}
+						leftIcon={<Tablet className="w-3.5 h-3.5 text-[var(--ink-muted)] shrink-0" />}
 					>
-						{!collapsed ? <span className="nav-copy">Планшет пациенту</span> : null}
+						{!collapsed ? "Планшет пациенту" : undefined}
 					</DenteButton>
 				)}
 			</div>

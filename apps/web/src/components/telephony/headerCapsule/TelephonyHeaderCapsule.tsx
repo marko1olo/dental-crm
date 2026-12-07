@@ -139,7 +139,7 @@ export function TelephonyHeaderCapsule({
 				id={id}
 				data-testid="topbar-chairside-telephony-btn"
 				data-telephony-header-capsule="true"
-				className={`compact-top-button h-8 min-h-[32px] ${shouldShowActionButtons || isAnswered ? "pr-1.5" : "pr-0"} pl-0 rounded-full inline-flex items-center gap-1.5 text-xs transition-all border select-none ${buttonStyle} ${className || ""}`}
+				className={`hidden md:inline-flex h-8 min-h-[32px] ${shouldShowActionButtons || isAnswered ? "pr-1.5" : "pr-0"} pl-0 rounded-lg items-center gap-1.5 text-xs transition-all border select-none ${buttonStyle} ${className || ""}`}
 				title={activeCall ? `Телефония: ${activeCall.patientName || activeCall.phone}` : `Телефония: АТС · Линия ${activeLineId}`}
 			>
 				<DenteButton
@@ -166,7 +166,7 @@ export function TelephonyHeaderCapsule({
 							)}
 						</span>
 					}
-					className="h-8 min-h-[32px] px-2.5 rounded-full bg-transparent border-none text-inherit font-inherit outline-hidden"
+					className="h-8 min-h-[32px] px-2.5 rounded-lg bg-transparent border-none text-inherit font-inherit outline-hidden"
 				>
 					<span
 						className={`truncate font-medium transition-all ${

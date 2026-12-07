@@ -17,6 +17,7 @@ export interface DenteSegmentedProps<T extends string> {
 	readonly onChange: (value: T) => void;
 	readonly size?: "sm" | "md" | undefined;
 	readonly fullWidth?: boolean | undefined;
+	readonly mobileLayout?: "default" | "grid2" | undefined;
 	readonly ariaLabel?: string | undefined;
 	readonly className?: string | undefined;
 }
@@ -39,6 +40,7 @@ export function DenteSegmented<T extends string>({
 	onChange,
 	size = "md",
 	fullWidth = false,
+	mobileLayout = "default",
 	ariaLabel = "Переключатель режимов",
 	className = "",
 }: DenteSegmentedProps<T>): React.ReactElement {
@@ -123,6 +125,8 @@ export function DenteSegmented<T extends string>({
 			? "h-7 min-h-[28px] px-2.5 text-xs max-md:min-h-[44px] max-md:h-11 max-md:px-3"
 			: "h-8 min-h-[32px] px-3 text-[13px] max-md:min-h-[44px] max-md:h-11 max-md:px-3.5 max-md:text-sm";
 
+	const isGrid2Mobile = mobileLayout === "grid2";
+
 	return (
 		<div
 			ref={barRef}
@@ -130,14 +134,18 @@ export function DenteSegmented<T extends string>({
 			aria-label={ariaLabel}
 			className={[
 				"dente-segmented-bar box-border p-1 bg-[var(--paper-soft)] rounded-xl border border-[var(--line)]",
-				"items-center gap-1 max-w-full overflow-x-auto",
-				fullWidth ? "flex w-full" : "inline-flex",
+				"items-center gap-1 max-w-full",
+				isGrid2Mobile
+					? "grid grid-cols-2 w-full md:inline-flex md:w-auto md:overflow-x-auto"
+					: fullWidth
+						? "flex w-full overflow-x-auto"
+						: "inline-flex overflow-x-auto",
 				className,
 			]
 				.filter(Boolean)
 				.join(" ")}
 		>
-			{pill ? (
+			{pill && !isGrid2Mobile ? (
 				<span
 					aria-hidden="true"
 					className="dente-segmented-pill"
@@ -167,12 +175,15 @@ export function DenteSegmented<T extends string>({
 						}}
 						onKeyDown={(e) => handleKeyDown(e, index)}
 						className={[
-							"dente-ui-control appearance-none border-0 font-[inherit] inline-flex items-center justify-center gap-1.5 rounded-lg font-medium whitespace-nowrap shrink-0 cursor-pointer",
+							"dente-ui-control appearance-none border-0 font-[inherit] inline-flex items-center justify-center gap-1.5 rounded-lg font-medium cursor-pointer",
+							isGrid2Mobile
+								? "max-md:w-full max-md:whitespace-normal max-md:text-center max-md:leading-tight max-md:px-2 md:whitespace-nowrap md:shrink-0"
+								: "whitespace-nowrap shrink-0",
 							"transition-colors duration-150 disabled:opacity-45 disabled:cursor-not-allowed",
 							fullWidth ? "flex-1 min-w-0" : "",
 							tabSizeClass,
 							isActive
-								? pill
+								? pill && !isGrid2Mobile
 									? "bg-transparent text-[var(--ink)] font-semibold"
 									: "bg-[var(--paper)] text-[var(--ink)] font-semibold shadow-xs"
 								: "bg-transparent text-[var(--ink-muted)] hover:text-[var(--ink)]",

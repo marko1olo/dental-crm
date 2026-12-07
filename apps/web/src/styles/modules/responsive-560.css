@@ -102,9 +102,9 @@
 	.topbar {
 		flex-direction: row !important;
 		align-items: center !important;
-		height: 48px !important;
-		min-height: 48px !important;
-		max-height: 48px !important;
+		height: 52px !important;
+		min-height: 52px !important;
+		max-height: 52px !important;
 		padding-bottom: 0 !important;
 	}
 

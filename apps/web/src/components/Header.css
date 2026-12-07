@@ -11,6 +11,12 @@
 	min-width: max-content;
 }
 
+.dnt-clinic-control-wrapper--sidebar {
+	display: block;
+	width: 100%;
+	min-width: 0;
+}
+
 /* Unified Clinic Status Capsule (Menu Extra Pill) */
 .dnt-clinic-control-pill {
 	display: inline-flex;

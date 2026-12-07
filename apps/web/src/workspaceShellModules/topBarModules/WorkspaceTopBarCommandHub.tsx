@@ -102,11 +102,11 @@ export function WorkspaceTopBarCommandHub() {
 	};
 
 	return (
-		<div className="topbar-command-hub flex-1 min-w-0 sm:min-w-[168px] lg:min-w-[200px] max-w-[380px] mx-auto flex items-center gap-1.5 z-10">
+		<div className="topbar-command-hub flex-1 min-w-0 sm:min-w-[136px] lg:min-w-[160px] max-w-[420px] 2xl:mx-auto flex items-center gap-1.5 z-10">
 			<DenteButton
 				type="button"
 				variant="secondary"
-				size="md"
+				size="sm"
 				id="topbar-command-hud-btn"
 				data-testid="topbar-command-hud-btn"
 				onClick={() => handleOpenCommandHud()}
@@ -114,7 +114,7 @@ export function WorkspaceTopBarCommandHub() {
 				title={workspaceTopbarLabels.commandHud.title}
 				aria-label={workspaceTopbarLabels.commandHud.label}
 				rightIcon={
-					<kbd className="topbar-kbd-shortcut hidden sm:inline-flex items-center text-xs font-mono font-medium px-1.5 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)] text-[var(--ink-muted)] shrink-0">
+					<kbd className="topbar-kbd-shortcut hidden min-[1360px]:inline-flex items-center text-[11px] font-mono font-medium px-1.5 py-0.5 rounded bg-[var(--paper)] border border-[var(--line)] text-[var(--ink-muted)] shrink-0">
 						Ctrl+K
 					</kbd>
 				}
@@ -129,7 +129,7 @@ export function WorkspaceTopBarCommandHub() {
 			<DenteButton
 				type="button"
 				variant={isRecording ? "destructive" : "secondary"}
-				size="md"
+				size="sm"
 				onClick={handleMicClick}
 				className={`btn-header-voice-search ${
 					isRecording
@@ -144,7 +144,7 @@ export function WorkspaceTopBarCommandHub() {
 						? { transform: `scale(${1 + Math.min(audioLevel * 0.25, 0.2)})` }
 						: undefined
 				}
-				leftIcon={<Mic size={15} />}
+				leftIcon={<Mic size={14} />}
 			/>
 		</div>
 	);

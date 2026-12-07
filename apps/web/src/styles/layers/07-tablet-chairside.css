@@ -25,40 +25,104 @@
 			width: 64px;
 			min-width: 64px;
 			max-width: 64px;
-			padding: 12px 8px;
+			padding: 8px 6px;
 			align-items: center;
+		}
+
+		.sidebar nav {
+			scrollbar-width: thin;
+			padding-bottom: 14px;
+			-webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent 100%);
+			mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent 100%);
 		}
 
 		.sidebar .brand-mark span,
 		.sidebar .nav-copy,
 		.sidebar .sidebar-mode-note,
 		.sidebar .sidebar-pill-label,
-		.sidebar .sidebar-pill-badges,
-		.sidebar .theme-footer-control > span:not([aria-hidden="true"]),
-		.sidebar .theme-footer-control > svg:last-child {
+		.sidebar .sidebar-pill-chevron,
+		.sidebar .theme-footer-label,
+		.sidebar .theme-footer-dot,
+		.sidebar .setup-checklist-chevron,
+		.sidebar .setup-checklist-sidebar-btn > span.truncate,
+		.sidebar .sidebar-tablet-handoff-btn > span.truncate {
 			display: none;
 		}
 
+		.sidebar .sidebar-footer-tier--top {
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			gap: 6px;
+		}
+
+		.sidebar [data-testid="setup-checklist-sidebar-pill"] {
+			display: flex;
+			justify-content: center;
+			width: 100%;
+		}
+
+		.sidebar .sidebar-control-pill {
+			position: relative;
+		}
+
+		.sidebar .sidebar-pill-dot {
+			position: absolute;
+			top: 8px;
+			right: 8px;
+			width: 6px;
+			height: 6px;
+		}
+
+		.sidebar .sidebar-pill-badges {
+			gap: 0;
+			color: var(--ink);
+		}
+
+		.sidebar .brand-mark {
+			justify-content: center;
+			padding: 2px 0 8px;
+			width: 100%;
+		}
+
 		.sidebar .sidebar-control-pill,
-		.sidebar .theme-footer-control {
-			width: 36px;
-			min-width: 36px;
-			max-width: 36px;
+		.sidebar .theme-footer-control,
+		.sidebar .setup-checklist-sidebar-btn,
+		.sidebar .sidebar-tablet-handoff-btn {
+			width: 44px;
+			min-width: 44px;
+			max-width: 44px;
+			height: 44px;
+			min-height: 44px;
+			max-height: 44px;
 			padding: 0;
 			justify-content: center;
 			margin-left: auto;
 			margin-right: auto;
 		}
 
-		.sidebar .nav-item {
-			justify-content: center;
-			min-width: 44px;
-			min-height: 44px;
-			padding: 10px 0;
+		.sidebar .sidebar-collapse-button {
+			display: none;
 		}
 
-		.sidebar .sidebar-footer .dente-ui-btn,
-		.sidebar .sidebar-collapse-button {
+		.sidebar .nav-item {
+			width: 44px;
+			min-width: 44px;
+			max-width: 44px;
+			height: 44px;
+			min-height: 44px;
+			margin: 0 auto;
+			padding: 0;
+			justify-content: center;
+		}
+
+		.sidebar .nav-item > span {
+			width: auto;
+			justify-content: center;
+			gap: 0;
+		}
+
+		.sidebar .sidebar-footer .dente-ui-btn {
 			min-width: 44px;
 			min-height: 44px;
 		}
@@ -221,6 +285,9 @@
 		}
 
 		.topbar {
+			height: 54px;
+			min-height: 54px;
+			max-height: 54px;
 			padding-left: 10px;
 			padding-right: 10px;
 			gap: 6px;
@@ -229,8 +296,12 @@
 			overflow-x: clip;
 		}
 
+		.topbar .eyebrow {
+			display: none;
+		}
+
 		.topbar .topbar-clinic {
-			max-width: 180px;
+			max-width: 140px;
 			min-width: 0;
 		}
 
@@ -238,6 +309,20 @@
 		.topbar .top-actions {
 			min-width: 0;
 			gap: 6px;
+		}
+
+		.topbar .dente-ui-btn,
+		.topbar [data-testid="topbar-chairside-telephony-btn"],
+		.topbar [data-testid="topbar-chairside-telephony-btn"] .dente-ui-btn {
+			min-height: 44px;
+			height: 44px;
+			max-height: 44px;
+		}
+
+		.topbar .dente-ui-btn--icon-only,
+		.topbar .btn-header-voice-search {
+			min-width: 44px;
+			width: 44px;
 		}
 	}
 

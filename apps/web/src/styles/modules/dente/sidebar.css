@@ -256,13 +256,14 @@ html.dark .sidebar .nav-item.active .nav-copy small,
 	}
 	.sidebar nav {
 		gap: 1px;
-		padding-bottom: 12px;
+		padding-bottom: 4px;
 	}
 	.nav-item {
-		padding: 4px 8px;
+		padding: 3.5px 8px;
 		gap: 8px;
 		font-size: 13px;
 		min-width: 0;
+		min-height: 36px;
 	}
 	.nav-copy small {
 		margin-top: 0;
@@ -272,10 +273,42 @@ html.dark .sidebar .nav-item.active .nav-copy small,
 		font-size: 13px;
 	}
 	.sidebar-footer {
-		padding-top: 6px;
+		padding-top: 8px;
 		padding-bottom: 4px;
 		flex-shrink: 0;
 		margin-top: auto;
+	}
+}
+
+/* Ультракомпактная высота для 1280x800 / ноутбуков <= 840px, чтобы 15-й пункт <nav> не подрезался по вертикали */
+@media (max-height: 840px) {
+	.sidebar {
+		padding: 6px 8px 4px;
+	}
+	.brand-mark {
+		padding: 0 4px 4px;
+	}
+	.sidebar nav {
+		gap: 0;
+		padding-bottom: 4px;
+	}
+	.nav-item {
+		padding: 1.5px 8px;
+		gap: 8px;
+		min-height: 29px;
+	}
+	.nav-label {
+		font-size: 12.5px;
+		line-height: 1.15;
+	}
+	.nav-copy small {
+		font-size: 10.5px;
+		line-height: 1.1;
+	}
+	.sidebar-footer {
+		padding-top: 6px;
+		padding-bottom: 4px;
+		gap: 4px;
 	}
 }
 
@@ -284,12 +317,14 @@ html.dark .sidebar .nav-item.active .nav-copy small,
 	margin-top: auto;
 	flex-shrink: 0;
 	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 8px;
-	padding-top: 10px;
-	padding-bottom: 8px;
+	flex-direction: column;
+	align-items: stretch;
+	justify-content: flex-start;
+	gap: 6px;
+	padding-top: 8px;
+	padding-bottom: 4px;
 	border-top: 1px solid var(--line);
+	width: 100%;
 	max-width: 100%;
 	overflow: hidden;
 	box-sizing: border-box;
@@ -354,37 +389,52 @@ html.dark .sidebar .nav-item.active .nav-copy small,
 	white-space: nowrap;
 }
 .sidebar-collapse-button svg {
-	transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+	transition:
+		transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),
+		rotate 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* сворачивание: data-collapsed="true" на контейнере приложения (60px Icon Rail) */
-[data-collapsed="true"] {
+/* сворачивание: data-collapsed="true" на контейнере приложения или aside.sidebar (60px Icon Rail) */
+.app-shell:has(> .sidebar[data-collapsed="true"]),
+[data-collapsed="true"],
+.sidebar[data-collapsed="true"] {
 	--sidebar-width: 60px;
 }
+.app-shell:has(> .sidebar[data-collapsed="true"]) {
+	grid-template-columns: 60px minmax(0, 1fr);
+}
+.sidebar[data-collapsed="true"],
 [data-collapsed="true"] .sidebar {
 	width: 60px;
-	padding: 16px 8px;
+	padding: 12px 4px;
 }
+.sidebar[data-collapsed="true"] .nav-copy,
+.sidebar[data-collapsed="true"] .brand-mark span,
 [data-collapsed="true"] .nav-copy,
 [data-collapsed="true"] .brand-mark span {
 	display: none;
 }
+.sidebar[data-collapsed="true"] .nav-item,
 [data-collapsed="true"] .nav-item {
 	justify-content: center;
-	padding: 11px 0;
+	width: 100%;
+	min-height: 36px;
+	margin: 0;
+	padding: 6px 2px;
 }
+.sidebar[data-collapsed="true"] .brand-mark,
 [data-collapsed="true"] .brand-mark {
 	justify-content: center;
-	padding: 4px 0 16px;
+	padding: 4px 0 12px;
 }
+.sidebar[data-collapsed="true"] .sidebar-footer,
 [data-collapsed="true"] .sidebar-footer {
 	flex-direction: column;
+	align-items: center;
 	gap: 6px;
 }
+.sidebar[data-collapsed="true"] .theme-switcher,
 [data-collapsed="true"] .theme-switcher {
 	display: none;
-}
-[data-collapsed="true"] .sidebar-collapse-button svg {
-	transform: rotate(180deg);
 }
 
